@@ -8,6 +8,7 @@ repository.workspace = true
 
 [dependencies]
 sss-zine-core = { path = "../sss-zine-core" }
+tempfile = "3.27.0"
 
 [dev-dependencies]
 tempfile = "3.27.0"

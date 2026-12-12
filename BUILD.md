@@ -16,7 +16,7 @@ The repository has two Cargo workspaces.
 - The root workspace holds the app.
   - `crates/sss-zine-core` is the model. It does not depend on the GUI library, and it does not touch files.
   - `crates/sss-zine-infra` reads and writes files for the model.
-  - `crates/sss-zine-dispatcher` hands the events to the model, and the effects of the model to `sss-zine-infra`.
+  - `crates/sss-zine-dispatcher` hands the events to the model. It hands the file effects of the model to `sss-zine-infra`. It gives the screen effects back to the GUI.
   - `crates/sss-zine-ui` is the GUI. It uses [Freya](https://freyaui.dev/).
   - `crates/sss-zine` is the entry point. It builds the parts above and opens the window.
 - The `tools` workspace holds the tools for development.
@@ -128,7 +128,8 @@ cargo mutants
 
 The settings are in `.cargo/mutants.toml`.
 
-This file is left out of the coverage and the mutation tests.
-An ordinary test cannot run it.
+These files are left out of the coverage and the mutation tests.
+An ordinary test cannot run them.
 
 - `crates/sss-zine/src/main.rs`: the entry point. It builds the file access, the store that keeps the model, and the dispatcher, and opens the window.
+- `crates/sss-zine-ui/src/os_dialog.rs`: the "save as" dialog of the OS. It waits for the artist to answer.

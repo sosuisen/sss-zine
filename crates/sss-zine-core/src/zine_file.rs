@@ -1,0 +1,275 @@
+use std::{
+    io::{Cursor, Read, Write},
+    path::PathBuf,
+};
+
+use image::{ExtendedColorType, ImageEncoder, codecs::png::PngEncoder};
+use serde::{Deserialize, Serialize};
+use serde_json::Number;
+use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
+
+use crate::{
+    ImageObject, Object, ObjectId, Sheet, SheetSize, TextObject,
+    image_object::{DecodedImage, decode_rgba_png},
+};
+
+/// The extension of a save file, without the dot.
+pub const ZINE_EXTENSION: &str = "zine";
+const VERSION: u32 = 1;
+const MANIFEST_NAME: &str = "manifest.json";
+
+#[derive(Serialize, Deserialize)]
+struct Manifest {
+    version: u32,
+    sheet: SheetEntry,
+    objects: Vec<ObjectEntry>,
+}
+
+#[derive(Deserialize)]
+struct VersionEntry {
+    version: Number,
+}
+
+#[derive(Serialize, Deserialize)]
+struct SheetEntry {
+    width: u32,
+    height: u32,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "lowercase")]
+enum ObjectEntry {
+    Image {
+        x: i32,
+        y: i32,
+        width: u32,
+        height: u32,
+        file: String,
+        name: String,
+    },
+    Text {
+        x: i32,
+        y: i32,
+        width: u32,
+        height: u32,
+        font_size: u32,
+        text: String,
+    },
+}
+
+pub(crate) fn with_zine_extension(path: PathBuf) -> PathBuf {
+    let has_extension = path
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case(ZINE_EXTENSION));
+    if has_extension {
+        return path;
+    }
+    let mut path = path.into_os_string();
+    path.push(".");
+    path.push(ZINE_EXTENSION);
+    PathBuf::from(path)
+}
+
+pub(crate) fn write_zine(sheet: &Sheet) -> Vec<u8> {
+    let mut images = Vec::new();
+    let objects = sheet
+        .objects()
+        .iter()
+        .map(|object| match object {
+            Object::Image(image) => {
+                let file = format!("images/{}.png", images.len() + 1);
+                images.push((file.clone(), png_of(image)));
+                ObjectEntry::Image {
+                    x: image.x(),
+                    y: image.y(),
+                    width: image.width(),
+                    height: image.height(),
+                    file,
+                    name: image.file_name(),
+                }
+            }
+            Object::Text(text) => ObjectEntry::Text {
+                x: text.x(),
+                y: text.y(),
+                width: text.width(),
+                height: text.height(),
+                font_size: text.font_size(),
+                text: text.text().to_owned(),
+            },
+        })
+        .collect();
+    let manifest = Manifest {
+        version: VERSION,
+        sheet: SheetEntry {
+            width: sheet.size().width(),
+            height: sheet.size().height(),
+        },
+        objects,
+    };
+    let manifest = serde_json::to_vec_pretty(&manifest).expect("a manifest always turns into JSON");
+
+    let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+    add_entry(
+        &mut zip,
+        MANIFEST_NAME,
+        CompressionMethod::Deflated,
+        &manifest,
+    );
+    for (file, png) in images {
+        add_entry(&mut zip, &file, CompressionMethod::Stored, &png);
+    }
+    zip.finish()
+        .expect("a zip file in memory can always be finished")
+        .into_inner()
+}
+
+fn add_entry(
+    zip: &mut ZipWriter<Cursor<Vec<u8>>>,
+    name: &str,
+    compression: CompressionMethod,
+    content: &[u8],
+) {
+    let options = SimpleFileOptions::default().compression_method(compression);
+    zip.start_file(name, options)
+        .and_then(|()| Ok(zip.write_all(content)?))
+        .expect("an entry of a zip file in memory can always be written");
+}
+
+fn png_of(image: &ImageObject) -> Vec<u8> {
+    let mut png = Vec::new();
+    PngEncoder::new(&mut png)
+        .write_image(
+            image.pixels(),
+            image.width(),
+            image.height(),
+            ExtendedColorType::Rgba8,
+        )
+        .expect("pixels that fill the width and the height always turn into PNG");
+    png
+}
+
+/// The bytes are not a save file that this app can read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReadZineError {
+    /// The bytes are not a save file, or the file is broken.
+    Invalid,
+    /// A newer version of the app made the file. This app does not know its format.
+    NewerVersion,
+}
+
+/// Returns the sheet that the bytes of a save file hold.
+///
+/// The objects are in the stacking order of the file.
+/// Their identities count from 0 at the bottom.
+/// The file of an image is its file name, without a folder.
+///
+/// # Errors
+///
+/// Returns [`ReadZineError::Invalid`] when the bytes are not a save file.
+/// Returns [`ReadZineError::NewerVersion`] when the version of the file is larger than
+/// the version that this app knows.
+pub fn read_zine(bytes: &[u8]) -> Result<Sheet, ReadZineError> {
+    let mut zip = ZipArchive::new(Cursor::new(bytes)).map_err(|_| ReadZineError::Invalid)?;
+    let manifest = entry_of(&mut zip, MANIFEST_NAME)?;
+    let VersionEntry { version } =
+        serde_json::from_slice(&manifest).map_err(|_| ReadZineError::Invalid)?;
+    check_version(&version)?;
+    let manifest: Manifest =
+        serde_json::from_slice(&manifest).map_err(|_| ReadZineError::Invalid)?;
+    let size = SheetSize::new(manifest.sheet.width, manifest.sheet.height)
+        .map_err(|_| ReadZineError::Invalid)?;
+    let objects = manifest
+        .objects
+        .into_iter()
+        .zip(0..)
+        .map(|(entry, id)| object_of(&mut zip, entry, ObjectId(id)))
+        .collect::<Result<_, _>>()?;
+    Ok(Sheet::new(size, objects))
+}
+
+fn check_version(version: &Number) -> Result<(), ReadZineError> {
+    let is_newer = match version.as_u64() {
+        Some(0) => return Err(ReadZineError::Invalid),
+        Some(version) => version > u64::from(VERSION),
+        None if is_integer_above_u64(version) => true,
+        None => return Err(ReadZineError::Invalid),
+    };
+    if is_newer {
+        return Err(ReadZineError::NewerVersion);
+    }
+    Ok(())
+}
+
+fn is_integer_above_u64(number: &Number) -> bool {
+    number
+        .as_f64()
+        .is_some_and(|number| number >= u64::MAX as f64)
+}
+
+fn file_name_of(name: &str) -> &str {
+    name.rsplit(['/', '\\']).next().unwrap_or(name)
+}
+
+fn entry_of(zip: &mut ZipArchive<Cursor<&[u8]>>, name: &str) -> Result<Vec<u8>, ReadZineError> {
+    let mut content = Vec::new();
+    zip.by_name(name)
+        .map_err(|_| ReadZineError::Invalid)?
+        .read_to_end(&mut content)
+        .map_err(|_| ReadZineError::Invalid)?;
+    Ok(content)
+}
+
+fn object_of(
+    zip: &mut ZipArchive<Cursor<&[u8]>>,
+    entry: ObjectEntry,
+    id: ObjectId,
+) -> Result<Object, ReadZineError> {
+    match entry {
+        ObjectEntry::Image {
+            x,
+            y,
+            width,
+            height,
+            file,
+            name,
+        } => {
+            let image = decode_rgba_png(&entry_of(zip, &file)?).ok_or(ReadZineError::Invalid)?;
+            if (image.width, image.height) != (width, height) {
+                return Err(ReadZineError::Invalid);
+            }
+            let DecodedImage { pixels, .. } = image;
+            Ok(Object::Image(ImageObject {
+                id,
+                path: PathBuf::from(file_name_of(&name)),
+                width,
+                height,
+                x,
+                y,
+                pixels,
+            }))
+        }
+        ObjectEntry::Text {
+            x,
+            y,
+            width,
+            height,
+            font_size,
+            text,
+        } => Ok(Object::Text(TextObject {
+            id,
+            text,
+            font_size: positive(font_size)?,
+            width: positive(width)?,
+            height: positive(height)?,
+            x,
+            y,
+        })),
+    }
+}
+
+fn positive(value: u32) -> Result<u32, ReadZineError> {
+    if value == 0 {
+        return Err(ReadZineError::Invalid);
+    }
+    Ok(value)
+}
