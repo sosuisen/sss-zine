@@ -119,4 +119,5 @@ Freyaがファイルのドロップを渡すのは、落とした後に最初に
 - [ADR 003: Selection State Machine](adr/adr-003-selection-state-machine.md)
 - [ADR 004: One Layer per Object](adr/adr-004-one-layer-per-object.md)
 - [ADR 005: Single Ordered Object List](adr/adr-005-single-ordered-object-list.md)
+- [ADR 006: Core Decodes Images](adr/adr-006-core-decodes-images.md)
 - [ストーリーマップ](storymap.md)
