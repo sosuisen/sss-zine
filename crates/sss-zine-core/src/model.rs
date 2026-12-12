@@ -69,16 +69,6 @@ pub enum Event {
     ///
     /// The object is selected. A click on the selected object does nothing.
     ClickObject(ObjectId),
-    /// The artist dragged the selected object.
-    ///
-    /// The top left corner of the object moves to the point, in pixels of the sheet.
-    /// The point is rounded to whole pixels.
-    MoveSelected {
-        /// The new left edge of the object.
-        x: f32,
-        /// The new top edge of the object.
-        y: f32,
-    },
 }
 
 /// The state of the app.
@@ -135,6 +125,22 @@ impl Model {
         }
     }
 
+    /// Returns the selected object, or [`None`] when no object is selected.
+    ///
+    /// The events that need a selection go through the returned value.
+    pub fn selected_mut(&mut self) -> Option<SelectedObject<'_>> {
+        match self.selection {
+            Selection::NoSelection => None,
+            Selection::ImageSelected(id) => self
+                .sheet
+                .as_mut()?
+                .images
+                .iter_mut()
+                .find(|image| image.id == id)
+                .map(|image| SelectedObject { image }),
+        }
+    }
+
     /// Handles an event from the screen.
     ///
     /// # Panics
@@ -145,7 +151,6 @@ impl Model {
             Event::CreateSheet(size) => self.create_sheet(size),
             Event::DropFiles { paths, at } => self.drop_files(paths, at),
             Event::ClickObject(id) => self.click_object(id),
-            Event::MoveSelected { x, y } => self.move_selected(x, y),
         }
     }
 
@@ -206,21 +211,41 @@ impl Model {
         );
         self.selection = Selection::ImageSelected(id);
     }
+}
 
-    fn move_selected(&mut self, x: f32, y: f32) {
-        let sheet = self
-            .sheet
-            .as_mut()
-            .expect("contract: MoveSelected must not arrive before the sheet is made");
-        let Selection::ImageSelected(id) = self.selection else {
-            panic!("contract: MoveSelected must not arrive while nothing is selected");
-        };
-        let image = sheet
-            .images
-            .iter_mut()
-            .find(|image| image.id == id)
-            .expect("contract: the selected image is on the sheet");
-        image.x = x.round() as i32;
-        image.y = y.round() as i32;
+/// What the screen tells the selected object.
+///
+/// These events can be sent only while an object is selected.
+#[derive(Debug, Clone, PartialEq)]
+pub enum SelectedEvent {
+    /// The artist dragged the object.
+    ///
+    /// The top left corner of the object moves to the point, in pixels of the sheet.
+    /// The point is rounded to whole pixels.
+    Move {
+        /// The new left edge of the object.
+        x: f32,
+        /// The new top edge of the object.
+        y: f32,
+    },
+}
+
+/// The selected object, open to the events that need a selection.
+///
+/// [`Model::selected_mut`] hands it out.
+#[derive(Debug)]
+pub struct SelectedObject<'a> {
+    image: &'a mut ImageObject,
+}
+
+impl SelectedObject<'_> {
+    /// Handles an event from the screen.
+    pub fn handle(&mut self, event: SelectedEvent) {
+        match event {
+            SelectedEvent::Move { x, y } => {
+                self.image.x = x.round() as i32;
+                self.image.y = y.round() as i32;
+            }
+        }
     }
 }
