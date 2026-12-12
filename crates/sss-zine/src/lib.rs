@@ -258,7 +258,7 @@ impl Component for SheetView {
                     sheet_origin.set_if_modified(Some((event.area.min_x(), event.area.min_y())));
                 })
                 .children(sheet.objects().iter().enumerate().map(|(index, object)| {
-                    object_view(object, &handles, scale, object_layer(index), model)
+                    object_view(object, &handles, scale, object_layer(index))
                 }))
                 .maybe_child(selected_object.map(|object| {
                     selection_frame(object, scale, object_layer(sheet.objects().len()))
@@ -416,11 +416,9 @@ fn text_item(object: &TextObject, is_selected: bool, mut model: State<Model>) ->
         .into_element()
 }
 
-fn text_view(object: &TextObject, scale: f32, layer: i16, mut model: State<Model>) -> Element {
-    let id = object.id();
-    let height = object.height();
+fn text_view(object: &TextObject, scale: f32, layer: i16) -> Element {
     label()
-        .key(id)
+        .key(object.id())
         .layer(layer)
         .a11y_alt("テキストのオブジェクト")
         .position(
@@ -432,19 +430,6 @@ fn text_view(object: &TextObject, scale: f32, layer: i16, mut model: State<Model
         .color((0, 0, 0))
         .font_size(object.font_size() as f32 * scale)
         .text(object.text().to_owned())
-        .on_sized(move |event: Event<SizedEventData>| {
-            let measured = event.area.height();
-            if model
-                .peek()
-                .sheet_length(measured)
-                .is_some_and(|measured| measured != height)
-            {
-                model.write().handle(ModelEvent::TextMeasured {
-                    id,
-                    height: measured,
-                });
-            }
-        })
         .into_element()
 }
 
@@ -474,16 +459,10 @@ fn selection_frame(object: &Object, scale: f32, layer: i16) -> Element {
         .into_element()
 }
 
-fn object_view(
-    object: &Object,
-    handles: &ImageHandles,
-    scale: f32,
-    layer: i16,
-    model: State<Model>,
-) -> Element {
+fn object_view(object: &Object, handles: &ImageHandles, scale: f32, layer: i16) -> Element {
     match object {
         Object::Image(image) => image_view(image, handles.of(image), scale, layer),
-        Object::Text(text) => text_view(text, scale, layer, model),
+        Object::Text(text) => text_view(text, scale, layer),
     }
 }
 
