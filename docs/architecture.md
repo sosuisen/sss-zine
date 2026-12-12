@@ -34,7 +34,7 @@ sss-zineは、描き手がzineのページを作るためのデスクトップ�
 
 | モジュール | 主な型 | 役割 |
 | --- | --- | --- |
-| `sheet_size` | `SheetSize`、`SheetSizeError`、`SheetSizePreset`、`SHEET_SIZE_PRESETS` | 台紙のサイズ。各辺は1pxから16384pxで、範囲の外の値は作れない。文字列から作る`parse`を持つ。`side_input`は、入力欄の文字列を半角の数字に直し、数字でない文字があれば断る。`SHEET_SIZE_PRESETS`は、ダイアログのメニューに出す3つの規定値である。`SheetSizePreset::matching`は、サイズから規定値を探す。 |
+| `sheet_size` | `SheetSize`、`SheetSizeError`、`SheetSizePreset`、`SHEET_SIZE_PRESETS` | 台紙のサイズ。各辺は1pxから16384pxで、範囲の外の値は作れない。文字列から作る`parse`を持つ。`fit_scale`は、表示の領域に台紙の全体が収まる倍率を返す。`side_input`は、入力欄の文字列を半角の数字に直し、数字でない文字があれば断る。`SHEET_SIZE_PRESETS`は、ダイアログのメニューに出す3つの規定値である。`SheetSizePreset::matching`は、サイズから規定値を探す。 |
 | `model` | `Model`、`Event`、`Sheet` | アプリの状態。`Model::handle`が`Event`を受けて、状態を変える。契約に違反するイベントが届くと、panicする。 |
 | `settings` | （公開しない） | 設定のファイルを読み書きする。 |
 
@@ -50,7 +50,8 @@ sss-zineは、描き手がzineのページを作るためのデスクトップ�
 
 `root`は、`Model`をFreyaの`State`に入れて持つ。
 横と縦の入力欄の文字列は、`SheetSizeDialog`が自分の状態として持つ。
-台紙の画面は、上の帯に台紙のサイズを、その下に台紙を等倍で描く。
+台紙の画面は、コンポーネント`SheetView`である。上の帯に台紙のサイズと表示倍率を、その下に台紙を描く。
+`SheetView`は、帯の下の領域の大きさをFreyaから受け取り、`SheetSize::fit_scale`で、台紙の全体が収まる倍率を求める。
 
 ## 外部とのやり取り
 
