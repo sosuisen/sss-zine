@@ -69,7 +69,8 @@ pub enum Event {
     },
     /// The artist pressed the button that adds a text, in the object panel.
     ///
-    /// A text is added at the center of the sheet, on top of the other objects.
+    /// A text without characters is added at the center of the sheet, on top of the other
+    /// objects.
     /// The text is selected.
     AddTextPressed,
     /// The artist clicked an object in the object panel.
@@ -96,10 +97,10 @@ pub struct Model {
     selection: Selection,
     view_size: Option<(f32, f32)>,
     next_object_id: u64,
+    composition: String,
 }
 
 const SHEET_MARGIN: f32 = 16.;
-const NEW_TEXT: &str = "テキスト";
 const NEW_TEXT_FONT_SIZE: u32 = 32;
 const NEW_TEXT_WIDTH: u32 = 400;
 const NEW_TEXT_HEIGHT: u32 = 100;
@@ -118,6 +119,7 @@ impl Model {
             selection: Selection::NoSelection,
             view_size: None,
             next_object_id: 0,
+            composition: String::new(),
         }
     }
 
@@ -192,6 +194,23 @@ impl Model {
         }
     }
 
+    /// Returns the selected text, or [`None`] when no text is selected.
+    ///
+    /// The events that need a selected text go through the returned value.
+    pub fn selected_text_mut(&mut self) -> Option<SelectedText<'_>> {
+        match self.selection {
+            Selection::NoSelection | Selection::ImageSelected(_) => None,
+            Selection::TextSelected(id) => Some(SelectedText { model: self, id }),
+        }
+    }
+
+    /// Returns the characters that the input method is composing for the selected text.
+    ///
+    /// They are not in the text yet. It is empty while nothing is composed.
+    pub fn composition(&self) -> &str {
+        &self.composition
+    }
+
     /// Handles an event from the screen.
     ///
     /// # Panics
@@ -250,7 +269,7 @@ impl Model {
             y: (center.1 - height as f32 / 2.).round() as i32,
             pixels,
         }));
-        self.selection = Selection::ImageSelected(id);
+        self.select(Selection::ImageSelected(id));
     }
 
     fn add_text(&mut self) {
@@ -263,14 +282,21 @@ impl Model {
         self.next_object_id += 1;
         sheet.objects.push(Object::Text(TextObject {
             id,
-            text: NEW_TEXT.to_owned(),
+            text: String::new(),
             font_size: NEW_TEXT_FONT_SIZE,
             width: NEW_TEXT_WIDTH,
             height: NEW_TEXT_HEIGHT,
             x: (center.0 - NEW_TEXT_WIDTH as f32 / 2.).round() as i32,
             y: (center.1 - NEW_TEXT_HEIGHT as f32 / 2.).round() as i32,
         }));
-        self.selection = Selection::TextSelected(id);
+        self.select(Selection::TextSelected(id));
+    }
+
+    fn select(&mut self, selection: Selection) {
+        if self.selection != selection {
+            self.composition.clear();
+        }
+        self.selection = selection;
     }
 
     fn view_resized(&mut self, width: f32, height: f32) {
@@ -291,10 +317,11 @@ impl Model {
             .iter()
             .find(|object| object.id() == id)
             .expect("contract: ObjectClicked must name an object on the sheet");
-        self.selection = match object {
+        let selection = match object {
             Object::Image(_) => Selection::ImageSelected(id),
             Object::Text(_) => Selection::TextSelected(id),
         };
+        self.select(selection);
     }
 }
 
@@ -347,5 +374,76 @@ impl SelectedObject<'_> {
             .as_mut()
             .and_then(|sheet| sheet.objects.iter_mut().find(|object| object.id() == id))
             .expect("contract: the selected object is on the sheet")
+    }
+}
+
+/// What the screen tells the selected text.
+///
+/// These events can be sent only while a text is selected.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TextSelectedEvent {
+    /// The artist typed characters, or the input method committed them.
+    ///
+    /// The characters are added to the end of the text.
+    CharactersTyped(String),
+    /// The artist pressed the Backspace key.
+    ///
+    /// The last character of the text is removed. An empty text does not change.
+    BackspacePressed,
+    /// The artist pressed the Enter key.
+    ///
+    /// A line break is added to the end of the text.
+    EnterPressed,
+    /// The input method changed the characters that it is composing.
+    ///
+    /// The model keeps them apart from the text. An empty string ends the composition.
+    CompositionChanged(String),
+}
+
+/// The selected text, open to the events that need a selected text.
+///
+/// [`Model::selected_text_mut`] hands it out.
+#[derive(Debug)]
+pub struct SelectedText<'a> {
+    model: &'a mut Model,
+    id: ObjectId,
+}
+
+impl SelectedText<'_> {
+    /// Handles an event from the screen.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the selected text is not on the sheet.
+    /// The model does not let this happen.
+    pub fn handle(&mut self, event: TextSelectedEvent) {
+        match event {
+            TextSelectedEvent::CharactersTyped(characters) => {
+                self.text_mut().text.push_str(&characters);
+            }
+            TextSelectedEvent::BackspacePressed => {
+                self.text_mut().text.pop();
+            }
+            TextSelectedEvent::EnterPressed => {
+                self.text_mut().text.push('\n');
+            }
+            TextSelectedEvent::CompositionChanged(characters) => {
+                self.model.composition = characters;
+            }
+        }
+    }
+
+    fn text_mut(&mut self) -> &mut TextObject {
+        let id = self.id;
+        self.model
+            .sheet
+            .as_mut()
+            .and_then(|sheet| {
+                sheet.objects.iter_mut().find_map(|object| match object {
+                    Object::Text(text) if text.id == id => Some(text),
+                    _ => None,
+                })
+            })
+            .expect("contract: the selected text is on the sheet")
     }
 }
