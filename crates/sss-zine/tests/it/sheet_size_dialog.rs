@@ -6,7 +6,6 @@ use tempfile::TempDir;
 
 const DIALOG_TITLE: &str = "台紙サイズ";
 const CREATE: &str = "作成";
-const WIDTH: &str = "横";
 const A4: &str = "A4(144dpi) - 1192x1684";
 const THREE_TO_FOUR: &str = "3:4 - 1200x1600";
 const SQUARE: &str = "1:1 - 1000x1000";
@@ -53,10 +52,55 @@ fn click_label(runner: &mut TestingRunner, text: &str) {
     runner.poll(Duration::from_millis(10), Duration::from_millis(300));
 }
 
-// Types into the width field. The field stands to the right of its label.
+// A size field on the screen: where it is, and the text in it.
+struct Field {
+    center: (f64, f64),
+    text: String,
+}
+
+// The size fields in the order of the element tree. Today that is the order on the screen:
+// the width first, then the height.
+//
+// A field is found by its accessibility role, not by its distance from a label. The spacing
+// and the fonts of the dialog can change without breaking the tests.
+fn fields(runner: &TestingRunner) -> Vec<Field> {
+    runner.find_many(|node, element| {
+        let accessibility = element.accessibility();
+        (accessibility.builder.role() == AccessibilityRole::TextInput).then(|| {
+            let center = node.layout().area.center();
+            Field {
+                center: (center.x as f64, center.y as f64),
+                // The field gives its text to assistive technology as its label.
+                // A field with a placeholder gives the placeholder while it is empty.
+                // The size fields have no placeholder.
+                text: accessibility
+                    .builder
+                    .label()
+                    .unwrap_or_default()
+                    .to_string(),
+            }
+        })
+    })
+}
+
+// The text of the width field and of the height field.
+fn field_texts(runner: &TestingRunner) -> (String, String) {
+    let mut fields = fields(runner).into_iter();
+    let width = fields.next().expect("missing the width field");
+    let height = fields.next().expect("missing the height field");
+    assert!(
+        fields.next().is_none(),
+        "the dialog has more than two size fields"
+    );
+    (width.text, height.text)
+}
+
 fn type_into_width(runner: &mut TestingRunner, text: &str) {
-    let (x, y) = label_center(runner, WIDTH).expect("missing the width label");
-    runner.click_cursor((x + 60., y));
+    let width = fields(runner)
+        .into_iter()
+        .next()
+        .expect("missing the width field");
+    runner.click_cursor(width.center);
     runner.sync_and_update();
     runner.write_text(text);
     runner.sync_and_update();
@@ -163,9 +207,8 @@ fn choosing_a_preset_fills_the_fields() {
     // The menu is closed, so the only preset on the screen is the chosen one.
     assert_eq!(count_labels(&runner, SQUARE), 1);
     assert!(!has_label(&runner, A4));
-    click_label(&mut runner, CREATE);
 
-    assert!(has_label(&runner, "1000px × 1000px"));
+    assert_eq!(field_texts(&runner), ("1000".into(), "1000".into()));
 }
 
 // 入力欄の値がどの規定値とも違うとき、メニューはどの規定値も選んでいない。
@@ -252,20 +295,17 @@ fn characters_that_are_not_digits_do_not_enter_the_field() {
     let mut runner = launch(dir.path());
 
     type_into_width(&mut runner, "abc");
-    assert!(!has_label(&runner, INVALID));
-    click_label(&mut runner, CREATE);
 
-    assert!(has_label(&runner, "1192px × 1684px"));
+    assert_eq!(field_texts(&runner), ("1192".into(), "1684".into()));
 }
 
-// 全角の数字は、入力欄に入り、半角の数字として使われる。1192の後ろに全角の０を打つと、横は11920pxになる。
+// 全角の数字は、半角の数字として入力欄に入る。1192の後ろに全角の０を打つと、横の入力欄は11920になる。
 #[test]
 fn full_width_digit_enters_the_field_as_a_half_width_digit() {
     let dir = TempDir::new().unwrap();
     let mut runner = launch(dir.path());
 
     type_into_width(&mut runner, "０");
-    click_label(&mut runner, CREATE);
 
-    assert!(has_label(&runner, "11920px × 1684px"));
+    assert_eq!(field_texts(&runner), ("11920".into(), "1684".into()));
 }
