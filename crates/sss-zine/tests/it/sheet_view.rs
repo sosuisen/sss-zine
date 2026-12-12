@@ -47,6 +47,17 @@ fn area_of(node: &freya_testing::TestingNode) -> Area {
 // Starts the app in a window of the given size, with this size as the last sheet size, and
 // presses the create button.
 fn show_sheet(settings_dir: &Path, window: (f32, f32), sheet: (u32, u32)) -> TestingRunner {
+    show_sheet_at_display_scale(settings_dir, window, sheet, 1.)
+}
+
+// The same, on a display with the given scale factor. Windows calls it the scale of the display:
+// 1.5 is 150%. The window size and all areas are then in physical pixels.
+fn show_sheet_at_display_scale(
+    settings_dir: &Path,
+    window: (f32, f32),
+    sheet: (u32, u32),
+    display_scale: f64,
+) -> TestingRunner {
     fs::write(
         settings_dir.join("settings.json"),
         format!(
@@ -60,7 +71,7 @@ fn show_sheet(settings_dir: &Path, window: (f32, f32), sheet: (u32, u32)) -> Tes
         move || sss_zine::root(settings_dir.clone()),
         window.into(),
         |_| (),
-        1.,
+        display_scale,
     );
     runner.sync_and_update();
 
@@ -283,6 +294,26 @@ fn image_dropped_on_the_sheet_is_shown_centred_at_the_drop_point() {
     assert_eq!(images.len(), 1);
     assert_near(images[0].width, 200.);
     assert_near(images[0].height, 100.);
+    assert_near(images[0].center().0, point.0);
+    assert_near(images[0].center().1, point.1);
+}
+
+// 画面の拡大率が150%でも、画像の中心は落とした位置に来る。画像は、台紙と同じく1.5倍の大きさで表示される。
+#[test]
+fn image_is_centred_at_the_drop_point_on_a_display_scaled_to_150_percent() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet_at_display_scale(dir.path(), (1536., 1152.), (600, 400), 1.5);
+    let file = png(dir.path(), "sample.png", 200, 100);
+    let sheet = sheet_area(&runner);
+    assert_near(sheet.width, 900.);
+    let point = (sheet.left + 525., sheet.top + 180.);
+
+    drop_files(&mut runner, &[file], point);
+
+    let images = image_areas(&runner);
+    assert_eq!(images.len(), 1);
+    assert_near(images[0].width, 300.);
+    assert_near(images[0].height, 150.);
     assert_near(images[0].center().0, point.0);
     assert_near(images[0].center().1, point.1);
 }
