@@ -34,6 +34,13 @@ pub(crate) fn toolbar(
                 .child("保存"),
         )
         .child(open_button(store, dispatcher, dialogs))
+        .child(
+            Button::new()
+                .on_press(move |_| {
+                    send(store, dispatcher, dialogs, ModelEvent::ExportPressed);
+                })
+                .child("書き出す"),
+        )
         .child(label().text(format!("{}px × {}px", size.width(), size.height())));
     if let Some(scale) = model.scale() {
         toolbar = toolbar.child(label().text(format!("{}%", (scale * 100.).round())));
