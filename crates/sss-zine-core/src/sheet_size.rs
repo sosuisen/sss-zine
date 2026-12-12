@@ -90,10 +90,15 @@ impl SheetSizePreset {
     pub fn size(&self) -> SheetSize {
         self.size
     }
+
+    /// The preset that has this size, if there is one.
+    pub fn matching(size: SheetSize) -> Option<&'static SheetSizePreset> {
+        SHEET_SIZE_PRESETS.iter().find(|preset| preset.size == size)
+    }
 }
 
 /// The presets, in the order of the menu.
-pub const SHEET_SIZE_PRESETS: [SheetSizePreset; 3] = [
+pub static SHEET_SIZE_PRESETS: [SheetSizePreset; 3] = [
     // A4 is about 596pt x 842pt. At 144dpi, 1pt is 2px.
     preset("A4(144dpi)", 1192, 1684),
     preset("3:4", 1200, 1600),

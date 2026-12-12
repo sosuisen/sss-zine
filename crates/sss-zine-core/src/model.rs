@@ -74,7 +74,6 @@ impl Model {
             "contract: CreateSheet must not arrive when a sheet exists"
         );
         self.sheet = Some(Sheet { size });
-        self.last_sheet_size = size;
         // Why the error is dropped: the saved size only saves typing at the next launch.
         let _ = settings::save_last_sheet_size(&self.settings_dir, size);
     }

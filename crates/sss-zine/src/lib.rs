@@ -8,9 +8,6 @@ use std::path::PathBuf;
 use freya::prelude::*;
 use sss_zine_core::{Event as ModelEvent, Model, SHEET_SIZE_PRESETS, SheetSize, SheetSizePreset};
 
-/// The text shown while the fields do not hold a sheet size.
-const INVALID_SIZE: &str = "横と縦は、1pxから16384pxまでの整数で入力してください。";
-
 /// The text of the preset menu while the fields differ from every preset.
 const NO_PRESET: &str = "規定値";
 
@@ -27,52 +24,72 @@ pub fn root(settings_dir: PathBuf) -> impl IntoElement {
     let sheet_size = model.read().sheet().map(|sheet| sheet.size());
     match sheet_size {
         Some(size) => sheet_view(size).into_element(),
-        None => sheet_size_dialog(model).into_element(),
+        None => SheetSizeDialog { model }.into_element(),
     }
 }
 
-fn sheet_size_dialog(mut model: State<Model>) -> impl IntoElement {
-    let last = model.peek().last_sheet_size();
-    let width = use_state(move || last.width().to_string());
-    let height = use_state(move || last.height().to_string());
+/// The dialog at launch. The artist chooses the size of the sheet here.
+///
+/// Why a component and not a function: the dialog has its own state, and it is on the
+/// screen only until the sheet is made. Hooks must not be called on a condition, so they
+/// live in the scope of this component and not in the scope of `root`.
+#[derive(PartialEq)]
+struct SheetSizeDialog {
+    model: State<Model>,
+}
 
-    let size = SheetSize::parse(&width.read(), &height.read());
+impl Component for SheetSizeDialog {
+    fn render(&self) -> impl IntoElement {
+        let mut model = self.model;
+        let last = model.peek().last_sheet_size();
+        let width = use_state(move || last.width().to_string());
+        let height = use_state(move || last.height().to_string());
 
-    let on_create = move |_| {
-        // The button is disabled while the fields are wrong, so `Err` does not come here.
-        if let Ok(size) = SheetSize::parse(&width.read(), &height.read()) {
+        let size = SheetSize::parse(&width.read(), &height.read());
+
+        let on_create = move |_| {
+            let size = SheetSize::parse(&width.read(), &height.read())
+                .expect("contract: the create button is disabled while the fields are wrong");
             model.write().handle(ModelEvent::CreateSheet(size));
+        };
+
+        let mut dialog = rect()
+            // Why a fixed width: the text of the preset menu changes with the chosen
+            // preset, and a dialog that fits its content would change its width with it.
+            .width(Size::px(DIALOG_WIDTH))
+            .padding(24.)
+            .spacing(12.)
+            .corner_radius(8.)
+            .background((255, 255, 255))
+            .color((0, 0, 0))
+            .child(label().font_size(20.).text("台紙サイズ"))
+            .child(preset_menu(size.ok(), width, height))
+            .child(side_field("横", width))
+            .child(side_field("縦", height));
+        if size.is_err() {
+            dialog = dialog.child(label().color((200, 0, 0)).text(invalid_size_text()));
         }
-    };
+        dialog = dialog.child(
+            Button::new()
+                .enabled(size.is_ok())
+                .on_press(on_create)
+                .child("作成"),
+        );
 
-    let mut dialog = rect()
-        // Why a fixed width: the text of the preset menu changes with the chosen preset,
-        // and a dialog that fits its content would change its width with it.
-        .width(Size::px(DIALOG_WIDTH))
-        .padding(24.)
-        .spacing(12.)
-        .corner_radius(8.)
-        .background((255, 255, 255))
-        .color((0, 0, 0))
-        .child(label().font_size(20.).text("台紙サイズ"))
-        .child(preset_menu(size.ok(), width, height))
-        .child(side_field("横", width))
-        .child(side_field("縦", height));
-    if size.is_err() {
-        dialog = dialog.child(label().color((200, 0, 0)).text(INVALID_SIZE));
+        rect()
+            .expanded()
+            .center()
+            .background((90, 90, 90))
+            .child(dialog)
     }
-    dialog = dialog.child(
-        Button::new()
-            .enabled(size.is_ok())
-            .on_press(on_create)
-            .child("作成"),
-    );
+}
 
-    rect()
-        .expanded()
-        .center()
-        .background((90, 90, 90))
-        .child(dialog)
+/// The text shown while the fields do not hold a sheet size.
+fn invalid_size_text() -> String {
+    format!(
+        "横と縦は、1pxから{}pxまでの整数で入力してください。",
+        SheetSize::MAX_SIDE
+    )
 }
 
 /// The menu of the presets. Choosing a preset writes its size into the fields.
@@ -84,9 +101,7 @@ fn preset_menu(
     mut width: State<String>,
     mut height: State<String>,
 ) -> impl IntoElement {
-    let selected = SHEET_SIZE_PRESETS
-        .iter()
-        .find(|preset| Some(preset.size()) == size);
+    let selected = size.and_then(SheetSizePreset::matching);
     let selected_text = selected.map_or(NO_PRESET.to_string(), preset_text);
 
     Select::new()
@@ -118,18 +133,32 @@ fn side_field(name: &'static str, value: State<String>) -> impl IntoElement {
         .child(label().text("px"))
 }
 
+/// The screen after the sheet is made: a bar with the size, and the sheet under it.
+///
+/// The sheet is drawn at 100%. A sheet larger than the window is cut at the edge of the
+/// window. The size stays in the bar, so it is on the screen for any sheet.
 fn sheet_view(size: SheetSize) -> impl IntoElement {
     rect()
         .expanded()
-        .center()
-        .spacing(8.)
         .background((90, 90, 90))
-        .color((255, 255, 255))
-        .child(label().text(format!("{}px × {}px", size.width(), size.height())))
         .child(
             rect()
-                .width(Size::px(size.width() as f32))
-                .height(Size::px(size.height() as f32))
-                .background((255, 255, 255)),
+                .width(Size::fill())
+                .padding(8.)
+                .background((60, 60, 60))
+                .color((255, 255, 255))
+                .child(label().text(format!("{}px × {}px", size.width(), size.height()))),
+        )
+        .child(
+            rect()
+                .expanded()
+                .padding(16.)
+                .overflow(Overflow::Clip)
+                .child(
+                    rect()
+                        .width(Size::px(size.width() as f32))
+                        .height(Size::px(size.height() as f32))
+                        .background((255, 255, 255)),
+                ),
         )
 }
