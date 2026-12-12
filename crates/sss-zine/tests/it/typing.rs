@@ -207,7 +207,7 @@ fn typing_does_nothing_while_an_image_is_selected() {
     add_text(&mut runner);
     drop_files(
         &mut runner,
-        &[plain_png(dir.path(), "sample.png", 20, 20, RED)],
+        &[plain_png(dir.path(), "sample.png", 20, RED)],
         (100., 100.),
     );
     assert!(items(&runner)[0].is_selected);
