@@ -21,8 +21,6 @@ impl Sheet {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Event {
     /// The artist chose the size in the dialog at launch.
-    ///
-    /// Contract: no sheet exists yet.
     CreateSheet(SheetSize),
 }
 
