@@ -19,7 +19,7 @@ GUIは、Freyaで作る（ADR 001）。
 | 台紙サイズのダイアログ | 起動してから、台紙が作られるまで。 |
 | 台紙の画面 | 台紙が作られた後。左に台紙、右にオブジェクトパネルがある。 |
 
-描き手から見た機能の一覧は、[機能一覧](features.md)にある。
+描き手から見た機能の一覧は、[機能](features.md)にある。
 
 ## クレート
 
@@ -99,7 +99,7 @@ sss-zine ──→ sss-zine-ui ──→ sss-zine-dispatcher ──→ sss-zine-
 
 | 知りたいこと | 読む所 |
 | --- | --- |
-| アプリができること | [機能一覧](features.md) |
+| アプリができること | [機能](features.md) |
 | 状態と、イベントの一覧 | `crates/sss-zine-core/src/model.rs`の`Model`と`Event` |
 | イベントごとの動き | `crates/sss-zine-core/tests/it/`のテスト |
 | 画面の組み立て | `crates/sss-zine-ui/src/lib.rs`の`root` |
