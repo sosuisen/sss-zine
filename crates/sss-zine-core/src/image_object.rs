@@ -34,6 +34,14 @@ impl ImageObject {
         &self.path
     }
 
+    /// Returns the file name of the image, without the folder.
+    pub fn file_name(&self) -> String {
+        self.path
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default()
+    }
+
     /// Returns the width in pixels of the sheet.
     pub fn width(&self) -> u32 {
         self.width
