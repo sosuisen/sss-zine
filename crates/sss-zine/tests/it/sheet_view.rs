@@ -1,4 +1,7 @@
-use std::{fs, path::Path};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 use freya::prelude::*;
 use freya_testing::prelude::*;
@@ -6,6 +9,7 @@ use tempfile::TempDir;
 
 const CREATE: &str = "作成";
 const SHEET: &str = "台紙";
+const IMAGE: &str = "画像";
 
 /// A rectangle on the screen, in pixels of the window.
 #[derive(Debug, Clone, Copy)]
@@ -17,6 +21,10 @@ struct Area {
 }
 
 impl Area {
+    fn center(&self) -> (f32, f32) {
+        (self.left + self.width / 2., self.top + self.height / 2.)
+    }
+
     fn right(&self) -> f32 {
         self.left + self.width
     }
@@ -98,6 +106,44 @@ fn scale_percent(runner: &TestingRunner) -> u32 {
                 .and_then(|label| label.text.strip_suffix('%')?.parse::<u32>().ok())
         })
         .expect("missing the scale")
+}
+
+// The images on the sheet, from the bottom to the top.
+fn image_areas(runner: &TestingRunner) -> Vec<Area> {
+    runner.find_many(|node, element| {
+        (element.accessibility().builder.label() == Some(IMAGE)).then(|| area_of(&node))
+    })
+}
+
+// Whether the sheet has a border. The border shows that a file can be dropped.
+fn sheet_is_highlighted(runner: &TestingRunner) -> bool {
+    runner
+        .find(|_, element| {
+            (element.accessibility().builder.label() == Some(SHEET))
+                .then(|| !element.style().borders.is_empty())
+        })
+        .expect("missing the sheet")
+}
+
+// A PNG file of the given size in pixels.
+fn png(dir: &Path, name: &str, width: u32, height: u32) -> PathBuf {
+    let path = dir.join(name);
+    image::RgbImage::new(width, height).save(&path).unwrap();
+    path
+}
+
+fn send_files(runner: &mut TestingRunner, name: FileEventName, files: &[PathBuf], at: (f32, f32)) {
+    runner.send_event(PlatformEvent::File {
+        name,
+        cursor: (at.0 as f64, at.1 as f64).into(),
+        file_paths: files.to_vec(),
+    });
+    runner.sync_and_update();
+    runner.sync_and_update();
+}
+
+fn drop_files(runner: &mut TestingRunner, files: &[PathBuf], at: (f32, f32)) {
+    send_files(runner, FileEventName::FileDrop, files, at);
 }
 
 fn assert_near(actual: f32, expected: f32) {
@@ -220,4 +266,147 @@ fn tall_sheet_is_centred_horizontally() {
 
     let sheet = sheet_area(&runner);
     assert_near(sheet.left, 1024. - sheet.right());
+}
+
+// 台紙の上に画像ファイルを落とすと、画像が、元のピクセルの大きさで、中心を落とした位置に合わせて表示される。台紙は100%で表示されている。
+#[test]
+fn image_dropped_on_the_sheet_is_shown_centred_at_the_drop_point() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    let file = png(dir.path(), "sample.png", 200, 100);
+    let sheet = sheet_area(&runner);
+    let point = (sheet.left + 350., sheet.top + 120.);
+
+    drop_files(&mut runner, &[file], point);
+
+    let images = image_areas(&runner);
+    assert_eq!(images.len(), 1);
+    assert_near(images[0].width, 200.);
+    assert_near(images[0].height, 100.);
+    assert_near(images[0].center().0, point.0);
+    assert_near(images[0].center().1, point.1);
+}
+
+// 縮小された台紙では、画像も同じ倍率で縮小され、中心は落とした位置に来る。
+#[test]
+fn image_on_a_shrunk_sheet_is_shrunk_at_the_same_scale() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (1192, 1684));
+    let file = png(dir.path(), "sample.png", 400, 200);
+    let sheet = sheet_area(&runner);
+    let scale = sheet.width / 1192.;
+    let point = (sheet.left + sheet.width / 4., sheet.top + sheet.height / 3.);
+
+    drop_files(&mut runner, &[file], point);
+
+    let images = image_areas(&runner);
+    assert_eq!(images.len(), 1);
+    assert_near(images[0].width, 400. * scale);
+    assert_near(images[0].height, 200. * scale);
+    assert_near(images[0].center().0, point.0);
+    assert_near(images[0].center().1, point.1);
+}
+
+// 台紙の外に落とした画像は、台紙の中央に表示される。上の帯の上と、台紙の左の背景の上で確かめる。
+#[test]
+fn image_dropped_outside_the_sheet_is_shown_at_the_center_of_the_sheet() {
+    let dir = TempDir::new().unwrap();
+    let file = png(dir.path(), "sample.png", 200, 100);
+
+    for point in [(500., 5.), (5., 400.)] {
+        let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+        let sheet = sheet_area(&runner);
+
+        drop_files(&mut runner, std::slice::from_ref(&file), point);
+
+        let images = image_areas(&runner);
+        assert_eq!(images.len(), 1, "{point:?}");
+        assert_near(images[0].center().0, sheet.center().0);
+        assert_near(images[0].center().1, sheet.center().1);
+    }
+}
+
+// 2枚目の画像を落とすと、画像は2つ表示される。
+#[test]
+fn two_dropped_images_are_both_shown() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    let first = png(dir.path(), "first.png", 200, 100);
+    let second = png(dir.path(), "second.png", 30, 40);
+    let sheet = sheet_area(&runner);
+
+    drop_files(&mut runner, &[first], sheet.center());
+    drop_files(&mut runner, &[second], (sheet.left + 50., sheet.top + 50.));
+
+    let images = image_areas(&runner);
+    assert_eq!(images.len(), 2);
+    assert_near(images[0].width, 200.);
+    assert_near(images[1].width, 30.);
+}
+
+// PNGでもJPEGでもないファイルと、複数のファイルは、落としても何も表示されない。
+#[test]
+fn files_that_are_not_accepted_show_nothing() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    let text = dir.path().join("sample.txt");
+    fs::write(&text, "sample").unwrap();
+    let first = png(dir.path(), "first.png", 200, 100);
+    let second = png(dir.path(), "second.png", 30, 40);
+    let center = sheet_area(&runner).center();
+
+    drop_files(&mut runner, &[text], center);
+    drop_files(&mut runner, &[first, second], center);
+
+    assert!(image_areas(&runner).is_empty());
+}
+
+// ファイルがウィンドウの上にドラッグされている間、台紙の枠が強調される。ドラッグの前は、強調されていない。
+#[test]
+fn sheet_is_highlighted_while_a_file_is_dragged_over_the_window() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    let file = png(dir.path(), "sample.png", 200, 100);
+    assert!(!sheet_is_highlighted(&runner));
+
+    send_files(&mut runner, FileEventName::FileHover, &[file], (5., 5.));
+
+    assert!(sheet_is_highlighted(&runner));
+}
+
+// ファイルがウィンドウの外へ出ると、台紙の枠の強調は消える。
+#[test]
+fn highlight_ends_when_the_file_leaves_the_window() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    let file = png(dir.path(), "sample.png", 200, 100);
+    send_files(&mut runner, FileEventName::FileHover, &[file], (5., 5.));
+
+    send_files(
+        &mut runner,
+        FileEventName::FileHoverCancelled,
+        &[],
+        (5., 5.),
+    );
+
+    assert!(!sheet_is_highlighted(&runner));
+}
+
+// ファイルを落とすと、台紙の枠の強調は消える。
+#[test]
+fn highlight_ends_when_the_file_is_dropped() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    let file = png(dir.path(), "sample.png", 200, 100);
+    let center = sheet_area(&runner).center();
+    send_files(
+        &mut runner,
+        FileEventName::FileHover,
+        std::slice::from_ref(&file),
+        center,
+    );
+
+    drop_files(&mut runner, &[file], center);
+
+    assert!(!sheet_is_highlighted(&runner));
 }
