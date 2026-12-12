@@ -65,6 +65,10 @@ pub enum Event {
         /// `None`, put the image at the center of the sheet.
         at: Option<(f32, f32)>,
     },
+    /// The artist clicked an object in the object panel.
+    ///
+    /// The object is selected. A click on the selected object does nothing.
+    ClickObject(ObjectId),
 }
 
 /// The state of the app.
@@ -108,6 +112,19 @@ impl Model {
         self.selection
     }
 
+    /// Returns the selected image, or [`None`] when no image is selected.
+    pub fn selected_image(&self) -> Option<&ImageObject> {
+        match self.selection {
+            Selection::NoSelection => None,
+            Selection::ImageSelected(id) => self
+                .sheet
+                .as_ref()?
+                .images
+                .iter()
+                .find(|image| image.id == id),
+        }
+    }
+
     /// Handles an event from the screen.
     ///
     /// # Panics
@@ -117,6 +134,7 @@ impl Model {
         match event {
             Event::CreateSheet(size) => self.create_sheet(size),
             Event::DropFiles { paths, at } => self.drop_files(paths, at),
+            Event::ClickObject(id) => self.click_object(id),
         }
     }
 
@@ -163,6 +181,18 @@ impl Model {
             y: (center.1 - height as f32 / 2.).round() as i32,
             pixels,
         });
+        self.selection = Selection::ImageSelected(id);
+    }
+
+    fn click_object(&mut self, id: ObjectId) {
+        let sheet = self
+            .sheet
+            .as_ref()
+            .expect("contract: ClickObject must not arrive before the sheet is made");
+        assert!(
+            sheet.images.iter().any(|image| image.id == id),
+            "contract: ClickObject must name an object on the sheet"
+        );
         self.selection = Selection::ImageSelected(id);
     }
 }
