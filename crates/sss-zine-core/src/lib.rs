@@ -10,6 +10,7 @@ mod object;
 mod settings;
 mod sheet_size;
 mod text_object;
+mod zine_file;
 
 pub use effect::{Effect, FileEffect, ScreenEffect};
 pub use image_object::{ImageObject, ObjectId};

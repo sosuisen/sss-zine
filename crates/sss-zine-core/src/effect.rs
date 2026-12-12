@@ -39,4 +39,11 @@ pub enum FileEffect {
         /// The drop point of the file. It goes back to the model as it is.
         at: Option<(f32, f32)>,
     },
+    /// Write the save file of the sheet.
+    WriteSaveFile {
+        /// The file to write.
+        path: PathBuf,
+        /// The whole content of the file.
+        bytes: Vec<u8>,
+    },
 }

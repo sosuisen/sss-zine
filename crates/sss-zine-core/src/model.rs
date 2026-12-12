@@ -3,7 +3,7 @@ use std::{cmp::Ordering, path::PathBuf};
 use crate::{
     Effect, FileEffect, ImageObject, Object, ObjectId, ScreenEffect, SheetSize, TextObject,
     image_object::{DecodedImage, decode},
-    settings,
+    settings, zine_file,
 };
 
 /// A base sheet.
@@ -132,6 +132,11 @@ pub enum Event {
     ///
     /// The model asks where to save the sheet with [`ScreenEffect::AskSavePath`].
     SavePressed,
+    /// The artist chose where to save the sheet, in the dialog of the OS.
+    ///
+    /// The model makes the content of the file, and asks to write it with
+    /// [`FileEffect::WriteSaveFile`].
+    SavePathChosen(PathBuf),
     /// The area where the screen shows the sheet got a size.
     ///
     /// The scale of the sheet follows the size.
@@ -282,6 +287,7 @@ impl Model {
             Event::ObjectClicked(id) => self.click_object(id),
             Event::ObjectReordered { id, to } => self.reorder_object(id, to),
             Event::SavePressed => return self.ask_save_path(),
+            Event::SavePathChosen(path) => return self.save_to(path),
             Event::ViewResized { width, height } => self.view_resized(width, height),
         }
         Vec::new()
@@ -316,6 +322,17 @@ impl Model {
             Ok([path]) => vec![Effect::File(FileEffect::ReadFile { path, at })],
             Err(_) => Vec::new(),
         }
+    }
+
+    fn save_to(&mut self, path: PathBuf) -> Vec<Effect> {
+        let sheet = self
+            .sheet
+            .as_ref()
+            .expect("contract: SavePathChosen must not arrive before the sheet is made");
+        vec![Effect::File(FileEffect::WriteSaveFile {
+            path,
+            bytes: zine_file::write_zine(sheet),
+        })]
     }
 
     fn add_image(&mut self, path: PathBuf, at: Option<(f32, f32)>, bytes: Option<Vec<u8>>) {
