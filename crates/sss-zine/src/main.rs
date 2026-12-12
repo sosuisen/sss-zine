@@ -13,8 +13,8 @@ use freya::{
 
 const SETTINGS_DIR_NAME: &str = ".sss-zine";
 const ICON_RESOURCE: u16 = 1;
-const SMALL_ICON_SIZE: u32 = 32;
-const LARGE_ICON_SIZE: u32 = 256;
+const SMALL_ICON_SIZE: f64 = 16.;
+const LARGE_ICON_SIZE: f64 = 32.;
 
 fn main() {
     let settings_dir = settings_dir();
@@ -23,16 +23,20 @@ fn main() {
             WindowConfig::new(move || sss_zine::root(settings_dir.clone()))
                 .with_title("sss-zine")
                 .with_size(1024., 768.)
-                .with_window_attributes(|attributes, _| {
+                .with_window_attributes(|attributes, event_loop| {
+                    let scale = event_loop
+                        .primary_monitor()
+                        .map_or(1., |monitor| monitor.scale_factor());
                     attributes
-                        .with_window_icon(icon(SMALL_ICON_SIZE))
-                        .with_taskbar_icon(icon(LARGE_ICON_SIZE))
+                        .with_window_icon(icon(SMALL_ICON_SIZE * scale))
+                        .with_taskbar_icon(icon(LARGE_ICON_SIZE * scale))
                 }),
         ),
     )
 }
 
-fn icon(size: u32) -> Option<Icon> {
+fn icon(size: f64) -> Option<Icon> {
+    let size = size.round() as u32;
     Icon::from_resource(ICON_RESOURCE, Some(PhysicalSize::new(size, size))).ok()
 }
 
