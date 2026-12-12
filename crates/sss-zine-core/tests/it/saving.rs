@@ -193,3 +193,23 @@ fn saved_png_is_stored_and_the_manifest_is_deflated() {
         CompressionMethod::Deflated
     );
 }
+
+// 選ばれた場所の拡張子が`.zine`でないときは、末尾に`.zine`が足される。`.zine`のときは、そのままである。大文字と小文字は区別しない。
+#[test]
+fn chosen_path_without_the_zine_extension_gets_it() {
+    for (chosen, written) in [
+        ("sample", "sample.zine"),
+        ("sample.txt", "sample.txt.zine"),
+        ("sample.zinex", "sample.zinex.zine"),
+        ("folder/sample", "folder/sample.zine"),
+        ("sample.zine", "sample.zine"),
+        ("sample.ZINE", "sample.ZINE"),
+        ("folder.zine/sample", "folder.zine/sample.zine"),
+    ] {
+        let mut model = model_with_sheet();
+
+        let (path, _) = save_to(&mut model, chosen);
+
+        assert_eq!(path, PathBuf::from(written), "{chosen}");
+    }
+}
