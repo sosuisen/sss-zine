@@ -276,10 +276,6 @@ impl Component for ImageView {
             .width(Size::px(object.width() as f32 * self.scale))
             .height(Size::px(object.height() as f32 * self.scale))
     }
-
-    fn render_key(&self) -> DiffKey {
-        DiffKey::from(&self.image.id())
-    }
 }
 
 fn image_handle(image: &ImageObject) -> ImageHandle {
