@@ -1,5 +1,3 @@
-// Image objects on the sheet.
-
 use std::path::{Path, PathBuf};
 
 /// The identity of an object on the sheet. It does not change while the app runs.
@@ -55,9 +53,6 @@ impl ImageObject {
     }
 }
 
-// The size in pixels of a PNG or JPEG file.
-// `None` for any other file, and for a file that cannot be read.
-// The format is decided by the content of the file, not by its name.
 pub(crate) fn pixel_size(path: &Path) -> Option<(u32, u32)> {
     let size = imagesize::size(path).ok()?;
     Some((

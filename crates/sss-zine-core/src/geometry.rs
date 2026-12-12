@@ -1,5 +1,3 @@
-// Points on the screen and points on the sheet.
-
 /// Turns a point on the screen into a point on the sheet, in pixels of the sheet.
 ///
 /// `sheet_origin` is the top left corner of the sheet on the screen.

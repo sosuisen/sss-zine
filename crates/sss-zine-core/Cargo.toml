@@ -15,3 +15,6 @@ serde_json = "1.0.157"
 [dev-dependencies]
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg"] }
 tempfile = "3.27.0"
+
+[lints]
+workspace = true
