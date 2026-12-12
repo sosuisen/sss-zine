@@ -1,4 +1,9 @@
-use std::{cell::RefCell, fs, path::PathBuf, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    fs,
+    path::PathBuf,
+    rc::Rc,
+};
 
 use freya_testing::prelude::*;
 use sss_zine_core::read_zine;
@@ -15,6 +20,7 @@ const SAVE_FAILED: &str = "保存できませんでした";
 struct FakeDialog {
     asked: Rc<RefCell<Vec<String>>>,
     answer: Rc<RefCell<Option<PathBuf>>>,
+    answers_taken: Rc<Cell<usize>>,
 }
 
 impl FakeDialog {
@@ -29,12 +35,20 @@ impl FakeDialog {
         SaveDialog::new(move |default_name| {
             dialog.asked.borrow_mut().push(default_name);
             let answer = dialog.answer.borrow().clone();
-            async move { answer }
+            let answers_taken = dialog.answers_taken.clone();
+            async move {
+                answers_taken.set(answers_taken.get() + 1);
+                answer
+            }
         })
     }
 
     fn asked(&self) -> Vec<String> {
         self.asked.borrow().clone()
+    }
+
+    fn answers_taken(&self) -> usize {
+        self.answers_taken.get()
     }
 }
 
@@ -117,7 +131,7 @@ fn chosen_place_gets_the_save_file() {
     assert!(!says_that_the_save_failed(&runner));
 }
 
-// ダイアログを取り消すと、ファイルは書かれず、画面には、何も表示されない。
+// ダイアログを取り消すと、ファイルは書かれず、画面には、何も表示されない。ダイアログは1回出て、画面は、その取り消しの答えを受け取っている。取り消しの後も、画面は動く。場所を選んで保存すると、ファイルが書かれる。
 #[test]
 fn cancelled_dialog_saves_nothing() {
     let dir = TempDir::new().unwrap();
@@ -127,8 +141,15 @@ fn cancelled_dialog_saves_nothing() {
     press_save(&mut runner);
 
     assert_eq!(dialog.asked().len(), 1);
+    assert_eq!(dialog.answers_taken(), 1);
     assert_eq!(file_names(&dir), ["settings.json"]);
     assert!(!says_that_the_save_failed(&runner));
+
+    *dialog.answer.borrow_mut() = Some(dir.path().join("sample.zine"));
+    press_save(&mut runner);
+
+    assert_eq!(dialog.answers_taken(), 2);
+    assert_eq!(file_names(&dir), ["sample.zine", "settings.json"]);
 }
 
 // 保存のファイルを書けなかったときは、ツールバーに「保存できませんでした」と表示される。フォルダーのない場所を選んで確かめる。押す前は、表示されない。
