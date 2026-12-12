@@ -17,7 +17,7 @@ mod zine_file;
 pub use effect::{Effect, FileEffect, ScreenEffect};
 pub use event::{Event, SelectedEvent, TextSelectedEvent};
 pub use image_object::{ImageObject, ObjectId};
-pub use model::{Model, SelectedObject, SelectedText, Selection};
+pub use model::{Model, OpenFailure, SelectedObject, SelectedText, Selection};
 pub use object::Object;
 pub use sheet::{DropSide, Sheet};
 pub use sheet_size::{SHEET_SIZE_PRESETS, SheetSize, SheetSizeError, SheetSizePreset};

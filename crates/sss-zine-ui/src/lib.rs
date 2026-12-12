@@ -68,6 +68,7 @@ fn send(
                     send(store, dispatcher, save_dialog, event);
                 });
             }
+            ScreenEffect::AskOpenPath => {}
         }
     }
 }
