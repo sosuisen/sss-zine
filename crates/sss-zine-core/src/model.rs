@@ -548,6 +548,7 @@ impl SelectedText<'_> {
                 let text = self.text_mut();
                 let frame = text.frame().resized(handle, (x, y));
                 text.set_frame(frame);
+                self.model.artist_acted();
             }
         }
     }
