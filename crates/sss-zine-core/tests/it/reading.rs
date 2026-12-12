@@ -1,4 +1,7 @@
-use std::io::{Cursor, Write};
+use std::{
+    io::{Cursor, Write},
+    path::PathBuf,
+};
 
 use image::{ImageBuffer, ImageFormat, RgbImage, Rgba, RgbaImage};
 use serde_json::{Value, json};
@@ -108,12 +111,49 @@ fn file_of_a_newer_version_is_told_apart() {
     }
 }
 
-// 形式の番号が1以上の整数でないファイルは、読み解けない。番号がない、0、負の数、小数、文字列のときである。
+// 形式の番号は、どれだけ大きい整数でも、新しい番号として区別できる。32ビットに入らない数、64ビットに入らない数でも、同じである。
+#[test]
+fn file_of_a_huge_version_is_told_apart_as_newer() {
+    for version in [
+        "4294967295",
+        "4294967296",
+        "18446744073709551615",
+        "18446744073709551616",
+        "100000000000000000000000000000",
+    ] {
+        let manifest = manifest()
+            .to_string()
+            .replace("\"version\":1", &format!("\"version\":{version}"));
+        assert!(manifest.contains(version));
+        let file = zip_of(&[
+            ("manifest.json", manifest.into_bytes()),
+            ("images/1.png", rgba_png(4, 3)),
+        ]);
+
+        assert_eq!(
+            read_zine(&file).unwrap_err(),
+            ReadZineError::NewerVersion,
+            "{version}"
+        );
+    }
+}
+
+// 形式の番号が1以上の整数でないファイルは、読み解けない。番号がない、0、負の数、小数、文字列のときである。大きい負の数、大きい小数でも、同じである。
 #[test]
 fn file_without_a_version_from_1_is_refused() {
     let no_version = without("", "version");
-    let others = [json!(0), json!(-1), json!(1.5), json!("1"), json!(null)]
-        .map(|version| changed("/version", version));
+    let others = [
+        json!(0),
+        json!(-1),
+        json!(1.5),
+        json!(2.5),
+        json!(-4_294_967_296_i64),
+        json!(-1e30),
+        json!(4_294_967_296.5),
+        json!("1"),
+        json!(null),
+    ]
+    .map(|version| changed("/version", version));
 
     for manifest in [no_version].into_iter().chain(others) {
         assert_eq!(
@@ -297,4 +337,22 @@ fn file_without_objects_is_read_as_an_empty_sheet() {
     let sheet = read_zine(&file).unwrap();
 
     assert!(sheet.objects().is_empty());
+}
+
+// 画像のファイル名にフォルダーが入っているファイルを読み解くと、画像のファイルの場所は、最後のファイル名だけになる。区切りは、`\\`でも`/`でも同じである。
+#[test]
+fn folders_in_the_name_of_an_image_are_dropped() {
+    for (name, file_name) in [
+        ("C:\\folder\\sample.png", "sample.png"),
+        ("folder/inner/sample.png", "sample.png"),
+        ("folder\\inner/sample.png", "sample.png"),
+        ("sample.png", "sample.png"),
+    ] {
+        let manifest = changed("/objects/0/name", json!(name));
+
+        let sheet = read_zine(&file_of(&manifest)).unwrap();
+
+        let image = sheet.objects()[0].as_image().unwrap();
+        assert_eq!(image.path(), PathBuf::from(file_name), "{name}");
+    }
 }
