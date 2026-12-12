@@ -65,7 +65,7 @@ fn assert_same_area(actual: Area, expected: Area) {
     );
 }
 
-// 落とした画像の項目は、オブジェクトパネルで選択の表示になる。2枚を落とした後は、上の項目（2枚目）だけが選択の表示で、背景が青い。
+// ドロップした画像の項目は、オブジェクトパネルで選択の表示になる。2枚をドロップした後は、上の項目（2枚目）だけが選択の表示で、背景が青い。
 #[test]
 fn item_of_the_dropped_image_is_shown_as_selected() {
     let dir = TempDir::new().unwrap();
@@ -80,7 +80,7 @@ fn item_of_the_dropped_image_is_shown_as_selected() {
     assert_eq!(item_colors(&mut runner), [FRAME_COLOR, ITEM_COLOR]);
 }
 
-// オブジェクトパネルで項目をクリックすると、その項目が選択の表示になる。2枚を落とした後に下の項目（1枚目）をクリックすると、下の項目だけが選択の表示になり、背景が青くなる。
+// オブジェクトパネルで項目をクリックすると、その項目が選択の表示になる。2枚をドロップした後に下の項目（1枚目）をクリックすると、下の項目だけが選択の表示になり、背景が青くなる。
 #[test]
 fn clicked_item_is_shown_as_selected() {
     let dir = TempDir::new().unwrap();
@@ -105,7 +105,7 @@ fn selection_frame_is_not_shown_while_nothing_is_selected() {
     assert!(frame_areas(&runner).is_empty());
 }
 
-// 選択の枠は、選択されている画像と同じ位置に、同じ大きさで、1つだけ表示される。大きさの違う2枚を別の位置に落とした後は、枠は2枚目の画像に重なる。
+// 選択の枠は、選択されている画像と同じ位置に、同じ大きさで、1つだけ表示される。大きさの違う2枚を別の位置にドロップした後は、枠は2枚目の画像に重なる。
 #[test]
 fn selection_frame_surrounds_the_selected_image() {
     let dir = TempDir::new().unwrap();

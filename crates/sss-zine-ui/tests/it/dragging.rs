@@ -103,7 +103,7 @@ fn image_moves_during_the_drag_and_stops_after_the_release() {
     assert_moved(image_areas(&runner)[0], before, (45., 10.));
 }
 
-// 選択されていない画像の上でドラッグしても、どの画像も動かない。2枚を離して落とすと、2枚目が選択されている。1枚目の上でドラッグする。
+// 選択されていない画像の上でドラッグしても、どの画像も動かない。2枚を離してドロップすると、2枚目が選択されている。1枚目の上でドラッグする。
 #[test]
 fn dragging_on_an_image_that_is_not_selected_moves_nothing() {
     let dir = TempDir::new().unwrap();
@@ -138,7 +138,7 @@ fn dragging_on_the_empty_sheet_moves_nothing() {
     assert_moved(image_areas(&runner)[0], before, (0., 0.));
 }
 
-// 選択されている画像は、上に別の画像が重なった所をつかんでも動く。上の画像は動かない。2枚を同じ位置に落としてから、下の画像を選択して、中央をドラッグする。
+// 選択されている画像は、上に別の画像が重なった所をつかんでも動く。上の画像は動かない。2枚を同じ位置にドロップしてから、下の画像を選択して、中央をドラッグする。
 #[test]
 fn selected_image_under_another_image_moves_when_dragged() {
     let dir = TempDir::new().unwrap();
@@ -219,7 +219,7 @@ fn releasing_the_right_button_does_not_end_the_drag() {
     assert_moved(image_areas(&runner)[0], before, (50., 30.));
 }
 
-// オブジェクトパネルのスクロールバーの上でボタンを離しても、ドラッグは終わる。その後にカーソルを動かしても、画像は動かない。8枚を落として、パネルにスクロールバーを出す。
+// オブジェクトパネルのスクロールバーの上でボタンを離しても、ドラッグは終わる。その後にカーソルを動かしても、画像は動かない。8枚をドロップして、パネルにスクロールバーを出す。
 #[test]
 fn drag_ends_when_the_button_is_released_over_the_scrollbar_of_the_panel() {
     let dir = TempDir::new().unwrap();
