@@ -3,6 +3,7 @@
 This file is for people who build and change sss-zine.
 
 You need the Rust toolchain.
+You also need the Windows SDK. The build uses its resource compiler `rc.exe` to put the icon into the exe file.
 
 Build and run the app:
 
