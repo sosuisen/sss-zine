@@ -6,7 +6,10 @@
 use std::path::PathBuf;
 
 use freya::prelude::*;
-use sss_zine_core::{Event as ModelEvent, Model, SHEET_SIZE_PRESETS, SheetSize, SheetSizePreset};
+use sss_zine_core::{
+    Event as ModelEvent, ImageObject, Model, SHEET_SIZE_PRESETS, SheetSize, SheetSizePreset,
+    sheet_point,
+};
 
 const NO_PRESET: &str = "ユーザー指定値";
 
@@ -19,10 +22,11 @@ const DIALOG_WIDTH: f32 = 360.;
 pub fn root(settings_dir: PathBuf) -> impl IntoElement {
     let model = use_state(move || Model::new(settings_dir));
 
-    let sheet_size = model.read().sheet().map(|sheet| sheet.size());
-    match sheet_size {
-        Some(size) => SheetView { size }.into_element(),
-        None => SheetSizeDialog { model }.into_element(),
+    let has_sheet = model.read().sheet().is_some();
+    if has_sheet {
+        SheetView { model }.into_element()
+    } else {
+        SheetSizeDialog { model }.into_element()
     }
 }
 
@@ -143,18 +147,43 @@ const SHEET_MARGIN: f32 = 16.;
 
 #[derive(PartialEq)]
 struct SheetView {
-    size: SheetSize,
+    model: State<Model>,
 }
 
 impl Component for SheetView {
     fn render(&self) -> impl IntoElement {
-        let size = self.size;
+        let mut model = self.model;
         let mut area = use_state(|| None::<(f32, f32)>);
+        let mut sheet_origin = use_state(|| None::<(f32, f32)>);
+        let mut is_file_over = use_state(|| false);
+
+        let model_ref = model.read();
+        let sheet = model_ref
+            .sheet()
+            .expect("contract: the sheet screen is shown after the sheet is made");
+        let size = sheet.size();
 
         let measured = *area.read();
-        let scale = measured.map(|(width, height)| {
-            size.fit_scale(width - 2. * SHEET_MARGIN, height - 2. * SHEET_MARGIN)
-        });
+        let scale = measured.map(|area| fit_scale(size, area));
+
+        let display_scale = Platform::get().current_window().scale_factor;
+
+        let on_file_drop = move |event: Event<FileEventData>| {
+            is_file_over.set(false);
+            let scale = (*area.peek()).map_or(0., |area| fit_scale(size, area));
+            let at = (*sheet_origin.peek()).and_then(|origin| {
+                let display_scale = *display_scale.peek();
+                let cursor = (
+                    (event.cursor.x / display_scale) as f32,
+                    (event.cursor.y / display_scale) as f32,
+                );
+                sheet_point(cursor, origin, scale)
+            });
+            model.write().handle(ModelEvent::DropFiles {
+                paths: event.file_paths.clone(),
+                at,
+            });
+        };
 
         let mut bar = rect()
             .width(Size::fill())
@@ -173,20 +202,59 @@ impl Component for SheetView {
             });
         if let Some(scale) = scale {
             bar = bar.child(label().text(format!("{}%", (scale * 100.).round())));
-            sheet_area = sheet_area.child(
-                rect()
-                    .a11y_role(AccessibilityRole::Canvas)
-                    .a11y_alt("台紙")
-                    .width(Size::px(size.width() as f32 * scale))
-                    .height(Size::px(size.height() as f32 * scale))
-                    .background((255, 255, 255)),
-            );
+            let mut sheet_rect = rect()
+                .a11y_role(AccessibilityRole::Canvas)
+                .a11y_alt("台紙")
+                .width(Size::px(size.width() as f32 * scale))
+                .height(Size::px(size.height() as f32 * scale))
+                .background((255, 255, 255))
+                .overflow(Overflow::Clip)
+                .on_sized(move |event: Event<SizedEventData>| {
+                    sheet_origin.set_if_modified(Some((event.area.min_x(), event.area.min_y())));
+                })
+                .children(sheet.images().iter().map(|image| image_view(image, scale)));
+            if *is_file_over.read() {
+                sheet_rect = sheet_rect.border(
+                    Border::new()
+                        .fill((0, 120, 255))
+                        .width(4.)
+                        .alignment(BorderAlignment::Outer),
+                );
+            }
+            sheet_area = sheet_area.child(sheet_rect);
         }
 
         rect()
             .expanded()
             .background((90, 90, 90))
+            .on_file_drop(on_file_drop)
+            .on_global_file_hover(move |_| is_file_over.set(true))
+            .on_global_file_hover_cancelled(move |_| is_file_over.set(false))
             .child(bar)
             .child(sheet_area)
     }
+}
+
+fn fit_scale(size: SheetSize, area: (f32, f32)) -> f32 {
+    size.fit_scale(area.0 - 2. * SHEET_MARGIN, area.1 - 2. * SHEET_MARGIN)
+}
+
+fn image_view(image: &ImageObject, scale: f32) -> Element {
+    rect()
+        .key(image.id())
+        .a11y_role(AccessibilityRole::Image)
+        .a11y_alt("画像")
+        .position(
+            Position::new_absolute()
+                .left(image.x() as f32 * scale)
+                .top(image.y() as f32 * scale),
+        )
+        .width(Size::px(image.width() as f32 * scale))
+        .height(Size::px(image.height() as f32 * scale))
+        .child(
+            ImageViewer::new(image.path().to_path_buf())
+                .width(Size::fill())
+                .height(Size::fill()),
+        )
+        .into_element()
 }

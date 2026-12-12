@@ -24,7 +24,7 @@ sss-zineは、描き手がzineのページを作るためのデスクトップ�
 
 | クレート | 役割 | 依存 |
 | --- | --- | --- |
-| `crates/sss-zine-core` | モデル。アプリの状態と、状態を変えるイベントを持つ。Freyaに依存しない。 | `serde`、`serde_json` |
+| `crates/sss-zine-core` | モデル。アプリの状態と、状態を変えるイベントを持つ。Freyaに依存しない。 | `serde`、`serde_json`、`imagesize` |
 | `crates/sss-zine` | 画面。描き手の操作をイベントにして、モデルに渡す。モデルの状態を描く。 | `sss-zine-core`、`freya` |
 | `tools/storymap-image` | `docs/storymap.md`から`docs/sss-zine.png`を作る。 | `storymap` |
 
@@ -35,11 +35,15 @@ sss-zineは、描き手がzineのページを作るためのデスクトップ�
 | モジュール | 主な型 | 役割 |
 | --- | --- | --- |
 | `sheet_size` | `SheetSize`、`SheetSizeError`、`SheetSizePreset`、`SHEET_SIZE_PRESETS` | 台紙のサイズ。各辺は1pxから16384pxで、範囲の外の値は作れない。文字列から作る`parse`を持つ。`fit_scale`は、表示の領域に台紙の全体が収まる倍率を返す。`side_input`は、入力欄の文字列を半角の数字に直し、数字でない文字があれば断る。`SHEET_SIZE_PRESETS`は、ダイアログのメニューに出す3つの規定値である。`SheetSizePreset::matching`は、サイズから規定値を探す。 |
-| `model` | `Model`、`Event`、`Sheet` | アプリの状態。`Model::handle`が`Event`を受けて、状態を変える。契約に違反するイベントが届くと、panicする。 |
+| `model` | `Model`、`Event`、`Sheet`、`Selection` | アプリの状態。台紙、台紙の上の画像、選択の状態（ADR 003）を持つ。`Model::handle`が`Event`を受けて、状態を変える。契約に違反するイベントが届くと、panicする。 |
 | `settings` | （公開しない） | 設定のファイルを読み書きする。 |
+| `image_object` | `ImageObject`、`ObjectId` | 台紙の上の画像。ファイルのパス、ピクセルの大きさ、台紙の上の位置を持つ。PNGとJPEGのファイルから、ピクセルの大きさを読む。 |
+| `geometry` | `sheet_point` | 画面の点を、台紙の点に直す。 |
 
-今ある`Event`は、`CreateSheet(SheetSize)`だけである。
-エフェクトと、選択の状態（`Selection`）は、まだない。
+今ある`Event`は、`CreateSheet(SheetSize)`と`DropFiles { paths, at }`の2つである。
+今ある`Selection`の列挙子は、`NoSelection`と`ImageSelected`の2つである。`TextSelected`は、テキストのオブジェクトを実装するときに足す。
+エフェクトは、まだない。
+画像のファイルを読む処理は、Freyaに依存しないので、エフェクトにせず、`sss-zine-core`が自分で行う（ADR 002）。
 
 ### sss-zine
 
@@ -52,12 +56,15 @@ sss-zineは、描き手がzineのページを作るためのデスクトップ�
 横と縦の入力欄の文字列は、`SheetSizeDialog`が自分の状態として持つ。
 台紙の画面は、コンポーネント`SheetView`である。上の帯に台紙のサイズと表示倍率を、その下に台紙を描く。
 `SheetView`は、帯の下の領域の大きさをFreyaから受け取り、`SheetSize::fit_scale`で、台紙の全体が収まる倍率を求める。
+台紙の上の画像は、Freyaの`ImageViewer`で、台紙と同じ倍率で描く。台紙からはみ出した部分は、描かない。
+ファイルがウィンドウの上にドラッグされている間、`SheetView`は、台紙に枠を付ける。この状態は、`SheetView`が自分で持つ。
 
 ## 外部とのやり取り
 
 | 相手 | 場所 | 形式 |
 | --- | --- | --- |
 | 設定のファイル | `~/.sss-zine/settings.json` | JSON。`sheet_width`と`sheet_height`に、前回作った台紙のサイズをpxで持つ。 |
+| 画像のファイル | 描き手が落としたファイルの場所 | PNGとJPEG。`sss-zine-core`がピクセルの大きさを読み、`sss-zine`がFreyaで描く。ファイルは写さず、パスで持つ。 |
 
 設定のファイルは、`sss-zine-core`が読み書きする。
 フォルダーの場所は、`sss-zine`の`main.rs`が決めて、`Model::new`に渡す。
@@ -79,6 +86,17 @@ sss-zineは、描き手がzineのページを作るためのデスクトップ�
 3. 描き手が「作成」を押す。ダイアログは、`Event::CreateSheet`を`Model::handle`に渡す。
 4. `Model`は、台紙を作り、そのサイズを設定のファイルに保存する。
 5. `root`が、台紙の画面を描く。
+
+### 画像を落とす
+
+1. 描き手が、ファイルをウィンドウの上にドラッグする。`SheetView`は、台紙に枠を付ける。
+2. 描き手が、ファイルを落とす。Freyaは、落とされたファイルのパスと、カーソルの位置を`SheetView`に渡す。カーソルの位置は、物理ピクセルである。
+3. `SheetView`は、カーソルの位置を画面の拡大率で割って論理ピクセルに直す。台紙の位置と大きさが、論理ピクセルで届くためである。それを`sheet_point`で台紙の点に直し、`Event::DropFiles`を`Model::handle`に渡す。
+4. `Model`は、ファイルが1つで、PNGかJPEGのときだけ、画像を台紙に追加して選択する。画像の中心を、落とした点に合わせる。点が台紙の外のときは、台紙の中央に置く。
+5. `SheetView`が、台紙の上の画像を描く。
+
+Freyaがファイルのドロップを渡すのは、落とした後に最初にマウスが動いたときである。カーソルの位置は、そのときの位置である。
+ドラッグの間のカーソルの位置は、アプリに届かない。そのため、枠を付けるのは、ファイルがウィンドウの中にある間である。
 
 ## テスト
 
