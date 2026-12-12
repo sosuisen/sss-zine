@@ -11,7 +11,7 @@ pub struct ObjectId(pub(crate) u64);
 
 /// An image on the sheet.
 ///
-/// It is made by [`Event::DropFiles`](crate::Event::DropFiles).
+/// It is made by [`Event::FilesDropped`](crate::Event::FilesDropped).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ImageObject {
     pub(crate) id: ObjectId,
