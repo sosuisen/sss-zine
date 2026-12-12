@@ -23,7 +23,6 @@
 
 コアが純粋な関数になるためである。
 純粋な関数は、同じ入力に同じ結果を返し、外の世界に触れない。
-そのため、コアは、テストダブルなしでテストできる。
 テストは、イベントを渡し、状態と、返ったエフェクトを見るだけでよい。
 アプリのロジックがコアに集まるほど、この形のテストで確かめられる範囲が広がる。
 シェルに残るのは、Freyaに依存する処理だけである。
@@ -34,7 +33,7 @@
 - コアの入口は、`Model::handle`である。`Event`を受け取る。
 - シェルは、`Model`をFreyaの`State`に入れて持つ。操作のたびに、`Model::handle`を呼ぶ。たとえば、「テキストを追加」のボタンは、`Event::AddTextPressed`を渡す。
 - シェルは、判断をコアに任せる。表示倍率は`Model::scale`で、画面の点から台紙の点への変換は`Model::sheet_point`で、選択されているオブジェクトは`Model::selected_object`で読む。
-- コアのテストは、`crates/sss-zine-core/tests/it/`にある。`Model`にイベントを渡し、`Model::selection`や`Model::sheet`で状態を見る。テストダブルは使わない。
+- コアのテストは、`crates/sss-zine-core/tests/it/`にある。`Model`にイベントを渡し、`Model::selection`や`Model::sheet`で状態を見る。
 - シェルのテストは、`crates/sss-zine/tests/it/`にある。`freya-testing`で、ウィンドウを開かずに画面を動かす。確かめるのは、操作がイベントになることと、コアの状態が画面に出ることである。
 
 ### 今のコードとの違い
