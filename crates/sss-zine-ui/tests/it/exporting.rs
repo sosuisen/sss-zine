@@ -293,6 +293,42 @@ fn long_characters_wrap_at_the_width_of_the_text_object() {
     assert!(dark.iter().any(|(_, y)| *y >= 200));
 }
 
+// テキストオブジェクトの枠の高さを超えた文字も、PNGに描かれる。枠は、台紙の上から150pxから250pxまでである。折り返して枠の下の辺を越えた行の文字が、250pxより下に描かれる。
+#[test]
+fn characters_beyond_the_height_of_the_text_object_are_drawn() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_exporting(&dir, (600, 400), 1.);
+    press_add_text(&mut runner);
+    type_characters(&mut runner, &"sample ".repeat(30));
+
+    let picture = export(&mut runner, &dir);
+
+    let dark = dark_pixels(&picture);
+    assert!(dark.iter().any(|(_, y)| (150..250).contains(y)));
+    assert!(dark.iter().any(|(_, y)| *y >= 260));
+    assert!(dark.iter().all(|(x, _)| (100..500).contains(x)));
+}
+
+// 日本語の文字も、PNGに描かれる。文字は、テキストオブジェクトの枠の中にあり、枠の外は、台紙の白である。
+#[test]
+fn japanese_characters_of_a_text_object_are_drawn() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_exporting(&dir, (600, 400), 1.);
+    press_add_text(&mut runner);
+    type_characters(&mut runner, "日本語の文字");
+
+    let picture = export(&mut runner, &dir);
+
+    let dark = dark_pixels(&picture);
+    assert!(!dark.is_empty());
+    for (x, y) in dark {
+        assert!(
+            (100..500).contains(&x) && (150..250).contains(&y),
+            "({x}, {y})"
+        );
+    }
+}
+
 // カーソルと、変換中の文字は、PNGに描かれない。文字のないテキストオブジェクトを選択して、変換中の文字を入れても、PNGは、全体が台紙の白である。
 #[test]
 fn caret_and_composing_characters_are_not_drawn() {
