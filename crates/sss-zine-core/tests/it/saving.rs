@@ -355,6 +355,9 @@ fn successful_write_of_the_save_file_changes_nothing() {
     }
 }
 
+type Operation = fn(&mut Model);
+type Start = fn() -> Model;
+
 fn model_with_image_and_selected_text() -> Model {
     let mut model = model_with_sheet();
     drop_at(&mut model, &png("sample.png", 20, 10), 500., 400.);
@@ -380,7 +383,7 @@ fn to_text(model: &mut Model, event: TextSelectedEvent) {
 // 保存の失敗は、描き手の次の操作で消える。操作とは、「保存」を押す、テキストを追加する、ファイルを1つドロップする、パネルで別のオブジェクトをクリックする、重ね順を変える、オブジェクトをドラッグで動かす、文字を打つ、文字のあるテキストでBackspaceを押す、Enterを押す、変換中の文字が変わる、である。
 #[test]
 fn failed_save_is_forgotten_at_the_next_operation_of_the_artist() {
-    let operations: [(&str, fn(&mut Model)); 10] = [
+    let operations: [(&str, Operation); 10] = [
         ("save", |model| {
             model.handle(Event::SavePressed);
         }),
@@ -440,7 +443,7 @@ fn failed_save_is_forgotten_at_the_next_operation_of_the_artist() {
 // 保存の失敗は、何もしないと決めた操作では消えない。複数のファイルのドロップ、選択されているオブジェクトのクリック、元と同じ位置への並べ替え、文字のないテキストでのBackspaceである。保存のダイアログの取り消しでも消えない。
 #[test]
 fn failed_save_stays_at_an_operation_that_does_nothing() {
-    let operations: [(&str, fn() -> Model, fn(&mut Model)); 5] = [
+    let operations: [(&str, Start, Operation); 5] = [
         (
             "drop several files",
             model_with_image_and_selected_text,
