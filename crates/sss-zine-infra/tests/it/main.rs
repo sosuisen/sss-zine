@@ -238,6 +238,75 @@ fn written_save_file_leaves_no_other_file() {
     }
 }
 
+fn write_png_file(dir: &TempDir, path: &Path, bytes: &[u8]) -> Option<Event> {
+    Infra::new(dir.path()).run(FileEffect::WritePngFile {
+        path: path.to_path_buf(),
+        bytes: bytes.to_vec(),
+    })
+}
+
+fn png_file_written(path: &Path, succeeded: bool) -> Option<Event> {
+    Some(Event::PngFileWritten {
+        path: path.to_path_buf(),
+        succeeded,
+    })
+}
+
+// PNGのファイルを書くエフェクトを実行すると、中身がその場所に書かれ、書けたことが、同じパスと一緒に、イベントで返る。フォルダーに、ほかのファイルは残らない。
+#[test]
+fn png_file_is_written_and_answered_as_written() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("sample.png");
+
+    let answer = write_png_file(&dir, &path, &[1, 2, 3]);
+
+    assert_eq!(fs::read(&path).unwrap(), [1, 2, 3]);
+    assert_eq!(file_names(&dir), ["sample.png"]);
+    assert_eq!(answer, png_file_written(&path, true));
+}
+
+// すでにあるPNGのファイルは、新しい中身に置き換わる。フォルダーに、ほかのファイルは残らない。
+#[test]
+fn png_file_replaces_the_file_that_is_already_there() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("sample.png");
+    fs::write(&path, [9, 9, 9, 9, 9]).unwrap();
+
+    let answer = write_png_file(&dir, &path, &[1, 2, 3]);
+
+    assert_eq!(fs::read(&path).unwrap(), [1, 2, 3]);
+    assert_eq!(file_names(&dir), ["sample.png"]);
+    assert_eq!(answer, png_file_written(&path, true));
+}
+
+// PNGのファイルを書けなかったときは、書けなかったことが、同じパスと一緒に、イベントで返る。フォルダーのない場所で確かめる。フォルダーは作られない。
+#[test]
+fn png_file_that_cannot_be_written_is_answered_as_failed() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("missing").join("sample.png");
+
+    let answer = write_png_file(&dir, &path, &[1, 2, 3]);
+
+    assert!(!dir.path().join("missing").exists());
+    assert_eq!(answer, png_file_written(&path, false));
+}
+
+// PNGのファイルを書けなかったときは、すでにあるファイルは、元の中身のままである。書き込みを禁じたファイルで確かめる。フォルダーに、ほかのファイルは残らない。
+#[test]
+fn png_file_that_is_already_there_keeps_its_content_when_the_write_fails() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("sample.png");
+    fs::write(&path, [9, 9, 9, 9, 9]).unwrap();
+    set_readonly(&path, true);
+
+    let answer = write_png_file(&dir, &path, &[1, 2, 3]);
+
+    set_readonly(&path, false);
+    assert_eq!(fs::read(&path).unwrap(), [9, 9, 9, 9, 9]);
+    assert_eq!(file_names(&dir), ["sample.png"]);
+    assert_eq!(answer, png_file_written(&path, false));
+}
+
 fn read_save_file(path: &Path, max_size: u64) -> Option<Event> {
     Infra::new(path.parent().unwrap()).run(FileEffect::ReadSaveFile {
         path: path.to_path_buf(),
