@@ -14,14 +14,14 @@ pub(super) fn model_with_sheet() -> Model {
     model
 }
 
-fn file(name: &str, bytes: &[u8]) -> ImageFile {
+pub(super) fn file(name: &str, bytes: &[u8]) -> ImageFile {
     ImageFile {
         path: PathBuf::from(name),
         bytes: bytes.to_vec(),
     }
 }
 
-fn encoded(image: impl Into<DynamicImage>, format: ImageFormat) -> Vec<u8> {
+pub(super) fn encoded(image: impl Into<DynamicImage>, format: ImageFormat) -> Vec<u8> {
     let mut bytes = Cursor::new(Vec::new());
     image.into().write_to(&mut bytes, format).unwrap();
     bytes.into_inner()

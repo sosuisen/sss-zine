@@ -3,11 +3,12 @@ use std::{
     path::PathBuf,
 };
 
+use image::{ColorType, ImageFormat, RgbaImage};
 use serde_json::{Value, json};
 use sss_zine_core::{Effect, Event, FileEffect, Model, ScreenEffect, TextSelectedEvent};
-use zip::ZipArchive;
+use zip::{CompressionMethod, ZipArchive};
 
-use super::images::{drop_at, model_with_sheet, png};
+use super::images::{drop_at, encoded, file, model_with_sheet, png};
 
 fn models_in_every_selection_state() -> [Model; 3] {
     let nothing = model_with_sheet();
@@ -40,6 +41,21 @@ fn entry(bytes: &[u8], name: &str) -> Vec<u8> {
         .read_to_end(&mut content)
         .unwrap();
     content
+}
+
+fn entry_names(bytes: &[u8]) -> Vec<String> {
+    let archive = ZipArchive::new(Cursor::new(bytes)).unwrap();
+    let mut names: Vec<String> = archive
+        .file_names()
+        .map(|name| name.unwrap().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+fn compression(bytes: &[u8], name: &str) -> CompressionMethod {
+    let mut archive = ZipArchive::new(Cursor::new(bytes)).unwrap();
+    archive.by_name(name).unwrap().compression()
 }
 
 fn manifest(bytes: &[u8]) -> Value {
@@ -130,5 +146,50 @@ fn saved_manifest_lists_the_objects_from_the_bottom() {
                 "name": "second.png"
             }
         ])
+    );
+}
+
+// 画像1つにつき、PNGのファイルが1つ、zipのimages/に入る。PNGは、赤、緑、青、不透明度が8ビットずつの形式で、デコードすると、画像の画素と同じである。同じファイルを2回ドロップしても、PNGは2つ入る。
+#[test]
+fn saved_file_holds_one_png_of_the_pixels_for_each_image() {
+    let pixels = [
+        255, 0, 0, 255, 0, 255, 0, 128, 0, 0, 255, 0, 10, 20, 30, 255,
+    ];
+    let image = RgbaImage::from_raw(2, 2, pixels.to_vec()).unwrap();
+    let file = file("sample.png", &encoded(image, ImageFormat::Png));
+    let mut model = model_with_sheet();
+    drop_at(&mut model, &file, 500., 400.);
+    drop_at(&mut model, &file, 500., 400.);
+
+    let bytes = saved(&mut model);
+
+    assert_eq!(
+        entry_names(&bytes),
+        ["images/1.png", "images/2.png", "manifest.json"]
+    );
+    for name in ["images/1.png", "images/2.png"] {
+        let entry = entry(&bytes, name);
+        assert_eq!(image::guess_format(&entry).unwrap(), ImageFormat::Png);
+        let decoded = image::load_from_memory(&entry).unwrap();
+        assert_eq!(decoded.color(), ColorType::Rgba8, "{name}");
+        assert_eq!((decoded.width(), decoded.height()), (2, 2), "{name}");
+        assert_eq!(decoded.into_bytes(), pixels, "{name}");
+    }
+}
+
+// PNGのファイルは、zipの中で圧縮されない。manifest.jsonは、圧縮される。
+#[test]
+fn saved_png_is_stored_and_the_manifest_is_deflated() {
+    let mut model = model_with_image_text_image();
+
+    let bytes = saved(&mut model);
+
+    assert_eq!(
+        compression(&bytes, "images/1.png"),
+        CompressionMethod::Stored
+    );
+    assert_eq!(
+        compression(&bytes, "manifest.json"),
+        CompressionMethod::Deflated
     );
 }
