@@ -3,9 +3,10 @@ use std::path::PathBuf;
 use crate::{
     Effect, Event, FileEffect, ImageObject, Object, ObjectId, ScreenEffect, SelectedEvent, Sheet,
     SheetSize, TextObject, TextSelectedEvent,
+    extension::{PNG_EXTENSION, with_extension},
     image_object::{DecodedImage, decode},
     settings,
-    zine_file::{self, MAX_SAVE_FILE_SIZE, ReadZineError},
+    zine_file::{self, MAX_SAVE_FILE_SIZE, ReadZineError, ZINE_EXTENSION},
 };
 
 /// What is selected on the sheet (ADR 003).
@@ -44,7 +45,6 @@ pub struct Model {
 const SHEET_MARGIN: f32 = 16.;
 const DEFAULT_SAVE_NAME: &str = "無題.zine";
 const DEFAULT_EXPORT_NAME: &str = "無題.png";
-const PNG_EXTENSION: &str = "png";
 const NEW_TEXT_FONT_SIZE: u32 = 32;
 const NEW_TEXT_WIDTH: u32 = 400;
 const NEW_TEXT_HEIGHT: u32 = 100;
@@ -278,7 +278,7 @@ impl Model {
             .expect("contract: ExportPathChosen must not arrive before the sheet is made");
         vec![Effect::Screen(ScreenEffect::DrawSheetPng {
             sheet,
-            path: with_png_extension(path),
+            path: with_extension(path, PNG_EXTENSION),
         })]
     }
 
@@ -318,7 +318,7 @@ impl Model {
             .as_ref()
             .expect("contract: SavePathChosen must not arrive before the sheet is made");
         vec![Effect::File(FileEffect::WriteSaveFile {
-            path: zine_file::with_zine_extension(path),
+            path: with_extension(path, ZINE_EXTENSION),
             bytes: zine_file::write_zine(sheet),
         })]
     }
@@ -428,19 +428,6 @@ impl Model {
             self.artist_acted();
         }
     }
-}
-
-fn with_png_extension(path: PathBuf) -> PathBuf {
-    let has_extension = path
-        .extension()
-        .is_some_and(|extension| extension.eq_ignore_ascii_case(PNG_EXTENSION));
-    if has_extension {
-        return path;
-    }
-    let mut path = path.into_os_string();
-    path.push(".");
-    path.push(PNG_EXTENSION);
-    PathBuf::from(path)
 }
 
 fn read_save_file(path: PathBuf) -> Vec<Effect> {
