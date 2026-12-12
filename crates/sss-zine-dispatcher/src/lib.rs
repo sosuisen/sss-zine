@@ -14,15 +14,20 @@ use sss_zine_infra::Infra;
 /// The box that keeps the model.
 ///
 /// Everyone can read the model. Only the [`Dispatcher`] can change it.
+/// A new store can be made only from the file access, so the screen cannot make one.
 #[derive(Debug, Clone)]
 pub struct Store {
     model: Model,
 }
 
 impl Store {
-    /// Returns the store that keeps `model`.
-    pub fn new(model: Model) -> Self {
-        Self { model }
+    /// Returns the store that keeps a new model.
+    ///
+    /// The model starts from the settings that `infra` reads.
+    pub fn new(infra: &Infra) -> Self {
+        Self {
+            model: Model::new(infra.read_settings().as_deref()),
+        }
     }
 
     /// Returns the model, to read it.
