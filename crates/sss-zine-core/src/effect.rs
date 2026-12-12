@@ -8,6 +8,21 @@ use std::path::PathBuf;
 pub enum Effect {
     /// Something that the file access does.
     File(FileEffect),
+    /// Something that the screen does.
+    Screen(ScreenEffect),
+}
+
+/// What the model asks the screen to do.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ScreenEffect {
+    /// Ask the artist where to save the sheet, with the "save as" dialog of the OS.
+    ///
+    /// The screen answers with [`Event::SavePathChosen`](crate::Event::SavePathChosen) or
+    /// [`Event::SaveCancelled`](crate::Event::SaveCancelled).
+    AskSavePath {
+        /// The file name that the dialog shows at first.
+        default_name: String,
+    },
 }
 
 /// What the model asks the file access to do.
