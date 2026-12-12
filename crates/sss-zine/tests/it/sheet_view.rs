@@ -84,6 +84,12 @@ fn sheet_area(runner: &TestingRunner) -> Area {
         .expect("missing the sheet")
 }
 
+// The bottom edge of the bar. The bar has the same padding above and below its text.
+fn bar_bottom(runner: &TestingRunner) -> f32 {
+    let text = label_area(runner, |text| text.contains("px × ")).expect("missing the bar");
+    text.bottom() + text.top
+}
+
 // The scale in the bar, in percent.
 fn scale_percent(runner: &TestingRunner) -> u32 {
     runner
@@ -145,15 +151,39 @@ fn scale_in_the_bar_is_the_scale_of_the_sheet() {
     );
 }
 
-// 台紙は、表示の領域をできるだけ大きく使う。縦長の台紙は、ウィンドウの下の余白が32px以内になる。
+// 縦長の台紙は、帯の下の領域の高さいっぱいに表示される。台紙の上と下には、16pxの余白がある。
 #[test]
-fn shrunk_sheet_fills_the_height_of_the_window() {
+fn tall_sheet_has_a_margin_of_16px_above_and_below() {
     let dir = TempDir::new().unwrap();
 
     let runner = show_sheet(dir.path(), (1024., 768.), (1192, 1684));
 
     let sheet = sheet_area(&runner);
-    assert!(768. - sheet.bottom() <= 32., "{sheet:?}");
+    assert_near(sheet.top - bar_bottom(&runner), 16.);
+    assert_near(768. - sheet.bottom(), 16.);
+}
+
+// 横長の台紙は、ウィンドウの幅いっぱいに表示される。台紙の左と右には、16pxの余白がある。
+#[test]
+fn wide_sheet_has_a_margin_of_16px_on_the_left_and_right() {
+    let dir = TempDir::new().unwrap();
+
+    let runner = show_sheet(dir.path(), (1024., 768.), (3000, 1000));
+
+    let sheet = sheet_area(&runner);
+    assert_near(sheet.left, 16.);
+    assert_near(1024. - sheet.right(), 16.);
+}
+
+// 横長の台紙は、帯の下の領域の、上下の中央に置かれる。上と下の余白は等しい。
+#[test]
+fn wide_sheet_is_centred_vertically_under_the_bar() {
+    let dir = TempDir::new().unwrap();
+
+    let runner = show_sheet(dir.path(), (1024., 768.), (3000, 1000));
+
+    let sheet = sheet_area(&runner);
+    assert_near(sheet.top - bar_bottom(&runner), 768. - sheet.bottom());
 }
 
 // ウィンドウより小さい台紙は、拡大されず、100%で表示される。
@@ -181,9 +211,9 @@ fn sheet_is_larger_in_a_larger_window() {
     assert!(sheet_area(&large).width > sheet_area(&small).width * 1.5);
 }
 
-// 台紙は、表示の領域の中央に置かれる。左右の余白は等しい。
+// 縦長の台紙は、左右の中央に置かれる。左と右の余白は等しい。
 #[test]
-fn sheet_is_centred_in_the_window() {
+fn tall_sheet_is_centred_horizontally() {
     let dir = TempDir::new().unwrap();
 
     let runner = show_sheet(dir.path(), (1024., 768.), (1192, 1684));
