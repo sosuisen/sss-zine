@@ -1,0 +1,282 @@
+use freya::prelude::*;
+use sss_zine_core::{Event as ModelEvent, Model, Object, SelectedEvent, Selection, Sheet};
+use sss_zine_dispatcher::{Dispatcher, Store};
+
+use crate::{
+    SaveDialog, location_of,
+    object_panel::{PanelDrag, end_panel_drag, move_panel_drag, object_panel},
+    objects::{
+        ImageHandles, TextFocuses, image_view, object_layer, selected_text_view, selection_frame,
+        text_view,
+    },
+    send,
+    toolbar::toolbar,
+};
+
+#[derive(PartialEq)]
+pub(crate) struct SheetView {
+    pub(crate) store: State<Store>,
+    pub(crate) dispatcher: State<Dispatcher>,
+    pub(crate) save_dialog: State<SaveDialog>,
+}
+
+impl Component for SheetView {
+    fn render(&self) -> impl IntoElement {
+        let store = self.store;
+        let dispatcher = self.dispatcher;
+        let save_dialog = self.save_dialog;
+        let sheet_origin = use_state(|| None::<(f32, f32)>);
+        let mut is_file_over = use_state(|| false);
+        let handles = use_hook(ImageHandles::default);
+        let grab = use_state(|| None::<(f32, f32)>);
+        let panel_drag = use_state(|| None::<PanelDrag>);
+        let text_focuses = use_hook(TextFocuses::default);
+        use_selected_text_focus(store, &text_focuses);
+
+        let store_ref = store.read();
+        let model = store_ref.model();
+        let sheet = model
+            .sheet()
+            .expect("contract: the sheet screen is shown after the sheet is made");
+        let selected = model.selected_object().map(Object::id);
+        let view = SheetViewState {
+            store,
+            dispatcher,
+            save_dialog,
+            sheet_origin,
+            is_file_over,
+            grab,
+            panel_drag,
+            display_scale: Platform::get().current_window().scale_factor,
+        };
+
+        rect()
+            .expanded()
+            .horizontal()
+            .content(Content::Flex)
+            .background((90, 90, 90))
+            .on_file_drop(move |event: Event<FileEventData>| view.on_file_drop(&event))
+            .on_capture_global_pointer_move(move |event: Event<PointerEventData>| {
+                move_panel_drag(panel_drag, &event);
+            })
+            .on_global_pointer_move(move |event: Event<PointerEventData>| {
+                view.on_pointer_move(&event);
+            })
+            .on_global_pointer_up(move |event: Event<PointerEventData>| {
+                view.on_pointer_up(&event);
+            })
+            .on_global_file_hover(move |_| is_file_over.set(true))
+            .on_global_file_hover_cancelled(move |_| is_file_over.set(false))
+            .child(
+                rect()
+                    .width(Size::flex(1.))
+                    .height(Size::fill())
+                    .overflow(Overflow::Clip)
+                    .child(toolbar(sheet, model, store, dispatcher, save_dialog))
+                    .child(sheet_area(view, model, sheet, &handles, &text_focuses)),
+            )
+            .child(object_panel(
+                sheet,
+                &handles,
+                selected,
+                panel_drag,
+                store,
+                dispatcher,
+                save_dialog,
+            ))
+    }
+}
+
+fn use_selected_text_focus(store: State<Store>, text_focuses: &TextFocuses) {
+    let text_focus = match store.read().model().selection() {
+        Selection::TextSelected(id) => Some(text_focuses.of(id)),
+        Selection::NoSelection | Selection::ImageSelected(_) => None,
+    };
+    let is_text_focused = text_focus.is_some_and(|text_focus| text_focus.is_focused());
+    use_side_effect_with_deps(&(text_focus, is_text_focused), |(text_focus, _)| {
+        if let Some(text_focus) = text_focus {
+            text_focus.request_focus();
+        }
+    });
+}
+
+#[derive(Clone, Copy)]
+struct SheetViewState {
+    store: State<Store>,
+    dispatcher: State<Dispatcher>,
+    save_dialog: State<SaveDialog>,
+    sheet_origin: State<Option<(f32, f32)>>,
+    is_file_over: State<bool>,
+    grab: State<Option<(f32, f32)>>,
+    panel_drag: State<Option<PanelDrag>>,
+    display_scale: State<f64>,
+}
+
+impl SheetViewState {
+    fn send(self, event: ModelEvent) {
+        send(self.store, self.dispatcher, self.save_dialog, event);
+    }
+
+    fn pointer_on_sheet(self, event: &Event<PointerEventData>) -> Option<(f32, f32)> {
+        let origin = (*self.sheet_origin.peek())?;
+        self.store
+            .peek()
+            .model()
+            .sheet_point(location_of(event), origin)
+    }
+
+    fn on_pointer_down(mut self, event: &Event<PointerEventData>) {
+        if !event.is_primary() {
+            return;
+        }
+        let Some(point) = self.pointer_on_sheet(event) else {
+            return;
+        };
+        let store_ref = self.store.peek();
+        let model_ref = store_ref.model();
+        if let Some(object) = model_ref.selected_object()
+            && object.contains(point)
+        {
+            self.grab.set(Some((
+                point.0 - object.x() as f32,
+                point.1 - object.y() as f32,
+            )));
+        }
+    }
+
+    fn on_pointer_move(mut self, event: &Event<PointerEventData>) {
+        if let Some(offset) = *self.grab.peek()
+            && let Some(point) = self.pointer_on_sheet(event)
+        {
+            self.dispatcher
+                .peek()
+                .selected(&mut self.store.write())
+                .expect("contract: a drag goes on only while an object is selected")
+                .dispatch(SelectedEvent::Dragged {
+                    x: point.0 - offset.0,
+                    y: point.1 - offset.1,
+                });
+        }
+    }
+
+    fn on_pointer_up(mut self, event: &Event<PointerEventData>) {
+        if event.is_primary() {
+            self.grab.set_if_modified(None);
+            end_panel_drag(
+                self.panel_drag,
+                self.store,
+                self.dispatcher,
+                self.save_dialog,
+            );
+        }
+    }
+
+    fn on_file_drop(mut self, event: &Event<FileEventData>) {
+        self.is_file_over.set(false);
+        let at = (*self.sheet_origin.peek()).and_then(|origin| {
+            let display_scale = *self.display_scale.peek();
+            let cursor = (
+                (event.cursor.x / display_scale) as f32,
+                (event.cursor.y / display_scale) as f32,
+            );
+            self.store.peek().model().sheet_point(cursor, origin)
+        });
+        self.send(ModelEvent::FilesDropped {
+            paths: event.file_paths.clone(),
+            at,
+        });
+    }
+
+    fn on_area_sized(self, event: &Event<SizedEventData>) {
+        let size = (event.area.width(), event.area.height());
+        if self.store.peek().model().view_size() != Some(size) {
+            self.send(ModelEvent::ViewResized {
+                width: size.0,
+                height: size.1,
+            });
+        }
+    }
+
+    fn on_sheet_sized(mut self, event: &Event<SizedEventData>) {
+        self.sheet_origin
+            .set_if_modified(Some((event.area.min_x(), event.area.min_y())));
+    }
+}
+
+fn sheet_area(
+    view: SheetViewState,
+    model: &Model,
+    sheet: &Sheet,
+    handles: &ImageHandles,
+    text_focuses: &TextFocuses,
+) -> Rect {
+    rect()
+        .expanded()
+        .center()
+        .overflow(Overflow::Clip)
+        .on_sized(move |event: Event<SizedEventData>| view.on_area_sized(&event))
+        .maybe_child(
+            model
+                .scale()
+                .map(|scale| sheet_rect(view, model, sheet, handles, text_focuses, scale)),
+        )
+}
+
+fn sheet_rect(
+    view: SheetViewState,
+    model: &Model,
+    sheet: &Sheet,
+    handles: &ImageHandles,
+    text_focuses: &TextFocuses,
+    scale: f32,
+) -> Rect {
+    let size = sheet.size();
+    let selected_object = model.selected_object();
+    let selected = selected_object.map(Object::id);
+    let sheet_rect = rect()
+        .a11y_role(AccessibilityRole::Canvas)
+        .a11y_alt("台紙")
+        .width(Size::px(size.width() as f32 * scale))
+        .height(Size::px(size.height() as f32 * scale))
+        .background((255, 255, 255))
+        .overflow(Overflow::Clip)
+        .on_pointer_down(move |event: Event<PointerEventData>| view.on_pointer_down(&event))
+        .on_sized(move |event: Event<SizedEventData>| view.on_sheet_sized(&event))
+        .children(sheet.objects().iter().enumerate().map(|(index, object)| {
+            let layer = object_layer(index);
+            match object {
+                Object::Image(image) => image_view(image, handles.of(image), scale, layer),
+                Object::Text(text) => {
+                    let focus = text_focuses.of(text.id());
+                    if selected == Some(text.id()) {
+                        let composition = model.composition().to_owned();
+                        selected_text_view(
+                            text,
+                            composition,
+                            scale,
+                            layer,
+                            focus,
+                            view.store,
+                            view.dispatcher,
+                        )
+                    } else {
+                        text_view(text, scale, layer, focus).into_element()
+                    }
+                }
+            }
+        }))
+        .maybe_child(
+            selected_object
+                .map(|object| selection_frame(object, scale, object_layer(sheet.objects().len()))),
+        );
+    if *view.is_file_over.read() {
+        sheet_rect.border(
+            Border::new()
+                .fill((0, 120, 255))
+                .width(4.)
+                .alignment(BorderAlignment::Outer),
+        )
+    } else {
+        sheet_rect
+    }
+}
