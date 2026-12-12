@@ -1,7 +1,7 @@
-use std::{cell::RefCell, collections::HashMap, rc::Rc, sync::Arc};
+use std::{cell::RefCell, collections::HashMap, mem, rc::Rc, sync::Arc};
 
 use freya::{elements::image::ImageHandle, engine::prelude::AlphaType, prelude::*};
-use sss_zine_core::{ImageObject, Object, ObjectId, TextObject, TextSelectedEvent};
+use sss_zine_core::{ImageObject, Object, ObjectId, Sheet, TextObject, TextSelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 pub(crate) fn text_view(
@@ -130,11 +130,25 @@ impl TextFocuses {
 pub(crate) struct ImageHandles(Rc<RefCell<HashMap<ObjectId, ImageHandle>>>);
 
 impl ImageHandles {
+    pub(crate) fn show(&self, sheet: &Sheet) {
+        let mut handles = self.0.borrow_mut();
+        let mut old = mem::take(&mut *handles);
+        *handles = sheet
+            .objects()
+            .iter()
+            .filter_map(Object::as_image)
+            .map(|image| {
+                let handle = old.remove(&image.id());
+                (image.id(), handle.unwrap_or_else(|| image_handle(image)))
+            })
+            .collect();
+    }
+
     pub(crate) fn of(&self, image: &ImageObject) -> ImageHandle {
         self.0
-            .borrow_mut()
-            .entry(image.id())
-            .or_insert_with(|| image_handle(image))
+            .borrow()
+            .get(&image.id())
+            .expect("contract: the handles are made for the sheet before an image is drawn")
             .clone()
     }
 }

@@ -418,3 +418,26 @@ fn open_after_a_failed_open_in_the_sheet_size_dialog_shows_the_sheet() {
     assert!(!has_label(&runner, OPEN_FAILED));
     assert_shows_the_saved_sheet(&mut runner);
 }
+
+// 開いた後でドロップした画像は、開いた画像と一緒に表示される。開いた青い画像の上に、小さい赤い画像をドロップして確かめる。もう一度同じファイルを開くと、赤い画像はなくなり、青い画像だけが描かれる。
+#[test]
+fn image_dropped_after_an_open_is_painted_with_the_opened_image() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::opening(saved_file(dir.path()));
+    let mut runner = show(&dir, &dialog);
+    press(&mut runner, OPEN);
+    let sheet = sheet_area(&runner);
+    let center = sheet.center();
+    let red = plain_png(dir.path(), "red.png", 20, RED);
+
+    drop_files(&mut runner, &[red], center);
+
+    assert_eq!(item_names(&runner), ["red.png", "blue.png"]);
+    wait_for_color(&mut runner, center, RED);
+    wait_for_color(&mut runner, (center.0 - 30., center.1), BLUE);
+
+    press(&mut runner, OPEN);
+
+    assert_eq!(item_names(&runner), ["blue.png"]);
+    wait_for_color(&mut runner, center, BLUE);
+}

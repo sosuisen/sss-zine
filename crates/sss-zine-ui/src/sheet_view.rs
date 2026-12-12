@@ -39,6 +39,7 @@ impl Component for SheetView {
             .sheet()
             .expect("contract: the sheet screen is shown after the sheet is made");
         let selected = model.selected_object().map(Object::id);
+        handles.show(sheet);
         let view = SheetViewState {
             store,
             dispatcher,
