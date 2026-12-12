@@ -226,7 +226,7 @@ fn file_of_a_newer_version_is_told_in_the_toolbar() {
 #[test]
 fn file_that_is_not_a_save_file_is_told_in_the_toolbar() {
     let dir = TempDir::new().unwrap();
-    let dialog = FakeDialog::opening(plain_png(dir.path(), "sample.zine", 10, RED));
+    let dialog = FakeDialog::opening(plain_png(dir.path(), "sample.png", 10, RED));
     let mut runner = show(&dir, &dialog);
 
     press(&mut runner, OPEN);
@@ -253,11 +253,12 @@ fn open_failure_message_goes_away_at_the_next_operation() {
 #[test]
 fn open_after_a_failed_open_clears_the_message_and_replaces_the_sheet() {
     let dir = TempDir::new().unwrap();
+    let file = saved_file(dir.path());
     let dialog = FakeDialog::opening(dir.path().join("missing.zine"));
     let mut runner = show(&dir, &dialog);
     press(&mut runner, OPEN);
     assert!(has_label(&runner, OPEN_FAILED));
-    dialog.open(Some(saved_file(dir.path())));
+    dialog.open(Some(file));
 
     press(&mut runner, OPEN);
 
@@ -404,12 +405,13 @@ fn message_in_the_sheet_size_dialog_is_not_carried_to_the_new_sheet() {
 #[test]
 fn open_after_a_failed_open_in_the_sheet_size_dialog_shows_the_sheet() {
     let dir = TempDir::new().unwrap();
+    let file = saved_file(dir.path());
     let dialog = FakeDialog::opening(dir.path().join("missing.zine"));
     let settings = TempDir::new().unwrap();
     let mut runner = launch(settings.path(), &dialog);
     press(&mut runner, OPEN);
     assert!(has_label(&runner, OPEN_FAILED));
-    dialog.open(Some(saved_file(dir.path())));
+    dialog.open(Some(file));
 
     press(&mut runner, OPEN);
 
