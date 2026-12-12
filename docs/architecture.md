@@ -114,7 +114,8 @@ UIを直すときに、知っておく。
 | 知りたいこと | 読む所 |
 | --- | --- |
 | アプリができること | [機能](features.md) |
-| 状態と、イベントの一覧 | `crates/sss-zine-core/src/model.rs` |
+| どの状態で、どのイベントを送ってよいか | [状態とイベント](state.md) |
+| 状態と、イベントの型 | `crates/sss-zine-core/src/model.rs` |
 | イベントごとの動き | `crates/sss-zine-core/tests/it/`のテスト |
 | 画面の組み立て | `crates/sss-zine-ui/src/lib.rs`の`root` |
 | OSのダイアログ | `crates/sss-zine-ui/src/os_dialog.rs`。本物のダイアログを出すのは、ここだけである。テストは、`SaveDialog`を差し替える。 |
@@ -131,4 +132,5 @@ UIを直すときに、知っておく。
 - [ADR 006: Core Decodes Images](adr/adr-006-core-decodes-images.md)
 - [ADR 007: Text Drawn Regardless of Height](adr/adr-007-text-drawn-regardless-of-height.md)
 - [ADR 008: Save Format](adr/adr-008-save-format.md)
+- [状態とイベント](state.md)
 - [ストーリーマップ](storymap.md)
