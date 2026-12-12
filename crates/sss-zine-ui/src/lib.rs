@@ -250,7 +250,7 @@ impl Component for SheetView {
             );
         };
 
-        let mut bar = rect()
+        let mut toolbar = rect()
             .width(Size::fill())
             .horizontal()
             .spacing(16.)
@@ -276,7 +276,7 @@ impl Component for SheetView {
                 }
             });
         if let Some(scale) = scale {
-            bar = bar.child(label().text(format!("{}%", (scale * 100.).round())));
+            toolbar = toolbar.child(label().text(format!("{}%", (scale * 100.).round())));
             let mut sheet_rect = rect()
                 .a11y_role(AccessibilityRole::Canvas)
                 .a11y_alt("台紙")
@@ -358,7 +358,7 @@ impl Component for SheetView {
                     .width(Size::flex(1.))
                     .height(Size::fill())
                     .overflow(Overflow::Clip)
-                    .child(bar)
+                    .child(toolbar)
                     .child(sheet_area),
             )
             .child(object_panel(
