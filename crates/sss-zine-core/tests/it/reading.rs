@@ -1,6 +1,6 @@
 use std::io::{Cursor, Write};
 
-use image::{ImageFormat, RgbImage, RgbaImage};
+use image::{ImageFormat, RgbaImage};
 use serde_json::{Value, json};
 use sss_zine_core::{ReadZineError, read_zine};
 use zip::{ZipWriter, write::SimpleFileOptions};

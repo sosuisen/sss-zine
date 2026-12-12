@@ -1,5 +1,6 @@
 use std::{
     io::{Cursor, Read, Write},
+    num::NonZeroU32,
     path::PathBuf,
 };
 
@@ -21,6 +22,11 @@ struct Manifest {
     version: u32,
     sheet: SheetEntry,
     objects: Vec<ObjectEntry>,
+}
+
+#[derive(Deserialize)]
+struct VersionEntry {
+    version: NonZeroU32,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -146,6 +152,8 @@ fn png_of(image: &ImageObject) -> Vec<u8> {
 pub enum ReadZineError {
     /// The bytes are not a save file, or the file is broken.
     Invalid,
+    /// A newer version of the app made the file. This app does not know its format.
+    NewerVersion,
 }
 
 /// Returns the sheet that the bytes of a save file hold.
@@ -157,9 +165,16 @@ pub enum ReadZineError {
 /// # Errors
 ///
 /// Returns [`ReadZineError::Invalid`] when the bytes are not a save file.
+/// Returns [`ReadZineError::NewerVersion`] when the version of the file is larger than
+/// the version that this app knows.
 pub fn read_zine(bytes: &[u8]) -> Result<Sheet, ReadZineError> {
     let mut zip = ZipArchive::new(Cursor::new(bytes)).map_err(|_| ReadZineError::Invalid)?;
     let manifest = entry_of(&mut zip, MANIFEST_NAME)?;
+    let VersionEntry { version } =
+        serde_json::from_slice(&manifest).map_err(|_| ReadZineError::Invalid)?;
+    if version.get() > VERSION {
+        return Err(ReadZineError::NewerVersion);
+    }
     let manifest: Manifest =
         serde_json::from_slice(&manifest).map_err(|_| ReadZineError::Invalid)?;
     let size = SheetSize::new(manifest.sheet.width, manifest.sheet.height)
