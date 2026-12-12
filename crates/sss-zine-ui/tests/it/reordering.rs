@@ -12,6 +12,7 @@ use super::text::{add_sample_text, items, labelled_areas};
 
 const DROP_LINE: &str = "ドロップの位置";
 const THUMBNAIL: &str = "サムネイル";
+const PANEL: &str = "オブジェクトパネル";
 const RED: [u8; 3] = [255, 0, 0];
 const GREEN: [u8; 3] = [0, 255, 0];
 const BLUE: [u8; 3] = [0, 0, 255];
@@ -196,6 +197,31 @@ fn item_dropped_outside_the_panel_keeps_the_order() {
 
     assert_eq!(names(&runner), ["blue.png", "green.png", "red.png"]);
     assert!(drop_lines(&runner).is_empty());
+}
+
+// パネルの中でも、項目のない所でドロップすると、重ね順は変わらない。いちばん上の項目を、いちばん下の項目より下の空いた所までドラッグして、ボタンを離す。
+#[test]
+fn item_dropped_on_the_empty_part_of_the_panel_keeps_the_order() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = show_three_images(&dir);
+    let from = item_center(&runner, 0);
+    let over = item_center(&runner, 2);
+    let last = item_area(&runner, 2);
+    let panel = labelled_areas(&runner, PANEL)[0];
+    let empty = (
+        last.center().0.round(),
+        (last.bottom() + panel.bottom()) / 2.,
+    );
+    assert!(empty.1 > last.bottom() + 20. && empty.1 < panel.bottom());
+
+    press(&mut runner, from);
+    move_to(&mut runner, over);
+    assert_eq!(drop_lines(&runner).len(), 1);
+    move_to(&mut runner, empty);
+    assert!(drop_lines(&runner).is_empty());
+    release(&mut runner, empty);
+
+    assert_eq!(names(&runner), ["blue.png", "green.png", "red.png"]);
 }
 
 // ドラッグで重ね順を変えても、選択は変わらない。青が選択されているときに、赤の項目を青の項目へドラッグすると、青が選択されたままである。
