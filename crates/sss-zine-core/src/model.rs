@@ -14,6 +14,10 @@ pub struct Sheet {
 }
 
 impl Sheet {
+    pub(crate) fn new(size: SheetSize, objects: Vec<Object>) -> Self {
+        Self { size, objects }
+    }
+
     /// Returns the size of the sheet.
     pub fn size(&self) -> SheetSize {
         self.size
