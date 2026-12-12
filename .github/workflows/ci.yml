@@ -55,8 +55,12 @@ jobs:
         if: steps.changes.outputs.needed == 'true'
         run: rustup toolchain install
 
+      # Keeps the downloaded crates and the built dependencies between runs.
+      # A failed run saves them too. A failing test must not cost the long build of Freya again.
       - uses: Swatinem/rust-cache@v2.9.3
         if: steps.changes.outputs.needed == 'true'
+        with:
+          cache-on-failure: true
 
       - uses: taiki-e/install-action@v2.91.1
         if: steps.changes.outputs.needed == 'true'
