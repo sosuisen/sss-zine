@@ -30,6 +30,10 @@ impl Sheet {
         x_range.contains(&point.0) && y_range.contains(&point.1)
     }
 
+    fn index_of(&self, id: ObjectId) -> Option<usize> {
+        self.objects.iter().position(|object| object.id() == id)
+    }
+
     fn center(&self) -> (f32, f32) {
         (
             self.size.width() as f32 / 2.,
@@ -89,6 +93,17 @@ pub enum Event {
     ///
     /// The object is selected. A click on the selected object does nothing.
     ObjectClicked(ObjectId),
+    /// The artist dragged an object onto another object in the object panel.
+    ///
+    /// The object takes the place of the other object in the stacking order.
+    /// The objects between the two places move by one place.
+    /// The selection does not change. An object that is dropped onto itself does nothing.
+    ObjectReordered {
+        /// The object that the artist dragged.
+        id: ObjectId,
+        /// The object whose place the dragged object takes.
+        to: ObjectId,
+    },
     /// The area where the screen shows the sheet got a size.
     ///
     /// The scale of the sheet follows the size.
@@ -236,6 +251,7 @@ impl Model {
             Event::FileRead { path, at, bytes } => self.add_image(path, at, bytes),
             Event::AddTextPressed => self.add_text(),
             Event::ObjectClicked(id) => self.click_object(id),
+            Event::ObjectReordered { id, to } => self.reorder_object(id, to),
             Event::ViewResized { width, height } => self.view_resized(width, height),
         }
         Vec::new()
@@ -345,6 +361,21 @@ impl Model {
             Object::Text(_) => Selection::TextSelected(id),
         };
         self.select(selection);
+    }
+
+    fn reorder_object(&mut self, id: ObjectId, to: ObjectId) {
+        let sheet = self
+            .sheet
+            .as_mut()
+            .expect("contract: ObjectReordered must not arrive before the sheet is made");
+        let from = sheet
+            .index_of(id)
+            .expect("contract: ObjectReordered must name an object on the sheet");
+        let to = sheet
+            .index_of(to)
+            .expect("contract: ObjectReordered must name a place on the sheet");
+        let object = sheet.objects.remove(from);
+        sheet.objects.insert(to, object);
     }
 }
 
