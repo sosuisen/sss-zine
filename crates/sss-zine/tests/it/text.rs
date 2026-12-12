@@ -1,0 +1,209 @@
+use std::time::Duration;
+
+use freya::prelude::*;
+use freya_testing::prelude::*;
+use tempfile::TempDir;
+
+use super::selection::frame_areas;
+use super::sheet_view::{
+    Area, area_of, assert_near, drop_files, label_area, png, sheet_area, show_sheet,
+};
+
+const ADD_TEXT: &str = "テキストを追加";
+const NEW_TEXT: &str = "テキスト";
+const TEXT_OBJECT: &str = "テキストのオブジェクト";
+const PANEL: &str = "オブジェクトパネル";
+const EMPTY: &str = "オブジェクトはありません";
+
+struct Item {
+    name: String,
+    area: Area,
+    is_selected: bool,
+}
+
+fn labelled_areas(runner: &TestingRunner, label: &str) -> Vec<Area> {
+    runner.find_many(|node, element| {
+        (element.accessibility().builder.label() == Some(label)).then(|| area_of(&node))
+    })
+}
+
+fn items(runner: &TestingRunner) -> Vec<Item> {
+    runner.find_many(|node, element| {
+        let accessibility = element.accessibility();
+        (accessibility.builder.role() == AccessibilityRole::ListItem).then(|| Item {
+            name: accessibility.builder.label().unwrap_or_default().to_owned(),
+            area: area_of(&node),
+            is_selected: accessibility.builder.is_selected() == Some(true),
+        })
+    })
+}
+
+fn click(runner: &mut TestingRunner, at: (f32, f32)) {
+    runner.click_cursor((f64::from(at.0), f64::from(at.1)));
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+}
+
+fn add_text(runner: &mut TestingRunner) {
+    let button = label_area(runner, |text| text == ADD_TEXT).expect("missing the add button");
+    click(runner, button.center());
+}
+
+fn text_areas(runner: &TestingRunner) -> Vec<Area> {
+    labelled_areas(runner, TEXT_OBJECT)
+}
+
+fn text_label_height(runner: &TestingRunner) -> f32 {
+    let sheet = sheet_area(runner);
+    runner
+        .find_many(|node, element| {
+            Label::try_downcast(element)
+                .filter(|label| label.text == NEW_TEXT)
+                .map(|_| area_of(&node))
+        })
+        .into_iter()
+        .find(|area| area.right() <= sheet.right() + 1.)
+        .expect("missing the characters of the text on the sheet")
+        .height
+}
+
+// オブジェクトパネルの上端に、「テキストを追加」のボタンがある。オブジェクトがないときも、ある。
+#[test]
+fn add_text_button_is_at_the_top_of_the_object_panel() {
+    let dir = TempDir::new().unwrap();
+    let runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+
+    let panel = labelled_areas(&runner, PANEL)[0];
+    let button = label_area(&runner, |text| text == ADD_TEXT).expect("missing the add button");
+    let message = label_area(&runner, |text| text == EMPTY).expect("missing the message");
+
+    assert!(button.left >= panel.left && button.right() <= panel.right());
+    assert!(button.top >= panel.top);
+    assert!(button.bottom() <= message.top);
+}
+
+// ボタンを押すと、テキストの枠が、台紙の中央に、幅400px、高さ100pxで表示される。
+#[test]
+fn pressing_the_add_text_button_shows_a_text_frame_at_the_center_of_the_sheet() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    assert!(text_areas(&runner).is_empty());
+
+    add_text(&mut runner);
+
+    let sheet = sheet_area(&runner);
+    let texts = text_areas(&runner);
+    assert_eq!(texts.len(), 1);
+    assert_near(texts[0].left, sheet.left + 100.);
+    assert_near(texts[0].top, sheet.top + 150.);
+    assert_near(texts[0].width, 400.);
+    assert_near(texts[0].height, 100.);
+}
+
+// 縮めて表示された台紙では、テキストの枠も文字も、台紙と同じ倍率で縮む。
+#[test]
+fn text_on_a_shrunk_sheet_is_shrunk_at_the_same_scale() {
+    let dir = TempDir::new().unwrap();
+    let mut full = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_text(&mut full);
+    let full_height = text_label_height(&full);
+
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (2400, 1600));
+    add_text(&mut runner);
+
+    let sheet = sheet_area(&runner);
+    let scale = sheet.width / 2400.;
+    assert!(scale < 0.5);
+    let text = text_areas(&runner)[0];
+    assert_near(text.left, sheet.left + 1000. * scale);
+    assert_near(text.top, sheet.top + 750. * scale);
+    assert_near(text.width, 400. * scale);
+    assert_near(text.height, 100. * scale);
+    let height = text_label_height(&runner);
+    assert!(
+        (height - full_height * scale).abs() <= 2.,
+        "{height} is not near {}",
+        full_height * scale
+    );
+}
+
+// 足したテキストは、パネルの一番上の項目になり、選択された表示になる。項目には、テキストの文字が出る。
+#[test]
+fn added_text_is_listed_at_the_top_of_the_panel_as_selected() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    let file = png(dir.path(), "sample.png", 100, 60);
+    let center = sheet_area(&runner).center();
+    drop_files(&mut runner, &[file], center);
+
+    add_text(&mut runner);
+
+    let items = items(&runner);
+    assert_eq!(items.len(), 2);
+    assert_eq!(items[0].name, NEW_TEXT);
+    assert_eq!(items[1].name, "sample.png");
+    assert!(items[0].area.bottom() <= items[1].area.top + 1.);
+    assert!(items[0].is_selected);
+    assert!(!items[1].is_selected);
+    assert!(label_area(&runner, |text| text == EMPTY).is_none());
+}
+
+// 足したテキストに、選択の枠が付く。
+#[test]
+fn selection_frame_surrounds_the_added_text() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+
+    add_text(&mut runner);
+
+    let text = text_areas(&runner)[0];
+    let frames = frame_areas(&runner);
+    assert_eq!(frames.len(), 1);
+    assert_near(frames[0].left, text.left);
+    assert_near(frames[0].top, text.top);
+    assert_near(frames[0].width, text.width);
+    assert_near(frames[0].height, text.height);
+}
+
+// パネルで画像の項目をクリックし、次にテキストの項目をクリックすると、選択はテキストに戻る。
+#[test]
+fn clicking_the_text_item_selects_the_text() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    let file = png(dir.path(), "sample.png", 100, 60);
+    let center = sheet_area(&runner).center();
+    drop_files(&mut runner, &[file], center);
+    add_text(&mut runner);
+
+    let image_item = items(&runner)[1].area.center();
+    click(&mut runner, image_item);
+    assert!(items(&runner)[1].is_selected);
+
+    let text_item = items(&runner)[0].area.center();
+    click(&mut runner, text_item);
+
+    assert!(items(&runner)[0].is_selected);
+    assert!(!items(&runner)[1].is_selected);
+    let text = text_areas(&runner)[0];
+    assert_near(frame_areas(&runner)[0].width, text.width);
+}
+
+// 選択されているテキストをドラッグすると、テキストは、カーソルが動いた分だけ動く。
+#[test]
+fn dragged_text_moves_by_the_movement_of_the_cursor() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_text(&mut runner);
+    let before = text_areas(&runner)[0];
+    let from = before.center();
+    let to = (f64::from(from.0 + 40.), f64::from(from.1 - 30.));
+
+    runner.press_cursor((f64::from(from.0), f64::from(from.1)));
+    runner.move_cursor(to);
+    runner.sync_and_update();
+    runner.release_cursor(to);
+    runner.sync_and_update();
+
+    let after = text_areas(&runner)[0];
+    assert_near(after.left, before.left + 40.);
+    assert_near(after.top, before.top - 30.);
+}
