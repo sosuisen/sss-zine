@@ -33,12 +33,7 @@ fn selected_text_is_handed_out_only_while_a_text_is_selected() {
     add_text(&mut model);
     assert!(model.selected_text_mut().is_some());
 
-    drop_at(
-        &mut model,
-        &png("sample.png", 10, 10),
-        500.,
-        400.,
-    );
+    drop_at(&mut model, &png("sample.png", 10, 10), 500., 400.);
     assert!(matches!(model.selection(), Selection::ImageSelected(_)));
     assert!(model.selected_text_mut().is_none());
 }
@@ -183,12 +178,7 @@ fn composition_is_dropped_when_another_object_is_selected() {
     assert_eq!(model.composition(), "");
 
     send(&mut model, composing("にほ"));
-    drop_at(
-        &mut model,
-        &png("sample.png", 10, 10),
-        500.,
-        400.,
-    );
+    drop_at(&mut model, &png("sample.png", 10, 10), 500., 400.);
     assert_eq!(model.composition(), "");
 }
 

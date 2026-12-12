@@ -7,7 +7,6 @@ fn size(width: u32, height: u32) -> SheetSize {
 // アプリは、台紙がない状態で始まる。
 #[test]
 fn model_starts_without_a_sheet() {
-
     let model = Model::new(None);
 
     assert!(model.sheet().is_none());
@@ -36,7 +35,6 @@ fn sheet_size_chosen_event_panics_when_a_sheet_exists() {
 // 初めての起動では、前回のサイズは、最初の規定値であるA4(144dpi)の1192px×1684pxである。
 #[test]
 fn last_sheet_size_is_the_default_on_the_first_launch() {
-
     let model = Model::new(None);
 
     assert_eq!(model.last_sheet_size(), size(1192, 1684));

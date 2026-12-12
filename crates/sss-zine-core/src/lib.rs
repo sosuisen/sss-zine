@@ -1,7 +1,9 @@
 //! The model of sss-zine.
 //!
-//! This crate does not depend on the GUI library.
+//! This crate does not depend on the GUI library, and it does not touch the outside world.
+//! It takes events and returns effects.
 
+mod effect;
 mod image_object;
 mod model;
 mod object;
@@ -9,6 +11,7 @@ mod settings;
 mod sheet_size;
 mod text_object;
 
+pub use effect::Effect;
 pub use image_object::{ImageObject, ObjectId};
 pub use model::{
     Event, Model, SelectedEvent, SelectedObject, SelectedText, Selection, Sheet, TextSelectedEvent,

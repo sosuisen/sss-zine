@@ -108,7 +108,6 @@ fn adding_an_image_asks_nothing_of_the_screen() {
 // 台紙を作った直後は、画像はなく、何も選択されていない。
 #[test]
 fn new_sheet_has_no_image_and_no_selection() {
-
     let model = model_with_sheet();
 
     assert!(images_of(&model).is_empty());
