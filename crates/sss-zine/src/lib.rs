@@ -5,7 +5,7 @@
 
 use std::path::PathBuf;
 
-use freya::prelude::*;
+use freya::{elements::image::ImageHandle, engine::prelude::AlphaType, prelude::*};
 use sss_zine_core::{
     Event as ModelEvent, ImageObject, Model, SHEET_SIZE_PRESETS, SheetSize, SheetSizePreset,
     sheet_point,
@@ -217,7 +217,11 @@ impl Component for SheetView {
                         .images()
                         .iter()
                         .enumerate()
-                        .map(|(index, image)| image_view(image, scale, object_layer(index))),
+                        .map(|(index, image)| ImageView {
+                            image: image.clone(),
+                            scale,
+                            layer: object_layer(index),
+                        }),
                 );
             if *is_file_over.read() {
                 sheet_rect = sheet_rect.border(
@@ -249,23 +253,41 @@ fn object_layer(index: usize) -> i16 {
     i16::try_from(index).unwrap_or(i16::MAX)
 }
 
-fn image_view(image: &ImageObject, scale: f32, layer: i16) -> Element {
-    rect()
-        .key(image.id())
-        .layer(layer)
-        .a11y_role(AccessibilityRole::Image)
-        .a11y_alt("画像")
-        .position(
-            Position::new_absolute()
-                .left(image.x() as f32 * scale)
-                .top(image.y() as f32 * scale),
-        )
-        .width(Size::px(image.width() as f32 * scale))
-        .height(Size::px(image.height() as f32 * scale))
-        .child(
-            ImageViewer::new(image.path().to_path_buf())
-                .width(Size::fill())
-                .height(Size::fill()),
-        )
-        .into_element()
+#[derive(PartialEq)]
+struct ImageView {
+    image: ImageObject,
+    scale: f32,
+    layer: i16,
+}
+
+impl Component for ImageView {
+    fn render(&self) -> impl IntoElement {
+        let object = &self.image;
+        let handle = use_hook(|| image_handle(object));
+
+        image(handle)
+            .layer(self.layer)
+            .a11y_alt("画像")
+            .position(
+                Position::new_absolute()
+                    .left(object.x() as f32 * self.scale)
+                    .top(object.y() as f32 * self.scale),
+            )
+            .width(Size::px(object.width() as f32 * self.scale))
+            .height(Size::px(object.height() as f32 * self.scale))
+    }
+
+    fn render_key(&self) -> DiffKey {
+        DiffKey::from(&self.image.id())
+    }
+}
+
+fn image_handle(image: &ImageObject) -> ImageHandle {
+    ImageHandle::from_rgba(
+        image.width(),
+        image.height(),
+        Bytes::from_owner(image.pixels().clone()),
+        AlphaType::Unpremul,
+    )
+    .expect("contract: the pixels of an image fill its width and height")
 }
