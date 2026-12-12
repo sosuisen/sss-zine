@@ -1,0 +1,10 @@
+[package]
+name = "sss-zine"
+description = "A simple layout app that makes the pages of a zine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+freya = "0.5.4"
