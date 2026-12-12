@@ -31,15 +31,17 @@ fn clicked_image_is_selected() {
     assert_eq!(model.selection(), Selection::ImageSelected(ids[0]));
 }
 
-// すでに選択されている画像をクリックしても、選択は変わらない。
+// すでに選択されている画像をクリックしても、選択も、台紙の上の画像も変わらない。
 #[test]
-fn clicking_the_selected_image_keeps_the_selection() {
+fn clicking_the_selected_image_changes_nothing() {
     let dir = TempDir::new().unwrap();
     let (mut model, ids) = model_with_images(&dir, 2);
+    let before = model.sheet().unwrap().images().to_vec();
 
     model.handle(Event::ClickObject(ids[1]));
 
     assert_eq!(model.selection(), Selection::ImageSelected(ids[1]));
+    assert_eq!(model.sheet().unwrap().images(), before);
 }
 
 // クリックしても、画像の重ね順は変わらない。
