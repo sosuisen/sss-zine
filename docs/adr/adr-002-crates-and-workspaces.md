@@ -99,17 +99,13 @@ sss-zine ──→ sss-zine-ui ──→ sss-zine-dispatcher ──→ sss-zine-
 
 図は、クレートの並びの順を表す。
 クレートは、自分より右にあるクレートにだけ依存できる。
-実際の依存は、次の表のとおりである。
+クレートごとの実際の依存の表は、このADRには書かない。
+[`docs/architecture.md`](../architecture.md)の「クレート」の節に書く。
+クレートを足すとき、または依存を変えるときは、同じ変更の中でその表を直す。
 
-| クレート | 依存するクレート |
-| --- | --- |
-| `sss-zine` | `sss-zine-ui`、`sss-zine-dispatcher`、`sss-zine-infra` |
-| `sss-zine-ui` | `sss-zine-dispatcher`、`sss-zine-core` |
-| `sss-zine-dispatcher` | `sss-zine-infra`、`sss-zine-core` |
-| `sss-zine-infra` | `sss-zine-core` |
-| `sss-zine-core` | なし |
-
-この表は、テスト用の依存を除く。テストは、表にないクレートを使ってよい。たとえば、`sss-zine-ui`のテストは、ストアを作るために、`sss-zine-infra`を使う。
+この決まりは、テスト用の依存を除く。
+テストは、図で自分より右にないクレートも使ってよい。
+たとえば、`sss-zine-ui`のテストは、ストアを作るために、`sss-zine-infra`を使う。
 
 `sss-zine-core`は、ほかのどのクレートにも、Freyaにも依存しない。
 `sss-zine-ui`は、`sss-zine-infra`に依存しない。UIのコードから、インフラを呼べないようにするためである。
