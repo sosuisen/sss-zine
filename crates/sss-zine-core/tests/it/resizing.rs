@@ -217,3 +217,28 @@ fn resized_text_object_is_saved_at_its_new_size() {
         (120, 80, 580, 370)
     );
 }
+
+// ハンドルは8つあり、枠の四隅と、四辺の中央にある。幅が401pxで高さが100pxの枠を、左上が(300, 350)になるように置いて確かめる。
+#[test]
+fn handles_are_on_the_corners_and_the_middles_of_the_sides() {
+    let mut model = model_with_sheet();
+    add_text(&mut model);
+    resize(&mut model, ResizeHandle::Right, 701., 0.);
+    let text = &texts_of(&model)[0];
+    let cases = [
+        (ResizeHandle::TopLeft, (300., 350.)),
+        (ResizeHandle::Top, (500.5, 350.)),
+        (ResizeHandle::TopRight, (701., 350.)),
+        (ResizeHandle::Right, (701., 400.)),
+        (ResizeHandle::BottomRight, (701., 450.)),
+        (ResizeHandle::Bottom, (500.5, 450.)),
+        (ResizeHandle::BottomLeft, (300., 450.)),
+        (ResizeHandle::Left, (300., 400.)),
+    ];
+
+    assert_eq!(ResizeHandle::ALL.len(), cases.len());
+    for (handle, point) in cases {
+        assert!(ResizeHandle::ALL.contains(&handle), "{handle:?}");
+        assert_eq!(text.handle_point(handle), point, "{handle:?}");
+    }
+}
