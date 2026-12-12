@@ -79,6 +79,9 @@ Fix the warnings too.
 
 The settings are in the `[workspace.lints]` tables of `Cargo.toml`.
 
+Clippy and rustc also give the warnings that are on by default.
+Fix them too.
+
 Caution: the two lints for these sections check only public functions.
 The lint for `# Panics` sees a panic only in the body of the function itself.
 It does not see a panic in a function that the body calls.
