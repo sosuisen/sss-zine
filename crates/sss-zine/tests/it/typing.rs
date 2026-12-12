@@ -199,6 +199,26 @@ fn typed_characters_go_to_the_text_selected_in_the_panel() {
     assert_eq!(texts[1].characters, "テキスト上");
 }
 
+// 画像を選択した後、パネルで同じテキストを選択し直すと、また文字を打てる。
+#[test]
+fn text_selected_again_after_an_image_takes_typed_characters() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_text(&mut runner);
+    drop_files(
+        &mut runner,
+        &[plain_png(dir.path(), "sample.png", 20, RED)],
+        (100., 100.),
+    );
+    type_characters(&mut runner, "あ");
+
+    let text_item = items(&runner)[1].area.center();
+    click(&mut runner, text_item);
+    type_characters(&mut runner, "い");
+
+    assert_eq!(shown_texts(&runner)[0].characters, "テキストい");
+}
+
 // 画像を選択しているときに文字を打っても、テキストは変わらない。
 #[test]
 fn typing_does_nothing_while_an_image_is_selected() {
