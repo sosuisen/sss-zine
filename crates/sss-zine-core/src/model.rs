@@ -142,6 +142,21 @@ pub enum Event {
     /// [`FileEffect::WriteSaveFile`].
     /// A path without the extension `.zine` gets it at the end.
     SavePathChosen(PathBuf),
+    /// The artist closed the dialog of the OS without a place to save the sheet.
+    ///
+    /// Nothing changes.
+    SaveCancelled,
+    /// The file that [`FileEffect::WriteSaveFile`] named was written, or could not be
+    /// written.
+    ///
+    /// The model keeps a failure until the next thing that the artist does.
+    /// See [`Model::has_save_failed`].
+    SaveFileWritten {
+        /// The file.
+        path: PathBuf,
+        /// Whether the file was written.
+        succeeded: bool,
+    },
     /// The area where the screen shows the sheet got a size.
     ///
     /// The scale of the sheet follows the size.
@@ -162,6 +177,7 @@ pub struct Model {
     view_size: Option<(f32, f32)>,
     next_object_id: u64,
     composition: String,
+    has_save_failed: bool,
 }
 
 const SHEET_MARGIN: f32 = 16.;
@@ -187,6 +203,7 @@ impl Model {
             view_size: None,
             next_object_id: 0,
             composition: String::new(),
+            has_save_failed: false,
         }
     }
 
@@ -278,6 +295,14 @@ impl Model {
         &self.composition
     }
 
+    /// Returns whether the last save of the sheet failed.
+    ///
+    /// It is true from a failed write of the save file until the next thing that the
+    /// artist does.
+    pub fn has_save_failed(&self) -> bool {
+        self.has_save_failed
+    }
+
     /// Handles an event, and returns what the outside must do next.
     ///
     /// # Panics
@@ -293,6 +318,8 @@ impl Model {
             Event::ObjectReordered { id, to } => self.reorder_object(id, to),
             Event::SavePressed => return self.ask_save_path(),
             Event::SavePathChosen(path) => return self.save_to(path),
+            Event::SaveCancelled => {}
+            Event::SaveFileWritten { succeeded, .. } => self.has_save_failed = !succeeded,
             Event::ViewResized { width, height } => self.view_resized(width, height),
         }
         Vec::new()
