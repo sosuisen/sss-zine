@@ -318,14 +318,38 @@ impl Model {
             Event::ObjectReordered { id, to } => self.reorder_object(id, to),
             Event::SavePressed => return self.ask_save_path(),
             Event::SavePathChosen(path) => return self.save_to(path),
-            Event::SaveCancelled => {}
-            Event::SaveFileWritten { succeeded, .. } => self.has_save_failed = !succeeded,
+            Event::SaveCancelled => self.cancel_save(),
+            Event::SaveFileWritten { succeeded, .. } => self.save_file_written(succeeded),
             Event::ViewResized { width, height } => self.view_resized(width, height),
         }
         Vec::new()
     }
 
+    fn artist_acted(&mut self) {
+        self.has_save_failed = false;
+    }
+
+    fn cancel_save(&self) {
+        assert!(
+            self.sheet.is_some(),
+            "contract: SaveCancelled must not arrive before the sheet is made"
+        );
+    }
+
+    fn save_file_written(&mut self, succeeded: bool) {
+        assert!(
+            self.sheet.is_some(),
+            "contract: SaveFileWritten must not arrive before the sheet is made"
+        );
+        self.has_save_failed = !succeeded;
+    }
+
     fn ask_save_path(&mut self) -> Vec<Effect> {
+        assert!(
+            self.sheet.is_some(),
+            "contract: SavePressed must not arrive before the sheet is made"
+        );
+        self.artist_acted();
         vec![Effect::Screen(ScreenEffect::AskSavePath {
             default_name: DEFAULT_SAVE_NAME.to_owned(),
         })]
@@ -351,7 +375,10 @@ impl Model {
             "contract: FilesDropped must not arrive before the sheet is made"
         );
         match <[PathBuf; 1]>::try_from(paths) {
-            Ok([path]) => vec![Effect::File(FileEffect::ReadFile { path, at })],
+            Ok([path]) => {
+                self.artist_acted();
+                vec![Effect::File(FileEffect::ReadFile { path, at })]
+            }
             Err(_) => Vec::new(),
         }
     }
@@ -416,6 +443,7 @@ impl Model {
             y: (center.1 - NEW_TEXT_HEIGHT as f32 / 2.).round() as i32,
         }));
         self.select(Selection::TextSelected(id));
+        self.artist_acted();
     }
 
     fn select(&mut self, selection: Selection) {
@@ -447,6 +475,9 @@ impl Model {
             Object::Image(_) => Selection::ImageSelected(id),
             Object::Text(_) => Selection::TextSelected(id),
         };
+        if self.selection != selection {
+            self.artist_acted();
+        }
         self.select(selection);
     }
 
@@ -463,6 +494,9 @@ impl Model {
             .expect("contract: ObjectReordered must name a place on the sheet");
         let object = sheet.objects.remove(from);
         sheet.objects.insert(to, object);
+        if from != to {
+            self.artist_acted();
+        }
     }
 }
 
@@ -504,6 +538,7 @@ impl SelectedObject<'_> {
             SelectedEvent::Dragged { x, y } => {
                 self.object_mut()
                     .move_to(x.round() as i32, y.round() as i32);
+                self.model.artist_acted();
             }
         }
     }
@@ -561,15 +596,20 @@ impl SelectedText<'_> {
         match event {
             TextSelectedEvent::CharactersTyped(characters) => {
                 self.text_mut().text.push_str(&characters);
+                self.model.artist_acted();
             }
             TextSelectedEvent::BackspacePressed => {
-                self.text_mut().text.pop();
+                if self.text_mut().text.pop().is_some() {
+                    self.model.artist_acted();
+                }
             }
             TextSelectedEvent::EnterPressed => {
                 self.text_mut().text.push('\n');
+                self.model.artist_acted();
             }
             TextSelectedEvent::CompositionChanged(characters) => {
                 self.model.composition = characters;
+                self.model.artist_acted();
             }
         }
     }
