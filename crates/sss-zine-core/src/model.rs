@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use crate::{
-    ImageObject, Object, ObjectId, SheetSize,
+    ImageObject, Object, ObjectId, SheetSize, TextObject,
     image_object::{DecodedImage, decode},
     settings,
 };
@@ -45,6 +45,8 @@ pub enum Selection {
     NoSelection,
     /// An image is selected.
     ImageSelected(ObjectId),
+    /// A text is selected.
+    TextSelected(ObjectId),
 }
 
 /// What the screen tells the model.
@@ -65,6 +67,11 @@ pub enum Event {
         /// `None`, put the image at the center of the sheet.
         at: Option<(f32, f32)>,
     },
+    /// The artist pressed the button that adds a text, in the object panel.
+    ///
+    /// A text is added at the center of the sheet, on top of the other objects.
+    /// The text is selected.
+    AddTextPressed,
     /// The artist clicked an object in the object panel.
     ///
     /// The object is selected. A click on the selected object does nothing.
@@ -92,6 +99,10 @@ pub struct Model {
 }
 
 const SHEET_MARGIN: f32 = 16.;
+const NEW_TEXT: &str = "テキスト";
+const NEW_TEXT_FONT_SIZE: u32 = 32;
+const NEW_TEXT_WIDTH: u32 = 400;
+const NEW_TEXT_HEIGHT: u32 = 100;
 
 impl Model {
     /// Starts the model without a sheet.
@@ -160,7 +171,7 @@ impl Model {
     pub fn selected_object(&self) -> Option<&Object> {
         match self.selection {
             Selection::NoSelection => None,
-            Selection::ImageSelected(id) => self
+            Selection::ImageSelected(id) | Selection::TextSelected(id) => self
                 .sheet
                 .as_ref()?
                 .objects
@@ -175,7 +186,9 @@ impl Model {
     pub fn selected_mut(&mut self) -> Option<SelectedObject<'_>> {
         match self.selection {
             Selection::NoSelection => None,
-            Selection::ImageSelected(id) => Some(SelectedObject { model: self, id }),
+            Selection::ImageSelected(id) | Selection::TextSelected(id) => {
+                Some(SelectedObject { model: self, id })
+            }
         }
     }
 
@@ -188,6 +201,7 @@ impl Model {
         match event {
             Event::SheetSizeChosen(size) => self.create_sheet(size),
             Event::FilesDropped { paths, at } => self.drop_files(paths, at),
+            Event::AddTextPressed => self.add_text(),
             Event::ObjectClicked(id) => self.click_object(id),
             Event::ViewResized { width, height } => self.view_resized(width, height),
         }
@@ -239,6 +253,26 @@ impl Model {
         self.selection = Selection::ImageSelected(id);
     }
 
+    fn add_text(&mut self) {
+        let sheet = self
+            .sheet
+            .as_mut()
+            .expect("contract: AddTextPressed must not arrive before the sheet is made");
+        let center = sheet.center();
+        let id = ObjectId(self.next_object_id);
+        self.next_object_id += 1;
+        sheet.objects.push(Object::Text(TextObject {
+            id,
+            text: NEW_TEXT.to_owned(),
+            font_size: NEW_TEXT_FONT_SIZE,
+            width: NEW_TEXT_WIDTH,
+            height: NEW_TEXT_HEIGHT,
+            x: (center.0 - NEW_TEXT_WIDTH as f32 / 2.).round() as i32,
+            y: (center.1 - NEW_TEXT_HEIGHT as f32 / 2.).round() as i32,
+        }));
+        self.selection = Selection::TextSelected(id);
+    }
+
     fn view_resized(&mut self, width: f32, height: f32) {
         assert!(
             self.sheet.is_some(),
@@ -252,11 +286,15 @@ impl Model {
             .sheet
             .as_ref()
             .expect("contract: ObjectClicked must not arrive before the sheet is made");
-        assert!(
-            sheet.objects.iter().any(|object| object.id() == id),
-            "contract: ObjectClicked must name an object on the sheet"
-        );
-        self.selection = Selection::ImageSelected(id);
+        let object = sheet
+            .objects
+            .iter()
+            .find(|object| object.id() == id)
+            .expect("contract: ObjectClicked must name an object on the sheet");
+        self.selection = match object {
+            Object::Image(_) => Selection::ImageSelected(id),
+            Object::Text(_) => Selection::TextSelected(id),
+        };
     }
 }
 
