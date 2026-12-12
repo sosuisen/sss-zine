@@ -15,6 +15,8 @@ use crate::{
 
 /// The extension of a save file, without the dot.
 pub const ZINE_EXTENSION: &str = "zine";
+/// The most bytes that a save file may have, and that its contents may take when unpacked.
+pub const MAX_SAVE_FILE_SIZE: u64 = 512 * 1024 * 1024;
 const VERSION: u32 = 1;
 const MANIFEST_NAME: &str = "manifest.json";
 
@@ -155,6 +157,8 @@ pub enum ReadZineError {
     Invalid,
     /// A newer version of the app made the file. This app does not know its format.
     NewerVersion,
+    /// The contents of the file take more bytes than the limit when they are unpacked.
+    TooLarge,
 }
 
 /// Returns the sheet that the bytes of a save file hold.
@@ -168,9 +172,13 @@ pub enum ReadZineError {
 /// Returns [`ReadZineError::Invalid`] when the bytes are not a save file.
 /// Returns [`ReadZineError::NewerVersion`] when the version of the file is larger than
 /// the version that this app knows.
-pub fn read_zine(bytes: &[u8]) -> Result<Sheet, ReadZineError> {
+/// Returns [`ReadZineError::TooLarge`] when the contents take more than `max_size` bytes
+/// in total when they are unpacked. The contents are `manifest.json` and the PNG of each
+/// image. The size that the zip file declares is not trusted.
+pub fn read_zine(bytes: &[u8], max_size: u64) -> Result<Sheet, ReadZineError> {
     let mut zip = ZipArchive::new(Cursor::new(bytes)).map_err(|_| ReadZineError::Invalid)?;
-    let manifest = entry_of(&mut zip, MANIFEST_NAME)?;
+    let mut budget = max_size;
+    let manifest = entry_of(&mut zip, MANIFEST_NAME, &mut budget)?;
     let VersionEntry { version } =
         serde_json::from_slice(&manifest).map_err(|_| ReadZineError::Invalid)?;
     check_version(&version)?;
@@ -182,7 +190,7 @@ pub fn read_zine(bytes: &[u8]) -> Result<Sheet, ReadZineError> {
         .objects
         .into_iter()
         .zip(0..)
-        .map(|(entry, id)| object_of(&mut zip, entry, ObjectId(id)))
+        .map(|(entry, id)| object_of(&mut zip, entry, ObjectId(id), &mut budget))
         .collect::<Result<_, _>>()?;
     Ok(Sheet::new(size, objects))
 }
@@ -210,12 +218,20 @@ fn file_name_of(name: &str) -> &str {
     name.rsplit(['/', '\\']).next().unwrap_or(name)
 }
 
-fn entry_of(zip: &mut ZipArchive<Cursor<&[u8]>>, name: &str) -> Result<Vec<u8>, ReadZineError> {
+fn entry_of(
+    zip: &mut ZipArchive<Cursor<&[u8]>>,
+    name: &str,
+    budget: &mut u64,
+) -> Result<Vec<u8>, ReadZineError> {
     let mut content = Vec::new();
     zip.by_name(name)
         .map_err(|_| ReadZineError::Invalid)?
+        .take(budget.saturating_add(1))
         .read_to_end(&mut content)
         .map_err(|_| ReadZineError::Invalid)?;
+    *budget = budget
+        .checked_sub(content.len() as u64)
+        .ok_or(ReadZineError::TooLarge)?;
     Ok(content)
 }
 
@@ -223,6 +239,7 @@ fn object_of(
     zip: &mut ZipArchive<Cursor<&[u8]>>,
     entry: ObjectEntry,
     id: ObjectId,
+    budget: &mut u64,
 ) -> Result<Object, ReadZineError> {
     match entry {
         ObjectEntry::Image {
@@ -233,7 +250,8 @@ fn object_of(
             file,
             name,
         } => {
-            let image = decode_rgba_png(&entry_of(zip, &file)?).ok_or(ReadZineError::Invalid)?;
+            let image =
+                decode_rgba_png(&entry_of(zip, &file, budget)?).ok_or(ReadZineError::Invalid)?;
             if (image.width, image.height) != (width, height) {
                 return Err(ReadZineError::Invalid);
             }
