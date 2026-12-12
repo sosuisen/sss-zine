@@ -1,0 +1,16 @@
+[package]
+name = "sss-zine-infra"
+description = "The file access of sss-zine: it runs the effects of the model"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+sss-zine-core = { path = "../sss-zine-core" }
+
+[dev-dependencies]
+tempfile = "3.27.0"
+
+[lints]
+workspace = true

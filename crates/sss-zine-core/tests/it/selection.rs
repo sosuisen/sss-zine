@@ -81,7 +81,6 @@ fn selected_image_is_the_image_that_the_selection_names() {
 // 何も選択されていないときは、選択されている画像はない。台紙を作る前と、台紙を作った直後で確かめる。
 #[test]
 fn no_image_is_selected_while_nothing_is_selected() {
-
     assert!(Model::new(None).selected_object().is_none());
     assert!(model_with_sheet().selected_object().is_none());
 }

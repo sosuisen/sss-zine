@@ -65,7 +65,6 @@ fn only_the_selected_image_moves() {
 // 何も選択されていないときは、選択中のオブジェクトへのイベントを送る窓口が、取り出せない。台紙を作る前と、台紙を作った直後で確かめる。
 #[test]
 fn no_selected_object_is_handed_out_while_nothing_is_selected() {
-
     assert!(Model::new(None).selected_mut().is_none());
     assert!(model_with_sheet().selected_mut().is_none());
 }

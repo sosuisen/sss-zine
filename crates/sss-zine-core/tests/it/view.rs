@@ -15,7 +15,6 @@ fn view_resized(model: &mut Model, width: f32, height: f32) {
 // 表示領域の大きさが伝わるまで、表示倍率は決まらない。台紙を作る前と、台紙を作った直後で確かめる。
 #[test]
 fn scale_is_unknown_until_the_size_of_the_view_is_told() {
-
     assert_eq!(Model::new(None).scale(), None);
     assert_eq!(model_with_sheet_of(1000, 800).scale(), None);
 }
@@ -75,7 +74,6 @@ fn scale_is_zero_when_the_view_has_no_room_for_the_margin() {
 // 表示領域の大きさは、伝わるまでは分からない。
 #[test]
 fn size_of_the_view_is_unknown_until_it_is_told() {
-
     assert_eq!(model_with_sheet_of(600, 400).view_size(), None);
 }
 
