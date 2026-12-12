@@ -6,4 +6,5 @@ mod moving;
 mod selection;
 mod sheet_size;
 mod text;
+mod typing;
 mod view;
