@@ -372,10 +372,7 @@ impl Model {
             "contract: FilesDropped must not arrive before the sheet is made"
         );
         match <[PathBuf; 1]>::try_from(paths) {
-            Ok([path]) => {
-                self.artist_acted();
-                vec![Effect::File(FileEffect::ReadFile { path, at })]
-            }
+            Ok([path]) => vec![Effect::File(FileEffect::ReadFile { path, at })],
             Err(_) => Vec::new(),
         }
     }
@@ -420,6 +417,7 @@ impl Model {
             pixels,
         }));
         self.select(Selection::ImageSelected(id));
+        self.artist_acted();
     }
 
     fn add_text(&mut self) {
