@@ -2,7 +2,7 @@ use freya::prelude::*;
 use sss_zine_core::{Event as ModelEvent, SHEET_SIZE_PRESETS, SheetSize, SheetSizePreset};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::{SaveDialog, send};
+use crate::{FileDialogs, send};
 
 const NO_PRESET: &str = "ユーザー指定値";
 
@@ -12,14 +12,14 @@ const DIALOG_WIDTH: f32 = 360.;
 pub(crate) struct SheetSizeDialog {
     pub(crate) store: State<Store>,
     pub(crate) dispatcher: State<Dispatcher>,
-    pub(crate) save_dialog: State<SaveDialog>,
+    pub(crate) dialogs: State<FileDialogs>,
 }
 
 impl Component for SheetSizeDialog {
     fn render(&self) -> impl IntoElement {
         let store = self.store;
         let dispatcher = self.dispatcher;
-        let save_dialog = self.save_dialog;
+        let dialogs = self.dialogs;
         let last = store.peek().model().last_sheet_size();
         let width = use_state(move || last.width().to_string());
         let height = use_state(move || last.height().to_string());
@@ -32,7 +32,7 @@ impl Component for SheetSizeDialog {
             send(
                 store,
                 dispatcher,
-                save_dialog,
+                dialogs,
                 ModelEvent::SheetSizeChosen(size),
             );
         };

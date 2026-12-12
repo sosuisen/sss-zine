@@ -2,7 +2,7 @@ use freya::prelude::*;
 use sss_zine_core::{Event as ModelEvent, Model, Sheet};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::{SaveDialog, send};
+use crate::{FileDialogs, send};
 
 const SAVE_FAILED: &str = "保存できませんでした";
 
@@ -13,7 +13,7 @@ pub(crate) fn toolbar(
     model: &Model,
     store: State<Store>,
     dispatcher: State<Dispatcher>,
-    save_dialog: State<SaveDialog>,
+    dialogs: State<FileDialogs>,
 ) -> Rect {
     let size = sheet.size();
     let mut toolbar = rect()
@@ -29,7 +29,7 @@ pub(crate) fn toolbar(
         .child(
             Button::new()
                 .on_press(move |_| {
-                    send(store, dispatcher, save_dialog, ModelEvent::SavePressed);
+                    send(store, dispatcher, dialogs, ModelEvent::SavePressed);
                 })
                 .child("保存"),
         )

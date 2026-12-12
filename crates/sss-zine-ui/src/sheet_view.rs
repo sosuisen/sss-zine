@@ -3,7 +3,7 @@ use sss_zine_core::{Event as ModelEvent, Model, Object, SelectedEvent, Selection
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
-    SaveDialog, location_of,
+    FileDialogs, location_of,
     object_panel::{PanelDrag, end_panel_drag, move_panel_drag, object_panel},
     objects::{
         ImageHandles, TextFocuses, image_view, object_layer, selected_text_view, selection_frame,
@@ -17,14 +17,14 @@ use crate::{
 pub(crate) struct SheetView {
     pub(crate) store: State<Store>,
     pub(crate) dispatcher: State<Dispatcher>,
-    pub(crate) save_dialog: State<SaveDialog>,
+    pub(crate) dialogs: State<FileDialogs>,
 }
 
 impl Component for SheetView {
     fn render(&self) -> impl IntoElement {
         let store = self.store;
         let dispatcher = self.dispatcher;
-        let save_dialog = self.save_dialog;
+        let dialogs = self.dialogs;
         let sheet_origin = use_state(|| None::<(f32, f32)>);
         let mut is_file_over = use_state(|| false);
         let handles = use_hook(ImageHandles::default);
@@ -42,7 +42,7 @@ impl Component for SheetView {
         let view = SheetViewState {
             store,
             dispatcher,
-            save_dialog,
+            dialogs,
             sheet_origin,
             is_file_over,
             grab,
@@ -72,17 +72,11 @@ impl Component for SheetView {
                     .width(Size::flex(1.))
                     .height(Size::fill())
                     .overflow(Overflow::Clip)
-                    .child(toolbar(sheet, model, store, dispatcher, save_dialog))
+                    .child(toolbar(sheet, model, store, dispatcher, dialogs))
                     .child(sheet_area(view, model, sheet, &handles, &text_focuses)),
             )
             .child(object_panel(
-                sheet,
-                &handles,
-                selected,
-                panel_drag,
-                store,
-                dispatcher,
-                save_dialog,
+                sheet, &handles, selected, panel_drag, store, dispatcher, dialogs,
             ))
     }
 }
@@ -104,7 +98,7 @@ fn use_selected_text_focus(store: State<Store>, text_focuses: &TextFocuses) {
 struct SheetViewState {
     store: State<Store>,
     dispatcher: State<Dispatcher>,
-    save_dialog: State<SaveDialog>,
+    dialogs: State<FileDialogs>,
     sheet_origin: State<Option<(f32, f32)>>,
     is_file_over: State<bool>,
     grab: State<Option<(f32, f32)>>,
@@ -114,7 +108,7 @@ struct SheetViewState {
 
 impl SheetViewState {
     fn send(self, event: ModelEvent) {
-        send(self.store, self.dispatcher, self.save_dialog, event);
+        send(self.store, self.dispatcher, self.dialogs, event);
     }
 
     fn pointer_on_sheet(self, event: &Event<PointerEventData>) -> Option<(f32, f32)> {
@@ -162,12 +156,7 @@ impl SheetViewState {
     fn on_pointer_up(mut self, event: &Event<PointerEventData>) {
         if event.is_primary() {
             self.grab.set_if_modified(None);
-            end_panel_drag(
-                self.panel_drag,
-                self.store,
-                self.dispatcher,
-                self.save_dialog,
-            );
+            end_panel_drag(self.panel_drag, self.store, self.dispatcher, self.dialogs);
         }
     }
 
