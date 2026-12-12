@@ -43,6 +43,8 @@ pub struct Model {
 
 const SHEET_MARGIN: f32 = 16.;
 const DEFAULT_SAVE_NAME: &str = "無題.zine";
+const DEFAULT_EXPORT_NAME: &str = "無題.png";
+const PNG_EXTENSION: &str = "png";
 const NEW_TEXT_FONT_SIZE: u32 = 32;
 const NEW_TEXT_WIDTH: u32 = 400;
 const NEW_TEXT_HEIGHT: u32 = 100;
@@ -194,7 +196,9 @@ impl Model {
             Event::OpenPathChosen(path) => return read_save_file(path),
             Event::OpenCancelled => {}
             Event::SaveFileRead { bytes, .. } => self.open_sheet(bytes),
-            Event::ExportPressed | Event::ExportPathChosen(_) | Event::ExportCancelled => {}
+            Event::ExportPressed => return self.ask_export_path(),
+            Event::ExportPathChosen(path) => return self.draw_to(path),
+            Event::ExportCancelled => self.cancel_export(),
             Event::ViewResized { width, height } => self.view_resized(width, height),
         }
         Vec::new()
@@ -255,6 +259,34 @@ impl Model {
         vec![Effect::Screen(ScreenEffect::AskSavePath {
             default_name: DEFAULT_SAVE_NAME.to_owned(),
         })]
+    }
+
+    fn ask_export_path(&self) -> Vec<Effect> {
+        assert!(
+            self.sheet.is_some(),
+            "contract: ExportPressed must not arrive before the sheet is made"
+        );
+        vec![Effect::Screen(ScreenEffect::AskExportPath {
+            default_name: DEFAULT_EXPORT_NAME.to_owned(),
+        })]
+    }
+
+    fn draw_to(&self, path: PathBuf) -> Vec<Effect> {
+        let sheet = self
+            .sheet
+            .clone()
+            .expect("contract: ExportPathChosen must not arrive before the sheet is made");
+        vec![Effect::Screen(ScreenEffect::DrawSheetPng {
+            sheet,
+            path: with_png_extension(path),
+        })]
+    }
+
+    fn cancel_export(&self) {
+        assert!(
+            self.sheet.is_some(),
+            "contract: ExportCancelled must not arrive before the sheet is made"
+        );
     }
 
     fn create_sheet(&mut self, size: SheetSize) -> Vec<Effect> {
@@ -396,6 +428,19 @@ impl Model {
             self.artist_acted();
         }
     }
+}
+
+fn with_png_extension(path: PathBuf) -> PathBuf {
+    let has_extension = path
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case(PNG_EXTENSION));
+    if has_extension {
+        return path;
+    }
+    let mut path = path.into_os_string();
+    path.push(".");
+    path.push(PNG_EXTENSION);
+    PathBuf::from(path)
 }
 
 fn read_save_file(path: PathBuf) -> Vec<Effect> {
