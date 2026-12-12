@@ -23,6 +23,11 @@ pub enum ScreenEffect {
         /// The file name that the dialog shows at first.
         default_name: String,
     },
+    /// Ask the artist which save file to open, with the "open" dialog of the OS.
+    ///
+    /// The screen answers with [`Event::OpenPathChosen`](crate::Event::OpenPathChosen) or
+    /// [`Event::OpenCancelled`](crate::Event::OpenCancelled).
+    AskOpenPath,
 }
 
 /// What the model asks the file access to do.
@@ -46,5 +51,14 @@ pub enum FileEffect {
         path: PathBuf,
         /// The whole content of the file.
         bytes: Vec<u8>,
+    },
+    /// Read a save file, and answer with [`Event::SaveFileRead`](crate::Event::SaveFileRead).
+    ///
+    /// A file larger than `max_size` is not read.
+    ReadSaveFile {
+        /// The file to read.
+        path: PathBuf,
+        /// The most bytes that the file may have.
+        max_size: u64,
     },
 }

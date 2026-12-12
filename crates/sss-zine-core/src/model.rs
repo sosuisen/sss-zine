@@ -4,7 +4,8 @@ use crate::{
     Effect, Event, FileEffect, ImageObject, Object, ObjectId, ScreenEffect, SelectedEvent, Sheet,
     SheetSize, TextObject, TextSelectedEvent,
     image_object::{DecodedImage, decode},
-    settings, zine_file,
+    settings,
+    zine_file::{self, MAX_SAVE_FILE_SIZE, ReadZineError},
 };
 
 /// What is selected on the sheet (ADR 003).
@@ -18,6 +19,15 @@ pub enum Selection {
     TextSelected(ObjectId),
 }
 
+/// Why the save file that the artist chose was not opened.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OpenFailure {
+    /// A newer version of the app made the file.
+    NewerVersion,
+    /// The file could not be read, it is larger than the limit, or it is not a save file.
+    Unreadable,
+}
+
 /// The state of the app.
 #[derive(Debug, Clone)]
 pub struct Model {
@@ -28,6 +38,7 @@ pub struct Model {
     next_object_id: u64,
     composition: String,
     has_save_failed: bool,
+    open_failure: Option<OpenFailure>,
 }
 
 const SHEET_MARGIN: f32 = 16.;
@@ -54,6 +65,7 @@ impl Model {
             next_object_id: 0,
             composition: String::new(),
             has_save_failed: false,
+            open_failure: None,
         }
     }
 
@@ -153,6 +165,14 @@ impl Model {
         self.has_save_failed
     }
 
+    /// Returns why the last save file that the artist chose was not opened.
+    ///
+    /// It is [`Some`] from a save file that could not be opened until the next thing that
+    /// the artist does.
+    pub fn open_failure(&self) -> Option<OpenFailure> {
+        self.open_failure
+    }
+
     /// Handles an event, and returns what the outside must do next.
     ///
     /// # Panics
@@ -170,6 +190,10 @@ impl Model {
             Event::SavePathChosen(path) => return self.save_to(path),
             Event::SaveCancelled => self.cancel_save(),
             Event::SaveFileWritten { succeeded, .. } => self.save_file_written(succeeded),
+            Event::OpenPressed => return self.ask_open_path(),
+            Event::OpenPathChosen(path) => return read_save_file(path),
+            Event::OpenCancelled => {}
+            Event::SaveFileRead { bytes, .. } => self.open_sheet(bytes),
             Event::ViewResized { width, height } => self.view_resized(width, height),
         }
         Vec::new()
@@ -177,6 +201,33 @@ impl Model {
 
     fn artist_acted(&mut self) {
         self.has_save_failed = false;
+        self.open_failure = None;
+    }
+
+    fn ask_open_path(&mut self) -> Vec<Effect> {
+        self.artist_acted();
+        vec![Effect::Screen(ScreenEffect::AskOpenPath)]
+    }
+
+    fn open_sheet(&mut self, bytes: Option<Vec<u8>>) {
+        let first_id = self.next_object_id;
+        let read = bytes
+            .ok_or(ReadZineError::Invalid)
+            .and_then(|bytes| zine_file::read_zine_from(&bytes, MAX_SAVE_FILE_SIZE, first_id));
+        match read {
+            Ok(sheet) => {
+                self.next_object_id += sheet.objects.len() as u64;
+                self.sheet = Some(sheet);
+                self.select(Selection::NoSelection);
+                self.artist_acted();
+            }
+            Err(ReadZineError::NewerVersion) => {
+                self.open_failure = Some(OpenFailure::NewerVersion);
+            }
+            Err(ReadZineError::Invalid | ReadZineError::TooLarge) => {
+                self.open_failure = Some(OpenFailure::Unreadable);
+            }
+        }
     }
 
     fn cancel_save(&self) {
@@ -211,6 +262,7 @@ impl Model {
             "contract: SheetSizeChosen must not arrive when a sheet exists"
         );
         self.sheet = Some(Sheet::new(size, Vec::new()));
+        self.artist_acted();
         vec![Effect::File(FileEffect::WriteSettings(
             settings::settings_of(size),
         ))]
@@ -343,6 +395,13 @@ impl Model {
             self.artist_acted();
         }
     }
+}
+
+fn read_save_file(path: PathBuf) -> Vec<Effect> {
+    vec![Effect::File(FileEffect::ReadSaveFile {
+        path,
+        max_size: MAX_SAVE_FILE_SIZE,
+    })]
 }
 
 /// The selected object, open to the events that need a selection.

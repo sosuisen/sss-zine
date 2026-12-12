@@ -176,6 +176,14 @@ pub enum ReadZineError {
 /// in total when they are unpacked. The contents are `manifest.json` and the PNG of each
 /// image. The size that the zip file declares is not trusted.
 pub fn read_zine(bytes: &[u8], max_size: u64) -> Result<Sheet, ReadZineError> {
+    read_zine_from(bytes, max_size, 0)
+}
+
+pub(crate) fn read_zine_from(
+    bytes: &[u8],
+    max_size: u64,
+    first_id: u64,
+) -> Result<Sheet, ReadZineError> {
     let mut zip = ZipArchive::new(Cursor::new(bytes)).map_err(|_| ReadZineError::Invalid)?;
     let mut budget = max_size;
     let manifest = entry_of(&mut zip, MANIFEST_NAME, &mut budget)?;
@@ -189,7 +197,7 @@ pub fn read_zine(bytes: &[u8], max_size: u64) -> Result<Sheet, ReadZineError> {
     let objects = manifest
         .objects
         .into_iter()
-        .zip(0..)
+        .zip(first_id..)
         .map(|(entry, id)| object_of(&mut zip, entry, ObjectId(id), &mut budget))
         .collect::<Result<_, _>>()?;
     Ok(Sheet::new(size, objects))

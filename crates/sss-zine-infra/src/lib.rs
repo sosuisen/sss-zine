@@ -48,6 +48,9 @@ impl Infra {
                 let succeeded = replace_file(&path, &bytes).is_ok();
                 Some(Event::SaveFileWritten { path, succeeded })
             }
+            FileEffect::ReadSaveFile { path, .. } => {
+                Some(Event::SaveFileRead { path, bytes: None })
+            }
         }
     }
 
