@@ -11,7 +11,7 @@ mod settings;
 mod sheet_size;
 mod text_object;
 
-pub use effect::Effect;
+pub use effect::{Effect, FileEffect};
 pub use image_object::{ImageObject, ObjectId};
 pub use model::{
     DropSide, Event, Model, SelectedEvent, SelectedObject, SelectedText, Selection, Sheet,

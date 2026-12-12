@@ -8,7 +8,9 @@
 
 use std::collections::VecDeque;
 
-use sss_zine_core::{Event, Model, SelectedEvent, SelectedObject, SelectedText, TextSelectedEvent};
+use sss_zine_core::{
+    Effect, Event, Model, SelectedEvent, SelectedObject, SelectedText, TextSelectedEvent,
+};
 use sss_zine_infra::Infra;
 
 /// The box that keeps the model.
@@ -60,11 +62,11 @@ impl Dispatcher {
         let mut events = VecDeque::from([event]);
         while let Some(event) = events.pop_front() {
             let effects = store.model.handle(event);
-            events.extend(
-                effects
-                    .into_iter()
-                    .filter_map(|effect| self.infra.run(effect)),
-            );
+            for effect in effects {
+                match effect {
+                    Effect::File(effect) => events.extend(self.infra.run(effect)),
+                }
+            }
         }
     }
 

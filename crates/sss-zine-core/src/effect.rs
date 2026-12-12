@@ -6,6 +6,13 @@ use std::path::PathBuf;
 /// [`Model::handle`](crate::Model::handle) instead.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Effect {
+    /// Something that the file access does.
+    File(FileEffect),
+}
+
+/// What the model asks the file access to do.
+#[derive(Debug, Clone, PartialEq)]
+pub enum FileEffect {
     /// Write the settings file. The value is the whole content of the file.
     ///
     /// A failure is not told to the model.

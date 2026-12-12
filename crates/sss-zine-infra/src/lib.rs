@@ -5,7 +5,7 @@
 
 use std::{fs, io, path::PathBuf};
 
-use sss_zine_core::{Effect, Event};
+use sss_zine_core::{Event, FileEffect};
 
 const SETTINGS_FILE_NAME: &str = "settings.json";
 
@@ -29,13 +29,13 @@ impl Infra {
     }
 
     /// Runs an effect, and returns the event that answers it, if the effect has one.
-    pub fn run(&self, effect: Effect) -> Option<Event> {
+    pub fn run(&self, effect: FileEffect) -> Option<Event> {
         match effect {
-            Effect::WriteSettings(content) => {
+            FileEffect::WriteSettings(content) => {
                 let _ = self.write_settings(&content);
                 None
             }
-            Effect::ReadFile { path, at } => {
+            FileEffect::ReadFile { path, at } => {
                 let bytes = fs::read(&path).ok();
                 Some(Event::FileRead { path, at, bytes })
             }

@@ -1,7 +1,7 @@
 use std::{io::Cursor, path::PathBuf};
 
 use image::{DynamicImage, ImageFormat, RgbImage, RgbaImage};
-use sss_zine_core::{Effect, Event, ImageObject, Model, Object, Selection, SheetSize};
+use sss_zine_core::{Effect, Event, FileEffect, ImageObject, Model, Object, Selection, SheetSize};
 
 pub(super) struct ImageFile {
     pub(super) path: PathBuf,
@@ -46,10 +46,10 @@ fn drop_file(model: &mut Model, file: &ImageFile, at: Option<(f32, f32)>) {
     });
     assert_eq!(
         effects,
-        [Effect::ReadFile {
+        [Effect::File(FileEffect::ReadFile {
             path: file.path.clone(),
             at
-        }]
+        })]
     );
     file_read(model, file, at);
 }
@@ -85,10 +85,10 @@ fn dropping_one_file_returns_the_effect_that_reads_it() {
 
     assert_eq!(
         effects,
-        [Effect::ReadFile {
+        [Effect::File(FileEffect::ReadFile {
             path: PathBuf::from("sample.png"),
             at: Some((500., 400.))
-        }]
+        })]
     );
     assert!(images_of(&model).is_empty());
     assert_eq!(model.selection(), Selection::NoSelection);
