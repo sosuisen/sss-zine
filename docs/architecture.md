@@ -46,7 +46,7 @@ sss-zine ──→ sss-zine-ui ──→ sss-zine-dispatcher ──→ sss-zine-
 | モジュール | 主な型 | 役割 |
 | --- | --- | --- |
 | `sheet_size` | `SheetSize`、`SheetSizeError`、`SheetSizePreset`、`SHEET_SIZE_PRESETS` | 台紙のサイズ。各辺は1pxから16384pxで、範囲の外の値は作れない。文字列から作る`parse`を持つ。`fit_scale`は、表示の領域に台紙の全体が収まる倍率を返す。`side_input`は、入力欄の文字列を半角の数字に直し、数字でない文字があれば断る。`SHEET_SIZE_PRESETS`は、ダイアログのメニューに出す3つの規定値である。`SheetSizePreset::matching`は、サイズから規定値を探す。 |
-| `model` | `Model`、`Event`、`Sheet`、`Selection` | アプリの状態。台紙、台紙の上のオブジェクトの1つのリスト（ADR 005）、選択の状態（ADR 003）、表示領域の大きさを持つ。表示倍率（`scale`）を返し、画面の点を台紙の点に直す（`sheet_point`）。`Model::handle`が`Event`を受けて、状態を変え、`Effect`の並びを返す。契約に違反するイベントが届くと、panicする。 |
+| `model` | `Model`、`Event`、`Sheet`、`Selection`、`DropSide` | アプリの状態。台紙、台紙の上のオブジェクトの1つのリスト（ADR 005）、選択の状態（ADR 003）、表示領域の大きさを持つ。表示倍率（`scale`）を返し、画面の点を台紙の点に直す（`sheet_point`）。`Model::handle`が`Event`を受けて、状態を変え、`Effect`の並びを返す。契約に違反するイベントが届くと、panicする。 |
 | `effect` | `Effect` | コアが外に頼むこと。`WriteSettings(String)`は、設定のファイルに中身を書く。`ReadFile { path, at }`は、ファイルを読み、`Event::FileRead`で答える。 |
 | `settings` | （公開しない） | 設定のファイルの中身（JSON）を作り、読み解く。ファイルには触れない。 |
 | `image_object` | `ImageObject`、`ObjectId` | 台紙の上の画像。ファイルのパス、ピクセルの大きさ、台紙の上の位置を持つ。PNGとJPEGのファイルの中身をデコードして、画素を持つ。 |
@@ -67,6 +67,7 @@ sss-zine ──→ sss-zine-ui ──→ sss-zine-dispatcher ──→ sss-zine-
 日本語入力の変換中の文字は、`Model`が、テキストの文字とは別に持つ（`Model::composition`）。`CompositionChanged`で変わる。選択が別のオブジェクトに移ると、変換中の文字は捨てる。
 `ObjectReordered`は、重ね順を変える。どの状態でも送ってよい（ADR 003）。`id`のオブジェクトを、リストの中で、`to`のオブジェクトがある位置へ動かす（ADR 005）。間にあるオブジェクトは、1つずつずれる。選択と、変換中の文字は変わらない。`id`と`to`が同じときは、何も変わらない。
 動かす先は、番号ではなく、オブジェクトのIDで表す。リストの外の位置は、渡せない。`id`か`to`が台紙の上にないときは、panicする。
+`Sheet::drop_side`は、`id`のオブジェクトが、動いた後に`to`のオブジェクトのどちら側に来るかを返す。読むだけの関数で、リストは変えない。すぐ上に来るなら`DropSide::Above`、すぐ下に来るなら`DropSide::Below`である。`id`と`to`が同じとき、または、どちらかが台紙の上にないときは、`None`を返す。並べ替えの決まりは、`Event::ObjectReordered`の処理と、この関数の2つだけが知っている。2つは、同じファイルの中で隣にある（ADR 005）。
 `Selection`の列挙子は、`NoSelection`、`ImageSelected`、`TextSelected`の3つである。
 新しいテキストの中身は、`Model`が決める。文字はなく、フォントサイズは32px、枠は幅400px、高さ100pxである。枠の中心を、台紙の中心に合わせる。
 `Model::new`は、設定のファイルの中身を受け取る。ファイルがないときは、`None`を受け取る。
@@ -116,7 +117,7 @@ UIは、`Store::model`で`Model`を読むだけである。すべてのイベン
 パネルの項目のドラッグは、`SheetView`が、ViewModelの`PanelDrag`として持つ。中身は、ドラッグしているオブジェクトのID、ボタンを押した点、ドラッグが始まったか、カーソルの下の項目のIDである。ボタンを押してから離すまでの間だけ持つ。
 ドラッグは、カーソルが、押した点から4px動くと始まる。
 項目は、上の辺と下の辺に、高さ2pxの帯を持つ。ドロップの位置の線は、この帯に色を付けて描く。線を出しても、項目の位置と大きさは変わらない。
-線を出す辺は、`SheetView`が、`Sheet::objects`の中の2つのオブジェクトの位置を比べて決める。カーソルの下の項目が、ドラッグしている項目より上にあれば上の辺、下にあれば下の辺である。同じ項目なら、線は出さない。
+線を出す辺は、`SheetView`が決めない。`Sheet::drop_side`に聞く。`DropSide::Above`なら上の辺、`DropSide::Below`なら下の辺に出す。`None`なら、出さない。`SheetView`は、リストの中の位置を比べない（ADR 005）。
 `SheetView`は、帯の下の領域の大きさをFreyaから受け取り、`Event::ViewResized`で`Model`に伝える。大きさが前と同じときは、伝えない。
 表示倍率は、`Model`が持つ。`Model::scale`は、台紙の全体が、領域から周りの余白16pxずつを除いた所に収まる倍率を返す。領域の大きさが伝わるまでは、`None`を返す。
 `SheetView`は、倍率を自分では計算しない。`Model::scale`を読んで描く。画面の点を台紙の点に直すときは、`Model::sheet_point`を使う。
@@ -218,7 +219,7 @@ Freyaがファイルのドロップを渡すのは、ドロップした後に最
 1. 描き手が、オブジェクトパネルの項目の上で、マウスのボタンを押す。項目は、`PanelDrag`を作る。オブジェクトのIDと、押した点を入れる。
 2. カーソルが動くたびに、`SheetView`は、押した点からの距離を確かめる。4px以上なら、ドラッグが始まったことを`PanelDrag`に入れる。同時に、カーソルの下の項目のIDを消す。
 3. 続けて、カーソルの下の項目が、自分のIDを`PanelDrag`に入れる。ドラッグが始まっているときだけである。Freyaは、1つのマウスの動きを、先に`SheetView`に、次に項目に渡す。そのため、カーソルが項目の外にあるときは、IDは消えたままになる。
-4. `SheetView`は、`PanelDrag`を読んで、カーソルの下の項目に、ドロップの位置の線を描く。
+4. `SheetView`は、`PanelDrag`を読んで、カーソルの下の項目に、ドロップの位置の線を描く。線を出す辺は、`Sheet::drop_side`に聞く。
 5. ボタンが離されると、`SheetView`は、`PanelDrag`を捨てる。カーソルの下の項目のIDがあれば、`Event::ObjectReordered`を`Dispatcher`に渡す。`id`はドラッグしたオブジェクトで、`to`はカーソルの下の項目のオブジェクトである。元の項目の上で離したときも、渡す。
 6. `Model`は、リストを並べ替える。`id`と`to`が同じなら、何もしない。
 7. `SheetView`が、同じリストから、台紙の上のオブジェクトと、パネルの項目を描き直す。
