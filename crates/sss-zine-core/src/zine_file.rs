@@ -43,24 +43,24 @@ enum ObjectEntry {
     },
 }
 
-fn image_file_name(number: u32) -> String {
-    format!("images/{number}.png")
-}
-
-fn entries_of(sheet: &Sheet) -> Vec<ObjectEntry> {
-    let mut numbers = 1..;
-    sheet
+pub(crate) fn write_zine(sheet: &Sheet) -> Vec<u8> {
+    let mut images = Vec::new();
+    let objects = sheet
         .objects()
         .iter()
         .map(|object| match object {
-            Object::Image(image) => ObjectEntry::Image {
-                x: image.x(),
-                y: image.y(),
-                width: image.width(),
-                height: image.height(),
-                file: numbers.next().map(image_file_name).unwrap_or_default(),
-                name: image.file_name(),
-            },
+            Object::Image(image) => {
+                let file = format!("images/{}.png", images.len() + 1);
+                images.push((file.clone(), png_of(image)));
+                ObjectEntry::Image {
+                    x: image.x(),
+                    y: image.y(),
+                    width: image.width(),
+                    height: image.height(),
+                    file,
+                    name: image.file_name(),
+                }
+            }
             Object::Text(text) => ObjectEntry::Text {
                 x: text.x(),
                 y: text.y(),
@@ -70,17 +70,14 @@ fn entries_of(sheet: &Sheet) -> Vec<ObjectEntry> {
                 text: text.text().to_owned(),
             },
         })
-        .collect()
-}
-
-pub(crate) fn write_zine(sheet: &Sheet) -> Vec<u8> {
+        .collect();
     let manifest = Manifest {
         version: VERSION,
         sheet: SheetEntry {
             width: sheet.size().width(),
             height: sheet.size().height(),
         },
-        objects: entries_of(sheet),
+        objects,
     };
     let manifest = serde_json::to_vec_pretty(&manifest).expect("a manifest always turns into JSON");
 
@@ -91,14 +88,8 @@ pub(crate) fn write_zine(sheet: &Sheet) -> Vec<u8> {
         CompressionMethod::Deflated,
         &manifest,
     );
-    let images = sheet.objects().iter().filter_map(Object::as_image);
-    for (image, number) in images.zip(1..) {
-        add_entry(
-            &mut zip,
-            &image_file_name(number),
-            CompressionMethod::Stored,
-            &png_of(image),
-        );
+    for (file, png) in images {
+        add_entry(&mut zip, &file, CompressionMethod::Stored, &png);
     }
     zip.finish()
         .expect("a zip file in memory can always be finished")
