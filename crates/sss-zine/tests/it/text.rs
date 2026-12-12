@@ -185,8 +185,7 @@ fn image_dropped_over_a_text_hides_the_characters() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
     add_text(&mut runner);
-    let characters = text_areas(&runner)[0];
-    let text = characters;
+    let text = text_areas(&runner)[0];
     let file = plain_png(dir.path(), "sample.png", 200, RED);
 
     drop_files(&mut runner, &[file], (text.left + 100., text.top + 100.));
@@ -195,10 +194,10 @@ fn image_dropped_over_a_text_hides_the_characters() {
     let picture = image::load_from_memory(runner.render().as_bytes())
         .unwrap()
         .to_rgb8();
-    let right = characters.right().min(text.left + 198.) as u32;
-    let bottom = characters.bottom().min(text.top + 198.) as u32;
-    for y in (characters.top as u32 + 1)..bottom {
-        for x in (characters.left as u32 + 1)..right {
+    let right = (text.left + 198.) as u32;
+    let bottom = text.bottom() as u32;
+    for y in (text.top as u32 + 1)..bottom {
+        for x in (text.left as u32 + 1)..right {
             assert_eq!(picture.get_pixel(x, y).0, RED, "at ({x}, {y})");
         }
     }
