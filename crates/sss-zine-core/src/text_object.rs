@@ -2,7 +2,9 @@ use crate::ObjectId;
 
 /// A text on the sheet.
 ///
-/// It is a frame with a width and a height. The text that does not fit the frame is not shown.
+/// It has a width. The characters wrap at the width, and all of them are shown.
+/// The height follows the characters: the screen lays them out and tells the height
+/// with [`Event::TextMeasured`](crate::Event::TextMeasured).
 /// It is made by [`Event::AddTextPressed`](crate::Event::AddTextPressed).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TextObject {
@@ -31,12 +33,14 @@ impl TextObject {
         self.font_size
     }
 
-    /// Returns the width of the frame in pixels of the sheet.
+    /// Returns the width in pixels of the sheet.
     pub fn width(&self) -> u32 {
         self.width
     }
 
-    /// Returns the height of the frame in pixels of the sheet.
+    /// Returns the height in pixels of the sheet.
+    ///
+    /// It is 0 until the screen tells the height of the characters.
     pub fn height(&self) -> u32 {
         self.height
     }

@@ -54,23 +54,6 @@ fn text_areas(runner: &TestingRunner) -> Vec<Area> {
     labelled_areas(runner, TEXT_OBJECT)
 }
 
-fn text_label_area(runner: &TestingRunner) -> Area {
-    let sheet = sheet_area(runner);
-    runner
-        .find_many(|node, element| {
-            Label::try_downcast(element)
-                .filter(|label| label.text == NEW_TEXT)
-                .map(|_| area_of(&node))
-        })
-        .into_iter()
-        .find(|area| area.right() <= sheet.right() + 1.)
-        .expect("missing the characters of the text on the sheet")
-}
-
-fn text_label_height(runner: &TestingRunner) -> f32 {
-    text_label_area(runner).height
-}
-
 // オブジェクトパネルの上端に、「テキストを追加」のボタンがある。オブジェクトがないときも、ある。
 #[test]
 fn add_text_button_is_at_the_top_of_the_object_panel() {
@@ -86,9 +69,9 @@ fn add_text_button_is_at_the_top_of_the_object_panel() {
     assert!(button.bottom() <= message.top);
 }
 
-// ボタンを押すと、テキストの枠が、台紙の中央に、幅400px、高さ100pxで表示される。
+// ボタンを押すと、テキストが、台紙の中央に、幅400pxで表示される。高さは、文字の1行の高さである。
 #[test]
-fn pressing_the_add_text_button_shows_a_text_frame_at_the_center_of_the_sheet() {
+fn pressing_the_add_text_button_shows_a_text_at_the_center_of_the_sheet() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
     assert!(text_areas(&runner).is_empty());
@@ -99,18 +82,22 @@ fn pressing_the_add_text_button_shows_a_text_frame_at_the_center_of_the_sheet() 
     let texts = text_areas(&runner);
     assert_eq!(texts.len(), 1);
     assert_near(texts[0].left, sheet.left + 100.);
-    assert_near(texts[0].top, sheet.top + 150.);
+    assert_near(texts[0].top, sheet.top + 184.);
     assert_near(texts[0].width, 400.);
-    assert_near(texts[0].height, 100.);
+    assert!(
+        (32. ..64.).contains(&texts[0].height),
+        "{} is not the height of one line",
+        texts[0].height
+    );
 }
 
-// 縮めて表示された台紙では、テキストの枠も文字も、台紙と同じ倍率で縮む。
+// 縮めて表示された台紙では、テキストの幅も文字も、台紙と同じ倍率で縮む。
 #[test]
 fn text_on_a_shrunk_sheet_is_shrunk_at_the_same_scale() {
     let dir = TempDir::new().unwrap();
     let mut full = show_sheet(dir.path(), (1024., 768.), (600, 400));
     add_text(&mut full);
-    let full_height = text_label_height(&full);
+    let full_height = text_areas(&full)[0].height;
 
     let mut runner = show_sheet(dir.path(), (1024., 768.), (2400, 1600));
     add_text(&mut runner);
@@ -120,10 +107,9 @@ fn text_on_a_shrunk_sheet_is_shrunk_at_the_same_scale() {
     assert!(scale < 0.5);
     let text = text_areas(&runner)[0];
     assert_near(text.left, sheet.left + 1000. * scale);
-    assert_near(text.top, sheet.top + 750. * scale);
+    assert_near(text.top, sheet.top + 784. * scale);
     assert_near(text.width, 400. * scale);
-    assert_near(text.height, 100. * scale);
-    let height = text_label_height(&runner);
+    let height = text.height;
     assert!(
         (height - full_height * scale).abs() <= 2.,
         "{height} is not near {}",
@@ -152,7 +138,7 @@ fn added_text_is_listed_at_the_top_of_the_panel_as_selected() {
     assert!(label_area(&runner, |text| text == EMPTY).is_none());
 }
 
-// 足したテキストに、選択の枠が付く。
+// 足したテキストに、選択の枠が付く。枠の高さは、文字の高さである。
 #[test]
 fn selection_frame_surrounds_the_added_text() {
     let dir = TempDir::new().unwrap();
@@ -167,6 +153,7 @@ fn selection_frame_surrounds_the_added_text() {
     assert_near(frames[0].top, text.top);
     assert_near(frames[0].width, text.width);
     assert_near(frames[0].height, text.height);
+    assert!(frames[0].height >= 32.);
 }
 
 // パネルで画像の項目をクリックし、次にテキストの項目をクリックすると、選択はテキストに戻る。
@@ -198,8 +185,8 @@ fn image_dropped_over_a_text_hides_the_characters() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
     add_text(&mut runner);
-    let characters = text_label_area(&runner);
-    let text = text_areas(&runner)[0];
+    let characters = text_areas(&runner)[0];
+    let text = characters;
     let file = plain_png(dir.path(), "sample.png", 200, RED);
 
     drop_files(&mut runner, &[file], (text.left + 100., text.top + 100.));
@@ -224,7 +211,7 @@ fn dragged_text_moves_by_the_movement_of_the_cursor() {
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
     add_text(&mut runner);
     let before = text_areas(&runner)[0];
-    let from = text_label_area(&runner).center();
+    let from = (before.left + 20., before.top + before.height / 2.);
     let to = (f64::from(from.0 + 40.), f64::from(from.1 - 30.));
 
     runner.press_cursor((f64::from(from.0), f64::from(from.1)));
