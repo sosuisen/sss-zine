@@ -1,0 +1,20 @@
+use std::path::PathBuf;
+
+/// What the model asks the outside to do.
+///
+/// The model never touches the outside world. It returns these values from
+/// [`Model::handle`](crate::Model::handle) instead.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Effect {
+    /// Write the settings file. The value is the whole content of the file.
+    ///
+    /// A failure is not told to the model.
+    WriteSettings(String),
+    /// Read a file, and answer with [`Event::FileRead`](crate::Event::FileRead).
+    ReadFile {
+        /// The file to read.
+        path: PathBuf,
+        /// The drop point of the file. It goes back to the model as it is.
+        at: Option<(f32, f32)>,
+    },
+}

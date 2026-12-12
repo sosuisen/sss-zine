@@ -3550,6 +3550,7 @@ dependencies = [
  "freya-testing",
  "image",
  "sss-zine-core",
+ "sss-zine-infra",
  "tempfile",
  "winresource",
 ]
@@ -3561,6 +3562,13 @@ dependencies = [
  "image",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "sss-zine-infra"
+version = "0.0.0"
+dependencies = [
+ "sss-zine-core",
  "tempfile",
 ]
 

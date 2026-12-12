@@ -1,11 +1,10 @@
 use sss_zine_core::{Event, Model, Object, ObjectId, Selection};
-use tempfile::TempDir;
 
 use super::images::{drop_at, images_of, model_with_sheet, png};
 
-pub(super) fn model_with_images(dir: &TempDir, count: usize) -> (Model, Vec<ObjectId>) {
-    let mut model = model_with_sheet(dir.path());
-    let file = png(dir.path(), "sample.png", 20, 10);
+pub(super) fn model_with_images(count: usize) -> (Model, Vec<ObjectId>) {
+    let mut model = model_with_sheet();
+    let file = png("sample.png", 20, 10);
     for _ in 0..count {
         drop_at(&mut model, &file, 500., 400.);
     }
@@ -16,8 +15,7 @@ pub(super) fn model_with_images(dir: &TempDir, count: usize) -> (Model, Vec<Obje
 // オブジェクトパネルで画像をクリックすると、その画像が選択される。2枚の画像を落とした後は、2枚目が選択されている。1枚目をクリックすると、選択は1枚目に替わる。
 #[test]
 fn clicked_image_is_selected() {
-    let dir = TempDir::new().unwrap();
-    let (mut model, ids) = model_with_images(&dir, 2);
+    let (mut model, ids) = model_with_images(2);
     assert_eq!(model.selection(), Selection::ImageSelected(ids[1]));
 
     model.handle(Event::ObjectClicked(ids[0]));
@@ -28,12 +26,12 @@ fn clicked_image_is_selected() {
 // すでに選択されている画像をクリックしても、選択も、台紙の上の画像も変わらない。
 #[test]
 fn clicking_the_selected_image_changes_nothing() {
-    let dir = TempDir::new().unwrap();
-    let (mut model, ids) = model_with_images(&dir, 2);
+    let (mut model, ids) = model_with_images(2);
     let before = images_of(&model).to_vec();
 
-    model.handle(Event::ObjectClicked(ids[1]));
+    let effects = model.handle(Event::ObjectClicked(ids[1]));
 
+    assert_eq!(effects, []);
     assert_eq!(model.selection(), Selection::ImageSelected(ids[1]));
     assert_eq!(images_of(&model), before);
 }
@@ -41,8 +39,7 @@ fn clicking_the_selected_image_changes_nothing() {
 // クリックしても、画像の重ね順は変わらない。
 #[test]
 fn clicking_an_image_keeps_the_stacking_order() {
-    let dir = TempDir::new().unwrap();
-    let (mut model, ids) = model_with_images(&dir, 3);
+    let (mut model, ids) = model_with_images(3);
 
     model.handle(Event::ObjectClicked(ids[0]));
 
@@ -54,10 +51,8 @@ fn clicking_an_image_keeps_the_stacking_order() {
 #[test]
 #[should_panic]
 fn object_clicked_event_panics_for_an_object_that_is_not_on_the_sheet() {
-    let dir = TempDir::new().unwrap();
-    let other_dir = TempDir::new().unwrap();
-    let (_, other_ids) = model_with_images(&other_dir, 2);
-    let (mut model, _) = model_with_images(&dir, 1);
+    let (_, other_ids) = model_with_images(2);
+    let (mut model, _) = model_with_images(1);
 
     model.handle(Event::ObjectClicked(other_ids[1]));
 }
@@ -66,10 +61,8 @@ fn object_clicked_event_panics_for_an_object_that_is_not_on_the_sheet() {
 #[test]
 #[should_panic]
 fn object_clicked_event_panics_before_the_sheet_is_made() {
-    let dir = TempDir::new().unwrap();
-    let other_dir = TempDir::new().unwrap();
-    let (_, other_ids) = model_with_images(&other_dir, 1);
-    let mut model = Model::new(dir.path());
+    let (_, other_ids) = model_with_images(1);
+    let mut model = Model::new(None);
 
     model.handle(Event::ObjectClicked(other_ids[0]));
 }
@@ -77,8 +70,7 @@ fn object_clicked_event_panics_before_the_sheet_is_made() {
 // 選択されている画像を、モデルから読める。2枚を落とした後は2枚目で、1枚目をクリックした後は1枚目である。
 #[test]
 fn selected_image_is_the_image_that_the_selection_names() {
-    let dir = TempDir::new().unwrap();
-    let (mut model, ids) = model_with_images(&dir, 2);
+    let (mut model, ids) = model_with_images(2);
     assert_eq!(model.selected_object().map(Object::id), Some(ids[1]));
 
     model.handle(Event::ObjectClicked(ids[0]));
@@ -89,8 +81,6 @@ fn selected_image_is_the_image_that_the_selection_names() {
 // 何も選択されていないときは、選択されている画像はない。台紙を作る前と、台紙を作った直後で確かめる。
 #[test]
 fn no_image_is_selected_while_nothing_is_selected() {
-    let dir = TempDir::new().unwrap();
-
-    assert!(Model::new(dir.path()).selected_object().is_none());
-    assert!(model_with_sheet(dir.path()).selected_object().is_none());
+    assert!(Model::new(None).selected_object().is_none());
+    assert!(model_with_sheet().selected_object().is_none());
 }
