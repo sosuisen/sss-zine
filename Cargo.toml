@@ -25,6 +25,14 @@ debug = false
 # - `warn`: the check passes with a warning. Fix the warning before a pull request.
 #
 # The lints that are on by default are not listed here.
+#
+# Caution: `missing_errors_doc` and `missing_panics_doc` check only public functions.
+# `missing_panics_doc` sees a panic only in the body of the function itself.
+# It does not see a panic in a function that the body calls.
+#
+# `missing_docs` also asks for the `//!` comment at the top of `main.rs` and of each test crate.
+#
+# No lint can reject a doc comment on a private item. See the README for that rule.
 [workspace.lints.rust]
 missing_docs = "warn"
 
