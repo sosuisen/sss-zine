@@ -251,12 +251,12 @@ impl Component for SheetView {
     }
 }
 
-/// The scale at which the whole sheet fits the area under the bar, with the margin.
+// The scale at which the whole sheet fits the area under the bar, with the margin.
 fn fit_scale(size: SheetSize, area: (f32, f32)) -> f32 {
     size.fit_scale(area.0 - 2. * SHEET_MARGIN, area.1 - 2. * SHEET_MARGIN)
 }
 
-/// An image on the sheet, at the scale of the sheet.
+// An image on the sheet, at the scale of the sheet.
 fn image_view(image: &ImageObject, scale: f32) -> Element {
     rect()
         .key(image.id())

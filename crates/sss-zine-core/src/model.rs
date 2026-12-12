@@ -17,7 +17,7 @@ impl Sheet {
         self.size
     }
 
-    /// The images on the sheet, from the bottom to the top.
+    /// Returns the images on the sheet, from the bottom to the top.
     pub fn images(&self) -> &[ImageObject] {
         &self.images
     }
@@ -61,7 +61,7 @@ pub enum Event {
     DropFiles {
         /// The dropped files.
         paths: Vec<PathBuf>,
-        /// The drop point in pixels of the sheet. `None` when the sheet is not shown.
+        /// The drop point in pixels of the sheet. [`None`] when the sheet is not shown.
         ///
         /// The center of the image comes to this point. A point outside the sheet, and
         /// `None`, put the image at the center of the sheet.
@@ -104,7 +104,7 @@ impl Model {
         self.sheet.as_ref()
     }
 
-    /// What is selected on the sheet.
+    /// Returns what is selected on the sheet.
     pub fn selection(&self) -> Selection {
         self.selection
     }
