@@ -14,7 +14,7 @@ const NO_PRESET: &str = "ユーザー指定値";
 /// The width of the sheet size dialog in pixels.
 const DIALOG_WIDTH: f32 = 360.;
 
-/// The root of the screen.
+/// Returns the root of the screen.
 ///
 /// Shows the sheet size dialog until the sheet is made, and the sheet after that.
 /// `settings_dir` is the folder that keeps the size of the last sheet.
