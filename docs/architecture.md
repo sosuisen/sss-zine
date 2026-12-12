@@ -29,13 +29,13 @@ GUIは、Freyaで作る（ADR 001）。
 コアは純粋な関数で、外の世界に触れない。
 コアの外の全部を、シェルと呼ぶ。
 
-| クレート | 呼び名 | 役割 |
-| --- | --- | --- |
-| `crates/sss-zine-core` | コア | 状態の型と、状態を変えるロジックを定義する。イベントを受け取り、エフェクトを返す。 |
-| `crates/sss-zine-infra` | インフラ | ファイルを読み書きする。コアが返したファイルのエフェクトを実行する。 |
-| `crates/sss-zine-dispatcher` | ディスパッチャー | イベントをコアに渡す。コアが返したファイルのエフェクトをインフラに渡し、画面のエフェクトをUIに返す。状態の値を所有する`Store`を持つ。 |
-| `crates/sss-zine-ui` | UI | 描き手の操作をイベントにして、ディスパッチャーに渡す。コアの状態を描く。画面のエフェクトを実行し、結果をイベントで返す。 |
-| `crates/sss-zine` | エントリーポイント | アプリを組み立てて、ウィンドウを開く。 |
+| クレート | 呼び名 | 役割 | 依存するクレート |
+| --- | --- | --- | --- |
+| `crates/sss-zine-core` | コア | 状態の型と、状態を変えるロジックを定義する。イベントを受け取り、エフェクトを返す。 | なし |
+| `crates/sss-zine-infra` | インフラ | ファイルを読み書きする。コアが返したファイルのエフェクトを実行する。 | `sss-zine-core` |
+| `crates/sss-zine-dispatcher` | ディスパッチャー | イベントをコアに渡す。コアが返したファイルのエフェクトをインフラに渡し、画面のエフェクトをUIに返す。状態の値を所有する`Store`を持つ。 | `sss-zine-infra`、`sss-zine-core` |
+| `crates/sss-zine-ui` | UI | 描き手の操作をイベントにして、ディスパッチャーに渡す。コアの状態を描く。画面のエフェクトを実行し、結果をイベントで返す。 | `sss-zine-dispatcher`、`sss-zine-core` |
+| `crates/sss-zine` | エントリーポイント | アプリを組み立てて、ウィンドウを開く。 | `sss-zine-ui`、`sss-zine-dispatcher`、`sss-zine-infra` |
 
 クレートは、次の図で自分より右にあるクレートにだけ依存する。
 
@@ -46,6 +46,7 @@ sss-zine ──→ sss-zine-ui ──→ sss-zine-dispatcher ──→ sss-zine-
 `sss-zine-ui`は、`sss-zine-infra`に依存しない。
 `sss-zine-core`は、ほかのどのクレートにも、Freyaにも依存しない。
 Freyaに依存するのは、`sss-zine-ui`と`sss-zine`だけである。
+表の「依存するクレート」は、テスト用の依存を除く。
 
 `tools/`は、別のワークスペースである。
 開発の道具（`docs/storymap.md`から画像を作る`storymap-image`）を置く。
