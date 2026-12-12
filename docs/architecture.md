@@ -26,10 +26,10 @@ sss-zineは、描き手がzineのページを作るためのデスクトップ�
 | --- | --- | --- |
 | `crates/sss-zine-core` | コア。アプリの状態を持つ。イベントを受け取り、エフェクトを返す。純粋な関数で、ファイルにもFreyaにも触れない。 | `serde`、`serde_json`、`image` |
 | `crates/sss-zine-infra` | インフラ。ファイルを読み書きする。コアが返したエフェクトを実行する。Freyaに依存しない。 | `sss-zine-core` |
-| `crates/sss-zine` | UI。描き手の操作をイベントにして、コアに渡す。コアの状態を描く。エフェクトをインフラに渡す。 | `sss-zine-core`、`sss-zine-infra`、`freya` |
+| `crates/sss-zine` | UIとエントリーポイント。UIは、描き手の操作をイベントにして、コアに渡す。コアの状態を描く。エフェクトをインフラに渡す。 | `sss-zine-core`、`sss-zine-infra`、`freya` |
 | `tools/storymap-image` | `docs/storymap.md`から`docs/sss-zine.png`を作る。 | `storymap` |
 
-UIとインフラを合わせて、シェルと呼ぶ。シェルは、コアの外の全部である（ADR 002）。
+UI、インフラ、エントリーポイントを合わせて、シェルと呼ぶ。シェルは、コアの外の全部である（ADR 002）。
 依存の向きは、一方向である。`sss-zine`は、`sss-zine-infra`と`sss-zine-core`に依存する。`sss-zine-infra`は、`sss-zine-core`に依存する。`sss-zine-core`は、どちらにも依存しない（ADR 002）。
 
 ### sss-zine-core
