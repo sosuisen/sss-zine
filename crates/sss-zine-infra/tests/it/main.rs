@@ -97,3 +97,60 @@ fn file_that_cannot_be_read_is_answered_without_content() {
         })
     );
 }
+
+// 保存のファイルを書くエフェクトを実行すると、中身がその場所に書かれ、書けたことが、同じパスと一緒に、イベントで返る。
+#[test]
+fn save_file_is_written_and_answered_as_written() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("sample.zine");
+
+    let answer = Infra::new(dir.path()).run(FileEffect::WriteSaveFile {
+        path: path.clone(),
+        bytes: vec![1, 2, 3],
+    });
+
+    assert_eq!(fs::read(&path).unwrap(), [1, 2, 3]);
+    assert_eq!(
+        answer,
+        Some(Event::SaveFileWritten {
+            path,
+            succeeded: true,
+        })
+    );
+}
+
+// すでにあるファイルは、新しい中身に置き換わる。
+#[test]
+fn save_file_replaces_the_file_that_is_already_there() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("sample.zine");
+    fs::write(&path, [9, 9, 9, 9, 9]).unwrap();
+
+    Infra::new(dir.path()).run(FileEffect::WriteSaveFile {
+        path: path.clone(),
+        bytes: vec![1, 2, 3],
+    });
+
+    assert_eq!(fs::read(&path).unwrap(), [1, 2, 3]);
+}
+
+// 保存のファイルを書けなかったときは、書けなかったことが、同じパスと一緒に、イベントで返る。フォルダーのない場所で確かめる。フォルダーは作られない。
+#[test]
+fn save_file_that_cannot_be_written_is_answered_as_failed() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("missing").join("sample.zine");
+
+    let answer = Infra::new(dir.path()).run(FileEffect::WriteSaveFile {
+        path: path.clone(),
+        bytes: vec![1, 2, 3],
+    });
+
+    assert!(!dir.path().join("missing").exists());
+    assert_eq!(
+        answer,
+        Some(Event::SaveFileWritten {
+            path,
+            succeeded: false,
+        })
+    );
+}
