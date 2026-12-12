@@ -216,7 +216,7 @@ fn tall_sheet_has_a_margin_of_16px_above_and_below() {
     assert_near(768. - sheet.bottom(), 16.);
 }
 
-// 横長の台紙は、ウィンドウの幅いっぱいに表示される。台紙の左と右には、16pxの余白がある。
+// 横長の台紙は、オブジェクトパネルの左の領域の、幅いっぱいに表示される。台紙の左と右には、16pxの余白がある。幅1024pxのウィンドウでは、領域の幅は784pxである。
 #[test]
 fn wide_sheet_has_a_margin_of_16px_on_the_left_and_right() {
     let dir = TempDir::new().unwrap();
@@ -225,7 +225,7 @@ fn wide_sheet_has_a_margin_of_16px_on_the_left_and_right() {
 
     let sheet = sheet_area(&runner);
     assert_near(sheet.left, 16.);
-    assert_near(1024. - sheet.right(), 16.);
+    assert_near(784. - sheet.right(), 16.);
 }
 
 // 横長の台紙は、帯の下の領域の、上下の中央に置かれる。上と下の余白は等しい。
@@ -264,7 +264,7 @@ fn sheet_is_larger_in_a_larger_window() {
     assert!(sheet_area(&large).width > sheet_area(&small).width * 1.5);
 }
 
-// 縦長の台紙は、左右の中央に置かれる。左と右の余白は等しい。
+// 縦長の台紙は、オブジェクトパネルの左の領域の、左右の中央に置かれる。左と右の余白は等しい。幅1024pxのウィンドウでは、領域の幅は784pxである。
 #[test]
 fn tall_sheet_is_centred_horizontally() {
     let dir = TempDir::new().unwrap();
@@ -272,7 +272,7 @@ fn tall_sheet_is_centred_horizontally() {
     let runner = show_sheet(dir.path(), (1024., 768.), (1192, 1684));
 
     let sheet = sheet_area(&runner);
-    assert_near(sheet.left, 1024. - sheet.right());
+    assert_near(sheet.left, 784. - sheet.right());
 }
 
 // 台紙の上に画像ファイルを落とすと、画像が、元のピクセルの大きさで、中心を落とした位置に合わせて表示される。台紙は100%で表示されている。
