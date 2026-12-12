@@ -103,13 +103,12 @@ sss-zine ──→ sss-zine-ui ──→ sss-zine-dispatcher ──→ sss-zine-
 [`docs/architecture.md`](../architecture.md)の「クレート」の節に書く。
 クレートを足すとき、または依存を変えるときは、同じ変更の中でその表を直す。
 
-この決まりは、テスト用の依存を除く。
-テストは、図で自分より右にないクレートも使ってよい。
-たとえば、`sss-zine-ui`のテストは、ストアを作るために、`sss-zine-infra`を使う。
-
 `sss-zine-core`は、ほかのどのクレートにも、Freyaにも依存しない。
 `sss-zine-ui`は、`sss-zine-infra`に依存しない。UIのコードから、インフラを呼べないようにするためである。
 Freyaに依存するのは、`sss-zine-ui`と`sss-zine`だけである。`sss-zine`は、ウィンドウを開くためにFreyaを使う。
+
+この節の決まりは、テスト用の依存には当てはめない。
+たとえば、`sss-zine-ui`のテストは、ストアを作るために、`sss-zine-infra`を使う。
 
 エントリーポイントは、インフラ、ストア、ディスパッチャーを作る。
 ストアとディスパッチャーを、UIに注入する。
