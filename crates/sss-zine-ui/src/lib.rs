@@ -195,11 +195,7 @@ impl Component for SheetView {
 
         let pointer_on_sheet = move |event: &Event<PointerEventData>| {
             let origin = (*sheet_origin.peek())?;
-            let location = event.global_location();
-            store
-                .peek()
-                .model()
-                .sheet_point((location.x as f32, location.y as f32), origin)
+            store.peek().model().sheet_point(location_of(event), origin)
         };
         let on_pointer_down = move |event: Event<PointerEventData>| {
             if !event.is_primary() {
@@ -465,16 +461,13 @@ fn object_panel(
                         }
                         Object::Text(text) => (text.text().to_owned(), text_item(text)),
                     };
-                    panel_item(
-                        id,
-                        name,
-                        content,
-                        selected == Some(id),
-                        drop_edge(objects, drag, id),
-                        panel_drag,
-                        store,
-                        dispatcher,
-                    )
+                    let edge = drop_edge(objects, drag, id);
+                    panel_item(id, selected == Some(id), panel_drag, store, dispatcher)
+                        .a11y_alt(name)
+                        .child(drop_line(edge == Some(DropEdge::Top)))
+                        .child(content)
+                        .child(drop_line(edge == Some(DropEdge::Bottom)))
+                        .into_element()
                 })),
         );
     }
@@ -483,14 +476,11 @@ fn object_panel(
 
 fn panel_item(
     id: ObjectId,
-    name: String,
-    content: Rect,
     is_selected: bool,
-    edge: Option<DropEdge>,
     mut panel_drag: State<Option<PanelDrag>>,
     store: State<Store>,
     dispatcher: State<Dispatcher>,
-) -> Element {
+) -> Rect {
     let background = if is_selected {
         SELECTION_COLOR
     } else {
@@ -499,7 +489,6 @@ fn panel_item(
     rect()
         .key(id)
         .a11y_role(AccessibilityRole::ListItem)
-        .a11y_alt(name)
         .a11y_builder(move |node| node.set_selected(is_selected))
         .background(background)
         .on_pointer_down(move |event: Event<PointerEventData>| {
@@ -528,17 +517,13 @@ fn panel_item(
             }
         })
         .width(Size::fill())
-        .child(drop_line(edge == Some(DropEdge::Top)))
-        .child(
-            content
-                .width(Size::fill())
-                .padding((ITEM_PADDING - DROP_LINE_WIDTH, ITEM_PADDING)),
-        )
-        .child(drop_line(edge == Some(DropEdge::Bottom)))
-        .into_element()
 }
 
-const ITEM_PADDING: f32 = 8.;
+fn item_content() -> Rect {
+    rect().width(Size::fill()).padding(ITEM_CONTENT_PADDING)
+}
+
+const ITEM_CONTENT_PADDING: (f32, f32) = (6., 8.);
 
 const DROP_LINE_WIDTH: f32 = 2.;
 
@@ -552,7 +537,7 @@ fn drop_line(is_shown: bool) -> Rect {
 }
 
 fn image_item(object: &ImageObject, handle: ImageHandle) -> Rect {
-    rect()
+    item_content()
         .spacing(4.)
         .child(
             image(handle)
@@ -564,7 +549,7 @@ fn image_item(object: &ImageObject, handle: ImageHandle) -> Rect {
 }
 
 fn text_item(object: &TextObject) -> Rect {
-    rect().child(item_label(object.text().to_owned()))
+    item_content().child(item_label(object.text().to_owned()))
 }
 
 fn item_label(text: String) -> Label {
