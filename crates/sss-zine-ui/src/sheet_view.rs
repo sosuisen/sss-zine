@@ -7,7 +7,7 @@ use crate::{
     object_panel::{PanelDrag, end_panel_drag, move_panel_drag, object_panel},
     objects::{
         ImageHandles, TextFocuses, image_view, object_layer, selected_text_view, selection_frame,
-        text_view,
+        sheet_paper, text_view,
     },
     send,
     toolbar::toolbar,
@@ -220,16 +220,11 @@ fn sheet_rect(
     text_focuses: &TextFocuses,
     scale: f32,
 ) -> Rect {
-    let size = sheet.size();
     let selected_object = model.selected_object();
     let selected = selected_object.map(Object::id);
-    let sheet_rect = rect()
+    let sheet_rect = sheet_paper(sheet, scale)
         .a11y_role(AccessibilityRole::Canvas)
         .a11y_alt("台紙")
-        .width(Size::px(size.width() as f32 * scale))
-        .height(Size::px(size.height() as f32 * scale))
-        .background((255, 255, 255))
-        .overflow(Overflow::Clip)
         .on_pointer_down(move |event: Event<PointerEventData>| view.on_pointer_down(&event))
         .on_sized(move |event: Event<SizedEventData>| view.on_sheet_sized(&event))
         .children(sheet.objects().iter().enumerate().map(|(index, object)| {

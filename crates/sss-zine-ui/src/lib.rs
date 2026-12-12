@@ -8,6 +8,7 @@ mod file_dialogs;
 mod object_panel;
 mod objects;
 mod os_dialog;
+mod sheet_png;
 mod sheet_size_dialog;
 mod sheet_view;
 mod toolbar;
@@ -20,6 +21,7 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 
 use file_dialogs::Answer;
 pub use file_dialogs::FileDialogs;
+use sheet_png::draw_sheet_png;
 use sheet_size_dialog::SheetSizeDialog;
 use sheet_view::SheetView;
 
@@ -85,7 +87,15 @@ fn send(
                 ModelEvent::ExportPathChosen,
                 ModelEvent::ExportCancelled,
             ),
-            ScreenEffect::DrawSheetPng { .. } => {}
+            ScreenEffect::DrawSheetPng { sheet, path } => {
+                let bytes = draw_sheet_png(sheet);
+                send(
+                    store,
+                    dispatcher,
+                    dialogs,
+                    ModelEvent::SheetPngDrawn { path, bytes },
+                );
+            }
         }
     }
 }

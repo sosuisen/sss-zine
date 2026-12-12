@@ -4,17 +4,32 @@ use freya::{elements::image::ImageHandle, engine::prelude::AlphaType, prelude::*
 use sss_zine_core::{ImageObject, Object, ObjectId, Sheet, TextObject, TextSelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
+const SHEET_COLOR: (u8, u8, u8) = (255, 255, 255);
+
+pub(crate) fn sheet_paper(sheet: &Sheet, scale: f32) -> Rect {
+    let size = sheet.size();
+    rect()
+        .width(Size::px(size.width() as f32 * scale))
+        .height(Size::px(size.height() as f32 * scale))
+        .background(SHEET_COLOR)
+        .overflow(Overflow::Clip)
+}
+
 pub(crate) fn text_view(
     object: &TextObject,
     scale: f32,
     layer: i16,
     focus: AccessibilityId,
 ) -> Paragraph {
+    text_paragraph(object, scale, layer)
+        .a11y_id(focus)
+        .a11y_focusable(false)
+}
+
+pub(crate) fn text_paragraph(object: &TextObject, scale: f32, layer: i16) -> Paragraph {
     paragraph()
         .key(object.id())
         .layer(layer)
-        .a11y_id(focus)
-        .a11y_focusable(false)
         .a11y_alt("テキストのオブジェクト")
         .position(
             Position::new_absolute()
