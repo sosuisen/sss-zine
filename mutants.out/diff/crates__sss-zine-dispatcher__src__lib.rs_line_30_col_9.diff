@@ -1,0 +1,21 @@
+--- crates/sss-zine-dispatcher/src/lib.rs
++++ replace Store::model -> &Model with Box::leak(Box::new(Default::default()))
+@@ -22,17 +22,17 @@
+ impl Store {
+     /// Returns the store that keeps `model`.
+     pub fn new(model: Model) -> Self {
+         Self { model }
+     }
+ 
+     /// Returns the model, to read it.
+     pub fn model(&self) -> &Model {
+-        &self.model
++        Box::leak(Box::new(Default::default())) /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ /// The way of every event to the model, and of every effect to the file access.
+ #[derive(Debug, Clone, PartialEq, Eq)]
+ pub struct Dispatcher {
+     infra: Infra,
+ }

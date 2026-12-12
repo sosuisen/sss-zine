@@ -8,7 +8,7 @@
       "phase_results": [
         {
           "phase": "Build",
-          "duration": 6.3180821,
+          "duration": 7.8889974,
           "process_status": "Success",
           "argv": [
             "C:\\Users\\hidek\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
@@ -20,7 +20,7 @@
         },
         {
           "phase": "Test",
-          "duration": 0.4555608,
+          "duration": 0.456286,
           "process_status": "Success",
           "argv": [
             "C:\\Users\\hidek\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
@@ -34,7 +34,61 @@
     {
       "scenario": {
         "Mutant": {
-          "name": "crates/sss-zine-dispatcher/src/lib.rs:34:9: replace Dispatcher::dispatch with ()",
+          "name": "crates/sss-zine-dispatcher/src/lib.rs:30:9: replace Store::model -> &Model with Box::leak(Box::new(Default::default()))",
+          "package": "sss-zine-dispatcher",
+          "file": "crates/sss-zine-dispatcher/src/lib.rs",
+          "function": {
+            "function_name": "Store::model",
+            "return_type": "-> &Model",
+            "span": {
+              "start": {
+                "line": 28,
+                "column": 5
+              },
+              "end": {
+                "line": 31,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 30,
+              "column": 9
+            },
+            "end": {
+              "line": 30,
+              "column": 20
+            }
+          },
+          "replacement": "Box::leak(Box::new(Default::default()))",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/crates__sss-zine-dispatcher__src__lib.rs_line_30_col_9.log",
+      "diff_path": "diff/crates__sss-zine-dispatcher__src__lib.rs_line_30_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.3036649,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\hidek\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=sss-zine-dispatcher@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/sss-zine-dispatcher/src/lib.rs:55:9: replace Dispatcher::dispatch with ()",
           "package": "sss-zine-dispatcher",
           "file": "crates/sss-zine-dispatcher/src/lib.rs",
           "function": {
@@ -42,22 +96,22 @@
             "return_type": "",
             "span": {
               "start": {
-                "line": 25,
+                "line": 46,
                 "column": 5
               },
               "end": {
-                "line": 43,
+                "line": 64,
                 "column": 6
               }
             }
           },
           "span": {
             "start": {
-              "line": 34,
+              "line": 55,
               "column": 9
             },
             "end": {
-              "line": 42,
+              "line": 63,
               "column": 10
             }
           },
@@ -66,12 +120,12 @@
         }
       },
       "summary": "CaughtMutant",
-      "log_path": "log/crates__sss-zine-dispatcher__src__lib.rs_line_34_col_9.log",
-      "diff_path": "diff/crates__sss-zine-dispatcher__src__lib.rs_line_34_col_9.diff",
+      "log_path": "log/crates__sss-zine-dispatcher__src__lib.rs_line_55_col_9.log",
+      "diff_path": "diff/crates__sss-zine-dispatcher__src__lib.rs_line_55_col_9.diff",
       "phase_results": [
         {
           "phase": "Build",
-          "duration": 0.8071077,
+          "duration": 0.8570872,
           "process_status": "Success",
           "argv": [
             "C:\\Users\\hidek\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
@@ -83,7 +137,7 @@
         },
         {
           "phase": "Test",
-          "duration": 0.3552686,
+          "duration": 0.3553606,
           "process_status": {
             "Failure": 101
           },
@@ -99,44 +153,44 @@
     {
       "scenario": {
         "Mutant": {
-          "name": "crates/sss-zine-dispatcher/src/lib.rs:52:9: replace Dispatcher::dispatch_selected with ()",
+          "name": "crates/sss-zine-dispatcher/src/lib.rs:70:9: replace Dispatcher::selected -> Option<SelectedDispatcher<'a>> with None",
           "package": "sss-zine-dispatcher",
           "file": "crates/sss-zine-dispatcher/src/lib.rs",
           "function": {
-            "function_name": "Dispatcher::dispatch_selected",
-            "return_type": "",
+            "function_name": "Dispatcher::selected",
+            "return_type": "-> Option<SelectedDispatcher<'a>>",
             "span": {
               "start": {
-                "line": 45,
+                "line": 66,
                 "column": 5
               },
               "end": {
-                "line": 53,
+                "line": 71,
                 "column": 6
               }
             }
           },
           "span": {
             "start": {
-              "line": 52,
+              "line": 70,
               "column": 9
             },
             "end": {
-              "line": 52,
-              "column": 32
+              "line": 70,
+              "column": 59
             }
           },
-          "replacement": "()",
+          "replacement": "None",
           "genre": "FnValue"
         }
       },
       "summary": "CaughtMutant",
-      "log_path": "log/crates__sss-zine-dispatcher__src__lib.rs_line_52_col_9.log",
-      "diff_path": "diff/crates__sss-zine-dispatcher__src__lib.rs_line_52_col_9.diff",
+      "log_path": "log/crates__sss-zine-dispatcher__src__lib.rs_line_70_col_9.log",
+      "diff_path": "diff/crates__sss-zine-dispatcher__src__lib.rs_line_70_col_9.diff",
       "phase_results": [
         {
           "phase": "Build",
-          "duration": 0.8571957,
+          "duration": 0.9073668,
           "process_status": "Success",
           "argv": [
             "C:\\Users\\hidek\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
@@ -148,7 +202,7 @@
         },
         {
           "phase": "Test",
-          "duration": 0.3550199,
+          "duration": 0.3551669,
           "process_status": {
             "Failure": 101
           },
@@ -164,44 +218,98 @@
     {
       "scenario": {
         "Mutant": {
-          "name": "crates/sss-zine-dispatcher/src/lib.rs:62:9: replace Dispatcher::dispatch_selected_text with ()",
+          "name": "crates/sss-zine-dispatcher/src/lib.rs:70:9: replace Dispatcher::selected -> Option<SelectedDispatcher<'a>> with Some(Default::default())",
           "package": "sss-zine-dispatcher",
           "file": "crates/sss-zine-dispatcher/src/lib.rs",
           "function": {
-            "function_name": "Dispatcher::dispatch_selected_text",
-            "return_type": "",
+            "function_name": "Dispatcher::selected",
+            "return_type": "-> Option<SelectedDispatcher<'a>>",
             "span": {
               "start": {
-                "line": 55,
+                "line": 66,
                 "column": 5
               },
               "end": {
-                "line": 63,
+                "line": 71,
                 "column": 6
               }
             }
           },
           "span": {
             "start": {
-              "line": 62,
+              "line": 70,
               "column": 9
             },
             "end": {
-              "line": 62,
-              "column": 28
+              "line": 70,
+              "column": 59
             }
           },
-          "replacement": "()",
+          "replacement": "Some(Default::default())",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/crates__sss-zine-dispatcher__src__lib.rs_line_70_col_9_001.log",
+      "diff_path": "diff/crates__sss-zine-dispatcher__src__lib.rs_line_70_col_9_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.2539814,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\hidek\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=sss-zine-dispatcher@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/sss-zine-dispatcher/src/lib.rs:77:9: replace Dispatcher::selected_text -> Option<SelectedTextDispatcher<'a>> with None",
+          "package": "sss-zine-dispatcher",
+          "file": "crates/sss-zine-dispatcher/src/lib.rs",
+          "function": {
+            "function_name": "Dispatcher::selected_text",
+            "return_type": "-> Option<SelectedTextDispatcher<'a>>",
+            "span": {
+              "start": {
+                "line": 73,
+                "column": 5
+              },
+              "end": {
+                "line": 78,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 77,
+              "column": 9
+            },
+            "end": {
+              "line": 77,
+              "column": 68
+            }
+          },
+          "replacement": "None",
           "genre": "FnValue"
         }
       },
       "summary": "CaughtMutant",
-      "log_path": "log/crates__sss-zine-dispatcher__src__lib.rs_line_62_col_9.log",
-      "diff_path": "diff/crates__sss-zine-dispatcher__src__lib.rs_line_62_col_9.diff",
+      "log_path": "log/crates__sss-zine-dispatcher__src__lib.rs_line_77_col_9.log",
+      "diff_path": "diff/crates__sss-zine-dispatcher__src__lib.rs_line_77_col_9.diff",
       "phase_results": [
         {
           "phase": "Build",
-          "duration": 0.8579323,
+          "duration": 0.8573463,
           "process_status": "Success",
           "argv": [
             "C:\\Users\\hidek\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
@@ -213,7 +321,191 @@
         },
         {
           "phase": "Test",
-          "duration": 0.3561129,
+          "duration": 0.3551168,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\hidek\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=sss-zine-dispatcher@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/sss-zine-dispatcher/src/lib.rs:77:9: replace Dispatcher::selected_text -> Option<SelectedTextDispatcher<'a>> with Some(Default::default())",
+          "package": "sss-zine-dispatcher",
+          "file": "crates/sss-zine-dispatcher/src/lib.rs",
+          "function": {
+            "function_name": "Dispatcher::selected_text",
+            "return_type": "-> Option<SelectedTextDispatcher<'a>>",
+            "span": {
+              "start": {
+                "line": 73,
+                "column": 5
+              },
+              "end": {
+                "line": 78,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 77,
+              "column": 9
+            },
+            "end": {
+              "line": 77,
+              "column": 68
+            }
+          },
+          "replacement": "Some(Default::default())",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/crates__sss-zine-dispatcher__src__lib.rs_line_77_col_9_001.log",
+      "diff_path": "diff/crates__sss-zine-dispatcher__src__lib.rs_line_77_col_9_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.2540423,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\hidek\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=sss-zine-dispatcher@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/sss-zine-dispatcher/src/lib.rs:95:9: replace SelectedDispatcher<'_>::dispatch with ()",
+          "package": "sss-zine-dispatcher",
+          "file": "crates/sss-zine-dispatcher/src/lib.rs",
+          "function": {
+            "function_name": "SelectedDispatcher<'_>::dispatch",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 88,
+                "column": 5
+              },
+              "end": {
+                "line": 96,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 95,
+              "column": 9
+            },
+            "end": {
+              "line": 95,
+              "column": 30
+            }
+          },
+          "replacement": "()",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__sss-zine-dispatcher__src__lib.rs_line_95_col_9.log",
+      "diff_path": "diff/crates__sss-zine-dispatcher__src__lib.rs_line_95_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.8060717,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\hidek\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=sss-zine-dispatcher@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.3553912,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\hidek\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=sss-zine-dispatcher@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/sss-zine-dispatcher/src/lib.rs:113:9: replace SelectedTextDispatcher<'_>::dispatch with ()",
+          "package": "sss-zine-dispatcher",
+          "file": "crates/sss-zine-dispatcher/src/lib.rs",
+          "function": {
+            "function_name": "SelectedTextDispatcher<'_>::dispatch",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 106,
+                "column": 5
+              },
+              "end": {
+                "line": 114,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 113,
+              "column": 9
+            },
+            "end": {
+              "line": 113,
+              "column": 30
+            }
+          },
+          "replacement": "()",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__sss-zine-dispatcher__src__lib.rs_line_113_col_9.log",
+      "diff_path": "diff/crates__sss-zine-dispatcher__src__lib.rs_line_113_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.8571199,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\hidek\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=sss-zine-dispatcher@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.3552905,
           "process_status": {
             "Failure": 101
           },
@@ -227,13 +519,13 @@
       ]
     }
   ],
-  "total_mutants": 3,
+  "total_mutants": 8,
   "missed": 0,
-  "caught": 3,
+  "caught": 5,
   "timeout": 0,
-  "unviable": 0,
+  "unviable": 3,
   "success": 0,
-  "start_time": "2026-12-12T14:18:09.5525779Z",
-  "end_time": "2026-12-12T14:18:20.1703167Z",
+  "start_time": "2026-12-12T14:43:20.3685515Z",
+  "end_time": "2026-12-12T14:43:35.8386176Z",
   "cargo_mutants_version": "27.1.0"
 }

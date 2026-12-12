@@ -83,24 +83,26 @@ sss-zine ──→ sss-zine-ui ──→ sss-zine-dispatcher ──→ sss-zine-
 
 | 型 | 役割 |
 | --- | --- |
-| `Dispatcher` | インフラを持つ。状態は持たない。`dispatch`は、`Event`を`Model::handle`に渡し、返ったエフェクトを`Infra::run`に渡す。`Infra::run`がイベントを返したら、それも`Model::handle`に渡す。エフェクトがなくなるまで、これを繰り返す。 |
+| `Store` | `Model`を包む入れ物。`model`は、`Model`を読むために貸す。`Model`を書き換えられるのは、同じクレートの`Dispatcher`だけである。 |
+| `Dispatcher` | インフラを持つ。状態は持たない。`dispatch`は、`Store`を借り、`Event`を中の`Model::handle`に渡し、返ったエフェクトを`Infra::run`に渡す。`Infra::run`がイベントを返したら、それも`Model::handle`に渡す。エフェクトがなくなるまで、これを繰り返す。 |
 
-`dispatch_selected`は、`SelectedEvent`を`SelectedObject::handle`に渡す。`dispatch_selected_text`は、`TextSelectedEvent`を`SelectedText::handle`に渡す。
-この2つは、`Model::selected_mut`と`Model::selected_text_mut`が返す値を受け取る。選択がないときは、その値がないので、呼べない（ADR 003）。
+`Dispatcher::selected`は、オブジェクトが選択されているときだけ、`SelectedDispatcher`を返す。その`dispatch`が、`SelectedEvent`を`SelectedObject::handle`に渡す。
+`Dispatcher::selected_text`は、テキストが選択されているときだけ、`SelectedTextDispatcher`を返す。その`dispatch`が、`TextSelectedEvent`を`SelectedText::handle`に渡す。
+選択がないときは、`None`が返るので、イベントを渡せない（ADR 003）。
 
 ### sss-zine
 
 | ファイル | 役割 |
 | --- | --- |
-| `src/main.rs` | エントリーポイント。アプリを組み立てる。設定のフォルダーを決めて`Infra`を作り、設定のファイルの中身から`Model`を作り、`Infra`から`Dispatcher`を作る。`Model`と`Dispatcher`を`root`に渡して、ウィンドウを開く。ウィンドウに、アプリのアイコンを付ける。 |
+| `src/main.rs` | エントリーポイント。アプリを組み立てる。設定のフォルダーを決めて`Infra`を作り、設定のファイルの中身から`Model`を作り、`Model`を`Store`に入れ、`Infra`から`Dispatcher`を作る。`Store`と`Dispatcher`を`root`に渡して、ウィンドウを開く。ウィンドウに、アプリのアイコンを付ける。 |
 | `build.rs` | ビルドスクリプト。アイコンのファイル`images/icon.ico`を、exeファイルにリソースとして埋め込む。 |
 
 `images/icon.png`は、元の絵（1024px）である。アプリは使わない。
 
 ### sss-zine-ui
 
-`root`は、`Model`と`Dispatcher`を受け取り、Freyaの`State`に入れる。自分では作らない。Freyaは、`State`の中身が変わると、画面を描き直す。
-UIは、`Model`を読むだけである。すべてのイベントを、`Dispatcher`に渡す。コアの`handle`は呼ばない。
+`root`は、`Store`と`Dispatcher`を受け取り、Freyaの`State`に入れる。自分では作らない。Freyaは、`State`の中身が変わると、画面を描き直す。
+UIは、`Store::model`で`Model`を読むだけである。すべてのイベントを、`Dispatcher`に渡す。UIは、`Model`を書き換えるための参照を手にできないので、コアの`handle`を呼べない。
 
 | ファイル | 役割 |
 | --- | --- |
@@ -156,7 +158,7 @@ Freyaのメニューやツールチップは、それを出す要素の番号に
 
 1. `main`が、設定のフォルダー（`~/.sss-zine`）を決めて、`Infra`を作る。
 2. `main`が、`Infra::read_settings`で設定のファイルの中身を読み、`Model::new`に渡す。`Model::new`は、中身から前回の台紙のサイズを読み解く。
-3. `main`が、`Infra`から`Dispatcher`を作る。`Model`と`Dispatcher`を`root`に渡して、ウィンドウを開く。ウィンドウのアイコンは、exeファイルに埋め込んだリソースから読む。
+3. `main`が、`Model`を`Store`に入れ、`Infra`から`Dispatcher`を作る。`Store`と`Dispatcher`を`root`に渡して、ウィンドウを開く。ウィンドウのアイコンは、exeファイルに埋め込んだリソースから読む。
 4. `root`が、台紙サイズのダイアログを描く。横と縦の入力欄には、前回のサイズが入っている。
 
 ### 台紙を作る
@@ -189,7 +191,7 @@ Freyaがファイルのドロップを渡すのは、落とした後に最初に
 
 1. 選択がテキストに移ると、`SheetView`は、そのテキストの`paragraph`へフォーカスを要求する。フォーカスがほかの要素に移ったときも、要求し直す。
 2. 描き手が、キーを打つ。Freyaは、キーのイベントを、フォーカスのある`paragraph`に渡す。日本語入力で確定した文字も、キーのイベントとして届く。
-3. `paragraph`は、`Model::selected_text_mut`で`SelectedText`を取り出し、キーに合う`TextSelectedEvent`と一緒に、`Dispatcher::dispatch_selected_text`に渡す。文字のキーは`CharactersTyped`、Backspaceは`BackspacePressed`、Enterは`EnterPressed`である。CtrlかWindowsキーを押しながら打った文字と、ほかのキーは、渡さない。`SelectedText`を取り出せないときも、渡さない。Freyaは、1フレームの間の入力をまとめて配るので、パネルのクリックで選択がテキストから外れた直後のキーが、描き直す前の`paragraph`に届くことがあるためである。
+3. `paragraph`は、`Dispatcher::selected_text`で`SelectedTextDispatcher`を取り出し、キーに合う`TextSelectedEvent`を渡す。文字のキーは`CharactersTyped`、Backspaceは`BackspacePressed`、Enterは`EnterPressed`である。CtrlかWindowsキーを押しながら打った文字と、ほかのキーは、渡さない。`SelectedTextDispatcher`を取り出せないときも、渡さない。Freyaは、1フレームの間の入力をまとめて配るので、パネルのクリックで選択がテキストから外れた直後のキーが、描き直す前の`paragraph`に届くことがあるためである。
 4. 日本語入力が変換中の文字を変えると、Freyaは、変換中の文字のイベントを渡す。`paragraph`は、`CompositionChanged`を渡す。
 5. `SelectedText`は、選択されているテキストの文字か、`Model`の変換中の文字を変える。
 6. `SheetView`が、台紙の上のテキストと、パネルの項目を描き直す。
@@ -198,7 +200,7 @@ Freyaがファイルのドロップを渡すのは、落とした後に最初に
 
 1. 描き手が、台紙の上でマウスのボタンを押す。`SheetView`は、カーソルの位置を`Model::sheet_point`で台紙の点に直す。
 2. `SheetView`は、選択されているオブジェクトを`Model::selected_object`で読む。押した点がオブジェクトの中にあるか（`Object::contains`）を確かめる。中にあれば、押した点とオブジェクトの左上の差を覚える。
-3. カーソルが動くたびに、`SheetView`は、カーソルの点からその差を引く。`Model::selected_mut`で`SelectedObject`を取り出し、`SelectedEvent::Dragged`と一緒に、`Dispatcher::dispatch_selected`に渡す。
+3. カーソルが動くたびに、`SheetView`は、カーソルの点からその差を引く。`Dispatcher::selected`で`SelectedDispatcher`を取り出し、`SelectedEvent::Dragged`を渡す。
 4. `SelectedObject`は、選択されているオブジェクトの左上を、その点に動かす。画像でもテキストでも、同じである。点は、整数のピクセルに丸める。
 5. ボタンが離されると、`SheetView`は、覚えた差を捨てる。
 
