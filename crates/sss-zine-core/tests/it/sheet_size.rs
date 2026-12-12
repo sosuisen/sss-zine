@@ -19,7 +19,7 @@ fn spaces_around_the_numbers_are_ignored() {
 // 数でない文字列は、台紙サイズにならない。
 #[test]
 fn text_that_is_not_a_number_is_rejected() {
-    for text in ["", "abc", "12px", "1.5", "-100", "１２００"] {
+    for text in ["", " ", "abc", "12px", "1.5", "-100", "+100", "１２００"] {
         assert!(SheetSize::parse(text, "100").is_err(), "width {text:?}");
         assert!(SheetSize::parse("100", text).is_err(), "height {text:?}");
     }
