@@ -7,6 +7,7 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_infra::Infra;
+use sss_zine_ui::SaveDialog;
 use tempfile::TempDir;
 
 const CREATE: &str = "作成";
@@ -46,11 +47,21 @@ pub(super) fn area_of(node: &freya_testing::TestingNode) -> Area {
 }
 
 pub(super) fn start(settings_dir: &Path, window: (f32, f32), display_scale: f64) -> TestingRunner {
+    let cancelled = SaveDialog::new(|_| async { None });
+    start_with_save_dialog(settings_dir, window, display_scale, cancelled)
+}
+
+pub(super) fn start_with_save_dialog(
+    settings_dir: &Path,
+    window: (f32, f32),
+    display_scale: f64,
+    save_dialog: SaveDialog,
+) -> TestingRunner {
     let infra = Infra::new(settings_dir);
     let store = Store::new(&infra);
     let dispatcher = Dispatcher::new(infra);
     let (runner, _) = TestingRunner::new(
-        move || sss_zine_ui::root(store.clone(), dispatcher.clone()),
+        move || sss_zine_ui::root(store.clone(), dispatcher.clone(), save_dialog.clone()),
         window.into(),
         |_| (),
         display_scale,
@@ -72,6 +83,17 @@ pub(super) fn show_sheet_at_display_scale(
     sheet: (u32, u32),
     display_scale: f64,
 ) -> TestingRunner {
+    let cancelled = SaveDialog::new(|_| async { None });
+    show_sheet_with_save_dialog(settings_dir, window, sheet, display_scale, cancelled)
+}
+
+pub(super) fn show_sheet_with_save_dialog(
+    settings_dir: &Path,
+    window: (f32, f32),
+    sheet: (u32, u32),
+    display_scale: f64,
+    save_dialog: SaveDialog,
+) -> TestingRunner {
     fs::write(
         settings_dir.join("settings.json"),
         format!(
@@ -80,7 +102,7 @@ pub(super) fn show_sheet_at_display_scale(
         ),
     )
     .unwrap();
-    let mut runner = start(settings_dir, window, display_scale);
+    let mut runner = start_with_save_dialog(settings_dir, window, display_scale, save_dialog);
     runner.sync_and_update();
 
     let create = label_area(&runner, |text| text == CREATE).expect("missing the create button");

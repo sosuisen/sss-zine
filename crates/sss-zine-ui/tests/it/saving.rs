@@ -1,0 +1,180 @@
+use std::{cell::RefCell, fs, path::PathBuf, rc::Rc};
+
+use freya_testing::prelude::*;
+use sss_zine_core::read_zine;
+use sss_zine_ui::SaveDialog;
+use tempfile::TempDir;
+
+use super::sheet_view::{drop_files, label_area, png, sheet_area, show_sheet_with_save_dialog};
+use super::text::{click, press_add_text};
+
+const SAVE: &str = "保存";
+const SAVE_FAILED: &str = "保存できませんでした";
+
+#[derive(Clone, Default)]
+struct FakeDialog {
+    asked: Rc<RefCell<Vec<String>>>,
+    answer: Rc<RefCell<Option<PathBuf>>>,
+}
+
+impl FakeDialog {
+    fn answering(path: PathBuf) -> Self {
+        let dialog = Self::default();
+        *dialog.answer.borrow_mut() = Some(path);
+        dialog
+    }
+
+    fn save_dialog(&self) -> SaveDialog {
+        let dialog = self.clone();
+        SaveDialog::new(move |default_name| {
+            dialog.asked.borrow_mut().push(default_name);
+            let answer = dialog.answer.borrow().clone();
+            async move { answer }
+        })
+    }
+
+    fn asked(&self) -> Vec<String> {
+        self.asked.borrow().clone()
+    }
+}
+
+fn show(dir: &TempDir, dialog: &FakeDialog) -> TestingRunner {
+    show_sheet_with_save_dialog(
+        dir.path(),
+        (1024., 768.),
+        (600, 400),
+        1.,
+        dialog.save_dialog(),
+    )
+}
+
+fn press_save(runner: &mut TestingRunner) {
+    let button = label_area(runner, |text| text == SAVE).expect("missing the save button");
+    click(runner, button.center());
+}
+
+fn says_that_the_save_failed(runner: &TestingRunner) -> bool {
+    label_area(runner, |text| text == SAVE_FAILED).is_some()
+}
+
+fn file_names(dir: &TempDir) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(dir.path())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+// ツールバーの左の端に、「保存」のボタンがある。台紙のサイズの表示は、その右にある。ボタンは、台紙より上にある。
+#[test]
+fn save_button_is_at_the_left_end_of_the_toolbar() {
+    let dir = TempDir::new().unwrap();
+    let runner = show(&dir, &FakeDialog::default());
+
+    let save = label_area(&runner, |text| text == SAVE).expect("missing the save button");
+    let size = label_area(&runner, |text| text == "600px × 400px").unwrap();
+    let sheet = sheet_area(&runner);
+
+    assert!(save.left < 40., "{save:?}");
+    assert!(save.right() <= size.left, "{save:?} {size:?}");
+    assert!(save.bottom() <= sheet.top, "{save:?} {sheet:?}");
+}
+
+// 「保存」を押すと、保存する場所を尋ねるダイアログが、「無題.zine」を既定のファイル名にして出る。押す前は、出ない。押すたびに出る。
+#[test]
+fn pressing_save_shows_the_save_dialog_every_time() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::default();
+    let mut runner = show(&dir, &dialog);
+    assert_eq!(dialog.asked(), [""; 0]);
+
+    press_save(&mut runner);
+    assert_eq!(dialog.asked(), ["無題.zine"]);
+
+    press_save(&mut runner);
+    assert_eq!(dialog.asked(), ["無題.zine", "無題.zine"]);
+}
+
+// ダイアログで場所を選ぶと、その場所に保存のファイルが書かれる。ファイルを読み解くと、画面の台紙と同じサイズで、ドロップした画像がある。画面には、何も表示されない。
+#[test]
+fn chosen_place_gets_the_save_file() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("sample.zine");
+    let dialog = FakeDialog::answering(path.clone());
+    let mut runner = show(&dir, &dialog);
+    let file = png(dir.path(), "sample.png", 200, 100);
+    let center = sheet_area(&runner).center();
+    drop_files(&mut runner, &[file], center);
+
+    press_save(&mut runner);
+
+    let sheet = read_zine(&fs::read(&path).unwrap()).unwrap();
+    assert_eq!((sheet.size().width(), sheet.size().height()), (600, 400));
+    let image = sheet.objects()[0].as_image().unwrap();
+    assert_eq!((image.width(), image.height()), (200, 100));
+    assert_eq!(image.file_name(), "sample.png");
+    assert!(!says_that_the_save_failed(&runner));
+}
+
+// ダイアログを取り消すと、ファイルは書かれず、画面には、何も表示されない。
+#[test]
+fn cancelled_dialog_saves_nothing() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::default();
+    let mut runner = show(&dir, &dialog);
+
+    press_save(&mut runner);
+
+    assert_eq!(dialog.asked().len(), 1);
+    assert_eq!(file_names(&dir), ["settings.json"]);
+    assert!(!says_that_the_save_failed(&runner));
+}
+
+// 保存のファイルを書けなかったときは、ツールバーに「保存できませんでした」と表示される。フォルダーのない場所を選んで確かめる。押す前は、表示されない。
+#[test]
+fn failed_save_is_told_in_the_toolbar() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::answering(dir.path().join("missing").join("sample.zine"));
+    let mut runner = show(&dir, &dialog);
+    assert!(!says_that_the_save_failed(&runner));
+
+    press_save(&mut runner);
+
+    let message = label_area(&runner, |text| text == SAVE_FAILED).expect("missing the message");
+    let size = label_area(&runner, |text| text == "600px × 400px").unwrap();
+    let sheet = sheet_area(&runner);
+    assert!(message.left >= size.right(), "{message:?} {size:?}");
+    assert!(message.bottom() <= sheet.top, "{message:?} {sheet:?}");
+}
+
+// 「保存できませんでした」の表示は、描き手の次の操作で消える。「テキストを追加」を押して確かめる。
+#[test]
+fn failure_message_goes_away_at_the_next_operation() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::answering(dir.path().join("missing").join("sample.zine"));
+    let mut runner = show(&dir, &dialog);
+    press_save(&mut runner);
+    assert!(says_that_the_save_failed(&runner));
+
+    press_add_text(&mut runner);
+
+    assert!(!says_that_the_save_failed(&runner));
+}
+
+// 失敗の後で、書ける場所を選んで保存すると、「保存できませんでした」の表示は消え、ファイルが書かれる。
+#[test]
+fn save_after_a_failed_save_clears_the_message() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::answering(dir.path().join("missing").join("sample.zine"));
+    let mut runner = show(&dir, &dialog);
+    press_save(&mut runner);
+    assert!(says_that_the_save_failed(&runner));
+    let path = dir.path().join("sample.zine");
+    *dialog.answer.borrow_mut() = Some(path.clone());
+
+    press_save(&mut runner);
+
+    assert!(!says_that_the_save_failed(&runner));
+    assert!(path.exists());
+}
