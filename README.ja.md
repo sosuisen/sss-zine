@@ -49,6 +49,37 @@ Windowsで動く予定です。
 macOSとLinuxへの対応は、その後に考えます。
 GitHub Releasesで配布します。
 
+## 開発
+
+Rustのツールチェーンが必要です。
+
+アプリをビルドして起動します。
+
+```
+cargo run -p sss-zine
+```
+
+リポジトリには、Cargoのワークスペースが2つあります。
+
+- ルートのワークスペースには、アプリがあります。
+  - `crates/sss-zine-core`は、モデルです。GUIのライブラリに依存しません。
+  - `crates/sss-zine`は、GUIです。[Freya](https://freyaui.dev/)を使います。
+- `tools`のワークスペースには、開発用の道具があります。
+
+### ストーリーマップの画像
+
+`docs/sss-zine.png`は、`docs/storymap.md`から作ります。
+ストーリーマップを変えたら、画像を作り直します。
+`tools`フォルダーで、次のコマンドを実行します。
+
+```
+cargo run -p storymap-image
+```
+
+## ライセンス
+
+[MIT](LICENSE)
+
 ## 文書
 
 - [ストーリーマップ](docs/storymap.md)

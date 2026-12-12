@@ -1,0 +1,10 @@
+[package]
+name = "storymap-image"
+description = "Renders docs/storymap.md as docs/sss-zine.png"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+storymap = { version = "0.3.1", default-features = false, features = ["image"] }
