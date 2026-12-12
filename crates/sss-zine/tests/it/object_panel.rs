@@ -144,13 +144,14 @@ fn items_are_listed_from_the_top_object_to_the_bottom_object() {
     assert!(items[0].1.bottom() <= items[1].1.top, "{items:?}");
 }
 
-// 長いファイル名は、パネルの幅からはみ出さない。
+// 長いファイル名は、パネルの幅からはみ出さず、1行のままである。行の高さは、「オブジェクトはありません」の1行と同じである。
 #[test]
-fn long_file_name_stays_inside_the_object_panel() {
+fn long_file_name_stays_on_one_line_inside_the_object_panel() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
     let name = format!("{}.png", "sample-".repeat(20));
     let file = png(dir.path(), &name, 200, 100);
+    let one_line = label_area(&runner, |text| text == EMPTY).unwrap().height;
 
     let point = sheet_area(&runner).center();
     drop_files(&mut runner, &[file], point);
@@ -158,6 +159,7 @@ fn long_file_name_stays_inside_the_object_panel() {
     let panel = panel_area(&runner);
     let text = label_area(&runner, |text| text == name).expect("missing the file name");
     assert!(is_inside(text, panel), "{text:?} {panel:?}");
+    assert_near(text.height, one_line);
 }
 
 // パネルの上に落とした画像は、台紙の中央に置かれる。パネルは、台紙の外である。
