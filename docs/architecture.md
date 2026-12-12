@@ -34,7 +34,7 @@ sss-zineは、描き手がzineのページを作るためのデスクトップ�
 
 | モジュール | 主な型 | 役割 |
 | --- | --- | --- |
-| `sheet_size` | `SheetSize`、`SheetSizeError`、`SheetSizePreset`、`SHEET_SIZE_PRESETS` | 台紙のサイズ。各辺は1pxから16384pxで、範囲の外の値は作れない。文字列から作る`parse`を持つ。`SHEET_SIZE_PRESETS`は、ダイアログのメニューに出す3つの規定値である。 |
+| `sheet_size` | `SheetSize`、`SheetSizeError`、`SheetSizePreset`、`SHEET_SIZE_PRESETS` | 台紙のサイズ。各辺は1pxから16384pxで、範囲の外の値は作れない。文字列から作る`parse`を持つ。`SHEET_SIZE_PRESETS`は、ダイアログのメニューに出す3つの規定値である。`SheetSizePreset::matching`は、サイズから規定値を探す。 |
 | `model` | `Model`、`Event`、`Sheet` | アプリの状態。`Model::handle`が`Event`を受けて、状態を変える。契約に違反するイベントが届くと、panicする。 |
 | `settings` | （公開しない） | 設定のファイルを読み書きする。 |
 
@@ -45,10 +45,12 @@ sss-zineは、描き手がzineのページを作るためのデスクトップ�
 
 | ファイル | 役割 |
 | --- | --- |
-| `src/lib.rs` | 画面の根の`root`。台紙がなければ台紙サイズのダイアログを、あれば台紙の画面を描く。 |
+| `src/lib.rs` | 画面の根の`root`。台紙がなければ台紙サイズのダイアログ（コンポーネント`SheetSizeDialog`）を、あれば台紙の画面を描く。 |
 | `src/main.rs` | エントリーポイント。設定のフォルダーを決めて、ウィンドウを開く。 |
 
 `root`は、`Model`をFreyaの`State`に入れて持つ。
+横と縦の入力欄の文字列は、`SheetSizeDialog`が自分の状態として持つ。
+台紙の画面は、上の帯に台紙のサイズを、その下に台紙を等倍で描く。
 
 ## 外部とのやり取り
 
@@ -72,7 +74,7 @@ sss-zineは、描き手がzineのページを作るためのデスクトップ�
 ### 台紙を作る
 
 1. 描き手が、横と縦をpxで入力する。プルダウンメニューで規定値を選ぶと、その値が横と縦の入力欄に入る。
-2. ダイアログは、入力のたびに`SheetSize::parse`を呼ぶ。台紙のサイズとして正しくない間は、理由を表示して、「作成」を無効にする。メニューには、入力欄の値と同じサイズの規定値を、選ばれたものとして表示する。
+2. ダイアログは、入力のたびに`SheetSize::parse`を呼ぶ。台紙のサイズとして正しくない間は、理由を表示して、「作成」を無効にする。メニューには、入力欄の値と同じサイズの規定値を、選ばれたものとして表示する。規定値は、`SheetSizePreset::matching`で探す。
 3. 描き手が「作成」を押す。ダイアログは、`Event::CreateSheet`を`Model::handle`に渡す。
 4. `Model`は、台紙を作り、そのサイズを設定のファイルに保存する。
 5. `root`が、台紙の画面を描く。
