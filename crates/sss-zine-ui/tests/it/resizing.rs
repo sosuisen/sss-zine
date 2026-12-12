@@ -250,21 +250,21 @@ fn frame_changes_during_the_drag_and_stops_after_the_release() {
     assert_changed(frame_areas(&runner)[0], before, (0., 0., 45., 0.), "after");
 }
 
-// ハンドルの四角の中なら、枠の外側の半分をつかんでも、リサイズになる。ハンドルの中心からずれた所をつかんでも、辺は、カーソルが動いた分だけ動く。右の辺のハンドルの、枠から3px外をつかむ。
+// ハンドルの四角の中なら、枠の外側をつかんでも、リサイズになる。ハンドルの中心からずれた所をつかんでも、角は、カーソルが動いた分だけ動く。右下の角のハンドルの、枠から右へ3px、下へ3px外をつかむ。
 #[test]
-fn outer_half_of_a_handle_also_resizes() {
+fn outer_part_of_a_handle_also_resizes() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_text(&dir, (600, 400));
     let before = frame_areas(&runner)[0];
-    let from = (before.right() + 3., before.top + before.height / 2.);
+    let from = (before.right() + 3., before.bottom() + 3.);
 
-    drag(&mut runner, from, (from.0 + 25., from.1));
+    drag(&mut runner, from, (from.0 + 25., from.1 + 15.));
 
     assert_changed(
         frame_areas(&runner)[0],
         before,
-        (0., 0., 25., 0.),
-        "右のハンドル",
+        (0., 0., 25., 15.),
+        "右下のハンドル",
     );
 }
 
