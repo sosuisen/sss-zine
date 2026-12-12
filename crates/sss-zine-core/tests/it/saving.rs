@@ -3,7 +3,7 @@ use std::{
     path::PathBuf,
 };
 
-use image::{ColorType, ImageFormat, RgbaImage};
+use image::{ColorType, ImageFormat, Rgb, RgbImage, RgbaImage};
 use serde_json::{Value, json};
 use sss_zine_core::{
     Effect, Event, FileEffect, Model, Object, ObjectId, ScreenEffect, SelectedEvent, Sheet,
@@ -292,6 +292,64 @@ fn saved_sheet_is_read_back_as_it_was() {
     assert!(ids[0] != ids[1] && ids[1] != ids[2] && ids[0] != ids[2]);
 }
 
+// 文字のないテキストも、保存して読み解くと、文字のないテキストに戻る。位置、枠の大きさ、フォントサイズは、保存したときと同じである。
+#[test]
+fn empty_text_is_read_back_as_an_empty_text() {
+    let mut model = model_with_sheet();
+    model.handle(Event::AddTextPressed);
+    let bytes = saved(&mut model);
+
+    let read = read_zine(&bytes).unwrap();
+
+    assert_eq!(saved_values(&read), saved_values(model.sheet().unwrap()));
+    assert_eq!(read.objects().len(), 1);
+    assert_eq!(read.objects()[0].as_text().unwrap().text(), "");
+}
+
+// JPEGからできた画像は、PNGとして保存される。読み解くと、画素は、保存したときと同じである。ファイル名は、元のJPEGの名前のままである。
+#[test]
+fn image_from_a_jpeg_is_saved_as_png_and_read_back_with_the_same_pixels() {
+    let picture = RgbImage::from_fn(8, 6, |x, y| Rgb([(x * 30) as u8, (y * 40) as u8, 200]));
+    let jpeg = file("folder/sample.jpg", &encoded(picture, ImageFormat::Jpeg));
+    let mut model = model_with_sheet();
+    drop_at(&mut model, &jpeg, 500., 400.);
+    let bytes = saved(&mut model);
+
+    let read = read_zine(&bytes).unwrap();
+
+    let png = entry(&bytes, "images/1.png");
+    assert_eq!(image::guess_format(&png).unwrap(), ImageFormat::Png);
+    let before = model.sheet().unwrap().objects()[0].as_image().unwrap();
+    let after = read.objects()[0].as_image().unwrap();
+    assert_eq!((after.width(), after.height()), (8, 6));
+    assert_eq!(after.pixels(), before.pixels());
+    assert!(
+        after
+            .pixels()
+            .chunks(4)
+            .any(|pixel| pixel[..3] != [0, 0, 0])
+    );
+    assert_eq!(after.file_name(), "sample.jpg");
+}
+
+// 保存する場所が選ばれたとき、選択なし、画像を選択中、テキストを選択中のどの状態でも、ファイルを書くエフェクトが返り、台紙も選択も変わらない。保存の中身を読み解くと、その台紙である。
+#[test]
+fn choosing_the_save_path_changes_nothing_in_every_selection_state() {
+    for mut model in models_in_every_selection_state() {
+        let sheet = model.sheet().cloned();
+        let selection = model.selection();
+
+        let (path, bytes) = save_to(&mut model, "sample.zine");
+
+        assert_eq!(path, PathBuf::from("sample.zine"), "{selection:?}");
+        assert_eq!(model.sheet().cloned(), sheet, "{selection:?}");
+        assert_eq!(model.selection(), selection);
+        assert!(!model.has_save_failed());
+        let read = read_zine(&bytes).unwrap();
+        assert_eq!(saved_values(&read), saved_values(sheet.as_ref().unwrap()));
+    }
+}
+
 // 同じ台紙を2回保存すると、同じ中身ができる。
 #[test]
 fn same_sheet_always_gives_the_same_bytes() {
@@ -380,7 +438,7 @@ fn to_text(model: &mut Model, event: TextSelectedEvent) {
     model.selected_text_mut().unwrap().handle(event);
 }
 
-// 保存の失敗は、描き手の次の操作で消える。操作とは、「保存」を押す、テキストを追加する、ファイルを1つドロップする、パネルで別のオブジェクトをクリックする、重ね順を変える、オブジェクトをドラッグで動かす、文字を打つ、文字のあるテキストでBackspaceを押す、Enterを押す、変換中の文字が変わる、である。
+// 保存の失敗は、描き手の次の操作で消える。操作とは、「保存」を押す、テキストを追加する、画像のファイルを1つドロップして画像が追加される、パネルで別のオブジェクトをクリックする、重ね順を変える、オブジェクトをドラッグで動かす、文字を打つ、文字のあるテキストでBackspaceを押す、Enterを押す、変換中の文字が変わる、である。
 #[test]
 fn failed_save_is_forgotten_at_the_next_operation_of_the_artist() {
     let operations: [(&str, Operation); 10] = [
@@ -390,11 +448,8 @@ fn failed_save_is_forgotten_at_the_next_operation_of_the_artist() {
         ("add text", |model| {
             model.handle(Event::AddTextPressed);
         }),
-        ("drop one file", |model| {
-            model.handle(Event::FilesDropped {
-                paths: vec![PathBuf::from("sample.png")],
-                at: None,
-            });
+        ("drop one image", |model| {
+            drop_at(model, &png("second.png", 20, 10), 500., 400.);
         }),
         ("click another object", |model| {
             let image = object_id(model, 0);
@@ -495,34 +550,41 @@ fn failed_save_stays_at_an_operation_that_does_nothing() {
     }
 }
 
-// 保存の失敗は、描き手の操作でないイベントでは消えない。ドロップされたファイルの中身が届く、表示領域の大きさが変わる、である。
+// 保存の失敗は、画像でないファイルを1つドロップしても消えない。画像が追加されないからである。画像でない中身が届いたときと、ファイルを読めなかったときである。
 #[test]
-fn failed_save_stays_at_an_event_that_is_not_an_operation_of_the_artist() {
-    let events = [
-        Event::FileRead {
-            path: PathBuf::from("sample.png"),
-            at: None,
-            bytes: Some(png("sample.png", 20, 10).bytes),
-        },
-        Event::FileRead {
-            path: PathBuf::from("sample.png"),
-            at: None,
-            bytes: None,
-        },
-        Event::ViewResized {
-            width: 800.,
-            height: 600.,
-        },
-    ];
-
-    for event in events {
+fn failed_save_stays_when_the_dropped_file_adds_no_image() {
+    for bytes in [Some(b"sample".to_vec()), None] {
         let mut model = model_with_image_and_selected_text();
         written(&mut model, false);
+        let path = PathBuf::from("sample.txt");
 
-        model.handle(event.clone());
+        model.handle(Event::FilesDropped {
+            paths: vec![path.clone()],
+            at: None,
+        });
+        assert!(model.has_save_failed(), "{bytes:?}");
+        model.handle(Event::FileRead {
+            path,
+            at: None,
+            bytes: bytes.clone(),
+        });
 
-        assert!(model.has_save_failed(), "{event:?}");
+        assert!(model.has_save_failed(), "{bytes:?}");
     }
+}
+
+// 保存の失敗は、表示領域の大きさが変わっても消えない。描き手の操作ではないからである。
+#[test]
+fn failed_save_stays_when_the_view_is_resized() {
+    let mut model = model_with_image_and_selected_text();
+    written(&mut model, false);
+
+    model.handle(Event::ViewResized {
+        width: 800.,
+        height: 600.,
+    });
+
+    assert!(model.has_save_failed());
 }
 
 // 失敗の後で「保存」を押し、もう一度書けなかったときは、モデルは、また失敗を覚える。
