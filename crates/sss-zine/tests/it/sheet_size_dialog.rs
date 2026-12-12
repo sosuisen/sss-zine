@@ -8,6 +8,7 @@ const DIALOG_TITLE: &str = "台紙サイズ";
 const CREATE: &str = "作成";
 const WIDTH: &str = "横";
 const A4: &str = "A4(144dpi) - 1192x1684";
+const THREE_TO_FOUR: &str = "3:4 - 1200x1600";
 const SQUARE: &str = "1:1 - 1000x1000";
 const NO_PRESET: &str = "規定値";
 const INVALID: &str = "横と縦は、1pxから16384pxまでの整数で入力してください。";
@@ -37,6 +38,12 @@ fn label_center(runner: &TestingRunner, text: &str) -> Option<(f64, f64)> {
 
 fn has_label(runner: &TestingRunner, text: &str) -> bool {
     label_center(runner, text).is_some()
+}
+
+fn count_labels(runner: &TestingRunner, text: &str) -> usize {
+    runner
+        .find_many(|_, element| Label::try_downcast(element).filter(|label| label.text == text))
+        .len()
 }
 
 fn click_label(runner: &mut TestingRunner, text: &str) {
@@ -153,7 +160,9 @@ fn choosing_a_preset_fills_the_fields() {
 
     click_label(&mut runner, A4);
     click_label(&mut runner, SQUARE);
-    assert!(has_label(&runner, SQUARE));
+    // The menu is closed, so the only preset on the screen is the chosen one.
+    assert_eq!(count_labels(&runner, SQUARE), 1);
+    assert!(!has_label(&runner, A4));
     click_label(&mut runner, CREATE);
 
     assert!(has_label(&runner, "1000px × 1000px"));
@@ -194,4 +203,44 @@ fn dialog_keeps_its_width_when_another_preset_is_chosen() {
     click_label(&mut runner, SQUARE);
 
     assert_eq!(label_center(&runner, DIALOG_TITLE).unwrap(), before);
+}
+
+// 前回のサイズが規定値と同じとき、メニューはその規定値を選んでいる。
+#[test]
+fn preset_of_the_last_sheet_size_is_selected_in_the_menu() {
+    let dir = TempDir::new().unwrap();
+    save_last_size(dir.path(), 1200, 1600);
+
+    let runner = launch(dir.path());
+
+    assert!(has_label(&runner, THREE_TO_FOUR));
+    assert!(!has_label(&runner, A4));
+}
+
+// 入力が正しくないときにメニューで規定値を選ぶと、入力欄が規定値で置き換わり、台紙を作れる。
+#[test]
+fn choosing_a_preset_replaces_an_input_that_is_not_a_sheet_size() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+    type_into_width(&mut runner, "abc");
+
+    click_label(&mut runner, NO_PRESET);
+    click_label(&mut runner, SQUARE);
+    assert!(!has_label(&runner, INVALID));
+    click_label(&mut runner, CREATE);
+
+    assert!(has_label(&runner, "1000px × 1000px"));
+}
+
+// 台紙の画面では、台紙のサイズの表示が、ウィンドウの中に見えている。台紙がウィンドウより大きくても、見えている。
+#[test]
+fn size_of_the_sheet_is_visible_in_the_window() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+
+    click_label(&mut runner, CREATE);
+
+    let (x, y) = label_center(&runner, "1192px × 1684px").unwrap();
+    assert!((0. ..1024.).contains(&x), "x = {x}");
+    assert!((0. ..768.).contains(&y), "y = {y}");
 }

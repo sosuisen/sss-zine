@@ -1,4 +1,4 @@
-use sss_zine_core::{SHEET_SIZE_PRESETS, SheetSize};
+use sss_zine_core::{SHEET_SIZE_PRESETS, SheetSize, SheetSizePreset};
 
 // 台紙サイズは、横と縦のpxの文字列から作られる。
 #[test]
@@ -70,4 +70,22 @@ fn presets_are_a4_then_three_to_four_then_square() {
 #[test]
 fn default_size_is_the_first_preset() {
     assert_eq!(SheetSize::default(), SHEET_SIZE_PRESETS[0].size());
+}
+
+// 規定値と同じサイズからは、その規定値が見つかる。
+#[test]
+fn preset_is_found_from_its_size() {
+    for preset in &SHEET_SIZE_PRESETS {
+        assert_eq!(SheetSizePreset::matching(preset.size()), Some(preset));
+    }
+}
+
+// どの規定値とも違うサイズからは、規定値は見つからない。横だけ、または縦だけが同じでも、見つからない。
+#[test]
+fn no_preset_is_found_from_a_size_that_differs_from_every_preset() {
+    for (width, height) in [("640", "480"), ("1192", "1600"), ("1000", "1684")] {
+        let size = SheetSize::parse(width, height).unwrap();
+
+        assert_eq!(SheetSizePreset::matching(size), None, "{width}x{height}");
+    }
 }
