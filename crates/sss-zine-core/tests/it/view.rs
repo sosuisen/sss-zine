@@ -3,7 +3,9 @@ use tempfile::TempDir;
 
 fn model_with_sheet_of(dir: &TempDir, width: u32, height: u32) -> Model {
     let mut model = Model::new(dir.path());
-    model.handle(Event::CreateSheet(SheetSize::new(width, height).unwrap()));
+    model.handle(Event::SheetSizeChosen(
+        SheetSize::new(width, height).unwrap(),
+    ));
     model
 }
 

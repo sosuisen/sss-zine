@@ -26,7 +26,7 @@ fn clicked_image_is_selected() {
     let (mut model, ids) = model_with_images(&dir, 2);
     assert_eq!(model.selection(), Selection::ImageSelected(ids[1]));
 
-    model.handle(Event::ClickObject(ids[0]));
+    model.handle(Event::ObjectClicked(ids[0]));
 
     assert_eq!(model.selection(), Selection::ImageSelected(ids[0]));
 }
@@ -38,7 +38,7 @@ fn clicking_the_selected_image_changes_nothing() {
     let (mut model, ids) = model_with_images(&dir, 2);
     let before = model.sheet().unwrap().images().to_vec();
 
-    model.handle(Event::ClickObject(ids[1]));
+    model.handle(Event::ObjectClicked(ids[1]));
 
     assert_eq!(model.selection(), Selection::ImageSelected(ids[1]));
     assert_eq!(model.sheet().unwrap().images(), before);
@@ -50,7 +50,7 @@ fn clicking_an_image_keeps_the_stacking_order() {
     let dir = TempDir::new().unwrap();
     let (mut model, ids) = model_with_images(&dir, 3);
 
-    model.handle(Event::ClickObject(ids[0]));
+    model.handle(Event::ObjectClicked(ids[0]));
 
     let after: Vec<ObjectId> = model
         .sheet()
@@ -65,25 +65,25 @@ fn clicking_an_image_keeps_the_stacking_order() {
 // 台紙の上にないオブジェクトをクリックするイベントが届くと、panicする。画像が2枚ある別の台紙の、2枚目のIDを、画像が1枚の台紙に渡して確かめる。
 #[test]
 #[should_panic]
-fn click_object_event_panics_for_an_object_that_is_not_on_the_sheet() {
+fn object_clicked_event_panics_for_an_object_that_is_not_on_the_sheet() {
     let dir = TempDir::new().unwrap();
     let other_dir = TempDir::new().unwrap();
     let (_, other_ids) = model_with_images(&other_dir, 2);
     let (mut model, _) = model_with_images(&dir, 1);
 
-    model.handle(Event::ClickObject(other_ids[1]));
+    model.handle(Event::ObjectClicked(other_ids[1]));
 }
 
 // 台紙が作られる前にオブジェクトをクリックするイベントが届くと、panicする。
 #[test]
 #[should_panic]
-fn click_object_event_panics_before_the_sheet_is_made() {
+fn object_clicked_event_panics_before_the_sheet_is_made() {
     let dir = TempDir::new().unwrap();
     let other_dir = TempDir::new().unwrap();
     let (_, other_ids) = model_with_images(&other_dir, 1);
     let mut model = Model::new(dir.path());
 
-    model.handle(Event::ClickObject(other_ids[0]));
+    model.handle(Event::ObjectClicked(other_ids[0]));
 }
 
 // 選択されている画像を、モデルから読める。2枚を落とした後は2枚目で、1枚目をクリックした後は1枚目である。
@@ -93,7 +93,7 @@ fn selected_image_is_the_image_that_the_selection_names() {
     let (mut model, ids) = model_with_images(&dir, 2);
     assert_eq!(model.selected_image().map(|image| image.id()), Some(ids[1]));
 
-    model.handle(Event::ClickObject(ids[0]));
+    model.handle(Event::ObjectClicked(ids[0]));
 
     assert_eq!(model.selected_image().map(|image| image.id()), Some(ids[0]));
 }

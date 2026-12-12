@@ -9,7 +9,7 @@ use tempfile::TempDir;
 
 pub(super) fn model_with_sheet(settings_dir: &Path) -> Model {
     let mut model = Model::new(settings_dir);
-    model.handle(Event::CreateSheet(SheetSize::new(1000, 800).unwrap()));
+    model.handle(Event::SheetSizeChosen(SheetSize::new(1000, 800).unwrap()));
     model
 }
 
@@ -26,7 +26,7 @@ pub(super) fn png(dir: &Path, name: &str, width: u32, height: u32) -> PathBuf {
 }
 
 pub(super) fn drop_at(model: &mut Model, path: &Path, x: f32, y: f32) {
-    model.handle(Event::DropFiles {
+    model.handle(Event::FilesDropped {
         paths: vec![path.to_path_buf()],
         at: Some((x, y)),
     });
@@ -213,7 +213,7 @@ fn image_dropped_at_an_unknown_point_is_placed_at_the_center() {
     let mut model = model_with_sheet(dir.path());
     let file = png(dir.path(), "sample.png", 200, 100);
 
-    model.handle(Event::DropFiles {
+    model.handle(Event::FilesDropped {
         paths: vec![file],
         at: None,
     });
@@ -279,7 +279,7 @@ fn dropping_several_files_at_once_does_nothing() {
     drop_at(&mut model, &first, 500., 400.);
     let selection = model.selection();
 
-    model.handle(Event::DropFiles {
+    model.handle(Event::FilesDropped {
         paths: vec![first, second],
         at: Some((500., 400.)),
     });
@@ -325,7 +325,7 @@ fn format_is_decided_by_the_content_of_the_file() {
 // 台紙が作られる前にファイルを落とすイベントが届くと、panicする。
 #[test]
 #[should_panic]
-fn drop_files_event_panics_before_the_sheet_is_made() {
+fn files_dropped_event_panics_before_the_sheet_is_made() {
     let dir = TempDir::new().unwrap();
     let file = png(dir.path(), "sample.png", 20, 10);
     let mut model = Model::new(dir.path());

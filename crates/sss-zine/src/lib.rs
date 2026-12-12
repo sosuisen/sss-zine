@@ -47,7 +47,7 @@ impl Component for SheetSizeDialog {
         let on_create = move |_| {
             let size = SheetSize::parse(&width.read(), &height.read())
                 .expect("contract: the create button is disabled while the fields are wrong");
-            model.write().handle(ModelEvent::CreateSheet(size));
+            model.write().handle(ModelEvent::SheetSizeChosen(size));
         };
 
         let mut dialog = rect()
@@ -200,7 +200,7 @@ impl Component for SheetView {
                     .write()
                     .selected_mut()
                     .expect("contract: a drag goes on only while an object is selected")
-                    .handle(SelectedEvent::Move {
+                    .handle(SelectedEvent::Dragged {
                         x: point.0 - offset.0,
                         y: point.1 - offset.1,
                     });
@@ -217,7 +217,7 @@ impl Component for SheetView {
                 );
                 model.peek().sheet_point(cursor, origin)
             });
-            model.write().handle(ModelEvent::DropFiles {
+            model.write().handle(ModelEvent::FilesDropped {
                 paths: event.file_paths.clone(),
                 at,
             });
@@ -357,7 +357,7 @@ fn object_item(
         .a11y_alt(name.clone())
         .a11y_builder(move |node| node.set_selected(is_selected))
         .background(background)
-        .on_press(move |_| model.write().handle(ModelEvent::ClickObject(id)))
+        .on_press(move |_| model.write().handle(ModelEvent::ObjectClicked(id)))
         .width(Size::fill())
         .padding(8.)
         .spacing(4.)

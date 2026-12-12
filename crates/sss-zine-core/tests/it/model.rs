@@ -19,11 +19,11 @@ fn model_starts_without_a_sheet() {
 
 // 台紙を作るイベントで、指定のサイズの台紙が作られる。
 #[test]
-fn create_sheet_event_makes_a_sheet_of_the_given_size() {
+fn sheet_size_chosen_event_makes_a_sheet_of_the_given_size() {
     let dir = TempDir::new().unwrap();
     let mut model = Model::new(dir.path());
 
-    model.handle(Event::CreateSheet(size(800, 600)));
+    model.handle(Event::SheetSizeChosen(size(800, 600)));
 
     assert_eq!(model.sheet().unwrap().size(), size(800, 600));
 }
@@ -31,12 +31,12 @@ fn create_sheet_event_makes_a_sheet_of_the_given_size() {
 // 台紙があるときに台紙を作るイベントが届くと、panicする。台紙を作れるのは、起動のときの1回だけである。
 #[test]
 #[should_panic]
-fn create_sheet_event_panics_when_a_sheet_exists() {
+fn sheet_size_chosen_event_panics_when_a_sheet_exists() {
     let dir = TempDir::new().unwrap();
     let mut model = Model::new(dir.path());
-    model.handle(Event::CreateSheet(size(800, 600)));
+    model.handle(Event::SheetSizeChosen(size(800, 600)));
 
-    model.handle(Event::CreateSheet(size(800, 600)));
+    model.handle(Event::SheetSizeChosen(size(800, 600)));
 }
 
 // 初めての起動では、前回のサイズは、最初の規定値であるA4(144dpi)の1192px×1684pxである。
@@ -54,7 +54,7 @@ fn last_sheet_size_is_the_default_on_the_first_launch() {
 fn created_sheet_size_is_read_on_the_next_launch() {
     let dir = TempDir::new().unwrap();
     let mut first = Model::new(dir.path());
-    first.handle(Event::CreateSheet(size(640, 480)));
+    first.handle(Event::SheetSizeChosen(size(640, 480)));
 
     let second = Model::new(dir.path());
 
@@ -67,7 +67,7 @@ fn settings_folder_is_made_when_it_does_not_exist() {
     let dir = TempDir::new().unwrap();
     let settings_dir = dir.path().join("deep").join(".sss-zine");
     let mut first = Model::new(&settings_dir);
-    first.handle(Event::CreateSheet(size(640, 480)));
+    first.handle(Event::SheetSizeChosen(size(640, 480)));
 
     let second = Model::new(&settings_dir);
 
@@ -101,7 +101,7 @@ fn sheet_is_made_even_when_the_settings_cannot_be_saved() {
     fs::write(&blocked, "").unwrap();
     let mut model = Model::new(&blocked);
 
-    model.handle(Event::CreateSheet(size(800, 600)));
+    model.handle(Event::SheetSizeChosen(size(800, 600)));
 
     assert_eq!(model.sheet().unwrap().size(), size(800, 600));
 }
