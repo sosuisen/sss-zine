@@ -25,6 +25,8 @@ The build puts it into the exe file.
 The window reads its icon from the exe file.
 To change the icon, replace `images/icon.ico` and build again.
 `images/icon.png` is the picture that the icon was made from.
+`images/icon.clip` is the source file of the picture.
+`images/icon.icns` is the icon for macOS. The app does not use it yet.
 
 ## Story map image
 
