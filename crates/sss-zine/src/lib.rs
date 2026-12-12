@@ -7,7 +7,7 @@ use std::{cell::RefCell, collections::HashMap, path::PathBuf, rc::Rc, sync::Arc}
 
 use freya::{elements::image::ImageHandle, engine::prelude::AlphaType, prelude::*};
 use sss_zine_core::{
-    Event as ModelEvent, ImageObject, Model, ObjectId, SHEET_SIZE_PRESETS, Selection, SheetSize,
+    Event as ModelEvent, ImageObject, Model, ObjectId, SHEET_SIZE_PRESETS, SheetSize,
     SheetSizePreset, sheet_point,
 };
 
@@ -163,10 +163,8 @@ impl Component for SheetView {
             .sheet()
             .expect("contract: the sheet screen is shown after the sheet is made");
         let size = sheet.size();
-        let selected = match model_ref.selection() {
-            Selection::ImageSelected(id) => Some(id),
-            Selection::NoSelection => None,
-        };
+        let selected_image = model_ref.selected_image();
+        let selected = selected_image.map(ImageObject::id);
 
         let measured = *area.read();
         let scale = measured.map(|area| fit_scale(size, area));
@@ -220,15 +218,9 @@ impl Component for SheetView {
                 .children(sheet.images().iter().enumerate().map(|(index, image)| {
                     image_view(image, handles.of(image), scale, object_layer(index))
                 }))
-                .maybe_child(
-                    sheet
-                        .images()
-                        .iter()
-                        .find(|image| selected == Some(image.id()))
-                        .map(|image| {
-                            selection_frame(image, scale, object_layer(sheet.images().len()))
-                        }),
-                );
+                .maybe_child(selected_image.map(|image| {
+                    selection_frame(image, scale, object_layer(sheet.images().len()))
+                }));
             if *is_file_over.read() {
                 sheet_rect = sheet_rect.border(
                     Border::new()
