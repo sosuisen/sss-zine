@@ -1,11 +1,11 @@
 use std::{
     io::{Cursor, Read, Write},
-    num::NonZeroU32,
     path::PathBuf,
 };
 
 use image::{ExtendedColorType, ImageEncoder, codecs::png::PngEncoder};
 use serde::{Deserialize, Serialize};
+use serde_json::Number;
 use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 use crate::{
@@ -27,7 +27,7 @@ struct Manifest {
 
 #[derive(Deserialize)]
 struct VersionEntry {
-    version: NonZeroU32,
+    version: Number,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -173,9 +173,7 @@ pub fn read_zine(bytes: &[u8]) -> Result<Sheet, ReadZineError> {
     let manifest = entry_of(&mut zip, MANIFEST_NAME)?;
     let VersionEntry { version } =
         serde_json::from_slice(&manifest).map_err(|_| ReadZineError::Invalid)?;
-    if version.get() > VERSION {
-        return Err(ReadZineError::NewerVersion);
-    }
+    check_version(&version)?;
     let manifest: Manifest =
         serde_json::from_slice(&manifest).map_err(|_| ReadZineError::Invalid)?;
     let size = SheetSize::new(manifest.sheet.width, manifest.sheet.height)
@@ -187,6 +185,29 @@ pub fn read_zine(bytes: &[u8]) -> Result<Sheet, ReadZineError> {
         .map(|(entry, id)| object_of(&mut zip, entry, ObjectId(id)))
         .collect::<Result<_, _>>()?;
     Ok(Sheet::new(size, objects))
+}
+
+fn check_version(version: &Number) -> Result<(), ReadZineError> {
+    let is_newer = match version.as_u64() {
+        Some(0) => return Err(ReadZineError::Invalid),
+        Some(version) => version > u64::from(VERSION),
+        None if is_integer_above_u64(version) => true,
+        None => return Err(ReadZineError::Invalid),
+    };
+    if is_newer {
+        return Err(ReadZineError::NewerVersion);
+    }
+    Ok(())
+}
+
+fn is_integer_above_u64(number: &Number) -> bool {
+    number
+        .as_f64()
+        .is_some_and(|number| number >= u64::MAX as f64)
+}
+
+fn file_name_of(name: &str) -> &str {
+    name.rsplit(['/', '\\']).next().unwrap_or(name)
 }
 
 fn entry_of(zip: &mut ZipArchive<Cursor<&[u8]>>, name: &str) -> Result<Vec<u8>, ReadZineError> {
@@ -219,7 +240,7 @@ fn object_of(
             let DecodedImage { pixels, .. } = image;
             Ok(Object::Image(ImageObject {
                 id,
-                path: PathBuf::from(name),
+                path: PathBuf::from(file_name_of(&name)),
                 width,
                 height,
                 x,
