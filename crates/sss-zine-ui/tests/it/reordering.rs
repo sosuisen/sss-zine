@@ -243,17 +243,23 @@ fn press_that_moves_3px_is_a_click_that_selects_the_item() {
     assert_eq!(selected_flags(&runner), [false, true, false]);
 }
 
-// ボタンを押してから4px動かすと、ドラッグが始まる。同じ項目の上で離しても、その項目は選択されない。
+// ボタンを押してから4px動かすと、ドラッグが始まる。同じ項目の上で離しても、その項目は選択されない。横に4px動かしたときも、縦に4px動かしたときも、同じである。
 #[test]
 fn press_that_moves_4px_is_a_drag_that_does_not_select_the_item() {
     let dir = TempDir::new().unwrap();
     let (mut runner, _) = show_three_images(&dir);
-    let from = item_center(&runner, 1);
-    let to = (from.0, from.1 - 4.);
+    let middle = item_center(&runner, 1);
+    let bottom = item_center(&runner, 2);
 
-    press(&mut runner, from);
-    move_to(&mut runner, to);
-    release(&mut runner, to);
+    press(&mut runner, middle);
+    move_to(&mut runner, (middle.0 + 4., middle.1));
+    release(&mut runner, (middle.0 + 4., middle.1));
+
+    assert_eq!(selected_flags(&runner), [true, false, false]);
+
+    press(&mut runner, bottom);
+    move_to(&mut runner, (bottom.0, bottom.1 - 4.));
+    release(&mut runner, (bottom.0, bottom.1 - 4.));
 
     assert_eq!(selected_flags(&runner), [true, false, false]);
 }
