@@ -408,6 +408,25 @@ fn image_dropped_later_is_painted_over_the_earlier_images() {
     }
 }
 
+// 半透明の画像は、台紙の色と混ざって描かれる。色が(200, 100, 0)で不透明度が128の画像を、白い台紙に落とす。重なった所の色は、画像の色と白のほぼ中間の(227, 177, 127)である。
+#[test]
+fn translucent_image_is_blended_with_the_sheet() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    let file = dir.path().join("sample.png");
+    image::RgbaImage::from_pixel(100, 100, image::Rgba([200, 100, 0, 128]))
+        .save(&file)
+        .unwrap();
+    let point = sheet_area(&runner).center();
+
+    drop_files(&mut runner, &[file], point);
+
+    let [red, green, blue] = painted_color(&mut runner, point);
+    assert_near(f32::from(red), 227.);
+    assert_near(f32::from(green), 177.);
+    assert_near(f32::from(blue), 127.);
+}
+
 // 2枚目の画像を落とすと、画像は2つ表示される。
 #[test]
 fn two_dropped_images_are_both_shown() {
