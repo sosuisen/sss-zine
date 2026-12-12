@@ -9,7 +9,9 @@ pub struct SheetSize {
     height: u32,
 }
 
-/// The text is not a sheet size.
+/// The width or the height is not a side of a sheet.
+///
+/// A side is a whole number from 1 to [`SheetSize::MAX_SIDE`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SheetSizeError;
 
@@ -21,6 +23,10 @@ impl SheetSize {
     pub const MAX_SIDE: u32 = 16384;
 
     /// Makes a sheet size from the width and the height in pixels.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SheetSizeError`] when a side is 0 or larger than [`SheetSize::MAX_SIDE`].
     pub fn new(width: u32, height: u32) -> Result<Self, SheetSizeError> {
         Ok(Self {
             width: check_side(width)?,
@@ -31,6 +37,11 @@ impl SheetSize {
     /// Makes a sheet size from the text of the width and the height in pixels.
     ///
     /// Full-width digits are read as half-width digits.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SheetSizeError`] when a text is empty or has a character that is not a
+    /// digit. Returns it also when a side is 0 or larger than [`SheetSize::MAX_SIDE`].
     pub fn parse(width: &str, height: &str) -> Result<Self, SheetSizeError> {
         Ok(Self {
             width: parse_side(width)?,
