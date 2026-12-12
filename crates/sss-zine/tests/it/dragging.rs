@@ -1,3 +1,4 @@
+use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
@@ -154,4 +155,90 @@ fn selected_image_under_another_image_moves_when_dragged() {
     let after = image_areas(&runner);
     assert_moved(after[0], before[0], (40., 25.));
     assert_moved(after[1], before[1], (0., 0.));
+}
+
+fn send_right_button(runner: &mut TestingRunner, name: MouseEventName, at: (f32, f32)) {
+    runner.send_event(PlatformEvent::Mouse {
+        name,
+        cursor: point(at).into(),
+        button: Some(MouseButton::Right),
+    });
+    runner.sync_and_update();
+}
+
+// 画像がなく、何も選択されていない台紙の上でドラッグしても、何も起きない。
+#[test]
+fn dragging_on_a_sheet_without_images_does_nothing() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    let center = sheet_area(&runner).center();
+
+    drag(&mut runner, center, (center.0 + 50., center.1 + 50.));
+
+    assert!(image_areas(&runner).is_empty());
+}
+
+// 右のボタンを押してカーソルを動かしても、選択されている画像は動かない。
+#[test]
+fn right_button_does_not_start_a_drag() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    let file = png(dir.path(), "sample.png", 100, 60);
+    let center = sheet_area(&runner).center();
+    drop_files(&mut runner, &[file], center);
+    let before = image_areas(&runner)[0];
+
+    send_right_button(&mut runner, MouseEventName::MouseDown, center);
+    runner.move_cursor(point((center.0 + 50., center.1 + 30.)));
+    runner.sync_and_update();
+
+    assert_moved(image_areas(&runner)[0], before, (0., 0.));
+}
+
+// ドラッグの途中で右のボタンを押して離しても、ドラッグは続く。
+#[test]
+fn releasing_the_right_button_does_not_end_the_drag() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    let file = png(dir.path(), "sample.png", 100, 60);
+    let center = sheet_area(&runner).center();
+    drop_files(&mut runner, &[file], center);
+    let before = image_areas(&runner)[0];
+
+    runner.press_cursor(point(center));
+    runner.move_cursor(point((center.0 + 20., center.1)));
+    runner.sync_and_update();
+    send_right_button(
+        &mut runner,
+        MouseEventName::MouseUp,
+        (center.0 + 20., center.1),
+    );
+    runner.move_cursor(point((center.0 + 50., center.1 + 30.)));
+    runner.sync_and_update();
+
+    assert_moved(image_areas(&runner)[0], before, (50., 30.));
+}
+
+// オブジェクトパネルのスクロールバーの上でボタンを離しても、ドラッグは終わる。その後にカーソルを動かしても、画像は動かない。8枚を落として、パネルにスクロールバーを出す。
+#[test]
+fn drag_ends_when_the_button_is_released_over_the_scrollbar_of_the_panel() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    let file = png(dir.path(), "sample.png", 100, 60);
+    let center = sheet_area(&runner).center();
+    for _ in 0..8 {
+        drop_files(&mut runner, std::slice::from_ref(&file), center);
+    }
+    let scrollbar = (1024. - 4., 30.);
+
+    runner.press_cursor(point(center));
+    runner.move_cursor(point(scrollbar));
+    runner.sync_and_update();
+    runner.release_cursor(point(scrollbar));
+    runner.sync_and_update();
+    let released = image_areas(&runner)[7];
+    runner.move_cursor(point(center));
+    runner.sync_and_update();
+
+    assert_moved(image_areas(&runner)[7], released, (0., 0.));
 }
