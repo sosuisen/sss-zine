@@ -39,7 +39,7 @@ fn pressing_the_add_text_button_adds_a_text_object_to_the_sheet() {
     assert!(objects[0].as_image().is_none());
 }
 
-// 足されたテキストは、幅が400pxで、台紙の中央に置かれる。1行目の中心が、台紙の中心に来る。
+// 足されたテキストは、幅が400pxで、横は台紙の中央に置かれる。上端は、台紙の中心からフォントサイズの半分だけ上に来る。
 #[test]
 fn added_text_is_400_wide_at_the_center_of_the_sheet() {
     let dir = TempDir::new().unwrap();
@@ -117,13 +117,52 @@ fn measured_height_changes_nothing_while_the_scale_is_unknown() {
     let dir = TempDir::new().unwrap();
     let mut model = model_with_sheet(dir.path());
     let text = add_text(&mut model);
+    let before = model.sheet().unwrap().objects().to_vec();
 
     model.handle(Event::TextMeasured {
         id: text,
         height: 40.,
     });
 
-    assert_eq!(texts_of(&model)[0].height(), 0);
+    assert_eq!(model.sheet().unwrap().objects(), before);
+    assert_eq!(model.selection(), Selection::TextSelected(text));
+}
+
+// 表示倍率が0のときに、文字を組んだ高さが届いても、何も変わらない。
+#[test]
+fn measured_height_changes_nothing_while_the_scale_is_zero() {
+    let dir = TempDir::new().unwrap();
+    let mut model = model_with_sheet(dir.path());
+    resize_view(&mut model, 32., 832.);
+    assert_eq!(model.scale(), Some(0.));
+    let text = add_text(&mut model);
+    let before = model.sheet().unwrap().objects().to_vec();
+
+    model.handle(Event::TextMeasured {
+        id: text,
+        height: 40.,
+    });
+
+    assert_eq!(model.sheet().unwrap().objects(), before);
+    assert_eq!(model.selection(), Selection::TextSelected(text));
+}
+
+// 台紙の上にないオブジェクトのIDで、文字を組んだ高さが届くと、panicする。
+#[test]
+#[should_panic(expected = "contract: TextMeasured must name a text")]
+fn text_measured_event_panics_for_an_object_that_is_not_on_the_sheet() {
+    let dir = TempDir::new().unwrap();
+    let mut other = model_with_sheet(dir.path());
+    add_text(&mut other);
+    let missing = add_text(&mut other);
+    let mut model = model_with_sheet(dir.path());
+    resize_view(&mut model, 1032., 832.);
+    add_text(&mut model);
+
+    model.handle(Event::TextMeasured {
+        id: missing,
+        height: 40.,
+    });
 }
 
 // 文字を組んだ高さが伝わっても、選択も、ほかのオブジェクトも変わらない。
@@ -136,13 +175,18 @@ fn measured_height_changes_only_the_height_of_that_text() {
     let second = add_text(&mut model);
 
     model.handle(Event::TextMeasured {
-        id: first,
+        id: second,
         height: 40.,
+    });
+    model.handle(Event::ObjectClicked(first));
+    model.handle(Event::TextMeasured {
+        id: second,
+        height: 50.,
     });
 
     let texts = texts_of(&model);
-    assert_eq!((texts[0].height(), texts[1].height()), (40, 0));
-    assert_eq!(model.selection(), Selection::TextSelected(second));
+    assert_eq!((texts[0].height(), texts[1].height()), (0, 50));
+    assert_eq!(model.selection(), Selection::TextSelected(first));
 }
 
 // 画像のIDで、文字を組んだ高さが届くと、panicする。
