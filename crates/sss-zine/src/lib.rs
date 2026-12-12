@@ -243,7 +243,13 @@ impl Component for SheetView {
                 })
                 .children(sheet.images().iter().map(|image| image_view(image, scale)));
             if *is_file_over.read() {
-                sheet_rect = sheet_rect.border(Border::new().fill((0, 120, 255)).width(4.));
+                // Outside the sheet: an image that covers the sheet must not hide the border.
+                sheet_rect = sheet_rect.border(
+                    Border::new()
+                        .fill((0, 120, 255))
+                        .width(4.)
+                        .alignment(BorderAlignment::Outer),
+                );
             }
             sheet_area = sheet_area.child(sheet_rect);
         }
