@@ -7,7 +7,7 @@ use image::{ImageFormat, RgbImage, RgbaImage};
 use sss_zine_core::{Event, Model, Selection, SheetSize, sheet_point};
 use tempfile::TempDir;
 
-fn model_with_sheet(settings_dir: &Path) -> Model {
+pub(super) fn model_with_sheet(settings_dir: &Path) -> Model {
     let mut model = Model::new(settings_dir);
     model.handle(Event::CreateSheet(SheetSize::new(1000, 800).unwrap()));
     model
@@ -21,11 +21,11 @@ fn image_file(dir: &Path, name: &str, format: ImageFormat, width: u32, height: u
     path
 }
 
-fn png(dir: &Path, name: &str, width: u32, height: u32) -> PathBuf {
+pub(super) fn png(dir: &Path, name: &str, width: u32, height: u32) -> PathBuf {
     image_file(dir, name, ImageFormat::Png, width, height)
 }
 
-fn drop_at(model: &mut Model, path: &Path, x: f32, y: f32) {
+pub(super) fn drop_at(model: &mut Model, path: &Path, x: f32, y: f32) {
     model.handle(Event::DropFiles {
         paths: vec![path.to_path_buf()],
         at: Some((x, y)),
