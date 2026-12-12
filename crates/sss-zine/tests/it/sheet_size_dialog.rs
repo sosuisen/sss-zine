@@ -4,6 +4,8 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
+use super::sheet_view::start;
+
 const DIALOG_TITLE: &str = "台紙サイズ";
 const CREATE: &str = "作成";
 const A4: &str = "A4(144dpi) - 1192x1684";
@@ -13,13 +15,7 @@ const NO_PRESET: &str = "ユーザー指定値";
 const INVALID: &str = "横と縦は、1pxから16384pxまでの整数で入力してください。";
 
 fn launch(settings_dir: &Path) -> TestingRunner {
-    let settings_dir = settings_dir.to_path_buf();
-    let (mut runner, _) = TestingRunner::new(
-        move || sss_zine::root(settings_dir.clone()),
-        (1024., 768.).into(),
-        |_| (),
-        1.,
-    );
+    let mut runner = start(settings_dir, (1024., 768.), 1.);
     runner.sync_and_update();
     runner
 }

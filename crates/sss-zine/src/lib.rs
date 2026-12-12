@@ -7,7 +7,6 @@
 use std::{
     cell::RefCell,
     collections::{HashMap, VecDeque},
-    path::PathBuf,
     rc::Rc,
     sync::Arc,
 };
@@ -26,10 +25,11 @@ const DIALOG_WIDTH: f32 = 360.;
 /// Returns the root of the screen.
 ///
 /// Shows the sheet size dialog until the sheet is made, and the sheet after that.
-/// `settings_dir` is the folder that keeps the size of the last sheet.
-pub fn root(settings_dir: PathBuf) -> impl IntoElement {
-    let infra = use_state(move || Infra::new(settings_dir));
-    let model = use_state(move || Model::new(infra.peek().read_settings().as_deref()));
+/// `model` is the state that the screen starts from.
+/// `infra` runs the effects of the model that read and write files.
+pub fn root(model: Model, infra: Infra) -> impl IntoElement {
+    let infra = use_state(move || infra);
+    let model = use_state(move || model);
 
     let has_sheet = model.read().sheet().is_some();
     if has_sheet {
