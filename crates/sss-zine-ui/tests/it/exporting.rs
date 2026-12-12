@@ -1,13 +1,26 @@
+use std::path::Path;
+
 use freya_testing::prelude::*;
+use image::{Rgba, RgbaImage};
 use tempfile::TempDir;
 
 use super::saving::{FakeDialog, file_names, press_save, says_that_the_save_failed, show};
-use super::sheet_view::{Area, label_area, sheet_area, start_with_dialogs};
-use super::text::click;
+use super::selection::frame_areas;
+use super::sheet_view::{
+    Area, drop_files, label_area, plain_png, sheet_area, show_sheet_with_dialogs,
+    start_with_dialogs,
+};
+use super::text::{click, press_add_text};
+use super::typing::{compose, type_characters};
 
 const EXPORT: &str = "書き出す";
 const OPEN: &str = "開く";
 const EXPORT_FAILED: &str = "書き出せませんでした。";
+const WINDOW: (f32, f32) = (1024., 768.);
+const OUTSIDE_THE_SHEET: (f32, f32) = (500., 5.);
+const WHITE: Rgba<u8> = Rgba([255, 255, 255, 255]);
+const RED: Rgba<u8> = Rgba([255, 0, 0, 255]);
+const GREEN: Rgba<u8> = Rgba([0, 255, 0, 255]);
 
 fn area(runner: &TestingRunner, text: &str) -> Area {
     label_area(runner, |label| label == text).unwrap_or_else(|| panic!("missing label: {text}"))
@@ -22,6 +35,42 @@ fn press_export(runner: &mut TestingRunner) {
 
 fn says_that_the_export_failed(runner: &TestingRunner) -> bool {
     label_area(runner, |text| text == EXPORT_FAILED).is_some()
+}
+
+fn show_exporting(dir: &TempDir, sheet: (u32, u32), display_scale: f64) -> TestingRunner {
+    let dialog = FakeDialog::exporting(dir.path().join("sample.png"));
+    show_sheet_with_dialogs(dir.path(), WINDOW, sheet, display_scale, dialog.dialogs())
+}
+
+fn drop_at_the_center(
+    runner: &mut TestingRunner,
+    dir: &Path,
+    name: &str,
+    size: u32,
+    color: Rgba<u8>,
+) {
+    let [red, green, blue, _] = color.0;
+    let file = plain_png(dir, name, size, [red, green, blue]);
+    drop_files(runner, &[file], OUTSIDE_THE_SHEET);
+}
+
+fn export(runner: &mut TestingRunner, dir: &TempDir) -> RgbaImage {
+    press_export(runner);
+    image::open(dir.path().join("sample.png"))
+        .expect("missing the exported PNG file")
+        .to_rgba8()
+}
+
+fn is_dark(pixel: &Rgba<u8>) -> bool {
+    pixel.0[..3].iter().all(|channel| *channel < 128)
+}
+
+fn dark_pixels(picture: &RgbaImage) -> Vec<(u32, u32)> {
+    picture
+        .enumerate_pixels()
+        .filter(|(_, _, pixel)| is_dark(pixel))
+        .map(|(x, y, _)| (x, y))
+        .collect()
 }
 
 // ツールバーの「開く」のボタンの右に、「書き出す」のボタンがある。台紙のサイズの表示は、その右にある。ボタンは、台紙より上にある。
@@ -95,4 +144,213 @@ fn save_failure_message_goes_away_when_export_is_pressed() {
     press_export(&mut runner);
 
     assert!(!says_that_the_save_failed(&runner));
+}
+
+// 書き出す場所を選ぶと、その場所にPNGのファイルが書かれる。PNGの大きさは、台紙のピクセル数と同じである。画像のある所は画像の色で、オブジェクトのない所は台紙の白である。画像の端は、台紙のピクセルの位置とちょうど合う。画面には、何も表示されず、フォルダーに、ほかのファイルは残らない。
+#[test]
+fn chosen_place_gets_a_png_of_the_size_of_the_sheet() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_exporting(&dir, (600, 400), 1.);
+    drop_at_the_center(&mut runner, dir.path(), "red.png", 100, RED);
+
+    let picture = export(&mut runner, &dir);
+
+    assert_eq!(picture.dimensions(), (600, 400));
+    assert_eq!(*picture.get_pixel(300, 200), RED);
+    assert_eq!(*picture.get_pixel(250, 150), RED);
+    assert_eq!(*picture.get_pixel(349, 249), RED);
+    assert_eq!(*picture.get_pixel(249, 200), WHITE);
+    assert_eq!(*picture.get_pixel(350, 200), WHITE);
+    assert_eq!(*picture.get_pixel(300, 149), WHITE);
+    assert_eq!(*picture.get_pixel(300, 250), WHITE);
+    assert_eq!(*picture.get_pixel(0, 0), WHITE);
+    assert_eq!(*picture.get_pixel(599, 399), WHITE);
+    assert!(!says_that_the_export_failed(&runner));
+    assert_eq!(file_names(&dir), ["red.png", "sample.png", "settings.json"]);
+}
+
+// 台紙が縮めて表示されていても、PNGの大きさは、台紙のピクセル数と同じである。画像も、縮まずに、元の大きさで描かれる。
+#[test]
+fn png_of_a_sheet_shown_shrunk_has_the_size_of_the_sheet() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_exporting(&dir, (1192, 1684), 1.);
+    assert!(sheet_area(&runner).width < 1192.);
+    drop_at_the_center(&mut runner, dir.path(), "red.png", 100, RED);
+
+    let picture = export(&mut runner, &dir);
+
+    assert_eq!(picture.dimensions(), (1192, 1684));
+    assert_eq!(*picture.get_pixel(546, 792), RED);
+    assert_eq!(*picture.get_pixel(645, 891), RED);
+    assert_eq!(*picture.get_pixel(545, 792), WHITE);
+    assert_eq!(*picture.get_pixel(646, 891), WHITE);
+    assert_eq!(*picture.get_pixel(546, 791), WHITE);
+    assert_eq!(*picture.get_pixel(645, 892), WHITE);
+}
+
+// 画面の表示のスケールが2倍でも、PNGの大きさは、台紙のピクセル数と同じである。画像も、元の大きさで描かれる。
+#[test]
+fn png_does_not_depend_on_the_scale_of_the_display() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_exporting(&dir, (600, 400), 2.);
+    drop_at_the_center(&mut runner, dir.path(), "red.png", 100, RED);
+
+    let picture = export(&mut runner, &dir);
+
+    assert_eq!(picture.dimensions(), (600, 400));
+    assert_eq!(*picture.get_pixel(250, 150), RED);
+    assert_eq!(*picture.get_pixel(349, 249), RED);
+    assert_eq!(*picture.get_pixel(249, 150), WHITE);
+    assert_eq!(*picture.get_pixel(350, 249), WHITE);
+}
+
+// オブジェクトは、重ね順のとおりに描かれる。後からドロップした小さい画像は、前の画像の上に描かれ、その下の画像は隠れる。小さい画像の外では、前の画像が見える。
+#[test]
+fn objects_are_drawn_in_the_stacking_order() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_exporting(&dir, (600, 400), 1.);
+    drop_at_the_center(&mut runner, dir.path(), "red.png", 100, RED);
+    drop_at_the_center(&mut runner, dir.path(), "green.png", 40, GREEN);
+
+    let picture = export(&mut runner, &dir);
+
+    assert_eq!(*picture.get_pixel(300, 200), GREEN);
+    assert_eq!(*picture.get_pixel(280, 180), GREEN);
+    assert_eq!(*picture.get_pixel(279, 180), RED);
+    assert_eq!(*picture.get_pixel(320, 219), RED);
+    assert_eq!(*picture.get_pixel(249, 200), WHITE);
+}
+
+// 台紙の外にはみ出した部分は、切られる。台紙より大きい画像を置いても、PNGの大きさは、台紙のピクセル数と同じで、四隅まで画像の色である。
+#[test]
+fn part_of_an_object_outside_the_sheet_is_cut() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_exporting(&dir, (60, 40), 1.);
+    drop_at_the_center(&mut runner, dir.path(), "red.png", 100, RED);
+
+    let picture = export(&mut runner, &dir);
+
+    assert_eq!(picture.dimensions(), (60, 40));
+    for (x, y) in [(0, 0), (59, 0), (0, 39), (59, 39), (30, 20)] {
+        assert_eq!(*picture.get_pixel(x, y), RED, "({x}, {y})");
+    }
+}
+
+// 選択の枠は、PNGに描かれない。画面では、選択されている画像の周りに枠がある。PNGでは、画像のすぐ外は、台紙の白である。
+#[test]
+fn selection_frame_is_not_drawn() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_exporting(&dir, (600, 400), 1.);
+    drop_at_the_center(&mut runner, dir.path(), "red.png", 100, RED);
+    assert_eq!(frame_areas(&runner).len(), 1);
+
+    let picture = export(&mut runner, &dir);
+
+    for (x, y) in [
+        (249, 200),
+        (248, 200),
+        (350, 200),
+        (351, 200),
+        (300, 149),
+        (300, 251),
+    ] {
+        assert_eq!(*picture.get_pixel(x, y), WHITE, "({x}, {y})");
+    }
+}
+
+// テキストオブジェクトの文字は、PNGに描かれる。文字は、テキストオブジェクトの枠の中にあり、枠の外は、台紙の白である。
+#[test]
+fn characters_of_a_text_object_are_drawn() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_exporting(&dir, (600, 400), 1.);
+    press_add_text(&mut runner);
+    type_characters(&mut runner, "sample");
+
+    let picture = export(&mut runner, &dir);
+
+    let dark = dark_pixels(&picture);
+    assert!(!dark.is_empty());
+    for (x, y) in dark {
+        assert!(
+            (100..500).contains(&x) && (150..250).contains(&y),
+            "({x}, {y})"
+        );
+    }
+}
+
+// 長い文字は、PNGでも、テキストオブジェクトの幅で折り返される。文字は、枠の右の端を越えず、2行目より下にも描かれる。
+#[test]
+fn long_characters_wrap_at_the_width_of_the_text_object() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_exporting(&dir, (600, 400), 1.);
+    press_add_text(&mut runner);
+    type_characters(&mut runner, &"sample ".repeat(12));
+
+    let picture = export(&mut runner, &dir);
+
+    let dark = dark_pixels(&picture);
+    assert!(dark.iter().all(|(x, _)| (100..500).contains(x)));
+    assert!(dark.iter().any(|(_, y)| *y >= 200));
+}
+
+// カーソルと、変換中の文字は、PNGに描かれない。文字のないテキストオブジェクトを選択して、変換中の文字を入れても、PNGは、全体が台紙の白である。
+#[test]
+fn caret_and_composing_characters_are_not_drawn() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_exporting(&dir, (600, 400), 1.);
+    press_add_text(&mut runner);
+    compose(&mut runner, "あ");
+
+    let picture = export(&mut runner, &dir);
+
+    assert!(picture.pixels().all(|pixel| *pixel == WHITE));
+}
+
+// PNGのファイルを書けなかったときは、ツールバーに「書き出せませんでした。」と表示される。フォルダーのない場所を選んで確かめる。押す前は、表示されない。表示は、台紙のサイズの右で、台紙より上にある。
+#[test]
+fn failed_export_is_told_in_the_toolbar() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::exporting(dir.path().join("missing").join("sample.png"));
+    let mut runner = show(&dir, &dialog);
+    assert!(!says_that_the_export_failed(&runner));
+
+    press_export(&mut runner);
+
+    let message = area(&runner, EXPORT_FAILED);
+    let size = area(&runner, "600px × 400px");
+    let sheet = sheet_area(&runner);
+    assert!(message.left >= size.right(), "{message:?} {size:?}");
+    assert!(message.bottom() <= sheet.top, "{message:?} {sheet:?}");
+    assert!(!says_that_the_save_failed(&runner));
+}
+
+// 「書き出せませんでした。」の表示は、描き手の次の操作で消える。「テキストを追加」を押して確かめる。
+#[test]
+fn export_failure_message_goes_away_at_the_next_operation() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::exporting(dir.path().join("missing").join("sample.png"));
+    let mut runner = show(&dir, &dialog);
+    press_export(&mut runner);
+    assert!(says_that_the_export_failed(&runner));
+
+    press_add_text(&mut runner);
+
+    assert!(!says_that_the_export_failed(&runner));
+}
+
+// 失敗の後で、書ける場所を選んで書き出すと、「書き出せませんでした。」の表示は消え、ファイルが書かれる。
+#[test]
+fn export_after_a_failed_export_clears_the_message() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::exporting(dir.path().join("missing").join("sample.png"));
+    let mut runner = show(&dir, &dialog);
+    press_export(&mut runner);
+    assert!(says_that_the_export_failed(&runner));
+    let path = dir.path().join("sample.png");
+    dialog.export(Some(path.clone()));
+
+    press_export(&mut runner);
+
+    assert!(!says_that_the_export_failed(&runner));
+    assert!(path.exists());
 }
