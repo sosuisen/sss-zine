@@ -12,8 +12,8 @@
 | --- | --- | --- |
 | コア | 純粋な関数。イベントを受け取り、エフェクトを返す。 | `crates/sss-zine-core` |
 | シェル | コアの外の全部。外の世界に触れる。エフェクトを実行する。 | 下の2つ |
-| 　UI | シェルのうち、Freyaに依存する部分。描き手の操作をイベントにし、コアの状態を描く。 | `crates/sss-zine` |
-| 　インフラ | シェルのうち、Freyaに依存しない部分。ファイルを読み書きする。 | `crates/sss-zine-infra` |
+| UI | シェルのうち、Freyaに依存する部分。描き手の操作をイベントにし、コアの状態を描く。 | `crates/sss-zine` |
+| インフラ | シェルのうち、Freyaに依存しない部分。ファイルを読み書きする。 | `crates/sss-zine-infra` |
 
 クレートの分け方は[ADR 002](adr/adr-002-crates-and-workspaces.md)に、今の設計の全体は[アーキテクチャ](architecture.md)にある。
 
