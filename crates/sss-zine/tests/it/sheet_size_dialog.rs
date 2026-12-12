@@ -10,7 +10,7 @@ const WIDTH: &str = "横";
 const A4: &str = "A4(144dpi) - 1192x1684";
 const THREE_TO_FOUR: &str = "3:4 - 1200x1600";
 const SQUARE: &str = "1:1 - 1000x1000";
-const NO_PRESET: &str = "規定値";
+const NO_PRESET: &str = "ユーザー指定値";
 const INVALID: &str = "横と縦は、1pxから16384pxまでの整数で入力してください。";
 
 fn launch(settings_dir: &Path) -> TestingRunner {
