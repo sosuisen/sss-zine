@@ -18,8 +18,7 @@ sss-zine does only one thing: it makes one composition at a time.
 
 ## Status
 
-This project is in an early stage.
-For now, the app can only make a base sheet of a given size.
+In development.
 
 ## Planned features
 
