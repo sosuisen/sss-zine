@@ -70,9 +70,9 @@ fn sheet_fits_the_area_left_of_the_object_panel() {
     assert_near(sheet.width, 752.);
 }
 
-// 上の帯は、パネルの左にある。パネルの上には重ならない。
+// ツールバーは、パネルの左にある。パネルの上には重ならない。
 #[test]
-fn bar_is_left_of_the_object_panel() {
+fn toolbar_is_left_of_the_object_panel() {
     let dir = TempDir::new().unwrap();
 
     let runner = show_sheet(dir.path(), (300., 768.), (600, 400));

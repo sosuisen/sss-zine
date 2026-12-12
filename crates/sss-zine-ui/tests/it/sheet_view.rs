@@ -109,8 +109,8 @@ pub(super) fn sheet_area(runner: &TestingRunner) -> Area {
         .expect("missing the sheet")
 }
 
-fn bar_bottom(runner: &TestingRunner) -> f32 {
-    let text = label_area(runner, |text| text.contains("px × ")).expect("missing the bar");
+fn toolbar_bottom(runner: &TestingRunner) -> f32 {
+    let text = label_area(runner, |text| text.contains("px × ")).expect("missing the toolbar");
     text.bottom() + text.top
 }
 
@@ -196,7 +196,7 @@ pub(super) fn assert_near(actual: f32, expected: f32) {
     );
 }
 
-// ウィンドウより大きい台紙は、全体がウィンドウの中に、上の帯の下に表示される。
+// ウィンドウより大きい台紙は、全体がウィンドウの中に、ツールバーの下に表示される。
 #[test]
 fn sheet_larger_than_the_window_is_shown_whole() {
     let dir = TempDir::new().unwrap();
@@ -204,10 +204,10 @@ fn sheet_larger_than_the_window_is_shown_whole() {
     let runner = show_sheet(dir.path(), (1024., 768.), (1192, 1684));
 
     let sheet = sheet_area(&runner);
-    let bar = label_area(&runner, |text| text == "1192px × 1684px").unwrap();
+    let toolbar = label_area(&runner, |text| text == "1192px × 1684px").unwrap();
     assert!(sheet.left >= 0. && sheet.right() <= 1024., "{sheet:?}");
     assert!(
-        sheet.top >= bar.bottom() && sheet.bottom() <= 768.,
+        sheet.top >= toolbar.bottom() && sheet.bottom() <= 768.,
         "{sheet:?}"
     );
 }
@@ -223,7 +223,7 @@ fn shrunk_sheet_keeps_its_aspect_ratio() {
     assert_near(sheet.height, sheet.width * 1684. / 1192.);
 }
 
-// 上の帯に、今の倍率が表示される。台紙は、その倍率の大きさで表示される。
+// ツールバーに、今の倍率が表示される。台紙は、その倍率の大きさで表示される。
 #[test]
 fn scale_in_the_bar_is_the_scale_of_the_sheet() {
     let dir = TempDir::new().unwrap();
@@ -239,7 +239,7 @@ fn scale_in_the_bar_is_the_scale_of_the_sheet() {
     );
 }
 
-// 縦長の台紙は、帯の下の領域の高さいっぱいに表示される。台紙の上と下には、16pxの余白がある。
+// 縦長の台紙は、ツールバーの下の領域の高さいっぱいに表示される。台紙の上と下には、16pxの余白がある。
 #[test]
 fn tall_sheet_has_a_margin_of_16px_above_and_below() {
     let dir = TempDir::new().unwrap();
@@ -247,7 +247,7 @@ fn tall_sheet_has_a_margin_of_16px_above_and_below() {
     let runner = show_sheet(dir.path(), (1024., 768.), (1192, 1684));
 
     let sheet = sheet_area(&runner);
-    assert_near(sheet.top - bar_bottom(&runner), 16.);
+    assert_near(sheet.top - toolbar_bottom(&runner), 16.);
     assert_near(768. - sheet.bottom(), 16.);
 }
 
@@ -263,15 +263,15 @@ fn wide_sheet_has_a_margin_of_16px_on_the_left_and_right() {
     assert_near(784. - sheet.right(), 16.);
 }
 
-// 横長の台紙は、帯の下の領域の、上下の中央に置かれる。上と下の余白は等しい。
+// 横長の台紙は、ツールバーの下の領域の、上下の中央に置かれる。上と下の余白は等しい。
 #[test]
-fn wide_sheet_is_centred_vertically_under_the_bar() {
+fn wide_sheet_is_centred_vertically_under_the_toolbar() {
     let dir = TempDir::new().unwrap();
 
     let runner = show_sheet(dir.path(), (1024., 768.), (3000, 1000));
 
     let sheet = sheet_area(&runner);
-    assert_near(sheet.top - bar_bottom(&runner), 768. - sheet.bottom());
+    assert_near(sheet.top - toolbar_bottom(&runner), 768. - sheet.bottom());
 }
 
 // ウィンドウより小さい台紙は、拡大されず、100%で表示される。
@@ -369,7 +369,7 @@ fn image_on_a_shrunk_sheet_is_shrunk_at_the_same_scale() {
     assert_near(images[0].center().1, point.1);
 }
 
-// 台紙の外にドロップした画像は、台紙の中央に表示される。上の帯の上と、台紙の左の背景の上で確かめる。
+// 台紙の外にドロップした画像は、台紙の中央に表示される。ツールバーの上と、台紙の左の背景の上で確かめる。
 #[test]
 fn image_dropped_outside_the_sheet_is_shown_at_the_center_of_the_sheet() {
     let dir = TempDir::new().unwrap();
