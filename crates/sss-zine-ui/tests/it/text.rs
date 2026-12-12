@@ -185,7 +185,7 @@ fn clicking_the_text_item_selects_the_text() {
     assert_near(frame_areas(&runner)[0].width, text.width);
 }
 
-// テキストの上に落とした画像は、テキストの文字を隠す。文字のあった所は、すべて画像の色になる。
+// テキストの上にドロップした画像は、テキストの文字を隠す。文字のあった所は、すべて画像の色になる。
 #[test]
 fn image_dropped_over_a_text_hides_the_characters() {
     let dir = TempDir::new().unwrap();

@@ -73,7 +73,7 @@ pub(super) fn drop_at(model: &mut Model, file: &ImageFile, x: f32, y: f32) {
     drop_file(model, file, Some((x, y)));
 }
 
-// ファイルを1つ落とすと、モデルは、そのファイルを読むエフェクトを返す。中身が届くまで、画像は追加されず、選択も変わらない。
+// ファイルを1つドロップすると、モデルは、そのファイルを読むエフェクトを返す。中身が届くまで、画像は追加されず、選択も変わらない。
 #[test]
 fn dropping_one_file_returns_the_effect_that_reads_it() {
     let mut model = model_with_sheet();
@@ -114,7 +114,7 @@ fn new_sheet_has_no_image_and_no_selection() {
     assert_eq!(model.selection(), Selection::NoSelection);
 }
 
-// PNGのファイルを1枚落とすと、その画像が、元のピクセルの大きさで台紙に追加される。
+// PNGのファイルを1枚ドロップすると、その画像が、元のピクセルの大きさで台紙に追加される。
 #[test]
 fn dropped_png_file_is_added_at_its_pixel_size() {
     let mut model = model_with_sheet();
@@ -152,7 +152,7 @@ fn dropped_jpeg_file_is_added_at_its_pixel_size() {
     assert_eq!((images[0].width(), images[0].height()), (64, 48));
 }
 
-// 落とした画像は、デコードした画素を持つ。画素は、左上から右へ、行ごとに並ぶ。1つの点は、赤、緑、青、不透明度の4バイトである。不透明度は、色に掛けられていない。
+// ドロップした画像は、デコードした画素を持つ。画素は、左上から右へ、行ごとに並ぶ。1つの点は、赤、緑、青、不透明度の4バイトである。不透明度は、色に掛けられていない。
 #[test]
 fn image_holds_its_decoded_pixels() {
     let mut model = model_with_sheet();
@@ -194,7 +194,7 @@ fn dropping_a_truncated_png_file_does_nothing() {
     assert!(images_of(&model).is_empty());
 }
 
-// 画像の中心が、落とした位置に来る。200px×100pxの画像を(500, 400)に落とすと、左上は(400, 350)である。
+// 画像の中心が、ドロップした位置に来る。200px×100pxの画像を(500, 400)にドロップすると、左上は(400, 350)である。
 #[test]
 fn center_of_the_image_comes_to_the_drop_point() {
     let mut model = model_with_sheet();
@@ -206,7 +206,7 @@ fn center_of_the_image_comes_to_the_drop_point() {
     assert_eq!((image.x(), image.y()), (400, 350));
 }
 
-// 台紙の端の近くに落とした画像は、台紙の外にはみ出す。左上の座標は、負になることがある。
+// 台紙の端の近くにドロップした画像は、台紙の外にはみ出す。左上の座標は、負になることがある。
 #[test]
 fn image_dropped_near_the_edge_sticks_out_of_the_sheet() {
     let mut model = model_with_sheet();
@@ -218,7 +218,7 @@ fn image_dropped_near_the_edge_sticks_out_of_the_sheet() {
     assert_eq!((image.x(), image.y()), (-90, 740));
 }
 
-// 位置は、台紙のピクセルの整数である。端数は四捨五入される。3px×5pxの画像を(10.2, 10.2)に落とすと、左上は(8.7, 7.7)から(9, 8)になる。(10.7, 10.7)に落とすと、(9.2, 8.2)から(9, 8)になる。
+// 位置は、台紙のピクセルの整数である。端数は四捨五入される。3px×5pxの画像を(10.2, 10.2)にドロップすると、左上は(8.7, 7.7)から(9, 8)になる。(10.7, 10.7)にドロップすると、(9.2, 8.2)から(9, 8)になる。
 #[test]
 fn position_of_the_image_is_rounded_to_whole_pixels() {
     let file = png("sample.png", 3, 5);
@@ -233,7 +233,7 @@ fn position_of_the_image_is_rounded_to_whole_pixels() {
     }
 }
 
-// 台紙の外に落とした画像は、台紙の中央に置かれる。
+// 台紙の外にドロップした画像は、台紙の中央に置かれる。
 #[test]
 fn image_dropped_outside_the_sheet_is_placed_at_the_center() {
     let file = png("sample.png", 200, 100);
@@ -248,7 +248,7 @@ fn image_dropped_outside_the_sheet_is_placed_at_the_center() {
     }
 }
 
-// 台紙の辺の上は、台紙の中である。角に落とした画像は、中心が角に来る。
+// 台紙の辺の上は、台紙の中である。角にドロップした画像は、中心が角に来る。
 #[test]
 fn edge_of_the_sheet_is_inside_the_sheet() {
     let file = png("sample.png", 200, 100);
@@ -263,7 +263,7 @@ fn edge_of_the_sheet_is_inside_the_sheet() {
     }
 }
 
-// 落とした位置が分からないときも、画像は台紙の中央に置かれる。台紙が表示されていないときに起きる。
+// ドロップした位置が分からないときも、画像は台紙の中央に置かれる。台紙が表示されていないときに起きる。
 #[test]
 fn image_dropped_at_an_unknown_point_is_placed_at_the_center() {
     let mut model = model_with_sheet();
@@ -305,7 +305,7 @@ fn second_image_is_added_above_the_first_and_selected() {
     assert_eq!(model.selection(), Selection::ImageSelected(images[1].id()));
 }
 
-// 同じファイルを2回落とすと、画像は2つ追加される。
+// 同じファイルを2回ドロップすると、画像は2つ追加される。
 #[test]
 fn same_file_dropped_twice_makes_two_images() {
     let mut model = model_with_sheet();
@@ -319,7 +319,7 @@ fn same_file_dropped_twice_makes_two_images() {
     assert_ne!(images[0].id(), images[1].id());
 }
 
-// 複数のファイルを一度に落としても、何も追加されず、選択も変わらない。エフェクトも返らない。
+// 複数のファイルを一度にドロップしても、何も追加されず、選択も変わらない。エフェクトも返らない。
 #[test]
 fn dropping_several_files_at_once_does_nothing() {
     let mut model = model_with_sheet();
@@ -383,7 +383,7 @@ fn format_is_decided_by_the_content_of_the_file() {
     assert_eq!(images_of(&model).len(), 1);
 }
 
-// 台紙が作られる前にファイルを落とすイベントが届くと、panicする。
+// 台紙が作られる前にファイルをドロップするイベントが届くと、panicする。
 #[test]
 #[should_panic]
 fn files_dropped_event_panics_before_the_sheet_is_made() {

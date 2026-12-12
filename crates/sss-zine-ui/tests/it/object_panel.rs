@@ -82,7 +82,7 @@ fn bar_is_left_of_the_object_panel() {
     assert!(size.right() <= panel.left, "{size:?} {panel:?}");
 }
 
-// オブジェクトがないとき、パネルに「オブジェクトはありません」と表示される。画像を落とすと、消える。
+// オブジェクトがないとき、パネルに「オブジェクトはありません」と表示される。画像をドロップすると、消える。
 #[test]
 fn object_panel_says_so_while_the_sheet_has_no_object() {
     let dir = TempDir::new().unwrap();
@@ -99,7 +99,7 @@ fn object_panel_says_so_while_the_sheet_has_no_object() {
     assert!(label_area(&runner, |text| text == EMPTY).is_none());
 }
 
-// サムネイルには、その項目の画像が描かれる。赤の画像、緑の画像の順に落とすと、上の項目のサムネイルは緑で、下の項目のサムネイルは赤である。
+// サムネイルには、その項目の画像が描かれる。赤の画像、緑の画像の順にドロップすると、上の項目のサムネイルは緑で、下の項目のサムネイルは赤である。
 #[test]
 fn thumbnail_shows_the_image_of_its_item() {
     const RED: [u8; 3] = [255, 0, 0];
@@ -124,7 +124,7 @@ fn thumbnail_shows_the_image_of_its_item() {
     assert_eq!(painted_color(&mut runner, thumbnails[0].center()), GREEN);
 }
 
-// 画像を落とすと、パネルに項目が1つ増える。項目には、サムネイルとファイル名が表示される。
+// 画像をドロップすると、パネルに項目が1つ増える。項目には、サムネイルとファイル名が表示される。
 #[test]
 fn dropped_image_is_listed_with_its_thumbnail_and_file_name() {
     let dir = TempDir::new().unwrap();
@@ -152,7 +152,7 @@ fn dropped_image_is_listed_with_its_thumbnail_and_file_name() {
     );
 }
 
-// 項目は、重ね順に並ぶ。上に重なっている画像が、上に来る。後から落とした画像が、上に重なる。
+// 項目は、重ね順に並ぶ。上に重なっている画像が、上に来る。後からドロップした画像が、上に重なる。
 #[test]
 fn items_are_listed_from_the_top_object_to_the_bottom_object() {
     let dir = TempDir::new().unwrap();
@@ -188,7 +188,7 @@ fn long_file_name_stays_on_one_line_inside_the_object_panel() {
     assert_near(text.height, one_line);
 }
 
-// パネルの上に落とした画像は、台紙の中央に置かれる。パネルは、台紙の外である。
+// パネルの上にドロップした画像は、台紙の中央に置かれる。パネルは、台紙の外である。
 #[test]
 fn image_dropped_on_the_object_panel_is_placed_at_the_center_of_the_sheet() {
     let dir = TempDir::new().unwrap();
