@@ -19,7 +19,7 @@ sss-zineは、1枚の構図を作ることだけをします。
 ## 状況
 
 開発を始めたばかりです。
-まだ動くアプリはありません。
+今できることは、サイズを指定して台紙を作ることだけです。
 
 ## 予定している機能
 
@@ -64,6 +64,47 @@ cargo run -p sss-zine
 ```
 cargo run -p storymap-image
 ```
+
+### テスト
+
+```
+cargo test --workspace
+```
+
+### カバレッジとミューテーションテスト
+
+カバレッジは、[cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov)で測ります。
+ミューテーションテストは、[cargo-mutants](https://mutants.rs/)で行います。
+道具は、一度だけ入れます。
+
+```
+rustup component add llvm-tools-preview
+cargo install cargo-llvm-cov --locked
+cargo install cargo-mutants --locked
+```
+
+カバレッジを測ります。
+
+```
+cargo cov            # ファイルごとの表
+cargo cov --html     # target/llvm-cov/html/index.html に行ごとの報告
+```
+
+行カバレッジが90%未満のとき、`cargo cov`は失敗します。
+設定は、`.cargo/config.toml`にあります。
+
+ミューテーションテストは、プルリクエストを作る前に実行します。
+
+```
+cargo mutants
+```
+
+設定は、`.cargo/mutants.toml`にあります。
+
+次のファイルは、カバレッジとミューテーションテストの対象から外しています。
+普通のテストでは実行できないためです。
+
+- `crates/sss-zine/src/main.rs`: エントリーポイントです。ウィンドウを開きます。
 
 ## ライセンス
 
