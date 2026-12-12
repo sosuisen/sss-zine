@@ -6,7 +6,8 @@ use std::{
 use image::{ColorType, ImageFormat, RgbaImage};
 use serde_json::{Value, json};
 use sss_zine_core::{
-    Effect, Event, FileEffect, Model, Object, ScreenEffect, Sheet, TextSelectedEvent, read_zine,
+    Effect, Event, FileEffect, Model, Object, ObjectId, ScreenEffect, SelectedEvent, Sheet,
+    TextSelectedEvent, read_zine,
 };
 use zip::{CompressionMethod, ZipArchive};
 
@@ -352,4 +353,212 @@ fn successful_write_of_the_save_file_changes_nothing() {
         assert_eq!(model.selection(), selection);
         assert!(!model.has_save_failed());
     }
+}
+
+fn model_with_image_and_selected_text() -> Model {
+    let mut model = model_with_sheet();
+    drop_at(&mut model, &png("sample.png", 20, 10), 500., 400.);
+    model.handle(Event::AddTextPressed);
+    type_text(&mut model, "sample");
+    model
+}
+
+fn model_with_selected_empty_text() -> Model {
+    let mut model = model_with_sheet();
+    model.handle(Event::AddTextPressed);
+    model
+}
+
+fn object_id(model: &Model, index: usize) -> ObjectId {
+    model.sheet().unwrap().objects()[index].id()
+}
+
+fn to_text(model: &mut Model, event: TextSelectedEvent) {
+    model.selected_text_mut().unwrap().handle(event);
+}
+
+// 保存の失敗は、描き手の次の操作で消える。操作とは、「保存」を押す、テキストを追加する、ファイルを1つドロップする、パネルで別のオブジェクトをクリックする、重ね順を変える、オブジェクトをドラッグで動かす、文字を打つ、文字のあるテキストでBackspaceを押す、Enterを押す、変換中の文字が変わる、である。
+#[test]
+fn failed_save_is_forgotten_at_the_next_operation_of_the_artist() {
+    let operations: [(&str, fn(&mut Model)); 10] = [
+        ("save", |model| {
+            model.handle(Event::SavePressed);
+        }),
+        ("add text", |model| {
+            model.handle(Event::AddTextPressed);
+        }),
+        ("drop one file", |model| {
+            model.handle(Event::FilesDropped {
+                paths: vec![PathBuf::from("sample.png")],
+                at: None,
+            });
+        }),
+        ("click another object", |model| {
+            let image = object_id(model, 0);
+            model.handle(Event::ObjectClicked(image));
+        }),
+        ("reorder", |model| {
+            let (image, text) = (object_id(model, 0), object_id(model, 1));
+            model.handle(Event::ObjectReordered {
+                id: image,
+                to: text,
+            });
+        }),
+        ("drag", |model| {
+            model
+                .selected_mut()
+                .unwrap()
+                .handle(SelectedEvent::Dragged { x: 1., y: 2. });
+        }),
+        ("type", |model| {
+            to_text(model, TextSelectedEvent::CharactersTyped("a".to_owned()));
+        }),
+        ("backspace", |model| {
+            to_text(model, TextSelectedEvent::BackspacePressed);
+        }),
+        ("enter", |model| {
+            to_text(model, TextSelectedEvent::EnterPressed);
+        }),
+        ("compose", |model| {
+            to_text(
+                model,
+                TextSelectedEvent::CompositionChanged("あ".to_owned()),
+            );
+        }),
+    ];
+
+    for (name, operate) in operations {
+        let mut model = model_with_image_and_selected_text();
+        written(&mut model, false);
+
+        operate(&mut model);
+
+        assert!(!model.has_save_failed(), "{name}");
+    }
+}
+
+// 保存の失敗は、何もしないと決めた操作では消えない。複数のファイルのドロップ、選択されているオブジェクトのクリック、元と同じ位置への並べ替え、文字のないテキストでのBackspaceである。保存のダイアログの取り消しでも消えない。
+#[test]
+fn failed_save_stays_at_an_operation_that_does_nothing() {
+    let operations: [(&str, fn() -> Model, fn(&mut Model)); 5] = [
+        (
+            "drop several files",
+            model_with_image_and_selected_text,
+            |model| {
+                model.handle(Event::FilesDropped {
+                    paths: vec![PathBuf::from("first.png"), PathBuf::from("second.png")],
+                    at: None,
+                });
+            },
+        ),
+        (
+            "click the selected object",
+            model_with_image_and_selected_text,
+            |model| {
+                let text = object_id(model, 1);
+                model.handle(Event::ObjectClicked(text));
+            },
+        ),
+        (
+            "reorder to the same place",
+            model_with_image_and_selected_text,
+            |model| {
+                let image = object_id(model, 0);
+                model.handle(Event::ObjectReordered {
+                    id: image,
+                    to: image,
+                });
+            },
+        ),
+        (
+            "backspace in an empty text",
+            model_with_selected_empty_text,
+            |model| {
+                to_text(model, TextSelectedEvent::BackspacePressed);
+            },
+        ),
+        ("cancel", model_with_image_and_selected_text, |model| {
+            model.handle(Event::SaveCancelled);
+        }),
+    ];
+
+    for (name, start, operate) in operations {
+        let mut model = start();
+        written(&mut model, false);
+
+        operate(&mut model);
+
+        assert!(model.has_save_failed(), "{name}");
+    }
+}
+
+// 保存の失敗は、描き手の操作でないイベントでは消えない。ドロップされたファイルの中身が届く、表示領域の大きさが変わる、である。
+#[test]
+fn failed_save_stays_at_an_event_that_is_not_an_operation_of_the_artist() {
+    let events = [
+        Event::FileRead {
+            path: PathBuf::from("sample.png"),
+            at: None,
+            bytes: Some(png("sample.png", 20, 10).bytes),
+        },
+        Event::FileRead {
+            path: PathBuf::from("sample.png"),
+            at: None,
+            bytes: None,
+        },
+        Event::ViewResized {
+            width: 800.,
+            height: 600.,
+        },
+    ];
+
+    for event in events {
+        let mut model = model_with_image_and_selected_text();
+        written(&mut model, false);
+
+        model.handle(event.clone());
+
+        assert!(model.has_save_failed(), "{event:?}");
+    }
+}
+
+// 失敗の後で「保存」を押し、もう一度書けなかったときは、モデルは、また失敗を覚える。
+#[test]
+fn second_failed_save_is_kept_again() {
+    let mut model = model_with_image_and_selected_text();
+    written(&mut model, false);
+    model.handle(Event::SavePressed);
+    save_to(&mut model, "sample.zine");
+
+    written(&mut model, false);
+
+    assert!(model.has_save_failed());
+}
+
+// 台紙が作られる前に「保存」が押されたイベントが届くと、panicする。
+#[test]
+#[should_panic]
+fn save_pressed_event_panics_before_the_sheet_is_made() {
+    Model::new(None).handle(Event::SavePressed);
+}
+
+// 台紙が作られる前に保存する場所が選ばれたイベントが届くと、panicする。
+#[test]
+#[should_panic]
+fn save_path_chosen_event_panics_before_the_sheet_is_made() {
+    Model::new(None).handle(Event::SavePathChosen(PathBuf::from("sample.zine")));
+}
+
+// 台紙が作られる前に保存のダイアログが取り消されたイベントが届くと、panicする。
+#[test]
+#[should_panic]
+fn save_cancelled_event_panics_before_the_sheet_is_made() {
+    Model::new(None).handle(Event::SaveCancelled);
+}
+
+// 台紙が作られる前に保存のファイルを書いた結果が届くと、panicする。
+#[test]
+#[should_panic]
+fn save_file_written_event_panics_before_the_sheet_is_made() {
+    written(&mut Model::new(None), false);
 }
