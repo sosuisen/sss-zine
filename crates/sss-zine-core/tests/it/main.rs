@@ -7,6 +7,7 @@ mod moving;
 mod opening;
 mod reading;
 mod reordering;
+mod resizing;
 mod saving;
 mod selection;
 mod sheet_size;
