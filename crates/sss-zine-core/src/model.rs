@@ -56,8 +56,6 @@ pub enum Event {
     ///
     /// One PNG or JPEG file is added to the sheet as an image, and the image is selected.
     /// Several files, and a file that is not PNG or JPEG, do nothing.
-    ///
-    /// Contract: a sheet exists.
     DropFiles {
         /// The dropped files.
         paths: Vec<PathBuf>,
