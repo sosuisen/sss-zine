@@ -1,6 +1,6 @@
 use std::io::{Cursor, Write};
 
-use image::{ImageFormat, RgbaImage};
+use image::{ImageBuffer, ImageFormat, RgbImage, Rgba, RgbaImage};
 use serde_json::{Value, json};
 use sss_zine_core::{ReadZineError, read_zine};
 use zip::{ZipWriter, write::SimpleFileOptions};
@@ -25,6 +25,21 @@ fn file_of(manifest: &Value) -> Vec<u8> {
         ("manifest.json", manifest.to_string().into_bytes()),
         ("images/1.png", rgba_png(4, 3)),
     ])
+}
+
+fn file_with_image(image: Vec<u8>) -> Vec<u8> {
+    zip_of(&[
+        ("manifest.json", manifest().to_string().into_bytes()),
+        ("images/1.png", image),
+    ])
+}
+
+fn assert_invalid(file: &[u8], case: &str) {
+    assert_eq!(
+        read_zine(file).unwrap_err(),
+        ReadZineError::Invalid,
+        "{case}"
+    );
 }
 
 fn manifest() -> Value {
@@ -106,5 +121,65 @@ fn file_without_a_version_from_1_is_refused() {
             ReadZineError::Invalid,
             "{manifest}"
         );
+    }
+}
+
+// 台紙のサイズ、オブジェクトの位置と大きさ、フォントサイズが、形式の決める範囲の整数でないファイルは、読み解けない。台紙の辺は1から16384、位置は整数、幅と高さとフォントサイズは1以上の整数である。
+#[test]
+fn file_with_a_number_out_of_its_range_is_refused() {
+    for (pointer, value) in [
+        ("/sheet/width", json!(0)),
+        ("/sheet/width", json!(16385)),
+        ("/sheet/height", json!(0)),
+        ("/sheet/height", json!(16385)),
+        ("/sheet/width", json!(1200.5)),
+        ("/sheet/width", json!("1200")),
+        ("/objects/0/x", json!(1.5)),
+        ("/objects/0/y", json!(2147483648_i64)),
+        ("/objects/1/x", json!("0")),
+        ("/objects/1/y", json!(-2147483649_i64)),
+        ("/objects/1/width", json!(0)),
+        ("/objects/1/width", json!(-1)),
+        ("/objects/1/height", json!(0)),
+        ("/objects/1/font_size", json!(0)),
+        ("/objects/1/font_size", json!(1.5)),
+    ] {
+        let manifest = changed(pointer, value);
+
+        assert_invalid(&file_of(&manifest), &manifest.to_string());
+    }
+}
+
+// 画像の中身が、赤、緑、青、不透明度が8ビットずつのPNGでないファイルは、読み解けない。JPEG、不透明度のないPNG、16ビットのPNG、途中で切れたPNGで確かめる。
+#[test]
+fn file_with_an_image_that_is_not_an_rgba_png_is_refused() {
+    let jpeg = encoded(RgbImage::new(4, 3), ImageFormat::Jpeg);
+    let rgb_png = encoded(RgbImage::new(4, 3), ImageFormat::Png);
+    let deep_png = encoded(
+        ImageBuffer::<Rgba<u16>, Vec<u16>>::new(4, 3),
+        ImageFormat::Png,
+    );
+    let whole = rgba_png(4, 3);
+    let truncated_png = whole[..whole.len() / 2].to_vec();
+
+    for (case, image) in [
+        ("jpeg", jpeg),
+        ("rgb png", rgb_png),
+        ("16 bit png", deep_png),
+        ("truncated png", truncated_png),
+    ] {
+        assert_invalid(&file_with_image(image), case);
+    }
+}
+
+// PNGの画素の数が、manifest.jsonの画像の幅と高さと違うファイルは、読み解けない。
+#[test]
+fn file_with_an_image_of_another_size_is_refused() {
+    for (case, image) in [
+        ("wider", rgba_png(5, 3)),
+        ("taller", rgba_png(4, 4)),
+        ("swapped", rgba_png(3, 4)),
+    ] {
+        assert_invalid(&file_with_image(image), case);
     }
 }
