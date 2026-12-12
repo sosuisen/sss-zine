@@ -4,7 +4,7 @@
 //! draws the state of the model.
 //! Every event goes to the model through the dispatcher (`sss-zine-dispatcher`).
 
-use std::{cell::RefCell, collections::HashMap, rc::Rc, sync::Arc};
+use std::{cell::RefCell, cmp::Ordering, collections::HashMap, rc::Rc, sync::Arc};
 
 use freya::{elements::image::ImageHandle, engine::prelude::AlphaType, prelude::*};
 use sss_zine_core::{
@@ -167,6 +167,7 @@ impl Component for SheetView {
         let mut is_file_over = use_state(|| false);
         let handles = use_hook(ImageHandles::default);
         let mut grab = use_state(|| None::<(f32, f32)>);
+        let mut panel_drag = use_state(|| None::<PanelDrag>);
         let text_focuses = use_hook(TextFocuses::default);
         let text_focus = match store.read().model().selection() {
             Selection::TextSelected(id) => Some(text_focuses.of(id)),
@@ -334,10 +335,24 @@ impl Component for SheetView {
             .content(Content::Flex)
             .background((90, 90, 90))
             .on_file_drop(on_file_drop)
+            .on_capture_global_pointer_move(move |event: Event<PointerEventData>| {
+                let drag = *panel_drag.peek();
+                if let Some(drag) = drag {
+                    panel_drag.set_if_modified(Some(drag.moved_to(location_of(&event))));
+                }
+            })
             .on_global_pointer_move(on_pointer_move)
             .on_global_pointer_up(move |event: Event<PointerEventData>| {
                 if event.is_primary() {
                     grab.set_if_modified(None);
+                    let drag = *panel_drag.peek();
+                    panel_drag.set_if_modified(None);
+                    if let Some(PanelDrag {
+                        id, over: Some(to), ..
+                    }) = drag
+                    {
+                        send(store, dispatcher, ModelEvent::ObjectReordered { id, to });
+                    }
                 }
             })
             .on_global_file_hover(move |_| is_file_over.set(true))
@@ -354,10 +369,53 @@ impl Component for SheetView {
                 sheet.objects(),
                 &handles,
                 selected,
+                panel_drag,
                 store,
                 dispatcher,
             ))
     }
+}
+
+const DRAG_START_DISTANCE: f32 = 4.;
+
+#[derive(Clone, Copy, PartialEq)]
+struct PanelDrag {
+    id: ObjectId,
+    from: (f32, f32),
+    is_moving: bool,
+    over: Option<ObjectId>,
+}
+
+impl PanelDrag {
+    fn moved_to(self, point: (f32, f32)) -> Self {
+        let distance = (point.0 - self.from.0).hypot(point.1 - self.from.1);
+        Self {
+            is_moving: self.is_moving || distance >= DRAG_START_DISTANCE,
+            over: None,
+            ..self
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum DropEdge {
+    Top,
+    Bottom,
+}
+
+fn drop_edge(objects: &[Object], drag: Option<PanelDrag>, item: ObjectId) -> Option<DropEdge> {
+    let drag = drag.filter(|drag| drag.over == Some(item))?;
+    let index_of = |id| objects.iter().position(|object| object.id() == id);
+    match index_of(item)?.cmp(&index_of(drag.id)?) {
+        Ordering::Greater => Some(DropEdge::Top),
+        Ordering::Less => Some(DropEdge::Bottom),
+        Ordering::Equal => None,
+    }
+}
+
+fn location_of(event: &Event<PointerEventData>) -> (f32, f32) {
+    let location = event.global_location();
+    (location.x as f32, location.y as f32)
 }
 
 const OBJECT_PANEL_WIDTH: f32 = 240.;
@@ -368,9 +426,11 @@ fn object_panel(
     objects: &[Object],
     handles: &ImageHandles,
     selected: Option<ObjectId>,
+    panel_drag: State<Option<PanelDrag>>,
     store: State<Store>,
     dispatcher: State<Dispatcher>,
 ) -> Element {
+    let drag = *panel_drag.read();
     let mut panel = rect()
         .a11y_role(AccessibilityRole::List)
         .a11y_alt("オブジェクトパネル")
@@ -398,28 +458,39 @@ fn object_panel(
                 .width(Size::fill())
                 .height(Size::fill())
                 .children(objects.iter().rev().map(|object| {
-                    let is_selected = selected == Some(object.id());
-                    match object {
+                    let id = object.id();
+                    let (name, content) = match object {
                         Object::Image(image) => {
-                            image_item(image, handles.of(image), is_selected, store, dispatcher)
+                            (image.file_name(), image_item(image, handles.of(image)))
                         }
-                        Object::Text(text) => text_item(text, is_selected, store, dispatcher),
-                    }
+                        Object::Text(text) => (text.text().to_owned(), text_item(text)),
+                    };
+                    panel_item(
+                        id,
+                        name,
+                        content,
+                        selected == Some(id),
+                        drop_edge(objects, drag, id),
+                        panel_drag,
+                        store,
+                        dispatcher,
+                    )
                 })),
         );
     }
     panel.into_element()
 }
 
-fn image_item(
-    object: &ImageObject,
-    handle: ImageHandle,
+fn panel_item(
+    id: ObjectId,
+    name: String,
+    content: Rect,
     is_selected: bool,
+    edge: Option<DropEdge>,
+    mut panel_drag: State<Option<PanelDrag>>,
     store: State<Store>,
     dispatcher: State<Dispatcher>,
 ) -> Element {
-    let name = object.file_name();
-    let id = object.id();
     let background = if is_selected {
         SELECTION_COLOR
     } else {
@@ -428,12 +499,60 @@ fn image_item(
     rect()
         .key(id)
         .a11y_role(AccessibilityRole::ListItem)
-        .a11y_alt(name.clone())
+        .a11y_alt(name)
         .a11y_builder(move |node| node.set_selected(is_selected))
         .background(background)
-        .on_press(move |_| send(store, dispatcher, ModelEvent::ObjectClicked(id)))
+        .on_pointer_down(move |event: Event<PointerEventData>| {
+            if event.is_primary() {
+                panel_drag.set(Some(PanelDrag {
+                    id,
+                    from: location_of(&event),
+                    is_moving: false,
+                    over: None,
+                }));
+            }
+        })
+        .on_pointer_move(move |_| {
+            let drag = *panel_drag.peek();
+            if let Some(drag) = drag.filter(|drag| drag.is_moving) {
+                panel_drag.set(Some(PanelDrag {
+                    over: Some(id),
+                    ..drag
+                }));
+            }
+        })
+        .on_press(move |_| {
+            let is_dragged = panel_drag.peek().is_some_and(|drag| drag.is_moving);
+            if !is_dragged {
+                send(store, dispatcher, ModelEvent::ObjectClicked(id));
+            }
+        })
         .width(Size::fill())
-        .padding(8.)
+        .child(drop_line(edge == Some(DropEdge::Top)))
+        .child(
+            content
+                .width(Size::fill())
+                .padding((ITEM_PADDING - DROP_LINE_WIDTH, ITEM_PADDING)),
+        )
+        .child(drop_line(edge == Some(DropEdge::Bottom)))
+        .into_element()
+}
+
+const ITEM_PADDING: f32 = 8.;
+
+const DROP_LINE_WIDTH: f32 = 2.;
+
+fn drop_line(is_shown: bool) -> Rect {
+    let line = rect().width(Size::fill()).height(Size::px(DROP_LINE_WIDTH));
+    if is_shown {
+        line.a11y_alt("ドロップの位置").background((255, 255, 255))
+    } else {
+        line
+    }
+}
+
+fn image_item(object: &ImageObject, handle: ImageHandle) -> Rect {
+    rect()
         .spacing(4.)
         .child(
             image(handle)
@@ -441,46 +560,19 @@ fn image_item(
                 .width(Size::fill())
                 .height(Size::px(THUMBNAIL_HEIGHT)),
         )
-        .child(
-            label()
-                .width(Size::fill())
-                .max_lines(1)
-                .text_overflow(TextOverflow::Ellipsis)
-                .text(name),
-        )
-        .into_element()
+        .child(item_label(object.file_name()))
 }
 
-fn text_item(
-    object: &TextObject,
-    is_selected: bool,
-    store: State<Store>,
-    dispatcher: State<Dispatcher>,
-) -> Element {
-    let text = object.text().to_owned();
-    let id = object.id();
-    let background = if is_selected {
-        SELECTION_COLOR
-    } else {
-        (45, 45, 45)
-    };
-    rect()
-        .key(id)
-        .a11y_role(AccessibilityRole::ListItem)
-        .a11y_alt(text.clone())
-        .a11y_builder(move |node| node.set_selected(is_selected))
-        .background(background)
-        .on_press(move |_| send(store, dispatcher, ModelEvent::ObjectClicked(id)))
+fn text_item(object: &TextObject) -> Rect {
+    rect().child(item_label(object.text().to_owned()))
+}
+
+fn item_label(text: String) -> Label {
+    label()
         .width(Size::fill())
-        .padding(8.)
-        .child(
-            label()
-                .width(Size::fill())
-                .max_lines(1)
-                .text_overflow(TextOverflow::Ellipsis)
-                .text(text),
-        )
-        .into_element()
+        .max_lines(1)
+        .text_overflow(TextOverflow::Ellipsis)
+        .text(text)
 }
 
 fn text_view(object: &TextObject, scale: f32, layer: i16, focus: AccessibilityId) -> Paragraph {
