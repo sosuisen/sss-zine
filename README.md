@@ -23,18 +23,7 @@ There is no working app yet.
 
 ## Planned features
 
-- Make a base sheet and set its size.
-- Show the whole base sheet at a zoom level that fits the window.
-- Drag and drop PNG and JPEG files onto the base sheet.
-- Add text to the base sheet.
-- See and change the order of objects in the object panel.
-- Move objects by dragging.
-- Save a composition in the sss-zine format.
-- Export a composition as a PNG image.
-
-Later, you will be able to set the background color.
-You will also be able to zoom in and out.
-You will also be able to resize objects and change the font, font size, and text color.
+![Story map of sss-zine](docs/sss-zine.png)
 
 ## What sss-zine does not do
 
@@ -79,13 +68,3 @@ cargo run -p storymap-image
 ## License
 
 [MIT](LICENSE)
-
-## Documents
-
-The design documents are in Japanese.
-
-- [Story map](docs/storymap.md)
-
-## Story map
-
-![Story map of sss-zine](docs/sss-zine.png)
