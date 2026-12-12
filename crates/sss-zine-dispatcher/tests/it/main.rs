@@ -109,6 +109,7 @@ fn file_that_is_not_an_image_changes_nothing() {
     drop_file(&mut model, &dispatcher, file);
 
     assert!(model.sheet().unwrap().objects().is_empty());
+    assert_eq!(model.selection(), Selection::NoSelection);
 }
 
 // 選択されているオブジェクトへのイベントは、そのオブジェクトに届く。ドラッグすると、オブジェクトが動く。

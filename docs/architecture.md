@@ -28,7 +28,7 @@ sss-zineは、描き手がzineのページを作るためのデスクトップ�
 | `crates/sss-zine-infra` | インフラ。ファイルを読み書きする。コアが返したエフェクトを実行する。Freyaに依存しない。 | `sss-zine-core` |
 | `crates/sss-zine-dispatcher` | ディスパッチャー。イベントをコアに渡し、コアが返したエフェクトをインフラに渡す。状態を持たない。Freyaに依存しない。 | `sss-zine-core`、`sss-zine-infra` |
 | `crates/sss-zine-ui` | UI。描き手の操作をイベントにして、ディスパッチャーに渡す。コアの状態を描く。 | `sss-zine-core`、`sss-zine-dispatcher`、`freya` |
-| `crates/sss-zine` | エントリーポイント。アプリを組み立てて、ウィンドウを開く。 | ほかの4つ、`freya` |
+| `crates/sss-zine` | エントリーポイント。アプリを組み立てて、ウィンドウを開く。 | `sss-zine-core`、`sss-zine-infra`、`sss-zine-dispatcher`、`sss-zine-ui`、`freya` |
 | `tools/storymap-image` | `docs/storymap.md`から`docs/sss-zine.png`を作る。 | `storymap` |
 
 UI、ディスパッチャー、インフラ、エントリーポイントを合わせて、シェルと呼ぶ。シェルは、コアの外の全部である（ADR 002）。
@@ -38,7 +38,7 @@ UI、ディスパッチャー、インフラ、エントリーポイントを合
 sss-zine ──→ sss-zine-ui ──→ sss-zine-dispatcher ──→ sss-zine-infra ──→ sss-zine-core
 ```
 
-どのクレートも、矢印の先にあるクレートだけに依存する。`sss-zine-ui`は、`sss-zine-infra`に依存しない。`sss-zine-core`は、ほかのどのクレートにも依存しない。
+図は、クレートの並びの順を表す。クレートは、自分より右にあるクレートにだけ依存する。上の表の「依存」が、実際の依存である。`sss-zine-ui`は、`sss-zine-infra`に依存しない。`sss-zine-core`は、ほかのどのクレートにも依存しない。
 状態は、コアだけが持つ。UIが描画のためだけに持つ値は、ViewModelと呼ぶ（ADR 002）。
 
 ### sss-zine-core
@@ -108,12 +108,12 @@ UIは、`Model`を読むだけである。すべてのイベントを、`Dispatc
 
 横と縦の入力欄の文字列は、`SheetSizeDialog`がViewModelとして持つ。
 台紙の画面は、コンポーネント`SheetView`である。左に、上の帯（台紙のサイズと表示倍率）と、その下の台紙を描く。右に、オブジェクトパネルを描く。
-オブジェクトパネルは、幅が240pxで、ウィンドウの上端から下端までを使う。上端に、「テキストを追加」のボタンを置く。押されると、`Event::AddTextPressed`を`Model::handle`に渡す。その下に、台紙の上のオブジェクトを、上に重なっているものから順に並べる。画像の項目には、サムネイルとファイル名を出す。テキストの項目には、テキストの文字を出す。項目がクリックされると、`Event::ObjectClicked`を`Model::handle`に渡す。選択されているオブジェクトの項目は、背景の色を変える。
+オブジェクトパネルは、幅が240pxで、ウィンドウの上端から下端までを使う。上端に、「テキストを追加」のボタンを置く。押されると、`Event::AddTextPressed`を`Dispatcher`に渡す。その下に、台紙の上のオブジェクトを、上に重なっているものから順に並べる。画像の項目には、サムネイルとファイル名を出す。テキストの項目には、テキストの文字を出す。項目がクリックされると、`Event::ObjectClicked`を`Model::handle`に渡す。選択されているオブジェクトの項目は、背景の色を変える。
 `SheetView`は、帯の下の領域の大きさをFreyaから受け取り、`Event::ViewResized`で`Model`に伝える。大きさが前と同じときは、伝えない。
 表示倍率は、`Model`が持つ。`Model::scale`は、台紙の全体が、領域から周りの余白16pxずつを除いた所に収まる倍率を返す。領域の大きさが伝わるまでは、`None`を返す。
 `SheetView`は、倍率を自分では計算しない。`Model::scale`を読んで描く。画面の点を台紙の点に直すときは、`Model::sheet_point`を使う。
 画像のファイルは、落とされたときに、`sss-zine-infra`が読み込み、`sss-zine-core`がデコードする。`sss-zine-core`は、デコードした画素を、画像のオブジェクトと一緒に持つ。
-`SheetView`は、`sss-zine-core`が持つ画素から、Freyaの`ImageHandle`を、オブジェクト1つにつき一度だけ作る。作った`ImageHandle`は、`SheetView`が、オブジェクトのIDごとに持つ。画素はコピーしない。
+`SheetView`は、`sss-zine-core`が持つ画素から、Freyaの`ImageHandle`を、オブジェクト1つにつき一度だけ作る。作った`ImageHandle`は、`SheetView`が、ViewModelとして、オブジェクトのIDごとに持つ。画素はコピーしない。
 台紙の上の画像も、オブジェクトパネルのサムネイルも、同じ`ImageHandle`を、要素`image()`で描く。台紙の上の画像は、台紙と同じ倍率で描く。台紙からはみ出した部分は、描かない。
 Freyaは、要素をレイヤーの番号の順に描く。同じ番号の要素どうしを描く順は、決まっていない。
 そのため、台紙の上のオブジェクトは、1つにつき1つの要素で描き、その要素を台紙の要素の直接の子にする。下から`n`番目（0から数える）のオブジェクトの要素に、`.layer(n)`を指定する。これは台紙から見た相対の値で、実際の番号は、台紙の番号に`n + 1`を足した値になる。
@@ -130,7 +130,7 @@ Freyaは、要素をレイヤーの番号の順に描く。同じ番号の要素
 `SheetView`は、選択されているオブジェクトを`Model::selected_object`で読む。`Selection`の中身を自分では調べない。
 選択の枠は、台紙の要素の直接の子で、選択されているオブジェクトと同じ位置と大きさを持つ。オブジェクトが`N`個のとき、`.layer(N)`を指定する。
 Freyaのメニューやツールチップは、それを出す要素の番号に2047を足したレイヤーに描かれる。オブジェクトが約2000個を超えると、上のほうのオブジェクトが、それらより上に描かれる。
-ファイルがウィンドウの上にドラッグされている間、`SheetView`は、台紙に枠を付ける。この状態は、`SheetView`が自分で持つ。
+ファイルがウィンドウの上にドラッグされている間、`SheetView`は、台紙に枠を付ける。この値は、`SheetView`がViewModelとして持つ。
 
 ## 外部とのやり取り
 
@@ -225,4 +225,5 @@ Freyaがファイルのドロップを渡すのは、落とした後に最初に
 - [ADR 004: One Layer per Object](adr/adr-004-one-layer-per-object.md)
 - [ADR 005: Single Ordered Object List](adr/adr-005-single-ordered-object-list.md)
 - [ADR 006: Core Decodes Images](adr/adr-006-core-decodes-images.md)
+- [ADR 007: Text Drawn Regardless of Height](adr/adr-007-text-drawn-regardless-of-height.md)
 - [ストーリーマップ](storymap.md)

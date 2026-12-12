@@ -1,0 +1,98 @@
+[
+  {
+    "diff": "--- crates/sss-zine-dispatcher/src/lib.rs\n+++ replace Dispatcher::dispatch with ()\n@@ -26,25 +26,17 @@\n     ///\n     /// An answer of the file access goes back to the model as an event.\n     /// This goes on until the model returns no effect.\n     ///\n     /// # Panics\n     ///\n     /// Panics when an event breaks its contract.\n     pub fn dispatch(&self, model: &mut Model, event: Event) {\n-        let mut events = VecDeque::from([event]);\n-        while let Some(event) = events.pop_front() {\n-            let effects = model.handle(event);\n-            events.extend(\n-                effects\n-                    .into_iter()\n-                    .filter_map(|effect| self.infra.run(effect)),\n-            );\n-        }\n+        () /* ~ changed by cargo-mutants ~ */\n     }\n \n     /// Hands an event to the selected object.\n     ///\n     /// # Panics\n     ///\n     /// Panics when the selected object is not on the sheet.\n     /// The model does not let this happen.\n",
+    "file": "crates/sss-zine-dispatcher/src/lib.rs",
+    "function": {
+      "function_name": "Dispatcher::dispatch",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 43
+        },
+        "start": {
+          "column": 5,
+          "line": 25
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "crates/sss-zine-dispatcher/src/lib.rs:34:9: replace Dispatcher::dispatch with ()",
+    "package": "sss-zine-dispatcher",
+    "replacement": "()",
+    "span": {
+      "end": {
+        "column": 10,
+        "line": 42
+      },
+      "start": {
+        "column": 9,
+        "line": 34
+      }
+    }
+  },
+  {
+    "diff": "--- crates/sss-zine-dispatcher/src/lib.rs\n+++ replace Dispatcher::dispatch_selected with ()\n@@ -44,17 +44,17 @@\n \n     /// Hands an event to the selected object.\n     ///\n     /// # Panics\n     ///\n     /// Panics when the selected object is not on the sheet.\n     /// The model does not let this happen.\n     pub fn dispatch_selected(&self, mut selected: SelectedObject<'_>, event: SelectedEvent) {\n-        selected.handle(event);\n+        () /* ~ changed by cargo-mutants ~ */\n     }\n \n     /// Hands an event to the selected text.\n     ///\n     /// # Panics\n     ///\n     /// Panics when the selected text is not on the sheet.\n     /// The model does not let this happen.\n",
+    "file": "crates/sss-zine-dispatcher/src/lib.rs",
+    "function": {
+      "function_name": "Dispatcher::dispatch_selected",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 53
+        },
+        "start": {
+          "column": 5,
+          "line": 45
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "crates/sss-zine-dispatcher/src/lib.rs:52:9: replace Dispatcher::dispatch_selected with ()",
+    "package": "sss-zine-dispatcher",
+    "replacement": "()",
+    "span": {
+      "end": {
+        "column": 32,
+        "line": 52
+      },
+      "start": {
+        "column": 9,
+        "line": 52
+      }
+    }
+  },
+  {
+    "diff": "--- crates/sss-zine-dispatcher/src/lib.rs\n+++ replace Dispatcher::dispatch_selected_text with ()\n@@ -54,11 +54,11 @@\n \n     /// Hands an event to the selected text.\n     ///\n     /// # Panics\n     ///\n     /// Panics when the selected text is not on the sheet.\n     /// The model does not let this happen.\n     pub fn dispatch_selected_text(&self, mut text: SelectedText<'_>, event: TextSelectedEvent) {\n-        text.handle(event);\n+        () /* ~ changed by cargo-mutants ~ */\n     }\n }\n",
+    "file": "crates/sss-zine-dispatcher/src/lib.rs",
+    "function": {
+      "function_name": "Dispatcher::dispatch_selected_text",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 63
+        },
+        "start": {
+          "column": 5,
+          "line": 55
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "crates/sss-zine-dispatcher/src/lib.rs:62:9: replace Dispatcher::dispatch_selected_text with ()",
+    "package": "sss-zine-dispatcher",
+    "replacement": "()",
+    "span": {
+      "end": {
+        "column": 28,
+        "line": 62
+      },
+      "start": {
+        "column": 9,
+        "line": 62
+      }
+    }
+  }
+]
