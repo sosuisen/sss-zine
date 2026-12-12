@@ -7,8 +7,8 @@ use std::{cell::RefCell, collections::HashMap, path::PathBuf, rc::Rc, sync::Arc}
 
 use freya::{elements::image::ImageHandle, engine::prelude::AlphaType, prelude::*};
 use sss_zine_core::{
-    Event as ModelEvent, ImageObject, Model, ObjectId, SHEET_SIZE_PRESETS, SelectedEvent,
-    SheetSize, SheetSizePreset,
+    Event as ModelEvent, ImageObject, Model, Object, ObjectId, SHEET_SIZE_PRESETS, SelectedEvent,
+    SheetSize, SheetSizePreset, TextObject,
 };
 
 const NO_PRESET: &str = "ユーザー指定値";
@@ -161,8 +161,8 @@ impl Component for SheetView {
             .sheet()
             .expect("contract: the sheet screen is shown after the sheet is made");
         let size = sheet.size();
-        let selected_image = model_ref.selected_image();
-        let selected = selected_image.map(ImageObject::id);
+        let selected_object = model_ref.selected_object();
+        let selected = selected_object.map(Object::id);
 
         let scale = model_ref.scale();
 
@@ -183,12 +183,12 @@ impl Component for SheetView {
                 return;
             };
             let model_ref = model.peek();
-            if let Some(image) = model_ref.selected_image()
-                && image.contains(point)
+            if let Some(object) = model_ref.selected_object()
+                && object.contains(point)
             {
                 grab.set(Some((
-                    point.0 - image.x() as f32,
-                    point.1 - image.y() as f32,
+                    point.0 - object.x() as f32,
+                    point.1 - object.y() as f32,
                 )));
             }
         };
@@ -257,11 +257,11 @@ impl Component for SheetView {
                 .on_sized(move |event: Event<SizedEventData>| {
                     sheet_origin.set_if_modified(Some((event.area.min_x(), event.area.min_y())));
                 })
-                .children(sheet.images().iter().enumerate().map(|(index, image)| {
-                    image_view(image, handles.of(image), scale, object_layer(index))
+                .children(sheet.objects().iter().enumerate().map(|(index, object)| {
+                    object_view(object, &handles, scale, object_layer(index))
                 }))
-                .maybe_child(selected_image.map(|image| {
-                    selection_frame(image, scale, object_layer(sheet.images().len()))
+                .maybe_child(selected_object.map(|object| {
+                    selection_frame(object, scale, object_layer(sheet.objects().len()))
                 }));
             if *is_file_over.read() {
                 sheet_rect = sheet_rect.border(
@@ -296,7 +296,7 @@ impl Component for SheetView {
                     .child(bar)
                     .child(sheet_area),
             )
-            .child(object_panel(sheet.images(), &handles, selected, model))
+            .child(object_panel(sheet.objects(), &handles, selected, model))
     }
 }
 
@@ -305,10 +305,10 @@ const OBJECT_PANEL_WIDTH: f32 = 240.;
 const THUMBNAIL_HEIGHT: f32 = 80.;
 
 fn object_panel(
-    images: &[ImageObject],
+    objects: &[Object],
     handles: &ImageHandles,
     selected: Option<ObjectId>,
-    model: State<Model>,
+    mut model: State<Model>,
 ) -> Element {
     let mut panel = rect()
         .a11y_role(AccessibilityRole::List)
@@ -316,8 +316,15 @@ fn object_panel(
         .width(Size::px(OBJECT_PANEL_WIDTH))
         .height(Size::fill())
         .background((45, 45, 45))
-        .color((255, 255, 255));
-    if images.is_empty() {
+        .color((255, 255, 255))
+        .child(
+            rect().width(Size::fill()).padding(8.).child(
+                Button::new()
+                    .on_press(move |_| model.write().handle(ModelEvent::AddTextPressed))
+                    .child("テキストを追加"),
+            ),
+        );
+    if objects.is_empty() {
         panel = panel.child(
             rect()
                 .width(Size::fill())
@@ -329,16 +336,21 @@ fn object_panel(
             ScrollView::new()
                 .width(Size::fill())
                 .height(Size::fill())
-                .children(images.iter().rev().map(|image| {
-                    let is_selected = selected == Some(image.id());
-                    object_item(image, handles.of(image), is_selected, model)
+                .children(objects.iter().rev().map(|object| {
+                    let is_selected = selected == Some(object.id());
+                    match object {
+                        Object::Image(image) => {
+                            image_item(image, handles.of(image), is_selected, model)
+                        }
+                        Object::Text(text) => text_item(text, is_selected, model),
+                    }
                 })),
         );
     }
     panel.into_element()
 }
 
-fn object_item(
+fn image_item(
     object: &ImageObject,
     handle: ImageHandle,
     is_selected: bool,
@@ -377,13 +389,57 @@ fn object_item(
         .into_element()
 }
 
+fn text_item(object: &TextObject, is_selected: bool, mut model: State<Model>) -> Element {
+    let text = object.text().to_owned();
+    let id = object.id();
+    let background = if is_selected {
+        SELECTION_COLOR
+    } else {
+        (45, 45, 45)
+    };
+    rect()
+        .key(id)
+        .a11y_role(AccessibilityRole::ListItem)
+        .a11y_alt(text.clone())
+        .a11y_builder(move |node| node.set_selected(is_selected))
+        .background(background)
+        .on_press(move |_| model.write().handle(ModelEvent::ObjectClicked(id)))
+        .width(Size::fill())
+        .padding(8.)
+        .child(
+            label()
+                .width(Size::fill())
+                .max_lines(1)
+                .text_overflow(TextOverflow::Ellipsis)
+                .text(text),
+        )
+        .into_element()
+}
+
+fn text_view(object: &TextObject, scale: f32, layer: i16) -> Element {
+    label()
+        .key(object.id())
+        .layer(layer)
+        .a11y_alt("テキストのオブジェクト")
+        .position(
+            Position::new_absolute()
+                .left(object.x() as f32 * scale)
+                .top(object.y() as f32 * scale),
+        )
+        .width(Size::px(object.width() as f32 * scale))
+        .color((0, 0, 0))
+        .font_size(object.font_size() as f32 * scale)
+        .text(object.text().to_owned())
+        .into_element()
+}
+
 fn object_layer(index: usize) -> i16 {
     i16::try_from(index).unwrap_or(i16::MAX)
 }
 
 const SELECTION_COLOR: (u8, u8, u8) = (0, 120, 255);
 
-fn selection_frame(object: &ImageObject, scale: f32, layer: i16) -> Element {
+fn selection_frame(object: &Object, scale: f32, layer: i16) -> Element {
     rect()
         .a11y_alt("選択の枠")
         .layer(layer)
@@ -401,6 +457,13 @@ fn selection_frame(object: &ImageObject, scale: f32, layer: i16) -> Element {
                 .alignment(BorderAlignment::Outer),
         )
         .into_element()
+}
+
+fn object_view(object: &Object, handles: &ImageHandles, scale: f32, layer: i16) -> Element {
+    match object {
+        Object::Image(image) => image_view(image, handles.of(image), scale, layer),
+        Object::Text(text) => text_view(text, scale, layer),
+    }
 }
 
 fn image_view(object: &ImageObject, handle: ImageHandle, scale: f32, layer: i16) -> Element {

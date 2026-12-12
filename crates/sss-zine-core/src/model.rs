@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use crate::{
-    ImageObject, ObjectId, SheetSize,
+    ImageObject, Object, ObjectId, SheetSize, TextObject,
     image_object::{DecodedImage, decode},
     settings,
 };
@@ -10,7 +10,7 @@ use crate::{
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Sheet {
     size: SheetSize,
-    images: Vec<ImageObject>,
+    objects: Vec<Object>,
 }
 
 impl Sheet {
@@ -19,9 +19,9 @@ impl Sheet {
         self.size
     }
 
-    /// Returns the images on the sheet, from the bottom to the top.
-    pub fn images(&self) -> &[ImageObject] {
-        &self.images
+    /// Returns the objects on the sheet, from the bottom to the top.
+    pub fn objects(&self) -> &[Object] {
+        &self.objects
     }
 
     fn contains(&self, point: (f32, f32)) -> bool {
@@ -45,6 +45,8 @@ pub enum Selection {
     NoSelection,
     /// An image is selected.
     ImageSelected(ObjectId),
+    /// A text is selected.
+    TextSelected(ObjectId),
 }
 
 /// What the screen tells the model.
@@ -65,6 +67,11 @@ pub enum Event {
         /// `None`, put the image at the center of the sheet.
         at: Option<(f32, f32)>,
     },
+    /// The artist pressed the button that adds a text, in the object panel.
+    ///
+    /// A text is added at the center of the sheet, on top of the other objects.
+    /// The text is selected.
+    AddTextPressed,
     /// The artist clicked an object in the object panel.
     ///
     /// The object is selected. A click on the selected object does nothing.
@@ -92,6 +99,10 @@ pub struct Model {
 }
 
 const SHEET_MARGIN: f32 = 16.;
+const NEW_TEXT: &str = "テキスト";
+const NEW_TEXT_FONT_SIZE: u32 = 32;
+const NEW_TEXT_WIDTH: u32 = 400;
+const NEW_TEXT_HEIGHT: u32 = 100;
 
 impl Model {
     /// Starts the model without a sheet.
@@ -156,16 +167,16 @@ impl Model {
         ))
     }
 
-    /// Returns the selected image, or [`None`] when no image is selected.
-    pub fn selected_image(&self) -> Option<&ImageObject> {
+    /// Returns the selected object, or [`None`] when no object is selected.
+    pub fn selected_object(&self) -> Option<&Object> {
         match self.selection {
             Selection::NoSelection => None,
-            Selection::ImageSelected(id) => self
+            Selection::ImageSelected(id) | Selection::TextSelected(id) => self
                 .sheet
                 .as_ref()?
-                .images
+                .objects
                 .iter()
-                .find(|image| image.id == id),
+                .find(|object| object.id() == id),
         }
     }
 
@@ -175,7 +186,9 @@ impl Model {
     pub fn selected_mut(&mut self) -> Option<SelectedObject<'_>> {
         match self.selection {
             Selection::NoSelection => None,
-            Selection::ImageSelected(id) => Some(SelectedObject { model: self, id }),
+            Selection::ImageSelected(id) | Selection::TextSelected(id) => {
+                Some(SelectedObject { model: self, id })
+            }
         }
     }
 
@@ -188,6 +201,7 @@ impl Model {
         match event {
             Event::SheetSizeChosen(size) => self.create_sheet(size),
             Event::FilesDropped { paths, at } => self.drop_files(paths, at),
+            Event::AddTextPressed => self.add_text(),
             Event::ObjectClicked(id) => self.click_object(id),
             Event::ViewResized { width, height } => self.view_resized(width, height),
         }
@@ -200,7 +214,7 @@ impl Model {
         );
         self.sheet = Some(Sheet {
             size,
-            images: Vec::new(),
+            objects: Vec::new(),
         });
         let _ = settings::save_last_sheet_size(&self.settings_dir, size);
     }
@@ -227,7 +241,7 @@ impl Model {
             .unwrap_or_else(|| sheet.center());
         let id = ObjectId(self.next_object_id);
         self.next_object_id += 1;
-        sheet.images.push(ImageObject {
+        sheet.objects.push(Object::Image(ImageObject {
             id,
             path,
             width,
@@ -235,8 +249,28 @@ impl Model {
             x: (center.0 - width as f32 / 2.).round() as i32,
             y: (center.1 - height as f32 / 2.).round() as i32,
             pixels,
-        });
+        }));
         self.selection = Selection::ImageSelected(id);
+    }
+
+    fn add_text(&mut self) {
+        let sheet = self
+            .sheet
+            .as_mut()
+            .expect("contract: AddTextPressed must not arrive before the sheet is made");
+        let center = sheet.center();
+        let id = ObjectId(self.next_object_id);
+        self.next_object_id += 1;
+        sheet.objects.push(Object::Text(TextObject {
+            id,
+            text: NEW_TEXT.to_owned(),
+            font_size: NEW_TEXT_FONT_SIZE,
+            width: NEW_TEXT_WIDTH,
+            height: NEW_TEXT_HEIGHT,
+            x: (center.0 - NEW_TEXT_WIDTH as f32 / 2.).round() as i32,
+            y: (center.1 - NEW_TEXT_HEIGHT as f32 / 2.).round() as i32,
+        }));
+        self.selection = Selection::TextSelected(id);
     }
 
     fn view_resized(&mut self, width: f32, height: f32) {
@@ -252,11 +286,15 @@ impl Model {
             .sheet
             .as_ref()
             .expect("contract: ObjectClicked must not arrive before the sheet is made");
-        assert!(
-            sheet.images.iter().any(|image| image.id == id),
-            "contract: ObjectClicked must name an object on the sheet"
-        );
-        self.selection = Selection::ImageSelected(id);
+        let object = sheet
+            .objects
+            .iter()
+            .find(|object| object.id() == id)
+            .expect("contract: ObjectClicked must name an object on the sheet");
+        self.selection = match object {
+            Object::Image(_) => Selection::ImageSelected(id),
+            Object::Text(_) => Selection::TextSelected(id),
+        };
     }
 }
 
@@ -296,19 +334,18 @@ impl SelectedObject<'_> {
     pub fn handle(&mut self, event: SelectedEvent) {
         match event {
             SelectedEvent::Dragged { x, y } => {
-                let image = self.image_mut();
-                image.x = x.round() as i32;
-                image.y = y.round() as i32;
+                self.object_mut()
+                    .move_to(x.round() as i32, y.round() as i32);
             }
         }
     }
 
-    fn image_mut(&mut self) -> &mut ImageObject {
+    fn object_mut(&mut self) -> &mut Object {
         let id = self.id;
         self.model
             .sheet
             .as_mut()
-            .and_then(|sheet| sheet.images.iter_mut().find(|image| image.id == id))
-            .expect("contract: the selected image is on the sheet")
+            .and_then(|sheet| sheet.objects.iter_mut().find(|object| object.id() == id))
+            .expect("contract: the selected object is on the sheet")
     }
 }
