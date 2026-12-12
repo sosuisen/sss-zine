@@ -49,6 +49,37 @@ sss-zine will run on Windows.
 Support for macOS and Linux will come later.
 It will be released on GitHub Releases.
 
+## Development
+
+You need the Rust toolchain.
+
+Build and run the app:
+
+```
+cargo run -p sss-zine
+```
+
+The repository has two Cargo workspaces.
+
+- The root workspace holds the app.
+  - `crates/sss-zine-core` is the model. It does not depend on the GUI library.
+  - `crates/sss-zine` is the GUI. It uses [Freya](https://freyaui.dev/).
+- The `tools` workspace holds the tools for development.
+
+### Story map image
+
+`docs/sss-zine.png` is made from `docs/storymap.md`.
+After you change the story map, make the image again.
+Run this command in the `tools` folder:
+
+```
+cargo run -p storymap-image
+```
+
+## License
+
+[MIT](LICENSE)
+
 ## Documents
 
 The design documents are in Japanese.
