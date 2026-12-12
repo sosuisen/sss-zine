@@ -54,7 +54,7 @@ sss-zineは、描き手がzineのページを作るためのデスクトップ�
 文字は、テキストの末尾にだけ足せる。`CharactersTyped`は末尾に文字を足し、`BackspacePressed`は末尾の1文字（Unicodeのスカラー値1つ）を消し、`EnterPressed`は末尾に改行を足す。
 日本語入力の変換中の文字は、`Model`が、テキストの文字とは別に持つ（`Model::composition`）。`CompositionChanged`で変わる。選択が別のオブジェクトに移ると、変換中の文字は捨てる。
 `Selection`の列挙子は、`NoSelection`、`ImageSelected`、`TextSelected`の3つである。
-新しいテキストの中身は、`Model`が決める。文字は「テキスト」、フォントサイズは32px、枠は幅400px、高さ100pxである。枠の中心を、台紙の中心に合わせる。
+新しいテキストの中身は、`Model`が決める。文字はなく、フォントサイズは32px、枠は幅400px、高さ100pxである。枠の中心を、台紙の中心に合わせる。
 エフェクトは、まだない。
 画像のファイルを読む処理は、Freyaに依存しないので、エフェクトにせず、`sss-zine-core`が自分で行う（ADR 002）。
 
