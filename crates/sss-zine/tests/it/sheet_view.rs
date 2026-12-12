@@ -7,7 +7,7 @@ use tempfile::TempDir;
 const CREATE: &str = "作成";
 const SHEET: &str = "台紙";
 
-/// A rectangle on the screen, in pixels of the window.
+// A rectangle on the screen, in pixels of the window.
 #[derive(Debug, Clone, Copy)]
 struct Area {
     left: f32,

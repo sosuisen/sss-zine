@@ -1,4 +1,4 @@
-//! The model: the state of the app and the events that change it.
+// The model: the state of the app and the events that change it.
 
 use std::path::PathBuf;
 

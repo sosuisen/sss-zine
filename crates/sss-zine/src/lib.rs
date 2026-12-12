@@ -8,10 +8,10 @@ use std::path::PathBuf;
 use freya::prelude::*;
 use sss_zine_core::{Event as ModelEvent, Model, SHEET_SIZE_PRESETS, SheetSize, SheetSizePreset};
 
-/// The text of the preset menu while the fields differ from every preset.
+// The text of the preset menu while the fields differ from every preset.
 const NO_PRESET: &str = "ユーザー指定値";
 
-/// The width of the sheet size dialog in pixels.
+// The width of the sheet size dialog in pixels.
 const DIALOG_WIDTH: f32 = 360.;
 
 /// Returns the root of the screen.
@@ -28,11 +28,11 @@ pub fn root(settings_dir: PathBuf) -> impl IntoElement {
     }
 }
 
-/// The dialog at launch. The artist chooses the size of the sheet here.
-///
-/// Why a component and not a function: the dialog has its own state, and it is on the
-/// screen only until the sheet is made. Hooks must not be called on a condition, so they
-/// live in the scope of this component and not in the scope of `root`.
+// The dialog at launch. The artist chooses the size of the sheet here.
+//
+// Why a component and not a function: the dialog has its own state, and it is on the
+// screen only until the sheet is made. Hooks must not be called on a condition, so they
+// live in the scope of this component and not in the scope of `root`.
 #[derive(PartialEq)]
 struct SheetSizeDialog {
     model: State<Model>,
@@ -90,7 +90,6 @@ impl Component for SheetSizeDialog {
     }
 }
 
-/// The text shown while the fields do not hold a sheet size.
 fn invalid_size_text() -> String {
     format!(
         "横と縦は、1pxから{}pxまでの整数で入力してください。",
@@ -98,10 +97,8 @@ fn invalid_size_text() -> String {
     )
 }
 
-/// The menu of the presets. Choosing a preset writes its size into the fields.
-///
-/// The menu shows the preset that has the size in the fields. `size` is that size, or
-/// `None` while the fields do not hold a sheet size.
+// The menu shows the preset that has the size in the fields. `size` is that size, or
+// `None` while the fields do not hold a sheet size.
 fn preset_menu(
     size: Option<SheetSize>,
     mut width: State<String>,
@@ -154,14 +151,14 @@ fn side_field(name: &'static str, mut value: State<String>) -> impl IntoElement 
         .child(label().text("px"))
 }
 
-/// The space around the sheet in pixels.
+// The space around the sheet in pixels.
 const SHEET_MARGIN: f32 = 16.;
 
-/// The screen after the sheet is made: a bar with the size and the scale, and the sheet
-/// under it.
-///
-/// The whole sheet is shown at the largest scale that fits the area under the bar.
-/// The scale follows the size of the window.
+// The screen after the sheet is made: a bar with the size and the scale, and the sheet
+// under it.
+//
+// The whole sheet is shown at the largest scale that fits the area under the bar.
+// The scale follows the size of the window.
 #[derive(PartialEq)]
 struct SheetView {
     size: SheetSize,
