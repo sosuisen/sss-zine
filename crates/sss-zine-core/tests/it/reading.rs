@@ -5,7 +5,7 @@ use std::{
 
 use image::{ImageBuffer, ImageFormat, RgbImage, Rgba, RgbaImage};
 use serde_json::{Value, json};
-use sss_zine_core::{ReadZineError, read_zine};
+use sss_zine_core::{MAX_SAVE_FILE_SIZE, ReadZineError, read_zine};
 use zip::{ZipWriter, write::SimpleFileOptions};
 
 use super::images::encoded;
@@ -355,4 +355,103 @@ fn folders_in_the_name_of_an_image_are_dropped() {
         let image = sheet.objects()[0].as_image().unwrap();
         assert_eq!(image.path(), PathBuf::from(file_name), "{name}");
     }
+}
+
+fn long_text_manifest() -> Value {
+    json!({
+        "version": 1,
+        "sheet": { "width": 1200, "height": 1600 },
+        "objects": [
+            {
+                "type": "text",
+                "x": 0, "y": 0, "width": 400, "height": 120,
+                "font_size": 32,
+                "text": "a".repeat(100_000)
+            }
+        ]
+    })
+}
+
+fn with_declared_size(mut file: Vec<u8>, size: u32) -> Vec<u8> {
+    let central = file
+        .windows(4)
+        .rposition(|bytes| bytes == b"PK\x01\x02")
+        .unwrap();
+    file[22..26].copy_from_slice(&size.to_le_bytes());
+    file[central + 24..central + 28].copy_from_slice(&size.to_le_bytes());
+    file
+}
+
+// 保存のファイルを開くときの、中身の大きさの上限は、512MBである。
+#[test]
+fn limit_of_a_save_file_is_512_mb() {
+    assert_eq!(MAX_SAVE_FILE_SIZE, 512 * 1024 * 1024);
+}
+
+// zipの中身は、展開した後の大きさの合計が上限までなら読み解け、上限を1バイトでも超えると、大きすぎるという誤りになる。合計は、manifest.jsonと、画像のPNGの大きさを足した数である。manifest.jsonだけで上限を超えるときも、同じである。
+#[test]
+fn contents_are_read_up_to_the_limit_and_refused_one_byte_over_it() {
+    let manifest = manifest().to_string().into_bytes();
+    let png = rgba_png(4, 3);
+    let manifest_size = manifest.len() as u64;
+    let total = manifest_size + png.len() as u64;
+    let file = zip_of(&[("manifest.json", manifest), ("images/1.png", png)]);
+
+    assert!(read_zine(&file, total).is_ok());
+    for limit in [total - 1, manifest_size, manifest_size - 1, 0] {
+        assert_eq!(
+            read_zine(&file, limit).unwrap_err(),
+            ReadZineError::TooLarge,
+            "{limit}"
+        );
+    }
+}
+
+// 2つの画像が同じPNGを指しているときは、そのPNGの大きさを2回数える。PNGを2回展開するからである。
+#[test]
+fn png_that_two_images_name_counts_twice() {
+    let mut manifest = manifest();
+    let image = manifest["objects"][0].clone();
+    manifest["objects"].as_array_mut().unwrap().push(image);
+    let manifest = manifest.to_string().into_bytes();
+    let png = rgba_png(4, 3);
+    let total = (manifest.len() + 2 * png.len()) as u64;
+    let file = zip_of(&[("manifest.json", manifest), ("images/1.png", png)]);
+
+    assert_eq!(read_zine(&file, total).unwrap().objects().len(), 3);
+    assert_eq!(
+        read_zine(&file, total - 1).unwrap_err(),
+        ReadZineError::TooLarge
+    );
+}
+
+// 上限は、ファイルの大きさではなく、展開した後の大きさに掛かる。よく縮む長い文字を持つファイルは、ファイルが上限より小さくても、大きすぎるという誤りになる。上限が展開した後の大きさ以上なら、読み解ける。
+#[test]
+fn limit_counts_the_unpacked_size_and_not_the_size_of_the_file() {
+    let manifest = long_text_manifest().to_string().into_bytes();
+    let unpacked = manifest.len() as u64;
+    let file = zip_of(&[("manifest.json", manifest)]);
+    assert!(file.len() < 10_000, "{}", file.len());
+
+    assert_eq!(
+        read_zine(&file, 10_000).unwrap_err(),
+        ReadZineError::TooLarge
+    );
+    assert!(read_zine(&file, unpacked).is_ok());
+}
+
+// zipの見出しが、展開した後の大きさを実際より小さく書いていても、実際に展開した大きさで数える。見出しを書き換える前のファイルは、同じ上限で読み解ける。
+#[test]
+fn size_that_the_zip_header_declares_is_not_trusted() {
+    let manifest = long_text_manifest().to_string().into_bytes();
+    let unpacked = manifest.len() as u64;
+    let honest = zip_of(&[("manifest.json", manifest)]);
+    assert!(read_zine(&honest, unpacked).is_ok());
+
+    let lying = with_declared_size(honest, 1);
+
+    assert_eq!(
+        read_zine(&lying, unpacked - 1).unwrap_err(),
+        ReadZineError::TooLarge
+    );
 }
