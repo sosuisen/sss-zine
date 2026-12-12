@@ -1,0 +1,6 @@
+# The Rust version of this workspace. rustup installs it and uses it here.
+# The CI reads the same file, so a new Clippy cannot fail the CI by surprise.
+# To move to a new version, change the number in a pull request and fix what it reports.
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy", "llvm-tools-preview"]
