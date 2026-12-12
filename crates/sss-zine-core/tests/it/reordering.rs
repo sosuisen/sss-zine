@@ -1,4 +1,6 @@
-use sss_zine_core::{Event, Model, Object, ObjectId, Selection, TextSelectedEvent};
+use std::cmp::Ordering;
+
+use sss_zine_core::{DropSide, Event, Model, Object, ObjectId, Selection, TextSelectedEvent};
 
 use super::selection::model_with_images;
 use super::text::add_text;
@@ -164,4 +166,38 @@ fn object_reordered_event_panics_before_the_sheet_is_made() {
         id: other_ids[0],
         to: other_ids[1],
     });
+}
+
+// ドロップの側は、並べ替えの結果と合う。4枚のすべての組について、動かす前に聞いた答えが「上」なら、動かした後にそのオブジェクトは相手の上にあり、「下」なら下にある。自分自身へ動かすときは、答えはない。
+#[test]
+fn drop_side_agrees_with_the_order_after_the_move() {
+    let (model, ids) = model_with_images(4);
+
+    for &id in &ids {
+        for &to in &ids {
+            let side = model.sheet().unwrap().drop_side(id, to);
+            let mut moved = model.clone();
+            moved.handle(Event::ObjectReordered { id, to });
+            let order = order(&moved);
+            let place_of = |wanted| order.iter().position(|&object| object == wanted).unwrap();
+
+            let expected = match place_of(id).cmp(&place_of(to)) {
+                Ordering::Greater => Some(DropSide::Above),
+                Ordering::Less => Some(DropSide::Below),
+                Ordering::Equal => None,
+            };
+            assert_eq!(side, expected, "{id:?} to {to:?}");
+        }
+    }
+}
+
+// 台紙の上にないオブジェクトについては、ドロップの側の答えはない。画像が3枚ある別の台紙の、3枚目のIDを、画像が2枚の台紙に渡して確かめる。
+#[test]
+fn drop_side_is_unknown_for_an_object_that_is_not_on_the_sheet() {
+    let (_, other_ids) = model_with_images(3);
+    let (model, ids) = model_with_images(2);
+    let sheet = model.sheet().unwrap();
+
+    assert_eq!(sheet.drop_side(other_ids[2], ids[0]), None);
+    assert_eq!(sheet.drop_side(ids[0], other_ids[2]), None);
 }
