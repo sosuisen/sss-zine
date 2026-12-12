@@ -1,0 +1,237 @@
+use freya::prelude::*;
+use freya_testing::prelude::*;
+use tempfile::TempDir;
+
+use super::selection::frame_areas;
+use super::sheet_view::{Area, area_of, assert_near, drop_files, plain_png, show_sheet};
+use super::text::{add_text, click, items};
+
+const TEXT_OBJECT: &str = "テキストのオブジェクト";
+const RED: [u8; 3] = [255, 0, 0];
+
+struct ShownText {
+    characters: String,
+    underlined: String,
+    cursor: Option<usize>,
+    role: AccessibilityRole,
+    area: Area,
+}
+
+fn shown_texts(runner: &TestingRunner) -> Vec<ShownText> {
+    runner.find_many(|node, element| {
+        let accessibility = element.accessibility();
+        if accessibility.builder.label() != Some(TEXT_OBJECT) {
+            return None;
+        }
+        let paragraph = Paragraph::try_downcast(element)?;
+        let characters = paragraph.spans.iter().map(|span| &*span.text).collect();
+        let underlined = paragraph
+            .spans
+            .iter()
+            .filter(|span| span.text_style_data.text_decoration == Some(TextDecoration::Underline))
+            .map(|span| &*span.text)
+            .collect();
+        Some(ShownText {
+            characters,
+            underlined,
+            cursor: paragraph.cursor_index,
+            role: accessibility.builder.role(),
+            area: area_of(&node),
+        })
+    })
+}
+
+fn press(runner: &mut TestingRunner, key: NamedKey) {
+    runner.press_key(Key::Named(key));
+    runner.sync_and_update();
+}
+
+fn compose(runner: &mut TestingRunner, characters: &str) {
+    runner.send_event(PlatformEvent::ImePreedit {
+        name: ImeEventName::Preedit,
+        text: characters.to_owned(),
+        cursor: None,
+    });
+    runner.sync_and_update();
+    runner.sync_and_update();
+}
+
+fn type_characters(runner: &mut TestingRunner, characters: &str) {
+    runner.write_text(characters);
+    runner.sync_and_update();
+}
+
+// 足したテキストにキーボードで文字を打つと、台紙のテキストの末尾に足される。パネルの項目の文字も変わる。
+#[test]
+fn typed_characters_are_shown_at_the_end_of_the_added_text() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_text(&mut runner);
+
+    type_characters(&mut runner, "a");
+    type_characters(&mut runner, "日本");
+
+    assert_eq!(shown_texts(&runner)[0].characters, "テキストa日本");
+    assert_eq!(items(&runner)[0].name, "テキストa日本");
+}
+
+// Backspaceを押すと、台紙のテキストの末尾の1文字が消える。
+#[test]
+fn backspace_removes_the_last_shown_character() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_text(&mut runner);
+
+    press(&mut runner, NamedKey::Backspace);
+
+    assert_eq!(shown_texts(&runner)[0].characters, "テキス");
+}
+
+// Enterを押すと、行が増える。文字の高さは、1行のときより高くなる。
+#[test]
+fn enter_starts_a_new_line() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_text(&mut runner);
+    let one_line = shown_texts(&runner)[0].area.height;
+
+    press(&mut runner, NamedKey::Enter);
+    type_characters(&mut runner, "2行目");
+
+    let text = &shown_texts(&runner)[0];
+    assert_eq!(text.characters, "テキスト\n2行目");
+    assert!(text.area.height > one_line * 1.5);
+}
+
+// 長い文字は、テキストの幅で折り返される。枠の高さ（100px）を超えても、すべて表示される。選択の枠は、100pxのままである。
+#[test]
+fn long_text_wraps_at_its_width_and_runs_over_the_height_of_its_frame() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_text(&mut runner);
+    let one_line = shown_texts(&runner)[0].area.height;
+
+    type_characters(&mut runner, &"あ".repeat(60));
+
+    let text = &shown_texts(&runner)[0];
+    assert_near(text.area.width, 400.);
+    assert!(text.area.height > one_line * 2.5);
+    assert!(text.area.height > 100.);
+    assert_near(frame_areas(&runner)[0].height, 100.);
+}
+
+// 選択されているテキストの末尾に、カーソルが出る。選択されていないテキストには、出ない。カーソルの位置は、UTF-16の単位で数える。
+#[test]
+fn caret_is_shown_at_the_end_of_the_selected_text_only() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_text(&mut runner);
+    add_text(&mut runner);
+
+    type_characters(&mut runner, "😀");
+
+    let texts = shown_texts(&runner);
+    assert_eq!(texts[0].cursor, None);
+    assert_eq!(texts[1].characters, "テキスト😀");
+    assert_eq!(texts[1].cursor, Some(6));
+}
+
+// 日本語入力が働くように、選択されているテキストだけが、文字の入力欄の役割を持つ。
+#[test]
+fn only_the_selected_text_has_the_role_of_a_text_input() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_text(&mut runner);
+    add_text(&mut runner);
+
+    let texts = shown_texts(&runner);
+    assert_ne!(texts[0].role, AccessibilityRole::MultilineTextInput);
+    assert_eq!(texts[1].role, AccessibilityRole::MultilineTextInput);
+}
+
+// 日本語入力の変換中の文字は、テキストの末尾に、下線つきで出る。カーソルは、その後ろに出る。パネルの項目には、出ない。
+#[test]
+fn composing_characters_are_shown_underlined_after_the_text() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_text(&mut runner);
+
+    compose(&mut runner, "にほ");
+
+    let text = &shown_texts(&runner)[0];
+    assert_eq!(text.characters, "テキストにほ");
+    assert_eq!(text.underlined, "にほ");
+    assert_eq!(text.cursor, Some(6));
+    assert_eq!(items(&runner)[0].name, "テキスト");
+}
+
+// 変換を確定すると、下線つきの文字は消え、確定した文字がテキストに足される。
+#[test]
+fn committed_characters_replace_the_composing_characters() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_text(&mut runner);
+    compose(&mut runner, "にほん");
+
+    compose(&mut runner, "");
+    type_characters(&mut runner, "日本");
+
+    let text = &shown_texts(&runner)[0];
+    assert_eq!(text.characters, "テキスト日本");
+    assert_eq!(text.underlined, "");
+}
+
+// パネルでテキストの項目をクリックして選択を切り替えると、打った文字は、選択したテキストに入る。
+#[test]
+fn typed_characters_go_to_the_text_selected_in_the_panel() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_text(&mut runner);
+    add_text(&mut runner);
+    type_characters(&mut runner, "上");
+
+    let lower = items(&runner)[1].area.center();
+    click(&mut runner, lower);
+    type_characters(&mut runner, "下");
+
+    let texts = shown_texts(&runner);
+    assert_eq!(texts[0].characters, "テキスト下");
+    assert_eq!(texts[1].characters, "テキスト上");
+}
+
+// 画像を選択しているときに文字を打っても、テキストは変わらない。
+#[test]
+fn typing_does_nothing_while_an_image_is_selected() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_text(&mut runner);
+    drop_files(
+        &mut runner,
+        &[plain_png(dir.path(), "sample.png", 20, 20, RED)],
+        (100., 100.),
+    );
+    assert!(items(&runner)[0].is_selected);
+
+    type_characters(&mut runner, "あ");
+    press(&mut runner, NamedKey::Backspace);
+
+    assert_eq!(shown_texts(&runner)[0].characters, "テキスト");
+}
+
+// Ctrlを押しながら打った文字は、テキストに入らない。ショートカットのためのキーである。
+#[test]
+fn characters_typed_with_the_control_key_are_not_added() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_text(&mut runner);
+
+    runner.send_event(PlatformEvent::Keyboard {
+        name: KeyboardEventName::KeyDown,
+        key: Key::Character("s".to_owned()),
+        code: Code::KeyS,
+        modifiers: Modifiers::CONTROL,
+    });
+    runner.sync_and_update();
+
+    assert_eq!(shown_texts(&runner)[0].characters, "テキスト");
+}
