@@ -73,9 +73,9 @@ pub enum Event {
     ///
     /// The scale of the sheet follows the size.
     ResizeView {
-        /// The width of the area in pixels.
+        /// The width of the area in logical pixels.
         width: f32,
-        /// The height of the area in pixels.
+        /// The height of the area in logical pixels.
         height: f32,
     },
 }
@@ -125,7 +125,7 @@ impl Model {
         self.selection
     }
 
-    /// Returns the size of the area where the screen shows the sheet.
+    /// Returns the size of the area where the screen shows the sheet, in logical pixels.
     ///
     /// It is [`None`] until the screen tells the size.
     pub fn view_size(&self) -> Option<(f32, f32)> {
@@ -145,6 +145,7 @@ impl Model {
 
     /// Turns a point on the screen into a point on the sheet, in pixels of the sheet.
     ///
+    /// `view` and `sheet_origin` are in logical pixels.
     /// `sheet_origin` is the top left corner of the sheet on the screen.
     /// Returns [`None`] when the scale is unknown or 0: the sheet is not shown then.
     pub fn sheet_point(&self, view: (f32, f32), sheet_origin: (f32, f32)) -> Option<(f32, f32)> {
