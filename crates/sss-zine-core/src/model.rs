@@ -112,6 +112,19 @@ impl Model {
         self.selection
     }
 
+    /// Returns the selected image, or [`None`] when no image is selected.
+    pub fn selected_image(&self) -> Option<&ImageObject> {
+        match self.selection {
+            Selection::NoSelection => None,
+            Selection::ImageSelected(id) => self
+                .sheet
+                .as_ref()?
+                .images
+                .iter()
+                .find(|image| image.id == id),
+        }
+    }
+
     /// Handles an event from the screen.
     ///
     /// # Panics
