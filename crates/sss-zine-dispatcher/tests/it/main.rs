@@ -5,7 +5,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use sss_zine_core::{Event, SelectedEvent, Selection, SheetSize, TextSelectedEvent};
+use sss_zine_core::{
+    Event, ScreenEffect, SelectedEvent, Selection, SheetSize, TextSelectedEvent, read_zine,
+};
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_infra::Infra;
 use tempfile::TempDir;
@@ -173,4 +175,90 @@ fn store_starts_without_a_sheet_and_with_the_default_size() {
 
     assert!(store.model().sheet().is_none());
     assert_eq!(store.model().last_sheet_size(), SheetSize::default());
+}
+
+// 画面に関わるエフェクトは、インフラに渡らず、呼んだ側に返る。「保存」が押されると、保存する場所を尋ねるエフェクトが返り、ファイルは書かれない。
+#[test]
+fn screen_effect_goes_back_to_the_caller() {
+    let dir = TempDir::new().unwrap();
+    let (mut store, dispatcher) = start_with_sheet(dir.path());
+
+    let effects = dispatcher.dispatch(&mut store, Event::SavePressed);
+
+    assert_eq!(
+        effects,
+        [ScreenEffect::AskSavePath {
+            default_name: "無題.zine".to_owned()
+        }]
+    );
+    let files: Vec<_> = fs::read_dir(dir.path())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    assert_eq!(files, ["settings.json"]);
+}
+
+// ファイルの読み書きのエフェクトは、呼んだ側に返らない。台紙のサイズを選ぶと、設定が書かれ、何も返らない。
+#[test]
+fn file_effect_does_not_go_back_to_the_caller() {
+    let dir = TempDir::new().unwrap();
+    let (mut store, dispatcher) = start(dir.path());
+
+    let effects = dispatcher.dispatch(
+        &mut store,
+        Event::SheetSizeChosen(SheetSize::new(800, 600).unwrap()),
+    );
+
+    assert_eq!(effects, []);
+    assert!(dir.path().join("settings.json").exists());
+}
+
+// 保存する場所が選ばれると、インフラが、その場所に保存のファイルを書く。書いたファイルを読み解くと、同じ台紙である。保存の失敗は、覚えられない。
+#[test]
+fn chosen_save_path_gets_the_save_file() {
+    let dir = TempDir::new().unwrap();
+    let (mut store, dispatcher) = start_with_sheet(dir.path());
+    drop_file(&mut store, &dispatcher, png(dir.path(), "sample.png"));
+    let path = dir.path().join("sample.zine");
+
+    let effects = dispatcher.dispatch(&mut store, Event::SavePathChosen(path.clone()));
+
+    assert_eq!(effects, []);
+    let read = read_zine(&fs::read(&path).unwrap()).unwrap();
+    let sheet = store.model().sheet().unwrap();
+    assert_eq!(read.size(), sheet.size());
+    assert_eq!(read.objects().len(), 1);
+    let image = read.objects()[0].as_image().unwrap();
+    assert_eq!((image.width(), image.height()), (40, 30));
+    assert!(!store.model().has_save_failed());
+}
+
+// 保存のファイルを書けなかったことは、インフラからモデルに戻る。フォルダーのない場所を選ぶと、モデルは、保存の失敗を覚える。
+#[test]
+fn failed_write_of_the_save_file_goes_back_to_the_model() {
+    let dir = TempDir::new().unwrap();
+    let (mut store, dispatcher) = start_with_sheet(dir.path());
+    let path = dir.path().join("missing").join("sample.zine");
+
+    let effects = dispatcher.dispatch(&mut store, Event::SavePathChosen(path.clone()));
+
+    assert_eq!(effects, []);
+    assert!(!path.exists());
+    assert!(store.model().has_save_failed());
+}
+
+// 保存のダイアログが取り消されても、ファイルは書かれず、何も返らない。
+#[test]
+fn cancelled_save_writes_no_file() {
+    let dir = TempDir::new().unwrap();
+    let (mut store, dispatcher) = start_with_sheet(dir.path());
+
+    let effects = dispatcher.dispatch(&mut store, Event::SaveCancelled);
+
+    assert_eq!(effects, []);
+    let files: Vec<_> = fs::read_dir(dir.path())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    assert_eq!(files, ["settings.json"]);
 }
