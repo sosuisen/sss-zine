@@ -360,10 +360,7 @@ impl Model {
             self.sheet.is_none(),
             "contract: SheetSizeChosen must not arrive when a sheet exists"
         );
-        self.sheet = Some(Sheet {
-            size,
-            objects: Vec::new(),
-        });
+        self.sheet = Some(Sheet::new(size, Vec::new()));
         vec![Effect::File(FileEffect::WriteSettings(
             settings::settings_of(size),
         ))]
