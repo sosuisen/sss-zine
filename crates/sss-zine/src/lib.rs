@@ -157,6 +157,7 @@ impl Component for SheetView {
         let mut sheet_origin = use_state(|| None::<(f32, f32)>);
         let mut is_file_over = use_state(|| false);
         let handles = use_hook(ImageHandles::default);
+        let mut grab = use_state(|| None::<(f32, f32)>);
 
         let model_ref = model.read();
         let sheet = model_ref
@@ -170,6 +171,40 @@ impl Component for SheetView {
         let scale = measured.map(|area| fit_scale(size, area));
 
         let display_scale = Platform::get().current_window().scale_factor;
+
+        let pointer_on_sheet = move |event: &Event<PointerEventData>| {
+            let scale = (*area.peek()).map(|area| fit_scale(size, area))?;
+            let origin = (*sheet_origin.peek())?;
+            let location = event.global_location();
+            sheet_point((location.x as f32, location.y as f32), origin, scale)
+        };
+        let on_pointer_down = move |event: Event<PointerEventData>| {
+            if !event.is_primary() {
+                return;
+            }
+            let Some(point) = pointer_on_sheet(&event) else {
+                return;
+            };
+            let model_ref = model.peek();
+            if let Some(image) = model_ref.selected_image()
+                && image.contains(point)
+            {
+                grab.set(Some((
+                    point.0 - image.x() as f32,
+                    point.1 - image.y() as f32,
+                )));
+            }
+        };
+        let on_pointer_move = move |event: Event<PointerEventData>| {
+            if let Some(offset) = *grab.peek()
+                && let Some(point) = pointer_on_sheet(&event)
+            {
+                model.write().handle(ModelEvent::MoveSelected {
+                    x: point.0 - offset.0,
+                    y: point.1 - offset.1,
+                });
+            }
+        };
 
         let on_file_drop = move |event: Event<FileEventData>| {
             is_file_over.set(false);
@@ -212,6 +247,7 @@ impl Component for SheetView {
                 .height(Size::px(size.height() as f32 * scale))
                 .background((255, 255, 255))
                 .overflow(Overflow::Clip)
+                .on_pointer_down(on_pointer_down)
                 .on_sized(move |event: Event<SizedEventData>| {
                     sheet_origin.set_if_modified(Some((event.area.min_x(), event.area.min_y())));
                 })
@@ -238,6 +274,8 @@ impl Component for SheetView {
             .content(Content::Flex)
             .background((90, 90, 90))
             .on_file_drop(on_file_drop)
+            .on_global_pointer_move(on_pointer_move)
+            .on_global_pointer_up(move |_| grab.set_if_modified(None))
             .on_global_file_hover(move |_| is_file_over.set(true))
             .on_global_file_hover_cancelled(move |_| is_file_over.set(false))
             .child(
