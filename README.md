@@ -99,7 +99,9 @@ No lint checks these rules. Follow them by hand.
   A function that makes a value of its own type starts with a verb such as "Makes".
 - Doc comments have no `# Examples` section.
 - A private item has no doc comment (`///` or `//!`).
-  When the reason or a caution is worth keeping, write an ordinary `//` comment.
+- The code has no comment that gives a reason or a caution, and no comment that says what the code does.
+  A reason goes to a GitHub issue or an ADR.
+  The Japanese line above each test stays: it is the specification of the test.
   The `//!` comment at the top of a crate stays. This includes `main.rs` and the test crates.
 
 ### Coverage and mutation testing

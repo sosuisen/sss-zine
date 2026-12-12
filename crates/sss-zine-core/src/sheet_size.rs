@@ -15,9 +15,6 @@ pub struct SheetSizeError;
 
 impl SheetSize {
     /// The largest side in pixels.
-    ///
-    /// Why not larger: the PNG of the sheet is drawn in memory, and a side of 16384px is
-    /// already 1GB for a square sheet.
     pub const MAX_SIDE: u32 = 16384;
 
     /// Makes a sheet size from the width and the height in pixels.
@@ -49,11 +46,8 @@ impl SheetSize {
 
     /// Returns the text of a size field in half-width digits.
     ///
-    /// Returns `None` when the text has a character that is not a digit. Such a text must
-    /// not enter the field. Empty text is fine: the artist clears the field and types again.
-    ///
-    /// Why full-width digits pass: the screen cannot turn the IME off, and an artist who
-    /// types with the IME on gets full-width digits.
+    /// Full-width digits become half-width digits. Empty text stays empty.
+    /// Returns [`None`] when the text has a character that is not a digit.
     pub fn side_input(text: &str) -> Option<String> {
         text.chars().map(half_width_digit).collect()
     }
@@ -84,7 +78,6 @@ impl SheetSize {
 }
 
 fn parse_side(text: &str) -> Result<u32, SheetSizeError> {
-    // `u32::from_str` accepts a leading `+`. A side is digits only.
     let digits = SheetSize::side_input(text).ok_or(SheetSizeError)?;
     check_side(digits.parse::<u32>().map_err(|_| SheetSizeError)?)
 }
@@ -92,7 +85,6 @@ fn parse_side(text: &str) -> Result<u32, SheetSizeError> {
 fn half_width_digit(c: char) -> Option<char> {
     match c {
         '0'..='9' => Some(c),
-        // U+FF10 to U+FF19 are the full-width digits, in the same order as the ASCII digits.
         '０'..='９' => char::from_u32(c as u32 - '０' as u32 + '0' as u32),
         _ => None,
     }
@@ -139,7 +131,6 @@ impl SheetSizePreset {
 
 /// The presets, in the order of the menu.
 pub static SHEET_SIZE_PRESETS: [SheetSizePreset; 3] = [
-    // A4 is about 596pt x 842pt. At 144dpi, 1pt is 2px.
     preset("A4(144dpi)", 1192, 1684),
     preset("3:4", 1200, 1600),
     preset("1:1", 1000, 1000),

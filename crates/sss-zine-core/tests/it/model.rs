@@ -97,7 +97,6 @@ fn broken_settings_file_gives_the_default_size() {
 #[test]
 fn sheet_is_made_even_when_the_settings_cannot_be_saved() {
     let dir = TempDir::new().unwrap();
-    // A file stands where the settings folder should be.
     let blocked = dir.path().join("blocked");
     fs::write(&blocked, "").unwrap();
     let mut model = Model::new(&blocked);

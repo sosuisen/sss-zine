@@ -1,5 +1,3 @@
-// The model: the state of the app and the events that change it.
-
 use std::path::PathBuf;
 
 use crate::{SheetSize, settings};
@@ -60,7 +58,7 @@ impl Model {
     ///
     /// # Panics
     ///
-    /// Panics when the event breaks its contract. That is a bug of the screen (ADR 003).
+    /// Panics when the event breaks its contract.
     pub fn handle(&mut self, event: Event) {
         match event {
             Event::CreateSheet(size) => self.create_sheet(size),
@@ -73,7 +71,6 @@ impl Model {
             "contract: CreateSheet must not arrive when a sheet exists"
         );
         self.sheet = Some(Sheet { size });
-        // Why the error is dropped: the saved size only saves typing at the next launch.
         let _ = settings::save_last_sheet_size(&self.settings_dir, size);
     }
 }
