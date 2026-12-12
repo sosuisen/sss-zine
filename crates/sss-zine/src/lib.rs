@@ -9,7 +9,7 @@ use freya::prelude::*;
 use sss_zine_core::{Event as ModelEvent, Model, SHEET_SIZE_PRESETS, SheetSize, SheetSizePreset};
 
 /// The text of the preset menu while the fields differ from every preset.
-const NO_PRESET: &str = "規定値";
+const NO_PRESET: &str = "ユーザー指定値";
 
 /// The width of the sheet size dialog in pixels.
 const DIALOG_WIDTH: f32 = 360.;
