@@ -226,13 +226,83 @@ impl Component for SheetView {
 
         rect()
             .expanded()
+            .horizontal()
+            .content(Content::Flex)
             .background((90, 90, 90))
             .on_file_drop(on_file_drop)
             .on_global_file_hover(move |_| is_file_over.set(true))
             .on_global_file_hover_cancelled(move |_| is_file_over.set(false))
-            .child(bar)
-            .child(sheet_area)
+            .child(
+                rect()
+                    .width(Size::flex(1.))
+                    .height(Size::fill())
+                    .overflow(Overflow::Clip)
+                    .child(bar)
+                    .child(sheet_area),
+            )
+            .child(object_panel(sheet.images()))
     }
+}
+
+const OBJECT_PANEL_WIDTH: f32 = 240.;
+
+const THUMBNAIL_HEIGHT: f32 = 80.;
+
+fn object_panel(images: &[ImageObject]) -> Element {
+    let mut panel = rect()
+        .a11y_role(AccessibilityRole::List)
+        .a11y_alt("オブジェクトパネル")
+        .width(Size::px(OBJECT_PANEL_WIDTH))
+        .height(Size::fill())
+        .background((45, 45, 45))
+        .color((255, 255, 255));
+    if images.is_empty() {
+        panel = panel.child(
+            rect()
+                .width(Size::fill())
+                .padding(8.)
+                .child(label().text("オブジェクトはありません")),
+        );
+    } else {
+        panel = panel.child(
+            ScrollView::new()
+                .width(Size::fill())
+                .height(Size::fill())
+                .children(images.iter().rev().map(object_item)),
+        );
+    }
+    panel.into_element()
+}
+
+fn object_item(image: &ImageObject) -> Element {
+    let name = image.file_name();
+    rect()
+        .key(image.id())
+        .a11y_role(AccessibilityRole::ListItem)
+        .a11y_alt(name.clone())
+        .width(Size::fill())
+        .padding(8.)
+        .spacing(4.)
+        .child(
+            rect()
+                .a11y_role(AccessibilityRole::Image)
+                .a11y_alt("サムネイル")
+                .width(Size::fill())
+                .height(Size::px(THUMBNAIL_HEIGHT))
+                .child(
+                    ImageViewer::new(image.path().to_path_buf())
+                        .width(Size::fill())
+                        .height(Size::fill()),
+                ),
+        )
+        .child(
+            label()
+                .width(Size::fill())
+                .max_lines(1)
+                .text_overflow(TextOverflow::Ellipsis)
+                .text(name),
+        )
+        .into_element()
 }
 
 fn fit_scale(size: SheetSize, area: (f32, f32)) -> f32 {

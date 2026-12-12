@@ -58,6 +58,18 @@ fn dropped_png_file_is_added_at_its_pixel_size() {
     assert_eq!((images[0].width(), images[0].height()), (200, 100));
 }
 
+// 画像は、ファイル名を答える。フォルダーの部分は含まない。
+#[test]
+fn image_tells_its_file_name() {
+    let dir = TempDir::new().unwrap();
+    let mut model = model_with_sheet(dir.path());
+    let file = png(dir.path(), "sample.png", 20, 10);
+
+    drop_at(&mut model, &file, 500., 400.);
+
+    assert_eq!(model.sheet().unwrap().images()[0].file_name(), "sample.png");
+}
+
 // JPEGのファイルも、同じように追加される。
 #[test]
 fn dropped_jpeg_file_is_added_at_its_pixel_size() {
