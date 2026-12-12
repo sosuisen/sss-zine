@@ -290,3 +290,14 @@ fn saved_sheet_is_read_back_as_it_was() {
     let ids: Vec<_> = read.objects().iter().map(Object::id).collect();
     assert!(ids[0] != ids[1] && ids[1] != ids[2] && ids[0] != ids[2]);
 }
+
+// 同じ台紙を2回保存すると、同じ中身ができる。
+#[test]
+fn same_sheet_always_gives_the_same_bytes() {
+    let mut model = model_with_image_text_image();
+
+    let first = saved(&mut model);
+    let second = saved(&mut model);
+
+    assert_eq!(first, second);
+}
