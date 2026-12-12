@@ -1,7 +1,5 @@
 //! The size of a base sheet.
 
-use std::fmt;
-
 /// The size of a base sheet in pixels.
 ///
 /// Each side is from 1px to [`SheetSize::MAX_SIDE`]. A value outside this range cannot exist.
@@ -14,18 +12,6 @@ pub struct SheetSize {
 /// The text is not a sheet size.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SheetSizeError;
-
-impl fmt::Display for SheetSizeError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "each side of a sheet must be a whole number from 1 to {}",
-            SheetSize::MAX_SIDE
-        )
-    }
-}
-
-impl std::error::Error for SheetSizeError {}
 
 impl SheetSize {
     /// The largest side in pixels.
