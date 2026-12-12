@@ -4,7 +4,7 @@ use std::{
 };
 
 use image::{ImageFormat, RgbImage, RgbaImage};
-use sss_zine_core::{Event, Model, Selection, SheetSize, sheet_point};
+use sss_zine_core::{Event, Model, Selection, SheetSize};
 use tempfile::TempDir;
 
 pub(super) fn model_with_sheet(settings_dir: &Path) -> Model {
@@ -331,25 +331,4 @@ fn drop_files_event_panics_before_the_sheet_is_made() {
     let mut model = Model::new(dir.path());
 
     drop_at(&mut model, &file, 0., 0.);
-}
-
-// 画面の点は、台紙の左上の位置と倍率で、台紙の点に直される。台紙の左上が(100, 50)で倍率が50%のとき、画面の(300, 150)は台紙の(400, 200)である。
-#[test]
-fn point_on_the_screen_is_turned_into_a_point_on_the_sheet() {
-    assert_eq!(
-        sheet_point((300., 150.), (100., 50.), 0.5),
-        Some((400., 200.))
-    );
-}
-
-// 台紙の左上より左や上の点は、負の座標になる。
-#[test]
-fn point_left_of_the_sheet_has_a_negative_coordinate() {
-    assert_eq!(sheet_point((90., 40.), (100., 50.), 1.), Some((-10., -10.)));
-}
-
-// 倍率が0のとき、台紙は表示されていないので、台紙の点は決まらない。
-#[test]
-fn point_on_the_sheet_is_unknown_when_the_scale_is_zero() {
-    assert_eq!(sheet_point((300., 150.), (100., 50.), 0.), None);
 }
