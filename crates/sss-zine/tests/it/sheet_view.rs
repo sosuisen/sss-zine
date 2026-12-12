@@ -370,31 +370,33 @@ fn image_dropped_outside_the_sheet_is_shown_at_the_center_of_the_sheet() {
     }
 }
 
-// 重なった画像は、後から落とした画像が上に描かれる。赤、緑、青の順に、60pxずつ右下へずらして落とす。赤と緑が重なる所は緑、緑と青が重なる所は青、3枚が重なる所は青である。
+// 重なった画像は、後から落とした画像が上に描かれる。色の違う5枚の画像（200px×200px）を、40pxずつ右下へずらして落とす。それぞれの画像の左上の角の近くでは、その画像と、先に落としたすべての画像が重なる。そこに描かれるのは、その画像の色である。
 #[test]
 fn image_dropped_later_is_painted_over_the_earlier_images() {
-    const RED: [u8; 3] = [255, 0, 0];
-    const GREEN: [u8; 3] = [0, 255, 0];
-    const BLUE: [u8; 3] = [0, 0, 255];
+    let colors = [
+        [255, 0, 0],
+        [0, 255, 0],
+        [0, 0, 255],
+        [255, 255, 0],
+        [255, 0, 255],
+    ];
+    let shifts = [-80., -40., 0., 40., 80.];
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
     let (x, y) = sheet_area(&runner).center();
 
-    for (name, color, shift) in [
-        ("red.png", RED, -60.),
-        ("green.png", GREEN, 0.),
-        ("blue.png", BLUE, 60.),
-    ] {
-        let file = plain_png(dir.path(), name, 200, color);
+    for (index, (color, shift)) in colors.into_iter().zip(shifts).enumerate() {
+        let file = plain_png(dir.path(), &format!("sample{index}.png"), 200, color);
         drop_files(&mut runner, &[file], (x + shift, y + shift));
     }
-    wait_for_color(&mut runner, (x - 150., y - 150.), RED);
-    wait_for_color(&mut runner, (x + 80., y - 80.), GREEN);
-    wait_for_color(&mut runner, (x + 150., y + 150.), BLUE);
+    for (color, shift) in colors.into_iter().zip(shifts) {
+        wait_for_color(&mut runner, (x + shift + 90., y + shift - 90.), color);
+    }
 
-    assert_eq!(painted_color(&mut runner, (x - 60., y - 60.)), GREEN);
-    assert_eq!(painted_color(&mut runner, (x + 60., y + 60.)), BLUE);
-    assert_eq!(painted_color(&mut runner, (x, y)), BLUE);
+    for (color, shift) in colors.into_iter().zip(shifts) {
+        let corner = (x + shift - 90., y + shift - 90.);
+        assert_eq!(painted_color(&mut runner, corner), color, "at {corner:?}");
+    }
 }
 
 // 2枚目の画像を落とすと、画像は2つ表示される。
