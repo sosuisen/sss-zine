@@ -71,6 +71,39 @@ cargo run -p storymap-image
 cargo test --workspace
 ```
 
+### Documentation lints
+
+The lints of Clippy, rustc, and rustdoc check the doc comments.
+Run both commands before you open a pull request:
+
+```
+cargo clippy --workspace --all-targets
+cargo doc --no-deps --workspace
+```
+
+A public function that returns `Result` needs a `# Errors` section.
+A public function that can panic needs a `# Panics` section.
+A missing section is an error. The other lints give warnings.
+Fix the warnings too.
+
+The settings are in the `[workspace.lints]` tables of `Cargo.toml`.
+
+Caution: the two lints for these sections check only public functions.
+The lint for `# Panics` sees a panic only in the body of the function itself.
+It does not see a panic in a function that the body calls.
+Write the `# Panics` section by hand in that case.
+
+No lint checks these rules. Follow them by hand.
+
+- The summary of a function that returns a value starts with "Returns the".
+  A function that makes a value of its own type starts with a verb such as "Makes".
+- Doc comments have no `# Examples` section.
+- A private item has no doc comment (`///` or `//!`).
+- The code has no comment that gives a reason or a caution, and no comment that says what the code does.
+  A reason goes to a GitHub issue or an ADR.
+  The Japanese line above each test stays: it is the specification of the test.
+  The `//!` comment at the top of a crate stays. This includes `main.rs` and the test crates.
+
 ### Coverage and mutation testing
 
 [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov) measures the coverage.
