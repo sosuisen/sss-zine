@@ -18,6 +18,7 @@ linker = "rust-lld.exe"
 # Why one string and not an array: a worktree under .claude/worktrees/ reads this file twice,
 # its own copy and the copy of the repository above it. Cargo joins arrays from both files,
 # and the joined command does not run. A string from the nearer file replaces the other.
+# Caution: cargo splits the string at spaces. An argument with a space cannot be passed.
 #
 # `[/\\]` in the pattern: the paths have backslashes on Windows.
 [alias]
