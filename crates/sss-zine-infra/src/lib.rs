@@ -4,8 +4,8 @@
 //! It does not depend on the GUI library.
 
 use std::{
-    fs,
-    io::{self, Write},
+    fs::{self, File},
+    io::{self, Read, Write},
     path::{Path, PathBuf},
 };
 
@@ -66,11 +66,14 @@ impl Infra {
 }
 
 fn read_within(path: &Path, max_size: u64) -> Option<Vec<u8>> {
-    let size = fs::metadata(path).ok()?.len();
-    if size > max_size {
-        return None;
-    }
-    fs::read(path).ok()
+    let mut bytes = Vec::new();
+    File::open(path)
+        .ok()?
+        .take(max_size.saturating_add(1))
+        .read_to_end(&mut bytes)
+        .ok()?;
+    let size = u64::try_from(bytes.len()).ok()?;
+    (size <= max_size).then_some(bytes)
 }
 
 fn replace_file(path: &Path, bytes: &[u8]) -> io::Result<()> {
