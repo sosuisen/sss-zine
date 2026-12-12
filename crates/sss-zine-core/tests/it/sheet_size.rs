@@ -1,4 +1,4 @@
-use sss_zine_core::SheetSize;
+use sss_zine_core::{SHEET_SIZE_PRESETS, SheetSize};
 
 // 台紙サイズは、横と縦のpxの文字列から作られる。
 #[test]
@@ -46,4 +46,28 @@ fn the_largest_side_is_accepted_and_one_more_is_rejected() {
 #[test]
 fn one_pixel_is_the_smallest_side() {
     assert!(SheetSize::parse("1", "1").is_ok());
+}
+
+// 規定値は、A4(144dpi)、3:4、1:1の3つで、この順に並ぶ。
+#[test]
+fn presets_are_a4_then_three_to_four_then_square() {
+    let presets: Vec<_> = SHEET_SIZE_PRESETS
+        .iter()
+        .map(|preset| (preset.name(), preset.size().width(), preset.size().height()))
+        .collect();
+
+    assert_eq!(
+        presets,
+        [
+            ("A4(144dpi)", 1192, 1684),
+            ("3:4", 1200, 1600),
+            ("1:1", 1000, 1000),
+        ]
+    );
+}
+
+// 既定の台紙サイズは、最初の規定値である。
+#[test]
+fn default_size_is_the_first_preset() {
+    assert_eq!(SheetSize::default(), SHEET_SIZE_PRESETS[0].size());
 }

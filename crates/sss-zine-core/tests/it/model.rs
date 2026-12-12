@@ -39,14 +39,14 @@ fn create_sheet_event_panics_when_a_sheet_exists() {
     model.handle(Event::CreateSheet(size(800, 600)));
 }
 
-// 初めての起動では、前回のサイズは既定の1200px×1600pxである。
+// 初めての起動では、前回のサイズは、最初の規定値であるA4(144dpi)の1192px×1684pxである。
 #[test]
 fn last_sheet_size_is_the_default_on_the_first_launch() {
     let dir = TempDir::new().unwrap();
 
     let model = Model::new(dir.path());
 
-    assert_eq!(model.last_sheet_size(), size(1200, 1600));
+    assert_eq!(model.last_sheet_size(), size(1192, 1684));
 }
 
 // 台紙を作ると、そのサイズが設定のフォルダーに保存され、次の起動で読まれる。
@@ -89,7 +89,7 @@ fn broken_settings_file_gives_the_default_size() {
 
         let model = Model::new(dir.path());
 
-        assert_eq!(model.last_sheet_size(), size(1200, 1600), "{content}");
+        assert_eq!(model.last_sheet_size(), size(1192, 1684), "{content}");
     }
 }
 
