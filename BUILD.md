@@ -17,6 +17,14 @@ The repository has two Cargo workspaces.
   - `crates/sss-zine` is the GUI. It uses [Freya](https://freyaui.dev/).
 - The `tools` workspace holds the tools for development.
 
+## App icon
+
+`images/icon.ico` is the icon of the app.
+The build puts it into the exe file.
+The window reads its icon from the exe file.
+To change the icon, replace `images/icon.ico` and build again.
+`images/icon.png` is the picture that the icon was made from.
+
 ## Story map image
 
 `docs/sss-zine.png` is made from `docs/storymap.md`.
