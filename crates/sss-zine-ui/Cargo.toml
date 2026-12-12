@@ -8,7 +8,8 @@ repository.workspace = true
 
 [dependencies]
 freya = { version = "0.5.4", features = ["engine"] }
-# The sheet is drawn as a PNG image without a window with it (ADR 001). The tests use it too.
+# Draws the sheet as a PNG image without a window (ADR 001).
+# The tests use it too.
 freya-testing = "0.5.4"
 rfd = { version = "0.17.2", default-features = false }
 sss-zine-core = { path = "../sss-zine-core" }
