@@ -1,7 +1,7 @@
 use std::{cmp::Ordering, path::PathBuf};
 
 use crate::{
-    Effect, FileEffect, ImageObject, Object, ObjectId, SheetSize, TextObject,
+    Effect, FileEffect, ImageObject, Object, ObjectId, ScreenEffect, SheetSize, TextObject,
     image_object::{DecodedImage, decode},
     settings,
 };
@@ -128,6 +128,10 @@ pub enum Event {
         /// The object under the drop. The dragged object takes its place.
         to: ObjectId,
     },
+    /// The artist pressed the save button.
+    ///
+    /// The model asks where to save the sheet with [`ScreenEffect::AskSavePath`].
+    SavePressed,
     /// The area where the screen shows the sheet got a size.
     ///
     /// The scale of the sheet follows the size.
@@ -151,6 +155,7 @@ pub struct Model {
 }
 
 const SHEET_MARGIN: f32 = 16.;
+const DEFAULT_SAVE_NAME: &str = "無題.zine";
 const NEW_TEXT_FONT_SIZE: u32 = 32;
 const NEW_TEXT_WIDTH: u32 = 400;
 const NEW_TEXT_HEIGHT: u32 = 100;
@@ -276,9 +281,16 @@ impl Model {
             Event::AddTextPressed => self.add_text(),
             Event::ObjectClicked(id) => self.click_object(id),
             Event::ObjectReordered { id, to } => self.reorder_object(id, to),
+            Event::SavePressed => return self.ask_save_path(),
             Event::ViewResized { width, height } => self.view_resized(width, height),
         }
         Vec::new()
+    }
+
+    fn ask_save_path(&mut self) -> Vec<Effect> {
+        vec![Effect::Screen(ScreenEffect::AskSavePath {
+            default_name: DEFAULT_SAVE_NAME.to_owned(),
+        })]
     }
 
     fn create_sheet(&mut self, size: SheetSize) -> Vec<Effect> {

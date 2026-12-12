@@ -65,6 +65,7 @@ impl Dispatcher {
             for effect in effects {
                 match effect {
                     Effect::File(effect) => events.extend(self.infra.run(effect)),
+                    Effect::Screen(_) => {}
                 }
             }
         }
