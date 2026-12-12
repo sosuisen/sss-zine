@@ -209,7 +209,8 @@ impl Model {
             Event::ExportPressed => return self.ask_export_path(),
             Event::ExportPathChosen(path) => return self.draw_to(path),
             Event::ExportCancelled => self.cancel_export(),
-            Event::SheetPngDrawn { .. } | Event::PngFileWritten { .. } => {}
+            Event::SheetPngDrawn { path, bytes } => return self.write_png(path, bytes),
+            Event::PngFileWritten { succeeded, .. } => self.png_file_written(succeeded),
             Event::ViewResized { width, height } => self.view_resized(width, height),
         }
         Vec::new()
@@ -217,6 +218,7 @@ impl Model {
 
     fn artist_acted(&mut self) {
         self.has_save_failed = false;
+        self.has_export_failed = false;
         self.open_failure = None;
     }
 
@@ -272,11 +274,12 @@ impl Model {
         })]
     }
 
-    fn ask_export_path(&self) -> Vec<Effect> {
+    fn ask_export_path(&mut self) -> Vec<Effect> {
         assert!(
             self.sheet.is_some(),
             "contract: ExportPressed must not arrive before the sheet is made"
         );
+        self.artist_acted();
         vec![Effect::Screen(ScreenEffect::AskExportPath {
             default_name: DEFAULT_EXPORT_NAME.to_owned(),
         })]
@@ -291,6 +294,28 @@ impl Model {
             sheet,
             path: with_extension(path, PNG_EXTENSION),
         })]
+    }
+
+    fn write_png(&mut self, path: PathBuf, bytes: Option<Vec<u8>>) -> Vec<Effect> {
+        assert!(
+            self.sheet.is_some(),
+            "contract: SheetPngDrawn must not arrive before the sheet is made"
+        );
+        match bytes {
+            Some(bytes) => vec![Effect::File(FileEffect::WritePngFile { path, bytes })],
+            None => {
+                self.has_export_failed = true;
+                Vec::new()
+            }
+        }
+    }
+
+    fn png_file_written(&mut self, succeeded: bool) {
+        assert!(
+            self.sheet.is_some(),
+            "contract: PngFileWritten must not arrive before the sheet is made"
+        );
+        self.has_export_failed = !succeeded;
     }
 
     fn cancel_export(&self) {
