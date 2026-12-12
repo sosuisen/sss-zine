@@ -30,12 +30,23 @@ impl SheetSize {
 
     /// Makes a sheet size from the text of the width and the height in pixels.
     ///
-    /// Spaces around the numbers are ignored.
+    /// Full-width digits are read as half-width digits.
     pub fn parse(width: &str, height: &str) -> Result<Self, SheetSizeError> {
         Ok(Self {
             width: parse_side(width)?,
             height: parse_side(height)?,
         })
+    }
+
+    /// Turns the text of a size field into half-width digits.
+    ///
+    /// Returns `None` when the text has a character that is not a digit. Such a text must
+    /// not enter the field. Empty text is fine: the artist clears the field and types again.
+    ///
+    /// Why full-width digits pass: the screen cannot turn the IME off, and an artist who
+    /// types with the IME on gets full-width digits.
+    pub fn side_input(text: &str) -> Option<String> {
+        text.chars().map(half_width_digit).collect()
     }
 
     /// The width in pixels.
@@ -50,12 +61,18 @@ impl SheetSize {
 }
 
 fn parse_side(text: &str) -> Result<u32, SheetSizeError> {
-    let text = text.trim();
     // `u32::from_str` accepts a leading `+`. A side is digits only.
-    if text.is_empty() || !text.bytes().all(|b| b.is_ascii_digit()) {
-        return Err(SheetSizeError);
+    let digits = SheetSize::side_input(text).ok_or(SheetSizeError)?;
+    check_side(digits.parse::<u32>().map_err(|_| SheetSizeError)?)
+}
+
+fn half_width_digit(c: char) -> Option<char> {
+    match c {
+        '0'..='9' => Some(c),
+        // U+FF10 to U+FF19 are the full-width digits, in the same order as the ASCII digits.
+        '０'..='９' => char::from_u32(c as u32 - '０' as u32 + '0' as u32),
+        _ => None,
     }
-    check_side(text.parse::<u32>().map_err(|_| SheetSizeError)?)
 }
 
 fn check_side(side: u32) -> Result<u32, SheetSizeError> {

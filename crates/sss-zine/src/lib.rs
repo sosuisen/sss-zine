@@ -70,10 +70,12 @@ impl Component for SheetSizeDialog {
             dialog = dialog.child(label().color((200, 0, 0)).text(invalid_size_text()));
         }
         dialog = dialog.child(
-            Button::new()
-                .enabled(size.is_ok())
-                .on_press(on_create)
-                .child("作成"),
+            rect().width(Size::fill()).center().child(
+                Button::new()
+                    .enabled(size.is_ok())
+                    .on_press(on_create)
+                    .child("作成"),
+            ),
         );
 
         rect()
@@ -123,13 +125,28 @@ fn preset_text(preset: &SheetSizePreset) -> String {
     format!("{} - {}x{}", preset.name(), size.width(), size.height())
 }
 
-fn side_field(name: &'static str, value: State<String>) -> impl IntoElement {
+fn side_field(name: &'static str, mut value: State<String>) -> impl IntoElement {
+    // Only digits enter the field. Full-width digits enter as half-width digits.
+    let on_validate = |validator: InputValidator| {
+        let is_digits = SheetSize::side_input(&validator.text()).is_some();
+        validator.set_valid(is_digits);
+    };
+    let setter = WritableSetter::new(value, move |text: String| {
+        let digits = SheetSize::side_input(&text)
+            .expect("contract: the field refuses text that is not digits");
+        value.set(digits);
+    });
+
     rect()
         .horizontal()
         .cross_align(Alignment::Center)
         .spacing(8.)
         .child(label().text(name))
-        .child(Input::new(value).width(Size::px(120.)))
+        .child(
+            Input::new(setter)
+                .on_validate(on_validate)
+                .width(Size::px(120.)),
+        )
         .child(label().text("px"))
 }
 
