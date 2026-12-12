@@ -2,6 +2,7 @@
 
 mod dragging;
 mod object_panel;
+mod reordering;
 mod selection;
 mod sheet_size_dialog;
 mod sheet_view;
