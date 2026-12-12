@@ -3,12 +3,12 @@
 //! This crate turns what the artist does into events for the model (`sss-zine-core`) and
 //! draws the state of the model.
 
-use std::path::PathBuf;
+use std::{cell::RefCell, collections::HashMap, path::PathBuf, rc::Rc, sync::Arc};
 
 use freya::{elements::image::ImageHandle, engine::prelude::AlphaType, prelude::*};
 use sss_zine_core::{
-    Event as ModelEvent, ImageObject, Model, SHEET_SIZE_PRESETS, SheetSize, SheetSizePreset,
-    sheet_point,
+    Event as ModelEvent, ImageObject, Model, ObjectId, SHEET_SIZE_PRESETS, SheetSize,
+    SheetSizePreset, sheet_point,
 };
 
 const NO_PRESET: &str = "ユーザー指定値";
@@ -156,6 +156,7 @@ impl Component for SheetView {
         let mut area = use_state(|| None::<(f32, f32)>);
         let mut sheet_origin = use_state(|| None::<(f32, f32)>);
         let mut is_file_over = use_state(|| false);
+        let handles = use_hook(ImageHandles::default);
 
         let model_ref = model.read();
         let sheet = model_ref
@@ -212,17 +213,9 @@ impl Component for SheetView {
                 .on_sized(move |event: Event<SizedEventData>| {
                     sheet_origin.set_if_modified(Some((event.area.min_x(), event.area.min_y())));
                 })
-                .children(
-                    sheet
-                        .images()
-                        .iter()
-                        .enumerate()
-                        .map(|(index, image)| ImageView {
-                            image: image.clone(),
-                            scale,
-                            layer: object_layer(index),
-                        }),
-                );
+                .children(sheet.images().iter().enumerate().map(|(index, image)| {
+                    image_view(image, handles.of(image), scale, object_layer(index))
+                }));
             if *is_file_over.read() {
                 sheet_rect = sheet_rect.border(
                     Border::new()
@@ -250,7 +243,7 @@ impl Component for SheetView {
                     .child(bar)
                     .child(sheet_area),
             )
-            .child(object_panel(sheet.images()))
+            .child(object_panel(sheet.images(), &handles))
     }
 }
 
@@ -258,7 +251,7 @@ const OBJECT_PANEL_WIDTH: f32 = 240.;
 
 const THUMBNAIL_HEIGHT: f32 = 80.;
 
-fn object_panel(images: &[ImageObject]) -> Element {
+fn object_panel(images: &[ImageObject], handles: &ImageHandles) -> Element {
     let mut panel = rect()
         .a11y_role(AccessibilityRole::List)
         .a11y_alt("オブジェクトパネル")
@@ -278,24 +271,32 @@ fn object_panel(images: &[ImageObject]) -> Element {
             ScrollView::new()
                 .width(Size::fill())
                 .height(Size::fill())
-                .children(images.iter().rev().map(object_item)),
+                .children(
+                    images
+                        .iter()
+                        .rev()
+                        .map(|image| object_item(image, handles.of(image))),
+                ),
         );
     }
     panel.into_element()
 }
 
-fn object_item(image: &ImageObject) -> Element {
-    let name = image.file_name();
+fn object_item(object: &ImageObject, handle: ImageHandle) -> Element {
+    let name = object.file_name();
     rect()
-        .key(image.id())
+        .key(object.id())
         .a11y_role(AccessibilityRole::ListItem)
         .a11y_alt(name.clone())
         .width(Size::fill())
         .padding(8.)
         .spacing(4.)
-        .child(Thumbnail {
-            image: image.clone(),
-        })
+        .child(
+            image(handle)
+                .a11y_alt("サムネイル")
+                .width(Size::fill())
+                .height(Size::px(THUMBNAIL_HEIGHT)),
+        )
         .child(
             label()
                 .width(Size::fill())
@@ -306,23 +307,6 @@ fn object_item(image: &ImageObject) -> Element {
         .into_element()
 }
 
-#[derive(PartialEq)]
-struct Thumbnail {
-    image: ImageObject,
-}
-
-impl Component for Thumbnail {
-    fn render(&self) -> impl IntoElement {
-        let object = &self.image;
-        let handle = use_hook(|| image_handle(object));
-
-        image(handle)
-            .a11y_alt("サムネイル")
-            .width(Size::fill())
-            .height(Size::px(THUMBNAIL_HEIGHT))
-    }
-}
-
 fn fit_scale(size: SheetSize, area: (f32, f32)) -> f32 {
     size.fit_scale(area.0 - 2. * SHEET_MARGIN, area.1 - 2. * SHEET_MARGIN)
 }
@@ -331,28 +315,39 @@ fn object_layer(index: usize) -> i16 {
     i16::try_from(index).unwrap_or(i16::MAX)
 }
 
-#[derive(PartialEq)]
-struct ImageView {
-    image: ImageObject,
-    scale: f32,
-    layer: i16,
+fn image_view(object: &ImageObject, handle: ImageHandle, scale: f32, layer: i16) -> Element {
+    image(handle)
+        .key(object.id())
+        .layer(layer)
+        .a11y_alt("画像")
+        .position(
+            Position::new_absolute()
+                .left(object.x() as f32 * scale)
+                .top(object.y() as f32 * scale),
+        )
+        .width(Size::px(object.width() as f32 * scale))
+        .height(Size::px(object.height() as f32 * scale))
+        .into_element()
 }
 
-impl Component for ImageView {
-    fn render(&self) -> impl IntoElement {
-        let object = &self.image;
-        let handle = use_hook(|| image_handle(object));
+#[derive(Clone, Default)]
+struct ImageHandles(Rc<RefCell<HashMap<ObjectId, ImageHandle>>>);
 
-        image(handle)
-            .layer(self.layer)
-            .a11y_alt("画像")
-            .position(
-                Position::new_absolute()
-                    .left(object.x() as f32 * self.scale)
-                    .top(object.y() as f32 * self.scale),
-            )
-            .width(Size::px(object.width() as f32 * self.scale))
-            .height(Size::px(object.height() as f32 * self.scale))
+impl ImageHandles {
+    fn of(&self, image: &ImageObject) -> ImageHandle {
+        self.0
+            .borrow_mut()
+            .entry(image.id())
+            .or_insert_with(|| image_handle(image))
+            .clone()
+    }
+}
+
+struct Pixels(Arc<Vec<u8>>);
+
+impl AsRef<[u8]> for Pixels {
+    fn as_ref(&self) -> &[u8] {
+        &self.0
     }
 }
 
@@ -360,7 +355,7 @@ fn image_handle(image: &ImageObject) -> ImageHandle {
     ImageHandle::from_rgba(
         image.width(),
         image.height(),
-        Bytes::from_owner(image.pixels().clone()),
+        Bytes::from_owner(Pixels(image.pixels().clone())),
         AlphaType::Unpremul,
     )
     .expect("contract: the pixels of an image fill its width and height")

@@ -20,7 +20,7 @@ pub struct ImageObject {
     pub(crate) height: u32,
     pub(crate) x: i32,
     pub(crate) y: i32,
-    pub(crate) pixels: Arc<[u8]>,
+    pub(crate) pixels: Arc<Vec<u8>>,
 }
 
 impl ImageObject {
@@ -71,7 +71,7 @@ impl ImageObject {
     /// The pixels go row by row from the top left.
     /// Each pixel takes 4 bytes: red, green, blue and alpha.
     /// The colors are not multiplied by the alpha.
-    pub fn pixels(&self) -> &Arc<[u8]> {
+    pub fn pixels(&self) -> &Arc<Vec<u8>> {
         &self.pixels
     }
 }
@@ -79,7 +79,7 @@ impl ImageObject {
 pub(crate) struct DecodedImage {
     pub(crate) width: u32,
     pub(crate) height: u32,
-    pub(crate) pixels: Arc<[u8]>,
+    pub(crate) pixels: Arc<Vec<u8>>,
 }
 
 pub(crate) fn decode(path: &Path) -> Option<DecodedImage> {
@@ -93,6 +93,6 @@ pub(crate) fn decode(path: &Path) -> Option<DecodedImage> {
     Some(DecodedImage {
         width: image.width(),
         height: image.height(),
-        pixels: image.into_raw().into(),
+        pixels: Arc::new(image.into_raw()),
     })
 }
