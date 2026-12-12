@@ -34,7 +34,7 @@ sss-zineは、描き手がzineのページを作るためのデスクトップ�
 
 | モジュール | 主な型 | 役割 |
 | --- | --- | --- |
-| `sheet_size` | `SheetSize`、`SheetSizeError`、`SheetSizePreset`、`SHEET_SIZE_PRESETS` | 台紙のサイズ。各辺は1pxから16384pxで、範囲の外の値は作れない。文字列から作る`parse`を持つ。`SHEET_SIZE_PRESETS`は、ダイアログのメニューに出す3つの規定値である。`SheetSizePreset::matching`は、サイズから規定値を探す。 |
+| `sheet_size` | `SheetSize`、`SheetSizeError`、`SheetSizePreset`、`SHEET_SIZE_PRESETS` | 台紙のサイズ。各辺は1pxから16384pxで、範囲の外の値は作れない。文字列から作る`parse`を持つ。`side_input`は、入力欄の文字列を半角の数字に直し、数字でない文字があれば断る。`SHEET_SIZE_PRESETS`は、ダイアログのメニューに出す3つの規定値である。`SheetSizePreset::matching`は、サイズから規定値を探す。 |
 | `model` | `Model`、`Event`、`Sheet` | アプリの状態。`Model::handle`が`Event`を受けて、状態を変える。契約に違反するイベントが届くと、panicする。 |
 | `settings` | （公開しない） | 設定のファイルを読み書きする。 |
 
@@ -73,7 +73,7 @@ sss-zineは、描き手がzineのページを作るためのデスクトップ�
 
 ### 台紙を作る
 
-1. 描き手が、横と縦をpxで入力する。プルダウンメニューで規定値を選ぶと、その値が横と縦の入力欄に入る。
+1. 描き手が、横と縦をpxで入力する。入力欄は、打たれるたびに`SheetSize::side_input`を呼ぶ。数字でない文字は入れず、全角の数字は半角に直す。プルダウンメニューで規定値を選ぶと、その値が横と縦の入力欄に入る。
 2. ダイアログは、入力のたびに`SheetSize::parse`を呼ぶ。台紙のサイズとして正しくない間は、理由を表示して、「作成」を無効にする。メニューには、入力欄の値と同じサイズの規定値を、選ばれたものとして表示する。規定値は、`SheetSizePreset::matching`で探す。
 3. 描き手が「作成」を押す。ダイアログは、`Event::CreateSheet`を`Model::handle`に渡す。
 4. `Model`は、台紙を作り、そのサイズを設定のファイルに保存する。
