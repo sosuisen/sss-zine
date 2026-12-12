@@ -182,3 +182,16 @@ fn typing_a_different_size_clears_the_selected_preset() {
     assert!(has_label(&runner, NO_PRESET));
     assert!(!has_label(&runner, A4));
 }
+
+// メニューで別の規定値を選んでも、ダイアログの幅は変わらない。ダイアログは画面の中央にあるので、幅が変わると見出しの位置が動く。
+#[test]
+fn dialog_keeps_its_width_when_another_preset_is_chosen() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+    let before = label_center(&runner, DIALOG_TITLE).unwrap();
+
+    click_label(&mut runner, A4);
+    click_label(&mut runner, SQUARE);
+
+    assert_eq!(label_center(&runner, DIALOG_TITLE).unwrap(), before);
+}
