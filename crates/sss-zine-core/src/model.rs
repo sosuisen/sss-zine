@@ -49,7 +49,7 @@ pub enum Selection {
     TextSelected(ObjectId),
 }
 
-/// What the screen tells the model.
+/// What the outside tells the model: what the artist did, and the answers to the effects.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
     /// The artist chose the size in the dialog at launch.

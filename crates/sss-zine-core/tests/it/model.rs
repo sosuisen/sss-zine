@@ -40,9 +40,9 @@ fn last_sheet_size_is_the_default_on_the_first_launch() {
     assert_eq!(model.last_sheet_size(), size(1192, 1684));
 }
 
-// 台紙を作ると、モデルは、設定のファイルに書く中身を画面に渡す。その中身から始めたモデルは、同じサイズを前回のサイズとして答える。
+// 台紙を作ると、モデルは、設定のファイルに書く中身を、エフェクトで返す。その中身から始めたモデルは、同じサイズを前回のサイズとして答える。
 #[test]
-fn created_sheet_size_is_handed_to_the_screen_and_read_on_the_next_launch() {
+fn created_sheet_size_is_returned_as_settings_and_read_on_the_next_launch() {
     let mut first = Model::new(None);
 
     let effects = first.handle(Event::SheetSizeChosen(size(640, 480)));
@@ -70,9 +70,9 @@ fn broken_settings_give_the_default_size() {
     }
 }
 
-// テキストの追加、オブジェクトのクリック、表示領域の大きさの変更では、モデルは、画面に何も頼まない。
+// テキストの追加、オブジェクトのクリック、表示領域の大きさの変更では、エフェクトは返らない。
 #[test]
-fn events_that_only_change_the_model_ask_nothing_of_the_screen() {
+fn events_that_only_change_the_model_return_no_effect() {
     let mut model = Model::new(None);
     model.handle(Event::SheetSizeChosen(size(640, 480)));
 
