@@ -115,7 +115,7 @@ GUIの状態と状態を変えるイベントを、コアのステートマシ�
 ### このプロジェクトでの形
 
 台紙の上での操作を、選択の状態のステートマシンで表す（[ADR 003](adr/adr-003-selection-state-machine.md)）。
-状態とイベントの表はADR 003にある。
+状態とイベントの表は[状態とイベント](state.md)にある。
 
 - 状態は列挙型`Selection`である。列挙子は`NoSelection`、`ImageSelected`、`TextSelected`の3つである。
 - `ImageSelected`と`TextSelected`は、選択されているオブジェクトの`ObjectId`を持つ。選択中なのにIDがない、という値は作れない。
@@ -226,4 +226,5 @@ CIはない。
 - [アーキテクチャ](architecture.md)
 - [ADR 002: Crates and Workspaces](adr/adr-002-crates-and-workspaces.md)
 - [ADR 003: Selection State Machine](adr/adr-003-selection-state-machine.md)
+- [状態とイベント](state.md)
 - [ADR 006: Core Decodes Images](adr/adr-006-core-decodes-images.md)
