@@ -99,17 +99,20 @@ fn image_dropped_near_the_edge_sticks_out_of_the_sheet() {
     assert_eq!((image.x(), image.y()), (-90, 740));
 }
 
-// 位置は、台紙のピクセルの整数である。端数は四捨五入される。3px×5pxの画像を(10.2, 10.2)に落とすと、左上は(9, 8)である。
+// 位置は、台紙のピクセルの整数である。端数は四捨五入される。3px×5pxの画像を(10.2, 10.2)に落とすと、左上は(8.7, 7.7)から(9, 8)になる。(10.7, 10.7)に落とすと、(9.2, 8.2)から(9, 8)になる。
 #[test]
 fn position_of_the_image_is_rounded_to_whole_pixels() {
     let dir = TempDir::new().unwrap();
-    let mut model = model_with_sheet(dir.path());
     let file = png(dir.path(), "sample.png", 3, 5);
 
-    drop_at(&mut model, &file, 10.2, 10.2);
+    for point in [10.2, 10.7] {
+        let mut model = model_with_sheet(dir.path());
 
-    let image = &model.sheet().unwrap().images()[0];
-    assert_eq!((image.x(), image.y()), (9, 8));
+        drop_at(&mut model, &file, point, point);
+
+        let image = &model.sheet().unwrap().images()[0];
+        assert_eq!((image.x(), image.y()), (9, 8), "dropped at {point}");
+    }
 }
 
 // 台紙の外に落とした画像は、台紙の中央に置かれる。
