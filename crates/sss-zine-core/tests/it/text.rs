@@ -2,7 +2,6 @@ use sss_zine_core::{
     Event, Model, Object, ObjectId, SelectedEvent, Selection, SheetSize, TextObject,
     TextSelectedEvent,
 };
-use tempfile::TempDir;
 
 use super::images::{drop_at, model_with_sheet, png};
 
@@ -29,8 +28,7 @@ pub(super) fn add_text(model: &mut Model) -> ObjectId {
 // テキストを追加するボタンが押されると、文字のないテキストのオブジェクトが、台紙に足される。
 #[test]
 fn pressing_the_add_text_button_adds_a_text_object_to_the_sheet() {
-    let dir = TempDir::new().unwrap();
-    let mut model = model_with_sheet(dir.path());
+    let mut model = model_with_sheet();
 
     model.handle(Event::AddTextPressed);
 
@@ -43,8 +41,7 @@ fn pressing_the_add_text_button_adds_a_text_object_to_the_sheet() {
 // 足されたテキストは、幅400px、高さ100pxの枠を持ち、枠の中心が台紙の中心に来る。
 #[test]
 fn added_text_has_a_frame_of_400_by_100_at_the_center_of_the_sheet() {
-    let dir = TempDir::new().unwrap();
-    let mut model = model_with_sheet(dir.path());
+    let mut model = model_with_sheet();
 
     model.handle(Event::AddTextPressed);
 
@@ -56,8 +53,7 @@ fn added_text_has_a_frame_of_400_by_100_at_the_center_of_the_sheet() {
 // 台紙が枠より小さいとき、足されたテキストの枠は、台紙からはみ出して中央に置かれる。
 #[test]
 fn added_text_is_centered_on_a_sheet_smaller_than_the_frame() {
-    let dir = TempDir::new().unwrap();
-    let mut model = Model::new(dir.path());
+    let mut model = Model::new(None);
     model.handle(Event::SheetSizeChosen(SheetSize::new(200, 50).unwrap()));
 
     model.handle(Event::AddTextPressed);
@@ -69,8 +65,7 @@ fn added_text_is_centered_on_a_sheet_smaller_than_the_frame() {
 // 足されたテキストのフォントサイズは、32pxである。
 #[test]
 fn added_text_has_a_font_size_of_32() {
-    let dir = TempDir::new().unwrap();
-    let mut model = model_with_sheet(dir.path());
+    let mut model = model_with_sheet();
 
     model.handle(Event::AddTextPressed);
 
@@ -80,9 +75,8 @@ fn added_text_has_a_font_size_of_32() {
 // 足されたテキストは、重ね順の一番上に置かれる。画像とテキストは、同じ1つのリストに並ぶ。
 #[test]
 fn added_text_goes_to_the_top_of_the_one_list_of_objects() {
-    let dir = TempDir::new().unwrap();
-    let mut model = model_with_sheet(dir.path());
-    let file = png(dir.path(), "sample.png", 20, 10);
+    let mut model = model_with_sheet();
+    let file = png("sample.png", 20, 10);
 
     drop_at(&mut model, &file, 500., 400.);
     let first_text = add_text(&mut model);
@@ -103,9 +97,8 @@ fn added_text_goes_to_the_top_of_the_one_list_of_objects() {
 // 足されたテキストが選択される。元の状態は問わない。
 #[test]
 fn added_text_is_selected_from_any_state() {
-    let dir = TempDir::new().unwrap();
-    let mut model = model_with_sheet(dir.path());
-    let file = png(dir.path(), "sample.png", 20, 10);
+    let mut model = model_with_sheet();
+    let file = png("sample.png", 20, 10);
 
     let first = add_text(&mut model);
     assert_eq!(model.selection(), Selection::TextSelected(first));
@@ -121,9 +114,8 @@ fn added_text_is_selected_from_any_state() {
 // パネルでクリックされたオブジェクトの種類で、選択の状態が決まる。
 #[test]
 fn clicked_object_is_selected_as_its_kind() {
-    let dir = TempDir::new().unwrap();
-    let mut model = model_with_sheet(dir.path());
-    let file = png(dir.path(), "sample.png", 20, 10);
+    let mut model = model_with_sheet();
+    let file = png("sample.png", 20, 10);
     let text = add_text(&mut model);
     drop_at(&mut model, &file, 500., 400.);
     let image = model.sheet().unwrap().objects()[1].id();
@@ -138,13 +130,13 @@ fn clicked_object_is_selected_as_its_kind() {
 // すでに選択されているテキストをクリックしても、何も変わらない。
 #[test]
 fn clicking_the_selected_text_changes_nothing() {
-    let dir = TempDir::new().unwrap();
-    let mut model = model_with_sheet(dir.path());
+    let mut model = model_with_sheet();
     let text = add_text(&mut model);
     let before = model.sheet().unwrap().objects().to_vec();
 
-    model.handle(Event::ObjectClicked(text));
+    let effects = model.handle(Event::ObjectClicked(text));
 
+    assert_eq!(effects, []);
     assert_eq!(model.selection(), Selection::TextSelected(text));
     assert_eq!(model.sheet().unwrap().objects(), before);
 }
@@ -152,8 +144,7 @@ fn clicking_the_selected_text_changes_nothing() {
 // 選択されているオブジェクトは、選択されているテキストである。
 #[test]
 fn selected_object_is_the_selected_text() {
-    let dir = TempDir::new().unwrap();
-    let mut model = model_with_sheet(dir.path());
+    let mut model = model_with_sheet();
 
     let text = add_text(&mut model);
 
@@ -164,8 +155,7 @@ fn selected_object_is_the_selected_text() {
 // 選択されているテキストは、ドラッグで動く。
 #[test]
 fn selected_text_moves_when_dragged() {
-    let dir = TempDir::new().unwrap();
-    let mut model = model_with_sheet(dir.path());
+    let mut model = model_with_sheet();
     add_text(&mut model);
 
     model
@@ -180,8 +170,7 @@ fn selected_text_moves_when_dragged() {
 // テキストの枠は、左と上の辺を含み、右と下の辺を含まない。
 #[test]
 fn text_contains_the_points_inside_its_frame() {
-    let dir = TempDir::new().unwrap();
-    let mut model = model_with_sheet(dir.path());
+    let mut model = model_with_sheet();
     add_text(&mut model);
     let text = &model.sheet().unwrap().objects()[0];
 
@@ -197,8 +186,7 @@ fn text_contains_the_points_inside_its_frame() {
 #[test]
 #[should_panic(expected = "contract")]
 fn add_text_pressed_event_panics_before_the_sheet_is_made() {
-    let dir = TempDir::new().unwrap();
-    let mut model = Model::new(dir.path());
+    let mut model = Model::new(None);
 
     model.handle(Event::AddTextPressed);
 }
