@@ -6,6 +6,28 @@ use std::path::PathBuf;
 /// [`Model::handle`](crate::Model::handle) instead.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Effect {
+    /// Something that the file access does.
+    File(FileEffect),
+    /// Something that the screen does.
+    Screen(ScreenEffect),
+}
+
+/// What the model asks the screen to do.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ScreenEffect {
+    /// Ask the artist where to save the sheet, with the "save as" dialog of the OS.
+    ///
+    /// The screen answers with [`Event::SavePathChosen`](crate::Event::SavePathChosen) or
+    /// [`Event::SaveCancelled`](crate::Event::SaveCancelled).
+    AskSavePath {
+        /// The file name that the dialog shows at first.
+        default_name: String,
+    },
+}
+
+/// What the model asks the file access to do.
+#[derive(Debug, Clone, PartialEq)]
+pub enum FileEffect {
     /// Write the settings file. The value is the whole content of the file.
     ///
     /// A failure is not told to the model.
@@ -16,5 +38,13 @@ pub enum Effect {
         path: PathBuf,
         /// The drop point of the file. It goes back to the model as it is.
         at: Option<(f32, f32)>,
+    },
+    /// Write the save file of the sheet, and answer with
+    /// [`Event::SaveFileWritten`](crate::Event::SaveFileWritten).
+    WriteSaveFile {
+        /// The file to write.
+        path: PathBuf,
+        /// The whole content of the file.
+        bytes: Vec<u8>,
     },
 }

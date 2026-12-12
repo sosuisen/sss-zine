@@ -4,7 +4,11 @@
 # the tests without a mutant.
 timeout_multiplier = 2.0
 
-# This file is left out, because no ordinary test can run it.
+# These files are left out, because no ordinary test can run them.
 # - crates/sss-zine/src/main.rs: the entry point, which opens the window
-# `cargo cov` skips the same file. See .cargo/config.toml.
-exclude_globs = ["crates/sss-zine/src/main.rs"]
+# - crates/sss-zine-ui/src/os_dialog.rs: the file dialog of the OS, which waits for the artist
+# `cargo cov` skips the same files. See .cargo/config.toml.
+exclude_globs = [
+    "crates/sss-zine/src/main.rs",
+    "crates/sss-zine-ui/src/os_dialog.rs",
+]

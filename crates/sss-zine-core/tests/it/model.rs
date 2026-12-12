@@ -1,4 +1,4 @@
-use sss_zine_core::{Effect, Event, Model, SheetSize};
+use sss_zine_core::{Effect, Event, FileEffect, Model, SheetSize};
 
 fn size(width: u32, height: u32) -> SheetSize {
     SheetSize::parse(&width.to_string(), &height.to_string()).unwrap()
@@ -47,7 +47,7 @@ fn created_sheet_size_is_returned_as_settings_and_read_on_the_next_launch() {
 
     let effects = first.handle(Event::SheetSizeChosen(size(640, 480)));
 
-    let [Effect::WriteSettings(content)] = &effects[..] else {
+    let [Effect::File(FileEffect::WriteSettings(content))] = &effects[..] else {
         panic!("{effects:?}");
     };
     let second = Model::new(Some(content));

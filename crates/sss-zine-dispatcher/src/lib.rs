@@ -1,14 +1,18 @@
 //! The dispatcher of sss-zine.
 //!
 //! This crate hands the events of the screen to the model (`sss-zine-core`).
-//! It hands the effects that the model returns to the file access (`sss-zine-infra`), and
-//! the answers back to the model.
+//! It hands the file effects that the model returns to the file access (`sss-zine-infra`),
+//! and the answers back to the model.
+//! It gives the screen effects back to the screen.
 //! It keeps no state.
 //! The state stays in a [`Store`], and only this crate can change what is in it.
 
 use std::collections::VecDeque;
 
-use sss_zine_core::{Event, Model, SelectedEvent, SelectedObject, SelectedText, TextSelectedEvent};
+use sss_zine_core::{
+    Effect, Event, Model, ScreenEffect, SelectedEvent, SelectedObject, SelectedText,
+    TextSelectedEvent,
+};
 use sss_zine_infra::Infra;
 
 /// The box that keeps the model.
@@ -36,7 +40,7 @@ impl Store {
     }
 }
 
-/// The way of every event to the model, and of every effect to the file access.
+/// The way of every event to the model, and of every effect to the one that runs it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Dispatcher {
     infra: Infra,
@@ -48,24 +52,29 @@ impl Dispatcher {
         Self { infra }
     }
 
-    /// Hands an event to the model, and the effects that the model returns to the file access.
+    /// Hands an event to the model, and returns the screen effects that the model returns.
     ///
+    /// The file effects go to the file access.
     /// An answer of the file access goes back to the model as an event.
-    /// This goes on until the model returns no effect.
+    /// This goes on until the model returns no file effect.
+    /// The caller runs the returned effects, and sends their answers as new events.
     ///
     /// # Panics
     ///
     /// Panics when an event breaks its contract.
-    pub fn dispatch(&self, store: &mut Store, event: Event) {
+    pub fn dispatch(&self, store: &mut Store, event: Event) -> Vec<ScreenEffect> {
         let mut events = VecDeque::from([event]);
+        let mut screen_effects = Vec::new();
         while let Some(event) = events.pop_front() {
             let effects = store.model.handle(event);
-            events.extend(
-                effects
-                    .into_iter()
-                    .filter_map(|effect| self.infra.run(effect)),
-            );
+            for effect in effects {
+                match effect {
+                    Effect::File(effect) => events.extend(self.infra.run(effect)),
+                    Effect::Screen(effect) => screen_effects.push(effect),
+                }
+            }
         }
+        screen_effects
     }
 
     /// Returns the way to the selected object, or [`None`] when no object is selected.

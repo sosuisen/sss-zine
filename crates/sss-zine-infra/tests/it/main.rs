@@ -1,8 +1,11 @@
 //! The tests of the file access.
 
-use std::{fs, path::PathBuf};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
-use sss_zine_core::{Effect, Event};
+use sss_zine_core::{Event, FileEffect};
 use sss_zine_infra::Infra;
 use tempfile::TempDir;
 
@@ -20,7 +23,7 @@ fn written_settings_are_read_back() {
     let dir = TempDir::new().unwrap();
     let infra = Infra::new(dir.path());
 
-    let answer = infra.run(Effect::WriteSettings("sample".to_owned()));
+    let answer = infra.run(FileEffect::WriteSettings("sample".to_owned()));
 
     assert_eq!(answer, None);
     assert_eq!(
@@ -36,7 +39,7 @@ fn settings_folder_is_made_when_it_does_not_exist() {
     let dir = TempDir::new().unwrap();
     let infra = Infra::new(dir.path().join("deep").join(".sss-zine"));
 
-    infra.run(Effect::WriteSettings("sample".to_owned()));
+    infra.run(FileEffect::WriteSettings("sample".to_owned()));
 
     assert_eq!(infra.read_settings().as_deref(), Some("sample"));
 }
@@ -49,7 +52,7 @@ fn settings_that_cannot_be_written_are_given_up() {
     fs::write(&blocked, "").unwrap();
     let infra = Infra::new(&blocked);
 
-    let answer = infra.run(Effect::WriteSettings("sample".to_owned()));
+    let answer = infra.run(FileEffect::WriteSettings("sample".to_owned()));
 
     assert_eq!(answer, None);
     assert_eq!(infra.read_settings(), None);
@@ -62,7 +65,7 @@ fn file_is_read_and_answered_with_its_content() {
     let path = dir.path().join("sample.dat");
     fs::write(&path, [1, 2, 3]).unwrap();
 
-    let answer = Infra::new(dir.path()).run(Effect::ReadFile {
+    let answer = Infra::new(dir.path()).run(FileEffect::ReadFile {
         path: path.clone(),
         at: Some((10., 20.)),
     });
@@ -83,7 +86,7 @@ fn file_that_cannot_be_read_is_answered_without_content() {
     let dir = TempDir::new().unwrap();
     let path: PathBuf = dir.path().join("missing.dat");
 
-    let answer = Infra::new(dir.path()).run(Effect::ReadFile {
+    let answer = Infra::new(dir.path()).run(FileEffect::ReadFile {
         path: path.clone(),
         at: None,
     });
@@ -96,4 +99,141 @@ fn file_that_cannot_be_read_is_answered_without_content() {
             bytes: None,
         })
     );
+}
+
+// 保存のファイルを書くエフェクトを実行すると、中身がその場所に書かれ、書けたことが、同じパスと一緒に、イベントで返る。
+#[test]
+fn save_file_is_written_and_answered_as_written() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("sample.zine");
+
+    let answer = Infra::new(dir.path()).run(FileEffect::WriteSaveFile {
+        path: path.clone(),
+        bytes: vec![1, 2, 3],
+    });
+
+    assert_eq!(fs::read(&path).unwrap(), [1, 2, 3]);
+    assert_eq!(
+        answer,
+        Some(Event::SaveFileWritten {
+            path,
+            succeeded: true,
+        })
+    );
+}
+
+// すでにあるファイルは、新しい中身に置き換わる。
+#[test]
+fn save_file_replaces_the_file_that_is_already_there() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("sample.zine");
+    fs::write(&path, [9, 9, 9, 9, 9]).unwrap();
+
+    Infra::new(dir.path()).run(FileEffect::WriteSaveFile {
+        path: path.clone(),
+        bytes: vec![1, 2, 3],
+    });
+
+    assert_eq!(fs::read(&path).unwrap(), [1, 2, 3]);
+}
+
+// 保存のファイルを書けなかったときは、書けなかったことが、同じパスと一緒に、イベントで返る。フォルダーのない場所で確かめる。フォルダーは作られない。
+#[test]
+fn save_file_that_cannot_be_written_is_answered_as_failed() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("missing").join("sample.zine");
+
+    let answer = Infra::new(dir.path()).run(FileEffect::WriteSaveFile {
+        path: path.clone(),
+        bytes: vec![1, 2, 3],
+    });
+
+    assert!(!dir.path().join("missing").exists());
+    assert_eq!(
+        answer,
+        Some(Event::SaveFileWritten {
+            path,
+            succeeded: false,
+        })
+    );
+}
+
+fn file_names(dir: &TempDir) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(dir.path())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+fn set_readonly(path: &Path, readonly: bool) {
+    let mut permissions = fs::metadata(path).unwrap().permissions();
+    permissions.set_readonly(readonly);
+    fs::set_permissions(path, permissions).unwrap();
+}
+
+// 保存のファイルを書けなかったときは、すでにあるファイルは、元の中身のままである。書き込みを禁じたファイルで確かめる。フォルダーに、ほかのファイルは残らない。
+#[test]
+fn file_that_is_already_there_keeps_its_content_when_the_write_fails() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("sample.zine");
+    fs::write(&path, [9, 9, 9, 9, 9]).unwrap();
+    set_readonly(&path, true);
+
+    let answer = Infra::new(dir.path()).run(FileEffect::WriteSaveFile {
+        path: path.clone(),
+        bytes: vec![1, 2, 3],
+    });
+
+    set_readonly(&path, false);
+    assert_eq!(fs::read(&path).unwrap(), [9, 9, 9, 9, 9]);
+    assert_eq!(file_names(&dir), ["sample.zine"]);
+    assert_eq!(
+        answer,
+        Some(Event::SaveFileWritten {
+            path,
+            succeeded: false,
+        })
+    );
+}
+
+// 保存する場所がフォルダーのときは、書けなかったことが返る。フォルダーは、元のままで、ほかのファイルは残らない。
+#[test]
+fn save_file_is_not_written_over_a_folder() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("sample.zine");
+    fs::create_dir(&path).unwrap();
+
+    let answer = Infra::new(dir.path()).run(FileEffect::WriteSaveFile {
+        path: path.clone(),
+        bytes: vec![1, 2, 3],
+    });
+
+    assert!(path.is_dir());
+    assert_eq!(file_names(&dir), ["sample.zine"]);
+    assert_eq!(
+        answer,
+        Some(Event::SaveFileWritten {
+            path,
+            succeeded: false,
+        })
+    );
+}
+
+// 保存のファイルを書けたときは、フォルダーに、保存のファイルのほかのファイルは残らない。すでにあるファイルを置き換えたときも、同じである。
+#[test]
+fn written_save_file_leaves_no_other_file() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("sample.zine");
+
+    for bytes in [vec![1, 2, 3], vec![4, 5]] {
+        Infra::new(dir.path()).run(FileEffect::WriteSaveFile {
+            path: path.clone(),
+            bytes: bytes.clone(),
+        });
+
+        assert_eq!(fs::read(&path).unwrap(), bytes);
+        assert_eq!(file_names(&dir), ["sample.zine"]);
+    }
 }

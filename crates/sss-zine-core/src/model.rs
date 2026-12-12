@@ -1,9 +1,9 @@
 use std::{cmp::Ordering, path::PathBuf};
 
 use crate::{
-    Effect, ImageObject, Object, ObjectId, SheetSize, TextObject,
+    Effect, FileEffect, ImageObject, Object, ObjectId, ScreenEffect, SheetSize, TextObject,
     image_object::{DecodedImage, decode},
-    settings,
+    settings, zine_file,
 };
 
 /// A base sheet.
@@ -14,6 +14,10 @@ pub struct Sheet {
 }
 
 impl Sheet {
+    pub(crate) fn new(size: SheetSize, objects: Vec<Object>) -> Self {
+        Self { size, objects }
+    }
+
     /// Returns the size of the sheet.
     pub fn size(&self) -> SheetSize {
         self.size
@@ -82,7 +86,7 @@ pub enum Event {
     SheetSizeChosen(SheetSize),
     /// The artist dropped files on the window.
     ///
-    /// The model asks for the content of one file with [`Effect::ReadFile`].
+    /// The model asks for the content of one file with [`FileEffect::ReadFile`].
     /// Several files do nothing.
     FilesDropped {
         /// The dropped files.
@@ -90,7 +94,7 @@ pub enum Event {
         /// The drop point in pixels of the sheet. [`None`] when the sheet is not shown.
         at: Option<(f32, f32)>,
     },
-    /// The file that [`Effect::ReadFile`] named was read.
+    /// The file that [`FileEffect::ReadFile`] named was read.
     ///
     /// A PNG or JPEG file is added to the sheet as an image, and the image is selected.
     /// A file that is not PNG or JPEG, and a file that could not be read, do nothing.
@@ -128,6 +132,31 @@ pub enum Event {
         /// The object under the drop. The dragged object takes its place.
         to: ObjectId,
     },
+    /// The artist pressed the save button.
+    ///
+    /// The model asks where to save the sheet with [`ScreenEffect::AskSavePath`].
+    SavePressed,
+    /// The artist chose where to save the sheet, in the dialog of the OS.
+    ///
+    /// The model makes the content of the file, and asks to write it with
+    /// [`FileEffect::WriteSaveFile`].
+    /// A path without the extension `.zine` gets it at the end.
+    SavePathChosen(PathBuf),
+    /// The artist closed the dialog of the OS without a place to save the sheet.
+    ///
+    /// Nothing changes.
+    SaveCancelled,
+    /// The file that [`FileEffect::WriteSaveFile`] named was written, or could not be
+    /// written.
+    ///
+    /// The model keeps a failure until the next thing that the artist does.
+    /// See [`Model::has_save_failed`].
+    SaveFileWritten {
+        /// The file.
+        path: PathBuf,
+        /// Whether the file was written.
+        succeeded: bool,
+    },
     /// The area where the screen shows the sheet got a size.
     ///
     /// The scale of the sheet follows the size.
@@ -148,9 +177,11 @@ pub struct Model {
     view_size: Option<(f32, f32)>,
     next_object_id: u64,
     composition: String,
+    has_save_failed: bool,
 }
 
 const SHEET_MARGIN: f32 = 16.;
+const DEFAULT_SAVE_NAME: &str = "無題.zine";
 const NEW_TEXT_FONT_SIZE: u32 = 32;
 const NEW_TEXT_WIDTH: u32 = 400;
 const NEW_TEXT_HEIGHT: u32 = 100;
@@ -172,6 +203,7 @@ impl Model {
             view_size: None,
             next_object_id: 0,
             composition: String::new(),
+            has_save_failed: false,
         }
     }
 
@@ -263,6 +295,14 @@ impl Model {
         &self.composition
     }
 
+    /// Returns whether the last save of the sheet failed.
+    ///
+    /// It is true from a failed write of the save file until the next thing that the
+    /// artist does.
+    pub fn has_save_failed(&self) -> bool {
+        self.has_save_failed
+    }
+
     /// Handles an event, and returns what the outside must do next.
     ///
     /// # Panics
@@ -276,9 +316,43 @@ impl Model {
             Event::AddTextPressed => self.add_text(),
             Event::ObjectClicked(id) => self.click_object(id),
             Event::ObjectReordered { id, to } => self.reorder_object(id, to),
+            Event::SavePressed => return self.ask_save_path(),
+            Event::SavePathChosen(path) => return self.save_to(path),
+            Event::SaveCancelled => self.cancel_save(),
+            Event::SaveFileWritten { succeeded, .. } => self.save_file_written(succeeded),
             Event::ViewResized { width, height } => self.view_resized(width, height),
         }
         Vec::new()
+    }
+
+    fn artist_acted(&mut self) {
+        self.has_save_failed = false;
+    }
+
+    fn cancel_save(&self) {
+        assert!(
+            self.sheet.is_some(),
+            "contract: SaveCancelled must not arrive before the sheet is made"
+        );
+    }
+
+    fn save_file_written(&mut self, succeeded: bool) {
+        assert!(
+            self.sheet.is_some(),
+            "contract: SaveFileWritten must not arrive before the sheet is made"
+        );
+        self.has_save_failed = !succeeded;
+    }
+
+    fn ask_save_path(&mut self) -> Vec<Effect> {
+        assert!(
+            self.sheet.is_some(),
+            "contract: SavePressed must not arrive before the sheet is made"
+        );
+        self.artist_acted();
+        vec![Effect::Screen(ScreenEffect::AskSavePath {
+            default_name: DEFAULT_SAVE_NAME.to_owned(),
+        })]
     }
 
     fn create_sheet(&mut self, size: SheetSize) -> Vec<Effect> {
@@ -286,11 +360,10 @@ impl Model {
             self.sheet.is_none(),
             "contract: SheetSizeChosen must not arrive when a sheet exists"
         );
-        self.sheet = Some(Sheet {
-            size,
-            objects: Vec::new(),
-        });
-        vec![Effect::WriteSettings(settings::settings_of(size))]
+        self.sheet = Some(Sheet::new(size, Vec::new()));
+        vec![Effect::File(FileEffect::WriteSettings(
+            settings::settings_of(size),
+        ))]
     }
 
     fn drop_files(&mut self, paths: Vec<PathBuf>, at: Option<(f32, f32)>) -> Vec<Effect> {
@@ -299,9 +372,20 @@ impl Model {
             "contract: FilesDropped must not arrive before the sheet is made"
         );
         match <[PathBuf; 1]>::try_from(paths) {
-            Ok([path]) => vec![Effect::ReadFile { path, at }],
+            Ok([path]) => vec![Effect::File(FileEffect::ReadFile { path, at })],
             Err(_) => Vec::new(),
         }
+    }
+
+    fn save_to(&mut self, path: PathBuf) -> Vec<Effect> {
+        let sheet = self
+            .sheet
+            .as_ref()
+            .expect("contract: SavePathChosen must not arrive before the sheet is made");
+        vec![Effect::File(FileEffect::WriteSaveFile {
+            path: zine_file::with_zine_extension(path),
+            bytes: zine_file::write_zine(sheet),
+        })]
     }
 
     fn add_image(&mut self, path: PathBuf, at: Option<(f32, f32)>, bytes: Option<Vec<u8>>) {
@@ -333,6 +417,7 @@ impl Model {
             pixels,
         }));
         self.select(Selection::ImageSelected(id));
+        self.artist_acted();
     }
 
     fn add_text(&mut self) {
@@ -353,6 +438,7 @@ impl Model {
             y: (center.1 - NEW_TEXT_HEIGHT as f32 / 2.).round() as i32,
         }));
         self.select(Selection::TextSelected(id));
+        self.artist_acted();
     }
 
     fn select(&mut self, selection: Selection) {
@@ -384,6 +470,9 @@ impl Model {
             Object::Image(_) => Selection::ImageSelected(id),
             Object::Text(_) => Selection::TextSelected(id),
         };
+        if self.selection != selection {
+            self.artist_acted();
+        }
         self.select(selection);
     }
 
@@ -400,6 +489,9 @@ impl Model {
             .expect("contract: ObjectReordered must name a place on the sheet");
         let object = sheet.objects.remove(from);
         sheet.objects.insert(to, object);
+        if from != to {
+            self.artist_acted();
+        }
     }
 }
 
@@ -441,6 +533,7 @@ impl SelectedObject<'_> {
             SelectedEvent::Dragged { x, y } => {
                 self.object_mut()
                     .move_to(x.round() as i32, y.round() as i32);
+                self.model.artist_acted();
             }
         }
     }
@@ -498,15 +591,20 @@ impl SelectedText<'_> {
         match event {
             TextSelectedEvent::CharactersTyped(characters) => {
                 self.text_mut().text.push_str(&characters);
+                self.model.artist_acted();
             }
             TextSelectedEvent::BackspacePressed => {
-                self.text_mut().text.pop();
+                if self.text_mut().text.pop().is_some() {
+                    self.model.artist_acted();
+                }
             }
             TextSelectedEvent::EnterPressed => {
                 self.text_mut().text.push('\n');
+                self.model.artist_acted();
             }
             TextSelectedEvent::CompositionChanged(characters) => {
                 self.model.composition = characters;
+                self.model.artist_acted();
             }
         }
     }
