@@ -89,15 +89,7 @@ pub(crate) fn object_panel(
         .height(Size::fill())
         .background((45, 45, 45))
         .color((255, 255, 255))
-        .child(
-            rect().width(Size::fill()).padding(8.).child(
-                Button::new()
-                    .on_press(move |_| {
-                        send(store, dispatcher, save_dialog, ModelEvent::AddTextPressed)
-                    })
-                    .child("テキストを追加"),
-            ),
-        );
+        .child(add_text_button(store, dispatcher, save_dialog));
     if objects.is_empty() {
         panel = panel.child(
             rect()
@@ -136,6 +128,18 @@ pub(crate) fn object_panel(
         );
     }
     panel.into_element()
+}
+
+fn add_text_button(
+    store: State<Store>,
+    dispatcher: State<Dispatcher>,
+    save_dialog: State<SaveDialog>,
+) -> Rect {
+    rect().width(Size::fill()).padding(8.).child(
+        Button::new()
+            .on_press(move |_| send(store, dispatcher, save_dialog, ModelEvent::AddTextPressed))
+            .child("テキストを追加"),
+    )
 }
 
 fn panel_item(
