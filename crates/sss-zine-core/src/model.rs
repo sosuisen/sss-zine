@@ -1,72 +1,11 @@
-use std::{cmp::Ordering, path::PathBuf};
+use std::path::PathBuf;
 
 use crate::{
-    Effect, FileEffect, ImageObject, Object, ObjectId, ScreenEffect, SheetSize, TextObject,
+    Effect, Event, FileEffect, ImageObject, Object, ObjectId, ScreenEffect, SelectedEvent, Sheet,
+    SheetSize, TextObject, TextSelectedEvent,
     image_object::{DecodedImage, decode},
     settings, zine_file,
 };
-
-/// A base sheet.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Sheet {
-    size: SheetSize,
-    objects: Vec<Object>,
-}
-
-impl Sheet {
-    pub(crate) fn new(size: SheetSize, objects: Vec<Object>) -> Self {
-        Self { size, objects }
-    }
-
-    /// Returns the size of the sheet.
-    pub fn size(&self) -> SheetSize {
-        self.size
-    }
-
-    /// Returns the objects on the sheet, from the bottom to the top.
-    pub fn objects(&self) -> &[Object] {
-        &self.objects
-    }
-
-    /// Returns the side of `to` where `id` lands when it takes the place of `to`.
-    ///
-    /// [`Event::ObjectReordered`] moves the object in this way.
-    /// It is [`None`] when the two objects are the same, and when one of them is not on
-    /// the sheet.
-    pub fn drop_side(&self, id: ObjectId, to: ObjectId) -> Option<DropSide> {
-        match self.index_of(to)?.cmp(&self.index_of(id)?) {
-            Ordering::Greater => Some(DropSide::Above),
-            Ordering::Less => Some(DropSide::Below),
-            Ordering::Equal => None,
-        }
-    }
-
-    fn contains(&self, point: (f32, f32)) -> bool {
-        let x_range = 0. ..=self.size.width() as f32;
-        let y_range = 0. ..=self.size.height() as f32;
-        x_range.contains(&point.0) && y_range.contains(&point.1)
-    }
-
-    fn index_of(&self, id: ObjectId) -> Option<usize> {
-        self.objects.iter().position(|object| object.id() == id)
-    }
-
-    fn center(&self) -> (f32, f32) {
-        (
-            self.size.width() as f32 / 2.,
-            self.size.height() as f32 / 2.,
-        )
-    }
-}
-
-/// The side of an object in the stacking order where a moved object lands.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DropSide {
-    /// The moved object lands right above the object.
-    Above,
-    /// The moved object lands right below the object.
-    Below,
-}
 
 /// What is selected on the sheet (ADR 003).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -77,95 +16,6 @@ pub enum Selection {
     ImageSelected(ObjectId),
     /// A text is selected.
     TextSelected(ObjectId),
-}
-
-/// What the outside tells the model: what the artist did, and the answers to the effects.
-#[derive(Debug, Clone, PartialEq)]
-pub enum Event {
-    /// The artist chose the size in the dialog at launch.
-    SheetSizeChosen(SheetSize),
-    /// The artist dropped files on the window.
-    ///
-    /// The model asks for the content of one file with [`FileEffect::ReadFile`].
-    /// Several files do nothing.
-    FilesDropped {
-        /// The dropped files.
-        paths: Vec<PathBuf>,
-        /// The drop point in pixels of the sheet. [`None`] when the sheet is not shown.
-        at: Option<(f32, f32)>,
-    },
-    /// The file that [`FileEffect::ReadFile`] named was read.
-    ///
-    /// A PNG or JPEG file is added to the sheet as an image, and the image is selected.
-    /// A file that is not PNG or JPEG, and a file that could not be read, do nothing.
-    FileRead {
-        /// The file.
-        path: PathBuf,
-        /// The drop point in pixels of the sheet. [`None`] when the sheet is not shown.
-        ///
-        /// The center of the image comes to this point. A point outside the sheet, and
-        /// `None`, put the image at the center of the sheet.
-        at: Option<(f32, f32)>,
-        /// The content of the file. [`None`] when the file could not be read.
-        bytes: Option<Vec<u8>>,
-    },
-    /// The artist pressed the button that adds a text, in the object panel.
-    ///
-    /// A text without characters is added at the center of the sheet, on top of the other
-    /// objects.
-    /// The text is selected.
-    AddTextPressed,
-    /// The artist clicked an object in the object panel.
-    ///
-    /// The object is selected. A click on the selected object does nothing.
-    ObjectClicked(ObjectId),
-    /// The artist dragged an object in the object panel and dropped it on an object.
-    ///
-    /// The dragged object takes the place of the object under the drop in the stacking
-    /// order.
-    /// The objects between the two places move by one place.
-    /// The selection does not change.
-    /// The artist can drop the object on itself. Nothing changes then.
-    ObjectReordered {
-        /// The object that the artist dragged.
-        id: ObjectId,
-        /// The object under the drop. The dragged object takes its place.
-        to: ObjectId,
-    },
-    /// The artist pressed the save button.
-    ///
-    /// The model asks where to save the sheet with [`ScreenEffect::AskSavePath`].
-    SavePressed,
-    /// The artist chose where to save the sheet, in the dialog of the OS.
-    ///
-    /// The model makes the content of the file, and asks to write it with
-    /// [`FileEffect::WriteSaveFile`].
-    /// A path without the extension `.zine` gets it at the end.
-    SavePathChosen(PathBuf),
-    /// The artist closed the dialog of the OS without a place to save the sheet.
-    ///
-    /// Nothing changes.
-    SaveCancelled,
-    /// The file that [`FileEffect::WriteSaveFile`] named was written, or could not be
-    /// written.
-    ///
-    /// The model keeps a failure until the next thing that the artist does.
-    /// See [`Model::has_save_failed`].
-    SaveFileWritten {
-        /// The file.
-        path: PathBuf,
-        /// Whether the file was written.
-        succeeded: bool,
-    },
-    /// The area where the screen shows the sheet got a size.
-    ///
-    /// The scale of the sheet follows the size.
-    ViewResized {
-        /// The width of the area in logical pixels.
-        width: f32,
-        /// The height of the area in logical pixels.
-        height: f32,
-    },
 }
 
 /// The state of the app.
@@ -495,23 +345,6 @@ impl Model {
     }
 }
 
-/// What the screen tells the selected object.
-///
-/// These events can be sent only while an object is selected.
-#[derive(Debug, Clone, PartialEq)]
-pub enum SelectedEvent {
-    /// The artist dragged the object.
-    ///
-    /// The top left corner of the object moves to the point, in pixels of the sheet.
-    /// The point is rounded to whole pixels.
-    Dragged {
-        /// The new left edge of the object.
-        x: f32,
-        /// The new top edge of the object.
-        y: f32,
-    },
-}
-
 /// The selected object, open to the events that need a selection.
 ///
 /// [`Model::selected_mut`] hands it out.
@@ -546,29 +379,6 @@ impl SelectedObject<'_> {
             .and_then(|sheet| sheet.objects.iter_mut().find(|object| object.id() == id))
             .expect("contract: the selected object is on the sheet")
     }
-}
-
-/// What the screen tells the selected text.
-///
-/// These events can be sent only while a text is selected.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum TextSelectedEvent {
-    /// The artist typed characters, or the input method committed them.
-    ///
-    /// The characters are added to the end of the text.
-    CharactersTyped(String),
-    /// The artist pressed the Backspace key.
-    ///
-    /// The last character of the text is removed. An empty text does not change.
-    BackspacePressed,
-    /// The artist pressed the Enter key.
-    ///
-    /// A line break is added to the end of the text.
-    EnterPressed,
-    /// The input method changed the characters that it is composing.
-    ///
-    /// The model keeps them apart from the text. An empty string ends the composition.
-    CompositionChanged(String),
 }
 
 /// The selected text, open to the events that need a selected text.
