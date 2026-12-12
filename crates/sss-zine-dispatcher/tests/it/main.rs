@@ -164,12 +164,13 @@ fn no_way_to_a_text_opens_while_an_image_is_selected() {
     assert!(dispatcher.selected_text(&mut store).is_none());
 }
 
-// 設定のファイルがないとき、ストアの状態は、台紙がまだない状態で始まる。
+// 設定のファイルがないとき、ストアの状態は、台紙がまだなく、前回のサイズが既定値の状態で始まる。
 #[test]
-fn store_starts_without_a_sheet() {
+fn store_starts_without_a_sheet_and_with_the_default_size() {
     let dir = TempDir::new().unwrap();
 
     let (store, _) = start(dir.path());
 
     assert!(store.model().sheet().is_none());
+    assert_eq!(store.model().last_sheet_size(), SheetSize::default());
 }
