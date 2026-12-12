@@ -138,6 +138,8 @@ fn added_text_is_listed_at_the_top_of_the_panel_as_selected() {
     assert_eq!(items.len(), 2);
     assert_eq!(items[0].name, NEW_TEXT);
     assert_eq!(items[1].name, "sample.png");
+    let characters = label_area(&runner, |text| text == NEW_TEXT).expect("missing the characters");
+    assert!(characters.top >= items[0].area.top && characters.bottom() <= items[0].area.bottom());
     assert!(items[0].area.bottom() <= items[1].area.top + 1.);
     assert!(items[0].is_selected);
     assert!(!items[1].is_selected);
