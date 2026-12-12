@@ -71,6 +71,23 @@ cargo run -p storymap-image
 cargo test --workspace
 ```
 
+### Documentation lints
+
+The lints of Clippy, rustc, and rustdoc check the doc comments.
+Run both commands before you open a pull request:
+
+```
+cargo clippy --workspace --all-targets
+cargo doc --no-deps --workspace
+```
+
+A public function that returns `Result` needs a `# Errors` section.
+A public function that can panic needs a `# Panics` section.
+A missing section is an error. The other lints give warnings.
+Fix the warnings too.
+
+The settings are in the `[workspace.lints]` tables of `Cargo.toml`.
+
 ### Coverage and mutation testing
 
 [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov) measures the coverage.

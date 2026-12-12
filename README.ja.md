@@ -71,6 +71,23 @@ cargo run -p storymap-image
 cargo test --workspace
 ```
 
+### ドキュメントのlint
+
+Clippy、rustc、rustdocのlintが、docコメントを検査します。
+プルリクエストを作る前に、次の2つのコマンドを実行します。
+
+```
+cargo clippy --workspace --all-targets
+cargo doc --no-deps --workspace
+```
+
+`Result`を返す公開の関数には、`# Errors`の節が必要です。
+panicすることがある公開の関数には、`# Panics`の節が必要です。
+節がないと、エラーになります。ほかのlintは、警告を出します。
+警告も直します。
+
+設定は、`Cargo.toml`の`[workspace.lints]`の表にあります。
+
 ### カバレッジとミューテーションテスト
 
 カバレッジは、[cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov)で測ります。
