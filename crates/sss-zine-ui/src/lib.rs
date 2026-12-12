@@ -77,7 +77,15 @@ fn send(
                 ModelEvent::OpenPathChosen,
                 ModelEvent::OpenCancelled,
             ),
-            ScreenEffect::AskExportPath { .. } | ScreenEffect::DrawSheetPng { .. } => {}
+            ScreenEffect::AskExportPath { default_name } => send_answer(
+                store,
+                dispatcher,
+                dialogs,
+                dialogs.peek().ask_export_path(default_name),
+                ModelEvent::ExportPathChosen,
+                ModelEvent::ExportCancelled,
+            ),
+            ScreenEffect::DrawSheetPng { .. } => {}
         }
     }
 }
