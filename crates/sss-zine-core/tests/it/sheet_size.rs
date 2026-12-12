@@ -8,18 +8,20 @@ fn sheet_size_is_parsed_from_width_and_height_text() {
     assert_eq!((size.width(), size.height()), (1200, 1600));
 }
 
-// 前後の空白は無視される。入力欄に空白が入っても、数として読めるためである。
+// 全角の数字は、半角の数字として読まれる。日本語のIMEがオンのまま打った数を、そのまま使えるようにするためである。
 #[test]
-fn spaces_around_the_numbers_are_ignored() {
-    let size = SheetSize::parse(" 800 ", "600\t").unwrap();
+fn full_width_digits_are_read_as_half_width_digits() {
+    let size = SheetSize::parse("１２００", "1６00").unwrap();
 
-    assert_eq!((size.width(), size.height()), (800, 600));
+    assert_eq!((size.width(), size.height()), (1200, 1600));
 }
 
 // 数でない文字列は、台紙サイズにならない。
 #[test]
 fn text_that_is_not_a_number_is_rejected() {
-    for text in ["", " ", "abc", "12px", "1.5", "-100", "+100", "１２００"] {
+    for text in [
+        "", " ", " 100", "abc", "12px", "1.5", "-100", "+100", "一二",
+    ] {
         assert!(SheetSize::parse(text, "100").is_err(), "width {text:?}");
         assert!(SheetSize::parse("100", text).is_err(), "height {text:?}");
     }
@@ -87,5 +89,27 @@ fn no_preset_is_found_from_a_size_that_differs_from_every_preset() {
         let size = SheetSize::parse(width, height).unwrap();
 
         assert_eq!(SheetSizePreset::matching(size), None, "{width}x{height}");
+    }
+}
+
+// 入力欄に入れてよい文字列は、半角と全角の数字だけでできた文字列である。全角の数字は、半角に直される。
+#[test]
+fn side_input_keeps_digits_and_turns_full_width_digits_into_half_width() {
+    assert_eq!(SheetSize::side_input("1200").as_deref(), Some("1200"));
+    assert_eq!(SheetSize::side_input("１２00").as_deref(), Some("1200"));
+    assert_eq!(SheetSize::side_input("０９").as_deref(), Some("09"));
+}
+
+// 空の文字列は、入力欄に入れてよい。描き手が、欄を空にしてから打ち直せるようにするためである。
+#[test]
+fn side_input_accepts_empty_text() {
+    assert_eq!(SheetSize::side_input("").as_deref(), Some(""));
+}
+
+// 数字でない文字を含む文字列は、入力欄に入れてはいけない。
+#[test]
+fn side_input_rejects_text_with_a_character_that_is_not_a_digit() {
+    for text in ["abc", "12a", " 12", "1.5", "-1", "+1", "あ", "一", "12 "] {
+        assert_eq!(SheetSize::side_input(text), None, "{text:?}");
     }
 }
