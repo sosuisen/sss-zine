@@ -389,12 +389,10 @@ pub enum TextSelectedEvent {
     /// The artist pressed the Backspace key.
     ///
     /// The last character of the text is removed. An empty text does not change.
-    /// Nothing happens while the input method is composing.
     BackspacePressed,
     /// The artist pressed the Enter key.
     ///
     /// A line break is added to the end of the text.
-    /// Nothing happens while the input method is composing.
     EnterPressed,
     /// The input method changed the characters that it is composing.
     ///
@@ -419,18 +417,16 @@ impl SelectedText<'_> {
     /// Panics when the selected text is not on the sheet.
     /// The model does not let this happen.
     pub fn handle(&mut self, event: TextSelectedEvent) {
-        let is_composing = !self.model.composition.is_empty();
         match event {
             TextSelectedEvent::CharactersTyped(characters) => {
                 self.text_mut().text.push_str(&characters);
             }
-            TextSelectedEvent::BackspacePressed if !is_composing => {
+            TextSelectedEvent::BackspacePressed => {
                 self.text_mut().text.pop();
             }
-            TextSelectedEvent::EnterPressed if !is_composing => {
+            TextSelectedEvent::EnterPressed => {
                 self.text_mut().text.push('\n');
             }
-            TextSelectedEvent::BackspacePressed | TextSelectedEvent::EnterPressed => {}
             TextSelectedEvent::CompositionChanged(characters) => {
                 self.model.composition = characters;
             }

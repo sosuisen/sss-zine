@@ -52,7 +52,7 @@ sss-zineは、描き手がzineのページを作るためのデスクトップ�
 `SelectedObject`は、`Model::selected_mut`が返す。何も選択されていないときは、`None`が返る。そのため、`SelectedEvent`を、何も選択されていないときに送る手段はない。
 `SelectedText`は、`Model::selected_text_mut`が返す。テキストが選択されていないときは、`None`が返る。そのため、`TextSelectedEvent`を、テキストを選択していないときに送る手段はない。
 文字は、テキストの末尾にだけ足せる。`CharactersTyped`は末尾に文字を足し、`BackspacePressed`は末尾の1文字（Unicodeのスカラー値1つ）を消し、`EnterPressed`は末尾に改行を足す。
-日本語入力の変換中の文字は、`Model`が、テキストの文字とは別に持つ（`Model::composition`）。`CompositionChanged`で変わる。変換中は、`BackspacePressed`と`EnterPressed`は何もしない。選択が別のオブジェクトに移ると、変換中の文字は捨てる。
+日本語入力の変換中の文字は、`Model`が、テキストの文字とは別に持つ（`Model::composition`）。`CompositionChanged`で変わる。選択が別のオブジェクトに移ると、変換中の文字は捨てる。
 `Selection`の列挙子は、`NoSelection`、`ImageSelected`、`TextSelected`の3つである。
 新しいテキストの中身は、`Model`が決める。文字は「テキスト」、フォントサイズは32px、枠は幅400px、高さ100pxである。枠の中心を、台紙の中心に合わせる。
 エフェクトは、まだない。
@@ -85,7 +85,7 @@ Freyaは、要素をレイヤーの番号の順に描く。同じ番号の要素
 
 - 変換中の文字。テキストの文字の後ろに、下線つきで描く。
 - カーソル。文字と変換中の文字の後ろに描く。位置は、UTF-16の単位で数えて`paragraph`に渡す。
-- フォーカスのID。テキストごとに1つ作る。選択がテキストに移るたびに、`SheetView`が、そのIDへフォーカスを要求する。Freyaは、キーと日本語入力のイベントを、フォーカスのある要素だけに渡す。
+- フォーカスのID。テキストごとに1つ作る。テキストが選択されている間、`SheetView`は、フォーカスをそのテキストに置く。選択がテキストに移ったときと、フォーカスがほかの要素に移ったときに、そのIDへフォーカスを要求する。Freyaは、キーと日本語入力のイベントを、フォーカスのある要素だけに渡す。
 - 文字の入力欄の役割（`MultilineTextInput`）。Freyaは、フォーカスのある要素がこの役割を持つときだけ、日本語入力を有効にする。
 - キーと、変換中の文字のイベントの受け口。
 `SheetView`は、選択されているオブジェクトを`Model::selected_object`で読む。`Selection`の中身を自分では調べない。
@@ -147,9 +147,9 @@ Freyaがファイルのドロップを渡すのは、落とした後に最初に
 
 ### 文字を打つ
 
-1. 選択がテキストに移ると、`SheetView`は、そのテキストの`paragraph`へフォーカスを要求する。
+1. 選択がテキストに移ると、`SheetView`は、そのテキストの`paragraph`へフォーカスを要求する。フォーカスがほかの要素に移ったときも、要求し直す。
 2. 描き手が、キーを打つ。Freyaは、キーのイベントを、フォーカスのある`paragraph`に渡す。日本語入力で確定した文字も、キーのイベントとして届く。
-3. `paragraph`は、`Model::selected_text_mut`で`SelectedText`を取り出し、キーに合う`TextSelectedEvent`を渡す。文字のキーは`CharactersTyped`、Backspaceは`BackspacePressed`、Enterは`EnterPressed`である。CtrlかWindowsキーを押しながら打った文字と、ほかのキーは、渡さない。
+3. `paragraph`は、`Model::selected_text_mut`で`SelectedText`を取り出し、キーに合う`TextSelectedEvent`を渡す。文字のキーは`CharactersTyped`、Backspaceは`BackspacePressed`、Enterは`EnterPressed`である。CtrlかWindowsキーを押しながら打った文字と、ほかのキーは、渡さない。`SelectedText`を取り出せないときも、渡さない。Freyaは、1フレームの間の入力をまとめて配るので、パネルのクリックで選択がテキストから外れた直後のキーが、描き直す前の`paragraph`に届くことがあるためである。
 4. 日本語入力が変換中の文字を変えると、Freyaは、変換中の文字のイベントを渡す。`paragraph`は、`CompositionChanged`を渡す。
 5. `SelectedText`は、選択されているテキストの文字か、`Model`の変換中の文字を変える。
 6. `SheetView`が、台紙の上のテキストと、パネルの項目を描き直す。
