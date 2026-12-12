@@ -5,7 +5,9 @@ use std::{
 
 use image::{ColorType, ImageFormat, RgbaImage};
 use serde_json::{Value, json};
-use sss_zine_core::{Effect, Event, FileEffect, Model, ScreenEffect, TextSelectedEvent};
+use sss_zine_core::{
+    Effect, Event, FileEffect, Model, Object, ScreenEffect, Sheet, TextSelectedEvent, read_zine,
+};
 use zip::{CompressionMethod, ZipArchive};
 
 use super::images::{drop_at, encoded, file, model_with_sheet, png};
@@ -76,6 +78,59 @@ fn model_with_image_text_image() -> Model {
     type_text(&mut model, "こんにちは\nsample");
     drop_at(&mut model, &png("second.png", 64, 48), 10., 790.);
     model
+}
+
+#[derive(Debug, PartialEq)]
+enum Saved {
+    Image {
+        x: i32,
+        y: i32,
+        width: u32,
+        height: u32,
+        name: String,
+        pixels: Vec<u8>,
+    },
+    Text {
+        x: i32,
+        y: i32,
+        width: u32,
+        height: u32,
+        font_size: u32,
+        text: String,
+    },
+}
+
+fn saved_values(sheet: &Sheet) -> Vec<Saved> {
+    sheet
+        .objects()
+        .iter()
+        .map(|object| match object {
+            Object::Image(image) => Saved::Image {
+                x: image.x(),
+                y: image.y(),
+                width: image.width(),
+                height: image.height(),
+                name: image.file_name(),
+                pixels: image.pixels().to_vec(),
+            },
+            Object::Text(text) => Saved::Text {
+                x: text.x(),
+                y: text.y(),
+                width: text.width(),
+                height: text.height(),
+                font_size: text.font_size(),
+                text: text.text().to_owned(),
+            },
+        })
+        .collect()
+}
+
+fn translucent_png(name: &str) -> super::images::ImageFile {
+    let pixels = [
+        255, 0, 0, 255, 0, 255, 0, 128, 0, 0, 255, 0, 10, 20, 30, 255,
+    ];
+    let image = RgbaImage::from_raw(2, 2, pixels.to_vec()).unwrap();
+    file(name, &encoded(image, ImageFormat::Png))
 }
 
 // 「保存」が押されると、モデルは、保存する場所を尋ねるエフェクトを返す。既定のファイル名は「無題.zine」である。選択なし、画像を選択中、テキストを選択中のどの状態でも同じで、台紙も選択も変わらない。
@@ -212,4 +267,26 @@ fn chosen_path_without_the_zine_extension_gets_it() {
 
         assert_eq!(path, PathBuf::from(written), "{chosen}");
     }
+}
+
+// 保存した中身を読み解くと、台紙のサイズ、オブジェクトの値、重ね順が、保存したときと同じである。画像の画素も同じである。画像のファイルの場所は、フォルダーのない、ファイル名だけになる。オブジェクトのIDは、どれも違う。
+#[test]
+fn saved_sheet_is_read_back_as_it_was() {
+    let mut model = model_with_sheet();
+    drop_at(&mut model, &translucent_png("folder/first.png"), 500., 400.);
+    model.handle(Event::AddTextPressed);
+    type_text(&mut model, "こんにちは\nsample");
+    drop_at(&mut model, &png("second.png", 64, 48), 10., 790.);
+    let bytes = saved(&mut model);
+
+    let read = read_zine(&bytes).unwrap();
+
+    let sheet = model.sheet().unwrap();
+    assert_eq!(read.size(), sheet.size());
+    assert_eq!(saved_values(&read), saved_values(sheet));
+    assert_eq!(saved_values(&read).len(), 3);
+    let first = read.objects()[0].as_image().unwrap();
+    assert_eq!(first.path(), PathBuf::from("first.png"));
+    let ids: Vec<_> = read.objects().iter().map(Object::id).collect();
+    assert!(ids[0] != ids[1] && ids[1] != ids[2] && ids[0] != ids[2]);
 }
