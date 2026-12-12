@@ -135,6 +135,32 @@ pub(super) fn png(dir: &Path, name: &str, width: u32, height: u32) -> PathBuf {
     path
 }
 
+fn plain_png(dir: &Path, name: &str, size: u32, color: [u8; 3]) -> PathBuf {
+    let path = dir.join(name);
+    image::RgbImage::from_pixel(size, size, image::Rgb(color))
+        .save(&path)
+        .unwrap();
+    path
+}
+
+fn painted_color(runner: &mut TestingRunner, at: (f32, f32)) -> [u8; 3] {
+    let picture = image::load_from_memory(runner.render().as_bytes())
+        .unwrap()
+        .to_rgb8();
+    picture.get_pixel(at.0 as u32, at.1 as u32).0
+}
+
+fn wait_for_color(runner: &mut TestingRunner, at: (f32, f32), color: [u8; 3]) {
+    for _ in 0..250 {
+        if painted_color(runner, at) == color {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        runner.sync_and_update();
+    }
+    panic!("{color:?} is not painted at {at:?}");
+}
+
 pub(super) fn send_files(
     runner: &mut TestingRunner,
     name: FileEventName,
@@ -350,6 +376,35 @@ fn image_dropped_outside_the_sheet_is_shown_at_the_center_of_the_sheet() {
         assert_eq!(images.len(), 1, "{point:?}");
         assert_near(images[0].center().0, sheet.center().0);
         assert_near(images[0].center().1, sheet.center().1);
+    }
+}
+
+// 重なった画像は、後から落とした画像が上に描かれる。色の違う5枚の画像（200px×200px）を、40pxずつ右下へずらして落とす。それぞれの画像の左上の角の近くでは、その画像と、先に落としたすべての画像が重なる。そこに描かれるのは、その画像の色である。
+#[test]
+fn image_dropped_later_is_painted_over_the_earlier_images() {
+    let colors = [
+        [255, 0, 0],
+        [0, 255, 0],
+        [0, 0, 255],
+        [255, 255, 0],
+        [255, 0, 255],
+    ];
+    let shifts = [-80., -40., 0., 40., 80.];
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    let (x, y) = sheet_area(&runner).center();
+
+    for (index, (color, shift)) in colors.into_iter().zip(shifts).enumerate() {
+        let file = plain_png(dir.path(), &format!("sample{index}.png"), 200, color);
+        drop_files(&mut runner, &[file], (x + shift, y + shift));
+    }
+    for (color, shift) in colors.into_iter().zip(shifts) {
+        wait_for_color(&mut runner, (x + shift + 90., y + shift - 90.), color);
+    }
+
+    for (color, shift) in colors.into_iter().zip(shifts) {
+        let corner = (x + shift - 90., y + shift - 90.);
+        assert_eq!(painted_color(&mut runner, corner), color, "at {corner:?}");
     }
 }
 
