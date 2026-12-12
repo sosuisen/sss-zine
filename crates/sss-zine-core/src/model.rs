@@ -1,6 +1,10 @@
 use std::path::PathBuf;
 
-use crate::{ImageObject, ObjectId, SheetSize, image_object::pixel_size, settings};
+use crate::{
+    ImageObject, ObjectId, SheetSize,
+    image_object::{DecodedImage, decode},
+    settings,
+};
 
 /// A base sheet.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -136,7 +140,12 @@ impl Model {
         let Ok([path]) = <[PathBuf; 1]>::try_from(paths) else {
             return;
         };
-        let Some((width, height)) = pixel_size(&path) else {
+        let Some(DecodedImage {
+            width,
+            height,
+            pixels,
+        }) = decode(&path)
+        else {
             return;
         };
 
@@ -152,6 +161,7 @@ impl Model {
             height,
             x: (center.0 - width as f32 / 2.).round() as i32,
             y: (center.1 - height as f32 / 2.).round() as i32,
+            pixels,
         });
         self.selection = Selection::ImageSelected(id);
     }

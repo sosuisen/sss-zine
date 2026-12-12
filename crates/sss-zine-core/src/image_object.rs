@@ -1,4 +1,9 @@
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    sync::Arc,
+};
+
+use image::ImageReader;
 
 /// The identity of an object on the sheet. It does not change while the app runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -15,6 +20,7 @@ pub struct ImageObject {
     pub(crate) height: u32,
     pub(crate) x: i32,
     pub(crate) y: i32,
+    pub(crate) pixels: Arc<[u8]>,
 }
 
 impl ImageObject {
@@ -51,12 +57,34 @@ impl ImageObject {
     pub fn y(&self) -> i32 {
         self.y
     }
+
+    /// Returns the decoded pixels of the image.
+    ///
+    /// The pixels go row by row from the top left.
+    /// Each pixel takes 4 bytes: red, green, blue and alpha.
+    /// The colors are not multiplied by the alpha.
+    pub fn pixels(&self) -> &Arc<[u8]> {
+        &self.pixels
+    }
 }
 
-pub(crate) fn pixel_size(path: &Path) -> Option<(u32, u32)> {
-    let size = imagesize::size(path).ok()?;
-    Some((
-        u32::try_from(size.width).ok()?,
-        u32::try_from(size.height).ok()?,
-    ))
+pub(crate) struct DecodedImage {
+    pub(crate) width: u32,
+    pub(crate) height: u32,
+    pub(crate) pixels: Arc<[u8]>,
+}
+
+pub(crate) fn decode(path: &Path) -> Option<DecodedImage> {
+    let image = ImageReader::open(path)
+        .ok()?
+        .with_guessed_format()
+        .ok()?
+        .decode()
+        .ok()?
+        .into_rgba8();
+    Some(DecodedImage {
+        width: image.width(),
+        height: image.height(),
+        pixels: image.into_raw().into(),
+    })
 }
