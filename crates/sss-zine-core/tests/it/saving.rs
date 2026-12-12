@@ -301,3 +301,55 @@ fn same_sheet_always_gives_the_same_bytes() {
 
     assert_eq!(first, second);
 }
+
+fn written(model: &mut Model, succeeded: bool) -> Vec<Effect> {
+    model.handle(Event::SaveFileWritten {
+        path: PathBuf::from("sample.zine"),
+        succeeded,
+    })
+}
+
+// 保存のダイアログが取り消されても、台紙も、選択も、保存の失敗の印も変わらず、エフェクトも返らない。どの選択の状態でも同じである。
+#[test]
+fn cancelling_the_save_dialog_changes_nothing() {
+    for mut model in models_in_every_selection_state() {
+        let sheet = model.sheet().cloned();
+        let selection = model.selection();
+
+        let effects = model.handle(Event::SaveCancelled);
+
+        assert_eq!(effects, [], "{selection:?}");
+        assert_eq!(model.sheet().cloned(), sheet);
+        assert_eq!(model.selection(), selection);
+        assert!(!model.has_save_failed());
+    }
+}
+
+// 保存のファイルを書けなかったことが届くと、モデルは、保存の失敗を覚える。エフェクトは返らない。どの選択の状態でも同じである。台紙を作った直後は、失敗を覚えていない。
+#[test]
+fn failed_write_of_the_save_file_is_kept_in_the_model() {
+    for mut model in models_in_every_selection_state() {
+        assert!(!model.has_save_failed());
+
+        let effects = written(&mut model, false);
+
+        assert_eq!(effects, []);
+        assert!(model.has_save_failed());
+    }
+}
+
+// 保存のファイルを書けたことが届いても、何も変わらず、エフェクトも返らない。
+#[test]
+fn successful_write_of_the_save_file_changes_nothing() {
+    for mut model in models_in_every_selection_state() {
+        let sheet = model.sheet().cloned();
+        let selection = model.selection();
+
+        let effects = written(&mut model, true);
+
+        assert_eq!(effects, [], "{selection:?}");
+        assert_eq!(model.sheet().cloned(), sheet);
+        assert_eq!(model.selection(), selection);
+        assert!(!model.has_save_failed());
+    }
+}
