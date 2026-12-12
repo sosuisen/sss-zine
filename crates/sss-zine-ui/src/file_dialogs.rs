@@ -10,6 +10,7 @@ pub(crate) type Answer = Pin<Box<dyn Future<Output = Option<PathBuf>>>>;
 pub struct FileDialogs {
     save: Rc<dyn Fn(String) -> Answer>,
     open: Rc<dyn Fn() -> Answer>,
+    export: Rc<dyn Fn(String) -> Answer>,
 }
 
 impl FileDialogs {
@@ -18,19 +19,24 @@ impl FileDialogs {
     /// `ask_save_path` asks where to save the sheet.
     /// It takes the file name that the dialog shows at first.
     /// `ask_open_path` asks which save file to open.
+    /// `ask_export_path` asks where to write the PNG file of the sheet.
+    /// It takes the file name that the dialog shows at first.
     /// The answer of each function is the chosen file, or [`None`] when the artist
     /// cancelled the dialog.
-    pub fn new<S, O>(
+    pub fn new<S, O, E>(
         ask_save_path: impl Fn(String) -> S + 'static,
         ask_open_path: impl Fn() -> O + 'static,
+        ask_export_path: impl Fn(String) -> E + 'static,
     ) -> Self
     where
         S: Future<Output = Option<PathBuf>> + 'static,
         O: Future<Output = Option<PathBuf>> + 'static,
+        E: Future<Output = Option<PathBuf>> + 'static,
     {
         Self {
             save: Rc::new(move |default_name| Box::pin(ask_save_path(default_name))),
             open: Rc::new(move || Box::pin(ask_open_path())),
+            export: Rc::new(move |default_name| Box::pin(ask_export_path(default_name))),
         }
     }
 
@@ -40,5 +46,9 @@ impl FileDialogs {
 
     pub(crate) fn ask_open_path(&self) -> Answer {
         (self.open)()
+    }
+
+    pub(crate) fn ask_export_path(&self, default_name: String) -> Answer {
+        (self.export)(default_name)
     }
 }
