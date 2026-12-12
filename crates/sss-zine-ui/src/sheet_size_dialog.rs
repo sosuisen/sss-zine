@@ -2,7 +2,7 @@ use freya::prelude::*;
 use sss_zine_core::{Event as ModelEvent, SHEET_SIZE_PRESETS, SheetSize, SheetSizePreset};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::{FileDialogs, send};
+use crate::{FileDialogs, open_button, open_failure_text, send};
 
 const NO_PRESET: &str = "ユーザー指定値";
 
@@ -21,6 +21,7 @@ impl Component for SheetSizeDialog {
         let dispatcher = self.dispatcher;
         let dialogs = self.dialogs;
         let last = store.peek().model().last_sheet_size();
+        let open_failure = store.read().model().open_failure();
         let width = use_state(move || last.width().to_string());
         let height = use_state(move || last.height().to_string());
 
@@ -50,19 +51,19 @@ impl Component for SheetSizeDialog {
             .child(side_field("横", width))
             .child(side_field("縦", height));
         if size.is_err() {
-            dialog = dialog.child(
-                label()
-                    .color((200, 0, 0))
-                    .text_align(TextAlign::Center)
-                    .text(invalid_size_text()),
-            );
+            dialog = dialog.child(message(invalid_size_text()));
         }
-        dialog = dialog.child(
-            Button::new()
-                .enabled(size.is_ok())
-                .on_press(on_create)
-                .child("作成"),
-        );
+        dialog = dialog
+            .child(
+                Button::new()
+                    .enabled(size.is_ok())
+                    .on_press(on_create)
+                    .child("作成"),
+            )
+            .child(open_button(store, dispatcher, dialogs));
+        if let Some(failure) = open_failure {
+            dialog = dialog.child(message(open_failure_text(failure)));
+        }
 
         rect()
             .expanded()
@@ -70,6 +71,13 @@ impl Component for SheetSizeDialog {
             .background((90, 90, 90))
             .child(dialog)
     }
+}
+
+fn message(text: impl Into<String>) -> Label {
+    label()
+        .color((200, 0, 0))
+        .text_align(TextAlign::Center)
+        .text(text.into())
 }
 
 fn invalid_size_text() -> String {

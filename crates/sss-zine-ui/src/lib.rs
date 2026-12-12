@@ -13,9 +13,12 @@ mod sheet_view;
 mod toolbar;
 
 use freya::prelude::*;
-use sss_zine_core::{Event as ModelEvent, ScreenEffect};
+use std::path::PathBuf;
+
+use sss_zine_core::{Event as ModelEvent, OpenFailure, ScreenEffect};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
+use file_dialogs::Answer;
 pub use file_dialogs::FileDialogs;
 use sheet_size_dialog::SheetSizeDialog;
 use sheet_view::SheetView;
@@ -25,7 +28,7 @@ use sheet_view::SheetView;
 /// Shows the sheet size dialog until the sheet is made, and the sheet after that.
 /// `store` keeps the model that the screen starts from. The screen only reads the model.
 /// Every event of the screen goes to the model through `dispatcher`.
-/// `dialogs` ask the artist where to save the sheet.
+/// `dialogs` ask the artist where to save the sheet, and which save file to open.
 pub fn root(store: Store, dispatcher: Dispatcher, dialogs: FileDialogs) -> impl IntoElement {
     let dispatcher = use_state(move || dispatcher);
     let store = use_state(move || store);
@@ -58,19 +61,62 @@ fn send(
     let effects = dispatcher.peek().dispatch(&mut store.write(), event);
     for effect in effects {
         match effect {
-            ScreenEffect::AskSavePath { default_name } => {
-                let answer = dialogs.peek().ask_save_path(default_name);
-                spawn(async move {
-                    let event = match answer.await {
-                        Some(path) => ModelEvent::SavePathChosen(path),
-                        None => ModelEvent::SaveCancelled,
-                    };
-                    send(store, dispatcher, dialogs, event);
-                });
-            }
-            ScreenEffect::AskOpenPath => {}
+            ScreenEffect::AskSavePath { default_name } => send_answer(
+                store,
+                dispatcher,
+                dialogs,
+                dialogs.peek().ask_save_path(default_name),
+                ModelEvent::SavePathChosen,
+                ModelEvent::SaveCancelled,
+            ),
+            ScreenEffect::AskOpenPath => send_answer(
+                store,
+                dispatcher,
+                dialogs,
+                dialogs.peek().ask_open_path(),
+                ModelEvent::OpenPathChosen,
+                ModelEvent::OpenCancelled,
+            ),
         }
     }
+}
+
+fn send_answer(
+    store: State<Store>,
+    dispatcher: State<Dispatcher>,
+    dialogs: State<FileDialogs>,
+    answer: Answer,
+    chosen: fn(PathBuf) -> ModelEvent,
+    cancelled: ModelEvent,
+) {
+    spawn(async move {
+        let event = answer.await.map_or(cancelled, chosen);
+        send(store, dispatcher, dialogs, event);
+    });
+}
+
+const OPEN: &str = "開く";
+
+const OPEN_FAILED: &str = "ファイルを開けませんでした。";
+
+const OPEN_FAILED_NEWER_VERSION: &str =
+    "新しい版のsss-zineで保存されたファイルです。sss-zineを新しくしてください。";
+
+fn open_failure_text(failure: OpenFailure) -> &'static str {
+    match failure {
+        OpenFailure::NewerVersion => OPEN_FAILED_NEWER_VERSION,
+        OpenFailure::Unreadable => OPEN_FAILED,
+    }
+}
+
+fn open_button(
+    store: State<Store>,
+    dispatcher: State<Dispatcher>,
+    dialogs: State<FileDialogs>,
+) -> Button {
+    Button::new()
+        .on_press(move |_| send(store, dispatcher, dialogs, ModelEvent::OpenPressed))
+        .child(OPEN)
 }
 
 fn location_of(event: &Event<PointerEventData>) -> (f32, f32) {
