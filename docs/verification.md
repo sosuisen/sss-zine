@@ -8,8 +8,8 @@
 | --- | --- | --- |
 | コア | 純粋な関数と、状態の型。イベントを受け取り、状態を変え、エフェクトを返す。 | `crates/sss-zine-core` |
 | シェル | コアの外の全部。外の世界に触れる。エフェクトを実行する。 | 下の4つ |
-| UI | シェルのうち、Freyaに依存する部分。描き手の操作をイベントにしてディスパッチャーに渡し、コアの状態を描く。 | `crates/sss-zine-ui` |
-| ディスパッチャー | シェルのうち、イベントとエフェクトを振り分ける部分。イベントをコアに渡し、コアが返したエフェクトをインフラに渡す。 | `crates/sss-zine-dispatcher` |
+| UI | シェルのうち、Freyaに依存する部分。描き手の操作をイベントにしてディスパッチャーに渡し、コアの状態を描く。画面に関わるエフェクト（OSのファイルのダイアログ）を実行し、結果をイベントにして返す。 | `crates/sss-zine-ui` |
+| ディスパッチャー | シェルのうち、イベントとエフェクトを振り分ける部分。イベントをコアに渡し、コアが返したファイルの読み書きのエフェクトをインフラに渡す。画面に関わるエフェクトは、UIに返す。 | `crates/sss-zine-dispatcher` |
 | インフラ | シェルのうち、ファイルを読み書きする部分。Freyaに依存しない。 | `crates/sss-zine-infra` |
 | エントリーポイント | シェルのうち、アプリを組み立てる部分。インフラ、コアの状態、ディスパッチャーを作り、UIに渡して、ウィンドウを開く。 | `crates/sss-zine` |
 
@@ -35,9 +35,13 @@ UIが描画のためだけに持つ値は、ViewModelと呼ぶ。
 
 シェルのうち、UIは描き手の操作をイベントにしてディスパッチャーに渡す。加えて、コアの状態を表示する。
 
-ディスパッチャーは、イベントをコアに渡し、コアが返したエフェクトをインフラに渡す。
+ディスパッチャーは、イベントをコアに渡し、コアが返したエフェクトを、実行する相手に振り分ける。
+ファイルの読み書きのエフェクトは、インフラに渡す。
+画面に関わるエフェクトは、UIに返す。
 
-インフラは、ファイルを読み書きする。
+インフラは、ファイルの読み書きのエフェクトを実行する。
+UIは、画面に関わるエフェクトを実行する。
+どちらも、結果があれば、イベントにして返す。
 
 ### 使う理由
 
@@ -53,12 +57,24 @@ UIが描画のためだけに持つ値は、ViewModelと呼ぶ。
 - コアは、Freyaにもシェルにも依存しない。コアは`std::fs`を使わない。
 - コアの入口は`Model::handle`である。`Event`を受け取り、`Effect`の並びを返す。
 - `Model::handle`は`&mut self`を受け取り、`Model`の状態を書き換える。書き換えた後の状態と返るエフェクトは、前の状態とイベントだけで決まる。
-- コアは、ファイルを自分では読まない。ファイルの中身が要るときは`Effect::ReadFile`を返す。インフラがファイルを読み、中身を`Event::FileRead`で返す。
-- コアは、ファイルに自分では書かない。書く中身を作って`Effect::WriteSettings`に入れて返す。インフラがそれをファイルに書く。
-- 起動のとき、エントリーポイントはインフラから`Store`と`Dispatcher`を作る。`Store`は、インフラから設定のファイルの中身を受け取り、`Model::new`に渡す。できた`Store`と`Dispatcher`をUIに渡す。
+- エフェクトの型は、実行する相手で分かれている。`Effect::File`は、インフラが実行する`FileEffect`を持つ。`Effect::Screen`は、UIが実行する`ScreenEffect`を持つ。
+- コアは、ファイルを自分では読まない。ファイルの中身が要るときは`FileEffect::ReadFile`を返す。インフラがファイルを読み、中身を`Event::FileRead`で返す。
+- コアは、ファイルに自分では書かない。書く中身を作って`FileEffect::WriteSettings`か`FileEffect::WriteSaveFile`に入れて返す。インフラがそれをファイルに書く。
+- 起動のとき、エントリーポイントはインフラから`Store`と`Dispatcher`を作る。`Store`は、インフラから設定のファイルの中身を受け取り、`Model::new`に渡す。できた`Store`と`Dispatcher`をUIに渡す。OSのダイアログを出す`SaveDialog`も、エントリーポイントがUIに渡す。
 - UIは、すべてのイベントを`Dispatcher`に渡す。UIは、インフラに依存しない。
 - `Store`は、`Model`を読むためにだけ貸す。`Model`を書き換えられるのは、同じクレートの`Dispatcher`だけである。`Store`は、インフラからしか作れない。そのため、UIは、`Dispatcher`を通っていない`Model`を、`Store`に入れられない。
-- `Dispatcher::dispatch`は、`Store`を借り、イベントをコアの`Model::handle`に渡し、コアが返したファイルの読み書きのエフェクトを`Infra::run`に渡す。`Infra::run`がイベントを返したら、それも`Model::handle`に渡す。
+- `Dispatcher::dispatch`は、`Store`を借り、イベントをコアの`Model::handle`に渡す。コアが返した`FileEffect`を`Infra::run`に渡す。`Infra::run`がイベントを返したら、それも`Model::handle`に渡す。コアが返した`ScreenEffect`は、集めて、戻り値として呼んだ側に返す。
+- UIは、`Dispatcher::dispatch`が返した`ScreenEffect`を実行し、結果を新しいイベントにして、もう一度`Dispatcher::dispatch`に渡す。
+- 選択されているオブジェクトへのイベントは`Dispatcher::selected`を、選択されているテキストへのイベントは`Dispatcher::selected_text`を通る。この2つは、エフェクトを返さない。
+- 保存の流れは、次のとおりである。
+  1. 描き手が「保存」を押す。UIが`Event::SavePressed`を渡す。
+  2. コアが`ScreenEffect::AskSavePath`を返す。ディスパッチャーが、それをUIに返す。
+  3. UIが、`SaveDialog`でOSの「名前を付けて保存」のダイアログを出す。場所が選ばれたら`Event::SavePathChosen`を、取り消されたら`Event::SaveCancelled`を渡す。
+  4. コアが、`Event::SavePathChosen`に対して、保存のファイルの中身を作り、`FileEffect::WriteSaveFile`を返す。`Event::SaveCancelled`では、何も変えない。
+  5. インフラが、ファイルに書き、成功でも失敗でも`Event::SaveFileWritten`を返す。ディスパッチャーが、それをコアに渡す。
+  6. コアは、失敗を状態に持つ（`Model::has_save_failed`）。UIは、それを読んで、ツールバーに「保存できませんでした」と出す。
+- 保存のファイルの中身を作る処理と、読み解く処理（`read_zine`）は、コアにある。どちらも、ファイルには触れない。
+- テストは、`SaveDialog`を、OSを使わずに答えるものに差し替える。OSのダイアログを呼ぶコードは、`crates/sss-zine-ui/src/os_dialog.rs`だけにある。
 - `Dispatcher`は、状態を持たない。
 - UIは、判断をコアに任せる。表示倍率は`Model::scale`で、画面の点から台紙の点への変換は`Model::sheet_point`で、選択されているオブジェクトは`Model::selected_object`で、並べ替えたオブジェクトが相手のどちら側に来るかは`Sheet::drop_side`で読む。
 
@@ -66,14 +82,16 @@ UIが描画のためだけに持つ値は、ViewModelと呼ぶ。
 
 | クレート | 場所 | 方法 |
 | --- | --- | --- |
-| コア | `crates/sss-zine-core/tests/it/` | `Model`にイベントを渡し、状態と、返したエフェクトを見る。ファイルは使わない。画像のファイルの中身は、テストの中でメモリーの上に作る。 |
+| コア | `crates/sss-zine-core/tests/it/` | `Model`にイベントを渡し、状態と、返したエフェクトを見る。ファイルは使わない。画像のファイルの中身は、テストの中でメモリーの上に作る。保存のファイルは、エフェクトの中身を`read_zine`で読み解いて、元の台紙と比べる。 |
 | インフラ | `crates/sss-zine-infra/tests/it/` | エフェクトを実行し、一時フォルダーのファイルと、返したイベントを見る。Freyaは要らない。 |
-| ディスパッチャー | `crates/sss-zine-dispatcher/tests/it/` | イベントを渡し、コアの状態と、一時フォルダーのファイルを見る。コア、ディスパッチャー、インフラのつながりを確かめる。Freyaは要らない。 |
-| UI | `crates/sss-zine-ui/tests/it/` | `freya-testing`で、ウィンドウを開かずに画面を動かす。操作がイベントになること、コアの状態が画面に出ることを確かめる。 |
+| ディスパッチャー | `crates/sss-zine-dispatcher/tests/it/` | イベントを渡し、コアの状態と、一時フォルダーのファイルと、返った画面に関わるエフェクトを見る。コア、ディスパッチャー、インフラのつながりを確かめる。Freyaは要らない。 |
+| UI | `crates/sss-zine-ui/tests/it/` | `freya-testing`で、ウィンドウを開かずに画面を動かす。操作がイベントになること、コアの状態が画面に出ること、画面に関わるエフェクトが実行されることを確かめる。OSのダイアログは、テストが差し替える。 |
 
-たとえば、コアのテスト`dropping_one_file_returns_the_effect_that_reads_it`は、`Event::FilesDropped`を渡し、`Effect::ReadFile`が返ることを確かめる。
-インフラのテスト`file_is_read_and_answered_with_its_content`は、`Effect::ReadFile`を実行し、ファイルの中身が`Event::FileRead`で返ることを確かめる。
+たとえば、コアのテスト`dropping_one_file_returns_the_effect_that_reads_it`は、`Event::FilesDropped`を渡し、`FileEffect::ReadFile`が返ることを確かめる。
+インフラのテスト`file_is_read_and_answered_with_its_content`は、`FileEffect::ReadFile`を実行し、ファイルの中身が`Event::FileRead`で返ることを確かめる。
 ディスパッチャーのテスト`answer_of_the_infra_goes_back_to_the_model`は、`Event::FilesDropped`を渡し、インフラが読んだ中身から、画像が台紙に載ることを確かめる。
+ディスパッチャーのテスト`screen_effect_goes_back_to_the_caller`は、`Event::SavePressed`を渡し、`ScreenEffect::AskSavePath`が返り、ファイルが書かれないことを確かめる。
+コアのテスト`saved_sheet_is_read_back_as_it_was`は、保存した中身を読み解くと、元の台紙に戻ることを確かめる。
 
 ## GUIを、コアのステートマシンで表す
 
@@ -135,7 +153,7 @@ UIは、読んだ`Model`を複製して、複製に`Model::handle`を呼ぶこ�
 事前条件は次の3つである。
 
 - 台紙がすでにあるときに`Event::SheetSizeChosen`が届かない。
-- 台紙が作られる前に`Event::FilesDropped`、`Event::FileRead`、`Event::AddTextPressed`、`Event::ObjectClicked`、`Event::ObjectReordered`、`Event::ViewResized`が届かない。
+- 台紙が作られる前に`Event::FilesDropped`、`Event::FileRead`、`Event::AddTextPressed`、`Event::ObjectClicked`、`Event::ObjectReordered`、`Event::ViewResized`、`Event::SavePressed`、`Event::SavePathChosen`、`Event::SaveCancelled`、`Event::SaveFileWritten`が届かない。
 - `Event::ObjectClicked`と`Event::ObjectReordered`が台紙の上にあるオブジェクトのIDを持つ。
 
 違反1つにつき`#[should_panic]`のテストを1つ書く。
@@ -143,7 +161,7 @@ UIは、読んだ`Model`を複製して、複製に`Model::handle`を呼ぶこ�
 
 ### 遷移のテスト
 
-遷移のテストは`crates/sss-zine-core/tests/it/`の`selection.rs`、`images.rs`、`text.rs`、`typing.rs`、`moving.rs`、`reordering.rs`にある。
+遷移のテストは`crates/sss-zine-core/tests/it/`の`selection.rs`、`images.rs`、`text.rs`、`typing.rs`、`moving.rs`、`reordering.rs`、`saving.rs`にある。
 テストでは、ある状態を作り、イベントを渡し、`Model::selection`の値を確かめる。
 たとえば、`added_text_is_selected_from_any_state`は、3つの状態のそれぞれで`Event::AddTextPressed`を渡す。
 届いてよいが何もしない場合もテストで確かめる。状態が変わらないこととエフェクトが返らないことを見る。
