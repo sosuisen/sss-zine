@@ -8,6 +8,7 @@ use super::text::{add_sample_text, click, items, press_add_text};
 
 const TEXT_OBJECT: &str = "テキストのオブジェクト";
 const RED: [u8; 3] = [255, 0, 0];
+const WINDOW: AccessibilityId = AccessibilityId(0);
 
 struct ShownText {
     characters: String,
@@ -235,6 +236,23 @@ fn text_selected_again_after_an_image_takes_typed_characters() {
     type_characters(&mut runner, "い");
 
     assert_eq!(shown_texts(&runner)[0].characters, "テキストい");
+}
+
+// テキストの選択が外れると、キーボードのフォーカスは、テキストから外れてウィンドウに戻る。フォーカスが、画面にない要素を指したままにならない。
+#[test]
+fn focus_leaves_the_text_when_another_object_is_selected() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    assert_ne!(runner.sync_and_update().focus, WINDOW);
+
+    drop_files(
+        &mut runner,
+        &[plain_png(dir.path(), "sample.png", 20, RED)],
+        (100., 100.),
+    );
+
+    assert_eq!(runner.sync_and_update().focus, WINDOW);
 }
 
 // 画像を選択しているときに文字を打っても、テキストは変わらない。
