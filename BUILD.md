@@ -107,6 +107,7 @@ No lint checks these rules. Follow them by hand.
 rustup installs that version the first time you run a `cargo` command here.
 The CI uses the same file.
 To move to a new version, change the number in a pull request.
+The `tools` workspace uses the same version, but the CI does not check it. Build the tools by hand after you change the version.
 
 ## CI
 
