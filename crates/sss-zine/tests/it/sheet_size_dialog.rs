@@ -117,13 +117,13 @@ fn typed_width_becomes_the_width_of_the_sheet() {
     assert!(has_label(&runner, "11920px × 1684px"));
 }
 
-// 入力が台紙サイズとして正しくないとき、その理由が表示され、「作成」を押しても台紙は作られない。
+// 入力が台紙サイズとして正しくないとき、その理由が表示され、「作成」を押しても台紙は作られない。1192の後ろに00を打つと、横は上限を超える。
 #[test]
 fn create_button_does_nothing_while_the_input_is_not_a_sheet_size() {
     let dir = TempDir::new().unwrap();
     let mut runner = launch(dir.path());
 
-    type_into_width(&mut runner, "abc");
+    type_into_width(&mut runner, "00");
     assert!(has_label(&runner, INVALID));
     click_label(&mut runner, CREATE);
 
@@ -222,7 +222,7 @@ fn preset_of_the_last_sheet_size_is_selected_in_the_menu() {
 fn choosing_a_preset_replaces_an_input_that_is_not_a_sheet_size() {
     let dir = TempDir::new().unwrap();
     let mut runner = launch(dir.path());
-    type_into_width(&mut runner, "abc");
+    type_into_width(&mut runner, "00");
 
     click_label(&mut runner, NO_PRESET);
     click_label(&mut runner, SQUARE);
@@ -243,4 +243,29 @@ fn size_of_the_sheet_is_visible_in_the_window() {
     let (x, y) = label_center(&runner, "1192px × 1684px").unwrap();
     assert!((0. ..1024.).contains(&x), "x = {x}");
     assert!((0. ..768.).contains(&y), "y = {y}");
+}
+
+// 数字でない文字は、入力欄に入らない。abcと打っても、横は1192のままである。
+#[test]
+fn characters_that_are_not_digits_do_not_enter_the_field() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+
+    type_into_width(&mut runner, "abc");
+    assert!(!has_label(&runner, INVALID));
+    click_label(&mut runner, CREATE);
+
+    assert!(has_label(&runner, "1192px × 1684px"));
+}
+
+// 全角の数字は、入力欄に入り、半角の数字として使われる。1192の後ろに全角の０を打つと、横は11920pxになる。
+#[test]
+fn full_width_digit_enters_the_field_as_a_half_width_digit() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+
+    type_into_width(&mut runner, "０");
+    click_label(&mut runner, CREATE);
+
+    assert!(has_label(&runner, "11920px × 1684px"));
 }
