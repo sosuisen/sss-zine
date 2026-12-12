@@ -305,13 +305,15 @@ impl Component for SheetView {
                     let layer = object_layer(index);
                     match object {
                         Object::Image(image) => image_view(image, handles.of(image), scale, layer),
-                        Object::Text(text) => match text_focus {
-                            Some(focus) if selected == Some(text.id()) => {
+                        Object::Text(text) => {
+                            let focus = text_focuses.of(text.id());
+                            if selected == Some(text.id()) {
                                 let composition = model_ref.composition().to_owned();
                                 selected_text_view(text, composition, scale, layer, focus, model)
+                            } else {
+                                text_view(text, scale, layer, focus).into_element()
                             }
-                            _ => text_view(text, scale, layer).into_element(),
-                        },
+                        }
                     }
                 }))
                 .maybe_child(selected_object.map(|object| {
@@ -483,10 +485,12 @@ fn text_item(
         .into_element()
 }
 
-fn text_view(object: &TextObject, scale: f32, layer: i16) -> Paragraph {
+fn text_view(object: &TextObject, scale: f32, layer: i16, focus: AccessibilityId) -> Paragraph {
     paragraph()
         .key(object.id())
         .layer(layer)
+        .a11y_id(focus)
+        .a11y_focusable(false)
         .a11y_alt("テキストのオブジェクト")
         .position(
             Position::new_absolute()
@@ -513,11 +517,10 @@ fn selected_text_view(
             text.handle(event);
         }
     };
-    text_view(object, scale, layer)
+    text_view(object, scale, layer, focus)
         .span(Span::new(composition).text_decoration(TextDecoration::Underline))
         .cursor_index(caret)
         .cursor_color((0, 0, 0))
-        .a11y_id(focus)
         .a11y_focusable(true)
         .a11y_role(AccessibilityRole::MultilineTextInput)
         .on_key_down(move |event: Event<KeyboardEventData>| {
