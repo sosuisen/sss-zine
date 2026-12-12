@@ -58,9 +58,9 @@ impl SheetSize {
         text.chars().map(half_width_digit).collect()
     }
 
-    /// Returns the largest scale at which the whole sheet fits an area of this size.
+    /// Returns the largest scale at which the whole sheet fits the given area.
     ///
-    /// The size of the area is in pixels.
+    /// The width and the height of the area are in pixels.
     /// The scale is 1 at most: a sheet smaller than the area is not enlarged.
     /// The scale is 0 when the area has no room. The sheet cannot be shown then.
     pub fn fit_scale(&self, area_width: f32, area_height: f32) -> f32 {
