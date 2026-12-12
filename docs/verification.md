@@ -65,7 +65,7 @@ UIは、画面に関わるエフェクトを実行する。
 - `Store`は、`Model`を読むためにだけ貸す。`Model`を書き換えられるのは、同じクレートの`Dispatcher`だけである。`Store`は、インフラからしか作れない。そのため、UIは、`Dispatcher`を通っていない`Model`を、`Store`に入れられない。
 - `Dispatcher::dispatch`は、`Store`を借り、イベントをコアの`Model::handle`に渡す。コアが返した`FileEffect`を`Infra::run`に渡す。`Infra::run`がイベントを返したら、それも`Model::handle`に渡す。コアが返した`ScreenEffect`は、集めて、戻り値として呼んだ側に返す。
 - UIは、`Dispatcher::dispatch`が返した`ScreenEffect`を実行し、結果を新しいイベントにして、もう一度`Dispatcher::dispatch`に渡す。
-- 選択されているオブジェクトへのイベントは`Dispatcher::selected`を、選択されているテキストへのイベントは`Dispatcher::selected_text`を通る。この2つは、エフェクトを返さない。
+- 選択されているオブジェクトへのイベントは`Dispatcher::selected`を、選択されているテキストオブジェクトへのイベントは`Dispatcher::selected_text`を通る。この2つは、エフェクトを返さない。
 - 保存の流れは、次のとおりである。
   1. 描き手が「保存」を押す。UIが`Event::SavePressed`を渡す。
   2. コアが`ScreenEffect::AskSavePath`を返す。ディスパッチャーが、それをUIに返す。
@@ -122,7 +122,7 @@ GUIの状態と状態を変えるイベントを、コアのステートマシ�
 - イベントの型は送ってよい状態の組ごとに分ける。
   - どの状態でも送ってよいイベントは`Event`である。
   - オブジェクトを選択しているときだけ送ってよいイベントは`SelectedEvent`である。
-  - テキストを選択しているときだけ送ってよいイベントは`TextSelectedEvent`である。
+  - テキストオブジェクトを選択しているときだけ送ってよいイベントは`TextSelectedEvent`である。
 - 今の状態は`Model::selection`で取得できる。
 
 ### 型で防ぐ入力
@@ -134,7 +134,7 @@ GUIの状態と状態を変えるイベントを、コアのステートマシ�
 
 `TextSelectedEvent`は`SelectedText::handle`にだけ渡せる。
 `SelectedText`は`Model::selected_text_mut`が返す。
-テキストが選択されていないとき`Model::selected_text_mut`は`None`を返す。
+テキストオブジェクトが選択されていないとき`Model::selected_text_mut`は`None`を返す。
 このため、例えば`NoSelection`と`ImageSelected`の状態で`TextSelectedEvent`を送るコードは書けない。
 
 `None`が返ることはテスト`no_selected_object_is_handed_out_while_nothing_is_selected`と`selected_text_is_handed_out_only_while_a_text_is_selected`で確かめる。
