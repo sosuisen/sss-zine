@@ -1,0 +1,231 @@
+use freya::{elements::image::ImageHandle, prelude::*};
+use sss_zine_core::{
+    DropSide, Event as ModelEvent, ImageObject, Object, ObjectId, Sheet, TextObject,
+};
+use sss_zine_dispatcher::{Dispatcher, Store};
+
+use crate::{
+    SaveDialog, location_of,
+    objects::{ImageHandles, SELECTION_COLOR},
+    send,
+};
+
+const DRAG_START_DISTANCE: f32 = 4.;
+
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct PanelDrag {
+    id: ObjectId,
+    from: (f32, f32),
+    is_moving: bool,
+    over: Option<ObjectId>,
+}
+
+impl PanelDrag {
+    fn moved_to(self, point: (f32, f32)) -> Self {
+        let distance = (point.0 - self.from.0).hypot(point.1 - self.from.1);
+        Self {
+            is_moving: self.is_moving || distance >= DRAG_START_DISTANCE,
+            over: None,
+            ..self
+        }
+    }
+}
+
+fn drop_side(sheet: &Sheet, drag: Option<PanelDrag>, item: ObjectId) -> Option<DropSide> {
+    let drag = drag.filter(|drag| drag.over == Some(item))?;
+    sheet.drop_side(drag.id, item)
+}
+
+pub(crate) fn move_panel_drag(
+    mut panel_drag: State<Option<PanelDrag>>,
+    event: &Event<PointerEventData>,
+) {
+    let drag = *panel_drag.peek();
+    if let Some(drag) = drag {
+        panel_drag.set_if_modified(Some(drag.moved_to(location_of(event))));
+    }
+}
+
+pub(crate) fn end_panel_drag(
+    mut panel_drag: State<Option<PanelDrag>>,
+    store: State<Store>,
+    dispatcher: State<Dispatcher>,
+    save_dialog: State<SaveDialog>,
+) {
+    let drag = *panel_drag.peek();
+    panel_drag.set_if_modified(None);
+    if let Some(PanelDrag {
+        id, over: Some(to), ..
+    }) = drag
+    {
+        send(
+            store,
+            dispatcher,
+            save_dialog,
+            ModelEvent::ObjectReordered { id, to },
+        );
+    }
+}
+
+const OBJECT_PANEL_WIDTH: f32 = 240.;
+
+const THUMBNAIL_HEIGHT: f32 = 80.;
+
+pub(crate) fn object_panel(
+    sheet: &Sheet,
+    handles: &ImageHandles,
+    selected: Option<ObjectId>,
+    panel_drag: State<Option<PanelDrag>>,
+    store: State<Store>,
+    dispatcher: State<Dispatcher>,
+    save_dialog: State<SaveDialog>,
+) -> Element {
+    let objects = sheet.objects();
+    let drag = *panel_drag.read();
+    let mut panel = rect()
+        .a11y_role(AccessibilityRole::List)
+        .a11y_alt("オブジェクトパネル")
+        .width(Size::px(OBJECT_PANEL_WIDTH))
+        .height(Size::fill())
+        .background((45, 45, 45))
+        .color((255, 255, 255))
+        .child(
+            rect().width(Size::fill()).padding(8.).child(
+                Button::new()
+                    .on_press(move |_| {
+                        send(store, dispatcher, save_dialog, ModelEvent::AddTextPressed)
+                    })
+                    .child("テキストを追加"),
+            ),
+        );
+    if objects.is_empty() {
+        panel = panel.child(
+            rect()
+                .width(Size::fill())
+                .padding(8.)
+                .child(label().text("オブジェクトはありません")),
+        );
+    } else {
+        panel = panel.child(
+            ScrollView::new()
+                .width(Size::fill())
+                .height(Size::fill())
+                .children(objects.iter().rev().map(|object| {
+                    let id = object.id();
+                    let (name, content) = match object {
+                        Object::Image(image) => {
+                            (image.file_name(), image_item(image, handles.of(image)))
+                        }
+                        Object::Text(text) => (text.text().to_owned(), text_item(text)),
+                    };
+                    let side = drop_side(sheet, drag, id);
+                    panel_item(
+                        id,
+                        selected == Some(id),
+                        panel_drag,
+                        store,
+                        dispatcher,
+                        save_dialog,
+                    )
+                    .a11y_alt(name)
+                    .child(drop_line(side == Some(DropSide::Above)))
+                    .child(content)
+                    .child(drop_line(side == Some(DropSide::Below)))
+                    .into_element()
+                })),
+        );
+    }
+    panel.into_element()
+}
+
+fn panel_item(
+    id: ObjectId,
+    is_selected: bool,
+    mut panel_drag: State<Option<PanelDrag>>,
+    store: State<Store>,
+    dispatcher: State<Dispatcher>,
+    save_dialog: State<SaveDialog>,
+) -> Rect {
+    let background = if is_selected {
+        SELECTION_COLOR
+    } else {
+        (45, 45, 45)
+    };
+    rect()
+        .key(id)
+        .a11y_role(AccessibilityRole::ListItem)
+        .a11y_builder(move |node| node.set_selected(is_selected))
+        .background(background)
+        .on_pointer_down(move |event: Event<PointerEventData>| {
+            if event.is_primary() {
+                panel_drag.set(Some(PanelDrag {
+                    id,
+                    from: location_of(&event),
+                    is_moving: false,
+                    over: None,
+                }));
+            }
+        })
+        .on_pointer_move(move |_| {
+            let drag = *panel_drag.peek();
+            if let Some(drag) = drag.filter(|drag| drag.is_moving) {
+                panel_drag.set_if_modified(Some(PanelDrag {
+                    over: Some(id),
+                    ..drag
+                }));
+            }
+        })
+        .on_press(move |_| {
+            let is_dragged = panel_drag.peek().is_some_and(|drag| drag.is_moving);
+            if !is_dragged {
+                send(
+                    store,
+                    dispatcher,
+                    save_dialog,
+                    ModelEvent::ObjectClicked(id),
+                );
+            }
+        })
+        .width(Size::fill())
+}
+
+fn item_content() -> Rect {
+    rect().width(Size::fill()).padding(ITEM_CONTENT_PADDING)
+}
+
+const ITEM_CONTENT_PADDING: (f32, f32) = (6., 8.);
+
+const DROP_LINE_WIDTH: f32 = 2.;
+
+fn drop_line(is_shown: bool) -> Rect {
+    let line = rect().width(Size::fill()).height(Size::px(DROP_LINE_WIDTH));
+    if is_shown {
+        line.a11y_alt("ドロップの位置").background((255, 255, 255))
+    } else {
+        line
+    }
+}
+
+fn image_item(object: &ImageObject, handle: ImageHandle) -> Rect {
+    item_content()
+        .spacing(4.)
+        .child(
+            image(handle)
+                .a11y_alt("サムネイル")
+                .width(Size::fill())
+                .height(Size::px(THUMBNAIL_HEIGHT)),
+        )
+        .child(item_label(object.file_name()))
+}
+
+fn text_item(object: &TextObject) -> Rect {
+    item_content().child(item_label(object.text().to_owned()))
+}
+
+fn item_label(text: String) -> Label {
+    label()
+        .width(Size::fill())
+        .max_lines(1)
+        .text_overflow(TextOverflow::Ellipsis)
+        .text(text)
+}
