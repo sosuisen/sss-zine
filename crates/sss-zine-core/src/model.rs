@@ -194,6 +194,7 @@ impl Model {
             Event::OpenPathChosen(path) => return read_save_file(path),
             Event::OpenCancelled => {}
             Event::SaveFileRead { bytes, .. } => self.open_sheet(bytes),
+            Event::ExportPressed | Event::ExportPathChosen(_) | Event::ExportCancelled => {}
             Event::ViewResized { width, height } => self.view_resized(width, height),
         }
         Vec::new()

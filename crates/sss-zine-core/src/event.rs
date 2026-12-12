@@ -114,6 +114,21 @@ pub enum Event {
         /// the file is larger than the limit.
         bytes: Option<Vec<u8>>,
     },
+    /// The artist pressed the export button.
+    ///
+    /// The model asks where to write the PNG file with
+    /// [`ScreenEffect::AskExportPath`](crate::ScreenEffect::AskExportPath).
+    ExportPressed,
+    /// The artist chose where to write the PNG file, in the dialog of the OS.
+    ///
+    /// The model asks to draw the sheet with
+    /// [`ScreenEffect::DrawSheetPng`](crate::ScreenEffect::DrawSheetPng).
+    /// A path without the extension `.png` gets it at the end.
+    ExportPathChosen(PathBuf),
+    /// The artist closed the dialog of the OS without a place to write the PNG file.
+    ///
+    /// Nothing changes.
+    ExportCancelled,
     /// The area where the screen shows the sheet got a size.
     ///
     /// The scale of the sheet follows the size.

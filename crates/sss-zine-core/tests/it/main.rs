@@ -1,5 +1,6 @@
 //! The integration tests of the model.
 
+mod exporting;
 mod images;
 mod model;
 mod moving;
