@@ -5,11 +5,13 @@ use freya_testing::prelude::*;
 use tempfile::TempDir;
 
 use super::sheet_view::{
-    Area, assert_near, drop_files, plain_png, png, sheet_area, show_sheet, wait_for_color,
+    Area, assert_near, drop_files, label_area, plain_png, png, sheet_area, show_sheet,
+    wait_for_color,
 };
 use super::text::{add_sample_text, items, labelled_areas};
 
 const DROP_LINE: &str = "ドロップの位置";
+const THUMBNAIL: &str = "サムネイル";
 const RED: [u8; 3] = [255, 0, 0];
 const GREEN: [u8; 3] = [0, 255, 0];
 const BLUE: [u8; 3] = [0, 0, 255];
@@ -294,4 +296,31 @@ fn right_button_does_not_start_a_drag_in_the_panel() {
     release(&mut runner, to);
 
     assert_eq!(names(&runner), ["blue.png", "green.png", "red.png"]);
+}
+
+// 項目の中身の周りには、8pxの余白がある。線が表示されても、項目の位置と大きさは変わらない。
+#[test]
+fn item_keeps_its_margin_of_8px_and_its_area_while_the_drop_line_is_shown() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = show_three_images(&dir);
+    let before = item_area(&runner, 0);
+    let thumbnail = labelled_areas(&runner, THUMBNAIL)
+        .into_iter()
+        .min_by(|a, b| a.top.total_cmp(&b.top))
+        .unwrap();
+    let name = label_area(&runner, |text| text == "blue.png").unwrap();
+    assert_near(thumbnail.top - before.top, 8.);
+    assert_near(thumbnail.left - before.left, 8.);
+    assert_near(before.right() - thumbnail.right(), 8.);
+    assert_near(before.bottom() - name.bottom(), 8.);
+    let from = item_center(&runner, 2);
+    let to = item_center(&runner, 0);
+
+    press(&mut runner, from);
+    move_to(&mut runner, to);
+
+    assert_eq!(drop_lines(&runner).len(), 1);
+    let after = item_area(&runner, 0);
+    assert_near(after.top, before.top);
+    assert_near(after.height, before.height);
 }
