@@ -1,8 +1,15 @@
-use sss_zine_core::{Event, Model, Selection};
+use sss_zine_core::{Event, Model, SelectedEvent, Selection};
 use tempfile::TempDir;
 
 use super::images::{drop_at, model_with_sheet, png};
 use super::selection::model_with_images;
+
+fn move_selected(model: &mut Model, x: f32, y: f32) {
+    model
+        .selected_mut()
+        .expect("an object is selected")
+        .handle(SelectedEvent::Move { x, y });
+}
 
 fn positions(model: &Model) -> Vec<(i32, i32)> {
     model
@@ -20,7 +27,7 @@ fn selected_image_moves_to_the_given_point() {
     let dir = TempDir::new().unwrap();
     let (mut model, _) = model_with_images(&dir, 1);
 
-    model.handle(Event::MoveSelected { x: 120., y: 45. });
+    move_selected(&mut model, 120., 45.);
 
     assert_eq!(positions(&model), [(120, 45)]);
 }
@@ -31,7 +38,7 @@ fn point_of_a_move_is_rounded_to_the_nearest_pixel() {
     let dir = TempDir::new().unwrap();
     let (mut model, _) = model_with_images(&dir, 1);
 
-    model.handle(Event::MoveSelected { x: 10.4, y: 10.6 });
+    move_selected(&mut model, 10.4, 10.6);
 
     assert_eq!(positions(&model), [(10, 11)]);
 }
@@ -42,7 +49,7 @@ fn selected_image_can_move_outside_the_sheet() {
     let dir = TempDir::new().unwrap();
     let (mut model, _) = model_with_images(&dir, 1);
 
-    model.handle(Event::MoveSelected { x: -300., y: 5000. });
+    move_selected(&mut model, -300., 5000.);
 
     assert_eq!(positions(&model), [(-300, 5000)]);
 }
@@ -55,7 +62,7 @@ fn only_the_selected_image_moves() {
     model.handle(Event::ClickObject(ids[0]));
     let before = positions(&model);
 
-    model.handle(Event::MoveSelected { x: 1., y: 2. });
+    move_selected(&mut model, 1., 2.);
 
     assert_eq!(positions(&model), [(1, 2), before[1], before[2]]);
     let after: Vec<_> = model
@@ -69,24 +76,13 @@ fn only_the_selected_image_moves() {
     assert_eq!(model.selection(), Selection::ImageSelected(ids[0]));
 }
 
-// 何も選択されていないときに、動かすイベントが届くと、panicする。
+// 何も選択されていないときは、選択中のオブジェクトへのイベントを送る窓口が、取り出せない。台紙を作る前と、台紙を作った直後で確かめる。
 #[test]
-#[should_panic]
-fn move_selected_event_panics_while_nothing_is_selected() {
+fn no_selected_object_is_handed_out_while_nothing_is_selected() {
     let dir = TempDir::new().unwrap();
-    let mut model = model_with_sheet(dir.path());
 
-    model.handle(Event::MoveSelected { x: 0., y: 0. });
-}
-
-// 台紙が作られる前に、動かすイベントが届くと、panicする。
-#[test]
-#[should_panic]
-fn move_selected_event_panics_before_the_sheet_is_made() {
-    let dir = TempDir::new().unwrap();
-    let mut model = Model::new(dir.path());
-
-    model.handle(Event::MoveSelected { x: 0., y: 0. });
+    assert!(Model::new(dir.path()).selected_mut().is_none());
+    assert!(model_with_sheet(dir.path()).selected_mut().is_none());
 }
 
 // 画像は、自分の四角の中の点を含む。左上の角は含み、右下の角は含まない。幅が20pxで高さが10pxの画像を、左上が(100, 50)になるように置いて確かめる。
