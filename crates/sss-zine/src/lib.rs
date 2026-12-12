@@ -8,7 +8,7 @@ use std::{cell::RefCell, collections::HashMap, path::PathBuf, rc::Rc, sync::Arc}
 use freya::{elements::image::ImageHandle, engine::prelude::AlphaType, prelude::*};
 use sss_zine_core::{
     Event as ModelEvent, ImageObject, Model, ObjectId, SHEET_SIZE_PRESETS, SelectedEvent,
-    SheetSize, SheetSizePreset, sheet_point,
+    SheetSize, SheetSizePreset,
 };
 
 const NO_PRESET: &str = "ユーザー指定値";
@@ -143,8 +143,6 @@ fn side_field(name: &'static str, mut value: State<String>) -> impl IntoElement 
         .child(label().text("px"))
 }
 
-const SHEET_MARGIN: f32 = 16.;
-
 #[derive(PartialEq)]
 struct SheetView {
     model: State<Model>,
@@ -153,7 +151,6 @@ struct SheetView {
 impl Component for SheetView {
     fn render(&self) -> impl IntoElement {
         let mut model = self.model;
-        let mut area = use_state(|| None::<(f32, f32)>);
         let mut sheet_origin = use_state(|| None::<(f32, f32)>);
         let mut is_file_over = use_state(|| false);
         let handles = use_hook(ImageHandles::default);
@@ -167,16 +164,16 @@ impl Component for SheetView {
         let selected_image = model_ref.selected_image();
         let selected = selected_image.map(ImageObject::id);
 
-        let measured = *area.read();
-        let scale = measured.map(|area| fit_scale(size, area));
+        let scale = model_ref.scale();
 
         let display_scale = Platform::get().current_window().scale_factor;
 
         let pointer_on_sheet = move |event: &Event<PointerEventData>| {
-            let scale = (*area.peek()).map(|area| fit_scale(size, area))?;
             let origin = (*sheet_origin.peek())?;
             let location = event.global_location();
-            sheet_point((location.x as f32, location.y as f32), origin, scale)
+            model
+                .peek()
+                .sheet_point((location.x as f32, location.y as f32), origin)
         };
         let on_pointer_down = move |event: Event<PointerEventData>| {
             if !event.is_primary() {
@@ -212,14 +209,13 @@ impl Component for SheetView {
 
         let on_file_drop = move |event: Event<FileEventData>| {
             is_file_over.set(false);
-            let scale = (*area.peek()).map_or(0., |area| fit_scale(size, area));
             let at = (*sheet_origin.peek()).and_then(|origin| {
                 let display_scale = *display_scale.peek();
                 let cursor = (
                     (event.cursor.x / display_scale) as f32,
                     (event.cursor.y / display_scale) as f32,
                 );
-                sheet_point(cursor, origin, scale)
+                model.peek().sheet_point(cursor, origin)
             });
             model.write().handle(ModelEvent::DropFiles {
                 paths: event.file_paths.clone(),
@@ -240,7 +236,13 @@ impl Component for SheetView {
             .center()
             .overflow(Overflow::Clip)
             .on_sized(move |event: Event<SizedEventData>| {
-                area.set_if_modified(Some((event.area.width(), event.area.height())));
+                let size = (event.area.width(), event.area.height());
+                if model.peek().view_size() != Some(size) {
+                    model.write().handle(ModelEvent::ViewResized {
+                        width: size.0,
+                        height: size.1,
+                    });
+                }
             });
         if let Some(scale) = scale {
             bar = bar.child(label().text(format!("{}%", (scale * 100.).round())));
@@ -373,10 +375,6 @@ fn object_item(
                 .text(name),
         )
         .into_element()
-}
-
-fn fit_scale(size: SheetSize, area: (f32, f32)) -> f32 {
-    size.fit_scale(area.0 - 2. * SHEET_MARGIN, area.1 - 2. * SHEET_MARGIN)
 }
 
 fn object_layer(index: usize) -> i16 {

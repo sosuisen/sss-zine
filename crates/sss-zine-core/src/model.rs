@@ -69,6 +69,15 @@ pub enum Event {
     ///
     /// The object is selected. A click on the selected object does nothing.
     ClickObject(ObjectId),
+    /// The area where the screen shows the sheet got a size.
+    ///
+    /// The scale of the sheet follows the size.
+    ViewResized {
+        /// The width of the area in logical pixels.
+        width: f32,
+        /// The height of the area in logical pixels.
+        height: f32,
+    },
 }
 
 /// The state of the app.
@@ -78,8 +87,11 @@ pub struct Model {
     last_sheet_size: SheetSize,
     sheet: Option<Sheet>,
     selection: Selection,
+    view_size: Option<(f32, f32)>,
     next_object_id: u64,
 }
+
+const SHEET_MARGIN: f32 = 16.;
 
 impl Model {
     /// Starts the model without a sheet.
@@ -93,6 +105,7 @@ impl Model {
             last_sheet_size,
             sheet: None,
             selection: Selection::NoSelection,
+            view_size: None,
             next_object_id: 0,
         }
     }
@@ -110,6 +123,37 @@ impl Model {
     /// Returns what is selected on the sheet.
     pub fn selection(&self) -> Selection {
         self.selection
+    }
+
+    /// Returns the size of the area where the screen shows the sheet, in logical pixels.
+    ///
+    /// It is [`None`] until the screen tells the size.
+    pub fn view_size(&self) -> Option<(f32, f32)> {
+        self.view_size
+    }
+
+    /// Returns the scale at which the sheet is shown.
+    ///
+    /// The whole sheet fits the view, with a margin of 16 pixels on each side.
+    /// The scale is 1 at most, and 0 when the view has no room.
+    /// It is [`None`] until the sheet is made and the screen tells the size of the view.
+    pub fn scale(&self) -> Option<f32> {
+        let size = self.sheet.as_ref()?.size;
+        let (width, height) = self.view_size?;
+        Some(size.fit_scale(width - 2. * SHEET_MARGIN, height - 2. * SHEET_MARGIN))
+    }
+
+    /// Turns a point on the screen into a point on the sheet, in pixels of the sheet.
+    ///
+    /// `view` and `sheet_origin` are in logical pixels.
+    /// `sheet_origin` is the top left corner of the sheet on the screen.
+    /// Returns [`None`] when the scale is unknown or 0: the sheet is not shown then.
+    pub fn sheet_point(&self, view: (f32, f32), sheet_origin: (f32, f32)) -> Option<(f32, f32)> {
+        let scale = self.scale().filter(|scale| *scale > 0.)?;
+        Some((
+            (view.0 - sheet_origin.0) / scale,
+            (view.1 - sheet_origin.1) / scale,
+        ))
     }
 
     /// Returns the selected image, or [`None`] when no image is selected.
@@ -145,6 +189,7 @@ impl Model {
             Event::CreateSheet(size) => self.create_sheet(size),
             Event::DropFiles { paths, at } => self.drop_files(paths, at),
             Event::ClickObject(id) => self.click_object(id),
+            Event::ViewResized { width, height } => self.view_resized(width, height),
         }
     }
 
@@ -192,6 +237,14 @@ impl Model {
             pixels,
         });
         self.selection = Selection::ImageSelected(id);
+    }
+
+    fn view_resized(&mut self, width: f32, height: f32) {
+        assert!(
+            self.sheet.is_some(),
+            "contract: ViewResized must not arrive before the sheet is made"
+        );
+        self.view_size = Some((width, height));
     }
 
     fn click_object(&mut self, id: ObjectId) {
