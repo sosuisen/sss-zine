@@ -2,21 +2,16 @@
 //!
 //! This crate turns what the artist does into events for the model (`sss-zine-core`) and
 //! draws the state of the model.
-//! It hands the effects of the model to the file access (`sss-zine-infra`).
+//! Every event goes to the model through the dispatcher (`sss-zine-dispatcher`).
 
-use std::{
-    cell::RefCell,
-    collections::{HashMap, VecDeque},
-    rc::Rc,
-    sync::Arc,
-};
+use std::{cell::RefCell, collections::HashMap, rc::Rc, sync::Arc};
 
 use freya::{elements::image::ImageHandle, engine::prelude::AlphaType, prelude::*};
 use sss_zine_core::{
     Event as ModelEvent, ImageObject, Model, Object, ObjectId, SHEET_SIZE_PRESETS, SelectedEvent,
     Selection, SheetSize, SheetSizePreset, TextObject, TextSelectedEvent,
 };
-use sss_zine_infra::Infra;
+use sss_zine_dispatcher::Dispatcher;
 
 const NO_PRESET: &str = "ユーザー指定値";
 
@@ -26,41 +21,33 @@ const DIALOG_WIDTH: f32 = 360.;
 ///
 /// Shows the sheet size dialog until the sheet is made, and the sheet after that.
 /// `model` is the state that the screen starts from.
-/// `infra` runs the effects of the model that read and write files.
-pub fn root(model: Model, infra: Infra) -> impl IntoElement {
-    let infra = use_state(move || infra);
+/// Every event of the screen goes to the model through `dispatcher`.
+pub fn root(model: Model, dispatcher: Dispatcher) -> impl IntoElement {
+    let dispatcher = use_state(move || dispatcher);
     let model = use_state(move || model);
 
     let has_sheet = model.read().sheet().is_some();
     if has_sheet {
-        SheetView { model, infra }.into_element()
+        SheetView { model, dispatcher }.into_element()
     } else {
-        SheetSizeDialog { model, infra }.into_element()
+        SheetSizeDialog { model, dispatcher }.into_element()
     }
 }
 
-fn send(mut model: State<Model>, infra: State<Infra>, event: ModelEvent) {
-    let mut events = VecDeque::from([event]);
-    while let Some(event) = events.pop_front() {
-        let effects = model.write().handle(event);
-        events.extend(
-            effects
-                .into_iter()
-                .filter_map(|effect| infra.peek().run(effect)),
-        );
-    }
+fn send(mut model: State<Model>, dispatcher: State<Dispatcher>, event: ModelEvent) {
+    dispatcher.peek().dispatch(&mut model.write(), event);
 }
 
 #[derive(PartialEq)]
 struct SheetSizeDialog {
     model: State<Model>,
-    infra: State<Infra>,
+    dispatcher: State<Dispatcher>,
 }
 
 impl Component for SheetSizeDialog {
     fn render(&self) -> impl IntoElement {
         let model = self.model;
-        let infra = self.infra;
+        let dispatcher = self.dispatcher;
         let last = model.peek().last_sheet_size();
         let width = use_state(move || last.width().to_string());
         let height = use_state(move || last.height().to_string());
@@ -70,7 +57,7 @@ impl Component for SheetSizeDialog {
         let on_create = move |_| {
             let size = SheetSize::parse(&width.read(), &height.read())
                 .expect("contract: the create button is disabled while the fields are wrong");
-            send(model, infra, ModelEvent::SheetSizeChosen(size));
+            send(model, dispatcher, ModelEvent::SheetSizeChosen(size));
         };
 
         let mut dialog = rect()
@@ -169,13 +156,13 @@ fn side_field(name: &'static str, mut value: State<String>) -> impl IntoElement 
 #[derive(PartialEq)]
 struct SheetView {
     model: State<Model>,
-    infra: State<Infra>,
+    dispatcher: State<Dispatcher>,
 }
 
 impl Component for SheetView {
     fn render(&self) -> impl IntoElement {
         let mut model = self.model;
-        let infra = self.infra;
+        let dispatcher = self.dispatcher;
         let mut sheet_origin = use_state(|| None::<(f32, f32)>);
         let mut is_file_over = use_state(|| false);
         let handles = use_hook(ImageHandles::default);
@@ -232,14 +219,17 @@ impl Component for SheetView {
             if let Some(offset) = *grab.peek()
                 && let Some(point) = pointer_on_sheet(&event)
             {
-                model
-                    .write()
+                let mut model = model.write();
+                let selected = model
                     .selected_mut()
-                    .expect("contract: a drag goes on only while an object is selected")
-                    .handle(SelectedEvent::Dragged {
+                    .expect("contract: a drag goes on only while an object is selected");
+                dispatcher.peek().dispatch_selected(
+                    selected,
+                    SelectedEvent::Dragged {
                         x: point.0 - offset.0,
                         y: point.1 - offset.1,
-                    });
+                    },
+                );
             }
         };
 
@@ -255,7 +245,7 @@ impl Component for SheetView {
             });
             send(
                 model,
-                infra,
+                dispatcher,
                 ModelEvent::FilesDropped {
                     paths: event.file_paths.clone(),
                     at,
@@ -280,7 +270,7 @@ impl Component for SheetView {
                 if model.peek().view_size() != Some(size) {
                     send(
                         model,
-                        infra,
+                        dispatcher,
                         ModelEvent::ViewResized {
                             width: size.0,
                             height: size.1,
@@ -309,7 +299,15 @@ impl Component for SheetView {
                             let focus = text_focuses.of(text.id());
                             if selected == Some(text.id()) {
                                 let composition = model_ref.composition().to_owned();
-                                selected_text_view(text, composition, scale, layer, focus, model)
+                                selected_text_view(
+                                    text,
+                                    composition,
+                                    scale,
+                                    layer,
+                                    focus,
+                                    model,
+                                    dispatcher,
+                                )
                             } else {
                                 text_view(text, scale, layer, focus).into_element()
                             }
@@ -357,7 +355,7 @@ impl Component for SheetView {
                 &handles,
                 selected,
                 model,
-                infra,
+                dispatcher,
             ))
     }
 }
@@ -371,7 +369,7 @@ fn object_panel(
     handles: &ImageHandles,
     selected: Option<ObjectId>,
     model: State<Model>,
-    infra: State<Infra>,
+    dispatcher: State<Dispatcher>,
 ) -> Element {
     let mut panel = rect()
         .a11y_role(AccessibilityRole::List)
@@ -383,7 +381,7 @@ fn object_panel(
         .child(
             rect().width(Size::fill()).padding(8.).child(
                 Button::new()
-                    .on_press(move |_| send(model, infra, ModelEvent::AddTextPressed))
+                    .on_press(move |_| send(model, dispatcher, ModelEvent::AddTextPressed))
                     .child("テキストを追加"),
             ),
         );
@@ -403,9 +401,9 @@ fn object_panel(
                     let is_selected = selected == Some(object.id());
                     match object {
                         Object::Image(image) => {
-                            image_item(image, handles.of(image), is_selected, model, infra)
+                            image_item(image, handles.of(image), is_selected, model, dispatcher)
                         }
-                        Object::Text(text) => text_item(text, is_selected, model, infra),
+                        Object::Text(text) => text_item(text, is_selected, model, dispatcher),
                     }
                 })),
         );
@@ -418,7 +416,7 @@ fn image_item(
     handle: ImageHandle,
     is_selected: bool,
     model: State<Model>,
-    infra: State<Infra>,
+    dispatcher: State<Dispatcher>,
 ) -> Element {
     let name = object.file_name();
     let id = object.id();
@@ -433,7 +431,7 @@ fn image_item(
         .a11y_alt(name.clone())
         .a11y_builder(move |node| node.set_selected(is_selected))
         .background(background)
-        .on_press(move |_| send(model, infra, ModelEvent::ObjectClicked(id)))
+        .on_press(move |_| send(model, dispatcher, ModelEvent::ObjectClicked(id)))
         .width(Size::fill())
         .padding(8.)
         .spacing(4.)
@@ -457,7 +455,7 @@ fn text_item(
     object: &TextObject,
     is_selected: bool,
     model: State<Model>,
-    infra: State<Infra>,
+    dispatcher: State<Dispatcher>,
 ) -> Element {
     let text = object.text().to_owned();
     let id = object.id();
@@ -472,7 +470,7 @@ fn text_item(
         .a11y_alt(text.clone())
         .a11y_builder(move |node| node.set_selected(is_selected))
         .background(background)
-        .on_press(move |_| send(model, infra, ModelEvent::ObjectClicked(id)))
+        .on_press(move |_| send(model, dispatcher, ModelEvent::ObjectClicked(id)))
         .width(Size::fill())
         .padding(8.)
         .child(
@@ -510,11 +508,12 @@ fn selected_text_view(
     layer: i16,
     focus: AccessibilityId,
     mut model: State<Model>,
+    dispatcher: State<Dispatcher>,
 ) -> Element {
     let caret = object.text().encode_utf16().count() + composition.encode_utf16().count();
     let mut send = move |event: TextSelectedEvent| {
-        if let Some(mut text) = model.write().selected_text_mut() {
-            text.handle(event);
+        if let Some(text) = model.write().selected_text_mut() {
+            dispatcher.peek().dispatch_selected_text(text, event);
         }
     };
     text_view(object, scale, layer, focus)

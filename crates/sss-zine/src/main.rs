@@ -1,6 +1,7 @@
 //! The entry point of sss-zine.
 //!
-//! It builds the model and the file access, opens the window, and shows the screen.
+//! It builds the file access, the model, and the dispatcher.
+//! It hands the model and the dispatcher to the screen, and opens the window.
 
 use std::path::PathBuf;
 
@@ -14,6 +15,7 @@ use freya::{
 };
 
 use sss_zine_core::Model;
+use sss_zine_dispatcher::Dispatcher;
 use sss_zine_infra::Infra;
 
 const SETTINGS_DIR_NAME: &str = ".sss-zine";
@@ -24,9 +26,10 @@ const LARGE_ICON_SIZE: f64 = 32.;
 fn main() {
     let infra = Infra::new(settings_dir());
     let model = Model::new(infra.read_settings().as_deref());
+    let dispatcher = Dispatcher::new(infra);
     launch(
         LaunchConfig::new().with_window(
-            WindowConfig::new(move || sss_zine_ui::root(model.clone(), infra.clone()))
+            WindowConfig::new(move || sss_zine_ui::root(model.clone(), dispatcher.clone()))
                 .with_title("sss-zine")
                 .with_size(1024., 768.)
                 .with_window_attributes(|attributes, event_loop| {

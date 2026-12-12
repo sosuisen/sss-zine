@@ -3548,6 +3548,7 @@ version = "0.0.0"
 dependencies = [
  "freya",
  "sss-zine-core",
+ "sss-zine-dispatcher",
  "sss-zine-infra",
  "sss-zine-ui",
  "winresource",
@@ -3588,6 +3589,7 @@ dependencies = [
  "freya-testing",
  "image",
  "sss-zine-core",
+ "sss-zine-dispatcher",
  "sss-zine-infra",
  "tempfile",
 ]
