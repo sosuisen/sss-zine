@@ -212,7 +212,13 @@ impl Component for SheetView {
                 .on_sized(move |event: Event<SizedEventData>| {
                     sheet_origin.set_if_modified(Some((event.area.min_x(), event.area.min_y())));
                 })
-                .children(sheet.images().iter().map(|image| image_view(image, scale)));
+                .children(
+                    sheet
+                        .images()
+                        .iter()
+                        .enumerate()
+                        .map(|(index, image)| image_view(image, scale, object_layer(index))),
+                );
             if *is_file_over.read() {
                 sheet_rect = sheet_rect.border(
                     Border::new()
@@ -309,9 +315,14 @@ fn fit_scale(size: SheetSize, area: (f32, f32)) -> f32 {
     size.fit_scale(area.0 - 2. * SHEET_MARGIN, area.1 - 2. * SHEET_MARGIN)
 }
 
-fn image_view(image: &ImageObject, scale: f32) -> Element {
+fn object_layer(index: usize) -> i16 {
+    i16::try_from(index).unwrap_or(i16::MAX)
+}
+
+fn image_view(image: &ImageObject, scale: f32, layer: i16) -> Element {
     rect()
         .key(image.id())
+        .layer(layer)
         .a11y_role(AccessibilityRole::Image)
         .a11y_alt("画像")
         .position(
