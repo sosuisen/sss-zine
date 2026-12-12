@@ -69,6 +69,16 @@ pub enum Event {
     ///
     /// The object is selected. A click on the selected object does nothing.
     ClickObject(ObjectId),
+    /// The artist dragged the selected object.
+    ///
+    /// The top left corner of the object moves to the point, in pixels of the sheet.
+    /// The point is rounded to whole pixels.
+    MoveSelected {
+        /// The new left edge of the object.
+        x: f32,
+        /// The new top edge of the object.
+        y: f32,
+    },
 }
 
 /// The state of the app.
@@ -135,6 +145,7 @@ impl Model {
             Event::CreateSheet(size) => self.create_sheet(size),
             Event::DropFiles { paths, at } => self.drop_files(paths, at),
             Event::ClickObject(id) => self.click_object(id),
+            Event::MoveSelected { x, y } => self.move_selected(x, y),
         }
     }
 
@@ -194,5 +205,22 @@ impl Model {
             "contract: ClickObject must name an object on the sheet"
         );
         self.selection = Selection::ImageSelected(id);
+    }
+
+    fn move_selected(&mut self, x: f32, y: f32) {
+        let sheet = self
+            .sheet
+            .as_mut()
+            .expect("contract: MoveSelected must not arrive before the sheet is made");
+        let Selection::ImageSelected(id) = self.selection else {
+            panic!("contract: MoveSelected must not arrive while nothing is selected");
+        };
+        let image = sheet
+            .images
+            .iter_mut()
+            .find(|image| image.id == id)
+            .expect("contract: the selected image is on the sheet");
+        image.x = x.round() as i32;
+        image.y = y.round() as i32;
     }
 }
