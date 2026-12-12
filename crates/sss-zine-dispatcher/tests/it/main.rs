@@ -72,7 +72,7 @@ fn effect_of_the_model_is_run_by_the_infra() {
     assert_eq!((last.width(), last.height()), (800, 600));
 }
 
-// インフラの答えのイベントは、モデルに戻る。画像のファイルを落とすと、インフラが読んだ中身から、画像が台紙に載る。
+// インフラの答えのイベントは、モデルに戻る。画像のファイルをドロップすると、インフラが読んだ中身から、画像が台紙に載る。
 #[test]
 fn answer_of_the_infra_goes_back_to_the_model() {
     let dir = TempDir::new().unwrap();
@@ -86,7 +86,7 @@ fn answer_of_the_infra_goes_back_to_the_model() {
     assert_eq!((image.width(), image.height()), (40, 30));
 }
 
-// 読めないファイルを落としても、台紙は変わらない。
+// 読めないファイルをドロップしても、台紙は変わらない。
 #[test]
 fn file_that_cannot_be_read_changes_nothing() {
     let dir = TempDir::new().unwrap();
@@ -98,7 +98,7 @@ fn file_that_cannot_be_read_changes_nothing() {
     assert_eq!(store.model().selection(), Selection::NoSelection);
 }
 
-// 画像でないファイルを落としても、台紙は変わらない。
+// 画像でないファイルをドロップしても、台紙は変わらない。
 #[test]
 fn file_that_is_not_an_image_changes_nothing() {
     let dir = TempDir::new().unwrap();

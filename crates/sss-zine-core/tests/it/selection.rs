@@ -12,7 +12,7 @@ pub(super) fn model_with_images(count: usize) -> (Model, Vec<ObjectId>) {
     (model, ids)
 }
 
-// オブジェクトパネルで画像をクリックすると、その画像が選択される。2枚の画像を落とした後は、2枚目が選択されている。1枚目をクリックすると、選択は1枚目に替わる。
+// オブジェクトパネルで画像をクリックすると、その画像が選択される。2枚の画像をドロップした後は、2枚目が選択されている。1枚目をクリックすると、選択は1枚目に替わる。
 #[test]
 fn clicked_image_is_selected() {
     let (mut model, ids) = model_with_images(2);
@@ -67,7 +67,7 @@ fn object_clicked_event_panics_before_the_sheet_is_made() {
     model.handle(Event::ObjectClicked(other_ids[0]));
 }
 
-// 選択されている画像を、モデルから読める。2枚を落とした後は2枚目で、1枚目をクリックした後は1枚目である。
+// 選択されている画像を、モデルから読める。2枚をドロップした後は2枚目で、1枚目をクリックした後は1枚目である。
 #[test]
 fn selected_image_is_the_image_that_the_selection_names() {
     let (mut model, ids) = model_with_images(2);
