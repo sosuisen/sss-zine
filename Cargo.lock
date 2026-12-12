@@ -3563,6 +3563,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sss-zine-dispatcher"
+version = "0.0.0"
+dependencies = [
+ "image",
+ "sss-zine-core",
+ "sss-zine-infra",
+ "tempfile",
+]
+
+[[package]]
 name = "sss-zine-infra"
 version = "0.0.0"
 dependencies = [
