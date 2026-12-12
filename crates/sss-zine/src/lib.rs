@@ -335,6 +335,7 @@ fn object_panel(
                         Object::Image(image) => {
                             image_item(image, handles.of(image), is_selected, model)
                         }
+                        Object::Text(_) => rect().into_element(),
                     }
                 })),
         );
@@ -410,6 +411,7 @@ fn selection_frame(object: &Object, scale: f32, layer: i16) -> Element {
 fn object_view(object: &Object, handles: &ImageHandles, scale: f32, layer: i16) -> Element {
     match object {
         Object::Image(image) => image_view(image, handles.of(image), scale, layer),
+        Object::Text(_) => rect().into_element(),
     }
 }
 

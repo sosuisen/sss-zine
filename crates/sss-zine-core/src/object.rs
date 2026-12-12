@@ -1,10 +1,12 @@
-use crate::{ImageObject, ObjectId};
+use crate::{ImageObject, ObjectId, TextObject};
 
 /// An object on the sheet.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Object {
     /// An image.
     Image(ImageObject),
+    /// A text.
+    Text(TextObject),
 }
 
 impl Object {
@@ -12,6 +14,7 @@ impl Object {
     pub fn id(&self) -> ObjectId {
         match self {
             Self::Image(image) => image.id,
+            Self::Text(text) => text.id,
         }
     }
 
@@ -19,6 +22,7 @@ impl Object {
     pub fn width(&self) -> u32 {
         match self {
             Self::Image(image) => image.width,
+            Self::Text(text) => text.width,
         }
     }
 
@@ -26,6 +30,7 @@ impl Object {
     pub fn height(&self) -> u32 {
         match self {
             Self::Image(image) => image.height,
+            Self::Text(text) => text.height,
         }
     }
 
@@ -35,6 +40,7 @@ impl Object {
     pub fn x(&self) -> i32 {
         match self {
             Self::Image(image) => image.x,
+            Self::Text(text) => text.x,
         }
     }
 
@@ -44,6 +50,7 @@ impl Object {
     pub fn y(&self) -> i32 {
         match self {
             Self::Image(image) => image.y,
+            Self::Text(text) => text.y,
         }
     }
 
@@ -61,6 +68,15 @@ impl Object {
     pub fn as_image(&self) -> Option<&ImageObject> {
         match self {
             Self::Image(image) => Some(image),
+            Self::Text(_) => None,
+        }
+    }
+
+    /// Returns the text, or [`None`] when the object is not a text.
+    pub fn as_text(&self) -> Option<&TextObject> {
+        match self {
+            Self::Image(_) => None,
+            Self::Text(text) => Some(text),
         }
     }
 
@@ -69,6 +85,10 @@ impl Object {
             Self::Image(image) => {
                 image.x = x;
                 image.y = y;
+            }
+            Self::Text(text) => {
+                text.x = x;
+                text.y = y;
             }
         }
     }
