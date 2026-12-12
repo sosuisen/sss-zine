@@ -1,4 +1,4 @@
-use image::{DynamicImage, ImageFormat, RgbaImage};
+use image::RgbaImage;
 use std::{
     path::{Path, PathBuf},
     sync::Arc,
@@ -84,13 +84,6 @@ pub(crate) struct DecodedImage {
 pub(crate) fn decode(bytes: &[u8]) -> Option<DecodedImage> {
     let image = image::load_from_memory(bytes).ok()?.into_rgba8();
     Some(DecodedImage::from(image))
-}
-
-pub(crate) fn decode_rgba_png(bytes: &[u8]) -> Option<DecodedImage> {
-    match image::load_from_memory_with_format(bytes, ImageFormat::Png).ok()? {
-        DynamicImage::ImageRgba8(image) => Some(DecodedImage::from(image)),
-        _ => None,
-    }
 }
 
 impl From<RgbaImage> for DecodedImage {

@@ -3,14 +3,16 @@ use std::{
     path::PathBuf,
 };
 
-use image::{ExtendedColorType, ImageEncoder, codecs::png::PngEncoder};
+use image::{
+    DynamicImage, ExtendedColorType, ImageDecoder, ImageEncoder, ImageError, Limits,
+    codecs::png::{PngDecoder, PngEncoder},
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Number;
 use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 use crate::{
-    ImageObject, Object, ObjectId, Sheet, SheetSize, TextObject,
-    image_object::{DecodedImage, decode_rgba_png},
+    ImageObject, Object, ObjectId, Sheet, SheetSize, TextObject, image_object::DecodedImage,
 };
 
 /// The extension of a save file, without the dot.
@@ -173,8 +175,9 @@ pub enum ReadZineError {
 /// Returns [`ReadZineError::NewerVersion`] when the version of the file is larger than
 /// the version that this app knows.
 /// Returns [`ReadZineError::TooLarge`] when the contents take more than `max_size` bytes
-/// in total when they are unpacked. The contents are `manifest.json` and the PNG of each
-/// image. The size that the zip file declares is not trusted.
+/// in total when they are unpacked. The contents are `manifest.json`, the PNG of each
+/// image, and the pixels that the PNG decodes to. The size that the zip file declares is
+/// not trusted.
 pub fn read_zine(bytes: &[u8], max_size: u64) -> Result<Sheet, ReadZineError> {
     read_zine_from(bytes, max_size, 0)
 }
@@ -258,8 +261,7 @@ fn object_of(
             file,
             name,
         } => {
-            let image =
-                decode_rgba_png(&entry_of(zip, &file, budget)?).ok_or(ReadZineError::Invalid)?;
+            let image = decode_png(&entry_of(zip, &file, budget)?, budget)?;
             if (image.width, image.height) != (width, height) {
                 return Err(ReadZineError::Invalid);
             }
@@ -290,6 +292,23 @@ fn object_of(
             x,
             y,
         })),
+    }
+}
+
+fn decode_png(bytes: &[u8], budget: &mut u64) -> Result<DecodedImage, ReadZineError> {
+    let mut limits = Limits::no_limits();
+    limits.max_alloc = Some(*budget);
+    let decoder =
+        PngDecoder::with_limits(Cursor::new(bytes), limits).map_err(|error| match error {
+            ImageError::Limits(_) => ReadZineError::TooLarge,
+            _ => ReadZineError::Invalid,
+        })?;
+    *budget = budget
+        .checked_sub(decoder.total_bytes())
+        .ok_or(ReadZineError::TooLarge)?;
+    match DynamicImage::from_decoder(decoder) {
+        Ok(DynamicImage::ImageRgba8(image)) => Ok(DecodedImage::from(image)),
+        _ => Err(ReadZineError::Invalid),
     }
 }
 
