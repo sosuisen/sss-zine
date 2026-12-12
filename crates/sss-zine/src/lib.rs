@@ -6,10 +6,13 @@
 use std::path::PathBuf;
 
 use freya::prelude::*;
-use sss_zine_core::{Event as ModelEvent, Model, SheetSize};
+use sss_zine_core::{Event as ModelEvent, Model, SHEET_SIZE_PRESETS, SheetSize, SheetSizePreset};
 
 /// The text shown while the fields do not hold a sheet size.
 const INVALID_SIZE: &str = "横と縦は、1pxから16384pxまでの整数で入力してください。";
+
+/// The text of the preset menu while the fields differ from every preset.
+const NO_PRESET: &str = "規定値";
 
 /// The root of the screen.
 ///
@@ -46,6 +49,7 @@ fn sheet_size_dialog(mut model: State<Model>) -> impl IntoElement {
         .background((255, 255, 255))
         .color((0, 0, 0))
         .child(label().font_size(20.).text("台紙サイズ"))
+        .child(preset_menu(size.ok(), width, height))
         .child(side_field("横", width))
         .child(side_field("縦", height));
     if size.is_err() {
@@ -63,6 +67,39 @@ fn sheet_size_dialog(mut model: State<Model>) -> impl IntoElement {
         .center()
         .background((90, 90, 90))
         .child(dialog)
+}
+
+/// The menu of the presets. Choosing a preset writes its size into the fields.
+///
+/// The menu shows the preset that has the size in the fields. `size` is that size, or
+/// `None` while the fields do not hold a sheet size.
+fn preset_menu(
+    size: Option<SheetSize>,
+    mut width: State<String>,
+    mut height: State<String>,
+) -> impl IntoElement {
+    let selected = SHEET_SIZE_PRESETS
+        .iter()
+        .find(|preset| Some(preset.size()) == size);
+    let selected_text = selected.map_or(NO_PRESET.to_string(), preset_text);
+
+    Select::new()
+        .selected_item(label().text(selected_text))
+        .children(SHEET_SIZE_PRESETS.iter().map(|preset| {
+            MenuItem::new()
+                .selected(selected == Some(preset))
+                .on_press(move |_| {
+                    width.set(preset.size().width().to_string());
+                    height.set(preset.size().height().to_string());
+                })
+                .child(preset_text(preset))
+                .into_element()
+        }))
+}
+
+fn preset_text(preset: &SheetSizePreset) -> String {
+    let size = preset.size();
+    format!("{} - {}x{}", preset.name(), size.width(), size.height())
 }
 
 fn side_field(name: &'static str, value: State<String>) -> impl IntoElement {

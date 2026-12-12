@@ -1,4 +1,4 @@
-use std::{fs, path::Path};
+use std::{fs, path::Path, time::Duration};
 
 use freya::prelude::*;
 use freya_testing::prelude::*;
@@ -42,7 +42,8 @@ fn has_label(runner: &TestingRunner, text: &str) -> bool {
 fn click_label(runner: &mut TestingRunner, text: &str) {
     let point = label_center(runner, text).unwrap_or_else(|| panic!("missing label: {text}"));
     runner.click_cursor(point);
-    runner.sync_and_update();
+    // The preset menu opens and closes with a short animation. Let it finish.
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
 }
 
 // Types into the width field. The field stands to the right of its label.
