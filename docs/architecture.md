@@ -47,9 +47,12 @@ sss-zineは、描き手がzineのページを作るためのデスクトップ�
 | --- | --- | --- | --- |
 | `Event` | どの状態でも | `SheetSizeChosen(SheetSize)`、`FilesDropped { paths, at }`、`AddTextPressed`、`ObjectClicked(ObjectId)`、`ViewResized { width, height }` | `Model::handle` |
 | `SelectedEvent` | オブジェクトを選択しているとき | `Dragged { x, y }` | `SelectedObject::handle` |
+| `TextSelectedEvent` | テキストを選択しているとき | `CharactersTyped(String)`、`BackspacePressed`、`EnterPressed`、`CompositionChanged(String)` | `SelectedText::handle` |
 
 `SelectedObject`は、`Model::selected_mut`が返す。何も選択されていないときは、`None`が返る。そのため、`SelectedEvent`を、何も選択されていないときに送る手段はない。
-テキストを選択しているときだけ送ってよいイベントの型は、文字の入力を実装するときに足す。
+`SelectedText`は、`Model::selected_text_mut`が返す。テキストが選択されていないときは、`None`が返る。そのため、`TextSelectedEvent`を、テキストを選択していないときに送る手段はない。
+文字は、テキストの末尾にだけ足せる。`CharactersTyped`は末尾に文字を足し、`BackspacePressed`は末尾の1文字（Unicodeのスカラー値1つ）を消し、`EnterPressed`は末尾に改行を足す。
+日本語入力の変換中の文字は、`Model`が、テキストの文字とは別に持つ（`Model::composition`）。`CompositionChanged`で変わる。変換中は、`BackspacePressed`と`EnterPressed`は何もしない。選択が別のオブジェクトに移ると、変換中の文字は捨てる。
 `Selection`の列挙子は、`NoSelection`、`ImageSelected`、`TextSelected`の3つである。
 新しいテキストの中身は、`Model`が決める。文字は「テキスト」、フォントサイズは32px、枠は幅400px、高さ100pxである。枠の中心を、台紙の中心に合わせる。
 エフェクトは、まだない。
@@ -76,8 +79,15 @@ sss-zineは、描き手がzineのページを作るためのデスクトップ�
 Freyaは、要素をレイヤーの番号の順に描く。同じ番号の要素どうしを描く順は、決まっていない。
 そのため、台紙の上のオブジェクトは、1つにつき1つの要素で描き、その要素を台紙の要素の直接の子にする。下から`n`番目（0から数える）のオブジェクトの要素に、`.layer(n)`を指定する。これは台紙から見た相対の値で、実際の番号は、台紙の番号に`n + 1`を足した値になる。
 選択の枠とハンドルは、オブジェクトの要素には付けない。すべてのオブジェクトより上のレイヤーに、1つだけ置く。
-テキストは、1つの`label`で描く（ADR 004）。位置は、枠の左上である。幅には、枠の幅に倍率を掛けた値を指定する。高さは指定しない。Freyaが、文字を幅で折り返して、すべて描く。フォントサイズにも、倍率を掛ける。
+テキストは、1つの`paragraph`で描く（ADR 004）。位置は、枠の左上である。幅には、枠の幅に倍率を掛けた値を指定する。高さは指定しない。Freyaが、文字を幅で折り返して、すべて描く。フォントサイズにも、倍率を掛ける。
 枠の高さは、文字の描き方に使わない。文字が枠より下まで続いても、切らない。実際に描かれた文字の高さは、`Model`も`SheetView`も持たない。選択の枠と当たり判定は、`Model`が持つ枠の幅と高さを使う。
+選択されているテキストの`paragraph`には、次のものを足す。
+
+- 変換中の文字。テキストの文字の後ろに、下線つきで描く。
+- カーソル。文字と変換中の文字の後ろに描く。位置は、UTF-16の単位で数えて`paragraph`に渡す。
+- フォーカスのID。テキストごとに1つ作る。選択がテキストに移るたびに、`SheetView`が、そのIDへフォーカスを要求する。Freyaは、キーと日本語入力のイベントを、フォーカスのある要素だけに渡す。
+- 文字の入力欄の役割（`MultilineTextInput`）。Freyaは、フォーカスのある要素がこの役割を持つときだけ、日本語入力を有効にする。
+- キーと、変換中の文字のイベントの受け口。
 `SheetView`は、選択されているオブジェクトを`Model::selected_object`で読む。`Selection`の中身を自分では調べない。
 選択の枠は、台紙の要素の直接の子で、選択されているオブジェクトと同じ位置と大きさを持つ。オブジェクトが`N`個のとき、`.layer(N)`を指定する。
 Freyaのメニューやツールチップは、それを出す要素の番号に2047を足したレイヤーに描かれる。オブジェクトが約2000個を超えると、上のほうのオブジェクトが、それらより上に描かれる。
@@ -134,6 +144,15 @@ Freyaがファイルのドロップを渡すのは、落とした後に最初に
 1. 描き手が、オブジェクトパネルの「テキストを追加」を押す。パネルは、`Event::AddTextPressed`を`Model::handle`に渡す。
 2. `Model`は、テキストのオブジェクトを、リストの末尾に足して選択する。選択の状態は、`TextSelected`になる。
 3. `SheetView`が、台紙の上のテキストと、パネルの項目と、選択の枠を描く。
+
+### 文字を打つ
+
+1. 選択がテキストに移ると、`SheetView`は、そのテキストの`paragraph`へフォーカスを要求する。
+2. 描き手が、キーを打つ。Freyaは、キーのイベントを、フォーカスのある`paragraph`に渡す。日本語入力で確定した文字も、キーのイベントとして届く。
+3. `paragraph`は、`Model::selected_text_mut`で`SelectedText`を取り出し、キーに合う`TextSelectedEvent`を渡す。文字のキーは`CharactersTyped`、Backspaceは`BackspacePressed`、Enterは`EnterPressed`である。CtrlかWindowsキーを押しながら打った文字と、ほかのキーは、渡さない。
+4. 日本語入力が変換中の文字を変えると、Freyaは、変換中の文字のイベントを渡す。`paragraph`は、`CompositionChanged`を渡す。
+5. `SelectedText`は、選択されているテキストの文字か、`Model`の変換中の文字を変える。
+6. `SheetView`が、台紙の上のテキストと、パネルの項目を描き直す。
 
 ### オブジェクトをドラッグで動かす
 
