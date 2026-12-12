@@ -163,4 +163,4 @@ These files are left out of the coverage and the mutation tests.
 An ordinary test cannot run them.
 
 - `crates/sss-zine/src/main.rs`: the entry point. It builds the file access, the store that keeps the model, and the dispatcher, and opens the window.
-- `crates/sss-zine-ui/src/os_dialog.rs`: the "save as" dialog and the "open" dialog of the OS. They wait for the artist to answer.
+- `crates/sss-zine-ui/src/os_dialog.rs`: the "save as" dialogs and the "open" dialog of the OS. They wait for the artist to answer.
