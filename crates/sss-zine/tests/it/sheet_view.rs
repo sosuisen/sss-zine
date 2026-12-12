@@ -143,14 +143,14 @@ fn plain_png(dir: &Path, name: &str, size: u32, color: [u8; 3]) -> PathBuf {
     path
 }
 
-fn painted_color(runner: &mut TestingRunner, at: (f32, f32)) -> [u8; 3] {
+pub(super) fn painted_color(runner: &mut TestingRunner, at: (f32, f32)) -> [u8; 3] {
     let picture = image::load_from_memory(runner.render().as_bytes())
         .unwrap()
         .to_rgb8();
     picture.get_pixel(at.0 as u32, at.1 as u32).0
 }
 
-fn wait_for_color(runner: &mut TestingRunner, at: (f32, f32), color: [u8; 3]) {
+pub(super) fn wait_for_color(runner: &mut TestingRunner, at: (f32, f32), color: [u8; 3]) {
     for _ in 0..250 {
         if painted_color(runner, at) == color {
             return;
