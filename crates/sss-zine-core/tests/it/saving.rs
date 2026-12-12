@@ -4,7 +4,7 @@ use std::{
 };
 
 use serde_json::{Value, json};
-use sss_zine_core::{Effect, Event, FileEffect, Model, ScreenEffect};
+use sss_zine_core::{Effect, Event, FileEffect, Model, ScreenEffect, TextSelectedEvent};
 use zip::ZipArchive;
 
 use super::images::{drop_at, model_with_sheet, png};
@@ -46,6 +46,22 @@ fn manifest(bytes: &[u8]) -> Value {
     serde_json::from_slice(&entry(bytes, "manifest.json")).unwrap()
 }
 
+fn type_text(model: &mut Model, characters: &str) {
+    model
+        .selected_text_mut()
+        .unwrap()
+        .handle(TextSelectedEvent::CharactersTyped(characters.to_owned()));
+}
+
+fn model_with_image_text_image() -> Model {
+    let mut model = model_with_sheet();
+    drop_at(&mut model, &png("folder/first.png", 200, 100), 500., 400.);
+    model.handle(Event::AddTextPressed);
+    type_text(&mut model, "こんにちは\nsample");
+    drop_at(&mut model, &png("second.png", 64, 48), 10., 790.);
+    model
+}
+
 // 「保存」が押されると、モデルは、保存する場所を尋ねるエフェクトを返す。既定のファイル名は「無題.zine」である。選択なし、画像を選択中、テキストを選択中のどの状態でも同じで、台紙も選択も変わらない。
 #[test]
 fn pressing_save_returns_the_effect_that_asks_where_to_save() {
@@ -82,5 +98,37 @@ fn choosing_the_save_path_returns_the_effect_that_writes_the_file() {
             "sheet": { "width": 1000, "height": 800 },
             "objects": []
         })
+    );
+}
+
+// 保存の中身には、オブジェクトが、台紙の重ね順のまま、下から並ぶ。画像は、位置、大きさ、zipの中のPNGの名前、ファイル名を持つ。テキストは、位置、枠の大きさ、フォントサイズ、文字を持つ。PNGの名前の番号は、画像だけを下から数えた順で、1から始まる。ファイル名に、フォルダーは入らない。
+#[test]
+fn saved_manifest_lists_the_objects_from_the_bottom() {
+    let mut model = model_with_image_text_image();
+
+    let bytes = saved(&mut model);
+
+    assert_eq!(
+        manifest(&bytes)["objects"],
+        json!([
+            {
+                "type": "image",
+                "x": 400, "y": 350, "width": 200, "height": 100,
+                "file": "images/1.png",
+                "name": "first.png"
+            },
+            {
+                "type": "text",
+                "x": 300, "y": 350, "width": 400, "height": 100,
+                "font_size": 32,
+                "text": "こんにちは\nsample"
+            },
+            {
+                "type": "image",
+                "x": -22, "y": 766, "width": 64, "height": 48,
+                "file": "images/2.png",
+                "name": "second.png"
+            }
+        ])
     );
 }
