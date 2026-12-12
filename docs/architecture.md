@@ -37,7 +37,7 @@ sss-zineは、描き手がzineのページを作るためのデスクトップ�
 | `sheet_size` | `SheetSize`、`SheetSizeError`、`SheetSizePreset`、`SHEET_SIZE_PRESETS` | 台紙のサイズ。各辺は1pxから16384pxで、範囲の外の値は作れない。文字列から作る`parse`を持つ。`fit_scale`は、表示の領域に台紙の全体が収まる倍率を返す。`side_input`は、入力欄の文字列を半角の数字に直し、数字でない文字があれば断る。`SHEET_SIZE_PRESETS`は、ダイアログのメニューに出す3つの規定値である。`SheetSizePreset::matching`は、サイズから規定値を探す。 |
 | `model` | `Model`、`Event`、`Sheet`、`Selection` | アプリの状態。台紙、台紙の上の画像、選択の状態（ADR 003）を持つ。`Model::handle`が`Event`を受けて、状態を変える。契約に違反するイベントが届くと、panicする。 |
 | `settings` | （公開しない） | 設定のファイルを読み書きする。 |
-| `image_object` | `ImageObject`、`ObjectId` | 台紙の上の画像。ファイルのパス、ピクセルの大きさ、台紙の上の位置を持つ。PNGとJPEGのファイルから、ピクセルの大きさを読む。 |
+| `image_object` | `ImageObject`、`ObjectId` | 台紙の上の画像。ファイルのパス、ピクセルの大きさ、台紙の上の位置を持つ。PNGとJPEGのファイルをデコードして、画素を持つ。点が画像の四角の中にあるかを返す。 |
 | `geometry` | `sheet_point` | 画面の点を、台紙の点に直す。 |
 
 今ある`Event`は、`CreateSheet(SheetSize)`、`DropFiles { paths, at }`、`ClickObject(ObjectId)`、`MoveSelected { x, y }`の4つである。
