@@ -48,21 +48,14 @@ fn count_labels(runner: &TestingRunner, text: &str) -> usize {
 fn click_label(runner: &mut TestingRunner, text: &str) {
     let point = label_center(runner, text).unwrap_or_else(|| panic!("missing label: {text}"));
     runner.click_cursor(point);
-    // The preset menu opens and closes with a short animation. Let it finish.
     runner.poll(Duration::from_millis(10), Duration::from_millis(300));
 }
 
-// A size field on the screen: where it is, and the text in it.
 struct Field {
     center: (f64, f64),
     text: String,
 }
 
-// The size fields in the order of the element tree. Today that is the order on the screen:
-// the width first, then the height.
-//
-// A field is found by its accessibility role, not by its distance from a label. The spacing
-// and the fonts of the dialog can change without breaking the tests.
 fn fields(runner: &TestingRunner) -> Vec<Field> {
     runner.find_many(|node, element| {
         let accessibility = element.accessibility();
@@ -70,9 +63,6 @@ fn fields(runner: &TestingRunner) -> Vec<Field> {
             let center = node.layout().area.center();
             Field {
                 center: (center.x as f64, center.y as f64),
-                // The field gives its text to assistive technology as its label.
-                // A field with a placeholder gives the placeholder while it is empty.
-                // The size fields have no placeholder.
                 text: accessibility
                     .builder
                     .label()
@@ -83,7 +73,6 @@ fn fields(runner: &TestingRunner) -> Vec<Field> {
     })
 }
 
-// The text of the width field and of the height field.
 fn field_texts(runner: &TestingRunner) -> (String, String) {
     let mut fields = fields(runner).into_iter();
     let width = fields.next().expect("missing the width field");
@@ -204,7 +193,6 @@ fn choosing_a_preset_fills_the_fields() {
 
     click_label(&mut runner, A4);
     click_label(&mut runner, SQUARE);
-    // The menu is closed, so the only preset on the screen is the chosen one.
     assert_eq!(count_labels(&runner, SQUARE), 1);
     assert!(!has_label(&runner, A4));
 

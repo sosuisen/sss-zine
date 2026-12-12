@@ -1,5 +1,3 @@
-// The settings that stay between launches.
-
 use std::{fs, io, path::Path};
 
 use serde::{Deserialize, Serialize};
@@ -14,8 +12,6 @@ struct SettingsFile {
     sheet_height: u32,
 }
 
-// A missing or broken file gives the default size. The file only saves typing, so a bad
-// file must not stop the launch.
 pub(crate) fn load_last_sheet_size(dir: &Path) -> SheetSize {
     read(dir).unwrap_or_default()
 }

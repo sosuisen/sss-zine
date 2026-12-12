@@ -17,7 +17,6 @@ fn main() {
     )
 }
 
-// `~/.sss-zine`. Without a home folder, the folder is made in the current folder.
 fn settings_dir() -> PathBuf {
     std::env::home_dir()
         .unwrap_or_default()
