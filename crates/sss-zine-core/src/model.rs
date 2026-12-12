@@ -69,7 +69,8 @@ pub enum Event {
     },
     /// The artist pressed the button that adds a text, in the object panel.
     ///
-    /// A text is added at the center of the sheet, on top of the other objects.
+    /// A text without characters is added at the center of the sheet, on top of the other
+    /// objects.
     /// The text is selected.
     AddTextPressed,
     /// The artist clicked an object in the object panel.
@@ -100,7 +101,6 @@ pub struct Model {
 }
 
 const SHEET_MARGIN: f32 = 16.;
-const NEW_TEXT: &str = "テキスト";
 const NEW_TEXT_FONT_SIZE: u32 = 32;
 const NEW_TEXT_WIDTH: u32 = 400;
 const NEW_TEXT_HEIGHT: u32 = 100;
@@ -282,7 +282,7 @@ impl Model {
         self.next_object_id += 1;
         sheet.objects.push(Object::Text(TextObject {
             id,
-            text: NEW_TEXT.to_owned(),
+            text: String::new(),
             font_size: NEW_TEXT_FONT_SIZE,
             width: NEW_TEXT_WIDTH,
             height: NEW_TEXT_HEIGHT,
