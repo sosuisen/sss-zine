@@ -39,7 +39,10 @@ impl Infra {
                 let bytes = fs::read(&path).ok();
                 Some(Event::FileRead { path, at, bytes })
             }
-            FileEffect::WriteSaveFile { .. } => None,
+            FileEffect::WriteSaveFile { path, bytes } => {
+                let succeeded = fs::write(&path, bytes).is_ok();
+                Some(Event::SaveFileWritten { path, succeeded })
+            }
         }
     }
 
