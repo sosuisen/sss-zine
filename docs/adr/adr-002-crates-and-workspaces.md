@@ -33,8 +33,9 @@ sss-zineは、Rustで書くデスクトップアプリである。
 sss-zine/
 ├── Cargo.toml              アプリのワークスペース
 ├── crates/
-│   ├── sss-zine-core/      モデル
-│   └── sss-zine/           画面
+│   ├── sss-zine-core/      コア
+│   ├── sss-zine-infra/     インフラ
+│   └── sss-zine/           シェル
 └── tools/
     ├── Cargo.toml          道具のワークスペース
     └── storymap-image/     ストーリーマップの画像を書き出す道具
@@ -42,46 +43,53 @@ sss-zine/
 
 ### アプリのワークスペース
 
-アプリを、2つのクレートに分ける。
+アプリを、3つのクレートに分ける。
 
-- `sss-zine-core`は、モデルである。台紙、オブジェクト、重ね順、保存形式を持つ。Freyaに依存しない。
-- `sss-zine`は、画面である。Freyaを使い、`sss-zine-core`に依存する。
+- `sss-zine-core`は、コアである。モデルを持つ。台紙、オブジェクト、重ね順、保存形式である。Freyaに依存せず、外の世界にも触れない。
+- `sss-zine-infra`は、インフラである。ファイルを読み書きする。Freyaに依存しない。`sss-zine-core`に依存する。
+- `sss-zine`は、シェルである。シェルとは、UIのことである。Freyaを使い、`sss-zine-core`と`sss-zine-infra`に依存する。
 
-依存の向きは、`sss-zine`から`sss-zine-core`への一方向だけにする。
+依存の向きは、一方向だけにする。
+`sss-zine`は、`sss-zine-infra`と`sss-zine-core`に依存する。
+`sss-zine-infra`は、`sss-zine-core`に依存する。
 `sss-zine-core`は、`sss-zine`にも、Freyaにも依存しない。
 
-### モデルと画面のやり取り
+### コアと外のやり取り
 
 アプリのロジックは、なるべく`sss-zine-core`に置く。
 `sss-zine-core`は、純粋な関数にする。
 純粋な関数とは、結果が入力だけで決まり、外の世界に触れない関数である。
 外の世界とは、ファイル、時刻、ウィンドウ、画面など、`sss-zine-core`の状態の外にあるものである。
-`sss-zine`に置くのは、外の世界に触れる処理だけである。Freyaに依存する処理と、ファイルの読み書きである。
+外の世界に触れる処理は、`sss-zine-core`の外に置く。
+Freyaに依存する処理は、`sss-zine`に置く。
+ファイルの読み書きは、`sss-zine-infra`に置く。Freyaをビルドせずに、テストできるようにするためである。
 
-`sss-zine-core`と`sss-zine`は、イベントとエフェクトでやり取りする。
+`sss-zine-core`は、外とイベントとエフェクトでやり取りする。
 
-- イベントとは、`sss-zine`が`sss-zine-core`に渡す値である。描き手の操作（クリック、ドラッグ、キー入力、ファイルのドロップなど）を表す。
-- エフェクトとは、`sss-zine-core`が`sss-zine`に返す値である。「次にこれを実行してほしい」という頼みを表す。
+- イベントとは、`sss-zine-core`に渡す値である。描き手の操作（クリック、ドラッグ、キー入力、ファイルのドロップなど）と、エフェクトを実行した結果を表す。
+- エフェクトとは、`sss-zine-core`が返す値である。「次にこれを実行してほしい」という頼みを表す。
 
 処理の流れは、次のとおりである。
 
 1. `sss-zine`は、Freyaから受け取った操作を、イベントにして`sss-zine-core`に渡す。
 2. `sss-zine-core`は、イベントに応じて状態を変え、必要ならエフェクトを返す。
-3. `sss-zine`は、`sss-zine-core`の状態を画面に描き、返ったエフェクトを実行する。
+3. `sss-zine`は、`sss-zine-core`の状態を画面に描く。返ったエフェクトのうち、ファイルの読み書きは、`sss-zine-infra`に渡す。Freyaに依存するエフェクトは、自分で実行する。
+4. `sss-zine-infra`は、エフェクトを実行する。結果があれば、イベントにして返す。`sss-zine`は、そのイベントを`sss-zine-core`に渡す。
 
 エフェクトにするのは、外の世界に触れる処理である。
 たとえば、ファイルの読み書きと、PNGの描画がそうである。
 
 `sss-zine-core`は、ファイルを自分では読まない。
 ファイルの中身が要るときは、「このファイルを読む」というエフェクトを返す。
-`sss-zine`は、ファイルを読み、中身をイベントに入れて`sss-zine-core`に渡す。
-ファイルに書くときは、`sss-zine-core`が、書く中身を作ってエフェクトに入れて返す。`sss-zine`は、それをファイルに書く。
+`sss-zine-infra`は、ファイルを読み、中身をイベントに入れて返す。
+ファイルに書くときは、`sss-zine-core`が、書く中身を作ってエフェクトに入れて返す。`sss-zine-infra`は、それをファイルに書く。
 
 PNGの描画も、エフェクトにする。
 描画に使うSkiaは、Freyaを通して`sss-zine`の側にある。
 そのため、`sss-zine-core`は、PNGを自分では描かない。
 `sss-zine-core`は、いつ、どの台紙を、どこへ書き出すかを決め、その内容をエフェクトに入れて返す。
-`sss-zine`は、そのエフェクトを受け取り、画面と同じFreyaの要素をPNGに描いて、ファイルに書く。
+`sss-zine`は、そのエフェクトを受け取り、画面と同じFreyaの要素をPNGに描く。
+描いたPNGをファイルに書くのは、`sss-zine-infra`である。
 
 外の世界に触れない処理は、エフェクトにせず、`sss-zine-core`が自分で行う。
 たとえば、重ね順の入れ替え、オブジェクトの移動の計算、画像のデコード、保存するファイルの中身を作ることと読み解くことである。
@@ -137,7 +145,8 @@ Freyaをやめても、PNGの書き出しは残る。
 
 ## Consequences
 
-- `sss-zine-core`のテストは、Freyaをビルドせずに実行できる。
+- `sss-zine-core`と`sss-zine-infra`のテストは、Freyaをビルドせずに実行できる。
+- `sss-zine-core`のテストは、ファイルを使わない。ファイルの読み書きのテストは、`sss-zine-infra`にある。
 - `sss-zine-core`の`Cargo.toml`にFreyaを足さない限り、モデルのコードからFreyaの型は使えない。モデルがFreyaに依存し始めたことは、`Cargo.toml`の差分で分かる。
 - Freyaをやめるときに書き直すのは、`sss-zine`だけである。PNGの描画も`sss-zine`にあるので、書き直しに含まれる。台紙のデータ、保存形式、書き出しを頼む判断は、`sss-zine-core`に残る。
 - アプリの振る舞いの大部分を、`sss-zine-core`のテストだけで確かめられる。テストは、イベントを渡し、状態と、返ったエフェクトを見る。Freyaのビルドは要らない。

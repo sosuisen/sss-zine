@@ -14,7 +14,8 @@ cargo run -p sss-zine
 The repository has two Cargo workspaces.
 
 - The root workspace holds the app.
-  - `crates/sss-zine-core` is the model. It does not depend on the GUI library.
+  - `crates/sss-zine-core` is the model. It does not depend on the GUI library, and it does not touch files.
+  - `crates/sss-zine-infra` reads and writes files for the model.
   - `crates/sss-zine` is the GUI. It uses [Freya](https://freyaui.dev/).
 - The `tools` workspace holds the tools for development.
 

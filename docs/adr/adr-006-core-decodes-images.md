@@ -54,8 +54,8 @@ Freyaが使う描画ライブラリのSkiaがデコードする場合は、Skia�
 
 ## Decision
 
-画像のファイルは、`sss-zine`が読み込み、`sss-zine-core`がデコードする。
-`sss-zine-core`は、外の世界に触れないので、ファイルを自分では読まない（ADR 002）。`sss-zine`が読んだファイルの中身を、イベントで受け取る。
+画像のファイルは、`sss-zine-infra`が読み込み、`sss-zine-core`がデコードする。
+`sss-zine-core`は、外の世界に触れないので、ファイルを自分では読まない（ADR 002）。`sss-zine-infra`が読んだファイルの中身を、イベントで受け取る。
 `sss-zine-core`は、デコードした画素を、画像のオブジェクトと一緒に持つ。
 
 - デコードは、画像ファイルの中身が`sss-zine-core`に届いたときに行う。
