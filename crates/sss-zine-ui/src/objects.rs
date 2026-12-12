@@ -1,7 +1,9 @@
 use std::{cell::RefCell, collections::HashMap, mem, rc::Rc, sync::Arc};
 
 use freya::{elements::image::ImageHandle, engine::prelude::AlphaType, prelude::*};
-use sss_zine_core::{ImageObject, Object, ObjectId, Sheet, TextObject, TextSelectedEvent};
+use sss_zine_core::{
+    ImageObject, Object, ObjectId, ResizeHandle, Sheet, TextObject, TextSelectedEvent,
+};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 const SHEET_COLOR: (u8, u8, u8) = (255, 255, 255);
@@ -106,6 +108,48 @@ pub(crate) fn selection_frame(object: &Object, scale: f32, layer: i16) -> Elemen
                 .alignment(BorderAlignment::Outer),
         )
         .into_element()
+}
+
+const HANDLE_SIZE: f32 = 8.;
+const HANDLE_COLOR: (u8, u8, u8) = (255, 255, 255);
+
+pub(crate) fn resize_handle(
+    object: &TextObject,
+    handle: ResizeHandle,
+    scale: f32,
+    layer: i16,
+) -> Rect {
+    let (x, y) = object.handle_point(handle);
+    rect()
+        .a11y_alt(handle_name(handle))
+        .layer(layer)
+        .position(
+            Position::new_absolute()
+                .left(x * scale - HANDLE_SIZE / 2.)
+                .top(y * scale - HANDLE_SIZE / 2.),
+        )
+        .width(Size::px(HANDLE_SIZE))
+        .height(Size::px(HANDLE_SIZE))
+        .background(HANDLE_COLOR)
+        .border(
+            Border::new()
+                .fill(SELECTION_COLOR)
+                .width(1.)
+                .alignment(BorderAlignment::Inner),
+        )
+}
+
+fn handle_name(handle: ResizeHandle) -> &'static str {
+    match handle {
+        ResizeHandle::TopLeft => "左上のハンドル",
+        ResizeHandle::Top => "上のハンドル",
+        ResizeHandle::TopRight => "右上のハンドル",
+        ResizeHandle::Right => "右のハンドル",
+        ResizeHandle::BottomRight => "右下のハンドル",
+        ResizeHandle::Bottom => "下のハンドル",
+        ResizeHandle::BottomLeft => "左下のハンドル",
+        ResizeHandle::Left => "左のハンドル",
+    }
 }
 
 pub(crate) fn image_view(

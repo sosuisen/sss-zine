@@ -1,13 +1,15 @@
 use freya::prelude::*;
-use sss_zine_core::{Event as ModelEvent, Model, Object, SelectedEvent, Selection, Sheet};
+use sss_zine_core::{
+    Event as ModelEvent, Model, Object, ResizeHandle, SelectedEvent, Selection, Sheet,
+};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
     FileDialogs, location_of,
     object_panel::{PanelDrag, end_panel_drag, move_panel_drag, object_panel},
     objects::{
-        ImageHandles, TextFocuses, image_view, object_layer, selected_text_view, selection_frame,
-        sheet_paper, text_view,
+        ImageHandles, TextFocuses, image_view, object_layer, resize_handle, selected_text_view,
+        selection_frame, sheet_paper, text_view,
     },
     send,
     toolbar::toolbar,
@@ -262,7 +264,8 @@ fn sheet_rect(
         .maybe_child(
             selected_object
                 .map(|object| selection_frame(object, scale, object_layer(sheet.objects().len()))),
-        );
+        )
+        .children(resize_handles(model, scale, sheet.objects().len() + 1));
     if *view.is_file_over.read() {
         sheet_rect.border(
             Border::new()
@@ -273,4 +276,17 @@ fn sheet_rect(
     } else {
         sheet_rect
     }
+}
+
+fn resize_handles(model: &Model, scale: f32, bottom: usize) -> Vec<Element> {
+    let Some(text) = model.selected_object().and_then(Object::as_text) else {
+        return Vec::new();
+    };
+    ResizeHandle::ALL
+        .into_iter()
+        .enumerate()
+        .map(|(index, handle)| {
+            resize_handle(text, handle, scale, object_layer(bottom + index)).into_element()
+        })
+        .collect()
 }
