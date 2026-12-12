@@ -73,7 +73,7 @@ UIは、ViewとViewModelを分けず、1つのクレートの中に持つ。
 
 コアの状態の値は、実行中、Freyaの`State`の中に置く。
 Freyaは、`State`の中身が変わると、画面を描き直すためである。
-UIは、その値を読むだけである。書き換えは、ディスパッチャーを通して、コアが行う。
+UIは、その値を自分では書き換えない。書き換えるのは、コアである。UIは、ディスパッチャーにイベントを渡す。
 
 ### 依存の向き
 
@@ -83,8 +83,18 @@ UIは、その値を読むだけである。書き換えは、ディスパッチ
 sss-zine ──→ sss-zine-ui ──→ sss-zine-dispatcher ──→ sss-zine-infra ──→ sss-zine-core
 ```
 
-矢印は、左のクレートが右のクレートに依存することを表す。
-どのクレートも、矢印の先にあるクレートだけに依存できる。
+図は、クレートの並びの順を表す。
+クレートは、自分より右にあるクレートにだけ依存できる。
+実際の依存は、次の表のとおりである。
+
+| クレート | 依存するクレート |
+| --- | --- |
+| `sss-zine` | `sss-zine-ui`、`sss-zine-dispatcher`、`sss-zine-infra`、`sss-zine-core` |
+| `sss-zine-ui` | `sss-zine-dispatcher`、`sss-zine-core` |
+| `sss-zine-dispatcher` | `sss-zine-infra`、`sss-zine-core` |
+| `sss-zine-infra` | `sss-zine-core` |
+| `sss-zine-core` | なし |
+
 `sss-zine-core`は、ほかのどのクレートにも、Freyaにも依存しない。
 `sss-zine-ui`は、`sss-zine-infra`に依存しない。UIのコードから、インフラを呼べないようにするためである。
 Freyaに依存するのは、`sss-zine-ui`と`sss-zine`だけである。`sss-zine`は、ウィンドウを開くためにFreyaを使う。
@@ -115,6 +125,7 @@ UIは、`sss-zine-core`にイベントを直接渡さない。
                                  ディスパッチャー ←(エフェクト)─ コア
                                  ディスパッチャー ─(エフェクト)→ インフラ ─→ ファイル
                                  ディスパッチャー ←(イベント)── インフラ
+                 UI ←(Freyaに依存するエフェクト)─ ディスパッチャー
                  UI ←(状態)──────────────────────────── コア
 ```
 
