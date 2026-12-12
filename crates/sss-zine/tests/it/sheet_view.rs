@@ -5,6 +5,8 @@ use std::{
 
 use freya::prelude::*;
 use freya_testing::prelude::*;
+use sss_zine_core::Model;
+use sss_zine_infra::Infra;
 use tempfile::TempDir;
 
 const CREATE: &str = "作成";
@@ -43,6 +45,18 @@ pub(super) fn area_of(node: &freya_testing::TestingNode) -> Area {
     }
 }
 
+pub(super) fn start(settings_dir: &Path, window: (f32, f32), display_scale: f64) -> TestingRunner {
+    let infra = Infra::new(settings_dir);
+    let model = Model::new(infra.read_settings().as_deref());
+    let (runner, _) = TestingRunner::new(
+        move || sss_zine::root(model.clone(), infra.clone()),
+        window.into(),
+        |_| (),
+        display_scale,
+    );
+    runner
+}
+
 pub(super) fn show_sheet(
     settings_dir: &Path,
     window: (f32, f32),
@@ -65,13 +79,7 @@ pub(super) fn show_sheet_at_display_scale(
         ),
     )
     .unwrap();
-    let settings_dir = settings_dir.to_path_buf();
-    let (mut runner, _) = TestingRunner::new(
-        move || sss_zine::root(settings_dir.clone()),
-        window.into(),
-        |_| (),
-        display_scale,
-    );
+    let mut runner = start(settings_dir, window, display_scale);
     runner.sync_and_update();
 
     let create = label_area(&runner, |text| text == CREATE).expect("missing the create button");
