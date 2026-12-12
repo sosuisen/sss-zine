@@ -14,7 +14,8 @@ mod text_object;
 pub use effect::Effect;
 pub use image_object::{ImageObject, ObjectId};
 pub use model::{
-    Event, Model, SelectedEvent, SelectedObject, SelectedText, Selection, Sheet, TextSelectedEvent,
+    DropSide, Event, Model, SelectedEvent, SelectedObject, SelectedText, Selection, Sheet,
+    TextSelectedEvent,
 };
 pub use object::Object;
 pub use sheet_size::{SHEET_SIZE_PRESETS, SheetSize, SheetSizeError, SheetSizePreset};
