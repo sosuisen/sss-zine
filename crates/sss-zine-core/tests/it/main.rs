@@ -5,4 +5,5 @@ mod model;
 mod moving;
 mod selection;
 mod sheet_size;
+mod text;
 mod view;
