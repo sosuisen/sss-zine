@@ -1,0 +1,180 @@
+use freya::prelude::*;
+use freya_testing::prelude::*;
+use tempfile::TempDir;
+
+use super::sheet_view::{
+    Area, area_of, assert_near, drop_files, image_areas, label_area, png, sheet_area, show_sheet,
+};
+
+const PANEL: &str = "オブジェクトパネル";
+const THUMBNAIL: &str = "サムネイル";
+const EMPTY: &str = "オブジェクトはありません";
+
+fn labelled_areas(runner: &TestingRunner, label: &str) -> Vec<Area> {
+    runner.find_many(|node, element| {
+        (element.accessibility().builder.label() == Some(label)).then(|| area_of(&node))
+    })
+}
+
+fn panel_area(runner: &TestingRunner) -> Area {
+    labelled_areas(runner, PANEL)
+        .into_iter()
+        .next()
+        .expect("missing the object panel")
+}
+
+fn items(runner: &TestingRunner) -> Vec<(String, Area)> {
+    runner.find_many(|node, element| {
+        let accessibility = element.accessibility();
+        (accessibility.builder.role() == AccessibilityRole::ListItem).then(|| {
+            (
+                accessibility.builder.label().unwrap_or_default().to_owned(),
+                area_of(&node),
+            )
+        })
+    })
+}
+
+fn is_inside(inner: Area, outer: Area) -> bool {
+    inner.left >= outer.left - 1.
+        && inner.right() <= outer.right() + 1.
+        && inner.top >= outer.top - 1.
+        && inner.bottom() <= outer.bottom() + 1.
+}
+
+// オブジェクトパネルは、ウィンドウの右端に、上端から下端まで表示される。幅は240pxである。
+#[test]
+fn object_panel_fills_the_right_edge_of_the_window() {
+    let dir = TempDir::new().unwrap();
+
+    let runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+
+    let panel = panel_area(&runner);
+    assert_near(panel.width, 240.);
+    assert_near(panel.right(), 1024.);
+    assert_near(panel.top, 0.);
+    assert_near(panel.bottom(), 768.);
+}
+
+// 台紙は、パネルの左の領域に収まる倍率で表示される。3000px×500pxの台紙は、幅784pxの領域から余白を引いた752pxの幅になる。
+#[test]
+fn sheet_fits_the_area_left_of_the_object_panel() {
+    let dir = TempDir::new().unwrap();
+
+    let runner = show_sheet(dir.path(), (1024., 768.), (3000, 500));
+
+    let sheet = sheet_area(&runner);
+    let panel = panel_area(&runner);
+    assert!(sheet.right() <= panel.left, "{sheet:?} {panel:?}");
+    assert_near(sheet.width, 752.);
+}
+
+// 上の帯は、パネルの左にある。パネルの上には重ならない。
+#[test]
+fn bar_is_left_of_the_object_panel() {
+    let dir = TempDir::new().unwrap();
+
+    let runner = show_sheet(dir.path(), (300., 768.), (600, 400));
+
+    let panel = panel_area(&runner);
+    let size = label_area(&runner, |text| text == "600px × 400px").unwrap();
+    assert!(size.right() <= panel.left, "{size:?} {panel:?}");
+}
+
+// オブジェクトがないとき、パネルに「オブジェクトはありません」と表示される。画像を落とすと、消える。
+#[test]
+fn object_panel_says_so_while_the_sheet_has_no_object() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    let file = png(dir.path(), "sample.png", 200, 100);
+
+    let message = label_area(&runner, |text| text == EMPTY).expect("missing the message");
+    assert!(is_inside(message, panel_area(&runner)));
+    assert!(items(&runner).is_empty());
+
+    let point = sheet_area(&runner).center();
+    drop_files(&mut runner, &[file], point);
+
+    assert!(label_area(&runner, |text| text == EMPTY).is_none());
+}
+
+// 画像を落とすと、パネルに項目が1つ増える。項目には、サムネイルとファイル名が表示される。
+#[test]
+fn dropped_image_is_listed_with_its_thumbnail_and_file_name() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    let file = png(dir.path(), "sample.png", 200, 100);
+
+    let point = sheet_area(&runner).center();
+    drop_files(&mut runner, &[file], point);
+
+    let panel = panel_area(&runner);
+    let items = items(&runner);
+    assert_eq!(items.len(), 1);
+    let (name, item) = &items[0];
+    assert_eq!(name, "sample.png");
+    assert!(is_inside(*item, panel), "{item:?} {panel:?}");
+    let thumbnails = labelled_areas(&runner, THUMBNAIL);
+    assert_eq!(thumbnails.len(), 1);
+    assert!(is_inside(thumbnails[0], *item), "{thumbnails:?} {item:?}");
+    assert!(thumbnails[0].width > 0. && thumbnails[0].height > 0.);
+    let text = label_area(&runner, |text| text == "sample.png").expect("missing the file name");
+    assert!(is_inside(text, *item), "{text:?} {item:?}");
+    assert!(
+        text.top >= thumbnails[0].bottom(),
+        "{text:?} {thumbnails:?}"
+    );
+}
+
+// 項目は、重ね順に並ぶ。上に重なっている画像が、上に来る。後から落とした画像が、上に重なる。
+#[test]
+fn items_are_listed_from_the_top_object_to_the_bottom_object() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    let first = png(dir.path(), "first.png", 200, 100);
+    let second = png(dir.path(), "second.png", 100, 200);
+    let point = sheet_area(&runner).center();
+
+    drop_files(&mut runner, &[first], point);
+    drop_files(&mut runner, &[second], point);
+
+    let items = items(&runner);
+    let names: Vec<&str> = items.iter().map(|(name, _)| name.as_str()).collect();
+    assert_eq!(names, ["second.png", "first.png"]);
+    assert!(items[0].1.bottom() <= items[1].1.top, "{items:?}");
+}
+
+// 長いファイル名は、パネルの幅からはみ出さず、1行のままである。行の高さは、「オブジェクトはありません」の1行と同じである。
+#[test]
+fn long_file_name_stays_on_one_line_inside_the_object_panel() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    let name = format!("{}.png", "sample-".repeat(20));
+    let file = png(dir.path(), &name, 200, 100);
+    let one_line = label_area(&runner, |text| text == EMPTY).unwrap().height;
+
+    let point = sheet_area(&runner).center();
+    drop_files(&mut runner, &[file], point);
+
+    let panel = panel_area(&runner);
+    let text = label_area(&runner, |text| text == name).expect("missing the file name");
+    assert!(is_inside(text, panel), "{text:?} {panel:?}");
+    assert_near(text.height, one_line);
+}
+
+// パネルの上に落とした画像は、台紙の中央に置かれる。パネルは、台紙の外である。
+#[test]
+fn image_dropped_on_the_object_panel_is_placed_at_the_center_of_the_sheet() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    let file = png(dir.path(), "sample.png", 200, 100);
+
+    let point = panel_area(&runner).center();
+    drop_files(&mut runner, &[file], point);
+
+    let sheet = sheet_area(&runner);
+    let images = image_areas(&runner);
+    assert_eq!(images.len(), 1);
+    assert_near(images[0].center().0, sheet.center().0);
+    assert_near(images[0].center().1, sheet.center().1);
+}
