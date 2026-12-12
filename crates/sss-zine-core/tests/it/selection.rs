@@ -1,7 +1,7 @@
-use sss_zine_core::{Event, Model, ObjectId, Selection};
+use sss_zine_core::{Event, Model, Object, ObjectId, Selection};
 use tempfile::TempDir;
 
-use super::images::{drop_at, model_with_sheet, png};
+use super::images::{drop_at, images_of, model_with_sheet, png};
 
 pub(super) fn model_with_images(dir: &TempDir, count: usize) -> (Model, Vec<ObjectId>) {
     let mut model = model_with_sheet(dir.path());
@@ -9,13 +9,7 @@ pub(super) fn model_with_images(dir: &TempDir, count: usize) -> (Model, Vec<Obje
     for _ in 0..count {
         drop_at(&mut model, &file, 500., 400.);
     }
-    let ids = model
-        .sheet()
-        .unwrap()
-        .images()
-        .iter()
-        .map(|image| image.id())
-        .collect();
+    let ids = images_of(&model).iter().map(|image| image.id()).collect();
     (model, ids)
 }
 
@@ -36,12 +30,12 @@ fn clicked_image_is_selected() {
 fn clicking_the_selected_image_changes_nothing() {
     let dir = TempDir::new().unwrap();
     let (mut model, ids) = model_with_images(&dir, 2);
-    let before = model.sheet().unwrap().images().to_vec();
+    let before = images_of(&model).to_vec();
 
     model.handle(Event::ObjectClicked(ids[1]));
 
     assert_eq!(model.selection(), Selection::ImageSelected(ids[1]));
-    assert_eq!(model.sheet().unwrap().images(), before);
+    assert_eq!(images_of(&model), before);
 }
 
 // クリックしても、画像の重ね順は変わらない。
@@ -52,13 +46,7 @@ fn clicking_an_image_keeps_the_stacking_order() {
 
     model.handle(Event::ObjectClicked(ids[0]));
 
-    let after: Vec<ObjectId> = model
-        .sheet()
-        .unwrap()
-        .images()
-        .iter()
-        .map(|image| image.id())
-        .collect();
+    let after: Vec<ObjectId> = images_of(&model).iter().map(|image| image.id()).collect();
     assert_eq!(after, ids);
 }
 
@@ -91,11 +79,11 @@ fn object_clicked_event_panics_before_the_sheet_is_made() {
 fn selected_image_is_the_image_that_the_selection_names() {
     let dir = TempDir::new().unwrap();
     let (mut model, ids) = model_with_images(&dir, 2);
-    assert_eq!(model.selected_image().map(|image| image.id()), Some(ids[1]));
+    assert_eq!(model.selected_object().map(Object::id), Some(ids[1]));
 
     model.handle(Event::ObjectClicked(ids[0]));
 
-    assert_eq!(model.selected_image().map(|image| image.id()), Some(ids[0]));
+    assert_eq!(model.selected_object().map(Object::id), Some(ids[0]));
 }
 
 // 何も選択されていないときは、選択されている画像はない。台紙を作る前と、台紙を作った直後で確かめる。
@@ -103,6 +91,6 @@ fn selected_image_is_the_image_that_the_selection_names() {
 fn no_image_is_selected_while_nothing_is_selected() {
     let dir = TempDir::new().unwrap();
 
-    assert!(Model::new(dir.path()).selected_image().is_none());
-    assert!(model_with_sheet(dir.path()).selected_image().is_none());
+    assert!(Model::new(dir.path()).selected_object().is_none());
+    assert!(model_with_sheet(dir.path()).selected_object().is_none());
 }
