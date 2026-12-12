@@ -34,6 +34,14 @@ impl SheetSize {
     /// already 1GB for a square sheet.
     pub const MAX_SIDE: u32 = 16384;
 
+    /// Makes a sheet size from the width and the height in pixels.
+    pub fn new(width: u32, height: u32) -> Result<Self, SheetSizeError> {
+        Ok(Self {
+            width: check_side(width)?,
+            height: check_side(height)?,
+        })
+    }
+
     /// Makes a sheet size from the text of the width and the height in pixels.
     ///
     /// Spaces around the numbers are ignored.
@@ -61,8 +69,23 @@ fn parse_side(text: &str) -> Result<u32, SheetSizeError> {
     if text.is_empty() || !text.bytes().all(|b| b.is_ascii_digit()) {
         return Err(SheetSizeError);
     }
-    match text.parse::<u32>() {
-        Ok(side) if (1..=SheetSize::MAX_SIDE).contains(&side) => Ok(side),
-        _ => Err(SheetSizeError),
+    check_side(text.parse::<u32>().map_err(|_| SheetSizeError)?)
+}
+
+fn check_side(side: u32) -> Result<u32, SheetSizeError> {
+    if (1..=SheetSize::MAX_SIDE).contains(&side) {
+        Ok(side)
+    } else {
+        Err(SheetSizeError)
+    }
+}
+
+/// The size in the dialog at the first launch: 1200px x 1600px.
+impl Default for SheetSize {
+    fn default() -> Self {
+        Self {
+            width: 1200,
+            height: 1600,
+        }
     }
 }
