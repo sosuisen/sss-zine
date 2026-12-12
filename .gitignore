@@ -1,3 +1,5 @@
 /target/
 /tools/target/
 /.claude/
+# The preview file of the Emacs markdown-preview-mode
+.markdown-preview.html
