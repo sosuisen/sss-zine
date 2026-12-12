@@ -1,0 +1,174 @@
+
+*** crates/sss-zine-dispatcher/src/lib.rs:77:9: replace Dispatcher::selected_text -> Option<SelectedTextDispatcher<'a>> with None
+
+*** mutation diff:
+--- crates/sss-zine-dispatcher/src/lib.rs
++++ replace Dispatcher::selected_text -> Option<SelectedTextDispatcher<'a>> with None
+@@ -69,17 +69,17 @@
+     pub fn selected<'a>(&self, store: &'a mut Store) -> Option<SelectedDispatcher<'a>> {
+         store.model.selected_mut().map(SelectedDispatcher)
+     }
+ 
+     /// Returns the way to the selected text, or [`None`] when no text is selected.
+     ///
+     /// The events that need a selected text go through the returned value.
+     pub fn selected_text<'a>(&self, store: &'a mut Store) -> Option<SelectedTextDispatcher<'a>> {
+-        store.model.selected_text_mut().map(SelectedTextDispatcher)
++        None /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ /// The way of the events to the selected object.
+ ///
+ /// [`Dispatcher::selected`] hands it out.
+ #[derive(Debug)]
+ pub struct SelectedDispatcher<'a>(SelectedObject<'a>);
+
+
+*** C:\\Users\\hidek\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe test --no-run --verbose --package=sss-zine-dispatcher@0.0.0
+       Fresh simd-adler32 v0.3.10
+       Fresh cfg-if v1.0.5
+       Fresh autocfg v1.5.1
+       Fresh adler2 v2.0.1
+       Fresh unicode-ident v1.0.27
+       Fresh fdeflate v0.3.7
+       Fresh pxfm v0.2.1
+       Fresh zune-core v0.5.4
+       Fresh bitflags v2.13.2
+       Fresh itoa v1.0.19
+       Fresh memchr v2.8.4
+       Fresh miniz_oxide v0.9.1
+       Fresh miniz_oxide v0.8.9
+       Fresh zune-jpeg v0.5.15
+       Fresh bytemuck v1.25.2
+       Fresh byteorder-lite v0.1.0
+       Fresh windows-link v0.2.1
+       Fresh once_cell v1.21.4
+       Fresh fastrand v2.5.0
+       Fresh proc-macro2 v1.0.107
+       Fresh crc32fast v1.5.6
+       Fresh serde_core v1.0.230
+       Fresh zmij v1.0.23
+       Fresh windows-sys v0.61.2
+       Fresh quote v1.0.47
+       Fresh flate2 v1.1.11
+       Fresh num-traits v0.2.19
+       Fresh serde_json v1.0.157
+       Fresh getrandom v0.4.4
+       Fresh syn v3.0.10
+       Fresh png v0.18.1
+       Fresh moxcms v0.8.2
+       Fresh tempfile v3.27.0
+       Fresh serde_derive v1.0.230
+       Fresh image v0.25.10
+       Fresh serde v1.0.230
+       Fresh sss-zine-core v0.0.0 (C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\crates\sss-zine-core)
+       Fresh sss-zine-infra v0.0.0 (C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\crates\sss-zine-infra)
+       Dirty sss-zine-dispatcher v0.0.0 (C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\crates\sss-zine-dispatcher): couldn't read metadata for file `target\debug\build\sss-zine-dispatcher/4fe3514dc5fb21a7\out\libsss_zine_dispatcher-4fe3514dc5fb21a7.rlib`
+   Compiling sss-zine-dispatcher v0.0.0 (C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\crates\sss-zine-dispatcher)
+     Running `C:\Users\hidek\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin\rustc.exe --crate-name sss_zine_dispatcher --edition=2024 'crates\sss-zine-dispatcher\src\lib.rs' --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat,unused-externs-silent --emit=dep-info,link -C embed-bitcode=no -C debuginfo=line-tables-only '--warn=clippy::unnecessary_safety_doc' '--warn=clippy::unnecessary_safety_comment' '--warn=rustdoc::unescaped_backticks' '--warn=clippy::undocumented_unsafe_blocks' '--warn=clippy::too_long_first_doc_paragraph' '--deny=clippy::missing_panics_doc' '--deny=clippy::missing_errors_doc' --warn=missing_docs '--warn=rustdoc::missing_crate_level_docs' '--warn=clippy::doc_paragraphs_missing_punctuation' '--warn=clippy::doc_markdown' '--warn=clippy::doc_link_with_quotes' '--warn=clippy::doc_link_code' '--warn=clippy::doc_comment_double_space_linebreaks' '--warn=clippy::doc_broken_link' --test --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values())' -C metadata=c495669ae7e257db -C extra-filename=-f7562311ecd47d0d --out-dir 'C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\sss-zine-dispatcher/f7562311ecd47d0d\out' -C linker=rust-lld.exe -C 'incremental=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\incremental' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\adler2/b62586f09a8890ff\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\bitflags/048b5d99807d96fc\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\bytemuck/f3b9b11b089e883c\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\byteorder-lite/a8425d4f1b8f00e1\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\cfg-if/abc618c712b8b2dc\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\crc32fast/905cded14de21a2e\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\fastrand/79abf4ff7ec29b52\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\fdeflate/f95568cd88bafca5\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\flate2/fc278c5c3ce9e909\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\getrandom/d7e9c2a81e9a2164\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\image/72de5d5bdc2e8735\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\itoa/6fb3af85940b9daa\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\memchr/31370cfeeaa4cb3f\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\miniz_oxide/1ed4f5da82ecb5cf\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\miniz_oxide/dd8191ead33b94e0\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\moxcms/242f1203f05dd1a9\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\num-traits/bdcc93d387560117\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\once_cell/377833d4364088e3\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\png/ad198a83cca778be\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\pxfm/af4f4a58e7f17993\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\serde/3c02af39d177cde2\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\serde_core/b794d87f1f70fa20\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\serde_derive/c6b1cffa2ac2eb08\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\serde_json/8c072d3186260f0b\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\simd-adler32/3fb64364e31dc004\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\sss-zine-core/e0cea45e88bec43a\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\windows-link/cb5bee82b9c0876e\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\windows-sys/a4d736195ccff577\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\zmij/a2311611e1cf70db\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\zune-core/d3dc4471924f00b5\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\zune-jpeg/33fc9e4a3bc47369\out' --extern 'image=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\image/72de5d5bdc2e8735\out\libimage-72de5d5bdc2e8735.rlib' --extern 'sss_zine_core=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\sss-zine-core/e0cea45e88bec43a\out\libsss_zine_core-e0cea45e88bec43a.rlib' --extern 'sss_zine_infra=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\sss-zine-infra/a1f42eea908e1e7f\out\libsss_zine_infra-a1f42eea908e1e7f.rlib' --extern 'tempfile=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\tempfile/466b91ab24635afc\out\libtempfile-466b91ab24635afc.rlib' --force-warn=unused_crate_dependencies`
+     Running `C:\Users\hidek\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin\rustc.exe --crate-name sss_zine_dispatcher --edition=2024 'crates\sss-zine-dispatcher\src\lib.rs' --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat,unused-externs-silent --crate-type lib --emit=dep-info,metadata,link -C embed-bitcode=no -C debuginfo=line-tables-only '--warn=clippy::unnecessary_safety_doc' '--warn=clippy::unnecessary_safety_comment' '--warn=rustdoc::unescaped_backticks' '--warn=clippy::undocumented_unsafe_blocks' '--warn=clippy::too_long_first_doc_paragraph' '--deny=clippy::missing_panics_doc' '--deny=clippy::missing_errors_doc' --warn=missing_docs '--warn=rustdoc::missing_crate_level_docs' '--warn=clippy::doc_paragraphs_missing_punctuation' '--warn=clippy::doc_markdown' '--warn=clippy::doc_link_with_quotes' '--warn=clippy::doc_link_code' '--warn=clippy::doc_comment_double_space_linebreaks' '--warn=clippy::doc_broken_link' --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values())' -C metadata=2377e9ae6950c60c -C extra-filename=-4fe3514dc5fb21a7 --out-dir 'C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\sss-zine-dispatcher/4fe3514dc5fb21a7\out' -C linker=rust-lld.exe -C 'incremental=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\incremental' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\adler2/b62586f09a8890ff\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\bitflags/048b5d99807d96fc\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\bytemuck/f3b9b11b089e883c\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\byteorder-lite/a8425d4f1b8f00e1\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\cfg-if/abc618c712b8b2dc\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\crc32fast/905cded14de21a2e\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\fdeflate/f95568cd88bafca5\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\flate2/fc278c5c3ce9e909\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\image/72de5d5bdc2e8735\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\itoa/6fb3af85940b9daa\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\memchr/31370cfeeaa4cb3f\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\miniz_oxide/1ed4f5da82ecb5cf\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\miniz_oxide/dd8191ead33b94e0\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\moxcms/242f1203f05dd1a9\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\num-traits/bdcc93d387560117\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\png/ad198a83cca778be\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\pxfm/af4f4a58e7f17993\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\serde/3c02af39d177cde2\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\serde_core/b794d87f1f70fa20\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\serde_derive/c6b1cffa2ac2eb08\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\serde_json/8c072d3186260f0b\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\simd-adler32/3fb64364e31dc004\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\sss-zine-core/e0cea45e88bec43a\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\zmij/a2311611e1cf70db\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\zune-core/d3dc4471924f00b5\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\zune-jpeg/33fc9e4a3bc47369\out' --extern 'sss_zine_core=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\sss-zine-core/e0cea45e88bec43a\out\libsss_zine_core-e0cea45e88bec43a.rmeta' --extern 'sss_zine_infra=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\sss-zine-infra/a1f42eea908e1e7f\out\libsss_zine_infra-a1f42eea908e1e7f.rmeta' --force-warn=unused_crate_dependencies`
+warning: unused variable: `store`
+  --> crates\sss-zine-dispatcher\src\lib.rs:76:37
+   |
+76 |     pub fn selected_text<'a>(&self, store: &'a mut Store) -> Option<SelectedTextDispatcher<'a>> {
+   |                                     ^^^^^ help: if this is intentional, prefix it with an underscore: `_store`
+   |
+   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: `sss-zine-dispatcher` (lib) generated 1 warning (run `cargo fix --lib -p sss-zine-dispatcher` to apply 1 suggestion)
+     Running `C:\Users\hidek\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin\rustc.exe --crate-name it --edition=2024 'crates\sss-zine-dispatcher\tests\it\main.rs' --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat,unused-externs-silent --emit=dep-info,link -C embed-bitcode=no -C debuginfo=line-tables-only '--warn=clippy::unnecessary_safety_doc' '--warn=clippy::unnecessary_safety_comment' '--warn=rustdoc::unescaped_backticks' '--warn=clippy::undocumented_unsafe_blocks' '--warn=clippy::too_long_first_doc_paragraph' '--deny=clippy::missing_panics_doc' '--deny=clippy::missing_errors_doc' --warn=missing_docs '--warn=rustdoc::missing_crate_level_docs' '--warn=clippy::doc_paragraphs_missing_punctuation' '--warn=clippy::doc_markdown' '--warn=clippy::doc_link_with_quotes' '--warn=clippy::doc_link_code' '--warn=clippy::doc_comment_double_space_linebreaks' '--warn=clippy::doc_broken_link' --test --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values())' -C metadata=28546ee2d6df6f67 -C extra-filename=-fd806d78e5c6a1b9 --out-dir 'C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\sss-zine-dispatcher/fd806d78e5c6a1b9\out' -C linker=rust-lld.exe -C 'incremental=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\incremental' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\adler2/b62586f09a8890ff\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\bitflags/048b5d99807d96fc\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\bytemuck/f3b9b11b089e883c\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\byteorder-lite/a8425d4f1b8f00e1\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\cfg-if/abc618c712b8b2dc\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\crc32fast/905cded14de21a2e\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\fastrand/79abf4ff7ec29b52\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\fdeflate/f95568cd88bafca5\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\flate2/fc278c5c3ce9e909\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\getrandom/d7e9c2a81e9a2164\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\image/72de5d5bdc2e8735\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\itoa/6fb3af85940b9daa\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\memchr/31370cfeeaa4cb3f\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\miniz_oxide/1ed4f5da82ecb5cf\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\miniz_oxide/dd8191ead33b94e0\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\moxcms/242f1203f05dd1a9\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\num-traits/bdcc93d387560117\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\once_cell/377833d4364088e3\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\png/ad198a83cca778be\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\pxfm/af4f4a58e7f17993\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\serde/3c02af39d177cde2\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\serde_core/b794d87f1f70fa20\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\serde_derive/c6b1cffa2ac2eb08\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\serde_json/8c072d3186260f0b\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\simd-adler32/3fb64364e31dc004\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\sss-zine-core/e0cea45e88bec43a\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\sss-zine-infra/a1f42eea908e1e7f\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\windows-link/cb5bee82b9c0876e\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\windows-sys/a4d736195ccff577\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\zmij/a2311611e1cf70db\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\zune-core/d3dc4471924f00b5\out' -L 'dependency=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\zune-jpeg/33fc9e4a3bc47369\out' --extern 'image=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\image/72de5d5bdc2e8735\out\libimage-72de5d5bdc2e8735.rlib' --extern 'sss_zine_core=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\sss-zine-core/e0cea45e88bec43a\out\libsss_zine_core-e0cea45e88bec43a.rlib' --extern 'sss_zine_dispatcher=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\sss-zine-dispatcher/4fe3514dc5fb21a7\out\libsss_zine_dispatcher-4fe3514dc5fb21a7.rlib' --extern 'sss_zine_infra=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\sss-zine-infra/a1f42eea908e1e7f\out\libsss_zine_infra-a1f42eea908e1e7f.rlib' --extern 'tempfile=C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\tempfile/466b91ab24635afc\out\libtempfile-466b91ab24635afc.rlib' --force-warn=unused_crate_dependencies`
+warning: `sss-zine-dispatcher` (lib test) generated 1 warning (1 duplicate)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.81s
+  Executable `C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\sss-zine-dispatcher/f7562311ecd47d0d\out\sss_zine_dispatcher-f7562311ecd47d0d.exe`
+  Executable `C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\sss-zine-dispatcher/fd806d78e5c6a1b9\out\it-fd806d78e5c6a1b9.exe`
+
+*** result: Success
+
+*** C:\\Users\\hidek\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe test --verbose --package=sss-zine-dispatcher@0.0.0
+       Fresh simd-adler32 v0.3.10
+       Fresh cfg-if v1.0.5
+       Fresh unicode-ident v1.0.27
+       Fresh adler2 v2.0.1
+       Fresh autocfg v1.5.1
+       Fresh fdeflate v0.3.7
+       Fresh bitflags v2.13.2
+       Fresh zune-core v0.5.4
+       Fresh pxfm v0.2.1
+       Fresh itoa v1.0.19
+       Fresh bytemuck v1.25.2
+       Fresh miniz_oxide v0.9.1
+       Fresh miniz_oxide v0.8.9
+       Fresh zune-jpeg v0.5.15
+       Fresh memchr v2.8.4
+       Fresh byteorder-lite v0.1.0
+       Fresh windows-link v0.2.1
+       Fresh fastrand v2.5.0
+       Fresh once_cell v1.21.4
+       Fresh proc-macro2 v1.0.107
+       Fresh crc32fast v1.5.6
+       Fresh serde_core v1.0.230
+       Fresh zmij v1.0.23
+       Fresh windows-sys v0.61.2
+       Fresh quote v1.0.47
+       Fresh num-traits v0.2.19
+       Fresh flate2 v1.1.11
+       Fresh serde_json v1.0.157
+       Fresh getrandom v0.4.4
+       Fresh syn v3.0.10
+       Fresh moxcms v0.8.2
+       Fresh png v0.18.1
+       Fresh tempfile v3.27.0
+       Fresh serde_derive v1.0.230
+       Fresh image v0.25.10
+       Fresh serde v1.0.230
+       Fresh sss-zine-core v0.0.0 (C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\crates\sss-zine-core)
+       Fresh sss-zine-infra v0.0.0 (C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\crates\sss-zine-infra)
+warning: unused variable: `store`
+  --> crates\sss-zine-dispatcher\src\lib.rs:76:37
+   |
+76 |     pub fn selected_text<'a>(&self, store: &'a mut Store) -> Option<SelectedTextDispatcher<'a>> {
+   |                                     ^^^^^ help: if this is intentional, prefix it with an underscore: `_store`
+   |
+   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: `sss-zine-dispatcher` (lib) generated 1 warning (run `cargo fix --lib -p sss-zine-dispatcher` to apply 1 suggestion)
+warning: `sss-zine-dispatcher` (lib test) generated 1 warning (1 duplicate)
+       Fresh sss-zine-dispatcher v0.0.0 (C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\crates\sss-zine-dispatcher)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.14s
+     Running `C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\sss-zine-dispatcher/f7562311ecd47d0d\out\sss_zine_dispatcher-f7562311ecd47d0d.exe`
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running `C:\Users\hidek\AppData\Local\Temp\cargo-mutants-ui-crate-pZsX8y.tmp\target\debug\build\sss-zine-dispatcher/fd806d78e5c6a1b9\out\it-fd806d78e5c6a1b9.exe`
+
+running 9 tests
+test event_for_the_selected_text_reaches_it ... FAILED
+test file_that_cannot_be_read_changes_nothing ... ok
+test event_reaches_the_model ... ok
+test no_way_opens_while_nothing_is_selected ... ok
+test effect_of_the_model_is_run_by_the_infra ... ok
+test file_that_is_not_an_image_changes_nothing ... ok
+test answer_of_the_infra_goes_back_to_the_model ... ok
+test no_way_to_a_text_opens_while_an_image_is_selected ... ok
+test event_for_the_selected_object_reaches_it ... ok
+
+failures:
+
+---- event_for_the_selected_text_reaches_it stdout ----
+
+thread 'event_for_the_selected_text_reaches_it' (43528) panicked at crates\sss-zine-dispatcher\tests\it\main.rs:140:10:
+called `Option::unwrap()` on a `None` value
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    event_for_the_selected_text_reaches_it
+
+test result: FAILED. 8 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p sss-zine-dispatcher --test it`
+
+*** result: Failure(101)
