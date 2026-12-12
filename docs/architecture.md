@@ -26,11 +26,20 @@ sss-zineは、描き手がzineのページを作るためのデスクトップ�
 | --- | --- | --- |
 | `crates/sss-zine-core` | コア。アプリの状態を持つ。イベントを受け取り、エフェクトを返す。純粋な関数で、ファイルにもFreyaにも触れない。 | `serde`、`serde_json`、`image` |
 | `crates/sss-zine-infra` | インフラ。ファイルを読み書きする。コアが返したエフェクトを実行する。Freyaに依存しない。 | `sss-zine-core` |
-| `crates/sss-zine` | UIとエントリーポイント。UIは、描き手の操作をイベントにして、コアに渡す。コアの状態を描く。エフェクトをインフラに渡す。 | `sss-zine-core`、`sss-zine-infra`、`freya` |
+| `crates/sss-zine-dispatcher` | ディスパッチャー。イベントをコアに渡し、コアが返したエフェクトをインフラに渡す。状態を持たない。Freyaに依存しない。 | `sss-zine-core`、`sss-zine-infra` |
+| `crates/sss-zine-ui` | UI。描き手の操作をイベントにして、ディスパッチャーに渡す。コアの状態を描く。 | `sss-zine-core`、`sss-zine-dispatcher`、`freya` |
+| `crates/sss-zine` | エントリーポイント。アプリを組み立てて、ウィンドウを開く。 | `sss-zine-core`、`sss-zine-infra`、`sss-zine-dispatcher`、`sss-zine-ui`、`freya` |
 | `tools/storymap-image` | `docs/storymap.md`から`docs/sss-zine.png`を作る。 | `storymap` |
 
-UI、インフラ、エントリーポイントを合わせて、シェルと呼ぶ。シェルは、コアの外の全部である（ADR 002）。
-依存の向きは、一方向である。`sss-zine`は、`sss-zine-infra`と`sss-zine-core`に依存する。`sss-zine-infra`は、`sss-zine-core`に依存する。`sss-zine-core`は、どちらにも依存しない（ADR 002）。
+UI、ディスパッチャー、インフラ、エントリーポイントを合わせて、シェルと呼ぶ。シェルは、コアの外の全部である（ADR 002）。
+依存の向きは、一方向である（ADR 002）。
+
+```
+sss-zine ──→ sss-zine-ui ──→ sss-zine-dispatcher ──→ sss-zine-infra ──→ sss-zine-core
+```
+
+図は、クレートの並びの順を表す。クレートは、自分より右にあるクレートにだけ依存する。上の表の「依存」が、実際の依存である。`sss-zine-ui`は、`sss-zine-infra`に依存しない。`sss-zine-core`は、ほかのどのクレートにも依存しない。
+状態は、コアだけが持つ。UIが描画のためだけに持つ値は、ViewModelと呼ぶ（ADR 002）。
 
 ### sss-zine-core
 
@@ -70,24 +79,43 @@ UI、インフラ、エントリーポイントを合わせて、シェルと呼
 `Effect::WriteSettings`では、設定のフォルダーがなければ作り、`settings.json`に中身を書く。書けなくても、何も起きない。答えのイベントはない。
 `Effect::ReadFile`では、ファイルを読み、`Event::FileRead`を返す。読めないときは、`bytes`が`None`になる。
 
+### sss-zine-dispatcher
+
+| 型 | 役割 |
+| --- | --- |
+| `Store` | `Model`を包む入れ物。`model`は、`Model`を読むために貸す。`Model`を書き換えられるのは、同じクレートの`Dispatcher`だけである。 |
+| `Dispatcher` | インフラを持つ。状態は持たない。`dispatch`は、`Store`を借り、`Event`を中の`Model::handle`に渡し、返ったエフェクトを`Infra::run`に渡す。`Infra::run`がイベントを返したら、それも`Model::handle`に渡す。エフェクトがなくなるまで、これを繰り返す。 |
+
+`Dispatcher::selected`は、オブジェクトが選択されているときだけ、`SelectedDispatcher`を返す。その`dispatch`が、`SelectedEvent`を`SelectedObject::handle`に渡す。
+`Dispatcher::selected_text`は、テキストが選択されているときだけ、`SelectedTextDispatcher`を返す。その`dispatch`が、`TextSelectedEvent`を`SelectedText::handle`に渡す。
+選択がないときは、`None`が返るので、イベントを渡せない（ADR 003）。
+
 ### sss-zine
 
-`root`は、`Model`と`Infra`を受け取り、Freyaの`State`に入れて持つ。自分では作らない。`Event`は、関数`send`を通して送る。`send`は、イベントを`Model::handle`に渡し、返ったエフェクトを`Infra::run`に渡す。`Infra::run`がイベントを返したら、それも`Model::handle`に渡す。エフェクトがなくなるまで、これを繰り返す。
+| ファイル | 役割 |
+| --- | --- |
+| `src/main.rs` | エントリーポイント。アプリを組み立てる。設定のフォルダーを決めて`Infra`を作り、設定のファイルの中身から`Model`を作り、`Model`を`Store`に入れ、`Infra`から`Dispatcher`を作る。`Store`と`Dispatcher`を`root`に渡して、ウィンドウを開く。ウィンドウに、アプリのアイコンを付ける。 |
+| `build.rs` | ビルドスクリプト。アイコンのファイル`images/icon.ico`を、exeファイルにリソースとして埋め込む。 |
+
+`images/icon.png`は、元の絵（1024px）である。アプリは使わない。
+
+### sss-zine-ui
+
+`root`は、`Store`と`Dispatcher`を受け取り、Freyaの`State`に入れる。自分では作らない。Freyaは、`State`の中身が変わると、画面を描き直す。
+UIは、`Store::model`で`Model`を読むだけである。すべてのイベントを、`Dispatcher`に渡す。UIは、`Model`を書き換えるための参照を手にできないので、コアの`handle`を呼べない。
 
 | ファイル | 役割 |
 | --- | --- |
 | `src/lib.rs` | 画面の根の`root`。台紙がなければ台紙サイズのダイアログ（コンポーネント`SheetSizeDialog`）を、あれば台紙の画面を描く。 |
-| `src/main.rs` | エントリーポイント。アプリを組み立てる。設定のフォルダーを決めて`Infra`を作り、設定のファイルの中身から`Model`を作り、`root`に渡して、ウィンドウを開く。ウィンドウに、アプリのアイコンを付ける。 |
-| `build.rs` | ビルドスクリプト。アイコンのファイル`images/icon.ico`を、exeファイルにリソースとして埋め込む。 |
 
-横と縦の入力欄の文字列は、`SheetSizeDialog`が自分の状態として持つ。
+横と縦の入力欄の文字列は、`SheetSizeDialog`がViewModelとして持つ。
 台紙の画面は、コンポーネント`SheetView`である。左に、上の帯（台紙のサイズと表示倍率）と、その下の台紙を描く。右に、オブジェクトパネルを描く。
-オブジェクトパネルは、幅が240pxで、ウィンドウの上端から下端までを使う。上端に、「テキストを追加」のボタンを置く。押されると、`Event::AddTextPressed`を`Model::handle`に渡す。その下に、台紙の上のオブジェクトを、上に重なっているものから順に並べる。画像の項目には、サムネイルとファイル名を出す。テキストの項目には、テキストの文字を出す。項目がクリックされると、`Event::ObjectClicked`を`Model::handle`に渡す。選択されているオブジェクトの項目は、背景の色を変える。
+オブジェクトパネルは、幅が240pxで、ウィンドウの上端から下端までを使う。上端に、「テキストを追加」のボタンを置く。押されると、`Event::AddTextPressed`を`Dispatcher`に渡す。その下に、台紙の上のオブジェクトを、上に重なっているものから順に並べる。画像の項目には、サムネイルとファイル名を出す。テキストの項目には、テキストの文字を出す。項目がクリックされると、`Event::ObjectClicked`を`Model::handle`に渡す。選択されているオブジェクトの項目は、背景の色を変える。
 `SheetView`は、帯の下の領域の大きさをFreyaから受け取り、`Event::ViewResized`で`Model`に伝える。大きさが前と同じときは、伝えない。
 表示倍率は、`Model`が持つ。`Model::scale`は、台紙の全体が、領域から周りの余白16pxずつを除いた所に収まる倍率を返す。領域の大きさが伝わるまでは、`None`を返す。
 `SheetView`は、倍率を自分では計算しない。`Model::scale`を読んで描く。画面の点を台紙の点に直すときは、`Model::sheet_point`を使う。
 画像のファイルは、落とされたときに、`sss-zine-infra`が読み込み、`sss-zine-core`がデコードする。`sss-zine-core`は、デコードした画素を、画像のオブジェクトと一緒に持つ。
-`SheetView`は、`sss-zine-core`が持つ画素から、Freyaの`ImageHandle`を、オブジェクト1つにつき一度だけ作る。作った`ImageHandle`は、`SheetView`が、オブジェクトのIDごとに持つ。画素はコピーしない。
+`SheetView`は、`sss-zine-core`が持つ画素から、Freyaの`ImageHandle`を、オブジェクト1つにつき一度だけ作る。作った`ImageHandle`は、`SheetView`が、ViewModelとして、オブジェクトのIDごとに持つ。画素はコピーしない。
 台紙の上の画像も、オブジェクトパネルのサムネイルも、同じ`ImageHandle`を、要素`image()`で描く。台紙の上の画像は、台紙と同じ倍率で描く。台紙からはみ出した部分は、描かない。
 Freyaは、要素をレイヤーの番号の順に描く。同じ番号の要素どうしを描く順は、決まっていない。
 そのため、台紙の上のオブジェクトは、1つにつき1つの要素で描き、その要素を台紙の要素の直接の子にする。下から`n`番目（0から数える）のオブジェクトの要素に、`.layer(n)`を指定する。これは台紙から見た相対の値で、実際の番号は、台紙の番号に`n + 1`を足した値になる。
@@ -104,14 +132,14 @@ Freyaは、要素をレイヤーの番号の順に描く。同じ番号の要素
 `SheetView`は、選択されているオブジェクトを`Model::selected_object`で読む。`Selection`の中身を自分では調べない。
 選択の枠は、台紙の要素の直接の子で、選択されているオブジェクトと同じ位置と大きさを持つ。オブジェクトが`N`個のとき、`.layer(N)`を指定する。
 Freyaのメニューやツールチップは、それを出す要素の番号に2047を足したレイヤーに描かれる。オブジェクトが約2000個を超えると、上のほうのオブジェクトが、それらより上に描かれる。
-ファイルがウィンドウの上にドラッグされている間、`SheetView`は、台紙に枠を付ける。この状態は、`SheetView`が自分で持つ。
+ファイルがウィンドウの上にドラッグされている間、`SheetView`は、台紙に枠を付ける。この値は、`SheetView`がViewModelとして持つ。
 
 ## 外部とのやり取り
 
 | 相手 | 場所 | 形式 |
 | --- | --- | --- |
 | 設定のファイル | `~/.sss-zine/settings.json` | JSON。`sheet_width`と`sheet_height`に、前回作った台紙のサイズをpxで持つ。 |
-| 画像のファイル | 描き手が落としたファイルの場所 | PNGとJPEG。`sss-zine-infra`が読み、`sss-zine-core`がデコードし、`sss-zine`がFreyaで描く。ファイルは写さず、パスで持つ。 |
+| 画像のファイル | 描き手が落としたファイルの場所 | PNGとJPEG。`sss-zine-infra`が読み、`sss-zine-core`がデコードし、`sss-zine-ui`がFreyaで描く。ファイルは写さず、パスで持つ。 |
 
 設定のファイルは、`sss-zine-infra`が読み書きする。中身は、`sss-zine-core`が作り、読み解く。
 フォルダーの場所は、`sss-zine`の`main.rs`が決めて、`Infra::new`に渡す。
@@ -123,7 +151,6 @@ Freyaのメニューやツールチップは、それを出す要素の番号に
 ウィンドウのアイコンは、`main.rs`が、同じリソースから読んで付ける。タイトルバー用の小さいアイコンと、タスクバー用の大きいアイコンの2つである。
 読む大きさは、小さいアイコンが16px、大きいアイコンが32pxに、主モニターの拡大率を掛けた値である。
 リソースを読めないときは、アイコンを付けずにウィンドウを開く。
-`images/icon.png`は、元の絵（1024px）である。アプリは使わない。
 
 ## 主な処理の流れ
 
@@ -131,15 +158,15 @@ Freyaのメニューやツールチップは、それを出す要素の番号に
 
 1. `main`が、設定のフォルダー（`~/.sss-zine`）を決めて、`Infra`を作る。
 2. `main`が、`Infra::read_settings`で設定のファイルの中身を読み、`Model::new`に渡す。`Model::new`は、中身から前回の台紙のサイズを読み解く。
-3. `main`が、`Model`と`Infra`を`root`に渡して、ウィンドウを開く。ウィンドウのアイコンは、exeファイルに埋め込んだリソースから読む。
+3. `main`が、`Model`を`Store`に入れ、`Infra`から`Dispatcher`を作る。`Store`と`Dispatcher`を`root`に渡して、ウィンドウを開く。ウィンドウのアイコンは、exeファイルに埋め込んだリソースから読む。
 4. `root`が、台紙サイズのダイアログを描く。横と縦の入力欄には、前回のサイズが入っている。
 
 ### 台紙を作る
 
 1. 描き手が、横と縦をpxで入力する。入力欄は、打たれるたびに`SheetSize::side_input`を呼ぶ。数字でない文字は入れず、全角の数字は半角に直す。プルダウンメニューで規定値を選ぶと、その値が横と縦の入力欄に入る。
 2. ダイアログは、入力のたびに`SheetSize::parse`を呼ぶ。台紙のサイズとして正しくない間は、理由を表示して、「作成」を無効にする。メニューには、入力欄の値と同じサイズの規定値を、選ばれたものとして表示する。規定値は、`SheetSizePreset::matching`で探す。
-3. 描き手が「作成」を押す。ダイアログは、`Event::SheetSizeChosen`を送る。
-4. `Model`は、台紙を作り、`Effect::WriteSettings`を返す。`Infra`が、その中身を設定のファイルに書く。
+3. 描き手が「作成」を押す。ダイアログは、`Event::SheetSizeChosen`を`Dispatcher`に渡す。
+4. `Model`は、台紙を作り、`Effect::WriteSettings`を返す。`Dispatcher`が、それを`Infra`に渡す。`Infra`が、その中身を設定のファイルに書く。
 5. `root`が、台紙の画面を描く。
 
 ### 画像を落とす
@@ -147,7 +174,7 @@ Freyaのメニューやツールチップは、それを出す要素の番号に
 1. 描き手が、ファイルをウィンドウの上にドラッグする。`SheetView`は、台紙に枠を付ける。
 2. 描き手が、ファイルを落とす。Freyaは、落とされたファイルのパスと、カーソルの位置を`SheetView`に渡す。カーソルの位置は、物理ピクセルである。
 3. `SheetView`は、カーソルの位置を画面の拡大率で割って論理ピクセルに直す。台紙の位置と大きさが、論理ピクセルで届くためである。それを`Model::sheet_point`で台紙の点に直し、`Event::FilesDropped`を送る。
-4. `Model`は、ファイルが1つのときだけ、`Effect::ReadFile`を返す。`Infra`が、ファイルを読み、中身を`Event::FileRead`で返す。
+4. `Model`は、ファイルが1つのときだけ、`Effect::ReadFile`を返す。`Dispatcher`が、それを`Infra`に渡す。`Infra`が、ファイルを読み、中身を`Event::FileRead`で返す。`Dispatcher`が、それを`Model`に渡す。
 5. `Model`は、中身がPNGかJPEGのときだけ、デコードして、画像を台紙に追加して選択する。画像の中心を、落とした点に合わせる。点が台紙の外のときは、台紙の中央に置く。
 6. `SheetView`が、台紙の上の画像を描く。
 
@@ -156,7 +183,7 @@ Freyaがファイルのドロップを渡すのは、落とした後に最初に
 
 ### テキストを足す
 
-1. 描き手が、オブジェクトパネルの「テキストを追加」を押す。パネルは、`Event::AddTextPressed`を`Model::handle`に渡す。
+1. 描き手が、オブジェクトパネルの「テキストを追加」を押す。パネルは、`Event::AddTextPressed`を`Dispatcher`に渡す。
 2. `Model`は、テキストのオブジェクトを、リストの末尾に足して選択する。選択の状態は、`TextSelected`になる。
 3. `SheetView`が、台紙の上のテキストと、パネルの項目と、選択の枠を描く。
 
@@ -164,7 +191,7 @@ Freyaがファイルのドロップを渡すのは、落とした後に最初に
 
 1. 選択がテキストに移ると、`SheetView`は、そのテキストの`paragraph`へフォーカスを要求する。フォーカスがほかの要素に移ったときも、要求し直す。
 2. 描き手が、キーを打つ。Freyaは、キーのイベントを、フォーカスのある`paragraph`に渡す。日本語入力で確定した文字も、キーのイベントとして届く。
-3. `paragraph`は、`Model::selected_text_mut`で`SelectedText`を取り出し、キーに合う`TextSelectedEvent`を渡す。文字のキーは`CharactersTyped`、Backspaceは`BackspacePressed`、Enterは`EnterPressed`である。CtrlかWindowsキーを押しながら打った文字と、ほかのキーは、渡さない。`SelectedText`を取り出せないときも、渡さない。Freyaは、1フレームの間の入力をまとめて配るので、パネルのクリックで選択がテキストから外れた直後のキーが、描き直す前の`paragraph`に届くことがあるためである。
+3. `paragraph`は、`Dispatcher::selected_text`で`SelectedTextDispatcher`を取り出し、キーに合う`TextSelectedEvent`を渡す。文字のキーは`CharactersTyped`、Backspaceは`BackspacePressed`、Enterは`EnterPressed`である。CtrlかWindowsキーを押しながら打った文字と、ほかのキーは、渡さない。`SelectedTextDispatcher`を取り出せないときも、渡さない。Freyaは、1フレームの間の入力をまとめて配るので、パネルのクリックで選択がテキストから外れた直後のキーが、描き直す前の`paragraph`に届くことがあるためである。
 4. 日本語入力が変換中の文字を変えると、Freyaは、変換中の文字のイベントを渡す。`paragraph`は、`CompositionChanged`を渡す。
 5. `SelectedText`は、選択されているテキストの文字か、`Model`の変換中の文字を変える。
 6. `SheetView`が、台紙の上のテキストと、パネルの項目を描き直す。
@@ -173,7 +200,7 @@ Freyaがファイルのドロップを渡すのは、落とした後に最初に
 
 1. 描き手が、台紙の上でマウスのボタンを押す。`SheetView`は、カーソルの位置を`Model::sheet_point`で台紙の点に直す。
 2. `SheetView`は、選択されているオブジェクトを`Model::selected_object`で読む。押した点がオブジェクトの中にあるか（`Object::contains`）を確かめる。中にあれば、押した点とオブジェクトの左上の差を覚える。
-3. カーソルが動くたびに、`SheetView`は、カーソルの点からその差を引く。`Model::selected_mut`で`SelectedObject`を取り出し、`SelectedEvent::Dragged`を渡す。
+3. カーソルが動くたびに、`SheetView`は、カーソルの点からその差を引く。`Dispatcher::selected`で`SelectedDispatcher`を取り出し、`SelectedEvent::Dragged`を渡す。
 4. `SelectedObject`は、選択されているオブジェクトの左上を、その点に動かす。画像でもテキストでも、同じである。点は、整数のピクセルに丸める。
 5. ボタンが離されると、`SheetView`は、覚えた差を捨てる。
 
@@ -186,7 +213,8 @@ Freyaがファイルのドロップを渡すのは、落とした後に最初に
 | --- | --- | --- |
 | `sss-zine-core` | `tests/it/` | モデルにイベントを渡して、状態と、返ったエフェクトを見る。ファイルは使わない。画像のファイルの中身は、テストの中で作る。 |
 | `sss-zine-infra` | `tests/it/` | エフェクトを実行して、一時フォルダーのファイルと、返ったイベントを見る。 |
-| `sss-zine` | `tests/it/` | `freya-testing`で、ウィンドウを開かずに画面を動かす。ラベルを探してクリックし、表示されたラベルを確かめる。 |
+| `sss-zine-dispatcher` | `tests/it/` | イベントを渡して、モデルの状態と、一時フォルダーのファイルを見る。 |
+| `sss-zine-ui` | `tests/it/` | `freya-testing`で、ウィンドウを開かずに画面を動かす。ラベルを探してクリックし、表示されたラベルを確かめる。 |
 
 カバレッジは`cargo cov`で、ミューテーションテストは`cargo mutants`で測る。
 使い方は、`BUILD.md`にある。
@@ -199,4 +227,5 @@ Freyaがファイルのドロップを渡すのは、落とした後に最初に
 - [ADR 004: One Layer per Object](adr/adr-004-one-layer-per-object.md)
 - [ADR 005: Single Ordered Object List](adr/adr-005-single-ordered-object-list.md)
 - [ADR 006: Core Decodes Images](adr/adr-006-core-decodes-images.md)
+- [ADR 007: Text Drawn Regardless of Height](adr/adr-007-text-drawn-regardless-of-height.md)
 - [ストーリーマップ](storymap.md)

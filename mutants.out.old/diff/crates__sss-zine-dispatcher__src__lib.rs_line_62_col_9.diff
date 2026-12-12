@@ -1,0 +1,15 @@
+--- crates/sss-zine-dispatcher/src/lib.rs
++++ replace Dispatcher::dispatch_selected_text with ()
+@@ -54,11 +54,11 @@
+ 
+     /// Hands an event to the selected text.
+     ///
+     /// # Panics
+     ///
+     /// Panics when the selected text is not on the sheet.
+     /// The model does not let this happen.
+     pub fn dispatch_selected_text(&self, mut text: SelectedText<'_>, event: TextSelectedEvent) {
+-        text.handle(event);
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ }

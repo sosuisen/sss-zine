@@ -1,0 +1,5 @@
+crates/sss-zine-dispatcher/src/lib.rs:55:9: replace Dispatcher::dispatch with ()
+crates/sss-zine-dispatcher/src/lib.rs:70:9: replace Dispatcher::selected -> Option<SelectedDispatcher<'a>> with None
+crates/sss-zine-dispatcher/src/lib.rs:77:9: replace Dispatcher::selected_text -> Option<SelectedTextDispatcher<'a>> with None
+crates/sss-zine-dispatcher/src/lib.rs:95:9: replace SelectedDispatcher<'_>::dispatch with ()
+crates/sss-zine-dispatcher/src/lib.rs:113:9: replace SelectedTextDispatcher<'_>::dispatch with ()
