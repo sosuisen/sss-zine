@@ -275,7 +275,11 @@ impl Component for SheetView {
             .background((90, 90, 90))
             .on_file_drop(on_file_drop)
             .on_global_pointer_move(on_pointer_move)
-            .on_global_pointer_up(move |_| grab.set_if_modified(None))
+            .on_global_pointer_up(move |event: Event<PointerEventData>| {
+                if event.is_primary() {
+                    grab.set_if_modified(None);
+                }
+            })
             .on_global_file_hover(move |_| is_file_over.set(true))
             .on_global_file_hover_cancelled(move |_| is_file_over.set(false))
             .child(
