@@ -72,16 +72,6 @@ pub enum Event {
     /// A text is added at the center of the sheet, on top of the other objects.
     /// The text is selected.
     AddTextPressed,
-    /// The screen laid out the characters of a text.
-    ///
-    /// The height of the text follows the height of the characters.
-    /// Nothing happens while the scale of the sheet is unknown or 0.
-    TextMeasured {
-        /// The text.
-        id: ObjectId,
-        /// The height of the characters on the screen, in logical pixels.
-        height: f32,
-    },
     /// The artist clicked an object in the object panel.
     ///
     /// The object is selected. A click on the selected object does nothing.
@@ -112,6 +102,7 @@ const SHEET_MARGIN: f32 = 16.;
 const NEW_TEXT: &str = "テキスト";
 const NEW_TEXT_FONT_SIZE: u32 = 32;
 const NEW_TEXT_WIDTH: u32 = 400;
+const NEW_TEXT_HEIGHT: u32 = 100;
 
 impl Model {
     /// Starts the model without a sheet.
@@ -176,15 +167,6 @@ impl Model {
         ))
     }
 
-    /// Turns a length on the screen into a length on the sheet, in whole pixels of the sheet.
-    ///
-    /// `view` is in logical pixels.
-    /// Returns [`None`] when the scale is unknown or 0: the sheet is not shown then.
-    pub fn sheet_length(&self, view: f32) -> Option<u32> {
-        let scale = self.scale().filter(|scale| *scale > 0.)?;
-        Some((view / scale).round() as u32)
-    }
-
     /// Returns the selected object, or [`None`] when no object is selected.
     pub fn selected_object(&self) -> Option<&Object> {
         match self.selection {
@@ -220,7 +202,6 @@ impl Model {
             Event::SheetSizeChosen(size) => self.create_sheet(size),
             Event::FilesDropped { paths, at } => self.drop_files(paths, at),
             Event::AddTextPressed => self.add_text(),
-            Event::TextMeasured { id, height } => self.text_measured(id, height),
             Event::ObjectClicked(id) => self.click_object(id),
             Event::ViewResized { width, height } => self.view_resized(width, height),
         }
@@ -285,29 +266,11 @@ impl Model {
             text: NEW_TEXT.to_owned(),
             font_size: NEW_TEXT_FONT_SIZE,
             width: NEW_TEXT_WIDTH,
-            height: 0,
+            height: NEW_TEXT_HEIGHT,
             x: (center.0 - NEW_TEXT_WIDTH as f32 / 2.).round() as i32,
-            y: (center.1 - NEW_TEXT_FONT_SIZE as f32 / 2.).round() as i32,
+            y: (center.1 - NEW_TEXT_HEIGHT as f32 / 2.).round() as i32,
         }));
         self.selection = Selection::TextSelected(id);
-    }
-
-    fn text_measured(&mut self, id: ObjectId, height: f32) {
-        let measured = self.sheet_length(height);
-        let text = self
-            .sheet
-            .as_mut()
-            .expect("contract: TextMeasured must not arrive before the sheet is made")
-            .objects
-            .iter_mut()
-            .find_map(|object| match object {
-                Object::Text(text) if text.id == id => Some(text),
-                _ => None,
-            })
-            .expect("contract: TextMeasured must name a text on the sheet");
-        if let Some(height) = measured {
-            text.height = height;
-        }
     }
 
     fn view_resized(&mut self, width: f32, height: f32) {

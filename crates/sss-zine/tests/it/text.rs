@@ -69,7 +69,7 @@ fn add_text_button_is_at_the_top_of_the_object_panel() {
     assert!(button.bottom() <= message.top);
 }
 
-// ボタンを押すと、テキストが、台紙の中央に、幅400pxで表示される。高さは、文字の1行の高さである。
+// ボタンを押すと、テキストの文字が、台紙の中央の枠の左上から、幅400pxで表示される。文字の高さは、1行の高さである。
 #[test]
 fn pressing_the_add_text_button_shows_a_text_at_the_center_of_the_sheet() {
     let dir = TempDir::new().unwrap();
@@ -82,7 +82,7 @@ fn pressing_the_add_text_button_shows_a_text_at_the_center_of_the_sheet() {
     let texts = text_areas(&runner);
     assert_eq!(texts.len(), 1);
     assert_near(texts[0].left, sheet.left + 100.);
-    assert_near(texts[0].top, sheet.top + 184.);
+    assert_near(texts[0].top, sheet.top + 150.);
     assert_near(texts[0].width, 400.);
     assert!(
         (32. ..64.).contains(&texts[0].height),
@@ -107,7 +107,7 @@ fn text_on_a_shrunk_sheet_is_shrunk_at_the_same_scale() {
     assert!(scale < 0.5);
     let text = text_areas(&runner)[0];
     assert_near(text.left, sheet.left + 1000. * scale);
-    assert_near(text.top, sheet.top + 784. * scale);
+    assert_near(text.top, sheet.top + 750. * scale);
     assert_near(text.width, 400. * scale);
     let height = text.height;
     assert!(
@@ -138,7 +138,7 @@ fn added_text_is_listed_at_the_top_of_the_panel_as_selected() {
     assert!(label_area(&runner, |text| text == EMPTY).is_none());
 }
 
-// 足したテキストに、選択の枠が付く。枠の高さは、文字の高さである。
+// 足したテキストに、選択の枠が付く。枠は、幅400px、高さ100pxで、文字の高さには合わせない。
 #[test]
 fn selection_frame_surrounds_the_added_text() {
     let dir = TempDir::new().unwrap();
@@ -151,9 +151,9 @@ fn selection_frame_surrounds_the_added_text() {
     assert_eq!(frames.len(), 1);
     assert_near(frames[0].left, text.left);
     assert_near(frames[0].top, text.top);
-    assert_near(frames[0].width, text.width);
-    assert_near(frames[0].height, text.height);
-    assert!(frames[0].height >= 32.);
+    assert_near(frames[0].width, 400.);
+    assert_near(frames[0].height, 100.);
+    assert!(text.height < 100.);
 }
 
 // パネルで画像の項目をクリックし、次にテキストの項目をクリックすると、選択はテキストに戻る。
@@ -201,6 +201,28 @@ fn image_dropped_over_a_text_hides_the_characters() {
             assert_eq!(picture.get_pixel(x, y).0, RED, "at ({x}, {y})");
         }
     }
+}
+
+// 枠の中の、文字のない所をつかんでドラッグしても、テキストは動く。
+#[test]
+fn text_dragged_by_the_empty_part_of_its_frame_moves() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_text(&mut runner);
+    let before = text_areas(&runner)[0];
+    assert!(before.height < 80.);
+    let from = (before.left + 380., before.top + 90.);
+    let to = (f64::from(from.0 + 25.), f64::from(from.1 + 15.));
+
+    runner.press_cursor((f64::from(from.0), f64::from(from.1)));
+    runner.move_cursor(to);
+    runner.sync_and_update();
+    runner.release_cursor(to);
+    runner.sync_and_update();
+
+    let after = text_areas(&runner)[0];
+    assert_near(after.left, before.left + 25.);
+    assert_near(after.top, before.top + 15.);
 }
 
 // 選択されているテキストの文字の上をつかんでドラッグすると、テキストは、カーソルが動いた分だけ動く。
