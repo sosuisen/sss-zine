@@ -2,7 +2,7 @@
 
 use std::{fs, path::PathBuf};
 
-use sss_zine_core::{Effect, Event};
+use sss_zine_core::{Event, FileEffect};
 use sss_zine_infra::Infra;
 use tempfile::TempDir;
 
@@ -20,7 +20,7 @@ fn written_settings_are_read_back() {
     let dir = TempDir::new().unwrap();
     let infra = Infra::new(dir.path());
 
-    let answer = infra.run(Effect::WriteSettings("sample".to_owned()));
+    let answer = infra.run(FileEffect::WriteSettings("sample".to_owned()));
 
     assert_eq!(answer, None);
     assert_eq!(
@@ -36,7 +36,7 @@ fn settings_folder_is_made_when_it_does_not_exist() {
     let dir = TempDir::new().unwrap();
     let infra = Infra::new(dir.path().join("deep").join(".sss-zine"));
 
-    infra.run(Effect::WriteSettings("sample".to_owned()));
+    infra.run(FileEffect::WriteSettings("sample".to_owned()));
 
     assert_eq!(infra.read_settings().as_deref(), Some("sample"));
 }
@@ -49,7 +49,7 @@ fn settings_that_cannot_be_written_are_given_up() {
     fs::write(&blocked, "").unwrap();
     let infra = Infra::new(&blocked);
 
-    let answer = infra.run(Effect::WriteSettings("sample".to_owned()));
+    let answer = infra.run(FileEffect::WriteSettings("sample".to_owned()));
 
     assert_eq!(answer, None);
     assert_eq!(infra.read_settings(), None);
@@ -62,7 +62,7 @@ fn file_is_read_and_answered_with_its_content() {
     let path = dir.path().join("sample.dat");
     fs::write(&path, [1, 2, 3]).unwrap();
 
-    let answer = Infra::new(dir.path()).run(Effect::ReadFile {
+    let answer = Infra::new(dir.path()).run(FileEffect::ReadFile {
         path: path.clone(),
         at: Some((10., 20.)),
     });
@@ -83,7 +83,7 @@ fn file_that_cannot_be_read_is_answered_without_content() {
     let dir = TempDir::new().unwrap();
     let path: PathBuf = dir.path().join("missing.dat");
 
-    let answer = Infra::new(dir.path()).run(Effect::ReadFile {
+    let answer = Infra::new(dir.path()).run(FileEffect::ReadFile {
         path: path.clone(),
         at: None,
     });

@@ -1,7 +1,7 @@
 use std::{cmp::Ordering, path::PathBuf};
 
 use crate::{
-    Effect, ImageObject, Object, ObjectId, SheetSize, TextObject,
+    Effect, FileEffect, ImageObject, Object, ObjectId, SheetSize, TextObject,
     image_object::{DecodedImage, decode},
     settings,
 };
@@ -82,7 +82,7 @@ pub enum Event {
     SheetSizeChosen(SheetSize),
     /// The artist dropped files on the window.
     ///
-    /// The model asks for the content of one file with [`Effect::ReadFile`].
+    /// The model asks for the content of one file with [`FileEffect::ReadFile`].
     /// Several files do nothing.
     FilesDropped {
         /// The dropped files.
@@ -90,7 +90,7 @@ pub enum Event {
         /// The drop point in pixels of the sheet. [`None`] when the sheet is not shown.
         at: Option<(f32, f32)>,
     },
-    /// The file that [`Effect::ReadFile`] named was read.
+    /// The file that [`FileEffect::ReadFile`] named was read.
     ///
     /// A PNG or JPEG file is added to the sheet as an image, and the image is selected.
     /// A file that is not PNG or JPEG, and a file that could not be read, do nothing.
@@ -290,7 +290,9 @@ impl Model {
             size,
             objects: Vec::new(),
         });
-        vec![Effect::WriteSettings(settings::settings_of(size))]
+        vec![Effect::File(FileEffect::WriteSettings(
+            settings::settings_of(size),
+        ))]
     }
 
     fn drop_files(&mut self, paths: Vec<PathBuf>, at: Option<(f32, f32)>) -> Vec<Effect> {
@@ -299,7 +301,7 @@ impl Model {
             "contract: FilesDropped must not arrive before the sheet is made"
         );
         match <[PathBuf; 1]>::try_from(paths) {
-            Ok([path]) => vec![Effect::ReadFile { path, at }],
+            Ok([path]) => vec![Effect::File(FileEffect::ReadFile { path, at })],
             Err(_) => Vec::new(),
         }
     }
