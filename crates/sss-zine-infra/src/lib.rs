@@ -48,8 +48,9 @@ impl Infra {
                 let succeeded = replace_file(&path, &bytes).is_ok();
                 Some(Event::SaveFileWritten { path, succeeded })
             }
-            FileEffect::ReadSaveFile { path, .. } => {
-                Some(Event::SaveFileRead { path, bytes: None })
+            FileEffect::ReadSaveFile { path, max_size } => {
+                let bytes = read_within(&path, max_size);
+                Some(Event::SaveFileRead { path, bytes })
             }
         }
     }
@@ -62,6 +63,14 @@ impl Infra {
         fs::create_dir_all(&self.settings_dir)?;
         fs::write(self.settings_file(), content)
     }
+}
+
+fn read_within(path: &Path, max_size: u64) -> Option<Vec<u8>> {
+    let size = fs::metadata(path).ok()?.len();
+    if size > max_size {
+        return None;
+    }
+    fs::read(path).ok()
 }
 
 fn replace_file(path: &Path, bytes: &[u8]) -> io::Result<()> {
