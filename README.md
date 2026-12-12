@@ -1,0 +1,57 @@
+# sss-zine
+
+[日本語](README.ja.md)
+
+sss-zine is a simple layout app for people who draw.
+You use it to make the pages of a zine.
+
+You put images and text on a base sheet to make one composition.
+Then you export the composition as one PNG image.
+A zine is a folder of these PNG images.
+
+## Why
+
+Illustrator is too much for this small job.
+PowerPoint can do it, but it has too many features.
+It also feels like making slides for work.
+sss-zine does only one thing: it makes one composition at a time.
+
+## Status
+
+This project is in an early stage.
+There is no working app yet.
+
+## Planned features
+
+- Make a base sheet and set its size.
+- Drag and drop PNG and JPEG files onto the base sheet.
+- Add text to the base sheet.
+- See and change the order of objects in the object panel.
+- Move objects by dragging.
+- Save a composition in the sss-zine format.
+- Export a composition as a PNG image.
+
+Later, you will be able to set the background color.
+You will also be able to resize objects and change the font, font size, and text color.
+
+## What sss-zine does not do
+
+- It does not do imposition. Use another tool for that.
+- It does not export PDF files.
+- It does not manage many pages or their order. One composition is one file.
+- It does not edit images. You cannot draw on or crop them.
+
+## Platforms
+
+sss-zine will run on Windows, macOS, and Linux.
+It will be released on GitHub Releases.
+
+## Documents
+
+The design documents are in Japanese.
+
+- [Story map](docs/storymap.md)
+
+## Story map
+
+![Story map of sss-zine](docs/sss-zine.png)
