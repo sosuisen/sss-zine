@@ -32,7 +32,7 @@ debug = false
 #
 # `missing_docs` also asks for the `//!` comment at the top of `main.rs` and of each test crate.
 #
-# No lint can reject a doc comment on a private item. See the README for that rule.
+# No lint can reject a doc comment on a private item. See BUILD.md for that rule.
 [workspace.lints.rust]
 missing_docs = "warn"
 
