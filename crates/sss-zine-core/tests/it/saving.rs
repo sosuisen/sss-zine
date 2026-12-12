@@ -6,8 +6,8 @@ use std::{
 use image::{ColorType, ImageFormat, Rgb, RgbImage, RgbaImage};
 use serde_json::{Value, json};
 use sss_zine_core::{
-    Effect, Event, FileEffect, Model, Object, ObjectId, ScreenEffect, SelectedEvent, Sheet,
-    TextSelectedEvent, read_zine,
+    Effect, Event, FileEffect, MAX_SAVE_FILE_SIZE, Model, Object, ObjectId, ScreenEffect,
+    SelectedEvent, Sheet, TextSelectedEvent, read_zine,
 };
 use zip::{CompressionMethod, ZipArchive};
 
@@ -280,7 +280,7 @@ fn saved_sheet_is_read_back_as_it_was() {
     drop_at(&mut model, &png("second.png", 64, 48), 10., 790.);
     let bytes = saved(&mut model);
 
-    let read = read_zine(&bytes).unwrap();
+    let read = read_zine(&bytes, MAX_SAVE_FILE_SIZE).unwrap();
 
     let sheet = model.sheet().unwrap();
     assert_eq!(read.size(), sheet.size());
@@ -299,7 +299,7 @@ fn empty_text_is_read_back_as_an_empty_text() {
     model.handle(Event::AddTextPressed);
     let bytes = saved(&mut model);
 
-    let read = read_zine(&bytes).unwrap();
+    let read = read_zine(&bytes, MAX_SAVE_FILE_SIZE).unwrap();
 
     assert_eq!(saved_values(&read), saved_values(model.sheet().unwrap()));
     assert_eq!(read.objects().len(), 1);
@@ -315,7 +315,7 @@ fn image_from_a_jpeg_is_saved_as_png_and_read_back_with_the_same_pixels() {
     drop_at(&mut model, &jpeg, 500., 400.);
     let bytes = saved(&mut model);
 
-    let read = read_zine(&bytes).unwrap();
+    let read = read_zine(&bytes, MAX_SAVE_FILE_SIZE).unwrap();
 
     let png = entry(&bytes, "images/1.png");
     assert_eq!(image::guess_format(&png).unwrap(), ImageFormat::Png);
@@ -345,7 +345,7 @@ fn choosing_the_save_path_changes_nothing_in_every_selection_state() {
         assert_eq!(model.sheet().cloned(), sheet, "{selection:?}");
         assert_eq!(model.selection(), selection);
         assert!(!model.has_save_failed());
-        let read = read_zine(&bytes).unwrap();
+        let read = read_zine(&bytes, MAX_SAVE_FILE_SIZE).unwrap();
         assert_eq!(saved_values(&read), saved_values(sheet.as_ref().unwrap()));
     }
 }

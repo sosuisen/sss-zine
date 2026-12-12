@@ -6,7 +6,7 @@ use std::{
 };
 
 use freya_testing::prelude::*;
-use sss_zine_core::read_zine;
+use sss_zine_core::{MAX_SAVE_FILE_SIZE, read_zine};
 use sss_zine_ui::SaveDialog;
 use tempfile::TempDir;
 
@@ -123,7 +123,7 @@ fn chosen_place_gets_the_save_file() {
 
     press_save(&mut runner);
 
-    let sheet = read_zine(&fs::read(&path).unwrap()).unwrap();
+    let sheet = read_zine(&fs::read(&path).unwrap(), MAX_SAVE_FILE_SIZE).unwrap();
     assert_eq!((sheet.size().width(), sheet.size().height()), (600, 400));
     let image = sheet.objects()[0].as_image().unwrap();
     assert_eq!((image.width(), image.height()), (200, 100));

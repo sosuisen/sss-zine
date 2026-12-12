@@ -39,7 +39,7 @@ fn file_with_image(image: Vec<u8>) -> Vec<u8> {
 
 fn assert_invalid(file: &[u8], case: &str) {
     assert_eq!(
-        read_zine(file).unwrap_err(),
+        read_zine(file, MAX_SAVE_FILE_SIZE).unwrap_err(),
         ReadZineError::Invalid,
         "{case}"
     );
@@ -82,7 +82,7 @@ fn without(pointer: &str, key: &str) -> Value {
 // 手で作った保存のファイルも、形式のとおりなら読み解ける。この下のテストは、このファイルを少しずつ変えて確かめる。
 #[test]
 fn file_made_by_hand_in_the_format_is_read() {
-    let sheet = read_zine(&file_of(&manifest())).unwrap();
+    let sheet = read_zine(&file_of(&manifest()), MAX_SAVE_FILE_SIZE).unwrap();
 
     assert_eq!((sheet.size().width(), sheet.size().height()), (1200, 1600));
     let image = sheet.objects()[0].as_image().unwrap();
@@ -104,7 +104,7 @@ fn file_of_a_newer_version_is_told_apart() {
 
     for manifest in [newer, newer_and_strange] {
         assert_eq!(
-            read_zine(&file_of(&manifest)).unwrap_err(),
+            read_zine(&file_of(&manifest), MAX_SAVE_FILE_SIZE).unwrap_err(),
             ReadZineError::NewerVersion,
             "{manifest}"
         );
@@ -131,7 +131,7 @@ fn file_of_a_huge_version_is_told_apart_as_newer() {
         ]);
 
         assert_eq!(
-            read_zine(&file).unwrap_err(),
+            read_zine(&file, MAX_SAVE_FILE_SIZE).unwrap_err(),
             ReadZineError::NewerVersion,
             "{version}"
         );
@@ -157,7 +157,7 @@ fn file_without_a_version_from_1_is_refused() {
 
     for manifest in [no_version].into_iter().chain(others) {
         assert_eq!(
-            read_zine(&file_of(&manifest)).unwrap_err(),
+            read_zine(&file_of(&manifest), MAX_SAVE_FILE_SIZE).unwrap_err(),
             ReadZineError::Invalid,
             "{manifest}"
         );
@@ -304,7 +304,7 @@ fn unknown_items_and_unused_entries_are_ignored() {
         ("images/9.png", rgba_png(1, 1)),
     ]);
 
-    let sheet = read_zine(&file).unwrap();
+    let sheet = read_zine(&file, MAX_SAVE_FILE_SIZE).unwrap();
 
     assert_eq!(sheet.objects().len(), 2);
 }
@@ -321,7 +321,7 @@ fn images_are_read_from_the_entries_that_the_manifest_names() {
         ("pictures/sample.png", rgba_png(4, 3)),
     ]);
 
-    let sheet = read_zine(&file).unwrap();
+    let sheet = read_zine(&file, MAX_SAVE_FILE_SIZE).unwrap();
 
     assert_eq!(sheet.objects().len(), 3);
     assert!(sheet.objects()[0].as_image().is_some());
@@ -334,7 +334,7 @@ fn file_without_objects_is_read_as_an_empty_sheet() {
     let manifest = changed("/objects", json!([]));
     let file = zip_of(&[("manifest.json", manifest.to_string().into_bytes())]);
 
-    let sheet = read_zine(&file).unwrap();
+    let sheet = read_zine(&file, MAX_SAVE_FILE_SIZE).unwrap();
 
     assert!(sheet.objects().is_empty());
 }
@@ -350,7 +350,7 @@ fn folders_in_the_name_of_an_image_are_dropped() {
     ] {
         let manifest = changed("/objects/0/name", json!(name));
 
-        let sheet = read_zine(&file_of(&manifest)).unwrap();
+        let sheet = read_zine(&file_of(&manifest), MAX_SAVE_FILE_SIZE).unwrap();
 
         let image = sheet.objects()[0].as_image().unwrap();
         assert_eq!(image.path(), PathBuf::from(file_name), "{name}");
@@ -440,9 +440,9 @@ fn limit_counts_the_unpacked_size_and_not_the_size_of_the_file() {
     assert!(read_zine(&file, unpacked).is_ok());
 }
 
-// zipの見出しが、展開した後の大きさを実際より小さく書いていても、実際に展開した大きさで数える。見出しを書き換える前のファイルは、同じ上限で読み解ける。
+// zipの見出しが、展開した後の大きさを実際より小さく書いているファイルは、読み解けない。見出しの大きさを超えて展開しないからである。見出しを書き換える前のファイルは、同じ上限で読み解ける。
 #[test]
-fn size_that_the_zip_header_declares_is_not_trusted() {
+fn file_that_unpacks_to_more_than_its_zip_header_declares_is_refused() {
     let manifest = long_text_manifest().to_string().into_bytes();
     let unpacked = manifest.len() as u64;
     let honest = zip_of(&[("manifest.json", manifest)]);
@@ -451,7 +451,7 @@ fn size_that_the_zip_header_declares_is_not_trusted() {
     let lying = with_declared_size(honest, 1);
 
     assert_eq!(
-        read_zine(&lying, unpacked - 1).unwrap_err(),
-        ReadZineError::TooLarge
+        read_zine(&lying, unpacked).unwrap_err(),
+        ReadZineError::Invalid
     );
 }

@@ -22,4 +22,4 @@ pub use object::Object;
 pub use sheet::{DropSide, Sheet};
 pub use sheet_size::{SHEET_SIZE_PRESETS, SheetSize, SheetSizeError, SheetSizePreset};
 pub use text_object::TextObject;
-pub use zine_file::{ReadZineError, ZINE_EXTENSION, read_zine};
+pub use zine_file::{MAX_SAVE_FILE_SIZE, ReadZineError, ZINE_EXTENSION, read_zine};

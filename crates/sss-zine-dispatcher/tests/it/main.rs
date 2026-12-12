@@ -6,7 +6,8 @@ use std::{
 };
 
 use sss_zine_core::{
-    Event, ScreenEffect, SelectedEvent, Selection, SheetSize, TextSelectedEvent, read_zine,
+    Event, MAX_SAVE_FILE_SIZE, ScreenEffect, SelectedEvent, Selection, SheetSize,
+    TextSelectedEvent, read_zine,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_infra::Infra;
@@ -224,7 +225,7 @@ fn chosen_save_path_gets_the_save_file() {
     let effects = dispatcher.dispatch(&mut store, Event::SavePathChosen(path.clone()));
 
     assert_eq!(effects, []);
-    let read = read_zine(&fs::read(&path).unwrap()).unwrap();
+    let read = read_zine(&fs::read(&path).unwrap(), MAX_SAVE_FILE_SIZE).unwrap();
     let sheet = store.model().sheet().unwrap();
     assert_eq!(read.size(), sheet.size());
     assert_eq!(read.objects().len(), 1);
