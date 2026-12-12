@@ -1,0 +1,158 @@
+use std::{cell::RefCell, collections::HashMap, rc::Rc, sync::Arc};
+
+use freya::{elements::image::ImageHandle, engine::prelude::AlphaType, prelude::*};
+use sss_zine_core::{ImageObject, Object, ObjectId, TextObject, TextSelectedEvent};
+use sss_zine_dispatcher::{Dispatcher, Store};
+
+pub(crate) fn text_view(
+    object: &TextObject,
+    scale: f32,
+    layer: i16,
+    focus: AccessibilityId,
+) -> Paragraph {
+    paragraph()
+        .key(object.id())
+        .layer(layer)
+        .a11y_id(focus)
+        .a11y_focusable(false)
+        .a11y_alt("テキストのオブジェクト")
+        .position(
+            Position::new_absolute()
+                .left(object.x() as f32 * scale)
+                .top(object.y() as f32 * scale),
+        )
+        .width(Size::px(object.width() as f32 * scale))
+        .color((0, 0, 0))
+        .font_size(object.font_size() as f32 * scale)
+        .span(object.text().to_owned())
+}
+
+pub(crate) fn selected_text_view(
+    object: &TextObject,
+    composition: String,
+    scale: f32,
+    layer: i16,
+    focus: AccessibilityId,
+    mut store: State<Store>,
+    dispatcher: State<Dispatcher>,
+) -> Element {
+    let caret = object.text().encode_utf16().count() + composition.encode_utf16().count();
+    let mut send = move |event: TextSelectedEvent| {
+        if let Some(mut text) = dispatcher.peek().selected_text(&mut store.write()) {
+            text.dispatch(event);
+        }
+    };
+    text_view(object, scale, layer, focus)
+        .span(Span::new(composition).text_decoration(TextDecoration::Underline))
+        .cursor_index(caret)
+        .cursor_color((0, 0, 0))
+        .a11y_focusable(true)
+        .a11y_role(AccessibilityRole::MultilineTextInput)
+        .on_key_down(move |event: Event<KeyboardEventData>| {
+            let has_shortcut_key = event
+                .modifiers
+                .intersects(Modifiers::CONTROL | Modifiers::META);
+            match &event.key {
+                Key::Character(characters) if !has_shortcut_key => {
+                    send(TextSelectedEvent::CharactersTyped(characters.clone()));
+                }
+                Key::Named(NamedKey::Backspace) => send(TextSelectedEvent::BackspacePressed),
+                Key::Named(NamedKey::Enter) => send(TextSelectedEvent::EnterPressed),
+                _ => {}
+            }
+        })
+        .on_ime_preedit(move |event: Event<ImePreeditEventData>| {
+            send(TextSelectedEvent::CompositionChanged(event.text.clone()));
+        })
+        .into_element()
+}
+
+pub(crate) fn object_layer(index: usize) -> i16 {
+    i16::try_from(index).unwrap_or(i16::MAX)
+}
+
+pub(crate) const SELECTION_COLOR: (u8, u8, u8) = (0, 120, 255);
+
+pub(crate) fn selection_frame(object: &Object, scale: f32, layer: i16) -> Element {
+    rect()
+        .a11y_alt("選択の枠")
+        .layer(layer)
+        .position(
+            Position::new_absolute()
+                .left(object.x() as f32 * scale)
+                .top(object.y() as f32 * scale),
+        )
+        .width(Size::px(object.width() as f32 * scale))
+        .height(Size::px(object.height() as f32 * scale))
+        .border(
+            Border::new()
+                .fill(SELECTION_COLOR)
+                .width(2.)
+                .alignment(BorderAlignment::Outer),
+        )
+        .into_element()
+}
+
+pub(crate) fn image_view(
+    object: &ImageObject,
+    handle: ImageHandle,
+    scale: f32,
+    layer: i16,
+) -> Element {
+    image(handle)
+        .key(object.id())
+        .layer(layer)
+        .a11y_alt("画像")
+        .position(
+            Position::new_absolute()
+                .left(object.x() as f32 * scale)
+                .top(object.y() as f32 * scale),
+        )
+        .width(Size::px(object.width() as f32 * scale))
+        .height(Size::px(object.height() as f32 * scale))
+        .into_element()
+}
+
+#[derive(Clone, Default)]
+pub(crate) struct TextFocuses(Rc<RefCell<HashMap<ObjectId, AccessibilityId>>>);
+
+impl TextFocuses {
+    pub(crate) fn of(&self, text: ObjectId) -> AccessibilityId {
+        *self
+            .0
+            .borrow_mut()
+            .entry(text)
+            .or_insert_with(AccessibilityId::new_unique)
+    }
+}
+
+#[derive(Clone, Default)]
+pub(crate) struct ImageHandles(Rc<RefCell<HashMap<ObjectId, ImageHandle>>>);
+
+impl ImageHandles {
+    pub(crate) fn of(&self, image: &ImageObject) -> ImageHandle {
+        self.0
+            .borrow_mut()
+            .entry(image.id())
+            .or_insert_with(|| image_handle(image))
+            .clone()
+    }
+}
+
+struct Pixels(Arc<Vec<u8>>);
+
+impl AsRef<[u8]> for Pixels {
+    fn as_ref(&self) -> &[u8] {
+        &self.0
+    }
+}
+
+fn image_handle(image: &ImageObject) -> ImageHandle {
+    ImageHandle::from_rgba(
+        image.width(),
+        image.height(),
+        Bytes::from_owner(Pixels(image.pixels().clone())),
+        AlphaType::Unpremul,
+    )
+    .expect("contract: the pixels of an image fill its width and height")
+}
