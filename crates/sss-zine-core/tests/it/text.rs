@@ -16,6 +16,10 @@ fn texts_of(model: &Model) -> Vec<TextObject> {
         .collect()
 }
 
+fn resize_view(model: &mut Model, width: f32, height: f32) {
+    model.handle(Event::ViewResized { width, height });
+}
+
 fn add_text(model: &mut Model) -> ObjectId {
     model.handle(Event::AddTextPressed);
     model.sheet().unwrap().objects().last().unwrap().id()
@@ -35,22 +39,147 @@ fn pressing_the_add_text_button_adds_a_text_object_to_the_sheet() {
     assert!(objects[0].as_image().is_none());
 }
 
-// 足されたテキストは、幅400px、高さ100pxの枠で、台紙の中央に置かれる。
+// 足されたテキストは、幅が400pxで、台紙の中央に置かれる。1行目の中心が、台紙の中心に来る。
 #[test]
-fn added_text_is_a_frame_of_400_by_100_at_the_center_of_the_sheet() {
+fn added_text_is_400_wide_at_the_center_of_the_sheet() {
     let dir = TempDir::new().unwrap();
     let mut model = model_with_sheet(dir.path());
 
     model.handle(Event::AddTextPressed);
 
     let text = &texts_of(&model)[0];
-    assert_eq!((text.width(), text.height()), (400, 100));
-    assert_eq!((text.x(), text.y()), (300, 350));
+    assert_eq!(text.width(), 400);
+    assert_eq!((text.x(), text.y()), (300, 384));
 }
 
-// 台紙が枠より小さいとき、足されたテキストの枠は、台紙からはみ出して中央に置かれる。
+// テキストの高さは、画面が文字を組んだ高さを伝えるまで、0pxである。
 #[test]
-fn added_text_is_centered_on_a_sheet_smaller_than_the_frame() {
+fn height_of_a_text_is_zero_until_the_screen_tells_it() {
+    let dir = TempDir::new().unwrap();
+    let mut model = model_with_sheet(dir.path());
+
+    model.handle(Event::AddTextPressed);
+
+    assert_eq!(texts_of(&model)[0].height(), 0);
+}
+
+// 画面が、文字を組んだ高さを伝えると、テキストの高さになる。高さは、整数のピクセルに丸める。
+#[test]
+fn height_of_a_text_is_the_height_that_the_screen_measured() {
+    let dir = TempDir::new().unwrap();
+    let mut model = model_with_sheet(dir.path());
+    resize_view(&mut model, 1032., 832.);
+    let text = add_text(&mut model);
+
+    model.handle(Event::TextMeasured {
+        id: text,
+        height: 40.4,
+    });
+
+    assert_eq!(texts_of(&model)[0].height(), 40);
+}
+
+// 縮めて表示された台紙では、画面が伝えた高さを表示倍率で割った値が、テキストの高さになる。
+#[test]
+fn measured_height_is_divided_by_the_scale_of_the_sheet() {
+    let dir = TempDir::new().unwrap();
+    let mut model = model_with_sheet(dir.path());
+    resize_view(&mut model, 532., 832.);
+    assert_eq!(model.scale(), Some(0.5));
+    let text = add_text(&mut model);
+
+    model.handle(Event::TextMeasured {
+        id: text,
+        height: 21.,
+    });
+
+    assert_eq!(texts_of(&model)[0].height(), 42);
+}
+
+// 画面の長さは、表示倍率で割って、台紙の長さに直される。表示倍率が決まっていないときと、0のときは、直せない。
+#[test]
+fn length_on_the_screen_is_turned_into_a_length_on_the_sheet() {
+    let dir = TempDir::new().unwrap();
+    let mut model = model_with_sheet(dir.path());
+    assert_eq!(model.sheet_length(21.), None);
+
+    resize_view(&mut model, 532., 832.);
+    assert_eq!(model.sheet_length(21.), Some(42));
+    assert_eq!(model.sheet_length(20.7), Some(41));
+
+    resize_view(&mut model, 32., 832.);
+    assert_eq!(model.sheet_length(21.), None);
+}
+
+// 表示倍率が決まっていないときに、文字を組んだ高さが届いても、テキストの高さは変わらない。
+#[test]
+fn measured_height_changes_nothing_while_the_scale_is_unknown() {
+    let dir = TempDir::new().unwrap();
+    let mut model = model_with_sheet(dir.path());
+    let text = add_text(&mut model);
+
+    model.handle(Event::TextMeasured {
+        id: text,
+        height: 40.,
+    });
+
+    assert_eq!(texts_of(&model)[0].height(), 0);
+}
+
+// 文字を組んだ高さが伝わっても、選択も、ほかのオブジェクトも変わらない。
+#[test]
+fn measured_height_changes_only_the_height_of_that_text() {
+    let dir = TempDir::new().unwrap();
+    let mut model = model_with_sheet(dir.path());
+    resize_view(&mut model, 1032., 832.);
+    let first = add_text(&mut model);
+    let second = add_text(&mut model);
+
+    model.handle(Event::TextMeasured {
+        id: first,
+        height: 40.,
+    });
+
+    let texts = texts_of(&model);
+    assert_eq!((texts[0].height(), texts[1].height()), (40, 0));
+    assert_eq!(model.selection(), Selection::TextSelected(second));
+}
+
+// 画像のIDで、文字を組んだ高さが届くと、panicする。
+#[test]
+#[should_panic(expected = "contract")]
+fn text_measured_event_panics_for_an_image() {
+    let dir = TempDir::new().unwrap();
+    let mut model = model_with_sheet(dir.path());
+    resize_view(&mut model, 1032., 832.);
+    let file = png(dir.path(), "sample.png", 20, 10);
+    drop_at(&mut model, &file, 500., 400.);
+    let image = model.sheet().unwrap().objects()[0].id();
+
+    model.handle(Event::TextMeasured {
+        id: image,
+        height: 40.,
+    });
+}
+
+// 台紙が作られる前に、文字を組んだ高さが届くと、panicする。
+#[test]
+#[should_panic(expected = "contract")]
+fn text_measured_event_panics_before_the_sheet_is_made() {
+    let dir = TempDir::new().unwrap();
+    let mut other = model_with_sheet(dir.path());
+    let text = add_text(&mut other);
+    let mut model = Model::new(dir.path());
+
+    model.handle(Event::TextMeasured {
+        id: text,
+        height: 40.,
+    });
+}
+
+// 台紙がテキストの幅より狭いとき、足されたテキストは、台紙からはみ出して中央に置かれる。
+#[test]
+fn added_text_is_centered_on_a_sheet_narrower_than_the_text() {
     let dir = TempDir::new().unwrap();
     let mut model = Model::new(dir.path());
     model.handle(Event::SheetSizeChosen(SheetSize::new(200, 50).unwrap()));
@@ -58,7 +187,7 @@ fn added_text_is_centered_on_a_sheet_smaller_than_the_frame() {
     model.handle(Event::AddTextPressed);
 
     let text = &texts_of(&model)[0];
-    assert_eq!((text.x(), text.y()), (-100, -25));
+    assert_eq!((text.x(), text.y()), (-100, 9));
 }
 
 // 足されたテキストのフォントサイズは、32pxである。
@@ -172,20 +301,22 @@ fn selected_text_moves_when_dragged() {
     assert_eq!((text.x(), text.y()), (12, -8));
 }
 
-// テキストの枠は、左と上の辺を含み、右と下の辺を含まない。
+// テキストの四角は、左と上の辺を含み、右と下の辺を含まない。高さは、画面が伝えた高さである。
 #[test]
-fn text_contains_the_points_inside_its_frame() {
+fn text_contains_the_points_inside_its_rectangle() {
     let dir = TempDir::new().unwrap();
     let mut model = model_with_sheet(dir.path());
-    add_text(&mut model);
+    resize_view(&mut model, 1032., 832.);
+    let id = add_text(&mut model);
+    model.handle(Event::TextMeasured { id, height: 40. });
     let text = &model.sheet().unwrap().objects()[0];
 
-    assert!(text.contains((300., 350.)));
-    assert!(text.contains((699.5, 449.5)));
+    assert!(text.contains((300., 384.)));
+    assert!(text.contains((699.5, 423.5)));
     assert!(!text.contains((299.5, 400.)));
     assert!(!text.contains((700., 400.)));
-    assert!(!text.contains((500., 349.5)));
-    assert!(!text.contains((500., 450.)));
+    assert!(!text.contains((500., 383.5)));
+    assert!(!text.contains((500., 424.)));
 }
 
 // 台紙が作られる前に、テキストを追加するボタンが押されたイベントが届くと、panicする。
