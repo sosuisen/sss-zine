@@ -1,4 +1,4 @@
-# sss-zine
+<h1><img src="images/icon.png" alt="" width="48" height="48" align="absmiddle"> sss-zine</h1>
 
 [日本語](README.ja.md)
 
