@@ -26,10 +26,10 @@ sss-zineは、描き手がzineのページを作るためのデスクトップ�
 | --- | --- | --- |
 | `crates/sss-zine-core` | コア。アプリの状態を持つ。イベントを受け取り、エフェクトを返す。純粋な関数で、ファイルにもFreyaにも触れない。 | `serde`、`serde_json`、`image` |
 | `crates/sss-zine-infra` | インフラ。ファイルを読み書きする。コアが返したエフェクトを実行する。Freyaに依存しない。 | `sss-zine-core` |
-| `crates/sss-zine` | UI。描き手の操作をイベントにして、コアに渡す。コアの状態を描く。エフェクトをインフラに渡す。 | `sss-zine-core`、`sss-zine-infra`、`freya` |
+| `crates/sss-zine` | UIとエントリーポイント。UIは、描き手の操作をイベントにして、コアに渡す。コアの状態を描く。エフェクトをインフラに渡す。 | `sss-zine-core`、`sss-zine-infra`、`freya` |
 | `tools/storymap-image` | `docs/storymap.md`から`docs/sss-zine.png`を作る。 | `storymap` |
 
-UIとインフラを合わせて、シェルと呼ぶ。シェルは、コアの外の全部である（ADR 002）。
+UI、インフラ、エントリーポイントを合わせて、シェルと呼ぶ。シェルは、コアの外の全部である（ADR 002）。
 依存の向きは、一方向である。`sss-zine`は、`sss-zine-infra`と`sss-zine-core`に依存する。`sss-zine-infra`は、`sss-zine-core`に依存する。`sss-zine-core`は、どちらにも依存しない（ADR 002）。
 
 ### sss-zine-core
@@ -72,15 +72,14 @@ UIとインフラを合わせて、シェルと呼ぶ。シェルは、コアの
 
 ### sss-zine
 
-`root`は、`Infra`と`Model`を持つ。`Event`は、関数`send`を通して送る。`send`は、イベントを`Model::handle`に渡し、返ったエフェクトを`Infra::run`に渡す。`Infra::run`がイベントを返したら、それも`Model::handle`に渡す。エフェクトがなくなるまで、これを繰り返す。
+`root`は、`Model`と`Infra`を受け取り、Freyaの`State`に入れて持つ。自分では作らない。`Event`は、関数`send`を通して送る。`send`は、イベントを`Model::handle`に渡し、返ったエフェクトを`Infra::run`に渡す。`Infra::run`がイベントを返したら、それも`Model::handle`に渡す。エフェクトがなくなるまで、これを繰り返す。
 
 | ファイル | 役割 |
 | --- | --- |
 | `src/lib.rs` | 画面の根の`root`。台紙がなければ台紙サイズのダイアログ（コンポーネント`SheetSizeDialog`）を、あれば台紙の画面を描く。 |
-| `src/main.rs` | エントリーポイント。設定のフォルダーを決めて、ウィンドウを開く。ウィンドウに、アプリのアイコンを付ける。 |
+| `src/main.rs` | エントリーポイント。アプリを組み立てる。設定のフォルダーを決めて`Infra`を作り、設定のファイルの中身から`Model`を作り、`root`に渡して、ウィンドウを開く。ウィンドウに、アプリのアイコンを付ける。 |
 | `build.rs` | ビルドスクリプト。アイコンのファイル`images/icon.ico`を、exeファイルにリソースとして埋め込む。 |
 
-`root`は、`Model`をFreyaの`State`に入れて持つ。
 横と縦の入力欄の文字列は、`SheetSizeDialog`が自分の状態として持つ。
 台紙の画面は、コンポーネント`SheetView`である。左に、上の帯（台紙のサイズと表示倍率）と、その下の台紙を描く。右に、オブジェクトパネルを描く。
 オブジェクトパネルは、幅が240pxで、ウィンドウの上端から下端までを使う。上端に、「テキストを追加」のボタンを置く。押されると、`Event::AddTextPressed`を`Model::handle`に渡す。その下に、台紙の上のオブジェクトを、上に重なっているものから順に並べる。画像の項目には、サムネイルとファイル名を出す。テキストの項目には、テキストの文字を出す。項目がクリックされると、`Event::ObjectClicked`を`Model::handle`に渡す。選択されているオブジェクトの項目は、背景の色を変える。
@@ -115,7 +114,7 @@ Freyaのメニューやツールチップは、それを出す要素の番号に
 | 画像のファイル | 描き手が落としたファイルの場所 | PNGとJPEG。`sss-zine-infra`が読み、`sss-zine-core`がデコードし、`sss-zine`がFreyaで描く。ファイルは写さず、パスで持つ。 |
 
 設定のファイルは、`sss-zine-infra`が読み書きする。中身は、`sss-zine-core`が作り、読み解く。
-フォルダーの場所は、`sss-zine`の`main.rs`が決めて、`root`が`Infra::new`に渡す。
+フォルダーの場所は、`sss-zine`の`main.rs`が決めて、`Infra::new`に渡す。
 ファイルがない、または壊れているときは、既定のサイズを使う。既定のサイズは、最初の規定値（A4(144dpi)の1192px×1684px）である。
 保存に失敗しても、アプリは止まらない。
 
@@ -130,9 +129,10 @@ Freyaのメニューやツールチップは、それを出す要素の番号に
 
 ### 起動
 
-1. `main`が、設定のフォルダー（`~/.sss-zine`）を決めて、ウィンドウを開く。ウィンドウのアイコンは、exeファイルに埋め込んだリソースから読む。
-2. `root`が、`Infra::read_settings`で設定のファイルの中身を読み、`Model::new`に渡す。`Model::new`は、中身から前回の台紙のサイズを読み解く。
-3. `root`が、台紙サイズのダイアログを描く。横と縦の入力欄には、前回のサイズが入っている。
+1. `main`が、設定のフォルダー（`~/.sss-zine`）を決めて、`Infra`を作る。
+2. `main`が、`Infra::read_settings`で設定のファイルの中身を読み、`Model::new`に渡す。`Model::new`は、中身から前回の台紙のサイズを読み解く。
+3. `main`が、`Model`と`Infra`を`root`に渡して、ウィンドウを開く。ウィンドウのアイコンは、exeファイルに埋め込んだリソースから読む。
+4. `root`が、台紙サイズのダイアログを描く。横と縦の入力欄には、前回のサイズが入っている。
 
 ### 台紙を作る
 
