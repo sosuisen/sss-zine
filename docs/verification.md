@@ -4,13 +4,17 @@
 
 文書中では次の言葉を使う。定義は、[ADR 002](adr/adr-002-crates-and-workspaces.md)にある。
 
-| 言葉 | 意味 | 場所 |
+| 言葉 | 意味 | クレート |
 | --- | --- | --- |
-| コア | 純粋な関数。イベントを受け取り、エフェクトを返す。 | `crates/sss-zine-core` |
-| シェル | コアの外の全部。外の世界に触れる。エフェクトを実行する。 | 下の3つ |
-| UI | シェルのうち、Freyaに依存する部分。描き手の操作をイベントにし、コアの状態を描く。 | `crates/sss-zine`の`src/lib.rs` |
-| インフラ | シェルのうち、Freyaに依存しない部分。ファイルを読み書きする。 | `crates/sss-zine-infra` |
-| エントリーポイント | シェルのうち、アプリを組み立てる部分。インフラとコアを作り、UIに渡して、ウィンドウを開く。 | `crates/sss-zine`の`src/main.rs` |
+| コア | 純粋な関数。イベントを受け取り、エフェクトを返す。状態を持つ。 | `crates/sss-zine-core` |
+| シェル | コアの外の全部。外の世界に触れる。エフェクトを実行する。 | 下の4つ |
+| UI | シェルのうち、Freyaに依存する部分。描き手の操作をイベントにしてディスパッチャーに渡し、コアの状態を描く。 | `crates/sss-zine-ui` |
+| ディスパッチャー | シェルのうち、イベントとエフェクトを振り分ける部分。イベントをコアに渡し、コアが返したエフェクトをインフラに渡す。 | `crates/sss-zine-dispatcher` |
+| インフラ | シェルのうち、ファイルを読み書きする部分。Freyaに依存しない。 | `crates/sss-zine-infra` |
+| エントリーポイント | シェルのうち、アプリを組み立てる部分。インフラ、コアの状態、ディスパッチャーを作り、UIに渡して、ウィンドウを開く。 | `crates/sss-zine` |
+
+状態とは、ドメインの知識とロジックが扱う値である。状態は、コアだけが持つ。
+UIが描画のためだけに持つ値は、ViewModelと呼ぶ。
 
 クレートの分け方は[ADR 002](adr/adr-002-crates-and-workspaces.md)に、今の設計の全体は[アーキテクチャ](architecture.md)にある。
 
@@ -29,7 +33,9 @@
   - エフェクトとは「次にこれを実行してほしい」という頼みを表す値である。
 - シェルは、コアが返したエフェクトを実行する。
 
-シェルのうち、UIは描き手の操作をイベントにしてコアに渡す。加えて、コアの状態を表示する。
+シェルのうち、UIは描き手の操作をイベントにしてディスパッチャーに渡す。加えて、コアの状態を表示する。
+
+ディスパッチャーは、イベントをコアに渡し、コアが返したエフェクトをインフラに渡す。
 
 インフラは、ファイルを読み書きする。
 
@@ -49,8 +55,10 @@
 - `Model::handle`は`&mut self`を受け取り、`Model`の状態を書き換える。書き換えた後の状態と返るエフェクトは、前の状態とイベントだけで決まる。
 - コアは、ファイルを自分では読まない。ファイルの中身が要るときは`Effect::ReadFile`を返す。インフラがファイルを読み、中身を`Event::FileRead`で返す。
 - コアは、ファイルに自分では書かない。書く中身を作って`Effect::WriteSettings`に入れて返す。インフラがそれをファイルに書く。
-- 起動のとき、エントリーポイント（`main.rs`）はインフラから設定のファイルの中身を受け取り、`Model::new`に渡す。できた`Model`と`Infra`をUIに渡す。
-- UIは、関数`send`でイベントをコアの`Model::handle`に渡し、コアが返したファイルの読み書きのエフェクトを`Infra::run`に渡す。`Infra::run`がイベントを返したら、それも`Model::handle`に渡す。
+- 起動のとき、エントリーポイントはインフラから設定のファイルの中身を受け取り、`Model::new`に渡す。インフラから`Dispatcher`を作る。できた`Model`と`Dispatcher`をUIに渡す。
+- UIは、すべてのイベントを`Dispatcher`に渡す。UIは、コアの`handle`を呼ばず、インフラにも依存しない。
+- `Dispatcher::dispatch`は、イベントをコアの`Model::handle`に渡し、コアが返したファイルの読み書きのエフェクトを`Infra::run`に渡す。`Infra::run`がイベントを返したら、それも`Model::handle`に渡す。
+- `Dispatcher`は、状態を持たない。
 - UIは、判断をコアに任せる。表示倍率は`Model::scale`で、画面の点から台紙の点への変換は`Model::sheet_point`で、選択されているオブジェクトは`Model::selected_object`で読む。
 
 ### テスト
@@ -59,10 +67,12 @@
 | --- | --- | --- |
 | コア | `crates/sss-zine-core/tests/it/` | `Model`にイベントを渡し、状態と、返したエフェクトを見る。ファイルは使わない。画像のファイルの中身は、テストの中でメモリーの上に作る。 |
 | インフラ | `crates/sss-zine-infra/tests/it/` | エフェクトを実行し、一時フォルダーのファイルと、返したイベントを見る。Freyaは要らない。 |
-| UI | `crates/sss-zine/tests/it/` | `freya-testing`で、ウィンドウを開かずに画面を動かす。操作がイベントになること、コアの状態が画面に出ること、エフェクトがインフラに渡ることを確かめる。 |
+| ディスパッチャー | `crates/sss-zine-dispatcher/tests/it/` | イベントを渡し、コアの状態と、一時フォルダーのファイルを見る。コア、ディスパッチャー、インフラのつながりを確かめる。Freyaは要らない。 |
+| UI | `crates/sss-zine-ui/tests/it/` | `freya-testing`で、ウィンドウを開かずに画面を動かす。操作がイベントになること、コアの状態が画面に出ることを確かめる。 |
 
 たとえば、コアのテスト`dropping_one_file_returns_the_effect_that_reads_it`は、`Event::FilesDropped`を渡し、`Effect::ReadFile`が返ることを確かめる。
 インフラのテスト`file_is_read_and_answered_with_its_content`は、`Effect::ReadFile`を実行し、ファイルの中身が`Event::FileRead`で返ることを確かめる。
+ディスパッチャーのテスト`answer_of_the_infra_goes_back_to_the_model`は、`Event::FilesDropped`を渡し、インフラが読んだ中身から、画像が台紙に載ることを確かめる。
 
 ## GUIを、コアのステートマシンで表す
 
@@ -131,7 +141,7 @@ GUIの状態と状態を変えるイベントを、コアのステートマシ�
 たとえば、`clicking_the_selected_image_changes_nothing`は、選択も台紙の上のオブジェクトも変わらず、エフェクトも返らないことを確かめる。
 
 UIが契約に違反するイベントを送らないことは、UIのテストで確かめる。
-たとえば、`crates/sss-zine/tests/it/dragging.rs`の`dragging_on_a_sheet_without_images_does_nothing`は、何も選択されていない台紙の上でドラッグしても、何も起きないことを確かめる。
+たとえば、`crates/sss-zine-ui/tests/it/dragging.rs`の`dragging_on_a_sheet_without_images_does_nothing`は、何も選択されていない台紙の上でドラッグしても、何も起きないことを確かめる。
 
 ## 関連する文書
 
