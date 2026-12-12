@@ -10,6 +10,9 @@ repository.workspace = true
 freya = { version = "0.5.4", features = ["engine"] }
 sss-zine-core = { path = "../sss-zine-core" }
 
+[build-dependencies]
+winresource = "0.1.34"
+
 [dev-dependencies]
 freya-testing = "0.5.4"
 image = { version = "0.25.10", default-features = false, features = ["png"] }
