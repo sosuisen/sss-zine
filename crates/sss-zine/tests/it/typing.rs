@@ -4,7 +4,7 @@ use tempfile::TempDir;
 
 use super::selection::frame_areas;
 use super::sheet_view::{Area, area_of, assert_near, drop_files, plain_png, show_sheet};
-use super::text::{add_text, click, items};
+use super::text::{add_sample_text, click, items, press_add_text};
 
 const TEXT_OBJECT: &str = "テキストのオブジェクト";
 const RED: [u8; 3] = [255, 0, 0];
@@ -61,12 +61,30 @@ fn type_characters(runner: &mut TestingRunner, characters: &str) {
     runner.sync_and_update();
 }
 
+// ボタンを押した直後のテキストには、文字がない。カーソルが、枠の左上に出る。パネルの項目の文字も、空である。
+#[test]
+fn added_text_has_no_characters_and_shows_the_caret_at_the_top_left_of_its_frame() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+
+    press_add_text(&mut runner);
+
+    let text = &shown_texts(&runner)[0];
+    let frame = frame_areas(&runner)[0];
+    assert_eq!(text.characters, "");
+    assert_eq!(text.cursor, Some(0));
+    assert_near(text.area.left, frame.left);
+    assert_near(text.area.top, frame.top);
+    assert!(text.area.height >= 32.);
+    assert_eq!(items(&runner)[0].name, "");
+}
+
 // 足したテキストにキーボードで文字を打つと、台紙のテキストの末尾に足される。パネルの項目の文字も変わる。
 #[test]
 fn typed_characters_are_shown_at_the_end_of_the_added_text() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
-    add_text(&mut runner);
+    add_sample_text(&mut runner);
 
     type_characters(&mut runner, "a");
     type_characters(&mut runner, "日本");
@@ -80,7 +98,7 @@ fn typed_characters_are_shown_at_the_end_of_the_added_text() {
 fn backspace_removes_the_last_shown_character() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
-    add_text(&mut runner);
+    add_sample_text(&mut runner);
 
     press(&mut runner, NamedKey::Backspace);
 
@@ -92,7 +110,7 @@ fn backspace_removes_the_last_shown_character() {
 fn enter_starts_a_new_line() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
-    add_text(&mut runner);
+    add_sample_text(&mut runner);
     let one_line = shown_texts(&runner)[0].area.height;
 
     press(&mut runner, NamedKey::Enter);
@@ -108,7 +126,7 @@ fn enter_starts_a_new_line() {
 fn long_text_wraps_at_its_width_and_runs_over_the_height_of_its_frame() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
-    add_text(&mut runner);
+    add_sample_text(&mut runner);
     let one_line = shown_texts(&runner)[0].area.height;
 
     type_characters(&mut runner, &"あ".repeat(60));
@@ -125,8 +143,8 @@ fn long_text_wraps_at_its_width_and_runs_over_the_height_of_its_frame() {
 fn caret_is_shown_at_the_end_of_the_selected_text_only() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
-    add_text(&mut runner);
-    add_text(&mut runner);
+    add_sample_text(&mut runner);
+    add_sample_text(&mut runner);
 
     type_characters(&mut runner, "😀");
 
@@ -141,8 +159,8 @@ fn caret_is_shown_at_the_end_of_the_selected_text_only() {
 fn only_the_selected_text_has_the_role_of_a_text_input() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
-    add_text(&mut runner);
-    add_text(&mut runner);
+    add_sample_text(&mut runner);
+    add_sample_text(&mut runner);
 
     let texts = shown_texts(&runner);
     assert_ne!(texts[0].role, AccessibilityRole::MultilineTextInput);
@@ -154,7 +172,7 @@ fn only_the_selected_text_has_the_role_of_a_text_input() {
 fn composing_characters_are_shown_underlined_after_the_text() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
-    add_text(&mut runner);
+    add_sample_text(&mut runner);
 
     compose(&mut runner, "にほ");
 
@@ -170,7 +188,7 @@ fn composing_characters_are_shown_underlined_after_the_text() {
 fn committed_characters_replace_the_composing_characters() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
-    add_text(&mut runner);
+    add_sample_text(&mut runner);
     compose(&mut runner, "にほん");
 
     compose(&mut runner, "");
@@ -186,8 +204,8 @@ fn committed_characters_replace_the_composing_characters() {
 fn typed_characters_go_to_the_text_selected_in_the_panel() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
-    add_text(&mut runner);
-    add_text(&mut runner);
+    add_sample_text(&mut runner);
+    add_sample_text(&mut runner);
     type_characters(&mut runner, "上");
 
     let lower = items(&runner)[1].area.center();
@@ -204,7 +222,7 @@ fn typed_characters_go_to_the_text_selected_in_the_panel() {
 fn text_selected_again_after_an_image_takes_typed_characters() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
-    add_text(&mut runner);
+    add_sample_text(&mut runner);
     drop_files(
         &mut runner,
         &[plain_png(dir.path(), "sample.png", 20, RED)],
@@ -224,7 +242,7 @@ fn text_selected_again_after_an_image_takes_typed_characters() {
 fn typing_does_nothing_while_an_image_is_selected() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
-    add_text(&mut runner);
+    add_sample_text(&mut runner);
     drop_files(
         &mut runner,
         &[plain_png(dir.path(), "sample.png", 20, RED)],
@@ -243,7 +261,7 @@ fn typing_does_nothing_while_an_image_is_selected() {
 fn characters_typed_with_the_control_key_are_not_added() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
-    add_text(&mut runner);
+    add_sample_text(&mut runner);
 
     runner.send_event(PlatformEvent::Keyboard {
         name: KeyboardEventName::KeyDown,
