@@ -31,6 +31,18 @@ enum Side {
 }
 
 impl ResizeHandle {
+    /// The eight handles. The handles on the corners come after the handles on the sides.
+    pub const ALL: [Self; 8] = [
+        Self::Top,
+        Self::Right,
+        Self::Bottom,
+        Self::Left,
+        Self::TopLeft,
+        Self::TopRight,
+        Self::BottomRight,
+        Self::BottomLeft,
+    ];
+
     fn horizontal(self) -> Side {
         match self {
             Self::TopLeft | Self::Left | Self::BottomLeft => Side::Start,
@@ -67,6 +79,22 @@ impl Frame {
             height,
         }
     }
+
+    pub(crate) fn handle_point(self, handle: ResizeHandle) -> (f32, f32) {
+        (
+            along(self.x, self.width, handle.horizontal()),
+            along(self.y, self.height, handle.vertical()),
+        )
+    }
+}
+
+fn along(start: i32, length: u32, side: Side) -> f32 {
+    let part = match side {
+        Side::Start => 0.,
+        Side::Middle => 0.5,
+        Side::End => 1.,
+    };
+    start as f32 + length as f32 * part
 }
 
 fn dragged(start: i32, length: u32, side: Side, to: f32) -> (i32, u32) {

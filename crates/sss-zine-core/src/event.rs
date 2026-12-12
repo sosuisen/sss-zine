@@ -206,6 +206,8 @@ pub enum TextSelectedEvent {
     ///
     /// The side or the corner under the handle moves to the point, in pixels of the sheet.
     /// The opposite side or corner stays where it is.
+    /// The point is rounded to whole pixels.
+    /// The width and the height stop at 10 pixels.
     Resized {
         /// The handle that the artist dragged.
         handle: ResizeHandle,
