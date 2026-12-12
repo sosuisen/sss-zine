@@ -24,9 +24,9 @@ sss-zineは、描き手がzineのページを作るためのデスクトップ�
 
 | クレート | 役割 | 依存 |
 | --- | --- | --- |
-| `crates/sss-zine-core` | コア。アプリの状態を持つ。イベントを受け取り、エフェクトを返す。純粋な関数で、ファイルにもFreyaにも触れない。 | `serde`、`serde_json`、`image` |
+| `crates/sss-zine-core` | コア。アプリの状態の型と、状態を変えるロジックを定義する。イベントを受け取り、エフェクトを返す。純粋な関数で、ファイルにもFreyaにも触れない。 | `serde`、`serde_json`、`image` |
 | `crates/sss-zine-infra` | インフラ。ファイルを読み書きする。コアが返したエフェクトを実行する。Freyaに依存しない。 | `sss-zine-core` |
-| `crates/sss-zine-dispatcher` | ディスパッチャー。イベントをコアに渡し、コアが返したエフェクトをインフラに渡す。状態を持たない。Freyaに依存しない。 | `sss-zine-core`、`sss-zine-infra` |
+| `crates/sss-zine-dispatcher` | ディスパッチャー。イベントをコアに渡し、コアが返したエフェクトをインフラに渡す。状態の値を所有する`Store`も、ここにある。ドメインのロジックは持たない。Freyaに依存しない。 | `sss-zine-core`、`sss-zine-infra` |
 | `crates/sss-zine-ui` | UI。描き手の操作をイベントにして、ディスパッチャーに渡す。コアの状態を描く。 | `sss-zine-core`、`sss-zine-dispatcher`、`freya` |
 | `crates/sss-zine` | エントリーポイント。アプリを組み立てて、ウィンドウを開く。 | `sss-zine-infra`、`sss-zine-dispatcher`、`sss-zine-ui`、`freya` |
 | `tools/storymap-image` | `docs/storymap.md`から`docs/sss-zine.png`を作る。 | `storymap` |
@@ -39,7 +39,7 @@ sss-zine ──→ sss-zine-ui ──→ sss-zine-dispatcher ──→ sss-zine-
 ```
 
 図は、クレートの並びの順を表す。クレートは、自分より右にあるクレートにだけ依存する。上の表の「依存」が、実際の依存である。`sss-zine-ui`は、`sss-zine-infra`に依存しない。`sss-zine-core`は、ほかのどのクレートにも依存しない。
-状態は、コアだけが持つ。UIが描画のためだけに持つ値は、ViewModelと呼ぶ（ADR 002）。
+状態の型と、状態を変えるロジックは、コアだけが定義する。状態の値は、`Store`が所有する。UIが描画のためだけに持つ値は、ViewModelと呼ぶ（ADR 002）。
 
 ### sss-zine-core
 
