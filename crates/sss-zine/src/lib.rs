@@ -11,13 +11,11 @@ use sss_zine_core::{
     sheet_point,
 };
 
-/// The text of the preset menu while the fields differ from every preset.
 const NO_PRESET: &str = "ユーザー指定値";
 
-/// The width of the sheet size dialog in pixels.
 const DIALOG_WIDTH: f32 = 360.;
 
-/// The root of the screen.
+/// Returns the root of the screen.
 ///
 /// Shows the sheet size dialog until the sheet is made, and the sheet after that.
 /// `settings_dir` is the folder that keeps the size of the last sheet.
@@ -32,11 +30,6 @@ pub fn root(settings_dir: PathBuf) -> impl IntoElement {
     }
 }
 
-/// The dialog at launch. The artist chooses the size of the sheet here.
-///
-/// Why a component and not a function: the dialog has its own state, and it is on the
-/// screen only until the sheet is made. Hooks must not be called on a condition, so they
-/// live in the scope of this component and not in the scope of `root`.
 #[derive(PartialEq)]
 struct SheetSizeDialog {
     model: State<Model>,
@@ -58,8 +51,6 @@ impl Component for SheetSizeDialog {
         };
 
         let mut dialog = rect()
-            // Why a fixed width: the text of the preset menu changes with the chosen
-            // preset, and a dialog that fits its content would change its width with it.
             .width(Size::px(DIALOG_WIDTH))
             .padding(24.)
             .spacing(12.)
@@ -94,7 +85,6 @@ impl Component for SheetSizeDialog {
     }
 }
 
-/// The text shown while the fields do not hold a sheet size.
 fn invalid_size_text() -> String {
     format!(
         "横と縦は、1pxから{}pxまでの整数で入力してください。",
@@ -102,10 +92,6 @@ fn invalid_size_text() -> String {
     )
 }
 
-/// The menu of the presets. Choosing a preset writes its size into the fields.
-///
-/// The menu shows the preset that has the size in the fields. `size` is that size, or
-/// `None` while the fields do not hold a sheet size.
 fn preset_menu(
     size: Option<SheetSize>,
     mut width: State<String>,
@@ -134,7 +120,6 @@ fn preset_text(preset: &SheetSizePreset) -> String {
 }
 
 fn side_field(name: &'static str, mut value: State<String>) -> impl IntoElement {
-    // Only digits enter the field. Full-width digits enter as half-width digits.
     let on_validate = |validator: InputValidator| {
         let is_digits = SheetSize::side_input(&validator.text()).is_some();
         validator.set_valid(is_digits);
@@ -158,17 +143,8 @@ fn side_field(name: &'static str, mut value: State<String>) -> impl IntoElement 
         .child(label().text("px"))
 }
 
-/// The space around the sheet in pixels.
 const SHEET_MARGIN: f32 = 16.;
 
-/// The screen after the sheet is made: a bar with the size and the scale, and the sheet
-/// with its images under it.
-///
-/// The whole sheet is shown at the largest scale that fits the area under the bar.
-/// The scale follows the size of the window.
-///
-/// An image file dropped on the window is added to the sheet. While a file is dragged over
-/// the window, the sheet has a border. The border shows where the file goes.
 #[derive(PartialEq)]
 struct SheetView {
     model: State<Model>,
@@ -177,9 +153,7 @@ struct SheetView {
 impl Component for SheetView {
     fn render(&self) -> impl IntoElement {
         let mut model = self.model;
-        // The size of the area under the bar. It is not known before the first layout.
         let mut area = use_state(|| None::<(f32, f32)>);
-        // The top left corner of the sheet in the window.
         let mut sheet_origin = use_state(|| None::<(f32, f32)>);
         let mut is_file_over = use_state(|| false);
 
@@ -192,8 +166,6 @@ impl Component for SheetView {
         let measured = *area.read();
         let scale = measured.map(|area| fit_scale(size, area));
 
-        // Freya gives the cursor of a file event in physical pixels, and the areas of
-        // `on_sized` in logical pixels. The display scale turns the first into the second.
         let display_scale = Platform::get().current_window().scale_factor;
 
         let on_file_drop = move |event: Event<FileEventData>| {
@@ -236,14 +208,12 @@ impl Component for SheetView {
                 .width(Size::px(size.width() as f32 * scale))
                 .height(Size::px(size.height() as f32 * scale))
                 .background((255, 255, 255))
-                // An image can stick out of the sheet. That part is not shown.
                 .overflow(Overflow::Clip)
                 .on_sized(move |event: Event<SizedEventData>| {
                     sheet_origin.set_if_modified(Some((event.area.min_x(), event.area.min_y())));
                 })
                 .children(sheet.images().iter().map(|image| image_view(image, scale)));
             if *is_file_over.read() {
-                // Outside the sheet: an image that covers the sheet must not hide the border.
                 sheet_rect = sheet_rect.border(
                     Border::new()
                         .fill((0, 120, 255))
@@ -265,12 +235,10 @@ impl Component for SheetView {
     }
 }
 
-// The scale at which the whole sheet fits the area under the bar, with the margin.
 fn fit_scale(size: SheetSize, area: (f32, f32)) -> f32 {
     size.fit_scale(area.0 - 2. * SHEET_MARGIN, area.1 - 2. * SHEET_MARGIN)
 }
 
-// An image on the sheet, at the scale of the sheet.
 fn image_view(image: &ImageObject, scale: f32) -> Element {
     rect()
         .key(image.id())

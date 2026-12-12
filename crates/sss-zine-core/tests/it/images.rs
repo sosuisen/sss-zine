@@ -7,7 +7,6 @@ use image::{ImageFormat, RgbImage};
 use sss_zine_core::{Event, Model, Selection, SheetSize, sheet_point};
 use tempfile::TempDir;
 
-// A model with a sheet of 1000px x 800px.
 fn model_with_sheet(settings_dir: &Path) -> Model {
     let mut model = Model::new(settings_dir);
     model.handle(Event::CreateSheet(SheetSize::new(1000, 800).unwrap()));
@@ -234,7 +233,6 @@ fn dropping_several_files_at_once_does_nothing() {
 fn dropping_a_file_that_is_not_png_or_jpeg_does_nothing() {
     let dir = TempDir::new().unwrap();
     let gif = dir.path().join("sample.gif");
-    // The header of a GIF image of 16px x 16px.
     fs::write(&gif, b"GIF89a\x10\x00\x10\x00\x00\x00\x00;").unwrap();
     let text = dir.path().join("sample.txt");
     fs::write(&text, "sample").unwrap();
