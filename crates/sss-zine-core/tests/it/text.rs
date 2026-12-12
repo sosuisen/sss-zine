@@ -1,11 +1,12 @@
 use sss_zine_core::{
     Event, Model, Object, ObjectId, SelectedEvent, Selection, SheetSize, TextObject,
+    TextSelectedEvent,
 };
 use tempfile::TempDir;
 
 use super::images::{drop_at, model_with_sheet, png};
 
-fn texts_of(model: &Model) -> Vec<TextObject> {
+pub(super) fn texts_of(model: &Model) -> Vec<TextObject> {
     model
         .sheet()
         .unwrap()
@@ -16,12 +17,16 @@ fn texts_of(model: &Model) -> Vec<TextObject> {
         .collect()
 }
 
-fn add_text(model: &mut Model) -> ObjectId {
+pub(super) fn add_text(model: &mut Model) -> ObjectId {
     model.handle(Event::AddTextPressed);
+    model
+        .selected_text_mut()
+        .unwrap()
+        .handle(TextSelectedEvent::CharactersTyped("テキスト".to_owned()));
     model.sheet().unwrap().objects().last().unwrap().id()
 }
 
-// テキストを追加するボタンが押されると、「テキスト」と書かれたテキストのオブジェクトが、台紙に足される。
+// テキストを追加するボタンが押されると、文字のないテキストのオブジェクトが、台紙に足される。
 #[test]
 fn pressing_the_add_text_button_adds_a_text_object_to_the_sheet() {
     let dir = TempDir::new().unwrap();
@@ -31,7 +36,7 @@ fn pressing_the_add_text_button_adds_a_text_object_to_the_sheet() {
 
     let objects = model.sheet().unwrap().objects();
     assert_eq!(objects.len(), 1);
-    assert_eq!(objects[0].as_text().unwrap().text(), "テキスト");
+    assert_eq!(objects[0].as_text().unwrap().text(), "");
     assert!(objects[0].as_image().is_none());
 }
 

@@ -8,7 +8,7 @@ use std::{cell::RefCell, collections::HashMap, path::PathBuf, rc::Rc, sync::Arc}
 use freya::{elements::image::ImageHandle, engine::prelude::AlphaType, prelude::*};
 use sss_zine_core::{
     Event as ModelEvent, ImageObject, Model, Object, ObjectId, SHEET_SIZE_PRESETS, SelectedEvent,
-    SheetSize, SheetSizePreset, TextObject,
+    Selection, SheetSize, SheetSizePreset, TextObject, TextSelectedEvent,
 };
 
 const NO_PRESET: &str = "ユーザー指定値";
@@ -155,6 +155,17 @@ impl Component for SheetView {
         let mut is_file_over = use_state(|| false);
         let handles = use_hook(ImageHandles::default);
         let mut grab = use_state(|| None::<(f32, f32)>);
+        let text_focuses = use_hook(TextFocuses::default);
+        let text_focus = match model.read().selection() {
+            Selection::TextSelected(id) => Some(text_focuses.of(id)),
+            Selection::NoSelection | Selection::ImageSelected(_) => None,
+        };
+        let is_text_focused = text_focus.is_some_and(|text_focus| text_focus.is_focused());
+        use_side_effect_with_deps(&(text_focus, is_text_focused), |(text_focus, _)| {
+            if let Some(text_focus) = text_focus {
+                text_focus.request_focus();
+            }
+        });
 
         let model_ref = model.read();
         let sheet = model_ref
@@ -258,7 +269,17 @@ impl Component for SheetView {
                     sheet_origin.set_if_modified(Some((event.area.min_x(), event.area.min_y())));
                 })
                 .children(sheet.objects().iter().enumerate().map(|(index, object)| {
-                    object_view(object, &handles, scale, object_layer(index))
+                    let layer = object_layer(index);
+                    match object {
+                        Object::Image(image) => image_view(image, handles.of(image), scale, layer),
+                        Object::Text(text) => match text_focus {
+                            Some(focus) if selected == Some(text.id()) => {
+                                let composition = model_ref.composition().to_owned();
+                                selected_text_view(text, composition, scale, layer, focus, model)
+                            }
+                            _ => text_view(text, scale, layer).into_element(),
+                        },
+                    }
                 }))
                 .maybe_child(selected_object.map(|object| {
                     selection_frame(object, scale, object_layer(sheet.objects().len()))
@@ -416,8 +437,8 @@ fn text_item(object: &TextObject, is_selected: bool, mut model: State<Model>) ->
         .into_element()
 }
 
-fn text_view(object: &TextObject, scale: f32, layer: i16) -> Element {
-    label()
+fn text_view(object: &TextObject, scale: f32, layer: i16) -> Paragraph {
+    paragraph()
         .key(object.id())
         .layer(layer)
         .a11y_alt("テキストのオブジェクト")
@@ -429,7 +450,46 @@ fn text_view(object: &TextObject, scale: f32, layer: i16) -> Element {
         .width(Size::px(object.width() as f32 * scale))
         .color((0, 0, 0))
         .font_size(object.font_size() as f32 * scale)
-        .text(object.text().to_owned())
+        .span(object.text().to_owned())
+}
+
+fn selected_text_view(
+    object: &TextObject,
+    composition: String,
+    scale: f32,
+    layer: i16,
+    focus: AccessibilityId,
+    mut model: State<Model>,
+) -> Element {
+    let caret = object.text().encode_utf16().count() + composition.encode_utf16().count();
+    let mut send = move |event: TextSelectedEvent| {
+        if let Some(mut text) = model.write().selected_text_mut() {
+            text.handle(event);
+        }
+    };
+    text_view(object, scale, layer)
+        .span(Span::new(composition).text_decoration(TextDecoration::Underline))
+        .cursor_index(caret)
+        .cursor_color((0, 0, 0))
+        .a11y_id(focus)
+        .a11y_focusable(true)
+        .a11y_role(AccessibilityRole::MultilineTextInput)
+        .on_key_down(move |event: Event<KeyboardEventData>| {
+            let has_shortcut_key = event
+                .modifiers
+                .intersects(Modifiers::CONTROL | Modifiers::META);
+            match &event.key {
+                Key::Character(characters) if !has_shortcut_key => {
+                    send(TextSelectedEvent::CharactersTyped(characters.clone()));
+                }
+                Key::Named(NamedKey::Backspace) => send(TextSelectedEvent::BackspacePressed),
+                Key::Named(NamedKey::Enter) => send(TextSelectedEvent::EnterPressed),
+                _ => {}
+            }
+        })
+        .on_ime_preedit(move |event: Event<ImePreeditEventData>| {
+            send(TextSelectedEvent::CompositionChanged(event.text.clone()));
+        })
         .into_element()
 }
 
@@ -459,13 +519,6 @@ fn selection_frame(object: &Object, scale: f32, layer: i16) -> Element {
         .into_element()
 }
 
-fn object_view(object: &Object, handles: &ImageHandles, scale: f32, layer: i16) -> Element {
-    match object {
-        Object::Image(image) => image_view(image, handles.of(image), scale, layer),
-        Object::Text(text) => text_view(text, scale, layer),
-    }
-}
-
 fn image_view(object: &ImageObject, handle: ImageHandle, scale: f32, layer: i16) -> Element {
     image(handle)
         .key(object.id())
@@ -479,6 +532,19 @@ fn image_view(object: &ImageObject, handle: ImageHandle, scale: f32, layer: i16)
         .width(Size::px(object.width() as f32 * scale))
         .height(Size::px(object.height() as f32 * scale))
         .into_element()
+}
+
+#[derive(Clone, Default)]
+struct TextFocuses(Rc<RefCell<HashMap<ObjectId, AccessibilityId>>>);
+
+impl TextFocuses {
+    fn of(&self, text: ObjectId) -> AccessibilityId {
+        *self
+            .0
+            .borrow_mut()
+            .entry(text)
+            .or_insert_with(AccessibilityId::new_unique)
+    }
 }
 
 #[derive(Clone, Default)]

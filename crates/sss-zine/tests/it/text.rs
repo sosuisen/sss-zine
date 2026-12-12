@@ -17,19 +17,19 @@ const PANEL: &str = "オブジェクトパネル";
 const EMPTY: &str = "オブジェクトはありません";
 const RED: [u8; 3] = [255, 0, 0];
 
-struct Item {
-    name: String,
-    area: Area,
-    is_selected: bool,
+pub(super) struct Item {
+    pub(super) name: String,
+    pub(super) area: Area,
+    pub(super) is_selected: bool,
 }
 
-fn labelled_areas(runner: &TestingRunner, label: &str) -> Vec<Area> {
+pub(super) fn labelled_areas(runner: &TestingRunner, label: &str) -> Vec<Area> {
     runner.find_many(|node, element| {
         (element.accessibility().builder.label() == Some(label)).then(|| area_of(&node))
     })
 }
 
-fn items(runner: &TestingRunner) -> Vec<Item> {
+pub(super) fn items(runner: &TestingRunner) -> Vec<Item> {
     runner.find_many(|node, element| {
         let accessibility = element.accessibility();
         (accessibility.builder.role() == AccessibilityRole::ListItem).then(|| Item {
@@ -40,17 +40,23 @@ fn items(runner: &TestingRunner) -> Vec<Item> {
     })
 }
 
-fn click(runner: &mut TestingRunner, at: (f32, f32)) {
+pub(super) fn click(runner: &mut TestingRunner, at: (f32, f32)) {
     runner.click_cursor((f64::from(at.0), f64::from(at.1)));
     runner.poll(Duration::from_millis(10), Duration::from_millis(300));
 }
 
-fn add_text(runner: &mut TestingRunner) {
+pub(super) fn press_add_text(runner: &mut TestingRunner) {
     let button = label_area(runner, |text| text == ADD_TEXT).expect("missing the add button");
     click(runner, button.center());
 }
 
-fn text_areas(runner: &TestingRunner) -> Vec<Area> {
+pub(super) fn add_sample_text(runner: &mut TestingRunner) {
+    press_add_text(runner);
+    runner.write_text(NEW_TEXT);
+    runner.sync_and_update();
+}
+
+pub(super) fn text_areas(runner: &TestingRunner) -> Vec<Area> {
     labelled_areas(runner, TEXT_OBJECT)
 }
 
@@ -69,14 +75,14 @@ fn add_text_button_is_at_the_top_of_the_object_panel() {
     assert!(button.bottom() <= message.top);
 }
 
-// ボタンを押すと、テキストの文字が、台紙の中央の枠の左上から、幅400pxで表示される。文字の高さは、1行の高さである。
+// ボタンを押して文字を打つと、文字が、台紙の中央の枠の左上から、幅400pxで表示される。文字の高さは、1行の高さである。
 #[test]
 fn pressing_the_add_text_button_shows_a_text_at_the_center_of_the_sheet() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
     assert!(text_areas(&runner).is_empty());
 
-    add_text(&mut runner);
+    add_sample_text(&mut runner);
 
     let sheet = sheet_area(&runner);
     let texts = text_areas(&runner);
@@ -96,11 +102,11 @@ fn pressing_the_add_text_button_shows_a_text_at_the_center_of_the_sheet() {
 fn text_on_a_shrunk_sheet_is_shrunk_at_the_same_scale() {
     let dir = TempDir::new().unwrap();
     let mut full = show_sheet(dir.path(), (1024., 768.), (600, 400));
-    add_text(&mut full);
+    add_sample_text(&mut full);
     let full_height = text_areas(&full)[0].height;
 
     let mut runner = show_sheet(dir.path(), (1024., 768.), (2400, 1600));
-    add_text(&mut runner);
+    add_sample_text(&mut runner);
 
     let sheet = sheet_area(&runner);
     let scale = sheet.width / 2400.;
@@ -126,7 +132,7 @@ fn added_text_is_listed_at_the_top_of_the_panel_as_selected() {
     let center = sheet_area(&runner).center();
     drop_files(&mut runner, &[file], center);
 
-    add_text(&mut runner);
+    add_sample_text(&mut runner);
 
     let items = items(&runner);
     assert_eq!(items.len(), 2);
@@ -144,7 +150,7 @@ fn selection_frame_surrounds_the_added_text() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
 
-    add_text(&mut runner);
+    add_sample_text(&mut runner);
 
     let text = text_areas(&runner)[0];
     let frames = frame_areas(&runner);
@@ -164,7 +170,7 @@ fn clicking_the_text_item_selects_the_text() {
     let file = png(dir.path(), "sample.png", 100, 60);
     let center = sheet_area(&runner).center();
     drop_files(&mut runner, &[file], center);
-    add_text(&mut runner);
+    add_sample_text(&mut runner);
 
     let image_item = items(&runner)[1].area.center();
     click(&mut runner, image_item);
@@ -184,7 +190,7 @@ fn clicking_the_text_item_selects_the_text() {
 fn image_dropped_over_a_text_hides_the_characters() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
-    add_text(&mut runner);
+    add_sample_text(&mut runner);
     let text = text_areas(&runner)[0];
     let file = plain_png(dir.path(), "sample.png", 200, RED);
 
@@ -208,7 +214,7 @@ fn image_dropped_over_a_text_hides_the_characters() {
 fn text_dragged_by_the_empty_part_of_its_frame_moves() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
-    add_text(&mut runner);
+    add_sample_text(&mut runner);
     let before = text_areas(&runner)[0];
     assert!(before.height < 80.);
     let from = (before.left + 380., before.top + 90.);
@@ -230,7 +236,7 @@ fn text_dragged_by_the_empty_part_of_its_frame_moves() {
 fn dragged_text_moves_by_the_movement_of_the_cursor() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
-    add_text(&mut runner);
+    add_sample_text(&mut runner);
     let before = text_areas(&runner)[0];
     let from = (before.left + 20., before.top + before.height / 2.);
     let to = (f64::from(from.0 + 40.), f64::from(from.1 - 30.));
