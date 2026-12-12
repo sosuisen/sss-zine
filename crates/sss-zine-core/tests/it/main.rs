@@ -4,6 +4,7 @@ mod images;
 mod model;
 mod moving;
 mod reordering;
+mod saving;
 mod selection;
 mod sheet_size;
 mod text;
