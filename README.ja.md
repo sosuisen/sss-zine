@@ -87,7 +87,7 @@ cargo install cargo-mutants --locked
 
 ```
 cargo cov            # ファイルごとの表
-cargo cov --html     # target/llvm-cov/html/index.html に行ごとの報告
+cargo cov --html     # target/llvm-cov/html/index.htmlに行ごとの報告
 ```
 
 行カバレッジが90%未満のとき、`cargo cov`は失敗します。
