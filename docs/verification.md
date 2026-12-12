@@ -57,7 +57,7 @@ UIが描画のためだけに持つ値は、ViewModelと呼ぶ。
 - コアは、ファイルに自分では書かない。書く中身を作って`Effect::WriteSettings`に入れて返す。インフラがそれをファイルに書く。
 - 起動のとき、エントリーポイントはインフラから`Store`と`Dispatcher`を作る。`Store`は、インフラから設定のファイルの中身を受け取り、`Model::new`に渡す。できた`Store`と`Dispatcher`をUIに渡す。
 - UIは、すべてのイベントを`Dispatcher`に渡す。UIは、インフラに依存しない。
-- `Store`は、`Model`を読むためにだけ貸す。`Model`を書き換えられるのは、同じクレートの`Dispatcher`だけである。`Store`は、インフラからしか作れない。そのため、UIは、`Store`の中の`Model`を書き換える道を持たない。
+- `Store`は、`Model`を読むためにだけ貸す。`Model`を書き換えられるのは、同じクレートの`Dispatcher`だけである。`Store`は、インフラからしか作れない。そのため、UIは、`Dispatcher`を通っていない`Model`を、`Store`に入れられない。
 - `Dispatcher::dispatch`は、`Store`を借り、イベントをコアの`Model::handle`に渡し、コアが返したファイルの読み書きのエフェクトを`Infra::run`に渡す。`Infra::run`がイベントを返したら、それも`Model::handle`に渡す。
 - `Dispatcher`は、状態を持たない。
 - UIは、判断をコアに任せる。表示倍率は`Model::scale`で、画面の点から台紙の点への変換は`Model::sheet_point`で、選択されているオブジェクトは`Model::selected_object`で読む。
@@ -125,7 +125,7 @@ UIは、`Dispatcher::selected`と`Dispatcher::selected_text`を通して、こ�
 
 UIがコアにイベントを直接渡すことも、型で防ぐ。
 コアの状態は`Store`の中にあり、`Store`は、読むための参照しか外に貸さない。
-`Store`は、インフラからしか作れず、UIはインフラに依存しない。
+新しい`Store`は、インフラからしか作れず、UIはインフラに依存しない。
 そのため、UIのコードは、`Store`の中の`Model`に`Model::handle`を呼べない。呼ぶコードは、コンパイルが通らない。
 UIは、読んだ`Model`を複製して、複製に`Model::handle`を呼ぶことはできる。しかし、複製を`Store`に戻せないので、画面が描く状態は変わらない。
 

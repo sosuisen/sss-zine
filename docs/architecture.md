@@ -102,7 +102,7 @@ sss-zine ──→ sss-zine-ui ──→ sss-zine-dispatcher ──→ sss-zine-
 ### sss-zine-ui
 
 `root`は、`Store`と`Dispatcher`を受け取り、Freyaの`State`に入れる。自分では作らない。Freyaは、`State`の中身が変わると、画面を描き直す。
-UIは、`Store::model`で`Model`を読むだけである。すべてのイベントを、`Dispatcher`に渡す。UIは、`Store`の中の`Model`を書き換える道を持たない。`Model`を書き換えるための参照を手にできず、`Store`を作ることもできないためである。`Store`を作るには`Infra`が要り、UIは`sss-zine-infra`に依存しない。
+UIは、`Store::model`で`Model`を読むだけである。すべてのイベントを、`Dispatcher`に渡す。UIは、`Dispatcher`を通っていない`Model`を、`Store`に入れられない。`Model`を書き換えるための参照を手にできず、`Store`を作ることもできないためである。`Store`を作るには`Infra`が要り、UIは`sss-zine-infra`に依存しない。
 
 | ファイル | 役割 |
 | --- | --- |
