@@ -1,4 +1,4 @@
-use crate::ObjectId;
+use crate::{ObjectId, resize::Frame};
 
 /// A text on the sheet.
 ///
@@ -54,5 +54,21 @@ impl TextObject {
     /// It can be negative.
     pub fn y(&self) -> i32 {
         self.y
+    }
+
+    pub(crate) fn frame(&self) -> Frame {
+        Frame {
+            x: self.x,
+            y: self.y,
+            width: self.width,
+            height: self.height,
+        }
+    }
+
+    pub(crate) fn set_frame(&mut self, frame: Frame) {
+        self.x = frame.x;
+        self.y = frame.y;
+        self.width = frame.width;
+        self.height = frame.height;
     }
 }

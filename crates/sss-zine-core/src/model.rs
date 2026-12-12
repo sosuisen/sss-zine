@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
 use crate::{
-    Effect, Event, FileEffect, ImageObject, Object, ObjectId, ResizeHandle, ScreenEffect,
-    SelectedEvent, Sheet, SheetSize, TextObject, TextSelectedEvent,
+    Effect, Event, FileEffect, ImageObject, Object, ObjectId, ScreenEffect, SelectedEvent, Sheet,
+    SheetSize, TextObject, TextSelectedEvent,
     extension::{PNG_EXTENSION, with_extension},
     image_object::{DecodedImage, decode},
     settings,
@@ -544,11 +544,10 @@ impl SelectedText<'_> {
                 self.model.composition = characters;
                 self.model.artist_acted();
             }
-            TextSelectedEvent::Resized { handle, x, .. } => {
-                if handle == ResizeHandle::Right {
-                    let text = self.text_mut();
-                    text.width = (x as i32 - text.x) as u32;
-                }
+            TextSelectedEvent::Resized { handle, x, y } => {
+                let text = self.text_mut();
+                let frame = text.frame().resized(handle, (x, y));
+                text.set_frame(frame);
             }
         }
     }
