@@ -192,11 +192,19 @@ impl Component for SheetView {
         let measured = *area.read();
         let scale = measured.map(|area| fit_scale(size, area));
 
+        // Freya gives the cursor of a file event in physical pixels, and the areas of
+        // `on_sized` in logical pixels. The display scale turns the first into the second.
+        let display_scale = Platform::get().current_window().scale_factor;
+
         let on_file_drop = move |event: Event<FileEventData>| {
             is_file_over.set(false);
             let scale = (*area.peek()).map_or(0., |area| fit_scale(size, area));
             let at = (*sheet_origin.peek()).and_then(|origin| {
-                let cursor = (event.cursor.x as f32, event.cursor.y as f32);
+                let display_scale = *display_scale.peek();
+                let cursor = (
+                    (event.cursor.x / display_scale) as f32,
+                    (event.cursor.y / display_scale) as f32,
+                );
                 sheet_point(cursor, origin, scale)
             });
             model.write().handle(ModelEvent::DropFiles {
