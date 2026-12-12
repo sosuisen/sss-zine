@@ -85,3 +85,24 @@ fn click_object_event_panics_before_the_sheet_is_made() {
 
     model.handle(Event::ClickObject(other_ids[0]));
 }
+
+// 選択されている画像を、モデルから読める。2枚を落とした後は2枚目で、1枚目をクリックした後は1枚目である。
+#[test]
+fn selected_image_is_the_image_that_the_selection_names() {
+    let dir = TempDir::new().unwrap();
+    let (mut model, ids) = model_with_images(&dir, 2);
+    assert_eq!(model.selected_image().map(|image| image.id()), Some(ids[1]));
+
+    model.handle(Event::ClickObject(ids[0]));
+
+    assert_eq!(model.selected_image().map(|image| image.id()), Some(ids[0]));
+}
+
+// 何も選択されていないときは、選択されている画像はない。台紙を作る前と、台紙を作った直後で確かめる。
+#[test]
+fn no_image_is_selected_while_nothing_is_selected() {
+    let dir = TempDir::new().unwrap();
+
+    assert!(Model::new(dir.path()).selected_image().is_none());
+    assert!(model_with_sheet(dir.path()).selected_image().is_none());
+}
