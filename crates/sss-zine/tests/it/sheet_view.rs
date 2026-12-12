@@ -26,7 +26,7 @@ impl Area {
     }
 }
 
-fn area_of(node: &TestingNode) -> Area {
+fn area_of(node: &freya_testing::TestingNode) -> Area {
     let area = node.layout().area;
     Area {
         left: area.min_x(),

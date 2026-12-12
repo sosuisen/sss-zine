@@ -23,7 +23,7 @@ pub fn root(settings_dir: PathBuf) -> impl IntoElement {
 
     let sheet_size = model.read().sheet().map(|sheet| sheet.size());
     match sheet_size {
-        Some(size) => sheet_view(size).into_element(),
+        Some(size) => SheetView { size }.into_element(),
         None => SheetSizeDialog { model }.into_element(),
     }
 }
@@ -154,32 +154,61 @@ fn side_field(name: &'static str, mut value: State<String>) -> impl IntoElement 
         .child(label().text("px"))
 }
 
-/// The screen after the sheet is made: a bar with the size, and the sheet under it.
+/// The space around the sheet in pixels.
+const SHEET_MARGIN: f32 = 16.;
+
+/// The screen after the sheet is made: a bar with the size and the scale, and the sheet
+/// under it.
 ///
-/// The sheet is drawn at 100%. A sheet larger than the window is cut at the edge of the
-/// window. The size stays in the bar, so it is on the screen for any sheet.
-fn sheet_view(size: SheetSize) -> impl IntoElement {
-    rect()
-        .expanded()
-        .background((90, 90, 90))
-        .child(
-            rect()
-                .width(Size::fill())
-                .padding(8.)
-                .background((60, 60, 60))
-                .color((255, 255, 255))
-                .child(label().text(format!("{}px × {}px", size.width(), size.height()))),
-        )
-        .child(
-            rect()
-                .expanded()
-                .padding(16.)
-                .overflow(Overflow::Clip)
-                .child(
-                    rect()
-                        .width(Size::px(size.width() as f32))
-                        .height(Size::px(size.height() as f32))
-                        .background((255, 255, 255)),
-                ),
-        )
+/// The whole sheet is shown at the largest scale that fits the area under the bar.
+/// The scale follows the size of the window.
+#[derive(PartialEq)]
+struct SheetView {
+    size: SheetSize,
+}
+
+impl Component for SheetView {
+    fn render(&self) -> impl IntoElement {
+        let size = self.size;
+        // The size of the area under the bar. It is not known before the first layout.
+        let mut area = use_state(|| None::<(f32, f32)>);
+
+        let measured = *area.read();
+        let scale = measured.map(|(width, height)| {
+            size.fit_scale(width - 2. * SHEET_MARGIN, height - 2. * SHEET_MARGIN)
+        });
+
+        let mut bar = rect()
+            .width(Size::fill())
+            .horizontal()
+            .spacing(16.)
+            .padding(8.)
+            .background((60, 60, 60))
+            .color((255, 255, 255))
+            .child(label().text(format!("{}px × {}px", size.width(), size.height())));
+        let mut sheet_area = rect()
+            .expanded()
+            .center()
+            .overflow(Overflow::Clip)
+            .on_sized(move |event: Event<SizedEventData>| {
+                area.set_if_modified(Some((event.area.width(), event.area.height())));
+            });
+        if let Some(scale) = scale {
+            bar = bar.child(label().text(format!("{}%", (scale * 100.).round())));
+            sheet_area = sheet_area.child(
+                rect()
+                    .a11y_role(AccessibilityRole::Canvas)
+                    .a11y_alt("台紙")
+                    .width(Size::px(size.width() as f32 * scale))
+                    .height(Size::px(size.height() as f32 * scale))
+                    .background((255, 255, 255)),
+            );
+        }
+
+        rect()
+            .expanded()
+            .background((90, 90, 90))
+            .child(bar)
+            .child(sheet_area)
+    }
 }
