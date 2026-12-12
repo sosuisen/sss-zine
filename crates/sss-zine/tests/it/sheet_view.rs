@@ -12,28 +12,28 @@ const SHEET: &str = "台紙";
 const IMAGE: &str = "画像";
 
 #[derive(Debug, Clone, Copy)]
-struct Area {
-    left: f32,
-    top: f32,
-    width: f32,
-    height: f32,
+pub(super) struct Area {
+    pub(super) left: f32,
+    pub(super) top: f32,
+    pub(super) width: f32,
+    pub(super) height: f32,
 }
 
 impl Area {
-    fn center(&self) -> (f32, f32) {
+    pub(super) fn center(&self) -> (f32, f32) {
         (self.left + self.width / 2., self.top + self.height / 2.)
     }
 
-    fn right(&self) -> f32 {
+    pub(super) fn right(&self) -> f32 {
         self.left + self.width
     }
 
-    fn bottom(&self) -> f32 {
+    pub(super) fn bottom(&self) -> f32 {
         self.top + self.height
     }
 }
 
-fn area_of(node: &freya_testing::TestingNode) -> Area {
+pub(super) fn area_of(node: &freya_testing::TestingNode) -> Area {
     let area = node.layout().area;
     Area {
         left: area.min_x(),
@@ -43,11 +43,15 @@ fn area_of(node: &freya_testing::TestingNode) -> Area {
     }
 }
 
-fn show_sheet(settings_dir: &Path, window: (f32, f32), sheet: (u32, u32)) -> TestingRunner {
+pub(super) fn show_sheet(
+    settings_dir: &Path,
+    window: (f32, f32),
+    sheet: (u32, u32),
+) -> TestingRunner {
     show_sheet_at_display_scale(settings_dir, window, sheet, 1.)
 }
 
-fn show_sheet_at_display_scale(
+pub(super) fn show_sheet_at_display_scale(
     settings_dir: &Path,
     window: (f32, f32),
     sheet: (u32, u32),
@@ -80,7 +84,7 @@ fn show_sheet_at_display_scale(
     runner
 }
 
-fn label_area(runner: &TestingRunner, is_wanted: impl Fn(&str) -> bool) -> Option<Area> {
+pub(super) fn label_area(runner: &TestingRunner, is_wanted: impl Fn(&str) -> bool) -> Option<Area> {
     runner.find(|node, element| {
         Label::try_downcast(element)
             .filter(|label| is_wanted(&label.text))
@@ -88,7 +92,7 @@ fn label_area(runner: &TestingRunner, is_wanted: impl Fn(&str) -> bool) -> Optio
     })
 }
 
-fn sheet_area(runner: &TestingRunner) -> Area {
+pub(super) fn sheet_area(runner: &TestingRunner) -> Area {
     runner
         .find(|node, element| {
             (element.accessibility().builder.label() == Some(SHEET)).then(|| area_of(&node))
@@ -110,7 +114,7 @@ fn scale_percent(runner: &TestingRunner) -> u32 {
         .expect("missing the scale")
 }
 
-fn image_areas(runner: &TestingRunner) -> Vec<Area> {
+pub(super) fn image_areas(runner: &TestingRunner) -> Vec<Area> {
     runner.find_many(|node, element| {
         (element.accessibility().builder.label() == Some(IMAGE)).then(|| area_of(&node))
     })
@@ -125,13 +129,18 @@ fn sheet_is_highlighted(runner: &TestingRunner) -> bool {
         .expect("missing the sheet")
 }
 
-fn png(dir: &Path, name: &str, width: u32, height: u32) -> PathBuf {
+pub(super) fn png(dir: &Path, name: &str, width: u32, height: u32) -> PathBuf {
     let path = dir.join(name);
     image::RgbImage::new(width, height).save(&path).unwrap();
     path
 }
 
-fn send_files(runner: &mut TestingRunner, name: FileEventName, files: &[PathBuf], at: (f32, f32)) {
+pub(super) fn send_files(
+    runner: &mut TestingRunner,
+    name: FileEventName,
+    files: &[PathBuf],
+    at: (f32, f32),
+) {
     runner.send_event(PlatformEvent::File {
         name,
         cursor: (at.0 as f64, at.1 as f64).into(),
@@ -141,11 +150,11 @@ fn send_files(runner: &mut TestingRunner, name: FileEventName, files: &[PathBuf]
     runner.sync_and_update();
 }
 
-fn drop_files(runner: &mut TestingRunner, files: &[PathBuf], at: (f32, f32)) {
+pub(super) fn drop_files(runner: &mut TestingRunner, files: &[PathBuf], at: (f32, f32)) {
     send_files(runner, FileEventName::FileDrop, files, at);
 }
 
-fn assert_near(actual: f32, expected: f32) {
+pub(super) fn assert_near(actual: f32, expected: f32) {
     assert!(
         (actual - expected).abs() <= 1.,
         "{actual} is not near {expected}"
