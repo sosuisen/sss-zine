@@ -47,6 +47,21 @@ cargo run -p storymap-image
 cargo test --workspace
 ```
 
+## Formatting
+
+rustfmt formats the code.
+Run it after each edit:
+
+```
+cargo fmt --all
+```
+
+Check the format before you open a pull request:
+
+```
+cargo fmt --all --check
+```
+
 ## Documentation lints
 
 The lints of Clippy, rustc, and rustdoc check the doc comments.
@@ -63,6 +78,9 @@ A missing section is an error. The other lints give warnings.
 Fix the warnings too.
 
 The settings are in the `[workspace.lints]` tables of `Cargo.toml`.
+
+Clippy and rustc also give the warnings that are on by default.
+Fix them too.
 
 Caution: the two lints for these sections check only public functions.
 The lint for `# Panics` sees a panic only in the body of the function itself.
