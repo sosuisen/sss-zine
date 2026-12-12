@@ -111,4 +111,4 @@ The settings are in `.cargo/mutants.toml`.
 This file is left out of the coverage and the mutation tests.
 An ordinary test cannot run it.
 
-- `crates/sss-zine/src/main.rs`: the entry point. It opens the window.
+- `crates/sss-zine/src/main.rs`: the entry point. It builds the model and the file access, and opens the window.
