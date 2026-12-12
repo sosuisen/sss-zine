@@ -70,7 +70,7 @@ impl Frame {
 }
 
 fn dragged(start: i32, length: u32, side: Side, to: f32) -> (i32, u32) {
-    let to = i64::from(to as i32);
+    let to = i64::from(to.round() as i32);
     let end = i64::from(start) + i64::from(length);
     match side {
         Side::Start => {
