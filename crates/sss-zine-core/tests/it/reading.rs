@@ -388,17 +388,18 @@ fn limit_of_a_save_file_is_512_mb() {
     assert_eq!(MAX_SAVE_FILE_SIZE, 512 * 1024 * 1024);
 }
 
-// zipの中身は、展開した後の大きさの合計が上限までなら読み解け、上限を1バイトでも超えると、大きすぎるという誤りになる。合計は、manifest.jsonと、画像のPNGの大きさを足した数である。manifest.jsonだけで上限を超えるときも、同じである。
+// zipの中身は、展開した後の大きさの合計が上限までなら読み解け、上限を1バイトでも超えると、大きすぎるという誤りになる。合計は、manifest.jsonと、画像のPNGと、PNGをデコードした画素の大きさを足した数である。画素は、1つにつき4バイトである。画素を数えなければ収まる上限でも、manifest.jsonだけで上限を超えるときも、同じ誤りになる。
 #[test]
 fn contents_are_read_up_to_the_limit_and_refused_one_byte_over_it() {
     let manifest = manifest().to_string().into_bytes();
     let png = rgba_png(4, 3);
     let manifest_size = manifest.len() as u64;
-    let total = manifest_size + png.len() as u64;
+    let packed = manifest_size + png.len() as u64;
+    let total = packed + 4 * 3 * 4;
     let file = zip_of(&[("manifest.json", manifest), ("images/1.png", png)]);
 
     assert!(read_zine(&file, total).is_ok());
-    for limit in [total - 1, manifest_size, manifest_size - 1, 0] {
+    for limit in [total - 1, packed, manifest_size, manifest_size - 1, 0] {
         assert_eq!(
             read_zine(&file, limit).unwrap_err(),
             ReadZineError::TooLarge,
@@ -407,22 +408,109 @@ fn contents_are_read_up_to_the_limit_and_refused_one_byte_over_it() {
     }
 }
 
-// 2つの画像が同じPNGを指しているときは、そのPNGの大きさを2回数える。PNGを2回展開するからである。
+fn images_manifest(width: u32, height: u32, count: usize) -> Value {
+    let image = json!({
+        "type": "image",
+        "x": 0, "y": 0, "width": width, "height": height,
+        "file": "images/1.png",
+        "name": "sample.png"
+    });
+    json!({
+        "version": 1,
+        "sheet": { "width": 1200, "height": 1600 },
+        "objects": vec![image; count]
+    })
+}
+
+// いくつかの画像が同じPNGを指しているときは、そのPNGと、その画素の大きさを、画像の数だけ数える。画像ごとに、PNGを展開し、デコードするからである。5つの画像で確かめる。合計がちょうど上限なら読み解け、1バイトでも超えると、大きすぎるという誤りになる。
 #[test]
-fn png_that_two_images_name_counts_twice() {
-    let mut manifest = manifest();
-    let image = manifest["objects"][0].clone();
-    manifest["objects"].as_array_mut().unwrap().push(image);
-    let manifest = manifest.to_string().into_bytes();
-    let png = rgba_png(4, 3);
-    let total = (manifest.len() + 2 * png.len()) as u64;
+fn png_that_several_images_name_counts_once_for_each_image() {
+    let manifest = images_manifest(50, 50, 5).to_string().into_bytes();
+    let png = rgba_png(50, 50);
+    let total = (manifest.len() + 5 * (png.len() + 50 * 50 * 4)) as u64;
     let file = zip_of(&[("manifest.json", manifest), ("images/1.png", png)]);
 
-    assert_eq!(read_zine(&file, total).unwrap().objects().len(), 3);
+    assert_eq!(read_zine(&file, total).unwrap().objects().len(), 5);
     assert_eq!(
         read_zine(&file, total - 1).unwrap_err(),
         ReadZineError::TooLarge
     );
+}
+
+// よく縮む画像は、PNGが小さくても、画素の大きさで上限を超える。200px×200pxの透明な画像の画素は、160000バイトである。ファイルより大きい上限でも、画素が収まらなければ、大きすぎるという誤りになる。
+#[test]
+fn pixels_of_an_image_that_packs_well_count_against_the_limit() {
+    let manifest = images_manifest(200, 200, 1).to_string().into_bytes();
+    let png = rgba_png(200, 200);
+    let total = (manifest.len() + png.len() + 200 * 200 * 4) as u64;
+    let file = zip_of(&[("manifest.json", manifest), ("images/1.png", png)]);
+    assert!(file.len() < 100_000, "{}", file.len());
+
+    assert_eq!(
+        read_zine(&file, 100_000).unwrap_err(),
+        ReadZineError::TooLarge
+    );
+    assert!(read_zine(&file, total).is_ok());
+}
+
+// 画素の大きさは、manifest.jsonの幅と高さではなく、PNGの見出しの幅と高さで数える。manifest.jsonが4px×3pxと書いていても、PNGが200px×200pxなら、その画素で上限を超える。上限が足りるときは、大きさが合わないので、読み解けないという誤りになる。
+#[test]
+fn pixels_are_counted_from_the_png_and_not_from_the_manifest() {
+    let manifest = images_manifest(4, 3, 1).to_string().into_bytes();
+    let png = rgba_png(200, 200);
+    let packed = (manifest.len() + png.len()) as u64;
+    let file = zip_of(&[("manifest.json", manifest), ("images/1.png", png)]);
+
+    assert_eq!(
+        read_zine(&file, packed + 4 * 3 * 4).unwrap_err(),
+        ReadZineError::TooLarge
+    );
+    assert_eq!(
+        read_zine(&file, packed + 200 * 200 * 4).unwrap_err(),
+        ReadZineError::Invalid
+    );
+}
+
+fn crc32(bytes: &[u8]) -> u32 {
+    let mut crc = u32::MAX;
+    for byte in bytes {
+        crc ^= u32::from(*byte);
+        for _ in 0..8 {
+            let low_bit = crc & 1;
+            crc >>= 1;
+            if low_bit == 1 {
+                crc ^= 0xEDB8_8320;
+            }
+        }
+    }
+    !crc
+}
+
+pub(super) fn file_with_png_declaring(width: u32, height: u32) -> Vec<u8> {
+    let mut png = rgba_png(4, 3);
+    png[16..20].copy_from_slice(&width.to_be_bytes());
+    png[20..24].copy_from_slice(&height.to_be_bytes());
+    let crc = crc32(&png[12..29]);
+    png[29..33].copy_from_slice(&crc.to_be_bytes());
+    zip_of(&[
+        (
+            "manifest.json",
+            images_manifest(width, height, 1).to_string().into_bytes(),
+        ),
+        ("images/1.png", png),
+    ])
+}
+
+// PNGの見出しが16384px×16384pxと書いている画像は、画素が512MBを超えるので、512MBの上限では、大きすぎるという誤りになる。画素をデコードする前に分かるので、テストは大きいデータを作らない。見出しが4px×3pxのままなら、読み解ける。
+#[test]
+fn png_that_declares_more_pixels_than_512_mb_is_refused_before_it_is_decoded() {
+    let file = file_with_png_declaring(16384, 16384);
+
+    assert_eq!(
+        read_zine(&file, MAX_SAVE_FILE_SIZE).unwrap_err(),
+        ReadZineError::TooLarge
+    );
+    assert!(read_zine(&file_with_png_declaring(4, 3), MAX_SAVE_FILE_SIZE).is_ok());
 }
 
 // 上限は、ファイルの大きさではなく、展開した後の大きさに掛かる。よく縮む長い文字を持つファイルは、ファイルが上限より小さくても、大きすぎるという誤りになる。上限が展開した後の大きさ以上なら、読み解ける。

@@ -1,12 +1,12 @@
 use std::{collections::HashSet, path::PathBuf};
 
 use sss_zine_core::{
-    Effect, Event, FileEffect, Model, Object, ObjectId, OpenFailure, ScreenEffect, Selection,
-    SheetSize, TextSelectedEvent,
+    Effect, Event, FileEffect, MAX_SAVE_FILE_SIZE, Model, Object, ObjectId, OpenFailure,
+    ReadZineError, ScreenEffect, Selection, SheetSize, TextSelectedEvent, read_zine,
 };
 
 use super::images::{drop_at, model_with_sheet, png};
-use super::reading::zip_of;
+use super::reading::{file_with_png_declaring, zip_of};
 use super::saving::{
     Saved, model_with_image_and_selected_text, model_with_image_text_image,
     model_with_selected_empty_text, models_in_every_selection_state, operations_of_the_artist,
@@ -254,6 +254,27 @@ fn file_that_cannot_be_opened_is_kept_as_a_failure_and_changes_nothing() {
             assert_eq!(model.sheet().cloned(), sheet);
             assert_eq!(model.selection(), selection);
         }
+    }
+}
+
+// 中身が上限の512MBを超える保存のファイルが届いたときも、モデルは、開けなかったことを覚える。台紙も選択も変わらず、エフェクトも返らない。PNGの見出しが16384px×16384pxと書いているファイルで確かめる。このファイルは、読み解くと、大きすぎるという誤りになる。
+#[test]
+fn file_with_contents_over_the_limit_is_kept_as_a_failure_and_changes_nothing() {
+    let file = file_with_png_declaring(16384, 16384);
+    assert_eq!(
+        read_zine(&file, MAX_SAVE_FILE_SIZE).unwrap_err(),
+        ReadZineError::TooLarge
+    );
+    for mut model in models_before_and_after_the_sheet_is_made() {
+        let sheet = model.sheet().cloned();
+        let selection = model.selection();
+
+        let effects = read(&mut model, Some(file.clone()));
+
+        assert_eq!(effects, [], "{selection:?}");
+        assert_eq!(model.open_failure(), Some(OpenFailure::Unreadable));
+        assert_eq!(model.sheet().cloned(), sheet);
+        assert_eq!(model.selection(), selection);
     }
 }
 
