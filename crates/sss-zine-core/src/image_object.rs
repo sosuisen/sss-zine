@@ -66,16 +66,6 @@ impl ImageObject {
         self.y
     }
 
-    /// Returns whether the image contains the point, in pixels of the sheet.
-    ///
-    /// The left and top edges are inside. The right and bottom edges are outside.
-    pub fn contains(&self, point: (f32, f32)) -> bool {
-        let left = self.x as f32;
-        let top = self.y as f32;
-        (left..left + self.width as f32).contains(&point.0)
-            && (top..top + self.height as f32).contains(&point.1)
-    }
-
     /// Returns the decoded pixels of the image.
     ///
     /// The pixels go row by row from the top left.

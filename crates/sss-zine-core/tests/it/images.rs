@@ -4,7 +4,7 @@ use std::{
 };
 
 use image::{ImageFormat, RgbImage, RgbaImage};
-use sss_zine_core::{Event, Model, Selection, SheetSize};
+use sss_zine_core::{Event, ImageObject, Model, Object, Selection, SheetSize};
 use tempfile::TempDir;
 
 pub(super) fn model_with_sheet(settings_dir: &Path) -> Model {
@@ -19,6 +19,17 @@ fn image_file(dir: &Path, name: &str, format: ImageFormat, width: u32, height: u
         .save_with_format(&path, format)
         .unwrap();
     path
+}
+
+pub(super) fn images_of(model: &Model) -> Vec<ImageObject> {
+    model
+        .sheet()
+        .unwrap()
+        .objects()
+        .iter()
+        .filter_map(Object::as_image)
+        .cloned()
+        .collect()
 }
 
 pub(super) fn png(dir: &Path, name: &str, width: u32, height: u32) -> PathBuf {
@@ -39,7 +50,7 @@ fn new_sheet_has_no_image_and_no_selection() {
 
     let model = model_with_sheet(dir.path());
 
-    assert!(model.sheet().unwrap().images().is_empty());
+    assert!(images_of(&model).is_empty());
     assert_eq!(model.selection(), Selection::NoSelection);
 }
 
@@ -52,7 +63,7 @@ fn dropped_png_file_is_added_at_its_pixel_size() {
 
     drop_at(&mut model, &file, 500., 400.);
 
-    let images = model.sheet().unwrap().images();
+    let images = images_of(&model);
     assert_eq!(images.len(), 1);
     assert_eq!(images[0].path(), file);
     assert_eq!((images[0].width(), images[0].height()), (200, 100));
@@ -67,7 +78,7 @@ fn image_tells_its_file_name() {
 
     drop_at(&mut model, &file, 500., 400.);
 
-    assert_eq!(model.sheet().unwrap().images()[0].file_name(), "sample.png");
+    assert_eq!(images_of(&model)[0].file_name(), "sample.png");
 }
 
 // JPEGのファイルも、同じように追加される。
@@ -79,7 +90,7 @@ fn dropped_jpeg_file_is_added_at_its_pixel_size() {
 
     drop_at(&mut model, &file, 500., 400.);
 
-    let images = model.sheet().unwrap().images();
+    let images = images_of(&model);
     assert_eq!(images.len(), 1);
     assert_eq!((images[0].width(), images[0].height()), (64, 48));
 }
@@ -100,7 +111,7 @@ fn image_holds_its_decoded_pixels() {
 
     drop_at(&mut model, &file, 500., 400.);
 
-    let images = model.sheet().unwrap().images();
+    let images = images_of(&model);
     assert_eq!(images[0].pixels()[..], pixels);
 }
 
@@ -113,7 +124,8 @@ fn pixels_of_a_jpeg_image_are_opaque() {
 
     drop_at(&mut model, &file, 500., 400.);
 
-    let pixels = model.sheet().unwrap().images()[0].pixels();
+    let images = images_of(&model);
+    let pixels = images[0].pixels();
     assert_eq!(pixels.len(), 3 * 2 * 4);
     assert!(pixels.chunks(4).all(|pixel| pixel[3] == 255));
 }
@@ -129,7 +141,7 @@ fn dropping_a_truncated_png_file_does_nothing() {
 
     drop_at(&mut model, &file, 500., 400.);
 
-    assert!(model.sheet().unwrap().images().is_empty());
+    assert!(images_of(&model).is_empty());
 }
 
 // 画像の中心が、落とした位置に来る。200px×100pxの画像を(500, 400)に落とすと、左上は(400, 350)である。
@@ -141,7 +153,7 @@ fn center_of_the_image_comes_to_the_drop_point() {
 
     drop_at(&mut model, &file, 500., 400.);
 
-    let image = &model.sheet().unwrap().images()[0];
+    let image = &images_of(&model)[0];
     assert_eq!((image.x(), image.y()), (400, 350));
 }
 
@@ -154,7 +166,7 @@ fn image_dropped_near_the_edge_sticks_out_of_the_sheet() {
 
     drop_at(&mut model, &file, 10., 790.);
 
-    let image = &model.sheet().unwrap().images()[0];
+    let image = &images_of(&model)[0];
     assert_eq!((image.x(), image.y()), (-90, 740));
 }
 
@@ -169,7 +181,7 @@ fn position_of_the_image_is_rounded_to_whole_pixels() {
 
         drop_at(&mut model, &file, point, point);
 
-        let image = &model.sheet().unwrap().images()[0];
+        let image = &images_of(&model)[0];
         assert_eq!((image.x(), image.y()), (9, 8), "dropped at {point}");
     }
 }
@@ -185,7 +197,7 @@ fn image_dropped_outside_the_sheet_is_placed_at_the_center() {
 
         drop_at(&mut model, &file, outside.0, outside.1);
 
-        let image = &model.sheet().unwrap().images()[0];
+        let image = &images_of(&model)[0];
         assert_eq!((image.x(), image.y()), (400, 350), "{outside:?}");
     }
 }
@@ -201,7 +213,7 @@ fn edge_of_the_sheet_is_inside_the_sheet() {
 
         drop_at(&mut model, &file, corner.0, corner.1);
 
-        let image = &model.sheet().unwrap().images()[0];
+        let image = &images_of(&model)[0];
         assert_eq!((image.x(), image.y()), expected, "{corner:?}");
     }
 }
@@ -218,7 +230,7 @@ fn image_dropped_at_an_unknown_point_is_placed_at_the_center() {
         at: None,
     });
 
-    let image = &model.sheet().unwrap().images()[0];
+    let image = &images_of(&model)[0];
     assert_eq!((image.x(), image.y()), (400, 350));
 }
 
@@ -231,7 +243,7 @@ fn added_image_is_selected() {
 
     drop_at(&mut model, &file, 500., 400.);
 
-    let id = model.sheet().unwrap().images()[0].id();
+    let id = images_of(&model)[0].id();
     assert_eq!(model.selection(), Selection::ImageSelected(id));
 }
 
@@ -246,7 +258,7 @@ fn second_image_is_added_above_the_first_and_selected() {
     drop_at(&mut model, &first, 500., 400.);
     drop_at(&mut model, &second, 100., 100.);
 
-    let images = model.sheet().unwrap().images();
+    let images = images_of(&model);
     assert_eq!(images.len(), 2);
     assert_eq!(images[0].path(), first);
     assert_eq!(images[1].path(), second);
@@ -264,7 +276,7 @@ fn same_file_dropped_twice_makes_two_images() {
     drop_at(&mut model, &file, 500., 400.);
     drop_at(&mut model, &file, 500., 400.);
 
-    let images = model.sheet().unwrap().images();
+    let images = images_of(&model);
     assert_eq!(images.len(), 2);
     assert_ne!(images[0].id(), images[1].id());
 }
@@ -284,7 +296,7 @@ fn dropping_several_files_at_once_does_nothing() {
         at: Some((500., 400.)),
     });
 
-    assert_eq!(model.sheet().unwrap().images().len(), 1);
+    assert_eq!(images_of(&model).len(), 1);
     assert_eq!(model.selection(), selection);
 }
 
@@ -305,7 +317,7 @@ fn dropping_a_file_that_is_not_png_or_jpeg_does_nothing() {
 
         drop_at(&mut model, &file, 500., 400.);
 
-        assert!(model.sheet().unwrap().images().is_empty(), "{file:?}");
+        assert!(images_of(&model).is_empty(), "{file:?}");
         assert_eq!(model.selection(), Selection::NoSelection, "{file:?}");
     }
 }
@@ -319,7 +331,7 @@ fn format_is_decided_by_the_content_of_the_file() {
 
     drop_at(&mut model, &file, 500., 400.);
 
-    assert_eq!(model.sheet().unwrap().images().len(), 1);
+    assert_eq!(images_of(&model).len(), 1);
 }
 
 // 台紙が作られる前にファイルを落とすイベントが届くと、panicする。
