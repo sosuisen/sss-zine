@@ -73,9 +73,9 @@ pub(super) fn drop_at(model: &mut Model, file: &ImageFile, x: f32, y: f32) {
     drop_file(model, file, Some((x, y)));
 }
 
-// ファイルを1つ落とすと、モデルは、そのファイルを読むことを画面に頼む。中身が届くまで、画像は追加されず、選択も変わらない。
+// ファイルを1つ落とすと、モデルは、そのファイルを読むエフェクトを返す。中身が届くまで、画像は追加されず、選択も変わらない。
 #[test]
-fn dropping_one_file_asks_the_screen_to_read_it() {
+fn dropping_one_file_returns_the_effect_that_reads_it() {
     let mut model = model_with_sheet();
 
     let effects = model.handle(Event::FilesDropped {
@@ -94,9 +94,9 @@ fn dropping_one_file_asks_the_screen_to_read_it() {
     assert_eq!(model.selection(), Selection::NoSelection);
 }
 
-// ファイルの中身が届いて画像が追加されるとき、モデルは、画面に何も頼まない。
+// ファイルの中身が届いて画像が追加されるとき、エフェクトは返らない。
 #[test]
-fn adding_an_image_asks_nothing_of_the_screen() {
+fn adding_an_image_returns_no_effect() {
     let mut model = model_with_sheet();
 
     let effects = file_read(&mut model, &png("sample.png", 200, 100), Some((500., 400.)));
@@ -319,7 +319,7 @@ fn same_file_dropped_twice_makes_two_images() {
     assert_ne!(images[0].id(), images[1].id());
 }
 
-// 複数のファイルを一度に落としても、何も追加されず、選択も変わらない。モデルは、画面に何も頼まない。
+// 複数のファイルを一度に落としても、何も追加されず、選択も変わらない。エフェクトも返らない。
 #[test]
 fn dropping_several_files_at_once_does_nothing() {
     let mut model = model_with_sheet();
@@ -338,9 +338,9 @@ fn dropping_several_files_at_once_does_nothing() {
     assert_eq!(model.selection(), selection);
 }
 
-// PNGでもJPEGでもないファイルの中身が届いても、何も追加されず、選択も変わらない。モデルは、画面に何も頼まない。GIF、テキスト、空のファイルで確かめる。
+// PNGでもJPEGでもないファイルの中身が届いても、何も追加されず、選択も変わらない。エフェクトも返らない。GIF、テキスト、空のファイルで確かめる。
 #[test]
-fn dropping_a_file_that_is_not_png_or_jpeg_does_nothing() {
+fn file_content_that_is_not_png_or_jpeg_does_nothing() {
     let gif = file("sample.gif", b"GIF89a\x10\x00\x10\x00\x00\x00\x00;");
     let text = file("sample.txt", b"sample");
     let empty = file("empty.png", b"");
@@ -356,7 +356,7 @@ fn dropping_a_file_that_is_not_png_or_jpeg_does_nothing() {
     }
 }
 
-// 画面がファイルを読めなかったときは、中身のない知らせが届く。何も追加されず、選択も変わらない。モデルは、画面に何も頼まない。
+// ファイルを読めなかったときは、中身のないイベントが届く。何も追加されず、選択も変わらない。エフェクトも返らない。
 #[test]
 fn file_that_could_not_be_read_does_nothing() {
     let mut model = model_with_sheet();

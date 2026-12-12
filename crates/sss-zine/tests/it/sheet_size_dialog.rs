@@ -154,6 +154,19 @@ fn created_sheet_size_is_in_the_dialog_at_the_next_launch() {
     );
 }
 
+// 設定を保存できなくても、台紙は作られる。前回のサイズは、入力の手間を省くだけのものだからである。
+#[test]
+fn sheet_is_shown_even_when_the_settings_cannot_be_saved() {
+    let dir = TempDir::new().unwrap();
+    let blocked = dir.path().join("blocked");
+    fs::write(&blocked, "").unwrap();
+    let mut runner = launch(&blocked);
+
+    click_label(&mut runner, CREATE);
+
+    assert!(has_label(&runner, "1192px × 1684px"));
+}
+
 // 入力欄に打った数が、台紙のサイズになる。1192の後ろに0を打つと、横は11920pxになる。
 #[test]
 fn typed_width_becomes_the_width_of_the_sheet() {
