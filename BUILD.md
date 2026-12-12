@@ -101,6 +101,34 @@ No lint checks these rules. Follow them by hand.
   The Japanese line above each test stays: it is the specification of the test.
   The `//!` comment at the top of a crate stays. This includes `main.rs` and the test crates.
 
+## Rust version
+
+`rust-toolchain.toml` names the Rust version of this workspace.
+rustup installs that version the first time you run a `cargo` command here.
+The CI uses the same file.
+To move to a new version, change the number in a pull request.
+The `tools` workspace uses the same version, but the CI does not check it. Build the tools by hand after you change the version.
+
+## CI
+
+GitHub Actions runs the checks for every pull request and for every push to `main`.
+The workflow is `.github/workflows/ci.yml`. It runs on Windows.
+
+It runs these commands:
+
+```
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo doc --no-deps --workspace
+cargo cov --summary-only
+```
+
+A warning from Clippy or rustdoc fails the CI.
+The CI does not run the mutation tests. Run them on your machine before a pull request.
+The CI does not check the `tools` workspace.
+
+When a change touches only `docs/`, Markdown files, `LICENSE` or `tools/`, the CI skips the commands and passes.
+
 ## Coverage and mutation testing
 
 [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov) measures the coverage.
