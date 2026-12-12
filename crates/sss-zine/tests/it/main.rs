@@ -6,3 +6,4 @@ mod selection;
 mod sheet_size_dialog;
 mod sheet_view;
 mod text;
+mod typing;

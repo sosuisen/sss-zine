@@ -17,19 +17,19 @@ const PANEL: &str = "オブジェクトパネル";
 const EMPTY: &str = "オブジェクトはありません";
 const RED: [u8; 3] = [255, 0, 0];
 
-struct Item {
-    name: String,
-    area: Area,
-    is_selected: bool,
+pub(super) struct Item {
+    pub(super) name: String,
+    pub(super) area: Area,
+    pub(super) is_selected: bool,
 }
 
-fn labelled_areas(runner: &TestingRunner, label: &str) -> Vec<Area> {
+pub(super) fn labelled_areas(runner: &TestingRunner, label: &str) -> Vec<Area> {
     runner.find_many(|node, element| {
         (element.accessibility().builder.label() == Some(label)).then(|| area_of(&node))
     })
 }
 
-fn items(runner: &TestingRunner) -> Vec<Item> {
+pub(super) fn items(runner: &TestingRunner) -> Vec<Item> {
     runner.find_many(|node, element| {
         let accessibility = element.accessibility();
         (accessibility.builder.role() == AccessibilityRole::ListItem).then(|| Item {
@@ -40,17 +40,17 @@ fn items(runner: &TestingRunner) -> Vec<Item> {
     })
 }
 
-fn click(runner: &mut TestingRunner, at: (f32, f32)) {
+pub(super) fn click(runner: &mut TestingRunner, at: (f32, f32)) {
     runner.click_cursor((f64::from(at.0), f64::from(at.1)));
     runner.poll(Duration::from_millis(10), Duration::from_millis(300));
 }
 
-fn add_text(runner: &mut TestingRunner) {
+pub(super) fn add_text(runner: &mut TestingRunner) {
     let button = label_area(runner, |text| text == ADD_TEXT).expect("missing the add button");
     click(runner, button.center());
 }
 
-fn text_areas(runner: &TestingRunner) -> Vec<Area> {
+pub(super) fn text_areas(runner: &TestingRunner) -> Vec<Area> {
     labelled_areas(runner, TEXT_OBJECT)
 }
 
