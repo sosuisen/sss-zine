@@ -135,15 +135,15 @@ UIは、読んだ`Model`を複製して、複製に`Model::handle`を呼ぶこ�
 事前条件は次の3つである。
 
 - 台紙がすでにあるときに`Event::SheetSizeChosen`が届かない。
-- 台紙が作られる前に`Event::FilesDropped`、`Event::FileRead`、`Event::AddTextPressed`、`Event::ObjectClicked`、`Event::ViewResized`が届かない。
-- `Event::ObjectClicked`が台紙の上にあるオブジェクトのIDを持つ。
+- 台紙が作られる前に`Event::FilesDropped`、`Event::FileRead`、`Event::AddTextPressed`、`Event::ObjectClicked`、`Event::ObjectReordered`、`Event::ViewResized`が届かない。
+- `Event::ObjectClicked`と`Event::ObjectReordered`が台紙の上にあるオブジェクトのIDを持つ。
 
 違反1つにつき`#[should_panic]`のテストを1つ書く。
 たとえば、`sheet_size_chosen_event_panics_when_a_sheet_exists`と、`object_clicked_event_panics_for_an_object_that_is_not_on_the_sheet`である。
 
 ### 遷移のテスト
 
-遷移のテストは`crates/sss-zine-core/tests/it/`の`selection.rs`、`images.rs`、`text.rs`、`typing.rs`、`moving.rs`にある。
+遷移のテストは`crates/sss-zine-core/tests/it/`の`selection.rs`、`images.rs`、`text.rs`、`typing.rs`、`moving.rs`、`reordering.rs`にある。
 テストでは、ある状態を作り、イベントを渡し、`Model::selection`の値を確かめる。
 たとえば、`added_text_is_selected_from_any_state`は、3つの状態のそれぞれで`Event::AddTextPressed`を渡す。
 届いてよいが何もしない場合もテストで確かめる。状態が変わらないこととエフェクトが返らないことを見る。

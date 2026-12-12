@@ -57,7 +57,7 @@ sss-zine ──→ sss-zine-ui ──→ sss-zine-dispatcher ──→ sss-zine-
 
 | 型 | 送ってよいとき | 今あるイベント | 送り方 |
 | --- | --- | --- | --- |
-| `Event` | どの状態でも | `SheetSizeChosen(SheetSize)`、`FilesDropped { paths, at }`、`FileRead { path, at, bytes }`、`AddTextPressed`、`ObjectClicked(ObjectId)`、`ViewResized { width, height }` | `Model::handle` |
+| `Event` | どの状態でも | `SheetSizeChosen(SheetSize)`、`FilesDropped { paths, at }`、`FileRead { path, at, bytes }`、`AddTextPressed`、`ObjectClicked(ObjectId)`、`ObjectReordered { id, to }`、`ViewResized { width, height }` | `Model::handle` |
 | `SelectedEvent` | オブジェクトを選択しているとき | `Dragged { x, y }` | `SelectedObject::handle` |
 | `TextSelectedEvent` | テキストを選択しているとき | `CharactersTyped(String)`、`BackspacePressed`、`EnterPressed`、`CompositionChanged(String)` | `SelectedText::handle` |
 
@@ -65,6 +65,8 @@ sss-zine ──→ sss-zine-ui ──→ sss-zine-dispatcher ──→ sss-zine-
 `SelectedText`は、`Model::selected_text_mut`が返す。テキストが選択されていないときは、`None`が返る。そのため、`TextSelectedEvent`を、テキストを選択していないときに送る手段はない。
 文字は、テキストの末尾にだけ足せる。`CharactersTyped`は末尾に文字を足し、`BackspacePressed`は末尾の1文字（Unicodeのスカラー値1つ）を消し、`EnterPressed`は末尾に改行を足す。
 日本語入力の変換中の文字は、`Model`が、テキストの文字とは別に持つ（`Model::composition`）。`CompositionChanged`で変わる。選択が別のオブジェクトに移ると、変換中の文字は捨てる。
+`ObjectReordered`は、重ね順を変える。どの状態でも送ってよい（ADR 003）。`id`のオブジェクトを、リストの中で、`to`のオブジェクトがある位置へ動かす（ADR 005）。間にあるオブジェクトは、1つずつずれる。選択と、変換中の文字は変わらない。`id`と`to`が同じときは、何も変わらない。
+動かす先は、番号ではなく、オブジェクトのIDで表す。リストの外の位置は、渡せない。`id`か`to`が台紙の上にないときは、panicする。
 `Selection`の列挙子は、`NoSelection`、`ImageSelected`、`TextSelected`の3つである。
 新しいテキストの中身は、`Model`が決める。文字はなく、フォントサイズは32px、枠は幅400px、高さ100pxである。枠の中心を、台紙の中心に合わせる。
 `Model::new`は、設定のファイルの中身を受け取る。ファイルがないときは、`None`を受け取る。
@@ -110,7 +112,11 @@ UIは、`Store::model`で`Model`を読むだけである。すべてのイベン
 
 横と縦の入力欄の文字列は、`SheetSizeDialog`がViewModelとして持つ。
 台紙の画面は、コンポーネント`SheetView`である。左に、上の帯（台紙のサイズと表示倍率）と、その下の台紙を描く。右に、オブジェクトパネルを描く。
-オブジェクトパネルは、幅が240pxで、ウィンドウの上端から下端までを使う。上端に、「テキストを追加」のボタンを置く。押されると、`Event::AddTextPressed`を`Dispatcher`に渡す。その下に、台紙の上のオブジェクトを、上に重なっているものから順に並べる。画像の項目には、サムネイルとファイル名を出す。テキストの項目には、テキストの文字を出す。項目がクリックされると、`Event::ObjectClicked`を`Model::handle`に渡す。選択されているオブジェクトの項目は、背景の色を変える。
+オブジェクトパネルは、幅が240pxで、ウィンドウの上端から下端までを使う。上端に、「テキストを追加」のボタンを置く。押されると、`Event::AddTextPressed`を`Dispatcher`に渡す。その下に、台紙の上のオブジェクトを、上に重なっているものから順に並べる。画像の項目には、サムネイルとファイル名を出す。テキストの項目には、テキストの文字を出す。項目がクリックされると、`Event::ObjectClicked`を`Dispatcher`に渡す。選択されているオブジェクトの項目は、背景の色を変える。
+パネルの項目のドラッグは、`SheetView`が、ViewModelの`PanelDrag`として持つ。中身は、ドラッグしているオブジェクトのID、ボタンを押した点、ドラッグが始まったか、カーソルの下の項目のIDである。ボタンを押してから離すまでの間だけ持つ。
+ドラッグは、カーソルが、押した点から4px動くと始まる。
+項目は、上の辺と下の辺に、高さ2pxの帯を持つ。ドロップの位置の線は、この帯に色を付けて描く。線を出しても、項目の位置と大きさは変わらない。
+線を出す辺は、`SheetView`が、`Sheet::objects`の中の2つのオブジェクトの位置を比べて決める。カーソルの下の項目が、ドラッグしている項目より上にあれば上の辺、下にあれば下の辺である。同じ項目なら、線は出さない。
 `SheetView`は、帯の下の領域の大きさをFreyaから受け取り、`Event::ViewResized`で`Model`に伝える。大きさが前と同じときは、伝えない。
 表示倍率は、`Model`が持つ。`Model::scale`は、台紙の全体が、領域から周りの余白16pxずつを除いた所に収まる倍率を返す。領域の大きさが伝わるまでは、`None`を返す。
 `SheetView`は、倍率を自分では計算しない。`Model::scale`を読んで描く。画面の点を台紙の点に直すときは、`Model::sheet_point`を使う。
@@ -206,6 +212,20 @@ Freyaがファイルのドロップを渡すのは、ドロップした後に最
 
 オブジェクトの位置は、`Model`だけが持つ。`SheetView`が覚えるのは、ボタンを押してから離すまでの、押した点とオブジェクトの左上の差だけである。
 上に別の画像が重なった所を押しても、選択されている画像が動く。選択は、オブジェクトパネルでしか替えられないためである（ADR 003）。
+
+### パネルのドラッグで重ね順を変える
+
+1. 描き手が、オブジェクトパネルの項目の上で、マウスのボタンを押す。項目は、`PanelDrag`を作る。オブジェクトのIDと、押した点を入れる。
+2. カーソルが動くたびに、`SheetView`は、押した点からの距離を確かめる。4px以上なら、ドラッグが始まったことを`PanelDrag`に入れる。同時に、カーソルの下の項目のIDを消す。
+3. 続けて、カーソルの下の項目が、自分のIDを`PanelDrag`に入れる。ドラッグが始まっているときだけである。Freyaは、1つのマウスの動きを、先に`SheetView`に、次に項目に渡す。そのため、カーソルが項目の外にあるときは、IDは消えたままになる。
+4. `SheetView`は、`PanelDrag`を読んで、カーソルの下の項目に、ドロップの位置の線を描く。
+5. ボタンが離されると、`SheetView`は、`PanelDrag`を捨てる。カーソルの下の項目のIDがあれば、`Event::ObjectReordered`を`Dispatcher`に渡す。`id`はドラッグしたオブジェクトで、`to`はカーソルの下の項目のオブジェクトである。元の項目の上で離したときも、渡す。
+6. `Model`は、リストを並べ替える。`id`と`to`が同じなら、何もしない。
+7. `SheetView`が、同じリストから、台紙の上のオブジェクトと、パネルの項目を描き直す。
+
+重ね順は、`Model`だけが持つ。`SheetView`は、順序の写しを持たない（ADR 005）。
+ドラッグが始まった後は、項目の上でボタンを離しても、`Event::ObjectClicked`を渡さない。そのため、ドラッグでは選択は変わらない。
+ドラッグの間、パネルは自動ではスクロールしない。
 
 ## テスト
 
