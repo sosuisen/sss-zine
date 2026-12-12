@@ -163,6 +163,8 @@ impl Component for SheetView {
             .sheet()
             .expect("contract: the sheet screen is shown after the sheet is made");
         let size = sheet.size();
+        let selected_image = model_ref.selected_image();
+        let selected = selected_image.map(ImageObject::id);
 
         let measured = *area.read();
         let scale = measured.map(|area| fit_scale(size, area));
@@ -215,6 +217,9 @@ impl Component for SheetView {
                 })
                 .children(sheet.images().iter().enumerate().map(|(index, image)| {
                     image_view(image, handles.of(image), scale, object_layer(index))
+                }))
+                .maybe_child(selected_image.map(|image| {
+                    selection_frame(image, scale, object_layer(sheet.images().len()))
                 }));
             if *is_file_over.read() {
                 sheet_rect = sheet_rect.border(
@@ -243,7 +248,7 @@ impl Component for SheetView {
                     .child(bar)
                     .child(sheet_area),
             )
-            .child(object_panel(sheet.images(), &handles))
+            .child(object_panel(sheet.images(), &handles, selected, model))
     }
 }
 
@@ -251,7 +256,12 @@ const OBJECT_PANEL_WIDTH: f32 = 240.;
 
 const THUMBNAIL_HEIGHT: f32 = 80.;
 
-fn object_panel(images: &[ImageObject], handles: &ImageHandles) -> Element {
+fn object_panel(
+    images: &[ImageObject],
+    handles: &ImageHandles,
+    selected: Option<ObjectId>,
+    model: State<Model>,
+) -> Element {
     let mut panel = rect()
         .a11y_role(AccessibilityRole::List)
         .a11y_alt("オブジェクトパネル")
@@ -271,23 +281,35 @@ fn object_panel(images: &[ImageObject], handles: &ImageHandles) -> Element {
             ScrollView::new()
                 .width(Size::fill())
                 .height(Size::fill())
-                .children(
-                    images
-                        .iter()
-                        .rev()
-                        .map(|image| object_item(image, handles.of(image))),
-                ),
+                .children(images.iter().rev().map(|image| {
+                    let is_selected = selected == Some(image.id());
+                    object_item(image, handles.of(image), is_selected, model)
+                })),
         );
     }
     panel.into_element()
 }
 
-fn object_item(object: &ImageObject, handle: ImageHandle) -> Element {
+fn object_item(
+    object: &ImageObject,
+    handle: ImageHandle,
+    is_selected: bool,
+    mut model: State<Model>,
+) -> Element {
     let name = object.file_name();
+    let id = object.id();
+    let background = if is_selected {
+        SELECTION_COLOR
+    } else {
+        (45, 45, 45)
+    };
     rect()
-        .key(object.id())
+        .key(id)
         .a11y_role(AccessibilityRole::ListItem)
         .a11y_alt(name.clone())
+        .a11y_builder(move |node| node.set_selected(is_selected))
+        .background(background)
+        .on_press(move |_| model.write().handle(ModelEvent::ClickObject(id)))
         .width(Size::fill())
         .padding(8.)
         .spacing(4.)
@@ -313,6 +335,28 @@ fn fit_scale(size: SheetSize, area: (f32, f32)) -> f32 {
 
 fn object_layer(index: usize) -> i16 {
     i16::try_from(index).unwrap_or(i16::MAX)
+}
+
+const SELECTION_COLOR: (u8, u8, u8) = (0, 120, 255);
+
+fn selection_frame(object: &ImageObject, scale: f32, layer: i16) -> Element {
+    rect()
+        .a11y_alt("選択の枠")
+        .layer(layer)
+        .position(
+            Position::new_absolute()
+                .left(object.x() as f32 * scale)
+                .top(object.y() as f32 * scale),
+        )
+        .width(Size::px(object.width() as f32 * scale))
+        .height(Size::px(object.height() as f32 * scale))
+        .border(
+            Border::new()
+                .fill(SELECTION_COLOR)
+                .width(2.)
+                .alignment(BorderAlignment::Outer),
+        )
+        .into_element()
 }
 
 fn image_view(object: &ImageObject, handle: ImageHandle, scale: f32, layer: i16) -> Element {

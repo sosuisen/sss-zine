@@ -135,7 +135,7 @@ pub(super) fn png(dir: &Path, name: &str, width: u32, height: u32) -> PathBuf {
     path
 }
 
-fn plain_png(dir: &Path, name: &str, size: u32, color: [u8; 3]) -> PathBuf {
+pub(super) fn plain_png(dir: &Path, name: &str, size: u32, color: [u8; 3]) -> PathBuf {
     let path = dir.join(name);
     image::RgbImage::from_pixel(size, size, image::Rgb(color))
         .save(&path)

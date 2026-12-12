@@ -2,4 +2,5 @@
 
 mod images;
 mod model;
+mod selection;
 mod sheet_size;
