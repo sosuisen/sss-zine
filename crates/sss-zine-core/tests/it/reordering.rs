@@ -41,6 +41,19 @@ fn object_moved_down_takes_the_place_and_the_objects_between_go_up() {
     assert_eq!(order(&model), [ids[0], ids[3], ids[1], ids[2]]);
 }
 
+// いちばん下のオブジェクトをいちばん上の位置へ動かすと、いちばん上になり、ほかのオブジェクトはすべて1つずつ下がる。
+#[test]
+fn bottom_object_moved_to_the_top_end_becomes_the_top() {
+    let (mut model, ids) = model_with_images(4);
+
+    model.handle(Event::ObjectReordered {
+        id: ids[0],
+        to: ids[3],
+    });
+
+    assert_eq!(order(&model), [ids[1], ids[2], ids[3], ids[0]]);
+}
+
 // 画像とテキストは、同じ重ね順の中で動く。画像、テキストの順に足した後、テキストを画像の位置へ動かすと、テキストが画像の下になる。
 #[test]
 fn text_and_image_are_reordered_in_the_same_list() {
