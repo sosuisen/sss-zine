@@ -24,6 +24,7 @@ There is no working app yet.
 ## Planned features
 
 - Make a base sheet and set its size.
+- Show the whole base sheet at a zoom level that fits the window.
 - Drag and drop PNG and JPEG files onto the base sheet.
 - Add text to the base sheet.
 - See and change the order of objects in the object panel.
@@ -32,6 +33,7 @@ There is no working app yet.
 - Export a composition as a PNG image.
 
 Later, you will be able to set the background color.
+You will also be able to zoom in and out.
 You will also be able to resize objects and change the font, font size, and text color.
 
 ## What sss-zine does not do
@@ -43,7 +45,8 @@ You will also be able to resize objects and change the font, font size, and text
 
 ## Platforms
 
-sss-zine will run on Windows, macOS, and Linux.
+sss-zine will run on Windows.
+Support for macOS and Linux will come later.
 It will be released on GitHub Releases.
 
 ## Documents
