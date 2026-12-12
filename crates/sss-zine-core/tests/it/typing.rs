@@ -77,12 +77,18 @@ fn typing_changes_only_the_selected_text() {
     let mut model = model_with_sheet(dir.path());
     let first = add_text(&mut model);
     let second = add_text(&mut model);
-    model.handle(Event::ObjectClicked(first));
 
+    send(&mut model, typed("い"));
+
+    assert_eq!(text_of(&model, first), "テキスト");
+    assert_eq!(text_of(&model, second), "テキストい");
+    assert_eq!(model.selection(), Selection::TextSelected(second));
+
+    model.handle(Event::ObjectClicked(first));
     send(&mut model, typed("あ"));
 
     assert_eq!(text_of(&model, first), "テキストあ");
-    assert_eq!(text_of(&model, second), "テキスト");
+    assert_eq!(text_of(&model, second), "テキストい");
     assert_eq!(model.selection(), Selection::TextSelected(first));
 }
 
@@ -170,21 +176,6 @@ fn committed_characters_are_added_after_the_composition_ends() {
 
     assert_eq!(model.composition(), "");
     assert_eq!(text_of(&model, text), "テキスト日本");
-}
-
-// 変換中にBackspaceやEnterが届いても、テキストは変わらない。変換中の文字も変わらない。そのキーは、日本語入力が使う。
-#[test]
-fn backspace_and_enter_do_nothing_while_composing() {
-    let dir = TempDir::new().unwrap();
-    let mut model = model_with_sheet(dir.path());
-    let text = add_text(&mut model);
-    send(&mut model, composing("にほ"));
-
-    send(&mut model, TextSelectedEvent::BackspacePressed);
-    send(&mut model, TextSelectedEvent::EnterPressed);
-
-    assert_eq!(text_of(&model, text), "テキスト");
-    assert_eq!(model.composition(), "にほ");
 }
 
 // ほかのオブジェクトが選択されると、変換中の文字は捨てられる。

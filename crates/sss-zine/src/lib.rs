@@ -160,7 +160,8 @@ impl Component for SheetView {
             Selection::TextSelected(id) => Some(text_focuses.of(id)),
             Selection::NoSelection | Selection::ImageSelected(_) => None,
         };
-        use_side_effect_with_deps(&text_focus, |text_focus| {
+        let is_text_focused = text_focus.is_some_and(|text_focus| text_focus.is_focused());
+        use_side_effect_with_deps(&(text_focus, is_text_focused), |(text_focus, _)| {
             if let Some(text_focus) = text_focus {
                 text_focus.request_focus();
             }
@@ -462,11 +463,9 @@ fn selected_text_view(
 ) -> Element {
     let caret = object.text().encode_utf16().count() + composition.encode_utf16().count();
     let mut send = move |event: TextSelectedEvent| {
-        model
-            .write()
-            .selected_text_mut()
-            .expect("contract: the keys go to a text only while it is selected")
-            .handle(event);
+        if let Some(mut text) = model.write().selected_text_mut() {
+            text.handle(event);
+        }
     };
     text_view(object, scale, layer)
         .span(Span::new(composition).text_decoration(TextDecoration::Underline))
