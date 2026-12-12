@@ -1,0 +1,10 @@
+# The settings of cargo-mutants.
+
+# A mutant that loops for ever runs until the timeout. The default is 5 times the time of
+# the tests without a mutant.
+timeout_multiplier = 2.0
+
+# This file is left out, because no ordinary test can run it.
+# - crates/sss-zine/src/main.rs: the entry point, which opens the window
+# `cargo cov` skips the same file. See .cargo/config.toml.
+exclude_globs = ["crates/sss-zine/src/main.rs"]

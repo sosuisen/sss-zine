@@ -19,7 +19,7 @@ sss-zine does only one thing: it makes one composition at a time.
 ## Status
 
 This project is in an early stage.
-There is no working app yet.
+For now, the app can only make a base sheet of a given size.
 
 ## Planned features
 
@@ -64,6 +64,47 @@ Run this command in the `tools` folder:
 ```
 cargo run -p storymap-image
 ```
+
+### Tests
+
+```
+cargo test --workspace
+```
+
+### Coverage and mutation testing
+
+[cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov) measures the coverage.
+[cargo-mutants](https://mutants.rs/) runs the mutation tests.
+Install the tools once:
+
+```
+rustup component add llvm-tools-preview
+cargo install cargo-llvm-cov --locked
+cargo install cargo-mutants --locked
+```
+
+Measure the coverage:
+
+```
+cargo cov            # a table per file
+cargo cov --html     # a report per line in target/llvm-cov/html/index.html
+```
+
+`cargo cov` fails when the line coverage is below 90%.
+The settings are in `.cargo/config.toml`.
+
+Run the mutation tests before you open a pull request:
+
+```
+cargo mutants
+```
+
+The settings are in `.cargo/mutants.toml`.
+
+This file is left out of the coverage and the mutation tests.
+An ordinary test cannot run it.
+
+- `crates/sss-zine/src/main.rs`: the entry point. It opens the window.
 
 ## License
 

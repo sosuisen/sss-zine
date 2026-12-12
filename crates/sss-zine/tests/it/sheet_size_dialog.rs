@@ -1,0 +1,271 @@
+use std::{fs, path::Path, time::Duration};
+
+use freya::prelude::*;
+use freya_testing::prelude::*;
+use tempfile::TempDir;
+
+const DIALOG_TITLE: &str = "台紙サイズ";
+const CREATE: &str = "作成";
+const WIDTH: &str = "横";
+const A4: &str = "A4(144dpi) - 1192x1684";
+const THREE_TO_FOUR: &str = "3:4 - 1200x1600";
+const SQUARE: &str = "1:1 - 1000x1000";
+const NO_PRESET: &str = "ユーザー指定値";
+const INVALID: &str = "横と縦は、1pxから16384pxまでの整数で入力してください。";
+
+fn launch(settings_dir: &Path) -> TestingRunner {
+    let settings_dir = settings_dir.to_path_buf();
+    let (mut runner, _) = TestingRunner::new(
+        move || sss_zine::root(settings_dir.clone()),
+        (1024., 768.).into(),
+        |_| (),
+        1.,
+    );
+    runner.sync_and_update();
+    runner
+}
+
+fn label_center(runner: &TestingRunner, text: &str) -> Option<(f64, f64)> {
+    runner.find(|node, element| {
+        Label::try_downcast(element)
+            .filter(|label| label.text == text)
+            .map(|_| {
+                let center = node.layout().area.center();
+                (center.x as f64, center.y as f64)
+            })
+    })
+}
+
+fn has_label(runner: &TestingRunner, text: &str) -> bool {
+    label_center(runner, text).is_some()
+}
+
+fn count_labels(runner: &TestingRunner, text: &str) -> usize {
+    runner
+        .find_many(|_, element| Label::try_downcast(element).filter(|label| label.text == text))
+        .len()
+}
+
+fn click_label(runner: &mut TestingRunner, text: &str) {
+    let point = label_center(runner, text).unwrap_or_else(|| panic!("missing label: {text}"));
+    runner.click_cursor(point);
+    // The preset menu opens and closes with a short animation. Let it finish.
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+}
+
+// Types into the width field. The field stands to the right of its label.
+fn type_into_width(runner: &mut TestingRunner, text: &str) {
+    let (x, y) = label_center(runner, WIDTH).expect("missing the width label");
+    runner.click_cursor((x + 60., y));
+    runner.sync_and_update();
+    runner.write_text(text);
+    runner.sync_and_update();
+}
+
+fn save_last_size(settings_dir: &Path, width: u32, height: u32) {
+    fs::write(
+        settings_dir.join("settings.json"),
+        format!(r#"{{"sheet_width": {width}, "sheet_height": {height}}}"#),
+    )
+    .unwrap();
+}
+
+// 起動すると、台紙サイズのダイアログが出る。台紙は、まだ表示されない。
+#[test]
+fn sheet_size_dialog_is_shown_at_launch() {
+    let dir = TempDir::new().unwrap();
+
+    let runner = launch(dir.path());
+
+    assert!(has_label(&runner, DIALOG_TITLE));
+    assert!(!has_label(&runner, "1192px × 1684px"));
+}
+
+// 「作成」を押すと、ダイアログが閉じ、入力されていたサイズの台紙が表示される。初めての起動では、A4(144dpi)の1192px×1684pxが入力されている。
+#[test]
+fn create_button_closes_the_dialog_and_shows_the_sheet() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+
+    click_label(&mut runner, CREATE);
+
+    assert!(!has_label(&runner, DIALOG_TITLE));
+    assert!(has_label(&runner, "1192px × 1684px"));
+}
+
+// ダイアログには、前回のサイズが入力されている。
+#[test]
+fn dialog_starts_with_the_last_sheet_size() {
+    let dir = TempDir::new().unwrap();
+    save_last_size(dir.path(), 640, 480);
+    let mut runner = launch(dir.path());
+
+    click_label(&mut runner, CREATE);
+
+    assert!(has_label(&runner, "640px × 480px"));
+}
+
+// 入力欄に打った数が、台紙のサイズになる。1192の後ろに0を打つと、横は11920pxになる。
+#[test]
+fn typed_width_becomes_the_width_of_the_sheet() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+
+    type_into_width(&mut runner, "0");
+    click_label(&mut runner, CREATE);
+
+    assert!(has_label(&runner, "11920px × 1684px"));
+}
+
+// 入力が台紙サイズとして正しくないとき、その理由が表示され、「作成」を押しても台紙は作られない。1192の後ろに00を打つと、横は上限を超える。
+#[test]
+fn create_button_does_nothing_while_the_input_is_not_a_sheet_size() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+
+    type_into_width(&mut runner, "00");
+    assert!(has_label(&runner, INVALID));
+    click_label(&mut runner, CREATE);
+
+    assert!(has_label(&runner, DIALOG_TITLE));
+    assert!(!dir.path().join("settings.json").exists());
+}
+
+// 入力が正しい間は、正しくない理由は表示されない。
+#[test]
+fn no_reason_is_shown_while_the_input_is_a_sheet_size() {
+    let dir = TempDir::new().unwrap();
+
+    let runner = launch(dir.path());
+
+    assert!(!has_label(&runner, INVALID));
+}
+
+// 初めての起動では、メニューでA4(144dpi)が選ばれている。
+#[test]
+fn a4_is_selected_in_the_menu_on_the_first_launch() {
+    let dir = TempDir::new().unwrap();
+
+    let runner = launch(dir.path());
+
+    assert!(has_label(&runner, A4));
+    assert!(!has_label(&runner, NO_PRESET));
+}
+
+// メニューで規定値を選ぶと、その値が入力欄に入り、メニューはその規定値を選んだ状態になる。
+#[test]
+fn choosing_a_preset_fills_the_fields() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+
+    click_label(&mut runner, A4);
+    click_label(&mut runner, SQUARE);
+    // The menu is closed, so the only preset on the screen is the chosen one.
+    assert_eq!(count_labels(&runner, SQUARE), 1);
+    assert!(!has_label(&runner, A4));
+    click_label(&mut runner, CREATE);
+
+    assert!(has_label(&runner, "1000px × 1000px"));
+}
+
+// 入力欄の値がどの規定値とも違うとき、メニューはどの規定値も選んでいない。
+#[test]
+fn no_preset_is_selected_while_the_fields_differ_from_every_preset() {
+    let dir = TempDir::new().unwrap();
+    save_last_size(dir.path(), 640, 480);
+
+    let runner = launch(dir.path());
+
+    assert!(has_label(&runner, NO_PRESET));
+    assert!(!has_label(&runner, A4));
+}
+
+// 入力欄を書き換えて規定値と違う値にすると、メニューの選択が外れる。
+#[test]
+fn typing_a_different_size_clears_the_selected_preset() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+
+    type_into_width(&mut runner, "0");
+
+    assert!(has_label(&runner, NO_PRESET));
+    assert!(!has_label(&runner, A4));
+}
+
+// メニューで別の規定値を選んでも、ダイアログの幅は変わらない。ダイアログは画面の中央にあるので、幅が変わると見出しの位置が動く。
+#[test]
+fn dialog_keeps_its_width_when_another_preset_is_chosen() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+    let before = label_center(&runner, DIALOG_TITLE).unwrap();
+
+    click_label(&mut runner, A4);
+    click_label(&mut runner, SQUARE);
+
+    assert_eq!(label_center(&runner, DIALOG_TITLE).unwrap(), before);
+}
+
+// 前回のサイズが規定値と同じとき、メニューはその規定値を選んでいる。
+#[test]
+fn preset_of_the_last_sheet_size_is_selected_in_the_menu() {
+    let dir = TempDir::new().unwrap();
+    save_last_size(dir.path(), 1200, 1600);
+
+    let runner = launch(dir.path());
+
+    assert!(has_label(&runner, THREE_TO_FOUR));
+    assert!(!has_label(&runner, A4));
+}
+
+// 入力が正しくないときにメニューで規定値を選ぶと、入力欄が規定値で置き換わり、台紙を作れる。
+#[test]
+fn choosing_a_preset_replaces_an_input_that_is_not_a_sheet_size() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+    type_into_width(&mut runner, "00");
+
+    click_label(&mut runner, NO_PRESET);
+    click_label(&mut runner, SQUARE);
+    assert!(!has_label(&runner, INVALID));
+    click_label(&mut runner, CREATE);
+
+    assert!(has_label(&runner, "1000px × 1000px"));
+}
+
+// 台紙の画面では、台紙のサイズの表示が、ウィンドウの中に見えている。台紙がウィンドウより大きくても、見えている。
+#[test]
+fn size_of_the_sheet_is_visible_in_the_window() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+
+    click_label(&mut runner, CREATE);
+
+    let (x, y) = label_center(&runner, "1192px × 1684px").unwrap();
+    assert!((0. ..1024.).contains(&x), "x = {x}");
+    assert!((0. ..768.).contains(&y), "y = {y}");
+}
+
+// 数字でない文字は、入力欄に入らない。abcと打っても、横は1192のままである。
+#[test]
+fn characters_that_are_not_digits_do_not_enter_the_field() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+
+    type_into_width(&mut runner, "abc");
+    assert!(!has_label(&runner, INVALID));
+    click_label(&mut runner, CREATE);
+
+    assert!(has_label(&runner, "1192px × 1684px"));
+}
+
+// 全角の数字は、入力欄に入り、半角の数字として使われる。1192の後ろに全角の０を打つと、横は11920pxになる。
+#[test]
+fn full_width_digit_enters_the_field_as_a_half_width_digit() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+
+    type_into_width(&mut runner, "０");
+    click_label(&mut runner, CREATE);
+
+    assert!(has_label(&runner, "11920px × 1684px"));
+}
