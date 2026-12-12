@@ -49,7 +49,7 @@ impl SheetSize {
         })
     }
 
-    /// Turns the text of a size field into half-width digits.
+    /// Returns the text of a size field in half-width digits.
     ///
     /// Returns `None` when the text has a character that is not a digit. Such a text must
     /// not enter the field. Empty text is fine: the artist clears the field and types again.
@@ -60,8 +60,9 @@ impl SheetSize {
         text.chars().map(half_width_digit).collect()
     }
 
-    /// The largest scale at which the whole sheet fits an area of this size, in pixels.
+    /// Returns the largest scale at which the whole sheet fits an area of this size.
     ///
+    /// The size of the area is in pixels.
     /// The scale is 1 at most: a sheet smaller than the area is not enlarged.
     /// The scale is 0 when the area has no room. The sheet cannot be shown then.
     pub fn fit_scale(&self, area_width: f32, area_height: f32) -> f32 {
@@ -73,12 +74,12 @@ impl SheetSize {
         by_width.min(by_height).min(1.)
     }
 
-    /// The width in pixels.
+    /// Returns the width in pixels.
     pub fn width(&self) -> u32 {
         self.width
     }
 
-    /// The height in pixels.
+    /// Returns the height in pixels.
     pub fn height(&self) -> u32 {
         self.height
     }
@@ -122,17 +123,17 @@ pub struct SheetSizePreset {
 }
 
 impl SheetSizePreset {
-    /// The name shown to the artist.
+    /// Returns the name shown to the artist.
     pub fn name(&self) -> &'static str {
         self.name
     }
 
-    /// The size of the preset.
+    /// Returns the size of the preset.
     pub fn size(&self) -> SheetSize {
         self.size
     }
 
-    /// The preset that has this size, if there is one.
+    /// Returns the preset that has this size, if there is one.
     pub fn matching(size: SheetSize) -> Option<&'static SheetSizePreset> {
         SHEET_SIZE_PRESETS.iter().find(|preset| preset.size == size)
     }

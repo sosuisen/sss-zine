@@ -11,7 +11,7 @@ pub struct Sheet {
 }
 
 impl Sheet {
-    /// The size of the sheet.
+    /// Returns the size of the sheet.
     pub fn size(&self) -> SheetSize {
         self.size
     }
@@ -47,12 +47,12 @@ impl Model {
         }
     }
 
-    /// The size of the sheet made at the last launch, or the default size.
+    /// Returns the size of the sheet made at the last launch, or the default size.
     pub fn last_sheet_size(&self) -> SheetSize {
         self.last_sheet_size
     }
 
-    /// The sheet, if it is made.
+    /// Returns the sheet, if it is made.
     pub fn sheet(&self) -> Option<&Sheet> {
         self.sheet.as_ref()
     }
