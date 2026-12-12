@@ -1,8 +1,9 @@
+//! The entry point of sss-zine. It opens the window and shows the screen.
+
 use std::path::PathBuf;
 
 use freya::prelude::*;
 
-/// The name of the settings folder in the home folder of the user.
 const SETTINGS_DIR_NAME: &str = ".sss-zine";
 
 fn main() {
@@ -16,7 +17,6 @@ fn main() {
     )
 }
 
-/// `~/.sss-zine`. Without a home folder, the folder is made in the current folder.
 fn settings_dir() -> PathBuf {
     std::env::home_dir()
         .unwrap_or_default()

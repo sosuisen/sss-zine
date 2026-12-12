@@ -7,7 +7,6 @@ use tempfile::TempDir;
 const CREATE: &str = "作成";
 const SHEET: &str = "台紙";
 
-/// A rectangle on the screen, in pixels of the window.
 #[derive(Debug, Clone, Copy)]
 struct Area {
     left: f32,
@@ -36,8 +35,6 @@ fn area_of(node: &freya_testing::TestingNode) -> Area {
     }
 }
 
-// Starts the app in a window of the given size, with this size as the last sheet size, and
-// presses the create button.
 fn show_sheet(settings_dir: &Path, window: (f32, f32), sheet: (u32, u32)) -> TestingRunner {
     fs::write(
         settings_dir.join("settings.json"),
@@ -61,7 +58,6 @@ fn show_sheet(settings_dir: &Path, window: (f32, f32), sheet: (u32, u32)) -> Tes
         (create.left + create.width / 2.) as f64,
         (create.top + create.height / 2.) as f64,
     ));
-    // The sheet screen measures its area first and draws the sheet after that.
     runner.sync_and_update();
     runner.sync_and_update();
     runner
@@ -75,7 +71,6 @@ fn label_area(runner: &TestingRunner, is_wanted: impl Fn(&str) -> bool) -> Optio
     })
 }
 
-// The sheet tells assistive technology that it is the sheet. The tests find it the same way.
 fn sheet_area(runner: &TestingRunner) -> Area {
     runner
         .find(|node, element| {
@@ -84,13 +79,11 @@ fn sheet_area(runner: &TestingRunner) -> Area {
         .expect("missing the sheet")
 }
 
-// The bottom edge of the bar. The bar has the same padding above and below its text.
 fn bar_bottom(runner: &TestingRunner) -> f32 {
     let text = label_area(runner, |text| text.contains("px × ")).expect("missing the bar");
     text.bottom() + text.top
 }
 
-// The scale in the bar, in percent.
 fn scale_percent(runner: &TestingRunner) -> u32 {
     runner
         .find(|_, element| {
@@ -144,7 +137,6 @@ fn scale_in_the_bar_is_the_scale_of_the_sheet() {
     let percent = scale_percent(&runner);
     let sheet = sheet_area(&runner);
     assert!(percent < 100, "{percent}");
-    // The bar shows a whole number, so the width may differ by half a percent of 1192px.
     assert!(
         (sheet.width - 1192. * percent as f32 / 100.).abs() <= 6.,
         "{percent}% and {sheet:?}"

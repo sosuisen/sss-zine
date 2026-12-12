@@ -15,3 +15,41 @@ debug = "line-tables-only"
 
 [profile.dev.package."*"]
 debug = false
+
+# The documentation lints keep the rustdoc comments in the standard form.
+# `cargo clippy --workspace --all-targets` checks the `rust` and `clippy` tables.
+# `cargo doc --no-deps --workspace` checks the `rustdoc` table.
+#
+# There are two levels.
+# - `deny`: the check fails. A `# Errors` or `# Panics` section must not be missing.
+# - `warn`: the check passes with a warning. Fix the warning before a pull request.
+#
+# The lints that are on by default are not listed here.
+#
+# Caution: `missing_errors_doc` and `missing_panics_doc` check only public functions.
+# `missing_panics_doc` sees a panic only in the body of the function itself.
+# It does not see a panic in a function that the body calls.
+#
+# `missing_docs` also asks for the `//!` comment at the top of `main.rs` and of each test crate.
+#
+# No lint can reject a doc comment on a private item. See the README for that rule.
+[workspace.lints.rust]
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+missing_errors_doc = "deny"
+missing_panics_doc = "deny"
+doc_broken_link = "warn"
+doc_comment_double_space_linebreaks = "warn"
+doc_link_code = "warn"
+doc_link_with_quotes = "warn"
+doc_markdown = "warn"
+doc_paragraphs_missing_punctuation = "warn"
+too_long_first_doc_paragraph = "warn"
+undocumented_unsafe_blocks = "warn"
+unnecessary_safety_comment = "warn"
+unnecessary_safety_doc = "warn"
+
+[workspace.lints.rustdoc]
+missing_crate_level_docs = "warn"
+unescaped_backticks = "warn"

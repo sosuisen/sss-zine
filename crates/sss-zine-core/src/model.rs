@@ -1,5 +1,3 @@
-//! The model: the state of the app and the events that change it.
-
 use std::path::PathBuf;
 
 use crate::{SheetSize, settings};
@@ -11,7 +9,7 @@ pub struct Sheet {
 }
 
 impl Sheet {
-    /// The size of the sheet.
+    /// Returns the size of the sheet.
     pub fn size(&self) -> SheetSize {
         self.size
     }
@@ -21,8 +19,6 @@ impl Sheet {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Event {
     /// The artist chose the size in the dialog at launch.
-    ///
-    /// Contract: no sheet exists yet.
     CreateSheet(SheetSize),
 }
 
@@ -35,8 +31,9 @@ pub struct Model {
 }
 
 impl Model {
-    /// Starts the model without a sheet. Reads the size of the last sheet from
-    /// `settings_dir`.
+    /// Starts the model without a sheet.
+    ///
+    /// Reads the size of the last sheet from `settings_dir`.
     pub fn new(settings_dir: impl Into<PathBuf>) -> Self {
         let settings_dir = settings_dir.into();
         let last_sheet_size = settings::load_last_sheet_size(&settings_dir);
@@ -47,12 +44,12 @@ impl Model {
         }
     }
 
-    /// The size of the sheet made at the last launch, or the default size.
+    /// Returns the size of the sheet made at the last launch, or the default size.
     pub fn last_sheet_size(&self) -> SheetSize {
         self.last_sheet_size
     }
 
-    /// The sheet, if it is made.
+    /// Returns the sheet, if it is made.
     pub fn sheet(&self) -> Option<&Sheet> {
         self.sheet.as_ref()
     }
@@ -61,7 +58,7 @@ impl Model {
     ///
     /// # Panics
     ///
-    /// Panics when the event breaks its contract. That is a bug of the screen (ADR 003).
+    /// Panics when the event breaks its contract.
     pub fn handle(&mut self, event: Event) {
         match event {
             Event::CreateSheet(size) => self.create_sheet(size),
@@ -74,7 +71,6 @@ impl Model {
             "contract: CreateSheet must not arrive when a sheet exists"
         );
         self.sheet = Some(Sheet { size });
-        // Why the error is dropped: the saved size only saves typing at the next launch.
         let _ = settings::save_last_sheet_size(&self.settings_dir, size);
     }
 }
