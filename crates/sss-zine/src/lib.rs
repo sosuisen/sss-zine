@@ -293,18 +293,9 @@ fn object_item(image: &ImageObject) -> Element {
         .width(Size::fill())
         .padding(8.)
         .spacing(4.)
-        .child(
-            rect()
-                .a11y_role(AccessibilityRole::Image)
-                .a11y_alt("サムネイル")
-                .width(Size::fill())
-                .height(Size::px(THUMBNAIL_HEIGHT))
-                .child(
-                    ImageViewer::new(image.path().to_path_buf())
-                        .width(Size::fill())
-                        .height(Size::fill()),
-                ),
-        )
+        .child(Thumbnail {
+            image: image.clone(),
+        })
         .child(
             label()
                 .width(Size::fill())
@@ -313,6 +304,23 @@ fn object_item(image: &ImageObject) -> Element {
                 .text(name),
         )
         .into_element()
+}
+
+#[derive(PartialEq)]
+struct Thumbnail {
+    image: ImageObject,
+}
+
+impl Component for Thumbnail {
+    fn render(&self) -> impl IntoElement {
+        let object = &self.image;
+        let handle = use_hook(|| image_handle(object));
+
+        image(handle)
+            .a11y_alt("サムネイル")
+            .width(Size::fill())
+            .height(Size::px(THUMBNAIL_HEIGHT))
+    }
 }
 
 fn fit_scale(size: SheetSize, area: (f32, f32)) -> f32 {
