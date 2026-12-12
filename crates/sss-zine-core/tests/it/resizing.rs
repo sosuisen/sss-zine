@@ -1,6 +1,9 @@
-use sss_zine_core::{Model, ResizeHandle, TextSelectedEvent};
+use sss_zine_core::{
+    MAX_SAVE_FILE_SIZE, Model, ResizeHandle, SelectedEvent, Selection, TextSelectedEvent, read_zine,
+};
 
-use super::images::model_with_sheet;
+use super::images::{drop_at, images_of, model_with_sheet, png};
+use super::saving::saved;
 use super::text::{add_text, texts_of};
 
 fn resize(model: &mut Model, handle: ResizeHandle, x: f32, y: f32) {
@@ -99,4 +102,118 @@ fn size_can_be_exactly_10_pixels() {
 
         assert_eq!(frames(&model), [expected], "{handle:?} to {x}");
     }
+}
+
+// 渡した点は、いちばん近い整数のピクセルに丸められる。負の値も同じである。
+#[test]
+fn point_of_a_resize_is_rounded_to_the_nearest_pixel() {
+    let mut model = model_with_sheet();
+    add_text(&mut model);
+
+    resize(&mut model, ResizeHandle::BottomRight, 710.6, 460.4);
+    assert_eq!(frames(&model), [(300, 350, 411, 110)]);
+
+    resize(&mut model, ResizeHandle::TopLeft, 289.6, -0.6);
+    assert_eq!(frames(&model), [(290, -1, 421, 461)]);
+}
+
+// 大きさが変わるのは、選択されているテキストオブジェクトだけである。ほかのオブジェクトの位置と大きさ、文字、重ね順、選択は変わらない。画像、テキストオブジェクト、テキストオブジェクトの順に足して、最後のテキストオブジェクトをリサイズする。
+#[test]
+fn only_the_selected_text_object_is_resized() {
+    let mut model = model_with_sheet();
+    drop_at(&mut model, &png("sample.png", 20, 10), 500., 400.);
+    add_text(&mut model);
+    let selected = add_text(&mut model);
+    let image = images_of(&model)[0].clone();
+    let ids: Vec<_> = model
+        .sheet()
+        .unwrap()
+        .objects()
+        .iter()
+        .map(|object| object.id())
+        .collect();
+
+    resize(&mut model, ResizeHandle::TopLeft, 100., 200.);
+
+    assert_eq!(frames(&model), [(300, 350, 400, 100), (100, 200, 600, 250)]);
+    assert_eq!(images_of(&model), [image]);
+    let texts = texts_of(&model);
+    assert_eq!((texts[0].text(), texts[1].text()), ("テキスト", "テキスト"));
+    assert_eq!(texts[1].font_size(), 32);
+    let after: Vec<_> = model
+        .sheet()
+        .unwrap()
+        .objects()
+        .iter()
+        .map(|object| object.id())
+        .collect();
+    assert_eq!(after, ids);
+    assert_eq!(model.selection(), Selection::TextSelected(selected));
+}
+
+// リサイズしても、変換中の文字は変わらない。
+#[test]
+fn resize_keeps_the_composing_characters() {
+    let mut model = model_with_sheet();
+    add_text(&mut model);
+    model
+        .selected_text_mut()
+        .unwrap()
+        .handle(TextSelectedEvent::CompositionChanged("にほ".to_owned()));
+
+    resize(&mut model, ResizeHandle::Right, 800., 0.);
+
+    assert_eq!(model.composition(), "にほ");
+}
+
+// 台紙の外へも、リサイズできる。左上が負の座標でもよく、台紙より大きくてもよい。台紙は、幅1000px、高さ800pxである。
+#[test]
+fn text_object_can_be_resized_beyond_the_sheet() {
+    let mut model = model_with_sheet();
+    add_text(&mut model);
+
+    resize(&mut model, ResizeHandle::TopLeft, -500., -600.);
+    resize(&mut model, ResizeHandle::BottomRight, 3000., 2000.);
+
+    assert_eq!(frames(&model), [(-500, -600, 3500, 2600)]);
+}
+
+// 整数で表せないほど遠い点を渡しても、値は一周せず、表せる端で止まる。左の辺を動かしたとき、幅がu32の上限で止まっても、右の辺は動かない。右の辺がi32の上限を超える所にあるテキストオブジェクトで確かめる。
+#[test]
+fn far_point_stops_at_the_limit_of_the_integers() {
+    let mut model = model_with_sheet();
+    add_text(&mut model);
+
+    resize(&mut model, ResizeHandle::Right, f32::MAX, 0.);
+    assert_eq!(frames(&model), [(300, 350, i32::MAX as u32 - 300, 100)]);
+
+    let mut model = model_with_sheet();
+    add_text(&mut model);
+    model
+        .selected_mut()
+        .unwrap()
+        .handle(SelectedEvent::Dragged {
+            x: f32::MAX,
+            y: 350.,
+        });
+    assert_eq!(frames(&model), [(i32::MAX, 350, 400, 100)]);
+
+    resize(&mut model, ResizeHandle::Left, f32::MIN, 0.);
+    assert_eq!(frames(&model), [(i32::MIN + 400, 350, u32::MAX, 100)]);
+}
+
+// リサイズしたテキストオブジェクトは、新しい位置と大きさで保存される。保存の中身を読み解いて確かめる。
+#[test]
+fn resized_text_object_is_saved_at_its_new_size() {
+    let mut model = model_with_sheet();
+    add_text(&mut model);
+    resize(&mut model, ResizeHandle::TopLeft, 120., 80.);
+
+    let read = read_zine(&saved(&mut model), MAX_SAVE_FILE_SIZE).unwrap();
+
+    let text = read.objects()[0].as_text().unwrap();
+    assert_eq!(
+        (text.x(), text.y(), text.width(), text.height()),
+        (120, 80, 580, 370)
+    );
 }
