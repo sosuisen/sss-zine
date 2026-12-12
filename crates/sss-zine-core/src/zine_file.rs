@@ -1,4 +1,7 @@
-use std::io::{Cursor, Write};
+use std::{
+    io::{Cursor, Write},
+    path::PathBuf,
+};
 
 use image::{ExtendedColorType, ImageEncoder, codecs::png::PngEncoder};
 use serde::Serialize;
@@ -6,6 +9,7 @@ use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use crate::{ImageObject, Object, Sheet};
 
+const EXTENSION: &str = "zine";
 const VERSION: u32 = 1;
 const MANIFEST_NAME: &str = "manifest.json";
 
@@ -41,6 +45,19 @@ enum ObjectEntry {
         font_size: u32,
         text: String,
     },
+}
+
+pub(crate) fn with_zine_extension(path: PathBuf) -> PathBuf {
+    let has_extension = path
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case(EXTENSION));
+    if has_extension {
+        return path;
+    }
+    let mut path = path.into_os_string();
+    path.push(".");
+    path.push(EXTENSION);
+    PathBuf::from(path)
 }
 
 pub(crate) fn write_zine(sheet: &Sheet) -> Vec<u8> {

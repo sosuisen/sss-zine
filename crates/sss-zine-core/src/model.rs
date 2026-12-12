@@ -136,6 +136,7 @@ pub enum Event {
     ///
     /// The model makes the content of the file, and asks to write it with
     /// [`FileEffect::WriteSaveFile`].
+    /// A path without the extension `.zine` gets it at the end.
     SavePathChosen(PathBuf),
     /// The area where the screen shows the sheet got a size.
     ///
@@ -330,7 +331,7 @@ impl Model {
             .as_ref()
             .expect("contract: SavePathChosen must not arrive before the sheet is made");
         vec![Effect::File(FileEffect::WriteSaveFile {
-            path,
+            path: zine_file::with_zine_extension(path),
             bytes: zine_file::write_zine(sheet),
         })]
     }
