@@ -47,6 +47,21 @@ cargo run -p storymap-image
 cargo test --workspace
 ```
 
+## Formatting
+
+rustfmt formats the code.
+Run it after each edit:
+
+```
+cargo fmt --all
+```
+
+Check the format before you open a pull request:
+
+```
+cargo fmt --all --check
+```
+
 ## Documentation lints
 
 The lints of Clippy, rustc, and rustdoc check the doc comments.
