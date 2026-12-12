@@ -7,10 +7,10 @@ use std::{
 
 use freya_testing::prelude::*;
 use sss_zine_core::{MAX_SAVE_FILE_SIZE, read_zine};
-use sss_zine_ui::SaveDialog;
+use sss_zine_ui::FileDialogs;
 use tempfile::TempDir;
 
-use super::sheet_view::{drop_files, label_area, png, sheet_area, show_sheet_with_save_dialog};
+use super::sheet_view::{drop_files, label_area, png, sheet_area, show_sheet_with_dialogs};
 use super::text::{click, press_add_text};
 
 const SAVE: &str = "保存";
@@ -30,9 +30,9 @@ impl FakeDialog {
         dialog
     }
 
-    fn save_dialog(&self) -> SaveDialog {
+    fn dialogs(&self) -> FileDialogs {
         let dialog = self.clone();
-        SaveDialog::new(move |default_name| {
+        FileDialogs::new(move |default_name| {
             dialog.asked.borrow_mut().push(default_name);
             let answer = dialog.answer.borrow().clone();
             let answers_taken = dialog.answers_taken.clone();
@@ -53,13 +53,7 @@ impl FakeDialog {
 }
 
 fn show(dir: &TempDir, dialog: &FakeDialog) -> TestingRunner {
-    show_sheet_with_save_dialog(
-        dir.path(),
-        (1024., 768.),
-        (600, 400),
-        1.,
-        dialog.save_dialog(),
-    )
+    show_sheet_with_dialogs(dir.path(), (1024., 768.), (600, 400), 1., dialog.dialogs())
 }
 
 fn press_save(runner: &mut TestingRunner) {

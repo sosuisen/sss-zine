@@ -5,7 +5,7 @@ use sss_zine_core::{
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
-    SaveDialog, location_of,
+    FileDialogs, location_of,
     objects::{ImageHandles, SELECTION_COLOR},
     send,
 };
@@ -50,7 +50,7 @@ pub(crate) fn end_panel_drag(
     mut panel_drag: State<Option<PanelDrag>>,
     store: State<Store>,
     dispatcher: State<Dispatcher>,
-    save_dialog: State<SaveDialog>,
+    dialogs: State<FileDialogs>,
 ) {
     let drag = *panel_drag.peek();
     panel_drag.set_if_modified(None);
@@ -61,7 +61,7 @@ pub(crate) fn end_panel_drag(
         send(
             store,
             dispatcher,
-            save_dialog,
+            dialogs,
             ModelEvent::ObjectReordered { id, to },
         );
     }
@@ -78,7 +78,7 @@ pub(crate) fn object_panel(
     panel_drag: State<Option<PanelDrag>>,
     store: State<Store>,
     dispatcher: State<Dispatcher>,
-    save_dialog: State<SaveDialog>,
+    dialogs: State<FileDialogs>,
 ) -> Element {
     let objects = sheet.objects();
     let drag = *panel_drag.read();
@@ -89,7 +89,7 @@ pub(crate) fn object_panel(
         .height(Size::fill())
         .background((45, 45, 45))
         .color((255, 255, 255))
-        .child(add_text_button(store, dispatcher, save_dialog));
+        .child(add_text_button(store, dispatcher, dialogs));
     if objects.is_empty() {
         panel = panel.child(
             rect()
@@ -117,7 +117,7 @@ pub(crate) fn object_panel(
                         panel_drag,
                         store,
                         dispatcher,
-                        save_dialog,
+                        dialogs,
                     )
                     .a11y_alt(name)
                     .child(drop_line(side == Some(DropSide::Above)))
@@ -133,11 +133,11 @@ pub(crate) fn object_panel(
 fn add_text_button(
     store: State<Store>,
     dispatcher: State<Dispatcher>,
-    save_dialog: State<SaveDialog>,
+    dialogs: State<FileDialogs>,
 ) -> Rect {
     rect().width(Size::fill()).padding(8.).child(
         Button::new()
-            .on_press(move |_| send(store, dispatcher, save_dialog, ModelEvent::AddTextPressed))
+            .on_press(move |_| send(store, dispatcher, dialogs, ModelEvent::AddTextPressed))
             .child("テキストを追加"),
     )
 }
@@ -148,7 +148,7 @@ fn panel_item(
     mut panel_drag: State<Option<PanelDrag>>,
     store: State<Store>,
     dispatcher: State<Dispatcher>,
-    save_dialog: State<SaveDialog>,
+    dialogs: State<FileDialogs>,
 ) -> Rect {
     let background = if is_selected {
         SELECTION_COLOR
@@ -182,12 +182,7 @@ fn panel_item(
         .on_press(move |_| {
             let is_dragged = panel_drag.peek().is_some_and(|drag| drag.is_moving);
             if !is_dragged {
-                send(
-                    store,
-                    dispatcher,
-                    save_dialog,
-                    ModelEvent::ObjectClicked(id),
-                );
+                send(store, dispatcher, dialogs, ModelEvent::ObjectClicked(id));
             }
         })
         .width(Size::fill())

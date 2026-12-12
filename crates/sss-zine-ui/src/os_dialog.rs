@@ -3,11 +3,11 @@ use std::path::PathBuf;
 use freya::prelude::*;
 use sss_zine_core::ZINE_EXTENSION;
 
-use crate::SaveDialog;
+use crate::FileDialogs;
 
 const FILTER_NAME: &str = "sss-zineのファイル";
 
-impl SaveDialog {
+impl FileDialogs {
     /// Makes the "save as" dialog of the OS.
     pub fn os() -> Self {
         Self::new(ask_save_path)
