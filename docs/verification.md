@@ -161,27 +161,28 @@ UIが契約に違反するイベントを送らないことは、UIのテスト�
 
 ### 使う理由
 
-レビューは、足された差分を見るためである。
+レビューは、足された差分しか見ないためである。
 機能を足すたびに少しずつ崩れるものは、どの差分も小さいので、レビューでは見つからない。
-道具は、毎回、コードの全体を見る。
+道具は、毎回、ワークスペースのすべてのクレートを見る。
 
 また、エージェントに、決まりを守ったかどうかを、自分の判断ではなく道具の結果で報告させるためである。
 
 ### このプロジェクトでの形
 
-次の道具を、プルリクエストの前に手元で回す。CIはない。
+次の道具を、プルリクエストの前に手元で回す。
+CIはない。
 回し方は、[BUILD.md](../BUILD.md)にある。
 
 | 道具 | コマンド | 見張るもの | 設定 |
 | --- | --- | --- | --- |
 | rustfmt | `cargo fmt --all --check` | コードの整形。 | なし（既定） |
-| Clippy、rustc | `cargo clippy --workspace --all-targets` | docコメントの形。公開の関数の`# Errors`と`# Panics`がなければ、エラーになる。Clippyとrustcが既定で出す警告も、0件にする。 | `Cargo.toml`の`[workspace.lints]` |
+| Clippy、rustc | `cargo clippy --workspace --all-targets` | docコメントの形。`Result`を返す公開の関数に`# Errors`がなければ、エラーになる。panicしうる公開の関数に`# Panics`がなければ、エラーになる。Clippyとrustcが既定で出す警告も、直す。 | `Cargo.toml`の`[workspace.lints]` |
 | rustdoc | `cargo doc --no-deps --workspace` | docコメントの中のリンクと書式。警告を0件にする。 | `Cargo.toml`の`[workspace.lints.rustdoc]` |
 | テスト | `cargo test --workspace` | 振る舞い。上の2つの節の方法で書いたテストである。 | なし |
-| cargo-llvm-cov | `cargo cov` | テストが通る行の割合。行の9割を下回ると、失敗する。 | `.cargo/config.toml` |
+| cargo-llvm-cov | `cargo cov` | テストが実行した行の割合。行の9割を下回ると、失敗する。 | `.cargo/config.toml` |
 | cargo-mutants | `cargo mutants` | テストが、コードの結果を確かめているか。コードをわざと変え、テストが落ちることを確かめる。 | `.cargo/mutants.toml` |
 
-カバレッジは、その行をテストが通ったかだけを見る。
+カバレッジは、その行をテストが実行したかだけを見る。
 ミューテーションテストは、その行の結果をテストが確かめているかまで見る。
 そのため、両方を回す。
 
@@ -190,7 +191,8 @@ UIが契約に違反するイベントを送らないことは、UIのテスト�
 
 ### 道具が見ていないもの
 
-次のものは、道具が見ていない。人とエージェントが、レビューで見る。
+次のものは、道具が見ていない。
+人とエージェントが、レビューで見る。
 
 - 関数の行数。Clippyの`too_many_lines`で見張れるが、有効にしていない。
 - ファイルの行数。見張るlintは、Clippyにない。
