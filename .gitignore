@@ -3,3 +3,7 @@
 /.claude/
 # The preview file of the Emacs markdown-preview-mode
 .markdown-preview.html
+
+# The output of cargo-mutants. Each run writes it again.
+/mutants.out/
+/mutants.out.old/
