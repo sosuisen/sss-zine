@@ -217,7 +217,7 @@ impl Component for SheetView {
                         .images()
                         .iter()
                         .enumerate()
-                        .map(|(index, image)| image_view(image, scale, image_layer(index))),
+                        .map(|(index, image)| image_view(image, scale, object_layer(index))),
                 );
             if *is_file_over.read() {
                 sheet_rect = sheet_rect.border(
@@ -245,12 +245,8 @@ fn fit_scale(size: SheetSize, area: (f32, f32)) -> f32 {
     size.fit_scale(area.0 - 2. * SHEET_MARGIN, area.1 - 2. * SHEET_MARGIN)
 }
 
-const IMAGE_LAYER_STEP: i16 = 16;
-
-fn image_layer(index: usize) -> i16 {
-    i16::try_from(index)
-        .unwrap_or(i16::MAX)
-        .saturating_mul(IMAGE_LAYER_STEP)
+fn object_layer(index: usize) -> i16 {
+    i16::try_from(index).unwrap_or(i16::MAX)
 }
 
 fn image_view(image: &ImageObject, scale: f32, layer: i16) -> Element {
