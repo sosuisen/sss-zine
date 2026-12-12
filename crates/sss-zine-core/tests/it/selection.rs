@@ -3,7 +3,7 @@ use tempfile::TempDir;
 
 use super::images::{drop_at, model_with_sheet, png};
 
-fn model_with_images(dir: &TempDir, count: usize) -> (Model, Vec<ObjectId>) {
+pub(super) fn model_with_images(dir: &TempDir, count: usize) -> (Model, Vec<ObjectId>) {
     let mut model = model_with_sheet(dir.path());
     let file = png(dir.path(), "sample.png", 20, 10);
     for _ in 0..count {
