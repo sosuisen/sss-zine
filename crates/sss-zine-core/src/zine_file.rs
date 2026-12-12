@@ -1,32 +1,35 @@
 use std::{
-    io::{Cursor, Write},
+    io::{Cursor, Read, Write},
     path::PathBuf,
 };
 
 use image::{ExtendedColorType, ImageEncoder, codecs::png::PngEncoder};
-use serde::Serialize;
-use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
+use serde::{Deserialize, Serialize};
+use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
-use crate::{ImageObject, Object, Sheet};
+use crate::{
+    ImageObject, Object, ObjectId, Sheet, SheetSize, TextObject,
+    image_object::{DecodedImage, decode},
+};
 
 const EXTENSION: &str = "zine";
 const VERSION: u32 = 1;
 const MANIFEST_NAME: &str = "manifest.json";
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 struct Manifest {
     version: u32,
     sheet: SheetEntry,
     objects: Vec<ObjectEntry>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 struct SheetEntry {
     width: u32,
     height: u32,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
 enum ObjectEntry {
     Image {
@@ -136,4 +139,88 @@ fn png_of(image: &ImageObject) -> Vec<u8> {
         )
         .expect("pixels that fill the width and the height always turn into PNG");
     png
+}
+
+/// The bytes are not a save file that this app can read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReadZineError {
+    /// The bytes are not a save file, or the file is broken.
+    Invalid,
+}
+
+/// Returns the sheet that the bytes of a save file hold.
+///
+/// The objects are in the stacking order of the file.
+/// Their identities count from 0 at the bottom.
+/// The file of an image is its file name, without a folder.
+///
+/// # Errors
+///
+/// Returns [`ReadZineError::Invalid`] when the bytes are not a save file.
+pub fn read_zine(bytes: &[u8]) -> Result<Sheet, ReadZineError> {
+    let mut zip = ZipArchive::new(Cursor::new(bytes)).map_err(|_| ReadZineError::Invalid)?;
+    let manifest = entry_of(&mut zip, MANIFEST_NAME)?;
+    let manifest: Manifest =
+        serde_json::from_slice(&manifest).map_err(|_| ReadZineError::Invalid)?;
+    let size = SheetSize::new(manifest.sheet.width, manifest.sheet.height)
+        .map_err(|_| ReadZineError::Invalid)?;
+    let objects = manifest
+        .objects
+        .into_iter()
+        .zip(0..)
+        .map(|(entry, id)| object_of(&mut zip, entry, ObjectId(id)))
+        .collect::<Result<_, _>>()?;
+    Ok(Sheet::new(size, objects))
+}
+
+fn entry_of(zip: &mut ZipArchive<Cursor<&[u8]>>, name: &str) -> Result<Vec<u8>, ReadZineError> {
+    let mut content = Vec::new();
+    zip.by_name(name)
+        .map_err(|_| ReadZineError::Invalid)?
+        .read_to_end(&mut content)
+        .map_err(|_| ReadZineError::Invalid)?;
+    Ok(content)
+}
+
+fn object_of(
+    zip: &mut ZipArchive<Cursor<&[u8]>>,
+    entry: ObjectEntry,
+    id: ObjectId,
+) -> Result<Object, ReadZineError> {
+    match entry {
+        ObjectEntry::Image {
+            x, y, file, name, ..
+        } => {
+            let DecodedImage {
+                width,
+                height,
+                pixels,
+            } = decode(&entry_of(zip, &file)?).ok_or(ReadZineError::Invalid)?;
+            Ok(Object::Image(ImageObject {
+                id,
+                path: PathBuf::from(name),
+                width,
+                height,
+                x,
+                y,
+                pixels,
+            }))
+        }
+        ObjectEntry::Text {
+            x,
+            y,
+            width,
+            height,
+            font_size,
+            text,
+        } => Ok(Object::Text(TextObject {
+            id,
+            text,
+            font_size,
+            width,
+            height,
+            x,
+            y,
+        })),
+    }
 }
