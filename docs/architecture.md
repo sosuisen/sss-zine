@@ -118,4 +118,5 @@ Freyaがファイルのドロップを渡すのは、落とした後に最初に
 - [ADR 001: Freya for GUI](adr/adr-001-freya-for-gui.md)
 - [ADR 002: Crates and Workspaces](adr/adr-002-crates-and-workspaces.md)
 - [ADR 003: Selection State Machine](adr/adr-003-selection-state-machine.md)
+- [ADR 004: One Layer per Object](adr/adr-004-one-layer-per-object.md)
 - [ストーリーマップ](storymap.md)
