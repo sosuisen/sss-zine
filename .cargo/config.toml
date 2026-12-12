@@ -11,10 +11,11 @@ linker = "rust-lld.exe"
 # Why `--no-rustc-wrapper`: the rustc wrapper of cargo-llvm-cov 0.9 left some crates
 # without instrumentation on Windows.
 #
-# This file is left out of the measurement, because no ordinary test can run it.
+# These files are left out of the measurement, because no ordinary test can run them.
 # - crates/sss-zine/src/main.rs: the entry point, which opens the window
+# - crates/sss-zine-ui/src/os_dialog.rs: the file dialog of the OS, which waits for the artist
 # The `sss-zine` crate has no other code that a test can run, so it has no `-p` in the alias.
-# cargo-mutants skips the same file. See .cargo/mutants.toml.
+# cargo-mutants skips the same files. See .cargo/mutants.toml.
 #
 # Why one string and not an array: a worktree under .claude/worktrees/ reads this file twice,
 # its own copy and the copy of the repository above it. Cargo joins arrays from both files,
@@ -23,4 +24,4 @@ linker = "rust-lld.exe"
 #
 # `[/\\]` in the pattern: the paths have backslashes on Windows.
 [alias]
-cov = 'llvm-cov --no-rustc-wrapper -p sss-zine-core -p sss-zine-infra -p sss-zine-dispatcher -p sss-zine-ui --ignore-filename-regex sss-zine[/\\]src[/\\]main\.rs$ --fail-under-lines 90'
+cov = 'llvm-cov --no-rustc-wrapper -p sss-zine-core -p sss-zine-infra -p sss-zine-dispatcher -p sss-zine-ui --ignore-filename-regex sss-zine[/\\]src[/\\]main\.rs$|sss-zine-ui[/\\]src[/\\]os_dialog\.rs$ --fail-under-lines 90'
