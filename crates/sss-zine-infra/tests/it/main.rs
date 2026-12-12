@@ -1,6 +1,9 @@
 //! The tests of the file access.
 
-use std::{fs, path::PathBuf};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 use sss_zine_core::{Event, FileEffect};
 use sss_zine_infra::Infra;
@@ -153,4 +156,84 @@ fn save_file_that_cannot_be_written_is_answered_as_failed() {
             succeeded: false,
         })
     );
+}
+
+fn file_names(dir: &TempDir) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(dir.path())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+fn set_readonly(path: &Path, readonly: bool) {
+    let mut permissions = fs::metadata(path).unwrap().permissions();
+    permissions.set_readonly(readonly);
+    fs::set_permissions(path, permissions).unwrap();
+}
+
+// 保存のファイルを書けなかったときは、すでにあるファイルは、元の中身のままである。書き込みを禁じたファイルで確かめる。フォルダーに、ほかのファイルは残らない。
+#[test]
+fn file_that_is_already_there_keeps_its_content_when_the_write_fails() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("sample.zine");
+    fs::write(&path, [9, 9, 9, 9, 9]).unwrap();
+    set_readonly(&path, true);
+
+    let answer = Infra::new(dir.path()).run(FileEffect::WriteSaveFile {
+        path: path.clone(),
+        bytes: vec![1, 2, 3],
+    });
+
+    set_readonly(&path, false);
+    assert_eq!(fs::read(&path).unwrap(), [9, 9, 9, 9, 9]);
+    assert_eq!(file_names(&dir), ["sample.zine"]);
+    assert_eq!(
+        answer,
+        Some(Event::SaveFileWritten {
+            path,
+            succeeded: false,
+        })
+    );
+}
+
+// 保存する場所がフォルダーのときは、書けなかったことが返る。フォルダーは、元のままで、ほかのファイルは残らない。
+#[test]
+fn save_file_is_not_written_over_a_folder() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("sample.zine");
+    fs::create_dir(&path).unwrap();
+
+    let answer = Infra::new(dir.path()).run(FileEffect::WriteSaveFile {
+        path: path.clone(),
+        bytes: vec![1, 2, 3],
+    });
+
+    assert!(path.is_dir());
+    assert_eq!(file_names(&dir), ["sample.zine"]);
+    assert_eq!(
+        answer,
+        Some(Event::SaveFileWritten {
+            path,
+            succeeded: false,
+        })
+    );
+}
+
+// 保存のファイルを書けたときは、フォルダーに、保存のファイルのほかのファイルは残らない。すでにあるファイルを置き換えたときも、同じである。
+#[test]
+fn written_save_file_leaves_no_other_file() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("sample.zine");
+
+    for bytes in [vec![1, 2, 3], vec![4, 5]] {
+        Infra::new(dir.path()).run(FileEffect::WriteSaveFile {
+            path: path.clone(),
+            bytes: bytes.clone(),
+        });
+
+        assert_eq!(fs::read(&path).unwrap(), bytes);
+        assert_eq!(file_names(&dir), ["sample.zine"]);
+    }
 }
