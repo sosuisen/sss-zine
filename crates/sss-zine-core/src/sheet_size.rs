@@ -66,12 +66,43 @@ fn check_side(side: u32) -> Result<u32, SheetSizeError> {
     }
 }
 
-/// The size in the dialog at the first launch: 1200px x 1600px.
+/// The size in the dialog at the first launch: the first preset.
 impl Default for SheetSize {
     fn default() -> Self {
-        Self {
-            width: 1200,
-            height: 1600,
-        }
+        SHEET_SIZE_PRESETS[0].size
+    }
+}
+
+/// A sheet size with a name, offered in the dialog at launch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SheetSizePreset {
+    name: &'static str,
+    size: SheetSize,
+}
+
+impl SheetSizePreset {
+    /// The name shown to the artist.
+    pub fn name(&self) -> &'static str {
+        self.name
+    }
+
+    /// The size of the preset.
+    pub fn size(&self) -> SheetSize {
+        self.size
+    }
+}
+
+/// The presets, in the order of the menu.
+pub const SHEET_SIZE_PRESETS: [SheetSizePreset; 3] = [
+    // A4 is 210mm x 297mm. At 144dpi that is 1190.6px x 1683.8px.
+    preset("A4(144dpi)", 1192, 1684),
+    preset("3:4", 1200, 1600),
+    preset("1:1", 1000, 1000),
+];
+
+const fn preset(name: &'static str, width: u32, height: u32) -> SheetSizePreset {
+    SheetSizePreset {
+        name,
+        size: SheetSize { width, height },
     }
 }
