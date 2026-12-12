@@ -312,7 +312,7 @@ fn tall_sheet_is_centred_horizontally() {
     assert_near(sheet.left, 784. - sheet.right());
 }
 
-// 台紙の上に画像ファイルを落とすと、画像が、元のピクセルの大きさで、中心を落とした位置に合わせて表示される。台紙は100%で表示されている。
+// 台紙の上に画像ファイルをドロップすると、画像が、元のピクセルの大きさで、中心をドロップした位置に合わせて表示される。台紙は100%で表示されている。
 #[test]
 fn image_dropped_on_the_sheet_is_shown_centred_at_the_drop_point() {
     let dir = TempDir::new().unwrap();
@@ -331,7 +331,7 @@ fn image_dropped_on_the_sheet_is_shown_centred_at_the_drop_point() {
     assert_near(images[0].center().1, point.1);
 }
 
-// 画面の拡大率が150%でも、画像の中心は落とした位置に来る。画像は、台紙と同じく1.5倍の大きさで表示される。
+// 画面の拡大率が150%でも、画像の中心はドロップした位置に来る。画像は、台紙と同じく1.5倍の大きさで表示される。
 #[test]
 fn image_is_centred_at_the_drop_point_on_a_display_scaled_to_150_percent() {
     let dir = TempDir::new().unwrap();
@@ -351,7 +351,7 @@ fn image_is_centred_at_the_drop_point_on_a_display_scaled_to_150_percent() {
     assert_near(images[0].center().1, point.1);
 }
 
-// 縮小された台紙では、画像も同じ倍率で縮小され、中心は落とした位置に来る。
+// 縮小された台紙では、画像も同じ倍率で縮小され、中心はドロップした位置に来る。
 #[test]
 fn image_on_a_shrunk_sheet_is_shrunk_at_the_same_scale() {
     let dir = TempDir::new().unwrap();
@@ -371,7 +371,7 @@ fn image_on_a_shrunk_sheet_is_shrunk_at_the_same_scale() {
     assert_near(images[0].center().1, point.1);
 }
 
-// 台紙の外に落とした画像は、台紙の中央に表示される。上の帯の上と、台紙の左の背景の上で確かめる。
+// 台紙の外にドロップした画像は、台紙の中央に表示される。上の帯の上と、台紙の左の背景の上で確かめる。
 #[test]
 fn image_dropped_outside_the_sheet_is_shown_at_the_center_of_the_sheet() {
     let dir = TempDir::new().unwrap();
@@ -390,7 +390,7 @@ fn image_dropped_outside_the_sheet_is_shown_at_the_center_of_the_sheet() {
     }
 }
 
-// 重なった画像は、後から落とした画像が上に描かれる。色の違う5枚の画像（200px×200px）を、40pxずつ右下へずらして落とす。それぞれの画像の左上の角の近くでは、その画像と、先に落としたすべての画像が重なる。そこに描かれるのは、その画像の色である。
+// 重なった画像は、後からドロップした画像が上に描かれる。色の違う5枚の画像（200px×200px）を、40pxずつ右下へずらしてドロップする。それぞれの画像の左上の角の近くでは、その画像と、先にドロップしたすべての画像が重なる。そこに描かれるのは、その画像の色である。
 #[test]
 fn image_dropped_later_is_painted_over_the_earlier_images() {
     let colors = [
@@ -419,7 +419,7 @@ fn image_dropped_later_is_painted_over_the_earlier_images() {
     }
 }
 
-// 半透明の画像は、台紙の色と混ざって描かれる。色が(200, 100, 0)で不透明度が128の画像を、白い台紙に落とす。重なった所の色は、画像の色と白のほぼ中間の(227, 177, 127)である。
+// 半透明の画像は、台紙の色と混ざって描かれる。色が(200, 100, 0)で不透明度が128の画像を、白い台紙にドロップする。重なった所の色は、画像の色と白のほぼ中間の(227, 177, 127)である。
 #[test]
 fn translucent_image_is_blended_with_the_sheet() {
     let dir = TempDir::new().unwrap();
@@ -438,7 +438,7 @@ fn translucent_image_is_blended_with_the_sheet() {
     assert_near(f32::from(blue), 127.);
 }
 
-// 2枚目の画像を落とすと、画像は2つ表示される。
+// 2枚目の画像をドロップすると、画像は2つ表示される。
 #[test]
 fn two_dropped_images_are_both_shown() {
     let dir = TempDir::new().unwrap();
@@ -456,7 +456,7 @@ fn two_dropped_images_are_both_shown() {
     assert_near(images[1].width, 30.);
 }
 
-// PNGでもJPEGでもないファイルと、複数のファイルは、落としても何も表示されない。
+// PNGでもJPEGでもないファイルと、複数のファイルは、ドロップしても何も表示されない。
 #[test]
 fn files_that_are_not_accepted_show_nothing() {
     let dir = TempDir::new().unwrap();
@@ -504,7 +504,7 @@ fn highlight_ends_when_the_file_leaves_the_window() {
     assert!(!sheet_is_highlighted(&runner));
 }
 
-// ファイルを落とすと、台紙の枠の強調は消える。
+// ファイルをドロップすると、台紙の枠の強調は消える。
 #[test]
 fn highlight_ends_when_the_file_is_dropped() {
     let dir = TempDir::new().unwrap();
