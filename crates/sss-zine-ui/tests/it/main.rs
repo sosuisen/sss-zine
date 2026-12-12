@@ -2,6 +2,7 @@
 
 mod dragging;
 mod object_panel;
+mod opening;
 mod reordering;
 mod saving;
 mod selection;

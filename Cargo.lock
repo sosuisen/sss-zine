@@ -3614,6 +3614,7 @@ dependencies = [
  "sss-zine-dispatcher",
  "sss-zine-infra",
  "tempfile",
+ "zip",
 ]
 
 [[package]]
