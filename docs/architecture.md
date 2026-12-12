@@ -28,7 +28,7 @@ sss-zineは、描き手がzineのページを作るためのデスクトップ�
 | `crates/sss-zine-infra` | インフラ。ファイルを読み書きする。コアが返したエフェクトを実行する。Freyaに依存しない。 | `sss-zine-core` |
 | `crates/sss-zine-dispatcher` | ディスパッチャー。イベントをコアに渡し、コアが返したエフェクトをインフラに渡す。状態を持たない。Freyaに依存しない。 | `sss-zine-core`、`sss-zine-infra` |
 | `crates/sss-zine-ui` | UI。描き手の操作をイベントにして、ディスパッチャーに渡す。コアの状態を描く。 | `sss-zine-core`、`sss-zine-dispatcher`、`freya` |
-| `crates/sss-zine` | エントリーポイント。アプリを組み立てて、ウィンドウを開く。 | `sss-zine-core`、`sss-zine-infra`、`sss-zine-dispatcher`、`sss-zine-ui`、`freya` |
+| `crates/sss-zine` | エントリーポイント。アプリを組み立てて、ウィンドウを開く。 | `sss-zine-infra`、`sss-zine-dispatcher`、`sss-zine-ui`、`freya` |
 | `tools/storymap-image` | `docs/storymap.md`から`docs/sss-zine.png`を作る。 | `storymap` |
 
 UI、ディスパッチャー、インフラ、エントリーポイントを合わせて、シェルと呼ぶ。シェルは、コアの外の全部である（ADR 002）。
@@ -83,7 +83,7 @@ sss-zine ──→ sss-zine-ui ──→ sss-zine-dispatcher ──→ sss-zine-
 
 | 型 | 役割 |
 | --- | --- |
-| `Store` | `Model`を包む入れ物。`model`は、`Model`を読むために貸す。`Model`を書き換えられるのは、同じクレートの`Dispatcher`だけである。 |
+| `Store` | `Model`を包む入れ物。`new`は、`Infra`を受け取り、設定のファイルの中身から`Model`を作る。`model`は、`Model`を読むために貸す。`Model`を書き換えられるのは、同じクレートの`Dispatcher`だけである。 |
 | `Dispatcher` | インフラを持つ。状態は持たない。`dispatch`は、`Store`を借り、`Event`を中の`Model::handle`に渡し、返ったエフェクトを`Infra::run`に渡す。`Infra::run`がイベントを返したら、それも`Model::handle`に渡す。エフェクトがなくなるまで、これを繰り返す。 |
 
 `Dispatcher::selected`は、オブジェクトが選択されているときだけ、`SelectedDispatcher`を返す。その`dispatch`が、`SelectedEvent`を`SelectedObject::handle`に渡す。
@@ -94,7 +94,7 @@ sss-zine ──→ sss-zine-ui ──→ sss-zine-dispatcher ──→ sss-zine-
 
 | ファイル | 役割 |
 | --- | --- |
-| `src/main.rs` | エントリーポイント。アプリを組み立てる。設定のフォルダーを決めて`Infra`を作り、設定のファイルの中身から`Model`を作り、`Model`を`Store`に入れ、`Infra`から`Dispatcher`を作る。`Store`と`Dispatcher`を`root`に渡して、ウィンドウを開く。ウィンドウに、アプリのアイコンを付ける。 |
+| `src/main.rs` | エントリーポイント。アプリを組み立てる。設定のフォルダーを決めて`Infra`を作り、`Infra`から`Store`と`Dispatcher`を作る。`Store`と`Dispatcher`を`root`に渡して、ウィンドウを開く。ウィンドウに、アプリのアイコンを付ける。 |
 | `build.rs` | ビルドスクリプト。アイコンのファイル`images/icon.ico`を、exeファイルにリソースとして埋め込む。 |
 
 `images/icon.png`は、元の絵（1024px）である。アプリは使わない。
@@ -102,7 +102,7 @@ sss-zine ──→ sss-zine-ui ──→ sss-zine-dispatcher ──→ sss-zine-
 ### sss-zine-ui
 
 `root`は、`Store`と`Dispatcher`を受け取り、Freyaの`State`に入れる。自分では作らない。Freyaは、`State`の中身が変わると、画面を描き直す。
-UIは、`Store::model`で`Model`を読むだけである。すべてのイベントを、`Dispatcher`に渡す。UIは、`Model`を書き換えるための参照を手にできないので、コアの`handle`を呼べない。
+UIは、`Store::model`で`Model`を読むだけである。すべてのイベントを、`Dispatcher`に渡す。UIは、`Store`の中の`Model`を書き換える道を持たない。`Model`を書き換えるための参照を手にできず、`Store`を作ることもできないためである。`Store`を作るには`Infra`が要り、UIは`sss-zine-infra`に依存しない。
 
 | ファイル | 役割 |
 | --- | --- |
@@ -157,8 +157,8 @@ Freyaのメニューやツールチップは、それを出す要素の番号に
 ### 起動
 
 1. `main`が、設定のフォルダー（`~/.sss-zine`）を決めて、`Infra`を作る。
-2. `main`が、`Infra::read_settings`で設定のファイルの中身を読み、`Model::new`に渡す。`Model::new`は、中身から前回の台紙のサイズを読み解く。
-3. `main`が、`Model`を`Store`に入れ、`Infra`から`Dispatcher`を作る。`Store`と`Dispatcher`を`root`に渡して、ウィンドウを開く。ウィンドウのアイコンは、exeファイルに埋め込んだリソースから読む。
+2. `main`が、`Store::new`に`Infra`を渡す。`Store::new`は、`Infra::read_settings`で設定のファイルの中身を読み、`Model::new`に渡す。`Model::new`は、中身から前回の台紙のサイズを読み解く。
+3. `main`が、`Infra`から`Dispatcher`を作る。`Store`と`Dispatcher`を`root`に渡して、ウィンドウを開く。ウィンドウのアイコンは、exeファイルに埋め込んだリソースから読む。
 4. `root`が、台紙サイズのダイアログを描く。横と縦の入力欄には、前回のサイズが入っている。
 
 ### 台紙を作る
