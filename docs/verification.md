@@ -55,9 +55,10 @@ UIが描画のためだけに持つ値は、ViewModelと呼ぶ。
 - `Model::handle`は`&mut self`を受け取り、`Model`の状態を書き換える。書き換えた後の状態と返るエフェクトは、前の状態とイベントだけで決まる。
 - コアは、ファイルを自分では読まない。ファイルの中身が要るときは`Effect::ReadFile`を返す。インフラがファイルを読み、中身を`Event::FileRead`で返す。
 - コアは、ファイルに自分では書かない。書く中身を作って`Effect::WriteSettings`に入れて返す。インフラがそれをファイルに書く。
-- 起動のとき、エントリーポイントはインフラから設定のファイルの中身を受け取り、`Model::new`に渡す。インフラから`Dispatcher`を作る。できた`Model`と`Dispatcher`をUIに渡す。
-- UIは、すべてのイベントを`Dispatcher`に渡す。UIは、コアの`handle`を呼ばず、インフラにも依存しない。
-- `Dispatcher::dispatch`は、イベントをコアの`Model::handle`に渡し、コアが返したファイルの読み書きのエフェクトを`Infra::run`に渡す。`Infra::run`がイベントを返したら、それも`Model::handle`に渡す。
+- 起動のとき、エントリーポイントはインフラから設定のファイルの中身を受け取り、`Model::new`に渡す。`Model`を`Store`に入れ、インフラから`Dispatcher`を作る。できた`Store`と`Dispatcher`をUIに渡す。
+- UIは、すべてのイベントを`Dispatcher`に渡す。UIは、インフラに依存しない。
+- `Store`は、`Model`を読むためにだけ貸す。`Model`を書き換えられるのは、同じクレートの`Dispatcher`だけである。そのため、UIがコアの`handle`を呼ぶコードは書けない。
+- `Dispatcher::dispatch`は、`Store`を借り、イベントをコアの`Model::handle`に渡し、コアが返したファイルの読み書きのエフェクトを`Infra::run`に渡す。`Infra::run`がイベントを返したら、それも`Model::handle`に渡す。
 - `Dispatcher`は、状態を持たない。
 - UIは、判断をコアに任せる。表示倍率は`Model::scale`で、画面の点から台紙の点への変換は`Model::sheet_point`で、選択されているオブジェクトは`Model::selected_object`で読む。
 
@@ -119,6 +120,12 @@ GUIの状態と状態を変えるイベントを、コアのステートマシ�
 このため、例えば`NoSelection`と`ImageSelected`の状態で`TextSelectedEvent`を送るコードは書けない。
 
 `None`が返ることはテスト`no_selected_object_is_handed_out_while_nothing_is_selected`と`selected_text_is_handed_out_only_while_a_text_is_selected`で確かめる。
+
+UIは、`Dispatcher::selected`と`Dispatcher::selected_text`を通して、この2つを使う。選択がないときは、どちらも`None`を返す。
+
+UIがコアにイベントを直接渡すことも、型で防ぐ。
+コアの状態は`Store`の中にあり、`Store`は、読むための参照しか外に貸さない。
+そのため、UIのコードから`Model::handle`を呼ぶと、コンパイルが通らない。
 
 ### 実行のときに確かめる入力
 

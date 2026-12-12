@@ -1,6 +1,38 @@
 [
   {
-    "diff": "--- crates/sss-zine-dispatcher/src/lib.rs\n+++ replace Dispatcher::dispatch with ()\n@@ -26,25 +26,17 @@\n     ///\n     /// An answer of the file access goes back to the model as an event.\n     /// This goes on until the model returns no effect.\n     ///\n     /// # Panics\n     ///\n     /// Panics when an event breaks its contract.\n     pub fn dispatch(&self, model: &mut Model, event: Event) {\n-        let mut events = VecDeque::from([event]);\n-        while let Some(event) = events.pop_front() {\n-            let effects = model.handle(event);\n-            events.extend(\n-                effects\n-                    .into_iter()\n-                    .filter_map(|effect| self.infra.run(effect)),\n-            );\n-        }\n+        () /* ~ changed by cargo-mutants ~ */\n     }\n \n     /// Hands an event to the selected object.\n     ///\n     /// # Panics\n     ///\n     /// Panics when the selected object is not on the sheet.\n     /// The model does not let this happen.\n",
+    "diff": "--- crates/sss-zine-dispatcher/src/lib.rs\n+++ replace Store::model -> &Model with Box::leak(Box::new(Default::default()))\n@@ -22,17 +22,17 @@\n impl Store {\n     /// Returns the store that keeps `model`.\n     pub fn new(model: Model) -> Self {\n         Self { model }\n     }\n \n     /// Returns the model, to read it.\n     pub fn model(&self) -> &Model {\n-        &self.model\n+        Box::leak(Box::new(Default::default())) /* ~ changed by cargo-mutants ~ */\n     }\n }\n \n /// The way of every event to the model, and of every effect to the file access.\n #[derive(Debug, Clone, PartialEq, Eq)]\n pub struct Dispatcher {\n     infra: Infra,\n }\n",
+    "file": "crates/sss-zine-dispatcher/src/lib.rs",
+    "function": {
+      "function_name": "Store::model",
+      "return_type": "-> &Model",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 31
+        },
+        "start": {
+          "column": 5,
+          "line": 28
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "crates/sss-zine-dispatcher/src/lib.rs:30:9: replace Store::model -> &Model with Box::leak(Box::new(Default::default()))",
+    "package": "sss-zine-dispatcher",
+    "replacement": "Box::leak(Box::new(Default::default()))",
+    "span": {
+      "end": {
+        "column": 20,
+        "line": 30
+      },
+      "start": {
+        "column": 9,
+        "line": 30
+      }
+    }
+  },
+  {
+    "diff": "--- crates/sss-zine-dispatcher/src/lib.rs\n+++ replace Dispatcher::dispatch with ()\n@@ -47,25 +47,17 @@\n     ///\n     /// An answer of the file access goes back to the model as an event.\n     /// This goes on until the model returns no effect.\n     ///\n     /// # Panics\n     ///\n     /// Panics when an event breaks its contract.\n     pub fn dispatch(&self, store: &mut Store, event: Event) {\n-        let mut events = VecDeque::from([event]);\n-        while let Some(event) = events.pop_front() {\n-            let effects = store.model.handle(event);\n-            events.extend(\n-                effects\n-                    .into_iter()\n-                    .filter_map(|effect| self.infra.run(effect)),\n-            );\n-        }\n+        () /* ~ changed by cargo-mutants ~ */\n     }\n \n     /// Returns the way to the selected object, or [`None`] when no object is selected.\n     ///\n     /// The events that need a selection go through the returned value.\n     pub fn selected<'a>(&self, store: &'a mut Store) -> Option<SelectedDispatcher<'a>> {\n         store.model.selected_mut().map(SelectedDispatcher)\n     }\n",
     "file": "crates/sss-zine-dispatcher/src/lib.rs",
     "function": {
       "function_name": "Dispatcher::dispatch",
@@ -8,90 +40,218 @@
       "span": {
         "end": {
           "column": 6,
-          "line": 43
+          "line": 64
         },
         "start": {
           "column": 5,
-          "line": 25
+          "line": 46
         }
       }
     },
     "genre": "FnValue",
-    "name": "crates/sss-zine-dispatcher/src/lib.rs:34:9: replace Dispatcher::dispatch with ()",
+    "name": "crates/sss-zine-dispatcher/src/lib.rs:55:9: replace Dispatcher::dispatch with ()",
     "package": "sss-zine-dispatcher",
     "replacement": "()",
     "span": {
       "end": {
         "column": 10,
-        "line": 42
+        "line": 63
       },
       "start": {
         "column": 9,
-        "line": 34
+        "line": 55
       }
     }
   },
   {
-    "diff": "--- crates/sss-zine-dispatcher/src/lib.rs\n+++ replace Dispatcher::dispatch_selected with ()\n@@ -44,17 +44,17 @@\n \n     /// Hands an event to the selected object.\n     ///\n     /// # Panics\n     ///\n     /// Panics when the selected object is not on the sheet.\n     /// The model does not let this happen.\n     pub fn dispatch_selected(&self, mut selected: SelectedObject<'_>, event: SelectedEvent) {\n-        selected.handle(event);\n+        () /* ~ changed by cargo-mutants ~ */\n     }\n \n     /// Hands an event to the selected text.\n     ///\n     /// # Panics\n     ///\n     /// Panics when the selected text is not on the sheet.\n     /// The model does not let this happen.\n",
+    "diff": "--- crates/sss-zine-dispatcher/src/lib.rs\n+++ replace Dispatcher::selected -> Option<SelectedDispatcher<'a>> with None\n@@ -62,17 +62,17 @@\n             );\n         }\n     }\n \n     /// Returns the way to the selected object, or [`None`] when no object is selected.\n     ///\n     /// The events that need a selection go through the returned value.\n     pub fn selected<'a>(&self, store: &'a mut Store) -> Option<SelectedDispatcher<'a>> {\n-        store.model.selected_mut().map(SelectedDispatcher)\n+        None /* ~ changed by cargo-mutants ~ */\n     }\n \n     /// Returns the way to the selected text, or [`None`] when no text is selected.\n     ///\n     /// The events that need a selected text go through the returned value.\n     pub fn selected_text<'a>(&self, store: &'a mut Store) -> Option<SelectedTextDispatcher<'a>> {\n         store.model.selected_text_mut().map(SelectedTextDispatcher)\n     }\n",
     "file": "crates/sss-zine-dispatcher/src/lib.rs",
     "function": {
-      "function_name": "Dispatcher::dispatch_selected",
-      "return_type": "",
+      "function_name": "Dispatcher::selected",
+      "return_type": "-> Option<SelectedDispatcher<'a>>",
       "span": {
         "end": {
           "column": 6,
-          "line": 53
+          "line": 71
         },
         "start": {
           "column": 5,
-          "line": 45
+          "line": 66
         }
       }
     },
     "genre": "FnValue",
-    "name": "crates/sss-zine-dispatcher/src/lib.rs:52:9: replace Dispatcher::dispatch_selected with ()",
+    "name": "crates/sss-zine-dispatcher/src/lib.rs:70:9: replace Dispatcher::selected -> Option<SelectedDispatcher<'a>> with None",
     "package": "sss-zine-dispatcher",
-    "replacement": "()",
+    "replacement": "None",
     "span": {
       "end": {
-        "column": 32,
-        "line": 52
+        "column": 59,
+        "line": 70
       },
       "start": {
         "column": 9,
-        "line": 52
+        "line": 70
       }
     }
   },
   {
-    "diff": "--- crates/sss-zine-dispatcher/src/lib.rs\n+++ replace Dispatcher::dispatch_selected_text with ()\n@@ -54,11 +54,11 @@\n \n     /// Hands an event to the selected text.\n     ///\n     /// # Panics\n     ///\n     /// Panics when the selected text is not on the sheet.\n     /// The model does not let this happen.\n     pub fn dispatch_selected_text(&self, mut text: SelectedText<'_>, event: TextSelectedEvent) {\n-        text.handle(event);\n+        () /* ~ changed by cargo-mutants ~ */\n     }\n }\n",
+    "diff": "--- crates/sss-zine-dispatcher/src/lib.rs\n+++ replace Dispatcher::selected -> Option<SelectedDispatcher<'a>> with Some(Default::default())\n@@ -62,17 +62,17 @@\n             );\n         }\n     }\n \n     /// Returns the way to the selected object, or [`None`] when no object is selected.\n     ///\n     /// The events that need a selection go through the returned value.\n     pub fn selected<'a>(&self, store: &'a mut Store) -> Option<SelectedDispatcher<'a>> {\n-        store.model.selected_mut().map(SelectedDispatcher)\n+        Some(Default::default()) /* ~ changed by cargo-mutants ~ */\n     }\n \n     /// Returns the way to the selected text, or [`None`] when no text is selected.\n     ///\n     /// The events that need a selected text go through the returned value.\n     pub fn selected_text<'a>(&self, store: &'a mut Store) -> Option<SelectedTextDispatcher<'a>> {\n         store.model.selected_text_mut().map(SelectedTextDispatcher)\n     }\n",
     "file": "crates/sss-zine-dispatcher/src/lib.rs",
     "function": {
-      "function_name": "Dispatcher::dispatch_selected_text",
-      "return_type": "",
+      "function_name": "Dispatcher::selected",
+      "return_type": "-> Option<SelectedDispatcher<'a>>",
       "span": {
         "end": {
           "column": 6,
-          "line": 63
+          "line": 71
         },
         "start": {
           "column": 5,
-          "line": 55
+          "line": 66
         }
       }
     },
     "genre": "FnValue",
-    "name": "crates/sss-zine-dispatcher/src/lib.rs:62:9: replace Dispatcher::dispatch_selected_text with ()",
+    "name": "crates/sss-zine-dispatcher/src/lib.rs:70:9: replace Dispatcher::selected -> Option<SelectedDispatcher<'a>> with Some(Default::default())",
+    "package": "sss-zine-dispatcher",
+    "replacement": "Some(Default::default())",
+    "span": {
+      "end": {
+        "column": 59,
+        "line": 70
+      },
+      "start": {
+        "column": 9,
+        "line": 70
+      }
+    }
+  },
+  {
+    "diff": "--- crates/sss-zine-dispatcher/src/lib.rs\n+++ replace Dispatcher::selected_text -> Option<SelectedTextDispatcher<'a>> with None\n@@ -69,17 +69,17 @@\n     pub fn selected<'a>(&self, store: &'a mut Store) -> Option<SelectedDispatcher<'a>> {\n         store.model.selected_mut().map(SelectedDispatcher)\n     }\n \n     /// Returns the way to the selected text, or [`None`] when no text is selected.\n     ///\n     /// The events that need a selected text go through the returned value.\n     pub fn selected_text<'a>(&self, store: &'a mut Store) -> Option<SelectedTextDispatcher<'a>> {\n-        store.model.selected_text_mut().map(SelectedTextDispatcher)\n+        None /* ~ changed by cargo-mutants ~ */\n     }\n }\n \n /// The way of the events to the selected object.\n ///\n /// [`Dispatcher::selected`] hands it out.\n #[derive(Debug)]\n pub struct SelectedDispatcher<'a>(SelectedObject<'a>);\n",
+    "file": "crates/sss-zine-dispatcher/src/lib.rs",
+    "function": {
+      "function_name": "Dispatcher::selected_text",
+      "return_type": "-> Option<SelectedTextDispatcher<'a>>",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 78
+        },
+        "start": {
+          "column": 5,
+          "line": 73
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "crates/sss-zine-dispatcher/src/lib.rs:77:9: replace Dispatcher::selected_text -> Option<SelectedTextDispatcher<'a>> with None",
+    "package": "sss-zine-dispatcher",
+    "replacement": "None",
+    "span": {
+      "end": {
+        "column": 68,
+        "line": 77
+      },
+      "start": {
+        "column": 9,
+        "line": 77
+      }
+    }
+  },
+  {
+    "diff": "--- crates/sss-zine-dispatcher/src/lib.rs\n+++ replace Dispatcher::selected_text -> Option<SelectedTextDispatcher<'a>> with Some(Default::default())\n@@ -69,17 +69,17 @@\n     pub fn selected<'a>(&self, store: &'a mut Store) -> Option<SelectedDispatcher<'a>> {\n         store.model.selected_mut().map(SelectedDispatcher)\n     }\n \n     /// Returns the way to the selected text, or [`None`] when no text is selected.\n     ///\n     /// The events that need a selected text go through the returned value.\n     pub fn selected_text<'a>(&self, store: &'a mut Store) -> Option<SelectedTextDispatcher<'a>> {\n-        store.model.selected_text_mut().map(SelectedTextDispatcher)\n+        Some(Default::default()) /* ~ changed by cargo-mutants ~ */\n     }\n }\n \n /// The way of the events to the selected object.\n ///\n /// [`Dispatcher::selected`] hands it out.\n #[derive(Debug)]\n pub struct SelectedDispatcher<'a>(SelectedObject<'a>);\n",
+    "file": "crates/sss-zine-dispatcher/src/lib.rs",
+    "function": {
+      "function_name": "Dispatcher::selected_text",
+      "return_type": "-> Option<SelectedTextDispatcher<'a>>",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 78
+        },
+        "start": {
+          "column": 5,
+          "line": 73
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "crates/sss-zine-dispatcher/src/lib.rs:77:9: replace Dispatcher::selected_text -> Option<SelectedTextDispatcher<'a>> with Some(Default::default())",
+    "package": "sss-zine-dispatcher",
+    "replacement": "Some(Default::default())",
+    "span": {
+      "end": {
+        "column": 68,
+        "line": 77
+      },
+      "start": {
+        "column": 9,
+        "line": 77
+      }
+    }
+  },
+  {
+    "diff": "--- crates/sss-zine-dispatcher/src/lib.rs\n+++ replace SelectedDispatcher<'_>::dispatch with ()\n@@ -87,17 +87,17 @@\n impl SelectedDispatcher<'_> {\n     /// Hands an event to the selected object.\n     ///\n     /// # Panics\n     ///\n     /// Panics when the selected object is not on the sheet.\n     /// The model does not let this happen.\n     pub fn dispatch(&mut self, event: SelectedEvent) {\n-        self.0.handle(event);\n+        () /* ~ changed by cargo-mutants ~ */\n     }\n }\n \n /// The way of the events to the selected text.\n ///\n /// [`Dispatcher::selected_text`] hands it out.\n #[derive(Debug)]\n pub struct SelectedTextDispatcher<'a>(SelectedText<'a>);\n",
+    "file": "crates/sss-zine-dispatcher/src/lib.rs",
+    "function": {
+      "function_name": "SelectedDispatcher<'_>::dispatch",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 96
+        },
+        "start": {
+          "column": 5,
+          "line": 88
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "crates/sss-zine-dispatcher/src/lib.rs:95:9: replace SelectedDispatcher<'_>::dispatch with ()",
     "package": "sss-zine-dispatcher",
     "replacement": "()",
     "span": {
       "end": {
-        "column": 28,
-        "line": 62
+        "column": 30,
+        "line": 95
       },
       "start": {
         "column": 9,
-        "line": 62
+        "line": 95
+      }
+    }
+  },
+  {
+    "diff": "--- crates/sss-zine-dispatcher/src/lib.rs\n+++ replace SelectedTextDispatcher<'_>::dispatch with ()\n@@ -105,11 +105,11 @@\n impl SelectedTextDispatcher<'_> {\n     /// Hands an event to the selected text.\n     ///\n     /// # Panics\n     ///\n     /// Panics when the selected text is not on the sheet.\n     /// The model does not let this happen.\n     pub fn dispatch(&mut self, event: TextSelectedEvent) {\n-        self.0.handle(event);\n+        () /* ~ changed by cargo-mutants ~ */\n     }\n }\n",
+    "file": "crates/sss-zine-dispatcher/src/lib.rs",
+    "function": {
+      "function_name": "SelectedTextDispatcher<'_>::dispatch",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 114
+        },
+        "start": {
+          "column": 5,
+          "line": 106
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "crates/sss-zine-dispatcher/src/lib.rs:113:9: replace SelectedTextDispatcher<'_>::dispatch with ()",
+    "package": "sss-zine-dispatcher",
+    "replacement": "()",
+    "span": {
+      "end": {
+        "column": 30,
+        "line": 113
+      },
+      "start": {
+        "column": 9,
+        "line": 113
       }
     }
   }

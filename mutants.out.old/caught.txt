@@ -1,0 +1,3 @@
+crates/sss-zine-dispatcher/src/lib.rs:34:9: replace Dispatcher::dispatch with ()
+crates/sss-zine-dispatcher/src/lib.rs:52:9: replace Dispatcher::dispatch_selected with ()
+crates/sss-zine-dispatcher/src/lib.rs:62:9: replace Dispatcher::dispatch_selected_text with ()

@@ -1,0 +1,21 @@
+--- crates/sss-zine-dispatcher/src/lib.rs
++++ replace SelectedDispatcher<'_>::dispatch with ()
+@@ -87,17 +87,17 @@
+ impl SelectedDispatcher<'_> {
+     /// Hands an event to the selected object.
+     ///
+     /// # Panics
+     ///
+     /// Panics when the selected object is not on the sheet.
+     /// The model does not let this happen.
+     pub fn dispatch(&mut self, event: SelectedEvent) {
+-        self.0.handle(event);
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ /// The way of the events to the selected text.
+ ///
+ /// [`Dispatcher::selected_text`] hands it out.
+ #[derive(Debug)]
+ pub struct SelectedTextDispatcher<'a>(SelectedText<'a>);

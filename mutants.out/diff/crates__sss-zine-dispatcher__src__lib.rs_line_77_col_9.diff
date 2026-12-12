@@ -1,0 +1,21 @@
+--- crates/sss-zine-dispatcher/src/lib.rs
++++ replace Dispatcher::selected_text -> Option<SelectedTextDispatcher<'a>> with None
+@@ -69,17 +69,17 @@
+     pub fn selected<'a>(&self, store: &'a mut Store) -> Option<SelectedDispatcher<'a>> {
+         store.model.selected_mut().map(SelectedDispatcher)
+     }
+ 
+     /// Returns the way to the selected text, or [`None`] when no text is selected.
+     ///
+     /// The events that need a selected text go through the returned value.
+     pub fn selected_text<'a>(&self, store: &'a mut Store) -> Option<SelectedTextDispatcher<'a>> {
+-        store.model.selected_text_mut().map(SelectedTextDispatcher)
++        None /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ /// The way of the events to the selected object.
+ ///
+ /// [`Dispatcher::selected`] hands it out.
+ #[derive(Debug)]
+ pub struct SelectedDispatcher<'a>(SelectedObject<'a>);
