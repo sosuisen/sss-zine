@@ -43,13 +43,13 @@ fn item_colors(runner: &mut TestingRunner) -> Vec<[u8; 3]> {
         .collect()
 }
 
-fn frame_areas(runner: &TestingRunner) -> Vec<Area> {
+pub(super) fn frame_areas(runner: &TestingRunner) -> Vec<Area> {
     runner.find_many(|node, element| {
         (element.accessibility().builder.label() == Some(FRAME)).then(|| area_of(&node))
     })
 }
 
-fn click_item(runner: &mut TestingRunner, index: usize) {
+pub(super) fn click_item(runner: &mut TestingRunner, index: usize) {
     let (x, y) = items(runner)[index].area.center();
     runner.click_cursor((f64::from(x), f64::from(y)));
     runner.poll(Duration::from_millis(10), Duration::from_millis(300));
