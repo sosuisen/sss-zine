@@ -1,3 +1,5 @@
+//! The entry point of sss-zine. It opens the window and shows the screen.
+
 use std::path::PathBuf;
 
 use freya::prelude::*;
