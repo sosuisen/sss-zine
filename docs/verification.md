@@ -1,12 +1,8 @@
 # 検証の方法
 
 この文書は、sss-zineが採用している検証の方法を書く。
-方法は、次の2つである。
 
-- Functional Core, Imperative Shell
-- GUIを、コアのステートマシンで表す
-
-この文書は、次の言葉を使う。定義は、[ADR 002](adr/adr-002-crates-and-workspaces.md)にある。
+文書中では次の言葉を使う。定義は、[ADR 002](adr/adr-002-crates-and-workspaces.md)にある。
 
 | 言葉 | 意味 | クレート |
 | --- | --- | --- |
@@ -21,43 +17,47 @@
 
 ### 方法
 
-アプリを、コアとシェルに分ける。
-コアを厚くし、シェルを薄くする。
-コアは、シェルからイベントを受け取り、エフェクトをシェルに返す。
-エフェクトとは、「次にこれを実行してほしい」という頼みを表す値である。
-コアは、純粋な関数である。
-純粋な関数とは、結果が入力だけで決まり、外の世界に触れない関数である。
-外の世界とは、ファイル、時刻、ウィンドウ、画面など、コアの状態の外にあるものである。
+アプリをコアとシェルに分け、コアを厚くし、シェルを薄くする。
 
-外の世界に触れる処理は、シェルに置く。
-シェルは、コアが返したエフェクトを実行する。結果があれば、イベントにしてコアに渡す。
-シェルのうち、UIは、描き手の操作をイベントにしてコアに渡し、コアの状態を描く。
+- コアは、純粋な関数である。
+  - 純粋な関数とは、結果が入力だけで決まり、外の世界に触れない関数である。
+  - 外の世界とは、ファイル、時刻、ウィンドウ、画面など、コアの状態の外にあるものである。
+  - 外の世界に触れる処理は、シェルに置く。
+- シェルは、イベントをコアに渡す。
+- コアは、シェルからイベントを受け取り、エフェクトをシェルに返す。
+  - エフェクトとは「次にこれを実行してほしい」という頼みを表す値である。
+- シェルは、コアが返したエフェクトを実行する。
+
+シェルのうち、UIは描き手の操作をイベントにしてコアに渡す。加えて、コアの状態を表示する。
+
 インフラは、ファイルを読み書きする。
 
 ### 使う理由
 
-コアが純粋な関数になるためである。
-テストは、イベントを渡し、状態と、返ったエフェクトを見るだけでよい。
-ファイルも、ウィンドウも要らない。
+コアを純粋な関数にするためである。
+テストではイベントを渡し、状態と返ったエフェクトを見るだけでよい。
+ファイルもウィンドウも要らない。
 アプリのロジックがコアに集まるほど、この形のテストで確かめられる範囲が広がる。
+
+また、モジュールの関係を明確なルールにすることで、エージェントに散漫なコーディングをさせないためである。
 
 ### このプロジェクトでの形
 
-- コアは、Freyaにも、シェルにも依存しない。コアは、`std::fs`を使わない。
-- コアの入口は、`Model::handle`である。`Event`を受け取り、`Effect`の並びを返す。
-- `Model::handle`は、`&mut self`を受け取り、`Model`の状態を書き換える。書き換えた後の状態と、返るエフェクトは、前の状態とイベントだけで決まる。
-- コアは、ファイルを自分では読まない。ファイルの中身が要るときは、`Effect::ReadFile`を返す。インフラがファイルを読み、中身を`Event::FileRead`で返す。
-- コアは、ファイルに自分では書かない。書く中身を作り、`Effect::WriteSettings`に入れて返す。インフラが、それをファイルに書く。
-- 起動のとき、UIは、インフラから設定のファイルの中身を受け取り、`Model::new`に渡す。
-- UIは、関数`send`でイベントを送り、返ったエフェクトを受け取る。`send`は、イベントを`Model::handle`に渡し、返ったファイルの読み書きのエフェクトを`Infra::run`に渡す。`Infra::run`がイベントを返したら、それも`Model::handle`に渡す。
+- コアは、Freyaにもシェルにも依存しない。コアは`std::fs`を使わない。
+- コアの入口は`Model::handle`である。`Event`を受け取り、`Effect`の並びを返す。
+- `Model::handle`は`&mut self`を受け取り、`Model`の状態を書き換える。書き換えた後の状態と返るエフェクトは、前の状態とイベントだけで決まる。
+- コアは、ファイルを自分では読まない。ファイルの中身が要るときは`Effect::ReadFile`を返す。インフラがファイルを読み、中身を`Event::FileRead`で返す。
+- コアは、ファイルに自分では書かない。書く中身を作って`Effect::WriteSettings`に入れて返す。インフラがそれをファイルに書く。
+- 起動のとき、UIはインフラから設定のファイルの中身を受け取り、`Model::new`に渡す。
+- UIは、関数`send`でイベントをコアの`Model::handle`に渡し、コアが返したファイルの読み書きのエフェクトを`Infra::run`に渡す。`Infra::run`がイベントを返したら、それも`Model::handle`に渡す。
 - UIは、判断をコアに任せる。表示倍率は`Model::scale`で、画面の点から台紙の点への変換は`Model::sheet_point`で、選択されているオブジェクトは`Model::selected_object`で読む。
 
 ### テスト
 
 | クレート | 場所 | 方法 |
 | --- | --- | --- |
-| コア | `crates/sss-zine-core/tests/it/` | `Model`にイベントを渡し、状態と、返ったエフェクトを見る。ファイルは使わない。画像のファイルの中身は、テストの中でメモリーの上に作る。 |
-| インフラ | `crates/sss-zine-infra/tests/it/` | エフェクトを実行し、一時フォルダーのファイルと、返ったイベントを見る。Freyaは要らない。 |
+| コア | `crates/sss-zine-core/tests/it/` | `Model`にイベントを渡し、状態と、返したエフェクトを見る。ファイルは使わない。画像のファイルの中身は、テストの中でメモリーの上に作る。 |
+| インフラ | `crates/sss-zine-infra/tests/it/` | エフェクトを実行し、一時フォルダーのファイルと、返したイベントを見る。Freyaは要らない。 |
 | UI | `crates/sss-zine/tests/it/` | `freya-testing`で、ウィンドウを開かずに画面を動かす。操作がイベントになること、コアの状態が画面に出ること、エフェクトがインフラに渡ることを確かめる。 |
 
 たとえば、コアのテスト`dropping_one_file_returns_the_effect_that_reads_it`は、`Event::FilesDropped`を渡し、`Effect::ReadFile`が返ることを確かめる。
@@ -67,15 +67,17 @@
 
 ### 方法
 
-GUIの状態と、状態を変えるイベントを、コアのステートマシンとして書く。
-状態ごとに、コアに送ってよいイベントを決める。
-すべての遷移を、コアのテストで確かめる。
-あり得ない入力は、型で防げる所では、型で防ぐ。
-型で防げない所は、コアが実行のときに確かめる。
+GUIの状態と状態を変えるイベントを、コアのステートマシンとして書く。
+
+- 状態ごとにコアに送ってよいイベントを決める。
+- すべての遷移をコアのテストで確かめる。
+- あり得ない入力は、型で防げる所では、型で防ぐ。
+- 型で防げない所は、契約でpanicとするため、テストで検証する。
 
 ### 使う理由
 
-どの状態で何ができるかを、一か所で読めるためである。
+どの状態で何ができるかの記述と呼び出し規約を1つにまとめ、エージェントに散漫なコーディングをさせないためである。
+
 状態とイベントが値なので、遷移を、画面なしで1つずつテストできる。
 型で防いだ入力は、送るコードがコンパイルできない。
 そのため、その入力のテストは要らず、シェルのバグにもならない。
@@ -83,48 +85,48 @@ GUIの状態と、状態を変えるイベントを、コアのステートマ�
 ### このプロジェクトでの形
 
 台紙の上での操作を、選択の状態のステートマシンで表す（[ADR 003](adr/adr-003-selection-state-machine.md)）。
-状態とイベントの表は、ADR 003にある。
+状態とイベントの表はADR 003にある。
 
-- 状態は、列挙型`Selection`である。列挙子は、`NoSelection`、`ImageSelected`、`TextSelected`の3つである。
+- 状態は列挙型`Selection`である。列挙子は`NoSelection`、`ImageSelected`、`TextSelected`の3つである。
 - `ImageSelected`と`TextSelected`は、選択されているオブジェクトの`ObjectId`を持つ。選択中なのにIDがない、という値は作れない。
-- イベントの型は、送ってよい状態の組ごとに分ける。
-  - どの状態でも送ってよいイベントは、`Event`である。
-  - オブジェクトを選択しているときだけ送ってよいイベントは、`SelectedEvent`である。
-  - テキストを選択しているときだけ送ってよいイベントは、`TextSelectedEvent`である。
-- 今の状態は、`Model::selection`で読む。
+- イベントの型は送ってよい状態の組ごとに分ける。
+  - どの状態でも送ってよいイベントは`Event`である。
+  - オブジェクトを選択しているときだけ送ってよいイベントは`SelectedEvent`である。
+  - テキストを選択しているときだけ送ってよいイベントは`TextSelectedEvent`である。
+- 今の状態は`Model::selection`で取得できる。
 
 ### 型で防ぐ入力
 
-`SelectedEvent`は、`SelectedObject::handle`にだけ渡せる。
-`SelectedObject`は、`Model::selected_mut`が返す。
-何も選択されていないとき、`Model::selected_mut`は`None`を返す。
-そのため、`NoSelection`の状態で`SelectedEvent`を送るコードは、書けない。
+`SelectedEvent`は`SelectedObject::handle`にだけ渡せる。
+`SelectedObject`は`Model::selected_mut`が返す。
+何も選択されていないとき`Model::selected_mut`は`None`を返す。
+このため、例えば`NoSelection`の状態で`SelectedEvent`を送るコードは書けない。
 
-`TextSelectedEvent`は、`SelectedText::handle`にだけ渡せる。
-`SelectedText`は、`Model::selected_text_mut`が返す。
-テキストが選択されていないとき、`Model::selected_text_mut`は`None`を返す。
-そのため、`NoSelection`と`ImageSelected`の状態で`TextSelectedEvent`を送るコードは、書けない。
+`TextSelectedEvent`は`SelectedText::handle`にだけ渡せる。
+`SelectedText`は`Model::selected_text_mut`が返す。
+テキストが選択されていないとき`Model::selected_text_mut`は`None`を返す。
+このため、例えば`NoSelection`と`ImageSelected`の状態で`TextSelectedEvent`を送るコードは書けない。
 
-`None`が返ることは、テスト`no_selected_object_is_handed_out_while_nothing_is_selected`と`selected_text_is_handed_out_only_while_a_text_is_selected`で確かめる。
+`None`が返ることはテスト`no_selected_object_is_handed_out_while_nothing_is_selected`と`selected_text_is_handed_out_only_while_a_text_is_selected`で確かめる。
 
 ### 実行のときに確かめる入力
 
-型で防いでいない契約の違反は、コアが事前条件として確かめ、違反ならpanicする。
-事前条件は、次の3つである。
+型で防いでいない契約の違反はコアが事前条件として確かめて、違反ならpanicする。
+事前条件は次の3つである。
 
-- 台紙がすでにあるときに、`Event::SheetSizeChosen`が届かない。
-- 台紙が作られる前に、`Event::FilesDropped`、`Event::FileRead`、`Event::AddTextPressed`、`Event::ObjectClicked`、`Event::ViewResized`が届かない。
-- `Event::ObjectClicked`が、台紙の上にあるオブジェクトのIDを持つ。
+- 台紙がすでにあるときに`Event::SheetSizeChosen`が届かない。
+- 台紙が作られる前に`Event::FilesDropped`、`Event::FileRead`、`Event::AddTextPressed`、`Event::ObjectClicked`、`Event::ViewResized`が届かない。
+- `Event::ObjectClicked`が台紙の上にあるオブジェクトのIDを持つ。
 
-違反1つにつき、`#[should_panic]`のテストを1つ書く。
+違反1つにつき`#[should_panic]`のテストを1つ書く。
 たとえば、`sheet_size_chosen_event_panics_when_a_sheet_exists`と、`object_clicked_event_panics_for_an_object_that_is_not_on_the_sheet`である。
 
 ### 遷移のテスト
 
-遷移のテストは、`crates/sss-zine-core/tests/it/`の`selection.rs`、`images.rs`、`text.rs`、`typing.rs`、`moving.rs`にある。
-テストは、ある状態を作り、イベントを渡し、`Model::selection`の値を確かめる。
+遷移のテストは`crates/sss-zine-core/tests/it/`の`selection.rs`、`images.rs`、`text.rs`、`typing.rs`、`moving.rs`にある。
+テストでは、ある状態を作り、イベントを渡し、`Model::selection`の値を確かめる。
 たとえば、`added_text_is_selected_from_any_state`は、3つの状態のそれぞれで`Event::AddTextPressed`を渡す。
-届いてよいが何もしない場合も、テストで確かめる。状態が変わらないことと、エフェクトが返らないことを見る。
+届いてよいが何もしない場合もテストで確かめる。状態が変わらないこととエフェクトが返らないことを見る。
 たとえば、`clicking_the_selected_image_changes_nothing`は、選択も台紙の上のオブジェクトも変わらず、エフェクトも返らないことを確かめる。
 
 UIが契約に違反するイベントを送らないことは、UIのテストで確かめる。
