@@ -10,6 +10,7 @@ use super::sheet_view::{
 
 const FRAME: &str = "選択の枠";
 const FRAME_COLOR: [u8; 3] = [0, 120, 255];
+const ITEM_COLOR: [u8; 3] = [45, 45, 45];
 const RED: [u8; 3] = [255, 0, 0];
 const GREEN: [u8; 3] = [0, 255, 0];
 
@@ -30,6 +31,16 @@ fn items(runner: &TestingRunner) -> Vec<Item> {
 
 fn selected_flags(runner: &TestingRunner) -> Vec<bool> {
     items(runner).iter().map(|item| item.is_selected).collect()
+}
+
+fn item_colors(runner: &mut TestingRunner) -> Vec<[u8; 3]> {
+    items(runner)
+        .iter()
+        .map(|item| (item.area.left + 2., item.area.top + 2.))
+        .collect::<Vec<_>>()
+        .into_iter()
+        .map(|point| painted_color(runner, point))
+        .collect()
 }
 
 fn frame_areas(runner: &TestingRunner) -> Vec<Area> {
@@ -54,7 +65,7 @@ fn assert_same_area(actual: Area, expected: Area) {
     );
 }
 
-// 落とした画像の項目は、オブジェクトパネルで選択の表示になる。2枚を落とした後は、上の項目（2枚目）だけが選択の表示である。
+// 落とした画像の項目は、オブジェクトパネルで選択の表示になる。2枚を落とした後は、上の項目（2枚目）だけが選択の表示で、背景が青い。
 #[test]
 fn item_of_the_dropped_image_is_shown_as_selected() {
     let dir = TempDir::new().unwrap();
@@ -66,9 +77,10 @@ fn item_of_the_dropped_image_is_shown_as_selected() {
     drop_files(&mut runner, &[file], point);
 
     assert_eq!(selected_flags(&runner), [true, false]);
+    assert_eq!(item_colors(&mut runner), [FRAME_COLOR, ITEM_COLOR]);
 }
 
-// オブジェクトパネルで項目をクリックすると、その項目が選択の表示になる。2枚を落とした後に下の項目（1枚目）をクリックすると、下の項目だけが選択の表示になる。
+// オブジェクトパネルで項目をクリックすると、その項目が選択の表示になる。2枚を落とした後に下の項目（1枚目）をクリックすると、下の項目だけが選択の表示になり、背景が青くなる。
 #[test]
 fn clicked_item_is_shown_as_selected() {
     let dir = TempDir::new().unwrap();
@@ -81,6 +93,7 @@ fn clicked_item_is_shown_as_selected() {
     click_item(&mut runner, 1);
 
     assert_eq!(selected_flags(&runner), [false, true]);
+    assert_eq!(item_colors(&mut runner), [ITEM_COLOR, FRAME_COLOR]);
 }
 
 // 画像がないときは、選択の枠は表示されない。
@@ -108,6 +121,23 @@ fn selection_frame_surrounds_the_selected_image() {
     let frames = frame_areas(&runner);
     assert_eq!(frames.len(), 1);
     assert_same_area(frames[0], images[1]);
+}
+
+// 縮めて表示された台紙でも、選択の枠は、選択されている画像に重なる。2000px×1500pxの台紙は、1024px×768pxのウィンドウでは縮めて表示される。
+#[test]
+fn selection_frame_surrounds_the_selected_image_on_a_shrunk_sheet() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (2000, 1500));
+    let file = png(dir.path(), "sample.png", 400, 200);
+    let point = sheet_area(&runner).center();
+
+    drop_files(&mut runner, &[file], point);
+
+    let images = image_areas(&runner);
+    let frames = frame_areas(&runner);
+    assert_eq!(frames.len(), 1);
+    assert!(images[0].width < 400.);
+    assert_same_area(frames[0], images[0]);
 }
 
 // 項目をクリックすると、選択の枠は、クリックした項目の画像に移る。
