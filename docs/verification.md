@@ -48,7 +48,7 @@
 - `Model::handle`は`&mut self`を受け取り、`Model`の状態を書き換える。書き換えた後の状態と返るエフェクトは、前の状態とイベントだけで決まる。
 - コアは、ファイルを自分では読まない。ファイルの中身が要るときは`Effect::ReadFile`を返す。インフラがファイルを読み、中身を`Event::FileRead`で返す。
 - コアは、ファイルに自分では書かない。書く中身を作って`Effect::WriteSettings`に入れて返す。インフラがそれをファイルに書く。
-- 起動のとき、UIはインフラから設定のファイルの中身を受け取り、`Model::new`に渡す。
+- 起動のとき、エントリーポイント（`main.rs`）はインフラから設定のファイルの中身を受け取り、`Model::new`に渡す。できた`Model`と`Infra`をUIに渡す。
 - UIは、関数`send`でイベントをコアの`Model::handle`に渡し、コアが返したファイルの読み書きのエフェクトを`Infra::run`に渡す。`Infra::run`がイベントを返したら、それも`Model::handle`に渡す。
 - UIは、判断をコアに任せる。表示倍率は`Model::scale`で、画面の点から台紙の点への変換は`Model::sheet_point`で、選択されているオブジェクトは`Model::selected_object`で読む。
 
