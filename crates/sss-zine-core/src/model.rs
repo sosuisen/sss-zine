@@ -101,7 +101,7 @@ pub enum Event {
 }
 
 /// The state of the app.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Model {
     last_sheet_size: SheetSize,
     sheet: Option<Sheet>,
