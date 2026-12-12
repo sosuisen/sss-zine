@@ -4,12 +4,12 @@
 //! draws the state of the model.
 //! Every event goes to the model through the dispatcher (`sss-zine-dispatcher`).
 
-use std::{cell::RefCell, cmp::Ordering, collections::HashMap, rc::Rc, sync::Arc};
+use std::{cell::RefCell, collections::HashMap, rc::Rc, sync::Arc};
 
 use freya::{elements::image::ImageHandle, engine::prelude::AlphaType, prelude::*};
 use sss_zine_core::{
-    Event as ModelEvent, ImageObject, Object, ObjectId, SHEET_SIZE_PRESETS, SelectedEvent,
-    Selection, SheetSize, SheetSizePreset, TextObject, TextSelectedEvent,
+    DropSide, Event as ModelEvent, ImageObject, Object, ObjectId, SHEET_SIZE_PRESETS,
+    SelectedEvent, Selection, Sheet, SheetSize, SheetSizePreset, TextObject, TextSelectedEvent,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 
@@ -362,12 +362,7 @@ impl Component for SheetView {
                     .child(sheet_area),
             )
             .child(object_panel(
-                sheet.objects(),
-                &handles,
-                selected,
-                panel_drag,
-                store,
-                dispatcher,
+                sheet, &handles, selected, panel_drag, store, dispatcher,
             ))
     }
 }
@@ -393,20 +388,9 @@ impl PanelDrag {
     }
 }
 
-#[derive(Clone, Copy, PartialEq)]
-enum DropEdge {
-    Top,
-    Bottom,
-}
-
-fn drop_edge(objects: &[Object], drag: Option<PanelDrag>, item: ObjectId) -> Option<DropEdge> {
+fn drop_side(sheet: &Sheet, drag: Option<PanelDrag>, item: ObjectId) -> Option<DropSide> {
     let drag = drag.filter(|drag| drag.over == Some(item))?;
-    let index_of = |id| objects.iter().position(|object| object.id() == id);
-    match index_of(item)?.cmp(&index_of(drag.id)?) {
-        Ordering::Greater => Some(DropEdge::Top),
-        Ordering::Less => Some(DropEdge::Bottom),
-        Ordering::Equal => None,
-    }
+    sheet.drop_side(drag.id, item)
 }
 
 fn location_of(event: &Event<PointerEventData>) -> (f32, f32) {
@@ -419,13 +403,14 @@ const OBJECT_PANEL_WIDTH: f32 = 240.;
 const THUMBNAIL_HEIGHT: f32 = 80.;
 
 fn object_panel(
-    objects: &[Object],
+    sheet: &Sheet,
     handles: &ImageHandles,
     selected: Option<ObjectId>,
     panel_drag: State<Option<PanelDrag>>,
     store: State<Store>,
     dispatcher: State<Dispatcher>,
 ) -> Element {
+    let objects = sheet.objects();
     let drag = *panel_drag.read();
     let mut panel = rect()
         .a11y_role(AccessibilityRole::List)
@@ -461,12 +446,12 @@ fn object_panel(
                         }
                         Object::Text(text) => (text.text().to_owned(), text_item(text)),
                     };
-                    let edge = drop_edge(objects, drag, id);
+                    let side = drop_side(sheet, drag, id);
                     panel_item(id, selected == Some(id), panel_drag, store, dispatcher)
                         .a11y_alt(name)
-                        .child(drop_line(edge == Some(DropEdge::Top)))
+                        .child(drop_line(side == Some(DropSide::Above)))
                         .child(content)
-                        .child(drop_line(edge == Some(DropEdge::Bottom)))
+                        .child(drop_line(side == Some(DropSide::Below)))
                         .into_element()
                 })),
         );
@@ -504,7 +489,7 @@ fn panel_item(
         .on_pointer_move(move |_| {
             let drag = *panel_drag.peek();
             if let Some(drag) = drag.filter(|drag| drag.is_moving) {
-                panel_drag.set(Some(PanelDrag {
+                panel_drag.set_if_modified(Some(PanelDrag {
                     over: Some(id),
                     ..drag
                 }));
