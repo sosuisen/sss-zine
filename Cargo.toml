@@ -33,6 +33,13 @@ debug = false
 # `missing_docs` also asks for the `//!` comment at the top of `main.rs` and of each test crate.
 #
 # No lint can reject a doc comment on a private item. See BUILD.md for that rule.
+#
+# `too_many_lines` is not a documentation lint. It keeps the functions short.
+# It warns about a function or a method that is longer than 100 lines.
+# A review sees only the added lines. It does not see a function that grows a little
+# with every feature.
+# When the warning comes, split the function. Do not allow the lint, and do not raise
+# the limit.
 [workspace.lints.rust]
 missing_docs = "warn"
 
@@ -49,6 +56,7 @@ too_long_first_doc_paragraph = "warn"
 undocumented_unsafe_blocks = "warn"
 unnecessary_safety_comment = "warn"
 unnecessary_safety_doc = "warn"
+too_many_lines = "warn"
 
 [workspace.lints.rustdoc]
 missing_crate_level_docs = "warn"
