@@ -17,51 +17,79 @@ const SAVE: &str = "保存";
 const SAVE_FAILED: &str = "保存できませんでした";
 
 #[derive(Clone, Default)]
-struct FakeDialog {
+pub(super) struct FakeDialog {
     asked: Rc<RefCell<Vec<String>>>,
     answer: Rc<RefCell<Option<PathBuf>>>,
+    open_asked: Rc<Cell<usize>>,
+    open_answer: Rc<RefCell<Option<PathBuf>>>,
     answers_taken: Rc<Cell<usize>>,
 }
 
 impl FakeDialog {
-    fn answering(path: PathBuf) -> Self {
+    pub(super) fn answering(path: PathBuf) -> Self {
         let dialog = Self::default();
         *dialog.answer.borrow_mut() = Some(path);
         dialog
     }
 
-    fn dialogs(&self) -> FileDialogs {
-        let dialog = self.clone();
-        FileDialogs::new(move |default_name| {
-            dialog.asked.borrow_mut().push(default_name);
-            let answer = dialog.answer.borrow().clone();
-            let answers_taken = dialog.answers_taken.clone();
-            async move {
-                answers_taken.set(answers_taken.get() + 1);
-                answer
-            }
-        })
+    pub(super) fn opening(path: PathBuf) -> Self {
+        let dialog = Self::default();
+        dialog.open(Some(path));
+        dialog
     }
 
-    fn asked(&self) -> Vec<String> {
+    pub(super) fn open(&self, path: Option<PathBuf>) {
+        *self.open_answer.borrow_mut() = path;
+    }
+
+    pub(super) fn dialogs(&self) -> FileDialogs {
+        let save = self.clone();
+        let open = self.clone();
+        FileDialogs::new(
+            move |default_name| {
+                save.asked.borrow_mut().push(default_name);
+                let answer = save.answer.borrow().clone();
+                let answers_taken = save.answers_taken.clone();
+                async move {
+                    answers_taken.set(answers_taken.get() + 1);
+                    answer
+                }
+            },
+            move || {
+                open.open_asked.set(open.open_asked.get() + 1);
+                let answer = open.open_answer.borrow().clone();
+                let answers_taken = open.answers_taken.clone();
+                async move {
+                    answers_taken.set(answers_taken.get() + 1);
+                    answer
+                }
+            },
+        )
+    }
+
+    pub(super) fn asked(&self) -> Vec<String> {
         self.asked.borrow().clone()
     }
 
-    fn answers_taken(&self) -> usize {
+    pub(super) fn open_asked(&self) -> usize {
+        self.open_asked.get()
+    }
+
+    pub(super) fn answers_taken(&self) -> usize {
         self.answers_taken.get()
     }
 }
 
-fn show(dir: &TempDir, dialog: &FakeDialog) -> TestingRunner {
+pub(super) fn show(dir: &TempDir, dialog: &FakeDialog) -> TestingRunner {
     show_sheet_with_dialogs(dir.path(), (1024., 768.), (600, 400), 1., dialog.dialogs())
 }
 
-fn press_save(runner: &mut TestingRunner) {
+pub(super) fn press_save(runner: &mut TestingRunner) {
     let button = label_area(runner, |text| text == SAVE).expect("missing the save button");
     click(runner, button.center());
 }
 
-fn says_that_the_save_failed(runner: &TestingRunner) -> bool {
+pub(super) fn says_that_the_save_failed(runner: &TestingRunner) -> bool {
     label_area(runner, |text| text == SAVE_FAILED).is_some()
 }
 
