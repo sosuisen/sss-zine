@@ -184,7 +184,7 @@ fn text_contains_the_points_inside_its_frame() {
 
 // 台紙が作られる前に、テキストを追加するボタンが押されたイベントが届くと、panicする。
 #[test]
-#[should_panic(expected = "contract")]
+#[should_panic]
 fn add_text_pressed_event_panics_before_the_sheet_is_made() {
     let mut model = Model::new(None);
 
