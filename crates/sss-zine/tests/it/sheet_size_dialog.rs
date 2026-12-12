@@ -138,6 +138,47 @@ fn dialog_starts_with_the_last_sheet_size() {
     assert!(has_label(&runner, "640px × 480px"));
 }
 
+// 台紙を作ると、そのサイズが設定のフォルダーに保存される。次の起動では、ダイアログにそのサイズが入力されている。
+#[test]
+fn created_sheet_size_is_in_the_dialog_at_the_next_launch() {
+    let dir = TempDir::new().unwrap();
+    let mut first = launch(dir.path());
+    type_into_width(&mut first, "0");
+    click_label(&mut first, CREATE);
+
+    let second = launch(dir.path());
+
+    assert_eq!(
+        field_texts(&second),
+        ("11920".to_owned(), "1684".to_owned())
+    );
+}
+
+// 設定のフォルダーがまだないときは、台紙を作るときに作られる。
+#[test]
+fn settings_folder_is_made_when_it_does_not_exist() {
+    let dir = TempDir::new().unwrap();
+    let settings_dir = dir.path().join("deep").join(".sss-zine");
+    let mut runner = launch(&settings_dir);
+
+    click_label(&mut runner, CREATE);
+
+    assert!(settings_dir.join("settings.json").exists());
+}
+
+// 設定を保存できなくても、台紙は作られる。前回のサイズは、入力の手間を省くだけのものだからである。
+#[test]
+fn sheet_is_shown_even_when_the_settings_cannot_be_saved() {
+    let dir = TempDir::new().unwrap();
+    let blocked = dir.path().join("blocked");
+    fs::write(&blocked, "").unwrap();
+    let mut runner = launch(&blocked);
+
+    click_label(&mut runner, CREATE);
+
+    assert!(has_label(&runner, "1192px × 1684px"));
+}
+
 // 入力欄に打った数が、台紙のサイズになる。1192の後ろに0を打つと、横は11920pxになる。
 #[test]
 fn typed_width_becomes_the_width_of_the_sheet() {

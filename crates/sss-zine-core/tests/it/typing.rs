@@ -1,5 +1,4 @@
 use sss_zine_core::{Event, Model, ObjectId, Selection, TextSelectedEvent};
-use tempfile::TempDir;
 
 use super::images::{drop_at, model_with_sheet, png};
 use super::text::{add_text, texts_of};
@@ -28,8 +27,7 @@ fn composing(characters: &str) -> TextSelectedEvent {
 // テキストだけに送れるイベントの窓口は、テキストを選択しているときだけ取り出せる。選択なしのときと、画像を選択しているときは、取り出せない。
 #[test]
 fn selected_text_is_handed_out_only_while_a_text_is_selected() {
-    let dir = TempDir::new().unwrap();
-    let mut model = model_with_sheet(dir.path());
+    let mut model = model_with_sheet();
     assert!(model.selected_text_mut().is_none());
 
     add_text(&mut model);
@@ -37,7 +35,7 @@ fn selected_text_is_handed_out_only_while_a_text_is_selected() {
 
     drop_at(
         &mut model,
-        &png(dir.path(), "sample.png", 10, 10),
+        &png("sample.png", 10, 10),
         500.,
         400.,
     );
@@ -48,8 +46,7 @@ fn selected_text_is_handed_out_only_while_a_text_is_selected() {
 // 打たれた文字は、選択されているテキストの末尾に足される。
 #[test]
 fn typed_characters_are_added_to_the_end_of_the_selected_text() {
-    let dir = TempDir::new().unwrap();
-    let mut model = model_with_sheet(dir.path());
+    let mut model = model_with_sheet();
     let text = add_text(&mut model);
 
     send(&mut model, typed("a"));
@@ -61,8 +58,7 @@ fn typed_characters_are_added_to_the_end_of_the_selected_text() {
 // 日本語入力で確定した文字は、何文字でも、まとめて末尾に足される。
 #[test]
 fn several_characters_typed_at_once_are_all_added() {
-    let dir = TempDir::new().unwrap();
-    let mut model = model_with_sheet(dir.path());
+    let mut model = model_with_sheet();
     let text = add_text(&mut model);
 
     send(&mut model, typed("日本語"));
@@ -73,8 +69,7 @@ fn several_characters_typed_at_once_are_all_added() {
 // 文字が打たれても、選択されていないテキストは変わらない。選択も変わらない。
 #[test]
 fn typing_changes_only_the_selected_text() {
-    let dir = TempDir::new().unwrap();
-    let mut model = model_with_sheet(dir.path());
+    let mut model = model_with_sheet();
     let first = add_text(&mut model);
     let second = add_text(&mut model);
 
@@ -95,8 +90,7 @@ fn typing_changes_only_the_selected_text() {
 // Backspaceが押されると、末尾の1文字が消える。日本語の1文字も、1文字として消える。
 #[test]
 fn backspace_removes_the_last_character() {
-    let dir = TempDir::new().unwrap();
-    let mut model = model_with_sheet(dir.path());
+    let mut model = model_with_sheet();
     let text = add_text(&mut model);
 
     send(&mut model, TextSelectedEvent::BackspacePressed);
@@ -110,8 +104,7 @@ fn backspace_removes_the_last_character() {
 // 文字がないテキストでBackspaceが押されても、何も変わらない。
 #[test]
 fn backspace_does_nothing_on_an_empty_text() {
-    let dir = TempDir::new().unwrap();
-    let mut model = model_with_sheet(dir.path());
+    let mut model = model_with_sheet();
     let text = add_text(&mut model);
     for _ in 0..4 {
         send(&mut model, TextSelectedEvent::BackspacePressed);
@@ -127,8 +120,7 @@ fn backspace_does_nothing_on_an_empty_text() {
 // Enterが押されると、末尾に改行が足される。
 #[test]
 fn enter_adds_a_line_break_to_the_end() {
-    let dir = TempDir::new().unwrap();
-    let mut model = model_with_sheet(dir.path());
+    let mut model = model_with_sheet();
     let text = add_text(&mut model);
 
     send(&mut model, TextSelectedEvent::EnterPressed);
@@ -140,8 +132,7 @@ fn enter_adds_a_line_break_to_the_end() {
 // 変換中の文字は、最初は空である。
 #[test]
 fn composition_is_empty_at_first() {
-    let dir = TempDir::new().unwrap();
-    let mut model = model_with_sheet(dir.path());
+    let mut model = model_with_sheet();
     assert_eq!(model.composition(), "");
 
     add_text(&mut model);
@@ -152,8 +143,7 @@ fn composition_is_empty_at_first() {
 // 日本語入力の変換中の文字は、モデルが覚える。テキストの文字には、まだ入らない。
 #[test]
 fn composition_is_kept_apart_from_the_text() {
-    let dir = TempDir::new().unwrap();
-    let mut model = model_with_sheet(dir.path());
+    let mut model = model_with_sheet();
     let text = add_text(&mut model);
 
     send(&mut model, composing("に"));
@@ -166,8 +156,7 @@ fn composition_is_kept_apart_from_the_text() {
 // 変換が終わると、変換中の文字は空になり、確定した文字がテキストに足される。Windowsは、確定の前に、空の変換中の文字を送る。
 #[test]
 fn committed_characters_are_added_after_the_composition_ends() {
-    let dir = TempDir::new().unwrap();
-    let mut model = model_with_sheet(dir.path());
+    let mut model = model_with_sheet();
     let text = add_text(&mut model);
     send(&mut model, composing("にほん"));
 
@@ -181,8 +170,7 @@ fn committed_characters_are_added_after_the_composition_ends() {
 // ほかのオブジェクトが選択されると、変換中の文字は捨てられる。
 #[test]
 fn composition_is_dropped_when_another_object_is_selected() {
-    let dir = TempDir::new().unwrap();
-    let mut model = model_with_sheet(dir.path());
+    let mut model = model_with_sheet();
     let first = add_text(&mut model);
     add_text(&mut model);
 
@@ -197,7 +185,7 @@ fn composition_is_dropped_when_another_object_is_selected() {
     send(&mut model, composing("にほ"));
     drop_at(
         &mut model,
-        &png(dir.path(), "sample.png", 10, 10),
+        &png("sample.png", 10, 10),
         500.,
         400.,
     );
@@ -207,8 +195,7 @@ fn composition_is_dropped_when_another_object_is_selected() {
 // 選択されているテキストをもう一度クリックしても、変換中の文字は残る。
 #[test]
 fn composition_stays_when_the_selected_text_is_clicked_again() {
-    let dir = TempDir::new().unwrap();
-    let mut model = model_with_sheet(dir.path());
+    let mut model = model_with_sheet();
     let text = add_text(&mut model);
     send(&mut model, composing("にほ"));
 
