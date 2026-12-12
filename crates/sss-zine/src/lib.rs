@@ -198,12 +198,15 @@ impl Component for SheetView {
         let on_pointer_move = move |event: Event<PointerEventData>| {
             if let Some(offset) = *grab.peek()
                 && let Some(point) = pointer_on_sheet(&event)
-                && let Some(mut selected) = model.write().selected_mut()
             {
-                selected.handle(SelectedEvent::Move {
-                    x: point.0 - offset.0,
-                    y: point.1 - offset.1,
-                });
+                model
+                    .write()
+                    .selected_mut()
+                    .expect("contract: a drag goes on only while an object is selected")
+                    .handle(SelectedEvent::Move {
+                        x: point.0 - offset.0,
+                        y: point.1 - offset.1,
+                    });
             }
         };
 

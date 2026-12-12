@@ -131,13 +131,7 @@ impl Model {
     pub fn selected_mut(&mut self) -> Option<SelectedObject<'_>> {
         match self.selection {
             Selection::NoSelection => None,
-            Selection::ImageSelected(id) => self
-                .sheet
-                .as_mut()?
-                .images
-                .iter_mut()
-                .find(|image| image.id == id)
-                .map(|image| SelectedObject { image }),
+            Selection::ImageSelected(id) => Some(SelectedObject { model: self, id }),
         }
     }
 
@@ -235,17 +229,33 @@ pub enum SelectedEvent {
 /// [`Model::selected_mut`] hands it out.
 #[derive(Debug)]
 pub struct SelectedObject<'a> {
-    image: &'a mut ImageObject,
+    model: &'a mut Model,
+    id: ObjectId,
 }
 
 impl SelectedObject<'_> {
     /// Handles an event from the screen.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the selected object is not on the sheet.
+    /// The model does not let this happen.
     pub fn handle(&mut self, event: SelectedEvent) {
         match event {
             SelectedEvent::Move { x, y } => {
-                self.image.x = x.round() as i32;
-                self.image.y = y.round() as i32;
+                let image = self.image_mut();
+                image.x = x.round() as i32;
+                image.y = y.round() as i32;
             }
         }
+    }
+
+    fn image_mut(&mut self) -> &mut ImageObject {
+        let id = self.id;
+        self.model
+            .sheet
+            .as_mut()
+            .and_then(|sheet| sheet.images.iter_mut().find(|image| image.id == id))
+            .expect("contract: the selected image is on the sheet")
     }
 }
