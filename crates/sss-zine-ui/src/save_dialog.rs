@@ -1,7 +1,5 @@
 use std::{path::PathBuf, pin::Pin, rc::Rc};
 
-use crate::os_dialog;
-
 type Answer = Pin<Box<dyn Future<Output = Option<PathBuf>>>>;
 
 /// The dialog that asks the artist where to save the sheet.
@@ -21,11 +19,6 @@ impl SaveDialog {
         F: Future<Output = Option<PathBuf>> + 'static,
     {
         Self(Rc::new(move |default_name| Box::pin(ask(default_name))))
-    }
-
-    /// Makes the "save as" dialog of the OS.
-    pub fn os() -> Self {
-        Self::new(os_dialog::ask_save_path)
     }
 
     pub(crate) fn ask(&self, default_name: String) -> Answer {
