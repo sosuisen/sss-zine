@@ -3,6 +3,7 @@
 This file is for people who build and change sss-zine.
 
 You need the Rust toolchain.
+You also need the Windows SDK. The build uses its resource compiler `rc.exe` to put the icon into the exe file.
 
 Build and run the app:
 
@@ -16,6 +17,16 @@ The repository has two Cargo workspaces.
   - `crates/sss-zine-core` is the model. It does not depend on the GUI library.
   - `crates/sss-zine` is the GUI. It uses [Freya](https://freyaui.dev/).
 - The `tools` workspace holds the tools for development.
+
+## App icon
+
+`images/icon.ico` is the icon of the app.
+The build puts it into the exe file.
+The window reads its icon from the exe file.
+To change the icon, replace `images/icon.ico` and build again.
+`images/icon.png` is the picture that the icon was made from.
+`images/icon.clip` is the source file of the picture.
+`images/icon.icns` is the icon for macOS. The app does not use it yet.
 
 ## Story map image
 
