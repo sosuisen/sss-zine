@@ -6,54 +6,67 @@
 - Functional Core, Imperative Shell
 - GUIを、コアのステートマシンで表す
 
-この文書では、`crates/sss-zine-core`をコア、`crates/sss-zine`をシェルと呼ぶ。
+この文書では、3つのクレートを、次の名前で呼ぶ。
+
+| 名前 | クレート | 役割 |
+| --- | --- | --- |
+| コア | `crates/sss-zine-core` | アプリの状態とロジック。純粋な関数である。 |
+| インフラ | `crates/sss-zine-infra` | ファイルの読み書き。 |
+| シェル | `crates/sss-zine` | UI。Freyaで作る。 |
+
 クレートの分け方は[ADR 002](adr/adr-002-crates-and-workspaces.md)に、今の設計の全体は[アーキテクチャ](architecture.md)にある。
 
 ## Functional Core, Imperative Shell
 
 ### 方法
 
-アプリを、コアとシェルに分ける。
-コアを厚くし、シェルを薄くする。
-コアは、シェルからイベントを受け取り、エフェクトをシェルに返す。
+アプリを、コアと、その外に分ける。
+コアを厚くし、外を薄くする。
+コアは、イベントを受け取り、エフェクトを返す。
 エフェクトとは、「次にこれを実行してほしい」という頼みを表す値である。
-シェルは、描き手の操作をイベントにしてコアに渡し、コアの状態を描き、返ったエフェクトを実行する。
+コアは、純粋な関数である。
+純粋な関数とは、結果が入力だけで決まり、外の世界に触れない関数である。
+外の世界とは、ファイル、時刻、ウィンドウ、画面など、コアの状態の外にあるものである。
+
+外の世界に触れる処理は、コアの外に置く。
+シェルは、描き手の操作をイベントにしてコアに渡し、コアの状態を描く。
+インフラは、コアが返したエフェクトを実行する。結果があれば、イベントにして返す。
 
 ### 使う理由
 
 コアが純粋な関数になるためである。
-純粋な関数は、同じ入力に同じ結果を返し、外の世界に触れない。
 テストは、イベントを渡し、状態と、返ったエフェクトを見るだけでよい。
+ファイルも、ウィンドウも要らない。
 アプリのロジックがコアに集まるほど、この形のテストで確かめられる範囲が広がる。
-シェルに残るのは、Freyaに依存する処理だけである。
 
 ### このプロジェクトでの形
 
-- コアは、Freyaに依存しない。依存の向きは、シェルからコアへの一方向である（[ADR 002](adr/adr-002-crates-and-workspaces.md)）。
-- コアの入口は、`Model::handle`である。`Event`を受け取る。
-- シェルは、`Model`をFreyaの`State`に入れて持つ。操作のたびに、`Model::handle`を呼ぶ。たとえば、「テキストを追加」のボタンは、`Event::AddTextPressed`を渡す。
+- コアは、Freyaにも、インフラにも、シェルにも依存しない。コアは、`std::fs`を使わない。
+- コアの入口は、`Model::handle`である。`Event`を受け取り、`Effect`の並びを返す。
+- `Model::handle`は、`&mut self`を受け取り、`Model`の状態を書き換える。書き換えた後の状態と、返るエフェクトは、前の状態とイベントだけで決まる。
+- コアは、ファイルを自分では読まない。ファイルの中身が要るときは、`Effect::ReadFile`を返す。インフラがファイルを読み、中身を`Event::FileRead`で返す。
+- コアは、ファイルに自分では書かない。書く中身を作り、`Effect::WriteSettings`に入れて返す。インフラが、それをファイルに書く。
+- 起動のとき、シェルは、インフラから設定のファイルの中身を受け取り、`Model::new`に渡す。
+- シェルは、関数`send`でイベントを送る。`send`は、イベントを`Model::handle`に渡し、返ったエフェクトを`Infra::run`に渡す。`Infra::run`がイベントを返したら、それも`Model::handle`に渡す。
 - シェルは、判断をコアに任せる。表示倍率は`Model::scale`で、画面の点から台紙の点への変換は`Model::sheet_point`で、選択されているオブジェクトは`Model::selected_object`で読む。
-- コアのテストは、`crates/sss-zine-core/tests/it/`にある。`Model`にイベントを渡し、`Model::selection`や`Model::sheet`で状態を見る。
-- シェルのテストは、`crates/sss-zine/tests/it/`にある。`freya-testing`で、ウィンドウを開かずに画面を動かす。確かめるのは、操作がイベントになることと、コアの状態が画面に出ることである。
 
-### 今のコードとの違い
+### テスト
 
-今のコードは、上の方法と次の点で違う。
+| クレート | 場所 | 方法 |
+| --- | --- | --- |
+| コア | `crates/sss-zine-core/tests/it/` | `Model`にイベントを渡し、状態と、返ったエフェクトを見る。ファイルは使わない。画像のファイルの中身は、テストの中でメモリーの上に作る。 |
+| インフラ | `crates/sss-zine-infra/tests/it/` | エフェクトを実行し、一時フォルダーのファイルと、返ったイベントを見る。Freyaは要らない。 |
+| シェル | `crates/sss-zine/tests/it/` | `freya-testing`で、ウィンドウを開かずに画面を動かす。操作がイベントになること、コアの状態が画面に出ること、エフェクトがインフラに渡ることを確かめる。 |
 
-- エフェクトの型は、ない。`Model::handle`は、値を返さない。
-- `Model::handle`は、`&mut self`を受け取り、`Model`の状態を書き換える。テストは、戻り値ではなく、書き換えた後の状態を見る。
-- コアは、ファイルを自分で読み書きする。`Model::new`は、設定のファイルを読む。`Event::SheetSizeChosen`を受けると、設定のファイルに書く。`Event::FilesDropped`を受けると、画像のファイルを読んでデコードする（[ADR 006](adr/adr-006-core-decodes-images.md)）。
-- そのため、コアのテストは、一時フォルダー（`tempfile::TempDir`）に本物のファイルを作って使う。
-
-[ADR 002](adr/adr-002-crates-and-workspaces.md)は、エフェクトにするのはFreyaに依存する処理だけ、と決めている。
-ファイルの読み書きは、Freyaに依存しないので、コアが自分で行う。
+たとえば、コアのテスト`dropping_one_file_asks_the_screen_to_read_it`は、`Event::FilesDropped`を渡し、`Effect::ReadFile`が返ることを確かめる。
+インフラのテスト`file_is_read_and_answered_with_its_content`は、`Effect::ReadFile`を実行し、ファイルの中身が`Event::FileRead`で返ることを確かめる。
 
 ## GUIを、コアのステートマシンで表す
 
 ### 方法
 
 GUIの状態と、状態を変えるイベントを、コアのステートマシンとして書く。
-状態ごとに、シェルが送ってよいイベントを決める。
+状態ごとに、コアに送ってよいイベントを決める。
 すべての遷移を、コアのテストで確かめる。
 あり得ない入力は、型で防げる所では、型で防ぐ。
 型で防げない所は、コアが実行のときに確かめる。
@@ -72,7 +85,10 @@ GUIの状態と、状態を変えるイベントを、コアのステートマ�
 
 - 状態は、列挙型`Selection`である。列挙子は、`NoSelection`、`ImageSelected`、`TextSelected`の3つである。
 - `ImageSelected`と`TextSelected`は、選択されているオブジェクトの`ObjectId`を持つ。選択中なのにIDがない、という値は作れない。
-- イベントの型は、送ってよい状態の組ごとに分ける。どの状態でも送ってよいイベントは、`Event`である。オブジェクトを選択しているときだけ送ってよいイベントは、`SelectedEvent`である。
+- イベントの型は、送ってよい状態の組ごとに分ける。
+  - どの状態でも送ってよいイベントは、`Event`である。
+  - オブジェクトを選択しているときだけ送ってよいイベントは、`SelectedEvent`である。
+  - テキストを選択しているときだけ送ってよいイベントは、`TextSelectedEvent`である。
 - 今の状態は、`Model::selection`で読む。
 
 ### 型で防ぐ入力
@@ -81,15 +97,21 @@ GUIの状態と、状態を変えるイベントを、コアのステートマ�
 `SelectedObject`は、`Model::selected_mut`が返す。
 何も選択されていないとき、`Model::selected_mut`は`None`を返す。
 そのため、`NoSelection`の状態で`SelectedEvent`を送るコードは、書けない。
-`None`が返ることは、テスト`no_selected_object_is_handed_out_while_nothing_is_selected`で確かめる。
+
+`TextSelectedEvent`は、`SelectedText::handle`にだけ渡せる。
+`SelectedText`は、`Model::selected_text_mut`が返す。
+テキストが選択されていないとき、`Model::selected_text_mut`は`None`を返す。
+そのため、`NoSelection`と`ImageSelected`の状態で`TextSelectedEvent`を送るコードは、書けない。
+
+`None`が返ることは、テスト`no_selected_object_is_handed_out_while_nothing_is_selected`と`selected_text_is_handed_out_only_while_a_text_is_selected`で確かめる。
 
 ### 実行のときに確かめる入力
 
 型で防いでいない契約の違反は、コアが事前条件として確かめ、違反ならpanicする。
-今ある事前条件は、次の3つである。
+事前条件は、次の3つである。
 
 - 台紙がすでにあるときに、`Event::SheetSizeChosen`が届かない。
-- 台紙が作られる前に、`Event::FilesDropped`、`Event::AddTextPressed`、`Event::ObjectClicked`、`Event::ViewResized`が届かない。
+- 台紙が作られる前に、`Event::FilesDropped`、`Event::FileRead`、`Event::AddTextPressed`、`Event::ObjectClicked`、`Event::ViewResized`が届かない。
 - `Event::ObjectClicked`が、台紙の上にあるオブジェクトのIDを持つ。
 
 違反1つにつき、`#[should_panic]`のテストを1つ書く。
@@ -97,11 +119,11 @@ GUIの状態と、状態を変えるイベントを、コアのステートマ�
 
 ### 遷移のテスト
 
-遷移のテストは、`crates/sss-zine-core/tests/it/`の`selection.rs`、`images.rs`、`text.rs`、`moving.rs`にある。
+遷移のテストは、`crates/sss-zine-core/tests/it/`の`selection.rs`、`images.rs`、`text.rs`、`typing.rs`、`moving.rs`にある。
 テストは、ある状態を作り、イベントを渡し、`Model::selection`の値を確かめる。
 たとえば、`added_text_is_selected_from_any_state`は、3つの状態のそれぞれで`Event::AddTextPressed`を渡す。
-届いてよいが何もしない場合も、テストで確かめる。
-たとえば、`clicking_the_selected_image_changes_nothing`は、選択も台紙の上のオブジェクトも変わらないことを確かめる。
+届いてよいが何もしない場合も、テストで確かめる。状態が変わらないことと、エフェクトが返らないことを見る。
+たとえば、`clicking_the_selected_image_changes_nothing`は、選択も台紙の上のオブジェクトも変わらず、エフェクトも返らないことを確かめる。
 
 シェルが契約に違反するイベントを送らないことは、シェルのテストで確かめる。
 たとえば、`crates/sss-zine/tests/it/dragging.rs`の`dragging_on_a_sheet_without_images_does_nothing`は、何も選択されていない台紙の上でドラッグしても、何も起きないことを確かめる。
