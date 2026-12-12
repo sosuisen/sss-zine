@@ -35,8 +35,9 @@ pub struct Model {
 }
 
 impl Model {
-    /// Starts the model without a sheet. Reads the size of the last sheet from
-    /// `settings_dir`.
+    /// Starts the model without a sheet.
+    ///
+    /// Reads the size of the last sheet from `settings_dir`.
     pub fn new(settings_dir: impl Into<PathBuf>) -> Self {
         let settings_dir = settings_dir.into();
         let last_sheet_size = settings::load_last_sheet_size(&settings_dir);
