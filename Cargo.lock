@@ -3547,11 +3547,9 @@ name = "sss-zine"
 version = "0.0.0"
 dependencies = [
  "freya",
- "freya-testing",
- "image",
  "sss-zine-core",
  "sss-zine-infra",
- "tempfile",
+ "sss-zine-ui",
  "winresource",
 ]
 
@@ -3569,6 +3567,18 @@ name = "sss-zine-infra"
 version = "0.0.0"
 dependencies = [
  "sss-zine-core",
+ "tempfile",
+]
+
+[[package]]
+name = "sss-zine-ui"
+version = "0.0.0"
+dependencies = [
+ "freya",
+ "freya-testing",
+ "image",
+ "sss-zine-core",
+ "sss-zine-infra",
  "tempfile",
 ]
 

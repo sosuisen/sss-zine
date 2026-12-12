@@ -1,0 +1,20 @@
+[package]
+name = "sss-zine-ui"
+description = "The screen of sss-zine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+freya = { version = "0.5.4", features = ["engine"] }
+sss-zine-core = { path = "../sss-zine-core" }
+sss-zine-infra = { path = "../sss-zine-infra" }
+
+[dev-dependencies]
+freya-testing = "0.5.4"
+image = { version = "0.25.10", default-features = false, features = ["png"] }
+tempfile = "3.27.0"
+
+[lints]
+workspace = true

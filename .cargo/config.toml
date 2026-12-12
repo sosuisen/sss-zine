@@ -13,6 +13,7 @@ linker = "rust-lld.exe"
 #
 # This file is left out of the measurement, because no ordinary test can run it.
 # - crates/sss-zine/src/main.rs: the entry point, which opens the window
+# The `sss-zine` crate holds only this file, so it has no `-p` in the alias.
 # cargo-mutants skips the same file. See .cargo/mutants.toml.
 #
 # Why one string and not an array: a worktree under .claude/worktrees/ reads this file twice,
@@ -22,4 +23,4 @@ linker = "rust-lld.exe"
 #
 # `[/\\]` in the pattern: the paths have backslashes on Windows.
 [alias]
-cov = 'llvm-cov --no-rustc-wrapper -p sss-zine-core -p sss-zine-infra -p sss-zine --ignore-filename-regex sss-zine[/\\]src[/\\]main\.rs$ --fail-under-lines 90'
+cov = 'llvm-cov --no-rustc-wrapper -p sss-zine-core -p sss-zine-infra -p sss-zine-ui --ignore-filename-regex sss-zine[/\\]src[/\\]main\.rs$ --fail-under-lines 90'

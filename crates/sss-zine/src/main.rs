@@ -26,7 +26,7 @@ fn main() {
     let model = Model::new(infra.read_settings().as_deref());
     launch(
         LaunchConfig::new().with_window(
-            WindowConfig::new(move || sss_zine::root(model.clone(), infra.clone()))
+            WindowConfig::new(move || sss_zine_ui::root(model.clone(), infra.clone()))
                 .with_title("sss-zine")
                 .with_size(1024., 768.)
                 .with_window_attributes(|attributes, event_loop| {

@@ -49,7 +49,7 @@ pub(super) fn start(settings_dir: &Path, window: (f32, f32), display_scale: f64)
     let infra = Infra::new(settings_dir);
     let model = Model::new(infra.read_settings().as_deref());
     let (runner, _) = TestingRunner::new(
-        move || sss_zine::root(model.clone(), infra.clone()),
+        move || sss_zine_ui::root(model.clone(), infra.clone()),
         window.into(),
         |_| (),
         display_scale,
