@@ -3,7 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use image::{ImageFormat, RgbImage};
+use image::{ImageFormat, RgbImage, RgbaImage};
 use sss_zine_core::{Event, Model, Selection, SheetSize, sheet_point};
 use tempfile::TempDir;
 
@@ -70,6 +70,54 @@ fn dropped_jpeg_file_is_added_at_its_pixel_size() {
     let images = model.sheet().unwrap().images();
     assert_eq!(images.len(), 1);
     assert_eq!((images[0].width(), images[0].height()), (64, 48));
+}
+
+// 落とした画像は、デコードした画素を持つ。画素は、左上から右へ、行ごとに並ぶ。1つの点は、赤、緑、青、不透明度の4バイトである。不透明度は、色に掛けられていない。
+#[test]
+fn image_holds_its_decoded_pixels() {
+    let dir = TempDir::new().unwrap();
+    let mut model = model_with_sheet(dir.path());
+    let file = dir.path().join("sample.png");
+    let pixels = [
+        255, 0, 0, 255, 0, 255, 0, 128, 0, 0, 255, 0, 10, 20, 30, 255,
+    ];
+    RgbaImage::from_raw(2, 2, pixels.to_vec())
+        .unwrap()
+        .save(&file)
+        .unwrap();
+
+    drop_at(&mut model, &file, 500., 400.);
+
+    let images = model.sheet().unwrap().images();
+    assert_eq!(images[0].pixels()[..], pixels);
+}
+
+// 不透明度のないJPEGの画像は、すべての点が不透明な画素になる。
+#[test]
+fn pixels_of_a_jpeg_image_are_opaque() {
+    let dir = TempDir::new().unwrap();
+    let mut model = model_with_sheet(dir.path());
+    let file = image_file(dir.path(), "sample.jpg", ImageFormat::Jpeg, 3, 2);
+
+    drop_at(&mut model, &file, 500., 400.);
+
+    let pixels = model.sheet().unwrap().images()[0].pixels();
+    assert_eq!(pixels.len(), 3 * 2 * 4);
+    assert!(pixels.chunks(4).all(|pixel| pixel[3] == 255));
+}
+
+// 途中で切れたPNGのファイルを落としても、何も追加されない。
+#[test]
+fn dropping_a_truncated_png_file_does_nothing() {
+    let dir = TempDir::new().unwrap();
+    let mut model = model_with_sheet(dir.path());
+    let whole = fs::read(png(dir.path(), "whole.png", 200, 100)).unwrap();
+    let file = dir.path().join("sample.png");
+    fs::write(&file, &whole[..whole.len() / 2]).unwrap();
+
+    drop_at(&mut model, &file, 500., 400.);
+
+    assert!(model.sheet().unwrap().images().is_empty());
 }
 
 // 画像の中心が、落とした位置に来る。200px×100pxの画像を(500, 400)に落とすと、左上は(400, 350)である。
