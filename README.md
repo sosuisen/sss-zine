@@ -88,6 +88,20 @@ Fix the warnings too.
 
 The settings are in the `[workspace.lints]` tables of `Cargo.toml`.
 
+Caution: Clippy checks only public functions.
+It sees a panic only in the body of the function itself.
+It does not see a panic in a function that the body calls.
+Write the `# Panics` section by hand in that case.
+
+No lint checks these rules. Follow them by hand.
+
+- The summary of a function that returns a value starts with "Returns the".
+  A function that makes a value of its own type starts with a verb such as "Makes".
+- Doc comments have no `# Examples` section.
+- A private item has no doc comment (`///` or `//!`).
+  When the reason or a caution is worth keeping, write an ordinary `//` comment.
+  The `//!` comment at the top of a crate stays. This includes `main.rs` and the test crates.
+
 ### Coverage and mutation testing
 
 [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov) measures the coverage.
