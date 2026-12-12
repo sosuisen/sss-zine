@@ -17,7 +17,7 @@ fn model_starts_without_a_sheet() {
     assert!(model.sheet().is_none());
 }
 
-// 台紙を作るイベントで、指定のサイズの台紙が作られる。
+// 台紙のサイズが選ばれたイベントで、指定のサイズの台紙が作られる。
 #[test]
 fn sheet_size_chosen_event_makes_a_sheet_of_the_given_size() {
     let dir = TempDir::new().unwrap();
@@ -28,7 +28,7 @@ fn sheet_size_chosen_event_makes_a_sheet_of_the_given_size() {
     assert_eq!(model.sheet().unwrap().size(), size(800, 600));
 }
 
-// 台紙があるときに台紙を作るイベントが届くと、panicする。台紙を作れるのは、起動のときの1回だけである。
+// 台紙があるときに、台紙のサイズが選ばれたイベントが届くと、panicする。台紙を作れるのは、起動のときの1回だけである。
 #[test]
 #[should_panic]
 fn sheet_size_chosen_event_panics_when_a_sheet_exists() {
