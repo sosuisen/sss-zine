@@ -94,7 +94,7 @@ impl SheetSizePreset {
 
 /// The presets, in the order of the menu.
 pub const SHEET_SIZE_PRESETS: [SheetSizePreset; 3] = [
-    // A4 is 210mm x 297mm. At 144dpi that is 1190.6px x 1683.8px.
+    // A4 is about 596pt x 842pt. At 144dpi, 1pt is 2px.
     preset("A4(144dpi)", 1192, 1684),
     preset("3:4", 1200, 1600),
     preset("1:1", 1000, 1000),

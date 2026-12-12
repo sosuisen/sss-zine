@@ -7,6 +7,9 @@ use tempfile::TempDir;
 const DIALOG_TITLE: &str = "台紙サイズ";
 const CREATE: &str = "作成";
 const WIDTH: &str = "横";
+const A4: &str = "A4(144dpi) - 1192x1684";
+const SQUARE: &str = "1:1 - 1000x1000";
+const NO_PRESET: &str = "規定値";
 const INVALID: &str = "横と縦は、1pxから16384pxまでの整数で入力してください。";
 
 fn launch(settings_dir: &Path) -> TestingRunner {
@@ -67,10 +70,10 @@ fn sheet_size_dialog_is_shown_at_launch() {
     let runner = launch(dir.path());
 
     assert!(has_label(&runner, DIALOG_TITLE));
-    assert!(!has_label(&runner, "1200px × 1600px"));
+    assert!(!has_label(&runner, "1192px × 1684px"));
 }
 
-// 「作成」を押すと、ダイアログが閉じ、入力されていたサイズの台紙が表示される。初めての起動では、1200px×1600pxが入力されている。
+// 「作成」を押すと、ダイアログが閉じ、入力されていたサイズの台紙が表示される。初めての起動では、A4(144dpi)の1192px×1684pxが入力されている。
 #[test]
 fn create_button_closes_the_dialog_and_shows_the_sheet() {
     let dir = TempDir::new().unwrap();
@@ -79,7 +82,7 @@ fn create_button_closes_the_dialog_and_shows_the_sheet() {
     click_label(&mut runner, CREATE);
 
     assert!(!has_label(&runner, DIALOG_TITLE));
-    assert!(has_label(&runner, "1200px × 1600px"));
+    assert!(has_label(&runner, "1192px × 1684px"));
 }
 
 // ダイアログには、前回のサイズが入力されている。
@@ -94,7 +97,7 @@ fn dialog_starts_with_the_last_sheet_size() {
     assert!(has_label(&runner, "640px × 480px"));
 }
 
-// 入力欄に打った数が、台紙のサイズになる。1200の後ろに0を打つと、横は12000pxになる。
+// 入力欄に打った数が、台紙のサイズになる。1192の後ろに0を打つと、横は11920pxになる。
 #[test]
 fn typed_width_becomes_the_width_of_the_sheet() {
     let dir = TempDir::new().unwrap();
@@ -103,7 +106,7 @@ fn typed_width_becomes_the_width_of_the_sheet() {
     type_into_width(&mut runner, "0");
     click_label(&mut runner, CREATE);
 
-    assert!(has_label(&runner, "12000px × 1600px"));
+    assert!(has_label(&runner, "11920px × 1684px"));
 }
 
 // 入力が台紙サイズとして正しくないとき、その理由が表示され、「作成」を押しても台紙は作られない。
@@ -128,4 +131,53 @@ fn no_reason_is_shown_while_the_input_is_a_sheet_size() {
     let runner = launch(dir.path());
 
     assert!(!has_label(&runner, INVALID));
+}
+
+// 初めての起動では、メニューでA4(144dpi)が選ばれている。
+#[test]
+fn a4_is_selected_in_the_menu_on_the_first_launch() {
+    let dir = TempDir::new().unwrap();
+
+    let runner = launch(dir.path());
+
+    assert!(has_label(&runner, A4));
+    assert!(!has_label(&runner, NO_PRESET));
+}
+
+// メニューで規定値を選ぶと、その値が入力欄に入り、メニューはその規定値を選んだ状態になる。
+#[test]
+fn choosing_a_preset_fills_the_fields() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+
+    click_label(&mut runner, A4);
+    click_label(&mut runner, SQUARE);
+    assert!(has_label(&runner, SQUARE));
+    click_label(&mut runner, CREATE);
+
+    assert!(has_label(&runner, "1000px × 1000px"));
+}
+
+// 入力欄の値がどの規定値とも違うとき、メニューはどの規定値も選んでいない。
+#[test]
+fn no_preset_is_selected_while_the_fields_differ_from_every_preset() {
+    let dir = TempDir::new().unwrap();
+    save_last_size(dir.path(), 640, 480);
+
+    let runner = launch(dir.path());
+
+    assert!(has_label(&runner, NO_PRESET));
+    assert!(!has_label(&runner, A4));
+}
+
+// 入力欄を書き換えて規定値と違う値にすると、メニューの選択が外れる。
+#[test]
+fn typing_a_different_size_clears_the_selected_preset() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+
+    type_into_width(&mut runner, "0");
+
+    assert!(has_label(&runner, NO_PRESET));
+    assert!(!has_label(&runner, A4));
 }
