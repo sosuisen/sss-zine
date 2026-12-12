@@ -40,7 +40,15 @@ sss-zineは、描き手がzineのページを作るためのデスクトップ�
 | `image_object` | `ImageObject`、`ObjectId` | 台紙の上の画像。ファイルのパス、ピクセルの大きさ、台紙の上の位置を持つ。PNGとJPEGのファイルをデコードして、画素を持つ。点が画像の四角の中にあるかを返す。 |
 | `geometry` | `sheet_point` | 画面の点を、台紙の点に直す。 |
 
-今ある`Event`は、`CreateSheet(SheetSize)`、`DropFiles { paths, at }`、`ClickObject(ObjectId)`、`MoveSelected { x, y }`の4つである。
+イベントの型は、送ってよい状態の組ごとに分ける（ADR 003）。
+
+| 型 | 送ってよいとき | 今あるイベント | 送り方 |
+| --- | --- | --- | --- |
+| `Event` | どの状態でも | `CreateSheet(SheetSize)`、`DropFiles { paths, at }`、`ClickObject(ObjectId)` | `Model::handle` |
+| `SelectedEvent` | オブジェクトを選択しているとき | `Move { x, y }` | `SelectedObject::handle` |
+
+`SelectedObject`は、`Model::selected_mut`が返す。何も選択されていないときは、`None`が返る。そのため、`SelectedEvent`を、何も選択されていないときに送る手段はない。
+テキストを選択しているときだけ送ってよいイベントの型は、テキストのオブジェクトを実装するときに足す。
 今ある`Selection`の列挙子は、`NoSelection`と`ImageSelected`の2つである。`TextSelected`は、テキストのオブジェクトを実装するときに足す。
 エフェクトは、まだない。
 画像のファイルを読む処理は、Freyaに依存しないので、エフェクトにせず、`sss-zine-core`が自分で行う（ADR 002）。
@@ -111,8 +119,8 @@ Freyaがファイルのドロップを渡すのは、落とした後に最初に
 
 1. 描き手が、台紙の上でマウスのボタンを押す。`SheetView`は、カーソルの位置を`sheet_point`で台紙の点に直す。
 2. `SheetView`は、選択されている画像を`Model::selected_image`で読む。押した点が画像の中にあるか（`ImageObject::contains`）を確かめる。中にあれば、押した点と画像の左上の差を覚える。
-3. カーソルが動くたびに、`SheetView`は、カーソルの点からその差を引き、`Event::MoveSelected`を`Model::handle`に渡す。
-4. `Model`は、選択されている画像の左上を、その点に動かす。点は、整数のピクセルに丸める。
+3. カーソルが動くたびに、`SheetView`は、カーソルの点からその差を引く。`Model::selected_mut`で`SelectedObject`を取り出し、`SelectedEvent::Move`を渡す。
+4. `SelectedObject`は、選択されている画像の左上を、その点に動かす。点は、整数のピクセルに丸める。
 5. ボタンが離されると、`SheetView`は、覚えた差を捨てる。
 
 画像の位置は、`Model`だけが持つ。`SheetView`が覚えるのは、ボタンを押してから離すまでの、押した点と画像の左上の差だけである。
