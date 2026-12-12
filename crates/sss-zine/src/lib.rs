@@ -8,7 +8,7 @@ use std::{cell::RefCell, collections::HashMap, path::PathBuf, rc::Rc, sync::Arc}
 use freya::{elements::image::ImageHandle, engine::prelude::AlphaType, prelude::*};
 use sss_zine_core::{
     Event as ModelEvent, ImageObject, Model, Object, ObjectId, SHEET_SIZE_PRESETS, SelectedEvent,
-    SheetSize, SheetSizePreset,
+    SheetSize, SheetSizePreset, TextObject,
 };
 
 const NO_PRESET: &str = "ユーザー指定値";
@@ -308,7 +308,7 @@ fn object_panel(
     objects: &[Object],
     handles: &ImageHandles,
     selected: Option<ObjectId>,
-    model: State<Model>,
+    mut model: State<Model>,
 ) -> Element {
     let mut panel = rect()
         .a11y_role(AccessibilityRole::List)
@@ -316,7 +316,14 @@ fn object_panel(
         .width(Size::px(OBJECT_PANEL_WIDTH))
         .height(Size::fill())
         .background((45, 45, 45))
-        .color((255, 255, 255));
+        .color((255, 255, 255))
+        .child(
+            rect().width(Size::fill()).padding(8.).child(
+                Button::new()
+                    .on_press(move |_| model.write().handle(ModelEvent::AddTextPressed))
+                    .child("テキストを追加"),
+            ),
+        );
     if objects.is_empty() {
         panel = panel.child(
             rect()
@@ -335,7 +342,7 @@ fn object_panel(
                         Object::Image(image) => {
                             image_item(image, handles.of(image), is_selected, model)
                         }
-                        Object::Text(_) => rect().into_element(),
+                        Object::Text(text) => text_item(text, is_selected, model),
                     }
                 })),
         );
@@ -382,6 +389,56 @@ fn image_item(
         .into_element()
 }
 
+fn text_item(object: &TextObject, is_selected: bool, mut model: State<Model>) -> Element {
+    let text = object.text().to_owned();
+    let id = object.id();
+    let background = if is_selected {
+        SELECTION_COLOR
+    } else {
+        (45, 45, 45)
+    };
+    rect()
+        .key(id)
+        .a11y_role(AccessibilityRole::ListItem)
+        .a11y_alt(text.clone())
+        .a11y_builder(move |node| node.set_selected(is_selected))
+        .background(background)
+        .on_press(move |_| model.write().handle(ModelEvent::ObjectClicked(id)))
+        .width(Size::fill())
+        .padding(8.)
+        .child(
+            label()
+                .width(Size::fill())
+                .max_lines(1)
+                .text_overflow(TextOverflow::Ellipsis)
+                .text(text),
+        )
+        .into_element()
+}
+
+fn text_view(object: &TextObject, scale: f32, layer: i16) -> Element {
+    rect()
+        .key(object.id())
+        .layer(layer)
+        .a11y_alt("テキストのオブジェクト")
+        .position(
+            Position::new_absolute()
+                .left(object.x() as f32 * scale)
+                .top(object.y() as f32 * scale),
+        )
+        .width(Size::px(object.width() as f32 * scale))
+        .height(Size::px(object.height() as f32 * scale))
+        .overflow(Overflow::Clip)
+        .color((0, 0, 0))
+        .child(
+            label()
+                .width(Size::fill())
+                .font_size(object.font_size() as f32 * scale)
+                .text(object.text().to_owned()),
+        )
+        .into_element()
+}
+
 fn object_layer(index: usize) -> i16 {
     i16::try_from(index).unwrap_or(i16::MAX)
 }
@@ -411,7 +468,7 @@ fn selection_frame(object: &Object, scale: f32, layer: i16) -> Element {
 fn object_view(object: &Object, handles: &ImageHandles, scale: f32, layer: i16) -> Element {
     match object {
         Object::Image(image) => image_view(image, handles.of(image), scale, layer),
-        Object::Text(_) => rect().into_element(),
+        Object::Text(text) => text_view(text, scale, layer),
     }
 }
 
