@@ -1,7 +1,7 @@
 use sss_zine_core::{Event, Model, SelectedEvent, Selection};
 use tempfile::TempDir;
 
-use super::images::{drop_at, model_with_sheet, png};
+use super::images::{drop_at, images_of, model_with_sheet, png};
 use super::selection::model_with_images;
 
 fn move_selected(model: &mut Model, x: f32, y: f32) {
@@ -12,10 +12,7 @@ fn move_selected(model: &mut Model, x: f32, y: f32) {
 }
 
 fn positions(model: &Model) -> Vec<(i32, i32)> {
-    model
-        .sheet()
-        .unwrap()
-        .images()
+    images_of(model)
         .iter()
         .map(|image| (image.x(), image.y()))
         .collect()
@@ -65,13 +62,7 @@ fn only_the_selected_image_moves() {
     move_selected(&mut model, 1., 2.);
 
     assert_eq!(positions(&model), [(1, 2), before[1], before[2]]);
-    let after: Vec<_> = model
-        .sheet()
-        .unwrap()
-        .images()
-        .iter()
-        .map(|image| image.id())
-        .collect();
+    let after: Vec<_> = images_of(&model).iter().map(|image| image.id()).collect();
     assert_eq!(after, ids);
     assert_eq!(model.selection(), Selection::ImageSelected(ids[0]));
 }
@@ -92,7 +83,7 @@ fn image_contains_the_points_inside_its_rectangle() {
     let mut model = model_with_sheet(dir.path());
     let file = png(dir.path(), "sample.png", 20, 10);
     drop_at(&mut model, &file, 110., 55.);
-    let image = &model.sheet().unwrap().images()[0];
+    let image = &model.sheet().unwrap().objects()[0];
     assert_eq!((image.x(), image.y()), (100, 50));
 
     assert!(image.contains((100., 50.)));

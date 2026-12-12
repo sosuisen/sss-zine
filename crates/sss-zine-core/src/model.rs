@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use crate::{
-    ImageObject, ObjectId, SheetSize,
+    ImageObject, Object, ObjectId, SheetSize,
     image_object::{DecodedImage, decode},
     settings,
 };
@@ -10,7 +10,7 @@ use crate::{
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Sheet {
     size: SheetSize,
-    images: Vec<ImageObject>,
+    objects: Vec<Object>,
 }
 
 impl Sheet {
@@ -19,9 +19,9 @@ impl Sheet {
         self.size
     }
 
-    /// Returns the images on the sheet, from the bottom to the top.
-    pub fn images(&self) -> &[ImageObject] {
-        &self.images
+    /// Returns the objects on the sheet, from the bottom to the top.
+    pub fn objects(&self) -> &[Object] {
+        &self.objects
     }
 
     fn contains(&self, point: (f32, f32)) -> bool {
@@ -156,16 +156,16 @@ impl Model {
         ))
     }
 
-    /// Returns the selected image, or [`None`] when no image is selected.
-    pub fn selected_image(&self) -> Option<&ImageObject> {
+    /// Returns the selected object, or [`None`] when no object is selected.
+    pub fn selected_object(&self) -> Option<&Object> {
         match self.selection {
             Selection::NoSelection => None,
             Selection::ImageSelected(id) => self
                 .sheet
                 .as_ref()?
-                .images
+                .objects
                 .iter()
-                .find(|image| image.id == id),
+                .find(|object| object.id() == id),
         }
     }
 
@@ -200,7 +200,7 @@ impl Model {
         );
         self.sheet = Some(Sheet {
             size,
-            images: Vec::new(),
+            objects: Vec::new(),
         });
         let _ = settings::save_last_sheet_size(&self.settings_dir, size);
     }
@@ -227,7 +227,7 @@ impl Model {
             .unwrap_or_else(|| sheet.center());
         let id = ObjectId(self.next_object_id);
         self.next_object_id += 1;
-        sheet.images.push(ImageObject {
+        sheet.objects.push(Object::Image(ImageObject {
             id,
             path,
             width,
@@ -235,7 +235,7 @@ impl Model {
             x: (center.0 - width as f32 / 2.).round() as i32,
             y: (center.1 - height as f32 / 2.).round() as i32,
             pixels,
-        });
+        }));
         self.selection = Selection::ImageSelected(id);
     }
 
@@ -253,7 +253,7 @@ impl Model {
             .as_ref()
             .expect("contract: ObjectClicked must not arrive before the sheet is made");
         assert!(
-            sheet.images.iter().any(|image| image.id == id),
+            sheet.objects.iter().any(|object| object.id() == id),
             "contract: ObjectClicked must name an object on the sheet"
         );
         self.selection = Selection::ImageSelected(id);
@@ -296,19 +296,18 @@ impl SelectedObject<'_> {
     pub fn handle(&mut self, event: SelectedEvent) {
         match event {
             SelectedEvent::Dragged { x, y } => {
-                let image = self.image_mut();
-                image.x = x.round() as i32;
-                image.y = y.round() as i32;
+                self.object_mut()
+                    .move_to(x.round() as i32, y.round() as i32);
             }
         }
     }
 
-    fn image_mut(&mut self) -> &mut ImageObject {
+    fn object_mut(&mut self) -> &mut Object {
         let id = self.id;
         self.model
             .sheet
             .as_mut()
-            .and_then(|sheet| sheet.images.iter_mut().find(|image| image.id == id))
-            .expect("contract: the selected image is on the sheet")
+            .and_then(|sheet| sheet.objects.iter_mut().find(|object| object.id() == id))
+            .expect("contract: the selected object is on the sheet")
     }
 }
