@@ -3,9 +3,14 @@
 //! This crate runs the effects that the model (`sss-zine-core`) returns.
 //! It does not depend on the GUI library.
 
-use std::{fs, io, path::PathBuf};
+use std::{
+    fs,
+    io::{self, Write},
+    path::{Path, PathBuf},
+};
 
 use sss_zine_core::{Event, FileEffect};
+use tempfile::NamedTempFile;
 
 const SETTINGS_FILE_NAME: &str = "settings.json";
 
@@ -40,7 +45,7 @@ impl Infra {
                 Some(Event::FileRead { path, at, bytes })
             }
             FileEffect::WriteSaveFile { path, bytes } => {
-                let succeeded = fs::write(&path, bytes).is_ok();
+                let succeeded = replace_file(&path, &bytes).is_ok();
                 Some(Event::SaveFileWritten { path, succeeded })
             }
         }
@@ -54,4 +59,11 @@ impl Infra {
         fs::create_dir_all(&self.settings_dir)?;
         fs::write(self.settings_file(), content)
     }
+}
+
+fn replace_file(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let mut file = NamedTempFile::new_in(path.parent().unwrap_or(path))?;
+    file.write_all(bytes)?;
+    file.persist(path)?;
+    Ok(())
 }
