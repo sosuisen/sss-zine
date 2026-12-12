@@ -1,6 +1,6 @@
 //! The entry point of sss-zine.
 //!
-//! It builds the file access, the model, the store that keeps the model, and the dispatcher.
+//! It builds the file access, the store that keeps the model, and the dispatcher.
 //! It hands the store and the dispatcher to the screen, and opens the window.
 
 use std::path::PathBuf;
@@ -14,7 +14,6 @@ use freya::{
     },
 };
 
-use sss_zine_core::Model;
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_infra::Infra;
 
@@ -25,8 +24,7 @@ const LARGE_ICON_SIZE: f64 = 32.;
 
 fn main() {
     let infra = Infra::new(settings_dir());
-    let model = Model::new(infra.read_settings().as_deref());
-    let store = Store::new(model);
+    let store = Store::new(&infra);
     let dispatcher = Dispatcher::new(infra);
     launch(
         LaunchConfig::new().with_window(

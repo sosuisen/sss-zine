@@ -5,15 +5,14 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use sss_zine_core::{Event, Model, SelectedEvent, Selection, SheetSize, TextSelectedEvent};
+use sss_zine_core::{Event, SelectedEvent, Selection, SheetSize, TextSelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_infra::Infra;
 use tempfile::TempDir;
 
 fn start(settings_dir: &Path) -> (Store, Dispatcher) {
     let infra = Infra::new(settings_dir);
-    let model = Model::new(infra.read_settings().as_deref());
-    (Store::new(model), Dispatcher::new(infra))
+    (Store::new(&infra), Dispatcher::new(infra))
 }
 
 fn start_with_sheet(settings_dir: &Path) -> (Store, Dispatcher) {
@@ -163,4 +162,15 @@ fn no_way_to_a_text_opens_while_an_image_is_selected() {
 
     assert!(dispatcher.selected(&mut store).is_some());
     assert!(dispatcher.selected_text(&mut store).is_none());
+}
+
+// 設定のファイルがないとき、ストアの状態は、台紙がまだなく、前回のサイズが既定値の状態で始まる。
+#[test]
+fn store_starts_without_a_sheet_and_with_the_default_size() {
+    let dir = TempDir::new().unwrap();
+
+    let (store, _) = start(dir.path());
+
+    assert!(store.model().sheet().is_none());
+    assert_eq!(store.model().last_sheet_size(), SheetSize::default());
 }
