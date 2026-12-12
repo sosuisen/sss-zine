@@ -72,6 +72,7 @@ sss-zineは、描き手がzineのページを作るためのデスクトップ�
 ### sss-zine
 
 `root`は、`Infra`と`Model`を持つ。`Event`は、関数`send`を通して送る。`send`は、イベントを`Model::handle`に渡し、返ったエフェクトを`Infra::run`に渡す。`Infra::run`がイベントを返したら、それも`Model::handle`に渡す。エフェクトがなくなるまで、これを繰り返す。
+
 | ファイル | 役割 |
 | --- | --- |
 | `src/lib.rs` | 画面の根の`root`。台紙がなければ台紙サイズのダイアログ（コンポーネント`SheetSizeDialog`）を、あれば台紙の画面を描く。 |

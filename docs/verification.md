@@ -58,7 +58,7 @@
 | インフラ | `crates/sss-zine-infra/tests/it/` | エフェクトを実行し、一時フォルダーのファイルと、返ったイベントを見る。Freyaは要らない。 |
 | シェル | `crates/sss-zine/tests/it/` | `freya-testing`で、ウィンドウを開かずに画面を動かす。操作がイベントになること、コアの状態が画面に出ること、エフェクトがインフラに渡ることを確かめる。 |
 
-たとえば、コアのテスト`dropping_one_file_asks_the_screen_to_read_it`は、`Event::FilesDropped`を渡し、`Effect::ReadFile`が返ることを確かめる。
+たとえば、コアのテスト`dropping_one_file_returns_the_effect_that_reads_it`は、`Event::FilesDropped`を渡し、`Effect::ReadFile`が返ることを確かめる。
 インフラのテスト`file_is_read_and_answered_with_its_content`は、`Effect::ReadFile`を実行し、ファイルの中身が`Event::FileRead`で返ることを確かめる。
 
 ## GUIを、コアのステートマシンで表す
