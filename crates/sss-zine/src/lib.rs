@@ -59,6 +59,7 @@ impl Component for SheetSizeDialog {
             .width(Size::px(DIALOG_WIDTH))
             .padding(24.)
             .spacing(12.)
+            .cross_align(Alignment::Center)
             .corner_radius(8.)
             .background((255, 255, 255))
             .color((0, 0, 0))
@@ -67,15 +68,18 @@ impl Component for SheetSizeDialog {
             .child(side_field("横", width))
             .child(side_field("縦", height));
         if size.is_err() {
-            dialog = dialog.child(label().color((200, 0, 0)).text(invalid_size_text()));
+            dialog = dialog.child(
+                label()
+                    .color((200, 0, 0))
+                    .text_align(TextAlign::Center)
+                    .text(invalid_size_text()),
+            );
         }
         dialog = dialog.child(
-            rect().width(Size::fill()).center().child(
-                Button::new()
-                    .enabled(size.is_ok())
-                    .on_press(on_create)
-                    .child("作成"),
-            ),
+            Button::new()
+                .enabled(size.is_ok())
+                .on_press(on_create)
+                .child("作成"),
         );
 
         rect()
