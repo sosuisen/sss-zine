@@ -8,6 +8,7 @@ use super::sheet_view::{
 };
 
 const PANEL: &str = "オブジェクトパネル";
+const TOOLBAR: &str = "ツールバー";
 const THUMBNAIL: &str = "サムネイル";
 const EMPTY: &str = "オブジェクトはありません";
 
@@ -78,8 +79,9 @@ fn toolbar_is_left_of_the_object_panel() {
     let runner = show_sheet(dir.path(), (300., 768.), (600, 400));
 
     let panel = panel_area(&runner);
-    let size = label_area(&runner, |text| text == "600px × 400px").unwrap();
-    assert!(size.right() <= panel.left, "{size:?} {panel:?}");
+    let toolbar = labelled_areas(&runner, TOOLBAR)[0];
+    assert_near(toolbar.left, 0.);
+    assert_near(toolbar.right(), panel.left);
 }
 
 // オブジェクトがないとき、パネルに「オブジェクトはありません」と表示される。画像をドロップすると、消える。

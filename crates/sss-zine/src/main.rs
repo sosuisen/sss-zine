@@ -1,7 +1,8 @@
 //! The entry point of sss-zine.
 //!
 //! It builds the file access, the store that keeps the model, and the dispatcher.
-//! It hands the store and the dispatcher to the screen, and opens the window.
+//! It hands the store, the dispatcher, and the dialogs of the OS to the screen, and opens
+//! the window.
 
 use std::path::PathBuf;
 
@@ -16,6 +17,7 @@ use freya::{
 
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_infra::Infra;
+use sss_zine_ui::SaveDialog;
 
 const SETTINGS_DIR_NAME: &str = ".sss-zine";
 const ICON_RESOURCE: u16 = 1;
@@ -28,17 +30,19 @@ fn main() {
     let dispatcher = Dispatcher::new(infra);
     launch(
         LaunchConfig::new().with_window(
-            WindowConfig::new(move || sss_zine_ui::root(store.clone(), dispatcher.clone()))
-                .with_title("sss-zine")
-                .with_size(1024., 768.)
-                .with_window_attributes(|attributes, event_loop| {
-                    let scale = event_loop
-                        .primary_monitor()
-                        .map_or(1., |monitor| monitor.scale_factor());
-                    attributes
-                        .with_window_icon(icon(SMALL_ICON_SIZE * scale))
-                        .with_taskbar_icon(icon(LARGE_ICON_SIZE * scale))
-                }),
+            WindowConfig::new(move || {
+                sss_zine_ui::root(store.clone(), dispatcher.clone(), SaveDialog::os())
+            })
+            .with_title("sss-zine")
+            .with_size(1024., 768.)
+            .with_window_attributes(|attributes, event_loop| {
+                let scale = event_loop
+                    .primary_monitor()
+                    .map_or(1., |monitor| monitor.scale_factor());
+                attributes
+                    .with_window_icon(icon(SMALL_ICON_SIZE * scale))
+                    .with_taskbar_icon(icon(LARGE_ICON_SIZE * scale))
+            }),
         ),
     )
 }
