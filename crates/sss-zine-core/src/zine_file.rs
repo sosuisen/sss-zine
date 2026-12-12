@@ -10,7 +10,7 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 use crate::{
     ImageObject, Object, ObjectId, Sheet, SheetSize, TextObject,
-    image_object::{DecodedImage, decode},
+    image_object::{DecodedImage, decode_rgba_png},
 };
 
 const EXTENSION: &str = "zine";
@@ -204,13 +204,18 @@ fn object_of(
 ) -> Result<Object, ReadZineError> {
     match entry {
         ObjectEntry::Image {
-            x, y, file, name, ..
+            x,
+            y,
+            width,
+            height,
+            file,
+            name,
         } => {
-            let DecodedImage {
-                width,
-                height,
-                pixels,
-            } = decode(&entry_of(zip, &file)?).ok_or(ReadZineError::Invalid)?;
+            let image = decode_rgba_png(&entry_of(zip, &file)?).ok_or(ReadZineError::Invalid)?;
+            if (image.width, image.height) != (width, height) {
+                return Err(ReadZineError::Invalid);
+            }
+            let DecodedImage { pixels, .. } = image;
             Ok(Object::Image(ImageObject {
                 id,
                 path: PathBuf::from(name),
@@ -231,11 +236,18 @@ fn object_of(
         } => Ok(Object::Text(TextObject {
             id,
             text,
-            font_size,
-            width,
-            height,
+            font_size: positive(font_size)?,
+            width: positive(width)?,
+            height: positive(height)?,
             x,
             y,
         })),
     }
+}
+
+fn positive(value: u32) -> Result<u32, ReadZineError> {
+    if value == 0 {
+        return Err(ReadZineError::Invalid);
+    }
+    Ok(value)
 }
