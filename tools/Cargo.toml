@@ -1,0 +1,5 @@
+# The tools have their own workspace.
+# Their dependencies stay out of the lock file, the build, and the coverage of the app.
+[workspace]
+resolver = "3"
+members = ["storymap-image"]
