@@ -3,7 +3,8 @@ use freya_testing::prelude::*;
 use tempfile::TempDir;
 
 use super::sheet_view::{
-    Area, area_of, assert_near, drop_files, image_areas, label_area, png, sheet_area, show_sheet,
+    Area, area_of, assert_near, drop_files, image_areas, label_area, painted_color, png,
+    sheet_area, show_sheet, wait_for_color,
 };
 
 const PANEL: &str = "オブジェクトパネル";
@@ -96,6 +97,31 @@ fn object_panel_says_so_while_the_sheet_has_no_object() {
     drop_files(&mut runner, &[file], point);
 
     assert!(label_area(&runner, |text| text == EMPTY).is_none());
+}
+
+// サムネイルには、その項目の画像が描かれる。赤の画像、緑の画像の順に落とすと、上の項目のサムネイルは緑で、下の項目のサムネイルは赤である。
+#[test]
+fn thumbnail_shows_the_image_of_its_item() {
+    const RED: [u8; 3] = [255, 0, 0];
+    const GREEN: [u8; 3] = [0, 255, 0];
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    let point = sheet_area(&runner).center();
+
+    for (name, color) in [("sample1.png", RED), ("sample2.png", GREEN)] {
+        let file = dir.path().join(name);
+        image::RgbImage::from_pixel(280, 100, image::Rgb(color))
+            .save(&file)
+            .unwrap();
+        drop_files(&mut runner, &[file], point);
+    }
+
+    let mut thumbnails = labelled_areas(&runner, THUMBNAIL);
+    thumbnails.sort_by(|a, b| a.top.total_cmp(&b.top));
+    assert_eq!(thumbnails.len(), 2);
+    wait_for_color(&mut runner, thumbnails[0].center(), GREEN);
+    wait_for_color(&mut runner, thumbnails[1].center(), RED);
+    assert_eq!(painted_color(&mut runner, thumbnails[0].center()), GREEN);
 }
 
 // 画像を落とすと、パネルに項目が1つ増える。項目には、サムネイルとファイル名が表示される。

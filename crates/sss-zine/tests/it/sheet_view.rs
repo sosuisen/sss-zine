@@ -143,14 +143,14 @@ fn plain_png(dir: &Path, name: &str, size: u32, color: [u8; 3]) -> PathBuf {
     path
 }
 
-fn painted_color(runner: &mut TestingRunner, at: (f32, f32)) -> [u8; 3] {
+pub(super) fn painted_color(runner: &mut TestingRunner, at: (f32, f32)) -> [u8; 3] {
     let picture = image::load_from_memory(runner.render().as_bytes())
         .unwrap()
         .to_rgb8();
     picture.get_pixel(at.0 as u32, at.1 as u32).0
 }
 
-fn wait_for_color(runner: &mut TestingRunner, at: (f32, f32), color: [u8; 3]) {
+pub(super) fn wait_for_color(runner: &mut TestingRunner, at: (f32, f32), color: [u8; 3]) {
     for _ in 0..250 {
         if painted_color(runner, at) == color {
             return;
@@ -406,6 +406,25 @@ fn image_dropped_later_is_painted_over_the_earlier_images() {
         let corner = (x + shift - 90., y + shift - 90.);
         assert_eq!(painted_color(&mut runner, corner), color, "at {corner:?}");
     }
+}
+
+// 半透明の画像は、台紙の色と混ざって描かれる。色が(200, 100, 0)で不透明度が128の画像を、白い台紙に落とす。重なった所の色は、画像の色と白のほぼ中間の(227, 177, 127)である。
+#[test]
+fn translucent_image_is_blended_with_the_sheet() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    let file = dir.path().join("sample.png");
+    image::RgbaImage::from_pixel(100, 100, image::Rgba([200, 100, 0, 128]))
+        .save(&file)
+        .unwrap();
+    let point = sheet_area(&runner).center();
+
+    drop_files(&mut runner, &[file], point);
+
+    let [red, green, blue] = painted_color(&mut runner, point);
+    assert_near(f32::from(red), 227.);
+    assert_near(f32::from(green), 177.);
+    assert_near(f32::from(blue), 127.);
 }
 
 // 2枚目の画像を落とすと、画像は2つ表示される。
