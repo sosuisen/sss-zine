@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::{cmp::Ordering, path::PathBuf};
 
 use crate::{
     Effect, ImageObject, Object, ObjectId, SheetSize, TextObject,
@@ -24,6 +24,19 @@ impl Sheet {
         &self.objects
     }
 
+    /// Returns the side of `to` where `id` lands when it takes the place of `to`.
+    ///
+    /// [`Event::ObjectReordered`] moves the object in this way.
+    /// It is [`None`] when the two objects are the same, and when one of them is not on
+    /// the sheet.
+    pub fn drop_side(&self, id: ObjectId, to: ObjectId) -> Option<DropSide> {
+        match self.index_of(to)?.cmp(&self.index_of(id)?) {
+            Ordering::Greater => Some(DropSide::Above),
+            Ordering::Less => Some(DropSide::Below),
+            Ordering::Equal => None,
+        }
+    }
+
     fn contains(&self, point: (f32, f32)) -> bool {
         let x_range = 0. ..=self.size.width() as f32;
         let y_range = 0. ..=self.size.height() as f32;
@@ -40,6 +53,15 @@ impl Sheet {
             self.size.height() as f32 / 2.,
         )
     }
+}
+
+/// The side of an object in the stacking order where a moved object lands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DropSide {
+    /// The moved object lands right above the object.
+    Above,
+    /// The moved object lands right below the object.
+    Below,
 }
 
 /// What is selected on the sheet (ADR 003).
@@ -93,15 +115,17 @@ pub enum Event {
     ///
     /// The object is selected. A click on the selected object does nothing.
     ObjectClicked(ObjectId),
-    /// The artist dragged an object onto another object in the object panel.
+    /// The artist dragged an object in the object panel and dropped it on an object.
     ///
-    /// The object takes the place of the other object in the stacking order.
+    /// The dragged object takes the place of the object under the drop in the stacking
+    /// order.
     /// The objects between the two places move by one place.
-    /// The selection does not change. An object that is dropped onto itself does nothing.
+    /// The selection does not change.
+    /// The artist can drop the object on itself. Nothing changes then.
     ObjectReordered {
         /// The object that the artist dragged.
         id: ObjectId,
-        /// The object whose place the dragged object takes.
+        /// The object under the drop. The dragged object takes its place.
         to: ObjectId,
     },
     /// The area where the screen shows the sheet got a size.
