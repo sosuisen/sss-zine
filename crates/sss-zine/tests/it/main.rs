@@ -1,5 +1,6 @@
 //! The integration tests of the screen.
 
 mod object_panel;
+mod selection;
 mod sheet_size_dialog;
 mod sheet_view;
