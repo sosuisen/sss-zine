@@ -8,7 +8,7 @@ fn move_selected(model: &mut Model, x: f32, y: f32) {
     model
         .selected_mut()
         .expect("an object is selected")
-        .handle(SelectedEvent::Move { x, y });
+        .handle(SelectedEvent::Dragged { x, y });
 }
 
 fn positions(model: &Model) -> Vec<(i32, i32)> {
@@ -59,7 +59,7 @@ fn selected_image_can_move_outside_the_sheet() {
 fn only_the_selected_image_moves() {
     let dir = TempDir::new().unwrap();
     let (mut model, ids) = model_with_images(&dir, 3);
-    model.handle(Event::ClickObject(ids[0]));
+    model.handle(Event::ObjectClicked(ids[0]));
     let before = positions(&model);
 
     move_selected(&mut model, 1., 2.);

@@ -43,8 +43,8 @@ sss-zineは、描き手がzineのページを作るためのデスクトップ�
 
 | 型 | 送ってよいとき | 今あるイベント | 送り方 |
 | --- | --- | --- | --- |
-| `Event` | どの状態でも | `CreateSheet(SheetSize)`、`DropFiles { paths, at }`、`ClickObject(ObjectId)`、`ViewResized { width, height }` | `Model::handle` |
-| `SelectedEvent` | オブジェクトを選択しているとき | `Move { x, y }` | `SelectedObject::handle` |
+| `Event` | どの状態でも | `SheetSizeChosen(SheetSize)`、`FilesDropped { paths, at }`、`ObjectClicked(ObjectId)`、`ViewResized { width, height }` | `Model::handle` |
+| `SelectedEvent` | オブジェクトを選択しているとき | `Dragged { x, y }` | `SelectedObject::handle` |
 
 `SelectedObject`は、`Model::selected_mut`が返す。何も選択されていないときは、`None`が返る。そのため、`SelectedEvent`を、何も選択されていないときに送る手段はない。
 テキストを選択しているときだけ送ってよいイベントの型は、テキストのオブジェクトを実装するときに足す。
@@ -62,7 +62,7 @@ sss-zineは、描き手がzineのページを作るためのデスクトップ�
 `root`は、`Model`をFreyaの`State`に入れて持つ。
 横と縦の入力欄の文字列は、`SheetSizeDialog`が自分の状態として持つ。
 台紙の画面は、コンポーネント`SheetView`である。左に、上の帯（台紙のサイズと表示倍率）と、その下の台紙を描く。右に、オブジェクトパネルを描く。
-オブジェクトパネルは、幅が240pxで、ウィンドウの上端から下端までを使う。台紙の上の画像を、上に重なっているものから順に並べる。項目には、サムネイルとファイル名を出す。項目がクリックされると、`Event::ClickObject`を`Model::handle`に渡す。選択されているオブジェクトの項目は、背景の色を変える。
+オブジェクトパネルは、幅が240pxで、ウィンドウの上端から下端までを使う。台紙の上の画像を、上に重なっているものから順に並べる。項目には、サムネイルとファイル名を出す。項目がクリックされると、`Event::ObjectClicked`を`Model::handle`に渡す。選択されているオブジェクトの項目は、背景の色を変える。
 `SheetView`は、帯の下の領域の大きさをFreyaから受け取り、`Event::ViewResized`で`Model`に伝える。大きさが前と同じときは、伝えない。
 表示倍率は、`Model`が持つ。`Model::scale`は、台紙の全体が、領域から周りの余白16pxずつを除いた所に収まる倍率を返す。領域の大きさが伝わるまでは、`None`を返す。
 `SheetView`は、倍率を自分では計算しない。`Model::scale`を読んで描く。画面の点を台紙の点に直すときは、`Model::sheet_point`を使う。
@@ -101,7 +101,7 @@ Freyaのメニューやツールチップは、それを出す要素の番号に
 
 1. 描き手が、横と縦をpxで入力する。入力欄は、打たれるたびに`SheetSize::side_input`を呼ぶ。数字でない文字は入れず、全角の数字は半角に直す。プルダウンメニューで規定値を選ぶと、その値が横と縦の入力欄に入る。
 2. ダイアログは、入力のたびに`SheetSize::parse`を呼ぶ。台紙のサイズとして正しくない間は、理由を表示して、「作成」を無効にする。メニューには、入力欄の値と同じサイズの規定値を、選ばれたものとして表示する。規定値は、`SheetSizePreset::matching`で探す。
-3. 描き手が「作成」を押す。ダイアログは、`Event::CreateSheet`を`Model::handle`に渡す。
+3. 描き手が「作成」を押す。ダイアログは、`Event::SheetSizeChosen`を`Model::handle`に渡す。
 4. `Model`は、台紙を作り、そのサイズを設定のファイルに保存する。
 5. `root`が、台紙の画面を描く。
 
@@ -109,7 +109,7 @@ Freyaのメニューやツールチップは、それを出す要素の番号に
 
 1. 描き手が、ファイルをウィンドウの上にドラッグする。`SheetView`は、台紙に枠を付ける。
 2. 描き手が、ファイルを落とす。Freyaは、落とされたファイルのパスと、カーソルの位置を`SheetView`に渡す。カーソルの位置は、物理ピクセルである。
-3. `SheetView`は、カーソルの位置を画面の拡大率で割って論理ピクセルに直す。台紙の位置と大きさが、論理ピクセルで届くためである。それを`Model::sheet_point`で台紙の点に直し、`Event::DropFiles`を`Model::handle`に渡す。
+3. `SheetView`は、カーソルの位置を画面の拡大率で割って論理ピクセルに直す。台紙の位置と大きさが、論理ピクセルで届くためである。それを`Model::sheet_point`で台紙の点に直し、`Event::FilesDropped`を`Model::handle`に渡す。
 4. `Model`は、ファイルが1つで、PNGかJPEGのときだけ、画像を台紙に追加して選択する。画像の中心を、落とした点に合わせる。点が台紙の外のときは、台紙の中央に置く。
 5. `SheetView`が、台紙の上の画像を描く。
 
@@ -120,7 +120,7 @@ Freyaがファイルのドロップを渡すのは、落とした後に最初に
 
 1. 描き手が、台紙の上でマウスのボタンを押す。`SheetView`は、カーソルの位置を`Model::sheet_point`で台紙の点に直す。
 2. `SheetView`は、選択されている画像を`Model::selected_image`で読む。押した点が画像の中にあるか（`ImageObject::contains`）を確かめる。中にあれば、押した点と画像の左上の差を覚える。
-3. カーソルが動くたびに、`SheetView`は、カーソルの点からその差を引く。`Model::selected_mut`で`SelectedObject`を取り出し、`SelectedEvent::Move`を渡す。
+3. カーソルが動くたびに、`SheetView`は、カーソルの点からその差を引く。`Model::selected_mut`で`SelectedObject`を取り出し、`SelectedEvent::Dragged`を渡す。
 4. `SelectedObject`は、選択されている画像の左上を、その点に動かす。点は、整数のピクセルに丸める。
 5. ボタンが離されると、`SheetView`は、覚えた差を捨てる。
 

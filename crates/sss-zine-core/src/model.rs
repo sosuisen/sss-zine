@@ -51,12 +51,12 @@ pub enum Selection {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
     /// The artist chose the size in the dialog at launch.
-    CreateSheet(SheetSize),
+    SheetSizeChosen(SheetSize),
     /// The artist dropped files on the window.
     ///
     /// One PNG or JPEG file is added to the sheet as an image, and the image is selected.
     /// Several files, and a file that is not PNG or JPEG, do nothing.
-    DropFiles {
+    FilesDropped {
         /// The dropped files.
         paths: Vec<PathBuf>,
         /// The drop point in pixels of the sheet. [`None`] when the sheet is not shown.
@@ -68,7 +68,7 @@ pub enum Event {
     /// The artist clicked an object in the object panel.
     ///
     /// The object is selected. A click on the selected object does nothing.
-    ClickObject(ObjectId),
+    ObjectClicked(ObjectId),
     /// The area where the screen shows the sheet got a size.
     ///
     /// The scale of the sheet follows the size.
@@ -186,9 +186,9 @@ impl Model {
     /// Panics when the event breaks its contract.
     pub fn handle(&mut self, event: Event) {
         match event {
-            Event::CreateSheet(size) => self.create_sheet(size),
-            Event::DropFiles { paths, at } => self.drop_files(paths, at),
-            Event::ClickObject(id) => self.click_object(id),
+            Event::SheetSizeChosen(size) => self.create_sheet(size),
+            Event::FilesDropped { paths, at } => self.drop_files(paths, at),
+            Event::ObjectClicked(id) => self.click_object(id),
             Event::ViewResized { width, height } => self.view_resized(width, height),
         }
     }
@@ -196,7 +196,7 @@ impl Model {
     fn create_sheet(&mut self, size: SheetSize) {
         assert!(
             self.sheet.is_none(),
-            "contract: CreateSheet must not arrive when a sheet exists"
+            "contract: SheetSizeChosen must not arrive when a sheet exists"
         );
         self.sheet = Some(Sheet {
             size,
@@ -209,7 +209,7 @@ impl Model {
         let sheet = self
             .sheet
             .as_mut()
-            .expect("contract: DropFiles must not arrive before the sheet is made");
+            .expect("contract: FilesDropped must not arrive before the sheet is made");
         let Ok([path]) = <[PathBuf; 1]>::try_from(paths) else {
             return;
         };
@@ -251,10 +251,10 @@ impl Model {
         let sheet = self
             .sheet
             .as_ref()
-            .expect("contract: ClickObject must not arrive before the sheet is made");
+            .expect("contract: ObjectClicked must not arrive before the sheet is made");
         assert!(
             sheet.images.iter().any(|image| image.id == id),
-            "contract: ClickObject must name an object on the sheet"
+            "contract: ObjectClicked must name an object on the sheet"
         );
         self.selection = Selection::ImageSelected(id);
     }
@@ -269,7 +269,7 @@ pub enum SelectedEvent {
     ///
     /// The top left corner of the object moves to the point, in pixels of the sheet.
     /// The point is rounded to whole pixels.
-    Move {
+    Dragged {
         /// The new left edge of the object.
         x: f32,
         /// The new top edge of the object.
@@ -295,7 +295,7 @@ impl SelectedObject<'_> {
     /// The model does not let this happen.
     pub fn handle(&mut self, event: SelectedEvent) {
         match event {
-            SelectedEvent::Move { x, y } => {
+            SelectedEvent::Dragged { x, y } => {
                 let image = self.image_mut();
                 image.x = x.round() as i32;
                 image.y = y.round() as i32;
