@@ -6,7 +6,8 @@ use tempfile::TempDir;
 
 use super::selection::frame_areas;
 use super::sheet_view::{
-    Area, area_of, assert_near, drop_files, label_area, png, sheet_area, show_sheet,
+    Area, area_of, assert_near, drop_files, label_area, plain_png, png, sheet_area, show_sheet,
+    wait_for_color,
 };
 
 const ADD_TEXT: &str = "テキストを追加";
@@ -14,6 +15,7 @@ const NEW_TEXT: &str = "テキスト";
 const TEXT_OBJECT: &str = "テキストのオブジェクト";
 const PANEL: &str = "オブジェクトパネル";
 const EMPTY: &str = "オブジェクトはありません";
+const RED: [u8; 3] = [255, 0, 0];
 
 struct Item {
     name: String,
@@ -52,7 +54,7 @@ fn text_areas(runner: &TestingRunner) -> Vec<Area> {
     labelled_areas(runner, TEXT_OBJECT)
 }
 
-fn text_label_height(runner: &TestingRunner) -> f32 {
+fn text_label_area(runner: &TestingRunner) -> Area {
     let sheet = sheet_area(runner);
     runner
         .find_many(|node, element| {
@@ -63,7 +65,10 @@ fn text_label_height(runner: &TestingRunner) -> f32 {
         .into_iter()
         .find(|area| area.right() <= sheet.right() + 1.)
         .expect("missing the characters of the text on the sheet")
-        .height
+}
+
+fn text_label_height(runner: &TestingRunner) -> f32 {
+    text_label_area(runner).height
 }
 
 // オブジェクトパネルの上端に、「テキストを追加」のボタンがある。オブジェクトがないときも、ある。
@@ -187,14 +192,39 @@ fn clicking_the_text_item_selects_the_text() {
     assert_near(frame_areas(&runner)[0].width, text.width);
 }
 
-// 選択されているテキストをドラッグすると、テキストは、カーソルが動いた分だけ動く。
+// テキストの上に落とした画像は、テキストの文字を隠す。文字のあった所は、すべて画像の色になる。
+#[test]
+fn image_dropped_over_a_text_hides_the_characters() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_text(&mut runner);
+    let characters = text_label_area(&runner);
+    let text = text_areas(&runner)[0];
+    let file = plain_png(dir.path(), "sample.png", 200, RED);
+
+    drop_files(&mut runner, &[file], (text.left + 100., text.top + 100.));
+    wait_for_color(&mut runner, (text.left + 190., text.top + 190.), RED);
+
+    let picture = image::load_from_memory(runner.render().as_bytes())
+        .unwrap()
+        .to_rgb8();
+    let right = characters.right().min(text.left + 198.) as u32;
+    let bottom = characters.bottom().min(text.top + 198.) as u32;
+    for y in (characters.top as u32 + 1)..bottom {
+        for x in (characters.left as u32 + 1)..right {
+            assert_eq!(picture.get_pixel(x, y).0, RED, "at ({x}, {y})");
+        }
+    }
+}
+
+// 選択されているテキストの文字の上をつかんでドラッグすると、テキストは、カーソルが動いた分だけ動く。
 #[test]
 fn dragged_text_moves_by_the_movement_of_the_cursor() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
     add_text(&mut runner);
     let before = text_areas(&runner)[0];
-    let from = before.center();
+    let from = text_label_area(&runner).center();
     let to = (f64::from(from.0 + 40.), f64::from(from.1 - 30.));
 
     runner.press_cursor((f64::from(from.0), f64::from(from.1)));

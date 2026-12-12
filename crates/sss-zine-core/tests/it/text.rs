@@ -130,6 +130,20 @@ fn clicked_object_is_selected_as_its_kind() {
     assert_eq!(model.selection(), Selection::ImageSelected(image));
 }
 
+// すでに選択されているテキストをクリックしても、何も変わらない。
+#[test]
+fn clicking_the_selected_text_changes_nothing() {
+    let dir = TempDir::new().unwrap();
+    let mut model = model_with_sheet(dir.path());
+    let text = add_text(&mut model);
+    let before = model.sheet().unwrap().objects().to_vec();
+
+    model.handle(Event::ObjectClicked(text));
+
+    assert_eq!(model.selection(), Selection::TextSelected(text));
+    assert_eq!(model.sheet().unwrap().objects(), before);
+}
+
 // 選択されているオブジェクトは、選択されているテキストである。
 #[test]
 fn selected_object_is_the_selected_text() {
