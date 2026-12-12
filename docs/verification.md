@@ -194,7 +194,7 @@ CIはない。
 | 道具 | コマンド | 見張るもの | 設定 |
 | --- | --- | --- | --- |
 | rustfmt | `cargo fmt --all --check` | コードの整形。 | なし（既定） |
-| Clippy、rustc | `cargo clippy --workspace --all-targets` | docコメントの形。`Result`を返す公開の関数に`# Errors`がなければ、エラーになる。panicしうる公開の関数に`# Panics`がなければ、エラーになる。Clippyとrustcが既定で出す警告も、直す。 | `Cargo.toml`の`[workspace.lints]` |
+| Clippy、rustc | `cargo clippy --workspace --all-targets` | docコメントの形。`Result`を返す公開の関数に`# Errors`がなければ、エラーになる。panicしうる公開の関数に`# Panics`がなければ、エラーになる。100行を超える関数には、警告が出る。Clippyとrustcが既定で出す警告も、直す。 | `Cargo.toml`の`[workspace.lints]` |
 | rustdoc | `cargo doc --no-deps --workspace` | docコメントの中のリンクと書式。警告を0件にする。 | `Cargo.toml`の`[workspace.lints.rustdoc]` |
 | テスト | `cargo test --workspace` | 振る舞い。上の2つの節の方法で書いたテストである。 | なし |
 | cargo-llvm-cov | `cargo cov` | テストが実行した行の割合。行の9割を下回ると、失敗する。 | `.cargo/config.toml` |
@@ -215,7 +215,6 @@ CIはない。
 次のものは、道具が見ていない。
 人とエージェントが、レビューで見る。
 
-- 関数の行数。Clippyの`too_many_lines`で見張れるが、有効にしていない。
 - ファイルの行数。見張るlintは、Clippyにない。
 - 非公開のアイテムにdocコメントがないこと。拒否できるlintはない。
 - 理由や注意を書いたコメントがないこと。

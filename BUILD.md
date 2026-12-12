@@ -79,6 +79,9 @@ Fix the warnings too.
 
 The settings are in the `[workspace.lints]` tables of `Cargo.toml`.
 
+Clippy also warns about a function that is longer than 100 lines.
+The setting is `too_many_lines` in the `[workspace.lints.clippy]` table of `Cargo.toml`.
+
 Clippy and rustc also give the warnings that are on by default.
 Fix them too.
 
