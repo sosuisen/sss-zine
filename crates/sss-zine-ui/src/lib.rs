@@ -77,6 +77,7 @@ fn send(
                 ModelEvent::OpenPathChosen,
                 ModelEvent::OpenCancelled,
             ),
+            ScreenEffect::AskExportPath { .. } | ScreenEffect::DrawSheetPng { .. } => {}
         }
     }
 }
