@@ -7,6 +7,8 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+# Only PNG and JPEG are read. Other formats are refused.
+imagesize = { version = "0.15.0", default-features = false, features = ["png", "jpeg"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 
