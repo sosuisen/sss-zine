@@ -432,6 +432,7 @@ fn text_view(object: &TextObject, scale: f32, layer: i16) -> Element {
         .color((0, 0, 0))
         .child(
             label()
+                .layer(-1)
                 .width(Size::fill())
                 .font_size(object.font_size() as f32 * scale)
                 .text(object.text().to_owned()),
