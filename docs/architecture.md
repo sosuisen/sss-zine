@@ -35,16 +35,15 @@ sss-zineは、描き手がzineのページを作るためのデスクトップ�
 | モジュール | 主な型 | 役割 |
 | --- | --- | --- |
 | `sheet_size` | `SheetSize`、`SheetSizeError`、`SheetSizePreset`、`SHEET_SIZE_PRESETS` | 台紙のサイズ。各辺は1pxから16384pxで、範囲の外の値は作れない。文字列から作る`parse`を持つ。`fit_scale`は、表示の領域に台紙の全体が収まる倍率を返す。`side_input`は、入力欄の文字列を半角の数字に直し、数字でない文字があれば断る。`SHEET_SIZE_PRESETS`は、ダイアログのメニューに出す3つの規定値である。`SheetSizePreset::matching`は、サイズから規定値を探す。 |
-| `model` | `Model`、`Event`、`Sheet`、`Selection` | アプリの状態。台紙、台紙の上の画像、選択の状態（ADR 003）を持つ。`Model::handle`が`Event`を受けて、状態を変える。契約に違反するイベントが届くと、panicする。 |
+| `model` | `Model`、`Event`、`Sheet`、`Selection` | アプリの状態。台紙、台紙の上の画像、選択の状態（ADR 003）、表示領域の大きさを持つ。表示倍率（`scale`）を返し、画面の点を台紙の点に直す（`sheet_point`）。`Model::handle`が`Event`を受けて、状態を変える。契約に違反するイベントが届くと、panicする。 |
 | `settings` | （公開しない） | 設定のファイルを読み書きする。 |
 | `image_object` | `ImageObject`、`ObjectId` | 台紙の上の画像。ファイルのパス、ピクセルの大きさ、台紙の上の位置を持つ。PNGとJPEGのファイルをデコードして、画素を持つ。点が画像の四角の中にあるかを返す。 |
-| `geometry` | `sheet_point` | 画面の点を、台紙の点に直す。 |
 
 イベントの型は、送ってよい状態の組ごとに分ける（ADR 003）。
 
 | 型 | 送ってよいとき | 今あるイベント | 送り方 |
 | --- | --- | --- | --- |
-| `Event` | どの状態でも | `CreateSheet(SheetSize)`、`DropFiles { paths, at }`、`ClickObject(ObjectId)` | `Model::handle` |
+| `Event` | どの状態でも | `CreateSheet(SheetSize)`、`DropFiles { paths, at }`、`ClickObject(ObjectId)`、`ViewResized { width, height }` | `Model::handle` |
 | `SelectedEvent` | オブジェクトを選択しているとき | `Move { x, y }` | `SelectedObject::handle` |
 
 `SelectedObject`は、`Model::selected_mut`が返す。何も選択されていないときは、`None`が返る。そのため、`SelectedEvent`を、何も選択されていないときに送る手段はない。
@@ -64,7 +63,9 @@ sss-zineは、描き手がzineのページを作るためのデスクトップ�
 横と縦の入力欄の文字列は、`SheetSizeDialog`が自分の状態として持つ。
 台紙の画面は、コンポーネント`SheetView`である。左に、上の帯（台紙のサイズと表示倍率）と、その下の台紙を描く。右に、オブジェクトパネルを描く。
 オブジェクトパネルは、幅が240pxで、ウィンドウの上端から下端までを使う。台紙の上の画像を、上に重なっているものから順に並べる。項目には、サムネイルとファイル名を出す。項目がクリックされると、`Event::ClickObject`を`Model::handle`に渡す。選択されているオブジェクトの項目は、背景の色を変える。
-`SheetView`は、帯の下の領域の大きさをFreyaから受け取り、`SheetSize::fit_scale`で、台紙の全体が収まる倍率を求める。
+`SheetView`は、帯の下の領域の大きさをFreyaから受け取り、`Event::ViewResized`で`Model`に伝える。大きさが前と同じときは、伝えない。
+表示倍率は、`Model`が持つ。`Model::scale`は、台紙の全体が、領域から周りの余白16pxずつを除いた所に収まる倍率を返す。領域の大きさが伝わるまでは、`None`を返す。
+`SheetView`は、倍率を自分では計算しない。`Model::scale`を読んで描く。画面の点を台紙の点に直すときは、`Model::sheet_point`を使う。
 画像のファイルは、落とされたときに、`sss-zine-core`が読み込んでデコードする。`sss-zine-core`は、デコードした画素を、画像のオブジェクトと一緒に持つ。
 `SheetView`は、`sss-zine-core`が持つ画素から、Freyaの`ImageHandle`を、オブジェクト1つにつき一度だけ作る。作った`ImageHandle`は、`SheetView`が、オブジェクトのIDごとに持つ。画素はコピーしない。
 台紙の上の画像も、オブジェクトパネルのサムネイルも、同じ`ImageHandle`を、要素`image()`で描く。台紙の上の画像は、台紙と同じ倍率で描く。台紙からはみ出した部分は、描かない。
@@ -108,7 +109,7 @@ Freyaのメニューやツールチップは、それを出す要素の番号に
 
 1. 描き手が、ファイルをウィンドウの上にドラッグする。`SheetView`は、台紙に枠を付ける。
 2. 描き手が、ファイルを落とす。Freyaは、落とされたファイルのパスと、カーソルの位置を`SheetView`に渡す。カーソルの位置は、物理ピクセルである。
-3. `SheetView`は、カーソルの位置を画面の拡大率で割って論理ピクセルに直す。台紙の位置と大きさが、論理ピクセルで届くためである。それを`sheet_point`で台紙の点に直し、`Event::DropFiles`を`Model::handle`に渡す。
+3. `SheetView`は、カーソルの位置を画面の拡大率で割って論理ピクセルに直す。台紙の位置と大きさが、論理ピクセルで届くためである。それを`Model::sheet_point`で台紙の点に直し、`Event::DropFiles`を`Model::handle`に渡す。
 4. `Model`は、ファイルが1つで、PNGかJPEGのときだけ、画像を台紙に追加して選択する。画像の中心を、落とした点に合わせる。点が台紙の外のときは、台紙の中央に置く。
 5. `SheetView`が、台紙の上の画像を描く。
 
@@ -117,7 +118,7 @@ Freyaがファイルのドロップを渡すのは、落とした後に最初に
 
 ### 画像をドラッグで動かす
 
-1. 描き手が、台紙の上でマウスのボタンを押す。`SheetView`は、カーソルの位置を`sheet_point`で台紙の点に直す。
+1. 描き手が、台紙の上でマウスのボタンを押す。`SheetView`は、カーソルの位置を`Model::sheet_point`で台紙の点に直す。
 2. `SheetView`は、選択されている画像を`Model::selected_image`で読む。押した点が画像の中にあるか（`ImageObject::contains`）を確かめる。中にあれば、押した点と画像の左上の差を覚える。
 3. カーソルが動くたびに、`SheetView`は、カーソルの点からその差を引く。`Model::selected_mut`で`SelectedObject`を取り出し、`SelectedEvent::Move`を渡す。
 4. `SelectedObject`は、選択されている画像の左上を、その点に動かす。点は、整数のピクセルに丸める。
