@@ -39,6 +39,7 @@ pub struct Model {
     next_object_id: u64,
     composition: String,
     has_save_failed: bool,
+    has_export_failed: bool,
     open_failure: Option<OpenFailure>,
 }
 
@@ -67,6 +68,7 @@ impl Model {
             next_object_id: 0,
             composition: String::new(),
             has_save_failed: false,
+            has_export_failed: false,
             open_failure: None,
         }
     }
@@ -167,6 +169,14 @@ impl Model {
         self.has_save_failed
     }
 
+    /// Returns whether the last export of the sheet failed.
+    ///
+    /// It is true from a sheet that could not be drawn, or a failed write of the PNG file,
+    /// until the next thing that the artist does.
+    pub fn has_export_failed(&self) -> bool {
+        self.has_export_failed
+    }
+
     /// Returns why the last save file that the artist chose was not opened.
     ///
     /// It is [`Some`] from a save file that could not be opened until the next thing that
@@ -199,6 +209,7 @@ impl Model {
             Event::ExportPressed => return self.ask_export_path(),
             Event::ExportPathChosen(path) => return self.draw_to(path),
             Event::ExportCancelled => self.cancel_export(),
+            Event::SheetPngDrawn { .. } | Event::PngFileWritten { .. } => {}
             Event::ViewResized { width, height } => self.view_resized(width, height),
         }
         Vec::new()
