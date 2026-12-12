@@ -2,5 +2,6 @@
 
 mod images;
 mod model;
+mod moving;
 mod selection;
 mod sheet_size;

@@ -37,10 +37,10 @@ sss-zineは、描き手がzineのページを作るためのデスクトップ�
 | `sheet_size` | `SheetSize`、`SheetSizeError`、`SheetSizePreset`、`SHEET_SIZE_PRESETS` | 台紙のサイズ。各辺は1pxから16384pxで、範囲の外の値は作れない。文字列から作る`parse`を持つ。`fit_scale`は、表示の領域に台紙の全体が収まる倍率を返す。`side_input`は、入力欄の文字列を半角の数字に直し、数字でない文字があれば断る。`SHEET_SIZE_PRESETS`は、ダイアログのメニューに出す3つの規定値である。`SheetSizePreset::matching`は、サイズから規定値を探す。 |
 | `model` | `Model`、`Event`、`Sheet`、`Selection` | アプリの状態。台紙、台紙の上の画像、選択の状態（ADR 003）を持つ。`Model::handle`が`Event`を受けて、状態を変える。契約に違反するイベントが届くと、panicする。 |
 | `settings` | （公開しない） | 設定のファイルを読み書きする。 |
-| `image_object` | `ImageObject`、`ObjectId` | 台紙の上の画像。ファイルのパス、ピクセルの大きさ、台紙の上の位置を持つ。PNGとJPEGのファイルから、ピクセルの大きさを読む。 |
+| `image_object` | `ImageObject`、`ObjectId` | 台紙の上の画像。ファイルのパス、ピクセルの大きさ、台紙の上の位置を持つ。PNGとJPEGのファイルをデコードして、画素を持つ。点が画像の四角の中にあるかを返す。 |
 | `geometry` | `sheet_point` | 画面の点を、台紙の点に直す。 |
 
-今ある`Event`は、`CreateSheet(SheetSize)`、`DropFiles { paths, at }`、`ClickObject(ObjectId)`の3つである。
+今ある`Event`は、`CreateSheet(SheetSize)`、`DropFiles { paths, at }`、`ClickObject(ObjectId)`、`MoveSelected { x, y }`の4つである。
 今ある`Selection`の列挙子は、`NoSelection`と`ImageSelected`の2つである。`TextSelected`は、テキストのオブジェクトを実装するときに足す。
 エフェクトは、まだない。
 画像のファイルを読む処理は、Freyaに依存しないので、エフェクトにせず、`sss-zine-core`が自分で行う（ADR 002）。
@@ -106,6 +106,17 @@ Freyaのメニューやツールチップは、それを出す要素の番号に
 
 Freyaがファイルのドロップを渡すのは、落とした後に最初にマウスが動いたときである。カーソルの位置は、そのときの位置である。
 ドラッグの間のカーソルの位置は、アプリに届かない。そのため、枠を付けるのは、ファイルがウィンドウの中にある間である。
+
+### 画像をドラッグで動かす
+
+1. 描き手が、台紙の上でマウスのボタンを押す。`SheetView`は、カーソルの位置を`sheet_point`で台紙の点に直す。
+2. `SheetView`は、選択されている画像を`Model::selected_image`で読む。押した点が画像の中にあるか（`ImageObject::contains`）を確かめる。中にあれば、押した点と画像の左上の差を覚える。
+3. カーソルが動くたびに、`SheetView`は、カーソルの点からその差を引き、`Event::MoveSelected`を`Model::handle`に渡す。
+4. `Model`は、選択されている画像の左上を、その点に動かす。点は、整数のピクセルに丸める。
+5. ボタンが離されると、`SheetView`は、覚えた差を捨てる。
+
+画像の位置は、`Model`だけが持つ。`SheetView`が覚えるのは、ボタンを押してから離すまでの、押した点と画像の左上の差だけである。
+上に別の画像が重なった所を押しても、選択されている画像が動く。選択は、オブジェクトパネルでしか替えられないためである（ADR 003）。
 
 ## テスト
 
