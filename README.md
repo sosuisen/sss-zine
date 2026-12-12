@@ -51,3 +51,7 @@ It will be released on GitHub Releases.
 The design documents are in Japanese.
 
 - [Story map](docs/storymap.md)
+
+## Story map
+
+![Story map of sss-zine](docs/sss-zine.png)

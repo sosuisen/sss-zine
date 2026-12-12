@@ -49,3 +49,7 @@ GitHub Releasesで配布します。
 ## 文書
 
 - [ストーリーマップ](docs/storymap.md)
+
+## ストーリーマップ
+
+![sss-zineのストーリーマップ](docs/sss-zine.png)
