@@ -7,8 +7,8 @@ use std::{cell::RefCell, collections::HashMap, path::PathBuf, rc::Rc, sync::Arc}
 
 use freya::{elements::image::ImageHandle, engine::prelude::AlphaType, prelude::*};
 use sss_zine_core::{
-    Event as ModelEvent, ImageObject, Model, ObjectId, SHEET_SIZE_PRESETS, SheetSize,
-    SheetSizePreset, sheet_point,
+    Event as ModelEvent, ImageObject, Model, ObjectId, SHEET_SIZE_PRESETS, SelectedEvent,
+    SheetSize, SheetSizePreset, sheet_point,
 };
 
 const NO_PRESET: &str = "ユーザー指定値";
@@ -198,8 +198,9 @@ impl Component for SheetView {
         let on_pointer_move = move |event: Event<PointerEventData>| {
             if let Some(offset) = *grab.peek()
                 && let Some(point) = pointer_on_sheet(&event)
+                && let Some(mut selected) = model.write().selected_mut()
             {
-                model.write().handle(ModelEvent::MoveSelected {
+                selected.handle(SelectedEvent::Move {
                     x: point.0 - offset.0,
                     y: point.1 - offset.1,
                 });
