@@ -4,14 +4,19 @@
 //! draws the state of the model.
 //! Every event goes to the model through the dispatcher (`sss-zine-dispatcher`).
 
+mod os_dialog;
+mod save_dialog;
+
 use std::{cell::RefCell, collections::HashMap, rc::Rc, sync::Arc};
 
 use freya::{elements::image::ImageHandle, engine::prelude::AlphaType, prelude::*};
 use sss_zine_core::{
-    DropSide, Event as ModelEvent, ImageObject, Object, ObjectId, SHEET_SIZE_PRESETS,
+    DropSide, Event as ModelEvent, ImageObject, Object, ObjectId, SHEET_SIZE_PRESETS, ScreenEffect,
     SelectedEvent, Selection, Sheet, SheetSize, SheetSizePreset, TextObject, TextSelectedEvent,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
+
+pub use save_dialog::SaveDialog;
 
 const NO_PRESET: &str = "ユーザー指定値";
 
@@ -22,32 +27,65 @@ const DIALOG_WIDTH: f32 = 360.;
 /// Shows the sheet size dialog until the sheet is made, and the sheet after that.
 /// `store` keeps the model that the screen starts from. The screen only reads the model.
 /// Every event of the screen goes to the model through `dispatcher`.
-pub fn root(store: Store, dispatcher: Dispatcher) -> impl IntoElement {
+/// `save_dialog` asks the artist where to save the sheet.
+pub fn root(store: Store, dispatcher: Dispatcher, save_dialog: SaveDialog) -> impl IntoElement {
     let dispatcher = use_state(move || dispatcher);
     let store = use_state(move || store);
+    let save_dialog = use_state(move || save_dialog);
 
     let has_sheet = store.read().model().sheet().is_some();
     if has_sheet {
-        SheetView { store, dispatcher }.into_element()
+        SheetView {
+            store,
+            dispatcher,
+            save_dialog,
+        }
+        .into_element()
     } else {
-        SheetSizeDialog { store, dispatcher }.into_element()
+        SheetSizeDialog {
+            store,
+            dispatcher,
+            save_dialog,
+        }
+        .into_element()
     }
 }
 
-fn send(mut store: State<Store>, dispatcher: State<Dispatcher>, event: ModelEvent) {
-    dispatcher.peek().dispatch(&mut store.write(), event);
+fn send(
+    mut store: State<Store>,
+    dispatcher: State<Dispatcher>,
+    save_dialog: State<SaveDialog>,
+    event: ModelEvent,
+) {
+    let effects = dispatcher.peek().dispatch(&mut store.write(), event);
+    for effect in effects {
+        match effect {
+            ScreenEffect::AskSavePath { default_name } => {
+                let answer = save_dialog.peek().ask(default_name);
+                spawn(async move {
+                    let event = match answer.await {
+                        Some(path) => ModelEvent::SavePathChosen(path),
+                        None => ModelEvent::SaveCancelled,
+                    };
+                    send(store, dispatcher, save_dialog, event);
+                });
+            }
+        }
+    }
 }
 
 #[derive(PartialEq)]
 struct SheetSizeDialog {
     store: State<Store>,
     dispatcher: State<Dispatcher>,
+    save_dialog: State<SaveDialog>,
 }
 
 impl Component for SheetSizeDialog {
     fn render(&self) -> impl IntoElement {
         let store = self.store;
         let dispatcher = self.dispatcher;
+        let save_dialog = self.save_dialog;
         let last = store.peek().model().last_sheet_size();
         let width = use_state(move || last.width().to_string());
         let height = use_state(move || last.height().to_string());
@@ -57,7 +95,12 @@ impl Component for SheetSizeDialog {
         let on_create = move |_| {
             let size = SheetSize::parse(&width.read(), &height.read())
                 .expect("contract: the create button is disabled while the fields are wrong");
-            send(store, dispatcher, ModelEvent::SheetSizeChosen(size));
+            send(
+                store,
+                dispatcher,
+                save_dialog,
+                ModelEvent::SheetSizeChosen(size),
+            );
         };
 
         let mut dialog = rect()
@@ -157,12 +200,14 @@ fn side_field(name: &'static str, mut value: State<String>) -> impl IntoElement 
 struct SheetView {
     store: State<Store>,
     dispatcher: State<Dispatcher>,
+    save_dialog: State<SaveDialog>,
 }
 
 impl Component for SheetView {
     fn render(&self) -> impl IntoElement {
         let mut store = self.store;
         let dispatcher = self.dispatcher;
+        let save_dialog = self.save_dialog;
         let mut sheet_origin = use_state(|| None::<(f32, f32)>);
         let mut is_file_over = use_state(|| false);
         let handles = use_hook(ImageHandles::default);
@@ -243,6 +288,7 @@ impl Component for SheetView {
             send(
                 store,
                 dispatcher,
+                save_dialog,
                 ModelEvent::FilesDropped {
                     paths: event.file_paths.clone(),
                     at,
@@ -251,12 +297,22 @@ impl Component for SheetView {
         };
 
         let mut toolbar = rect()
+            .a11y_role(AccessibilityRole::Toolbar)
+            .a11y_alt("ツールバー")
             .width(Size::fill())
             .horizontal()
+            .cross_align(Alignment::Center)
             .spacing(16.)
             .padding(8.)
             .background((60, 60, 60))
             .color((255, 255, 255))
+            .child(
+                Button::new()
+                    .on_press(move |_| {
+                        send(store, dispatcher, save_dialog, ModelEvent::SavePressed);
+                    })
+                    .child("保存"),
+            )
             .child(label().text(format!("{}px × {}px", size.width(), size.height())));
         let mut sheet_area = rect()
             .expanded()
@@ -268,6 +324,7 @@ impl Component for SheetView {
                     send(
                         store,
                         dispatcher,
+                        save_dialog,
                         ModelEvent::ViewResized {
                             width: size.0,
                             height: size.1,
@@ -324,6 +381,9 @@ impl Component for SheetView {
             }
             sheet_area = sheet_area.child(sheet_rect);
         }
+        if model_ref.has_save_failed() {
+            toolbar = toolbar.child(label().color(SAVE_FAILED_COLOR).text(SAVE_FAILED));
+        }
 
         rect()
             .expanded()
@@ -347,7 +407,12 @@ impl Component for SheetView {
                         id, over: Some(to), ..
                     }) = drag
                     {
-                        send(store, dispatcher, ModelEvent::ObjectReordered { id, to });
+                        send(
+                            store,
+                            dispatcher,
+                            save_dialog,
+                            ModelEvent::ObjectReordered { id, to },
+                        );
                     }
                 }
             })
@@ -362,10 +427,20 @@ impl Component for SheetView {
                     .child(sheet_area),
             )
             .child(object_panel(
-                sheet, &handles, selected, panel_drag, store, dispatcher,
+                sheet,
+                &handles,
+                selected,
+                panel_drag,
+                store,
+                dispatcher,
+                save_dialog,
             ))
     }
 }
+
+const SAVE_FAILED: &str = "保存できませんでした";
+
+const SAVE_FAILED_COLOR: (u8, u8, u8) = (255, 140, 140);
 
 const DRAG_START_DISTANCE: f32 = 4.;
 
@@ -409,6 +484,7 @@ fn object_panel(
     panel_drag: State<Option<PanelDrag>>,
     store: State<Store>,
     dispatcher: State<Dispatcher>,
+    save_dialog: State<SaveDialog>,
 ) -> Element {
     let objects = sheet.objects();
     let drag = *panel_drag.read();
@@ -422,7 +498,9 @@ fn object_panel(
         .child(
             rect().width(Size::fill()).padding(8.).child(
                 Button::new()
-                    .on_press(move |_| send(store, dispatcher, ModelEvent::AddTextPressed))
+                    .on_press(move |_| {
+                        send(store, dispatcher, save_dialog, ModelEvent::AddTextPressed)
+                    })
                     .child("テキストを追加"),
             ),
         );
@@ -447,12 +525,19 @@ fn object_panel(
                         Object::Text(text) => (text.text().to_owned(), text_item(text)),
                     };
                     let side = drop_side(sheet, drag, id);
-                    panel_item(id, selected == Some(id), panel_drag, store, dispatcher)
-                        .a11y_alt(name)
-                        .child(drop_line(side == Some(DropSide::Above)))
-                        .child(content)
-                        .child(drop_line(side == Some(DropSide::Below)))
-                        .into_element()
+                    panel_item(
+                        id,
+                        selected == Some(id),
+                        panel_drag,
+                        store,
+                        dispatcher,
+                        save_dialog,
+                    )
+                    .a11y_alt(name)
+                    .child(drop_line(side == Some(DropSide::Above)))
+                    .child(content)
+                    .child(drop_line(side == Some(DropSide::Below)))
+                    .into_element()
                 })),
         );
     }
@@ -465,6 +550,7 @@ fn panel_item(
     mut panel_drag: State<Option<PanelDrag>>,
     store: State<Store>,
     dispatcher: State<Dispatcher>,
+    save_dialog: State<SaveDialog>,
 ) -> Rect {
     let background = if is_selected {
         SELECTION_COLOR
@@ -498,7 +584,12 @@ fn panel_item(
         .on_press(move |_| {
             let is_dragged = panel_drag.peek().is_some_and(|drag| drag.is_moving);
             if !is_dragged {
-                send(store, dispatcher, ModelEvent::ObjectClicked(id));
+                send(
+                    store,
+                    dispatcher,
+                    save_dialog,
+                    ModelEvent::ObjectClicked(id),
+                );
             }
         })
         .width(Size::fill())

@@ -21,4 +21,4 @@ pub use model::{
 pub use object::Object;
 pub use sheet_size::{SHEET_SIZE_PRESETS, SheetSize, SheetSizeError, SheetSizePreset};
 pub use text_object::TextObject;
-pub use zine_file::{ReadZineError, read_zine};
+pub use zine_file::{ReadZineError, ZINE_EXTENSION, read_zine};
