@@ -10,7 +10,9 @@ mod sheet_size;
 mod text_object;
 
 pub use image_object::{ImageObject, ObjectId};
-pub use model::{Event, Model, SelectedEvent, SelectedObject, Selection, Sheet};
+pub use model::{
+    Event, Model, SelectedEvent, SelectedObject, SelectedText, Selection, Sheet, TextSelectedEvent,
+};
 pub use object::Object;
 pub use sheet_size::{SHEET_SIZE_PRESETS, SheetSize, SheetSizeError, SheetSizePreset};
 pub use text_object::TextObject;

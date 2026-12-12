@@ -5,7 +5,7 @@ use tempfile::TempDir;
 
 use super::images::{drop_at, model_with_sheet, png};
 
-pub fn texts_of(model: &Model) -> Vec<TextObject> {
+pub(super) fn texts_of(model: &Model) -> Vec<TextObject> {
     model
         .sheet()
         .unwrap()
@@ -16,7 +16,7 @@ pub fn texts_of(model: &Model) -> Vec<TextObject> {
         .collect()
 }
 
-pub fn add_text(model: &mut Model) -> ObjectId {
+pub(super) fn add_text(model: &mut Model) -> ObjectId {
     model.handle(Event::AddTextPressed);
     model.sheet().unwrap().objects().last().unwrap().id()
 }
