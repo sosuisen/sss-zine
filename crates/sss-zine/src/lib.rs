@@ -236,6 +236,7 @@ impl Component for SheetView {
                 rect()
                     .width(Size::flex(1.))
                     .height(Size::fill())
+                    .overflow(Overflow::Clip)
                     .child(bar)
                     .child(sheet_area),
             )
