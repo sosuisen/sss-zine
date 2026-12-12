@@ -237,3 +237,76 @@ fn written_save_file_leaves_no_other_file() {
         assert_eq!(file_names(&dir), ["sample.zine"]);
     }
 }
+
+fn read_save_file(path: &Path, max_size: u64) -> Option<Event> {
+    Infra::new(path.parent().unwrap()).run(FileEffect::ReadSaveFile {
+        path: path.to_path_buf(),
+        max_size,
+    })
+}
+
+fn save_file_read(path: &Path, bytes: Option<Vec<u8>>) -> Option<Event> {
+    Some(Event::SaveFileRead {
+        path: path.to_path_buf(),
+        bytes,
+    })
+}
+
+// 保存のファイルを読むエフェクトを実行すると、ファイルの中身が、同じパスと一緒に、イベントで返る。大きさが上限より小さいファイルも、上限とちょうど同じファイルも、読まれる。
+#[test]
+fn save_file_up_to_the_limit_is_read_and_answered_with_its_content() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("sample.zine");
+    fs::write(&path, [1, 2, 3]).unwrap();
+
+    for max_size in [4, 3] {
+        let answer = read_save_file(&path, max_size);
+
+        assert_eq!(
+            answer,
+            save_file_read(&path, Some(vec![1, 2, 3])),
+            "{max_size}"
+        );
+    }
+}
+
+// 大きさが上限を1バイトでも超える保存のファイルには、中身のないイベントが返る。
+#[test]
+fn save_file_larger_than_the_limit_is_answered_without_content() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("sample.zine");
+    fs::write(&path, [1, 2, 3, 4]).unwrap();
+
+    for max_size in [3, 0] {
+        let answer = read_save_file(&path, max_size);
+
+        assert_eq!(answer, save_file_read(&path, None), "{max_size}");
+    }
+}
+
+// 読めない保存のファイルには、中身のないイベントが返る。ファイルがないときと、その場所がフォルダーのときである。
+#[test]
+fn save_file_that_cannot_be_read_is_answered_without_content() {
+    let dir = TempDir::new().unwrap();
+    let missing = dir.path().join("missing.zine");
+    let folder = dir.path().join("folder.zine");
+    fs::create_dir(&folder).unwrap();
+
+    for path in [missing, folder] {
+        let answer = read_save_file(&path, 100);
+
+        assert_eq!(answer, save_file_read(&path, None), "{path:?}");
+    }
+}
+
+// 中身のない保存のファイルは、空の中身と一緒に、イベントで返る。上限が0バイトでも同じである。
+#[test]
+fn empty_save_file_is_read_as_empty_content() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("sample.zine");
+    fs::write(&path, []).unwrap();
+
+    let answer = read_save_file(&path, 0);
+
+    assert_eq!(answer, save_file_read(&path, Some(Vec::new())));
+}
