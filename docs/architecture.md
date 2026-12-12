@@ -1,0 +1,97 @@
+# アーキテクチャ
+
+この文書は、sss-zineの今の設計を書く。
+決めた理由は書かない。理由は、末尾のADRにある。
+
+## アプリの全体像
+
+sss-zineは、描き手がzineのページを作るためのデスクトップアプリである。
+台紙の上に画像とテキストを置き、1枚のPNG画像として書き出す。
+対応するOSは、Windowsである。
+
+画面は、次の2つである。
+
+| 画面 | 表示されるとき |
+| --- | --- |
+| 台紙サイズのダイアログ | 起動してから、台紙が作られるまで。 |
+| 台紙の画面 | 台紙が作られた後。 |
+
+## クレート
+
+ワークスペースは、2つある。
+ルートのワークスペースが、アプリである。
+`tools/`のワークスペースは、開発の道具である。
+
+| クレート | 役割 | 依存 |
+| --- | --- | --- |
+| `crates/sss-zine-core` | モデル。アプリの状態と、状態を変えるイベントを持つ。Freyaに依存しない。 | `serde`、`serde_json` |
+| `crates/sss-zine` | 画面。描き手の操作をイベントにして、モデルに渡す。モデルの状態を描く。 | `sss-zine-core`、`freya` |
+| `tools/storymap-image` | `docs/storymap.md`から`docs/sss-zine.png`を作る。 | `storymap` |
+
+依存の向きは、`sss-zine`から`sss-zine-core`への一方向である。
+
+### sss-zine-core
+
+| モジュール | 主な型 | 役割 |
+| --- | --- | --- |
+| `sheet_size` | `SheetSize`、`SheetSizeError`、`SheetSizePreset`、`SHEET_SIZE_PRESETS` | 台紙のサイズ。各辺は1pxから16384pxで、範囲の外の値は作れない。文字列から作る`parse`を持つ。`side_input`は、入力欄の文字列を半角の数字に直し、数字でない文字があれば断る。`SHEET_SIZE_PRESETS`は、ダイアログのメニューに出す3つの規定値である。`SheetSizePreset::matching`は、サイズから規定値を探す。 |
+| `model` | `Model`、`Event`、`Sheet` | アプリの状態。`Model::handle`が`Event`を受けて、状態を変える。契約に違反するイベントが届くと、panicする。 |
+| `settings` | （公開しない） | 設定のファイルを読み書きする。 |
+
+今ある`Event`は、`CreateSheet(SheetSize)`だけである。
+エフェクトと、選択の状態（`Selection`）は、まだない。
+
+### sss-zine
+
+| ファイル | 役割 |
+| --- | --- |
+| `src/lib.rs` | 画面の根の`root`。台紙がなければ台紙サイズのダイアログ（コンポーネント`SheetSizeDialog`）を、あれば台紙の画面を描く。 |
+| `src/main.rs` | エントリーポイント。設定のフォルダーを決めて、ウィンドウを開く。 |
+
+`root`は、`Model`をFreyaの`State`に入れて持つ。
+横と縦の入力欄の文字列は、`SheetSizeDialog`が自分の状態として持つ。
+台紙の画面は、上の帯に台紙のサイズを、その下に台紙を等倍で描く。
+
+## 外部とのやり取り
+
+| 相手 | 場所 | 形式 |
+| --- | --- | --- |
+| 設定のファイル | `~/.sss-zine/settings.json` | JSON。`sheet_width`と`sheet_height`に、前回作った台紙のサイズをpxで持つ。 |
+
+設定のファイルは、`sss-zine-core`が読み書きする。
+フォルダーの場所は、`sss-zine`の`main.rs`が決めて、`Model::new`に渡す。
+ファイルがない、または壊れているときは、既定のサイズを使う。既定のサイズは、最初の規定値（A4(144dpi)の1192px×1684px）である。
+保存に失敗しても、アプリは止まらない。
+
+## 主な処理の流れ
+
+### 起動
+
+1. `main`が、設定のフォルダー（`~/.sss-zine`）を決めて、ウィンドウを開く。
+2. `root`が、`Model::new`を呼ぶ。`Model::new`は、設定のファイルから前回の台紙のサイズを読む。
+3. `root`が、台紙サイズのダイアログを描く。横と縦の入力欄には、前回のサイズが入っている。
+
+### 台紙を作る
+
+1. 描き手が、横と縦をpxで入力する。入力欄は、打たれるたびに`SheetSize::side_input`を呼ぶ。数字でない文字は入れず、全角の数字は半角に直す。プルダウンメニューで規定値を選ぶと、その値が横と縦の入力欄に入る。
+2. ダイアログは、入力のたびに`SheetSize::parse`を呼ぶ。台紙のサイズとして正しくない間は、理由を表示して、「作成」を無効にする。メニューには、入力欄の値と同じサイズの規定値を、選ばれたものとして表示する。規定値は、`SheetSizePreset::matching`で探す。
+3. 描き手が「作成」を押す。ダイアログは、`Event::CreateSheet`を`Model::handle`に渡す。
+4. `Model`は、台紙を作り、そのサイズを設定のファイルに保存する。
+5. `root`が、台紙の画面を描く。
+
+## テスト
+
+| クレート | 場所 | 方法 |
+| --- | --- | --- |
+| `sss-zine-core` | `tests/it/` | モデルにイベントを渡して、状態を見る。設定のフォルダーは、一時フォルダーを使う。 |
+| `sss-zine` | `tests/it/` | `freya-testing`で、ウィンドウを開かずに画面を動かす。ラベルを探してクリックし、表示されたラベルを確かめる。 |
+
+カバレッジは`cargo cov`で、ミューテーションテストは`cargo mutants`で測る。
+使い方は、READMEにある。
+
+## 関連する文書
+
+- [ADR 001: Freya for GUI](adr/adr-001-freya-for-gui.md)
+- [ADR 002: Crates and Workspaces](adr/adr-002-crates-and-workspaces.md)
+- [ADR 003: Selection State Machine](adr/adr-003-selection-state-machine.md)
+- [ストーリーマップ](storymap.md)
