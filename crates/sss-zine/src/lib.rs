@@ -14,6 +14,9 @@ const INVALID_SIZE: &str = "横と縦は、1pxから16384pxまでの整数で入
 /// The text of the preset menu while the fields differ from every preset.
 const NO_PRESET: &str = "規定値";
 
+/// The width of the sheet size dialog in pixels.
+const DIALOG_WIDTH: f32 = 360.;
+
 /// The root of the screen.
 ///
 /// Shows the sheet size dialog until the sheet is made, and the sheet after that.
@@ -43,6 +46,9 @@ fn sheet_size_dialog(mut model: State<Model>) -> impl IntoElement {
     };
 
     let mut dialog = rect()
+        // Why a fixed width: the text of the preset menu changes with the chosen preset,
+        // and a dialog that fits its content would change its width with it.
+        .width(Size::px(DIALOG_WIDTH))
         .padding(24.)
         .spacing(12.)
         .corner_radius(8.)
