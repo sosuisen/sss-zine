@@ -28,7 +28,7 @@ impl Component for SheetView {
         let sheet_origin = use_state(|| None::<(f32, f32)>);
         let mut is_file_over = use_state(|| false);
         let handles = use_hook(ImageHandles::default);
-        let grab = use_state(|| None::<(f32, f32)>);
+        let drag = use_state(|| None::<Drag>);
         let panel_drag = use_state(|| None::<PanelDrag>);
         let text_focuses = use_hook(TextFocuses::default);
         use_selected_text_focus(store, &text_focuses);
@@ -46,7 +46,7 @@ impl Component for SheetView {
             dialogs,
             sheet_origin,
             is_file_over,
-            grab,
+            drag,
             panel_drag,
             display_scale: Platform::get().current_window().scale_factor,
         };
@@ -95,6 +95,11 @@ fn use_selected_text_focus(store: State<Store>, text_focuses: &TextFocuses) {
     });
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum Drag {
+    Move { offset: (f32, f32) },
+}
+
 #[derive(Clone, Copy)]
 struct SheetViewState {
     store: State<Store>,
@@ -102,7 +107,7 @@ struct SheetViewState {
     dialogs: State<FileDialogs>,
     sheet_origin: State<Option<(f32, f32)>>,
     is_file_over: State<bool>,
-    grab: State<Option<(f32, f32)>>,
+    drag: State<Option<Drag>>,
     panel_drag: State<Option<PanelDrag>>,
     display_scale: State<f64>,
 }
@@ -132,31 +137,35 @@ impl SheetViewState {
         if let Some(object) = model_ref.selected_object()
             && object.contains(point)
         {
-            self.grab.set(Some((
-                point.0 - object.x() as f32,
-                point.1 - object.y() as f32,
-            )));
+            self.drag.set(Some(Drag::Move {
+                offset: (point.0 - object.x() as f32, point.1 - object.y() as f32),
+            }));
         }
     }
 
-    fn on_pointer_move(mut self, event: &Event<PointerEventData>) {
-        if let Some(offset) = *self.grab.peek()
-            && let Some(point) = self.pointer_on_sheet(event)
-        {
-            self.dispatcher
-                .peek()
-                .selected(&mut self.store.write())
-                .expect("contract: a drag goes on only while an object is selected")
-                .dispatch(SelectedEvent::Dragged {
-                    x: point.0 - offset.0,
-                    y: point.1 - offset.1,
-                });
+    fn on_pointer_move(self, event: &Event<PointerEventData>) {
+        let Some(drag) = *self.drag.peek() else {
+            return;
+        };
+        let Some(point) = self.pointer_on_sheet(event) else {
+            return;
+        };
+        match drag {
+            Drag::Move { offset } => self.move_selected((point.0 - offset.0, point.1 - offset.1)),
         }
+    }
+
+    fn move_selected(mut self, to: (f32, f32)) {
+        self.dispatcher
+            .peek()
+            .selected(&mut self.store.write())
+            .expect("contract: a drag goes on only while an object is selected")
+            .dispatch(SelectedEvent::Dragged { x: to.0, y: to.1 });
     }
 
     fn on_pointer_up(mut self, event: &Event<PointerEventData>) {
         if event.is_primary() {
-            self.grab.set_if_modified(None);
+            self.drag.set_if_modified(None);
             end_panel_drag(self.panel_drag, self.store, self.dispatcher, self.dialogs);
         }
     }
