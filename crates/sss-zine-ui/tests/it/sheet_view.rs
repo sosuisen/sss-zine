@@ -6,6 +6,7 @@ use std::{
 use freya::prelude::*;
 use freya_testing::prelude::*;
 use sss_zine_core::Model;
+use sss_zine_dispatcher::Dispatcher;
 use sss_zine_infra::Infra;
 use tempfile::TempDir;
 
@@ -48,8 +49,9 @@ pub(super) fn area_of(node: &freya_testing::TestingNode) -> Area {
 pub(super) fn start(settings_dir: &Path, window: (f32, f32), display_scale: f64) -> TestingRunner {
     let infra = Infra::new(settings_dir);
     let model = Model::new(infra.read_settings().as_deref());
+    let dispatcher = Dispatcher::new(infra);
     let (runner, _) = TestingRunner::new(
-        move || sss_zine_ui::root(model.clone(), infra.clone()),
+        move || sss_zine_ui::root(model.clone(), dispatcher.clone()),
         window.into(),
         |_| (),
         display_scale,
