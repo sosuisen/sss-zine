@@ -72,7 +72,7 @@ pub enum Event {
     /// The area where the screen shows the sheet got a size.
     ///
     /// The scale of the sheet follows the size.
-    ResizeView {
+    ViewResized {
         /// The width of the area in logical pixels.
         width: f32,
         /// The height of the area in logical pixels.
@@ -189,7 +189,7 @@ impl Model {
             Event::CreateSheet(size) => self.create_sheet(size),
             Event::DropFiles { paths, at } => self.drop_files(paths, at),
             Event::ClickObject(id) => self.click_object(id),
-            Event::ResizeView { width, height } => self.resize_view(width, height),
+            Event::ViewResized { width, height } => self.view_resized(width, height),
         }
     }
 
@@ -239,10 +239,10 @@ impl Model {
         self.selection = Selection::ImageSelected(id);
     }
 
-    fn resize_view(&mut self, width: f32, height: f32) {
+    fn view_resized(&mut self, width: f32, height: f32) {
         assert!(
             self.sheet.is_some(),
-            "contract: ResizeView must not arrive before the sheet is made"
+            "contract: ViewResized must not arrive before the sheet is made"
         );
         self.view_size = Some((width, height));
     }

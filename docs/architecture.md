@@ -43,7 +43,7 @@ sss-zineは、描き手がzineのページを作るためのデスクトップ�
 
 | 型 | 送ってよいとき | 今あるイベント | 送り方 |
 | --- | --- | --- | --- |
-| `Event` | どの状態でも | `CreateSheet(SheetSize)`、`DropFiles { paths, at }`、`ClickObject(ObjectId)`、`ResizeView { width, height }` | `Model::handle` |
+| `Event` | どの状態でも | `CreateSheet(SheetSize)`、`DropFiles { paths, at }`、`ClickObject(ObjectId)`、`ViewResized { width, height }` | `Model::handle` |
 | `SelectedEvent` | オブジェクトを選択しているとき | `Move { x, y }` | `SelectedObject::handle` |
 
 `SelectedObject`は、`Model::selected_mut`が返す。何も選択されていないときは、`None`が返る。そのため、`SelectedEvent`を、何も選択されていないときに送る手段はない。
@@ -63,7 +63,7 @@ sss-zineは、描き手がzineのページを作るためのデスクトップ�
 横と縦の入力欄の文字列は、`SheetSizeDialog`が自分の状態として持つ。
 台紙の画面は、コンポーネント`SheetView`である。左に、上の帯（台紙のサイズと表示倍率）と、その下の台紙を描く。右に、オブジェクトパネルを描く。
 オブジェクトパネルは、幅が240pxで、ウィンドウの上端から下端までを使う。台紙の上の画像を、上に重なっているものから順に並べる。項目には、サムネイルとファイル名を出す。項目がクリックされると、`Event::ClickObject`を`Model::handle`に渡す。選択されているオブジェクトの項目は、背景の色を変える。
-`SheetView`は、帯の下の領域の大きさをFreyaから受け取り、`Event::ResizeView`で`Model`に伝える。大きさが前と同じときは、伝えない。
+`SheetView`は、帯の下の領域の大きさをFreyaから受け取り、`Event::ViewResized`で`Model`に伝える。大きさが前と同じときは、伝えない。
 表示倍率は、`Model`が持つ。`Model::scale`は、台紙の全体が、領域から周りの余白16pxずつを除いた所に収まる倍率を返す。領域の大きさが伝わるまでは、`None`を返す。
 `SheetView`は、倍率を自分では計算しない。`Model::scale`を読んで描く。画面の点を台紙の点に直すときは、`Model::sheet_point`を使う。
 画像のファイルは、落とされたときに、`sss-zine-core`が読み込んでデコードする。`sss-zine-core`は、デコードした画素を、画像のオブジェクトと一緒に持つ。

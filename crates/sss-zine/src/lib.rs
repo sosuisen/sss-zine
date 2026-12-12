@@ -238,7 +238,7 @@ impl Component for SheetView {
             .on_sized(move |event: Event<SizedEventData>| {
                 let size = (event.area.width(), event.area.height());
                 if model.peek().view_size() != Some(size) {
-                    model.write().handle(ModelEvent::ResizeView {
+                    model.write().handle(ModelEvent::ViewResized {
                         width: size.0,
                         height: size.1,
                     });

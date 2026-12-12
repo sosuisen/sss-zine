@@ -7,8 +7,8 @@ fn model_with_sheet_of(dir: &TempDir, width: u32, height: u32) -> Model {
     model
 }
 
-fn resize_view(model: &mut Model, width: f32, height: f32) {
-    model.handle(Event::ResizeView { width, height });
+fn view_resized(model: &mut Model, width: f32, height: f32) {
+    model.handle(Event::ViewResized { width, height });
 }
 
 // 表示領域の大きさが伝わるまで、表示倍率は決まらない。台紙を作る前と、台紙を作った直後で確かめる。
@@ -26,7 +26,7 @@ fn scale_fits_the_whole_sheet_inside_the_margin_of_the_view() {
     let dir = TempDir::new().unwrap();
     let mut model = model_with_sheet_of(&dir, 2000, 1000);
 
-    resize_view(&mut model, 1032., 1032.);
+    view_resized(&mut model, 1032., 1032.);
 
     assert_eq!(model.scale(), Some(0.5));
 }
@@ -37,7 +37,7 @@ fn scale_of_a_tall_sheet_is_set_by_the_height_of_the_view() {
     let dir = TempDir::new().unwrap();
     let mut model = model_with_sheet_of(&dir, 1000, 2000);
 
-    resize_view(&mut model, 2032., 532.);
+    view_resized(&mut model, 2032., 532.);
 
     assert_eq!(model.scale(), Some(0.25));
 }
@@ -48,7 +48,7 @@ fn sheet_smaller_than_the_view_is_shown_at_full_size() {
     let dir = TempDir::new().unwrap();
     let mut model = model_with_sheet_of(&dir, 600, 400);
 
-    resize_view(&mut model, 1000., 700.);
+    view_resized(&mut model, 1000., 700.);
 
     assert_eq!(model.scale(), Some(1.));
 }
@@ -58,9 +58,9 @@ fn sheet_smaller_than_the_view_is_shown_at_full_size() {
 fn scale_follows_the_size_of_the_view() {
     let dir = TempDir::new().unwrap();
     let mut model = model_with_sheet_of(&dir, 2000, 1000);
-    resize_view(&mut model, 1032., 1032.);
+    view_resized(&mut model, 1032., 1032.);
 
-    resize_view(&mut model, 532., 1032.);
+    view_resized(&mut model, 532., 1032.);
 
     assert_eq!(model.scale(), Some(0.25));
     assert_eq!(model.view_size(), Some((532., 1032.)));
@@ -72,7 +72,7 @@ fn scale_is_zero_when_the_view_has_no_room_for_the_margin() {
     let dir = TempDir::new().unwrap();
     let mut model = model_with_sheet_of(&dir, 600, 400);
 
-    resize_view(&mut model, 32., 500.);
+    view_resized(&mut model, 32., 500.);
 
     assert_eq!(model.scale(), Some(0.));
 }
@@ -88,11 +88,11 @@ fn size_of_the_view_is_unknown_until_it_is_told() {
 // 台紙が作られる前に、表示領域の大きさを伝えるイベントが届くと、panicする。
 #[test]
 #[should_panic]
-fn resize_view_event_panics_before_the_sheet_is_made() {
+fn view_resized_event_panics_before_the_sheet_is_made() {
     let dir = TempDir::new().unwrap();
     let mut model = Model::new(dir.path());
 
-    resize_view(&mut model, 1000., 700.);
+    view_resized(&mut model, 1000., 700.);
 }
 
 // 画面の点は、台紙の左上の位置と表示倍率で、台紙の点に直される。台紙の左上が(100, 50)で倍率が50%のとき、画面の(300, 150)は台紙の(400, 200)である。
@@ -100,7 +100,7 @@ fn resize_view_event_panics_before_the_sheet_is_made() {
 fn point_on_the_screen_is_turned_into_a_point_on_the_sheet() {
     let dir = TempDir::new().unwrap();
     let mut model = model_with_sheet_of(&dir, 2000, 1000);
-    resize_view(&mut model, 1032., 1032.);
+    view_resized(&mut model, 1032., 1032.);
 
     assert_eq!(
         model.sheet_point((300., 150.), (100., 50.)),
@@ -113,7 +113,7 @@ fn point_on_the_screen_is_turned_into_a_point_on_the_sheet() {
 fn point_left_of_the_sheet_has_a_negative_coordinate() {
     let dir = TempDir::new().unwrap();
     let mut model = model_with_sheet_of(&dir, 600, 400);
-    resize_view(&mut model, 1000., 700.);
+    view_resized(&mut model, 1000., 700.);
 
     assert_eq!(
         model.sheet_point((90., 40.), (100., 50.)),
@@ -128,7 +128,7 @@ fn point_on_the_sheet_is_unknown_without_a_scale_above_zero() {
     let mut model = model_with_sheet_of(&dir, 600, 400);
     assert_eq!(model.sheet_point((300., 150.), (100., 50.)), None);
 
-    resize_view(&mut model, 32., 500.);
+    view_resized(&mut model, 32., 500.);
 
     assert_eq!(model.sheet_point((300., 150.), (100., 50.)), None);
 }
