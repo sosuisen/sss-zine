@@ -12,4 +12,5 @@ sss-zine-core = { path = "../sss-zine-core" }
 
 [dev-dependencies]
 freya-testing = "0.5.4"
+image = { version = "0.25.10", default-features = false, features = ["png"] }
 tempfile = "3.27.0"
