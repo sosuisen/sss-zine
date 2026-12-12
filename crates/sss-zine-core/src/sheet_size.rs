@@ -1,5 +1,3 @@
-//! The size of a base sheet.
-
 /// The size of a base sheet in pixels.
 ///
 /// Each side is from 1px to [`SheetSize::MAX_SIDE`]. A value outside this range cannot exist.
