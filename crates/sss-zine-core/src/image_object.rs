@@ -3,8 +3,6 @@ use std::{
     sync::Arc,
 };
 
-use image::ImageReader;
-
 /// The identity of an object on the sheet. It does not change while the app runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ObjectId(pub(crate) u64);
@@ -82,14 +80,8 @@ pub(crate) struct DecodedImage {
     pub(crate) pixels: Arc<Vec<u8>>,
 }
 
-pub(crate) fn decode(path: &Path) -> Option<DecodedImage> {
-    let image = ImageReader::open(path)
-        .ok()?
-        .with_guessed_format()
-        .ok()?
-        .decode()
-        .ok()?
-        .into_rgba8();
+pub(crate) fn decode(bytes: &[u8]) -> Option<DecodedImage> {
+    let image = image::load_from_memory(bytes).ok()?.into_rgba8();
     Some(DecodedImage {
         width: image.width(),
         height: image.height(),

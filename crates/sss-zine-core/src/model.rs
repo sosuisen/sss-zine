@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use crate::{
-    ImageObject, Object, ObjectId, SheetSize, TextObject,
+    Effect, ImageObject, Object, ObjectId, SheetSize, TextObject,
     image_object::{DecodedImage, decode},
     settings,
 };
@@ -49,23 +49,35 @@ pub enum Selection {
     TextSelected(ObjectId),
 }
 
-/// What the screen tells the model.
+/// What the outside tells the model: what the artist did, and the answers to the effects.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
     /// The artist chose the size in the dialog at launch.
     SheetSizeChosen(SheetSize),
     /// The artist dropped files on the window.
     ///
-    /// One PNG or JPEG file is added to the sheet as an image, and the image is selected.
-    /// Several files, and a file that is not PNG or JPEG, do nothing.
+    /// The model asks for the content of one file with [`Effect::ReadFile`].
+    /// Several files do nothing.
     FilesDropped {
         /// The dropped files.
         paths: Vec<PathBuf>,
+        /// The drop point in pixels of the sheet. [`None`] when the sheet is not shown.
+        at: Option<(f32, f32)>,
+    },
+    /// The file that [`Effect::ReadFile`] named was read.
+    ///
+    /// A PNG or JPEG file is added to the sheet as an image, and the image is selected.
+    /// A file that is not PNG or JPEG, and a file that could not be read, do nothing.
+    FileRead {
+        /// The file.
+        path: PathBuf,
         /// The drop point in pixels of the sheet. [`None`] when the sheet is not shown.
         ///
         /// The center of the image comes to this point. A point outside the sheet, and
         /// `None`, put the image at the center of the sheet.
         at: Option<(f32, f32)>,
+        /// The content of the file. [`None`] when the file could not be read.
+        bytes: Option<Vec<u8>>,
     },
     /// The artist pressed the button that adds a text, in the object panel.
     ///
@@ -91,7 +103,6 @@ pub enum Event {
 /// The state of the app.
 #[derive(Debug)]
 pub struct Model {
-    settings_dir: PathBuf,
     last_sheet_size: SheetSize,
     sheet: Option<Sheet>,
     selection: Selection,
@@ -108,12 +119,14 @@ const NEW_TEXT_HEIGHT: u32 = 100;
 impl Model {
     /// Starts the model without a sheet.
     ///
-    /// Reads the size of the last sheet from `settings_dir`.
-    pub fn new(settings_dir: impl Into<PathBuf>) -> Self {
-        let settings_dir = settings_dir.into();
-        let last_sheet_size = settings::load_last_sheet_size(&settings_dir);
+    /// `settings` is the content of the settings file, or [`None`] when there is no file.
+    /// The size of the last sheet comes from it. Settings that cannot be understood give
+    /// the default size.
+    pub fn new(settings: Option<&str>) -> Self {
+        let last_sheet_size = settings
+            .and_then(settings::last_sheet_size)
+            .unwrap_or_default();
         Self {
-            settings_dir,
             last_sheet_size,
             sheet: None,
             selection: Selection::NoSelection,
@@ -211,22 +224,24 @@ impl Model {
         &self.composition
     }
 
-    /// Handles an event from the screen.
+    /// Handles an event, and returns what the outside must do next.
     ///
     /// # Panics
     ///
     /// Panics when the event breaks its contract.
-    pub fn handle(&mut self, event: Event) {
+    pub fn handle(&mut self, event: Event) -> Vec<Effect> {
         match event {
-            Event::SheetSizeChosen(size) => self.create_sheet(size),
-            Event::FilesDropped { paths, at } => self.drop_files(paths, at),
+            Event::SheetSizeChosen(size) => return self.create_sheet(size),
+            Event::FilesDropped { paths, at } => return self.drop_files(paths, at),
+            Event::FileRead { path, at, bytes } => self.add_image(path, at, bytes),
             Event::AddTextPressed => self.add_text(),
             Event::ObjectClicked(id) => self.click_object(id),
             Event::ViewResized { width, height } => self.view_resized(width, height),
         }
+        Vec::new()
     }
 
-    fn create_sheet(&mut self, size: SheetSize) {
+    fn create_sheet(&mut self, size: SheetSize) -> Vec<Effect> {
         assert!(
             self.sheet.is_none(),
             "contract: SheetSizeChosen must not arrive when a sheet exists"
@@ -235,22 +250,30 @@ impl Model {
             size,
             objects: Vec::new(),
         });
-        let _ = settings::save_last_sheet_size(&self.settings_dir, size);
+        vec![Effect::WriteSettings(settings::settings_of(size))]
     }
 
-    fn drop_files(&mut self, paths: Vec<PathBuf>, at: Option<(f32, f32)>) {
+    fn drop_files(&mut self, paths: Vec<PathBuf>, at: Option<(f32, f32)>) -> Vec<Effect> {
+        assert!(
+            self.sheet.is_some(),
+            "contract: FilesDropped must not arrive before the sheet is made"
+        );
+        match <[PathBuf; 1]>::try_from(paths) {
+            Ok([path]) => vec![Effect::ReadFile { path, at }],
+            Err(_) => Vec::new(),
+        }
+    }
+
+    fn add_image(&mut self, path: PathBuf, at: Option<(f32, f32)>, bytes: Option<Vec<u8>>) {
         let sheet = self
             .sheet
             .as_mut()
-            .expect("contract: FilesDropped must not arrive before the sheet is made");
-        let Ok([path]) = <[PathBuf; 1]>::try_from(paths) else {
-            return;
-        };
+            .expect("contract: FileRead must not arrive before the sheet is made");
         let Some(DecodedImage {
             width,
             height,
             pixels,
-        }) = decode(&path)
+        }) = bytes.as_deref().and_then(decode)
         else {
             return;
         };

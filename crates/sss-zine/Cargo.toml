@@ -9,6 +9,7 @@ repository.workspace = true
 [dependencies]
 freya = { version = "0.5.4", features = ["engine"] }
 sss-zine-core = { path = "../sss-zine-core" }
+sss-zine-infra = { path = "../sss-zine-infra" }
 
 [build-dependencies]
 winresource = "0.1.34"
