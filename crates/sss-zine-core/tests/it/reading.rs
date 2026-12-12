@@ -183,3 +183,118 @@ fn file_with_an_image_of_another_size_is_refused() {
         assert_invalid(&file_with_image(image), case);
     }
 }
+
+// zipでないバイト列、manifest.jsonのないzip、manifest.jsonがJSONでないzipは、読み解けない。
+#[test]
+fn bytes_that_are_not_a_zip_with_a_json_manifest_are_refused() {
+    let no_manifest = zip_of(&[("images/1.png", rgba_png(4, 3))]);
+    let broken_manifest = zip_of(&[("manifest.json", b"not json".to_vec())]);
+    let whole = file_of(&manifest());
+    let truncated = whole[..whole.len() / 2].to_vec();
+
+    for (case, file) in [
+        ("empty", Vec::new()),
+        ("text", b"sample".to_vec()),
+        ("png", rgba_png(4, 3)),
+        ("truncated zip", truncated),
+        ("no manifest", no_manifest),
+        ("broken manifest", broken_manifest),
+    ] {
+        assert_invalid(&file, case);
+    }
+}
+
+// 形式の表の項目が1つでも欠けたファイルは、読み解けない。
+#[test]
+fn file_without_a_required_item_is_refused() {
+    for (pointer, key) in [
+        ("", "sheet"),
+        ("", "objects"),
+        ("/sheet", "width"),
+        ("/sheet", "height"),
+        ("/objects/0", "type"),
+        ("/objects/0", "x"),
+        ("/objects/0", "y"),
+        ("/objects/0", "width"),
+        ("/objects/0", "height"),
+        ("/objects/0", "file"),
+        ("/objects/0", "name"),
+        ("/objects/1", "type"),
+        ("/objects/1", "x"),
+        ("/objects/1", "y"),
+        ("/objects/1", "width"),
+        ("/objects/1", "height"),
+        ("/objects/1", "font_size"),
+        ("/objects/1", "text"),
+    ] {
+        let manifest = without(pointer, key);
+
+        assert_invalid(&file_of(&manifest), &format!("{pointer} {key}"));
+    }
+}
+
+// 形式の表にない種類のオブジェクトがあるファイルは、読み解けない。
+#[test]
+fn file_with_an_object_of_an_unknown_type_is_refused() {
+    let manifest = changed("/objects/1/type", json!("shape"));
+
+    assert_invalid(&file_of(&manifest), "shape");
+}
+
+// 画像のPNGがzipの中にないファイルは、読み解けない。
+#[test]
+fn file_without_the_png_of_an_image_is_refused() {
+    let manifest = changed("/objects/0/file", json!("images/2.png"));
+
+    assert_invalid(&file_of(&manifest), "images/2.png");
+}
+
+// 形式の表にない項目と、manifest.jsonが指していないzipの中のファイルは、無視される。
+#[test]
+fn unknown_items_and_unused_entries_are_ignored() {
+    let mut manifest = manifest();
+    manifest["made_by"] = json!("sample");
+    manifest["sheet"]["color"] = json!("white");
+    manifest["objects"][0]["rotation"] = json!(90);
+    manifest["objects"][1]["font"] = json!("sample");
+    let file = zip_of(&[
+        ("notes.txt", b"sample".to_vec()),
+        ("manifest.json", manifest.to_string().into_bytes()),
+        ("images/1.png", rgba_png(4, 3)),
+        ("images/9.png", rgba_png(1, 1)),
+    ]);
+
+    let sheet = read_zine(&file).unwrap();
+
+    assert_eq!(sheet.objects().len(), 2);
+}
+
+// 画像を読むときは、manifest.jsonの`file`の値に従う。番号の決まりに合わない名前でも、2つの画像が同じPNGを指していても、読み解ける。
+#[test]
+fn images_are_read_from_the_entries_that_the_manifest_names() {
+    let mut manifest = manifest();
+    manifest["objects"][0]["file"] = json!("pictures/sample.png");
+    let second = manifest["objects"][0].clone();
+    manifest["objects"].as_array_mut().unwrap().push(second);
+    let file = zip_of(&[
+        ("manifest.json", manifest.to_string().into_bytes()),
+        ("pictures/sample.png", rgba_png(4, 3)),
+    ]);
+
+    let sheet = read_zine(&file).unwrap();
+
+    assert_eq!(sheet.objects().len(), 3);
+    assert!(sheet.objects()[0].as_image().is_some());
+    assert!(sheet.objects()[2].as_image().is_some());
+}
+
+// オブジェクトのないファイルは、オブジェクトのない台紙として読み解ける。
+#[test]
+fn file_without_objects_is_read_as_an_empty_sheet() {
+    let manifest = changed("/objects", json!([]));
+    let file = zip_of(&[("manifest.json", manifest.to_string().into_bytes())]);
+
+    let sheet = read_zine(&file).unwrap();
+
+    assert!(sheet.objects().is_empty());
+}
