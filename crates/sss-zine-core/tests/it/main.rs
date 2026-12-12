@@ -3,6 +3,7 @@
 mod images;
 mod model;
 mod moving;
+mod opening;
 mod reading;
 mod reordering;
 mod saving;
