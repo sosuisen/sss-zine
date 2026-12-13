@@ -11,6 +11,7 @@ use super::sheet_view::{
     cancelled_dialogs, label_area, plain_png, show_sheet, show_sheet_with_dialogs, start_new_sheet,
 };
 use super::text::{add_sample_text, items};
+use super::typing::type_characters;
 
 const SETTINGS: &str = "設定";
 const SETTINGS_TITLE: &str = "台紙の設定";
@@ -67,28 +68,25 @@ fn escape_closes_the_settings_dialog() {
     assert!(!has_label(&runner, SETTINGS_TITLE));
 }
 
-// テキストオブジェクトを選んだまま台紙の設定のダイアログでEscを押すと、ダイアログが閉じる。テキストオブジェクトの文字は変わらない。
+// テキストオブジェクトを選んだまま台紙の設定のダイアログをEscで閉じると、選択は残り、次に打った文字がテキストオブジェクトに入る。
 #[test]
-fn escape_under_the_settings_dialog_does_not_reach_the_selected_text() {
+fn selected_text_takes_the_typing_after_escape_closes_the_settings_dialog() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
     add_sample_text(&mut runner);
-    let before = items(&runner)
-        .into_iter()
-        .map(|item| item.name)
-        .collect::<Vec<_>>();
+    let text = items(&runner)[0].name.clone();
     let button = label_area(&runner, |label| label == SETTINGS).expect("missing the button");
     runner.click_cursor((f64::from(button.center().0), f64::from(button.center().1)));
     runner.sync_and_update();
 
     press_escape(&mut runner);
+    type_characters(&mut runner, "x");
 
     assert!(!has_label(&runner, SETTINGS_TITLE));
-    let after = items(&runner)
-        .into_iter()
-        .map(|item| item.name)
-        .collect::<Vec<_>>();
-    assert_eq!(after, before);
+    let items = items(&runner);
+    assert_eq!(items.len(), 1);
+    assert!(items[0].is_selected);
+    assert_eq!(items[0].name, format!("{text}x"));
 }
 
 // Escを2回、描き直す前にまとめて押しても、止まらずに台紙の設定のダイアログが閉じる。
@@ -239,19 +237,21 @@ fn escape_with_the_color_code_focused_keeps_the_settings_dialog() {
     assert!(has_label(&runner, SETTINGS_TITLE));
 }
 
-// 横の欄に打ってEscを2回押すと、打ったサイズが台紙に入り、台紙の設定のダイアログが閉じる。
+// 横の欄に打って最初のEscを押すと、欄がフォーカスを失い、打ったサイズが台紙に入る。ダイアログは開いたままである。次のEscで、ダイアログが閉じる。
 #[test]
-fn second_escape_closes_the_settings_dialog_with_the_typed_size_applied() {
+fn first_escape_applies_the_typed_size_and_second_escape_closes_the_settings_dialog() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_settings(&dir);
     let center = settings_width_center(&runner);
     click_at(&mut runner, center);
     runner.write_text("0");
     runner.sync_and_update();
-    press_escape(&mut runner);
 
     press_escape(&mut runner);
 
+    assert!(has_label(&runner, SETTINGS_TITLE));
+    assert!(has_label(&runner, "6000px × 400px"));
+    press_escape(&mut runner);
     assert!(!has_label(&runner, SETTINGS_TITLE));
     assert!(has_label(&runner, "6000px × 400px"));
 }
