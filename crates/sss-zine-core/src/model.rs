@@ -534,6 +534,10 @@ impl SelectedObject<'_> {
                     .move_to(x.round() as i32, y.round() as i32);
                 self.model.artist_acted();
             }
+            SelectedEvent::DeselectPressed => {
+                self.model.select(Selection::NoSelection);
+                self.model.artist_acted();
+            }
         }
     }
 
