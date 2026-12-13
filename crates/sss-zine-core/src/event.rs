@@ -183,6 +183,10 @@ pub enum SelectedEvent {
         /// The new top edge of the object.
         y: f32,
     },
+    /// The artist pressed the deselect button of the object panel.
+    ///
+    /// Nothing is selected afterwards, and the text being composed is dropped.
+    DeselectPressed,
 }
 
 /// What the screen tells the selected image.
