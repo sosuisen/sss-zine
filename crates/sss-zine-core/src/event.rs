@@ -179,10 +179,6 @@ pub enum SelectedEvent {
         /// The new top edge of the object.
         y: f32,
     },
-    /// The artist gave a font size in the font size field.
-    ///
-    /// The text gets the font size.
-    FontSizeChanged(FontSize),
 }
 
 /// What the screen tells the selected text.
