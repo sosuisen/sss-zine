@@ -1,12 +1,18 @@
 use std::path::PathBuf;
 
-use crate::{FontSize, ObjectId, ResizeHandle, SheetSize};
+use crate::{BackgroundColor, FontSize, ObjectId, ResizeHandle, SheetSize};
 
 /// What the outside tells the model: what the artist did, and the answers to the effects.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
     /// The artist chose the size in the dialog at launch.
     SheetSizeChosen(SheetSize),
+    /// The artist chose the background color of the sheet.
+    ///
+    /// The sheet gets the color, and the model remembers it for the next new sheet. The model
+    /// returns the effect that writes the settings. Choosing the color that the sheet has
+    /// already is not an operation of the artist, so it keeps the failure messages.
+    BackgroundColorChosen(BackgroundColor),
     /// The artist dropped files on the window.
     ///
     /// The model asks for the content of one file with

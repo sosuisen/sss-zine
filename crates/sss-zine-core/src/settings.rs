@@ -1,19 +1,21 @@
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::SheetSize;
+use crate::{BackgroundColor, SheetSize};
 
 #[derive(Serialize)]
 struct SettingsFile<'a> {
     sheet_width: u32,
     sheet_height: u32,
     font_family: Option<&'a str>,
+    background: String,
 }
 
 #[derive(Default)]
 pub(crate) struct Settings {
     pub(crate) last_sheet_size: Option<SheetSize>,
     pub(crate) last_font_family: Option<String>,
+    pub(crate) last_background: Option<BackgroundColor>,
 }
 
 pub(crate) fn read_settings(settings: &str) -> Settings {
@@ -34,14 +36,24 @@ pub(crate) fn read_settings(settings: &str) -> Settings {
             .and_then(Value::as_str)
             .filter(|family| !family.is_empty())
             .map(str::to_owned),
+        last_background: file
+            .get("background")
+            .and_then(Value::as_str)
+            .and_then(BackgroundColor::from_hex),
     }
 }
 
-pub(crate) fn settings_of(last_sheet_size: SheetSize, last_font_family: Option<&str>) -> String {
+pub(crate) fn settings_of(
+    last_sheet_size: SheetSize,
+    last_font_family: Option<&str>,
+    last_background: BackgroundColor,
+) -> String {
     let file = SettingsFile {
         sheet_width: last_sheet_size.width(),
         sheet_height: last_sheet_size.height(),
         font_family: last_font_family,
+        background: last_background.to_hex(),
     };
-    serde_json::to_string_pretty(&file).expect("two numbers and a font name always turn into JSON")
+    serde_json::to_string_pretty(&file)
+        .expect("numbers, a font name and a color always turn into JSON")
 }

@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
 use crate::{
-    Effect, Event, FileEffect, ImageObject, ImageSelectedEvent, Object, ObjectId, ScreenEffect,
-    SelectedEvent, Sheet, SheetSize, TextObject, TextSelectedEvent,
+    BackgroundColor, Effect, Event, FileEffect, ImageObject, ImageSelectedEvent, Object, ObjectId,
+    ScreenEffect, SelectedEvent, Sheet, SheetSize, TextObject, TextSelectedEvent,
     extension::{PNG_EXTENSION, with_extension},
     image_object::{DecodedImage, decode},
     settings,
@@ -34,6 +34,7 @@ pub enum OpenFailure {
 pub struct Model {
     last_sheet_size: SheetSize,
     last_font_family: Option<String>,
+    last_background: BackgroundColor,
     sheet: Option<Sheet>,
     selection: Selection,
     view_size: Option<(f32, f32)>,
@@ -57,12 +58,15 @@ impl Model {
     /// `settings` is the content of the settings file, or [`None`] when there is no file.
     /// The size of the last sheet and the font chosen last come from it, each on its own.
     /// A size that is missing or cannot be understood gives the default size, and a font that
-    /// is missing, is not a name or is an empty name gives the default font.
+    /// is missing, is not a name or is an empty name gives the default font. The color of the
+    /// last sheet comes from it too; a color that is missing or cannot be understood gives
+    /// white.
     pub fn new(settings: Option<&str>) -> Self {
         let settings = settings.map(settings::read_settings).unwrap_or_default();
         Self {
             last_sheet_size: settings.last_sheet_size.unwrap_or_default(),
             last_font_family: settings.last_font_family,
+            last_background: settings.last_background.unwrap_or_default(),
             sheet: None,
             selection: Selection::NoSelection,
             view_size: None,
@@ -78,6 +82,13 @@ impl Model {
     /// or the default size.
     pub fn last_sheet_size(&self) -> SheetSize {
         self.last_sheet_size
+    }
+
+    /// Returns the background color chosen last, at this launch or an earlier one, or white.
+    ///
+    /// A new sheet starts with this color.
+    pub fn last_background(&self) -> BackgroundColor {
+        self.last_background
     }
 
     /// Returns the sheet, if it is made.
@@ -205,6 +216,7 @@ impl Model {
     pub fn handle(&mut self, event: Event) -> Vec<Effect> {
         match event {
             Event::SheetSizeChosen(size) => return self.create_sheet(size),
+            Event::BackgroundColorChosen(color) => return self.choose_background(color),
             Event::FilesDropped { paths, at } => return self.drop_files(paths, at),
             Event::FileRead { path, at, bytes } => self.add_image(path, at, bytes),
             Event::AddTextPressed => self.add_text(),
@@ -343,7 +355,7 @@ impl Model {
             self.sheet.is_none(),
             "contract: SheetSizeChosen must not arrive when a sheet exists"
         );
-        self.sheet = Some(Sheet::new(size, Vec::new()));
+        self.sheet = Some(Sheet::new(size, Vec::new(), self.last_background));
         self.last_sheet_size = size;
         self.artist_acted();
         vec![self.settings_effect()]
@@ -353,7 +365,21 @@ impl Model {
         Effect::File(FileEffect::WriteSettings(settings::settings_of(
             self.last_sheet_size,
             self.last_font_family.as_deref(),
+            self.last_background,
         )))
+    }
+
+    fn choose_background(&mut self, color: BackgroundColor) -> Vec<Effect> {
+        let sheet = self
+            .sheet
+            .as_mut()
+            .expect("contract: BackgroundColorChosen must not arrive before the sheet is made");
+        if sheet.background != color {
+            sheet.background = color;
+            self.artist_acted();
+        }
+        self.last_background = color;
+        vec![self.settings_effect()]
     }
 
     fn drop_files(&mut self, paths: Vec<PathBuf>, at: Option<(f32, f32)>) -> Vec<Effect> {
