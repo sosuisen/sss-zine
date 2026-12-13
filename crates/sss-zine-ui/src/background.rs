@@ -17,6 +17,7 @@ pub(crate) fn background_of(color: Color) -> BackgroundColor {
 
 pub(crate) fn background_picker(value: Color, on_change: impl FnMut(Color) + 'static) -> Rect {
     rect()
+        .a11y_role(AccessibilityRole::Group)
         .a11y_alt(PICKER)
         .corner_radius(4.)
         .border(

@@ -8,6 +8,7 @@ mod app_exit;
 mod background;
 mod background_image_dialog;
 mod clock;
+mod color_code;
 mod file_dialogs;
 mod file_menu;
 mod font_families;

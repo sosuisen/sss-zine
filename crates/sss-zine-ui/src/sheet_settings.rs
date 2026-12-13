@@ -3,11 +3,15 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
     FileDialogs,
-    background::{background_image_failed_text, background_image_row, choose_background, color_of},
+    background::{
+        background_image_failed_text, background_image_row, background_of, choose_background,
+        color_of,
+    },
+    color_code::{color_code_field, invalid_color_code_text, parse_code, use_apply_on_blur},
     dialog_frame, dismiss_button, message, overlay, send,
     sheet_size_dialog::{background_row, invalid_size_text, preset_menu, side_field, side_input},
 };
-use sss_zine_core::{Event as ModelEvent, SheetSize};
+use sss_zine_core::{BackgroundColor, Event as ModelEvent, SheetSize};
 
 #[derive(PartialEq)]
 pub(crate) struct SheetSettingsDialog {
@@ -29,7 +33,8 @@ impl Component for SheetSettingsDialog {
             .sheet()
             .expect("contract: the settings dialog is shown on the sheet screen");
         let size = sheet.size();
-        let current = color_of(sheet.background());
+        let current_color = sheet.background();
+        let current = color_of(current_color);
         drop(model);
         let (has_failed, is_asking) = {
             let store_ref = store.read();
@@ -40,6 +45,7 @@ impl Component for SheetSettingsDialog {
             )
         };
         let mut background = use_state(move || current);
+        let mut code = use_state(move || current_color.to_hex());
         let mut width = use_state(move || size.width().to_string());
         let mut height = use_state(move || size.height().to_string());
         use_side_effect_with_deps(&size, move |size| {
@@ -56,11 +62,12 @@ impl Component for SheetSettingsDialog {
                 ModelEvent::SheetSizeChanged(size),
             );
         };
-        let apply_size = move || {
-            if let Ok(size) = SheetSize::parse(&width.read(), &height.read()) {
-                send_size(size);
-            }
-        };
+        let apply_size = move || apply_sheet_size(store, dispatcher, dialogs, width, height);
+
+        let parsed_code = BackgroundColor::parse(&code.read());
+        let apply_code = move || apply_color_code(store, dispatcher, dialogs, code, background);
+        let code_focus = use_a11y();
+        use_apply_on_blur([code_focus], apply_code);
 
         let width_focus = use_a11y();
         let height_focus = use_a11y();
@@ -68,10 +75,19 @@ impl Component for SheetSettingsDialog {
 
         let mut dialog = dialog_frame()
             .child(label().font_size(20.).text("台紙の設定"))
-            .child(background_row(*background.read(), move |color| {
-                background.set(color);
-                choose_background(store, dispatcher, dialogs, color);
-            }))
+            .child(background_row(
+                *background.read(),
+                move |color| {
+                    background.set(color);
+                    code.set(background_of(color).to_hex());
+                    choose_background(store, dispatcher, dialogs, color);
+                },
+                color_code_field(code, code_focus, apply_code),
+            ));
+        if parsed_code.is_err() {
+            dialog = dialog.child(message(invalid_color_code_text()));
+        }
+        dialog = dialog
             .child(background_image_row(store, dispatcher, dialogs))
             .child(preset_menu(parsed.ok(), width, height, send_size))
             .child(side_field(
@@ -100,6 +116,7 @@ impl Component for SheetSettingsDialog {
                         if store.peek().model().is_asking_background_image() {
                             return;
                         }
+                        apply_code();
                         apply_size();
                         shown.set(false);
                     })
@@ -109,14 +126,49 @@ impl Component for SheetSettingsDialog {
     }
 }
 
-fn use_apply_on_blur(focuses: [AccessibilityId; 2], apply: impl Fn() + 'static) {
-    let is_focused = focuses.map(|focus| use_focus(focus)().is_focused());
-    let mut was_focused = use_state(|| [false; 2]);
-    use_side_effect_with_deps(&is_focused, move |&is_focused| {
-        let was = *was_focused.peek();
-        if was.iter().zip(is_focused).any(|(was, is)| *was && !is) {
-            apply();
+fn apply_color_code(
+    store: State<Store>,
+    dispatcher: State<Dispatcher>,
+    dialogs: State<FileDialogs>,
+    mut code: State<String>,
+    mut background: State<Color>,
+) {
+    if let Ok(chosen) = parse_code(code) {
+        code.set(chosen.to_hex());
+        let color = color_of(chosen);
+        background.set(color);
+        let is_changed = store
+            .peek()
+            .model()
+            .sheet()
+            .is_some_and(|sheet| sheet.background() != chosen);
+        if is_changed {
+            choose_background(store, dispatcher, dialogs, color);
         }
-        was_focused.set(is_focused);
-    });
+    }
+}
+
+fn apply_sheet_size(
+    store: State<Store>,
+    dispatcher: State<Dispatcher>,
+    dialogs: State<FileDialogs>,
+    width: State<String>,
+    height: State<String>,
+) {
+    let Ok(size) = SheetSize::parse(&width.read(), &height.read()) else {
+        return;
+    };
+    let is_changed = store
+        .peek()
+        .model()
+        .sheet()
+        .is_some_and(|sheet| sheet.size() != size);
+    if is_changed {
+        send(
+            store,
+            dispatcher,
+            dialogs,
+            ModelEvent::SheetSizeChanged(size),
+        );
+    }
 }
