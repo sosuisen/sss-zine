@@ -2,7 +2,7 @@ use freya::prelude::*;
 use sss_zine_core::{BackgroundColor, Event as ModelEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::{FileDialogs, dialog_frame, send};
+use crate::{FileDialogs, dialog_frame, overlay, send};
 
 const PICKER: &str = "背景色の選択";
 const PICKER_BORDER_COLOR: (u8, u8, u8) = (128, 128, 128);
@@ -42,7 +42,7 @@ pub(crate) fn choose_background(
     );
 }
 
-pub(crate) fn sheet_row(mut is_changing: State<bool>) -> Rect {
+pub(crate) fn sheet_row(mut is_changing: State<bool>, mut is_resizing: State<bool>) -> Rect {
     rect()
         .horizontal()
         .width(Size::fill())
@@ -55,6 +55,11 @@ pub(crate) fn sheet_row(mut is_changing: State<bool>) -> Rect {
             Button::new()
                 .on_press(move |_| is_changing.set(true))
                 .child("背景色変更"),
+        )
+        .child(
+            Button::new()
+                .on_press(move |_| is_resizing.set(true))
+                .child("サイズ変更"),
         )
 }
 
@@ -82,40 +87,28 @@ impl Component for BackgroundDialog {
         );
         let value = use_state(move || current);
 
-        rect()
-            .position(Position::new_global().top(0.).left(0.))
-            .width(Size::window_percent(100.))
-            .height(Size::window_percent(100.))
-            .layer(Layer::Overlay)
-            .center()
-            .background((0, 0, 0, 0.4))
-            .child(
-                dialog_frame()
-                    .child(label().font_size(20.).text("背景色"))
-                    .child(background_picker(value))
-                    .child(
-                        rect()
-                            .horizontal()
-                            .spacing(12.)
-                            .child(
-                                Button::new()
-                                    .on_press(move |_| {
-                                        is_changing.set(false);
-                                        choose_background(
-                                            store,
-                                            dispatcher,
-                                            dialogs,
-                                            *value.read(),
-                                        );
-                                    })
-                                    .child("OK"),
-                            )
-                            .child(
-                                Button::new()
-                                    .on_press(move |_| is_changing.set(false))
-                                    .child("キャンセル"),
-                            ),
-                    ),
-            )
+        overlay(
+            dialog_frame()
+                .child(label().font_size(20.).text("背景色"))
+                .child(background_picker(value))
+                .child(
+                    rect()
+                        .horizontal()
+                        .spacing(12.)
+                        .child(
+                            Button::new()
+                                .on_press(move |_| {
+                                    is_changing.set(false);
+                                    choose_background(store, dispatcher, dialogs, *value.read());
+                                })
+                                .child("OK"),
+                        )
+                        .child(
+                            Button::new()
+                                .on_press(move |_| is_changing.set(false))
+                                .child("キャンセル"),
+                        ),
+                ),
+        )
     }
 }

@@ -48,12 +48,12 @@ fn click_label(runner: &mut TestingRunner, text: &str) {
     runner.poll(Duration::from_millis(10), Duration::from_millis(300));
 }
 
-struct Field {
-    center: (f64, f64),
-    text: String,
+pub(super) struct Field {
+    pub(super) center: (f64, f64),
+    pub(super) text: String,
 }
 
-fn fields(runner: &TestingRunner) -> Vec<Field> {
+pub(super) fn fields(runner: &TestingRunner) -> Vec<Field> {
     runner.find_many(|node, element| {
         let accessibility = element.accessibility();
         (accessibility.builder.role() == AccessibilityRole::TextInput).then(|| {
@@ -70,7 +70,7 @@ fn fields(runner: &TestingRunner) -> Vec<Field> {
     })
 }
 
-fn field_texts(runner: &TestingRunner) -> (String, String) {
+pub(super) fn field_texts(runner: &TestingRunner) -> (String, String) {
     let mut fields = fields(runner).into_iter();
     let width = fields.next().expect("missing the width field");
     let height = fields.next().expect("missing the height field");
@@ -81,7 +81,7 @@ fn field_texts(runner: &TestingRunner) -> (String, String) {
     (width.text, height.text)
 }
 
-fn type_into_width(runner: &mut TestingRunner, text: &str) {
+pub(super) fn type_into_width(runner: &mut TestingRunner, text: &str) {
     let width = fields(runner)
         .into_iter()
         .next()
@@ -448,4 +448,62 @@ fn escape_does_not_go_back_to_the_start_up_dialog() {
 
     assert!(has_label(&runner, DIALOG_TITLE));
     assert!(!has_label(&runner, NEW_SHEET));
+}
+
+pub(super) fn focus_width(runner: &mut TestingRunner) {
+    let width = fields(runner)
+        .into_iter()
+        .next()
+        .expect("missing the width field");
+    runner.click_cursor(width.center);
+    runner.sync_and_update();
+}
+
+pub(super) fn mouse_at(runner: &TestingRunner, name: MouseEventName, text: &str) -> PlatformEvent {
+    let cursor = label_center(runner, text).unwrap_or_else(|| panic!("missing label: {text}"));
+    PlatformEvent::Mouse {
+        name,
+        cursor: cursor.into(),
+        button: Some(MouseButton::Left),
+    }
+}
+
+pub(super) fn press_down(runner: &mut TestingRunner, text: &str) {
+    let down = mouse_at(runner, MouseEventName::MouseDown, text);
+    runner.send_event(down);
+    runner.sync_and_update();
+}
+
+pub(super) fn backspaces(count: usize) -> Vec<PlatformEvent> {
+    (0..count)
+        .map(|_| PlatformEvent::Keyboard {
+            name: KeyboardEventName::KeyDown,
+            key: Key::Named(NamedKey::Backspace),
+            code: Code::Unidentified,
+            modifiers: Modifiers::default(),
+        })
+        .collect()
+}
+
+pub(super) fn send_in_one_batch(runner: &mut TestingRunner, events: Vec<PlatformEvent>) {
+    for event in events {
+        runner.send_event(event);
+    }
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+}
+
+// 幅の欄を空にする打鍵と「作成」の押下が、描き直す前にまとめて届いても、止まらない。押下は捨てられ、台紙は作られない。
+#[test]
+fn create_press_in_the_same_batch_as_emptying_a_field_is_dropped() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+    focus_width(&mut runner);
+    press_down(&mut runner, CREATE);
+    let mut events = backspaces(4);
+    events.push(mouse_at(&runner, MouseEventName::MouseUp, CREATE));
+
+    send_in_one_batch(&mut runner, events);
+
+    assert!(has_label(&runner, DIALOG_TITLE));
+    assert_eq!(field_texts(&runner).0, "");
 }
