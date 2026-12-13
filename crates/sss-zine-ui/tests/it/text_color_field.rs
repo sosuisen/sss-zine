@@ -360,3 +360,57 @@ fn text_color_field_lists_no_child_twice() {
     assert_no_child_twice(&updates_after(&mut runner, save), "save failure");
     assert!(swatch_area(&runner).is_some());
 }
+
+// 色のコードの欄にフォーカスがあるまま、別のテキストオブジェクトを選ぶ押下と、欄のキーが、描き直す前にまとめて届いても、キーは、新しく選んだテキストオブジェクトの色を変えない。前のテキストオブジェクトの色も変えない。
+#[test]
+fn code_key_in_the_same_batch_as_selecting_another_text_object_changes_no_color() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::default();
+    let file = file_with_colors(dir.path(), ["#ff0000", "#0000ff"]);
+    dialog.open(Some(file.clone()));
+    dialog.answer(file.clone());
+    let mut runner = show(&dir, &dialog);
+    press_button(&mut runner, OPEN);
+    click_item(&mut runner, 0);
+    type_code(&mut runner, "00ff0");
+    let other = super::text::items(&runner)[1].area.center();
+
+    send_up_with_a_key(&mut runner, click_events(other));
+    press_save(&mut runner);
+
+    assert_eq!(
+        saved_colors(&file),
+        [RgbColor::new(255, 0, 0), RgbColor::new(0, 0, 255)]
+    );
+}
+
+// 色のコードの欄でEnterを押すと、フォーカスは、選択されているテキストオブジェクトに戻る。その後に打った文字は、テキストオブジェクトの文字に足される。
+#[test]
+fn enter_in_the_code_field_returns_the_focus_to_the_text_object() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    type_code(&mut runner, "00ff00");
+
+    runner.press_key(Key::Named(NamedKey::Enter));
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    runner.write_text("x");
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+
+    assert_eq!(shown_characters(&runner), [format!("{NEW_TEXT}x")]);
+    assert_eq!(code_field(&runner).text, "#00ff00");
+}
+
+// 色を選ぶ部品を開いて、外を押して閉じると、その後に打った文字は、選択されているテキストオブジェクトの文字に足される。
+#[test]
+fn typing_after_the_picker_closes_goes_to_the_text_object() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    let swatch = swatch(&runner);
+
+    click(&mut runner, swatch.center());
+    click(&mut runner, (OUTSIDE.0 as f32, OUTSIDE.1 as f32));
+    runner.write_text("x");
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+
+    assert_eq!(shown_characters(&runner), [format!("{NEW_TEXT}x")]);
+}
