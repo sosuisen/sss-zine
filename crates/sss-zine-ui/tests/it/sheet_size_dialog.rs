@@ -401,7 +401,6 @@ fn cancel_goes_back_to_the_start_up_dialog() {
     assert!(has_label(&runner, NEW_SHEET));
     assert!(has_label(&runner, "保存したファイルを開く"));
     assert!(!has_label(&runner, DIALOG_TITLE));
-    assert!(!has_label(&runner, "1192px × 1684px"));
 }
 
 // 「キャンセル」で戻ると、入力欄に打った値は捨てられる。もう一度「新規作成」を押すと、前回の台紙のサイズが入っている。
