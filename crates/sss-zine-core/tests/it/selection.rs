@@ -1,4 +1,6 @@
-use sss_zine_core::{Event, Model, Object, ObjectId, Selection};
+use std::path::PathBuf;
+
+use sss_zine_core::{Event, Model, Object, ObjectId, Selection, TextSelectedEvent};
 
 use super::images::{drop_at, images_of, model_with_sheet, png};
 
@@ -47,14 +49,30 @@ fn clicking_an_image_keeps_the_stacking_order() {
     assert_eq!(after, ids);
 }
 
-// 台紙の上にないオブジェクトをクリックするイベントが届くと、panicする。画像が2枚ある別の台紙の、2枚目のIDを、画像が1枚の台紙に渡して確かめる。
+// 台紙の上にないオブジェクトをクリックするイベントは、何もしない。画面の描き直しが遅れると、削除したオブジェクトの項目が、クリックされることがある。選択も、変換中の文字も、保存の失敗も変わらず、エフェクトも返らない。
 #[test]
-#[should_panic]
-fn object_clicked_event_panics_for_an_object_that_is_not_on_the_sheet() {
-    let (_, other_ids) = model_with_images(2);
-    let (mut model, _) = model_with_images(1);
+fn clicking_an_object_that_is_not_on_the_sheet_does_nothing() {
+    let mut model = model_with_sheet();
+    model.handle(Event::AddTextPressed);
+    let deleted = model.sheet().unwrap().objects()[0].id();
+    model.handle(Event::AddTextPressed);
+    let text = model.sheet().unwrap().objects()[1].id();
+    model
+        .selected_text_mut()
+        .unwrap()
+        .handle(TextSelectedEvent::CompositionChanged("にほ".to_owned()));
+    model.handle(Event::ObjectDeleted(deleted));
+    model.handle(Event::SaveFileWritten {
+        path: PathBuf::from("sample.zine"),
+        succeeded: false,
+    });
 
-    model.handle(Event::ObjectClicked(other_ids[1]));
+    let effects = model.handle(Event::ObjectClicked(deleted));
+
+    assert_eq!(effects, []);
+    assert_eq!(model.selection(), Selection::TextSelected(text));
+    assert_eq!(model.composition(), "にほ");
+    assert!(model.has_save_failed());
 }
 
 // 台紙が作られる前にオブジェクトをクリックするイベントが届くと、panicする。
