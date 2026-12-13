@@ -17,3 +17,10 @@ fn text_that_is_not_a_whole_number_from_1_to_1000_is_rejected() {
         assert!(FontSize::parse(text).is_err(), "{text:?}");
     }
 }
+
+// 全角の数字は、半角の数字として読まれる。日本語のIMEがオンのまま打った数を、そのまま使えるようにするためである。
+#[test]
+fn full_width_digits_are_read_as_a_font_size() {
+    assert_eq!(FontSize::parse("４８").unwrap().get(), 48);
+    assert_eq!(FontSize::parse("1０").unwrap().get(), 10);
+}
