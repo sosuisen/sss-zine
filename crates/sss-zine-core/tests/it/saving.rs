@@ -6,7 +6,7 @@ use std::{
 use image::{ColorType, ImageFormat, Rgb, RgbImage, RgbaImage};
 use serde_json::{Value, json};
 use sss_zine_core::{
-    Effect, Event, FileEffect, MAX_SAVE_FILE_SIZE, Model, Object, ObjectId, ResizeHandle,
+    Effect, Event, FileEffect, FontSize, MAX_SAVE_FILE_SIZE, Model, Object, ObjectId, ResizeHandle,
     ScreenEffect, SelectedEvent, Sheet, TextSelectedEvent, read_zine,
 };
 use zip::{CompressionMethod, ZipArchive};
@@ -482,6 +482,12 @@ pub(super) fn operations_of_the_artist() -> Vec<(&'static str, Operation)> {
                 },
             );
         }),
+        ("font size", |model| {
+            to_text(
+                model,
+                TextSelectedEvent::FontSizeChanged(FontSize::parse("48").unwrap()),
+            );
+        }),
         ("type", |model| {
             to_text(model, TextSelectedEvent::CharactersTyped("a".to_owned()));
         }),
@@ -500,7 +506,7 @@ pub(super) fn operations_of_the_artist() -> Vec<(&'static str, Operation)> {
     ]
 }
 
-// 保存の失敗は、描き手の次の操作で消える。操作とは、「開く」を押す、「保存」を押す、「書き出す」を押す、テキストを追加する、画像のファイルを1つドロップして画像が追加される、パネルで別のオブジェクトをクリックする、重ね順を変える、オブジェクトをドラッグで動かす、テキストオブジェクトをハンドルでリサイズする、文字を打つ、文字のあるテキストでBackspaceを押す、Enterを押す、変換中の文字が変わる、である。
+// 保存の失敗は、描き手の次の操作で消える。操作とは、「開く」を押す、「保存」を押す、「書き出す」を押す、テキストを追加する、画像のファイルを1つドロップして画像が追加される、パネルで別のオブジェクトをクリックする、重ね順を変える、オブジェクトをドラッグで動かす、テキストオブジェクトをハンドルでリサイズする、フォントサイズを変える、文字を打つ、文字のあるテキストでBackspaceを押す、Enterを押す、変換中の文字が変わる、である。
 #[test]
 fn failed_save_is_forgotten_at_the_next_operation_of_the_artist() {
     for (name, operate) in operations_of_the_artist() {
