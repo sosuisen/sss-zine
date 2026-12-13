@@ -1,10 +1,13 @@
-use sss_zine_core::{MAX_SAVE_FILE_SIZE, Model, Selection, TextSelectedEvent, read_zine};
+use sss_zine_core::{
+    Effect, Event, FileEffect, MAX_SAVE_FILE_SIZE, Model, Selection, SheetSize, TextSelectedEvent,
+    read_zine,
+};
 
 use super::images::{drop_at, images_of, model_with_sheet, png};
 use super::saving::{manifest, saved};
 use super::text::{add_text, texts_of};
 
-pub(super) fn change_font_family(model: &mut Model, family: Option<&str>) {
+pub(super) fn change_font_family(model: &mut Model, family: Option<&str>) -> Vec<Effect> {
     model
         .selected_text_mut()
         .expect("a text object is selected")
@@ -112,4 +115,26 @@ fn new_text_object_starts_with_the_font_chosen_last() {
             Some("Sample Sans".to_owned())
         ]
     );
+}
+
+fn written_settings(effects: &[Effect]) -> String {
+    let [Effect::File(FileEffect::WriteSettings(content))] = effects else {
+        panic!("{effects:?}");
+    };
+    content.clone()
+}
+
+// フォントを選ぶと、モデルは、設定のファイルに書く中身を、エフェクトで返す。その中身から始めたモデルでは、新しいテキストオブジェクトがそのフォントで始まり、前回の台紙のサイズも変わらない。
+#[test]
+fn chosen_font_is_returned_as_settings_and_used_on_the_next_launch() {
+    let mut first = model_with_sheet();
+    add_text(&mut first);
+
+    let effects = change_font_family(&mut first, Some("Sample Serif"));
+
+    let mut second = Model::new(Some(&written_settings(&effects)));
+    assert_eq!(second.last_sheet_size(), SheetSize::new(1000, 800).unwrap());
+    second.handle(Event::SheetSizeChosen(second.last_sheet_size()));
+    add_text(&mut second);
+    assert_eq!(font_families(&second), [Some("Sample Serif".to_owned())]);
 }
