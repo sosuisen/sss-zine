@@ -56,7 +56,7 @@ fn has_label(runner: &TestingRunner, text: &str) -> bool {
     label_area(runner, |label| label == text).is_some()
 }
 
-fn is_disabled(runner: &TestingRunner, text: &str) -> bool {
+pub(super) fn is_disabled(runner: &TestingRunner, text: &str) -> bool {
     let (x, y) = label_area(runner, |label| label == text)
         .unwrap_or_else(|| panic!("missing label: {text}"))
         .center();

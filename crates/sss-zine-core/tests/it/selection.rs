@@ -1,5 +1,3 @@
-use std::path::PathBuf;
-
 use sss_zine_core::{Event, Model, Object, ObjectId, Selection};
 
 use super::images::{drop_at, images_of, model_with_sheet, png};
@@ -58,10 +56,7 @@ fn clicking_an_object_that_is_not_on_the_sheet_does_nothing() {
     model.handle(Event::AddTextPressed);
     let text = model.sheet().unwrap().objects()[1].id();
     model.handle(Event::ObjectDeleted(deleted));
-    model.handle(Event::SaveFileWritten {
-        path: PathBuf::from("sample.zine"),
-        succeeded: false,
-    });
+    super::saving::written(&mut model, false);
 
     let effects = model.handle(Event::ObjectClicked(deleted));
 

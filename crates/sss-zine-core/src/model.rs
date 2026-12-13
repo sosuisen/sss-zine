@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::{
     BackgroundColor, BackgroundImage, BackgroundImageChoice, BackgroundPlacement, Effect, Event,
@@ -41,6 +41,9 @@ pub struct Model {
     view_size: Option<(f32, f32)>,
     next_object_id: u64,
     has_save_failed: bool,
+    file_path: Option<PathBuf>,
+    saved_sheet: Option<Sheet>,
+    pending_save: Option<(PathBuf, Sheet)>,
     has_export_failed: bool,
     open_failure: Option<OpenFailure>,
     is_asking_background_image: bool,
@@ -75,6 +78,9 @@ impl Model {
             view_size: None,
             next_object_id: 0,
             has_save_failed: false,
+            file_path: None,
+            saved_sheet: None,
+            pending_save: None,
             has_export_failed: false,
             open_failure: None,
             is_asking_background_image: false,
@@ -190,6 +196,21 @@ impl Model {
         self.has_save_failed
     }
 
+    /// Returns the save file that is open now.
+    ///
+    /// It is the file that was opened or saved last, and [`None`] before the sheet is first
+    /// saved.
+    pub fn file_path(&self) -> Option<&Path> {
+        self.file_path.as_deref()
+    }
+
+    /// Returns whether the sheet has changes that are not in the open save file.
+    ///
+    /// A new sheet has them, because it has no file yet. It is false before the sheet is made.
+    pub fn has_unsaved_changes(&self) -> bool {
+        self.sheet.is_some() && self.saved_sheet != self.sheet
+    }
+
     /// Returns whether the last export of the sheet failed.
     ///
     /// It is true from a sheet that could not be drawn, or a failed write of the PNG file,
@@ -258,11 +279,11 @@ impl Model {
             Event::SavePressed => return self.ask_save_path(),
             Event::SavePathChosen(path) => return self.save_to(path),
             Event::SaveCancelled => self.cancel_save(),
-            Event::SaveFileWritten { succeeded, .. } => self.save_file_written(succeeded),
+            Event::SaveFileWritten { path, succeeded } => self.save_file_written(path, succeeded),
             Event::OpenPressed => return self.ask_open_path(),
             Event::OpenPathChosen(path) => return read_save_file(path),
             Event::OpenCancelled => {}
-            Event::SaveFileRead { bytes, .. } => self.open_sheet(bytes),
+            Event::SaveFileRead { path, bytes } => self.open_sheet(path, bytes),
             Event::ExportPressed => return self.ask_export_path(),
             Event::ExportPathChosen(path) => return self.draw_to(path),
             Event::ExportCancelled => self.cancel_export(),
@@ -376,7 +397,7 @@ impl Model {
         vec![Effect::Screen(ScreenEffect::AskOpenPath)]
     }
 
-    fn open_sheet(&mut self, bytes: Option<Vec<u8>>) {
+    fn open_sheet(&mut self, path: PathBuf, bytes: Option<Vec<u8>>) {
         let first_id = self.next_object_id;
         let read = bytes
             .ok_or(ReadZineError::Invalid)
@@ -384,6 +405,9 @@ impl Model {
         match read {
             Ok(sheet) => {
                 self.next_object_id += sheet.objects.len() as u64;
+                self.file_path = Some(path);
+                self.saved_sheet = Some(sheet.clone());
+                self.pending_save = None;
                 self.sheet = Some(sheet);
                 self.pending_background_image = None;
                 self.select(Selection::NoSelection);
@@ -405,12 +429,20 @@ impl Model {
         );
     }
 
-    fn save_file_written(&mut self, succeeded: bool) {
+    fn save_file_written(&mut self, path: PathBuf, succeeded: bool) {
         assert!(
             self.sheet.is_some(),
             "contract: SaveFileWritten must not arrive before the sheet is made"
         );
-        self.has_save_failed = !succeeded;
+        let Some((_, sheet)) = self.pending_save.take_if(|(pending, _)| *pending == path) else {
+            return;
+        };
+        if succeeded {
+            self.file_path = Some(path);
+            self.saved_sheet = Some(sheet);
+        } else {
+            self.has_save_failed = true;
+        }
     }
 
     fn ask_save_path(&mut self) -> Vec<Effect> {
@@ -418,7 +450,14 @@ impl Model {
             self.sheet.is_some(),
             "contract: SavePressed must not arrive before the sheet is made"
         );
+        assert!(
+            self.has_unsaved_changes(),
+            "contract: SavePressed must not arrive without unsaved changes"
+        );
         self.artist_acted();
+        if let Some(path) = self.file_path.clone() {
+            return self.write_save_file(path);
+        }
         vec![Effect::Screen(ScreenEffect::AskSavePath {
             default_name: DEFAULT_SAVE_NAME.to_owned(),
         })]
@@ -532,14 +571,21 @@ impl Model {
     }
 
     fn save_to(&mut self, path: PathBuf) -> Vec<Effect> {
+        assert!(
+            self.sheet.is_some(),
+            "contract: SavePathChosen must not arrive before the sheet is made"
+        );
+        self.write_save_file(with_extension(path, ZINE_EXTENSION))
+    }
+
+    fn write_save_file(&mut self, path: PathBuf) -> Vec<Effect> {
         let sheet = self
             .sheet
-            .as_ref()
-            .expect("contract: SavePathChosen must not arrive before the sheet is made");
-        vec![Effect::File(FileEffect::WriteSaveFile {
-            path: with_extension(path, ZINE_EXTENSION),
-            bytes: zine_file::write_zine(sheet),
-        })]
+            .clone()
+            .expect("contract: a save file is written only after the sheet is made");
+        let bytes = zine_file::write_zine(&sheet);
+        self.pending_save = Some((path.clone(), sheet));
+        vec![Effect::File(FileEffect::WriteSaveFile { path, bytes })]
     }
 
     fn add_image(&mut self, path: PathBuf, at: Option<(f32, f32)>, bytes: Option<Vec<u8>>) {

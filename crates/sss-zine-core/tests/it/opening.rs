@@ -184,19 +184,21 @@ fn opened_sheet_is_scaled_to_the_view_that_was_there() {
     assert_eq!(model.scale(), Some(0.5));
 }
 
-// 開いたファイルの名前は、覚えない。開いた後で「保存」を押すと、既定のファイル名は「無題.zine」である。
+// 開いたファイルの場所は、覚えている。開いた後で台紙を変えて「保存」を押すと、ダイアログを出さずに、開いたファイルに書くエフェクトが返る。
 #[test]
-fn name_of_the_opened_file_is_not_remembered() {
+fn opened_file_is_written_over_at_the_next_save() {
     let mut model = Model::new(None);
     read(&mut model, Some(source_file()));
+    model.handle(Event::AddTextPressed);
 
     let effects = model.handle(Event::SavePressed);
 
-    assert_eq!(
-        effects,
-        [Effect::Screen(ScreenEffect::AskSavePath {
-            default_name: "無題.zine".to_owned()
-        })]
+    assert!(
+        matches!(
+            effects.as_slice(),
+            [Effect::File(FileEffect::WriteSaveFile { path, .. })] if path.as_path() == std::path::Path::new("sample.zine")
+        ),
+        "{effects:?}"
     );
 }
 

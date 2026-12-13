@@ -13,6 +13,7 @@ mod images;
 mod model;
 mod moving;
 mod opening;
+mod overwriting;
 mod reading;
 mod reordering;
 mod resizing;
