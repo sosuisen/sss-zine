@@ -12,7 +12,7 @@ use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use super::exporting::{dark_pixels, export, show_exporting};
-use super::saving::{FakeDialog, show};
+use super::saving::{FakeDialog, press_save, says_that_the_save_failed, show};
 use super::selection::{click_item, frame_areas};
 use super::sheet_view::{Area, area_of, drop_files, label_area, plain_png, sheet_area, show_sheet};
 use super::text::{add_sample_text, click, items, press_add_text};
@@ -246,6 +246,23 @@ fn field_follows_the_text_object_selected_in_the_panel() {
     click_item(&mut runner, 0);
     assert_eq!(field_text(&runner), "48");
     assert_eq!(shown_font_sizes(&runner), [32., 48.]);
+}
+
+// 入力欄の文字列を変えないキーでは、「保存できませんでした」の表示は消えない。入力欄で←を押して確かめる。
+#[test]
+fn arrow_key_in_the_field_keeps_the_save_failure_message() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::answering(dir.path().join("missing").join("sample.zine"));
+    let mut runner = show(&dir, &dialog);
+    add_sample_text(&mut runner);
+    press_save(&mut runner);
+    focus_field(&mut runner);
+    assert!(says_that_the_save_failed(&runner));
+
+    press(&mut runner, NamedKey::ArrowLeft);
+
+    assert!(says_that_the_save_failed(&runner));
+    assert_eq!(field_text(&runner), "32");
 }
 
 fn file_with_a_text_object(dir: &Path, font_size: u32) -> PathBuf {
