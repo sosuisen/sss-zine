@@ -54,11 +54,11 @@ impl Component for SheetView {
         let has_pending_image = store.read().model().pending_background_image().is_some();
         let is_menu_open = use_state(|| false);
         let is_confirming_leave = store.read().model().confirming_leave().is_some();
-        let is_dialog_shown = *is_settings.read()
+        let is_modal = *is_settings.read()
             || has_pending_image
             || *self.new_sheet.creating.read()
-            || *is_menu_open.read()
             || is_confirming_leave;
+        let is_dialog_shown = is_modal || *is_menu_open.read();
         use_selected_text_focus(store, &text_focuses, text_tools, is_dialog_shown);
         let editing = use_text_editing(store, dispatcher);
 
@@ -118,12 +118,6 @@ impl Component for SheetView {
                 sheet_area(view, model, sheet, &handles, &text_focuses),
                 object_panel(model, &handles, panel, store, dispatcher, dialogs),
             ))
-            .maybe_child(format_dialog(
-                model,
-                (store, dispatcher),
-                text_tools,
-                is_dialog_shown,
-            ))
             .maybe_child(has_pending_image.then_some(BackgroundImageDialog {
                 store,
                 dispatcher,
@@ -140,6 +134,12 @@ impl Component for SheetView {
                 dispatcher,
                 dialogs,
             }))
+            .maybe_child(format_dialog(
+                model,
+                (store, dispatcher),
+                text_tools,
+                (is_dialog_shown, is_modal),
+            ))
     }
 }
 
@@ -160,13 +160,14 @@ fn format_dialog(
     model: &Model,
     (store, dispatcher): (State<Store>, State<Dispatcher>),
     text_tools: TextTools,
-    is_covered: bool,
+    (is_covered, is_modal): (bool, bool),
 ) -> Option<FormatDialog> {
     let shown = text_tools.format_shown;
     (*shown.read()).then(|| FormatDialog {
         selected: model
             .selected_object()
             .and_then(Object::as_text)
+            .filter(|_| !is_modal)
             .map(SelectedFormat::of),
         store,
         dispatcher,

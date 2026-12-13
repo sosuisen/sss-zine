@@ -9,6 +9,8 @@ const CLOSE: &str = "閉じる";
 const BOLD: &str = "太字";
 const ITALIC: &str = "斜体";
 const WIDTH: f32 = 280.;
+const LAYER: i16 = 1000;
+const KEY: u64 = 165;
 const SELECTED_COLOR: (u8, u8, u8) = (0, 120, 255);
 const IDLE_COLOR: (u8, u8, u8) = (235, 235, 235);
 const DISABLED_TEXT_COLOR: (u8, u8, u8) = (170, 170, 170);
@@ -71,6 +73,10 @@ pub(crate) struct FormatDialog {
 }
 
 impl Component for FormatDialog {
+    fn render_key(&self) -> DiffKey {
+        DiffKey::U64(KEY)
+    }
+
     fn render(&self) -> impl IntoElement {
         let (store, mut shown) = (self.store, self.shown);
         let (mut position, mut grab) = (self.position, self.grab);
@@ -95,7 +101,7 @@ impl Component for FormatDialog {
             .a11y_role(AccessibilityRole::Dialog)
             .a11y_alt(TITLE)
             .position(Position::new_global().top(top).left(left))
-            .layer(Layer::Overlay)
+            .layer(Layer::Relative(LAYER))
             .width(Size::px(WIDTH))
             .overflow(Overflow::Clip)
             .corner_radius(8.)
