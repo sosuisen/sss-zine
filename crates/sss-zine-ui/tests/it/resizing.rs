@@ -1,4 +1,8 @@
 use freya_testing::prelude::*;
+use sss_zine_core::ResizeHandle::{
+    self, Bottom, BottomLeft, BottomRight, Left, Right, Top, TopLeft, TopRight,
+};
+use sss_zine_ui::shown_handles;
 use tempfile::TempDir;
 
 use super::dragging::{drag, point, send_right_button};
@@ -325,6 +329,71 @@ fn width_changes_how_the_characters_wrap_and_height_does_not() {
     let short = text_areas(&runner)[0];
     assert_near(short.width, narrow.width);
     assert_near(short.height, narrow.height);
+}
+
+// 画面の上で枠の幅が24pxより小さいときは、上と下のハンドルは出ず、ほかの6つは出る。表示倍率100%の23pxと、50%の47pxで確かめる。
+#[test]
+fn top_and_bottom_handles_are_hidden_below_24_pixels_of_width_on_screen() {
+    for (width, scale) in [(23, 1.), (47, 0.5)] {
+        assert_eq!(
+            shown_handles(width, 100, scale),
+            [Right, Left, TopLeft, TopRight, BottomRight, BottomLeft],
+            "{width} {scale}"
+        );
+    }
+}
+
+// 画面の上で枠の高さが24pxより小さいときは、左と右のハンドルは出ず、ほかの6つは出る。表示倍率100%の23pxと、50%の47pxで確かめる。
+#[test]
+fn left_and_right_handles_are_hidden_below_24_pixels_of_height_on_screen() {
+    for (height, scale) in [(23, 1.), (47, 0.5)] {
+        assert_eq!(
+            shown_handles(100, height, scale),
+            [Top, Bottom, TopLeft, TopRight, BottomRight, BottomLeft],
+            "{height} {scale}"
+        );
+    }
+}
+
+// 画面の上で枠の幅と高さがちょうど24pxのときは、8つのハンドルがすべて出る。表示倍率100%の24pxと、50%の48pxで確かめる。
+#[test]
+fn all_handles_are_shown_at_24_pixels_on_screen() {
+    for (size, scale) in [(24, 1.), (48, 0.5)] {
+        assert_eq!(
+            shown_handles(size, size, scale),
+            ResizeHandle::ALL,
+            "{size} {scale}"
+        );
+    }
+}
+
+// 画面の上で枠の幅も高さも24pxより小さいときは、四隅のハンドルだけが出る。
+#[test]
+fn only_the_corner_handles_are_shown_when_both_sides_are_below_24_pixels() {
+    assert_eq!(
+        shown_handles(23, 23, 1.),
+        [TopLeft, TopRight, BottomRight, BottomLeft]
+    );
+}
+
+// 画面の上で幅20px、高さ6pxほどの小さなテキストオブジェクトも、枠の中央をつかんでドラッグすると動き、大きさは変わらない。縮めて表示された台紙で、右下のハンドルで小さくしてから確かめる。
+#[test]
+fn small_text_object_moves_when_its_center_is_dragged() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_text(&dir, (2400, 1600));
+    let before = frame_areas(&runner)[0];
+    drag_handle(
+        &mut runner,
+        "右下のハンドル",
+        (20. - before.width, 6. - before.height),
+    );
+    let small = frame_areas(&runner)[0];
+    assert!(small.width < 24. && small.height <= 8., "{small:?}");
+    let center = small.center();
+
+    drag(&mut runner, center, (center.0 + 30., center.1 + 20.));
+
+    assert_changed(frame_areas(&runner)[0], small, (30., 20., 0., 0.), "move");
 }
 
 // リサイズしたテキストオブジェクトの文字は、PNGでも、新しい幅で折り返される。ハンドルは、PNGに描かれない。左の辺を右へ200px動かすと、枠は、台紙の左から300pxから500pxまでになる。

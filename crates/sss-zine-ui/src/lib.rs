@@ -23,6 +23,7 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 
 use file_dialogs::Answer;
 pub use file_dialogs::FileDialogs;
+pub use objects::shown_handles;
 use sheet_png::draw_sheet_png;
 use sheet_size_dialog::SheetSizeDialog;
 use sheet_view::SheetView;

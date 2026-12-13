@@ -10,7 +10,7 @@ use crate::{
     object_panel::{PanelDrag, end_panel_drag, move_panel_drag, object_panel},
     objects::{
         ImageHandles, TextFocuses, image_view, object_layer, resize_handle, selected_text_view,
-        selection_frame, sheet_paper, text_view,
+        selection_frame, sheet_paper, shown_handles, text_view,
     },
     send,
     toolbar::toolbar,
@@ -348,7 +348,7 @@ fn resize_handles(view: SheetViewState, model: &Model, scale: f32, bottom: usize
     let Some(text) = model.selected_object().and_then(Object::as_text) else {
         return Vec::new();
     };
-    ResizeHandle::ALL
+    shown_handles(text.width(), text.height(), scale)
         .into_iter()
         .enumerate()
         .map(|(index, handle)| {
