@@ -64,20 +64,25 @@ pub(crate) fn toolbar(
         toolbar = toolbar.child(label().color(FAILED_COLOR).text(open_failure_text(failure)));
     }
     if let Some(text) = model.selected_object().and_then(Object::as_text) {
-        toolbar = toolbar
-            .child(FontSizeField {
-                font_size: text.font_size(),
-                focus: text_tools.font_size_focus,
-                store,
-                dispatcher,
-            })
-            .child(FontFamilyMenu {
-                font_family: text.font_family().map(str::to_owned),
-                families: text_tools.families,
-                focus: text_tools.font_family_focus,
-                store,
-                dispatcher,
-            });
+        toolbar = toolbar.child(
+            rect()
+                .horizontal()
+                .cross_align(Alignment::Center)
+                .spacing(8.)
+                .child(FontFamilyMenu {
+                    font_family: text.font_family().map(str::to_owned),
+                    families: text_tools.families,
+                    focus: text_tools.font_family_focus,
+                    store,
+                    dispatcher,
+                })
+                .child(FontSizeField {
+                    font_size: text.font_size(),
+                    focus: text_tools.font_size_focus,
+                    store,
+                    dispatcher,
+                }),
+        );
     }
     let mut sheet_status = rect()
         .horizontal()
