@@ -9,5 +9,6 @@ mod saving;
 mod selection;
 mod sheet_size_dialog;
 mod sheet_view;
+mod startup_dialog;
 mod text;
 mod typing;
