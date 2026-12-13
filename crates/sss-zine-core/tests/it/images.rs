@@ -428,10 +428,10 @@ fn image_taller_than_the_sheet_is_scaled_down_to_the_sheet_height() {
     assert_eq!((image.width(), image.height()), (200, 800));
 }
 
-// 幅も高さも台紙より大きい画像は、台紙に収まる最大の大きさに縮小される。2000px×1000pxの画像は、1000px×500pxになる。3000px×2400pxの画像は、1000px×800pxになる。
+// 幅も高さも台紙より大きい画像は、台紙に収まる最大の大きさに縮小される。2000px×1000pxの画像は、1000px×500pxになる。1500px×2000pxの画像は、600px×800pxになる。
 #[test]
 fn image_larger_than_the_sheet_on_both_sides_is_scaled_to_the_largest_size_that_fits() {
-    for (size, expected) in [((2000, 1000), (1000, 500)), ((3000, 2400), (1000, 800))] {
+    for (size, expected) in [((2000, 1000), (1000, 500)), ((1500, 2000), (600, 800))] {
         let mut model = model_with_sheet();
         let file = png("big.png", size.0, size.1);
 
