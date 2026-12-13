@@ -379,3 +379,35 @@ fn empty_save_file_is_read_as_empty_content() {
 
     assert_eq!(answer, save_file_read(&path, Some(Vec::new())));
 }
+
+// 背景画像のファイルを読むエフェクトを実行すると、中身が、同じパスと一緒に、背景画像の中身のイベントで返る。
+#[test]
+fn background_image_file_is_read_and_answered_with_its_content() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("sample.png");
+    fs::write(&path, [1, 2, 3]).unwrap();
+
+    let answer = Infra::new(dir.path()).run(FileEffect::ReadBackgroundImage { path: path.clone() });
+
+    assert_eq!(
+        answer,
+        Some(Event::BackgroundImageRead {
+            path,
+            bytes: Some(vec![1, 2, 3]),
+        })
+    );
+}
+
+// 読めない背景画像のファイルには、中身のないイベントが返る。
+#[test]
+fn background_image_file_that_cannot_be_read_is_answered_without_content() {
+    let dir = TempDir::new().unwrap();
+    let path: PathBuf = dir.path().join("missing.png");
+
+    let answer = Infra::new(dir.path()).run(FileEffect::ReadBackgroundImage { path: path.clone() });
+
+    assert_eq!(
+        answer,
+        Some(Event::BackgroundImageRead { path, bytes: None })
+    );
+}
