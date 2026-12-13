@@ -130,3 +130,18 @@ fn enter_in_a_field_resizes_the_sheet_while_the_dialog_stays_open() {
     assert!(has_label(&runner, CLOSE));
     assert!(has_label(&runner, "6000px × 400px"));
 }
+
+// 横の欄に打ってから縦の欄を押すと、横の欄からフォーカスが外れ、ダイアログを開いたまま、台紙がそのサイズになる。
+#[test]
+fn leaving_a_field_resizes_the_sheet_while_the_dialog_stays_open() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_settings(&dir);
+    type_into_the_dialog_width(&mut runner, "0");
+    assert!(has_label(&runner, "600px × 400px"));
+
+    runner.click_cursor(dialog_fields(&runner)[1].center);
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+
+    assert!(has_label(&runner, CLOSE));
+    assert!(has_label(&runner, "6000px × 400px"));
+}
