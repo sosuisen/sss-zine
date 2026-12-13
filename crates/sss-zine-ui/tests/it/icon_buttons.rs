@@ -312,9 +312,9 @@ fn disabled_deselect_icon_is_lighter_than_the_enabled_one() {
     assert!(disabled > enabled + 60, "{disabled} {enabled}");
 }
 
-// テキストオブジェクトを選択している間も、画像を選択している間も、何も選択していない間も、「テキストを追加」にマウスを乗せるたびに、名前が出て、離すと消える。
+// 何も選択していない間も、テキストオブジェクトを選択している間も、「テキストを追加」にマウスを乗せるたびに、名前が出る。何も選択していない間は、離すと名前が消える。
 #[test]
-fn hovering_the_add_text_button_shows_its_name_in_every_selection_state() {
+fn hovering_the_add_text_button_shows_its_name_with_or_without_a_selected_text() {
     let dir = TempDir::new().unwrap();
     let mut runner = show(&dir, &FakeDialog::default());
     let add = icon_area(&runner, "テキストを追加").expect("missing the add icon");
