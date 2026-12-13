@@ -536,6 +536,7 @@ impl SelectedImage<'_> {
     ///
     /// # Panics
     ///
+    /// Panics when the ratio of [`ImageSelectedEvent::Resized`] has a zero.
     /// Panics when the selected image is not on the sheet.
     /// The model does not let this happen.
     pub fn handle(&mut self, event: ImageSelectedEvent) {
@@ -546,6 +547,10 @@ impl SelectedImage<'_> {
                 y,
                 ratio,
             } => {
+                assert!(
+                    ratio.0 > 0 && ratio.1 > 0,
+                    "contract: the ratio of a resize has no zero"
+                );
                 let image = self.image_mut();
                 let frame = image.frame().resized_keeping_ratio(handle, (x, y), ratio);
                 image.set_frame(frame);
