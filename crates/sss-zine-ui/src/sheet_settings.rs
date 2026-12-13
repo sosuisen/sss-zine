@@ -97,7 +97,10 @@ impl Component for SheetSettingsDialog {
         overlay(
             dialog.child(
                 Button::new()
-                    .on_press(move |_| shown.set(false))
+                    .on_press(move |_| {
+                        apply_size();
+                        shown.set(false);
+                    })
                     .child("閉じる"),
             ),
         )
