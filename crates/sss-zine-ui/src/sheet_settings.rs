@@ -95,6 +95,7 @@ impl Component for SheetSettingsDialog {
         overlay(
             dialog.child(
                 Button::new()
+                    .outline()
                     .enabled(!is_asking)
                     .on_press(move |_| {
                         if store.peek().model().is_asking_background_image() {
