@@ -125,8 +125,12 @@ pub enum Event {
     ObjectDeleted(ObjectId),
     /// The artist pressed the save button.
     ///
-    /// The model asks where to save the sheet with
+    /// With an open save file, the model asks to write the sheet over it with
+    /// [`FileEffect::WriteSaveFile`](crate::FileEffect::WriteSaveFile). Without one, it asks
+    /// where to save the sheet with
     /// [`ScreenEffect::AskSavePath`](crate::ScreenEffect::AskSavePath).
+    /// This event must not arrive without unsaved changes; see
+    /// [`Model::has_unsaved_changes`](crate::Model::has_unsaved_changes).
     SavePressed,
     /// The artist chose where to save the sheet, in the dialog of the OS.
     ///
@@ -141,8 +145,9 @@ pub enum Event {
     /// The file that [`FileEffect::WriteSaveFile`](crate::FileEffect::WriteSaveFile) named
     /// was written, or could not be written.
     ///
-    /// The model keeps a failure until the next thing that the artist does.
-    /// See [`Model::has_save_failed`](crate::Model::has_save_failed).
+    /// The model handles only the result for the file that it asked to write last.
+    /// A written file becomes the open save file. A failure is kept until the next thing
+    /// that the artist does; see [`Model::has_save_failed`](crate::Model::has_save_failed).
     SaveFileWritten {
         /// The file.
         path: PathBuf,

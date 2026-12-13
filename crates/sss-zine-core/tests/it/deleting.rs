@@ -1,5 +1,3 @@
-use std::path::PathBuf;
-
 use sss_zine_core::{Event, Model, Object, ObjectId, Selection};
 
 use super::selection::model_with_images;
@@ -41,10 +39,7 @@ fn deleting_the_selected_object_clears_the_selection() {
 #[test]
 fn deleting_an_object_clears_the_save_failure() {
     let (mut model, ids) = model_with_images(2);
-    model.handle(Event::SaveFileWritten {
-        path: PathBuf::from("sample.zine"),
-        succeeded: false,
-    });
+    super::saving::written(&mut model, false);
     assert!(model.has_save_failed());
 
     model.handle(Event::ObjectDeleted(ids[0]));
@@ -68,10 +63,7 @@ fn deleting_an_unselected_object_keeps_the_selection() {
 fn deleting_an_object_that_is_not_on_the_sheet_does_nothing() {
     let (mut model, ids) = model_with_images(2);
     model.handle(Event::ObjectDeleted(ids[0]));
-    model.handle(Event::SaveFileWritten {
-        path: PathBuf::from("sample.zine"),
-        succeeded: false,
-    });
+    super::saving::written(&mut model, false);
     let sheet = model.sheet().unwrap().clone();
     let selection = model.selection();
 

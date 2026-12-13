@@ -12,6 +12,7 @@ mod font_size;
 mod mouse;
 mod object_panel;
 mod opening;
+mod overwriting;
 mod reordering;
 mod resizing;
 mod saving;
