@@ -61,6 +61,15 @@ pub(crate) fn text_frame(object: &TextObject, scale: f32, layer: i16) -> Paragra
             CoreAlign::Right => TextAlign::Right,
             CoreAlign::Justify => TextAlign::Justify,
         })
+        .letter_spacing(
+            object.font_size() as f32 * scale * object.letter_spacing().get() as f32 / 100.,
+        )
+        .line_height(
+            object
+                .line_height()
+                .get()
+                .map(|percent| percent as f32 / 100.),
+        )
         .map(object.font_family(), |el, family| {
             el.font_family(family.to_owned())
         })
