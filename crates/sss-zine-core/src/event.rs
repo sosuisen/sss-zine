@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use crate::{BackgroundColor, FontSize, ObjectId, ResizeHandle, SheetSize};
+use crate::{BackgroundColor, BackgroundImageChoice, FontSize, ObjectId, ResizeHandle, SheetSize};
 
 /// What the outside tells the model: what the artist did, and the answers to the effects.
 #[derive(Debug, Clone, PartialEq)]
@@ -13,6 +13,55 @@ pub enum Event {
     /// returns the effect that writes the settings. Choosing the color that the sheet has
     /// already is not an operation of the artist, so it keeps the failure messages.
     BackgroundColorChosen(BackgroundColor),
+    /// The artist pressed the button that selects the background image, in the settings of
+    /// the sheet.
+    ///
+    /// The model asks which image to use with
+    /// [`ScreenEffect::AskBackgroundImagePath`](crate::ScreenEffect::AskBackgroundImagePath).
+    /// The screen sends it only while the model is not asking for an image and no image waits
+    /// for the choice of its placement.
+    BackgroundImagePressed,
+    /// The artist chose the image for the background, in the dialog of the OS.
+    ///
+    /// The model asks for the content of the file with
+    /// [`FileEffect::ReadBackgroundImage`](crate::FileEffect::ReadBackgroundImage).
+    BackgroundImagePathChosen(PathBuf),
+    /// The artist closed the dialog of the OS without an image for the background.
+    ///
+    /// Nothing changes.
+    BackgroundImageCancelled,
+    /// The file that
+    /// [`FileEffect::ReadBackgroundImage`](crate::FileEffect::ReadBackgroundImage) named was
+    /// read, or could not be read.
+    ///
+    /// The model stops asking for an image in every case. See
+    /// [`Model::is_asking_background_image`](crate::Model::is_asking_background_image).
+    /// A PNG or JPEG file waits for the choice of its placement. See
+    /// [`Model::pending_background_image`](crate::Model::pending_background_image).
+    /// A file that is not PNG or JPEG, and a file that could not be read, change nothing else
+    /// but [`Model::has_background_image_failed`](crate::Model::has_background_image_failed).
+    BackgroundImageRead {
+        /// The file.
+        path: PathBuf,
+        /// The content of the file. [`None`] when the file could not be read.
+        bytes: Option<Vec<u8>>,
+    },
+    /// The artist chose how to place the image that waits for the choice.
+    ///
+    /// The image becomes the background image of the sheet. It takes the place of the
+    /// background image that the sheet had.
+    /// [`BackgroundImageChoice::SheetToImage`](crate::BackgroundImageChoice::SheetToImage)
+    /// also changes the size of the sheet, and the model remembers the size for the next new
+    /// sheet and returns the effect that writes the settings.
+    BackgroundImagePlaced(BackgroundImageChoice),
+    /// The artist cancelled the choice of the placement.
+    ///
+    /// The image that waited for the choice is dropped. The background image stays as it was.
+    BackgroundImageChoiceCancelled,
+    /// The artist pressed the button that takes the background image off.
+    ///
+    /// The sheet has no background image afterwards.
+    BackgroundImageRemoved,
     /// The artist changed the size of the sheet that is made.
     ///
     /// The objects keep their places from the top-left corner of the sheet and their sizes,

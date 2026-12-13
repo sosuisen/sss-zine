@@ -1,8 +1,10 @@
 use std::{
     cell::{Cell, RefCell},
     fs,
+    future::poll_fn,
     path::PathBuf,
     rc::Rc,
+    task::Poll,
 };
 
 use freya_testing::prelude::*;
@@ -25,6 +27,9 @@ pub(super) struct FakeDialog {
     export_asked: Rc<RefCell<Vec<String>>>,
     export_answer: Rc<RefCell<Option<PathBuf>>>,
     answers_taken: Rc<Cell<usize>>,
+    background_asked: Rc<Cell<usize>>,
+    background_answer: Rc<RefCell<Option<PathBuf>>>,
+    background_held: Rc<Cell<bool>>,
 }
 
 impl FakeDialog {
@@ -54,10 +59,29 @@ impl FakeDialog {
         *self.export_answer.borrow_mut() = path;
     }
 
+    pub(super) fn choosing_background(path: PathBuf) -> Self {
+        let dialog = Self::default();
+        dialog.background(Some(path));
+        dialog
+    }
+
+    pub(super) fn background(&self, path: Option<PathBuf>) {
+        *self.background_answer.borrow_mut() = path;
+    }
+
+    pub(super) fn hold_background(&self, is_held: bool) {
+        self.background_held.set(is_held);
+    }
+
+    pub(super) fn background_asked(&self) -> usize {
+        self.background_asked.get()
+    }
+
     pub(super) fn dialogs(&self) -> FileDialogs {
         let save = self.clone();
         let open = self.clone();
         let export = self.clone();
+        let background = self.clone();
         FileDialogs::new(
             move |default_name| {
                 save.asked.borrow_mut().push(default_name);
@@ -83,6 +107,25 @@ impl FakeDialog {
                 let answers_taken = export.answers_taken.clone();
                 async move {
                     answers_taken.set(answers_taken.get() + 1);
+                    answer
+                }
+            },
+            move || {
+                background
+                    .background_asked
+                    .set(background.background_asked.get() + 1);
+                let answer = background.background_answer.borrow().clone();
+                let held = background.background_held.clone();
+                async move {
+                    poll_fn(|context| {
+                        if held.get() {
+                            context.waker().wake_by_ref();
+                            Poll::Pending
+                        } else {
+                            Poll::Ready(())
+                        }
+                    })
+                    .await;
                     answer
                 }
             },

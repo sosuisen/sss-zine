@@ -1,8 +1,9 @@
 use std::path::PathBuf;
 
 use crate::{
-    BackgroundColor, Effect, Event, FileEffect, ImageObject, ImageSelectedEvent, Object, ObjectId,
-    ScreenEffect, SelectedEvent, Sheet, SheetSize, TextObject, TextSelectedEvent,
+    BackgroundColor, BackgroundImage, BackgroundImageChoice, BackgroundPlacement, Effect, Event,
+    FileEffect, ImageObject, ImageSelectedEvent, Object, ObjectId, ScreenEffect, SelectedEvent,
+    Sheet, SheetSize, TextObject, TextSelectedEvent,
     extension::{PNG_EXTENSION, with_extension},
     image_object::{DecodedImage, decode},
     settings,
@@ -42,6 +43,9 @@ pub struct Model {
     has_save_failed: bool,
     has_export_failed: bool,
     open_failure: Option<OpenFailure>,
+    is_asking_background_image: bool,
+    pending_background_image: Option<BackgroundImage>,
+    has_background_image_failed: bool,
 }
 
 const SHEET_MARGIN: f32 = 16.;
@@ -73,6 +77,9 @@ impl Model {
             has_save_failed: false,
             has_export_failed: false,
             open_failure: None,
+            is_asking_background_image: false,
+            pending_background_image: None,
+            has_background_image_failed: false,
         }
     }
 
@@ -199,6 +206,32 @@ impl Model {
         self.open_failure
     }
 
+    /// Returns whether the model waits for the artist to choose a background image, or for
+    /// its file to be read.
+    ///
+    /// It is true from [`Event::BackgroundImagePressed`] until the file is read or the
+    /// artist cancels the dialog.
+    pub fn is_asking_background_image(&self) -> bool {
+        self.is_asking_background_image
+    }
+
+    /// Returns the background image that waits for the choice of its placement.
+    ///
+    /// It is [`Some`] from a file that was read until the artist chooses or cancels, and
+    /// until a save file is opened.
+    /// The image is not on the sheet yet.
+    pub fn pending_background_image(&self) -> Option<&BackgroundImage> {
+        self.pending_background_image.as_ref()
+    }
+
+    /// Returns whether the last file for the background image could not be used.
+    ///
+    /// It is true from a file that could not be read, or is not PNG or JPEG, until the
+    /// next thing that the artist does.
+    pub fn has_background_image_failed(&self) -> bool {
+        self.has_background_image_failed
+    }
+
     /// Handles an event, and returns what the outside must do next.
     ///
     /// # Panics
@@ -209,6 +242,13 @@ impl Model {
             Event::SheetSizeChosen(size) => return self.create_sheet(size),
             Event::BackgroundColorChosen(color) => return self.choose_background(color),
             Event::SheetSizeChanged(size) => return self.change_sheet_size(size),
+            Event::BackgroundImagePressed => return self.ask_background_image(),
+            Event::BackgroundImagePathChosen(path) => return self.read_background_image(path),
+            Event::BackgroundImageCancelled => self.cancel_background_image(),
+            Event::BackgroundImageRead { path, bytes } => self.background_image_read(path, bytes),
+            Event::BackgroundImagePlaced(choice) => return self.place_background_image(choice),
+            Event::BackgroundImageChoiceCancelled => self.cancel_background_image_choice(),
+            Event::BackgroundImageRemoved => self.remove_background_image(),
             Event::FilesDropped { paths, at } => return self.drop_files(paths, at),
             Event::FileRead { path, at, bytes } => self.add_image(path, at, bytes),
             Event::AddTextPressed => self.add_text(),
@@ -237,6 +277,98 @@ impl Model {
         self.has_save_failed = false;
         self.has_export_failed = false;
         self.open_failure = None;
+        self.has_background_image_failed = false;
+    }
+
+    fn ask_background_image(&mut self) -> Vec<Effect> {
+        assert!(
+            self.sheet.is_some(),
+            "contract: BackgroundImagePressed must not arrive before the sheet is made"
+        );
+        assert!(
+            !self.is_asking_background_image && self.pending_background_image.is_none(),
+            "contract: BackgroundImagePressed must not arrive while an image is being chosen"
+        );
+        self.artist_acted();
+        self.is_asking_background_image = true;
+        vec![Effect::Screen(ScreenEffect::AskBackgroundImagePath)]
+    }
+
+    fn read_background_image(&self, path: PathBuf) -> Vec<Effect> {
+        assert!(
+            self.is_asking_background_image,
+            "contract: BackgroundImagePathChosen must arrive after BackgroundImagePressed"
+        );
+        vec![Effect::File(FileEffect::ReadBackgroundImage { path })]
+    }
+
+    fn cancel_background_image(&mut self) {
+        assert!(
+            self.is_asking_background_image,
+            "contract: BackgroundImageCancelled must arrive after BackgroundImagePressed"
+        );
+        self.is_asking_background_image = false;
+    }
+
+    fn background_image_read(&mut self, path: PathBuf, bytes: Option<Vec<u8>>) {
+        assert!(
+            self.is_asking_background_image,
+            "contract: BackgroundImageRead must arrive after BackgroundImagePressed"
+        );
+        self.is_asking_background_image = false;
+        self.pending_background_image = bytes
+            .as_deref()
+            .and_then(decode)
+            .map(|image| BackgroundImage::new(path, image));
+        self.has_background_image_failed = self.pending_background_image.is_none();
+    }
+
+    fn place_background_image(&mut self, choice: BackgroundImageChoice) -> Vec<Effect> {
+        let mut image = self
+            .pending_background_image
+            .take()
+            .expect("contract: BackgroundImagePlaced must arrive while an image waits");
+        let sheet = self
+            .sheet
+            .as_mut()
+            .expect("contract: BackgroundImagePlaced must not arrive before the sheet is made");
+        image.placement = match choice {
+            BackgroundImageChoice::Actual | BackgroundImageChoice::SheetToImage => {
+                BackgroundPlacement::Actual
+            }
+            BackgroundImageChoice::Fit => BackgroundPlacement::Fit,
+        };
+        let size = (choice == BackgroundImageChoice::SheetToImage).then(|| {
+            image.sheet_size().expect(
+                "contract: SheetToImage must not be chosen for an image larger than a sheet",
+            )
+        });
+        sheet.background_image = Some(image);
+        if let Some(size) = size {
+            sheet.size = size;
+            self.last_sheet_size = size;
+        }
+        self.artist_acted();
+        size.map(|_| self.settings_effect()).into_iter().collect()
+    }
+
+    fn cancel_background_image_choice(&mut self) {
+        assert!(
+            self.pending_background_image.take().is_some(),
+            "contract: BackgroundImageChoiceCancelled must arrive while an image waits"
+        );
+    }
+
+    fn remove_background_image(&mut self) {
+        let sheet = self
+            .sheet
+            .as_mut()
+            .expect("contract: BackgroundImageRemoved must not arrive before the sheet is made");
+        assert!(
+            sheet.background_image.take().is_some(),
+            "contract: BackgroundImageRemoved must arrive while the sheet has a background image"
+        );
+        self.artist_acted();
     }
 
     fn ask_open_path(&mut self) -> Vec<Effect> {
@@ -253,6 +385,7 @@ impl Model {
             Ok(sheet) => {
                 self.next_object_id += sheet.objects.len() as u64;
                 self.sheet = Some(sheet);
+                self.pending_background_image = None;
                 self.select(Selection::NoSelection);
                 self.artist_acted();
             }
@@ -347,7 +480,7 @@ impl Model {
             self.sheet.is_none(),
             "contract: SheetSizeChosen must not arrive when a sheet exists"
         );
-        self.sheet = Some(Sheet::new(size, Vec::new(), self.last_background));
+        self.sheet = Some(Sheet::new(size, Vec::new(), self.last_background, None));
         self.last_sheet_size = size;
         self.artist_acted();
         vec![self.settings_effect()]
