@@ -40,6 +40,7 @@ impl Component for FontSizeField {
             .horizontal()
             .cross_align(Alignment::Center)
             .spacing(8.)
+            .a11y_role(AccessibilityRole::Group)
             .a11y_alt(FONT_SIZE)
             .child(
                 Input::new(setter)
