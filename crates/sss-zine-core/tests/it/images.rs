@@ -515,3 +515,15 @@ fn scaled_down_image_dropped_outside_the_sheet_is_placed_at_the_center() {
     let image = &images_of(&model)[0];
     assert_eq!((image.x(), image.y()), (400, 0));
 }
+
+// 縮小した辺の小数は、切り捨てられる。3000px×1001pxの画像は、333.67pxではなく、1000px×333pxになる。
+#[test]
+fn fraction_of_the_scaled_side_is_rounded_down() {
+    let mut model = model_with_sheet();
+    let file = png("odd.png", 3000, 1001);
+
+    drop_at(&mut model, &file, 500., 400.);
+
+    let image = &images_of(&model)[0];
+    assert_eq!((image.width(), image.height()), (1000, 333));
+}
