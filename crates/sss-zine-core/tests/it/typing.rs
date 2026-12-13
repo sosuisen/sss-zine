@@ -1,6 +1,7 @@
 use sss_zine_core::{Event, Model, ObjectId, Selection, TextSelectedEvent};
 
 use super::images::{drop_at, model_with_sheet, png};
+use super::saving::written;
 use super::text::{add_text, texts_of};
 
 fn text_of(model: &Model, id: ObjectId) -> String {
@@ -12,16 +13,11 @@ fn text_of(model: &Model, id: ObjectId) -> String {
         .to_owned()
 }
 
-fn send(model: &mut Model, event: TextSelectedEvent) {
-    model.selected_text_mut().unwrap().handle(event);
-}
-
-fn typed(characters: &str) -> TextSelectedEvent {
-    TextSelectedEvent::CharactersTyped(characters.to_owned())
-}
-
-fn composing(characters: &str) -> TextSelectedEvent {
-    TextSelectedEvent::CompositionChanged(characters.to_owned())
+fn change_to(model: &mut Model, text: &str) {
+    model
+        .selected_text_mut()
+        .unwrap()
+        .handle(TextSelectedEvent::TextChanged(text.to_owned()));
 }
 
 // テキストだけに送れるイベントの窓口は、テキストを選択しているときだけ取り出せる。選択なしのときと、画像を選択しているときは、取り出せない。
@@ -38,158 +34,60 @@ fn selected_text_is_handed_out_only_while_a_text_is_selected() {
     assert!(model.selected_text_mut().is_none());
 }
 
-// 打たれた文字は、選択されているテキストの末尾に足される。
+// 文字が変わったことが届くと、選択されているテキストオブジェクトの文字は、届いた文字の全体に置き換わる。途中の文字の変更も、改行も、日本語も、そのまま入る。
 #[test]
-fn typed_characters_are_added_to_the_end_of_the_selected_text() {
+fn changed_text_replaces_the_text_of_the_selected_text() {
     let mut model = model_with_sheet();
     let text = add_text(&mut model);
 
-    send(&mut model, typed("a"));
-    send(&mut model, typed("あ"));
+    change_to(&mut model, "テaキスト\n2行目");
 
-    assert_eq!(text_of(&model, text), "テキストaあ");
+    assert_eq!(text_of(&model, text), "テaキスト\n2行目");
 }
 
-// 日本語入力で確定した文字は、何文字でも、まとめて末尾に足される。
+// 文字は、空にもできる。
 #[test]
-fn several_characters_typed_at_once_are_all_added() {
+fn text_can_be_changed_to_nothing() {
     let mut model = model_with_sheet();
     let text = add_text(&mut model);
 
-    send(&mut model, typed("日本語"));
-
-    assert_eq!(text_of(&model, text), "テキスト日本語");
-}
-
-// 文字が打たれても、選択されていないテキストは変わらない。選択も変わらない。
-#[test]
-fn typing_changes_only_the_selected_text() {
-    let mut model = model_with_sheet();
-    let first = add_text(&mut model);
-    let second = add_text(&mut model);
-
-    send(&mut model, typed("い"));
-
-    assert_eq!(text_of(&model, first), "テキスト");
-    assert_eq!(text_of(&model, second), "テキストい");
-    assert_eq!(model.selection(), Selection::TextSelected(second));
-
-    model.handle(Event::ObjectClicked(first));
-    send(&mut model, typed("あ"));
-
-    assert_eq!(text_of(&model, first), "テキストあ");
-    assert_eq!(text_of(&model, second), "テキストい");
-    assert_eq!(model.selection(), Selection::TextSelected(first));
-}
-
-// Backspaceが押されると、末尾の1文字が消える。日本語の1文字も、1文字として消える。
-#[test]
-fn backspace_removes_the_last_character() {
-    let mut model = model_with_sheet();
-    let text = add_text(&mut model);
-
-    send(&mut model, TextSelectedEvent::BackspacePressed);
-    assert_eq!(text_of(&model, text), "テキス");
-
-    send(&mut model, typed("ab"));
-    send(&mut model, TextSelectedEvent::BackspacePressed);
-    assert_eq!(text_of(&model, text), "テキスa");
-}
-
-// 文字がないテキストでBackspaceが押されても、何も変わらない。
-#[test]
-fn backspace_does_nothing_on_an_empty_text() {
-    let mut model = model_with_sheet();
-    let text = add_text(&mut model);
-    for _ in 0..4 {
-        send(&mut model, TextSelectedEvent::BackspacePressed);
-    }
-    assert_eq!(text_of(&model, text), "");
-
-    send(&mut model, TextSelectedEvent::BackspacePressed);
+    change_to(&mut model, "");
 
     assert_eq!(text_of(&model, text), "");
     assert_eq!(model.selection(), Selection::TextSelected(text));
 }
 
-// Enterが押されると、末尾に改行が足される。
+// 文字が変わっても、選択されていないテキストオブジェクトは変わらない。選択も変わらない。
 #[test]
-fn enter_adds_a_line_break_to_the_end() {
-    let mut model = model_with_sheet();
-    let text = add_text(&mut model);
-
-    send(&mut model, TextSelectedEvent::EnterPressed);
-    send(&mut model, typed("2行目"));
-
-    assert_eq!(text_of(&model, text), "テキスト\n2行目");
-}
-
-// 変換中の文字は、最初は空である。
-#[test]
-fn composition_is_empty_at_first() {
-    let mut model = model_with_sheet();
-    assert_eq!(model.composition(), "");
-
-    add_text(&mut model);
-
-    assert_eq!(model.composition(), "");
-}
-
-// 日本語入力の変換中の文字は、モデルが覚える。テキストの文字には、まだ入らない。
-#[test]
-fn composition_is_kept_apart_from_the_text() {
-    let mut model = model_with_sheet();
-    let text = add_text(&mut model);
-
-    send(&mut model, composing("に"));
-    send(&mut model, composing("にほ"));
-
-    assert_eq!(model.composition(), "にほ");
-    assert_eq!(text_of(&model, text), "テキスト");
-}
-
-// 変換が終わると、変換中の文字は空になり、確定した文字がテキストに足される。Windowsは、確定の前に、空の変換中の文字を送る。
-#[test]
-fn committed_characters_are_added_after_the_composition_ends() {
-    let mut model = model_with_sheet();
-    let text = add_text(&mut model);
-    send(&mut model, composing("にほん"));
-
-    send(&mut model, composing(""));
-    send(&mut model, typed("日本"));
-
-    assert_eq!(model.composition(), "");
-    assert_eq!(text_of(&model, text), "テキスト日本");
-}
-
-// ほかのオブジェクトが選択されると、変換中の文字は捨てられる。
-#[test]
-fn composition_is_dropped_when_another_object_is_selected() {
+fn changed_text_changes_only_the_selected_text() {
     let mut model = model_with_sheet();
     let first = add_text(&mut model);
-    add_text(&mut model);
+    let second = add_text(&mut model);
 
-    send(&mut model, composing("にほ"));
+    change_to(&mut model, "い");
+
+    assert_eq!(text_of(&model, first), "テキスト");
+    assert_eq!(text_of(&model, second), "い");
+    assert_eq!(model.selection(), Selection::TextSelected(second));
+
     model.handle(Event::ObjectClicked(first));
-    assert_eq!(model.composition(), "");
+    change_to(&mut model, "あ");
 
-    send(&mut model, composing("にほ"));
-    model.handle(Event::AddTextPressed);
-    assert_eq!(model.composition(), "");
-
-    send(&mut model, composing("にほ"));
-    drop_at(&mut model, &png("sample.png", 10, 10), 500., 400.);
-    assert_eq!(model.composition(), "");
+    assert_eq!(text_of(&model, first), "あ");
+    assert_eq!(text_of(&model, second), "い");
+    assert_eq!(model.selection(), Selection::TextSelected(first));
 }
 
-// 選択されているテキストをもう一度クリックしても、変換中の文字は残る。
+// 今と同じ文字が届いても、描き手の操作として数えず、保存の失敗は消えない。
 #[test]
-fn composition_stays_when_the_selected_text_is_clicked_again() {
+fn same_text_keeps_the_save_failure() {
     let mut model = model_with_sheet();
-    let text = add_text(&mut model);
-    send(&mut model, composing("にほ"));
+    add_text(&mut model);
+    written(&mut model, false);
 
-    model.handle(Event::ObjectClicked(text));
+    change_to(&mut model, "テキスト");
 
-    assert_eq!(model.composition(), "にほ");
+    assert!(model.has_save_failed());
+    change_to(&mut model, "テキスト!");
+    assert!(!model.has_save_failed());
 }
