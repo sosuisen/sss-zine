@@ -1,6 +1,7 @@
 use sss_zine_core::{Model, Selection, TextSelectedEvent};
 
 use super::images::{drop_at, images_of, model_with_sheet, png};
+use super::saving::{manifest, saved};
 use super::text::{add_text, texts_of};
 
 pub(super) fn change_font_family(model: &mut Model, family: Option<&str>) {
@@ -62,4 +63,16 @@ fn choosing_the_default_font_removes_the_font_family() {
     change_font_family(&mut model, None);
 
     assert_eq!(font_families(&model), [None]);
+}
+
+// フォントを変えたテキストオブジェクトは、フォントのファミリーの名前を持って保存される。
+#[test]
+fn changed_font_family_is_saved_in_the_manifest() {
+    let mut model = model_with_sheet();
+    add_text(&mut model);
+    change_font_family(&mut model, Some("Sample Serif"));
+
+    let manifest = manifest(&saved(&mut model));
+
+    assert_eq!(manifest["objects"][0]["font_family"], "Sample Serif");
 }
