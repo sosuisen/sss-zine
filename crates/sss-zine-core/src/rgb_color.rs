@@ -1,16 +1,19 @@
-/// The color of the sheet behind the objects.
+/// A color of red, green and blue.
 ///
 /// It is always opaque.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct BackgroundColor {
+pub struct RgbColor {
     red: u8,
     green: u8,
     blue: u8,
 }
 
-impl BackgroundColor {
+impl RgbColor {
     /// The color of a new sheet on the first launch.
     pub const WHITE: Self = Self::new(255, 255, 255);
+
+    /// The color of the characters of a new text object on the first launch.
+    pub const BLACK: Self = Self::new(0, 0, 0);
 
     /// Makes the color of the given red, green and blue values.
     pub const fn new(red: u8, green: u8, blue: u8) -> Self {
@@ -43,11 +46,11 @@ impl BackgroundColor {
     ///
     /// # Errors
     ///
-    /// Returns [`BackgroundColorError`] when the text is not six hex digits.
-    pub fn parse(text: &str) -> Result<Self, BackgroundColorError> {
+    /// Returns [`RgbColorError`] when the text is not six hex digits.
+    pub fn parse(text: &str) -> Result<Self, RgbColorError> {
         let code = text.trim();
         let digits = code.strip_prefix('#').unwrap_or(code);
-        Self::from_hex(&format!("#{digits}")).ok_or(BackgroundColorError)
+        Self::from_hex(&format!("#{digits}")).ok_or(RgbColorError)
     }
 
     pub(crate) fn from_hex(text: &str) -> Option<Self> {
@@ -64,10 +67,4 @@ impl BackgroundColor {
 ///
 /// A color code is six hex digits, with or without a hash.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct BackgroundColorError;
-
-impl Default for BackgroundColor {
-    fn default() -> Self {
-        Self::WHITE
-    }
-}
+pub struct RgbColorError;

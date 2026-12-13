@@ -1,7 +1,7 @@
 use std::{fs, time::Duration};
 
 use freya_testing::prelude::*;
-use sss_zine_core::BackgroundColor;
+use sss_zine_core::RgbColor;
 use tempfile::TempDir;
 
 use super::exporting::{export, show_exporting};
@@ -476,7 +476,7 @@ fn picked_color_updates_the_color_code_field() {
     pick_black(&mut runner);
 
     runner.sync_and_update();
-    let shown = BackgroundColor::parse(&color_code_text(&runner)).unwrap();
+    let shown = RgbColor::parse(&color_code_text(&runner)).unwrap();
     let painted = sheet_color_under_dialog(&mut runner);
     let shown = [shown.red(), shown.green(), shown.blue()];
     assert_eq!(shown, painted);

@@ -1,7 +1,7 @@
 use std::{fs, path::Path, time::Duration};
 
 use freya_testing::prelude::*;
-use sss_zine_core::BackgroundColor;
+use sss_zine_core::RgbColor;
 use sss_zine_ui::FileDialogs;
 use tempfile::TempDir;
 
@@ -306,7 +306,7 @@ fn picked_color_updates_the_color_code_field() {
     let mut runner = start_new_sheet(dir.path(), WINDOW, 1., cancelled_dialogs());
 
     pick_black(&mut runner);
-    let shown = BackgroundColor::parse(&color_code_field(&runner).text).unwrap();
+    let shown = RgbColor::parse(&color_code_field(&runner).text).unwrap();
     click_label(&mut runner, "作成");
 
     let painted = sheet_color(&mut runner);
