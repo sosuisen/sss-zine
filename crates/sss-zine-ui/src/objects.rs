@@ -1,7 +1,9 @@
 use std::{cell::RefCell, collections::HashMap, mem, rc::Rc, sync::Arc};
 
 use freya::{elements::image::ImageHandle, engine::prelude::AlphaType, prelude::*};
-use sss_zine_core::{ImageObject, Object, ObjectId, ResizeHandle, Sheet, TextObject};
+use sss_zine_core::{
+    BackgroundImage, ImageObject, Object, ObjectId, ResizeHandle, Sheet, TextObject,
+};
 
 use crate::background::color_of;
 
@@ -48,7 +50,7 @@ pub(crate) fn text_frame(object: &TextObject, scale: f32, layer: i16) -> Paragra
 }
 
 pub(crate) fn object_layer(index: usize) -> i16 {
-    i16::try_from(index).unwrap_or(i16::MAX)
+    i16::try_from(index.saturating_add(1)).unwrap_or(i16::MAX)
 }
 
 pub(crate) const SELECTION_COLOR: (u8, u8, u8) = (0, 120, 255);
@@ -173,12 +175,41 @@ impl TextFocuses {
     }
 }
 
+pub(crate) fn background_image_view(
+    sheet: &Sheet,
+    handles: &ImageHandles,
+    scale: f32,
+) -> Option<Element> {
+    let image = sheet.background_image()?;
+    let frame = image.frame(sheet.size());
+    Some(
+        self::image(handles.of_background(image))
+            .a11y_alt("背景画像")
+            .layer(0)
+            .position(
+                Position::new_absolute()
+                    .left(frame.x as f32 * scale)
+                    .top(frame.y as f32 * scale),
+            )
+            .width(Size::px(frame.width as f32 * scale))
+            .height(Size::px(frame.height as f32 * scale))
+            .aspect_ratio(AspectRatio::None)
+            .into_element(),
+    )
+}
+
+type BackgroundHandle = Option<(Arc<Vec<u8>>, ImageHandle)>;
+
 #[derive(Clone, Default)]
-pub(crate) struct ImageHandles(Rc<RefCell<HashMap<ObjectId, ImageHandle>>>);
+pub(crate) struct ImageHandles {
+    objects: Rc<RefCell<HashMap<ObjectId, ImageHandle>>>,
+    background: Rc<RefCell<BackgroundHandle>>,
+}
 
 impl ImageHandles {
     pub(crate) fn show(&self, sheet: &Sheet) {
-        let mut handles = self.0.borrow_mut();
+        self.show_background(sheet.background_image());
+        let mut handles = self.objects.borrow_mut();
         let mut old = mem::take(&mut *handles);
         *handles = sheet
             .objects()
@@ -186,17 +217,49 @@ impl ImageHandles {
             .filter_map(Object::as_image)
             .map(|image| {
                 let handle = old.remove(&image.id());
-                (image.id(), handle.unwrap_or_else(|| image_handle(image)))
+                let handle = handle.unwrap_or_else(|| {
+                    image_handle(image.pixel_width(), image.pixel_height(), image.pixels())
+                });
+                (image.id(), handle)
             })
             .collect();
     }
 
     pub(crate) fn of(&self, image: &ImageObject) -> ImageHandle {
-        self.0
+        self.objects
             .borrow()
             .get(&image.id())
             .expect("contract: the handles are made for the sheet before an image is drawn")
             .clone()
+    }
+}
+
+impl ImageHandles {
+    fn show_background(&self, image: Option<&BackgroundImage>) {
+        let mut background = self.background.borrow_mut();
+        let Some(image) = image else {
+            *background = None;
+            return;
+        };
+        if background
+            .as_ref()
+            .is_some_and(|(pixels, _)| Arc::ptr_eq(pixels, image.pixels()))
+        {
+            return;
+        }
+        let handle = image_handle(image.pixel_width(), image.pixel_height(), image.pixels());
+        *background = Some((image.pixels().clone(), handle));
+    }
+
+    fn of_background(&self, image: &BackgroundImage) -> ImageHandle {
+        self.background
+            .borrow()
+            .as_ref()
+            .filter(|(pixels, _)| Arc::ptr_eq(pixels, image.pixels()))
+            .map(|(_, handle)| handle.clone())
+            .expect(
+                "contract: the handles are made for the sheet before the background image is drawn",
+            )
     }
 }
 
@@ -208,11 +271,11 @@ impl AsRef<[u8]> for Pixels {
     }
 }
 
-fn image_handle(image: &ImageObject) -> ImageHandle {
+fn image_handle(width: u32, height: u32, pixels: &Arc<Vec<u8>>) -> ImageHandle {
     ImageHandle::from_rgba(
-        image.pixel_width(),
-        image.pixel_height(),
-        Bytes::from_owner(Pixels(image.pixels().clone())),
+        width,
+        height,
+        Bytes::from_owner(Pixels(pixels.clone())),
         AlphaType::Unpremul,
     )
     .expect("contract: the pixels of an image fill its pixel width and pixel height")

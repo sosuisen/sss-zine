@@ -38,9 +38,17 @@ pub enum ScreenEffect {
         /// The file name that the dialog shows at first.
         default_name: String,
     },
+    /// Ask the artist which image to use as the background image of the sheet, with the
+    /// "open" dialog of the OS.
+    ///
+    /// The screen answers with
+    /// [`Event::BackgroundImagePathChosen`](crate::Event::BackgroundImagePathChosen) or
+    /// [`Event::BackgroundImageCancelled`](crate::Event::BackgroundImageCancelled).
+    AskBackgroundImagePath,
     /// Draw the sheet as one PNG image of the size of the sheet in pixels.
     ///
-    /// The image shows the color of the sheet and the objects in the stacking order.
+    /// The image shows the color of the sheet, the background image and the objects in the
+    /// stacking order.
     /// The parts of the objects outside the sheet are cut.
     /// The screen answers with [`Event::SheetPngDrawn`](crate::Event::SheetPngDrawn).
     DrawSheetPng {
@@ -80,6 +88,12 @@ pub enum FileEffect {
         path: PathBuf,
         /// The whole content of the file.
         bytes: Vec<u8>,
+    },
+    /// Read the image that the artist chose as the background image, and answer with
+    /// [`Event::BackgroundImageRead`](crate::Event::BackgroundImageRead).
+    ReadBackgroundImage {
+        /// The file to read.
+        path: PathBuf,
     },
     /// Read a save file, and answer with [`Event::SaveFileRead`](crate::Event::SaveFileRead).
     ///
