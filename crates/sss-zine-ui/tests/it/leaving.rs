@@ -513,3 +513,19 @@ fn new_sheet_after_saving_to_a_chosen_place_shows_the_size_dialog() {
 
     assert!(has_label(&launched.runner, SHEET_SIZE));
 }
+
+// 台紙サイズのダイアログが出ているときに、×ボタンで確かめるダイアログが出ても、その上に出る。「保存しない」を押せて、アプリが終わる。
+#[test]
+fn question_from_the_close_button_is_over_the_size_dialog() {
+    let dir = TempDir::new().unwrap();
+    let mut launched = launch(&dir, &FakeDialog::default());
+    press_new_sheet(&mut launched.runner);
+    press_answer(&mut launched.runner, DISCARD);
+    assert!(has_label(&launched.runner, SHEET_SIZE));
+
+    launched.exit.on_close();
+    launched.runner.sync_and_update();
+    press_answer(&mut launched.runner, DISCARD);
+
+    assert_eq!(launched.exits.get(), 1);
+}
