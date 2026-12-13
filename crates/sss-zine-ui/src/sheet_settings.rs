@@ -36,34 +36,23 @@ impl Component for SheetSettingsDialog {
         let height = use_state(move || size.height().to_string());
         let parsed = SheetSize::parse(&width.read(), &height.read());
 
+        let send_size = move |size| {
+            send(
+                store,
+                dispatcher,
+                dialogs,
+                ModelEvent::SheetSizeChanged(size),
+            );
+        };
         let apply_size = move || {
             if let Ok(size) = SheetSize::parse(&width.read(), &height.read()) {
-                send(
-                    store,
-                    dispatcher,
-                    dialogs,
-                    ModelEvent::SheetSizeChanged(size),
-                );
+                send_size(size);
             }
         };
 
         let width_focus = use_a11y();
         let height_focus = use_a11y();
-        let is_width_focused = use_focus(width_focus)().is_focused();
-        let is_height_focused = use_focus(height_focus)().is_focused();
-        let mut was_focused = use_state(|| (false, false));
-        use_side_effect_with_deps(
-            &(is_width_focused, is_height_focused),
-            move |&(is_width_focused, is_height_focused)| {
-                let (was_width_focused, was_height_focused) = *was_focused.peek();
-                if (was_width_focused && !is_width_focused)
-                    || (was_height_focused && !is_height_focused)
-                {
-                    apply_size();
-                }
-                was_focused.set((is_width_focused, is_height_focused));
-            },
-        );
+        use_apply_on_blur([width_focus, height_focus], apply_size);
 
         let mut dialog = dialog_frame()
             .child(label().font_size(20.).text("台紙の設定"))
@@ -71,14 +60,7 @@ impl Component for SheetSettingsDialog {
                 background.set(color);
                 choose_background(store, dispatcher, dialogs, color);
             }))
-            .child(preset_menu(parsed.ok(), width, height, move |size| {
-                send(
-                    store,
-                    dispatcher,
-                    dialogs,
-                    ModelEvent::SheetSizeChanged(size),
-                );
-            }))
+            .child(preset_menu(parsed.ok(), width, height, send_size))
             .child(side_field(
                 "横",
                 side_input(width)
@@ -105,4 +87,16 @@ impl Component for SheetSettingsDialog {
             ),
         )
     }
+}
+
+fn use_apply_on_blur(focuses: [AccessibilityId; 2], apply: impl Fn() + 'static) {
+    let is_focused = focuses.map(|focus| use_focus(focus)().is_focused());
+    let mut was_focused = use_state(|| [false; 2]);
+    use_side_effect_with_deps(&is_focused, move |&is_focused| {
+        let was = *was_focused.peek();
+        if was.iter().zip(is_focused).any(|(was, is)| *was && !is) {
+            apply();
+        }
+        was_focused.set(is_focused);
+    });
 }
