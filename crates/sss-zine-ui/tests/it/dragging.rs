@@ -8,11 +8,11 @@ use super::sheet_view::{
     show_sheet_at_display_scale,
 };
 
-fn point(at: (f32, f32)) -> (f64, f64) {
+pub(super) fn point(at: (f32, f32)) -> (f64, f64) {
     (f64::from(at.0), f64::from(at.1))
 }
 
-fn drag(runner: &mut TestingRunner, from: (f32, f32), to: (f32, f32)) {
+pub(super) fn drag(runner: &mut TestingRunner, from: (f32, f32), to: (f32, f32)) {
     runner.press_cursor(point(from));
     runner.move_cursor(point(to));
     runner.sync_and_update();
@@ -157,7 +157,7 @@ fn selected_image_under_another_image_moves_when_dragged() {
     assert_moved(after[1], before[1], (0., 0.));
 }
 
-fn send_right_button(runner: &mut TestingRunner, name: MouseEventName, at: (f32, f32)) {
+pub(super) fn send_right_button(runner: &mut TestingRunner, name: MouseEventName, at: (f32, f32)) {
     runner.send_event(PlatformEvent::Mouse {
         name,
         cursor: point(at).into(),

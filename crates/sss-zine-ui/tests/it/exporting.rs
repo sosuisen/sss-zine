@@ -37,7 +37,11 @@ fn says_that_the_export_failed(runner: &TestingRunner) -> bool {
     label_area(runner, |text| text == EXPORT_FAILED).is_some()
 }
 
-fn show_exporting(dir: &TempDir, sheet: (u32, u32), display_scale: f64) -> TestingRunner {
+pub(super) fn show_exporting(
+    dir: &TempDir,
+    sheet: (u32, u32),
+    display_scale: f64,
+) -> TestingRunner {
     let dialog = FakeDialog::exporting(dir.path().join("sample.png"));
     show_sheet_with_dialogs(dir.path(), WINDOW, sheet, display_scale, dialog.dialogs())
 }
@@ -54,7 +58,7 @@ fn drop_at_the_center(
     drop_files(runner, &[file], OUTSIDE_THE_SHEET);
 }
 
-fn export(runner: &mut TestingRunner, dir: &TempDir) -> RgbaImage {
+pub(super) fn export(runner: &mut TestingRunner, dir: &TempDir) -> RgbaImage {
     press_export(runner);
     image::open(dir.path().join("sample.png"))
         .expect("missing the exported PNG file")
@@ -65,7 +69,7 @@ fn is_dark(pixel: &Rgba<u8>) -> bool {
     pixel.0[..3].iter().all(|channel| *channel < 128)
 }
 
-fn dark_pixels(picture: &RgbaImage) -> Vec<(u32, u32)> {
+pub(super) fn dark_pixels(picture: &RgbaImage) -> Vec<(u32, u32)> {
     picture
         .enumerate_pixels()
         .filter(|(_, _, pixel)| is_dark(pixel))

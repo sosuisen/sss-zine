@@ -1,13 +1,16 @@
 use freya::prelude::*;
-use sss_zine_core::{Event as ModelEvent, Model, Object, SelectedEvent, Selection, Sheet};
+use sss_zine_core::{
+    Event as ModelEvent, Model, Object, ResizeHandle, SelectedEvent, Selection, Sheet,
+    TextSelectedEvent,
+};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
     FileDialogs, location_of,
     object_panel::{PanelDrag, end_panel_drag, move_panel_drag, object_panel},
     objects::{
-        ImageHandles, TextFocuses, image_view, object_layer, selected_text_view, selection_frame,
-        sheet_paper, text_view,
+        ImageHandles, TextFocuses, image_view, object_layer, resize_cursor, resize_handle,
+        selected_text_view, selection_frame, sheet_paper, shown_handles, text_view,
     },
     send,
     toolbar::toolbar,
@@ -28,7 +31,7 @@ impl Component for SheetView {
         let sheet_origin = use_state(|| None::<(f32, f32)>);
         let mut is_file_over = use_state(|| false);
         let handles = use_hook(ImageHandles::default);
-        let grab = use_state(|| None::<(f32, f32)>);
+        let drag = use_state(|| None::<Drag>);
         let panel_drag = use_state(|| None::<PanelDrag>);
         let text_focuses = use_hook(TextFocuses::default);
         use_selected_text_focus(store, &text_focuses);
@@ -46,7 +49,7 @@ impl Component for SheetView {
             dialogs,
             sheet_origin,
             is_file_over,
-            grab,
+            drag,
             panel_drag,
             display_scale: Platform::get().current_window().scale_factor,
         };
@@ -56,6 +59,9 @@ impl Component for SheetView {
             .horizontal()
             .content(Content::Flex)
             .background((90, 90, 90))
+            .map(resized_handle(*drag.read()), |el, handle| {
+                el.cursor(resize_cursor(handle))
+            })
             .on_file_drop(move |event: Event<FileEventData>| view.on_file_drop(&event))
             .on_capture_global_pointer_move(move |event: Event<PointerEventData>| {
                 move_panel_drag(panel_drag, &event);
@@ -95,6 +101,24 @@ fn use_selected_text_focus(store: State<Store>, text_focuses: &TextFocuses) {
     });
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum Drag {
+    Move {
+        offset: (f32, f32),
+    },
+    Resize {
+        handle: ResizeHandle,
+        offset: (f32, f32),
+    },
+}
+
+fn resized_handle(drag: Option<Drag>) -> Option<ResizeHandle> {
+    match drag? {
+        Drag::Resize { handle, .. } => Some(handle),
+        Drag::Move { .. } => None,
+    }
+}
+
 #[derive(Clone, Copy)]
 struct SheetViewState {
     store: State<Store>,
@@ -102,7 +126,7 @@ struct SheetViewState {
     dialogs: State<FileDialogs>,
     sheet_origin: State<Option<(f32, f32)>>,
     is_file_over: State<bool>,
-    grab: State<Option<(f32, f32)>>,
+    drag: State<Option<Drag>>,
     panel_drag: State<Option<PanelDrag>>,
     display_scale: State<f64>,
 }
@@ -132,31 +156,73 @@ impl SheetViewState {
         if let Some(object) = model_ref.selected_object()
             && object.contains(point)
         {
-            self.grab.set(Some((
-                point.0 - object.x() as f32,
-                point.1 - object.y() as f32,
-            )));
+            self.drag.set(Some(Drag::Move {
+                offset: (point.0 - object.x() as f32, point.1 - object.y() as f32),
+            }));
         }
     }
 
-    fn on_pointer_move(mut self, event: &Event<PointerEventData>) {
-        if let Some(offset) = *self.grab.peek()
-            && let Some(point) = self.pointer_on_sheet(event)
-        {
-            self.dispatcher
-                .peek()
-                .selected(&mut self.store.write())
-                .expect("contract: a drag goes on only while an object is selected")
-                .dispatch(SelectedEvent::Dragged {
-                    x: point.0 - offset.0,
-                    y: point.1 - offset.1,
-                });
+    fn on_pointer_move(self, event: &Event<PointerEventData>) {
+        let Some(drag) = *self.drag.peek() else {
+            return;
+        };
+        let Some(point) = self.pointer_on_sheet(event) else {
+            return;
+        };
+        match drag {
+            Drag::Move { offset } => self.move_selected((point.0 - offset.0, point.1 - offset.1)),
+            Drag::Resize { handle, offset } => {
+                self.resize_selected(handle, (point.0 - offset.0, point.1 - offset.1));
+            }
         }
+    }
+
+    fn move_selected(mut self, to: (f32, f32)) {
+        self.dispatcher
+            .peek()
+            .selected(&mut self.store.write())
+            .expect("contract: a drag goes on only while an object is selected")
+            .dispatch(SelectedEvent::Dragged { x: to.0, y: to.1 });
+    }
+
+    fn resize_selected(mut self, handle: ResizeHandle, to: (f32, f32)) {
+        self.dispatcher
+            .peek()
+            .selected_text(&mut self.store.write())
+            .expect("contract: a resize goes on only while a text object is selected")
+            .dispatch(TextSelectedEvent::Resized {
+                handle,
+                x: to.0,
+                y: to.1,
+            });
+    }
+
+    fn on_handle_down(mut self, handle: ResizeHandle, event: &Event<PointerEventData>) {
+        if !event.is_primary() {
+            return;
+        }
+        let Some(point) = self.pointer_on_sheet(event) else {
+            return;
+        };
+        let store_ref = self.store.peek();
+        let Some(text) = store_ref
+            .model()
+            .selected_object()
+            .and_then(Object::as_text)
+        else {
+            return;
+        };
+        let at = text.handle_point(handle);
+        event.stop_propagation();
+        self.drag.set(Some(Drag::Resize {
+            handle,
+            offset: (point.0 - at.0, point.1 - at.1),
+        }));
     }
 
     fn on_pointer_up(mut self, event: &Event<PointerEventData>) {
         if event.is_primary() {
-            self.grab.set_if_modified(None);
+            self.drag.set_if_modified(None);
             end_panel_drag(self.panel_drag, self.store, self.dispatcher, self.dialogs);
         }
     }
@@ -253,7 +319,13 @@ fn sheet_rect(
         .maybe_child(
             selected_object
                 .map(|object| selection_frame(object, scale, object_layer(sheet.objects().len()))),
-        );
+        )
+        .children(resize_handles(
+            view,
+            model,
+            scale,
+            sheet.objects().len() + 1,
+        ));
     if *view.is_file_over.read() {
         sheet_rect.border(
             Border::new()
@@ -264,4 +336,21 @@ fn sheet_rect(
     } else {
         sheet_rect
     }
+}
+
+fn resize_handles(view: SheetViewState, model: &Model, scale: f32, bottom: usize) -> Vec<Element> {
+    let Some(text) = model.selected_object().and_then(Object::as_text) else {
+        return Vec::new();
+    };
+    shown_handles(text.width(), text.height(), scale)
+        .into_iter()
+        .enumerate()
+        .map(|(index, handle)| {
+            resize_handle(text, handle, scale, object_layer(bottom + index))
+                .on_pointer_down(move |event: Event<PointerEventData>| {
+                    view.on_handle_down(handle, &event);
+                })
+                .into_element()
+        })
+        .collect()
 }
