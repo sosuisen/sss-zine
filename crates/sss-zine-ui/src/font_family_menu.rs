@@ -77,7 +77,11 @@ fn menu_button(family: Option<&str>, focus: AccessibilityId) -> Rect {
         .corner_radius(6.)
         .background((90, 90, 90))
         .on_press(move |event: Event<PressEventData>| {
-            focus.request_focus();
+            if focus.is_focused() {
+                focus.request_unfocus();
+            } else {
+                focus.request_focus();
+            }
             event.prevent_default();
             event.stop_propagation();
         })
