@@ -190,6 +190,43 @@ fn default_font_row_removes_the_font_of_the_selected_text_object() {
     assert_eq!(menu(&runner).shown, DEFAULT_FONT);
 }
 
+// メニューでフォントを選んでから「テキストを追加」を押すと、新しいテキストオブジェクトの文字は、そのフォントで描かれる。メニューにも、そのフォントの名前が出る。
+#[test]
+fn text_object_added_after_choosing_a_font_has_that_font() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    choose(&mut runner, "Sample Serif");
+
+    add_sample_text(&mut runner);
+
+    assert_eq!(
+        shown_font_families(&runner),
+        [["Sample Serif"], ["Sample Serif"]]
+    );
+    assert_eq!(menu(&runner).shown, "Sample Serif");
+}
+
+// テキストオブジェクトの今のフォントの行を選んでも、そのフォントを覚える。後から「テキストを追加」で足すテキストオブジェクトは、そのフォントで始まる。上の項目が、後から足したテキストオブジェクトである。
+#[test]
+fn choosing_the_row_of_the_current_font_remembers_it() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    choose(&mut runner, "Sample Serif");
+    add_sample_text(&mut runner);
+    choose(&mut runner, "Mono Sample");
+    click_item(&mut runner, 1);
+
+    choose(&mut runner, "Sample Serif");
+    add_sample_text(&mut runner);
+
+    assert_eq!(
+        shown_font_families(&runner),
+        [["Sample Serif"], ["Mono Sample"], ["Sample Serif"]]
+    );
+}
+
 fn shown_spans(runner: &TestingRunner) -> Vec<Vec<String>> {
     runner.find_many(|_, element| {
         if element.accessibility().builder.label() != Some(TEXT_OBJECT) {

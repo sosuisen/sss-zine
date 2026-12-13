@@ -10,8 +10,8 @@
 use std::collections::VecDeque;
 
 use sss_zine_core::{
-    Effect, Event, ImageSelectedEvent, Model, ScreenEffect, SelectedEvent, SelectedImage,
-    SelectedObject, SelectedText, TextSelectedEvent,
+    Effect, Event, FileEffect, ImageSelectedEvent, Model, ScreenEffect, SelectedEvent,
+    SelectedImage, SelectedObject, SelectedText, TextSelectedEvent,
 };
 use sss_zine_infra::Infra;
 
@@ -97,8 +97,14 @@ impl Dispatcher {
     /// Returns the way to the selected text, or [`None`] when no text is selected.
     ///
     /// The events that need a selected text go through the returned value.
-    pub fn selected_text<'a>(&self, store: &'a mut Store) -> Option<SelectedTextDispatcher<'a>> {
-        store.model.selected_text_mut().map(SelectedTextDispatcher)
+    pub fn selected_text<'a>(&'a self, store: &'a mut Store) -> Option<SelectedTextDispatcher<'a>> {
+        store
+            .model
+            .selected_text_mut()
+            .map(|text| SelectedTextDispatcher {
+                text,
+                infra: &self.infra,
+            })
     }
 }
 
@@ -141,16 +147,31 @@ impl SelectedImageDispatcher<'_> {
 ///
 /// [`Dispatcher::selected_text`] hands it out.
 #[derive(Debug)]
-pub struct SelectedTextDispatcher<'a>(SelectedText<'a>);
+pub struct SelectedTextDispatcher<'a> {
+    text: SelectedText<'a>,
+    infra: &'a Infra,
+}
 
 impl SelectedTextDispatcher<'_> {
     /// Hands an event to the selected text.
     ///
+    /// The selected text returns only the effect that writes the settings, and the file access
+    /// runs it. An answer to it, if any, is dropped.
+    ///
     /// # Panics
     ///
-    /// Panics when the selected text is not on the sheet.
-    /// The model does not let this happen.
+    /// Panics when the selected text is not on the sheet, or when the selected text returns
+    /// another effect. The model does not let these happen.
     pub fn dispatch(&mut self, event: TextSelectedEvent) {
-        self.0.handle(event);
+        for effect in self.text.handle(event) {
+            match effect {
+                Effect::File(effect @ FileEffect::WriteSettings(_)) => {
+                    self.infra.run(effect);
+                }
+                effect => unreachable!(
+                    "contract: the selected text returns only WriteSettings, but returned {effect:?}"
+                ),
+            }
+        }
     }
 }
