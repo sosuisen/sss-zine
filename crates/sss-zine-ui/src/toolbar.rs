@@ -8,6 +8,7 @@ use crate::{
     font_size_field::FontSizeField,
     icon_button::{Icon, IconButton},
     open_button, open_failure_text, press_save, send,
+    text_color_field::TextColorField,
 };
 
 const SAVE_FAILED: &str = "保存できませんでした";
@@ -19,6 +20,7 @@ const FAILED_COLOR: (u8, u8, u8) = (255, 140, 140);
 pub(crate) struct TextTools {
     pub(crate) font_size_focus: AccessibilityId,
     pub(crate) font_family_focus: AccessibilityId,
+    pub(crate) text_color_focus: AccessibilityId,
     pub(crate) families: State<FontFamilies>,
 }
 
@@ -78,6 +80,13 @@ pub(crate) fn toolbar(
                 .child(FontSizeField {
                     font_size: text.font_size(),
                     focus: text_tools.font_size_focus,
+                    store,
+                    dispatcher,
+                })
+                .child(TextColorField {
+                    id: text.id(),
+                    color: text.color(),
+                    focus: text_tools.text_color_focus,
                     store,
                     dispatcher,
                 }),
