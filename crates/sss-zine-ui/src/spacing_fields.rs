@@ -106,5 +106,8 @@ impl Component for SpacingField {
                     .width(Size::px(FIELD_WIDTH)),
             )
             .child(label().text("%"))
+            .maybe(kind == SpacingKind::LineHeight, |el| {
+                el.child(label().text(format!("({}%-{}%)", LineHeight::MIN, LineHeight::MAX)))
+            })
     }
 }
