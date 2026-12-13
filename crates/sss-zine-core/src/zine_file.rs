@@ -12,7 +12,8 @@ use serde_json::Number;
 use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 use crate::{
-    ImageObject, Object, ObjectId, Sheet, SheetSize, TextObject, image_object::DecodedImage,
+    BackgroundColor, ImageObject, Object, ObjectId, Sheet, SheetSize, TextObject,
+    image_object::DecodedImage,
 };
 
 /// The extension of a save file, without the dot.
@@ -38,6 +39,8 @@ struct VersionEntry {
 struct SheetEntry {
     width: u32,
     height: u32,
+    #[serde(default)]
+    background: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -96,6 +99,7 @@ pub(crate) fn write_zine(sheet: &Sheet) -> Vec<u8> {
         sheet: SheetEntry {
             width: sheet.size().width(),
             height: sheet.size().height(),
+            background: Some(sheet.background().to_hex()),
         },
         objects,
     };
@@ -186,13 +190,17 @@ pub(crate) fn read_zine_from(
         serde_json::from_slice(&manifest).map_err(|_| ReadZineError::Invalid)?;
     let size = SheetSize::new(manifest.sheet.width, manifest.sheet.height)
         .map_err(|_| ReadZineError::Invalid)?;
+    let background = match manifest.sheet.background {
+        None => BackgroundColor::WHITE,
+        Some(hex) => BackgroundColor::from_hex(&hex).ok_or(ReadZineError::Invalid)?,
+    };
     let objects = manifest
         .objects
         .into_iter()
         .zip(first_id..)
         .map(|(entry, id)| object_of(&mut zip, entry, ObjectId(id), &mut budget))
         .collect::<Result<_, _>>()?;
-    Ok(Sheet::new(size, objects))
+    Ok(Sheet::new(size, objects, background))
 }
 
 fn check_version(version: &Number) -> Result<(), ReadZineError> {

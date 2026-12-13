@@ -4,6 +4,7 @@
 //! draws the state of the model.
 //! Every event goes to the model through the dispatcher (`sss-zine-dispatcher`).
 
+mod background;
 mod clock;
 mod file_dialogs;
 mod font_families;
@@ -58,7 +59,7 @@ pub fn root(
     let creating = use_state(|| false);
 
     let has_sheet = store.read().model().sheet().is_some();
-    if has_sheet {
+    let screen = if has_sheet {
         SheetView {
             store,
             dispatcher,
@@ -83,7 +84,11 @@ pub fn root(
             creating,
         }
         .into_element()
-    }
+    };
+    rect()
+        .expanded()
+        .child(ContextMenuViewer::new())
+        .child(screen)
 }
 
 fn send(

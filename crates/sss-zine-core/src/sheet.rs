@@ -1,17 +1,27 @@
 use std::cmp::Ordering;
 
-use crate::{Object, ObjectId, SheetSize};
+use crate::{BackgroundColor, Object, ObjectId, SheetSize};
 
 /// A base sheet.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Sheet {
     pub(crate) size: SheetSize,
     pub(crate) objects: Vec<Object>,
+    pub(crate) background: BackgroundColor,
 }
 
 impl Sheet {
-    pub(crate) fn new(size: SheetSize, objects: Vec<Object>) -> Self {
-        Self { size, objects }
+    pub(crate) fn new(size: SheetSize, objects: Vec<Object>, background: BackgroundColor) -> Self {
+        Self {
+            size,
+            objects,
+            background,
+        }
+    }
+
+    /// Returns the color of the sheet behind the objects.
+    pub fn background(&self) -> BackgroundColor {
+        self.background
     }
 
     /// Returns the size of the sheet.

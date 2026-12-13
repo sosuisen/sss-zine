@@ -2,7 +2,11 @@ use freya::prelude::*;
 use sss_zine_core::{Event as ModelEvent, SHEET_SIZE_PRESETS, SheetSize, SheetSizePreset};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::{FileDialogs, backdrop, dialog_frame, message, send};
+use crate::{
+    FileDialogs, backdrop,
+    background::{background_picker, choose_background, color_of},
+    dialog_frame, message, send,
+};
 
 const NO_PRESET: &str = "ユーザー指定値";
 
@@ -23,10 +27,15 @@ impl Component for SheetSizeDialog {
         let last = store.peek().model().last_sheet_size();
         let width = use_state(move || last.width().to_string());
         let height = use_state(move || last.height().to_string());
+        let last_background = color_of(store.peek().model().last_background());
+        let background = use_state(move || last_background);
 
         let size = SheetSize::parse(&width.read(), &height.read());
 
         let on_create = move |_| {
+            if store.peek().model().sheet().is_some() {
+                return;
+            }
             let size = SheetSize::parse(&width.read(), &height.read())
                 .expect("contract: the create button is disabled while the fields are wrong");
             send(
@@ -35,13 +44,22 @@ impl Component for SheetSizeDialog {
                 dialogs,
                 ModelEvent::SheetSizeChosen(size),
             );
+            choose_background(store, dispatcher, dialogs, *background.read());
         };
 
         let mut dialog = dialog_frame()
             .child(label().font_size(20.).text("台紙サイズ"))
             .child(preset_menu(size.ok(), width, height))
             .child(side_field("横", width))
-            .child(side_field("縦", height));
+            .child(side_field("縦", height))
+            .child(
+                rect()
+                    .horizontal()
+                    .cross_align(Alignment::Center)
+                    .spacing(8.)
+                    .child(label().text("背景色"))
+                    .child(background_picker(background)),
+            );
         if size.is_err() {
             dialog = dialog.child(message(invalid_size_text()));
         }
