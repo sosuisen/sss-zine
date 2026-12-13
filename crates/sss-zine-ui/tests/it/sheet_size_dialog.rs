@@ -4,7 +4,9 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
-use super::sheet_view::start;
+use sss_zine_ui::FileDialogs;
+
+use super::sheet_view::start_new_sheet;
 
 const DIALOG_TITLE: &str = "台紙サイズ";
 const CREATE: &str = "作成";
@@ -15,9 +17,8 @@ const NO_PRESET: &str = "ユーザー指定値";
 const INVALID: &str = "横と縦は、1pxから16384pxまでの整数で入力してください。";
 
 fn launch(settings_dir: &Path) -> TestingRunner {
-    let mut runner = start(settings_dir, (1024., 768.), 1.);
-    runner.sync_and_update();
-    runner
+    let cancelled = FileDialogs::new(|_| async { None }, || async { None });
+    start_new_sheet(settings_dir, (1024., 768.), 1., cancelled)
 }
 
 fn label_center(runner: &TestingRunner, text: &str) -> Option<(f64, f64)> {
@@ -99,15 +100,28 @@ fn save_last_size(settings_dir: &Path, width: u32, height: u32) {
     .unwrap();
 }
 
-// 起動すると、台紙サイズのダイアログが出る。台紙は、まだ表示されない。
+// スタートアップダイアログで「新規作成」を押すと、台紙サイズのダイアログが出る。台紙は、まだ表示されない。スタートアップダイアログのボタンは、もう表示されない。
 #[test]
-fn sheet_size_dialog_is_shown_at_launch() {
+fn sheet_size_dialog_is_shown_after_new_sheet_is_pressed() {
     let dir = TempDir::new().unwrap();
 
     let runner = launch(dir.path());
 
     assert!(has_label(&runner, DIALOG_TITLE));
+    assert!(has_label(&runner, CREATE));
     assert!(!has_label(&runner, "1192px × 1684px"));
+    assert!(!has_label(&runner, "新規作成"));
+    assert!(!has_label(&runner, "保存したファイルを開く"));
+}
+
+// 台紙サイズのダイアログには、「開く」のボタンがない。
+#[test]
+fn sheet_size_dialog_has_no_open_button() {
+    let dir = TempDir::new().unwrap();
+
+    let runner = launch(dir.path());
+
+    assert!(!has_label(&runner, "開く"));
 }
 
 // 「作成」を押すと、ダイアログが閉じ、入力されていたサイズの台紙が表示される。初めての起動では、A4(144dpi)の1192px×1684pxが入力されている。
