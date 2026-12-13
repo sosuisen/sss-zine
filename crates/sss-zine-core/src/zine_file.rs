@@ -57,6 +57,7 @@ enum ObjectEntry {
         width: u32,
         height: u32,
         font_size: u32,
+        font_family: Option<String>,
         text: String,
     },
 }
@@ -85,6 +86,7 @@ pub(crate) fn write_zine(sheet: &Sheet) -> Vec<u8> {
                 width: text.width(),
                 height: text.height(),
                 font_size: text.font_size(),
+                font_family: text.font_family().map(str::to_owned),
                 text: text.text().to_owned(),
             },
         })
@@ -270,6 +272,7 @@ fn object_of(
             height,
             font_size,
             text,
+            ..
         } => Ok(Object::Text(TextObject {
             id,
             text,
