@@ -9,6 +9,7 @@ mod background;
 mod background_image_dialog;
 mod clock;
 mod file_dialogs;
+mod file_menu;
 mod font_families;
 mod font_family_menu;
 mod font_size_field;
@@ -58,45 +59,52 @@ pub fn root(
     clock: Clock,
     exit: AppExit,
 ) -> impl IntoElement {
-    let _exit = use_state(move || exit);
+    let exit = use_state(move || exit);
     let dispatcher = use_state(move || dispatcher);
     let store = use_state(move || store);
     let dialogs = use_state(move || dialogs);
     let families = use_state(move || families);
     let clock = use_state(move || clock);
     let creating = use_state(|| false);
+    let sheets = use_state(|| 0_u64);
+    let size_dialog = (*creating.read()).then_some(SheetSizeDialog {
+        store,
+        dispatcher,
+        dialogs,
+        shown: creating,
+        sheets,
+    });
 
     let has_sheet = store.read().model().sheet().is_some();
-    let screen = if has_sheet {
-        SheetView {
+    let root = rect().expanded().child(ContextMenuViewer::new());
+    if has_sheet {
+        root.child(SheetView {
             store,
             dispatcher,
             dialogs,
             families,
             clock,
-        }
-        .into_element()
-    } else if *creating.read() {
-        SheetSizeDialog {
-            store,
-            dispatcher,
-            dialogs,
-            shown: creating,
-        }
-        .into_element()
+            creating,
+            exit,
+            sheet: *sheets.read(),
+        })
+        .maybe_child(size_dialog)
+    } else if let Some(size_dialog) = size_dialog {
+        root.child(size_dialog)
     } else {
-        StartupDialog {
+        root.child(StartupDialog {
             store,
             dispatcher,
             dialogs,
             creating,
-        }
-        .into_element()
-    };
-    rect()
-        .expanded()
-        .child(ContextMenuViewer::new())
-        .child(screen)
+        })
+    }
+}
+
+fn press_save(store: State<Store>, dispatcher: State<Dispatcher>, dialogs: State<FileDialogs>) {
+    if store.peek().model().has_unsaved_changes() {
+        send(store, dispatcher, dialogs, ModelEvent::SavePressed);
+    }
 }
 
 fn send(
