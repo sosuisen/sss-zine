@@ -59,6 +59,7 @@ fn pick_black(runner: &mut TestingRunner) {
     click(runner, (picker.left + 20., picker.top + 12.));
     let swatch_right = picker.left + 40.;
     click(runner, (swatch_right + 12., picker.top + 8. + 137.));
+    click_label(runner, "背景色");
 }
 
 fn sheet_color(runner: &mut TestingRunner) -> [u8; 3] {
@@ -153,7 +154,7 @@ fn background_dialog_changes_the_color_of_the_sheet() {
     assert_eq!(sheet_color(&mut next), color);
 }
 
-// 背景色のダイアログで色を選んでも、「キャンセル」を押すと、台紙の色は変わらない。
+// 背景色のダイアログで色を選んでも、「キャンセル」を押すと、台紙の色は変わらない。色を選ぶ部品は、外を押すと閉じる。
 #[test]
 fn cancelled_background_dialog_keeps_the_color_of_the_sheet() {
     let dir = TempDir::new().unwrap();
