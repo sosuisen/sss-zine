@@ -10,6 +10,7 @@ use crate::{
     background_image_dialog::BackgroundImageDialog,
     confirm_leave_dialog::ConfirmLeaveDialog,
     file_menu::FileMenu,
+    format_dialog::{FIRST_POSITION, FormatDialog, FormatFocuses, SelectedFormat},
     location_of,
     object_panel::{PanelDrag, PanelState, end_panel_drag, move_panel_drag, object_panel},
     objects::{
@@ -47,12 +48,7 @@ impl Component for SheetView {
         let drag = use_state(|| None::<Drag>);
         let panel_drag = use_state(|| None::<PanelDrag>);
         let is_settings = use_state(|| false);
-        let panel = PanelState {
-            drag: panel_drag,
-            last_delete: use_state(|| None),
-            clock: self.clock,
-            is_settings,
-        };
+        let panel = use_panel_state(panel_drag, self.clock, is_settings);
         let text_focuses = use_hook(TextFocuses::default);
         let text_tools = use_text_tools(self.families);
         let has_pending_image = store.read().model().pending_background_image().is_some();
@@ -122,6 +118,12 @@ impl Component for SheetView {
                 sheet_area(view, model, sheet, &handles, &text_focuses),
                 object_panel(model, &handles, panel, store, dispatcher, dialogs),
             ))
+            .maybe_child(format_dialog(
+                model,
+                (store, dispatcher),
+                text_tools,
+                is_dialog_shown,
+            ))
             .maybe_child(has_pending_image.then_some(BackgroundImageDialog {
                 store,
                 dispatcher,
@@ -141,8 +143,52 @@ impl Component for SheetView {
     }
 }
 
+fn use_panel_state(
+    drag: State<Option<PanelDrag>>,
+    clock: State<Clock>,
+    is_settings: State<bool>,
+) -> PanelState {
+    PanelState {
+        drag,
+        last_delete: use_state(|| None),
+        clock,
+        is_settings,
+    }
+}
+
+fn format_dialog(
+    model: &Model,
+    (store, dispatcher): (State<Store>, State<Dispatcher>),
+    text_tools: TextTools,
+    is_covered: bool,
+) -> Option<FormatDialog> {
+    let shown = text_tools.format_shown;
+    (*shown.read()).then(|| FormatDialog {
+        selected: model
+            .selected_object()
+            .and_then(Object::as_text)
+            .map(SelectedFormat::of),
+        store,
+        dispatcher,
+        shown,
+        position: text_tools.format_position,
+        grab: text_tools.format_grab,
+        focuses: text_tools.format_focuses,
+        fields: [
+            text_tools.font_size_focus,
+            text_tools.font_family_focus,
+            text_tools.text_color_focus,
+        ],
+        is_covered,
+    })
+}
+
 fn use_text_tools(families: State<FontFamilies>) -> TextTools {
     TextTools {
+        format_focuses: FormatFocuses::new(),
+        format_shown: use_state(|| false),
+        format_position: use_state(|| FIRST_POSITION),
+        format_grab: use_state(|| None),
         font_size_focus: use_a11y(),
         font_family_focus: use_a11y(),
         text_color_focus: use_a11y(),
@@ -180,7 +226,8 @@ fn use_selected_text_focus(
     let is_text_focused = text_focus.is_some_and(|text_focus| text_focus.is_focused());
     let is_tool_focused = text_tools.font_size_focus.is_focused()
         || text_tools.font_family_focus.is_focused()
-        || text_tools.text_color_focus.is_focused();
+        || text_tools.text_color_focus.is_focused()
+        || text_tools.format_focuses.is_any_focused();
     use_side_effect_with_deps(
         &(
             text_focus,
