@@ -176,6 +176,28 @@ fn dialog_shows_the_spacing_of_the_selected_text_object() {
     assert_eq!(shown_texts(&runner), ("30".to_owned(), AUTO.to_owned()));
 }
 
+// 欄にフォーカスがあるまま、オブジェクトの一覧で別のテキストオブジェクトを選ぶと、2つの欄は、そのテキストオブジェクトの値になる。
+#[test]
+fn fields_follow_the_text_object_selected_while_a_field_has_the_focus() {
+    for name in [LETTER_SPACING, LINE_HEIGHT] {
+        let dir = TempDir::new().unwrap();
+        let mut runner = opened_with_two(&dir, &FakeDialog::default());
+        let index = item_named(&runner, "下");
+        click_item(&mut runner, index);
+        press_format_button(&mut runner);
+        replace(&mut runner, name, "9x");
+
+        let other = item_named(&runner, "上");
+        click_item(&mut runner, other);
+
+        assert_eq!(
+            shown_texts(&runner),
+            ("30".to_owned(), AUTO.to_owned()),
+            "{name}"
+        );
+    }
+}
+
 // 新しいテキストオブジェクトを選んでダイアログを開くと、文字の間隔は0で、行の高さは「自動」と出る。
 #[test]
 fn dialog_shows_the_defaults_for_a_new_text_object() {
