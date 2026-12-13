@@ -47,9 +47,10 @@ fn input(runner: &TestingRunner, name: &str) -> Input {
     let mut inputs = runner.find_many(|node, element| {
         let accessibility = element.accessibility();
         let area = area_of(&node);
-        let (x, y) = area.center();
-        let is_inside =
-            (group.left..=group.right()).contains(&x) && (group.top..=group.bottom()).contains(&y);
+        let is_inside = group.left <= area.left
+            && area.right() <= group.right()
+            && group.top <= area.top
+            && area.bottom() <= group.bottom();
         (accessibility.builder.role() == AccessibilityRole::TextInput && is_inside).then(|| Input {
             area,
             text: accessibility.builder.label().unwrap_or_default().to_owned(),
