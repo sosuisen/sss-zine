@@ -1,20 +1,14 @@
 use freya::prelude::*;
-use sss_zine_core::{Event as ModelEvent, SHEET_SIZE_PRESETS, Sheet, SheetSize, SheetSizePreset};
+use sss_zine_core::{Event as ModelEvent, SHEET_SIZE_PRESETS, SheetSize, SheetSizePreset};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
     FileDialogs, backdrop,
     background::{background_picker, choose_background, color_of},
-    dialog_frame, message, overlay, send,
+    dialog_frame, message, send,
 };
 
 const NO_PRESET: &str = "ユーザー指定値";
-
-#[derive(Clone, Copy, PartialEq)]
-pub(crate) enum SheetSizePurpose {
-    Create,
-    Resize,
-}
 
 #[derive(PartialEq)]
 pub(crate) struct SheetSizeDialog {
@@ -22,7 +16,6 @@ pub(crate) struct SheetSizeDialog {
     pub(crate) dispatcher: State<Dispatcher>,
     pub(crate) dialogs: State<FileDialogs>,
     pub(crate) shown: State<bool>,
-    pub(crate) purpose: SheetSizePurpose,
 }
 
 impl Component for SheetSizeDialog {
@@ -31,20 +24,13 @@ impl Component for SheetSizeDialog {
         let dispatcher = self.dispatcher;
         let dialogs = self.dialogs;
         let mut shown = self.shown;
-        let purpose = self.purpose;
         let model = store.peek();
-        let first = match purpose {
-            SheetSizePurpose::Create => model.model().last_sheet_size(),
-            SheetSizePurpose::Resize => model
-                .model()
-                .sheet()
-                .map_or(model.model().last_sheet_size(), Sheet::size),
-        };
+        let first = model.model().last_sheet_size();
         let last_background = color_of(model.model().last_background());
         drop(model);
         let width = use_state(move || first.width().to_string());
         let height = use_state(move || first.height().to_string());
-        let background = use_state(move || last_background);
+        let mut background = use_state(move || last_background);
 
         let size = SheetSize::parse(&width.read(), &height.read());
 
@@ -52,53 +38,34 @@ impl Component for SheetSizeDialog {
             let Ok(size) = SheetSize::parse(&width.read(), &height.read()) else {
                 return;
             };
-            match purpose {
-                SheetSizePurpose::Create => {
-                    create_sheet(store, dispatcher, dialogs, size, *background.read());
-                }
-                SheetSizePurpose::Resize => {
-                    shown.set(false);
-                    send(
-                        store,
-                        dispatcher,
-                        dialogs,
-                        ModelEvent::SheetSizeChanged(size),
-                    );
-                }
-            }
+            create_sheet(store, dispatcher, dialogs, size, *background.read());
         };
 
         let mut dialog = dialog_frame()
             .child(label().font_size(20.).text("台紙サイズ"))
-            .child(preset_menu(size.ok(), width, height))
-            .child(side_field("横", width))
-            .child(side_field("縦", height));
-        if purpose == SheetSizePurpose::Create {
-            dialog = dialog.child(background_row(background));
-        }
+            .child(preset_menu(size.ok(), width, height, |_| {}))
+            .child(side_field("横", side_input(width)))
+            .child(side_field("縦", side_input(height)))
+            .child(background_row(*background.read(), move |color| {
+                background.set(color);
+            }));
         if size.is_err() {
             dialog = dialog.child(message(invalid_size_text()));
         }
-        dialog = dialog
-            .child(
-                Button::new()
-                    .enabled(size.is_ok())
-                    .on_press(on_confirm)
-                    .child(match purpose {
-                        SheetSizePurpose::Create => "作成",
-                        SheetSizePurpose::Resize => "変更",
-                    }),
-            )
-            .child(
-                Button::new()
-                    .on_press(move |_| shown.set(false))
-                    .child("キャンセル"),
-            );
-
-        match purpose {
-            SheetSizePurpose::Create => backdrop(dialog),
-            SheetSizePurpose::Resize => overlay(dialog),
-        }
+        backdrop(
+            dialog
+                .child(
+                    Button::new()
+                        .enabled(size.is_ok())
+                        .on_press(on_confirm)
+                        .child("作成"),
+                )
+                .child(
+                    Button::new()
+                        .on_press(move |_| shown.set(false))
+                        .child("キャンセル"),
+                ),
+        )
     }
 }
 
@@ -121,26 +88,27 @@ fn create_sheet(
     choose_background(store, dispatcher, dialogs, background);
 }
 
-fn background_row(background: State<Color>) -> Rect {
+pub(crate) fn background_row(value: Color, on_change: impl FnMut(Color) + 'static) -> Rect {
     rect()
         .horizontal()
         .cross_align(Alignment::Center)
         .spacing(8.)
         .child(label().text("背景色"))
-        .child(background_picker(background))
+        .child(background_picker(value, on_change))
 }
 
-fn invalid_size_text() -> String {
+pub(crate) fn invalid_size_text() -> String {
     format!(
         "横と縦は、1pxから{}pxまでの整数で入力してください。",
         SheetSize::MAX_SIDE
     )
 }
 
-fn preset_menu(
+pub(crate) fn preset_menu(
     size: Option<SheetSize>,
     mut width: State<String>,
     mut height: State<String>,
+    on_choose: impl Fn(SheetSize) + Clone + 'static,
 ) -> impl IntoElement {
     let selected = size.and_then(SheetSizePreset::matching);
     let selected_text = selected.map_or(NO_PRESET.to_string(), preset_text);
@@ -150,9 +118,13 @@ fn preset_menu(
         .children(SHEET_SIZE_PRESETS.iter().map(|preset| {
             MenuItem::new()
                 .selected(selected == Some(preset))
-                .on_press(move |_| {
-                    width.set(preset.size().width().to_string());
-                    height.set(preset.size().height().to_string());
+                .on_press({
+                    let on_choose = on_choose.clone();
+                    move |_| {
+                        width.set(preset.size().width().to_string());
+                        height.set(preset.size().height().to_string());
+                        on_choose(preset.size());
+                    }
                 })
                 .child(preset_text(preset))
                 .into_element()
@@ -164,7 +136,7 @@ fn preset_text(preset: &SheetSizePreset) -> String {
     format!("{} - {}x{}", preset.name(), size.width(), size.height())
 }
 
-fn side_field(name: &'static str, mut value: State<String>) -> impl IntoElement {
+pub(crate) fn side_input(mut value: State<String>) -> Input {
     let on_validate = |validator: InputValidator| {
         let is_digits = SheetSize::side_input(&validator.text()).is_some();
         validator.set_valid(is_digits);
@@ -175,15 +147,17 @@ fn side_field(name: &'static str, mut value: State<String>) -> impl IntoElement 
         value.set(digits);
     });
 
+    Input::new(setter)
+        .on_validate(on_validate)
+        .width(Size::px(120.))
+}
+
+pub(crate) fn side_field(name: &'static str, input: Input) -> impl IntoElement {
     rect()
         .horizontal()
         .cross_align(Alignment::Center)
         .spacing(8.)
         .child(label().text(name))
-        .child(
-            Input::new(setter)
-                .on_validate(on_validate)
-                .width(Size::px(120.)),
-        )
+        .child(input)
         .child(label().text("px"))
 }

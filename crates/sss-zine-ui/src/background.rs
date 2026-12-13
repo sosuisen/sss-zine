@@ -2,7 +2,7 @@ use freya::prelude::*;
 use sss_zine_core::{BackgroundColor, Event as ModelEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::{FileDialogs, dialog_frame, overlay, send};
+use crate::{FileDialogs, send};
 
 const PICKER: &str = "背景色の選択";
 const PICKER_BORDER_COLOR: (u8, u8, u8) = (128, 128, 128);
@@ -15,7 +15,7 @@ pub(crate) fn background_of(color: Color) -> BackgroundColor {
     BackgroundColor::new(color.r(), color.g(), color.b())
 }
 
-pub(crate) fn background_picker(mut value: State<Color>) -> Rect {
+pub(crate) fn background_picker(value: Color, on_change: impl FnMut(Color) + 'static) -> Rect {
     rect()
         .a11y_alt(PICKER)
         .corner_radius(4.)
@@ -25,7 +25,7 @@ pub(crate) fn background_picker(mut value: State<Color>) -> Rect {
                 .width(1.)
                 .alignment(BorderAlignment::Outer),
         )
-        .child(ColorPicker::new(move |color| value.set(color)).value(*value.read()))
+        .child(ColorPicker::new(on_change).value(value))
 }
 
 pub(crate) fn choose_background(
@@ -42,7 +42,7 @@ pub(crate) fn choose_background(
     );
 }
 
-pub(crate) fn sheet_row(mut is_changing: State<bool>, mut is_resizing: State<bool>) -> Rect {
+pub(crate) fn sheet_row(mut is_settings: State<bool>) -> Rect {
     rect()
         .horizontal()
         .width(Size::fill())
@@ -53,62 +53,7 @@ pub(crate) fn sheet_row(mut is_changing: State<bool>, mut is_resizing: State<boo
         .child(label().text("台紙"))
         .child(
             Button::new()
-                .on_press(move |_| is_changing.set(true))
-                .child("背景色変更"),
+                .on_press(move |_| is_settings.set(true))
+                .child("設定"),
         )
-        .child(
-            Button::new()
-                .on_press(move |_| is_resizing.set(true))
-                .child("サイズ変更"),
-        )
-}
-
-#[derive(PartialEq)]
-pub(crate) struct BackgroundDialog {
-    pub(crate) store: State<Store>,
-    pub(crate) dispatcher: State<Dispatcher>,
-    pub(crate) dialogs: State<FileDialogs>,
-    pub(crate) is_changing: State<bool>,
-}
-
-impl Component for BackgroundDialog {
-    fn render(&self) -> impl IntoElement {
-        let store = self.store;
-        let dispatcher = self.dispatcher;
-        let dialogs = self.dialogs;
-        let mut is_changing = self.is_changing;
-        let current = color_of(
-            store
-                .peek()
-                .model()
-                .sheet()
-                .expect("contract: the background dialog is shown on the sheet screen")
-                .background(),
-        );
-        let value = use_state(move || current);
-
-        overlay(
-            dialog_frame()
-                .child(label().font_size(20.).text("背景色"))
-                .child(background_picker(value))
-                .child(
-                    rect()
-                        .horizontal()
-                        .spacing(12.)
-                        .child(
-                            Button::new()
-                                .on_press(move |_| {
-                                    is_changing.set(false);
-                                    choose_background(store, dispatcher, dialogs, *value.read());
-                                })
-                                .child("OK"),
-                        )
-                        .child(
-                            Button::new()
-                                .on_press(move |_| is_changing.set(false))
-                                .child("キャンセル"),
-                        ),
-                ),
-        )
-    }
 }
