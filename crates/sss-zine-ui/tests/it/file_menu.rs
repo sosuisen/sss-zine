@@ -451,3 +451,59 @@ fn file_menu_items_have_the_menu_item_role() {
         assert!(roles.contains(&AccessibilityRole::MenuItem), "{item}");
     }
 }
+
+fn picture(runner: &mut TestingRunner) -> image::RgbImage {
+    image::load_from_memory(runner.render().as_bytes())
+        .unwrap()
+        .to_rgb8()
+}
+
+fn brightest_in(picture: &image::RgbImage, area: Area) -> u8 {
+    let (left, top) = (area.left as u32, area.top as u32);
+    (top..area.bottom() as u32)
+        .flat_map(|y| (left..area.right() as u32).map(move |x| (x, y)))
+        .map(|(x, y)| picture.get_pixel(x, y).0.into_iter().min().unwrap())
+        .max()
+        .unwrap()
+}
+
+fn background_at(picture: &image::RgbImage, area: Area) -> u8 {
+    picture
+        .get_pixel(area.left as u32, area.top as u32)
+        .0
+        .into_iter()
+        .max()
+        .unwrap()
+}
+
+fn file_label(runner: &TestingRunner) -> Area {
+    label_area(runner, |label| label == FILE).expect("missing the file menu")
+}
+
+// 「ファイル」の文字は、暗いメニューバーの上で明るい色で描かれる。
+#[test]
+fn file_menu_text_is_light_on_the_dark_bar() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+    let area = file_label(&runner);
+
+    let picture = picture(&mut runner);
+
+    assert!(brightest_in(&picture, area) >= 230);
+    assert!(background_at(&picture, area) <= 60);
+}
+
+// マウスを「ファイル」に重ねても、文字は明るい色のままで、背景は暗いままである。
+#[test]
+fn file_menu_text_stays_light_on_a_dark_background_under_the_cursor() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+    let area = file_label(&runner);
+    runner.move_cursor((f64::from(area.center().0), f64::from(area.center().1)));
+    runner.sync_and_update();
+
+    let picture = picture(&mut runner);
+
+    assert!(brightest_in(&picture, area) >= 230);
+    assert!(background_at(&picture, area) <= 100);
+}
