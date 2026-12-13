@@ -446,11 +446,9 @@ impl Model {
             .sheet
             .as_ref()
             .expect("contract: ObjectClicked must not arrive before the sheet is made");
-        let object = sheet
-            .objects
-            .iter()
-            .find(|object| object.id() == id)
-            .expect("contract: ObjectClicked must name an object on the sheet");
+        let Some(object) = sheet.objects.iter().find(|object| object.id() == id) else {
+            return;
+        };
         let selection = match object {
             Object::Image(_) => Selection::ImageSelected(id),
             Object::Text(_) => Selection::TextSelected(id),
