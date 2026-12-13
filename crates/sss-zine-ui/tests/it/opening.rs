@@ -12,7 +12,7 @@ use super::saving::{FakeDialog, press_save, says_that_the_save_failed, show};
 use super::selection::frame_areas;
 use super::sheet_view::{
     Area, NEW_SHEET, drop_files, image_areas, label_area, plain_png, sheet_area,
-    show_sheet_with_dialogs, start_with_dialogs, wait_for_color,
+    show_sheet_with_dialogs, start_with_dialogs, toolbar_area, wait_for_color,
 };
 use super::text::{add_sample_text, click, items, press_add_text, text_areas};
 
@@ -97,22 +97,26 @@ fn assert_is_inside_the_dialog(message: Area, below: Area) {
     assert!(message.top >= below.bottom(), "{message:?} {below:?}");
 }
 
-// テキストオブジェクトを選択していて、開けなかった知らせも出ているときに、ウィンドウが狭くても、台紙のサイズは、フォントの欄の右にある。重ならない。
+// テキストオブジェクトを選択していて、開けなかった知らせも出ているときに、ウィンドウの幅が、収まる最小に近い1060pxでも、ツールバーは1行に収まる。高さは知らせがないときと同じで、「px」の右の端は、ツールバーの右の端の内側にある。
 #[test]
-fn sheet_size_does_not_cover_the_font_row_in_a_narrow_window() {
+fn toolbar_stays_on_one_line_at_1060px_with_the_open_failure() {
     let dir = TempDir::new().unwrap();
     let dialog = FakeDialog::opening(dir.path().join("missing.zine"));
     let mut runner =
-        show_sheet_with_dialogs(dir.path(), (700., 768.), (600, 400), 1., dialog.dialogs());
+        show_sheet_with_dialogs(dir.path(), (1060., 768.), (600, 400), 1., dialog.dialogs());
     add_sample_text(&mut runner);
+    let height = toolbar_area(&runner).height;
+
     press(&mut runner, OPEN);
 
+    let toolbar = toolbar_area(&runner);
     let unit = label_area(&runner, |text| text == "px").expect("missing the unit label");
-    let size = area(&runner, "600px × 400px");
-    assert!(unit.right() <= size.left, "{unit:?} {size:?}");
+    assert!(has_label(&runner, OPEN_FAILED));
+    assert_eq!(toolbar.height.round(), height.round(), "{toolbar:?}");
+    assert!(unit.right() <= toolbar.right(), "{unit:?} {toolbar:?}");
 }
 
-// ツールバーの「保存」のボタンの右に、「開く」のボタンがある。台紙のサイズの表示は、その右にある。ボタンは、台紙より上にある。
+// ツールバーの「保存」のボタンの右に、「開く」のボタンがある。ボタンは、台紙より上にある。
 #[test]
 fn open_button_is_right_of_the_save_button_in_the_toolbar() {
     let dir = TempDir::new().unwrap();
@@ -120,11 +124,9 @@ fn open_button_is_right_of_the_save_button_in_the_toolbar() {
 
     let save = area(&runner, SAVE);
     let open = area(&runner, OPEN);
-    let size = area(&runner, "600px × 400px");
     let sheet = sheet_area(&runner);
 
     assert!(save.right() <= open.left, "{save:?} {open:?}");
-    assert!(open.right() <= size.left, "{open:?} {size:?}");
     assert!(open.bottom() <= sheet.top, "{open:?} {sheet:?}");
 }
 
@@ -144,7 +146,7 @@ fn pressing_open_in_the_toolbar_shows_the_open_dialog_every_time() {
     assert_eq!(dialog.asked(), [""; 0]);
 }
 
-// ツールバーの「開く」を押してファイルを選ぶと、台紙が、ファイルの台紙に置き換わる。ツールバーのサイズ、パネルの項目、台紙の上の画像が、保存したときのものになる。前の台紙のテキストオブジェクトは、残らない。何も選択されていない。知らせは、表示されない。
+// ツールバーの「開く」を押してファイルを選ぶと、台紙が、ファイルの台紙に置き換わる。パネルのサイズ、パネルの項目、台紙の上の画像が、保存したときのものになる。前の台紙のテキストオブジェクトは、残らない。何も選択されていない。知らせは、表示されない。
 #[test]
 fn file_chosen_from_the_toolbar_replaces_the_sheet() {
     let dir = TempDir::new().unwrap();
@@ -201,7 +203,7 @@ fn cancelled_open_dialog_changes_nothing_on_the_sheet_screen() {
     assert_eq!(item_names(&runner).len(), 2);
 }
 
-// 開けなかったときは、ツールバーの台紙のサイズの左に「ファイルを開けませんでした。」と表示される。ないファイルを選んで確かめる。押す前は、表示されない。台紙は、そのまま残る。
+// 開けなかったときは、ツールバーに「ファイルを開けませんでした。」と表示される。ないファイルを選んで確かめる。押す前は、表示されない。台紙は、そのまま残る。
 #[test]
 fn file_that_cannot_be_opened_is_told_in_the_toolbar() {
     let dir = TempDir::new().unwrap();
@@ -214,9 +216,7 @@ fn file_that_cannot_be_opened_is_told_in_the_toolbar() {
     press(&mut runner, OPEN);
 
     let message = area(&runner, OPEN_FAILED);
-    let size = area(&runner, "600px × 400px");
     let sheet = sheet_area(&runner);
-    assert!(message.right() <= size.left, "{message:?} {size:?}");
     assert!(message.bottom() <= sheet.top, "{message:?} {sheet:?}");
     assert!(!has_label(&runner, NEWER_VERSION));
     assert_eq!(item_names(&runner), before);

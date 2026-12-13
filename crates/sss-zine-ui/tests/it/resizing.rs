@@ -352,13 +352,13 @@ fn outer_part_of_a_handle_also_resizes() {
     );
 }
 
-// ハンドルのない所をつかんでドラッグすると、テキストオブジェクトは動き、大きさは変わらない。枠の上の辺のすぐ内側で、左上のハンドルから20px右をつかむ。
+// ハンドルのない所で枠の線をつかんでドラッグすると、テキストオブジェクトは動き、大きさは変わらない。枠の上の辺のすぐ外側で、左上のハンドルから20px右をつかむ。
 #[test]
 fn drag_that_starts_beside_a_handle_moves_the_text_object() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_text(&dir, (600, 400));
     let before = frame_areas(&runner)[0];
-    let from = (before.left + 20., before.top + 2.);
+    let from = (before.left + 20., before.top - 2.);
 
     drag(&mut runner, from, (from.0 + 35., from.1 + 25.));
 
@@ -456,9 +456,9 @@ fn only_the_corner_handles_are_shown_when_both_sides_are_below_24_pixels() {
     );
 }
 
-// 画面の上で幅20px、高さ6pxほどの小さなテキストオブジェクトも、枠の中央をつかんでドラッグすると動き、大きさは変わらない。縮めて表示された台紙で、右下のハンドルで小さくしてから確かめる。
+// 画面の上で幅20px、高さ6pxほどの小さなテキストオブジェクトも、枠の線の上側の中央をつかんでドラッグすると動き、大きさは変わらない。四隅のハンドルの間に、つかめる所が残る。縮めて表示された台紙で、右下のハンドルで小さくしてから確かめる。
 #[test]
-fn small_text_object_moves_when_its_center_is_dragged() {
+fn small_text_object_moves_when_the_middle_of_its_top_line_is_grabbed() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_text(&dir, (2400, 1600));
     let before = frame_areas(&runner)[0];
@@ -469,9 +469,9 @@ fn small_text_object_moves_when_its_center_is_dragged() {
     );
     let small = frame_areas(&runner)[0];
     assert!(small.width < 24. && small.height <= 8., "{small:?}");
-    let center = small.center();
+    let from = (small.center().0, small.top - 5.);
 
-    drag(&mut runner, center, (center.0 + 30., center.1 + 20.));
+    drag(&mut runner, from, (from.0 + 30., from.1 + 20.));
 
     assert_changed(frame_areas(&runner)[0], small, (30., 20., 0., 0.), "move");
 }
@@ -500,17 +500,14 @@ fn cursor_over_a_handle_of_an_image_shows_the_direction_of_its_resize() {
     }
 }
 
-// ハンドルのない所では、カーソルは、ふつうの矢印のままである。
+// ハンドルも枠もつかめる所もない所では、カーソルは、ふつうの矢印のままである。
 #[test]
 fn cursor_away_from_the_handles_stays_the_default_arrow() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_text(&dir, (600, 400));
-    let frame = frame_areas(&runner)[0];
     let sheet = sheet_area(&runner);
 
     for at in [
-        frame.center(),
-        (frame.left + 20., frame.top + 2.),
         (sheet.right() - 10., sheet.bottom() - 10.),
         (sheet.left - 10., sheet.top),
     ] {
@@ -518,7 +515,7 @@ fn cursor_away_from_the_handles_stays_the_default_arrow() {
     }
 }
 
-// リサイズのドラッグの間は、カーソルがハンドルから外れても、ボタンを離すまで、そのハンドルのカーソルのままである。
+// リサイズのドラッグの間は、カーソルがハンドルから外れても、ボタンを離すまで、そのハンドルのカーソルのままである。離した所は、広がった枠の線の上なので、離すと移動の形になる。
 #[test]
 fn cursor_keeps_the_resize_shape_until_the_button_is_released() {
     let dir = TempDir::new().unwrap();
@@ -529,7 +526,7 @@ fn cursor_keeps_the_resize_shape_until_the_button_is_released() {
 
     assert_eq!(cursor_at(&mut runner, to), CursorIcon::EwResize);
     runner.release_cursor(point(to));
-    assert_eq!(cursor_at(&mut runner, to), CursorIcon::Default);
+    assert_eq!(cursor_at(&mut runner, to), CursorIcon::Move);
 }
 
 // リサイズしたテキストオブジェクトの文字は、PNGでも、新しい幅で折り返される。ハンドルは、PNGに描かれない。左の辺を右へ200px動かすと、枠は、台紙の左から300pxから500pxまでになる。

@@ -88,7 +88,7 @@ fn leave_field_by(runner: &mut TestingRunner, key: NamedKey) {
     runner.poll(Duration::from_millis(10), Duration::from_millis(300));
 }
 
-fn focus_field(runner: &mut TestingRunner) {
+pub(super) fn focus_field(runner: &mut TestingRunner) {
     let (x, y) = font_size_fields(runner)[0].area.center();
     let center = (f64::from(x), f64::from(y));
     runner.press_cursor(center);
@@ -316,8 +316,17 @@ fn field_follows_the_text_object_selected_while_the_field_has_the_focus() {
 }
 
 fn file_with_a_text_object(dir: &Path, font_size: u32) -> PathBuf {
+    file_with_objects(
+        dir,
+        &format!(
+            r#"{{"type": "text", "x": 0, "y": 0, "width": 400, "height": 100, "font_size": {font_size}, "text": "大"}}"#
+        ),
+    )
+}
+
+pub(super) fn file_with_objects(dir: &Path, objects: &str) -> PathBuf {
     let manifest = format!(
-        r#"{{"version": 1, "sheet": {{"width": 600, "height": 400}}, "objects": [{{"type": "text", "x": 0, "y": 0, "width": 400, "height": 100, "font_size": {font_size}, "text": "大"}}]}}"#
+        r#"{{"version": 1, "sheet": {{"width": 600, "height": 400}}, "objects": [{objects}]}}"#
     );
     let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
     let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
@@ -364,4 +373,24 @@ fn exported_png_draws_the_characters_at_the_new_font_size() {
 fn character_height(picture: &RgbaImage) -> u32 {
     let rows: Vec<u32> = dark_pixels(picture).iter().map(|(_, y)| *y).collect();
     rows.iter().max().unwrap() - rows.iter().min().unwrap() + 1
+}
+
+// 入力欄にフォーカスがあるときに、テキストオブジェクトの文字をクリックすると、フォーカスはテキストオブジェクトに移る。打った文字は、テキストオブジェクトに入る。
+#[test]
+fn clicking_the_characters_moves_the_focus_from_the_field_to_the_text_object() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    focus_field(&mut runner);
+
+    let frame = frame_areas(&runner)[0];
+    let at = (f64::from(frame.left + 2.), f64::from(frame.top + 10.));
+    runner.press_cursor(at);
+    runner.sync_and_update();
+    runner.release_cursor(at);
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    type_characters(&mut runner, "a");
+
+    assert_eq!(shown_characters(&runner), ["aテキスト"]);
+    assert_eq!(field_text(&runner), "32");
 }

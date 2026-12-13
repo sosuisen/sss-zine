@@ -16,7 +16,7 @@ pub(super) struct ShownText {
     pub(super) cursor: Option<usize>,
     pub(super) highlights: Vec<(usize, usize)>,
     role: AccessibilityRole,
-    area: Area,
+    pub(super) area: Area,
 }
 
 pub(super) fn shown_texts(runner: &TestingRunner) -> Vec<ShownText> {
