@@ -3,6 +3,8 @@ use sss_zine_core::{RgbColor, RgbColorError};
 
 pub(crate) const COLOR_CODE: &str = "色のコード";
 const COLOR_CODE_REASON: &str = "色のコードは、「#RRGGBB」か「RRGGBB」の形で入力してください。";
+const MAX_LENGTH: usize = 7;
+const FIELD_WIDTH: f32 = 93.;
 
 pub(crate) fn color_code_field(
     name: &'static str,
@@ -28,7 +30,11 @@ pub(crate) fn color_code_field(
         .child(
             Input::new(setter)
                 .a11y_id(focus)
-                .width(Size::px(100.))
+                .width(Size::px(FIELD_WIDTH))
+                .on_validate(|validator: InputValidator| {
+                    let length = validator.text().chars().count();
+                    validator.set_valid(length <= MAX_LENGTH);
+                })
                 .on_submit(move |_| on_submit()),
         )
 }

@@ -104,13 +104,13 @@ fn assert_is_inside_the_dialog(message: Area, below: Area) {
     assert!(message.top >= below.bottom(), "{message:?} {below:?}");
 }
 
-// テキストオブジェクトを選択していて、開けなかった知らせも出ているときに、ウィンドウの幅が、収まる最小に近い1180pxでも、ツールバーは1行に収まる。高さは知らせがないときと同じで、右の端の文字の色のコードの欄は、ツールバーの右の端の内側にある。
+// テキストオブジェクトを選択していて、開けなかった知らせも出ているときに、ウィンドウの幅が、収まる最小に近い1170pxでも、ツールバーは1行に収まる。高さは知らせがないときと同じで、右の端の文字の色のコードの欄は、ツールバーの右の端の内側にある。
 #[test]
-fn toolbar_stays_on_one_line_at_1180px_with_the_open_failure() {
+fn toolbar_stays_on_one_line_at_1170px_with_the_open_failure() {
     let dir = TempDir::new().unwrap();
     let dialog = FakeDialog::opening(dir.path().join("missing.zine"));
     let mut runner =
-        show_sheet_with_dialogs(dir.path(), (1180., 768.), (600, 400), 1., dialog.dialogs());
+        show_sheet_with_dialogs(dir.path(), (1170., 768.), (600, 400), 1., dialog.dialogs());
     add_sample_text(&mut runner);
     let height = toolbar_area(&runner).height;
 
