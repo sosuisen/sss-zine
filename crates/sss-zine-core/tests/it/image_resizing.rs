@@ -1,4 +1,8 @@
-use sss_zine_core::{ImageSelectedEvent, MAX_SAVE_FILE_SIZE, Model, ResizeHandle, read_zine};
+use std::path::PathBuf;
+
+use sss_zine_core::{
+    Event, ImageSelectedEvent, MAX_SAVE_FILE_SIZE, Model, ResizeHandle, read_zine,
+};
 
 use super::images::{drop_at, images_of, model_with_sheet, png};
 use super::saving::{entry, saved};
@@ -133,4 +137,79 @@ fn resized_image_is_saved_at_its_new_size_with_the_original_pixels() {
         (400, 350, 300, 100)
     );
     assert_eq!(image.pixels(), &pixels);
+}
+
+// 角のハンドルが保つ比は、イベントが運ぶ比である。今の画像の幅と高さの比ではない。200px×100pxの画像を、1対1の比で広げる。
+#[test]
+fn corner_handle_keeps_the_ratio_that_the_event_carries() {
+    let mut model = model_with_image();
+
+    resize(
+        &mut model,
+        ResizeHandle::BottomRight,
+        (700., 460.),
+        (100, 100),
+    );
+
+    assert_eq!(frames(&model), [(400, 350, 300, 300)]);
+}
+
+// 角のハンドルでは、渡した点を整数に丸めてから、比を保った幅と高さを決め、それぞれを整数に丸める。比が3対2で、右の辺を700.6へ動かすと、幅は301px、高さは200.67pxを丸めた201pxになる。
+#[test]
+fn size_kept_in_ratio_is_rounded_to_whole_pixels() {
+    let mut model = model_with_image();
+
+    resize(&mut model, ResizeHandle::BottomRight, (700.6, 0.), (3, 2));
+
+    assert_eq!(frames(&model), [(400, 350, 301, 201)]);
+}
+
+// 整数で表せないほど遠い点へ角のハンドルを動かしても、値は一周せず、表せる端で止まる。
+#[test]
+fn far_point_of_a_corner_handle_stops_at_the_limit_of_the_integers() {
+    let mut model = model_with_image();
+
+    resize(
+        &mut model,
+        ResizeHandle::TopLeft,
+        (f32::MIN, f32::MIN),
+        (200, 100),
+    );
+
+    assert_eq!(
+        frames(&model),
+        [(i32::MIN, i32::MIN, u32::MAX, 2_147_484_098)]
+    );
+}
+
+// 大きさが変わるのは、選択されている画像だけである。ほかの画像とテキストオブジェクトは変わらない。選択も変わらない。
+#[test]
+fn only_the_selected_image_is_resized() {
+    let mut model = model_with_sheet();
+    model.handle(Event::AddTextPressed);
+    drop_at(&mut model, &png("first.png", 20, 10), 100., 100.);
+    drop_at(&mut model, &png("second.png", 200, 100), 500., 400.);
+    let before = model.sheet().unwrap().objects()[..2].to_vec();
+    let selection = model.selection();
+
+    resize(&mut model, ResizeHandle::Right, (700., 0.), (200, 100));
+
+    assert_eq!(model.sheet().unwrap().objects()[..2], before);
+    assert_eq!(frames(&model)[1], (400, 350, 300, 100));
+    assert_eq!(model.selection(), selection);
+}
+
+// 画像のリサイズは、描き手の操作である。保存の失敗の表示は消える。
+#[test]
+fn resizing_an_image_forgets_a_failed_save() {
+    let mut model = model_with_image();
+    model.handle(Event::SaveFileWritten {
+        path: PathBuf::from("sample.zine"),
+        succeeded: false,
+    });
+    assert!(model.has_save_failed());
+
+    resize(&mut model, ResizeHandle::Right, (700., 0.), (200, 100));
+
+    assert!(!model.has_save_failed());
 }
