@@ -2,6 +2,7 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
+use super::selection::frame_areas;
 use super::sheet_view::{Area, area_of, drop_files, label_area, plain_png, show_sheet};
 use super::text::{add_sample_text, click, items};
 use super::typing::compose;
@@ -143,4 +144,18 @@ fn composing_characters_go_to_the_field_while_it_has_the_focus() {
 
     assert_eq!(shown_characters(&runner), ["テキスト"]);
     assert_eq!(shown_font_sizes(&runner), [32.]);
+}
+
+// 入力欄をクリックしても、テキストオブジェクトの選択は外れない。パネルの項目は選択されたままで、選択の枠も出たままである。
+#[test]
+fn clicking_the_field_keeps_the_text_object_selected() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+
+    focus_field(&mut runner);
+
+    assert!(items(&runner)[0].is_selected);
+    assert_eq!(frame_areas(&runner).len(), 1);
+    assert_eq!(field_text(&runner), "32");
 }
