@@ -355,8 +355,13 @@ fn exported_png_has_the_changed_size() {
 }
 
 const COLOR_CODE_REASON: &str = "色のコードは、「#RRGGBB」か「RRGGBB」の形で入力してください。";
+const DIALOG_DIM: f32 = 0.6;
 const WHITE: [u8; 3] = [255, 255, 255];
 const RED: [u8; 3] = [255, 0, 0];
+
+fn sheet_color_under_dialog(runner: &mut TestingRunner) -> [u8; 3] {
+    sheet_color(runner).map(|channel| (f32::from(channel) / DIALOG_DIM).round().min(255.) as u8)
+}
 
 fn press_enter() -> PlatformEvent {
     PlatformEvent::Keyboard {
@@ -397,7 +402,7 @@ fn enter_in_the_color_code_field_paints_the_sheet() {
     press_enter_now(&mut runner);
 
     assert!(has_label(&runner, CLOSE));
-    assert_eq!(sheet_color(&mut runner), RED);
+    assert_eq!(sheet_color_under_dialog(&mut runner), RED);
 }
 
 // 「#」がなくても、英字が大文字でも、台紙がその色になる。欄の値は、「#」と小文字の形に直る。
@@ -409,7 +414,7 @@ fn color_code_without_a_hash_and_in_capitals_is_accepted() {
 
     press_enter_now(&mut runner);
 
-    assert_eq!(sheet_color(&mut runner), [0, 255, 0]);
+    assert_eq!(sheet_color_under_dialog(&mut runner), [0, 255, 0]);
     assert_eq!(color_code_text(&runner), "#00ff00");
 }
 
@@ -423,7 +428,7 @@ fn leaving_the_color_code_field_paints_the_sheet() {
     runner.click_cursor(dialog_fields(&runner)[0].center);
     runner.poll(Duration::from_millis(10), Duration::from_millis(300));
 
-    assert_eq!(sheet_color(&mut runner), RED);
+    assert_eq!(sheet_color_under_dialog(&mut runner), RED);
 }
 
 // 色のコードを打っただけでは、Enterも押さず、フォーカスも外さない間は、台紙の色は変わらない。
@@ -434,7 +439,7 @@ fn typing_alone_does_not_paint_the_sheet() {
 
     type_color_code(&mut runner, "ff0000");
 
-    assert_eq!(sheet_color(&mut runner), WHITE);
+    assert_eq!(sheet_color_under_dialog(&mut runner), WHITE);
 }
 
 // 色のコードにならない値でEnterを押すと、台紙の色は変わらず、理由が表示される。欄には、打った値が残る。
@@ -446,7 +451,7 @@ fn invalid_color_code_keeps_the_sheet_and_shows_the_reason() {
 
     press_enter_now(&mut runner);
 
-    assert_eq!(sheet_color(&mut runner), WHITE);
+    assert_eq!(sheet_color_under_dialog(&mut runner), WHITE);
     assert!(has_label(&runner, COLOR_CODE_REASON));
     assert_eq!(color_code_text(&runner), "12345");
 }
@@ -471,9 +476,11 @@ fn picked_color_updates_the_color_code_field() {
 
     pick_black(&mut runner);
 
+    runner.sync_and_update();
     let shown = BackgroundColor::parse(&color_code_text(&runner)).unwrap();
-    let painted = sheet_color(&mut runner);
-    assert_eq!([shown.red(), shown.green(), shown.blue()], painted);
+    let painted = sheet_color_under_dialog(&mut runner);
+    let shown = [shown.red(), shown.green(), shown.blue()];
+    assert_eq!(shown, painted);
     assert!(is_dark(painted), "{painted:?}");
 }
 
@@ -556,7 +563,7 @@ fn enter_in_the_same_batch_as_leaving_the_field_does_not_panic() {
     send_in_one_batch(&mut runner, events);
 
     assert!(has_label(&runner, TITLE));
-    assert_eq!(sheet_color(&mut runner), RED);
+    assert_eq!(sheet_color_under_dialog(&mut runner), RED);
 }
 
 // 色のコードの欄を空にする打鍵と、Enterと、「閉じる」の押下が、描き直す前にまとめて届いても、止まらない。台紙の色は変わらない。
