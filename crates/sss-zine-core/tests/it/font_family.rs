@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use sss_zine_core::{
     Effect, Event, FileEffect, MAX_SAVE_FILE_SIZE, Model, Selection, SheetSize, TextSelectedEvent,
     read_zine,
@@ -132,9 +134,97 @@ fn chosen_font_is_returned_as_settings_and_used_on_the_next_launch() {
 
     let effects = change_font_family(&mut first, Some("Sample Serif"));
 
-    let mut second = Model::new(Some(&written_settings(&effects)));
+    let mut second = model_after_launch(&written_settings(&effects));
     assert_eq!(second.last_sheet_size(), SheetSize::new(1000, 800).unwrap());
-    second.handle(Event::SheetSizeChosen(second.last_sheet_size()));
     add_text(&mut second);
     assert_eq!(font_families(&second), [Some("Sample Serif".to_owned())]);
+}
+
+fn model_after_launch(settings: &str) -> Model {
+    let mut model = Model::new(Some(settings));
+    model.handle(Event::SheetSizeChosen(model.last_sheet_size()));
+    model
+}
+
+// 「既定のフォント」を選ぶと、新しいテキストオブジェクトは、既定のフォントで始まる。次の起動でも同じである。
+#[test]
+fn new_text_object_starts_with_the_default_font_after_the_default_font_is_chosen() {
+    let mut first = model_with_sheet();
+    add_text(&mut first);
+    change_font_family(&mut first, Some("Sample Serif"));
+
+    let effects = change_font_family(&mut first, None);
+    add_text(&mut first);
+
+    assert_eq!(font_families(&first), [None, None]);
+    let mut second = model_after_launch(&written_settings(&effects));
+    add_text(&mut second);
+    assert_eq!(font_families(&second), [None]);
+}
+
+// 保存のファイルを開いても、覚えたフォントは変わらない。ファイルのテキストオブジェクトが別のフォントを持っていても同じである。
+#[test]
+fn opening_a_file_does_not_change_the_font_chosen_last() {
+    let mut source = model_with_sheet();
+    add_text(&mut source);
+    change_font_family(&mut source, Some("Sample Serif"));
+    let mut model = model_with_sheet();
+    add_text(&mut model);
+    change_font_family(&mut model, Some("Sample Sans"));
+
+    model.handle(Event::SaveFileRead {
+        path: PathBuf::from("sample.zine"),
+        bytes: Some(saved(&mut source)),
+    });
+    add_text(&mut model);
+
+    assert_eq!(
+        font_families(&model),
+        [
+            Some("Sample Serif".to_owned()),
+            Some("Sample Sans".to_owned())
+        ]
+    );
+}
+
+// 別のフォントのテキストオブジェクトを選択しても、覚えたフォントは変わらない。
+#[test]
+fn selecting_a_text_object_does_not_change_the_font_chosen_last() {
+    let mut model = model_with_sheet();
+    let serif = add_text(&mut model);
+    change_font_family(&mut model, Some("Sample Serif"));
+    add_text(&mut model);
+    change_font_family(&mut model, Some("Sample Sans"));
+
+    model.handle(Event::ObjectClicked(serif));
+    add_text(&mut model);
+
+    assert_eq!(font_families(&model)[2], Some("Sample Sans".to_owned()));
+}
+
+// フォントの項目がない前の版の設定のファイルでは、台紙のサイズは読まれ、新しいテキストオブジェクトは既定のフォントで始まる。
+#[test]
+fn settings_without_a_font_give_the_default_font() {
+    let mut model = model_after_launch(r#"{"sheet_width": 640, "sheet_height": 480}"#);
+
+    add_text(&mut model);
+
+    assert_eq!(model.last_sheet_size(), SheetSize::new(640, 480).unwrap());
+    assert_eq!(font_families(&model), [None]);
+}
+
+// 台紙を作ったときに書く設定のファイルにも、覚えたフォントが残る。
+#[test]
+fn settings_written_for_a_new_sheet_keep_the_font_chosen_last() {
+    let mut first = model_with_sheet();
+    add_text(&mut first);
+    let effects = change_font_family(&mut first, Some("Sample Serif"));
+    let mut second = Model::new(Some(&written_settings(&effects)));
+
+    let effects = second.handle(Event::SheetSizeChosen(SheetSize::new(640, 480).unwrap()));
+
+    let mut third = model_after_launch(&written_settings(&effects));
+    add_text(&mut third);
+    assert_eq!(third.last_sheet_size(), SheetSize::new(640, 480).unwrap());
+    assert_eq!(font_families(&third), [Some("Sample Serif".to_owned())]);
 }
