@@ -225,5 +225,8 @@ pub enum TextSelectedEvent {
     /// The artist chose a font in the font menu.
     ///
     /// The text object gets the font family. [`None`] gives it the default font.
+    /// The model remembers the font for the next new text object, even when the text object
+    /// has it already. Choosing the font the text object has already is not an operation of
+    /// the artist, so it keeps the failure messages.
     FontFamilyChanged(Option<String>),
 }
