@@ -7,7 +7,7 @@ use tempfile::TempDir;
 use super::sheet_settings::show_settings;
 use super::sheet_size_dialog::{backspaces, color_code_field};
 
-fn duplicate_children(update: &TreeUpdate) -> Vec<NodeId> {
+pub(super) fn duplicate_children(update: &TreeUpdate) -> Vec<NodeId> {
     let mut seen = HashSet::new();
     update
         .nodes
