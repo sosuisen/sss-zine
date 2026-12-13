@@ -1,4 +1,7 @@
-use crate::{ObjectId, RgbColor, TextAlign, resize::Frame, text_format::TextFormat};
+use crate::{
+    LetterSpacing, LineHeight, ObjectId, RgbColor, TextAlign, resize::Frame,
+    text_format::TextFormat,
+};
 
 /// A text on the sheet.
 ///
@@ -60,6 +63,16 @@ impl TextObject {
     /// Returns how the lines sit between the left and the right sides of the frame.
     pub fn align(&self) -> TextAlign {
         self.format.align
+    }
+
+    /// Returns the space between the characters.
+    pub fn letter_spacing(&self) -> LetterSpacing {
+        self.format.letter_spacing
+    }
+
+    /// Returns the height of the lines.
+    pub fn line_height(&self) -> LineHeight {
+        self.format.line_height
     }
 
     /// Returns the width of the frame in pixels of the sheet.
