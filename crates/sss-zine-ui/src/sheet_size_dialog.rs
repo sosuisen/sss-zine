@@ -1,21 +1,28 @@
 use freya::prelude::*;
-use sss_zine_core::{Event as ModelEvent, SHEET_SIZE_PRESETS, SheetSize, SheetSizePreset};
+use sss_zine_core::{Event as ModelEvent, SHEET_SIZE_PRESETS, Sheet, SheetSize, SheetSizePreset};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
     FileDialogs, backdrop,
     background::{background_picker, choose_background, color_of},
-    dialog_frame, message, send,
+    dialog_frame, message, overlay, send,
 };
 
 const NO_PRESET: &str = "ユーザー指定値";
+
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum SheetSizePurpose {
+    Create,
+    Resize,
+}
 
 #[derive(PartialEq)]
 pub(crate) struct SheetSizeDialog {
     pub(crate) store: State<Store>,
     pub(crate) dispatcher: State<Dispatcher>,
     pub(crate) dialogs: State<FileDialogs>,
-    pub(crate) creating: State<bool>,
+    pub(crate) shown: State<bool>,
+    pub(crate) purpose: SheetSizePurpose,
 }
 
 impl Component for SheetSizeDialog {
@@ -23,43 +30,51 @@ impl Component for SheetSizeDialog {
         let store = self.store;
         let dispatcher = self.dispatcher;
         let dialogs = self.dialogs;
-        let mut creating = self.creating;
-        let last = store.peek().model().last_sheet_size();
-        let width = use_state(move || last.width().to_string());
-        let height = use_state(move || last.height().to_string());
-        let last_background = color_of(store.peek().model().last_background());
+        let mut shown = self.shown;
+        let purpose = self.purpose;
+        let model = store.peek();
+        let first = match purpose {
+            SheetSizePurpose::Create => model.model().last_sheet_size(),
+            SheetSizePurpose::Resize => model
+                .model()
+                .sheet()
+                .map_or(model.model().last_sheet_size(), Sheet::size),
+        };
+        let last_background = color_of(model.model().last_background());
+        drop(model);
+        let width = use_state(move || first.width().to_string());
+        let height = use_state(move || first.height().to_string());
         let background = use_state(move || last_background);
 
         let size = SheetSize::parse(&width.read(), &height.read());
 
-        let on_create = move |_| {
-            if store.peek().model().sheet().is_some() {
-                return;
-            }
+        let on_confirm = move |_| {
             let size = SheetSize::parse(&width.read(), &height.read())
-                .expect("contract: the create button is disabled while the fields are wrong");
-            send(
-                store,
-                dispatcher,
-                dialogs,
-                ModelEvent::SheetSizeChosen(size),
-            );
-            choose_background(store, dispatcher, dialogs, *background.read());
+                .expect("contract: the confirm button is disabled while the fields are wrong");
+            match purpose {
+                SheetSizePurpose::Create => {
+                    create_sheet(store, dispatcher, dialogs, size, *background.read());
+                }
+                SheetSizePurpose::Resize => {
+                    shown.set(false);
+                    send(
+                        store,
+                        dispatcher,
+                        dialogs,
+                        ModelEvent::SheetSizeChanged(size),
+                    );
+                }
+            }
         };
 
         let mut dialog = dialog_frame()
             .child(label().font_size(20.).text("台紙サイズ"))
             .child(preset_menu(size.ok(), width, height))
             .child(side_field("横", width))
-            .child(side_field("縦", height))
-            .child(
-                rect()
-                    .horizontal()
-                    .cross_align(Alignment::Center)
-                    .spacing(8.)
-                    .child(label().text("背景色"))
-                    .child(background_picker(background)),
-            );
+            .child(side_field("縦", height));
+        if purpose == SheetSizePurpose::Create {
+            dialog = dialog.child(background_row(background));
+        }
         if size.is_err() {
             dialog = dialog.child(message(invalid_size_text()));
         }
@@ -67,17 +82,51 @@ impl Component for SheetSizeDialog {
             .child(
                 Button::new()
                     .enabled(size.is_ok())
-                    .on_press(on_create)
-                    .child("作成"),
+                    .on_press(on_confirm)
+                    .child(match purpose {
+                        SheetSizePurpose::Create => "作成",
+                        SheetSizePurpose::Resize => "変更",
+                    }),
             )
             .child(
                 Button::new()
-                    .on_press(move |_| creating.set(false))
+                    .on_press(move |_| shown.set(false))
                     .child("キャンセル"),
             );
 
-        backdrop(dialog)
+        match purpose {
+            SheetSizePurpose::Create => backdrop(dialog),
+            SheetSizePurpose::Resize => overlay(dialog),
+        }
     }
+}
+
+fn create_sheet(
+    store: State<Store>,
+    dispatcher: State<Dispatcher>,
+    dialogs: State<FileDialogs>,
+    size: SheetSize,
+    background: Color,
+) {
+    if store.peek().model().sheet().is_some() {
+        return;
+    }
+    send(
+        store,
+        dispatcher,
+        dialogs,
+        ModelEvent::SheetSizeChosen(size),
+    );
+    choose_background(store, dispatcher, dialogs, background);
+}
+
+fn background_row(background: State<Color>) -> Rect {
+    rect()
+        .horizontal()
+        .cross_align(Alignment::Center)
+        .spacing(8.)
+        .child(label().text("背景色"))
+        .child(background_picker(background))
 }
 
 fn invalid_size_text() -> String {

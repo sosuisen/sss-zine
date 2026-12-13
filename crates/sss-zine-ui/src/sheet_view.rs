@@ -15,6 +15,7 @@ use crate::{
         selected_text_view, selection_frame, sheet_paper, shown_handles, text_view,
     },
     send,
+    sheet_size_dialog::{SheetSizeDialog, SheetSizePurpose},
     toolbar::{TextTools, toolbar},
 };
 
@@ -38,11 +39,13 @@ impl Component for SheetView {
         let drag = use_state(|| None::<Drag>);
         let panel_drag = use_state(|| None::<PanelDrag>);
         let is_changing_background = use_state(|| false);
+        let is_resizing = use_state(|| false);
         let panel = PanelState {
             drag: panel_drag,
             last_delete: use_state(|| None),
             clock: self.clock,
             is_changing_background,
+            is_resizing,
         };
         let text_focuses = use_hook(TextFocuses::default);
         let font_size_focus = use_a11y();
@@ -113,6 +116,13 @@ impl Component for SheetView {
                     is_changing: is_changing_background,
                 }),
             )
+            .maybe_child((*is_resizing.read()).then_some(SheetSizeDialog {
+                store,
+                dispatcher,
+                dialogs,
+                shown: is_resizing,
+                purpose: SheetSizePurpose::Resize,
+            }))
     }
 }
 

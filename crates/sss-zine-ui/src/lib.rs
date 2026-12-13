@@ -31,7 +31,7 @@ pub use file_dialogs::FileDialogs;
 pub use font_families::FontFamilies;
 pub use objects::shown_handles;
 use sheet_png::draw_sheet_png;
-use sheet_size_dialog::SheetSizeDialog;
+use sheet_size_dialog::{SheetSizeDialog, SheetSizePurpose};
 use sheet_view::SheetView;
 use startup_dialog::StartupDialog;
 
@@ -73,7 +73,8 @@ pub fn root(
             store,
             dispatcher,
             dialogs,
-            creating,
+            shown: creating,
+            purpose: SheetSizePurpose::Create,
         }
         .into_element()
     } else {
@@ -193,6 +194,17 @@ fn backdrop(dialog: Rect) -> Rect {
         .expanded()
         .center()
         .background((90, 90, 90))
+        .child(dialog)
+}
+
+fn overlay(dialog: Rect) -> Rect {
+    rect()
+        .position(Position::new_global().top(0.).left(0.))
+        .width(Size::window_percent(100.))
+        .height(Size::window_percent(100.))
+        .layer(Layer::Overlay)
+        .center()
+        .background((0, 0, 0, 0.4))
         .child(dialog)
 }
 
