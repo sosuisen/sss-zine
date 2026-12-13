@@ -1,6 +1,8 @@
 use freya::prelude::*;
-use sss_zine_core::{FontSize, ObjectId, Selection, TextSelectedEvent};
+use sss_zine_core::{FontSize, ObjectId, TextSelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
+
+use crate::text_target::TextTarget;
 
 const FONT_SIZE: &str = "フォントサイズ";
 const FIELD_WIDTH: f32 = 48.;
@@ -24,16 +26,18 @@ impl Component for FontSizeField {
                 field.set_if_modified(font_size.to_string());
             }
         });
-        let id = self.id;
-        let store = self.store;
-        let dispatcher = self.dispatcher;
+        let target = TextTarget {
+            id: self.id,
+            store: self.store,
+            dispatcher: self.dispatcher,
+        };
         let focus = self.focus;
         let setter = WritableSetter::new(field, move |text: String| {
             if *field.peek() == text {
                 return;
             }
             if let Ok(size) = FontSize::parse(&text) {
-                change_font_size(id, store, dispatcher, size);
+                target.send(TextSelectedEvent::FontSizeChanged(size));
             }
             field.set(text);
         });
@@ -51,19 +55,5 @@ impl Component for FontSizeField {
                     .width(Size::px(FIELD_WIDTH)),
             )
             .child(label().text("px"))
-    }
-}
-
-fn change_font_size(
-    id: ObjectId,
-    mut store: State<Store>,
-    dispatcher: State<Dispatcher>,
-    size: FontSize,
-) {
-    if store.peek().model().selection() != Selection::TextSelected(id) {
-        return;
-    }
-    if let Some(mut text) = dispatcher.peek().selected_text(&mut store.write()) {
-        text.dispatch(TextSelectedEvent::FontSizeChanged(size));
     }
 }
