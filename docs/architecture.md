@@ -146,5 +146,7 @@ UIを直すときに、知っておく。
 - [ADR 006: Core Decodes Images](adr/adr-006-core-decodes-images.md)
 - [ADR 007: Text Drawn Regardless of Height](adr/adr-007-text-drawn-regardless-of-height.md)
 - [ADR 008: Save Format](adr/adr-008-save-format.md)
+- [ADR 009: Text Editing State in the UI](adr/adr-009-text-editing-state-in-the-ui.md)
+- [ADR 010: PNG Drawn with freya-testing](adr/adr-010-png-drawn-with-freya-testing.md)
 - [状態とイベント](state.md)
 - [ストーリーマップ](storymap.md)
