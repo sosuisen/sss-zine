@@ -46,3 +46,23 @@ fn side_handle_of_an_image_stretches_only_its_own_direction() {
         assert_eq!(frames(&model), [expected], "{handle:?}");
     }
 }
+
+// 画像の角のハンドルは、縦横の比を保つ。幅と高さのうち、元の大きさからの伸びの割合が大きいほうに合わせる。つかんだ角の反対の角は動かない。最初の画像は、左が400、上が350、右が600、下が450で、比は2対1である。
+#[test]
+fn corner_handle_of_an_image_keeps_the_ratio_and_follows_the_larger_change() {
+    let cases = [
+        (ResizeHandle::BottomRight, (700., 460.), (400, 350, 300, 150)),
+        (ResizeHandle::BottomRight, (620., 600.), (400, 350, 500, 250)),
+        (ResizeHandle::TopLeft, (300., 340.), (300, 300, 300, 150)),
+        (ResizeHandle::TopRight, (700., 340.), (400, 300, 300, 150)),
+        (ResizeHandle::BottomLeft, (380., 600.), (100, 350, 500, 250)),
+    ];
+
+    for (handle, to, expected) in cases {
+        let mut model = model_with_image();
+
+        resize(&mut model, handle, to, (200, 100));
+
+        assert_eq!(frames(&model), [expected], "{handle:?} to {to:?}");
+    }
+}
