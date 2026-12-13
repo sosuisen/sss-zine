@@ -97,13 +97,13 @@ fn assert_is_inside_the_dialog(message: Area, below: Area) {
     assert!(message.top >= below.bottom(), "{message:?} {below:?}");
 }
 
-// テキストオブジェクトを選択していて、開けなかった知らせも出ているときに、ウィンドウの幅が、収まる最小に近い1060pxでも、ツールバーは1行に収まる。高さは知らせがないときと同じで、「px」の右の端は、ツールバーの右の端の内側にある。
+// テキストオブジェクトを選択していて、開けなかった知らせも出ているときに、ウィンドウの幅が、収まる最小に近い1160pxでも、ツールバーは1行に収まる。高さは知らせがないときと同じで、「px」の右の端は、ツールバーの右の端の内側にある。
 #[test]
-fn toolbar_stays_on_one_line_at_1060px_with_the_open_failure() {
+fn toolbar_stays_on_one_line_at_1160px_with_the_open_failure() {
     let dir = TempDir::new().unwrap();
     let dialog = FakeDialog::opening(dir.path().join("missing.zine"));
     let mut runner =
-        show_sheet_with_dialogs(dir.path(), (1060., 768.), (600, 400), 1., dialog.dialogs());
+        show_sheet_with_dialogs(dir.path(), (1160., 768.), (600, 400), 1., dialog.dialogs());
     add_sample_text(&mut runner);
     let height = toolbar_area(&runner).height;
 
@@ -116,9 +116,9 @@ fn toolbar_stays_on_one_line_at_1060px_with_the_open_failure() {
     assert!(unit.right() <= toolbar.right(), "{unit:?} {toolbar:?}");
 }
 
-// ツールバーの「保存」のボタンの右に、「開く」のボタンがある。ボタンは、台紙より上にある。
+// ツールバーの「保存」のボタンの左に、「開く」のボタンがある。ボタンは、台紙より上にある。
 #[test]
-fn open_button_is_right_of_the_save_button_in_the_toolbar() {
+fn open_button_is_left_of_the_save_button_in_the_toolbar() {
     let dir = TempDir::new().unwrap();
     let runner = show(&dir, &FakeDialog::default());
 
@@ -126,7 +126,7 @@ fn open_button_is_right_of_the_save_button_in_the_toolbar() {
     let open = area(&runner, OPEN);
     let sheet = sheet_area(&runner);
 
-    assert!(save.right() <= open.left, "{save:?} {open:?}");
+    assert!(open.right() <= save.left, "{open:?} {save:?}");
     assert!(open.bottom() <= sheet.top, "{open:?} {sheet:?}");
 }
 
@@ -327,7 +327,7 @@ fn file_chosen_in_the_start_up_dialog_is_shown_as_the_sheet() {
 
     assert_eq!(dialog.open_asked(), 1);
     assert!(!has_label(&runner, OPEN_SAVED));
-    assert!(!has_label(&runner, NEW_SHEET));
+    assert!(!has_label(&runner, "sss-zine"));
     assert_shows_the_saved_sheet(&mut runner);
 }
 

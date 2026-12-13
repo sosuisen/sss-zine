@@ -8,7 +8,7 @@ use crate::{
     FileDialogs, backdrop,
     background::{background_of, background_picker, choose_background, color_of},
     color_code::{color_code_field, invalid_color_code_text, parse_code, use_apply_on_blur},
-    dialog_frame, dismiss_button, message, send,
+    dialog_frame, dismiss_button, message, overlay, send,
 };
 
 const NO_PRESET: &str = "ユーザー指定値";
@@ -19,6 +19,7 @@ pub(crate) struct SheetSizeDialog {
     pub(crate) dispatcher: State<Dispatcher>,
     pub(crate) dialogs: State<FileDialogs>,
     pub(crate) shown: State<bool>,
+    pub(crate) sheets: State<u64>,
 }
 
 impl Component for SheetSizeDialog {
@@ -27,6 +28,7 @@ impl Component for SheetSizeDialog {
         let dispatcher = self.dispatcher;
         let dialogs = self.dialogs;
         let mut shown = self.shown;
+        let mut sheets = self.sheets;
         let model = store.peek();
         let first = model.model().last_sheet_size();
         let last_background = color_of(model.model().last_background());
@@ -55,6 +57,11 @@ impl Component for SheetSizeDialog {
             if parse_code(code).is_err() {
                 return;
             }
+            if !*shown.peek() {
+                return;
+            }
+            shown.set(false);
+            *sheets.write() += 1;
             apply_code();
             create_sheet(store, dispatcher, dialogs, size, *background.read());
         };
@@ -78,21 +85,24 @@ impl Component for SheetSizeDialog {
         if size.is_err() {
             dialog = dialog.child(message(invalid_size_text()));
         }
-        backdrop(
-            dialog
-                .child(
-                    Button::new()
-                        .filled()
-                        .enabled(size.is_ok() && parsed_code.is_ok())
-                        .on_press(on_confirm)
-                        .child("作成"),
-                )
-                .child(
-                    dismiss_button()
-                        .on_press(move |_| shown.set(false))
-                        .child("キャンセル"),
-                ),
-        )
+        let dialog = dialog
+            .child(
+                Button::new()
+                    .filled()
+                    .enabled(size.is_ok() && parsed_code.is_ok())
+                    .on_press(on_confirm)
+                    .child("作成"),
+            )
+            .child(
+                dismiss_button()
+                    .on_press(move |_| shown.set(false))
+                    .child("キャンセル"),
+            );
+        if store.read().model().sheet().is_some() {
+            overlay(dialog)
+        } else {
+            backdrop(dialog)
+        }
     }
 }
 
@@ -103,15 +113,12 @@ fn create_sheet(
     size: SheetSize,
     background: Color,
 ) {
-    if store.peek().model().sheet().is_some() {
-        return;
-    }
-    send(
-        store,
-        dispatcher,
-        dialogs,
-        ModelEvent::SheetSizeChosen(size),
-    );
+    let event = if store.peek().model().sheet().is_some() {
+        ModelEvent::NewSheetSizeChosen(size)
+    } else {
+        ModelEvent::SheetSizeChosen(size)
+    };
+    send(store, dispatcher, dialogs, event);
     choose_background(store, dispatcher, dialogs, background);
 }
 

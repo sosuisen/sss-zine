@@ -277,6 +277,8 @@ impl Model {
             Event::ObjectReordered { id, to } => self.reorder_object(id, to),
             Event::ObjectDeleted(id) => self.delete_object(id),
             Event::SavePressed => return self.ask_save_path(),
+            Event::NewSheetSizeChosen(size) => return self.replace_sheet(size),
+            Event::SaveAsPressed => return self.ask_save_as_path(),
             Event::SavePathChosen(path) => return self.save_to(path),
             Event::SaveCancelled => self.cancel_save(),
             Event::SaveFileWritten { path, succeeded } => self.save_file_written(path, succeeded),
@@ -458,9 +460,28 @@ impl Model {
         if let Some(path) = self.file_path.clone() {
             return self.write_save_file(path);
         }
-        vec![Effect::Screen(ScreenEffect::AskSavePath {
-            default_name: DEFAULT_SAVE_NAME.to_owned(),
-        })]
+        self.save_path_question()
+    }
+
+    fn ask_save_as_path(&mut self) -> Vec<Effect> {
+        assert!(
+            self.sheet.is_some(),
+            "contract: SaveAsPressed must not arrive before the sheet is made"
+        );
+        self.artist_acted();
+        self.save_path_question()
+    }
+
+    fn save_path_question(&self) -> Vec<Effect> {
+        let default_name = self
+            .file_path
+            .as_deref()
+            .and_then(Path::file_name)
+            .map_or_else(
+                || DEFAULT_SAVE_NAME.to_owned(),
+                |name| name.to_string_lossy().into_owned(),
+            );
+        vec![Effect::Screen(ScreenEffect::AskSavePath { default_name })]
     }
 
     fn ask_export_path(&mut self) -> Vec<Effect> {
@@ -523,6 +544,20 @@ impl Model {
         self.last_sheet_size = size;
         self.artist_acted();
         vec![self.settings_effect()]
+    }
+
+    fn replace_sheet(&mut self, size: SheetSize) -> Vec<Effect> {
+        assert!(
+            self.sheet.is_some(),
+            "contract: NewSheetSizeChosen must not arrive before the sheet is made"
+        );
+        self.sheet = None;
+        self.file_path = None;
+        self.saved_sheet = None;
+        self.pending_save = None;
+        self.pending_background_image = None;
+        self.select(Selection::NoSelection);
+        self.create_sheet(size)
     }
 
     fn settings_effect(&self) -> Effect {
