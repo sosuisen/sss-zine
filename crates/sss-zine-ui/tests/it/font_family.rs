@@ -15,6 +15,7 @@ use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 use super::leaving::press_discard;
 use super::saving::{FakeDialog, press_save, says_that_the_save_failed, show};
 use super::selection::{click_item, frame_areas};
+use super::sheet_size_dialog::send_in_one_batch;
 use super::sheet_view::{
     Area, area_of, drop_files, label_area, plain_png, sheet_area, show_sheet, show_sheet_with_fonts,
 };
@@ -470,4 +471,69 @@ fn arrow_keys_keep_the_list_open() {
 
         assert_eq!(rows(&runner).len(), 4, "{key:?}");
     }
+}
+
+fn mouse(name: MouseEventName, at: (f32, f32)) -> PlatformEvent {
+    PlatformEvent::Mouse {
+        name,
+        cursor: (f64::from(at.0), f64::from(at.1)).into(),
+        button: Some(MouseButton::Left),
+    }
+}
+
+fn choose_while_selecting_the_newer_text_object(row_first: bool) -> Vec<Option<String>> {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::default();
+    let file = dir.path().join("fonts.zine");
+    dialog.answer(file.clone());
+    let mut runner = show(&dir, &dialog);
+    add_sample_text(&mut runner);
+    add_sample_text(&mut runner);
+    click_item(&mut runner, 1);
+    open_menu(&mut runner);
+    let row = rows(&runner)
+        .into_iter()
+        .find(|row| row.name == "Mono Sample")
+        .expect("missing the row: Mono Sample")
+        .area
+        .center();
+    let newer = items(&runner)[0].area.center();
+    runner.send_event(mouse(MouseEventName::MouseDown, row));
+    runner.sync_and_update();
+    let row_up = mouse(MouseEventName::MouseUp, row);
+    let newer_up = mouse(MouseEventName::MouseUp, newer);
+
+    let events = if row_first {
+        vec![row_up, newer_up]
+    } else {
+        vec![newer_up, row_up]
+    };
+    send_in_one_batch(&mut runner, events);
+    assert!(
+        items(&runner)[0].is_selected,
+        "the newer text object is not selected"
+    );
+    press_save(&mut runner);
+
+    let read = read_zine(&fs::read(file).unwrap(), MAX_SAVE_FILE_SIZE).unwrap();
+    read.objects()
+        .iter()
+        .map(|object| object.as_text().unwrap().font_family().map(str::to_owned))
+        .collect()
+}
+
+// フォントの一覧の行の押下と、パネルで別のテキストオブジェクトを選ぶ押下が、同じフレームに、行が先の順で届いても、フォントは、新しく選んだテキストオブジェクトに入らない。
+#[test]
+fn row_press_before_selecting_another_text_object_in_one_batch_leaves_its_font() {
+    let fonts = choose_while_selecting_the_newer_text_object(true);
+
+    assert_eq!(fonts[1], None, "{fonts:?}");
+}
+
+// フォントの一覧の行の押下と、パネルで別のテキストオブジェクトを選ぶ押下が、同じフレームに、選ぶ押下が先の順で届いても、フォントは、新しく選んだテキストオブジェクトに入らない。
+#[test]
+fn row_press_after_selecting_another_text_object_in_one_batch_leaves_its_font() {
+    let fonts = choose_while_selecting_the_newer_text_object(false);
+
+    assert_eq!(fonts[1], None, "{fonts:?}");
 }
