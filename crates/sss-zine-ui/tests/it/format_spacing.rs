@@ -217,6 +217,35 @@ fn fields_have_group_names_and_visible_labels() {
     }
 }
 
+fn dialog_area(runner: &TestingRunner) -> Area {
+    runner
+        .find(|node, element| {
+            let accessibility = element.accessibility();
+            (accessibility.builder.role() == AccessibilityRole::Dialog
+                && accessibility.builder.label() == Some("文字の書式"))
+            .then(|| area_of(&node))
+        })
+        .expect("missing the format dialog")
+}
+
+// 行の高さの欄の右に、受け入れる範囲の「(50%-500%)」が、ダイアログの中に収まって出る。
+#[test]
+fn line_height_field_shows_its_range_on_its_right() {
+    let (_dir, runner) = with_dialog();
+    let field = input(&runner, LINE_HEIGHT).area;
+    let dialog = dialog_area(&runner);
+
+    let range = label_area(&runner, |text| text == "(50%-500%)").expect("missing the range");
+
+    assert!(range.left >= field.right(), "{range:?} {field:?}");
+    assert!(range.right() <= dialog.right(), "{range:?} {dialog:?}");
+    let (_, y) = range.center();
+    assert!(
+        (field.top..=field.bottom()).contains(&y),
+        "{range:?} {field:?}"
+    );
+}
+
 // 文字の間隔の欄に-50から200までの整数が入るたびに、Enterを押さなくても、選んでいるテキストオブジェクトの文字の間隔が変わり、画面の文字も変わる。打った数字は、テキストオブジェクトの文字には入らない。
 #[test]
 fn typed_letter_spacing_applies_at_once() {
