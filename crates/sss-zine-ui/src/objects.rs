@@ -53,7 +53,7 @@ pub(crate) fn object_layer(index: usize) -> i16 {
 
 pub(crate) const SELECTION_COLOR: (u8, u8, u8) = (0, 120, 255);
 
-pub(crate) fn selection_frame(object: &Object, scale: f32, layer: i16) -> Element {
+pub(crate) fn selection_frame(object: &Object, scale: f32, layer: i16) -> Rect {
     rect()
         .a11y_alt("選択の枠")
         .layer(layer)
@@ -70,7 +70,6 @@ pub(crate) fn selection_frame(object: &Object, scale: f32, layer: i16) -> Elemen
                 .width(2.)
                 .alignment(BorderAlignment::Outer),
         )
-        .into_element()
 }
 
 const HANDLE_SIZE: f32 = 8.;

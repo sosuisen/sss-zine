@@ -87,6 +87,37 @@ impl TextEditing {
         self.send(text);
     }
 
+    fn on_key_up(&self, event: &KeyboardEventData) {
+        let mut editable = self.editable;
+        editable.process_event(EditableEvent::KeyUp { key: &event.key });
+    }
+
+    pub(crate) fn press(&self, id: ObjectId, location: (f32, f32)) {
+        if !self.follows(id) {
+            return;
+        }
+        let mut editable = self.editable;
+        editable.process_event(EditableEvent::Down {
+            location: cursor_point(location),
+            editor_line: EditorLine::SingleParagraph,
+            holder: &self.holder.peek(),
+        });
+    }
+
+    pub(crate) fn drag_to(&self, location: (f32, f32)) {
+        let mut editable = self.editable;
+        editable.process_event(EditableEvent::Move {
+            location: cursor_point(location),
+            editor_line: EditorLine::SingleParagraph,
+            holder: &self.holder.peek(),
+        });
+    }
+
+    pub(crate) fn release(&self) {
+        let mut editable = self.editable;
+        editable.process_event(EditableEvent::Release);
+    }
+
     fn on_ime_preedit(&self, event: &ImePreeditEventData) {
         let mut editable = self.editable;
         let mut editor = editable.editor_mut().write();
@@ -108,6 +139,10 @@ impl TextEditing {
             .expect("contract: a key reaches the editor only while its text object is selected")
             .dispatch(TextSelectedEvent::TextChanged(text));
     }
+}
+
+fn cursor_point(location: (f32, f32)) -> CursorPoint {
+    CursorPoint::new(f64::from(location.0), f64::from(location.1))
 }
 
 fn editor_key(event: &KeyboardEventData) -> Option<Key> {
@@ -148,7 +183,10 @@ pub(crate) fn selected_text_view(
         .highlights(selection.map(|range| vec![range]))
         .a11y_focusable(true)
         .a11y_role(AccessibilityRole::MultilineTextInput)
+        .cursor(CursorIcon::Text)
+        .on_pointer_down(move |_| focus.request_focus())
         .on_key_down(move |event: Event<KeyboardEventData>| editing.on_key_down(id, &event))
+        .on_key_up(move |event: Event<KeyboardEventData>| editing.on_key_up(&event))
         .on_ime_preedit(move |event: Event<ImePreeditEventData>| {
             editing.on_ime_preedit(&event);
         })
