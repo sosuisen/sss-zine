@@ -159,3 +159,18 @@ fn clicking_the_field_keeps_the_text_object_selected() {
     assert_eq!(frame_areas(&runner).len(), 1);
     assert_eq!(field_text(&runner), "32");
 }
+
+// 正しくない文字列のまま、入力欄からフォーカスが外れると、入力欄は、テキストオブジェクトの今のフォントサイズの表示に戻る。
+#[test]
+fn field_shows_the_real_size_again_when_it_loses_the_focus() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    replace_field_text(&mut runner, "48");
+    replace_field_text(&mut runner, "12a");
+
+    press(&mut runner, NamedKey::Escape);
+
+    assert_eq!(field_text(&runner), "48");
+    assert_eq!(shown_font_sizes(&runner), [48.]);
+}
