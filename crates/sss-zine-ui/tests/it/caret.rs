@@ -1,0 +1,206 @@
+use std::{thread, time::Duration};
+
+use freya::prelude::*;
+use freya_testing::prelude::*;
+use tempfile::TempDir;
+
+use super::sheet_view::show_sheet;
+use super::text::{add_sample_text, click, items};
+use super::typing::{compose, press, shown_texts, type_characters};
+
+fn key_down(runner: &mut TestingRunner, key: Key, code: Code, modifiers: Modifiers) {
+    runner.send_event(PlatformEvent::Keyboard {
+        name: KeyboardEventName::KeyDown,
+        key,
+        code,
+        modifiers,
+    });
+    runner.sync_and_update();
+}
+
+fn press_with_shift(runner: &mut TestingRunner, key: NamedKey, code: Code) {
+    key_down(runner, Key::Named(key), code, Modifiers::SHIFT);
+}
+
+fn press_with_control(runner: &mut TestingRunner, letter: &str, code: Code) {
+    key_down(
+        runner,
+        Key::Character(letter.to_owned()),
+        code,
+        Modifiers::CONTROL,
+    );
+}
+
+fn sheet_with_sample_text(dir: &TempDir) -> TestingRunner {
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    runner
+}
+
+// 左矢印を押すと、カーソルが1文字前へ動き、打った文字はカーソルの位置に入る。パネルの項目の文字も変わる。
+#[test]
+fn left_arrow_moves_the_caret_back_and_typing_inserts_there() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = sheet_with_sample_text(&dir);
+
+    press(&mut runner, NamedKey::ArrowLeft);
+    press(&mut runner, NamedKey::ArrowLeft);
+    assert_eq!(shown_texts(&runner)[0].cursor, Some(2));
+
+    type_characters(&mut runner, "a");
+
+    let text = &shown_texts(&runner)[0];
+    assert_eq!(text.characters, "テキaスト");
+    assert_eq!(text.cursor, Some(3));
+    assert_eq!(items(&runner)[0].name, "テキaスト");
+}
+
+// 右矢印を押すと、カーソルが1文字後ろへ動く。
+#[test]
+fn right_arrow_moves_the_caret_forward() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = sheet_with_sample_text(&dir);
+    press(&mut runner, NamedKey::ArrowLeft);
+    press(&mut runner, NamedKey::ArrowLeft);
+
+    press(&mut runner, NamedKey::ArrowRight);
+
+    assert_eq!(shown_texts(&runner)[0].cursor, Some(3));
+}
+
+// Homeを押すと、カーソルが行の先頭へ、Endを押すと、行の末尾へ動く。
+#[test]
+fn home_and_end_move_the_caret_to_the_ends_of_the_line() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = sheet_with_sample_text(&dir);
+
+    press(&mut runner, NamedKey::Home);
+    type_characters(&mut runner, "a");
+    press(&mut runner, NamedKey::End);
+    type_characters(&mut runner, "b");
+
+    assert_eq!(shown_texts(&runner)[0].characters, "aテキストb");
+}
+
+// Shiftを押しながら矢印を押すと、文字の範囲が選ばれて、強調して出る。文字を打つと、選んだ範囲が置き換わる。
+#[test]
+fn shift_with_arrows_selects_a_range_and_typing_replaces_it() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = sheet_with_sample_text(&dir);
+
+    press_with_shift(&mut runner, NamedKey::ArrowLeft, Code::ArrowLeft);
+    press_with_shift(&mut runner, NamedKey::ArrowLeft, Code::ArrowLeft);
+    assert_eq!(shown_texts(&runner)[0].highlights, [(2, 4)]);
+
+    type_characters(&mut runner, "あ");
+
+    let text = &shown_texts(&runner)[0];
+    assert_eq!(text.characters, "テキあ");
+    assert!(text.highlights.is_empty());
+    assert_eq!(items(&runner)[0].name, "テキあ");
+}
+
+// Deleteを押すと、カーソルの後ろの1文字が消える。Backspaceを押すと、カーソルの前の1文字が消える。
+#[test]
+fn delete_and_backspace_remove_the_characters_around_the_caret() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = sheet_with_sample_text(&dir);
+    press(&mut runner, NamedKey::ArrowLeft);
+    press(&mut runner, NamedKey::ArrowLeft);
+
+    press(&mut runner, NamedKey::Delete);
+    assert_eq!(shown_texts(&runner)[0].characters, "テキト");
+
+    press(&mut runner, NamedKey::Backspace);
+    assert_eq!(shown_texts(&runner)[0].characters, "テト");
+    assert_eq!(items(&runner)[0].name, "テト");
+}
+
+// Ctrl+Aを押すと、すべての文字が選ばれる。文字を打つと、すべてが置き換わる。
+#[test]
+fn control_a_selects_all_characters_and_typing_replaces_them() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = sheet_with_sample_text(&dir);
+
+    press_with_control(&mut runner, "a", Code::KeyA);
+    assert_eq!(shown_texts(&runner)[0].highlights, [(0, 4)]);
+    type_characters(&mut runner, "新");
+
+    assert_eq!(shown_texts(&runner)[0].characters, "新");
+    assert_eq!(items(&runner)[0].name, "新");
+}
+
+// Ctrl+Zを押すと、最後の文字の変更が取り消され、Ctrl+Yを押すと、やり直される。10ms以内に続いた変更は、まとめて1つの変更になるので、間をあけて打つ。
+#[test]
+fn control_z_undoes_the_last_change_and_control_y_redoes_it() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = sheet_with_sample_text(&dir);
+    thread::sleep(Duration::from_millis(30));
+    type_characters(&mut runner, "a");
+
+    press_with_control(&mut runner, "z", Code::KeyZ);
+    assert_eq!(shown_texts(&runner)[0].characters, "テキスト");
+    assert_eq!(items(&runner)[0].name, "テキスト");
+
+    press_with_control(&mut runner, "y", Code::KeyY);
+    assert_eq!(shown_texts(&runner)[0].characters, "テキストa");
+    assert_eq!(items(&runner)[0].name, "テキストa");
+}
+
+// 日本語入力の変換中の文字は、カーソルの位置に、下線つきで出る。カーソルは、その後ろに出る。パネルの項目には、出ない。
+#[test]
+fn composing_characters_are_shown_underlined_at_the_caret() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = sheet_with_sample_text(&dir);
+    press(&mut runner, NamedKey::ArrowLeft);
+    press(&mut runner, NamedKey::ArrowLeft);
+
+    compose(&mut runner, "にほ");
+
+    let text = &shown_texts(&runner)[0];
+    assert_eq!(text.characters, "テキにほスト");
+    assert_eq!(text.underlined, "にほ");
+    assert_eq!(text.cursor, Some(4));
+    assert_eq!(items(&runner)[0].name, "テキスト");
+}
+
+// 別のテキストを選ぶと、変換中の文字は捨てられ、カーソルは選んだテキストの末尾に出る。前のテキストの変更は、Ctrl+Zで取り消されない。
+#[test]
+fn selecting_another_text_starts_its_editing_afresh() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = sheet_with_sample_text(&dir);
+    add_sample_text(&mut runner);
+    press(&mut runner, NamedKey::ArrowLeft);
+    compose(&mut runner, "にほ");
+
+    let lower = items(&runner)[1].area.center();
+    click(&mut runner, lower);
+
+    let texts = shown_texts(&runner);
+    assert_eq!(texts[0].cursor, Some(4));
+    assert_eq!(texts[1].characters, "テキスト");
+    assert_eq!(texts[1].underlined, "");
+    assert_eq!(texts[1].cursor, None);
+
+    press_with_control(&mut runner, "z", Code::KeyZ);
+    type_characters(&mut runner, "下");
+    assert_eq!(shown_texts(&runner)[0].characters, "テキスト下");
+}
+
+// Ctrlを押しながら打った、A、C、X、V、Z、Y以外の文字は、テキストに入らない。Shiftも押していても、同じである。
+#[test]
+fn other_letters_typed_with_the_control_key_are_not_added() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = sheet_with_sample_text(&dir);
+
+    key_down(
+        &mut runner,
+        Key::Character("B".to_owned()),
+        Code::KeyB,
+        Modifiers::CONTROL | Modifiers::SHIFT,
+    );
+    press_with_control(&mut runner, "s", Code::KeyS);
+
+    assert_eq!(shown_texts(&runner)[0].characters, "テキスト");
+    assert_eq!(items(&runner)[0].name, "テキスト");
+}
