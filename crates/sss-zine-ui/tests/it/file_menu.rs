@@ -13,7 +13,7 @@ use sss_zine_ui::{AppExit, Clock};
 use tempfile::TempDir;
 
 use super::background_image::is_disabled;
-use super::leaving::discard_question;
+use super::leaving::press_discard;
 use super::saving::{FakeDialog, press_save, show};
 use super::sheet_size_dialog::{fields, mouse_at, press_down, send_in_one_batch};
 use super::sheet_view::{
@@ -56,7 +56,16 @@ fn press_label(runner: &mut TestingRunner, text: &str) {
     let area = label_area(runner, |label| label == text)
         .unwrap_or_else(|| panic!("missing label: {text}"));
     click(runner, area.center());
-    discard_question(runner);
+}
+
+fn press_item_discarding(runner: &mut TestingRunner, text: &str) {
+    press_item(runner, text);
+    press_discard(runner);
+}
+
+fn press_label_discarding(runner: &mut TestingRunner, text: &str) {
+    press_label(runner, text);
+    press_discard(runner);
 }
 
 fn open_menu(runner: &mut TestingRunner) {
@@ -67,7 +76,6 @@ fn press_item(runner: &mut TestingRunner, text: &str) {
     open_menu(runner);
     let item = menu_item(runner, text);
     click(runner, item.center());
-    discard_question(runner);
 }
 
 fn is_disabled_at(runner: &TestingRunner, (x, y): (f32, f32)) -> bool {
@@ -178,7 +186,7 @@ fn pressing_an_item_closes_the_file_menu() {
     let dialog = FakeDialog::default();
     let mut runner = show(&dir, &dialog);
 
-    press_item(&mut runner, OPEN);
+    press_item_discarding(&mut runner, OPEN);
 
     assert!(!has_label(&runner, SAVE_AS));
 }
@@ -240,7 +248,7 @@ fn open_item_asks_which_file_to_open() {
     let dialog = FakeDialog::default();
     let mut runner = show(&dir, &dialog);
 
-    press_item(&mut runner, OPEN);
+    press_item_discarding(&mut runner, OPEN);
 
     assert_eq!(dialog.open_asked(), 1);
 }
@@ -252,7 +260,7 @@ fn new_item_shows_the_sheet_size_dialog_and_cancel_keeps_the_sheet() {
     let mut runner = show(&dir, &FakeDialog::default());
     add_sample_text(&mut runner);
 
-    press_item(&mut runner, NEW);
+    press_item_discarding(&mut runner, NEW);
     assert!(has_label(&runner, SHEET_SIZE));
     assert_eq!(text_areas(&runner).len(), 1);
     press_label(&mut runner, CANCEL);
@@ -286,7 +294,7 @@ fn new_sheet_button_shows_the_sheet_size_dialog() {
     let dir = TempDir::new().unwrap();
     let mut runner = show(&dir, &FakeDialog::default());
 
-    press_label(&mut runner, "新規作成");
+    press_label_discarding(&mut runner, "新規作成");
 
     assert!(has_label(&runner, SHEET_SIZE));
 }
@@ -306,7 +314,7 @@ fn toolbar_buttons_are_in_order_from_the_left() {
     assert!(lefts[0] < lefts[3], "{lefts:?}");
 }
 
-// 「終了」を押すと、アプリを終える。
+// 「終了」を押すと、保存するかを確かめる。「保存しない」を押すと、アプリを終える。
 #[test]
 fn quit_item_ends_the_app() {
     let dir = TempDir::new().unwrap();
@@ -317,7 +325,7 @@ fn quit_item_ends_the_app() {
     });
     let mut runner = show_sheet_with_exit(dir.path(), FakeDialog::default().dialogs(), exit);
 
-    press_item(&mut runner, QUIT);
+    press_item_discarding(&mut runner, QUIT);
 
     assert_eq!(exits.get(), 1);
 }
@@ -348,7 +356,7 @@ fn create_pressed_twice_in_the_same_batch_replaces_the_sheet_once() {
     let dir = TempDir::new().unwrap();
     let mut runner = show(&dir, &FakeDialog::default());
     add_sample_text(&mut runner);
-    press_item(&mut runner, NEW);
+    press_item_discarding(&mut runner, NEW);
     press_down(&mut runner, CREATE);
 
     let events = vec![
@@ -377,7 +385,7 @@ fn new_sheet_resets_the_state_of_the_screen() {
     press_first_delete(&mut runner);
     assert!(text_areas(&runner).is_empty());
 
-    press_item(&mut runner, NEW);
+    press_item_discarding(&mut runner, NEW);
     press_label(&mut runner, CREATE);
     add_sample_text(&mut runner);
     press_first_delete(&mut runner);
@@ -405,7 +413,7 @@ fn digits_typed_in_the_new_sheet_dialog_do_not_change_the_selected_text() {
     let mut runner = show(&dir, &FakeDialog::default());
     add_sample_text(&mut runner);
     let text = selected_text_name(&runner);
-    press_item(&mut runner, NEW);
+    press_item_discarding(&mut runner, NEW);
     click_width_field(&mut runner);
 
     type_characters(&mut runner, "9");
@@ -434,7 +442,7 @@ fn keys_typed_while_the_file_menu_is_open_do_not_change_the_selected_text() {
 fn new_sheet_button_pressed_after_create_in_the_same_batch_is_dropped() {
     let dir = TempDir::new().unwrap();
     let mut runner = show(&dir, &FakeDialog::default());
-    press_item(&mut runner, NEW);
+    press_item_discarding(&mut runner, NEW);
     press_down(&mut runner, CREATE);
 
     let events = vec![
