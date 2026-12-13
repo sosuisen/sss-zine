@@ -3,14 +3,13 @@ use sss_zine_core::{Event as ModelEvent, Model};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
-    FileDialogs,
+    CONTROL_BORDER_COLOR, FileDialogs,
     icon_button::{Icon, IconButton},
     rgb::rgb_of,
     send,
 };
 
 const PICKER: &str = "背景色の選択";
-pub(crate) const BORDER_COLOR: (u8, u8, u8) = (128, 128, 128);
 
 pub(crate) fn background_picker(value: Color, on_change: impl FnMut(Color) + 'static) -> Rect {
     rect()
@@ -19,7 +18,7 @@ pub(crate) fn background_picker(value: Color, on_change: impl FnMut(Color) + 'st
         .corner_radius(4.)
         .border(
             Border::new()
-                .fill(BORDER_COLOR)
+                .fill(CONTROL_BORDER_COLOR)
                 .width(1.)
                 .alignment(BorderAlignment::Outer),
         )
