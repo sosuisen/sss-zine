@@ -1,0 +1,48 @@
+use sss_zine_core::{ImageSelectedEvent, Model, ResizeHandle};
+
+use super::images::{drop_at, images_of, model_with_sheet, png};
+
+fn model_with_image() -> Model {
+    let mut model = model_with_sheet();
+    drop_at(&mut model, &png("sample.png", 200, 100), 500., 400.);
+    model
+}
+
+fn resize(model: &mut Model, handle: ResizeHandle, to: (f32, f32), ratio: (u32, u32)) {
+    model
+        .selected_image_mut()
+        .expect("an image is selected")
+        .handle(ImageSelectedEvent::Resized {
+            handle,
+            x: to.0,
+            y: to.1,
+            ratio,
+        });
+}
+
+fn frames(model: &Model) -> Vec<(i32, i32, u32, u32)> {
+    images_of(model)
+        .iter()
+        .map(|image| (image.x(), image.y(), image.width(), image.height()))
+        .collect()
+}
+
+// 画像の辺のハンドルは、その向きだけ伸び縮みする。縦横の比は保たない。反対側の辺は動かない。最初の画像は、左が400、上が350、右が600、下が450である。
+#[test]
+fn side_handle_of_an_image_stretches_only_its_own_direction() {
+    let cases = [
+        (ResizeHandle::Top, (999., 330.), (400, 330, 200, 120)),
+        (ResizeHandle::Right, (640., 999.), (400, 350, 240, 100)),
+        (ResizeHandle::Bottom, (999., 480.), (400, 350, 200, 130)),
+        (ResizeHandle::Left, (380., 999.), (380, 350, 220, 100)),
+    ];
+
+    for (handle, to, expected) in cases {
+        let mut model = model_with_image();
+        assert_eq!(frames(&model), [(400, 350, 200, 100)]);
+
+        resize(&mut model, handle, to, (200, 100));
+
+        assert_eq!(frames(&model), [expected], "{handle:?}");
+    }
+}
