@@ -3,9 +3,10 @@ use freya_testing::prelude::*;
 use tempfile::TempDir;
 
 use super::sheet_view::{Area, area_of, drop_files, label_area, plain_png, show_sheet};
-use super::text::add_sample_text;
+use super::text::{add_sample_text, click, items};
 
 const FONT_SIZE: &str = "フォントサイズ";
+const TEXT_OBJECT: &str = "テキストのオブジェクト";
 const RED: [u8; 3] = [255, 0, 0];
 
 struct Field {
@@ -30,6 +31,48 @@ fn field_text(runner: &TestingRunner) -> String {
     field.text
 }
 
+fn shown_font_sizes(runner: &TestingRunner) -> Vec<f32> {
+    runner.find_many(|_, element| {
+        if element.accessibility().builder.label() != Some(TEXT_OBJECT) {
+            return None;
+        }
+        let paragraph = Paragraph::try_downcast(element)?;
+        paragraph.text_style_data.font_size.map(f32::from)
+    })
+}
+
+fn shown_characters(runner: &TestingRunner) -> Vec<String> {
+    runner.find_many(|_, element| {
+        if element.accessibility().builder.label() != Some(TEXT_OBJECT) {
+            return None;
+        }
+        let paragraph = Paragraph::try_downcast(element)?;
+        Some(paragraph.spans.iter().map(|span| &*span.text).collect())
+    })
+}
+
+fn press(runner: &mut TestingRunner, key: NamedKey) {
+    runner.press_key(Key::Named(key));
+    runner.sync_and_update();
+}
+
+fn focus_field(runner: &mut TestingRunner) {
+    let center = font_size_fields(runner)[0].area.center();
+    click(runner, center);
+}
+
+fn replace_field_text(runner: &mut TestingRunner, text: &str) {
+    focus_field(runner);
+    press(runner, NamedKey::End);
+    for _ in field_text(runner).chars() {
+        press(runner, NamedKey::Backspace);
+    }
+    if !text.is_empty() {
+        runner.write_text(text);
+        runner.sync_and_update();
+    }
+}
+
 // フォントサイズの入力欄は、テキストオブジェクトを選択している間だけ、ツールバーに出る。入力欄には、そのテキストオブジェクトのフォントサイズが入っている。
 #[test]
 fn font_size_field_shows_the_size_of_the_selected_text_object_only() {
@@ -50,4 +93,23 @@ fn font_size_field_shows_the_size_of_the_selected_text_object_only() {
         (100., 100.),
     );
     assert!(font_size_fields(&runner).is_empty());
+}
+
+// 入力欄に1から1000までの整数が入るたびに、Enterを押さなくても、すぐに、選択されているテキストオブジェクトのフォントサイズが変わる。入力欄に打った数字は、テキストオブジェクトの文字には入らない。
+#[test]
+fn typed_size_changes_the_font_size_of_the_selected_text_object_at_once() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+
+    replace_field_text(&mut runner, "4");
+    assert_eq!(shown_font_sizes(&runner), [4.]);
+
+    runner.write_text("8");
+    runner.sync_and_update();
+
+    assert_eq!(field_text(&runner), "48");
+    assert_eq!(shown_font_sizes(&runner), [48.]);
+    assert_eq!(shown_characters(&runner), ["テキスト"]);
+    assert_eq!(items(&runner)[0].name, "テキスト");
 }
