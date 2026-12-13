@@ -5,6 +5,7 @@
 //! Every event goes to the model through the dispatcher (`sss-zine-dispatcher`).
 
 mod background;
+mod background_image_dialog;
 mod clock;
 mod file_dialogs;
 mod font_families;
@@ -118,6 +119,14 @@ fn send(
                 ModelEvent::OpenPathChosen,
                 ModelEvent::OpenCancelled,
             ),
+            ScreenEffect::AskBackgroundImagePath => send_answer(
+                store,
+                dispatcher,
+                dialogs,
+                dialogs.peek().ask_background_image_path(),
+                ModelEvent::BackgroundImagePathChosen,
+                ModelEvent::BackgroundImageCancelled,
+            ),
             ScreenEffect::AskExportPath { default_name } => send_answer(
                 store,
                 dispatcher,
@@ -147,7 +156,7 @@ fn send_answer(
     chosen: fn(PathBuf) -> ModelEvent,
     cancelled: ModelEvent,
 ) {
-    spawn(async move {
+    spawn_in_window(async move {
         let event = answer.await.map_or(cancelled, chosen);
         send(store, dispatcher, dialogs, event);
     });
@@ -208,6 +217,12 @@ fn overlay(dialog: Rect) -> Rect {
         .background((0, 0, 0, 0.4))
         .child(dialog)
 }
+
+fn top_overlay(dialog: Rect) -> Rect {
+    overlay(dialog).layer(Layer::OverlayLevel(TOP_OVERLAY_LEVEL))
+}
+
+const TOP_OVERLAY_LEVEL: u8 = 4;
 
 fn message(text: impl Into<String>) -> Label {
     label()
