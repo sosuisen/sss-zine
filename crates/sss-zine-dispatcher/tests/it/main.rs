@@ -6,8 +6,8 @@ use std::{
 };
 
 use sss_zine_core::{
-    BackgroundImageChoice, Event, ImageSelectedEvent, MAX_SAVE_FILE_SIZE, OpenFailure, ResizeHandle, ScreenEffect,
-    SelectedEvent, Selection, SheetSize, TextSelectedEvent, read_zine,
+    BackgroundImageChoice, Event, ImageSelectedEvent, MAX_SAVE_FILE_SIZE, OpenFailure,
+    ResizeHandle, ScreenEffect, SelectedEvent, Selection, SheetSize, TextSelectedEvent, read_zine,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_infra::Infra;
