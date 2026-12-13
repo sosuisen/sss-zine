@@ -7,13 +7,14 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_infra::Infra;
-use sss_zine_ui::FileDialogs;
+use sss_zine_ui::{FileDialogs, FontFamilies};
 use tempfile::TempDir;
 
 const CREATE: &str = "作成";
 pub(super) const NEW_SHEET: &str = "新規作成";
 const SHEET: &str = "台紙";
 const IMAGE: &str = "画像";
+pub(super) const FONT_FAMILIES: [&str; 3] = ["Sample Serif", "another Sans", "Mono Sample"];
 
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Area {
@@ -64,8 +65,16 @@ pub(super) fn start_with_dialogs(
     let infra = Infra::new(settings_dir);
     let store = Store::new(&infra);
     let dispatcher = Dispatcher::new(infra);
+    let families = FontFamilies::new(FONT_FAMILIES.map(str::to_owned));
     let (runner, _) = TestingRunner::new(
-        move || sss_zine_ui::root(store.clone(), dispatcher.clone(), dialogs.clone()),
+        move || {
+            sss_zine_ui::root(
+                store.clone(),
+                dispatcher.clone(),
+                dialogs.clone(),
+                families.clone(),
+            )
+        },
         window.into(),
         |_| (),
         display_scale,

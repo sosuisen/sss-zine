@@ -2,6 +2,7 @@
 
 mod dragging;
 mod exporting;
+mod font_family;
 mod font_size;
 mod object_panel;
 mod opening;
