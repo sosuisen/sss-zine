@@ -6,6 +6,9 @@ use crate::FontFamilies;
 const FONT: &str = "フォント";
 const DEFAULT_FONT: &str = "既定のフォント";
 const MENU_WIDTH: f32 = 200.;
+const LIST_WIDTH: f32 = 280.;
+const ROW_HEIGHT: f32 = 32.;
+const MAX_LIST_HEIGHT: f32 = 400.;
 
 #[derive(PartialEq)]
 pub(crate) struct FontFamilyMenu {
@@ -18,12 +21,17 @@ pub(crate) struct FontFamilyMenu {
 
 impl Component for FontFamilyMenu {
     fn render(&self) -> impl IntoElement {
+        let is_open = use_focus(self.focus)().is_focused();
         rect()
             .horizontal()
             .cross_align(Alignment::Center)
             .spacing(8.)
             .child(label().text(FONT))
-            .child(menu_button(self.font_family.as_deref(), self.focus))
+            .child(
+                rect()
+                    .child(menu_button(self.font_family.as_deref(), self.focus))
+                    .maybe(is_open, |el| el.child(font_list(self.families))),
+            )
     }
 }
 
@@ -38,10 +46,58 @@ fn menu_button(family: Option<&str>, focus: AccessibilityId) -> Rect {
         .padding((6., 10.))
         .corner_radius(6.)
         .background((90, 90, 90))
+        .on_press(move |event: Event<PressEventData>| {
+            focus.request_focus();
+            event.prevent_default();
+            event.stop_propagation();
+        })
         .child(
             label()
                 .max_lines(1)
                 .text_overflow(TextOverflow::Ellipsis)
                 .text(shown),
         )
+}
+
+fn font_list(families: State<FontFamilies>) -> Rect {
+    let length = families.read().names().len() + 1;
+    let height = (length as f32 * ROW_HEIGHT).min(MAX_LIST_HEIGHT);
+    rect().width(Size::px(0.)).height(Size::px(0.)).child(
+        rect()
+            .layer(Layer::Overlay)
+            .width(Size::px(LIST_WIDTH))
+            .height(Size::px(height))
+            .background((255, 255, 255))
+            .color((0, 0, 0))
+            .child(
+                VirtualScrollView::new_with_data(families, |item, families| {
+                    let family = item
+                        .index
+                        .checked_sub(1)
+                        .map(|index| families.read().names()[index].clone());
+                    font_row(item.index, family)
+                })
+                .length(length)
+                .item_size(ROW_HEIGHT),
+            ),
+    )
+}
+
+fn font_row(index: usize, family: Option<String>) -> Element {
+    let name = family.clone().unwrap_or_else(|| DEFAULT_FONT.to_owned());
+    rect()
+        .key(index)
+        .width(Size::fill())
+        .height(Size::px(ROW_HEIGHT))
+        .padding((0., 10.))
+        .main_align(Alignment::Center)
+        .child(
+            label()
+                .a11y_role(AccessibilityRole::ListBoxOption)
+                .max_lines(1)
+                .text_overflow(TextOverflow::Ellipsis)
+                .map(family, |el, family| el.font_family(family))
+                .text(name),
+        )
+        .into_element()
 }

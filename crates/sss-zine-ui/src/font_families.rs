@@ -9,7 +9,16 @@ pub struct FontFamilies(Rc<[String]>);
 
 impl FontFamilies {
     /// Makes the list from the names of the font families.
+    ///
+    /// The menu shows the names in the order of the names. Upper case and lower case are
+    /// the same in this order.
     pub fn new(names: impl IntoIterator<Item = String>) -> Self {
-        Self(names.into_iter().collect())
+        let mut names: Vec<String> = names.into_iter().collect();
+        names.sort_by_cached_key(|name| name.to_lowercase());
+        Self(names.into())
+    }
+
+    pub(crate) fn names(&self) -> &[String] {
+        &self.0
     }
 }
