@@ -1,16 +1,18 @@
-use std::{cell::Cell, fs, path::Path, rc::Rc};
+use std::{cell::Cell, fs, path::Path, rc::Rc, time::Instant};
 
 use freya::prelude::*;
 use freya_testing::prelude::*;
 use sss_zine_core::{MAX_SAVE_FILE_SIZE, read_zine};
-use sss_zine_ui::AppExit;
+use sss_zine_ui::{AppExit, Clock};
 use tempfile::TempDir;
 
 use super::background_image::is_disabled;
 use super::saving::{FakeDialog, press_save, show};
 use super::sheet_size_dialog::{mouse_at, press_down, send_in_one_batch};
-use super::sheet_view::{Area, area_of, label_area, sheet_area, show_sheet_with_exit};
-use super::text::{add_sample_text, click, text_areas};
+use super::sheet_view::{
+    Area, area_of, label_area, sheet_area, show_sheet_with_clock, show_sheet_with_exit,
+};
+use super::text::{add_sample_text, click, labelled_areas, text_areas};
 
 const FILE: &str = "ファイル";
 const NEW: &str = "新規...";
@@ -334,5 +336,28 @@ fn create_pressed_twice_in_the_same_batch_replaces_the_sheet_once() {
     send_in_one_batch(&mut runner, events);
 
     assert!(!has_label(&runner, SHEET_SIZE));
+    assert!(text_areas(&runner).is_empty());
+}
+
+fn press_first_delete(runner: &mut TestingRunner) {
+    let button = labelled_areas(runner, "削除")[0];
+    click(runner, button.center());
+}
+
+// 新しい台紙では、オブジェクトパネルの削除の間隔などの、画面の状態が初めに戻る。削除した直後に新しい台紙にしても、そのすぐ後の削除は無視されない。
+#[test]
+fn new_sheet_resets_the_state_of_the_screen() {
+    let dir = TempDir::new().unwrap();
+    let now = Instant::now();
+    let mut runner = show_sheet_with_clock(dir.path(), Clock::new(move || now));
+    add_sample_text(&mut runner);
+    press_first_delete(&mut runner);
+    assert!(text_areas(&runner).is_empty());
+
+    press_item(&mut runner, NEW);
+    press_label(&mut runner, CREATE);
+    add_sample_text(&mut runner);
+    press_first_delete(&mut runner);
+
     assert!(text_areas(&runner).is_empty());
 }
