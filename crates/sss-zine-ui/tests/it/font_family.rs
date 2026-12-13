@@ -273,6 +273,20 @@ fn font_menu_follows_the_text_object_selected_in_the_panel() {
     );
 }
 
+// 一覧が開いている間にメニューをもう一度押すと、一覧は閉じる。
+#[test]
+fn pressing_the_open_menu_closes_the_list() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    open_menu(&mut runner);
+    assert_eq!(rows(&runner).len(), 4);
+
+    open_menu(&mut runner);
+
+    assert!(rows(&runner).is_empty());
+}
+
 fn file_with_a_font(dir: &Path, family: &str) -> PathBuf {
     let manifest = format!(
         r#"{{"version": 1, "sheet": {{"width": 600, "height": 400}}, "objects": [{{"type": "text", "x": 0, "y": 0, "width": 400, "height": 100, "font_size": 32, "font_family": "{family}", "text": "文字"}}]}}"#
