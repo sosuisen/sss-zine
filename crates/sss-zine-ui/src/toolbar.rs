@@ -96,6 +96,6 @@ pub(crate) fn toolbar(
         );
     }
     toolbar
-        .child(rect().width(Size::flex(1.)))
+        .child(rect().width(Size::flex(1.)).min_width(Size::px(0.)))
         .child(sheet_status)
 }
