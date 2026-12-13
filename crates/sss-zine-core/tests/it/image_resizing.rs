@@ -213,3 +213,21 @@ fn resizing_an_image_forgets_a_failed_save() {
 
     assert!(!model.has_save_failed());
 }
+
+// 比の幅が0のリサイズのイベントが届くと、panicする。画面は、ドラッグを始めたときの画像の大きさを送るので、0は送らない。
+#[test]
+#[should_panic]
+fn resize_with_a_ratio_of_zero_width_panics() {
+    let mut model = model_with_image();
+
+    resize(&mut model, ResizeHandle::Right, (700., 0.), (0, 100));
+}
+
+// 比の高さが0のリサイズのイベントが届くと、panicする。
+#[test]
+#[should_panic]
+fn resize_with_a_ratio_of_zero_height_panics() {
+    let mut model = model_with_image();
+
+    resize(&mut model, ResizeHandle::Right, (700., 0.), (200, 0));
+}
