@@ -42,6 +42,83 @@ pub(crate) fn choose_background(
     );
 }
 
+const BACKGROUND_IMAGE_FAILED: &str = "背景画像のファイルを読めませんでした。";
+
+pub(crate) fn background_image_failed_text() -> &'static str {
+    BACKGROUND_IMAGE_FAILED
+}
+
+pub(crate) fn background_image_row(
+    store: State<Store>,
+    dispatcher: State<Dispatcher>,
+    dialogs: State<FileDialogs>,
+) -> Rect {
+    let store_ref = store.read();
+    let model = store_ref.model();
+    let is_busy = model.is_asking_background_image() || model.pending_background_image().is_some();
+    let has_image = model
+        .sheet()
+        .is_some_and(|sheet| sheet.background_image().is_some());
+    drop(store_ref);
+    rect()
+        .horizontal()
+        .cross_align(Alignment::Center)
+        .spacing(8.)
+        .child(label().text("背景画像"))
+        .child(
+            Button::new()
+                .enabled(!is_busy)
+                .on_press(move |_| select_background_image(store, dispatcher, dialogs))
+                .child("選択"),
+        )
+        .child(
+            Button::new()
+                .enabled(has_image)
+                .on_press(move |_| remove_background_image(store, dispatcher, dialogs))
+                .child("外す"),
+        )
+}
+
+fn select_background_image(
+    store: State<Store>,
+    dispatcher: State<Dispatcher>,
+    dialogs: State<FileDialogs>,
+) {
+    let is_busy = {
+        let store_ref = store.peek();
+        let model = store_ref.model();
+        model.is_asking_background_image() || model.pending_background_image().is_some()
+    };
+    if !is_busy {
+        send(
+            store,
+            dispatcher,
+            dialogs,
+            ModelEvent::BackgroundImagePressed,
+        );
+    }
+}
+
+fn remove_background_image(
+    store: State<Store>,
+    dispatcher: State<Dispatcher>,
+    dialogs: State<FileDialogs>,
+) {
+    let has_image = store
+        .peek()
+        .model()
+        .sheet()
+        .is_some_and(|sheet| sheet.background_image().is_some());
+    if has_image {
+        send(
+            store,
+            dispatcher,
+            dialogs,
+            ModelEvent::BackgroundImageRemoved,
+        );
+    }
+}
+
 pub(crate) fn sheet_row(mut is_settings: State<bool>) -> Rect {
     rect()
         .horizontal()

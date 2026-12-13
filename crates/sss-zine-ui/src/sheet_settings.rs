@@ -3,7 +3,7 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
     FileDialogs,
-    background::{choose_background, color_of},
+    background::{background_image_failed_text, background_image_row, choose_background, color_of},
     dialog_frame, message, overlay, send,
     sheet_size_dialog::{background_row, invalid_size_text, preset_menu, side_field, side_input},
 };
@@ -31,9 +31,14 @@ impl Component for SheetSettingsDialog {
         let size = sheet.size();
         let current = color_of(sheet.background());
         drop(model);
+        let has_failed = store.read().model().has_background_image_failed();
         let mut background = use_state(move || current);
-        let width = use_state(move || size.width().to_string());
-        let height = use_state(move || size.height().to_string());
+        let mut width = use_state(move || size.width().to_string());
+        let mut height = use_state(move || size.height().to_string());
+        use_side_effect_with_deps(&size, move |size| {
+            width.set(size.width().to_string());
+            height.set(size.height().to_string());
+        });
         let parsed = SheetSize::parse(&width.read(), &height.read());
 
         let send_size = move |size| {
@@ -60,6 +65,7 @@ impl Component for SheetSettingsDialog {
                 background.set(color);
                 choose_background(store, dispatcher, dialogs, color);
             }))
+            .child(background_image_row(store, dispatcher, dialogs))
             .child(preset_menu(parsed.ok(), width, height, send_size))
             .child(side_field(
                 "横",
@@ -73,6 +79,9 @@ impl Component for SheetSettingsDialog {
                     .a11y_id(height_focus)
                     .on_submit(move |_| apply_size()),
             ));
+        if has_failed {
+            dialog = dialog.child(message(background_image_failed_text()));
+        }
         if parsed.is_err() {
             dialog = dialog.child(message(invalid_size_text()));
         }
