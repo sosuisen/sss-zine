@@ -164,14 +164,16 @@ fn composing_characters_are_shown_underlined_at_the_caret() {
     assert_eq!(items(&runner)[0].name, "テキスト");
 }
 
-// 別のテキストを選ぶと、変換中の文字は捨てられ、カーソルは選んだテキストの末尾に出る。前のテキストの変更は、Ctrl+Zで取り消されない。
+// 別のテキストを選ぶと、変換中の文字は捨てられ、カーソルは選んだテキストの末尾に出る。前のテキストの変更は、Ctrl+Zで取り消されない。2つ目に追加したテキストでも、カーソルを動かせて、変換中の文字が出る。
 #[test]
 fn selecting_another_text_starts_its_editing_afresh() {
     let dir = TempDir::new().unwrap();
     let mut runner = sheet_with_sample_text(&dir);
     add_sample_text(&mut runner);
     press(&mut runner, NamedKey::ArrowLeft);
+    assert_eq!(shown_texts(&runner)[1].cursor, Some(3));
     compose(&mut runner, "にほ");
+    assert_eq!(shown_texts(&runner)[1].underlined, "にほ");
 
     let lower = items(&runner)[1].area.center();
     click(&mut runner, lower);
