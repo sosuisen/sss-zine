@@ -9,8 +9,8 @@ use super::dragging::{drag, point, send_right_button};
 use super::exporting::{dark_pixels, export, show_exporting};
 use super::selection::{click_item, frame_areas};
 use super::sheet_view::{
-    Area, assert_near, drop_files, plain_png, sheet_area, show_sheet, show_sheet_at_display_scale,
-    wait_for_color,
+    Area, assert_near, drop_files, plain_png, png, sheet_area, show_sheet,
+    show_sheet_at_display_scale, wait_for_color,
 };
 use super::text::{add_sample_text, labelled_areas, press_add_text, text_areas};
 use super::typing::type_characters;
@@ -198,6 +198,33 @@ fn dragged_handle_of_an_image_keeps_the_ratio_only_at_the_corners() {
 
         assert_changed(frame_areas(&runner)[0], before, change, name);
     }
+}
+
+// 角のハンドルが保つ比は、ドラッグを始めたときの画像の幅と高さの比である。200px×150pxの画像の右下のハンドルを、左上の角の向こうまで動かしてから、右へ200px動かした所で離す。向こうまで動かすと、画像は13px×10pxになり、比が少しずれる。離したときの画像は、400px×300pxになる。
+#[test]
+fn corner_handle_keeps_the_ratio_of_the_image_at_the_start_of_the_drag() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    let file = png(dir.path(), "sample.png", 200, 150);
+    let center = sheet_area(&runner).center();
+    drop_files(&mut runner, &[file], center);
+    let before = frame_areas(&runner)[0];
+    let from = handle_center(&runner, "右下のハンドル");
+
+    runner.press_cursor(point(from));
+    runner.move_cursor(point((from.0 - 400., from.1 - 400.)));
+    runner.sync_and_update();
+    runner.move_cursor(point((from.0 + 200., from.1)));
+    runner.sync_and_update();
+    runner.release_cursor(point((from.0 + 200., from.1)));
+    runner.sync_and_update();
+
+    assert_changed(
+        frame_areas(&runner)[0],
+        before,
+        (0., 0., 200., 150.),
+        "右下のハンドル",
+    );
 }
 
 // ハンドルは、リサイズの後も、新しい枠の角と辺の中央にある。右下のハンドルをドラッグして確かめる。
