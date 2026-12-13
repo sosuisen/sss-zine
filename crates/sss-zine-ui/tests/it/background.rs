@@ -183,3 +183,49 @@ fn exported_png_is_painted_with_the_background() {
     assert_eq!(picture.get_pixel(599, 399).0, [0, 0, 128, 255]);
     assert_ne!(sheet_color(&mut runner), WHITE);
 }
+
+fn press_color_code(runner: &mut TestingRunner, code: &str) {
+    let picker = picker_area(runner);
+    click(runner, (picker.left + 20., picker.top + 12.));
+    click_label(runner, code);
+}
+
+// 台紙のサイズのダイアログで、色を選ぶ部品の色のコードを押すと、止まらずに、コピーのメニューが出る。
+#[test]
+fn color_code_in_the_sheet_size_dialog_opens_the_copy_menu() {
+    let dir = TempDir::new().unwrap();
+    write_settings(dir.path(), "#000080");
+    let mut runner = start_new_sheet(dir.path(), WINDOW, 1., cancelled_dialogs());
+
+    press_color_code(&mut runner, "#000080");
+
+    assert!(label_area(&runner, |text| text == "Copy as HEX").is_some());
+}
+
+// 背景色のダイアログで、色を選ぶ部品の色のコードを押すと、止まらずに、コピーのメニューが出る。
+#[test]
+fn color_code_in_the_background_dialog_opens_the_copy_menu() {
+    let dir = TempDir::new().unwrap();
+    write_settings(dir.path(), "#000080");
+    let mut runner = create(dir.path(), cancelled_dialogs());
+    click_label(&mut runner, CHANGE);
+
+    press_color_code(&mut runner, "#000080");
+
+    assert!(label_area(&runner, |text| text == "Copy as HEX").is_some());
+}
+
+// 台紙のサイズのダイアログで色を選んでから「キャンセル」を押すと、選んだ色は捨てられる。もう一度「新規作成」を押して「作成」を押すと、台紙は前回の色で描かれる。
+#[test]
+fn cancelled_sheet_size_dialog_drops_the_chosen_background() {
+    let dir = TempDir::new().unwrap();
+    write_settings(dir.path(), "#000080");
+    let mut runner = start_new_sheet(dir.path(), WINDOW, 1., cancelled_dialogs());
+    pick_black(&mut runner);
+
+    click_label(&mut runner, "キャンセル");
+    click_label(&mut runner, "新規作成");
+    click_label(&mut runner, "作成");
+
+    assert_eq!(sheet_color(&mut runner), NAVY);
+}
