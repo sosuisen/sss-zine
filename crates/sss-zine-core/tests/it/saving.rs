@@ -564,6 +564,13 @@ pub(super) fn operations_that_do_nothing() -> Vec<(&'static str, Start, Operatio
                 to_text(model, TextSelectedEvent::BackspacePressed);
             },
         ),
+        (
+            "choose the current font",
+            model_with_image_and_selected_text,
+            |model| {
+                to_text(model, TextSelectedEvent::FontFamilyChanged(None));
+            },
+        ),
         ("cancel", model_with_image_and_selected_text, |model| {
             model.handle(Event::SaveCancelled);
         }),
@@ -580,7 +587,7 @@ pub(super) fn operations_that_do_nothing() -> Vec<(&'static str, Start, Operatio
     ]
 }
 
-// 保存の失敗は、何もしないと決めた操作では消えない。複数のファイルのドロップ、選択されているオブジェクトのクリック、元と同じ位置への並べ替え、文字のないテキストでのBackspaceである。保存のダイアログの取り消しでも、開くダイアログの取り消しでも、書き出しのダイアログの取り消しでも消えない。
+// 保存の失敗は、何もしないと決めた操作では消えない。複数のファイルのドロップ、選択されているオブジェクトのクリック、元と同じ位置への並べ替え、文字のないテキストでのBackspace、テキストオブジェクトの今のフォントの選択である。保存のダイアログの取り消しでも、開くダイアログの取り消しでも、書き出しのダイアログの取り消しでも消えない。
 #[test]
 fn failed_save_stays_at_an_operation_that_does_nothing() {
     for (name, start, operate) in operations_that_do_nothing() {
