@@ -1,3 +1,6 @@
+use std::cell::Cell;
+use std::rc::Rc;
+
 use freya::prelude::*;
 use sss_zine_core::TextSelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
@@ -24,6 +27,7 @@ pub(crate) struct FontFamilyMenu {
 impl Component for FontFamilyMenu {
     fn render(&self) -> impl IntoElement {
         let is_open = use_focus(self.focus)().is_focused();
+        let inside = use_hook(PressedInside::default);
         let menu = MenuState {
             focus: self.focus,
             store: self.store,
@@ -36,9 +40,18 @@ impl Component for FontFamilyMenu {
             .child(label().text(FONT))
             .child(
                 rect()
-                    .child(menu_button(self.font_family.as_deref(), self.focus))
+                    .child(menu_button(
+                        self.font_family.as_deref(),
+                        self.focus,
+                        inside.clone(),
+                    ))
                     .maybe(is_open, |el| {
-                        el.child(font_list(self.families, self.font_family.clone(), menu))
+                        el.child(font_list(
+                            self.families,
+                            self.font_family.clone(),
+                            menu,
+                            inside,
+                        ))
                     }),
             )
     }
@@ -65,7 +78,20 @@ impl MenuState {
     }
 }
 
-fn menu_button(family: Option<&str>, focus: AccessibilityId) -> Rect {
+#[derive(Clone, Default)]
+struct PressedInside(Rc<Cell<bool>>);
+
+impl PressedInside {
+    fn mark(&self) {
+        self.0.set(true);
+    }
+
+    fn take(&self) -> bool {
+        self.0.replace(false)
+    }
+}
+
+fn menu_button(family: Option<&str>, focus: AccessibilityId, inside: PressedInside) -> Rect {
     let shown = family.unwrap_or(DEFAULT_FONT).to_owned();
     rect()
         .a11y_id(focus)
@@ -77,20 +103,26 @@ fn menu_button(family: Option<&str>, focus: AccessibilityId) -> Rect {
         .corner_radius(6.)
         .background((90, 90, 90))
         .on_press(move |event: Event<PressEventData>| {
-            if focus.is_focused() {
-                focus.request_unfocus();
-            } else {
-                focus.request_focus();
-            }
+            toggle(focus);
             event.prevent_default();
             event.stop_propagation();
         })
         .on_key_down(move |event: Event<KeyboardEventData>| {
-            if event.key == Key::Named(NamedKey::Escape) {
+            if event.is_press_event() {
+                toggle(focus);
+            } else if event.key == Key::Named(NamedKey::Escape) {
                 focus.request_unfocus();
             }
         })
-        .on_global_pointer_up(move |_| focus.request_unfocus())
+        .on_mouse_down({
+            let inside = inside.clone();
+            move |_| inside.mark()
+        })
+        .on_global_pointer_down(move |_| {
+            if !inside.take() {
+                focus.request_unfocus();
+            }
+        })
         .child(
             label()
                 .max_lines(1)
@@ -99,12 +131,26 @@ fn menu_button(family: Option<&str>, focus: AccessibilityId) -> Rect {
         )
 }
 
-fn font_list(families: State<FontFamilies>, current: Option<String>, menu: MenuState) -> Rect {
+fn toggle(focus: AccessibilityId) {
+    if focus.is_focused() {
+        focus.request_unfocus();
+    } else {
+        focus.request_focus();
+    }
+}
+
+fn font_list(
+    families: State<FontFamilies>,
+    current: Option<String>,
+    menu: MenuState,
+    inside: PressedInside,
+) -> Rect {
     let length = families.read().names().len() + 1;
     let height = (length as f32 * ROW_HEIGHT).min(MAX_LIST_HEIGHT);
     rect().width(Size::px(0.)).height(Size::px(0.)).child(
         rect()
             .layer(Layer::Overlay)
+            .on_mouse_down(move |_| inside.mark())
             .width(Size::px(LIST_WIDTH))
             .height(Size::px(height))
             .background((255, 255, 255))
