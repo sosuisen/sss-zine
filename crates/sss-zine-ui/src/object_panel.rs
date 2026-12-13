@@ -2,7 +2,8 @@ use std::time::{Duration, Instant};
 
 use freya::{elements::image::ImageHandle, prelude::*};
 use sss_zine_core::{
-    DropSide, Event as ModelEvent, ImageObject, Object, ObjectId, SelectedEvent, Sheet, TextObject,
+    DropSide, Event as ModelEvent, ImageObject, Model, Object, ObjectId, SelectedEvent, Sheet,
+    TextObject,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 
@@ -100,14 +101,17 @@ const OBJECT_PANEL_WIDTH: f32 = 240.;
 const THUMBNAIL_HEIGHT: f32 = 80.;
 
 pub(crate) fn object_panel(
-    sheet: &Sheet,
+    model: &Model,
     handles: &ImageHandles,
-    selected: Option<ObjectId>,
     panel: PanelState,
     store: State<Store>,
     dispatcher: State<Dispatcher>,
     dialogs: State<FileDialogs>,
 ) -> Element {
+    let sheet = model
+        .sheet()
+        .expect("contract: the object panel is shown after the sheet is made");
+    let selected = model.selected_object().map(Object::id);
     let objects = sheet.objects();
     let drag = *panel.drag.read();
     let mut column = rect()
@@ -166,7 +170,37 @@ pub(crate) fn object_panel(
                 })),
         );
     }
-    column.child(sheet_row(panel.is_settings)).into_element()
+    column
+        .child(
+            rect()
+                .width(Size::fill())
+                .background((60, 60, 60))
+                .child(sheet_row(panel.is_settings))
+                .child(sheet_status(sheet, model.scale())),
+        )
+        .into_element()
+}
+
+fn sheet_status(sheet: &Sheet, scale: Option<f32>) -> Rect {
+    let size = sheet.size();
+    let mut status = rect()
+        .horizontal()
+        .width(Size::fill())
+        .padding((0., 8., 8., 8.))
+        .spacing(16.)
+        .child(
+            label()
+                .max_lines(1)
+                .text(format!("{}px × {}px", size.width(), size.height())),
+        );
+    if let Some(scale) = scale {
+        status = status.child(
+            label()
+                .max_lines(1)
+                .text(format!("{}%", (scale * 100.).round())),
+        );
+    }
+    status
 }
 
 fn top_buttons(
