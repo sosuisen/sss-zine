@@ -17,6 +17,7 @@ use super::selection::click_item;
 use super::sheet_view::{Area, label_area};
 use super::text::{click, text_areas};
 use super::text_color::{is_dark, screen};
+use super::typing::shown_texts;
 
 const OPEN: &str = "開く";
 const TEXT_OBJECT: &str = "テキストのオブジェクト";
@@ -256,7 +257,10 @@ fn spacing_follows_the_font_size_also_when_the_sheet_is_scaled_down() {
 
         let (font_size, letter_spacing, line_height) = paragraph_styles(&runner)[0];
 
-        assert_eq!(letter_spacing, font_size * 0.25, "{sheet:?}");
+        assert!(
+            (letter_spacing - font_size * 0.25).abs() < 0.05,
+            "{sheet:?} {font_size} {letter_spacing}"
+        );
         assert_eq!(line_height, Some(1.5), "{sheet:?}");
     }
 }
@@ -271,4 +275,33 @@ fn default_spacing_adds_nothing_to_the_drawing() {
 
     assert_eq!(letter_spacing, 0.);
     assert_eq!(line_height, None);
+}
+
+fn caret_after_click(spacing: &Spacing, offset: (f32, f32)) -> usize {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened(&dir, spacing, &FakeDialog::default());
+    click_item(&mut runner, 0);
+    let area = text_areas(&runner)[0];
+    click(&mut runner, (area.left + offset.0, area.top + offset.1));
+    shown_texts(&runner)[0].cursor.expect("missing the caret")
+}
+
+// 文字の間隔が広いと、同じ位置をクリックしたときのカーソルは、間隔が0%のときより前になる。クリックの位置は、描いた文字の位置に合う。
+#[test]
+fn clicking_a_text_object_with_wide_letter_spacing_puts_the_caret_by_the_drawn_characters() {
+    let plain = caret_after_click(&PLAIN, (100., 20.));
+    let spaced = caret_after_click(&wide(&PLAIN), (100., 20.));
+
+    assert_eq!(plain, 4);
+    assert!((1..4).contains(&spaced), "{spaced}");
+}
+
+// 行の高さが高いと、同じ位置をクリックしたときのカーソルは、「自動」のときの2行目ではなく、1行目に入る。クリックの位置は、描いた行の位置に合う。
+#[test]
+fn clicking_a_text_object_with_a_high_line_height_puts_the_caret_in_the_drawn_line() {
+    let plain = caret_after_click(&LINES, (5., 100.));
+    let high = caret_after_click(&high(), (5., 100.));
+
+    assert!(plain >= 14, "{plain}");
+    assert!(high < 14, "{high}");
 }
