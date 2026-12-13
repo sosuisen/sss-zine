@@ -271,13 +271,13 @@ fn object_of(
             width,
             height,
             font_size,
+            font_family,
             text,
-            ..
         } => Ok(Object::Text(TextObject {
             id,
             text,
             font_size: positive(font_size)?,
-            font_family: None,
+            font_family,
             width: positive(width)?,
             height: positive(height)?,
             x,
