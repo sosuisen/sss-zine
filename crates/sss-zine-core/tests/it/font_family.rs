@@ -1,4 +1,4 @@
-use sss_zine_core::{Model, Selection, TextSelectedEvent};
+use sss_zine_core::{MAX_SAVE_FILE_SIZE, Model, Selection, TextSelectedEvent, read_zine};
 
 use super::images::{drop_at, images_of, model_with_sheet, png};
 use super::saving::{manifest, saved};
@@ -75,4 +75,22 @@ fn changed_font_family_is_saved_in_the_manifest() {
     let manifest = manifest(&saved(&mut model));
 
     assert_eq!(manifest["objects"][0]["font_family"], "Sample Serif");
+}
+
+// 保存したフォントのファミリーの名前は、読み解いても同じである。そのフォントがない機械でも、名前は消えない。既定のフォントは、既定のフォントのままである。
+#[test]
+fn saved_font_family_is_read_back_as_it_was() {
+    let mut model = model_with_sheet();
+    add_text(&mut model);
+    add_text(&mut model);
+    change_font_family(&mut model, Some("No Such Font Sample"));
+
+    let read = read_zine(&saved(&mut model), MAX_SAVE_FILE_SIZE).unwrap();
+
+    let families: Vec<_> = read
+        .objects()
+        .iter()
+        .map(|object| object.as_text().unwrap().font_family())
+        .collect();
+    assert_eq!(families, [None, Some("No Such Font Sample")]);
 }
