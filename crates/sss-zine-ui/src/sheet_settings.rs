@@ -7,7 +7,7 @@ use crate::{
     color_code::{
         COLOR_CODE, color_code_field, invalid_color_code_text, parse_code, use_apply_on_blur,
     },
-    dialog_frame, dismiss_button, message, overlay,
+    dialog_frame, dismiss_button, is_dialog_escape, message, overlay,
     rgb::{color_of, rgb_of},
     send,
     sheet_size_dialog::{background_row, invalid_size_text, preset_menu, side_field, side_input},
@@ -71,6 +71,7 @@ impl Component for SheetSettingsDialog {
         let code_focus = use_a11y();
         use_apply_on_blur([code_focus], apply_code);
 
+        let was_confirming = store.read().model().confirming_leave().is_some();
         let width_focus = use_a11y();
         let height_focus = use_a11y();
         use_apply_on_blur([width_focus, height_focus], apply_size);
@@ -132,7 +133,8 @@ impl Component for SheetSettingsDialog {
             ),
         )
         .on_global_key_down(move |event: Event<KeyboardEventData>| {
-            if event.key == Key::Named(NamedKey::Escape) {
+            let fields = [code_focus, width_focus, height_focus];
+            if is_dialog_escape(&event, store, was_confirming, &fields) {
                 close();
             }
         })
