@@ -566,9 +566,11 @@ impl SelectedText<'_> {
                 self.model.artist_acted();
             }
             TextSelectedEvent::FontFamilyChanged(family) => {
-                self.text_mut().font_family.clone_from(&family);
+                if self.text_mut().font_family != family {
+                    self.text_mut().font_family.clone_from(&family);
+                    self.model.artist_acted();
+                }
                 self.model.last_font_family = family;
-                self.model.artist_acted();
                 return vec![self.model.settings_effect()];
             }
         }
