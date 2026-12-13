@@ -1,5 +1,5 @@
 use freya::prelude::*;
-use sss_zine_core::{Event as ModelEvent, Model, Object, Sheet};
+use sss_zine_core::{Event as ModelEvent, Model, Object};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
@@ -20,20 +20,17 @@ pub(crate) struct TextTools {
 }
 
 pub(crate) fn toolbar(
-    sheet: &Sheet,
     model: &Model,
     store: State<Store>,
     dispatcher: State<Dispatcher>,
     dialogs: State<FileDialogs>,
     text_tools: TextTools,
 ) -> Rect {
-    let size = sheet.size();
     let mut toolbar = rect()
         .a11y_role(AccessibilityRole::Toolbar)
         .a11y_alt("ツールバー")
         .width(Size::fill())
         .horizontal()
-        .content(Content::flex())
         .cross_align(Alignment::Center)
         .spacing(16.)
         .padding(8.)
@@ -84,23 +81,5 @@ pub(crate) fn toolbar(
                 }),
         );
     }
-    let mut sheet_status = rect()
-        .horizontal()
-        .cross_align(Alignment::Center)
-        .spacing(16.)
-        .child(
-            label()
-                .max_lines(1)
-                .text(format!("{}px × {}px", size.width(), size.height())),
-        );
-    if let Some(scale) = model.scale() {
-        sheet_status = sheet_status.child(
-            label()
-                .max_lines(1)
-                .text(format!("{}%", (scale * 100.).round())),
-        );
-    }
     toolbar
-        .child(rect().width(Size::flex(1.)).min_width(Size::px(0.)))
-        .child(sheet_status)
 }

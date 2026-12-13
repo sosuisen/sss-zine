@@ -64,7 +64,6 @@ impl Component for SheetView {
         let sheet = model
             .sheet()
             .expect("contract: the sheet screen is shown after the sheet is made");
-        let selected = model.selected_object().map(Object::id);
         handles.show(sheet);
         let view = SheetViewState {
             store,
@@ -103,13 +102,11 @@ impl Component for SheetView {
                     .width(Size::flex(1.))
                     .height(Size::fill())
                     .overflow(Overflow::Clip)
-                    .child(toolbar(
-                        sheet, model, store, dispatcher, dialogs, text_tools,
-                    ))
+                    .child(toolbar(model, store, dispatcher, dialogs, text_tools))
                     .child(sheet_area(view, model, sheet, &handles, &text_focuses)),
             )
             .child(object_panel(
-                sheet, &handles, selected, panel, store, dispatcher, dialogs,
+                model, &handles, panel, store, dispatcher, dialogs,
             ))
             .maybe_child(has_pending_image.then_some(BackgroundImageDialog {
                 store,
