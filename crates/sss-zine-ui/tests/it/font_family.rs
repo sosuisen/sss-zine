@@ -17,7 +17,7 @@ use super::selection::{click_item, frame_areas};
 use super::sheet_view::{
     Area, area_of, drop_files, label_area, plain_png, sheet_area, show_sheet, show_sheet_with_fonts,
 };
-use super::text::{add_sample_text, click, items};
+use super::text::{add_sample_text, click, items, press_add_text};
 use super::typing::{compose, type_characters};
 
 const DEFAULT_FONT: &str = "既定のフォント";
@@ -355,13 +355,13 @@ fn file_with_a_font(dir: &Path, family: &str) -> PathBuf {
     path
 }
 
-// この機械にないフォントのテキストオブジェクトを開くと、メニューには、そのフォントの名前が出る。文字は、その名前のフォントを指定して描く。フォントがないので、Freyaは既定のフォントで描く。保存し直しても、名前は残る。
+// この機械にないフォントのテキストオブジェクトを開くと、メニューには、そのフォントの名前が出る。文字は、その名前のフォントを指定して描く。フォントがないので、Freyaは既定のフォントで描く。テキストオブジェクトを足して上書きで保存しても、名前は残る。
 #[test]
 fn font_missing_from_the_computer_keeps_its_name() {
     let dir = TempDir::new().unwrap();
-    let saved = dir.path().join("again.zine");
-    let dialog = FakeDialog::answering(saved.clone());
-    dialog.open(Some(file_with_a_font(dir.path(), MISSING_FONT)));
+    let saved = file_with_a_font(dir.path(), MISSING_FONT);
+    let dialog = FakeDialog::default();
+    dialog.open(Some(saved.clone()));
     let mut runner = show(&dir, &dialog);
 
     let open = label_area(&runner, |text| text == OPEN).expect("missing the open button");
@@ -371,6 +371,7 @@ fn font_missing_from_the_computer_keeps_its_name() {
 
     assert_eq!(menu(&runner).shown, MISSING_FONT);
     assert_eq!(shown_font_families(&runner), [[MISSING_FONT]]);
+    press_add_text(&mut runner);
     press_save(&mut runner);
     let read = read_zine(&fs::read(saved).unwrap(), MAX_SAVE_FILE_SIZE).unwrap();
     assert_eq!(
