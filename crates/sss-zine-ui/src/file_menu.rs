@@ -2,9 +2,10 @@ use freya::prelude::*;
 use sss_zine_core::Event as ModelEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::{AppExit, FileDialogs, PressedInside, press_save, send};
+use crate::{AppExit, FileDialogs, NewSheet, PressedInside, press_save, send};
 
 const FILE: &str = "ファイル";
+const DISABLED_COLOR: (u8, u8, u8) = (160, 160, 160);
 
 #[derive(Clone, Copy, PartialEq)]
 enum Item {
@@ -34,20 +35,21 @@ pub(crate) struct FileMenu {
     pub(crate) store: State<Store>,
     pub(crate) dispatcher: State<Dispatcher>,
     pub(crate) dialogs: State<FileDialogs>,
-    pub(crate) creating: State<bool>,
+    pub(crate) new_sheet: NewSheet,
     pub(crate) exit: State<AppExit>,
+    pub(crate) is_open: State<bool>,
 }
 
 impl Component for FileMenu {
     fn render(&self) -> impl IntoElement {
-        let mut is_open = use_state(|| false);
+        let mut is_open = self.is_open;
         let inside = use_hook(PressedInside::default);
         let has_unsaved_changes = self.store.read().model().has_unsaved_changes();
         let actions = Actions {
             store: self.store,
             dispatcher: self.dispatcher,
             dialogs: self.dialogs,
-            creating: self.creating,
+            new_sheet: self.new_sheet,
             exit: self.exit,
             is_open,
         };
@@ -90,7 +92,7 @@ struct Actions {
     store: State<Store>,
     dispatcher: State<Dispatcher>,
     dialogs: State<FileDialogs>,
-    creating: State<bool>,
+    new_sheet: NewSheet,
     exit: State<AppExit>,
     is_open: State<bool>,
 }
@@ -102,7 +104,7 @@ impl Actions {
         }
         self.is_open.set(false);
         match item {
-            Item::New => self.creating.set(true),
+            Item::New => self.new_sheet.open(),
             Item::Open => send(
                 self.store,
                 self.dispatcher,
@@ -130,14 +132,27 @@ fn items(actions: Actions, has_unsaved_changes: bool, inside: PressedInside) -> 
             Menu::new()
                 .on_escape(move |()| is_open.set(false))
                 .children(ITEMS.map(|item| {
-                    Button::new()
-                        .flat()
-                        .expanded()
-                        .enabled(item != Item::Save || has_unsaved_changes)
-                        .on_press(move |_| actions.press(item))
-                        .child(item.text())
-                        .into_element()
+                    if item == Item::Save && !has_unsaved_changes {
+                        disabled_item(item)
+                    } else {
+                        MenuItem::new()
+                            .on_press(move |_| actions.press(item))
+                            .child(item.text())
+                            .into_element()
+                    }
                 })),
         ),
     )
+}
+
+fn disabled_item(item: Item) -> Element {
+    rect()
+        .a11y_role(AccessibilityRole::MenuItem)
+        .a11y_enabled(false)
+        .min_width(Size::px(105.))
+        .width(Size::fill_minimum())
+        .padding((8., 14.))
+        .color(DISABLED_COLOR)
+        .child(item.text())
+        .into_element()
 }

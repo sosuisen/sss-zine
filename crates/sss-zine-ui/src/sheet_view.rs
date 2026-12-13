@@ -6,7 +6,7 @@ use sss_zine_core::{
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
-    AppExit, Clock, FileDialogs, FontFamilies,
+    AppExit, Clock, FileDialogs, FontFamilies, NewSheet,
     background_image_dialog::BackgroundImageDialog,
     file_menu::FileMenu,
     location_of,
@@ -28,14 +28,13 @@ pub(crate) struct SheetView {
     pub(crate) dialogs: State<FileDialogs>,
     pub(crate) families: State<FontFamilies>,
     pub(crate) clock: State<Clock>,
-    pub(crate) creating: State<bool>,
+    pub(crate) new_sheet: NewSheet,
     pub(crate) exit: State<AppExit>,
-    pub(crate) sheet: u64,
 }
 
 impl Component for SheetView {
     fn render_key(&self) -> DiffKey {
-        DiffKey::U64(self.sheet)
+        DiffKey::U64(self.new_sheet.sheet)
     }
 
     fn render(&self) -> impl IntoElement {
@@ -63,7 +62,11 @@ impl Component for SheetView {
             families: self.families,
         };
         let has_pending_image = store.read().model().pending_background_image().is_some();
-        let is_dialog_shown = *is_settings.read() || has_pending_image;
+        let is_menu_open = use_state(|| false);
+        let is_dialog_shown = *is_settings.read()
+            || has_pending_image
+            || *self.new_sheet.creating.read()
+            || *is_menu_open.read();
         use_selected_text_focus(store, &text_focuses, text_tools, is_dialog_shown);
         let editing = use_text_editing(store, dispatcher);
 
@@ -108,11 +111,19 @@ impl Component for SheetView {
                 store,
                 dispatcher,
                 dialogs,
-                creating: self.creating,
+                new_sheet: self.new_sheet,
+                is_open: is_menu_open,
                 exit: self.exit,
             })
             .child(work_area(
-                toolbar(model, store, dispatcher, dialogs, self.creating, text_tools),
+                toolbar(
+                    model,
+                    store,
+                    dispatcher,
+                    dialogs,
+                    self.new_sheet,
+                    text_tools,
+                ),
                 sheet_area(view, model, sheet, &handles, &text_focuses),
                 object_panel(model, &handles, panel, store, dispatcher, dialogs),
             ))
@@ -168,7 +179,14 @@ fn use_selected_text_focus(
             is_dialog_shown,
         ),
         |&(text_focus, _, is_tool_focused, is_dialog_shown)| {
-            if let Some(text_focus) = text_focus.filter(|_| !is_tool_focused && !is_dialog_shown) {
+            let Some(text_focus) = text_focus else {
+                return;
+            };
+            if is_dialog_shown {
+                if text_focus.is_focused() {
+                    text_focus.request_unfocus();
+                }
+            } else if !is_tool_focused {
                 text_focus.request_focus();
             }
         },

@@ -85,9 +85,12 @@ pub fn root(
             dialogs,
             families,
             clock,
-            creating,
+            new_sheet: NewSheet {
+                creating,
+                sheets,
+                sheet: *sheets.read(),
+            },
             exit,
-            sheet: *sheets.read(),
         })
         .maybe_child(size_dialog)
     } else if let Some(size_dialog) = size_dialog {
@@ -99,6 +102,21 @@ pub fn root(
             dialogs,
             creating,
         })
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+struct NewSheet {
+    creating: State<bool>,
+    sheets: State<u64>,
+    sheet: u64,
+}
+
+impl NewSheet {
+    fn open(mut self) {
+        if *self.sheets.peek() == self.sheet {
+            self.creating.set(true);
+        }
     }
 }
 
