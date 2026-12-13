@@ -20,7 +20,7 @@ mod sheet_size;
 mod text_object;
 mod zine_file;
 
-pub use background_color::BackgroundColor;
+pub use background_color::{BackgroundColor, BackgroundColorError};
 pub use background_image::{
     BackgroundFrame, BackgroundImage, BackgroundImageChoice, BackgroundPlacement,
 };

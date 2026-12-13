@@ -32,8 +32,22 @@ impl BackgroundColor {
         self.blue
     }
 
-    pub(crate) fn to_hex(self) -> String {
+    /// Returns the code of the color: a hash and six lowercase hex digits, such as `#00ff80`.
+    pub fn to_hex(self) -> String {
         format!("#{:02x}{:02x}{:02x}", self.red, self.green, self.blue)
+    }
+
+    /// Makes a color from the text of a color code.
+    ///
+    /// The hash is optional. Letters can be in any case. Spaces around the code are ignored.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`BackgroundColorError`] when the text is not six hex digits.
+    pub fn parse(text: &str) -> Result<Self, BackgroundColorError> {
+        let code = text.trim();
+        let digits = code.strip_prefix('#').unwrap_or(code);
+        Self::from_hex(&format!("#{digits}")).ok_or(BackgroundColorError)
     }
 
     pub(crate) fn from_hex(text: &str) -> Option<Self> {
@@ -45,6 +59,12 @@ impl BackgroundColor {
         Some(Self::new(red, green, blue))
     }
 }
+
+/// The text is not a color code.
+///
+/// A color code is six hex digits, with or without a hash.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BackgroundColorError;
 
 impl Default for BackgroundColor {
     fn default() -> Self {

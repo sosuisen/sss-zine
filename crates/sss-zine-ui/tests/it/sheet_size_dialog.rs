@@ -4,7 +4,9 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
-use super::sheet_view::{cancelled_dialogs, label_area, painted_color, start_new_sheet};
+use super::sheet_view::{
+    Area, area_of, cancelled_dialogs, label_area, painted_color, start_new_sheet,
+};
 
 const DIALOG_TITLE: &str = "台紙サイズ";
 const CREATE: &str = "作成";
@@ -54,7 +56,49 @@ pub(super) struct Field {
     pub(super) text: String,
 }
 
+pub(super) const COLOR_CODE: &str = "色のコード";
+
+pub(super) fn color_code_area(runner: &TestingRunner) -> Option<Area> {
+    runner.find(|node, element| {
+        let accessibility = element.accessibility();
+        (accessibility.builder.label() == Some(COLOR_CODE)
+            && accessibility.builder.role() == AccessibilityRole::Group)
+            .then(|| area_of(&node))
+    })
+}
+
+fn is_inside(area: Option<Area>, center: (f64, f64)) -> bool {
+    area.is_some_and(|area| {
+        let (x, y) = (center.0 as f32, center.1 as f32);
+        (area.left..=area.right()).contains(&x) && (area.top..=area.bottom()).contains(&y)
+    })
+}
+
+pub(super) fn color_code_field(runner: &TestingRunner) -> Field {
+    let area = color_code_area(runner);
+    text_inputs(runner)
+        .into_iter()
+        .find(|field| is_inside(area, field.center))
+        .expect("missing the color code field")
+}
+
 pub(super) fn fields(runner: &TestingRunner) -> Vec<Field> {
+    let area = color_code_area(runner);
+    text_inputs(runner)
+        .into_iter()
+        .filter(|field| !is_inside(area, field.center))
+        .collect()
+}
+
+pub(super) fn type_color_code(runner: &mut TestingRunner, text: &str) {
+    runner.click_cursor(color_code_field(runner).center);
+    runner.sync_and_update();
+    send_in_one_batch(runner, backspaces(12));
+    runner.write_text(text);
+    runner.sync_and_update();
+}
+
+fn text_inputs(runner: &TestingRunner) -> Vec<Field> {
     runner.find_many(|node, element| {
         let accessibility = element.accessibility();
         (accessibility.builder.role() == AccessibilityRole::TextInput).then(|| {
