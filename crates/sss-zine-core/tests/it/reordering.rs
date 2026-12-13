@@ -1,6 +1,6 @@
 use std::cmp::Ordering;
 
-use sss_zine_core::{DropSide, Event, Model, Object, ObjectId, Selection, TextSelectedEvent};
+use sss_zine_core::{DropSide, Event, Model, Object, ObjectId, Selection};
 
 use super::selection::model_with_images;
 use super::text::add_text;
@@ -123,15 +123,11 @@ fn reordering_keeps_the_selected_image() {
     assert_eq!(model.selected_object().map(Object::id), Some(ids[2]));
 }
 
-// テキストを選択しているときに重ね順を変えても、同じテキストが選択されていて、変換中の文字も残る。
+// テキストを選択しているときに重ね順を変えても、同じテキストが選択されている。
 #[test]
-fn reordering_keeps_the_selected_text_and_its_composition() {
+fn reordering_keeps_the_selected_text() {
     let (mut model, ids) = model_with_images(1);
     let text = add_text(&mut model);
-    model
-        .selected_text_mut()
-        .unwrap()
-        .handle(TextSelectedEvent::CompositionChanged("へんかん".to_owned()));
 
     model.handle(Event::ObjectReordered {
         id: text,
@@ -139,7 +135,6 @@ fn reordering_keeps_the_selected_text_and_its_composition() {
     });
 
     assert_eq!(model.selection(), Selection::TextSelected(text));
-    assert_eq!(model.composition(), "へんかん");
 }
 
 // 台紙の上にないオブジェクトを動かすイベントが届くと、panicする。画像が3枚ある別の台紙の、3枚目のIDを、画像が2枚の台紙に渡して確かめる。

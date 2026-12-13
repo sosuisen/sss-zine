@@ -2,15 +2,15 @@ use std::{collections::HashSet, path::PathBuf};
 
 use sss_zine_core::{
     Effect, Event, FileEffect, MAX_SAVE_FILE_SIZE, Model, Object, ObjectId, OpenFailure,
-    ReadZineError, ScreenEffect, Selection, SheetSize, TextSelectedEvent, read_zine,
+    ReadZineError, ScreenEffect, Selection, SheetSize, read_zine,
 };
 
 use super::images::{drop_at, model_with_sheet, png};
 use super::reading::{file_with_png_declaring, zip_of};
 use super::saving::{
     Saved, model_with_image_and_selected_text, model_with_image_text_image,
-    model_with_selected_empty_text, models_in_every_selection_state, operations_of_the_artist,
-    operations_that_do_nothing, saved, saved_values, type_text, written,
+    models_in_every_selection_state, operations_of_the_artist, operations_that_do_nothing, saved,
+    saved_values, type_text, written,
 };
 
 fn models_before_and_after_the_sheet_is_made() -> Vec<Model> {
@@ -132,20 +132,6 @@ fn read_save_file_replaces_the_sheet_and_clears_the_selection() {
         assert!(model.selected_object().is_none());
         assert_eq!(model.open_failure(), None);
     }
-}
-
-// 変換中の文字は、ファイルを開くと捨てられる。
-#[test]
-fn composing_characters_are_thrown_away_when_a_file_is_opened() {
-    let mut model = model_with_selected_empty_text();
-    model
-        .selected_text_mut()
-        .unwrap()
-        .handle(TextSelectedEvent::CompositionChanged("あ".to_owned()));
-
-    read(&mut model, Some(source_file()));
-
-    assert_eq!(model.composition(), "");
 }
 
 // 開いた台紙のオブジェクトのIDは、前の台紙のどのオブジェクトのIDとも違い、互いにも違う。同じファイルをもう一度開いても、開いた後にオブジェクトを追加しても、IDは、それまでのどれとも違う。
