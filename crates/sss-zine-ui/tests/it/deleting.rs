@@ -1,13 +1,18 @@
-use std::time::Duration;
+use std::{
+    cell::Cell,
+    rc::Rc,
+    time::{Duration, Instant},
+};
 
 use freya::prelude::*;
 use freya_testing::prelude::*;
+use sss_zine_ui::Clock;
 use tempfile::TempDir;
 
 use super::selection::{click_item, frame_areas};
 use super::sheet_view::{
     Area, area_of, drop_files, image_areas, label_area, plain_png, sheet_area, show_sheet,
-    wait_for_color,
+    show_sheet_with_clock, wait_for_color,
 };
 use super::text::{add_sample_text, click, items, labelled_areas, text_areas};
 
@@ -169,4 +174,40 @@ fn delete_button_takes_the_focus_out_of_the_font_size_field() {
     runner.sync_and_update();
 
     assert_eq!(names(&runner), ["テキストa"]);
+}
+
+fn three_images_with_clock(dir: &TempDir, clock: Clock) -> TestingRunner {
+    let mut runner = show_sheet_with_clock(dir.path(), clock);
+    let center = sheet_area(&runner).center();
+    for (name, color) in [("red.png", RED), ("green.png", GREEN), ("blue.png", BLUE)] {
+        let file = plain_png(dir.path(), name, 200, color);
+        drop_files(&mut runner, &[file], center);
+    }
+    runner
+}
+
+// 削除のボタンを押してから500ms以内に押された削除のボタンは、無視される。ダブルクリックで、上に詰まった次の項目まで削除しないためである。同じ所を続けて押すと、1つだけ消える。499ms後も無視され、500ms後には、また削除できる。
+#[test]
+fn delete_press_within_500ms_of_the_last_delete_is_ignored() {
+    let dir = TempDir::new().unwrap();
+    let start = Instant::now();
+    let now = Rc::new(Cell::new(start));
+    let clock = Clock::new({
+        let now = now.clone();
+        move || now.get()
+    });
+    let mut runner = three_images_with_clock(&dir, clock);
+    let button = delete_buttons(&runner)[0].center();
+
+    click(&mut runner, button);
+    click(&mut runner, button);
+    assert_eq!(names(&runner), ["green.png", "red.png"]);
+
+    now.set(start + Duration::from_millis(499));
+    click(&mut runner, button);
+    assert_eq!(names(&runner), ["green.png", "red.png"]);
+
+    now.set(start + Duration::from_millis(500));
+    click(&mut runner, button);
+    assert_eq!(names(&runner), ["red.png"]);
 }

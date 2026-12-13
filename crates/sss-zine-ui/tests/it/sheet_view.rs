@@ -7,7 +7,7 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_infra::Infra;
-use sss_zine_ui::{FileDialogs, FontFamilies};
+use sss_zine_ui::{Clock, FileDialogs, FontFamilies};
 use tempfile::TempDir;
 
 const CREATE: &str = "作成";
@@ -63,15 +63,21 @@ pub(super) fn start_with_dialogs(
     dialogs: FileDialogs,
 ) -> TestingRunner {
     let families = FontFamilies::new(FONT_FAMILIES.map(str::to_owned));
-    start_with_fonts(settings_dir, window, display_scale, dialogs, families)
+    start_with_fonts(
+        settings_dir,
+        (window, display_scale),
+        dialogs,
+        families,
+        Clock::system(),
+    )
 }
 
 fn start_with_fonts(
     settings_dir: &Path,
-    window: (f32, f32),
-    display_scale: f64,
+    (window, display_scale): ((f32, f32), f64),
     dialogs: FileDialogs,
     families: FontFamilies,
+    clock: Clock,
 ) -> TestingRunner {
     let infra = Infra::new(settings_dir);
     let store = Store::new(&infra);
@@ -83,6 +89,7 @@ fn start_with_fonts(
                 dispatcher.clone(),
                 dialogs.clone(),
                 families.clone(),
+                clock.clone(),
             )
         },
         window.into(),
@@ -129,13 +136,26 @@ pub(super) fn show_sheet_with_dialogs(
 }
 
 pub(super) fn show_sheet_with_fonts(settings_dir: &Path, families: FontFamilies) -> TestingRunner {
+    show_sheet_with_fonts_and_clock(settings_dir, families, Clock::system())
+}
+
+pub(super) fn show_sheet_with_clock(settings_dir: &Path, clock: Clock) -> TestingRunner {
+    let families = FontFamilies::new(FONT_FAMILIES.map(str::to_owned));
+    show_sheet_with_fonts_and_clock(settings_dir, families, clock)
+}
+
+fn show_sheet_with_fonts_and_clock(
+    settings_dir: &Path,
+    families: FontFamilies,
+    clock: Clock,
+) -> TestingRunner {
     write_settings(settings_dir, (600, 400));
     let mut runner = start_with_fonts(
         settings_dir,
-        (1024., 768.),
-        1.,
+        ((1024., 768.), 1.),
         cancelled_dialogs(),
         families,
+        clock,
     );
     runner.sync_and_update();
     press_label(&mut runner, NEW_SHEET);
