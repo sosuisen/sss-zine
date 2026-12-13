@@ -47,9 +47,12 @@ pub(super) fn area_of(node: &freya_testing::TestingNode) -> Area {
     }
 }
 
+pub(super) fn cancelled_dialogs() -> FileDialogs {
+    FileDialogs::new(|_| async { None }, || async { None })
+}
+
 pub(super) fn start(settings_dir: &Path, window: (f32, f32), display_scale: f64) -> TestingRunner {
-    let cancelled = FileDialogs::new(|_| async { None }, || async { None });
-    start_with_dialogs(settings_dir, window, display_scale, cancelled)
+    start_with_dialogs(settings_dir, window, display_scale, cancelled_dialogs())
 }
 
 pub(super) fn start_with_dialogs(
@@ -84,8 +87,13 @@ pub(super) fn show_sheet_at_display_scale(
     sheet: (u32, u32),
     display_scale: f64,
 ) -> TestingRunner {
-    let cancelled = FileDialogs::new(|_| async { None }, || async { None });
-    show_sheet_with_dialogs(settings_dir, window, sheet, display_scale, cancelled)
+    show_sheet_with_dialogs(
+        settings_dir,
+        window,
+        sheet,
+        display_scale,
+        cancelled_dialogs(),
+    )
 }
 
 pub(super) fn show_sheet_with_dialogs(

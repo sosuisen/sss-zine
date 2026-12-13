@@ -4,9 +4,7 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
-use sss_zine_ui::FileDialogs;
-
-use super::sheet_view::start_new_sheet;
+use super::sheet_view::{cancelled_dialogs, start_new_sheet};
 
 const DIALOG_TITLE: &str = "台紙サイズ";
 const CREATE: &str = "作成";
@@ -17,8 +15,7 @@ const NO_PRESET: &str = "ユーザー指定値";
 const INVALID: &str = "横と縦は、1pxから16384pxまでの整数で入力してください。";
 
 fn launch(settings_dir: &Path) -> TestingRunner {
-    let cancelled = FileDialogs::new(|_| async { None }, || async { None });
-    start_new_sheet(settings_dir, (1024., 768.), 1., cancelled)
+    start_new_sheet(settings_dir, (1024., 768.), 1., cancelled_dialogs())
 }
 
 fn label_center(runner: &TestingRunner, text: &str) -> Option<(f64, f64)> {
