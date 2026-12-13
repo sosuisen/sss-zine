@@ -77,7 +77,7 @@ fn leave_field_by(runner: &mut TestingRunner, key: NamedKey) {
     runner.poll(Duration::from_millis(10), Duration::from_millis(300));
 }
 
-fn focus_field(runner: &mut TestingRunner) {
+pub(super) fn focus_field(runner: &mut TestingRunner) {
     let (x, y) = font_size_fields(runner)[0].area.center();
     let center = (f64::from(x), f64::from(y));
     runner.press_cursor(center);
@@ -286,8 +286,17 @@ fn field_follows_the_text_object_selected_while_the_field_has_the_focus() {
 }
 
 fn file_with_a_text_object(dir: &Path, font_size: u32) -> PathBuf {
+    file_with_objects(
+        dir,
+        &format!(
+            r#"{{"type": "text", "x": 0, "y": 0, "width": 400, "height": 100, "font_size": {font_size}, "text": "大"}}"#
+        ),
+    )
+}
+
+pub(super) fn file_with_objects(dir: &Path, objects: &str) -> PathBuf {
     let manifest = format!(
-        r#"{{"version": 1, "sheet": {{"width": 600, "height": 400}}, "objects": [{{"type": "text", "x": 0, "y": 0, "width": 400, "height": 100, "font_size": {font_size}, "text": "大"}}]}}"#
+        r#"{{"version": 1, "sheet": {{"width": 600, "height": 400}}, "objects": [{objects}]}}"#
     );
     let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
     let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
