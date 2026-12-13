@@ -4,7 +4,7 @@ use freya_testing::prelude::*;
 use tempfile::TempDir;
 
 use super::sheet_size_dialog::{Field, fields};
-use super::sheet_view::{Area, area_of, label_area, show_sheet};
+use super::sheet_view::{Area, area_of, label_area, painted_color, sheet_area, show_sheet};
 
 const WINDOW: (f32, f32) = (1024., 768.);
 const SETTINGS: &str = "設定";
@@ -42,6 +42,27 @@ fn dialog_field_texts(runner: &TestingRunner) -> Vec<String> {
         .collect()
 }
 
+fn click(runner: &mut TestingRunner, at: (f32, f32)) {
+    runner.click_cursor((f64::from(at.0), f64::from(at.1)));
+    runner.poll(Duration::from_millis(10), Duration::from_millis(400));
+}
+
+fn pick_black(runner: &mut TestingRunner) {
+    let picker = picker_area(runner).expect("missing the color picker");
+    click(runner, (picker.left + 20., picker.top + 12.));
+    let swatch_right = picker.left + 40.;
+    click(runner, (swatch_right + 12., picker.top + 8. + 137.));
+}
+
+fn sheet_color(runner: &mut TestingRunner) -> [u8; 3] {
+    let sheet = sheet_area(runner);
+    painted_color(runner, (sheet.left + 4., sheet.top + 4.))
+}
+
+fn is_dark(color: [u8; 3]) -> bool {
+    color.iter().all(|channel| *channel < 40)
+}
+
 fn show_settings(dir: &TempDir) -> TestingRunner {
     let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
     click_label(&mut runner, SETTINGS);
@@ -61,4 +82,17 @@ fn settings_button_shows_the_dialog_with_the_current_values() {
     assert_eq!(dialog_field_texts(&runner), ["600", "400"]);
     assert!(has_label(&runner, CLOSE));
     assert!(!has_label(&runner, "キャンセル"));
+}
+
+// 色を選ぶ部品で色を選ぶと、ダイアログを開いたまま、台紙がその色になる。
+#[test]
+fn picked_color_paints_the_sheet_while_the_dialog_stays_open() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_settings(&dir);
+
+    pick_black(&mut runner);
+
+    assert!(has_label(&runner, CLOSE));
+    let color = sheet_color(&mut runner);
+    assert!(is_dark(color), "{color:?}");
 }
