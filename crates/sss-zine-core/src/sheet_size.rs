@@ -1,3 +1,5 @@
+use crate::digits::half_width_digits;
+
 /// The size of a base sheet in pixels.
 ///
 /// Each side is from 1px to [`SheetSize::MAX_SIDE`]. A value outside this range cannot exist.
@@ -49,7 +51,7 @@ impl SheetSize {
     /// Full-width digits become half-width digits. Empty text stays empty.
     /// Returns [`None`] when the text has a character that is not a digit.
     pub fn side_input(text: &str) -> Option<String> {
-        text.chars().map(half_width_digit).collect()
+        half_width_digits(text)
     }
 
     /// Returns the largest scale at which the whole sheet fits the given area.
@@ -80,14 +82,6 @@ impl SheetSize {
 fn parse_side(text: &str) -> Result<u32, SheetSizeError> {
     let digits = SheetSize::side_input(text).ok_or(SheetSizeError)?;
     check_side(digits.parse::<u32>().map_err(|_| SheetSizeError)?)
-}
-
-fn half_width_digit(c: char) -> Option<char> {
-    match c {
-        '0'..='9' => Some(c),
-        '０'..='９' => char::from_u32(c as u32 - '０' as u32 + '0' as u32),
-        _ => None,
-    }
 }
 
 fn check_side(side: u32) -> Result<u32, SheetSizeError> {

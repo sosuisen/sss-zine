@@ -1,0 +1,337 @@
+use std::{
+    fs,
+    io::{Cursor, Write},
+    path::{Path, PathBuf},
+    time::Duration,
+};
+
+use freya::prelude::*;
+use freya_testing::prelude::*;
+use image::RgbaImage;
+use tempfile::TempDir;
+use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
+
+use super::exporting::{dark_pixels, export, show_exporting};
+use super::saving::{FakeDialog, press_save, says_that_the_save_failed, show};
+use super::selection::{click_item, frame_areas};
+use super::sheet_view::{Area, area_of, drop_files, label_area, plain_png, sheet_area, show_sheet};
+use super::text::{add_sample_text, click, items, press_add_text};
+use super::typing::{compose, type_characters};
+
+const FONT_SIZE: &str = "フォントサイズ";
+const OPEN: &str = "開く";
+const TEXT_OBJECT: &str = "テキストのオブジェクト";
+const RED: [u8; 3] = [255, 0, 0];
+
+type Leave = fn(&mut TestingRunner);
+
+struct Field {
+    text: String,
+    area: Area,
+}
+
+fn font_size_fields(runner: &TestingRunner) -> Vec<Field> {
+    runner.find_many(|node, element| {
+        let accessibility = element.accessibility();
+        (accessibility.builder.role() == AccessibilityRole::TextInput).then(|| Field {
+            text: accessibility.builder.label().unwrap_or_default().to_owned(),
+            area: area_of(&node),
+        })
+    })
+}
+
+fn field_text(runner: &TestingRunner) -> String {
+    let mut fields = font_size_fields(runner).into_iter();
+    let field = fields.next().expect("missing the font size field");
+    assert!(fields.next().is_none(), "more than one font size field");
+    field.text
+}
+
+fn shown_font_sizes(runner: &TestingRunner) -> Vec<f32> {
+    runner.find_many(|_, element| {
+        if element.accessibility().builder.label() != Some(TEXT_OBJECT) {
+            return None;
+        }
+        let paragraph = Paragraph::try_downcast(element)?;
+        paragraph.text_style_data.font_size.map(f32::from)
+    })
+}
+
+fn shown_characters(runner: &TestingRunner) -> Vec<String> {
+    runner.find_many(|_, element| {
+        if element.accessibility().builder.label() != Some(TEXT_OBJECT) {
+            return None;
+        }
+        let paragraph = Paragraph::try_downcast(element)?;
+        Some(paragraph.spans.iter().map(|span| &*span.text).collect())
+    })
+}
+
+fn press(runner: &mut TestingRunner, key: NamedKey) {
+    runner.press_key(Key::Named(key));
+    runner.sync_and_update();
+}
+
+fn leave_field_by(runner: &mut TestingRunner, key: NamedKey) {
+    press(runner, key);
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+}
+
+fn focus_field(runner: &mut TestingRunner) {
+    let (x, y) = font_size_fields(runner)[0].area.center();
+    let center = (f64::from(x), f64::from(y));
+    runner.press_cursor(center);
+    runner.sync_and_update();
+    runner.release_cursor(center);
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+}
+
+fn replace_field_text(runner: &mut TestingRunner, text: &str) {
+    focus_field(runner);
+    runner.send_event(PlatformEvent::Keyboard {
+        name: KeyboardEventName::KeyDown,
+        key: Key::Character("a".to_owned()),
+        code: Code::KeyA,
+        modifiers: Modifiers::CONTROL,
+    });
+    runner.sync_and_update();
+    if text.is_empty() {
+        press(runner, NamedKey::Backspace);
+    } else {
+        runner.write_text(text);
+        runner.sync_and_update();
+    }
+}
+
+// フォントサイズの入力欄は、テキストオブジェクトを選択している間だけ、ツールバーに出る。入力欄には、そのテキストオブジェクトのフォントサイズが入っている。
+#[test]
+fn font_size_field_shows_the_size_of_the_selected_text_object_only() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    assert!(font_size_fields(&runner).is_empty());
+    assert!(label_area(&runner, |text| text == FONT_SIZE).is_none());
+
+    add_sample_text(&mut runner);
+    assert_eq!(field_text(&runner), "32");
+    let label = label_area(&runner, |text| text == FONT_SIZE).expect("missing the label");
+    let field = &font_size_fields(&runner)[0].area;
+    assert!(label.right() <= field.left, "{label:?} {field:?}");
+
+    drop_files(
+        &mut runner,
+        &[plain_png(dir.path(), "sample.png", 20, RED)],
+        (100., 100.),
+    );
+    assert!(font_size_fields(&runner).is_empty());
+}
+
+// 入力欄に1から1000までの整数が入るたびに、Enterを押さなくても、すぐに、選択されているテキストオブジェクトのフォントサイズが変わる。入力欄に打った数字は、テキストオブジェクトの文字には入らない。
+#[test]
+fn typed_size_changes_the_font_size_of_the_selected_text_object_at_once() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+
+    replace_field_text(&mut runner, "4");
+    assert_eq!(shown_font_sizes(&runner), [4.]);
+
+    runner.write_text("8");
+    runner.sync_and_update();
+
+    assert_eq!(field_text(&runner), "48");
+    assert_eq!(shown_font_sizes(&runner), [48.]);
+    assert_eq!(shown_characters(&runner), ["テキスト"]);
+    assert_eq!(items(&runner)[0].name, "テキスト");
+}
+
+// 入力欄が空のとき、0のとき、1000を超えるとき、整数でない文字があるときは、フォントサイズは変わらず、最後の正しい値のままである。入力欄には、打った文字列がそのまま出る。
+#[test]
+fn invalid_text_in_the_field_keeps_the_last_valid_size() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    replace_field_text(&mut runner, "48");
+
+    for text in ["", "0", "1001", "12a", "-3", "1.5", " 12"] {
+        replace_field_text(&mut runner, text);
+
+        assert_eq!(field_text(&runner), text);
+        assert_eq!(shown_font_sizes(&runner), [48.], "{text:?}");
+    }
+}
+
+// 入力欄にフォーカスがある間は、日本語入力の変換中の文字は、入力欄に出る。テキストオブジェクトの文字には出ない。
+#[test]
+fn composing_characters_go_to_the_field_while_it_has_the_focus() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    focus_field(&mut runner);
+
+    compose(&mut runner, "よん");
+
+    assert_eq!(shown_characters(&runner), ["テキスト"]);
+    assert_eq!(shown_font_sizes(&runner), [32.]);
+}
+
+// 入力欄をクリックしても、テキストオブジェクトの選択は外れない。パネルの項目は選択されたままで、選択の枠も出たままである。
+#[test]
+fn clicking_the_field_keeps_the_text_object_selected() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+
+    focus_field(&mut runner);
+
+    assert!(items(&runner)[0].is_selected);
+    assert_eq!(frame_areas(&runner).len(), 1);
+    assert_eq!(field_text(&runner), "32");
+}
+
+// 正しくない文字列のまま、入力欄からフォーカスが外れると、入力欄は、テキストオブジェクトの今のフォントサイズの表示に戻る。
+#[test]
+fn field_shows_the_real_size_again_when_it_loses_the_focus() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    replace_field_text(&mut runner, "48");
+    replace_field_text(&mut runner, "12a");
+
+    leave_field_by(&mut runner, NamedKey::Escape);
+
+    assert_eq!(field_text(&runner), "48");
+    assert_eq!(shown_font_sizes(&runner), [48.]);
+}
+
+// Enterを押すか、Escを押すか、入力欄の外の台紙をクリックすると、フォーカスは、選択されているテキストオブジェクトに戻る。その後に打った文字は、テキストオブジェクトの文字に足される。
+#[test]
+fn focus_returns_to_the_text_object_when_the_field_is_left() {
+    let leave: [(&str, Leave); 3] = [
+        ("enter", |runner| leave_field_by(runner, NamedKey::Enter)),
+        ("escape", |runner| leave_field_by(runner, NamedKey::Escape)),
+        ("click", |runner| {
+            let sheet = sheet_area(runner);
+            click(runner, (sheet.left + 5., sheet.top + 5.));
+        }),
+    ];
+    for (name, leave) in leave {
+        let dir = TempDir::new().unwrap();
+        let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+        add_sample_text(&mut runner);
+        replace_field_text(&mut runner, "48");
+
+        leave(&mut runner);
+        runner.write_text("a");
+        runner.sync_and_update();
+
+        assert_eq!(shown_characters(&runner), ["テキストa"], "{name}");
+        assert_eq!(field_text(&runner), "48", "{name}");
+        assert!(items(&runner)[0].is_selected, "{name}");
+    }
+}
+
+// 別のテキストオブジェクトを選択すると、入力欄は、そのテキストオブジェクトのフォントサイズになる。上の項目が、後から足したテキストオブジェクトである。
+#[test]
+fn field_follows_the_text_object_selected_in_the_panel() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    add_sample_text(&mut runner);
+    replace_field_text(&mut runner, "48");
+    leave_field_by(&mut runner, NamedKey::Enter);
+
+    click_item(&mut runner, 1);
+    assert_eq!(field_text(&runner), "32");
+
+    click_item(&mut runner, 0);
+    assert_eq!(field_text(&runner), "48");
+    assert_eq!(shown_font_sizes(&runner), [32., 48.]);
+}
+
+// 入力欄の文字列を変えないキーでは、「保存できませんでした」の表示は消えない。入力欄で←を押して確かめる。
+#[test]
+fn arrow_key_in_the_field_keeps_the_save_failure_message() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::answering(dir.path().join("missing").join("sample.zine"));
+    let mut runner = show(&dir, &dialog);
+    add_sample_text(&mut runner);
+    press_save(&mut runner);
+    focus_field(&mut runner);
+    assert!(says_that_the_save_failed(&runner));
+
+    press(&mut runner, NamedKey::ArrowLeft);
+
+    assert!(says_that_the_save_failed(&runner));
+    assert_eq!(field_text(&runner), "32");
+}
+
+// 入力欄にフォーカスがある間に、パネルで別のテキストオブジェクトを選択すると、入力欄は、そのテキストオブジェクトのフォントサイズになる。その後に打った文字は、新しく選択したテキストオブジェクトに足される。
+#[test]
+fn field_follows_the_text_object_selected_while_the_field_has_the_focus() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    add_sample_text(&mut runner);
+    replace_field_text(&mut runner, "48");
+
+    click_item(&mut runner, 1);
+    assert_eq!(field_text(&runner), "32");
+    runner.write_text("a");
+    runner.sync_and_update();
+
+    assert_eq!(field_text(&runner), "32");
+    assert_eq!(shown_characters(&runner), ["テキストa", "テキスト"]);
+    assert_eq!(shown_font_sizes(&runner), [32., 48.]);
+    assert!(items(&runner)[1].is_selected);
+}
+
+fn file_with_a_text_object(dir: &Path, font_size: u32) -> PathBuf {
+    let manifest = format!(
+        r#"{{"version": 1, "sheet": {{"width": 600, "height": 400}}, "objects": [{{"type": "text", "x": 0, "y": 0, "width": 400, "height": 100, "font_size": {font_size}, "text": "大"}}]}}"#
+    );
+    let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+    zip.start_file("manifest.json", options).unwrap();
+    zip.write_all(manifest.as_bytes()).unwrap();
+    let path = dir.join("large.zine");
+    fs::write(&path, zip.finish().unwrap().into_inner()).unwrap();
+    path
+}
+
+// 保存したファイルのフォントサイズが1000pxを超えていても、開いたテキストオブジェクトは、そのフォントサイズのまま表示される。入力欄にも、その値が出る。
+#[test]
+fn font_size_above_1000_from_a_file_is_shown_as_it_is() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::opening(file_with_a_text_object(dir.path(), 1500));
+    let mut runner = show(&dir, &dialog);
+
+    let open = label_area(&runner, |text| text == OPEN).expect("missing the open button");
+    click(&mut runner, open.center());
+    runner.sync_and_update();
+    click_item(&mut runner, 0);
+
+    assert_eq!(field_text(&runner), "1500");
+    assert_eq!(shown_font_sizes(&runner), [1500.]);
+}
+
+// 書き出したPNGの文字も、新しいフォントサイズで描かれる。フォントサイズ32pxの「I」は、高さが40pxより低い。200pxにすると、100pxより高くなる。
+#[test]
+fn exported_png_draws_the_characters_at_the_new_font_size() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_exporting(&dir, (600, 400), 1.);
+    press_add_text(&mut runner);
+    type_characters(&mut runner, "I");
+    let small = character_height(&export(&mut runner, &dir));
+    assert!(small < 40, "{small}");
+
+    replace_field_text(&mut runner, "200");
+    leave_field_by(&mut runner, NamedKey::Enter);
+    let large = character_height(&export(&mut runner, &dir));
+
+    assert!(large > 100, "{large}");
+}
+
+fn character_height(picture: &RgbaImage) -> u32 {
+    let rows: Vec<u32> = dark_pixels(picture).iter().map(|(_, y)| *y).collect();
+    rows.iter().max().unwrap() - rows.iter().min().unwrap() + 1
+}
