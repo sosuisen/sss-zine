@@ -119,6 +119,9 @@ UIを直すときに、知っておく。
 - `paragraph`のカーソルの位置は、UTF-16の単位で数える。
 - `freya-edit`の`use_editable`は、最初の文字を一度しか読まない。選択されているテキストオブジェクトが変わったときと、`sss-zine-core`の文字が、エディターの確定した文字と違うときは、`sss-zine-ui`が、エディターの文字を入れ直す（`crates/sss-zine-ui/src/text_editor.rs`）。
 - `freya-edit`の取り消しの履歴は、10ms以内に続いた変更を、1つにまとめる。
+- `freya-edit`は、ダブルクリックを、自分で数える（`EventsCombos`）。500ms以内に、5px以内で押すと、2回目になる。数えるのはアプリごとなので、テストのウィンドウどうしでは混ざらない。
+- `freya-edit`は、Shiftのキーが押されている間のクリックを、範囲の選択にする。Shiftを押したことと離したことを知るので、`sss-zine-ui`は、キーを押したときと離したときの両方をエディターに渡す。
+- `freya-edit`に渡すクリックの位置は、文字の`paragraph`の左上からの、論理ピクセルである。`sss-zine-ui`は、台紙の上の点から、テキストオブジェクトの左上を引き、台紙の倍率を掛けて渡す（`crates/sss-zine-ui/src/sheet_view.rs`）。
 - `freya-edit`は、Ctrlを押しながらの文字のうち、A、C、X、V、Z、Y以外を、文字として入れる。そのため、`sss-zine-ui`は、ほかの文字を、エディターに渡す前に捨てる。
 - 同じレイヤーの番号の要素どうしを描く順は、決まっていない（ADR 004）。
 - `freya-testing`の`TestingRunner`は、作るときに、そのスレッドの`Platform`を入れ替える。そのため、台紙をPNGに描く`TestingRunner`は、画面とは別のスレッドで作る（`crates/sss-zine-ui/src/sheet_png.rs`）。
