@@ -64,18 +64,18 @@ fn click_on_the_selected_text_object_places_the_caret_there() {
     let dir = TempDir::new().unwrap();
     let mut runner = sheet_with_two_lines(&dir, (600, 400));
     let frame = frame_areas(&runner)[0];
+    let first = first_line_start(&runner);
+    let area = text_area(&runner);
+
+    click_at(&mut runner, (area.left + area.width - 2., first.1));
+    assert_eq!(shown_texts(&runner)[0].cursor, Some(4));
 
     let second = second_line_start(&runner);
     click_at(&mut runner, second);
     assert_eq!(shown_texts(&runner)[0].cursor, Some(5));
 
-    let first = first_line_start(&runner);
     click_at(&mut runner, first);
     assert_eq!(shown_texts(&runner)[0].cursor, Some(0));
-
-    let area = text_area(&runner);
-    click_at(&mut runner, (area.left + area.width - 2., first.1));
-    assert_eq!(shown_texts(&runner)[0].cursor, Some(4));
     assert_same_area(frame_areas(&runner)[0], frame);
 }
 
@@ -265,12 +265,16 @@ fn grab_area_is_8px_around_the_frame_on_a_shrunk_sheet() {
         (frame.left - 6., frame.top - 4.),
         (right + 6., frame.top - 4.),
         (frame.left - 6., bottom + 4.),
+        (frame.left + frame.width / 4., bottom + 4.),
+        (frame.left - 4., frame.top + frame.height / 4.),
         (right + 4., frame.top + frame.height / 4.),
     ] {
         assert_eq!(cursor_at(at), CursorIcon::Move, "{at:?}");
     }
-    assert_eq!(
-        cursor_at((right + 12., frame.top - 4.)),
-        CursorIcon::Default
-    );
+    for at in [
+        (right + 12., frame.top - 4.),
+        (frame.left + frame.width / 4., bottom + 12.),
+    ] {
+        assert_eq!(cursor_at(at), CursorIcon::Default, "{at:?}");
+    }
 }
