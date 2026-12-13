@@ -133,8 +133,8 @@ fn png_of(image: &ImageObject) -> Vec<u8> {
     PngEncoder::new(&mut png)
         .write_image(
             image.pixels(),
-            image.width(),
-            image.height(),
+            image.pixel_width(),
+            image.pixel_height(),
             ExtendedColorType::Rgba8,
         )
         .expect("pixels that fill the width and the height always turn into PNG");
@@ -250,18 +250,20 @@ fn object_of(
             file,
             name,
         } => {
-            let image = decode_png(&entry_of(zip, &file, budget)?, budget)?;
-            if (image.width, image.height) != (width, height) {
-                return Err(ReadZineError::Invalid);
-            }
-            let DecodedImage { pixels, .. } = image;
+            let DecodedImage {
+                width: pixel_width,
+                height: pixel_height,
+                pixels,
+            } = decode_png(&entry_of(zip, &file, budget)?, budget)?;
             Ok(Object::Image(ImageObject {
                 id,
                 path: PathBuf::from(file_name_of(&name)),
-                width,
-                height,
+                width: positive(width)?,
+                height: positive(height)?,
                 x,
                 y,
+                pixel_width,
+                pixel_height,
                 pixels,
             }))
         }
