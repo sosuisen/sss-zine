@@ -11,12 +11,13 @@ use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 use super::saving::{FakeDialog, press_save, says_that_the_save_failed, show};
 use super::selection::frame_areas;
 use super::sheet_view::{
-    Area, drop_files, image_areas, label_area, plain_png, sheet_area, show_sheet_with_dialogs,
-    start_with_dialogs, wait_for_color,
+    Area, NEW_SHEET, drop_files, image_areas, label_area, plain_png, sheet_area,
+    show_sheet_with_dialogs, start_with_dialogs, wait_for_color,
 };
 use super::text::{add_sample_text, click, items, press_add_text, text_areas};
 
 const OPEN: &str = "開く";
+const OPEN_SAVED: &str = "保存したファイルを開く";
 const SAVE: &str = "保存";
 const CREATE: &str = "作成";
 const DIALOG_TITLE: &str = "台紙サイズ";
@@ -293,127 +294,119 @@ fn save_dialog_after_an_open_starts_from_the_default_name() {
     assert_eq!(dialog.asked(), ["無題.zine"]);
 }
 
-// 台紙サイズのダイアログの「作成」のボタンの下に、「開く」のボタンがある。
+// スタートアップダイアログの「保存したファイルを開く」を押してファイルを選ぶと、ダイアログが閉じ、ファイルの台紙が表示される。押す前は、開くダイアログは出ない。
 #[test]
-fn open_button_is_below_the_create_button_in_the_sheet_size_dialog() {
-    let dir = TempDir::new().unwrap();
-    let runner = launch(dir.path(), &FakeDialog::default());
-
-    let create = area(&runner, CREATE);
-    let open = area(&runner, OPEN);
-
-    assert!(open.top >= create.bottom(), "{open:?} {create:?}");
-    assert!(!has_label(&runner, OPEN_FAILED));
-    assert!(!has_label(&runner, NEWER_VERSION));
-}
-
-// 台紙サイズのダイアログの「開く」を押してファイルを選ぶと、ダイアログが閉じ、ファイルの台紙が表示される。押す前は、開くダイアログは出ない。
-#[test]
-fn file_chosen_in_the_sheet_size_dialog_is_shown_as_the_sheet() {
+fn file_chosen_in_the_start_up_dialog_is_shown_as_the_sheet() {
     let dir = TempDir::new().unwrap();
     let dialog = FakeDialog::opening(saved_file(dir.path()));
     let settings = TempDir::new().unwrap();
     let mut runner = launch(settings.path(), &dialog);
     assert_eq!(dialog.open_asked(), 0);
 
-    press(&mut runner, OPEN);
+    press(&mut runner, OPEN_SAVED);
 
     assert_eq!(dialog.open_asked(), 1);
-    assert!(!has_label(&runner, DIALOG_TITLE));
+    assert!(!has_label(&runner, OPEN_SAVED));
+    assert!(!has_label(&runner, NEW_SHEET));
     assert_shows_the_saved_sheet(&mut runner);
 }
 
-// 台紙サイズのダイアログで開くダイアログを取り消すと、台紙サイズのダイアログは、そのまま残り、知らせは表示されない。その後で「作成」を押すと、台紙が作られる。
+// スタートアップダイアログで開くダイアログを取り消すと、スタートアップダイアログは、そのまま残り、知らせは表示されない。その後で「新規作成」と「作成」を押すと、台紙が作られる。
 #[test]
-fn cancelled_open_dialog_keeps_the_sheet_size_dialog() {
+fn cancelled_open_dialog_keeps_the_start_up_dialog() {
     let dir = TempDir::new().unwrap();
     let dialog = FakeDialog::default();
     let mut runner = launch(dir.path(), &dialog);
 
-    press(&mut runner, OPEN);
+    press(&mut runner, OPEN_SAVED);
 
     assert_eq!(dialog.open_asked(), 1);
     assert_eq!(dialog.answers_taken(), 1);
-    assert!(has_label(&runner, DIALOG_TITLE));
+    assert!(has_label(&runner, OPEN_SAVED));
+    assert!(has_label(&runner, NEW_SHEET));
     assert!(!has_label(&runner, OPEN_FAILED));
     assert!(!has_label(&runner, NEWER_VERSION));
 
+    press(&mut runner, NEW_SHEET);
     press(&mut runner, CREATE);
     assert!(has_label(&runner, "1192px × 1684px"));
 }
 
-// 台紙サイズのダイアログで開けなかったときは、ダイアログの中の「開く」のボタンの下に「ファイルを開けませんでした。」と表示され、ダイアログは残る。
+// スタートアップダイアログで開けなかったときは、ダイアログの中の「保存したファイルを開く」のボタンの下に「ファイルを開けませんでした。」と表示され、ダイアログは残る。
 #[test]
-fn file_that_cannot_be_opened_is_told_in_the_sheet_size_dialog() {
+fn file_that_cannot_be_opened_is_told_in_the_start_up_dialog() {
     let dir = TempDir::new().unwrap();
     let dialog = FakeDialog::opening(dir.path().join("missing.zine"));
     let mut runner = launch(dir.path(), &dialog);
 
-    press(&mut runner, OPEN);
+    press(&mut runner, OPEN_SAVED);
 
-    assert!(has_label(&runner, DIALOG_TITLE));
-    assert_is_inside_the_dialog(area(&runner, OPEN_FAILED), area(&runner, OPEN));
+    assert!(has_label(&runner, NEW_SHEET));
+    assert_is_inside_the_dialog(area(&runner, OPEN_FAILED), area(&runner, OPEN_SAVED));
     assert!(!has_label(&runner, NEWER_VERSION));
 }
 
-// 台紙サイズのダイアログで新しい版のファイルを選ぶと、ダイアログの中の「開く」のボタンの下に、新しい版のファイルであることが表示され、ダイアログは残る。
+// スタートアップダイアログで新しい版のファイルを選ぶと、ダイアログの中の「保存したファイルを開く」のボタンの下に、新しい版のファイルであることが表示され、ダイアログは残る。
 #[test]
-fn file_of_a_newer_version_is_told_in_the_sheet_size_dialog() {
+fn file_of_a_newer_version_is_told_in_the_start_up_dialog() {
     let dir = TempDir::new().unwrap();
     let dialog = FakeDialog::opening(newer_file(dir.path()));
     let mut runner = launch(dir.path(), &dialog);
 
-    press(&mut runner, OPEN);
+    press(&mut runner, OPEN_SAVED);
 
-    assert!(has_label(&runner, DIALOG_TITLE));
-    assert_is_inside_the_dialog(area(&runner, NEWER_VERSION), area(&runner, OPEN));
+    assert!(has_label(&runner, NEW_SHEET));
+    assert_is_inside_the_dialog(area(&runner, NEWER_VERSION), area(&runner, OPEN_SAVED));
     assert!(!has_label(&runner, OPEN_FAILED));
 }
 
-// 台紙サイズのダイアログの知らせは、「開く」をもう一度押すと消える。開くダイアログを取り消しても、戻らない。
+// スタートアップダイアログの知らせは、「保存したファイルを開く」をもう一度押すと消える。開くダイアログを取り消しても、戻らない。
 #[test]
-fn message_in_the_sheet_size_dialog_goes_away_when_open_is_pressed_again() {
+fn message_in_the_start_up_dialog_goes_away_when_open_is_pressed_again() {
     let dir = TempDir::new().unwrap();
     let dialog = FakeDialog::opening(dir.path().join("missing.zine"));
     let mut runner = launch(dir.path(), &dialog);
-    press(&mut runner, OPEN);
+    press(&mut runner, OPEN_SAVED);
     assert!(has_label(&runner, OPEN_FAILED));
     dialog.open(None);
 
-    press(&mut runner, OPEN);
+    press(&mut runner, OPEN_SAVED);
 
-    assert!(has_label(&runner, DIALOG_TITLE));
+    assert!(has_label(&runner, NEW_SHEET));
     assert!(!has_label(&runner, OPEN_FAILED));
 }
 
-// 台紙サイズのダイアログで開けなかった後で「作成」を押すと、台紙が作られ、ツールバーに知らせは表示されない。
+// スタートアップダイアログで開けなかった後で「新規作成」を押すと、台紙サイズのダイアログに知らせは表示されない。「作成」を押した後のツールバーにも、表示されない。
 #[test]
-fn message_in_the_sheet_size_dialog_is_not_carried_to_the_new_sheet() {
+fn message_in_the_start_up_dialog_is_not_carried_to_the_new_sheet() {
     let dir = TempDir::new().unwrap();
     let dialog = FakeDialog::opening(dir.path().join("missing.zine"));
     let mut runner = launch(dir.path(), &dialog);
-    press(&mut runner, OPEN);
+    press(&mut runner, OPEN_SAVED);
     assert!(has_label(&runner, OPEN_FAILED));
 
-    press(&mut runner, CREATE);
+    press(&mut runner, NEW_SHEET);
+    assert!(has_label(&runner, DIALOG_TITLE));
+    assert!(!has_label(&runner, OPEN_FAILED));
 
+    press(&mut runner, CREATE);
     assert!(has_label(&runner, "1192px × 1684px"));
     assert!(!has_label(&runner, OPEN_FAILED));
 }
 
-// 台紙サイズのダイアログで開けなかった後で、開けるファイルを選ぶと、ファイルの台紙が表示され、ツールバーに知らせは表示されない。
+// スタートアップダイアログで開けなかった後で、開けるファイルを選ぶと、ファイルの台紙が表示され、ツールバーに知らせは表示されない。
 #[test]
-fn open_after_a_failed_open_in_the_sheet_size_dialog_shows_the_sheet() {
+fn open_after_a_failed_open_in_the_start_up_dialog_shows_the_sheet() {
     let dir = TempDir::new().unwrap();
     let file = saved_file(dir.path());
     let dialog = FakeDialog::opening(dir.path().join("missing.zine"));
     let settings = TempDir::new().unwrap();
     let mut runner = launch(settings.path(), &dialog);
-    press(&mut runner, OPEN);
+    press(&mut runner, OPEN_SAVED);
     assert!(has_label(&runner, OPEN_FAILED));
     dialog.open(Some(file));
 
-    press(&mut runner, OPEN);
+    press(&mut runner, OPEN_SAVED);
 
     assert!(!has_label(&runner, OPEN_FAILED));
     assert_shows_the_saved_sheet(&mut runner);
