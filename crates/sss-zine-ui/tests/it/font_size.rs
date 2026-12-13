@@ -113,3 +113,19 @@ fn typed_size_changes_the_font_size_of_the_selected_text_object_at_once() {
     assert_eq!(shown_characters(&runner), ["テキスト"]);
     assert_eq!(items(&runner)[0].name, "テキスト");
 }
+
+// 入力欄が空のとき、0のとき、1000を超えるとき、整数でない文字があるときは、フォントサイズは変わらず、最後の正しい値のままである。入力欄には、打った文字列がそのまま出る。
+#[test]
+fn invalid_text_in_the_field_keeps_the_last_valid_size() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    replace_field_text(&mut runner, "48");
+
+    for text in ["", "0", "1001", "12a", "-3", "1.5", " 12"] {
+        replace_field_text(&mut runner, text);
+
+        assert_eq!(field_text(&runner), text);
+        assert_eq!(shown_font_sizes(&runner), [48.], "{text:?}");
+    }
+}
