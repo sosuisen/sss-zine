@@ -1,6 +1,6 @@
-/// A handle on the frame of the selected text object.
+/// A handle on the frame of the selected object.
 ///
-/// The artist drags it to change the width and the height of the text object.
+/// The artist drags it to change the width and the height of the object.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ResizeHandle {
     /// The handle on the top left corner.
