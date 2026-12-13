@@ -35,7 +35,7 @@ impl Component for SheetView {
         let panel_drag = use_state(|| None::<PanelDrag>);
         let text_focuses = use_hook(TextFocuses::default);
         let font_size_focus = use_a11y();
-        use_selected_text_focus(store, &text_focuses);
+        use_selected_text_focus(store, &text_focuses, font_size_focus);
 
         let store_ref = store.read();
         let model = store_ref.model();
@@ -93,17 +93,27 @@ impl Component for SheetView {
     }
 }
 
-fn use_selected_text_focus(store: State<Store>, text_focuses: &TextFocuses) {
+fn use_selected_text_focus(
+    store: State<Store>,
+    text_focuses: &TextFocuses,
+    font_size_focus: AccessibilityId,
+) {
     let text_focus = match store.read().model().selection() {
         Selection::TextSelected(id) => Some(text_focuses.of(id)),
         Selection::NoSelection | Selection::ImageSelected(_) => None,
     };
     let is_text_focused = text_focus.is_some_and(|text_focus| text_focus.is_focused());
-    use_side_effect_with_deps(&(text_focus, is_text_focused), |(text_focus, _)| {
-        if let Some(text_focus) = text_focus {
-            text_focus.request_focus();
-        }
-    });
+    let is_field_focused = font_size_focus.is_focused();
+    use_side_effect_with_deps(
+        &(text_focus, is_text_focused, is_field_focused),
+        |(text_focus, _, is_field_focused)| {
+            if let Some(text_focus) = text_focus
+                && !is_field_focused
+            {
+                text_focus.request_focus();
+            }
+        },
+    );
 }
 
 #[derive(Clone, Copy, PartialEq)]

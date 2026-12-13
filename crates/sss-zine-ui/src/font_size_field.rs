@@ -1,4 +1,6 @@
 use freya::prelude::*;
+use sss_zine_core::{FontSize, TextSelectedEvent};
+use sss_zine_dispatcher::{Dispatcher, Store};
 
 const FONT_SIZE: &str = "フォントサイズ";
 const FIELD_WIDTH: f32 = 80.;
@@ -7,12 +9,22 @@ const FIELD_WIDTH: f32 = 80.;
 pub(crate) struct FontSizeField {
     pub(crate) font_size: u32,
     pub(crate) focus: AccessibilityId,
+    pub(crate) store: State<Store>,
+    pub(crate) dispatcher: State<Dispatcher>,
 }
 
 impl Component for FontSizeField {
     fn render(&self) -> impl IntoElement {
         let font_size = self.font_size;
-        let field = use_state(move || font_size.to_string());
+        let mut field = use_state(move || font_size.to_string());
+        let store = self.store;
+        let dispatcher = self.dispatcher;
+        let setter = WritableSetter::new(field, move |text: String| {
+            if let Ok(size) = FontSize::parse(&text) {
+                change_font_size(store, dispatcher, size);
+            }
+            field.set(text);
+        });
 
         rect()
             .horizontal()
@@ -20,10 +32,16 @@ impl Component for FontSizeField {
             .spacing(8.)
             .child(label().text(FONT_SIZE))
             .child(
-                Input::new(field)
+                Input::new(setter)
                     .a11y_id(self.focus)
                     .width(Size::px(FIELD_WIDTH)),
             )
             .child(label().text("px"))
+    }
+}
+
+fn change_font_size(mut store: State<Store>, dispatcher: State<Dispatcher>, size: FontSize) {
+    if let Some(mut text) = dispatcher.peek().selected_text(&mut store.write()) {
+        text.dispatch(TextSelectedEvent::FontSizeChanged(size));
     }
 }
