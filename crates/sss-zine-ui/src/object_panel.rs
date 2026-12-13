@@ -7,7 +7,9 @@ use sss_zine_core::{
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
-    Clock, FileDialogs, location_of,
+    Clock, FileDialogs,
+    background::sheet_row,
+    location_of,
     objects::{ImageHandles, SELECTION_COLOR},
     send,
 };
@@ -21,6 +23,7 @@ pub(crate) struct PanelState {
     pub(crate) drag: State<Option<PanelDrag>>,
     pub(crate) last_delete: State<Option<Instant>>,
     pub(crate) clock: State<Clock>,
+    pub(crate) is_changing_background: State<bool>,
 }
 
 impl PanelState {
@@ -112,6 +115,7 @@ pub(crate) fn object_panel(
         .a11y_alt("オブジェクトパネル")
         .width(Size::px(OBJECT_PANEL_WIDTH))
         .height(Size::fill())
+        .content(Content::Flex)
         .background((45, 45, 45))
         .color((255, 255, 255))
         .child(top_buttons(selected.is_some(), store, dispatcher, dialogs));
@@ -119,6 +123,7 @@ pub(crate) fn object_panel(
         column = column.child(
             rect()
                 .width(Size::fill())
+                .height(Size::flex(1.))
                 .padding(8.)
                 .child(label().text("オブジェクトはありません")),
         );
@@ -126,7 +131,7 @@ pub(crate) fn object_panel(
         column = column.child(
             ScrollView::new()
                 .width(Size::fill())
-                .height(Size::fill())
+                .height(Size::flex(1.))
                 .children(objects.iter().rev().map(|object| {
                     let id = object.id();
                     let delete = DeleteButton {
@@ -161,7 +166,9 @@ pub(crate) fn object_panel(
                 })),
         );
     }
-    column.into_element()
+    column
+        .child(sheet_row(panel.is_changing_background))
+        .into_element()
 }
 
 fn top_buttons(
