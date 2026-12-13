@@ -52,9 +52,11 @@ impl Component for SheetSizeDialog {
             let Ok(size) = SheetSize::parse(&width.read(), &height.read()) else {
                 return;
             };
+            if parse_code(code).is_err() {
+                return;
+            }
             apply_code();
-            let color = BackgroundColor::parse(&code.read()).map_or(*background.read(), color_of);
-            create_sheet(store, dispatcher, dialogs, size, color);
+            create_sheet(store, dispatcher, dialogs, size, *background.read());
         };
 
         let mut dialog = dialog_frame()
@@ -81,7 +83,7 @@ impl Component for SheetSizeDialog {
                 .child(
                     Button::new()
                         .filled()
-                        .enabled(size.is_ok())
+                        .enabled(size.is_ok() && parsed_code.is_ok())
                         .on_press(on_confirm)
                         .child("作成"),
                 )
