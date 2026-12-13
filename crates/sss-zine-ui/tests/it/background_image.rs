@@ -145,6 +145,30 @@ fn chosen_file_shows_the_three_placements_and_cancel() {
     assert_eq!(color_at(&mut runner, 300., 200.), WHITE);
 }
 
+// 「キャンセル」の背景は塗られず、ダイアログの背景が見える。
+#[test]
+fn cancel_background_is_not_drawn() {
+    let dir = TempDir::new().unwrap();
+    let (_, mut runner) = choose_file(&dir, (100, 50), RED);
+    let label = label_area(&runner, |label| label == CANCEL).unwrap();
+
+    let color = painted_color(&mut runner, (label.left - 4., label.center().1));
+
+    assert_eq!(color, WHITE);
+}
+
+// 台紙の設定のダイアログの「閉じる」の背景は塗られず、ダイアログの背景が見える。
+#[test]
+fn close_background_is_not_drawn() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_settings(&dir, &FakeDialog::choosing_background(PathBuf::new()));
+    let label = label_area(&runner, |label| label == CLOSE).unwrap();
+
+    let color = painted_color(&mut runner, (label.left - 4., label.center().1));
+
+    assert_eq!(color, WHITE);
+}
+
 // ファイルのダイアログが取り消されると、置き方のダイアログは出ない。
 #[test]
 fn cancelled_file_dialog_shows_no_placements() {
