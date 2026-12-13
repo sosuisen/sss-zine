@@ -7,6 +7,8 @@ use crate::{BackgroundColor, BackgroundImageChoice, FontSize, ObjectId, ResizeHa
 pub enum Event {
     /// The artist chose the size in the dialog at launch.
     SheetSizeChosen(SheetSize),
+    /// The artist chose the size of a new sheet in the dialog that the file menu shows.
+    NewSheetSizeChosen(SheetSize),
     /// The artist chose the background color of the sheet.
     ///
     /// The sheet gets the color, and the model remembers it for the next new sheet. The model
@@ -132,6 +134,8 @@ pub enum Event {
     /// This event must not arrive without unsaved changes; see
     /// [`Model::has_unsaved_changes`](crate::Model::has_unsaved_changes).
     SavePressed,
+    /// The artist pressed the item that saves the sheet as another file.
+    SaveAsPressed,
     /// The artist chose where to save the sheet, in the dialog of the OS.
     ///
     /// The model makes the content of the file, and asks to write it with

@@ -277,6 +277,7 @@ impl Model {
             Event::ObjectReordered { id, to } => self.reorder_object(id, to),
             Event::ObjectDeleted(id) => self.delete_object(id),
             Event::SavePressed => return self.ask_save_path(),
+            Event::NewSheetSizeChosen(_) | Event::SaveAsPressed => {}
             Event::SavePathChosen(path) => return self.save_to(path),
             Event::SaveCancelled => self.cancel_save(),
             Event::SaveFileWritten { path, succeeded } => self.save_file_written(path, succeeded),
