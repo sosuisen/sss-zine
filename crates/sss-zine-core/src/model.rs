@@ -395,6 +395,8 @@ impl Model {
             height,
             x: (center.0 - width as f32 / 2.).round() as i32,
             y: (center.1 - height as f32 / 2.).round() as i32,
+            pixel_width: width,
+            pixel_height: height,
             pixels,
         }));
         self.select(Selection::ImageSelected(id));
