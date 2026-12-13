@@ -155,7 +155,7 @@ fn pressing_save_returns_the_effect_that_asks_where_to_save() {
     }
 }
 
-// 保存する場所が選ばれると、モデルは、その場所にファイルの中身を書くエフェクトを返す。中身はzipで、中のmanifest.jsonに、形式の番号の1と、台紙のサイズがある。オブジェクトのない台紙では、オブジェクトの並びは空である。
+// 保存する場所が選ばれると、モデルは、その場所にファイルの中身を書くエフェクトを返す。中身はzipで、中のmanifest.jsonに、形式の番号の1と、台紙のサイズと背景色がある。オブジェクトのない台紙では、オブジェクトの並びは空である。
 #[test]
 fn choosing_the_save_path_returns_the_effect_that_writes_the_file() {
     let mut model = model_with_sheet();
@@ -167,7 +167,7 @@ fn choosing_the_save_path_returns_the_effect_that_writes_the_file() {
         manifest(&bytes),
         json!({
             "version": 1,
-            "sheet": { "width": 1000, "height": 800 },
+            "sheet": { "width": 1000, "height": 800, "background": "#ffffff" },
             "objects": []
         })
     );
