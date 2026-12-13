@@ -15,7 +15,7 @@ use super::exporting::{dark_pixels, export, show_exporting};
 use super::saving::{FakeDialog, press_save, says_that_the_save_failed, show};
 use super::selection::{click_item, frame_areas};
 use super::sheet_view::{Area, area_of, drop_files, label_area, plain_png, sheet_area, show_sheet};
-use super::text::{add_sample_text, click, items, labelled_areas, press_add_text};
+use super::text::{add_sample_text, click, items, press_add_text};
 use super::typing::{compose, type_characters};
 
 const FONT_SIZE: &str = "フォントサイズ";
@@ -38,6 +38,17 @@ fn font_size_fields(runner: &TestingRunner) -> Vec<Field> {
             area: area_of(&node),
         })
     })
+}
+
+fn named_groups(runner: &TestingRunner, name: &str) -> usize {
+    runner
+        .find_many(|_, element| {
+            let accessibility = element.accessibility();
+            (accessibility.builder.label() == Some(name)
+                && accessibility.builder.role() == AccessibilityRole::Group)
+                .then_some(())
+        })
+        .len()
 }
 
 fn field_text(runner: &TestingRunner) -> String {
@@ -103,7 +114,7 @@ fn replace_field_text(runner: &mut TestingRunner, text: &str) {
     }
 }
 
-// ツールバーの文字の部分は、左から、「フォント」の文字、フォントのメニュー、フォントサイズの入力欄、「px」の文字の順に並ぶ。「フォントサイズ」の文字は見えず、入力欄の名前としてだけ残る。
+// ツールバーの文字の部分は、左から、「フォント」の文字、フォントのメニュー、フォントサイズの入力欄、「px」の文字の順に並ぶ。「フォントサイズ」の文字は見えず、入力欄を包むグループの名前として、読み上げに伝わる。
 #[test]
 fn toolbar_orders_font_label_menu_field_and_unit_from_left_to_right() {
     let dir = TempDir::new().unwrap();
@@ -123,7 +134,7 @@ fn toolbar_orders_font_label_menu_field_and_unit_from_left_to_right() {
     assert!(menu.right() <= field.left, "{menu:?} {field:?}");
     assert!(field.right() <= unit.left, "{field:?} {unit:?}");
     assert!(label_area(&runner, |text| text == FONT_SIZE).is_none());
-    assert_eq!(labelled_areas(&runner, FONT_SIZE).len(), 1);
+    assert_eq!(named_groups(&runner, FONT_SIZE), 1);
 }
 
 // フォントサイズの入力欄は、テキストオブジェクトを選択している間だけ、ツールバーに出る。入力欄には、そのテキストオブジェクトのフォントサイズが入っている。
