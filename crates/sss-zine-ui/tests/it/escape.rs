@@ -389,3 +389,26 @@ fn escape_while_the_placement_is_chosen_keeps_the_settings_dialog() {
 
     assert!(has_label(&runner, SETTINGS_TITLE));
 }
+
+// 台紙の設定のダイアログの上に保存を確かめるダイアログが出ているときにEscを1回押すと、確かめるダイアログだけが閉じる。台紙の設定のダイアログは残る。
+#[test]
+fn escape_closes_only_the_question_over_the_settings_dialog() {
+    let dir = TempDir::new().unwrap();
+    let mut launched = launch(&dir, &FakeDialog::default());
+    let settings = label_area(&launched.runner, |label| label == SETTINGS).expect("missing");
+    click_at(
+        &mut launched.runner,
+        (
+            f64::from(settings.center().0),
+            f64::from(settings.center().1),
+        ),
+    );
+    launched.exit.on_close();
+    launched.runner.sync_and_update();
+    assert!(has_label(&launched.runner, QUESTION));
+
+    press_escape(&mut launched.runner);
+
+    assert!(!has_label(&launched.runner, QUESTION));
+    assert!(has_label(&launched.runner, SETTINGS_TITLE));
+}
