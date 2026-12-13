@@ -55,13 +55,11 @@ impl Model {
     /// Starts the model without a sheet.
     ///
     /// `settings` is the content of the settings file, or [`None`] when there is no file.
-    /// The size of the last sheet and the font chosen last come from it. Settings that cannot
-    /// be understood give the default size and the default font. Settings without a font
-    /// give the default font.
+    /// The size of the last sheet and the font chosen last come from it, each on its own.
+    /// A size that is missing or cannot be understood gives the default size, and a font that
+    /// is missing, is not a name or is an empty name gives the default font.
     pub fn new(settings: Option<&str>) -> Self {
-        let settings = settings
-            .and_then(settings::read_settings)
-            .unwrap_or_default();
+        let settings = settings.map(settings::read_settings).unwrap_or_default();
         Self {
             last_sheet_size: settings.last_sheet_size.unwrap_or_default(),
             last_font_family: settings.last_font_family,
