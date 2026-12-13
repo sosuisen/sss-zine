@@ -313,7 +313,9 @@ impl Model {
             Event::SaveAsPressed => return self.ask_save_as_path(),
             Event::SavePathChosen(path) => return self.save_to(path),
             Event::SaveCancelled => self.cancel_save(),
-            Event::SaveFileWritten { path, succeeded } => self.save_file_written(path, succeeded),
+            Event::SaveFileWritten { path, succeeded } => {
+                return self.save_file_written(path, succeeded);
+            }
             Event::OpenPressed => return self.ask_open_path(),
             Event::OpenPathChosen(path) => return read_save_file(path),
             Event::OpenCancelled => {}
@@ -468,7 +470,27 @@ impl Model {
     }
 
     fn confirm_save(&mut self) -> Vec<Effect> {
-        Vec::new()
+        let Some(leave) = self.take_asking() else {
+            return Vec::new();
+        };
+        if !self.has_unsaved_changes() {
+            return self.go_ahead(leave);
+        }
+        self.pending_leave = Some(PendingLeave::Saving(leave));
+        self.artist_acted();
+        match self.file_path.clone() {
+            Some(path) => self.write_save_file(path),
+            None => self.save_path_question(),
+        }
+    }
+
+    fn take_saving(&mut self) -> Option<Leave> {
+        match self
+            .pending_leave
+            .take_if(|pending| matches!(pending, PendingLeave::Saving(_)))?
+        {
+            PendingLeave::Asking(leave) | PendingLeave::Saving(leave) => Some(leave),
+        }
     }
 
     fn ask_open_path(&mut self) -> Vec<Effect> {
@@ -487,6 +509,7 @@ impl Model {
                 self.file_path = Some(path);
                 self.saved_sheet = Some(sheet.clone());
                 self.pending_save = None;
+                self.pending_leave = None;
                 self.sheet = Some(sheet);
                 self.pending_background_image = None;
                 self.select(Selection::NoSelection);
@@ -501,27 +524,30 @@ impl Model {
         }
     }
 
-    fn cancel_save(&self) {
+    fn cancel_save(&mut self) {
         assert!(
             self.sheet.is_some(),
             "contract: SaveCancelled must not arrive before the sheet is made"
         );
+        self.take_saving();
     }
 
-    fn save_file_written(&mut self, path: PathBuf, succeeded: bool) {
+    fn save_file_written(&mut self, path: PathBuf, succeeded: bool) -> Vec<Effect> {
         assert!(
             self.sheet.is_some(),
             "contract: SaveFileWritten must not arrive before the sheet is made"
         );
         let Some((_, sheet)) = self.pending_save.take_if(|(pending, _)| *pending == path) else {
-            return;
+            return Vec::new();
         };
-        if succeeded {
-            self.file_path = Some(path);
-            self.saved_sheet = Some(sheet);
-        } else {
+        let leave = self.take_saving();
+        if !succeeded {
             self.has_save_failed = true;
+            return Vec::new();
         }
+        self.file_path = Some(path);
+        self.saved_sheet = Some(sheet);
+        leave.map_or_else(Vec::new, |leave| self.go_ahead(leave))
     }
 
     fn ask_save_path(&mut self) -> Vec<Effect> {
@@ -632,6 +658,7 @@ impl Model {
         self.file_path = None;
         self.saved_sheet = None;
         self.pending_save = None;
+        self.pending_leave = None;
         self.pending_background_image = None;
         self.select(Selection::NoSelection);
         self.create_sheet(size)
