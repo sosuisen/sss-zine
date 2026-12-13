@@ -7,6 +7,7 @@ mod caret;
 mod deleting;
 mod deselecting;
 mod dragging;
+mod escape;
 mod exporting;
 mod file_menu;
 mod font_family;
