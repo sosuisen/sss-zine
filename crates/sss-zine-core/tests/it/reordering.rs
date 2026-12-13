@@ -123,7 +123,7 @@ fn reordering_keeps_the_selected_image() {
     assert_eq!(model.selected_object().map(Object::id), Some(ids[2]));
 }
 
-// テキストを選択しているときに重ね順を変えても、同じテキストが選択されている。
+// テキストオブジェクトを選択しているときに重ね順を変えても、同じテキストオブジェクトが選択されている。
 #[test]
 fn reordering_keeps_the_selected_text() {
     let (mut model, ids) = model_with_images(1);
