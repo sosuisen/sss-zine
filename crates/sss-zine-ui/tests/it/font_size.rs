@@ -265,6 +265,26 @@ fn arrow_key_in_the_field_keeps_the_save_failure_message() {
     assert_eq!(field_text(&runner), "32");
 }
 
+// 入力欄にフォーカスがある間に、パネルで別のテキストオブジェクトを選択すると、入力欄は、そのテキストオブジェクトのフォントサイズになる。その後に打った文字は、新しく選択したテキストオブジェクトに足される。
+#[test]
+fn field_follows_the_text_object_selected_while_the_field_has_the_focus() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    add_sample_text(&mut runner);
+    replace_field_text(&mut runner, "48");
+
+    click_item(&mut runner, 1);
+    assert_eq!(field_text(&runner), "32");
+    runner.write_text("a");
+    runner.sync_and_update();
+
+    assert_eq!(field_text(&runner), "32");
+    assert_eq!(shown_characters(&runner), ["テキストa", "テキスト"]);
+    assert_eq!(shown_font_sizes(&runner), [32., 48.]);
+    assert!(items(&runner)[1].is_selected);
+}
+
 fn file_with_a_text_object(dir: &Path, font_size: u32) -> PathBuf {
     let manifest = format!(
         r#"{{"version": 1, "sheet": {{"width": 600, "height": 400}}, "objects": [{{"type": "text", "x": 0, "y": 0, "width": 400, "height": 100, "font_size": {font_size}, "text": "大"}}]}}"#
