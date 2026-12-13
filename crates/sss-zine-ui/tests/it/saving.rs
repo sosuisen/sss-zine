@@ -39,6 +39,10 @@ impl FakeDialog {
         dialog
     }
 
+    pub(super) fn answer(&self, path: PathBuf) {
+        *self.answer.borrow_mut() = Some(path);
+    }
+
     pub(super) fn opening(path: PathBuf) -> Self {
         let dialog = Self::default();
         dialog.open(Some(path));
