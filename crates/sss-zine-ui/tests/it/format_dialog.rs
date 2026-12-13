@@ -7,6 +7,7 @@ use std::{
 
 use accesskit::{Action, ActionRequest, NodeId, Toggled, TreeId, TreeUpdate};
 use freya_testing::prelude::*;
+use image::{Rgb, RgbImage};
 use sss_zine_core::{MAX_SAVE_FILE_SIZE, TextAlign, read_zine};
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
@@ -574,9 +575,24 @@ fn open_size_dialog(runner: &mut TestingRunner) {
     assert!(label_area(runner, |text| text == "作成").is_some());
 }
 
+fn open_placement(runner: &mut TestingRunner) {
+    open_settings(runner);
+    let select = label_area(runner, |text| text == "選択").unwrap();
+    click(runner, select.center());
+    assert!(label_area(runner, |text| text == "フィット").is_some());
+}
+
+fn show_choosing_an_image(dir: &TempDir) -> TestingRunner {
+    let file = dir.path().join("image.png");
+    RgbImage::from_pixel(50, 50, Rgb([255, 0, 0]))
+        .save(&file)
+        .unwrap();
+    show_with_text(dir, &FakeDialog::choosing_background(file))
+}
+
 fn close_press_under(open: fn(&mut TestingRunner)) {
     let dir = TempDir::new().unwrap();
-    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    let mut runner = show_choosing_an_image(&dir);
     press_format_button(&mut runner);
     let at = label_area(&runner, |text| text == CLOSE).unwrap().center();
     open(&mut runner);
@@ -588,7 +604,7 @@ fn close_press_under(open: fn(&mut TestingRunner)) {
 
 fn control_press_under(open: fn(&mut TestingRunner)) {
     let dir = TempDir::new().unwrap();
-    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    let mut runner = show_choosing_an_image(&dir);
     press_format_button(&mut runner);
     let at = choice(&runner, BOLD).unwrap().area.center();
     open(&mut runner);
@@ -632,6 +648,37 @@ fn pressing_a_control_under_the_question_changes_nothing() {
 #[test]
 fn pressing_a_control_under_the_size_dialog_changes_nothing() {
     control_press_under(open_size_dialog);
+}
+
+// 背景画像の置き方を選ぶダイアログが出ているとき、書式のダイアログの「閉じる」の位置を押しても、書式のダイアログは閉じない。
+#[test]
+fn pressing_close_under_the_placement_dialog_keeps_the_format_dialog() {
+    close_press_under(open_placement);
+}
+
+// 背景画像の置き方を選ぶダイアログが出ているとき、書式のダイアログの「太字」の位置を押しても、書式は変わらない。
+#[test]
+fn pressing_a_control_under_the_placement_dialog_changes_nothing() {
+    control_press_under(open_placement);
+}
+
+// ウィンドウの高さを小さくすると、書式のダイアログは、タイトルバーの上の端がウィンドウの下の端から40pxの位置に来るまで、上がる。
+#[test]
+fn shrinking_the_window_height_brings_the_dialog_up() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    press_format_button(&mut runner);
+
+    runner.run_in(|| {
+        let mut root_size = Platform::get().current_window().root_size;
+        let mut size = *root_size.peek();
+        size.height = 100.;
+        root_size.set(size);
+    });
+    runner.sync_and_update();
+
+    let title = label_area(&runner, |text| text == TITLE).unwrap();
+    assert!((title.top - (100. - 40. + 8.)).abs() < 1., "{title:?}");
 }
 
 // Escを押すと、書式のダイアログが閉じる。
