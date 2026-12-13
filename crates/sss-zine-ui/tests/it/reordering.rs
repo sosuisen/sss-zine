@@ -356,3 +356,21 @@ fn item_keeps_its_margin_of_8px_and_its_area_while_the_drop_line_is_shown() {
     assert_near(after.top, before.top);
     assert_near(after.height, before.height);
 }
+
+// 項目を、パネルの一番下の台紙の行の上へドラッグしてドロップしても、重ね順は変わらない。台紙の行より下には、何も入らない。ドロップの位置の線も、表示されない。
+#[test]
+fn item_dropped_on_the_sheet_row_keeps_the_order() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = show_three_images(&dir);
+    let from = item_center(&runner, 0);
+    let to = label_area(&runner, |text| text == "台紙")
+        .expect("missing the sheet row")
+        .center();
+
+    press(&mut runner, from);
+    move_to(&mut runner, to);
+    assert!(drop_lines(&runner).is_empty());
+    release(&mut runner, to);
+
+    assert_eq!(names(&runner), ["blue.png", "green.png", "red.png"]);
+}
