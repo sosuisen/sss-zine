@@ -121,7 +121,7 @@ fn create_sheet(
     choose_background(store, dispatcher, dialogs, background);
 }
 
-fn background_row(background: State<Color>) -> Rect {
+pub(crate) fn background_row(background: State<Color>) -> Rect {
     rect()
         .horizontal()
         .cross_align(Alignment::Center)
@@ -130,14 +130,14 @@ fn background_row(background: State<Color>) -> Rect {
         .child(background_picker(background))
 }
 
-fn invalid_size_text() -> String {
+pub(crate) fn invalid_size_text() -> String {
     format!(
         "横と縦は、1pxから{}pxまでの整数で入力してください。",
         SheetSize::MAX_SIDE
     )
 }
 
-fn preset_menu(
+pub(crate) fn preset_menu(
     size: Option<SheetSize>,
     mut width: State<String>,
     mut height: State<String>,
@@ -164,7 +164,7 @@ fn preset_text(preset: &SheetSizePreset) -> String {
     format!("{} - {}x{}", preset.name(), size.width(), size.height())
 }
 
-fn side_field(name: &'static str, mut value: State<String>) -> impl IntoElement {
+pub(crate) fn side_field(name: &'static str, mut value: State<String>) -> impl IntoElement {
     let on_validate = |validator: InputValidator| {
         let is_digits = SheetSize::side_input(&validator.text()).is_some();
         validator.set_valid(is_digits);

@@ -42,7 +42,11 @@ pub(crate) fn choose_background(
     );
 }
 
-pub(crate) fn sheet_row(mut is_changing: State<bool>, mut is_resizing: State<bool>) -> Rect {
+pub(crate) fn sheet_row(
+    mut is_changing: State<bool>,
+    mut is_resizing: State<bool>,
+    mut is_settings: State<bool>,
+) -> Rect {
     rect()
         .horizontal()
         .width(Size::fill())
@@ -51,6 +55,11 @@ pub(crate) fn sheet_row(mut is_changing: State<bool>, mut is_resizing: State<boo
         .cross_align(Alignment::Center)
         .background((60, 60, 60))
         .child(label().text("台紙"))
+        .child(
+            Button::new()
+                .on_press(move |_| is_settings.set(true))
+                .child("設定"),
+        )
         .child(
             Button::new()
                 .on_press(move |_| is_changing.set(true))
