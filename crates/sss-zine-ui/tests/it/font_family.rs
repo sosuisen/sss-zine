@@ -243,7 +243,7 @@ fn shown_spans(runner: &TestingRunner) -> Vec<Vec<String>> {
     })
 }
 
-// 一覧を開いても、テキストオブジェクトの選択は外れない。開いている間に打った文字と、日本語入力の変換中の文字は、テキストオブジェクトに出ない。変換中の文字は、下線の付いた2つ目の部分に出るので、その部分が空のままであることを確かめる。
+// 一覧を開いても、テキストオブジェクトの選択は外れない。開いている間に打った文字と、日本語入力の変換中の文字は、テキストオブジェクトに出ない。変換中の文字は、下線の付いた部分として足されるので、文字の部分が1つのままであることを確かめる。
 #[test]
 fn open_menu_keeps_the_text_object_selected_and_keeps_keys_out_of_it() {
     let dir = TempDir::new().unwrap();
@@ -254,7 +254,7 @@ fn open_menu_keeps_the_text_object_selected_and_keeps_keys_out_of_it() {
     type_characters(&mut runner, "a");
     compose(&mut runner, "あ");
 
-    assert_eq!(shown_spans(&runner), [["テキスト", ""]]);
+    assert_eq!(shown_spans(&runner), [["テキスト"]]);
     assert!(items(&runner)[0].is_selected);
     assert_eq!(frame_areas(&runner).len(), 1);
     assert_eq!(items(&runner)[0].name, "テキスト");

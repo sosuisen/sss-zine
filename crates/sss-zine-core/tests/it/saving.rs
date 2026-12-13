@@ -67,10 +67,18 @@ pub(super) fn manifest(bytes: &[u8]) -> Value {
 }
 
 pub(super) fn type_text(model: &mut Model, characters: &str) {
+    let text = model
+        .selected_object()
+        .unwrap()
+        .as_text()
+        .unwrap()
+        .text()
+        .to_owned()
+        + characters;
     model
         .selected_text_mut()
         .unwrap()
-        .handle(TextSelectedEvent::CharactersTyped(characters.to_owned()));
+        .handle(TextSelectedEvent::TextChanged(text));
 }
 
 pub(super) fn model_with_image_text_image() -> Model {
@@ -510,25 +518,13 @@ pub(super) fn operations_of_the_artist() -> Vec<(&'static str, Operation)> {
                 TextSelectedEvent::FontFamilyChanged(Some("Sample Serif".to_owned())),
             );
         }),
-        ("type", |model| {
-            to_text(model, TextSelectedEvent::CharactersTyped("a".to_owned()));
-        }),
-        ("backspace", |model| {
-            to_text(model, TextSelectedEvent::BackspacePressed);
-        }),
-        ("enter", |model| {
-            to_text(model, TextSelectedEvent::EnterPressed);
-        }),
-        ("compose", |model| {
-            to_text(
-                model,
-                TextSelectedEvent::CompositionChanged("あ".to_owned()),
-            );
+        ("change the text", |model| {
+            to_text(model, TextSelectedEvent::TextChanged("a".to_owned()));
         }),
     ]
 }
 
-// 保存の失敗は、描き手の次の操作で消える。操作とは、「開く」を押す、「保存」を押す、「書き出す」を押す、テキストを追加する、背景色を変える、台紙のサイズを変える、画像のファイルを1つドロップして画像が追加される、パネルで別のオブジェクトをクリックする、重ね順を変える、オブジェクトをドラッグで動かす、選択解除ボタンを押す、テキストオブジェクトをハンドルでリサイズする、フォントサイズを変える、フォントを変える、文字を打つ、文字のあるテキストでBackspaceを押す、Enterを押す、変換中の文字が変わる、である。
+// 保存の失敗は、描き手の次の操作で消える。操作とは、「開く」を押す、「保存」を押す、「書き出す」を押す、テキストを追加する、背景色を変える、台紙のサイズを変える、画像のファイルを1つドロップして画像が追加される、パネルで別のオブジェクトをクリックする、重ね順を変える、オブジェクトをドラッグで動かす、選択解除ボタンを押す、テキストオブジェクトをハンドルでリサイズする、フォントサイズを変える、フォントを変える、テキストオブジェクトの文字を変える、である。
 #[test]
 fn failed_save_is_forgotten_at_the_next_operation_of_the_artist() {
     for (name, operate) in operations_of_the_artist() {
@@ -573,10 +569,10 @@ pub(super) fn operations_that_do_nothing() -> Vec<(&'static str, Start, Operatio
             },
         ),
         (
-            "backspace in an empty text",
+            "change an empty text to nothing",
             model_with_selected_empty_text,
             |model| {
-                to_text(model, TextSelectedEvent::BackspacePressed);
+                to_text(model, TextSelectedEvent::TextChanged(String::new()));
             },
         ),
         (
@@ -602,7 +598,7 @@ pub(super) fn operations_that_do_nothing() -> Vec<(&'static str, Start, Operatio
     ]
 }
 
-// 保存の失敗は、何もしないと決めた操作では消えない。複数のファイルのドロップ、選択されているオブジェクトのクリック、元と同じ位置への並べ替え、文字のないテキストでのBackspace、テキストオブジェクトの今のフォントの選択である。保存のダイアログの取り消しでも、開くダイアログの取り消しでも、書き出しのダイアログの取り消しでも消えない。
+// 保存の失敗は、何もしないと決めた操作では消えない。複数のファイルのドロップ、選択されているオブジェクトのクリック、元と同じ位置への並べ替え、文字のないテキストを空にする文字の変更、テキストオブジェクトの今のフォントの選択である。保存のダイアログの取り消しでも、開くダイアログの取り消しでも、書き出しのダイアログの取り消しでも消えない。
 #[test]
 fn failed_save_stays_at_an_operation_that_does_nothing() {
     for (name, start, operate) in operations_that_do_nothing() {

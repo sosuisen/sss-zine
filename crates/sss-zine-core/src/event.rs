@@ -199,7 +199,7 @@ pub enum SelectedEvent {
     },
     /// The artist pressed the deselect button of the object panel.
     ///
-    /// Nothing is selected afterwards, and the text being composed is dropped.
+    /// Nothing is selected afterwards.
     DeselectPressed,
 }
 
@@ -239,22 +239,13 @@ pub enum ImageSelectedEvent {
 /// These events can be sent only while a text is selected.
 #[derive(Debug, Clone, PartialEq)]
 pub enum TextSelectedEvent {
-    /// The artist typed characters, or the input method committed them.
+    /// The text of the selected text object changed.
     ///
-    /// The characters are added to the end of the text.
-    CharactersTyped(String),
-    /// The artist pressed the Backspace key.
-    ///
-    /// The last character of the text is removed. An empty text does not change.
-    BackspacePressed,
-    /// The artist pressed the Enter key.
-    ///
-    /// A line break is added to the end of the text.
-    EnterPressed,
-    /// The input method changed the characters that it is composing.
-    ///
-    /// The model keeps them apart from the text. An empty string ends the composition.
-    CompositionChanged(String),
+    /// The event has the whole new text, with the characters that the input method has
+    /// committed and without the ones it is still composing. The text of the object becomes
+    /// it. The same text as now is not an operation of the artist, so it keeps the failure
+    /// messages.
+    TextChanged(String),
     /// The artist dragged a handle of the text.
     ///
     /// The side or the corner under the handle moves to the point, in pixels of the sheet.
