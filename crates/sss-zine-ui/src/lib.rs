@@ -163,6 +163,7 @@ fn send(
                 ModelEvent::BackgroundImagePathChosen,
                 ModelEvent::BackgroundImageCancelled,
             ),
+            ScreenEffect::AskNewSheetSize | ScreenEffect::Exit => {}
             ScreenEffect::AskExportPath { default_name } => send_answer(
                 store,
                 dispatcher,

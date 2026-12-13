@@ -21,6 +21,23 @@ pub enum Selection {
     TextSelected(ObjectId),
 }
 
+/// What the artist does that leaves the sheet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Leave {
+    /// Open a save file, which takes the place of the sheet.
+    Open,
+    /// Make a new sheet, which takes the place of the sheet.
+    New,
+    /// Quit the app.
+    Quit,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PendingLeave {
+    Asking(Leave),
+    Saving(Leave),
+}
+
 /// Why the save file that the artist chose was not opened.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OpenFailure {
@@ -45,6 +62,7 @@ pub struct Model {
     file_path: Option<PathBuf>,
     saved_sheet: Option<Sheet>,
     pending_save: Option<(PathBuf, Sheet)>,
+    pending_leave: Option<PendingLeave>,
     has_export_failed: bool,
     open_failure: Option<OpenFailure>,
     is_asking_background_image: bool,
@@ -83,6 +101,7 @@ impl Model {
             file_path: None,
             saved_sheet: None,
             pending_save: None,
+            pending_leave: None,
             has_export_failed: false,
             open_failure: None,
             is_asking_background_image: false,
@@ -213,6 +232,17 @@ impl Model {
         self.sheet.is_some() && self.saved_sheet != self.sheet
     }
 
+    /// Returns the action that waits for the answer to the question about unsaved changes.
+    ///
+    /// It is [`Some`] from [`Event::LeaveRequested`] with unsaved changes until the artist
+    /// answers. The screen shows the question while it is [`Some`].
+    pub fn confirming_leave(&self) -> Option<Leave> {
+        match self.pending_leave {
+            Some(PendingLeave::Asking(leave)) => Some(leave),
+            Some(PendingLeave::Saving(_)) | None => None,
+        }
+    }
+
     /// Returns whether the last export of the sheet failed.
     ///
     /// It is true from a sheet that could not be drawn, or a failed write of the PNG file,
@@ -288,6 +318,10 @@ impl Model {
             Event::OpenPathChosen(path) => return read_save_file(path),
             Event::OpenCancelled => {}
             Event::SaveFileRead { path, bytes } => self.open_sheet(path, bytes),
+            Event::LeaveRequested(leave) => return self.request_leave(leave),
+            Event::LeaveSavePressed => return self.confirm_save(),
+            Event::LeaveDiscardPressed => return self.confirm_discard(),
+            Event::LeaveCancelPressed => self.confirm_cancel(),
             Event::ExportPressed => return self.ask_export_path(),
             Event::ExportPathChosen(path) => return self.draw_to(path),
             Event::ExportCancelled => self.cancel_export(),
@@ -394,6 +428,47 @@ impl Model {
             "contract: BackgroundImageRemoved must arrive while the sheet has a background image"
         );
         self.artist_acted();
+    }
+
+    fn request_leave(&mut self, leave: Leave) -> Vec<Effect> {
+        if self.pending_leave.is_some() {
+            return Vec::new();
+        }
+        if self.has_unsaved_changes() {
+            self.pending_leave = Some(PendingLeave::Asking(leave));
+            return Vec::new();
+        }
+        self.go_ahead(leave)
+    }
+
+    fn go_ahead(&mut self, leave: Leave) -> Vec<Effect> {
+        match leave {
+            Leave::Open => self.ask_open_path(),
+            Leave::New => vec![Effect::Screen(ScreenEffect::AskNewSheetSize)],
+            Leave::Quit => vec![Effect::Screen(ScreenEffect::Exit)],
+        }
+    }
+
+    fn take_asking(&mut self) -> Option<Leave> {
+        match self
+            .pending_leave
+            .take_if(|pending| matches!(pending, PendingLeave::Asking(_)))?
+        {
+            PendingLeave::Asking(leave) | PendingLeave::Saving(leave) => Some(leave),
+        }
+    }
+
+    fn confirm_discard(&mut self) -> Vec<Effect> {
+        self.take_asking()
+            .map_or_else(Vec::new, |leave| self.go_ahead(leave))
+    }
+
+    fn confirm_cancel(&mut self) {
+        self.take_asking();
+    }
+
+    fn confirm_save(&mut self) -> Vec<Effect> {
+        Vec::new()
     }
 
     fn ask_open_path(&mut self) -> Vec<Effect> {
