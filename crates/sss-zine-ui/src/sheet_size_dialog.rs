@@ -5,7 +5,7 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 use crate::{
     FileDialogs, backdrop,
     background::{background_picker, choose_background, color_of},
-    dialog_frame, message, send,
+    dialog_frame, dismiss_button, message, send,
 };
 
 const NO_PRESET: &str = "ユーザー指定値";
@@ -56,12 +56,13 @@ impl Component for SheetSizeDialog {
             dialog
                 .child(
                     Button::new()
+                        .filled()
                         .enabled(size.is_ok())
                         .on_press(on_confirm)
                         .child("作成"),
                 )
                 .child(
-                    Button::new()
+                    dismiss_button()
                         .on_press(move |_| shown.set(false))
                         .child("キャンセル"),
                 ),
