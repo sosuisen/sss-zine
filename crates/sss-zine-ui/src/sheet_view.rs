@@ -6,11 +6,13 @@ use sss_zine_core::{
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
-    Clock, FileDialogs, FontFamilies, location_of,
+    Clock, FileDialogs, FontFamilies,
+    background_image_dialog::BackgroundImageDialog,
+    location_of,
     object_panel::{PanelDrag, PanelState, end_panel_drag, move_panel_drag, object_panel},
     objects::{
-        ImageHandles, TextFocuses, image_view, object_layer, resize_cursor, resize_handle,
-        selection_frame, sheet_paper, shown_handles, text_view,
+        ImageHandles, TextFocuses, background_image_view, image_view, object_layer, resize_cursor,
+        resize_handle, selection_frame, sheet_paper, shown_handles, text_view,
     },
     send,
     sheet_settings::SheetSettingsDialog,
@@ -52,7 +54,8 @@ impl Component for SheetView {
             font_family_focus,
             families: self.families,
         };
-        let is_dialog_shown = *is_settings.read();
+        let has_pending_image = store.read().model().pending_background_image().is_some();
+        let is_dialog_shown = *is_settings.read() || has_pending_image;
         use_selected_text_focus(store, &text_focuses, text_tools, is_dialog_shown);
         let editing = use_text_editing(store, dispatcher);
 
@@ -108,6 +111,11 @@ impl Component for SheetView {
             .child(object_panel(
                 sheet, &handles, selected, panel, store, dispatcher, dialogs,
             ))
+            .maybe_child(has_pending_image.then_some(BackgroundImageDialog {
+                store,
+                dispatcher,
+                dialogs,
+            }))
             .maybe_child((*is_settings.read()).then_some(SheetSettingsDialog {
                 store,
                 dispatcher,
@@ -350,6 +358,7 @@ fn sheet_rect(
         .a11y_alt("台紙")
         .on_pointer_down(move |event: Event<PointerEventData>| view.on_pointer_down(&event))
         .on_sized(move |event: Event<SizedEventData>| view.on_sheet_sized(&event))
+        .maybe_child(background_image_view(sheet, handles, scale))
         .children(sheet.objects().iter().enumerate().map(|(index, object)| {
             let layer = object_layer(index);
             match object {
