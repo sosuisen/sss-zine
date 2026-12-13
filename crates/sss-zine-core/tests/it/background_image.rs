@@ -113,6 +113,7 @@ fn read_file_waits_for_the_choice_of_the_placement() {
         assert_eq!(effects, [], "{name}");
         let pending = model.pending_background_image().expect(name);
         assert_eq!(pending.file_name(), name);
+        assert_eq!(pending.path(), std::path::Path::new(name));
         assert_eq!((pending.pixel_width(), pending.pixel_height()), (30, 20));
         assert_eq!(pending.pixels().len(), 30 * 20 * 4);
         assert!(!model.is_asking_background_image(), "{name}");
