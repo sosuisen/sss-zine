@@ -7,7 +7,7 @@ use crate::{
     color_code::{
         COLOR_CODE, color_code_field, invalid_color_code_text, parse_code, use_apply_on_blur,
     },
-    dialog_frame, dismiss_button, message, overlay,
+    dialog_frame, dismiss_button, is_dialog_escape, message, overlay,
     rgb::{color_of, rgb_of},
     send,
     sheet_size_dialog::{background_row, invalid_size_text, preset_menu, side_field, side_input},
@@ -24,7 +24,7 @@ pub(crate) struct SheetSettingsDialog {
 
 impl Component for SheetSettingsDialog {
     fn render(&self) -> impl IntoElement {
-        let mut shown = self.shown;
+        let shown = self.shown;
         let store = self.store;
         let dispatcher = self.dispatcher;
         let dialogs = self.dialogs;
@@ -71,6 +71,7 @@ impl Component for SheetSettingsDialog {
         let code_focus = use_a11y();
         use_apply_on_blur([code_focus], apply_code);
 
+        let was_confirming = store.read().model().confirming_leave().is_some();
         let width_focus = use_a11y();
         let height_focus = use_a11y();
         use_apply_on_blur([width_focus, height_focus], apply_size);
@@ -92,40 +93,59 @@ impl Component for SheetSettingsDialog {
         dialog = dialog
             .child(background_image_row(store, dispatcher, dialogs))
             .child(preset_menu(parsed.ok(), width, height, send_size))
-            .child(side_field(
-                "横",
-                side_input(width)
-                    .a11y_id(width_focus)
-                    .on_submit(move |_| apply_size()),
-            ))
-            .child(side_field(
-                "縦",
-                side_input(height)
-                    .a11y_id(height_focus)
-                    .on_submit(move |_| apply_size()),
-            ));
+            .child(size_field("横", width, width_focus, apply_size))
+            .child(size_field("縦", height, height_focus, apply_size));
         if has_failed {
             dialog = dialog.child(message(background_image_failed_text()));
         }
         if parsed.is_err() {
             dialog = dialog.child(message(invalid_size_text()));
         }
+        let close = move || {
+            close_settings(store, shown, || {
+                apply_code();
+                apply_size();
+            });
+        };
         overlay(
             dialog.child(
                 dismiss_button()
                     .enabled(!is_asking)
-                    .on_press(move |_| {
-                        if store.peek().model().is_asking_background_image() {
-                            return;
-                        }
-                        apply_code();
-                        apply_size();
-                        shown.set(false);
-                    })
+                    .on_press(move |_| close())
                     .child("閉じる"),
             ),
         )
+        .on_global_key_down(move |event: Event<KeyboardEventData>| {
+            let fields = [code_focus, width_focus, height_focus];
+            if is_dialog_escape(&event, store, was_confirming, &fields) {
+                close();
+            }
+        })
     }
+}
+
+fn size_field(
+    name: &'static str,
+    value: State<String>,
+    focus: AccessibilityId,
+    apply: impl Fn() + 'static,
+) -> impl IntoElement {
+    side_field(
+        name,
+        side_input(value).a11y_id(focus).on_submit(move |_| apply()),
+    )
+}
+
+fn close_settings(store: State<Store>, mut shown: State<bool>, apply: impl FnOnce()) {
+    let model = store.peek();
+    let is_busy = model.model().is_asking_background_image()
+        || model.model().pending_background_image().is_some();
+    drop(model);
+    if is_busy || !*shown.peek() {
+        return;
+    }
+    apply();
+    shown.set(false);
 }
 
 fn apply_color_code(

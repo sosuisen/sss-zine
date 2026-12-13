@@ -322,6 +322,18 @@ fn top_overlay(dialog: Rect) -> Rect {
 
 const TOP_OVERLAY_LEVEL: u8 = 4;
 
+fn is_dialog_escape(
+    event: &Event<KeyboardEventData>,
+    store: State<Store>,
+    was_confirming: bool,
+    fields: &[AccessibilityId],
+) -> bool {
+    event.key == Key::Named(NamedKey::Escape)
+        && !was_confirming
+        && store.peek().model().confirming_leave().is_none()
+        && !fields.iter().any(|field| field.is_focused())
+}
+
 fn message(text: impl Into<String>) -> Label {
     label()
         .color((200, 0, 0))
