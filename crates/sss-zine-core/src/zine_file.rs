@@ -78,6 +78,8 @@ enum ObjectEntry {
         height: u32,
         font_size: u32,
         font_family: Option<String>,
+        #[serde(default)]
+        color: Option<String>,
         text: String,
     },
 }
@@ -110,6 +112,7 @@ pub(crate) fn write_zine(sheet: &Sheet) -> Vec<u8> {
                 height: text.height(),
                 font_size: text.font_size(),
                 font_family: text.font_family().map(str::to_owned),
+                color: Some(text.color().to_hex()),
                 text: text.text().to_owned(),
             },
         })
@@ -331,13 +334,16 @@ fn object_of(
             height,
             font_size,
             font_family,
+            color,
             text,
         } => Ok(Object::Text(TextObject {
             id,
             text,
             font_size: positive(font_size)?,
             font_family: non_empty(font_family)?,
-            color: RgbColor::BLACK,
+            color: color
+                .map_or(Some(RgbColor::BLACK), |hex| RgbColor::from_hex(&hex))
+                .ok_or(ReadZineError::Invalid)?,
             width: positive(width)?,
             height: positive(height)?,
             x,
