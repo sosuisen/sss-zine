@@ -1,5 +1,5 @@
 use freya::prelude::*;
-use sss_zine_core::{ObjectId, RgbColor, TextSelectedEvent};
+use sss_zine_core::{ObjectId, RgbColor, Selection, TextSelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
@@ -30,8 +30,11 @@ impl Component for TextColorField {
                 code.set_if_modified(color.to_hex());
             }
         });
-        let store = self.store;
-        let dispatcher = self.dispatcher;
+        let target = ColorTarget {
+            id: self.id,
+            store: self.store,
+            dispatcher: self.dispatcher,
+        };
         let focus = self.focus;
 
         rect()
@@ -47,7 +50,7 @@ impl Component for TextColorField {
                             ColorPicker::new(move |picked: Color| {
                                 let picked = rgb_of(picked);
                                 code.set(picked.to_hex());
-                                change_color(store, dispatcher, picked);
+                                target.change(picked);
                             })
                             .value(color_of(color))
                             .key(self.id),
@@ -59,14 +62,30 @@ impl Component for TextColorField {
                 code,
                 focus,
                 shown,
-                move |valid| change_color(store, dispatcher, valid),
+                move |valid| target.change(valid),
                 move || focus.request_unfocus(),
             ))
     }
 }
 
-fn change_color(mut store: State<Store>, dispatcher: State<Dispatcher>, color: RgbColor) {
-    if let Some(mut text) = dispatcher.peek().selected_text(&mut store.write()) {
-        text.dispatch(TextSelectedEvent::ColorChanged(color));
+#[derive(Clone, Copy)]
+struct ColorTarget {
+    id: ObjectId,
+    store: State<Store>,
+    dispatcher: State<Dispatcher>,
+}
+
+impl ColorTarget {
+    fn change(mut self, color: RgbColor) {
+        if self.store.peek().model().selection() != Selection::TextSelected(self.id) {
+            return;
+        }
+        if let Some(mut text) = self
+            .dispatcher
+            .peek()
+            .selected_text(&mut self.store.write())
+        {
+            text.dispatch(TextSelectedEvent::ColorChanged(color));
+        }
     }
 }
