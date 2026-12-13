@@ -3,7 +3,7 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
     FileDialogs,
-    background::color_of,
+    background::{choose_background, color_of},
     dialog_frame, message, overlay,
     sheet_size_dialog::{background_row, invalid_size_text, preset_menu, side_field},
 };
@@ -20,6 +20,9 @@ pub(crate) struct SheetSettingsDialog {
 impl Component for SheetSettingsDialog {
     fn render(&self) -> impl IntoElement {
         let mut shown = self.shown;
+        let store = self.store;
+        let dispatcher = self.dispatcher;
+        let dialogs = self.dialogs;
         let model = self.store.peek();
         let sheet = model
             .model()
@@ -28,14 +31,17 @@ impl Component for SheetSettingsDialog {
         let size = sheet.size();
         let current = color_of(sheet.background());
         drop(model);
-        let background = use_state(move || current);
+        let mut background = use_state(move || current);
         let width = use_state(move || size.width().to_string());
         let height = use_state(move || size.height().to_string());
         let parsed = SheetSize::parse(&width.read(), &height.read());
 
         let mut dialog = dialog_frame()
             .child(label().font_size(20.).text("台紙の設定"))
-            .child(background_row(background))
+            .child(background_row(*background.read(), move |color| {
+                background.set(color);
+                choose_background(store, dispatcher, dialogs, color);
+            }))
             .child(preset_menu(parsed.ok(), width, height))
             .child(side_field("横", width))
             .child(side_field("縦", height));

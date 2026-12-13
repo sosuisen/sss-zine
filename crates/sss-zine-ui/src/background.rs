@@ -15,7 +15,7 @@ pub(crate) fn background_of(color: Color) -> BackgroundColor {
     BackgroundColor::new(color.r(), color.g(), color.b())
 }
 
-pub(crate) fn background_picker(mut value: State<Color>) -> Rect {
+pub(crate) fn background_picker(value: Color, on_change: impl FnMut(Color) + 'static) -> Rect {
     rect()
         .a11y_alt(PICKER)
         .corner_radius(4.)
@@ -25,7 +25,7 @@ pub(crate) fn background_picker(mut value: State<Color>) -> Rect {
                 .width(1.)
                 .alignment(BorderAlignment::Outer),
         )
-        .child(ColorPicker::new(move |color| value.set(color)).value(*value.read()))
+        .child(ColorPicker::new(on_change).value(value))
 }
 
 pub(crate) fn choose_background(

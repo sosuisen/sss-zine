@@ -30,7 +30,7 @@ impl Component for SheetSizeDialog {
         drop(model);
         let width = use_state(move || first.width().to_string());
         let height = use_state(move || first.height().to_string());
-        let background = use_state(move || last_background);
+        let mut background = use_state(move || last_background);
 
         let size = SheetSize::parse(&width.read(), &height.read());
 
@@ -46,7 +46,9 @@ impl Component for SheetSizeDialog {
             .child(preset_menu(size.ok(), width, height))
             .child(side_field("横", width))
             .child(side_field("縦", height))
-            .child(background_row(background));
+            .child(background_row(*background.read(), move |color| {
+                background.set(color);
+            }));
         if size.is_err() {
             dialog = dialog.child(message(invalid_size_text()));
         }
@@ -86,13 +88,13 @@ fn create_sheet(
     choose_background(store, dispatcher, dialogs, background);
 }
 
-pub(crate) fn background_row(background: State<Color>) -> Rect {
+pub(crate) fn background_row(value: Color, on_change: impl FnMut(Color) + 'static) -> Rect {
     rect()
         .horizontal()
         .cross_align(Alignment::Center)
         .spacing(8.)
         .child(label().text("背景色"))
-        .child(background_picker(background))
+        .child(background_picker(value, on_change))
 }
 
 pub(crate) fn invalid_size_text() -> String {
