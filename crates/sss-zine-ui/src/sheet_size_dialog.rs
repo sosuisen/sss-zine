@@ -56,12 +56,14 @@ impl Component for SheetSizeDialog {
             dialog
                 .child(
                     Button::new()
+                        .filled()
                         .enabled(size.is_ok())
                         .on_press(on_confirm)
                         .child("作成"),
                 )
                 .child(
                     Button::new()
+                        .outline()
                         .on_press(move |_| shown.set(false))
                         .child("キャンセル"),
                 ),

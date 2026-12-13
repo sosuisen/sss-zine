@@ -54,6 +54,7 @@ impl Component for BackgroundImageDialog {
                 )
                 .child(
                     Button::new()
+                        .outline()
                         .on_press(move |_| cancel_choice(store, dispatcher, dialogs))
                         .child(CANCEL),
                 ),
