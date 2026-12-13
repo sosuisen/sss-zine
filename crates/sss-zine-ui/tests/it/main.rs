@@ -13,6 +13,7 @@ mod exporting;
 mod file_menu;
 mod font_family;
 mod font_size;
+mod format_dialog;
 mod icon_buttons;
 mod leaving;
 mod mouse;

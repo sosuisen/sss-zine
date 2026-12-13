@@ -60,7 +60,7 @@ fn press_button(runner: &mut TestingRunner, name: &str) {
     click(runner, button.center());
 }
 
-fn press_events(runner: &TestingRunner, name: &str) -> Vec<PlatformEvent> {
+pub(super) fn press_events(runner: &TestingRunner, name: &str) -> Vec<PlatformEvent> {
     let at = label_area(runner, |text| text == name)
         .unwrap_or_else(|| panic!("missing the button: {name}"))
         .center();
@@ -82,7 +82,7 @@ pub(super) fn click_events(at: (f32, f32)) -> Vec<PlatformEvent> {
     .collect()
 }
 
-fn delete_events(runner: &TestingRunner) -> Vec<PlatformEvent> {
+pub(super) fn delete_events(runner: &TestingRunner) -> Vec<PlatformEvent> {
     let button = runner
         .find(|node, element| {
             let accessibility = element.accessibility();
