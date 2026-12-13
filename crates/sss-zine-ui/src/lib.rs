@@ -7,6 +7,7 @@
 mod background;
 mod background_image_dialog;
 mod clock;
+mod color_code;
 mod file_dialogs;
 mod font_families;
 mod font_family_menu;

@@ -1,10 +1,13 @@
 use freya::prelude::*;
-use sss_zine_core::{Event as ModelEvent, SHEET_SIZE_PRESETS, SheetSize, SheetSizePreset};
+use sss_zine_core::{
+    BackgroundColor, Event as ModelEvent, SHEET_SIZE_PRESETS, SheetSize, SheetSizePreset,
+};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
     FileDialogs, backdrop,
-    background::{background_picker, choose_background, color_of},
+    background::{background_of, background_picker, choose_background, color_of},
+    color_code::{color_code_field, invalid_color_code_text, parse_code, use_apply_on_blur},
     dialog_frame, dismiss_button, message, send,
 };
 
@@ -31,6 +34,17 @@ impl Component for SheetSizeDialog {
         let width = use_state(move || first.width().to_string());
         let height = use_state(move || first.height().to_string());
         let mut background = use_state(move || last_background);
+        let mut code = use_state(move || background_of(last_background).to_hex());
+        let parsed_code = BackgroundColor::parse(&code.read());
+        let apply_code = move || {
+            let (mut code, mut background) = (code, background);
+            if let Ok(color) = parse_code(code) {
+                code.set(color.to_hex());
+                background.set(color_of(color));
+            }
+        };
+        let code_focus = use_a11y();
+        use_apply_on_blur([code_focus], apply_code);
 
         let size = SheetSize::parse(&width.read(), &height.read());
 
@@ -38,7 +52,9 @@ impl Component for SheetSizeDialog {
             let Ok(size) = SheetSize::parse(&width.read(), &height.read()) else {
                 return;
             };
-            create_sheet(store, dispatcher, dialogs, size, *background.read());
+            apply_code();
+            let color = BackgroundColor::parse(&code.read()).map_or(*background.read(), color_of);
+            create_sheet(store, dispatcher, dialogs, size, color);
         };
 
         let mut dialog = dialog_frame()
@@ -46,9 +62,17 @@ impl Component for SheetSizeDialog {
             .child(preset_menu(size.ok(), width, height, |_| {}))
             .child(side_field("横", side_input(width)))
             .child(side_field("縦", side_input(height)))
-            .child(background_row(*background.read(), move |color| {
-                background.set(color);
-            }));
+            .child(background_row(
+                *background.read(),
+                move |color| {
+                    background.set(color);
+                    code.set(background_of(color).to_hex());
+                },
+                color_code_field(code, code_focus, apply_code),
+            ));
+        if parsed_code.is_err() {
+            dialog = dialog.child(message(invalid_color_code_text()));
+        }
         if size.is_err() {
             dialog = dialog.child(message(invalid_size_text()));
         }
@@ -89,13 +113,18 @@ fn create_sheet(
     choose_background(store, dispatcher, dialogs, background);
 }
 
-pub(crate) fn background_row(value: Color, on_change: impl FnMut(Color) + 'static) -> Rect {
+pub(crate) fn background_row(
+    value: Color,
+    on_change: impl FnMut(Color) + 'static,
+    code: Rect,
+) -> Rect {
     rect()
         .horizontal()
         .cross_align(Alignment::Center)
         .spacing(8.)
         .child(label().text("背景色"))
         .child(background_picker(value, on_change))
+        .child(code)
 }
 
 pub(crate) fn invalid_size_text() -> String {
