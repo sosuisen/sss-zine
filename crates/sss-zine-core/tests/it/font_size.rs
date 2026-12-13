@@ -7,3 +7,13 @@ fn font_size_is_parsed_from_the_text_of_the_field() {
         assert_eq!(FontSize::parse(text).unwrap().get(), size, "{text:?}");
     }
 }
+
+// 1から1000までの整数でない文字列は、フォントサイズにならない。
+#[test]
+fn text_that_is_not_a_whole_number_from_1_to_1000_is_rejected() {
+    for text in [
+        "", " ", "0", "1001", "12a", "-3", "+3", "1.5", " 12", "12 ", "4294967296",
+    ] {
+        assert!(FontSize::parse(text).is_err(), "{text:?}");
+    }
+}
