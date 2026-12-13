@@ -228,3 +228,22 @@ fn settings_written_for_a_new_sheet_keep_the_font_chosen_last() {
     assert_eq!(third.last_sheet_size(), SheetSize::new(640, 480).unwrap());
     assert_eq!(font_families(&third), [Some("Sample Serif".to_owned())]);
 }
+
+// テキストオブジェクトの今のフォントを選んでも、そのフォントを覚え、設定のファイルに書く中身を返す。新しいテキストオブジェクトは、そのフォントで始まる。
+#[test]
+fn choosing_the_current_font_remembers_it() {
+    let mut model = model_with_sheet();
+    let serif = add_text(&mut model);
+    change_font_family(&mut model, Some("Sample Serif"));
+    add_text(&mut model);
+    change_font_family(&mut model, Some("Sample Sans"));
+    model.handle(Event::ObjectClicked(serif));
+
+    let effects = change_font_family(&mut model, Some("Sample Serif"));
+    add_text(&mut model);
+
+    assert_eq!(font_families(&model)[2], Some("Sample Serif".to_owned()));
+    let mut next = model_after_launch(&written_settings(&effects));
+    add_text(&mut next);
+    assert_eq!(font_families(&next), [Some("Sample Serif".to_owned())]);
+}
