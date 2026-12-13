@@ -6,7 +6,9 @@ use sss_zine_core::{
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
-    Clock, FileDialogs, FontFamilies, location_of,
+    Clock, FileDialogs, FontFamilies,
+    background::BackgroundDialog,
+    location_of,
     object_panel::{PanelDrag, PanelState, end_panel_drag, move_panel_drag, object_panel},
     objects::{
         ImageHandles, TextFocuses, image_view, object_layer, resize_cursor, resize_handle,
@@ -35,10 +37,12 @@ impl Component for SheetView {
         let handles = use_hook(ImageHandles::default);
         let drag = use_state(|| None::<Drag>);
         let panel_drag = use_state(|| None::<PanelDrag>);
+        let is_changing_background = use_state(|| false);
         let panel = PanelState {
             drag: panel_drag,
             last_delete: use_state(|| None),
             clock: self.clock,
+            is_changing_background,
         };
         let text_focuses = use_hook(TextFocuses::default);
         let font_size_focus = use_a11y();
@@ -101,6 +105,14 @@ impl Component for SheetView {
             .child(object_panel(
                 sheet, &handles, selected, panel, store, dispatcher, dialogs,
             ))
+            .maybe_child(
+                (*is_changing_background.read()).then_some(BackgroundDialog {
+                    store,
+                    dispatcher,
+                    dialogs,
+                    is_changing: is_changing_background,
+                }),
+            )
     }
 }
 

@@ -6,14 +6,14 @@ use sss_zine_core::{
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-const SHEET_COLOR: (u8, u8, u8) = (255, 255, 255);
+use crate::background::color_of;
 
 pub(crate) fn sheet_paper(sheet: &Sheet, scale: f32) -> Rect {
     let size = sheet.size();
     rect()
         .width(Size::px(size.width() as f32 * scale))
         .height(Size::px(size.height() as f32 * scale))
-        .background(SHEET_COLOR)
+        .background(color_of(sheet.background()))
         .overflow(Overflow::Clip)
 }
 

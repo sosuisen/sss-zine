@@ -4,6 +4,7 @@
 //! draws the state of the model.
 //! Every event goes to the model through the dispatcher (`sss-zine-dispatcher`).
 
+mod background;
 mod clock;
 mod file_dialogs;
 mod font_families;
