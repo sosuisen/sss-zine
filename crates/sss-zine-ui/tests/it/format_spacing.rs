@@ -309,7 +309,7 @@ fn changing_one_field_keeps_the_other() {
 #[test]
 fn typed_value_is_saved_for_the_selected_text_object_only() {
     let dir = TempDir::new().unwrap();
-    let saved = dir.path().join("saved.zine");
+    let saved = dir.path().join("spacing.zine");
     let mut runner = opened_with_two(&dir, &FakeDialog::answering(saved.clone()));
     let index = item_named(&runner, "上");
     click_item(&mut runner, index);
@@ -426,7 +426,7 @@ fn keys_typed_in_a_field_do_not_reach_the_text_object() {
 
 fn stale_in_one_batch(name: &str, first: &str, expected: [Values; 2]) {
     let dir = TempDir::new().unwrap();
-    let saved = dir.path().join("saved.zine");
+    let saved = dir.path().join("spacing.zine");
     let mut runner = opened_with_two(&dir, &FakeDialog::answering(saved.clone()));
     click_item(&mut runner, 0);
     press_format_button(&mut runner);
