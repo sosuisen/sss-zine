@@ -6,8 +6,8 @@ use std::{
 use image::{ColorType, ImageFormat, Rgb, RgbImage, RgbaImage};
 use serde_json::{Value, json};
 use sss_zine_core::{
-    Effect, Event, FileEffect, FontSize, MAX_SAVE_FILE_SIZE, Model, Object, ObjectId, ResizeHandle,
-    ScreenEffect, SelectedEvent, Sheet, TextSelectedEvent, read_zine,
+    BackgroundColor, Effect, Event, FileEffect, FontSize, MAX_SAVE_FILE_SIZE, Model, Object,
+    ObjectId, ResizeHandle, ScreenEffect, SelectedEvent, Sheet, TextSelectedEvent, read_zine,
 };
 use zip::{CompressionMethod, ZipArchive};
 
@@ -155,7 +155,7 @@ fn pressing_save_returns_the_effect_that_asks_where_to_save() {
     }
 }
 
-// 保存する場所が選ばれると、モデルは、その場所にファイルの中身を書くエフェクトを返す。中身はzipで、中のmanifest.jsonに、形式の番号の1と、台紙のサイズがある。オブジェクトのない台紙では、オブジェクトの並びは空である。
+// 保存する場所が選ばれると、モデルは、その場所にファイルの中身を書くエフェクトを返す。中身はzipで、中のmanifest.jsonに、形式の番号の1と、台紙のサイズと背景色がある。オブジェクトのない台紙では、オブジェクトの並びは空である。
 #[test]
 fn choosing_the_save_path_returns_the_effect_that_writes_the_file() {
     let mut model = model_with_sheet();
@@ -167,7 +167,7 @@ fn choosing_the_save_path_returns_the_effect_that_writes_the_file() {
         manifest(&bytes),
         json!({
             "version": 1,
-            "sheet": { "width": 1000, "height": 800 },
+            "sheet": { "width": 1000, "height": 800, "background": "#ffffff" },
             "objects": []
         })
     );
@@ -450,6 +450,11 @@ pub(super) fn operations_of_the_artist() -> Vec<(&'static str, Operation)> {
         ("export", |model| {
             model.handle(Event::ExportPressed);
         }),
+        ("background color", |model| {
+            model.handle(Event::BackgroundColorChosen(BackgroundColor::new(
+                0, 0, 128,
+            )));
+        }),
         ("add text", |model| {
             model.handle(Event::AddTextPressed);
         }),
@@ -519,7 +524,7 @@ pub(super) fn operations_of_the_artist() -> Vec<(&'static str, Operation)> {
     ]
 }
 
-// 保存の失敗は、描き手の次の操作で消える。操作とは、「開く」を押す、「保存」を押す、「書き出す」を押す、テキストを追加する、画像のファイルを1つドロップして画像が追加される、パネルで別のオブジェクトをクリックする、重ね順を変える、オブジェクトをドラッグで動かす、選択解除ボタンを押す、テキストオブジェクトをハンドルでリサイズする、フォントサイズを変える、フォントを変える、文字を打つ、文字のあるテキストでBackspaceを押す、Enterを押す、変換中の文字が変わる、である。
+// 保存の失敗は、描き手の次の操作で消える。操作とは、「開く」を押す、「保存」を押す、「書き出す」を押す、テキストを追加する、背景色を変える、画像のファイルを1つドロップして画像が追加される、パネルで別のオブジェクトをクリックする、重ね順を変える、オブジェクトをドラッグで動かす、選択解除ボタンを押す、テキストオブジェクトをハンドルでリサイズする、フォントサイズを変える、フォントを変える、文字を打つ、文字のあるテキストでBackspaceを押す、Enterを押す、変換中の文字が変わる、である。
 #[test]
 fn failed_save_is_forgotten_at_the_next_operation_of_the_artist() {
     for (name, operate) in operations_of_the_artist() {

@@ -377,6 +377,27 @@ fn choosing_the_postcard_preset_fills_its_size() {
     assert!(has_label(&runner, POSTCARD));
 }
 
+// 「作成」を2回、描き直す前にまとめて押しても、止まらずに台紙が1枚作られる。
+#[test]
+fn pressing_create_twice_before_a_redraw_does_not_panic() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+    let cursor = label_center(&runner, CREATE).expect("missing the create button");
+    runner.press_cursor(cursor);
+    runner.sync_and_update();
+    for _ in 0..2 {
+        runner.send_event(PlatformEvent::Mouse {
+            name: MouseEventName::MouseUp,
+            cursor: cursor.into(),
+            button: Some(MouseButton::Left),
+        });
+    }
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+
+    assert!(!has_label(&runner, DIALOG_TITLE));
+    assert!(has_label(&runner, "1192px × 1684px"));
+}
+
 // 台紙サイズのダイアログには、「作成」の下に「キャンセル」のボタンがある。
 #[test]
 fn cancel_button_is_below_the_create_button() {
