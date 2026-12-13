@@ -61,7 +61,7 @@ fn compression(bytes: &[u8], name: &str) -> CompressionMethod {
     archive.by_name(name).unwrap().compression()
 }
 
-fn manifest(bytes: &[u8]) -> Value {
+pub(super) fn manifest(bytes: &[u8]) -> Value {
     serde_json::from_slice(&entry(bytes, "manifest.json")).unwrap()
 }
 
@@ -173,7 +173,7 @@ fn choosing_the_save_path_returns_the_effect_that_writes_the_file() {
     );
 }
 
-// 保存の中身には、オブジェクトが、台紙の重ね順のまま、下から並ぶ。画像は、位置、大きさ、zipの中のPNGの名前、ファイル名を持つ。テキストは、位置、枠の大きさ、フォントサイズ、文字を持つ。PNGの名前の番号は、画像だけを下から数えた順で、1から始まる。ファイル名に、フォルダーは入らない。
+// 保存の中身には、オブジェクトが、台紙の重ね順のまま、下から並ぶ。画像は、位置、大きさ、zipの中のPNGの名前、ファイル名を持つ。テキストは、位置、枠の大きさ、フォントサイズ、フォント、文字を持つ。既定のフォントは、nullである。PNGの名前の番号は、画像だけを下から数えた順で、1から始まる。ファイル名に、フォルダーは入らない。
 #[test]
 fn saved_manifest_lists_the_objects_from_the_bottom() {
     let mut model = model_with_image_text_image();
@@ -193,6 +193,7 @@ fn saved_manifest_lists_the_objects_from_the_bottom() {
                 "type": "text",
                 "x": 300, "y": 350, "width": 400, "height": 100,
                 "font_size": 32,
+                "font_family": null,
                 "text": "こんにちは\nsample"
             },
             {
@@ -488,6 +489,12 @@ pub(super) fn operations_of_the_artist() -> Vec<(&'static str, Operation)> {
                 TextSelectedEvent::FontSizeChanged(FontSize::parse("48").unwrap()),
             );
         }),
+        ("font family", |model| {
+            to_text(
+                model,
+                TextSelectedEvent::FontFamilyChanged(Some("Sample Serif".to_owned())),
+            );
+        }),
         ("type", |model| {
             to_text(model, TextSelectedEvent::CharactersTyped("a".to_owned()));
         }),
@@ -506,7 +513,7 @@ pub(super) fn operations_of_the_artist() -> Vec<(&'static str, Operation)> {
     ]
 }
 
-// 保存の失敗は、描き手の次の操作で消える。操作とは、「開く」を押す、「保存」を押す、「書き出す」を押す、テキストを追加する、画像のファイルを1つドロップして画像が追加される、パネルで別のオブジェクトをクリックする、重ね順を変える、オブジェクトをドラッグで動かす、テキストオブジェクトをハンドルでリサイズする、フォントサイズを変える、文字を打つ、文字のあるテキストでBackspaceを押す、Enterを押す、変換中の文字が変わる、である。
+// 保存の失敗は、描き手の次の操作で消える。操作とは、「開く」を押す、「保存」を押す、「書き出す」を押す、テキストを追加する、画像のファイルを1つドロップして画像が追加される、パネルで別のオブジェクトをクリックする、重ね順を変える、オブジェクトをドラッグで動かす、テキストオブジェクトをハンドルでリサイズする、フォントサイズを変える、フォントを変える、文字を打つ、文字のあるテキストでBackspaceを押す、Enterを押す、変換中の文字が変わる、である。
 #[test]
 fn failed_save_is_forgotten_at_the_next_operation_of_the_artist() {
     for (name, operate) in operations_of_the_artist() {

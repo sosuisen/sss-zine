@@ -99,6 +99,7 @@ UIが、OSのダイアログを出し、選ばれた場所をイベントにし�
 | 保存のファイル | 描き手がOSのダイアログで選んだ場所 | 拡張子は`.zine`。形式は、[保存の形式](zine-format.md)にある。開くときに読むのは、512MBまでである。 |
 | 書き出したPNGのファイル | 描き手がOSのダイアログで選んだ場所 | PNG。大きさは、台紙のピクセル数と同じである。 |
 | アプリのアイコン | `images/icon.ico` | ビルドのときに、exeファイルに埋め込む。 |
+| OSのフォント | Freyaが使うSkiaのフォントの仕組み（`FontMgr`） | フォントのファミリーの名前の一覧。起動のときに、エントリーポイントが1回だけ読む。 |
 
 ## Freyaの性質
 
@@ -125,6 +126,7 @@ UIを直すときに、知っておく。
 | イベントごとの動き | `crates/sss-zine-core/tests/it/`のテスト |
 | 画面の組み立て | `crates/sss-zine-ui/src/lib.rs`の`root` |
 | OSのダイアログ | `crates/sss-zine-ui/src/os_dialog.rs`。本物のダイアログを出すのは、ここだけである。テストは、`FileDialogs`を差し替える。 |
+| OSのフォントの一覧 | `crates/sss-zine/src/main.rs`。本物の一覧を読むのは、ここだけである。テストは、決まった名前の`FontFamilies`を渡す。 |
 | テストの方法と、道具 | [検証の方法](verification.md) |
 | ビルド、テスト、カバレッジの回し方 | [BUILD.md](../BUILD.md) |
 

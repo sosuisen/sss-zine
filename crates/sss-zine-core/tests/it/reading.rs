@@ -543,3 +543,45 @@ fn file_that_unpacks_to_more_than_its_zip_header_declares_is_refused() {
         ReadZineError::Invalid
     );
 }
+
+fn with_font_family(value: Value) -> Value {
+    let mut manifest = manifest();
+    manifest["objects"][1]["font_family"] = value;
+    manifest
+}
+
+fn font_family_read_from(manifest: &Value) -> Option<String> {
+    let sheet = read_zine(&file_of(manifest), MAX_SAVE_FILE_SIZE).unwrap();
+    sheet.objects()[1]
+        .as_text()
+        .unwrap()
+        .font_family()
+        .map(str::to_owned)
+}
+
+// テキストオブジェクトのフォントは、なくてもよい。ないときと、nullのときは、既定のフォントとして読む。名前があれば、その名前を読む。
+#[test]
+fn font_family_is_read_as_the_default_font_when_it_is_missing_or_null() {
+    assert_eq!(font_family_read_from(&manifest()), None);
+    assert_eq!(font_family_read_from(&with_font_family(Value::Null)), None);
+    assert_eq!(
+        font_family_read_from(&with_font_family(json!("Sample Serif"))),
+        Some("Sample Serif".to_owned())
+    );
+}
+
+// テキストオブジェクトのフォントが、文字列でもnullでもないファイルは、読み解けない。
+#[test]
+fn file_with_a_font_family_that_is_not_a_string_is_refused() {
+    for value in [json!(5), json!(true), json!(["Sample Serif"]), json!({})] {
+        let manifest = with_font_family(value);
+
+        assert_invalid(&file_of(&manifest), &manifest.to_string());
+    }
+}
+
+// テキストオブジェクトのフォントが空の文字列のファイルは、読み解けない。アプリは、空の名前を作らない。
+#[test]
+fn file_with_an_empty_font_family_is_refused() {
+    assert_invalid(&file_of(&with_font_family(json!(""))), "empty font family");
+}

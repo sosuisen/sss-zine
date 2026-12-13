@@ -7,13 +7,14 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_infra::Infra;
-use sss_zine_ui::FileDialogs;
+use sss_zine_ui::{FileDialogs, FontFamilies};
 use tempfile::TempDir;
 
 const CREATE: &str = "作成";
 pub(super) const NEW_SHEET: &str = "新規作成";
 const SHEET: &str = "台紙";
 const IMAGE: &str = "画像";
+pub(super) const FONT_FAMILIES: [&str; 3] = ["Sample Serif", "another Sans", "Mono Sample"];
 
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Area {
@@ -61,11 +62,29 @@ pub(super) fn start_with_dialogs(
     display_scale: f64,
     dialogs: FileDialogs,
 ) -> TestingRunner {
+    let families = FontFamilies::new(FONT_FAMILIES.map(str::to_owned));
+    start_with_fonts(settings_dir, window, display_scale, dialogs, families)
+}
+
+fn start_with_fonts(
+    settings_dir: &Path,
+    window: (f32, f32),
+    display_scale: f64,
+    dialogs: FileDialogs,
+    families: FontFamilies,
+) -> TestingRunner {
     let infra = Infra::new(settings_dir);
     let store = Store::new(&infra);
     let dispatcher = Dispatcher::new(infra);
     let (runner, _) = TestingRunner::new(
-        move || sss_zine_ui::root(store.clone(), dispatcher.clone(), dialogs.clone()),
+        move || {
+            sss_zine_ui::root(
+                store.clone(),
+                dispatcher.clone(),
+                dialogs.clone(),
+                families.clone(),
+            )
+        },
         window.into(),
         |_| (),
         display_scale,
@@ -103,6 +122,28 @@ pub(super) fn show_sheet_with_dialogs(
     display_scale: f64,
     dialogs: FileDialogs,
 ) -> TestingRunner {
+    write_settings(settings_dir, sheet);
+    let mut runner = start_new_sheet(settings_dir, window, display_scale, dialogs);
+    press_label(&mut runner, CREATE);
+    runner
+}
+
+pub(super) fn show_sheet_with_fonts(settings_dir: &Path, families: FontFamilies) -> TestingRunner {
+    write_settings(settings_dir, (600, 400));
+    let mut runner = start_with_fonts(
+        settings_dir,
+        (1024., 768.),
+        1.,
+        cancelled_dialogs(),
+        families,
+    );
+    runner.sync_and_update();
+    press_label(&mut runner, NEW_SHEET);
+    press_label(&mut runner, CREATE);
+    runner
+}
+
+fn write_settings(settings_dir: &Path, sheet: (u32, u32)) {
     fs::write(
         settings_dir.join("settings.json"),
         format!(
@@ -111,9 +152,6 @@ pub(super) fn show_sheet_with_dialogs(
         ),
     )
     .unwrap();
-    let mut runner = start_new_sheet(settings_dir, window, display_scale, dialogs);
-    press_label(&mut runner, CREATE);
-    runner
 }
 
 pub(super) fn start_new_sheet(

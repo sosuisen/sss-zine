@@ -1,0 +1,435 @@
+use std::{
+    fs,
+    io::{Cursor, Write},
+    path::{Path, PathBuf},
+    time::Duration,
+};
+
+use freya::prelude::*;
+use freya_testing::prelude::*;
+use sss_zine_core::{MAX_SAVE_FILE_SIZE, read_zine};
+use sss_zine_ui::FontFamilies;
+use tempfile::TempDir;
+use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
+
+use super::saving::{FakeDialog, press_save, says_that_the_save_failed, show};
+use super::selection::{click_item, frame_areas};
+use super::sheet_view::{
+    Area, area_of, drop_files, label_area, plain_png, sheet_area, show_sheet, show_sheet_with_fonts,
+};
+use super::text::{add_sample_text, click, items};
+use super::typing::{compose, type_characters};
+
+const DEFAULT_FONT: &str = "既定のフォント";
+const TEXT_OBJECT: &str = "テキストのオブジェクト";
+const OPEN: &str = "開く";
+const MISSING_FONT: &str = "No Such Font Sample";
+const RED: [u8; 3] = [255, 0, 0];
+
+struct Menu {
+    shown: String,
+    area: Area,
+}
+
+fn menus(runner: &TestingRunner) -> Vec<Menu> {
+    runner.find_many(|node, element| {
+        let accessibility = element.accessibility();
+        (accessibility.builder.role() == AccessibilityRole::ComboBox).then(|| Menu {
+            shown: accessibility.builder.label().unwrap_or_default().to_owned(),
+            area: area_of(&node),
+        })
+    })
+}
+
+fn menu(runner: &TestingRunner) -> Menu {
+    let mut menus = menus(runner).into_iter();
+    let menu = menus.next().expect("missing the font menu");
+    assert!(menus.next().is_none(), "more than one font menu");
+    menu
+}
+
+struct Row {
+    name: String,
+    font_families: Vec<String>,
+    area: Area,
+}
+
+fn rows(runner: &TestingRunner) -> Vec<Row> {
+    runner.find_many(|node, element| {
+        if element.accessibility().builder.role() != AccessibilityRole::ListBoxOption {
+            return None;
+        }
+        let label = Label::try_downcast(element)?;
+        Some(Row {
+            name: label.text.to_string(),
+            font_families: label
+                .text_style_data
+                .font_families
+                .iter()
+                .map(ToString::to_string)
+                .collect(),
+            area: area_of(&node),
+        })
+    })
+}
+
+fn open_menu(runner: &mut TestingRunner) {
+    let center = menu(runner).area.center();
+    click(runner, center);
+    runner.sync_and_update();
+}
+
+pub(super) fn choose(runner: &mut TestingRunner, name: &str) {
+    open_menu(runner);
+    let row = rows(runner)
+        .into_iter()
+        .find(|row| row.name == name)
+        .unwrap_or_else(|| panic!("missing the row: {name}"));
+    click(runner, row.area.center());
+    runner.sync_and_update();
+}
+
+fn shown_font_families(runner: &TestingRunner) -> Vec<Vec<String>> {
+    runner.find_many(|_, element| {
+        if element.accessibility().builder.label() != Some(TEXT_OBJECT) {
+            return None;
+        }
+        let paragraph = Paragraph::try_downcast(element)?;
+        Some(
+            paragraph
+                .text_style_data
+                .font_families
+                .iter()
+                .map(ToString::to_string)
+                .collect(),
+        )
+    })
+}
+
+type Close = fn(&mut TestingRunner);
+
+// フォントのメニューは、テキストオブジェクトを選択している間だけ、ツールバーのフォントサイズの入力欄の右に出る。新しいテキストオブジェクトでは、「既定のフォント」と出る。
+#[test]
+fn font_menu_shows_the_font_of_the_selected_text_object_only() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    assert!(menus(&runner).is_empty());
+
+    add_sample_text(&mut runner);
+    let menu = menu(&runner);
+    assert_eq!(menu.shown, DEFAULT_FONT);
+    let unit = label_area(&runner, |text| text == "px").expect("missing the font size field");
+    assert!(unit.right() <= menu.area.left, "{unit:?} {:?}", menu.area);
+
+    drop_files(
+        &mut runner,
+        &[plain_png(dir.path(), "sample.png", 20, RED)],
+        (100., 100.),
+    );
+    assert!(menus(&runner).is_empty());
+}
+
+// メニューを押すと、一覧が開く。先頭は「既定のフォント」の行で、その下に、フォントが名前の順に並ぶ。大文字と小文字は区別しない。各行は、そのフォントで名前を描く。「既定のフォント」の行は、フォントを指定しない。
+#[test]
+fn opened_menu_lists_the_default_font_and_the_families_by_name() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    assert!(rows(&runner).is_empty());
+
+    open_menu(&mut runner);
+
+    let rows = rows(&runner);
+    let names: Vec<&str> = rows.iter().map(|row| row.name.as_str()).collect();
+    assert_eq!(
+        names,
+        [DEFAULT_FONT, "another Sans", "Mono Sample", "Sample Serif"]
+    );
+    let families: Vec<Vec<String>> = rows.iter().map(|row| row.font_families.clone()).collect();
+    assert_eq!(
+        families,
+        [
+            vec![],
+            vec!["another Sans".to_owned()],
+            vec!["Mono Sample".to_owned()],
+            vec!["Sample Serif".to_owned()]
+        ]
+    );
+    assert!(
+        rows.windows(2)
+            .all(|pair| pair[0].area.top < pair[1].area.top)
+    );
+}
+
+// 一覧の行を押すと、選択されているテキストオブジェクトの文字が、そのフォントで描かれる。メニューには、そのフォントの名前が出る。一覧は閉じる。
+#[test]
+fn chosen_row_changes_the_font_of_the_selected_text_object() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    assert_eq!(shown_font_families(&runner), [Vec::<String>::new()]);
+
+    choose(&mut runner, "Mono Sample");
+
+    assert_eq!(shown_font_families(&runner), [["Mono Sample"]]);
+    assert_eq!(menu(&runner).shown, "Mono Sample");
+    assert!(rows(&runner).is_empty());
+}
+
+// 「既定のフォント」の行を押すと、テキストオブジェクトのフォントの指定がなくなる。メニューには「既定のフォント」と出る。
+#[test]
+fn default_font_row_removes_the_font_of_the_selected_text_object() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    choose(&mut runner, "Sample Serif");
+
+    choose(&mut runner, DEFAULT_FONT);
+
+    assert_eq!(shown_font_families(&runner), [Vec::<String>::new()]);
+    assert_eq!(menu(&runner).shown, DEFAULT_FONT);
+}
+
+fn shown_spans(runner: &TestingRunner) -> Vec<Vec<String>> {
+    runner.find_many(|_, element| {
+        if element.accessibility().builder.label() != Some(TEXT_OBJECT) {
+            return None;
+        }
+        let paragraph = Paragraph::try_downcast(element)?;
+        Some(
+            paragraph
+                .spans
+                .iter()
+                .map(|span| span.text.to_string())
+                .collect(),
+        )
+    })
+}
+
+// 一覧を開いても、テキストオブジェクトの選択は外れない。開いている間に打った文字と、日本語入力の変換中の文字は、テキストオブジェクトに出ない。変換中の文字は、下線の付いた2つ目の部分に出るので、その部分が空のままであることを確かめる。
+#[test]
+fn open_menu_keeps_the_text_object_selected_and_keeps_keys_out_of_it() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+
+    open_menu(&mut runner);
+    type_characters(&mut runner, "a");
+    compose(&mut runner, "あ");
+
+    assert_eq!(shown_spans(&runner), [["テキスト", ""]]);
+    assert!(items(&runner)[0].is_selected);
+    assert_eq!(frame_areas(&runner).len(), 1);
+    assert_eq!(items(&runner)[0].name, "テキスト");
+    assert_eq!(rows(&runner).len(), 4);
+}
+
+// 行を選ぶか、Escを押すか、一覧の外の台紙をクリックすると、一覧は閉じ、フォーカスは、選択されているテキストオブジェクトに戻る。その後に打った文字は、テキストオブジェクトの文字に足される。
+#[test]
+fn focus_returns_to_the_text_object_when_the_menu_is_closed() {
+    let close: [(&str, Close); 3] = [
+        ("choose", |runner| {
+            let row = rows(runner).remove(1);
+            click(runner, row.area.center());
+        }),
+        ("escape", |runner| {
+            runner.press_key(Key::Named(NamedKey::Escape));
+            runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+        }),
+        ("click", |runner| {
+            let sheet = sheet_area(runner);
+            click(runner, (sheet.right() - 5., sheet.bottom() - 5.));
+        }),
+    ];
+    for (name, close) in close {
+        let dir = TempDir::new().unwrap();
+        let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+        add_sample_text(&mut runner);
+        open_menu(&mut runner);
+
+        close(&mut runner);
+        type_characters(&mut runner, "a");
+
+        assert!(rows(&runner).is_empty(), "{name}");
+        assert_eq!(items(&runner)[0].name, "テキストa", "{name}");
+        assert!(items(&runner)[0].is_selected, "{name}");
+    }
+}
+
+// 今のフォントの行を選んでも、何も変わらないので、「保存できませんでした」の表示は消えない。別のフォントを選ぶと消える。
+#[test]
+fn choosing_the_current_font_keeps_the_save_failure_message() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::answering(dir.path().join("missing").join("sample.zine"));
+    let mut runner = show(&dir, &dialog);
+    add_sample_text(&mut runner);
+    press_save(&mut runner);
+    assert!(says_that_the_save_failed(&runner));
+
+    choose(&mut runner, DEFAULT_FONT);
+    assert!(says_that_the_save_failed(&runner));
+
+    choose(&mut runner, "Sample Serif");
+    assert!(!says_that_the_save_failed(&runner));
+}
+
+// パネルで別のテキストオブジェクトを選択すると、メニューは、そのテキストオブジェクトのフォントになる。上の項目が、後から足したテキストオブジェクトである。
+#[test]
+fn font_menu_follows_the_text_object_selected_in_the_panel() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    add_sample_text(&mut runner);
+    choose(&mut runner, "Mono Sample");
+
+    click_item(&mut runner, 1);
+    assert_eq!(menu(&runner).shown, DEFAULT_FONT);
+
+    click_item(&mut runner, 0);
+    assert_eq!(menu(&runner).shown, "Mono Sample");
+    assert_eq!(
+        shown_font_families(&runner),
+        [vec![], vec!["Mono Sample".to_owned()]]
+    );
+}
+
+// 一覧が開いている間にメニューをもう一度押すと、一覧は閉じる。
+#[test]
+fn pressing_the_open_menu_closes_the_list() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    open_menu(&mut runner);
+    assert_eq!(rows(&runner).len(), 4);
+
+    open_menu(&mut runner);
+
+    assert!(rows(&runner).is_empty());
+}
+
+fn file_with_a_font(dir: &Path, family: &str) -> PathBuf {
+    let manifest = format!(
+        r#"{{"version": 1, "sheet": {{"width": 600, "height": 400}}, "objects": [{{"type": "text", "x": 0, "y": 0, "width": 400, "height": 100, "font_size": 32, "font_family": "{family}", "text": "文字"}}]}}"#
+    );
+    let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+    zip.start_file("manifest.json", options).unwrap();
+    zip.write_all(manifest.as_bytes()).unwrap();
+    let path = dir.join("font.zine");
+    fs::write(&path, zip.finish().unwrap().into_inner()).unwrap();
+    path
+}
+
+// この機械にないフォントのテキストオブジェクトを開くと、メニューには、そのフォントの名前が出る。文字は、その名前のフォントを指定して描く。フォントがないので、Freyaは既定のフォントで描く。保存し直しても、名前は残る。
+#[test]
+fn font_missing_from_the_computer_keeps_its_name() {
+    let dir = TempDir::new().unwrap();
+    let saved = dir.path().join("again.zine");
+    let dialog = FakeDialog::answering(saved.clone());
+    dialog.open(Some(file_with_a_font(dir.path(), MISSING_FONT)));
+    let mut runner = show(&dir, &dialog);
+
+    let open = label_area(&runner, |text| text == OPEN).expect("missing the open button");
+    click(&mut runner, open.center());
+    runner.sync_and_update();
+    click_item(&mut runner, 0);
+
+    assert_eq!(menu(&runner).shown, MISSING_FONT);
+    assert_eq!(shown_font_families(&runner), [[MISSING_FONT]]);
+    press_save(&mut runner);
+    let read = read_zine(&fs::read(saved).unwrap(), MAX_SAVE_FILE_SIZE).unwrap();
+    assert_eq!(
+        read.objects()[0].as_text().unwrap().font_family(),
+        Some(MISSING_FONT)
+    );
+}
+
+fn many_fonts(dir: &Path) -> TestingRunner {
+    let families = FontFamilies::new((1..=30).map(|number| format!("Sample {number:02}")));
+    let mut runner = show_sheet_with_fonts(dir, families);
+    add_sample_text(&mut runner);
+    open_menu(&mut runner);
+    runner
+}
+
+// 一覧の中でボタンを押し、一覧の中で離しても、一覧は閉じない。一覧の右の端のスクロールバーをドラッグして確かめる。
+#[test]
+fn dragging_inside_the_list_keeps_it_open() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = many_fonts(dir.path());
+    let first = rows(&runner)[0].area;
+    let from = (f64::from(first.left + 265.), f64::from(first.top + 5.));
+
+    runner.move_cursor(from);
+    runner.press_cursor(from);
+    runner.move_cursor((from.0, from.1 + 150.));
+    runner.release_cursor((from.0, from.1 + 150.));
+    runner.sync_and_update();
+
+    assert!(!rows(&runner).is_empty());
+}
+
+// 一覧の右の端のスクロールバーの溝をクリックしても、一覧は閉じない。
+#[test]
+fn clicking_the_scrollbar_track_keeps_the_list_open() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = many_fonts(dir.path());
+    let first = rows(&runner)[0].area;
+    let at = (f64::from(first.left + 266.), f64::from(first.top + 300.));
+
+    runner.move_cursor(at);
+    runner.click_cursor(at);
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+
+    assert!(!rows(&runner).is_empty());
+}
+
+// 一覧の外でボタンを押すと、離す前に、一覧は閉じる。
+#[test]
+fn press_outside_the_list_closes_it() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = many_fonts(dir.path());
+    let sheet = sheet_area(&runner);
+
+    runner.press_cursor((
+        f64::from(sheet.right() - 5.),
+        f64::from(sheet.bottom() - 5.),
+    ));
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+
+    assert!(rows(&runner).is_empty());
+}
+
+// 一覧が開いている間に、EnterかSpaceを押すと、一覧は閉じる。フォーカスは、テキストオブジェクトに戻る。
+#[test]
+fn enter_or_space_closes_the_open_list() {
+    for key in [Key::Named(NamedKey::Enter), Key::Character(" ".to_owned())] {
+        let dir = TempDir::new().unwrap();
+        let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+        add_sample_text(&mut runner);
+        open_menu(&mut runner);
+
+        runner.press_key(key.clone());
+        runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+        type_characters(&mut runner, "a");
+
+        assert!(rows(&runner).is_empty(), "{key:?}");
+        assert_eq!(items(&runner)[0].name, "テキストa", "{key:?}");
+    }
+}
+
+// 一覧が開いている間に、↑か↓を押しても、一覧は閉じない。
+#[test]
+fn arrow_keys_keep_the_list_open() {
+    for key in [NamedKey::ArrowDown, NamedKey::ArrowUp] {
+        let dir = TempDir::new().unwrap();
+        let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+        add_sample_text(&mut runner);
+        open_menu(&mut runner);
+
+        runner.press_key(Key::Named(key));
+        runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+
+        assert_eq!(rows(&runner).len(), 4, "{key:?}");
+    }
+}
