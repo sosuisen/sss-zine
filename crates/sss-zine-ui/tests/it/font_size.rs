@@ -78,8 +78,12 @@ fn leave_field_by(runner: &mut TestingRunner, key: NamedKey) {
 }
 
 fn focus_field(runner: &mut TestingRunner) {
-    let center = font_size_fields(runner)[0].area.center();
-    click(runner, center);
+    let (x, y) = font_size_fields(runner)[0].area.center();
+    let center = (f64::from(x), f64::from(y));
+    runner.press_cursor(center);
+    runner.sync_and_update();
+    runner.release_cursor(center);
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
 }
 
 fn replace_field_text(runner: &mut TestingRunner, text: &str) {
