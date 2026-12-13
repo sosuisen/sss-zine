@@ -204,3 +204,34 @@ fn other_letters_typed_with_the_control_key_are_not_added() {
     assert_eq!(shown_texts(&runner)[0].characters, "テキスト");
     assert_eq!(items(&runner)[0].name, "テキスト");
 }
+
+// パネルで別のテキストを選ぶクリックと、文字のキーが、描き直す前にまとめて届いても、前のテキストの文字は、新しく選んだテキストに入らない。キーは捨てられる。
+#[test]
+fn key_in_the_same_batch_as_selecting_another_text_is_dropped() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = sheet_with_sample_text(&dir);
+    add_sample_text(&mut runner);
+    type_characters(&mut runner, "上");
+    let lower = items(&runner)[1].area.center();
+    let mouse = |name| PlatformEvent::Mouse {
+        name,
+        cursor: (f64::from(lower.0), f64::from(lower.1)).into(),
+        button: Some(MouseButton::Left),
+    };
+    runner.send_event(mouse(MouseEventName::MouseDown));
+    runner.sync_and_update();
+
+    runner.send_event(mouse(MouseEventName::MouseUp));
+    runner.send_event(PlatformEvent::Keyboard {
+        name: KeyboardEventName::KeyDown,
+        key: Key::Character("x".to_owned()),
+        code: Code::KeyX,
+        modifiers: Modifiers::default(),
+    });
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+
+    let texts = shown_texts(&runner);
+    assert_eq!(texts[0].characters, "テキスト");
+    assert_eq!(texts[0].cursor, Some(4));
+    assert_eq!(texts[1].characters, "テキスト上");
+}
