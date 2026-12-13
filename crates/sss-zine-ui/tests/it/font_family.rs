@@ -6,6 +6,7 @@ use super::sheet_view::{Area, area_of, drop_files, label_area, plain_png, show_s
 use super::text::{add_sample_text, click};
 
 const DEFAULT_FONT: &str = "既定のフォント";
+const TEXT_OBJECT: &str = "テキストのオブジェクト";
 const RED: [u8; 3] = [255, 0, 0];
 
 struct Menu {
@@ -61,6 +62,33 @@ fn open_menu(runner: &mut TestingRunner) {
     runner.sync_and_update();
 }
 
+fn choose(runner: &mut TestingRunner, name: &str) {
+    open_menu(runner);
+    let row = rows(runner)
+        .into_iter()
+        .find(|row| row.name == name)
+        .unwrap_or_else(|| panic!("missing the row: {name}"));
+    click(runner, row.area.center());
+    runner.sync_and_update();
+}
+
+fn shown_font_families(runner: &TestingRunner) -> Vec<Vec<String>> {
+    runner.find_many(|_, element| {
+        if element.accessibility().builder.label() != Some(TEXT_OBJECT) {
+            return None;
+        }
+        let paragraph = Paragraph::try_downcast(element)?;
+        Some(
+            paragraph
+                .text_style_data
+                .font_families
+                .iter()
+                .map(ToString::to_string)
+                .collect(),
+        )
+    })
+}
+
 // フォントのメニューは、テキストオブジェクトを選択している間だけ、ツールバーのフォントサイズの入力欄の右に出る。新しいテキストオブジェクトでは、「既定のフォント」と出る。
 #[test]
 fn font_menu_shows_the_font_of_the_selected_text_object_only() {
@@ -112,4 +140,19 @@ fn opened_menu_lists_the_default_font_and_the_families_by_name() {
         rows.windows(2)
             .all(|pair| pair[0].area.top < pair[1].area.top)
     );
+}
+
+// 一覧の行を押すと、選択されているテキストオブジェクトの文字が、そのフォントで描かれる。メニューには、そのフォントの名前が出る。一覧は閉じる。
+#[test]
+fn chosen_row_changes_the_font_of_the_selected_text_object() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    assert_eq!(shown_font_families(&runner), [Vec::<String>::new()]);
+
+    choose(&mut runner, "Mono Sample");
+
+    assert_eq!(shown_font_families(&runner), [["Mono Sample"]]);
+    assert_eq!(menu(&runner).shown, "Mono Sample");
+    assert!(rows(&runner).is_empty());
 }
