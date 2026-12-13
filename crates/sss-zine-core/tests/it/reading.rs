@@ -176,6 +176,8 @@ fn file_with_a_number_out_of_its_range_is_refused() {
         ("/sheet/width", json!("1200")),
         ("/objects/0/x", json!(1.5)),
         ("/objects/0/y", json!(2147483648_i64)),
+        ("/objects/0/width", json!(0)),
+        ("/objects/0/height", json!(0)),
         ("/objects/1/x", json!("0")),
         ("/objects/1/y", json!(-2147483649_i64)),
         ("/objects/1/width", json!(0)),
@@ -212,15 +214,24 @@ fn file_with_an_image_that_is_not_an_rgba_png_is_refused() {
     }
 }
 
-// PNGの画素の数が、manifest.jsonの画像の幅と高さと違うファイルは、読み解けない。
+// PNGの画素の数が、manifest.jsonの画像の幅と高さと違うファイルも、読み解ける。画像は、manifest.jsonの幅と高さを持ち、画素はPNGのままである。
 #[test]
-fn file_with_an_image_of_another_size_is_refused() {
-    for (case, image) in [
-        ("wider", rgba_png(5, 3)),
-        ("taller", rgba_png(4, 4)),
-        ("swapped", rgba_png(3, 4)),
-    ] {
-        assert_invalid(&file_with_image(image), case);
+fn file_with_an_image_of_another_size_is_read() {
+    for (case, size) in [("wider", (5, 3)), ("taller", (4, 4)), ("swapped", (3, 4))] {
+        let sheet = read_zine(
+            &file_with_image(rgba_png(size.0, size.1)),
+            MAX_SAVE_FILE_SIZE,
+        )
+        .unwrap();
+
+        let image = sheet.objects()[0].as_image().unwrap();
+        assert_eq!((image.width(), image.height()), (4, 3), "{case}");
+        assert_eq!((image.pixel_width(), image.pixel_height()), size, "{case}");
+        assert_eq!(
+            image.pixels().len(),
+            (size.0 * size.1 * 4) as usize,
+            "{case}"
+        );
     }
 }
 
@@ -453,7 +464,7 @@ fn pixels_of_an_image_that_packs_well_count_against_the_limit() {
     assert!(read_zine(&file, total).is_ok());
 }
 
-// 画素の大きさは、manifest.jsonの幅と高さではなく、PNGの見出しの幅と高さで数える。manifest.jsonが4px×3pxと書いていても、PNGが200px×200pxなら、その画素で上限を超える。上限が足りるときは、大きさが合わないので、読み解けないという誤りになる。
+// 画素の大きさは、manifest.jsonの幅と高さではなく、PNGの見出しの幅と高さで数える。manifest.jsonが4px×3pxと書いていても、PNGが200px×200pxなら、その画素で上限を超える。上限が足りるときは、読み解ける。
 #[test]
 fn pixels_are_counted_from_the_png_and_not_from_the_manifest() {
     let manifest = images_manifest(4, 3, 1).to_string().into_bytes();
@@ -465,10 +476,7 @@ fn pixels_are_counted_from_the_png_and_not_from_the_manifest() {
         read_zine(&file, packed + 4 * 3 * 4).unwrap_err(),
         ReadZineError::TooLarge
     );
-    assert_eq!(
-        read_zine(&file, packed + 200 * 200 * 4).unwrap_err(),
-        ReadZineError::Invalid
-    );
+    assert!(read_zine(&file, packed + 200 * 200 * 4).is_ok());
 }
 
 fn crc32(bytes: &[u8]) -> u32 {

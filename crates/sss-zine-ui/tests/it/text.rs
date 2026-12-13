@@ -187,7 +187,26 @@ fn clicking_the_text_item_selects_the_text() {
     assert_near(frame_areas(&runner)[0].width, text.width);
 }
 
-// テキストの上にドロップした画像は、テキストの文字を隠す。文字のあった所は、すべて画像の色になる。
+fn handle_areas(runner: &TestingRunner) -> Vec<Area> {
+    [
+        "上のハンドル",
+        "左上のハンドル",
+        "右上のハンドル",
+        "左のハンドル",
+    ]
+    .into_iter()
+    .flat_map(|name| labelled_areas(runner, name))
+    .collect()
+}
+
+fn is_on(areas: &[Area], at: (f32, f32)) -> bool {
+    areas.iter().any(|area| {
+        (area.left - 1. ..=area.right() + 1.).contains(&at.0)
+            && (area.top - 1. ..=area.bottom() + 1.).contains(&at.1)
+    })
+}
+
+// テキストの上にドロップした画像は、テキストの文字を隠す。文字のあった所は、選択された画像のハンドルの下のほかは、すべて画像の色になる。
 #[test]
 fn image_dropped_over_a_text_hides_the_characters() {
     let dir = TempDir::new().unwrap();
@@ -202,10 +221,14 @@ fn image_dropped_over_a_text_hides_the_characters() {
     let picture = image::load_from_memory(runner.render().as_bytes())
         .unwrap()
         .to_rgb8();
+    let handles = handle_areas(&runner);
     let right = (text.left + 198.) as u32;
     let bottom = text.bottom() as u32;
     for y in (text.top as u32 + 1)..bottom {
         for x in (text.left as u32 + 1)..right {
+            if is_on(&handles, (x as f32, y as f32)) {
+                continue;
+            }
             assert_eq!(picture.get_pixel(x, y).0, RED, "at ({x}, {y})");
         }
     }

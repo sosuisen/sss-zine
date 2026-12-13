@@ -3,6 +3,7 @@
 mod exporting;
 mod font_family;
 mod font_size;
+mod image_resizing;
 mod images;
 mod model;
 mod moving;

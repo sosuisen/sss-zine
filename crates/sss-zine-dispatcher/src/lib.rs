@@ -10,8 +10,8 @@
 use std::collections::VecDeque;
 
 use sss_zine_core::{
-    Effect, Event, Model, ScreenEffect, SelectedEvent, SelectedObject, SelectedText,
-    TextSelectedEvent,
+    Effect, Event, ImageSelectedEvent, Model, ScreenEffect, SelectedEvent, SelectedImage,
+    SelectedObject, SelectedText, TextSelectedEvent,
 };
 use sss_zine_infra::Infra;
 
@@ -84,6 +84,16 @@ impl Dispatcher {
         store.model.selected_mut().map(SelectedDispatcher)
     }
 
+    /// Returns the way to the selected image, or [`None`] when no image is selected.
+    ///
+    /// The events that need a selected image go through the returned value.
+    pub fn selected_image<'a>(&self, store: &'a mut Store) -> Option<SelectedImageDispatcher<'a>> {
+        store
+            .model
+            .selected_image_mut()
+            .map(SelectedImageDispatcher)
+    }
+
     /// Returns the way to the selected text, or [`None`] when no text is selected.
     ///
     /// The events that need a selected text go through the returned value.
@@ -112,6 +122,23 @@ impl SelectedDispatcher<'_> {
     /// Panics when the selected object is not on the sheet.
     /// The model does not let this happen.
     pub fn dispatch(&mut self, event: SelectedEvent) {
+        self.0.handle(event);
+    }
+}
+
+/// The way of the events to the selected image.
+///
+/// [`Dispatcher::selected_image`] hands it out.
+#[derive(Debug)]
+pub struct SelectedImageDispatcher<'a>(SelectedImage<'a>);
+
+impl SelectedImageDispatcher<'_> {
+    /// Hands an event to the selected image.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the event breaks its contract.
+    pub fn dispatch(&mut self, event: ImageSelectedEvent) {
         self.0.handle(event);
     }
 }

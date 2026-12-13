@@ -1,0 +1,250 @@
+use std::path::PathBuf;
+
+use sss_zine_core::{
+    Event, ImageSelectedEvent, MAX_SAVE_FILE_SIZE, Model, ResizeHandle, read_zine,
+};
+
+use super::images::{drop_at, images_of, model_with_sheet, png};
+use super::saving::{entry, saved};
+
+fn model_with_image() -> Model {
+    let mut model = model_with_sheet();
+    drop_at(&mut model, &png("sample.png", 200, 100), 500., 400.);
+    model
+}
+
+fn resize(model: &mut Model, handle: ResizeHandle, to: (f32, f32), ratio: (u32, u32)) {
+    model
+        .selected_image_mut()
+        .expect("an image is selected")
+        .handle(ImageSelectedEvent::Resized {
+            handle,
+            x: to.0,
+            y: to.1,
+            ratio,
+        });
+}
+
+fn frames(model: &Model) -> Vec<(i32, i32, u32, u32)> {
+    images_of(model)
+        .iter()
+        .map(|image| (image.x(), image.y(), image.width(), image.height()))
+        .collect()
+}
+
+// 画像の辺のハンドルは、その向きだけ伸び縮みする。縦横の比は保たない。反対側の辺は動かない。最初の画像は、左が400、上が350、右が600、下が450である。
+#[test]
+fn side_handle_of_an_image_stretches_only_its_own_direction() {
+    let cases = [
+        (ResizeHandle::Top, (999., 330.), (400, 330, 200, 120)),
+        (ResizeHandle::Right, (640., 999.), (400, 350, 240, 100)),
+        (ResizeHandle::Bottom, (999., 480.), (400, 350, 200, 130)),
+        (ResizeHandle::Left, (380., 999.), (380, 350, 220, 100)),
+    ];
+
+    for (handle, to, expected) in cases {
+        let mut model = model_with_image();
+        assert_eq!(frames(&model), [(400, 350, 200, 100)]);
+
+        resize(&mut model, handle, to, (200, 100));
+
+        assert_eq!(frames(&model), [expected], "{handle:?}");
+    }
+}
+
+// 画像の角のハンドルは、縦横の比を保つ。幅と高さのうち、元の大きさからの伸びの割合が大きいほうに合わせる。つかんだ角の反対の角は動かない。最初の画像は、左が400、上が350、右が600、下が450で、比は2対1である。
+#[test]
+fn corner_handle_of_an_image_keeps_the_ratio_and_follows_the_larger_change() {
+    let cases = [
+        (
+            ResizeHandle::BottomRight,
+            (700., 460.),
+            (400, 350, 300, 150),
+        ),
+        (
+            ResizeHandle::BottomRight,
+            (620., 600.),
+            (400, 350, 500, 250),
+        ),
+        (ResizeHandle::TopLeft, (300., 340.), (300, 300, 300, 150)),
+        (ResizeHandle::TopRight, (700., 340.), (400, 300, 300, 150)),
+        (ResizeHandle::BottomLeft, (380., 600.), (100, 350, 500, 250)),
+    ];
+
+    for (handle, to, expected) in cases {
+        let mut model = model_with_image();
+
+        resize(&mut model, handle, to, (200, 100));
+
+        assert_eq!(frames(&model), [expected], "{handle:?} to {to:?}");
+    }
+}
+
+// 角のハンドルで縮めるとき、縦横の比を保ったまま、短いほうの辺が10pxで止まる。つかんだ角の反対の角は動かない。比が2対1なら20px×10px、1対3なら10px×30pxで止まる。最初の画像は、左が400、上が350、右が600、下が450である。
+#[test]
+fn corner_handle_stops_when_the_shorter_side_reaches_10_pixels() {
+    let cases = [
+        (
+            ResizeHandle::BottomRight,
+            (0., 0.),
+            (200, 100),
+            (400, 350, 20, 10),
+        ),
+        (
+            ResizeHandle::TopLeft,
+            (900., 900.),
+            (200, 100),
+            (580, 440, 20, 10),
+        ),
+        (
+            ResizeHandle::BottomLeft,
+            (900., 0.),
+            (100, 300),
+            (590, 350, 10, 30),
+        ),
+        (
+            ResizeHandle::TopRight,
+            (0., 900.),
+            (100, 300),
+            (400, 420, 10, 30),
+        ),
+    ];
+
+    for (handle, to, ratio, expected) in cases {
+        let mut model = model_with_image();
+
+        resize(&mut model, handle, to, ratio);
+
+        assert_eq!(frames(&model), [expected], "{handle:?} {ratio:?}");
+    }
+}
+
+// 短いほうの辺が10pxより短い画像は、角のハンドルをつかんだまま動かさなければ、大きさが変わらない。縮める限りは、ドラッグを始めたときの大きさより大きくならない。100px×5pxの画像で確かめる。
+#[test]
+fn corner_handle_of_a_thin_image_does_not_jump_when_grabbed() {
+    let mut model = model_with_sheet();
+    drop_at(&mut model, &png("sample.png", 100, 5), 500., 400.);
+    let [(x, y, width, height)] = frames(&model)[..] else {
+        panic!("one image is on the sheet");
+    };
+    let corner = ((x + width as i32) as f32, (y + height as i32) as f32);
+
+    resize(&mut model, ResizeHandle::BottomRight, corner, (100, 5));
+    assert_eq!(frames(&model), [(x, y, 100, 5)]);
+
+    resize(&mut model, ResizeHandle::BottomRight, (0., 0.), (100, 5));
+    assert_eq!(frames(&model), [(x, y, 100, 5)]);
+}
+
+// リサイズした画像は、新しい位置と大きさで保存される。保存するPNGの画素は、元の200px×100pxのままである。読み解いた画像も、元の画素を持つ。
+#[test]
+fn resized_image_is_saved_at_its_new_size_with_the_original_pixels() {
+    let mut model = model_with_image();
+    let pixels = images_of(&model)[0].pixels().clone();
+    resize(&mut model, ResizeHandle::Right, (700., 0.), (200, 100));
+
+    let bytes = saved(&mut model);
+
+    let png = image::load_from_memory(&entry(&bytes, "images/1.png")).unwrap();
+    assert_eq!((png.width(), png.height()), (200, 100));
+    let read = read_zine(&bytes, MAX_SAVE_FILE_SIZE).unwrap();
+    let image = read.objects()[0].as_image().unwrap();
+    assert_eq!(
+        (image.x(), image.y(), image.width(), image.height()),
+        (400, 350, 300, 100)
+    );
+    assert_eq!(image.pixels(), &pixels);
+}
+
+// 角のハンドルが保つ比は、イベントが運ぶ比である。今の画像の幅と高さの比ではない。200px×100pxの画像を、1対1の比で広げる。
+#[test]
+fn corner_handle_keeps_the_ratio_that_the_event_carries() {
+    let mut model = model_with_image();
+
+    resize(
+        &mut model,
+        ResizeHandle::BottomRight,
+        (700., 460.),
+        (100, 100),
+    );
+
+    assert_eq!(frames(&model), [(400, 350, 300, 300)]);
+}
+
+// 角のハンドルでは、渡した点を整数に丸めてから、比を保った幅と高さを決め、それぞれを整数に丸める。比が3対2で、右の辺を700.6へ動かすと、幅は301px、高さは200.67pxを丸めた201pxになる。
+#[test]
+fn size_kept_in_ratio_is_rounded_to_whole_pixels() {
+    let mut model = model_with_image();
+
+    resize(&mut model, ResizeHandle::BottomRight, (700.6, 0.), (3, 2));
+
+    assert_eq!(frames(&model), [(400, 350, 301, 201)]);
+}
+
+// 整数で表せないほど遠い点へ角のハンドルを動かしても、値は一周せず、表せる端で止まる。
+#[test]
+fn far_point_of_a_corner_handle_stops_at_the_limit_of_the_integers() {
+    let mut model = model_with_image();
+
+    resize(
+        &mut model,
+        ResizeHandle::TopLeft,
+        (f32::MIN, f32::MIN),
+        (200, 100),
+    );
+
+    assert_eq!(
+        frames(&model),
+        [(i32::MIN, i32::MIN, u32::MAX, 2_147_484_098)]
+    );
+}
+
+// 大きさが変わるのは、選択されている画像だけである。ほかの画像とテキストオブジェクトは変わらない。選択も変わらない。
+#[test]
+fn only_the_selected_image_is_resized() {
+    let mut model = model_with_sheet();
+    model.handle(Event::AddTextPressed);
+    drop_at(&mut model, &png("first.png", 20, 10), 100., 100.);
+    drop_at(&mut model, &png("second.png", 200, 100), 500., 400.);
+    let before = model.sheet().unwrap().objects()[..2].to_vec();
+    let selection = model.selection();
+
+    resize(&mut model, ResizeHandle::Right, (700., 0.), (200, 100));
+
+    assert_eq!(model.sheet().unwrap().objects()[..2], before);
+    assert_eq!(frames(&model)[1], (400, 350, 300, 100));
+    assert_eq!(model.selection(), selection);
+}
+
+// 画像のリサイズは、描き手の操作である。保存の失敗の表示は消える。
+#[test]
+fn resizing_an_image_forgets_a_failed_save() {
+    let mut model = model_with_image();
+    model.handle(Event::SaveFileWritten {
+        path: PathBuf::from("sample.zine"),
+        succeeded: false,
+    });
+    assert!(model.has_save_failed());
+
+    resize(&mut model, ResizeHandle::Right, (700., 0.), (200, 100));
+
+    assert!(!model.has_save_failed());
+}
+
+// 比の幅が0のリサイズのイベントが届くと、panicする。画面は、ドラッグを始めたときの画像の大きさを送るので、0は送らない。
+#[test]
+#[should_panic]
+fn resize_with_a_ratio_of_zero_width_panics() {
+    let mut model = model_with_image();
+
+    resize(&mut model, ResizeHandle::Right, (700., 0.), (0, 100));
+}
+
+// 比の高さが0のリサイズのイベントが届くと、panicする。
+#[test]
+#[should_panic]
+fn resize_with_a_ratio_of_zero_height_panics() {
+    let mut model = model_with_image();
+
+    resize(&mut model, ResizeHandle::Right, (700., 0.), (200, 0));
+}
