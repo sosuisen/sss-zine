@@ -41,8 +41,11 @@ pub(crate) fn toolbar(
         .color((255, 255, 255))
         .child(
             Button::new()
+                .enabled(model.has_unsaved_changes())
                 .on_press(move |_| {
-                    send(store, dispatcher, dialogs, ModelEvent::SavePressed);
+                    if store.peek().model().has_unsaved_changes() {
+                        send(store, dispatcher, dialogs, ModelEvent::SavePressed);
+                    }
                 })
                 .child("保存"),
         )
