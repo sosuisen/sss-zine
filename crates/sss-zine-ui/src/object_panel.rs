@@ -104,11 +104,13 @@ pub(crate) fn object_panel(
                 .height(Size::fill())
                 .children(objects.iter().rev().map(|object| {
                     let id = object.id();
+                    let delete = delete_button(id, store, dispatcher, dialogs);
                     let (name, content) = match object {
-                        Object::Image(image) => {
-                            (image.file_name(), image_item(image, handles.of(image)))
-                        }
-                        Object::Text(text) => (text.text().to_owned(), text_item(text)),
+                        Object::Image(image) => (
+                            image.file_name(),
+                            image_item(image, handles.of(image), delete),
+                        ),
+                        Object::Text(text) => (text.text().to_owned(), text_item(text, delete)),
                     };
                     let side = drop_side(sheet, drag, id);
                     panel_item(
@@ -205,7 +207,29 @@ fn drop_line(is_shown: bool) -> Rect {
     }
 }
 
-fn image_item(object: &ImageObject, handle: ImageHandle) -> Rect {
+const DELETE: &str = "削除";
+
+fn delete_button(
+    id: ObjectId,
+    store: State<Store>,
+    dispatcher: State<Dispatcher>,
+    dialogs: State<FileDialogs>,
+) -> Rect {
+    rect()
+        .a11y_role(AccessibilityRole::Button)
+        .a11y_alt(DELETE)
+        .padding((2., 8.))
+        .corner_radius(4.)
+        .background((70, 70, 70))
+        .color((220, 220, 220))
+        .on_press(move |event: Event<PressEventData>| {
+            event.stop_propagation();
+            send(store, dispatcher, dialogs, ModelEvent::ObjectDeleted(id));
+        })
+        .child(label().font_size(12.).text(DELETE))
+}
+
+fn image_item(object: &ImageObject, handle: ImageHandle, delete: Rect) -> Rect {
     item_content()
         .spacing(4.)
         .child(
@@ -214,17 +238,26 @@ fn image_item(object: &ImageObject, handle: ImageHandle) -> Rect {
                 .width(Size::fill())
                 .height(Size::px(THUMBNAIL_HEIGHT)),
         )
-        .child(item_label(object.file_name()))
+        .child(item_title(object.file_name(), delete))
 }
 
-fn text_item(object: &TextObject) -> Rect {
-    item_content().child(item_label(object.text().to_owned()))
+fn text_item(object: &TextObject, delete: Rect) -> Rect {
+    item_content().child(item_title(object.text().to_owned(), delete))
 }
 
-fn item_label(text: String) -> Label {
-    label()
+fn item_title(text: String, delete: Rect) -> Rect {
+    rect()
+        .horizontal()
+        .content(Content::Flex)
+        .cross_align(Alignment::Center)
+        .spacing(8.)
         .width(Size::fill())
-        .max_lines(1)
-        .text_overflow(TextOverflow::Ellipsis)
-        .text(text)
+        .child(
+            label()
+                .width(Size::flex(1.))
+                .max_lines(1)
+                .text_overflow(TextOverflow::Ellipsis)
+                .text(text),
+        )
+        .child(delete)
 }
