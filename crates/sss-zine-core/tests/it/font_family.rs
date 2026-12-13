@@ -94,3 +94,22 @@ fn saved_font_family_is_read_back_as_it_was() {
         .collect();
     assert_eq!(families, [None, Some("No Such Font Sample")]);
 }
+
+// 新しいテキストオブジェクトは、最後にフォントのメニューで選んだフォントで始まる。
+#[test]
+fn new_text_object_starts_with_the_font_chosen_last() {
+    let mut model = model_with_sheet();
+    add_text(&mut model);
+    change_font_family(&mut model, Some("Sample Serif"));
+    change_font_family(&mut model, Some("Sample Sans"));
+
+    add_text(&mut model);
+
+    assert_eq!(
+        font_families(&model),
+        [
+            Some("Sample Sans".to_owned()),
+            Some("Sample Sans".to_owned())
+        ]
+    );
+}
