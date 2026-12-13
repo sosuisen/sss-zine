@@ -484,9 +484,9 @@ impl Model {
             .sheet
             .as_mut()
             .expect("contract: ObjectDeleted must not arrive before the sheet is made");
-        let index = sheet
-            .index_of(id)
-            .expect("contract: ObjectDeleted must name an object on the sheet");
+        let Some(index) = sheet.index_of(id) else {
+            return;
+        };
         sheet.objects.remove(index);
         if let Selection::ImageSelected(selected) | Selection::TextSelected(selected) =
             self.selection
