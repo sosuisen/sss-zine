@@ -197,6 +197,7 @@ pub(crate) fn image_view(
         )
         .width(Size::px(object.width() as f32 * scale))
         .height(Size::px(object.height() as f32 * scale))
+        .aspect_ratio(AspectRatio::None)
         .into_element()
 }
 
@@ -250,10 +251,10 @@ impl AsRef<[u8]> for Pixels {
 
 fn image_handle(image: &ImageObject) -> ImageHandle {
     ImageHandle::from_rgba(
-        image.width(),
-        image.height(),
+        image.pixel_width(),
+        image.pixel_height(),
         Bytes::from_owner(Pixels(image.pixels().clone())),
         AlphaType::Unpremul,
     )
-    .expect("contract: the pixels of an image fill its width and height")
+    .expect("contract: the pixels of an image fill its pixel width and pixel height")
 }
