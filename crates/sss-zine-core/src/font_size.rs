@@ -16,7 +16,7 @@ impl FontSize {
     pub const MIN: u32 = 1;
 
     /// The largest font size in pixels.
-    pub const MAX: u32 = 1000;
+    pub const MAX: u32 = 10000;
 
     /// Makes a font size from the text of the font size field.
     ///
