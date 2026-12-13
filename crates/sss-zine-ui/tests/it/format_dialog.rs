@@ -64,7 +64,7 @@ fn opened_with_two(dir: &TempDir, dialog: &FakeDialog) -> TestingRunner {
     runner
 }
 
-fn show_with_text(dir: &TempDir, dialog: &FakeDialog) -> TestingRunner {
+pub(super) fn show_with_text(dir: &TempDir, dialog: &FakeDialog) -> TestingRunner {
     let mut runner = show(dir, dialog);
     add_sample_text(&mut runner);
     runner
@@ -96,7 +96,7 @@ fn choice(runner: &TestingRunner, name: &str) -> Option<Choice> {
     })
 }
 
-fn is_dialog_shown(runner: &TestingRunner) -> bool {
+pub(super) fn is_dialog_shown(runner: &TestingRunner) -> bool {
     label_area(runner, |text| text == TITLE).is_some()
 }
 
@@ -108,7 +108,7 @@ fn press_choice(runner: &mut TestingRunner, name: &str) {
     click(runner, at);
 }
 
-fn press_format_button(runner: &mut TestingRunner) {
+pub(super) fn press_format_button(runner: &mut TestingRunner) {
     let button = label_area(runner, |text| text == FORMAT).expect("missing the format button");
     click(runner, button.center());
 }
@@ -118,7 +118,7 @@ fn press_close(runner: &mut TestingRunner) {
     click(runner, button.center());
 }
 
-fn press_escape(runner: &mut TestingRunner) {
+pub(super) fn press_escape(runner: &mut TestingRunner) {
     runner.press_key(Key::Named(NamedKey::Escape));
     runner.poll(Duration::from_millis(10), Duration::from_millis(300));
 }
@@ -155,7 +155,7 @@ fn saved_formats(path: &Path) -> Vec<Format> {
         .collect()
 }
 
-fn settings_text(dir: &TempDir) -> String {
+pub(super) fn settings_text(dir: &TempDir) -> String {
     fs::read_to_string(dir.path().join("settings.json")).unwrap()
 }
 
@@ -166,7 +166,7 @@ fn shown_characters(runner: &TestingRunner) -> Vec<String> {
         .collect()
 }
 
-fn item_named(runner: &TestingRunner, name: &str) -> usize {
+pub(super) fn item_named(runner: &TestingRunner, name: &str) -> usize {
     items(runner)
         .iter()
         .position(|item| item.name.contains(name))
@@ -190,7 +190,7 @@ fn format_button_is_right_of_the_color_code_only_while_a_text_object_is_selected
     assert!(label_area(&runner, |text| text == FORMAT).is_none());
 }
 
-fn press_deselect(runner: &mut TestingRunner) {
+pub(super) fn press_deselect(runner: &mut TestingRunner) {
     let button = label_area(runner, |text| text == DESELECT).expect("missing the button");
     click(runner, button.center());
 }
@@ -558,31 +558,31 @@ fn controls_refuse_an_accessibility_click_while_the_question_is_shown() {
     }
 }
 
-fn open_settings(runner: &mut TestingRunner) {
+pub(super) fn open_settings(runner: &mut TestingRunner) {
     let settings = label_area(runner, |text| text == SETTINGS).unwrap();
     click(runner, settings.center());
     assert!(label_area(runner, |text| text == SETTINGS_TITLE).is_some());
 }
 
-fn open_question(runner: &mut TestingRunner) {
+pub(super) fn open_question(runner: &mut TestingRunner) {
     press_new_sheet(runner);
     assert!(super::leaving::has_question(runner));
 }
 
-fn open_size_dialog(runner: &mut TestingRunner) {
+pub(super) fn open_size_dialog(runner: &mut TestingRunner) {
     press_new_sheet(runner);
     press_discard(runner);
     assert!(label_area(runner, |text| text == "作成").is_some());
 }
 
-fn open_placement(runner: &mut TestingRunner) {
+pub(super) fn open_placement(runner: &mut TestingRunner) {
     open_settings(runner);
     let select = label_area(runner, |text| text == "選択").unwrap();
     click(runner, select.center());
     assert!(label_area(runner, |text| text == "フィット").is_some());
 }
 
-fn show_choosing_an_image(dir: &TempDir) -> TestingRunner {
+pub(super) fn show_choosing_an_image(dir: &TempDir) -> TestingRunner {
     let file = dir.path().join("image.png");
     RgbImage::from_pixel(50, 50, Rgb([255, 0, 0]))
         .save(&file)
@@ -849,7 +849,10 @@ fn pressing_another_text_object_in_the_panel_takes_the_focus_off_the_control() {
     assert_eq!(shown_format(&runner), STYLED);
 }
 
-fn updates_after(runner: &mut TestingRunner, events: Vec<PlatformEvent>) -> Vec<TreeUpdate> {
+pub(super) fn updates_after(
+    runner: &mut TestingRunner,
+    events: Vec<PlatformEvent>,
+) -> Vec<TreeUpdate> {
     let mut updates = Vec::new();
     for event in events {
         runner.send_event(event);

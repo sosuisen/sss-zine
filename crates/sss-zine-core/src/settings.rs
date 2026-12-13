@@ -1,7 +1,7 @@
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::{RgbColor, SheetSize, TextAlign, text_format::TextFormat};
+use crate::{LetterSpacing, LineHeight, RgbColor, SheetSize, TextAlign, text_format::TextFormat};
 
 #[derive(Serialize)]
 struct SettingsFile<'a> {
@@ -13,6 +13,8 @@ struct SettingsFile<'a> {
     text_bold: bool,
     text_italic: bool,
     text_align: &'static str,
+    text_letter_spacing: i32,
+    text_line_height: Option<u32>,
 }
 
 #[derive(Default)]
@@ -58,6 +60,18 @@ pub(crate) fn read_settings(settings: &str) -> Settings {
                 .and_then(Value::as_str)
                 .and_then(TextAlign::from_name)
                 .unwrap_or_default(),
+            letter_spacing: file
+                .get("text_letter_spacing")
+                .and_then(Value::as_i64)
+                .and_then(|percent| i32::try_from(percent).ok())
+                .and_then(|percent| LetterSpacing::new(percent).ok())
+                .unwrap_or_default(),
+            line_height: file
+                .get("text_line_height")
+                .and_then(Value::as_u64)
+                .and_then(|percent| u32::try_from(percent).ok())
+                .and_then(|percent| LineHeight::new(percent).ok())
+                .unwrap_or_default(),
         },
     }
 }
@@ -82,6 +96,8 @@ pub(crate) fn settings_of(
         text_bold: last_text_format.bold,
         text_italic: last_text_format.italic,
         text_align: last_text_format.align.name(),
+        text_letter_spacing: last_text_format.letter_spacing.get(),
+        text_line_height: last_text_format.line_height.get(),
     };
     serde_json::to_string_pretty(&file)
         .expect("numbers, a font name and a color always turn into JSON")

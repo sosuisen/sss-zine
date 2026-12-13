@@ -1007,6 +1007,12 @@ impl SelectedText<'_> {
             TextSelectedEvent::AlignChanged(align) => {
                 return self.change_format(|format| format.align = align);
             }
+            TextSelectedEvent::LetterSpacingChanged(spacing) => {
+                return self.change_format(|format| format.letter_spacing = spacing);
+            }
+            TextSelectedEvent::LineHeightChanged(height) => {
+                return self.change_format(|format| format.line_height = height);
+            }
             TextSelectedEvent::FontFamilyChanged(family) => {
                 if self.text_mut().font_family != family {
                     self.text_mut().font_family.clone_from(&family);
