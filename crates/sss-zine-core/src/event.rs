@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use crate::{ObjectId, SheetSize};
+use crate::{ObjectId, ResizeHandle, SheetSize};
 
 /// What the outside tells the model: what the artist did, and the answers to the effects.
 #[derive(Debug, Clone, PartialEq)]
@@ -184,7 +184,7 @@ pub enum SelectedEvent {
 /// What the screen tells the selected text.
 ///
 /// These events can be sent only while a text is selected.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum TextSelectedEvent {
     /// The artist typed characters, or the input method committed them.
     ///
@@ -202,4 +202,20 @@ pub enum TextSelectedEvent {
     ///
     /// The model keeps them apart from the text. An empty string ends the composition.
     CompositionChanged(String),
+    /// The artist dragged a handle of the text.
+    ///
+    /// The side or the corner under the handle moves to the point, in pixels of the sheet.
+    /// The opposite side or corner stays where it is.
+    /// The point is rounded to whole pixels.
+    /// The width and the height stop at 10 pixels.
+    Resized {
+        /// The handle that the artist dragged.
+        handle: ResizeHandle,
+        /// The new place of the left or the right side. A handle on the middle of the top
+        /// or the bottom side does not use it.
+        x: f32,
+        /// The new place of the top or the bottom side. A handle on the middle of the left
+        /// or the right side does not use it.
+        y: f32,
+    },
 }

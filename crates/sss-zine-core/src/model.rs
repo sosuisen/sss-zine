@@ -544,6 +544,12 @@ impl SelectedText<'_> {
                 self.model.composition = characters;
                 self.model.artist_acted();
             }
+            TextSelectedEvent::Resized { handle, x, y } => {
+                let text = self.text_mut();
+                let frame = text.frame().resized(handle, (x, y));
+                text.set_frame(frame);
+                self.model.artist_acted();
+            }
         }
     }
 

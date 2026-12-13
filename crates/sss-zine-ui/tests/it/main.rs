@@ -5,6 +5,7 @@ mod exporting;
 mod object_panel;
 mod opening;
 mod reordering;
+mod resizing;
 mod saving;
 mod selection;
 mod sheet_size_dialog;
