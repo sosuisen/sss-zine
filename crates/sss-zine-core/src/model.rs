@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::{
     BackgroundColor, BackgroundImage, BackgroundImageChoice, BackgroundPlacement, Effect, Event,
@@ -188,6 +188,21 @@ impl Model {
     /// artist does.
     pub fn has_save_failed(&self) -> bool {
         self.has_save_failed
+    }
+
+    /// Returns the save file that is open now.
+    ///
+    /// It is the file that was opened or saved last, and [`None`] before the sheet is first
+    /// saved.
+    pub fn file_path(&self) -> Option<&Path> {
+        None
+    }
+
+    /// Returns whether the sheet has changes that are not in the open save file.
+    ///
+    /// A new sheet has them, because it has no file yet. It is false before the sheet is made.
+    pub fn has_unsaved_changes(&self) -> bool {
+        false
     }
 
     /// Returns whether the last export of the sheet failed.

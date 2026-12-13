@@ -23,7 +23,7 @@ pub(super) fn models_in_every_selection_state() -> [Model; 3] {
     [nothing, image, text]
 }
 
-fn save_to(model: &mut Model, path: &str) -> (PathBuf, Vec<u8>) {
+pub(super) fn save_to(model: &mut Model, path: &str) -> (PathBuf, Vec<u8>) {
     let mut effects = model.handle(Event::SavePathChosen(PathBuf::from(path)));
     let Some(Effect::File(FileEffect::WriteSaveFile { path, bytes })) = effects.pop() else {
         panic!("missing the effect that writes the file");
@@ -372,6 +372,7 @@ fn same_sheet_always_gives_the_same_bytes() {
 }
 
 pub(super) fn written(model: &mut Model, succeeded: bool) -> Vec<Effect> {
+    save_to(model, "sample.zine");
     model.handle(Event::SaveFileWritten {
         path: PathBuf::from("sample.zine"),
         succeeded,
@@ -686,5 +687,8 @@ fn save_cancelled_event_panics_before_the_sheet_is_made() {
 #[test]
 #[should_panic]
 fn save_file_written_event_panics_before_the_sheet_is_made() {
-    written(&mut Model::new(None), false);
+    Model::new(None).handle(Event::SaveFileWritten {
+        path: PathBuf::from("sample.zine"),
+        succeeded: false,
+    });
 }
