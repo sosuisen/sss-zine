@@ -1,4 +1,4 @@
-use crate::{ImageObject, ObjectId, TextObject};
+use crate::{ImageObject, ObjectId, ResizeHandle, TextObject, resize::Frame};
 
 /// An object on the sheet.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -62,6 +62,20 @@ impl Object {
         let top = self.y() as f32;
         (left..left + self.width() as f32).contains(&point.0)
             && (top..top + self.height() as f32).contains(&point.1)
+    }
+
+    /// Returns the point of a handle on the frame, in pixels of the sheet.
+    ///
+    /// The handles are on the four corners and on the middles of the four sides.
+    pub fn handle_point(&self, handle: ResizeHandle) -> (f32, f32) {
+        self.frame().handle_point(handle)
+    }
+
+    fn frame(&self) -> Frame {
+        match self {
+            Self::Image(image) => image.frame(),
+            Self::Text(text) => text.frame(),
+        }
     }
 
     /// Returns the image, or [`None`] when the object is not an image.

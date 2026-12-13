@@ -35,7 +35,7 @@ pub(super) fn saved(model: &mut Model) -> Vec<u8> {
     save_to(model, "sample.zine").1
 }
 
-fn entry(bytes: &[u8], name: &str) -> Vec<u8> {
+pub(super) fn entry(bytes: &[u8], name: &str) -> Vec<u8> {
     let mut archive = ZipArchive::new(Cursor::new(bytes)).unwrap();
     let mut content = Vec::new();
     archive

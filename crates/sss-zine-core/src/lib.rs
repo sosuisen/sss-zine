@@ -19,11 +19,11 @@ mod text_object;
 mod zine_file;
 
 pub use effect::{Effect, FileEffect, ScreenEffect};
-pub use event::{Event, SelectedEvent, TextSelectedEvent};
+pub use event::{Event, ImageSelectedEvent, SelectedEvent, TextSelectedEvent};
 pub use extension::PNG_EXTENSION;
 pub use font_size::{FontSize, FontSizeError};
 pub use image_object::{ImageObject, ObjectId};
-pub use model::{Model, OpenFailure, SelectedObject, SelectedText, Selection};
+pub use model::{Model, OpenFailure, SelectedImage, SelectedObject, SelectedText, Selection};
 pub use object::Object;
 pub use resize::ResizeHandle;
 pub use sheet::{DropSide, Sheet};
