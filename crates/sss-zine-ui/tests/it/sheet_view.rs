@@ -228,9 +228,11 @@ fn press_label(runner: &mut TestingRunner, text: &str) {
 
 pub(super) fn label_area(runner: &TestingRunner, is_wanted: impl Fn(&str) -> bool) -> Option<Area> {
     runner.find(|node, element| {
-        Label::try_downcast(element)
-            .filter(|label| is_wanted(&label.text))
-            .map(|_| area_of(&node))
+        let accessibility = element.accessibility();
+        let is_icon = accessibility.builder.role() == AccessibilityRole::SvgRoot
+            && accessibility.builder.label().is_some_and(&is_wanted);
+        let is_label = Label::try_downcast(element).is_some_and(|label| is_wanted(&label.text));
+        (is_icon || is_label).then(|| area_of(&node))
     })
 }
 

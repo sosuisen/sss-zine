@@ -26,12 +26,14 @@ fn launch(settings_dir: &Path) -> TestingRunner {
 
 fn label_center(runner: &TestingRunner, text: &str) -> Option<(f64, f64)> {
     runner.find(|node, element| {
-        Label::try_downcast(element)
-            .filter(|label| label.text == text)
-            .map(|_| {
-                let center = node.layout().area.center();
-                (center.x as f64, center.y as f64)
-            })
+        let accessibility = element.accessibility();
+        let is_icon = accessibility.builder.role() == AccessibilityRole::SvgRoot
+            && accessibility.builder.label() == Some(text);
+        let is_label = Label::try_downcast(element).is_some_and(|label| label.text == text);
+        (is_icon || is_label).then(|| {
+            let center = node.layout().area.center();
+            (center.x as f64, center.y as f64)
+        })
     })
 }
 
