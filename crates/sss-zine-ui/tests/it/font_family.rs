@@ -542,36 +542,42 @@ fn row_and_another_text_object_pressed_together_change_no_font() {
     }
 }
 
+fn contains(outer: Area, inner: Area) -> bool {
+    outer.left <= inner.left
+        && outer.top <= inner.top
+        && inner.right() <= outer.right()
+        && inner.bottom() <= outer.bottom()
+}
+
 fn list_area(runner: &TestingRunner) -> Area {
+    let rows: Vec<Area> = rows(runner).into_iter().map(|row| row.area).collect();
     runner
         .find_many(|node, _| {
             let area = area_of(&node);
-            (area.width == 280.).then_some(area)
+            rows.iter().all(|row| contains(area, *row)).then_some(area)
         })
         .into_iter()
-        .next()
+        .min_by(|a, b| (a.width * a.height).total_cmp(&(b.width * b.height)))
         .expect("missing the font list")
 }
 
-// 開いた一覧の左の端に、灰色（128,128,128）の1pxの枠の線が描かれる。端は画素の途中にあり、線はぼけて描かれるので、端の前後の画素のどれかが、その灰色に近いことを確かめる。線の内側は、一覧の白い背景である。白い台紙の上でも、一覧と台紙の境が見える。
+// 開いた一覧の下の端のすぐ外の1pxの行に、灰色（128,128,128）の枠の線が描かれる。線の内側の画素は一覧の白い背景で、線の2px下の画素は、線の灰色と違う色である。一覧の下の端は画素の境にあるので、線はぼけずに、その行にちょうど描かれる。
 #[test]
-fn open_list_has_a_grey_border_outside_its_white_background() {
+fn open_list_has_a_grey_border_below_its_white_background() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
     add_sample_text(&mut runner);
     open_menu(&mut runner);
     let list = list_area(&runner);
-    let y = list.top + 80.;
+    let x = list.left + list.width / 2.;
+    let bottom = list.bottom();
+    assert_eq!(bottom.fract(), 0., "{list:?}");
 
-    let edge: Vec<[u8; 3]> = [-1., 0., 1.]
-        .map(|dx| painted_color(&mut runner, (list.left.floor() + dx, y)))
-        .to_vec();
-    let inside = painted_color(&mut runner, (list.left + 2., y));
+    let inside = painted_color(&mut runner, (x, bottom - 1.));
+    let edge = painted_color(&mut runner, (x, bottom));
+    let outside = painted_color(&mut runner, (x, bottom + 2.));
 
-    assert!(
-        edge.iter()
-            .any(|pixel| pixel.iter().all(|channel| channel.abs_diff(128) <= 12)),
-        "{edge:?} {list:?}"
-    );
-    assert_eq!(inside, [255, 255, 255], "{list:?}");
+    assert_eq!(inside, [255, 255, 255]);
+    assert_eq!(edge, [128, 128, 128]);
+    assert_ne!(outside, [128, 128, 128]);
 }
