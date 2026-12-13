@@ -4,6 +4,7 @@ use tempfile::TempDir;
 
 use super::dragging::{drag, point, send_right_button};
 use super::font_size::{file_with_objects, focus_field};
+use super::leaving::discard_question;
 use super::saving::{FakeDialog, show};
 use super::selection::{click_item, frame_areas};
 use super::sheet_view::{Area, assert_near, label_area, show_sheet};
@@ -292,6 +293,7 @@ fn open_text_object(dir: &TempDir, frame: (u32, u32, u32, u32), text: &str) -> T
     let mut runner = show(dir, &dialog);
     let open = label_area(&runner, |label| label == OPEN).expect("missing the open button");
     click(&mut runner, open.center());
+    discard_question(&mut runner);
     runner.sync_and_update();
     runner
 }

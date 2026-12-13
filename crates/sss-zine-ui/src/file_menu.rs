@@ -1,8 +1,8 @@
 use freya::prelude::*;
-use sss_zine_core::Event as ModelEvent;
+use sss_zine_core::{Event as ModelEvent, Leave};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::{AppExit, FileDialogs, NewSheet, PressedInside, press_save, send};
+use crate::{FileDialogs, NewSheet, PressedInside, press_save, send};
 
 const FILE: &str = "ファイル";
 const BAR_TEXT: (u8, u8, u8) = (255, 255, 255);
@@ -38,7 +38,6 @@ pub(crate) struct FileMenu {
     pub(crate) dispatcher: State<Dispatcher>,
     pub(crate) dialogs: State<FileDialogs>,
     pub(crate) new_sheet: NewSheet,
-    pub(crate) exit: State<AppExit>,
     pub(crate) is_open: State<bool>,
 }
 
@@ -52,7 +51,6 @@ impl Component for FileMenu {
             dispatcher: self.dispatcher,
             dialogs: self.dialogs,
             new_sheet: self.new_sheet,
-            exit: self.exit,
             is_open,
         };
 
@@ -100,7 +98,6 @@ struct Actions {
     dispatcher: State<Dispatcher>,
     dialogs: State<FileDialogs>,
     new_sheet: NewSheet,
-    exit: State<AppExit>,
     is_open: State<bool>,
 }
 
@@ -116,7 +113,7 @@ impl Actions {
                 self.store,
                 self.dispatcher,
                 self.dialogs,
-                ModelEvent::OpenPressed,
+                ModelEvent::LeaveRequested(Leave::Open),
             ),
             Item::Save => press_save(self.store, self.dispatcher, self.dialogs),
             Item::SaveAs => {
@@ -127,7 +124,12 @@ impl Actions {
                     ModelEvent::SaveAsPressed,
                 );
             }
-            Item::Quit => self.exit.peek().exit(),
+            Item::Quit => send(
+                self.store,
+                self.dispatcher,
+                self.dialogs,
+                ModelEvent::LeaveRequested(Leave::Quit),
+            ),
         }
     }
 }

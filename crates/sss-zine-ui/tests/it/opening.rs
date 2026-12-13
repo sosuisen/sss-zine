@@ -8,6 +8,7 @@ use freya_testing::prelude::*;
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
+use super::leaving::discard_question;
 use super::saving::{FakeDialog, press_save, says_that_the_save_failed, show};
 use super::selection::frame_areas;
 use super::sheet_view::{
@@ -41,6 +42,7 @@ fn area(runner: &TestingRunner, text: &str) -> Area {
 fn press(runner: &mut TestingRunner, text: &str) {
     let button = area(runner, text);
     click(runner, button.center());
+    discard_question(runner);
     runner.sync_and_update();
     runner.sync_and_update();
 }

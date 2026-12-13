@@ -6,8 +6,9 @@ use sss_zine_core::{
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
-    AppExit, Clock, FileDialogs, FontFamilies, NewSheet,
+    Clock, FileDialogs, FontFamilies, NewSheet,
     background_image_dialog::BackgroundImageDialog,
+    confirm_leave_dialog::ConfirmLeaveDialog,
     file_menu::FileMenu,
     location_of,
     object_panel::{PanelDrag, PanelState, end_panel_drag, move_panel_drag, object_panel},
@@ -29,7 +30,6 @@ pub(crate) struct SheetView {
     pub(crate) families: State<FontFamilies>,
     pub(crate) clock: State<Clock>,
     pub(crate) new_sheet: NewSheet,
-    pub(crate) exit: State<AppExit>,
 }
 
 impl Component for SheetView {
@@ -63,10 +63,12 @@ impl Component for SheetView {
         };
         let has_pending_image = store.read().model().pending_background_image().is_some();
         let is_menu_open = use_state(|| false);
+        let is_confirming_leave = store.read().model().confirming_leave().is_some();
         let is_dialog_shown = *is_settings.read()
             || has_pending_image
             || *self.new_sheet.creating.read()
-            || *is_menu_open.read();
+            || *is_menu_open.read()
+            || is_confirming_leave;
         use_selected_text_focus(store, &text_focuses, text_tools, is_dialog_shown);
         let editing = use_text_editing(store, dispatcher);
 
@@ -113,7 +115,6 @@ impl Component for SheetView {
                 dialogs,
                 new_sheet: self.new_sheet,
                 is_open: is_menu_open,
-                exit: self.exit,
             })
             .child(work_area(
                 toolbar(
@@ -137,6 +138,11 @@ impl Component for SheetView {
                 dispatcher,
                 dialogs,
                 shown: is_settings,
+            }))
+            .maybe_child(is_confirming_leave.then_some(ConfirmLeaveDialog {
+                store,
+                dispatcher,
+                dialogs,
             }))
     }
 }
