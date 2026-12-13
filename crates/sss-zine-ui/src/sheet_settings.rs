@@ -47,6 +47,24 @@ impl Component for SheetSettingsDialog {
             }
         };
 
+        let width_focus = use_a11y();
+        let height_focus = use_a11y();
+        let is_width_focused = use_focus(width_focus)().is_focused();
+        let is_height_focused = use_focus(height_focus)().is_focused();
+        let mut was_focused = use_state(|| (false, false));
+        use_side_effect_with_deps(
+            &(is_width_focused, is_height_focused),
+            move |&(is_width_focused, is_height_focused)| {
+                let (was_width_focused, was_height_focused) = *was_focused.peek();
+                if (was_width_focused && !is_width_focused)
+                    || (was_height_focused && !is_height_focused)
+                {
+                    apply_size();
+                }
+                was_focused.set((is_width_focused, is_height_focused));
+            },
+        );
+
         let mut dialog = dialog_frame()
             .child(label().font_size(20.).text("台紙の設定"))
             .child(background_row(*background.read(), move |color| {
@@ -63,11 +81,15 @@ impl Component for SheetSettingsDialog {
             }))
             .child(side_field(
                 "横",
-                side_input(width).on_submit(move |_| apply_size()),
+                side_input(width)
+                    .a11y_id(width_focus)
+                    .on_submit(move |_| apply_size()),
             ))
             .child(side_field(
                 "縦",
-                side_input(height).on_submit(move |_| apply_size()),
+                side_input(height)
+                    .a11y_id(height_focus)
+                    .on_submit(move |_| apply_size()),
             ));
         if parsed.is_err() {
             dialog = dialog.child(message(invalid_size_text()));
