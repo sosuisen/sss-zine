@@ -12,7 +12,7 @@ use serde_json::Number;
 use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 use crate::{
-    BackgroundColor, BackgroundImage, BackgroundPlacement, ImageObject, Object, ObjectId, Sheet,
+    BackgroundImage, BackgroundPlacement, ImageObject, Object, ObjectId, RgbColor, Sheet,
     SheetSize, TextObject, image_object::DecodedImage,
 };
 
@@ -78,6 +78,8 @@ enum ObjectEntry {
         height: u32,
         font_size: u32,
         font_family: Option<String>,
+        #[serde(default)]
+        color: Option<String>,
         text: String,
     },
 }
@@ -110,6 +112,7 @@ pub(crate) fn write_zine(sheet: &Sheet) -> Vec<u8> {
                 height: text.height(),
                 font_size: text.font_size(),
                 font_family: text.font_family().map(str::to_owned),
+                color: Some(text.color().to_hex()),
                 text: text.text().to_owned(),
             },
         })
@@ -221,8 +224,8 @@ pub(crate) fn read_zine_from(
     let size = SheetSize::new(manifest.sheet.width, manifest.sheet.height)
         .map_err(|_| ReadZineError::Invalid)?;
     let background = match manifest.sheet.background {
-        None => BackgroundColor::WHITE,
-        Some(hex) => BackgroundColor::from_hex(&hex).ok_or(ReadZineError::Invalid)?,
+        None => RgbColor::WHITE,
+        Some(hex) => RgbColor::from_hex(&hex).ok_or(ReadZineError::Invalid)?,
     };
     let background_image = manifest
         .sheet
@@ -331,12 +334,16 @@ fn object_of(
             height,
             font_size,
             font_family,
+            color,
             text,
         } => Ok(Object::Text(TextObject {
             id,
             text,
             font_size: positive(font_size)?,
             font_family: non_empty(font_family)?,
+            color: color
+                .map_or(Some(RgbColor::BLACK), |hex| RgbColor::from_hex(&hex))
+                .ok_or(ReadZineError::Invalid)?,
             width: positive(width)?,
             height: positive(height)?,
             x,

@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use sss_zine_core::{
-    BackgroundColor, Effect, Event, FileEffect, FontSize, Model, ResizeHandle, ScreenEffect,
+    Effect, Event, FileEffect, FontSize, Model, ResizeHandle, RgbColor, ScreenEffect,
     SelectedEvent, SheetSize, TextSelectedEvent,
 };
 
@@ -49,9 +49,7 @@ fn changes_of_the_sheet() -> Vec<(&'static str, Operation)> {
             model.handle(Event::SheetSizeChanged(SheetSize::new(300, 200).unwrap()));
         }),
         ("background color", |model| {
-            model.handle(Event::BackgroundColorChosen(BackgroundColor::new(
-                0, 0, 128,
-            )));
+            model.handle(Event::BackgroundColorChosen(RgbColor::new(0, 0, 128)));
         }),
         ("add text", |model| {
             model.handle(Event::AddTextPressed);
@@ -378,9 +376,7 @@ fn save_pressed_event_panics_without_unsaved_changes() {
 fn change_back_to_the_saved_sheet_leaves_no_unsaved_changes() {
     let mut model = saved_model();
     let saved_color = model.sheet().unwrap().background();
-    model.handle(Event::BackgroundColorChosen(BackgroundColor::new(
-        0, 0, 128,
-    )));
+    model.handle(Event::BackgroundColorChosen(RgbColor::new(0, 0, 128)));
     assert!(model.has_unsaved_changes());
 
     model.handle(Event::BackgroundColorChosen(saved_color));

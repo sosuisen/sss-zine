@@ -1,22 +1,22 @@
 use std::path::PathBuf;
 
 use sss_zine_core::{
-    BackgroundColor, Effect, Event, FileEffect, MAX_SAVE_FILE_SIZE, Model, OpenFailure,
-    ReadZineError, SheetSize, read_zine,
+    Effect, Event, FileEffect, MAX_SAVE_FILE_SIZE, Model, OpenFailure, ReadZineError, RgbColor,
+    SheetSize, read_zine,
 };
 
 use super::images::model_with_sheet;
 use super::reading::zip_of;
 use super::saving::{manifest, saved, written};
 
-const NAVY: BackgroundColor = BackgroundColor::new(0, 0, 128);
-const PINK: BackgroundColor = BackgroundColor::new(255, 192, 203);
+const NAVY: RgbColor = RgbColor::new(0, 0, 128);
+const PINK: RgbColor = RgbColor::new(255, 192, 203);
 
-fn choose(model: &mut Model, color: BackgroundColor) -> Vec<Effect> {
+fn choose(model: &mut Model, color: RgbColor) -> Vec<Effect> {
     model.handle(Event::BackgroundColorChosen(color))
 }
 
-fn background(model: &Model) -> BackgroundColor {
+fn background(model: &Model) -> RgbColor {
     model.sheet().unwrap().background()
 }
 
@@ -50,8 +50,8 @@ fn file_with_sheet(sheet: &str) -> Vec<u8> {
 fn sheet_made_on_the_first_launch_is_white() {
     let model = model_with_sheet();
 
-    assert_eq!(background(&model), BackgroundColor::WHITE);
-    assert_eq!(model.last_background(), BackgroundColor::WHITE);
+    assert_eq!(background(&model), RgbColor::WHITE);
+    assert_eq!(model.last_background(), RgbColor::WHITE);
 }
 
 // 背景色を選ぶと、台紙の背景色が変わり、モデルは、設定のファイルに書く中身をエフェクトで返す。
@@ -90,11 +90,7 @@ fn settings_without_a_readable_background_give_white() {
     ] {
         let model = model_after_launch(settings);
 
-        assert_eq!(
-            model.last_background(),
-            BackgroundColor::WHITE,
-            "{settings}"
-        );
+        assert_eq!(model.last_background(), RgbColor::WHITE, "{settings}");
         assert_eq!(
             model.last_sheet_size(),
             SheetSize::new(640, 480).unwrap(),
@@ -138,7 +134,7 @@ fn file_without_a_background_opens_white() {
 
     let sheet = read_zine(&bytes, MAX_SAVE_FILE_SIZE).unwrap();
 
-    assert_eq!(sheet.background(), BackgroundColor::WHITE);
+    assert_eq!(sheet.background(), RgbColor::WHITE);
 }
 
 // 背景色の項目がnullの保存のファイルも、白い台紙として開く。
@@ -148,7 +144,7 @@ fn file_with_a_null_background_opens_white() {
 
     let sheet = read_zine(&bytes, MAX_SAVE_FILE_SIZE).unwrap();
 
-    assert_eq!(sheet.background(), BackgroundColor::WHITE);
+    assert_eq!(sheet.background(), RgbColor::WHITE);
 }
 
 // 背景色の項目が色の形でない保存のファイルは、保存のファイルではない。大文字の16進数は読める。
@@ -201,7 +197,7 @@ fn choosing_the_current_color_keeps_the_save_failure() {
     let mut model = model_with_sheet();
     written(&mut model, false);
 
-    let effects = choose(&mut model, BackgroundColor::WHITE);
+    let effects = choose(&mut model, RgbColor::WHITE);
 
     written_settings(&effects);
     assert!(model.has_save_failed());
@@ -222,5 +218,5 @@ fn background_color_chosen_panics_before_the_sheet_is_made() {
 #[test]
 fn color_has_red_green_and_blue() {
     assert_eq!((PINK.red(), PINK.green(), PINK.blue()), (255, 192, 203));
-    assert_eq!(BackgroundColor::WHITE, BackgroundColor::new(255, 255, 255));
+    assert_eq!(RgbColor::WHITE, RgbColor::new(255, 255, 255));
 }

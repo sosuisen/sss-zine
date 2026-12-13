@@ -3,15 +3,14 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
     FileDialogs,
-    background::{
-        background_image_failed_text, background_image_row, background_of, choose_background,
-        color_of,
-    },
+    background::{background_image_failed_text, background_image_row, choose_background},
     color_code::{color_code_field, invalid_color_code_text, parse_code, use_apply_on_blur},
-    dialog_frame, dismiss_button, message, overlay, send,
+    dialog_frame, dismiss_button, message, overlay,
+    rgb::{color_of, rgb_of},
+    send,
     sheet_size_dialog::{background_row, invalid_size_text, preset_menu, side_field, side_input},
 };
-use sss_zine_core::{BackgroundColor, Event as ModelEvent, SheetSize};
+use sss_zine_core::{Event as ModelEvent, RgbColor, SheetSize};
 
 #[derive(PartialEq)]
 pub(crate) struct SheetSettingsDialog {
@@ -64,7 +63,7 @@ impl Component for SheetSettingsDialog {
         };
         let apply_size = move || apply_sheet_size(store, dispatcher, dialogs, width, height);
 
-        let parsed_code = BackgroundColor::parse(&code.read());
+        let parsed_code = RgbColor::parse(&code.read());
         let apply_code = move || apply_color_code(store, dispatcher, dialogs, code, background);
         let code_focus = use_a11y();
         use_apply_on_blur([code_focus], apply_code);
@@ -79,7 +78,7 @@ impl Component for SheetSettingsDialog {
                 *background.read(),
                 move |color| {
                     background.set(color);
-                    code.set(background_of(color).to_hex());
+                    code.set(rgb_of(color).to_hex());
                     choose_background(store, dispatcher, dialogs, color);
                 },
                 color_code_field(code, code_focus, apply_code),
