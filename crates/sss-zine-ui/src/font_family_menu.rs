@@ -77,6 +77,12 @@ fn menu_button(family: Option<&str>, focus: AccessibilityId) -> Rect {
             event.prevent_default();
             event.stop_propagation();
         })
+        .on_key_down(move |event: Event<KeyboardEventData>| {
+            if event.key == Key::Named(NamedKey::Escape) {
+                focus.request_unfocus();
+            }
+        })
+        .on_global_pointer_up(move |_| focus.request_unfocus())
         .child(
             label()
                 .max_lines(1)
