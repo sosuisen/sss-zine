@@ -733,3 +733,41 @@ fn the_format_dialog_lists_no_child_twice() {
         assert_eq!(duplicate_children(update), Vec::<NodeId>::new());
     }
 }
+
+// 書式のダイアログと台紙の設定のダイアログを、どちらを先に開いても、順に閉じても、1回の更新に同じ子が2回出ない。
+#[test]
+fn the_format_and_settings_dialogs_list_no_child_twice_in_either_order() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    let mut updates = Vec::new();
+    let open_format = |runner: &mut TestingRunner, updates: &mut Vec<TreeUpdate>| {
+        let events = click_events(label_area(runner, |text| text == FORMAT).unwrap().center());
+        updates.extend(updates_after(runner, events));
+    };
+    let open_settings = |runner: &mut TestingRunner, updates: &mut Vec<TreeUpdate>| {
+        let events = click_events(
+            label_area(runner, |text| text == SETTINGS)
+                .unwrap()
+                .center(),
+        );
+        updates.extend(updates_after(runner, events));
+    };
+    let escape = |runner: &mut TestingRunner, updates: &mut Vec<TreeUpdate>| {
+        updates.extend(updates_after(runner, vec![escape_down()]));
+    };
+
+    open_settings(&mut runner, &mut updates);
+    escape(&mut runner, &mut updates);
+    open_format(&mut runner, &mut updates);
+    open_settings(&mut runner, &mut updates);
+    escape(&mut runner, &mut updates);
+    escape(&mut runner, &mut updates);
+    open_format(&mut runner, &mut updates);
+    open_settings(&mut runner, &mut updates);
+    escape(&mut runner, &mut updates);
+
+    for update in &updates {
+        assert_eq!(duplicate_children(update), Vec::<NodeId>::new());
+    }
+    assert!(is_dialog_shown(&runner));
+}
