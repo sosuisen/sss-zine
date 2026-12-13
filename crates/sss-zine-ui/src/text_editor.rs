@@ -1,3 +1,5 @@
+use std::{cell::RefCell, rc::Rc};
+
 use freya::{
     prelude::*,
     text_edit::{EditableConfig, EditableEvent, EditorLine, TextEditor, UseEditable, use_editable},
@@ -9,11 +11,15 @@ use crate::objects::text_frame;
 
 const SHORTCUT_LETTERS: [&str; 6] = ["a", "c", "x", "v", "z", "y"];
 
+type LaidOut = Rc<RefCell<Option<(ObjectId, String)>>>;
+
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct TextEditing {
     editable: UseEditable,
     holder: State<ParagraphHolder>,
     edited: State<Option<ObjectId>>,
+    laid_out: State<LaidOut>,
+    shown_height: State<Option<(ObjectId, f32)>>,
     store: State<Store>,
     dispatcher: State<Dispatcher>,
 }
@@ -23,6 +29,8 @@ pub(crate) fn use_text_editing(store: State<Store>, dispatcher: State<Dispatcher
         editable: use_editable(String::new, EditableConfig::new),
         holder: use_state(ParagraphHolder::default),
         edited: use_state(|| None),
+        laid_out: use_state(|| Rc::new(RefCell::new(None))),
+        shown_height: use_state(|| None),
         store,
         dispatcher,
     };
@@ -87,6 +95,64 @@ impl TextEditing {
         self.send(text);
     }
 
+    fn is_laid_out(&self, id: ObjectId) -> bool {
+        let shown = self.editable.editor().peek().to_string();
+        self.laid_out
+            .peek()
+            .borrow()
+            .as_ref()
+            .is_some_and(|(laid_out, text)| *laid_out == id && *text == shown)
+    }
+
+    fn on_sized(&self, id: ObjectId, event: &SizedEventData) {
+        let mut shown_height = self.shown_height;
+        shown_height.set_if_modified(Some((id, event.area.height())));
+    }
+
+    pub(crate) fn shown_height(&self, id: ObjectId) -> Option<f32> {
+        let (shown, height) = (*self.shown_height.peek())?;
+        (shown == id).then_some(height)
+    }
+
+    pub(crate) fn read_shown_height(&self, id: ObjectId) -> Option<f32> {
+        let (shown, height) = (*self.shown_height.read())?;
+        (shown == id).then_some(height)
+    }
+
+    fn on_key_up(&self, event: &KeyboardEventData) {
+        let mut editable = self.editable;
+        editable.process_event(EditableEvent::KeyUp { key: &event.key });
+    }
+
+    pub(crate) fn press(&self, id: ObjectId, location: (f32, f32)) {
+        if !self.follows(id) || !self.is_laid_out(id) {
+            return;
+        }
+        let mut editable = self.editable;
+        editable.process_event(EditableEvent::Down {
+            location: cursor_point(location),
+            editor_line: EditorLine::SingleParagraph,
+            holder: &self.holder.peek(),
+        });
+    }
+
+    pub(crate) fn drag_to(&self, id: ObjectId, location: (f32, f32)) {
+        if !self.is_laid_out(id) {
+            return;
+        }
+        let mut editable = self.editable;
+        editable.process_event(EditableEvent::Move {
+            location: cursor_point(location),
+            editor_line: EditorLine::SingleParagraph,
+            holder: &self.holder.peek(),
+        });
+    }
+
+    pub(crate) fn release(&self) {
+        let mut editable = self.editable;
+        editable.process_event(EditableEvent::Release);
+    }
+
     fn on_ime_preedit(&self, event: &ImePreeditEventData) {
         let mut editable = self.editable;
         let mut editor = editable.editor_mut().write();
@@ -108,6 +174,10 @@ impl TextEditing {
             .expect("contract: a key reaches the editor only while its text object is selected")
             .dispatch(TextSelectedEvent::TextChanged(text));
     }
+}
+
+fn cursor_point(location: (f32, f32)) -> CursorPoint {
+    CursorPoint::new(f64::from(location.0), f64::from(location.1))
 }
 
 fn editor_key(event: &KeyboardEventData) -> Option<Key> {
@@ -135,6 +205,7 @@ pub(crate) fn selected_text_view(
     let (before, composing, after) = editor.preedit_text_segments();
     let selection = editor.get_visible_selection(EditorLine::SingleParagraph);
     let editing = *editing;
+    *editing.laid_out.peek().borrow_mut() = Some((id, editor.to_string()));
     text_frame(object, scale, layer)
         .a11y_id(focus)
         .holder(editing.holder.read().clone())
@@ -148,7 +219,11 @@ pub(crate) fn selected_text_view(
         .highlights(selection.map(|range| vec![range]))
         .a11y_focusable(true)
         .a11y_role(AccessibilityRole::MultilineTextInput)
+        .cursor(CursorIcon::Text)
+        .on_pointer_down(move |_| focus.request_focus())
         .on_key_down(move |event: Event<KeyboardEventData>| editing.on_key_down(id, &event))
+        .on_global_key_up(move |event: Event<KeyboardEventData>| editing.on_key_up(&event))
+        .on_sized(move |event: Event<SizedEventData>| editing.on_sized(id, &event))
         .on_ime_preedit(move |event: Event<ImePreeditEventData>| {
             editing.on_ime_preedit(&event);
         })

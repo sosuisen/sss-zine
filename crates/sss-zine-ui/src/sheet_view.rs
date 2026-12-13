@@ -158,6 +158,7 @@ enum Drag {
     Move {
         offset: (f32, f32),
     },
+    Select,
     Resize {
         handle: ResizeHandle,
         offset: (f32, f32),
@@ -168,7 +169,7 @@ enum Drag {
 fn resized_handle(drag: Option<Drag>) -> Option<ResizeHandle> {
     match drag? {
         Drag::Resize { handle, .. } => Some(handle),
-        Drag::Move { .. } => None,
+        Drag::Move { .. } | Drag::Select => None,
     }
 }
 
@@ -207,13 +208,44 @@ impl SheetViewState {
         };
         let store_ref = self.store.peek();
         let model_ref = store_ref.model();
-        if let Some(object) = model_ref.selected_object()
-            && object.contains(point)
-        {
-            self.drag.set(Some(Drag::Move {
-                offset: (point.0 - object.x() as f32, point.1 - object.y() as f32),
-            }));
+        let Some(object) = model_ref.selected_object() else {
+            return;
+        };
+        match (object, model_ref.scale()) {
+            (Object::Text(text), Some(scale)) => {
+                let location = text_location(object, point, scale);
+                let height = text_area_height(object, self.editing.shown_height(text.id()), scale);
+                if (0. ..object.width() as f32 * scale).contains(&location.0)
+                    && (0. ..height).contains(&location.1)
+                {
+                    self.editing.press(text.id(), location);
+                    self.drag.set(Some(Drag::Select));
+                }
+            }
+            _ if object.contains(point) => self.start_move(object, point),
+            _ => {}
         }
+    }
+
+    fn start_move(mut self, object: &Object, point: (f32, f32)) {
+        self.drag.set(Some(Drag::Move {
+            offset: (point.0 - object.x() as f32, point.1 - object.y() as f32),
+        }));
+    }
+
+    fn on_grab_down(self, event: &Event<PointerEventData>) {
+        if !event.is_primary() {
+            return;
+        }
+        let Some(point) = self.pointer_on_sheet(event) else {
+            return;
+        };
+        let store_ref = self.store.peek();
+        let Some(object) = store_ref.model().selected_object() else {
+            return;
+        };
+        event.stop_propagation();
+        self.start_move(object, point);
     }
 
     fn on_pointer_move(self, event: &Event<PointerEventData>) {
@@ -225,6 +257,7 @@ impl SheetViewState {
         };
         match drag {
             Drag::Move { offset } => self.move_selected((point.0 - offset.0, point.1 - offset.1)),
+            Drag::Select => self.select_to(point),
             Drag::Resize {
                 handle,
                 offset,
@@ -232,6 +265,15 @@ impl SheetViewState {
             } => {
                 self.resize_selected(handle, (point.0 - offset.0, point.1 - offset.1), ratio);
             }
+        }
+    }
+
+    fn select_to(self, point: (f32, f32)) {
+        let store_ref = self.store.peek();
+        let model_ref = store_ref.model();
+        if let (Some(object), Some(scale)) = (model_ref.selected_object(), model_ref.scale()) {
+            self.editing
+                .drag_to(object.id(), text_location(object, point, scale));
         }
     }
 
@@ -287,6 +329,9 @@ impl SheetViewState {
 
     fn on_pointer_up(mut self, event: &Event<PointerEventData>) {
         if event.is_primary() {
+            if *self.drag.peek() == Some(Drag::Select) {
+                self.editing.release();
+            }
             self.drag.set_if_modified(None);
             end_panel_drag(self.panel_drag, self.store, self.dispatcher, self.dialogs);
         }
@@ -336,11 +381,19 @@ fn sheet_area(
         .center()
         .overflow(Overflow::Clip)
         .on_sized(move |event: Event<SizedEventData>| view.on_area_sized(&event))
-        .maybe_child(
-            model
-                .scale()
-                .map(|scale| sheet_rect(view, model, sheet, handles, text_focuses, scale)),
-        )
+        .maybe_child(model.scale().map(|scale| {
+            let size = sheet.size();
+            rect()
+                .width(Size::px(size.width() as f32 * scale))
+                .height(Size::px(size.height() as f32 * scale))
+                .child(sheet_rect(view, model, sheet, handles, text_focuses, scale))
+                .children(grab_strips(
+                    view,
+                    model,
+                    scale,
+                    object_layer(sheet.objects().len() + 1),
+                ))
+        }))
 }
 
 fn sheet_rect(
@@ -373,10 +426,18 @@ fn sheet_rect(
                 }
             }
         }))
-        .maybe_child(
-            selected_object
-                .map(|object| selection_frame(object, scale, object_layer(sheet.objects().len()))),
-        )
+        .maybe_child(selected_object.map(|object| {
+            let frame = selection_frame(object, scale, object_layer(sheet.objects().len()));
+            match object {
+                Object::Text(text) => {
+                    let focus = text_focuses.of(text.id());
+                    frame
+                        .cursor(CursorIcon::Text)
+                        .on_pointer_down(move |_| focus.request_focus())
+                }
+                Object::Image(_) => frame,
+            }
+        }))
         .children(resize_handles(
             view,
             model,
@@ -393,6 +454,54 @@ fn sheet_rect(
     } else {
         sheet_rect
     }
+}
+
+const GRAB_WIDTH: f32 = 8.;
+
+fn text_location(object: &Object, point: (f32, f32), scale: f32) -> (f32, f32) {
+    (
+        (point.0 - object.x() as f32) * scale,
+        (point.1 - object.y() as f32) * scale,
+    )
+}
+
+fn text_area_height(object: &Object, shown_height: Option<f32>, scale: f32) -> f32 {
+    let frame_height = object.height() as f32 * scale;
+    shown_height.map_or(frame_height, |height| height.max(frame_height))
+}
+
+fn grab_strips(view: SheetViewState, model: &Model, scale: f32, layer: i16) -> Vec<Element> {
+    let Some(object) = model
+        .selected_object()
+        .filter(|object| object.as_text().is_some())
+    else {
+        return Vec::new();
+    };
+    let shown_height = view.editing.read_shown_height(object.id());
+    let (x, y) = (object.x() as f32 * scale, object.y() as f32 * scale);
+    let (width, height) = (
+        object.width() as f32 * scale,
+        text_area_height(object, shown_height, scale),
+    );
+    let wide = width + GRAB_WIDTH * 2.;
+    [
+        (-GRAB_WIDTH, -GRAB_WIDTH, wide, GRAB_WIDTH),
+        (-GRAB_WIDTH, height, wide, GRAB_WIDTH),
+        (-GRAB_WIDTH, 0., GRAB_WIDTH, height),
+        (width, 0., GRAB_WIDTH, height),
+    ]
+    .into_iter()
+    .map(|(left, top, width, height)| {
+        rect()
+            .layer(layer)
+            .position(Position::new_absolute().left(x + left).top(y + top))
+            .width(Size::px(width))
+            .height(Size::px(height))
+            .cursor(CursorIcon::Move)
+            .on_pointer_down(move |event: Event<PointerEventData>| view.on_grab_down(&event))
+            .into_element()
+    })
+    .collect()
 }
 
 fn resize_handles(view: SheetViewState, model: &Model, scale: f32, bottom: usize) -> Vec<Element> {
