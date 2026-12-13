@@ -10,15 +10,16 @@ const TEXT_OBJECT: &str = "テキストのオブジェクト";
 const RED: [u8; 3] = [255, 0, 0];
 const WINDOW: AccessibilityId = AccessibilityId(0);
 
-struct ShownText {
-    characters: String,
-    underlined: String,
-    cursor: Option<usize>,
+pub(super) struct ShownText {
+    pub(super) characters: String,
+    pub(super) underlined: String,
+    pub(super) cursor: Option<usize>,
+    pub(super) highlights: Vec<(usize, usize)>,
     role: AccessibilityRole,
     area: Area,
 }
 
-fn shown_texts(runner: &TestingRunner) -> Vec<ShownText> {
+pub(super) fn shown_texts(runner: &TestingRunner) -> Vec<ShownText> {
     runner.find_many(|node, element| {
         let accessibility = element.accessibility();
         if accessibility.builder.label() != Some(TEXT_OBJECT) {
@@ -36,13 +37,18 @@ fn shown_texts(runner: &TestingRunner) -> Vec<ShownText> {
             characters,
             underlined,
             cursor: paragraph.cursor_index,
+            highlights: paragraph
+                .highlights
+                .iter()
+                .map(|&(from, to)| (from.min(to), from.max(to)))
+                .collect(),
             role: accessibility.builder.role(),
             area: area_of(&node),
         })
     })
 }
 
-fn press(runner: &mut TestingRunner, key: NamedKey) {
+pub(super) fn press(runner: &mut TestingRunner, key: NamedKey) {
     runner.press_key(Key::Named(key));
     runner.sync_and_update();
 }

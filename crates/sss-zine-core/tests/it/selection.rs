@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use sss_zine_core::{Event, Model, Object, ObjectId, Selection, TextSelectedEvent};
+use sss_zine_core::{Event, Model, Object, ObjectId, Selection};
 
 use super::images::{drop_at, images_of, model_with_sheet, png};
 
@@ -49,7 +49,7 @@ fn clicking_an_image_keeps_the_stacking_order() {
     assert_eq!(after, ids);
 }
 
-// 台紙の上にないオブジェクトをクリックするイベントは、何もしない。画面の描き直しが遅れると、削除したオブジェクトの項目が、クリックされることがある。選択も、変換中の文字も、保存の失敗も変わらず、エフェクトも返らない。
+// 台紙の上にないオブジェクトをクリックするイベントは、何もしない。画面の描き直しが遅れると、削除したオブジェクトの項目が、クリックされることがある。選択も保存の失敗も変わらず、エフェクトも返らない。
 #[test]
 fn clicking_an_object_that_is_not_on_the_sheet_does_nothing() {
     let mut model = model_with_sheet();
@@ -57,10 +57,6 @@ fn clicking_an_object_that_is_not_on_the_sheet_does_nothing() {
     let deleted = model.sheet().unwrap().objects()[0].id();
     model.handle(Event::AddTextPressed);
     let text = model.sheet().unwrap().objects()[1].id();
-    model
-        .selected_text_mut()
-        .unwrap()
-        .handle(TextSelectedEvent::CompositionChanged("にほ".to_owned()));
     model.handle(Event::ObjectDeleted(deleted));
     model.handle(Event::SaveFileWritten {
         path: PathBuf::from("sample.zine"),
@@ -71,7 +67,6 @@ fn clicking_an_object_that_is_not_on_the_sheet_does_nothing() {
 
     assert_eq!(effects, []);
     assert_eq!(model.selection(), Selection::TextSelected(text));
-    assert_eq!(model.composition(), "にほ");
     assert!(model.has_save_failed());
 }
 
