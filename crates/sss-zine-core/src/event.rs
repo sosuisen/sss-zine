@@ -34,10 +34,12 @@ pub enum Event {
     /// [`FileEffect::ReadBackgroundImage`](crate::FileEffect::ReadBackgroundImage) named was
     /// read, or could not be read.
     ///
+    /// The model stops asking for an image in every case. See
+    /// [`Model::is_asking_background_image`](crate::Model::is_asking_background_image).
     /// A PNG or JPEG file waits for the choice of its placement. See
     /// [`Model::pending_background_image`](crate::Model::pending_background_image).
-    /// A file that is not PNG or JPEG, and a file that could not be read, change nothing but
-    /// [`Model::has_background_image_failed`](crate::Model::has_background_image_failed).
+    /// A file that is not PNG or JPEG, and a file that could not be read, change nothing else
+    /// but [`Model::has_background_image_failed`](crate::Model::has_background_image_failed).
     BackgroundImageRead {
         /// The file.
         path: PathBuf,
