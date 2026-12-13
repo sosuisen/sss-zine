@@ -1,11 +1,13 @@
 use std::time::Duration;
 
+use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
 use super::selection::{click_item, frame_areas};
 use super::sheet_view::{
-    Area, drop_files, image_areas, label_area, plain_png, sheet_area, show_sheet, wait_for_color,
+    Area, area_of, drop_files, image_areas, label_area, plain_png, sheet_area, show_sheet,
+    wait_for_color,
 };
 use super::text::{add_sample_text, click, items, labelled_areas, text_areas};
 
@@ -117,4 +119,54 @@ fn delete_button_of_a_text_item_removes_the_text_object() {
     assert!(items(&runner).is_empty());
     assert!(text_areas(&runner).is_empty());
     assert!(label_area(&runner, |text| text == EMPTY).is_some());
+}
+
+fn role_areas(runner: &TestingRunner, role: AccessibilityRole) -> Vec<Area> {
+    runner.find_many(|node, element| {
+        (element.accessibility().builder.role() == role).then(|| area_of(&node))
+    })
+}
+
+fn show_image_and_text(dir: &TempDir) -> TestingRunner {
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    let center = sheet_area(&runner).center();
+    let file = plain_png(dir.path(), "red.png", 200, RED);
+    drop_files(&mut runner, &[file], center);
+    add_sample_text(&mut runner);
+    assert_eq!(names(&runner), ["テキスト", "red.png"]);
+    runner
+}
+
+// フォントのメニューの一覧が開いている間に、選択されていない項目の削除ボタンを押すと、一覧は閉じる。一覧の外でボタンを押したときと同じである。
+#[test]
+fn delete_button_closes_the_open_font_menu() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_image_and_text(&dir);
+    let menu = role_areas(&runner, AccessibilityRole::ComboBox)[0];
+    click(&mut runner, menu.center());
+    runner.sync_and_update();
+    assert!(!role_areas(&runner, AccessibilityRole::ListBoxOption).is_empty());
+
+    press_delete(&mut runner, 1);
+
+    assert_eq!(names(&runner), ["テキスト"]);
+    assert!(role_areas(&runner, AccessibilityRole::ListBoxOption).is_empty());
+}
+
+// フォントサイズの入力欄にフォーカスがある間に、選択されていない項目の削除ボタンを押すと、フォーカスは入力欄から外れ、テキストオブジェクトに戻る。その後に打った文字は、テキストオブジェクトの文字に足される。
+#[test]
+fn delete_button_takes_the_focus_out_of_the_font_size_field() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_image_and_text(&dir);
+    let field = point(role_areas(&runner, AccessibilityRole::TextInput)[0].center());
+    runner.press_cursor(field);
+    runner.sync_and_update();
+    runner.release_cursor(field);
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+
+    press_delete(&mut runner, 1);
+    runner.write_text("a");
+    runner.sync_and_update();
+
+    assert_eq!(names(&runner), ["テキストa"]);
 }
