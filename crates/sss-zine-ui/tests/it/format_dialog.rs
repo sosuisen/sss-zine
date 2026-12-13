@@ -5,7 +5,7 @@ use std::{
     time::Duration,
 };
 
-use accesskit::{NodeId, TreeUpdate};
+use accesskit::{NodeId, Toggled, TreeUpdate};
 use freya_testing::prelude::*;
 use sss_zine_core::{MAX_SAVE_FILE_SIZE, TextAlign, read_zine};
 use tempfile::TempDir;
@@ -71,6 +71,7 @@ fn show_with_text(dir: &TempDir, dialog: &FakeDialog) -> TestingRunner {
 
 struct Choice {
     area: Area,
+    role: AccessibilityRole,
     is_selected: bool,
     is_disabled: bool,
 }
@@ -78,11 +79,15 @@ struct Choice {
 fn choice(runner: &TestingRunner, name: &str) -> Option<Choice> {
     runner.find(|node, element| {
         let accessibility = element.accessibility();
-        (accessibility.builder.role() == AccessibilityRole::Button
-            && accessibility.builder.label() == Some(name))
+        let role = accessibility.builder.role();
+        (matches!(
+            role,
+            AccessibilityRole::CheckBox | AccessibilityRole::RadioButton
+        ) && accessibility.builder.label() == Some(name))
         .then(|| Choice {
             area: area_of(&node),
-            is_selected: accessibility.builder.is_selected() == Some(true),
+            role,
+            is_selected: accessibility.builder.toggled() == Some(Toggled::True),
             is_disabled: accessibility.builder.is_disabled(),
         })
     })
@@ -185,6 +190,29 @@ fn format_button_is_right_of_the_color_code_only_while_a_text_object_is_selected
 fn press_deselect(runner: &mut TestingRunner) {
     let button = label_area(runner, |text| text == DESELECT).expect("missing the button");
     click(runner, button.center());
+}
+
+// 太字と斜体の欄はチェックボックス、4つの揃えの欄はラジオボタンの役割を持ち、選んでいるかどうかを「切り替えの状態」で伝える。
+#[test]
+fn bold_and_italic_are_check_boxes_and_the_aligns_are_radio_buttons() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    press_format_button(&mut runner);
+
+    for name in [BOLD, ITALIC] {
+        assert_eq!(
+            choice(&runner, name).unwrap().role,
+            AccessibilityRole::CheckBox
+        );
+    }
+    for name in [LEFT, CENTER, RIGHT, JUSTIFY] {
+        assert_eq!(
+            choice(&runner, name).unwrap().role,
+            AccessibilityRole::RadioButton
+        );
+    }
+    assert!(choice(&runner, LEFT).unwrap().is_selected);
+    assert!(!choice(&runner, BOLD).unwrap().is_selected);
 }
 
 // 書式のボタンを押すと、書式のダイアログが出る。太字、斜体、4つの揃えの欄と「閉じる」だけが、ダイアログにある。ダイアログは、台紙を隠す背景を持たない。
@@ -465,35 +493,47 @@ fn opening_a_file_keeps_the_dialog_with_the_controls_disabled() {
     assert!(choice(&runner, BOLD).unwrap().is_disabled);
 }
 
-// ダイアログを開いたまま、新しい台紙にすると、ダイアログは閉じる。
+// ダイアログを動かして開いたまま、新しい台紙にしても、ダイアログは同じ位置に残る。選んでいるテキストオブジェクトがないので、欄は押せない。
 #[test]
-fn making_a_new_sheet_closes_the_dialog() {
+fn making_a_new_sheet_keeps_the_dialog_where_it_was() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir, &FakeDialog::default());
     press_format_button(&mut runner);
+    let title = label_area(&runner, |text| text == TITLE).unwrap();
+    drag(&mut runner, title.center(), (60., 40.), true);
+    let moved = label_area(&runner, |text| text == TITLE).unwrap();
+    assert_ne!(moved.left, title.left);
 
     press_new_sheet(&mut runner);
     press_discard(&mut runner);
     press_answer(&mut runner, "作成");
 
-    assert!(!is_dialog_shown(&runner));
+    let kept = label_area(&runner, |text| text == TITLE).expect("the dialog is closed");
+    assert_eq!((kept.left, kept.top), (moved.left, moved.top));
+    assert!(choice(&runner, BOLD).unwrap().is_disabled);
 }
 
-// 保存を確かめるダイアログの「保存しない」と、ダイアログの欄の押下が、描き直す前にまとめて届いても、止まらない。
+// 保存を確かめるダイアログの「保存しない」の押下と、フォーカスのある欄のEnterが、描き直す前にまとめて届いても、止まらない。開いた台紙のテキストオブジェクトの書式は変わらない。
 #[test]
-fn control_press_in_the_same_batch_as_leaving_the_sheet_is_dropped() {
+fn enter_on_a_control_in_the_same_batch_as_leaving_the_sheet_changes_nothing() {
     let dir = TempDir::new().unwrap();
     let dialog = FakeDialog::default();
     dialog.open(Some(file_with_two_formats(dir.path())));
     let mut runner = show_with_text(&dir, &dialog);
     press_format_button(&mut runner);
+    press_choice(&mut runner, BOLD);
     press_open(&mut runner);
-    let mut events = press_events(&runner, "保存しない");
-    events.extend(click_events(choice(&runner, BOLD).unwrap().area.center()));
+    let press = press_events(&runner, "保存しない");
 
-    send_in_one_batch(&mut runner, events);
+    send_up_with_enter(&mut runner, press);
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
 
     assert!(is_dialog_shown(&runner));
+    for (name, format) in [("下", PLAIN), ("上", STYLED)] {
+        let index = item_named(&runner, name);
+        click_item(&mut runner, index);
+        assert_eq!(shown_format(&runner), format, "{name}");
+    }
 }
 
 fn open_settings(runner: &mut TestingRunner) {
@@ -646,6 +686,39 @@ fn escape_twice_in_one_batch_closes_the_dialog_without_panic() {
     assert!(!is_dialog_shown(&runner));
 }
 
+fn drag(runner: &mut TestingRunner, from: (f32, f32), by: (f32, f32), up: bool) {
+    let cursor = |at: (f32, f32)| (f64::from(at.0), f64::from(at.1)).into();
+    runner.send_event(PlatformEvent::Mouse {
+        name: MouseEventName::MouseMove,
+        cursor: cursor(from),
+        button: None,
+    });
+    runner.sync_and_update();
+    for (name, at, button) in [
+        (MouseEventName::MouseDown, from, Some(MouseButton::Left)),
+        (
+            MouseEventName::MouseMove,
+            (from.0 + by.0, from.1 + by.1),
+            None,
+        ),
+    ] {
+        runner.send_event(PlatformEvent::Mouse {
+            name,
+            cursor: cursor(at),
+            button,
+        });
+        runner.sync_and_update();
+    }
+    if up {
+        runner.send_event(PlatformEvent::Mouse {
+            name: MouseEventName::MouseUp,
+            cursor: cursor((from.0 + by.0, from.1 + by.1)),
+            button: Some(MouseButton::Left),
+        });
+        runner.sync_and_update();
+    }
+}
+
 // タイトルバーをドラッグすると、ダイアログは、動かした分だけ動く。マウスのボタンを離した後にマウスを動かしても、動かない。タイトルバーの外をドラッグしても、動かない。
 #[test]
 fn dragging_the_title_bar_moves_the_dialog() {
@@ -656,38 +729,6 @@ fn dragging_the_title_bar_moves_the_dialog() {
     let bold = choice(&runner, BOLD).unwrap().area;
     let from = title.center();
 
-    let drag = |runner: &mut TestingRunner, from: (f32, f32), by: (f32, f32), up: bool| {
-        let cursor = |at: (f32, f32)| (f64::from(at.0), f64::from(at.1)).into();
-        runner.send_event(PlatformEvent::Mouse {
-            name: MouseEventName::MouseMove,
-            cursor: cursor(from),
-            button: None,
-        });
-        runner.sync_and_update();
-        for (name, at, button) in [
-            (MouseEventName::MouseDown, from, Some(MouseButton::Left)),
-            (
-                MouseEventName::MouseMove,
-                (from.0 + by.0, from.1 + by.1),
-                None,
-            ),
-        ] {
-            runner.send_event(PlatformEvent::Mouse {
-                name,
-                cursor: cursor(at),
-                button,
-            });
-            runner.sync_and_update();
-        }
-        if up {
-            runner.send_event(PlatformEvent::Mouse {
-                name: MouseEventName::MouseUp,
-                cursor: cursor((from.0 + by.0, from.1 + by.1)),
-                button: Some(MouseButton::Left),
-            });
-            runner.sync_and_update();
-        }
-    };
     drag(&mut runner, bold.center(), (30., 20.), true);
     assert_eq!(choice(&runner, BOLD).unwrap().area.left, bold.left);
 
@@ -697,6 +738,47 @@ fn dragging_the_title_bar_moves_the_dialog() {
     runner.move_cursor((f64::from(from.0 + 200.), f64::from(from.1 + 200.)));
     runner.sync_and_update();
     assert_eq!(choice(&runner, BOLD).unwrap().area.left, moved.left);
+}
+
+// ウィンドウを小さくすると、はみ出た書式のダイアログは、タイトルバーごとウィンドウの中に戻る。
+#[test]
+fn shrinking_the_window_brings_the_dialog_back_inside() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    press_format_button(&mut runner);
+    let before = label_area(&runner, |text| text == TITLE).unwrap();
+    assert!(before.right() > 400. && before.bottom() > 110.);
+
+    runner.run_in(|| {
+        let mut root_size = Platform::get().current_window().root_size;
+        let mut size = *root_size.peek();
+        size.width = 400.;
+        size.height = 150.;
+        root_size.set(size);
+    });
+    runner.sync_and_update();
+
+    let after = label_area(&runner, |text| text == TITLE).unwrap();
+    assert!(after.right() <= 400. && after.bottom() <= 150., "{after:?}");
+    assert!(after.left >= 0. && after.top >= 0., "{after:?}");
+}
+
+// 欄を押した後で、オブジェクトの一覧の別のテキストオブジェクトを押すと、欄のフォーカスは外れる。Enterを押しても、新しく選んだテキストオブジェクトの書式は変わらない。
+#[test]
+fn pressing_another_text_object_in_the_panel_takes_the_focus_off_the_control() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::answering(dir.path().join("formats.zine"));
+    let mut runner = opened_with_two(&dir, &dialog);
+    let index = item_named(&runner, "下");
+    click_item(&mut runner, index);
+    press_format_button(&mut runner);
+    press_choice(&mut runner, BOLD);
+    let other = item_named(&runner, "上");
+    click_item(&mut runner, other);
+
+    send_in_one_batch(&mut runner, vec![enter_down()]);
+
+    assert_eq!(shown_format(&runner), STYLED);
 }
 
 fn updates_after(runner: &mut TestingRunner, events: Vec<PlatformEvent>) -> Vec<TreeUpdate> {

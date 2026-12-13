@@ -215,6 +215,26 @@ fn justified_text_object_is_stretched_to_the_right_side_on_the_screen() {
     );
 }
 
+// 空白のない日本語の折り返した行は、両端揃えにしても、左揃えと同じ位置で終わる。伸ばされない。
+#[test]
+fn justified_japanese_text_without_spaces_is_not_stretched() {
+    let left = Format {
+        text: "あいうえおかきくけこさしすせそたちつてと",
+        ..PLAIN
+    };
+
+    let plain = screen_ink(&left);
+    let justified = screen_ink(&Format {
+        align: "justify",
+        ..left
+    });
+
+    assert!(
+        (justified.right - plain.right).abs() < 2.,
+        "{plain:?} {justified:?}"
+    );
+}
+
 // 選択して文字を打てる形になったテキストオブジェクトも、太字で描かれる。
 #[test]
 fn selected_bold_text_object_is_drawn_bolder_on_the_screen() {
