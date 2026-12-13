@@ -6,8 +6,9 @@ use sss_zine_core::{
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
-    Clock, FileDialogs, FontFamilies,
+    AppExit, Clock, FileDialogs, FontFamilies, NewSheet,
     background_image_dialog::BackgroundImageDialog,
+    file_menu::FileMenu,
     location_of,
     object_panel::{PanelDrag, PanelState, end_panel_drag, move_panel_drag, object_panel},
     objects::{
@@ -27,9 +28,15 @@ pub(crate) struct SheetView {
     pub(crate) dialogs: State<FileDialogs>,
     pub(crate) families: State<FontFamilies>,
     pub(crate) clock: State<Clock>,
+    pub(crate) new_sheet: NewSheet,
+    pub(crate) exit: State<AppExit>,
 }
 
 impl Component for SheetView {
+    fn render_key(&self) -> DiffKey {
+        DiffKey::U64(self.new_sheet.sheet)
+    }
+
     fn render(&self) -> impl IntoElement {
         let store = self.store;
         let dispatcher = self.dispatcher;
@@ -55,7 +62,11 @@ impl Component for SheetView {
             families: self.families,
         };
         let has_pending_image = store.read().model().pending_background_image().is_some();
-        let is_dialog_shown = *is_settings.read() || has_pending_image;
+        let is_menu_open = use_state(|| false);
+        let is_dialog_shown = *is_settings.read()
+            || has_pending_image
+            || *self.new_sheet.creating.read()
+            || *is_menu_open.read();
         use_selected_text_focus(store, &text_focuses, text_tools, is_dialog_shown);
         let editing = use_text_editing(store, dispatcher);
 
@@ -79,8 +90,7 @@ impl Component for SheetView {
 
         rect()
             .expanded()
-            .horizontal()
-            .content(Content::Flex)
+            .content(Content::flex())
             .background((90, 90, 90))
             .map(resized_handle(*drag.read()), |el, handle| {
                 el.cursor(resize_cursor(handle))
@@ -97,16 +107,25 @@ impl Component for SheetView {
             })
             .on_global_file_hover(move |_| is_file_over.set(true))
             .on_global_file_hover_cancelled(move |_| is_file_over.set(false))
-            .child(
-                rect()
-                    .width(Size::flex(1.))
-                    .height(Size::fill())
-                    .overflow(Overflow::Clip)
-                    .child(toolbar(model, store, dispatcher, dialogs, text_tools))
-                    .child(sheet_area(view, model, sheet, &handles, &text_focuses)),
-            )
-            .child(object_panel(
-                model, &handles, panel, store, dispatcher, dialogs,
+            .child(FileMenu {
+                store,
+                dispatcher,
+                dialogs,
+                new_sheet: self.new_sheet,
+                is_open: is_menu_open,
+                exit: self.exit,
+            })
+            .child(work_area(
+                toolbar(
+                    model,
+                    store,
+                    dispatcher,
+                    dialogs,
+                    self.new_sheet,
+                    text_tools,
+                ),
+                sheet_area(view, model, sheet, &handles, &text_focuses),
+                object_panel(model, &handles, panel, store, dispatcher, dialogs),
             ))
             .maybe_child(has_pending_image.then_some(BackgroundImageDialog {
                 store,
@@ -120,6 +139,23 @@ impl Component for SheetView {
                 shown: is_settings,
             }))
     }
+}
+
+fn work_area(toolbar: Rect, sheet: impl IntoElement, panel: impl IntoElement) -> Rect {
+    rect()
+        .width(Size::fill())
+        .height(Size::flex(1.))
+        .horizontal()
+        .content(Content::Flex)
+        .child(
+            rect()
+                .width(Size::flex(1.))
+                .height(Size::fill())
+                .overflow(Overflow::Clip)
+                .child(toolbar)
+                .child(sheet),
+        )
+        .child(panel)
 }
 
 fn use_selected_text_focus(
@@ -143,7 +179,14 @@ fn use_selected_text_focus(
             is_dialog_shown,
         ),
         |&(text_focus, _, is_tool_focused, is_dialog_shown)| {
-            if let Some(text_focus) = text_focus.filter(|_| !is_tool_focused && !is_dialog_shown) {
+            let Some(text_focus) = text_focus else {
+                return;
+            };
+            if is_dialog_shown {
+                if text_focus.is_focused() {
+                    text_focus.request_unfocus();
+                }
+            } else if !is_tool_focused {
                 text_focus.request_focus();
             }
         },

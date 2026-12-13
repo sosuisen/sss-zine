@@ -39,6 +39,10 @@ impl FakeDialog {
         dialog
     }
 
+    pub(super) fn answer(&self, path: PathBuf) {
+        *self.answer.borrow_mut() = Some(path);
+    }
+
     pub(super) fn opening(path: PathBuf) -> Self {
         let dialog = Self::default();
         dialog.open(Some(path));
@@ -171,13 +175,14 @@ pub(super) fn file_names(dir: &TempDir) -> Vec<String> {
     names
 }
 
-// ツールバーの左の端に、「保存」のボタンがある。ボタンは、台紙より上にある。
+// ツールバーの左の端に、「新規作成」のボタンがある。ボタンは、台紙より上にある。
 #[test]
-fn save_button_is_at_the_left_end_of_the_toolbar() {
+fn new_sheet_button_is_at_the_left_end_of_the_toolbar() {
     let dir = TempDir::new().unwrap();
     let runner = show(&dir, &FakeDialog::default());
 
-    let save = label_area(&runner, |text| text == SAVE).expect("missing the save button");
+    let save =
+        label_area(&runner, |text| text == "新規作成").expect("missing the new sheet button");
     let sheet = sheet_area(&runner);
 
     assert!(save.left < 40., "{save:?}");
