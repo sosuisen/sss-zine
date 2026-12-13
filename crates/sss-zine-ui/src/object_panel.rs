@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 use freya::{elements::image::ImageHandle, prelude::*};
 use sss_zine_core::{
-    DropSide, Event as ModelEvent, ImageObject, Object, ObjectId, Sheet, TextObject,
+    DropSide, Event as ModelEvent, ImageObject, Object, ObjectId, SelectedEvent, Sheet, TextObject,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 
@@ -114,7 +114,7 @@ pub(crate) fn object_panel(
         .height(Size::fill())
         .background((45, 45, 45))
         .color((255, 255, 255))
-        .child(add_text_button(store, dispatcher, dialogs));
+        .child(top_buttons(selected.is_some(), store, dispatcher, dialogs));
     if objects.is_empty() {
         column = column.child(
             rect()
@@ -164,16 +164,32 @@ pub(crate) fn object_panel(
     column.into_element()
 }
 
-fn add_text_button(
-    store: State<Store>,
+fn top_buttons(
+    is_selected: bool,
+    mut store: State<Store>,
     dispatcher: State<Dispatcher>,
     dialogs: State<FileDialogs>,
 ) -> Rect {
-    rect().width(Size::fill()).padding(8.).child(
-        Button::new()
-            .on_press(move |_| send(store, dispatcher, dialogs, ModelEvent::AddTextPressed))
-            .child("テキストを追加"),
-    )
+    rect()
+        .horizontal()
+        .width(Size::fill())
+        .padding(8.)
+        .spacing(8.)
+        .child(
+            Button::new()
+                .on_press(move |_| send(store, dispatcher, dialogs, ModelEvent::AddTextPressed))
+                .child("テキストを追加"),
+        )
+        .child(
+            Button::new()
+                .enabled(is_selected)
+                .on_press(move |_| {
+                    if let Some(mut selected) = dispatcher.peek().selected(&mut store.write()) {
+                        selected.dispatch(SelectedEvent::DeselectPressed);
+                    }
+                })
+                .child("選択解除"),
+        )
 }
 
 fn panel_item(
