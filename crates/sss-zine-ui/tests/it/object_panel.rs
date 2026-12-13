@@ -45,9 +45,9 @@ fn is_inside(inner: Area, outer: Area) -> bool {
         && inner.bottom() <= outer.bottom() + 1.
 }
 
-// オブジェクトパネルは、ウィンドウの右端に、上端から下端まで表示される。幅は240pxである。
+// オブジェクトパネルは、ウィンドウの右端に、メニューの行の下から下端まで表示される。幅は240pxである。
 #[test]
-fn object_panel_fills_the_right_edge_of_the_window() {
+fn object_panel_fills_the_right_edge_of_the_window_below_the_menu() {
     let dir = TempDir::new().unwrap();
 
     let runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
@@ -55,7 +55,9 @@ fn object_panel_fills_the_right_edge_of_the_window() {
     let panel = panel_area(&runner);
     assert_near(panel.width, 240.);
     assert_near(panel.right(), 1024.);
-    assert_near(panel.top, 0.);
+    let menu = label_area(&runner, |text| text == "ファイル").expect("missing the file menu");
+    assert!(menu.bottom() <= panel.top, "{menu:?} {panel:?}");
+    assert!(panel.top < 50., "{panel:?}");
     assert_near(panel.bottom(), 768.);
 }
 

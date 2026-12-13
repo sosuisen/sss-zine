@@ -4,11 +4,13 @@
 //! draws the state of the model.
 //! Every event goes to the model through the dispatcher (`sss-zine-dispatcher`).
 
+mod app_exit;
 mod background;
 mod background_image_dialog;
 mod clock;
 mod color_code;
 mod file_dialogs;
+mod file_menu;
 mod font_families;
 mod font_family_menu;
 mod font_size_field;
@@ -24,11 +26,12 @@ mod text_editor;
 mod toolbar;
 
 use freya::prelude::*;
-use std::path::PathBuf;
+use std::{cell::Cell, path::PathBuf, rc::Rc};
 
 use sss_zine_core::{Event as ModelEvent, OpenFailure, ScreenEffect};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
+pub use app_exit::AppExit;
 pub use clock::Clock;
 use file_dialogs::Answer;
 pub use file_dialogs::FileDialogs;
@@ -42,57 +45,86 @@ use startup_dialog::StartupDialog;
 /// Returns the root of the screen.
 ///
 /// Shows the start-up dialog until the sheet is made or opened, and the sheet after that.
+/// The sheet has the file menu at the top of the window.
 /// The start-up dialog leads to the sheet size dialog when the artist makes a new sheet.
 /// `store` keeps the model that the screen starts from. The screen only reads the model.
 /// Every event of the screen goes to the model through `dispatcher`.
 /// `dialogs` ask the artist where to save the sheet, and which save file to open.
 /// `families` are the font families that the artist can choose for a text object.
 /// `clock` tells the time to the parts of the screen that wait.
+/// `exit` ends the app.
 pub fn root(
     store: Store,
     dispatcher: Dispatcher,
     dialogs: FileDialogs,
     families: FontFamilies,
     clock: Clock,
+    exit: AppExit,
 ) -> impl IntoElement {
+    let exit = use_state(move || exit);
     let dispatcher = use_state(move || dispatcher);
     let store = use_state(move || store);
     let dialogs = use_state(move || dialogs);
     let families = use_state(move || families);
     let clock = use_state(move || clock);
     let creating = use_state(|| false);
+    let sheets = use_state(|| 0_u64);
+    let size_dialog = (*creating.read()).then_some(SheetSizeDialog {
+        store,
+        dispatcher,
+        dialogs,
+        shown: creating,
+        sheets,
+    });
 
     let has_sheet = store.read().model().sheet().is_some();
-    let screen = if has_sheet {
-        SheetView {
+    let root = rect().expanded().child(ContextMenuViewer::new());
+    if has_sheet {
+        root.child(SheetView {
             store,
             dispatcher,
             dialogs,
             families,
             clock,
-        }
-        .into_element()
-    } else if *creating.read() {
-        SheetSizeDialog {
-            store,
-            dispatcher,
-            dialogs,
-            shown: creating,
-        }
-        .into_element()
+            new_sheet: NewSheet {
+                creating,
+                sheets,
+                sheet: *sheets.read(),
+            },
+            exit,
+        })
+        .maybe_child(size_dialog)
+    } else if let Some(size_dialog) = size_dialog {
+        root.child(size_dialog)
     } else {
-        StartupDialog {
+        root.child(StartupDialog {
             store,
             dispatcher,
             dialogs,
             creating,
+        })
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+struct NewSheet {
+    creating: State<bool>,
+    sheets: State<u64>,
+    sheet: u64,
+}
+
+impl NewSheet {
+    fn open(mut self) {
+        if *self.sheets.peek() == self.sheet {
+            self.creating.set(true);
         }
-        .into_element()
-    };
-    rect()
-        .expanded()
-        .child(ContextMenuViewer::new())
-        .child(screen)
+    }
+}
+
+fn press_save(store: State<Store>, dispatcher: State<Dispatcher>, dialogs: State<FileDialogs>) {
+    if store.peek().model().has_unsaved_changes() {
+        send(store, dispatcher, dialogs, ModelEvent::SavePressed);
+    }
 }
 
 fn send(
@@ -236,6 +268,19 @@ fn message(text: impl Into<String>) -> Label {
         .color((200, 0, 0))
         .text_align(TextAlign::Center)
         .text(text.into())
+}
+
+#[derive(Clone, Default)]
+struct PressedInside(Rc<Cell<bool>>);
+
+impl PressedInside {
+    fn mark(&self) {
+        self.0.set(true);
+    }
+
+    fn take(&self) -> bool {
+        self.0.replace(false)
+    }
 }
 
 fn location_of(event: &Event<PointerEventData>) -> (f32, f32) {

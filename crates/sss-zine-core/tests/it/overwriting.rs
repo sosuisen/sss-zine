@@ -8,7 +8,7 @@ use sss_zine_core::{
 use super::images::{drop_at, model_with_sheet, png};
 use super::saving::{model_with_image_and_selected_text, save_to, saved, type_text};
 
-fn saved_as(model: &mut Model, path: &str) {
+pub(super) fn saved_as(model: &mut Model, path: &str) {
     let (path, _) = save_to(model, path);
     model.handle(Event::SaveFileWritten {
         path,
@@ -16,7 +16,7 @@ fn saved_as(model: &mut Model, path: &str) {
     });
 }
 
-fn saved_model() -> Model {
+pub(super) fn saved_model() -> Model {
     let mut model = model_with_image_and_selected_text();
     saved_as(&mut model, "sample.zine");
     model

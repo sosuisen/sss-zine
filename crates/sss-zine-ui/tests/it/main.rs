@@ -7,6 +7,7 @@ mod deleting;
 mod deselecting;
 mod dragging;
 mod exporting;
+mod file_menu;
 mod font_family;
 mod font_size;
 mod mouse;
