@@ -3,8 +3,8 @@ use sss_zine_core::{Event as ModelEvent, Model, Object};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
-    FileDialogs, FontFamilies, font_family_menu::FontFamilyMenu, font_size_field::FontSizeField,
-    open_button, open_failure_text, press_save, send,
+    FileDialogs, FontFamilies, NewSheet, font_family_menu::FontFamilyMenu,
+    font_size_field::FontSizeField, open_button, open_failure_text, press_save, send,
 };
 
 const SAVE_FAILED: &str = "保存できませんでした";
@@ -24,7 +24,7 @@ pub(crate) fn toolbar(
     store: State<Store>,
     dispatcher: State<Dispatcher>,
     dialogs: State<FileDialogs>,
-    mut creating: State<bool>,
+    new_sheet: NewSheet,
     text_tools: TextTools,
 ) -> Rect {
     let mut toolbar = rect()
@@ -39,7 +39,7 @@ pub(crate) fn toolbar(
         .color((255, 255, 255))
         .child(
             Button::new()
-                .on_press(move |_| creating.set(true))
+                .on_press(move |_| new_sheet.open())
                 .child("新規作成"),
         )
         .child(open_button(store, dispatcher, dialogs))
