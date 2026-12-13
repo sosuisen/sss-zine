@@ -211,8 +211,12 @@ pub(super) fn sheet_area(runner: &TestingRunner) -> Area {
 }
 
 fn toolbar_bottom(runner: &TestingRunner) -> f32 {
-    let text = label_area(runner, |text| text.contains("px × ")).expect("missing the toolbar");
-    text.bottom() + text.top
+    runner
+        .find(|node, element| {
+            (element.accessibility().builder.label() == Some("ツールバー")).then(|| area_of(&node))
+        })
+        .expect("missing the toolbar")
+        .bottom()
 }
 
 fn scale_percent(runner: &TestingRunner) -> u32 {
