@@ -6,7 +6,7 @@ use std::{
 };
 
 use sss_zine_core::{
-    BackgroundImageChoice, Event, ImageSelectedEvent, MAX_SAVE_FILE_SIZE, OpenFailure,
+    BackgroundImageChoice, Event, ImageSelectedEvent, Leave, MAX_SAVE_FILE_SIZE, OpenFailure,
     ResizeHandle, ScreenEffect, SelectedEvent, Selection, SheetSize, TextSelectedEvent, read_zine,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
@@ -552,4 +552,48 @@ fn sheet_to_image_writes_the_settings_file() {
         next.model().last_sheet_size(),
         SheetSize::new(40, 30).unwrap()
     );
+}
+
+// 保存していない変更があるときに終了を頼み、確かめるダイアログで「保存」を押すと、インフラが開いているファイルを書き、その結果がモデルに戻って、終了のエフェクトが呼んだ側に返る。
+#[test]
+fn saving_before_quitting_writes_the_file_and_returns_the_exit() {
+    let dir = TempDir::new().unwrap();
+    let (mut store, dispatcher) = start_with_sheet(dir.path());
+    let path = dir.path().join("sample.zine");
+    dispatcher.dispatch(&mut store, Event::SavePathChosen(path.clone()));
+    dispatcher.dispatch(&mut store, Event::AddTextPressed);
+    assert_eq!(
+        dispatcher.dispatch(&mut store, Event::LeaveRequested(Leave::Quit)),
+        []
+    );
+    assert_eq!(store.model().confirming_leave(), Some(Leave::Quit));
+
+    let effects = dispatcher.dispatch(&mut store, Event::LeaveSavePressed);
+
+    assert_eq!(effects, [ScreenEffect::Exit]);
+    let read = read_zine(&fs::read(&path).unwrap(), MAX_SAVE_FILE_SIZE).unwrap();
+    assert_eq!(read.objects().len(), 1);
+    assert!(!store.model().has_unsaved_changes());
+}
+
+// 保存に失敗したときは、終了のエフェクトは返らず、台紙は残る。開いているファイルのフォルダーを消して確かめる。
+#[test]
+fn failed_save_before_quitting_returns_no_exit() {
+    let dir = TempDir::new().unwrap();
+    let (mut store, dispatcher) = start_with_sheet(dir.path());
+    let folder = dir.path().join("folder");
+    fs::create_dir(&folder).unwrap();
+    dispatcher.dispatch(
+        &mut store,
+        Event::SavePathChosen(folder.join("sample.zine")),
+    );
+    fs::remove_dir_all(&folder).ok();
+    dispatcher.dispatch(&mut store, Event::AddTextPressed);
+    dispatcher.dispatch(&mut store, Event::LeaveRequested(Leave::Quit));
+
+    let effects = dispatcher.dispatch(&mut store, Event::LeaveSavePressed);
+
+    assert_eq!(effects, []);
+    assert!(store.model().sheet().is_some());
+    assert!(store.model().has_save_failed());
 }
