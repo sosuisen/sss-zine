@@ -247,3 +247,47 @@ fn choosing_the_current_font_remembers_it() {
     add_text(&mut next);
     assert_eq!(font_families(&next), [Some("Sample Serif".to_owned())]);
 }
+
+// 設定のファイルのフォントが文字列でないときは、新しいテキストオブジェクトは既定のフォントで始まり、台紙のサイズは読まれる。
+#[test]
+fn font_that_is_not_a_string_gives_the_default_font_and_keeps_the_size() {
+    let mut model =
+        model_after_launch(r#"{"sheet_width": 640, "sheet_height": 480, "font_family": 123}"#);
+
+    add_text(&mut model);
+
+    assert_eq!(model.last_sheet_size(), SheetSize::new(640, 480).unwrap());
+    assert_eq!(font_families(&model), [None]);
+}
+
+// 設定のファイルのフォントが空の文字列のときは、新しいテキストオブジェクトは既定のフォントで始まる。
+#[test]
+fn empty_font_name_gives_the_default_font() {
+    let mut model =
+        model_after_launch(r#"{"sheet_width": 640, "sheet_height": 480, "font_family": ""}"#);
+
+    add_text(&mut model);
+
+    assert_eq!(font_families(&model), [None]);
+}
+
+// 設定のファイルの台紙のサイズが壊れているときは、台紙は既定のサイズになり、フォントは読まれる。数でない幅、幅がない、範囲の外の幅である。
+#[test]
+fn broken_sheet_size_gives_the_default_size_and_keeps_the_font() {
+    for settings in [
+        r#"{"sheet_width": "wide", "sheet_height": 480, "font_family": "Sample Serif"}"#,
+        r#"{"sheet_height": 480, "font_family": "Sample Serif"}"#,
+        r#"{"sheet_width": 0, "sheet_height": 480, "font_family": "Sample Serif"}"#,
+    ] {
+        let mut model = model_after_launch(settings);
+
+        add_text(&mut model);
+
+        assert_eq!(model.last_sheet_size(), SheetSize::default(), "{settings}");
+        assert_eq!(
+            font_families(&model),
+            [Some("Sample Serif".to_owned())],
+            "{settings}"
+        );
+    }
+}
