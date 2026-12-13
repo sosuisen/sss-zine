@@ -96,3 +96,16 @@ fn picked_color_paints_the_sheet_while_the_dialog_stays_open() {
     let color = sheet_color(&mut runner);
     assert!(is_dark(color), "{color:?}");
 }
+
+// メニューで規定値を選ぶと、ダイアログを開いたまま、台紙がそのサイズになる。
+#[test]
+fn chosen_preset_resizes_the_sheet_while_the_dialog_stays_open() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_settings(&dir);
+
+    click_label(&mut runner, "ユーザー指定値");
+    click_label(&mut runner, "1:1 - 1000x1000");
+
+    assert!(has_label(&runner, CLOSE));
+    assert!(has_label(&runner, "1000px × 1000px"));
+}
