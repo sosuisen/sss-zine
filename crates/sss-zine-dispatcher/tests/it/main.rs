@@ -6,8 +6,8 @@ use std::{
 };
 
 use sss_zine_core::{
-    Event, MAX_SAVE_FILE_SIZE, OpenFailure, ScreenEffect, SelectedEvent, Selection, SheetSize,
-    TextSelectedEvent, read_zine,
+    Event, ImageSelectedEvent, MAX_SAVE_FILE_SIZE, OpenFailure, ResizeHandle, ScreenEffect,
+    SelectedEvent, Selection, SheetSize, TextSelectedEvent, read_zine,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_infra::Infra;
@@ -144,6 +144,42 @@ fn event_for_the_selected_text_reaches_it() {
 
     let object = store.model().selected_object().unwrap();
     assert_eq!(object.as_text().unwrap().text(), "あa");
+}
+
+// 選択されている画像へのイベントは、その画像に届く。右の辺のハンドルを動かすと、画像の幅が変わる。画像は40px×30pxで、台紙の中央に置かれる。
+#[test]
+fn event_for_the_selected_image_reaches_it() {
+    let dir = TempDir::new().unwrap();
+    let (mut store, dispatcher) = start_with_sheet(dir.path());
+    drop_file(&mut store, &dispatcher, png(dir.path(), "sample.png"));
+
+    dispatcher
+        .selected_image(&mut store)
+        .unwrap()
+        .dispatch(ImageSelectedEvent::Resized {
+            handle: ResizeHandle::Right,
+            x: 500.,
+            y: 0.,
+            ratio: (40, 30),
+        });
+
+    let object = store.model().selected_object().unwrap();
+    assert_eq!(
+        (object.x(), object.width(), object.height()),
+        (380, 120, 30)
+    );
+}
+
+// テキストオブジェクトが選択されているときと、何も選択されていないときは、選択されている画像への道は開かない。
+#[test]
+fn no_way_to_an_image_opens_unless_an_image_is_selected() {
+    let dir = TempDir::new().unwrap();
+    let (mut store, dispatcher) = start_with_sheet(dir.path());
+    assert!(dispatcher.selected_image(&mut store).is_none());
+
+    dispatcher.dispatch(&mut store, Event::AddTextPressed);
+
+    assert!(dispatcher.selected_image(&mut store).is_none());
 }
 
 // 何も選択されていないときは、選択されているオブジェクトへの道も、テキストへの道も開かない。
