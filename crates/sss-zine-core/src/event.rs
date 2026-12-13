@@ -222,4 +222,8 @@ pub enum TextSelectedEvent {
     ///
     /// The text object gets the font size.
     FontSizeChanged(FontSize),
+    /// The artist chose a font in the font menu.
+    ///
+    /// The text object gets the font family. [`None`] gives it the default font.
+    FontFamilyChanged(Option<String>),
 }
