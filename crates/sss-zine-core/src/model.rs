@@ -450,6 +450,10 @@ impl Model {
             self.sheet.is_some(),
             "contract: SavePressed must not arrive before the sheet is made"
         );
+        assert!(
+            self.has_unsaved_changes(),
+            "contract: SavePressed must not arrive without unsaved changes"
+        );
         self.artist_acted();
         if let Some(path) = self.file_path.clone() {
             return self.write_save_file(path);
