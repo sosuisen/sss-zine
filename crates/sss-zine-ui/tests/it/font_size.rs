@@ -3,7 +3,7 @@ use freya_testing::prelude::*;
 use tempfile::TempDir;
 
 use super::selection::frame_areas;
-use super::sheet_view::{Area, area_of, drop_files, label_area, plain_png, show_sheet};
+use super::sheet_view::{Area, area_of, drop_files, label_area, plain_png, sheet_area, show_sheet};
 use super::text::{add_sample_text, click, items};
 use super::typing::compose;
 
@@ -173,4 +173,31 @@ fn field_shows_the_real_size_again_when_it_loses_the_focus() {
 
     assert_eq!(field_text(&runner), "48");
     assert_eq!(shown_font_sizes(&runner), [48.]);
+}
+
+// Enterを押すか、Escを押すか、入力欄の外の台紙をクリックすると、フォーカスは、選択されているテキストオブジェクトに戻る。その後に打った文字は、テキストオブジェクトの文字に足される。
+#[test]
+fn focus_returns_to_the_text_object_when_the_field_is_left() {
+    let leave: [(&str, fn(&mut TestingRunner)); 3] = [
+        ("enter", |runner| press(runner, NamedKey::Enter)),
+        ("escape", |runner| press(runner, NamedKey::Escape)),
+        ("click", |runner| {
+            let sheet = sheet_area(runner);
+            click(runner, (sheet.left + 5., sheet.top + 5.));
+        }),
+    ];
+    for (name, leave) in leave {
+        let dir = TempDir::new().unwrap();
+        let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+        add_sample_text(&mut runner);
+        replace_field_text(&mut runner, "48");
+
+        leave(&mut runner);
+        runner.write_text("a");
+        runner.sync_and_update();
+
+        assert_eq!(shown_characters(&runner), ["テキストa"], "{name}");
+        assert_eq!(field_text(&runner), "48", "{name}");
+        assert!(items(&runner)[0].is_selected, "{name}");
+    }
 }
