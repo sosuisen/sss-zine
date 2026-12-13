@@ -120,6 +120,19 @@ fn pressing_the_file_menu_again_closes_it() {
     assert!(!has_label(&runner, SAVE_AS));
 }
 
+// Escキーを押すと、メニューは閉じる。
+#[test]
+fn escape_closes_the_file_menu() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+    open_menu(&mut runner);
+
+    runner.press_key(Key::Named(NamedKey::Escape));
+    runner.sync_and_update();
+
+    assert!(!has_label(&runner, SAVE_AS));
+}
+
 // メニューの外を押すと、メニューは閉じる。
 #[test]
 fn pressing_outside_the_file_menu_closes_it() {
