@@ -538,9 +538,14 @@ impl SelectedImage<'_> {
     /// The model does not let this happen.
     pub fn handle(&mut self, event: ImageSelectedEvent) {
         match event {
-            ImageSelectedEvent::Resized { handle, x, y, .. } => {
+            ImageSelectedEvent::Resized {
+                handle,
+                x,
+                y,
+                ratio,
+            } => {
                 let image = self.image_mut();
-                let frame = image.frame().resized(handle, (x, y));
+                let frame = image.frame().resized_keeping_ratio(handle, (x, y), ratio);
                 image.set_frame(frame);
                 self.model.artist_acted();
             }
