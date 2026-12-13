@@ -31,6 +31,9 @@ impl Component for SheetSizeDialog {
         let size = SheetSize::parse(&width.read(), &height.read());
 
         let on_create = move |_| {
+            if store.peek().model().sheet().is_some() {
+                return;
+            }
             let size = SheetSize::parse(&width.read(), &height.read())
                 .expect("contract: the create button is disabled while the fields are wrong");
             send(
