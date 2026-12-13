@@ -12,8 +12,9 @@ use serde_json::Number;
 use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 use crate::{
-    BackgroundImage, BackgroundPlacement, ImageObject, Object, ObjectId, RgbColor, Sheet,
-    SheetSize, TextAlign, TextObject, image_object::DecodedImage, text_format::TextFormat,
+    BackgroundImage, BackgroundPlacement, ImageObject, LetterSpacing, LineHeight, Object, ObjectId,
+    RgbColor, Sheet, SheetSize, TextAlign, TextObject, image_object::DecodedImage,
+    text_format::TextFormat,
 };
 
 /// The extension of a save file, without the dot.
@@ -86,6 +87,10 @@ enum ObjectEntry {
         italic: Option<bool>,
         #[serde(default)]
         align: Option<String>,
+        #[serde(default)]
+        letter_spacing: Option<i32>,
+        #[serde(default)]
+        line_height: Option<u32>,
         text: String,
     },
 }
@@ -122,6 +127,8 @@ pub(crate) fn write_zine(sheet: &Sheet) -> Vec<u8> {
                 bold: Some(text.is_bold()),
                 italic: Some(text.is_italic()),
                 align: Some(text.align().name().to_owned()),
+                letter_spacing: Some(text.letter_spacing().get()),
+                line_height: text.line_height().get(),
                 text: text.text().to_owned(),
             },
         })
@@ -347,6 +354,8 @@ fn object_of(
             bold,
             italic,
             align,
+            letter_spacing,
+            line_height,
             text,
         } => Ok(Object::Text(TextObject {
             id,
@@ -364,6 +373,12 @@ fn object_of(
                         TextAlign::from_name(&name)
                     })
                     .ok_or(ReadZineError::Invalid)?,
+                letter_spacing: letter_spacing
+                    .map_or(Ok(LetterSpacing::default()), LetterSpacing::new)
+                    .map_err(|_| ReadZineError::Invalid)?,
+                line_height: line_height
+                    .map_or(Ok(LineHeight::default()), LineHeight::new)
+                    .map_err(|_| ReadZineError::Invalid)?,
             },
             width: positive(width)?,
             height: positive(height)?,

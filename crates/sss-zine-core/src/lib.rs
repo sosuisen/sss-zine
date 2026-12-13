@@ -10,6 +10,8 @@ mod event;
 mod extension;
 mod font_size;
 mod image_object;
+mod letter_spacing;
+mod line_height;
 mod model;
 mod object;
 mod resize;
@@ -29,6 +31,8 @@ pub use event::{Event, ImageSelectedEvent, SelectedEvent, TextSelectedEvent};
 pub use extension::PNG_EXTENSION;
 pub use font_size::{FontSize, FontSizeError};
 pub use image_object::{ImageObject, ObjectId};
+pub use letter_spacing::{LetterSpacing, LetterSpacingError};
+pub use line_height::{LineHeight, LineHeightError};
 pub use model::{
     Leave, Model, OpenFailure, SelectedImage, SelectedObject, SelectedText, Selection,
 };

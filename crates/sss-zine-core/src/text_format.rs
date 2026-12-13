@@ -1,3 +1,5 @@
+use crate::{LetterSpacing, LineHeight};
+
 /// How the lines of a text object sit between its left and right sides.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum TextAlign {
@@ -34,4 +36,6 @@ pub(crate) struct TextFormat {
     pub(crate) bold: bool,
     pub(crate) italic: bool,
     pub(crate) align: TextAlign,
+    pub(crate) letter_spacing: LetterSpacing,
+    pub(crate) line_height: LineHeight,
 }
