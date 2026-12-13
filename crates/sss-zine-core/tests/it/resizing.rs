@@ -224,7 +224,7 @@ fn handles_are_on_the_corners_and_the_middles_of_the_sides() {
     let mut model = model_with_sheet();
     add_text(&mut model);
     resize(&mut model, ResizeHandle::Right, 701., 0.);
-    let text = &texts_of(&model)[0];
+    let text = &model.sheet().unwrap().objects()[0];
     let cases = [
         (ResizeHandle::TopLeft, (300., 350.)),
         (ResizeHandle::Top, (500.5, 350.)),
