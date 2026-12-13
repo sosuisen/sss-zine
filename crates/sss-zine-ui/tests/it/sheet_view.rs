@@ -217,7 +217,7 @@ pub(super) fn sheet_area(runner: &TestingRunner) -> Area {
         .expect("missing the sheet")
 }
 
-fn toolbar_area(runner: &TestingRunner) -> Area {
+pub(super) fn toolbar_area(runner: &TestingRunner) -> Area {
     labelled_areas(runner, "ツールバー")[0]
 }
 
@@ -333,9 +333,9 @@ fn shrunk_sheet_keeps_its_aspect_ratio() {
     assert_near(sheet.height, sheet.width * 1684. / 1192.);
 }
 
-// ツールバーに、今の倍率が表示される。台紙は、その倍率の大きさで表示される。
+// オブジェクトパネルに、今の倍率が表示される。台紙は、その倍率の大きさで表示される。
 #[test]
-fn scale_in_the_bar_is_the_scale_of_the_sheet() {
+fn scale_in_the_panel_is_the_scale_of_the_sheet() {
     let dir = TempDir::new().unwrap();
 
     let runner = show_sheet(dir.path(), (1024., 768.), (1192, 1684));

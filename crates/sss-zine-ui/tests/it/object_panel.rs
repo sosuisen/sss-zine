@@ -6,6 +6,7 @@ use super::sheet_view::{
     Area, area_of, assert_near, drop_files, image_areas, label_area, painted_color, png,
     sheet_area, show_sheet, wait_for_color,
 };
+use super::text::press_add_text;
 
 const PANEL: &str = "オブジェクトパネル";
 const TOOLBAR: &str = "ツールバー";
@@ -103,16 +104,21 @@ fn sheet_size_and_scale_are_on_one_line_below_the_sheet_row_in_the_panel() {
     assert!(size.right() <= scale.left, "{size:?} {scale:?}");
 }
 
-// 台紙のサイズと表示倍率の下に、ほかの表示はない。パネルの一番下にある。
+// 項目が多くてパネルがスクロールするときも、台紙のサイズと表示倍率の行は、「台紙」の行の下で、パネルの一番下にある。
 #[test]
-fn sheet_status_is_at_the_bottom_of_the_object_panel() {
+fn sheet_status_stays_at_the_bottom_of_the_panel_while_the_items_scroll() {
     let dir = TempDir::new().unwrap();
-
-    let runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    for _ in 0..20 {
+        press_add_text(&mut runner);
+    }
 
     let panel = panel_area(&runner);
+    let row = label_area(&runner, |text| text == "台紙").expect("missing the sheet row");
     let size = label_area(&runner, |text| text == "600px × 400px").expect("missing the size");
-    assert!(size.bottom() > panel.bottom() - 40., "{size:?} {panel:?}");
+    assert!(items(&runner).len() >= 20);
+    assert!(row.bottom() <= size.top, "{row:?} {size:?}");
+    assert_near(panel.bottom() - size.bottom(), 8.);
 }
 
 // オブジェクトがないとき、パネルに「オブジェクトはありません」と表示される。画像をドロップすると、消える。

@@ -95,7 +95,7 @@ fn background_chosen_in_the_sheet_size_dialog_paints_the_sheet() {
     assert!(is_dark(color), "{color:?}");
 }
 
-// オブジェクトパネルの一番下に、台紙のサイズと表示倍率の行を除いて、「台紙」の行があり、「設定」のボタンだけがある。「背景色変更」と「サイズ変更」のボタンはない。オブジェクトの項目は、すべてその上にある。台紙の行には、削除のボタンがない。
+// オブジェクトパネルの「台紙」の行には、「設定」のボタンだけがある。「背景色変更」と「サイズ変更」のボタンはない。オブジェクトの項目は、すべてこの行の上にある。この行には、削除のボタンがない。
 #[test]
 fn sheet_row_is_at_the_bottom_of_the_object_panel() {
     let dir = TempDir::new().unwrap();
