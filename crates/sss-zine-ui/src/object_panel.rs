@@ -184,11 +184,9 @@ fn top_buttons(
             Button::new()
                 .enabled(is_selected)
                 .on_press(move |_| {
-                    dispatcher
-                        .peek()
-                        .selected(&mut store.write())
-                        .expect("contract: the deselect button is enabled only while an object is selected")
-                        .dispatch(SelectedEvent::DeselectPressed);
+                    if let Some(mut selected) = dispatcher.peek().selected(&mut store.write()) {
+                        selected.dispatch(SelectedEvent::DeselectPressed);
+                    }
                 })
                 .child("選択解除"),
         )
