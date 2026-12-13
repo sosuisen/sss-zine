@@ -30,4 +30,5 @@ mod startup_dialog;
 mod text;
 mod text_color;
 mod text_color_field;
+mod text_format_drawing;
 mod typing;
