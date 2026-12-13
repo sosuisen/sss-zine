@@ -488,6 +488,12 @@ impl Model {
             .index_of(id)
             .expect("contract: ObjectDeleted must name an object on the sheet");
         sheet.objects.remove(index);
+        if let Selection::ImageSelected(selected) | Selection::TextSelected(selected) =
+            self.selection
+            && selected == id
+        {
+            self.select(Selection::NoSelection);
+        }
     }
 }
 
