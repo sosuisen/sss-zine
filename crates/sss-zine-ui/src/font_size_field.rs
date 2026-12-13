@@ -3,7 +3,7 @@ use sss_zine_core::{FontSize, TextSelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 const FONT_SIZE: &str = "フォントサイズ";
-const FIELD_WIDTH: f32 = 80.;
+const FIELD_WIDTH: f32 = 40.;
 
 #[derive(PartialEq)]
 pub(crate) struct FontSizeField {
