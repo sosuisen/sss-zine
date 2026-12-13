@@ -15,14 +15,14 @@ use super::accessibility::duplicate_children;
 use super::saving::{FakeDialog, press_save, show};
 use super::selection::click_item;
 use super::sheet_size_dialog::{
-    backspaces, color_code_area, color_code_field, send_in_one_batch, type_color_code,
-    typed_character,
+    Field, backspaces, field_in, group_area, send_in_one_batch, typed_character,
 };
 use super::sheet_view::{Area, area_of, label_area, show_sheet_with_dialogs};
 use super::text::{add_sample_text, click};
 use super::typing::shown_texts;
 
 const TEXT_COLOR: &str = "文字の色";
+const TEXT_COLOR_CODE: &str = "文字の色のコード";
 const OPEN: &str = "開く";
 const DESELECT: &str = "選択解除";
 const DELETE: &str = "削除";
@@ -63,14 +63,64 @@ fn press_events(runner: &TestingRunner, name: &str) -> Vec<PlatformEvent> {
     let at = label_area(runner, |text| text == name)
         .unwrap_or_else(|| panic!("missing the button: {name}"))
         .center();
-    [MouseEventName::MouseDown, MouseEventName::MouseUp]
-        .into_iter()
-        .map(|event| PlatformEvent::Mouse {
-            name: event,
-            cursor: (f64::from(at.0), f64::from(at.1)).into(),
-            button: Some(MouseButton::Left),
+    click_events(at)
+}
+
+fn click_events(at: (f32, f32)) -> Vec<PlatformEvent> {
+    [
+        MouseEventName::MouseMove,
+        MouseEventName::MouseDown,
+        MouseEventName::MouseUp,
+    ]
+    .into_iter()
+    .map(|event| PlatformEvent::Mouse {
+        name: event,
+        cursor: (f64::from(at.0), f64::from(at.1)).into(),
+        button: (event != MouseEventName::MouseMove).then_some(MouseButton::Left),
+    })
+    .collect()
+}
+
+fn delete_events(runner: &TestingRunner) -> Vec<PlatformEvent> {
+    let button = runner
+        .find(|node, element| {
+            let accessibility = element.accessibility();
+            (accessibility.builder.role() == AccessibilityRole::Button
+                && accessibility.builder.label() == Some(DELETE))
+            .then(|| area_of(&node))
         })
-        .collect()
+        .expect("missing the delete button");
+    click_events(button.center())
+}
+
+fn send_up_with_a_key(runner: &mut TestingRunner, mut press: Vec<PlatformEvent>) {
+    let up = press.pop().expect("missing the mouse up");
+    for event in press {
+        runner.send_event(event);
+        runner.sync_and_update();
+    }
+    send_in_one_batch(runner, vec![up, typed_character("0")]);
+}
+
+fn code_field(runner: &TestingRunner) -> Field {
+    field_in(runner, TEXT_COLOR_CODE).expect("missing the text color code field")
+}
+
+fn type_code(runner: &mut TestingRunner, text: &str) {
+    runner.click_cursor(code_field(runner).center);
+    runner.sync_and_update();
+    let mut clearing: Vec<PlatformEvent> = (0..12)
+        .map(|_| PlatformEvent::Keyboard {
+            name: KeyboardEventName::KeyDown,
+            key: Key::Named(NamedKey::Delete),
+            code: Code::Unidentified,
+            modifiers: Modifiers::default(),
+        })
+        .collect();
+    clearing.extend(backspaces(12));
+    send_in_one_batch(runner, clearing);
+    runner.write_text(text);
+    runner.sync_and_update();
 }
 
 fn file_with_colors(dir: &Path, colors: [&str; 2]) -> PathBuf {
@@ -123,7 +173,7 @@ fn text_color_field_is_right_of_px_only_while_a_text_object_is_selected() {
 
     let unit = label_area(&runner, |text| text == "px").expect("missing the unit label");
     let swatch = swatch(&runner);
-    let code = color_code_area(&runner).expect("missing the color code field");
+    let code = group_area(&runner, TEXT_COLOR_CODE).expect("missing the color code field");
     assert!(unit.right() <= swatch.left, "{unit:?} {swatch:?}");
     assert!(swatch.right() <= code.left, "{swatch:?} {code:?}");
     assert!(
@@ -132,7 +182,7 @@ fn text_color_field_is_right_of_px_only_while_a_text_object_is_selected() {
     );
     press_button(&mut runner, DESELECT);
     assert!(swatch_area(&runner).is_none());
-    assert!(color_code_area(&runner).is_none());
+    assert!(group_area(&runner, TEXT_COLOR_CODE).is_none());
 }
 
 // 色のコードの欄は、選んでいるテキストオブジェクトの色を示す。別のテキストオブジェクトを選ぶと、その色になる。
@@ -145,10 +195,10 @@ fn code_field_shows_the_color_of_the_selected_text_object() {
     press_button(&mut runner, OPEN);
 
     click_item(&mut runner, 0);
-    assert_eq!(color_code_field(&runner).text, "#0000ff");
+    assert_eq!(code_field(&runner).text, "#0000ff");
 
     click_item(&mut runner, 1);
-    assert_eq!(color_code_field(&runner).text, "#ff0000");
+    assert_eq!(code_field(&runner).text, "#ff0000");
 }
 
 // 色のコードの欄に正しいコードを打つと、Enterを押さなくても、その場で選んでいるテキストオブジェクトの文字の色になる。
@@ -159,7 +209,7 @@ fn valid_code_changes_the_color_of_the_selected_text_object_at_once() {
     let dialog = FakeDialog::answering(saved.clone());
     let mut runner = show_with_text(&dir, &dialog);
 
-    type_color_code(&mut runner, "00ff00");
+    type_code(&mut runner, "00ff00");
     press_save(&mut runner);
 
     assert_eq!(saved_colors(&saved), [RgbColor::new(0, 255, 0)]);
@@ -171,14 +221,14 @@ fn keys_typed_in_the_code_field_do_not_reach_the_selected_text_object() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir, &FakeDialog::default());
 
-    type_color_code(&mut runner, "#12g4");
+    type_code(&mut runner, "#12g4");
     runner.poll(Duration::from_millis(10), Duration::from_millis(300));
     send_in_one_batch(&mut runner, backspaces(5));
     runner.write_text("ff8800");
     runner.poll(Duration::from_millis(10), Duration::from_millis(300));
 
     assert_eq!(shown_characters(&runner), [NEW_TEXT]);
-    assert_eq!(color_code_field(&runner).text, "ff8800");
+    assert_eq!(code_field(&runner).text, "ff8800");
 }
 
 // 正しくない色のコードを打っても、テキストオブジェクトの色は変わらない。欄から離れると、欄は今の色のコードに戻る。
@@ -189,11 +239,11 @@ fn invalid_code_changes_nothing_and_goes_back_when_the_field_is_left() {
     let dialog = FakeDialog::answering(saved.clone());
     let mut runner = show_with_text(&dir, &dialog);
 
-    type_color_code(&mut runner, "#12g4");
+    type_code(&mut runner, "#12g4");
     click_item(&mut runner, 0);
     press_save(&mut runner);
 
-    assert_eq!(color_code_field(&runner).text, "#000000");
+    assert_eq!(code_field(&runner).text, "#000000");
     assert_eq!(saved_colors(&saved), [RgbColor::BLACK]);
 }
 
@@ -204,11 +254,10 @@ fn code_key_in_the_same_batch_as_deselect_is_dropped() {
     let saved = dir.path().join("sample.zine");
     let dialog = FakeDialog::answering(saved.clone());
     let mut runner = show_with_text(&dir, &dialog);
-    type_color_code(&mut runner, "00ff0");
-    let mut events = press_events(&runner, DESELECT);
-    events.push(typed_character("0"));
+    type_code(&mut runner, "00ff0");
+    let events = press_events(&runner, DESELECT);
 
-    send_in_one_batch(&mut runner, events);
+    send_up_with_a_key(&mut runner, events);
     press_save(&mut runner);
 
     assert!(swatch_area(&runner).is_none());
@@ -220,11 +269,10 @@ fn code_key_in_the_same_batch_as_deselect_is_dropped() {
 fn code_key_in_the_same_batch_as_delete_is_dropped() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir, &FakeDialog::default());
-    type_color_code(&mut runner, "00ff0");
-    let mut events = press_events(&runner, DELETE);
-    events.push(typed_character("0"));
+    type_code(&mut runner, "00ff0");
+    let events = delete_events(&runner);
 
-    send_in_one_batch(&mut runner, events);
+    send_up_with_a_key(&mut runner, events);
 
     assert!(swatch_area(&runner).is_none());
     assert!(shown_characters(&runner).is_empty());
@@ -245,7 +293,7 @@ fn picked_color_changes_the_text_color_and_the_code_field() {
     click(&mut runner, (OUTSIDE.0 as f32, OUTSIDE.1 as f32));
     press_save(&mut runner);
 
-    let shown = RgbColor::parse(&color_code_field(&runner).text).unwrap();
+    let shown = RgbColor::parse(&code_field(&runner).text).unwrap();
     assert_eq!(saved_colors(&saved), [shown]);
     assert!(
         shown.red() > 200 && shown.green() < 60 && shown.blue() < 60,
@@ -299,16 +347,9 @@ fn text_color_field_lists_no_child_twice() {
     let deselect = press_events(&runner, DESELECT);
     assert_no_child_twice(&updates_after(&mut runner, deselect), "deselect");
     let item = super::text::items(&runner)[0].area.center();
-    let select = [MouseEventName::MouseDown, MouseEventName::MouseUp]
-        .into_iter()
-        .map(|name| PlatformEvent::Mouse {
-            name,
-            cursor: (f64::from(item.0), f64::from(item.1)).into(),
-            button: Some(MouseButton::Left),
-        })
-        .collect();
+    let select = click_events(item);
     assert_no_child_twice(&updates_after(&mut runner, select), "select");
-    runner.click_cursor(color_code_field(&runner).center);
+    runner.click_cursor(code_field(&runner).center);
     runner.sync_and_update();
     let mut typing = backspaces(1);
     typing.push(typed_character("g"));
