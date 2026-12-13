@@ -37,7 +37,11 @@ pub(super) fn shown_texts(runner: &TestingRunner) -> Vec<ShownText> {
             characters,
             underlined,
             cursor: paragraph.cursor_index,
-            highlights: paragraph.highlights.clone(),
+            highlights: paragraph
+                .highlights
+                .iter()
+                .map(|&(from, to)| (from.min(to), from.max(to)))
+                .collect(),
             role: accessibility.builder.role(),
             area: area_of(&node),
         })
