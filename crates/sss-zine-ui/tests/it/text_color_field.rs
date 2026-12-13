@@ -94,7 +94,7 @@ fn delete_events(runner: &TestingRunner) -> Vec<PlatformEvent> {
     click_events(button.center())
 }
 
-fn send_up_with_a_key(runner: &mut TestingRunner, mut press: Vec<PlatformEvent>) {
+pub(super) fn send_up_with_a_key(runner: &mut TestingRunner, mut press: Vec<PlatformEvent>) {
     let up = press.pop().expect("missing the mouse up");
     for event in press {
         runner.send_event(event);
