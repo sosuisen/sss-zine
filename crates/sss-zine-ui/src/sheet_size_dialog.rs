@@ -1,6 +1,6 @@
 use freya::prelude::*;
 use sss_zine_core::{
-    BackgroundColor, Event as ModelEvent, SHEET_SIZE_PRESETS, SheetSize, SheetSizePreset,
+    Event as ModelEvent, RgbColor, SHEET_SIZE_PRESETS, SheetSize, SheetSizePreset,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 
@@ -35,7 +35,7 @@ impl Component for SheetSizeDialog {
         let height = use_state(move || first.height().to_string());
         let mut background = use_state(move || last_background);
         let mut code = use_state(move || background_of(last_background).to_hex());
-        let parsed_code = BackgroundColor::parse(&code.read());
+        let parsed_code = RgbColor::parse(&code.read());
         let apply_code = move || {
             let (mut code, mut background) = (code, background);
             if let Ok(color) = parse_code(code) {

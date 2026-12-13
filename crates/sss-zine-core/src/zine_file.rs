@@ -12,7 +12,7 @@ use serde_json::Number;
 use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 use crate::{
-    BackgroundColor, BackgroundImage, BackgroundPlacement, ImageObject, Object, ObjectId, Sheet,
+    BackgroundImage, BackgroundPlacement, ImageObject, Object, ObjectId, RgbColor, Sheet,
     SheetSize, TextObject, image_object::DecodedImage,
 };
 
@@ -221,8 +221,8 @@ pub(crate) fn read_zine_from(
     let size = SheetSize::new(manifest.sheet.width, manifest.sheet.height)
         .map_err(|_| ReadZineError::Invalid)?;
     let background = match manifest.sheet.background {
-        None => BackgroundColor::WHITE,
-        Some(hex) => BackgroundColor::from_hex(&hex).ok_or(ReadZineError::Invalid)?,
+        None => RgbColor::WHITE,
+        Some(hex) => RgbColor::from_hex(&hex).ok_or(ReadZineError::Invalid)?,
     };
     let background_image = manifest
         .sheet

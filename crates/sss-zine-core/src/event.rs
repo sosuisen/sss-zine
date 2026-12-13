@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use crate::{BackgroundColor, BackgroundImageChoice, FontSize, ObjectId, ResizeHandle, SheetSize};
+use crate::{BackgroundImageChoice, FontSize, ObjectId, ResizeHandle, RgbColor, SheetSize};
 
 /// What the outside tells the model: what the artist did, and the answers to the effects.
 #[derive(Debug, Clone, PartialEq)]
@@ -12,7 +12,7 @@ pub enum Event {
     /// The sheet gets the color, and the model remembers it for the next new sheet. The model
     /// returns the effect that writes the settings. Choosing the color that the sheet has
     /// already is not an operation of the artist, so it keeps the failure messages.
-    BackgroundColorChosen(BackgroundColor),
+    BackgroundColorChosen(RgbColor),
     /// The artist pressed the button that selects the background image, in the settings of
     /// the sheet.
     ///

@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use crate::{
-    BackgroundColor, BackgroundImage, BackgroundImageChoice, BackgroundPlacement, Effect, Event,
-    FileEffect, ImageObject, ImageSelectedEvent, Object, ObjectId, ScreenEffect, SelectedEvent,
+    BackgroundImage, BackgroundImageChoice, BackgroundPlacement, Effect, Event, FileEffect,
+    ImageObject, ImageSelectedEvent, Object, ObjectId, RgbColor, ScreenEffect, SelectedEvent,
     Sheet, SheetSize, TextObject, TextSelectedEvent,
     extension::{PNG_EXTENSION, with_extension},
     image_object::{DecodedImage, decode},
@@ -35,7 +35,7 @@ pub enum OpenFailure {
 pub struct Model {
     last_sheet_size: SheetSize,
     last_font_family: Option<String>,
-    last_background: BackgroundColor,
+    last_background: RgbColor,
     sheet: Option<Sheet>,
     selection: Selection,
     view_size: Option<(f32, f32)>,
@@ -98,7 +98,7 @@ impl Model {
     /// Returns the background color chosen last, at this launch or an earlier one, or white.
     ///
     /// A new sheet starts with this color.
-    pub fn last_background(&self) -> BackgroundColor {
+    pub fn last_background(&self) -> RgbColor {
         self.last_background
     }
 
@@ -546,7 +546,7 @@ impl Model {
         vec![self.settings_effect()]
     }
 
-    fn choose_background(&mut self, color: BackgroundColor) -> Vec<Effect> {
+    fn choose_background(&mut self, color: RgbColor) -> Vec<Effect> {
         let sheet = self
             .sheet
             .as_mut()
