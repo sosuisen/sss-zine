@@ -8,6 +8,7 @@ use freya_testing::prelude::*;
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
+use super::leaving::press_discard;
 use super::saving::{FakeDialog, press_save, says_that_the_save_failed, show};
 use super::selection::frame_areas;
 use super::sheet_size_dialog::group_area;
@@ -44,6 +45,11 @@ fn press(runner: &mut TestingRunner, text: &str) {
     click(runner, button.center());
     runner.sync_and_update();
     runner.sync_and_update();
+}
+
+fn press_open(runner: &mut TestingRunner) {
+    press(runner, OPEN);
+    press_discard(runner);
 }
 
 fn saved_file(dir: &Path) -> PathBuf {
@@ -108,7 +114,7 @@ fn toolbar_stays_on_one_line_at_1170px_with_the_open_failure() {
     add_sample_text(&mut runner);
     let height = toolbar_area(&runner).height;
 
-    press(&mut runner, OPEN);
+    press_open(&mut runner);
 
     let toolbar = toolbar_area(&runner);
     let code = group_area(&runner, "文字の色のコード").expect("missing the text color code field");
@@ -139,10 +145,10 @@ fn pressing_open_in_the_toolbar_shows_the_open_dialog_every_time() {
     let mut runner = show(&dir, &dialog);
     assert_eq!(dialog.open_asked(), 0);
 
-    press(&mut runner, OPEN);
+    press_open(&mut runner);
     assert_eq!(dialog.open_asked(), 1);
 
-    press(&mut runner, OPEN);
+    press_open(&mut runner);
     assert_eq!(dialog.open_asked(), 2);
     assert_eq!(dialog.asked(), [""; 0]);
 }
@@ -156,7 +162,7 @@ fn file_chosen_from_the_toolbar_replaces_the_sheet() {
     add_sample_text(&mut runner);
     assert_eq!(item_names(&runner).len(), 1);
 
-    press(&mut runner, OPEN);
+    press_open(&mut runner);
 
     assert_shows_the_saved_sheet(&mut runner);
     assert!(!has_label(&runner, "600px × 400px"));
@@ -175,7 +181,7 @@ fn image_of_the_opened_sheet_is_painted_in_place_of_the_image_that_was_there() {
     drop_files(&mut runner, &[red], center);
     wait_for_color(&mut runner, center, RED);
 
-    press(&mut runner, OPEN);
+    press_open(&mut runner);
 
     assert_eq!(item_names(&runner), ["blue.png"]);
     wait_for_color(&mut runner, center, BLUE);
@@ -190,7 +196,7 @@ fn cancelled_open_dialog_changes_nothing_on_the_sheet_screen() {
     add_sample_text(&mut runner);
     let before = item_names(&runner);
 
-    press(&mut runner, OPEN);
+    press_open(&mut runner);
 
     assert_eq!(dialog.open_asked(), 1);
     assert_eq!(dialog.answers_taken(), 1);
@@ -214,7 +220,7 @@ fn file_that_cannot_be_opened_is_told_in_the_toolbar() {
     let before = item_names(&runner);
     assert!(!has_label(&runner, OPEN_FAILED));
 
-    press(&mut runner, OPEN);
+    press_open(&mut runner);
 
     let message = area(&runner, OPEN_FAILED);
     let sheet = sheet_area(&runner);
@@ -231,7 +237,7 @@ fn file_of_a_newer_version_is_told_in_the_toolbar() {
     let dialog = FakeDialog::opening(newer_file(dir.path()));
     let mut runner = show(&dir, &dialog);
 
-    press(&mut runner, OPEN);
+    press_open(&mut runner);
 
     let message = area(&runner, NEWER_VERSION);
     let sheet = sheet_area(&runner);
@@ -247,7 +253,7 @@ fn file_that_is_not_a_save_file_is_told_in_the_toolbar() {
     let dialog = FakeDialog::opening(plain_png(dir.path(), "sample.png", 10, RED));
     let mut runner = show(&dir, &dialog);
 
-    press(&mut runner, OPEN);
+    press_open(&mut runner);
 
     assert!(has_label(&runner, OPEN_FAILED));
     assert!(has_label(&runner, "600px × 400px"));
@@ -259,7 +265,7 @@ fn open_failure_message_goes_away_at_the_next_operation() {
     let dir = TempDir::new().unwrap();
     let dialog = FakeDialog::opening(dir.path().join("missing.zine"));
     let mut runner = show(&dir, &dialog);
-    press(&mut runner, OPEN);
+    press_open(&mut runner);
     assert!(has_label(&runner, OPEN_FAILED));
 
     press_add_text(&mut runner);
@@ -274,11 +280,11 @@ fn open_after_a_failed_open_clears_the_message_and_replaces_the_sheet() {
     let file = saved_file(dir.path());
     let dialog = FakeDialog::opening(dir.path().join("missing.zine"));
     let mut runner = show(&dir, &dialog);
-    press(&mut runner, OPEN);
+    press_open(&mut runner);
     assert!(has_label(&runner, OPEN_FAILED));
     dialog.open(Some(file));
 
-    press(&mut runner, OPEN);
+    press_open(&mut runner);
 
     assert!(!has_label(&runner, OPEN_FAILED));
     assert_shows_the_saved_sheet(&mut runner);
@@ -293,7 +299,7 @@ fn save_failure_message_goes_away_when_open_is_pressed() {
     press_save(&mut runner);
     assert!(says_that_the_save_failed(&runner));
 
-    press(&mut runner, OPEN);
+    press_open(&mut runner);
 
     assert!(!says_that_the_save_failed(&runner));
 }
@@ -306,7 +312,7 @@ fn save_after_an_open_writes_over_the_opened_file() {
     let before = fs::read(&path).unwrap();
     let dialog = FakeDialog::opening(path.clone());
     let mut runner = show(&dir, &dialog);
-    press(&mut runner, OPEN);
+    press_open(&mut runner);
     press_add_text(&mut runner);
 
     press_save(&mut runner);
@@ -454,7 +460,7 @@ fn image_dropped_after_an_open_is_painted_with_the_opened_image() {
     let dir = TempDir::new().unwrap();
     let dialog = FakeDialog::opening(saved_file(dir.path()));
     let mut runner = show(&dir, &dialog);
-    press(&mut runner, OPEN);
+    press_open(&mut runner);
     let sheet = sheet_area(&runner);
     let center = sheet.center();
     let red = plain_png(dir.path(), "red.png", 20, RED);
@@ -465,7 +471,7 @@ fn image_dropped_after_an_open_is_painted_with_the_opened_image() {
     wait_for_color(&mut runner, center, RED);
     wait_for_color(&mut runner, (center.0 - 30., center.1), BLUE);
 
-    press(&mut runner, OPEN);
+    press_open(&mut runner);
 
     assert_eq!(item_names(&runner), ["blue.png"]);
     wait_for_color(&mut runner, center, BLUE);

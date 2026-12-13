@@ -12,6 +12,7 @@ use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use super::accessibility::duplicate_children;
+use super::leaving::press_discard;
 use super::saving::{FakeDialog, press_save, show};
 use super::selection::click_item;
 use super::sheet_size_dialog::{
@@ -186,6 +187,7 @@ fn code_field_shows_the_color_of_the_selected_text_object() {
     dialog.open(Some(file_with_colors(dir.path(), ["#ff0000", "#0000FF"])));
     let mut runner = show(&dir, &dialog);
     press_button(&mut runner, OPEN);
+    press_discard(&mut runner);
 
     click_item(&mut runner, 0);
     assert_eq!(code_field(&runner).text, "#0000ff");
@@ -364,6 +366,7 @@ fn code_key_in_the_same_batch_as_selecting_another_text_object_changes_no_color(
     dialog.answer(file.clone());
     let mut runner = show(&dir, &dialog);
     press_button(&mut runner, OPEN);
+    press_discard(&mut runner);
     click_item(&mut runner, 0);
     type_code(&mut runner, "00ff0");
     let other = super::text::items(&runner)[1].area.center();

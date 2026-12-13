@@ -21,6 +21,29 @@ pub enum Selection {
     TextSelected(ObjectId),
 }
 
+/// What the artist does that leaves the sheet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Leave {
+    /// Open a save file, which takes the place of the sheet.
+    Open,
+    /// Make a new sheet, which takes the place of the sheet.
+    New,
+    /// Quit the app.
+    Quit,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LeaveStage {
+    Asking,
+    Saving,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct PendingLeave {
+    leave: Leave,
+    stage: LeaveStage,
+}
+
 /// Why the save file that the artist chose was not opened.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OpenFailure {
@@ -45,6 +68,7 @@ pub struct Model {
     file_path: Option<PathBuf>,
     saved_sheet: Option<Sheet>,
     pending_save: Option<(PathBuf, Sheet)>,
+    pending_leave: Option<PendingLeave>,
     has_export_failed: bool,
     open_failure: Option<OpenFailure>,
     is_asking_background_image: bool,
@@ -83,6 +107,7 @@ impl Model {
             file_path: None,
             saved_sheet: None,
             pending_save: None,
+            pending_leave: None,
             has_export_failed: false,
             open_failure: None,
             is_asking_background_image: false,
@@ -213,6 +238,16 @@ impl Model {
         self.sheet.is_some() && self.saved_sheet != self.sheet
     }
 
+    /// Returns the action that waits for the answer to the question about unsaved changes.
+    ///
+    /// It is [`Some`] from [`Event::LeaveRequested`] with unsaved changes until the artist
+    /// answers. The screen shows the question while it is [`Some`].
+    pub fn confirming_leave(&self) -> Option<Leave> {
+        self.pending_leave
+            .filter(|pending| pending.stage == LeaveStage::Asking)
+            .map(|pending| pending.leave)
+    }
+
     /// Returns whether the last export of the sheet failed.
     ///
     /// It is true from a sheet that could not be drawn, or a failed write of the PNG file,
@@ -283,11 +318,17 @@ impl Model {
             Event::SaveAsPressed => return self.ask_save_as_path(),
             Event::SavePathChosen(path) => return self.save_to(path),
             Event::SaveCancelled => self.cancel_save(),
-            Event::SaveFileWritten { path, succeeded } => self.save_file_written(path, succeeded),
+            Event::SaveFileWritten { path, succeeded } => {
+                return self.save_file_written(path, succeeded);
+            }
             Event::OpenPressed => return self.ask_open_path(),
             Event::OpenPathChosen(path) => return read_save_file(path),
             Event::OpenCancelled => {}
             Event::SaveFileRead { path, bytes } => self.open_sheet(path, bytes),
+            Event::LeaveRequested(leave) => return self.request_leave(leave),
+            Event::LeaveSavePressed => return self.confirm_save(),
+            Event::LeaveDiscardPressed => return self.confirm_discard(),
+            Event::LeaveCancelPressed => self.confirm_cancel(),
             Event::ExportPressed => return self.ask_export_path(),
             Event::ExportPathChosen(path) => return self.draw_to(path),
             Event::ExportCancelled => self.cancel_export(),
@@ -396,6 +437,61 @@ impl Model {
         self.artist_acted();
     }
 
+    fn request_leave(&mut self, leave: Leave) -> Vec<Effect> {
+        if self.pending_leave.is_some() {
+            return Vec::new();
+        }
+        if self.has_unsaved_changes() {
+            self.pending_leave = Some(PendingLeave {
+                leave,
+                stage: LeaveStage::Asking,
+            });
+            return Vec::new();
+        }
+        self.go_ahead(leave)
+    }
+
+    fn go_ahead(&mut self, leave: Leave) -> Vec<Effect> {
+        match leave {
+            Leave::Open => self.ask_open_path(),
+            Leave::New => vec![Effect::Screen(ScreenEffect::AskNewSheetSize)],
+            Leave::Quit => vec![Effect::Screen(ScreenEffect::Exit)],
+        }
+    }
+
+    fn take_leave(&mut self, stage: LeaveStage) -> Option<Leave> {
+        self.pending_leave
+            .take_if(|pending| pending.stage == stage)
+            .map(|pending| pending.leave)
+    }
+
+    fn confirm_discard(&mut self) -> Vec<Effect> {
+        self.take_leave(LeaveStage::Asking)
+            .map_or_else(Vec::new, |leave| self.go_ahead(leave))
+    }
+
+    fn confirm_cancel(&mut self) {
+        self.take_leave(LeaveStage::Asking);
+    }
+
+    fn confirm_save(&mut self) -> Vec<Effect> {
+        let Some(leave) = self.take_leave(LeaveStage::Asking) else {
+            return Vec::new();
+        };
+        if !self.has_unsaved_changes() {
+            return self.go_ahead(leave);
+        }
+        self.pending_leave = Some(PendingLeave {
+            leave,
+            stage: LeaveStage::Saving,
+        });
+        self.artist_acted();
+        match self.file_path.clone() {
+            Some(path) => self.write_save_file(path),
+            None => self.save_path_question(),
+        }
+    }
+
     fn ask_open_path(&mut self) -> Vec<Effect> {
         self.artist_acted();
         vec![Effect::Screen(ScreenEffect::AskOpenPath)]
@@ -412,6 +508,7 @@ impl Model {
                 self.file_path = Some(path);
                 self.saved_sheet = Some(sheet.clone());
                 self.pending_save = None;
+                self.pending_leave = None;
                 self.sheet = Some(sheet);
                 self.pending_background_image = None;
                 self.select(Selection::NoSelection);
@@ -426,27 +523,30 @@ impl Model {
         }
     }
 
-    fn cancel_save(&self) {
+    fn cancel_save(&mut self) {
         assert!(
             self.sheet.is_some(),
             "contract: SaveCancelled must not arrive before the sheet is made"
         );
+        self.take_leave(LeaveStage::Saving);
     }
 
-    fn save_file_written(&mut self, path: PathBuf, succeeded: bool) {
+    fn save_file_written(&mut self, path: PathBuf, succeeded: bool) -> Vec<Effect> {
         assert!(
             self.sheet.is_some(),
             "contract: SaveFileWritten must not arrive before the sheet is made"
         );
         let Some((_, sheet)) = self.pending_save.take_if(|(pending, _)| *pending == path) else {
-            return;
+            return Vec::new();
         };
-        if succeeded {
-            self.file_path = Some(path);
-            self.saved_sheet = Some(sheet);
-        } else {
+        let leave = self.take_leave(LeaveStage::Saving);
+        if !succeeded {
             self.has_save_failed = true;
+            return Vec::new();
         }
+        self.file_path = Some(path);
+        self.saved_sheet = Some(sheet);
+        leave.map_or_else(Vec::new, |leave| self.go_ahead(leave))
     }
 
     fn ask_save_path(&mut self) -> Vec<Effect> {
@@ -557,6 +657,7 @@ impl Model {
         self.file_path = None;
         self.saved_sheet = None;
         self.pending_save = None;
+        self.pending_leave = None;
         self.pending_background_image = None;
         self.select(Selection::NoSelection);
         self.create_sheet(size)

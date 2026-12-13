@@ -12,6 +12,7 @@ use sss_zine_ui::FontFamilies;
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
+use super::leaving::press_discard;
 use super::saving::{FakeDialog, press_save, says_that_the_save_failed, show};
 use super::selection::{click_item, frame_areas};
 use super::sheet_view::{
@@ -366,6 +367,7 @@ fn font_missing_from_the_computer_keeps_its_name() {
 
     let open = label_area(&runner, |text| text == OPEN).expect("missing the open button");
     click(&mut runner, open.center());
+    press_discard(&mut runner);
     runner.sync_and_update();
     click_item(&mut runner, 0);
 

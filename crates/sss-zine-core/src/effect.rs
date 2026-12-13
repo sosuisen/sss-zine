@@ -30,6 +30,13 @@ pub enum ScreenEffect {
     /// The screen answers with [`Event::OpenPathChosen`](crate::Event::OpenPathChosen) or
     /// [`Event::OpenCancelled`](crate::Event::OpenCancelled).
     AskOpenPath,
+    /// Ask the artist for the size of a new sheet, with the size dialog.
+    ///
+    /// The screen answers with [`Event::NewSheetSizeChosen`](crate::Event::NewSheetSizeChosen)
+    /// or with nothing, when the artist cancels the dialog.
+    AskNewSheetSize,
+    /// End the app.
+    Exit,
     /// Ask the artist where to write the PNG file, with the "save as" dialog of the OS.
     ///
     /// The screen answers with [`Event::ExportPathChosen`](crate::Event::ExportPathChosen)
