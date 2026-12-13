@@ -1,5 +1,6 @@
 //! The integration tests of the model.
 
+mod background;
 mod deleting;
 mod deselecting;
 mod exporting;
