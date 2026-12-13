@@ -4,6 +4,7 @@
 //! It takes events and returns effects.
 
 mod background_color;
+mod background_image;
 mod digits;
 mod effect;
 mod event;
@@ -20,6 +21,9 @@ mod text_object;
 mod zine_file;
 
 pub use background_color::BackgroundColor;
+pub use background_image::{
+    BackgroundFrame, BackgroundImage, BackgroundImageChoice, BackgroundPlacement,
+};
 pub use effect::{Effect, FileEffect, ScreenEffect};
 pub use event::{Event, ImageSelectedEvent, SelectedEvent, TextSelectedEvent};
 pub use extension::PNG_EXTENSION;

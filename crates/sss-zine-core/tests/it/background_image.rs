@@ -364,8 +364,8 @@ fn sheet_to_image_is_placed_in_the_center_after_a_resize() {
 #[test]
 fn placing_clears_the_save_failure() {
     let mut model = model_with_sheet();
-    written(&mut model, false);
     pick(&mut model, &png("sample.png", 20, 10));
+    written(&mut model, false);
     assert!(model.has_save_failed());
 
     model.handle(Event::BackgroundImagePlaced(BackgroundImageChoice::Fit));

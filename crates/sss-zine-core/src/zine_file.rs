@@ -200,7 +200,7 @@ pub(crate) fn read_zine_from(
         .zip(first_id..)
         .map(|(entry, id)| object_of(&mut zip, entry, ObjectId(id), &mut budget))
         .collect::<Result<_, _>>()?;
-    Ok(Sheet::new(size, objects, background))
+    Ok(Sheet::new(size, objects, background, None))
 }
 
 fn check_version(version: &Number) -> Result<(), ReadZineError> {
