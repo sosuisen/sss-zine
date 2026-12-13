@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use crate::{ObjectId, ResizeHandle, SheetSize};
+use crate::{FontSize, ObjectId, ResizeHandle, SheetSize};
 
 /// What the outside tells the model: what the artist did, and the answers to the effects.
 #[derive(Debug, Clone, PartialEq)]
@@ -179,6 +179,10 @@ pub enum SelectedEvent {
         /// The new top edge of the object.
         y: f32,
     },
+    /// The artist gave a font size in the font size field.
+    ///
+    /// The text gets the font size.
+    FontSizeChanged(FontSize),
 }
 
 /// What the screen tells the selected text.
@@ -218,4 +222,8 @@ pub enum TextSelectedEvent {
         /// or the right side does not use it.
         y: f32,
     },
+    /// The artist gave a font size in the font size field.
+    ///
+    /// The text gets the font size.
+    FontSizeChanged(FontSize),
 }
