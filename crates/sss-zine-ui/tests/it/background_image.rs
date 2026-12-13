@@ -17,7 +17,8 @@ use super::sheet_view::{
     area_of, cancelled_dialogs, drop_files, label_area, painted_color, plain_png, sheet_area,
     show_sheet_with_dialogs, start_new_sheet,
 };
-use super::text::items;
+use super::text::{add_sample_text, items};
+use super::typing::type_characters;
 
 const WINDOW: (f32, f32) = (1024., 768.);
 const SHEET: (u32, u32) = (600, 400);
@@ -387,25 +388,44 @@ fn background_image_keeps_its_share_of_a_shrunk_sheet() {
     assert_eq!(at(&mut runner, 0.5, 0.78), WHITE);
 }
 
-// ファイルのダイアログの答えを待つ間に、設定のダイアログを閉じても、止まらない。答えが届くと、置き方のダイアログが出る。
+// ファイルのダイアログの答えを待つ間は、「閉じる」は押せず、押しても設定のダイアログは閉じない。答えが届くと、置き方のダイアログが出て、「閉じる」が押せる。
 #[test]
-fn closing_the_settings_while_the_file_dialog_is_open_does_not_panic() {
+fn close_is_disabled_while_the_file_dialog_is_open() {
     let dir = TempDir::new().unwrap();
     let file = image_file(dir.path(), "sample.png", (100, 50), RED);
     let dialog = FakeDialog::choosing_background(file);
     dialog.hold_background(true);
     let mut runner = show_settings(&dir, &dialog);
+    assert!(!is_disabled(&runner, CLOSE));
     click_label(&mut runner, SELECT);
 
+    assert!(is_disabled(&runner, CLOSE));
     click_label(&mut runner, CLOSE);
-
-    assert!(!has_label(&runner, TITLE));
-    assert!(!has_label(&runner, ACTUAL));
+    assert!(has_label(&runner, TITLE));
     dialog.hold_background(false);
     runner.poll(Duration::from_millis(10), Duration::from_millis(300));
     assert!(has_label(&runner, ACTUAL));
     click_label(&mut runner, FIT);
-    assert_eq!(color_at(&mut runner, 300., 200.), RED);
+    assert!(!is_disabled(&runner, CLOSE));
+    assert_eq!(painted_closed(&mut runner, 300., 200.), RED);
+}
+
+// 置き方のダイアログが出ている間に打った文字は、選択されているテキストオブジェクトには入らない。
+#[test]
+fn typing_under_the_placement_dialog_does_not_reach_the_selected_text_object() {
+    let dir = TempDir::new().unwrap();
+    let file = image_file(dir.path(), "sample.png", (100, 50), RED);
+    let dialog = FakeDialog::choosing_background(file);
+    let mut runner = show_sheet_with_dialogs(dir.path(), WINDOW, SHEET, 1., dialog.dialogs());
+    add_sample_text(&mut runner);
+    let text = items(&runner)[0].name.clone();
+    click_label(&mut runner, SETTINGS);
+    click_label(&mut runner, SELECT);
+    assert!(has_label(&runner, ACTUAL));
+
+    type_characters(&mut runner, "x");
+
+    assert_eq!(items(&runner)[0].name, text);
 }
 
 // 台紙のサイズを変えると、背景画像は、覚えている置き方で置き直される。

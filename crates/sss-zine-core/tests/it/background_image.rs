@@ -236,6 +236,19 @@ fn fit_rounds_a_half_up() {
     assert_eq!(frame_of(&model), frame(0, 149, 1001, 501));
 }
 
+// フィットした結果の辺が0になるほど細長い画像も、辺は1pxになる。
+#[test]
+fn fit_keeps_each_side_at_least_one_pixel() {
+    let mut model = placed(1, 16384, BackgroundImageChoice::Fit);
+
+    model.handle(Event::SheetSizeChanged(SheetSize::new(10, 10).unwrap()));
+
+    assert_eq!(frame_of(&model), frame(4, 0, 1, 10));
+    let mut model = placed(16384, 1, BackgroundImageChoice::Fit);
+    model.handle(Event::SheetSizeChanged(SheetSize::new(10, 10).unwrap()));
+    assert_eq!(frame_of(&model), frame(0, 4, 10, 1));
+}
+
 // 台紙と同じ比の画像をフィットすると、台紙いっぱいになる。
 #[test]
 fn fit_fills_a_sheet_of_the_same_ratio() {
