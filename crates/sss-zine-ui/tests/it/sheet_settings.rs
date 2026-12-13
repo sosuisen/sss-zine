@@ -84,7 +84,7 @@ fn type_into_the_dialog_width(runner: &mut TestingRunner, text: &str) {
     runner.sync_and_update();
 }
 
-fn show_settings(dir: &TempDir) -> TestingRunner {
+pub(super) fn show_settings(dir: &TempDir) -> TestingRunner {
     let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
     click_label(&mut runner, SETTINGS);
     runner
