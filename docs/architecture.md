@@ -121,7 +121,10 @@ UIを直すときに、知っておく。
 - 1つのマウスの動きは、先に全体のハンドラー（`on_global_pointer_move`）に、次にカーソルの下の要素に届く。オブジェクトパネルのドラッグは、この順に頼っている。
 - 押す操作（`on_press`）と、ボタンを押し下げた操作（`on_pointer_down`）は、カーソルの下の要素から親の要素へ順に届く。止めるには、ハンドラーの中で`stop_propagation`を呼ぶ。オブジェクトパネルの項目の削除ボタンは、両方を止める。止めないと、項目が選ばれ、項目のドラッグも始まる。
 - `stop_propagation`は、親の要素へ届くのを止めるだけである。全体のハンドラー（`on_global_pointer_down`、`on_global_pointer_up`）には、そのまま届く。全体のハンドラーへの配達まで止めるのは、`prevent_default`である。そのため、削除ボタンを押しても、フォントのメニューは閉じ、フォントサイズの入力欄からはフォーカスが外れる。
-- 子の並びは、キーを付けない同じ種類の要素を、位置で照らし合わせる。`Input`は、`a11y_id`を最初の1回しか読まない。そのため、`Input`を含む要素の前に子を足すと、位置がずれて、2つの`Input`が同じ`a11y_id`を持ち、AccessKitが「duplicate child」でpanicする。`freya-testing`はこれを確かめない。`Input`を含む同じ種類の兄弟には`key`を付ける（`side_field`）。
+- 子の並びは、キーを付けない要素を、種類（`rect`か`label`か）を問わず、前から位置で照らし合わせる。
+- `Input`は、`a11y_id`を最初の1回しか読まない。そのため、`Input`を含む要素の前に子を足すと、位置がずれて、2つの`Input`が同じ`a11y_id`を持つ。実際のアプリでは、AccessKitが「duplicate child」でpanicする。
+- `freya-testing`は、AccessKitのこの確かめを通さない。テストで確かめるときは、`sync_and_update`が返す`TreeUpdate`に、同じ子が2回出ないかを見る（`tests/it/accessibility.rs`）。
+- 前に子が足されたり消えたりする所の`Input`には、`key`を付ける（`side_field`）。
 - `paragraph`のカーソルの位置は、UTF-16の単位で数える。
 - `freya-edit`の`use_editable`は、最初の文字を一度しか読まない。選択されているテキストオブジェクトが変わったときと、`sss-zine-core`の文字が、エディターの確定した文字と違うときは、`sss-zine-ui`が、エディターの文字を入れ直す（`crates/sss-zine-ui/src/text_editor.rs`）。
 - `freya-edit`の取り消しの履歴は、10ms以内に続いた変更を、1つにまとめる。
