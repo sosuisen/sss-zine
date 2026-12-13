@@ -310,7 +310,7 @@ fn new_text_object_starts_with_the_format_chosen_last() {
     assert_eq!(shown_format(&runner), italic_right);
 }
 
-// ダイアログを開いたまま、台紙の操作を続けられる。テキストオブジェクトを押すと、フォーカスが戻り、打った文字が足される。
+// ダイアログを開いたまま、台紙の操作を続けられる。テキストオブジェクトを押すと、フォーカスが戻り、打った文字が押した位置に入る。
 #[test]
 fn the_sheet_stays_usable_while_the_dialog_is_open() {
     let dir = TempDir::new().unwrap();
@@ -324,7 +324,7 @@ fn the_sheet_stays_usable_while_the_dialog_is_open() {
     runner.poll(Duration::from_millis(10), Duration::from_millis(300));
 
     assert!(is_dialog_shown(&runner));
-    assert_eq!(shown_characters(&runner), [format!("{NEW_TEXT}x")]);
+    assert_eq!(shown_characters(&runner), [format!("x{NEW_TEXT}")]);
 }
 
 // ダイアログの欄にフォーカスがあるときに打った文字は、選んでいるテキストオブジェクトに入らない。
@@ -342,73 +342,108 @@ fn keys_typed_with_a_control_focused_do_not_reach_the_text_object() {
     assert_eq!(shown_characters(&runner), [NEW_TEXT]);
 }
 
-// ダイアログの欄の押下と「選択解除」の押下が、描き直す前にまとめて届いても、止まらない。選択は外れ、書式は変わらない。
+fn enter_down() -> PlatformEvent {
+    PlatformEvent::Keyboard {
+        name: KeyboardEventName::KeyDown,
+        key: Key::Named(NamedKey::Enter),
+        code: Code::Unidentified,
+        modifiers: Modifiers::default(),
+    }
+}
+
+fn send_up_with_enter(runner: &mut TestingRunner, mut press: Vec<PlatformEvent>) {
+    let up = press.pop().expect("missing the mouse up");
+    for event in press {
+        runner.send_event(event);
+        runner.sync_and_update();
+    }
+    send_in_one_batch(runner, vec![up, enter_down()]);
+}
+
+// フォーカスのあるダイアログの欄でEnterを押すと、その欄を押したことになる。
 #[test]
-fn control_press_in_the_same_batch_as_deselect_is_dropped() {
+fn enter_on_a_focused_control_presses_it() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    press_format_button(&mut runner);
+    press_choice(&mut runner, ITALIC);
+    assert_eq!(shown_format(&runner), (false, true, TextAlign::Left));
+
+    send_in_one_batch(&mut runner, vec![enter_down()]);
+
+    assert_eq!(shown_format(&runner), PLAIN);
+}
+
+// 「選択解除」の押下と、フォーカスのある欄のEnterが、描き直す前にまとめて届いても、止まらない。選択は外れ、書式は変わらない。
+#[test]
+fn enter_on_a_control_in_the_same_batch_as_deselect_is_dropped() {
     let dir = TempDir::new().unwrap();
     let saved = dir.path().join("sample.zine");
     let mut runner = show_with_text(&dir, &FakeDialog::answering(saved.clone()));
     press_format_button(&mut runner);
-    let mut events = press_events(&runner, DESELECT);
-    events.extend(click_events(choice(&runner, BOLD).unwrap().area.center()));
+    press_choice(&mut runner, ITALIC);
+    let press = press_events(&runner, DESELECT);
 
-    send_in_one_batch(&mut runner, events);
+    send_up_with_enter(&mut runner, press);
     click_item(&mut runner, 0);
     press_save(&mut runner);
 
-    assert_eq!(saved_formats(&saved), [PLAIN]);
+    assert_eq!(saved_formats(&saved), [(false, true, TextAlign::Left)]);
 }
 
-// ダイアログの欄の押下と、テキストオブジェクトの「削除」の押下が、描き直す前にまとめて届いても、止まらない。テキストオブジェクトは消える。
+// テキストオブジェクトの「削除」の押下と、フォーカスのある欄のEnterが、描き直す前にまとめて届いても、止まらない。テキストオブジェクトは消える。
 #[test]
-fn control_press_in_the_same_batch_as_delete_is_dropped() {
+fn enter_on_a_control_in_the_same_batch_as_delete_is_dropped() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir, &FakeDialog::default());
     press_format_button(&mut runner);
-    let mut events = delete_events(&runner);
-    events.extend(click_events(choice(&runner, ITALIC).unwrap().area.center()));
+    press_choice(&mut runner, ITALIC);
+    let press = delete_events(&runner);
 
-    send_in_one_batch(&mut runner, events);
+    send_up_with_enter(&mut runner, press);
 
     assert!(shown_characters(&runner).is_empty());
     assert!(choice(&runner, ITALIC).unwrap().is_disabled);
 }
 
-// ダイアログの欄の押下と、別のテキストオブジェクトを選ぶ押下が、描き直す前にまとめて届いても、止まらない。どちらのテキストオブジェクトの書式も変わらない。
+// 別のテキストオブジェクトを選ぶ押下と、フォーカスのある欄のEnterが、描き直す前にまとめて届いても、止まらない。新しく選んだテキストオブジェクトの書式は変わらない。
 #[test]
-fn control_press_in_the_same_batch_as_selecting_another_text_object_changes_no_format() {
+fn enter_on_a_control_in_the_same_batch_as_selecting_another_text_object_changes_nothing() {
     let dir = TempDir::new().unwrap();
-    let saved = dir.path().join("sample.zine");
-    let dialog = FakeDialog::answering(saved.clone());
+    let dialog = FakeDialog::answering(dir.path().join("formats.zine"));
     let mut runner = opened_with_two(&dir, &dialog);
-    dialog.answer(dir.path().join("formats.zine"));
     let index = item_named(&runner, "下");
     click_item(&mut runner, index);
     press_format_button(&mut runner);
+    press_choice(&mut runner, BOLD);
     let other = items(&runner)[item_named(&runner, "上")].area.center();
-    let mut events = click_events(other);
-    events.extend(click_events(choice(&runner, RIGHT).unwrap().area.center()));
 
-    send_in_one_batch(&mut runner, events);
+    send_up_with_enter(&mut runner, click_events(other));
     press_save(&mut runner);
 
     assert_eq!(
         saved_formats(&dir.path().join("formats.zine")),
-        [STYLED, PLAIN]
+        [(true, false, TextAlign::Left), STYLED]
     );
 }
 
-// 「閉じる」を、描き直す前に2回まとめて押しても、止まらずにダイアログが閉じる。
+// 「閉じる」の押下を、描き直す前に2回まとめて届けても、止まらずにダイアログが閉じる。
 #[test]
 fn pressing_close_twice_in_one_batch_closes_the_dialog() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir, &FakeDialog::default());
     press_format_button(&mut runner);
     let at = label_area(&runner, |text| text == CLOSE).unwrap().center();
-    let mut events = click_events(at);
-    events.extend(click_events(at));
+    let mut press = click_events(at);
+    let up = press.pop().expect("missing the mouse up");
+    for event in press {
+        runner.send_event(event);
+        runner.sync_and_update();
+    }
+    let mut again = click_events(at);
+    again.insert(0, up);
 
-    send_in_one_batch(&mut runner, events);
+    send_in_one_batch(&mut runner, again);
 
     assert!(!is_dialog_shown(&runner));
 }
