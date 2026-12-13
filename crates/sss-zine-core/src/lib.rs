@@ -3,7 +3,6 @@
 //! This crate does not depend on the GUI library, and it does not touch the outside world.
 //! It takes events and returns effects.
 
-mod background_color;
 mod background_image;
 mod digits;
 mod effect;
@@ -14,13 +13,13 @@ mod image_object;
 mod model;
 mod object;
 mod resize;
+mod rgb_color;
 mod settings;
 mod sheet;
 mod sheet_size;
 mod text_object;
 mod zine_file;
 
-pub use background_color::{BackgroundColor, BackgroundColorError};
 pub use background_image::{
     BackgroundFrame, BackgroundImage, BackgroundImageChoice, BackgroundPlacement,
 };
@@ -32,6 +31,7 @@ pub use image_object::{ImageObject, ObjectId};
 pub use model::{Model, OpenFailure, SelectedImage, SelectedObject, SelectedText, Selection};
 pub use object::Object;
 pub use resize::ResizeHandle;
+pub use rgb_color::{RgbColor, RgbColorError};
 pub use sheet::{DropSide, Sheet};
 pub use sheet_size::{SHEET_SIZE_PRESETS, SheetSize, SheetSizeError, SheetSizePreset};
 pub use text_object::TextObject;
