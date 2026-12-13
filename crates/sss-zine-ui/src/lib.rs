@@ -27,6 +27,7 @@ mod sheet_view;
 mod startup_dialog;
 mod text_color_field;
 mod text_editor;
+mod text_target;
 mod toolbar;
 
 use freya::prelude::*;

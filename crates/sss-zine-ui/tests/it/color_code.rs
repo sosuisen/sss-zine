@@ -1,0 +1,79 @@
+use freya::prelude::*;
+use freya_testing::prelude::*;
+use tempfile::TempDir;
+
+use super::sheet_settings::show_settings;
+use super::sheet_size_dialog::{color_code_area, color_code_field, type_color_code};
+use super::sheet_view::{area_of, cancelled_dialogs, start_new_sheet};
+
+fn new_sheet_dialog(dir: &TempDir) -> TestingRunner {
+    start_new_sheet(dir.path(), (1024., 768.), 1., cancelled_dialogs())
+}
+
+// 新規作成のダイアログの色のコードの欄に7字を打った後、8字目を打っても、欄は7字のままである。
+#[test]
+fn eighth_character_in_the_new_sheet_color_code_is_not_taken() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = new_sheet_dialog(&dir);
+    type_color_code(&mut runner, "#ff0000");
+
+    runner.write_text("1");
+
+    assert_eq!(color_code_field(&runner).text, "#ff0000");
+}
+
+// 台紙の設定のダイアログの色のコードの欄に7字を打った後、8字目を打っても、欄は7字のままである。
+#[test]
+fn eighth_character_in_the_settings_color_code_is_not_taken() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_settings(&dir);
+    type_color_code(&mut runner, "#00ff00");
+
+    runner.write_text("1");
+
+    assert_eq!(color_code_field(&runner).text, "#00ff00");
+}
+
+// IMEの確定のように、1回で届く文字列で欄が7字を超えるときは、その文字列は1字も入らない。7字に切り詰めて入れることはしない。
+#[test]
+fn input_that_would_pass_seven_characters_at_once_is_not_taken_at_all() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = new_sheet_dialog(&dir);
+    type_color_code(&mut runner, "#ff00");
+
+    runner.write_text("0000");
+
+    assert_eq!(color_code_field(&runner).text, "#ff00");
+}
+
+fn shown_code_width(runner: &TestingRunner, code: &str) -> f32 {
+    runner
+        .find_many(|node, element| {
+            Paragraph::try_downcast(element)
+                .filter(|paragraph| {
+                    paragraph
+                        .spans
+                        .iter()
+                        .map(|span| span.text.to_string())
+                        .collect::<String>()
+                        == code
+                })
+                .map(|_| area_of(&node).width)
+        })
+        .into_iter()
+        .next()
+        .expect("missing the color code text")
+}
+
+// いちばん幅の広い7字の色のコード「#DDDDDD」も、内側の余白を含めて、欄の幅に切れずに収まる。16進数の数字と、大文字と小文字の英字のうち、いちばん幅が広いのは「D」である。
+#[test]
+fn widest_color_code_fits_in_the_field() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_settings(&dir);
+
+    type_color_code(&mut runner, "#DDDDDD");
+
+    let field = color_code_area(&runner).unwrap();
+    assert!(shown_code_width(&runner, "#DDDDDD") <= field.width);
+    assert!(field.width < 100.);
+}

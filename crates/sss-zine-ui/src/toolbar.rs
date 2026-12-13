@@ -78,6 +78,7 @@ pub(crate) fn toolbar(
                     dispatcher,
                 })
                 .child(FontSizeField {
+                    id: text.id(),
                     font_size: text.font_size(),
                     focus: text_tools.font_size_focus,
                     store,
