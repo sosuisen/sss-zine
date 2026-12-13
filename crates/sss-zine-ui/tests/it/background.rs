@@ -11,7 +11,7 @@ use super::saving::FakeDialog;
 use super::selection::frame_areas;
 use super::sheet_size_dialog::{
     color_code_area, color_code_field, fields, mouse_at, press_down, send_in_one_batch,
-    type_color_code,
+    type_color_code, typed_character,
 };
 use super::sheet_view::{
     Area, area_of, cancelled_dialogs, drop_files, label_area, painted_color, plain_png, sheet_area,
@@ -371,4 +371,47 @@ fn create_press_in_the_same_batch_as_emptying_the_color_code_is_dropped() {
     send_in_one_batch(&mut runner, events);
 
     assert!(label_area(&runner, |label| label == "台紙サイズ").is_some());
+}
+
+// 色のコードが正しくなる文字を打つと、Enterを押さなくても、色を選ぶ部品がその色になる。
+#[test]
+fn typing_a_valid_color_code_sets_the_picker_color() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = start_new_sheet(dir.path(), WINDOW, 1., cancelled_dialogs());
+
+    type_color_code(&mut runner, "ff0000");
+
+    let picker = picker_area(&runner);
+    let swatch = painted_color(&mut runner, (picker.left + 20., picker.top + 12.));
+    assert_eq!(swatch, RED);
+}
+
+// 色のコードが正しくなる文字を打った後に、正しくない値にすると、「作成」は押せなくなり、理由が表示される。
+#[test]
+fn invalid_value_after_a_valid_color_code_disables_create_and_shows_the_reason() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = start_new_sheet(dir.path(), WINDOW, 1., cancelled_dialogs());
+    type_color_code(&mut runner, "ff0000");
+
+    send_in_one_batch(&mut runner, super::sheet_size_dialog::backspaces(1));
+
+    assert!(label_area(&runner, |label| label == COLOR_CODE_REASON).is_some());
+    assert!(is_disabled(&runner, "作成"));
+}
+
+// 「作成」の押下の後に、色のコードが正しくなる文字が、描き直す前に届いても、止まらない。台紙は、押したときの色で作られる。
+#[test]
+fn valid_key_after_create_in_the_same_batch_does_not_change_the_sheet() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = start_new_sheet(dir.path(), WINDOW, 1., cancelled_dialogs());
+    type_color_code(&mut runner, "ff0000");
+    press_down(&mut runner, "作成");
+    let events = vec![
+        mouse_at(&runner, MouseEventName::MouseUp, "作成"),
+        typed_character("1"),
+    ];
+
+    send_in_one_batch(&mut runner, events);
+
+    assert_eq!(sheet_color(&mut runner), RED);
 }
