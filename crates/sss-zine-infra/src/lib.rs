@@ -44,6 +44,10 @@ impl Infra {
                 let bytes = fs::read(&path).ok();
                 Some(Event::FileRead { path, at, bytes })
             }
+            FileEffect::ReadBackgroundImage { path } => {
+                let bytes = fs::read(&path).ok();
+                Some(Event::BackgroundImageRead { path, bytes })
+            }
             FileEffect::WriteSaveFile { path, bytes } => {
                 let succeeded = replace_file(&path, &bytes).is_ok();
                 Some(Event::SaveFileWritten { path, succeeded })
