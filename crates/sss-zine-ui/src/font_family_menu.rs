@@ -1,4 +1,5 @@
 use freya::prelude::*;
+use sss_zine_core::TextSelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::FontFamilies;
@@ -22,6 +23,11 @@ pub(crate) struct FontFamilyMenu {
 impl Component for FontFamilyMenu {
     fn render(&self) -> impl IntoElement {
         let is_open = use_focus(self.focus)().is_focused();
+        let menu = MenuState {
+            focus: self.focus,
+            store: self.store,
+            dispatcher: self.dispatcher,
+        };
         rect()
             .horizontal()
             .cross_align(Alignment::Center)
@@ -30,8 +36,28 @@ impl Component for FontFamilyMenu {
             .child(
                 rect()
                     .child(menu_button(self.font_family.as_deref(), self.focus))
-                    .maybe(is_open, |el| el.child(font_list(self.families))),
+                    .maybe(is_open, |el| el.child(font_list(self.families, menu))),
             )
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+struct MenuState {
+    focus: AccessibilityId,
+    store: State<Store>,
+    dispatcher: State<Dispatcher>,
+}
+
+impl MenuState {
+    fn choose(mut self, family: Option<String>) {
+        if let Some(mut text) = self
+            .dispatcher
+            .peek()
+            .selected_text(&mut self.store.write())
+        {
+            text.dispatch(TextSelectedEvent::FontFamilyChanged(family));
+        }
+        self.focus.request_unfocus();
     }
 }
 
@@ -59,7 +85,7 @@ fn menu_button(family: Option<&str>, focus: AccessibilityId) -> Rect {
         )
 }
 
-fn font_list(families: State<FontFamilies>) -> Rect {
+fn font_list(families: State<FontFamilies>, menu: MenuState) -> Rect {
     let length = families.read().names().len() + 1;
     let height = (length as f32 * ROW_HEIGHT).min(MAX_LIST_HEIGHT);
     rect().width(Size::px(0.)).height(Size::px(0.)).child(
@@ -70,12 +96,12 @@ fn font_list(families: State<FontFamilies>) -> Rect {
             .background((255, 255, 255))
             .color((0, 0, 0))
             .child(
-                VirtualScrollView::new_with_data(families, |item, families| {
+                VirtualScrollView::new_with_data(families, move |item, families| {
                     let family = item
                         .index
                         .checked_sub(1)
                         .map(|index| families.read().names()[index].clone());
-                    font_row(item.index, family)
+                    font_row(item.index, family, menu)
                 })
                 .length(length)
                 .item_size(ROW_HEIGHT),
@@ -83,7 +109,7 @@ fn font_list(families: State<FontFamilies>) -> Rect {
     )
 }
 
-fn font_row(index: usize, family: Option<String>) -> Element {
+fn font_row(index: usize, family: Option<String>, menu: MenuState) -> Element {
     let name = family.clone().unwrap_or_else(|| DEFAULT_FONT.to_owned());
     rect()
         .key(index)
@@ -91,6 +117,10 @@ fn font_row(index: usize, family: Option<String>) -> Element {
         .height(Size::px(ROW_HEIGHT))
         .padding((0., 10.))
         .main_align(Alignment::Center)
+        .on_press({
+            let family = family.clone();
+            move |_| menu.choose(family.clone())
+        })
         .child(
             label()
                 .a11y_role(AccessibilityRole::ListBoxOption)

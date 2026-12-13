@@ -41,6 +41,9 @@ pub(crate) fn text_paragraph(object: &TextObject, scale: f32, layer: i16) -> Par
         .width(Size::px(object.width() as f32 * scale))
         .color((0, 0, 0))
         .font_size(object.font_size() as f32 * scale)
+        .map(object.font_family(), |el, family| {
+            el.font_family(family.to_owned())
+        })
         .span(object.text().to_owned())
 }
 
