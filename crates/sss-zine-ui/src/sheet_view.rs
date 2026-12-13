@@ -54,13 +54,7 @@ impl Component for SheetView {
             is_settings,
         };
         let text_focuses = use_hook(TextFocuses::default);
-        let font_size_focus = use_a11y();
-        let font_family_focus = use_a11y();
-        let text_tools = TextTools {
-            font_size_focus,
-            font_family_focus,
-            families: self.families,
-        };
+        let text_tools = use_text_tools(self.families);
         let has_pending_image = store.read().model().pending_background_image().is_some();
         let is_menu_open = use_state(|| false);
         let is_confirming_leave = store.read().model().confirming_leave().is_some();
@@ -144,6 +138,14 @@ impl Component for SheetView {
                 dispatcher,
                 dialogs,
             }))
+    }
+}
+
+fn use_text_tools(families: State<FontFamilies>) -> TextTools {
+    TextTools {
+        font_size_focus: use_a11y(),
+        font_family_focus: use_a11y(),
+        families,
     }
 }
 

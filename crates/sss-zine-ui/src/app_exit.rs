@@ -2,11 +2,13 @@ use std::{cell::RefCell, rc::Rc};
 
 use freya::prelude::{CloseDecision, Platform};
 
+type CloseGuard = Rc<dyn Fn() -> CloseDecision>;
+
 /// Ends the app, when the artist quits, and answers the close button of the window.
 #[derive(Clone)]
 pub struct AppExit {
     exit: Rc<dyn Fn()>,
-    close: Rc<RefCell<Option<Rc<dyn Fn() -> CloseDecision>>>>,
+    close: Rc<RefCell<Option<CloseGuard>>>,
 }
 
 impl AppExit {
