@@ -9,6 +9,7 @@ use super::sheet_view::{cancelled_dialogs, start_new_sheet};
 const DIALOG_TITLE: &str = "台紙サイズ";
 const CREATE: &str = "作成";
 const A4: &str = "A4(144dpi) - 1192x1684";
+const POSTCARD: &str = "はがき(288dpi) - 1134x1678";
 const THREE_TO_FOUR: &str = "3:4 - 1200x1600";
 const SQUARE: &str = "1:1 - 1000x1000";
 const NO_PRESET: &str = "ユーザー指定値";
@@ -332,4 +333,44 @@ fn full_width_digit_enters_the_field_as_a_half_width_digit() {
     type_into_width(&mut runner, "０");
 
     assert_eq!(field_texts(&runner), ("11920".into(), "1684".into()));
+}
+
+fn preset_labels_from_top(runner: &TestingRunner) -> Vec<String> {
+    let presets = [A4, POSTCARD, THREE_TO_FOUR, SQUARE];
+    let mut labels: Vec<(f32, String)> = runner.find_many(|node, element| {
+        Label::try_downcast(element)
+            .filter(|label| presets.contains(&label.text.as_ref()))
+            .map(|label| (node.layout().area.center().y, label.text.to_string()))
+    });
+    labels.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut texts: Vec<String> = labels.into_iter().map(|(_, text)| text).collect();
+    texts.dedup();
+    texts
+}
+
+// メニューを開くと、規定値が、A4(144dpi)、はがき(288dpi)、3:4、1:1の順に、上から並ぶ。
+#[test]
+fn opened_menu_lists_a4_then_postcard_then_three_to_four_then_square() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+
+    click_label(&mut runner, A4);
+
+    assert_eq!(
+        preset_labels_from_top(&runner),
+        [A4, POSTCARD, THREE_TO_FOUR, SQUARE]
+    );
+}
+
+// メニューで「はがき(288dpi)」を選ぶと、入力欄に1134と1678が入る。
+#[test]
+fn choosing_the_postcard_preset_fills_its_size() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+
+    click_label(&mut runner, A4);
+    click_label(&mut runner, POSTCARD);
+
+    assert_eq!(field_texts(&runner), ("1134".into(), "1678".into()));
+    assert!(has_label(&runner, POSTCARD));
 }
