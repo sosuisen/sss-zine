@@ -1,5 +1,6 @@
 //! The integration tests of the screen.
 
+mod accessibility;
 mod background;
 mod background_image;
 mod caret;
