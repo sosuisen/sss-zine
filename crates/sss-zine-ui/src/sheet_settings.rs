@@ -24,7 +24,7 @@ pub(crate) struct SheetSettingsDialog {
 
 impl Component for SheetSettingsDialog {
     fn render(&self) -> impl IntoElement {
-        let mut shown = self.shown;
+        let shown = self.shown;
         let store = self.store;
         let dispatcher = self.dispatcher;
         let dialogs = self.dialogs;
@@ -110,21 +110,32 @@ impl Component for SheetSettingsDialog {
         if parsed.is_err() {
             dialog = dialog.child(message(invalid_size_text()));
         }
+        let close = move || {
+            let mut shown = shown;
+            let model = store.peek();
+            let is_busy = model.model().is_asking_background_image()
+                || model.model().pending_background_image().is_some();
+            drop(model);
+            if is_busy || !*shown.peek() {
+                return;
+            }
+            apply_code();
+            apply_size();
+            shown.set(false);
+        };
         overlay(
             dialog.child(
                 dismiss_button()
                     .enabled(!is_asking)
-                    .on_press(move |_| {
-                        if store.peek().model().is_asking_background_image() {
-                            return;
-                        }
-                        apply_code();
-                        apply_size();
-                        shown.set(false);
-                    })
+                    .on_press(move |_| close())
                     .child("閉じる"),
             ),
         )
+        .on_global_key_down(move |event: Event<KeyboardEventData>| {
+            if event.key == Key::Named(NamedKey::Escape) {
+                close();
+            }
+        })
     }
 }
 
