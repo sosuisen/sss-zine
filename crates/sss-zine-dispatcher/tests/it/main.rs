@@ -146,6 +146,29 @@ fn event_for_the_selected_text_reaches_it() {
     assert_eq!(object.as_text().unwrap().text(), "あa");
 }
 
+// 選択されているテキストへのイベントが返したファイルのエフェクトも、インフラが実行する。フォントを選ぶと、設定のファイルに書かれ、次の起動で、新しいテキストオブジェクトがそのフォントで始まる。
+#[test]
+fn file_effect_of_the_selected_text_is_run_by_the_infra() {
+    let dir = TempDir::new().unwrap();
+    let (mut store, dispatcher) = start_with_sheet(dir.path());
+    dispatcher.dispatch(&mut store, Event::AddTextPressed);
+
+    dispatcher
+        .selected_text(&mut store)
+        .unwrap()
+        .dispatch(TextSelectedEvent::FontFamilyChanged(Some(
+            "Sample Serif".to_owned(),
+        )));
+
+    let (mut next, dispatcher) = start_with_sheet(dir.path());
+    dispatcher.dispatch(&mut next, Event::AddTextPressed);
+    let object = next.model().selected_object().unwrap();
+    assert_eq!(
+        object.as_text().unwrap().font_family(),
+        Some("Sample Serif")
+    );
+}
+
 // 選択されている画像へのイベントは、その画像に届く。右の辺のハンドルを動かすと、画像の幅が変わる。画像は40px×30pxで、台紙の中央に置かれる。
 #[test]
 fn event_for_the_selected_image_reaches_it() {
