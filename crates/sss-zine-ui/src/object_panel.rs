@@ -16,7 +16,7 @@ const DRAG_START_DISTANCE: f32 = 4.;
 
 const DELETE_INTERVAL: Duration = Duration::from_millis(500);
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub(crate) struct PanelState {
     pub(crate) drag: State<Option<PanelDrag>>,
     pub(crate) last_delete: State<Option<Instant>>,
@@ -129,7 +129,14 @@ pub(crate) fn object_panel(
                 .height(Size::fill())
                 .children(objects.iter().rev().map(|object| {
                     let id = object.id();
-                    let delete = delete_button(id, panel, store, dispatcher, dialogs);
+                    let delete = DeleteButton {
+                        id,
+                        panel,
+                        store,
+                        dispatcher,
+                        dialogs,
+                    }
+                    .into_element();
                     let (name, content) = match object {
                         Object::Image(image) => (
                             image.file_name(),
@@ -234,31 +241,52 @@ fn drop_line(is_shown: bool) -> Rect {
 
 const DELETE: &str = "削除";
 
-fn delete_button(
+#[derive(PartialEq)]
+struct DeleteButton {
     id: ObjectId,
     panel: PanelState,
     store: State<Store>,
     dispatcher: State<Dispatcher>,
     dialogs: State<FileDialogs>,
-) -> Rect {
-    rect()
-        .a11y_role(AccessibilityRole::Button)
-        .a11y_alt(DELETE)
-        .padding((2., 8.))
-        .corner_radius(4.)
-        .background((70, 70, 70))
-        .color((220, 220, 220))
-        .on_pointer_down(|event: Event<PointerEventData>| event.stop_propagation())
-        .on_press(move |event: Event<PressEventData>| {
-            event.stop_propagation();
-            if panel.allows_delete() {
-                send(store, dispatcher, dialogs, ModelEvent::ObjectDeleted(id));
-            }
-        })
-        .child(label().font_size(12.).text(DELETE))
 }
 
-fn image_item(object: &ImageObject, handle: ImageHandle, delete: Rect) -> Rect {
+impl Component for DeleteButton {
+    fn render(&self) -> impl IntoElement {
+        let mut is_hovered = use_state(|| false);
+        let Self {
+            id,
+            panel,
+            store,
+            dispatcher,
+            dialogs,
+        } = *self;
+        let background = if *is_hovered.read() {
+            (95, 95, 95)
+        } else {
+            (70, 70, 70)
+        };
+        rect()
+            .a11y_role(AccessibilityRole::Button)
+            .a11y_alt(DELETE)
+            .padding((2., 8.))
+            .corner_radius(4.)
+            .background(background)
+            .color((220, 220, 220))
+            .cursor(CursorIcon::Pointer)
+            .on_pointer_over(move |_| is_hovered.set_if_modified(true))
+            .on_pointer_out(move |_| is_hovered.set_if_modified(false))
+            .on_pointer_down(|event: Event<PointerEventData>| event.stop_propagation())
+            .on_press(move |event: Event<PressEventData>| {
+                event.stop_propagation();
+                if panel.allows_delete() {
+                    send(store, dispatcher, dialogs, ModelEvent::ObjectDeleted(id));
+                }
+            })
+            .child(label().font_size(12.).text(DELETE))
+    }
+}
+
+fn image_item(object: &ImageObject, handle: ImageHandle, delete: Element) -> Rect {
     item_content()
         .spacing(4.)
         .child(
@@ -270,11 +298,11 @@ fn image_item(object: &ImageObject, handle: ImageHandle, delete: Rect) -> Rect {
         .child(item_title(object.file_name(), delete))
 }
 
-fn text_item(object: &TextObject, delete: Rect) -> Rect {
+fn text_item(object: &TextObject, delete: Element) -> Rect {
     item_content().child(item_title(object.text().to_owned(), delete))
 }
 
-fn item_title(text: String, delete: Rect) -> Rect {
+fn item_title(text: String, delete: Element) -> Rect {
     rect()
         .horizontal()
         .content(Content::Flex)
