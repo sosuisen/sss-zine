@@ -150,6 +150,7 @@ UIを直すときに、知っておく。
 | 状態と、イベントの型 | 状態は`crates/sss-zine-core/src/model.rs`と`sheet.rs`、イベントは`crates/sss-zine-core/src/event.rs` |
 | イベントごとの動き | `crates/sss-zine-core/tests/it/`のテスト |
 | 画面の組み立て | `crates/sss-zine-ui/src/lib.rs`の`root` |
+| ボタンのアイコン | `crates/sss-zine-ui/src/icon_button.rs`。`IconButton`が、`Button`の中にアイコン（`SvgViewer`）を描き、名前を`TooltipContainer`に出す。名前は、アイコンの`a11y_alt`と、アイコンのノードの値に入れる。Freyaは、ボタンの下の子の値を、ボタンの名前にするためである。SVGは`crates/sss-zine-ui/assets/icons/`にあり、`include_bytes!`で埋め込む。 |
 | OSのダイアログ | `crates/sss-zine-ui/src/os_dialog.rs`。本物のダイアログを出すのは、ここだけである。テストは、`FileDialogs`を差し替える。 |
 | 時刻 | `crates/sss-zine-ui/src/clock.rs`の`Clock`。エントリーポイントは、OSの時計を渡す。テストは、手で進める時計を渡す。 |
 | OSのフォントの一覧 | `crates/sss-zine/src/main.rs`。本物の一覧を読むのは、ここだけである。テストは、決まった名前の`FontFamilies`を渡す。 |

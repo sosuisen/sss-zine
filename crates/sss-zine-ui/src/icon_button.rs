@@ -1,0 +1,83 @@
+use freya::prelude::*;
+
+const ICON_SIZE: f32 = 20.;
+const DISABLED_COLOR: (u8, u8, u8) = (160, 160, 160);
+
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Icon {
+    NewSheet,
+    Open,
+    Save,
+    Export,
+    AddText,
+    Deselect,
+    Delete,
+    Settings,
+}
+
+impl Icon {
+    pub(crate) fn svg(self) -> &'static [u8] {
+        match self {
+            Self::NewSheet => include_bytes!("../assets/icons/file-plus.svg"),
+            Self::Open => include_bytes!("../assets/icons/folder-open.svg"),
+            Self::Save => include_bytes!("../assets/icons/save.svg"),
+            Self::Export => include_bytes!("../assets/icons/image-down.svg"),
+            Self::AddText => include_bytes!("../assets/icons/type.svg"),
+            Self::Deselect => include_bytes!("../assets/icons/square-dashed-x-corner.svg"),
+            Self::Delete => include_bytes!("../assets/icons/trash-2.svg"),
+            Self::Settings => include_bytes!("../assets/icons/settings.svg"),
+        }
+    }
+}
+
+pub(crate) fn icon(icon: Icon, size: f32) -> SvgViewer {
+    SvgViewer::new(icon.svg())
+        .width(Size::px(size))
+        .height(Size::px(size))
+}
+
+#[derive(PartialEq)]
+pub(crate) struct IconButton {
+    icon: Icon,
+    name: &'static str,
+    enabled: bool,
+    on_press: EventHandler<Event<PressEventData>>,
+}
+
+impl IconButton {
+    pub(crate) fn new(
+        icon: Icon,
+        name: &'static str,
+        on_press: impl Into<EventHandler<Event<PressEventData>>>,
+    ) -> Self {
+        Self {
+            icon,
+            name,
+            enabled: true,
+            on_press: on_press.into(),
+        }
+    }
+
+    pub(crate) fn enabled(mut self, enabled: bool) -> Self {
+        self.enabled = enabled;
+        self
+    }
+}
+
+impl Component for IconButton {
+    fn render(&self) -> impl IntoElement {
+        let name = self.name;
+        let color = (!self.enabled).then_some(Color::from(DISABLED_COLOR));
+        TooltipContainer::new(Tooltip::new_text(name)).child(
+            Button::new()
+                .enabled(self.enabled)
+                .on_press(self.on_press.clone())
+                .child(
+                    icon(self.icon, ICON_SIZE)
+                        .a11y_alt(name)
+                        .a11y_builder(move |node| node.set_value(name))
+                        .map(color, |el, color| el.color(color)),
+                ),
+        )
+    }
+}

@@ -125,9 +125,7 @@ fn sheet_row_is_at_the_bottom_of_the_object_panel() {
     assert!(label_area(&runner, |text| text == "背景色変更").is_none());
     assert!(label_area(&runner, |text| text == "サイズ変更").is_none());
     let deletes = runner.find_many(|node, element| {
-        freya::prelude::Label::try_downcast(element)
-            .filter(|label| label.text == "削除")
-            .map(|_| area_of(&node))
+        (element.accessibility().builder.label() == Some("削除")).then(|| area_of(&node))
     });
     assert_eq!(deletes.len(), 1);
 }

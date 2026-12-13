@@ -11,6 +11,7 @@ mod exporting;
 mod file_menu;
 mod font_family;
 mod font_size;
+mod icon_buttons;
 mod mouse;
 mod object_panel;
 mod opening;
