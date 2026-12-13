@@ -151,13 +151,13 @@ impl Component for FormatDialog {
                             .spacing(6.)
                             .child(choice(
                                 BOLD,
-                                focuses.bold,
+                                (AccessibilityRole::CheckBox, focuses.bold),
                                 selected.map(|_| is_bold),
                                 move || send(TextSelectedEvent::BoldChanged(!is_bold)),
                             ))
                             .child(choice(
                                 ITALIC,
-                                focuses.italic,
+                                (AccessibilityRole::CheckBox, focuses.italic),
                                 selected.map(|_| is_italic),
                                 move || send(TextSelectedEvent::ItalicChanged(!is_italic)),
                             )),
@@ -193,7 +193,7 @@ fn align_row(
                 .map(|((name, align), focus)| {
                     choice(
                         name,
-                        focus,
+                        (AccessibilityRole::RadioButton, focus),
                         selected.map(|selected| selected.align == align),
                         move || send(TextSelectedEvent::AlignChanged(align)),
                     )
@@ -204,7 +204,7 @@ fn align_row(
 
 fn choice(
     name: &'static str,
-    focus: AccessibilityId,
+    (role, focus): (AccessibilityRole, AccessibilityId),
     state: Option<bool>,
     on_press: impl Fn() + 'static,
 ) -> Rect {
@@ -217,11 +217,11 @@ fn choice(
     };
     rect()
         .a11y_id(focus)
-        .a11y_role(AccessibilityRole::Button)
+        .a11y_role(role)
         .a11y_alt(name)
         .a11y_enabled(is_enabled)
         .a11y_focusable(is_enabled)
-        .a11y_builder(move |node| node.set_selected(is_chosen))
+        .a11y_builder(move |node| node.set_toggled(is_chosen.into()))
         .padding((6., 10.))
         .corner_radius(4.)
         .background(background)
