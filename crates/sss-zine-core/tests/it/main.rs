@@ -28,5 +28,6 @@ mod sheet_size;
 mod text;
 mod text_color;
 mod text_format;
+mod text_shadow;
 mod typing;
 mod view;
