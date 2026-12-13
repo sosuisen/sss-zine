@@ -1,7 +1,6 @@
 use sss_zine_core::{Model, SelectedEvent, Selection, TextSelectedEvent};
 
 use super::images::{images_of, model_with_sheet};
-use super::saving::type_text;
 use super::selection::model_with_images;
 use super::text::{add_text, texts_of};
 
@@ -30,7 +29,6 @@ fn deselect_button_clears_the_selection_of_an_image() {
 fn deselect_button_drops_the_composition_of_the_selected_text() {
     let mut model = model_with_sheet();
     add_text(&mut model);
-    type_text(&mut model, "sample");
     model
         .selected_text_mut()
         .unwrap()
@@ -40,5 +38,5 @@ fn deselect_button_drops_the_composition_of_the_selected_text() {
 
     assert_eq!(model.selection(), Selection::NoSelection);
     assert_eq!(model.composition(), "");
-    assert_eq!(texts_of(&model)[0].text(), "sample");
+    assert_eq!(texts_of(&model)[0].text(), "テキスト");
 }
