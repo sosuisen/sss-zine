@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
@@ -58,6 +60,11 @@ fn shown_characters(runner: &TestingRunner) -> Vec<String> {
 fn press(runner: &mut TestingRunner, key: NamedKey) {
     runner.press_key(Key::Named(key));
     runner.sync_and_update();
+}
+
+fn leave_field_by(runner: &mut TestingRunner, key: NamedKey) {
+    press(runner, key);
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
 }
 
 fn focus_field(runner: &mut TestingRunner) {
@@ -176,7 +183,7 @@ fn field_shows_the_real_size_again_when_it_loses_the_focus() {
     replace_field_text(&mut runner, "48");
     replace_field_text(&mut runner, "12a");
 
-    press(&mut runner, NamedKey::Escape);
+    leave_field_by(&mut runner, NamedKey::Escape);
 
     assert_eq!(field_text(&runner), "48");
     assert_eq!(shown_font_sizes(&runner), [48.]);
@@ -186,8 +193,8 @@ fn field_shows_the_real_size_again_when_it_loses_the_focus() {
 #[test]
 fn focus_returns_to_the_text_object_when_the_field_is_left() {
     let leave: [(&str, Leave); 3] = [
-        ("enter", |runner| press(runner, NamedKey::Enter)),
-        ("escape", |runner| press(runner, NamedKey::Escape)),
+        ("enter", |runner| leave_field_by(runner, NamedKey::Enter)),
+        ("escape", |runner| leave_field_by(runner, NamedKey::Escape)),
         ("click", |runner| {
             let sheet = sheet_area(runner);
             click(runner, (sheet.left + 5., sheet.top + 5.));
