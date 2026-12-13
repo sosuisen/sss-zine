@@ -7,7 +7,9 @@ use super::sheet_settings::show_settings;
 use super::sheet_size_dialog::{
     color_code_field, fields, focus_width, mouse_at, press_down, send_in_one_batch,
 };
-use super::sheet_view::{cancelled_dialogs, label_area, show_sheet, start_new_sheet};
+use super::sheet_view::{
+    cancelled_dialogs, label_area, plain_png, show_sheet, show_sheet_with_dialogs, start_new_sheet,
+};
 use super::text::{add_sample_text, items};
 
 const SETTINGS: &str = "設定";
@@ -340,4 +342,50 @@ fn second_escape_closes_the_size_dialog_after_the_question() {
     press_escape(&mut launched.runner);
 
     assert!(!has_label(&launched.runner, DIALOG_TITLE));
+}
+
+fn settings_asking_for_a_background_image(dir: &TempDir, is_held: bool) -> TestingRunner {
+    let file = plain_png(dir.path(), "sample.png", 20, [255, 0, 0]);
+    let dialog = FakeDialog::choosing_background(file);
+    dialog.hold_background(is_held);
+    let mut runner =
+        show_sheet_with_dialogs(dir.path(), (1024., 768.), (600, 400), 1., dialog.dialogs());
+    let settings = label_area(&runner, |label| label == SETTINGS).expect("missing the button");
+    click_at(
+        &mut runner,
+        (
+            f64::from(settings.center().0),
+            f64::from(settings.center().1),
+        ),
+    );
+    let select = label_area(&runner, |label| label == "選択").expect("missing the button");
+    click_at(
+        &mut runner,
+        (f64::from(select.center().0), f64::from(select.center().1)),
+    );
+    runner
+}
+
+// 背景画像のファイルを尋ねている間にEscを押しても、台紙の設定のダイアログは閉じない。
+#[test]
+fn escape_while_the_background_image_is_asked_keeps_the_settings_dialog() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = settings_asking_for_a_background_image(&dir, true);
+
+    press_escape(&mut runner);
+
+    assert!(has_label(&runner, SETTINGS_TITLE));
+}
+
+// 背景画像の置き方を選ぶダイアログが出ている間にEscを押しても、台紙の設定のダイアログは閉じない。
+#[test]
+fn escape_while_the_placement_is_chosen_keeps_the_settings_dialog() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = settings_asking_for_a_background_image(&dir, false);
+    runner.sync_and_update();
+    assert!(has_label(&runner, "等倍で置く"));
+
+    press_escape(&mut runner);
+
+    assert!(has_label(&runner, SETTINGS_TITLE));
 }
