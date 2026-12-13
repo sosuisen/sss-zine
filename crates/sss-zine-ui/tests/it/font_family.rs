@@ -17,7 +17,8 @@ use super::saving::{FakeDialog, press_save, says_that_the_save_failed, show};
 use super::selection::{click_item, frame_areas};
 use super::sheet_size_dialog::send_in_one_batch;
 use super::sheet_view::{
-    Area, area_of, drop_files, label_area, plain_png, sheet_area, show_sheet, show_sheet_with_fonts,
+    Area, area_of, drop_files, label_area, painted_color, plain_png, sheet_area, show_sheet,
+    show_sheet_with_fonts,
 };
 use super::text::{add_sample_text, click, items, press_add_text};
 use super::typing::{compose, type_characters};
@@ -539,4 +540,38 @@ fn row_and_another_text_object_pressed_together_change_no_font() {
 
         assert_eq!(fonts, [None, None], "row first: {row_first}");
     }
+}
+
+fn list_area(runner: &TestingRunner) -> Area {
+    runner
+        .find_many(|node, _| {
+            let area = area_of(&node);
+            (area.width == 280.).then_some(area)
+        })
+        .into_iter()
+        .next()
+        .expect("missing the font list")
+}
+
+// 開いた一覧の左の端に、灰色（128,128,128）の1pxの枠の線が描かれる。端は画素の途中にあり、線はぼけて描かれるので、端の前後の画素のどれかが、その灰色に近いことを確かめる。線の内側は、一覧の白い背景である。白い台紙の上でも、一覧と台紙の境が見える。
+#[test]
+fn open_list_has_a_grey_border_outside_its_white_background() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    open_menu(&mut runner);
+    let list = list_area(&runner);
+    let y = list.top + 80.;
+
+    let edge: Vec<[u8; 3]> = [-1., 0., 1.]
+        .map(|dx| painted_color(&mut runner, (list.left.floor() + dx, y)))
+        .to_vec();
+    let inside = painted_color(&mut runner, (list.left + 2., y));
+
+    assert!(
+        edge.iter()
+            .any(|pixel| pixel.iter().all(|channel| channel.abs_diff(128) <= 12)),
+        "{edge:?} {list:?}"
+    );
+    assert_eq!(inside, [255, 255, 255], "{list:?}");
 }
