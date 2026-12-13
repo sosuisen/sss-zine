@@ -140,7 +140,7 @@ fn event_for_the_selected_text_reaches_it() {
     dispatcher
         .selected_text(&mut store)
         .unwrap()
-        .dispatch(TextSelectedEvent::CharactersTyped("あa".to_owned()));
+        .dispatch(TextSelectedEvent::TextChanged("あa".to_owned()));
 
     let object = store.model().selected_object().unwrap();
     assert_eq!(object.as_text().unwrap().text(), "あa");
