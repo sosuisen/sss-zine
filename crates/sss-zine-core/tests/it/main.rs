@@ -2,6 +2,7 @@
 
 mod background;
 mod background_image;
+mod background_image_file;
 mod deleting;
 mod deselecting;
 mod exporting;
