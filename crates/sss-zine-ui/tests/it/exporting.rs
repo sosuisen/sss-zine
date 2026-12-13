@@ -7,8 +7,8 @@ use tempfile::TempDir;
 use super::saving::{FakeDialog, file_names, press_save, says_that_the_save_failed, show};
 use super::selection::frame_areas;
 use super::sheet_view::{
-    Area, drop_files, label_area, plain_png, sheet_area, show_sheet_with_dialogs,
-    start_with_dialogs,
+    Area, NEW_SHEET, drop_files, label_area, plain_png, sheet_area, show_sheet_with_dialogs,
+    start_new_sheet, start_with_dialogs,
 };
 use super::text::{click, press_add_text};
 use super::typing::{compose, type_characters};
@@ -93,15 +93,19 @@ fn export_button_is_right_of_the_open_button_in_the_toolbar() {
     assert!(export.bottom() <= sheet.top, "{export:?} {sheet:?}");
 }
 
-// 台紙が作られる前の、台紙サイズのダイアログには、「書き出す」のボタンはない。
+// 台紙が作られる前の、スタートアップダイアログと台紙サイズのダイアログには、「書き出す」のボタンはない。
 #[test]
 fn export_button_is_not_shown_before_the_sheet_is_made() {
     let dir = TempDir::new().unwrap();
-    let dialogs = FakeDialog::default().dialogs();
-    let mut runner = start_with_dialogs(dir.path(), (1024., 768.), 1., dialogs);
-    runner.sync_and_update();
+    let mut start_up = start_with_dialogs(dir.path(), WINDOW, 1., FakeDialog::default().dialogs());
+    start_up.sync_and_update();
+    let size_dialog = start_new_sheet(dir.path(), WINDOW, 1., FakeDialog::default().dialogs());
 
-    assert!(label_area(&runner, |text| text == EXPORT).is_none());
+    assert!(label_area(&start_up, |text| text == NEW_SHEET).is_some());
+    assert!(label_area(&size_dialog, |text| text == "台紙サイズ").is_some());
+    for runner in [&start_up, &size_dialog] {
+        assert!(label_area(runner, |text| text == EXPORT).is_none());
+    }
 }
 
 // 「書き出す」を押すと、書き出す場所を尋ねるダイアログが、「無題.png」を既定のファイル名にして出る。押す前は、出ない。押すたびに出る。保存する場所を尋ねるダイアログと、開くファイルを尋ねるダイアログは、出ない。
