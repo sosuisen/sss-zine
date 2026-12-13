@@ -9,8 +9,8 @@ use crate::{
     FileDialogs, location_of,
     object_panel::{PanelDrag, end_panel_drag, move_panel_drag, object_panel},
     objects::{
-        ImageHandles, TextFocuses, image_view, object_layer, resize_handle, selected_text_view,
-        selection_frame, sheet_paper, shown_handles, text_view,
+        ImageHandles, TextFocuses, image_view, object_layer, resize_cursor, resize_handle,
+        selected_text_view, selection_frame, sheet_paper, shown_handles, text_view,
     },
     send,
     toolbar::toolbar,
@@ -59,6 +59,9 @@ impl Component for SheetView {
             .horizontal()
             .content(Content::Flex)
             .background((90, 90, 90))
+            .map(resized_handle(*drag.read()), |el, handle| {
+                el.cursor(resize_cursor(handle))
+            })
             .on_file_drop(move |event: Event<FileEventData>| view.on_file_drop(&event))
             .on_capture_global_pointer_move(move |event: Event<PointerEventData>| {
                 move_panel_drag(panel_drag, &event);
@@ -107,6 +110,13 @@ enum Drag {
         handle: ResizeHandle,
         offset: (f32, f32),
     },
+}
+
+fn resized_handle(drag: Option<Drag>) -> Option<ResizeHandle> {
+    match drag? {
+        Drag::Resize { handle, .. } => Some(handle),
+        Drag::Move { .. } => None,
+    }
 }
 
 #[derive(Clone, Copy)]

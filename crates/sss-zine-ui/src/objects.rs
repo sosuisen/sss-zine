@@ -150,6 +150,7 @@ pub(crate) fn resize_handle(
         )
         .width(Size::px(HANDLE_SIZE))
         .height(Size::px(HANDLE_SIZE))
+        .cursor(resize_cursor(handle))
         .background(HANDLE_COLOR)
         .border(
             Border::new()
@@ -157,6 +158,15 @@ pub(crate) fn resize_handle(
                 .width(1.)
                 .alignment(BorderAlignment::Inner),
         )
+}
+
+pub(crate) fn resize_cursor(handle: ResizeHandle) -> CursorIcon {
+    match handle {
+        ResizeHandle::TopLeft | ResizeHandle::BottomRight => CursorIcon::NwseResize,
+        ResizeHandle::TopRight | ResizeHandle::BottomLeft => CursorIcon::NeswResize,
+        ResizeHandle::Top | ResizeHandle::Bottom => CursorIcon::NsResize,
+        ResizeHandle::Left | ResizeHandle::Right => CursorIcon::EwResize,
+    }
 }
 
 fn handle_name(handle: ResizeHandle) -> &'static str {
