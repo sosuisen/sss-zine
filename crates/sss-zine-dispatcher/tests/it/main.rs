@@ -6,7 +6,7 @@ use std::{
 };
 
 use sss_zine_core::{
-    Event, ImageSelectedEvent, MAX_SAVE_FILE_SIZE, OpenFailure, ResizeHandle, ScreenEffect,
+    BackgroundImageChoice, Event, ImageSelectedEvent, MAX_SAVE_FILE_SIZE, OpenFailure, ResizeHandle, ScreenEffect,
     SelectedEvent, Selection, SheetSize, TextSelectedEvent, read_zine,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
@@ -504,4 +504,52 @@ fn cancelled_open_changes_nothing() {
     assert_eq!(effects, []);
     assert!(store.model().sheet().is_none());
     assert_eq!(store.model().open_failure(), None);
+}
+
+// 「選択」が押されると、背景画像のファイルを尋ねるエフェクトが、呼んだ側に返る。
+#[test]
+fn pressing_select_gives_the_caller_the_effect_that_asks_for_the_background_image() {
+    let dir = TempDir::new().unwrap();
+    let (mut store, dispatcher) = start_with_sheet(dir.path());
+
+    let effects = dispatcher.dispatch(&mut store, Event::BackgroundImagePressed);
+
+    assert_eq!(effects, [ScreenEffect::AskBackgroundImagePath]);
+}
+
+// 背景画像のファイルが選ばれると、インフラがそのファイルを読み、中身がモデルに戻って、置き方の選びを待つ。
+#[test]
+fn chosen_background_image_is_read_by_the_infra_and_waits_for_the_choice() {
+    let dir = TempDir::new().unwrap();
+    let path = png(dir.path(), "sample.png");
+    let (mut store, dispatcher) = start_with_sheet(dir.path());
+    dispatcher.dispatch(&mut store, Event::BackgroundImagePressed);
+
+    let effects = dispatcher.dispatch(&mut store, Event::BackgroundImagePathChosen(path));
+
+    assert_eq!(effects, []);
+    let pending = store.model().pending_background_image().unwrap();
+    assert_eq!((pending.pixel_width(), pending.pixel_height()), (40, 30));
+    assert!(store.model().sheet().unwrap().background_image().is_none());
+}
+
+// 台紙のサイズを画像に合わせると、設定のファイルに前回のサイズが書かれる。
+#[test]
+fn sheet_to_image_writes_the_settings_file() {
+    let dir = TempDir::new().unwrap();
+    let path = png(dir.path(), "sample.png");
+    let (mut store, dispatcher) = start_with_sheet(dir.path());
+    dispatcher.dispatch(&mut store, Event::BackgroundImagePressed);
+    dispatcher.dispatch(&mut store, Event::BackgroundImagePathChosen(path));
+
+    dispatcher.dispatch(
+        &mut store,
+        Event::BackgroundImagePlaced(BackgroundImageChoice::SheetToImage),
+    );
+
+    let (next, _) = start(dir.path());
+    assert_eq!(
+        next.model().last_sheet_size(),
+        SheetSize::new(40, 30).unwrap()
+    );
 }
