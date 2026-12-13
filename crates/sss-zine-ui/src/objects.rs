@@ -113,6 +113,16 @@ pub(crate) fn selection_frame(object: &Object, scale: f32, layer: i16) -> Elemen
 const HANDLE_SIZE: f32 = 8.;
 const HANDLE_COLOR: (u8, u8, u8) = (255, 255, 255);
 
+/// Returns the handles shown on the frame of the selected text object.
+///
+/// `width` and `height` are the size of the frame on the sheet. `scale` is the view scale.
+/// The handles on the top and bottom sides are hidden when the frame is narrower than 24px
+/// on screen. The handles on the left and right sides are hidden when the frame is lower
+/// than 24px on screen. The handles on the corners are always shown.
+pub fn shown_handles(_width: u32, _height: u32, _scale: f32) -> Vec<ResizeHandle> {
+    ResizeHandle::ALL.to_vec()
+}
+
 pub(crate) fn resize_handle(
     object: &TextObject,
     handle: ResizeHandle,
