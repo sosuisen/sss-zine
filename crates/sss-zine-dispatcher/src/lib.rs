@@ -87,8 +87,14 @@ impl Dispatcher {
     /// Returns the way to the selected text, or [`None`] when no text is selected.
     ///
     /// The events that need a selected text go through the returned value.
-    pub fn selected_text<'a>(&self, store: &'a mut Store) -> Option<SelectedTextDispatcher<'a>> {
-        store.model.selected_text_mut().map(SelectedTextDispatcher)
+    pub fn selected_text<'a>(&'a self, store: &'a mut Store) -> Option<SelectedTextDispatcher<'a>> {
+        store
+            .model
+            .selected_text_mut()
+            .map(|text| SelectedTextDispatcher {
+                text,
+                infra: &self.infra,
+            })
     }
 }
 
@@ -114,16 +120,26 @@ impl SelectedDispatcher<'_> {
 ///
 /// [`Dispatcher::selected_text`] hands it out.
 #[derive(Debug)]
-pub struct SelectedTextDispatcher<'a>(SelectedText<'a>);
+pub struct SelectedTextDispatcher<'a> {
+    text: SelectedText<'a>,
+    infra: &'a Infra,
+}
 
 impl SelectedTextDispatcher<'_> {
     /// Hands an event to the selected text.
+    ///
+    /// The file effects that the model returns go to the file access.
+    /// They have no answer.
     ///
     /// # Panics
     ///
     /// Panics when the selected text is not on the sheet.
     /// The model does not let this happen.
     pub fn dispatch(&mut self, event: TextSelectedEvent) {
-        self.0.handle(event);
+        for effect in self.text.handle(event) {
+            if let Effect::File(effect) = effect {
+                self.infra.run(effect);
+            }
+        }
     }
 }
