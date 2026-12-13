@@ -49,8 +49,9 @@ impl Component for SheetSizeDialog {
         let size = SheetSize::parse(&width.read(), &height.read());
 
         let on_confirm = move |_| {
-            let size = SheetSize::parse(&width.read(), &height.read())
-                .expect("contract: the confirm button is disabled while the fields are wrong");
+            let Ok(size) = SheetSize::parse(&width.read(), &height.read()) else {
+                return;
+            };
             match purpose {
                 SheetSizePurpose::Create => {
                     create_sheet(store, dispatcher, dialogs, size, *background.read());
