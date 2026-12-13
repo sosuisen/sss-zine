@@ -216,3 +216,33 @@ fn change_press_in_the_same_batch_as_emptying_a_field_is_dropped() {
 
     assert!(has_label(&runner, "600px × 400px"));
 }
+
+// テキストオブジェクトを選んだまま「背景色変更」を押し、文字を打っても、テキストオブジェクトの文字は変わらない。
+#[test]
+fn background_dialog_keeps_the_typing_from_the_selected_text_object() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
+    add_sample_text(&mut runner);
+    let text = text_of_the_only_item(&runner);
+    click_label(&mut runner, "背景色変更");
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+
+    type_characters(&mut runner, "x");
+
+    assert_eq!(text_of_the_only_item(&runner), text);
+}
+
+// 台紙サイズのダイアログを開いてすぐに文字を打っても、選択されているテキストオブジェクトの文字は変わらない。
+#[test]
+fn resize_dialog_keeps_the_typing_from_the_selected_text_object() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
+    add_sample_text(&mut runner);
+    let text = text_of_the_only_item(&runner);
+    click_label(&mut runner, RESIZE);
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+
+    type_characters(&mut runner, "x");
+
+    assert_eq!(text_of_the_only_item(&runner), text);
+}
