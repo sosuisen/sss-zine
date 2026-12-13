@@ -16,6 +16,7 @@ mod reordering;
 mod resizing;
 mod saving;
 mod selection;
+mod sheet_resizing;
 mod sheet_size;
 mod text;
 mod typing;
