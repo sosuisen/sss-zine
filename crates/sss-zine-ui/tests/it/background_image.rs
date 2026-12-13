@@ -158,6 +158,18 @@ fn cancel_text_color_differs_from_a_placement_button() {
     );
 }
 
+// 「キャンセル」の背景は塗られず、ダイアログの背景が見える。
+#[test]
+fn cancel_background_is_not_drawn() {
+    let dir = TempDir::new().unwrap();
+    let (_, mut runner) = choose_file(&dir, (100, 50), RED);
+    let label = label_area(&runner, |label| label == CANCEL).unwrap();
+
+    let color = painted_color(&mut runner, (label.left - 4., label.center().1));
+
+    assert_eq!(color, WHITE);
+}
+
 // ファイルのダイアログが取り消されると、置き方のダイアログは出ない。
 #[test]
 fn cancelled_file_dialog_shows_no_placements() {
