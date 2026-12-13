@@ -4,7 +4,7 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
-use super::selection::frame_areas;
+use super::selection::{click_item, frame_areas};
 use super::sheet_view::{Area, area_of, drop_files, label_area, plain_png, sheet_area, show_sheet};
 use super::text::{add_sample_text, click, items};
 use super::typing::compose;
@@ -214,4 +214,22 @@ fn focus_returns_to_the_text_object_when_the_field_is_left() {
         assert_eq!(field_text(&runner), "48", "{name}");
         assert!(items(&runner)[0].is_selected, "{name}");
     }
+}
+
+// 別のテキストオブジェクトを選択すると、入力欄は、そのテキストオブジェクトのフォントサイズになる。上の項目が、後から足したテキストオブジェクトである。
+#[test]
+fn field_follows_the_text_object_selected_in_the_panel() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    add_sample_text(&mut runner);
+    replace_field_text(&mut runner, "48");
+    leave_field_by(&mut runner, NamedKey::Enter);
+
+    click_item(&mut runner, 1);
+    assert_eq!(field_text(&runner), "32");
+
+    click_item(&mut runner, 0);
+    assert_eq!(field_text(&runner), "48");
+    assert_eq!(shown_font_sizes(&runner), [32., 48.]);
 }
