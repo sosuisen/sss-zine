@@ -1,5 +1,5 @@
 use freya::prelude::*;
-use sss_zine_core::{FontSize, TextSelectedEvent};
+use sss_zine_core::{FontSize, ObjectId, Selection, TextSelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 const FONT_SIZE: &str = "フォントサイズ";
@@ -7,6 +7,7 @@ const FIELD_WIDTH: f32 = 48.;
 
 #[derive(PartialEq)]
 pub(crate) struct FontSizeField {
+    pub(crate) id: ObjectId,
     pub(crate) font_size: u32,
     pub(crate) focus: AccessibilityId,
     pub(crate) store: State<Store>,
@@ -23,6 +24,7 @@ impl Component for FontSizeField {
                 field.set_if_modified(font_size.to_string());
             }
         });
+        let id = self.id;
         let store = self.store;
         let dispatcher = self.dispatcher;
         let focus = self.focus;
@@ -31,7 +33,7 @@ impl Component for FontSizeField {
                 return;
             }
             if let Ok(size) = FontSize::parse(&text) {
-                change_font_size(store, dispatcher, size);
+                change_font_size(id, store, dispatcher, size);
             }
             field.set(text);
         });
@@ -52,7 +54,15 @@ impl Component for FontSizeField {
     }
 }
 
-fn change_font_size(mut store: State<Store>, dispatcher: State<Dispatcher>, size: FontSize) {
+fn change_font_size(
+    id: ObjectId,
+    mut store: State<Store>,
+    dispatcher: State<Dispatcher>,
+    size: FontSize,
+) {
+    if store.peek().model().selection() != Selection::TextSelected(id) {
+        return;
+    }
     if let Some(mut text) = dispatcher.peek().selected_text(&mut store.write()) {
         text.dispatch(TextSelectedEvent::FontSizeChanged(size));
     }
