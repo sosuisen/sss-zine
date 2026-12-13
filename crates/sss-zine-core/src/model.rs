@@ -217,6 +217,7 @@ impl Model {
         match event {
             Event::SheetSizeChosen(size) => return self.create_sheet(size),
             Event::BackgroundColorChosen(color) => return self.choose_background(color),
+            Event::SheetSizeChanged(size) => return self.change_sheet_size(size),
             Event::FilesDropped { paths, at } => return self.drop_files(paths, at),
             Event::FileRead { path, at, bytes } => self.add_image(path, at, bytes),
             Event::AddTextPressed => self.add_text(),
@@ -367,6 +368,19 @@ impl Model {
             self.last_font_family.as_deref(),
             self.last_background,
         )))
+    }
+
+    fn change_sheet_size(&mut self, size: SheetSize) -> Vec<Effect> {
+        let sheet = self
+            .sheet
+            .as_mut()
+            .expect("contract: SheetSizeChanged must not arrive before the sheet is made");
+        if sheet.size != size {
+            sheet.size = size;
+            self.artist_acted();
+        }
+        self.last_sheet_size = size;
+        vec![self.settings_effect()]
     }
 
     fn choose_background(&mut self, color: BackgroundColor) -> Vec<Effect> {
