@@ -1,6 +1,7 @@
 //! The integration tests of the screen.
 
 mod dragging;
+mod exporting;
 mod object_panel;
 mod opening;
 mod reordering;

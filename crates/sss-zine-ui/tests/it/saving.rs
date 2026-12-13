@@ -22,6 +22,8 @@ pub(super) struct FakeDialog {
     answer: Rc<RefCell<Option<PathBuf>>>,
     open_asked: Rc<Cell<usize>>,
     open_answer: Rc<RefCell<Option<PathBuf>>>,
+    export_asked: Rc<RefCell<Vec<String>>>,
+    export_answer: Rc<RefCell<Option<PathBuf>>>,
     answers_taken: Rc<Cell<usize>>,
 }
 
@@ -42,9 +44,20 @@ impl FakeDialog {
         *self.open_answer.borrow_mut() = path;
     }
 
+    pub(super) fn exporting(path: PathBuf) -> Self {
+        let dialog = Self::default();
+        dialog.export(Some(path));
+        dialog
+    }
+
+    pub(super) fn export(&self, path: Option<PathBuf>) {
+        *self.export_answer.borrow_mut() = path;
+    }
+
     pub(super) fn dialogs(&self) -> FileDialogs {
         let save = self.clone();
         let open = self.clone();
+        let export = self.clone();
         FileDialogs::new(
             move |default_name| {
                 save.asked.borrow_mut().push(default_name);
@@ -64,11 +77,24 @@ impl FakeDialog {
                     answer
                 }
             },
+            move |default_name| {
+                export.export_asked.borrow_mut().push(default_name);
+                let answer = export.export_answer.borrow().clone();
+                let answers_taken = export.answers_taken.clone();
+                async move {
+                    answers_taken.set(answers_taken.get() + 1);
+                    answer
+                }
+            },
         )
     }
 
     pub(super) fn asked(&self) -> Vec<String> {
         self.asked.borrow().clone()
+    }
+
+    pub(super) fn export_asked(&self) -> Vec<String> {
+        self.export_asked.borrow().clone()
     }
 
     pub(super) fn open_asked(&self) -> usize {
@@ -93,7 +119,7 @@ pub(super) fn says_that_the_save_failed(runner: &TestingRunner) -> bool {
     label_area(runner, |text| text == SAVE_FAILED).is_some()
 }
 
-fn file_names(dir: &TempDir) -> Vec<String> {
+pub(super) fn file_names(dir: &TempDir) -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(dir.path())
         .unwrap()
         .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())

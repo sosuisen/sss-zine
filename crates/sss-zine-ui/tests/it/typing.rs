@@ -47,7 +47,7 @@ fn press(runner: &mut TestingRunner, key: NamedKey) {
     runner.sync_and_update();
 }
 
-fn compose(runner: &mut TestingRunner, characters: &str) {
+pub(super) fn compose(runner: &mut TestingRunner, characters: &str) {
     runner.send_event(PlatformEvent::ImePreedit {
         name: ImeEventName::Preedit,
         text: characters.to_owned(),
@@ -57,7 +57,7 @@ fn compose(runner: &mut TestingRunner, characters: &str) {
     runner.sync_and_update();
 }
 
-fn type_characters(runner: &mut TestingRunner, characters: &str) {
+pub(super) fn type_characters(runner: &mut TestingRunner, characters: &str) {
     runner.write_text(characters);
     runner.sync_and_update();
 }

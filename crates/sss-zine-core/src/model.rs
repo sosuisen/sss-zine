@@ -3,9 +3,10 @@ use std::path::PathBuf;
 use crate::{
     Effect, Event, FileEffect, ImageObject, Object, ObjectId, ScreenEffect, SelectedEvent, Sheet,
     SheetSize, TextObject, TextSelectedEvent,
+    extension::{PNG_EXTENSION, with_extension},
     image_object::{DecodedImage, decode},
     settings,
-    zine_file::{self, MAX_SAVE_FILE_SIZE, ReadZineError},
+    zine_file::{self, MAX_SAVE_FILE_SIZE, ReadZineError, ZINE_EXTENSION},
 };
 
 /// What is selected on the sheet (ADR 003).
@@ -38,11 +39,13 @@ pub struct Model {
     next_object_id: u64,
     composition: String,
     has_save_failed: bool,
+    has_export_failed: bool,
     open_failure: Option<OpenFailure>,
 }
 
 const SHEET_MARGIN: f32 = 16.;
 const DEFAULT_SAVE_NAME: &str = "無題.zine";
+const DEFAULT_EXPORT_NAME: &str = "無題.png";
 const NEW_TEXT_FONT_SIZE: u32 = 32;
 const NEW_TEXT_WIDTH: u32 = 400;
 const NEW_TEXT_HEIGHT: u32 = 100;
@@ -65,6 +68,7 @@ impl Model {
             next_object_id: 0,
             composition: String::new(),
             has_save_failed: false,
+            has_export_failed: false,
             open_failure: None,
         }
     }
@@ -165,6 +169,14 @@ impl Model {
         self.has_save_failed
     }
 
+    /// Returns whether the last export of the sheet failed.
+    ///
+    /// It is true from a sheet that could not be drawn, or a failed write of the PNG file,
+    /// until the next thing that the artist does.
+    pub fn has_export_failed(&self) -> bool {
+        self.has_export_failed
+    }
+
     /// Returns why the last save file that the artist chose was not opened.
     ///
     /// It is [`Some`] from a save file that could not be opened until the next thing that
@@ -194,6 +206,11 @@ impl Model {
             Event::OpenPathChosen(path) => return read_save_file(path),
             Event::OpenCancelled => {}
             Event::SaveFileRead { bytes, .. } => self.open_sheet(bytes),
+            Event::ExportPressed => return self.ask_export_path(),
+            Event::ExportPathChosen(path) => return self.draw_to(path),
+            Event::ExportCancelled => self.cancel_export(),
+            Event::SheetPngDrawn { path, bytes } => return self.write_png(path, bytes),
+            Event::PngFileWritten { succeeded, .. } => self.png_file_written(succeeded),
             Event::ViewResized { width, height } => self.view_resized(width, height),
         }
         Vec::new()
@@ -201,6 +218,7 @@ impl Model {
 
     fn artist_acted(&mut self) {
         self.has_save_failed = false;
+        self.has_export_failed = false;
         self.open_failure = None;
     }
 
@@ -256,6 +274,57 @@ impl Model {
         })]
     }
 
+    fn ask_export_path(&mut self) -> Vec<Effect> {
+        assert!(
+            self.sheet.is_some(),
+            "contract: ExportPressed must not arrive before the sheet is made"
+        );
+        self.artist_acted();
+        vec![Effect::Screen(ScreenEffect::AskExportPath {
+            default_name: DEFAULT_EXPORT_NAME.to_owned(),
+        })]
+    }
+
+    fn draw_to(&self, path: PathBuf) -> Vec<Effect> {
+        let sheet = self
+            .sheet
+            .clone()
+            .expect("contract: ExportPathChosen must not arrive before the sheet is made");
+        vec![Effect::Screen(ScreenEffect::DrawSheetPng {
+            sheet,
+            path: with_extension(path, PNG_EXTENSION),
+        })]
+    }
+
+    fn write_png(&mut self, path: PathBuf, bytes: Option<Vec<u8>>) -> Vec<Effect> {
+        assert!(
+            self.sheet.is_some(),
+            "contract: SheetPngDrawn must not arrive before the sheet is made"
+        );
+        match bytes {
+            Some(bytes) => vec![Effect::File(FileEffect::WritePngFile { path, bytes })],
+            None => {
+                self.has_export_failed = true;
+                Vec::new()
+            }
+        }
+    }
+
+    fn png_file_written(&mut self, succeeded: bool) {
+        assert!(
+            self.sheet.is_some(),
+            "contract: PngFileWritten must not arrive before the sheet is made"
+        );
+        self.has_export_failed = !succeeded;
+    }
+
+    fn cancel_export(&self) {
+        assert!(
+            self.sheet.is_some(),
+            "contract: ExportCancelled must not arrive before the sheet is made"
+        );
+    }
+
     fn create_sheet(&mut self, size: SheetSize) -> Vec<Effect> {
         assert!(
             self.sheet.is_none(),
@@ -285,7 +354,7 @@ impl Model {
             .as_ref()
             .expect("contract: SavePathChosen must not arrive before the sheet is made");
         vec![Effect::File(FileEffect::WriteSaveFile {
-            path: zine_file::with_zine_extension(path),
+            path: with_extension(path, ZINE_EXTENSION),
             bytes: zine_file::write_zine(sheet),
         })]
     }

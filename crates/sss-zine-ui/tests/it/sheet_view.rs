@@ -48,7 +48,7 @@ pub(super) fn area_of(node: &freya_testing::TestingNode) -> Area {
 }
 
 pub(super) fn cancelled_dialogs() -> FileDialogs {
-    FileDialogs::new(|_| async { None }, || async { None })
+    FileDialogs::new(|_| async { None }, || async { None }, |_| async { None })
 }
 
 pub(super) fn start(settings_dir: &Path, window: (f32, f32), display_scale: f64) -> TestingRunner {

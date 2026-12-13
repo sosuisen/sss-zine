@@ -114,6 +114,45 @@ pub enum Event {
         /// the file is larger than the limit.
         bytes: Option<Vec<u8>>,
     },
+    /// The artist pressed the export button.
+    ///
+    /// The model asks where to write the PNG file with
+    /// [`ScreenEffect::AskExportPath`](crate::ScreenEffect::AskExportPath).
+    ExportPressed,
+    /// The artist chose where to write the PNG file, in the dialog of the OS.
+    ///
+    /// The model asks to draw the sheet with
+    /// [`ScreenEffect::DrawSheetPng`](crate::ScreenEffect::DrawSheetPng).
+    /// A path without the extension `.png` gets it at the end.
+    ExportPathChosen(PathBuf),
+    /// The artist closed the dialog of the OS without a place to write the PNG file.
+    ///
+    /// Nothing changes.
+    ExportCancelled,
+    /// The sheet that [`ScreenEffect::DrawSheetPng`](crate::ScreenEffect::DrawSheetPng) named
+    /// was drawn, or could not be drawn.
+    ///
+    /// The model asks to write the image with
+    /// [`FileEffect::WritePngFile`](crate::FileEffect::WritePngFile).
+    /// The model keeps a failure until the next thing that the artist does.
+    /// See [`Model::has_export_failed`](crate::Model::has_export_failed).
+    SheetPngDrawn {
+        /// The file that the image is for.
+        path: PathBuf,
+        /// The PNG image. [`None`] when the sheet could not be drawn.
+        bytes: Option<Vec<u8>>,
+    },
+    /// The file that [`FileEffect::WritePngFile`](crate::FileEffect::WritePngFile) named was
+    /// written, or could not be written.
+    ///
+    /// The model keeps a failure until the next thing that the artist does.
+    /// See [`Model::has_export_failed`](crate::Model::has_export_failed).
+    PngFileWritten {
+        /// The file.
+        path: PathBuf,
+        /// Whether the file was written.
+        succeeded: bool,
+    },
     /// The area where the screen shows the sheet got a size.
     ///
     /// The scale of the sheet follows the size.

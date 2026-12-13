@@ -264,6 +264,88 @@ fn cancelled_save_writes_no_file() {
     assert_eq!(files, ["settings.json"]);
 }
 
+// 「書き出す」が押されると、書き出す場所を尋ねるエフェクトが、呼んだ側に返る。場所が選ばれると、台紙をPNGに描くエフェクトが、呼んだ側に返る。どちらでも、ファイルは書かれない。
+#[test]
+fn export_effects_of_the_screen_go_back_to_the_caller() {
+    let dir = TempDir::new().unwrap();
+    let (mut store, dispatcher) = start_with_sheet(dir.path());
+    let path = dir.path().join("sample.png");
+
+    let asked = dispatcher.dispatch(&mut store, Event::ExportPressed);
+    let drawn = dispatcher.dispatch(&mut store, Event::ExportPathChosen(path.clone()));
+
+    assert_eq!(
+        asked,
+        [ScreenEffect::AskExportPath {
+            default_name: "無題.png".to_owned()
+        }]
+    );
+    let sheet = store.model().sheet().unwrap().clone();
+    assert_eq!(drawn, [ScreenEffect::DrawSheetPng { sheet, path }]);
+    assert_eq!(file_names(dir.path()), ["settings.json"]);
+}
+
+// 台紙を描いたPNGが届くと、インフラが、その場所にPNGのファイルを書く。書き出しの失敗は、覚えられない。
+#[test]
+fn drawn_png_is_written_by_the_infra() {
+    let dir = TempDir::new().unwrap();
+    let (mut store, dispatcher) = start_with_sheet(dir.path());
+    let path = dir.path().join("sample.png");
+
+    let effects = dispatcher.dispatch(
+        &mut store,
+        Event::SheetPngDrawn {
+            path: path.clone(),
+            bytes: Some(vec![1, 2, 3]),
+        },
+    );
+
+    assert_eq!(effects, []);
+    assert_eq!(fs::read(&path).unwrap(), [1, 2, 3]);
+    assert!(!store.model().has_export_failed());
+}
+
+// PNGのファイルを書けなかったことは、インフラからモデルに戻る。フォルダーのない場所では、モデルは、書き出しの失敗を覚える。
+#[test]
+fn failed_write_of_the_png_file_goes_back_to_the_model() {
+    let dir = TempDir::new().unwrap();
+    let (mut store, dispatcher) = start_with_sheet(dir.path());
+    let path = dir.path().join("missing").join("sample.png");
+
+    let effects = dispatcher.dispatch(
+        &mut store,
+        Event::SheetPngDrawn {
+            path: path.clone(),
+            bytes: Some(vec![1, 2, 3]),
+        },
+    );
+
+    assert_eq!(effects, []);
+    assert!(!path.exists());
+    assert!(store.model().has_export_failed());
+}
+
+// 書き出しのダイアログが取り消されても、ファイルは書かれず、何も返らない。
+#[test]
+fn cancelled_export_writes_no_file() {
+    let dir = TempDir::new().unwrap();
+    let (mut store, dispatcher) = start_with_sheet(dir.path());
+
+    let effects = dispatcher.dispatch(&mut store, Event::ExportCancelled);
+
+    assert_eq!(effects, []);
+    assert_eq!(file_names(dir.path()), ["settings.json"]);
+}
+
+fn file_names(dir: &Path) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
 fn saved_file(dir: &Path) -> PathBuf {
     let settings = TempDir::new().unwrap();
     let (mut store, dispatcher) = start_with_sheet(settings.path());
