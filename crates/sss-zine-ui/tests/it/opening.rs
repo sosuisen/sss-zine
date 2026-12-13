@@ -11,7 +11,6 @@ use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 use super::leaving::press_discard;
 use super::saving::{FakeDialog, press_save, says_that_the_save_failed, show};
 use super::selection::frame_areas;
-use super::sheet_size_dialog::group_area;
 use super::sheet_view::{
     Area, NEW_SHEET, drop_files, image_areas, label_area, plain_png, sheet_area,
     show_sheet_with_dialogs, start_with_dialogs, toolbar_area, wait_for_color,
@@ -104,23 +103,23 @@ fn assert_is_inside_the_dialog(message: Area, below: Area) {
     assert!(message.top >= below.bottom(), "{message:?} {below:?}");
 }
 
-// テキストオブジェクトを選択していて、開けなかった知らせも出ているときに、ウィンドウの幅が、収まる最小に近い1170pxでも、ツールバーは1行に収まる。高さは知らせがないときと同じで、右の端の文字の色のコードの欄は、ツールバーの右の端の内側にある。
+// テキストオブジェクトを選択していて、開けなかった知らせも出ているときに、ウィンドウの幅が、収まる最小に近い1200pxでも、ツールバーは1行に収まる。高さは知らせがないときと同じで、右の端の書式のボタンは、ツールバーの右の端の内側にある。
 #[test]
-fn toolbar_stays_on_one_line_at_1170px_with_the_open_failure() {
+fn toolbar_stays_on_one_line_at_1200px_with_the_open_failure() {
     let dir = TempDir::new().unwrap();
     let dialog = FakeDialog::opening(dir.path().join("missing.zine"));
     let mut runner =
-        show_sheet_with_dialogs(dir.path(), (1170., 768.), (600, 400), 1., dialog.dialogs());
+        show_sheet_with_dialogs(dir.path(), (1200., 768.), (600, 400), 1., dialog.dialogs());
     add_sample_text(&mut runner);
     let height = toolbar_area(&runner).height;
 
     press_open(&mut runner);
 
     let toolbar = toolbar_area(&runner);
-    let code = group_area(&runner, "文字の色のコード").expect("missing the text color code field");
+    let button = area(&runner, "書式");
     assert!(has_label(&runner, OPEN_FAILED));
     assert_eq!(toolbar.height.round(), height.round(), "{toolbar:?}");
-    assert!(code.right() <= toolbar.right(), "{code:?} {toolbar:?}");
+    assert!(button.right() <= toolbar.right(), "{button:?} {toolbar:?}");
 }
 
 // ツールバーの「保存」のボタンの左に、「開く」のボタンがある。ボタンは、台紙より上にある。

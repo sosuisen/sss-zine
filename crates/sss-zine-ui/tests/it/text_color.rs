@@ -41,7 +41,7 @@ fn opened(dir: &TempDir, color: &str, dialog: &FakeDialog) -> TestingRunner {
     runner
 }
 
-fn is_dark(pixel: Rgba<u8>) -> bool {
+pub(super) fn is_dark(pixel: Rgba<u8>) -> bool {
     pixel.0[..3].iter().all(|channel| *channel < 128)
 }
 
@@ -50,7 +50,7 @@ fn is_red(pixel: Rgba<u8>) -> bool {
     red > 150 && green < 80 && blue < 80
 }
 
-fn placed_pixels_in(picture: &RgbaImage, area: Area) -> Vec<(u32, Rgba<u8>)> {
+pub(super) fn placed_pixels_in(picture: &RgbaImage, area: Area) -> Vec<(u32, Rgba<u8>)> {
     let (left, top) = (area.left.max(0.) as u32, area.top.max(0.) as u32);
     let (right, bottom) = (
         (area.left + area.width) as u32,
@@ -62,14 +62,14 @@ fn placed_pixels_in(picture: &RgbaImage, area: Area) -> Vec<(u32, Rgba<u8>)> {
         .collect()
 }
 
-fn pixels_in(picture: &RgbaImage, area: Area) -> Vec<Rgba<u8>> {
+pub(super) fn pixels_in(picture: &RgbaImage, area: Area) -> Vec<Rgba<u8>> {
     placed_pixels_in(picture, area)
         .into_iter()
         .map(|(_, pixel)| pixel)
         .collect()
 }
 
-fn screen(runner: &mut TestingRunner) -> RgbaImage {
+pub(super) fn screen(runner: &mut TestingRunner) -> RgbaImage {
     image::load_from_memory(runner.render().as_bytes())
         .unwrap()
         .to_rgba8()

@@ -203,6 +203,9 @@ fn saved_manifest_lists_the_objects_from_the_bottom() {
                 "font_size": 32,
                 "font_family": null,
                 "color": "#000000",
+                "bold": false,
+                "italic": false,
+                "align": "left",
                 "text": "こんにちは\nsample"
             },
             {
