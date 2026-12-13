@@ -43,7 +43,7 @@ impl Component for SheetSizeDialog {
 
         let mut dialog = dialog_frame()
             .child(label().font_size(20.).text("台紙サイズ"))
-            .child(preset_menu(size.ok(), width, height))
+            .child(preset_menu(size.ok(), width, height, |_| {}))
             .child(side_field("横", width))
             .child(side_field("縦", height))
             .child(background_row(*background.read(), move |color| {
@@ -108,6 +108,7 @@ pub(crate) fn preset_menu(
     size: Option<SheetSize>,
     mut width: State<String>,
     mut height: State<String>,
+    on_choose: impl Fn(SheetSize) + Clone + 'static,
 ) -> impl IntoElement {
     let selected = size.and_then(SheetSizePreset::matching);
     let selected_text = selected.map_or(NO_PRESET.to_string(), preset_text);
@@ -117,9 +118,13 @@ pub(crate) fn preset_menu(
         .children(SHEET_SIZE_PRESETS.iter().map(|preset| {
             MenuItem::new()
                 .selected(selected == Some(preset))
-                .on_press(move |_| {
-                    width.set(preset.size().width().to_string());
-                    height.set(preset.size().height().to_string());
+                .on_press({
+                    let on_choose = on_choose.clone();
+                    move |_| {
+                        width.set(preset.size().width().to_string());
+                        height.set(preset.size().height().to_string());
+                        on_choose(preset.size());
+                    }
                 })
                 .child(preset_text(preset))
                 .into_element()

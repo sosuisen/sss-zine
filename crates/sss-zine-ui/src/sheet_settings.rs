@@ -4,10 +4,10 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 use crate::{
     FileDialogs,
     background::{choose_background, color_of},
-    dialog_frame, message, overlay,
+    dialog_frame, message, overlay, send,
     sheet_size_dialog::{background_row, invalid_size_text, preset_menu, side_field},
 };
-use sss_zine_core::SheetSize;
+use sss_zine_core::{Event as ModelEvent, SheetSize};
 
 #[derive(PartialEq)]
 pub(crate) struct SheetSettingsDialog {
@@ -42,7 +42,14 @@ impl Component for SheetSettingsDialog {
                 background.set(color);
                 choose_background(store, dispatcher, dialogs, color);
             }))
-            .child(preset_menu(parsed.ok(), width, height))
+            .child(preset_menu(parsed.ok(), width, height, move |size| {
+                send(
+                    store,
+                    dispatcher,
+                    dialogs,
+                    ModelEvent::SheetSizeChanged(size),
+                );
+            }))
             .child(side_field("横", width))
             .child(side_field("縦", height));
         if parsed.is_err() {
