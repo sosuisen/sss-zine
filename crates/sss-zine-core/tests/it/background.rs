@@ -141,10 +141,28 @@ fn file_without_a_background_opens_white() {
     assert_eq!(sheet.background(), BackgroundColor::WHITE);
 }
 
+// 背景色の項目がnullの保存のファイルも、白い台紙として開く。
+#[test]
+fn file_with_a_null_background_opens_white() {
+    let bytes = file_with_sheet(r#"{"width": 640, "height": 480, "background": null}"#);
+
+    let sheet = read_zine(&bytes, MAX_SAVE_FILE_SIZE).unwrap();
+
+    assert_eq!(sheet.background(), BackgroundColor::WHITE);
+}
+
 // 背景色の項目が色の形でない保存のファイルは、保存のファイルではない。大文字の16進数は読める。
 #[test]
 fn file_with_a_broken_background_is_invalid() {
-    for background in [r##""#12345""##, r#""ffffff""#, r##""#gggggg""##, "255"] {
+    for background in [
+        r##""#12345""##,
+        r#""ffffff""#,
+        r##""#gggggg""##,
+        "255",
+        "true",
+        "[]",
+        "{}",
+    ] {
         let bytes = file_with_sheet(&format!(
             r#"{{"width": 640, "height": 480, "background": {background}}}"#
         ));
