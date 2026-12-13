@@ -67,11 +67,16 @@ fn focus_field(runner: &mut TestingRunner) {
 
 fn replace_field_text(runner: &mut TestingRunner, text: &str) {
     focus_field(runner);
-    press(runner, NamedKey::End);
-    for _ in field_text(runner).chars() {
+    runner.send_event(PlatformEvent::Keyboard {
+        name: KeyboardEventName::KeyDown,
+        key: Key::Character("a".to_owned()),
+        code: Code::KeyA,
+        modifiers: Modifiers::CONTROL,
+    });
+    runner.sync_and_update();
+    if text.is_empty() {
         press(runner, NamedKey::Backspace);
-    }
-    if !text.is_empty() {
+    } else {
         runner.write_text(text);
         runner.sync_and_update();
     }
