@@ -7,14 +7,16 @@ use std::{
 
 use freya::prelude::*;
 use freya_testing::prelude::*;
+use image::RgbaImage;
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
+use super::exporting::{dark_pixels, export, show_exporting};
 use super::saving::{FakeDialog, show};
 use super::selection::{click_item, frame_areas};
 use super::sheet_view::{Area, area_of, drop_files, label_area, plain_png, sheet_area, show_sheet};
-use super::text::{add_sample_text, click, items};
-use super::typing::compose;
+use super::text::{add_sample_text, click, items, press_add_text};
+use super::typing::{compose, type_characters};
 
 const FONT_SIZE: &str = "フォントサイズ";
 const OPEN: &str = "開く";
@@ -269,4 +271,26 @@ fn font_size_above_1000_from_a_file_is_shown_as_it_is() {
 
     assert_eq!(field_text(&runner), "1500");
     assert_eq!(shown_font_sizes(&runner), [1500.]);
+}
+
+// 書き出したPNGの文字も、新しいフォントサイズで描かれる。フォントサイズ32pxの「I」は、高さが40pxより低い。200pxにすると、100pxより高くなる。
+#[test]
+fn exported_png_draws_the_characters_at_the_new_font_size() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_exporting(&dir, (600, 400), 1.);
+    press_add_text(&mut runner);
+    type_characters(&mut runner, "I");
+    let small = character_height(&export(&mut runner, &dir));
+    assert!(small < 40, "{small}");
+
+    replace_field_text(&mut runner, "200");
+    leave_field_by(&mut runner, NamedKey::Enter);
+    let large = character_height(&export(&mut runner, &dir));
+
+    assert!(large > 100, "{large}");
+}
+
+fn character_height(picture: &RgbaImage) -> u32 {
+    let rows: Vec<u32> = dark_pixels(picture).iter().map(|(_, y)| *y).collect();
+    rows.iter().max().unwrap() - rows.iter().min().unwrap() + 1
 }
