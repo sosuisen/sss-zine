@@ -1,10 +1,11 @@
 use freya::prelude::*;
-use sss_zine_core::{ObjectId, RgbColor, Selection, TextSelectedEvent};
+use sss_zine_core::{ObjectId, RgbColor, TextSelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
     color_code::color_code_field,
     rgb::{color_of, rgb_of},
+    text_target::TextTarget,
 };
 
 const TEXT_COLOR: &str = "文字の色";
@@ -30,7 +31,7 @@ impl Component for TextColorField {
                 code.set_if_modified(color.to_hex());
             }
         });
-        let target = ColorTarget {
+        let target = TextTarget {
             id: self.id,
             store: self.store,
             dispatcher: self.dispatcher,
@@ -50,7 +51,7 @@ impl Component for TextColorField {
                             ColorPicker::new(move |picked: Color| {
                                 let picked = rgb_of(picked);
                                 code.set(picked.to_hex());
-                                target.change(picked);
+                                target.send(TextSelectedEvent::ColorChanged(picked));
                             })
                             .value(color_of(color))
                             .key(self.id),
@@ -62,30 +63,8 @@ impl Component for TextColorField {
                 code,
                 focus,
                 shown,
-                move |valid| target.change(valid),
+                move |valid| target.send(TextSelectedEvent::ColorChanged(valid)),
                 move || focus.request_unfocus(),
             ))
-    }
-}
-
-#[derive(Clone, Copy)]
-struct ColorTarget {
-    id: ObjectId,
-    store: State<Store>,
-    dispatcher: State<Dispatcher>,
-}
-
-impl ColorTarget {
-    fn change(mut self, color: RgbColor) {
-        if self.store.peek().model().selection() != Selection::TextSelected(self.id) {
-            return;
-        }
-        if let Some(mut text) = self
-            .dispatcher
-            .peek()
-            .selected_text(&mut self.store.write())
-        {
-            text.dispatch(TextSelectedEvent::ColorChanged(color));
-        }
     }
 }
