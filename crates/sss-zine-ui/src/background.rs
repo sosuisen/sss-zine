@@ -2,7 +2,11 @@ use freya::prelude::*;
 use sss_zine_core::{BackgroundColor, Event as ModelEvent, Model};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::{FileDialogs, send};
+use crate::{
+    FileDialogs,
+    icon_button::{Icon, IconButton},
+    send,
+};
 
 const PICKER: &str = "背景色の選択";
 const PICKER_BORDER_COLOR: (u8, u8, u8) = (128, 128, 128);
@@ -129,9 +133,7 @@ pub(crate) fn sheet_row(mut is_settings: State<bool>) -> Rect {
         .cross_align(Alignment::Center)
         .background((60, 60, 60))
         .child(label().text("台紙"))
-        .child(
-            Button::new()
-                .on_press(move |_| is_settings.set(true))
-                .child("設定"),
-        )
+        .child(IconButton::new(Icon::Settings, "設定", move |_| {
+            is_settings.set(true);
+        }))
 }

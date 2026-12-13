@@ -10,6 +10,7 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 use crate::{
     Clock, FileDialogs,
     background::sheet_row,
+    icon_button::{Icon, IconButton, icon},
     location_of,
     objects::{ImageHandles, SELECTION_COLOR},
     send,
@@ -214,20 +215,20 @@ fn top_buttons(
         .width(Size::fill())
         .padding(8.)
         .spacing(8.)
+        .child(IconButton::new(
+            Icon::AddText,
+            "テキストを追加",
+            move |_| {
+                send(store, dispatcher, dialogs, ModelEvent::AddTextPressed);
+            },
+        ))
         .child(
-            Button::new()
-                .on_press(move |_| send(store, dispatcher, dialogs, ModelEvent::AddTextPressed))
-                .child("テキストを追加"),
-        )
-        .child(
-            Button::new()
-                .enabled(is_selected)
-                .on_press(move |_| {
-                    if let Some(mut selected) = dispatcher.peek().selected(&mut store.write()) {
-                        selected.dispatch(SelectedEvent::DeselectPressed);
-                    }
-                })
-                .child("選択解除"),
+            IconButton::new(Icon::Deselect, "選択解除", move |_| {
+                if let Some(mut selected) = dispatcher.peek().selected(&mut store.write()) {
+                    selected.dispatch(SelectedEvent::DeselectPressed);
+                }
+            })
+            .enabled(is_selected),
         )
 }
 
@@ -296,6 +297,8 @@ fn drop_line(is_shown: bool) -> Rect {
 
 const DELETE: &str = "削除";
 
+const DELETE_ICON_SIZE: f32 = 14.;
+
 #[derive(PartialEq)]
 struct DeleteButton {
     id: ObjectId,
@@ -320,10 +323,10 @@ impl Component for DeleteButton {
         } else {
             (70, 70, 70)
         };
-        rect()
+        let button = rect()
             .a11y_role(AccessibilityRole::Button)
             .a11y_alt(DELETE)
-            .padding((2., 8.))
+            .padding((2., 4.))
             .corner_radius(4.)
             .background(background)
             .color((220, 220, 220))
@@ -337,7 +340,10 @@ impl Component for DeleteButton {
                     send(store, dispatcher, dialogs, ModelEvent::ObjectDeleted(id));
                 }
             })
-            .child(label().font_size(12.).text(DELETE))
+            .child(icon(Icon::Delete, DELETE_ICON_SIZE));
+        TooltipContainer::new(Tooltip::new_text(DELETE))
+            .position(AttachedPosition::Left)
+            .child(button)
     }
 }
 

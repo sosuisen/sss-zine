@@ -3,8 +3,11 @@ use sss_zine_core::{Event as ModelEvent, Model, Object};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
-    FileDialogs, FontFamilies, NewSheet, font_family_menu::FontFamilyMenu,
-    font_size_field::FontSizeField, open_button, open_failure_text, press_save, send,
+    FileDialogs, FontFamilies, NewSheet,
+    font_family_menu::FontFamilyMenu,
+    font_size_field::FontSizeField,
+    icon_button::{Icon, IconButton},
+    open_button, open_failure_text, press_save, send,
 };
 
 const SAVE_FAILED: &str = "保存できませんでした";
@@ -37,25 +40,19 @@ pub(crate) fn toolbar(
         .padding(8.)
         .background((60, 60, 60))
         .color((255, 255, 255))
-        .child(
-            Button::new()
-                .on_press(move |_| new_sheet.open())
-                .child("新規作成"),
-        )
+        .child(IconButton::new(Icon::NewSheet, "新規作成", move |_| {
+            new_sheet.open();
+        }))
         .child(open_button(store, dispatcher, dialogs))
         .child(
-            Button::new()
-                .enabled(model.has_unsaved_changes())
-                .on_press(move |_| press_save(store, dispatcher, dialogs))
-                .child("保存"),
+            IconButton::new(Icon::Save, "保存", move |_| {
+                press_save(store, dispatcher, dialogs);
+            })
+            .enabled(model.has_unsaved_changes()),
         )
-        .child(
-            Button::new()
-                .on_press(move |_| {
-                    send(store, dispatcher, dialogs, ModelEvent::ExportPressed);
-                })
-                .child("書き出す"),
-        );
+        .child(IconButton::new(Icon::Export, "書き出す", move |_| {
+            send(store, dispatcher, dialogs, ModelEvent::ExportPressed);
+        }));
     if model.has_save_failed() {
         toolbar = toolbar.child(label().color(FAILED_COLOR).text(SAVE_FAILED));
     }

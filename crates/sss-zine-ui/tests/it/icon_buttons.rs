@@ -232,14 +232,14 @@ fn hovering_a_toolbar_button_shows_its_name_and_leaving_hides_it() {
     }
 }
 
-// パネルのボタンと削除のボタンにマウスを乗せると、ボタンの名前が出て、離すと消える。
+// パネルのボタンにマウスを乗せると、ボタンの名前が出て、離すと消える。
 #[test]
 fn hovering_a_panel_button_shows_its_name_and_leaving_hides_it() {
     let dir = TempDir::new().unwrap();
-    let mut runner = show_with_text(&dir);
+    let mut runner = show(&dir, &FakeDialog::default());
 
-    for name in PANEL_NAMES.into_iter().chain([DELETE]) {
-        let area = icon_area(&runner, name).unwrap_or_else(|| delete_icon_area(&runner));
+    for name in PANEL_NAMES {
+        let area = icon_area(&runner, name).unwrap_or_else(|| panic!("no icon: {name}"));
         hover(
             &mut runner,
             (f64::from(area.center().0), f64::from(area.center().1)),
@@ -255,6 +255,23 @@ fn hovering_a_panel_button_shows_its_name_and_leaving_hides_it() {
             "not hidden: {name}"
         );
     }
+}
+
+// 項目の削除のボタンにマウスを乗せると、ボタンの名前が出て、離すと消える。
+#[test]
+fn hovering_a_delete_button_shows_its_name_and_leaving_hides_it() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir);
+    let button = delete_icon_area(&runner);
+
+    hover(
+        &mut runner,
+        (f64::from(button.center().0), f64::from(button.center().1)),
+    );
+    assert!(text_label_area(&runner, DELETE).is_some());
+
+    hover(&mut runner, OUTSIDE);
+    assert!(text_label_area(&runner, DELETE).is_none());
 }
 
 // ボタンにマウスを乗せて離しても、1回の更新に同じ子が2回出ない。
