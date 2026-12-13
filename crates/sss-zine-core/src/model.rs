@@ -435,15 +435,21 @@ impl Model {
         let center = at
             .filter(|point| sheet.contains(*point))
             .unwrap_or_else(|| sheet.center());
+        let (shown_width, shown_height) = if width > sheet.size.width() {
+            let scaled = u64::from(height) * u64::from(sheet.size.width()) / u64::from(width);
+            (sheet.size.width(), scaled as u32)
+        } else {
+            (width, height)
+        };
         let id = ObjectId(self.next_object_id);
         self.next_object_id += 1;
         sheet.objects.push(Object::Image(ImageObject {
             id,
             path,
-            width,
-            height,
-            x: (center.0 - width as f32 / 2.).round() as i32,
-            y: (center.1 - height as f32 / 2.).round() as i32,
+            width: shown_width,
+            height: shown_height,
+            x: (center.0 - shown_width as f32 / 2.).round() as i32,
+            y: (center.1 - shown_height as f32 / 2.).round() as i32,
             pixel_width: width,
             pixel_height: height,
             pixels,
