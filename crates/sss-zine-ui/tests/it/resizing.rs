@@ -25,6 +25,16 @@ const HANDLES: [(&str, (f32, f32)); 8] = [
     ("左下のハンドル", (0., 1.)),
     ("左のハンドル", (0., 0.5)),
 ];
+const HANDLE_CURSORS: [(&str, CursorIcon); 8] = [
+    ("左上のハンドル", CursorIcon::NwseResize),
+    ("上のハンドル", CursorIcon::NsResize),
+    ("右上のハンドル", CursorIcon::NeswResize),
+    ("右のハンドル", CursorIcon::EwResize),
+    ("右下のハンドル", CursorIcon::NwseResize),
+    ("下のハンドル", CursorIcon::NsResize),
+    ("左下のハンドル", CursorIcon::NeswResize),
+    ("左のハンドル", CursorIcon::EwResize),
+];
 const RED: [u8; 3] = [255, 0, 0];
 const WHITE: [u8; 3] = [255, 255, 255];
 
@@ -45,6 +55,11 @@ fn show_text(dir: &TempDir, sheet: (u32, u32)) -> TestingRunner {
 fn drag_handle(runner: &mut TestingRunner, name: &str, by: (f32, f32)) {
     let from = handle_center(runner, name);
     drag(runner, from, (from.0 + by.0, from.1 + by.1));
+}
+
+fn cursor_at(runner: &mut TestingRunner, at: (f32, f32)) -> CursorIcon {
+    runner.move_cursor(point(at));
+    runner.cursor_icon()
 }
 
 fn assert_changed(after: Area, before: Area, change: (f32, f32, f32, f32), name: &str) {
@@ -394,6 +409,50 @@ fn small_text_object_moves_when_its_center_is_dragged() {
     drag(&mut runner, center, (center.0 + 30., center.1 + 20.));
 
     assert_changed(frame_areas(&runner)[0], small, (30., 20., 0., 0.), "move");
+}
+
+// ハンドルの上では、カーソルが、そのハンドルで変わる向きの、リサイズの形になる。
+#[test]
+fn cursor_over_a_handle_shows_the_direction_of_its_resize() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_text(&dir, (600, 400));
+
+    for (name, cursor) in HANDLE_CURSORS {
+        let center = handle_center(&runner, name);
+        assert_eq!(cursor_at(&mut runner, center), cursor, "{name}");
+    }
+}
+
+// ハンドルのない所では、カーソルは、ふつうの矢印のままである。
+#[test]
+fn cursor_away_from_the_handles_stays_the_default_arrow() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_text(&dir, (600, 400));
+    let frame = frame_areas(&runner)[0];
+    let sheet = sheet_area(&runner);
+
+    for at in [
+        frame.center(),
+        (frame.left + 20., frame.top + 2.),
+        (sheet.right() - 10., sheet.bottom() - 10.),
+        (sheet.left - 10., sheet.top),
+    ] {
+        assert_eq!(cursor_at(&mut runner, at), CursorIcon::Default, "{at:?}");
+    }
+}
+
+// リサイズのドラッグの間は、カーソルがハンドルから外れても、ボタンを離すまで、そのハンドルのカーソルのままである。
+#[test]
+fn cursor_keeps_the_resize_shape_until_the_button_is_released() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_text(&dir, (600, 400));
+    let from = handle_center(&runner, "右のハンドル");
+    let to = (from.0 + 45., from.1 + 30.);
+    runner.press_cursor(point(from));
+
+    assert_eq!(cursor_at(&mut runner, to), CursorIcon::EwResize);
+    runner.release_cursor(point(to));
+    assert_eq!(cursor_at(&mut runner, to), CursorIcon::Default);
 }
 
 // リサイズしたテキストオブジェクトの文字は、PNGでも、新しい幅で折り返される。ハンドルは、PNGに描かれない。左の辺を右へ200px動かすと、枠は、台紙の左から300pxから500pxまでになる。
