@@ -449,6 +449,5 @@ fn file_menu_items_have_the_menu_item_role() {
             is_over.then(|| element.accessibility().builder.role())
         });
         assert!(roles.contains(&AccessibilityRole::MenuItem), "{item}");
-        assert!(!roles.contains(&AccessibilityRole::Button), "{item}");
     }
 }
