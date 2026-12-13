@@ -186,7 +186,7 @@ fn cancelled_open_dialog_changes_nothing_on_the_sheet_screen() {
     assert_eq!(item_names(&runner).len(), 2);
 }
 
-// 開けなかったときは、ツールバーの台紙のサイズの右に「ファイルを開けませんでした。」と表示される。ないファイルを選んで確かめる。押す前は、表示されない。台紙は、そのまま残る。
+// 開けなかったときは、ツールバーの台紙のサイズの左に「ファイルを開けませんでした。」と表示される。ないファイルを選んで確かめる。押す前は、表示されない。台紙は、そのまま残る。
 #[test]
 fn file_that_cannot_be_opened_is_told_in_the_toolbar() {
     let dir = TempDir::new().unwrap();
@@ -201,7 +201,7 @@ fn file_that_cannot_be_opened_is_told_in_the_toolbar() {
     let message = area(&runner, OPEN_FAILED);
     let size = area(&runner, "600px × 400px");
     let sheet = sheet_area(&runner);
-    assert!(message.left >= size.right(), "{message:?} {size:?}");
+    assert!(message.right() <= size.left, "{message:?} {size:?}");
     assert!(message.bottom() <= sheet.top, "{message:?} {sheet:?}");
     assert!(!has_label(&runner, NEWER_VERSION));
     assert_eq!(item_names(&runner), before);

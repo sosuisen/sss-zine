@@ -52,11 +52,7 @@ pub(crate) fn toolbar(
                     send(store, dispatcher, dialogs, ModelEvent::ExportPressed);
                 })
                 .child("書き出す"),
-        )
-        .child(label().text(format!("{}px × {}px", size.width(), size.height())));
-    if let Some(scale) = model.scale() {
-        toolbar = toolbar.child(label().text(format!("{}%", (scale * 100.).round())));
-    }
+        );
     if let Some(text) = model.selected_object().and_then(Object::as_text) {
         toolbar = toolbar
             .child(FontSizeField {
@@ -82,5 +78,15 @@ pub(crate) fn toolbar(
     if let Some(failure) = model.open_failure() {
         toolbar = toolbar.child(label().color(FAILED_COLOR).text(open_failure_text(failure)));
     }
+    let mut sheet_status = rect()
+        .horizontal()
+        .cross_align(Alignment::Center)
+        .spacing(16.)
+        .child(label().text(format!("{}px × {}px", size.width(), size.height())));
+    if let Some(scale) = model.scale() {
+        sheet_status = sheet_status.child(label().text(format!("{}%", (scale * 100.).round())));
+    }
     toolbar
+        .child(rect().width(Size::flex(1.)))
+        .child(sheet_status)
 }
