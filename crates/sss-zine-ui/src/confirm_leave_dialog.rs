@@ -2,7 +2,7 @@ use freya::prelude::*;
 use sss_zine_core::Event as ModelEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::{FileDialogs, dialog_frame, dismiss_button, overlay, send};
+use crate::{FileDialogs, dialog_frame, dismiss_button, send, top_overlay};
 
 const QUESTION: &str = "保存していない変更があります。保存しますか。";
 
@@ -17,7 +17,7 @@ impl Component for ConfirmLeaveDialog {
     fn render(&self) -> impl IntoElement {
         let (store, dispatcher, dialogs) = (self.store, self.dispatcher, self.dialogs);
         let answer = move |event: ModelEvent| send(store, dispatcher, dialogs, event);
-        overlay(
+        top_overlay(
             dialog_frame()
                 .child(label().text(QUESTION))
                 .child(
