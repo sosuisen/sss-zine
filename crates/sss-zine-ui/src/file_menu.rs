@@ -134,22 +134,25 @@ impl Actions {
 
 fn items(actions: Actions, has_unsaved_changes: bool, inside: PressedInside) -> Rect {
     let mut is_open = actions.is_open;
-    rect().width(Size::px(0.)).height(Size::px(0.)).child(
-        rect().on_mouse_down(move |_| inside.mark()).child(
-            Menu::new()
-                .on_escape(move |()| is_open.set(false))
-                .children(ITEMS.map(|item| {
-                    if item == Item::Save && !has_unsaved_changes {
-                        disabled_item(item)
-                    } else {
-                        MenuItem::new()
-                            .on_press(move |_| actions.press(item))
-                            .child(item.text())
-                            .into_element()
-                    }
-                })),
-        ),
-    )
+    rect()
+        .width(Size::fill_minimum())
+        .height(Size::px(0.))
+        .child(
+            rect().on_mouse_down(move |_| inside.mark()).child(
+                Menu::new()
+                    .on_escape(move |()| is_open.set(false))
+                    .children(ITEMS.map(|item| {
+                        if item == Item::Save && !has_unsaved_changes {
+                            disabled_item(item)
+                        } else {
+                            MenuItem::new()
+                                .on_press(move |_| actions.press(item))
+                                .child(item.text())
+                                .into_element()
+                        }
+                    })),
+            ),
+        )
 }
 
 fn disabled_item(item: Item) -> Element {
