@@ -102,7 +102,9 @@ pub(super) fn fields(runner: &TestingRunner) -> Vec<Field> {
 pub(super) fn type_color_code(runner: &mut TestingRunner, text: &str) {
     runner.click_cursor(color_code_field(runner).center);
     runner.sync_and_update();
-    send_in_one_batch(runner, backspaces(12));
+    let mut clearing = deletes(12);
+    clearing.extend(backspaces(12));
+    send_in_one_batch(runner, clearing);
     runner.write_text(text);
     runner.sync_and_update();
 }
@@ -545,6 +547,17 @@ pub(super) fn backspaces(count: usize) -> Vec<PlatformEvent> {
         .map(|_| PlatformEvent::Keyboard {
             name: KeyboardEventName::KeyDown,
             key: Key::Named(NamedKey::Backspace),
+            code: Code::Unidentified,
+            modifiers: Modifiers::default(),
+        })
+        .collect()
+}
+
+pub(super) fn deletes(count: usize) -> Vec<PlatformEvent> {
+    (0..count)
+        .map(|_| PlatformEvent::Keyboard {
+            name: KeyboardEventName::KeyDown,
+            key: Key::Named(NamedKey::Delete),
             code: Code::Unidentified,
             modifiers: Modifiers::default(),
         })

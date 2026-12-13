@@ -4,6 +4,7 @@ mod accessibility;
 mod background;
 mod background_image;
 mod caret;
+mod color_code;
 mod deleting;
 mod deselecting;
 mod dragging;
