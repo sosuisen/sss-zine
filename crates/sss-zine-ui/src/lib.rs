@@ -199,6 +199,12 @@ fn dialog_frame() -> Rect {
         .color((0, 0, 0))
 }
 
+fn cancel_button() -> Button {
+    Button::new()
+        .outline()
+        .theme_colors(ButtonColorsThemePartial::default().background(Color::TRANSPARENT))
+}
+
 fn backdrop(dialog: Rect) -> Rect {
     rect()
         .expanded()
