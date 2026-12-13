@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
@@ -45,4 +47,25 @@ fn delete_button_of_an_item_removes_the_object_from_the_panel_and_the_sheet() {
     assert_eq!(names(&runner), ["green.png", "red.png"]);
     assert_eq!(image_areas(&runner).len(), 2);
     wait_for_color(&mut runner, center, GREEN);
+}
+
+// 削除のボタンを押したままほかの項目へ動かして離しても、重ね順は変わらず、何も削除されない。ボタンを押しても、項目のドラッグは始まらない。いちばん下の赤の項目のボタンを押し、いちばん上の青の項目の上で離す。
+#[test]
+fn pressing_the_delete_button_does_not_start_a_drag_of_the_item() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = show_three_images(&dir);
+    let from = delete_buttons(&runner)[2].center();
+    let to = items(&runner)[0].area.center();
+
+    runner.press_cursor(point(from));
+    runner.move_cursor(point(to));
+    runner.sync_and_update();
+    runner.release_cursor(point(to));
+    runner.poll(Duration::from_millis(10), Duration::from_millis(100));
+
+    assert_eq!(names(&runner), ["blue.png", "green.png", "red.png"]);
+}
+
+fn point(at: (f32, f32)) -> (f64, f64) {
+    (f64::from(at.0), f64::from(at.1))
 }
