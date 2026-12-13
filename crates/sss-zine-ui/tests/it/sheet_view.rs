@@ -209,24 +209,6 @@ pub(super) fn label_area(runner: &TestingRunner, is_wanted: impl Fn(&str) -> boo
     })
 }
 
-pub(super) fn button_paint(runner: &TestingRunner, text: &str) -> (Fill, Option<Fill>) {
-    let (x, y) = label_area(runner, |label| label == text)
-        .unwrap_or_else(|| panic!("missing label: {text}"))
-        .center();
-    runner
-        .find(|node, element| {
-            let area = area_of(&node);
-            let is_over =
-                area.left <= x && x <= area.right() && area.top <= y && y <= area.bottom();
-            let is_button = element.accessibility().builder.role() == AccessibilityRole::Button;
-            (is_over && is_button).then(|| {
-                let rect = Rect::try_downcast(element).expect("a button is a rect");
-                (rect.style.background, rect.text_style_data.color)
-            })
-        })
-        .unwrap_or_else(|| panic!("missing button: {text}"))
-}
-
 pub(super) fn sheet_area(runner: &TestingRunner) -> Area {
     runner
         .find(|node, element| {
