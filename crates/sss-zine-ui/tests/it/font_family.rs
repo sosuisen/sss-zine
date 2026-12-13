@@ -8,12 +8,15 @@ use std::{
 use freya::prelude::*;
 use freya_testing::prelude::*;
 use sss_zine_core::{MAX_SAVE_FILE_SIZE, read_zine};
+use sss_zine_ui::FontFamilies;
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use super::saving::{FakeDialog, press_save, says_that_the_save_failed, show};
 use super::selection::{click_item, frame_areas};
-use super::sheet_view::{Area, area_of, drop_files, label_area, plain_png, sheet_area, show_sheet};
+use super::sheet_view::{
+    Area, area_of, drop_files, label_area, plain_png, sheet_area, show_sheet, show_sheet_with_fonts,
+};
 use super::text::{add_sample_text, click, items};
 use super::typing::{compose, type_characters};
 
@@ -187,7 +190,23 @@ fn default_font_row_removes_the_font_of_the_selected_text_object() {
     assert_eq!(menu(&runner).shown, DEFAULT_FONT);
 }
 
-// 一覧を開いても、テキストオブジェクトの選択は外れない。開いている間に打った文字と、日本語入力の変換中の文字は、テキストオブジェクトの文字に入らない。
+fn shown_spans(runner: &TestingRunner) -> Vec<Vec<String>> {
+    runner.find_many(|_, element| {
+        if element.accessibility().builder.label() != Some(TEXT_OBJECT) {
+            return None;
+        }
+        let paragraph = Paragraph::try_downcast(element)?;
+        Some(
+            paragraph
+                .spans
+                .iter()
+                .map(|span| span.text.to_string())
+                .collect(),
+        )
+    })
+}
+
+// 一覧を開いても、テキストオブジェクトの選択は外れない。開いている間に打った文字と、日本語入力の変換中の文字は、テキストオブジェクトに出ない。変換中の文字は、下線の付いた2つ目の部分に出るので、その部分が空のままであることを確かめる。
 #[test]
 fn open_menu_keeps_the_text_object_selected_and_keeps_keys_out_of_it() {
     let dir = TempDir::new().unwrap();
@@ -198,6 +217,7 @@ fn open_menu_keeps_the_text_object_selected_and_keeps_keys_out_of_it() {
     type_characters(&mut runner, "a");
     compose(&mut runner, "あ");
 
+    assert_eq!(shown_spans(&runner), [["テキスト", ""]]);
     assert!(items(&runner)[0].is_selected);
     assert_eq!(frame_areas(&runner).len(), 1);
     assert_eq!(items(&runner)[0].name, "テキスト");
@@ -322,4 +342,94 @@ fn font_missing_from_the_computer_keeps_its_name() {
         read.objects()[0].as_text().unwrap().font_family(),
         Some(MISSING_FONT)
     );
+}
+
+fn many_fonts(dir: &Path) -> TestingRunner {
+    let families = FontFamilies::new((1..=30).map(|number| format!("Sample {number:02}")));
+    let mut runner = show_sheet_with_fonts(dir, families);
+    add_sample_text(&mut runner);
+    open_menu(&mut runner);
+    runner
+}
+
+// 一覧の中でボタンを押し、一覧の中で離しても、一覧は閉じない。一覧の右の端のスクロールバーをドラッグして確かめる。
+#[test]
+fn dragging_inside_the_list_keeps_it_open() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = many_fonts(dir.path());
+    let first = rows(&runner)[0].area;
+    let from = (f64::from(first.left + 265.), f64::from(first.top + 5.));
+
+    runner.move_cursor(from);
+    runner.press_cursor(from);
+    runner.move_cursor((from.0, from.1 + 150.));
+    runner.release_cursor((from.0, from.1 + 150.));
+    runner.sync_and_update();
+
+    assert!(!rows(&runner).is_empty());
+}
+
+// 一覧の右の端のスクロールバーの溝をクリックしても、一覧は閉じない。
+#[test]
+fn clicking_the_scrollbar_track_keeps_the_list_open() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = many_fonts(dir.path());
+    let first = rows(&runner)[0].area;
+    let at = (f64::from(first.left + 266.), f64::from(first.top + 300.));
+
+    runner.move_cursor(at);
+    runner.click_cursor(at);
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+
+    assert!(!rows(&runner).is_empty());
+}
+
+// 一覧の外でボタンを押すと、離す前に、一覧は閉じる。
+#[test]
+fn press_outside_the_list_closes_it() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = many_fonts(dir.path());
+    let sheet = sheet_area(&runner);
+
+    runner.press_cursor((
+        f64::from(sheet.right() - 5.),
+        f64::from(sheet.bottom() - 5.),
+    ));
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+
+    assert!(rows(&runner).is_empty());
+}
+
+// 一覧が開いている間に、EnterかSpaceを押すと、一覧は閉じる。フォーカスは、テキストオブジェクトに戻る。
+#[test]
+fn enter_or_space_closes_the_open_list() {
+    for key in [Key::Named(NamedKey::Enter), Key::Character(" ".to_owned())] {
+        let dir = TempDir::new().unwrap();
+        let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+        add_sample_text(&mut runner);
+        open_menu(&mut runner);
+
+        runner.press_key(key.clone());
+        runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+        type_characters(&mut runner, "a");
+
+        assert!(rows(&runner).is_empty(), "{key:?}");
+        assert_eq!(items(&runner)[0].name, "テキストa", "{key:?}");
+    }
+}
+
+// 一覧が開いている間に、↑か↓を押しても、一覧は閉じない。
+#[test]
+fn arrow_keys_keep_the_list_open() {
+    for key in [NamedKey::ArrowDown, NamedKey::ArrowUp] {
+        let dir = TempDir::new().unwrap();
+        let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+        add_sample_text(&mut runner);
+        open_menu(&mut runner);
+
+        runner.press_key(Key::Named(key));
+        runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+
+        assert_eq!(rows(&runner).len(), 4, "{key:?}");
+    }
 }
