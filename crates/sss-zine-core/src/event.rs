@@ -388,4 +388,26 @@ pub enum TextSelectedEvent {
     ///
     /// It is handled like [`TextSelectedEvent::BoldChanged`].
     AlignChanged(TextAlign),
+    /// The artist turned the shadow on or off.
+    ///
+    /// It is handled like [`TextSelectedEvent::BoldChanged`].
+    ShadowChanged(bool),
+    /// The artist chose how far the shadow moves to the right, in percent of the font size.
+    ///
+    /// A value outside -100 to 100 is taken as the nearer end. Otherwise it is handled like
+    /// [`TextSelectedEvent::BoldChanged`].
+    ShadowXChanged(i32),
+    /// The artist chose how far the shadow moves down, in percent of the font size.
+    ///
+    /// It is handled like [`TextSelectedEvent::ShadowXChanged`].
+    ShadowYChanged(i32),
+    /// The artist chose how much the shadow is blurred, in percent of the font size.
+    ///
+    /// A value outside 0 to 100 is taken as the nearer end. Otherwise it is handled like
+    /// [`TextSelectedEvent::BoldChanged`].
+    ShadowBlurChanged(i32),
+    /// The artist chose the color of the shadow.
+    ///
+    /// It is handled like [`TextSelectedEvent::BoldChanged`].
+    ShadowColorChanged(RgbColor),
 }

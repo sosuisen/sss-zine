@@ -1,7 +1,11 @@
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::{RgbColor, SheetSize, TextAlign, text_format::TextFormat};
+use crate::{
+    RgbColor, SheetSize, TextAlign,
+    text_format::TextFormat,
+    text_shadow::{self, BLUR_RANGE, OFFSET_RANGE, TextShadow},
+};
 
 #[derive(Serialize)]
 struct SettingsFile<'a> {
@@ -13,6 +17,11 @@ struct SettingsFile<'a> {
     text_bold: bool,
     text_italic: bool,
     text_align: &'static str,
+    text_shadow: bool,
+    text_shadow_x: i32,
+    text_shadow_y: i32,
+    text_shadow_blur: u32,
+    text_shadow_color: String,
 }
 
 #[derive(Default)]
@@ -22,6 +31,7 @@ pub(crate) struct Settings {
     pub(crate) last_background: Option<RgbColor>,
     pub(crate) last_text_color: Option<RgbColor>,
     pub(crate) last_text_format: TextFormat,
+    pub(crate) last_text_shadow: TextShadow,
 }
 
 pub(crate) fn read_settings(settings: &str) -> Settings {
@@ -59,11 +69,33 @@ pub(crate) fn read_settings(settings: &str) -> Settings {
                 .and_then(TextAlign::from_name)
                 .unwrap_or_default(),
         },
+        last_text_shadow: read_shadow(&file),
     }
 }
 
 fn flag(file: &Value, name: &str) -> bool {
     file.get(name).and_then(Value::as_bool).unwrap_or_default()
+}
+
+fn read_shadow(file: &Value) -> TextShadow {
+    let default = TextShadow::default();
+    let percent = |name: &str, range, default| {
+        file.get(name)
+            .and_then(Value::as_i64)
+            .and_then(|value| text_shadow::within(value, range))
+            .unwrap_or(default)
+    };
+    TextShadow {
+        on: flag(file, "text_shadow"),
+        x: percent("text_shadow_x", &OFFSET_RANGE, default.x),
+        y: percent("text_shadow_y", &OFFSET_RANGE, default.y),
+        blur: percent("text_shadow_blur", &BLUR_RANGE, default.blur),
+        color: file
+            .get("text_shadow_color")
+            .and_then(Value::as_str)
+            .and_then(RgbColor::from_hex)
+            .unwrap_or(default.color),
+    }
 }
 
 pub(crate) fn settings_of(
@@ -72,6 +104,7 @@ pub(crate) fn settings_of(
     last_background: RgbColor,
     last_text_color: RgbColor,
     last_text_format: TextFormat,
+    last_text_shadow: TextShadow,
 ) -> String {
     let file = SettingsFile {
         sheet_width: last_sheet_size.width(),
@@ -82,6 +115,11 @@ pub(crate) fn settings_of(
         text_bold: last_text_format.bold,
         text_italic: last_text_format.italic,
         text_align: last_text_format.align.name(),
+        text_shadow: last_text_shadow.on,
+        text_shadow_x: last_text_shadow.x,
+        text_shadow_y: last_text_shadow.y,
+        text_shadow_blur: last_text_shadow.blur(),
+        text_shadow_color: last_text_shadow.color.to_hex(),
     };
     serde_json::to_string_pretty(&file)
         .expect("numbers, a font name and a color always turn into JSON")
