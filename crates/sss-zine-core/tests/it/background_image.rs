@@ -226,6 +226,16 @@ fn fit_rounds_the_size_to_the_nearest_integer() {
     assert_eq!(frame_of(&model), frame(0, 66, 1000, 667));
 }
 
+// フィットの大きさがちょうど半分の端数になるときは、切り上げる。
+#[test]
+fn fit_rounds_a_half_up() {
+    let mut model = placed(2, 1, BackgroundImageChoice::Fit);
+
+    model.handle(Event::SheetSizeChanged(SheetSize::new(1001, 800).unwrap()));
+
+    assert_eq!(frame_of(&model), frame(0, 149, 1001, 501));
+}
+
 // 台紙と同じ比の画像をフィットすると、台紙いっぱいになる。
 #[test]
 fn fit_fills_a_sheet_of_the_same_ratio() {
