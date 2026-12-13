@@ -220,6 +220,6 @@ pub enum TextSelectedEvent {
     },
     /// The artist gave a font size in the font size field.
     ///
-    /// The text gets the font size.
+    /// The text object gets the font size.
     FontSizeChanged(FontSize),
 }
