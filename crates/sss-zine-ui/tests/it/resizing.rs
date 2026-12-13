@@ -500,16 +500,14 @@ fn cursor_over_a_handle_of_an_image_shows_the_direction_of_its_resize() {
     }
 }
 
-// ハンドルも文字も枠の線もない所では、カーソルは、ふつうの矢印のままである。
+// ハンドルも枠もつかめる所もない所では、カーソルは、ふつうの矢印のままである。
 #[test]
 fn cursor_away_from_the_handles_stays_the_default_arrow() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_text(&dir, (600, 400));
-    let frame = frame_areas(&runner)[0];
     let sheet = sheet_area(&runner);
 
     for at in [
-        frame.center(),
         (sheet.right() - 10., sheet.bottom() - 10.),
         (sheet.left - 10., sheet.top),
     ] {

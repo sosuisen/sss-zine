@@ -395,7 +395,7 @@ fn drag_in_the_same_batch_as_a_deletion_keeps_the_range_inside_the_characters() 
     assert_eq!(shown_texts(&runner)[0].characters, "aト");
 }
 
-// パネルで別のテキストオブジェクトを選んだのと同じ回に、台紙でクリックしても、クリックは、前に選択されていたテキストオブジェクトの文字の位置を使わない。
+// パネルで別のテキストオブジェクトを選んだのと同じ回に、台紙でクリックしても、クリックは、前に選択されていたテキストオブジェクトの文字の位置を使わない。カーソルは、選んだテキストオブジェクトの文字の中にある。
 #[test]
 fn click_in_the_same_batch_as_selecting_another_text_object_uses_its_own_characters() {
     let dir = TempDir::new().unwrap();
@@ -414,12 +414,15 @@ fn click_in_the_same_batch_as_selecting_another_text_object_uses_its_own_charact
     runner.sync_and_update();
     queue_mouse(&mut runner, MouseEventName::MouseUp, end);
     runner.sync_and_update();
-    type_characters(&mut runner, "a");
 
-    assert_eq!(items(&runner)[0].name, "テa");
+    let cursors: Vec<_> = shown_texts(&runner)
+        .iter()
+        .filter_map(|text| text.cursor)
+        .collect();
+    assert_eq!(cursors, [1]);
 }
 
-// 開いたファイルのテキストオブジェクトを、パネルで初めて選んだのと同じ回に、台紙でクリックしても、アプリは止まらない。その後に打った文字は、文字の後に入る。
+// 開いたファイルのテキストオブジェクトを、パネルで初めて選んだのと同じ回に、台紙でクリックしても、アプリは止まらない。カーソルは、文字の末尾にある。
 #[test]
 fn click_in_the_same_batch_as_the_first_selection_does_not_stop_the_app() {
     let dir = TempDir::new().unwrap();
@@ -434,9 +437,8 @@ fn click_in_the_same_batch_as_the_first_selection_does_not_stop_the_app() {
     runner.sync_and_update();
     queue_mouse(&mut runner, MouseEventName::MouseUp, at);
     runner.sync_and_update();
-    type_characters(&mut runner, "a");
 
-    assert_eq!(shown_texts(&runner)[0].characters, "大a");
+    assert_eq!(shown_texts(&runner)[0].cursor, Some(1));
 }
 
 // 枠の下にはみ出した文字をクリックしても、カーソルが、クリックした所に動く。
