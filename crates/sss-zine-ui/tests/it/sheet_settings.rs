@@ -8,7 +8,7 @@ use super::exporting::{export, show_exporting};
 use super::selection::frame_areas;
 use super::sheet_size_dialog::{
     Field, backspaces, color_code_area, color_code_field, fields, focus_width, mouse_at,
-    press_down, send_in_one_batch, type_color_code,
+    press_down, send_in_one_batch, type_color_code, typed_character,
 };
 use super::sheet_view::{
     Area, area_of, cancelled_dialogs, drop_files, label_area, painted_color, plain_png, sheet_area,
@@ -395,9 +395,9 @@ fn settings_dialog_has_a_color_code_field_with_the_current_color() {
     assert_eq!(color_code_text(&runner), "#ffffff");
 }
 
-// 色のコードを打ってEnterを押すと、ダイアログを開いたまま、台紙がその色になる。
+// 色のコードを打ってEnterを押しても、ダイアログは開いたままで、台紙はその色のままである。
 #[test]
-fn enter_in_the_color_code_field_paints_the_sheet() {
+fn enter_in_the_color_code_field_keeps_the_dialog_open_and_the_sheet_painted() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_settings(&dir);
     type_color_code(&mut runner, "#ff0000");
@@ -421,9 +421,9 @@ fn color_code_without_a_hash_and_in_capitals_is_accepted() {
     assert_eq!(color_code_text(&runner), "#00ff00");
 }
 
-// 色のコードの欄を離れると、台紙がその色になる。
+// 色のコードを打ってから欄を離れても、台紙はその色のままである。
 #[test]
-fn leaving_the_color_code_field_paints_the_sheet() {
+fn leaving_the_color_code_field_keeps_the_sheet_painted() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_settings(&dir);
     type_color_code(&mut runner, "ff0000");
@@ -434,25 +434,23 @@ fn leaving_the_color_code_field_paints_the_sheet() {
     assert_eq!(sheet_color_under_dialog(&mut runner), RED);
 }
 
-// 色のコードを打っただけでは、Enterも押さず、フォーカスも外さない間は、台紙の色は変わらない。
+// 色のコードが正しくなる文字を打つと、Enterを押さなくても、台紙がその色になる。
 #[test]
-fn typing_alone_does_not_paint_the_sheet() {
+fn typing_a_valid_color_code_paints_the_sheet() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_settings(&dir);
 
     type_color_code(&mut runner, "ff0000");
 
-    assert_eq!(sheet_color_under_dialog(&mut runner), WHITE);
+    assert_eq!(sheet_color_under_dialog(&mut runner), RED);
 }
 
-// 色のコードにならない値でEnterを押すと、台紙の色は変わらず、理由が表示される。欄には、打った値が残る。
+// 色のコードにならない値を打つと、台紙の色は変わらず、理由が表示される。欄には、打った値が残る。
 #[test]
 fn invalid_color_code_keeps_the_sheet_and_shows_the_reason() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_settings(&dir);
     type_color_code(&mut runner, "12345");
-
-    press_enter_now(&mut runner);
 
     assert_eq!(sheet_color_under_dialog(&mut runner), WHITE);
     assert!(has_label(&runner, COLOR_CODE_REASON));
@@ -465,8 +463,6 @@ fn valid_color_code_shows_no_reason() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_settings(&dir);
     type_color_code(&mut runner, "ff0000");
-
-    press_enter_now(&mut runner);
 
     assert!(!has_label(&runner, COLOR_CODE_REASON));
 }
@@ -493,7 +489,6 @@ fn typed_color_code_is_the_color_of_the_next_sheet() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_settings(&dir);
     type_color_code(&mut runner, "ff0000");
-    press_enter_now(&mut runner);
 
     let mut next = start_new_sheet(dir.path(), WINDOW, 1., cancelled_dialogs());
     click_label(&mut next, "作成");
@@ -501,9 +496,9 @@ fn typed_color_code_is_the_color_of_the_next_sheet() {
     assert_eq!(sheet_color(&mut next), RED);
 }
 
-// 色のコードを打ってから「閉じる」を押すと、ダイアログが閉じ、台紙がその色になる。
+// 色のコードを打ってから「閉じる」を押すと、ダイアログが閉じ、台紙はその色のままである。
 #[test]
-fn close_button_applies_the_typed_color_code() {
+fn close_button_after_typing_a_color_code_keeps_the_color() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_settings(&dir);
     type_color_code(&mut runner, "ff0000");
@@ -597,9 +592,8 @@ fn color_code_field_takes_the_typing_while_a_text_object_is_selected() {
     click_label(&mut runner, SETTINGS);
 
     type_color_code(&mut runner, "ff0000");
-    press_enter_now(&mut runner);
 
-    assert_eq!(color_code_text(&runner), "#ff0000");
+    assert_eq!(color_code_text(&runner), "ff0000");
     assert_eq!(text_of_the_only_item(&runner), text);
 }
 
@@ -649,7 +643,7 @@ fn leaving_the_color_code_field_after_picking_does_not_write_the_settings_again(
     assert!(!settings_file(&dir).exists());
 }
 
-// 色のコードの欄を変えてEnterを押すと、設定のファイルに、その色が書かれる。
+// 色のコードの欄を変えると、設定のファイルに、その色が書かれる。
 #[test]
 fn changed_color_code_writes_the_settings() {
     let dir = TempDir::new().unwrap();
@@ -657,11 +651,103 @@ fn changed_color_code_writes_the_settings() {
     let _ = fs::remove_file(settings_file(&dir));
     type_color_code(&mut runner, "ff0000");
 
-    press_enter_now(&mut runner);
-
     assert!(
         fs::read_to_string(settings_file(&dir))
             .unwrap()
             .contains("#ff0000")
     );
+}
+
+// 色のコードを打って台紙が塗られた後にEnterを押しても、設定のファイルは、もう一度書かれない。
+#[test]
+fn enter_after_typing_a_valid_color_code_does_not_write_the_settings_again() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_settings(&dir);
+    type_color_code(&mut runner, "ff0000");
+    let _ = fs::remove_file(settings_file(&dir));
+
+    press_enter_now(&mut runner);
+
+    assert!(!settings_file(&dir).exists());
+}
+
+// 今の台紙の色と同じ色のコードを打っても、設定のファイルは書かれない。
+#[test]
+fn typing_the_current_color_code_does_not_write_the_settings() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_settings(&dir);
+    let _ = fs::remove_file(settings_file(&dir));
+
+    type_color_code(&mut runner, "ffffff");
+
+    assert!(!settings_file(&dir).exists());
+}
+
+// 色を選ぶ部品で色を選んだときに、欄の値が変わっても、設定のファイルは、もう一度書かれない。
+#[test]
+fn picking_a_color_does_not_write_the_settings_a_second_time() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_settings(&dir);
+    pick_black(&mut runner);
+    let first = fs::metadata(settings_file(&dir))
+        .unwrap()
+        .modified()
+        .unwrap();
+
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+
+    let second = fs::metadata(settings_file(&dir))
+        .unwrap()
+        .modified()
+        .unwrap();
+    assert_eq!(first, second);
+}
+
+// 正しい色のコードの後に、正しくない値を打つと、台紙は前の色のままで、理由が表示される。
+#[test]
+fn invalid_value_after_a_valid_color_code_keeps_the_color_and_shows_the_reason() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_settings(&dir);
+    type_color_code(&mut runner, "ff0000");
+
+    send_in_one_batch(&mut runner, backspaces(1));
+
+    assert_eq!(sheet_color_under_dialog(&mut runner), RED);
+    assert!(has_label(&runner, COLOR_CODE_REASON));
+}
+
+// 色のコードが正しくなる文字と、「閉じる」の押下が、描き直す前にまとめて届いても、止まらない。台紙は、その色になる。
+#[test]
+fn valid_key_in_the_same_batch_as_close_does_not_panic() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_settings(&dir);
+    type_color_code(&mut runner, "ff000");
+    press_down(&mut runner, CLOSE);
+    let events = vec![
+        typed_character("0"),
+        mouse_at(&runner, MouseEventName::MouseUp, CLOSE),
+    ];
+
+    send_in_one_batch(&mut runner, events);
+
+    assert!(!has_label(&runner, TITLE));
+    assert_eq!(sheet_color(&mut runner), RED);
+}
+
+// 「閉じる」の押下の後に、色のコードが正しくなる文字が、描き直す前に届いても、止まらない。その文字は、台紙の色を変えない。
+#[test]
+fn valid_key_after_close_in_the_same_batch_changes_nothing() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_settings(&dir);
+    type_color_code(&mut runner, "ff0000");
+    press_down(&mut runner, CLOSE);
+    let events = vec![
+        mouse_at(&runner, MouseEventName::MouseUp, CLOSE),
+        typed_character("1"),
+    ];
+
+    send_in_one_batch(&mut runner, events);
+
+    assert!(!has_label(&runner, TITLE));
+    assert_eq!(sheet_color(&mut runner), RED);
 }
