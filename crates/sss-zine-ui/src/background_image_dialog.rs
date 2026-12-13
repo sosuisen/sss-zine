@@ -2,7 +2,7 @@ use freya::prelude::*;
 use sss_zine_core::{BackgroundImageChoice, Event as ModelEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::{FileDialogs, dialog_frame, send, top_overlay};
+use crate::{FileDialogs, cancel_button, dialog_frame, send, top_overlay};
 
 const TITLE: &str = "背景画像の置き方";
 const ACTUAL: &str = "等倍で置く";
@@ -53,8 +53,7 @@ impl Component for BackgroundImageDialog {
                         .child(SHEET_TO_IMAGE),
                 )
                 .child(
-                    Button::new()
-                        .outline()
+                    cancel_button()
                         .on_press(move |_| cancel_choice(store, dispatcher, dialogs))
                         .child(CANCEL),
                 ),
