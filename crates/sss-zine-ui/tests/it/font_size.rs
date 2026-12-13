@@ -4,6 +4,7 @@ use tempfile::TempDir;
 
 use super::sheet_view::{Area, area_of, drop_files, label_area, plain_png, show_sheet};
 use super::text::{add_sample_text, click, items};
+use super::typing::compose;
 
 const FONT_SIZE: &str = "フォントサイズ";
 const TEXT_OBJECT: &str = "テキストのオブジェクト";
@@ -128,4 +129,18 @@ fn invalid_text_in_the_field_keeps_the_last_valid_size() {
         assert_eq!(field_text(&runner), text);
         assert_eq!(shown_font_sizes(&runner), [48.], "{text:?}");
     }
+}
+
+// 入力欄にフォーカスがある間は、日本語入力の変換中の文字は、入力欄に出る。テキストオブジェクトの文字には出ない。
+#[test]
+fn composing_characters_go_to_the_field_while_it_has_the_focus() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    focus_field(&mut runner);
+
+    compose(&mut runner, "よん");
+
+    assert_eq!(shown_characters(&runner), ["テキスト"]);
+    assert_eq!(shown_font_sizes(&runner), [32.]);
 }
