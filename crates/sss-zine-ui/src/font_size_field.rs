@@ -25,6 +25,7 @@ impl Component for FontSizeField {
         });
         let store = self.store;
         let dispatcher = self.dispatcher;
+        let focus = self.focus;
         let setter = WritableSetter::new(field, move |text: String| {
             if let Ok(size) = FontSize::parse(&text) {
                 change_font_size(store, dispatcher, size);
@@ -39,7 +40,8 @@ impl Component for FontSizeField {
             .child(label().text(FONT_SIZE))
             .child(
                 Input::new(setter)
-                    .a11y_id(self.focus)
+                    .a11y_id(focus)
+                    .on_submit(move |_| focus.request_unfocus())
                     .width(Size::px(FIELD_WIDTH)),
             )
             .child(label().text("px"))
