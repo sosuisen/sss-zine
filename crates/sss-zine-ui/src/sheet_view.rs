@@ -42,7 +42,7 @@ impl Component for SheetView {
             font_family_focus,
             families: self.families,
         };
-        use_selected_text_focus(store, &text_focuses, font_size_focus);
+        use_selected_text_focus(store, &text_focuses, text_tools);
 
         let store_ref = store.read();
         let model = store_ref.model();
@@ -98,21 +98,18 @@ impl Component for SheetView {
     }
 }
 
-fn use_selected_text_focus(
-    store: State<Store>,
-    text_focuses: &TextFocuses,
-    font_size_focus: AccessibilityId,
-) {
+fn use_selected_text_focus(store: State<Store>, text_focuses: &TextFocuses, text_tools: TextTools) {
     let text_focus = match store.read().model().selection() {
         Selection::TextSelected(id) => Some(text_focuses.of(id)),
         Selection::NoSelection | Selection::ImageSelected(_) => None,
     };
     let is_text_focused = text_focus.is_some_and(|text_focus| text_focus.is_focused());
-    let is_field_focused = font_size_focus.is_focused();
+    let is_tool_focused =
+        text_tools.font_size_focus.is_focused() || text_tools.font_family_focus.is_focused();
     use_side_effect_with_deps(
-        &(text_focus, is_text_focused, is_field_focused),
-        |&(text_focus, _, is_field_focused)| {
-            if let Some(text_focus) = text_focus.filter(|_| !is_field_focused) {
+        &(text_focus, is_text_focused, is_tool_focused),
+        |&(text_focus, _, is_tool_focused)| {
+            if let Some(text_focus) = text_focus.filter(|_| !is_tool_focused) {
                 text_focus.request_focus();
             }
         },
