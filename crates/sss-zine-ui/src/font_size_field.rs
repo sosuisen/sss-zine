@@ -27,6 +27,9 @@ impl Component for FontSizeField {
         let dispatcher = self.dispatcher;
         let focus = self.focus;
         let setter = WritableSetter::new(field, move |text: String| {
+            if *field.peek() == text {
+                return;
+            }
             if let Ok(size) = FontSize::parse(&text) {
                 change_font_size(store, dispatcher, size);
             }
