@@ -135,3 +135,25 @@ fn deselect_button_drops_the_composition_and_hides_the_text_fields() {
     assert!(frame_areas(&runner).is_empty());
     assert!(label_area(&runner, |text| text == "px").is_none());
 }
+
+// 「選択解除」を2回、描き直す前にまとめて押しても、止まらずに選択が外れる。
+#[test]
+fn pressing_deselect_twice_before_a_redraw_does_not_panic() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    drop_image(&mut runner, &dir);
+    let (x, y) = button(&runner, DESELECT).area.center();
+    let cursor = (f64::from(x), f64::from(y));
+    runner.press_cursor(cursor);
+    runner.sync_and_update();
+    for _ in 0..2 {
+        runner.send_event(PlatformEvent::Mouse {
+            name: MouseEventName::MouseUp,
+            cursor: cursor.into(),
+            button: Some(MouseButton::Left),
+        });
+    }
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+
+    assert!(frame_areas(&runner).is_empty());
+}
