@@ -18,7 +18,7 @@ impl Component for FontSizeField {
         let font_size = self.font_size;
         let mut field = use_state(move || font_size.to_string());
         let is_focused = use_focus(self.focus)().is_focused();
-        use_side_effect_with_deps(&(font_size, is_focused), move |(font_size, is_focused)| {
+        use_side_effect_with_deps(&(font_size, is_focused), move |&(font_size, is_focused)| {
             if !is_focused {
                 field.set_if_modified(font_size.to_string());
             }

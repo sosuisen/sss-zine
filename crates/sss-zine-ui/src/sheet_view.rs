@@ -106,10 +106,8 @@ fn use_selected_text_focus(
     let is_field_focused = font_size_focus.is_focused();
     use_side_effect_with_deps(
         &(text_focus, is_text_focused, is_field_focused),
-        |(text_focus, _, is_field_focused)| {
-            if let Some(text_focus) = text_focus
-                && !is_field_focused
-            {
+        |&(text_focus, _, is_field_focused)| {
+            if let Some(text_focus) = text_focus.filter(|_| !is_field_focused) {
                 text_focus.request_focus();
             }
         },
