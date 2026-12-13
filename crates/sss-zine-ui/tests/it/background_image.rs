@@ -462,7 +462,7 @@ fn resizing_the_sheet_places_the_image_again() {
     click_label(&mut runner, "1:1 - 1000x1000");
 
     assert_eq!(painted_closed(&mut runner, 300., 200.), RED);
-    assert_eq!(color_at(&mut runner, 20., 500.), RED);
+    assert_eq!(color_at(&mut runner, 20., 450.), RED);
     assert_eq!(color_at(&mut runner, 500., 100.), WHITE);
 }
 
