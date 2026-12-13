@@ -507,3 +507,18 @@ fn file_menu_text_stays_light_on_a_dark_background_under_the_cursor() {
     assert!(brightest_in(&picture, area) >= 230);
     assert!(background_at(&picture, area) <= 100);
 }
+
+// 開いたメニューの項目は、どれも1行で表示される。
+#[test]
+fn every_file_menu_item_fits_on_one_line() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+    open_menu(&mut runner);
+
+    let heights = ITEMS.map(|item| menu_item(&runner, item).height);
+
+    assert!(
+        heights.iter().all(|height| *height == heights[4]),
+        "{heights:?}"
+    );
+}
