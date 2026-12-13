@@ -18,7 +18,7 @@ use freya::{
 
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_infra::Infra;
-use sss_zine_ui::{FileDialogs, FontFamilies};
+use sss_zine_ui::{Clock, FileDialogs, FontFamilies};
 
 const SETTINGS_DIR_NAME: &str = ".sss-zine";
 const ICON_RESOURCE: u16 = 1;
@@ -38,6 +38,7 @@ fn main() {
                     dispatcher.clone(),
                     FileDialogs::os(),
                     families.clone(),
+                    Clock::system(),
                 )
             })
             .with_title("sss-zine")
