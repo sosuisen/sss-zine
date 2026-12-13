@@ -151,13 +151,32 @@ cargo cov --html     # a report per line in target/llvm-cov/html/index.html
 `cargo cov` fails when the line coverage is below 90%.
 The settings are in `.cargo/config.toml`.
 
-Run the mutation tests before you open a pull request:
+Before you open a pull request, run the mutation tests on the code that the branch changed:
+
+```
+git diff origin/main...HEAD > changes.diff
+cargo mutants --in-diff changes.diff --list | wc -l
+cargo mutants --in-diff changes.diff -f crates/sss-zine-core/src/model.rs
+```
+
+Count the mutants with `--list` first.
+Keep each run to 20 mutants or fewer.
+Narrow a run with `-f` (a file) and `-F` (a regular expression on the mutant's name, such as a function name).
+A short run ends before Claude Code moves a command to the background.
+A command in the background can be stopped when memory runs low, and then its results are lost.
+
+When a mutant is missed, make a test stronger or remove the code.
+Some missed mutants can stay: a change that gives the same result, a layout value, or a call into a file that the tests leave out.
+Write each of them and the reason in the pull request.
+
+Run the whole set now and then, for example after a large change:
 
 ```
 cargo mutants
 ```
 
 The settings are in `.cargo/mutants.toml`.
+The output goes to `mutants.out/`, which Git ignores.
 
 These files are left out of the coverage and the mutation tests.
 An ordinary test cannot run them.
