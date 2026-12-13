@@ -4,7 +4,7 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 use crate::{
     FileDialogs,
     background::{background_image_failed_text, background_image_row, choose_background, color_of},
-    dialog_frame, message, overlay, send,
+    dialog_frame, dismiss_button, message, overlay, send,
     sheet_size_dialog::{background_row, invalid_size_text, preset_menu, side_field, side_input},
 };
 use sss_zine_core::{Event as ModelEvent, SheetSize};
@@ -94,7 +94,7 @@ impl Component for SheetSettingsDialog {
         }
         overlay(
             dialog.child(
-                Button::new()
+                dismiss_button()
                     .enabled(!is_asking)
                     .on_press(move |_| {
                         if store.peek().model().is_asking_background_image() {
