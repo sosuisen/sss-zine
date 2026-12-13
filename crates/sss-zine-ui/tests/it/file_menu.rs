@@ -155,6 +155,19 @@ fn pressing_outside_the_file_menu_closes_it() {
     assert!(!has_label(&runner, SAVE_AS));
 }
 
+// メニューの行の、「ファイル」より右の所を押しても、メニューは閉じる。
+#[test]
+fn pressing_the_bar_right_of_the_file_button_closes_the_menu() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+    open_menu(&mut runner);
+
+    let file = label_areas(&runner, FILE)[0];
+    click(&mut runner, (file.right() + 300., file.center().1));
+
+    assert!(!has_label(&runner, SAVE_AS));
+}
+
 // 項目を押すと、メニューは閉じる。
 #[test]
 fn pressing_an_item_closes_the_file_menu() {
