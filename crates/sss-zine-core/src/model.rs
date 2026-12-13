@@ -208,6 +208,7 @@ impl Model {
             Event::AddTextPressed => self.add_text(),
             Event::ObjectClicked(id) => self.click_object(id),
             Event::ObjectReordered { id, to } => self.reorder_object(id, to),
+            Event::ObjectDeleted(id) => self.delete_object(id),
             Event::SavePressed => return self.ask_save_path(),
             Event::SavePathChosen(path) => return self.save_to(path),
             Event::SaveCancelled => self.cancel_save(),
@@ -476,6 +477,17 @@ impl Model {
         if from != to {
             self.artist_acted();
         }
+    }
+
+    fn delete_object(&mut self, id: ObjectId) {
+        let sheet = self
+            .sheet
+            .as_mut()
+            .expect("contract: ObjectDeleted must not arrive before the sheet is made");
+        let index = sheet
+            .index_of(id)
+            .expect("contract: ObjectDeleted must name an object on the sheet");
+        sheet.objects.remove(index);
     }
 }
 

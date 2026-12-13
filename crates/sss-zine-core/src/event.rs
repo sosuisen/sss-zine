@@ -56,6 +56,10 @@ pub enum Event {
         /// The object under the drop. The dragged object takes its place.
         to: ObjectId,
     },
+    /// The artist pressed the delete button of an object in the object panel.
+    ///
+    /// The object leaves the sheet. The other objects keep their stacking order.
+    ObjectDeleted(ObjectId),
     /// The artist pressed the save button.
     ///
     /// The model asks where to save the sheet with
