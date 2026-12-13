@@ -25,7 +25,7 @@ mod text_editor;
 mod toolbar;
 
 use freya::prelude::*;
-use std::path::PathBuf;
+use std::{cell::Cell, path::PathBuf, rc::Rc};
 
 use sss_zine_core::{Event as ModelEvent, OpenFailure, ScreenEffect};
 use sss_zine_dispatcher::{Dispatcher, Store};
@@ -44,6 +44,7 @@ use startup_dialog::StartupDialog;
 /// Returns the root of the screen.
 ///
 /// Shows the start-up dialog until the sheet is made or opened, and the sheet after that.
+/// The sheet has the file menu at the top of the window.
 /// The start-up dialog leads to the sheet size dialog when the artist makes a new sheet.
 /// `store` keeps the model that the screen starts from. The screen only reads the model.
 /// Every event of the screen goes to the model through `dispatcher`.
@@ -248,6 +249,19 @@ fn message(text: impl Into<String>) -> Label {
         .color((200, 0, 0))
         .text_align(TextAlign::Center)
         .text(text.into())
+}
+
+#[derive(Clone, Default)]
+struct PressedInside(Rc<Cell<bool>>);
+
+impl PressedInside {
+    fn mark(&self) {
+        self.0.set(true);
+    }
+
+    fn take(&self) -> bool {
+        self.0.replace(false)
+    }
 }
 
 fn location_of(event: &Event<PointerEventData>) -> (f32, f32) {

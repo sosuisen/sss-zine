@@ -1,11 +1,8 @@
-use std::cell::Cell;
-use std::rc::Rc;
-
 use freya::prelude::*;
 use sss_zine_core::TextSelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::FontFamilies;
+use crate::{FontFamilies, PressedInside};
 
 const FONT: &str = "フォント";
 const DEFAULT_FONT: &str = "既定のフォント";
@@ -74,19 +71,6 @@ impl MenuState {
             text.dispatch(TextSelectedEvent::FontFamilyChanged(family));
         }
         self.focus.request_unfocus();
-    }
-}
-
-#[derive(Clone, Default)]
-struct PressedInside(Rc<Cell<bool>>);
-
-impl PressedInside {
-    fn mark(&self) {
-        self.0.set(true);
-    }
-
-    fn take(&self) -> bool {
-        self.0.replace(false)
     }
 }
 

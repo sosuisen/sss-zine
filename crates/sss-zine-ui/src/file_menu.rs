@@ -1,11 +1,8 @@
-use std::cell::Cell;
-use std::rc::Rc;
-
 use freya::prelude::*;
 use sss_zine_core::Event as ModelEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::{AppExit, FileDialogs, press_save, send};
+use crate::{AppExit, FileDialogs, PressedInside, press_save, send};
 
 const FILE: &str = "ファイル";
 
@@ -143,17 +140,4 @@ fn items(actions: Actions, has_unsaved_changes: bool, inside: PressedInside) -> 
                 })),
         ),
     )
-}
-
-#[derive(Clone, Default)]
-pub(crate) struct PressedInside(Rc<Cell<bool>>);
-
-impl PressedInside {
-    pub(crate) fn mark(&self) {
-        self.0.set(true);
-    }
-
-    pub(crate) fn take(&self) -> bool {
-        self.0.replace(false)
-    }
 }
