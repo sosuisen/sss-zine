@@ -213,7 +213,7 @@ fn failed_save_is_told_in_the_toolbar() {
     let message = label_area(&runner, |text| text == SAVE_FAILED).expect("missing the message");
     let size = label_area(&runner, |text| text == "600px × 400px").unwrap();
     let sheet = sheet_area(&runner);
-    assert!(message.left >= size.right(), "{message:?} {size:?}");
+    assert!(message.right() <= size.left, "{message:?} {size:?}");
     assert!(message.bottom() <= sheet.top, "{message:?} {sheet:?}");
 }
 

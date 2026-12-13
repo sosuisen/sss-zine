@@ -14,6 +14,7 @@ mod object_panel;
 mod objects;
 mod os_dialog;
 mod sheet_png;
+mod sheet_settings;
 mod sheet_size_dialog;
 mod sheet_view;
 mod startup_dialog;
@@ -32,7 +33,7 @@ pub use file_dialogs::FileDialogs;
 pub use font_families::FontFamilies;
 pub use objects::shown_handles;
 use sheet_png::draw_sheet_png;
-use sheet_size_dialog::{SheetSizeDialog, SheetSizePurpose};
+use sheet_size_dialog::SheetSizeDialog;
 use sheet_view::SheetView;
 use startup_dialog::StartupDialog;
 
@@ -75,7 +76,6 @@ pub fn root(
             dispatcher,
             dialogs,
             shown: creating,
-            purpose: SheetSizePurpose::Create,
         }
         .into_element()
     } else {

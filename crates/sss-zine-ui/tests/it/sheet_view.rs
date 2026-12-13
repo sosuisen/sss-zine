@@ -10,6 +10,8 @@ use sss_zine_infra::Infra;
 use sss_zine_ui::{Clock, FileDialogs, FontFamilies};
 use tempfile::TempDir;
 
+use super::text::labelled_areas;
+
 const CREATE: &str = "作成";
 pub(super) const NEW_SHEET: &str = "新規作成";
 const SHEET: &str = "台紙";
@@ -210,9 +212,12 @@ pub(super) fn sheet_area(runner: &TestingRunner) -> Area {
         .expect("missing the sheet")
 }
 
+fn toolbar_area(runner: &TestingRunner) -> Area {
+    labelled_areas(runner, "ツールバー")[0]
+}
+
 fn toolbar_bottom(runner: &TestingRunner) -> f32 {
-    let text = label_area(runner, |text| text.contains("px × ")).expect("missing the toolbar");
-    text.bottom() + text.top
+    toolbar_area(runner).bottom()
 }
 
 fn scale_percent(runner: &TestingRunner) -> u32 {
@@ -373,6 +378,20 @@ fn wide_sheet_is_centred_vertically_under_the_toolbar() {
 
     let sheet = sheet_area(&runner);
     assert_near(sheet.top - toolbar_bottom(&runner), 768. - sheet.bottom());
+}
+
+// ツールバーの右端に、台紙のサイズと表示倍率が、この順に並ぶ。倍率の右の端は、ツールバーの右の端から、余白の8pxだけ内側にある。
+#[test]
+fn sheet_size_and_scale_are_at_the_right_end_of_the_toolbar() {
+    let dir = TempDir::new().unwrap();
+
+    let runner = show_sheet(dir.path(), (1024., 768.), (3000, 1000));
+
+    let toolbar = toolbar_area(&runner);
+    let size = label_area(&runner, |text| text == "3000px × 1000px").unwrap();
+    let scale = label_area(&runner, |text| text.ends_with('%')).unwrap();
+    assert_near(scale.right(), toolbar.right() - 8.);
+    assert!(size.right() <= scale.left, "{size:?} {scale:?}");
 }
 
 // ウィンドウより小さい台紙は、拡大されず、100%で表示される。
