@@ -1,5 +1,5 @@
 use freya::prelude::*;
-use sss_zine_core::{BackgroundColor, BackgroundColorError};
+use sss_zine_core::{RgbColor, RgbColorError};
 
 const COLOR_CODE: &str = "色のコード";
 const COLOR_CODE_REASON: &str = "色のコードは、「#RRGGBB」か「RRGGBB」の形で入力してください。";
@@ -39,7 +39,7 @@ pub(crate) fn use_apply_on_blur<const N: usize>(
     });
 }
 
-pub(crate) fn parse_code(code: State<String>) -> Result<BackgroundColor, BackgroundColorError> {
+pub(crate) fn parse_code(code: State<String>) -> Result<RgbColor, RgbColorError> {
     let text = code.read().clone();
-    BackgroundColor::parse(&text)
+    RgbColor::parse(&text)
 }

@@ -1,4 +1,4 @@
-use sss_zine_core::{BackgroundColor, Effect, Event, FileEffect, Model, Object, SheetSize};
+use sss_zine_core::{Effect, Event, FileEffect, Model, Object, RgbColor, SheetSize};
 
 use super::images::model_with_sheet;
 use super::saving::{model_with_image_and_selected_text, model_with_image_text_image, written};
@@ -48,7 +48,7 @@ fn objects_outside_the_smaller_sheet_are_kept() {
 #[test]
 fn changed_size_keeps_the_background() {
     let mut model = model_with_sheet();
-    let navy = BackgroundColor::new(0, 0, 128);
+    let navy = RgbColor::new(0, 0, 128);
     model.handle(Event::BackgroundColorChosen(navy));
 
     change(&mut model, size(300, 200));

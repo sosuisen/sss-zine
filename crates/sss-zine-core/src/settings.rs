@@ -1,7 +1,7 @@
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::{BackgroundColor, SheetSize};
+use crate::{RgbColor, SheetSize};
 
 #[derive(Serialize)]
 struct SettingsFile<'a> {
@@ -15,7 +15,7 @@ struct SettingsFile<'a> {
 pub(crate) struct Settings {
     pub(crate) last_sheet_size: Option<SheetSize>,
     pub(crate) last_font_family: Option<String>,
-    pub(crate) last_background: Option<BackgroundColor>,
+    pub(crate) last_background: Option<RgbColor>,
 }
 
 pub(crate) fn read_settings(settings: &str) -> Settings {
@@ -39,14 +39,14 @@ pub(crate) fn read_settings(settings: &str) -> Settings {
         last_background: file
             .get("background")
             .and_then(Value::as_str)
-            .and_then(BackgroundColor::from_hex),
+            .and_then(RgbColor::from_hex),
     }
 }
 
 pub(crate) fn settings_of(
     last_sheet_size: SheetSize,
     last_font_family: Option<&str>,
-    last_background: BackgroundColor,
+    last_background: RgbColor,
 ) -> String {
     let file = SettingsFile {
         sheet_width: last_sheet_size.width(),

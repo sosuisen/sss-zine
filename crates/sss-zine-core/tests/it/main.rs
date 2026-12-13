@@ -1,7 +1,6 @@
 //! The integration tests of the model.
 
 mod background;
-mod background_color;
 mod background_image;
 mod background_image_file;
 mod deleting;
@@ -18,6 +17,7 @@ mod overwriting;
 mod reading;
 mod reordering;
 mod resizing;
+mod rgb_color;
 mod saving;
 mod selection;
 mod sheet_resizing;

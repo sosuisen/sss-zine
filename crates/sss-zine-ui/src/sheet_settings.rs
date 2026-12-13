@@ -11,7 +11,7 @@ use crate::{
     dialog_frame, dismiss_button, message, overlay, send,
     sheet_size_dialog::{background_row, invalid_size_text, preset_menu, side_field, side_input},
 };
-use sss_zine_core::{BackgroundColor, Event as ModelEvent, SheetSize};
+use sss_zine_core::{Event as ModelEvent, RgbColor, SheetSize};
 
 #[derive(PartialEq)]
 pub(crate) struct SheetSettingsDialog {
@@ -64,7 +64,7 @@ impl Component for SheetSettingsDialog {
         };
         let apply_size = move || apply_sheet_size(store, dispatcher, dialogs, width, height);
 
-        let parsed_code = BackgroundColor::parse(&code.read());
+        let parsed_code = RgbColor::parse(&code.read());
         let apply_code = move || apply_color_code(store, dispatcher, dialogs, code, background);
         let code_focus = use_a11y();
         use_apply_on_blur([code_focus], apply_code);
