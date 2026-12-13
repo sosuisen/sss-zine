@@ -5,7 +5,7 @@ use crate::{
     FileDialogs,
     background::{choose_background, color_of},
     dialog_frame, message, overlay, send,
-    sheet_size_dialog::{background_row, invalid_size_text, preset_menu, side_field},
+    sheet_size_dialog::{background_row, invalid_size_text, preset_menu, side_field, side_input},
 };
 use sss_zine_core::{Event as ModelEvent, SheetSize};
 
@@ -36,6 +36,17 @@ impl Component for SheetSettingsDialog {
         let height = use_state(move || size.height().to_string());
         let parsed = SheetSize::parse(&width.read(), &height.read());
 
+        let apply_size = move || {
+            if let Ok(size) = SheetSize::parse(&width.read(), &height.read()) {
+                send(
+                    store,
+                    dispatcher,
+                    dialogs,
+                    ModelEvent::SheetSizeChanged(size),
+                );
+            }
+        };
+
         let mut dialog = dialog_frame()
             .child(label().font_size(20.).text("台紙の設定"))
             .child(background_row(*background.read(), move |color| {
@@ -50,8 +61,14 @@ impl Component for SheetSettingsDialog {
                     ModelEvent::SheetSizeChanged(size),
                 );
             }))
-            .child(side_field("横", width))
-            .child(side_field("縦", height));
+            .child(side_field(
+                "横",
+                side_input(width).on_submit(move |_| apply_size()),
+            ))
+            .child(side_field(
+                "縦",
+                side_input(height).on_submit(move |_| apply_size()),
+            ));
         if parsed.is_err() {
             dialog = dialog.child(message(invalid_size_text()));
         }
