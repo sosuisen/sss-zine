@@ -20,22 +20,22 @@ fn font_sizes(model: &Model) -> Vec<u32> {
         .collect()
 }
 
-// フォントサイズは、入力欄の文字列から作られる。1と1000も、フォントサイズになる。
+// フォントサイズは、入力欄の文字列から作られる。1と10000も、フォントサイズになる。
 #[test]
 fn font_size_is_parsed_from_the_text_of_the_field() {
-    for (text, size) in [("24", 24), ("1", 1), ("1000", 1000)] {
+    for (text, size) in [("24", 24), ("1", 1), ("10000", 10000)] {
         assert_eq!(FontSize::parse(text).unwrap().get(), size, "{text:?}");
     }
 }
 
-// 1から1000までの整数でない文字列は、フォントサイズにならない。
+// 1から10000までの整数でない文字列は、フォントサイズにならない。
 #[test]
-fn text_that_is_not_a_whole_number_from_1_to_1000_is_rejected() {
+fn text_that_is_not_a_whole_number_from_1_to_10000_is_rejected() {
     for text in [
         "",
         " ",
         "0",
-        "1001",
+        "10001",
         "12a",
         "-3",
         "+3",
