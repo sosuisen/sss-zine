@@ -34,7 +34,7 @@ fn selected_text_is_handed_out_only_while_a_text_is_selected() {
     assert!(model.selected_text_mut().is_none());
 }
 
-// 文字が変わったことが届くと、選択されているテキストの文字は、届いた文字の全体に置き換わる。途中の文字の変更も、改行も、日本語も、そのまま入る。
+// 文字が変わったことが届くと、選択されているテキストオブジェクトの文字は、届いた文字の全体に置き換わる。途中の文字の変更も、改行も、日本語も、そのまま入る。
 #[test]
 fn changed_text_replaces_the_text_of_the_selected_text() {
     let mut model = model_with_sheet();
@@ -57,7 +57,7 @@ fn text_can_be_changed_to_nothing() {
     assert_eq!(model.selection(), Selection::TextSelected(text));
 }
 
-// 文字が変わっても、選択されていないテキストは変わらない。選択も変わらない。
+// 文字が変わっても、選択されていないテキストオブジェクトは変わらない。選択も変わらない。
 #[test]
 fn changed_text_changes_only_the_selected_text() {
     let mut model = model_with_sheet();
