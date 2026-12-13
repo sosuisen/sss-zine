@@ -277,7 +277,7 @@ fn object_of(
             id,
             text,
             font_size: positive(font_size)?,
-            font_family,
+            font_family: non_empty(font_family)?,
             width: positive(width)?,
             height: positive(height)?,
             x,
@@ -301,6 +301,13 @@ fn decode_png(bytes: &[u8], budget: &mut u64) -> Result<DecodedImage, ReadZineEr
         Ok(DynamicImage::ImageRgba8(image)) => Ok(DecodedImage::from(image)),
         _ => Err(ReadZineError::Invalid),
     }
+}
+
+fn non_empty(name: Option<String>) -> Result<Option<String>, ReadZineError> {
+    if name.as_deref() == Some("") {
+        return Err(ReadZineError::Invalid);
+    }
+    Ok(name)
 }
 
 fn positive(value: u32) -> Result<u32, ReadZineError> {
