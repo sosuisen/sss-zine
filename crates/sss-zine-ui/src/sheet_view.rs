@@ -145,6 +145,7 @@ fn use_text_tools(families: State<FontFamilies>) -> TextTools {
     TextTools {
         font_size_focus: use_a11y(),
         font_family_focus: use_a11y(),
+        text_color_focus: use_a11y(),
         families,
     }
 }
@@ -177,8 +178,9 @@ fn use_selected_text_focus(
         Selection::NoSelection | Selection::ImageSelected(_) => None,
     };
     let is_text_focused = text_focus.is_some_and(|text_focus| text_focus.is_focused());
-    let is_tool_focused =
-        text_tools.font_size_focus.is_focused() || text_tools.font_family_focus.is_focused();
+    let is_tool_focused = text_tools.font_size_focus.is_focused()
+        || text_tools.font_family_focus.is_focused()
+        || text_tools.text_color_focus.is_focused();
     use_side_effect_with_deps(
         &(
             text_focus,

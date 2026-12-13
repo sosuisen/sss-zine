@@ -1,10 +1,11 @@
 use freya::prelude::*;
 use sss_zine_core::{RgbColor, RgbColorError};
 
-const COLOR_CODE: &str = "色のコード";
+pub(crate) const COLOR_CODE: &str = "色のコード";
 const COLOR_CODE_REASON: &str = "色のコードは、「#RRGGBB」か「RRGGBB」の形で入力してください。";
 
 pub(crate) fn color_code_field(
+    name: &'static str,
     mut value: State<String>,
     focus: AccessibilityId,
     shown: State<bool>,
@@ -23,7 +24,7 @@ pub(crate) fn color_code_field(
     });
     rect()
         .a11y_role(AccessibilityRole::Group)
-        .a11y_alt(COLOR_CODE)
+        .a11y_alt(name)
         .child(
             Input::new(setter)
                 .a11y_id(focus)
