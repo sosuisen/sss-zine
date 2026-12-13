@@ -1,10 +1,19 @@
-use std::time::Duration;
+use std::{fs, time::Duration};
 
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
-use super::sheet_size_dialog::{Field, fields};
-use super::sheet_view::{Area, area_of, label_area, painted_color, sheet_area, show_sheet};
+use super::exporting::{export, show_exporting};
+use super::selection::frame_areas;
+use super::sheet_size_dialog::{
+    Field, backspaces, fields, focus_width, mouse_at, press_down, send_in_one_batch,
+};
+use super::sheet_view::{
+    Area, area_of, cancelled_dialogs, drop_files, label_area, painted_color, plain_png, sheet_area,
+    show_sheet, start_new_sheet,
+};
+use super::text::{add_sample_text, items};
+use super::typing::type_characters;
 
 const WINDOW: (f32, f32) = (1024., 768.);
 const SETTINGS: &str = "設定";
@@ -144,4 +153,201 @@ fn leaving_a_field_resizes_the_sheet_while_the_dialog_stays_open() {
 
     assert!(has_label(&runner, CLOSE));
     assert!(has_label(&runner, "6000px × 400px"));
+}
+
+fn text_of_the_only_item(runner: &TestingRunner) -> String {
+    let items = items(runner);
+    assert_eq!(items.len(), 1);
+    items[0].name.clone()
+}
+
+// 横の欄に打っただけでは、Enterも押さず、フォーカスも外さない間は、台紙のサイズは変わらない。
+#[test]
+fn typing_alone_does_not_resize_the_sheet() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_settings(&dir);
+
+    type_into_the_dialog_width(&mut runner, "0");
+
+    assert!(has_label(&runner, "600px × 400px"));
+}
+
+// 横の欄を空にしてEnterを押すと、台紙のサイズは変わらず、サイズの正しくない理由が表示される。
+#[test]
+fn invalid_size_keeps_the_sheet_and_shows_the_reason() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_settings(&dir);
+    focus_width(&mut runner);
+    send_in_one_batch(&mut runner, backspaces(3));
+
+    runner.press_key(Key::Named(NamedKey::Enter));
+    runner.sync_and_update();
+
+    assert!(has_label(&runner, "600px × 400px"));
+    assert!(has_label(
+        &runner,
+        "横と縦は、1pxから16384pxまでの整数で入力してください。"
+    ));
+}
+
+// 「閉じる」を押すと、ダイアログが閉じる。打っていたサイズは、フォーカスが外れたときに台紙に入っている。
+#[test]
+fn close_button_closes_the_dialog_and_keeps_the_typed_size() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_settings(&dir);
+    type_into_the_dialog_width(&mut runner, "0");
+
+    click_label(&mut runner, CLOSE);
+
+    assert!(!has_label(&runner, TITLE));
+    assert!(has_label(&runner, "6000px × 400px"));
+}
+
+// 「閉じる」を2回、描き直す前にまとめて押しても、止まらずにダイアログが閉じる。
+#[test]
+fn pressing_close_twice_before_a_redraw_does_not_panic() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_settings(&dir);
+    let cursor = mouse_at(&runner, MouseEventName::MouseDown, CLOSE);
+    runner.send_event(cursor);
+    runner.sync_and_update();
+    let up = (0..2)
+        .map(|_| mouse_at(&runner, MouseEventName::MouseUp, CLOSE))
+        .collect();
+
+    send_in_one_batch(&mut runner, up);
+
+    assert!(!has_label(&runner, TITLE));
+}
+
+// 横の欄を空にする打鍵と、Enterと、「閉じる」の押下が、描き直す前にまとめて届いても、止まらない。台紙のサイズは変わらない。
+#[test]
+fn enter_in_the_same_batch_as_emptying_a_field_does_not_panic() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_settings(&dir);
+    focus_width(&mut runner);
+    press_down(&mut runner, CLOSE);
+    let mut events = backspaces(3);
+    events.push(PlatformEvent::Keyboard {
+        name: KeyboardEventName::KeyDown,
+        key: Key::Named(NamedKey::Enter),
+        code: Code::Unidentified,
+        modifiers: Modifiers::default(),
+    });
+    events.push(mouse_at(&runner, MouseEventName::MouseUp, CLOSE));
+
+    send_in_one_batch(&mut runner, events);
+
+    assert!(has_label(&runner, "600px × 400px"));
+}
+
+// 選んだ色は、設定のファイルに書かれる。次の起動の台紙は、その色で作られる。
+#[test]
+fn picked_color_is_the_color_of_the_next_sheet() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_settings(&dir);
+    pick_black(&mut runner);
+
+    let mut next = start_new_sheet(dir.path(), WINDOW, 1., cancelled_dialogs());
+    click_label(&mut next, "作成");
+
+    let color = sheet_color(&mut next);
+    assert!(color.iter().all(|channel| *channel < 40), "{color:?}");
+}
+
+// 色を選ぶ部品の色のコードを押すと、止まらずに、コピーのメニューが出る。
+#[test]
+fn color_code_opens_the_copy_menu() {
+    let dir = TempDir::new().unwrap();
+    fs::write(
+        dir.path().join("settings.json"),
+        r##"{"sheet_width": 600, "sheet_height": 400, "background": "#000080"}"##,
+    )
+    .unwrap();
+    let mut runner = start_new_sheet(dir.path(), WINDOW, 1., cancelled_dialogs());
+    click_label(&mut runner, "作成");
+    click_label(&mut runner, SETTINGS);
+    let picker = picker_area(&runner).expect("missing the color picker");
+    click(&mut runner, (picker.left + 20., picker.top + 12.));
+
+    click_label(&mut runner, "#000080");
+
+    assert!(has_label(&runner, "Copy as HEX"));
+}
+
+// テキストオブジェクトを選んだまま「設定」を押し、文字を打っても、テキストオブジェクトの文字は変わらない。
+#[test]
+fn dialog_keeps_the_typing_from_the_selected_text_object() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
+    add_sample_text(&mut runner);
+    let text = text_of_the_only_item(&runner);
+    click_label(&mut runner, SETTINGS);
+
+    type_characters(&mut runner, "x");
+
+    assert_eq!(text_of_the_only_item(&runner), text);
+}
+
+// テキストオブジェクトを選んだまま「設定」を押し、横の欄に数字を打つと、欄に入る。テキストオブジェクトの文字は変わらない。
+#[test]
+fn width_field_takes_the_typing_while_a_text_object_is_selected() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
+    add_sample_text(&mut runner);
+    let text = text_of_the_only_item(&runner);
+    click_label(&mut runner, SETTINGS);
+
+    type_into_the_dialog_width(&mut runner, "0");
+
+    assert_eq!(dialog_field_texts(&runner), ["6000", "400"]);
+    assert_eq!(text_of_the_only_item(&runner), text);
+}
+
+// 「閉じる」でダイアログを閉じると、選択されているテキストオブジェクトに、また文字を打てる。
+#[test]
+fn selected_text_object_takes_the_typing_again_after_the_dialog_closes() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
+    add_sample_text(&mut runner);
+    let text = text_of_the_only_item(&runner);
+    click_label(&mut runner, SETTINGS);
+    type_into_the_dialog_width(&mut runner, "0");
+
+    click_label(&mut runner, CLOSE);
+    type_characters(&mut runner, "x");
+
+    assert_eq!(text_of_the_only_item(&runner), format!("{text}x"));
+}
+
+// 台紙のサイズを変えても、オブジェクトの選択は残る。
+#[test]
+fn resizing_the_sheet_keeps_the_selection() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
+    let file = plain_png(dir.path(), "sample.png", 20, [255, 0, 0]);
+    drop_files(&mut runner, &[file], (100., 100.));
+    assert_eq!(frame_areas(&runner).len(), 1);
+
+    click_label(&mut runner, SETTINGS);
+    type_into_the_dialog_width(&mut runner, "0");
+    runner.press_key(Key::Named(NamedKey::Enter));
+    runner.sync_and_update();
+    click_label(&mut runner, CLOSE);
+
+    assert_eq!(frame_areas(&runner).len(), 1);
+}
+
+// 台紙のサイズを変えた後に書き出したPNGは、新しいサイズである。
+#[test]
+fn exported_png_has_the_changed_size() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_exporting(&dir, (60, 40), 1.);
+    click_label(&mut runner, SETTINGS);
+    type_into_the_dialog_width(&mut runner, "0");
+    click_label(&mut runner, CLOSE);
+
+    let picture = export(&mut runner, &dir);
+
+    assert_eq!(picture.dimensions(), (600, 40));
 }
