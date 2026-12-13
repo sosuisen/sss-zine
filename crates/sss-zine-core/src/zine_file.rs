@@ -274,6 +274,7 @@ fn object_of(
             id,
             text,
             font_size: positive(font_size)?,
+            font_family: None,
             width: positive(width)?,
             height: positive(height)?,
             x,
