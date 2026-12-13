@@ -14,6 +14,7 @@ use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 use super::exporting::{dark_pixels, export, show_exporting};
 use super::saving::{FakeDialog, press_save, says_that_the_save_failed, show};
 use super::selection::{click_item, frame_areas};
+use super::sheet_size_dialog::group_area;
 use super::sheet_view::{
     Area, area_of, drop_files, label_area, plain_png, sheet_area, show_sheet,
     show_sheet_with_dialogs,
@@ -34,11 +35,19 @@ struct Field {
 }
 
 fn font_size_fields(runner: &TestingRunner) -> Vec<Field> {
+    let group = group_area(runner, FONT_SIZE);
     runner.find_many(|node, element| {
         let accessibility = element.accessibility();
-        (accessibility.builder.role() == AccessibilityRole::TextInput).then(|| Field {
-            text: accessibility.builder.label().unwrap_or_default().to_owned(),
-            area: area_of(&node),
+        let center = area_of(&node).center();
+        let is_in_group = group.is_some_and(|group| {
+            (group.left..=group.right()).contains(&center.0)
+                && (group.top..=group.bottom()).contains(&center.1)
+        });
+        (accessibility.builder.role() == AccessibilityRole::TextInput && is_in_group).then(|| {
+            Field {
+                text: accessibility.builder.label().unwrap_or_default().to_owned(),
+                area: area_of(&node),
+            }
         })
     })
 }

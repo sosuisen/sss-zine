@@ -56,9 +56,11 @@ impl Component for SheetView {
         let text_focuses = use_hook(TextFocuses::default);
         let font_size_focus = use_a11y();
         let font_family_focus = use_a11y();
+        let text_color_focus = use_a11y();
         let text_tools = TextTools {
             font_size_focus,
             font_family_focus,
+            text_color_focus,
             families: self.families,
         };
         let has_pending_image = store.read().model().pending_background_image().is_some();
@@ -169,8 +171,9 @@ fn use_selected_text_focus(
         Selection::NoSelection | Selection::ImageSelected(_) => None,
     };
     let is_text_focused = text_focus.is_some_and(|text_focus| text_focus.is_focused());
-    let is_tool_focused =
-        text_tools.font_size_focus.is_focused() || text_tools.font_family_focus.is_focused();
+    let is_tool_focused = text_tools.font_size_focus.is_focused()
+        || text_tools.font_family_focus.is_focused()
+        || text_tools.text_color_focus.is_focused();
     use_side_effect_with_deps(
         &(
             text_focus,
