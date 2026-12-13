@@ -7,6 +7,7 @@
 use std::path::PathBuf;
 
 use freya::{
+    engine::prelude::FontMgr,
     prelude::*,
     winit::{
         dpi::PhysicalSize,
@@ -17,7 +18,7 @@ use freya::{
 
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_infra::Infra;
-use sss_zine_ui::FileDialogs;
+use sss_zine_ui::{FileDialogs, FontFamilies};
 
 const SETTINGS_DIR_NAME: &str = ".sss-zine";
 const ICON_RESOURCE: u16 = 1;
@@ -28,10 +29,16 @@ fn main() {
     let infra = Infra::new(settings_dir());
     let store = Store::new(&infra);
     let dispatcher = Dispatcher::new(infra);
+    let families = FontFamilies::new(FontMgr::default().family_names());
     launch(
         LaunchConfig::new().with_window(
             WindowConfig::new(move || {
-                sss_zine_ui::root(store.clone(), dispatcher.clone(), FileDialogs::os())
+                sss_zine_ui::root(
+                    store.clone(),
+                    dispatcher.clone(),
+                    FileDialogs::os(),
+                    families.clone(),
+                )
             })
             .with_title("sss-zine")
             .with_size(1024., 768.)
