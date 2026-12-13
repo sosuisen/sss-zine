@@ -5,7 +5,7 @@ use sss_zine_core::{
     BackgroundImage, ImageObject, Object, ObjectId, ResizeHandle, Sheet, TextObject,
 };
 
-use crate::background::color_of;
+use crate::rgb::color_of;
 
 pub(crate) fn sheet_paper(sheet: &Sheet, scale: f32) -> Rect {
     let size = sheet.size();
