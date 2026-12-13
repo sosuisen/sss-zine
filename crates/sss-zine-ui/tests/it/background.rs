@@ -5,6 +5,7 @@ use sss_zine_core::BackgroundColor;
 use sss_zine_ui::FileDialogs;
 use tempfile::TempDir;
 
+use super::background_image::is_disabled;
 use super::exporting::export;
 use super::saving::FakeDialog;
 use super::selection::frame_areas;
@@ -55,7 +56,10 @@ fn create(dir: &Path, dialogs: FileDialogs) -> TestingRunner {
 fn picker_area(runner: &TestingRunner) -> Area {
     runner
         .find(|node, element| {
-            (element.accessibility().builder.label() == Some(PICKER)).then(|| area_of(&node))
+            let accessibility = element.accessibility();
+            (accessibility.builder.label() == Some(PICKER)
+                && accessibility.builder.role() == AccessibilityRole::Group)
+                .then(|| area_of(&node))
         })
         .expect("missing the color picker")
 }
@@ -231,7 +235,7 @@ fn color_code_with_enter_is_the_background_of_the_new_sheet() {
     assert_eq!(sheet_color(&mut runner), RED);
 }
 
-// 色のコードを打っただけで「作成」を押すと、欄から離れたことになり、台紙はその色で描かれる。
+// 色のコードを打っただけで「作成」を押すと、欄の値がそのまま使われ、台紙はその色で描かれる。
 #[test]
 fn color_code_without_enter_is_the_background_of_the_new_sheet() {
     let dir = TempDir::new().unwrap();
@@ -243,19 +247,46 @@ fn color_code_without_enter_is_the_background_of_the_new_sheet() {
     assert_eq!(sheet_color(&mut runner), RED);
 }
 
-// 色のコードにならない値のときは、理由が表示される。「作成」を押すと、台紙は前回の色で描かれる。
+// 色のコードにならない値のときは、理由が表示され、「作成」は押せない。押しても、台紙は作られない。
 #[test]
-fn invalid_color_code_shows_the_reason_and_keeps_the_last_background() {
+fn create_does_nothing_while_the_color_code_is_invalid() {
     let dir = TempDir::new().unwrap();
     write_settings(dir.path(), "#000080");
     let mut runner = start_new_sheet(dir.path(), WINDOW, 1., cancelled_dialogs());
     type_color_code(&mut runner, "12345");
     press_enter(&mut runner);
     assert!(label_area(&runner, |label| label == COLOR_CODE_REASON).is_some());
+    assert!(is_disabled(&runner, "作成"));
 
     click_label(&mut runner, "作成");
 
-    assert_eq!(sheet_color(&mut runner), NAVY);
+    assert!(label_area(&runner, |label| label == "台紙サイズ").is_some());
+}
+
+// 色のコードが正しくなると、「作成」は押せる。
+#[test]
+fn create_is_enabled_while_the_color_code_is_valid() {
+    let dir = TempDir::new().unwrap();
+
+    let runner = start_new_sheet(dir.path(), WINDOW, 1., cancelled_dialogs());
+
+    assert!(!is_disabled(&runner, "作成"));
+}
+
+// 色を選ぶ部品を囲む要素は、「背景色の選択」という名前の、グループの役割を持つ。
+#[test]
+fn picker_is_a_named_group() {
+    let dir = TempDir::new().unwrap();
+    let runner = start_new_sheet(dir.path(), WINDOW, 1., cancelled_dialogs());
+
+    let groups = runner.find_many(|_, element| {
+        let accessibility = element.accessibility();
+        (accessibility.builder.label() == Some(PICKER)
+            && accessibility.builder.role() == AccessibilityRole::Group)
+            .then_some(())
+    });
+
+    assert_eq!(groups.len(), 1);
 }
 
 // 色のコードが正しい間は、理由は表示されない。
@@ -324,9 +355,9 @@ fn enter_in_the_same_batch_as_leaving_the_field_does_not_panic() {
     assert_eq!(sheet_color(&mut runner), RED);
 }
 
-// 色のコードの欄を空にする打鍵と、Enterと、「作成」の押下が、描き直す前にまとめて届いても、止まらない。台紙は、前回の色で作られる。
+// 色のコードの欄を空にする打鍵と、Enterと、「作成」の押下が、描き直す前にまとめて届いても、止まらない。押下は捨てられ、台紙は作られない。
 #[test]
-fn enter_in_the_same_batch_as_emptying_the_color_code_does_not_panic() {
+fn create_press_in_the_same_batch_as_emptying_the_color_code_is_dropped() {
     let dir = TempDir::new().unwrap();
     write_settings(dir.path(), "#000080");
     let mut runner = start_new_sheet(dir.path(), WINDOW, 1., cancelled_dialogs());
@@ -339,5 +370,5 @@ fn enter_in_the_same_batch_as_emptying_the_color_code_does_not_panic() {
 
     send_in_one_batch(&mut runner, events);
 
-    assert_eq!(sheet_color(&mut runner), NAVY);
+    assert!(label_area(&runner, |label| label == "台紙サイズ").is_some());
 }

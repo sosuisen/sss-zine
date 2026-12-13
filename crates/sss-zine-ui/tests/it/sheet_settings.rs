@@ -37,7 +37,10 @@ fn has_label(runner: &TestingRunner, text: &str) -> bool {
 
 fn picker_area(runner: &TestingRunner) -> Option<Area> {
     runner.find(|node, element| {
-        (element.accessibility().builder.label() == Some(PICKER)).then(|| area_of(&node))
+        let accessibility = element.accessibility();
+        (accessibility.builder.label() == Some(PICKER)
+            && accessibility.builder.role() == AccessibilityRole::Group)
+            .then(|| area_of(&node))
     })
 }
 
@@ -598,4 +601,67 @@ fn color_code_field_takes_the_typing_while_a_text_object_is_selected() {
 
     assert_eq!(color_code_text(&runner), "#ff0000");
     assert_eq!(text_of_the_only_item(&runner), text);
+}
+
+fn settings_file(dir: &TempDir) -> std::path::PathBuf {
+    dir.path().join("settings.json")
+}
+
+// 色を変えずに「閉じる」を押しても、設定のファイルは書かれない。
+#[test]
+fn closing_without_a_change_does_not_write_the_settings() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_settings(&dir);
+    let _ = fs::remove_file(settings_file(&dir));
+
+    click_label(&mut runner, CLOSE);
+
+    assert!(!settings_file(&dir).exists());
+}
+
+// 色のコードの欄を変えずにEnterを押しても、設定のファイルは書かれない。
+#[test]
+fn enter_in_the_color_code_field_without_a_change_does_not_write_the_settings() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_settings(&dir);
+    runner.click_cursor(color_code_field(&runner).center);
+    runner.sync_and_update();
+    let _ = fs::remove_file(settings_file(&dir));
+
+    press_enter_now(&mut runner);
+
+    assert!(!settings_file(&dir).exists());
+}
+
+// 色を選ぶ部品で色を選んだ後に、色のコードの欄から離れても、設定のファイルは、もう一度書かれない。
+#[test]
+fn leaving_the_color_code_field_after_picking_does_not_write_the_settings_again() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_settings(&dir);
+    pick_black(&mut runner);
+    runner.click_cursor(color_code_field(&runner).center);
+    runner.sync_and_update();
+    let _ = fs::remove_file(settings_file(&dir));
+
+    runner.click_cursor(dialog_fields(&runner)[0].center);
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+
+    assert!(!settings_file(&dir).exists());
+}
+
+// 色のコードの欄を変えてEnterを押すと、設定のファイルに、その色が書かれる。
+#[test]
+fn changed_color_code_writes_the_settings() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_settings(&dir);
+    let _ = fs::remove_file(settings_file(&dir));
+    type_color_code(&mut runner, "ff0000");
+
+    press_enter_now(&mut runner);
+
+    assert!(
+        fs::read_to_string(settings_file(&dir))
+            .unwrap()
+            .contains("#ff0000")
+    );
 }

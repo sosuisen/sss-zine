@@ -60,7 +60,10 @@ pub(super) const COLOR_CODE: &str = "色のコード";
 
 pub(super) fn color_code_area(runner: &TestingRunner) -> Option<Area> {
     runner.find(|node, element| {
-        (element.accessibility().builder.label() == Some(COLOR_CODE)).then(|| area_of(&node))
+        let accessibility = element.accessibility();
+        (accessibility.builder.label() == Some(COLOR_CODE)
+            && accessibility.builder.role() == AccessibilityRole::Group)
+            .then(|| area_of(&node))
     })
 }
 
