@@ -124,8 +124,9 @@ impl SheetSizePreset {
 }
 
 /// The presets, in the order of the menu.
-pub static SHEET_SIZE_PRESETS: [SheetSizePreset; 3] = [
+pub static SHEET_SIZE_PRESETS: [SheetSizePreset; 4] = [
     preset("A4(144dpi)", 1192, 1684),
+    preset("はがき(288dpi)", 1134, 1678),
     preset("3:4", 1200, 1600),
     preset("1:1", 1000, 1000),
 ];
