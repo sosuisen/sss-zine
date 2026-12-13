@@ -403,3 +403,15 @@ fn file_read_event_panics_before_the_sheet_is_made() {
 
     file_read(&mut model, &png("sample.png", 20, 10), Some((0., 0.)));
 }
+
+// 台紙より幅の広い画像は、縦横比を保ったまま、台紙の幅に収まるまで縮小される。2000px×400pxの画像は、1000px×200pxになる。
+#[test]
+fn image_wider_than_the_sheet_is_scaled_down_to_the_sheet_width() {
+    let mut model = model_with_sheet();
+    let file = png("wide.png", 2000, 400);
+
+    drop_at(&mut model, &file, 500., 400.);
+
+    let image = &images_of(&model)[0];
+    assert_eq!((image.width(), image.height()), (1000, 200));
+}
