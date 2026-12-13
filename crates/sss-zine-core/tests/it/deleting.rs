@@ -1,4 +1,4 @@
-use sss_zine_core::{Event, Model, Object, ObjectId};
+use sss_zine_core::{Event, Model, Object, ObjectId, Selection};
 
 use super::selection::model_with_images;
 
@@ -21,4 +21,16 @@ fn deleted_object_leaves_the_sheet_and_the_others_keep_their_order() {
 
     assert_eq!(effects, []);
     assert_eq!(order(&model), [ids[0], ids[2], ids[3]]);
+}
+
+// 選択されているオブジェクトを削除すると、選択が外れる。
+#[test]
+fn deleting_the_selected_object_clears_the_selection() {
+    let (mut model, ids) = model_with_images(2);
+    assert_eq!(model.selection(), Selection::ImageSelected(ids[1]));
+
+    model.handle(Event::ObjectDeleted(ids[1]));
+
+    assert_eq!(model.selection(), Selection::NoSelection);
+    assert!(model.selected_object().is_none());
 }
