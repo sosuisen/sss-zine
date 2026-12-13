@@ -11,6 +11,8 @@ const FONT_SIZE: &str = "フォントサイズ";
 const TEXT_OBJECT: &str = "テキストのオブジェクト";
 const RED: [u8; 3] = [255, 0, 0];
 
+type Leave = fn(&mut TestingRunner);
+
 struct Field {
     text: String,
     area: Area,
@@ -178,7 +180,7 @@ fn field_shows_the_real_size_again_when_it_loses_the_focus() {
 // Enterを押すか、Escを押すか、入力欄の外の台紙をクリックすると、フォーカスは、選択されているテキストオブジェクトに戻る。その後に打った文字は、テキストオブジェクトの文字に足される。
 #[test]
 fn focus_returns_to_the_text_object_when_the_field_is_left() {
-    let leave: [(&str, fn(&mut TestingRunner)); 3] = [
+    let leave: [(&str, Leave); 3] = [
         ("enter", |runner| press(runner, NamedKey::Enter)),
         ("escape", |runner| press(runner, NamedKey::Escape)),
         ("click", |runner| {
