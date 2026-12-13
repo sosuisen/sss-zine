@@ -67,13 +67,11 @@ impl Component for SpacingField {
             let shown = shown.clone();
             move || shown
         });
-        let mut last_id = use_state(move || id);
         let is_focused = use_focus(self.focus)().is_focused();
-        use_side_effect_with_deps(&(id, shown, is_focused), move |(id, shown, is_focused)| {
-            if *last_id.peek() != *id || !is_focused {
+        use_side_effect_with_deps(&(shown, is_focused), move |(shown, is_focused)| {
+            if !is_focused {
                 field.set_if_modified(shown.clone());
             }
-            last_id.set_if_modified(*id);
         });
         let target = id.map(|id| TextTarget {
             id,
