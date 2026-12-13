@@ -89,14 +89,24 @@ fn deleting_another_object_keeps_the_composition() {
     assert_eq!(model.composition(), "にほ");
 }
 
-// 台紙の上にないオブジェクトを削除するイベントが届くと、panicする。画像が2枚ある別の台紙の、2枚目のIDを、画像が1枚の台紙に渡して確かめる。
+// 台紙の上にないオブジェクトを削除するイベントは、何もしない。画面の描き直しが遅れると、削除したオブジェクトの削除ボタンが、もう一度押されることがある。台紙も選択も保存の失敗も変わらず、エフェクトも返らない。
 #[test]
-#[should_panic(expected = "ObjectDeleted must name an object on the sheet")]
-fn object_deleted_event_panics_for_an_object_that_is_not_on_the_sheet() {
-    let (_, other_ids) = model_with_images(2);
-    let (mut model, _) = model_with_images(1);
+fn deleting_an_object_that_is_not_on_the_sheet_does_nothing() {
+    let (mut model, ids) = model_with_images(2);
+    model.handle(Event::ObjectDeleted(ids[0]));
+    model.handle(Event::SaveFileWritten {
+        path: PathBuf::from("sample.zine"),
+        succeeded: false,
+    });
+    let sheet = model.sheet().unwrap().clone();
+    let selection = model.selection();
 
-    model.handle(Event::ObjectDeleted(other_ids[1]));
+    let effects = model.handle(Event::ObjectDeleted(ids[0]));
+
+    assert_eq!(effects, []);
+    assert_eq!(model.sheet().unwrap(), &sheet);
+    assert_eq!(model.selection(), selection);
+    assert!(model.has_save_failed());
 }
 
 // 台紙が作られる前にオブジェクトを削除するイベントが届くと、panicする。
