@@ -5,6 +5,8 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 use crate::{AppExit, FileDialogs, NewSheet, PressedInside, press_save, send};
 
 const FILE: &str = "ファイル";
+const BAR_TEXT: (u8, u8, u8) = (255, 255, 255);
+const BAR_HOVER: (u8, u8, u8) = (70, 70, 70);
 const DISABLED_COLOR: (u8, u8, u8) = (160, 160, 160);
 
 #[derive(Clone, Copy, PartialEq)]
@@ -77,6 +79,11 @@ impl Component for FileMenu {
                     .child(
                         Button::new()
                             .flat()
+                            .theme_colors(
+                                ButtonColorsThemePartial::default()
+                                    .color(BAR_TEXT)
+                                    .hover_background(BAR_HOVER),
+                            )
                             .on_press(move |_| is_open.toggle())
                             .child(FILE),
                     )
