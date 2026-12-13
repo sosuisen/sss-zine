@@ -1,6 +1,7 @@
 //! The integration tests of the screen.
 
 mod deleting;
+mod deselecting;
 mod dragging;
 mod exporting;
 mod font_family;
