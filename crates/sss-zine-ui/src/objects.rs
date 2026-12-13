@@ -49,21 +49,23 @@ pub(crate) fn text_paragraph(object: &TextObject, scale: f32, layer: i16) -> Par
 
 pub(crate) fn selected_text_view(
     object: &TextObject,
-    composition: String,
+    mut composition: State<String>,
     scale: f32,
     layer: i16,
     focus: AccessibilityId,
     mut store: State<Store>,
     dispatcher: State<Dispatcher>,
 ) -> Element {
-    let caret = object.text().encode_utf16().count() + composition.encode_utf16().count();
-    let mut send = move |event: TextSelectedEvent| {
-        if let Some(mut text) = dispatcher.peek().selected_text(&mut store.write()) {
-            text.dispatch(event);
+    let composing = composition.read().clone();
+    let caret = object.text().encode_utf16().count() + composing.encode_utf16().count();
+    let mut change = move |text: String| {
+        if let Some(mut selected) = dispatcher.peek().selected_text(&mut store.write()) {
+            selected.dispatch(TextSelectedEvent::TextChanged(text));
         }
     };
+    let current = object.text().to_owned();
     text_view(object, scale, layer, focus)
-        .span(Span::new(composition).text_decoration(TextDecoration::Underline))
+        .span(Span::new(composing).text_decoration(TextDecoration::Underline))
         .cursor_index(caret)
         .cursor_color((0, 0, 0))
         .a11y_focusable(true)
@@ -72,17 +74,19 @@ pub(crate) fn selected_text_view(
             let has_shortcut_key = event
                 .modifiers
                 .intersects(Modifiers::CONTROL | Modifiers::META);
+            let mut text = current.clone();
             match &event.key {
-                Key::Character(characters) if !has_shortcut_key => {
-                    send(TextSelectedEvent::CharactersTyped(characters.clone()));
+                Key::Character(characters) if !has_shortcut_key => text.push_str(characters),
+                Key::Named(NamedKey::Backspace) => {
+                    text.pop();
                 }
-                Key::Named(NamedKey::Backspace) => send(TextSelectedEvent::BackspacePressed),
-                Key::Named(NamedKey::Enter) => send(TextSelectedEvent::EnterPressed),
-                _ => {}
+                Key::Named(NamedKey::Enter) => text.push('\n'),
+                _ => return,
             }
+            change(text);
         })
         .on_ime_preedit(move |event: Event<ImePreeditEventData>| {
-            send(TextSelectedEvent::CompositionChanged(event.text.clone()));
+            composition.set(event.text.clone());
         })
         .into_element()
 }

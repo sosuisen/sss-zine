@@ -74,6 +74,7 @@ impl Component for SheetView {
             drag,
             panel_drag,
             display_scale: Platform::get().current_window().scale_factor,
+            composition: use_state(String::new),
         };
 
         rect()
@@ -184,6 +185,7 @@ struct SheetViewState {
     drag: State<Option<Drag>>,
     panel_drag: State<Option<PanelDrag>>,
     display_scale: State<f64>,
+    composition: State<String>,
 }
 
 impl SheetViewState {
@@ -366,10 +368,9 @@ fn sheet_rect(
                 Object::Text(text) => {
                     let focus = text_focuses.of(text.id());
                     if selected == Some(text.id()) {
-                        let composition = model.composition().to_owned();
                         selected_text_view(
                             text,
-                            composition,
+                            view.composition,
                             scale,
                             layer,
                             focus,
