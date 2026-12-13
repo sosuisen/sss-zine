@@ -3606,6 +3606,7 @@ dependencies = [
 name = "sss-zine-ui"
 version = "0.0.0"
 dependencies = [
+ "accesskit",
  "freya",
  "freya-testing",
  "image",
