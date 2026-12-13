@@ -33,9 +33,15 @@ pub enum Leave {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum PendingLeave {
-    Asking(Leave),
-    Saving(Leave),
+enum LeaveStage {
+    Asking,
+    Saving,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct PendingLeave {
+    leave: Leave,
+    stage: LeaveStage,
 }
 
 /// Why the save file that the artist chose was not opened.
@@ -237,10 +243,9 @@ impl Model {
     /// It is [`Some`] from [`Event::LeaveRequested`] with unsaved changes until the artist
     /// answers. The screen shows the question while it is [`Some`].
     pub fn confirming_leave(&self) -> Option<Leave> {
-        match self.pending_leave {
-            Some(PendingLeave::Asking(leave)) => Some(leave),
-            Some(PendingLeave::Saving(_)) | None => None,
-        }
+        self.pending_leave
+            .filter(|pending| pending.stage == LeaveStage::Asking)
+            .map(|pending| pending.leave)
     }
 
     /// Returns whether the last export of the sheet failed.
@@ -437,7 +442,10 @@ impl Model {
             return Vec::new();
         }
         if self.has_unsaved_changes() {
-            self.pending_leave = Some(PendingLeave::Asking(leave));
+            self.pending_leave = Some(PendingLeave {
+                leave,
+                stage: LeaveStage::Asking,
+            });
             return Vec::new();
         }
         self.go_ahead(leave)
@@ -451,45 +459,36 @@ impl Model {
         }
     }
 
-    fn take_asking(&mut self) -> Option<Leave> {
-        match self
-            .pending_leave
-            .take_if(|pending| matches!(pending, PendingLeave::Asking(_)))?
-        {
-            PendingLeave::Asking(leave) | PendingLeave::Saving(leave) => Some(leave),
-        }
+    fn take_leave(&mut self, stage: LeaveStage) -> Option<Leave> {
+        self.pending_leave
+            .take_if(|pending| pending.stage == stage)
+            .map(|pending| pending.leave)
     }
 
     fn confirm_discard(&mut self) -> Vec<Effect> {
-        self.take_asking()
+        self.take_leave(LeaveStage::Asking)
             .map_or_else(Vec::new, |leave| self.go_ahead(leave))
     }
 
     fn confirm_cancel(&mut self) {
-        self.take_asking();
+        self.take_leave(LeaveStage::Asking);
     }
 
     fn confirm_save(&mut self) -> Vec<Effect> {
-        let Some(leave) = self.take_asking() else {
+        let Some(leave) = self.take_leave(LeaveStage::Asking) else {
             return Vec::new();
         };
         if !self.has_unsaved_changes() {
             return self.go_ahead(leave);
         }
-        self.pending_leave = Some(PendingLeave::Saving(leave));
+        self.pending_leave = Some(PendingLeave {
+            leave,
+            stage: LeaveStage::Saving,
+        });
         self.artist_acted();
         match self.file_path.clone() {
             Some(path) => self.write_save_file(path),
             None => self.save_path_question(),
-        }
-    }
-
-    fn take_saving(&mut self) -> Option<Leave> {
-        match self
-            .pending_leave
-            .take_if(|pending| matches!(pending, PendingLeave::Saving(_)))?
-        {
-            PendingLeave::Asking(leave) | PendingLeave::Saving(leave) => Some(leave),
         }
     }
 
@@ -529,7 +528,7 @@ impl Model {
             self.sheet.is_some(),
             "contract: SaveCancelled must not arrive before the sheet is made"
         );
-        self.take_saving();
+        self.take_leave(LeaveStage::Saving);
     }
 
     fn save_file_written(&mut self, path: PathBuf, succeeded: bool) -> Vec<Effect> {
@@ -540,7 +539,7 @@ impl Model {
         let Some((_, sheet)) = self.pending_save.take_if(|(pending, _)| *pending == path) else {
             return Vec::new();
         };
-        let leave = self.take_saving();
+        let leave = self.take_leave(LeaveStage::Saving);
         if !succeeded {
             self.has_save_failed = true;
             return Vec::new();
