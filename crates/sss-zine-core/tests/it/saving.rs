@@ -61,7 +61,7 @@ fn compression(bytes: &[u8], name: &str) -> CompressionMethod {
     archive.by_name(name).unwrap().compression()
 }
 
-fn manifest(bytes: &[u8]) -> Value {
+pub(super) fn manifest(bytes: &[u8]) -> Value {
     serde_json::from_slice(&entry(bytes, "manifest.json")).unwrap()
 }
 
@@ -173,7 +173,7 @@ fn choosing_the_save_path_returns_the_effect_that_writes_the_file() {
     );
 }
 
-// 保存の中身には、オブジェクトが、台紙の重ね順のまま、下から並ぶ。画像は、位置、大きさ、zipの中のPNGの名前、ファイル名を持つ。テキストは、位置、枠の大きさ、フォントサイズ、文字を持つ。PNGの名前の番号は、画像だけを下から数えた順で、1から始まる。ファイル名に、フォルダーは入らない。
+// 保存の中身には、オブジェクトが、台紙の重ね順のまま、下から並ぶ。画像は、位置、大きさ、zipの中のPNGの名前、ファイル名を持つ。テキストは、位置、枠の大きさ、フォントサイズ、フォント、文字を持つ。既定のフォントは、nullである。PNGの名前の番号は、画像だけを下から数えた順で、1から始まる。ファイル名に、フォルダーは入らない。
 #[test]
 fn saved_manifest_lists_the_objects_from_the_bottom() {
     let mut model = model_with_image_text_image();
@@ -193,6 +193,7 @@ fn saved_manifest_lists_the_objects_from_the_bottom() {
                 "type": "text",
                 "x": 300, "y": 350, "width": 400, "height": 100,
                 "font_size": 32,
+                "font_family": null,
                 "text": "こんにちは\nsample"
             },
             {
