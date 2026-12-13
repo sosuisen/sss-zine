@@ -531,9 +531,9 @@ fn choose_while_selecting_the_newer_text_object(row_first: bool) -> Vec<Option<S
         .collect()
 }
 
-// フォントの一覧を開いたまま、一覧の行と、パネルの別のテキストオブジェクトを、同じフレームで押して離すと、別のテキストオブジェクトが選ばれ、どのテキストオブジェクトのフォントも変わらない。どちらの順で届いても同じである。パネルを押すと一覧が閉じるので、行の押下は届かない。
+// フォントの一覧を開いたまま、一覧の行とパネルの別のテキストオブジェクトのマウスダウンを1回にまとめて送り、次に、両方のマウスアップを1回にまとめて送ると、別のテキストオブジェクトが選ばれ、どのテキストオブジェクトのフォントも変わらない。どちらの順で送っても同じである。パネルのマウスダウンで一覧が閉じるので、行の押下は届かない。このテストは、メニューを描いたときのテキストオブジェクトを確かめる処理を見ていない。その処理がない前のコードでも通る。
 #[test]
-fn row_and_another_text_object_pressed_in_one_batch_change_no_font() {
+fn row_and_another_text_object_pressed_together_change_no_font() {
     for row_first in [true, false] {
         let fonts = choose_while_selecting_the_newer_text_object(row_first);
 
