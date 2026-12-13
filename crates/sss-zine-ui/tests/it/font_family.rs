@@ -108,7 +108,7 @@ fn shown_font_families(runner: &TestingRunner) -> Vec<Vec<String>> {
 
 type Close = fn(&mut TestingRunner);
 
-// フォントのメニューは、テキストオブジェクトを選択している間だけ、ツールバーのフォントサイズの入力欄の右に出る。新しいテキストオブジェクトでは、「既定のフォント」と出る。
+// フォントのメニューは、テキストオブジェクトを選択している間だけ、ツールバーに出る。新しいテキストオブジェクトでは、「既定のフォント」と出る。
 #[test]
 fn font_menu_shows_the_font_of_the_selected_text_object_only() {
     let dir = TempDir::new().unwrap();
@@ -118,8 +118,6 @@ fn font_menu_shows_the_font_of_the_selected_text_object_only() {
     add_sample_text(&mut runner);
     let menu = menu(&runner);
     assert_eq!(menu.shown, DEFAULT_FONT);
-    let unit = label_area(&runner, |text| text == "px").expect("missing the font size field");
-    assert!(unit.right() <= menu.area.left, "{unit:?} {:?}", menu.area);
 
     drop_files(
         &mut runner,

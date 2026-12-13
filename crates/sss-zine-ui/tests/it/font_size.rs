@@ -15,7 +15,7 @@ use super::exporting::{dark_pixels, export, show_exporting};
 use super::saving::{FakeDialog, press_save, says_that_the_save_failed, show};
 use super::selection::{click_item, frame_areas};
 use super::sheet_view::{Area, area_of, drop_files, label_area, plain_png, sheet_area, show_sheet};
-use super::text::{add_sample_text, click, items, press_add_text};
+use super::text::{add_sample_text, click, items, labelled_areas, press_add_text};
 use super::typing::{compose, type_characters};
 
 const FONT_SIZE: &str = "フォントサイズ";
@@ -103,19 +103,38 @@ fn replace_field_text(runner: &mut TestingRunner, text: &str) {
     }
 }
 
+// ツールバーの文字の部分は、左から、「フォント」の文字、フォントのメニュー、フォントサイズの入力欄、「px」の文字の順に並ぶ。「フォントサイズ」の文字は見えず、入力欄の名前としてだけ残る。
+#[test]
+fn toolbar_orders_font_label_menu_field_and_unit_from_left_to_right() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+
+    let font = label_area(&runner, |text| text == "フォント").expect("missing the font label");
+    let menu = runner
+        .find(|node, element| {
+            (element.accessibility().builder.role() == AccessibilityRole::ComboBox)
+                .then(|| area_of(&node))
+        })
+        .expect("missing the font menu");
+    let field = &font_size_fields(&runner)[0].area;
+    let unit = label_area(&runner, |text| text == "px").expect("missing the unit label");
+    assert!(font.right() <= menu.left, "{font:?} {menu:?}");
+    assert!(menu.right() <= field.left, "{menu:?} {field:?}");
+    assert!(field.right() <= unit.left, "{field:?} {unit:?}");
+    assert!(label_area(&runner, |text| text == FONT_SIZE).is_none());
+    assert_eq!(labelled_areas(&runner, FONT_SIZE).len(), 1);
+}
+
 // フォントサイズの入力欄は、テキストオブジェクトを選択している間だけ、ツールバーに出る。入力欄には、そのテキストオブジェクトのフォントサイズが入っている。
 #[test]
 fn font_size_field_shows_the_size_of_the_selected_text_object_only() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
     assert!(font_size_fields(&runner).is_empty());
-    assert!(label_area(&runner, |text| text == FONT_SIZE).is_none());
 
     add_sample_text(&mut runner);
     assert_eq!(field_text(&runner), "32");
-    let label = label_area(&runner, |text| text == FONT_SIZE).expect("missing the label");
-    let field = &font_size_fields(&runner)[0].area;
-    assert!(label.right() <= field.left, "{label:?} {field:?}");
 
     drop_files(
         &mut runner,
