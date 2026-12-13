@@ -377,17 +377,16 @@ fn choosing_the_postcard_preset_fills_its_size() {
     assert!(has_label(&runner, POSTCARD));
 }
 
-// 台紙サイズのダイアログには、「作成」の右に「キャンセル」のボタンがある。2つのボタンは、同じ高さに並ぶ。
+// 台紙サイズのダイアログには、「作成」の下に「キャンセル」のボタンがある。
 #[test]
-fn cancel_button_is_right_of_the_create_button() {
+fn cancel_button_is_below_the_create_button() {
     let dir = TempDir::new().unwrap();
 
     let runner = launch(dir.path());
 
     let create = label_area(&runner, |text| text == CREATE).expect("missing the create button");
     let cancel = label_area(&runner, |text| text == CANCEL).expect("missing the cancel button");
-    assert!(create.right() < cancel.left, "{create:?} {cancel:?}");
-    assert_eq!(create.center().1, cancel.center().1);
+    assert!(create.bottom() < cancel.top, "{create:?} {cancel:?}");
 }
 
 // 「キャンセル」を押すと、台紙サイズのダイアログが閉じ、スタートアップダイアログに戻る。台紙は作られない。
