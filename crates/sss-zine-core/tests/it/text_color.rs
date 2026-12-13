@@ -248,3 +248,16 @@ fn text_color_in_upper_case_is_read_from_the_settings() {
 
     assert_eq!(colors(&model), [RED]);
 }
+
+// 新しい台紙にしても、覚えた文字の色は変わらない。新しい台紙に足すテキストオブジェクトは、その色で始まる。
+#[test]
+fn new_sheet_keeps_the_color_chosen_last() {
+    let mut model = model_with_sheet();
+    add_text(&mut model);
+    change_color(&mut model, RED);
+
+    model.handle(Event::NewSheetSizeChosen(SheetSize::new(640, 480).unwrap()));
+    add_text(&mut model);
+
+    assert_eq!(colors(&model), [RED]);
+}
