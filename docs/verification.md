@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | コア | 純粋な関数と、状態の型。イベントを受け取り、状態を変え、エフェクトを返す。 | `crates/sss-zine-core` |
 | シェル | コアの外の全部。外の世界に触れる。エフェクトを実行する。 | 下の4つ |
-| UI | シェルのうち、Freyaに依存する部分。描き手の操作をイベントにしてディスパッチャーに渡し、コアの状態を描く。画面に関わるエフェクト（OSのファイルのダイアログ）を実行し、結果をイベントにして返す。 | `crates/sss-zine-ui` |
+| UI | シェルのうち、Freyaに依存する部分。描き手の操作をイベントにしてディスパッチャーに渡し、コアの状態を描く。画面に関わるエフェクト（OSのファイルのダイアログと、PNGの描画）を実行し、結果をイベントにして返す。 | `crates/sss-zine-ui` |
 | ディスパッチャー | シェルのうち、イベントとエフェクトを振り分ける部分。イベントをコアに渡し、コアが返したファイルの読み書きのエフェクトをインフラに渡す。画面に関わるエフェクトは、UIに返す。 | `crates/sss-zine-dispatcher` |
 | インフラ | シェルのうち、ファイルを読み書きする部分。Freyaに依存しない。 | `crates/sss-zine-infra` |
 | エントリーポイント | シェルのうち、アプリを組み立てる部分。インフラ、コアの状態、ディスパッチャーを作り、UIに渡して、ウィンドウを開く。 | `crates/sss-zine` |
@@ -59,7 +59,7 @@ UIは、画面に関わるエフェクトを実行する。
 - `Model::handle`は`&mut self`を受け取り、`Model`の状態を書き換える。書き換えた後の状態と返るエフェクトは、前の状態とイベントだけで決まる。
 - エフェクトの型は、実行する相手で分かれている。`Effect::File`は、インフラが実行する`FileEffect`を持つ。`Effect::Screen`は、UIが実行する`ScreenEffect`を持つ。
 - コアは、ファイルを自分では読まない。ファイルの中身が要るときは`FileEffect::ReadFile`を返す。インフラがファイルを読み、中身を`Event::FileRead`で返す。
-- コアは、ファイルに自分では書かない。書く中身を作って`FileEffect::WriteSettings`か`FileEffect::WriteSaveFile`に入れて返す。インフラがそれをファイルに書く。
+- コアは、ファイルに自分では書かない。書く中身を`FileEffect::WriteSettings`、`FileEffect::WriteSaveFile`、`FileEffect::WritePngFile`のどれかに入れて返す。インフラがそれをファイルに書く。
 - 起動のとき、エントリーポイントはインフラから`Store`と`Dispatcher`を作る。`Store`は、インフラから設定のファイルの中身を受け取り、`Model::new`に渡す。できた`Store`と`Dispatcher`をUIに渡す。OSのダイアログを出す`FileDialogs`も、エントリーポイントがUIに渡す。
 - UIは、すべてのイベントを`Dispatcher`に渡す。UIは、インフラに依存しない。
 - `Store`は、`Model`を読むためにだけ貸す。`Model`を書き換えられるのは、同じクレートの`Dispatcher`だけである。`Store`は、インフラからしか作れない。そのため、UIは、`Dispatcher`を通っていない`Model`を、`Store`に入れられない。
@@ -75,6 +75,7 @@ UIは、画面に関わるエフェクトを実行する。
   6. コアは、失敗を状態に持つ（`Model::has_save_failed`）。UIは、それを読んで、ツールバーに「保存できませんでした」と出す。
 - 保存のファイルの中身を作る処理と、読み解く処理（`read_zine`）は、コアにある。どちらも、ファイルには触れない。
 - 保存のファイルを開く流れも、同じ形である。イベントとエフェクトの名前は、[状態とイベント](state.md)にある。インフラは、上限より大きいファイルを読まない。コアは、zipの中身と、画像をデコードした画素を、上限まで数えながら読み解く。上限は、コアの`MAX_SAVE_FILE_SIZE`である。
+- PNGで書き出す流れも、同じ形で、画面のエフェクトが1つ多い。コアは、場所が選ばれると`ScreenEffect::DrawSheetPng`を返す。UIは、画面と同じFreyaの要素を、ウィンドウを開かずにPNGに描き、`Event::SheetPngDrawn`で返す。コアは、そのPNGを`FileEffect::WritePngFile`に入れて返す。イベントとエフェクトの名前は、[状態とイベント](state.md)にある。
 - テストは、`FileDialogs`を、OSを使わずに答えるものに差し替える。OSのダイアログを呼ぶコードは、`crates/sss-zine-ui/src/os_dialog.rs`だけにある。
 - `Dispatcher`は、状態を持たない。
 - UIは、判断をコアに任せる。表示倍率は`Model::scale`で、画面の点から台紙の点への変換は`Model::sheet_point`で、選択されているオブジェクトは`Model::selected_object`で、並べ替えたオブジェクトが相手のどちら側に来るかは`Sheet::drop_side`で読む。
@@ -86,7 +87,7 @@ UIは、画面に関わるエフェクトを実行する。
 | コア | `crates/sss-zine-core/tests/it/` | `Model`にイベントを渡し、状態と、返したエフェクトを見る。ファイルは使わない。画像のファイルの中身は、テストの中でメモリーの上に作る。保存のファイルは、エフェクトの中身を`read_zine`で読み解いて、元の台紙と比べる。 |
 | インフラ | `crates/sss-zine-infra/tests/it/` | エフェクトを実行し、一時フォルダーのファイルと、返したイベントを見る。Freyaは要らない。 |
 | ディスパッチャー | `crates/sss-zine-dispatcher/tests/it/` | イベントを渡し、コアの状態と、一時フォルダーのファイルと、返った画面に関わるエフェクトを見る。コア、ディスパッチャー、インフラのつながりを確かめる。Freyaは要らない。 |
-| UI | `crates/sss-zine-ui/tests/it/` | `freya-testing`で、ウィンドウを開かずに画面を動かす。操作がイベントになること、コアの状態が画面に出ること、画面に関わるエフェクトが実行されることを確かめる。OSのダイアログは、テストが差し替える。 |
+| UI | `crates/sss-zine-ui/tests/it/` | `freya-testing`で、ウィンドウを開かずに画面を動かす。操作がイベントになること、コアの状態が画面に出ること、画面に関わるエフェクトが実行されることを確かめる。OSのダイアログは、テストが差し替える。書き出したPNGは、テストの中でデコードして、大きさと画素を見る。 |
 
 たとえば、コアのテスト`dropping_one_file_returns_the_effect_that_reads_it`は、`Event::FilesDropped`を渡し、`FileEffect::ReadFile`が返ることを確かめる。
 インフラのテスト`file_is_read_and_answered_with_its_content`は、`FileEffect::ReadFile`を実行し、ファイルの中身が`Event::FileRead`で返ることを確かめる。
@@ -154,7 +155,7 @@ UIは、読んだ`Model`を複製して、複製に`Model::handle`を呼ぶこ�
 事前条件は次の3つである。
 
 - 台紙がすでにあるときに`Event::SheetSizeChosen`が届かない。
-- 台紙が作られる前に`Event::FilesDropped`、`Event::FileRead`、`Event::AddTextPressed`、`Event::ObjectClicked`、`Event::ObjectReordered`、`Event::ViewResized`、`Event::SavePressed`、`Event::SavePathChosen`、`Event::SaveCancelled`、`Event::SaveFileWritten`が届かない。
+- 台紙が作られる前に`Event::FilesDropped`、`Event::FileRead`、`Event::AddTextPressed`、`Event::ObjectClicked`、`Event::ObjectReordered`、`Event::ViewResized`、`Event::SavePressed`、`Event::SavePathChosen`、`Event::SaveCancelled`、`Event::SaveFileWritten`、`Event::ExportPressed`、`Event::ExportPathChosen`、`Event::ExportCancelled`、`Event::SheetPngDrawn`、`Event::PngFileWritten`が届かない。
 - `Event::ObjectClicked`と`Event::ObjectReordered`が台紙の上にあるオブジェクトのIDを持つ。
 
 違反1つにつき`#[should_panic]`のテストを1つ書く。
@@ -162,7 +163,7 @@ UIは、読んだ`Model`を複製して、複製に`Model::handle`を呼ぶこ�
 
 ### 遷移のテスト
 
-遷移のテストは`crates/sss-zine-core/tests/it/`の`selection.rs`、`images.rs`、`text.rs`、`typing.rs`、`moving.rs`、`reordering.rs`、`saving.rs`にある。
+遷移のテストは`crates/sss-zine-core/tests/it/`の`selection.rs`、`images.rs`、`text.rs`、`typing.rs`、`moving.rs`、`reordering.rs`、`saving.rs`、`exporting.rs`にある。
 テストでは、ある状態を作り、イベントを渡し、`Model::selection`の値を確かめる。
 たとえば、`added_text_is_selected_from_any_state`は、3つの状態のそれぞれで`Event::AddTextPressed`を渡す。
 届いてよいが何もしない場合もテストで確かめる。状態が変わらないこととエフェクトが返らないことを見る。

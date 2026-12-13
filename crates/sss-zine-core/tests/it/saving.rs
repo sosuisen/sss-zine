@@ -446,6 +446,9 @@ pub(super) fn operations_of_the_artist() -> Vec<(&'static str, Operation)> {
         ("save", |model| {
             model.handle(Event::SavePressed);
         }),
+        ("export", |model| {
+            model.handle(Event::ExportPressed);
+        }),
         ("add text", |model| {
             model.handle(Event::AddTextPressed);
         }),
@@ -487,7 +490,7 @@ pub(super) fn operations_of_the_artist() -> Vec<(&'static str, Operation)> {
     ]
 }
 
-// 保存の失敗は、描き手の次の操作で消える。操作とは、「開く」を押す、「保存」を押す、テキストを追加する、画像のファイルを1つドロップして画像が追加される、パネルで別のオブジェクトをクリックする、重ね順を変える、オブジェクトをドラッグで動かす、文字を打つ、文字のあるテキストでBackspaceを押す、Enterを押す、変換中の文字が変わる、である。
+// 保存の失敗は、描き手の次の操作で消える。操作とは、「開く」を押す、「保存」を押す、「書き出す」を押す、テキストを追加する、画像のファイルを1つドロップして画像が追加される、パネルで別のオブジェクトをクリックする、重ね順を変える、オブジェクトをドラッグで動かす、文字を打つ、文字のあるテキストでBackspaceを押す、Enterを押す、変換中の文字が変わる、である。
 #[test]
 fn failed_save_is_forgotten_at_the_next_operation_of_the_artist() {
     for (name, operate) in operations_of_the_artist() {
@@ -544,10 +547,17 @@ pub(super) fn operations_that_do_nothing() -> Vec<(&'static str, Start, Operatio
         ("cancel open", model_with_image_and_selected_text, |model| {
             model.handle(Event::OpenCancelled);
         }),
+        (
+            "cancel export",
+            model_with_image_and_selected_text,
+            |model| {
+                model.handle(Event::ExportCancelled);
+            },
+        ),
     ]
 }
 
-// 保存の失敗は、何もしないと決めた操作では消えない。複数のファイルのドロップ、選択されているオブジェクトのクリック、元と同じ位置への並べ替え、文字のないテキストでのBackspaceである。保存のダイアログの取り消しでも、開くダイアログの取り消しでも消えない。
+// 保存の失敗は、何もしないと決めた操作では消えない。複数のファイルのドロップ、選択されているオブジェクトのクリック、元と同じ位置への並べ替え、文字のないテキストでのBackspaceである。保存のダイアログの取り消しでも、開くダイアログの取り消しでも、書き出しのダイアログの取り消しでも消えない。
 #[test]
 fn failed_save_stays_at_an_operation_that_does_nothing() {
     for (name, start, operate) in operations_that_do_nothing() {

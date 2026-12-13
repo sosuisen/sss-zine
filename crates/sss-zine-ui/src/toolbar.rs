@@ -5,6 +5,7 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 use crate::{FileDialogs, open_button, open_failure_text, send};
 
 const SAVE_FAILED: &str = "保存できませんでした";
+const EXPORT_FAILED: &str = "書き出せませんでした。";
 
 const FAILED_COLOR: (u8, u8, u8) = (255, 140, 140);
 
@@ -34,12 +35,22 @@ pub(crate) fn toolbar(
                 .child("保存"),
         )
         .child(open_button(store, dispatcher, dialogs))
+        .child(
+            Button::new()
+                .on_press(move |_| {
+                    send(store, dispatcher, dialogs, ModelEvent::ExportPressed);
+                })
+                .child("書き出す"),
+        )
         .child(label().text(format!("{}px × {}px", size.width(), size.height())));
     if let Some(scale) = model.scale() {
         toolbar = toolbar.child(label().text(format!("{}%", (scale * 100.).round())));
     }
     if model.has_save_failed() {
         toolbar = toolbar.child(label().color(FAILED_COLOR).text(SAVE_FAILED));
+    }
+    if model.has_export_failed() {
+        toolbar = toolbar.child(label().color(FAILED_COLOR).text(EXPORT_FAILED));
     }
     if let Some(failure) = model.open_failure() {
         toolbar = toolbar.child(label().color(FAILED_COLOR).text(open_failure_text(failure)));

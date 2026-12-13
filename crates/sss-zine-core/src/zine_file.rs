@@ -61,19 +61,6 @@ enum ObjectEntry {
     },
 }
 
-pub(crate) fn with_zine_extension(path: PathBuf) -> PathBuf {
-    let has_extension = path
-        .extension()
-        .is_some_and(|extension| extension.eq_ignore_ascii_case(ZINE_EXTENSION));
-    if has_extension {
-        return path;
-    }
-    let mut path = path.into_os_string();
-    path.push(".");
-    path.push(ZINE_EXTENSION);
-    PathBuf::from(path)
-}
-
 pub(crate) fn write_zine(sheet: &Sheet) -> Vec<u8> {
     let mut images = Vec::new();
     let objects = sheet

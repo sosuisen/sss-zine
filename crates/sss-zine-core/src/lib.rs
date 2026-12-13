@@ -5,6 +5,7 @@
 
 mod effect;
 mod event;
+mod extension;
 mod image_object;
 mod model;
 mod object;
@@ -16,6 +17,7 @@ mod zine_file;
 
 pub use effect::{Effect, FileEffect, ScreenEffect};
 pub use event::{Event, SelectedEvent, TextSelectedEvent};
+pub use extension::PNG_EXTENSION;
 pub use image_object::{ImageObject, ObjectId};
 pub use model::{Model, OpenFailure, SelectedObject, SelectedText, Selection};
 pub use object::Object;

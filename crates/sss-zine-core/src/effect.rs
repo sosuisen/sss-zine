@@ -1,5 +1,7 @@
 use std::path::PathBuf;
 
+use crate::Sheet;
+
 /// What the model asks the outside to do.
 ///
 /// The model never touches the outside world. It returns these values from
@@ -28,6 +30,25 @@ pub enum ScreenEffect {
     /// The screen answers with [`Event::OpenPathChosen`](crate::Event::OpenPathChosen) or
     /// [`Event::OpenCancelled`](crate::Event::OpenCancelled).
     AskOpenPath,
+    /// Ask the artist where to write the PNG file, with the "save as" dialog of the OS.
+    ///
+    /// The screen answers with [`Event::ExportPathChosen`](crate::Event::ExportPathChosen)
+    /// or [`Event::ExportCancelled`](crate::Event::ExportCancelled).
+    AskExportPath {
+        /// The file name that the dialog shows at first.
+        default_name: String,
+    },
+    /// Draw the sheet as one PNG image of the size of the sheet in pixels.
+    ///
+    /// The image shows the color of the sheet and the objects in the stacking order.
+    /// The parts of the objects outside the sheet are cut.
+    /// The screen answers with [`Event::SheetPngDrawn`](crate::Event::SheetPngDrawn).
+    DrawSheetPng {
+        /// The sheet to draw.
+        sheet: Sheet,
+        /// The file that the image is for. It goes back to the model as it is.
+        path: PathBuf,
+    },
 }
 
 /// What the model asks the file access to do.
@@ -47,6 +68,14 @@ pub enum FileEffect {
     /// Write the save file of the sheet, and answer with
     /// [`Event::SaveFileWritten`](crate::Event::SaveFileWritten).
     WriteSaveFile {
+        /// The file to write.
+        path: PathBuf,
+        /// The whole content of the file.
+        bytes: Vec<u8>,
+    },
+    /// Write the PNG file of the sheet, and answer with
+    /// [`Event::PngFileWritten`](crate::Event::PngFileWritten).
+    WritePngFile {
         /// The file to write.
         path: PathBuf,
         /// The whole content of the file.
