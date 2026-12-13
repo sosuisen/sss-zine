@@ -11,6 +11,7 @@ pub(crate) struct SheetSizeDialog {
     pub(crate) store: State<Store>,
     pub(crate) dispatcher: State<Dispatcher>,
     pub(crate) dialogs: State<FileDialogs>,
+    pub(crate) creating: State<bool>,
 }
 
 impl Component for SheetSizeDialog {
@@ -18,6 +19,7 @@ impl Component for SheetSizeDialog {
         let store = self.store;
         let dispatcher = self.dispatcher;
         let dialogs = self.dialogs;
+        let mut creating = self.creating;
         let last = store.peek().model().last_sheet_size();
         let width = use_state(move || last.width().to_string());
         let height = use_state(move || last.height().to_string());
@@ -43,12 +45,18 @@ impl Component for SheetSizeDialog {
         if size.is_err() {
             dialog = dialog.child(message(invalid_size_text()));
         }
-        dialog = dialog.child(
-            Button::new()
-                .enabled(size.is_ok())
-                .on_press(on_create)
-                .child("作成"),
-        );
+        dialog = dialog
+            .child(
+                Button::new()
+                    .enabled(size.is_ok())
+                    .on_press(on_create)
+                    .child("作成"),
+            )
+            .child(
+                Button::new()
+                    .on_press(move |_| creating.set(false))
+                    .child("キャンセル"),
+            );
 
         backdrop(dialog)
     }
