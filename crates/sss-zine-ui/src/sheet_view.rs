@@ -391,7 +391,7 @@ fn sheet_area(
                     view,
                     model,
                     scale,
-                    object_layer(sheet.objects().len()),
+                    object_layer(sheet.objects().len() + 1),
                 ))
         }))
 }
