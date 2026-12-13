@@ -1,6 +1,7 @@
-use sss_zine_core::{FontSize, Model, Selection, TextSelectedEvent};
+use sss_zine_core::{FontSize, MAX_SAVE_FILE_SIZE, Model, Selection, TextSelectedEvent, read_zine};
 
 use super::images::{drop_at, images_of, model_with_sheet, png};
+use super::saving::saved;
 use super::text::{add_text, texts_of};
 
 fn change_font_size(model: &mut Model, text: &str) {
@@ -86,4 +87,16 @@ fn font_size_changes_only_on_the_selected_text_object() {
     );
     assert_eq!(images_of(&model), [image]);
     assert_eq!(model.selection(), Selection::TextSelected(selected));
+}
+
+// フォントサイズを変えたテキストオブジェクトは、新しいフォントサイズで保存される。保存の中身を読み解いて確かめる。
+#[test]
+fn changed_font_size_is_saved() {
+    let mut model = model_with_sheet();
+    add_text(&mut model);
+    change_font_size(&mut model, "1000");
+
+    let read = read_zine(&saved(&mut model), MAX_SAVE_FILE_SIZE).unwrap();
+
+    assert_eq!(read.objects()[0].as_text().unwrap().font_size(), 1000);
 }
