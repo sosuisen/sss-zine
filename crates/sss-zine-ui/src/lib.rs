@@ -15,6 +15,7 @@ mod file_menu;
 mod font_families;
 mod font_family_menu;
 mod font_size_field;
+mod format_dialog;
 mod icon_button;
 mod object_panel;
 mod objects;

@@ -6,6 +6,7 @@ use crate::{
     FileDialogs, FontFamilies, NewSheet,
     font_family_menu::FontFamilyMenu,
     font_size_field::FontSizeField,
+    format_dialog::FormatFocuses,
     icon_button::{Icon, IconButton},
     open_button, open_failure_text, press_save, send,
     text_color_field::TextColorField,
@@ -21,6 +22,10 @@ pub(crate) struct TextTools {
     pub(crate) font_size_focus: AccessibilityId,
     pub(crate) font_family_focus: AccessibilityId,
     pub(crate) text_color_focus: AccessibilityId,
+    pub(crate) format_focuses: FormatFocuses,
+    pub(crate) format_shown: State<bool>,
+    pub(crate) format_position: State<(f32, f32)>,
+    pub(crate) format_grab: State<Option<(f32, f32)>>,
     pub(crate) families: State<FontFamilies>,
 }
 
@@ -90,7 +95,11 @@ pub(crate) fn toolbar(
                     focus: text_tools.text_color_focus,
                     store,
                     dispatcher,
-                }),
+                })
+                .child(IconButton::new(Icon::Format, "書式", move |_| {
+                    let mut format_shown = text_tools.format_shown;
+                    format_shown.set(true);
+                })),
         );
     }
     toolbar
