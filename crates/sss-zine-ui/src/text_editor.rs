@@ -53,9 +53,7 @@ impl TextEditing {
         editor.clear_preedit();
         editor.set(text);
         editor.editor_history_mut().clear();
-        if !is_same_object {
-            editor.move_cursor_to(text.encode_utf16().count());
-        }
+        editor.move_cursor_to(text.encode_utf16().count());
         editor.clear_selection();
         let mut edited = self.edited;
         edited.set_if_modified(Some(id));
@@ -86,15 +84,7 @@ impl TextEditing {
         self.send(text);
     }
 
-    fn on_key_up(&self, event: &KeyboardEventData) {
-        let mut editable = self.editable;
-        editable.process_event(EditableEvent::KeyUp { key: &event.key });
-    }
-
-    fn on_ime_preedit(&self, id: ObjectId, event: &ImePreeditEventData) {
-        if !self.follows(id) {
-            return;
-        }
+    fn on_ime_preedit(&self, event: &ImePreeditEventData) {
         let mut editable = self.editable;
         let mut editor = editable.editor_mut().write();
         if event.text.is_empty() {
@@ -109,9 +99,11 @@ impl TextEditing {
         if selected_text(&store.peek()).is_some_and(|(_, current)| current == text) {
             return;
         }
-        if let Some(mut selected) = self.dispatcher.peek().selected_text(&mut store.write()) {
-            selected.dispatch(TextSelectedEvent::TextChanged(text));
-        }
+        self.dispatcher
+            .peek()
+            .selected_text(&mut store.write())
+            .expect("contract: a key reaches the editor only while its text object is selected")
+            .dispatch(TextSelectedEvent::TextChanged(text));
     }
 }
 
@@ -153,9 +145,8 @@ pub(crate) fn selected_text_view(
         .a11y_focusable(true)
         .a11y_role(AccessibilityRole::MultilineTextInput)
         .on_key_down(move |event: Event<KeyboardEventData>| editing.on_key_down(id, &event))
-        .on_key_up(move |event: Event<KeyboardEventData>| editing.on_key_up(&event))
         .on_ime_preedit(move |event: Event<ImePreeditEventData>| {
-            editing.on_ime_preedit(id, &event);
+            editing.on_ime_preedit(&event);
         })
         .into_element()
 }
