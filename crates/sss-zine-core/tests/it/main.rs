@@ -10,6 +10,7 @@ mod font_family;
 mod font_size;
 mod image_resizing;
 mod images;
+mod leaving;
 mod model;
 mod moving;
 mod new_sheet;
