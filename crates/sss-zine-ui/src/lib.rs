@@ -14,6 +14,7 @@ mod object_panel;
 mod objects;
 mod os_dialog;
 mod sheet_png;
+mod sheet_settings;
 mod sheet_size_dialog;
 mod sheet_view;
 mod startup_dialog;

@@ -25,6 +25,7 @@ pub(crate) struct PanelState {
     pub(crate) clock: State<Clock>,
     pub(crate) is_changing_background: State<bool>,
     pub(crate) is_resizing: State<bool>,
+    pub(crate) is_settings: State<bool>,
 }
 
 impl PanelState {
@@ -168,7 +169,11 @@ pub(crate) fn object_panel(
         );
     }
     column
-        .child(sheet_row(panel.is_changing_background, panel.is_resizing))
+        .child(sheet_row(
+            panel.is_changing_background,
+            panel.is_resizing,
+            panel.is_settings,
+        ))
         .into_element()
 }
 
