@@ -449,6 +449,7 @@ fn size_key_in_the_same_batch_as_selecting_another_text_object_changes_no_font_s
     let mut runner = show(&dir, &dialog);
     let open = label_area(&runner, |text| text == OPEN).expect("missing the open button");
     click(&mut runner, open.center());
+    press_discard(&mut runner);
     click_item(&mut runner, 0);
     replace_field_text(&mut runner, "4");
     let mut press = click_events(items(&runner)[1].area.center());
