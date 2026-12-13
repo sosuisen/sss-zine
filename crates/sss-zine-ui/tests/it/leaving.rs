@@ -63,6 +63,12 @@ fn lowest_label(runner: &TestingRunner, text: &str) -> Area {
         .unwrap_or_else(|| panic!("missing label: {text}"))
 }
 
+pub(super) fn discard_question(runner: &mut TestingRunner) {
+    if has_question(runner) {
+        press_answer(runner, DISCARD);
+    }
+}
+
 pub(super) fn press_answer(runner: &mut TestingRunner, text: &str) {
     let button = lowest_label(runner, text);
     click(runner, button.center());

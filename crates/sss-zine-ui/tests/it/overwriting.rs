@@ -5,6 +5,7 @@ use sss_zine_core::{MAX_SAVE_FILE_SIZE, read_zine};
 use tempfile::TempDir;
 
 use super::background_image::is_disabled;
+use super::leaving::discard_question;
 use super::saving::{FakeDialog, press_save, says_that_the_save_failed, show};
 use super::sheet_size_dialog::{mouse_at, press_down, send_in_one_batch};
 use super::sheet_view::label_area;
@@ -86,6 +87,7 @@ fn save_button_cannot_be_pressed_after_opening_a_file() {
 
     let open = label_area(&runner, |text| text == OPEN).expect("missing the open button");
     click(&mut runner, open.center());
+    discard_question(&mut runner);
     runner.sync_and_update();
 
     assert!(is_disabled(&runner, SAVE));

@@ -9,6 +9,7 @@ mod background;
 mod background_image_dialog;
 mod clock;
 mod color_code;
+mod confirm_leave_dialog;
 mod file_dialogs;
 mod file_menu;
 mod font_families;
@@ -30,7 +31,7 @@ mod toolbar;
 use freya::prelude::*;
 use std::{cell::Cell, path::PathBuf, rc::Rc};
 
-use sss_zine_core::{Event as ModelEvent, OpenFailure, ScreenEffect};
+use sss_zine_core::{Event as ModelEvent, Leave, OpenFailure, ScreenEffect};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 pub use app_exit::AppExit;
@@ -64,6 +65,7 @@ pub fn root(
     clock: Clock,
     exit: AppExit,
 ) -> impl IntoElement {
+    let close_guard = exit.clone();
     let exit = use_state(move || exit);
     let dispatcher = use_state(move || dispatcher);
     let store = use_state(move || store);
@@ -72,6 +74,8 @@ pub fn root(
     let clock = use_state(move || clock);
     let creating = use_state(|| false);
     let sheets = use_state(|| 0_u64);
+    use_provide_context(|| Shell { creating, exit });
+    use_hook(|| close_guard.guard_close(move || close_requested(store, dispatcher)));
     let size_dialog = (*creating.read()).then_some(SheetSizeDialog {
         store,
         dispatcher,
@@ -93,8 +97,10 @@ pub fn root(
                 creating,
                 sheets,
                 sheet: *sheets.read(),
+                store,
+                dispatcher,
+                dialogs,
             },
-            exit,
         })
         .maybe_child(size_dialog)
     } else if let Some(size_dialog) = size_dialog {
@@ -114,14 +120,39 @@ struct NewSheet {
     creating: State<bool>,
     sheets: State<u64>,
     sheet: u64,
+    store: State<Store>,
+    dispatcher: State<Dispatcher>,
+    dialogs: State<FileDialogs>,
 }
 
 impl NewSheet {
-    fn open(mut self) {
+    fn open(self) {
         if *self.sheets.peek() == self.sheet {
-            self.creating.set(true);
+            send(
+                self.store,
+                self.dispatcher,
+                self.dialogs,
+                ModelEvent::LeaveRequested(Leave::New),
+            );
         }
     }
+}
+
+#[derive(Clone, Copy)]
+struct Shell {
+    creating: State<bool>,
+    exit: State<AppExit>,
+}
+
+fn close_requested(mut store: State<Store>, dispatcher: State<Dispatcher>) -> CloseDecision {
+    if !store.peek().model().has_unsaved_changes() {
+        return CloseDecision::Close;
+    }
+    let effects = dispatcher
+        .peek()
+        .dispatch(&mut store.write(), ModelEvent::LeaveRequested(Leave::Quit));
+    debug_assert!(effects.is_empty());
+    CloseDecision::KeepOpen
 }
 
 fn press_save(store: State<Store>, dispatcher: State<Dispatcher>, dialogs: State<FileDialogs>) {
@@ -163,7 +194,8 @@ fn send(
                 ModelEvent::BackgroundImagePathChosen,
                 ModelEvent::BackgroundImageCancelled,
             ),
-            ScreenEffect::AskNewSheetSize | ScreenEffect::Exit => {}
+            ScreenEffect::AskNewSheetSize => consume_context::<Shell>().creating.set(true),
+            ScreenEffect::Exit => consume_context::<Shell>().exit.peek().exit(),
             ScreenEffect::AskExportPath { default_name } => send_answer(
                 store,
                 dispatcher,
@@ -219,7 +251,12 @@ fn open_button(
     dialogs: State<FileDialogs>,
 ) -> IconButton {
     IconButton::new(Icon::Open, OPEN, move |_| {
-        send(store, dispatcher, dialogs, ModelEvent::OpenPressed);
+        send(
+            store,
+            dispatcher,
+            dialogs,
+            ModelEvent::LeaveRequested(Leave::Open),
+        );
     })
 }
 

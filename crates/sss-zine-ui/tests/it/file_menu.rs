@@ -13,6 +13,7 @@ use sss_zine_ui::{AppExit, Clock};
 use tempfile::TempDir;
 
 use super::background_image::is_disabled;
+use super::leaving::discard_question;
 use super::saving::{FakeDialog, press_save, show};
 use super::sheet_size_dialog::{fields, mouse_at, press_down, send_in_one_batch};
 use super::sheet_view::{
@@ -55,6 +56,7 @@ fn press_label(runner: &mut TestingRunner, text: &str) {
     let area = label_area(runner, |label| label == text)
         .unwrap_or_else(|| panic!("missing label: {text}"));
     click(runner, area.center());
+    discard_question(runner);
 }
 
 fn open_menu(runner: &mut TestingRunner) {
@@ -65,6 +67,7 @@ fn press_item(runner: &mut TestingRunner, text: &str) {
     open_menu(runner);
     let item = menu_item(runner, text);
     click(runner, item.center());
+    discard_question(runner);
 }
 
 fn is_disabled_at(runner: &TestingRunner, (x, y): (f32, f32)) -> bool {
@@ -323,8 +326,8 @@ fn quit_item_ends_the_app() {
 #[test]
 fn second_item_pressed_in_the_same_batch_is_dropped() {
     let dir = TempDir::new().unwrap();
-    let dialog = FakeDialog::default();
-    let mut runner = show(&dir, &dialog);
+    let dialog = FakeDialog::answering(dir.path().join("sample.zine"));
+    let mut runner = saved_sheet(&dir, &dialog);
     open_menu(&mut runner);
     press_down(&mut runner, OPEN);
 
@@ -336,7 +339,7 @@ fn second_item_pressed_in_the_same_batch_is_dropped() {
     send_in_one_batch(&mut runner, events);
 
     assert_eq!(dialog.open_asked(), 1);
-    assert!(dialog.asked().is_empty());
+    assert_eq!(dialog.asked().len(), 1);
 }
 
 // 「作成」が描き直す前に2回押されても、止まらず、新しい台紙は1回だけ作られる。
