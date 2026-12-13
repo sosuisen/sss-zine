@@ -1,3 +1,5 @@
+use std::time::{Duration, Instant};
+
 use freya::{elements::image::ImageHandle, prelude::*};
 use sss_zine_core::{
     DropSide, Event as ModelEvent, ImageObject, Object, ObjectId, Sheet, TextObject,
@@ -5,12 +7,35 @@ use sss_zine_core::{
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
-    FileDialogs, location_of,
+    Clock, FileDialogs, location_of,
     objects::{ImageHandles, SELECTION_COLOR},
     send,
 };
 
 const DRAG_START_DISTANCE: f32 = 4.;
+
+const DELETE_INTERVAL: Duration = Duration::from_millis(500);
+
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct PanelState {
+    pub(crate) drag: State<Option<PanelDrag>>,
+    pub(crate) last_delete: State<Option<Instant>>,
+    pub(crate) clock: State<Clock>,
+}
+
+impl PanelState {
+    fn allows_delete(mut self) -> bool {
+        let now = self.clock.peek().now();
+        let is_too_soon = self
+            .last_delete
+            .peek()
+            .is_some_and(|last| now.duration_since(last) < DELETE_INTERVAL);
+        if !is_too_soon {
+            self.last_delete.set(Some(now));
+        }
+        !is_too_soon
+    }
+}
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct PanelDrag {
@@ -75,14 +100,14 @@ pub(crate) fn object_panel(
     sheet: &Sheet,
     handles: &ImageHandles,
     selected: Option<ObjectId>,
-    panel_drag: State<Option<PanelDrag>>,
+    panel: PanelState,
     store: State<Store>,
     dispatcher: State<Dispatcher>,
     dialogs: State<FileDialogs>,
 ) -> Element {
     let objects = sheet.objects();
-    let drag = *panel_drag.read();
-    let mut panel = rect()
+    let drag = *panel.drag.read();
+    let mut column = rect()
         .a11y_role(AccessibilityRole::List)
         .a11y_alt("オブジェクトパネル")
         .width(Size::px(OBJECT_PANEL_WIDTH))
@@ -91,30 +116,39 @@ pub(crate) fn object_panel(
         .color((255, 255, 255))
         .child(add_text_button(store, dispatcher, dialogs));
     if objects.is_empty() {
-        panel = panel.child(
+        column = column.child(
             rect()
                 .width(Size::fill())
                 .padding(8.)
                 .child(label().text("オブジェクトはありません")),
         );
     } else {
-        panel = panel.child(
+        column = column.child(
             ScrollView::new()
                 .width(Size::fill())
                 .height(Size::fill())
                 .children(objects.iter().rev().map(|object| {
                     let id = object.id();
+                    let delete = DeleteButton {
+                        id,
+                        panel,
+                        store,
+                        dispatcher,
+                        dialogs,
+                    }
+                    .into_element();
                     let (name, content) = match object {
-                        Object::Image(image) => {
-                            (image.file_name(), image_item(image, handles.of(image)))
-                        }
-                        Object::Text(text) => (text.text().to_owned(), text_item(text)),
+                        Object::Image(image) => (
+                            image.file_name(),
+                            image_item(image, handles.of(image), delete),
+                        ),
+                        Object::Text(text) => (text.text().to_owned(), text_item(text, delete)),
                     };
                     let side = drop_side(sheet, drag, id);
                     panel_item(
                         id,
                         selected == Some(id),
-                        panel_drag,
+                        panel.drag,
                         store,
                         dispatcher,
                         dialogs,
@@ -127,7 +161,7 @@ pub(crate) fn object_panel(
                 })),
         );
     }
-    panel.into_element()
+    column.into_element()
 }
 
 fn add_text_button(
@@ -205,7 +239,54 @@ fn drop_line(is_shown: bool) -> Rect {
     }
 }
 
-fn image_item(object: &ImageObject, handle: ImageHandle) -> Rect {
+const DELETE: &str = "削除";
+
+#[derive(PartialEq)]
+struct DeleteButton {
+    id: ObjectId,
+    panel: PanelState,
+    store: State<Store>,
+    dispatcher: State<Dispatcher>,
+    dialogs: State<FileDialogs>,
+}
+
+impl Component for DeleteButton {
+    fn render(&self) -> impl IntoElement {
+        let mut is_hovered = use_state(|| false);
+        let Self {
+            id,
+            panel,
+            store,
+            dispatcher,
+            dialogs,
+        } = *self;
+        let background = if *is_hovered.read() {
+            (95, 95, 95)
+        } else {
+            (70, 70, 70)
+        };
+        rect()
+            .a11y_role(AccessibilityRole::Button)
+            .a11y_alt(DELETE)
+            .padding((2., 8.))
+            .corner_radius(4.)
+            .background(background)
+            .color((220, 220, 220))
+            .cursor(CursorIcon::Pointer)
+            .on_pointer_over(move |_| is_hovered.set_if_modified(true))
+            .on_pointer_out(move |_| is_hovered.set_if_modified(false))
+            .on_pointer_down(|event: Event<PointerEventData>| event.stop_propagation())
+            .on_press(move |event: Event<PressEventData>| {
+                event.stop_propagation();
+                if panel.allows_delete() {
+                    send(store, dispatcher, dialogs, ModelEvent::ObjectDeleted(id));
+                }
+            })
+            .child(label().font_size(12.).text(DELETE))
+    }
+}
+
+fn image_item(object: &ImageObject, handle: ImageHandle, delete: Element) -> Rect {
     item_content()
         .spacing(4.)
         .child(
@@ -214,17 +295,26 @@ fn image_item(object: &ImageObject, handle: ImageHandle) -> Rect {
                 .width(Size::fill())
                 .height(Size::px(THUMBNAIL_HEIGHT)),
         )
-        .child(item_label(object.file_name()))
+        .child(item_title(object.file_name(), delete))
 }
 
-fn text_item(object: &TextObject) -> Rect {
-    item_content().child(item_label(object.text().to_owned()))
+fn text_item(object: &TextObject, delete: Element) -> Rect {
+    item_content().child(item_title(object.text().to_owned(), delete))
 }
 
-fn item_label(text: String) -> Label {
-    label()
+fn item_title(text: String, delete: Element) -> Rect {
+    rect()
+        .horizontal()
+        .content(Content::Flex)
+        .cross_align(Alignment::Center)
+        .spacing(8.)
         .width(Size::fill())
-        .max_lines(1)
-        .text_overflow(TextOverflow::Ellipsis)
-        .text(text)
+        .child(
+            label()
+                .width(Size::flex(1.))
+                .max_lines(1)
+                .text_overflow(TextOverflow::Ellipsis)
+                .text(text),
+        )
+        .child(delete)
 }

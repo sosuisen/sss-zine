@@ -210,6 +210,7 @@ impl Model {
             Event::AddTextPressed => self.add_text(),
             Event::ObjectClicked(id) => self.click_object(id),
             Event::ObjectReordered { id, to } => self.reorder_object(id, to),
+            Event::ObjectDeleted(id) => self.delete_object(id),
             Event::SavePressed => return self.ask_save_path(),
             Event::SavePathChosen(path) => return self.save_to(path),
             Event::SaveCancelled => self.cancel_save(),
@@ -453,11 +454,9 @@ impl Model {
             .sheet
             .as_ref()
             .expect("contract: ObjectClicked must not arrive before the sheet is made");
-        let object = sheet
-            .objects
-            .iter()
-            .find(|object| object.id() == id)
-            .expect("contract: ObjectClicked must name an object on the sheet");
+        let Some(object) = sheet.objects.iter().find(|object| object.id() == id) else {
+            return;
+        };
         let selection = match object {
             Object::Image(_) => Selection::ImageSelected(id),
             Object::Text(_) => Selection::TextSelected(id),
@@ -484,6 +483,24 @@ impl Model {
         if from != to {
             self.artist_acted();
         }
+    }
+
+    fn delete_object(&mut self, id: ObjectId) {
+        let sheet = self
+            .sheet
+            .as_mut()
+            .expect("contract: ObjectDeleted must not arrive before the sheet is made");
+        let Some(index) = sheet.index_of(id) else {
+            return;
+        };
+        sheet.objects.remove(index);
+        if let Selection::ImageSelected(selected) | Selection::TextSelected(selected) =
+            self.selection
+            && selected == id
+        {
+            self.select(Selection::NoSelection);
+        }
+        self.artist_acted();
     }
 }
 

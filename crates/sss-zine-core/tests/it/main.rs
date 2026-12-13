@@ -1,5 +1,6 @@
 //! The integration tests of the model.
 
+mod deleting;
 mod exporting;
 mod font_family;
 mod font_size;
