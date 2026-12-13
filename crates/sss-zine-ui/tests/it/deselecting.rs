@@ -144,15 +144,14 @@ fn pressing_deselect_twice_before_a_redraw_does_not_panic() {
     drop_image(&mut runner, &dir);
     let (x, y) = button(&runner, DESELECT).area.center();
     let cursor = (f64::from(x), f64::from(y));
-
+    runner.press_cursor(cursor);
+    runner.sync_and_update();
     for _ in 0..2 {
-        for name in [MouseEventName::MouseDown, MouseEventName::MouseUp] {
-            runner.send_event(PlatformEvent::Mouse {
-                name,
-                cursor: cursor.into(),
-                button: Some(MouseButton::Left),
-            });
-        }
+        runner.send_event(PlatformEvent::Mouse {
+            name: MouseEventName::MouseUp,
+            cursor: cursor.into(),
+            button: Some(MouseButton::Left),
+        });
     }
     runner.poll(Duration::from_millis(10), Duration::from_millis(300));
 
