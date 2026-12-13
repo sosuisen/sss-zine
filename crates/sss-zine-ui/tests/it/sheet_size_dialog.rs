@@ -70,7 +70,7 @@ fn fields(runner: &TestingRunner) -> Vec<Field> {
     })
 }
 
-fn field_texts(runner: &TestingRunner) -> (String, String) {
+pub(super) fn field_texts(runner: &TestingRunner) -> (String, String) {
     let mut fields = fields(runner).into_iter();
     let width = fields.next().expect("missing the width field");
     let height = fields.next().expect("missing the height field");
@@ -81,7 +81,7 @@ fn field_texts(runner: &TestingRunner) -> (String, String) {
     (width.text, height.text)
 }
 
-fn type_into_width(runner: &mut TestingRunner, text: &str) {
+pub(super) fn type_into_width(runner: &mut TestingRunner, text: &str) {
     let width = fields(runner)
         .into_iter()
         .next()
