@@ -1,8 +1,8 @@
 use freya::prelude::*;
-use sss_zine_core::{Event as ModelEvent, Model, Sheet};
+use sss_zine_core::{Event as ModelEvent, Model, Object, Sheet};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::{FileDialogs, open_button, open_failure_text, send};
+use crate::{FileDialogs, font_size_field::FontSizeField, open_button, open_failure_text, send};
 
 const SAVE_FAILED: &str = "保存できませんでした";
 const EXPORT_FAILED: &str = "書き出せませんでした。";
@@ -15,6 +15,7 @@ pub(crate) fn toolbar(
     store: State<Store>,
     dispatcher: State<Dispatcher>,
     dialogs: State<FileDialogs>,
+    font_size_focus: AccessibilityId,
 ) -> Rect {
     let size = sheet.size();
     let mut toolbar = rect()
@@ -45,6 +46,12 @@ pub(crate) fn toolbar(
         .child(label().text(format!("{}px × {}px", size.width(), size.height())));
     if let Some(scale) = model.scale() {
         toolbar = toolbar.child(label().text(format!("{}%", (scale * 100.).round())));
+    }
+    if let Some(text) = model.selected_object().and_then(Object::as_text) {
+        toolbar = toolbar.child(FontSizeField {
+            font_size: text.font_size(),
+            focus: font_size_focus,
+        });
     }
     if model.has_save_failed() {
         toolbar = toolbar.child(label().color(FAILED_COLOR).text(SAVE_FAILED));

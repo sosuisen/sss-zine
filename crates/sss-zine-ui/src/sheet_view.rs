@@ -34,6 +34,7 @@ impl Component for SheetView {
         let drag = use_state(|| None::<Drag>);
         let panel_drag = use_state(|| None::<PanelDrag>);
         let text_focuses = use_hook(TextFocuses::default);
+        let font_size_focus = use_a11y();
         use_selected_text_focus(store, &text_focuses);
 
         let store_ref = store.read();
@@ -76,7 +77,14 @@ impl Component for SheetView {
                     .width(Size::flex(1.))
                     .height(Size::fill())
                     .overflow(Overflow::Clip)
-                    .child(toolbar(sheet, model, store, dispatcher, dialogs))
+                    .child(toolbar(
+                        sheet,
+                        model,
+                        store,
+                        dispatcher,
+                        dialogs,
+                        font_size_focus,
+                    ))
                     .child(sheet_area(view, model, sheet, &handles, &text_focuses)),
             )
             .child(object_panel(
