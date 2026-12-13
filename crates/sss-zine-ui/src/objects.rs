@@ -117,7 +117,7 @@ const HANDLE_SIZE: f32 = 8.;
 const HANDLE_COLOR: (u8, u8, u8) = (255, 255, 255);
 const MIN_SIDE_FOR_SIDE_HANDLES: f32 = 24.;
 
-/// Returns the handles shown on the frame of the selected text object.
+/// Returns the handles shown on the frame of the selected object.
 ///
 /// `width` and `height` are the size of the frame on the sheet. `scale` is the view scale.
 /// The handles on the top and bottom sides are hidden when the frame is narrower than 24px
@@ -136,12 +136,7 @@ pub fn shown_handles(width: u32, height: u32, scale: f32) -> Vec<ResizeHandle> {
         .collect()
 }
 
-pub(crate) fn resize_handle(
-    object: &TextObject,
-    handle: ResizeHandle,
-    scale: f32,
-    layer: i16,
-) -> Rect {
+pub(crate) fn resize_handle(object: &Object, handle: ResizeHandle, scale: f32, layer: i16) -> Rect {
     let (x, y) = object.handle_point(handle);
     rect()
         .a11y_alt(handle_name(handle))
