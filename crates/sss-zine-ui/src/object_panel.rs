@@ -222,6 +222,7 @@ fn delete_button(
         .corner_radius(4.)
         .background((70, 70, 70))
         .color((220, 220, 220))
+        .on_pointer_down(|event: Event<PointerEventData>| event.stop_propagation())
         .on_press(move |event: Event<PressEventData>| {
             event.stop_propagation();
             send(store, dispatcher, dialogs, ModelEvent::ObjectDeleted(id));
