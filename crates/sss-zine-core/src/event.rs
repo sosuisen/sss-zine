@@ -181,6 +181,33 @@ pub enum SelectedEvent {
     },
 }
 
+/// What the screen tells the selected image.
+///
+/// These events can be sent only while an image is selected.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ImageSelectedEvent {
+    /// The artist dragged a handle of the image.
+    ///
+    /// A handle on a side moves the side to the point, in pixels of the sheet.
+    /// The opposite side stays where it is.
+    /// The point is rounded to whole pixels.
+    /// The width and the height stop at 10 pixels.
+    Resized {
+        /// The handle that the artist dragged.
+        handle: ResizeHandle,
+        /// The new place of the left or the right side. A handle on the middle of the top
+        /// or the bottom side does not use it.
+        x: f32,
+        /// The new place of the top or the bottom side. A handle on the middle of the left
+        /// or the right side does not use it.
+        y: f32,
+        /// The width and the height whose ratio a handle on a corner keeps.
+        ///
+        /// The screen sends the size of the image when the drag started.
+        ratio: (u32, u32),
+    },
+}
+
 /// What the screen tells the selected text.
 ///
 /// These events can be sent only while a text is selected.
