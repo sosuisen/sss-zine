@@ -106,11 +106,16 @@ impl Component for SheetSizeDialog {
                     .on_press(move |_| shown.set(false))
                     .child("キャンセル"),
             );
-        if store.read().model().sheet().is_some() {
+        let frame = if store.read().model().sheet().is_some() {
             overlay(dialog)
         } else {
             backdrop(dialog)
-        }
+        };
+        frame.on_global_key_down(move |event: Event<KeyboardEventData>| {
+            if event.key == Key::Named(NamedKey::Escape) && *shown.peek() {
+                shown.set(false);
+            }
+        })
     }
 }
 
