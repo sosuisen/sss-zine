@@ -10,6 +10,8 @@ use sss_zine_infra::Infra;
 use sss_zine_ui::{Clock, FileDialogs, FontFamilies};
 use tempfile::TempDir;
 
+use super::text::labelled_areas;
+
 const CREATE: &str = "作成";
 pub(super) const NEW_SHEET: &str = "新規作成";
 const SHEET: &str = "台紙";
@@ -211,11 +213,7 @@ pub(super) fn sheet_area(runner: &TestingRunner) -> Area {
 }
 
 fn toolbar_area(runner: &TestingRunner) -> Area {
-    runner
-        .find(|node, element| {
-            (element.accessibility().builder.label() == Some("ツールバー")).then(|| area_of(&node))
-        })
-        .expect("missing the toolbar")
+    labelled_areas(runner, "ツールバー")[0]
 }
 
 fn toolbar_bottom(runner: &TestingRunner) -> f32 {
