@@ -98,9 +98,9 @@ fn selected_text_object_shows_eight_handles_on_its_frame() {
     }
 }
 
-// 画像を選択しているときは、ハンドルは出ない。選択されていないテキストオブジェクトにも、出ない。テキストオブジェクトを足してから画像をドロップすると、画像が選択される。
+// 選択されている画像にも、選択の枠の四隅と四辺の中央に、8つのハンドルが出る。選択されていないテキストオブジェクトには、出ない。テキストオブジェクトを足してから画像をドロップすると、画像が選択される。
 #[test]
-fn image_and_text_object_that_is_not_selected_show_no_handle() {
+fn selected_image_shows_eight_handles_and_the_text_object_shows_none() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
     add_sample_text(&mut runner);
@@ -109,9 +109,15 @@ fn image_and_text_object_that_is_not_selected_show_no_handle() {
 
     drop_files(&mut runner, &[file], center);
 
-    assert_eq!(frame_areas(&runner).len(), 1);
-    for (name, _) in HANDLES {
-        assert!(handle_areas(&runner, name).is_empty(), "{name}");
+    let frames = frame_areas(&runner);
+    assert_eq!(frames.len(), 1);
+    assert_near(frames[0].width, 50.);
+    for (name, (across, down)) in HANDLES {
+        let handles = handle_areas(&runner, name);
+        assert_eq!(handles.len(), 1, "{name}");
+        let center = handles[0].center();
+        assert_near(center.0, frames[0].left + frames[0].width * across);
+        assert_near(center.1, frames[0].top + frames[0].height * down);
     }
 }
 
