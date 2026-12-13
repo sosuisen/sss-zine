@@ -1,4 +1,6 @@
 use image::RgbaImage;
+
+use crate::resize::Frame;
 use std::{
     path::{Path, PathBuf},
     sync::Arc,
@@ -72,6 +74,22 @@ impl ImageObject {
     /// The colors are not multiplied by the alpha.
     pub fn pixels(&self) -> &Arc<Vec<u8>> {
         &self.pixels
+    }
+
+    pub(crate) fn frame(&self) -> Frame {
+        Frame {
+            x: self.x,
+            y: self.y,
+            width: self.width,
+            height: self.height,
+        }
+    }
+
+    pub(crate) fn set_frame(&mut self, frame: Frame) {
+        self.x = frame.x;
+        self.y = frame.y;
+        self.width = frame.width;
+        self.height = frame.height;
     }
 }
 

@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
 use crate::{
-    Effect, Event, FileEffect, ImageObject, Object, ObjectId, ScreenEffect, SelectedEvent, Sheet,
-    SheetSize, TextObject, TextSelectedEvent,
+    Effect, Event, FileEffect, ImageObject, ImageSelectedEvent, Object, ObjectId, ScreenEffect,
+    SelectedEvent, Sheet, SheetSize, TextObject, TextSelectedEvent,
     extension::{PNG_EXTENSION, with_extension},
     image_object::{DecodedImage, decode},
     settings,
@@ -141,6 +141,16 @@ impl Model {
             Selection::ImageSelected(id) | Selection::TextSelected(id) => {
                 Some(SelectedObject { model: self, id })
             }
+        }
+    }
+
+    /// Returns the selected image, or [`None`] when no image is selected.
+    ///
+    /// The events that need a selected image go through the returned value.
+    pub fn selected_image_mut(&mut self) -> Option<SelectedImage<'_>> {
+        match self.selection {
+            Selection::NoSelection | Selection::TextSelected(_) => None,
+            Selection::ImageSelected(id) => Some(SelectedImage { model: self, id }),
         }
     }
 
@@ -507,6 +517,48 @@ impl SelectedObject<'_> {
             .as_mut()
             .and_then(|sheet| sheet.objects.iter_mut().find(|object| object.id() == id))
             .expect("contract: the selected object is on the sheet")
+    }
+}
+
+/// The selected image, open to the events that need a selected image.
+///
+/// [`Model::selected_image_mut`] hands it out.
+#[derive(Debug)]
+pub struct SelectedImage<'a> {
+    model: &'a mut Model,
+    id: ObjectId,
+}
+
+impl SelectedImage<'_> {
+    /// Handles an event from the screen.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the selected image is not on the sheet.
+    /// The model does not let this happen.
+    pub fn handle(&mut self, event: ImageSelectedEvent) {
+        match event {
+            ImageSelectedEvent::Resized { handle, x, y, .. } => {
+                let image = self.image_mut();
+                let frame = image.frame().resized(handle, (x, y));
+                image.set_frame(frame);
+                self.model.artist_acted();
+            }
+        }
+    }
+
+    fn image_mut(&mut self) -> &mut ImageObject {
+        let id = self.id;
+        self.model
+            .sheet
+            .as_mut()
+            .and_then(|sheet| {
+                sheet.objects.iter_mut().find_map(|object| match object {
+                    Object::Image(image) if image.id == id => Some(image),
+                    _ => None,
+                })
+            })
+            .expect("contract: the selected image is on the sheet")
     }
 }
 
