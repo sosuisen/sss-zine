@@ -138,39 +138,6 @@ fn pressing_the_sheet_row_keeps_the_selection() {
     assert_eq!(frame_areas(&runner)[0].center(), before[0].center());
 }
 
-// 「背景色変更」を押すと、背景色のダイアログが出る。色を選んで「OK」を押すと、ダイアログが閉じ、台紙はその色で描かれる。次の起動の台紙のサイズのダイアログも、その色から始まる。
-#[test]
-fn background_dialog_changes_the_color_of_the_sheet() {
-    let dir = TempDir::new().unwrap();
-    write_settings(dir.path(), "#ffffff");
-    let mut runner = create(dir.path(), cancelled_dialogs());
-
-    click_label(&mut runner, CHANGE);
-    pick_black(&mut runner);
-    click_label(&mut runner, "OK");
-
-    assert!(label_area(&runner, |text| text == "OK").is_none());
-    let color = sheet_color(&mut runner);
-    assert!(is_dark(color), "{color:?}");
-    let mut next = create(dir.path(), cancelled_dialogs());
-    assert_eq!(sheet_color(&mut next), color);
-}
-
-// 背景色のダイアログで色を選んでも、「キャンセル」を押すと、台紙の色は変わらない。色を選ぶ部品は、外を押すと閉じる。
-#[test]
-fn cancelled_background_dialog_keeps_the_color_of_the_sheet() {
-    let dir = TempDir::new().unwrap();
-    write_settings(dir.path(), "#000080");
-    let mut runner = create(dir.path(), cancelled_dialogs());
-
-    click_label(&mut runner, CHANGE);
-    pick_black(&mut runner);
-    click_label(&mut runner, "キャンセル");
-
-    assert!(label_area(&runner, |text| text == "キャンセル").is_none());
-    assert_eq!(sheet_color(&mut runner), NAVY);
-}
-
 // 書き出したPNGは、台紙の背景色で塗られる。
 #[test]
 fn exported_png_is_painted_with_the_background() {
@@ -198,19 +165,6 @@ fn color_code_in_the_sheet_size_dialog_opens_the_copy_menu() {
     let dir = TempDir::new().unwrap();
     write_settings(dir.path(), "#000080");
     let mut runner = start_new_sheet(dir.path(), WINDOW, 1., cancelled_dialogs());
-
-    press_color_code(&mut runner, "#000080");
-
-    assert!(label_area(&runner, |text| text == "Copy as HEX").is_some());
-}
-
-// 背景色のダイアログで、色を選ぶ部品の色のコードを押すと、止まらずに、コピーのメニューが出る。
-#[test]
-fn color_code_in_the_background_dialog_opens_the_copy_menu() {
-    let dir = TempDir::new().unwrap();
-    write_settings(dir.path(), "#000080");
-    let mut runner = create(dir.path(), cancelled_dialogs());
-    click_label(&mut runner, CHANGE);
 
     press_color_code(&mut runner, "#000080");
 

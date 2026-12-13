@@ -6,9 +6,7 @@ use sss_zine_core::{
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
-    Clock, FileDialogs, FontFamilies,
-    background::BackgroundDialog,
-    location_of,
+    Clock, FileDialogs, FontFamilies, location_of,
     object_panel::{PanelDrag, PanelState, end_panel_drag, move_panel_drag, object_panel},
     objects::{
         ImageHandles, TextFocuses, image_view, object_layer, resize_cursor, resize_handle,
@@ -16,7 +14,6 @@ use crate::{
     },
     send,
     sheet_settings::SheetSettingsDialog,
-    sheet_size_dialog::{SheetSizeDialog, SheetSizePurpose},
     toolbar::{TextTools, toolbar},
 };
 
@@ -39,15 +36,11 @@ impl Component for SheetView {
         let handles = use_hook(ImageHandles::default);
         let drag = use_state(|| None::<Drag>);
         let panel_drag = use_state(|| None::<PanelDrag>);
-        let is_changing_background = use_state(|| false);
-        let is_resizing = use_state(|| false);
         let is_settings = use_state(|| false);
         let panel = PanelState {
             drag: panel_drag,
             last_delete: use_state(|| None),
             clock: self.clock,
-            is_changing_background,
-            is_resizing,
             is_settings,
         };
         let text_focuses = use_hook(TextFocuses::default);
@@ -58,7 +51,7 @@ impl Component for SheetView {
             font_family_focus,
             families: self.families,
         };
-        let is_dialog_shown = *is_changing_background.read() || *is_resizing.read();
+        let is_dialog_shown = *is_settings.read();
         use_selected_text_focus(store, &text_focuses, text_tools, is_dialog_shown);
 
         let store_ref = store.read();
@@ -112,26 +105,11 @@ impl Component for SheetView {
             .child(object_panel(
                 sheet, &handles, selected, panel, store, dispatcher, dialogs,
             ))
-            .maybe_child(
-                (*is_changing_background.read()).then_some(BackgroundDialog {
-                    store,
-                    dispatcher,
-                    dialogs,
-                    is_changing: is_changing_background,
-                }),
-            )
             .maybe_child((*is_settings.read()).then_some(SheetSettingsDialog {
                 store,
                 dispatcher,
                 dialogs,
                 shown: is_settings,
-            }))
-            .maybe_child((*is_resizing.read()).then_some(SheetSizeDialog {
-                store,
-                dispatcher,
-                dialogs,
-                shown: is_resizing,
-                purpose: SheetSizePurpose::Resize,
             }))
     }
 }
