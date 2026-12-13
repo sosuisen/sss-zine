@@ -1,3 +1,5 @@
+use std::time::{Duration, Instant};
+
 use freya::{elements::image::ImageHandle, prelude::*};
 use sss_zine_core::{
     DropSide, Event as ModelEvent, ImageObject, Object, ObjectId, Sheet, TextObject,
@@ -5,12 +7,35 @@ use sss_zine_core::{
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
-    FileDialogs, location_of,
+    Clock, FileDialogs, location_of,
     objects::{ImageHandles, SELECTION_COLOR},
     send,
 };
 
 const DRAG_START_DISTANCE: f32 = 4.;
+
+const DELETE_INTERVAL: Duration = Duration::from_millis(500);
+
+#[derive(Clone, Copy)]
+pub(crate) struct PanelState {
+    pub(crate) drag: State<Option<PanelDrag>>,
+    pub(crate) last_delete: State<Option<Instant>>,
+    pub(crate) clock: State<Clock>,
+}
+
+impl PanelState {
+    fn allows_delete(mut self) -> bool {
+        let now = self.clock.peek().now();
+        let is_too_soon = self
+            .last_delete
+            .peek()
+            .is_some_and(|last| now.duration_since(last) < DELETE_INTERVAL);
+        if !is_too_soon {
+            self.last_delete.set(Some(now));
+        }
+        !is_too_soon
+    }
+}
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct PanelDrag {
@@ -75,14 +100,14 @@ pub(crate) fn object_panel(
     sheet: &Sheet,
     handles: &ImageHandles,
     selected: Option<ObjectId>,
-    panel_drag: State<Option<PanelDrag>>,
+    panel: PanelState,
     store: State<Store>,
     dispatcher: State<Dispatcher>,
     dialogs: State<FileDialogs>,
 ) -> Element {
     let objects = sheet.objects();
-    let drag = *panel_drag.read();
-    let mut panel = rect()
+    let drag = *panel.drag.read();
+    let mut column = rect()
         .a11y_role(AccessibilityRole::List)
         .a11y_alt("オブジェクトパネル")
         .width(Size::px(OBJECT_PANEL_WIDTH))
@@ -91,20 +116,20 @@ pub(crate) fn object_panel(
         .color((255, 255, 255))
         .child(add_text_button(store, dispatcher, dialogs));
     if objects.is_empty() {
-        panel = panel.child(
+        column = column.child(
             rect()
                 .width(Size::fill())
                 .padding(8.)
                 .child(label().text("オブジェクトはありません")),
         );
     } else {
-        panel = panel.child(
+        column = column.child(
             ScrollView::new()
                 .width(Size::fill())
                 .height(Size::fill())
                 .children(objects.iter().rev().map(|object| {
                     let id = object.id();
-                    let delete = delete_button(id, store, dispatcher, dialogs);
+                    let delete = delete_button(id, panel, store, dispatcher, dialogs);
                     let (name, content) = match object {
                         Object::Image(image) => (
                             image.file_name(),
@@ -116,7 +141,7 @@ pub(crate) fn object_panel(
                     panel_item(
                         id,
                         selected == Some(id),
-                        panel_drag,
+                        panel.drag,
                         store,
                         dispatcher,
                         dialogs,
@@ -129,7 +154,7 @@ pub(crate) fn object_panel(
                 })),
         );
     }
-    panel.into_element()
+    column.into_element()
 }
 
 fn add_text_button(
@@ -211,6 +236,7 @@ const DELETE: &str = "削除";
 
 fn delete_button(
     id: ObjectId,
+    panel: PanelState,
     store: State<Store>,
     dispatcher: State<Dispatcher>,
     dialogs: State<FileDialogs>,
@@ -225,7 +251,9 @@ fn delete_button(
         .on_pointer_down(|event: Event<PointerEventData>| event.stop_propagation())
         .on_press(move |event: Event<PressEventData>| {
             event.stop_propagation();
-            send(store, dispatcher, dialogs, ModelEvent::ObjectDeleted(id));
+            if panel.allows_delete() {
+                send(store, dispatcher, dialogs, ModelEvent::ObjectDeleted(id));
+            }
         })
         .child(label().font_size(12.).text(DELETE))
 }
