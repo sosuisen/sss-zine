@@ -415,3 +415,15 @@ fn image_wider_than_the_sheet_is_scaled_down_to_the_sheet_width() {
     let image = &images_of(&model)[0];
     assert_eq!((image.width(), image.height()), (1000, 200));
 }
+
+// 台紙より背の高い画像は、縦横比を保ったまま、台紙の高さに収まるまで縮小される。400px×1600pxの画像は、200px×800pxになる。
+#[test]
+fn image_taller_than_the_sheet_is_scaled_down_to_the_sheet_height() {
+    let mut model = model_with_sheet();
+    let file = png("tall.png", 400, 1600);
+
+    drop_at(&mut model, &file, 500., 400.);
+
+    let image = &images_of(&model)[0];
+    assert_eq!((image.width(), image.height()), (200, 800));
+}
