@@ -74,3 +74,22 @@ fn corner_handle_of_an_image_keeps_the_ratio_and_follows_the_larger_change() {
         assert_eq!(frames(&model), [expected], "{handle:?} to {to:?}");
     }
 }
+
+// 角のハンドルで縮めるとき、縦横の比を保ったまま、短いほうの辺が10pxで止まる。つかんだ角の反対の角は動かない。比が2対1なら20px×10px、1対3なら10px×30pxで止まる。最初の画像は、左が400、上が350、右が600、下が450である。
+#[test]
+fn corner_handle_stops_when_the_shorter_side_reaches_10_pixels() {
+    let cases = [
+        (ResizeHandle::BottomRight, (0., 0.), (200, 100), (400, 350, 20, 10)),
+        (ResizeHandle::TopLeft, (900., 900.), (200, 100), (580, 440, 20, 10)),
+        (ResizeHandle::BottomLeft, (900., 0.), (100, 300), (590, 350, 10, 30)),
+        (ResizeHandle::TopRight, (0., 900.), (100, 300), (400, 420, 10, 30)),
+    ];
+
+    for (handle, to, ratio, expected) in cases {
+        let mut model = model_with_image();
+
+        resize(&mut model, handle, to, ratio);
+
+        assert_eq!(frames(&model), [expected], "{handle:?} {ratio:?}");
+    }
+}
