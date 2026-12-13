@@ -10,6 +10,7 @@ const MENU_WIDTH: f32 = 200.;
 const LIST_WIDTH: f32 = 280.;
 const ROW_HEIGHT: f32 = 32.;
 const MAX_LIST_HEIGHT: f32 = 400.;
+const CURRENT_ROW_COLOR: (u8, u8, u8) = (210, 230, 255);
 
 #[derive(PartialEq)]
 pub(crate) struct FontFamilyMenu {
@@ -36,7 +37,9 @@ impl Component for FontFamilyMenu {
             .child(
                 rect()
                     .child(menu_button(self.font_family.as_deref(), self.focus))
-                    .maybe(is_open, |el| el.child(font_list(self.families, menu))),
+                    .maybe(is_open, |el| {
+                        el.child(font_list(self.families, self.font_family.clone(), menu))
+                    }),
             )
     }
 }
@@ -49,11 +52,12 @@ struct MenuState {
 }
 
 impl MenuState {
-    fn choose(mut self, family: Option<String>) {
-        if let Some(mut text) = self
-            .dispatcher
-            .peek()
-            .selected_text(&mut self.store.write())
+    fn choose(mut self, family: Option<String>, is_current: bool) {
+        if !is_current
+            && let Some(mut text) = self
+                .dispatcher
+                .peek()
+                .selected_text(&mut self.store.write())
         {
             text.dispatch(TextSelectedEvent::FontFamilyChanged(family));
         }
@@ -91,7 +95,7 @@ fn menu_button(family: Option<&str>, focus: AccessibilityId) -> Rect {
         )
 }
 
-fn font_list(families: State<FontFamilies>, menu: MenuState) -> Rect {
+fn font_list(families: State<FontFamilies>, current: Option<String>, menu: MenuState) -> Rect {
     let length = families.read().names().len() + 1;
     let height = (length as f32 * ROW_HEIGHT).min(MAX_LIST_HEIGHT);
     rect().width(Size::px(0.)).height(Size::px(0.)).child(
@@ -102,12 +106,14 @@ fn font_list(families: State<FontFamilies>, menu: MenuState) -> Rect {
             .background((255, 255, 255))
             .color((0, 0, 0))
             .child(
-                VirtualScrollView::new_with_data(families, move |item, families| {
+                VirtualScrollView::new_with_data((families, current), move |item, data| {
+                    let (families, current) = data;
                     let family = item
                         .index
                         .checked_sub(1)
                         .map(|index| families.read().names()[index].clone());
-                    font_row(item.index, family, menu)
+                    let is_current = family == *current;
+                    font_row(item.index, family, is_current, menu)
                 })
                 .length(length)
                 .item_size(ROW_HEIGHT),
@@ -115,7 +121,7 @@ fn font_list(families: State<FontFamilies>, menu: MenuState) -> Rect {
     )
 }
 
-fn font_row(index: usize, family: Option<String>, menu: MenuState) -> Element {
+fn font_row(index: usize, family: Option<String>, is_current: bool, menu: MenuState) -> Element {
     let name = family.clone().unwrap_or_else(|| DEFAULT_FONT.to_owned());
     rect()
         .key(index)
@@ -123,9 +129,10 @@ fn font_row(index: usize, family: Option<String>, menu: MenuState) -> Element {
         .height(Size::px(ROW_HEIGHT))
         .padding((0., 10.))
         .main_align(Alignment::Center)
+        .maybe(is_current, |el| el.background(CURRENT_ROW_COLOR))
         .on_press({
             let family = family.clone();
-            move |_| menu.choose(family.clone())
+            move |_| menu.choose(family.clone(), is_current)
         })
         .child(
             label()
