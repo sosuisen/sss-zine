@@ -184,12 +184,20 @@ fn blurred_shadow_spreads_wider_than_a_sharp_one() {
     assert!(blurred > sharp + 8., "{sharp} {blurred}");
 }
 
-// 選択して文字を打てる形になったテキストオブジェクトにも、影が描かれる。
+// 選択して文字を打てる形になったテキストオブジェクトにも、選択していないときと同じ大きさの影が、ほぼ同じ位置（3px以内）に描かれる。
 #[test]
-fn selected_text_object_is_drawn_with_its_shadow() {
-    let (picture, area) = screen_picture(&SHARP, true);
+fn selected_text_object_is_drawn_with_the_same_shadow() {
+    let (plain, plain_area) = screen_picture(&SHARP, false);
+    let (selected, selected_area) = screen_picture(&SHARP, true);
 
-    assert_shifted_by(shift(&picture, area), FONT_SIZE * 0.2);
+    let plain = bounds(&plain, plain_area, is_red).expect("missing the shadow");
+    let selected = bounds(&selected, selected_area, is_red).expect("missing the shadow");
+    let size = |bounds: &Bounds| (bounds.right - bounds.left, bounds.bottom - bounds.top);
+    assert_eq!(size(&selected), size(&plain));
+    assert!(
+        (selected.left - plain.left).abs() <= 3. && (selected.top - plain.top).abs() <= 3.,
+        "{plain:?} {selected:?}"
+    );
 }
 
 // 書き出したPNGでも、影は、文字を右下にずらして描かれる。影がオフなら描かれない。
