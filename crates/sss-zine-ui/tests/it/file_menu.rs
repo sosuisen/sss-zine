@@ -1,4 +1,10 @@
-use std::{cell::Cell, fs, path::Path, rc::Rc, time::Instant};
+use std::{
+    cell::Cell,
+    fs,
+    path::Path,
+    rc::Rc,
+    time::{Duration, Instant},
+};
 
 use freya::prelude::*;
 use freya_testing::prelude::*;
@@ -8,11 +14,12 @@ use tempfile::TempDir;
 
 use super::background_image::is_disabled;
 use super::saving::{FakeDialog, press_save, show};
-use super::sheet_size_dialog::{mouse_at, press_down, send_in_one_batch};
+use super::sheet_size_dialog::{fields, mouse_at, press_down, send_in_one_batch};
 use super::sheet_view::{
     Area, area_of, label_area, sheet_area, show_sheet_with_clock, show_sheet_with_exit,
 };
-use super::text::{add_sample_text, click, labelled_areas, text_areas};
+use super::text::{add_sample_text, click, items, labelled_areas, text_areas};
+use super::typing::type_characters;
 
 const FILE: &str = "ファイル";
 const NEW: &str = "新規...";
@@ -360,4 +367,88 @@ fn new_sheet_resets_the_state_of_the_screen() {
     press_first_delete(&mut runner);
 
     assert!(text_areas(&runner).is_empty());
+}
+
+fn selected_text_name(runner: &TestingRunner) -> String {
+    items(runner)[0].name.clone()
+}
+
+fn click_width_field(runner: &mut TestingRunner) {
+    let width = fields(runner)
+        .into_iter()
+        .find(|field| field.center.1 > 150.)
+        .expect("missing the width field");
+    runner.click_cursor(width.center);
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+}
+
+// テキストオブジェクトを選んだまま「新規...」のダイアログの入力欄に数字を打っても、テキストオブジェクトの文字は変わらない。「キャンセル」の後も、変わらない。
+#[test]
+fn digits_typed_in_the_new_sheet_dialog_do_not_change_the_selected_text() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+    add_sample_text(&mut runner);
+    let text = selected_text_name(&runner);
+    press_item(&mut runner, NEW);
+    click_width_field(&mut runner);
+
+    type_characters(&mut runner, "9");
+
+    assert_eq!(selected_text_name(&runner), text);
+    press_label(&mut runner, CANCEL);
+    assert_eq!(selected_text_name(&runner), text);
+}
+
+// テキストオブジェクトを選んだままメニューを開いて文字を打っても、テキストオブジェクトの文字は変わらない。
+#[test]
+fn keys_typed_while_the_file_menu_is_open_do_not_change_the_selected_text() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+    add_sample_text(&mut runner);
+    let text = selected_text_name(&runner);
+    open_menu(&mut runner);
+
+    type_characters(&mut runner, "x");
+
+    assert_eq!(selected_text_name(&runner), text);
+}
+
+// 「作成」の後、描き直す前にツールバーの「新規作成」が押されても、台紙サイズのダイアログは、また出ない。
+#[test]
+fn new_sheet_button_pressed_after_create_in_the_same_batch_is_dropped() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+    press_item(&mut runner, NEW);
+    press_down(&mut runner, CREATE);
+
+    let events = vec![
+        mouse_at(&runner, MouseEventName::MouseUp, CREATE),
+        mouse_at(&runner, MouseEventName::MouseDown, "新規作成"),
+        mouse_at(&runner, MouseEventName::MouseUp, "新規作成"),
+    ];
+    send_in_one_batch(&mut runner, events);
+
+    assert!(!has_label(&runner, SHEET_SIZE));
+}
+
+// メニューの項目は、支援技術にメニューの項目として伝わる。押せない「保存」も、同じである。
+#[test]
+fn file_menu_items_have_the_menu_item_role() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::answering(dir.path().join("sample.zine"));
+    let mut runner = saved_sheet(&dir, &dialog);
+
+    open_menu(&mut runner);
+
+    for item in ITEMS {
+        let (x, y) = menu_item(&runner, item).center();
+        let roles = runner.find_many(|node, element| {
+            let area = area_of(&node);
+            let is_over =
+                area.left <= x && x <= area.right() && area.top <= y && y <= area.bottom();
+            is_over.then(|| element.accessibility().builder.role())
+        });
+        assert!(roles.contains(&AccessibilityRole::MenuItem), "{item}");
+        assert!(!roles.contains(&AccessibilityRole::Button), "{item}");
+    }
 }
