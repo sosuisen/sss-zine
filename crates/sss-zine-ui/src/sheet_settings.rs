@@ -65,6 +65,7 @@ impl Component for SheetSettingsDialog {
 
         let parsed_code = RgbColor::parse(&code.read());
         let apply_code = move || apply_color_code(store, dispatcher, dialogs, code, background);
+        let apply_typed = move |chosen| apply_color(store, dispatcher, dialogs, background, chosen);
         let code_focus = use_a11y();
         use_apply_on_blur([code_focus], apply_code);
 
@@ -81,7 +82,7 @@ impl Component for SheetSettingsDialog {
                     code.set(rgb_of(color).to_hex());
                     choose_background(store, dispatcher, dialogs, color);
                 },
-                color_code_field(code, code_focus, apply_code),
+                color_code_field(code, code_focus, shown, apply_typed, apply_code),
             ));
         if parsed_code.is_err() {
             dialog = dialog.child(message(invalid_color_code_text()));
@@ -130,20 +131,30 @@ fn apply_color_code(
     dispatcher: State<Dispatcher>,
     dialogs: State<FileDialogs>,
     mut code: State<String>,
-    mut background: State<Color>,
+    background: State<Color>,
 ) {
     if let Ok(chosen) = parse_code(code) {
         code.set(chosen.to_hex());
-        let color = color_of(chosen);
-        background.set(color);
-        let is_changed = store
-            .peek()
-            .model()
-            .sheet()
-            .is_some_and(|sheet| sheet.background() != chosen);
-        if is_changed {
-            choose_background(store, dispatcher, dialogs, color);
-        }
+        apply_color(store, dispatcher, dialogs, background, chosen);
+    }
+}
+
+fn apply_color(
+    store: State<Store>,
+    dispatcher: State<Dispatcher>,
+    dialogs: State<FileDialogs>,
+    mut background: State<Color>,
+    chosen: RgbColor,
+) {
+    let color = color_of(chosen);
+    background.set(color);
+    let is_changed = store
+        .peek()
+        .model()
+        .sheet()
+        .is_some_and(|sheet| sheet.background() != chosen);
+    if is_changed {
+        choose_background(store, dispatcher, dialogs, color);
     }
 }
 

@@ -544,6 +544,15 @@ pub(super) fn backspaces(count: usize) -> Vec<PlatformEvent> {
         .collect()
 }
 
+pub(super) fn typed_character(character: &str) -> PlatformEvent {
+    PlatformEvent::Keyboard {
+        name: KeyboardEventName::KeyDown,
+        key: Key::Character(character.to_owned()),
+        code: Code::Unidentified,
+        modifiers: Modifiers::default(),
+    }
+}
+
 pub(super) fn send_in_one_batch(runner: &mut TestingRunner, events: Vec<PlatformEvent>) {
     for event in events {
         runner.send_event(event);

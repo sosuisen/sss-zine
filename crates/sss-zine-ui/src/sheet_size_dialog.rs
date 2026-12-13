@@ -47,6 +47,10 @@ impl Component for SheetSizeDialog {
                 background.set(color_of(color));
             }
         };
+        let apply_typed = move |color| {
+            let mut background = background;
+            background.set(color_of(color));
+        };
         let code_focus = use_a11y();
         use_apply_on_blur([code_focus], apply_code);
 
@@ -79,7 +83,7 @@ impl Component for SheetSizeDialog {
                     background.set(color);
                     code.set(rgb_of(color).to_hex());
                 },
-                color_code_field(code, code_focus, apply_code),
+                color_code_field(code, code_focus, shown, apply_typed, apply_code),
             ));
         if parsed_code.is_err() {
             dialog = dialog.child(message(invalid_color_code_text()));
