@@ -1,7 +1,7 @@
 use freya::prelude::*;
 use sss_zine_core::{
-    Event as ModelEvent, Model, Object, ResizeHandle, SelectedEvent, Selection, Sheet,
-    TextSelectedEvent,
+    Event as ModelEvent, ImageSelectedEvent, Model, Object, ResizeHandle, SelectedEvent, Selection,
+    Sheet, TextSelectedEvent,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 
@@ -124,6 +124,7 @@ enum Drag {
     Resize {
         handle: ResizeHandle,
         offset: (f32, f32),
+        ratio: (u32, u32),
     },
 }
 
@@ -186,8 +187,12 @@ impl SheetViewState {
         };
         match drag {
             Drag::Move { offset } => self.move_selected((point.0 - offset.0, point.1 - offset.1)),
-            Drag::Resize { handle, offset } => {
-                self.resize_selected(handle, (point.0 - offset.0, point.1 - offset.1));
+            Drag::Resize {
+                handle,
+                offset,
+                ratio,
+            } => {
+                self.resize_selected(handle, (point.0 - offset.0, point.1 - offset.1), ratio);
             }
         }
     }
@@ -200,11 +205,21 @@ impl SheetViewState {
             .dispatch(SelectedEvent::Dragged { x: to.0, y: to.1 });
     }
 
-    fn resize_selected(mut self, handle: ResizeHandle, to: (f32, f32)) {
-        self.dispatcher
-            .peek()
-            .selected_text(&mut self.store.write())
-            .expect("contract: a resize goes on only while a text object is selected")
+    fn resize_selected(mut self, handle: ResizeHandle, to: (f32, f32), ratio: (u32, u32)) {
+        let dispatcher = self.dispatcher.peek();
+        let mut store = self.store.write();
+        if let Some(mut image) = dispatcher.selected_image(&mut store) {
+            image.dispatch(ImageSelectedEvent::Resized {
+                handle,
+                x: to.0,
+                y: to.1,
+                ratio,
+            });
+            return;
+        }
+        dispatcher
+            .selected_text(&mut store)
+            .expect("contract: a resize goes on only while an object is selected")
             .dispatch(TextSelectedEvent::Resized {
                 handle,
                 x: to.0,
@@ -220,18 +235,15 @@ impl SheetViewState {
             return;
         };
         let store_ref = self.store.peek();
-        let Some(text) = store_ref
-            .model()
-            .selected_object()
-            .and_then(Object::as_text)
-        else {
+        let Some(object) = store_ref.model().selected_object() else {
             return;
         };
-        let at = text.handle_point(handle);
+        let at = object.handle_point(handle);
         event.stop_propagation();
         self.drag.set(Some(Drag::Resize {
             handle,
             offset: (point.0 - at.0, point.1 - at.1),
+            ratio: (object.width(), object.height()),
         }));
     }
 
