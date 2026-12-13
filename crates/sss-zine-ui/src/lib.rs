@@ -279,6 +279,7 @@ fn open_button(
 }
 
 const DIALOG_WIDTH: f32 = 360.;
+pub(crate) const CONTROL_BORDER_COLOR: (u8, u8, u8) = (128, 128, 128);
 
 fn dialog_frame() -> Rect {
     rect()

@@ -17,7 +17,8 @@ use super::saving::{FakeDialog, press_save, says_that_the_save_failed, show};
 use super::selection::{click_item, frame_areas};
 use super::sheet_size_dialog::send_in_one_batch;
 use super::sheet_view::{
-    Area, area_of, drop_files, label_area, plain_png, sheet_area, show_sheet, show_sheet_with_fonts,
+    Area, area_of, drop_files, label_area, painted_color, plain_png, sheet_area, show_sheet,
+    show_sheet_with_fonts,
 };
 use super::text::{add_sample_text, click, items, press_add_text};
 use super::typing::{compose, type_characters};
@@ -539,4 +540,44 @@ fn row_and_another_text_object_pressed_together_change_no_font() {
 
         assert_eq!(fonts, [None, None], "row first: {row_first}");
     }
+}
+
+fn contains(outer: Area, inner: Area) -> bool {
+    outer.left <= inner.left
+        && outer.top <= inner.top
+        && inner.right() <= outer.right()
+        && inner.bottom() <= outer.bottom()
+}
+
+fn list_area(runner: &TestingRunner) -> Area {
+    let rows: Vec<Area> = rows(runner).into_iter().map(|row| row.area).collect();
+    runner
+        .find_many(|node, _| {
+            let area = area_of(&node);
+            rows.iter().all(|row| contains(area, *row)).then_some(area)
+        })
+        .into_iter()
+        .min_by(|a, b| (a.width * a.height).total_cmp(&(b.width * b.height)))
+        .expect("missing the font list")
+}
+
+// 開いた一覧の下の端のすぐ外の1pxの行に、灰色（128,128,128）の枠の線が描かれる。線の内側の画素は一覧の白い背景で、線の2px下の画素は、線の灰色と違う色である。一覧の下の端は画素の境にあるので、線はぼけずに、その行にちょうど描かれる。
+#[test]
+fn open_list_has_a_grey_border_below_its_white_background() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    open_menu(&mut runner);
+    let list = list_area(&runner);
+    let x = list.left + list.width / 2.;
+    let bottom = list.bottom();
+    assert_eq!(bottom.fract(), 0., "{list:?}");
+
+    let inside = painted_color(&mut runner, (x, bottom - 1.));
+    let edge = painted_color(&mut runner, (x, bottom));
+    let outside = painted_color(&mut runner, (x, bottom + 2.));
+
+    assert_eq!(inside, [255, 255, 255]);
+    assert_eq!(edge, [128, 128, 128]);
+    assert_ne!(outside, [128, 128, 128]);
 }
