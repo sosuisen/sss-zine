@@ -297,17 +297,21 @@ fn save_failure_message_goes_away_when_open_is_pressed() {
     assert!(!says_that_the_save_failed(&runner));
 }
 
-// 開いた後で「保存」を押すと、保存のダイアログの最初のファイル名は、「無題.zine」である。開いたファイルの名前は、使われない。
+// 開いた後で台紙を変えて「保存」を押すと、ダイアログは出ず、開いたファイルに上書きで保存される。
 #[test]
-fn save_dialog_after_an_open_starts_from_the_default_name() {
+fn save_after_an_open_writes_over_the_opened_file() {
     let dir = TempDir::new().unwrap();
-    let dialog = FakeDialog::opening(saved_file(dir.path()));
+    let path = saved_file(dir.path());
+    let before = fs::read(&path).unwrap();
+    let dialog = FakeDialog::opening(path.clone());
     let mut runner = show(&dir, &dialog);
     press(&mut runner, OPEN);
+    press_add_text(&mut runner);
 
     press_save(&mut runner);
 
-    assert_eq!(dialog.asked(), ["無題.zine"]);
+    assert_eq!(dialog.asked(), [""; 0]);
+    assert_ne!(fs::read(&path).unwrap(), before);
 }
 
 // スタートアップダイアログの「保存したファイルを開く」を押してファイルを選ぶと、ダイアログが閉じ、ファイルの台紙が表示される。押す前は、開くダイアログは出ない。

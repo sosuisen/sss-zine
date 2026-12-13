@@ -1,5 +1,3 @@
-use std::path::PathBuf;
-
 use sss_zine_core::{
     Event, ImageSelectedEvent, MAX_SAVE_FILE_SIZE, Model, ResizeHandle, read_zine,
 };
@@ -220,10 +218,7 @@ fn only_the_selected_image_is_resized() {
 #[test]
 fn resizing_an_image_forgets_a_failed_save() {
     let mut model = model_with_image();
-    model.handle(Event::SaveFileWritten {
-        path: PathBuf::from("sample.zine"),
-        succeeded: false,
-    });
+    super::saving::written(&mut model, false);
     assert!(model.has_save_failed());
 
     resize(&mut model, ResizeHandle::Right, (700., 0.), (200, 100));
