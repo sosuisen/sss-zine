@@ -403,3 +403,127 @@ fn file_read_event_panics_before_the_sheet_is_made() {
 
     file_read(&mut model, &png("sample.png", 20, 10), Some((0., 0.)));
 }
+
+// 台紙より幅の広い画像は、縦横比を保ったまま、台紙の幅に収まるまで縮小される。2000px×400pxの画像は、1000px×200pxになる。
+#[test]
+fn image_wider_than_the_sheet_is_scaled_down_to_the_sheet_width() {
+    let mut model = model_with_sheet();
+    let file = png("wide.png", 2000, 400);
+
+    drop_at(&mut model, &file, 500., 400.);
+
+    let image = &images_of(&model)[0];
+    assert_eq!((image.width(), image.height()), (1000, 200));
+}
+
+// 台紙より背の高い画像は、縦横比を保ったまま、台紙の高さに収まるまで縮小される。400px×1600pxの画像は、200px×800pxになる。
+#[test]
+fn image_taller_than_the_sheet_is_scaled_down_to_the_sheet_height() {
+    let mut model = model_with_sheet();
+    let file = png("tall.png", 400, 1600);
+
+    drop_at(&mut model, &file, 500., 400.);
+
+    let image = &images_of(&model)[0];
+    assert_eq!((image.width(), image.height()), (200, 800));
+}
+
+// 幅も高さも台紙より大きい画像は、台紙に収まる最大の大きさに縮小される。2000px×1000pxの画像は、1000px×500pxになる。1500px×2000pxの画像は、600px×800pxになる。
+#[test]
+fn image_larger_than_the_sheet_on_both_sides_is_scaled_to_the_largest_size_that_fits() {
+    for (size, expected) in [((2000, 1000), (1000, 500)), ((1500, 2000), (600, 800))] {
+        let mut model = model_with_sheet();
+        let file = png("big.png", size.0, size.1);
+
+        drop_at(&mut model, &file, 500., 400.);
+
+        let image = &images_of(&model)[0];
+        assert_eq!((image.width(), image.height()), expected, "{size:?}");
+    }
+}
+
+// 台紙とちょうど同じ大きさの画像は、縮小されない。
+#[test]
+fn image_of_exactly_the_sheet_size_is_not_scaled() {
+    let mut model = model_with_sheet();
+    let file = png("exact.png", 1000, 800);
+
+    drop_at(&mut model, &file, 500., 400.);
+
+    let image = &images_of(&model)[0];
+    assert_eq!((image.width(), image.height()), (1000, 800));
+}
+
+// 台紙に収まる画像は、縮小されず、元のピクセルの大きさのままである。幅だけ、または高さだけが台紙と同じ画像も、縮小されない。
+#[test]
+fn image_that_fits_in_the_sheet_keeps_its_pixel_size() {
+    for size in [(200, 100), (1000, 100), (100, 800)] {
+        let mut model = model_with_sheet();
+        let file = png("fit.png", size.0, size.1);
+
+        drop_at(&mut model, &file, 500., 400.);
+
+        let image = &images_of(&model)[0];
+        assert_eq!((image.width(), image.height()), size, "{size:?}");
+    }
+}
+
+// 縮小しても、辺は0pxにならない。5000px×1pxの画像は、1000px×1pxになる。
+#[test]
+fn scaled_down_image_keeps_at_least_one_pixel_on_each_side() {
+    let mut model = model_with_sheet();
+    let file = png("thin.png", 5000, 1);
+
+    drop_at(&mut model, &file, 500., 400.);
+
+    let image = &images_of(&model)[0];
+    assert_eq!((image.width(), image.height()), (1000, 1));
+}
+
+// 縮小した画像の画素の数は、元のままである。変わるのは、表示の大きさだけである。
+#[test]
+fn scaled_down_image_keeps_its_pixel_dimensions() {
+    let mut model = model_with_sheet();
+    let file = png("wide.png", 2000, 400);
+
+    drop_at(&mut model, &file, 500., 400.);
+
+    let image = &images_of(&model)[0];
+    assert_eq!((image.pixel_width(), image.pixel_height()), (2000, 400));
+}
+
+// 縮小した画像も、ほかの画像と同じに置かれる。台紙の端の近くにドロップすると、中心がドロップした位置に来て、台紙からはみ出す。
+#[test]
+fn scaled_down_image_dropped_near_the_edge_is_centered_on_the_drop_point_and_sticks_out() {
+    let mut model = model_with_sheet();
+    let file = png("wide.png", 2000, 400);
+
+    drop_at(&mut model, &file, 100., 50.);
+
+    let image = &images_of(&model)[0];
+    assert_eq!((image.x(), image.y()), (-400, -50));
+}
+
+// 台紙の外にドロップした縮小済みの画像も、台紙の中央に置かれる。
+#[test]
+fn scaled_down_image_dropped_outside_the_sheet_is_placed_at_the_center() {
+    let mut model = model_with_sheet();
+    let file = png("tall.png", 400, 1600);
+
+    drop_at(&mut model, &file, -1., 400.);
+
+    let image = &images_of(&model)[0];
+    assert_eq!((image.x(), image.y()), (400, 0));
+}
+
+// 縮小した辺の小数は、切り捨てられる。3000px×1001pxの画像は、333.67pxではなく、1000px×333pxになる。
+#[test]
+fn fraction_of_the_scaled_side_is_rounded_down() {
+    let mut model = model_with_sheet();
+    let file = png("odd.png", 3000, 1001);
+
+    drop_at(&mut model, &file, 500., 400.);
+
+    let image = &images_of(&model)[0];
+    assert_eq!((image.width(), image.height()), (1000, 333));
+}
