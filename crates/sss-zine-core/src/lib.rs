@@ -3,9 +3,11 @@
 //! This crate does not depend on the GUI library, and it does not touch the outside world.
 //! It takes events and returns effects.
 
+mod digits;
 mod effect;
 mod event;
 mod extension;
+mod font_size;
 mod image_object;
 mod model;
 mod object;
@@ -19,6 +21,7 @@ mod zine_file;
 pub use effect::{Effect, FileEffect, ScreenEffect};
 pub use event::{Event, SelectedEvent, TextSelectedEvent};
 pub use extension::PNG_EXTENSION;
+pub use font_size::{FontSize, FontSizeError};
 pub use image_object::{ImageObject, ObjectId};
 pub use model::{Model, OpenFailure, SelectedObject, SelectedText, Selection};
 pub use object::Object;

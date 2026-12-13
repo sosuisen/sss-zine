@@ -5,6 +5,7 @@
 //! Every event goes to the model through the dispatcher (`sss-zine-dispatcher`).
 
 mod file_dialogs;
+mod font_size_field;
 mod object_panel;
 mod objects;
 mod os_dialog;
