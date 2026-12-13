@@ -10,6 +10,7 @@ use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use super::exporting::export;
+use super::leaving::press_discard;
 use super::saving::{FakeDialog, show};
 use super::selection::click_item;
 use super::sheet_view::{Area, label_area};
@@ -35,6 +36,7 @@ fn opened(dir: &TempDir, color: &str, dialog: &FakeDialog) -> TestingRunner {
     let mut runner = show(dir, dialog);
     let open = label_area(&runner, |text| text == OPEN).expect("missing the open button");
     click(&mut runner, open.center());
+    press_discard(&mut runner);
     runner.sync_and_update();
     runner
 }

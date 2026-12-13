@@ -30,6 +30,8 @@ fn main() {
     let store = Store::new(&infra);
     let dispatcher = Dispatcher::new(infra);
     let families = FontFamilies::new(FontMgr::default().family_names());
+    let exit = AppExit::platform();
+    let close_guard = exit.clone();
     launch(
         LaunchConfig::new().with_window(
             WindowConfig::new(move || {
@@ -39,11 +41,12 @@ fn main() {
                     FileDialogs::os(),
                     families.clone(),
                     Clock::system(),
-                    AppExit::platform(),
+                    exit.clone(),
                 )
             })
             .with_title("sss-zine")
             .with_size(1024., 768.)
+            .with_on_close(move |_, _| close_guard.on_close())
             .with_window_attributes(|attributes, event_loop| {
                 let scale = event_loop
                     .primary_monitor()
