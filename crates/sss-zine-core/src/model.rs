@@ -557,6 +557,7 @@ impl SelectedText<'_> {
             }
             TextSelectedEvent::FontFamilyChanged(family) => {
                 self.text_mut().font_family = family;
+                self.model.artist_acted();
             }
         }
     }
