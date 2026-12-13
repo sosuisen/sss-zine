@@ -10,6 +10,7 @@ struct SettingsFile {
     font_family: Option<String>,
 }
 
+#[derive(Default)]
 pub(crate) struct Settings {
     pub(crate) last_sheet_size: Option<SheetSize>,
     pub(crate) last_font_family: Option<String>,
