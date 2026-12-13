@@ -505,3 +505,32 @@ fn exported_png_wraps_the_characters_at_the_new_width() {
     assert!(!dark.is_empty());
     assert!(dark.iter().all(|(x, _)| (300..500).contains(x)));
 }
+
+// リサイズした画像は、新しい幅と高さに合わせて伸びて描かれる。100px×100pxの赤い画像の右の辺を、右へ60px動かすと、枠の右の端の近くまで赤い。
+#[test]
+fn resized_image_is_drawn_stretched_to_its_frame() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_image(&dir);
+
+    drag_handle(&mut runner, "右のハンドル", (60., 0.));
+
+    let frame = frame_areas(&runner)[0];
+    assert_near(frame.width, 160.);
+    wait_for_color(&mut runner, (frame.right() - 5., frame.center().1), RED);
+}
+
+// 書き出すPNGでも、リサイズした画像は、新しい幅と高さに合わせて伸びて描かれる。100px×100pxの赤い画像は、台紙の左から250pxから350pxまでにある。右の辺を右へ60px動かすと、410pxの手前まで赤く、その先は白い。
+#[test]
+fn exported_png_draws_a_resized_image_stretched() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_exporting(&dir, (600, 400), 1.);
+    let file = plain_png(dir.path(), "red.png", 100, RED);
+    drop_files(&mut runner, &[file], (500., 5.));
+    drag_handle(&mut runner, "右のハンドル", (60., 0.));
+
+    let picture = export(&mut runner, &dir);
+
+    assert_eq!(picture.get_pixel(250, 200).0, [255, 0, 0, 255]);
+    assert_eq!(picture.get_pixel(409, 200).0, [255, 0, 0, 255]);
+    assert_eq!(picture.get_pixel(410, 200).0, [255, 255, 255, 255]);
+}
