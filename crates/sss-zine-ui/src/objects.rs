@@ -3,7 +3,7 @@ use std::{cell::RefCell, collections::HashMap, mem, rc::Rc, sync::Arc};
 use freya::{elements::image::ImageHandle, engine::prelude::AlphaType, prelude::*};
 use sss_zine_core::{
     BackgroundImage, ImageObject, Object, ObjectId, ResizeHandle, Sheet, TextAlign as CoreAlign,
-    TextObject,
+    TextObject, TextShadow as CoreShadow,
 };
 
 use crate::rgb::color_of;
@@ -64,6 +64,21 @@ pub(crate) fn text_frame(object: &TextObject, scale: f32, layer: i16) -> Paragra
         .map(object.font_family(), |el, family| {
             el.font_family(family.to_owned())
         })
+        .maybe(object.shadow().is_on(), |el| {
+            el.text_shadow(shadow_of(
+                object.shadow(),
+                object.font_size() as f32 * scale,
+            ))
+        })
+}
+
+fn shadow_of(shadow: CoreShadow, font_size: f32) -> TextShadow {
+    let percent = |value: i32| value as f32 * font_size / 100.;
+    TextShadow::new(
+        color_of(shadow.color()),
+        (percent(shadow.x()), percent(shadow.y())),
+        f64::from(shadow.blur() as f32 * font_size / 100. / 2.),
+    )
 }
 
 pub(crate) fn object_layer(index: usize) -> i16 {
