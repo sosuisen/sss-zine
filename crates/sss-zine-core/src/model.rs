@@ -73,7 +73,7 @@ impl Model {
         Self {
             last_sheet_size: settings.last_sheet_size.unwrap_or_default(),
             last_font_family: settings.last_font_family,
-            last_background: settings.last_background.unwrap_or_default(),
+            last_background: settings.last_background.unwrap_or(RgbColor::WHITE),
             last_text_color: settings.last_text_color.unwrap_or(RgbColor::BLACK),
             sheet: None,
             selection: Selection::NoSelection,

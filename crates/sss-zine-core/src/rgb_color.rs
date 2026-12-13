@@ -1,4 +1,4 @@
-/// A color of red, green and blue: the background color of a sheet.
+/// A color of red, green and blue.
 ///
 /// It is always opaque.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -68,9 +68,3 @@ impl RgbColor {
 /// A color code is six hex digits, with or without a hash.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RgbColorError;
-
-impl Default for RgbColor {
-    fn default() -> Self {
-        Self::WHITE
-    }
-}
