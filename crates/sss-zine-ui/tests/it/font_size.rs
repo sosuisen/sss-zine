@@ -158,7 +158,7 @@ fn font_size_field_shows_the_size_of_the_selected_text_object_only() {
     assert!(font_size_fields(&runner).is_empty());
 }
 
-// 入力欄に1から1000までの整数が入るたびに、Enterを押さなくても、すぐに、選択されているテキストオブジェクトのフォントサイズが変わる。入力欄に打った数字は、テキストオブジェクトの文字には入らない。
+// 入力欄に1から10000までの整数が入るたびに、Enterを押さなくても、すぐに、選択されているテキストオブジェクトのフォントサイズが変わる。入力欄に打った数字は、テキストオブジェクトの文字には入らない。
 #[test]
 fn typed_size_changes_the_font_size_of_the_selected_text_object_at_once() {
     let dir = TempDir::new().unwrap();
@@ -177,7 +177,7 @@ fn typed_size_changes_the_font_size_of_the_selected_text_object_at_once() {
     assert_eq!(items(&runner)[0].name, "テキスト");
 }
 
-// 入力欄が空のとき、0のとき、1000を超えるとき、整数でない文字があるときは、フォントサイズは変わらず、最後の正しい値のままである。入力欄には、打った文字列がそのまま出る。
+// 入力欄が空のとき、0のとき、10000を超えるとき、整数でない文字があるときは、フォントサイズは変わらず、最後の正しい値のままである。入力欄には、打った文字列がそのまま出る。
 #[test]
 fn invalid_text_in_the_field_keeps_the_last_valid_size() {
     let dir = TempDir::new().unwrap();
@@ -185,7 +185,7 @@ fn invalid_text_in_the_field_keeps_the_last_valid_size() {
     add_sample_text(&mut runner);
     replace_field_text(&mut runner, "48");
 
-    for text in ["", "0", "1001", "12a", "-3", "1.5", " 12"] {
+    for text in ["", "0", "10001", "12a", "-3", "1.5", " 12"] {
         replace_field_text(&mut runner, text);
 
         assert_eq!(field_text(&runner), text);
@@ -341,11 +341,11 @@ pub(super) fn file_with_objects(dir: &Path, objects: &str) -> PathBuf {
     path
 }
 
-// 保存したファイルのフォントサイズが1000pxを超えていても、開いたテキストオブジェクトは、そのフォントサイズのまま表示される。入力欄にも、その値が出る。
+// 保存したファイルのフォントサイズが10000pxを超えていても、開いたテキストオブジェクトは、そのフォントサイズのまま表示される。入力欄にも、その値が出る。
 #[test]
-fn font_size_above_1000_from_a_file_is_shown_as_it_is() {
+fn font_size_above_10000_from_a_file_is_shown_as_it_is() {
     let dir = TempDir::new().unwrap();
-    let dialog = FakeDialog::opening(file_with_a_text_object(dir.path(), 1500));
+    let dialog = FakeDialog::opening(file_with_a_text_object(dir.path(), 15000));
     let mut runner = show(&dir, &dialog);
 
     let open = label_area(&runner, |text| text == OPEN).expect("missing the open button");
@@ -353,8 +353,8 @@ fn font_size_above_1000_from_a_file_is_shown_as_it_is() {
     runner.sync_and_update();
     click_item(&mut runner, 0);
 
-    assert_eq!(field_text(&runner), "1500");
-    assert_eq!(shown_font_sizes(&runner), [1500.]);
+    assert_eq!(field_text(&runner), "15000");
+    assert_eq!(shown_font_sizes(&runner), [15000.]);
 }
 
 // 書き出したPNGの文字も、新しいフォントサイズで描かれる。フォントサイズ32pxの「I」は、高さが40pxより低い。200pxにすると、100pxより高くなる。
