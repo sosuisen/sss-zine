@@ -97,6 +97,21 @@ fn assert_is_inside_the_dialog(message: Area, below: Area) {
     assert!(message.top >= below.bottom(), "{message:?} {below:?}");
 }
 
+// テキストオブジェクトを選択していて、開けなかった知らせも出ているときに、ウィンドウが狭くても、台紙のサイズは、フォントのメニューの右にある。重ならない。
+#[test]
+fn sheet_size_does_not_cover_the_font_menu_in_a_narrow_window() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::opening(dir.path().join("missing.zine"));
+    let mut runner =
+        show_sheet_with_dialogs(dir.path(), (700., 768.), (600, 400), 1., dialog.dialogs());
+    add_sample_text(&mut runner);
+    press(&mut runner, OPEN);
+
+    let menu = area(&runner, "既定のフォント");
+    let size = area(&runner, "600px × 400px");
+    assert!(menu.right() <= size.left, "{menu:?} {size:?}");
+}
+
 // ツールバーの「保存」のボタンの右に、「開く」のボタンがある。台紙のサイズの表示は、その右にある。ボタンは、台紙より上にある。
 #[test]
 fn open_button_is_right_of_the_save_button_in_the_toolbar() {
