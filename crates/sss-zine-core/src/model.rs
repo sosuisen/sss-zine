@@ -36,6 +36,7 @@ pub struct Model {
     last_sheet_size: SheetSize,
     last_font_family: Option<String>,
     last_background: RgbColor,
+    last_text_color: RgbColor,
     sheet: Option<Sheet>,
     selection: Selection,
     view_size: Option<(f32, f32)>,
@@ -73,6 +74,7 @@ impl Model {
             last_sheet_size: settings.last_sheet_size.unwrap_or_default(),
             last_font_family: settings.last_font_family,
             last_background: settings.last_background.unwrap_or_default(),
+            last_text_color: settings.last_text_color.unwrap_or(RgbColor::BLACK),
             sheet: None,
             selection: Selection::NoSelection,
             view_size: None,
@@ -565,6 +567,7 @@ impl Model {
             self.last_sheet_size,
             self.last_font_family.as_deref(),
             self.last_background,
+            self.last_text_color,
         )))
     }
 
@@ -671,7 +674,7 @@ impl Model {
             text: String::new(),
             font_size: NEW_TEXT_FONT_SIZE,
             font_family: self.last_font_family.clone(),
-            color: RgbColor::BLACK,
+            color: self.last_text_color,
             width: NEW_TEXT_WIDTH,
             height: NEW_TEXT_HEIGHT,
             x: (center.0 - NEW_TEXT_WIDTH as f32 / 2.).round() as i32,
@@ -881,7 +884,14 @@ impl SelectedText<'_> {
                 self.text_mut().font_size = size.get();
                 self.model.artist_acted();
             }
-            TextSelectedEvent::ColorChanged(_) => {}
+            TextSelectedEvent::ColorChanged(color) => {
+                if self.text_mut().color != color {
+                    self.text_mut().color = color;
+                    self.model.artist_acted();
+                }
+                self.model.last_text_color = color;
+                return vec![self.model.settings_effect()];
+            }
             TextSelectedEvent::FontFamilyChanged(family) => {
                 if self.text_mut().font_family != family {
                     self.text_mut().font_family.clone_from(&family);
