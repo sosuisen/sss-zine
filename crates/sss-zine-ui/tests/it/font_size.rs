@@ -8,6 +8,7 @@ use std::{
 use freya::prelude::*;
 use freya_testing::prelude::*;
 use image::RgbaImage;
+use sss_zine_core::{MAX_SAVE_FILE_SIZE, read_zine};
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
@@ -21,6 +22,7 @@ use super::sheet_view::{
     show_sheet_with_dialogs,
 };
 use super::text::{add_sample_text, click, items, press_add_text};
+use super::text_color_field::{click_events, send_up_with_a_key};
 use super::typing::{compose, type_characters};
 
 const FONT_SIZE: &str = "フォントサイズ";
@@ -408,4 +410,52 @@ fn clicking_the_characters_moves_the_focus_from_the_field_to_the_text_object() {
 
     assert_eq!(shown_characters(&runner), ["aテキスト"]);
     assert_eq!(field_text(&runner), "32");
+}
+
+fn file_with_font_sizes(dir: &Path, sizes: [u32; 2]) -> PathBuf {
+    let [bottom, top] = sizes;
+    let manifest = format!(
+        r#"{{"version": 1, "sheet": {{"width": 600, "height": 400}}, "objects": [
+            {{"type": "text", "x": 0, "y": 0, "width": 200, "height": 100, "font_size": {bottom}, "text": "下"}},
+            {{"type": "text", "x": 300, "y": 200, "width": 200, "height": 100, "font_size": {top}, "text": "上"}}
+        ]}}"#
+    );
+    let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+    zip.start_file("manifest.json", options).unwrap();
+    zip.write_all(manifest.as_bytes()).unwrap();
+    let path = dir.join("sizes.zine");
+    fs::write(&path, zip.finish().unwrap().into_inner()).unwrap();
+    path
+}
+
+fn saved_font_sizes(path: &Path) -> Vec<u32> {
+    let sheet = read_zine(&fs::read(path).unwrap(), MAX_SAVE_FILE_SIZE).unwrap();
+    sheet
+        .objects()
+        .iter()
+        .map(|object| object.as_text().unwrap().font_size())
+        .collect()
+}
+
+// フォントサイズの欄にフォーカスがあるまま、別のテキストオブジェクトを選ぶ押下と、欄のキーが、描き直す前にまとめて届いても、キーは、新しく選んだテキストオブジェクトのフォントサイズを変えない。前のテキストオブジェクトのフォントサイズも変えない。
+#[test]
+fn size_key_in_the_same_batch_as_selecting_another_text_object_changes_no_font_size() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::default();
+    let file = file_with_font_sizes(dir.path(), [20, 30]);
+    dialog.open(Some(file.clone()));
+    dialog.answer(file.clone());
+    let mut runner = show(&dir, &dialog);
+    let open = label_area(&runner, |text| text == OPEN).expect("missing the open button");
+    click(&mut runner, open.center());
+    press_discard(&mut runner);
+    click_item(&mut runner, 0);
+    replace_field_text(&mut runner, "4");
+    let other = items(&runner)[1].area.center();
+
+    send_up_with_a_key(&mut runner, click_events(other));
+    press_save(&mut runner);
+
+    assert_eq!(saved_font_sizes(&file), [20, 4]);
 }
