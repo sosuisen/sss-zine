@@ -45,22 +45,18 @@ impl Component for SheetSizeDialog {
         if size.is_err() {
             dialog = dialog.child(message(invalid_size_text()));
         }
-        dialog = dialog.child(
-            rect()
-                .horizontal()
-                .spacing(12.)
-                .child(
-                    Button::new()
-                        .enabled(size.is_ok())
-                        .on_press(on_create)
-                        .child("作成"),
-                )
-                .child(
-                    Button::new()
-                        .on_press(move |_| creating.set(false))
-                        .child("キャンセル"),
-                ),
-        );
+        dialog = dialog
+            .child(
+                Button::new()
+                    .enabled(size.is_ok())
+                    .on_press(on_create)
+                    .child("作成"),
+            )
+            .child(
+                Button::new()
+                    .on_press(move |_| creating.set(false))
+                    .child("キャンセル"),
+            );
 
         backdrop(dialog)
     }
