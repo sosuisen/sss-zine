@@ -3,6 +3,7 @@
 //! This crate does not depend on the GUI library, and it does not touch the outside world.
 //! It takes events and returns effects.
 
+mod background_color;
 mod digits;
 mod effect;
 mod event;
@@ -18,6 +19,7 @@ mod sheet_size;
 mod text_object;
 mod zine_file;
 
+pub use background_color::BackgroundColor;
 pub use effect::{Effect, FileEffect, ScreenEffect};
 pub use event::{Event, ImageSelectedEvent, SelectedEvent, TextSelectedEvent};
 pub use extension::PNG_EXTENSION;
