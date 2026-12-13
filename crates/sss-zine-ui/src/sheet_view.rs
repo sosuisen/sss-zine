@@ -6,14 +6,14 @@ use sss_zine_core::{
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
-    FileDialogs, location_of,
+    FileDialogs, FontFamilies, location_of,
     object_panel::{PanelDrag, end_panel_drag, move_panel_drag, object_panel},
     objects::{
         ImageHandles, TextFocuses, image_view, object_layer, resize_cursor, resize_handle,
         selected_text_view, selection_frame, sheet_paper, shown_handles, text_view,
     },
     send,
-    toolbar::toolbar,
+    toolbar::{TextTools, toolbar},
 };
 
 #[derive(PartialEq)]
@@ -21,6 +21,7 @@ pub(crate) struct SheetView {
     pub(crate) store: State<Store>,
     pub(crate) dispatcher: State<Dispatcher>,
     pub(crate) dialogs: State<FileDialogs>,
+    pub(crate) families: State<FontFamilies>,
 }
 
 impl Component for SheetView {
@@ -35,6 +36,12 @@ impl Component for SheetView {
         let panel_drag = use_state(|| None::<PanelDrag>);
         let text_focuses = use_hook(TextFocuses::default);
         let font_size_focus = use_a11y();
+        let font_family_focus = use_a11y();
+        let text_tools = TextTools {
+            font_size_focus,
+            font_family_focus,
+            families: self.families,
+        };
         use_selected_text_focus(store, &text_focuses, font_size_focus);
 
         let store_ref = store.read();
@@ -81,12 +88,7 @@ impl Component for SheetView {
                     .height(Size::fill())
                     .overflow(Overflow::Clip)
                     .child(toolbar(
-                        sheet,
-                        model,
-                        store,
-                        dispatcher,
-                        dialogs,
-                        font_size_focus,
+                        sheet, model, store, dispatcher, dialogs, text_tools,
                     ))
                     .child(sheet_area(view, model, sheet, &handles, &text_focuses)),
             )

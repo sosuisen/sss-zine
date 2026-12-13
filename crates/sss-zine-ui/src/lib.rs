@@ -5,6 +5,8 @@
 //! Every event goes to the model through the dispatcher (`sss-zine-dispatcher`).
 
 mod file_dialogs;
+mod font_families;
+mod font_family_menu;
 mod font_size_field;
 mod object_panel;
 mod objects;
@@ -23,6 +25,7 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 
 use file_dialogs::Answer;
 pub use file_dialogs::FileDialogs;
+pub use font_families::FontFamilies;
 pub use objects::shown_handles;
 use sheet_png::draw_sheet_png;
 use sheet_size_dialog::SheetSizeDialog;
@@ -36,10 +39,17 @@ use startup_dialog::StartupDialog;
 /// `store` keeps the model that the screen starts from. The screen only reads the model.
 /// Every event of the screen goes to the model through `dispatcher`.
 /// `dialogs` ask the artist where to save the sheet, and which save file to open.
-pub fn root(store: Store, dispatcher: Dispatcher, dialogs: FileDialogs) -> impl IntoElement {
+/// `families` are the font families that the artist can choose for a text object.
+pub fn root(
+    store: Store,
+    dispatcher: Dispatcher,
+    dialogs: FileDialogs,
+    families: FontFamilies,
+) -> impl IntoElement {
     let dispatcher = use_state(move || dispatcher);
     let store = use_state(move || store);
     let dialogs = use_state(move || dialogs);
+    let families = use_state(move || families);
     let creating = use_state(|| false);
 
     let has_sheet = store.read().model().sheet().is_some();
@@ -48,6 +58,7 @@ pub fn root(store: Store, dispatcher: Dispatcher, dialogs: FileDialogs) -> impl 
             store,
             dispatcher,
             dialogs,
+            families,
         }
         .into_element()
     } else if *creating.read() {
