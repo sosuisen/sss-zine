@@ -79,7 +79,7 @@ fn open_menu(runner: &mut TestingRunner) {
     runner.sync_and_update();
 }
 
-fn choose(runner: &mut TestingRunner, name: &str) {
+pub(super) fn choose(runner: &mut TestingRunner, name: &str) {
     open_menu(runner);
     let row = rows(runner)
         .into_iter()
