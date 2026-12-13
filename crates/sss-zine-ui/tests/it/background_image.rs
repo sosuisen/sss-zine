@@ -353,6 +353,38 @@ fn sheet_to_image_is_disabled_for_an_image_larger_than_a_sheet() {
     assert!(!is_disabled(&runner, FIT));
     click_label(&mut runner, SHEET_TO_IMAGE);
     assert!(has_label(&runner, ACTUAL));
+    click_label(&mut runner, FIT);
+    assert!(!has_label(&runner, ACTUAL));
+}
+
+// 台紙が縮小して表示されているときも、背景画像は、台紙の中の位置と大きさの割合のまま描かれる。
+#[test]
+fn background_image_keeps_its_share_of_a_shrunk_sheet() {
+    let dir = TempDir::new().unwrap();
+    let file = image_file(dir.path(), "sample.png", (1000, 500), RED);
+    let dialog = FakeDialog::choosing_background(file);
+    let mut runner =
+        show_sheet_with_dialogs(dir.path(), WINDOW, (2000, 1000), 1., dialog.dialogs());
+    click_label(&mut runner, SETTINGS);
+    click_label(&mut runner, SELECT);
+    click_label(&mut runner, ACTUAL);
+    click_label(&mut runner, CLOSE);
+    let sheet = sheet_area(&runner);
+    assert!(sheet.width < 1500.);
+
+    let at = |runner: &mut TestingRunner, x: f32, y: f32| {
+        color_at(runner, sheet.width * x, sheet.height * y)
+    };
+
+    assert_eq!(at(&mut runner, 0.5, 0.5), RED);
+    assert_eq!(at(&mut runner, 0.28, 0.5), RED);
+    assert_eq!(at(&mut runner, 0.72, 0.5), RED);
+    assert_eq!(at(&mut runner, 0.5, 0.28), RED);
+    assert_eq!(at(&mut runner, 0.5, 0.72), RED);
+    assert_eq!(at(&mut runner, 0.22, 0.5), WHITE);
+    assert_eq!(at(&mut runner, 0.78, 0.5), WHITE);
+    assert_eq!(at(&mut runner, 0.5, 0.22), WHITE);
+    assert_eq!(at(&mut runner, 0.5, 0.78), WHITE);
 }
 
 // ファイルのダイアログの答えを待つ間に、設定のダイアログを閉じても、止まらない。答えが届くと、置き方のダイアログが出る。
