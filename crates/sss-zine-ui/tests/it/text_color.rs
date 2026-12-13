@@ -48,7 +48,7 @@ fn is_red(pixel: Rgba<u8>) -> bool {
     red > 150 && green < 80 && blue < 80
 }
 
-fn pixels_in(picture: &RgbaImage, area: Area) -> Vec<Rgba<u8>> {
+fn placed_pixels_in(picture: &RgbaImage, area: Area) -> Vec<(u32, Rgba<u8>)> {
     let (left, top) = (area.left.max(0.) as u32, area.top.max(0.) as u32);
     let (right, bottom) = (
         (area.left + area.width) as u32,
@@ -56,7 +56,14 @@ fn pixels_in(picture: &RgbaImage, area: Area) -> Vec<Rgba<u8>> {
     );
     (top..bottom.min(picture.height()))
         .flat_map(|y| (left..right.min(picture.width())).map(move |x| (x, y)))
-        .map(|(x, y)| *picture.get_pixel(x, y))
+        .map(|(x, y)| (x, *picture.get_pixel(x, y)))
+        .collect()
+}
+
+fn pixels_in(picture: &RgbaImage, area: Area) -> Vec<Rgba<u8>> {
+    placed_pixels_in(picture, area)
+        .into_iter()
+        .map(|(_, pixel)| pixel)
         .collect()
 }
 
@@ -84,7 +91,7 @@ fn text_object_opened_with_a_color_is_drawn_in_that_color() {
     assert_drawn_in_red(&pixels_in(&picture, area));
 }
 
-// 選択して文字を打てる形になったテキストオブジェクトも、その色で描かれる。
+// 選択して文字を打てる形になったテキストオブジェクトも、文字はその色で描かれる。黒いのは、幅が数ピクセルのカーソルだけである。
 #[test]
 fn selected_text_object_is_drawn_in_its_color() {
     let dir = TempDir::new().unwrap();
@@ -95,7 +102,19 @@ fn selected_text_object_is_drawn_in_its_color() {
     let area = text_areas(&runner)[0];
     let picture = screen(&mut runner);
 
-    assert_drawn_in_red(&pixels_in(&picture, area));
+    let pixels = placed_pixels_in(&picture, area);
+    assert!(pixels.iter().any(|(_, pixel)| is_red(*pixel)));
+    let dark: Vec<u32> = pixels
+        .iter()
+        .filter(|(_, pixel)| is_dark(*pixel))
+        .map(|(x, _)| *x)
+        .collect();
+    let width = dark
+        .iter()
+        .max()
+        .zip(dark.iter().min())
+        .map_or(0, |(right, left)| right - left);
+    assert!(width <= 4, "{width}");
 }
 
 // 書き出したPNGでも、テキストオブジェクトの文字は、その色で描かれる。枠は、台紙の上から150pxから250px、左から100pxから500pxまでである。
