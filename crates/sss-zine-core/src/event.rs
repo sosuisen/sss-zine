@@ -13,6 +13,14 @@ pub enum Event {
     /// returns the effect that writes the settings. Choosing the color that the sheet has
     /// already is not an operation of the artist, so it keeps the failure messages.
     BackgroundColorChosen(BackgroundColor),
+    /// The artist changed the size of the sheet that is made.
+    ///
+    /// The objects keep their places from the top-left corner of the sheet and their sizes,
+    /// even when they stick out of the smaller sheet. The selection stays. The model remembers
+    /// the size for the next new sheet and returns the effect that writes the settings.
+    /// Changing to the size that the sheet has already is not an operation of the artist, so
+    /// it keeps the failure messages.
+    SheetSizeChanged(SheetSize),
     /// The artist dropped files on the window.
     ///
     /// The model asks for the content of one file with
