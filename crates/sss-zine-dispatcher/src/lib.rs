@@ -10,8 +10,8 @@
 use std::collections::VecDeque;
 
 use sss_zine_core::{
-    Effect, Event, ImageSelectedEvent, Model, ScreenEffect, SelectedEvent, SelectedImage,
-    SelectedObject, SelectedText, TextSelectedEvent,
+    Effect, Event, FileEffect, ImageSelectedEvent, Model, ScreenEffect, SelectedEvent,
+    SelectedImage, SelectedObject, SelectedText, TextSelectedEvent,
 };
 use sss_zine_infra::Infra;
 
@@ -155,17 +155,22 @@ pub struct SelectedTextDispatcher<'a> {
 impl SelectedTextDispatcher<'_> {
     /// Hands an event to the selected text.
     ///
-    /// The file effects that the model returns go to the file access.
-    /// They have no answer.
+    /// The selected text returns only the effect that writes the settings, and the file access
+    /// runs it. An answer to it, if any, is dropped.
     ///
     /// # Panics
     ///
-    /// Panics when the selected text is not on the sheet.
-    /// The model does not let this happen.
+    /// Panics when the selected text is not on the sheet, or when the selected text returns
+    /// another effect. The model does not let these happen.
     pub fn dispatch(&mut self, event: TextSelectedEvent) {
         for effect in self.text.handle(event) {
-            if let Effect::File(effect) = effect {
-                self.infra.run(effect);
+            match effect {
+                Effect::File(effect @ FileEffect::WriteSettings(_)) => {
+                    self.infra.run(effect);
+                }
+                effect => unreachable!(
+                    "contract: the selected text returns only WriteSettings, but returned {effect:?}"
+                ),
             }
         }
     }
