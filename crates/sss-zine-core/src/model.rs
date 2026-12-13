@@ -426,15 +426,16 @@ impl Model {
         let center = at
             .filter(|point| sheet.contains(*point))
             .unwrap_or_else(|| sheet.center());
+        let (shown_width, shown_height) = fitted(width, height, sheet.size);
         let id = ObjectId(self.next_object_id);
         self.next_object_id += 1;
         sheet.objects.push(Object::Image(ImageObject {
             id,
             path,
-            width,
-            height,
-            x: (center.0 - width as f32 / 2.).round() as i32,
-            y: (center.1 - height as f32 / 2.).round() as i32,
+            width: shown_width,
+            height: shown_height,
+            x: (center.0 - shown_width as f32 / 2.).round() as i32,
+            y: (center.1 - shown_height as f32 / 2.).round() as i32,
             pixel_width: width,
             pixel_height: height,
             pixels,
@@ -690,4 +691,19 @@ impl SelectedText<'_> {
             })
             .expect("contract: the selected text is on the sheet")
     }
+}
+
+fn fitted(width: u32, height: u32, sheet: SheetSize) -> (u32, u32) {
+    let (limit_width, limit_height) = (sheet.width(), sheet.height());
+    if width <= limit_width && height <= limit_height {
+        return (width, height);
+    }
+    let (width, height) = (u64::from(width), u64::from(height));
+    let (limit_width, limit_height) = (u64::from(limit_width), u64::from(limit_height));
+    let (fitted_width, fitted_height) = if width * limit_height >= height * limit_width {
+        (limit_width, height * limit_width / width)
+    } else {
+        (width * limit_height / height, limit_height)
+    };
+    (fitted_width.max(1) as u32, fitted_height.max(1) as u32)
 }
