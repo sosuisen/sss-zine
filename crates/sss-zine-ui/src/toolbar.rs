@@ -51,6 +51,8 @@ pub(crate) fn toolbar(
         toolbar = toolbar.child(FontSizeField {
             font_size: text.font_size(),
             focus: font_size_focus,
+            store,
+            dispatcher,
         });
     }
     if model.has_save_failed() {
