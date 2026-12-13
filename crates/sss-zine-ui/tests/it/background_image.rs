@@ -14,8 +14,8 @@ use super::saving::{FakeDialog, press_save, show};
 use super::selection::frame_areas;
 use super::sheet_size_dialog::{mouse_at, press_down, send_in_one_batch};
 use super::sheet_view::{
-    area_of, cancelled_dialogs, drop_files, label_area, painted_color, plain_png, sheet_area,
-    show_sheet_with_dialogs, start_new_sheet,
+    area_of, button_paint, cancelled_dialogs, drop_files, label_area, painted_color, plain_png,
+    sheet_area, show_sheet_with_dialogs, start_new_sheet,
 };
 use super::text::{add_sample_text, items};
 use super::typing::type_characters;
@@ -143,6 +143,19 @@ fn chosen_file_shows_the_three_placements_and_cancel() {
         assert!(has_label(&runner, text), "{text}");
     }
     assert_eq!(color_at(&mut runner, 300., 200.), WHITE);
+}
+
+// 「キャンセル」は、通常のボタンとは違う色の文字で描かれる。
+#[test]
+fn cancel_text_color_differs_from_a_placement_button() {
+    let dir = TempDir::new().unwrap();
+
+    let (_, runner) = choose_file(&dir, (100, 50), RED);
+
+    assert_ne!(
+        button_paint(&runner, CANCEL).1,
+        button_paint(&runner, FIT).1
+    );
 }
 
 // ファイルのダイアログが取り消されると、置き方のダイアログは出ない。

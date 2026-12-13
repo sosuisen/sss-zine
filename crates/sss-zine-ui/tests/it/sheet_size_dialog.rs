@@ -4,7 +4,7 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
-use super::sheet_view::{cancelled_dialogs, label_area, start_new_sheet};
+use super::sheet_view::{button_paint, cancelled_dialogs, label_area, start_new_sheet};
 
 const DIALOG_TITLE: &str = "台紙サイズ";
 const CREATE: &str = "作成";
@@ -112,6 +112,19 @@ fn sheet_size_dialog_is_shown_after_new_sheet_is_pressed() {
     assert!(!has_label(&runner, "1192px × 1684px"));
     assert!(!has_label(&runner, "新規作成"));
     assert!(!has_label(&runner, "保存したファイルを開く"));
+}
+
+// 「作成」は、「キャンセル」とは違う色で塗られる。
+#[test]
+fn create_fill_differs_from_cancel_fill() {
+    let dir = TempDir::new().unwrap();
+
+    let runner = launch(dir.path());
+
+    assert_ne!(
+        button_paint(&runner, CREATE).0,
+        button_paint(&runner, CANCEL).0
+    );
 }
 
 // 台紙サイズのダイアログには、「開く」のボタンがない。
