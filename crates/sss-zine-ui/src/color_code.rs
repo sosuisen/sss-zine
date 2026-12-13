@@ -5,15 +5,27 @@ const COLOR_CODE: &str = "色のコード";
 const COLOR_CODE_REASON: &str = "色のコードは、「#RRGGBB」か「RRGGBB」の形で入力してください。";
 
 pub(crate) fn color_code_field(
-    value: State<String>,
+    mut value: State<String>,
     focus: AccessibilityId,
+    shown: State<bool>,
+    on_valid: impl Fn(BackgroundColor) + 'static,
     on_submit: impl Fn() + 'static,
 ) -> Rect {
+    let setter = WritableSetter::new(value, move |text: String| {
+        if !*shown.peek() || *value.peek() == text {
+            return;
+        }
+        let parsed = BackgroundColor::parse(&text);
+        value.set(text);
+        if let Ok(color) = parsed {
+            on_valid(color);
+        }
+    });
     rect()
         .a11y_role(AccessibilityRole::Group)
         .a11y_alt(COLOR_CODE)
         .child(
-            Input::new(value)
+            Input::new(setter)
                 .a11y_id(focus)
                 .width(Size::px(100.))
                 .on_submit(move |_| on_submit()),
