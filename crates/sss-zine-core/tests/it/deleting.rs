@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use sss_zine_core::{Event, Model, Object, ObjectId, Selection};
 
 use super::selection::model_with_images;
@@ -33,4 +35,19 @@ fn deleting_the_selected_object_clears_the_selection() {
 
     assert_eq!(model.selection(), Selection::NoSelection);
     assert!(model.selected_object().is_none());
+}
+
+// 削除は描き手の操作なので、保存の失敗が消える。
+#[test]
+fn deleting_an_object_clears_the_save_failure() {
+    let (mut model, ids) = model_with_images(2);
+    model.handle(Event::SaveFileWritten {
+        path: PathBuf::from("sample.zine"),
+        succeeded: false,
+    });
+    assert!(model.has_save_failed());
+
+    model.handle(Event::ObjectDeleted(ids[0]));
+
+    assert!(!model.has_save_failed());
 }
