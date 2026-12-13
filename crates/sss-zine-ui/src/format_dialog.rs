@@ -1,15 +1,17 @@
 use freya::prelude::*;
-use sss_zine_core::{ObjectId, TextAlign as CoreAlign, TextObject, TextSelectedEvent};
+use sss_zine_core::{ObjectId, TextAlign as CoreAlign, TextObject, TextSelectedEvent, TextShadow};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
-    PressedInside, dismiss_button, is_dialog_escape, location_of, text_target::TextTarget,
+    PressedInside, dismiss_button, is_dialog_escape, location_of, shadow_fields::ShadowFields,
+    text_target::TextTarget,
 };
 
 const TITLE: &str = "文字の書式";
 const CLOSE: &str = "閉じる";
 const BOLD: &str = "太字";
 const ITALIC: &str = "斜体";
+const SHADOW: &str = "影";
 const WIDTH: f32 = 280.;
 const LAYER: i16 = 1000;
 const REACH: f32 = 40.;
@@ -25,6 +27,7 @@ pub(crate) struct SelectedFormat {
     is_bold: bool,
     is_italic: bool,
     align: CoreAlign,
+    shadow: TextShadow,
 }
 
 impl SelectedFormat {
@@ -34,6 +37,7 @@ impl SelectedFormat {
             is_bold: text.is_bold(),
             is_italic: text.is_italic(),
             align: text.align(),
+            shadow: text.shadow(),
         }
     }
 }
@@ -43,6 +47,8 @@ pub(crate) struct FormatFocuses {
     bold: AccessibilityId,
     italic: AccessibilityId,
     aligns: [AccessibilityId; 4],
+    shadow: AccessibilityId,
+    shadow_fields: [AccessibilityId; 4],
 }
 
 impl FormatFocuses {
@@ -51,20 +57,31 @@ impl FormatFocuses {
             bold: use_a11y(),
             italic: use_a11y(),
             aligns: [use_a11y(), use_a11y(), use_a11y(), use_a11y()],
+            shadow: use_a11y(),
+            shadow_fields: [use_a11y(), use_a11y(), use_a11y(), use_a11y()],
         }
     }
 
     fn release(self) {
-        let all = [self.bold, self.italic].into_iter().chain(self.aligns);
+        let all = [self.bold, self.italic, self.shadow]
+            .into_iter()
+            .chain(self.aligns)
+            .chain(self.shadow_fields);
         for focus in all.filter(|focus| focus.is_focused()) {
             focus.request_unfocus();
         }
+    }
+
+    fn is_shadow_field_focused(self) -> bool {
+        self.shadow_fields.iter().any(|focus| focus.is_focused())
     }
 
     pub(crate) fn is_any_focused(self) -> bool {
         self.bold.is_focused()
             || self.italic.is_focused()
             || self.aligns.iter().any(|focus| focus.is_focused())
+            || self.shadow.is_focused()
+            || self.is_shadow_field_focused()
     }
 }
 
@@ -128,6 +145,12 @@ impl Component for FormatDialog {
         };
         let selected = self.selected;
         let focuses = self.focuses;
+        let shadow_fields = ShadowFields {
+            selected: selected.map(|selected| (selected.id, selected.shadow)),
+            store: self.store,
+            dispatcher: self.dispatcher,
+            focuses: focuses.shadow_fields,
+        };
 
         rect()
             .a11y_role(AccessibilityRole::Dialog)
@@ -165,7 +188,9 @@ impl Component for FormatDialog {
                 }
             })
             .on_global_key_down(move |event: Event<KeyboardEventData>| {
-                if is_dialog_escape(&event, store, is_covered, &fields) {
+                if is_dialog_escape(&event, store, is_covered, &fields)
+                    && !focuses.is_shadow_field_focused()
+                {
                     shown.set(false);
                 }
             })
@@ -186,7 +211,7 @@ impl Component for FormatDialog {
                     })
                     .child(label().text(TITLE)),
             )
-            .child(body(selected, focuses, send, shown))
+            .child(body(selected, focuses, send, shown, shadow_fields))
     }
 }
 
@@ -195,6 +220,7 @@ fn body(
     focuses: FormatFocuses,
     send: impl Fn(TextSelectedEvent) + Copy + 'static,
     mut shown: State<bool>,
+    shadow_fields: ShadowFields,
 ) -> Rect {
     let is_bold = selected.is_some_and(|selected| selected.is_bold);
     let is_italic = selected.is_some_and(|selected| selected.is_italic);
@@ -219,11 +245,27 @@ fn body(
                 )),
         )
         .child(align_row(selected, focuses, send))
+        .child(shadow_choice(selected, focuses, send))
+        .child(shadow_fields)
         .child(
             dismiss_button()
                 .on_press(move |_| shown.set(false))
                 .child(CLOSE),
         )
+}
+
+fn shadow_choice(
+    selected: Option<SelectedFormat>,
+    focuses: FormatFocuses,
+    send: impl Fn(TextSelectedEvent) + Copy + 'static,
+) -> Rect {
+    let is_on = selected.is_some_and(|selected| selected.shadow.is_on());
+    rect().horizontal().child(choice(
+        SHADOW,
+        (AccessibilityRole::CheckBox, focuses.shadow),
+        selected.map(|_| is_on),
+        move || send(TextSelectedEvent::ShadowChanged(!is_on)),
+    ))
 }
 
 fn align_row(

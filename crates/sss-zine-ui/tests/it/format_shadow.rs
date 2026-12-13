@@ -110,16 +110,15 @@ fn input(runner: &TestingRunner, name: &str) -> Input {
 fn focus(runner: &mut TestingRunner, name: &str) {
     let at = input(runner, name).center;
     runner.click_cursor((f64::from(at.0), f64::from(at.1)));
-    runner.sync_and_update();
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
 }
 
 fn type_into(runner: &mut TestingRunner, name: &str, text: &str) {
     focus(runner, name);
-    let mut clearing = deletes(12);
-    clearing.extend(backspaces(12));
-    send_in_one_batch(runner, clearing);
+    send_in_one_batch(runner, deletes(12));
+    send_in_one_batch(runner, backspaces(12));
     runner.write_text(text);
-    runner.sync_and_update();
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
 }
 
 fn shown_values(runner: &TestingRunner) -> (bool, [String; 4]) {
@@ -250,44 +249,54 @@ fn typed_values_change_the_shadow_at_once() {
 // ずれの欄は-100と100を、ぼかしの欄は0と100を受け取る。
 #[test]
 fn fields_take_the_ends_of_their_ranges() {
-    let dir = TempDir::new().unwrap();
-    let (mut runner, saved) = show_one(&dir);
+    for (typed, expected) in [
+        (["-100", "100", "0"], (false, -100, 100, 0, GREY)),
+        (["100", "-100", "100"], (false, 100, -100, 100, GREY)),
+    ] {
+        let dir = TempDir::new().unwrap();
+        let (mut runner, saved) = show_one(&dir);
 
-    type_into(&mut runner, X, "-100");
-    type_into(&mut runner, Y, "100");
-    type_into(&mut runner, BLUR, "0");
-    assert_eq!(saved_one(&mut runner, &saved), (false, -100, 100, 0, GREY));
+        for (name, typed) in [X, Y, BLUR].into_iter().zip(typed) {
+            type_into(&mut runner, name, typed);
+        }
 
-    type_into(&mut runner, X, "100");
-    type_into(&mut runner, Y, "-100");
-    type_into(&mut runner, BLUR, "100");
-    assert_eq!(
-        saved_one(&mut runner, &saved),
-        (false, 100, -100, 100, GREY)
-    );
+        assert_eq!(saved_one(&mut runner, &saved), expected);
+    }
 }
 
-// 範囲の外の値や、数でない値を打っても、影は、その前に打った正しい値のままである。欄から離れると、欄は今の値に戻る。
+// 範囲の外の値や、整数でない値や、正しくない色のコードを打っても、影は変わらない。欄から離れると、欄は今の値に戻る。
 #[test]
 fn values_outside_the_ranges_change_nothing_and_go_back_when_the_field_is_left() {
-    let dir = TempDir::new().unwrap();
-    let (mut runner, saved) = show_one(&dir);
+    for (name, typed) in [
+        (X, "101"),
+        (X, "-101"),
+        (X, "1.5"),
+        (Y, "101"),
+        (Y, "-101"),
+        (Y, "x"),
+        (BLUR, "-1"),
+        (BLUR, "101"),
+        (COLOR, "c81e2"),
+    ] {
+        let dir = TempDir::new().unwrap();
+        let (mut runner, saved) = show_one(&dir);
 
-    type_into(&mut runner, X, "101");
-    type_into(&mut runner, Y, "-101");
-    type_into(&mut runner, BLUR, "-1");
-    assert_eq!(saved_one(&mut runner, &saved), (false, 10, -10, 5, GREY));
-    type_into(&mut runner, BLUR, "101");
-    type_into(&mut runner, X, "1.5");
-    type_into(&mut runner, COLOR, "c81e2");
-    assert_eq!(saved_one(&mut runner, &saved), (false, 1, -10, 10, GREY));
+        type_into(&mut runner, name, typed);
+        assert_eq!(
+            input(&runner, name).text,
+            typed.trim_start_matches('#'),
+            "{name}"
+        );
+        let other = if name == X { Y } else { X };
+        focus(&mut runner, other);
 
-    focus(&mut runner, Y);
-
-    assert_eq!(
-        shown_values(&runner),
-        values(false, ["1", "-10", "10", "#999999"])
-    );
+        assert_eq!(
+            shown_values(&runner),
+            values(false, ["5", "5", "5", "#999999"]),
+            "{name} {typed}"
+        );
+        assert_eq!(saved_one(&mut runner, &saved), DEFAULT, "{name} {typed}");
+    }
 }
 
 // 影を選ぶと、設定のファイルに、前に選んだ影が書かれる。新しく足したテキストオブジェクトは、その影で始まる。
