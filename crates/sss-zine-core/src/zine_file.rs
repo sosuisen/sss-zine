@@ -12,8 +12,8 @@ use serde_json::Number;
 use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 use crate::{
-    BackgroundColor, ImageObject, Object, ObjectId, Sheet, SheetSize, TextObject,
-    image_object::DecodedImage,
+    BackgroundColor, BackgroundImage, BackgroundPlacement, ImageObject, Object, ObjectId, Sheet,
+    SheetSize, TextObject, image_object::DecodedImage,
 };
 
 /// The extension of a save file, without the dot.
@@ -22,6 +22,7 @@ pub const ZINE_EXTENSION: &str = "zine";
 pub const MAX_SAVE_FILE_SIZE: u64 = 512 * 1024 * 1024;
 const VERSION: u32 = 1;
 const MANIFEST_NAME: &str = "manifest.json";
+const BACKGROUND_IMAGE_FILE: &str = "images/background.png";
 
 #[derive(Serialize, Deserialize)]
 struct Manifest {
@@ -41,6 +42,22 @@ struct SheetEntry {
     height: u32,
     #[serde(default)]
     background: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    background_image: Option<BackgroundImageEntry>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct BackgroundImageEntry {
+    file: String,
+    name: String,
+    placement: PlacementEntry,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum PlacementEntry {
+    Actual,
+    Fit,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -73,7 +90,10 @@ pub(crate) fn write_zine(sheet: &Sheet) -> Vec<u8> {
         .map(|object| match object {
             Object::Image(image) => {
                 let file = format!("images/{}.png", images.len() + 1);
-                images.push((file.clone(), png_of(image)));
+                images.push((
+                    file.clone(),
+                    png_of(image.pixels(), image.pixel_width(), image.pixel_height()),
+                ));
                 ObjectEntry::Image {
                     x: image.x(),
                     y: image.y(),
@@ -94,12 +114,27 @@ pub(crate) fn write_zine(sheet: &Sheet) -> Vec<u8> {
             },
         })
         .collect();
+    let background_image = sheet.background_image().map(|image| {
+        images.push((
+            BACKGROUND_IMAGE_FILE.to_owned(),
+            png_of(image.pixels(), image.pixel_width(), image.pixel_height()),
+        ));
+        BackgroundImageEntry {
+            file: BACKGROUND_IMAGE_FILE.to_owned(),
+            name: image.file_name(),
+            placement: match image.placement() {
+                BackgroundPlacement::Actual => PlacementEntry::Actual,
+                BackgroundPlacement::Fit => PlacementEntry::Fit,
+            },
+        }
+    });
     let manifest = Manifest {
         version: VERSION,
         sheet: SheetEntry {
             width: sheet.size().width(),
             height: sheet.size().height(),
             background: Some(sheet.background().to_hex()),
+            background_image,
         },
         objects,
     };
@@ -132,15 +167,10 @@ fn add_entry(
         .expect("an entry of a zip file in memory can always be written");
 }
 
-fn png_of(image: &ImageObject) -> Vec<u8> {
+fn png_of(pixels: &[u8], width: u32, height: u32) -> Vec<u8> {
     let mut png = Vec::new();
     PngEncoder::new(&mut png)
-        .write_image(
-            image.pixels(),
-            image.pixel_width(),
-            image.pixel_height(),
-            ExtendedColorType::Rgba8,
-        )
+        .write_image(pixels, width, height, ExtendedColorType::Rgba8)
         .expect("pixels that fill the width and the height always turn into PNG");
     png
 }
@@ -194,13 +224,32 @@ pub(crate) fn read_zine_from(
         None => BackgroundColor::WHITE,
         Some(hex) => BackgroundColor::from_hex(&hex).ok_or(ReadZineError::Invalid)?,
     };
+    let background_image = manifest
+        .sheet
+        .background_image
+        .map(|entry| background_image_of(&mut zip, entry, &mut budget))
+        .transpose()?;
     let objects = manifest
         .objects
         .into_iter()
         .zip(first_id..)
         .map(|(entry, id)| object_of(&mut zip, entry, ObjectId(id), &mut budget))
         .collect::<Result<_, _>>()?;
-    Ok(Sheet::new(size, objects, background, None))
+    Ok(Sheet::new(size, objects, background, background_image))
+}
+
+fn background_image_of(
+    zip: &mut ZipArchive<Cursor<&[u8]>>,
+    entry: BackgroundImageEntry,
+    budget: &mut u64,
+) -> Result<BackgroundImage, ReadZineError> {
+    let image = decode_png(&entry_of(zip, &entry.file, budget)?, budget)?;
+    let mut image = BackgroundImage::new(PathBuf::from(file_name_of(&entry.name)), image);
+    image.placement = match entry.placement {
+        PlacementEntry::Actual => BackgroundPlacement::Actual,
+        PlacementEntry::Fit => BackgroundPlacement::Fit,
+    };
+    Ok(image)
 }
 
 fn check_version(version: &Number) -> Result<(), ReadZineError> {
