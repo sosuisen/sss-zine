@@ -8,14 +8,14 @@ pub(crate) fn color_code_field(
     mut value: State<String>,
     focus: AccessibilityId,
     shown: State<bool>,
-    on_valid: impl Fn(BackgroundColor) + 'static,
+    on_valid: impl Fn(RgbColor) + 'static,
     on_submit: impl Fn() + 'static,
 ) -> Rect {
     let setter = WritableSetter::new(value, move |text: String| {
         if !*shown.peek() || *value.peek() == text {
             return;
         }
-        let parsed = BackgroundColor::parse(&text);
+        let parsed = RgbColor::parse(&text);
         value.set(text);
         if let Ok(color) = parsed {
             on_valid(color);

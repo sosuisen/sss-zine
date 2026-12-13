@@ -144,7 +144,7 @@ fn apply_color(
     dispatcher: State<Dispatcher>,
     dialogs: State<FileDialogs>,
     mut background: State<Color>,
-    chosen: BackgroundColor,
+    chosen: RgbColor,
 ) {
     let color = color_of(chosen);
     background.set(color);
