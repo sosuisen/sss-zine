@@ -10,7 +10,7 @@ use crate::{
 };
 
 const PICKER: &str = "背景色の選択";
-const PICKER_BORDER_COLOR: (u8, u8, u8) = (128, 128, 128);
+pub(crate) const BORDER_COLOR: (u8, u8, u8) = (128, 128, 128);
 
 pub(crate) fn background_picker(value: Color, on_change: impl FnMut(Color) + 'static) -> Rect {
     rect()
@@ -19,7 +19,7 @@ pub(crate) fn background_picker(value: Color, on_change: impl FnMut(Color) + 'st
         .corner_radius(4.)
         .border(
             Border::new()
-                .fill(PICKER_BORDER_COLOR)
+                .fill(BORDER_COLOR)
                 .width(1.)
                 .alignment(BorderAlignment::Outer),
         )
