@@ -15,7 +15,7 @@ use super::accessibility::duplicate_children;
 use super::saving::{FakeDialog, press_save, show};
 use super::selection::click_item;
 use super::sheet_size_dialog::{
-    Field, backspaces, field_in, group_area, send_in_one_batch, typed_character,
+    Field, backspaces, deletes, field_in, group_area, send_in_one_batch, typed_character,
 };
 use super::sheet_view::{Area, area_of, label_area, show_sheet_with_dialogs};
 use super::text::{add_sample_text, click};
@@ -109,14 +109,7 @@ fn code_field(runner: &TestingRunner) -> Field {
 fn type_code(runner: &mut TestingRunner, text: &str) {
     runner.click_cursor(code_field(runner).center);
     runner.sync_and_update();
-    let mut clearing: Vec<PlatformEvent> = (0..12)
-        .map(|_| PlatformEvent::Keyboard {
-            name: KeyboardEventName::KeyDown,
-            key: Key::Named(NamedKey::Delete),
-            code: Code::Unidentified,
-            modifiers: Modifiers::default(),
-        })
-        .collect();
+    let mut clearing = deletes(12);
     clearing.extend(backspaces(12));
     send_in_one_batch(runner, clearing);
     runner.write_text(text);
@@ -413,4 +406,17 @@ fn typing_after_the_picker_closes_goes_to_the_text_object() {
     runner.poll(Duration::from_millis(10), Duration::from_millis(300));
 
     assert_eq!(shown_characters(&runner), [format!("{NEW_TEXT}x")]);
+}
+
+// ツールバーの文字の色のコードの欄に7字を打った後、8字目を打っても、欄は7字のままである。8字目は、テキストオブジェクトの文字にも入らない。
+#[test]
+fn eighth_character_in_the_toolbar_color_code_is_not_taken() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    type_code(&mut runner, "#00ff00");
+
+    runner.write_text("1");
+
+    assert_eq!(code_field(&runner).text, "#00ff00");
+    assert_eq!(shown_characters(&runner), [NEW_TEXT]);
 }
