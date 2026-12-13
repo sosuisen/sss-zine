@@ -5,7 +5,7 @@ use std::{
     time::Duration,
 };
 
-use accesskit::{NodeId, Toggled, TreeUpdate};
+use accesskit::{Action, ActionRequest, NodeId, Toggled, TreeId, TreeUpdate};
 use freya_testing::prelude::*;
 use sss_zine_core::{MAX_SAVE_FILE_SIZE, TextAlign, read_zine};
 use tempfile::TempDir;
@@ -70,6 +70,7 @@ fn show_with_text(dir: &TempDir, dialog: &FakeDialog) -> TestingRunner {
 }
 
 struct Choice {
+    id: NodeId,
     area: Area,
     role: AccessibilityRole,
     is_selected: bool,
@@ -85,6 +86,7 @@ fn choice(runner: &TestingRunner, name: &str) -> Option<Choice> {
             AccessibilityRole::CheckBox | AccessibilityRole::RadioButton
         ) && accessibility.builder.label() == Some(name))
         .then(|| Choice {
+            id: accessibility.a11y_id.expect("the control has no id"),
             area: area_of(&node),
             role,
             is_selected: accessibility.builder.toggled() == Some(Toggled::True),
@@ -379,13 +381,28 @@ fn enter_down() -> PlatformEvent {
     }
 }
 
-fn send_up_with_enter(runner: &mut TestingRunner, mut press: Vec<PlatformEvent>) {
+fn click_action(target: NodeId) -> ActionRequest {
+    ActionRequest {
+        action: Action::Click,
+        target_tree: TreeId::ROOT,
+        target_node: target,
+        data: None,
+    }
+}
+
+fn send_up_with_click_on(
+    runner: &mut TestingRunner,
+    mut press: Vec<PlatformEvent>,
+    control: NodeId,
+) {
     let up = press.pop().expect("missing the mouse up");
     for event in press {
         runner.send_event(event);
         runner.sync_and_update();
     }
-    send_in_one_batch(runner, vec![up, enter_down()]);
+    runner.send_event(up);
+    assert!(runner.send_accessibility_action(click_action(control)));
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
 }
 
 // フォーカスのあるダイアログの欄でEnterを押すと、その欄を押したことになる。
@@ -402,41 +419,43 @@ fn enter_on_a_focused_control_presses_it() {
     assert_eq!(shown_format(&runner), PLAIN);
 }
 
-// 「選択解除」の押下と、フォーカスのある欄のEnterが、描き直す前にまとめて届いても、止まらない。選択は外れ、書式は変わらない。
+// 「選択解除」の押下と、欄への補助技術の押下が、描き直す前にまとめて届いても、止まらない。選択は外れ、書式は変わらない。
 #[test]
-fn enter_on_a_control_in_the_same_batch_as_deselect_is_dropped() {
+fn click_on_a_control_in_the_same_batch_as_deselect_is_dropped() {
     let dir = TempDir::new().unwrap();
     let saved = dir.path().join("sample.zine");
     let mut runner = show_with_text(&dir, &FakeDialog::answering(saved.clone()));
     press_format_button(&mut runner);
     press_choice(&mut runner, ITALIC);
     let press = press_events(&runner, DESELECT);
+    let italic = choice(&runner, ITALIC).unwrap().id;
 
-    send_up_with_enter(&mut runner, press);
+    send_up_with_click_on(&mut runner, press, italic);
     click_item(&mut runner, 0);
     press_save(&mut runner);
 
     assert_eq!(saved_formats(&saved), [(false, true, TextAlign::Left)]);
 }
 
-// テキストオブジェクトの「削除」の押下と、フォーカスのある欄のEnterが、描き直す前にまとめて届いても、止まらない。テキストオブジェクトは消える。
+// テキストオブジェクトの「削除」の押下と、欄への補助技術の押下が、描き直す前にまとめて届いても、止まらない。テキストオブジェクトは消える。
 #[test]
-fn enter_on_a_control_in_the_same_batch_as_delete_is_dropped() {
+fn click_on_a_control_in_the_same_batch_as_delete_is_dropped() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir, &FakeDialog::default());
     press_format_button(&mut runner);
     press_choice(&mut runner, ITALIC);
     let press = delete_events(&runner);
+    let italic = choice(&runner, ITALIC).unwrap().id;
 
-    send_up_with_enter(&mut runner, press);
+    send_up_with_click_on(&mut runner, press, italic);
 
     assert!(shown_characters(&runner).is_empty());
     assert!(choice(&runner, ITALIC).unwrap().is_disabled);
 }
 
-// 別のテキストオブジェクトを選ぶ押下と、フォーカスのある欄のEnterが、描き直す前にまとめて届いても、止まらない。新しく選んだテキストオブジェクトの書式は変わらない。
+// 別のテキストオブジェクトを選ぶ押下と、欄への補助技術の押下が、描き直す前にまとめて届いても、止まらない。新しく選んだテキストオブジェクトの書式は変わらない。
 #[test]
-fn enter_on_a_control_in_the_same_batch_as_selecting_another_text_object_changes_nothing() {
+fn click_on_a_control_in_the_same_batch_as_selecting_another_text_object_changes_nothing() {
     let dir = TempDir::new().unwrap();
     let dialog = FakeDialog::answering(dir.path().join("formats.zine"));
     let mut runner = opened_with_two(&dir, &dialog);
@@ -445,8 +464,9 @@ fn enter_on_a_control_in_the_same_batch_as_selecting_another_text_object_changes
     press_format_button(&mut runner);
     press_choice(&mut runner, BOLD);
     let other = items(&runner)[item_named(&runner, "上")].area.center();
+    let bold = choice(&runner, BOLD).unwrap().id;
 
-    send_up_with_enter(&mut runner, click_events(other));
+    send_up_with_click_on(&mut runner, click_events(other), bold);
     press_save(&mut runner);
 
     assert_eq!(
@@ -513,9 +533,9 @@ fn making_a_new_sheet_keeps_the_dialog_where_it_was() {
     assert!(choice(&runner, BOLD).unwrap().is_disabled);
 }
 
-// 保存を確かめるダイアログの「保存しない」の押下と、フォーカスのある欄のEnterが、描き直す前にまとめて届いても、止まらない。開いた台紙のテキストオブジェクトの書式は変わらない。
+// 保存を確かめるダイアログが出ている間、書式のダイアログの欄は、補助技術の押下も受けない。「保存しない」で開いた台紙のテキストオブジェクトの書式は、変わらない。
 #[test]
-fn enter_on_a_control_in_the_same_batch_as_leaving_the_sheet_changes_nothing() {
+fn controls_refuse_an_accessibility_click_while_the_question_is_shown() {
     let dir = TempDir::new().unwrap();
     let dialog = FakeDialog::default();
     dialog.open(Some(file_with_two_formats(dir.path())));
@@ -523,9 +543,10 @@ fn enter_on_a_control_in_the_same_batch_as_leaving_the_sheet_changes_nothing() {
     press_format_button(&mut runner);
     press_choice(&mut runner, BOLD);
     press_open(&mut runner);
-    let press = press_events(&runner, "保存しない");
+    let bold = choice(&runner, BOLD).unwrap().id;
 
-    send_up_with_enter(&mut runner, press);
+    assert!(!runner.send_accessibility_action(click_action(bold)));
+    press_discard(&mut runner);
     runner.poll(Duration::from_millis(10), Duration::from_millis(300));
 
     assert!(is_dialog_shown(&runner));
