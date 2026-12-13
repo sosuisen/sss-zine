@@ -6,8 +6,9 @@ use sss_zine_core::{
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
-    AppExit, Clock, FileDialogs, FontFamilies, NewSheet,
+    Clock, FileDialogs, FontFamilies, NewSheet,
     background_image_dialog::BackgroundImageDialog,
+    confirm_leave_dialog::ConfirmLeaveDialog,
     file_menu::FileMenu,
     location_of,
     object_panel::{PanelDrag, PanelState, end_panel_drag, move_panel_drag, object_panel},
@@ -29,7 +30,6 @@ pub(crate) struct SheetView {
     pub(crate) families: State<FontFamilies>,
     pub(crate) clock: State<Clock>,
     pub(crate) new_sheet: NewSheet,
-    pub(crate) exit: State<AppExit>,
 }
 
 impl Component for SheetView {
@@ -54,21 +54,15 @@ impl Component for SheetView {
             is_settings,
         };
         let text_focuses = use_hook(TextFocuses::default);
-        let font_size_focus = use_a11y();
-        let font_family_focus = use_a11y();
-        let text_color_focus = use_a11y();
-        let text_tools = TextTools {
-            font_size_focus,
-            font_family_focus,
-            text_color_focus,
-            families: self.families,
-        };
+        let text_tools = use_text_tools(self.families);
         let has_pending_image = store.read().model().pending_background_image().is_some();
         let is_menu_open = use_state(|| false);
+        let is_confirming_leave = store.read().model().confirming_leave().is_some();
         let is_dialog_shown = *is_settings.read()
             || has_pending_image
             || *self.new_sheet.creating.read()
-            || *is_menu_open.read();
+            || *is_menu_open.read()
+            || is_confirming_leave;
         use_selected_text_focus(store, &text_focuses, text_tools, is_dialog_shown);
         let editing = use_text_editing(store, dispatcher);
 
@@ -115,7 +109,6 @@ impl Component for SheetView {
                 dialogs,
                 new_sheet: self.new_sheet,
                 is_open: is_menu_open,
-                exit: self.exit,
             })
             .child(work_area(
                 toolbar(
@@ -140,6 +133,20 @@ impl Component for SheetView {
                 dialogs,
                 shown: is_settings,
             }))
+            .maybe_child(is_confirming_leave.then_some(ConfirmLeaveDialog {
+                store,
+                dispatcher,
+                dialogs,
+            }))
+    }
+}
+
+fn use_text_tools(families: State<FontFamilies>) -> TextTools {
+    TextTools {
+        font_size_focus: use_a11y(),
+        font_family_focus: use_a11y(),
+        text_color_focus: use_a11y(),
+        families,
     }
 }
 

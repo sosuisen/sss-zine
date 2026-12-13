@@ -28,7 +28,9 @@ pub use event::{Event, ImageSelectedEvent, SelectedEvent, TextSelectedEvent};
 pub use extension::PNG_EXTENSION;
 pub use font_size::{FontSize, FontSizeError};
 pub use image_object::{ImageObject, ObjectId};
-pub use model::{Model, OpenFailure, SelectedImage, SelectedObject, SelectedText, Selection};
+pub use model::{
+    Leave, Model, OpenFailure, SelectedImage, SelectedObject, SelectedText, Selection,
+};
 pub use object::Object;
 pub use resize::ResizeHandle;
 pub use rgb_color::{RgbColor, RgbColorError};
