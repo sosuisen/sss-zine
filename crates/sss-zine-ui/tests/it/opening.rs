@@ -20,6 +20,7 @@ const OPEN: &str = "開く";
 const OPEN_SAVED: &str = "保存したファイルを開く";
 const SAVE: &str = "保存";
 const CREATE: &str = "作成";
+const CANCEL: &str = "キャンセル";
 const DIALOG_TITLE: &str = "台紙サイズ";
 const OPEN_FAILED: &str = "ファイルを開けませんでした。";
 const NEWER_VERSION: &str =
@@ -392,6 +393,21 @@ fn message_in_the_start_up_dialog_is_not_carried_to_the_new_sheet() {
     press(&mut runner, CREATE);
     assert!(has_label(&runner, "1192px × 1684px"));
     assert!(!has_label(&runner, OPEN_FAILED));
+}
+
+// スタートアップダイアログで開けなかった後で「新規作成」と「キャンセル」を押すと、スタートアップダイアログに戻り、開けなかった知らせが、また表示される。この2つのボタンは、ダイアログを切り替えるだけだからである。
+#[test]
+fn message_of_a_failed_open_is_shown_again_after_new_sheet_is_cancelled() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::opening(dir.path().join("missing.zine"));
+    let mut runner = launch(dir.path(), &dialog);
+    press(&mut runner, OPEN_SAVED);
+
+    press(&mut runner, NEW_SHEET);
+    press(&mut runner, CANCEL);
+
+    assert!(has_label(&runner, NEW_SHEET));
+    assert!(has_label(&runner, OPEN_FAILED));
 }
 
 // スタートアップダイアログで開けなかった後で、開けるファイルを選ぶと、ファイルの台紙が表示され、ツールバーに知らせは表示されない。
