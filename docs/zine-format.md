@@ -87,9 +87,8 @@ images/
 | `line_height` | 50から500までの整数か`null`。省いてもよい | テキストオブジェクトの行の高さ。フォントサイズに対する割合（%）である。`null`は「自動」で、フォントが持つ、ふつうの行の高さを表す。省いたときも「自動」として読む。範囲の外の値と、整数でない値のファイルは、読み解けない。形式の番号は1のままである。 |
 | `text` | 文字列。空でもよい | テキストオブジェクトの文字。改行も、この文字列の中に入れる。 |
 
-- 表の項目は、`sheet`の`background`と`background_image`、テキストオブジェクトの`color`、`bold`、`italic`、`align`を除いて、すべて必須である。`background_image`の`file`、`name`、`placement`は、`background_image`があるときは、すべて必須である。`file`と`name`は、画像だけが持つ。`font_size`、`font_family`、`color`、`bold`、`italic`、`align`、`text`は、テキストオブジェクトだけが持つ。
-- `letter_spacing`と`line_height`は、テキストオブジェクトだけが持ち、なくてもよい。
-- ただし、`font_family`は、なくてもよい。ないときは、`null`と同じに扱う。
+- 表の項目は、`sheet`の`background`と`background_image`、テキストオブジェクトの`font_family`、`color`、`bold`、`italic`、`align`、`letter_spacing`、`line_height`を除いて、すべて必須である。`background_image`の`file`、`name`、`placement`は、`background_image`があるときは、すべて必須である。`file`と`name`は、画像だけが持つ。`font_size`、`font_family`、`color`、`bold`、`italic`、`align`、`letter_spacing`、`line_height`、`text`は、テキストオブジェクトだけが持つ。
+- `font_family`がないときは、`null`と同じに扱う。
 - `objects`の並びが、重ね順である。重ね順を表す番号は、保存しない。
 - 画像の`width`と`height`は、`file`が指すPNGの画素の数と、違ってよい。描き手が画像をリサイズすると、違う値になる。画像は、`width`と`height`に合わせて伸び縮みして描かれる。
 
