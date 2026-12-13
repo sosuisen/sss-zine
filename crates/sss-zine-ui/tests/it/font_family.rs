@@ -4,6 +4,7 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
+use super::saving::{FakeDialog, press_save, says_that_the_save_failed, show};
 use super::selection::frame_areas;
 use super::sheet_view::{Area, area_of, drop_files, label_area, plain_png, sheet_area, show_sheet};
 use super::text::{add_sample_text, click, items};
@@ -224,4 +225,21 @@ fn focus_returns_to_the_text_object_when_the_menu_is_closed() {
         assert_eq!(items(&runner)[0].name, "テキストa", "{name}");
         assert!(items(&runner)[0].is_selected, "{name}");
     }
+}
+
+// 今のフォントの行を選んでも、何も変わらないので、「保存できませんでした」の表示は消えない。別のフォントを選ぶと消える。
+#[test]
+fn choosing_the_current_font_keeps_the_save_failure_message() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::answering(dir.path().join("missing").join("sample.zine"));
+    let mut runner = show(&dir, &dialog);
+    add_sample_text(&mut runner);
+    press_save(&mut runner);
+    assert!(says_that_the_save_failed(&runner));
+
+    choose(&mut runner, DEFAULT_FONT);
+    assert!(says_that_the_save_failed(&runner));
+
+    choose(&mut runner, "Sample Serif");
+    assert!(!says_that_the_save_failed(&runner));
 }
