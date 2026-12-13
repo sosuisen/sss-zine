@@ -61,9 +61,13 @@ pub(super) struct Field {
 pub(super) const COLOR_CODE: &str = "色のコード";
 
 pub(super) fn color_code_area(runner: &TestingRunner) -> Option<Area> {
+    group_area(runner, COLOR_CODE)
+}
+
+pub(super) fn group_area(runner: &TestingRunner, name: &str) -> Option<Area> {
     runner.find(|node, element| {
         let accessibility = element.accessibility();
-        (accessibility.builder.label() == Some(COLOR_CODE)
+        (accessibility.builder.label() == Some(name)
             && accessibility.builder.role() == AccessibilityRole::Group)
             .then(|| area_of(&node))
     })
@@ -77,11 +81,14 @@ fn is_inside(area: Option<Area>, center: (f64, f64)) -> bool {
 }
 
 pub(super) fn color_code_field(runner: &TestingRunner) -> Field {
-    let area = color_code_area(runner);
+    field_in(runner, COLOR_CODE).expect("missing the color code field")
+}
+
+pub(super) fn field_in(runner: &TestingRunner, name: &str) -> Option<Field> {
+    let area = group_area(runner, name);
     text_inputs(runner)
         .into_iter()
         .find(|field| is_inside(area, field.center))
-        .expect("missing the color code field")
 }
 
 pub(super) fn fields(runner: &TestingRunner) -> Vec<Field> {
