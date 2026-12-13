@@ -119,6 +119,23 @@ fn corner_handle_stops_when_the_shorter_side_reaches_10_pixels() {
     }
 }
 
+// 短いほうの辺が10pxより短い画像は、角のハンドルをつかんだまま動かさなければ、大きさが変わらない。縮める限りは、ドラッグを始めたときの大きさより大きくならない。100px×5pxの画像で確かめる。
+#[test]
+fn corner_handle_of_a_thin_image_does_not_jump_when_grabbed() {
+    let mut model = model_with_sheet();
+    drop_at(&mut model, &png("sample.png", 100, 5), 500., 400.);
+    let [(x, y, width, height)] = frames(&model)[..] else {
+        panic!("one image is on the sheet");
+    };
+    let corner = ((x + width as i32) as f32, (y + height as i32) as f32);
+
+    resize(&mut model, ResizeHandle::BottomRight, corner, (100, 5));
+    assert_eq!(frames(&model), [(x, y, 100, 5)]);
+
+    resize(&mut model, ResizeHandle::BottomRight, (0., 0.), (100, 5));
+    assert_eq!(frames(&model), [(x, y, 100, 5)]);
+}
+
 // リサイズした画像は、新しい位置と大きさで保存される。保存するPNGの画素は、元の200px×100pxのままである。読み解いた画像も、元の画素を持つ。
 #[test]
 fn resized_image_is_saved_at_its_new_size_with_the_original_pixels() {
