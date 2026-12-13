@@ -13,7 +13,7 @@ pub(super) fn change_font_family(model: &mut Model, family: Option<&str>) -> Vec
         .expect("a text object is selected")
         .handle(TextSelectedEvent::FontFamilyChanged(
             family.map(str::to_owned),
-        ));
+        ))
 }
 
 fn font_families(model: &Model) -> Vec<Option<String>> {

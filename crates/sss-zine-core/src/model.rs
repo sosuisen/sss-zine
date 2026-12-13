@@ -58,12 +58,14 @@ impl Model {
     /// The size of the last sheet comes from it. Settings that cannot be understood give
     /// the default size.
     pub fn new(settings: Option<&str>) -> Self {
-        let last_sheet_size = settings
-            .and_then(settings::last_sheet_size)
-            .unwrap_or_default();
+        let settings = settings.and_then(settings::read_settings);
+        let (last_sheet_size, last_font_family) = match settings {
+            Some(settings) => (settings.last_sheet_size, settings.last_font_family),
+            None => (None, None),
+        };
         Self {
-            last_sheet_size,
-            last_font_family: None,
+            last_sheet_size: last_sheet_size.unwrap_or_default(),
+            last_font_family,
             sheet: None,
             selection: Selection::NoSelection,
             view_size: None,
@@ -75,7 +77,8 @@ impl Model {
         }
     }
 
-    /// Returns the size of the sheet made at the last launch, or the default size.
+    /// Returns the size of the last sheet that was made, at this launch or an earlier one,
+    /// or the default size.
     pub fn last_sheet_size(&self) -> SheetSize {
         self.last_sheet_size
     }
@@ -333,10 +336,16 @@ impl Model {
             "contract: SheetSizeChosen must not arrive when a sheet exists"
         );
         self.sheet = Some(Sheet::new(size, Vec::new()));
+        self.last_sheet_size = size;
         self.artist_acted();
-        vec![Effect::File(FileEffect::WriteSettings(
-            settings::settings_of(size),
-        ))]
+        vec![self.settings_effect()]
+    }
+
+    fn settings_effect(&self) -> Effect {
+        Effect::File(FileEffect::WriteSettings(settings::settings_of(
+            self.last_sheet_size,
+            self.last_font_family.as_deref(),
+        )))
     }
 
     fn drop_files(&mut self, paths: Vec<PathBuf>, at: Option<(f32, f32)>) -> Vec<Effect> {
@@ -522,13 +531,13 @@ pub struct SelectedText<'a> {
 }
 
 impl SelectedText<'_> {
-    /// Handles an event from the screen.
+    /// Handles an event from the screen, and returns what the outside must do next.
     ///
     /// # Panics
     ///
     /// Panics when the selected text is not on the sheet.
     /// The model does not let this happen.
-    pub fn handle(&mut self, event: TextSelectedEvent) {
+    pub fn handle(&mut self, event: TextSelectedEvent) -> Vec<Effect> {
         match event {
             TextSelectedEvent::CharactersTyped(characters) => {
                 self.text_mut().text.push_str(&characters);
@@ -561,8 +570,10 @@ impl SelectedText<'_> {
                 self.text_mut().font_family.clone_from(&family);
                 self.model.last_font_family = family;
                 self.model.artist_acted();
+                return vec![self.model.settings_effect()];
             }
         }
+        Vec::new()
     }
 
     fn text_mut(&mut self) -> &mut TextObject {
