@@ -458,6 +458,18 @@ fn cursor_over_a_handle_shows_the_direction_of_its_resize() {
     }
 }
 
+// 画像のハンドルの上でも、カーソルは、テキストオブジェクトと同じリサイズの形になる。
+#[test]
+fn cursor_over_a_handle_of_an_image_shows_the_direction_of_its_resize() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_image(&dir);
+
+    for (name, cursor) in HANDLE_CURSORS {
+        let center = handle_center(&runner, name);
+        assert_eq!(cursor_at(&mut runner, center), cursor, "{name}");
+    }
+}
+
 // ハンドルのない所では、カーソルは、ふつうの矢印のままである。
 #[test]
 fn cursor_away_from_the_handles_stays_the_default_arrow() {
