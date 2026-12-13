@@ -361,18 +361,16 @@ fn closing_the_settings_while_the_file_dialog_is_open_does_not_panic() {
     let dir = TempDir::new().unwrap();
     let file = image_file(dir.path(), "sample.png", (100, 50), RED);
     let dialog = FakeDialog::choosing_background(file);
+    dialog.hold_background(true);
     let mut runner = show_settings(&dir, &dialog);
-    press_down(&mut runner, SELECT);
-    let events = vec![
-        mouse_at(&runner, MouseEventName::MouseUp, SELECT),
-        mouse_at(&runner, MouseEventName::MouseDown, CLOSE),
-        mouse_at(&runner, MouseEventName::MouseUp, CLOSE),
-    ];
+    click_label(&mut runner, SELECT);
 
-    send_in_one_batch(&mut runner, events);
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    click_label(&mut runner, CLOSE);
 
     assert!(!has_label(&runner, TITLE));
+    assert!(!has_label(&runner, ACTUAL));
+    dialog.hold_background(false);
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
     assert!(has_label(&runner, ACTUAL));
     click_label(&mut runner, FIT);
     assert_eq!(color_at(&mut runner, 300., 200.), RED);
