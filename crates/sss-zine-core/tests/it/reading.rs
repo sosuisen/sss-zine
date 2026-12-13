@@ -23,7 +23,7 @@ fn rgba_png(width: u32, height: u32) -> Vec<u8> {
     encoded(RgbaImage::new(width, height), ImageFormat::Png)
 }
 
-fn file_of(manifest: &Value) -> Vec<u8> {
+pub(super) fn file_of(manifest: &Value) -> Vec<u8> {
     zip_of(&[
         ("manifest.json", manifest.to_string().into_bytes()),
         ("images/1.png", rgba_png(4, 3)),
