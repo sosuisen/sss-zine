@@ -354,14 +354,14 @@ fn sheet_rect(
 }
 
 fn resize_handles(view: SheetViewState, model: &Model, scale: f32, bottom: usize) -> Vec<Element> {
-    let Some(text) = model.selected_object().and_then(Object::as_text) else {
+    let Some(object) = model.selected_object() else {
         return Vec::new();
     };
-    shown_handles(text.width(), text.height(), scale)
+    shown_handles(object.width(), object.height(), scale)
         .into_iter()
         .enumerate()
         .map(|(index, handle)| {
-            resize_handle(text, handle, scale, object_layer(bottom + index))
+            resize_handle(object, handle, scale, object_layer(bottom + index))
                 .on_pointer_down(move |event: Event<PointerEventData>| {
                     view.on_handle_down(handle, &event);
                 })
