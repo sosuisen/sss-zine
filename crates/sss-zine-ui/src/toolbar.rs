@@ -71,6 +71,7 @@ pub(crate) fn toolbar(
                 .cross_align(Alignment::Center)
                 .spacing(8.)
                 .child(FontFamilyMenu {
+                    id: text.id(),
                     font_family: text.font_family().map(str::to_owned),
                     families: text_tools.families,
                     focus: text_tools.font_family_focus,
