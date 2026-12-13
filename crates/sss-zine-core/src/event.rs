@@ -189,9 +189,12 @@ pub enum ImageSelectedEvent {
     /// The artist dragged a handle of the image.
     ///
     /// A handle on a side moves the side to the point, in pixels of the sheet.
-    /// The opposite side stays where it is.
-    /// The point is rounded to whole pixels.
-    /// The width and the height stop at 10 pixels.
+    /// A handle on a corner keeps `ratio`. It follows the point across or down, the one
+    /// that makes the image larger.
+    /// The opposite side or corner stays where it is.
+    /// The point is rounded to whole pixels, and so are the new width and height.
+    /// The width and the height stop at 10 pixels. A corner stops when the shorter side
+    /// reaches 10 pixels.
     Resized {
         /// The handle that the artist dragged.
         handle: ResizeHandle,
@@ -204,6 +207,7 @@ pub enum ImageSelectedEvent {
         /// The width and the height whose ratio a handle on a corner keeps.
         ///
         /// The screen sends the size of the image when the drag started.
+        /// Neither of them may be 0.
         ratio: (u32, u32),
     },
 }
