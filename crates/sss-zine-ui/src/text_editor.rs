@@ -70,12 +70,15 @@ impl TextEditing {
     }
 
     fn on_key_down(&self, id: ObjectId, event: &KeyboardEventData) {
-        if is_other_shortcut(event) || !self.follows(id) {
+        let Some(key) = editor_key(event) else {
+            return;
+        };
+        if !self.follows(id) {
             return;
         }
         let mut editable = self.editable;
         editable.process_event(EditableEvent::KeyDown {
-            key: &event.key,
+            key: &key,
             modifiers: event.modifiers,
             editor_line: Some(EditorLine::SingleParagraph),
             holder: Some(&self.holder.peek()),
@@ -107,13 +110,16 @@ impl TextEditing {
     }
 }
 
-fn is_other_shortcut(event: &KeyboardEventData) -> bool {
+fn editor_key(event: &KeyboardEventData) -> Option<Key> {
     let has_shortcut_key = event.modifiers.ctrl() || event.modifiers.meta();
     match &event.key {
         Key::Character(letter) if has_shortcut_key => {
-            !SHORTCUT_LETTERS.contains(&letter.to_lowercase().as_str())
+            let letter = letter.to_lowercase();
+            SHORTCUT_LETTERS
+                .contains(&letter.as_str())
+                .then_some(Key::Character(letter))
         }
-        _ => false,
+        key => Some(key.clone()),
     }
 }
 
