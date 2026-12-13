@@ -193,8 +193,8 @@ pub enum ImageSelectedEvent {
     /// that makes the image larger.
     /// The opposite side or corner stays where it is.
     /// The point is rounded to whole pixels, and so are the new width and height.
-    /// The width and the height stop at 10 pixels. A corner stops when the shorter side
-    /// reaches 10 pixels.
+    /// A side stops at 10 pixels. A corner stops when the shorter side reaches 10 pixels.
+    /// If the image was smaller when the drag started, a corner stops at the size in `ratio`.
     Resized {
         /// The handle that the artist dragged.
         handle: ResizeHandle,
