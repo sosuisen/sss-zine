@@ -137,6 +137,31 @@ fn assert_shifted_by(shift: (f32, f32), expected: f32) {
     );
 }
 
+fn peak_tint(picture: &RgbaImage, area: Area) -> i32 {
+    let right = ((area.left + area.width) as u32).min(picture.width());
+    let bottom = ((area.top + area.height) as u32).min(picture.height());
+    (area.top.max(0.) as u32..bottom)
+        .flat_map(|y| (area.left.max(0.) as u32..right).map(move |x| (x, y)))
+        .map(|(x, y)| {
+            let [red, green, _, _] = picture.get_pixel(x, y).0;
+            i32::from(red) - i32::from(green)
+        })
+        .max()
+        .unwrap_or_default()
+}
+
+fn assert_blurred(sharp: (&RgbaImage, Area), blurred: (&RgbaImage, Area)) {
+    let sharp_width = tinted_width(sharp.0, sharp.1);
+    let blurred_width = tinted_width(blurred.0, blurred.1);
+    assert!(
+        blurred_width > sharp_width + 8.,
+        "{sharp_width} {blurred_width}"
+    );
+    assert!(peak_tint(sharp.0, sharp.1) >= 250);
+    let peak = peak_tint(blurred.0, blurred.1);
+    assert!((90..=150).contains(&peak), "{peak}");
+}
+
 fn tinted_width(picture: &RgbaImage, area: Area) -> f32 {
     let tinted = bounds(picture, area, is_tinted).expect("missing the shadow");
     tinted.right - tinted.left
@@ -173,15 +198,13 @@ fn shadow_that_is_off_is_not_drawn() {
     assert_eq!(bounds(&picture, area, is_tinted), None);
 }
 
-// ぼかしを20%にすると、影の色が混じる範囲は、ぼかしが0%のときより、横に広がる。
+// ぼかしを20%（48pxの文字で9.6px、ぼかしの強さはその半分）にすると、影の色が混じる範囲は、ぼかしが0%のときより横に広がり、影のいちばん濃いところは、塗りつぶした赤より薄くなる。薄さは、ぼかしの強さが半分でも2倍でもないことが分かる範囲にある。
 #[test]
-fn blurred_shadow_spreads_wider_than_a_sharp_one() {
+fn blurred_shadow_spreads_wider_and_paler_than_a_sharp_one() {
     let (sharp, sharp_area) = screen_picture(&SHARP, false);
     let (blurred, blurred_area) = screen_picture(&Shadow { blur: 20, ..SHARP }, false);
 
-    let sharp = tinted_width(&sharp, sharp_area);
-    let blurred = tinted_width(&blurred, blurred_area);
-    assert!(blurred > sharp + 8., "{sharp} {blurred}");
+    assert_blurred((&sharp, sharp_area), (&blurred, blurred_area));
 }
 
 // 選択して文字を打てる形になったテキストオブジェクトにも、選択していないときと同じ大きさの影が、ほぼ同じ位置（3px以内）に描かれる。
@@ -210,13 +233,42 @@ fn shadow_is_drawn_shifted_in_the_exported_png() {
     assert_eq!(bounds(&picture, area, is_tinted), None);
 }
 
-// 書き出したPNGでも、ぼかしを20%にすると、影の色が混じる範囲は、ぼかしが0%のときより、横に広がる。
+// 書き出したPNGでも、ぼかしを20%にすると、影は、画面と同じく横に広がり、薄くなる。
 #[test]
-fn blurred_shadow_spreads_wider_in_the_exported_png() {
+fn blurred_shadow_spreads_wider_and_paler_in_the_exported_png() {
     let (sharp, sharp_area) = png_picture(&SHARP);
     let (blurred, blurred_area) = png_picture(&Shadow { blur: 20, ..SHARP });
 
-    let sharp = tinted_width(&sharp, sharp_area);
-    let blurred = tinted_width(&blurred, blurred_area);
-    assert!(blurred > sharp + 8., "{sharp} {blurred}");
+    assert_blurred((&sharp, sharp_area), (&blurred, blurred_area));
+}
+
+fn shrunk_file(dir: &Path) -> PathBuf {
+    let manifest = r##"{"version": 1, "sheet": {"width": 2400, "height": 1600}, "objects": [{"type": "text", "x": 400, "y": 400, "width": 1600, "height": 800, "font_size": 200, "shadow": true, "shadow_x": 20, "shadow_y": 20, "shadow_blur": 0, "shadow_color": "#ff0000", "text": "Sample"}]}"##;
+    let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+    zip.start_file("manifest.json", options).unwrap();
+    zip.write_all(manifest.as_bytes()).unwrap();
+    let path = dir.join("shrunk.zine");
+    fs::write(&path, zip.finish().unwrap().into_inner()).unwrap();
+    path
+}
+
+// 大きな台紙が縮めて描かれるときは、影のずれも、文字と同じ割合で縮む。200pxの文字の20%のずれは、40pxに縮める割合を掛けた長さになる。
+#[test]
+fn shadow_on_a_shrunk_sheet_is_shifted_at_the_same_scale() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::default();
+    dialog.open(Some(shrunk_file(dir.path())));
+    let mut runner = show(&dir, &dialog);
+    let open = label_area(&runner, |text| text == OPEN).expect("missing the open button");
+    click(&mut runner, open.center());
+    press_discard(&mut runner);
+    runner.sync_and_update();
+    let text = text_areas(&runner)[0];
+    let scale = text.width / 1600.;
+    assert!(scale < 0.5, "{scale}");
+
+    let picture = screen(&mut runner);
+
+    assert_shifted_by(shift(&picture, around(text)), 40. * scale);
 }

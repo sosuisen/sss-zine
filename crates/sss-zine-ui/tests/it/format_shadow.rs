@@ -335,6 +335,19 @@ fn keys_in_a_shadow_field_stay_there_and_enter_returns_the_focus() {
     assert_eq!(input(&runner, BLUR).text, "12");
 }
 
+// 影のチェックボックスを押した後に打った文字は、選んでいるテキストオブジェクトに入らない。
+#[test]
+fn keys_typed_after_pressing_the_shadow_check_box_do_not_reach_the_text_object() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = show_one(&dir);
+    press_choice(&mut runner, SHADOW);
+
+    runner.write_text("x");
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+
+    assert_eq!(shown_characters(&runner), [NEW_TEXT]);
+}
+
 // 影の欄にフォーカスがあるときにEscを押すと、書式のダイアログは閉じない。次のEscで閉じる。
 #[test]
 fn escape_with_a_shadow_field_focused_keeps_the_dialog_once() {
