@@ -1,20 +1,14 @@
 use freya::prelude::*;
-use sss_zine_core::{Event as ModelEvent, SHEET_SIZE_PRESETS, Sheet, SheetSize, SheetSizePreset};
+use sss_zine_core::{Event as ModelEvent, SHEET_SIZE_PRESETS, SheetSize, SheetSizePreset};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
     FileDialogs, backdrop,
     background::{background_picker, choose_background, color_of},
-    dialog_frame, message, overlay, send,
+    dialog_frame, message, send,
 };
 
 const NO_PRESET: &str = "ユーザー指定値";
-
-#[derive(Clone, Copy, PartialEq)]
-pub(crate) enum SheetSizePurpose {
-    Create,
-    Resize,
-}
 
 #[derive(PartialEq)]
 pub(crate) struct SheetSizeDialog {
@@ -22,7 +16,6 @@ pub(crate) struct SheetSizeDialog {
     pub(crate) dispatcher: State<Dispatcher>,
     pub(crate) dialogs: State<FileDialogs>,
     pub(crate) shown: State<bool>,
-    pub(crate) purpose: SheetSizePurpose,
 }
 
 impl Component for SheetSizeDialog {
@@ -31,15 +24,8 @@ impl Component for SheetSizeDialog {
         let dispatcher = self.dispatcher;
         let dialogs = self.dialogs;
         let mut shown = self.shown;
-        let purpose = self.purpose;
         let model = store.peek();
-        let first = match purpose {
-            SheetSizePurpose::Create => model.model().last_sheet_size(),
-            SheetSizePurpose::Resize => model
-                .model()
-                .sheet()
-                .map_or(model.model().last_sheet_size(), Sheet::size),
-        };
+        let first = model.model().last_sheet_size();
         let last_background = color_of(model.model().last_background());
         drop(model);
         let width = use_state(move || first.width().to_string());
@@ -52,53 +38,32 @@ impl Component for SheetSizeDialog {
             let Ok(size) = SheetSize::parse(&width.read(), &height.read()) else {
                 return;
             };
-            match purpose {
-                SheetSizePurpose::Create => {
-                    create_sheet(store, dispatcher, dialogs, size, *background.read());
-                }
-                SheetSizePurpose::Resize => {
-                    shown.set(false);
-                    send(
-                        store,
-                        dispatcher,
-                        dialogs,
-                        ModelEvent::SheetSizeChanged(size),
-                    );
-                }
-            }
+            create_sheet(store, dispatcher, dialogs, size, *background.read());
         };
 
         let mut dialog = dialog_frame()
             .child(label().font_size(20.).text("台紙サイズ"))
             .child(preset_menu(size.ok(), width, height))
             .child(side_field("横", width))
-            .child(side_field("縦", height));
-        if purpose == SheetSizePurpose::Create {
-            dialog = dialog.child(background_row(background));
-        }
+            .child(side_field("縦", height))
+            .child(background_row(background));
         if size.is_err() {
             dialog = dialog.child(message(invalid_size_text()));
         }
-        dialog = dialog
-            .child(
-                Button::new()
-                    .enabled(size.is_ok())
-                    .on_press(on_confirm)
-                    .child(match purpose {
-                        SheetSizePurpose::Create => "作成",
-                        SheetSizePurpose::Resize => "変更",
-                    }),
-            )
-            .child(
-                Button::new()
-                    .on_press(move |_| shown.set(false))
-                    .child("キャンセル"),
-            );
-
-        match purpose {
-            SheetSizePurpose::Create => backdrop(dialog),
-            SheetSizePurpose::Resize => overlay(dialog),
-        }
+        backdrop(
+            dialog
+                .child(
+                    Button::new()
+                        .enabled(size.is_ok())
+                        .on_press(on_confirm)
+                        .child("作成"),
+                )
+                .child(
+                    Button::new()
+                        .on_press(move |_| shown.set(false))
+                        .child("キャンセル"),
+                ),
+        )
     }
 }
 
