@@ -27,7 +27,7 @@ fn first_line_start(runner: &TestingRunner) -> (f32, f32) {
 
 fn second_line_start(runner: &TestingRunner) -> (f32, f32) {
     let area = text_area(runner);
-    (area.left + 1., area.top + area.height * 3. / 4.)
+    (area.left + 1., area.top + area.height * 9. / 10.)
 }
 
 fn click_at(runner: &mut TestingRunner, at: (f32, f32)) {
