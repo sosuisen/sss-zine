@@ -10,7 +10,7 @@ use crate::{
     color_code::{
         COLOR_CODE, color_code_field, invalid_color_code_text, parse_code, use_apply_on_blur,
     },
-    dialog_frame, dismiss_button, message, overlay,
+    dialog_frame, dismiss_button, is_dialog_escape, message, overlay,
     rgb::{color_of, rgb_of},
     send,
 };
@@ -55,6 +55,9 @@ impl Component for SheetSizeDialog {
         };
         let code_focus = use_a11y();
         use_apply_on_blur([code_focus], apply_code);
+        let width_focus = use_a11y();
+        let height_focus = use_a11y();
+        let was_confirming = store.read().model().confirming_leave().is_some();
 
         let size = SheetSize::parse(&width.read(), &height.read());
 
@@ -77,8 +80,8 @@ impl Component for SheetSizeDialog {
         let mut dialog = dialog_frame()
             .child(label().font_size(20.).text("台紙サイズ"))
             .child(preset_menu(size.ok(), width, height, |_| {}))
-            .child(side_field("横", side_input(width)))
-            .child(side_field("縦", side_input(height)))
+            .child(side_field("横", side_input(width).a11y_id(width_focus)))
+            .child(side_field("縦", side_input(height).a11y_id(height_focus)))
             .child(background_row(
                 *background.read(),
                 move |color| {
@@ -112,7 +115,8 @@ impl Component for SheetSizeDialog {
             backdrop(dialog)
         };
         frame.on_global_key_down(move |event: Event<KeyboardEventData>| {
-            if event.key == Key::Named(NamedKey::Escape) && *shown.peek() {
+            let fields = [code_focus, width_focus, height_focus];
+            if is_dialog_escape(&event, store, was_confirming, &fields) && *shown.peek() {
                 shown.set(false);
             }
         })
