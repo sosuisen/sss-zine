@@ -79,10 +79,30 @@ fn corner_handle_of_an_image_keeps_the_ratio_and_follows_the_larger_change() {
 #[test]
 fn corner_handle_stops_when_the_shorter_side_reaches_10_pixels() {
     let cases = [
-        (ResizeHandle::BottomRight, (0., 0.), (200, 100), (400, 350, 20, 10)),
-        (ResizeHandle::TopLeft, (900., 900.), (200, 100), (580, 440, 20, 10)),
-        (ResizeHandle::BottomLeft, (900., 0.), (100, 300), (590, 350, 10, 30)),
-        (ResizeHandle::TopRight, (0., 900.), (100, 300), (400, 420, 10, 30)),
+        (
+            ResizeHandle::BottomRight,
+            (0., 0.),
+            (200, 100),
+            (400, 350, 20, 10),
+        ),
+        (
+            ResizeHandle::TopLeft,
+            (900., 900.),
+            (200, 100),
+            (580, 440, 20, 10),
+        ),
+        (
+            ResizeHandle::BottomLeft,
+            (900., 0.),
+            (100, 300),
+            (590, 350, 10, 30),
+        ),
+        (
+            ResizeHandle::TopRight,
+            (0., 900.),
+            (100, 300),
+            (400, 420, 10, 30),
+        ),
     ];
 
     for (handle, to, ratio, expected) in cases {
