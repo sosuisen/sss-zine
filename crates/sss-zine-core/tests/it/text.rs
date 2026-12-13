@@ -21,7 +21,7 @@ pub(super) fn add_text(model: &mut Model) -> ObjectId {
     model
         .selected_text_mut()
         .unwrap()
-        .handle(TextSelectedEvent::CharactersTyped("テキスト".to_owned()));
+        .handle(TextSelectedEvent::TextChanged("テキスト".to_owned()));
     model.sheet().unwrap().objects().last().unwrap().id()
 }
 

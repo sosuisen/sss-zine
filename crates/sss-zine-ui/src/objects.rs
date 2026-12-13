@@ -1,10 +1,7 @@
 use std::{cell::RefCell, collections::HashMap, mem, rc::Rc, sync::Arc};
 
 use freya::{elements::image::ImageHandle, engine::prelude::AlphaType, prelude::*};
-use sss_zine_core::{
-    ImageObject, Object, ObjectId, ResizeHandle, Sheet, TextObject, TextSelectedEvent,
-};
-use sss_zine_dispatcher::{Dispatcher, Store};
+use sss_zine_core::{ImageObject, Object, ObjectId, ResizeHandle, Sheet, TextObject};
 
 use crate::background::color_of;
 
@@ -29,6 +26,10 @@ pub(crate) fn text_view(
 }
 
 pub(crate) fn text_paragraph(object: &TextObject, scale: f32, layer: i16) -> Paragraph {
+    text_frame(object, scale, layer).span(object.text().to_owned())
+}
+
+pub(crate) fn text_frame(object: &TextObject, scale: f32, layer: i16) -> Paragraph {
     paragraph()
         .key(object.id())
         .layer(layer)
@@ -44,47 +45,6 @@ pub(crate) fn text_paragraph(object: &TextObject, scale: f32, layer: i16) -> Par
         .map(object.font_family(), |el, family| {
             el.font_family(family.to_owned())
         })
-        .span(object.text().to_owned())
-}
-
-pub(crate) fn selected_text_view(
-    object: &TextObject,
-    composition: String,
-    scale: f32,
-    layer: i16,
-    focus: AccessibilityId,
-    mut store: State<Store>,
-    dispatcher: State<Dispatcher>,
-) -> Element {
-    let caret = object.text().encode_utf16().count() + composition.encode_utf16().count();
-    let mut send = move |event: TextSelectedEvent| {
-        if let Some(mut text) = dispatcher.peek().selected_text(&mut store.write()) {
-            text.dispatch(event);
-        }
-    };
-    text_view(object, scale, layer, focus)
-        .span(Span::new(composition).text_decoration(TextDecoration::Underline))
-        .cursor_index(caret)
-        .cursor_color((0, 0, 0))
-        .a11y_focusable(true)
-        .a11y_role(AccessibilityRole::MultilineTextInput)
-        .on_key_down(move |event: Event<KeyboardEventData>| {
-            let has_shortcut_key = event
-                .modifiers
-                .intersects(Modifiers::CONTROL | Modifiers::META);
-            match &event.key {
-                Key::Character(characters) if !has_shortcut_key => {
-                    send(TextSelectedEvent::CharactersTyped(characters.clone()));
-                }
-                Key::Named(NamedKey::Backspace) => send(TextSelectedEvent::BackspacePressed),
-                Key::Named(NamedKey::Enter) => send(TextSelectedEvent::EnterPressed),
-                _ => {}
-            }
-        })
-        .on_ime_preedit(move |event: Event<ImePreeditEventData>| {
-            send(TextSelectedEvent::CompositionChanged(event.text.clone()));
-        })
-        .into_element()
 }
 
 pub(crate) fn object_layer(index: usize) -> i16 {
