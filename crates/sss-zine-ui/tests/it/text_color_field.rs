@@ -66,7 +66,7 @@ fn press_events(runner: &TestingRunner, name: &str) -> Vec<PlatformEvent> {
     click_events(at)
 }
 
-fn click_events(at: (f32, f32)) -> Vec<PlatformEvent> {
+pub(super) fn click_events(at: (f32, f32)) -> Vec<PlatformEvent> {
     [
         MouseEventName::MouseMove,
         MouseEventName::MouseDown,
