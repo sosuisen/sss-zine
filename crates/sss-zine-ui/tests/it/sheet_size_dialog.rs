@@ -4,10 +4,12 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
-use super::sheet_view::{cancelled_dialogs, start_new_sheet};
+use super::sheet_view::{cancelled_dialogs, label_area, start_new_sheet};
 
 const DIALOG_TITLE: &str = "台紙サイズ";
 const CREATE: &str = "作成";
+const CANCEL: &str = "キャンセル";
+const NEW_SHEET: &str = "新規作成";
 const A4: &str = "A4(144dpi) - 1192x1684";
 const POSTCARD: &str = "はがき(288dpi) - 1134x1678";
 const THREE_TO_FOUR: &str = "3:4 - 1200x1600";
@@ -373,4 +375,58 @@ fn choosing_the_postcard_preset_fills_its_size() {
 
     assert_eq!(field_texts(&runner), ("1134".into(), "1678".into()));
     assert!(has_label(&runner, POSTCARD));
+}
+
+// 台紙サイズのダイアログには、「作成」の右に「キャンセル」のボタンがある。2つのボタンは、同じ高さに並ぶ。
+#[test]
+fn cancel_button_is_right_of_the_create_button() {
+    let dir = TempDir::new().unwrap();
+
+    let runner = launch(dir.path());
+
+    let create = label_area(&runner, |text| text == CREATE).expect("missing the create button");
+    let cancel = label_area(&runner, |text| text == CANCEL).expect("missing the cancel button");
+    assert!(create.right() < cancel.left, "{create:?} {cancel:?}");
+    assert_eq!(create.center().1, cancel.center().1);
+}
+
+// 「キャンセル」を押すと、台紙サイズのダイアログが閉じ、スタートアップダイアログに戻る。台紙は作られない。
+#[test]
+fn cancel_goes_back_to_the_start_up_dialog() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+
+    click_label(&mut runner, CANCEL);
+
+    assert!(has_label(&runner, NEW_SHEET));
+    assert!(has_label(&runner, "保存したファイルを開く"));
+    assert!(!has_label(&runner, DIALOG_TITLE));
+    assert!(!has_label(&runner, "1192px × 1684px"));
+}
+
+// 「キャンセル」で戻ると、入力欄に打った値は捨てられる。もう一度「新規作成」を押すと、前回の台紙のサイズが入っている。
+#[test]
+fn cancel_drops_the_typed_values() {
+    let dir = TempDir::new().unwrap();
+    save_last_size(dir.path(), 640, 480);
+    let mut runner = launch(dir.path());
+    type_into_width(&mut runner, "9");
+
+    click_label(&mut runner, CANCEL);
+    click_label(&mut runner, NEW_SHEET);
+
+    assert_eq!(field_texts(&runner), ("640".into(), "480".into()));
+}
+
+// Escを押しても、スタートアップダイアログには戻らない。
+#[test]
+fn escape_does_not_go_back_to_the_start_up_dialog() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+
+    runner.press_key(Key::Named(NamedKey::Escape));
+    runner.sync_and_update();
+
+    assert!(has_label(&runner, DIALOG_TITLE));
+    assert!(!has_label(&runner, NEW_SHEET));
 }
