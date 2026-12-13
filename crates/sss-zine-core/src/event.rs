@@ -1,6 +1,8 @@
 use std::path::PathBuf;
 
-use crate::{BackgroundImageChoice, FontSize, Leave, ObjectId, ResizeHandle, RgbColor, SheetSize};
+use crate::{
+    BackgroundImageChoice, FontSize, Leave, ObjectId, ResizeHandle, RgbColor, SheetSize, TextAlign,
+};
 
 /// What the outside tells the model: what the artist did, and the answers to the effects.
 #[derive(Debug, Clone, PartialEq)]
@@ -372,4 +374,18 @@ pub enum TextSelectedEvent {
     ///
     /// The whole text object gets the color.
     ColorChanged(RgbColor),
+    /// The artist turned bold on or off.
+    ///
+    /// The whole text object gets it. The model remembers the choice for the next new text
+    /// object, even when the text object has it already. Choosing what the text object has
+    /// already is not an operation of the artist, so it keeps the failure messages.
+    BoldChanged(bool),
+    /// The artist turned italic on or off.
+    ///
+    /// It is handled like [`TextSelectedEvent::BoldChanged`].
+    ItalicChanged(bool),
+    /// The artist chose how the lines sit.
+    ///
+    /// It is handled like [`TextSelectedEvent::BoldChanged`].
+    AlignChanged(TextAlign),
 }

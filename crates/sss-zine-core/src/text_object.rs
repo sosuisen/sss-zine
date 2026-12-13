@@ -1,4 +1,4 @@
-use crate::{ObjectId, RgbColor, resize::Frame};
+use crate::{ObjectId, RgbColor, TextAlign, resize::Frame, text_format::TextFormat};
 
 /// A text on the sheet.
 ///
@@ -12,6 +12,7 @@ pub struct TextObject {
     pub(crate) font_size: u32,
     pub(crate) font_family: Option<String>,
     pub(crate) color: RgbColor,
+    pub(crate) format: TextFormat,
     pub(crate) width: u32,
     pub(crate) height: u32,
     pub(crate) x: i32,
@@ -44,6 +45,21 @@ impl TextObject {
     /// Returns the color of the characters.
     pub fn color(&self) -> RgbColor {
         self.color
+    }
+
+    /// Returns whether the characters are bold.
+    pub fn is_bold(&self) -> bool {
+        self.format.bold
+    }
+
+    /// Returns whether the characters are italic.
+    pub fn is_italic(&self) -> bool {
+        self.format.italic
+    }
+
+    /// Returns how the lines sit between the left and the right sides of the frame.
+    pub fn align(&self) -> TextAlign {
+        self.format.align
     }
 
     /// Returns the width of the frame in pixels of the sheet.

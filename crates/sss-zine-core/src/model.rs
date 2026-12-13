@@ -7,6 +7,7 @@ use crate::{
     extension::{PNG_EXTENSION, with_extension},
     image_object::{DecodedImage, decode},
     settings,
+    text_format::TextFormat,
     zine_file::{self, MAX_SAVE_FILE_SIZE, ReadZineError, ZINE_EXTENSION},
 };
 
@@ -60,6 +61,7 @@ pub struct Model {
     last_font_family: Option<String>,
     last_background: RgbColor,
     last_text_color: RgbColor,
+    last_text_format: TextFormat,
     sheet: Option<Sheet>,
     selection: Selection,
     view_size: Option<(f32, f32)>,
@@ -99,6 +101,7 @@ impl Model {
             last_font_family: settings.last_font_family,
             last_background: settings.last_background.unwrap_or(RgbColor::WHITE),
             last_text_color: settings.last_text_color.unwrap_or(RgbColor::BLACK),
+            last_text_format: settings.last_text_format,
             sheet: None,
             selection: Selection::NoSelection,
             view_size: None,
@@ -669,6 +672,7 @@ impl Model {
             self.last_font_family.as_deref(),
             self.last_background,
             self.last_text_color,
+            self.last_text_format,
         )))
     }
 
@@ -776,6 +780,7 @@ impl Model {
             font_size: NEW_TEXT_FONT_SIZE,
             font_family: self.last_font_family.clone(),
             color: self.last_text_color,
+            format: self.last_text_format,
             width: NEW_TEXT_WIDTH,
             height: NEW_TEXT_HEIGHT,
             x: (center.0 - NEW_TEXT_WIDTH as f32 / 2.).round() as i32,
@@ -993,6 +998,15 @@ impl SelectedText<'_> {
                 self.model.last_text_color = color;
                 return vec![self.model.settings_effect()];
             }
+            TextSelectedEvent::BoldChanged(bold) => {
+                return self.change_format(|format| format.bold = bold);
+            }
+            TextSelectedEvent::ItalicChanged(italic) => {
+                return self.change_format(|format| format.italic = italic);
+            }
+            TextSelectedEvent::AlignChanged(align) => {
+                return self.change_format(|format| format.align = align);
+            }
             TextSelectedEvent::FontFamilyChanged(family) => {
                 if self.text_mut().font_family != family {
                     self.text_mut().font_family.clone_from(&family);
@@ -1003,6 +1017,17 @@ impl SelectedText<'_> {
             }
         }
         Vec::new()
+    }
+
+    fn change_format(&mut self, change: impl Fn(&mut TextFormat)) -> Vec<Effect> {
+        let mut format = self.text_mut().format;
+        change(&mut format);
+        if self.text_mut().format != format {
+            self.text_mut().format = format;
+            self.model.artist_acted();
+        }
+        change(&mut self.model.last_text_format);
+        vec![self.model.settings_effect()]
     }
 
     fn text_mut(&mut self) -> &mut TextObject {

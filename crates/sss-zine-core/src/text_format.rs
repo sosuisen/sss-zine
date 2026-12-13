@@ -1,0 +1,37 @@
+/// How the lines of a text object sit between its left and right sides.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum TextAlign {
+    /// The lines start at the left side. This is the default.
+    #[default]
+    Left,
+    /// The lines are centered.
+    Center,
+    /// The lines end at the right side.
+    Right,
+    /// Every line but the last one is stretched to fill the width.
+    Justify,
+}
+
+impl TextAlign {
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Left => "left",
+            Self::Center => "center",
+            Self::Right => "right",
+            Self::Justify => "justify",
+        }
+    }
+
+    pub(crate) fn from_name(name: &str) -> Option<Self> {
+        [Self::Left, Self::Center, Self::Right, Self::Justify]
+            .into_iter()
+            .find(|align| align.name() == name)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) struct TextFormat {
+    pub(crate) bold: bool,
+    pub(crate) italic: bool,
+    pub(crate) align: TextAlign,
+}
