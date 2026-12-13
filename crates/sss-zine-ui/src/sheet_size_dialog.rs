@@ -193,6 +193,7 @@ pub(crate) fn side_input(mut value: State<String>) -> Input {
 
 pub(crate) fn side_field(name: &'static str, input: Input) -> impl IntoElement {
     rect()
+        .key(name)
         .horizontal()
         .cross_align(Alignment::Center)
         .spacing(8.)
