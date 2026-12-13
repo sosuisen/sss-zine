@@ -14,6 +14,7 @@ mod file_menu;
 mod font_families;
 mod font_family_menu;
 mod font_size_field;
+mod icon_button;
 mod object_panel;
 mod objects;
 mod os_dialog;
@@ -36,6 +37,7 @@ pub use clock::Clock;
 use file_dialogs::Answer;
 pub use file_dialogs::FileDialogs;
 pub use font_families::FontFamilies;
+use icon_button::{Icon, IconButton};
 pub use objects::shown_handles;
 use sheet_png::draw_sheet_png;
 use sheet_size_dialog::SheetSizeDialog;
@@ -213,10 +215,10 @@ fn open_button(
     store: State<Store>,
     dispatcher: State<Dispatcher>,
     dialogs: State<FileDialogs>,
-) -> Button {
-    Button::new()
-        .on_press(move |_| send(store, dispatcher, dialogs, ModelEvent::OpenPressed))
-        .child(OPEN)
+) -> IconButton {
+    IconButton::new(Icon::Open, OPEN, move |_| {
+        send(store, dispatcher, dialogs, ModelEvent::OpenPressed);
+    })
 }
 
 const DIALOG_WIDTH: f32 = 360.;
