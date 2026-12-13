@@ -65,12 +65,11 @@ struct MenuState {
 }
 
 impl MenuState {
-    fn choose(mut self, family: Option<String>, is_current: bool) {
-        if !is_current
-            && let Some(mut text) = self
-                .dispatcher
-                .peek()
-                .selected_text(&mut self.store.write())
+    fn choose(mut self, family: Option<String>) {
+        if let Some(mut text) = self
+            .dispatcher
+            .peek()
+            .selected_text(&mut self.store.write())
         {
             text.dispatch(TextSelectedEvent::FontFamilyChanged(family));
         }
@@ -182,7 +181,7 @@ fn font_row(index: usize, family: Option<String>, is_current: bool, menu: MenuSt
         .maybe(is_current, |el| el.background(CURRENT_ROW_COLOR))
         .on_press({
             let family = family.clone();
-            move |_| menu.choose(family.clone(), is_current)
+            move |_| menu.choose(family.clone())
         })
         .child(
             label()
