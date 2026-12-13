@@ -2,7 +2,7 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
-use super::dragging::{drag, point};
+use super::dragging::{drag, point, send_right_button};
 use super::selection::frame_areas;
 use super::sheet_view::{Area, assert_near, show_sheet};
 use super::text::add_sample_text;
@@ -58,7 +58,7 @@ fn grab_point(frame: Area) -> (f32, f32) {
     (frame.left + frame.width / 4., frame.top - 4.)
 }
 
-// 選択されているテキストオブジェクトの文字をクリックすると、カーソルが、クリックした所に動く。テキストオブジェクトは動かない。
+// 選択されているテキストオブジェクトの文字をクリックすると、カーソルが、クリックした所に動く。行の文字より右をクリックすると、その行の末尾に動く。テキストオブジェクトは動かない。
 #[test]
 fn click_on_the_selected_text_object_places_the_caret_there() {
     let dir = TempDir::new().unwrap();
@@ -72,6 +72,10 @@ fn click_on_the_selected_text_object_places_the_caret_there() {
     let first = first_line_start(&runner);
     click_at(&mut runner, first);
     assert_eq!(shown_texts(&runner)[0].cursor, Some(0));
+
+    let area = text_area(&runner);
+    click_at(&mut runner, (area.left + area.width - 2., first.1));
+    assert_eq!(shown_texts(&runner)[0].cursor, Some(4));
     assert_same_area(frame_areas(&runner)[0], frame);
 }
 
@@ -223,5 +227,50 @@ fn cursor_shows_where_the_text_object_can_be_grabbed() {
     assert_eq!(
         cursor_at(&mut runner, (x, frame.top + 10.)),
         CursorIcon::Text
+    );
+}
+
+// 右のボタンで枠の線を押してカーソルを動かしても、テキストオブジェクトは動かない。
+#[test]
+fn right_button_on_the_frame_line_does_not_move_the_text_object() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    let frame = frame_areas(&runner)[0];
+    let from = grab_point(frame);
+    let to = (from.0 + 40., from.1 + 30.);
+
+    send_right_button(&mut runner, MouseEventName::MouseDown, from);
+    runner.move_cursor(point(to));
+    runner.sync_and_update();
+    send_right_button(&mut runner, MouseEventName::MouseUp, to);
+
+    assert_same_area(frame_areas(&runner)[0], frame);
+}
+
+// 縮めて表示された台紙でも、つかめる所は、枠の線の外側8pxまでである。四隅の外側も、つかめる。
+#[test]
+fn grab_area_is_8px_around_the_frame_on_a_shrunk_sheet() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (2400, 1600));
+    add_sample_text(&mut runner);
+    let frame = frame_areas(&runner)[0];
+    let (right, bottom) = (frame.right(), frame.bottom());
+    let mut cursor_at = |at: (f32, f32)| {
+        runner.move_cursor(point(at));
+        runner.cursor_icon()
+    };
+
+    for at in [
+        (frame.left - 6., frame.top - 4.),
+        (right + 6., frame.top - 4.),
+        (frame.left - 6., bottom + 4.),
+        (right + 4., frame.top + frame.height / 4.),
+    ] {
+        assert_eq!(cursor_at(at), CursorIcon::Move, "{at:?}");
+    }
+    assert_eq!(
+        cursor_at((right + 12., frame.top - 4.)),
+        CursorIcon::Default
     );
 }
