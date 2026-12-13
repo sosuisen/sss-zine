@@ -1,9 +1,13 @@
+use std::time::Duration;
+
 use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
-use super::sheet_view::{Area, area_of, drop_files, label_area, plain_png, show_sheet};
-use super::text::{add_sample_text, click};
+use super::selection::frame_areas;
+use super::sheet_view::{Area, area_of, drop_files, label_area, plain_png, sheet_area, show_sheet};
+use super::text::{add_sample_text, click, items};
+use super::typing::{compose, type_characters};
 
 const DEFAULT_FONT: &str = "既定のフォント";
 const TEXT_OBJECT: &str = "テキストのオブジェクト";
@@ -89,6 +93,8 @@ fn shown_font_families(runner: &TestingRunner) -> Vec<Vec<String>> {
     })
 }
 
+type Close = fn(&mut TestingRunner);
+
 // フォントのメニューは、テキストオブジェクトを選択している間だけ、ツールバーのフォントサイズの入力欄の右に出る。新しいテキストオブジェクトでは、「既定のフォント」と出る。
 #[test]
 fn font_menu_shows_the_font_of_the_selected_text_object_only() {
@@ -155,4 +161,67 @@ fn chosen_row_changes_the_font_of_the_selected_text_object() {
     assert_eq!(shown_font_families(&runner), [["Mono Sample"]]);
     assert_eq!(menu(&runner).shown, "Mono Sample");
     assert!(rows(&runner).is_empty());
+}
+
+// 「既定のフォント」の行を押すと、テキストオブジェクトのフォントの指定がなくなる。メニューには「既定のフォント」と出る。
+#[test]
+fn default_font_row_removes_the_font_of_the_selected_text_object() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    choose(&mut runner, "Sample Serif");
+
+    choose(&mut runner, DEFAULT_FONT);
+
+    assert_eq!(shown_font_families(&runner), [Vec::<String>::new()]);
+    assert_eq!(menu(&runner).shown, DEFAULT_FONT);
+}
+
+// 一覧を開いても、テキストオブジェクトの選択は外れない。開いている間に打った文字と、日本語入力の変換中の文字は、テキストオブジェクトの文字に入らない。
+#[test]
+fn open_menu_keeps_the_text_object_selected_and_keeps_keys_out_of_it() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+
+    open_menu(&mut runner);
+    type_characters(&mut runner, "a");
+    compose(&mut runner, "あ");
+
+    assert!(items(&runner)[0].is_selected);
+    assert_eq!(frame_areas(&runner).len(), 1);
+    assert_eq!(items(&runner)[0].name, "テキスト");
+    assert_eq!(rows(&runner).len(), 4);
+}
+
+// 行を選ぶか、Escを押すか、一覧の外の台紙をクリックすると、一覧は閉じ、フォーカスは、選択されているテキストオブジェクトに戻る。その後に打った文字は、テキストオブジェクトの文字に足される。
+#[test]
+fn focus_returns_to_the_text_object_when_the_menu_is_closed() {
+    let close: [(&str, Close); 3] = [
+        ("choose", |runner| {
+            let row = rows(runner).remove(1);
+            click(runner, row.area.center());
+        }),
+        ("escape", |runner| {
+            runner.press_key(Key::Named(NamedKey::Escape));
+            runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+        }),
+        ("click", |runner| {
+            let sheet = sheet_area(runner);
+            click(runner, (sheet.right() - 5., sheet.bottom() - 5.));
+        }),
+    ];
+    for (name, close) in close {
+        let dir = TempDir::new().unwrap();
+        let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+        add_sample_text(&mut runner);
+        open_menu(&mut runner);
+
+        close(&mut runner);
+        type_characters(&mut runner, "a");
+
+        assert!(rows(&runner).is_empty(), "{name}");
+        assert_eq!(items(&runner)[0].name, "テキストa", "{name}");
+        assert!(items(&runner)[0].is_selected, "{name}");
+    }
 }
