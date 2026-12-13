@@ -39,7 +39,6 @@ pub struct Model {
     selection: Selection,
     view_size: Option<(f32, f32)>,
     next_object_id: u64,
-    composition: String,
     has_save_failed: bool,
     has_export_failed: bool,
     open_failure: Option<OpenFailure>,
@@ -71,7 +70,6 @@ impl Model {
             selection: Selection::NoSelection,
             view_size: None,
             next_object_id: 0,
-            composition: String::new(),
             has_save_failed: false,
             has_export_failed: false,
             open_failure: None,
@@ -175,13 +173,6 @@ impl Model {
             Selection::NoSelection | Selection::ImageSelected(_) => None,
             Selection::TextSelected(id) => Some(SelectedText { model: self, id }),
         }
-    }
-
-    /// Returns the characters that the input method is composing for the selected text.
-    ///
-    /// They are not in the text yet. It is empty while nothing is composed.
-    pub fn composition(&self) -> &str {
-        &self.composition
     }
 
     /// Returns whether the last save of the sheet failed.
@@ -475,9 +466,6 @@ impl Model {
     }
 
     fn select(&mut self, selection: Selection) {
-        if self.selection != selection {
-            self.composition.clear();
-        }
         self.selection = selection;
     }
 
@@ -661,22 +649,11 @@ impl SelectedText<'_> {
     /// The model does not let this happen.
     pub fn handle(&mut self, event: TextSelectedEvent) -> Vec<Effect> {
         match event {
-            TextSelectedEvent::CharactersTyped(characters) => {
-                self.text_mut().text.push_str(&characters);
-                self.model.artist_acted();
-            }
-            TextSelectedEvent::BackspacePressed => {
-                if self.text_mut().text.pop().is_some() {
+            TextSelectedEvent::TextChanged(text) => {
+                if self.text_mut().text != text {
+                    self.text_mut().text = text;
                     self.model.artist_acted();
                 }
-            }
-            TextSelectedEvent::EnterPressed => {
-                self.text_mut().text.push('\n');
-                self.model.artist_acted();
-            }
-            TextSelectedEvent::CompositionChanged(characters) => {
-                self.model.composition = characters;
-                self.model.artist_acted();
             }
             TextSelectedEvent::Resized { handle, x, y } => {
                 let text = self.text_mut();
