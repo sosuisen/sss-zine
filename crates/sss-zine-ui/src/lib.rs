@@ -18,6 +18,7 @@ mod icon_button;
 mod object_panel;
 mod objects;
 mod os_dialog;
+mod rgb;
 mod sheet_png;
 mod sheet_settings;
 mod sheet_size_dialog;

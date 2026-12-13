@@ -1,4 +1,4 @@
-use crate::{ObjectId, resize::Frame};
+use crate::{ObjectId, RgbColor, resize::Frame};
 
 /// A text on the sheet.
 ///
@@ -11,6 +11,7 @@ pub struct TextObject {
     pub(crate) text: String,
     pub(crate) font_size: u32,
     pub(crate) font_family: Option<String>,
+    pub(crate) color: RgbColor,
     pub(crate) width: u32,
     pub(crate) height: u32,
     pub(crate) x: i32,
@@ -38,6 +39,11 @@ impl TextObject {
     /// The font may be missing from the computer. The screen draws the default font then.
     pub fn font_family(&self) -> Option<&str> {
         self.font_family.as_deref()
+    }
+
+    /// Returns the color of the characters.
+    pub fn color(&self) -> RgbColor {
+        self.color
     }
 
     /// Returns the width of the frame in pixels of the sheet.

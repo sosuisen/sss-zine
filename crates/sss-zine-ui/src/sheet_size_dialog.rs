@@ -1,14 +1,16 @@
 use freya::prelude::*;
 use sss_zine_core::{
-    BackgroundColor, Event as ModelEvent, SHEET_SIZE_PRESETS, SheetSize, SheetSizePreset,
+    Event as ModelEvent, RgbColor, SHEET_SIZE_PRESETS, SheetSize, SheetSizePreset,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
     FileDialogs, backdrop,
-    background::{background_of, background_picker, choose_background, color_of},
+    background::{background_picker, choose_background},
     color_code::{color_code_field, invalid_color_code_text, parse_code, use_apply_on_blur},
-    dialog_frame, dismiss_button, message, overlay, send,
+    dialog_frame, dismiss_button, message, overlay,
+    rgb::{color_of, rgb_of},
+    send,
 };
 
 const NO_PRESET: &str = "ユーザー指定値";
@@ -36,8 +38,8 @@ impl Component for SheetSizeDialog {
         let width = use_state(move || first.width().to_string());
         let height = use_state(move || first.height().to_string());
         let mut background = use_state(move || last_background);
-        let mut code = use_state(move || background_of(last_background).to_hex());
-        let parsed_code = BackgroundColor::parse(&code.read());
+        let mut code = use_state(move || rgb_of(last_background).to_hex());
+        let parsed_code = RgbColor::parse(&code.read());
         let apply_code = move || {
             let (mut code, mut background) = (code, background);
             if let Ok(color) = parse_code(code) {
@@ -75,7 +77,7 @@ impl Component for SheetSizeDialog {
                 *background.read(),
                 move |color| {
                     background.set(color);
-                    code.set(background_of(color).to_hex());
+                    code.set(rgb_of(color).to_hex());
                 },
                 color_code_field(code, code_focus, apply_code),
             ));

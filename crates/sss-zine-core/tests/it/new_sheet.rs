@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
 use sss_zine_core::{
-    BackgroundColor, BackgroundImageChoice, Effect, Event, FileEffect, Model, ScreenEffect,
-    Selection, SheetSize,
+    BackgroundImageChoice, Effect, Event, FileEffect, Model, RgbColor, ScreenEffect, Selection,
+    SheetSize,
 };
 
 use super::images::{model_with_sheet, png};
@@ -21,9 +21,7 @@ fn new_sheet(model: &mut Model) -> Vec<Effect> {
 #[test]
 fn new_sheet_replaces_the_sheet_with_an_empty_sheet_of_the_size() {
     let mut model = model_with_image_and_selected_text();
-    model.handle(Event::BackgroundColorChosen(BackgroundColor::new(
-        0, 0, 128,
-    )));
+    model.handle(Event::BackgroundColorChosen(RgbColor::new(0, 0, 128)));
 
     new_sheet(&mut model);
 
@@ -31,7 +29,7 @@ fn new_sheet_replaces_the_sheet_with_an_empty_sheet_of_the_size() {
     assert_eq!(sheet.size(), size(640, 480));
     assert!(sheet.objects().is_empty());
     assert!(sheet.background_image().is_none());
-    assert_eq!(sheet.background(), BackgroundColor::new(0, 0, 128));
+    assert_eq!(sheet.background(), RgbColor::new(0, 0, 128));
 }
 
 // 新しい台紙では、開いているファイルがなくなり、保存していない変更がある。
