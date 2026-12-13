@@ -84,6 +84,37 @@ fn toolbar_is_left_of_the_object_panel() {
     assert_near(toolbar.right(), panel.left);
 }
 
+// 台紙のサイズと表示倍率は、パネルの「台紙」の行の下に、この順で1行に並ぶ。ツールバーには出ない。
+#[test]
+fn sheet_size_and_scale_are_on_one_line_below_the_sheet_row_in_the_panel() {
+    let dir = TempDir::new().unwrap();
+
+    let runner = show_sheet(dir.path(), (1024., 768.), (3000, 1000));
+
+    let panel = panel_area(&runner);
+    let toolbar = labelled_areas(&runner, TOOLBAR)[0];
+    let row = label_area(&runner, |text| text == "台紙").expect("missing the sheet row");
+    let size = label_area(&runner, |text| text == "3000px × 1000px").expect("missing the size");
+    let scale = label_area(&runner, |text| text.ends_with('%')).expect("missing the scale");
+    assert!(is_inside(size, panel) && is_inside(scale, panel));
+    assert!(!is_inside(size, toolbar) && !is_inside(scale, toolbar));
+    assert!(size.top >= row.bottom(), "{size:?} {row:?}");
+    assert_near(size.top, scale.top);
+    assert!(size.right() <= scale.left, "{size:?} {scale:?}");
+}
+
+// 台紙のサイズと表示倍率の下に、ほかの表示はない。パネルの一番下にある。
+#[test]
+fn sheet_status_is_at_the_bottom_of_the_object_panel() {
+    let dir = TempDir::new().unwrap();
+
+    let runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+
+    let panel = panel_area(&runner);
+    let size = label_area(&runner, |text| text == "600px × 400px").expect("missing the size");
+    assert!(size.bottom() > panel.bottom() - 40., "{size:?} {panel:?}");
+}
+
 // オブジェクトがないとき、パネルに「オブジェクトはありません」と表示される。画像をドロップすると、消える。
 #[test]
 fn object_panel_says_so_while_the_sheet_has_no_object() {

@@ -171,18 +171,16 @@ pub(super) fn file_names(dir: &TempDir) -> Vec<String> {
     names
 }
 
-// ツールバーの左の端に、「保存」のボタンがある。台紙のサイズの表示は、その右にある。ボタンは、台紙より上にある。
+// ツールバーの左の端に、「保存」のボタンがある。ボタンは、台紙より上にある。
 #[test]
 fn save_button_is_at_the_left_end_of_the_toolbar() {
     let dir = TempDir::new().unwrap();
     let runner = show(&dir, &FakeDialog::default());
 
     let save = label_area(&runner, |text| text == SAVE).expect("missing the save button");
-    let size = label_area(&runner, |text| text == "600px × 400px").unwrap();
     let sheet = sheet_area(&runner);
 
     assert!(save.left < 40., "{save:?}");
-    assert!(save.right() <= size.left, "{save:?} {size:?}");
     assert!(save.bottom() <= sheet.top, "{save:?} {sheet:?}");
 }
 
@@ -254,9 +252,7 @@ fn failed_save_is_told_in_the_toolbar() {
     press_save(&mut runner);
 
     let message = label_area(&runner, |text| text == SAVE_FAILED).expect("missing the message");
-    let size = label_area(&runner, |text| text == "600px × 400px").unwrap();
     let sheet = sheet_area(&runner);
-    assert!(message.right() <= size.left, "{message:?} {size:?}");
     assert!(message.bottom() <= sheet.top, "{message:?} {sheet:?}");
 }
 
