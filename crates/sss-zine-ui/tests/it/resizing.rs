@@ -121,21 +121,24 @@ fn selected_image_shows_eight_handles_and_the_text_object_shows_none() {
     }
 }
 
-// ハンドルは、上に重なった画像に隠れない。ハンドルの中は白い。テキストオブジェクトの左上の角に赤い画像を重ねてから、パネルでテキストオブジェクトを選択して確かめる。
+// ハンドルは、上に重なった画像に隠れない。ハンドルの中は白い。テキストオブジェクトの左上の角に、500px×500pxの赤い画像の中心を重ねてから、パネルでテキストオブジェクトを選択して確かめる。画像は、左上と上のハンドルを覆う。
 #[test]
 fn handle_is_not_hidden_by_an_image_above_the_text_object() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
     add_sample_text(&mut runner);
     let frame = frame_areas(&runner)[0];
-    let file = plain_png(dir.path(), "sample.png", 100, RED);
+    let file = plain_png(dir.path(), "sample.png", 500, RED);
     drop_files(&mut runner, &[file], (frame.left, frame.top));
     wait_for_color(&mut runner, (frame.left + 20., frame.top + 20.), RED);
 
     click_item(&mut runner, 1);
 
-    let center = handle_center(&runner, "左上のハンドル");
-    wait_for_color(&mut runner, center, WHITE);
+    for name in ["左上のハンドル", "上のハンドル"] {
+        let center = handle_center(&runner, name);
+        assert!(center.0 < frame.left + 240., "{name}");
+        wait_for_color(&mut runner, center, WHITE);
+    }
 }
 
 // ハンドルをドラッグすると、つかんだ辺や角だけが、カーソルが動いた分だけ動く。反対側の辺や角は動かない。文字の位置と幅も、枠に付いて変わる。どのハンドルも、右へ30px、下へ20pxドラッグする。
