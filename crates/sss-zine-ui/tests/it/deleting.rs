@@ -3,12 +3,14 @@ use std::time::Duration;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
+use super::selection::{click_item, frame_areas};
 use super::sheet_view::{
-    Area, drop_files, image_areas, plain_png, sheet_area, show_sheet, wait_for_color,
+    Area, drop_files, image_areas, label_area, plain_png, sheet_area, show_sheet, wait_for_color,
 };
-use super::text::{click, items, labelled_areas};
+use super::text::{add_sample_text, click, items, labelled_areas, text_areas};
 
 const DELETE: &str = "削除";
+const EMPTY: &str = "オブジェクトはありません";
 const RED: [u8; 3] = [255, 0, 0];
 const GREEN: [u8; 3] = [0, 255, 0];
 const BLUE: [u8; 3] = [0, 0, 255];
@@ -21,6 +23,11 @@ fn delete_buttons(runner: &TestingRunner) -> Vec<Area> {
     let mut buttons = labelled_areas(runner, DELETE);
     buttons.sort_by(|a, b| a.top.total_cmp(&b.top));
     buttons
+}
+
+fn press_delete(runner: &mut TestingRunner, index: usize) {
+    let button = delete_buttons(runner)[index];
+    click(runner, button.center());
 }
 
 fn show_three_images(dir: &TempDir) -> (TestingRunner, (f32, f32)) {
@@ -68,4 +75,46 @@ fn pressing_the_delete_button_does_not_start_a_drag_of_the_item() {
 
 fn point(at: (f32, f32)) -> (f64, f64) {
     (f64::from(at.0), f64::from(at.1))
+}
+
+// 選択されていない項目の削除のボタンを押すと、その項目は選択されずに消え、ほかの項目の選択は残る。緑の項目を選んでから、赤の項目のボタンを押す。
+#[test]
+fn delete_button_of_an_unselected_item_keeps_the_selection() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = show_three_images(&dir);
+    click_item(&mut runner, 1);
+
+    press_delete(&mut runner, 2);
+
+    assert_eq!(names(&runner), ["blue.png", "green.png"]);
+    let selected: Vec<bool> = items(&runner).iter().map(|item| item.is_selected).collect();
+    assert_eq!(selected, [false, true]);
+}
+
+// 選択されている項目を削除すると、台紙の上の選択の枠も消える。
+#[test]
+fn deleting_the_selected_item_removes_the_selection_frame() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = show_three_images(&dir);
+    assert_eq!(frame_areas(&runner).len(), 1);
+
+    press_delete(&mut runner, 0);
+
+    assert!(frame_areas(&runner).is_empty());
+    assert!(items(&runner).iter().all(|item| !item.is_selected));
+}
+
+// テキストオブジェクトの項目にも、削除のボタンがある。押すと、台紙の上の文字も消え、パネルに「オブジェクトはありません」と表示される。
+#[test]
+fn delete_button_of_a_text_item_removes_the_text_object() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    assert_eq!(text_areas(&runner).len(), 1);
+
+    press_delete(&mut runner, 0);
+
+    assert!(items(&runner).is_empty());
+    assert!(text_areas(&runner).is_empty());
+    assert!(label_area(&runner, |text| text == EMPTY).is_some());
 }
