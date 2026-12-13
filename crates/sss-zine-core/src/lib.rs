@@ -3,6 +3,7 @@
 //! This crate does not depend on the GUI library, and it does not touch the outside world.
 //! It takes events and returns effects.
 
+mod digits;
 mod effect;
 mod event;
 mod extension;
