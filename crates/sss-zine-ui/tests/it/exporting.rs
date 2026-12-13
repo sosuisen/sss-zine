@@ -230,18 +230,23 @@ fn objects_are_drawn_in_the_stacking_order() {
     assert_eq!(*picture.get_pixel(249, 200), WHITE);
 }
 
-// 台紙の外にはみ出した部分は、切られる。台紙より大きい画像を置いても、PNGの大きさは、台紙のピクセル数と同じで、四隅まで画像の色である。
+// 台紙の外にはみ出した部分は、切られる。台紙の隅にドロップした画像は、PNGの大きさが台紙のピクセル数と同じまま、台紙の中の部分だけが画像の色である。
 #[test]
 fn part_of_an_object_outside_the_sheet_is_cut() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_exporting(&dir, (60, 40), 1.);
-    drop_at_the_center(&mut runner, dir.path(), "red.png", 100, RED);
+    let file = plain_png(dir.path(), "red.png", 40, [255, 0, 0]);
+    let sheet = sheet_area(&runner);
+    drop_files(&mut runner, &[file], (sheet.left + 1., sheet.top + 1.));
 
     let picture = export(&mut runner, &dir);
 
     assert_eq!(picture.dimensions(), (60, 40));
-    for (x, y) in [(0, 0), (59, 0), (0, 39), (59, 39), (30, 20)] {
+    for (x, y) in [(0, 0), (10, 10)] {
         assert_eq!(*picture.get_pixel(x, y), RED, "({x}, {y})");
+    }
+    for (x, y) in [(30, 30), (59, 39)] {
+        assert_eq!(*picture.get_pixel(x, y), WHITE, "({x}, {y})");
     }
 }
 
