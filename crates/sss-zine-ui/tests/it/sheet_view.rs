@@ -7,7 +7,7 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_infra::Infra;
-use sss_zine_ui::{Clock, FileDialogs, FontFamilies};
+use sss_zine_ui::{AppExit, Clock, FileDialogs, FontFamilies};
 use tempfile::TempDir;
 
 use super::text::labelled_areas;
@@ -76,6 +76,7 @@ pub(super) fn start_with_dialogs(
         dialogs,
         families,
         Clock::system(),
+        AppExit::platform(),
     )
 }
 
@@ -85,6 +86,7 @@ fn start_with_fonts(
     dialogs: FileDialogs,
     families: FontFamilies,
     clock: Clock,
+    exit: AppExit,
 ) -> TestingRunner {
     let infra = Infra::new(settings_dir);
     let store = Store::new(&infra);
@@ -97,6 +99,7 @@ fn start_with_fonts(
                 dialogs.clone(),
                 families.clone(),
                 clock.clone(),
+                exit.clone(),
             )
         },
         window.into(),
@@ -163,6 +166,28 @@ fn show_sheet_with_fonts_and_clock(
         cancelled_dialogs(),
         families,
         clock,
+        AppExit::platform(),
+    );
+    runner.sync_and_update();
+    press_label(&mut runner, NEW_SHEET);
+    press_label(&mut runner, CREATE);
+    runner
+}
+
+pub(super) fn show_sheet_with_exit(
+    settings_dir: &Path,
+    dialogs: FileDialogs,
+    exit: AppExit,
+) -> TestingRunner {
+    write_settings(settings_dir, (600, 400));
+    let families = FontFamilies::new(FONT_FAMILIES.map(str::to_owned));
+    let mut runner = start_with_fonts(
+        settings_dir,
+        ((1024., 768.), 1.),
+        dialogs,
+        families,
+        Clock::system(),
+        exit,
     );
     runner.sync_and_update();
     press_label(&mut runner, NEW_SHEET);

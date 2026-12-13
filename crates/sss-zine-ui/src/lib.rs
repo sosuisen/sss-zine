@@ -4,6 +4,7 @@
 //! draws the state of the model.
 //! Every event goes to the model through the dispatcher (`sss-zine-dispatcher`).
 
+mod app_exit;
 mod background;
 mod background_image_dialog;
 mod clock;
@@ -28,6 +29,7 @@ use std::path::PathBuf;
 use sss_zine_core::{Event as ModelEvent, OpenFailure, ScreenEffect};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
+pub use app_exit::AppExit;
 pub use clock::Clock;
 use file_dialogs::Answer;
 pub use file_dialogs::FileDialogs;
@@ -47,13 +49,16 @@ use startup_dialog::StartupDialog;
 /// `dialogs` ask the artist where to save the sheet, and which save file to open.
 /// `families` are the font families that the artist can choose for a text object.
 /// `clock` tells the time to the parts of the screen that wait.
+/// `exit` ends the app.
 pub fn root(
     store: Store,
     dispatcher: Dispatcher,
     dialogs: FileDialogs,
     families: FontFamilies,
     clock: Clock,
+    exit: AppExit,
 ) -> impl IntoElement {
+    let _exit = use_state(move || exit);
     let dispatcher = use_state(move || dispatcher);
     let store = use_state(move || store);
     let dialogs = use_state(move || dialogs);

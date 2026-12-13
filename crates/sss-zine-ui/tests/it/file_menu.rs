@@ -1,0 +1,325 @@
+use std::{cell::Cell, fs, path::Path, rc::Rc};
+
+use freya::prelude::*;
+use freya_testing::prelude::*;
+use sss_zine_core::{MAX_SAVE_FILE_SIZE, read_zine};
+use sss_zine_ui::AppExit;
+use tempfile::TempDir;
+
+use super::background_image::is_disabled;
+use super::saving::{FakeDialog, press_save, show};
+use super::sheet_size_dialog::{mouse_at, press_down, send_in_one_batch};
+use super::sheet_view::{Area, area_of, label_area, sheet_area, show_sheet_with_exit};
+use super::text::{add_sample_text, click, text_areas};
+
+const FILE: &str = "ファイル";
+const NEW: &str = "新規...";
+const OPEN: &str = "開く...";
+const SAVE: &str = "保存";
+const SAVE_AS: &str = "別名で保存...";
+const QUIT: &str = "終了";
+const ITEMS: [&str; 5] = [NEW, OPEN, SAVE, SAVE_AS, QUIT];
+const SHEET_SIZE: &str = "台紙サイズ";
+const CREATE: &str = "作成";
+const CANCEL: &str = "キャンセル";
+
+fn label_areas(runner: &TestingRunner, text: &str) -> Vec<Area> {
+    runner.find_many(|node, element| {
+        Label::try_downcast(element)
+            .filter(|label| label.text == text)
+            .map(|_| area_of(&node))
+    })
+}
+
+fn menu_item(runner: &TestingRunner, text: &str) -> Area {
+    label_areas(runner, text)
+        .into_iter()
+        .max_by(|first, second| first.top.total_cmp(&second.top))
+        .unwrap_or_else(|| panic!("missing the menu item: {text}"))
+}
+
+fn has_label(runner: &TestingRunner, text: &str) -> bool {
+    label_area(runner, |label| label == text).is_some()
+}
+
+fn press_label(runner: &mut TestingRunner, text: &str) {
+    let area = label_area(runner, |label| label == text)
+        .unwrap_or_else(|| panic!("missing label: {text}"));
+    click(runner, area.center());
+}
+
+fn open_menu(runner: &mut TestingRunner) {
+    press_label(runner, FILE);
+}
+
+fn press_item(runner: &mut TestingRunner, text: &str) {
+    open_menu(runner);
+    let item = menu_item(runner, text);
+    click(runner, item.center());
+}
+
+fn is_disabled_at(runner: &TestingRunner, (x, y): (f32, f32)) -> bool {
+    !runner
+        .find_many(|node, element| {
+            let area = area_of(&node);
+            let is_over =
+                area.left <= x && x <= area.right() && area.top <= y && y <= area.bottom();
+            (is_over && element.accessibility().builder.is_disabled()).then_some(())
+        })
+        .is_empty()
+}
+
+fn objects_in(path: &Path) -> usize {
+    read_zine(&fs::read(path).unwrap(), MAX_SAVE_FILE_SIZE)
+        .unwrap()
+        .objects()
+        .len()
+}
+
+fn saved_sheet(dir: &TempDir, dialog: &FakeDialog) -> TestingRunner {
+    let mut runner = show(dir, dialog);
+    add_sample_text(&mut runner);
+    press_save(&mut runner);
+    runner
+}
+
+// 「ファイル」のメニューを押すと、「新規...」「開く...」「保存」「別名で保存...」「終了」が、この順に、上から並ぶ。
+#[test]
+fn file_menu_shows_its_items_from_the_top_in_order() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+
+    open_menu(&mut runner);
+
+    let tops = ITEMS.map(|item| menu_item(&runner, item).top);
+    assert!(tops.is_sorted(), "{tops:?}");
+    assert!(tops[0] < tops[4], "{tops:?}");
+}
+
+// メニューは、ウィンドウの一番上の、ツールバーより上にある。
+#[test]
+fn file_menu_is_above_the_toolbar() {
+    let dir = TempDir::new().unwrap();
+    let runner = show(&dir, &FakeDialog::default());
+
+    let file = label_area(&runner, |label| label == FILE).expect("missing the file menu");
+    let save = label_area(&runner, |label| label == SAVE).expect("missing the save button");
+    assert!(file.bottom() < save.top, "{file:?} {save:?}");
+    assert!(file.top < 40., "{file:?}");
+}
+
+// 「ファイル」をもう一度押すと、メニューは閉じる。
+#[test]
+fn pressing_the_file_menu_again_closes_it() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+    open_menu(&mut runner);
+
+    open_menu(&mut runner);
+
+    assert!(!has_label(&runner, SAVE_AS));
+}
+
+// メニューの外を押すと、メニューは閉じる。
+#[test]
+fn pressing_outside_the_file_menu_closes_it() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+    open_menu(&mut runner);
+
+    let sheet = sheet_area(&runner);
+    click(&mut runner, sheet.center());
+
+    assert!(!has_label(&runner, SAVE_AS));
+}
+
+// 項目を押すと、メニューは閉じる。
+#[test]
+fn pressing_an_item_closes_the_file_menu() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::default();
+    let mut runner = show(&dir, &dialog);
+
+    press_item(&mut runner, OPEN);
+
+    assert!(!has_label(&runner, SAVE_AS));
+}
+
+// 保存に成功した後は、メニューの「保存」は押せない。
+#[test]
+fn save_item_cannot_be_pressed_without_unsaved_changes() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::answering(dir.path().join("sample.zine"));
+    let mut runner = saved_sheet(&dir, &dialog);
+
+    open_menu(&mut runner);
+
+    assert!(is_disabled_at(&runner, menu_item(&runner, SAVE).center()));
+}
+
+// 台紙を変えると、メニューの「保存」は、ダイアログを出さずに、開いているファイルに上書きする。
+#[test]
+fn save_item_writes_over_the_open_file() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("sample.zine");
+    let dialog = FakeDialog::answering(path.clone());
+    let mut runner = saved_sheet(&dir, &dialog);
+    add_sample_text(&mut runner);
+    open_menu(&mut runner);
+    assert!(!is_disabled_at(&runner, menu_item(&runner, SAVE).center()));
+
+    let item = menu_item(&runner, SAVE);
+    click(&mut runner, item.center());
+
+    assert_eq!(dialog.asked().len(), 1);
+    assert_eq!(objects_in(&path), 2);
+    assert!(is_disabled(&runner, SAVE));
+}
+
+// 保存していない変更がなくても、「別名で保存...」は、開いているファイルの名前で保存先を尋ね、選ばれたファイルが、次に上書きするファイルになる。
+#[test]
+fn save_as_item_asks_where_to_save_and_the_file_becomes_the_open_file() {
+    let dir = TempDir::new().unwrap();
+    let first = dir.path().join("sample.zine");
+    let other = dir.path().join("other.zine");
+    let dialog = FakeDialog::answering(first.clone());
+    let mut runner = saved_sheet(&dir, &dialog);
+    dialog.answer(other.clone());
+
+    press_item(&mut runner, SAVE_AS);
+    add_sample_text(&mut runner);
+    press_save(&mut runner);
+
+    assert_eq!(dialog.asked(), ["無題.zine", "sample.zine"]);
+    assert_eq!(objects_in(&first), 1);
+    assert_eq!(objects_in(&other), 2);
+}
+
+// メニューの「開く...」は、開くファイルを尋ねる。
+#[test]
+fn open_item_asks_which_file_to_open() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::default();
+    let mut runner = show(&dir, &dialog);
+
+    press_item(&mut runner, OPEN);
+
+    assert_eq!(dialog.open_asked(), 1);
+}
+
+// 「新規...」は、台紙サイズのダイアログを、今の台紙の上に出す。「キャンセル」で、台紙は変わらずに残る。
+#[test]
+fn new_item_shows_the_sheet_size_dialog_and_cancel_keeps_the_sheet() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+    add_sample_text(&mut runner);
+
+    press_item(&mut runner, NEW);
+    assert!(has_label(&runner, SHEET_SIZE));
+    assert_eq!(text_areas(&runner).len(), 1);
+    press_label(&mut runner, CANCEL);
+
+    assert!(!has_label(&runner, SHEET_SIZE));
+    assert_eq!(text_areas(&runner).len(), 1);
+}
+
+// 「新規...」の「作成」で、台紙は新しい台紙に置き換わり、「保存」は前のファイルに上書きせず、保存先を尋ねる。
+#[test]
+fn created_new_sheet_replaces_the_sheet_and_asks_where_to_save() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("sample.zine");
+    let dialog = FakeDialog::answering(path.clone());
+    let mut runner = saved_sheet(&dir, &dialog);
+
+    press_item(&mut runner, NEW);
+    press_label(&mut runner, CREATE);
+
+    assert!(!has_label(&runner, SHEET_SIZE));
+    assert!(text_areas(&runner).is_empty());
+    assert!(!is_disabled(&runner, SAVE));
+    press_save(&mut runner);
+    assert_eq!(dialog.asked().len(), 2);
+    assert_eq!(objects_in(&path), 0);
+}
+
+// ツールバーの「新規作成」は、メニューの「新規...」と同じく、台紙サイズのダイアログを出す。
+#[test]
+fn new_sheet_button_shows_the_sheet_size_dialog() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+
+    press_label(&mut runner, "新規作成");
+
+    assert!(has_label(&runner, SHEET_SIZE));
+}
+
+// ツールバーのボタンは、左から「新規作成」「開く」「保存」「書き出す」の順に並ぶ。
+#[test]
+fn toolbar_buttons_are_in_order_from_the_left() {
+    let dir = TempDir::new().unwrap();
+    let runner = show(&dir, &FakeDialog::default());
+
+    let lefts = ["新規作成", "開く", SAVE, "書き出す"].map(|text| {
+        label_area(&runner, |label| label == text)
+            .unwrap_or_else(|| panic!("missing label: {text}"))
+            .left
+    });
+    assert!(lefts.is_sorted(), "{lefts:?}");
+    assert!(lefts[0] < lefts[3], "{lefts:?}");
+}
+
+// 「終了」を押すと、アプリを終える。
+#[test]
+fn quit_item_ends_the_app() {
+    let dir = TempDir::new().unwrap();
+    let exits = Rc::new(Cell::new(0));
+    let exit = AppExit::new({
+        let exits = exits.clone();
+        move || exits.set(exits.get() + 1)
+    });
+    let mut runner = show_sheet_with_exit(dir.path(), FakeDialog::default().dialogs(), exit);
+
+    press_item(&mut runner, QUIT);
+
+    assert_eq!(exits.get(), 1);
+}
+
+// 描き直す前に、メニューの項目が2つまとめて押されても、止まらず、1つ目だけが動く。1つ目でメニューが閉じるためである。
+#[test]
+fn second_item_pressed_in_the_same_batch_is_dropped() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::default();
+    let mut runner = show(&dir, &dialog);
+    open_menu(&mut runner);
+    press_down(&mut runner, OPEN);
+
+    let events = vec![
+        mouse_at(&runner, MouseEventName::MouseUp, OPEN),
+        mouse_at(&runner, MouseEventName::MouseDown, SAVE_AS),
+        mouse_at(&runner, MouseEventName::MouseUp, SAVE_AS),
+    ];
+    send_in_one_batch(&mut runner, events);
+
+    assert_eq!(dialog.open_asked(), 1);
+    assert!(dialog.asked().is_empty());
+}
+
+// 「作成」が描き直す前に2回押されても、止まらず、新しい台紙は1回だけ作られる。
+#[test]
+fn create_pressed_twice_in_the_same_batch_replaces_the_sheet_once() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+    add_sample_text(&mut runner);
+    press_item(&mut runner, NEW);
+    press_down(&mut runner, CREATE);
+
+    let events = vec![
+        mouse_at(&runner, MouseEventName::MouseUp, CREATE),
+        mouse_at(&runner, MouseEventName::MouseDown, CREATE),
+        mouse_at(&runner, MouseEventName::MouseUp, CREATE),
+    ];
+    send_in_one_batch(&mut runner, events);
+
+    assert!(!has_label(&runner, SHEET_SIZE));
+    assert!(text_areas(&runner).is_empty());
+}
