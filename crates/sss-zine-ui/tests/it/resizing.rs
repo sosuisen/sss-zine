@@ -456,9 +456,9 @@ fn only_the_corner_handles_are_shown_when_both_sides_are_below_24_pixels() {
     );
 }
 
-// 画面の上で幅20px、高さ6pxほどの小さなテキストオブジェクトも、枠の中央をつかんでドラッグすると動き、大きさは変わらない。縮めて表示された台紙で、右下のハンドルで小さくしてから確かめる。
+// 画面の上で幅20px、高さ6pxほどの小さなテキストオブジェクトも、枠の線の上側の中央をつかんでドラッグすると動き、大きさは変わらない。四隅のハンドルの間に、つかめる所が残る。縮めて表示された台紙で、右下のハンドルで小さくしてから確かめる。
 #[test]
-fn small_text_object_moves_when_its_center_is_dragged() {
+fn small_text_object_moves_when_the_middle_of_its_top_line_is_grabbed() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_text(&dir, (2400, 1600));
     let before = frame_areas(&runner)[0];
@@ -469,9 +469,9 @@ fn small_text_object_moves_when_its_center_is_dragged() {
     );
     let small = frame_areas(&runner)[0];
     assert!(small.width < 24. && small.height <= 8., "{small:?}");
-    let center = small.center();
+    let from = (small.center().0, small.top - 5.);
 
-    drag(&mut runner, center, (center.0 + 30., center.1 + 20.));
+    drag(&mut runner, from, (from.0 + 30., from.1 + 20.));
 
     assert_changed(frame_areas(&runner)[0], small, (30., 20., 0., 0.), "move");
 }

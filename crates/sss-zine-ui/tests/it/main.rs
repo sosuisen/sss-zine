@@ -8,6 +8,7 @@ mod dragging;
 mod exporting;
 mod font_family;
 mod font_size;
+mod mouse;
 mod object_panel;
 mod opening;
 mod reordering;

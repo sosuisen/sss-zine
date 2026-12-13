@@ -335,3 +335,23 @@ fn character_height(picture: &RgbaImage) -> u32 {
     let rows: Vec<u32> = dark_pixels(picture).iter().map(|(_, y)| *y).collect();
     rows.iter().max().unwrap() - rows.iter().min().unwrap() + 1
 }
+
+// 入力欄にフォーカスがあるときに、テキストオブジェクトの文字をクリックすると、フォーカスはテキストオブジェクトに移る。打った文字は、テキストオブジェクトに入る。
+#[test]
+fn clicking_the_characters_moves_the_focus_from_the_field_to_the_text_object() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    focus_field(&mut runner);
+
+    let frame = frame_areas(&runner)[0];
+    let at = (f64::from(frame.left + 2.), f64::from(frame.top + 10.));
+    runner.press_cursor(at);
+    runner.sync_and_update();
+    runner.release_cursor(at);
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    type_characters(&mut runner, "a");
+
+    assert_eq!(shown_characters(&runner), ["aテキスト"]);
+    assert_eq!(field_text(&runner), "32");
+}
