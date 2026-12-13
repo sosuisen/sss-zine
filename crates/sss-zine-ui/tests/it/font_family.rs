@@ -1,17 +1,26 @@
-use std::time::Duration;
+use std::{
+    fs,
+    io::{Cursor, Write},
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 use freya::prelude::*;
 use freya_testing::prelude::*;
+use sss_zine_core::{MAX_SAVE_FILE_SIZE, read_zine};
 use tempfile::TempDir;
+use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use super::saving::{FakeDialog, press_save, says_that_the_save_failed, show};
-use super::selection::frame_areas;
+use super::selection::{click_item, frame_areas};
 use super::sheet_view::{Area, area_of, drop_files, label_area, plain_png, sheet_area, show_sheet};
 use super::text::{add_sample_text, click, items};
 use super::typing::{compose, type_characters};
 
 const DEFAULT_FONT: &str = "既定のフォント";
 const TEXT_OBJECT: &str = "テキストのオブジェクト";
+const OPEN: &str = "開く";
+const MISSING_FONT: &str = "No Such Font Sample";
 const RED: [u8; 3] = [255, 0, 0];
 
 struct Menu {
@@ -242,4 +251,61 @@ fn choosing_the_current_font_keeps_the_save_failure_message() {
 
     choose(&mut runner, "Sample Serif");
     assert!(!says_that_the_save_failed(&runner));
+}
+
+// パネルで別のテキストオブジェクトを選択すると、メニューは、そのテキストオブジェクトのフォントになる。上の項目が、後から足したテキストオブジェクトである。
+#[test]
+fn font_menu_follows_the_text_object_selected_in_the_panel() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    add_sample_text(&mut runner);
+    choose(&mut runner, "Mono Sample");
+
+    click_item(&mut runner, 1);
+    assert_eq!(menu(&runner).shown, DEFAULT_FONT);
+
+    click_item(&mut runner, 0);
+    assert_eq!(menu(&runner).shown, "Mono Sample");
+    assert_eq!(
+        shown_font_families(&runner),
+        [vec![], vec!["Mono Sample".to_owned()]]
+    );
+}
+
+fn file_with_a_font(dir: &Path, family: &str) -> PathBuf {
+    let manifest = format!(
+        r#"{{"version": 1, "sheet": {{"width": 600, "height": 400}}, "objects": [{{"type": "text", "x": 0, "y": 0, "width": 400, "height": 100, "font_size": 32, "font_family": "{family}", "text": "文字"}}]}}"#
+    );
+    let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+    zip.start_file("manifest.json", options).unwrap();
+    zip.write_all(manifest.as_bytes()).unwrap();
+    let path = dir.join("font.zine");
+    fs::write(&path, zip.finish().unwrap().into_inner()).unwrap();
+    path
+}
+
+// この機械にないフォントのテキストオブジェクトを開くと、メニューには、そのフォントの名前が出る。文字は、その名前のフォントを指定して描く。フォントがないので、Freyaは既定のフォントで描く。保存し直しても、名前は残る。
+#[test]
+fn font_missing_from_the_computer_keeps_its_name() {
+    let dir = TempDir::new().unwrap();
+    let saved = dir.path().join("again.zine");
+    let dialog = FakeDialog::answering(saved.clone());
+    dialog.open(Some(file_with_a_font(dir.path(), MISSING_FONT)));
+    let mut runner = show(&dir, &dialog);
+
+    let open = label_area(&runner, |text| text == OPEN).expect("missing the open button");
+    click(&mut runner, open.center());
+    runner.sync_and_update();
+    click_item(&mut runner, 0);
+
+    assert_eq!(menu(&runner).shown, MISSING_FONT);
+    assert_eq!(shown_font_families(&runner), [[MISSING_FONT]]);
+    press_save(&mut runner);
+    let read = read_zine(&fs::read(saved).unwrap(), MAX_SAVE_FILE_SIZE).unwrap();
+    assert_eq!(
+        read.objects()[0].as_text().unwrap().font_family(),
+        Some(MISSING_FONT)
+    );
 }
