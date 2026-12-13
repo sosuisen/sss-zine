@@ -372,7 +372,7 @@ fn caret_and_composing_characters_are_not_drawn() {
     assert!(picture.pixels().all(|pixel| *pixel == WHITE));
 }
 
-// PNGのファイルを書けなかったときは、ツールバーに「書き出せませんでした。」と表示される。フォルダーのない場所を選んで確かめる。押す前は、表示されない。表示は、台紙のサイズの右で、台紙より上にある。
+// PNGのファイルを書けなかったときは、ツールバーに「書き出せませんでした。」と表示される。フォルダーのない場所を選んで確かめる。押す前は、表示されない。表示は、台紙のサイズの左で、台紙より上にある。
 #[test]
 fn failed_export_is_told_in_the_toolbar() {
     let dir = TempDir::new().unwrap();
@@ -385,7 +385,7 @@ fn failed_export_is_told_in_the_toolbar() {
     let message = area(&runner, EXPORT_FAILED);
     let size = area(&runner, "600px × 400px");
     let sheet = sheet_area(&runner);
-    assert!(message.left >= size.right(), "{message:?} {size:?}");
+    assert!(message.right() <= size.left, "{message:?} {size:?}");
     assert!(message.bottom() <= sheet.top, "{message:?} {sheet:?}");
     assert!(!says_that_the_save_failed(&runner));
 }
