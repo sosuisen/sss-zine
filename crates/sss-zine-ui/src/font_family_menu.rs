@@ -1,8 +1,8 @@
 use freya::prelude::*;
-use sss_zine_core::TextSelectedEvent;
+use sss_zine_core::{ObjectId, TextSelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::{FontFamilies, PressedInside};
+use crate::{FontFamilies, PressedInside, text_target::TextTarget};
 
 const FONT: &str = "フォント";
 const DEFAULT_FONT: &str = "既定のフォント";
@@ -14,6 +14,7 @@ const CURRENT_ROW_COLOR: (u8, u8, u8) = (210, 230, 255);
 
 #[derive(PartialEq)]
 pub(crate) struct FontFamilyMenu {
+    pub(crate) id: ObjectId,
     pub(crate) font_family: Option<String>,
     pub(crate) families: State<FontFamilies>,
     pub(crate) focus: AccessibilityId,
@@ -27,8 +28,11 @@ impl Component for FontFamilyMenu {
         let inside = use_hook(PressedInside::default);
         let menu = MenuState {
             focus: self.focus,
-            store: self.store,
-            dispatcher: self.dispatcher,
+            target: TextTarget {
+                id: self.id,
+                store: self.store,
+                dispatcher: self.dispatcher,
+            },
         };
         rect()
             .horizontal()
@@ -54,22 +58,16 @@ impl Component for FontFamilyMenu {
     }
 }
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy)]
 struct MenuState {
     focus: AccessibilityId,
-    store: State<Store>,
-    dispatcher: State<Dispatcher>,
+    target: TextTarget,
 }
 
 impl MenuState {
-    fn choose(mut self, family: Option<String>) {
-        if let Some(mut text) = self
-            .dispatcher
-            .peek()
-            .selected_text(&mut self.store.write())
-        {
-            text.dispatch(TextSelectedEvent::FontFamilyChanged(family));
-        }
+    fn choose(self, family: Option<String>) {
+        self.target
+            .send(TextSelectedEvent::FontFamilyChanged(family));
         self.focus.request_unfocus();
     }
 }
