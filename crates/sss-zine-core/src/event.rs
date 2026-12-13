@@ -345,4 +345,8 @@ pub enum TextSelectedEvent {
     /// has it already. Choosing the font the text object has already is not an operation of
     /// the artist, so it keeps the failure messages.
     FontFamilyChanged(Option<String>),
+    /// The artist chose a color for the characters.
+    ///
+    /// The whole text object gets the color.
+    ColorChanged(RgbColor),
 }

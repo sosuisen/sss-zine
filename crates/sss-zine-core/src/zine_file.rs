@@ -337,6 +337,7 @@ fn object_of(
             text,
             font_size: positive(font_size)?,
             font_family: non_empty(font_family)?,
+            color: RgbColor::BLACK,
             width: positive(width)?,
             height: positive(height)?,
             x,

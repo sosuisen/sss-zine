@@ -5,7 +5,7 @@ use std::{
 
 use image::{ImageBuffer, ImageFormat, RgbImage, Rgba, RgbaImage};
 use serde_json::{Value, json};
-use sss_zine_core::{MAX_SAVE_FILE_SIZE, ReadZineError, read_zine};
+use sss_zine_core::{MAX_SAVE_FILE_SIZE, ReadZineError, RgbColor, read_zine};
 use zip::{ZipWriter, write::SimpleFileOptions};
 
 use super::images::encoded;
@@ -592,4 +592,48 @@ fn file_with_a_font_family_that_is_not_a_string_is_refused() {
 #[test]
 fn file_with_an_empty_font_family_is_refused() {
     assert_invalid(&file_of(&with_font_family(json!(""))), "empty font family");
+}
+
+fn with_color(value: Value) -> Value {
+    let mut manifest = manifest();
+    manifest["objects"][1]["color"] = value;
+    manifest
+}
+
+fn color_read_from(manifest: &Value) -> RgbColor {
+    let sheet = read_zine(&file_of(manifest), MAX_SAVE_FILE_SIZE).unwrap();
+    sheet.objects()[1].as_text().unwrap().color()
+}
+
+// テキストオブジェクトの文字の色は、なくてもよい。ないときと、nullのときは、黒として読む。色のコードは、大文字でも小文字でも読む。
+#[test]
+fn color_is_read_as_black_when_it_is_missing_or_null() {
+    assert_eq!(color_read_from(&manifest()), RgbColor::BLACK);
+    assert_eq!(color_read_from(&with_color(Value::Null)), RgbColor::BLACK);
+    assert_eq!(
+        color_read_from(&with_color(json!("#c81e28"))),
+        RgbColor::new(200, 30, 40)
+    );
+    assert_eq!(
+        color_read_from(&with_color(json!("#C81E28"))),
+        RgbColor::new(200, 30, 40)
+    );
+}
+
+// テキストオブジェクトの文字の色が、ハッシュと6桁の16進数でないファイルは、読み解けない。
+#[test]
+fn file_with_a_color_that_is_not_a_color_code_is_refused() {
+    for value in [
+        json!("c81e28"),
+        json!("#c81e2"),
+        json!("#c81e28ff"),
+        json!("#g81e28"),
+        json!("red"),
+        json!(5),
+        json!([200, 30, 40]),
+    ] {
+        let manifest = with_color(value);
+
+        assert_invalid(&file_of(&manifest), &manifest.to_string());
+    }
 }
