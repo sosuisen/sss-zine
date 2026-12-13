@@ -6,8 +6,8 @@ use sss_zine_core::{
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
-    FileDialogs, FontFamilies, location_of,
-    object_panel::{PanelDrag, end_panel_drag, move_panel_drag, object_panel},
+    Clock, FileDialogs, FontFamilies, location_of,
+    object_panel::{PanelDrag, PanelState, end_panel_drag, move_panel_drag, object_panel},
     objects::{
         ImageHandles, TextFocuses, image_view, object_layer, resize_cursor, resize_handle,
         selected_text_view, selection_frame, sheet_paper, shown_handles, text_view,
@@ -22,6 +22,7 @@ pub(crate) struct SheetView {
     pub(crate) dispatcher: State<Dispatcher>,
     pub(crate) dialogs: State<FileDialogs>,
     pub(crate) families: State<FontFamilies>,
+    pub(crate) clock: State<Clock>,
 }
 
 impl Component for SheetView {
@@ -34,6 +35,11 @@ impl Component for SheetView {
         let handles = use_hook(ImageHandles::default);
         let drag = use_state(|| None::<Drag>);
         let panel_drag = use_state(|| None::<PanelDrag>);
+        let panel = PanelState {
+            drag: panel_drag,
+            last_delete: use_state(|| None),
+            clock: self.clock,
+        };
         let text_focuses = use_hook(TextFocuses::default);
         let font_size_focus = use_a11y();
         let font_family_focus = use_a11y();
@@ -93,7 +99,7 @@ impl Component for SheetView {
                     .child(sheet_area(view, model, sheet, &handles, &text_focuses)),
             )
             .child(object_panel(
-                sheet, &handles, selected, panel_drag, store, dispatcher, dialogs,
+                sheet, &handles, selected, panel, store, dispatcher, dialogs,
             ))
     }
 }

@@ -114,6 +114,8 @@ UIを直すときに、知っておく。
 - 1フレームの間の入力は、まとめて配られる。そのため、選択が外れた直後のキーが、描き直す前の要素に届くことがある。
 - キーと日本語入力のイベントは、フォーカスのある要素だけに届く。日本語入力は、その要素が文字の入力欄の役割（`TextInput`か`MultilineTextInput`）を持つときだけ有効になる。
 - 1つのマウスの動きは、先に全体のハンドラー（`on_global_pointer_move`）に、次にカーソルの下の要素に届く。オブジェクトパネルのドラッグは、この順に頼っている。
+- 押す操作（`on_press`）と、ボタンを押し下げた操作（`on_pointer_down`）は、カーソルの下の要素から親の要素へ順に届く。止めるには、ハンドラーの中で`stop_propagation`を呼ぶ。オブジェクトパネルの項目の削除ボタンは、両方を止める。止めないと、項目が選ばれ、項目のドラッグも始まる。
+- `stop_propagation`は、親の要素へ届くのを止めるだけである。全体のハンドラー（`on_global_pointer_down`、`on_global_pointer_up`）には、そのまま届く。全体のハンドラーへの配達まで止めるのは、`prevent_default`である。そのため、削除ボタンを押しても、フォントのメニューは閉じ、フォントサイズの入力欄からはフォーカスが外れる。
 - `paragraph`のカーソルの位置は、UTF-16の単位で数える。
 - 同じレイヤーの番号の要素どうしを描く順は、決まっていない（ADR 004）。
 - `freya-testing`の`TestingRunner`は、作るときに、そのスレッドの`Platform`を入れ替える。そのため、台紙をPNGに描く`TestingRunner`は、画面とは別のスレッドで作る（`crates/sss-zine-ui/src/sheet_png.rs`）。
@@ -129,6 +131,7 @@ UIを直すときに、知っておく。
 | イベントごとの動き | `crates/sss-zine-core/tests/it/`のテスト |
 | 画面の組み立て | `crates/sss-zine-ui/src/lib.rs`の`root` |
 | OSのダイアログ | `crates/sss-zine-ui/src/os_dialog.rs`。本物のダイアログを出すのは、ここだけである。テストは、`FileDialogs`を差し替える。 |
+| 時刻 | `crates/sss-zine-ui/src/clock.rs`の`Clock`。エントリーポイントは、OSの時計を渡す。テストは、手で進める時計を渡す。 |
 | OSのフォントの一覧 | `crates/sss-zine/src/main.rs`。本物の一覧を読むのは、ここだけである。テストは、決まった名前の`FontFamilies`を渡す。 |
 | テストの方法と、道具 | [検証の方法](verification.md) |
 | ビルド、テスト、カバレッジの回し方 | [BUILD.md](../BUILD.md) |
