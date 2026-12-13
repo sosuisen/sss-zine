@@ -57,6 +57,7 @@ enum ObjectEntry {
         width: u32,
         height: u32,
         font_size: u32,
+        font_family: Option<String>,
         text: String,
     },
 }
@@ -85,6 +86,7 @@ pub(crate) fn write_zine(sheet: &Sheet) -> Vec<u8> {
                 width: text.width(),
                 height: text.height(),
                 font_size: text.font_size(),
+                font_family: text.font_family().map(str::to_owned),
                 text: text.text().to_owned(),
             },
         })
@@ -269,11 +271,13 @@ fn object_of(
             width,
             height,
             font_size,
+            font_family,
             text,
         } => Ok(Object::Text(TextObject {
             id,
             text,
             font_size: positive(font_size)?,
+            font_family: non_empty(font_family)?,
             width: positive(width)?,
             height: positive(height)?,
             x,
@@ -297,6 +301,13 @@ fn decode_png(bytes: &[u8], budget: &mut u64) -> Result<DecodedImage, ReadZineEr
         Ok(DynamicImage::ImageRgba8(image)) => Ok(DecodedImage::from(image)),
         _ => Err(ReadZineError::Invalid),
     }
+}
+
+fn non_empty(name: Option<String>) -> Result<Option<String>, ReadZineError> {
+    if name.as_deref() == Some("") {
+        return Err(ReadZineError::Invalid);
+    }
+    Ok(name)
 }
 
 fn positive(value: u32) -> Result<u32, ReadZineError> {

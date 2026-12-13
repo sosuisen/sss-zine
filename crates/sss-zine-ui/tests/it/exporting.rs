@@ -4,6 +4,7 @@ use freya_testing::prelude::*;
 use image::{Rgba, RgbaImage};
 use tempfile::TempDir;
 
+use super::font_family::choose;
 use super::saving::{FakeDialog, file_names, press_save, says_that_the_save_failed, show};
 use super::selection::frame_areas;
 use super::sheet_view::{
@@ -335,6 +336,22 @@ fn japanese_characters_of_a_text_object_are_drawn() {
             "({x}, {y})"
         );
     }
+}
+
+// 機械にないフォントのテキストオブジェクトは、PNGでも、既定のフォントと同じに描かれる。
+#[test]
+fn font_missing_from_the_computer_is_drawn_in_the_default_font() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_exporting(&dir, (600, 400), 1.);
+    press_add_text(&mut runner);
+    type_characters(&mut runner, "sample");
+    let in_the_default_font = export(&mut runner, &dir);
+
+    choose(&mut runner, "Sample Serif");
+    let in_the_missing_font = export(&mut runner, &dir);
+
+    assert!(!dark_pixels(&in_the_default_font).is_empty());
+    assert_eq!(in_the_missing_font, in_the_default_font);
 }
 
 // カーソルと、変換中の文字は、PNGに描かれない。文字のないテキストオブジェクトを選択して、変換中の文字を入れても、PNGは、全体が台紙の白である。

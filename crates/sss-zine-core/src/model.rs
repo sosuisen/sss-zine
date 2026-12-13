@@ -403,6 +403,7 @@ impl Model {
             id,
             text: String::new(),
             font_size: NEW_TEXT_FONT_SIZE,
+            font_family: None,
             width: NEW_TEXT_WIDTH,
             height: NEW_TEXT_HEIGHT,
             x: (center.0 - NEW_TEXT_WIDTH as f32 / 2.).round() as i32,
@@ -552,6 +553,10 @@ impl SelectedText<'_> {
             }
             TextSelectedEvent::FontSizeChanged(size) => {
                 self.text_mut().font_size = size.get();
+                self.model.artist_acted();
+            }
+            TextSelectedEvent::FontFamilyChanged(family) => {
+                self.text_mut().font_family = family;
                 self.model.artist_acted();
             }
         }

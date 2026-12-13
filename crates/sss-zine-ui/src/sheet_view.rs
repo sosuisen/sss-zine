@@ -6,14 +6,14 @@ use sss_zine_core::{
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
-    FileDialogs, location_of,
+    FileDialogs, FontFamilies, location_of,
     object_panel::{PanelDrag, end_panel_drag, move_panel_drag, object_panel},
     objects::{
         ImageHandles, TextFocuses, image_view, object_layer, resize_cursor, resize_handle,
         selected_text_view, selection_frame, sheet_paper, shown_handles, text_view,
     },
     send,
-    toolbar::toolbar,
+    toolbar::{TextTools, toolbar},
 };
 
 #[derive(PartialEq)]
@@ -21,6 +21,7 @@ pub(crate) struct SheetView {
     pub(crate) store: State<Store>,
     pub(crate) dispatcher: State<Dispatcher>,
     pub(crate) dialogs: State<FileDialogs>,
+    pub(crate) families: State<FontFamilies>,
 }
 
 impl Component for SheetView {
@@ -35,7 +36,13 @@ impl Component for SheetView {
         let panel_drag = use_state(|| None::<PanelDrag>);
         let text_focuses = use_hook(TextFocuses::default);
         let font_size_focus = use_a11y();
-        use_selected_text_focus(store, &text_focuses, font_size_focus);
+        let font_family_focus = use_a11y();
+        let text_tools = TextTools {
+            font_size_focus,
+            font_family_focus,
+            families: self.families,
+        };
+        use_selected_text_focus(store, &text_focuses, text_tools);
 
         let store_ref = store.read();
         let model = store_ref.model();
@@ -81,12 +88,7 @@ impl Component for SheetView {
                     .height(Size::fill())
                     .overflow(Overflow::Clip)
                     .child(toolbar(
-                        sheet,
-                        model,
-                        store,
-                        dispatcher,
-                        dialogs,
-                        font_size_focus,
+                        sheet, model, store, dispatcher, dialogs, text_tools,
                     ))
                     .child(sheet_area(view, model, sheet, &handles, &text_focuses)),
             )
@@ -96,21 +98,18 @@ impl Component for SheetView {
     }
 }
 
-fn use_selected_text_focus(
-    store: State<Store>,
-    text_focuses: &TextFocuses,
-    font_size_focus: AccessibilityId,
-) {
+fn use_selected_text_focus(store: State<Store>, text_focuses: &TextFocuses, text_tools: TextTools) {
     let text_focus = match store.read().model().selection() {
         Selection::TextSelected(id) => Some(text_focuses.of(id)),
         Selection::NoSelection | Selection::ImageSelected(_) => None,
     };
     let is_text_focused = text_focus.is_some_and(|text_focus| text_focus.is_focused());
-    let is_field_focused = font_size_focus.is_focused();
+    let is_tool_focused =
+        text_tools.font_size_focus.is_focused() || text_tools.font_family_focus.is_focused();
     use_side_effect_with_deps(
-        &(text_focus, is_text_focused, is_field_focused),
-        |&(text_focus, _, is_field_focused)| {
-            if let Some(text_focus) = text_focus.filter(|_| !is_field_focused) {
+        &(text_focus, is_text_focused, is_tool_focused),
+        |&(text_focus, _, is_tool_focused)| {
+            if let Some(text_focus) = text_focus.filter(|_| !is_tool_focused) {
                 text_focus.request_focus();
             }
         },

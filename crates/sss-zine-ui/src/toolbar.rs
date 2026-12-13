@@ -2,12 +2,22 @@ use freya::prelude::*;
 use sss_zine_core::{Event as ModelEvent, Model, Object, Sheet};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::{FileDialogs, font_size_field::FontSizeField, open_button, open_failure_text, send};
+use crate::{
+    FileDialogs, FontFamilies, font_family_menu::FontFamilyMenu, font_size_field::FontSizeField,
+    open_button, open_failure_text, send,
+};
 
 const SAVE_FAILED: &str = "保存できませんでした";
 const EXPORT_FAILED: &str = "書き出せませんでした。";
 
 const FAILED_COLOR: (u8, u8, u8) = (255, 140, 140);
+
+#[derive(Clone, Copy)]
+pub(crate) struct TextTools {
+    pub(crate) font_size_focus: AccessibilityId,
+    pub(crate) font_family_focus: AccessibilityId,
+    pub(crate) families: State<FontFamilies>,
+}
 
 pub(crate) fn toolbar(
     sheet: &Sheet,
@@ -15,7 +25,7 @@ pub(crate) fn toolbar(
     store: State<Store>,
     dispatcher: State<Dispatcher>,
     dialogs: State<FileDialogs>,
-    font_size_focus: AccessibilityId,
+    text_tools: TextTools,
 ) -> Rect {
     let size = sheet.size();
     let mut toolbar = rect()
@@ -48,12 +58,20 @@ pub(crate) fn toolbar(
         toolbar = toolbar.child(label().text(format!("{}%", (scale * 100.).round())));
     }
     if let Some(text) = model.selected_object().and_then(Object::as_text) {
-        toolbar = toolbar.child(FontSizeField {
-            font_size: text.font_size(),
-            focus: font_size_focus,
-            store,
-            dispatcher,
-        });
+        toolbar = toolbar
+            .child(FontSizeField {
+                font_size: text.font_size(),
+                focus: text_tools.font_size_focus,
+                store,
+                dispatcher,
+            })
+            .child(FontFamilyMenu {
+                font_family: text.font_family().map(str::to_owned),
+                families: text_tools.families,
+                focus: text_tools.font_family_focus,
+                store,
+                dispatcher,
+            });
     }
     if model.has_save_failed() {
         toolbar = toolbar.child(label().color(FAILED_COLOR).text(SAVE_FAILED));
