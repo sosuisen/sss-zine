@@ -44,8 +44,8 @@ impl Component for SheetSizeDialog {
         let mut dialog = dialog_frame()
             .child(label().font_size(20.).text("台紙サイズ"))
             .child(preset_menu(size.ok(), width, height, |_| {}))
-            .child(side_field("横", width))
-            .child(side_field("縦", height))
+            .child(side_field("横", side_input(width)))
+            .child(side_field("縦", side_input(height)))
             .child(background_row(*background.read(), move |color| {
                 background.set(color);
             }));
@@ -136,7 +136,7 @@ fn preset_text(preset: &SheetSizePreset) -> String {
     format!("{} - {}x{}", preset.name(), size.width(), size.height())
 }
 
-pub(crate) fn side_field(name: &'static str, mut value: State<String>) -> impl IntoElement {
+pub(crate) fn side_input(mut value: State<String>) -> Input {
     let on_validate = |validator: InputValidator| {
         let is_digits = SheetSize::side_input(&validator.text()).is_some();
         validator.set_valid(is_digits);
@@ -147,15 +147,17 @@ pub(crate) fn side_field(name: &'static str, mut value: State<String>) -> impl I
         value.set(digits);
     });
 
+    Input::new(setter)
+        .on_validate(on_validate)
+        .width(Size::px(120.))
+}
+
+pub(crate) fn side_field(name: &'static str, input: Input) -> impl IntoElement {
     rect()
         .horizontal()
         .cross_align(Alignment::Center)
         .spacing(8.)
         .child(label().text(name))
-        .child(
-            Input::new(setter)
-                .on_validate(on_validate)
-                .width(Size::px(120.)),
-        )
+        .child(input)
         .child(label().text("px"))
 }
