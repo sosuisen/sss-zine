@@ -8,6 +8,7 @@ mod color_code;
 mod deleting;
 mod deselecting;
 mod dragging;
+mod escape;
 mod exporting;
 mod file_menu;
 mod font_family;

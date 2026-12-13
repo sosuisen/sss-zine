@@ -505,19 +505,6 @@ fn cancel_drops_the_typed_values() {
     assert_eq!(field_texts(&runner), ("640".into(), "480".into()));
 }
 
-// Escを押しても、スタートアップダイアログには戻らない。
-#[test]
-fn escape_does_not_go_back_to_the_start_up_dialog() {
-    let dir = TempDir::new().unwrap();
-    let mut runner = launch(dir.path());
-
-    runner.press_key(Key::Named(NamedKey::Escape));
-    runner.sync_and_update();
-
-    assert!(has_label(&runner, DIALOG_TITLE));
-    assert!(!has_label(&runner, NEW_SHEET));
-}
-
 pub(super) fn focus_width(runner: &mut TestingRunner) {
     let width = fields(runner)
         .into_iter()
