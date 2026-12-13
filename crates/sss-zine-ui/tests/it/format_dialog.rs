@@ -496,6 +496,83 @@ fn control_press_in_the_same_batch_as_leaving_the_sheet_is_dropped() {
     assert!(is_dialog_shown(&runner));
 }
 
+fn open_settings(runner: &mut TestingRunner) {
+    let settings = label_area(runner, |text| text == SETTINGS).unwrap();
+    click(runner, settings.center());
+    assert!(label_area(runner, |text| text == SETTINGS_TITLE).is_some());
+}
+
+fn open_question(runner: &mut TestingRunner) {
+    press_new_sheet(runner);
+    assert!(super::leaving::has_question(runner));
+}
+
+fn open_size_dialog(runner: &mut TestingRunner) {
+    press_new_sheet(runner);
+    press_discard(runner);
+    assert!(label_area(runner, |text| text == "作成").is_some());
+}
+
+fn close_press_under(open: fn(&mut TestingRunner)) {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    press_format_button(&mut runner);
+    let at = label_area(&runner, |text| text == CLOSE).unwrap().center();
+    open(&mut runner);
+
+    click(&mut runner, at);
+
+    assert!(is_dialog_shown(&runner));
+}
+
+fn control_press_under(open: fn(&mut TestingRunner)) {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    press_format_button(&mut runner);
+    let at = choice(&runner, BOLD).unwrap().area.center();
+    open(&mut runner);
+
+    click(&mut runner, at);
+
+    assert_eq!(shown_format(&runner), PLAIN);
+}
+
+// 台紙の設定のダイアログが出ているとき、書式のダイアログの「閉じる」の位置を押しても、書式のダイアログは閉じない。
+#[test]
+fn pressing_close_under_the_settings_dialog_keeps_the_format_dialog() {
+    close_press_under(open_settings);
+}
+
+// 保存を確かめるダイアログが出ているとき、書式のダイアログの「閉じる」の位置を押しても、書式のダイアログは閉じない。
+#[test]
+fn pressing_close_under_the_question_keeps_the_format_dialog() {
+    close_press_under(open_question);
+}
+
+// 新しい台紙の大きさのダイアログが出ているとき、書式のダイアログの「閉じる」の位置を押しても、書式のダイアログは閉じない。
+#[test]
+fn pressing_close_under_the_size_dialog_keeps_the_format_dialog() {
+    close_press_under(open_size_dialog);
+}
+
+// 台紙の設定のダイアログが出ているとき、書式のダイアログの「太字」の位置を押しても、書式は変わらない。
+#[test]
+fn pressing_a_control_under_the_settings_dialog_changes_nothing() {
+    control_press_under(open_settings);
+}
+
+// 保存を確かめるダイアログが出ているとき、書式のダイアログの「太字」の位置を押しても、書式は変わらない。
+#[test]
+fn pressing_a_control_under_the_question_changes_nothing() {
+    control_press_under(open_question);
+}
+
+// 新しい台紙の大きさのダイアログが出ているとき、書式のダイアログの「太字」の位置を押しても、書式は変わらない。
+#[test]
+fn pressing_a_control_under_the_size_dialog_changes_nothing() {
+    control_press_under(open_size_dialog);
+}
+
 // Escを押すと、書式のダイアログが閉じる。
 #[test]
 fn escape_closes_the_dialog() {
