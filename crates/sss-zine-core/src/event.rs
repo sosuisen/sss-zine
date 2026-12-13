@@ -82,6 +82,38 @@ pub enum Event {
         /// Whether the file was written.
         succeeded: bool,
     },
+    /// The artist pressed the open button.
+    ///
+    /// The model asks which file to open with
+    /// [`ScreenEffect::AskOpenPath`](crate::ScreenEffect::AskOpenPath).
+    /// This event can arrive before the sheet is made.
+    OpenPressed,
+    /// The artist chose the save file to open, in the dialog of the OS.
+    ///
+    /// The model asks for the content of the file with
+    /// [`FileEffect::ReadSaveFile`](crate::FileEffect::ReadSaveFile).
+    /// This event can arrive before the sheet is made.
+    OpenPathChosen(PathBuf),
+    /// The artist closed the dialog of the OS without a file to open.
+    ///
+    /// Nothing changes.
+    /// This event can arrive before the sheet is made.
+    OpenCancelled,
+    /// The file that [`FileEffect::ReadSaveFile`](crate::FileEffect::ReadSaveFile) named was
+    /// read, or could not be read.
+    ///
+    /// The sheet of the file takes the place of the sheet, and no object is selected.
+    /// The objects get new identities.
+    /// A file that cannot be opened changes nothing but
+    /// [`Model::open_failure`](crate::Model::open_failure).
+    /// This event can arrive before the sheet is made.
+    SaveFileRead {
+        /// The file.
+        path: PathBuf,
+        /// The content of the file. [`None`] when the file could not be read, and when
+        /// the file is larger than the limit.
+        bytes: Option<Vec<u8>>,
+    },
     /// The area where the screen shows the sheet got a size.
     ///
     /// The scale of the sheet follows the size.

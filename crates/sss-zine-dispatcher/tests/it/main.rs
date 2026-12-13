@@ -6,7 +6,8 @@ use std::{
 };
 
 use sss_zine_core::{
-    Event, ScreenEffect, SelectedEvent, Selection, SheetSize, TextSelectedEvent, read_zine,
+    Event, MAX_SAVE_FILE_SIZE, OpenFailure, ScreenEffect, SelectedEvent, Selection, SheetSize,
+    TextSelectedEvent, read_zine,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_infra::Infra;
@@ -224,7 +225,7 @@ fn chosen_save_path_gets_the_save_file() {
     let effects = dispatcher.dispatch(&mut store, Event::SavePathChosen(path.clone()));
 
     assert_eq!(effects, []);
-    let read = read_zine(&fs::read(&path).unwrap()).unwrap();
+    let read = read_zine(&fs::read(&path).unwrap(), MAX_SAVE_FILE_SIZE).unwrap();
     let sheet = store.model().sheet().unwrap();
     assert_eq!(read.size(), sheet.size());
     assert_eq!(read.objects().len(), 1);
@@ -261,4 +262,105 @@ fn cancelled_save_writes_no_file() {
         .map(|entry| entry.unwrap().file_name())
         .collect();
     assert_eq!(files, ["settings.json"]);
+}
+
+fn saved_file(dir: &Path) -> PathBuf {
+    let settings = TempDir::new().unwrap();
+    let (mut store, dispatcher) = start_with_sheet(settings.path());
+    drop_file(&mut store, &dispatcher, png(dir, "sample.png"));
+    let path = dir.join("sample.zine");
+    dispatcher.dispatch(&mut store, Event::SavePathChosen(path.clone()));
+    path
+}
+
+// 「開く」が押されると、開くファイルを尋ねるエフェクトが、呼んだ側に返る。台紙が作られる前でも返る。
+#[test]
+fn pressing_open_gives_the_caller_the_effect_that_asks_which_file_to_open() {
+    let dir = TempDir::new().unwrap();
+    let (mut store, dispatcher) = start(dir.path());
+
+    let effects = dispatcher.dispatch(&mut store, Event::OpenPressed);
+
+    assert_eq!(effects, [ScreenEffect::AskOpenPath]);
+    assert!(store.model().sheet().is_none());
+}
+
+// 開くファイルが選ばれると、インフラがそのファイルを読み、中身がモデルに戻って、台紙になる。台紙が作られる前でも開ける。台紙は、保存したときのサイズで、保存した画像がある。
+#[test]
+fn chosen_file_is_read_by_the_infra_and_becomes_the_sheet() {
+    let dir = TempDir::new().unwrap();
+    let path = saved_file(dir.path());
+    let settings = TempDir::new().unwrap();
+    let (mut store, dispatcher) = start(settings.path());
+
+    let effects = dispatcher.dispatch(&mut store, Event::OpenPathChosen(path));
+
+    assert_eq!(effects, []);
+    let sheet = store.model().sheet().unwrap();
+    assert_eq!((sheet.size().width(), sheet.size().height()), (800, 600));
+    assert_eq!(sheet.objects().len(), 1);
+    let image = sheet.objects()[0].as_image().unwrap();
+    assert_eq!((image.width(), image.height()), (40, 30));
+    assert_eq!(image.file_name(), "sample.png");
+    assert_eq!(store.model().selection(), Selection::NoSelection);
+    assert_eq!(store.model().open_failure(), None);
+}
+
+// 開いた台紙は、前の台紙と置き換わる。前の台紙のオブジェクトは残らない。
+#[test]
+fn opened_sheet_takes_the_place_of_the_sheet() {
+    let dir = TempDir::new().unwrap();
+    let path = saved_file(dir.path());
+    let settings = TempDir::new().unwrap();
+    let (mut store, dispatcher) = start_with_sheet(settings.path());
+    dispatcher.dispatch(&mut store, Event::AddTextPressed);
+    dispatcher.dispatch(&mut store, Event::AddTextPressed);
+
+    dispatcher.dispatch(&mut store, Event::OpenPathChosen(path));
+
+    let objects = store.model().sheet().unwrap().objects();
+    assert_eq!(objects.len(), 1);
+    assert!(objects[0].as_image().is_some());
+    assert_eq!(store.model().selection(), Selection::NoSelection);
+}
+
+// 読めないファイルが選ばれると、読めなかったことが、インフラからモデルに戻る。モデルは、開けなかったことを覚え、台紙は変わらない。
+#[test]
+fn file_that_cannot_be_read_goes_back_to_the_model_as_a_failure() {
+    let dir = TempDir::new().unwrap();
+    let (mut store, dispatcher) = start_with_sheet(dir.path());
+    dispatcher.dispatch(&mut store, Event::AddTextPressed);
+    let path = dir.path().join("missing.zine");
+
+    let effects = dispatcher.dispatch(&mut store, Event::OpenPathChosen(path));
+
+    assert_eq!(effects, []);
+    assert_eq!(store.model().open_failure(), Some(OpenFailure::Unreadable));
+    assert_eq!(store.model().sheet().unwrap().objects().len(), 1);
+}
+
+// 保存のファイルでないファイルが選ばれると、モデルは、開けなかったことを覚える。台紙が作られる前は、台紙がないままである。
+#[test]
+fn file_that_is_not_a_save_file_is_not_opened() {
+    let dir = TempDir::new().unwrap();
+    let (mut store, dispatcher) = start(dir.path());
+    let path = png(dir.path(), "sample.png");
+
+    dispatcher.dispatch(&mut store, Event::OpenPathChosen(path));
+
+    assert_eq!(store.model().open_failure(), Some(OpenFailure::Unreadable));
+    assert!(store.model().sheet().is_none());
+}
+
+// 開くダイアログが取り消されても、何も返らず、台紙は変わらない。
+#[test]
+fn cancelled_open_changes_nothing() {
+    let dir = TempDir::new().unwrap();
+    let (mut store, dispatcher) = start(dir.path());
+
+    let effects = dispatcher.dispatch(&mut store, Event::OpenCancelled);
+
+    assert_eq!(effects, []);
+    assert!(store.model().sheet().is_none());
+    assert_eq!(store.model().open_failure(), None);
 }

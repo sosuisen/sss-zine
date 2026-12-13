@@ -7,10 +7,11 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_infra::Infra;
-use sss_zine_ui::SaveDialog;
+use sss_zine_ui::FileDialogs;
 use tempfile::TempDir;
 
 const CREATE: &str = "作成";
+pub(super) const NEW_SHEET: &str = "新規作成";
 const SHEET: &str = "台紙";
 const IMAGE: &str = "画像";
 
@@ -46,22 +47,25 @@ pub(super) fn area_of(node: &freya_testing::TestingNode) -> Area {
     }
 }
 
-pub(super) fn start(settings_dir: &Path, window: (f32, f32), display_scale: f64) -> TestingRunner {
-    let cancelled = SaveDialog::new(|_| async { None });
-    start_with_save_dialog(settings_dir, window, display_scale, cancelled)
+pub(super) fn cancelled_dialogs() -> FileDialogs {
+    FileDialogs::new(|_| async { None }, || async { None })
 }
 
-pub(super) fn start_with_save_dialog(
+pub(super) fn start(settings_dir: &Path, window: (f32, f32), display_scale: f64) -> TestingRunner {
+    start_with_dialogs(settings_dir, window, display_scale, cancelled_dialogs())
+}
+
+pub(super) fn start_with_dialogs(
     settings_dir: &Path,
     window: (f32, f32),
     display_scale: f64,
-    save_dialog: SaveDialog,
+    dialogs: FileDialogs,
 ) -> TestingRunner {
     let infra = Infra::new(settings_dir);
     let store = Store::new(&infra);
     let dispatcher = Dispatcher::new(infra);
     let (runner, _) = TestingRunner::new(
-        move || sss_zine_ui::root(store.clone(), dispatcher.clone(), save_dialog.clone()),
+        move || sss_zine_ui::root(store.clone(), dispatcher.clone(), dialogs.clone()),
         window.into(),
         |_| (),
         display_scale,
@@ -83,16 +87,21 @@ pub(super) fn show_sheet_at_display_scale(
     sheet: (u32, u32),
     display_scale: f64,
 ) -> TestingRunner {
-    let cancelled = SaveDialog::new(|_| async { None });
-    show_sheet_with_save_dialog(settings_dir, window, sheet, display_scale, cancelled)
+    show_sheet_with_dialogs(
+        settings_dir,
+        window,
+        sheet,
+        display_scale,
+        cancelled_dialogs(),
+    )
 }
 
-pub(super) fn show_sheet_with_save_dialog(
+pub(super) fn show_sheet_with_dialogs(
     settings_dir: &Path,
     window: (f32, f32),
     sheet: (u32, u32),
     display_scale: f64,
-    save_dialog: SaveDialog,
+    dialogs: FileDialogs,
 ) -> TestingRunner {
     fs::write(
         settings_dir.join("settings.json"),
@@ -102,17 +111,29 @@ pub(super) fn show_sheet_with_save_dialog(
         ),
     )
     .unwrap();
-    let mut runner = start_with_save_dialog(settings_dir, window, display_scale, save_dialog);
-    runner.sync_and_update();
-
-    let create = label_area(&runner, |text| text == CREATE).expect("missing the create button");
-    runner.click_cursor((
-        (create.left + create.width / 2.) as f64,
-        (create.top + create.height / 2.) as f64,
-    ));
-    runner.sync_and_update();
-    runner.sync_and_update();
+    let mut runner = start_new_sheet(settings_dir, window, display_scale, dialogs);
+    press_label(&mut runner, CREATE);
     runner
+}
+
+pub(super) fn start_new_sheet(
+    settings_dir: &Path,
+    window: (f32, f32),
+    display_scale: f64,
+    dialogs: FileDialogs,
+) -> TestingRunner {
+    let mut runner = start_with_dialogs(settings_dir, window, display_scale, dialogs);
+    runner.sync_and_update();
+    press_label(&mut runner, NEW_SHEET);
+    runner
+}
+
+fn press_label(runner: &mut TestingRunner, text: &str) {
+    let area = label_area(runner, |label| label == text)
+        .unwrap_or_else(|| panic!("missing label: {text}"));
+    runner.click_cursor((area.center().0 as f64, area.center().1 as f64));
+    runner.sync_and_update();
+    runner.sync_and_update();
 }
 
 pub(super) fn label_area(runner: &TestingRunner, is_wanted: impl Fn(&str) -> bool) -> Option<Area> {

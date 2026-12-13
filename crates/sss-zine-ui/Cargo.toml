@@ -17,6 +17,8 @@ freya-testing = "0.5.4"
 image = { version = "0.25.10", default-features = false, features = ["png"] }
 sss-zine-infra = { path = "../sss-zine-infra" }
 tempfile = "3.27.0"
+# The tests make a save file of a newer version with it. The model uses the same version.
+zip = { version = "9.9.0", default-features = false }
 
 [lints]
 workspace = true

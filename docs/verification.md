@@ -60,7 +60,7 @@ UIは、画面に関わるエフェクトを実行する。
 - エフェクトの型は、実行する相手で分かれている。`Effect::File`は、インフラが実行する`FileEffect`を持つ。`Effect::Screen`は、UIが実行する`ScreenEffect`を持つ。
 - コアは、ファイルを自分では読まない。ファイルの中身が要るときは`FileEffect::ReadFile`を返す。インフラがファイルを読み、中身を`Event::FileRead`で返す。
 - コアは、ファイルに自分では書かない。書く中身を作って`FileEffect::WriteSettings`か`FileEffect::WriteSaveFile`に入れて返す。インフラがそれをファイルに書く。
-- 起動のとき、エントリーポイントはインフラから`Store`と`Dispatcher`を作る。`Store`は、インフラから設定のファイルの中身を受け取り、`Model::new`に渡す。できた`Store`と`Dispatcher`をUIに渡す。OSのダイアログを出す`SaveDialog`も、エントリーポイントがUIに渡す。
+- 起動のとき、エントリーポイントはインフラから`Store`と`Dispatcher`を作る。`Store`は、インフラから設定のファイルの中身を受け取り、`Model::new`に渡す。できた`Store`と`Dispatcher`をUIに渡す。OSのダイアログを出す`FileDialogs`も、エントリーポイントがUIに渡す。
 - UIは、すべてのイベントを`Dispatcher`に渡す。UIは、インフラに依存しない。
 - `Store`は、`Model`を読むためにだけ貸す。`Model`を書き換えられるのは、同じクレートの`Dispatcher`だけである。`Store`は、インフラからしか作れない。そのため、UIは、`Dispatcher`を通っていない`Model`を、`Store`に入れられない。
 - `Dispatcher::dispatch`は、`Store`を借り、イベントをコアの`Model::handle`に渡す。コアが返した`FileEffect`を`Infra::run`に渡す。`Infra::run`がイベントを返したら、それも`Model::handle`に渡す。コアが返した`ScreenEffect`は、集めて、戻り値として呼んだ側に返す。
@@ -69,12 +69,13 @@ UIは、画面に関わるエフェクトを実行する。
 - 保存の流れは、次のとおりである。
   1. 描き手が「保存」を押す。UIが`Event::SavePressed`を渡す。
   2. コアが`ScreenEffect::AskSavePath`を返す。ディスパッチャーが、それをUIに返す。
-  3. UIが、`SaveDialog`でOSの「名前を付けて保存」のダイアログを出す。場所が選ばれたら`Event::SavePathChosen`を、取り消されたら`Event::SaveCancelled`を渡す。
+  3. UIが、`FileDialogs`でOSの「名前を付けて保存」のダイアログを出す。場所が選ばれたら`Event::SavePathChosen`を、取り消されたら`Event::SaveCancelled`を渡す。
   4. コアが、`Event::SavePathChosen`に対して、保存のファイルの中身を作り、`FileEffect::WriteSaveFile`を返す。`Event::SaveCancelled`では、何も変えない。
   5. インフラが、ファイルに書き、成功でも失敗でも`Event::SaveFileWritten`を返す。ディスパッチャーが、それをコアに渡す。
   6. コアは、失敗を状態に持つ（`Model::has_save_failed`）。UIは、それを読んで、ツールバーに「保存できませんでした」と出す。
 - 保存のファイルの中身を作る処理と、読み解く処理（`read_zine`）は、コアにある。どちらも、ファイルには触れない。
-- テストは、`SaveDialog`を、OSを使わずに答えるものに差し替える。OSのダイアログを呼ぶコードは、`crates/sss-zine-ui/src/os_dialog.rs`だけにある。
+- 保存のファイルを開く流れも、同じ形である。イベントとエフェクトの名前は、[状態とイベント](state.md)にある。インフラは、上限より大きいファイルを読まない。コアは、zipの中身と、画像をデコードした画素を、上限まで数えながら読み解く。上限は、コアの`MAX_SAVE_FILE_SIZE`である。
+- テストは、`FileDialogs`を、OSを使わずに答えるものに差し替える。OSのダイアログを呼ぶコードは、`crates/sss-zine-ui/src/os_dialog.rs`だけにある。
 - `Dispatcher`は、状態を持たない。
 - UIは、判断をコアに任せる。表示倍率は`Model::scale`で、画面の点から台紙の点への変換は`Model::sheet_point`で、選択されているオブジェクトは`Model::selected_object`で、並べ替えたオブジェクトが相手のどちら側に来るかは`Sheet::drop_side`で読む。
 

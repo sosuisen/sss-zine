@@ -6,14 +6,14 @@ use std::{
 use image::{ColorType, ImageFormat, Rgb, RgbImage, RgbaImage};
 use serde_json::{Value, json};
 use sss_zine_core::{
-    Effect, Event, FileEffect, Model, Object, ObjectId, ScreenEffect, SelectedEvent, Sheet,
-    TextSelectedEvent, read_zine,
+    Effect, Event, FileEffect, MAX_SAVE_FILE_SIZE, Model, Object, ObjectId, ScreenEffect,
+    SelectedEvent, Sheet, TextSelectedEvent, read_zine,
 };
 use zip::{CompressionMethod, ZipArchive};
 
 use super::images::{drop_at, encoded, file, model_with_sheet, png};
 
-fn models_in_every_selection_state() -> [Model; 3] {
+pub(super) fn models_in_every_selection_state() -> [Model; 3] {
     let nothing = model_with_sheet();
     let mut image = model_with_sheet();
     drop_at(&mut image, &png("sample.png", 20, 10), 500., 400.);
@@ -31,7 +31,7 @@ fn save_to(model: &mut Model, path: &str) -> (PathBuf, Vec<u8>) {
     (path, bytes)
 }
 
-fn saved(model: &mut Model) -> Vec<u8> {
+pub(super) fn saved(model: &mut Model) -> Vec<u8> {
     save_to(model, "sample.zine").1
 }
 
@@ -65,14 +65,14 @@ fn manifest(bytes: &[u8]) -> Value {
     serde_json::from_slice(&entry(bytes, "manifest.json")).unwrap()
 }
 
-fn type_text(model: &mut Model, characters: &str) {
+pub(super) fn type_text(model: &mut Model, characters: &str) {
     model
         .selected_text_mut()
         .unwrap()
         .handle(TextSelectedEvent::CharactersTyped(characters.to_owned()));
 }
 
-fn model_with_image_text_image() -> Model {
+pub(super) fn model_with_image_text_image() -> Model {
     let mut model = model_with_sheet();
     drop_at(&mut model, &png("folder/first.png", 200, 100), 500., 400.);
     model.handle(Event::AddTextPressed);
@@ -82,7 +82,7 @@ fn model_with_image_text_image() -> Model {
 }
 
 #[derive(Debug, PartialEq)]
-enum Saved {
+pub(super) enum Saved {
     Image {
         x: i32,
         y: i32,
@@ -101,7 +101,7 @@ enum Saved {
     },
 }
 
-fn saved_values(sheet: &Sheet) -> Vec<Saved> {
+pub(super) fn saved_values(sheet: &Sheet) -> Vec<Saved> {
     sheet
         .objects()
         .iter()
@@ -280,7 +280,7 @@ fn saved_sheet_is_read_back_as_it_was() {
     drop_at(&mut model, &png("second.png", 64, 48), 10., 790.);
     let bytes = saved(&mut model);
 
-    let read = read_zine(&bytes).unwrap();
+    let read = read_zine(&bytes, MAX_SAVE_FILE_SIZE).unwrap();
 
     let sheet = model.sheet().unwrap();
     assert_eq!(read.size(), sheet.size());
@@ -299,7 +299,7 @@ fn empty_text_is_read_back_as_an_empty_text() {
     model.handle(Event::AddTextPressed);
     let bytes = saved(&mut model);
 
-    let read = read_zine(&bytes).unwrap();
+    let read = read_zine(&bytes, MAX_SAVE_FILE_SIZE).unwrap();
 
     assert_eq!(saved_values(&read), saved_values(model.sheet().unwrap()));
     assert_eq!(read.objects().len(), 1);
@@ -315,7 +315,7 @@ fn image_from_a_jpeg_is_saved_as_png_and_read_back_with_the_same_pixels() {
     drop_at(&mut model, &jpeg, 500., 400.);
     let bytes = saved(&mut model);
 
-    let read = read_zine(&bytes).unwrap();
+    let read = read_zine(&bytes, MAX_SAVE_FILE_SIZE).unwrap();
 
     let png = entry(&bytes, "images/1.png");
     assert_eq!(image::guess_format(&png).unwrap(), ImageFormat::Png);
@@ -345,7 +345,7 @@ fn choosing_the_save_path_changes_nothing_in_every_selection_state() {
         assert_eq!(model.sheet().cloned(), sheet, "{selection:?}");
         assert_eq!(model.selection(), selection);
         assert!(!model.has_save_failed());
-        let read = read_zine(&bytes).unwrap();
+        let read = read_zine(&bytes, MAX_SAVE_FILE_SIZE).unwrap();
         assert_eq!(saved_values(&read), saved_values(sheet.as_ref().unwrap()));
     }
 }
@@ -361,7 +361,7 @@ fn same_sheet_always_gives_the_same_bytes() {
     assert_eq!(first, second);
 }
 
-fn written(model: &mut Model, succeeded: bool) -> Vec<Effect> {
+pub(super) fn written(model: &mut Model, succeeded: bool) -> Vec<Effect> {
     model.handle(Event::SaveFileWritten {
         path: PathBuf::from("sample.zine"),
         succeeded,
@@ -413,10 +413,10 @@ fn successful_write_of_the_save_file_changes_nothing() {
     }
 }
 
-type Operation = fn(&mut Model);
-type Start = fn() -> Model;
+pub(super) type Operation = fn(&mut Model);
+pub(super) type Start = fn() -> Model;
 
-fn model_with_image_and_selected_text() -> Model {
+pub(super) fn model_with_image_and_selected_text() -> Model {
     let mut model = model_with_sheet();
     drop_at(&mut model, &png("sample.png", 20, 10), 500., 400.);
     model.handle(Event::AddTextPressed);
@@ -424,7 +424,7 @@ fn model_with_image_and_selected_text() -> Model {
     model
 }
 
-fn model_with_selected_empty_text() -> Model {
+pub(super) fn model_with_selected_empty_text() -> Model {
     let mut model = model_with_sheet();
     model.handle(Event::AddTextPressed);
     model
@@ -438,10 +438,11 @@ fn to_text(model: &mut Model, event: TextSelectedEvent) {
     model.selected_text_mut().unwrap().handle(event);
 }
 
-// 保存の失敗は、描き手の次の操作で消える。操作とは、「保存」を押す、テキストを追加する、画像のファイルを1つドロップして画像が追加される、パネルで別のオブジェクトをクリックする、重ね順を変える、オブジェクトをドラッグで動かす、文字を打つ、文字のあるテキストでBackspaceを押す、Enterを押す、変換中の文字が変わる、である。
-#[test]
-fn failed_save_is_forgotten_at_the_next_operation_of_the_artist() {
-    let operations: [(&str, Operation); 10] = [
+pub(super) fn operations_of_the_artist() -> Vec<(&'static str, Operation)> {
+    vec![
+        ("open", |model| {
+            model.handle(Event::OpenPressed);
+        }),
         ("save", |model| {
             model.handle(Event::SavePressed);
         }),
@@ -483,9 +484,13 @@ fn failed_save_is_forgotten_at_the_next_operation_of_the_artist() {
                 TextSelectedEvent::CompositionChanged("あ".to_owned()),
             );
         }),
-    ];
+    ]
+}
 
-    for (name, operate) in operations {
+// 保存の失敗は、描き手の次の操作で消える。操作とは、「開く」を押す、「保存」を押す、テキストを追加する、画像のファイルを1つドロップして画像が追加される、パネルで別のオブジェクトをクリックする、重ね順を変える、オブジェクトをドラッグで動かす、文字を打つ、文字のあるテキストでBackspaceを押す、Enterを押す、変換中の文字が変わる、である。
+#[test]
+fn failed_save_is_forgotten_at_the_next_operation_of_the_artist() {
+    for (name, operate) in operations_of_the_artist() {
         let mut model = model_with_image_and_selected_text();
         written(&mut model, false);
 
@@ -495,10 +500,8 @@ fn failed_save_is_forgotten_at_the_next_operation_of_the_artist() {
     }
 }
 
-// 保存の失敗は、何もしないと決めた操作では消えない。複数のファイルのドロップ、選択されているオブジェクトのクリック、元と同じ位置への並べ替え、文字のないテキストでのBackspaceである。保存のダイアログの取り消しでも消えない。
-#[test]
-fn failed_save_stays_at_an_operation_that_does_nothing() {
-    let operations: [(&str, Start, Operation); 5] = [
+pub(super) fn operations_that_do_nothing() -> Vec<(&'static str, Start, Operation)> {
+    vec![
         (
             "drop several files",
             model_with_image_and_selected_text,
@@ -538,9 +541,16 @@ fn failed_save_stays_at_an_operation_that_does_nothing() {
         ("cancel", model_with_image_and_selected_text, |model| {
             model.handle(Event::SaveCancelled);
         }),
-    ];
+        ("cancel open", model_with_image_and_selected_text, |model| {
+            model.handle(Event::OpenCancelled);
+        }),
+    ]
+}
 
-    for (name, start, operate) in operations {
+// 保存の失敗は、何もしないと決めた操作では消えない。複数のファイルのドロップ、選択されているオブジェクトのクリック、元と同じ位置への並べ替え、文字のないテキストでのBackspaceである。保存のダイアログの取り消しでも、開くダイアログの取り消しでも消えない。
+#[test]
+fn failed_save_stays_at_an_operation_that_does_nothing() {
+    for (name, start, operate) in operations_that_do_nothing() {
         let mut model = start();
         written(&mut model, false);
 
