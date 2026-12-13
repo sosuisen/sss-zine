@@ -42,7 +42,7 @@ pub(crate) fn text_frame(object: &TextObject, scale: f32, layer: i16) -> Paragra
                 .top(object.y() as f32 * scale),
         )
         .width(Size::px(object.width() as f32 * scale))
-        .color((0, 0, 0))
+        .color(color_of(object.color()))
         .font_size(object.font_size() as f32 * scale)
         .map(object.font_family(), |el, family| {
             el.font_family(family.to_owned())
