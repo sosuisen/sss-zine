@@ -80,6 +80,29 @@ impl Frame {
         }
     }
 
+    pub(crate) fn resized_keeping_ratio(
+        self,
+        handle: ResizeHandle,
+        to: (f32, f32),
+        ratio: (u32, u32),
+    ) -> Self {
+        let (horizontal, vertical) = (handle.horizontal(), handle.vertical());
+        if matches!(horizontal, Side::Middle) || matches!(vertical, Side::Middle) {
+            return self.resized(handle, to);
+        }
+        let reach_x = reach(self.x, self.width, horizontal, to.0);
+        let reach_y = reach(self.y, self.height, vertical, to.1);
+        let scale = (reach_x / f64::from(ratio.0)).max(reach_y / f64::from(ratio.1));
+        let width = scaled(ratio.0, scale);
+        let height = scaled(ratio.1, scale);
+        Self {
+            x: placed(self.x, self.width, horizontal, width),
+            y: placed(self.y, self.height, vertical, height),
+            width,
+            height,
+        }
+    }
+
     pub(crate) fn handle_point(self, handle: ResizeHandle) -> (f32, f32) {
         (
             along(self.x, self.width, handle.horizontal()),
@@ -108,6 +131,31 @@ fn dragged(start: i32, length: u32, side: Side, to: f32) -> (i32, u32) {
         }
         Side::Middle => (start, length),
         Side::End => (start, length_between(i64::from(start), to)),
+    }
+}
+
+fn reach(start: i32, length: u32, side: Side, to: f32) -> f64 {
+    let to = f64::from(to.round() as i32);
+    let start = f64::from(start);
+    match side {
+        Side::End => to - start,
+        Side::Start | Side::Middle => start + f64::from(length) - to,
+    }
+}
+
+fn scaled(length: u32, scale: f64) -> u32 {
+    (f64::from(length) * scale)
+        .round()
+        .clamp(MIN_SIZE as f64, f64::from(u32::MAX)) as u32
+}
+
+fn placed(start: i32, length: u32, side: Side, new_length: u32) -> i32 {
+    match side {
+        Side::End => start,
+        Side::Start | Side::Middle => {
+            (i64::from(start) + i64::from(length) - i64::from(new_length))
+                .clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32
+        }
     }
 }
 

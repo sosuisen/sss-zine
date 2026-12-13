@@ -51,8 +51,16 @@ fn side_handle_of_an_image_stretches_only_its_own_direction() {
 #[test]
 fn corner_handle_of_an_image_keeps_the_ratio_and_follows_the_larger_change() {
     let cases = [
-        (ResizeHandle::BottomRight, (700., 460.), (400, 350, 300, 150)),
-        (ResizeHandle::BottomRight, (620., 600.), (400, 350, 500, 250)),
+        (
+            ResizeHandle::BottomRight,
+            (700., 460.),
+            (400, 350, 300, 150),
+        ),
+        (
+            ResizeHandle::BottomRight,
+            (620., 600.),
+            (400, 350, 500, 250),
+        ),
         (ResizeHandle::TopLeft, (300., 340.), (300, 300, 300, 150)),
         (ResizeHandle::TopRight, (700., 340.), (400, 300, 300, 150)),
         (ResizeHandle::BottomLeft, (380., 600.), (100, 350, 500, 250)),
