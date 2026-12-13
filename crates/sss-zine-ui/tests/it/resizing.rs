@@ -168,6 +168,35 @@ fn dragged_handle_moves_only_its_own_side_or_corner() {
     }
 }
 
+fn show_image(dir: &TempDir) -> TestingRunner {
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    let file = plain_png(dir.path(), "sample.png", 100, RED);
+    let center = sheet_area(&runner).center();
+    drop_files(&mut runner, &[file], center);
+    runner
+}
+
+// 画像の角のハンドルをドラッグすると、縦横の比を保って大きさが変わり、反対の角は動かない。横と縦のうち、大きく動いたほうに合わせる。辺のハンドルは、その向きだけ伸び縮みする。画像は、100px×100pxである。
+#[test]
+fn dragged_handle_of_an_image_keeps_the_ratio_only_at_the_corners() {
+    let cases = [
+        ("右下のハンドル", (40., 10.), (0., 0., 40., 40.)),
+        ("左上のハンドル", (-10., -30.), (-30., -30., 30., 30.)),
+        ("右のハンドル", (30., 20.), (0., 0., 30., 0.)),
+        ("下のハンドル", (30., 20.), (0., 0., 0., 20.)),
+    ];
+
+    for (name, by, change) in cases {
+        let dir = TempDir::new().unwrap();
+        let mut runner = show_image(&dir);
+        let before = frame_areas(&runner)[0];
+
+        drag_handle(&mut runner, name, by);
+
+        assert_changed(frame_areas(&runner)[0], before, change, name);
+    }
+}
+
 // ハンドルは、リサイズの後も、新しい枠の角と辺の中央にある。右下のハンドルをドラッグして確かめる。
 #[test]
 fn handles_follow_the_resized_frame() {
