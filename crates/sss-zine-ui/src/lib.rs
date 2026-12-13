@@ -66,6 +66,7 @@ pub fn root(
             store,
             dispatcher,
             dialogs,
+            creating,
         }
         .into_element()
     } else {
