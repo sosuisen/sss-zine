@@ -7,7 +7,15 @@ use crate::{BackgroundColor, BackgroundImageChoice, FontSize, ObjectId, ResizeHa
 pub enum Event {
     /// The artist chose the size in the dialog at launch.
     SheetSizeChosen(SheetSize),
-    /// The artist chose the size of a new sheet in the dialog that the file menu shows.
+    /// The artist chose the size of a new sheet, in the dialog that the file menu shows over the
+    /// sheet.
+    ///
+    /// The new sheet takes the place of the sheet. It has no objects, no background image and no
+    /// open save file, and it has unsaved changes. The selection, the image that waits for its
+    /// placement and the save file that is being written are dropped. A question for a background
+    /// image stays, and its answer goes to the new sheet. The model remembers the size for the next
+    /// new sheet and returns the effect that writes the settings.
+    /// This event must not arrive before the sheet is made.
     NewSheetSizeChosen(SheetSize),
     /// The artist chose the background color of the sheet.
     ///
@@ -134,7 +142,13 @@ pub enum Event {
     /// This event must not arrive without unsaved changes; see
     /// [`Model::has_unsaved_changes`](crate::Model::has_unsaved_changes).
     SavePressed,
-    /// The artist pressed the item that saves the sheet as another file.
+    /// The artist pressed the item of the file menu that saves the sheet as another file.
+    ///
+    /// The model asks where to save the sheet with
+    /// [`ScreenEffect::AskSavePath`](crate::ScreenEffect::AskSavePath), even without unsaved
+    /// changes. The name of the open save file is the default name. The file that is written
+    /// becomes the open save file.
+    /// This event must not arrive before the sheet is made.
     SaveAsPressed,
     /// The artist chose where to save the sheet, in the dialog of the OS.
     ///
