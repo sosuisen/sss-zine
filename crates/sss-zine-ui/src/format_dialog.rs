@@ -12,7 +12,6 @@ const BOLD: &str = "太字";
 const ITALIC: &str = "斜体";
 const WIDTH: f32 = 280.;
 const LAYER: i16 = 1000;
-const KEY: u64 = 165;
 const REACH: f32 = 40.;
 const SELECTED_COLOR: (u8, u8, u8) = (0, 120, 255);
 const IDLE_COLOR: (u8, u8, u8) = (235, 235, 235);
@@ -110,10 +109,6 @@ pub(crate) struct FormatDialog {
 }
 
 impl Component for FormatDialog {
-    fn render_key(&self) -> DiffKey {
-        DiffKey::U64(KEY)
-    }
-
     fn render(&self) -> impl IntoElement {
         let (store, mut shown) = (self.store, self.shown);
         let (mut position, mut grab) = (self.position, self.grab);
