@@ -93,18 +93,8 @@ impl Component for SheetSettingsDialog {
         dialog = dialog
             .child(background_image_row(store, dispatcher, dialogs))
             .child(preset_menu(parsed.ok(), width, height, send_size))
-            .child(side_field(
-                "横",
-                side_input(width)
-                    .a11y_id(width_focus)
-                    .on_submit(move |_| apply_size()),
-            ))
-            .child(side_field(
-                "縦",
-                side_input(height)
-                    .a11y_id(height_focus)
-                    .on_submit(move |_| apply_size()),
-            ));
+            .child(size_field("横", width, width_focus, apply_size))
+            .child(size_field("縦", height, height_focus, apply_size));
         if has_failed {
             dialog = dialog.child(message(background_image_failed_text()));
         }
@@ -112,17 +102,10 @@ impl Component for SheetSettingsDialog {
             dialog = dialog.child(message(invalid_size_text()));
         }
         let close = move || {
-            let mut shown = shown;
-            let model = store.peek();
-            let is_busy = model.model().is_asking_background_image()
-                || model.model().pending_background_image().is_some();
-            drop(model);
-            if is_busy || !*shown.peek() {
-                return;
-            }
-            apply_code();
-            apply_size();
-            shown.set(false);
+            close_settings(store, shown, || {
+                apply_code();
+                apply_size();
+            });
         };
         overlay(
             dialog.child(
@@ -139,6 +122,30 @@ impl Component for SheetSettingsDialog {
             }
         })
     }
+}
+
+fn size_field(
+    name: &'static str,
+    value: State<String>,
+    focus: AccessibilityId,
+    apply: impl Fn() + 'static,
+) -> impl IntoElement {
+    side_field(
+        name,
+        side_input(value).a11y_id(focus).on_submit(move |_| apply()),
+    )
+}
+
+fn close_settings(store: State<Store>, mut shown: State<bool>, apply: impl FnOnce()) {
+    let model = store.peek();
+    let is_busy = model.model().is_asking_background_image()
+        || model.model().pending_background_image().is_some();
+    drop(model);
+    if is_busy || !*shown.peek() {
+        return;
+    }
+    apply();
+    shown.set(false);
 }
 
 fn apply_color_code(
