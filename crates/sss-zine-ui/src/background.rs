@@ -1,5 +1,5 @@
 use freya::prelude::*;
-use sss_zine_core::{BackgroundColor, Event as ModelEvent};
+use sss_zine_core::{BackgroundColor, Event as ModelEvent, Model};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{FileDialogs, send};
@@ -55,7 +55,7 @@ pub(crate) fn background_image_row(
 ) -> Rect {
     let store_ref = store.read();
     let model = store_ref.model();
-    let is_busy = model.is_asking_background_image() || model.pending_background_image().is_some();
+    let is_busy = is_choosing_background_image(model);
     let has_image = model
         .sheet()
         .is_some_and(|sheet| sheet.background_image().is_some());
@@ -79,16 +79,16 @@ pub(crate) fn background_image_row(
         )
 }
 
+fn is_choosing_background_image(model: &Model) -> bool {
+    model.is_asking_background_image() || model.pending_background_image().is_some()
+}
+
 fn select_background_image(
     store: State<Store>,
     dispatcher: State<Dispatcher>,
     dialogs: State<FileDialogs>,
 ) {
-    let is_busy = {
-        let store_ref = store.peek();
-        let model = store_ref.model();
-        model.is_asking_background_image() || model.pending_background_image().is_some()
-    };
+    let is_busy = is_choosing_background_image(store.peek().model());
     if !is_busy {
         send(
             store,
