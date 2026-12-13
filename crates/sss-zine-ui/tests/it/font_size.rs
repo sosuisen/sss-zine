@@ -1,15 +1,23 @@
-use std::time::Duration;
+use std::{
+    fs,
+    io::{Cursor, Write},
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
+use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
+use super::saving::{FakeDialog, show};
 use super::selection::{click_item, frame_areas};
 use super::sheet_view::{Area, area_of, drop_files, label_area, plain_png, sheet_area, show_sheet};
 use super::text::{add_sample_text, click, items};
 use super::typing::compose;
 
 const FONT_SIZE: &str = "フォントサイズ";
+const OPEN: &str = "開く";
 const TEXT_OBJECT: &str = "テキストのオブジェクト";
 const RED: [u8; 3] = [255, 0, 0];
 
@@ -232,4 +240,33 @@ fn field_follows_the_text_object_selected_in_the_panel() {
     click_item(&mut runner, 0);
     assert_eq!(field_text(&runner), "48");
     assert_eq!(shown_font_sizes(&runner), [32., 48.]);
+}
+
+fn file_with_a_text_object(dir: &Path, font_size: u32) -> PathBuf {
+    let manifest = format!(
+        r#"{{"version": 1, "sheet": {{"width": 600, "height": 400}}, "objects": [{{"type": "text", "x": 0, "y": 0, "width": 400, "height": 100, "font_size": {font_size}, "text": "大"}}]}}"#
+    );
+    let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+    zip.start_file("manifest.json", options).unwrap();
+    zip.write_all(manifest.as_bytes()).unwrap();
+    let path = dir.join("large.zine");
+    fs::write(&path, zip.finish().unwrap().into_inner()).unwrap();
+    path
+}
+
+// 保存したファイルのフォントサイズが1000pxを超えていても、開いたテキストオブジェクトは、そのフォントサイズのまま表示される。入力欄にも、その値が出る。
+#[test]
+fn font_size_above_1000_from_a_file_is_shown_as_it_is() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::opening(file_with_a_text_object(dir.path(), 1500));
+    let mut runner = show(&dir, &dialog);
+
+    let open = label_area(&runner, |text| text == OPEN).expect("missing the open button");
+    click(&mut runner, open.center());
+    runner.sync_and_update();
+    click_item(&mut runner, 0);
+
+    assert_eq!(field_text(&runner), "1500");
+    assert_eq!(shown_font_sizes(&runner), [1500.]);
 }
