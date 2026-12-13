@@ -1,4 +1,4 @@
-use crate::SheetSize;
+use crate::digits::half_width_digits;
 
 /// A font size that the artist can give to a text object, in pixels of the sheet.
 ///
@@ -27,7 +27,7 @@ impl FontSize {
     /// Returns [`FontSizeError`] when the text is empty or has a character that is not a
     /// digit. Returns it also when the number is outside the range.
     pub fn parse(text: &str) -> Result<Self, FontSizeError> {
-        let digits = SheetSize::side_input(text).ok_or(FontSizeError)?;
+        let digits = half_width_digits(text).ok_or(FontSizeError)?;
         let size = digits.parse().map_err(|_| FontSizeError)?;
         if (Self::MIN..=Self::MAX).contains(&size) {
             Ok(Self(size))
