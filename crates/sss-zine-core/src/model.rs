@@ -552,6 +552,7 @@ impl SelectedText<'_> {
             }
             TextSelectedEvent::FontSizeChanged(size) => {
                 self.text_mut().font_size = size.get();
+                self.model.artist_acted();
             }
         }
     }
