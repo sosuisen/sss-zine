@@ -5,6 +5,8 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 use crate::{AppExit, FileDialogs, NewSheet, PressedInside, press_save, send};
 
 const FILE: &str = "ファイル";
+const BAR_TEXT: (u8, u8, u8) = (255, 255, 255);
+const BAR_HOVER: (u8, u8, u8) = (70, 70, 70);
 const DISABLED_COLOR: (u8, u8, u8) = (160, 160, 160);
 
 #[derive(Clone, Copy, PartialEq)]
@@ -77,6 +79,11 @@ impl Component for FileMenu {
                     .child(
                         Button::new()
                             .flat()
+                            .theme_colors(
+                                ButtonColorsThemePartial::default()
+                                    .color(BAR_TEXT)
+                                    .hover_background(BAR_HOVER),
+                            )
                             .on_press(move |_| is_open.toggle())
                             .child(FILE),
                     )
@@ -128,19 +135,21 @@ impl Actions {
 fn items(actions: Actions, has_unsaved_changes: bool, inside: PressedInside) -> Rect {
     let mut is_open = actions.is_open;
     rect().width(Size::px(0.)).height(Size::px(0.)).child(
-        rect().on_mouse_down(move |_| inside.mark()).child(
-            Menu::new()
-                .on_escape(move |()| is_open.set(false))
-                .children(ITEMS.map(|item| {
-                    if item == Item::Save && !has_unsaved_changes {
-                        disabled_item(item)
-                    } else {
-                        MenuItem::new()
-                            .on_press(move |_| actions.press(item))
-                            .child(item.text())
-                            .into_element()
-                    }
-                })),
+        rect().width(Size::window_percent(100.)).child(
+            rect().on_mouse_down(move |_| inside.mark()).child(
+                Menu::new()
+                    .on_escape(move |()| is_open.set(false))
+                    .children(ITEMS.map(|item| {
+                        if item == Item::Save && !has_unsaved_changes {
+                            disabled_item(item)
+                        } else {
+                            MenuItem::new()
+                                .on_press(move |_| actions.press(item))
+                                .child(item.text())
+                                .into_element()
+                        }
+                    })),
+            ),
         ),
     )
 }
