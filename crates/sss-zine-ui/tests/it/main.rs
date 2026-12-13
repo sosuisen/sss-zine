@@ -11,6 +11,7 @@ mod font_family;
 mod font_size;
 mod object_panel;
 mod opening;
+mod overwriting;
 mod reordering;
 mod resizing;
 mod saving;

@@ -365,3 +365,10 @@ fn save_to_another_path_makes_it_the_open_file() {
     assert_eq!(model.file_path(), Some(Path::new("other.zine")));
     assert!(!model.has_unsaved_changes());
 }
+
+// 保存していない変更がないときに「保存」が押されたイベントが届くと、panicする。そのときは、「保存」を押せないためである。
+#[test]
+#[should_panic(expected = "SavePressed must not arrive without unsaved changes")]
+fn save_pressed_event_panics_without_unsaved_changes() {
+    saved_model().handle(Event::SavePressed);
+}
