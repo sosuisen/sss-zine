@@ -11,6 +11,7 @@ mod os_dialog;
 mod sheet_png;
 mod sheet_size_dialog;
 mod sheet_view;
+mod startup_dialog;
 mod toolbar;
 
 use freya::prelude::*;
@@ -24,10 +25,12 @@ pub use file_dialogs::FileDialogs;
 use sheet_png::draw_sheet_png;
 use sheet_size_dialog::SheetSizeDialog;
 use sheet_view::SheetView;
+use startup_dialog::StartupDialog;
 
 /// Returns the root of the screen.
 ///
-/// Shows the sheet size dialog until the sheet is made, and the sheet after that.
+/// Shows the start-up dialog until the sheet is made or opened, and the sheet after that.
+/// The start-up dialog leads to the sheet size dialog when the artist makes a new sheet.
 /// `store` keeps the model that the screen starts from. The screen only reads the model.
 /// Every event of the screen goes to the model through `dispatcher`.
 /// `dialogs` ask the artist where to save the sheet, and which save file to open.
@@ -35,6 +38,7 @@ pub fn root(store: Store, dispatcher: Dispatcher, dialogs: FileDialogs) -> impl 
     let dispatcher = use_state(move || dispatcher);
     let store = use_state(move || store);
     let dialogs = use_state(move || dialogs);
+    let creating = use_state(|| false);
 
     let has_sheet = store.read().model().sheet().is_some();
     if has_sheet {
@@ -44,11 +48,19 @@ pub fn root(store: Store, dispatcher: Dispatcher, dialogs: FileDialogs) -> impl 
             dialogs,
         }
         .into_element()
-    } else {
+    } else if *creating.read() {
         SheetSizeDialog {
             store,
             dispatcher,
             dialogs,
+        }
+        .into_element()
+    } else {
+        StartupDialog {
+            store,
+            dispatcher,
+            dialogs,
+            creating,
         }
         .into_element()
     }
@@ -136,6 +148,34 @@ fn open_button(
     Button::new()
         .on_press(move |_| send(store, dispatcher, dialogs, ModelEvent::OpenPressed))
         .child(OPEN)
+}
+
+const DIALOG_WIDTH: f32 = 360.;
+
+fn dialog_frame() -> Rect {
+    rect()
+        .width(Size::px(DIALOG_WIDTH))
+        .padding(24.)
+        .spacing(12.)
+        .cross_align(Alignment::Center)
+        .corner_radius(8.)
+        .background((255, 255, 255))
+        .color((0, 0, 0))
+}
+
+fn backdrop(dialog: Rect) -> Rect {
+    rect()
+        .expanded()
+        .center()
+        .background((90, 90, 90))
+        .child(dialog)
+}
+
+fn message(text: impl Into<String>) -> Label {
+    label()
+        .color((200, 0, 0))
+        .text_align(TextAlign::Center)
+        .text(text.into())
 }
 
 fn location_of(event: &Event<PointerEventData>) -> (f32, f32) {
