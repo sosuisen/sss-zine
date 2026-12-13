@@ -441,3 +441,77 @@ fn image_larger_than_the_sheet_on_both_sides_is_scaled_to_the_largest_size_that_
         assert_eq!((image.width(), image.height()), expected, "{size:?}");
     }
 }
+
+// 台紙とちょうど同じ大きさの画像は、縮小されない。
+#[test]
+fn image_of_exactly_the_sheet_size_is_not_scaled() {
+    let mut model = model_with_sheet();
+    let file = png("exact.png", 1000, 800);
+
+    drop_at(&mut model, &file, 500., 400.);
+
+    let image = &images_of(&model)[0];
+    assert_eq!((image.width(), image.height()), (1000, 800));
+}
+
+// 台紙に収まる画像は、縮小されず、元のピクセルの大きさのままである。1000pxの幅だけが台紙と同じ画像も、縮小されない。
+#[test]
+fn image_that_fits_in_the_sheet_keeps_its_pixel_size() {
+    for size in [(200, 100), (1000, 100), (100, 800)] {
+        let mut model = model_with_sheet();
+        let file = png("fit.png", size.0, size.1);
+
+        drop_at(&mut model, &file, 500., 400.);
+
+        let image = &images_of(&model)[0];
+        assert_eq!((image.width(), image.height()), size);
+    }
+}
+
+// 縮小しても、辺は0pxにならない。5000px×1pxの画像は、1000px×1pxになる。
+#[test]
+fn scaled_down_image_keeps_at_least_one_pixel_on_each_side() {
+    let mut model = model_with_sheet();
+    let file = png("thin.png", 5000, 1);
+
+    drop_at(&mut model, &file, 500., 400.);
+
+    let image = &images_of(&model)[0];
+    assert_eq!((image.width(), image.height()), (1000, 1));
+}
+
+// 縮小した画素の大きさは、元のピクセルのままである。表示の大きさだけが変わる。
+#[test]
+fn scaled_down_image_keeps_its_pixel_dimensions() {
+    let mut model = model_with_sheet();
+    let file = png("wide.png", 2000, 400);
+
+    drop_at(&mut model, &file, 500., 400.);
+
+    let image = &images_of(&model)[0];
+    assert_eq!((image.pixel_width(), image.pixel_height()), (2000, 400));
+}
+
+// 縮小した画像も、ほかの画像と同じに置かれる。台紙の端の近くにドロップすると、中心がドロップした位置に来て、台紙からはみ出す。
+#[test]
+fn scaled_down_image_dropped_near_the_edge_is_centered_on_the_drop_point_and_sticks_out() {
+    let mut model = model_with_sheet();
+    let file = png("wide.png", 2000, 400);
+
+    drop_at(&mut model, &file, 100., 50.);
+
+    let image = &images_of(&model)[0];
+    assert_eq!((image.x(), image.y()), (-400, -50));
+}
+
+// 台紙の外にドロップした縮小済みの画像も、台紙の中央に置かれる。
+#[test]
+fn scaled_down_image_dropped_outside_the_sheet_is_placed_at_the_center() {
+    let mut model = model_with_sheet();
+    let file = png("tall.png", 400, 1600);
+
+    drop_at(&mut model, &file, -1., 400.);
+
+    let image = &images_of(&model)[0];
+    assert_eq!((image.x(), image.y()), (400, 0));
+}
