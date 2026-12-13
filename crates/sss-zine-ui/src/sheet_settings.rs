@@ -31,7 +31,14 @@ impl Component for SheetSettingsDialog {
         let size = sheet.size();
         let current = color_of(sheet.background());
         drop(model);
-        let has_failed = store.read().model().has_background_image_failed();
+        let (has_failed, is_asking) = {
+            let store_ref = store.read();
+            let model = store_ref.model();
+            (
+                model.has_background_image_failed(),
+                model.is_asking_background_image(),
+            )
+        };
         let mut background = use_state(move || current);
         let mut width = use_state(move || size.width().to_string());
         let mut height = use_state(move || size.height().to_string());
@@ -88,7 +95,11 @@ impl Component for SheetSettingsDialog {
         overlay(
             dialog.child(
                 Button::new()
+                    .enabled(!is_asking)
                     .on_press(move |_| {
+                        if store.peek().model().is_asking_background_image() {
+                            return;
+                        }
                         apply_size();
                         shown.set(false);
                     })
