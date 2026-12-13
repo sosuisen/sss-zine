@@ -108,9 +108,7 @@ impl TextEditing {
 }
 
 fn is_other_shortcut(event: &KeyboardEventData) -> bool {
-    let has_shortcut_key = event
-        .modifiers
-        .intersects(Modifiers::CONTROL | Modifiers::META);
+    let has_shortcut_key = event.modifiers.ctrl() || event.modifiers.meta();
     match &event.key {
         Key::Character(letter) if has_shortcut_key => {
             !SHORTCUT_LETTERS.contains(&letter.to_lowercase().as_str())
