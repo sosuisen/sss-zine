@@ -151,21 +151,6 @@ fn only_the_selected_text_object_is_resized() {
     assert_eq!(model.selection(), Selection::TextSelected(selected));
 }
 
-// リサイズしても、変換中の文字は変わらない。
-#[test]
-fn resize_keeps_the_composing_characters() {
-    let mut model = model_with_sheet();
-    add_text(&mut model);
-    model
-        .selected_text_mut()
-        .unwrap()
-        .handle(TextSelectedEvent::CompositionChanged("にほ".to_owned()));
-
-    resize(&mut model, ResizeHandle::Right, 800., 0.);
-
-    assert_eq!(model.composition(), "にほ");
-}
-
 // 台紙の外へも、リサイズできる。左上が負の座標でもよく、台紙より大きくてもよい。台紙は、幅1000px、高さ800pxである。
 #[test]
 fn text_object_can_be_resized_beyond_the_sheet() {

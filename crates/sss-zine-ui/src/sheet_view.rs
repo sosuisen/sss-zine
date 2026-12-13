@@ -10,10 +10,11 @@ use crate::{
     object_panel::{PanelDrag, PanelState, end_panel_drag, move_panel_drag, object_panel},
     objects::{
         ImageHandles, TextFocuses, image_view, object_layer, resize_cursor, resize_handle,
-        selected_text_view, selection_frame, sheet_paper, shown_handles, text_view,
+        selection_frame, sheet_paper, shown_handles, text_view,
     },
     send,
     sheet_settings::SheetSettingsDialog,
+    text_editor::{TextEditing, selected_text_view, use_text_editing},
     toolbar::{TextTools, toolbar},
 };
 
@@ -53,6 +54,7 @@ impl Component for SheetView {
         };
         let is_dialog_shown = *is_settings.read();
         use_selected_text_focus(store, &text_focuses, text_tools, is_dialog_shown);
+        let editing = use_text_editing(store, dispatcher);
 
         let store_ref = store.read();
         let model = store_ref.model();
@@ -70,6 +72,7 @@ impl Component for SheetView {
             drag,
             panel_drag,
             display_scale: Platform::get().current_window().scale_factor,
+            editing,
         };
 
         rect()
@@ -171,6 +174,7 @@ struct SheetViewState {
     drag: State<Option<Drag>>,
     panel_drag: State<Option<PanelDrag>>,
     display_scale: State<f64>,
+    editing: TextEditing,
 }
 
 impl SheetViewState {
@@ -353,16 +357,7 @@ fn sheet_rect(
                 Object::Text(text) => {
                     let focus = text_focuses.of(text.id());
                     if selected == Some(text.id()) {
-                        let composition = model.composition().to_owned();
-                        selected_text_view(
-                            text,
-                            composition,
-                            scale,
-                            layer,
-                            focus,
-                            view.store,
-                            view.dispatcher,
-                        )
+                        selected_text_view(text, &view.editing, scale, layer, focus)
                     } else {
                         text_view(text, scale, layer, focus).into_element()
                     }

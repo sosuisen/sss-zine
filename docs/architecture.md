@@ -119,6 +119,9 @@ UIを直すときに、知っておく。
 - 押す操作（`on_press`）と、ボタンを押し下げた操作（`on_pointer_down`）は、カーソルの下の要素から親の要素へ順に届く。止めるには、ハンドラーの中で`stop_propagation`を呼ぶ。オブジェクトパネルの項目の削除ボタンは、両方を止める。止めないと、項目が選ばれ、項目のドラッグも始まる。
 - `stop_propagation`は、親の要素へ届くのを止めるだけである。全体のハンドラー（`on_global_pointer_down`、`on_global_pointer_up`）には、そのまま届く。全体のハンドラーへの配達まで止めるのは、`prevent_default`である。そのため、削除ボタンを押しても、フォントのメニューは閉じ、フォントサイズの入力欄からはフォーカスが外れる。
 - `paragraph`のカーソルの位置は、UTF-16の単位で数える。
+- `freya-edit`の`use_editable`は、最初の文字を一度しか読まない。選択されているテキストオブジェクトが変わったときと、`sss-zine-core`の文字が、エディターの確定した文字と違うときは、`sss-zine-ui`が、エディターの文字を入れ直す（`crates/sss-zine-ui/src/text_editor.rs`）。
+- `freya-edit`の取り消しの履歴は、10ms以内に続いた変更を、1つにまとめる。
+- `freya-edit`は、Ctrlを押しながらの文字のうち、A、C、X、V、Z、Y以外を、文字として入れる。そのため、`sss-zine-ui`は、ほかの文字を、エディターに渡す前に捨てる。
 - 同じレイヤーの番号の要素どうしを描く順は、決まっていない（ADR 004）。
 - `freya-testing`の`TestingRunner`は、作るときに、そのスレッドの`Platform`を入れ替える。そのため、台紙をPNGに描く`TestingRunner`は、画面とは別のスレッドで作る（`crates/sss-zine-ui/src/sheet_png.rs`）。
 - OSのダイアログは、止まらない版（`rfd::AsyncFileDialog`）で出す。Freyaのイベントの処理の中で、止まるダイアログを出さないためである。

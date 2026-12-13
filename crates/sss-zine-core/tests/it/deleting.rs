@@ -1,10 +1,8 @@
 use std::path::PathBuf;
 
-use sss_zine_core::{Event, Model, Object, ObjectId, Selection, TextSelectedEvent};
+use sss_zine_core::{Event, Model, Object, ObjectId, Selection};
 
-use super::images::model_with_sheet;
 use super::selection::model_with_images;
-use super::text::add_text;
 
 fn order(model: &Model) -> Vec<ObjectId> {
     model
@@ -65,30 +63,6 @@ fn deleting_an_unselected_object_keeps_the_selection() {
     assert_eq!(model.selection(), Selection::ImageSelected(ids[1]));
 }
 
-// 変換中の文字のある、選択中のテキストオブジェクトを削除すると、変換中の文字も消える。
-#[test]
-fn deleting_the_selected_text_drops_its_composition() {
-    let mut model = model_with_sheet();
-    let text = add_text(&mut model);
-    compose(&mut model, "にほ");
-
-    model.handle(Event::ObjectDeleted(text));
-
-    assert_eq!(model.composition(), "");
-}
-
-// ほかのオブジェクトを削除しても、選択中のテキストオブジェクトの変換中の文字は残る。
-#[test]
-fn deleting_another_object_keeps_the_composition() {
-    let (mut model, ids) = model_with_images(1);
-    add_text(&mut model);
-    compose(&mut model, "にほ");
-
-    model.handle(Event::ObjectDeleted(ids[0]));
-
-    assert_eq!(model.composition(), "にほ");
-}
-
 // 台紙の上にないオブジェクトを削除するイベントは、何もしない。画面の描き直しが遅れると、削除したオブジェクトの削除ボタンが、もう一度押されることがある。台紙も選択も保存の失敗も変わらず、エフェクトも返らない。
 #[test]
 fn deleting_an_object_that_is_not_on_the_sheet_does_nothing() {
@@ -117,11 +91,4 @@ fn object_deleted_event_panics_before_the_sheet_is_made() {
     let mut model = Model::new(None);
 
     model.handle(Event::ObjectDeleted(other_ids[0]));
-}
-
-fn compose(model: &mut Model, characters: &str) {
-    model
-        .selected_text_mut()
-        .unwrap()
-        .handle(TextSelectedEvent::CompositionChanged(characters.to_owned()));
 }

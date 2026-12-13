@@ -1,6 +1,7 @@
 //! The integration tests of the screen.
 
 mod background;
+mod caret;
 mod deleting;
 mod deselecting;
 mod dragging;

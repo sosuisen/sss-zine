@@ -33,6 +33,7 @@ pub(crate) fn toolbar(
         .a11y_alt("ツールバー")
         .width(Size::fill())
         .horizontal()
+        .content(Content::flex())
         .cross_align(Alignment::Center)
         .spacing(16.)
         .padding(8.)
@@ -52,10 +53,15 @@ pub(crate) fn toolbar(
                     send(store, dispatcher, dialogs, ModelEvent::ExportPressed);
                 })
                 .child("書き出す"),
-        )
-        .child(label().text(format!("{}px × {}px", size.width(), size.height())));
-    if let Some(scale) = model.scale() {
-        toolbar = toolbar.child(label().text(format!("{}%", (scale * 100.).round())));
+        );
+    if model.has_save_failed() {
+        toolbar = toolbar.child(label().color(FAILED_COLOR).text(SAVE_FAILED));
+    }
+    if model.has_export_failed() {
+        toolbar = toolbar.child(label().color(FAILED_COLOR).text(EXPORT_FAILED));
+    }
+    if let Some(failure) = model.open_failure() {
+        toolbar = toolbar.child(label().color(FAILED_COLOR).text(open_failure_text(failure)));
     }
     if let Some(text) = model.selected_object().and_then(Object::as_text) {
         toolbar = toolbar
@@ -73,14 +79,23 @@ pub(crate) fn toolbar(
                 dispatcher,
             });
     }
-    if model.has_save_failed() {
-        toolbar = toolbar.child(label().color(FAILED_COLOR).text(SAVE_FAILED));
-    }
-    if model.has_export_failed() {
-        toolbar = toolbar.child(label().color(FAILED_COLOR).text(EXPORT_FAILED));
-    }
-    if let Some(failure) = model.open_failure() {
-        toolbar = toolbar.child(label().color(FAILED_COLOR).text(open_failure_text(failure)));
+    let mut sheet_status = rect()
+        .horizontal()
+        .cross_align(Alignment::Center)
+        .spacing(16.)
+        .child(
+            label()
+                .max_lines(1)
+                .text(format!("{}px × {}px", size.width(), size.height())),
+        );
+    if let Some(scale) = model.scale() {
+        sheet_status = sheet_status.child(
+            label()
+                .max_lines(1)
+                .text(format!("{}%", (scale * 100.).round())),
+        );
     }
     toolbar
+        .child(rect().width(Size::flex(1.)).min_width(Size::px(0.)))
+        .child(sheet_status)
 }

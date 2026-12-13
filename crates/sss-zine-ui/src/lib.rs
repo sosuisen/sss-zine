@@ -18,6 +18,7 @@ mod sheet_settings;
 mod sheet_size_dialog;
 mod sheet_view;
 mod startup_dialog;
+mod text_editor;
 mod toolbar;
 
 use freya::prelude::*;

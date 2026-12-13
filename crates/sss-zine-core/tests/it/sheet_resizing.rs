@@ -1,6 +1,4 @@
-use sss_zine_core::{
-    BackgroundColor, Effect, Event, FileEffect, Model, Object, SheetSize, TextSelectedEvent,
-};
+use sss_zine_core::{BackgroundColor, Effect, Event, FileEffect, Model, Object, SheetSize};
 
 use super::images::model_with_sheet;
 use super::saving::{model_with_image_and_selected_text, model_with_image_text_image, written};
@@ -70,20 +68,15 @@ fn changed_size_is_the_last_size_of_the_next_launch() {
     assert_eq!(next.last_sheet_size(), size(300, 200));
 }
 
-// 台紙のサイズを変えても、選択と変換中の文字は残る。
+// 台紙のサイズを変えても、選択は残る。
 #[test]
-fn changed_size_keeps_the_selection_and_the_composition() {
+fn changed_size_keeps_the_selection() {
     let mut model = model_with_image_and_selected_text();
-    model
-        .selected_text_mut()
-        .unwrap()
-        .handle(TextSelectedEvent::CompositionChanged("にほん".to_owned()));
     let selection = model.selection();
 
     change(&mut model, size(300, 200));
 
     assert_eq!(model.selection(), selection);
-    assert_eq!(model.composition(), "にほん");
 }
 
 // 今と同じサイズに変えると、台紙は変わらず、保存の失敗も消えない。前回のサイズは書く。
