@@ -1,12 +1,17 @@
 use std::{fs, path::Path, time::Duration};
 
 use freya_testing::prelude::*;
+use sss_zine_core::BackgroundColor;
 use sss_zine_ui::FileDialogs;
 use tempfile::TempDir;
 
 use super::exporting::export;
 use super::saving::FakeDialog;
 use super::selection::frame_areas;
+use super::sheet_size_dialog::{
+    color_code_area, color_code_field, fields, mouse_at, press_down, send_in_one_batch,
+    type_color_code,
+};
 use super::sheet_view::{
     Area, area_of, cancelled_dialogs, drop_files, label_area, painted_color, plain_png, sheet_area,
     start_new_sheet,
@@ -19,6 +24,7 @@ const NAVY: [u8; 3] = [0, 0, 128];
 const WHITE: [u8; 3] = [255, 255, 255];
 const RED: [u8; 3] = [255, 0, 0];
 const WINDOW: (f32, f32) = (1024., 768.);
+const COLOR_CODE_REASON: &str = "色のコードは、「#RRGGBB」か「RRGGBB」の形で入力してください。";
 
 fn write_settings(dir: &Path, background: &str) {
     fs::write(
@@ -182,6 +188,156 @@ fn cancelled_sheet_size_dialog_drops_the_chosen_background() {
     click_label(&mut runner, "キャンセル");
     click_label(&mut runner, "新規作成");
     click_label(&mut runner, "作成");
+
+    assert_eq!(sheet_color(&mut runner), NAVY);
+}
+
+fn press_enter(runner: &mut TestingRunner) {
+    runner.press_key(Key::Named(NamedKey::Enter));
+    runner.sync_and_update();
+}
+
+fn enter_event() -> PlatformEvent {
+    PlatformEvent::Keyboard {
+        name: KeyboardEventName::KeyDown,
+        key: Key::Named(NamedKey::Enter),
+        code: Code::Unidentified,
+        modifiers: Modifiers::default(),
+    }
+}
+
+// 台紙のサイズのダイアログには、前回の背景色のコードが入った「色のコード」の欄がある。
+#[test]
+fn sheet_size_dialog_has_a_color_code_field_with_the_last_background() {
+    let dir = TempDir::new().unwrap();
+    write_settings(dir.path(), "#000080");
+
+    let runner = start_new_sheet(dir.path(), WINDOW, 1., cancelled_dialogs());
+
+    assert!(color_code_area(&runner).is_some());
+    assert_eq!(color_code_field(&runner).text, "#000080");
+}
+
+// 色のコードを打ってEnterを押してから「作成」を押すと、台紙はその色で描かれる。
+#[test]
+fn color_code_with_enter_is_the_background_of_the_new_sheet() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = start_new_sheet(dir.path(), WINDOW, 1., cancelled_dialogs());
+    type_color_code(&mut runner, "#ff0000");
+    press_enter(&mut runner);
+
+    click_label(&mut runner, "作成");
+
+    assert_eq!(sheet_color(&mut runner), RED);
+}
+
+// 色のコードを打っただけで「作成」を押すと、欄から離れたことになり、台紙はその色で描かれる。
+#[test]
+fn color_code_without_enter_is_the_background_of_the_new_sheet() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = start_new_sheet(dir.path(), WINDOW, 1., cancelled_dialogs());
+    type_color_code(&mut runner, "ff0000");
+
+    click_label(&mut runner, "作成");
+
+    assert_eq!(sheet_color(&mut runner), RED);
+}
+
+// 色のコードにならない値のときは、理由が表示される。「作成」を押すと、台紙は前回の色で描かれる。
+#[test]
+fn invalid_color_code_shows_the_reason_and_keeps_the_last_background() {
+    let dir = TempDir::new().unwrap();
+    write_settings(dir.path(), "#000080");
+    let mut runner = start_new_sheet(dir.path(), WINDOW, 1., cancelled_dialogs());
+    type_color_code(&mut runner, "12345");
+    press_enter(&mut runner);
+    assert!(label_area(&runner, |label| label == COLOR_CODE_REASON).is_some());
+
+    click_label(&mut runner, "作成");
+
+    assert_eq!(sheet_color(&mut runner), NAVY);
+}
+
+// 色のコードが正しい間は、理由は表示されない。
+#[test]
+fn valid_color_code_shows_no_reason() {
+    let dir = TempDir::new().unwrap();
+
+    let runner = start_new_sheet(dir.path(), WINDOW, 1., cancelled_dialogs());
+
+    assert!(label_area(&runner, |label| label == COLOR_CODE_REASON).is_none());
+}
+
+// 色を選ぶ部品で色を選ぶと、色のコードの欄の値が、その色のコードになる。「作成」を押すと、台紙はその色で描かれる。
+#[test]
+fn picked_color_updates_the_color_code_field() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = start_new_sheet(dir.path(), WINDOW, 1., cancelled_dialogs());
+
+    pick_black(&mut runner);
+    let shown = BackgroundColor::parse(&color_code_field(&runner).text).unwrap();
+    click_label(&mut runner, "作成");
+
+    let painted = sheet_color(&mut runner);
+    assert_eq!([shown.red(), shown.green(), shown.blue()], painted);
+    assert!(is_dark(painted), "{painted:?}");
+}
+
+// 色のコードのEnterと、「作成」の押下が、描き直す前にまとめて届いても、止まらない。台紙は、その色で作られる。
+#[test]
+fn enter_in_the_same_batch_as_create_does_not_panic() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = start_new_sheet(dir.path(), WINDOW, 1., cancelled_dialogs());
+    type_color_code(&mut runner, "ff0000");
+    press_down(&mut runner, "作成");
+    let events = vec![
+        enter_event(),
+        mouse_at(&runner, MouseEventName::MouseUp, "作成"),
+    ];
+
+    send_in_one_batch(&mut runner, events);
+
+    assert_eq!(sheet_color(&mut runner), RED);
+}
+
+// 色のコードのEnterと、別の欄の押下によるフォーカスの移りが、描き直す前にまとめて届いても、止まらない。「作成」を押すと、台紙は、その色で作られる。
+#[test]
+fn enter_in_the_same_batch_as_leaving_the_field_does_not_panic() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = start_new_sheet(dir.path(), WINDOW, 1., cancelled_dialogs());
+    type_color_code(&mut runner, "ff0000");
+    let width = fields(&runner)[0].center;
+    let mouse = |name| PlatformEvent::Mouse {
+        name,
+        cursor: width.into(),
+        button: Some(MouseButton::Left),
+    };
+    let events = vec![
+        enter_event(),
+        mouse(MouseEventName::MouseDown),
+        mouse(MouseEventName::MouseUp),
+    ];
+
+    send_in_one_batch(&mut runner, events);
+    click_label(&mut runner, "作成");
+
+    assert_eq!(sheet_color(&mut runner), RED);
+}
+
+// 色のコードの欄を空にする打鍵と、Enterと、「作成」の押下が、描き直す前にまとめて届いても、止まらない。台紙は、前回の色で作られる。
+#[test]
+fn enter_in_the_same_batch_as_emptying_the_color_code_does_not_panic() {
+    let dir = TempDir::new().unwrap();
+    write_settings(dir.path(), "#000080");
+    let mut runner = start_new_sheet(dir.path(), WINDOW, 1., cancelled_dialogs());
+    runner.click_cursor(color_code_field(&runner).center);
+    runner.sync_and_update();
+    press_down(&mut runner, "作成");
+    let mut events = super::sheet_size_dialog::backspaces(7);
+    events.push(enter_event());
+    events.push(mouse_at(&runner, MouseEventName::MouseUp, "作成"));
+
+    send_in_one_batch(&mut runner, events);
 
     assert_eq!(sheet_color(&mut runner), NAVY);
 }
