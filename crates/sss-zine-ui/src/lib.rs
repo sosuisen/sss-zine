@@ -162,6 +162,16 @@ fn press_save(store: State<Store>, dispatcher: State<Dispatcher>, dialogs: State
 }
 
 fn send(
+    store: State<Store>,
+    dispatcher: State<Dispatcher>,
+    dialogs: State<FileDialogs>,
+    event: ModelEvent,
+) {
+    dispatch_event(consume_context(), store, dispatcher, dialogs, event);
+}
+
+fn dispatch_event(
+    mut shell: Shell,
     mut store: State<Store>,
     dispatcher: State<Dispatcher>,
     dialogs: State<FileDialogs>,
@@ -171,6 +181,7 @@ fn send(
     for effect in effects {
         match effect {
             ScreenEffect::AskSavePath { default_name } => send_answer(
+                shell,
                 store,
                 dispatcher,
                 dialogs,
@@ -179,6 +190,7 @@ fn send(
                 ModelEvent::SaveCancelled,
             ),
             ScreenEffect::AskOpenPath => send_answer(
+                shell,
                 store,
                 dispatcher,
                 dialogs,
@@ -187,6 +199,7 @@ fn send(
                 ModelEvent::OpenCancelled,
             ),
             ScreenEffect::AskBackgroundImagePath => send_answer(
+                shell,
                 store,
                 dispatcher,
                 dialogs,
@@ -194,9 +207,10 @@ fn send(
                 ModelEvent::BackgroundImagePathChosen,
                 ModelEvent::BackgroundImageCancelled,
             ),
-            ScreenEffect::AskNewSheetSize => consume_context::<Shell>().creating.set(true),
-            ScreenEffect::Exit => consume_context::<Shell>().exit.peek().exit(),
+            ScreenEffect::AskNewSheetSize => shell.creating.set(true),
+            ScreenEffect::Exit => shell.exit.peek().exit(),
             ScreenEffect::AskExportPath { default_name } => send_answer(
+                shell,
                 store,
                 dispatcher,
                 dialogs,
@@ -206,7 +220,8 @@ fn send(
             ),
             ScreenEffect::DrawSheetPng { sheet, path } => {
                 let bytes = draw_sheet_png(sheet);
-                send(
+                dispatch_event(
+                    shell,
                     store,
                     dispatcher,
                     dialogs,
@@ -218,6 +233,7 @@ fn send(
 }
 
 fn send_answer(
+    shell: Shell,
     store: State<Store>,
     dispatcher: State<Dispatcher>,
     dialogs: State<FileDialogs>,
@@ -227,7 +243,7 @@ fn send_answer(
 ) {
     spawn_in_window(async move {
         let event = answer.await.map_or(cancelled, chosen);
-        send(store, dispatcher, dialogs, event);
+        dispatch_event(shell, store, dispatcher, dialogs, event);
     });
 }
 
