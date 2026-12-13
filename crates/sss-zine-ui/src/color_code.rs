@@ -9,12 +9,15 @@ pub(crate) fn color_code_field(
     focus: AccessibilityId,
     on_submit: impl Fn() + 'static,
 ) -> Rect {
-    rect().a11y_alt(COLOR_CODE).child(
-        Input::new(value)
-            .a11y_id(focus)
-            .width(Size::px(100.))
-            .on_submit(move |_| on_submit()),
-    )
+    rect()
+        .a11y_role(AccessibilityRole::Group)
+        .a11y_alt(COLOR_CODE)
+        .child(
+            Input::new(value)
+                .a11y_id(focus)
+                .width(Size::px(100.))
+                .on_submit(move |_| on_submit()),
+        )
 }
 
 pub(crate) fn invalid_color_code_text() -> &'static str {

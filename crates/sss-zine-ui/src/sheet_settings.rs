@@ -62,11 +62,7 @@ impl Component for SheetSettingsDialog {
                 ModelEvent::SheetSizeChanged(size),
             );
         };
-        let apply_size = move || {
-            if let Ok(size) = SheetSize::parse(&width.read(), &height.read()) {
-                send_size(size);
-            }
-        };
+        let apply_size = move || apply_sheet_size(store, dispatcher, dialogs, width, height);
 
         let parsed_code = BackgroundColor::parse(&code.read());
         let apply_code = move || apply_color_code(store, dispatcher, dialogs, code, background);
@@ -137,10 +133,42 @@ fn apply_color_code(
     mut code: State<String>,
     mut background: State<Color>,
 ) {
-    if let Ok(color) = parse_code(code) {
-        code.set(color.to_hex());
-        let color = color_of(color);
+    if let Ok(chosen) = parse_code(code) {
+        code.set(chosen.to_hex());
+        let color = color_of(chosen);
         background.set(color);
-        choose_background(store, dispatcher, dialogs, color);
+        let is_changed = store
+            .peek()
+            .model()
+            .sheet()
+            .is_some_and(|sheet| sheet.background() != chosen);
+        if is_changed {
+            choose_background(store, dispatcher, dialogs, color);
+        }
+    }
+}
+
+fn apply_sheet_size(
+    store: State<Store>,
+    dispatcher: State<Dispatcher>,
+    dialogs: State<FileDialogs>,
+    width: State<String>,
+    height: State<String>,
+) {
+    let Ok(size) = SheetSize::parse(&width.read(), &height.read()) else {
+        return;
+    };
+    let is_changed = store
+        .peek()
+        .model()
+        .sheet()
+        .is_some_and(|sheet| sheet.size() != size);
+    if is_changed {
+        send(
+            store,
+            dispatcher,
+            dialogs,
+            ModelEvent::SheetSizeChanged(size),
+        );
     }
 }
