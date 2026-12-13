@@ -1,4 +1,4 @@
-use crate::{ObjectId, ResizeHandle, resize::Frame};
+use crate::{ObjectId, resize::Frame};
 
 /// A text on the sheet.
 ///
@@ -62,13 +62,6 @@ impl TextObject {
     /// It can be negative.
     pub fn y(&self) -> i32 {
         self.y
-    }
-
-    /// Returns the point of a handle on the frame, in pixels of the sheet.
-    ///
-    /// The handles are on the four corners and on the middles of the four sides.
-    pub fn handle_point(&self, handle: ResizeHandle) -> (f32, f32) {
-        self.frame().handle_point(handle)
     }
 
     pub(crate) fn frame(&self) -> Frame {

@@ -9,8 +9,8 @@ use super::dragging::{drag, point, send_right_button};
 use super::exporting::{dark_pixels, export, show_exporting};
 use super::selection::{click_item, frame_areas};
 use super::sheet_view::{
-    Area, assert_near, drop_files, plain_png, sheet_area, show_sheet, show_sheet_at_display_scale,
-    wait_for_color,
+    Area, assert_near, drop_files, plain_png, png, sheet_area, show_sheet,
+    show_sheet_at_display_scale, wait_for_color,
 };
 use super::text::{add_sample_text, labelled_areas, press_add_text, text_areas};
 use super::typing::type_characters;
@@ -98,9 +98,9 @@ fn selected_text_object_shows_eight_handles_on_its_frame() {
     }
 }
 
-// 画像を選択しているときは、ハンドルは出ない。選択されていないテキストオブジェクトにも、出ない。テキストオブジェクトを足してから画像をドロップすると、画像が選択される。
+// 選択されている画像にも、選択の枠の四隅と四辺の中央に、8つのハンドルが出る。選択されていないテキストオブジェクトには、出ない。テキストオブジェクトを足してから画像をドロップすると、画像が選択される。
 #[test]
-fn image_and_text_object_that_is_not_selected_show_no_handle() {
+fn selected_image_shows_eight_handles_and_the_text_object_shows_none() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
     add_sample_text(&mut runner);
@@ -109,27 +109,36 @@ fn image_and_text_object_that_is_not_selected_show_no_handle() {
 
     drop_files(&mut runner, &[file], center);
 
-    assert_eq!(frame_areas(&runner).len(), 1);
-    for (name, _) in HANDLES {
-        assert!(handle_areas(&runner, name).is_empty(), "{name}");
+    let frames = frame_areas(&runner);
+    assert_eq!(frames.len(), 1);
+    assert_near(frames[0].width, 50.);
+    for (name, (across, down)) in HANDLES {
+        let handles = handle_areas(&runner, name);
+        assert_eq!(handles.len(), 1, "{name}");
+        let center = handles[0].center();
+        assert_near(center.0, frames[0].left + frames[0].width * across);
+        assert_near(center.1, frames[0].top + frames[0].height * down);
     }
 }
 
-// ハンドルは、上に重なった画像に隠れない。ハンドルの中は白い。テキストオブジェクトの左上の角に赤い画像を重ねてから、パネルでテキストオブジェクトを選択して確かめる。
+// ハンドルは、上に重なった画像に隠れない。ハンドルの中は白い。テキストオブジェクトの左上の角に、500px×500pxの赤い画像の中心を重ねてから、パネルでテキストオブジェクトを選択して確かめる。画像は、左上と上のハンドルを覆う。
 #[test]
 fn handle_is_not_hidden_by_an_image_above_the_text_object() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
     add_sample_text(&mut runner);
     let frame = frame_areas(&runner)[0];
-    let file = plain_png(dir.path(), "sample.png", 100, RED);
+    let file = plain_png(dir.path(), "sample.png", 500, RED);
     drop_files(&mut runner, &[file], (frame.left, frame.top));
     wait_for_color(&mut runner, (frame.left + 20., frame.top + 20.), RED);
 
     click_item(&mut runner, 1);
 
-    let center = handle_center(&runner, "左上のハンドル");
-    wait_for_color(&mut runner, center, WHITE);
+    for name in ["左上のハンドル", "上のハンドル"] {
+        let center = handle_center(&runner, name);
+        assert!(center.0 < frame.left + 240., "{name}");
+        wait_for_color(&mut runner, center, WHITE);
+    }
 }
 
 // ハンドルをドラッグすると、つかんだ辺や角だけが、カーソルが動いた分だけ動く。反対側の辺や角は動かない。文字の位置と幅も、枠に付いて変わる。どのハンドルも、右へ30px、下へ20pxドラッグする。
@@ -160,6 +169,62 @@ fn dragged_handle_moves_only_its_own_side_or_corner() {
         assert_near(text.top, after.top);
         assert_near(text.width, after.width);
     }
+}
+
+fn show_image(dir: &TempDir) -> TestingRunner {
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    let file = plain_png(dir.path(), "sample.png", 100, RED);
+    let center = sheet_area(&runner).center();
+    drop_files(&mut runner, &[file], center);
+    runner
+}
+
+// 画像の角のハンドルをドラッグすると、縦横の比を保って大きさが変わり、反対の角は動かない。横と縦のうち、大きく動いたほうに合わせる。辺のハンドルは、その向きだけ伸び縮みする。画像は、100px×100pxである。
+#[test]
+fn dragged_handle_of_an_image_keeps_the_ratio_only_at_the_corners() {
+    let cases = [
+        ("右下のハンドル", (40., 10.), (0., 0., 40., 40.)),
+        ("左上のハンドル", (-10., -30.), (-30., -30., 30., 30.)),
+        ("右のハンドル", (30., 20.), (0., 0., 30., 0.)),
+        ("下のハンドル", (30., 20.), (0., 0., 0., 20.)),
+    ];
+
+    for (name, by, change) in cases {
+        let dir = TempDir::new().unwrap();
+        let mut runner = show_image(&dir);
+        let before = frame_areas(&runner)[0];
+
+        drag_handle(&mut runner, name, by);
+
+        assert_changed(frame_areas(&runner)[0], before, change, name);
+    }
+}
+
+// 角のハンドルが保つ比は、ドラッグを始めたときの画像の幅と高さの比である。200px×150pxの画像の右下のハンドルを、左上の角の向こうまで動かしてから、右へ200px動かした所で離す。向こうまで動かすと、画像は13px×10pxになり、比が少しずれる。離したときの画像は、400px×300pxになる。
+#[test]
+fn corner_handle_keeps_the_ratio_of_the_image_at_the_start_of_the_drag() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    let file = png(dir.path(), "sample.png", 200, 150);
+    let center = sheet_area(&runner).center();
+    drop_files(&mut runner, &[file], center);
+    let before = frame_areas(&runner)[0];
+    let from = handle_center(&runner, "右下のハンドル");
+
+    runner.press_cursor(point(from));
+    runner.move_cursor(point((from.0 - 400., from.1 - 400.)));
+    runner.sync_and_update();
+    runner.move_cursor(point((from.0 + 200., from.1)));
+    runner.sync_and_update();
+    runner.release_cursor(point((from.0 + 200., from.1)));
+    runner.sync_and_update();
+
+    assert_changed(
+        frame_areas(&runner)[0],
+        before,
+        (0., 0., 200., 150.),
+        "右下のハンドル",
+    );
 }
 
 // ハンドルは、リサイズの後も、新しい枠の角と辺の中央にある。右下のハンドルをドラッグして確かめる。
@@ -423,6 +488,18 @@ fn cursor_over_a_handle_shows_the_direction_of_its_resize() {
     }
 }
 
+// 画像のハンドルの上でも、カーソルは、テキストオブジェクトと同じリサイズの形になる。
+#[test]
+fn cursor_over_a_handle_of_an_image_shows_the_direction_of_its_resize() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_image(&dir);
+
+    for (name, cursor) in HANDLE_CURSORS {
+        let center = handle_center(&runner, name);
+        assert_eq!(cursor_at(&mut runner, center), cursor, "{name}");
+    }
+}
+
 // ハンドルのない所では、カーソルは、ふつうの矢印のままである。
 #[test]
 fn cursor_away_from_the_handles_stays_the_default_arrow() {
@@ -469,4 +546,33 @@ fn exported_png_wraps_the_characters_at_the_new_width() {
     let dark = dark_pixels(&picture);
     assert!(!dark.is_empty());
     assert!(dark.iter().all(|(x, _)| (300..500).contains(x)));
+}
+
+// リサイズした画像は、新しい幅と高さに合わせて伸びて描かれる。100px×100pxの赤い画像の右の辺を、右へ60px動かすと、枠の右の端の近くまで赤い。
+#[test]
+fn resized_image_is_drawn_stretched_to_its_frame() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_image(&dir);
+
+    drag_handle(&mut runner, "右のハンドル", (60., 0.));
+
+    let frame = frame_areas(&runner)[0];
+    assert_near(frame.width, 160.);
+    wait_for_color(&mut runner, (frame.right() - 5., frame.center().1), RED);
+}
+
+// 書き出すPNGでも、リサイズした画像は、新しい幅と高さに合わせて伸びて描かれる。100px×100pxの赤い画像は、台紙の左から250pxから350pxまでにある。右の辺を右へ60px動かすと、410pxの手前まで赤く、その先は白い。
+#[test]
+fn exported_png_draws_a_resized_image_stretched() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_exporting(&dir, (600, 400), 1.);
+    let file = plain_png(dir.path(), "red.png", 100, RED);
+    drop_files(&mut runner, &[file], (500., 5.));
+    drag_handle(&mut runner, "右のハンドル", (60., 0.));
+
+    let picture = export(&mut runner, &dir);
+
+    assert_eq!(picture.get_pixel(250, 200).0, [255, 0, 0, 255]);
+    assert_eq!(picture.get_pixel(409, 200).0, [255, 0, 0, 255]);
+    assert_eq!(picture.get_pixel(410, 200).0, [255, 255, 255, 255]);
 }

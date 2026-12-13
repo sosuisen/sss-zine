@@ -117,7 +117,7 @@ const HANDLE_SIZE: f32 = 8.;
 const HANDLE_COLOR: (u8, u8, u8) = (255, 255, 255);
 const MIN_SIDE_FOR_SIDE_HANDLES: f32 = 24.;
 
-/// Returns the handles shown on the frame of the selected text object.
+/// Returns the handles shown on the frame of the selected object.
 ///
 /// `width` and `height` are the size of the frame on the sheet. `scale` is the view scale.
 /// The handles on the top and bottom sides are hidden when the frame is narrower than 24px
@@ -136,12 +136,7 @@ pub fn shown_handles(width: u32, height: u32, scale: f32) -> Vec<ResizeHandle> {
         .collect()
 }
 
-pub(crate) fn resize_handle(
-    object: &TextObject,
-    handle: ResizeHandle,
-    scale: f32,
-    layer: i16,
-) -> Rect {
+pub(crate) fn resize_handle(object: &Object, handle: ResizeHandle, scale: f32, layer: i16) -> Rect {
     let (x, y) = object.handle_point(handle);
     rect()
         .a11y_alt(handle_name(handle))
@@ -202,6 +197,7 @@ pub(crate) fn image_view(
         )
         .width(Size::px(object.width() as f32 * scale))
         .height(Size::px(object.height() as f32 * scale))
+        .aspect_ratio(AspectRatio::None)
         .into_element()
 }
 
@@ -255,10 +251,10 @@ impl AsRef<[u8]> for Pixels {
 
 fn image_handle(image: &ImageObject) -> ImageHandle {
     ImageHandle::from_rgba(
-        image.width(),
-        image.height(),
+        image.pixel_width(),
+        image.pixel_height(),
         Bytes::from_owner(Pixels(image.pixels().clone())),
         AlphaType::Unpremul,
     )
-    .expect("contract: the pixels of an image fill its width and height")
+    .expect("contract: the pixels of an image fill its pixel width and pixel height")
 }

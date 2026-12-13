@@ -1,4 +1,6 @@
 use image::RgbaImage;
+
+use crate::resize::Frame;
 use std::{
     path::{Path, PathBuf},
     sync::Arc,
@@ -19,6 +21,8 @@ pub struct ImageObject {
     pub(crate) height: u32,
     pub(crate) x: i32,
     pub(crate) y: i32,
+    pub(crate) pixel_width: u32,
+    pub(crate) pixel_height: u32,
     pub(crate) pixels: Arc<Vec<u8>>,
 }
 
@@ -65,13 +69,44 @@ impl ImageObject {
         self.y
     }
 
+    /// Returns the number of pixels in a row of the image.
+    ///
+    /// It does not change when the image is resized on the sheet.
+    pub fn pixel_width(&self) -> u32 {
+        self.pixel_width
+    }
+
+    /// Returns the number of rows of pixels of the image.
+    ///
+    /// It does not change when the image is resized on the sheet.
+    pub fn pixel_height(&self) -> u32 {
+        self.pixel_height
+    }
+
     /// Returns the decoded pixels of the image.
     ///
+    /// The pixels fill [`ImageObject::pixel_width`] and [`ImageObject::pixel_height`].
     /// The pixels go row by row from the top left.
     /// Each pixel takes 4 bytes: red, green, blue and alpha.
     /// The colors are not multiplied by the alpha.
     pub fn pixels(&self) -> &Arc<Vec<u8>> {
         &self.pixels
+    }
+
+    pub(crate) fn frame(&self) -> Frame {
+        Frame {
+            x: self.x,
+            y: self.y,
+            width: self.width,
+            height: self.height,
+        }
+    }
+
+    pub(crate) fn set_frame(&mut self, frame: Frame) {
+        self.x = frame.x;
+        self.y = frame.y;
+        self.width = frame.width;
+        self.height = frame.height;
     }
 }
 
