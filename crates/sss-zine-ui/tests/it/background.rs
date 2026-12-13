@@ -14,7 +14,7 @@ use super::sheet_view::{
 
 const PICKER: &str = "背景色の選択";
 const SHEET_ROW: &str = "台紙";
-const CHANGE: &str = "背景色変更";
+const CHANGE: &str = "設定";
 const NAVY: [u8; 3] = [0, 0, 128];
 const WHITE: [u8; 3] = [255, 255, 255];
 const RED: [u8; 3] = [255, 0, 0];
@@ -95,7 +95,7 @@ fn background_chosen_in_the_sheet_size_dialog_paints_the_sheet() {
     assert!(is_dark(color), "{color:?}");
 }
 
-// オブジェクトパネルの一番下に、「台紙」の行があり、「背景色変更」のボタンがある。オブジェクトの項目は、すべてその上にある。台紙の行には、削除のボタンがない。
+// オブジェクトパネルの一番下に、「台紙」の行があり、「設定」のボタンだけがある。「背景色変更」と「サイズ変更」のボタンはない。オブジェクトの項目は、すべてその上にある。台紙の行には、削除のボタンがない。
 #[test]
 fn sheet_row_is_at_the_bottom_of_the_object_panel() {
     let dir = TempDir::new().unwrap();
@@ -112,6 +112,8 @@ fn sheet_row_is_at_the_bottom_of_the_object_panel() {
     assert_eq!(row.center().1.round(), change.center().1.round());
     assert!(row.right() <= change.left, "{row:?} {change:?}");
     assert!(change.right() <= WINDOW.0, "{change:?}");
+    assert!(label_area(&runner, |text| text == "背景色変更").is_none());
+    assert!(label_area(&runner, |text| text == "サイズ変更").is_none());
     let deletes = runner.find_many(|node, element| {
         freya::prelude::Label::try_downcast(element)
             .filter(|label| label.text == "削除")
