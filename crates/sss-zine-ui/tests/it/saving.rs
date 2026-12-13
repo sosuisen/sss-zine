@@ -1,8 +1,10 @@
 use std::{
     cell::{Cell, RefCell},
     fs,
+    future::poll_fn,
     path::PathBuf,
     rc::Rc,
+    task::Poll,
 };
 
 use freya_testing::prelude::*;
@@ -27,6 +29,7 @@ pub(super) struct FakeDialog {
     answers_taken: Rc<Cell<usize>>,
     background_asked: Rc<Cell<usize>>,
     background_answer: Rc<RefCell<Option<PathBuf>>>,
+    background_held: Rc<Cell<bool>>,
 }
 
 impl FakeDialog {
@@ -64,6 +67,10 @@ impl FakeDialog {
 
     pub(super) fn background(&self, path: Option<PathBuf>) {
         *self.background_answer.borrow_mut() = path;
+    }
+
+    pub(super) fn hold_background(&self, is_held: bool) {
+        self.background_held.set(is_held);
     }
 
     pub(super) fn background_asked(&self) -> usize {
@@ -108,7 +115,19 @@ impl FakeDialog {
                     .background_asked
                     .set(background.background_asked.get() + 1);
                 let answer = background.background_answer.borrow().clone();
-                async move { answer }
+                let held = background.background_held.clone();
+                async move {
+                    poll_fn(|context| {
+                        if held.get() {
+                            context.waker().wake_by_ref();
+                            Poll::Pending
+                        } else {
+                            Poll::Ready(())
+                        }
+                    })
+                    .await;
+                    answer
+                }
             },
         )
     }
