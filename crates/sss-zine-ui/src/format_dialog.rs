@@ -2,7 +2,9 @@ use freya::prelude::*;
 use sss_zine_core::{ObjectId, TextAlign as CoreAlign, TextObject, TextSelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::{dismiss_button, is_dialog_escape, location_of, text_target::TextTarget};
+use crate::{
+    PressedInside, dismiss_button, is_dialog_escape, location_of, text_target::TextTarget,
+};
 
 const TITLE: &str = "文字の書式";
 const CLOSE: &str = "閉じる";
@@ -11,6 +13,7 @@ const ITALIC: &str = "斜体";
 const WIDTH: f32 = 280.;
 const LAYER: i16 = 1000;
 const KEY: u64 = 165;
+const REACH: f32 = 40.;
 const SELECTED_COLOR: (u8, u8, u8) = (0, 120, 255);
 const IDLE_COLOR: (u8, u8, u8) = (235, 235, 235);
 const DISABLED_TEXT_COLOR: (u8, u8, u8) = (170, 170, 170);
@@ -52,11 +55,45 @@ impl FormatFocuses {
         }
     }
 
+    fn release(self) {
+        let all = [self.bold, self.italic].into_iter().chain(self.aligns);
+        for focus in all.filter(|focus| focus.is_focused()) {
+            focus.request_unfocus();
+        }
+    }
+
     pub(crate) fn is_any_focused(self) -> bool {
         self.bold.is_focused()
             || self.italic.is_focused()
             || self.aligns.iter().any(|focus| focus.is_focused())
     }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct FormatPlace {
+    pub(crate) shown: State<bool>,
+    pub(crate) position: State<(f32, f32)>,
+}
+
+impl FormatPlace {
+    pub(crate) fn new() -> Self {
+        Self {
+            shown: use_state(|| false),
+            position: use_state(|| FIRST_POSITION),
+        }
+    }
+}
+
+fn window_size() -> (f32, f32) {
+    let size = *Platform::get().current_window().root_size.peek();
+    (size.width, size.height)
+}
+
+fn inside_window((left, top): (f32, f32), (width, height): (f32, f32)) -> (f32, f32) {
+    (
+        left.clamp(0., (width - WIDTH).max(0.)),
+        top.clamp(0., (height - REACH).max(0.)),
+    )
 }
 
 #[derive(PartialEq)]
@@ -80,7 +117,9 @@ impl Component for FormatDialog {
     fn render(&self) -> impl IntoElement {
         let (store, mut shown) = (self.store, self.shown);
         let (mut position, mut grab) = (self.position, self.grab);
-        let (left, top) = *position.read();
+        let window = *Platform::get().current_window().root_size.read();
+        let (left, top) = inside_window(*position.read(), (window.width, window.height));
+        let inside = use_hook(PressedInside::default);
         let (is_covered, fields) = (self.is_covered, self.fields);
         let target = self.selected.map(|selected| TextTarget {
             id: selected.id,
@@ -93,8 +132,6 @@ impl Component for FormatDialog {
             }
         };
         let selected = self.selected;
-        let is_bold = selected.is_some_and(|selected| selected.is_bold);
-        let is_italic = selected.is_some_and(|selected| selected.is_italic);
         let focuses = self.focuses;
 
         rect()
@@ -116,10 +153,22 @@ impl Component for FormatDialog {
             .on_global_pointer_move(move |event: Event<PointerEventData>| {
                 if let Some(offset) = *grab.peek() {
                     let at = location_of(&event);
-                    position.set(((at.0 - offset.0).max(0.), (at.1 - offset.1).max(0.)));
+                    position.set(inside_window(
+                        (at.0 - offset.0, at.1 - offset.1),
+                        window_size(),
+                    ));
                 }
             })
             .on_global_pointer_up(move |_| grab.set_if_modified(None))
+            .on_mouse_down({
+                let inside = inside.clone();
+                move |_| inside.mark()
+            })
+            .on_global_pointer_down(move |_| {
+                if !inside.take() {
+                    focuses.release();
+                }
+            })
             .on_global_key_down(move |event: Event<KeyboardEventData>| {
                 if is_dialog_escape(&event, store, is_covered, &fields) {
                     shown.set(false);
@@ -135,41 +184,51 @@ impl Component for FormatDialog {
                     .on_pointer_down(move |event: Event<PointerEventData>| {
                         if event.is_primary() {
                             let at = location_of(&event);
-                            let (left, top) = *position.peek();
+                            let (left, top) = inside_window(*position.peek(), window_size());
+                            position.set((left, top));
                             grab.set(Some((at.0 - left, at.1 - top)));
                         }
                     })
                     .child(label().text(TITLE)),
             )
-            .child(
-                rect()
-                    .padding(12.)
-                    .spacing(10.)
-                    .child(
-                        rect()
-                            .horizontal()
-                            .spacing(6.)
-                            .child(choice(
-                                BOLD,
-                                (AccessibilityRole::CheckBox, focuses.bold),
-                                selected.map(|_| is_bold),
-                                move || send(TextSelectedEvent::BoldChanged(!is_bold)),
-                            ))
-                            .child(choice(
-                                ITALIC,
-                                (AccessibilityRole::CheckBox, focuses.italic),
-                                selected.map(|_| is_italic),
-                                move || send(TextSelectedEvent::ItalicChanged(!is_italic)),
-                            )),
-                    )
-                    .child(align_row(selected, focuses, send))
-                    .child(
-                        dismiss_button()
-                            .on_press(move |_| shown.set(false))
-                            .child(CLOSE),
-                    ),
-            )
+            .child(body(selected, focuses, send, shown))
     }
+}
+
+fn body(
+    selected: Option<SelectedFormat>,
+    focuses: FormatFocuses,
+    send: impl Fn(TextSelectedEvent) + Copy + 'static,
+    mut shown: State<bool>,
+) -> Rect {
+    let is_bold = selected.is_some_and(|selected| selected.is_bold);
+    let is_italic = selected.is_some_and(|selected| selected.is_italic);
+    rect()
+        .padding(12.)
+        .spacing(10.)
+        .child(
+            rect()
+                .horizontal()
+                .spacing(6.)
+                .child(choice(
+                    BOLD,
+                    (AccessibilityRole::CheckBox, focuses.bold),
+                    selected.map(|_| is_bold),
+                    move || send(TextSelectedEvent::BoldChanged(!is_bold)),
+                ))
+                .child(choice(
+                    ITALIC,
+                    (AccessibilityRole::CheckBox, focuses.italic),
+                    selected.map(|_| is_italic),
+                    move || send(TextSelectedEvent::ItalicChanged(!is_italic)),
+                )),
+        )
+        .child(align_row(selected, focuses, send))
+        .child(
+            dismiss_button()
+                .on_press(move |_| shown.set(false))
+                .child(CLOSE),
+        )
 }
 
 fn align_row(

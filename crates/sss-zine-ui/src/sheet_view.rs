@@ -10,7 +10,7 @@ use crate::{
     background_image_dialog::BackgroundImageDialog,
     confirm_leave_dialog::ConfirmLeaveDialog,
     file_menu::FileMenu,
-    format_dialog::{FIRST_POSITION, FormatDialog, FormatFocuses, SelectedFormat},
+    format_dialog::{FormatDialog, FormatFocuses, FormatPlace, SelectedFormat},
     location_of,
     object_panel::{PanelDrag, PanelState, end_panel_drag, move_panel_drag, object_panel},
     objects::{
@@ -30,6 +30,7 @@ pub(crate) struct SheetView {
     pub(crate) dialogs: State<FileDialogs>,
     pub(crate) families: State<FontFamilies>,
     pub(crate) clock: State<Clock>,
+    pub(crate) format: FormatPlace,
     pub(crate) new_sheet: NewSheet,
 }
 
@@ -50,7 +51,7 @@ impl Component for SheetView {
         let is_settings = use_state(|| false);
         let panel = use_panel_state(panel_drag, self.clock, is_settings);
         let text_focuses = use_hook(TextFocuses::default);
-        let text_tools = use_text_tools(self.families);
+        let text_tools = use_text_tools(self.families, self.format);
         let has_pending_image = store.read().model().pending_background_image().is_some();
         let is_menu_open = use_state(|| false);
         let is_confirming_leave = store.read().model().confirming_leave().is_some();
@@ -184,11 +185,11 @@ fn format_dialog(
     })
 }
 
-fn use_text_tools(families: State<FontFamilies>) -> TextTools {
+fn use_text_tools(families: State<FontFamilies>, format: FormatPlace) -> TextTools {
     TextTools {
         format_focuses: FormatFocuses::new(),
-        format_shown: use_state(|| false),
-        format_position: use_state(|| FIRST_POSITION),
+        format_shown: format.shown,
+        format_position: format.position,
         format_grab: use_state(|| None),
         font_size_focus: use_a11y(),
         font_family_focus: use_a11y(),

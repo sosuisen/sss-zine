@@ -42,6 +42,7 @@ pub use clock::Clock;
 use file_dialogs::Answer;
 pub use file_dialogs::FileDialogs;
 pub use font_families::FontFamilies;
+use format_dialog::FormatPlace;
 use icon_button::{Icon, IconButton};
 pub use objects::shown_handles;
 use sheet_png::draw_sheet_png;
@@ -77,6 +78,7 @@ pub fn root(
     let clock = use_state(move || clock);
     let creating = use_state(|| false);
     let sheets = use_state(|| 0_u64);
+    let format = FormatPlace::new();
     use_provide_context(|| Shell { creating, exit });
     use_hook(|| close_guard.guard_close(move || close_requested(store, dispatcher)));
     let size_dialog = (*creating.read()).then_some(SheetSizeDialog {
@@ -96,6 +98,7 @@ pub fn root(
             dialogs,
             families,
             clock,
+            format,
             new_sheet: NewSheet {
                 creating,
                 sheets,
