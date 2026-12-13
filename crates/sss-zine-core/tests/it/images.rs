@@ -454,7 +454,7 @@ fn image_of_exactly_the_sheet_size_is_not_scaled() {
     assert_eq!((image.width(), image.height()), (1000, 800));
 }
 
-// 台紙に収まる画像は、縮小されず、元のピクセルの大きさのままである。1000pxの幅だけが台紙と同じ画像も、縮小されない。
+// 台紙に収まる画像は、縮小されず、元のピクセルの大きさのままである。幅だけ、または高さだけが台紙と同じ画像も、縮小されない。
 #[test]
 fn image_that_fits_in_the_sheet_keeps_its_pixel_size() {
     for size in [(200, 100), (1000, 100), (100, 800)] {
@@ -464,7 +464,7 @@ fn image_that_fits_in_the_sheet_keeps_its_pixel_size() {
         drop_at(&mut model, &file, 500., 400.);
 
         let image = &images_of(&model)[0];
-        assert_eq!((image.width(), image.height()), size);
+        assert_eq!((image.width(), image.height()), size, "{size:?}");
     }
 }
 
@@ -480,7 +480,7 @@ fn scaled_down_image_keeps_at_least_one_pixel_on_each_side() {
     assert_eq!((image.width(), image.height()), (1000, 1));
 }
 
-// 縮小した画素の大きさは、元のピクセルのままである。表示の大きさだけが変わる。
+// 縮小した画像の画素の数は、元のままである。変わるのは、表示の大きさだけである。
 #[test]
 fn scaled_down_image_keeps_its_pixel_dimensions() {
     let mut model = model_with_sheet();
