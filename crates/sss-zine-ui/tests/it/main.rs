@@ -24,4 +24,5 @@ mod sheet_size_dialog;
 mod sheet_view;
 mod startup_dialog;
 mod text;
+mod text_color;
 mod typing;

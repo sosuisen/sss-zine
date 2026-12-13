@@ -6,9 +6,8 @@ use std::{
 use image::{ColorType, ImageFormat, Rgb, RgbImage, RgbaImage};
 use serde_json::{Value, json};
 use sss_zine_core::{
-    BackgroundColor, Effect, Event, FileEffect, FontSize, MAX_SAVE_FILE_SIZE, Model, Object,
-    ObjectId, ResizeHandle, ScreenEffect, SelectedEvent, Sheet, SheetSize, TextSelectedEvent,
-    read_zine,
+    Effect, Event, FileEffect, FontSize, MAX_SAVE_FILE_SIZE, Model, Object, ObjectId, ResizeHandle,
+    RgbColor, ScreenEffect, SelectedEvent, Sheet, SheetSize, TextSelectedEvent, read_zine,
 };
 use zip::{CompressionMethod, ZipArchive};
 
@@ -203,6 +202,7 @@ fn saved_manifest_lists_the_objects_from_the_bottom() {
                 "x": 300, "y": 350, "width": 400, "height": 100,
                 "font_size": 32,
                 "font_family": null,
+                "color": "#000000",
                 "text": "こんにちは\nsample"
             },
             {
@@ -464,9 +464,7 @@ pub(super) fn operations_of_the_artist() -> Vec<(&'static str, Operation)> {
             model.handle(Event::SheetSizeChanged(SheetSize::new(300, 200).unwrap()));
         }),
         ("background color", |model| {
-            model.handle(Event::BackgroundColorChosen(BackgroundColor::new(
-                0, 0, 128,
-            )));
+            model.handle(Event::BackgroundColorChosen(RgbColor::new(0, 0, 128)));
         }),
         ("add text", |model| {
             model.handle(Event::AddTextPressed);
