@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
@@ -30,6 +32,10 @@ fn has_label(runner: &TestingRunner, text: &str) -> bool {
 fn press_escape(runner: &mut TestingRunner) {
     runner.press_key(Key::Named(NamedKey::Escape));
     runner.sync_and_update();
+}
+
+fn settle(runner: &mut TestingRunner) {
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
 }
 
 fn show_size_dialog_at_start(dir: &TempDir) -> TestingRunner {
@@ -80,6 +86,7 @@ fn selected_text_takes_the_typing_after_escape_closes_the_settings_dialog() {
     runner.sync_and_update();
 
     press_escape(&mut runner);
+    settle(&mut runner);
     type_characters(&mut runner, "x");
 
     assert!(!has_label(&runner, SETTINGS_TITLE));
@@ -248,6 +255,7 @@ fn first_escape_applies_the_typed_size_and_second_escape_closes_the_settings_dia
     runner.sync_and_update();
 
     press_escape(&mut runner);
+    settle(&mut runner);
 
     assert!(has_label(&runner, SETTINGS_TITLE));
     assert!(has_label(&runner, "6000px × 400px"));
