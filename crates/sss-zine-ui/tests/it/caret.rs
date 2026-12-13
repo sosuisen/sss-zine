@@ -164,7 +164,7 @@ fn composing_characters_are_shown_underlined_at_the_caret() {
     assert_eq!(items(&runner)[0].name, "テキスト");
 }
 
-// 別のテキストを選ぶと、変換中の文字は捨てられ、カーソルは選んだテキストの末尾に出る。前のテキストの変更は、Ctrl+Zで取り消されない。2つ目に追加したテキストでも、カーソルを動かせて、変換中の文字が出る。
+// 別のテキストオブジェクトを選ぶと、変換中の文字は捨てられ、カーソルは選んだテキストオブジェクトの末尾に出る。前のテキストオブジェクトの変更は、Ctrl+Zで取り消されない。2つ目に追加したテキストオブジェクトでも、カーソルを動かせて、変換中の文字が出る。
 #[test]
 fn selecting_another_text_starts_its_editing_afresh() {
     let dir = TempDir::new().unwrap();
@@ -189,7 +189,7 @@ fn selecting_another_text_starts_its_editing_afresh() {
     assert_eq!(shown_texts(&runner)[0].characters, "テキスト下");
 }
 
-// Ctrlを押しながら打った、A、C、X、V、Z、Y以外の文字は、テキストに入らない。Shiftも押していても、同じである。
+// Ctrlを押しながら打った、A、C、X、V、Z、Y以外の文字は、テキストオブジェクトに入らない。Shiftも押していても、同じである。
 #[test]
 fn other_letters_typed_with_the_control_key_are_not_added() {
     let dir = TempDir::new().unwrap();
@@ -207,7 +207,7 @@ fn other_letters_typed_with_the_control_key_are_not_added() {
     assert_eq!(items(&runner)[0].name, "テキスト");
 }
 
-// パネルで別のテキストを選ぶクリックと、文字のキーが、描き直す前にまとめて届いても、前のテキストの文字は、新しく選んだテキストに入らない。キーは捨てられる。
+// パネルで別のテキストオブジェクトを選ぶクリックと、文字のキーが、描き直す前にまとめて届いても、前のテキストオブジェクトの文字は、新しく選んだテキストオブジェクトに入らない。キーは捨てられる。
 #[test]
 fn key_in_the_same_batch_as_selecting_another_text_is_dropped() {
     let dir = TempDir::new().unwrap();
@@ -236,4 +236,30 @@ fn key_in_the_same_batch_as_selecting_another_text_is_dropped() {
     assert_eq!(texts[0].characters, "テキスト");
     assert_eq!(texts[0].cursor, Some(4));
     assert_eq!(texts[1].characters, "テキスト上");
+}
+
+// Caps Lockを入れていても、Shiftを押していても、Ctrl+Z、Ctrl+Y、Ctrl+Aは、操作として働く。大文字は、テキストオブジェクトに入らない。Ctrl+Shift+Zは、取り消しである。
+#[test]
+fn uppercase_letters_with_the_control_key_work_as_operations() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = sheet_with_sample_text(&dir);
+    thread::sleep(Duration::from_millis(30));
+    type_characters(&mut runner, "a");
+
+    key_down(
+        &mut runner,
+        Key::Character("Z".to_owned()),
+        Code::KeyZ,
+        Modifiers::CONTROL | Modifiers::SHIFT,
+    );
+    assert_eq!(shown_texts(&runner)[0].characters, "テキスト");
+
+    press_with_control(&mut runner, "Y", Code::KeyY);
+    assert_eq!(shown_texts(&runner)[0].characters, "テキストa");
+
+    press_with_control(&mut runner, "A", Code::KeyA);
+    let text = &shown_texts(&runner)[0];
+    assert_eq!(text.characters, "テキストa");
+    assert_eq!(text.highlights, [(0, 5)]);
+    assert_eq!(items(&runner)[0].name, "テキストa");
 }
