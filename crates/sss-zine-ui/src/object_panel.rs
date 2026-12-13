@@ -23,8 +23,7 @@ pub(crate) struct PanelState {
     pub(crate) drag: State<Option<PanelDrag>>,
     pub(crate) last_delete: State<Option<Instant>>,
     pub(crate) clock: State<Clock>,
-    pub(crate) is_changing_background: State<bool>,
-    pub(crate) is_resizing: State<bool>,
+    pub(crate) is_settings: State<bool>,
 }
 
 impl PanelState {
@@ -167,9 +166,7 @@ pub(crate) fn object_panel(
                 })),
         );
     }
-    column
-        .child(sheet_row(panel.is_changing_background, panel.is_resizing))
-        .into_element()
+    column.child(sheet_row(panel.is_settings)).into_element()
 }
 
 fn top_buttons(
