@@ -494,6 +494,7 @@ impl Model {
         {
             self.select(Selection::NoSelection);
         }
+        self.artist_acted();
     }
 }
 
