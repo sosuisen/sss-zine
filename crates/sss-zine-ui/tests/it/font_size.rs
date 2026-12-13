@@ -16,13 +16,13 @@ use super::exporting::{dark_pixels, export, show_exporting};
 use super::leaving::press_discard;
 use super::saving::{FakeDialog, press_save, says_that_the_save_failed, show};
 use super::selection::{click_item, frame_areas};
-use super::sheet_size_dialog::{group_area, send_in_one_batch, typed_character};
+use super::sheet_size_dialog::group_area;
 use super::sheet_view::{
     Area, area_of, drop_files, label_area, plain_png, sheet_area, show_sheet,
     show_sheet_with_dialogs,
 };
 use super::text::{add_sample_text, click, items, press_add_text};
-use super::text_color_field::click_events;
+use super::text_color_field::{click_events, send_up_with_a_key};
 use super::typing::{compose, type_characters};
 
 const FONT_SIZE: &str = "フォントサイズ";
@@ -412,7 +412,7 @@ fn clicking_the_characters_moves_the_focus_from_the_field_to_the_text_object() {
     assert_eq!(field_text(&runner), "32");
 }
 
-pub(super) fn file_with_font_sizes(dir: &Path, sizes: [u32; 2]) -> PathBuf {
+fn file_with_font_sizes(dir: &Path, sizes: [u32; 2]) -> PathBuf {
     let [bottom, top] = sizes;
     let manifest = format!(
         r#"{{"version": 1, "sheet": {{"width": 600, "height": 400}}, "objects": [
@@ -452,14 +452,9 @@ fn size_key_in_the_same_batch_as_selecting_another_text_object_changes_no_font_s
     press_discard(&mut runner);
     click_item(&mut runner, 0);
     replace_field_text(&mut runner, "4");
-    let mut press = click_events(items(&runner)[1].area.center());
-    let up = press.pop().expect("missing the mouse up");
-    for event in press {
-        runner.send_event(event);
-        runner.sync_and_update();
-    }
+    let other = items(&runner)[1].area.center();
 
-    send_in_one_batch(&mut runner, vec![up, typed_character("0")]);
+    send_up_with_a_key(&mut runner, click_events(other));
     press_save(&mut runner);
 
     assert_eq!(saved_font_sizes(&file), [20, 4]);
