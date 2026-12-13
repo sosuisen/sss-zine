@@ -110,9 +110,9 @@ fn failed_write_over_the_file_keeps_the_save_button_pressable() {
     assert_eq!(dialog.asked().len(), 1);
 }
 
-// 上書きの「保存」を、描き直す前に2回まとめて押しても、止まらず、保存は1回で、「保存」は押せなくなる。
+// 上書きの「保存」を、描き直す前に2回まとめて押しても、止まらず、足したテキストオブジェクトがファイルに保存され、「保存」は押せなくなる。書いた回数は、ファイルの中身では見分けられないので、確かめない。
 #[test]
-fn pressing_save_twice_before_a_redraw_saves_once() {
+fn pressing_save_twice_before_a_redraw_does_not_panic() {
     let dir = TempDir::new().unwrap();
     let path = dir.path().join("sample.zine");
     let dialog = FakeDialog::answering(path.clone());
@@ -127,5 +127,23 @@ fn pressing_save_twice_before_a_redraw_saves_once() {
     send_in_one_batch(&mut runner, up);
 
     assert_eq!(objects_in(&path), 1);
+    assert!(is_disabled(&runner, SAVE));
+}
+
+// 保存した後でテキストオブジェクトの文字を変え、元の文字に戻すと、「保存」は、また押せなくなる。
+#[test]
+fn change_back_to_the_saved_sheet_makes_the_save_button_unpressable() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::answering(dir.path().join("sample.zine"));
+    let mut runner = show(&dir, &dialog);
+    add_sample_text(&mut runner);
+    press_save(&mut runner);
+    runner.write_text("a");
+    runner.sync_and_update();
+    assert!(!is_disabled(&runner, SAVE));
+
+    runner.press_key(Key::Named(NamedKey::Backspace));
+    runner.sync_and_update();
+
     assert!(is_disabled(&runner, SAVE));
 }

@@ -372,3 +372,18 @@ fn save_to_another_path_makes_it_the_open_file() {
 fn save_pressed_event_panics_without_unsaved_changes() {
     saved_model().handle(Event::SavePressed);
 }
+
+// 保存した後で背景色を変え、元の色に戻すと、保存していない変更はなくなる。保存した台紙と同じになるためである。
+#[test]
+fn change_back_to_the_saved_sheet_leaves_no_unsaved_changes() {
+    let mut model = saved_model();
+    let saved_color = model.sheet().unwrap().background();
+    model.handle(Event::BackgroundColorChosen(BackgroundColor::new(
+        0, 0, 128,
+    )));
+    assert!(model.has_unsaved_changes());
+
+    model.handle(Event::BackgroundColorChosen(saved_color));
+
+    assert!(!model.has_unsaved_changes());
+}
