@@ -12,6 +12,9 @@ impl RgbColor {
     /// The color of a new sheet on the first launch.
     pub const WHITE: Self = Self::new(255, 255, 255);
 
+    /// The color of the characters of a new text object on the first launch.
+    pub const BLACK: Self = Self::new(0, 0, 0);
+
     /// Makes the color of the given red, green and blue values.
     pub const fn new(red: u8, green: u8, blue: u8) -> Self {
         Self { red, green, blue }

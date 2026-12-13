@@ -671,6 +671,7 @@ impl Model {
             text: String::new(),
             font_size: NEW_TEXT_FONT_SIZE,
             font_family: self.last_font_family.clone(),
+            color: RgbColor::BLACK,
             width: NEW_TEXT_WIDTH,
             height: NEW_TEXT_HEIGHT,
             x: (center.0 - NEW_TEXT_WIDTH as f32 / 2.).round() as i32,
@@ -880,6 +881,7 @@ impl SelectedText<'_> {
                 self.text_mut().font_size = size.get();
                 self.model.artist_acted();
             }
+            TextSelectedEvent::ColorChanged(_) => {}
             TextSelectedEvent::FontFamilyChanged(family) => {
                 if self.text_mut().font_family != family {
                     self.text_mut().font_family.clone_from(&family);

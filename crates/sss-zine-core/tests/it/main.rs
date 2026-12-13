@@ -25,5 +25,6 @@ mod selection;
 mod sheet_resizing;
 mod sheet_size;
 mod text;
+mod text_color;
 mod typing;
 mod view;
