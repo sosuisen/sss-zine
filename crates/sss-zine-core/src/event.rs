@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use crate::{BackgroundImageChoice, FontSize, ObjectId, ResizeHandle, RgbColor, SheetSize};
+use crate::{BackgroundImageChoice, FontSize, Leave, ObjectId, ResizeHandle, RgbColor, SheetSize};
 
 /// What the outside tells the model: what the artist did, and the answers to the effects.
 #[derive(Debug, Clone, PartialEq)]
@@ -204,6 +204,29 @@ pub enum Event {
         /// the file is larger than the limit.
         bytes: Option<Vec<u8>>,
     },
+    /// The artist asked to leave the sheet: to open a save file, to make a new sheet, or to
+    /// quit the app. The close button of the window asks to quit.
+    ///
+    /// Without unsaved changes, the model returns the effect of the action at once. With
+    /// them, it remembers the action and asks the artist; see
+    /// [`Model::confirming_leave`](crate::Model::confirming_leave).
+    /// It does nothing while the model already asks, or waits for the sheet to be saved.
+    /// This event can arrive before the sheet is made.
+    LeaveRequested(Leave),
+    /// The artist pressed the save button of the question about unsaved changes.
+    ///
+    /// The model saves the sheet, and goes on with the remembered action only when the sheet
+    /// is saved. It does nothing when it does not ask.
+    LeaveSavePressed,
+    /// The artist pressed the button of the question about unsaved changes that leaves
+    /// without saving.
+    ///
+    /// The model goes on with the remembered action. It does nothing when it does not ask.
+    LeaveDiscardPressed,
+    /// The artist cancelled the question about unsaved changes.
+    ///
+    /// The model drops the remembered action. It does nothing when it does not ask.
+    LeaveCancelPressed,
     /// The artist pressed the export button.
     ///
     /// The model asks where to write the PNG file with

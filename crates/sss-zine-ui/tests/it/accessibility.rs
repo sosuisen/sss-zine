@@ -4,8 +4,11 @@ use accesskit::{NodeId, TreeUpdate};
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
+use super::leaving::launch;
+use super::saving::FakeDialog;
 use super::sheet_settings::show_settings;
-use super::sheet_size_dialog::{backspaces, color_code_field, typed_character};
+use super::sheet_size_dialog::{backspaces, color_code_field, mouse_at, typed_character};
+use super::text::add_sample_text;
 
 pub(super) fn duplicate_children(update: &TreeUpdate) -> Vec<NodeId> {
     let mut seen = HashSet::new();
@@ -55,6 +58,30 @@ fn valid_invalid_valid_color_codes_list_no_child_twice() {
     events.push(typed_character("f"));
 
     let updates = updates_after_events(&mut runner, events);
+
+    for update in &updates {
+        assert_eq!(duplicate_children(update), Vec::<NodeId>::new());
+    }
+}
+
+// テキストオブジェクトを選んだ台紙の上に、保存を確かめるダイアログを出しても、閉じても、1回の更新に同じ子が2回出ない。
+#[test]
+fn showing_and_hiding_the_leave_question_lists_no_child_twice() {
+    let dir = TempDir::new().unwrap();
+    let mut launched = launch(&dir, &FakeDialog::default());
+    let runner = &mut launched.runner;
+    add_sample_text(runner);
+    let show = vec![
+        mouse_at(runner, MouseEventName::MouseDown, "新規作成"),
+        mouse_at(runner, MouseEventName::MouseUp, "新規作成"),
+    ];
+
+    let mut updates = updates_after_events(runner, show);
+    let hide = vec![
+        mouse_at(runner, MouseEventName::MouseDown, "キャンセル"),
+        mouse_at(runner, MouseEventName::MouseUp, "キャンセル"),
+    ];
+    updates.extend(updates_after_events(runner, hide));
 
     for update in &updates {
         assert_eq!(duplicate_children(update), Vec::<NodeId>::new());

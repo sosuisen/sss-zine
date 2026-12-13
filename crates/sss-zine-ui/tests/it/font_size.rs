@@ -13,6 +13,7 @@ use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use super::exporting::{dark_pixels, export, show_exporting};
+use super::leaving::press_discard;
 use super::saving::{FakeDialog, press_save, says_that_the_save_failed, show};
 use super::selection::{click_item, frame_areas};
 use super::sheet_size_dialog::{group_area, send_in_one_batch, typed_character};
@@ -361,6 +362,7 @@ fn font_size_above_10000_from_a_file_is_shown_as_it_is() {
 
     let open = label_area(&runner, |text| text == OPEN).expect("missing the open button");
     click(&mut runner, open.center());
+    press_discard(&mut runner);
     runner.sync_and_update();
     click_item(&mut runner, 0);
 
