@@ -498,23 +498,32 @@ fn choose_while_selecting_the_newer_text_object(row_first: bool) -> Vec<Option<S
         .area
         .center();
     let newer = items(&runner)[0].area.center();
-    runner.send_event(mouse(MouseEventName::MouseDown, row));
-    runner.sync_and_update();
-    let row_up = mouse(MouseEventName::MouseUp, row);
-    let newer_up = mouse(MouseEventName::MouseUp, newer);
-
-    let events = if row_first {
-        vec![row_up, newer_up]
+    let (first, second) = if row_first {
+        (row, newer)
     } else {
-        vec![newer_up, row_up]
+        (newer, row)
     };
-    send_in_one_batch(&mut runner, events);
+
+    send_in_one_batch(
+        &mut runner,
+        vec![
+            mouse(MouseEventName::MouseDown, first),
+            mouse(MouseEventName::MouseDown, second),
+        ],
+    );
+    send_in_one_batch(
+        &mut runner,
+        vec![
+            mouse(MouseEventName::MouseUp, first),
+            mouse(MouseEventName::MouseUp, second),
+        ],
+    );
+
     assert!(
         items(&runner)[0].is_selected,
         "the newer text object is not selected"
     );
     press_save(&mut runner);
-
     let read = read_zine(&fs::read(file).unwrap(), MAX_SAVE_FILE_SIZE).unwrap();
     read.objects()
         .iter()
@@ -522,18 +531,12 @@ fn choose_while_selecting_the_newer_text_object(row_first: bool) -> Vec<Option<S
         .collect()
 }
 
-// フォントの一覧の行の押下と、パネルで別のテキストオブジェクトを選ぶ押下が、同じフレームに、行が先の順で届いても、フォントは、新しく選んだテキストオブジェクトに入らない。
+// フォントの一覧を開いたまま、一覧の行と、パネルの別のテキストオブジェクトを、同じフレームで押して離すと、別のテキストオブジェクトが選ばれ、どのテキストオブジェクトのフォントも変わらない。どちらの順で届いても同じである。パネルを押すと一覧が閉じるので、行の押下は届かない。
 #[test]
-fn row_press_before_selecting_another_text_object_in_one_batch_leaves_its_font() {
-    let fonts = choose_while_selecting_the_newer_text_object(true);
+fn row_and_another_text_object_pressed_in_one_batch_change_no_font() {
+    for row_first in [true, false] {
+        let fonts = choose_while_selecting_the_newer_text_object(row_first);
 
-    assert_eq!(fonts[1], None, "{fonts:?}");
-}
-
-// フォントの一覧の行の押下と、パネルで別のテキストオブジェクトを選ぶ押下が、同じフレームに、選ぶ押下が先の順で届いても、フォントは、新しく選んだテキストオブジェクトに入らない。
-#[test]
-fn row_press_after_selecting_another_text_object_in_one_batch_leaves_its_font() {
-    let fonts = choose_while_selecting_the_newer_text_object(false);
-
-    assert_eq!(fonts[1], None, "{fonts:?}");
+        assert_eq!(fonts, [None, None], "row first: {row_first}");
+    }
 }
