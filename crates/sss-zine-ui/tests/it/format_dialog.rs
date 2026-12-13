@@ -64,21 +64,21 @@ fn opened_with_two(dir: &TempDir, dialog: &FakeDialog) -> TestingRunner {
     runner
 }
 
-fn show_with_text(dir: &TempDir, dialog: &FakeDialog) -> TestingRunner {
+pub(super) fn show_with_text(dir: &TempDir, dialog: &FakeDialog) -> TestingRunner {
     let mut runner = show(dir, dialog);
     add_sample_text(&mut runner);
     runner
 }
 
-struct Choice {
-    id: NodeId,
-    area: Area,
+pub(super) struct Choice {
+    pub(super) id: NodeId,
+    pub(super) area: Area,
     role: AccessibilityRole,
-    is_selected: bool,
-    is_disabled: bool,
+    pub(super) is_selected: bool,
+    pub(super) is_disabled: bool,
 }
 
-fn choice(runner: &TestingRunner, name: &str) -> Option<Choice> {
+pub(super) fn choice(runner: &TestingRunner, name: &str) -> Option<Choice> {
     runner.find(|node, element| {
         let accessibility = element.accessibility();
         let role = accessibility.builder.role();
@@ -96,11 +96,11 @@ fn choice(runner: &TestingRunner, name: &str) -> Option<Choice> {
     })
 }
 
-fn is_dialog_shown(runner: &TestingRunner) -> bool {
+pub(super) fn is_dialog_shown(runner: &TestingRunner) -> bool {
     label_area(runner, |text| text == TITLE).is_some()
 }
 
-fn press_choice(runner: &mut TestingRunner, name: &str) {
+pub(super) fn press_choice(runner: &mut TestingRunner, name: &str) {
     let at = choice(runner, name)
         .unwrap_or_else(|| panic!("missing the control: {name}"))
         .area
@@ -108,7 +108,7 @@ fn press_choice(runner: &mut TestingRunner, name: &str) {
     click(runner, at);
 }
 
-fn press_format_button(runner: &mut TestingRunner) {
+pub(super) fn press_format_button(runner: &mut TestingRunner) {
     let button = label_area(runner, |text| text == FORMAT).expect("missing the format button");
     click(runner, button.center());
 }
@@ -118,7 +118,7 @@ fn press_close(runner: &mut TestingRunner) {
     click(runner, button.center());
 }
 
-fn press_escape(runner: &mut TestingRunner) {
+pub(super) fn press_escape(runner: &mut TestingRunner) {
     runner.press_key(Key::Named(NamedKey::Escape));
     runner.poll(Duration::from_millis(10), Duration::from_millis(300));
 }
@@ -166,7 +166,7 @@ fn shown_characters(runner: &TestingRunner) -> Vec<String> {
         .collect()
 }
 
-fn item_named(runner: &TestingRunner, name: &str) -> usize {
+pub(super) fn item_named(runner: &TestingRunner, name: &str) -> usize {
     items(runner)
         .iter()
         .position(|item| item.name.contains(name))
@@ -190,7 +190,7 @@ fn format_button_is_right_of_the_color_code_only_while_a_text_object_is_selected
     assert!(label_area(&runner, |text| text == FORMAT).is_none());
 }
 
-fn press_deselect(runner: &mut TestingRunner) {
+pub(super) fn press_deselect(runner: &mut TestingRunner) {
     let button = label_area(runner, |text| text == DESELECT).expect("missing the button");
     click(runner, button.center());
 }
@@ -382,7 +382,7 @@ fn enter_down() -> PlatformEvent {
     }
 }
 
-fn click_action(target: NodeId) -> ActionRequest {
+pub(super) fn click_action(target: NodeId) -> ActionRequest {
     ActionRequest {
         action: Action::Click,
         target_tree: TreeId::ROOT,
@@ -391,7 +391,7 @@ fn click_action(target: NodeId) -> ActionRequest {
     }
 }
 
-fn send_up_with_click_on(
+pub(super) fn send_up_with_click_on(
     runner: &mut TestingRunner,
     mut press: Vec<PlatformEvent>,
     control: NodeId,
@@ -558,7 +558,7 @@ fn controls_refuse_an_accessibility_click_while_the_question_is_shown() {
     }
 }
 
-fn open_settings(runner: &mut TestingRunner) {
+pub(super) fn open_settings(runner: &mut TestingRunner) {
     let settings = label_area(runner, |text| text == SETTINGS).unwrap();
     click(runner, settings.center());
     assert!(label_area(runner, |text| text == SETTINGS_TITLE).is_some());
@@ -849,7 +849,10 @@ fn pressing_another_text_object_in_the_panel_takes_the_focus_off_the_control() {
     assert_eq!(shown_format(&runner), STYLED);
 }
 
-fn updates_after(runner: &mut TestingRunner, events: Vec<PlatformEvent>) -> Vec<TreeUpdate> {
+pub(super) fn updates_after(
+    runner: &mut TestingRunner,
+    events: Vec<PlatformEvent>,
+) -> Vec<TreeUpdate> {
     let mut updates = Vec::new();
     for event in events {
         runner.send_event(event);
