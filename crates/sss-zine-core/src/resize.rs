@@ -93,7 +93,9 @@ impl Frame {
         let reach_x = reach(self.x, self.width, horizontal, to.0);
         let reach_y = reach(self.y, self.height, vertical, to.1);
         let (ratio_x, ratio_y) = (f64::from(ratio.0), f64::from(ratio.1));
-        let min_scale = (MIN_SIZE as f64 / ratio_x).max(MIN_SIZE as f64 / ratio_y);
+        let min_scale = (MIN_SIZE as f64 / ratio_x)
+            .max(MIN_SIZE as f64 / ratio_y)
+            .min(1.);
         let scale = (reach_x / ratio_x).max(reach_y / ratio_y).max(min_scale);
         let width = scaled(ratio.0, scale);
         let height = scaled(ratio.1, scale);
@@ -146,9 +148,7 @@ fn reach(start: i32, length: u32, side: Side, to: f32) -> f64 {
 }
 
 fn scaled(length: u32, scale: f64) -> u32 {
-    (f64::from(length) * scale)
-        .round()
-        .clamp(MIN_SIZE as f64, f64::from(u32::MAX)) as u32
+    (f64::from(length) * scale).round() as u32
 }
 
 fn placed(start: i32, length: u32, side: Side, new_length: u32) -> i32 {
