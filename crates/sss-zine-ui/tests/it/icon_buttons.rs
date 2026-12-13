@@ -5,6 +5,7 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
+use super::accessibility::duplicate_children;
 use super::saving::{FakeDialog, press_save, show};
 use super::sheet_view::{Area, area_of, cancelled_dialogs, label_area, start_new_sheet};
 use super::text::{add_sample_text, press_add_text};
@@ -92,16 +93,6 @@ fn hover_updates(runner: &mut TestingRunner, over: Area) -> Vec<TreeUpdate> {
         }
     }
     updates
-}
-
-fn duplicate_children(update: &TreeUpdate) -> Vec<NodeId> {
-    let mut seen = HashSet::new();
-    update
-        .nodes
-        .iter()
-        .flat_map(|(_, node)| node.children().iter().copied())
-        .filter(|child| !seen.insert(*child))
-        .collect()
 }
 
 fn hover(runner: &mut TestingRunner, at: (f64, f64)) {
@@ -319,4 +310,36 @@ fn disabled_deselect_icon_is_lighter_than_the_enabled_one() {
 
     assert!(enabled < 60, "{enabled}");
     assert!(disabled > enabled + 60, "{disabled} {enabled}");
+}
+
+// テキストオブジェクトを選択している間も、画像を選択している間も、何も選択していない間も、「テキストを追加」にマウスを乗せるたびに、名前が出て、離すと消える。
+#[test]
+fn hovering_the_add_text_button_shows_its_name_in_every_selection_state() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+    let add = icon_area(&runner, "テキストを追加").expect("missing the add icon");
+    let over = (f64::from(add.center().0), f64::from(add.center().1));
+
+    for round in 0..3 {
+        hover(&mut runner, over);
+        assert!(
+            text_label_area(&runner, "テキストを追加").is_some(),
+            "none: {round}"
+        );
+        hover(&mut runner, OUTSIDE);
+        assert!(
+            text_label_area(&runner, "テキストを追加").is_none(),
+            "none out: {round}"
+        );
+    }
+
+    press_add_text(&mut runner);
+    for round in 0..3 {
+        hover(&mut runner, OUTSIDE);
+        hover(&mut runner, over);
+        assert!(
+            text_label_area(&runner, "テキストを追加").is_some(),
+            "text: {round}"
+        );
+    }
 }
