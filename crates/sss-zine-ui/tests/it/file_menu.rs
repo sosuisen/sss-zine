@@ -155,6 +155,19 @@ fn pressing_outside_the_file_menu_closes_it() {
     assert!(!has_label(&runner, SAVE_AS));
 }
 
+// メニューの行の、「ファイル」より右の所を押しても、メニューは閉じる。
+#[test]
+fn pressing_the_bar_right_of_the_file_button_closes_the_menu() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+    open_menu(&mut runner);
+
+    let file = label_areas(&runner, FILE)[0];
+    click(&mut runner, (file.right() + 300., file.center().1));
+
+    assert!(!has_label(&runner, SAVE_AS));
+}
+
 // 項目を押すと、メニューは閉じる。
 #[test]
 fn pressing_an_item_closes_the_file_menu() {
@@ -450,4 +463,75 @@ fn file_menu_items_have_the_menu_item_role() {
         });
         assert!(roles.contains(&AccessibilityRole::MenuItem), "{item}");
     }
+}
+
+fn picture(runner: &mut TestingRunner) -> image::RgbImage {
+    image::load_from_memory(runner.render().as_bytes())
+        .unwrap()
+        .to_rgb8()
+}
+
+fn brightest_in(picture: &image::RgbImage, area: Area) -> u8 {
+    let (left, top) = (area.left as u32, area.top as u32);
+    (top..area.bottom() as u32)
+        .flat_map(|y| (left..area.right() as u32).map(move |x| (x, y)))
+        .map(|(x, y)| picture.get_pixel(x, y).0.into_iter().min().unwrap())
+        .max()
+        .unwrap()
+}
+
+fn background_at(picture: &image::RgbImage, area: Area) -> u8 {
+    picture
+        .get_pixel(area.left as u32, area.top as u32)
+        .0
+        .into_iter()
+        .max()
+        .unwrap()
+}
+
+fn file_label(runner: &TestingRunner) -> Area {
+    label_area(runner, |label| label == FILE).expect("missing the file menu")
+}
+
+// 「ファイル」の文字は、暗いメニューバーの上で明るい色で描かれる。
+#[test]
+fn file_menu_text_is_light_on_the_dark_bar() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+    let area = file_label(&runner);
+
+    let picture = picture(&mut runner);
+
+    assert!(brightest_in(&picture, area) >= 230);
+    assert!(background_at(&picture, area) <= 60);
+}
+
+// マウスを「ファイル」に重ねても、文字は明るい色のままで、背景は暗いままである。
+#[test]
+fn file_menu_text_stays_light_on_a_dark_background_under_the_cursor() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+    let area = file_label(&runner);
+    runner.move_cursor((f64::from(area.center().0), f64::from(area.center().1)));
+    runner.sync_and_update();
+
+    let picture = picture(&mut runner);
+
+    assert!(brightest_in(&picture, area) >= 230);
+    assert!(background_at(&picture, area) <= 100);
+}
+
+// 開いたメニューの項目は、どれも1行で表示される。
+#[test]
+fn every_file_menu_item_fits_on_one_line() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+    open_menu(&mut runner);
+
+    let heights = ITEMS.map(|item| menu_item(&runner, item).height);
+
+    assert!(
+        heights.iter().all(|height| *height == heights[4]),
+        "{heights:?}"
+    );
 }
