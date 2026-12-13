@@ -4,46 +4,61 @@
 //! draws the state of the model.
 //! Every event goes to the model through the dispatcher (`sss-zine-dispatcher`).
 
+mod file_dialogs;
 mod object_panel;
 mod objects;
 mod os_dialog;
-mod save_dialog;
 mod sheet_size_dialog;
 mod sheet_view;
+mod startup_dialog;
 mod toolbar;
 
 use freya::prelude::*;
-use sss_zine_core::{Event as ModelEvent, ScreenEffect};
+use std::path::PathBuf;
+
+use sss_zine_core::{Event as ModelEvent, OpenFailure, ScreenEffect};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-pub use save_dialog::SaveDialog;
+use file_dialogs::Answer;
+pub use file_dialogs::FileDialogs;
 use sheet_size_dialog::SheetSizeDialog;
 use sheet_view::SheetView;
+use startup_dialog::StartupDialog;
 
 /// Returns the root of the screen.
 ///
-/// Shows the sheet size dialog until the sheet is made, and the sheet after that.
+/// Shows the start-up dialog until the sheet is made or opened, and the sheet after that.
+/// The start-up dialog leads to the sheet size dialog when the artist makes a new sheet.
 /// `store` keeps the model that the screen starts from. The screen only reads the model.
 /// Every event of the screen goes to the model through `dispatcher`.
-/// `save_dialog` asks the artist where to save the sheet.
-pub fn root(store: Store, dispatcher: Dispatcher, save_dialog: SaveDialog) -> impl IntoElement {
+/// `dialogs` ask the artist where to save the sheet, and which save file to open.
+pub fn root(store: Store, dispatcher: Dispatcher, dialogs: FileDialogs) -> impl IntoElement {
     let dispatcher = use_state(move || dispatcher);
     let store = use_state(move || store);
-    let save_dialog = use_state(move || save_dialog);
+    let dialogs = use_state(move || dialogs);
+    let creating = use_state(|| false);
 
     let has_sheet = store.read().model().sheet().is_some();
     if has_sheet {
         SheetView {
             store,
             dispatcher,
-            save_dialog,
+            dialogs,
         }
         .into_element()
-    } else {
+    } else if *creating.read() {
         SheetSizeDialog {
             store,
             dispatcher,
-            save_dialog,
+            dialogs,
+        }
+        .into_element()
+    } else {
+        StartupDialog {
+            store,
+            dispatcher,
+            dialogs,
+            creating,
         }
         .into_element()
     }
@@ -52,24 +67,96 @@ pub fn root(store: Store, dispatcher: Dispatcher, save_dialog: SaveDialog) -> im
 fn send(
     mut store: State<Store>,
     dispatcher: State<Dispatcher>,
-    save_dialog: State<SaveDialog>,
+    dialogs: State<FileDialogs>,
     event: ModelEvent,
 ) {
     let effects = dispatcher.peek().dispatch(&mut store.write(), event);
     for effect in effects {
         match effect {
-            ScreenEffect::AskSavePath { default_name } => {
-                let answer = save_dialog.peek().ask(default_name);
-                spawn(async move {
-                    let event = match answer.await {
-                        Some(path) => ModelEvent::SavePathChosen(path),
-                        None => ModelEvent::SaveCancelled,
-                    };
-                    send(store, dispatcher, save_dialog, event);
-                });
-            }
+            ScreenEffect::AskSavePath { default_name } => send_answer(
+                store,
+                dispatcher,
+                dialogs,
+                dialogs.peek().ask_save_path(default_name),
+                ModelEvent::SavePathChosen,
+                ModelEvent::SaveCancelled,
+            ),
+            ScreenEffect::AskOpenPath => send_answer(
+                store,
+                dispatcher,
+                dialogs,
+                dialogs.peek().ask_open_path(),
+                ModelEvent::OpenPathChosen,
+                ModelEvent::OpenCancelled,
+            ),
         }
     }
+}
+
+fn send_answer(
+    store: State<Store>,
+    dispatcher: State<Dispatcher>,
+    dialogs: State<FileDialogs>,
+    answer: Answer,
+    chosen: fn(PathBuf) -> ModelEvent,
+    cancelled: ModelEvent,
+) {
+    spawn(async move {
+        let event = answer.await.map_or(cancelled, chosen);
+        send(store, dispatcher, dialogs, event);
+    });
+}
+
+const OPEN: &str = "開く";
+
+const OPEN_FAILED: &str = "ファイルを開けませんでした。";
+
+const OPEN_FAILED_NEWER_VERSION: &str =
+    "新しい版のsss-zineで保存されたファイルです。sss-zineを新しくしてください。";
+
+fn open_failure_text(failure: OpenFailure) -> &'static str {
+    match failure {
+        OpenFailure::NewerVersion => OPEN_FAILED_NEWER_VERSION,
+        OpenFailure::Unreadable => OPEN_FAILED,
+    }
+}
+
+fn open_button(
+    store: State<Store>,
+    dispatcher: State<Dispatcher>,
+    dialogs: State<FileDialogs>,
+) -> Button {
+    Button::new()
+        .on_press(move |_| send(store, dispatcher, dialogs, ModelEvent::OpenPressed))
+        .child(OPEN)
+}
+
+const DIALOG_WIDTH: f32 = 360.;
+
+fn dialog_frame() -> Rect {
+    rect()
+        .width(Size::px(DIALOG_WIDTH))
+        .padding(24.)
+        .spacing(12.)
+        .cross_align(Alignment::Center)
+        .corner_radius(8.)
+        .background((255, 255, 255))
+        .color((0, 0, 0))
+}
+
+fn backdrop(dialog: Rect) -> Rect {
+    rect()
+        .expanded()
+        .center()
+        .background((90, 90, 90))
+        .child(dialog)
+}
+
+fn message(text: impl Into<String>) -> Label {
+    label()
+        .color((200, 0, 0))
+        .text_align(TextAlign::Center)
+        .text(text.into())
 }
 
 fn location_of(event: &Event<PointerEventData>) -> (f32, f32) {

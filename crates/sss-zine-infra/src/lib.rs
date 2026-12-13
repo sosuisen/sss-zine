@@ -4,8 +4,8 @@
 //! It does not depend on the GUI library.
 
 use std::{
-    fs,
-    io::{self, Write},
+    fs::{self, File},
+    io::{self, Read, Write},
     path::{Path, PathBuf},
 };
 
@@ -48,6 +48,10 @@ impl Infra {
                 let succeeded = replace_file(&path, &bytes).is_ok();
                 Some(Event::SaveFileWritten { path, succeeded })
             }
+            FileEffect::ReadSaveFile { path, max_size } => {
+                let bytes = read_within(&path, max_size);
+                Some(Event::SaveFileRead { path, bytes })
+            }
         }
     }
 
@@ -59,6 +63,17 @@ impl Infra {
         fs::create_dir_all(&self.settings_dir)?;
         fs::write(self.settings_file(), content)
     }
+}
+
+fn read_within(path: &Path, max_size: u64) -> Option<Vec<u8>> {
+    let mut bytes = Vec::new();
+    File::open(path)
+        .ok()?
+        .take(max_size.saturating_add(1))
+        .read_to_end(&mut bytes)
+        .ok()?;
+    let size = u64::try_from(bytes.len()).ok()?;
+    (size <= max_size).then_some(bytes)
 }
 
 fn replace_file(path: &Path, bytes: &[u8]) -> io::Result<()> {

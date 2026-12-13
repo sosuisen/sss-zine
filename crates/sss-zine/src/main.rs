@@ -17,7 +17,7 @@ use freya::{
 
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_infra::Infra;
-use sss_zine_ui::SaveDialog;
+use sss_zine_ui::FileDialogs;
 
 const SETTINGS_DIR_NAME: &str = ".sss-zine";
 const ICON_RESOURCE: u16 = 1;
@@ -31,7 +31,7 @@ fn main() {
     launch(
         LaunchConfig::new().with_window(
             WindowConfig::new(move || {
-                sss_zine_ui::root(store.clone(), dispatcher.clone(), SaveDialog::os())
+                sss_zine_ui::root(store.clone(), dispatcher.clone(), FileDialogs::os())
             })
             .with_title("sss-zine")
             .with_size(1024., 768.)

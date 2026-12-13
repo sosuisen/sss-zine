@@ -2,24 +2,22 @@ use freya::prelude::*;
 use sss_zine_core::{Event as ModelEvent, SHEET_SIZE_PRESETS, SheetSize, SheetSizePreset};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::{SaveDialog, send};
+use crate::{FileDialogs, backdrop, dialog_frame, message, send};
 
 const NO_PRESET: &str = "ユーザー指定値";
-
-const DIALOG_WIDTH: f32 = 360.;
 
 #[derive(PartialEq)]
 pub(crate) struct SheetSizeDialog {
     pub(crate) store: State<Store>,
     pub(crate) dispatcher: State<Dispatcher>,
-    pub(crate) save_dialog: State<SaveDialog>,
+    pub(crate) dialogs: State<FileDialogs>,
 }
 
 impl Component for SheetSizeDialog {
     fn render(&self) -> impl IntoElement {
         let store = self.store;
         let dispatcher = self.dispatcher;
-        let save_dialog = self.save_dialog;
+        let dialogs = self.dialogs;
         let last = store.peek().model().last_sheet_size();
         let width = use_state(move || last.width().to_string());
         let height = use_state(move || last.height().to_string());
@@ -32,30 +30,18 @@ impl Component for SheetSizeDialog {
             send(
                 store,
                 dispatcher,
-                save_dialog,
+                dialogs,
                 ModelEvent::SheetSizeChosen(size),
             );
         };
 
-        let mut dialog = rect()
-            .width(Size::px(DIALOG_WIDTH))
-            .padding(24.)
-            .spacing(12.)
-            .cross_align(Alignment::Center)
-            .corner_radius(8.)
-            .background((255, 255, 255))
-            .color((0, 0, 0))
+        let mut dialog = dialog_frame()
             .child(label().font_size(20.).text("台紙サイズ"))
             .child(preset_menu(size.ok(), width, height))
             .child(side_field("横", width))
             .child(side_field("縦", height));
         if size.is_err() {
-            dialog = dialog.child(
-                label()
-                    .color((200, 0, 0))
-                    .text_align(TextAlign::Center)
-                    .text(invalid_size_text()),
-            );
+            dialog = dialog.child(message(invalid_size_text()));
         }
         dialog = dialog.child(
             Button::new()
@@ -64,11 +50,7 @@ impl Component for SheetSizeDialog {
                 .child("作成"),
         );
 
-        rect()
-            .expanded()
-            .center()
-            .background((90, 90, 90))
-            .child(dialog)
+        backdrop(dialog)
     }
 }
 
