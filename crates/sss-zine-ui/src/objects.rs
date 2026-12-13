@@ -2,7 +2,8 @@ use std::{cell::RefCell, collections::HashMap, mem, rc::Rc, sync::Arc};
 
 use freya::{elements::image::ImageHandle, engine::prelude::AlphaType, prelude::*};
 use sss_zine_core::{
-    BackgroundImage, ImageObject, Object, ObjectId, ResizeHandle, Sheet, TextObject,
+    BackgroundImage, ImageObject, Object, ObjectId, ResizeHandle, Sheet, TextAlign as CoreAlign,
+    TextObject,
 };
 
 use crate::rgb::color_of;
@@ -44,6 +45,22 @@ pub(crate) fn text_frame(object: &TextObject, scale: f32, layer: i16) -> Paragra
         .width(Size::px(object.width() as f32 * scale))
         .color(color_of(object.color()))
         .font_size(object.font_size() as f32 * scale)
+        .font_weight(if object.is_bold() {
+            FontWeight::BOLD
+        } else {
+            FontWeight::NORMAL
+        })
+        .font_slant(if object.is_italic() {
+            FontSlant::Italic
+        } else {
+            FontSlant::Upright
+        })
+        .text_align(match object.align() {
+            CoreAlign::Left => TextAlign::Left,
+            CoreAlign::Center => TextAlign::Center,
+            CoreAlign::Right => TextAlign::Right,
+            CoreAlign::Justify => TextAlign::Justify,
+        })
         .map(object.font_family(), |el, family| {
             el.font_family(family.to_owned())
         })

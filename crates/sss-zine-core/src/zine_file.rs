@@ -13,7 +13,7 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 use crate::{
     BackgroundImage, BackgroundPlacement, ImageObject, Object, ObjectId, RgbColor, Sheet,
-    SheetSize, TextObject, image_object::DecodedImage,
+    SheetSize, TextAlign, TextObject, image_object::DecodedImage, text_format::TextFormat,
 };
 
 /// The extension of a save file, without the dot.
@@ -80,6 +80,12 @@ enum ObjectEntry {
         font_family: Option<String>,
         #[serde(default)]
         color: Option<String>,
+        #[serde(default)]
+        bold: Option<bool>,
+        #[serde(default)]
+        italic: Option<bool>,
+        #[serde(default)]
+        align: Option<String>,
         text: String,
     },
 }
@@ -113,6 +119,9 @@ pub(crate) fn write_zine(sheet: &Sheet) -> Vec<u8> {
                 font_size: text.font_size(),
                 font_family: text.font_family().map(str::to_owned),
                 color: Some(text.color().to_hex()),
+                bold: Some(text.is_bold()),
+                italic: Some(text.is_italic()),
+                align: Some(text.align().name().to_owned()),
                 text: text.text().to_owned(),
             },
         })
@@ -335,6 +344,9 @@ fn object_of(
             font_size,
             font_family,
             color,
+            bold,
+            italic,
+            align,
             text,
         } => Ok(Object::Text(TextObject {
             id,
@@ -344,6 +356,15 @@ fn object_of(
             color: color
                 .map_or(Some(RgbColor::BLACK), |hex| RgbColor::from_hex(&hex))
                 .ok_or(ReadZineError::Invalid)?,
+            format: TextFormat {
+                bold: bold.unwrap_or_default(),
+                italic: italic.unwrap_or_default(),
+                align: align
+                    .map_or(Some(TextAlign::default()), |name| {
+                        TextAlign::from_name(&name)
+                    })
+                    .ok_or(ReadZineError::Invalid)?,
+            },
             width: positive(width)?,
             height: positive(height)?,
             x,
