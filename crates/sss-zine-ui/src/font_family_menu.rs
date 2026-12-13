@@ -2,7 +2,7 @@ use freya::prelude::*;
 use sss_zine_core::{ObjectId, TextSelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::{FontFamilies, PressedInside, background::BORDER_COLOR, text_target::TextTarget};
+use crate::{CONTROL_BORDER_COLOR, FontFamilies, PressedInside, text_target::TextTarget};
 
 const FONT: &str = "フォント";
 const DEFAULT_FONT: &str = "既定のフォント";
@@ -136,7 +136,7 @@ fn font_list(
             .height(Size::px(height))
             .border(
                 Border::new()
-                    .fill(BORDER_COLOR)
+                    .fill(CONTROL_BORDER_COLOR)
                     .width(1.)
                     .alignment(BorderAlignment::Outer),
             )
