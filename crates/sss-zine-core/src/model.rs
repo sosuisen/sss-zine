@@ -33,6 +33,7 @@ pub enum OpenFailure {
 #[derive(Debug, Clone)]
 pub struct Model {
     last_sheet_size: SheetSize,
+    last_font_family: Option<String>,
     sheet: Option<Sheet>,
     selection: Selection,
     view_size: Option<(f32, f32)>,
@@ -62,6 +63,7 @@ impl Model {
             .unwrap_or_default();
         Self {
             last_sheet_size,
+            last_font_family: None,
             sheet: None,
             selection: Selection::NoSelection,
             view_size: None,
@@ -403,7 +405,7 @@ impl Model {
             id,
             text: String::new(),
             font_size: NEW_TEXT_FONT_SIZE,
-            font_family: None,
+            font_family: self.last_font_family.clone(),
             width: NEW_TEXT_WIDTH,
             height: NEW_TEXT_HEIGHT,
             x: (center.0 - NEW_TEXT_WIDTH as f32 / 2.).round() as i32,
@@ -556,7 +558,8 @@ impl SelectedText<'_> {
                 self.model.artist_acted();
             }
             TextSelectedEvent::FontFamilyChanged(family) => {
-                self.text_mut().font_family = family;
+                self.text_mut().font_family.clone_from(&family);
+                self.model.last_font_family = family;
                 self.model.artist_acted();
             }
         }
