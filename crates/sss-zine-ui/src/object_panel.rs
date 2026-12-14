@@ -184,6 +184,8 @@ pub(crate) fn object_panel(
         .into_element()
 }
 
+const SCALE_LABEL_WIDTH: f32 = 40.;
+
 fn zoom_buttons(
     scale: Option<f32>,
     store: State<Store>,
@@ -217,6 +219,8 @@ fn zoom_buttons(
         .spacing(8.)
         .maybe_child(scale.map(|scale| {
             label()
+                .width(Size::px(SCALE_LABEL_WIDTH))
+                .text_align(TextAlign::End)
                 .max_lines(1)
                 .text(format!("{}%", (scale * 100.).round()))
         }))
