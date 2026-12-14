@@ -8,7 +8,7 @@ use super::exporting::{export, show_exporting};
 use super::selection::frame_areas;
 use super::sheet_size_dialog::{
     Field, backspaces, color_code_area, color_code_field, fields, focus_width, mouse_at,
-    press_down, send_in_one_batch, type_color_code, typed_character,
+    press_down, send_in_one_batch, shortcut_key_and_zero, type_color_code, typed_character,
 };
 use super::sheet_view::{
     Area, area_of, cancelled_dialogs, drop_files, label_area, painted_color, plain_png, sheet_area,
@@ -307,6 +307,20 @@ fn width_field_takes_the_typing_while_a_text_object_is_selected() {
 
     assert_eq!(dialog_field_texts(&runner), ["6000", "400"]);
     assert_eq!(text_of_the_only_item(&runner), text);
+}
+
+// 台紙の設定のダイアログの横の欄にフォーカスがあるときに、ショートカットのキーと「0」を押しても、欄の文字は変わらない。
+#[test]
+fn shortcut_key_and_zero_type_nothing_into_the_dialog_width_field() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_settings(&dir);
+    runner.click_cursor(dialog_fields(&runner)[0].center);
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+
+    runner.send_event(shortcut_key_and_zero());
+    runner.sync_and_update();
+
+    assert_eq!(dialog_field_texts(&runner), ["600", "400"]);
 }
 
 // 「閉じる」でダイアログを閉じると、選択されているテキストオブジェクトに、また文字を打てる。
