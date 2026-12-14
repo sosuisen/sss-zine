@@ -171,3 +171,15 @@ fn thumb_is_at_least_20_pixels_long() {
 
     assert_eq!(bar.thumb(200.), (180., 20.));
 }
+
+// つまみを動かした量は、表示を動かす量に直せる。つまみが150px動ける200pxのバーで、表示が750px動けるとき、つまみを30px動かすと、表示は150px動く。
+#[test]
+fn thumb_move_turns_into_a_view_move() {
+    assert_eq!(HALFWAY_BAR.view_move(200., 30.), 150.);
+}
+
+// つまみが動けないほど短いバーでは、つまみを動かしても、表示は動かない。
+#[test]
+fn thumb_move_in_a_track_without_room_moves_nothing() {
+    assert_eq!(HALFWAY_BAR.view_move(10., 30.), 0.);
+}
