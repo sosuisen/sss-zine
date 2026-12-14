@@ -11,6 +11,7 @@ use sss_zine_core::{MAX_SAVE_FILE_SIZE, RgbColor, read_zine};
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
+use super::SHORTCUT_KEY;
 use super::accessibility::duplicate_children;
 use super::format_dialog::{
     choice, click_action, is_dialog_shown, item_named, open_settings, press_choice, press_deselect,
@@ -247,6 +248,28 @@ fn typed_values_change_the_shadow_at_once() {
     type_into(&mut runner, COLOR, "c81e28");
 
     assert_eq!(saved_one(&mut runner, &saved), SHADOWED);
+}
+
+// 影のずれとぼかしの欄にフォーカスがあるときに、ショートカットのキーと「0」を押しても、欄の文字も影も変わらない。
+#[test]
+fn shortcut_key_and_zero_type_nothing_into_a_shadow_field() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, saved) = show_one(&dir);
+    press_choice(&mut runner, SHADOW);
+
+    for name in [X, Y, BLUR] {
+        focus(&mut runner, name);
+        runner.send_event(PlatformEvent::Keyboard {
+            name: KeyboardEventName::KeyDown,
+            key: Key::Character("0".to_owned()),
+            code: Code::Digit0,
+            modifiers: SHORTCUT_KEY,
+        });
+        runner.sync_and_update();
+
+        assert_eq!(input(&runner, name).text, "5", "{name}");
+    }
+    assert_eq!(saved_one(&mut runner, &saved), (true, 5, 5, 5, GREY));
 }
 
 // ずれとぼかしの欄は、文字の間隔の欄と同じく、全角の数字と全角のマイナスも読む。
