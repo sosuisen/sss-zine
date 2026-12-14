@@ -189,28 +189,39 @@ fn zoom_buttons(
     dispatcher: State<Dispatcher>,
     dialogs: State<FileDialogs>,
 ) -> Rect {
+    let zoom_by = move |zoom: Zoom| {
+        move |_| {
+            send(
+                store,
+                dispatcher,
+                dialogs,
+                ModelEvent::Zoomed { zoom, anchor: None },
+            );
+        }
+    };
     let button = |text: &'static str, zoom: Zoom| {
         Button::new()
             .compact()
             .on_press(move |event: Event<PressEventData>| {
                 let_go_after_a_mouse_press(&event);
-                send(
-                    store,
-                    dispatcher,
-                    dialogs,
-                    ModelEvent::Zoomed { zoom, anchor: None },
-                );
+                zoom_by(zoom)(event);
             })
             .child(text)
     };
     rect()
         .horizontal()
         .width(Size::fill())
+        .cross_align(Alignment::Center)
         .padding((0., 8., 8., 8.))
         .spacing(8.)
         .child(button("－", Zoom::Out))
         .child(button("＋", Zoom::In))
         .child(button("100%", Zoom::Actual))
+        .child(IconButton::new(
+            Icon::Fit,
+            "ウィンドウに合わせる",
+            zoom_by(Zoom::Fit),
+        ))
 }
 
 fn sheet_status(sheet: &Sheet, scale: Option<f32>) -> Rect {

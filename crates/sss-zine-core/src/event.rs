@@ -280,13 +280,13 @@ pub enum Event {
     },
     /// The artist changed the scale of the sheet.
     ///
-    /// The chosen scale stays when the view is resized, until a new sheet is made or a save file
-    /// is opened.
+    /// The chosen scale stays when the view is resized, until a new sheet is made, a save file
+    /// is opened or the artist zooms by [`Zoom::Fit`].
     Zoomed {
         /// How the scale changes.
         zoom: Zoom,
         /// The point of the view that stays still, in logical pixels from the top left corner of
-        /// the view. [`None`] is the center of the view.
+        /// the view. [`None`] is the center of the view. [`Zoom::Fit`] does not use it.
         anchor: Option<(f32, f32)>,
     },
     /// The artist moved the view over the sheet.
