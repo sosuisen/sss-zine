@@ -47,3 +47,15 @@ fn shortcut_key_and_the_keys_of_plus_zoom_in() {
     press_with_shortcut_key(&mut runner, ";");
     assert_near(sheet_area(&runner).width, 450.);
 }
+
+// ショートカットのキーを押しながら「-」を打つと、台紙が1段小さく表示される。100%の台紙は75%になる。
+#[test]
+fn shortcut_key_and_minus_zoom_out() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (300, 200));
+
+    press_with_shortcut_key(&mut runner, "-");
+
+    assert_near(sheet_area(&runner).width, 225.);
+    assert!(has_label(&runner, "75%"));
+}
