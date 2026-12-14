@@ -213,7 +213,7 @@ impl Model {
             ScrollAxis::Vertical => (shown_height, height, position.1),
         };
         let start = view_length - VISIBLE_SHEET_EDGE;
-        (shown + 2. * SHEET_MARGIN > view_length).then_some(ScrollBar {
+        can_scroll(view_length, shown).then_some(ScrollBar {
             content_length: shown + 2. * start,
             view_length,
             offset: start - at,
@@ -961,9 +961,13 @@ impl Model {
     }
 }
 
+fn can_scroll(view: f32, shown: f32) -> bool {
+    shown + 2. * SHEET_MARGIN > view && shown + view > 2. * VISIBLE_SHEET_EDGE
+}
+
 fn place(view: f32, shown: f32, requested: Option<f32>) -> f32 {
     let centered = (view - shown) / 2.;
-    if shown + 2. * SHEET_MARGIN <= view {
+    if !can_scroll(view, shown) {
         return centered;
     }
     requested
