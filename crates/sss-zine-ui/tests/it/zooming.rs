@@ -248,6 +248,7 @@ fn wheel_changes_nothing_while_a_modal_dialog_is_shown_or_sideways() {
 
     press_button(&mut runner, "閉じる");
     hold_shortcut_key(&mut runner);
-    turn_wheel(&mut runner, center, 0.);
+    runner.scroll((f64::from(center.0), f64::from(center.1)), (53., 0.));
+    runner.sync_and_update();
     assert_near(sheet_area(&runner).width, 600.);
 }
