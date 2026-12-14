@@ -132,6 +132,30 @@ fn sheet_is_centered_where_the_view_is_too_small_to_show_50px_of_it() {
     assert_eq!(model.sheet_position(), Some((400., 10.)));
 }
 
+// 台紙と表示領域の長さの和が100pxちょうどか、それより少し短い向きでも、台紙は中央に置かれ、スクロールバーはない。100%の40px×40pxの台紙は、高さ60pxの領域では上が10pxの所、高さ50pxの領域では上が5pxの所に置かれる。
+#[test]
+fn sheet_is_centered_where_it_and_the_view_are_100px_or_less() {
+    let model_in = |height: f32| {
+        let mut model = Model::new(None);
+        model.handle(Event::SheetSizeChosen(SheetSize::new(40, 40).unwrap()));
+        model.handle(Event::ViewResized {
+            width: 1000.,
+            height,
+        });
+        model.handle(Event::Zoomed {
+            zoom: Zoom::Actual,
+            anchor: None,
+        });
+        model
+    };
+
+    for (height, top) in [(60., 10.), (50., 5.)] {
+        let model = model_in(height);
+        assert_eq!(model.sheet_position(), Some((480., top)));
+        assert_eq!(model.scroll_bar(ScrollAxis::Vertical), None);
+    }
+}
+
 // スクロールバーのずれは、表示が中身の始めからどれだけ動いたかである。432px×332pxの領域で、100%の2000px×1000pxの台紙の左上が(-884, -384)のとき、横のずれは、始めの左上382pxから1266px、縦のずれは、始めの上282pxから666pxである。
 #[test]
 fn scroll_bar_offset_is_how_far_the_view_has_moved() {
