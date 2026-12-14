@@ -9,6 +9,8 @@ pub enum MenuCommand {
     New,
     /// Opens a save file.
     Open,
+    /// Saves the sheet.
+    Save,
 }
 
 /// The menu bar of the OS, which takes the place of the file menu of the window.
