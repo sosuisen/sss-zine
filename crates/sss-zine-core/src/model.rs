@@ -841,10 +841,12 @@ impl Model {
             self.chosen_scale = Some(zoomed);
             let anchor = anchor.unwrap_or((width / 2., height / 2.));
             let ratio = zoomed / scale;
-            self.requested_position = Some((
-                anchor.0 - (anchor.0 - position.0) * ratio,
-                anchor.1 - (anchor.1 - position.1) * ratio,
-            ));
+            self.requested_position = (scale > 0.).then(|| {
+                (
+                    anchor.0 - (anchor.0 - position.0) * ratio,
+                    anchor.1 - (anchor.1 - position.1) * ratio,
+                )
+            });
         }
     }
 
