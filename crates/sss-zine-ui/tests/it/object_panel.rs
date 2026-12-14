@@ -19,7 +19,7 @@ fn labelled_areas(runner: &TestingRunner, label: &str) -> Vec<Area> {
     })
 }
 
-fn panel_area(runner: &TestingRunner) -> Area {
+pub(super) fn panel_area(runner: &TestingRunner) -> Area {
     labelled_areas(runner, PANEL)
         .into_iter()
         .next()
@@ -87,9 +87,9 @@ fn toolbar_is_left_of_the_object_panel() {
     assert_near(toolbar.right(), panel.left);
 }
 
-// 台紙のサイズと表示倍率は、パネルの「台紙」の行の下に、この順で1行に並ぶ。ツールバーには出ない。
+// 台紙のサイズと表示倍率は、パネルの「台紙」の行の下に表示される。表示倍率の行は、台紙のサイズの行の上にある。ツールバーには出ない。
 #[test]
-fn sheet_size_and_scale_are_on_one_line_below_the_sheet_row_in_the_panel() {
+fn sheet_size_and_scale_are_below_the_sheet_row_in_the_panel() {
     let dir = TempDir::new().unwrap();
 
     let runner = show_sheet(dir.path(), (1024., 768.), (3000, 1000));
@@ -102,11 +102,11 @@ fn sheet_size_and_scale_are_on_one_line_below_the_sheet_row_in_the_panel() {
     assert!(is_inside(size, panel) && is_inside(scale, panel));
     assert!(!is_inside(size, toolbar) && !is_inside(scale, toolbar));
     assert!(size.top >= row.bottom(), "{size:?} {row:?}");
-    assert_near(size.top, scale.top);
-    assert!(size.right() <= scale.left, "{size:?} {scale:?}");
+    assert!(scale.top >= row.bottom(), "{scale:?} {row:?}");
+    assert!(scale.bottom() <= size.top, "{scale:?} {size:?}");
 }
 
-// 項目が多くてパネルがスクロールするときも、台紙のサイズと表示倍率の行は、「台紙」の行の下で、パネルの一番下にある。
+// 項目が多くてパネルがスクロールするときも、台紙のサイズの行は、「台紙」の行の下で、パネルの一番下にある。
 #[test]
 fn sheet_status_stays_at_the_bottom_of_the_panel_while_the_items_scroll() {
     let dir = TempDir::new().unwrap();
