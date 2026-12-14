@@ -219,7 +219,7 @@ fn fields_have_group_names_and_visible_labels() {
     }
 }
 
-fn dialog_area(runner: &TestingRunner) -> Area {
+pub(super) fn dialog_area(runner: &TestingRunner) -> Area {
     runner
         .find(|node, element| {
             let accessibility = element.accessibility();

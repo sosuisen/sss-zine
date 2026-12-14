@@ -1,4 +1,4 @@
-use crate::digits::half_width_digits;
+use crate::digits::signed_whole_number;
 
 /// The space that the artist adds between the characters of a text object.
 ///
@@ -42,15 +42,7 @@ impl LetterSpacing {
     /// a digit, except for the minus sign at the start. Returns it also when the number is
     /// outside the range.
     pub fn parse(text: &str) -> Result<Self, LetterSpacingError> {
-        let (sign, digits) = match text.strip_prefix(['-', '－']) {
-            Some(digits) => (-1, digits),
-            None => (1, text),
-        };
-        let magnitude: i32 = half_width_digits(digits)
-            .ok_or(LetterSpacingError)?
-            .parse()
-            .map_err(|_| LetterSpacingError)?;
-        Self::new(sign * magnitude)
+        Self::new(signed_whole_number(text).ok_or(LetterSpacingError)?)
     }
 
     /// Returns the letter spacing in percent of the font size.

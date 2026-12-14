@@ -13,8 +13,10 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 use crate::{
     BackgroundImage, BackgroundPlacement, ImageObject, LetterSpacing, LineHeight, Object, ObjectId,
-    RgbColor, Sheet, SheetSize, TextAlign, TextObject, image_object::DecodedImage,
+    RgbColor, Sheet, SheetSize, TextAlign, TextObject,
+    image_object::DecodedImage,
     text_format::TextFormat,
+    text_shadow::{ShadowBlur, ShadowOffset, TextShadow},
 };
 
 /// The extension of a save file, without the dot.
@@ -87,12 +89,62 @@ enum ObjectEntry {
         italic: Option<bool>,
         #[serde(default)]
         align: Option<String>,
+        #[serde(flatten)]
+        shadow: ShadowEntry,
         #[serde(default)]
         letter_spacing: Option<i32>,
         #[serde(default)]
         line_height: Option<u32>,
         text: String,
     },
+}
+
+#[derive(Serialize, Deserialize)]
+struct ShadowEntry {
+    #[serde(default)]
+    shadow: Option<bool>,
+    #[serde(default)]
+    shadow_x: Option<i32>,
+    #[serde(default)]
+    shadow_y: Option<i32>,
+    #[serde(default)]
+    shadow_blur: Option<u32>,
+    #[serde(default)]
+    shadow_color: Option<String>,
+}
+
+impl ShadowEntry {
+    fn of(shadow: TextShadow) -> Self {
+        Self {
+            shadow: Some(shadow.on),
+            shadow_x: Some(shadow.x.get()),
+            shadow_y: Some(shadow.y.get()),
+            shadow_blur: Some(shadow.blur.get()),
+            shadow_color: Some(shadow.color.to_hex()),
+        }
+    }
+
+    fn read(self) -> Result<TextShadow, ReadZineError> {
+        let default = TextShadow::default();
+        let offset = |value: Option<i32>| {
+            value
+                .map_or(Ok(ShadowOffset::default()), ShadowOffset::new)
+                .map_err(|_| ReadZineError::Invalid)
+        };
+        Ok(TextShadow {
+            on: self.shadow.unwrap_or_default(),
+            x: offset(self.shadow_x)?,
+            y: offset(self.shadow_y)?,
+            blur: self
+                .shadow_blur
+                .map_or(Ok(ShadowBlur::default()), ShadowBlur::new)
+                .map_err(|_| ReadZineError::Invalid)?,
+            color: self
+                .shadow_color
+                .map_or(Some(default.color), |hex| RgbColor::from_hex(&hex))
+                .ok_or(ReadZineError::Invalid)?,
+        })
+    }
 }
 
 pub(crate) fn write_zine(sheet: &Sheet) -> Vec<u8> {
@@ -127,6 +179,7 @@ pub(crate) fn write_zine(sheet: &Sheet) -> Vec<u8> {
                 bold: Some(text.is_bold()),
                 italic: Some(text.is_italic()),
                 align: Some(text.align().name().to_owned()),
+                shadow: ShadowEntry::of(text.shadow()),
                 letter_spacing: Some(text.letter_spacing().get()),
                 line_height: text.line_height().get(),
                 text: text.text().to_owned(),
@@ -354,6 +407,7 @@ fn object_of(
             bold,
             italic,
             align,
+            shadow,
             letter_spacing,
             line_height,
             text,
@@ -380,6 +434,7 @@ fn object_of(
                     .map_or(Ok(LineHeight::default()), LineHeight::new)
                     .map_err(|_| ReadZineError::Invalid)?,
             },
+            shadow: shadow.read()?,
             width: positive(width)?,
             height: positive(height)?,
             x,
