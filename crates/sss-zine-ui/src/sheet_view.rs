@@ -44,9 +44,7 @@ impl Component for SheetView {
         let dispatcher = self.dispatcher;
         let dialogs = self.dialogs;
         let sheet_origin = use_state(|| None::<(f32, f32)>);
-        let view_origin = use_state(|| None::<(f32, f32)>);
-        let is_shortcut_held = use_state(|| false);
-        let mut is_file_over = use_state(|| false);
+        let is_file_over = use_state(|| false);
         let handles = use_hook(ImageHandles::default);
         let drag = use_state(|| None::<Drag>);
         let panel_drag = use_state(|| None::<PanelDrag>);
@@ -61,6 +59,7 @@ impl Component for SheetView {
             || has_pending_image
             || *self.new_sheet.creating.read()
             || is_confirming_leave;
+        let zoom = use_zoom_state(is_modal);
         let is_dialog_shown = is_modal || *is_menu_open.read();
         use_selected_text_focus(store, &text_focuses, text_tools, is_dialog_shown);
         let editing = use_text_editing(store, dispatcher);
@@ -76,14 +75,12 @@ impl Component for SheetView {
             dispatcher,
             dialogs,
             sheet_origin,
-            view_origin,
-            is_shortcut_held,
+            zoom,
             is_file_over,
             drag,
             panel_drag,
             display_scale: Platform::get().current_window().scale_factor,
             editing,
-            is_modal,
         };
 
         rect()
@@ -103,10 +100,7 @@ impl Component for SheetView {
             .on_global_pointer_up(move |event: Event<PointerEventData>| {
                 view.on_pointer_up(&event);
             })
-            .on_global_key_down(move |event: Event<KeyboardEventData>| view.on_key_down(&event))
-            .on_global_key_up(move |event: Event<KeyboardEventData>| view.on_key_up(&event))
-            .on_global_file_hover(move |_| is_file_over.set(true))
-            .on_global_file_hover_cancelled(move |_| is_file_over.set(false))
+            .map(Some(view), with_global_keys_and_hover)
             .child(FileMenu {
                 store,
                 dispatcher,
@@ -285,14 +279,36 @@ struct SheetViewState {
     dispatcher: State<Dispatcher>,
     dialogs: State<FileDialogs>,
     sheet_origin: State<Option<(f32, f32)>>,
-    view_origin: State<Option<(f32, f32)>>,
-    is_shortcut_held: State<bool>,
+    zoom: ZoomState,
     is_file_over: State<bool>,
     drag: State<Option<Drag>>,
     panel_drag: State<Option<PanelDrag>>,
     display_scale: State<f64>,
     editing: TextEditing,
+}
+
+#[derive(Clone, Copy)]
+struct ZoomState {
+    view_origin: State<Option<(f32, f32)>>,
+    is_shortcut_held: State<bool>,
     is_modal: bool,
+}
+
+fn use_zoom_state(is_modal: bool) -> ZoomState {
+    ZoomState {
+        view_origin: use_state(|| None),
+        is_shortcut_held: use_state(|| false),
+        is_modal,
+    }
+}
+
+fn with_global_keys_and_hover(element: Rect, view: SheetViewState) -> Rect {
+    let mut is_file_over = view.is_file_over;
+    element
+        .on_global_key_down(move |event: Event<KeyboardEventData>| view.on_key_down(&event))
+        .on_global_key_up(move |event: Event<KeyboardEventData>| view.on_key_up(&event))
+        .on_global_file_hover(move |_| is_file_over.set(true))
+        .on_global_file_hover_cancelled(move |_| is_file_over.set(false))
 }
 
 impl SheetViewState {
@@ -464,8 +480,8 @@ impl SheetViewState {
 
     fn on_key_down(mut self, event: &KeyboardEventData) {
         let is_held = event.modifiers.contains(Modifiers::ctrl_or_meta());
-        self.is_shortcut_held.set_if_modified(is_held);
-        if self.is_modal || !is_held {
+        self.zoom.is_shortcut_held.set_if_modified(is_held);
+        if self.zoom.is_modal || !is_held {
             return;
         }
         if let Some(zoom) = zoom_of(&event.key) {
@@ -476,14 +492,14 @@ impl SheetViewState {
     fn on_key_up(mut self, event: &KeyboardEventData) {
         let is_held =
             event.modifiers.contains(Modifiers::ctrl_or_meta()) && !is_shortcut_key(&event.key);
-        self.is_shortcut_held.set_if_modified(is_held);
+        self.zoom.is_shortcut_held.set_if_modified(is_held);
     }
 
     fn on_wheel(self, event: &WheelEventData) {
-        let Some(origin) = *self.view_origin.peek() else {
+        let Some(origin) = *self.zoom.view_origin.peek() else {
             return;
         };
-        if self.is_modal || !*self.is_shortcut_held.peek() {
+        if self.zoom.is_modal || !*self.zoom.is_shortcut_held.peek() {
             return;
         }
         let zoom = if event.delta_y > 0. {
@@ -501,7 +517,8 @@ impl SheetViewState {
     }
 
     fn on_area_sized(mut self, event: &Event<SizedEventData>) {
-        self.view_origin
+        self.zoom
+            .view_origin
             .set_if_modified(Some((event.area.min_x(), event.area.min_y())));
         let size = (event.area.width(), event.area.height());
         if self.store.peek().model().view_size() != Some(size) {
