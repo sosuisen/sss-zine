@@ -34,7 +34,7 @@ To change the icon, replace `images/icon.ico` and build again.
 `images/icon.clip` is the source file of the picture.
 `images/icon.icns` is the icon for macOS.
 Only the app bundle below uses it.
-With `cargo run`, the Dock shows the generic icon of an app.
+With `cargo run`, the Dock shows the generic icon of a Unix executable.
 The app does not set the icon in the Dock from code, because macOS does not put such an icon in its rounded frame.
 To change the icon, replace `images/icon.icns` and make the bundle again.
 On macOS, the window has no icon of its own.
