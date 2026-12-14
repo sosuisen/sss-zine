@@ -109,6 +109,16 @@ fn scroll_bar_is_only_in_the_direction_where_the_sheet_overflows() {
     );
 }
 
+// スクロールバーは、台紙と両側の16pxの余白が、表示領域より長い向きにだけある。100%の2000px×1000pxの台紙では、2020pxの幅の領域には横のバーがあり、余白とちょうど同じ2032pxの幅の領域にはない。
+#[test]
+fn scroll_bar_is_there_only_when_the_sheet_and_its_margins_are_longer_than_the_view() {
+    let narrow = zoomed_model((2020., 1500.));
+    let exact = zoomed_model((2032., 1500.));
+
+    assert!(narrow.scroll_bar(ScrollAxis::Horizontal).is_some());
+    assert_eq!(exact.scroll_bar(ScrollAxis::Horizontal), None);
+}
+
 // スクロールバーのずれは、表示が中身の始めからどれだけ動いたかである。432px×332pxの領域で、100%の2000px×1000pxの台紙の左上が(-884, -384)のとき、横のずれは、始めの左上382pxから1266px、縦のずれは、始めの上282pxから666pxである。
 #[test]
 fn scroll_bar_offset_is_how_far_the_view_has_moved() {
