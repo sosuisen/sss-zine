@@ -286,7 +286,7 @@ pub enum Event {
         /// How the scale changes.
         zoom: Zoom,
         /// The point of the view that stays still, in logical pixels from the top left corner of
-        /// the view. [`None`] is the center of the view.
+        /// the view. [`None`] is the center of the view. [`Zoom::Fit`] does not use it.
         anchor: Option<(f32, f32)>,
     },
     /// The artist moved the view over the sheet.
