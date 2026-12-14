@@ -363,3 +363,23 @@ fn scale_is_shown_left_of_the_zoom_out_button_in_the_same_row() {
     let (_, button_middle) = zoom_out.center();
     assert_near(scale_middle, button_middle);
 }
+
+// 表示倍率がいちばん大きい800%でも、倍率の行は、オブジェクトパネルの中に収まる。
+#[test]
+fn zoom_row_fits_in_the_panel_at_800_percent() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (300, 200));
+    for _ in 0..12 {
+        press_button(&mut runner, "＋");
+    }
+
+    let (scale, percent) = super::sheet_view::scale_label(&runner);
+    let fit = label_area(&runner, |label| label == "ウィンドウに合わせる").unwrap();
+    let panel = super::object_panel::panel_area(&runner);
+    assert_eq!(percent, 800);
+    assert!(scale.left >= panel.left, "{scale:?} {panel:?}");
+    assert!(
+        fit.left + fit.width <= panel.left + panel.width,
+        "{fit:?} {panel:?}"
+    );
+}
