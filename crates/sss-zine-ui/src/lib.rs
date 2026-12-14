@@ -17,6 +17,7 @@ mod font_family_menu;
 mod font_size_field;
 mod format_dialog;
 mod icon_button;
+mod menu_bar;
 mod object_panel;
 mod objects;
 mod os_dialog;
@@ -47,6 +48,7 @@ pub use file_dialogs::FileDialogs;
 pub use font_families::FontFamilies;
 use format_dialog::FormatPlace;
 use icon_button::{Icon, IconButton};
+pub use menu_bar::MenuBar;
 pub use objects::shown_handles;
 use sheet_png::draw_sheet_png;
 use sheet_size_dialog::SheetSizeDialog;
@@ -64,6 +66,7 @@ use startup_dialog::StartupDialog;
 /// `families` are the font families that the artist can choose for a text object.
 /// `clock` tells the time to the parts of the screen that wait.
 /// `exit` ends the app.
+/// With `menu_bar`, the menu bar of the OS takes the place of the file menu of the window.
 pub fn root(
     store: Store,
     dispatcher: Dispatcher,
@@ -71,6 +74,7 @@ pub fn root(
     families: FontFamilies,
     clock: Clock,
     exit: AppExit,
+    menu_bar: Option<MenuBar>,
 ) -> impl IntoElement {
     let close_guard = exit.clone();
     let exit = use_state(move || exit);
@@ -102,6 +106,7 @@ pub fn root(
             families,
             clock,
             format,
+            has_file_menu: menu_bar.is_none(),
             new_sheet: NewSheet {
                 creating,
                 sheets,
