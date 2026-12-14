@@ -91,7 +91,19 @@ pub fn root(
     });
 
     let has_sheet = store.read().model().sheet().is_some();
-    let root = rect().expanded().child(ContextMenuViewer::new());
+    let root = rect()
+        .expanded()
+        .on_global_key_down(move |event: Event<KeyboardEventData>| {
+            if is_quit_key(&event) {
+                send(
+                    store,
+                    dispatcher,
+                    dialogs,
+                    ModelEvent::LeaveRequested(Leave::Quit),
+                );
+            }
+        })
+        .child(ContextMenuViewer::new());
     if has_sheet {
         root.child(SheetView {
             store,
@@ -149,6 +161,11 @@ impl NewSheet {
 struct Shell {
     creating: State<bool>,
     exit: State<AppExit>,
+}
+
+fn is_quit_key(event: &KeyboardEventData) -> bool {
+    event.modifiers.meta()
+        && matches!(&event.key, Key::Character(letter) if letter.eq_ignore_ascii_case("q"))
 }
 
 fn close_requested(mut store: State<Store>, dispatcher: State<Dispatcher>) -> CloseDecision {
