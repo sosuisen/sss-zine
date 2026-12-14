@@ -553,7 +553,6 @@ impl SheetViewState {
     fn on_key_up(mut self, event: &KeyboardEventData) {
         if event.code == Code::Space {
             self.moves.is_space_held.set_if_modified(false);
-            self.moves.pan_from.set_if_modified(None);
         }
         let is_held =
             event.modifiers.contains(Modifiers::ctrl_or_meta()) && !is_shortcut_key(&event.key);
@@ -671,19 +670,21 @@ fn sheet_area(
                         ))
                 }),
         )
-        .maybe_child((*view.moves.is_space_held.read()).then(|| {
-            rect()
-                .layer(PAN_LAYER)
-                .position(Position::new_absolute())
-                .expanded()
-                .cursor(if view.moves.pan_from.read().is_some() {
-                    CursorIcon::Grabbing
-                } else {
-                    CursorIcon::Grab
-                })
-                .a11y_alt("表示を動かす手")
-                .on_pointer_down(move |event: Event<PointerEventData>| view.on_pan_down(&event))
-        }))
+        .maybe_child(
+            (*view.moves.is_space_held.read() || view.moves.pan_from.read().is_some()).then(|| {
+                rect()
+                    .layer(PAN_LAYER)
+                    .position(Position::new_absolute())
+                    .expanded()
+                    .cursor(if view.moves.pan_from.read().is_some() {
+                        CursorIcon::Grabbing
+                    } else {
+                        CursorIcon::Grab
+                    })
+                    .a11y_alt("表示を動かす手")
+                    .on_pointer_down(move |event: Event<PointerEventData>| view.on_pan_down(&event))
+            }),
+        )
         .children(scroll_bars(model, view.moves.scrolling))
 }
 
