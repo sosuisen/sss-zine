@@ -228,6 +228,20 @@ fn edge_of_a_sheet_larger_than_the_view_stays_outside_the_margin() {
     assert_eq!(zoomed_at((432., 332.)), Some((416. - 2000., 316. - 1000.)));
 }
 
+// 台紙が表示領域に収まっても、両側の16pxの余白の分が足りない向きでは、中央に置かれず、縁が余白より内側に来ない所に置かれる。2020px×1500pxの領域で、2000px×1000pxの台紙を右の縁を中心に100%にすると、左上は(4, 250)になる。
+#[test]
+fn sheet_that_fits_the_view_without_the_margins_is_not_centered() {
+    let mut model = model_with_sheet_of(2000, 1000);
+    view_resized(&mut model, 2020., 1500.);
+
+    model.handle(Event::Zoomed {
+        zoom: Zoom::Actual,
+        anchor: Some((2020., 750.)),
+    });
+
+    assert_eq!(model.sheet_position(), Some((4., 250.)));
+}
+
 // 表示領域の大きさが変わると、台紙の位置は、収まる所に直る。広げて台紙が余白ごと収まると中央に置かれ、戻すと元の位置に戻る。
 #[test]
 fn sheet_moves_into_place_when_the_view_is_resized() {
