@@ -143,3 +143,15 @@ fn shortcut_key_and_s_save_the_sheet_with_caps_lock_on() {
 
     assert!(path.exists());
 }
+
+// Shiftを押しながらCtrl+Sを押しても、保存しない。
+#[test]
+fn shift_and_shortcut_key_and_s_do_not_save() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::answering(dir.path().join("sample.zine"));
+    let mut runner = show(&dir, &dialog);
+
+    press_letter(&mut runner, "S", SHORTCUT_KEY | Modifiers::SHIFT);
+
+    assert!(dialog.asked().is_empty());
+}
