@@ -74,3 +74,18 @@ fn zoom_in_at_800_percent_changes_nothing() {
 
     assert_eq!(model.scale(), Some(8.));
 }
+
+// 10%で縮小しても、倍率は変わらない。
+#[test]
+fn zoom_out_at_10_percent_changes_nothing() {
+    let mut model = model_with_sheet_of(2000, 1000);
+    view_resized(&mut model, 832., 1000.);
+    for _ in 0..3 {
+        zoom(&mut model, Zoom::Out);
+    }
+    assert_eq!(model.scale(), Some(0.1));
+
+    zoom(&mut model, Zoom::Out);
+
+    assert_eq!(model.scale(), Some(0.1));
+}
