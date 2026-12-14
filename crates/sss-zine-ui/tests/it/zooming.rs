@@ -234,3 +234,20 @@ fn zoom_buttons_in_the_panel_change_the_scale() {
     press_button(&mut runner, "100%");
     assert_near(sheet_area(&runner).width, 300.);
 }
+
+// モーダルなダイアログが出ている間は、ショートカットのキーを押したままホイールを回しても、倍率は変わらない。横に回したホイールでも、変わらない。
+#[test]
+fn wheel_changes_nothing_while_a_modal_dialog_is_shown_or_sideways() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_settings(&dir);
+    let center = sheet_area(&runner).center();
+    hold_shortcut_key(&mut runner);
+
+    turn_wheel(&mut runner, center, 53.);
+    assert_near(sheet_area(&runner).width, 600.);
+
+    press_button(&mut runner, "閉じる");
+    hold_shortcut_key(&mut runner);
+    turn_wheel(&mut runner, center, 0.);
+    assert_near(sheet_area(&runner).width, 600.);
+}
