@@ -425,3 +425,19 @@ fn cursor_is_a_hand_while_the_space_key_is_held() {
     runner.move_cursor(point(at));
     assert_eq!(runner.cursor_icon(), CursorIcon::Default);
 }
+
+// スペースキーを押したまま、台紙の外の灰色の枠の上でドラッグしても、表示が動く。100%の300px×2000pxの台紙で、左の枠を上へ50pxドラッグすると、台紙も上へ50px動く。
+#[test]
+fn dragging_the_frame_with_the_space_key_held_moves_the_view() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (300, 2000));
+    press_with_shortcut_key(&mut runner, "0");
+    release_shortcut_key(&mut runner);
+    let before = sheet_area(&runner);
+    let from = (before.left - 20., WINDOW.1 / 2.);
+    send_space(&mut runner, KeyboardEventName::KeyDown);
+
+    drag(&mut runner, from, (from.0, from.1 - 50.));
+
+    assert_near(sheet_area(&runner).top, before.top - 50.);
+}
