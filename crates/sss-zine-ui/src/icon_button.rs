@@ -16,6 +16,7 @@ pub(crate) enum Icon {
     Delete,
     Settings,
     Format,
+    Fit,
 }
 
 impl Icon {
@@ -30,6 +31,7 @@ impl Icon {
             Self::Delete => include_bytes!("../assets/icons/trash-2.svg"),
             Self::Settings => include_bytes!("../assets/icons/settings.svg"),
             Self::Format => include_bytes!("../assets/icons/a-large-small.svg"),
+            Self::Fit => include_bytes!("../assets/icons/maximize.svg"),
         }
     }
 }
