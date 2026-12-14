@@ -283,3 +283,14 @@ fn zoom_before_the_size_of_the_view_is_told_changes_nothing() {
 fn sheet_position_is_unknown_until_the_size_of_the_view_is_told() {
     assert_eq!(model_with_sheet_of(2000, 1000).sheet_position(), None);
 }
+
+// ウィンドウに合わせた倍率が、表示では段と同じ百分率になるとき、拡大すると、その段を飛ばして次の段へ進む。32.96%は「33%」と表示されるので、拡大すると50%になる。
+#[test]
+fn zoom_in_skips_the_step_shown_as_the_same_percent() {
+    let mut model = model_with_sheet_of(1000, 1000);
+    view_resized(&mut model, 361.6, 2000.);
+
+    zoom(&mut model, Zoom::In);
+
+    assert_eq!(model.scale(), Some(0.5));
+}
