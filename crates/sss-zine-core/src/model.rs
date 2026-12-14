@@ -200,8 +200,10 @@ impl Model {
     /// Returns the scroll bar of the view in the given direction.
     ///
     /// It is [`None`] when the sheet fits the view in that direction with the margin on both
-    /// sides, and until the sheet is made and the screen tells the size of the view.
+    /// sides, while the scale fits the sheet to the view, and until the sheet is made and the
+    /// screen tells the size of the view.
     pub fn scroll_bar(&self, axis: ScrollAxis) -> Option<ScrollBar> {
+        self.chosen_view?;
         let (shown_width, shown_height) = self.shown_size()?;
         let (width, height) = self.view_size?;
         let position = self.sheet_position()?;
