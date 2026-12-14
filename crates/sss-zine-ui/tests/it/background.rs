@@ -21,13 +21,13 @@ use super::sheet_view::{
 const PICKER: &str = "背景色の選択";
 const SHEET_ROW: &str = "台紙";
 const CHANGE: &str = "設定";
-const NAVY: [u8; 3] = [0, 0, 128];
+pub(super) const NAVY: [u8; 3] = [0, 0, 128];
 const WHITE: [u8; 3] = [255, 255, 255];
 const RED: [u8; 3] = [255, 0, 0];
 const WINDOW: (f32, f32) = (1024., 768.);
 const COLOR_CODE_REASON: &str = "色のコードは、「#RRGGBB」か「RRGGBB」の形で入力してください。";
 
-fn write_settings(dir: &Path, background: &str) {
+pub(super) fn write_settings(dir: &Path, background: &str) {
     fs::write(
         dir.join("settings.json"),
         format!(r#"{{"sheet_width": 600, "sheet_height": 400, "background": "{background}"}}"#),
@@ -47,7 +47,7 @@ fn click_label(runner: &mut TestingRunner, text: &str) {
     click(runner, center);
 }
 
-fn create(dir: &Path, dialogs: FileDialogs) -> TestingRunner {
+pub(super) fn create(dir: &Path, dialogs: FileDialogs) -> TestingRunner {
     let mut runner = start_new_sheet(dir, WINDOW, 1., dialogs);
     click_label(&mut runner, "作成");
     runner

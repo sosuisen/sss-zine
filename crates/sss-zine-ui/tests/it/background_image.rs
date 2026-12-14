@@ -24,11 +24,11 @@ const WINDOW: (f32, f32) = (1024., 768.);
 const SHEET: (u32, u32) = (600, 400);
 const SETTINGS: &str = "設定";
 const TITLE: &str = "台紙の設定";
-const CLOSE: &str = "閉じる";
+pub(super) const CLOSE: &str = "閉じる";
 const SELECT: &str = "選択";
 const REMOVE: &str = "外す";
 const ACTUAL: &str = "等倍で置く";
-const FIT: &str = "フィット";
+pub(super) const FIT: &str = "フィット";
 const SHEET_TO_IMAGE: &str = "台紙を画像に合わせる";
 const CANCEL: &str = "キャンセル";
 const FAILED: &str = "背景画像のファイルを読めませんでした。";
@@ -44,7 +44,7 @@ fn image_file(dir: &Path, name: &str, size: (u32, u32), color: [u8; 3]) -> PathB
     path
 }
 
-fn click_label(runner: &mut TestingRunner, text: &str) {
+pub(super) fn click_label(runner: &mut TestingRunner, text: &str) {
     let (x, y) = label_area(runner, |label| label == text)
         .unwrap_or_else(|| panic!("missing label: {text}"))
         .center();
@@ -83,7 +83,7 @@ fn choose_file(dir: &TempDir, size: (u32, u32), color: [u8; 3]) -> (FakeDialog, 
     (dialog, runner)
 }
 
-fn place(
+pub(super) fn place(
     dir: &TempDir,
     size: (u32, u32),
     color: [u8; 3],
