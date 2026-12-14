@@ -7,6 +7,7 @@ const FILE: &str = "ファイル";
 const BAR_TEXT: (u8, u8, u8) = (255, 255, 255);
 const BAR_HOVER: (u8, u8, u8) = (70, 70, 70);
 const DISABLED_COLOR: (u8, u8, u8) = (160, 160, 160);
+const SAVE_SHORTCUT: &str = "Ctrl+S";
 
 const ITEMS: [MenuCommand; 5] = [
     MenuCommand::New,
@@ -112,7 +113,7 @@ fn items(actions: Actions, has_unsaved_changes: bool, inside: PressedInside) -> 
                         } else {
                             MenuItem::new()
                                 .on_press(move |_| actions.press(item))
-                                .child(item.text())
+                                .child(item_text(item))
                                 .into_element()
                         }
                     })),
@@ -129,6 +130,15 @@ fn disabled_item(item: MenuCommand) -> Element {
         .width(Size::fill_minimum())
         .padding((8., 14.))
         .color(DISABLED_COLOR)
-        .child(item.text())
+        .child(item_text(item))
         .into_element()
+}
+
+fn item_text(item: MenuCommand) -> Rect {
+    let shortcut = (item == MenuCommand::Save).then_some(SAVE_SHORTCUT);
+    rect()
+        .horizontal()
+        .spacing(24.)
+        .child(item.text())
+        .maybe_child(shortcut)
 }
