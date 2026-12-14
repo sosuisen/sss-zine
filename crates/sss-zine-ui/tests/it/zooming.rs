@@ -34,3 +34,16 @@ fn shortcut_key_and_plus_zoom_in() {
     assert_near(sheet_area(&runner).width, 375.);
     assert!(has_label(&runner, "125%"));
 }
+
+// ショートカットのキーを押しながら「=」（USキーボードの「+」のキー）か「;」（JISキーボードの「+」のキー）を打っても、台紙が1段大きく表示される。
+#[test]
+fn shortcut_key_and_the_keys_of_plus_zoom_in() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (300, 200));
+
+    press_with_shortcut_key(&mut runner, "=");
+    assert_near(sheet_area(&runner).width, 375.);
+
+    press_with_shortcut_key(&mut runner, ";");
+    assert_near(sheet_area(&runner).width, 450.);
+}
