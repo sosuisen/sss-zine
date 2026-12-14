@@ -89,3 +89,14 @@ fn zoom_out_at_10_percent_changes_nothing() {
 
     assert_eq!(model.scale(), Some(0.1));
 }
+
+// 100%にすると、どの倍率からでも、倍率は100%になる。
+#[test]
+fn actual_size_shows_the_sheet_at_100_percent() {
+    let mut model = model_with_sheet_of(2000, 1000);
+    view_resized(&mut model, 832., 1000.);
+
+    zoom(&mut model, Zoom::Actual);
+
+    assert_eq!(model.scale(), Some(1.));
+}
