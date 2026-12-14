@@ -9,7 +9,7 @@ fn zoomed_model(view: (f32, f32)) -> Model {
     });
     model.handle(Event::Zoomed {
         zoom: Zoom::Actual,
-        anchor: Some((0., 0.)),
+        anchor: None,
     });
     model
 }
@@ -18,15 +18,15 @@ fn scroll(model: &mut Model, dx: f32, dy: f32) {
     model.handle(Event::Scrolled { dx, dy });
 }
 
-// 台紙が表示領域より大きいとき、表示を右へ100px、下へ50px動かすと、台紙は左へ100px、上へ50px動く。432px×332pxの領域で、100%の2000px×1000pxの台紙の左上は、(16, 16)から(-84, -34)になる。
+// 台紙が表示領域より大きいとき、表示を右へ100px、下へ50px動かすと、台紙は左へ100px、上へ50px動く。432px×332pxの領域で、100%の2000px×1000pxの台紙の左上は、(-784, -334)から(-884, -384)になる。
 #[test]
 fn scrolling_moves_the_sheet_the_other_way() {
     let mut model = zoomed_model((432., 332.));
-    assert_eq!(model.sheet_position(), Some((16., 16.)));
+    assert_eq!(model.sheet_position(), Some((-784., -334.)));
 
     scroll(&mut model, 100., 50.);
 
-    assert_eq!(model.sheet_position(), Some((-84., -34.)));
+    assert_eq!(model.sheet_position(), Some((-884., -384.)));
 }
 
 // 表示は、台紙が50pxだけ見えている所まで動き、止まった後に逆へ動かすと、すぐに動く。432px×332pxの領域で、100%の2000px×1000pxの台紙の左上は、始めの側では、台紙の上と左の縁が領域の下と右の縁から50pxの(382, 282)で止まる。終わりの側では、台紙の下と右の縁が領域の上と左の縁から50pxの(-1950, -950)で止まる。そこから表示を左と上へ100px戻すと(-1850, -850)になる。
@@ -51,15 +51,15 @@ fn scrolled_event_panics_before_the_sheet_is_made() {
     scroll(&mut Model::new(None), 10., 10.);
 }
 
-// 台紙が余白ごと収まる向きでは、台紙は中央のままで動かない。2100px×600pxの領域で、100%の2000px×1000pxの台紙は、横は中央の50pxのままで、縦だけが動く。
+// 台紙が余白ごと収まる向きでは、台紙は中央のままで動かない。2100px×600pxの領域で、100%の2000px×1000pxの台紙は、横は中央の50pxのままで、縦だけが-200pxから-300pxへ動く。
 #[test]
 fn direction_where_the_sheet_fits_stays_centered() {
     let mut model = zoomed_model((2100., 600.));
-    assert_eq!(model.sheet_position(), Some((50., 16.)));
+    assert_eq!(model.sheet_position(), Some((50., -200.)));
 
     scroll(&mut model, 100., 100.);
 
-    assert_eq!(model.sheet_position(), Some((50., -84.)));
+    assert_eq!(model.sheet_position(), Some((50., -300.)));
 }
 
 // ウィンドウに合わせた倍率では、表示を動かしても何も変わらず、倍率はウィンドウに合わせたままである。
@@ -104,7 +104,7 @@ fn scroll_bar_is_only_in_the_direction_where_the_sheet_overflows() {
         Some(ScrollBar {
             content_length: 1032.,
             view_length: 600.,
-            offset: 0.,
+            offset: 216.,
         })
     );
 }
@@ -121,7 +121,7 @@ fn scroll_bar_offset_is_how_far_the_view_has_moved() {
         Some(ScrollBar {
             content_length: 2032.,
             view_length: 432.,
-            offset: 100.,
+            offset: 900.,
         })
     );
     assert_eq!(
@@ -129,7 +129,7 @@ fn scroll_bar_offset_is_how_far_the_view_has_moved() {
         Some(ScrollBar {
             content_length: 1032.,
             view_length: 332.,
-            offset: 50.,
+            offset: 400.,
         })
     );
 }

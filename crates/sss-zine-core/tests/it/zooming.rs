@@ -210,9 +210,9 @@ fn zoom_without_a_point_keeps_the_sheet_point_at_the_center_of_the_view_still() 
     assert_eq!(sheet_point_at(&model, (216., 166.)), (600., 300.));
 }
 
-// 表示領域に収まらない台紙の縁は、表示領域の縁から16pxの余白より内側には来ない。432px×332pxの領域で、2000px×1000pxの台紙を左上の角を中心に100%にすると、左上は(16, 16)になる。右下の角を中心にすると、右下が(416, 316)になる。
+// 表示領域に収まらない台紙は、50pxだけ見えている所より外へは出ない。432px×332pxの領域で、20%の2000px×1000pxの台紙を左上の角を中心に100%にすると、左上は(80, 282)になり、縦は上の縁が領域の下の縁から50pxの所で止まる。右下の角を中心にすると、左上は(-1648, -950)になり、縦は下の縁が領域の上の縁から50pxの所で止まる。
 #[test]
-fn edge_of_a_sheet_larger_than_the_view_stays_outside_the_margin() {
+fn sheet_larger_than_the_view_stays_where_50px_of_it_is_left() {
     let mut model = model_with_sheet_of(2000, 1000);
     view_resized(&mut model, 432., 332.);
     let zoomed_at = |anchor: (f32, f32)| {
@@ -224,11 +224,11 @@ fn edge_of_a_sheet_larger_than_the_view_stays_outside_the_margin() {
         model.sheet_position()
     };
 
-    assert_eq!(zoomed_at((0., 0.)), Some((16., 16.)));
-    assert_eq!(zoomed_at((432., 332.)), Some((416. - 2000., 316. - 1000.)));
+    assert_eq!(zoomed_at((0., 0.)), Some((80., 282.)));
+    assert_eq!(zoomed_at((432., 332.)), Some((-1648., -950.)));
 }
 
-// 台紙が表示領域に収まっても、両側の16pxの余白の分が足りない向きでは、中央に置かれず、縁が余白より内側に来ない所に置かれる。2020px×1500pxの領域で、2000px×1000pxの台紙を右の縁を中心に100%にすると、左上は(4, 250)になる。
+// 台紙が表示領域に収まっても、両側の16pxの余白の分が足りない向きでは、中央に置かれない。2020px×1500pxの領域で、2000px×1000pxの台紙を右の縁を中心に100%にすると、右の縁の点が動かず、左上の横は中央の10pxではなく、約3.9pxになる。
 #[test]
 fn sheet_that_fits_the_view_without_the_margins_is_not_centered() {
     let mut model = model_with_sheet_of(2000, 1000);
@@ -239,7 +239,9 @@ fn sheet_that_fits_the_view_without_the_margins_is_not_centered() {
         anchor: Some((2020., 750.)),
     });
 
-    assert_eq!(model.sheet_position(), Some((4., 250.)));
+    let (left, top) = model.sheet_position().unwrap();
+    assert!((left - 3.9).abs() < 0.01);
+    assert_eq!(top, 250.);
 }
 
 // 表示領域の大きさが変わると、台紙の位置は、収まる所に直る。広げて台紙が余白ごと収まると中央に置かれ、戻すと元の位置に戻る。

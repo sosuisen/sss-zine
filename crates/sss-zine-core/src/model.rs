@@ -90,6 +90,7 @@ struct ChosenView {
 }
 
 const SHEET_MARGIN: f32 = 16.;
+const VISIBLE_SHEET_EDGE: f32 = 50.;
 const DEFAULT_SAVE_NAME: &str = "無題.zine";
 const DEFAULT_EXPORT_NAME: &str = "無題.png";
 const NEW_TEXT_FONT_SIZE: u32 = 32;
@@ -967,7 +968,7 @@ fn place(view: f32, shown: f32, requested: Option<f32>) -> f32 {
     }
     requested
         .unwrap_or(centered)
-        .clamp(view - SHEET_MARGIN - shown, SHEET_MARGIN)
+        .clamp(VISIBLE_SHEET_EDGE - shown, view - VISIBLE_SHEET_EDGE)
 }
 
 fn read_save_file(path: PathBuf) -> Vec<Effect> {
