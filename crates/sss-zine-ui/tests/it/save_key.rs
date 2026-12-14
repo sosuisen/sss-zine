@@ -14,9 +14,13 @@ use super::text::add_sample_text;
 use super::typing::shown_texts;
 
 fn press_s(runner: &mut TestingRunner, modifiers: Modifiers) {
+    press_letter(runner, "s", modifiers);
+}
+
+fn press_letter(runner: &mut TestingRunner, letter: &str, modifiers: Modifiers) {
     runner.send_event(PlatformEvent::Keyboard {
         name: KeyboardEventName::KeyDown,
-        key: Key::Character("s".to_owned()),
+        key: Key::Character(letter.to_owned()),
         code: Code::KeyS,
         modifiers,
     });
@@ -125,4 +129,17 @@ fn shortcut_key_and_s_do_nothing_before_the_sheet() {
     press_s(&mut runner, SHORTCUT_KEY);
 
     assert!(dialog.asked().is_empty());
+}
+
+// Caps Lockが入っていて、Ctrl+Sが大文字の「S」で届いても、台紙を保存する。
+#[test]
+fn shortcut_key_and_s_save_the_sheet_with_caps_lock_on() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("sample.zine");
+    let dialog = FakeDialog::answering(path.clone());
+    let mut runner = show(&dir, &dialog);
+
+    press_letter(&mut runner, "S", SHORTCUT_KEY);
+
+    assert!(path.exists());
 }
