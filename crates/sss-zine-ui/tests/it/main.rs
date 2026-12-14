@@ -26,6 +26,7 @@ mod format_shadow;
 mod format_spacing;
 mod icon_buttons;
 mod leaving;
+mod menu_bar;
 mod mouse;
 mod object_panel;
 mod opening;
