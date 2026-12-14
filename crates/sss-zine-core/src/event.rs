@@ -289,6 +289,13 @@ pub enum Event {
         /// the view. [`None`] is the center of the view.
         anchor: Option<(f32, f32)>,
     },
+    /// The artist moved the view over the sheet.
+    Scrolled {
+        /// How far the view moves to the right, in logical pixels.
+        dx: f32,
+        /// How far the view moves down, in logical pixels.
+        dy: f32,
+    },
 }
 
 /// What the screen tells the selected object.

@@ -374,6 +374,7 @@ impl Model {
             Event::PngFileWritten { succeeded, .. } => self.png_file_written(succeeded),
             Event::ViewResized { width, height } => self.view_resized(width, height),
             Event::Zoomed { zoom, anchor } => self.zoom(zoom, anchor),
+            Event::Scrolled { dx, dy } => self.scroll(dx, dy),
         }
         Vec::new()
     }
@@ -863,6 +864,16 @@ impl Model {
                 anchor.0 - (anchor.0 - position.0) * ratio,
                 anchor.1 - (anchor.1 - position.1) * ratio,
             )),
+        });
+    }
+
+    fn scroll(&mut self, dx: f32, dy: f32) {
+        let (Some(chosen), Some(position)) = (self.chosen_view, self.sheet_position()) else {
+            return;
+        };
+        self.chosen_view = Some(ChosenView {
+            position: Some((position.0 - dx, position.1 - dy)),
+            ..chosen
         });
     }
 
