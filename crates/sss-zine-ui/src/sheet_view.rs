@@ -17,7 +17,7 @@ use crate::{
         ImageHandles, TextFocuses, background_image_view, image_view, object_layer, resize_cursor,
         resize_handle, selection_frame, sheet_paper, shown_handles, text_view,
     },
-    scroll_bars::{Scrolling, scroll_bars},
+    scroll_bars::{BAR_LAYER, Scrolling, scroll_bars},
     send,
     sheet_settings::SheetSettingsDialog,
     text_editor::{TextEditing, selected_text_view, use_text_editing},
@@ -616,7 +616,7 @@ impl SheetViewState {
     }
 }
 
-const PAN_LAYER: i16 = 799;
+const PAN_LAYER: i16 = BAR_LAYER - 1;
 
 fn is_shortcut_key(key: &Key) -> bool {
     let modifier = match key {
