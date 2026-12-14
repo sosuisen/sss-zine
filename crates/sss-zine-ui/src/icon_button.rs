@@ -1,5 +1,7 @@
 use freya::prelude::*;
 
+use crate::mouse_focus::let_go_after_a_mouse_press;
+
 const ICON_SIZE: f32 = 20.;
 const DISABLED_COLOR: (u8, u8, u8) = (160, 160, 160);
 
@@ -75,7 +77,13 @@ impl Component for IconButton {
         TooltipContainer::new(Tooltip::new_text(name)).child(
             Button::new()
                 .enabled(self.enabled)
-                .on_press(self.on_press.clone())
+                .on_press({
+                    let on_press = self.on_press.clone();
+                    move |event: Event<PressEventData>| {
+                        let_go_after_a_mouse_press(&event);
+                        on_press.call(event);
+                    }
+                })
                 .child(
                     icon(self.icon, ICON_SIZE)
                         .a11y_alt(name)
