@@ -96,6 +96,13 @@ pub(crate) fn toolbar(
                 })),
         );
     }
+    rect()
+        .width(Size::fill())
+        .child(toolbar)
+        .child(failure_callouts(model))
+}
+
+fn failure_callouts(model: &Model) -> Rect {
     let mut callouts = rect().width(Size::fill()).height(Size::px(0.));
     if model.has_save_failed() {
         callouts = callouts.child(failure_callout(SAVE_FAILED));
@@ -106,7 +113,7 @@ pub(crate) fn toolbar(
     if let Some(failure) = model.open_failure() {
         callouts = callouts.child(failure_callout(open_failure_text(failure)));
     }
-    rect().width(Size::fill()).child(toolbar).child(callouts)
+    callouts
 }
 
 fn failure_callout(text: &'static str) -> Rect {
