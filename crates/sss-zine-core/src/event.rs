@@ -291,7 +291,7 @@ pub enum Event {
     },
     /// The artist moved the view over the sheet.
     ///
-    /// The sheet moves the other way, but its edge stays outside the margin of the view.
+    /// The sheet moves the other way, but 50 pixels of it stay in the view.
     /// Nothing moves until the artist chooses a scale by [`Event::Zoomed`].
     Scrolled {
         /// How far the view moves to the right, in logical pixels.
