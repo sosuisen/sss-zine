@@ -868,6 +868,10 @@ impl Model {
     }
 
     fn scroll(&mut self, dx: f32, dy: f32) {
+        assert!(
+            self.sheet.is_some(),
+            "contract: Scrolled must not arrive before the sheet is made"
+        );
         let (Some(chosen), Some(position)) = (self.chosen_view, self.sheet_position()) else {
             return;
         };
