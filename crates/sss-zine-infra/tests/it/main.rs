@@ -167,26 +167,31 @@ fn file_names(dir: &TempDir) -> Vec<String> {
     names
 }
 
-fn set_readonly(path: &Path, readonly: bool) {
-    let mut permissions = fs::metadata(path).unwrap().permissions();
-    permissions.set_readonly(readonly);
-    fs::set_permissions(path, permissions).unwrap();
+fn forbid_writing(file: &Path, forbidden: bool) {
+    let target = if cfg!(windows) {
+        file
+    } else {
+        file.parent().unwrap()
+    };
+    let mut permissions = fs::metadata(target).unwrap().permissions();
+    permissions.set_readonly(forbidden);
+    fs::set_permissions(target, permissions).unwrap();
 }
 
-// 保存のファイルを書けなかったときは、すでにあるファイルは、元の中身のままである。書き込みを禁じたファイルで確かめる。フォルダーに、ほかのファイルは残らない。
+// 保存のファイルを書けなかったときは、すでにあるファイルは、元の中身のままである。Windowsでは書き込みを禁じたファイルで、ほかのOSでは書き込みを禁じたフォルダーで確かめる。ほかのOSでは、書き込みを禁じたファイルも置き換えられるためである。フォルダーに、ほかのファイルは残らない。
 #[test]
 fn file_that_is_already_there_keeps_its_content_when_the_write_fails() {
     let dir = TempDir::new().unwrap();
     let path = dir.path().join("sample.zine");
     fs::write(&path, [9, 9, 9, 9, 9]).unwrap();
-    set_readonly(&path, true);
+    forbid_writing(&path, true);
 
     let answer = Infra::new(dir.path()).run(FileEffect::WriteSaveFile {
         path: path.clone(),
         bytes: vec![1, 2, 3],
     });
 
-    set_readonly(&path, false);
+    forbid_writing(&path, false);
     assert_eq!(fs::read(&path).unwrap(), [9, 9, 9, 9, 9]);
     assert_eq!(file_names(&dir), ["sample.zine"]);
     assert_eq!(
@@ -291,17 +296,17 @@ fn png_file_that_cannot_be_written_is_answered_as_failed() {
     assert_eq!(answer, png_file_written(&path, false));
 }
 
-// PNGのファイルを書けなかったときは、すでにあるファイルは、元の中身のままである。書き込みを禁じたファイルで確かめる。フォルダーに、ほかのファイルは残らない。
+// PNGのファイルを書けなかったときは、すでにあるファイルは、元の中身のままである。Windowsでは書き込みを禁じたファイルで、ほかのOSでは書き込みを禁じたフォルダーで確かめる。ほかのOSでは、書き込みを禁じたファイルも置き換えられるためである。フォルダーに、ほかのファイルは残らない。
 #[test]
 fn png_file_that_is_already_there_keeps_its_content_when_the_write_fails() {
     let dir = TempDir::new().unwrap();
     let path = dir.path().join("sample.png");
     fs::write(&path, [9, 9, 9, 9, 9]).unwrap();
-    set_readonly(&path, true);
+    forbid_writing(&path, true);
 
     let answer = write_png_file(&dir, &path, &[1, 2, 3]);
 
-    set_readonly(&path, false);
+    forbid_writing(&path, false);
     assert_eq!(fs::read(&path).unwrap(), [9, 9, 9, 9, 9]);
     assert_eq!(file_names(&dir), ["sample.png"]);
     assert_eq!(answer, png_file_written(&path, false));
