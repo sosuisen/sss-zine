@@ -9,7 +9,7 @@ use super::SHORTCUT_KEY;
 use super::font_size::{field_text, focus_field};
 use super::leaving::{has_question, press_quit};
 use super::saving::{FakeDialog, show};
-use super::sheet_view::show_sheet_with_menu_bar;
+use super::sheet_view::{show_sheet_with_menu_bar, start_with_dialogs};
 use super::text::add_sample_text;
 use super::typing::shown_texts;
 
@@ -100,4 +100,29 @@ fn shortcut_key_and_s_do_nothing_while_the_question_is_shown() {
 
     assert!(dialog.asked().is_empty());
     assert!(has_question(&runner));
+}
+
+// ショートカットのキーを押さずにSを押しても、保存しない。
+#[test]
+fn s_without_the_shortcut_key_does_not_save() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::answering(dir.path().join("sample.zine"));
+    let mut runner = show(&dir, &dialog);
+
+    press_s(&mut runner, Modifiers::empty());
+
+    assert!(dialog.asked().is_empty());
+}
+
+// 台紙を作る前は、Ctrl+Sは何もしない。
+#[test]
+fn shortcut_key_and_s_do_nothing_before_the_sheet() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::answering(dir.path().join("sample.zine"));
+    let mut runner = start_with_dialogs(dir.path(), (1024., 768.), 1., dialog.dialogs());
+    runner.sync_and_update();
+
+    press_s(&mut runner, SHORTCUT_KEY);
+
+    assert!(dialog.asked().is_empty());
 }
