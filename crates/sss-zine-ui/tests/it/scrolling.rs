@@ -532,3 +532,39 @@ fn moving_the_pointer_after_a_space_drag_ends_moves_nothing() {
 
     assert_near(sheet_area(&runner).left, before.left);
 }
+
+// 台紙の設定のダイアログが出ている間は、スペースキーを押したままドラッグしても、表示は動かない。
+#[test]
+fn space_key_drag_moves_nothing_while_a_modal_dialog_is_shown() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    let settings = label_area(&runner, |label| label == "設定")
+        .unwrap()
+        .center();
+    click(&mut runner, settings);
+    let before = sheet_area(&runner);
+    let from = (40., WINDOW.1 - 40.);
+    send_space(&mut runner, KeyboardEventName::KeyDown);
+
+    drag(&mut runner, from, (from.0 + 60., from.1 - 40.));
+
+    assert_near(sheet_area(&runner).left, before.left);
+    assert_near(sheet_area(&runner).top, before.top);
+}
+
+// スペースキーを押している間も、スクロールバーのつまみをドラッグすると、つまみがポインターについて動く。
+#[test]
+fn thumb_drag_works_while_the_space_key_is_held() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    send_space(&mut runner, KeyboardEventName::KeyDown);
+    let thumb = labelled_areas(&runner, VERTICAL_THUMB)[0];
+    let (x, y) = thumb.center();
+
+    drag(&mut runner, (x, y), (x, y + 30.));
+
+    assert_near(
+        labelled_areas(&runner, VERTICAL_THUMB)[0].top,
+        thumb.top + 30.,
+    );
+}
