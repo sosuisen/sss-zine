@@ -308,3 +308,14 @@ fn zoom_in_skips_the_step_shown_as_the_same_percent() {
 
     assert_eq!(model.scale(), Some(0.5));
 }
+
+// ウィンドウに合わせた倍率が、表示では段と同じ百分率になるとき、縮小すると、その段を飛ばして次の段へ進む。33.04%は「33%」と表示されるので、縮小すると25%になる。
+#[test]
+fn zoom_out_skips_the_step_shown_as_the_same_percent() {
+    let mut model = model_with_sheet_of(1000, 1000);
+    view_resized(&mut model, 362.4, 2000.);
+
+    zoom(&mut model, Zoom::Out);
+
+    assert_eq!(model.scale(), Some(0.25));
+}
