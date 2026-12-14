@@ -3,7 +3,7 @@ use freya_testing::prelude::*;
 use tempfile::TempDir;
 
 use super::SHORTCUT_KEY;
-use super::sheet_view::{assert_near, sheet_area, show_sheet};
+use super::sheet_view::{assert_near, label_area, sheet_area, show_sheet};
 use super::text::labelled_areas;
 use super::zooming::release_shortcut_key;
 
@@ -93,4 +93,39 @@ fn shift_and_wheel_move_the_view_sideways() {
     let down = sheet_area(&runner);
     assert_near(down.left, before.left - 53.);
     assert_near(down.top, before.top - 53.);
+}
+
+// 横に回したホイール（タッチパッドの横の動き）でも、表示が左右に動く。
+#[test]
+fn sideways_wheel_moves_the_view_sideways() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    let before = sheet_area(&runner);
+
+    turn_wheel(&mut runner, before.center(), (-20., 0.));
+
+    let after = sheet_area(&runner);
+    assert_near(after.left, before.left - 20.);
+    assert_near(after.top, before.top);
+}
+
+// 台紙の設定のダイアログのような、モーダルなダイアログが出ている間は、ホイールを回しても、表示は動かない。
+#[test]
+fn wheel_moves_nothing_while_a_modal_dialog_is_shown() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    let before = sheet_area(&runner);
+    let settings = label_area(&runner, |label| label == "設定")
+        .expect("missing the settings button")
+        .center();
+    runner.click_cursor((f64::from(settings.0), f64::from(settings.1)));
+    runner.sync_and_update();
+    runner.sync_and_update();
+    assert!(label_area(&runner, |label| label == "台紙の設定").is_some());
+
+    turn_wheel(&mut runner, before.center(), (0., -53.));
+
+    let after = sheet_area(&runner);
+    assert_near(after.top, before.top);
+    assert_near(after.left, before.left);
 }
