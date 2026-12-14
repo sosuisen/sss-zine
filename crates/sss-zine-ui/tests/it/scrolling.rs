@@ -496,9 +496,9 @@ fn space_key_held_stops_moving_the_view_when_a_text_gets_selected() {
     assert_near(sheet_area(&runner).top, before.top);
 }
 
-// ドラッグの途中でスペースキーを離すと、そこで表示は止まり、続けてポインターを動かしても動かない。
+// スペースキーを押したままのドラッグは、キーリピートで、スペースキーを離したことと押したことが交互に届いても、ボタンを離すまで続く。Windowsは、キーリピートのたびに両方を送る。
 #[test]
-fn releasing_the_space_key_during_a_drag_stops_the_view() {
+fn space_drag_goes_on_through_key_repeats_until_the_button_is_released() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_large_sheet(&dir);
     let before = sheet_area(&runner);
@@ -509,11 +509,15 @@ fn releasing_the_space_key_during_a_drag_stops_the_view() {
     runner.sync_and_update();
 
     send_space(&mut runner, KeyboardEventName::KeyUp);
+    send_space(&mut runner, KeyboardEventName::KeyDown);
+    runner.move_cursor(point((from.0 - 60., from.1)));
+    runner.sync_and_update();
+    send_space(&mut runner, KeyboardEventName::KeyUp);
     runner.move_cursor(point((from.0 - 90., from.1)));
     runner.sync_and_update();
     runner.release_cursor(point((from.0 - 90., from.1)));
 
-    assert_near(sheet_area(&runner).left, before.left - 30.);
+    assert_near(sheet_area(&runner).left, before.left - 90.);
 }
 
 // スペースキーを押したままでも、ボタンを離したあとにポインターを動かすと、表示は動かない。
