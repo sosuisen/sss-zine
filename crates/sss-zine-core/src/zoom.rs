@@ -15,8 +15,14 @@ const STEPS: [f32; 13] = [
 
 pub(crate) fn zoomed_scale(zoom: Zoom, scale: f32) -> Option<f32> {
     match zoom {
-        Zoom::In => STEPS.into_iter().find(|step| *step > scale),
+        Zoom::In => STEPS
+            .into_iter()
+            .find(|step| percent(*step) > percent(scale)),
         Zoom::Out => STEPS.into_iter().rev().find(|step| *step < scale),
         Zoom::Actual => Some(1.),
     }
+}
+
+fn percent(scale: f32) -> f32 {
+    (scale * 100.).round()
 }
