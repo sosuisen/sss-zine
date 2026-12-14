@@ -5,7 +5,9 @@ use tempfile::TempDir;
 use super::SHORTCUT_KEY;
 use super::leaving::has_label;
 use super::sheet_settings::show_settings;
-use super::sheet_view::{assert_near, sheet_area, show_sheet};
+use super::sheet_view::{assert_near, sheet_area, show_sheet, toolbar_area};
+use super::text::press_add_text;
+use super::typing::shown_texts;
 
 const WINDOW: (f32, f32) = (1024., 768.);
 
@@ -167,4 +169,43 @@ fn wheel_without_the_shortcut_key_changes_nothing() {
     release_shortcut_key(&mut runner);
     turn_wheel(&mut runner, center, 53.);
     assert_near(sheet_area(&runner).width, 300.);
+}
+
+// キーで倍率を変えると、表示の領域の中央の下の台紙の点は動かない。ホイールで中央から外れた所を拡大してから、キーで拡大して確かめる。
+#[test]
+fn keys_zoom_around_the_center_of_the_view() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (3000, 2000));
+    press_with_shortcut_key(&mut runner, "0");
+    let start = sheet_area(&runner);
+    hold_shortcut_key(&mut runner);
+    turn_wheel(
+        &mut runner,
+        (start.center().0 + 100., start.center().1 + 80.),
+        53.,
+    );
+    release_shortcut_key(&mut runner);
+    let toolbar = toolbar_area(&runner);
+    let center = (toolbar.center().0, (toolbar.bottom() + WINDOW.1) / 2.);
+    let before = sheet_area(&runner);
+
+    press_with_shortcut_key(&mut runner, "+");
+
+    let after = sheet_area(&runner);
+    assert_near(after.width, 4500.);
+    assert_near(after.left, center.0 - (center.0 - before.left) * 1.5 / 1.25);
+    assert_near(after.top, center.1 - (center.1 - before.top) * 1.5 / 1.25);
+}
+
+// テキストオブジェクトの文字を打っている間も、ショートカットのキーと「=」で拡大する。文字は入らない。
+#[test]
+fn shortcut_key_and_plus_zoom_in_while_a_text_is_typed() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
+    press_add_text(&mut runner);
+
+    press_with_shortcut_key(&mut runner, "=");
+
+    assert_near(sheet_area(&runner).width, 750.);
+    assert_eq!(shown_texts(&runner)[0].characters, "");
 }
