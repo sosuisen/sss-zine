@@ -1,11 +1,85 @@
 use freya::prelude::*;
-use sss_zine_core::{Model, ScrollAxis, ScrollBar};
+use sss_zine_core::{Event as ModelEvent, Model, ScrollAxis, ScrollBar};
+use sss_zine_dispatcher::{Dispatcher, Store};
+
+use crate::{FileDialogs, location_of, send};
 
 const BAR_WIDTH: f32 = 12.;
 const THUMB_WIDTH: f32 = 8.;
 const BAR_LAYER: i16 = 800;
 
-pub(crate) fn scroll_bars(model: &Model) -> Vec<Element> {
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct ThumbDrag {
+    axis: ScrollAxis,
+    from: f32,
+    bar: ScrollBar,
+    track: f32,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct Scrolling {
+    pub(crate) store: State<Store>,
+    pub(crate) dispatcher: State<Dispatcher>,
+    pub(crate) dialogs: State<FileDialogs>,
+    pub(crate) thumb_drag: State<Option<ThumbDrag>>,
+}
+
+impl Scrolling {
+    fn on_thumb_down(
+        mut self,
+        axis: ScrollAxis,
+        bar: ScrollBar,
+        track: f32,
+        event: &Event<PointerEventData>,
+    ) {
+        if !event.is_primary() {
+            return;
+        }
+        event.stop_propagation();
+        self.thumb_drag.set(Some(ThumbDrag {
+            axis,
+            from: along(axis, location_of(event)),
+            bar,
+            track,
+        }));
+    }
+
+    pub(crate) fn on_pointer_move(self, event: &Event<PointerEventData>) -> bool {
+        let Some(drag) = *self.thumb_drag.peek() else {
+            return false;
+        };
+        let Some(now) = self.store.peek().model().scroll_bar(drag.axis) else {
+            return true;
+        };
+        let moved = along(drag.axis, location_of(event)) - drag.from;
+        let target = drag.bar.offset + drag.bar.view_move(drag.track, moved);
+        let delta = target - now.offset;
+        let (dx, dy) = match drag.axis {
+            ScrollAxis::Horizontal => (delta, 0.),
+            ScrollAxis::Vertical => (0., delta),
+        };
+        send(
+            self.store,
+            self.dispatcher,
+            self.dialogs,
+            ModelEvent::Scrolled { dx, dy },
+        );
+        true
+    }
+
+    pub(crate) fn on_pointer_up(mut self) {
+        self.thumb_drag.set_if_modified(None);
+    }
+}
+
+fn along(axis: ScrollAxis, point: (f32, f32)) -> f32 {
+    match axis {
+        ScrollAxis::Horizontal => point.0,
+        ScrollAxis::Vertical => point.1,
+    }
+}
+
+pub(crate) fn scroll_bars(model: &Model, scrolling: Scrolling) -> Vec<Element> {
     let Some((width, height)) = model.view_size() else {
         return Vec::new();
     };
@@ -19,6 +93,7 @@ pub(crate) fn scroll_bars(model: &Model) -> Vec<Element> {
     [
         horizontal.map(|bar| {
             bar_view(
+                scrolling,
                 ScrollAxis::Horizontal,
                 bar,
                 width - corner,
@@ -27,6 +102,7 @@ pub(crate) fn scroll_bars(model: &Model) -> Vec<Element> {
         }),
         vertical.map(|bar| {
             bar_view(
+                scrolling,
                 ScrollAxis::Vertical,
                 bar,
                 height - corner,
@@ -39,18 +115,26 @@ pub(crate) fn scroll_bars(model: &Model) -> Vec<Element> {
     .collect()
 }
 
-fn bar_view(axis: ScrollAxis, bar: ScrollBar, track: f32, (left, top): (f32, f32)) -> Element {
+fn bar_view(
+    scrolling: Scrolling,
+    axis: ScrollAxis,
+    bar: ScrollBar,
+    track: f32,
+    (left, top): (f32, f32),
+) -> Element {
     let (start, length) = bar.thumb(track);
     let inset = (BAR_WIDTH - THUMB_WIDTH) / 2.;
-    let (name, size, thumb_at, thumb_size) = match axis {
+    let (name, thumb_name, size, thumb_at, thumb_size) = match axis {
         ScrollAxis::Horizontal => (
             "横のスクロールバー",
+            "横のスクロールバーのつまみ",
             (track, BAR_WIDTH),
             (start, inset),
             (length, THUMB_WIDTH),
         ),
         ScrollAxis::Vertical => (
             "縦のスクロールバー",
+            "縦のスクロールバーのつまみ",
             (BAR_WIDTH, track),
             (inset, start),
             (THUMB_WIDTH, length),
@@ -71,7 +155,11 @@ fn bar_view(axis: ScrollAxis, bar: ScrollBar, track: f32, (left, top): (f32, f32
                 .width(Size::px(thumb_size.0))
                 .height(Size::px(thumb_size.1))
                 .background((190, 190, 190))
-                .corner_radius(THUMB_WIDTH / 2.),
+                .corner_radius(THUMB_WIDTH / 2.)
+                .a11y_alt(thumb_name)
+                .on_pointer_down(move |event: Event<PointerEventData>| {
+                    scrolling.on_thumb_down(axis, bar, track, &event);
+                }),
         )
         .into_element()
 }
