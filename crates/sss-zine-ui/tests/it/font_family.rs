@@ -582,7 +582,7 @@ fn open_list_has_a_grey_border_below_its_white_background() {
     assert_ne!(outside, [128, 128, 128]);
 }
 
-// 表示の倍率が125%でも、開いた一覧の左の端と下の端は、画面の画素の境にある。枠の線はぼけない。計算の誤差として、0.01pxまでのずれは許す。
+// 表示の倍率が125%でも、開いた一覧の左の端と下の端は、画面の画素の境にある。枠の線はぼけない。計算の誤差として、0.01pxまでのずれは許す。一覧の左の端は、境に寄せても、メニューの左の端から2px以内にある。
 #[test]
 fn open_list_lies_on_whole_screen_pixels_at_125_percent() {
     let dir = TempDir::new().unwrap();
@@ -591,8 +591,10 @@ fn open_list_lies_on_whole_screen_pixels_at_125_percent() {
     open_menu(&mut runner);
 
     let list = list_area(&runner);
+    let menu = menu(&runner).area;
 
     assert!(is_on_a_pixel_border(list.left), "{list:?}");
+    assert!((list.left - menu.left).abs() <= 2., "{list:?} {menu:?}");
     assert!(is_on_a_pixel_border(list.bottom()), "{list:?}");
 }
 
