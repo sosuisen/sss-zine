@@ -175,10 +175,15 @@ impl Model {
         let scale = self.scale()?;
         let size = self.sheet.as_ref()?.size;
         let (width, height) = self.view_size?;
-        Some(self.requested_position.unwrap_or((
-            (width - size.width() as f32 * scale) / 2.,
-            (height - size.height() as f32 * scale) / 2.,
-        )))
+        let requested = self.requested_position;
+        Some((
+            place(width, size.width() as f32 * scale, requested.map(|at| at.0)),
+            place(
+                height,
+                size.height() as f32 * scale,
+                requested.map(|at| at.1),
+            ),
+        ))
     }
 
     /// Turns a point on the screen into a point on the sheet, in pixels of the sheet.
@@ -896,6 +901,16 @@ impl Model {
         }
         self.artist_acted();
     }
+}
+
+fn place(view: f32, shown: f32, requested: Option<f32>) -> f32 {
+    let centered = (view - shown) / 2.;
+    if shown + 2. * SHEET_MARGIN <= view {
+        return centered;
+    }
+    requested
+        .unwrap_or(centered)
+        .clamp(view - SHEET_MARGIN - shown, SHEET_MARGIN)
 }
 
 fn read_save_file(path: PathBuf) -> Vec<Effect> {
