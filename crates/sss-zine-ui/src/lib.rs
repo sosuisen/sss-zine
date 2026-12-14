@@ -18,6 +18,7 @@ mod font_size_field;
 mod format_dialog;
 mod icon_button;
 mod menu_bar;
+mod mouse_focus;
 mod object_panel;
 mod objects;
 mod os_dialog;
