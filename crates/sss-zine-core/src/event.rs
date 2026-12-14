@@ -271,7 +271,7 @@ pub enum Event {
     },
     /// The area where the screen shows the sheet got a size.
     ///
-    /// The scale of the sheet follows the size.
+    /// The scale of the sheet follows the size, unless the artist chose a scale.
     ViewResized {
         /// The width of the area in logical pixels.
         width: f32,
