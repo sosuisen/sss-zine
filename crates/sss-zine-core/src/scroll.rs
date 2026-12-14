@@ -32,4 +32,16 @@ impl ScrollBar {
             self.offset / (self.content_length - self.view_length) * (track_length - length);
         (start, length)
     }
+
+    /// Returns the distance that the view moves when the thumb moves by `thumb_move`.
+    ///
+    /// `track_length` is the length of the track. The distance is 0 when the thumb fills it.
+    pub fn view_move(&self, track_length: f32, thumb_move: f32) -> f32 {
+        let (_, length) = self.thumb(track_length);
+        let travel = track_length - length;
+        if travel <= 0. {
+            return 0.;
+        }
+        thumb_move * (self.content_length - self.view_length) / travel
+    }
 }
