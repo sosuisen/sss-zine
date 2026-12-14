@@ -170,3 +170,25 @@ fn fitted_sheet_is_placed_at_the_center_of_the_view() {
 
     assert_eq!(model.sheet_position(), Some((16., 300.)));
 }
+
+fn sheet_point_at(model: &Model, view: (f32, f32)) -> (f32, f32) {
+    model
+        .sheet_point(view, model.sheet_position().unwrap())
+        .unwrap()
+}
+
+// 位置を指定して倍率を変えると、その位置の下の台紙の点は動かない。2000px×1000pxの台紙を432px×332pxの領域で20%から100%にすると、(116, 116)の下の台紙の点(500, 250)は、そのまま(116, 116)の下にある。
+#[test]
+fn zoom_at_a_point_keeps_the_sheet_point_under_it_still() {
+    let mut model = model_with_sheet_of(2000, 1000);
+    view_resized(&mut model, 432., 332.);
+    assert_eq!(sheet_point_at(&model, (116., 116.)), (500., 250.));
+
+    model.handle(Event::Zoomed {
+        zoom: Zoom::Actual,
+        anchor: Some((116., 116.)),
+    });
+
+    assert_eq!(model.scale(), Some(1.));
+    assert_eq!(sheet_point_at(&model, (116., 116.)), (500., 250.));
+}
