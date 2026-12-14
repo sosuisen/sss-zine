@@ -79,6 +79,7 @@ impl Component for SheetView {
             panel_drag,
             display_scale: Platform::get().current_window().scale_factor,
             editing,
+            is_modal,
         };
 
         rect()
@@ -284,6 +285,7 @@ struct SheetViewState {
     panel_drag: State<Option<PanelDrag>>,
     display_scale: State<f64>,
     editing: TextEditing,
+    is_modal: bool,
 }
 
 impl SheetViewState {
@@ -454,7 +456,7 @@ impl SheetViewState {
     }
 
     fn on_key_down(self, event: &KeyboardEventData) {
-        if !event.modifiers.contains(Modifiers::ctrl_or_meta()) {
+        if self.is_modal || !event.modifiers.contains(Modifiers::ctrl_or_meta()) {
             return;
         }
         if let Some(zoom) = zoom_of(&event.key) {
