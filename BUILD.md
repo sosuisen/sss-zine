@@ -32,8 +32,22 @@ The window reads its icon from the exe file.
 To change the icon, replace `images/icon.ico` and build again.
 `images/icon.png` is the picture that the icon was made from.
 `images/icon.clip` is the source file of the picture.
-`images/icon.icns` is the icon for macOS. The app does not use it yet.
+`images/icon.icns` is the icon for macOS.
+The app puts it into its own binary and sets it as the icon in the Dock when it starts.
+So the Dock shows it even with `cargo run`.
 On macOS, the window has no icon of its own.
+
+To make the app bundle for macOS, run this on macOS:
+
+```
+scripts/bundle-macos.sh
+```
+
+It builds the app in release mode and makes `target/release/sss-zine.app`.
+The bundle has `Contents/MacOS/sss-zine`, `Contents/Resources/icon.icns`, and `Contents/Info.plist`.
+`Info.plist` points to the icon, so Finder shows it.
+The version in `Info.plist` comes from the version of the crate `sss-zine`.
+The bundle is not signed.
 
 ## Story map image
 
