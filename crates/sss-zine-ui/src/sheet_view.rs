@@ -672,6 +672,11 @@ fn sheet_area(
                 .layer(PAN_LAYER)
                 .position(Position::new_absolute())
                 .expanded()
+                .cursor(if view.moves.pan_from.read().is_some() {
+                    CursorIcon::Grabbing
+                } else {
+                    CursorIcon::Grab
+                })
                 .a11y_alt("表示を動かす手")
                 .on_pointer_down(move |event: Event<PointerEventData>| view.on_pan_down(&event))
         }))
