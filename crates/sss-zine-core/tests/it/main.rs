@@ -22,6 +22,7 @@ mod resizing;
 mod rgb_color;
 mod save_as;
 mod saving;
+mod scrolling;
 mod selection;
 mod sheet_resizing;
 mod sheet_size;
