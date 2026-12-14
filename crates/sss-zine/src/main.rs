@@ -24,7 +24,7 @@ fn main() {
     let exit = AppExit::platform();
     let close_guard = exit.clone();
     launch(
-        LaunchConfig::new().with_window(
+        with_event_loop(LaunchConfig::new()).with_window(
             WindowConfig::new(move || {
                 sss_zine_ui::root(
                     store.clone(),
@@ -41,6 +41,22 @@ fn main() {
             .with_window_attributes(with_icons),
         ),
     )
+}
+
+#[cfg(target_os = "macos")]
+fn with_event_loop(config: LaunchConfig) -> LaunchConfig {
+    use freya::winit::{event_loop::EventLoop, platform::macos::EventLoopBuilderExtMacOS};
+
+    let event_loop = EventLoop::<NativeEvent>::with_user_event()
+        .with_default_menu(false)
+        .build()
+        .expect("the event loop of the window is made once, at the start");
+    config.with_event_loop(event_loop)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn with_event_loop(config: LaunchConfig) -> LaunchConfig {
+    config
 }
 
 #[cfg(not(windows))]
