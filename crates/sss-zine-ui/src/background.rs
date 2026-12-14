@@ -118,6 +118,7 @@ fn remove_background_image(
 }
 
 const SHEET_THUMBNAIL_HEIGHT: f32 = 40.;
+const SHEET_THUMBNAIL_MAX_WIDTH: f32 = 80.;
 
 pub(crate) fn sheet_row(
     mut is_settings: State<bool>,
@@ -139,7 +140,9 @@ pub(crate) fn sheet_row(
 }
 
 fn sheet_thumbnail(sheet: &Sheet, handles: &ImageHandles) -> Rect {
-    let scale = SHEET_THUMBNAIL_HEIGHT / sheet.size().height() as f32;
+    let size = sheet.size();
+    let scale = (SHEET_THUMBNAIL_HEIGHT / size.height() as f32)
+        .min(SHEET_THUMBNAIL_MAX_WIDTH / size.width() as f32);
     sheet_paper(sheet, scale)
         .a11y_alt("台紙のサムネイル")
         .maybe_child(background_image_view(sheet, handles, scale))
