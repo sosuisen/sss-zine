@@ -87,8 +87,13 @@ pub fn root(
     let creating = use_state(|| false);
     let sheets = use_state(|| 0_u64);
     let is_settings = use_state(|| false);
+    let asking_path = use_state(|| false);
     let format = FormatPlace::new();
-    use_provide_context(|| Shell { creating, exit });
+    use_provide_context(|| Shell {
+        creating,
+        exit,
+        asking_path,
+    });
     use_hook(|| close_guard.guard_close(move || close_requested(store, dispatcher)));
     use_menu_bar(
         menu_bar.as_ref(),
@@ -98,6 +103,7 @@ pub fn root(
             dialogs,
             creating,
             is_settings,
+            asking_path,
         },
     );
     let size_dialog = (*creating.read()).then_some(SheetSizeDialog {
@@ -169,6 +175,7 @@ impl NewSheet {
 struct Shell {
     creating: State<bool>,
     exit: State<AppExit>,
+    asking_path: State<bool>,
 }
 
 fn close_requested(mut store: State<Store>, dispatcher: State<Dispatcher>) -> CloseDecision {
@@ -276,7 +283,7 @@ fn dispatch_event(
 }
 
 fn send_answer(
-    shell: Shell,
+    mut shell: Shell,
     store: State<Store>,
     dispatcher: State<Dispatcher>,
     dialogs: State<FileDialogs>,
@@ -284,8 +291,10 @@ fn send_answer(
     chosen: fn(PathBuf) -> ModelEvent,
     cancelled: ModelEvent,
 ) {
+    shell.asking_path.set(true);
     spawn_in_window(async move {
         let event = answer.await.map_or(cancelled, chosen);
+        shell.asking_path.set(false);
         dispatch_event(shell, store, dispatcher, dialogs, event);
     });
 }
