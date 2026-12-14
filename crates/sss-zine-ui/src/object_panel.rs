@@ -204,6 +204,7 @@ fn zoom_buttons(
     rect()
         .horizontal()
         .width(Size::fill())
+        .cross_align(Alignment::Center)
         .padding((0., 8., 8., 8.))
         .spacing(8.)
         .child(button("－", Zoom::Out))
