@@ -15,10 +15,6 @@ sss-zine-ui = { path = "../sss-zine-ui" }
 # The menu bar of macOS. Without default features, it leaves out GTK, which only Linux uses.
 [target.'cfg(target_os = "macos")'.dependencies]
 muda = { version = "0.22.2", default-features = false }
-# The icon of the app in the Dock.
-objc2 = "0.6.5"
-objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSApplication", "NSImage", "NSResponder"] }
-objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSData"] }
 
 [build-dependencies]
 winresource = "0.1.34"
