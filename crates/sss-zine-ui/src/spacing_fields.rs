@@ -3,7 +3,7 @@ use sss_zine_core::{LetterSpacing, LineHeight, ObjectId, TextSelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::text_editor::is_field_key;
-use crate::text_target::TextTarget;
+use crate::{shown_text::use_shown_text, text_target::TextTarget};
 
 pub(crate) const LETTER_SPACING: &str = "文字の間隔";
 pub(crate) const LINE_HEIGHT: &str = "行の高さ";
@@ -45,6 +45,13 @@ impl SpacingValue {
 }
 
 impl SpacingKind {
+    fn range(self) -> String {
+        match self {
+            Self::LetterSpacing => format!("({}%-{}%)", LetterSpacing::MIN, LetterSpacing::MAX),
+            Self::LineHeight => format!("({}%-{}%)", LineHeight::MIN, LineHeight::MAX),
+        }
+    }
+
     fn event(self, text: &str) -> Option<TextSelectedEvent> {
         match self {
             Self::LetterSpacing => LetterSpacing::parse(text)
@@ -64,16 +71,7 @@ impl Component for SpacingField {
             .map(|(_, value)| value.text())
             .unwrap_or_default();
         let id = self.selected.map(|(id, _)| id);
-        let mut field = use_state({
-            let shown = shown.clone();
-            move || shown
-        });
-        let is_focused = use_focus(self.focus)().is_focused();
-        use_side_effect_with_deps(&(shown, is_focused), move |(shown, is_focused)| {
-            if !is_focused {
-                field.set_if_modified(shown.clone());
-            }
-        });
+        let mut field = use_shown_text(shown, self.focus);
         let target = id.map(|id| TextTarget {
             id,
             store: self.store,
@@ -108,8 +106,6 @@ impl Component for SpacingField {
                     .width(Size::px(FIELD_WIDTH)),
             )
             .child(label().text("%"))
-            .maybe(kind == SpacingKind::LineHeight, |el| {
-                el.child(label().text(format!("({}%-{}%)", LineHeight::MIN, LineHeight::MAX)))
-            })
+            .child(label().text(kind.range()))
     }
 }

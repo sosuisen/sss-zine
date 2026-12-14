@@ -1,7 +1,11 @@
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::{LetterSpacing, LineHeight, RgbColor, SheetSize, TextAlign, text_format::TextFormat};
+use crate::{
+    LetterSpacing, LineHeight, RgbColor, SheetSize, TextAlign,
+    text_format::TextFormat,
+    text_shadow::{ShadowBlur, ShadowOffset, TextShadow},
+};
 
 #[derive(Serialize)]
 struct SettingsFile<'a> {
@@ -13,6 +17,11 @@ struct SettingsFile<'a> {
     text_bold: bool,
     text_italic: bool,
     text_align: &'static str,
+    text_shadow: bool,
+    text_shadow_x: i32,
+    text_shadow_y: i32,
+    text_shadow_blur: u32,
+    text_shadow_color: String,
     text_letter_spacing: i32,
     text_line_height: Option<u32>,
 }
@@ -24,6 +33,7 @@ pub(crate) struct Settings {
     pub(crate) last_background: Option<RgbColor>,
     pub(crate) last_text_color: Option<RgbColor>,
     pub(crate) last_text_format: TextFormat,
+    pub(crate) last_text_shadow: TextShadow,
 }
 
 pub(crate) fn read_settings(settings: &str) -> Settings {
@@ -73,11 +83,39 @@ pub(crate) fn read_settings(settings: &str) -> Settings {
                 .and_then(|percent| LineHeight::new(percent).ok())
                 .unwrap_or_default(),
         },
+        last_text_shadow: read_shadow(&file),
     }
 }
 
 fn flag(file: &Value, name: &str) -> bool {
     file.get(name).and_then(Value::as_bool).unwrap_or_default()
+}
+
+fn read_shadow(file: &Value) -> TextShadow {
+    let default = TextShadow::default();
+    let offset = |name: &str| {
+        file.get(name)
+            .and_then(Value::as_i64)
+            .and_then(|percent| i32::try_from(percent).ok())
+            .and_then(|percent| ShadowOffset::new(percent).ok())
+            .unwrap_or_default()
+    };
+    TextShadow {
+        on: flag(file, "text_shadow"),
+        x: offset("text_shadow_x"),
+        y: offset("text_shadow_y"),
+        blur: file
+            .get("text_shadow_blur")
+            .and_then(Value::as_u64)
+            .and_then(|percent| u32::try_from(percent).ok())
+            .and_then(|percent| ShadowBlur::new(percent).ok())
+            .unwrap_or_default(),
+        color: file
+            .get("text_shadow_color")
+            .and_then(Value::as_str)
+            .and_then(RgbColor::from_hex)
+            .unwrap_or(default.color),
+    }
 }
 
 pub(crate) fn settings_of(
@@ -86,6 +124,7 @@ pub(crate) fn settings_of(
     last_background: RgbColor,
     last_text_color: RgbColor,
     last_text_format: TextFormat,
+    last_text_shadow: TextShadow,
 ) -> String {
     let file = SettingsFile {
         sheet_width: last_sheet_size.width(),
@@ -96,6 +135,11 @@ pub(crate) fn settings_of(
         text_bold: last_text_format.bold,
         text_italic: last_text_format.italic,
         text_align: last_text_format.align.name(),
+        text_shadow: last_text_shadow.on,
+        text_shadow_x: last_text_shadow.x.get(),
+        text_shadow_y: last_text_shadow.y.get(),
+        text_shadow_blur: last_text_shadow.blur.get(),
+        text_shadow_color: last_text_shadow.color.to_hex(),
         text_letter_spacing: last_text_format.letter_spacing.get(),
         text_line_height: last_text_format.line_height.get(),
     };

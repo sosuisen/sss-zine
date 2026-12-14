@@ -219,7 +219,7 @@ fn fields_have_group_names_and_visible_labels() {
     }
 }
 
-fn dialog_area(runner: &TestingRunner) -> Area {
+pub(super) fn dialog_area(runner: &TestingRunner) -> Area {
     runner
         .find(|node, element| {
             let accessibility = element.accessibility();
@@ -228,6 +228,40 @@ fn dialog_area(runner: &TestingRunner) -> Area {
             .then(|| area_of(&node))
         })
         .expect("missing the format dialog")
+}
+
+// 欄の右の範囲は、どちらの欄でも折り返さず、欄の名前と同じ1行の高さで出る。
+#[test]
+fn ranges_of_the_fields_stay_on_one_line() {
+    let (_dir, runner) = with_dialog();
+
+    for (name, range) in [(LETTER_SPACING, "(-50%-200%)"), (LINE_HEIGHT, "(50%-500%)")] {
+        let name_area = label_area(&runner, |text| text == name).expect("missing the name");
+        let range_area = label_area(&runner, |text| text == range).expect("missing the range");
+
+        assert!(
+            range_area.height <= name_area.height * 1.5,
+            "{range}: {range_area:?} {name_area:?}"
+        );
+    }
+}
+
+// 文字の間隔の欄の右に、受け入れる範囲の「(-50%-200%)」が、ダイアログの中に収まって出る。
+#[test]
+fn letter_spacing_field_shows_its_range_on_its_right() {
+    let (_dir, runner) = with_dialog();
+    let field = input(&runner, LETTER_SPACING).area;
+    let dialog = dialog_area(&runner);
+
+    let range = label_area(&runner, |text| text == "(-50%-200%)").expect("missing the range");
+
+    assert!(range.left >= field.right(), "{range:?} {field:?}");
+    assert!(range.right() <= dialog.right(), "{range:?} {dialog:?}");
+    let (_, y) = range.center();
+    assert!(
+        (field.top..=field.bottom()).contains(&y),
+        "{range:?} {field:?}"
+    );
 }
 
 // 行の高さの欄の右に、受け入れる範囲の「(50%-500%)」が、ダイアログの中に収まって出る。
