@@ -33,9 +33,10 @@ To change the icon, replace `images/icon.ico` and build again.
 `images/icon.png` is the picture that the icon was made from.
 `images/icon.clip` is the source file of the picture.
 `images/icon.icns` is the icon for macOS.
-The app puts it into its own binary and sets it as the icon in the Dock when it starts.
-So the Dock shows it even with `cargo run`.
-To change it, replace `images/icon.icns` and build again.
+Only the app bundle below uses it.
+With `cargo run`, the Dock shows the generic icon of an app.
+The app does not set the icon in the Dock from code, because macOS does not put such an icon in its rounded frame.
+To change the icon, replace `images/icon.icns` and make the bundle again.
 On macOS, the window has no icon of its own.
 
 To make the app bundle for macOS, run this on macOS:
@@ -47,7 +48,7 @@ scripts/bundle-macos.sh
 It builds the app in release mode and makes `target/release/sss-zine.app`.
 If `CARGO_TARGET_DIR` is set, the bundle goes into its `release` folder instead.
 The bundle has `Contents/MacOS/sss-zine`, `Contents/Resources/icon.icns`, and `Contents/Info.plist`.
-`Info.plist` points to the icon, so Finder shows it.
+`Info.plist` points to the icon, so Finder and the Dock show it in the rounded frame of macOS.
 The version in `Info.plist` comes from the version of the crate `sss-zine`.
 The bundle is not signed.
 
