@@ -172,3 +172,18 @@ fn save_items_of_the_menu_bar_do_nothing_while_the_question_is_shown() {
     assert!(dialog.asked().is_empty());
     assert!(has_question(&runner));
 }
+
+// 台紙サイズのダイアログが出ている間は、メニューバーの「開く...」は何もしない。
+#[test]
+fn open_item_of_the_menu_bar_does_nothing_while_the_size_dialog_is_shown() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::default();
+    let menu_bar = MenuBar::new();
+    let mut runner = start(&dir, &dialog, &menu_bar);
+    press(&mut runner, &menu_bar, MenuCommand::New);
+    assert!(has_label(&runner, SHEET_SIZE));
+
+    press(&mut runner, &menu_bar, MenuCommand::Open);
+
+    assert_eq!(dialog.open_asked(), 0);
+}
