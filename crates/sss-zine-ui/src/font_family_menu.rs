@@ -132,14 +132,19 @@ fn font_list(
     let length = families.read().names().len() + 1;
     let height = (length as f32 * ROW_HEIGHT).min(MAX_LIST_HEIGHT);
     let (offset_x, offset_y) = *offset.read();
+    let display_scale = Platform::get().current_window().scale_factor;
     let anchor = rect()
         .width(Size::px(0.))
         .height(Size::px(0.))
         .offset_x(offset_x)
         .offset_y(offset_y)
         .on_sized(move |event: Event<SizedEventData>| {
-            let (x, y) = (event.area.min_x(), event.area.min_y());
-            offset.set_if_modified((x.ceil() - x, y.ceil() - y));
+            let scale = *display_scale.peek() as f32;
+            let to_whole_pixel = |value: f32| (value * scale).ceil() / scale - value;
+            offset.set_if_modified((
+                to_whole_pixel(event.area.min_x()),
+                to_whole_pixel(event.area.min_y()),
+            ));
         });
     anchor.child(
         rect()
