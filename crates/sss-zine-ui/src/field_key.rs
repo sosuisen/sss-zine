@@ -8,7 +8,6 @@ pub(crate) fn field_key_down(event: Event<KeyboardEventData>) -> bool {
     }
     match &event.key {
         Key::Named(NamedKey::Enter | NamedKey::Escape | NamedKey::Shift) => true,
-        Key::Named(NamedKey::Tab) => false,
         _ => {
             event.stop_propagation();
             event.prevent_default();
