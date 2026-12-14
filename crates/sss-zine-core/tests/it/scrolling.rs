@@ -109,7 +109,7 @@ fn scroll_bar_is_only_in_the_direction_where_the_sheet_overflows() {
     );
 }
 
-// スクロールバーのずれは、表示が中身の始めからどれだけ動いたかである。432px×332pxの領域で、表示を右へ100px、下へ50px動かすと、横のずれは100px、縦のずれは50pxになる。
+// スクロールバーのずれは、表示が中身の始めからどれだけ動いたかである。432px×332pxの領域で、100%の2000px×1000pxの台紙の左上が(-884, -384)のとき、横のずれは、始めの左上382pxから1266px、縦のずれは、始めの上282pxから666pxである。
 #[test]
 fn scroll_bar_offset_is_how_far_the_view_has_moved() {
     let mut model = zoomed_model((432., 332.));
@@ -119,17 +119,17 @@ fn scroll_bar_offset_is_how_far_the_view_has_moved() {
     assert_eq!(
         model.scroll_bar(ScrollAxis::Horizontal),
         Some(ScrollBar {
-            content_length: 2032.,
+            content_length: 2764.,
             view_length: 432.,
-            offset: 900.,
+            offset: 1266.,
         })
     );
     assert_eq!(
         model.scroll_bar(ScrollAxis::Vertical),
         Some(ScrollBar {
-            content_length: 1032.,
+            content_length: 1564.,
             view_length: 332.,
-            offset: 400.,
+            offset: 666.,
         })
     );
 }

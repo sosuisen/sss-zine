@@ -212,11 +212,11 @@ impl Model {
             ScrollAxis::Horizontal => (shown_width, width, position.0),
             ScrollAxis::Vertical => (shown_height, height, position.1),
         };
-        let content_length = shown + 2. * SHEET_MARGIN;
-        (content_length > view_length).then_some(ScrollBar {
-            content_length,
+        let start = view_length - VISIBLE_SHEET_EDGE;
+        (shown + 2. * SHEET_MARGIN > view_length).then_some(ScrollBar {
+            content_length: shown + 2. * start,
             view_length,
-            offset: SHEET_MARGIN - at,
+            offset: start - at,
         })
     }
 
