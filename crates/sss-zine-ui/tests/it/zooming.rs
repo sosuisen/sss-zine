@@ -4,6 +4,7 @@ use tempfile::TempDir;
 
 use super::SHORTCUT_KEY;
 use super::leaving::has_label;
+use super::sheet_settings::show_settings;
 use super::sheet_view::{assert_near, sheet_area, show_sheet};
 
 const WINDOW: (f32, f32) = (1024., 768.);
@@ -87,4 +88,15 @@ fn keys_without_the_shortcut_key_change_nothing() {
     }
 
     assert_near(sheet_area(&runner).width, 300.);
+}
+
+// 台紙の設定のダイアログのような、モーダルなダイアログが出ている間は、ショートカットのキーと「+」を打っても、倍率は変わらない。
+#[test]
+fn keys_change_nothing_while_a_modal_dialog_is_shown() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_settings(&dir);
+
+    press_with_shortcut_key(&mut runner, "+");
+
+    assert_near(sheet_area(&runner).width, 600.);
 }
