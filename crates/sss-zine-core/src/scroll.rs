@@ -14,7 +14,8 @@ pub enum ScrollAxis {
 /// meaningless numbers for other values.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ScrollBar {
-    /// The length of the sheet with the margin on both sides.
+    /// The length of the range that the view can show: from where the sheet is 50 pixels in the
+    /// view at one end to where it is 50 pixels in the view at the other end.
     pub content_length: f32,
     /// The length of the view.
     pub view_length: f32,
