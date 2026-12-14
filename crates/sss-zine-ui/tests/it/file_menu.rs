@@ -28,6 +28,7 @@ const OPEN: &str = "開く...";
 const SAVE: &str = "保存";
 const SAVE_AS: &str = "別名で保存...";
 const QUIT: &str = "終了";
+const SAVE_SHORTCUT: &str = "Ctrl+S";
 const ITEMS: [&str; 5] = [NEW, OPEN, SAVE, SAVE_AS, QUIT];
 const SHEET_SIZE: &str = "台紙サイズ";
 const CREATE: &str = "作成";
@@ -114,6 +115,67 @@ fn file_menu_shows_its_items_from_the_top_in_order() {
     let tops = ITEMS.map(|item| menu_item(&runner, item).top);
     assert!(tops.is_sorted(), "{tops:?}");
     assert!(tops[0] < tops[4], "{tops:?}");
+}
+
+fn texts_in_the_row_of(runner: &TestingRunner, item: &str) -> Vec<String> {
+    let (x, y) = menu_item(runner, item).center();
+    let row = runner
+        .find_many(|node, element| {
+            let area = area_of(&node);
+            let is_over =
+                area.left <= x && x <= area.right() && area.top <= y && y <= area.bottom();
+            let is_item = element.accessibility().builder.role() == AccessibilityRole::MenuItem;
+            (is_over && is_item).then_some(area)
+        })
+        .into_iter()
+        .next()
+        .unwrap_or_else(|| panic!("missing the row of the menu item: {item}"));
+    let mut texts = runner.find_many(|node, element| {
+        let area = area_of(&node);
+        let (x, y) = area.center();
+        let is_inside = row.left <= x && x <= row.right() && row.top <= y && y <= row.bottom();
+        Label::try_downcast(element)
+            .filter(|_| is_inside)
+            .map(|label| (area.left, label.text.to_string()))
+    });
+    texts.sort_by(|first, second| first.0.total_cmp(&second.0));
+    texts.into_iter().map(|(_, text)| text).collect()
+}
+
+// 「保存」の右には、ショートカットの「Ctrl+S」が出る。
+#[test]
+fn save_item_shows_its_shortcut_on_its_right() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+
+    open_menu(&mut runner);
+
+    assert_eq!(texts_in_the_row_of(&runner, SAVE), [SAVE, SAVE_SHORTCUT]);
+}
+
+// 「保存」が押せないときも、その右に「Ctrl+S」が出る。
+#[test]
+fn disabled_save_item_shows_its_shortcut_on_its_right() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::answering(dir.path().join("sample.zine"));
+    let mut runner = saved_sheet(&dir, &dialog);
+
+    open_menu(&mut runner);
+
+    assert_eq!(texts_in_the_row_of(&runner, SAVE), [SAVE, SAVE_SHORTCUT]);
+}
+
+// 「保存」のほかの項目には、ショートカットがないので、項目の名前のほかに何も出ない。
+#[test]
+fn other_items_show_no_shortcut() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+
+    open_menu(&mut runner);
+
+    for item in [NEW, OPEN, SAVE_AS, QUIT] {
+        assert_eq!(texts_in_the_row_of(&runner, item), [item]);
+    }
 }
 
 // メニューは、ウィンドウの一番上の、ツールバーより上にある。
