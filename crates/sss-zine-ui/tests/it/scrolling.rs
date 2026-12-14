@@ -3,7 +3,7 @@ use freya_testing::prelude::*;
 use tempfile::TempDir;
 
 use super::SHORTCUT_KEY;
-use super::sheet_view::show_sheet;
+use super::sheet_view::{assert_near, sheet_area, show_sheet};
 use super::text::labelled_areas;
 
 const WINDOW: (f32, f32) = (1024., 768.);
@@ -31,4 +31,32 @@ fn scroll_bar_is_shown_only_in_the_direction_where_the_sheet_overflows() {
 
     assert_eq!(labelled_areas(&runner, VERTICAL_BAR).len(), 1);
     assert!(labelled_areas(&runner, HORIZONTAL_BAR).is_empty());
+}
+
+fn turn_wheel(runner: &mut TestingRunner, at: (f32, f32), delta: (f64, f64)) {
+    runner.scroll((f64::from(at.0), f64::from(at.1)), delta);
+    runner.sync_and_update();
+}
+
+fn show_large_sheet(dir: &TempDir) -> TestingRunner {
+    let mut runner = show_sheet(dir.path(), WINDOW, (3000, 2000));
+    press_with_shortcut_key(&mut runner, "0");
+    runner
+}
+
+// ショートカットのキーを押さずにホイールを手前へ回すと、表示が下へ動き、台紙はその分だけ上へ動く。奥へ回すと、元に戻る。
+#[test]
+fn wheel_moves_the_view_up_and_down() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    let before = sheet_area(&runner);
+
+    turn_wheel(&mut runner, before.center(), (0., -53.));
+
+    let after = sheet_area(&runner);
+    assert_near(after.top, before.top - 53.);
+    assert_near(after.left, before.left);
+
+    turn_wheel(&mut runner, before.center(), (0., 53.));
+    assert_near(sheet_area(&runner).top, before.top);
 }
