@@ -139,6 +139,7 @@ fn item_text(item: MenuCommand) -> Rect {
     rect()
         .horizontal()
         .spacing(24.)
+        .a11y_builder(move |node| node.set_value(item.text()))
         .child(item.text())
         .maybe_child(shortcut)
 }
