@@ -86,6 +86,12 @@ pub(crate) struct Screen {
 }
 
 impl Screen {
+    pub(crate) fn press(self, command: MenuCommand) {
+        if !self.ignores(command) {
+            press_menu_item(self.store, self.dispatcher, self.dialogs, command);
+        }
+    }
+
     fn ignores(self, command: MenuCommand) -> bool {
         let store = self.store.peek();
         let model = store.model();
@@ -105,9 +111,7 @@ pub(crate) fn use_menu_bar(menu_bar: Option<&MenuBar>, screen: Screen) {
         };
         spawn(async move {
             while let Some(command) = commands.next().await {
-                if !screen.ignores(command) {
-                    press_menu_item(screen.store, screen.dispatcher, screen.dialogs, command);
-                }
+                screen.press(command);
             }
         });
     });
