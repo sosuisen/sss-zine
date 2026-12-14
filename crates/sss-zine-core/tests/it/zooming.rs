@@ -265,3 +265,21 @@ fn zoom_in_from_a_view_without_room_goes_to_10_percent_at_the_center() {
 fn zoomed_event_panics_before_the_sheet_is_made() {
     zoom(&mut Model::new(None), Zoom::In);
 }
+
+// 表示領域の大きさが伝わる前に倍率を変えても、何も変わらない。大きさが伝わると、ウィンドウに合わせた倍率になる。
+#[test]
+fn zoom_before_the_size_of_the_view_is_told_changes_nothing() {
+    let mut model = model_with_sheet_of(2000, 1000);
+
+    zoom(&mut model, Zoom::In);
+
+    assert_eq!(model.scale(), None);
+    view_resized(&mut model, 832., 1000.);
+    assert_eq!(model.scale(), Some(0.4));
+}
+
+// 台紙の位置は、表示領域の大きさが伝わるまでは決まらない。
+#[test]
+fn sheet_position_is_unknown_until_the_size_of_the_view_is_told() {
+    assert_eq!(model_with_sheet_of(2000, 1000).sheet_position(), None);
+}
