@@ -331,10 +331,14 @@ fn chosen_shadow_is_written_to_the_settings_and_used_for_a_new_text_object() {
     );
 }
 
-// 影の欄（ぼかしと色のコード）にフォーカスがあるときに打った文字は、選んでいるテキストオブジェクトに入らない。Enterを押すと、フォーカスはテキストオブジェクトに戻り、その後に打った文字は、テキストオブジェクトに足される。
+// 影の欄（ずれ、ぼかし、色のコード）にフォーカスがあるときに打った文字は、選んでいるテキストオブジェクトに入らない。Enterを押すと、フォーカスはテキストオブジェクトに戻り、その後に打った文字は、テキストオブジェクトに足される。
 #[test]
 fn keys_in_a_shadow_field_stay_there_and_enter_returns_the_focus() {
-    for (name, typed, shown) in [(BLUR, "12", "12"), (COLOR, "c81e28", "#c81e28")] {
+    for (name, typed, shown) in [
+        (X, "-12", "-12"),
+        (BLUR, "12", "12"),
+        (COLOR, "c81e28", "#c81e28"),
+    ] {
         let dir = TempDir::new().unwrap();
         let (mut runner, _) = show_one(&dir);
 
@@ -383,7 +387,7 @@ fn escape_with_a_shadow_field_focused_keeps_the_dialog_once() {
     }
 }
 
-// 「選択解除」の押下と、影の欄のキーが、描き直す前にまとめて届いても、止まらない。選択は外れ、影は変わらない。
+// 「選択解除」の押下と、影の欄のキーが、描き直す前にまとめて届いても、止まらない。選択は外れ、まとめて届いたキーは影を変えない。その前に打った値は残る。
 #[test]
 fn shadow_key_in_the_same_batch_as_deselect_is_dropped() {
     for name in [X, COLOR] {
