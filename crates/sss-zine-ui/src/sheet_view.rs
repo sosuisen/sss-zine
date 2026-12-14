@@ -17,6 +17,7 @@ use crate::{
         ImageHandles, TextFocuses, background_image_view, image_view, object_layer, resize_cursor,
         resize_handle, selection_frame, sheet_paper, shown_handles, text_view,
     },
+    scroll_bars::{Scrolling, scroll_bars},
     send,
     sheet_settings::SheetSettingsDialog,
     text_editor::{TextEditing, selected_text_view, use_text_editing},
@@ -61,7 +62,7 @@ impl Component for SheetView {
             || has_pending_image
             || *self.new_sheet.creating.read()
             || is_confirming_leave;
-        let zoom = use_zoom_state(is_modal);
+        let moves = use_view_moves(is_modal, (store, dispatcher, dialogs));
         let is_dialog_shown = is_modal || *is_menu_open.read();
         use_selected_text_focus(store, &text_focuses, text_tools, is_dialog_shown);
         let editing = use_text_editing(store, dispatcher);
@@ -77,7 +78,7 @@ impl Component for SheetView {
             dispatcher,
             dialogs,
             sheet_origin,
-            zoom,
+            moves,
             is_file_over,
             drag,
             panel_drag,
@@ -281,7 +282,7 @@ struct SheetViewState {
     dispatcher: State<Dispatcher>,
     dialogs: State<FileDialogs>,
     sheet_origin: State<Option<(f32, f32)>>,
-    zoom: ZoomState,
+    moves: ViewMoves,
     is_file_over: State<bool>,
     drag: State<Option<Drag>>,
     panel_drag: State<Option<PanelDrag>>,
@@ -290,17 +291,29 @@ struct SheetViewState {
 }
 
 #[derive(Clone, Copy)]
-struct ZoomState {
+struct ViewMoves {
     view_origin: State<Option<(f32, f32)>>,
     is_shortcut_held: State<bool>,
+    is_shift_held: State<bool>,
     is_modal: bool,
+    scrolling: Scrolling,
 }
 
-fn use_zoom_state(is_modal: bool) -> ZoomState {
-    ZoomState {
+fn use_view_moves(
+    is_modal: bool,
+    (store, dispatcher, dialogs): (State<Store>, State<Dispatcher>, State<FileDialogs>),
+) -> ViewMoves {
+    ViewMoves {
         view_origin: use_state(|| None),
         is_shortcut_held: use_state(|| false),
+        is_shift_held: use_state(|| false),
         is_modal,
+        scrolling: Scrolling {
+            store,
+            dispatcher,
+            dialogs,
+            thumb_drag: use_state(|| None),
+        },
     }
 }
 
@@ -376,6 +389,9 @@ impl SheetViewState {
     }
 
     fn on_pointer_move(self, event: &Event<PointerEventData>) {
+        if self.moves.scrolling.on_pointer_move(event) {
+            return;
+        }
         let Some(drag) = *self.drag.peek() else {
             return;
         };
@@ -456,6 +472,7 @@ impl SheetViewState {
 
     fn on_pointer_up(mut self, event: &Event<PointerEventData>) {
         if event.is_primary() {
+            self.moves.scrolling.on_pointer_up();
             if *self.drag.peek() == Some(Drag::Select) {
                 self.editing.release();
             }
@@ -481,9 +498,13 @@ impl SheetViewState {
     }
 
     fn on_key_down(mut self, event: &KeyboardEventData) {
-        let is_held = event.modifiers.contains(Modifiers::ctrl_or_meta());
-        self.zoom.is_shortcut_held.set_if_modified(is_held);
-        if self.zoom.is_modal || !is_held {
+        let is_held =
+            event.modifiers.contains(Modifiers::ctrl_or_meta()) || is_shortcut_key(&event.key);
+        self.moves.is_shortcut_held.set_if_modified(is_held);
+        self.moves.is_shift_held.set_if_modified(
+            event.modifiers.contains(Modifiers::SHIFT) || event.key == Key::Named(NamedKey::Shift),
+        );
+        if self.moves.is_modal || !is_held {
             return;
         }
         if let Some(zoom) = zoom_of(&event.key) {
@@ -494,16 +515,20 @@ impl SheetViewState {
     fn on_key_up(mut self, event: &KeyboardEventData) {
         let is_held =
             event.modifiers.contains(Modifiers::ctrl_or_meta()) && !is_shortcut_key(&event.key);
-        self.zoom.is_shortcut_held.set_if_modified(is_held);
+        self.moves.is_shortcut_held.set_if_modified(is_held);
+        self.moves.is_shift_held.set_if_modified(
+            event.modifiers.contains(Modifiers::SHIFT) && event.key != Key::Named(NamedKey::Shift),
+        );
     }
 
     fn on_wheel(self, event: &WheelEventData) {
-        let Some(origin) = *self.zoom.view_origin.peek() else {
-            return;
-        };
-        if self.zoom.is_modal || !*self.zoom.is_shortcut_held.peek() {
+        if !*self.moves.is_shortcut_held.peek() {
+            self.scroll_by_wheel(event);
             return;
         }
+        let Some(origin) = *self.moves.view_origin.peek() else {
+            return;
+        };
         let zoom = if event.delta_y > 0. {
             Zoom::In
         } else if event.delta_y < 0. {
@@ -518,8 +543,20 @@ impl SheetViewState {
         });
     }
 
+    fn scroll_by_wheel(self, event: &WheelEventData) {
+        let (dx, dy) = if *self.moves.is_shift_held.peek() && event.delta_x == 0. {
+            (event.delta_y, event.delta_x)
+        } else {
+            (event.delta_x, event.delta_y)
+        };
+        self.send(ModelEvent::Scrolled {
+            dx: -dx as f32,
+            dy: -dy as f32,
+        });
+    }
+
     fn on_area_sized(mut self, event: &Event<SizedEventData>) {
-        self.zoom
+        self.moves
             .view_origin
             .set_if_modified(Some((event.area.min_x(), event.area.min_y())));
         let size = (event.area.width(), event.area.height());
@@ -589,6 +626,7 @@ fn sheet_area(
                         ))
                 }),
         )
+        .children(scroll_bars(model, view.moves.scrolling))
 }
 
 fn sheet_rect(

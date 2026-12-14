@@ -35,6 +35,7 @@ mod reordering;
 mod resizing;
 mod save_key;
 mod saving;
+mod scrolling;
 mod selection;
 mod sheet_settings;
 mod sheet_size_dialog;
