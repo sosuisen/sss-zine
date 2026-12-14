@@ -188,18 +188,18 @@ fn zoom_buttons(
     dispatcher: State<Dispatcher>,
     dialogs: State<FileDialogs>,
 ) -> Rect {
+    let zoom_by = move |zoom: Zoom| {
+        move |_| {
+            send(
+                store,
+                dispatcher,
+                dialogs,
+                ModelEvent::Zoomed { zoom, anchor: None },
+            );
+        }
+    };
     let button = |text: &'static str, zoom: Zoom| {
-        Button::new()
-            .compact()
-            .on_press(move |_| {
-                send(
-                    store,
-                    dispatcher,
-                    dialogs,
-                    ModelEvent::Zoomed { zoom, anchor: None },
-                );
-            })
-            .child(text)
+        Button::new().compact().on_press(zoom_by(zoom)).child(text)
     };
     rect()
         .horizontal()
@@ -209,6 +209,11 @@ fn zoom_buttons(
         .child(button("－", Zoom::Out))
         .child(button("＋", Zoom::In))
         .child(button("100%", Zoom::Actual))
+        .child(IconButton::new(
+            Icon::Fit,
+            "ウィンドウに合わせる",
+            zoom_by(Zoom::Fit),
+        ))
 }
 
 fn sheet_status(sheet: &Sheet, scale: Option<f32>) -> Rect {
