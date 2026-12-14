@@ -569,3 +569,18 @@ fn thumb_drag_works_while_the_space_key_is_held() {
         thumb.top + 30.,
     );
 }
+
+// スペースキーではないキーを押したあとに、台紙の何もない所をドラッグしても、表示は動かない。
+#[test]
+fn dragging_after_another_key_is_pressed_moves_nothing() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    runner.press_key(Key::Character("a".to_owned()));
+    let before = sheet_area(&runner);
+    let from = (WINDOW.0 / 2., WINDOW.1 / 2.);
+
+    drag(&mut runner, from, (from.0 - 60., from.1 - 40.));
+
+    assert_near(sheet_area(&runner).left, before.left);
+    assert_near(sheet_area(&runner).top, before.top);
+}
