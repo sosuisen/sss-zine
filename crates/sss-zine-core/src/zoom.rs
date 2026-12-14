@@ -18,7 +18,10 @@ pub(crate) fn zoomed_scale(zoom: Zoom, scale: f32) -> Option<f32> {
         Zoom::In => STEPS
             .into_iter()
             .find(|step| percent(*step) > percent(scale)),
-        Zoom::Out => STEPS.into_iter().rev().find(|step| *step < scale),
+        Zoom::Out => STEPS
+            .into_iter()
+            .rev()
+            .find(|step| percent(*step) < percent(scale)),
         Zoom::Actual => Some(1.),
     }
 }
