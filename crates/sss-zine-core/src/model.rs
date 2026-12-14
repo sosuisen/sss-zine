@@ -827,18 +827,19 @@ impl Model {
     }
 
     fn zoom(&mut self, zoom: Zoom, anchor: Option<(f32, f32)>) {
-        let (Some(scale), Some(position)) = (self.scale(), self.sheet_position()) else {
+        let (Some(scale), Some(position), Some((width, height))) =
+            (self.scale(), self.sheet_position(), self.view_size)
+        else {
             return;
         };
         if let Some(zoomed) = zoomed_scale(zoom, scale) {
             self.chosen_scale = Some(zoomed);
-            if let Some(anchor) = anchor {
-                let ratio = zoomed / scale;
-                self.requested_position = Some((
-                    anchor.0 - (anchor.0 - position.0) * ratio,
-                    anchor.1 - (anchor.1 - position.1) * ratio,
-                ));
-            }
+            let anchor = anchor.unwrap_or((width / 2., height / 2.));
+            let ratio = zoomed / scale;
+            self.requested_position = Some((
+                anchor.0 - (anchor.0 - position.0) * ratio,
+                anchor.1 - (anchor.1 - position.1) * ratio,
+            ));
         }
     }
 
