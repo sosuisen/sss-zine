@@ -244,6 +244,39 @@ fn key_in_the_same_batch_as_selecting_another_text_is_dropped() {
     assert_eq!(texts[1].characters, "テキスト上");
 }
 
+// ショートカットのキーでない修飾キー（macOSではCtrl、ほかのOSではWindowsキー）を押しながら、A、C、X、V、Z、Yを打っても、文字は入らず、操作としても働かない。
+#[test]
+fn shortcut_letters_with_the_other_modifier_key_do_nothing() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = sheet_with_sample_text(&dir);
+    let other_key = if SHORTCUT_KEY == Modifiers::META {
+        Modifiers::CONTROL
+    } else {
+        Modifiers::META
+    };
+
+    for (letter, code) in [
+        ("a", Code::KeyA),
+        ("c", Code::KeyC),
+        ("x", Code::KeyX),
+        ("v", Code::KeyV),
+        ("z", Code::KeyZ),
+        ("y", Code::KeyY),
+    ] {
+        key_down(
+            &mut runner,
+            Key::Character(letter.to_owned()),
+            code,
+            other_key,
+        );
+    }
+
+    let texts = shown_texts(&runner);
+    assert_eq!(texts[0].characters, "テキスト");
+    assert_eq!(texts[0].highlights, []);
+    assert_eq!(items(&runner)[0].name, "テキスト");
+}
+
 // Caps Lockを入れていても、Shiftを押していても、ショートカットのキーとZ、Y、Aは、操作として働く。大文字は、テキストオブジェクトに入らない。ショートカットのキーとShiftとZは、取り消しである。
 #[test]
 fn uppercase_letters_with_the_shortcut_key_work_as_operations() {
