@@ -441,3 +441,24 @@ fn dragging_the_frame_with_the_space_key_held_moves_the_view() {
 
     assert_near(sheet_area(&runner).top, before.top - 50.);
 }
+
+// オブジェクトパネルの「＋」のボタンをマウスで押したあとでも、スペースキーはそのボタンを押さず、押したままドラッグすると表示が動く。100%の3000px×2000pxの台紙は、「＋」で125%の3750pxの幅になり、そのあとスペースキーを押しても3750pxのままで、ドラッグした分だけ動く。
+#[test]
+fn space_key_after_a_button_is_clicked_moves_the_view_instead_of_pressing_it() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    let plus = label_area(&runner, |label| label == "＋").unwrap().center();
+    click(&mut runner, plus);
+    let before = sheet_area(&runner);
+    assert_near(before.width, 3750.);
+    let from = (WINDOW.0 / 2., WINDOW.1 / 2.);
+
+    send_space(&mut runner, KeyboardEventName::KeyDown);
+    send_space(&mut runner, KeyboardEventName::KeyDown);
+    drag(&mut runner, from, (from.0 - 60., from.1 - 40.));
+
+    let after = sheet_area(&runner);
+    assert_near(after.width, 3750.);
+    assert_near(after.left, before.left - 60.);
+    assert_near(after.top, before.top - 40.);
+}
