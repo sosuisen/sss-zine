@@ -150,13 +150,14 @@ fn accessible_name_of(runner: &TestingRunner, item: &str) -> Option<String> {
     })
 }
 
-// 「保存」の右には、ショートカットの「Ctrl+S」が出る。
+// 「保存」が押せるとき、その右には、ショートカットの「Ctrl+S」が出る。
 #[test]
 fn save_item_shows_its_shortcut_on_its_right() {
     let dir = TempDir::new().unwrap();
     let mut runner = show(&dir, &FakeDialog::default());
 
     open_menu(&mut runner);
+    assert!(!is_disabled_at(&runner, menu_item(&runner, SAVE).center()));
 
     assert_eq!(texts_in_the_row_of(&runner, SAVE), [SAVE, SAVE_SHORTCUT]);
 }
@@ -169,6 +170,7 @@ fn disabled_save_item_shows_its_shortcut_on_its_right() {
     let mut runner = saved_sheet(&dir, &dialog);
 
     open_menu(&mut runner);
+    assert!(is_disabled_at(&runner, menu_item(&runner, SAVE).center()));
 
     assert_eq!(texts_in_the_row_of(&runner, SAVE), [SAVE, SAVE_SHORTCUT]);
 }
@@ -575,6 +577,7 @@ fn disabled_save_item_is_named_by_its_text_alone() {
     let mut runner = saved_sheet(&dir, &dialog);
 
     open_menu(&mut runner);
+    assert!(is_disabled_at(&runner, menu_item(&runner, SAVE).center()));
 
     assert_eq!(names_of_the_items(&runner), items_named_by_their_text());
 }
