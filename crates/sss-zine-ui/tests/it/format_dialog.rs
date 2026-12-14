@@ -155,7 +155,7 @@ fn saved_formats(path: &Path) -> Vec<Format> {
         .collect()
 }
 
-fn settings_text(dir: &TempDir) -> String {
+pub(super) fn settings_text(dir: &TempDir) -> String {
     fs::read_to_string(dir.path().join("settings.json")).unwrap()
 }
 
@@ -564,25 +564,25 @@ pub(super) fn open_settings(runner: &mut TestingRunner) {
     assert!(label_area(runner, |text| text == SETTINGS_TITLE).is_some());
 }
 
-fn open_question(runner: &mut TestingRunner) {
+pub(super) fn open_question(runner: &mut TestingRunner) {
     press_new_sheet(runner);
     assert!(super::leaving::has_question(runner));
 }
 
-fn open_size_dialog(runner: &mut TestingRunner) {
+pub(super) fn open_size_dialog(runner: &mut TestingRunner) {
     press_new_sheet(runner);
     press_discard(runner);
     assert!(label_area(runner, |text| text == "作成").is_some());
 }
 
-fn open_placement(runner: &mut TestingRunner) {
+pub(super) fn open_placement(runner: &mut TestingRunner) {
     open_settings(runner);
     let select = label_area(runner, |text| text == "選択").unwrap();
     click(runner, select.center());
     assert!(label_area(runner, |text| text == "フィット").is_some());
 }
 
-fn show_choosing_an_image(dir: &TempDir) -> TestingRunner {
+pub(super) fn show_choosing_an_image(dir: &TempDir) -> TestingRunner {
     let file = dir.path().join("image.png");
     RgbImage::from_pixel(50, 50, Rgb([255, 0, 0]))
         .save(&file)

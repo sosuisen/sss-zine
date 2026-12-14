@@ -33,8 +33,8 @@ In development.
 
 ## Platforms
 
-sss-zine will run on Windows.
-Support for macOS and Linux will come later.
+sss-zine will run on Windows and macOS.
+Support for Linux will come later.
 It will be released on GitHub Releases.
 
 ## Development

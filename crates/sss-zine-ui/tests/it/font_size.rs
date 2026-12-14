@@ -12,6 +12,7 @@ use sss_zine_core::{MAX_SAVE_FILE_SIZE, read_zine};
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
+use super::SHORTCUT_KEY;
 use super::exporting::{dark_pixels, export, show_exporting};
 use super::leaving::press_discard;
 use super::saving::{FakeDialog, press_save, says_that_the_save_failed, show};
@@ -118,7 +119,7 @@ fn replace_field_text(runner: &mut TestingRunner, text: &str) {
         name: KeyboardEventName::KeyDown,
         key: Key::Character("a".to_owned()),
         code: Code::KeyA,
-        modifiers: Modifiers::CONTROL,
+        modifiers: SHORTCUT_KEY,
     });
     runner.sync_and_update();
     if text.is_empty() {

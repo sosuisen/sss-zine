@@ -1,7 +1,8 @@
 use std::path::PathBuf;
 
 use crate::{
-    BackgroundImageChoice, FontSize, Leave, ObjectId, ResizeHandle, RgbColor, SheetSize, TextAlign,
+    BackgroundImageChoice, FontSize, Leave, LetterSpacing, LineHeight, ObjectId, ResizeHandle,
+    RgbColor, SheetSize, TextAlign,
 };
 
 /// What the outside tells the model: what the artist did, and the answers to the effects.
@@ -410,4 +411,12 @@ pub enum TextSelectedEvent {
     ///
     /// It is handled like [`TextSelectedEvent::BoldChanged`].
     ShadowColorChanged(RgbColor),
+    /// The artist gave a letter spacing.
+    ///
+    /// It is handled like [`TextSelectedEvent::BoldChanged`].
+    LetterSpacingChanged(LetterSpacing),
+    /// The artist gave a line height.
+    ///
+    /// It is handled like [`TextSelectedEvent::BoldChanged`].
+    LineHeightChanged(LineHeight),
 }

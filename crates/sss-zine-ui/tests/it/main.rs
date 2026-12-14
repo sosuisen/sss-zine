@@ -1,5 +1,13 @@
 //! The integration tests of the screen.
 
+use freya::prelude::Modifiers;
+
+const SHORTCUT_KEY: Modifiers = if cfg!(target_os = "macos") {
+    Modifiers::META
+} else {
+    Modifiers::CONTROL
+};
+
 mod accessibility;
 mod background;
 mod background_image;
@@ -15,6 +23,7 @@ mod font_family;
 mod font_size;
 mod format_dialog;
 mod format_shadow;
+mod format_spacing;
 mod icon_buttons;
 mod leaving;
 mod mouse;
@@ -34,4 +43,5 @@ mod text_color;
 mod text_color_field;
 mod text_format_drawing;
 mod text_shadow_drawing;
+mod text_spacing_drawing;
 mod typing;

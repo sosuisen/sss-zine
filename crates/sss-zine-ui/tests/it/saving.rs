@@ -12,7 +12,9 @@ use sss_zine_core::{MAX_SAVE_FILE_SIZE, read_zine};
 use sss_zine_ui::FileDialogs;
 use tempfile::TempDir;
 
-use super::sheet_view::{drop_files, label_area, png, sheet_area, show_sheet_with_dialogs};
+use super::sheet_view::{
+    drop_files, label_area, png, sheet_area, show_sheet_with_dialogs, toolbar_area,
+};
 use super::text::{click, press_add_text};
 
 const SAVE: &str = "保存";
@@ -246,19 +248,23 @@ fn cancelled_dialog_saves_nothing() {
     assert_eq!(file_names(&dir), ["sample.zine", "settings.json"]);
 }
 
-// 保存のファイルを書けなかったときは、ツールバーに「保存できませんでした」と表示される。フォルダーのない場所を選んで確かめる。押す前は、表示されない。
+// 保存のファイルを書けなかったときは、ツールバーのすぐ下に「保存できませんでした」と表示される。フォルダーのない場所を選んで確かめる。押す前は、表示されない。表示は台紙より上にあり、ツールバーの高さも台紙の位置も変わらない。
 #[test]
-fn failed_save_is_told_in_the_toolbar() {
+fn failed_save_is_told_below_the_toolbar() {
     let dir = TempDir::new().unwrap();
     let dialog = FakeDialog::answering(dir.path().join("missing").join("sample.zine"));
     let mut runner = show(&dir, &dialog);
+    let toolbar = toolbar_area(&runner);
+    let sheet = sheet_area(&runner);
     assert!(!says_that_the_save_failed(&runner));
 
     press_save(&mut runner);
 
     let message = label_area(&runner, |text| text == SAVE_FAILED).expect("missing the message");
-    let sheet = sheet_area(&runner);
+    assert!(message.top >= toolbar.bottom(), "{message:?} {toolbar:?}");
     assert!(message.bottom() <= sheet.top, "{message:?} {sheet:?}");
+    assert_eq!(toolbar_area(&runner), toolbar);
+    assert_eq!(sheet_area(&runner), sheet);
 }
 
 // 「保存できませんでした」の表示は、描き手の次の操作で消える。「テキストを追加」を押して確かめる。

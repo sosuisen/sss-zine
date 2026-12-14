@@ -103,7 +103,7 @@ fn assert_is_inside_the_dialog(message: Area, below: Area) {
     assert!(message.top >= below.bottom(), "{message:?} {below:?}");
 }
 
-// テキストオブジェクトを選択していて、開けなかった知らせも出ているときに、ウィンドウの幅が、収まる最小に近い1200pxでも、ツールバーは1行に収まる。高さは知らせがないときと同じで、右の端の書式のボタンは、ツールバーの右の端の内側にある。
+// テキストオブジェクトを選択していて、開けなかった知らせも出ているときに、ウィンドウの幅が1200pxなら、ツールバーは1行に収まる。高さは知らせがないときと同じで、右の端の書式のボタンは、ツールバーの右の端の内側にある。
 #[test]
 fn toolbar_stays_on_one_line_at_1200px_with_the_open_failure() {
     let dir = TempDir::new().unwrap();
@@ -209,21 +209,25 @@ fn cancelled_open_dialog_changes_nothing_on_the_sheet_screen() {
     assert_eq!(item_names(&runner).len(), 2);
 }
 
-// 開けなかったときは、ツールバーに「ファイルを開けませんでした。」と表示される。ないファイルを選んで確かめる。押す前は、表示されない。台紙は、そのまま残る。
+// 開けなかったときは、ツールバーのすぐ下に「ファイルを開けませんでした。」と表示される。ないファイルを選んで確かめる。押す前は、表示されない。表示は台紙より上にあり、ツールバーの高さも台紙の位置も変わらない。台紙は、そのまま残る。
 #[test]
-fn file_that_cannot_be_opened_is_told_in_the_toolbar() {
+fn file_that_cannot_be_opened_is_told_below_the_toolbar() {
     let dir = TempDir::new().unwrap();
     let dialog = FakeDialog::opening(dir.path().join("missing.zine"));
     let mut runner = show(&dir, &dialog);
     add_sample_text(&mut runner);
     let before = item_names(&runner);
+    let toolbar = toolbar_area(&runner);
+    let sheet = sheet_area(&runner);
     assert!(!has_label(&runner, OPEN_FAILED));
 
     press_open(&mut runner);
 
     let message = area(&runner, OPEN_FAILED);
-    let sheet = sheet_area(&runner);
+    assert!(message.top >= toolbar.bottom(), "{message:?} {toolbar:?}");
     assert!(message.bottom() <= sheet.top, "{message:?} {sheet:?}");
+    assert_eq!(toolbar_area(&runner), toolbar);
+    assert_eq!(sheet_area(&runner), sheet);
     assert!(!has_label(&runner, NEWER_VERSION));
     assert_eq!(item_names(&runner), before);
     assert_eq!(frame_areas(&runner).len(), 1);

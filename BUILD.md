@@ -2,8 +2,11 @@
 
 This file is for people who build and change sss-zine.
 
+You can build the app on Windows and on macOS.
+
 You need the Rust toolchain.
-You also need the Windows SDK. The build uses its resource compiler `rc.exe` to put the icon into the exe file.
+On Windows, you also need the Windows SDK. The build uses its resource compiler `rc.exe` to put the icon into the exe file.
+On macOS, you also need the Xcode Command Line Tools (`xcode-select --install`).
 
 Build and run the app:
 
@@ -23,13 +26,14 @@ The repository has two Cargo workspaces.
 
 ## App icon
 
-`images/icon.ico` is the icon of the app.
+`images/icon.ico` is the icon of the app on Windows.
 The build puts it into the exe file.
 The window reads its icon from the exe file.
 To change the icon, replace `images/icon.ico` and build again.
 `images/icon.png` is the picture that the icon was made from.
 `images/icon.clip` is the source file of the picture.
 `images/icon.icns` is the icon for macOS. The app does not use it yet.
+On macOS, the window has no icon of its own.
 
 ## Story map image
 
@@ -44,7 +48,7 @@ cargo run -p storymap-image
 ## Tests
 
 ```
-cargo test --workspace
+cargo test --workspace --no-fail-fast
 ```
 
 ## Formatting
@@ -112,15 +116,21 @@ The `tools` workspace uses the same version, but the CI does not check it. Build
 ## CI
 
 GitHub Actions runs the checks for every pull request and for every push to `main`.
-The workflow is `.github/workflows/ci.yml`. It runs on Windows.
-
-It runs these commands:
+The workflow is `.github/workflows/ci.yml`.
+The job `ci` runs on Windows. It runs these commands:
 
 ```
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo doc --no-deps --workspace
 cargo cov --summary-only
+```
+
+The job `macos` runs Clippy and the tests on macOS:
+
+```
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace --no-fail-fast
 ```
 
 A warning from Clippy or rustdoc fails the CI.
