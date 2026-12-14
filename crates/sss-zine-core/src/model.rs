@@ -520,6 +520,7 @@ impl Model {
                 self.pending_leave = None;
                 self.sheet = Some(sheet);
                 self.pending_background_image = None;
+                self.chosen_scale = None;
                 self.select(Selection::NoSelection);
                 self.artist_acted();
             }
