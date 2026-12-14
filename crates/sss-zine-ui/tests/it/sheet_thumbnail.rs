@@ -1,6 +1,7 @@
 use tempfile::TempDir;
 
 use super::background_image::{CLOSE, FIT, click_label, place};
+use super::object_panel::panel_area;
 use super::sheet_view::{
     Area, assert_near, drop_files, label_area, painted_color, plain_png, sheet_area, show_sheet,
     wait_for_color,
@@ -60,4 +61,18 @@ fn sheet_thumbnail_does_not_show_the_objects() {
 
     let thumbnail = thumbnail_area(&runner);
     assert_eq!(painted_color(&mut runner, thumbnail.center()), WHITE);
+}
+
+// 横長の台紙のサムネイルは、幅80pxに縦横比を保って縮み、「設定」のボタンはパネルの中に残る。
+#[test]
+fn wide_sheet_thumbnail_is_80px_wide_and_keeps_the_settings_button_in_the_panel() {
+    let dir = TempDir::new().unwrap();
+    let runner = show_sheet(dir.path(), WINDOW, (8000, 400));
+
+    let thumbnail = thumbnail_area(&runner);
+    let settings = label_area(&runner, |label| label == "設定").unwrap();
+    let panel = panel_area(&runner);
+    assert_near(thumbnail.width, 80.);
+    assert_near(thumbnail.height, 4.);
+    assert!(settings.right() <= panel.right(), "{settings:?} {panel:?}");
 }
