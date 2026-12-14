@@ -292,6 +292,7 @@ struct SheetViewState {
 struct ZoomState {
     view_origin: State<Option<(f32, f32)>>,
     is_shortcut_held: State<bool>,
+    is_shift_held: State<bool>,
     is_modal: bool,
 }
 
@@ -299,6 +300,7 @@ fn use_zoom_state(is_modal: bool) -> ZoomState {
     ZoomState {
         view_origin: use_state(|| None),
         is_shortcut_held: use_state(|| false),
+        is_shift_held: use_state(|| false),
         is_modal,
     }
 }
@@ -482,6 +484,9 @@ impl SheetViewState {
     fn on_key_down(mut self, event: &KeyboardEventData) {
         let is_held = event.modifiers.contains(Modifiers::ctrl_or_meta());
         self.zoom.is_shortcut_held.set_if_modified(is_held);
+        self.zoom
+            .is_shift_held
+            .set_if_modified(event.modifiers.contains(Modifiers::SHIFT));
         if self.zoom.is_modal || !is_held {
             return;
         }
@@ -494,6 +499,9 @@ impl SheetViewState {
         let is_held =
             event.modifiers.contains(Modifiers::ctrl_or_meta()) && !is_shortcut_key(&event.key);
         self.zoom.is_shortcut_held.set_if_modified(is_held);
+        self.zoom.is_shift_held.set_if_modified(
+            event.modifiers.contains(Modifiers::SHIFT) && event.key != Key::Named(NamedKey::Shift),
+        );
     }
 
     fn on_wheel(self, event: &WheelEventData) {
@@ -501,9 +509,14 @@ impl SheetViewState {
             return;
         }
         if !*self.zoom.is_shortcut_held.peek() {
+            let (dx, dy) = if *self.zoom.is_shift_held.peek() {
+                (event.delta_y, event.delta_x)
+            } else {
+                (event.delta_x, event.delta_y)
+            };
             self.send(ModelEvent::Scrolled {
-                dx: -event.delta_x as f32,
-                dy: -event.delta_y as f32,
+                dx: -dx as f32,
+                dy: -dy as f32,
             });
             return;
         }
