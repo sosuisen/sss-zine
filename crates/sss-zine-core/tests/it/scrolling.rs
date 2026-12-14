@@ -1,4 +1,4 @@
-use sss_zine_core::{Event, Model, SheetSize, Zoom};
+use sss_zine_core::{Event, Model, ScrollAxis, ScrollBar, SheetSize, Zoom};
 
 fn zoomed_model(view: (f32, f32)) -> Model {
     let mut model = Model::new(None);
@@ -91,4 +91,20 @@ fn scrolling_before_the_size_of_the_view_is_told_changes_nothing() {
     scroll(&mut model, 100., 100.);
 
     assert_eq!(model.sheet_position(), None);
+}
+
+// スクロールバーは、台紙が余白ごと収まらない向きにだけある。2100px×600pxの領域の、100%の2000px×1000pxの台紙では、縦にだけあり、中身の長さは余白を足した1032px、見えている長さは600pxである。
+#[test]
+fn scroll_bar_is_only_in_the_direction_where_the_sheet_overflows() {
+    let model = zoomed_model((2100., 600.));
+
+    assert_eq!(model.scroll_bar(ScrollAxis::Horizontal), None);
+    assert_eq!(
+        model.scroll_bar(ScrollAxis::Vertical),
+        Some(ScrollBar {
+            content_length: 1032.,
+            view_length: 600.,
+            offset: 0.,
+        })
+    );
 }
