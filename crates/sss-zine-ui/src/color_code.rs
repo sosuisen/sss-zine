@@ -4,7 +4,8 @@ use sss_zine_core::{RgbColor, RgbColorError};
 pub(crate) const COLOR_CODE: &str = "色のコード";
 const COLOR_CODE_REASON: &str = "色のコードは、「#RRGGBB」か「RRGGBB」の形で入力してください。";
 const MAX_LENGTH: usize = 7;
-const FIELD_WIDTH: f32 = 93.;
+const HEX_DIGITS: &str = "0123456789ABCDEFabcdef";
+const TEXT_PADDING: f32 = 8.;
 
 pub(crate) fn color_code_field(
     name: &'static str,
@@ -14,6 +15,7 @@ pub(crate) fn color_code_field(
     on_valid: impl Fn(RgbColor) + 'static,
     on_submit: impl Fn() + 'static,
 ) -> Rect {
+    let width = use_state(|| 0.);
     let setter = WritableSetter::new(value, move |text: String| {
         if !*shown.peek() || *value.peek() == text {
             return;
@@ -30,13 +32,31 @@ pub(crate) fn color_code_field(
         .child(
             Input::new(setter)
                 .a11y_id(focus)
-                .width(Size::px(FIELD_WIDTH))
+                .width(Size::px(*width.read()))
                 .on_validate(|validator: InputValidator| {
                     let length = validator.text().chars().count();
                     validator.set_valid(length <= MAX_LENGTH);
                 })
                 .on_submit(move |_| on_submit()),
         )
+        .child(widest_code_space(width))
+}
+
+fn widest_code_space(mut width: State<f32>) -> Rect {
+    rect()
+        .height(Size::px(0.))
+        .on_sized(move |event: Event<SizedEventData>| {
+            width.set_if_modified(event.area.width().ceil());
+        })
+        .overflow(Overflow::Clip)
+        .padding((0., TEXT_PADDING))
+        .children(HEX_DIGITS.chars().map(|digit| {
+            rect()
+                .horizontal()
+                .child(label().text("#"))
+                .child(label().text(digit.to_string().repeat(MAX_LENGTH - 1)))
+                .into_element()
+        }))
 }
 
 pub(crate) fn invalid_color_code_text() -> &'static str {
