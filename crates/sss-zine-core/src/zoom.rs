@@ -17,6 +17,6 @@ pub(crate) fn zoomed_scale(zoom: Zoom, scale: f32) -> Option<f32> {
     match zoom {
         Zoom::In => STEPS.into_iter().find(|step| *step > scale),
         Zoom::Out => STEPS.into_iter().rev().find(|step| *step < scale),
-        Zoom::Actual => None,
+        Zoom::Actual => Some(1.),
     }
 }
