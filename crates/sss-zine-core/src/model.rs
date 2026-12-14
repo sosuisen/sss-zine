@@ -67,6 +67,7 @@ pub struct Model {
     selection: Selection,
     view_size: Option<(f32, f32)>,
     chosen_scale: Option<f32>,
+    requested_position: Option<(f32, f32)>,
     next_object_id: u64,
     has_save_failed: bool,
     file_path: Option<PathBuf>,
@@ -108,6 +109,7 @@ impl Model {
             selection: Selection::NoSelection,
             view_size: None,
             chosen_scale: None,
+            requested_position: None,
             next_object_id: 0,
             has_save_failed: false,
             file_path: None,
@@ -173,10 +175,10 @@ impl Model {
         let scale = self.scale()?;
         let size = self.sheet.as_ref()?.size;
         let (width, height) = self.view_size?;
-        Some((
+        Some(self.requested_position.unwrap_or((
             (width - size.width() as f32 * scale) / 2.,
             (height - size.height() as f32 * scale) / 2.,
-        ))
+        )))
     }
 
     /// Turns a point on the screen into a point on the sheet, in pixels of the sheet.
@@ -357,7 +359,7 @@ impl Model {
             Event::SheetPngDrawn { path, bytes } => return self.write_png(path, bytes),
             Event::PngFileWritten { succeeded, .. } => self.png_file_written(succeeded),
             Event::ViewResized { width, height } => self.view_resized(width, height),
-            Event::Zoomed { zoom, .. } => self.zoom(zoom),
+            Event::Zoomed { zoom, anchor } => self.zoom(zoom, anchor),
         }
         Vec::new()
     }
@@ -824,12 +826,19 @@ impl Model {
         self.view_size = Some((width, height));
     }
 
-    fn zoom(&mut self, zoom: Zoom) {
-        let Some(scale) = self.scale() else {
+    fn zoom(&mut self, zoom: Zoom, anchor: Option<(f32, f32)>) {
+        let (Some(scale), Some(position)) = (self.scale(), self.sheet_position()) else {
             return;
         };
         if let Some(zoomed) = zoomed_scale(zoom, scale) {
             self.chosen_scale = Some(zoomed);
+            if let Some(anchor) = anchor {
+                let ratio = zoomed / scale;
+                self.requested_position = Some((
+                    anchor.0 - (anchor.0 - position.0) * ratio,
+                    anchor.1 - (anchor.1 - position.1) * ratio,
+                ));
+            }
         }
     }
 
