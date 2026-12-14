@@ -50,3 +50,45 @@ fn scrolling_stops_at_the_margin_and_moves_back_at_once() {
 fn scrolled_event_panics_before_the_sheet_is_made() {
     scroll(&mut Model::new(None), 10., 10.);
 }
+
+// 台紙が余白ごと収まる向きでは、台紙は中央のままで動かない。2100px×600pxの領域で、100%の2000px×1000pxの台紙は、横は中央の50pxのままで、縦だけが動く。
+#[test]
+fn direction_where_the_sheet_fits_stays_centered() {
+    let mut model = zoomed_model((2100., 600.));
+    assert_eq!(model.sheet_position(), Some((50., 16.)));
+
+    scroll(&mut model, 100., 100.);
+
+    assert_eq!(model.sheet_position(), Some((50., -84.)));
+}
+
+// ウィンドウに合わせた倍率では、表示を動かしても何も変わらず、倍率はウィンドウに合わせたままである。
+#[test]
+fn scrolling_a_fitted_sheet_changes_nothing() {
+    let mut model = Model::new(None);
+    model.handle(Event::SheetSizeChosen(SheetSize::new(2000, 1000).unwrap()));
+    model.handle(Event::ViewResized {
+        width: 832.,
+        height: 1000.,
+    });
+
+    scroll(&mut model, 100., 100.);
+
+    assert_eq!(model.sheet_position(), Some((16., 300.)));
+    model.handle(Event::ViewResized {
+        width: 1032.,
+        height: 1000.,
+    });
+    assert_eq!(model.scale(), Some(0.5));
+}
+
+// 表示領域の大きさが伝わる前に表示を動かしても、何も変わらない。
+#[test]
+fn scrolling_before_the_size_of_the_view_is_told_changes_nothing() {
+    let mut model = Model::new(None);
+    model.handle(Event::SheetSizeChosen(SheetSize::new(2000, 1000).unwrap()));
+
+    scroll(&mut model, 100., 100.);
+
+    assert_eq!(model.sheet_position(), None);
+}
