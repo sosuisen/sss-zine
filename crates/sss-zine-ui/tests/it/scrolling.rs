@@ -4,7 +4,7 @@ use tempfile::TempDir;
 
 use super::SHORTCUT_KEY;
 use super::dragging::drag;
-use super::sheet_view::{assert_near, label_area, sheet_area, show_sheet};
+use super::sheet_view::{assert_near, label_area, sheet_area, show_sheet, toolbar_area};
 use super::text::labelled_areas;
 use super::zooming::release_shortcut_key;
 
@@ -150,4 +150,27 @@ fn dragging_the_thumb_moves_the_view() {
 
     drag(&mut runner, (x, y + 30.), (x, y + 2000.));
     assert_near(sheet_area(&runner).bottom(), WINDOW.1 - 16.);
+}
+
+fn click(runner: &mut TestingRunner, at: (f32, f32)) {
+    runner.click_cursor((f64::from(at.0), f64::from(at.1)));
+    runner.sync_and_update();
+}
+
+// 縦のスクロールバーのつまみより下を押すと、表示が1画面分下へ動く。つまみより上を押すと、1画面分上へ戻る。
+#[test]
+fn clicking_the_bar_outside_the_thumb_moves_the_view_by_a_page() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (3000, 4000));
+    press_with_shortcut_key(&mut runner, "0");
+    release_shortcut_key(&mut runner);
+    let page = WINDOW.1 - toolbar_area(&runner).bottom();
+    let bar = labelled_areas(&runner, VERTICAL_BAR)[0];
+    let before = sheet_area(&runner);
+
+    click(&mut runner, (bar.center().0, bar.bottom() - 3.));
+    assert_near(sheet_area(&runner).top, before.top - page);
+
+    click(&mut runner, (bar.center().0, bar.top + 3.));
+    assert_near(sheet_area(&runner).top, before.top);
 }
