@@ -115,7 +115,7 @@ fn hold_shortcut_key(runner: &mut TestingRunner) {
     key_down(runner, shortcut_key(), SHORTCUT_KEY);
 }
 
-fn release_shortcut_key(runner: &mut TestingRunner) {
+pub(super) fn release_shortcut_key(runner: &mut TestingRunner) {
     runner.send_event(PlatformEvent::Keyboard {
         name: KeyboardEventName::KeyUp,
         key: shortcut_key(),

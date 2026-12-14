@@ -5,6 +5,7 @@ use tempfile::TempDir;
 use super::SHORTCUT_KEY;
 use super::sheet_view::{assert_near, sheet_area, show_sheet};
 use super::text::labelled_areas;
+use super::zooming::release_shortcut_key;
 
 const WINDOW: (f32, f32) = (1024., 768.);
 const VERTICAL_BAR: &str = "縦のスクロールバー";
@@ -41,6 +42,7 @@ fn turn_wheel(runner: &mut TestingRunner, at: (f32, f32), delta: (f64, f64)) {
 fn show_large_sheet(dir: &TempDir) -> TestingRunner {
     let mut runner = show_sheet(dir.path(), WINDOW, (3000, 2000));
     press_with_shortcut_key(&mut runner, "0");
+    release_shortcut_key(&mut runner);
     runner
 }
 
