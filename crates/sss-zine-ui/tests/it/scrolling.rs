@@ -477,3 +477,20 @@ fn space_key_after_the_save_button_is_clicked_does_not_press_it_again() {
 
     assert_eq!(dialog.asked().len(), 1);
 }
+
+// スペースキーを押している間に、テキストオブジェクトが選ばれると、続くスペースキーは文字の入力に使われ、ドラッグで表示は動かない。
+#[test]
+fn space_key_held_stops_moving_the_view_when_a_text_gets_selected() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    send_space(&mut runner, KeyboardEventName::KeyDown);
+    super::text::add_sample_text(&mut runner);
+    send_space(&mut runner, KeyboardEventName::KeyDown);
+    let text = super::text::text_areas(&runner)[0].center();
+    let before = sheet_area(&runner);
+
+    drag(&mut runner, text, (text.0 - 60., text.1 - 40.));
+
+    assert_near(sheet_area(&runner).left, before.left);
+    assert_near(sheet_area(&runner).top, before.top);
+}
