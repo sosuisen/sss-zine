@@ -6,6 +6,7 @@ use crate::{
     Sheet, SheetSize, TextObject, TextSelectedEvent,
     extension::{PNG_EXTENSION, with_extension},
     image_object::{DecodedImage, decode},
+    scroll::{ScrollAxis, ScrollBar},
     settings,
     text_format::TextFormat,
     text_shadow::TextShadow,
@@ -193,6 +194,27 @@ impl Model {
                 requested.map(|at| at.1),
             ),
         ))
+    }
+
+    /// Returns the scroll bar of the view in the given direction.
+    ///
+    /// It is [`None`] when the sheet fits the view in that direction with the margin on both
+    /// sides, and until the sheet is made and the screen tells the size of the view.
+    pub fn scroll_bar(&self, axis: ScrollAxis) -> Option<ScrollBar> {
+        let scale = self.scale()?;
+        let size = self.sheet.as_ref()?.size;
+        let (width, height) = self.view_size?;
+        let position = self.sheet_position()?;
+        let (shown, view_length, at) = match axis {
+            ScrollAxis::Horizontal => (size.width() as f32 * scale, width, position.0),
+            ScrollAxis::Vertical => (size.height() as f32 * scale, height, position.1),
+        };
+        let content_length = shown + 2. * SHEET_MARGIN;
+        (content_length > view_length).then_some(ScrollBar {
+            content_length,
+            view_length,
+            offset: SHEET_MARGIN - at,
+        })
     }
 
     /// Turns a point on the screen into a point on the sheet, in pixels of the sheet.

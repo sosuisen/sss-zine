@@ -16,6 +16,7 @@ mod model;
 mod object;
 mod resize;
 mod rgb_color;
+mod scroll;
 mod settings;
 mod sheet;
 mod sheet_size;
@@ -41,6 +42,7 @@ pub use model::{
 pub use object::Object;
 pub use resize::ResizeHandle;
 pub use rgb_color::{RgbColor, RgbColorError};
+pub use scroll::{ScrollAxis, ScrollBar};
 pub use sheet::{DropSide, Sheet};
 pub use sheet_size::{SHEET_SIZE_PRESETS, SheetSize, SheetSizeError, SheetSizePreset};
 pub use text_format::TextAlign;
