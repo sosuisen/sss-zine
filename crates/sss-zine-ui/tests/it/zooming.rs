@@ -5,7 +5,7 @@ use tempfile::TempDir;
 use super::SHORTCUT_KEY;
 use super::leaving::has_label;
 use super::sheet_settings::show_settings;
-use super::sheet_view::{assert_near, sheet_area, show_sheet, toolbar_area};
+use super::sheet_view::{assert_near, label_area, sheet_area, show_sheet, toolbar_area};
 use super::text::press_add_text;
 use super::typing::shown_texts;
 
@@ -208,4 +208,29 @@ fn shortcut_key_and_plus_zoom_in_while_a_text_is_typed() {
 
     assert_near(sheet_area(&runner).width, 750.);
     assert_eq!(shown_texts(&runner)[0].characters, "");
+}
+
+fn press_button(runner: &mut TestingRunner, text: &str) {
+    let (x, y) = label_area(runner, |label| label == text)
+        .unwrap_or_else(|| panic!("missing button: {text}"))
+        .center();
+    runner.click_cursor((f64::from(x), f64::from(y)));
+    runner.sync_and_update();
+    runner.sync_and_update();
+}
+
+// オブジェクトパネルの「＋」と「－」のボタンで、台紙が1段ずつ大きく、小さく表示される。「100%」のボタンで、100%に戻る。
+#[test]
+fn zoom_buttons_in_the_panel_change_the_scale() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (300, 200));
+
+    press_button(&mut runner, "＋");
+    assert_near(sheet_area(&runner).width, 375.);
+    press_button(&mut runner, "＋");
+    assert_near(sheet_area(&runner).width, 450.);
+    press_button(&mut runner, "－");
+    assert_near(sheet_area(&runner).width, 375.);
+    press_button(&mut runner, "100%");
+    assert_near(sheet_area(&runner).width, 300.);
 }
