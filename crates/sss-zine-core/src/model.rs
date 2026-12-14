@@ -182,18 +182,19 @@ impl Model {
     ///
     /// It is [`None`] until the sheet is made and the screen tells the size of the view.
     pub fn sheet_position(&self) -> Option<(f32, f32)> {
-        let scale = self.scale()?;
-        let size = self.sheet.as_ref()?.size;
+        let (shown_width, shown_height) = self.shown_size()?;
         let (width, height) = self.view_size?;
         let requested = self.chosen_view.and_then(|chosen| chosen.position);
         Some((
-            place(width, size.width() as f32 * scale, requested.map(|at| at.0)),
-            place(
-                height,
-                size.height() as f32 * scale,
-                requested.map(|at| at.1),
-            ),
+            place(width, shown_width, requested.map(|at| at.0)),
+            place(height, shown_height, requested.map(|at| at.1)),
         ))
+    }
+
+    fn shown_size(&self) -> Option<(f32, f32)> {
+        let scale = self.scale()?;
+        let size = self.sheet.as_ref()?.size;
+        Some((size.width() as f32 * scale, size.height() as f32 * scale))
     }
 
     /// Returns the scroll bar of the view in the given direction.
@@ -201,13 +202,12 @@ impl Model {
     /// It is [`None`] when the sheet fits the view in that direction with the margin on both
     /// sides, and until the sheet is made and the screen tells the size of the view.
     pub fn scroll_bar(&self, axis: ScrollAxis) -> Option<ScrollBar> {
-        let scale = self.scale()?;
-        let size = self.sheet.as_ref()?.size;
+        let (shown_width, shown_height) = self.shown_size()?;
         let (width, height) = self.view_size?;
         let position = self.sheet_position()?;
         let (shown, view_length, at) = match axis {
-            ScrollAxis::Horizontal => (size.width() as f32 * scale, width, position.0),
-            ScrollAxis::Vertical => (size.height() as f32 * scale, height, position.1),
+            ScrollAxis::Horizontal => (shown_width, width, position.0),
+            ScrollAxis::Vertical => (shown_height, height, position.1),
         };
         let content_length = shown + 2. * SHEET_MARGIN;
         (content_length > view_length).then_some(ScrollBar {
