@@ -115,10 +115,11 @@ pub fn root(
     });
 
     let has_sheet = store.read().model().sheet().is_some();
+    let has_menu_bar = menu_bar.is_some();
     let root = rect()
         .expanded()
         .on_global_key_down(move |event: Event<KeyboardEventData>| {
-            if is_save_key(&event) {
+            if !has_menu_bar && is_save_key(&event) {
                 press_menu_item(store, dispatcher, dialogs, MenuCommand::Save);
             }
         })
