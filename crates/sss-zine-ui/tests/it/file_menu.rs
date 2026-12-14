@@ -7,7 +7,7 @@ use std::{
 };
 
 use freya::prelude::*;
-use freya_testing::prelude::*;
+use freya_testing::{TestingNode, prelude::*};
 use sss_zine_core::{MAX_SAVE_FILE_SIZE, read_zine};
 use sss_zine_ui::{AppExit, Clock};
 use tempfile::TempDir;
@@ -116,28 +116,38 @@ fn file_menu_shows_its_items_from_the_top_in_order() {
     assert!(tops[0] < tops[4], "{tops:?}");
 }
 
-fn texts_in_the_row_of(runner: &TestingRunner, item: &str) -> Vec<String> {
-    let (x, y) = menu_item(runner, item).center();
-    let row = runner
-        .find_many(|node, element| {
-            let area = area_of(&node);
-            let is_over = area.contains((x, y));
+fn row_of(runner: &TestingRunner, item: &str) -> TestingNode {
+    let center = menu_item(runner, item).center();
+    runner
+        .find(|node, element| {
+            let is_over = area_of(&node).contains(center);
             let is_item = element.accessibility().builder.role() == AccessibilityRole::MenuItem;
-            (is_over && is_item).then_some(area)
+            (is_over && is_item).then_some(node)
         })
-        .into_iter()
-        .next()
-        .unwrap_or_else(|| panic!("missing the row of the menu item: {item}"));
-    let mut texts = runner.find_many(|node, element| {
-        let area = area_of(&node);
-        let (x, y) = area.center();
-        let is_inside = row.contains((x, y));
-        Label::try_downcast(element)
-            .filter(|_| is_inside)
-            .map(|label| (area.left, label.text.to_string()))
-    });
+        .unwrap_or_else(|| panic!("missing the row of the menu item: {item}"))
+}
+
+fn labels_under(node: &TestingNode) -> Vec<(f32, String)> {
+    let own = Label::try_downcast(node.element().as_ref())
+        .map(|label| (area_of(node).left, label.text.to_string()));
+    own.into_iter()
+        .chain(node.children().iter().flat_map(labels_under))
+        .collect()
+}
+
+fn texts_in_the_row_of(runner: &TestingRunner, item: &str) -> Vec<String> {
+    let mut texts = labels_under(&row_of(runner, item));
     texts.sort_by(|first, second| first.0.total_cmp(&second.0));
     texts.into_iter().map(|(_, text)| text).collect()
+}
+
+fn accessible_name_of(runner: &TestingRunner, item: &str) -> Option<String> {
+    row_of(runner, item).children().iter().find_map(|child| {
+        let element = child.element();
+        let mut builder = element.accessibility().builder.clone();
+        element.finish_accessibility(&mut builder);
+        builder.value().map(str::to_owned)
+    })
 }
 
 // 「保存」の右には、ショートカットの「Ctrl+S」が出る。
@@ -535,23 +545,15 @@ fn file_menu_items_have_the_menu_item_role() {
     }
 }
 
-fn names_of_the_opened_menu_items(runner: &mut TestingRunner) -> Vec<String> {
-    let file = label_area(runner, |label| label == FILE).expect("missing the file menu");
-    runner.click_cursor((f64::from(file.center().0), f64::from(file.center().1)));
-    let mut names: Vec<String> = (0..5)
-        .flat_map(|_| runner.sync_and_update().nodes)
-        .filter(|(_, node)| node.role() == accesskit::Role::MenuItem)
-        .filter_map(|(_, node)| node.label().map(str::to_owned))
-        .collect();
-    names.sort();
-    names.dedup();
-    names
+fn names_of_the_items(runner: &TestingRunner) -> Vec<Option<String>> {
+    ITEMS
+        .iter()
+        .map(|item| accessible_name_of(runner, item))
+        .collect()
 }
 
-fn sorted_items() -> Vec<String> {
-    let mut items = ITEMS.map(str::to_owned).to_vec();
-    items.sort();
-    items
+fn items_named_by_their_text() -> Vec<Option<String>> {
+    ITEMS.iter().map(|item| Some((*item).to_owned())).collect()
 }
 
 // メニューの項目は、支援技術に、項目の名前だけで伝わる。「保存」も、「Ctrl+S」を含まずに「保存」と伝わる。
@@ -560,7 +562,9 @@ fn file_menu_items_are_named_by_their_text_alone() {
     let dir = TempDir::new().unwrap();
     let mut runner = show(&dir, &FakeDialog::default());
 
-    assert_eq!(names_of_the_opened_menu_items(&mut runner), sorted_items());
+    open_menu(&mut runner);
+
+    assert_eq!(names_of_the_items(&runner), items_named_by_their_text());
 }
 
 // 押せない「保存」も、支援技術に「保存」と伝わる。
@@ -570,7 +574,9 @@ fn disabled_save_item_is_named_by_its_text_alone() {
     let dialog = FakeDialog::answering(dir.path().join("sample.zine"));
     let mut runner = saved_sheet(&dir, &dialog);
 
-    assert_eq!(names_of_the_opened_menu_items(&mut runner), sorted_items());
+    open_menu(&mut runner);
+
+    assert_eq!(names_of_the_items(&runner), items_named_by_their_text());
 }
 
 fn picture(runner: &mut TestingRunner) -> image::RgbImage {
