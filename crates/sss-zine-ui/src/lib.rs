@@ -98,7 +98,8 @@ pub fn root(
                     if needs_sheet && store.peek().model().sheet().is_none() {
                         continue;
                     }
-                    let is_asking = store.peek().model().confirming_leave().is_some();
+                    let is_asking =
+                        store.peek().model().confirming_leave().is_some() || *creating.peek();
                     if is_asking && command != MenuCommand::Quit {
                         continue;
                     }
