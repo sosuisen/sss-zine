@@ -11,7 +11,7 @@ use crate::{
     text_format::TextFormat,
     text_shadow::TextShadow,
     zine_file::{self, MAX_SAVE_FILE_SIZE, ReadZineError, ZINE_EXTENSION},
-    zoom::{Zoom, zoomed_scale},
+    zoom::{Zoom, step_above, step_below},
 };
 
 /// What is selected on the sheet (ADR 003).
@@ -878,7 +878,16 @@ impl Model {
         else {
             return;
         };
-        let Some(zoomed) = zoomed_scale(zoom, scale) else {
+        let zoomed = match zoom {
+            Zoom::In => step_above(scale),
+            Zoom::Out => step_below(scale),
+            Zoom::Actual => Some(1.),
+            Zoom::Fit => {
+                self.chosen_view = None;
+                return;
+            }
+        };
+        let Some(zoomed) = zoomed else {
             return;
         };
         let anchor = anchor.unwrap_or((width / 2., height / 2.));
