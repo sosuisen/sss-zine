@@ -11,6 +11,8 @@ pub enum MenuCommand {
     Open,
     /// Saves the sheet.
     Save,
+    /// Saves the sheet as another file.
+    SaveAs,
 }
 
 /// The menu bar of the OS, which takes the place of the file menu of the window.

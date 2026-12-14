@@ -108,6 +108,9 @@ pub fn root(
                             ModelEvent::LeaveRequested(Leave::Open),
                         ),
                         MenuCommand::Save => press_save(store, dispatcher, dialogs),
+                        MenuCommand::SaveAs => {
+                            send(store, dispatcher, dialogs, ModelEvent::SaveAsPressed);
+                        }
                     }
                 }
             });
