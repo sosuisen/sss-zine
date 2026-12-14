@@ -377,6 +377,22 @@ fn command_q_with_caps_lock_asks_first() {
     assert!(has_question(&launched.runner));
 }
 
+// 入力欄にフォーカスがあるときにCmd+Qで出たダイアログも、Escキーで閉じる。アプリは終わらない。
+#[test]
+fn escape_closes_the_question_from_command_q_in_a_focused_field() {
+    let dir = TempDir::new().unwrap();
+    let mut launched = launch(&dir, &FakeDialog::default());
+    add_sample_text(&mut launched.runner);
+    focus_field(&mut launched.runner);
+    press_command_q(&mut launched.runner);
+
+    launched.runner.press_key(Key::Named(NamedKey::Escape));
+    launched.runner.sync_and_update();
+
+    assert!(!has_question(&launched.runner));
+    assert_eq!(launched.exits.get(), 0);
+}
+
 fn file_saved_then_changed(dir: &TempDir) -> (Launched, std::path::PathBuf) {
     let path = dir.path().join("sample.zine");
     let mut launched = launch(dir, &FakeDialog::answering(path.clone()));
