@@ -86,6 +86,7 @@ pub fn root(
     let clock = use_state(move || clock);
     let creating = use_state(|| false);
     let sheets = use_state(|| 0_u64);
+    let is_settings = use_state(|| false);
     let format = FormatPlace::new();
     use_provide_context(|| Shell { creating, exit });
     use_hook(|| close_guard.guard_close(move || close_requested(store, dispatcher)));
@@ -98,8 +99,9 @@ pub fn root(
                     if needs_sheet && store.peek().model().sheet().is_none() {
                         continue;
                     }
-                    let is_asking =
-                        store.peek().model().confirming_leave().is_some() || *creating.peek();
+                    let is_asking = store.peek().model().confirming_leave().is_some()
+                        || *creating.peek()
+                        || *is_settings.peek();
                     if is_asking && command != MenuCommand::Quit {
                         continue;
                     }
@@ -127,6 +129,7 @@ pub fn root(
             clock,
             format,
             has_file_menu: menu_bar.is_none(),
+            is_settings,
             new_sheet: NewSheet {
                 creating,
                 sheets,
