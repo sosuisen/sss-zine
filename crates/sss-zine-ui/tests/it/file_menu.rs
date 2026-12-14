@@ -535,6 +535,44 @@ fn file_menu_items_have_the_menu_item_role() {
     }
 }
 
+fn names_of_the_opened_menu_items(runner: &mut TestingRunner) -> Vec<String> {
+    let file = label_area(runner, |label| label == FILE).expect("missing the file menu");
+    runner.click_cursor((f64::from(file.center().0), f64::from(file.center().1)));
+    let mut names: Vec<String> = (0..5)
+        .flat_map(|_| runner.sync_and_update().nodes)
+        .filter(|(_, node)| node.role() == accesskit::Role::MenuItem)
+        .filter_map(|(_, node)| node.label().map(str::to_owned))
+        .collect();
+    names.sort();
+    names.dedup();
+    names
+}
+
+fn sorted_items() -> Vec<String> {
+    let mut items = ITEMS.map(str::to_owned).to_vec();
+    items.sort();
+    items
+}
+
+// メニューの項目は、支援技術に、項目の名前だけで伝わる。「保存」も、「Ctrl+S」を含まずに「保存」と伝わる。
+#[test]
+fn file_menu_items_are_named_by_their_text_alone() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+
+    assert_eq!(names_of_the_opened_menu_items(&mut runner), sorted_items());
+}
+
+// 押せない「保存」も、支援技術に「保存」と伝わる。
+#[test]
+fn disabled_save_item_is_named_by_its_text_alone() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::answering(dir.path().join("sample.zine"));
+    let mut runner = saved_sheet(&dir, &dialog);
+
+    assert_eq!(names_of_the_opened_menu_items(&mut runner), sorted_items());
+}
+
 fn picture(runner: &mut TestingRunner) -> image::RgbImage {
     image::load_from_memory(runner.render().as_bytes())
         .unwrap()
