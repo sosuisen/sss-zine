@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use crate::{
     BackgroundImageChoice, FontSize, Leave, LetterSpacing, LineHeight, ObjectId, ResizeHandle,
-    RgbColor, SheetSize, TextAlign, Zoom,
+    RgbColor, ShadowBlur, ShadowOffset, SheetSize, TextAlign, Zoom,
 };
 
 /// What the outside tells the model: what the artist did, and the answers to the effects.
@@ -400,6 +400,26 @@ pub enum TextSelectedEvent {
     ///
     /// It is handled like [`TextSelectedEvent::BoldChanged`].
     AlignChanged(TextAlign),
+    /// The artist turned the shadow on or off.
+    ///
+    /// It is handled like [`TextSelectedEvent::BoldChanged`].
+    ShadowChanged(bool),
+    /// The artist gave how far the shadow moves to the right.
+    ///
+    /// It is handled like [`TextSelectedEvent::BoldChanged`].
+    ShadowXChanged(ShadowOffset),
+    /// The artist gave how far the shadow moves down.
+    ///
+    /// It is handled like [`TextSelectedEvent::BoldChanged`].
+    ShadowYChanged(ShadowOffset),
+    /// The artist gave how much the shadow is blurred.
+    ///
+    /// It is handled like [`TextSelectedEvent::BoldChanged`].
+    ShadowBlurChanged(ShadowBlur),
+    /// The artist chose the color of the shadow.
+    ///
+    /// It is handled like [`TextSelectedEvent::BoldChanged`].
+    ShadowColorChanged(RgbColor),
     /// The artist gave a letter spacing.
     ///
     /// It is handled like [`TextSelectedEvent::BoldChanged`].

@@ -12,7 +12,7 @@ use super::reading::file_of;
 use super::saving::{manifest, saved, written};
 use super::text::{add_text, texts_of};
 
-fn handle(model: &mut Model, event: TextSelectedEvent) -> Vec<Effect> {
+pub(super) fn handle(model: &mut Model, event: TextSelectedEvent) -> Vec<Effect> {
     model
         .selected_text_mut()
         .expect("a text object is selected")
@@ -38,14 +38,14 @@ fn formats(model: &Model) -> Vec<(bool, bool, TextAlign)> {
         .collect()
 }
 
-fn written_settings(effects: &[Effect]) -> String {
+pub(super) fn written_settings(effects: &[Effect]) -> String {
     let [Effect::File(FileEffect::WriteSettings(content))] = effects else {
         panic!("{effects:?}");
     };
     content.clone()
 }
 
-fn model_after_launch(settings: &str) -> Model {
+pub(super) fn model_after_launch(settings: &str) -> Model {
     let mut model = Model::new(Some(settings));
     model.handle(Event::SheetSizeChosen(model.last_sheet_size()));
     model
@@ -374,7 +374,7 @@ fn a_bad_format_value_in_the_settings_gives_the_default_for_that_item_only() {
     }
 }
 
-fn manifest_with(entries: [(&str, Value); 1]) -> Vec<u8> {
+pub(super) fn manifest_with(entries: [(&str, Value); 1]) -> Vec<u8> {
     let mut model = model_with_sheet();
     add_text(&mut model);
     let mut manifest = manifest(&saved(&mut model));

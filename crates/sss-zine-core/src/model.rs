@@ -8,6 +8,7 @@ use crate::{
     image_object::{DecodedImage, decode},
     settings,
     text_format::TextFormat,
+    text_shadow::TextShadow,
     zine_file::{self, MAX_SAVE_FILE_SIZE, ReadZineError, ZINE_EXTENSION},
     zoom::{Zoom, zoomed_scale},
 };
@@ -63,6 +64,7 @@ pub struct Model {
     last_background: RgbColor,
     last_text_color: RgbColor,
     last_text_format: TextFormat,
+    last_text_shadow: TextShadow,
     sheet: Option<Sheet>,
     selection: Selection,
     view_size: Option<(f32, f32)>,
@@ -110,6 +112,7 @@ impl Model {
             last_background: settings.last_background.unwrap_or(RgbColor::WHITE),
             last_text_color: settings.last_text_color.unwrap_or(RgbColor::BLACK),
             last_text_format: settings.last_text_format,
+            last_text_shadow: settings.last_text_shadow,
             sheet: None,
             selection: Selection::NoSelection,
             view_size: None,
@@ -708,6 +711,7 @@ impl Model {
             self.last_background,
             self.last_text_color,
             self.last_text_format,
+            self.last_text_shadow,
         )))
     }
 
@@ -816,6 +820,7 @@ impl Model {
             font_family: self.last_font_family.clone(),
             color: self.last_text_color,
             format: self.last_text_format,
+            shadow: self.last_text_shadow,
             width: NEW_TEXT_WIDTH,
             height: NEW_TEXT_HEIGHT,
             x: (center.0 - NEW_TEXT_WIDTH as f32 / 2.).round() as i32,
@@ -1076,6 +1081,21 @@ impl SelectedText<'_> {
             TextSelectedEvent::AlignChanged(align) => {
                 return self.change_format(|format| format.align = align);
             }
+            TextSelectedEvent::ShadowChanged(on) => {
+                return self.change_shadow(|shadow| shadow.on = on);
+            }
+            TextSelectedEvent::ShadowXChanged(x) => {
+                return self.change_shadow(|shadow| shadow.x = x);
+            }
+            TextSelectedEvent::ShadowYChanged(y) => {
+                return self.change_shadow(|shadow| shadow.y = y);
+            }
+            TextSelectedEvent::ShadowBlurChanged(blur) => {
+                return self.change_shadow(|shadow| shadow.blur = blur);
+            }
+            TextSelectedEvent::ShadowColorChanged(color) => {
+                return self.change_shadow(|shadow| shadow.color = color);
+            }
             TextSelectedEvent::LetterSpacingChanged(spacing) => {
                 return self.change_format(|format| format.letter_spacing = spacing);
             }
@@ -1102,6 +1122,17 @@ impl SelectedText<'_> {
             self.model.artist_acted();
         }
         change(&mut self.model.last_text_format);
+        vec![self.model.settings_effect()]
+    }
+
+    fn change_shadow(&mut self, change: impl Fn(&mut TextShadow)) -> Vec<Effect> {
+        let mut shadow = self.text_mut().shadow;
+        change(&mut shadow);
+        if self.text_mut().shadow != shadow {
+            self.text_mut().shadow = shadow;
+            self.model.artist_acted();
+        }
+        change(&mut self.model.last_text_shadow);
         vec![self.model.settings_effect()]
     }
 

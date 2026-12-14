@@ -11,9 +11,19 @@ const TEXT_PADDING: f32 = 8.;
 
 pub(crate) fn color_code_field(
     name: &'static str,
-    mut value: State<String>,
+    value: State<String>,
     focus: AccessibilityId,
     shown: State<bool>,
+    on_valid: impl Fn(RgbColor) + 'static,
+    on_submit: impl Fn() + 'static,
+) -> Rect {
+    color_code_field_when(name, value, (focus, shown, true), on_valid, on_submit)
+}
+
+pub(crate) fn color_code_field_when(
+    name: &'static str,
+    mut value: State<String>,
+    (focus, shown, enabled): (AccessibilityId, State<bool>, bool),
     on_valid: impl Fn(RgbColor) + 'static,
     on_submit: impl Fn() + 'static,
 ) -> Rect {
@@ -35,6 +45,7 @@ pub(crate) fn color_code_field(
             Input::new(setter)
                 .a11y_id(focus)
                 .on_pre_key_down(is_field_key)
+                .enabled(enabled)
                 .width(Size::px(*width.read()))
                 .on_validate(|validator: InputValidator| {
                     let length = validator.text().chars().count();

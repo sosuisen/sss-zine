@@ -70,15 +70,15 @@ pub(super) fn show_with_text(dir: &TempDir, dialog: &FakeDialog) -> TestingRunne
     runner
 }
 
-struct Choice {
-    id: NodeId,
-    area: Area,
+pub(super) struct Choice {
+    pub(super) id: NodeId,
+    pub(super) area: Area,
     role: AccessibilityRole,
-    is_selected: bool,
-    is_disabled: bool,
+    pub(super) is_selected: bool,
+    pub(super) is_disabled: bool,
 }
 
-fn choice(runner: &TestingRunner, name: &str) -> Option<Choice> {
+pub(super) fn choice(runner: &TestingRunner, name: &str) -> Option<Choice> {
     runner.find(|node, element| {
         let accessibility = element.accessibility();
         let role = accessibility.builder.role();
@@ -100,7 +100,7 @@ pub(super) fn is_dialog_shown(runner: &TestingRunner) -> bool {
     label_area(runner, |text| text == TITLE).is_some()
 }
 
-fn press_choice(runner: &mut TestingRunner, name: &str) {
+pub(super) fn press_choice(runner: &mut TestingRunner, name: &str) {
     let at = choice(runner, name)
         .unwrap_or_else(|| panic!("missing the control: {name}"))
         .area
@@ -382,7 +382,7 @@ fn enter_down() -> PlatformEvent {
     }
 }
 
-fn click_action(target: NodeId) -> ActionRequest {
+pub(super) fn click_action(target: NodeId) -> ActionRequest {
     ActionRequest {
         action: Action::Click,
         target_tree: TreeId::ROOT,
@@ -391,7 +391,7 @@ fn click_action(target: NodeId) -> ActionRequest {
     }
 }
 
-fn send_up_with_click_on(
+pub(super) fn send_up_with_click_on(
     runner: &mut TestingRunner,
     mut press: Vec<PlatformEvent>,
     control: NodeId,

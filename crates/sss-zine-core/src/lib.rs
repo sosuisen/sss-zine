@@ -21,6 +21,7 @@ mod sheet;
 mod sheet_size;
 mod text_format;
 mod text_object;
+mod text_shadow;
 mod zine_file;
 mod zoom;
 
@@ -44,5 +45,6 @@ pub use sheet::{DropSide, Sheet};
 pub use sheet_size::{SHEET_SIZE_PRESETS, SheetSize, SheetSizeError, SheetSizePreset};
 pub use text_format::TextAlign;
 pub use text_object::TextObject;
+pub use text_shadow::{ShadowBlur, ShadowBlurError, ShadowOffset, ShadowOffsetError, TextShadow};
 pub use zine_file::{MAX_SAVE_FILE_SIZE, ReadZineError, ZINE_EXTENSION, read_zine};
 pub use zoom::Zoom;
