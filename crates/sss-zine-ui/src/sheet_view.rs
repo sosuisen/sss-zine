@@ -498,9 +498,9 @@ impl SheetViewState {
     fn on_key_down(mut self, event: &KeyboardEventData) {
         let is_held = event.modifiers.contains(Modifiers::ctrl_or_meta());
         self.moves.is_shortcut_held.set_if_modified(is_held);
-        self.moves
-            .is_shift_held
-            .set_if_modified(event.modifiers.contains(Modifiers::SHIFT));
+        self.moves.is_shift_held.set_if_modified(
+            event.modifiers.contains(Modifiers::SHIFT) || event.key == Key::Named(NamedKey::Shift),
+        );
         if self.moves.is_modal || !is_held {
             return;
         }
