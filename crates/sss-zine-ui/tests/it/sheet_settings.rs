@@ -77,9 +77,13 @@ fn is_dark(color: [u8; 3]) -> bool {
     color.iter().all(|channel| *channel < 40)
 }
 
-fn type_into_the_dialog_width(runner: &mut TestingRunner, text: &str) {
+fn click_the_dialog_width(runner: &mut TestingRunner) {
     runner.click_cursor(dialog_fields(runner)[0].center);
     runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+}
+
+fn type_into_the_dialog_width(runner: &mut TestingRunner, text: &str) {
+    click_the_dialog_width(runner);
     runner.write_text(text);
     runner.sync_and_update();
 }
@@ -314,8 +318,7 @@ fn width_field_takes_the_typing_while_a_text_object_is_selected() {
 fn shortcut_key_and_zero_type_nothing_into_the_dialog_width_field() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_settings(&dir);
-    runner.click_cursor(dialog_fields(&runner)[0].center);
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    click_the_dialog_width(&mut runner);
 
     runner.send_event(shortcut_key_and_zero());
     runner.sync_and_update();
@@ -442,8 +445,7 @@ fn leaving_the_color_code_field_keeps_the_sheet_painted() {
     let mut runner = show_settings(&dir);
     type_color_code(&mut runner, "ff0000");
 
-    runner.click_cursor(dialog_fields(&runner)[0].center);
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    click_the_dialog_width(&mut runner);
 
     assert_eq!(sheet_color_under_dialog(&mut runner), RED);
 }
@@ -651,8 +653,7 @@ fn leaving_the_color_code_field_after_picking_does_not_write_the_settings_again(
     runner.sync_and_update();
     let _ = fs::remove_file(settings_file(&dir));
 
-    runner.click_cursor(dialog_fields(&runner)[0].center);
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    click_the_dialog_width(&mut runner);
 
     assert!(!settings_file(&dir).exists());
 }
