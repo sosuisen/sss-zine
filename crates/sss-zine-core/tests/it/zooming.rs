@@ -215,7 +215,7 @@ fn zoom_without_a_point_keeps_the_sheet_point_at_the_center_of_the_view_still() 
 fn edge_of_a_sheet_larger_than_the_view_stays_outside_the_margin() {
     let mut model = model_with_sheet_of(2000, 1000);
     view_resized(&mut model, 432., 332.);
-    let mut zoomed_at = |anchor: (f32, f32)| {
+    let zoomed_at = |anchor: (f32, f32)| {
         let mut model = model.clone();
         model.handle(Event::Zoomed {
             zoom: Zoom::Actual,
