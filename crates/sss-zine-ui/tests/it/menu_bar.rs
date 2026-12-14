@@ -6,10 +6,15 @@ use tempfile::TempDir;
 
 use super::leaving::{has_label, has_question};
 use super::saving::FakeDialog;
-use super::sheet_view::{cancelled_dialogs, show_sheet_with_menu_bar, start_with_menu_bar};
+use super::sheet_view::{
+    cancelled_dialogs, label_area, show_sheet_with_menu_bar, start_with_menu_bar,
+};
+use super::text::click;
 
 const FILE: &str = "ファイル";
 const SHEET_SIZE: &str = "台紙サイズ";
+const SETTINGS: &str = "設定";
+const SETTINGS_TITLE: &str = "台紙の設定";
 
 fn press(runner: &mut TestingRunner, menu_bar: &MenuBar, command: MenuCommand) {
     menu_bar.press(command);
@@ -186,4 +191,20 @@ fn open_item_of_the_menu_bar_does_nothing_while_the_size_dialog_is_shown() {
     press(&mut runner, &menu_bar, MenuCommand::Open);
 
     assert_eq!(dialog.open_asked(), 0);
+}
+
+// 台紙の設定のダイアログが出ている間は、メニューバーの「新規...」は何もしない。
+#[test]
+fn new_item_of_the_menu_bar_does_nothing_while_the_settings_dialog_is_shown() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::default();
+    let menu_bar = MenuBar::new();
+    let mut runner = show_sheet(&dir, &dialog, &menu_bar);
+    let settings = label_area(&runner, |label| label == SETTINGS).expect("missing the settings");
+    click(&mut runner, settings.center());
+    assert!(has_label(&runner, SETTINGS_TITLE));
+
+    press(&mut runner, &menu_bar, MenuCommand::New);
+
+    assert!(!has_question(&runner));
 }
