@@ -93,7 +93,7 @@ fn scrolling_before_the_size_of_the_view_is_told_changes_nothing() {
     assert_eq!(model.sheet_position(), None);
 }
 
-// スクロールバーは、台紙が余白ごと収まらない向きにだけある。2100px×600pxの領域の、100%の2000px×1000pxの台紙では、縦にだけあり、中身の長さは余白を足した1032px、見えている長さは600pxである。
+// スクロールバーは、台紙が余白ごと収まらない向きにだけある。中身の長さは、台紙が50pxだけ見えている所から反対側の同じ所までの範囲で、台紙の長さに、領域の長さから50pxを引いた長さの2倍を足したものである。2100px×600pxの領域の、100%の2000px×1000pxの台紙では、縦にだけあり、中身の長さは2100px、見えている長さは600px、上の縁が-200pxの所のずれは750pxである。
 #[test]
 fn scroll_bar_is_only_in_the_direction_where_the_sheet_overflows() {
     let model = zoomed_model((2100., 600.));
@@ -102,9 +102,9 @@ fn scroll_bar_is_only_in_the_direction_where_the_sheet_overflows() {
     assert_eq!(
         model.scroll_bar(ScrollAxis::Vertical),
         Some(ScrollBar {
-            content_length: 1032.,
+            content_length: 2100.,
             view_length: 600.,
-            offset: 216.,
+            offset: 750.,
         })
     );
 }
