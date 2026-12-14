@@ -346,6 +346,37 @@ fn command_q_in_a_focused_field_asks_and_types_nothing() {
     assert_eq!(field_text(&launched.runner), before);
 }
 
+// テキストオブジェクトの文字を編集しているときも、Cmd+Qで、保存するかを尋ねるダイアログが出る。文字は変わらない。
+#[test]
+fn command_q_while_editing_a_text_object_asks_and_types_nothing() {
+    let dir = TempDir::new().unwrap();
+    let mut launched = launch(&dir, &FakeDialog::default());
+    add_sample_text(&mut launched.runner);
+    let before = shown_texts(&launched.runner)[0].characters.clone();
+
+    press_command_q(&mut launched.runner);
+
+    assert!(has_question(&launched.runner));
+    assert_eq!(shown_texts(&launched.runner)[0].characters, before);
+}
+
+// Caps Lockで、Qが大文字で届いても、Cmd+Qと同じである。
+#[test]
+fn command_q_with_caps_lock_asks_first() {
+    let dir = TempDir::new().unwrap();
+    let mut launched = launch(&dir, &FakeDialog::default());
+
+    launched.runner.send_event(PlatformEvent::Keyboard {
+        name: KeyboardEventName::KeyDown,
+        key: Key::Character("Q".to_owned()),
+        code: Code::KeyQ,
+        modifiers: Modifiers::META,
+    });
+    launched.runner.sync_and_update();
+
+    assert!(has_question(&launched.runner));
+}
+
 fn file_saved_then_changed(dir: &TempDir) -> (Launched, std::path::PathBuf) {
     let path = dir.path().join("sample.zine");
     let mut launched = launch(dir, &FakeDialog::answering(path.clone()));
