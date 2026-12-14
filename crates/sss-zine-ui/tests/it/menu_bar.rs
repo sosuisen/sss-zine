@@ -92,3 +92,18 @@ fn save_item_of_the_menu_bar_saves_the_sheet() {
 
     assert!(path.exists());
 }
+
+// メニューバーの「別名で保存...」で、保存したあとでも、保存先を尋ねる。
+#[test]
+fn save_as_item_of_the_menu_bar_asks_where_to_save() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::answering(dir.path().join("sample.zine"));
+    let menu_bar = MenuBar::new();
+    let mut runner = show_sheet(&dir, &dialog, &menu_bar);
+    press(&mut runner, &menu_bar, MenuCommand::Save);
+    assert_eq!(dialog.asked().len(), 1);
+
+    press(&mut runner, &menu_bar, MenuCommand::SaveAs);
+
+    assert_eq!(dialog.asked().len(), 2);
+}
