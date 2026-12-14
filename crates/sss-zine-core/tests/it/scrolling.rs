@@ -43,3 +43,10 @@ fn scrolling_stops_at_the_margin_and_moves_back_at_once() {
     scroll(&mut model, -100., -100.);
     assert_eq!(model.sheet_position(), Some((-1484., -584.)));
 }
+
+// 台紙が作られる前に、表示を動かすイベントが届くと、panicする。
+#[test]
+#[should_panic(expected = "contract: Scrolled must not arrive before the sheet is made")]
+fn scrolled_event_panics_before_the_sheet_is_made() {
+    scroll(&mut Model::new(None), 10., 10.);
+}
