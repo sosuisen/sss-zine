@@ -228,3 +228,35 @@ fn right_button_on_the_scroll_bar_moves_nothing() {
 
     assert_near(sheet_area(&runner).top, before.top);
 }
+
+// つまみのドラッグは、ボタンを離すと終わる。離したあとにポインターを動かしても、台紙は動かない。
+#[test]
+fn moving_the_pointer_after_the_release_moves_nothing() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    let (x, y) = labelled_areas(&runner, VERTICAL_THUMB)[0].center();
+    drag(&mut runner, (x, y), (x, y + 30.));
+    let before = sheet_area(&runner);
+
+    runner.move_cursor(point((x, y + 100.)));
+    runner.sync_and_update();
+
+    assert_near(sheet_area(&runner).top, before.top);
+}
+
+// スクロールバーが1本だけのときは、表示の領域の辺いっぱいに伸びる。2本のときは、角で重ならないように、どちらもその角の手前で終わる。
+#[test]
+fn scroll_bars_stop_short_only_where_they_meet() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (300, 2000));
+    press_with_shortcut_key(&mut runner, "0");
+    assert_near(labelled_areas(&runner, VERTICAL_BAR)[0].bottom(), WINDOW.1);
+
+    let runner = show_large_sheet(&dir);
+    let vertical = labelled_areas(&runner, VERTICAL_BAR)[0];
+    let horizontal = labelled_areas(&runner, HORIZONTAL_BAR)[0];
+
+    assert_near(horizontal.bottom(), WINDOW.1);
+    assert_near(vertical.bottom(), horizontal.top);
+    assert_near(horizontal.right(), vertical.left);
+}
