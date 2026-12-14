@@ -7,7 +7,7 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_infra::Infra;
-use sss_zine_ui::{AppExit, Clock, FileDialogs, FontFamilies};
+use sss_zine_ui::{AppExit, Clock, FileDialogs, FontFamilies, MenuBar};
 use tempfile::TempDir;
 
 use super::text::labelled_areas;
@@ -77,6 +77,7 @@ pub(super) fn start_with_dialogs(
         families,
         Clock::system(),
         AppExit::platform(),
+        None,
     )
 }
 
@@ -87,6 +88,7 @@ fn start_with_fonts(
     families: FontFamilies,
     clock: Clock,
     exit: AppExit,
+    menu_bar: Option<MenuBar>,
 ) -> TestingRunner {
     let infra = Infra::new(settings_dir);
     let store = Store::new(&infra);
@@ -100,6 +102,7 @@ fn start_with_fonts(
                 families.clone(),
                 clock.clone(),
                 exit.clone(),
+                menu_bar.clone(),
             )
         },
         window.into(),
@@ -167,6 +170,7 @@ fn show_sheet_with_fonts_and_clock(
         families,
         clock,
         AppExit::platform(),
+        None,
     );
     runner.sync_and_update();
     press_label(&mut runner, NEW_SHEET);
@@ -188,8 +192,42 @@ pub(super) fn show_sheet_with_exit(
         families,
         Clock::system(),
         exit,
+        None,
     );
     runner.sync_and_update();
+    press_label(&mut runner, NEW_SHEET);
+    press_label(&mut runner, CREATE);
+    runner
+}
+
+pub(super) fn start_with_menu_bar(
+    settings_dir: &Path,
+    dialogs: FileDialogs,
+    exit: AppExit,
+    menu_bar: MenuBar,
+) -> TestingRunner {
+    write_settings(settings_dir, (600, 400));
+    let families = FontFamilies::new(FONT_FAMILIES.map(str::to_owned));
+    let mut runner = start_with_fonts(
+        settings_dir,
+        ((1024., 768.), 1.),
+        dialogs,
+        families,
+        Clock::system(),
+        exit,
+        Some(menu_bar),
+    );
+    runner.sync_and_update();
+    runner
+}
+
+pub(super) fn show_sheet_with_menu_bar(
+    settings_dir: &Path,
+    dialogs: FileDialogs,
+    exit: AppExit,
+    menu_bar: MenuBar,
+) -> TestingRunner {
+    let mut runner = start_with_menu_bar(settings_dir, dialogs, exit, menu_bar);
     press_label(&mut runner, NEW_SHEET);
     press_label(&mut runner, CREATE);
     runner

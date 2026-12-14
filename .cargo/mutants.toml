@@ -7,8 +7,11 @@ timeout_multiplier = 2.0
 # These files are left out, because no ordinary test can run them.
 # - crates/sss-zine/src/main.rs: the entry point, which opens the window
 # - crates/sss-zine-ui/src/os_dialog.rs: the file dialog of the OS, which waits for the artist
+# - crates/sss-zine/src/mac_menu.rs: the menu bar of macOS, which the OS shows and the artist
+#   chooses from. The developer agreed to leave it out on 2026-12-14 (#181).
 # `cargo cov` skips the same files. See .cargo/config.toml.
 exclude_globs = [
     "crates/sss-zine/src/main.rs",
+    "crates/sss-zine/src/mac_menu.rs",
     "crates/sss-zine-ui/src/os_dialog.rs",
 ]
