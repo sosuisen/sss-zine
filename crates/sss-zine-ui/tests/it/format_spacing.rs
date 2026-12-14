@@ -230,6 +230,24 @@ fn dialog_area(runner: &TestingRunner) -> Area {
         .expect("missing the format dialog")
 }
 
+// 文字の間隔の欄の右に、受け入れる範囲の「(-50%-200%)」が、ダイアログの中に収まって出る。
+#[test]
+fn letter_spacing_field_shows_its_range_on_its_right() {
+    let (_dir, runner) = with_dialog();
+    let field = input(&runner, LETTER_SPACING).area;
+    let dialog = dialog_area(&runner);
+
+    let range = label_area(&runner, |text| text == "(-50%-200%)").expect("missing the range");
+
+    assert!(range.left >= field.right(), "{range:?} {field:?}");
+    assert!(range.right() <= dialog.right(), "{range:?} {dialog:?}");
+    let (_, y) = range.center();
+    assert!(
+        (field.top..=field.bottom()).contains(&y),
+        "{range:?} {field:?}"
+    );
+}
+
 // 行の高さの欄の右に、受け入れる範囲の「(50%-500%)」が、ダイアログの中に収まって出る。
 #[test]
 fn line_height_field_shows_its_range_on_its_right() {
