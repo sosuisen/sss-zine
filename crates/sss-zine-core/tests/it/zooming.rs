@@ -209,3 +209,21 @@ fn zoom_without_a_point_keeps_the_sheet_point_at_the_center_of_the_view_still() 
     assert_eq!(model.scale(), Some(1.25));
     assert_eq!(sheet_point_at(&model, (216., 166.)), (600., 300.));
 }
+
+// 表示領域に収まらない台紙の縁は、表示領域の縁から16pxの余白より内側には来ない。432px×332pxの領域で、2000px×1000pxの台紙を左上の角を中心に100%にすると、左上は(16, 16)になる。右下の角を中心にすると、右下が(416, 316)になる。
+#[test]
+fn edge_of_a_sheet_larger_than_the_view_stays_outside_the_margin() {
+    let mut model = model_with_sheet_of(2000, 1000);
+    view_resized(&mut model, 432., 332.);
+    let mut zoomed_at = |anchor: (f32, f32)| {
+        let mut model = model.clone();
+        model.handle(Event::Zoomed {
+            zoom: Zoom::Actual,
+            anchor: Some(anchor),
+        });
+        model.sheet_position()
+    };
+
+    assert_eq!(zoomed_at((0., 0.)), Some((16., 16.)));
+    assert_eq!(zoomed_at((432., 332.)), Some((416. - 2000., 316. - 1000.)));
+}
