@@ -1,4 +1,8 @@
+use std::path::PathBuf;
+
 use sss_zine_core::{Event, Model, SheetSize, Zoom};
+
+use super::saving::saved;
 
 fn model_with_sheet_of(width: u32, height: u32) -> Model {
     let mut model = Model::new(None);
@@ -125,6 +129,22 @@ fn new_sheet_starts_from_the_fitted_scale() {
     model.handle(Event::NewSheetSizeChosen(
         SheetSize::new(2000, 1000).unwrap(),
     ));
+
+    assert_eq!(model.scale(), Some(0.4));
+}
+
+// 開いた台紙は、ウィンドウに合わせた倍率から始まる。
+#[test]
+fn opened_sheet_starts_from_the_fitted_scale() {
+    let mut model = model_with_sheet_of(2000, 1000);
+    let bytes = saved(&mut model);
+    view_resized(&mut model, 832., 1000.);
+    zoom(&mut model, Zoom::Actual);
+
+    model.handle(Event::SaveFileRead {
+        path: PathBuf::from("sample.zine"),
+        bytes: Some(bytes),
+    });
 
     assert_eq!(model.scale(), Some(0.4));
 }
