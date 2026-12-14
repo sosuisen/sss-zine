@@ -83,8 +83,7 @@ fn is_disabled_at(runner: &TestingRunner, (x, y): (f32, f32)) -> bool {
     !runner
         .find_many(|node, element| {
             let area = area_of(&node);
-            let is_over =
-                area.left <= x && x <= area.right() && area.top <= y && y <= area.bottom();
+            let is_over = area.contains((x, y));
             (is_over && element.accessibility().builder.is_disabled()).then_some(())
         })
         .is_empty()
@@ -122,8 +121,7 @@ fn texts_in_the_row_of(runner: &TestingRunner, item: &str) -> Vec<String> {
     let row = runner
         .find_many(|node, element| {
             let area = area_of(&node);
-            let is_over =
-                area.left <= x && x <= area.right() && area.top <= y && y <= area.bottom();
+            let is_over = area.contains((x, y));
             let is_item = element.accessibility().builder.role() == AccessibilityRole::MenuItem;
             (is_over && is_item).then_some(area)
         })
@@ -133,7 +131,7 @@ fn texts_in_the_row_of(runner: &TestingRunner, item: &str) -> Vec<String> {
     let mut texts = runner.find_many(|node, element| {
         let area = area_of(&node);
         let (x, y) = area.center();
-        let is_inside = row.left <= x && x <= row.right() && row.top <= y && y <= row.bottom();
+        let is_inside = row.contains((x, y));
         Label::try_downcast(element)
             .filter(|_| is_inside)
             .map(|label| (area.left, label.text.to_string()))
@@ -530,8 +528,7 @@ fn file_menu_items_have_the_menu_item_role() {
         let (x, y) = menu_item(&runner, item).center();
         let roles = runner.find_many(|node, element| {
             let area = area_of(&node);
-            let is_over =
-                area.left <= x && x <= area.right() && area.top <= y && y <= area.bottom();
+            let is_over = area.contains((x, y));
             is_over.then(|| element.accessibility().builder.role())
         });
         assert!(roles.contains(&AccessibilityRole::MenuItem), "{item}");
