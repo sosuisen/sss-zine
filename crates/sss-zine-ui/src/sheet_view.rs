@@ -295,6 +295,8 @@ struct ViewMoves {
     view_origin: State<Option<(f32, f32)>>,
     is_shortcut_held: State<bool>,
     is_shift_held: State<bool>,
+    is_space_held: State<bool>,
+    pan_from: State<Option<(f32, f32)>>,
     is_modal: bool,
     scrolling: Scrolling,
 }
@@ -307,6 +309,8 @@ fn use_view_moves(
         view_origin: use_state(|| None),
         is_shortcut_held: use_state(|| false),
         is_shift_held: use_state(|| false),
+        is_space_held: use_state(|| false),
+        pan_from: use_state(|| None),
         is_modal,
         scrolling: Scrolling {
             store,
@@ -388,8 +392,29 @@ impl SheetViewState {
         self.start_move(object, point);
     }
 
+    fn on_pan_down(mut self, event: &Event<PointerEventData>) {
+        if !event.is_primary() {
+            return;
+        }
+        event.stop_propagation();
+        self.moves.pan_from.set(Some(location_of(event)));
+    }
+
+    fn pan_to(mut self, event: &Event<PointerEventData>) -> bool {
+        let Some(from) = *self.moves.pan_from.peek() else {
+            return false;
+        };
+        let to = location_of(event);
+        self.moves.pan_from.set(Some(to));
+        self.send(ModelEvent::Scrolled {
+            dx: from.0 - to.0,
+            dy: from.1 - to.1,
+        });
+        true
+    }
+
     fn on_pointer_move(self, event: &Event<PointerEventData>) {
-        if self.moves.scrolling.on_pointer_move(event) {
+        if self.moves.scrolling.on_pointer_move(event) || self.pan_to(event) {
             return;
         }
         let Some(drag) = *self.drag.peek() else {
@@ -473,6 +498,7 @@ impl SheetViewState {
     fn on_pointer_up(mut self, event: &Event<PointerEventData>) {
         if event.is_primary() {
             self.moves.scrolling.on_pointer_up();
+            self.moves.pan_from.set_if_modified(None);
             if *self.drag.peek() == Some(Drag::Select) {
                 self.editing.release();
             }
@@ -504,6 +530,9 @@ impl SheetViewState {
         self.moves.is_shift_held.set_if_modified(
             event.modifiers.contains(Modifiers::SHIFT) || event.key == Key::Named(NamedKey::Shift),
         );
+        if event.code == Code::Space && !self.moves.is_modal {
+            self.moves.is_space_held.set_if_modified(true);
+        }
         if self.moves.is_modal || !is_held {
             return;
         }
@@ -513,6 +542,9 @@ impl SheetViewState {
     }
 
     fn on_key_up(mut self, event: &KeyboardEventData) {
+        if event.code == Code::Space {
+            self.moves.is_space_held.set_if_modified(false);
+        }
         let is_held =
             event.modifiers.contains(Modifiers::ctrl_or_meta()) && !is_shortcut_key(&event.key);
         self.moves.is_shortcut_held.set_if_modified(is_held);
@@ -574,6 +606,8 @@ impl SheetViewState {
     }
 }
 
+const PAN_LAYER: i16 = 799;
+
 fn is_shortcut_key(key: &Key) -> bool {
     let modifier = match key {
         Key::Named(NamedKey::Control) => Modifiers::CONTROL,
@@ -626,6 +660,14 @@ fn sheet_area(
                         ))
                 }),
         )
+        .maybe_child((*view.moves.is_space_held.read()).then(|| {
+            rect()
+                .layer(PAN_LAYER)
+                .position(Position::new_absolute())
+                .expanded()
+                .a11y_alt("表示を動かす手")
+                .on_pointer_down(move |event: Event<PointerEventData>| view.on_pan_down(&event))
+        }))
         .children(scroll_bars(model, view.moves.scrolling))
 }
 
