@@ -32,6 +32,7 @@ pub(crate) struct SheetView {
     pub(crate) clock: State<Clock>,
     pub(crate) format: FormatPlace,
     pub(crate) has_file_menu: bool,
+    pub(crate) is_settings: State<bool>,
     pub(crate) new_sheet: NewSheet,
 }
 
@@ -49,7 +50,7 @@ impl Component for SheetView {
         let handles = use_hook(ImageHandles::default);
         let drag = use_state(|| None::<Drag>);
         let panel_drag = use_state(|| None::<PanelDrag>);
-        let is_settings = use_state(|| false);
+        let is_settings = self.is_settings;
         let panel = use_panel_state(panel_drag, self.clock, is_settings);
         let text_focuses = use_hook(TextFocuses::default);
         let text_tools = use_text_tools(self.families, self.format);
