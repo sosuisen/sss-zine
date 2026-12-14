@@ -36,7 +36,6 @@ mod text_target;
 mod toolbar;
 
 use freya::prelude::*;
-use futures_util::StreamExt;
 use std::{cell::Cell, path::PathBuf, rc::Rc};
 
 use sss_zine_core::{Event as ModelEvent, Leave, OpenFailure, ScreenEffect};
@@ -50,6 +49,7 @@ pub use font_families::FontFamilies;
 use format_dialog::FormatPlace;
 use icon_button::{Icon, IconButton};
 pub use menu_bar::{MenuBar, MenuCommand};
+use menu_bar::{Screen, use_menu_bar};
 pub use objects::shown_handles;
 use sheet_png::draw_sheet_png;
 use sheet_size_dialog::SheetSizeDialog;
@@ -90,26 +90,16 @@ pub fn root(
     let format = FormatPlace::new();
     use_provide_context(|| Shell { creating, exit });
     use_hook(|| close_guard.guard_close(move || close_requested(store, dispatcher)));
-    use_hook(|| {
-        let commands = menu_bar.as_ref().and_then(MenuBar::take_commands);
-        if let Some(mut commands) = commands {
-            spawn(async move {
-                while let Some(command) = commands.next().await {
-                    let needs_sheet = matches!(command, MenuCommand::Save | MenuCommand::SaveAs);
-                    if needs_sheet && store.peek().model().sheet().is_none() {
-                        continue;
-                    }
-                    let is_asking = store.peek().model().confirming_leave().is_some()
-                        || *creating.peek()
-                        || *is_settings.peek();
-                    if is_asking && command != MenuCommand::Quit {
-                        continue;
-                    }
-                    press_menu_item(store, dispatcher, dialogs, command);
-                }
-            });
-        }
-    });
+    use_menu_bar(
+        menu_bar.as_ref(),
+        Screen {
+            store,
+            dispatcher,
+            dialogs,
+            creating,
+            is_settings,
+        },
+    );
     let size_dialog = (*creating.read()).then_some(SheetSizeDialog {
         store,
         dispatcher,
