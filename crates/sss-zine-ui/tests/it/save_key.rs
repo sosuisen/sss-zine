@@ -8,6 +8,7 @@ use super::SHORTCUT_KEY;
 use super::font_size::{field_text, focus_field};
 use super::saving::{FakeDialog, show};
 use super::text::add_sample_text;
+use super::typing::shown_texts;
 
 fn press_s(runner: &mut TestingRunner, modifiers: Modifiers) {
     runner.send_event(PlatformEvent::Keyboard {
@@ -47,4 +48,20 @@ fn shortcut_key_and_s_save_the_sheet_from_a_focused_field() {
 
     assert!(path.exists());
     assert_eq!(field_text(&runner), before);
+}
+
+// テキストの編集中も、Ctrl+Sで台紙を保存する。テキストに「s」は入らない。
+#[test]
+fn shortcut_key_and_s_save_the_sheet_while_editing_a_text_object() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("sample.zine");
+    let dialog = FakeDialog::answering(path.clone());
+    let mut runner = show(&dir, &dialog);
+    add_sample_text(&mut runner);
+    let before = shown_texts(&runner)[0].characters.clone();
+
+    press_s(&mut runner, SHORTCUT_KEY);
+
+    assert!(path.exists());
+    assert_eq!(shown_texts(&runner)[0].characters, before);
 }
