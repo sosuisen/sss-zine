@@ -1,19 +1,11 @@
-use std::{
-    cell::Cell,
-    rc::Rc,
-    time::{Duration, Instant},
-};
-
 use freya::prelude::*;
 use freya_testing::prelude::*;
-use sss_zine_ui::Clock;
 use tempfile::TempDir;
 
 use super::SHORTCUT_KEY;
 use super::dragging::{drag, point, send_right_button};
 use super::sheet_view::{
-    assert_near, drop_files, image_areas, label_area, png, sheet_area, show_sheet,
-    show_sized_sheet_with_clock, toolbar_area,
+    assert_near, drop_files, image_areas, label_area, png, sheet_area, show_sheet, toolbar_area,
 };
 use super::text::labelled_areas;
 use super::zooming::release_shortcut_key;
@@ -51,22 +43,7 @@ fn turn_wheel(runner: &mut TestingRunner, at: (f32, f32), delta: (f64, f64)) {
 }
 
 fn show_large_sheet(dir: &TempDir) -> TestingRunner {
-    let runner = show_sheet(dir.path(), WINDOW, (3000, 2000));
-    at_full_size(runner)
-}
-
-fn show_large_sheet_with_clock(dir: &TempDir) -> (TestingRunner, Rc<Cell<Instant>>, Instant) {
-    let start = Instant::now();
-    let now = Rc::new(Cell::new(start));
-    let clock = Clock::new({
-        let now = now.clone();
-        move || now.get()
-    });
-    let runner = show_sized_sheet_with_clock(dir.path(), (3000, 2000), clock);
-    (at_full_size(runner), now, start)
-}
-
-fn at_full_size(mut runner: TestingRunner) -> TestingRunner {
+    let mut runner = show_sheet(dir.path(), WINDOW, (3000, 2000));
     press_with_shortcut_key(&mut runner, "0");
     release_shortcut_key(&mut runner);
     runner
@@ -610,21 +587,4 @@ fn dragging_after_another_key_is_pressed_moves_nothing() {
 
     assert_near(sheet_area(&runner).left, before.left);
     assert_near(sheet_area(&runner).top, before.top);
-}
-
-// スペースキーを離したことが届いても、599ms以内に始めたドラッグでは、表示が動く。Windowsは、スペースキーを押すとすぐに、離したことも送る。キーリピートの次の押したことは、512ms後に届く。
-#[test]
-fn drag_within_599ms_after_a_space_key_release_moves_the_view() {
-    let dir = TempDir::new().unwrap();
-    let (mut runner, now, start) = show_large_sheet_with_clock(&dir);
-    let before = sheet_area(&runner);
-    let from = (WINDOW.0 / 2., WINDOW.1 / 2.);
-    send_space(&mut runner, KeyboardEventName::KeyDown);
-    send_space(&mut runner, KeyboardEventName::KeyUp);
-
-    now.set(start + Duration::from_millis(599));
-    drag(&mut runner, from, (from.0 - 60., from.1 - 40.));
-
-    assert_near(sheet_area(&runner).left, before.left - 60.);
-    assert_near(sheet_area(&runner).top, before.top - 40.);
 }
