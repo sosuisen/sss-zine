@@ -462,3 +462,18 @@ fn space_key_after_a_button_is_clicked_moves_the_view_instead_of_pressing_it() {
     assert_near(after.left, before.left - 60.);
     assert_near(after.top, before.top - 40.);
 }
+
+// ツールバーの「保存」をマウスで押したあとに、スペースキーを押しても、保存はもう一度押されない。保存の先を尋ねるのは1回だけである。
+#[test]
+fn space_key_after_the_save_button_is_clicked_does_not_press_it_again() {
+    let dir = TempDir::new().unwrap();
+    let dialog = super::saving::FakeDialog::default();
+    let mut runner = super::saving::show(&dir, &dialog);
+    super::saving::press_save(&mut runner);
+    assert_eq!(dialog.asked().len(), 1);
+
+    send_space(&mut runner, KeyboardEventName::KeyDown);
+    send_space(&mut runner, KeyboardEventName::KeyDown);
+
+    assert_eq!(dialog.asked().len(), 1);
+}
