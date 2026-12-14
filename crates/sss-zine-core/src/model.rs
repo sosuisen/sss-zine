@@ -832,6 +832,10 @@ impl Model {
     }
 
     fn zoom(&mut self, zoom: Zoom, anchor: Option<(f32, f32)>) {
+        assert!(
+            self.sheet.is_some(),
+            "contract: Zoomed must not arrive before the sheet is made"
+        );
         let (Some(scale), Some(position), Some((width, height))) =
             (self.scale(), self.sheet_position(), self.view_size)
         else {
