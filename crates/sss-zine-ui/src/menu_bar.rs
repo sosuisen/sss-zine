@@ -1,6 +1,11 @@
 use std::sync::{Arc, Mutex};
 
+use freya::prelude::*;
 use futures_channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
+use futures_util::StreamExt;
+use sss_zine_dispatcher::{Dispatcher, Store};
+
+use crate::{FileDialogs, press_menu_item};
 
 /// An item of the menu bar of the OS.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -54,4 +59,39 @@ impl Default for MenuBar {
     fn default() -> Self {
         Self::new()
     }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct Screen {
+    pub(crate) store: State<Store>,
+    pub(crate) dispatcher: State<Dispatcher>,
+    pub(crate) dialogs: State<FileDialogs>,
+    pub(crate) creating: State<bool>,
+    pub(crate) is_settings: State<bool>,
+}
+
+impl Screen {
+    fn ignores(self, command: MenuCommand) -> bool {
+        let store = self.store.peek();
+        let model = store.model();
+        let needs_sheet = matches!(command, MenuCommand::Save | MenuCommand::SaveAs);
+        let is_asking =
+            model.confirming_leave().is_some() || *self.creating.peek() || *self.is_settings.peek();
+        (needs_sheet && model.sheet().is_none()) || (is_asking && command != MenuCommand::Quit)
+    }
+}
+
+pub(crate) fn use_menu_bar(menu_bar: Option<&MenuBar>, screen: Screen) {
+    use_hook(|| {
+        let Some(mut commands) = menu_bar.and_then(MenuBar::take_commands) else {
+            return;
+        };
+        spawn(async move {
+            while let Some(command) = commands.next().await {
+                if !screen.ignores(command) {
+                    press_menu_item(screen.store, screen.dispatcher, screen.dialogs, command);
+                }
+            }
+        });
+    });
 }
