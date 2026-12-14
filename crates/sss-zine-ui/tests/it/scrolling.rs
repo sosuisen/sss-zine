@@ -404,3 +404,24 @@ fn space_key_held_while_a_text_is_selected_does_not_move_the_view() {
     assert_near(sheet_area(&runner).left, before.left);
     assert_near(sheet_area(&runner).top, before.top);
 }
+
+// スペースキーを押している間は、台紙の上のカーソルが手の形になり、ドラッグの間はつかんだ手の形になる。離すと、ふつうの形に戻る。
+#[test]
+fn cursor_is_a_hand_while_the_space_key_is_held() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    let at = (WINDOW.0 / 2., WINDOW.1 / 2.);
+    runner.move_cursor(point(at));
+    send_space(&mut runner, KeyboardEventName::KeyDown);
+    runner.move_cursor(point(at));
+    assert_eq!(runner.cursor_icon(), CursorIcon::Grab);
+
+    runner.press_cursor(point(at));
+    runner.move_cursor(point((at.0 + 10., at.1)));
+    assert_eq!(runner.cursor_icon(), CursorIcon::Grabbing);
+    runner.release_cursor(point((at.0 + 10., at.1)));
+
+    send_space(&mut runner, KeyboardEventName::KeyUp);
+    runner.move_cursor(point(at));
+    assert_eq!(runner.cursor_icon(), CursorIcon::Default);
+}
