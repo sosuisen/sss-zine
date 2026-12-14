@@ -2,6 +2,7 @@ use freya::prelude::*;
 use sss_zine_core::{LetterSpacing, LineHeight, ObjectId, TextSelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
+use crate::text_editor::is_field_key;
 use crate::text_target::TextTarget;
 
 pub(crate) const LETTER_SPACING: &str = "文字の間隔";
@@ -100,6 +101,7 @@ impl Component for SpacingField {
             .child(
                 Input::new(setter)
                     .a11y_id(focus)
+                    .on_pre_key_down(is_field_key)
                     .enabled(target.is_some())
                     .maybe(kind == SpacingKind::LineHeight, |el| el.placeholder(AUTO))
                     .on_submit(move |_| focus.request_unfocus())
