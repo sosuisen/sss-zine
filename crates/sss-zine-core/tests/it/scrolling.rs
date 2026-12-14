@@ -147,3 +147,15 @@ fn fitted_sheet_has_no_scroll_bar() {
     assert_eq!(model.scroll_bar(ScrollAxis::Horizontal), None);
     assert_eq!(model.scroll_bar(ScrollAxis::Vertical), None);
 }
+
+const HALFWAY_BAR: ScrollBar = ScrollBar {
+    content_length: 1000.,
+    view_length: 250.,
+    offset: 375.,
+};
+
+// つまみの長さは、見えている割合に比例し、位置は、ずれに比例する。中身が1000pxで250pxが見え、ずれが動ける範囲の半分の375pxのとき、200pxのバーのつまみは、長さ50pxで、75pxの所から始まる。
+#[test]
+fn thumb_is_in_proportion_to_the_view_and_the_offset() {
+    assert_eq!(HALFWAY_BAR.thumb(200.), (75., 50.));
+}
