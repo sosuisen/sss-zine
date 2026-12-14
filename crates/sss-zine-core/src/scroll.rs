@@ -17,3 +17,13 @@ pub struct ScrollBar {
     /// How far the view is from the start of the content.
     pub offset: f32,
 }
+
+impl ScrollBar {
+    /// Returns the start and the length of the thumb in a track of the given length.
+    pub fn thumb(&self, track_length: f32) -> (f32, f32) {
+        let length = track_length * self.view_length / self.content_length;
+        let start =
+            self.offset / (self.content_length - self.view_length) * (track_length - length);
+        (start, length)
+    }
+}
