@@ -21,6 +21,7 @@ mod object_panel;
 mod objects;
 mod os_dialog;
 mod rgb;
+mod scroll_bars;
 mod shadow_fields;
 mod sheet_png;
 mod sheet_settings;

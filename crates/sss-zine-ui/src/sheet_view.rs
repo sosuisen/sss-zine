@@ -17,6 +17,7 @@ use crate::{
         ImageHandles, TextFocuses, background_image_view, image_view, object_layer, resize_cursor,
         resize_handle, selection_frame, sheet_paper, shown_handles, text_view,
     },
+    scroll_bars::scroll_bars,
     send,
     sheet_settings::SheetSettingsDialog,
     text_editor::{TextEditing, selected_text_view, use_text_editing},
@@ -587,6 +588,7 @@ fn sheet_area(
                         ))
                 }),
         )
+        .children(scroll_bars(model))
 }
 
 fn sheet_rect(
