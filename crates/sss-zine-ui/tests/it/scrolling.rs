@@ -62,3 +62,35 @@ fn wheel_moves_the_view_up_and_down() {
     turn_wheel(&mut runner, before.center(), (0., 53.));
     assert_near(sheet_area(&runner).top, before.top);
 }
+
+fn send_shift(runner: &mut TestingRunner, name: KeyboardEventName) {
+    runner.send_event(PlatformEvent::Keyboard {
+        name,
+        key: Key::Named(NamedKey::Shift),
+        code: Code::ShiftLeft,
+        modifiers: Modifiers::SHIFT,
+    });
+    runner.sync_and_update();
+}
+
+// Shiftを押しながらホイールを手前へ回すと、表示が右へ動き、台紙はその分だけ左へ動く。Shiftを離すと、ホイールで上下に動く。
+#[test]
+fn shift_and_wheel_move_the_view_sideways() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    let before = sheet_area(&runner);
+    send_shift(&mut runner, KeyboardEventName::KeyDown);
+
+    turn_wheel(&mut runner, before.center(), (0., -53.));
+
+    let sideways = sheet_area(&runner);
+    assert_near(sideways.left, before.left - 53.);
+    assert_near(sideways.top, before.top);
+
+    send_shift(&mut runner, KeyboardEventName::KeyUp);
+    turn_wheel(&mut runner, before.center(), (0., -53.));
+
+    let down = sheet_area(&runner);
+    assert_near(down.left, before.left - 53.);
+    assert_near(down.top, before.top - 53.);
+}
