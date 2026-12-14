@@ -533,7 +533,7 @@ impl SheetViewState {
         if event.code == Code::Space {
             self.moves
                 .is_space_held
-                .set_if_modified(!self.moves.is_modal && !self.is_text_selected());
+                .set_if_modified(!self.is_text_selected());
         }
         if self.moves.is_modal || !is_held {
             return;
