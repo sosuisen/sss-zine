@@ -53,10 +53,16 @@ fn widest_code_space(mut width: State<f32>) -> Rect {
         .children(HEX_DIGITS.chars().map(|digit| {
             rect()
                 .horizontal()
-                .child(label().text("#"))
-                .child(label().text(digit.to_string().repeat(MAX_LENGTH - 1)))
+                .child(hidden_label("#"))
+                .child(hidden_label(digit.to_string().repeat(MAX_LENGTH - 1)))
                 .into_element()
         }))
+}
+
+fn hidden_label(text: impl Into<String>) -> Label {
+    label()
+        .a11y_builder(|node| node.set_hidden())
+        .text(text.into())
 }
 
 pub(crate) fn invalid_color_code_text() -> &'static str {
