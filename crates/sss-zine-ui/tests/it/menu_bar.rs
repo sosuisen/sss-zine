@@ -25,10 +25,10 @@ fn start(dir: &TempDir, dialog: &FakeDialog, menu_bar: &MenuBar) -> TestingRunne
     )
 }
 
-fn show_sheet(dir: &TempDir, menu_bar: &MenuBar) -> TestingRunner {
+fn show_sheet(dir: &TempDir, dialog: &FakeDialog, menu_bar: &MenuBar) -> TestingRunner {
     show_sheet_with_menu_bar(
         dir.path(),
-        cancelled_dialogs(),
+        dialog.dialogs(),
         AppExit::new(|| ()),
         menu_bar.clone(),
     )
@@ -77,4 +77,18 @@ fn open_item_of_the_menu_bar_asks_the_file_to_open() {
     press(&mut runner, &menu_bar, MenuCommand::Open);
 
     assert_eq!(dialog.open_asked(), 1);
+}
+
+// メニューバーの「保存」で、台紙をファイルに保存する。
+#[test]
+fn save_item_of_the_menu_bar_saves_the_sheet() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("sample.zine");
+    let dialog = FakeDialog::answering(path.clone());
+    let menu_bar = MenuBar::new();
+    let mut runner = show_sheet(&dir, &dialog, &menu_bar);
+
+    press(&mut runner, &menu_bar, MenuCommand::Save);
+
+    assert!(path.exists());
 }
