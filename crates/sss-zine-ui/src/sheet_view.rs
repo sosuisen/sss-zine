@@ -530,7 +530,7 @@ impl SheetViewState {
         self.moves.is_shift_held.set_if_modified(
             event.modifiers.contains(Modifiers::SHIFT) || event.key == Key::Named(NamedKey::Shift),
         );
-        if event.code == Code::Space && !self.moves.is_modal {
+        if event.code == Code::Space && !self.moves.is_modal && !self.is_text_selected() {
             self.moves.is_space_held.set_if_modified(true);
         }
         if self.moves.is_modal || !is_held {
@@ -539,6 +539,13 @@ impl SheetViewState {
         if let Some(zoom) = zoom_of(&event.key) {
             self.send(ModelEvent::Zoomed { zoom, anchor: None });
         }
+    }
+
+    fn is_text_selected(self) -> bool {
+        matches!(
+            self.store.peek().model().selection(),
+            Selection::TextSelected(_)
+        )
     }
 
     fn on_key_up(mut self, event: &KeyboardEventData) {
