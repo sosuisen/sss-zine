@@ -115,7 +115,14 @@ pub fn root(
     });
 
     let has_sheet = store.read().model().sheet().is_some();
-    let root = rect().expanded().child(ContextMenuViewer::new());
+    let root = rect()
+        .expanded()
+        .on_global_key_down(move |event: Event<KeyboardEventData>| {
+            if is_save_key(&event) {
+                press_menu_item(store, dispatcher, dialogs, MenuCommand::Save);
+            }
+        })
+        .child(ContextMenuViewer::new());
     if has_sheet {
         root.child(SheetView {
             store,
@@ -187,6 +194,11 @@ fn close_requested(mut store: State<Store>, dispatcher: State<Dispatcher>) -> Cl
         .dispatch(&mut store.write(), ModelEvent::LeaveRequested(Leave::Quit));
     debug_assert!(effects.is_empty());
     CloseDecision::KeepOpen
+}
+
+fn is_save_key(event: &KeyboardEventData) -> bool {
+    event.modifiers.contains(Modifiers::ctrl_or_meta())
+        && matches!(&event.key, Key::Character(letter) if letter == "s")
 }
 
 fn press_menu_item(
