@@ -10,6 +10,7 @@ mod background_image_dialog;
 mod clock;
 mod color_code;
 mod confirm_leave_dialog;
+mod field_key;
 mod file_dialogs;
 mod file_menu;
 mod font_families;
@@ -163,7 +164,7 @@ struct Shell {
     exit: State<AppExit>,
 }
 
-fn is_quit_key(event: &KeyboardEventData) -> bool {
+pub(crate) fn is_quit_key(event: &KeyboardEventData) -> bool {
     event.modifiers.meta()
         && matches!(&event.key, Key::Character(letter) if letter.eq_ignore_ascii_case("q"))
 }

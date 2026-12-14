@@ -10,7 +10,9 @@ use crate::{
     color_code::{
         COLOR_CODE, color_code_field, invalid_color_code_text, parse_code, use_apply_on_blur,
     },
-    dialog_frame, dismiss_button, is_dialog_escape, message, overlay,
+    dialog_frame, dismiss_button,
+    field_key::field_key_down,
+    is_dialog_escape, message, overlay,
     rgb::{color_of, rgb_of},
     send,
 };
@@ -204,6 +206,7 @@ pub(crate) fn side_input(mut value: State<String>) -> Input {
     });
 
     Input::new(setter)
+        .on_pre_key_down(field_key_down)
         .on_validate(on_validate)
         .width(Size::px(120.))
 }

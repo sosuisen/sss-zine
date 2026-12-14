@@ -1,4 +1,6 @@
 use freya::prelude::*;
+
+use crate::field_key::field_key_down;
 use sss_zine_core::{LetterSpacing, LineHeight, ObjectId, TextSelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
@@ -100,6 +102,7 @@ impl Component for SpacingField {
             .child(
                 Input::new(setter)
                     .a11y_id(focus)
+                    .on_pre_key_down(field_key_down)
                     .enabled(target.is_some())
                     .maybe(kind == SpacingKind::LineHeight, |el| el.placeholder(AUTO))
                     .on_submit(move |_| focus.request_unfocus())

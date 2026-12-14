@@ -1,4 +1,6 @@
 use freya::prelude::*;
+
+use crate::field_key::field_key_down;
 use sss_zine_core::{FontSize, ObjectId, TextSelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
@@ -51,6 +53,7 @@ impl Component for FontSizeField {
             .child(
                 Input::new(setter)
                     .a11y_id(focus)
+                    .on_pre_key_down(field_key_down)
                     .on_submit(move |_| focus.request_unfocus())
                     .width(Size::px(FIELD_WIDTH)),
             )
