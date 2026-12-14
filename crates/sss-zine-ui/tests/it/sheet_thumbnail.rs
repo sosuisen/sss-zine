@@ -1,9 +1,15 @@
 use tempfile::TempDir;
 
-use super::sheet_view::{Area, assert_near, label_area, show_sheet};
+use super::background_image::{CLOSE, FIT, click_label, place};
+use super::sheet_view::{
+    Area, assert_near, drop_files, label_area, painted_color, plain_png, sheet_area, show_sheet,
+    wait_for_color,
+};
 use super::text::labelled_areas;
 
 const WINDOW: (f32, f32) = (1024., 768.);
+const WHITE: [u8; 3] = [255, 255, 255];
+const RED: [u8; 3] = [255, 0, 0];
 const SHEET_THUMBNAIL: &str = "台紙のサムネイル";
 
 fn thumbnail_area(runner: &freya_testing::prelude::TestingRunner) -> Area {
@@ -27,4 +33,31 @@ fn sheet_thumbnail_is_left_of_the_sheet_label_at_40px_high() {
         "{thumbnail:?} {sheet_label:?}"
     );
     assert_near(thumbnail.center().1, sheet_label.center().1);
+}
+
+// 台紙のサムネイルには、台紙の背景色と背景画像が描かれる。
+#[test]
+fn sheet_thumbnail_shows_the_background_color_and_image() {
+    let dir = TempDir::new().unwrap();
+    let (_, mut runner) = place(&dir, (600, 400), RED, FIT);
+    click_label(&mut runner, CLOSE);
+    let center = sheet_area(&runner).center();
+    wait_for_color(&mut runner, center, RED);
+
+    let thumbnail = thumbnail_area(&runner);
+    assert_eq!(painted_color(&mut runner, thumbnail.center()), RED);
+}
+
+// 台紙のサムネイルには、オブジェクトは描かれない。背景色だけが描かれる。
+#[test]
+fn sheet_thumbnail_does_not_show_the_objects() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
+    let center = sheet_area(&runner).center();
+    let file = plain_png(dir.path(), "sample.png", 600, RED);
+    drop_files(&mut runner, &[file], center);
+    wait_for_color(&mut runner, center, RED);
+
+    let thumbnail = thumbnail_area(&runner);
+    assert_eq!(painted_color(&mut runner, thumbnail.center()), WHITE);
 }
