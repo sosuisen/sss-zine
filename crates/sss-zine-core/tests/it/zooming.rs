@@ -148,3 +148,25 @@ fn opened_sheet_starts_from_the_fitted_scale() {
 
     assert_eq!(model.scale(), Some(0.4));
 }
+
+// 台紙のサイズを変えても、変えた倍率は残る。
+#[test]
+fn chosen_scale_stays_when_the_sheet_size_changes() {
+    let mut model = model_with_sheet_of(2000, 1000);
+    view_resized(&mut model, 832., 1000.);
+    zoom(&mut model, Zoom::In);
+
+    model.handle(Event::SheetSizeChanged(SheetSize::new(600, 400).unwrap()));
+
+    assert_eq!(model.scale(), Some(0.5));
+}
+
+// 台紙が表示領域に余白ごと収まるときは、台紙は表示領域の中央に置かれる。2000px×1000pxの台紙は、832px×1000pxの領域では40%で800px×400pxになり、左上は(16, 300)である。
+#[test]
+fn fitted_sheet_is_placed_at_the_center_of_the_view() {
+    let mut model = model_with_sheet_of(2000, 1000);
+
+    view_resized(&mut model, 832., 1000.);
+
+    assert_eq!(model.sheet_position(), Some((16., 300.)));
+}
