@@ -1,5 +1,3 @@
-use std::time::{Duration, Instant};
-
 use freya::prelude::*;
 use sss_zine_core::{
     Event as ModelEvent, ImageSelectedEvent, Model, Object, ResizeHandle, SelectedEvent, Selection,
@@ -64,7 +62,7 @@ impl Component for SheetView {
             || has_pending_image
             || *self.new_sheet.creating.read()
             || is_confirming_leave;
-        let moves = use_view_moves(is_modal, self.clock, (store, dispatcher, dialogs));
+        let moves = use_view_moves(is_modal, (store, dispatcher, dialogs));
         let is_dialog_shown = is_modal || *is_menu_open.read();
         use_selected_text_focus(store, &text_focuses, text_tools, is_dialog_shown);
         let editing = use_text_editing(store, dispatcher);
@@ -298,8 +296,6 @@ struct ViewMoves {
     is_shortcut_held: State<bool>,
     is_shift_held: State<bool>,
     is_space_held: State<bool>,
-    space_released_at: State<Option<Instant>>,
-    clock: State<Clock>,
     pan_from: State<Option<(f32, f32)>>,
     is_modal: bool,
     scrolling: Scrolling,
@@ -307,7 +303,6 @@ struct ViewMoves {
 
 fn use_view_moves(
     is_modal: bool,
-    clock: State<Clock>,
     (store, dispatcher, dialogs): (State<Store>, State<Dispatcher>, State<FileDialogs>),
 ) -> ViewMoves {
     ViewMoves {
@@ -315,8 +310,6 @@ fn use_view_moves(
         is_shortcut_held: use_state(|| false),
         is_shift_held: use_state(|| false),
         is_space_held: use_state(|| false),
-        space_released_at: use_state(|| None),
-        clock,
         pan_from: use_state(|| None),
         is_modal,
         scrolling: Scrolling {
@@ -403,24 +396,8 @@ impl SheetViewState {
         if !event.is_primary() {
             return;
         }
-        if !self.is_space_down() {
-            self.moves.is_space_held.set(false);
-            return;
-        }
         event.stop_propagation();
         self.moves.pan_from.set(Some(location_of(event)));
-    }
-
-    fn let_go_of_a_released_space(mut self) {
-        if self.moves.pan_from.peek().is_none() && !self.is_space_down() {
-            self.moves.is_space_held.set_if_modified(false);
-        }
-    }
-
-    fn is_space_down(&self) -> bool {
-        let released_at = *self.moves.space_released_at.peek();
-        *self.moves.is_space_held.peek()
-            && released_at.is_none_or(|at| self.moves.clock.peek().now() - at < SPACE_REPEAT_GAP)
     }
 
     fn pan_to(mut self, event: &Event<PointerEventData>) -> bool {
@@ -557,7 +534,6 @@ impl SheetViewState {
             self.moves
                 .is_space_held
                 .set_if_modified(!self.is_text_selected());
-            self.moves.space_released_at.set_if_modified(None);
         }
         if self.moves.is_modal || !is_held {
             return;
@@ -576,8 +552,7 @@ impl SheetViewState {
 
     fn on_key_up(mut self, event: &KeyboardEventData) {
         if event.code == Code::Space {
-            let now = self.moves.clock.peek().now();
-            self.moves.space_released_at.set(Some(now));
+            self.moves.is_space_held.set_if_modified(false);
         }
         let is_held =
             event.modifiers.contains(Modifiers::ctrl_or_meta()) && !is_shortcut_key(&event.key);
@@ -639,8 +614,6 @@ impl SheetViewState {
             .set_if_modified(Some((event.area.min_x(), event.area.min_y())));
     }
 }
-
-const SPACE_REPEAT_GAP: Duration = Duration::from_millis(600);
 
 const PAN_LAYER: i16 = BAR_LAYER - 1;
 
@@ -710,7 +683,6 @@ fn sheet_area(
                     })
                     .a11y_alt("表示を動かす手")
                     .on_pointer_down(move |event: Event<PointerEventData>| view.on_pan_down(&event))
-                    .on_pointer_move(move |_| view.let_go_of_a_released_space())
             }),
         )
         .children(scroll_bars(model, view.moves.scrolling))
