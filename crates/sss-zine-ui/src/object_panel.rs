@@ -178,13 +178,14 @@ pub(crate) fn object_panel(
                 .width(Size::fill())
                 .background((60, 60, 60))
                 .child(sheet_row(panel.is_settings))
-                .child(zoom_buttons(store, dispatcher, dialogs))
-                .child(sheet_status(sheet, model.scale())),
+                .child(zoom_buttons(model.scale(), store, dispatcher, dialogs))
+                .child(sheet_status(sheet)),
         )
         .into_element()
 }
 
 fn zoom_buttons(
+    scale: Option<f32>,
     store: State<Store>,
     dispatcher: State<Dispatcher>,
     dialogs: State<FileDialogs>,
@@ -214,6 +215,11 @@ fn zoom_buttons(
         .cross_align(Alignment::Center)
         .padding((0., 8., 8., 8.))
         .spacing(8.)
+        .maybe_child(scale.map(|scale| {
+            label()
+                .max_lines(1)
+                .text(format!("{}%", (scale * 100.).round()))
+        }))
         .child(button("－", Zoom::Out))
         .child(button("＋", Zoom::In))
         .child(button("100%", Zoom::Actual))
@@ -224,9 +230,9 @@ fn zoom_buttons(
         ))
 }
 
-fn sheet_status(sheet: &Sheet, scale: Option<f32>) -> Rect {
+fn sheet_status(sheet: &Sheet) -> Rect {
     let size = sheet.size();
-    let mut status = rect()
+    rect()
         .horizontal()
         .width(Size::fill())
         .padding((0., 8., 8., 8.))
@@ -235,15 +241,7 @@ fn sheet_status(sheet: &Sheet, scale: Option<f32>) -> Rect {
             label()
                 .max_lines(1)
                 .text(format!("{}px × {}px", size.width(), size.height())),
-        );
-    if let Some(scale) = scale {
-        status = status.child(
-            label()
-                .max_lines(1)
-                .text(format!("{}%", (scale * 100.).round())),
-        );
-    }
-    status
+        )
 }
 
 fn top_buttons(

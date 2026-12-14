@@ -87,9 +87,9 @@ fn toolbar_is_left_of_the_object_panel() {
     assert_near(toolbar.right(), panel.left);
 }
 
-// 台紙のサイズと表示倍率は、パネルの「台紙」の行の下に、この順で1行に並ぶ。ツールバーには出ない。
+// 台紙のサイズと表示倍率は、パネルの「台紙」の行の下に表示される。ツールバーには出ない。
 #[test]
-fn sheet_size_and_scale_are_on_one_line_below_the_sheet_row_in_the_panel() {
+fn sheet_size_and_scale_are_below_the_sheet_row_in_the_panel() {
     let dir = TempDir::new().unwrap();
 
     let runner = show_sheet(dir.path(), (1024., 768.), (3000, 1000));
@@ -102,8 +102,7 @@ fn sheet_size_and_scale_are_on_one_line_below_the_sheet_row_in_the_panel() {
     assert!(is_inside(size, panel) && is_inside(scale, panel));
     assert!(!is_inside(size, toolbar) && !is_inside(scale, toolbar));
     assert!(size.top >= row.bottom(), "{size:?} {row:?}");
-    assert_near(size.top, scale.top);
-    assert!(size.right() <= scale.left, "{size:?} {scale:?}");
+    assert!(scale.top >= row.bottom(), "{scale:?} {row:?}");
 }
 
 // 項目が多くてパネルがスクロールするときも、台紙のサイズと表示倍率の行は、「台紙」の行の下で、パネルの一番下にある。
