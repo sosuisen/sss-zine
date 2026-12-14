@@ -4,7 +4,9 @@ use tempfile::TempDir;
 
 use super::SHORTCUT_KEY;
 use super::dragging::{drag, point, send_right_button};
-use super::sheet_view::{assert_near, label_area, sheet_area, show_sheet, toolbar_area};
+use super::sheet_view::{
+    assert_near, drop_files, image_areas, label_area, png, sheet_area, show_sheet, toolbar_area,
+};
 use super::text::labelled_areas;
 use super::zooming::release_shortcut_key;
 
@@ -293,4 +295,26 @@ fn scroll_bars_stop_short_only_where_they_meet() {
     assert_near(horizontal.bottom(), WINDOW.1);
     assert_near(vertical.bottom(), horizontal.top);
     assert_near(horizontal.right(), vertical.left);
+}
+
+// 表示を動かしたあとでも、台紙の画像は、ドラッグしたカーソルの動いた分だけ動く。
+#[test]
+fn image_follows_the_cursor_after_the_view_moves() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    let file = png(dir.path(), "sample.png", 200, 100);
+    let center = (WINDOW.0 / 2., WINDOW.1 / 2.);
+    drop_files(&mut runner, &[file], center);
+    let dropped = image_areas(&runner)[0];
+    turn_wheel(&mut runner, center, (-30., -40.));
+    let before = image_areas(&runner)[0];
+    assert_near(before.left, dropped.left - 30.);
+    assert_near(before.top, dropped.top - 40.);
+    let start = before.center();
+
+    drag(&mut runner, start, (start.0 + 50., start.1 + 20.));
+
+    let after = image_areas(&runner)[0];
+    assert_near(after.left, before.left + 50.);
+    assert_near(after.top, before.top + 20.);
 }
