@@ -152,3 +152,19 @@ fn shortcut_key_and_wheel_zoom_at_the_pointer() {
     assert_near(back.left, before.left);
     assert_near(back.top, before.top);
 }
+
+// ショートカットのキーを押さずにホイールを回しても、倍率は変わらない。キーを離した後に回しても、変わらない。
+#[test]
+fn wheel_without_the_shortcut_key_changes_nothing() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (300, 200));
+    let center = sheet_area(&runner).center();
+
+    turn_wheel(&mut runner, center, 53.);
+    assert_near(sheet_area(&runner).width, 300.);
+
+    hold_shortcut_key(&mut runner);
+    release_shortcut_key(&mut runner);
+    turn_wheel(&mut runner, center, 53.);
+    assert_near(sheet_area(&runner).width, 300.);
+}
