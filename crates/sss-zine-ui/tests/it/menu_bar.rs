@@ -141,3 +141,17 @@ fn leaving_items_of_the_menu_bar_ask_first_with_unsaved_changes() {
         assert_eq!(dialog.open_asked(), 0, "{command:?}");
     }
 }
+
+// 台紙を作る前は、メニューバーの「保存」「別名で保存...」は何もしない。
+#[test]
+fn save_items_of_the_menu_bar_do_nothing_before_the_sheet() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::answering(dir.path().join("sample.zine"));
+    let menu_bar = MenuBar::new();
+    let mut runner = start(&dir, &dialog, &menu_bar);
+
+    press(&mut runner, &menu_bar, MenuCommand::Save);
+    press(&mut runner, &menu_bar, MenuCommand::SaveAs);
+
+    assert!(dialog.asked().is_empty());
+}
