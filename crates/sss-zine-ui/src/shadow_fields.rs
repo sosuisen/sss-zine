@@ -69,21 +69,21 @@ impl Component for ShadowFields {
                 X,
                 x,
                 (x_focus, enabled),
-                |text| ShadowOffset::parse(text).ok(),
+                (|text| ShadowOffset::parse(text).ok(), offset_range()),
                 move |x| send(TextSelectedEvent::ShadowXChanged(x)),
             ))
             .child(percent_field(
                 Y,
                 y,
                 (y_focus, enabled),
-                |text| ShadowOffset::parse(text).ok(),
+                (|text| ShadowOffset::parse(text).ok(), offset_range()),
                 move |y| send(TextSelectedEvent::ShadowYChanged(y)),
             ))
             .child(percent_field(
                 BLUR,
                 blur,
                 (blur_focus, enabled),
-                |text| ShadowBlur::parse(text).ok(),
+                (|text| ShadowBlur::parse(text).ok(), blur_range()),
                 move |blur| send(TextSelectedEvent::ShadowBlurChanged(blur)),
             ))
             .child(
@@ -106,7 +106,7 @@ fn percent_field<T: 'static>(
     (name, shown_name): (&'static str, &'static str),
     mut text: State<String>,
     (focus, enabled): (AccessibilityId, bool),
-    parse: fn(&str) -> Option<T>,
+    (parse, range): (fn(&str) -> Option<T>, String),
     on_valid: impl Fn(T) + 'static,
 ) -> Rect {
     let setter = WritableSetter::new(text, move |typed: String| {
@@ -133,4 +133,13 @@ fn percent_field<T: 'static>(
                 .width(Size::px(FIELD_WIDTH)),
         )
         .child(label().margin((0., 0., 0., 6.)).text("%"))
+        .child(label().margin((0., 0., 0., 8.)).text(range))
+}
+
+fn offset_range() -> String {
+    format!("({}%-{}%)", ShadowOffset::MIN, ShadowOffset::MAX)
+}
+
+fn blur_range() -> String {
+    format!("({}%-{}%)", ShadowBlur::MIN, ShadowBlur::MAX)
 }
