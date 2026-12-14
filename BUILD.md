@@ -133,9 +133,10 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace --no-fail-fast
 ```
 
-The job `ci` passes only when the jobs `windows` and `macos` both pass.
+The job `ci` passes only when the jobs `changes`, `windows` and `macos` all pass.
 The ruleset of `main` requires the job `ci`. So a pull request needs both Windows and macOS.
-Before a pull request, run the checks that your own machine can run. The CI runs the checks of the other OS.
+Before a pull request, run the checks that your own machine can run.
+The CI runs the checks on both Windows and macOS.
 
 A warning from Clippy or rustdoc fails the CI.
 The CI does not run the mutation tests. Run them on your machine before a pull request.

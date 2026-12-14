@@ -129,11 +129,11 @@ jobs:
         if: needs.changes.outputs.needed == 'true'
         run: cargo test --workspace --no-fail-fast
 
-  # `!cancelled()`: a job whose `needs` failed is skipped, and a skipped required check passes.
-  # This job runs after a failure too, and fails.
+  # `always()`: a job whose `needs` failed is skipped, and a skipped required check passes.
+  # This job runs after a failure and after a cancel too, and fails.
   ci:
     needs: [changes, windows, macos]
-    if: ${{ !cancelled() }}
+    if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
