@@ -1,9 +1,9 @@
 use freya::prelude::*;
 
-use crate::{is_quit_key, text_editor::SHORTCUT_LETTERS};
+use crate::text_editor::SHORTCUT_LETTERS;
 
 pub(crate) fn field_key_down(event: Event<KeyboardEventData>) -> bool {
-    if is_quit_key(&event) || is_meta_letter_for_the_app(&event) {
+    if is_meta_letter_for_the_app(&event) {
         return false;
     }
     match &event.key {

@@ -164,7 +164,7 @@ struct Shell {
     exit: State<AppExit>,
 }
 
-pub(crate) fn is_quit_key(event: &KeyboardEventData) -> bool {
+fn is_quit_key(event: &KeyboardEventData) -> bool {
     event.modifiers.meta()
         && matches!(&event.key, Key::Character(letter) if letter.eq_ignore_ascii_case("q"))
 }
