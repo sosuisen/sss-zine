@@ -7,6 +7,8 @@ use futures_channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
 pub enum MenuCommand {
     /// Makes a new sheet.
     New,
+    /// Opens a save file.
+    Open,
 }
 
 /// The menu bar of the OS, which takes the place of the file menu of the window.

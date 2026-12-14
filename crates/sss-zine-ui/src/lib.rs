@@ -93,12 +93,16 @@ pub fn root(
         let commands = menu_bar.as_ref().and_then(MenuBar::take_commands);
         if let Some(mut commands) = commands {
             spawn(async move {
-                while let Some(_command) = commands.next().await {
+                while let Some(command) = commands.next().await {
+                    let leave = match command {
+                        MenuCommand::New => Leave::New,
+                        MenuCommand::Open => Leave::Open,
+                    };
                     send(
                         store,
                         dispatcher,
                         dialogs,
-                        ModelEvent::LeaveRequested(Leave::New),
+                        ModelEvent::LeaveRequested(leave),
                     );
                 }
             });
