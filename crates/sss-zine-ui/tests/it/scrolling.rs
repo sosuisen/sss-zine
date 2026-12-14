@@ -494,3 +494,41 @@ fn space_key_held_stops_moving_the_view_when_a_text_gets_selected() {
     assert_near(sheet_area(&runner).left, before.left);
     assert_near(sheet_area(&runner).top, before.top);
 }
+
+// ドラッグの途中でスペースキーを離すと、そこで表示は止まり、続けてポインターを動かしても動かない。
+#[test]
+fn releasing_the_space_key_during_a_drag_stops_the_view() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    let before = sheet_area(&runner);
+    let from = (WINDOW.0 / 2., WINDOW.1 / 2.);
+    send_space(&mut runner, KeyboardEventName::KeyDown);
+    runner.press_cursor(point(from));
+    runner.move_cursor(point((from.0 - 30., from.1)));
+    runner.sync_and_update();
+
+    send_space(&mut runner, KeyboardEventName::KeyUp);
+    runner.move_cursor(point((from.0 - 90., from.1)));
+    runner.sync_and_update();
+    runner.release_cursor(point((from.0 - 90., from.1)));
+
+    assert_near(sheet_area(&runner).left, before.left - 30.);
+}
+
+// スペースキーを押したままでも、ボタンを離したあとにポインターを動かすと、表示は動かない。
+#[test]
+fn moving_the_pointer_after_a_space_drag_ends_moves_nothing() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    let from = (WINDOW.0 / 2., WINDOW.1 / 2.);
+    send_space(&mut runner, KeyboardEventName::KeyDown);
+    drag(&mut runner, from, (from.0 - 30., from.1));
+    runner.release_cursor(point((from.0 - 30., from.1)));
+    runner.sync_and_update();
+    let before = sheet_area(&runner);
+
+    runner.move_cursor(point((from.0 - 90., from.1)));
+    runner.sync_and_update();
+
+    assert_near(sheet_area(&runner).left, before.left);
+}
