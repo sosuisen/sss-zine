@@ -16,6 +16,7 @@ const SAVE_FAILED: &str = "保存できませんでした";
 const EXPORT_FAILED: &str = "書き出せませんでした。";
 
 const FAILED_COLOR: (u8, u8, u8) = (255, 140, 140);
+const CALLOUT_LAYER: i16 = 900;
 
 #[derive(Clone, Copy)]
 pub(crate) struct TextTools {
@@ -66,9 +67,6 @@ pub(crate) fn toolbar(
     if model.has_export_failed() {
         toolbar = toolbar.child(label().color(FAILED_COLOR).text(EXPORT_FAILED));
     }
-    if let Some(failure) = model.open_failure() {
-        toolbar = toolbar.child(label().color(FAILED_COLOR).text(open_failure_text(failure)));
-    }
     if let Some(text) = model.selected_object().and_then(Object::as_text) {
         toolbar = toolbar.child(
             rect()
@@ -103,5 +101,16 @@ pub(crate) fn toolbar(
                 })),
         );
     }
-    toolbar
+    let mut callouts = rect().width(Size::fill()).height(Size::px(0.));
+    if let Some(failure) = model.open_failure() {
+        callouts = callouts.child(
+            rect()
+                .layer(Layer::Relative(CALLOUT_LAYER))
+                .margin(8.)
+                .padding(8.)
+                .background((60, 60, 60))
+                .child(label().color(FAILED_COLOR).text(open_failure_text(failure))),
+        );
+    }
+    rect().width(Size::fill()).child(toolbar).child(callouts)
 }
