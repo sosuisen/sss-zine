@@ -2,7 +2,9 @@ use freya::prelude::*;
 use sss_zine_core::{ObjectId, RgbColor, ShadowBlur, ShadowOffset, TextSelectedEvent, TextShadow};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::{color_code::color_code_field_when, text_target::TextTarget};
+use crate::{
+    color_code::color_code_field_when, shown_text::use_shown_text, text_target::TextTarget,
+};
 
 const X: (&str, &str) = ("影の横のずれ", "横のずれ");
 const Y: (&str, &str) = ("影の縦のずれ", "縦のずれ");
@@ -23,13 +25,30 @@ impl Component for ShadowFields {
     fn render(&self) -> impl IntoElement {
         let shadow = self.selected.map(|(_, shadow)| shadow);
         let [x_focus, y_focus, blur_focus, color_focus] = self.focuses;
-        let x = use_shown_text(shadow.map(|shadow| shadow.x().get().to_string()), x_focus);
-        let y = use_shown_text(shadow.map(|shadow| shadow.y().get().to_string()), y_focus);
+        let x = use_shown_text(
+            shadow
+                .map(|shadow| shadow.x().get().to_string())
+                .unwrap_or_default(),
+            x_focus,
+        );
+        let y = use_shown_text(
+            shadow
+                .map(|shadow| shadow.y().get().to_string())
+                .unwrap_or_default(),
+            y_focus,
+        );
         let blur = use_shown_text(
-            shadow.map(|shadow| shadow.blur().get().to_string()),
+            shadow
+                .map(|shadow| shadow.blur().get().to_string())
+                .unwrap_or_default(),
             blur_focus,
         );
-        let color = use_shown_text(shadow.map(|shadow| shadow.color().to_hex()), color_focus);
+        let color = use_shown_text(
+            shadow
+                .map(|shadow| shadow.color().to_hex())
+                .unwrap_or_default(),
+            color_focus,
+        );
         let shown = use_state(|| true);
         let (store, dispatcher) = (self.store, self.dispatcher);
         let target = self.selected.map(|(id, _)| TextTarget {
@@ -81,21 +100,6 @@ impl Component for ShadowFields {
                     )),
             )
     }
-}
-
-fn use_shown_text(value: Option<String>, focus: AccessibilityId) -> State<String> {
-    let value = value.unwrap_or_default();
-    let mut text = use_state({
-        let value = value.clone();
-        move || value
-    });
-    let is_focused = use_focus(focus)().is_focused();
-    use_side_effect_with_deps(&(value, is_focused), move |(value, is_focused)| {
-        if !*is_focused {
-            text.set_if_modified(value.clone());
-        }
-    });
-    text
 }
 
 fn percent_field<T: 'static>(

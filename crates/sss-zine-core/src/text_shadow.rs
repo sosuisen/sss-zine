@@ -1,4 +1,7 @@
-use crate::{RgbColor, digits::half_width_digits};
+use crate::{
+    RgbColor,
+    digits::{half_width_digits, signed_whole_number},
+};
 
 /// The shadow drawn under the characters of a text object.
 ///
@@ -104,15 +107,7 @@ impl ShadowOffset {
     /// a digit, except for the minus sign at the start. Returns it also when the number is
     /// outside the range.
     pub fn parse(text: &str) -> Result<Self, ShadowOffsetError> {
-        let (sign, digits) = match text.strip_prefix(['-', '－']) {
-            Some(digits) => (-1, digits),
-            None => (1, text),
-        };
-        let magnitude: i32 = half_width_digits(digits)
-            .ok_or(ShadowOffsetError)?
-            .parse()
-            .map_err(|_| ShadowOffsetError)?;
-        Self::new(sign * magnitude)
+        Self::new(signed_whole_number(text).ok_or(ShadowOffsetError)?)
     }
 
     /// Returns the offset in percent of the font size.
