@@ -383,3 +383,24 @@ fn zoom_row_fits_in_the_panel_at_800_percent() {
         "{fit:?} {panel:?}"
     );
 }
+
+// 表示倍率の桁が変わっても、倍率の右のボタンは横に動かない。
+#[test]
+fn zoom_buttons_stay_in_place_when_the_scale_changes_its_digits() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (300, 200));
+    let plus_left =
+        |runner: &TestingRunner| label_area(runner, |label| label == "＋").unwrap().left;
+    press_button(&mut runner, "－");
+    press_button(&mut runner, "－");
+    let (_, small) = super::sheet_view::scale_label(&runner);
+    let before = plus_left(&runner);
+
+    for _ in 0..12 {
+        press_button(&mut runner, "＋");
+    }
+
+    let (_, large) = super::sheet_view::scale_label(&runner);
+    assert!(small < 100 && large == 800, "{small} {large}");
+    assert_near(plus_left(&runner), before);
+}
