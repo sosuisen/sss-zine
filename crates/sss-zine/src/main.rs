@@ -33,6 +33,7 @@ fn main() {
                     families.clone(),
                     Clock::system(),
                     exit.clone(),
+                    None,
                 )
             })
             .with_title("sss-zine")

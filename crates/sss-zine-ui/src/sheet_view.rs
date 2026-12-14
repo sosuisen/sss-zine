@@ -31,6 +31,7 @@ pub(crate) struct SheetView {
     pub(crate) families: State<FontFamilies>,
     pub(crate) clock: State<Clock>,
     pub(crate) format: FormatPlace,
+    pub(crate) has_file_menu: bool,
     pub(crate) new_sheet: NewSheet,
 }
 
@@ -100,13 +101,13 @@ impl Component for SheetView {
             })
             .on_global_file_hover(move |_| is_file_over.set(true))
             .on_global_file_hover_cancelled(move |_| is_file_over.set(false))
-            .child(FileMenu {
+            .maybe_child(self.has_file_menu.then_some(FileMenu {
                 store,
                 dispatcher,
                 dialogs,
                 new_sheet: self.new_sheet,
                 is_open: is_menu_open,
-            })
+            }))
             .child(work_area(
                 toolbar(
                     model,
