@@ -148,6 +148,20 @@ fn fitted_sheet_has_no_scroll_bar() {
     assert_eq!(model.scroll_bar(ScrollAxis::Vertical), None);
 }
 
+// ウィンドウに合わせた倍率では、表示の領域が余白の分より狭くても、スクロールバーはない。台紙は、動かせないためである。
+#[test]
+fn fitted_sheet_in_a_view_narrower_than_the_margins_has_no_scroll_bar() {
+    let mut model = Model::new(None);
+    model.handle(Event::SheetSizeChosen(SheetSize::new(2000, 1000).unwrap()));
+    model.handle(Event::ViewResized {
+        width: 20.,
+        height: 20.,
+    });
+
+    assert_eq!(model.scroll_bar(ScrollAxis::Horizontal), None);
+    assert_eq!(model.scroll_bar(ScrollAxis::Vertical), None);
+}
+
 const HALFWAY_BAR: ScrollBar = ScrollBar {
     content_length: 1000.,
     view_length: 250.,
