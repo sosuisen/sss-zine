@@ -17,6 +17,7 @@ use sss_zine_ui::{MenuBar, MenuCommand};
 const APP_NAME: &str = "sss-zine";
 const FILE: &str = "ファイル";
 const QUIT_KEY: &str = "CmdOrCtrl+Q";
+const SAVE_KEY: &str = "CmdOrCtrl+S";
 const FILE_ITEMS: [MenuCommand; 4] = [
     MenuCommand::New,
     MenuCommand::Open,
@@ -69,7 +70,7 @@ fn menu() -> Menu {
         ],
     )
     .expect("the app menu is made from fixed items");
-    let file_items = FILE_ITEMS.map(|command| item(command, command.text(), None));
+    let file_items = FILE_ITEMS.map(|command| item(command, command.text(), key_of(command)));
     let file_items: Vec<&dyn muda::IsMenuItem> = file_items
         .iter()
         .map(|item| item as &dyn muda::IsMenuItem)
@@ -77,6 +78,10 @@ fn menu() -> Menu {
     let file = Submenu::with_items(FILE, true, &file_items)
         .expect("the file menu is made from fixed items");
     Menu::with_items(&[&app, &file]).expect("the menu bar is made from fixed menus")
+}
+
+fn key_of(command: MenuCommand) -> Option<&'static str> {
+    (command == MenuCommand::Save).then_some(SAVE_KEY)
 }
 
 fn item(command: MenuCommand, text: &str, key: Option<&str>) -> MenuItem {
