@@ -196,7 +196,7 @@ fn close_requested(mut store: State<Store>, dispatcher: State<Dispatcher>) -> Cl
     CloseDecision::KeepOpen
 }
 
-fn is_save_key(event: &KeyboardEventData) -> bool {
+pub(crate) fn is_save_key(event: &KeyboardEventData) -> bool {
     event.modifiers.contains(Modifiers::ctrl_or_meta())
         && matches!(&event.key, Key::Character(letter) if letter == "s")
 }
