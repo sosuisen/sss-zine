@@ -118,7 +118,7 @@ fn release_shortcut_key(runner: &mut TestingRunner) {
         name: KeyboardEventName::KeyUp,
         key: shortcut_key(),
         code: Code::Unidentified,
-        modifiers: Modifiers::default(),
+        modifiers: SHORTCUT_KEY,
     });
     runner.sync_and_update();
 }
