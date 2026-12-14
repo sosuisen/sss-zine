@@ -37,3 +37,40 @@ fn zoom_out_from_a_fitted_scale_goes_to_the_next_step_below() {
 
     assert_eq!(model.scale(), Some(0.33));
 }
+
+// 段の上の倍率からは、拡大で隣の段へ進む。10%から拡大を続けると、25%、33%、50%、67%、75%、100%、125%、150%、200%、300%、400%、800%の順に進む。
+#[test]
+fn zoom_in_goes_through_every_step_up_to_800_percent() {
+    let mut model = model_with_sheet_of(2000, 1000);
+    view_resized(&mut model, 832., 1000.);
+    zoom(&mut model, Zoom::Out);
+    zoom(&mut model, Zoom::Out);
+    zoom(&mut model, Zoom::Out);
+    assert_eq!(model.scale(), Some(0.1));
+
+    let mut scales = Vec::new();
+    for _ in 0..12 {
+        zoom(&mut model, Zoom::In);
+        scales.push(model.scale().unwrap());
+    }
+
+    assert_eq!(
+        scales,
+        [0.25, 0.33, 0.5, 0.67, 0.75, 1., 1.25, 1.5, 2., 3., 4., 8.]
+    );
+}
+
+// 800%で拡大しても、倍率は変わらない。
+#[test]
+fn zoom_in_at_800_percent_changes_nothing() {
+    let mut model = model_with_sheet_of(2000, 1000);
+    view_resized(&mut model, 832., 1000.);
+    for _ in 0..12 {
+        zoom(&mut model, Zoom::In);
+    }
+    assert_eq!(model.scale(), Some(8.));
+
+    zoom(&mut model, Zoom::In);
+
+    assert_eq!(model.scale(), Some(8.));
+}
