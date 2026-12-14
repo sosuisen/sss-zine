@@ -497,12 +497,19 @@ impl SheetViewState {
     }
 
     fn on_wheel(self, event: &WheelEventData) {
+        if self.zoom.is_modal {
+            return;
+        }
+        if !*self.zoom.is_shortcut_held.peek() {
+            self.send(ModelEvent::Scrolled {
+                dx: -event.delta_x as f32,
+                dy: -event.delta_y as f32,
+            });
+            return;
+        }
         let Some(origin) = *self.zoom.view_origin.peek() else {
             return;
         };
-        if self.zoom.is_modal || !*self.zoom.is_shortcut_held.peek() {
-            return;
-        }
         let zoom = if event.delta_y > 0. {
             Zoom::In
         } else if event.delta_y < 0. {
