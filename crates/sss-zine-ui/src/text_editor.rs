@@ -185,9 +185,9 @@ fn editor_key(event: &KeyboardEventData) -> Option<Key> {
     match &event.key {
         Key::Character(letter) if has_shortcut_key => {
             let letter = letter.to_lowercase();
-            SHORTCUT_LETTERS
-                .contains(&letter.as_str())
-                .then_some(Key::Character(letter))
+            (event.modifiers.contains(Modifiers::ctrl_or_meta())
+                && SHORTCUT_LETTERS.contains(&letter.as_str()))
+            .then_some(Key::Character(letter))
         }
         key => Some(key.clone()),
     }
