@@ -36,6 +36,7 @@ mod text_target;
 mod toolbar;
 
 use freya::prelude::*;
+use futures_util::StreamExt;
 use std::{cell::Cell, path::PathBuf, rc::Rc};
 
 use sss_zine_core::{Event as ModelEvent, Leave, OpenFailure, ScreenEffect};
@@ -48,7 +49,7 @@ pub use file_dialogs::FileDialogs;
 pub use font_families::FontFamilies;
 use format_dialog::FormatPlace;
 use icon_button::{Icon, IconButton};
-pub use menu_bar::MenuBar;
+pub use menu_bar::{MenuBar, MenuCommand};
 pub use objects::shown_handles;
 use sheet_png::draw_sheet_png;
 use sheet_size_dialog::SheetSizeDialog;
@@ -88,6 +89,21 @@ pub fn root(
     let format = FormatPlace::new();
     use_provide_context(|| Shell { creating, exit });
     use_hook(|| close_guard.guard_close(move || close_requested(store, dispatcher)));
+    use_hook(|| {
+        let commands = menu_bar.as_ref().and_then(MenuBar::take_commands);
+        if let Some(mut commands) = commands {
+            spawn(async move {
+                while let Some(_command) = commands.next().await {
+                    send(
+                        store,
+                        dispatcher,
+                        dialogs,
+                        ModelEvent::LeaveRequested(Leave::New),
+                    );
+                }
+            });
+        }
+    });
     let size_dialog = (*creating.read()).then_some(SheetSizeDialog {
         store,
         dispatcher,
