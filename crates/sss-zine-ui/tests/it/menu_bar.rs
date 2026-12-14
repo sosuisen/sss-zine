@@ -5,6 +5,7 @@ use sss_zine_ui::{AppExit, MenuBar, MenuCommand};
 use tempfile::TempDir;
 
 use super::leaving::has_label;
+use super::saving::FakeDialog;
 use super::sheet_view::{cancelled_dialogs, show_sheet_with_menu_bar, start_with_menu_bar};
 
 const FILE: &str = "ファイル";
@@ -13,6 +14,15 @@ const SHEET_SIZE: &str = "台紙サイズ";
 fn press(runner: &mut TestingRunner, menu_bar: &MenuBar, command: MenuCommand) {
     menu_bar.press(command);
     runner.poll_n(Duration::from_millis(1), 3);
+}
+
+fn start(dir: &TempDir, dialog: &FakeDialog, menu_bar: &MenuBar) -> TestingRunner {
+    start_with_menu_bar(
+        dir.path(),
+        dialog.dialogs(),
+        AppExit::new(|| ()),
+        menu_bar.clone(),
+    )
 }
 
 fn show_sheet(dir: &TempDir, menu_bar: &MenuBar) -> TestingRunner {
@@ -54,4 +64,17 @@ fn new_item_of_the_menu_bar_shows_the_size_dialog_before_the_sheet() {
     press(&mut runner, &menu_bar, MenuCommand::New);
 
     assert!(has_label(&runner, SHEET_SIZE));
+}
+
+// メニューバーの「開く...」で、開くファイルを尋ねる。
+#[test]
+fn open_item_of_the_menu_bar_asks_the_file_to_open() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::default();
+    let menu_bar = MenuBar::new();
+    let mut runner = start(&dir, &dialog, &menu_bar);
+
+    press(&mut runner, &menu_bar, MenuCommand::Open);
+
+    assert_eq!(dialog.open_asked(), 1);
 }
