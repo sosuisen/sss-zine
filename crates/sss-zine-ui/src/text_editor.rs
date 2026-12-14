@@ -9,7 +9,7 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::objects::text_frame;
 
-const SHORTCUT_LETTERS: [&str; 6] = ["a", "c", "x", "v", "z", "y"];
+pub(crate) const SHORTCUT_LETTERS: [&str; 6] = ["a", "c", "x", "v", "z", "y"];
 
 type LaidOut = Rc<RefCell<Option<(ObjectId, String)>>>;
 
