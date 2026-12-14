@@ -319,3 +319,29 @@ fn image_follows_the_cursor_after_the_view_moves() {
     assert_near(after.left, before.left + 50.);
     assert_near(after.top, before.top + 20.);
 }
+
+fn send_space(runner: &mut TestingRunner, name: KeyboardEventName) {
+    runner.send_event(PlatformEvent::Keyboard {
+        name,
+        key: Key::Character(" ".to_owned()),
+        code: Code::Space,
+        modifiers: Modifiers::empty(),
+    });
+    runner.sync_and_update();
+}
+
+// スペースキーを押したまま台紙をドラッグすると、台紙がカーソルについて動く。左上へ60px、40pxドラッグすると、台紙も左上へ60px、40px動く。
+#[test]
+fn dragging_with_the_space_key_held_moves_the_sheet_with_the_cursor() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    let before = sheet_area(&runner);
+    let from = (WINDOW.0 / 2., WINDOW.1 / 2.);
+    send_space(&mut runner, KeyboardEventName::KeyDown);
+
+    drag(&mut runner, from, (from.0 - 60., from.1 - 40.));
+
+    let after = sheet_area(&runner);
+    assert_near(after.left, before.left - 60.);
+    assert_near(after.top, before.top - 40.);
+}
