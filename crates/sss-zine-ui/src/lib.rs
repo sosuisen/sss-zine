@@ -94,16 +94,21 @@ pub fn root(
         if let Some(mut commands) = commands {
             spawn(async move {
                 while let Some(command) = commands.next().await {
-                    let leave = match command {
-                        MenuCommand::New => Leave::New,
-                        MenuCommand::Open => Leave::Open,
-                    };
-                    send(
-                        store,
-                        dispatcher,
-                        dialogs,
-                        ModelEvent::LeaveRequested(leave),
-                    );
+                    match command {
+                        MenuCommand::New => send(
+                            store,
+                            dispatcher,
+                            dialogs,
+                            ModelEvent::LeaveRequested(Leave::New),
+                        ),
+                        MenuCommand::Open => send(
+                            store,
+                            dispatcher,
+                            dialogs,
+                            ModelEvent::LeaveRequested(Leave::Open),
+                        ),
+                        MenuCommand::Save => press_save(store, dispatcher, dialogs),
+                    }
                 }
             });
         }
