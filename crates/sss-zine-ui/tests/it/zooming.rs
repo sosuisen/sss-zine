@@ -1,0 +1,36 @@
+use freya::prelude::*;
+use freya_testing::prelude::*;
+use tempfile::TempDir;
+
+use super::SHORTCUT_KEY;
+use super::leaving::has_label;
+use super::sheet_view::{assert_near, sheet_area, show_sheet};
+
+const WINDOW: (f32, f32) = (1024., 768.);
+
+fn key_down(runner: &mut TestingRunner, key: Key, modifiers: Modifiers) {
+    runner.send_event(PlatformEvent::Keyboard {
+        name: KeyboardEventName::KeyDown,
+        key,
+        code: Code::Unidentified,
+        modifiers,
+    });
+    runner.sync_and_update();
+    runner.sync_and_update();
+}
+
+fn press_with_shortcut_key(runner: &mut TestingRunner, character: &str) {
+    key_down(runner, Key::Character(character.to_owned()), SHORTCUT_KEY);
+}
+
+// ショートカットのキー（macOSではCmd、ほかのOSではCtrl）を押しながら「+」を打つと、台紙が1段大きく表示される。100%の台紙は125%になり、パネルの倍率も125%になる。
+#[test]
+fn shortcut_key_and_plus_zoom_in() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (300, 200));
+
+    press_with_shortcut_key(&mut runner, "+");
+
+    assert_near(sheet_area(&runner).width, 375.);
+    assert!(has_label(&runner, "125%"));
+}
