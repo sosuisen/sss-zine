@@ -230,6 +230,22 @@ fn dialog_area(runner: &TestingRunner) -> Area {
         .expect("missing the format dialog")
 }
 
+// 欄の右の範囲は、どちらの欄でも折り返さず、欄の名前と同じ1行の高さで出る。
+#[test]
+fn ranges_of_the_fields_stay_on_one_line() {
+    let (_dir, runner) = with_dialog();
+
+    for (name, range) in [(LETTER_SPACING, "(-50%-200%)"), (LINE_HEIGHT, "(50%-500%)")] {
+        let name_area = label_area(&runner, |text| text == name).expect("missing the name");
+        let range_area = label_area(&runner, |text| text == range).expect("missing the range");
+
+        assert!(
+            range_area.height <= name_area.height * 1.5,
+            "{range}: {range_area:?} {name_area:?}"
+        );
+    }
+}
+
 // 文字の間隔の欄の右に、受け入れる範囲の「(-50%-200%)」が、ダイアログの中に収まって出る。
 #[test]
 fn letter_spacing_field_shows_its_range_on_its_right() {
