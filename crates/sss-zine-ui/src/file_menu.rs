@@ -1,36 +1,20 @@
 use freya::prelude::*;
-use sss_zine_core::{Event as ModelEvent, Leave};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::{FileDialogs, NewSheet, PressedInside, press_save, send};
+use crate::{FileDialogs, MenuCommand, NewSheet, PressedInside, press_menu_item};
 
 const FILE: &str = "ファイル";
 const BAR_TEXT: (u8, u8, u8) = (255, 255, 255);
 const BAR_HOVER: (u8, u8, u8) = (70, 70, 70);
 const DISABLED_COLOR: (u8, u8, u8) = (160, 160, 160);
 
-#[derive(Clone, Copy, PartialEq)]
-enum Item {
-    New,
-    Open,
-    Save,
-    SaveAs,
-    Quit,
-}
-
-const ITEMS: [Item; 5] = [Item::New, Item::Open, Item::Save, Item::SaveAs, Item::Quit];
-
-impl Item {
-    fn text(self) -> &'static str {
-        match self {
-            Self::New => "新規...",
-            Self::Open => "開く...",
-            Self::Save => "保存",
-            Self::SaveAs => "別名で保存...",
-            Self::Quit => "終了",
-        }
-    }
-}
+const ITEMS: [MenuCommand; 5] = [
+    MenuCommand::New,
+    MenuCommand::Open,
+    MenuCommand::Save,
+    MenuCommand::SaveAs,
+    MenuCommand::Quit,
+];
 
 #[derive(PartialEq)]
 pub(crate) struct FileMenu {
@@ -102,34 +86,15 @@ struct Actions {
 }
 
 impl Actions {
-    fn press(mut self, item: Item) {
+    fn press(mut self, item: MenuCommand) {
         if !*self.is_open.peek() {
             return;
         }
         self.is_open.set(false);
-        match item {
-            Item::New => self.new_sheet.open(),
-            Item::Open => send(
-                self.store,
-                self.dispatcher,
-                self.dialogs,
-                ModelEvent::LeaveRequested(Leave::Open),
-            ),
-            Item::Save => press_save(self.store, self.dispatcher, self.dialogs),
-            Item::SaveAs => {
-                send(
-                    self.store,
-                    self.dispatcher,
-                    self.dialogs,
-                    ModelEvent::SaveAsPressed,
-                );
-            }
-            Item::Quit => send(
-                self.store,
-                self.dispatcher,
-                self.dialogs,
-                ModelEvent::LeaveRequested(Leave::Quit),
-            ),
+        if item == MenuCommand::New {
+            self.new_sheet.open();
+        } else {
+            press_menu_item(self.store, self.dispatcher, self.dialogs, item);
         }
     }
 }
@@ -142,7 +107,7 @@ fn items(actions: Actions, has_unsaved_changes: bool, inside: PressedInside) -> 
                 Menu::new()
                     .on_escape(move |()| is_open.set(false))
                     .children(ITEMS.map(|item| {
-                        if item == Item::Save && !has_unsaved_changes {
+                        if item == MenuCommand::Save && !has_unsaved_changes {
                             disabled_item(item)
                         } else {
                             MenuItem::new()
@@ -156,7 +121,7 @@ fn items(actions: Actions, has_unsaved_changes: bool, inside: PressedInside) -> 
     )
 }
 
-fn disabled_item(item: Item) -> Element {
+fn disabled_item(item: MenuCommand) -> Element {
     rect()
         .a11y_role(AccessibilityRole::MenuItem)
         .a11y_enabled(false)
