@@ -277,6 +277,28 @@ fn discarding_after_closing_the_window_ends_the_app() {
     assert_eq!(launched.exits.get(), 1);
 }
 
+fn press_command_q(runner: &mut TestingRunner) {
+    runner.send_event(PlatformEvent::Keyboard {
+        name: KeyboardEventName::KeyDown,
+        key: Key::Character("q".to_owned()),
+        code: Code::KeyQ,
+        modifiers: Modifiers::META,
+    });
+    runner.sync_and_update();
+}
+
+// macOSの終了のキー（MetaキーとQ、Cmd+Q）を押すと、保存していない変更があれば、保存するかを尋ねるダイアログが出る。アプリは、まだ終わらない。
+#[test]
+fn command_q_with_unsaved_changes_asks_first() {
+    let dir = TempDir::new().unwrap();
+    let mut launched = launch(&dir, &FakeDialog::default());
+
+    press_command_q(&mut launched.runner);
+
+    assert!(has_question(&launched.runner));
+    assert_eq!(launched.exits.get(), 0);
+}
+
 fn file_saved_then_changed(dir: &TempDir) -> (Launched, std::path::PathBuf) {
     let path = dir.path().join("sample.zine");
     let mut launched = launch(dir, &FakeDialog::answering(path.clone()));
