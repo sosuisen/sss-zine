@@ -8,6 +8,10 @@ pub enum ScrollAxis {
 }
 
 /// The part of the sheet that the view shows in one direction, in logical pixels.
+///
+/// The content is longer than the view, and the offset is from 0 to the difference of the two.
+/// [`Model::scroll_bar`](crate::Model::scroll_bar) returns only such bars. The methods give
+/// meaningless numbers for other values.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ScrollBar {
     /// The length of the sheet with the margin on both sides.
