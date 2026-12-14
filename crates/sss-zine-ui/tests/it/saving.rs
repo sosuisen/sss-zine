@@ -32,6 +32,7 @@ pub(super) struct FakeDialog {
     background_asked: Rc<Cell<usize>>,
     background_answer: Rc<RefCell<Option<PathBuf>>>,
     background_held: Rc<Cell<bool>>,
+    open_held: Rc<Cell<bool>>,
 }
 
 impl FakeDialog {
@@ -79,6 +80,10 @@ impl FakeDialog {
         self.background_held.set(is_held);
     }
 
+    pub(super) fn hold_open(&self, is_held: bool) {
+        self.open_held.set(is_held);
+    }
+
     pub(super) fn background_asked(&self) -> usize {
         self.background_asked.get()
     }
@@ -102,7 +107,17 @@ impl FakeDialog {
                 open.open_asked.set(open.open_asked.get() + 1);
                 let answer = open.open_answer.borrow().clone();
                 let answers_taken = open.answers_taken.clone();
+                let held = open.open_held.clone();
                 async move {
+                    poll_fn(|context| {
+                        if held.get() {
+                            context.waker().wake_by_ref();
+                            Poll::Pending
+                        } else {
+                            Poll::Ready(())
+                        }
+                    })
+                    .await;
                     answers_taken.set(answers_taken.get() + 1);
                     answer
                 }
