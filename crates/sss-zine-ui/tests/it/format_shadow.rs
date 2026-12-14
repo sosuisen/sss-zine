@@ -331,21 +331,27 @@ fn chosen_shadow_is_written_to_the_settings_and_used_for_a_new_text_object() {
     );
 }
 
-// 影の欄にフォーカスがあるときに打った文字は、選んでいるテキストオブジェクトに入らない。Enterを押すと、フォーカスはテキストオブジェクトに戻り、その後に打った文字は、テキストオブジェクトに足される。
+// 影の欄（ぼかしと色のコード）にフォーカスがあるときに打った文字は、選んでいるテキストオブジェクトに入らない。Enterを押すと、フォーカスはテキストオブジェクトに戻り、その後に打った文字は、テキストオブジェクトに足される。
 #[test]
 fn keys_in_a_shadow_field_stay_there_and_enter_returns_the_focus() {
-    let dir = TempDir::new().unwrap();
-    let (mut runner, _) = show_one(&dir);
+    for (name, typed, shown) in [(BLUR, "12", "12"), (COLOR, "c81e28", "#c81e28")] {
+        let dir = TempDir::new().unwrap();
+        let (mut runner, _) = show_one(&dir);
 
-    type_into(&mut runner, BLUR, "12");
-    assert_eq!(shown_characters(&runner), [NEW_TEXT]);
-    runner.press_key(Key::Named(NamedKey::Enter));
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
-    runner.write_text("x");
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+        type_into(&mut runner, name, typed);
+        assert_eq!(shown_characters(&runner), [NEW_TEXT], "{name}");
+        runner.press_key(Key::Named(NamedKey::Enter));
+        runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+        runner.write_text("x");
+        runner.poll(Duration::from_millis(10), Duration::from_millis(300));
 
-    assert_eq!(shown_characters(&runner), [format!("{NEW_TEXT}x")]);
-    assert_eq!(input(&runner, BLUR).text, "12");
+        assert_eq!(
+            shown_characters(&runner),
+            [format!("{NEW_TEXT}x")],
+            "{name}"
+        );
+        assert_eq!(input(&runner, name).text, shown, "{name}");
+    }
 }
 
 // 影のチェックボックスを押した後に打った文字は、選んでいるテキストオブジェクトに入らない。
