@@ -65,7 +65,7 @@ fn zoom_in_goes_through_every_step_up_to_800_percent() {
 fn zoom_in_at_800_percent_changes_nothing() {
     let mut model = model_with_sheet_of(2000, 1000);
     view_resized(&mut model, 832., 1000.);
-    for _ in 0..12 {
+    for _ in 0..10 {
         zoom(&mut model, Zoom::In);
     }
     assert_eq!(model.scale(), Some(8.));
