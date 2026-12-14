@@ -67,7 +67,7 @@ fn named_groups(runner: &TestingRunner, name: &str) -> usize {
         .len()
 }
 
-fn field_text(runner: &TestingRunner) -> String {
+pub(super) fn field_text(runner: &TestingRunner) -> String {
     let mut fields = font_size_fields(runner).into_iter();
     let field = fields.next().expect("missing the font size field");
     assert!(fields.next().is_none(), "more than one font size field");

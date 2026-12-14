@@ -6,6 +6,7 @@ use sss_zine_core::{MAX_SAVE_FILE_SIZE, read_zine};
 use sss_zine_ui::AppExit;
 use tempfile::TempDir;
 
+use super::font_size::{field_text, focus_field};
 use super::saving::{FakeDialog, file_names, press_save, says_that_the_save_failed};
 use super::sheet_size_dialog::send_in_one_batch;
 use super::sheet_view::{Area, area_of, label_area, show_sheet_with_exit};
@@ -328,6 +329,21 @@ fn q_without_the_meta_key_does_not_end_the_app() {
     press_q(&mut launched.runner, Modifiers::empty());
 
     assert_eq!(launched.exits.get(), 0);
+}
+
+// 文字の入力欄（フォントサイズの欄）にフォーカスがあるときも、Cmd+Qで、保存するかを尋ねるダイアログが出る。欄には、Qの文字は入らない。
+#[test]
+fn command_q_in_a_focused_field_asks_and_types_nothing() {
+    let dir = TempDir::new().unwrap();
+    let mut launched = launch(&dir, &FakeDialog::default());
+    add_sample_text(&mut launched.runner);
+    focus_field(&mut launched.runner);
+    let before = field_text(&launched.runner);
+
+    press_command_q(&mut launched.runner);
+
+    assert!(has_question(&launched.runner));
+    assert_eq!(field_text(&launched.runner), before);
 }
 
 fn file_saved_then_changed(dir: &TempDir) -> (Launched, std::path::PathBuf) {
