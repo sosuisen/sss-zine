@@ -290,6 +290,9 @@ pub enum Event {
         anchor: Option<(f32, f32)>,
     },
     /// The artist moved the view over the sheet.
+    ///
+    /// The sheet moves the other way, but its edge stays outside the margin of the view.
+    /// Nothing moves until the artist chooses a scale by [`Event::Zoomed`].
     Scrolled {
         /// How far the view moves to the right, in logical pixels.
         dx: f32,
