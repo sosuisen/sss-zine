@@ -81,6 +81,7 @@ pub(crate) struct Screen {
     pub(crate) dialogs: State<FileDialogs>,
     pub(crate) creating: State<bool>,
     pub(crate) is_settings: State<bool>,
+    pub(crate) asking_path: State<bool>,
 }
 
 impl Screen {
@@ -88,8 +89,10 @@ impl Screen {
         let store = self.store.peek();
         let model = store.model();
         let needs_sheet = matches!(command, MenuCommand::Save | MenuCommand::SaveAs);
-        let is_asking =
-            model.confirming_leave().is_some() || *self.creating.peek() || *self.is_settings.peek();
+        let is_asking = model.confirming_leave().is_some()
+            || *self.creating.peek()
+            || *self.is_settings.peek()
+            || *self.asking_path.peek();
         (needs_sheet && model.sheet().is_none()) || (is_asking && command != MenuCommand::Quit)
     }
 }
