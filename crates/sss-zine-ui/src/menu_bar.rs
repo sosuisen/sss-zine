@@ -7,7 +7,7 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{FileDialogs, press_menu_item};
 
-/// An item of the menu bar of the OS.
+/// An item of the file menu, in the menu bar of the OS or in the window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MenuCommand {
     /// Makes a new sheet.
@@ -38,7 +38,8 @@ impl MenuCommand {
 /// The menu bar of the OS, which takes the place of the file menu of the window.
 ///
 /// The menu bar of the OS calls [`MenuBar::press`] from any thread. The screen does what the
-/// item of the file menu of the window does.
+/// item of the file menu of the window does. While a dialog is shown, or before the sheet is
+/// made for the save items, the screen ignores the items, but not the quit item.
 #[derive(Clone)]
 pub struct MenuBar {
     sender: UnboundedSender<MenuCommand>,
