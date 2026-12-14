@@ -1,7 +1,7 @@
 use freya::prelude::*;
+use sss_zine_core::{RgbColor, RgbColorError};
 
 use crate::text_editor::is_field_key;
-use sss_zine_core::{RgbColor, RgbColorError};
 
 pub(crate) const COLOR_CODE: &str = "色のコード";
 const COLOR_CODE_REASON: &str = "色のコードは、「#RRGGBB」か「RRGGBB」の形で入力してください。";
