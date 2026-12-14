@@ -388,3 +388,19 @@ fn dragging_after_the_space_key_is_released_moves_nothing() {
     assert_near(sheet_area(&runner).left, before.left);
     assert_near(sheet_area(&runner).top, before.top);
 }
+
+// テキストオブジェクトを選んでいる間は、スペースキーは文字の入力に使われ、押したままドラッグしても、表示は動かない。
+#[test]
+fn space_key_held_while_a_text_is_selected_does_not_move_the_view() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    super::text::add_sample_text(&mut runner);
+    let text = super::text::text_areas(&runner)[0].center();
+    let before = sheet_area(&runner);
+    send_space(&mut runner, KeyboardEventName::KeyDown);
+
+    drag(&mut runner, text, (text.0 - 60., text.1 - 40.));
+
+    assert_near(sheet_area(&runner).left, before.left);
+    assert_near(sheet_area(&runner).top, before.top);
+}
