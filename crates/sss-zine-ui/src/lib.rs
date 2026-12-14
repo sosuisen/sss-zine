@@ -197,6 +197,7 @@ fn close_requested(mut store: State<Store>, dispatcher: State<Dispatcher>) -> Cl
 
 pub(crate) fn is_save_key(event: &KeyboardEventData) -> bool {
     event.modifiers.contains(Modifiers::ctrl_or_meta())
+        && !event.modifiers.shift()
         && matches!(&event.key, Key::Character(letter) if letter.eq_ignore_ascii_case("s"))
 }
 
