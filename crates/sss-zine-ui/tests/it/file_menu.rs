@@ -7,7 +7,7 @@ use std::{
 };
 
 use freya::prelude::*;
-use freya_testing::prelude::*;
+use freya_testing::{TestingNode, prelude::*};
 use sss_zine_core::{MAX_SAVE_FILE_SIZE, read_zine};
 use sss_zine_ui::{AppExit, Clock};
 use tempfile::TempDir;
@@ -28,6 +28,7 @@ const OPEN: &str = "開く...";
 const SAVE: &str = "保存";
 const SAVE_AS: &str = "別名で保存...";
 const QUIT: &str = "終了";
+const SAVE_SHORTCUT: &str = "Ctrl+S";
 const ITEMS: [&str; 5] = [NEW, OPEN, SAVE, SAVE_AS, QUIT];
 const SHEET_SIZE: &str = "台紙サイズ";
 const CREATE: &str = "作成";
@@ -82,8 +83,7 @@ fn is_disabled_at(runner: &TestingRunner, (x, y): (f32, f32)) -> bool {
     !runner
         .find_many(|node, element| {
             let area = area_of(&node);
-            let is_over =
-                area.left <= x && x <= area.right() && area.top <= y && y <= area.bottom();
+            let is_over = area.contains((x, y));
             (is_over && element.accessibility().builder.is_disabled()).then_some(())
         })
         .is_empty()
@@ -114,6 +114,78 @@ fn file_menu_shows_its_items_from_the_top_in_order() {
     let tops = ITEMS.map(|item| menu_item(&runner, item).top);
     assert!(tops.is_sorted(), "{tops:?}");
     assert!(tops[0] < tops[4], "{tops:?}");
+}
+
+fn row_of(runner: &TestingRunner, item: &str) -> TestingNode {
+    let center = menu_item(runner, item).center();
+    runner
+        .find(|node, element| {
+            let is_over = area_of(&node).contains(center);
+            let is_item = element.accessibility().builder.role() == AccessibilityRole::MenuItem;
+            (is_over && is_item).then_some(node)
+        })
+        .unwrap_or_else(|| panic!("missing the row of the menu item: {item}"))
+}
+
+fn labels_under(node: &TestingNode) -> Vec<(f32, String)> {
+    let own = Label::try_downcast(node.element().as_ref())
+        .map(|label| (area_of(node).left, label.text.to_string()));
+    own.into_iter()
+        .chain(node.children().iter().flat_map(labels_under))
+        .collect()
+}
+
+fn texts_in_the_row_of(runner: &TestingRunner, item: &str) -> Vec<String> {
+    let mut texts = labels_under(&row_of(runner, item));
+    texts.sort_by(|first, second| first.0.total_cmp(&second.0));
+    texts.into_iter().map(|(_, text)| text).collect()
+}
+
+fn accessible_name_of(runner: &TestingRunner, item: &str) -> Option<String> {
+    row_of(runner, item).children().iter().find_map(|child| {
+        let element = child.element();
+        let mut builder = element.accessibility().builder.clone();
+        element.finish_accessibility(&mut builder);
+        builder.value().map(str::to_owned)
+    })
+}
+
+// 「保存」が押せるとき、その右には、ショートカットの「Ctrl+S」が出る。
+#[test]
+fn save_item_shows_its_shortcut_on_its_right() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+
+    open_menu(&mut runner);
+    assert!(!is_disabled_at(&runner, menu_item(&runner, SAVE).center()));
+
+    assert_eq!(texts_in_the_row_of(&runner, SAVE), [SAVE, SAVE_SHORTCUT]);
+}
+
+// 「保存」が押せないときも、その右に「Ctrl+S」が出る。
+#[test]
+fn disabled_save_item_shows_its_shortcut_on_its_right() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::answering(dir.path().join("sample.zine"));
+    let mut runner = saved_sheet(&dir, &dialog);
+
+    open_menu(&mut runner);
+    assert!(is_disabled_at(&runner, menu_item(&runner, SAVE).center()));
+
+    assert_eq!(texts_in_the_row_of(&runner, SAVE), [SAVE, SAVE_SHORTCUT]);
+}
+
+// 「保存」のほかの項目には、ショートカットがないので、項目の名前のほかに何も出ない。
+#[test]
+fn other_items_show_no_shortcut() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+
+    open_menu(&mut runner);
+
+    for item in [NEW, OPEN, SAVE_AS, QUIT] {
+        assert_eq!(texts_in_the_row_of(&runner, item), [item]);
+    }
 }
 
 // メニューは、ウィンドウの一番上の、ツールバーより上にある。
@@ -468,12 +540,46 @@ fn file_menu_items_have_the_menu_item_role() {
         let (x, y) = menu_item(&runner, item).center();
         let roles = runner.find_many(|node, element| {
             let area = area_of(&node);
-            let is_over =
-                area.left <= x && x <= area.right() && area.top <= y && y <= area.bottom();
+            let is_over = area.contains((x, y));
             is_over.then(|| element.accessibility().builder.role())
         });
         assert!(roles.contains(&AccessibilityRole::MenuItem), "{item}");
     }
+}
+
+fn names_of_the_items(runner: &TestingRunner) -> Vec<Option<String>> {
+    ITEMS
+        .iter()
+        .map(|item| accessible_name_of(runner, item))
+        .collect()
+}
+
+fn items_named_by_their_text() -> Vec<Option<String>> {
+    ITEMS.iter().map(|item| Some((*item).to_owned())).collect()
+}
+
+// メニューの項目は、支援技術に、項目の名前だけで伝わる。「保存」も、「Ctrl+S」を含まずに「保存」と伝わる。
+#[test]
+fn file_menu_items_are_named_by_their_text_alone() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+
+    open_menu(&mut runner);
+
+    assert_eq!(names_of_the_items(&runner), items_named_by_their_text());
+}
+
+// 押せない「保存」も、支援技術に「保存」と伝わる。
+#[test]
+fn disabled_save_item_is_named_by_its_text_alone() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::answering(dir.path().join("sample.zine"));
+    let mut runner = saved_sheet(&dir, &dialog);
+
+    open_menu(&mut runner);
+    assert!(is_disabled_at(&runner, menu_item(&runner, SAVE).center()));
+
+    assert_eq!(names_of_the_items(&runner), items_named_by_their_text());
 }
 
 fn picture(runner: &mut TestingRunner) -> image::RgbImage {
