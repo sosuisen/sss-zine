@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use sss_zine_core::{Event, Model, SheetSize, Zoom};
+use sss_zine_core::{Event, Model, ScrollAxis, SheetSize, Zoom};
 
 use super::saving::saved;
 
@@ -119,12 +119,26 @@ fn chosen_scale_stays_when_the_view_is_resized() {
     assert_eq!(model.scale(), Some(0.5));
 }
 
-// 倍率を変えた後にウィンドウに合わせると、全体が収まる倍率に戻り、台紙は表示領域の中央に置かれる。2000px×1000pxの台紙を832px×1000pxの領域で100%にしてから合わせると、40%に戻り、左上は(16, 300)になる。
+// 倍率を変えた後にウィンドウに合わせると、全体が収まる倍率に戻り、台紙は表示領域の中央に置かれ、スクロールバーは消える。2000px×1000pxの台紙を832px×1000pxの領域で100%にしてから合わせると、40%に戻り、左上は(16, 300)になる。
 #[test]
 fn fit_goes_back_to_the_fitted_scale_at_the_center() {
     let mut model = model_with_sheet_of(2000, 1000);
     view_resized(&mut model, 832., 1000.);
     zoom(&mut model, Zoom::Actual);
+    assert!(model.scroll_bar(ScrollAxis::Horizontal).is_some());
+
+    zoom(&mut model, Zoom::Fit);
+
+    assert_eq!(model.scale(), Some(0.4));
+    assert_eq!(model.sheet_position(), Some((16., 300.)));
+    assert_eq!(model.scroll_bar(ScrollAxis::Horizontal), None);
+}
+
+// ウィンドウに合わせた倍率のままウィンドウに合わせても、倍率も位置も変わらない。
+#[test]
+fn fit_at_the_fitted_scale_changes_nothing() {
+    let mut model = model_with_sheet_of(2000, 1000);
+    view_resized(&mut model, 832., 1000.);
 
     zoom(&mut model, Zoom::Fit);
 
@@ -310,12 +324,13 @@ fn zoomed_event_panics_before_the_sheet_is_made() {
     zoom(&mut Model::new(None), Zoom::In);
 }
 
-// 表示領域の大きさが伝わる前に倍率を変えても、何も変わらない。大きさが伝わると、ウィンドウに合わせた倍率になる。
+// 表示領域の大きさが伝わる前に倍率を変えても、ウィンドウに合わせても、何も変わらない。大きさが伝わると、ウィンドウに合わせた倍率になる。
 #[test]
 fn zoom_before_the_size_of_the_view_is_told_changes_nothing() {
     let mut model = model_with_sheet_of(2000, 1000);
 
     zoom(&mut model, Zoom::In);
+    zoom(&mut model, Zoom::Fit);
 
     assert_eq!(model.scale(), None);
     view_resized(&mut model, 832., 1000.);
