@@ -9,6 +9,7 @@ use crate::{
     settings,
     text_format::TextFormat,
     zine_file::{self, MAX_SAVE_FILE_SIZE, ReadZineError, ZINE_EXTENSION},
+    zoom::{Zoom, zoomed_scale},
 };
 
 /// What is selected on the sheet (ADR 003).
@@ -65,6 +66,7 @@ pub struct Model {
     sheet: Option<Sheet>,
     selection: Selection,
     view_size: Option<(f32, f32)>,
+    chosen_scale: Option<f32>,
     next_object_id: u64,
     has_save_failed: bool,
     file_path: Option<PathBuf>,
@@ -105,6 +107,7 @@ impl Model {
             sheet: None,
             selection: Selection::NoSelection,
             view_size: None,
+            chosen_scale: None,
             next_object_id: 0,
             has_save_failed: false,
             file_path: None,
@@ -157,7 +160,9 @@ impl Model {
     pub fn scale(&self) -> Option<f32> {
         let size = self.sheet.as_ref()?.size;
         let (width, height) = self.view_size?;
-        Some(size.fit_scale(width - 2. * SHEET_MARGIN, height - 2. * SHEET_MARGIN))
+        Some(self.chosen_scale.unwrap_or_else(|| {
+            size.fit_scale(width - 2. * SHEET_MARGIN, height - 2. * SHEET_MARGIN)
+        }))
     }
 
     /// Turns a point on the screen into a point on the sheet, in pixels of the sheet.
@@ -338,6 +343,7 @@ impl Model {
             Event::SheetPngDrawn { path, bytes } => return self.write_png(path, bytes),
             Event::PngFileWritten { succeeded, .. } => self.png_file_written(succeeded),
             Event::ViewResized { width, height } => self.view_resized(width, height),
+            Event::Zoomed { zoom, .. } => self.zoom(zoom),
         }
         Vec::new()
     }
@@ -800,6 +806,13 @@ impl Model {
             "contract: ViewResized must not arrive before the sheet is made"
         );
         self.view_size = Some((width, height));
+    }
+
+    fn zoom(&mut self, zoom: Zoom) {
+        let Some(scale) = self.scale() else {
+            return;
+        };
+        self.chosen_scale = zoomed_scale(zoom, scale);
     }
 
     fn click_object(&mut self, id: ObjectId) {
