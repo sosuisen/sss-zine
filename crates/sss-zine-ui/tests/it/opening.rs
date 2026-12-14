@@ -103,7 +103,7 @@ fn assert_is_inside_the_dialog(message: Area, below: Area) {
     assert!(message.top >= below.bottom(), "{message:?} {below:?}");
 }
 
-// テキストオブジェクトを選択していて、開けなかった知らせも出ているときに、ウィンドウの幅が、収まる最小に近い1200pxでも、ツールバーは1行に収まる。高さは知らせがないときと同じで、右の端の書式のボタンは、ツールバーの右の端の内側にある。
+// テキストオブジェクトを選択していて、開けなかった知らせも出ているときに、ウィンドウの幅が1200pxなら、ツールバーは1行に収まる。高さは知らせがないときと同じで、右の端の書式のボタンは、ツールバーの右の端の内側にある。
 #[test]
 fn toolbar_stays_on_one_line_at_1200px_with_the_open_failure() {
     let dir = TempDir::new().unwrap();
