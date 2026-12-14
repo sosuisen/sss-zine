@@ -1,0 +1,320 @@
+use freya::prelude::*;
+use freya_testing::prelude::*;
+use tempfile::TempDir;
+
+use super::SHORTCUT_KEY;
+use super::dragging::{drag, point, send_right_button};
+use super::sheet_view::{
+    assert_near, drop_files, image_areas, label_area, png, sheet_area, show_sheet, toolbar_area,
+};
+use super::text::labelled_areas;
+use super::zooming::release_shortcut_key;
+
+const WINDOW: (f32, f32) = (1024., 768.);
+const VERTICAL_BAR: &str = "縦のスクロールバー";
+const HORIZONTAL_BAR: &str = "横のスクロールバー";
+
+fn press_with_shortcut_key(runner: &mut TestingRunner, character: &str) {
+    runner.send_event(PlatformEvent::Keyboard {
+        name: KeyboardEventName::KeyDown,
+        key: Key::Character(character.to_owned()),
+        code: Code::Unidentified,
+        modifiers: SHORTCUT_KEY,
+    });
+    runner.sync_and_update();
+    runner.sync_and_update();
+}
+
+// 台紙が表示の領域に余白ごと収まらない向きにだけ、スクロールバーが出る。100%の300px×2000pxの台紙では、縦のスクロールバーだけが出る。
+#[test]
+fn scroll_bar_is_shown_only_in_the_direction_where_the_sheet_overflows() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (300, 2000));
+
+    press_with_shortcut_key(&mut runner, "0");
+
+    assert_eq!(labelled_areas(&runner, VERTICAL_BAR).len(), 1);
+    assert!(labelled_areas(&runner, HORIZONTAL_BAR).is_empty());
+}
+
+fn turn_wheel(runner: &mut TestingRunner, at: (f32, f32), delta: (f64, f64)) {
+    runner.scroll((f64::from(at.0), f64::from(at.1)), delta);
+    runner.sync_and_update();
+}
+
+fn show_large_sheet(dir: &TempDir) -> TestingRunner {
+    let mut runner = show_sheet(dir.path(), WINDOW, (3000, 2000));
+    press_with_shortcut_key(&mut runner, "0");
+    release_shortcut_key(&mut runner);
+    runner
+}
+
+// ショートカットのキーを押さずにホイールを手前へ回すと、表示が下へ動き、台紙はその分だけ上へ動く。奥へ回すと、元に戻る。
+#[test]
+fn wheel_moves_the_view_up_and_down() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    let before = sheet_area(&runner);
+
+    turn_wheel(&mut runner, before.center(), (0., -53.));
+
+    let after = sheet_area(&runner);
+    assert_near(after.top, before.top - 53.);
+    assert_near(after.left, before.left);
+
+    turn_wheel(&mut runner, before.center(), (0., 53.));
+    assert_near(sheet_area(&runner).top, before.top);
+}
+
+fn send_shift(runner: &mut TestingRunner, name: KeyboardEventName) {
+    runner.send_event(PlatformEvent::Keyboard {
+        name,
+        key: Key::Named(NamedKey::Shift),
+        code: Code::ShiftLeft,
+        modifiers: Modifiers::SHIFT,
+    });
+    runner.sync_and_update();
+}
+
+// Shiftを押しながらホイールを手前へ回すと、表示が右へ動き、台紙はその分だけ左へ動く。Shiftを離すと、ホイールで上下に動く。
+#[test]
+fn shift_and_wheel_move_the_view_sideways() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    let before = sheet_area(&runner);
+    send_shift(&mut runner, KeyboardEventName::KeyDown);
+
+    turn_wheel(&mut runner, before.center(), (0., -53.));
+
+    let sideways = sheet_area(&runner);
+    assert_near(sideways.left, before.left - 53.);
+    assert_near(sideways.top, before.top);
+
+    send_shift(&mut runner, KeyboardEventName::KeyUp);
+    turn_wheel(&mut runner, before.center(), (0., -53.));
+
+    let down = sheet_area(&runner);
+    assert_near(down.left, before.left - 53.);
+    assert_near(down.top, before.top - 53.);
+}
+
+// Shiftのキーを押したことは、修飾キーの印がまだ付いていない知らせでも覚える。macOSでは、Shiftを押した知らせに、修飾キーの印があとから付くためである。
+#[test]
+fn shift_pressed_without_its_modifier_still_turns_the_wheel_sideways() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    let before = sheet_area(&runner);
+    runner.send_event(PlatformEvent::Keyboard {
+        name: KeyboardEventName::KeyDown,
+        key: Key::Named(NamedKey::Shift),
+        code: Code::ShiftLeft,
+        modifiers: Modifiers::empty(),
+    });
+    runner.sync_and_update();
+
+    turn_wheel(&mut runner, before.center(), (0., -53.));
+
+    assert_near(sheet_area(&runner).left, before.left - 53.);
+    assert_near(sheet_area(&runner).top, before.top);
+}
+
+// Shiftを押していても、ホイールの量がすでに横にあるときは、縦と横を入れ替えずに左右に動く。macOSは、Shiftを押したホイールの量を、OSの側で横に変えて渡すためである。
+#[test]
+fn shift_and_a_sideways_wheel_still_move_the_view_sideways() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    let before = sheet_area(&runner);
+    send_shift(&mut runner, KeyboardEventName::KeyDown);
+
+    turn_wheel(&mut runner, before.center(), (-53., 0.));
+
+    assert_near(sheet_area(&runner).left, before.left - 53.);
+    assert_near(sheet_area(&runner).top, before.top);
+}
+
+// 横に回したホイール（タッチパッドの横の動き）でも、表示が左右に動く。
+#[test]
+fn sideways_wheel_moves_the_view_sideways() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    let before = sheet_area(&runner);
+
+    turn_wheel(&mut runner, before.center(), (-20., 0.));
+
+    let after = sheet_area(&runner);
+    assert_near(after.left, before.left - 20.);
+    assert_near(after.top, before.top);
+}
+
+// 台紙の設定のダイアログのような、モーダルなダイアログが出ている間は、ホイールを回しても、表示は動かない。
+#[test]
+fn wheel_moves_nothing_while_a_modal_dialog_is_shown() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    let before = sheet_area(&runner);
+    let settings = label_area(&runner, |label| label == "設定")
+        .expect("missing the settings button")
+        .center();
+    runner.click_cursor((f64::from(settings.0), f64::from(settings.1)));
+    runner.sync_and_update();
+    runner.sync_and_update();
+    assert!(label_area(&runner, |label| label == "台紙の設定").is_some());
+
+    turn_wheel(&mut runner, before.center(), (0., -53.));
+
+    let after = sheet_area(&runner);
+    assert_near(after.top, before.top);
+    assert_near(after.left, before.left);
+}
+
+const VERTICAL_THUMB: &str = "縦のスクロールバーのつまみ";
+
+// 縦のスクロールバーのつまみを下へ30pxドラッグすると、つまみはポインターについて動き、台紙は上へ動く。バーの端を越えてドラッグすると、台紙の下の縁は、表示の領域の下の縁から16pxの所で止まる。
+#[test]
+fn dragging_the_thumb_moves_the_view() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    let thumb = labelled_areas(&runner, VERTICAL_THUMB)[0];
+    let before = sheet_area(&runner);
+    let (x, y) = thumb.center();
+
+    drag(&mut runner, (x, y), (x, y + 30.));
+
+    let moved = labelled_areas(&runner, VERTICAL_THUMB)[0];
+    assert_near(moved.top, thumb.top + 30.);
+    assert!(sheet_area(&runner).top < before.top);
+
+    drag(&mut runner, (x, y + 30.), (x, y + 2000.));
+    assert_near(sheet_area(&runner).bottom(), WINDOW.1 - 16.);
+}
+
+fn click(runner: &mut TestingRunner, at: (f32, f32)) {
+    runner.click_cursor((f64::from(at.0), f64::from(at.1)));
+    runner.sync_and_update();
+}
+
+// 縦のスクロールバーのつまみより下を押すと、表示が1画面分下へ動く。つまみより上を押すと、1画面分上へ戻る。
+#[test]
+fn clicking_the_bar_outside_the_thumb_moves_the_view_by_a_page() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (3000, 4000));
+    press_with_shortcut_key(&mut runner, "0");
+    release_shortcut_key(&mut runner);
+    let page = WINDOW.1 - toolbar_area(&runner).bottom();
+    let bar = labelled_areas(&runner, VERTICAL_BAR)[0];
+    let before = sheet_area(&runner);
+
+    click(&mut runner, (bar.center().0, bar.bottom() - 3.));
+    assert_near(sheet_area(&runner).top, before.top - page);
+
+    click(&mut runner, (bar.center().0, bar.top + 3.));
+    assert_near(sheet_area(&runner).top, before.top);
+}
+
+const HORIZONTAL_THUMB: &str = "横のスクロールバーのつまみ";
+
+// 横のスクロールバーのつまみを右へドラッグすると、つまみはポインターについて動き、台紙は左へ動く。つまみの外の右を押すと、表示が1画面分右へ動く。
+#[test]
+fn horizontal_bar_moves_the_view_sideways() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    let thumb = labelled_areas(&runner, HORIZONTAL_THUMB)[0];
+    let before = sheet_area(&runner);
+    let (x, y) = thumb.center();
+
+    drag(&mut runner, (x, y), (x + 30., y));
+
+    let moved = labelled_areas(&runner, HORIZONTAL_THUMB)[0];
+    assert_near(moved.left, thumb.left + 30.);
+    let dragged = sheet_area(&runner);
+    assert!(dragged.left < before.left);
+    assert_near(dragged.top, before.top);
+
+    let bar = labelled_areas(&runner, HORIZONTAL_BAR)[0];
+    let page = bar.width + 12.;
+    click(&mut runner, (bar.right() - 3., bar.center().1));
+    assert_near(sheet_area(&runner).left, dragged.left - page);
+}
+
+// 右のボタンでは、つまみをドラッグしても、つまみの外を押しても、表示は動かない。
+#[test]
+fn right_button_on_the_scroll_bar_moves_nothing() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (3000, 4000));
+    press_with_shortcut_key(&mut runner, "0");
+    release_shortcut_key(&mut runner);
+    let thumb = labelled_areas(&runner, VERTICAL_THUMB)[0];
+    let bar = labelled_areas(&runner, VERTICAL_BAR)[0];
+    let before = sheet_area(&runner);
+
+    send_right_button(&mut runner, MouseEventName::MouseDown, thumb.center());
+    runner.move_cursor(point((thumb.center().0, thumb.center().1 + 30.)));
+    runner.sync_and_update();
+    send_right_button(&mut runner, MouseEventName::MouseUp, thumb.center());
+    send_right_button(
+        &mut runner,
+        MouseEventName::MouseDown,
+        (bar.center().0, bar.bottom() - 3.),
+    );
+    send_right_button(
+        &mut runner,
+        MouseEventName::MouseUp,
+        (bar.center().0, bar.bottom() - 3.),
+    );
+
+    assert_near(sheet_area(&runner).top, before.top);
+}
+
+// つまみのドラッグは、ボタンを離すと終わる。離したあとにポインターを動かしても、台紙は動かない。
+#[test]
+fn moving_the_pointer_after_the_release_moves_nothing() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    let (x, y) = labelled_areas(&runner, VERTICAL_THUMB)[0].center();
+    drag(&mut runner, (x, y), (x, y + 30.));
+    let before = sheet_area(&runner);
+
+    runner.move_cursor(point((x, y + 100.)));
+    runner.sync_and_update();
+
+    assert_near(sheet_area(&runner).top, before.top);
+}
+
+// スクロールバーが1本だけのときは、表示の領域の辺いっぱいに伸びる。2本のときは、角で重ならないように、どちらもその角の手前で終わる。
+#[test]
+fn scroll_bars_stop_short_only_where_they_meet() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (300, 2000));
+    press_with_shortcut_key(&mut runner, "0");
+    assert_near(labelled_areas(&runner, VERTICAL_BAR)[0].bottom(), WINDOW.1);
+
+    let runner = show_large_sheet(&dir);
+    let vertical = labelled_areas(&runner, VERTICAL_BAR)[0];
+    let horizontal = labelled_areas(&runner, HORIZONTAL_BAR)[0];
+
+    assert_near(horizontal.bottom(), WINDOW.1);
+    assert_near(vertical.bottom(), horizontal.top);
+    assert_near(horizontal.right(), vertical.left);
+}
+
+// 表示を動かしたあとでも、台紙の画像は、ドラッグしたカーソルの動いた分だけ動く。
+#[test]
+fn image_follows_the_cursor_after_the_view_moves() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    let file = png(dir.path(), "sample.png", 200, 100);
+    let center = (WINDOW.0 / 2., WINDOW.1 / 2.);
+    drop_files(&mut runner, &[file], center);
+    let dropped = image_areas(&runner)[0];
+    turn_wheel(&mut runner, center, (-30., -40.));
+    let before = image_areas(&runner)[0];
+    assert_near(before.left, dropped.left - 30.);
+    assert_near(before.top, dropped.top - 40.);
+    let start = before.center();
+
+    drag(&mut runner, start, (start.0 + 50., start.1 + 20.));
+
+    let after = image_areas(&runner)[0];
+    assert_near(after.left, before.left + 50.);
+    assert_near(after.top, before.top + 20.);
+}

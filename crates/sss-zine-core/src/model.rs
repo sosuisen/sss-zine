@@ -6,6 +6,7 @@ use crate::{
     Sheet, SheetSize, TextObject, TextSelectedEvent,
     extension::{PNG_EXTENSION, with_extension},
     image_object::{DecodedImage, decode},
+    scroll::{ScrollAxis, ScrollBar},
     settings,
     text_format::TextFormat,
     text_shadow::TextShadow,
@@ -181,18 +182,41 @@ impl Model {
     ///
     /// It is [`None`] until the sheet is made and the screen tells the size of the view.
     pub fn sheet_position(&self) -> Option<(f32, f32)> {
-        let scale = self.scale()?;
-        let size = self.sheet.as_ref()?.size;
+        let (shown_width, shown_height) = self.shown_size()?;
         let (width, height) = self.view_size?;
         let requested = self.chosen_view.and_then(|chosen| chosen.position);
         Some((
-            place(width, size.width() as f32 * scale, requested.map(|at| at.0)),
-            place(
-                height,
-                size.height() as f32 * scale,
-                requested.map(|at| at.1),
-            ),
+            place(width, shown_width, requested.map(|at| at.0)),
+            place(height, shown_height, requested.map(|at| at.1)),
         ))
+    }
+
+    fn shown_size(&self) -> Option<(f32, f32)> {
+        let scale = self.scale()?;
+        let size = self.sheet.as_ref()?.size;
+        Some((size.width() as f32 * scale, size.height() as f32 * scale))
+    }
+
+    /// Returns the scroll bar of the view in the given direction.
+    ///
+    /// It is [`None`] when the sheet fits the view in that direction with the margin on both
+    /// sides, while the scale fits the sheet to the view, and until the sheet is made and the
+    /// screen tells the size of the view.
+    pub fn scroll_bar(&self, axis: ScrollAxis) -> Option<ScrollBar> {
+        self.chosen_view?;
+        let (shown_width, shown_height) = self.shown_size()?;
+        let (width, height) = self.view_size?;
+        let position = self.sheet_position()?;
+        let (shown, view_length, at) = match axis {
+            ScrollAxis::Horizontal => (shown_width, width, position.0),
+            ScrollAxis::Vertical => (shown_height, height, position.1),
+        };
+        let content_length = shown + 2. * SHEET_MARGIN;
+        (content_length > view_length).then_some(ScrollBar {
+            content_length,
+            view_length,
+            offset: SHEET_MARGIN - at,
+        })
     }
 
     /// Turns a point on the screen into a point on the sheet, in pixels of the sheet.
@@ -374,6 +398,7 @@ impl Model {
             Event::PngFileWritten { succeeded, .. } => self.png_file_written(succeeded),
             Event::ViewResized { width, height } => self.view_resized(width, height),
             Event::Zoomed { zoom, anchor } => self.zoom(zoom, anchor),
+            Event::Scrolled { dx, dy } => self.scroll(dx, dy),
         }
         Vec::new()
     }
@@ -863,6 +888,20 @@ impl Model {
                 anchor.0 - (anchor.0 - position.0) * ratio,
                 anchor.1 - (anchor.1 - position.1) * ratio,
             )),
+        });
+    }
+
+    fn scroll(&mut self, dx: f32, dy: f32) {
+        assert!(
+            self.sheet.is_some(),
+            "contract: Scrolled must not arrive before the sheet is made"
+        );
+        let (Some(chosen), Some(position)) = (self.chosen_view, self.sheet_position()) else {
+            return;
+        };
+        self.chosen_view = Some(ChosenView {
+            position: Some((position.0 - dx, position.1 - dy)),
+            ..chosen
         });
     }
 
