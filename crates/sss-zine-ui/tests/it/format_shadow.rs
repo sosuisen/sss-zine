@@ -246,6 +246,19 @@ fn typed_values_change_the_shadow_at_once() {
     assert_eq!(saved_one(&mut runner, &saved), SHADOWED);
 }
 
+// ずれとぼかしの欄は、文字の間隔の欄と同じく、全角の数字と全角のマイナスも読む。
+#[test]
+fn fields_read_full_width_digits_and_minus() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, saved) = show_one(&dir);
+
+    type_into(&mut runner, X, "－２０");
+    type_into(&mut runner, Y, "３０");
+    type_into(&mut runner, BLUR, "４０");
+
+    assert_eq!(saved_one(&mut runner, &saved), (false, -20, 30, 40, GREY));
+}
+
 // ずれの欄は-100と100を、ぼかしの欄は0と100を受け取る。
 #[test]
 fn fields_take_the_ends_of_their_ranges() {
