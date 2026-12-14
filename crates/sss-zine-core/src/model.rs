@@ -165,6 +165,20 @@ impl Model {
         }))
     }
 
+    /// Returns the top left corner of the sheet in the view, in logical pixels from the top left
+    /// corner of the view.
+    ///
+    /// It is [`None`] until the sheet is made and the screen tells the size of the view.
+    pub fn sheet_position(&self) -> Option<(f32, f32)> {
+        let scale = self.scale()?;
+        let size = self.sheet.as_ref()?.size;
+        let (width, height) = self.view_size?;
+        Some((
+            (width - size.width() as f32 * scale) / 2.,
+            (height - size.height() as f32 * scale) / 2.,
+        ))
+    }
+
     /// Turns a point on the screen into a point on the sheet, in pixels of the sheet.
     ///
     /// `view` and `sheet_origin` are in logical pixels.
