@@ -177,7 +177,7 @@ pub(crate) fn object_panel(
             rect()
                 .width(Size::fill())
                 .background((60, 60, 60))
-                .child(sheet_row(panel.is_settings))
+                .child(sheet_row(panel.is_settings, sheet, handles))
                 .child(zoom_buttons(model.scale(), store, dispatcher, dialogs))
                 .child(sheet_status(sheet)),
         )
