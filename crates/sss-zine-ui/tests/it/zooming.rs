@@ -100,3 +100,55 @@ fn keys_change_nothing_while_a_modal_dialog_is_shown() {
 
     assert_near(sheet_area(&runner).width, 600.);
 }
+
+fn shortcut_key() -> Key {
+    if SHORTCUT_KEY == Modifiers::META {
+        Key::Named(NamedKey::Meta)
+    } else {
+        Key::Named(NamedKey::Control)
+    }
+}
+
+fn hold_shortcut_key(runner: &mut TestingRunner) {
+    key_down(runner, shortcut_key(), SHORTCUT_KEY);
+}
+
+fn release_shortcut_key(runner: &mut TestingRunner) {
+    runner.send_event(PlatformEvent::Keyboard {
+        name: KeyboardEventName::KeyUp,
+        key: shortcut_key(),
+        code: Code::Unidentified,
+        modifiers: Modifiers::default(),
+    });
+    runner.sync_and_update();
+}
+
+fn turn_wheel(runner: &mut TestingRunner, at: (f32, f32), delta_y: f64) {
+    runner.scroll((f64::from(at.0), f64::from(at.1)), (0., delta_y));
+    runner.sync_and_update();
+}
+
+// ショートカットのキーを押したままホイールを奥へ回すと、台紙が1段大きく表示され、マウスポインターの下の台紙の点は動かない。手前へ回すと、1段小さくなり、元の位置に戻る。
+#[test]
+fn shortcut_key_and_wheel_zoom_at_the_pointer() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (3000, 2000));
+    press_with_shortcut_key(&mut runner, "0");
+    let before = sheet_area(&runner);
+    let pointer = (before.center().0 + 100., before.center().1 + 80.);
+    hold_shortcut_key(&mut runner);
+
+    turn_wheel(&mut runner, pointer, 53.);
+
+    let zoomed = sheet_area(&runner);
+    assert_near(zoomed.width, 3750.);
+    assert_near(zoomed.left, pointer.0 - (pointer.0 - before.left) * 1.25);
+    assert_near(zoomed.top, pointer.1 - (pointer.1 - before.top) * 1.25);
+
+    turn_wheel(&mut runner, pointer, -53.);
+
+    let back = sheet_area(&runner);
+    assert_near(back.width, 3000.);
+    assert_near(back.left, before.left);
+    assert_near(back.top, before.top);
+}
