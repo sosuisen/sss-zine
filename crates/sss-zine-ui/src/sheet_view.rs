@@ -553,6 +553,7 @@ impl SheetViewState {
     fn on_key_up(mut self, event: &KeyboardEventData) {
         if event.code == Code::Space {
             self.moves.is_space_held.set_if_modified(false);
+            self.moves.pan_from.set_if_modified(None);
         }
         let is_held =
             event.modifiers.contains(Modifiers::ctrl_or_meta()) && !is_shortcut_key(&event.key);
