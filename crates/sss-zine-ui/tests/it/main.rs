@@ -1,5 +1,13 @@
 //! The integration tests of the screen.
 
+use freya::prelude::Modifiers;
+
+const SHORTCUT_KEY: Modifiers = if cfg!(target_os = "macos") {
+    Modifiers::META
+} else {
+    Modifiers::CONTROL
+};
+
 mod accessibility;
 mod background;
 mod background_image;
