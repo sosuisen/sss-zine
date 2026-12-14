@@ -253,12 +253,30 @@ fn toolbar_bottom(runner: &TestingRunner) -> f32 {
 }
 
 fn scale_percent(runner: &TestingRunner) -> u32 {
+    scale_label(runner).1
+}
+
+pub(super) fn scale_label(runner: &TestingRunner) -> (Area, u32) {
+    let buttons = runner.find_many(|node, element| {
+        (element.accessibility().builder.role() == AccessibilityRole::Button)
+            .then(|| area_of(&node))
+    });
     runner
-        .find(|_, element| {
-            Label::try_downcast(element)
-                .and_then(|label| label.text.strip_suffix('%')?.parse::<u32>().ok())
+        .find_many(|node, element| {
+            let label = Label::try_downcast(element)?;
+            let percent = label.text.strip_suffix('%')?.parse::<u32>().ok()?;
+            Some((area_of(&node), percent))
         })
+        .into_iter()
+        .find(|(area, _)| !buttons.iter().any(|button| is_within(*area, *button)))
         .expect("missing the scale")
+}
+
+fn is_within(inner: Area, outer: Area) -> bool {
+    inner.left >= outer.left
+        && inner.top >= outer.top
+        && inner.right() <= outer.right()
+        && inner.bottom() <= outer.bottom()
 }
 
 pub(super) fn image_areas(runner: &TestingRunner) -> Vec<Area> {

@@ -4,7 +4,7 @@ use tempfile::TempDir;
 
 use super::sheet_view::{
     Area, area_of, assert_near, drop_files, image_areas, label_area, painted_color, png,
-    sheet_area, show_sheet, wait_for_color,
+    scale_label, sheet_area, show_sheet, wait_for_color,
 };
 use super::text::press_add_text;
 
@@ -98,7 +98,7 @@ fn sheet_size_and_scale_are_on_one_line_below_the_sheet_row_in_the_panel() {
     let toolbar = labelled_areas(&runner, TOOLBAR)[0];
     let row = label_area(&runner, |text| text == "台紙").expect("missing the sheet row");
     let size = label_area(&runner, |text| text == "3000px × 1000px").expect("missing the size");
-    let scale = label_area(&runner, |text| text.ends_with('%')).expect("missing the scale");
+    let scale = scale_label(&runner).0;
     assert!(is_inside(size, panel) && is_inside(scale, panel));
     assert!(!is_inside(size, toolbar) && !is_inside(scale, toolbar));
     assert!(size.top >= row.bottom(), "{size:?} {row:?}");
