@@ -1,7 +1,12 @@
 #!/bin/sh
 # Builds sss-zine.app, the app bundle for macOS, in target/release.
-# Run it on macOS from anywhere in the repository: scripts/bundle-macos.sh
+# Run it on macOS from any folder.
 set -eu
+
+if [ "$(uname -s)" != Darwin ]; then
+    echo "bundle-macos.sh runs only on macOS" >&2
+    exit 1
+fi
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
@@ -10,11 +15,12 @@ cargo build --release -p sss-zine
 
 pkgid=$(cargo pkgid -p sss-zine)
 version=${pkgid##*[#@]}
-app=target/release/sss-zine.app
+release=${CARGO_TARGET_DIR:-target}/release
+app=$release/sss-zine.app
 
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp target/release/sss-zine "$app/Contents/MacOS/sss-zine"
+cp "$release/sss-zine" "$app/Contents/MacOS/sss-zine"
 cp images/icon.icns "$app/Contents/Resources/icon.icns"
 cat > "$app/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
