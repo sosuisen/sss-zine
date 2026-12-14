@@ -171,6 +171,26 @@ fn wheel_without_the_shortcut_key_changes_nothing() {
     assert_near(sheet_area(&runner).width, 300.);
 }
 
+// ショートカットのキーを押したまま、ほかのキーを押して離しても、ホイールで倍率を変えられる。
+#[test]
+fn wheel_zooms_after_another_key_is_released_with_the_shortcut_key_held() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (300, 200));
+    let center = sheet_area(&runner).center();
+    hold_shortcut_key(&mut runner);
+    runner.send_event(PlatformEvent::Keyboard {
+        name: KeyboardEventName::KeyUp,
+        key: Key::Character("a".to_owned()),
+        code: Code::KeyA,
+        modifiers: SHORTCUT_KEY,
+    });
+    runner.sync_and_update();
+
+    turn_wheel(&mut runner, center, 53.);
+
+    assert_near(sheet_area(&runner).width, 375.);
+}
+
 // キーで倍率を変えると、表示の領域の中央の下の台紙の点は動かない。ホイールで中央から外れた所を拡大してから、キーで拡大して確かめる。
 #[test]
 fn keys_zoom_around_the_center_of_the_view() {
