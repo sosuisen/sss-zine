@@ -155,3 +155,19 @@ fn shift_and_shortcut_key_and_s_do_not_save() {
 
     assert!(dialog.asked().is_empty());
 }
+
+// 保存する変更がないときは、Ctrl+Sは何もしない。ファイルを書き直さない。
+#[test]
+fn shortcut_key_and_s_do_nothing_without_unsaved_changes() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("sample.zine");
+    let dialog = FakeDialog::answering(path.clone());
+    let mut runner = show(&dir, &dialog);
+    press_s(&mut runner, SHORTCUT_KEY);
+    std::fs::remove_file(&path).unwrap();
+
+    press_s(&mut runner, SHORTCUT_KEY);
+
+    assert!(!path.exists());
+    assert_eq!(dialog.asked().len(), 1);
+}
