@@ -44,6 +44,8 @@ impl Component for SheetView {
         let dispatcher = self.dispatcher;
         let dialogs = self.dialogs;
         let sheet_origin = use_state(|| None::<(f32, f32)>);
+        let view_origin = use_state(|| None::<(f32, f32)>);
+        let is_shortcut_held = use_state(|| false);
         let mut is_file_over = use_state(|| false);
         let handles = use_hook(ImageHandles::default);
         let drag = use_state(|| None::<Drag>);
@@ -74,6 +76,8 @@ impl Component for SheetView {
             dispatcher,
             dialogs,
             sheet_origin,
+            view_origin,
+            is_shortcut_held,
             is_file_over,
             drag,
             panel_drag,
@@ -280,6 +284,8 @@ struct SheetViewState {
     dispatcher: State<Dispatcher>,
     dialogs: State<FileDialogs>,
     sheet_origin: State<Option<(f32, f32)>>,
+    view_origin: State<Option<(f32, f32)>>,
+    is_shortcut_held: State<bool>,
     is_file_over: State<bool>,
     drag: State<Option<Drag>>,
     panel_drag: State<Option<PanelDrag>>,
@@ -455,8 +461,10 @@ impl SheetViewState {
         });
     }
 
-    fn on_key_down(self, event: &KeyboardEventData) {
-        if self.is_modal || !event.modifiers.contains(Modifiers::ctrl_or_meta()) {
+    fn on_key_down(mut self, event: &KeyboardEventData) {
+        let is_held = event.modifiers.contains(Modifiers::ctrl_or_meta());
+        self.is_shortcut_held.set_if_modified(is_held);
+        if self.is_modal || !is_held {
             return;
         }
         if let Some(zoom) = zoom_of(&event.key) {
@@ -464,7 +472,30 @@ impl SheetViewState {
         }
     }
 
-    fn on_area_sized(self, event: &Event<SizedEventData>) {
+    fn on_wheel(self, event: &WheelEventData) {
+        let Some(origin) = *self.view_origin.peek() else {
+            return;
+        };
+        if self.is_modal || !*self.is_shortcut_held.peek() {
+            return;
+        }
+        let zoom = if event.delta_y > 0. {
+            Zoom::In
+        } else if event.delta_y < 0. {
+            Zoom::Out
+        } else {
+            return;
+        };
+        let at = event.global_location;
+        self.send(ModelEvent::Zoomed {
+            zoom,
+            anchor: Some((at.x as f32 - origin.0, at.y as f32 - origin.1)),
+        });
+    }
+
+    fn on_area_sized(mut self, event: &Event<SizedEventData>) {
+        self.view_origin
+            .set_if_modified(Some((event.area.min_x(), event.area.min_y())));
         let size = (event.area.width(), event.area.height());
         if self.store.peek().model().view_size() != Some(size) {
             self.send(ModelEvent::ViewResized {
@@ -503,6 +534,7 @@ fn sheet_area(
         .expanded()
         .overflow(Overflow::Clip)
         .on_sized(move |event: Event<SizedEventData>| view.on_area_sized(&event))
+        .on_wheel(move |event: Event<WheelEventData>| view.on_wheel(&event))
         .maybe_child(
             model
                 .scale()
