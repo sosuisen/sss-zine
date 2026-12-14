@@ -109,7 +109,7 @@ fn scroll_bar_is_only_in_the_direction_where_the_sheet_overflows() {
     );
 }
 
-// スクロールバーは、台紙と両側の16pxの余白が、表示領域より長い向きにだけある。100%の2000px×1000pxの台紙では、2020pxの幅の領域には横のバーがあり、余白とちょうど同じ2032pxの幅の領域にはない。
+// スクロールバーは、台紙と両側の16pxの余白が、表示領域より長い向きにだけある。100%の2000px×1000pxの台紙では、2020pxの幅の領域には横のバーがあり、台紙と両側の余白の長さとちょうど同じ2032pxの幅の領域にはない。
 #[test]
 fn scroll_bar_is_there_only_when_the_sheet_and_its_margins_are_longer_than_the_view() {
     let narrow = zoomed_model((2020., 1500.));
@@ -117,6 +117,19 @@ fn scroll_bar_is_there_only_when_the_sheet_and_its_margins_are_longer_than_the_v
 
     assert!(narrow.scroll_bar(ScrollAxis::Horizontal).is_some());
     assert_eq!(exact.scroll_bar(ScrollAxis::Horizontal), None);
+}
+
+// 台紙と表示領域の長さの和が、両側で50pxずつ見せる100pxに足りない向きでは、台紙は中央に置かれ、スクロールバーはない。800px×20pxの領域では、ウィンドウに合わせた倍率は0になり、台紙の左上は中央の(400, 10)になる。
+#[test]
+fn sheet_is_centered_where_the_view_is_too_small_to_show_50px_of_it() {
+    let mut model = Model::new(None);
+    model.handle(Event::SheetSizeChosen(SheetSize::new(2000, 1000).unwrap()));
+    model.handle(Event::ViewResized {
+        width: 800.,
+        height: 20.,
+    });
+
+    assert_eq!(model.sheet_position(), Some((400., 10.)));
 }
 
 // スクロールバーのずれは、表示が中身の始めからどれだけ動いたかである。432px×332pxの領域で、100%の2000px×1000pxの台紙の左上が(-884, -384)のとき、横のずれは、始めの左上382pxから1266px、縦のずれは、始めの上282pxから666pxである。
