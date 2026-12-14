@@ -545,7 +545,7 @@ impl SheetViewState {
     }
 
     fn scroll_by_wheel(self, event: &WheelEventData) {
-        let (dx, dy) = if *self.moves.is_shift_held.peek() {
+        let (dx, dy) = if *self.moves.is_shift_held.peek() && event.delta_x == 0. {
             (event.delta_y, event.delta_x)
         } else {
             (event.delta_x, event.delta_y)
