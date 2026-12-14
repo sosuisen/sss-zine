@@ -1,4 +1,6 @@
 use freya::prelude::*;
+
+use crate::text_editor::is_field_key;
 use sss_zine_core::{RgbColor, RgbColorError};
 
 pub(crate) const COLOR_CODE: &str = "色のコード";
@@ -32,6 +34,7 @@ pub(crate) fn color_code_field(
         .child(
             Input::new(setter)
                 .a11y_id(focus)
+                .on_pre_key_down(is_field_key)
                 .width(Size::px(*width.read()))
                 .on_validate(|validator: InputValidator| {
                     let length = validator.text().chars().count();
