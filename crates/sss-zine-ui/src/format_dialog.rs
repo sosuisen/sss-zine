@@ -1,9 +1,14 @@
 use freya::prelude::*;
-use sss_zine_core::{ObjectId, TextAlign as CoreAlign, TextObject, TextSelectedEvent, TextShadow};
+use sss_zine_core::{
+    LetterSpacing, LineHeight, ObjectId, TextAlign as CoreAlign, TextObject, TextSelectedEvent,
+    TextShadow,
+};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
-    PressedInside, dismiss_button, is_dialog_escape, location_of, shadow_fields::ShadowFields,
+    PressedInside, dismiss_button, is_dialog_escape, location_of,
+    shadow_fields::ShadowFields,
+    spacing_fields::{LETTER_SPACING, LINE_HEIGHT, SpacingField, SpacingKind, SpacingValue},
     text_target::TextTarget,
 };
 
@@ -28,6 +33,8 @@ pub(crate) struct SelectedFormat {
     is_italic: bool,
     align: CoreAlign,
     shadow: TextShadow,
+    letter_spacing: LetterSpacing,
+    line_height: LineHeight,
 }
 
 impl SelectedFormat {
@@ -38,6 +45,8 @@ impl SelectedFormat {
             is_italic: text.is_italic(),
             align: text.align(),
             shadow: text.shadow(),
+            letter_spacing: text.letter_spacing(),
+            line_height: text.line_height(),
         }
     }
 }
@@ -49,6 +58,8 @@ pub(crate) struct FormatFocuses {
     aligns: [AccessibilityId; 4],
     shadow: AccessibilityId,
     shadow_fields: [AccessibilityId; 4],
+    letter_spacing: AccessibilityId,
+    line_height: AccessibilityId,
 }
 
 impl FormatFocuses {
@@ -59,6 +70,8 @@ impl FormatFocuses {
             aligns: [use_a11y(), use_a11y(), use_a11y(), use_a11y()],
             shadow: use_a11y(),
             shadow_fields: [use_a11y(), use_a11y(), use_a11y(), use_a11y()],
+            letter_spacing: use_a11y(),
+            line_height: use_a11y(),
         }
     }
 
@@ -82,6 +95,8 @@ impl FormatFocuses {
             || self.aligns.iter().any(|focus| focus.is_focused())
             || self.shadow.is_focused()
             || self.is_shadow_field_focused()
+            || self.letter_spacing.is_focused()
+            || self.line_height.is_focused()
     }
 }
 
@@ -133,6 +148,17 @@ impl Component for FormatDialog {
         let (left, top) = inside_window(*position.read(), (window.width, window.height));
         let inside = use_hook(PressedInside::default);
         let (is_covered, fields) = (self.is_covered, self.fields);
+        let escape_fields = [
+            fields[0],
+            fields[1],
+            fields[2],
+            self.focuses.letter_spacing,
+            self.focuses.line_height,
+            self.focuses.shadow_fields[0],
+            self.focuses.shadow_fields[1],
+            self.focuses.shadow_fields[2],
+            self.focuses.shadow_fields[3],
+        ];
         let target = self.selected.map(|selected| TextTarget {
             id: selected.id,
             store: self.store,
@@ -151,6 +177,7 @@ impl Component for FormatDialog {
             dispatcher: self.dispatcher,
             focuses: focuses.shadow_fields,
         };
+        let spacing = spacing_rows(selected, focuses, (self.store, self.dispatcher));
 
         rect()
             .a11y_role(AccessibilityRole::Dialog)
@@ -188,9 +215,7 @@ impl Component for FormatDialog {
                 }
             })
             .on_global_key_down(move |event: Event<KeyboardEventData>| {
-                if is_dialog_escape(&event, store, is_covered, &fields)
-                    && !focuses.is_shadow_field_focused()
-                {
+                if is_dialog_escape(&event, store, is_covered, &escape_fields) {
                     shown.set(false);
                 }
             })
@@ -211,7 +236,13 @@ impl Component for FormatDialog {
                     })
                     .child(label().text(TITLE)),
             )
-            .child(body(selected, focuses, send, shown, shadow_fields))
+            .child(body(
+                selected,
+                focuses,
+                send,
+                shown,
+                (spacing, shadow_fields),
+            ))
     }
 }
 
@@ -220,7 +251,7 @@ fn body(
     focuses: FormatFocuses,
     send: impl Fn(TextSelectedEvent) + Copy + 'static,
     mut shown: State<bool>,
-    shadow_fields: ShadowFields,
+    (spacing, shadow_fields): (Rect, ShadowFields),
 ) -> Rect {
     let is_bold = selected.is_some_and(|selected| selected.is_bold);
     let is_italic = selected.is_some_and(|selected| selected.is_italic);
@@ -245,6 +276,7 @@ fn body(
                 )),
         )
         .child(align_row(selected, focuses, send))
+        .child(spacing)
         .child(shadow_choice(selected, focuses, send))
         .child(shadow_fields)
         .child(
@@ -266,6 +298,37 @@ fn shadow_choice(
         selected.map(|_| is_on),
         move || send(TextSelectedEvent::ShadowChanged(!is_on)),
     ))
+}
+
+fn spacing_rows(
+    selected: Option<SelectedFormat>,
+    focuses: FormatFocuses,
+    (store, dispatcher): (State<Store>, State<Dispatcher>),
+) -> Rect {
+    rect()
+        .spacing(10.)
+        .child(SpacingField {
+            name: LETTER_SPACING,
+            kind: SpacingKind::LetterSpacing,
+            selected: selected.map(|selected| {
+                (
+                    selected.id,
+                    SpacingValue::LetterSpacing(selected.letter_spacing),
+                )
+            }),
+            focus: focuses.letter_spacing,
+            store,
+            dispatcher,
+        })
+        .child(SpacingField {
+            name: LINE_HEIGHT,
+            kind: SpacingKind::LineHeight,
+            selected: selected
+                .map(|selected| (selected.id, SpacingValue::LineHeight(selected.line_height))),
+            focus: focuses.line_height,
+            store,
+            dispatcher,
+        })
 }
 
 fn align_row(

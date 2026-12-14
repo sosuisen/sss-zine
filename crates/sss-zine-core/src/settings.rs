@@ -2,7 +2,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::{
-    RgbColor, SheetSize, TextAlign,
+    LetterSpacing, LineHeight, RgbColor, SheetSize, TextAlign,
     text_format::TextFormat,
     text_shadow::{self, BLUR_RANGE, OFFSET_RANGE, TextShadow},
 };
@@ -22,6 +22,8 @@ struct SettingsFile<'a> {
     text_shadow_y: i32,
     text_shadow_blur: u32,
     text_shadow_color: String,
+    text_letter_spacing: i32,
+    text_line_height: Option<u32>,
 }
 
 #[derive(Default)]
@@ -67,6 +69,18 @@ pub(crate) fn read_settings(settings: &str) -> Settings {
                 .get("text_align")
                 .and_then(Value::as_str)
                 .and_then(TextAlign::from_name)
+                .unwrap_or_default(),
+            letter_spacing: file
+                .get("text_letter_spacing")
+                .and_then(Value::as_i64)
+                .and_then(|percent| i32::try_from(percent).ok())
+                .and_then(|percent| LetterSpacing::new(percent).ok())
+                .unwrap_or_default(),
+            line_height: file
+                .get("text_line_height")
+                .and_then(Value::as_u64)
+                .and_then(|percent| u32::try_from(percent).ok())
+                .and_then(|percent| LineHeight::new(percent).ok())
                 .unwrap_or_default(),
         },
         last_text_shadow: read_shadow(&file),
@@ -120,6 +134,8 @@ pub(crate) fn settings_of(
         text_shadow_y: last_text_shadow.y,
         text_shadow_blur: last_text_shadow.blur(),
         text_shadow_color: last_text_shadow.color.to_hex(),
+        text_letter_spacing: last_text_format.letter_spacing.get(),
+        text_line_height: last_text_format.line_height.get(),
     };
     serde_json::to_string_pretty(&file)
         .expect("numbers, a font name and a color always turn into JSON")

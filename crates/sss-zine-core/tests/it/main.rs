@@ -29,5 +29,6 @@ mod text;
 mod text_color;
 mod text_format;
 mod text_shadow;
+mod text_spacing;
 mod typing;
 mod view;

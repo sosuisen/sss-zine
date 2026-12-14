@@ -1030,6 +1030,12 @@ impl SelectedText<'_> {
             TextSelectedEvent::ShadowColorChanged(color) => {
                 return self.change_shadow(|shadow| shadow.color = color);
             }
+            TextSelectedEvent::LetterSpacingChanged(spacing) => {
+                return self.change_format(|format| format.letter_spacing = spacing);
+            }
+            TextSelectedEvent::LineHeightChanged(height) => {
+                return self.change_format(|format| format.line_height = height);
+            }
             TextSelectedEvent::FontFamilyChanged(family) => {
                 if self.text_mut().font_family != family {
                     self.text_mut().font_family.clone_from(&family);

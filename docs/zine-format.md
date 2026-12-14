@@ -87,11 +87,12 @@ images/
 | `shadow_x`、`shadow_y` | -100から100までの整数か`null`。省いてもよい | 影の横と縦のずれ。単位は、フォントサイズに対する%である。正の値は右と下、負の値は左と上である。省いたときと`null`のときは、`5`として読む。範囲の外の値と、整数でない値のファイルは、読み解けない。形式の番号は1のままである。 |
 | `shadow_blur` | 0から100までの整数か`null`。省いてもよい | 影のぼかし。単位は、フォントサイズに対する%である。省いたときと`null`のときは、`5`として読む。範囲の外の値と、整数でない値のファイルは、読み解けない。形式の番号は1のままである。 |
 | `shadow_color` | `#`と16進数の6桁の文字列か`null`。省いてもよい | 影の色。書き方は`color`と同じである。省いたときと`null`のときは、`#999999`として読む。ほかの値のファイルは、読み解けない。形式の番号は1のままである。 |
+| `letter_spacing` | -50から200までの整数か`null`。省いてもよい | テキストオブジェクトの文字の間隔。フォントサイズに対する割合（%）である。省いたときと`null`のときは、`0`として読む。範囲の外の値と、整数でない値のファイルは、読み解けない。形式の番号は1のままである。 |
+| `line_height` | 50から500までの整数か`null`。省いてもよい | テキストオブジェクトの行の高さ。フォントサイズに対する割合（%）である。`null`は「自動」で、フォントが持つ、ふつうの行の高さを表す。省いたときも「自動」として読む。範囲の外の値と、整数でない値のファイルは、読み解けない。形式の番号は1のままである。 |
 | `text` | 文字列。空でもよい | テキストオブジェクトの文字。改行も、この文字列の中に入れる。 |
 
-- 表の項目は、`sheet`の`background`と`background_image`、テキストオブジェクトの`color`、`bold`、`italic`、`align`を除いて、すべて必須である。`background_image`の`file`、`name`、`placement`は、`background_image`があるときは、すべて必須である。`file`と`name`は、画像だけが持つ。`font_size`、`font_family`、`color`、`bold`、`italic`、`align`、`text`は、テキストオブジェクトだけが持つ。
-- ただし、`font_family`は、なくてもよい。ないときは、`null`と同じに扱う。
-- テキストオブジェクトの`shadow`、`shadow_x`、`shadow_y`、`shadow_blur`、`shadow_color`も、なくてもよい。テキストオブジェクトだけが持つ。
+- 表の項目は、`sheet`の`background`と`background_image`、テキストオブジェクトの`font_family`、`color`、`bold`、`italic`、`align`、`letter_spacing`、`line_height`、`shadow`、`shadow_x`、`shadow_y`、`shadow_blur`、`shadow_color`を除いて、すべて必須である。`background_image`の`file`、`name`、`placement`は、`background_image`があるときは、すべて必須である。`file`と`name`は、画像だけが持つ。`font_size`、`font_family`、`color`、`bold`、`italic`、`align`、`letter_spacing`、`line_height`、`shadow`、`shadow_x`、`shadow_y`、`shadow_blur`、`shadow_color`、`text`は、テキストオブジェクトだけが持つ。
+- `font_family`がないときは、`null`と同じに扱う。
 - `objects`の並びが、重ね順である。重ね順を表す番号は、保存しない。
 - 画像の`width`と`height`は、`file`が指すPNGの画素の数と、違ってよい。描き手が画像をリサイズすると、違う値になる。画像は、`width`と`height`に合わせて伸び縮みして描かれる。
 
@@ -105,6 +106,7 @@ images/
 - `color`は、いつも書く。黒のときも、`#000000`を書く。
 - `bold`、`italic`、`align`は、いつも書く。既定のときも、`false`、`false`、`left`を書く。
 - `shadow`、`shadow_x`、`shadow_y`、`shadow_blur`、`shadow_color`は、いつも書く。既定のときも、`false`、`5`、`5`、`5`、`#999999`を書く。
+- `letter_spacing`と`line_height`も、いつも書く。既定のときは、`0`と`null`を書く。
 
 ## 保存しないもの
 

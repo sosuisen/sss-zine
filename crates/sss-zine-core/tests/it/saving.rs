@@ -211,6 +211,8 @@ fn saved_manifest_lists_the_objects_from_the_bottom() {
                 "shadow_y": 5,
                 "shadow_blur": 5,
                 "shadow_color": "#999999",
+                "letter_spacing": 0,
+                "line_height": null,
                 "text": "こんにちは\nsample"
             },
             {

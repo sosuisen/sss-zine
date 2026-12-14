@@ -1,5 +1,6 @@
 use crate::{
-    ObjectId, RgbColor, TextAlign, resize::Frame, text_format::TextFormat, text_shadow::TextShadow,
+    LetterSpacing, LineHeight, ObjectId, RgbColor, TextAlign, resize::Frame,
+    text_format::TextFormat, text_shadow::TextShadow,
 };
 
 /// A text on the sheet.
@@ -68,6 +69,16 @@ impl TextObject {
     /// Returns the shadow under the characters.
     pub fn shadow(&self) -> TextShadow {
         self.shadow
+    }
+
+    /// Returns the space between the characters.
+    pub fn letter_spacing(&self) -> LetterSpacing {
+        self.format.letter_spacing
+    }
+
+    /// Returns the height of the lines.
+    pub fn line_height(&self) -> LineHeight {
+        self.format.line_height
     }
 
     /// Returns the width of the frame in pixels of the sheet.

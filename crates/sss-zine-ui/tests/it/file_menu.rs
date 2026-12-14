@@ -532,7 +532,7 @@ fn file_menu_text_stays_light_on_a_dark_background_under_the_cursor() {
     assert!(background_at(&picture, area) <= 100);
 }
 
-// 開いたメニューの項目は、どれも1行で表示される。
+// 開いたメニューの項目は、どれも1行で表示される。どの項目の高さも、いちばん低い項目の1.5倍より低い。2行に折り返すと、高さはほぼ2倍になる。日本語と英字が混ざる行は、フォントによって数px高くなるので、高さが等しいことまでは求めない。
 #[test]
 fn every_file_menu_item_fits_on_one_line() {
     let dir = TempDir::new().unwrap();
@@ -541,8 +541,9 @@ fn every_file_menu_item_fits_on_one_line() {
 
     let heights = ITEMS.map(|item| menu_item(&runner, item).height);
 
+    let lowest = heights.iter().copied().fold(f32::INFINITY, f32::min);
     assert!(
-        heights.iter().all(|height| *height == heights[4]),
+        heights.iter().all(|height| *height < lowest * 1.5),
         "{heights:?}"
     );
 }
