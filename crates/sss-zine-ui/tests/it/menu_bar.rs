@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{cell::Cell, rc::Rc, time::Duration};
 
 use freya_testing::prelude::*;
 use sss_zine_ui::{AppExit, MenuBar, MenuCommand};
@@ -106,4 +106,21 @@ fn save_as_item_of_the_menu_bar_asks_where_to_save() {
     press(&mut runner, &menu_bar, MenuCommand::SaveAs);
 
     assert_eq!(dialog.asked().len(), 2);
+}
+
+// メニューバーの「終了」で、保存していない変更がなければ、すぐに終わる。
+#[test]
+fn quit_item_of_the_menu_bar_ends_the_app_without_unsaved_changes() {
+    let dir = TempDir::new().unwrap();
+    let exits = Rc::new(Cell::new(0));
+    let exit = AppExit::new({
+        let exits = exits.clone();
+        move || exits.set(exits.get() + 1)
+    });
+    let menu_bar = MenuBar::new();
+    let mut runner = start_with_menu_bar(dir.path(), cancelled_dialogs(), exit, menu_bar.clone());
+
+    press(&mut runner, &menu_bar, MenuCommand::Quit);
+
+    assert_eq!(exits.get(), 1);
 }
