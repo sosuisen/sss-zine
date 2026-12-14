@@ -104,6 +104,7 @@ impl Component for SheetView {
                 view.on_pointer_up(&event);
             })
             .on_global_key_down(move |event: Event<KeyboardEventData>| view.on_key_down(&event))
+            .on_global_key_up(move |event: Event<KeyboardEventData>| view.on_key_up(&event))
             .on_global_file_hover(move |_| is_file_over.set(true))
             .on_global_file_hover_cancelled(move |_| is_file_over.set(false))
             .child(FileMenu {
@@ -472,6 +473,12 @@ impl SheetViewState {
         }
     }
 
+    fn on_key_up(mut self, event: &KeyboardEventData) {
+        let is_held =
+            event.modifiers.contains(Modifiers::ctrl_or_meta()) && !is_shortcut_key(&event.key);
+        self.is_shortcut_held.set_if_modified(is_held);
+    }
+
     fn on_wheel(self, event: &WheelEventData) {
         let Some(origin) = *self.view_origin.peek() else {
             return;
@@ -509,6 +516,15 @@ impl SheetViewState {
         self.sheet_origin
             .set_if_modified(Some((event.area.min_x(), event.area.min_y())));
     }
+}
+
+fn is_shortcut_key(key: &Key) -> bool {
+    let modifier = match key {
+        Key::Named(NamedKey::Control) => Modifiers::CONTROL,
+        Key::Named(NamedKey::Meta) => Modifiers::META,
+        _ => return false,
+    };
+    modifier == Modifiers::ctrl_or_meta()
 }
 
 fn zoom_of(key: &Key) -> Option<Zoom> {
