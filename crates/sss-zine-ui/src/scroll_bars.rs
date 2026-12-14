@@ -44,6 +44,41 @@ impl Scrolling {
         }));
     }
 
+    fn on_track_down(
+        self,
+        axis: ScrollAxis,
+        bar: ScrollBar,
+        (start, length): (f32, f32),
+        event: &Event<PointerEventData>,
+    ) {
+        if !event.is_primary() {
+            return;
+        }
+        let location = event.element_location();
+        let at = along(axis, (location.x as f32, location.y as f32));
+        let page = if at < start {
+            -bar.view_length
+        } else if at > start + length {
+            bar.view_length
+        } else {
+            return;
+        };
+        self.scroll(axis, page);
+    }
+
+    fn scroll(self, axis: ScrollAxis, distance: f32) {
+        let (dx, dy) = match axis {
+            ScrollAxis::Horizontal => (distance, 0.),
+            ScrollAxis::Vertical => (0., distance),
+        };
+        send(
+            self.store,
+            self.dispatcher,
+            self.dialogs,
+            ModelEvent::Scrolled { dx, dy },
+        );
+    }
+
     pub(crate) fn on_pointer_move(self, event: &Event<PointerEventData>) -> bool {
         let Some(drag) = *self.thumb_drag.peek() else {
             return false;
@@ -53,17 +88,7 @@ impl Scrolling {
         };
         let moved = along(drag.axis, location_of(event)) - drag.from;
         let target = drag.bar.offset + drag.bar.view_move(drag.track, moved);
-        let delta = target - now.offset;
-        let (dx, dy) = match drag.axis {
-            ScrollAxis::Horizontal => (delta, 0.),
-            ScrollAxis::Vertical => (0., delta),
-        };
-        send(
-            self.store,
-            self.dispatcher,
-            self.dialogs,
-            ModelEvent::Scrolled { dx, dy },
-        );
+        self.scroll(drag.axis, target - now.offset);
         true
     }
 
@@ -149,6 +174,9 @@ fn bar_view(
         .corner_radius(BAR_WIDTH / 2.)
         .a11y_role(AccessibilityRole::ScrollBar)
         .a11y_alt(name)
+        .on_pointer_down(move |event: Event<PointerEventData>| {
+            scrolling.on_track_down(axis, bar, (start, length), &event);
+        })
         .child(
             rect()
                 .position(Position::new_absolute().left(thumb_at.0).top(thumb_at.1))
