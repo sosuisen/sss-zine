@@ -96,6 +96,26 @@ fn shift_and_wheel_move_the_view_sideways() {
     assert_near(down.top, before.top - 53.);
 }
 
+// Shiftのキーを押したことは、修飾キーの印がまだ付いていない知らせでも覚える。macOSでは、Shiftを押した知らせに、修飾キーの印があとから付くためである。
+#[test]
+fn shift_pressed_without_its_modifier_still_turns_the_wheel_sideways() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    let before = sheet_area(&runner);
+    runner.send_event(PlatformEvent::Keyboard {
+        name: KeyboardEventName::KeyDown,
+        key: Key::Named(NamedKey::Shift),
+        code: Code::ShiftLeft,
+        modifiers: Modifiers::empty(),
+    });
+    runner.sync_and_update();
+
+    turn_wheel(&mut runner, before.center(), (0., -53.));
+
+    assert_near(sheet_area(&runner).left, before.left - 53.);
+    assert_near(sheet_area(&runner).top, before.top);
+}
+
 // 横に回したホイール（タッチパッドの横の動き）でも、表示が左右に動く。
 #[test]
 fn sideways_wheel_moves_the_view_sideways() {
