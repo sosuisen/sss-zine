@@ -2,7 +2,10 @@
 //!
 //! It builds the file access, the store that keeps the model, and the dispatcher.
 //! It hands the store, the dispatcher, and the dialogs of the OS to the screen, and opens
-//! the window.
+//! the window. On macOS, it puts the file menu in the menu bar of the OS.
+
+#[cfg(target_os = "macos")]
+mod mac_menu;
 
 use std::path::PathBuf;
 
@@ -23,8 +26,9 @@ fn main() {
     let families = FontFamilies::new(FontMgr::default().family_names());
     let exit = AppExit::platform();
     let close_guard = exit.clone();
+    let (config, menu_bar, _menu) = with_menu_bar(LaunchConfig::new());
     launch(
-        LaunchConfig::new().with_window(
+        config.with_window(
             WindowConfig::new(move || {
                 sss_zine_ui::root(
                     store.clone(),
@@ -33,7 +37,7 @@ fn main() {
                     families.clone(),
                     Clock::system(),
                     exit.clone(),
-                    None,
+                    menu_bar.clone(),
                 )
             })
             .with_title("sss-zine")
@@ -42,6 +46,18 @@ fn main() {
             .with_window_attributes(with_icons),
         ),
     )
+}
+
+#[cfg(target_os = "macos")]
+fn with_menu_bar(config: LaunchConfig) -> (LaunchConfig, Option<sss_zine_ui::MenuBar>, muda::Menu) {
+    let menu_bar = sss_zine_ui::MenuBar::new();
+    let (config, menu) = mac_menu::with_menu_bar(config, menu_bar.clone());
+    (config, Some(menu_bar), menu)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn with_menu_bar(config: LaunchConfig) -> (LaunchConfig, Option<sss_zine_ui::MenuBar>, ()) {
+    (config, None, ())
 }
 
 #[cfg(not(windows))]
