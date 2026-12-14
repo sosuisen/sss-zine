@@ -192,3 +192,20 @@ fn zoom_at_a_point_keeps_the_sheet_point_under_it_still() {
     assert_eq!(model.scale(), Some(1.));
     assert_eq!(sheet_point_at(&model, (116., 116.)), (500., 250.));
 }
+
+// 位置を指定せずに倍率を変えると、表示領域の中央の下の台紙の点は動かない。(116, 116)を中心に100%にした台紙を拡大すると、領域の中央(216, 166)の下の台紙の点(600, 300)は、そのまま中央の下にある。
+#[test]
+fn zoom_without_a_point_keeps_the_sheet_point_at_the_center_of_the_view_still() {
+    let mut model = model_with_sheet_of(2000, 1000);
+    view_resized(&mut model, 432., 332.);
+    model.handle(Event::Zoomed {
+        zoom: Zoom::Actual,
+        anchor: Some((116., 116.)),
+    });
+    assert_eq!(sheet_point_at(&model, (216., 166.)), (600., 300.));
+
+    zoom(&mut model, Zoom::In);
+
+    assert_eq!(model.scale(), Some(1.25));
+    assert_eq!(sheet_point_at(&model, (216., 166.)), (600., 300.));
+}
