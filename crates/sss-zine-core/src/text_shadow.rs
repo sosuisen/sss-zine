@@ -1,9 +1,4 @@
-use std::ops::RangeInclusive;
-
-use crate::RgbColor;
-
-pub(crate) const OFFSET_RANGE: RangeInclusive<i32> = -100..=100;
-pub(crate) const BLUR_RANGE: RangeInclusive<i32> = 0..=100;
+use crate::{RgbColor, digits::half_width_digits};
 
 /// The shadow drawn under the characters of a text object.
 ///
@@ -12,9 +7,9 @@ pub(crate) const BLUR_RANGE: RangeInclusive<i32> = 0..=100;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TextShadow {
     pub(crate) on: bool,
-    pub(crate) x: i32,
-    pub(crate) y: i32,
-    pub(crate) blur: i32,
+    pub(crate) x: ShadowOffset,
+    pub(crate) y: ShadowOffset,
+    pub(crate) blur: ShadowBlur,
     pub(crate) color: RgbColor,
 }
 
@@ -22,9 +17,9 @@ impl Default for TextShadow {
     fn default() -> Self {
         Self {
             on: false,
-            x: 5,
-            y: 5,
-            blur: 5,
+            x: ShadowOffset::default(),
+            y: ShadowOffset::default(),
+            blur: ShadowBlur::default(),
             color: RgbColor::new(0x99, 0x99, 0x99),
         }
     }
@@ -36,23 +31,23 @@ impl TextShadow {
         self.on
     }
 
-    /// Returns how far the shadow moves to the right, in percent of the font size.
+    /// Returns how far the shadow moves to the right.
     ///
-    /// A negative value moves it to the left. It is from -100 to 100.
-    pub fn x(&self) -> i32 {
+    /// A negative value moves it to the left.
+    pub fn x(&self) -> ShadowOffset {
         self.x
     }
 
-    /// Returns how far the shadow moves down, in percent of the font size.
+    /// Returns how far the shadow moves down.
     ///
-    /// A negative value moves it up. It is from -100 to 100.
-    pub fn y(&self) -> i32 {
+    /// A negative value moves it up.
+    pub fn y(&self) -> ShadowOffset {
         self.y
     }
 
-    /// Returns how much the shadow is blurred, in percent of the font size, from 0 to 100.
-    pub fn blur(&self) -> u32 {
-        self.blur.unsigned_abs()
+    /// Returns how much the shadow is blurred.
+    pub fn blur(&self) -> ShadowBlur {
+        self.blur
     }
 
     /// Returns the color of the shadow.
@@ -61,12 +56,126 @@ impl TextShadow {
     }
 }
 
-pub(crate) fn clamped(value: i32, range: &RangeInclusive<i32>) -> i32 {
-    value.clamp(*range.start(), *range.end())
+/// How far the shadow of a text object moves to the right or down.
+///
+/// It is a whole number of percent of the font size, from [`ShadowOffset::MIN`] to
+/// [`ShadowOffset::MAX`]. A value outside this range cannot exist. The default is 5.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ShadowOffset(i32);
+
+/// The number is not a shadow offset that the artist can give.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ShadowOffsetError;
+
+impl Default for ShadowOffset {
+    fn default() -> Self {
+        Self(5)
+    }
 }
 
-pub(crate) fn within(value: i64, range: &RangeInclusive<i32>) -> Option<i32> {
-    i32::try_from(value)
-        .ok()
-        .filter(|value| range.contains(value))
+impl ShadowOffset {
+    /// The smallest offset in percent of the font size.
+    pub const MIN: i32 = -100;
+
+    /// The largest offset in percent of the font size.
+    pub const MAX: i32 = 100;
+
+    /// Makes a shadow offset from a number of percent of the font size.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ShadowOffsetError`] when the number is outside the range.
+    pub fn new(percent: i32) -> Result<Self, ShadowOffsetError> {
+        if (Self::MIN..=Self::MAX).contains(&percent) {
+            Ok(Self(percent))
+        } else {
+            Err(ShadowOffsetError)
+        }
+    }
+
+    /// Makes a shadow offset from the text of a shadow offset field.
+    ///
+    /// Full-width digits are read as half-width digits. A minus sign can be half-width or
+    /// full-width.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ShadowOffsetError`] when the text is empty or has a character that is not
+    /// a digit, except for the minus sign at the start. Returns it also when the number is
+    /// outside the range.
+    pub fn parse(text: &str) -> Result<Self, ShadowOffsetError> {
+        let (sign, digits) = match text.strip_prefix(['-', '－']) {
+            Some(digits) => (-1, digits),
+            None => (1, text),
+        };
+        let magnitude: i32 = half_width_digits(digits)
+            .ok_or(ShadowOffsetError)?
+            .parse()
+            .map_err(|_| ShadowOffsetError)?;
+        Self::new(sign * magnitude)
+    }
+
+    /// Returns the offset in percent of the font size.
+    pub fn get(self) -> i32 {
+        self.0
+    }
+}
+
+/// How much the shadow of a text object is blurred.
+///
+/// It is a whole number of percent of the font size, from [`ShadowBlur::MIN`] to
+/// [`ShadowBlur::MAX`]. A value outside this range cannot exist. The default is 5.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ShadowBlur(u32);
+
+/// The number is not a shadow blur that the artist can give.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ShadowBlurError;
+
+impl Default for ShadowBlur {
+    fn default() -> Self {
+        Self(5)
+    }
+}
+
+impl ShadowBlur {
+    /// The smallest blur in percent of the font size.
+    pub const MIN: u32 = 0;
+
+    /// The largest blur in percent of the font size.
+    pub const MAX: u32 = 100;
+
+    /// Makes a shadow blur from a number of percent of the font size.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ShadowBlurError`] when the number is above the range.
+    pub fn new(percent: u32) -> Result<Self, ShadowBlurError> {
+        if percent <= Self::MAX {
+            Ok(Self(percent))
+        } else {
+            Err(ShadowBlurError)
+        }
+    }
+
+    /// Makes a shadow blur from the text of the shadow blur field.
+    ///
+    /// Full-width digits are read as half-width digits.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ShadowBlurError`] when the text is empty or has a character that is not
+    /// a digit. Returns it also when the number is outside the range.
+    pub fn parse(text: &str) -> Result<Self, ShadowBlurError> {
+        let percent = half_width_digits(text)
+            .ok_or(ShadowBlurError)?
+            .parse()
+            .map_err(|_| ShadowBlurError)?;
+        Self::new(percent)
+    }
+
+    /// Returns the blur in percent of the font size.
+    pub fn get(self) -> u32 {
+        self.0
+    }
 }

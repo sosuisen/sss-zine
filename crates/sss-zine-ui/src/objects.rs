@@ -85,8 +85,8 @@ fn shadow_of(shadow: CoreShadow, font_size: f32) -> TextShadow {
     let percent = |value: i32| value as f32 * font_size / 100.;
     TextShadow::new(
         color_of(shadow.color()),
-        (percent(shadow.x()), percent(shadow.y())),
-        f64::from(shadow.blur() as f32 * font_size / 100. / 2.),
+        (percent(shadow.x().get()), percent(shadow.y().get())),
+        f64::from(shadow.blur().get() as f32 * font_size / 100. / 2.),
     )
 }
 

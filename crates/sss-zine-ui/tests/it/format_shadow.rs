@@ -143,9 +143,9 @@ fn saved_shadows(path: &Path) -> Vec<Shadow> {
             let shadow = object.as_text().unwrap().shadow();
             (
                 shadow.is_on(),
-                shadow.x(),
-                shadow.y(),
-                shadow.blur(),
+                shadow.x().get(),
+                shadow.y().get(),
+                shadow.blur().get(),
                 shadow.color(),
             )
         })

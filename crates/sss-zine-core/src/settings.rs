@@ -4,7 +4,7 @@ use serde_json::Value;
 use crate::{
     LetterSpacing, LineHeight, RgbColor, SheetSize, TextAlign,
     text_format::TextFormat,
-    text_shadow::{self, BLUR_RANGE, OFFSET_RANGE, TextShadow},
+    text_shadow::{ShadowBlur, ShadowOffset, TextShadow},
 };
 
 #[derive(Serialize)]
@@ -93,17 +93,23 @@ fn flag(file: &Value, name: &str) -> bool {
 
 fn read_shadow(file: &Value) -> TextShadow {
     let default = TextShadow::default();
-    let percent = |name: &str, range, default| {
+    let offset = |name: &str| {
         file.get(name)
             .and_then(Value::as_i64)
-            .and_then(|value| text_shadow::within(value, range))
-            .unwrap_or(default)
+            .and_then(|percent| i32::try_from(percent).ok())
+            .and_then(|percent| ShadowOffset::new(percent).ok())
+            .unwrap_or_default()
     };
     TextShadow {
         on: flag(file, "text_shadow"),
-        x: percent("text_shadow_x", &OFFSET_RANGE, default.x),
-        y: percent("text_shadow_y", &OFFSET_RANGE, default.y),
-        blur: percent("text_shadow_blur", &BLUR_RANGE, default.blur),
+        x: offset("text_shadow_x"),
+        y: offset("text_shadow_y"),
+        blur: file
+            .get("text_shadow_blur")
+            .and_then(Value::as_u64)
+            .and_then(|percent| u32::try_from(percent).ok())
+            .and_then(|percent| ShadowBlur::new(percent).ok())
+            .unwrap_or_default(),
         color: file
             .get("text_shadow_color")
             .and_then(Value::as_str)
@@ -130,9 +136,9 @@ pub(crate) fn settings_of(
         text_italic: last_text_format.italic,
         text_align: last_text_format.align.name(),
         text_shadow: last_text_shadow.on,
-        text_shadow_x: last_text_shadow.x,
-        text_shadow_y: last_text_shadow.y,
-        text_shadow_blur: last_text_shadow.blur(),
+        text_shadow_x: last_text_shadow.x.get(),
+        text_shadow_y: last_text_shadow.y.get(),
+        text_shadow_blur: last_text_shadow.blur.get(),
         text_shadow_color: last_text_shadow.color.to_hex(),
         text_letter_spacing: last_text_format.letter_spacing.get(),
         text_line_height: last_text_format.line_height.get(),
