@@ -16,7 +16,7 @@ use crate::{
     RgbColor, Sheet, SheetSize, TextAlign, TextObject,
     image_object::DecodedImage,
     text_format::TextFormat,
-    text_shadow::{self, BLUR_RANGE, OFFSET_RANGE, TextShadow},
+    text_shadow::{ShadowBlur, ShadowOffset, TextShadow},
 };
 
 /// The extension of a save file, without the dot.
@@ -108,7 +108,7 @@ struct ShadowEntry {
     #[serde(default)]
     shadow_y: Option<i32>,
     #[serde(default)]
-    shadow_blur: Option<i32>,
+    shadow_blur: Option<u32>,
     #[serde(default)]
     shadow_color: Option<String>,
 }
@@ -117,26 +117,28 @@ impl ShadowEntry {
     fn of(shadow: TextShadow) -> Self {
         Self {
             shadow: Some(shadow.on),
-            shadow_x: Some(shadow.x),
-            shadow_y: Some(shadow.y),
-            shadow_blur: Some(shadow.blur),
+            shadow_x: Some(shadow.x.get()),
+            shadow_y: Some(shadow.y.get()),
+            shadow_blur: Some(shadow.blur.get()),
             shadow_color: Some(shadow.color.to_hex()),
         }
     }
 
     fn read(self) -> Result<TextShadow, ReadZineError> {
         let default = TextShadow::default();
-        let percent = |value: Option<i32>, range, default| {
-            value.map_or(Some(default), |value| {
-                text_shadow::within(i64::from(value), range)
-            })
+        let offset = |value: Option<i32>| {
+            value
+                .map_or(Ok(ShadowOffset::default()), ShadowOffset::new)
+                .map_err(|_| ReadZineError::Invalid)
         };
         Ok(TextShadow {
             on: self.shadow.unwrap_or_default(),
-            x: percent(self.shadow_x, &OFFSET_RANGE, default.x).ok_or(ReadZineError::Invalid)?,
-            y: percent(self.shadow_y, &OFFSET_RANGE, default.y).ok_or(ReadZineError::Invalid)?,
-            blur: percent(self.shadow_blur, &BLUR_RANGE, default.blur)
-                .ok_or(ReadZineError::Invalid)?,
+            x: offset(self.shadow_x)?,
+            y: offset(self.shadow_y)?,
+            blur: self
+                .shadow_blur
+                .map_or(Ok(ShadowBlur::default()), ShadowBlur::new)
+                .map_err(|_| ReadZineError::Invalid)?,
             color: self
                 .shadow_color
                 .map_or(Some(default.color), |hex| RgbColor::from_hex(&hex))

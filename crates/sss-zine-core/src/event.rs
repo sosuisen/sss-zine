@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use crate::{
     BackgroundImageChoice, FontSize, Leave, LetterSpacing, LineHeight, ObjectId, ResizeHandle,
-    RgbColor, SheetSize, TextAlign,
+    RgbColor, ShadowBlur, ShadowOffset, SheetSize, TextAlign,
 };
 
 /// What the outside tells the model: what the artist did, and the answers to the effects.
@@ -393,20 +393,18 @@ pub enum TextSelectedEvent {
     ///
     /// It is handled like [`TextSelectedEvent::BoldChanged`].
     ShadowChanged(bool),
-    /// The artist chose how far the shadow moves to the right, in percent of the font size.
+    /// The artist gave how far the shadow moves to the right.
     ///
-    /// A value outside -100 to 100 is taken as the nearer end. Otherwise it is handled like
-    /// [`TextSelectedEvent::BoldChanged`].
-    ShadowXChanged(i32),
-    /// The artist chose how far the shadow moves down, in percent of the font size.
+    /// It is handled like [`TextSelectedEvent::BoldChanged`].
+    ShadowXChanged(ShadowOffset),
+    /// The artist gave how far the shadow moves down.
     ///
-    /// It is handled like [`TextSelectedEvent::ShadowXChanged`].
-    ShadowYChanged(i32),
-    /// The artist chose how much the shadow is blurred, in percent of the font size.
+    /// It is handled like [`TextSelectedEvent::BoldChanged`].
+    ShadowYChanged(ShadowOffset),
+    /// The artist gave how much the shadow is blurred.
     ///
-    /// A value outside 0 to 100 is taken as the nearer end. Otherwise it is handled like
-    /// [`TextSelectedEvent::BoldChanged`].
-    ShadowBlurChanged(i32),
+    /// It is handled like [`TextSelectedEvent::BoldChanged`].
+    ShadowBlurChanged(ShadowBlur),
     /// The artist chose the color of the shadow.
     ///
     /// It is handled like [`TextSelectedEvent::BoldChanged`].

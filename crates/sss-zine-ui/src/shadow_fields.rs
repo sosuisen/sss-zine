@@ -1,7 +1,5 @@
-use std::ops::RangeInclusive;
-
 use freya::prelude::*;
-use sss_zine_core::{ObjectId, RgbColor, TextSelectedEvent, TextShadow};
+use sss_zine_core::{ObjectId, RgbColor, ShadowBlur, ShadowOffset, TextSelectedEvent, TextShadow};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{color_code::color_code_field_when, text_target::TextTarget};
@@ -10,8 +8,6 @@ const X: (&str, &str) = ("影の横のずれ", "横のずれ");
 const Y: (&str, &str) = ("影の縦のずれ", "縦のずれ");
 const BLUR: (&str, &str) = ("影のぼかし", "ぼかし");
 const COLOR: &str = "影の色のコード";
-const OFFSET_RANGE: RangeInclusive<i32> = -100..=100;
-const BLUR_RANGE: RangeInclusive<i32> = 0..=100;
 const NAME_WIDTH: f32 = 72.;
 const FIELD_WIDTH: f32 = 64.;
 
@@ -27,9 +23,12 @@ impl Component for ShadowFields {
     fn render(&self) -> impl IntoElement {
         let shadow = self.selected.map(|(_, shadow)| shadow);
         let [x_focus, y_focus, blur_focus, color_focus] = self.focuses;
-        let x = use_shown_text(shadow.map(|shadow| shadow.x().to_string()), x_focus);
-        let y = use_shown_text(shadow.map(|shadow| shadow.y().to_string()), y_focus);
-        let blur = use_shown_text(shadow.map(|shadow| shadow.blur().to_string()), blur_focus);
+        let x = use_shown_text(shadow.map(|shadow| shadow.x().get().to_string()), x_focus);
+        let y = use_shown_text(shadow.map(|shadow| shadow.y().get().to_string()), y_focus);
+        let blur = use_shown_text(
+            shadow.map(|shadow| shadow.blur().get().to_string()),
+            blur_focus,
+        );
         let color = use_shown_text(shadow.map(|shadow| shadow.color().to_hex()), color_focus);
         let shown = use_state(|| true);
         let (store, dispatcher) = (self.store, self.dispatcher);
@@ -51,25 +50,21 @@ impl Component for ShadowFields {
                 X,
                 x,
                 (x_focus, enabled),
-                &OFFSET_RANGE,
-                move |x| {
-                    send(TextSelectedEvent::ShadowXChanged(x));
-                },
+                |text| ShadowOffset::parse(text).ok(),
+                move |x| send(TextSelectedEvent::ShadowXChanged(x)),
             ))
             .child(percent_field(
                 Y,
                 y,
                 (y_focus, enabled),
-                &OFFSET_RANGE,
-                move |y| {
-                    send(TextSelectedEvent::ShadowYChanged(y));
-                },
+                |text| ShadowOffset::parse(text).ok(),
+                move |y| send(TextSelectedEvent::ShadowYChanged(y)),
             ))
             .child(percent_field(
                 BLUR,
                 blur,
                 (blur_focus, enabled),
-                &BLUR_RANGE,
+                |text| ShadowBlur::parse(text).ok(),
                 move |blur| send(TextSelectedEvent::ShadowBlurChanged(blur)),
             ))
             .child(
@@ -103,21 +98,18 @@ fn use_shown_text(value: Option<String>, focus: AccessibilityId) -> State<String
     text
 }
 
-fn percent_field(
+fn percent_field<T: 'static>(
     (name, shown_name): (&'static str, &'static str),
     mut text: State<String>,
     (focus, enabled): (AccessibilityId, bool),
-    range: &'static RangeInclusive<i32>,
-    on_valid: impl Fn(i32) + 'static,
+    parse: fn(&str) -> Option<T>,
+    on_valid: impl Fn(T) + 'static,
 ) -> Rect {
     let setter = WritableSetter::new(text, move |typed: String| {
         if *text.peek() == typed {
             return;
         }
-        let value = typed
-            .parse::<i32>()
-            .ok()
-            .filter(|value| range.contains(value));
+        let value = parse(&typed);
         text.set(typed);
         if let Some(value) = value {
             on_valid(value);

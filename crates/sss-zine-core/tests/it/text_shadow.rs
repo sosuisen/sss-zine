@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use serde_json::{Value, json};
 use sss_zine_core::{
     Effect, Event, MAX_SAVE_FILE_SIZE, Model, RgbColor, Selection, ShadowBlur, ShadowOffset,
-    SheetSize, TextSelectedEvent, read_zine,
+    SheetSize, TextSelectedEvent, TextShadow, read_zine,
 };
 
 use super::font_family::change_font_family;
@@ -14,6 +14,16 @@ use super::text_format::{handle, manifest_with, model_after_launch, written_sett
 
 type Shadow = (bool, i32, i32, u32, RgbColor);
 
+fn shadow_of(shadow: TextShadow) -> Shadow {
+    (
+        shadow.is_on(),
+        shadow.x().get(),
+        shadow.y().get(),
+        shadow.blur().get(),
+        shadow.color(),
+    )
+}
+
 const GREY: RgbColor = RgbColor::new(0x99, 0x99, 0x99);
 const DEFAULT: Shadow = (false, 5, 5, 5, GREY);
 const RED: RgbColor = RgbColor::new(200, 30, 40);
@@ -21,16 +31,7 @@ const RED: RgbColor = RgbColor::new(200, 30, 40);
 fn shadows(model: &Model) -> Vec<Shadow> {
     texts_of(model)
         .iter()
-        .map(|text| {
-            let shadow = text.shadow();
-            (
-                shadow.is_on(),
-                shadow.x().get(),
-                shadow.y().get(),
-                shadow.blur().get(),
-                shadow.color(),
-            )
-        })
+        .map(|text| shadow_of(text.shadow()))
         .collect()
 }
 
@@ -334,16 +335,7 @@ fn saved_shadow_is_read_back_as_it_was() {
     let read: Vec<Shadow> = read
         .objects()
         .iter()
-        .map(|object| {
-            let shadow = object.as_text().unwrap().shadow();
-            (
-                shadow.is_on(),
-                shadow.x(),
-                shadow.y(),
-                shadow.blur(),
-                shadow.color(),
-            )
-        })
+        .map(|object| shadow_of(object.as_text().unwrap().shadow()))
         .collect();
     assert_eq!(read, [DEFAULT, SHADOWED]);
 }
@@ -473,13 +465,7 @@ fn a_bad_shadow_value_in_the_settings_gives_the_default_for_that_item_only() {
 fn shadow_read_from(entry: (&str, Value)) -> Result<Shadow, ()> {
     let sheet = read_zine(&manifest_with([entry]), MAX_SAVE_FILE_SIZE).map_err(|_| ())?;
     let shadow = sheet.objects()[0].as_text().unwrap().shadow();
-    Ok((
-        shadow.is_on(),
-        shadow.x(),
-        shadow.y(),
-        shadow.blur(),
-        shadow.color(),
-    ))
+    Ok(shadow_of(shadow))
 }
 
 const NAMES: [&str; 5] = [
@@ -501,16 +487,7 @@ fn shadow_is_read_as_the_default_when_it_is_missing_or_null() {
     }
     let read = read_zine(&super::reading::file_of(&manifest), MAX_SAVE_FILE_SIZE).unwrap();
     let shadow = read.objects()[0].as_text().unwrap().shadow();
-    assert_eq!(
-        (
-            shadow.is_on(),
-            shadow.x(),
-            shadow.y(),
-            shadow.blur(),
-            shadow.color()
-        ),
-        DEFAULT
-    );
+    assert_eq!(shadow_of(shadow), DEFAULT);
 
     for name in NAMES {
         assert_eq!(shadow_read_from((name, Value::Null)), Ok(DEFAULT), "{name}");

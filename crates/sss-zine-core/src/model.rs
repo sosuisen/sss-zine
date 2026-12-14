@@ -8,7 +8,7 @@ use crate::{
     image_object::{DecodedImage, decode},
     settings,
     text_format::TextFormat,
-    text_shadow::{self, BLUR_RANGE, OFFSET_RANGE, TextShadow},
+    text_shadow::TextShadow,
     zine_file::{self, MAX_SAVE_FILE_SIZE, ReadZineError, ZINE_EXTENSION},
 };
 
@@ -1016,15 +1016,12 @@ impl SelectedText<'_> {
                 return self.change_shadow(|shadow| shadow.on = on);
             }
             TextSelectedEvent::ShadowXChanged(x) => {
-                let x = text_shadow::clamped(x, &OFFSET_RANGE);
                 return self.change_shadow(|shadow| shadow.x = x);
             }
             TextSelectedEvent::ShadowYChanged(y) => {
-                let y = text_shadow::clamped(y, &OFFSET_RANGE);
                 return self.change_shadow(|shadow| shadow.y = y);
             }
             TextSelectedEvent::ShadowBlurChanged(blur) => {
-                let blur = text_shadow::clamped(blur, &BLUR_RANGE);
                 return self.change_shadow(|shadow| shadow.blur = blur);
             }
             TextSelectedEvent::ShadowColorChanged(color) => {
