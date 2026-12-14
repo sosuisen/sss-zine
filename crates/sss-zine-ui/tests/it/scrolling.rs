@@ -363,6 +363,7 @@ fn dragging_a_selected_image_with_the_space_key_held_moves_the_view_instead() {
     let sheet_after = sheet_area(&runner);
     let image_after = image_areas(&runner)[0];
     assert_near(sheet_after.left, sheet_before.left + 30.);
+    assert_near(sheet_after.top, sheet_before.top + 20.);
     assert_near(
         image_after.left - sheet_after.left,
         image_before.left - sheet_before.left,
@@ -389,7 +390,7 @@ fn dragging_after_the_space_key_is_released_moves_nothing() {
     assert_near(sheet_area(&runner).top, before.top);
 }
 
-// テキストオブジェクトを選んでいる間は、スペースキーは文字の入力に使われ、押したままドラッグしても、表示は動かない。
+// テキストオブジェクトを選んでいる間は、スペースキーを押したままドラッグしても、表示は動かない。
 #[test]
 fn space_key_held_while_a_text_is_selected_does_not_move_the_view() {
     let dir = TempDir::new().unwrap();
@@ -478,7 +479,7 @@ fn space_key_after_the_save_button_is_clicked_does_not_press_it_again() {
     assert_eq!(dialog.asked().len(), 1);
 }
 
-// スペースキーを押している間に、テキストオブジェクトが選ばれると、続くスペースキーは文字の入力に使われ、ドラッグで表示は動かない。
+// スペースキーを押している間に、テキストオブジェクトが選ばれると、続くスペースキーのあとのドラッグで、表示は動かない。
 #[test]
 fn space_key_held_stops_moving_the_view_when_a_text_gets_selected() {
     let dir = TempDir::new().unwrap();

@@ -6,7 +6,7 @@ use crate::{FileDialogs, location_of, send};
 
 const BAR_WIDTH: f32 = 12.;
 const THUMB_WIDTH: f32 = 8.;
-const BAR_LAYER: i16 = 800;
+pub(crate) const BAR_LAYER: i16 = 800;
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct ThumbDrag {
