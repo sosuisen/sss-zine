@@ -111,6 +111,12 @@ pub fn root(
                         MenuCommand::SaveAs => {
                             send(store, dispatcher, dialogs, ModelEvent::SaveAsPressed);
                         }
+                        MenuCommand::Quit => send(
+                            store,
+                            dispatcher,
+                            dialogs,
+                            ModelEvent::LeaveRequested(Leave::Quit),
+                        ),
                     }
                 }
             });
