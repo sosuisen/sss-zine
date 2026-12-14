@@ -153,20 +153,29 @@ pub(super) fn show_sheet_with_dialogs(
 }
 
 pub(super) fn show_sheet_with_fonts(settings_dir: &Path, families: FontFamilies) -> TestingRunner {
-    show_sheet_with_fonts_and_clock(settings_dir, families, Clock::system())
+    show_sheet_with_fonts_and_clock(settings_dir, families, (600, 400), Clock::system())
 }
 
 pub(super) fn show_sheet_with_clock(settings_dir: &Path, clock: Clock) -> TestingRunner {
+    show_sized_sheet_with_clock(settings_dir, (600, 400), clock)
+}
+
+pub(super) fn show_sized_sheet_with_clock(
+    settings_dir: &Path,
+    sheet: (u32, u32),
+    clock: Clock,
+) -> TestingRunner {
     let families = FontFamilies::new(FONT_FAMILIES.map(str::to_owned));
-    show_sheet_with_fonts_and_clock(settings_dir, families, clock)
+    show_sheet_with_fonts_and_clock(settings_dir, families, sheet, clock)
 }
 
 fn show_sheet_with_fonts_and_clock(
     settings_dir: &Path,
     families: FontFamilies,
+    sheet: (u32, u32),
     clock: Clock,
 ) -> TestingRunner {
-    write_settings(settings_dir, (600, 400));
+    write_settings(settings_dir, sheet);
     let mut runner = start_with_fonts(
         settings_dir,
         ((1024., 768.), 1.),
