@@ -95,17 +95,15 @@ pub fn root(
         asking_path,
     });
     use_hook(|| close_guard.guard_close(move || close_requested(store, dispatcher)));
-    use_menu_bar(
-        menu_bar.as_ref(),
-        Screen {
-            store,
-            dispatcher,
-            dialogs,
-            creating,
-            is_settings,
-            asking_path,
-        },
-    );
+    let screen = Screen {
+        store,
+        dispatcher,
+        dialogs,
+        creating,
+        is_settings,
+        asking_path,
+    };
+    use_menu_bar(menu_bar.as_ref(), screen);
     let size_dialog = (*creating.read()).then_some(SheetSizeDialog {
         store,
         dispatcher,
@@ -120,7 +118,7 @@ pub fn root(
         .expanded()
         .on_global_key_down(move |event: Event<KeyboardEventData>| {
             if !has_menu_bar && is_save_key(&event) {
-                press_menu_item(store, dispatcher, dialogs, MenuCommand::Save);
+                screen.press(MenuCommand::Save);
             }
         })
         .child(ContextMenuViewer::new());
