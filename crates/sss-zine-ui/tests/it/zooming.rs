@@ -345,3 +345,21 @@ fn wheel_changes_nothing_while_a_modal_dialog_is_shown_or_sideways() {
     runner.sync_and_update();
     assert_near(sheet_area(&runner).width, 600.);
 }
+
+// オブジェクトパネルの今の倍率は、「－」のボタンの左に、同じ列で表示される。
+#[test]
+fn scale_is_shown_left_of_the_zoom_out_button_in_the_same_row() {
+    let dir = TempDir::new().unwrap();
+    let runner = show_sheet(dir.path(), WINDOW, (300, 200));
+
+    let (scale, _) = super::sheet_view::scale_label(&runner);
+    let zoom_out = label_area(&runner, |label| label == "－").unwrap();
+
+    assert!(
+        scale.left + scale.width <= zoom_out.left,
+        "{scale:?} {zoom_out:?}"
+    );
+    let (_, scale_middle) = scale.center();
+    let (_, button_middle) = zoom_out.center();
+    assert_near(scale_middle, button_middle);
+}
