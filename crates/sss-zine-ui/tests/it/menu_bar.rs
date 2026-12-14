@@ -21,6 +21,15 @@ fn press(runner: &mut TestingRunner, menu_bar: &MenuBar, command: MenuCommand) {
     runner.poll_n(Duration::from_millis(1), 3);
 }
 
+fn counted_exit() -> (AppExit, Rc<Cell<usize>>) {
+    let exits = Rc::new(Cell::new(0));
+    let exit = AppExit::new({
+        let exits = exits.clone();
+        move || exits.set(exits.get() + 1)
+    });
+    (exit, exits)
+}
+
 fn start(dir: &TempDir, dialog: &FakeDialog, menu_bar: &MenuBar) -> TestingRunner {
     start_with_menu_bar(
         dir.path(),
@@ -117,11 +126,7 @@ fn save_as_item_of_the_menu_bar_asks_where_to_save() {
 #[test]
 fn quit_item_of_the_menu_bar_ends_the_app_without_unsaved_changes() {
     let dir = TempDir::new().unwrap();
-    let exits = Rc::new(Cell::new(0));
-    let exit = AppExit::new({
-        let exits = exits.clone();
-        move || exits.set(exits.get() + 1)
-    });
+    let (exit, exits) = counted_exit();
     let menu_bar = MenuBar::new();
     let mut runner = start_with_menu_bar(dir.path(), cancelled_dialogs(), exit, menu_bar.clone());
 
@@ -137,11 +142,14 @@ fn leaving_items_of_the_menu_bar_ask_first_with_unsaved_changes() {
         let dir = TempDir::new().unwrap();
         let dialog = FakeDialog::default();
         let menu_bar = MenuBar::new();
-        let mut runner = show_sheet(&dir, &dialog, &menu_bar);
+        let (exit, exits) = counted_exit();
+        let mut runner =
+            show_sheet_with_menu_bar(dir.path(), dialog.dialogs(), exit, menu_bar.clone());
 
         press(&mut runner, &menu_bar, command);
 
         assert!(has_question(&runner), "{command:?}");
+        assert_eq!(exits.get(), 0, "{command:?}");
         assert!(!has_label(&runner, SHEET_SIZE), "{command:?}");
         assert_eq!(dialog.open_asked(), 0, "{command:?}");
     }
@@ -223,4 +231,51 @@ fn open_item_of_the_menu_bar_does_nothing_while_the_file_dialog_is_shown() {
     press(&mut runner, &menu_bar, MenuCommand::Open);
 
     assert_eq!(dialog.open_asked(), 1);
+}
+
+// 保存する変更がないときは、メニューバーの「保存」は何もしない。
+#[test]
+fn save_item_of_the_menu_bar_does_nothing_without_unsaved_changes() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::answering(dir.path().join("sample.zine"));
+    let menu_bar = MenuBar::new();
+    let mut runner = show_sheet(&dir, &dialog, &menu_bar);
+    press(&mut runner, &menu_bar, MenuCommand::Save);
+    assert_eq!(dialog.asked().len(), 1);
+
+    press(&mut runner, &menu_bar, MenuCommand::Save);
+
+    assert_eq!(dialog.asked().len(), 1);
+    assert_eq!(dialog.answers_taken(), 1);
+}
+
+// ダイアログが出ている間も、メニューバーの「終了」は効く。保存していない変更があれば、保存するかを尋ねる。
+#[test]
+fn quit_item_of_the_menu_bar_asks_while_the_settings_dialog_is_shown() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::default();
+    let menu_bar = MenuBar::new();
+    let mut runner = show_sheet(&dir, &dialog, &menu_bar);
+    let settings = label_area(&runner, |label| label == SETTINGS).expect("missing the settings");
+    click(&mut runner, settings.center());
+    assert!(has_label(&runner, SETTINGS_TITLE));
+
+    press(&mut runner, &menu_bar, MenuCommand::Quit);
+
+    assert!(has_question(&runner));
+}
+
+// ダイアログが出ている間も、メニューバーの「終了」は効く。保存していない変更がなければ、すぐに終わる。
+#[test]
+fn quit_item_of_the_menu_bar_ends_the_app_while_the_size_dialog_is_shown() {
+    let dir = TempDir::new().unwrap();
+    let (exit, exits) = counted_exit();
+    let menu_bar = MenuBar::new();
+    let mut runner = start_with_menu_bar(dir.path(), cancelled_dialogs(), exit, menu_bar.clone());
+    press(&mut runner, &menu_bar, MenuCommand::New);
+    assert!(has_label(&runner, SHEET_SIZE));
+
+    press(&mut runner, &menu_bar, MenuCommand::Quit);
+
+    assert_eq!(exits.get(), 1);
 }
