@@ -27,8 +27,7 @@ fn button(runner: &TestingRunner, text: &str) -> ButtonState {
         .find(|node, element| {
             let accessibility = element.accessibility();
             let area = area_of(&node);
-            let contains =
-                area.left <= x && x <= area.right() && area.top <= y && y <= area.bottom();
+            let contains = area.contains((x, y));
             (accessibility.builder.role() == AccessibilityRole::Button && contains).then(|| {
                 ButtonState {
                     area,

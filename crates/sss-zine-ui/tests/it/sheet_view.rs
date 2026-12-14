@@ -35,6 +35,10 @@ impl Area {
         self.left + self.width
     }
 
+    pub(super) fn contains(&self, (x, y): (f32, f32)) -> bool {
+        self.left <= x && x <= self.right() && self.top <= y && y <= self.bottom()
+    }
+
     pub(super) fn bottom(&self) -> f32 {
         self.top + self.height
     }
