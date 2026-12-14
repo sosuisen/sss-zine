@@ -59,3 +59,15 @@ fn shortcut_key_and_minus_zoom_out() {
     assert_near(sheet_area(&runner).width, 225.);
     assert!(has_label(&runner, "75%"));
 }
+
+// ショートカットのキーを押しながら「0」を打つと、台紙が100%で表示される。
+#[test]
+fn shortcut_key_and_zero_show_the_sheet_at_100_percent() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (1192, 1684));
+    assert!(sheet_area(&runner).width < 1192.);
+
+    press_with_shortcut_key(&mut runner, "0");
+
+    assert_near(sheet_area(&runner).width, 1192.);
+}
