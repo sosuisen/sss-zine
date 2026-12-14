@@ -71,3 +71,20 @@ fn shortcut_key_and_zero_show_the_sheet_at_100_percent() {
 
     assert_near(sheet_area(&runner).width, 1192.);
 }
+
+// ショートカットのキーを押さずに「+」「-」「0」を打っても、倍率は変わらない。
+#[test]
+fn keys_without_the_shortcut_key_change_nothing() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (300, 200));
+
+    for character in ["+", "-", "0"] {
+        key_down(
+            &mut runner,
+            Key::Character(character.to_owned()),
+            Modifiers::default(),
+        );
+    }
+
+    assert_near(sheet_area(&runner).width, 300.);
+}
