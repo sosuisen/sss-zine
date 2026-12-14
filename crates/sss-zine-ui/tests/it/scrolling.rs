@@ -345,3 +345,46 @@ fn dragging_with_the_space_key_held_moves_the_sheet_with_the_cursor() {
     assert_near(after.left, before.left - 60.);
     assert_near(after.top, before.top - 40.);
 }
+
+// スペースキーを押したまま、選択した画像の上でドラッグしても、画像は動かず、台紙ごと表示が動く。
+#[test]
+fn dragging_a_selected_image_with_the_space_key_held_moves_the_view_instead() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    let file = png(dir.path(), "sample.png", 200, 100);
+    let center = (WINDOW.0 / 2., WINDOW.1 / 2.);
+    drop_files(&mut runner, &[file], center);
+    let sheet_before = sheet_area(&runner);
+    let image_before = image_areas(&runner)[0];
+    send_space(&mut runner, KeyboardEventName::KeyDown);
+
+    drag(&mut runner, center, (center.0 + 30., center.1 + 20.));
+
+    let sheet_after = sheet_area(&runner);
+    let image_after = image_areas(&runner)[0];
+    assert_near(sheet_after.left, sheet_before.left + 30.);
+    assert_near(
+        image_after.left - sheet_after.left,
+        image_before.left - sheet_before.left,
+    );
+    assert_near(
+        image_after.top - sheet_after.top,
+        image_before.top - sheet_before.top,
+    );
+}
+
+// スペースキーを離したあとは、台紙の上でドラッグしても、表示は動かない。
+#[test]
+fn dragging_after_the_space_key_is_released_moves_nothing() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    let before = sheet_area(&runner);
+    let from = (WINDOW.0 / 2., WINDOW.1 / 2.);
+    send_space(&mut runner, KeyboardEventName::KeyDown);
+    send_space(&mut runner, KeyboardEventName::KeyUp);
+
+    drag(&mut runner, from, (from.0 - 60., from.1 - 40.));
+
+    assert_near(sheet_area(&runner).left, before.left);
+    assert_near(sheet_area(&runner).top, before.top);
+}
