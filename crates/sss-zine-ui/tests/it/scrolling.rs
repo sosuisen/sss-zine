@@ -319,3 +319,268 @@ fn image_follows_the_cursor_after_the_view_moves() {
     assert_near(after.left, before.left + 50.);
     assert_near(after.top, before.top + 20.);
 }
+
+fn send_space(runner: &mut TestingRunner, name: KeyboardEventName) {
+    runner.send_event(PlatformEvent::Keyboard {
+        name,
+        key: Key::Character(" ".to_owned()),
+        code: Code::Space,
+        modifiers: Modifiers::empty(),
+    });
+    runner.sync_and_update();
+}
+
+// スペースキーを押したまま台紙をドラッグすると、台紙がカーソルについて動く。左上へ60px、40pxドラッグすると、台紙も左上へ60px、40px動く。
+#[test]
+fn dragging_with_the_space_key_held_moves_the_sheet_with_the_cursor() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    let before = sheet_area(&runner);
+    let from = (WINDOW.0 / 2., WINDOW.1 / 2.);
+    send_space(&mut runner, KeyboardEventName::KeyDown);
+
+    drag(&mut runner, from, (from.0 - 60., from.1 - 40.));
+
+    let after = sheet_area(&runner);
+    assert_near(after.left, before.left - 60.);
+    assert_near(after.top, before.top - 40.);
+}
+
+// スペースキーを押したまま、選択した画像の上でドラッグしても、画像は動かず、台紙ごと表示が動く。
+#[test]
+fn dragging_a_selected_image_with_the_space_key_held_moves_the_view_instead() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    let file = png(dir.path(), "sample.png", 200, 100);
+    let center = (WINDOW.0 / 2., WINDOW.1 / 2.);
+    drop_files(&mut runner, &[file], center);
+    let sheet_before = sheet_area(&runner);
+    let image_before = image_areas(&runner)[0];
+    send_space(&mut runner, KeyboardEventName::KeyDown);
+
+    drag(&mut runner, center, (center.0 + 30., center.1 + 20.));
+
+    let sheet_after = sheet_area(&runner);
+    let image_after = image_areas(&runner)[0];
+    assert_near(sheet_after.left, sheet_before.left + 30.);
+    assert_near(sheet_after.top, sheet_before.top + 20.);
+    assert_near(
+        image_after.left - sheet_after.left,
+        image_before.left - sheet_before.left,
+    );
+    assert_near(
+        image_after.top - sheet_after.top,
+        image_before.top - sheet_before.top,
+    );
+}
+
+// スペースキーを離したあとは、台紙の上でドラッグしても、表示は動かない。
+#[test]
+fn dragging_after_the_space_key_is_released_moves_nothing() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    let before = sheet_area(&runner);
+    let from = (WINDOW.0 / 2., WINDOW.1 / 2.);
+    send_space(&mut runner, KeyboardEventName::KeyDown);
+    send_space(&mut runner, KeyboardEventName::KeyUp);
+
+    drag(&mut runner, from, (from.0 - 60., from.1 - 40.));
+
+    assert_near(sheet_area(&runner).left, before.left);
+    assert_near(sheet_area(&runner).top, before.top);
+}
+
+// テキストオブジェクトを選んでいる間は、スペースキーを押したままドラッグしても、表示は動かない。
+#[test]
+fn space_key_held_while_a_text_is_selected_does_not_move_the_view() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    super::text::add_sample_text(&mut runner);
+    let text = super::text::text_areas(&runner)[0].center();
+    let before = sheet_area(&runner);
+    send_space(&mut runner, KeyboardEventName::KeyDown);
+
+    drag(&mut runner, text, (text.0 - 60., text.1 - 40.));
+
+    assert_near(sheet_area(&runner).left, before.left);
+    assert_near(sheet_area(&runner).top, before.top);
+}
+
+// スペースキーを押している間は、台紙の上のカーソルが手の形になり、ドラッグの間はつかんだ手の形になる。離すと、ふつうの形に戻る。
+#[test]
+fn cursor_is_a_hand_while_the_space_key_is_held() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    let at = (WINDOW.0 / 2., WINDOW.1 / 2.);
+    runner.move_cursor(point(at));
+    send_space(&mut runner, KeyboardEventName::KeyDown);
+    runner.move_cursor(point(at));
+    assert_eq!(runner.cursor_icon(), CursorIcon::Grab);
+
+    runner.press_cursor(point(at));
+    runner.move_cursor(point((at.0 + 10., at.1)));
+    assert_eq!(runner.cursor_icon(), CursorIcon::Grabbing);
+    runner.release_cursor(point((at.0 + 10., at.1)));
+
+    send_space(&mut runner, KeyboardEventName::KeyUp);
+    runner.move_cursor(point(at));
+    assert_eq!(runner.cursor_icon(), CursorIcon::Default);
+}
+
+// スペースキーを押したまま、台紙の外の灰色の枠の上でドラッグしても、表示が動く。100%の300px×2000pxの台紙で、左の枠を上へ50pxドラッグすると、台紙も上へ50px動く。
+#[test]
+fn dragging_the_frame_with_the_space_key_held_moves_the_view() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (300, 2000));
+    press_with_shortcut_key(&mut runner, "0");
+    release_shortcut_key(&mut runner);
+    let before = sheet_area(&runner);
+    let from = (before.left - 20., WINDOW.1 / 2.);
+    send_space(&mut runner, KeyboardEventName::KeyDown);
+
+    drag(&mut runner, from, (from.0, from.1 - 50.));
+
+    assert_near(sheet_area(&runner).top, before.top - 50.);
+}
+
+// オブジェクトパネルの「＋」のボタンをマウスで押したあとでも、スペースキーはそのボタンを押さず、押したままドラッグすると表示が動く。100%の3000px×2000pxの台紙は、「＋」で125%の3750pxの幅になり、そのあとスペースキーを押しても3750pxのままで、ドラッグした分だけ動く。
+#[test]
+fn space_key_after_a_button_is_clicked_moves_the_view_instead_of_pressing_it() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    let plus = label_area(&runner, |label| label == "＋").unwrap().center();
+    click(&mut runner, plus);
+    let before = sheet_area(&runner);
+    assert_near(before.width, 3750.);
+    let from = (WINDOW.0 / 2., WINDOW.1 / 2.);
+
+    send_space(&mut runner, KeyboardEventName::KeyDown);
+    send_space(&mut runner, KeyboardEventName::KeyDown);
+    drag(&mut runner, from, (from.0 - 60., from.1 - 40.));
+
+    let after = sheet_area(&runner);
+    assert_near(after.width, 3750.);
+    assert_near(after.left, before.left - 60.);
+    assert_near(after.top, before.top - 40.);
+}
+
+// ツールバーの「保存」をマウスで押したあとに、スペースキーを押しても、保存はもう一度押されない。保存の先を尋ねるのは1回だけである。
+#[test]
+fn space_key_after_the_save_button_is_clicked_does_not_press_it_again() {
+    let dir = TempDir::new().unwrap();
+    let dialog = super::saving::FakeDialog::default();
+    let mut runner = super::saving::show(&dir, &dialog);
+    super::saving::press_save(&mut runner);
+    assert_eq!(dialog.asked().len(), 1);
+
+    send_space(&mut runner, KeyboardEventName::KeyDown);
+    send_space(&mut runner, KeyboardEventName::KeyDown);
+
+    assert_eq!(dialog.asked().len(), 1);
+}
+
+// スペースキーを押している間に、テキストオブジェクトが選ばれると、続くスペースキーのあとのドラッグで、表示は動かない。
+#[test]
+fn space_key_held_stops_moving_the_view_when_a_text_gets_selected() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    send_space(&mut runner, KeyboardEventName::KeyDown);
+    super::text::add_sample_text(&mut runner);
+    send_space(&mut runner, KeyboardEventName::KeyDown);
+    let text = super::text::text_areas(&runner)[0].center();
+    let before = sheet_area(&runner);
+
+    drag(&mut runner, text, (text.0 - 60., text.1 - 40.));
+
+    assert_near(sheet_area(&runner).left, before.left);
+    assert_near(sheet_area(&runner).top, before.top);
+}
+
+// ドラッグの途中でスペースキーを離すと、そこで表示は止まり、続けてポインターを動かしても動かない。
+#[test]
+fn releasing_the_space_key_during_a_drag_stops_the_view() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    let before = sheet_area(&runner);
+    let from = (WINDOW.0 / 2., WINDOW.1 / 2.);
+    send_space(&mut runner, KeyboardEventName::KeyDown);
+    runner.press_cursor(point(from));
+    runner.move_cursor(point((from.0 - 30., from.1)));
+    runner.sync_and_update();
+
+    send_space(&mut runner, KeyboardEventName::KeyUp);
+    runner.move_cursor(point((from.0 - 90., from.1)));
+    runner.sync_and_update();
+    runner.release_cursor(point((from.0 - 90., from.1)));
+
+    assert_near(sheet_area(&runner).left, before.left - 30.);
+}
+
+// スペースキーを押したままでも、ボタンを離したあとにポインターを動かすと、表示は動かない。
+#[test]
+fn moving_the_pointer_after_a_space_drag_ends_moves_nothing() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    let from = (WINDOW.0 / 2., WINDOW.1 / 2.);
+    send_space(&mut runner, KeyboardEventName::KeyDown);
+    drag(&mut runner, from, (from.0 - 30., from.1));
+    runner.release_cursor(point((from.0 - 30., from.1)));
+    runner.sync_and_update();
+    let before = sheet_area(&runner);
+
+    runner.move_cursor(point((from.0 - 90., from.1)));
+    runner.sync_and_update();
+
+    assert_near(sheet_area(&runner).left, before.left);
+}
+
+// 台紙の設定のダイアログが出ている間は、スペースキーを押したままドラッグしても、表示は動かない。
+#[test]
+fn space_key_drag_moves_nothing_while_a_modal_dialog_is_shown() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    let settings = label_area(&runner, |label| label == "設定")
+        .unwrap()
+        .center();
+    click(&mut runner, settings);
+    let before = sheet_area(&runner);
+    let from = (40., WINDOW.1 - 40.);
+    send_space(&mut runner, KeyboardEventName::KeyDown);
+
+    drag(&mut runner, from, (from.0 + 60., from.1 - 40.));
+
+    assert_near(sheet_area(&runner).left, before.left);
+    assert_near(sheet_area(&runner).top, before.top);
+}
+
+// スペースキーを押している間も、スクロールバーのつまみをドラッグすると、つまみがポインターについて動く。
+#[test]
+fn thumb_drag_works_while_the_space_key_is_held() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    send_space(&mut runner, KeyboardEventName::KeyDown);
+    let thumb = labelled_areas(&runner, VERTICAL_THUMB)[0];
+    let (x, y) = thumb.center();
+
+    drag(&mut runner, (x, y), (x, y + 30.));
+
+    assert_near(
+        labelled_areas(&runner, VERTICAL_THUMB)[0].top,
+        thumb.top + 30.,
+    );
+}
+
+// スペースキーではないキーを押したあとに、台紙の何もない所をドラッグしても、表示は動かない。
+#[test]
+fn dragging_after_another_key_is_pressed_moves_nothing() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    runner.press_key(Key::Character("a".to_owned()));
+    let before = sheet_area(&runner);
+    let from = (WINDOW.0 / 2., WINDOW.1 / 2.);
+
+    drag(&mut runner, from, (from.0 - 60., from.1 - 40.));
+
+    assert_near(sheet_area(&runner).left, before.left);
+    assert_near(sheet_area(&runner).top, before.top);
+}

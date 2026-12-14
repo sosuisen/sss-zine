@@ -7,6 +7,7 @@ use sss_zine_core::{
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 
+use crate::mouse_focus::let_go_after_a_mouse_press;
 use crate::{
     Clock, FileDialogs,
     background::sheet_row,
@@ -199,7 +200,13 @@ fn zoom_buttons(
         }
     };
     let button = |text: &'static str, zoom: Zoom| {
-        Button::new().compact().on_press(zoom_by(zoom)).child(text)
+        Button::new()
+            .compact()
+            .on_press(move |event: Event<PressEventData>| {
+                let_go_after_a_mouse_press(&event);
+                zoom_by(zoom)(event);
+            })
+            .child(text)
     };
     rect()
         .horizontal()
