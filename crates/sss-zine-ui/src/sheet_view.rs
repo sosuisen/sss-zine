@@ -530,8 +530,10 @@ impl SheetViewState {
         self.moves.is_shift_held.set_if_modified(
             event.modifiers.contains(Modifiers::SHIFT) || event.key == Key::Named(NamedKey::Shift),
         );
-        if event.code == Code::Space && !self.moves.is_modal && !self.is_text_selected() {
-            self.moves.is_space_held.set_if_modified(true);
+        if event.code == Code::Space {
+            self.moves
+                .is_space_held
+                .set_if_modified(!self.moves.is_modal && !self.is_text_selected());
         }
         if self.moves.is_modal || !is_held {
             return;
