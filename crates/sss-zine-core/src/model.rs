@@ -10,6 +10,7 @@ use crate::{
     text_format::TextFormat,
     text_shadow::TextShadow,
     zine_file::{self, MAX_SAVE_FILE_SIZE, ReadZineError, ZINE_EXTENSION},
+    zoom::{Zoom, zoomed_scale},
 };
 
 /// What is selected on the sheet (ADR 003).
@@ -67,6 +68,7 @@ pub struct Model {
     sheet: Option<Sheet>,
     selection: Selection,
     view_size: Option<(f32, f32)>,
+    chosen_view: Option<ChosenView>,
     next_object_id: u64,
     has_save_failed: bool,
     file_path: Option<PathBuf>,
@@ -78,6 +80,12 @@ pub struct Model {
     is_asking_background_image: bool,
     pending_background_image: Option<BackgroundImage>,
     has_background_image_failed: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct ChosenView {
+    scale: f32,
+    position: Option<(f32, f32)>,
 }
 
 const SHEET_MARGIN: f32 = 16.;
@@ -108,6 +116,7 @@ impl Model {
             sheet: None,
             selection: Selection::NoSelection,
             view_size: None,
+            chosen_view: None,
             next_object_id: 0,
             has_save_failed: false,
             file_path: None,
@@ -154,13 +163,36 @@ impl Model {
 
     /// Returns the scale at which the sheet is shown.
     ///
-    /// The whole sheet fits the view, with a margin of 16 pixels on each side.
-    /// The scale is 1 at most, and 0 when the view has no room.
+    /// It is the scale the artist chose by [`Event::Zoomed`].
+    /// Until the artist chooses one, the whole sheet fits the view, with a margin of 16 pixels on
+    /// each side. That fitted scale is 1 at most, and 0 when the view has no room.
     /// It is [`None`] until the sheet is made and the screen tells the size of the view.
     pub fn scale(&self) -> Option<f32> {
         let size = self.sheet.as_ref()?.size;
         let (width, height) = self.view_size?;
-        Some(size.fit_scale(width - 2. * SHEET_MARGIN, height - 2. * SHEET_MARGIN))
+        Some(self.chosen_view.map_or_else(
+            || size.fit_scale(width - 2. * SHEET_MARGIN, height - 2. * SHEET_MARGIN),
+            |chosen| chosen.scale,
+        ))
+    }
+
+    /// Returns the top left corner of the sheet in the view, in logical pixels from the top left
+    /// corner of the view.
+    ///
+    /// It is [`None`] until the sheet is made and the screen tells the size of the view.
+    pub fn sheet_position(&self) -> Option<(f32, f32)> {
+        let scale = self.scale()?;
+        let size = self.sheet.as_ref()?.size;
+        let (width, height) = self.view_size?;
+        let requested = self.chosen_view.and_then(|chosen| chosen.position);
+        Some((
+            place(width, size.width() as f32 * scale, requested.map(|at| at.0)),
+            place(
+                height,
+                size.height() as f32 * scale,
+                requested.map(|at| at.1),
+            ),
+        ))
     }
 
     /// Turns a point on the screen into a point on the sheet, in pixels of the sheet.
@@ -341,6 +373,7 @@ impl Model {
             Event::SheetPngDrawn { path, bytes } => return self.write_png(path, bytes),
             Event::PngFileWritten { succeeded, .. } => self.png_file_written(succeeded),
             Event::ViewResized { width, height } => self.view_resized(width, height),
+            Event::Zoomed { zoom, anchor } => self.zoom(zoom, anchor),
         }
         Vec::new()
     }
@@ -517,6 +550,7 @@ impl Model {
                 self.pending_leave = None;
                 self.sheet = Some(sheet);
                 self.pending_background_image = None;
+                self.chosen_view = None;
                 self.select(Selection::NoSelection);
                 self.artist_acted();
             }
@@ -665,6 +699,7 @@ impl Model {
         self.pending_save = None;
         self.pending_leave = None;
         self.pending_background_image = None;
+        self.chosen_view = None;
         self.select(Selection::NoSelection);
         self.create_sheet(size)
     }
@@ -807,6 +842,30 @@ impl Model {
         self.view_size = Some((width, height));
     }
 
+    fn zoom(&mut self, zoom: Zoom, anchor: Option<(f32, f32)>) {
+        assert!(
+            self.sheet.is_some(),
+            "contract: Zoomed must not arrive before the sheet is made"
+        );
+        let (Some(scale), Some(position), Some((width, height))) =
+            (self.scale(), self.sheet_position(), self.view_size)
+        else {
+            return;
+        };
+        let Some(zoomed) = zoomed_scale(zoom, scale) else {
+            return;
+        };
+        let anchor = anchor.unwrap_or((width / 2., height / 2.));
+        let ratio = zoomed / scale;
+        self.chosen_view = Some(ChosenView {
+            scale: zoomed,
+            position: (scale > 0.).then_some((
+                anchor.0 - (anchor.0 - position.0) * ratio,
+                anchor.1 - (anchor.1 - position.1) * ratio,
+            )),
+        });
+    }
+
     fn click_object(&mut self, id: ObjectId) {
         let sheet = self
             .sheet
@@ -860,6 +919,16 @@ impl Model {
         }
         self.artist_acted();
     }
+}
+
+fn place(view: f32, shown: f32, requested: Option<f32>) -> f32 {
+    let centered = (view - shown) / 2.;
+    if shown + 2. * SHEET_MARGIN <= view {
+        return centered;
+    }
+    requested
+        .unwrap_or(centered)
+        .clamp(view - SHEET_MARGIN - shown, SHEET_MARGIN)
 }
 
 fn read_save_file(path: PathBuf) -> Vec<Effect> {

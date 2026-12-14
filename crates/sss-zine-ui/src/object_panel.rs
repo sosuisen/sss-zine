@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 use freya::{elements::image::ImageHandle, prelude::*};
 use sss_zine_core::{
     DropSide, Event as ModelEvent, ImageObject, Model, Object, ObjectId, SelectedEvent, Sheet,
-    TextObject,
+    TextObject, Zoom,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 
@@ -177,9 +177,38 @@ pub(crate) fn object_panel(
                 .width(Size::fill())
                 .background((60, 60, 60))
                 .child(sheet_row(panel.is_settings))
+                .child(zoom_buttons(store, dispatcher, dialogs))
                 .child(sheet_status(sheet, model.scale())),
         )
         .into_element()
+}
+
+fn zoom_buttons(
+    store: State<Store>,
+    dispatcher: State<Dispatcher>,
+    dialogs: State<FileDialogs>,
+) -> Rect {
+    let button = |text: &'static str, zoom: Zoom| {
+        Button::new()
+            .compact()
+            .on_press(move |_| {
+                send(
+                    store,
+                    dispatcher,
+                    dialogs,
+                    ModelEvent::Zoomed { zoom, anchor: None },
+                );
+            })
+            .child(text)
+    };
+    rect()
+        .horizontal()
+        .width(Size::fill())
+        .padding((0., 8., 8., 8.))
+        .spacing(8.)
+        .child(button("－", Zoom::Out))
+        .child(button("＋", Zoom::In))
+        .child(button("100%", Zoom::Actual))
 }
 
 fn sheet_status(sheet: &Sheet, scale: Option<f32>) -> Rect {

@@ -7,7 +7,7 @@ use image::{ColorType, ImageFormat, Rgb, RgbImage, RgbaImage};
 use serde_json::{Value, json};
 use sss_zine_core::{
     Effect, Event, FileEffect, FontSize, MAX_SAVE_FILE_SIZE, Model, Object, ObjectId, ResizeHandle,
-    RgbColor, ScreenEffect, SelectedEvent, Sheet, SheetSize, TextSelectedEvent, read_zine,
+    RgbColor, ScreenEffect, SelectedEvent, Sheet, SheetSize, TextSelectedEvent, Zoom, read_zine,
 };
 use zip::{CompressionMethod, ZipArchive};
 
@@ -655,6 +655,43 @@ fn failed_save_stays_when_the_view_is_resized() {
     });
 
     assert!(model.has_save_failed());
+}
+
+// 保存の失敗は、倍率を変えても消えない。倍率を変えるイベントは、エフェクトを返さない。
+#[test]
+fn failed_save_stays_when_the_scale_is_changed() {
+    let mut model = model_with_image_and_selected_text();
+    model.handle(Event::ViewResized {
+        width: 800.,
+        height: 600.,
+    });
+    written(&mut model, false);
+
+    let effects = model.handle(Event::Zoomed {
+        zoom: Zoom::In,
+        anchor: None,
+    });
+
+    assert_eq!(effects, []);
+    assert!(model.has_save_failed());
+}
+
+// 倍率を変えても、保存の中身は変わらない。
+#[test]
+fn saved_bytes_do_not_change_with_the_scale() {
+    let mut model = model_with_image_and_selected_text();
+    model.handle(Event::ViewResized {
+        width: 800.,
+        height: 600.,
+    });
+    let before = saved(&mut model);
+
+    model.handle(Event::Zoomed {
+        zoom: Zoom::In,
+        anchor: None,
+    });
+
+    assert_eq!(saved(&mut model), before);
 }
 
 // 失敗の後で「保存」を押し、もう一度書けなかったときは、モデルは、また失敗を覚える。

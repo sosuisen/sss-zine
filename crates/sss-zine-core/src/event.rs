@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use crate::{
     BackgroundImageChoice, FontSize, Leave, LetterSpacing, LineHeight, ObjectId, ResizeHandle,
-    RgbColor, ShadowBlur, ShadowOffset, SheetSize, TextAlign,
+    RgbColor, ShadowBlur, ShadowOffset, SheetSize, TextAlign, Zoom,
 };
 
 /// What the outside tells the model: what the artist did, and the answers to the effects.
@@ -271,12 +271,23 @@ pub enum Event {
     },
     /// The area where the screen shows the sheet got a size.
     ///
-    /// The scale of the sheet follows the size.
+    /// The scale of the sheet follows the size, unless the artist chose a scale.
     ViewResized {
         /// The width of the area in logical pixels.
         width: f32,
         /// The height of the area in logical pixels.
         height: f32,
+    },
+    /// The artist changed the scale of the sheet.
+    ///
+    /// The chosen scale stays when the view is resized, until a new sheet is made or a save file
+    /// is opened.
+    Zoomed {
+        /// How the scale changes.
+        zoom: Zoom,
+        /// The point of the view that stays still, in logical pixels from the top left corner of
+        /// the view. [`None`] is the center of the view.
+        anchor: Option<(f32, f32)>,
     },
 }
 
