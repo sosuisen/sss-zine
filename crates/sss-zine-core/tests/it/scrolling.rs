@@ -29,19 +29,19 @@ fn scrolling_moves_the_sheet_the_other_way() {
     assert_eq!(model.sheet_position(), Some((-84., -34.)));
 }
 
-// 表示は、台紙の縁が16pxの余白より内側に来る所までは動かず、止まった後に逆へ動かすと、すぐに動く。432px×332pxの領域で、100%の2000px×1000pxの台紙の左上は、始めの側では(16, 16)、終わりの側では(-1584, -684)で止まり、そこから表示を左と上へ100px戻すと(-1484, -584)になる。
+// 表示は、台紙が50pxだけ見えている所まで動き、止まった後に逆へ動かすと、すぐに動く。432px×332pxの領域で、100%の2000px×1000pxの台紙の左上は、始めの側では、台紙の上と左の縁が領域の下と右の縁から50pxの(382, 282)で止まる。終わりの側では、台紙の下と右の縁が領域の上と左の縁から50pxの(-1950, -950)で止まる。そこから表示を左と上へ100px戻すと(-1850, -850)になる。
 #[test]
-fn scrolling_stops_at_the_margin_and_moves_back_at_once() {
+fn scrolling_stops_where_50px_of_the_sheet_is_left_and_moves_back_at_once() {
     let mut model = zoomed_model((432., 332.));
 
-    scroll(&mut model, -10., -10.);
-    assert_eq!(model.sheet_position(), Some((16., 16.)));
+    scroll(&mut model, -5000., -5000.);
+    assert_eq!(model.sheet_position(), Some((382., 282.)));
 
     scroll(&mut model, 5000., 5000.);
-    assert_eq!(model.sheet_position(), Some((416. - 2000., 316. - 1000.)));
+    assert_eq!(model.sheet_position(), Some((50. - 2000., 50. - 1000.)));
 
     scroll(&mut model, -100., -100.);
-    assert_eq!(model.sheet_position(), Some((-1484., -584.)));
+    assert_eq!(model.sheet_position(), Some((-1850., -850.)));
 }
 
 // 台紙が作られる前に、表示を動かすイベントが届くと、panicする。
