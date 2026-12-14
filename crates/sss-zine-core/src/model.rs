@@ -668,6 +668,7 @@ impl Model {
         self.pending_save = None;
         self.pending_leave = None;
         self.pending_background_image = None;
+        self.chosen_scale = None;
         self.select(Selection::NoSelection);
         self.create_sheet(size)
     }
