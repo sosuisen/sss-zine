@@ -3,7 +3,7 @@ use freya_testing::prelude::*;
 use tempfile::TempDir;
 
 use super::SHORTCUT_KEY;
-use super::dragging::drag;
+use super::dragging::{drag, point, send_right_button};
 use super::sheet_view::{assert_near, label_area, sheet_area, show_sheet, toolbar_area};
 use super::text::labelled_areas;
 use super::zooming::release_shortcut_key;
@@ -172,5 +172,59 @@ fn clicking_the_bar_outside_the_thumb_moves_the_view_by_a_page() {
     assert_near(sheet_area(&runner).top, before.top - page);
 
     click(&mut runner, (bar.center().0, bar.top + 3.));
+    assert_near(sheet_area(&runner).top, before.top);
+}
+
+const HORIZONTAL_THUMB: &str = "横のスクロールバーのつまみ";
+
+// 横のスクロールバーのつまみを右へドラッグすると、つまみはポインターについて動き、台紙は左へ動く。つまみの外の右を押すと、表示が1画面分右へ動く。
+#[test]
+fn horizontal_bar_moves_the_view_sideways() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    let thumb = labelled_areas(&runner, HORIZONTAL_THUMB)[0];
+    let before = sheet_area(&runner);
+    let (x, y) = thumb.center();
+
+    drag(&mut runner, (x, y), (x + 30., y));
+
+    let moved = labelled_areas(&runner, HORIZONTAL_THUMB)[0];
+    assert_near(moved.left, thumb.left + 30.);
+    let dragged = sheet_area(&runner);
+    assert!(dragged.left < before.left);
+    assert_near(dragged.top, before.top);
+
+    let bar = labelled_areas(&runner, HORIZONTAL_BAR)[0];
+    let page = bar.width + 12.;
+    click(&mut runner, (bar.right() - 3., bar.center().1));
+    assert_near(sheet_area(&runner).left, dragged.left - page);
+}
+
+// 右のボタンでは、つまみをドラッグしても、つまみの外を押しても、表示は動かない。
+#[test]
+fn right_button_on_the_scroll_bar_moves_nothing() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (3000, 4000));
+    press_with_shortcut_key(&mut runner, "0");
+    release_shortcut_key(&mut runner);
+    let thumb = labelled_areas(&runner, VERTICAL_THUMB)[0];
+    let bar = labelled_areas(&runner, VERTICAL_BAR)[0];
+    let before = sheet_area(&runner);
+
+    send_right_button(&mut runner, MouseEventName::MouseDown, thumb.center());
+    runner.move_cursor(point((thumb.center().0, thumb.center().1 + 30.)));
+    runner.sync_and_update();
+    send_right_button(&mut runner, MouseEventName::MouseUp, thumb.center());
+    send_right_button(
+        &mut runner,
+        MouseEventName::MouseDown,
+        (bar.center().0, bar.bottom() - 3.),
+    );
+    send_right_button(
+        &mut runner,
+        MouseEventName::MouseUp,
+        (bar.center().0, bar.bottom() - 3.),
+    );
+
     assert_near(sheet_area(&runner).top, before.top);
 }
