@@ -17,6 +17,7 @@ const EXPORT_FAILED: &str = "書き出せませんでした。";
 
 const FAILED_COLOR: (u8, u8, u8) = (255, 140, 140);
 const CALLOUT_LAYER: i16 = 900;
+const TOOLBAR_COLOR: (u8, u8, u8) = (60, 60, 60);
 
 #[derive(Clone, Copy)]
 pub(crate) struct TextTools {
@@ -46,7 +47,7 @@ pub(crate) fn toolbar(
         .cross_align(Alignment::Center)
         .spacing(16.)
         .padding(8.)
-        .background((60, 60, 60))
+        .background(TOOLBAR_COLOR)
         .color((255, 255, 255))
         .child(IconButton::new(Icon::NewSheet, "新規作成", move |_| {
             new_sheet.open();
@@ -100,24 +101,19 @@ pub(crate) fn toolbar(
     }
     let mut callouts = rect().width(Size::fill()).height(Size::px(0.));
     if model.has_save_failed() {
-        callouts = callouts.child(
-            rect()
-                .layer(Layer::Relative(CALLOUT_LAYER))
-                .margin(8.)
-                .padding(8.)
-                .background((60, 60, 60))
-                .child(label().color(FAILED_COLOR).text(SAVE_FAILED)),
-        );
+        callouts = callouts.child(failure_callout(SAVE_FAILED));
     }
     if let Some(failure) = model.open_failure() {
-        callouts = callouts.child(
-            rect()
-                .layer(Layer::Relative(CALLOUT_LAYER))
-                .margin(8.)
-                .padding(8.)
-                .background((60, 60, 60))
-                .child(label().color(FAILED_COLOR).text(open_failure_text(failure))),
-        );
+        callouts = callouts.child(failure_callout(open_failure_text(failure)));
     }
     rect().width(Size::fill()).child(toolbar).child(callouts)
+}
+
+fn failure_callout(text: &'static str) -> Rect {
+    rect()
+        .layer(Layer::Relative(CALLOUT_LAYER))
+        .margin(8.)
+        .padding(8.)
+        .background(TOOLBAR_COLOR)
+        .child(label().color(FAILED_COLOR).text(text))
 }
