@@ -18,10 +18,16 @@ pub struct ScrollBar {
     pub offset: f32,
 }
 
+const MIN_THUMB_LENGTH: f32 = 20.;
+
 impl ScrollBar {
     /// Returns the start and the length of the thumb in a track of the given length.
+    ///
+    /// The thumb is 20 pixels long at least, unless the track is shorter.
     pub fn thumb(&self, track_length: f32) -> (f32, f32) {
-        let length = track_length * self.view_length / self.content_length;
+        let length = (track_length * self.view_length / self.content_length)
+            .max(MIN_THUMB_LENGTH)
+            .min(track_length);
         let start =
             self.offset / (self.content_length - self.view_length) * (track_length - length);
         (start, length)
