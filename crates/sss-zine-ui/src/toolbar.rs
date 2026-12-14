@@ -61,9 +61,6 @@ pub(crate) fn toolbar(
         .child(IconButton::new(Icon::Export, "書き出す", move |_| {
             send(store, dispatcher, dialogs, ModelEvent::ExportPressed);
         }));
-    if model.has_save_failed() {
-        toolbar = toolbar.child(label().color(FAILED_COLOR).text(SAVE_FAILED));
-    }
     if model.has_export_failed() {
         toolbar = toolbar.child(label().color(FAILED_COLOR).text(EXPORT_FAILED));
     }
@@ -102,6 +99,16 @@ pub(crate) fn toolbar(
         );
     }
     let mut callouts = rect().width(Size::fill()).height(Size::px(0.));
+    if model.has_save_failed() {
+        callouts = callouts.child(
+            rect()
+                .layer(Layer::Relative(CALLOUT_LAYER))
+                .margin(8.)
+                .padding(8.)
+                .background((60, 60, 60))
+                .child(label().color(FAILED_COLOR).text(SAVE_FAILED)),
+        );
+    }
     if let Some(failure) = model.open_failure() {
         callouts = callouts.child(
             rect()
