@@ -1,10 +1,11 @@
 use freya::prelude::*;
-use sss_zine_core::{Event as ModelEvent, Model};
+use sss_zine_core::{Event as ModelEvent, Model, Sheet};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
     CONTROL_BORDER_COLOR, FileDialogs,
     icon_button::{Icon, IconButton},
+    objects::{ImageHandles, background_image_view, sheet_paper},
     rgb::rgb_of,
     send,
 };
@@ -116,7 +117,14 @@ fn remove_background_image(
     }
 }
 
-pub(crate) fn sheet_row(mut is_settings: State<bool>) -> Rect {
+const SHEET_THUMBNAIL_HEIGHT: f32 = 40.;
+const SHEET_THUMBNAIL_MAX_WIDTH: f32 = 80.;
+
+pub(crate) fn sheet_row(
+    mut is_settings: State<bool>,
+    sheet: &Sheet,
+    handles: &ImageHandles,
+) -> Rect {
     rect()
         .horizontal()
         .width(Size::fill())
@@ -124,8 +132,18 @@ pub(crate) fn sheet_row(mut is_settings: State<bool>) -> Rect {
         .spacing(8.)
         .cross_align(Alignment::Center)
         .background((60, 60, 60))
+        .child(sheet_thumbnail(sheet, handles))
         .child(label().text("台紙"))
         .child(IconButton::new(Icon::Settings, "設定", move |_| {
             is_settings.set(true);
         }))
+}
+
+fn sheet_thumbnail(sheet: &Sheet, handles: &ImageHandles) -> Rect {
+    let size = sheet.size();
+    let scale = (SHEET_THUMBNAIL_HEIGHT / size.height() as f32)
+        .min(SHEET_THUMBNAIL_MAX_WIDTH / size.width() as f32);
+    sheet_paper(sheet, scale)
+        .a11y_alt("台紙のサムネイル")
+        .maybe_child(background_image_view(sheet, handles, scale))
 }
