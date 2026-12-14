@@ -16,16 +16,6 @@ const ITEMS: [MenuCommand; 5] = [
     MenuCommand::Quit,
 ];
 
-fn text(item: MenuCommand) -> &'static str {
-    match item {
-        MenuCommand::New => "新規...",
-        MenuCommand::Open => "開く...",
-        MenuCommand::Save => "保存",
-        MenuCommand::SaveAs => "別名で保存...",
-        MenuCommand::Quit => "終了",
-    }
-}
-
 #[derive(PartialEq)]
 pub(crate) struct FileMenu {
     pub(crate) store: State<Store>,
@@ -122,7 +112,7 @@ fn items(actions: Actions, has_unsaved_changes: bool, inside: PressedInside) -> 
                         } else {
                             MenuItem::new()
                                 .on_press(move |_| actions.press(item))
-                                .child(text(item))
+                                .child(item.text())
                                 .into_element()
                         }
                     })),
@@ -139,6 +129,6 @@ fn disabled_item(item: MenuCommand) -> Element {
         .width(Size::fill_minimum())
         .padding((8., 14.))
         .color(DISABLED_COLOR)
-        .child(text(item))
+        .child(item.text())
         .into_element()
 }

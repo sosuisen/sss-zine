@@ -22,6 +22,19 @@ pub enum MenuCommand {
     Quit,
 }
 
+impl MenuCommand {
+    /// Returns the text of the item, the same in the menu bar and in the file menu of the window.
+    pub fn text(self) -> &'static str {
+        match self {
+            Self::New => "新規...",
+            Self::Open => "開く...",
+            Self::Save => "保存",
+            Self::SaveAs => "別名で保存...",
+            Self::Quit => "終了",
+        }
+    }
+}
+
 /// The menu bar of the OS, which takes the place of the file menu of the window.
 ///
 /// The menu bar of the OS calls [`MenuBar::press`] from any thread. The screen does what the
