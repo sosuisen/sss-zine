@@ -258,3 +258,10 @@ fn zoom_in_from_a_view_without_room_goes_to_10_percent_at_the_center() {
     assert_eq!(model.scale(), Some(0.1));
     assert_eq!(model.sheet_position(), Some((-84., 200.)));
 }
+
+// 台紙が作られる前に、倍率を変えるイベントが届くと、panicする。
+#[test]
+#[should_panic(expected = "contract: Zoomed must not arrive before the sheet is made")]
+fn zoomed_event_panics_before_the_sheet_is_made() {
+    zoom(&mut Model::new(None), Zoom::In);
+}
