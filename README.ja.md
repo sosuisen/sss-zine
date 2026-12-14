@@ -33,7 +33,7 @@ sss-zineは、1枚の構図を作ることだけをします。
 
 ## 動作環境
 
-WindowsとmacOSで動く予定です。
+WindowsとmacOSで動きます。
 Linuxへの対応は、その後に考えます。
 GitHub Releasesで配布します。
 

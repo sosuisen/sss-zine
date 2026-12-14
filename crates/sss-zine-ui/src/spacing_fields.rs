@@ -44,6 +44,13 @@ impl SpacingValue {
 }
 
 impl SpacingKind {
+    fn range(self) -> String {
+        match self {
+            Self::LetterSpacing => format!("({}%-{}%)", LetterSpacing::MIN, LetterSpacing::MAX),
+            Self::LineHeight => format!("({}%-{}%)", LineHeight::MIN, LineHeight::MAX),
+        }
+    }
+
     fn event(self, text: &str) -> Option<TextSelectedEvent> {
         match self {
             Self::LetterSpacing => LetterSpacing::parse(text)
@@ -97,8 +104,6 @@ impl Component for SpacingField {
                     .width(Size::px(FIELD_WIDTH)),
             )
             .child(label().text("%"))
-            .maybe(kind == SpacingKind::LineHeight, |el| {
-                el.child(label().text(format!("({}%-{}%)", LineHeight::MIN, LineHeight::MAX)))
-            })
+            .child(label().text(kind.range()))
     }
 }
