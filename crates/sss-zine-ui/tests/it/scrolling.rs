@@ -496,7 +496,7 @@ fn space_key_held_stops_moving_the_view_when_a_text_gets_selected() {
     assert_near(sheet_area(&runner).top, before.top);
 }
 
-// スペースキーを押したままのドラッグは、キーリピートで、スペースキーを離したことと押したことが交互に届いても、ボタンを離すまで続く。Windowsは、キーリピートのたびに両方を送る。
+// スペースキーを押したままのドラッグは、キーリピートで、スペースキーを離したことと押したことが交互に届いても、ボタンを離すまで続く。カーソルも、つかんだ手の形のままである。キーの割り当てを変えるツール（Fakeymacsなど）は、キーリピートのたびに両方を送る。
 #[test]
 fn space_drag_goes_on_through_key_repeats_until_the_button_is_released() {
     let dir = TempDir::new().unwrap();
@@ -515,6 +515,7 @@ fn space_drag_goes_on_through_key_repeats_until_the_button_is_released() {
     send_space(&mut runner, KeyboardEventName::KeyUp);
     runner.move_cursor(point((from.0 - 90., from.1)));
     runner.sync_and_update();
+    assert_eq!(runner.cursor_icon(), CursorIcon::Grabbing);
     runner.release_cursor(point((from.0 - 90., from.1)));
 
     assert_near(sheet_area(&runner).left, before.left - 90.);
