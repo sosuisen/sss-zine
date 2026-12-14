@@ -812,7 +812,9 @@ impl Model {
         let Some(scale) = self.scale() else {
             return;
         };
-        self.chosen_scale = zoomed_scale(zoom, scale);
+        if let Some(zoomed) = zoomed_scale(zoom, scale) {
+            self.chosen_scale = Some(zoomed);
+        }
     }
 
     fn click_object(&mut self, id: ObjectId) {
