@@ -66,8 +66,7 @@ pub struct Model {
     sheet: Option<Sheet>,
     selection: Selection,
     view_size: Option<(f32, f32)>,
-    chosen_scale: Option<f32>,
-    requested_position: Option<(f32, f32)>,
+    chosen_view: Option<ChosenView>,
     next_object_id: u64,
     has_save_failed: bool,
     file_path: Option<PathBuf>,
@@ -79,6 +78,12 @@ pub struct Model {
     is_asking_background_image: bool,
     pending_background_image: Option<BackgroundImage>,
     has_background_image_failed: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct ChosenView {
+    scale: f32,
+    position: Option<(f32, f32)>,
 }
 
 const SHEET_MARGIN: f32 = 16.;
@@ -108,8 +113,7 @@ impl Model {
             sheet: None,
             selection: Selection::NoSelection,
             view_size: None,
-            chosen_scale: None,
-            requested_position: None,
+            chosen_view: None,
             next_object_id: 0,
             has_save_failed: false,
             file_path: None,
@@ -162,9 +166,10 @@ impl Model {
     pub fn scale(&self) -> Option<f32> {
         let size = self.sheet.as_ref()?.size;
         let (width, height) = self.view_size?;
-        Some(self.chosen_scale.unwrap_or_else(|| {
-            size.fit_scale(width - 2. * SHEET_MARGIN, height - 2. * SHEET_MARGIN)
-        }))
+        Some(self.chosen_view.map_or_else(
+            || size.fit_scale(width - 2. * SHEET_MARGIN, height - 2. * SHEET_MARGIN),
+            |chosen| chosen.scale,
+        ))
     }
 
     /// Returns the top left corner of the sheet in the view, in logical pixels from the top left
@@ -175,7 +180,7 @@ impl Model {
         let scale = self.scale()?;
         let size = self.sheet.as_ref()?.size;
         let (width, height) = self.view_size?;
-        let requested = self.requested_position;
+        let requested = self.chosen_view.and_then(|chosen| chosen.position);
         Some((
             place(width, size.width() as f32 * scale, requested.map(|at| at.0)),
             place(
@@ -541,7 +546,7 @@ impl Model {
                 self.pending_leave = None;
                 self.sheet = Some(sheet);
                 self.pending_background_image = None;
-                self.chosen_scale = None;
+                self.chosen_view = None;
                 self.select(Selection::NoSelection);
                 self.artist_acted();
             }
@@ -690,7 +695,7 @@ impl Model {
         self.pending_save = None;
         self.pending_leave = None;
         self.pending_background_image = None;
-        self.chosen_scale = None;
+        self.chosen_view = None;
         self.select(Selection::NoSelection);
         self.create_sheet(size)
     }
@@ -841,17 +846,18 @@ impl Model {
         else {
             return;
         };
-        if let Some(zoomed) = zoomed_scale(zoom, scale) {
-            self.chosen_scale = Some(zoomed);
-            let anchor = anchor.unwrap_or((width / 2., height / 2.));
-            let ratio = zoomed / scale;
-            self.requested_position = (scale > 0.).then(|| {
-                (
-                    anchor.0 - (anchor.0 - position.0) * ratio,
-                    anchor.1 - (anchor.1 - position.1) * ratio,
-                )
-            });
-        }
+        let Some(zoomed) = zoomed_scale(zoom, scale) else {
+            return;
+        };
+        let anchor = anchor.unwrap_or((width / 2., height / 2.));
+        let ratio = zoomed / scale;
+        self.chosen_view = Some(ChosenView {
+            scale: zoomed,
+            position: (scale > 0.).then_some((
+                anchor.0 - (anchor.0 - position.0) * ratio,
+                anchor.1 - (anchor.1 - position.1) * ratio,
+            )),
+        });
     }
 
     fn click_object(&mut self, id: ObjectId) {
