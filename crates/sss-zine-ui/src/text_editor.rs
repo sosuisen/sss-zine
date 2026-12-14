@@ -7,7 +7,7 @@ use freya::{
 use sss_zine_core::{Object, ObjectId, TextObject, TextSelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::objects::text_frame;
+use crate::{is_save_key, objects::text_frame};
 
 const SHORTCUT_LETTERS: [&str; 6] = ["a", "c", "x", "v", "z", "y"];
 
@@ -184,6 +184,7 @@ pub(crate) fn is_field_key(event: Event<KeyboardEventData>) -> bool {
     match &event.key {
         Key::Named(NamedKey::Enter | NamedKey::Escape | NamedKey::Shift) => true,
         Key::Named(NamedKey::Tab) => false,
+        _ if is_save_key(&event) => false,
         _ => {
             event.stop_propagation();
             event.prevent_default();

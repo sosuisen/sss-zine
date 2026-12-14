@@ -32,6 +32,8 @@ pub(crate) struct SheetView {
     pub(crate) families: State<FontFamilies>,
     pub(crate) clock: State<Clock>,
     pub(crate) format: FormatPlace,
+    pub(crate) has_file_menu: bool,
+    pub(crate) is_settings: State<bool>,
     pub(crate) new_sheet: NewSheet,
 }
 
@@ -49,7 +51,7 @@ impl Component for SheetView {
         let handles = use_hook(ImageHandles::default);
         let drag = use_state(|| None::<Drag>);
         let panel_drag = use_state(|| None::<PanelDrag>);
-        let is_settings = use_state(|| false);
+        let is_settings = self.is_settings;
         let panel = use_panel_state(panel_drag, self.clock, is_settings);
         let text_focuses = use_hook(TextFocuses::default);
         let text_tools = use_text_tools(self.families, self.format);
@@ -102,13 +104,13 @@ impl Component for SheetView {
                 view.on_pointer_up(&event);
             })
             .map(Some(view), with_global_keys_and_hover)
-            .child(FileMenu {
+            .maybe_child(self.has_file_menu.then_some(FileMenu {
                 store,
                 dispatcher,
                 dialogs,
                 new_sheet: self.new_sheet,
                 is_open: is_menu_open,
-            })
+            }))
             .child(work_area(
                 toolbar(
                     model,

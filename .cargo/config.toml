@@ -14,6 +14,8 @@ linker = "rust-lld.exe"
 # These files are left out of the measurement, because no ordinary test can run them.
 # - crates/sss-zine/src/main.rs: the entry point, which opens the window
 # - crates/sss-zine-ui/src/os_dialog.rs: the file dialog of the OS, which waits for the artist
+# - crates/sss-zine/src/mac_menu.rs: the menu bar of macOS, which the OS shows and the artist
+#   chooses from. The developer agreed to leave it out on 2026-12-14 (#181).
 # The `sss-zine` crate has no other code that a test can run, so it has no `-p` in the alias.
 # cargo-mutants skips the same files. See .cargo/mutants.toml.
 #
@@ -24,4 +26,4 @@ linker = "rust-lld.exe"
 #
 # `[/\\]` in the pattern: the paths have backslashes on Windows.
 [alias]
-cov = 'llvm-cov --no-rustc-wrapper -p sss-zine-core -p sss-zine-infra -p sss-zine-dispatcher -p sss-zine-ui --ignore-filename-regex sss-zine[/\\]src[/\\]main\.rs$|sss-zine-ui[/\\]src[/\\]os_dialog\.rs$ --fail-under-lines 90'
+cov = 'llvm-cov --no-rustc-wrapper -p sss-zine-core -p sss-zine-infra -p sss-zine-dispatcher -p sss-zine-ui --ignore-filename-regex sss-zine[/\\]src[/\\]main\.rs$|sss-zine[/\\]src[/\\]mac_menu\.rs$|sss-zine-ui[/\\]src[/\\]os_dialog\.rs$ --fail-under-lines 90'

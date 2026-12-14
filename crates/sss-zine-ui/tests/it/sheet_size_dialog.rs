@@ -4,6 +4,7 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
+use super::SHORTCUT_KEY;
 use super::sheet_view::{
     Area, area_of, cancelled_dialogs, label_area, painted_color, start_new_sheet,
 };
@@ -403,6 +404,28 @@ fn full_width_digit_enters_the_field_as_a_half_width_digit() {
     type_into_width(&mut runner, "０");
 
     assert_eq!(field_texts(&runner), ("11920".into(), "1684".into()));
+}
+
+// 横の欄にフォーカスがあるときに、ショートカットのキーと「0」を押しても、欄の文字は変わらない。
+#[test]
+fn shortcut_key_and_zero_type_nothing_into_the_width_field() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+    focus_width(&mut runner);
+
+    runner.send_event(shortcut_key_and_zero());
+    runner.sync_and_update();
+
+    assert_eq!(field_texts(&runner), ("1192".into(), "1684".into()));
+}
+
+pub(super) fn shortcut_key_and_zero() -> PlatformEvent {
+    PlatformEvent::Keyboard {
+        name: KeyboardEventName::KeyDown,
+        key: Key::Character("0".to_owned()),
+        code: Code::Digit0,
+        modifiers: SHORTCUT_KEY,
+    }
 }
 
 fn preset_labels_from_top(runner: &TestingRunner) -> Vec<String> {

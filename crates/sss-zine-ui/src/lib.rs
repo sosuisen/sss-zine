@@ -17,6 +17,7 @@ mod font_family_menu;
 mod font_size_field;
 mod format_dialog;
 mod icon_button;
+mod menu_bar;
 mod object_panel;
 mod objects;
 mod os_dialog;
@@ -48,6 +49,8 @@ pub use file_dialogs::FileDialogs;
 pub use font_families::FontFamilies;
 use format_dialog::FormatPlace;
 use icon_button::{Icon, IconButton};
+pub use menu_bar::{MenuBar, MenuCommand};
+use menu_bar::{Screen, use_menu_bar};
 pub use objects::shown_handles;
 use sheet_png::draw_sheet_png;
 use sheet_size_dialog::SheetSizeDialog;
@@ -57,7 +60,7 @@ use startup_dialog::StartupDialog;
 /// Returns the root of the screen.
 ///
 /// Shows the start-up dialog until the sheet is made or opened, and the sheet after that.
-/// The sheet has the file menu at the top of the window.
+/// The sheet has the file menu at the top of the window, unless the OS has the menu bar.
 /// The start-up dialog leads to the sheet size dialog when the artist makes a new sheet.
 /// `store` keeps the model that the screen starts from. The screen only reads the model.
 /// Every event of the screen goes to the model through `dispatcher`.
@@ -65,6 +68,7 @@ use startup_dialog::StartupDialog;
 /// `families` are the font families that the artist can choose for a text object.
 /// `clock` tells the time to the parts of the screen that wait.
 /// `exit` ends the app.
+/// With `menu_bar`, the menu bar of the OS takes the place of the file menu of the window.
 pub fn root(
     store: Store,
     dispatcher: Dispatcher,
@@ -72,6 +76,7 @@ pub fn root(
     families: FontFamilies,
     clock: Clock,
     exit: AppExit,
+    menu_bar: Option<MenuBar>,
 ) -> impl IntoElement {
     let close_guard = exit.clone();
     let exit = use_state(move || exit);
@@ -82,9 +87,24 @@ pub fn root(
     let clock = use_state(move || clock);
     let creating = use_state(|| false);
     let sheets = use_state(|| 0_u64);
+    let is_settings = use_state(|| false);
+    let asking_path = use_state(|| false);
     let format = FormatPlace::new();
-    use_provide_context(|| Shell { creating, exit });
+    use_provide_context(|| Shell {
+        creating,
+        exit,
+        asking_path,
+    });
     use_hook(|| close_guard.guard_close(move || close_requested(store, dispatcher)));
+    let screen = Screen {
+        store,
+        dispatcher,
+        dialogs,
+        creating,
+        is_settings,
+        asking_path,
+    };
+    use_menu_bar(menu_bar.as_ref(), screen);
     let size_dialog = (*creating.read()).then_some(SheetSizeDialog {
         store,
         dispatcher,
@@ -94,7 +114,15 @@ pub fn root(
     });
 
     let has_sheet = store.read().model().sheet().is_some();
-    let root = rect().expanded().child(ContextMenuViewer::new());
+    let has_menu_bar = menu_bar.is_some();
+    let root = rect()
+        .expanded()
+        .on_global_key_down(move |event: Event<KeyboardEventData>| {
+            if !has_menu_bar && is_save_key(&event) {
+                screen.press(MenuCommand::Save);
+            }
+        })
+        .child(ContextMenuViewer::new());
     if has_sheet {
         root.child(SheetView {
             store,
@@ -103,6 +131,8 @@ pub fn root(
             families,
             clock,
             format,
+            has_file_menu: menu_bar.is_none(),
+            is_settings,
             new_sheet: NewSheet {
                 creating,
                 sheets,
@@ -152,6 +182,7 @@ impl NewSheet {
 struct Shell {
     creating: State<bool>,
     exit: State<AppExit>,
+    asking_path: State<bool>,
 }
 
 fn close_requested(mut store: State<Store>, dispatcher: State<Dispatcher>) -> CloseDecision {
@@ -163,6 +194,28 @@ fn close_requested(mut store: State<Store>, dispatcher: State<Dispatcher>) -> Cl
         .dispatch(&mut store.write(), ModelEvent::LeaveRequested(Leave::Quit));
     debug_assert!(effects.is_empty());
     CloseDecision::KeepOpen
+}
+
+pub(crate) fn is_save_key(event: &KeyboardEventData) -> bool {
+    event.modifiers.contains(Modifiers::ctrl_or_meta())
+        && !event.modifiers.shift()
+        && matches!(&event.key, Key::Character(letter) if letter.eq_ignore_ascii_case("s"))
+}
+
+fn press_menu_item(
+    store: State<Store>,
+    dispatcher: State<Dispatcher>,
+    dialogs: State<FileDialogs>,
+    command: MenuCommand,
+) {
+    let event = match command {
+        MenuCommand::New => ModelEvent::LeaveRequested(Leave::New),
+        MenuCommand::Open => ModelEvent::LeaveRequested(Leave::Open),
+        MenuCommand::Save => return press_save(store, dispatcher, dialogs),
+        MenuCommand::SaveAs => ModelEvent::SaveAsPressed,
+        MenuCommand::Quit => ModelEvent::LeaveRequested(Leave::Quit),
+    };
+    send(store, dispatcher, dialogs, event);
 }
 
 fn press_save(store: State<Store>, dispatcher: State<Dispatcher>, dialogs: State<FileDialogs>) {
@@ -243,7 +296,7 @@ fn dispatch_event(
 }
 
 fn send_answer(
-    shell: Shell,
+    mut shell: Shell,
     store: State<Store>,
     dispatcher: State<Dispatcher>,
     dialogs: State<FileDialogs>,
@@ -251,8 +304,10 @@ fn send_answer(
     chosen: fn(PathBuf) -> ModelEvent,
     cancelled: ModelEvent,
 ) {
+    shell.asking_path.set(true);
     spawn_in_window(async move {
         let event = answer.await.map_or(cancelled, chosen);
+        shell.asking_path.set(false);
         dispatch_event(shell, store, dispatcher, dialogs, event);
     });
 }
