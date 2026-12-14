@@ -199,7 +199,7 @@ fn keys_zoom_around_the_center_of_the_view() {
 
 // テキストオブジェクトの文字を打っている間も、ショートカットのキーと「=」で拡大する。文字は入らない。
 #[test]
-fn shortcut_key_and_plus_zoom_in_while_a_text_is_typed() {
+fn shortcut_key_and_equals_zoom_in_while_a_text_is_typed() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
     press_add_text(&mut runner);
