@@ -63,8 +63,7 @@ pub(super) fn is_disabled(runner: &TestingRunner, text: &str) -> bool {
     !runner
         .find_many(|node, element| {
             let area = area_of(&node);
-            let is_over =
-                area.left <= x && x <= area.right() && area.top <= y && y <= area.bottom();
+            let is_over = area.contains((x, y));
             (is_over && element.accessibility().builder.is_disabled()).then_some(())
         })
         .is_empty()
