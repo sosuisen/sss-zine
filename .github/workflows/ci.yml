@@ -125,4 +125,4 @@ jobs:
 
       - name: Run the tests
         if: needs.changes.outputs.needed == 'true'
-        run: cargo test --workspace
+        run: cargo test --workspace --no-fail-fast

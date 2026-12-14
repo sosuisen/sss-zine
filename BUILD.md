@@ -48,7 +48,7 @@ cargo run -p storymap-image
 ## Tests
 
 ```
-cargo test --workspace
+cargo test --workspace --no-fail-fast
 ```
 
 ## Formatting
@@ -130,7 +130,7 @@ The job `macos` runs Clippy and the tests on macOS:
 
 ```
 cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
+cargo test --workspace --no-fail-fast
 ```
 
 A warning from Clippy or rustdoc fails the CI.
