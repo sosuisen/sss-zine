@@ -277,14 +277,18 @@ fn discarding_after_closing_the_window_ends_the_app() {
     assert_eq!(launched.exits.get(), 1);
 }
 
-fn press_command_q(runner: &mut TestingRunner) {
+fn press_q(runner: &mut TestingRunner, modifiers: Modifiers) {
     runner.send_event(PlatformEvent::Keyboard {
         name: KeyboardEventName::KeyDown,
         key: Key::Character("q".to_owned()),
         code: Code::KeyQ,
-        modifiers: Modifiers::META,
+        modifiers,
     });
     runner.sync_and_update();
+}
+
+fn press_command_q(runner: &mut TestingRunner) {
+    press_q(runner, Modifiers::META);
 }
 
 // macOSの終了のキー（MetaキーとQ、Cmd+Q）を押すと、保存していない変更があれば、保存するかを尋ねるダイアログが出る。アプリは、まだ終わらない。
@@ -296,6 +300,33 @@ fn command_q_with_unsaved_changes_asks_first() {
     press_command_q(&mut launched.runner);
 
     assert!(has_question(&launched.runner));
+    assert_eq!(launched.exits.get(), 0);
+}
+
+// 保存していない変更がなければ、Cmd+Qで、確かめずにアプリを終える。
+#[test]
+fn command_q_without_unsaved_changes_ends_the_app_at_once() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::answering(dir.path().join("sample.zine"));
+    let mut launched = launch(&dir, &dialog);
+    press_save(&mut launched.runner);
+
+    press_command_q(&mut launched.runner);
+
+    assert!(!has_question(&launched.runner));
+    assert_eq!(launched.exits.get(), 1);
+}
+
+// Metaキーを押さずにQを押しても、アプリは終わらない。
+#[test]
+fn q_without_the_meta_key_does_not_end_the_app() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::answering(dir.path().join("sample.zine"));
+    let mut launched = launch(&dir, &dialog);
+    press_save(&mut launched.runner);
+
+    press_q(&mut launched.runner, Modifiers::empty());
+
     assert_eq!(launched.exits.get(), 0);
 }
 
