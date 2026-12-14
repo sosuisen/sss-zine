@@ -190,6 +190,28 @@ fn typed_size_changes_the_font_size_of_the_selected_text_object_at_once() {
     assert_eq!(items(&runner)[0].name, "テキスト");
 }
 
+// 入力欄にフォーカスがあるときに、ショートカットのキーと「0」「-」「=」「;」を押しても、入力欄の文字もフォントサイズも変わらない。
+#[test]
+fn shortcut_keys_for_the_scale_type_nothing_into_the_field() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    replace_field_text(&mut runner, "16");
+
+    for key in ["0", "-", "=", ";"] {
+        runner.send_event(PlatformEvent::Keyboard {
+            name: KeyboardEventName::KeyDown,
+            key: Key::Character(key.to_owned()),
+            code: Code::Digit0,
+            modifiers: SHORTCUT_KEY,
+        });
+        runner.sync_and_update();
+
+        assert_eq!(field_text(&runner), "16", "{key}");
+        assert_eq!(shown_font_sizes(&runner), [16.], "{key}");
+    }
+}
+
 // 入力欄が空のとき、0のとき、10000を超えるとき、整数でない文字があるときは、フォントサイズは変わらず、最後の正しい値のままである。入力欄には、打った文字列がそのまま出る。
 #[test]
 fn invalid_text_in_the_field_keeps_the_last_valid_size() {

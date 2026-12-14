@@ -78,7 +78,7 @@ UIは、画面に関わるエフェクトを実行する。
 - PNGで書き出す流れも、同じ形で、画面のエフェクトが1つ多い。コアは、場所が選ばれると`ScreenEffect::DrawSheetPng`を返す。UIは、画面と同じFreyaの要素を、ウィンドウを開かずにPNGに描き、`Event::SheetPngDrawn`で返す。コアは、そのPNGを`FileEffect::WritePngFile`に入れて返す。イベントとエフェクトの名前は、[状態とイベント](state.md)にある。
 - テストは、`FileDialogs`を、OSを使わずに答えるものに差し替える。OSのダイアログを呼ぶコードは、`crates/sss-zine-ui/src/os_dialog.rs`だけにある。
 - `Dispatcher`は、状態を持たない。
-- UIは、判断をコアに任せる。表示倍率は`Model::scale`で、画面の点から台紙の点への変換は`Model::sheet_point`で、選択されているオブジェクトは`Model::selected_object`で、並べ替えたオブジェクトが相手のどちら側に来るかは`Sheet::drop_side`で読む。
+- UIは、判断をコアに任せる。表示倍率は`Model::scale`で、台紙の位置は`Model::sheet_position`で、画面の点から台紙の点への変換は`Model::sheet_point`で、選択されているオブジェクトは`Model::selected_object`で、並べ替えたオブジェクトが相手のどちら側に来るかは`Sheet::drop_side`で読む。
 
 ### テスト
 
@@ -155,7 +155,7 @@ UIは、読んだ`Model`を複製して、複製に`Model::handle`を呼ぶこ�
 事前条件は次の3つである。
 
 - 台紙がすでにあるときに`Event::SheetSizeChosen`が届かない。
-- 台紙が作られる前に`Event::FilesDropped`、`Event::FileRead`、`Event::AddTextPressed`、`Event::ObjectClicked`、`Event::ObjectReordered`、`Event::ViewResized`、`Event::SavePressed`、`Event::SavePathChosen`、`Event::SaveCancelled`、`Event::SaveFileWritten`、`Event::ExportPressed`、`Event::ExportPathChosen`、`Event::ExportCancelled`、`Event::SheetPngDrawn`、`Event::PngFileWritten`が届かない。
+- 台紙が作られる前に`Event::FilesDropped`、`Event::FileRead`、`Event::AddTextPressed`、`Event::ObjectClicked`、`Event::ObjectReordered`、`Event::ViewResized`、`Event::Zoomed`、`Event::SavePressed`、`Event::SavePathChosen`、`Event::SaveCancelled`、`Event::SaveFileWritten`、`Event::ExportPressed`、`Event::ExportPathChosen`、`Event::ExportCancelled`、`Event::SheetPngDrawn`、`Event::PngFileWritten`が届かない。
 - `Event::ObjectClicked`と`Event::ObjectReordered`が台紙の上にあるオブジェクトのIDを持つ。
 
 違反1つにつき`#[should_panic]`のテストを1つ書く。

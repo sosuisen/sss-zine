@@ -298,6 +298,24 @@ fn typed_letter_spacing_applies_at_once() {
     assert_eq!(items(&runner)[0].name, "テキスト");
 }
 
+// 書式のダイアログの欄にフォーカスがあるときに、ショートカットのキーと「0」を押しても、欄の文字も文字の間隔も変わらない。
+#[test]
+fn shortcut_key_and_zero_type_nothing_into_a_spacing_field() {
+    let (_dir, mut runner) = with_dialog();
+    replace(&mut runner, LETTER_SPACING, "5");
+
+    runner.send_event(PlatformEvent::Keyboard {
+        name: KeyboardEventName::KeyDown,
+        key: Key::Character("0".to_owned()),
+        code: Code::Digit0,
+        modifiers: SHORTCUT_KEY,
+    });
+    runner.sync_and_update();
+
+    assert_eq!(input(&runner, LETTER_SPACING).text, "5");
+    assert_eq!(drawn_values(&runner), [(5, None)]);
+}
+
 // 行の高さの欄に50から500までの整数が入るたびに、すぐに行の高さが変わる。空にすると「自動」に戻る。
 #[test]
 fn typed_line_height_applies_at_once_and_empty_means_auto() {
