@@ -477,22 +477,27 @@ fn sheet_area(
 ) -> Rect {
     rect()
         .expanded()
-        .center()
         .overflow(Overflow::Clip)
         .on_sized(move |event: Event<SizedEventData>| view.on_area_sized(&event))
-        .maybe_child(model.scale().map(|scale| {
-            let size = sheet.size();
-            rect()
-                .width(Size::px(size.width() as f32 * scale))
-                .height(Size::px(size.height() as f32 * scale))
-                .child(sheet_rect(view, model, sheet, handles, text_focuses, scale))
-                .children(grab_strips(
-                    view,
-                    model,
-                    scale,
-                    object_layer(sheet.objects().len() + 1),
-                ))
-        }))
+        .maybe_child(
+            model
+                .scale()
+                .zip(model.sheet_position())
+                .map(|(scale, (left, top))| {
+                    let size = sheet.size();
+                    rect()
+                        .position(Position::new_absolute().left(left).top(top))
+                        .width(Size::px(size.width() as f32 * scale))
+                        .height(Size::px(size.height() as f32 * scale))
+                        .child(sheet_rect(view, model, sheet, handles, text_focuses, scale))
+                        .children(grab_strips(
+                            view,
+                            model,
+                            scale,
+                            object_layer(sheet.objects().len() + 1),
+                        ))
+                }),
+        )
 }
 
 fn sheet_rect(
