@@ -108,3 +108,42 @@ fn scroll_bar_is_only_in_the_direction_where_the_sheet_overflows() {
         })
     );
 }
+
+// スクロールバーのずれは、表示が中身の始めからどれだけ動いたかである。432px×332pxの領域で、表示を右へ100px、下へ50px動かすと、横のずれは100px、縦のずれは50pxになる。
+#[test]
+fn scroll_bar_offset_is_how_far_the_view_has_moved() {
+    let mut model = zoomed_model((432., 332.));
+
+    scroll(&mut model, 100., 50.);
+
+    assert_eq!(
+        model.scroll_bar(ScrollAxis::Horizontal),
+        Some(ScrollBar {
+            content_length: 2032.,
+            view_length: 432.,
+            offset: 100.,
+        })
+    );
+    assert_eq!(
+        model.scroll_bar(ScrollAxis::Vertical),
+        Some(ScrollBar {
+            content_length: 1032.,
+            view_length: 332.,
+            offset: 50.,
+        })
+    );
+}
+
+// ウィンドウに合わせた倍率では、どちらの向きにもスクロールバーはない。
+#[test]
+fn fitted_sheet_has_no_scroll_bar() {
+    let mut model = Model::new(None);
+    model.handle(Event::SheetSizeChosen(SheetSize::new(2000, 1000).unwrap()));
+    model.handle(Event::ViewResized {
+        width: 832.,
+        height: 1000.,
+    });
+
+    assert_eq!(model.scroll_bar(ScrollAxis::Horizontal), None);
+    assert_eq!(model.scroll_bar(ScrollAxis::Vertical), None);
+}
