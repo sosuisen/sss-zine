@@ -16,6 +16,8 @@ const SAVE_FAILED: &str = "保存できませんでした";
 const EXPORT_FAILED: &str = "書き出せませんでした。";
 
 const FAILED_COLOR: (u8, u8, u8) = (255, 140, 140);
+const CALLOUT_LAYER: i16 = 900;
+const TOOLBAR_COLOR: (u8, u8, u8) = (60, 60, 60);
 
 #[derive(Clone, Copy)]
 pub(crate) struct TextTools {
@@ -45,7 +47,7 @@ pub(crate) fn toolbar(
         .cross_align(Alignment::Center)
         .spacing(16.)
         .padding(8.)
-        .background((60, 60, 60))
+        .background(TOOLBAR_COLOR)
         .color((255, 255, 255))
         .child(IconButton::new(Icon::NewSheet, "新規作成", move |_| {
             new_sheet.open();
@@ -60,15 +62,6 @@ pub(crate) fn toolbar(
         .child(IconButton::new(Icon::Export, "書き出す", move |_| {
             send(store, dispatcher, dialogs, ModelEvent::ExportPressed);
         }));
-    if model.has_save_failed() {
-        toolbar = toolbar.child(label().color(FAILED_COLOR).text(SAVE_FAILED));
-    }
-    if model.has_export_failed() {
-        toolbar = toolbar.child(label().color(FAILED_COLOR).text(EXPORT_FAILED));
-    }
-    if let Some(failure) = model.open_failure() {
-        toolbar = toolbar.child(label().color(FAILED_COLOR).text(open_failure_text(failure)));
-    }
     if let Some(text) = model.selected_object().and_then(Object::as_text) {
         toolbar = toolbar.child(
             rect()
@@ -103,5 +96,31 @@ pub(crate) fn toolbar(
                 })),
         );
     }
-    toolbar
+    rect()
+        .width(Size::fill())
+        .child(toolbar)
+        .child(failure_callouts(model))
+}
+
+fn failure_callouts(model: &Model) -> Rect {
+    let mut callouts = rect().width(Size::fill()).height(Size::px(0.));
+    if model.has_save_failed() {
+        callouts = callouts.child(failure_callout(SAVE_FAILED));
+    }
+    if model.has_export_failed() {
+        callouts = callouts.child(failure_callout(EXPORT_FAILED));
+    }
+    if let Some(failure) = model.open_failure() {
+        callouts = callouts.child(failure_callout(open_failure_text(failure)));
+    }
+    callouts
+}
+
+fn failure_callout(text: &'static str) -> Rect {
+    rect()
+        .layer(Layer::Relative(CALLOUT_LAYER))
+        .margin(8.)
+        .padding(8.)
+        .background(TOOLBAR_COLOR)
+        .child(label().color(FAILED_COLOR).text(text))
 }

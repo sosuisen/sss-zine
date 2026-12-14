@@ -18,7 +18,7 @@ const SHEET: &str = "台紙";
 const IMAGE: &str = "画像";
 pub(super) const FONT_FAMILIES: [&str; 3] = ["Sample Serif", "another Sans", "Mono Sample"];
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Area {
     pub(super) left: f32,
     pub(super) top: f32,
