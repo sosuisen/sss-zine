@@ -159,3 +159,15 @@ const HALFWAY_BAR: ScrollBar = ScrollBar {
 fn thumb_is_in_proportion_to_the_view_and_the_offset() {
     assert_eq!(HALFWAY_BAR.thumb(200.), (75., 50.));
 }
+
+// つまみは、20pxより短くならない。中身が100000pxで100pxだけが見え、表示が終わりにあるとき、200pxのバーのつまみは、長さ20pxで、180pxの所から始まる。
+#[test]
+fn thumb_is_at_least_20_pixels_long() {
+    let bar = ScrollBar {
+        content_length: 100_000.,
+        view_length: 100.,
+        offset: 99_900.,
+    };
+
+    assert_eq!(bar.thumb(200.), (180., 20.));
+}
