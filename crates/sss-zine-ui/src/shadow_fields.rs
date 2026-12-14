@@ -3,7 +3,8 @@ use sss_zine_core::{ObjectId, RgbColor, ShadowBlur, ShadowOffset, TextSelectedEv
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
-    color_code::color_code_field_when, shown_text::use_shown_text, text_target::TextTarget,
+    color_code::color_code_field_when, shown_text::use_shown_text, text_editor::is_field_key,
+    text_target::TextTarget,
 };
 
 const X: (&str, &str) = ("影の横のずれ", "横のずれ");
@@ -129,6 +130,7 @@ fn percent_field<T: 'static>(
             Input::new(setter)
                 .a11y_id(focus)
                 .enabled(enabled)
+                .on_pre_key_down(is_field_key)
                 .on_submit(move |_| focus.request_unfocus())
                 .width(Size::px(FIELD_WIDTH)),
         )

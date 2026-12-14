@@ -180,6 +180,18 @@ fn cursor_point(location: (f32, f32)) -> CursorPoint {
     CursorPoint::new(f64::from(location.0), f64::from(location.1))
 }
 
+pub(crate) fn is_field_key(event: Event<KeyboardEventData>) -> bool {
+    match &event.key {
+        Key::Named(NamedKey::Enter | NamedKey::Escape | NamedKey::Shift) => true,
+        Key::Named(NamedKey::Tab) => false,
+        _ => {
+            event.stop_propagation();
+            event.prevent_default();
+            editor_key(&event).is_some()
+        }
+    }
+}
+
 fn editor_key(event: &KeyboardEventData) -> Option<Key> {
     let has_shortcut_key = event.modifiers.ctrl() || event.modifiers.meta();
     match &event.key {

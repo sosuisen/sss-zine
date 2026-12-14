@@ -6,11 +6,13 @@ use std::{
 };
 
 use accesskit::{NodeId, TreeUpdate};
+use freya::prelude::*;
 use freya_testing::prelude::*;
 use sss_zine_core::{MAX_SAVE_FILE_SIZE, RgbColor, read_zine};
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
+use super::SHORTCUT_KEY;
 use super::accessibility::duplicate_children;
 use super::leaving::press_discard;
 use super::saving::{FakeDialog, press_save, show};
@@ -224,6 +226,24 @@ fn keys_typed_in_the_code_field_do_not_reach_the_selected_text_object() {
 
     assert_eq!(shown_characters(&runner), [NEW_TEXT]);
     assert_eq!(code_field(&runner).text, "ff8800");
+}
+
+// 色のコードの欄にフォーカスがあるときに、ショートカットのキーと「0」を押しても、欄の文字は変わらない。
+#[test]
+fn shortcut_key_and_zero_type_nothing_into_the_code_field() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    type_code(&mut runner, "ff0000");
+
+    runner.send_event(PlatformEvent::Keyboard {
+        name: KeyboardEventName::KeyDown,
+        key: Key::Character("0".to_owned()),
+        code: Code::Digit0,
+        modifiers: SHORTCUT_KEY,
+    });
+    runner.sync_and_update();
+
+    assert_eq!(code_field(&runner).text, "ff0000");
 }
 
 // 正しくない色のコードを打っても、テキストオブジェクトの色は変わらない。欄から離れると、欄は今の色のコードに戻る。

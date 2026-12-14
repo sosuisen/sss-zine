@@ -1,7 +1,7 @@
 use freya::prelude::*;
 use sss_zine_core::{
     Event as ModelEvent, ImageSelectedEvent, Model, Object, ResizeHandle, SelectedEvent, Selection,
-    Sheet, TextSelectedEvent,
+    Sheet, TextSelectedEvent, Zoom,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 
@@ -44,7 +44,7 @@ impl Component for SheetView {
         let dispatcher = self.dispatcher;
         let dialogs = self.dialogs;
         let sheet_origin = use_state(|| None::<(f32, f32)>);
-        let mut is_file_over = use_state(|| false);
+        let is_file_over = use_state(|| false);
         let handles = use_hook(ImageHandles::default);
         let drag = use_state(|| None::<Drag>);
         let panel_drag = use_state(|| None::<PanelDrag>);
@@ -59,6 +59,7 @@ impl Component for SheetView {
             || has_pending_image
             || *self.new_sheet.creating.read()
             || is_confirming_leave;
+        let zoom = use_zoom_state(is_modal);
         let is_dialog_shown = is_modal || *is_menu_open.read();
         use_selected_text_focus(store, &text_focuses, text_tools, is_dialog_shown);
         let editing = use_text_editing(store, dispatcher);
@@ -74,6 +75,7 @@ impl Component for SheetView {
             dispatcher,
             dialogs,
             sheet_origin,
+            zoom,
             is_file_over,
             drag,
             panel_drag,
@@ -98,8 +100,7 @@ impl Component for SheetView {
             .on_global_pointer_up(move |event: Event<PointerEventData>| {
                 view.on_pointer_up(&event);
             })
-            .on_global_file_hover(move |_| is_file_over.set(true))
-            .on_global_file_hover_cancelled(move |_| is_file_over.set(false))
+            .map(Some(view), with_global_keys_and_hover)
             .child(FileMenu {
                 store,
                 dispatcher,
@@ -278,11 +279,36 @@ struct SheetViewState {
     dispatcher: State<Dispatcher>,
     dialogs: State<FileDialogs>,
     sheet_origin: State<Option<(f32, f32)>>,
+    zoom: ZoomState,
     is_file_over: State<bool>,
     drag: State<Option<Drag>>,
     panel_drag: State<Option<PanelDrag>>,
     display_scale: State<f64>,
     editing: TextEditing,
+}
+
+#[derive(Clone, Copy)]
+struct ZoomState {
+    view_origin: State<Option<(f32, f32)>>,
+    is_shortcut_held: State<bool>,
+    is_modal: bool,
+}
+
+fn use_zoom_state(is_modal: bool) -> ZoomState {
+    ZoomState {
+        view_origin: use_state(|| None),
+        is_shortcut_held: use_state(|| false),
+        is_modal,
+    }
+}
+
+fn with_global_keys_and_hover(element: Rect, view: SheetViewState) -> Rect {
+    let mut is_file_over = view.is_file_over;
+    element
+        .on_global_key_down(move |event: Event<KeyboardEventData>| view.on_key_down(&event))
+        .on_global_key_up(move |event: Event<KeyboardEventData>| view.on_key_up(&event))
+        .on_global_file_hover(move |_| is_file_over.set(true))
+        .on_global_file_hover_cancelled(move |_| is_file_over.set(false))
 }
 
 impl SheetViewState {
@@ -452,7 +478,48 @@ impl SheetViewState {
         });
     }
 
-    fn on_area_sized(self, event: &Event<SizedEventData>) {
+    fn on_key_down(mut self, event: &KeyboardEventData) {
+        let is_held = event.modifiers.contains(Modifiers::ctrl_or_meta());
+        self.zoom.is_shortcut_held.set_if_modified(is_held);
+        if self.zoom.is_modal || !is_held {
+            return;
+        }
+        if let Some(zoom) = zoom_of(&event.key) {
+            self.send(ModelEvent::Zoomed { zoom, anchor: None });
+        }
+    }
+
+    fn on_key_up(mut self, event: &KeyboardEventData) {
+        let is_held =
+            event.modifiers.contains(Modifiers::ctrl_or_meta()) && !is_shortcut_key(&event.key);
+        self.zoom.is_shortcut_held.set_if_modified(is_held);
+    }
+
+    fn on_wheel(self, event: &WheelEventData) {
+        let Some(origin) = *self.zoom.view_origin.peek() else {
+            return;
+        };
+        if self.zoom.is_modal || !*self.zoom.is_shortcut_held.peek() {
+            return;
+        }
+        let zoom = if event.delta_y > 0. {
+            Zoom::In
+        } else if event.delta_y < 0. {
+            Zoom::Out
+        } else {
+            return;
+        };
+        let at = event.global_location;
+        self.send(ModelEvent::Zoomed {
+            zoom,
+            anchor: Some((at.x as f32 - origin.0, at.y as f32 - origin.1)),
+        });
+    }
+
+    fn on_area_sized(mut self, event: &Event<SizedEventData>) {
+        self.zoom
+            .view_origin
+            .set_if_modified(Some((event.area.min_x(), event.area.min_y())));
         let size = (event.area.width(), event.area.height());
         if self.store.peek().model().view_size() != Some(size) {
             self.send(ModelEvent::ViewResized {
@@ -468,6 +535,27 @@ impl SheetViewState {
     }
 }
 
+fn is_shortcut_key(key: &Key) -> bool {
+    let modifier = match key {
+        Key::Named(NamedKey::Control) => Modifiers::CONTROL,
+        Key::Named(NamedKey::Meta) => Modifiers::META,
+        _ => return false,
+    };
+    modifier == Modifiers::ctrl_or_meta()
+}
+
+fn zoom_of(key: &Key) -> Option<Zoom> {
+    let Key::Character(character) = key else {
+        return None;
+    };
+    match character.as_str() {
+        "+" | "=" | ";" => Some(Zoom::In),
+        "-" => Some(Zoom::Out),
+        "0" => Some(Zoom::Actual),
+        _ => None,
+    }
+}
+
 fn sheet_area(
     view: SheetViewState,
     model: &Model,
@@ -477,22 +565,28 @@ fn sheet_area(
 ) -> Rect {
     rect()
         .expanded()
-        .center()
         .overflow(Overflow::Clip)
         .on_sized(move |event: Event<SizedEventData>| view.on_area_sized(&event))
-        .maybe_child(model.scale().map(|scale| {
-            let size = sheet.size();
-            rect()
-                .width(Size::px(size.width() as f32 * scale))
-                .height(Size::px(size.height() as f32 * scale))
-                .child(sheet_rect(view, model, sheet, handles, text_focuses, scale))
-                .children(grab_strips(
-                    view,
-                    model,
-                    scale,
-                    object_layer(sheet.objects().len() + 1),
-                ))
-        }))
+        .on_wheel(move |event: Event<WheelEventData>| view.on_wheel(&event))
+        .maybe_child(
+            model
+                .scale()
+                .zip(model.sheet_position())
+                .map(|(scale, (left, top))| {
+                    let size = sheet.size();
+                    rect()
+                        .position(Position::new_absolute().left(left).top(top))
+                        .width(Size::px(size.width() as f32 * scale))
+                        .height(Size::px(size.height() as f32 * scale))
+                        .child(sheet_rect(view, model, sheet, handles, text_focuses, scale))
+                        .children(grab_strips(
+                            view,
+                            model,
+                            scale,
+                            object_layer(sheet.objects().len() + 1),
+                        ))
+                }),
+        )
 }
 
 fn sheet_rect(
