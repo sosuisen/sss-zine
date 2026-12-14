@@ -4,7 +4,7 @@ use freya_testing::prelude::*;
 use sss_zine_ui::{AppExit, MenuBar, MenuCommand};
 use tempfile::TempDir;
 
-use super::leaving::has_label;
+use super::leaving::{has_label, has_question};
 use super::saving::FakeDialog;
 use super::sheet_view::{cancelled_dialogs, show_sheet_with_menu_bar, start_with_menu_bar};
 
@@ -123,4 +123,21 @@ fn quit_item_of_the_menu_bar_ends_the_app_without_unsaved_changes() {
     press(&mut runner, &menu_bar, MenuCommand::Quit);
 
     assert_eq!(exits.get(), 1);
+}
+
+// 保存していない変更があるとき、メニューバーの「新規...」「開く...」「終了」は、先に保存するかを尋ねる。元の操作は、まだ動かない。
+#[test]
+fn leaving_items_of_the_menu_bar_ask_first_with_unsaved_changes() {
+    for command in [MenuCommand::New, MenuCommand::Open, MenuCommand::Quit] {
+        let dir = TempDir::new().unwrap();
+        let dialog = FakeDialog::default();
+        let menu_bar = MenuBar::new();
+        let mut runner = show_sheet(&dir, &dialog, &menu_bar);
+
+        press(&mut runner, &menu_bar, command);
+
+        assert!(has_question(&runner), "{command:?}");
+        assert!(!has_label(&runner, SHEET_SIZE), "{command:?}");
+        assert_eq!(dialog.open_asked(), 0, "{command:?}");
+    }
 }
