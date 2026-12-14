@@ -2,7 +2,7 @@ use freya::prelude::*;
 use sss_zine_core::{LetterSpacing, LineHeight, ObjectId, TextSelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::text_target::TextTarget;
+use crate::{shown_text::use_shown_text, text_target::TextTarget};
 
 pub(crate) const LETTER_SPACING: &str = "文字の間隔";
 pub(crate) const LINE_HEIGHT: &str = "行の高さ";
@@ -63,16 +63,7 @@ impl Component for SpacingField {
             .map(|(_, value)| value.text())
             .unwrap_or_default();
         let id = self.selected.map(|(id, _)| id);
-        let mut field = use_state({
-            let shown = shown.clone();
-            move || shown
-        });
-        let is_focused = use_focus(self.focus)().is_focused();
-        use_side_effect_with_deps(&(shown, is_focused), move |(shown, is_focused)| {
-            if !is_focused {
-                field.set_if_modified(shown.clone());
-            }
-        });
+        let mut field = use_shown_text(shown, self.focus);
         let target = id.map(|id| TextTarget {
             id,
             store: self.store,

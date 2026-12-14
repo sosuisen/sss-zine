@@ -26,6 +26,7 @@ mod sheet_png;
 mod sheet_settings;
 mod sheet_size_dialog;
 mod sheet_view;
+mod shown_text;
 mod spacing_fields;
 mod startup_dialog;
 mod text_color_field;
