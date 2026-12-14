@@ -94,30 +94,7 @@ pub fn root(
         if let Some(mut commands) = commands {
             spawn(async move {
                 while let Some(command) = commands.next().await {
-                    match command {
-                        MenuCommand::New => send(
-                            store,
-                            dispatcher,
-                            dialogs,
-                            ModelEvent::LeaveRequested(Leave::New),
-                        ),
-                        MenuCommand::Open => send(
-                            store,
-                            dispatcher,
-                            dialogs,
-                            ModelEvent::LeaveRequested(Leave::Open),
-                        ),
-                        MenuCommand::Save => press_save(store, dispatcher, dialogs),
-                        MenuCommand::SaveAs => {
-                            send(store, dispatcher, dialogs, ModelEvent::SaveAsPressed);
-                        }
-                        MenuCommand::Quit => send(
-                            store,
-                            dispatcher,
-                            dialogs,
-                            ModelEvent::LeaveRequested(Leave::Quit),
-                        ),
-                    }
+                    press_menu_item(store, dispatcher, dialogs, command);
                 }
             });
         }
@@ -201,6 +178,22 @@ fn close_requested(mut store: State<Store>, dispatcher: State<Dispatcher>) -> Cl
         .dispatch(&mut store.write(), ModelEvent::LeaveRequested(Leave::Quit));
     debug_assert!(effects.is_empty());
     CloseDecision::KeepOpen
+}
+
+fn press_menu_item(
+    store: State<Store>,
+    dispatcher: State<Dispatcher>,
+    dialogs: State<FileDialogs>,
+    command: MenuCommand,
+) {
+    let event = match command {
+        MenuCommand::New => ModelEvent::LeaveRequested(Leave::New),
+        MenuCommand::Open => ModelEvent::LeaveRequested(Leave::Open),
+        MenuCommand::Save => return press_save(store, dispatcher, dialogs),
+        MenuCommand::SaveAs => ModelEvent::SaveAsPressed,
+        MenuCommand::Quit => ModelEvent::LeaveRequested(Leave::Quit),
+    };
+    send(store, dispatcher, dialogs, event);
 }
 
 fn press_save(store: State<Store>, dispatcher: State<Dispatcher>, dialogs: State<FileDialogs>) {
