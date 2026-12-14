@@ -1,7 +1,7 @@
 use freya::prelude::*;
 use sss_zine_core::{
     Event as ModelEvent, ImageSelectedEvent, Model, Object, ResizeHandle, SelectedEvent, Selection,
-    Sheet, TextSelectedEvent,
+    Sheet, TextSelectedEvent, Zoom,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 
@@ -98,6 +98,7 @@ impl Component for SheetView {
             .on_global_pointer_up(move |event: Event<PointerEventData>| {
                 view.on_pointer_up(&event);
             })
+            .on_global_key_down(move |event: Event<KeyboardEventData>| view.on_key_down(&event))
             .on_global_file_hover(move |_| is_file_over.set(true))
             .on_global_file_hover_cancelled(move |_| is_file_over.set(false))
             .child(FileMenu {
@@ -450,6 +451,20 @@ impl SheetViewState {
             paths: event.file_paths.clone(),
             at,
         });
+    }
+
+    fn on_key_down(self, event: &KeyboardEventData) {
+        if !event.modifiers.contains(Modifiers::ctrl_or_meta()) {
+            return;
+        }
+        if let Key::Character(character) = &event.key
+            && character == "+"
+        {
+            self.send(ModelEvent::Zoomed {
+                zoom: Zoom::In,
+                anchor: None,
+            });
+        }
     }
 
     fn on_area_sized(self, event: &Event<SizedEventData>) {
