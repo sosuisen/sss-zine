@@ -116,6 +116,20 @@ fn shift_pressed_without_its_modifier_still_turns_the_wheel_sideways() {
     assert_near(sheet_area(&runner).top, before.top);
 }
 
+// Shiftを押していても、ホイールの量がすでに横にあるときは、縦と横を入れ替えずに左右に動く。macOSは、Shiftを押したホイールの量を、OSの側で横に変えて渡すためである。
+#[test]
+fn shift_and_a_sideways_wheel_still_move_the_view_sideways() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    let before = sheet_area(&runner);
+    send_shift(&mut runner, KeyboardEventName::KeyDown);
+
+    turn_wheel(&mut runner, before.center(), (-53., 0.));
+
+    assert_near(sheet_area(&runner).left, before.left - 53.);
+    assert_near(sheet_area(&runner).top, before.top);
+}
+
 // 横に回したホイール（タッチパッドの横の動き）でも、表示が左右に動く。
 #[test]
 fn sideways_wheel_moves_the_view_sideways() {
