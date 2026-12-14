@@ -33,7 +33,7 @@ In development.
 
 ## Platforms
 
-sss-zine will run on Windows and macOS.
+sss-zine runs on Windows and macOS.
 Support for Linux will come later.
 It will be released on GitHub Releases.
 

@@ -117,7 +117,7 @@ The `tools` workspace uses the same version, but the CI does not check it. Build
 
 GitHub Actions runs the checks for every pull request and for every push to `main`.
 The workflow is `.github/workflows/ci.yml`.
-The job `ci` runs on Windows. It runs these commands:
+The job `windows` runs these commands on Windows:
 
 ```
 cargo fmt --all --check
@@ -132,6 +132,11 @@ The job `macos` runs Clippy and the tests on macOS:
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace --no-fail-fast
 ```
+
+The job `ci` passes only when the jobs `changes`, `windows` and `macos` all pass.
+The ruleset of `main` requires the job `ci`. So a pull request needs both Windows and macOS.
+Before a pull request, run the checks that your own machine can run.
+The CI runs the checks on both Windows and macOS.
 
 A warning from Clippy or rustdoc fails the CI.
 The CI does not run the mutation tests. Run them on your machine before a pull request.
