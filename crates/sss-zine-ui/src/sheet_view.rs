@@ -520,9 +520,6 @@ impl SheetViewState {
     }
 
     fn on_wheel(self, event: &WheelEventData) {
-        if self.moves.is_modal {
-            return;
-        }
         if !*self.moves.is_shortcut_held.peek() {
             self.scroll_by_wheel(event);
             return;
