@@ -155,3 +155,20 @@ fn save_items_of_the_menu_bar_do_nothing_before_the_sheet() {
 
     assert!(dialog.asked().is_empty());
 }
+
+// 保存するかを尋ねている間は、メニューバーの「保存」「別名で保存...」は何もしない。
+#[test]
+fn save_items_of_the_menu_bar_do_nothing_while_the_question_is_shown() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::answering(dir.path().join("sample.zine"));
+    let menu_bar = MenuBar::new();
+    let mut runner = show_sheet(&dir, &dialog, &menu_bar);
+    press(&mut runner, &menu_bar, MenuCommand::Quit);
+    assert!(has_question(&runner));
+
+    press(&mut runner, &menu_bar, MenuCommand::Save);
+    press(&mut runner, &menu_bar, MenuCommand::SaveAs);
+
+    assert!(dialog.asked().is_empty());
+    assert!(has_question(&runner));
+}
