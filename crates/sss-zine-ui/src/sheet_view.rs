@@ -485,6 +485,7 @@ fn zoom_of(key: &Key) -> Option<Zoom> {
     match character.as_str() {
         "+" | "=" | ";" => Some(Zoom::In),
         "-" => Some(Zoom::Out),
+        "0" => Some(Zoom::Actual),
         _ => None,
     }
 }
