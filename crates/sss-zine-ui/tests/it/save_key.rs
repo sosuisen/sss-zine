@@ -7,6 +7,7 @@ use tempfile::TempDir;
 
 use super::SHORTCUT_KEY;
 use super::font_size::{field_text, focus_field};
+use super::leaving::{has_question, press_quit};
 use super::saving::{FakeDialog, show};
 use super::sheet_view::show_sheet_with_menu_bar;
 use super::text::add_sample_text;
@@ -84,4 +85,19 @@ fn shortcut_key_and_s_do_not_save_with_a_menu_bar() {
     press_s(&mut runner, SHORTCUT_KEY);
 
     assert!(dialog.asked().is_empty());
+}
+
+// 保存するかを尋ねている間は、Ctrl+Sは何もしない。
+#[test]
+fn shortcut_key_and_s_do_nothing_while_the_question_is_shown() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::answering(dir.path().join("sample.zine"));
+    let mut runner = show(&dir, &dialog);
+    press_quit(&mut runner);
+    assert!(has_question(&runner));
+
+    press_s(&mut runner, SHORTCUT_KEY);
+
+    assert!(dialog.asked().is_empty());
+    assert!(has_question(&runner));
 }
