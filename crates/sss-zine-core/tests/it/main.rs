@@ -31,3 +31,4 @@ mod text_format;
 mod text_spacing;
 mod typing;
 mod view;
+mod zooming;
