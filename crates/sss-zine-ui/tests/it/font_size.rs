@@ -460,3 +460,23 @@ fn size_key_in_the_same_batch_as_selecting_another_text_object_changes_no_font_s
 
     assert_eq!(saved_font_sizes(&file), [20, 4]);
 }
+
+// フォントサイズの欄で、Metaキーと、編集の操作（A、C、X、V、Z、Y）でない文字（Cmd+H）を押しても、欄に文字は入らない。
+#[test]
+fn meta_letter_that_is_not_an_edit_operation_types_nothing_in_the_field() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    focus_field(&mut runner);
+    let before = field_text(&runner);
+
+    runner.send_event(PlatformEvent::Keyboard {
+        name: KeyboardEventName::KeyDown,
+        key: Key::Character("h".to_owned()),
+        code: Code::KeyH,
+        modifiers: Modifiers::META,
+    });
+    runner.sync_and_update();
+
+    assert_eq!(field_text(&runner), before);
+}
