@@ -12,6 +12,7 @@ use sss_zine_core::{MAX_SAVE_FILE_SIZE, read_zine};
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
+use super::SHORTCUT_KEY;
 use super::accessibility::duplicate_children;
 use super::escape::escape_down;
 use super::format_dialog::{
@@ -83,7 +84,7 @@ fn replace(runner: &mut TestingRunner, name: &str, text: &str) {
         name: KeyboardEventName::KeyDown,
         key: Key::Character("a".to_owned()),
         code: Code::KeyA,
-        modifiers: Modifiers::CONTROL,
+        modifiers: SHORTCUT_KEY,
     });
     runner.sync_and_update();
     if text.is_empty() {
