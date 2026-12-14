@@ -48,7 +48,7 @@ impl Scrolling {
         self,
         axis: ScrollAxis,
         bar: ScrollBar,
-        (start, length): (f32, f32),
+        thumb_start: f32,
         event: &Event<PointerEventData>,
     ) {
         if !event.is_primary() {
@@ -56,12 +56,10 @@ impl Scrolling {
         }
         let location = event.element_location();
         let at = along(axis, (location.x as f32, location.y as f32));
-        let page = if at < start {
+        let page = if at < thumb_start {
             -bar.view_length
-        } else if at > start + length {
-            bar.view_length
         } else {
-            return;
+            bar.view_length
         };
         self.scroll(axis, page);
     }
@@ -175,7 +173,7 @@ fn bar_view(
         .a11y_role(AccessibilityRole::ScrollBar)
         .a11y_alt(name)
         .on_pointer_down(move |event: Event<PointerEventData>| {
-            scrolling.on_track_down(axis, bar, (start, length), &event);
+            scrolling.on_track_down(axis, bar, start, &event);
         })
         .child(
             rect()
