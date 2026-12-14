@@ -1,10 +1,11 @@
 use tempfile::TempDir;
 
+use super::background::{NAVY, create, write_settings};
 use super::background_image::{CLOSE, FIT, click_label, place};
 use super::object_panel::panel_area;
 use super::sheet_view::{
-    Area, assert_near, drop_files, label_area, painted_color, plain_png, sheet_area, show_sheet,
-    wait_for_color,
+    Area, assert_near, cancelled_dialogs, drop_files, label_area, painted_color, plain_png,
+    sheet_area, show_sheet, wait_for_color,
 };
 use super::text::labelled_areas;
 
@@ -36,9 +37,9 @@ fn sheet_thumbnail_is_left_of_the_sheet_label_at_40px_high() {
     assert_near(thumbnail.center().1, sheet_label.center().1);
 }
 
-// 台紙のサムネイルには、台紙の背景色と背景画像が描かれる。
+// 台紙のサムネイルには、台紙の背景画像が描かれる。
 #[test]
-fn sheet_thumbnail_shows_the_background_color_and_image() {
+fn sheet_thumbnail_shows_the_background_image() {
     let dir = TempDir::new().unwrap();
     let (_, mut runner) = place(&dir, (600, 400), RED, FIT);
     click_label(&mut runner, CLOSE);
@@ -75,4 +76,15 @@ fn wide_sheet_thumbnail_is_80px_wide_and_keeps_the_settings_button_in_the_panel(
     assert_near(thumbnail.width, 80.);
     assert_near(thumbnail.height, 4.);
     assert!(settings.right() <= panel.right(), "{settings:?} {panel:?}");
+}
+
+// 台紙のサムネイルは、台紙の背景色で塗られる。
+#[test]
+fn sheet_thumbnail_is_painted_with_the_background_color() {
+    let dir = TempDir::new().unwrap();
+    write_settings(dir.path(), "#000080");
+    let mut runner = create(dir.path(), cancelled_dialogs());
+
+    let thumbnail = thumbnail_area(&runner);
+    assert_eq!(painted_color(&mut runner, thumbnail.center()), NAVY);
 }
