@@ -274,6 +274,21 @@ fn shortcut_key_and_equals_zoom_in_while_a_text_is_typed() {
     assert_eq!(shown_texts(&runner)[0].characters, "");
 }
 
+// テキストオブジェクトの文字を打っている間も、ショートカットのキーと「9」で、全体の収まる倍率に戻る。文字は入らない。
+#[test]
+fn shortcut_key_and_nine_fit_the_sheet_while_a_text_is_typed() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
+    press_add_text(&mut runner);
+    press_with_shortcut_key(&mut runner, "=");
+    assert_near(sheet_area(&runner).width, 750.);
+
+    press_with_shortcut_key(&mut runner, "9");
+
+    assert_near(sheet_area(&runner).width, 600.);
+    assert_eq!(shown_texts(&runner)[0].characters, "");
+}
+
 fn press_button(runner: &mut TestingRunner, text: &str) {
     let (x, y) = label_area(runner, |label| label == text)
         .unwrap_or_else(|| panic!("missing button: {text}"))
