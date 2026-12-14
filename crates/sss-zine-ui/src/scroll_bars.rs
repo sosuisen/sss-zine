@@ -180,7 +180,13 @@ fn bar_view(
                 .position(Position::new_absolute().left(thumb_at.0).top(thumb_at.1))
                 .width(Size::px(thumb_size.0))
                 .height(Size::px(thumb_size.1))
-                .background((190, 190, 190))
+                .background((70, 70, 70))
+                .border(
+                    Border::new()
+                        .fill((255, 255, 255, 200))
+                        .width(1.)
+                        .alignment(BorderAlignment::Inner),
+                )
                 .corner_radius(THUMB_WIDTH / 2.)
                 .a11y_alt(thumb_name)
                 .on_pointer_down(move |event: Event<PointerEventData>| {
