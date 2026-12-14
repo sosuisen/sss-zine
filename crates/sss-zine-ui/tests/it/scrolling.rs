@@ -169,7 +169,7 @@ fn wheel_moves_nothing_while_a_modal_dialog_is_shown() {
 
 const VERTICAL_THUMB: &str = "縦のスクロールバーのつまみ";
 
-// 縦のスクロールバーのつまみを下へ30pxドラッグすると、つまみはポインターについて動き、台紙は上へ動く。バーの端を越えてドラッグすると、台紙の下の縁は、表示の領域の下の縁から16pxの所で止まる。
+// 縦のスクロールバーのつまみを下へ30pxドラッグすると、つまみはポインターについて動き、台紙は上へ動く。バーの端を越えてドラッグすると、台紙の下の縁は、表示の領域の上の縁から50pxの所で止まる。
 #[test]
 fn dragging_the_thumb_moves_the_view() {
     let dir = TempDir::new().unwrap();
@@ -185,7 +185,8 @@ fn dragging_the_thumb_moves_the_view() {
     assert!(sheet_area(&runner).top < before.top);
 
     drag(&mut runner, (x, y + 30.), (x, y + 2000.));
-    assert_near(sheet_area(&runner).bottom(), WINDOW.1 - 16.);
+    let view_top = labelled_areas(&runner, VERTICAL_BAR)[0].top;
+    assert_near(sheet_area(&runner).bottom(), view_top + 50.);
 }
 
 fn click(runner: &mut TestingRunner, at: (f32, f32)) {

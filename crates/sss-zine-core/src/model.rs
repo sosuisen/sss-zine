@@ -90,6 +90,7 @@ struct ChosenView {
 }
 
 const SHEET_MARGIN: f32 = 16.;
+const VISIBLE_SHEET_EDGE: f32 = 50.;
 const DEFAULT_SAVE_NAME: &str = "無題.zine";
 const DEFAULT_EXPORT_NAME: &str = "無題.png";
 const NEW_TEXT_FONT_SIZE: u32 = 32;
@@ -211,11 +212,11 @@ impl Model {
             ScrollAxis::Horizontal => (shown_width, width, position.0),
             ScrollAxis::Vertical => (shown_height, height, position.1),
         };
-        let content_length = shown + 2. * SHEET_MARGIN;
-        (content_length > view_length).then_some(ScrollBar {
-            content_length,
+        let start = view_length - VISIBLE_SHEET_EDGE;
+        can_scroll(view_length, shown).then_some(ScrollBar {
+            content_length: shown + 2. * start,
             view_length,
-            offset: SHEET_MARGIN - at,
+            offset: start - at,
         })
     }
 
@@ -960,14 +961,18 @@ impl Model {
     }
 }
 
+fn can_scroll(view: f32, shown: f32) -> bool {
+    shown + 2. * SHEET_MARGIN > view && shown + view > 2. * VISIBLE_SHEET_EDGE
+}
+
 fn place(view: f32, shown: f32, requested: Option<f32>) -> f32 {
     let centered = (view - shown) / 2.;
-    if shown + 2. * SHEET_MARGIN <= view {
+    if !can_scroll(view, shown) {
         return centered;
     }
     requested
         .unwrap_or(centered)
-        .clamp(view - SHEET_MARGIN - shown, SHEET_MARGIN)
+        .clamp(VISIBLE_SHEET_EDGE - shown, view - VISIBLE_SHEET_EDGE)
 }
 
 fn read_save_file(path: PathBuf) -> Vec<Effect> {
