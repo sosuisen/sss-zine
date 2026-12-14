@@ -16,11 +16,12 @@ use super::format_dialog::{
     choice, click_action, is_dialog_shown, item_named, open_settings, press_choice, press_deselect,
     press_escape, press_format_button, send_up_with_click_on, show_with_text, updates_after,
 };
-use super::leaving::{has_question, press_discard, press_new_sheet, press_open};
+use super::format_spacing::dialog_area;
+use super::leaving::{has_question, label_areas, press_discard, press_new_sheet, press_open};
 use super::saving::{FakeDialog, press_save, show};
 use super::selection::click_item;
 use super::sheet_size_dialog::{backspaces, deletes, group_area, send_in_one_batch};
-use super::sheet_view::Area;
+use super::sheet_view::{Area, area_of};
 use super::text::{click, items};
 use super::text_color_field::{click_events, delete_events, press_events, send_up_with_a_key};
 use super::typing::shown_texts;
@@ -75,6 +76,7 @@ fn select(runner: &mut TestingRunner, name: &str) {
 }
 
 struct Input {
+    area: Area,
     center: (f32, f32),
     text: String,
     is_disabled: bool,
@@ -92,6 +94,7 @@ fn input(runner: &TestingRunner, name: &str) -> Input {
             (accessibility.builder.role() == AccessibilityRole::TextInput).then(|| {
                 let center = node.layout().area.center();
                 Input {
+                    area: area_of(&node),
                     center: (center.x, center.y),
                     text: accessibility
                         .builder
@@ -518,5 +521,32 @@ fn the_shadow_controls_list_no_child_twice() {
 
     for update in &updates {
         assert_eq!(duplicate_children(update), Vec::<NodeId>::new());
+    }
+}
+
+// ずれとぼかしの欄の右に、受け入れる範囲が、欄と同じ行に、ダイアログの中に収まって、1行で出る。ずれは「(-100%-100%)」、ぼかしは「(0%-100%)」である。
+#[test]
+fn offset_and_blur_fields_show_their_ranges_on_their_right() {
+    let dir = TempDir::new().unwrap();
+    let (runner, _) = show_one(&dir);
+    let dialog = dialog_area(&runner);
+
+    for (name, text) in [
+        (X, "(-100%-100%)"),
+        (Y, "(-100%-100%)"),
+        (BLUR, "(0%-100%)"),
+    ] {
+        let field = input(&runner, name).area;
+        let range = label_areas(&runner, text)
+            .into_iter()
+            .find(|range| (field.top..=field.bottom()).contains(&range.center().1))
+            .unwrap_or_else(|| panic!("missing the range of {name}"));
+
+        assert!(range.left >= field.right(), "{name}: {range:?} {field:?}");
+        assert!(
+            range.right() <= dialog.right(),
+            "{name}: {range:?} {dialog:?}"
+        );
+        assert!(range.height <= field.height, "{name}: {range:?} {field:?}");
     }
 }
