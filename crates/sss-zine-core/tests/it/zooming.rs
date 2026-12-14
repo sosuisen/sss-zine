@@ -227,3 +227,34 @@ fn edge_of_a_sheet_larger_than_the_view_stays_outside_the_margin() {
     assert_eq!(zoomed_at((0., 0.)), Some((16., 16.)));
     assert_eq!(zoomed_at((432., 332.)), Some((416. - 2000., 316. - 1000.)));
 }
+
+// 表示領域の大きさが変わると、台紙の位置は、収まる所に直る。広げて台紙が余白ごと収まると中央に置かれ、戻すと元の位置に戻る。
+#[test]
+fn sheet_moves_into_place_when_the_view_is_resized() {
+    let mut model = model_with_sheet_of(2000, 1000);
+    view_resized(&mut model, 432., 332.);
+    model.handle(Event::Zoomed {
+        zoom: Zoom::Actual,
+        anchor: Some((116., 116.)),
+    });
+    let position = model.sheet_position();
+
+    view_resized(&mut model, 2100., 1100.);
+    assert_eq!(model.sheet_position(), Some((50., 50.)));
+
+    view_resized(&mut model, 432., 332.);
+    assert_eq!(model.sheet_position(), position);
+}
+
+// 余白の分の広さもない表示領域（倍率0）から拡大すると、倍率は10%になり、台紙は中央の位置から始まる。
+#[test]
+fn zoom_in_from_a_view_without_room_goes_to_10_percent_at_the_center() {
+    let mut model = model_with_sheet_of(2000, 1000);
+    view_resized(&mut model, 32., 500.);
+    assert_eq!(model.scale(), Some(0.));
+
+    zoom(&mut model, Zoom::In);
+
+    assert_eq!(model.scale(), Some(0.1));
+    assert_eq!(model.sheet_position(), Some((-84., 200.)));
+}
