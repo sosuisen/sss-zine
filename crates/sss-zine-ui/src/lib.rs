@@ -59,7 +59,7 @@ use startup_dialog::StartupDialog;
 /// Returns the root of the screen.
 ///
 /// Shows the start-up dialog until the sheet is made or opened, and the sheet after that.
-/// The sheet has the file menu at the top of the window.
+/// The sheet has the file menu at the top of the window, unless the OS has the menu bar.
 /// The start-up dialog leads to the sheet size dialog when the artist makes a new sheet.
 /// `store` keeps the model that the screen starts from. The screen only reads the model.
 /// Every event of the screen goes to the model through `dispatcher`.
