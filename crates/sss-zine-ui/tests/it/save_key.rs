@@ -2,11 +2,13 @@ use std::time::Duration;
 
 use freya::prelude::*;
 use freya_testing::prelude::*;
+use sss_zine_ui::{AppExit, MenuBar};
 use tempfile::TempDir;
 
 use super::SHORTCUT_KEY;
 use super::font_size::{field_text, focus_field};
 use super::saving::{FakeDialog, show};
+use super::sheet_view::show_sheet_with_menu_bar;
 use super::text::add_sample_text;
 use super::typing::shown_texts;
 
@@ -64,4 +66,22 @@ fn shortcut_key_and_s_save_the_sheet_while_editing_a_text_object() {
 
     assert!(path.exists());
     assert_eq!(shown_texts(&runner)[0].characters, before);
+}
+
+// メニューバーがあるときは、キーでは保存しない。メニューバーの「保存」のキーが受けるので、2回保存しない。
+#[test]
+fn shortcut_key_and_s_do_not_save_with_a_menu_bar() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("sample.zine");
+    let dialog = FakeDialog::answering(path.clone());
+    let mut runner = show_sheet_with_menu_bar(
+        dir.path(),
+        dialog.dialogs(),
+        AppExit::new(|| ()),
+        MenuBar::new(),
+    );
+
+    press_s(&mut runner, SHORTCUT_KEY);
+
+    assert!(dialog.asked().is_empty());
 }
