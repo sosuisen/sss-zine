@@ -397,17 +397,16 @@ fn dragging_a_selected_image_with_the_space_key_held_moves_the_view_instead() {
     );
 }
 
-// スペースキーを離したことが届いてから600ms後に始めたドラッグでは、表示は動かない。
+// スペースキーを離したあとは、台紙の上でドラッグしても、表示は動かない。
 #[test]
-fn dragging_600ms_after_the_space_key_is_released_moves_nothing() {
+fn dragging_after_the_space_key_is_released_moves_nothing() {
     let dir = TempDir::new().unwrap();
-    let (mut runner, now, start) = show_large_sheet_with_clock(&dir);
+    let mut runner = show_large_sheet(&dir);
     let before = sheet_area(&runner);
     let from = (WINDOW.0 / 2., WINDOW.1 / 2.);
     send_space(&mut runner, KeyboardEventName::KeyDown);
     send_space(&mut runner, KeyboardEventName::KeyUp);
 
-    now.set(start + Duration::from_millis(600));
     drag(&mut runner, from, (from.0 - 60., from.1 - 40.));
 
     assert_near(sheet_area(&runner).left, before.left);
@@ -430,11 +429,11 @@ fn space_key_held_while_a_text_is_selected_does_not_move_the_view() {
     assert_near(sheet_area(&runner).top, before.top);
 }
 
-// スペースキーを押している間は、台紙の上のカーソルが手の形になり、ドラッグの間はつかんだ手の形になる。離してから600ms後にポインターを動かすと、ふつうの形に戻る。
+// スペースキーを押している間は、台紙の上のカーソルが手の形になり、ドラッグの間はつかんだ手の形になる。離すと、ふつうの形に戻る。
 #[test]
 fn cursor_is_a_hand_while_the_space_key_is_held() {
     let dir = TempDir::new().unwrap();
-    let (mut runner, now, start) = show_large_sheet_with_clock(&dir);
+    let mut runner = show_large_sheet(&dir);
     let at = (WINDOW.0 / 2., WINDOW.1 / 2.);
     runner.move_cursor(point(at));
     send_space(&mut runner, KeyboardEventName::KeyDown);
@@ -447,8 +446,6 @@ fn cursor_is_a_hand_while_the_space_key_is_held() {
     runner.release_cursor(point((at.0 + 10., at.1)));
 
     send_space(&mut runner, KeyboardEventName::KeyUp);
-    now.set(start + Duration::from_millis(600));
-    runner.move_cursor(point(at));
     runner.move_cursor(point(at));
     assert_eq!(runner.cursor_icon(), CursorIcon::Default);
 }
