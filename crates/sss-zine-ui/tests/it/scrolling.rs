@@ -3,6 +3,7 @@ use freya_testing::prelude::*;
 use tempfile::TempDir;
 
 use super::SHORTCUT_KEY;
+use super::dragging::drag;
 use super::sheet_view::{assert_near, label_area, sheet_area, show_sheet};
 use super::text::labelled_areas;
 use super::zooming::release_shortcut_key;
@@ -128,4 +129,25 @@ fn wheel_moves_nothing_while_a_modal_dialog_is_shown() {
     let after = sheet_area(&runner);
     assert_near(after.top, before.top);
     assert_near(after.left, before.left);
+}
+
+const VERTICAL_THUMB: &str = "縦のスクロールバーのつまみ";
+
+// 縦のスクロールバーのつまみを下へ30pxドラッグすると、つまみはポインターについて動き、台紙は上へ動く。バーの端を越えてドラッグすると、台紙の下の縁は、表示の領域の下の縁から16pxの所で止まる。
+#[test]
+fn dragging_the_thumb_moves_the_view() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_large_sheet(&dir);
+    let thumb = labelled_areas(&runner, VERTICAL_THUMB)[0];
+    let before = sheet_area(&runner);
+    let (x, y) = thumb.center();
+
+    drag(&mut runner, (x, y), (x, y + 30.));
+
+    let moved = labelled_areas(&runner, VERTICAL_THUMB)[0];
+    assert_near(moved.top, thumb.top + 30.);
+    assert!(sheet_area(&runner).top < before.top);
+
+    drag(&mut runner, (x, y + 30.), (x, y + 2000.));
+    assert_near(sheet_area(&runner).bottom(), WINDOW.1 - 16.);
 }
