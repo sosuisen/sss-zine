@@ -94,6 +94,10 @@ pub fn root(
         if let Some(mut commands) = commands {
             spawn(async move {
                 while let Some(command) = commands.next().await {
+                    let needs_sheet = matches!(command, MenuCommand::Save | MenuCommand::SaveAs);
+                    if needs_sheet && store.peek().model().sheet().is_none() {
+                        continue;
+                    }
                     press_menu_item(store, dispatcher, dialogs, command);
                 }
             });
