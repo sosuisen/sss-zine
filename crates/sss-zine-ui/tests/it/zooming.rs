@@ -10,6 +10,7 @@ use super::text::press_add_text;
 use super::typing::shown_texts;
 
 const WINDOW: (f32, f32) = (1024., 768.);
+const FIT: &str = "ウィンドウに合わせる";
 
 fn key_down(runner: &mut TestingRunner, key: Key, modifiers: Modifiers) {
     runner.send_event(PlatformEvent::Keyboard {
@@ -71,6 +72,36 @@ fn shortcut_key_and_zero_show_the_sheet_at_100_percent() {
     assert!(sheet_area(&runner).width < 1192.);
 
     press_with_shortcut_key(&mut runner, "0");
+
+    assert_near(sheet_area(&runner).width, 1192.);
+}
+
+// ショートカットのキーを押しながら「9」を打つと、台紙が、全体の収まる倍率に戻る。100%にした1192px×1684pxの台紙は、初めの幅に戻る。
+#[test]
+fn shortcut_key_and_nine_fit_the_sheet_to_the_view() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (1192, 1684));
+    let fitted = sheet_area(&runner).width;
+    press_with_shortcut_key(&mut runner, "0");
+    assert_near(sheet_area(&runner).width, 1192.);
+
+    press_with_shortcut_key(&mut runner, "9");
+
+    assert_near(sheet_area(&runner).width, fitted);
+}
+
+// ショートカットのキーを押さずに「9」を打っても、倍率は変わらない。
+#[test]
+fn nine_without_the_shortcut_key_changes_nothing() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (1192, 1684));
+    press_with_shortcut_key(&mut runner, "0");
+
+    key_down(
+        &mut runner,
+        Key::Character("9".to_owned()),
+        Modifiers::default(),
+    );
 
     assert_near(sheet_area(&runner).width, 1192.);
 }
@@ -266,6 +297,20 @@ fn zoom_buttons_in_the_panel_change_the_scale() {
     assert_near(sheet_area(&runner).width, 375.);
     press_button(&mut runner, "100%");
     assert_near(sheet_area(&runner).width, 300.);
+}
+
+// オブジェクトパネルの「ウィンドウに合わせる」のボタンで、台紙が、全体の収まる倍率に戻る。
+#[test]
+fn fit_button_in_the_panel_fits_the_sheet_to_the_view() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (1192, 1684));
+    let fitted = sheet_area(&runner).width;
+    press_button(&mut runner, "100%");
+    assert_near(sheet_area(&runner).width, 1192.);
+
+    press_button(&mut runner, FIT);
+
+    assert_near(sheet_area(&runner).width, fitted);
 }
 
 // モーダルなダイアログが出ている間は、ショートカットのキーを押したままホイールを回しても、倍率は変わらない。横に回したホイールでも、変わらない。
