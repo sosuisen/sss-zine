@@ -1,6 +1,6 @@
 use crate::{
     LetterSpacing, LineHeight, ObjectId, RgbColor, TextAlign, resize::Frame,
-    text_format::TextFormat,
+    text_format::TextFormat, text_shadow::TextShadow,
 };
 
 /// A text on the sheet.
@@ -16,6 +16,7 @@ pub struct TextObject {
     pub(crate) font_family: Option<String>,
     pub(crate) color: RgbColor,
     pub(crate) format: TextFormat,
+    pub(crate) shadow: TextShadow,
     pub(crate) width: u32,
     pub(crate) height: u32,
     pub(crate) x: i32,
@@ -63,6 +64,11 @@ impl TextObject {
     /// Returns how the lines sit between the left and the right sides of the frame.
     pub fn align(&self) -> TextAlign {
         self.format.align
+    }
+
+    /// Returns the shadow under the characters.
+    pub fn shadow(&self) -> TextShadow {
+        self.shadow
     }
 
     /// Returns the space between the characters.
