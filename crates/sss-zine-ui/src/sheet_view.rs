@@ -457,13 +457,8 @@ impl SheetViewState {
         if !event.modifiers.contains(Modifiers::ctrl_or_meta()) {
             return;
         }
-        if let Key::Character(character) = &event.key
-            && character == "+"
-        {
-            self.send(ModelEvent::Zoomed {
-                zoom: Zoom::In,
-                anchor: None,
-            });
+        if let Some(zoom) = zoom_of(&event.key) {
+            self.send(ModelEvent::Zoomed { zoom, anchor: None });
         }
     }
 
@@ -480,6 +475,16 @@ impl SheetViewState {
     fn on_sheet_sized(mut self, event: &Event<SizedEventData>) {
         self.sheet_origin
             .set_if_modified(Some((event.area.min_x(), event.area.min_y())));
+    }
+}
+
+fn zoom_of(key: &Key) -> Option<Zoom> {
+    let Key::Character(character) = key else {
+        return None;
+    };
+    match character.as_str() {
+        "+" | "=" | ";" => Some(Zoom::In),
+        _ => None,
     }
 }
 
