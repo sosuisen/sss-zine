@@ -11,6 +11,9 @@ freya = { version = "0.5.4", features = ["engine"] }
 # Draws the sheet as a PNG image without a window (ADR 001).
 # The tests use it too.
 freya-testing = "0.5.4"
+# The menu bar of the OS sends its commands to the screen through a channel.
+futures-channel = "0.3.34"
+futures-util = { version = "0.3.34", default-features = false }
 rfd = { version = "0.17.2", default-features = false }
 sss-zine-core = { path = "../sss-zine-core" }
 sss-zine-dispatcher = { path = "../sss-zine-dispatcher" }

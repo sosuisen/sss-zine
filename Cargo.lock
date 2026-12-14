@@ -3609,6 +3609,8 @@ dependencies = [
  "accesskit",
  "freya",
  "freya-testing",
+ "futures-channel",
+ "futures-util",
  "image",
  "rfd",
  "sss-zine-core",
