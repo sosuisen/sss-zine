@@ -9,7 +9,7 @@ use super::saving::{FakeDialog, file_names, press_save, says_that_the_save_faile
 use super::selection::frame_areas;
 use super::sheet_view::{
     Area, NEW_SHEET, drop_files, label_area, plain_png, sheet_area, show_sheet_with_dialogs,
-    start_new_sheet, start_with_dialogs,
+    start_new_sheet, start_with_dialogs, toolbar_area,
 };
 use super::text::{click, press_add_text};
 use super::typing::{compose, type_characters};
@@ -370,19 +370,23 @@ fn caret_and_composing_characters_are_not_drawn() {
     assert!(picture.pixels().all(|pixel| *pixel == WHITE));
 }
 
-// PNGのファイルを書けなかったときは、ツールバーに「書き出せませんでした。」と表示される。フォルダーのない場所を選んで確かめる。押す前は、表示されない。表示は、台紙より上にある。
+// PNGのファイルを書けなかったときは、ツールバーのすぐ下に「書き出せませんでした。」と表示される。フォルダーのない場所を選んで確かめる。押す前は、表示されない。表示は台紙より上にあり、ツールバーの高さも台紙の位置も変わらない。
 #[test]
-fn failed_export_is_told_in_the_toolbar() {
+fn failed_export_is_told_below_the_toolbar() {
     let dir = TempDir::new().unwrap();
     let dialog = FakeDialog::exporting(dir.path().join("missing").join("sample.png"));
     let mut runner = show(&dir, &dialog);
+    let toolbar = toolbar_area(&runner);
+    let sheet = sheet_area(&runner);
     assert!(!says_that_the_export_failed(&runner));
 
     press_export(&mut runner);
 
     let message = area(&runner, EXPORT_FAILED);
-    let sheet = sheet_area(&runner);
+    assert!(message.top >= toolbar.bottom(), "{message:?} {toolbar:?}");
     assert!(message.bottom() <= sheet.top, "{message:?} {sheet:?}");
+    assert_eq!(toolbar_area(&runner), toolbar);
+    assert_eq!(sheet_area(&runner), sheet);
     assert!(!says_that_the_save_failed(&runner));
 }
 

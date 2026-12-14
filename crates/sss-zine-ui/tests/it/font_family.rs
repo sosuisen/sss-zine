@@ -18,7 +18,7 @@ use super::selection::{click_item, frame_areas};
 use super::sheet_size_dialog::send_in_one_batch;
 use super::sheet_view::{
     Area, area_of, drop_files, label_area, painted_color, plain_png, sheet_area, show_sheet,
-    show_sheet_with_fonts,
+    show_sheet_at_display_scale, show_sheet_with_fonts,
 };
 use super::text::{add_sample_text, click, items, press_add_text};
 use super::typing::{compose, type_characters};
@@ -580,4 +580,24 @@ fn open_list_has_a_grey_border_below_its_white_background() {
     assert_eq!(inside, [255, 255, 255]);
     assert_eq!(edge, [128, 128, 128]);
     assert_ne!(outside, [128, 128, 128]);
+}
+
+// 表示の倍率が125%でも、開いた一覧の左の端と下の端は、画面の画素の境にある。枠の線はぼけない。計算の誤差として、0.01pxまでのずれは許す。一覧の左の端は、境に寄せても、メニューの左の端から2px以内にある。
+#[test]
+fn open_list_lies_on_whole_screen_pixels_at_125_percent() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet_at_display_scale(dir.path(), (1280., 960.), (600, 400), 1.25);
+    add_sample_text(&mut runner);
+    open_menu(&mut runner);
+
+    let list = list_area(&runner);
+    let menu = menu(&runner).area;
+
+    assert!(is_on_a_pixel_border(list.left), "{list:?}");
+    assert!((list.left - menu.left).abs() <= 2., "{list:?} {menu:?}");
+    assert!(is_on_a_pixel_border(list.bottom()), "{list:?}");
+}
+
+fn is_on_a_pixel_border(position: f32) -> bool {
+    (position - position.round()).abs() < 0.01
 }

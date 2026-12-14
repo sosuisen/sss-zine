@@ -26,6 +26,7 @@ impl Component for FontFamilyMenu {
     fn render(&self) -> impl IntoElement {
         let is_open = use_focus(self.focus)().is_focused();
         let inside = use_hook(PressedInside::default);
+        let list_offset = use_state(|| (0., 0.));
         let menu = MenuState {
             focus: self.focus,
             target: TextTarget {
@@ -52,6 +53,7 @@ impl Component for FontFamilyMenu {
                             self.font_family.clone(),
                             menu,
                             inside,
+                            list_offset,
                         ))
                     }),
             )
@@ -125,10 +127,26 @@ fn font_list(
     current: Option<String>,
     menu: MenuState,
     inside: PressedInside,
+    mut offset: State<(f32, f32)>,
 ) -> Rect {
     let length = families.read().names().len() + 1;
     let height = (length as f32 * ROW_HEIGHT).min(MAX_LIST_HEIGHT);
-    rect().width(Size::px(0.)).height(Size::px(0.)).child(
+    let (offset_x, offset_y) = *offset.read();
+    let display_scale = Platform::get().current_window().scale_factor;
+    let anchor = rect()
+        .width(Size::px(0.))
+        .height(Size::px(0.))
+        .offset_x(offset_x)
+        .offset_y(offset_y)
+        .on_sized(move |event: Event<SizedEventData>| {
+            let scale = *display_scale.peek() as f32;
+            let to_whole_pixel = |value: f32| (value * scale).ceil() / scale - value;
+            offset.set_if_modified((
+                to_whole_pixel(event.area.min_x()),
+                to_whole_pixel(event.area.min_y()),
+            ));
+        });
+    anchor.child(
         rect()
             .layer(Layer::Overlay)
             .on_mouse_down(move |_| inside.mark())

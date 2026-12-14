@@ -130,7 +130,7 @@ pub(crate) fn object_panel(
                 .width(Size::fill())
                 .height(Size::flex(1.))
                 .padding(8.)
-                .child(label().text("オブジェクトはありません")),
+                .child(panel_label().text("オブジェクトはありません")),
         );
     } else {
         column = column.child(
@@ -371,11 +371,17 @@ fn item_title(text: String, delete: Element) -> Rect {
         .spacing(8.)
         .width(Size::fill())
         .child(
-            label()
+            panel_label()
                 .width(Size::flex(1.))
                 .max_lines(1)
                 .text_overflow(TextOverflow::Ellipsis)
                 .text(text),
         )
         .child(delete)
+}
+
+const LINE_HEIGHT: f32 = 1.25;
+
+fn panel_label() -> Label {
+    label().line_height(LINE_HEIGHT)
 }
