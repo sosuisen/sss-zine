@@ -160,8 +160,9 @@ impl Model {
 
     /// Returns the scale at which the sheet is shown.
     ///
-    /// The whole sheet fits the view, with a margin of 16 pixels on each side.
-    /// The scale is 1 at most, and 0 when the view has no room.
+    /// It is the scale the artist chose by [`Event::Zoomed`].
+    /// Until the artist chooses one, the whole sheet fits the view, with a margin of 16 pixels on
+    /// each side. That fitted scale is 1 at most, and 0 when the view has no room.
     /// It is [`None`] until the sheet is made and the screen tells the size of the view.
     pub fn scale(&self) -> Option<f32> {
         let size = self.sheet.as_ref()?.size;
