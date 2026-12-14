@@ -1,6 +1,8 @@
 use freya::prelude::*;
 use sss_zine_core::{RgbColor, RgbColorError};
 
+use crate::text_editor::is_field_key;
+
 pub(crate) const COLOR_CODE: &str = "色のコード";
 const COLOR_CODE_REASON: &str = "色のコードは、「#RRGGBB」か「RRGGBB」の形で入力してください。";
 const MAX_LENGTH: usize = 7;
@@ -42,6 +44,7 @@ pub(crate) fn color_code_field_when(
         .child(
             Input::new(setter)
                 .a11y_id(focus)
+                .on_pre_key_down(is_field_key)
                 .enabled(enabled)
                 .width(Size::px(*width.read()))
                 .on_validate(|validator: InputValidator| {

@@ -32,3 +32,4 @@ mod text_shadow;
 mod text_spacing;
 mod typing;
 mod view;
+mod zooming;
