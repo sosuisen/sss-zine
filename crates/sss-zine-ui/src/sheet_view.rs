@@ -591,6 +591,7 @@ fn zoom_of(key: &Key) -> Option<Zoom> {
         "+" | "=" | ";" => Some(Zoom::In),
         "-" => Some(Zoom::Out),
         "0" => Some(Zoom::Actual),
+        "9" => Some(Zoom::Fit),
         _ => None,
     }
 }
