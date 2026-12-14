@@ -1,4 +1,8 @@
+use std::path::PathBuf;
+
 use sss_zine_core::{Event, Model, SheetSize, Zoom};
+
+use super::saving::saved;
 
 fn model_with_sheet_of(width: u32, height: u32) -> Model {
     let mut model = Model::new(None);
@@ -99,4 +103,32 @@ fn actual_size_shows_the_sheet_at_100_percent() {
     zoom(&mut model, Zoom::Actual);
 
     assert_eq!(model.scale(), Some(1.));
+}
+
+// 変えた倍率は、表示領域の大きさが変わっても残る。
+#[test]
+fn chosen_scale_stays_when_the_view_is_resized() {
+    let mut model = model_with_sheet_of(2000, 1000);
+    view_resized(&mut model, 832., 1000.);
+    zoom(&mut model, Zoom::In);
+
+    view_resized(&mut model, 1032., 1032.);
+
+    assert_eq!(model.scale(), Some(0.5));
+    view_resized(&mut model, 300., 200.);
+    assert_eq!(model.scale(), Some(0.5));
+}
+
+// 「新規作成」で作った台紙は、ウィンドウに合わせた倍率から始まる。
+#[test]
+fn new_sheet_starts_from_the_fitted_scale() {
+    let mut model = model_with_sheet_of(2000, 1000);
+    view_resized(&mut model, 832., 1000.);
+    zoom(&mut model, Zoom::Actual);
+
+    model.handle(Event::NewSheetSizeChosen(
+        SheetSize::new(2000, 1000).unwrap(),
+    ));
+
+    assert_eq!(model.scale(), Some(0.4));
 }
