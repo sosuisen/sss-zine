@@ -17,7 +17,7 @@ use crate::{
         ImageHandles, TextFocuses, background_image_view, image_view, object_layer, resize_cursor,
         resize_handle, selection_frame, sheet_paper, shown_handles, text_view,
     },
-    scroll_bars::scroll_bars,
+    scroll_bars::{Scrolling, scroll_bars},
     send,
     sheet_settings::SheetSettingsDialog,
     text_editor::{TextEditing, selected_text_view, use_text_editing},
@@ -61,6 +61,12 @@ impl Component for SheetView {
             || *self.new_sheet.creating.read()
             || is_confirming_leave;
         let zoom = use_zoom_state(is_modal);
+        let scrolling = Scrolling {
+            store,
+            dispatcher,
+            dialogs,
+            thumb_drag: use_state(|| None),
+        };
         let is_dialog_shown = is_modal || *is_menu_open.read();
         use_selected_text_focus(store, &text_focuses, text_tools, is_dialog_shown);
         let editing = use_text_editing(store, dispatcher);
@@ -77,6 +83,7 @@ impl Component for SheetView {
             dialogs,
             sheet_origin,
             zoom,
+            scrolling,
             is_file_over,
             drag,
             panel_drag,
@@ -281,6 +288,7 @@ struct SheetViewState {
     dialogs: State<FileDialogs>,
     sheet_origin: State<Option<(f32, f32)>>,
     zoom: ZoomState,
+    scrolling: Scrolling,
     is_file_over: State<bool>,
     drag: State<Option<Drag>>,
     panel_drag: State<Option<PanelDrag>>,
@@ -377,6 +385,9 @@ impl SheetViewState {
     }
 
     fn on_pointer_move(self, event: &Event<PointerEventData>) {
+        if self.scrolling.on_pointer_move(event) {
+            return;
+        }
         let Some(drag) = *self.drag.peek() else {
             return;
         };
@@ -457,6 +468,7 @@ impl SheetViewState {
 
     fn on_pointer_up(mut self, event: &Event<PointerEventData>) {
         if event.is_primary() {
+            self.scrolling.on_pointer_up();
             if *self.drag.peek() == Some(Drag::Select) {
                 self.editing.release();
             }
@@ -608,7 +620,7 @@ fn sheet_area(
                         ))
                 }),
         )
-        .children(scroll_bars(model))
+        .children(scroll_bars(model, view.scrolling))
 }
 
 fn sheet_rect(
