@@ -418,3 +418,23 @@ fn successful_draw_replaces_the_arguments_and_the_svg_but_not_the_frame() {
         (added.x(), added.y(), added.width(), added.height())
     );
 }
+
+// 入力欄の値の変更で`draw`が失敗すると、パネルにエラーが出る。描画オブジェクトの引数とSVGは変わらず、失敗した値は入力欄に残る。
+#[test]
+fn failed_draw_shows_the_failure_and_keeps_the_drawing_and_the_inputs() {
+    let mut model = model_with_functions();
+    let added = add_drawing(&mut model, drawing(200., 100.));
+    change_value(&mut model, "points", Value::Integer(8));
+
+    model.handle(Event::DrawReturned(Err(DrawFailure::Failed)));
+
+    assert_eq!(drawings_of(&model), [added]);
+    assert_eq!(
+        model.drawing_panel(),
+        Some(&DrawingPanel::Fields(DrawingFields {
+            fields: star_usage().fields,
+            values: vec![Value::Integer(8), Value::Seed(7)],
+            failure: Some(DrawFailure::Failed),
+        }))
+    );
+}
