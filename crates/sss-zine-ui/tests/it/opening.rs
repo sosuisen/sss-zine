@@ -10,7 +10,7 @@ use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use super::leaving::press_discard;
 use super::saving::{FakeDialog, press_save, says_that_the_save_failed, show};
-use super::selection::frame_areas;
+use super::selection::{click_item, frame_areas};
 use super::sheet_view::{
     Area, NEW_SHEET, drop_files, image_areas, label_area, plain_png, sheet_area,
     show_sheet_with_dialogs, start_with_dialogs, toolbar_area, wait_for_color,
@@ -71,6 +71,31 @@ fn newer_file(dir: &Path) -> PathBuf {
     zip.start_file("manifest.json", options).unwrap();
     zip.write_all(br#"{"version": 2}"#).unwrap();
     let path = dir.join("newer.zine");
+    fs::write(&path, zip.finish().unwrap().into_inner()).unwrap();
+    path
+}
+
+fn file_with_a_drawing(dir: &Path) -> PathBuf {
+    let manifest = r#"{
+        "version": 1,
+        "sheet": { "width": 300, "height": 200 },
+        "objects": [{
+            "type": "drawing",
+            "x": 10, "y": 20, "width": 40, "height": 30,
+            "plugin": "shapes/star.wasm",
+            "plugin_version": 1,
+            "arguments": [{ "name": "seed", "type": "seed", "value": 7 }],
+            "file": "drawings/1.svg"
+        }]
+    }"#;
+    let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30"></svg>"#;
+    let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+    zip.start_file("manifest.json", options).unwrap();
+    zip.write_all(manifest.as_bytes()).unwrap();
+    zip.start_file("drawings/1.svg", options).unwrap();
+    zip.write_all(svg.as_bytes()).unwrap();
+    let path = dir.join("drawing.zine");
     fs::write(&path, zip.finish().unwrap().into_inner()).unwrap();
     path
 }
@@ -478,4 +503,22 @@ fn image_dropped_after_an_open_is_painted_with_the_opened_image() {
 
     assert_eq!(item_names(&runner), ["blue.png"]);
     wait_for_color(&mut runner, center, BLUE);
+}
+
+// 描画オブジェクトのあるファイルを開くと、パネルの項目に、描画オブジェクトのプラグインの場所が出る。その項目をクリックすると、描画オブジェクトが選択される。
+#[test]
+fn drawing_of_the_opened_file_is_listed_and_can_be_selected() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::opening(file_with_a_drawing(dir.path()));
+    let mut runner = show(&dir, &dialog);
+
+    press_open(&mut runner);
+    click_item(&mut runner, 0);
+
+    let [item] = &items(&runner)[..] else {
+        panic!("one item");
+    };
+    assert_eq!(item.name, "shapes/star.wasm");
+    assert!(item.is_selected);
+    assert!(has_label(&runner, "300px × 200px"));
 }
