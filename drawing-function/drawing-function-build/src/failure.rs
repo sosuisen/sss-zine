@@ -102,6 +102,11 @@ fn draw(
             formatter,
             "the elements of the SVG are nested deeper than the limit of the API"
         ),
+        DrawFailure::Svg(SvgProblem::TooMuchToDraw) => write!(
+            formatter,
+            "the SVG has more to draw than the limit of the API: its references, clip paths, \
+             masks and filters count as many elements"
+        ),
         DrawFailure::Svg(SvgProblem::Unreadable) => write!(
             formatter,
             "the SVG cannot be read: it is broken, its root is not `svg`, or the root has no \
