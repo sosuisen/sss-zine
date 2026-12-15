@@ -427,6 +427,25 @@ fn embedded_images_of_the_formats_that_skia_reads_are_drawn() {
     }
 }
 
+// SVGがURLを指す画像は、描かず、そのURLに接続もしない。
+#[test]
+fn image_at_a_url_is_not_fetched() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let url = format!("http://{}/red.png", listener.local_addr().unwrap());
+    let svg = svg_of(&format!(
+        r#"<image width="10" height="10" xlink:href="{url}"/>"#
+    ));
+
+    let picture = exported(SHEET, FRAME, &svg);
+
+    assert!(red_pixels(&picture).is_empty());
+    assert_eq!(
+        listener.accept().unwrap_err().kind(),
+        std::io::ErrorKind::WouldBlock
+    );
+}
+
 // 台紙に収まる描画オブジェクトは、画面のビットマップの上限（2048×2048の画素）を超えても、書き出したPNGでは、台紙の画素の数で描かれ、ぼやけない。2100pxの四角の台紙を埋める枠では、1画素の幅の縞が、縞のまま赤と白に描かれる。
 #[test]
 fn png_draws_a_picture_larger_than_the_screen_limit_sharply() {
