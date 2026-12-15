@@ -295,3 +295,26 @@ fn seed_is_typed_or_made_at_random() {
     assert_ne!(seed, 12345);
     assert_eq!(input(&runner, "Seed").text, seed.to_string());
 }
+
+// drawが値を受け付けないと、エラーは名前の合う入力欄の中に出る。描画オブジェクトの引数は変わらず、失敗した値は入力欄に残る。
+#[test]
+fn validation_error_is_shown_in_its_field_and_the_arguments_stay() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, path) = with_saved_drawing_in_a_tall_window(&dir);
+
+    press(&mut runner, "STAR");
+    press(&mut runner, "INVALID");
+
+    let message = label_area(&runner, |text| {
+        text == "round corners need 12 points or fewer"
+    })
+    .expect("missing the error");
+    let points = group_area(&runner, "POINTS").unwrap();
+    assert!(inside(points, message), "{points:?} {message:?}");
+    assert!(label_area(&runner, |text| text == "INVALID").is_some());
+    let (arguments, _) = saved_drawing(&mut runner, &path);
+    assert_eq!(
+        value_of(&arguments, "mode"),
+        Value::Choice("star".to_owned())
+    );
+}
