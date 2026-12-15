@@ -29,12 +29,13 @@ pub fn screen(plugin: &Plugin) -> impl IntoElement + use<> {
 
     rect()
         .horizontal()
+        .content(Content::Flex)
         .width(Size::fill())
         .height(Size::fill())
         .background(Color::WHITE)
         .color(Color::BLACK)
-        .child(column(plugin, texts, &outcome))
         .child(picture_place(&outcome, &plugin.fields, size))
+        .child(column(plugin, texts, &outcome))
 }
 
 fn column(plugin: &Plugin, texts: State<Vec<String>>, outcome: &Outcome) -> impl IntoElement {
@@ -180,9 +181,14 @@ fn picture_place(
         )
 }
 
-fn problem_label(text: &str) -> Label {
-    label()
-        .margin((PADDING, PADDING, 0., PADDING))
-        .color(ERROR_COLOR)
-        .text(text.to_owned())
+fn problem_label(text: &str) -> Rect {
+    rect()
+        .width(Size::fill())
+        .padding((PADDING, PADDING, 0., PADDING))
+        .child(
+            label()
+                .width(Size::fill())
+                .color(ERROR_COLOR)
+                .text(text.to_owned()),
+        )
 }

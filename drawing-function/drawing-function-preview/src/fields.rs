@@ -6,7 +6,7 @@ use freya::prelude::*;
 
 pub(crate) const ERROR_COLOR: (u8, u8, u8) = (200, 30, 30);
 const SPACING: f32 = 4.;
-const SWATCH_SIZE: f32 = 28.;
+const OPAQUE: u8 = 0xff;
 const COLOR_ENTRY_WIDTH: f32 = 140.;
 const SEED_ENTRY_WIDTH: f32 = 110.;
 const ROW_HEIGHT: f32 = 28.;
@@ -32,7 +32,13 @@ impl Component for FieldView {
                 texts.write()[index] = text;
             }
         };
-        let entry = Input::new(WritableSetter::new(shown, put));
+        let mut typed = use_state(|| 0_u32);
+        let entry = Input::new(WritableSetter::new(shown, move |text: String| {
+            if *shown.peek() != text {
+                *typed.write() += 1;
+            }
+            put(text);
+        }));
         let control = match &self.field.field_type {
             FieldType::Integer { .. } | FieldType::Float { .. } => {
                 entry.width(Size::fill()).into_element()
@@ -40,7 +46,7 @@ impl Component for FieldView {
             FieldType::Choice { items, .. } => choice(items, &shown.read(), put),
             FieldType::Color { .. } => line(
                 entry.width(Size::px(COLOR_ENTRY_WIDTH)),
-                swatch(&shown.read()),
+                picker(&shown.read(), typed(), put),
             ),
             FieldType::Seed { .. } => line(
                 entry.width(Size::px(SEED_ENTRY_WIDTH)),
@@ -74,15 +80,27 @@ fn line(entry: Input, beside: impl IntoElement) -> Element {
         .into_element()
 }
 
-fn swatch(text: &str) -> Rect {
-    let color = PluginColor::parse(text).map_or(Color::TRANSPARENT, |color| {
+fn picker(text: &str, typed: u32, mut put: impl FnMut(String) + 'static) -> Rect {
+    let color = PluginColor::parse(text);
+    let opacity = color.map_or(OPAQUE, |color| color.opacity);
+    let shown = color.map_or(Color::TRANSPARENT, |color| {
         Color::from_argb(color.opacity, color.red, color.green, color.blue)
     });
     rect()
-        .width(Size::px(SWATCH_SIZE))
-        .height(Size::px(SWATCH_SIZE))
-        .background(color)
         .border(Border::new().fill(BORDER_COLOR).width(1.))
+        .corner_radius(4.)
+        .child(
+            ColorPicker::new(move |picked: Color| {
+                put(format!(
+                    "{:02x}{:02x}{:02x}{opacity:02x}",
+                    picked.r(),
+                    picked.g(),
+                    picked.b()
+                ));
+            })
+            .value(shown)
+            .key(typed),
+        )
 }
 
 fn choice(
