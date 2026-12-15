@@ -306,3 +306,26 @@ fn panel_after_adding_has_the_fields_and_the_drawn_values() {
         }))
     );
 }
+
+fn click_drawing(model: &mut Model, id: ObjectId, random: u32) -> Vec<Effect> {
+    model.handle(Event::DrawingClicked { id, random })
+}
+
+// 描き手が描画オブジェクトを選択すると、その描画オブジェクトは選択され、そのプラグインバージョンで`usage`を呼ぶエフェクトが返る。
+#[test]
+fn clicking_a_drawing_selects_it_and_calls_usage_of_its_plugin_version() {
+    let mut model = model_with_functions();
+    let added = add_drawing(&mut model, drawing(200., 100.));
+    model.handle(Event::AddTextPressed);
+
+    let effects = click_drawing(&mut model, added.id(), 9);
+
+    assert_eq!(model.selection(), Selection::DrawingSelected(added.id()));
+    assert_eq!(
+        effects,
+        [Effect::File(FileEffect::CallUsage {
+            plugin: STAR.to_owned(),
+            plugin_version: Some(2),
+        })]
+    );
+}
