@@ -1,4 +1,4 @@
-use drawing_function_api::{SvgProblem, Value};
+use drawing_function_api::{SvgProblem, UsageProblem, Value};
 use drawing_function_build::{Failure, check};
 use drawing_function_host::{DrawFailure, PluginProblem, UsageFailure};
 
@@ -79,7 +79,12 @@ fn a_plugin_that_runs_to_the_limit_for_one_changed_argument_stops_at_that_set() 
 fn the_text_of_a_failure_names_the_check_and_the_arguments() {
     let text = check(&host_plugin("probe.wasm")).unwrap_err().to_string();
 
-    assert!(text.contains("draw"), "{text}");
+    assert!(
+        text.starts_with("the draw check failed with these arguments:"),
+        "{text}"
+    );
+    assert!(text.contains("limit of steps or of memory"), "{text}");
+    assert!(text.contains("preview"), "{text}");
     assert!(text.contains("mode = loop"), "{text}");
     assert!(text.contains("points = 5"), "{text}");
     assert!(text.contains("ratio = 0.4"), "{text}");
@@ -101,12 +106,17 @@ fn the_text_of_a_refusal_names_the_field_and_the_message_of_each_error() {
 // 読み込みとusageで止まったときの文は、どの確かめかを言う。
 #[test]
 fn the_text_of_a_failure_before_drawing_names_the_check() {
-    assert!(check(b"x").unwrap_err().to_string().contains("load"));
+    assert!(
+        check(b"x")
+            .unwrap_err()
+            .to_string()
+            .starts_with("the load check failed: the plugin has no metadata")
+    );
     assert!(
         check(&host_plugin("refusing.wasm"))
             .unwrap_err()
             .to_string()
-            .contains("usage")
+            .starts_with("the usage check failed: `usage` gave no fields")
     );
 }
 
@@ -115,7 +125,12 @@ fn the_text_of_a_failure_before_drawing_names_the_check() {
 fn the_text_of_a_failure_of_the_build_or_of_the_writing_says_what_happened() {
     let write = Failure::Write(std::io::Error::other("disk"));
 
-    assert!(Failure::Cargo.to_string().contains("cargo"));
+    assert!(Failure::Cargo.to_string().contains("cargo did not build"));
+    assert!(
+        Failure::Start(std::io::Error::other("missing"))
+            .to_string()
+            .contains("not be started: missing")
+    );
     assert!(Failure::NoPlugin.to_string().contains("cdylib"));
     assert!(
         Failure::Component("broken".to_string())
@@ -125,9 +140,9 @@ fn the_text_of_a_failure_of_the_build_or_of_the_writing_says_what_happened() {
     assert!(write.to_string().contains("not written: disk"));
 }
 
-// 既定値でない失敗の文は、ホストの答えを言う。
+// 描けないSVGで止まったときの文は、SVGの何が合わないかを言う。
 #[test]
-fn the_text_of_a_failure_that_is_no_refusal_gives_the_answer_of_the_host() {
+fn the_text_of_a_failure_for_an_svg_says_what_is_wrong_with_the_svg() {
     let text = check(&host_plugin("sizeless.wasm"))
         .unwrap_err()
         .to_string();
@@ -136,4 +151,40 @@ fn the_text_of_a_failure_that_is_no_refusal_gives_the_answer_of_the_host() {
         text.contains("the host answered: Svg(Unreadable)"),
         "{text}"
     );
+}
+
+fn text(failure: Failure) -> String {
+    failure.to_string()
+}
+
+// 読み込みで止まった理由ごとに、作者が直す所を言う文がある。
+#[test]
+fn each_reason_of_a_load_failure_has_a_text_that_says_what_to_fix() {
+    assert!(text(Failure::Load(PluginProblem::ApiVersion)).contains("API version"));
+    assert!(text(Failure::Load(PluginProblem::Compile)).contains("not a component"));
+    assert!(text(Failure::Load(PluginProblem::Imports)).contains("imports something"));
+    assert!(text(Failure::Load(PluginProblem::Exports)).contains("does not export"));
+}
+
+// usageが決まりに合わないフィールドを返したときの文は、破った決まりを言う。
+#[test]
+fn the_text_for_fields_that_break_a_rule_names_the_rule() {
+    let failure = Failure::Usage(UsageFailure::Invalid(UsageProblem::Range));
+
+    assert!(text(failure).contains("break a rule of the API: Range"));
+}
+
+// drawで止まった理由ごとに、文がある。
+#[test]
+fn each_reason_of_a_draw_failure_has_a_text() {
+    let draw = |failure| {
+        text(Failure::Draw {
+            arguments: Vec::new(),
+            failure,
+        })
+    };
+
+    assert!(draw(DrawFailure::Incompatible).contains("plugin version that `usage` gave"));
+    assert!(draw(DrawFailure::Svg(SvgProblem::TooLong)).contains("longer than the limit"));
+    assert!(draw(DrawFailure::Svg(SvgProblem::TooDeep)).contains("nested deeper"));
 }

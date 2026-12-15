@@ -1,14 +1,16 @@
 use std::fmt;
 
-use drawing_function_api::{Argument, Value};
+use drawing_function_api::{Argument, SvgProblem, Value};
 use drawing_function_host::{DrawFailure, PluginProblem, UsageFailure};
 
 /// Why the build command wrote no plugin file.
 #[derive(Debug)]
 pub enum Failure {
+    /// Cargo could not be started.
+    Start(std::io::Error),
     /// Cargo did not build the package.
     Cargo,
-    /// The build made no plugin file: the package has no `cdylib` library.
+    /// The build made no plugin file that can be read: the package has no `cdylib` library.
     NoPlugin,
     /// The built file could not be wrapped into a component.
     Component(String),
@@ -25,6 +27,34 @@ pub enum Failure {
     },
     /// The plugin file could not be written.
     Write(std::io::Error),
+}
+
+const STOPPED: &str = "it panicked, or it went over the limit of steps or of memory";
+
+fn load(problem: PluginProblem) -> &'static str {
+    match problem {
+        PluginProblem::Metadata => {
+            "the plugin has no metadata that fits the API; the crate calls `export!` once"
+        }
+        PluginProblem::ApiVersion => "the plugin has an API version that the host does not know",
+        PluginProblem::Compile => "the plugin is not a component that the host can compile",
+        PluginProblem::Imports => {
+            "the plugin imports something; a plugin cannot reach the system, so a dependency must \
+             not ask for files, the clock, or the random numbers of the OS"
+        }
+        PluginProblem::Exports => "the plugin does not export `usage` and `draw`",
+    }
+}
+
+fn usage(failure: UsageFailure) -> String {
+    match failure {
+        UsageFailure::Invalid(problem) => {
+            format!("`usage` gave fields that break a rule of the API: {problem:?}")
+        }
+        UsageFailure::Incompatible | UsageFailure::Failed | UsageFailure::NotLoaded => {
+            format!("`usage` gave no fields; {STOPPED}")
+        }
+    }
 }
 
 fn value(value: &Value) -> String {
@@ -52,22 +82,43 @@ fn draw(
     }
     match failure {
         DrawFailure::Invalid(errors) => {
-            writeln!(
+            write!(
                 formatter,
                 "the drawing function did not accept its own defaults:"
             )?;
             for error in errors {
-                writeln!(formatter, "  {}: {}", error.name, error.message)?;
+                write!(formatter, "\n  {}: {}", error.name, error.message)?;
             }
             Ok(())
         }
-        failure => write!(formatter, "the host answered: {failure:?}"),
+        DrawFailure::Incompatible => write!(
+            formatter,
+            "`draw` did not accept the plugin version that `usage` gave"
+        ),
+        DrawFailure::Svg(SvgProblem::TooLong) => {
+            write!(formatter, "the SVG is longer than the limit of the API")
+        }
+        DrawFailure::Svg(SvgProblem::TooDeep) => write!(
+            formatter,
+            "the elements of the SVG are nested deeper than the limit of the API"
+        ),
+        DrawFailure::Svg(SvgProblem::Unreadable) => write!(
+            formatter,
+            "the SVG cannot be read: it is broken, its root is not `svg`, or the root has no \
+             plain `width` and `height`"
+        ),
+        DrawFailure::Failed | DrawFailure::NotLoaded => write!(
+            formatter,
+            "`draw` gave no SVG; {STOPPED}, or its validation errors break a rule of the API. \
+             Try these arguments in the preview: it shows the message of a panic"
+        ),
     }
 }
 
 impl fmt::Display for Failure {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Start(error) => write!(formatter, "cargo could not be started: {error}"),
             Self::Cargo => write!(formatter, "cargo did not build the package"),
             Self::NoPlugin => write!(
                 formatter,
@@ -76,8 +127,10 @@ impl fmt::Display for Failure {
             Self::Component(reason) => {
                 write!(formatter, "the built file is not a component: {reason}")
             }
-            Self::Load(problem) => write!(formatter, "the load check failed: {problem:?}"),
-            Self::Usage(failure) => write!(formatter, "the usage check failed: {failure:?}"),
+            Self::Load(problem) => write!(formatter, "the load check failed: {}", load(*problem)),
+            Self::Usage(failure) => {
+                write!(formatter, "the usage check failed: {}", usage(*failure))
+            }
             Self::Draw { arguments, failure } => draw(formatter, arguments, failure),
             Self::Write(error) => write!(formatter, "the plugin file was not written: {error}"),
         }
