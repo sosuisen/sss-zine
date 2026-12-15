@@ -22,7 +22,7 @@ sss-zine-dispatcher = { path = "../sss-zine-dispatcher" }
 [dev-dependencies]
 accesskit = "0.25.2"
 flate2 = "1.1.11"
-image = { version = "0.25.10", default-features = false, features = ["png"] }
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp"] }
 sss-zine-infra = { path = "../sss-zine-infra" }
 tempfile = "3.27.0"
 # The tests make a save file of a newer version with it. The model uses the same version.

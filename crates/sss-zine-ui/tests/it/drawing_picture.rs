@@ -381,6 +381,52 @@ fn embedded_image_over_the_pixel_limit_is_not_drawn_but_the_rest_is() {
     );
 }
 
+// 埋め込んだ画像の画素の数が、ちょうど上限（4096×4096）なら、描く。4096×4096の黒い画像は、縦横の比を保って、枠の左半分の中ほどを黒くする。
+#[test]
+fn embedded_image_of_the_pixel_limit_is_drawn() {
+    let picture = exported(SHEET, FRAME, &black_png_beside_a_red_rect(4096, 4096));
+
+    assert_eq!(
+        dark_pixels(&picture),
+        (FRAME.width / 2 * FRAME.height / 2) as usize
+    );
+}
+
+// PNG、JPEG、WebP、GIF、BMPで埋め込んだ画像は、描く。赤い画像は、枠を赤くする。
+#[test]
+fn embedded_images_of_the_formats_that_skia_reads_are_drawn() {
+    let red = RgbaImage::from_pixel(10, 10, RED);
+    for (format, mime) in [
+        (image::ImageFormat::Png, "png"),
+        (image::ImageFormat::Jpeg, "jpeg"),
+        (image::ImageFormat::WebP, "webp"),
+        (image::ImageFormat::Gif, "gif"),
+        (image::ImageFormat::Bmp, "bmp"),
+    ] {
+        let mut bytes = Cursor::new(Vec::new());
+        if format == image::ImageFormat::Jpeg {
+            image::DynamicImage::ImageRgba8(red.clone())
+                .to_rgb8()
+                .write_to(&mut bytes, format)
+                .unwrap();
+        } else {
+            red.write_to(&mut bytes, format).unwrap();
+        }
+        let svg = svg_of(&format!(
+            r#"<image width="10" height="10" xlink:href="data:image/{mime};base64,{}"/>"#,
+            base64(bytes.get_ref())
+        ));
+
+        let picture = exported(SHEET, FRAME, &svg);
+
+        let reddish = picture
+            .pixels()
+            .filter(|pixel| pixel.0[0] > 200 && pixel.0[1] < 60 && pixel.0[2] < 60)
+            .count();
+        assert_eq!(reddish, (FRAME.width * FRAME.height) as usize, "{mime}");
+    }
+}
+
 // 台紙に収まる描画オブジェクトは、画面のビットマップの上限（2048×2048の画素）を超えても、書き出したPNGでは、台紙の画素の数で描かれ、ぼやけない。2100pxの四角の台紙を埋める枠では、1画素の幅の縞が、縞のまま赤と白に描かれる。
 #[test]
 fn png_draws_a_picture_larger_than_the_screen_limit_sharply() {
