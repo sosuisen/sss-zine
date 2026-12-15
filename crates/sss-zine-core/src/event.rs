@@ -3,9 +3,9 @@ use std::path::PathBuf;
 use drawing_function_api::UsageInfo;
 
 use crate::{
-    BackgroundImageChoice, DrawFailure, Drawing, FontSize, Leave, LetterSpacing, LineHeight,
-    ObjectId, ResizeHandle, RgbColor, ShadowBlur, ShadowOffset, SheetSize, TextAlign, UsageFailure,
-    Zoom,
+    BackgroundImageChoice, DrawFailure, Drawing, DrawingFunction, FontSize, Leave, LetterSpacing,
+    LineHeight, ObjectId, ResizeHandle, RgbColor, ShadowBlur, ShadowOffset, SheetSize, TextAlign,
+    UsageFailure, Zoom,
 };
 
 /// What the outside tells the model: what the artist did, and the answers to the effects.
@@ -17,6 +17,13 @@ pub enum Event {
     /// [`FileEffect::ReadDrawingFunctions`](crate::FileEffect::ReadDrawingFunctions).
     /// The screen sends it once, before the sheet is made.
     Started,
+    /// The folder that
+    /// [`FileEffect::ReadDrawingFunctions`](crate::FileEffect::ReadDrawingFunctions) named was
+    /// read.
+    ///
+    /// The model keeps the plugins until the app ends. It calls only these plugins.
+    /// See [`Model::drawing_functions`](crate::Model::drawing_functions).
+    DrawingFunctionsRead(Vec<DrawingFunction>),
     /// The artist chose the size in the dialog at launch.
     SheetSizeChosen(SheetSize),
     /// The artist chose the size of a new sheet, in the dialog that the file menu shows over the

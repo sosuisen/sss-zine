@@ -4,9 +4,9 @@ use drawing_function_api::UsageInfo;
 
 use crate::{
     BackgroundImage, BackgroundImageChoice, BackgroundPlacement, DrawFailure, Drawing,
-    DrawingObject, Effect, Event, FileEffect, ImageObject, ImageSelectedEvent, Object, ObjectId,
-    RgbColor, ScreenEffect, SelectedEvent, Sheet, SheetSize, TextObject, TextSelectedEvent,
-    UsageFailure,
+    DrawingFunction, DrawingObject, Effect, Event, FileEffect, ImageObject, ImageSelectedEvent,
+    Object, ObjectId, RgbColor, ScreenEffect, SelectedEvent, Sheet, SheetSize, TextObject,
+    TextSelectedEvent, UsageFailure,
     drawing::{PendingCall, default_arguments},
     extension::{PNG_EXTENSION, with_extension},
     image_object::{DecodedImage, decode},
@@ -89,6 +89,7 @@ pub struct Model {
     pending_background_image: Option<BackgroundImage>,
     has_background_image_failed: bool,
     pending_call: Option<PendingCall>,
+    drawing_functions: Vec<DrawingFunction>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -141,6 +142,7 @@ impl Model {
             pending_background_image: None,
             has_background_image_failed: false,
             pending_call: None,
+            drawing_functions: Vec::new(),
         }
     }
 
@@ -162,6 +164,14 @@ impl Model {
     /// When it is `false`, the drag keeps the ratio while Shift is not held.
     pub fn shift_keeps_ratio(&self) -> bool {
         self.shift_keeps_ratio
+    }
+
+    /// Returns the plugins that were in the folder of the drawing functions at the start, in
+    /// the order that the folder was read.
+    ///
+    /// It is empty until [`Event::DrawingFunctionsRead`] arrives.
+    pub fn drawing_functions(&self) -> &[DrawingFunction] {
+        &self.drawing_functions
     }
 
     /// Returns the sheet, if it is made.
@@ -385,6 +395,7 @@ impl Model {
     pub fn handle(&mut self, event: Event) -> Vec<Effect> {
         match event {
             Event::Started => return vec![Effect::File(FileEffect::ReadDrawingFunctions)],
+            Event::DrawingFunctionsRead(functions) => self.drawing_functions = functions,
             Event::SheetSizeChosen(size) => return self.create_sheet(size),
             Event::BackgroundColorChosen(color) => return self.choose_background(color),
             Event::SheetSizeChanged(size) => return self.change_sheet_size(size),
