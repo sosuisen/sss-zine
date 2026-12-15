@@ -1,6 +1,6 @@
 use std::{
     fs,
-    path::{Path, PathBuf},
+    path::{Component, Path, PathBuf},
 };
 
 use drawing_function_api::{Argument, UsageInfo};
@@ -96,7 +96,7 @@ fn load(host: &mut Host, root: &Path, location: &str) -> Result<(), UsageFailure
 fn path_inside(root: &Path, location: &str) -> Option<PathBuf> {
     let mut path = root.to_path_buf();
     for part in location.split('/') {
-        if part.is_empty() || part == "." || part == ".." || part.contains('\\') {
+        if part.contains('\\') || !is_name(part) {
             return None;
         }
         path.push(part);
@@ -105,4 +105,11 @@ fn path_inside(root: &Path, location: &str) -> Option<PathBuf> {
         }
     }
     Some(path)
+}
+
+fn is_name(part: &str) -> bool {
+    matches!(
+        Path::new(part).components().collect::<Vec<_>>()[..],
+        [Component::Normal(_)]
+    )
 }
