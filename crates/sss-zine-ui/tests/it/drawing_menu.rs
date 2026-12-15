@@ -5,7 +5,7 @@ use freya_testing::prelude::*;
 use tempfile::TempDir;
 
 use super::sheet_view::{Area, label_area, sheet_area, show_sheet};
-use super::text::{click, items, labelled_areas};
+use super::text::{add_sample_text, click, items, labelled_areas};
 
 const ADD_SHAPE: &str = "図形を追加";
 const ADD_TEXT: &str = "テキストを追加";
@@ -229,4 +229,30 @@ fn escape_closes_the_error_dialog() {
     press_escape(&mut runner);
 
     assert!(shown(&runner, UNUSABLE).is_none());
+}
+
+fn panel_names(runner: &TestingRunner) -> Vec<String> {
+    items(runner).into_iter().map(|item| item.name).collect()
+}
+
+// メニューが開いている間と、エラーのダイアログが出ている間は、選択しているテキストに文字が入らない。
+#[test]
+fn typing_does_not_reach_the_selected_text_behind_the_menu_or_the_dialog() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "sample.wasm", REFUSING);
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    let before = panel_names(&runner);
+
+    open_menu(&mut runner);
+    runner.write_text("x");
+    runner.sync_and_update();
+    let behind_the_menu = panel_names(&runner);
+    press(&mut runner, PROBE_NAME);
+    runner.write_text("y");
+    runner.sync_and_update();
+
+    assert!(shown(&runner, UNUSABLE).is_some());
+    assert_eq!(behind_the_menu, before);
+    assert_eq!(panel_names(&runner), before);
 }
