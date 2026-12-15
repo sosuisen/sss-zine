@@ -10,8 +10,8 @@
 use std::collections::VecDeque;
 
 use sss_zine_core::{
-    Effect, Event, FileEffect, ImageSelectedEvent, Model, ScreenEffect, SelectedEvent,
-    SelectedImage, SelectedObject, SelectedText, TextSelectedEvent,
+    DrawingSelectedEvent, Effect, Event, FileEffect, ImageSelectedEvent, Model, ScreenEffect,
+    SelectedEvent, SelectedImage, SelectedObject, SelectedText, TextSelectedEvent,
 };
 use sss_zine_infra::Infra;
 
@@ -70,16 +70,45 @@ impl Dispatcher {
     ///
     /// Panics when an event breaks its contract.
     pub fn dispatch(&self, store: &mut Store, event: Event) -> Vec<ScreenEffect> {
-        let mut events = VecDeque::from([event]);
+        let effects = store.model.handle(event);
+        self.run(store, effects)
+    }
+
+    /// Hands an event to the selected drawing, and returns the screen effects that the model
+    /// returns.
+    ///
+    /// The effects go on like those of [`Dispatcher::dispatch`].
+    /// Without a selected drawing, nothing happens.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the event breaks its contract.
+    pub fn dispatch_to_drawing(
+        &self,
+        store: &mut Store,
+        event: DrawingSelectedEvent,
+    ) -> Vec<ScreenEffect> {
+        let Some(mut drawing) = store.model.selected_drawing_mut() else {
+            return Vec::new();
+        };
+        let effects = drawing.handle(event);
+        self.run(store, effects)
+    }
+
+    fn run(&self, store: &mut Store, effects: Vec<Effect>) -> Vec<ScreenEffect> {
+        let mut events = VecDeque::new();
         let mut screen_effects = Vec::new();
-        while let Some(event) = events.pop_front() {
-            let effects = store.model.handle(event);
+        let mut take = |effects: Vec<Effect>, events: &mut VecDeque<Event>| {
             for effect in effects {
                 match effect {
                     Effect::File(effect) => events.extend(self.infra.run(effect)),
                     Effect::Screen(effect) => screen_effects.push(effect),
                 }
             }
+        };
+        take(effects, &mut events);
+        while let Some(event) = events.pop_front() {
+            take(store.model.handle(event), &mut events);
         }
         screen_effects
     }
