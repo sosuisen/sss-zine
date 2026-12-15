@@ -937,6 +937,7 @@ impl Model {
                 .any(|function| function.plugin == plugin),
             "contract: DrawingFunctionChosen must name a plugin that was read at start"
         );
+        self.artist_acted();
         self.pending_call = Some(PendingCall::AddUsage {
             plugin: plugin.clone(),
             random,
@@ -1190,6 +1191,7 @@ impl Model {
             plugin_version: Some(drawing.plugin_version),
         });
         self.select(Selection::DrawingSelected(id));
+        self.artist_acted();
         if !is_listed {
             self.drawing_panel = Some(DrawingPanel::Missing);
             return Vec::new();
