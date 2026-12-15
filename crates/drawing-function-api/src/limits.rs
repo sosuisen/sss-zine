@@ -1,0 +1,16 @@
+//! The limits of the API. They are the same in every host.
+
+/// The fuel of one call of `usage` or `draw`.
+pub const FUEL: u64 = 100_000_000;
+/// The bytes of memory of one call of `usage` or `draw`.
+pub const MEMORY_BYTES: usize = 64 * 1024 * 1024;
+/// The bytes of the SVG that `draw` returns.
+pub const SVG_BYTES: usize = 1024 * 1024;
+/// The depth of the elements of the SVG. The root element is at depth 1.
+pub const SVG_DEPTH: usize = 100;
+/// The number of the fields of one drawing function.
+pub const FIELDS: usize = 64;
+/// The number of the items of one choice field.
+pub const CHOICE_ITEMS: usize = 256;
+/// The bytes of a name, a label, a choice value or a message.
+pub const TEXT_BYTES: usize = 1024;
