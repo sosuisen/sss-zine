@@ -1,5 +1,5 @@
 use syn::spanned::Spanned;
-use syn::{Error, Expr, ExprLit, ExprUnary, Lit, LitStr, Result, UnOp};
+use syn::{Error, Expr, ExprLit, ExprUnary, Lit, LitFloat, LitInt, LitStr, Result, UnOp};
 
 pub fn string(expr: &Expr) -> Result<LitStr> {
     match expr {
@@ -11,23 +11,32 @@ pub fn string(expr: &Expr) -> Result<LitStr> {
     }
 }
 
-fn number(expr: &Expr) -> Result<(bool, &Lit)> {
+enum Number<'a> {
+    Integer(&'a LitInt),
+    Float(&'a LitFloat),
+}
+
+fn number(expr: &Expr) -> Result<(bool, Number<'_>)> {
     match expr {
         Expr::Unary(ExprUnary {
             op: UnOp::Neg(_),
             expr,
             ..
-        }) => number(expr).map(|(negative, lit)| (!negative, lit)),
-        Expr::Lit(ExprLit { lit, .. }) if matches!(lit, Lit::Int(_) | Lit::Float(_)) => {
-            Ok((false, lit))
-        }
+        }) => number(expr).map(|(negative, number)| (!negative, number)),
+        Expr::Lit(ExprLit {
+            lit: Lit::Int(digits),
+            ..
+        }) => Ok((false, Number::Integer(digits))),
+        Expr::Lit(ExprLit {
+            lit: Lit::Float(digits),
+            ..
+        }) => Ok((false, Number::Float(digits))),
         _ => Err(Error::new(expr.span(), "expected a number literal")),
     }
 }
 
 pub fn integer(expr: &Expr) -> Result<i32> {
-    let (negative, lit) = number(expr)?;
-    let Lit::Int(digits) = lit else {
+    let (negative, Number::Integer(digits)) = number(expr)? else {
         return Err(Error::new(expr.span(), "expected an integer literal"));
     };
     let value = digits.base10_parse::<i64>()?;
@@ -36,11 +45,10 @@ pub fn integer(expr: &Expr) -> Result<i32> {
 }
 
 pub fn float(expr: &Expr) -> Result<f64> {
-    let (negative, lit) = number(expr)?;
-    let value = match lit {
-        Lit::Int(digits) => digits.base10_parse::<f64>()?,
-        Lit::Float(digits) => digits.base10_parse::<f64>()?,
-        _ => return Err(Error::new(expr.span(), "expected a number literal")),
+    let (negative, number) = number(expr)?;
+    let value = match number {
+        Number::Integer(digits) => digits.base10_parse::<f64>()?,
+        Number::Float(digits) => digits.base10_parse::<f64>()?,
     };
     Ok(if negative { -value } else { value })
 }
