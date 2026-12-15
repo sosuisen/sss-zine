@@ -70,6 +70,16 @@ impl Tree {
                     self.ids.insert(attribute.value.to_string(), index);
                 }
                 "fill" | "stroke" => paints.extend(ids_in(&attribute.value)),
+                "style" => {
+                    for declaration in attribute.value.split(';') {
+                        let name = declaration.split(':').next().unwrap_or_default().trim();
+                        if matches!(name, "fill" | "stroke") {
+                            paints.extend(ids_in(declaration));
+                        } else {
+                            references.extend(ids_in(declaration));
+                        }
+                    }
+                }
                 _ => references.extend(ids_in(&attribute.value)),
             }
         }
