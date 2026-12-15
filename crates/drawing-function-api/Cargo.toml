@@ -1,0 +1,12 @@
+[package]
+name = "drawing-function-api"
+description = "The types and the pure checks of the sosuisha:drawing-function API"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true
