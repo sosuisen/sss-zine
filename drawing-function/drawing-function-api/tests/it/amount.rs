@@ -149,7 +149,9 @@ fn chain_of_references(references: usize) -> String {
             format!(r#"<g id="g{level}">{inner}</g>"#)
         })
         .collect();
-    svg(&format!(r##"<defs>{groups}</defs><use xlink:href="#g1"/>"##))
+    svg(&format!(
+        r##"<defs>{groups}</defs><use xlink:href="#g1"/>"##
+    ))
 }
 
 // 参照をたどる深さが100のSVGは通り、101のSVGは、上限を超えたものとして断られる。
