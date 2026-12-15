@@ -90,32 +90,76 @@ impl Tree {
         self.open.pop();
     }
 
-    pub fn amount(&self) -> u32 {
-        self.roots.iter().map(|&root| self.of(root)).fold(0, plus)
+    pub fn amount(&self) -> Option<u32> {
+        let mut states = vec![State::New; self.nodes.len()];
+        let mut total = 0;
+        for &root in &self.roots {
+            total = plus(total, self.count(root, &mut states)?.amount);
+        }
+        Some(total)
     }
 
-    fn of(&self, index: usize) -> u32 {
+    fn count(&self, start: usize, states: &mut [State]) -> Option<Counted> {
+        let mut stack = vec![Frame::new(start, self.dependencies(start))];
+        states[start] = State::Busy;
+        while let Some(frame) = stack.last_mut() {
+            match frame.next() {
+                Some(dependency) => match states[dependency] {
+                    State::Done(_) => {}
+                    State::Busy => return None,
+                    State::New => {
+                        states[dependency] = State::Busy;
+                        stack.push(Frame::new(dependency, self.dependencies(dependency)));
+                    }
+                },
+                None => {
+                    let index = frame.index;
+                    stack.pop();
+                    states[index] = State::Done(self.counted(index, states));
+                }
+            }
+        }
+        match states[start] {
+            State::Done(counted) => Some(counted),
+            State::New | State::Busy => None,
+        }
+    }
+
+    fn targets<'a>(&'a self, ids: &'a [String]) -> impl Iterator<Item = usize> + 'a {
+        ids.iter().filter_map(|id| self.ids.get(id).copied())
+    }
+
+    fn drawn_children(&self, node: &Node) -> impl Iterator<Item = usize> {
+        node.children
+            .iter()
+            .copied()
+            .filter(|&child| self.nodes[child].kind == Kind::Plain)
+    }
+
+    fn dependencies(&self, index: usize) -> Vec<usize> {
         let node = &self.nodes[index];
-        let base = self.base(node);
-        node.paints
-            .iter()
-            .filter_map(|id| self.ids.get(id))
-            .map(|&target| times(self.of(target), base))
-            .fold(base, plus)
+        self.drawn_children(node)
+            .chain(self.targets(&node.references))
+            .chain(self.targets(&node.paints))
+            .collect()
     }
 
-    fn base(&self, node: &Node) -> u32 {
-        let children = node
-            .children
-            .iter()
-            .filter(|&&child| self.nodes[child].kind == Kind::Plain)
-            .map(|&child| self.of(child));
-        let references = node
-            .references
-            .iter()
-            .filter_map(|id| self.ids.get(id))
-            .map(|&target| self.nodes[target].kind.weighed(self.of(target)));
-        children.chain(references).fold(1, plus)
+    fn counted(&self, index: usize, states: &[State]) -> Counted {
+        let amount_of = |index: usize| match states[index] {
+            State::Done(counted) => counted.amount,
+            State::New | State::Busy => CAP,
+        };
+        let node = &self.nodes[index];
+        let children = self.drawn_children(node).map(amount_of);
+        let references = self
+            .targets(&node.references)
+            .map(|target| self.nodes[target].kind.weighed(amount_of(target)));
+        let base = children.chain(references).fold(1, plus);
+        let amount = self
+            .targets(&node.paints)
+            .map(|target| times(amount_of(target), base))
+            .fold(base, plus);
+        Counted { amount }
     }
 }
 
@@ -129,6 +173,36 @@ fn ids_in(value: &str) -> impl Iterator<Item = String> + '_ {
             .collect();
         (!id.is_empty()).then_some(id)
     })
+}
+
+#[derive(Clone, Copy)]
+enum State {
+    New,
+    Busy,
+    Done(Counted),
+}
+
+#[derive(Clone, Copy)]
+struct Counted {
+    amount: u32,
+}
+
+struct Frame {
+    index: usize,
+    dependencies: std::vec::IntoIter<usize>,
+}
+
+impl Frame {
+    fn new(index: usize, dependencies: Vec<usize>) -> Self {
+        Self {
+            index,
+            dependencies: dependencies.into_iter(),
+        }
+    }
+
+    fn next(&mut self) -> Option<usize> {
+        self.dependencies.next()
+    }
 }
 
 const CAP: u32 = limits::SVG_DRAWING + 1;
