@@ -331,6 +331,56 @@ fn image_in_an_outside_file_is_not_drawn_but_an_embedded_one_is() {
     assert!(red_of_the_opened(&image(&embedded)) > 0);
 }
 
+fn chunk(png: &mut Vec<u8>, kind: &[u8], data: &[u8]) {
+    let mut crc = flate2::Crc::new();
+    crc.update(kind);
+    crc.update(data);
+    png.extend(u32::try_from(data.len()).unwrap().to_be_bytes());
+    png.extend(kind);
+    png.extend(data);
+    png.extend(crc.sum().to_be_bytes());
+}
+
+fn black_png(width: u32, height: u32) -> Vec<u8> {
+    let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
+    let header = [width.to_be_bytes(), height.to_be_bytes()].concat();
+    chunk(&mut png, b"IHDR", &[&header[..], &[1, 0, 0, 0, 0]].concat());
+    let row = vec![0; width.div_ceil(8) as usize + 1];
+    let mut pixels = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::best());
+    for _ in 0..height {
+        pixels.write_all(&row).unwrap();
+    }
+    chunk(&mut png, b"IDAT", &pixels.finish().unwrap());
+    chunk(&mut png, b"IEND", &[]);
+    png
+}
+
+fn black_png_beside_a_red_rect(width: u32, height: u32) -> String {
+    let image = base64(&black_png(width, height));
+    svg_of(&format!(
+        r##"<image width="5" height="10" xlink:href="data:image/png;base64,{image}"/><rect x="5" width="5" height="10" fill="#ff0000"/>"##
+    ))
+}
+
+fn dark_pixels(picture: &RgbaImage) -> usize {
+    picture
+        .pixels()
+        .filter(|pixel| pixel.0[..3].iter().all(|channel| *channel < 128))
+        .count()
+}
+
+// 埋め込んだ画像の画素の数が上限（4096×4096）を超えると、その画像だけを描かず、SVGのほかの部分は描く。4097×4096の黒い画像の右に赤い長方形を置いたSVGでは、書き出したPNGの枠の右半分だけが赤く、黒い画素はない。
+#[test]
+fn embedded_image_over_the_pixel_limit_is_not_drawn_but_the_rest_is() {
+    let picture = exported(SHEET, FRAME, &black_png_beside_a_red_rect(4097, 4096));
+
+    assert_eq!(dark_pixels(&picture), 0);
+    assert_eq!(
+        red_pixels(&picture).len(),
+        (FRAME.width / 2 * FRAME.height) as usize
+    );
+}
+
 // 台紙に収まる描画オブジェクトは、画面のビットマップの上限（2048×2048の画素）を超えても、書き出したPNGでは、台紙の画素の数で描かれ、ぼやけない。2100pxの四角の台紙を埋める枠では、1画素の幅の縞が、縞のまま赤と白に描かれる。
 #[test]
 fn png_draws_a_picture_larger_than_the_screen_limit_sharply() {
