@@ -3,6 +3,8 @@
 //! This crate runs the effects that the model (`sss-zine-core`) returns.
 //! It does not depend on the GUI library.
 
+mod drawing_functions;
+
 use std::{
     fs::{self, File},
     io::{self, Read, Write},
@@ -13,6 +15,7 @@ use sss_zine_core::{Event, FileEffect};
 use tempfile::NamedTempFile;
 
 const SETTINGS_FILE_NAME: &str = "settings.json";
+const DRAWING_FUNCTIONS_DIR_NAME: &str = "drawing-functions";
 
 /// The files that the app reads and writes.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -60,10 +63,15 @@ impl Infra {
                 let bytes = read_within(&path, max_size);
                 Some(Event::SaveFileRead { path, bytes })
             }
-            FileEffect::ReadDrawingFunctions
-            | FileEffect::CallUsage { .. }
-            | FileEffect::CallDraw { .. } => None,
+            FileEffect::ReadDrawingFunctions => Some(Event::DrawingFunctionsRead(
+                drawing_functions::list(&self.drawing_functions_dir()),
+            )),
+            FileEffect::CallUsage { .. } | FileEffect::CallDraw { .. } => None,
         }
+    }
+
+    fn drawing_functions_dir(&self) -> PathBuf {
+        self.settings_dir.join(DRAWING_FUNCTIONS_DIR_NAME)
     }
 
     fn settings_file(&self) -> PathBuf {
