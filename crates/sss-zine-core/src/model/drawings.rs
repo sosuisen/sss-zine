@@ -92,6 +92,7 @@ impl Model {
                     let drawing = self.drawing_mut(id);
                     drawing.arguments = arguments;
                     drawing.svg = svg;
+                    drawing.is_svg_over_limit = false;
                     if let Some(DrawingPanel::Fields(inputs)) = &mut self.drawing_panel {
                         inputs.failure = None;
                     }
