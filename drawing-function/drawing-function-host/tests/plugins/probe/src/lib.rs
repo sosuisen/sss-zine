@@ -12,6 +12,16 @@ pub static METADATA: [u8; 77] =
 
 static CALLS: AtomicU32 = AtomicU32::new(0);
 
+const DEFAULT_MODE: &str = if cfg!(feature = "invalid") {
+    "invalid"
+} else if cfg!(feature = "sizeless") {
+    "no-size"
+} else if cfg!(feature = "looping") {
+    "loop"
+} else {
+    "star"
+};
+
 const MODES: [&str; 14] = [
     "star", "loop", "memory", "invalid", "empty-invalid", "long-message", "no-size", "deep", "long",
     "calls", "long-name", "many-errors", "nan", "floats",
@@ -34,7 +44,7 @@ fn fields() -> Vec<Field> {
         Field {
             name: "mode".to_string(),
             label: "Mode".to_string(),
-            type_: FieldType::Choice(ChoiceSpec { items, default: "star".to_string() }),
+            type_: FieldType::Choice(ChoiceSpec { items, default: DEFAULT_MODE.to_string() }),
         },
         integer("points", 3, 20, 5),
         Field {

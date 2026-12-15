@@ -1,0 +1,369 @@
+use std::{fs, path::Path};
+
+use freya::prelude::{AccessibilityRole, Key, NamedKey};
+use freya_testing::prelude::*;
+use tempfile::TempDir;
+
+use super::sheet_view::{Area, area_of, label_area, sheet_area, show_sheet};
+use super::text::{add_sample_text, click, items, labelled_areas};
+
+const ADD_SHAPE: &str = "図形を追加";
+const ADD_TEXT: &str = "テキストを追加";
+const PANEL: &str = "オブジェクトパネル";
+
+fn add_shape_button(runner: &TestingRunner) -> Area {
+    label_area(runner, |text| text == ADD_SHAPE).expect("missing the add shape button")
+}
+
+// オブジェクトパネルの上端に、「テキストを追加」と並んで、「図形を追加」のボタンがある。
+#[test]
+fn add_shape_button_is_at_the_top_of_the_object_panel() {
+    let dir = TempDir::new().unwrap();
+    let runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+
+    let panel = labelled_areas(&runner, PANEL)[0];
+    let button = add_shape_button(&runner);
+    let add_text = label_area(&runner, |text| text == ADD_TEXT).unwrap();
+
+    assert!(button.left >= panel.left && button.right() <= panel.right());
+    assert!((button.top - add_text.top).abs() < 1.);
+}
+
+const PROBE: &[u8] =
+    include_bytes!("../../../../drawing-function/drawing-function-host/tests/plugins/probe.wasm");
+const PROBE_NAME: &str = "Probe";
+
+fn put(settings_dir: &Path, location: &str, bytes: &[u8]) {
+    let path = settings_dir.join("drawing-functions").join(location);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, bytes).unwrap();
+}
+
+fn open_menu(runner: &mut TestingRunner) {
+    let button = add_shape_button(runner);
+    click(runner, button.center());
+}
+
+fn shown(runner: &TestingRunner, text: &str) -> Option<Area> {
+    label_area(runner, |label| label == text)
+}
+
+// 「図形を追加」を押すと、メニューに、描画関数が場所の順に並ぶ。名前は、メタデータの表示名である。メタデータを読めないものは、ファイルの名前である。
+#[test]
+fn menu_lists_the_drawing_functions_by_their_names() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    put(dir.path(), "broken.wasm", b"sample");
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+
+    open_menu(&mut runner);
+
+    let broken = shown(&runner, "broken.wasm").expect("missing the file name");
+    let probe = shown(&runner, PROBE_NAME).expect("missing the name in the metadata");
+    assert!(broken.bottom() <= probe.top);
+}
+
+fn press(runner: &mut TestingRunner, text: &str) {
+    let area = shown(runner, text).unwrap_or_else(|| panic!("missing: {text}"));
+    click(runner, area.center());
+}
+
+// サブフォルダーは、フォルダーの名前のサブメニューになる。サブメニューを開くと、中の描画関数とサブフォルダーが並ぶ。
+#[test]
+fn subfolders_are_submenus_with_the_folder_names() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    put(dir.path(), "shapes/round/circle.wasm", b"sample");
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    open_menu(&mut runner);
+    assert!(shown(&runner, "round").is_none());
+
+    press(&mut runner, "shapes");
+    assert!(shown(&runner, "circle.wasm").is_none());
+    press(&mut runner, "round");
+
+    assert!(shown(&runner, "circle.wasm").is_some());
+    assert!(shown(&runner, PROBE_NAME).is_some());
+}
+
+const DRAWING_OBJECT: &str = "描画オブジェクト";
+
+// メニューの描画関数を選ぶと、その描画関数の描画オブジェクトが、台紙とオブジェクトパネルに加わる。メニューは閉じる。
+#[test]
+fn choosing_a_drawing_function_adds_its_drawing() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "shapes/star.wasm", PROBE);
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    open_menu(&mut runner);
+    press(&mut runner, "shapes");
+
+    press(&mut runner, PROBE_NAME);
+
+    assert_eq!(labelled_areas(&runner, DRAWING_OBJECT).len(), 1);
+    let names: Vec<String> = items(&runner).into_iter().map(|item| item.name).collect();
+    assert_eq!(names, ["shapes/star.wasm"]);
+    assert!(shown(&runner, PROBE_NAME).is_none());
+}
+
+const NO_FUNCTIONS: &str = "描画関数がありません";
+
+// 描画関数がないときは、メニューに、ないことが出る。
+#[test]
+fn menu_tells_that_there_are_no_drawing_functions() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+
+    open_menu(&mut runner);
+
+    assert!(shown(&runner, NO_FUNCTIONS).is_some());
+}
+
+// メニューの外を押すと、メニューが閉じ、描画オブジェクトは加わらない。
+#[test]
+fn pressing_outside_the_menu_closes_it() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    open_menu(&mut runner);
+
+    let sheet = sheet_area(&runner);
+    click(&mut runner, sheet.center());
+
+    assert!(shown(&runner, PROBE_NAME).is_none());
+    assert!(labelled_areas(&runner, DRAWING_OBJECT).is_empty());
+}
+
+const REFUSING: &[u8] = include_bytes!(
+    "../../../../drawing-function/drawing-function-host/tests/plugins/refusing.wasm"
+);
+const UNUSABLE: &str = "このプラグインは使えません。";
+
+fn with_plugin(dir: &TempDir, bytes: &[u8]) -> TestingRunner {
+    put(dir.path(), "shapes/sample.wasm", bytes);
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    open_menu(&mut runner);
+    press(&mut runner, "shapes");
+    press(&mut runner, PROBE_NAME);
+    runner
+}
+
+// 使えないプラグインを選ぶと、エラーのダイアログに、描画関数の名前と、使えないことが出る。描画オブジェクトは加わらない。
+#[test]
+fn choosing_an_unusable_plugin_shows_an_error_dialog() {
+    let dir = TempDir::new().unwrap();
+
+    let runner = with_plugin(&dir, REFUSING);
+
+    assert!(shown(&runner, UNUSABLE).is_some());
+    assert!(shown(&runner, PROBE_NAME).is_some());
+    assert!(labelled_areas(&runner, DRAWING_OBJECT).is_empty());
+}
+
+const INVALID: &[u8] =
+    include_bytes!("../../../../drawing-function/drawing-function-host/tests/plugins/invalid.wasm");
+const NOT_DRAWN: &str = "図形を描けませんでした。";
+
+// `draw`がバリデーションエラーを返すと、ダイアログに、描けなかったことと、エラーの名前とメッセージが出る。
+#[test]
+fn validation_errors_of_draw_are_shown_in_the_dialog() {
+    let dir = TempDir::new().unwrap();
+
+    let runner = with_plugin(&dir, INVALID);
+
+    assert!(shown(&runner, NOT_DRAWN).is_some());
+    assert!(shown(&runner, "points: round corners need 12 points or fewer").is_some());
+    assert!(labelled_areas(&runner, DRAWING_OBJECT).is_empty());
+}
+
+const SIZELESS: &[u8] = include_bytes!(
+    "../../../../drawing-function/drawing-function-host/tests/plugins/sizeless.wasm"
+);
+const OK: &str = "OK";
+
+// `draw`がほかの形で失敗すると、ダイアログに、描けなかったことだけが出る。
+#[test]
+fn other_failures_of_draw_are_shown_in_the_dialog() {
+    let dir = TempDir::new().unwrap();
+
+    let runner = with_plugin(&dir, SIZELESS);
+
+    assert!(shown(&runner, NOT_DRAWN).is_some());
+    assert!(label_area(&runner, |label| label.contains(": ")).is_none());
+    assert!(labelled_areas(&runner, DRAWING_OBJECT).is_empty());
+}
+
+// ダイアログのOKを押すと、ダイアログが閉じる。同じ描画関数をもう一度選ぶと、ダイアログがまた出る。
+#[test]
+fn ok_closes_the_dialog_and_the_same_failure_shows_it_again() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_plugin(&dir, REFUSING);
+
+    press(&mut runner, OK);
+    assert!(shown(&runner, UNUSABLE).is_none());
+
+    open_menu(&mut runner);
+    press(&mut runner, "shapes");
+    press(&mut runner, PROBE_NAME);
+    assert!(shown(&runner, UNUSABLE).is_some());
+}
+
+fn press_escape(runner: &mut TestingRunner) {
+    runner.press_key(Key::Named(NamedKey::Escape));
+    runner.sync_and_update();
+}
+
+// Escを押すと、メニューが閉じる。
+#[test]
+fn escape_closes_the_menu() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    open_menu(&mut runner);
+
+    press_escape(&mut runner);
+
+    assert!(shown(&runner, PROBE_NAME).is_none());
+}
+
+// Escを押すと、エラーのダイアログが閉じる。
+#[test]
+fn escape_closes_the_error_dialog() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_plugin(&dir, REFUSING);
+
+    press_escape(&mut runner);
+
+    assert!(shown(&runner, UNUSABLE).is_none());
+}
+
+fn panel_names(runner: &TestingRunner) -> Vec<String> {
+    items(runner).into_iter().map(|item| item.name).collect()
+}
+
+// メニューが開いている間と、エラーのダイアログが出ている間は、選択しているテキストに文字が入らない。
+#[test]
+fn typing_does_not_reach_the_selected_text_behind_the_menu_or_the_dialog() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "sample.wasm", REFUSING);
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    let before = panel_names(&runner);
+
+    open_menu(&mut runner);
+    runner.write_text("x");
+    runner.sync_and_update();
+    let behind_the_menu = panel_names(&runner);
+    press(&mut runner, PROBE_NAME);
+    runner.write_text("y");
+    runner.sync_and_update();
+
+    assert!(shown(&runner, UNUSABLE).is_some());
+    assert_eq!(behind_the_menu, before);
+    assert_eq!(panel_names(&runner), before);
+}
+
+const LONG_NAME: &str = "a-sample-drawing-function-with-a-long-name.wasm";
+
+fn role_areas(runner: &TestingRunner, role: AccessibilityRole) -> Vec<Area> {
+    runner.find_many(|node, element| {
+        (element.accessibility().builder.role() == role).then(|| area_of(&node))
+    })
+}
+
+fn open_nested_menus(dir: &TempDir) -> TestingRunner {
+    put(dir.path(), "star.wasm", PROBE);
+    put(dir.path(), LONG_NAME, b"sample");
+    put(dir.path(), "shapes/round/circle.wasm", b"sample");
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    open_menu(&mut runner);
+    press(&mut runner, "shapes");
+    press(&mut runner, "round");
+    runner
+}
+
+// メニューとサブメニューは、内容に合う幅で出て、ウィンドウの全幅には広がらない。
+#[test]
+fn menus_are_not_as_wide_as_the_window() {
+    let dir = TempDir::new().unwrap();
+
+    let runner = open_nested_menus(&dir);
+
+    let menus = role_areas(&runner, AccessibilityRole::Menu);
+    assert_eq!(menus.len(), 3);
+    assert!(
+        menus.iter().all(|menu| menu.width < 1024. / 2.),
+        "{menus:?}"
+    );
+}
+
+fn assert_same_widths(items: &[Area]) {
+    assert!(
+        items
+            .iter()
+            .all(|item| (item.width - items[0].width).abs() < 0.5),
+        "{items:?}"
+    );
+}
+
+// メニューとサブメニューのそれぞれで、項目は、いちばん長い項目と同じ幅である。
+#[test]
+fn items_of_a_menu_are_as_wide_as_the_widest_one() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    put(dir.path(), LONG_NAME, b"sample");
+    put(dir.path(), "shapes/circle.wasm", b"sample");
+    put(dir.path(), &format!("shapes/{LONG_NAME}"), b"sample");
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+
+    open_menu(&mut runner);
+    let top = role_areas(&runner, AccessibilityRole::MenuItem);
+    press(&mut runner, "shapes");
+    let submenu: Vec<Area> = role_areas(&runner, AccessibilityRole::MenuItem)
+        .into_iter()
+        .filter(|item| !top.contains(item))
+        .collect();
+
+    assert_eq!(top.len(), 3);
+    assert_same_widths(&top);
+    assert_eq!(submenu.len(), 2);
+    assert_same_widths(&submenu);
+}
+
+// 短い名前の項目も、行の右端を押せば選べる。
+#[test]
+fn a_short_item_is_chosen_at_the_right_end_of_its_row() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    put(dir.path(), LONG_NAME, b"sample");
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    open_menu(&mut runner);
+    let label = shown(&runner, PROBE_NAME).unwrap();
+    let long = shown(&runner, LONG_NAME).unwrap();
+    let row = role_areas(&runner, AccessibilityRole::MenuItem)
+        .into_iter()
+        .find(|item| item.contains(label.center()))
+        .unwrap();
+    assert!(row.right() >= long.right());
+
+    click(&mut runner, (row.right() - 2., row.center().1));
+
+    assert_eq!(labelled_areas(&runner, DRAWING_OBJECT).len(), 1);
+}
+
+// メニューは、「図形を追加」のボタンのすぐ下に、ボタンの左端にそろえて出る。
+#[test]
+fn menu_opens_just_below_the_add_shape_button() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+
+    open_menu(&mut runner);
+
+    let button = add_shape_button(&runner);
+    let menu = role_areas(&runner, AccessibilityRole::Menu)[0];
+    assert!((menu.left - button.left).abs() < 16., "{menu:?} {button:?}");
+    assert!(
+        menu.top >= button.bottom() - 1. && menu.top - button.bottom() < 16.,
+        "{menu:?} {button:?}"
+    );
+}

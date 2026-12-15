@@ -1,0 +1,239 @@
+use freya::prelude::*;
+use sss_zine_core::{AddDrawingFailure, DrawFailure, DrawingFunction, Event as ModelEvent, Model};
+use sss_zine_dispatcher::{Dispatcher, Store};
+
+use crate::{
+    FileDialogs, PressedInside, dialog_frame,
+    icon_button::{Icon, IconButton},
+    random_number, send, top_overlay,
+};
+
+const NO_FUNCTIONS: &str = "描画関数がありません";
+const UNUSABLE: &str = "このプラグインは使えません。";
+const NOT_DRAWN: &str = "図形を描けませんでした。";
+const DISABLED_COLOR: (u8, u8, u8) = (160, 160, 160);
+
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct ShapeMenuState {
+    is_open: State<bool>,
+    chosen: State<Option<String>>,
+}
+
+impl ShapeMenuState {
+    pub(crate) fn is_shown(self, model: &Model) -> bool {
+        *self.is_open.read() || self.failure_name(model).is_some()
+    }
+
+    fn failure_name(self, model: &Model) -> Option<String> {
+        model.add_drawing_failure()?;
+        self.chosen.read().clone()
+    }
+}
+
+pub(crate) fn use_shape_menu_state() -> ShapeMenuState {
+    ShapeMenuState {
+        is_open: use_state(|| false),
+        chosen: use_state(|| None),
+    }
+}
+
+#[derive(PartialEq)]
+pub(crate) struct AddShapeMenu {
+    pub(crate) store: State<Store>,
+    pub(crate) dispatcher: State<Dispatcher>,
+    pub(crate) dialogs: State<FileDialogs>,
+    pub(crate) state: ShapeMenuState,
+}
+
+impl Component for AddShapeMenu {
+    fn render(&self) -> impl IntoElement {
+        let ShapeMenuState {
+            mut is_open,
+            chosen,
+        } = self.state;
+        let inside = use_hook(PressedInside::default);
+        let entries = entries(self.store.read().model().drawing_functions());
+        let actions = Actions {
+            store: self.store,
+            dispatcher: self.dispatcher,
+            dialogs: self.dialogs,
+            is_open,
+            chosen,
+        };
+        let failure_dialog = chosen.read().clone().and_then(|name| {
+            let model = self.store.read();
+            let failure = model.model().add_drawing_failure()?;
+            Some(failure_dialog(&name, failure, chosen))
+        });
+        rect()
+            .on_global_pointer_down({
+                let inside = inside.clone();
+                move |_| {
+                    if !inside.take() {
+                        is_open.set(false);
+                    }
+                }
+            })
+            .on_mouse_down({
+                let inside = inside.clone();
+                move |_| inside.mark()
+            })
+            .child(IconButton::new(
+                Icon::AddShape,
+                "図形を追加",
+                move |_| {
+                    is_open.toggle();
+                },
+            ))
+            .maybe_child((*is_open.read()).then(|| items(entries, actions, &inside)))
+            .maybe_child(failure_dialog)
+    }
+}
+
+enum Entry {
+    Function { plugin: String, name: String },
+    Folder(String, Vec<Entry>),
+}
+
+fn entries(functions: &[DrawingFunction]) -> Vec<Entry> {
+    let mut entries = Vec::new();
+    for function in functions {
+        let mut level = &mut entries;
+        let mut folders: Vec<&str> = function.plugin.split('/').collect();
+        folders.pop();
+        for folder in folders {
+            let index = level
+                .iter()
+                .position(|entry| matches!(entry, Entry::Folder(name, _) if name == folder))
+                .unwrap_or_else(|| {
+                    level.push(Entry::Folder(folder.to_owned(), Vec::new()));
+                    level.len() - 1
+                });
+            let Entry::Folder(_, inner) = &mut level[index] else {
+                unreachable!("contract: the index points at a folder");
+            };
+            level = inner;
+        }
+        level.push(Entry::Function {
+            plugin: function.plugin.clone(),
+            name: function.menu_name().to_owned(),
+        });
+    }
+    entries
+}
+
+#[derive(Clone, Copy)]
+struct Actions {
+    store: State<Store>,
+    dispatcher: State<Dispatcher>,
+    dialogs: State<FileDialogs>,
+    is_open: State<bool>,
+    chosen: State<Option<String>>,
+}
+
+impl Actions {
+    fn choose(mut self, plugin: String, name: String) {
+        self.is_open.set(false);
+        self.chosen.set(Some(name));
+        send(
+            self.store,
+            self.dispatcher,
+            self.dialogs,
+            ModelEvent::DrawingFunctionChosen {
+                plugin,
+                random: random_number(),
+            },
+        );
+    }
+}
+
+fn entry_element(entry: Entry, actions: Actions, inside: &PressedInside) -> Element {
+    let item = match entry {
+        Entry::Function { plugin, name } => MenuItem::new()
+            .on_press({
+                let name = name.clone();
+                move |_| actions.choose(plugin.clone(), name.clone())
+            })
+            .child(name)
+            .into_element(),
+        Entry::Folder(name, entries) => SubMenu::new()
+            .label(name)
+            .children(
+                entries
+                    .into_iter()
+                    .map(|entry| entry_element(entry, actions, inside)),
+            )
+            .into_element(),
+    };
+    let inside = inside.clone();
+    rect()
+        .width(Size::fill_minimum())
+        .content(Content::fit())
+        .on_mouse_down(move |_| inside.mark())
+        .on_press(|event: Event<PressEventData>| event.stop_propagation())
+        .child(item)
+        .into_element()
+}
+
+fn no_functions() -> Rect {
+    rect()
+        .padding((8., 14.))
+        .color(DISABLED_COLOR)
+        .child(NO_FUNCTIONS)
+}
+
+fn items(entries: Vec<Entry>, actions: Actions, inside: &PressedInside) -> Rect {
+    let mut is_open = actions.is_open;
+    rect().width(Size::px(0.)).height(Size::px(0.)).child(
+        rect().width(Size::window_percent(100.)).child(
+            Menu::new()
+                .on_escape(move |()| is_open.set(false))
+                .maybe_child(entries.is_empty().then(no_functions))
+                .children(
+                    entries
+                        .into_iter()
+                        .map(|entry| entry_element(entry, actions, inside)),
+                ),
+        ),
+    )
+}
+
+fn failure_dialog(
+    name: &str,
+    failure: &AddDrawingFailure,
+    mut chosen: State<Option<String>>,
+) -> Rect {
+    let messages: Vec<String> = match failure {
+        AddDrawingFailure::Unusable => vec![UNUSABLE.to_owned()],
+        AddDrawingFailure::Draw(DrawFailure::Failed) => vec![NOT_DRAWN.to_owned()],
+        AddDrawingFailure::Draw(DrawFailure::Invalid(errors)) => {
+            std::iter::once(NOT_DRAWN.to_owned())
+                .chain(
+                    errors
+                        .iter()
+                        .map(|error| format!("{}: {}", error.name, error.message)),
+                )
+                .collect()
+        }
+    };
+    top_overlay(
+        dialog_frame()
+            .child(label().font_weight(FontWeight::BOLD).text(name.to_owned()))
+            .children(
+                messages
+                    .into_iter()
+                    .map(|message| label().text(message).into_element()),
+            )
+            .child(
+                Button::new()
+                    .filled()
+                    .on_press(move |_| chosen.set(None))
+                    .child("OK"),
+            ),
+    )
+    .on_global_key_down(move |event: Event<KeyboardEventData>| {
+        if event.key == Key::Named(NamedKey::Escape) {
+            chosen.set(None);
+        }
+    })
+}
