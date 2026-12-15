@@ -1,5 +1,6 @@
 use std::{
     fs,
+    io::{Cursor, Write},
     path::{Path, PathBuf},
 };
 
@@ -7,15 +8,17 @@ use drawing_function_api::{Argument, Value};
 use freya_testing::prelude::*;
 use sss_zine_core::{MAX_SAVE_FILE_SIZE, read_zine};
 use tempfile::TempDir;
+use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use super::drawing_menu::{PANEL, PROBE, PROBE_NAME, open_menu, press, put};
 use super::format_dialog::press_deselect;
 use super::format_spacing::{input, replace};
+use super::leaving::{press_discard, press_open};
 use super::saving::{FakeDialog, press_save, show};
 use super::selection::click_item;
 use super::sheet_size_dialog::group_area;
-use super::sheet_view::{Area, label_area, show_sheet};
-use super::text::{labelled_areas, press_add_text};
+use super::sheet_view::{Area, area_of, label_area, show_sheet, show_sheet_with_dialogs};
+use super::text::{click, labelled_areas, press_add_text};
 
 const OPTIONS: &str = "描画オプションパネル";
 const DESCRIPTION: &str = "Does what the test asks for.";
@@ -195,4 +198,70 @@ fn choosing_an_item_of_a_choice_changes_the_argument() {
     assert!(svg.contains("<!--"), "{svg}");
     assert!(label_area(&runner, |text| text == "FLOATS").is_some());
     assert!(label_area(&runner, |text| text == "STAR").is_none());
+}
+
+fn file_with_drawing(dir: &Path, fill: &str) -> PathBuf {
+    let manifest = format!(
+        r#"{{"version": 1, "sheet": {{"width": 600, "height": 400}}, "objects": [
+            {{"type": "drawing", "x": 0, "y": 0, "width": 200, "height": 200, "file": "drawings/1.svg",
+              "plugin": "star.wasm", "plugin_version": 1, "arguments": [
+                {{"name": "mode", "type": "choice", "value": "star"}},
+                {{"name": "points", "type": "integer", "value": 5}},
+                {{"name": "ratio", "type": "float", "value": 0.4}},
+                {{"name": "fill", "type": "color", "value": "{fill}"}},
+                {{"name": "seed", "type": "seed", "value": 7}}
+            ]}}
+        ]}}"#
+    );
+    let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+    zip.start_file("manifest.json", options).unwrap();
+    zip.write_all(manifest.as_bytes()).unwrap();
+    zip.start_file("drawings/1.svg", options).unwrap();
+    zip.write_all(br#"<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"/>"#)
+        .unwrap();
+    let path = dir.join("drawing.zine");
+    fs::write(&path, zip.finish().unwrap().into_inner()).unwrap();
+    path
+}
+
+fn swatch(runner: &TestingRunner, name: &str) -> Area {
+    runner
+        .find(|node, element| {
+            let accessibility = element.accessibility();
+            (accessibility.builder.role() == AccessibilityRole::Button
+                && accessibility.builder.label() == Some(name))
+            .then(|| area_of(&node))
+        })
+        .unwrap_or_else(|| panic!("missing the swatch: {name}"))
+}
+
+// colorの欄は、色を選ぶ部品である。色を選ぶと、赤、緑、青が選んだ色になり、不透明度は今の値のまま、引数が変わる。
+#[test]
+fn picked_color_changes_red_green_and_blue_and_keeps_the_opacity() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    let saved = dir.path().join("sample.zine");
+    let dialog = FakeDialog::answering(saved.clone());
+    dialog.open(Some(file_with_drawing(dir.path(), "11223380")));
+    let mut runner =
+        show_sheet_with_dialogs(dir.path(), (1024., 1200.), (600, 400), 1., dialog.dialogs());
+    press_open(&mut runner);
+    press_discard(&mut runner);
+    click_item(&mut runner, 0);
+    let swatch = swatch(&runner, "Fill");
+
+    click(&mut runner, swatch.center());
+    click(&mut runner, (swatch.left - 12., swatch.top + 12.));
+    click(&mut runner, (5., 5.));
+
+    let (arguments, svg) = saved_drawing(&mut runner, &saved);
+    let Value::Color(fill) = value_of(&arguments, "fill") else {
+        panic!("{arguments:?}");
+    };
+    assert_eq!(fill.len(), 8, "{fill}");
+    assert_eq!(&fill[6..], "80", "{fill}");
+    let channel = |at: usize| u8::from_str_radix(&fill[at..at + 2], 16).unwrap();
+    assert!(channel(0) < 60 && channel(4) > 200, "{fill}");
+    assert!(svg.contains(&fill[..6]), "{svg}");
 }
