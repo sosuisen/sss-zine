@@ -1,7 +1,9 @@
 use std::{fs, path::Path};
 
-use drawing_function_api::{Argument, SvgSize, Value};
-use sss_zine_core::{DrawingFunction, DrawingFunctionMetadata, Event, FileEffect, UsageFailure};
+use drawing_function_api::{Argument, SvgSize, ValidationError, Value};
+use sss_zine_core::{
+    DrawFailure, DrawingFunction, DrawingFunctionMetadata, Event, FileEffect, UsageFailure,
+};
 use sss_zine_infra::Infra;
 use tempfile::TempDir;
 
@@ -194,4 +196,24 @@ fn calling_draw_returns_the_svg_and_its_size() {
             height: 200.
         }
     );
+}
+
+// プラグインが返したバリデーションエラーは、そのまま届く。互換性がないなどの、ほかの失敗は、描けなかったことだけが届く。
+#[test]
+fn draw_tells_validation_errors_apart_from_other_failures() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    let infra = Infra::new(dir.path());
+
+    let invalid = draw(&infra, "star.wasm", 1, "invalid");
+    let incompatible = draw(&infra, "star.wasm", 5, "star");
+
+    assert_eq!(
+        invalid,
+        Event::DrawReturned(Err(DrawFailure::Invalid(vec![ValidationError {
+            name: "points".to_owned(),
+            message: "round corners need 12 points or fewer".to_owned(),
+        }])))
+    );
+    assert_eq!(incompatible, Event::DrawReturned(Err(DrawFailure::Failed)));
 }
