@@ -120,7 +120,9 @@ impl FieldType {
     pub fn accepts(&self, value: &Value) -> bool {
         match (self, value) {
             (Self::Integer { min, max, .. }, Value::Integer(value)) => min <= value && value <= max,
-            (Self::Float { min, max, .. }, Value::Float(value)) => min <= value && value <= max,
+            (Self::Float { min, max, .. }, Value::Float(value)) => {
+                value.is_finite() && min <= value && value <= max
+            }
             (Self::Choice { items, .. }, Value::Choice(value)) => {
                 items.iter().any(|item| &item.value == value)
             }
