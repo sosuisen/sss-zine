@@ -1,0 +1,20 @@
+# The sample plugin of the tests of drawing-function-sdk. It is not a member of the workspace.
+[package]
+name = "sample"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+drawing-function-sdk = { path = "../../.." }
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+panic = "abort"
+
+[workspace]

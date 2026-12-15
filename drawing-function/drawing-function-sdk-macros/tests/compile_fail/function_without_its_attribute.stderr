@@ -1,0 +1,5 @@
+error: the struct needs `#[drawing_function(name = "...", plugin_version = 1)]`
+ --> tests/compile_fail/function_without_its_attribute.rs:5:8
+  |
+5 | struct Star {
+  |        ^^^^

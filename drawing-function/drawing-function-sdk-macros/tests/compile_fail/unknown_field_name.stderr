@@ -1,0 +1,7 @@
+error[E0609]: no field `corners` on type `StarFields`
+  --> tests/compile_fail/unknown_field_name.rs:12:40
+   |
+12 |         Err(Invalid::field(Self::FIELD.corners, "多すぎます。"))
+   |                                        ^^^^^^^ unknown field
+   |
+   = note: available field is: `points`

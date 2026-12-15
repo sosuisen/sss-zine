@@ -1,0 +1,190 @@
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+use drawing_function_build::{Failure, argument_sets, build, check, component, run};
+use drawing_function_host::Host;
+
+use crate::sample;
+
+fn scratch(name: &str) -> PathBuf {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    folder
+}
+
+fn package(name: &str, library: &str) -> PathBuf {
+    let folder = scratch(name);
+    std::fs::create_dir_all(folder.join("src")).unwrap();
+    std::fs::write(
+        folder.join("Cargo.toml"),
+        format!(
+            "[package]\nname = \"{name}\"\nversion = \"0.0.0\"\nedition = \"2024\"\n\n{library}\n[workspace]\n"
+        ),
+    )
+    .unwrap();
+    std::fs::write(folder.join("src/lib.rs"), "").unwrap();
+    folder
+}
+
+// SDKで書いた見本は、ビルドされ、確かめを通り、パッケージの名前のファイルになる。
+#[test]
+fn the_sample_of_the_sdk_is_built_checked_and_written_under_the_package_name() {
+    let dist = scratch("built").join("dist");
+
+    let built = build(&sample(), "sample", &dist).unwrap();
+
+    assert_eq!(built.path, dist.join("sample.wasm"));
+    assert_eq!(built.checked.sets, 8);
+    let metadata = Host::new()
+        .load("sample.wasm", &std::fs::read(built.path).unwrap())
+        .unwrap();
+    assert_eq!(metadata.name, "見本 \"Sample\"");
+}
+
+// 見本の確かめは、既定値でない組のバリデーションエラーを、失敗にしない。
+#[test]
+fn the_check_of_the_sample_does_not_fail_for_a_refusal_of_a_set_that_is_not_the_defaults() {
+    let checked = check(&component(&sample()).unwrap()).unwrap();
+
+    assert_eq!(checked.name, "見本 \"Sample\"");
+    assert_eq!(checked.sets, 8);
+    assert_eq!(checked.refused, 1);
+}
+
+// Cargoのパッケージのないフォルダーは、ビルドで止まる。出力のフォルダーは作られない。
+#[test]
+fn a_folder_without_a_cargo_package_stops_at_the_build_and_gets_no_output_folder() {
+    let folder = scratch("empty");
+    let dist = folder.join("dist");
+
+    assert!(matches!(
+        build(&folder, "empty", &dist),
+        Err(Failure::Cargo)
+    ));
+    assert!(!dist.exists());
+}
+
+// プラグインにならないパッケージは、プラグインのファイルがないと止まる。
+#[test]
+fn a_package_that_is_no_plugin_stops_because_no_plugin_file_was_built() {
+    let folder = package("plain", "");
+
+    assert!(matches!(component(&folder), Err(Failure::NoPlugin)));
+}
+
+// 確かめを通らないプラグインは、出力のフォルダーに書かれない。
+#[test]
+fn a_plugin_that_fails_the_check_is_not_written() {
+    let dist = scratch("unwritten").join("dist");
+
+    let written =
+        drawing_function_build::write_checked(&crate::host_plugin("probe.wasm"), "probe", &dist);
+
+    assert!(matches!(written, Err(Failure::Draw { .. })));
+    assert!(!dist.exists());
+}
+
+// コマンドは、通ったら成功の終了コードを返し、パッケージのdistフォルダーに書く。
+#[test]
+fn the_command_exits_with_success_and_writes_into_the_dist_folder_of_the_package() {
+    let _ = std::fs::remove_dir_all(sample().join("dist"));
+
+    assert_eq!(run(sample().to_str().unwrap(), "sample"), ExitCode::SUCCESS);
+    assert!(sample().join("dist/sample.wasm").is_file());
+}
+
+// コマンドは、通らなかったら失敗の終了コードを返す。
+#[test]
+fn the_command_exits_with_failure_when_the_build_does_not_pass() {
+    let folder = scratch("failing");
+
+    assert_eq!(run(folder.to_str().unwrap(), "failing"), ExitCode::FAILURE);
+    assert!(!folder.join("dist").exists());
+}
+
+// 描画関数を持たないcdylibのパッケージは、ファイルに書かれない。
+#[test]
+fn a_cdylib_package_without_a_drawing_function_is_not_written() {
+    let folder = package("bare", "[lib]\ncrate-type = [\"cdylib\"]\n");
+    let dist = folder.join("dist");
+
+    let built = build(&folder, "bare", &dist);
+
+    assert!(matches!(built, Err(Failure::Load(_))), "{built:?}");
+    assert!(!dist.exists());
+}
+
+// 出力のフォルダーを作れないときは、書き込みで止まる。
+#[test]
+fn a_dist_folder_that_cannot_be_made_stops_at_the_writing() {
+    let folder = scratch("blocked");
+    let dist = folder.join("dist");
+    std::fs::write(&dist, "a file where the folder should be").unwrap();
+    let sample = component(&sample()).unwrap();
+
+    let written = drawing_function_build::write_checked(&sample, "sample", &dist);
+
+    assert!(matches!(written, Err(Failure::Write(_))), "{written:?}");
+}
+
+// ビルドが通らなかったときは、前に書いたプラグインのファイルが消える。ほかのファイルは残る。
+#[test]
+fn a_failed_build_removes_the_plugin_file_of_an_earlier_build_and_nothing_else() {
+    let folder = scratch("stale");
+    let dist = folder.join("dist");
+    std::fs::create_dir_all(&dist).unwrap();
+    std::fs::write(dist.join("stale.wasm"), "old").unwrap();
+    std::fs::write(dist.join("other.wasm"), "other").unwrap();
+
+    assert!(build(&folder, "stale", &dist).is_err());
+
+    assert!(!dist.join("stale.wasm").exists());
+    assert!(dist.join("other.wasm").is_file());
+}
+
+// cdylibの依存を持つパッケージでも、そのパッケージ自身のファイルが選ばれる。
+#[test]
+fn the_file_of_the_package_itself_is_chosen_when_a_dependency_is_a_cdylib_too() {
+    let folder = scratch("with-dependency");
+    std::fs::create_dir_all(folder.join("src")).unwrap();
+    std::fs::create_dir_all(folder.join("inner/src")).unwrap();
+    std::fs::write(
+        folder.join("inner/Cargo.toml"),
+        "[package]\nname = \"inner\"\nversion = \"0.0.0\"\nedition = \"2024\"\n\n[lib]\ncrate-type = [\"cdylib\", \"rlib\"]\n",
+    )
+    .unwrap();
+    std::fs::write(folder.join("inner/src/lib.rs"), "").unwrap();
+    std::fs::write(
+        folder.join("Cargo.toml"),
+        format!(
+            "[package]\nname = \"outer-plugin\"\nversion = \"0.0.0\"\nedition = \"2024\"\n\n[lib]\nname = \"plugin\"\ncrate-type = [\"cdylib\", \"rlib\"]\n\n[dependencies]\ninner = {{ path = \"inner\" }}\ndrawing-function-sdk = {{ path = {:?} }}\n\n[workspace]\n",
+            sample().join("../../..")
+        ),
+    )
+    .unwrap();
+    std::fs::write(
+        folder.join("src/lib.rs"),
+        std::fs::read_to_string(sample().join("src/lib.rs")).unwrap(),
+    )
+    .unwrap();
+
+    let built = build(&folder, "outer-plugin", &folder.join("dist")).unwrap();
+
+    assert_eq!(built.path, folder.join("dist/outer-plugin.wasm"));
+    assert_eq!(built.checked.name, "見本 \"Sample\"");
+}
+
+// すべて既定値の組は、引数の組の最初の組である。
+#[test]
+fn the_check_of_the_sample_draws_as_many_sets_as_argument_sets_gives() {
+    let plugin = component(&sample()).unwrap();
+    let mut host = Host::new();
+    host.load("sample.wasm", &plugin).unwrap();
+    let usage = host.usage("sample.wasm", None).unwrap();
+
+    assert_eq!(
+        check(&plugin).unwrap().sets,
+        argument_sets(&usage.fields).len()
+    );
+}

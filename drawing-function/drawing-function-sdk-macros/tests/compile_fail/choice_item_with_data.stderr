@@ -1,0 +1,5 @@
+error: an item of a choice holds no data
+ --> tests/compile_fail/choice_item_with_data.rs:6:10
+  |
+6 |     Solid(u8),
+  |          ^^^^

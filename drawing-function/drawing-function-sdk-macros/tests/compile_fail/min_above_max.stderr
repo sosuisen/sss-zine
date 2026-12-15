@@ -1,0 +1,5 @@
+error: `min` is above `max`
+ --> tests/compile_fail/min_above_max.rs:6:35
+  |
+6 |     #[field(label = "頂点の数", min = 20, max = 3, default = 5)]
+  |                                       ^^

@@ -1,0 +1,14 @@
+error[E0277]: the trait bound `(i32, i32): drawing_function_sdk::Choice` is not satisfied
+ --> tests/compile_fail/tuple_field.rs:7:12
+  |
+7 |     point: (i32, i32),
+  |            ^^^^^^^^^^ the trait `drawing_function_sdk::Choice` is not implemented for `(i32, i32)`
+
+error[E0277]: the trait bound `(i32, i32): drawing_function_sdk::Choice` is not satisfied
+ --> tests/compile_fail/tuple_field.rs:6:36
+  |
+3 | #[derive(Arguments)]
+  |          --------- required by a bound introduced by this call
+...
+6 |     #[field(label = "点", default = (1, 2))]
+  |                                     ^^^^^^ the trait `drawing_function_sdk::Choice` is not implemented for `(i32, i32)`

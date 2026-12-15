@@ -1,0 +1,5 @@
+error: expected a number literal
+ --> tests/compile_fail/integer_from_a_string.rs:6:32
+  |
+6 |     #[field(label = "数", min = "1", max = 3, default = 2)]
+  |                                 ^^^

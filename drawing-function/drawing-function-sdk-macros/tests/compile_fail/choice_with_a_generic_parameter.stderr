@@ -1,0 +1,14 @@
+error: a choice has no generic parameters
+ --> tests/compile_fail/choice_with_a_generic_parameter.rs:4:10
+  |
+4 | enum Line<T> {
+  |          ^
+
+error[E0392]: type parameter `T` is never used
+ --> tests/compile_fail/choice_with_a_generic_parameter.rs:4:11
+  |
+4 | enum Line<T> {
+  |           ^ unused type parameter
+  |
+  = help: consider removing `T`, referring to it in a field, or using a marker such as `PhantomData`
+  = help: if you intended `T` to be a const parameter, use `const T: /* Type */` instead

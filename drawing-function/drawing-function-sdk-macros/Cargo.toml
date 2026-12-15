@@ -1,0 +1,23 @@
+[package]
+name = "drawing-function-sdk-macros"
+description = "The derive macros of drawing-function-sdk"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+proc-macro = true
+
+[dependencies]
+drawing-function-api = { path = "../drawing-function-api" }
+proc-macro2 = "1.0.107"
+quote = "1.0.47"
+syn = { version = "3.0.10", features = ["full"] }
+
+[dev-dependencies]
+drawing-function-sdk = { path = "../drawing-function-sdk" }
+trybuild = "1.0.127"
+
+[lints]
+workspace = true

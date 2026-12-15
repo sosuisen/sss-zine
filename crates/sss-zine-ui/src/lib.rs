@@ -13,6 +13,7 @@ mod color_code;
 mod confirm_leave_dialog;
 mod drawing_menu;
 mod drawing_options;
+mod drawing_picture;
 mod file_dialogs;
 mod file_menu;
 mod font_families;
