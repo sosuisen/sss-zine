@@ -1,4 +1,4 @@
-use drawing_function_api::{Field, FieldType, Value};
+use drawing_function_api::{ChoiceItem, Field, FieldType, Value};
 use freya::prelude::*;
 use sss_zine_core::{
     DrawingObject, DrawingPanel, DrawingSelectedEvent, Model, ObjectId, Selection,
@@ -105,42 +105,91 @@ impl Component for FieldInput {
     fn render(&self) -> impl IntoElement {
         let focus = use_a11y();
         let mut text = use_shown_text(shown(&self.value), focus);
-        let (id, target) = (self.id, self.target);
-        let name = self.field.name.clone();
+        let sender = self.sender();
         let field_type = self.field.field_type.clone();
+        let typed_sender = sender.clone();
         let setter = WritableSetter::new(text, move |typed: String| {
             if *text.peek() == typed {
                 return;
             }
             if let Some(value) = parse(&field_type, &typed) {
-                target.send(
-                    id,
-                    DrawingSelectedEvent::ValueChanged {
-                        name: name.clone(),
-                        value,
-                    },
-                );
+                typed_sender.send(value);
             }
             text.set(typed);
         });
+        let input: Element = match &self.field.field_type {
+            FieldType::Choice { items, .. } => choice(items, &self.value, &sender).into_element(),
+            _ => Input::new(setter)
+                .a11y_id(focus)
+                .on_pre_key_down(is_field_key)
+                .on_submit(move |_| focus.request_unfocus())
+                .width(Size::fill())
+                .into_element(),
+        };
         rect()
             .a11y_role(AccessibilityRole::Group)
             .a11y_alt(self.field.label.clone())
             .width(Size::fill())
             .spacing(4.)
             .child(label().text(self.field.label.clone()))
-            .child(
-                Input::new(setter)
-                    .a11y_id(focus)
-                    .on_pre_key_down(is_field_key)
-                    .on_submit(move |_| focus.request_unfocus())
-                    .width(Size::fill()),
-            )
+            .child(input)
     }
 
     fn render_key(&self) -> DiffKey {
         DiffKey::from(&self.field.name)
     }
+}
+
+impl FieldInput {
+    fn sender(&self) -> ValueSender {
+        ValueSender {
+            id: self.id,
+            name: self.field.name.clone(),
+            target: self.target,
+        }
+    }
+}
+
+#[derive(Clone)]
+struct ValueSender {
+    id: ObjectId,
+    name: String,
+    target: DrawingTarget,
+}
+
+impl ValueSender {
+    fn send(&self, value: Value) {
+        self.target.send(
+            self.id,
+            DrawingSelectedEvent::ValueChanged {
+                name: self.name.clone(),
+                value,
+            },
+        );
+    }
+}
+
+fn choice(items: &[ChoiceItem], value: &Value, sender: &ValueSender) -> Select {
+    let current = match value {
+        Value::Choice(current) => current.as_str(),
+        _ => "",
+    };
+    let selected = items
+        .iter()
+        .find(|item| item.value == current)
+        .map(|item| item.label.clone())
+        .unwrap_or_default();
+    Select::new()
+        .selected_item(label().text(selected))
+        .children(items.iter().map(|item| {
+            let sender = sender.clone();
+            let value = item.value.clone();
+            MenuItem::new()
+                .selected(item.value == current)
+                .on_press(move |_| sender.send(Value::Choice(value.clone())))
+                .child(item.label.clone())
+                .into_element()
+        }))
 }
 
 fn shown(value: &Value) -> String {
