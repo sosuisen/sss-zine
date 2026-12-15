@@ -3,6 +3,7 @@ use std::{
     path::PathBuf,
 };
 
+use drawing_function_api::{Argument, Value};
 use image::{
     DynamicImage, ExtendedColorType, ImageDecoder, ImageEncoder, ImageError, Limits,
     codecs::png::{PngDecoder, PngEncoder},
@@ -97,6 +98,48 @@ enum ObjectEntry {
         line_height: Option<u32>,
         text: String,
     },
+    Drawing {
+        x: i32,
+        y: i32,
+        width: u32,
+        height: u32,
+        plugin: String,
+        plugin_version: u32,
+        arguments: Vec<ArgumentEntry>,
+        file: String,
+    },
+}
+
+#[derive(Serialize, Deserialize)]
+struct ArgumentEntry {
+    name: String,
+    #[serde(flatten)]
+    value: ValueEntry,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(tag = "type", content = "value", rename_all = "lowercase")]
+enum ValueEntry {
+    Integer(i32),
+    Float(f64),
+    Choice(String),
+    Color(String),
+    Seed(u32),
+}
+
+impl ArgumentEntry {
+    fn of(argument: &Argument) -> Self {
+        Self {
+            name: argument.name.clone(),
+            value: match &argument.value {
+                Value::Integer(value) => ValueEntry::Integer(*value),
+                Value::Float(value) => ValueEntry::Float(*value),
+                Value::Choice(value) => ValueEntry::Choice(value.clone()),
+                Value::Color(value) => ValueEntry::Color(value.clone()),
+                Value::Seed(value) => ValueEntry::Seed(*value),
+            },
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -149,27 +192,41 @@ impl ShadowEntry {
 
 pub(crate) fn write_zine(sheet: &Sheet) -> Vec<u8> {
     let mut images = Vec::new();
+    let mut drawings = Vec::new();
     let objects = sheet
         .objects()
         .iter()
-        .filter_map(|object| match object {
+        .map(|object| match object {
             Object::Image(image) => {
                 let file = format!("images/{}.png", images.len() + 1);
                 images.push((
                     file.clone(),
                     png_of(image.pixels(), image.pixel_width(), image.pixel_height()),
                 ));
-                Some(ObjectEntry::Image {
+                ObjectEntry::Image {
                     x: image.x(),
                     y: image.y(),
                     width: image.width(),
                     height: image.height(),
                     file,
                     name: image.file_name(),
-                })
+                }
             }
-            Object::Drawing(_) => None,
-            Object::Text(text) => Some(ObjectEntry::Text {
+            Object::Drawing(drawing) => {
+                let file = format!("drawings/{}.svg", drawings.len() + 1);
+                drawings.push((file.clone(), drawing.svg().as_bytes().to_vec()));
+                ObjectEntry::Drawing {
+                    x: drawing.x(),
+                    y: drawing.y(),
+                    width: drawing.width(),
+                    height: drawing.height(),
+                    plugin: drawing.plugin().to_owned(),
+                    plugin_version: drawing.plugin_version(),
+                    arguments: drawing.arguments().iter().map(ArgumentEntry::of).collect(),
+                    file,
+                }
+            }
+            Object::Text(text) => ObjectEntry::Text {
                 x: text.x(),
                 y: text.y(),
                 width: text.width(),
@@ -184,7 +241,7 @@ pub(crate) fn write_zine(sheet: &Sheet) -> Vec<u8> {
                 letter_spacing: Some(text.letter_spacing().get()),
                 line_height: text.line_height().get(),
                 text: text.text().to_owned(),
-            }),
+            },
         })
         .collect();
     let background_image = sheet.background_image().map(|image| {
@@ -220,6 +277,9 @@ pub(crate) fn write_zine(sheet: &Sheet) -> Vec<u8> {
         CompressionMethod::Deflated,
         &manifest,
     );
+    for (file, svg) in drawings {
+        add_entry(&mut zip, &file, CompressionMethod::Deflated, &svg);
+    }
     for (file, png) in images {
         add_entry(&mut zip, &file, CompressionMethod::Stored, &png);
     }
@@ -372,6 +432,7 @@ fn object_of(
     budget: &mut u64,
 ) -> Result<Object, ReadZineError> {
     match entry {
+        ObjectEntry::Drawing { .. } => Err(ReadZineError::Invalid),
         ObjectEntry::Image {
             x,
             y,
