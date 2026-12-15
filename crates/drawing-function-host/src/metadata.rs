@@ -1,6 +1,6 @@
 use drawing_function_api::limits;
 use serde::Deserialize;
-use wasmparser::{Parser, Payload};
+use wasmparser::{Encoding, Parser, Payload};
 
 use crate::host::PluginProblem;
 
@@ -29,11 +29,19 @@ pub struct Metadata {
 /// Returns [`PluginProblem::Metadata`] when the plugin has no metadata that fits the API.
 pub fn read_metadata(plugin: &[u8]) -> Result<Metadata, PluginProblem> {
     let mut sections = Vec::new();
+    let mut open = Vec::new();
     for payload in Parser::new(0).parse_all(plugin) {
-        if let Payload::CustomSection(section) = payload.map_err(|_| PluginProblem::Metadata)?
-            && section.name() == SECTION
-        {
-            sections.push(section.data());
+        match payload.map_err(|_| PluginProblem::Metadata)? {
+            Payload::Version { encoding, .. } => open.push(encoding),
+            Payload::End(_) => {
+                open.pop();
+            }
+            Payload::CustomSection(section)
+                if section.name() == SECTION && open == [Encoding::Component, Encoding::Module] =>
+            {
+                sections.push(section.data());
+            }
+            _ => {}
         }
     }
     let [section] = sections[..] else {
