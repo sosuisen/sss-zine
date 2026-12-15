@@ -1,5 +1,6 @@
 use std::{fs, path::Path};
 
+use drawing_function_api::{Argument, SvgSize, Value};
 use sss_zine_core::{DrawingFunction, DrawingFunctionMetadata, Event, FileEffect, UsageFailure};
 use sss_zine_infra::Infra;
 use tempfile::TempDir;
@@ -153,4 +154,44 @@ fn usage_of_a_missing_or_broken_plugin_is_unusable() {
             "{plugin}"
         );
     }
+}
+
+fn draw(infra: &Infra, plugin: &str, plugin_version: u32, mode: &str) -> Event {
+    infra
+        .run(FileEffect::CallDraw {
+            plugin: plugin.to_owned(),
+            plugin_version,
+            arguments: vec![
+                Argument {
+                    name: "mode".to_owned(),
+                    value: Value::Choice(mode.to_owned()),
+                },
+                Argument {
+                    name: "points".to_owned(),
+                    value: Value::Integer(5),
+                },
+            ],
+        })
+        .expect("draw has an answer")
+}
+
+// `draw`を呼ぶエフェクトを実行すると、プラグインが返したSVGと、その大きさが届く。
+#[test]
+fn calling_draw_returns_the_svg_and_its_size() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+
+    let answer = draw(&Infra::new(dir.path()), "star.wasm", 1, "star");
+
+    let Event::DrawReturned(Ok(drawing)) = answer else {
+        panic!("unexpected answer: {answer:?}");
+    };
+    assert!(drawing.svg.starts_with("<svg "));
+    assert_eq!(
+        drawing.size,
+        SvgSize {
+            width: 200.,
+            height: 200.
+        }
+    );
 }
