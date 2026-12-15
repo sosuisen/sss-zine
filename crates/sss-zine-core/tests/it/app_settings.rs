@@ -73,3 +73,15 @@ fn other_settings_writes_keep_the_chosen_shift_resize() {
 
     assert!(Model::new(Some(&written_settings(&effects))).shift_keeps_ratio());
 }
+
+// 切り替えは、描き手の操作ではない。保存の失敗の表示は消えない。
+#[test]
+fn choosing_the_shift_resize_keeps_a_failed_save() {
+    let mut model = model_with_sheet();
+    written(&mut model, false);
+    assert!(model.has_save_failed());
+
+    model.handle(Event::ShiftKeepsRatioChosen(true));
+
+    assert!(model.has_save_failed());
+}
