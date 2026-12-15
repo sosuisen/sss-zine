@@ -20,8 +20,11 @@ enum Kind {
 
 impl Kind {
     fn of(ty: &Type) -> Self {
-        let Type::Path(path) = ty else {
-            return Self::Choice;
+        let path = match ty {
+            Type::Group(group) => return Self::of(&group.elem),
+            Type::Paren(paren) => return Self::of(&paren.elem),
+            Type::Path(path) => path,
+            _ => return Self::Choice,
         };
         let last = path.path.segments.last();
         match last.map(|segment| segment.ident.to_string()).as_deref() {
@@ -91,8 +94,8 @@ fn single<'a>(attributes: &'a [Attribute], name: &str, missing: Error) -> Result
         .filter(|attribute| attribute.path().is_ident(name));
     match (found.next(), found.next()) {
         (Some(attribute), None) => Ok(attribute),
-        (Some(_), Some(again)) => Err(Error::new(
-            again.span(),
+        (Some(_), Some(again)) => Err(Error::new_spanned(
+            again,
             format!("`#[{name}(...)]` is given twice"),
         )),
         (None, _) => Err(missing),
@@ -124,10 +127,7 @@ fn function(input: &DeriveInput) -> Result<Function> {
     }
     let required = |key: &str| {
         find(&entries, key).ok_or_else(|| {
-            Error::new(
-                attribute.span(),
-                format!("a drawing function needs `{key}`"),
-            )
+            Error::new_spanned(attribute, format!("a drawing function needs `{key}`"))
         })
     };
     let version = required("plugin_version")?;
@@ -177,8 +177,22 @@ struct Declared<'a> {
 }
 
 impl Declared<'_> {
-    fn span_of(&self, key: &str) -> Span {
-        find(&self.entries, key).map_or_else(|| self.ident.span(), Spanned::span)
+    fn error_at(&self, key: &str, message: String) -> Error {
+        match find(&self.entries, key) {
+            Some(value) => Error::new_spanned(value, message),
+            None => Error::new(self.ident.span(), message),
+        }
+    }
+
+    fn not_finite(&self) -> &'static str {
+        ["min", "max"]
+            .into_iter()
+            .find(|key| {
+                find(&self.entries, key)
+                    .and_then(|value| literal::float(value).ok())
+                    .is_some_and(|value| !value.is_finite())
+            })
+            .unwrap_or("default")
     }
 
     fn value(&self, key: &str) -> Option<&Expr> {
@@ -266,12 +280,8 @@ fn declared(field: &syn::Field) -> Result<Declared<'_>> {
     })
 }
 
-fn field_error(problem: UsageProblem, index: usize, field: &Declared) -> Error {
+fn field_error(problem: UsageProblem, field: &Declared) -> Error {
     let (key, message) = match problem {
-        UsageProblem::Limit if index >= limits::FIELDS => (
-            "",
-            format!("a drawing function has at most {} fields", limits::FIELDS),
-        ),
         UsageProblem::Limit if field.api.name.len() > limits::TEXT_BYTES => (
             "name",
             format!("a field name has at most {} bytes", limits::TEXT_BYTES),
@@ -290,7 +300,7 @@ fn field_error(problem: UsageProblem, index: usize, field: &Declared) -> Error {
         UsageProblem::FieldLabel => ("label", "a label is not empty".to_string()),
         UsageProblem::Range => ("min", "`min` is above `max`".to_string()),
         UsageProblem::NotFinite => (
-            "",
+            field.not_finite(),
             "the limits and the default of a float field are finite".to_string(),
         ),
         _ if field.kind == Kind::Color => (
@@ -299,10 +309,16 @@ fn field_error(problem: UsageProblem, index: usize, field: &Declared) -> Error {
         ),
         _ => ("default", "the default is from `min` to `max`".to_string()),
     };
-    Error::new(field.span_of(key), message)
+    field.error_at(key, message)
 }
 
 fn check_fields(fields: &[Declared]) -> Result<()> {
+    if let Some(field) = fields.get(limits::FIELDS) {
+        return Err(Error::new(
+            field.ident.span(),
+            format!("a drawing function has at most {} fields", limits::FIELDS),
+        ));
+    }
     for end in 1..=fields.len() {
         let usage = UsageInfo {
             plugin_version: 1,
@@ -312,7 +328,7 @@ fn check_fields(fields: &[Declared]) -> Result<()> {
                 .collect(),
         };
         if let Err(problem) = check_usage(&usage, None) {
-            return Err(field_error(problem, end - 1, &fields[end - 1]));
+            return Err(field_error(problem, &fields[end - 1]));
         }
     }
     Ok(())
@@ -358,6 +374,14 @@ fn definition(field: &Declared, sdk: &TokenStream) -> TokenStream {
     }
 }
 
+fn converted(ty: &Type, sdk_type: &TokenStream, value: &TokenStream) -> TokenStream {
+    let convert = quote_spanned!(ty.span()=> let convert: fn(#sdk_type) -> #ty = |value| value;);
+    quote!({
+        #convert
+        convert(#value)
+    })
+}
+
 fn reading(field: &Declared, sdk: &TokenStream) -> TokenStream {
     let ident = field.ident;
     let name = &field.api.name;
@@ -368,8 +392,16 @@ fn reading(field: &Declared, sdk: &TokenStream) -> TokenStream {
         Kind::Choice => quote!(
             <#ty as #sdk::Choice>::from_value(#sdk::arguments::choice(values, #name)?)?
         ),
-        Kind::Color => quote!(#sdk::arguments::color(values, #name)?),
-        Kind::Seed => quote!(#sdk::arguments::seed(values, #name)?),
+        Kind::Color => converted(
+            ty,
+            &quote!(#sdk::Color),
+            &quote!(#sdk::arguments::color(values, #name)?),
+        ),
+        Kind::Seed => converted(
+            ty,
+            &quote!(#sdk::Seed),
+            &quote!(#sdk::arguments::seed(values, #name)?),
+        ),
     };
     quote!(#ident: #value)
 }

@@ -38,8 +38,8 @@ fn only_one(attributes: &[&Attribute], name: &str) -> Result<Option<LitStr>> {
     match attributes {
         [] => Ok(None),
         [attribute] => attribute.parse_args::<LitStr>().map(Some),
-        [_, again, ..] => Err(Error::new(
-            again.span(),
+        [_, again, ..] => Err(Error::new_spanned(
+            again,
             format!("an item has one `#[{name}(...)]`"),
         )),
     }
@@ -91,13 +91,8 @@ fn usage(items: &[Item]) -> UsageInfo {
     }
 }
 
-fn item_error(problem: UsageProblem, index: usize, items: &[Item]) -> Error {
-    let item = &items[index];
+fn item_error(problem: UsageProblem, item: &Item) -> Error {
     let (span, message) = match problem {
-        UsageProblem::Limit if index >= limits::CHOICE_ITEMS => (
-            item.variant.ident.span(),
-            format!("a choice has at most {} items", limits::CHOICE_ITEMS),
-        ),
         UsageProblem::Limit if item.value().len() > limits::TEXT_BYTES => (
             item.value_span(),
             format!("a value has at most {} bytes", limits::TEXT_BYTES),
@@ -127,9 +122,15 @@ fn check(input: &DeriveInput, items: &[Item]) -> Result<()> {
             "a choice has at least one item",
         ));
     }
+    if let Some(item) = items.get(limits::CHOICE_ITEMS) {
+        return Err(Error::new(
+            item.variant.ident.span(),
+            format!("a choice has at most {} items", limits::CHOICE_ITEMS),
+        ));
+    }
     for end in 1..=items.len() {
         if let Err(problem) = check_usage(&usage(&items[..end]), None) {
-            return Err(item_error(problem, end - 1, items));
+            return Err(item_error(problem, &items[end - 1]));
         }
     }
     Ok(())

@@ -1,0 +1,5 @@
+error: an integer field needs `min`
+ --> tests/compile_fail/integer_field_without_min.rs:7:5
+  |
+7 |     points: i32,
+  |     ^^^^^^

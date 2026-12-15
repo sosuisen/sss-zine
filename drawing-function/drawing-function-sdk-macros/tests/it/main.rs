@@ -28,9 +28,10 @@ fn arguments_are_derived_only_for_a_struct_with_named_fields_and_no_generic_para
     ]);
 }
 
-// 構造体には、drawing_functionの属性が1つ要る。属性には、名前とプラグインバージョンが要り、知らない属性と、2回書いた属性は、コンパイルを止める。
+// 構造体には、drawing_functionの属性が1つ要る。属性には、文字列の名前とプラグインバージョンが要る。知らない属性と、2回書いた属性は、コンパイルを止める。
 #[test]
-fn the_struct_needs_one_attribute_with_a_name_and_a_plugin_version_and_no_other_key() {
+fn the_struct_needs_one_attribute_with_a_string_name_and_a_plugin_version_and_no_unknown_or_repeated_key()
+ {
     fail(&[
         "function_without_its_attribute",
         "function_attribute_twice",
@@ -72,8 +73,11 @@ fn a_field_needs_one_field_attribute_with_only_the_keys_of_its_type() {
 fn each_type_needs_its_required_attributes() {
     fail(&[
         "integer_field_without_a_label",
+        "integer_field_without_min",
         "integer_field_without_max",
+        "integer_field_without_a_default",
         "float_field_without_min",
+        "float_field_without_max",
         "float_field_without_a_default",
         "choice_field_without_a_default",
         "color_field_without_a_default",
@@ -126,10 +130,12 @@ fn a_number_attribute_takes_a_number_literal_that_fits_the_type() {
     ]);
 }
 
-// 整数、小数、色、シードでない型のフィールドは、選択のフィールドである。選択のフィールドの型は、Choiceを付けた列挙型であり、既定値は、その列挙型の列挙子である。
+// 型は、パスの最後の名前で決まる。Color、Seedという名前の型は、SDKの色とシードとして扱われ、それ以外の型でないときは、型の所でコンパイルが止まる。i32、f64、Color、Seedでない型のフィールドは、選択のフィールドである。選択のフィールドの型は、Choiceを付けた列挙型であり、既定値は、その列挙型の列挙子である。
 #[test]
-fn a_choice_field_has_an_enum_with_choice_and_one_of_its_variants_as_the_default() {
+fn a_type_is_known_by_its_last_name_and_any_other_type_is_a_choice_of_an_enum_with_choice() {
     fail(&[
+        "own_enum_named_color",
+        "own_type_named_seed",
         "not_a_choice",
         "tuple_field",
         "choice_default_of_another_type",
@@ -182,7 +188,7 @@ fn the_items_follow_the_rules_of_the_api() {
     ]);
 }
 
-// 上限ちょうどのもの（1024バイトの文字、64個のフィールド、256個の項目、i32の端、最小と等しい最大）と、大文字と小文字だけが違う値は、コンパイルでき、そのまま使われる。
+// 上限ちょうどのもの（1024バイトの文字、64個のフィールド、256個の項目、i32の端、最小と等しい最大）と、大文字と小文字だけが違う値は、コンパイルでき、そのまま定義される。
 #[test]
 fn what_is_just_at_the_limits_and_values_that_differ_only_in_case_compile() {
     pass(&[
@@ -191,4 +197,10 @@ fn what_is_just_at_the_limits_and_values_that_differ_only_in_case_compile() {
         "limits_that_meet",
         "values_that_differ_in_case",
     ]);
+}
+
+// 別のモジュールの選択、別名のパスの色とシード、括弧やマクロの中の型、大文字の色、valuesという名前のフィールドも、コンパイルでき、定義され、読み取られる。
+#[test]
+fn types_by_other_paths_and_a_field_named_values_are_defined_and_read() {
+    pass(&["paths_and_names"]);
 }

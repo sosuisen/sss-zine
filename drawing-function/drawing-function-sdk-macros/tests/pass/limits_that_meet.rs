@@ -11,6 +11,14 @@ struct Star {
 
 fn main() {
     assert_eq!(
+        Star::fields()[0].field_type,
+        FieldType::Integer {
+            min: 3,
+            max: 3,
+            default: 3
+        }
+    );
+    assert_eq!(
         Star::fields()[1].field_type,
         FieldType::Integer {
             min: i32::MIN,
