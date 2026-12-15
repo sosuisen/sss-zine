@@ -32,7 +32,7 @@ pub enum UsageFailure {
     NotLoaded,
     /// The plugin has no way of drawing for the plugin version.
     Incompatible,
-    /// The call broke: a trap, a limit, or exports of another type.
+    /// The call broke: a trap or a limit. Or the plugin said incompatible when no version was asked for.
     Failed,
     /// The plugin returned fields that break a rule of the API.
     Invalid(UsageProblem),
@@ -61,6 +61,10 @@ pub struct Drawing {
     /// The size that the root element of the SVG gives.
     pub size: SvgSize,
 }
+
+const INSTANCES: usize = 16;
+const TABLES: usize = 16;
+const TABLE_ELEMENTS: usize = 100_000;
 
 struct Loaded {
     metadata: Metadata,
@@ -158,7 +162,12 @@ impl Host {
         let usage: UsageInfo = plugin
             .call_usage(&mut store, plugin_version)
             .map_err(|_| UsageFailure::Failed)?
-            .map_err(|bindings::UsageError::IncompatiblePluginVersion| UsageFailure::Incompatible)?
+            .map_err(
+                |bindings::UsageError::IncompatiblePluginVersion| match plugin_version {
+                    Some(_) => UsageFailure::Incompatible,
+                    None => UsageFailure::Failed,
+                },
+            )?
             .into();
         check_usage(&usage, plugin_version).map_err(UsageFailure::Invalid)?;
         Ok(usage)
@@ -192,9 +201,14 @@ impl Host {
         let loaded = self.plugins.get(location)?;
         let limits = StoreLimitsBuilder::new()
             .memory_size(limits::MEMORY_BYTES)
+            .memories(1)
+            .instances(INSTANCES)
+            .tables(TABLES)
+            .table_elements(TABLE_ELEMENTS)
             .build();
         let mut store = Store::new(&self.engine, limits);
         store.limiter(|limits| limits);
+        store.set_hostcall_fuel(limits::MEMORY_BYTES);
         let instance = store
             .set_fuel(limits::FUEL)
             .and_then(|()| loaded.plugin.instantiate(&mut store))
@@ -209,6 +223,7 @@ fn refusal(error: bindings::DrawError) -> DrawFailure {
         bindings::DrawError::IncompatiblePluginVersion => DrawFailure::Incompatible,
         bindings::DrawError::Invalid(errors) => {
             let fits = !errors.is_empty()
+                && errors.len() <= limits::FIELDS
                 && errors.iter().all(|error| {
                     error.name.len() <= limits::TEXT_BYTES
                         && error.message.len() <= limits::TEXT_BYTES
