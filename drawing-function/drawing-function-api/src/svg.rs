@@ -23,7 +23,7 @@ pub enum SvgProblem {
     Unreadable,
 }
 
-/// Checks only the limits of an SVG: its length and the depth of its elements.
+/// Checks only the limits of an SVG, and returns its drawing amount.
 ///
 /// It does not read the size. A broken document passes, unless it goes over a limit before the
 /// place where it breaks.
@@ -31,10 +31,14 @@ pub enum SvgProblem {
 /// # Errors
 ///
 /// Returns [`SvgProblem::TooLong`] or [`SvgProblem::TooDeep`] when the SVG is over a limit.
-pub fn check_svg_limits(svg: &str) -> Result<(), SvgProblem> {
-    match walk(svg, |_| Ok(())) {
+pub fn check_svg_limits(svg: &str) -> Result<u32, SvgProblem> {
+    let mut amount = 0;
+    match walk(svg, |_| {
+        amount += 1;
+        Ok(())
+    }) {
         Err(problem @ (SvgProblem::TooLong | SvgProblem::TooDeep)) => Err(problem),
-        Ok(_) | Err(SvgProblem::Unreadable) => Ok(()),
+        Ok(_) | Err(SvgProblem::Unreadable) => Ok(amount),
     }
 }
 

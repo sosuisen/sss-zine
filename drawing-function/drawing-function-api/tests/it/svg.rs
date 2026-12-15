@@ -214,7 +214,7 @@ fn limit_check_rejects_an_svg_longer_than_the_limit() {
         &" ".repeat(limits::SVG_BYTES - empty.len() + 1),
     );
 
-    assert_eq!(check_svg_limits(&fits), Ok(()));
+    assert_eq!(check_svg_limits(&fits), Ok(1));
     assert_eq!(check_svg_limits(&long), Err(SvgProblem::TooLong));
 }
 
@@ -229,7 +229,7 @@ fn limit_check_rejects_an_svg_deeper_than_the_limit() {
         )
     };
 
-    assert_eq!(check_svg_limits(&nested(limits::SVG_DEPTH)), Ok(()));
+    assert_eq!(check_svg_limits(&nested(limits::SVG_DEPTH)), Ok(100));
     assert_eq!(
         check_svg_limits(&nested(limits::SVG_DEPTH + 1)),
         Err(SvgProblem::TooDeep)
@@ -240,6 +240,6 @@ fn limit_check_rejects_an_svg_deeper_than_the_limit() {
 #[test]
 fn limit_check_lets_a_broken_document_pass() {
     for broken in ["", "not xml", r#"<svg width="2" height="3"><g></svg>"#] {
-        assert_eq!(check_svg_limits(broken), Ok(()), "{broken:?}");
+        assert!(check_svg_limits(broken).is_ok(), "{broken:?}");
     }
 }
