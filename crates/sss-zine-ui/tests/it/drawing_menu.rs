@@ -155,3 +155,18 @@ fn choosing_an_unusable_plugin_shows_an_error_dialog() {
     assert!(shown(&runner, PROBE_NAME).is_some());
     assert!(labelled_areas(&runner, DRAWING_OBJECT).is_empty());
 }
+
+const INVALID: &[u8] = include_bytes!("../../../drawing-function-host/tests/plugins/invalid.wasm");
+const NOT_DRAWN: &str = "図形を描けませんでした。";
+
+// `draw`がバリデーションエラーを返すと、ダイアログに、描けなかったことと、エラーの名前とメッセージが出る。
+#[test]
+fn validation_errors_of_draw_are_shown_in_the_dialog() {
+    let dir = TempDir::new().unwrap();
+
+    let runner = with_plugin(&dir, INVALID);
+
+    assert!(shown(&runner, NOT_DRAWN).is_some());
+    assert!(shown(&runner, "points: round corners need 12 points or fewer").is_some());
+    assert!(labelled_areas(&runner, DRAWING_OBJECT).is_empty());
+}
