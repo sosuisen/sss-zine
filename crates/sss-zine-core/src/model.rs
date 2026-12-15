@@ -4,9 +4,9 @@ use drawing_function_api::UsageInfo;
 
 use crate::{
     AddDrawingFailure, BackgroundImage, BackgroundImageChoice, BackgroundPlacement, DrawFailure,
-    Drawing, DrawingFunction, DrawingObject, Effect, Event, FileEffect, ImageObject,
-    ImageSelectedEvent, Object, ObjectId, RgbColor, ScreenEffect, SelectedEvent, Sheet, SheetSize,
-    TextObject, TextSelectedEvent, UsageFailure,
+    Drawing, DrawingFields, DrawingFunction, DrawingObject, DrawingPanel, Effect, Event,
+    FileEffect, ImageObject, ImageSelectedEvent, Object, ObjectId, RgbColor, ScreenEffect,
+    SelectedEvent, Sheet, SheetSize, TextObject, TextSelectedEvent, UsageFailure,
     drawing::{PendingCall, default_arguments},
     extension::{PNG_EXTENSION, with_extension},
     image_object::{DecodedImage, decode},
@@ -91,6 +91,7 @@ pub struct Model {
     pending_call: Option<PendingCall>,
     drawing_functions: Vec<DrawingFunction>,
     add_drawing_failure: Option<AddDrawingFailure>,
+    drawing_panel: Option<DrawingPanel>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -145,6 +146,7 @@ impl Model {
             pending_call: None,
             drawing_functions: Vec::new(),
             add_drawing_failure: None,
+            drawing_panel: None,
         }
     }
 
@@ -179,6 +181,13 @@ impl Model {
     /// Returns why the last drawing that the artist chose was not added.
     pub fn add_drawing_failure(&self) -> Option<&AddDrawingFailure> {
         self.add_drawing_failure.as_ref()
+    }
+
+    /// Returns what the drawing options panel shows for the selected drawing.
+    ///
+    /// It is [`None`] while no drawing is selected.
+    pub fn drawing_panel(&self) -> Option<&DrawingPanel> {
+        self.drawing_panel.as_ref()
     }
 
     /// Returns the sheet, if it is made.
@@ -939,6 +948,7 @@ impl Model {
         self.pending_call = Some(PendingCall::AddDraw {
             plugin: plugin.clone(),
             plugin_version: usage.plugin_version,
+            fields: usage.fields,
             arguments: arguments.clone(),
         });
         vec![Effect::File(FileEffect::CallDraw {
@@ -952,6 +962,7 @@ impl Model {
         let Some(PendingCall::AddDraw {
             plugin,
             plugin_version,
+            fields,
             arguments,
         }) = self.pending_call.take()
         else {
@@ -972,6 +983,10 @@ impl Model {
         let (width, height) = (frame_side(size.width), frame_side(size.height));
         let id = ObjectId(self.next_object_id);
         self.next_object_id += 1;
+        let values = arguments
+            .iter()
+            .map(|argument| argument.value.clone())
+            .collect();
         sheet.objects.push(Object::Drawing(DrawingObject {
             id,
             plugin,
@@ -984,6 +999,11 @@ impl Model {
             y: (center.1 - height as f32 / 2.).round() as i32,
         }));
         self.select(Selection::DrawingSelected(id));
+        self.drawing_panel = Some(DrawingPanel::Fields(DrawingFields {
+            fields,
+            values,
+            failure: None,
+        }));
         self.artist_acted();
     }
 
