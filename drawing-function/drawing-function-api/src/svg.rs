@@ -20,6 +20,8 @@ pub enum SvgProblem {
     TooLong,
     /// The elements are nested deeper than [`limits::SVG_DEPTH`].
     TooDeep,
+    /// The drawing amount is over [`limits::SVG_DRAWING`].
+    TooMuchToDraw,
     /// The document is broken, or its root is not `svg`, or the root has no plain `width` and `height`.
     Unreadable,
 }
@@ -31,12 +33,15 @@ pub enum SvgProblem {
 ///
 /// # Errors
 ///
-/// Returns [`SvgProblem::TooLong`] or [`SvgProblem::TooDeep`] when the SVG is over a limit.
+/// Returns [`SvgProblem::TooLong`], [`SvgProblem::TooDeep`] or [`SvgProblem::TooMuchToDraw`]
+/// when the SVG is over a limit.
 pub fn check_svg_limits(svg: &str) -> Result<u32, SvgProblem> {
     let mut tree = Tree::default();
     match walk(svg, &mut tree, |_| Ok(())) {
-        Err(problem @ (SvgProblem::TooLong | SvgProblem::TooDeep)) => Err(problem),
-        Ok(_) | Err(SvgProblem::Unreadable) => Ok(tree.amount()),
+        Ok(_) | Err(SvgProblem::Unreadable) => Some(tree.amount())
+            .filter(|amount| *amount <= limits::SVG_DRAWING)
+            .ok_or(SvgProblem::TooMuchToDraw),
+        Err(problem) => Err(problem),
     }
 }
 
