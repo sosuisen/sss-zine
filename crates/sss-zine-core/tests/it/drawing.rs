@@ -136,3 +136,25 @@ fn returned_drawing_is_added_at_the_center_and_selected() {
     assert_eq!(added.svg(), svg(200, 100));
     assert_eq!(model.selection(), Selection::DrawingSelected(added.id()));
 }
+
+fn add_drawing(model: &mut Model, drawn: Drawing) -> DrawingObject {
+    model.handle(Event::DrawingFunctionChosen {
+        plugin: STAR.to_owned(),
+        random: 7,
+    });
+    model.handle(Event::UsageReturned(Ok(star_usage())));
+    model.handle(Event::DrawReturned(Ok(drawn)));
+    drawings_of(model).pop().unwrap()
+}
+
+// 枠の幅と高さは、SVGの幅と高さを整数に丸め、1から16384の間に収めたものである。
+#[test]
+fn frame_size_is_rounded_and_kept_between_1_and_16384() {
+    let mut model = model_with_sheet();
+
+    let small = add_drawing(&mut model, drawing(150.5, 0.4));
+    let large = add_drawing(&mut model, drawing(16384.4, 1e300));
+
+    assert_eq!((small.width(), small.height()), (151, 1));
+    assert_eq!((large.width(), large.height()), (16384, 16384));
+}
