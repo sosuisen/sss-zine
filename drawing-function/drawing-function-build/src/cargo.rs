@@ -27,6 +27,9 @@ fn module(manifest_dir: &Path) -> Result<Vec<u8>, Failure> {
     let output = Command::new(cargo)
         .args(["build", "--lib", "--release", "--target", TARGET])
         .arg("--message-format=json-render-diagnostics")
+        // Without the path, cargo would look for a package in the folders above.
+        .arg("--manifest-path")
+        .arg(manifest_dir.join("Cargo.toml"))
         .current_dir(manifest_dir)
         .env_remove("CARGO_TARGET_DIR")
         .env_remove("CARGO_BUILD_TARGET_DIR")
