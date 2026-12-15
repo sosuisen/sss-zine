@@ -9,6 +9,7 @@ use crate::{
     Clock, FileDialogs, FontFamilies, NewSheet,
     background_image_dialog::BackgroundImageDialog,
     confirm_leave_dialog::ConfirmLeaveDialog,
+    drawing_picture::DrawingPictures,
     file_menu::FileMenu,
     format_dialog::{FormatDialog, FormatFocuses, FormatPlace, SelectedFormat},
     location_of,
@@ -59,6 +60,7 @@ impl Component for SheetView {
         let sheet_origin = use_state(|| None::<(f32, f32)>);
         let is_file_over = use_state(|| false);
         let handles = use_hook(ImageHandles::default);
+        let pictures = use_hook(DrawingPictures::default);
         let drag = use_state(|| None::<Drag>);
         let panel_drag = use_state(|| None::<PanelDrag>);
         let is_settings = self.is_settings;
@@ -80,6 +82,10 @@ impl Component for SheetView {
             .sheet()
             .expect("contract: the sheet screen is shown after the sheet is made");
         handles.show(sheet);
+        let display_scale = Platform::get().current_window().scale_factor;
+        if let Some(scale) = model.scale() {
+            pictures.show(sheet, scale * *display_scale.read() as f32);
+        }
         let view = SheetViewState {
             store,
             dispatcher,
@@ -89,7 +95,7 @@ impl Component for SheetView {
             is_file_over,
             drag,
             panel_drag,
-            display_scale: Platform::get().current_window().scale_factor,
+            display_scale,
             editing,
         };
 
@@ -127,7 +133,7 @@ impl Component for SheetView {
                     self.new_sheet,
                     text_tools,
                 ),
-                sheet_area(view, model, sheet, &handles, &text_focuses),
+                sheet_area(view, model, sheet, (&handles, &pictures), &text_focuses),
                 object_panel(model, &handles, panel, store, dispatcher, dialogs),
             ))
             .maybe_child(has_pending_image.then_some(BackgroundImageDialog {
@@ -662,7 +668,7 @@ fn sheet_area(
     view: SheetViewState,
     model: &Model,
     sheet: &Sheet,
-    handles: &ImageHandles,
+    handles: (&ImageHandles, &DrawingPictures),
     text_focuses: &TextFocuses,
 ) -> Rect {
     rect()
@@ -711,7 +717,7 @@ fn sheet_rect(
     view: SheetViewState,
     model: &Model,
     sheet: &Sheet,
-    handles: &ImageHandles,
+    (handles, pictures): (&ImageHandles, &DrawingPictures),
     text_focuses: &TextFocuses,
     scale: f32,
 ) -> Rect {
@@ -735,7 +741,9 @@ fn sheet_rect(
                         text_view(text, scale, layer, focus).into_element()
                     }
                 }
-                Object::Drawing(drawing) => drawing_view(drawing, None, scale, layer),
+                Object::Drawing(drawing) => {
+                    drawing_view(drawing, pictures.of(drawing), scale, layer)
+                }
             }
         }))
         .maybe_child(selected_object.map(|object| {
