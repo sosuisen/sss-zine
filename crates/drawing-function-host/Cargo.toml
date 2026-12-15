@@ -12,7 +12,7 @@ serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 # Reads the custom section with the metadata, without running the plugin.
 wasmparser = "0.264.0"
-# Only the parts that compile and run a component. No WASI, no async, no cache on the disk.
+# No WASI, no async and no cache on the disk: a plugin must not reach the outside.
 wasmtime = { version = "51.0.1", default-features = false, features = ["runtime", "cranelift", "component-model", "std"] }
 
 [dev-dependencies]

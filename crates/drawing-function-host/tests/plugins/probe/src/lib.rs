@@ -12,9 +12,9 @@ pub static METADATA: [u8; 77] =
 
 static CALLS: AtomicU32 = AtomicU32::new(0);
 
-const MODES: [&str; 11] = [
+const MODES: [&str; 12] = [
     "star", "loop", "memory", "invalid", "empty-invalid", "long-message", "no-size", "deep", "long",
-    "calls", "not-finite",
+    "calls", "long-name", "many-errors",
 ];
 
 fn integer(name: &str, min: i32, max: i32, default: i32) -> Field {
@@ -81,6 +81,9 @@ struct Probe;
 
 impl Guest for Probe {
     fn usage(plugin_version: Option<u32>) -> Result<UsageInfo, UsageError> {
+        if cfg!(feature = "refusing") {
+            return Err(UsageError::IncompatiblePluginVersion);
+        }
         match plugin_version.unwrap_or(1) {
             1 => Ok(UsageInfo { plugin_version: 1, fields: fields() }),
             2 => Ok(UsageInfo { plugin_version: 2, fields: vec![integer("a", 0, 1, 0), integer("a", 0, 1, 0)] }),
@@ -122,7 +125,13 @@ impl Guest for Probe {
             "deep" => Ok(svg(200, &format!("{}{}", "<g>".repeat(100), "</g>".repeat(100)))),
             "long" => Ok(svg(200, &" ".repeat(1024 * 1024))),
             "calls" => Ok(svg(CALLS.fetch_add(1, Ordering::Relaxed) + 1, "")),
-            "not-finite" => Ok(svg(200, &format!("<!-- {} -->", f64::from(points) * f64::NAN))),
+            "long-name" => Err(DrawError::Invalid(vec![ValidationError {
+                name: "n".repeat(1025),
+                message: "m".to_string(),
+            }])),
+            "many-errors" => Err(DrawError::Invalid(
+                (0..65).map(|_| ValidationError { name: String::new(), message: "m".to_string() }).collect(),
+            )),
             _ => Ok(star(points, ratio, &fill)),
         }
     }

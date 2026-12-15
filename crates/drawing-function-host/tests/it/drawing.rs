@@ -92,11 +92,13 @@ fn draw_returns_the_validation_errors_of_the_plugin() {
     assert_eq!(draw("invalid"), Err(DrawFailure::Invalid(errors)));
 }
 
-// 空のバリデーションエラーの並びと、長さの上限を超えるメッセージは、失敗になる。
+// 空のバリデーションエラーの並び、長さの上限を超える名前やメッセージ、多すぎるバリデーションエラーは、失敗になる。
 #[test]
 fn draw_fails_for_validation_errors_that_break_a_rule() {
     assert_eq!(draw("empty-invalid"), Err(DrawFailure::Failed));
     assert_eq!(draw("long-message"), Err(DrawFailure::Failed));
+    assert_eq!(draw("long-name"), Err(DrawFailure::Failed));
+    assert_eq!(draw("many-errors"), Err(DrawFailure::Failed));
 }
 
 // 止まらないdrawは、fuelの上限で失敗になる。

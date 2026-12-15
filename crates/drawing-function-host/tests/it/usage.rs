@@ -48,9 +48,9 @@ fn usage_without_a_version_returns_the_current_version_and_the_fields() {
     );
 }
 
-// 版を渡したusageは、その版のフィールドを返す。
+// 今の版を渡したusageは、版を省略したusageと同じ結果を返す。
 #[test]
-fn usage_with_a_version_returns_the_fields_of_that_version() {
+fn usage_with_the_current_version_returns_the_same_as_without_a_version() {
     let host = host_with_probe();
 
     assert_eq!(
@@ -98,5 +98,29 @@ fn usage_fails_for_a_plugin_that_is_not_loaded() {
     assert_eq!(
         Host::new().usage("probe.wasm", None),
         Err(UsageFailure::NotLoaded)
+    );
+}
+
+// 版を省略したusageに、互換性がないと返すプラグインは、失敗になる。版を渡したときは、互換性がないと分かる。
+#[test]
+fn usage_without_a_version_fails_when_the_plugin_says_incompatible() {
+    let host = crate::host_with(crate::REFUSING);
+
+    assert_eq!(host.usage("probe.wasm", None), Err(UsageFailure::Failed));
+    assert_eq!(
+        host.usage("probe.wasm", Some(1)),
+        Err(UsageFailure::Incompatible)
+    );
+}
+
+// 最初から上限より大きいメモリーを求めるプラグインは、usageもdrawも失敗になる。
+#[test]
+fn a_call_fails_when_the_plugin_starts_with_too_much_memory() {
+    let host = crate::host_with(crate::GREEDY);
+
+    assert_eq!(host.usage("probe.wasm", None), Err(UsageFailure::Failed));
+    assert_eq!(
+        host.draw("probe.wasm", 1, &[]),
+        Err(drawing_function_host::DrawFailure::Failed)
     );
 }
