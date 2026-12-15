@@ -1,8 +1,17 @@
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+
+use drawing_function_api::{Argument, Value};
 use freya_testing::prelude::*;
+use sss_zine_core::{MAX_SAVE_FILE_SIZE, read_zine};
 use tempfile::TempDir;
 
 use super::drawing_menu::{PANEL, PROBE, PROBE_NAME, open_menu, press, put};
 use super::format_dialog::press_deselect;
+use super::format_spacing::{input, replace};
+use super::saving::{FakeDialog, press_save, show};
 use super::selection::click_item;
 use super::sheet_size_dialog::group_area;
 use super::sheet_view::{Area, label_area, show_sheet};
@@ -90,4 +99,51 @@ fn inputs_are_listed_from_top_to_bottom_in_the_order_of_the_fields() {
         groups.iter().all(|group| inside(options, *group)),
         "{options:?} {groups:?}"
     );
+}
+
+fn saved_drawing(runner: &mut TestingRunner, path: &Path) -> (Vec<Argument>, String) {
+    press_save(runner);
+    let sheet = read_zine(&fs::read(path).unwrap(), MAX_SAVE_FILE_SIZE).unwrap();
+    let drawing = sheet.objects()[0].as_drawing().unwrap();
+    (
+        drawing.arguments().to_vec(),
+        drawing.svg().unwrap_or_default().to_owned(),
+    )
+}
+
+fn value_of(arguments: &[Argument], name: &str) -> Value {
+    arguments
+        .iter()
+        .find(|argument| argument.name == name)
+        .unwrap_or_else(|| panic!("missing: {name}"))
+        .value
+        .clone()
+}
+
+fn corners(svg: &str) -> usize {
+    svg.matches(['M', 'L']).count()
+}
+
+fn with_saved_drawing(dir: &TempDir) -> (TestingRunner, PathBuf) {
+    let path = dir.path().join("sample.zine");
+    let dialog = FakeDialog::answering(path.clone());
+    put(dir.path(), "star.wasm", PROBE);
+    let mut runner = show(dir, &dialog);
+    open_menu(&mut runner);
+    press(&mut runner, PROBE_NAME);
+    (runner, path)
+}
+
+// integerの欄に範囲の中の値を打つと、その場で、描画オブジェクトの引数とSVGが変わる。
+#[test]
+fn integer_in_range_changes_the_argument_and_the_svg() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, path) = with_saved_drawing(&dir);
+
+    replace(&mut runner, "POINTS", "7");
+
+    let (arguments, svg) = saved_drawing(&mut runner, &path);
+    assert_eq!(value_of(&arguments, "points"), Value::Integer(7));
+    assert_eq!(corners(&svg), 14, "{svg}");
+    assert_eq!(input(&runner, "POINTS").text, "7");
 }
