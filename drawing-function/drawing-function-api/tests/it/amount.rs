@@ -1,4 +1,4 @@
-use drawing_function_api::{SvgProblem, check_svg_limits, limits};
+use drawing_function_api::{CheckedSvg, SvgProblem, SvgSize, check_svg, check_svg_limits, limits};
 
 fn svg(body: &str) -> String {
     format!(
@@ -338,4 +338,20 @@ fn each_level_of_ten_uses_multiplies_the_amount_by_about_ten() {
         check_svg_limits(&nested_uses(2, 10)),
         Ok(1 + 1 + (1 + 10 * (1 + 21)))
     );
+}
+
+// 大きさを読む確かめも、描く量を返し、描く量が上限を超えたSVGを断る。
+#[test]
+fn the_check_that_reads_the_size_returns_the_amount_and_refuses_too_much_to_draw() {
+    assert_eq!(
+        check_svg(&svg("<rect/><rect/>")),
+        Ok(CheckedSvg {
+            size: SvgSize {
+                width: 10.0,
+                height: 10.0
+            },
+            amount: 3
+        })
+    );
+    assert_eq!(check_svg(&blurred(100)), Err(SvgProblem::TooMuchToDraw));
 }
