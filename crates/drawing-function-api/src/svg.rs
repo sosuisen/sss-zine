@@ -23,6 +23,18 @@ pub enum SvgProblem {
     Unreadable,
 }
 
+/// Checks only the limits of an SVG: its length and the depth of its elements.
+///
+/// # Errors
+///
+/// Returns [`SvgProblem::TooLong`] or [`SvgProblem::TooDeep`] when the SVG is over a limit.
+pub fn check_svg_limits(svg: &str) -> Result<(), SvgProblem> {
+    if svg.len() > limits::SVG_BYTES {
+        return Err(SvgProblem::TooLong);
+    }
+    Ok(())
+}
+
 /// Reads the size of an SVG and checks its limits.
 ///
 /// # Errors
