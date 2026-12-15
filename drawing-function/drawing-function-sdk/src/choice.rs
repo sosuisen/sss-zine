@@ -3,8 +3,11 @@ use drawing_function_api::ChoiceItem;
 /// The items of a choice field: an enum whose variants are the items.
 ///
 /// `#[derive(Choice)]` writes it from the variants and their attributes, and checks them
-/// against the rules of the API. A choice written by hand is not checked: the host refuses
-/// the drawing function when its items break the rules.
+/// against the rules of the API when the code compiles.
+///
+/// Take care: if you write this trait by hand, nothing checks the items when the code
+/// compiles. The host checks them in `cargo wasm`, and refuses the drawing function when they
+/// break the rules.
 pub trait Choice: Sized {
     /// Returns the items, in the order of the variants.
     fn items() -> Vec<ChoiceItem>;
