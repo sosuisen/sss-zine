@@ -903,6 +903,12 @@ impl Model {
     }
 
     fn choose_drawing_function(&mut self, plugin: String, random: u32) -> Vec<Effect> {
+        assert!(
+            self.drawing_functions
+                .iter()
+                .any(|function| function.plugin == plugin),
+            "contract: DrawingFunctionChosen must name a plugin that was read at start"
+        );
         self.pending_call = Some(PendingCall::AddUsage {
             plugin: plugin.clone(),
             random,
