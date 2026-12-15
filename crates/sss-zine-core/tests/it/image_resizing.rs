@@ -243,3 +243,37 @@ fn resize_with_a_ratio_of_zero_height_panics() {
 
     resize(&mut model, ResizeHandle::Right, (700., 0.), (200, 0));
 }
+
+fn resize_freely(model: &mut Model, handle: ResizeHandle, to: (f32, f32)) {
+    model
+        .selected_image_mut()
+        .expect("an image is selected")
+        .handle(ImageSelectedEvent::ResizedFreely {
+            handle,
+            x: to.0,
+            y: to.1,
+        });
+}
+
+// 比を保たないリサイズでは、画像の角のハンドルは、つかんだ角を、届いた点へ動かす。幅と高さは、それぞれ変わる。つかんだ角の反対の角は動かない。最初の画像は、左が400、上が350、右が600、下が450である。
+#[test]
+fn corner_handle_of_an_image_follows_the_point_when_the_resize_is_free() {
+    let cases = [
+        (
+            ResizeHandle::BottomRight,
+            (700., 460.),
+            (400, 350, 300, 110),
+        ),
+        (ResizeHandle::TopLeft, (300., 340.), (300, 340, 300, 110)),
+        (ResizeHandle::TopRight, (620., 200.), (400, 200, 220, 250)),
+        (ResizeHandle::BottomLeft, (380., 600.), (380, 350, 220, 250)),
+    ];
+
+    for (handle, to, expected) in cases {
+        let mut model = model_with_image();
+
+        resize_freely(&mut model, handle, to);
+
+        assert_eq!(frames(&model), [expected], "{handle:?}");
+    }
+}
