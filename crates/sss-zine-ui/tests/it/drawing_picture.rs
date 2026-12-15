@@ -12,14 +12,15 @@ use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 use super::exporting::export;
 use super::opening::press_open;
 use super::saving::{FakeDialog, show};
-use super::sheet_view::{painted_color, sheet_area, show_sheet_with_dialogs};
+use super::sheet_view::{painted_color, plain_png, sheet_area, show_sheet_with_dialogs};
+use super::zooming::press_with_shortcut_key;
 
 const RED: Rgba<u8> = Rgba([255, 0, 0, 255]);
 const WHITE: [u8; 3] = [255, 255, 255];
 const WINDOW: (f32, f32) = (1024., 768.);
 const SHEET_WIDTH: f32 = 300.;
 const FRAME: Frame = Frame {
-    x: 20,
+    x: 22,
     y: 30,
     width: 100,
     height: 60,
@@ -188,4 +189,115 @@ fn picture_is_drawn_at_the_scale_of_the_display() {
     let red = pure_red_in_the_middle_row(&mut runner);
 
     assert!(red >= FRAME.width as usize / 2, "{red}");
+}
+
+// 台紙を拡大すると、絵は、拡大した大きさのビットマップに描き直され、ぼやけない。125%の台紙で画面の1画素の幅になる縞は、拡大した後に、縞のまま赤く描かれる。
+#[test]
+fn picture_is_drawn_again_when_the_sheet_is_zoomed() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened(&dir, &stripes(FRAME.width * 5 / 4), 1.);
+
+    press_with_shortcut_key(&mut runner, "+");
+
+    assert_eq!(sheet_area(&runner).width, SHEET_WIDTH * 1.25);
+    let red = pure_red_in_the_middle_row(&mut runner);
+    assert!(red >= FRAME.width as usize / 2, "{red}");
+}
+
+const RED_SQUARE: &str = r##"<rect width="10" height="10" fill="#ff0000"/>"##;
+
+fn svg_of(body: &str) -> String {
+    format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="10" height="10" viewBox="0 0 10 10">{body}</svg>"#
+    )
+}
+
+fn red_on_the_screen(runner: &mut TestingRunner) -> usize {
+    let sheet = sheet_area(runner);
+    let screen = image::load_from_memory(runner.render().as_bytes())
+        .unwrap()
+        .to_rgb8();
+    let to_screen = |sheet_side: f32, length: u32| (sheet_side + length as f32) as u32;
+    (to_screen(sheet.top, FRAME.y)..to_screen(sheet.top, FRAME.y + FRAME.height))
+        .flat_map(|y| {
+            (to_screen(sheet.left, FRAME.x)..to_screen(sheet.left, FRAME.x + FRAME.width))
+                .map(move |x| (x, y))
+        })
+        .filter(|(x, y)| screen.get_pixel(*x, *y).0[..] == RED.0[..3])
+        .count()
+}
+
+fn red_of_the_opened(svg: &str) -> usize {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened(&dir, svg, 1.);
+    red_on_the_screen(&mut runner)
+}
+
+fn base64(bytes: &[u8]) -> String {
+    const LETTERS: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    bytes
+        .chunks(3)
+        .flat_map(|chunk| {
+            let bits = chunk.iter().enumerate().fold(0_u32, |bits, (index, byte)| {
+                bits | u32::from(*byte) << (16 - 8 * index)
+            });
+            (0..4).map(move |index| {
+                if index <= chunk.len() {
+                    char::from(LETTERS[(bits >> (18 - 6 * index) & 63) as usize])
+                } else {
+                    '='
+                }
+            })
+        })
+        .collect()
+}
+
+// 長さの上限を超えたSVGの描画オブジェクトは、絵を描かず、枠だけを出す。赤い四角のSVGでも、枠の中は赤くならない。
+#[test]
+fn drawing_with_a_too_long_svg_shows_only_its_frame() {
+    let padding = format!("<!--{}-->", "x".repeat(1024 * 1024));
+    let svg = svg_of(&format!("{RED_SQUARE}{padding}"));
+
+    assert_eq!(red_of_the_opened(&svg), 0);
+}
+
+// Skiaが読めないSVGの描画オブジェクトは、絵を描かず、枠だけを出す。DOCTYPEの中で実体を定義したSVGは、Skiaが読まないので、その実体が赤い四角でも、枠の中は赤くならない。
+#[test]
+fn drawing_with_an_svg_that_skia_cannot_read_shows_only_its_frame() {
+    let svg = format!(
+        r#"<?xml version="1.0"?><!DOCTYPE svg [<!ENTITY square '{RED_SQUARE}'>]>{}"#,
+        svg_of("&square;")
+    );
+
+    assert_eq!(red_of_the_opened(&svg), 0);
+    assert!(red_of_the_opened(&svg_of(RED_SQUARE)) > 0);
+}
+
+// SVGの文字は、描かれない。Skiaにフォントを渡さないためである。大きな赤い文字のSVGでも、枠の中は赤くならない。
+#[test]
+fn characters_of_an_svg_are_not_drawn() {
+    let svg = svg_of(r##"<text x="0" y="10" font-size="10" fill="#ff0000">MW</text>"##);
+
+    assert_eq!(red_of_the_opened(&svg), 0);
+}
+
+// SVGが外のファイルを指す画像は、描かれない。Skiaに外のファイルを読む手段を渡さないためである。`data:`で埋め込んだ同じ画像は、描かれる。
+#[test]
+fn image_in_an_outside_file_is_not_drawn_but_an_embedded_one_is() {
+    let dir = TempDir::new().unwrap();
+    let file = plain_png(dir.path(), "red.png", 10, RED.0[..3].try_into().unwrap());
+    let url = format!("file:///{}", file.display()).replace('\\', "/");
+    let embedded = format!(
+        "data:image/png;base64,{}",
+        base64(&fs::read(&file).unwrap())
+    );
+    let image = |href: &str| {
+        svg_of(&format!(
+            r#"<image xlink:href="{href}" width="10" height="10"/>"#
+        ))
+    };
+
+    assert_eq!(red_of_the_opened(&image(&url)), 0);
+    assert_eq!(red_of_the_opened(&image(&file.display().to_string())), 0);
+    assert!(red_of_the_opened(&image(&embedded)) > 0);
 }
