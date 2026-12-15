@@ -119,8 +119,8 @@ GUIの状態と状態を変えるイベントを、コアのステートマシ�
 台紙の上での操作を、選択の状態のステートマシンで表す（[ADR 003](adr/adr-003-selection-state-machine.md)）。
 状態とイベントの表は[状態とイベント](state.md)にある。
 
-- 状態は列挙型`Selection`である。列挙子は`NoSelection`、`ImageSelected`、`TextEditing`、`TextToolEntering`の4つである。
-- `NoSelection`のほかの3つは、選択されているオブジェクトの`ObjectId`を持つ。選択中なのにIDがない、という値は作れない。
+- 状態は列挙型`Selection`である。列挙子は`NoSelection`、`ImageSelected`、`TextEditing`、`TextToolEntering`、`DrawingSelected`の5つである。
+- `NoSelection`のほかの4つは、選択されているオブジェクトの`ObjectId`を持つ。選択中なのにIDがない、という値は作れない。
 - イベントの型は送ってよい状態の組ごとに分ける。
   - どの状態でも送ってよいイベントは`Event`である。
   - オブジェクトを選択しているときだけ送ってよいイベントは`SelectedEvent`である。

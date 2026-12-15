@@ -1,9 +1,15 @@
+mod drawings;
+
 use std::path::{Path, PathBuf};
 
+pub use drawings::SelectedDrawing;
+
 use crate::{
-    BackgroundImage, BackgroundImageChoice, BackgroundPlacement, Effect, Event, FileEffect,
-    ImageObject, ImageSelectedEvent, Object, ObjectId, RgbColor, ScreenEffect, SelectedEvent,
-    Sheet, SheetSize, TextObject, TextSelectedEvent,
+    AddDrawingFailure, BackgroundImage, BackgroundImageChoice, BackgroundPlacement,
+    DrawingFunction, DrawingPanel, Effect, Event, FileEffect, ImageObject, ImageSelectedEvent,
+    Object, ObjectId, RgbColor, ScreenEffect, SelectedEvent, Sheet, SheetSize, TextObject,
+    TextSelectedEvent,
+    drawing::PendingCall,
     extension::{PNG_EXTENSION, with_extension},
     image_object::{DecodedImage, decode},
     scroll::{ScrollAxis, ScrollBar},
@@ -25,6 +31,8 @@ pub enum Selection {
     TextEditing(ObjectId),
     /// A text is selected, and what the artist types goes into a field of the text tools.
     TextToolEntering(ObjectId),
+    /// A drawing is selected.
+    DrawingSelected(ObjectId),
 }
 
 /// What the artist does that leaves the sheet.
@@ -84,6 +92,10 @@ pub struct Model {
     is_asking_background_image: bool,
     pending_background_image: Option<BackgroundImage>,
     has_background_image_failed: bool,
+    pending_call: Option<PendingCall>,
+    drawing_functions: Vec<DrawingFunction>,
+    add_drawing_failure: Option<AddDrawingFailure>,
+    drawing_panel: Option<DrawingPanel>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -99,6 +111,7 @@ const DEFAULT_EXPORT_NAME: &str = "無題.png";
 const NEW_TEXT_FONT_SIZE: u32 = 32;
 const NEW_TEXT_WIDTH: u32 = 400;
 const NEW_TEXT_HEIGHT: u32 = 100;
+const MAX_FRAME_SIDE: u32 = 16384;
 
 impl Model {
     /// Starts the model without a sheet.
@@ -134,6 +147,10 @@ impl Model {
             is_asking_background_image: false,
             pending_background_image: None,
             has_background_image_failed: false,
+            pending_call: None,
+            drawing_functions: Vec::new(),
+            add_drawing_failure: None,
+            drawing_panel: None,
         }
     }
 
@@ -155,6 +172,26 @@ impl Model {
     /// When it is `false`, the drag keeps the ratio while Shift is not held.
     pub fn shift_keeps_ratio(&self) -> bool {
         self.shift_keeps_ratio
+    }
+
+    /// Returns the plugins that were in the folder of the drawing functions at the start, in
+    /// the order that the folder was read.
+    ///
+    /// It is empty until [`Event::DrawingFunctionsRead`] arrives.
+    pub fn drawing_functions(&self) -> &[DrawingFunction] {
+        &self.drawing_functions
+    }
+
+    /// Returns why the last drawing that the artist chose was not added.
+    pub fn add_drawing_failure(&self) -> Option<&AddDrawingFailure> {
+        self.add_drawing_failure.as_ref()
+    }
+
+    /// Returns what the drawing options panel shows for the selected drawing.
+    ///
+    /// It is [`None`] while no drawing is selected.
+    pub fn drawing_panel(&self) -> Option<&DrawingPanel> {
+        self.drawing_panel.as_ref()
     }
 
     /// Returns the sheet, if it is made.
@@ -250,7 +287,8 @@ impl Model {
             Selection::NoSelection => None,
             Selection::ImageSelected(id)
             | Selection::TextEditing(id)
-            | Selection::TextToolEntering(id) => self
+            | Selection::TextToolEntering(id)
+            | Selection::DrawingSelected(id) => self
                 .sheet
                 .as_ref()?
                 .objects
@@ -267,7 +305,8 @@ impl Model {
             Selection::NoSelection => None,
             Selection::ImageSelected(id)
             | Selection::TextEditing(id)
-            | Selection::TextToolEntering(id) => Some(SelectedObject { model: self, id }),
+            | Selection::TextToolEntering(id)
+            | Selection::DrawingSelected(id) => Some(SelectedObject { model: self, id }),
         }
     }
 
@@ -276,9 +315,10 @@ impl Model {
     /// The events that need a selected image go through the returned value.
     pub fn selected_image_mut(&mut self) -> Option<SelectedImage<'_>> {
         match self.selection {
-            Selection::NoSelection | Selection::TextEditing(_) | Selection::TextToolEntering(_) => {
-                None
-            }
+            Selection::NoSelection
+            | Selection::TextEditing(_)
+            | Selection::TextToolEntering(_)
+            | Selection::DrawingSelected(_) => None,
             Selection::ImageSelected(id) => Some(SelectedImage { model: self, id }),
         }
     }
@@ -288,10 +328,22 @@ impl Model {
     /// The events that need a selected text go through the returned value.
     pub fn selected_text_mut(&mut self) -> Option<SelectedText<'_>> {
         match self.selection {
-            Selection::NoSelection | Selection::ImageSelected(_) => None,
+            Selection::NoSelection
+            | Selection::ImageSelected(_)
+            | Selection::DrawingSelected(_) => None,
             Selection::TextEditing(id) | Selection::TextToolEntering(id) => {
                 Some(SelectedText { model: self, id })
             }
+        }
+    }
+
+    /// Returns the selected drawing, or [`None`] when no drawing is selected.
+    ///
+    /// The events that need a selected drawing go through the returned value.
+    pub fn selected_drawing_mut(&mut self) -> Option<SelectedDrawing<'_>> {
+        match self.selection {
+            Selection::DrawingSelected(id) => Some(SelectedDrawing { model: self, id }),
+            _ => None,
         }
     }
 
@@ -377,6 +429,8 @@ impl Model {
     /// Panics when the event breaks its contract.
     pub fn handle(&mut self, event: Event) -> Vec<Effect> {
         match event {
+            Event::Started => return vec![Effect::File(FileEffect::ReadDrawingFunctions)],
+            Event::DrawingFunctionsRead(functions) => self.drawing_functions = functions,
             Event::SheetSizeChosen(size) => return self.create_sheet(size),
             Event::BackgroundColorChosen(color) => return self.choose_background(color),
             Event::SheetSizeChanged(size) => return self.change_sheet_size(size),
@@ -390,7 +444,13 @@ impl Model {
             Event::FilesDropped { paths, at } => return self.drop_files(paths, at),
             Event::FileRead { path, at, bytes } => self.add_image(path, at, bytes),
             Event::AddTextPressed => self.add_text(),
+            Event::DrawingFunctionChosen { plugin, random } => {
+                return self.choose_drawing_function(plugin, random);
+            }
+            Event::UsageReturned(result) => return self.usage_returned(result),
+            Event::DrawReturned(result) => self.draw_returned(result),
             Event::ObjectClicked(id) => self.click_object(id),
+            Event::DrawingClicked { id, random } => return self.click_drawing(id, random),
             Event::ObjectReordered { id, to } => self.reorder_object(id, to),
             Event::ObjectDeleted(id) => self.delete_object(id),
             Event::SavePressed => return self.ask_save_path(),
@@ -430,6 +490,7 @@ impl Model {
         self.has_export_failed = false;
         self.open_failure = None;
         self.has_background_image_failed = false;
+        self.add_drawing_failure = None;
     }
 
     fn ask_background_image(&mut self) -> Vec<Effect> {
@@ -880,6 +941,7 @@ impl Model {
 
     fn select(&mut self, selection: Selection) {
         self.selection = selection;
+        self.drawing_panel = None;
     }
 
     fn view_resized(&mut self, width: f32, height: f32) {
@@ -948,6 +1010,7 @@ impl Model {
         let selection = match object {
             Object::Image(_) => Selection::ImageSelected(id),
             Object::Text(_) => Selection::TextEditing(id),
+            Object::Drawing(_) => panic!("contract: ObjectClicked must not name a drawing"),
         };
         if self.selection == Selection::TextToolEntering(id) {
             return;
@@ -987,7 +1050,8 @@ impl Model {
         sheet.objects.remove(index);
         if let Selection::ImageSelected(selected)
         | Selection::TextEditing(selected)
-        | Selection::TextToolEntering(selected) = self.selection
+        | Selection::TextToolEntering(selected)
+        | Selection::DrawingSelected(selected) = self.selection
             && selected == id
         {
             self.select(Selection::NoSelection);

@@ -2,8 +2,8 @@ use std::{cell::RefCell, collections::HashMap, mem, rc::Rc, sync::Arc};
 
 use freya::{elements::image::ImageHandle, engine::prelude::AlphaType, prelude::*};
 use sss_zine_core::{
-    BackgroundImage, ImageObject, Object, ObjectId, ResizeHandle, Sheet, TextAlign as CoreAlign,
-    TextObject, TextShadow as CoreShadow,
+    BackgroundImage, DrawingObject, ImageObject, Object, ObjectId, ResizeHandle, Sheet,
+    TextAlign as CoreAlign, TextObject, TextShadow as CoreShadow,
 };
 
 use crate::rgb::color_of;
@@ -200,6 +200,21 @@ pub(crate) fn image_view(
         .width(Size::px(object.width() as f32 * scale))
         .height(Size::px(object.height() as f32 * scale))
         .aspect_ratio(AspectRatio::None)
+        .into_element()
+}
+
+pub(crate) fn drawing_frame_view(object: &DrawingObject, scale: f32, layer: i16) -> Element {
+    rect()
+        .key(object.id())
+        .layer(layer)
+        .a11y_alt("描画オブジェクト")
+        .position(
+            Position::new_absolute()
+                .left(object.x() as f32 * scale)
+                .top(object.y() as f32 * scale),
+        )
+        .width(Size::px(object.width() as f32 * scale))
+        .height(Size::px(object.height() as f32 * scale))
         .into_element()
 }
 
