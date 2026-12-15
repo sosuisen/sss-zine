@@ -87,7 +87,7 @@ fn drawing_with_a_too_deep_svg_opens_without_a_picture() {
     assert_eq!(opened_svg(&deep), None);
 }
 
-// XMLとして壊れているSVGは確かめず、開いた描画オブジェクトは、そのSVGを絵として持つ。
+// XMLとして壊れているSVGは、XMLとしては検証せず、開いた描画オブジェクトは、そのSVGを絵として持つ。
 #[test]
 fn drawing_with_a_broken_svg_keeps_it_as_its_picture() {
     let broken = r#"<svg width="20" height="10"><g></svg>"#;

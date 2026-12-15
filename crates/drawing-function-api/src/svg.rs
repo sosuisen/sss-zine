@@ -25,7 +25,8 @@ pub enum SvgProblem {
 
 /// Checks only the limits of an SVG: its length and the depth of its elements.
 ///
-/// It does not read the size, and it lets a broken document pass.
+/// It does not read the size. A broken document passes, unless it goes over a limit before the
+/// place where it breaks.
 ///
 /// # Errors
 ///
