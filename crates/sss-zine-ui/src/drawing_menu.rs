@@ -1,5 +1,5 @@
 use freya::prelude::*;
-use sss_zine_core::{AddDrawingFailure, DrawingFunction, Event as ModelEvent};
+use sss_zine_core::{AddDrawingFailure, DrawFailure, DrawingFunction, Event as ModelEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
@@ -177,7 +177,16 @@ fn failure_dialog(
 ) -> Rect {
     let messages: Vec<String> = match failure {
         AddDrawingFailure::Unusable => vec![UNUSABLE.to_owned()],
-        AddDrawingFailure::Draw(_) => vec![NOT_DRAWN.to_owned()],
+        AddDrawingFailure::Draw(DrawFailure::Failed) => vec![NOT_DRAWN.to_owned()],
+        AddDrawingFailure::Draw(DrawFailure::Invalid(errors)) => {
+            std::iter::once(NOT_DRAWN.to_owned())
+                .chain(
+                    errors
+                        .iter()
+                        .map(|error| format!("{}: {}", error.name, error.message)),
+                )
+                .collect()
+        }
     };
     top_overlay(
         dialog_frame()
