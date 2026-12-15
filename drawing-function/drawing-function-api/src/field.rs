@@ -103,12 +103,17 @@ pub struct UsageInfo {
 impl FieldType {
     /// Returns the smallest and the largest value of a number field as one text, such as `3 – 20`.
     ///
-    /// A host shows this text beside the input. A field that is no number has no such text.
+    /// A host shows this text beside the input.
+    /// A float is written in the plain form when that takes at most 12 characters, and with an
+    /// exponent otherwise.
+    /// Returns `None` for a field that is not a number.
     #[must_use]
     pub fn range_text(&self) -> Option<String> {
         match self {
             Self::Integer { min, max, .. } => Some(format!("{min} – {max}")),
-            Self::Float { min, max, .. } => Some(format!("{min} – {max}")),
+            Self::Float { min, max, .. } => {
+                Some(format!("{} – {}", float_text(*min), float_text(*max)))
+            }
             Self::Choice { .. } | Self::Color { .. } | Self::Seed { .. } => None,
         }
     }
@@ -144,5 +149,17 @@ impl FieldType {
             (Self::Seed { .. }, Value::Seed(_)) => true,
             _ => false,
         }
+    }
+}
+
+const PLAIN_FLOAT_LENGTH: usize = 12;
+
+fn float_text(value: f64) -> String {
+    let value = value + 0.0;
+    let plain = value.to_string();
+    if plain.len() <= PLAIN_FLOAT_LENGTH {
+        plain
+    } else {
+        format!("{value:e}")
     }
 }
