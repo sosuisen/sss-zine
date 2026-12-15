@@ -1,7 +1,8 @@
 use std::{fs, path::Path};
 
-use drawing_function_host::read_metadata;
-use sss_zine_core::{DrawingFunction, DrawingFunctionMetadata};
+use drawing_function_api::UsageInfo;
+use drawing_function_host::{Host, UsageFailure as HostUsageFailure, read_metadata};
+use sss_zine_core::{DrawingFunction, DrawingFunctionMetadata, UsageFailure};
 
 const EXTENSION: &str = "wasm";
 
@@ -41,4 +42,28 @@ fn metadata(path: &Path) -> Option<DrawingFunctionMetadata> {
         name: metadata.name,
         description: metadata.description,
     })
+}
+
+pub(crate) fn usage(
+    host: &mut Host,
+    root: &Path,
+    location: &str,
+    plugin_version: Option<u32>,
+) -> Result<UsageInfo, UsageFailure> {
+    load(host, root, location)?;
+    host.usage(location, plugin_version)
+        .map_err(|failure| match failure {
+            HostUsageFailure::Incompatible => UsageFailure::Incompatible,
+            _ => UsageFailure::Unusable,
+        })
+}
+
+fn load(host: &mut Host, root: &Path, location: &str) -> Result<(), UsageFailure> {
+    if host.is_loaded(location) {
+        return Ok(());
+    }
+    let bytes = fs::read(root.join(location)).map_err(|_| UsageFailure::Unusable)?;
+    host.load(location, &bytes)
+        .map(|_| ())
+        .map_err(|_| UsageFailure::Unusable)
 }

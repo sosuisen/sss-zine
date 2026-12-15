@@ -41,7 +41,7 @@ impl Store {
 }
 
 /// The way of every event to the model, and of every effect to the one that runs it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct Dispatcher {
     infra: Infra,
 }

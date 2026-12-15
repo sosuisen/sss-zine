@@ -4100,6 +4100,7 @@ dependencies = [
 name = "sss-zine-infra"
 version = "0.0.0"
 dependencies = [
+ "drawing-function-api",
  "drawing-function-host",
  "sss-zine-core",
  "tempfile",
