@@ -431,6 +431,7 @@ impl Model {
             Event::UsageReturned(result) => return self.usage_returned(result),
             Event::DrawReturned(result) => self.draw_returned(result),
             Event::ObjectClicked(id) => self.click_object(id),
+            Event::DrawingClicked { id, random } => return self.click_drawing(id, random),
             Event::ObjectReordered { id, to } => self.reorder_object(id, to),
             Event::ObjectDeleted(id) => self.delete_object(id),
             Event::SavePressed => return self.ask_save_path(),
@@ -1083,6 +1084,24 @@ impl Model {
             self.artist_acted();
         }
         self.select(selection);
+    }
+
+    fn click_drawing(&mut self, id: ObjectId, random: u32) -> Vec<Effect> {
+        let drawing = self
+            .sheet
+            .as_ref()
+            .expect("contract: DrawingClicked must not arrive before the sheet is made")
+            .objects
+            .iter()
+            .find_map(|object| object.as_drawing().filter(|drawing| drawing.id == id))
+            .expect("contract: DrawingClicked must name a drawing on the sheet");
+        let effect = Effect::File(FileEffect::CallUsage {
+            plugin: drawing.plugin.clone(),
+            plugin_version: Some(drawing.plugin_version),
+        });
+        self.select(Selection::DrawingSelected(id));
+        self.pending_call = Some(PendingCall::PanelUsage { id, random });
+        vec![effect]
     }
 
     fn reorder_object(&mut self, id: ObjectId, to: ObjectId) {

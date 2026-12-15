@@ -4,7 +4,7 @@ use drawing_function_api::{
 use sss_zine_core::{
     AddDrawingFailure, DrawFailure, Drawing, DrawingFields, DrawingFunction,
     DrawingFunctionMetadata, DrawingObject, DrawingPanel, Effect, Event, FileEffect, Model, Object,
-    Selection, UsageFailure,
+    ObjectId, Selection, UsageFailure,
 };
 
 use super::images::model_with_sheet;

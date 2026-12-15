@@ -1,3 +1,4 @@
+use crate::ObjectId;
 use drawing_function_api::{Argument, Field, SvgSize, ValidationError, Value};
 
 /// A plugin that was in the folder of the drawing functions when the app started.
@@ -88,6 +89,10 @@ pub enum AddDrawingFailure {
 pub(crate) enum PendingCall {
     AddUsage {
         plugin: String,
+        random: u32,
+    },
+    PanelUsage {
+        id: ObjectId,
         random: u32,
     },
     AddDraw {
