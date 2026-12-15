@@ -593,3 +593,16 @@ fn drawing_function_chosen_before_the_sheet_breaks_the_contract() {
 
     choose_star(&mut model);
 }
+
+// 入力欄の値を変えることは、描き手の操作なので、`draw`の結果を待たずに、前の追加の失敗を消す。
+#[test]
+fn changing_a_value_clears_the_add_failure() {
+    let mut model = model_with_functions();
+    add_drawing(&mut model, drawing(200., 100.));
+    choose_star(&mut model);
+    model.handle(Event::UsageReturned(Err(UsageFailure::Unusable)));
+
+    change_value(&mut model, "points", Value::Integer(8));
+
+    assert_eq!(model.add_drawing_failure(), None);
+}
