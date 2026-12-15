@@ -544,3 +544,23 @@ fn clicking_the_selected_drawing_does_nothing() {
     assert_eq!(effects, []);
     assert_eq!(model.drawing_panel().cloned(), panel);
 }
+
+// 描画関数を選ぶことと、描画オブジェクトを選択することは、描き手の操作なので、前の追加の失敗を消す。
+#[test]
+fn choosing_a_function_and_clicking_a_drawing_clear_the_add_failure() {
+    let mut model = model_with_functions();
+    let added = add_drawing(&mut model, drawing(200., 100.));
+    model.handle(Event::AddTextPressed);
+    choose_star(&mut model);
+    model.handle(Event::UsageReturned(Err(UsageFailure::Unusable)));
+
+    click_drawing(&mut model, added.id(), 9);
+    let after_click = model.add_drawing_failure().cloned();
+    model.handle(Event::UsageReturned(Ok(star_usage())));
+    choose_star(&mut model);
+    model.handle(Event::UsageReturned(Err(UsageFailure::Unusable)));
+    choose_star(&mut model);
+
+    assert_eq!(after_click, None);
+    assert_eq!(model.add_drawing_failure(), None);
+}
