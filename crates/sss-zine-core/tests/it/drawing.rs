@@ -158,3 +158,13 @@ fn frame_size_is_rounded_and_kept_between_1_and_16384() {
     assert_eq!((small.width(), small.height()), (151, 1));
     assert_eq!((large.width(), large.height()), (16384, 16384));
 }
+
+// アプリが起動したことを知らせると、描画関数のフォルダーを読むエフェクトが返る。台紙が作られる前でもよい。
+#[test]
+fn start_reads_the_folder_of_the_drawing_functions() {
+    let mut model = Model::new(None);
+
+    let effects = model.handle(Event::Started);
+
+    assert_eq!(effects, [Effect::File(FileEffect::ReadDrawingFunctions)]);
+}
