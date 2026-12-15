@@ -14,6 +14,9 @@ On Ubuntu, install them with this command:
 sudo apt install build-essential libfontconfig1-dev libfreetype-dev libegl-dev libgl-dev libgles-dev libwayland-dev
 ```
 
+The screen of the app is in Japanese, and the tests measure Japanese text.
+So the tests also need a Japanese font, such as `fonts-noto-cjk` on Ubuntu.
+
 The build was checked on Ubuntu 26.04 and on the `ubuntu-latest` runner of GitHub Actions.
 The app builds and its tests pass on Linux, but the README does not list Linux as a supported OS yet.
 
@@ -179,7 +182,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace --no-fail-fast
 ```
 
-Before the commands, the job `linux` installs the libraries listed at the top of this file, except `build-essential`. The runner already has a C compiler.
+Before the commands, the job `linux` installs the libraries and the Japanese font listed at the top of this file, except `build-essential`. The runner already has a C compiler.
 
 The job `ci` passes only when the jobs `changes`, `windows`, `macos` and `linux` all pass.
 The ruleset of `main` requires the job `ci`. So a pull request needs Windows, macOS and Linux.
