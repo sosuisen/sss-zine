@@ -6,7 +6,9 @@
 
 mod field;
 pub mod limits;
+mod svg;
 mod usage;
 
 pub use field::{Argument, ChoiceItem, Field, FieldType, UsageInfo, ValidationError, Value};
+pub use svg::{SvgProblem, SvgSize, svg_size};
 pub use usage::{UsageProblem, check_usage};
