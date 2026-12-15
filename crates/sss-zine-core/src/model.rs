@@ -1,12 +1,12 @@
 use std::path::{Path, PathBuf};
 
-use drawing_function_api::UsageInfo;
+use drawing_function_api::{Argument, UsageInfo};
 
 use crate::{
     AddDrawingFailure, BackgroundImage, BackgroundImageChoice, BackgroundPlacement, DrawFailure,
-    Drawing, DrawingFields, DrawingFunction, DrawingObject, DrawingPanel, Effect, Event,
-    FileEffect, ImageObject, ImageSelectedEvent, Object, ObjectId, RgbColor, ScreenEffect,
-    SelectedEvent, Sheet, SheetSize, TextObject, TextSelectedEvent, UsageFailure,
+    Drawing, DrawingFields, DrawingFunction, DrawingObject, DrawingPanel, DrawingSelectedEvent,
+    Effect, Event, FileEffect, ImageObject, ImageSelectedEvent, Object, ObjectId, RgbColor,
+    ScreenEffect, SelectedEvent, Sheet, SheetSize, TextObject, TextSelectedEvent, UsageFailure,
     drawing::{PendingCall, default_arguments, input_values},
     extension::{PNG_EXTENSION, with_extension},
     image_object::{DecodedImage, decode},
@@ -325,6 +325,16 @@ impl Model {
             | Selection::ImageSelected(_)
             | Selection::DrawingSelected(_) => None,
             Selection::TextSelected(id) => Some(SelectedText { model: self, id }),
+        }
+    }
+
+    /// Returns the selected drawing, or [`None`] when no drawing is selected.
+    ///
+    /// The events that need a selected drawing go through the returned value.
+    pub fn selected_drawing_mut(&mut self) -> Option<SelectedDrawing<'_>> {
+        match self.selection {
+            Selection::DrawingSelected(id) => Some(SelectedDrawing { model: self, id }),
+            _ => None,
         }
     }
 
@@ -1424,6 +1434,60 @@ impl SelectedText<'_> {
                 })
             })
             .expect("contract: the selected text is on the sheet")
+    }
+}
+
+/// The selected drawing, open to the events that need a selected drawing.
+///
+/// [`Model::selected_drawing_mut`] hands it out.
+#[derive(Debug)]
+pub struct SelectedDrawing<'a> {
+    model: &'a mut Model,
+    id: ObjectId,
+}
+
+impl SelectedDrawing<'_> {
+    /// Handles an event from the screen, and returns what the outside must do next.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the panel does not show the inputs, when no field has the name, and when
+    /// the value does not fit the field.
+    pub fn handle(&mut self, event: DrawingSelectedEvent) -> Vec<Effect> {
+        let DrawingSelectedEvent::ValueChanged { name, value } = event;
+        let Some(DrawingPanel::Fields(inputs)) = &mut self.model.drawing_panel else {
+            panic!("contract: ValueChanged must arrive while the panel shows the inputs");
+        };
+        let index = inputs
+            .fields
+            .iter()
+            .position(|field| field.name == name)
+            .expect("contract: ValueChanged must name a field");
+        assert!(
+            inputs.fields[index].field_type.accepts(&value),
+            "contract: the value of ValueChanged must fit the field"
+        );
+        inputs.values[index] = value;
+        let arguments: Vec<Argument> = inputs
+            .fields
+            .iter()
+            .zip(&inputs.values)
+            .map(|(field, value)| Argument {
+                name: field.name.clone(),
+                value: value.clone(),
+            })
+            .collect();
+        let drawing = self.model.drawing(self.id);
+        let effect = Effect::File(FileEffect::CallDraw {
+            plugin: drawing.plugin.clone(),
+            plugin_version: drawing.plugin_version,
+            arguments: arguments.clone(),
+        });
+        self.model.pending_call = Some(PendingCall::PanelDraw {
+            id: self.id,
+            arguments,
+        });
+        vec![effect]
     }
 }
 

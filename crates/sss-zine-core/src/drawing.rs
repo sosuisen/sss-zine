@@ -101,6 +101,10 @@ pub(crate) enum PendingCall {
         id: ObjectId,
         random: u32,
     },
+    PanelDraw {
+        id: ObjectId,
+        arguments: Vec<Argument>,
+    },
     AddDraw {
         plugin: String,
         plugin_version: u32,

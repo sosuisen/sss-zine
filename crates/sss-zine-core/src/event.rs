@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use drawing_function_api::UsageInfo;
+use drawing_function_api::{UsageInfo, Value};
 
 use crate::{
     BackgroundImageChoice, DrawFailure, Drawing, DrawingFunction, FontSize, Leave, LetterSpacing,
@@ -512,4 +512,23 @@ pub enum TextSelectedEvent {
     ///
     /// It is handled like [`TextSelectedEvent::BoldChanged`].
     LineHeightChanged(LineHeight),
+}
+
+/// What the screen tells the selected drawing.
+///
+/// These events can be sent only while a drawing is selected.
+#[derive(Debug, Clone, PartialEq)]
+pub enum DrawingSelectedEvent {
+    /// The artist changed the value of an input in the drawing options panel.
+    ///
+    /// The random button of a seed sends it too, with the random number as the value.
+    /// The model asks to draw with all the values of the inputs, with
+    /// [`FileEffect::CallDraw`](crate::FileEffect::CallDraw).
+    /// It can be sent only while the panel shows the inputs, and the value must fit the field.
+    ValueChanged {
+        /// The name of the field.
+        name: String,
+        /// The new value.
+        value: Value,
+    },
 }
