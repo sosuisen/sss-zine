@@ -186,3 +186,81 @@ fn references_in_a_style_attribute_count_and_fill_and_stroke_there_are_paint_ref
     let painted = 2 + 2 * 2;
     assert_eq!(check_svg_limits(&source), Ok(1 + clipped + painted));
 }
+
+// `fill`と`stroke`の両方が参照を持つときは、それぞれの積を足す。
+#[test]
+fn a_fill_and_a_stroke_reference_each_add_their_product() {
+    let source = svg(concat!(
+        r#"<defs><pattern id="p"><rect/></pattern><linearGradient id="l"><stop/><stop/></linearGradient></defs>"#,
+        r##"<rect fill="url(#p)" stroke="url(#l)"/>"##,
+    ));
+
+    assert_eq!(check_svg_limits(&source), Ok(1 + 1 + 2 + 3));
+}
+
+// 同じ`id`の要素が2つあるときは、後に書かれたほうを参照する先とする。
+#[test]
+fn of_two_elements_with_the_same_id_the_later_one_is_the_target() {
+    let source = svg(concat!(
+        r##"<use xlink:href="#a"/>"##,
+        r#"<defs><g id="a"><rect/></g><g id="a"><rect/><rect/><rect/></g></defs>"#,
+    ));
+
+    assert_eq!(check_svg_limits(&source), Ok(1 + 1 + 4));
+}
+
+// SVGの中にない`id`への参照と、`#`のない値は、何も足さない。色の`#`も、その`id`がなければ何も足さない。
+#[test]
+fn a_reference_to_an_id_that_is_not_in_the_svg_adds_nothing() {
+    let source = svg(concat!(
+        r##"<use xlink:href="#missing"/>"##,
+        r#"<image href="data:image/png;base64,AAAA"/>"#,
+        r##"<rect fill="#ff0000" stroke="url(#none)"/>"##,
+    ));
+
+    assert_eq!(check_svg_limits(&source), Ok(4));
+}
+
+// 外のファイルへの参照も、`#`のあとの`id`がSVGの中にあれば、その要素への参照として数える。
+#[test]
+fn a_reference_to_another_file_counts_the_id_after_its_hash() {
+    let source = svg(concat!(
+        r#"<defs><g id="a"><rect/></g></defs>"#,
+        r##"<use xlink:href="other.svg#a"/>"##,
+    ));
+
+    assert_eq!(check_svg_limits(&source), Ok(1 + 1 + 2));
+}
+
+// 1つの要素が同じ先への参照を2つ持つときは、2つと数える。
+#[test]
+fn two_references_to_the_same_target_count_twice() {
+    let source = svg(concat!(
+        r#"<defs><g id="a"><rect/></g></defs>"#,
+        r##"<rect clip-path="url(#a)" mask="url(#a)"/>"##,
+    ));
+
+    assert_eq!(check_svg_limits(&source), Ok(1 + 1 + 2 + 2));
+}
+
+// `<pattern>`がほかの`<pattern>`を`xlink:href`で継ぐと、先の量を足す。`<clipPath>`自身に付いた`clip-path`も、同じに数える。
+#[test]
+fn references_between_defining_elements_count_by_the_same_rules() {
+    let source = svg(concat!(
+        r#"<defs>"#,
+        r#"<pattern id="base"><rect/><rect/></pattern>"#,
+        r##"<pattern id="p" xlink:href="#base"/>"##,
+        r#"<clipPath id="inner"><rect/></clipPath>"#,
+        r##"<clipPath id="outer" clip-path="url(#inner)"><rect/></clipPath>"##,
+        r#"</defs>"#,
+        r##"<rect fill="url(#p)"/>"##,
+        r##"<rect clip-path="url(#outer)"/>"##,
+    ));
+
+    let pattern = 1 + 3;
+    let outer = 1 + 1 + 2 * 40;
+    assert_eq!(
+        check_svg_limits(&source),
+        Ok(1 + (1 + pattern) + (1 + outer * 40))
+    );
+}
