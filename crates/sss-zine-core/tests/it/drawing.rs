@@ -3,8 +3,8 @@ use drawing_function_api::{
 };
 use sss_zine_core::{
     AddDrawingFailure, DrawFailure, Drawing, DrawingFields, DrawingFunction,
-    DrawingFunctionMetadata, DrawingObject, DrawingPanel, Effect, Event, FileEffect, Model, Object,
-    ObjectId, Selection, UsageFailure,
+    DrawingFunctionMetadata, DrawingObject, DrawingPanel, DrawingSelectedEvent, Effect, Event,
+    FileEffect, Model, Object, ObjectId, Selection, UsageFailure,
 };
 
 use super::images::model_with_sheet;
@@ -359,4 +359,35 @@ fn incompatible_usage_of_a_selected_drawing_shows_it() {
     model.handle(Event::UsageReturned(Err(UsageFailure::Incompatible)));
 
     assert_eq!(model.drawing_panel(), Some(&DrawingPanel::Incompatible));
+}
+
+pub(super) fn change_value(model: &mut Model, name: &str, value: Value) -> Vec<Effect> {
+    model
+        .selected_drawing_mut()
+        .unwrap()
+        .handle(DrawingSelectedEvent::ValueChanged {
+            name: name.to_owned(),
+            value,
+        })
+}
+
+// 入力欄の値が変わると、入力欄のすべての値を引数にして、描画オブジェクトのプラグインバージョンで`draw`を呼ぶエフェクトが返る。
+#[test]
+fn changed_value_calls_draw_with_all_the_values() {
+    let mut model = model_with_functions();
+    add_drawing(&mut model, drawing(200., 100.));
+
+    let effects = change_value(&mut model, "points", Value::Integer(8));
+
+    assert_eq!(
+        effects,
+        [Effect::File(FileEffect::CallDraw {
+            plugin: STAR.to_owned(),
+            plugin_version: 2,
+            arguments: vec![
+                argument("points", Value::Integer(8)),
+                argument("seed", Value::Seed(7)),
+            ],
+        })]
+    );
 }
