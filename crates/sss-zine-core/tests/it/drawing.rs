@@ -206,3 +206,16 @@ fn read_drawing_functions_are_kept_with_their_menu_names() {
         .collect();
     assert_eq!(names, ["星", "broken.wasm"]);
 }
+
+// 起動のときの一覧にない場所の描画関数を選ぶのは、契約の違反である。メニューは、一覧から作るためである。
+#[test]
+#[should_panic(expected = "contract")]
+fn choosing_a_drawing_function_out_of_the_list_breaks_the_contract() {
+    let mut model = model_with_sheet();
+    model.handle(Event::DrawingFunctionsRead(vec![star_function()]));
+
+    model.handle(Event::DrawingFunctionChosen {
+        plugin: "../outside.wasm".to_owned(),
+        random: 7,
+    });
+}
