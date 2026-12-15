@@ -75,7 +75,7 @@ fn option_panel_is_shown_only_while_a_drawing_is_selected() {
 
 const LABELS: [&str; 5] = ["Mode", "POINTS", "Ratio", "Fill", "Seed"];
 
-// 入力欄は、フィールドの定義の順に、上から下へ縦に並ぶ。表示名、解説、ラベルと入力欄の順で、どれもパネルの中にある。
+// 入力欄は、フィールドの定義の順に、上から下へ縦に並ぶ。表示名、解説、ラベルと入力欄の順で、どれもパネルの幅に収まる。パネルの高さに収まらない欄は、パネルの中で縦に送って見る。
 #[test]
 fn inputs_are_listed_from_top_to_bottom_in_the_order_of_the_fields() {
     let dir = TempDir::new().unwrap();
@@ -96,9 +96,12 @@ fn inputs_are_listed_from_top_to_bottom_in_the_order_of_the_fields() {
         assert!(pair[0].bottom() <= pair[1].top, "{groups:?}");
     }
     assert!(
-        groups.iter().all(|group| inside(options, *group)),
+        groups
+            .iter()
+            .all(|group| options.left <= group.left && group.right() <= options.right()),
         "{options:?} {groups:?}"
     );
+    assert!(inside(options, groups[0]), "{options:?} {groups:?}");
 }
 
 fn saved_drawing(runner: &mut TestingRunner, path: &Path) -> (Vec<Argument>, String) {
