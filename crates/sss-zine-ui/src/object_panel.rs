@@ -17,7 +17,6 @@ use crate::mouse_focus::let_go_after_a_mouse_press;
 use crate::{
     Clock, FileDialogs,
     background::sheet_row,
-    drawing_picture::DrawingPictures,
     icon_button::{Icon, IconButton, icon},
     location_of,
     objects::{ImageHandles, SELECTION_COLOR},
@@ -111,7 +110,7 @@ const THUMBNAIL_HEIGHT: f32 = 80.;
 
 pub(crate) fn object_panel(
     model: &Model,
-    (handles, pictures): (&ImageHandles, &DrawingPictures),
+    handles: &ImageHandles,
     panel: PanelState,
     store: State<Store>,
     dispatcher: State<Dispatcher>,
@@ -163,7 +162,7 @@ pub(crate) fn object_panel(
                         Object::Text(text) => (text.text().to_owned(), text_item(text, delete)),
                         Object::Drawing(drawing) => (
                             drawing.plugin().to_owned(),
-                            drawing_item(drawing, pictures.of(drawing), delete),
+                            drawing_item(drawing, handles.of_drawing(drawing), delete),
                         ),
                     };
                     let side = drop_side(sheet, drag, id);

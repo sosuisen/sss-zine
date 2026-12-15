@@ -6,7 +6,7 @@ use sss_zine_core::{
     TextAlign as CoreAlign, TextObject, TextShadow as CoreShadow,
 };
 
-use crate::rgb::color_of;
+use crate::{drawing_picture::DrawingPictures, rgb::color_of};
 
 pub(crate) fn sheet_paper(sheet: &Sheet, scale: f32) -> Rect {
     let size = sheet.size();
@@ -284,10 +284,14 @@ type BackgroundHandle = Option<(Arc<Vec<u8>>, ImageHandle)>;
 pub(crate) struct ImageHandles {
     objects: Rc<RefCell<HashMap<ObjectId, ImageHandle>>>,
     background: Rc<RefCell<BackgroundHandle>>,
+    drawings: DrawingPictures,
 }
 
 impl ImageHandles {
-    pub(crate) fn show(&self, sheet: &Sheet) {
+    pub(crate) fn show(&self, sheet: &Sheet, drawing_scale: Option<f32>) {
+        if let Some(scale) = drawing_scale {
+            self.drawings.show(sheet, scale);
+        }
         self.show_background(sheet.background_image());
         let mut handles = self.objects.borrow_mut();
         let mut old = mem::take(&mut *handles);
@@ -311,6 +315,10 @@ impl ImageHandles {
             .get(&image.id())
             .expect("contract: the handles are made for the sheet before an image is drawn")
             .clone()
+    }
+
+    pub(crate) fn of_drawing(&self, drawing: &DrawingObject) -> Option<ImageHandle> {
+        self.drawings.of(drawing)
     }
 }
 
