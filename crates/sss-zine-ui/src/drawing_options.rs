@@ -155,6 +155,7 @@ fn shown(value: &Value) -> String {
 fn parse(field_type: &FieldType, text: &str) -> Option<Value> {
     let value = match field_type {
         FieldType::Integer { .. } => Value::Integer(text.parse().ok()?),
+        FieldType::Float { .. } => Value::Float(text.parse().ok()?),
         _ => return None,
     };
     field_type.accepts(&value).then_some(value)
