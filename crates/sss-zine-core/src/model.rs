@@ -1170,6 +1170,9 @@ impl Model {
     }
 
     fn click_drawing(&mut self, id: ObjectId, random: u32) -> Vec<Effect> {
+        if self.selection == Selection::DrawingSelected(id) {
+            return Vec::new();
+        }
         let drawing = self
             .sheet
             .as_ref()
