@@ -938,9 +938,28 @@ impl Model {
     }
 
     fn usage_returned(&mut self, result: Result<UsageInfo, UsageFailure>) -> Vec<Effect> {
-        let Some(PendingCall::AddUsage { plugin, random }) = self.pending_call.take() else {
-            panic!("contract: UsageReturned must arrive after CallUsage");
-        };
+        match self.pending_call.take() {
+            Some(PendingCall::AddUsage { plugin, random }) => {
+                self.usage_returned_to_add(plugin, random, result)
+            }
+            Some(PendingCall::PanelUsage { .. }) => {
+                self.drawing_panel = match result {
+                    Ok(_) => None,
+                    Err(UsageFailure::Unusable) => Some(DrawingPanel::Unusable),
+                    Err(UsageFailure::Incompatible) => Some(DrawingPanel::Incompatible),
+                };
+                Vec::new()
+            }
+            _ => panic!("contract: UsageReturned must arrive after CallUsage"),
+        }
+    }
+
+    fn usage_returned_to_add(
+        &mut self,
+        plugin: String,
+        random: u32,
+        result: Result<UsageInfo, UsageFailure>,
+    ) -> Vec<Effect> {
         let Ok(usage) = result else {
             self.add_drawing_failure = Some(AddDrawingFailure::Unusable);
             return Vec::new();
