@@ -606,3 +606,44 @@ fn changing_a_value_clears_the_add_failure() {
 
     assert_eq!(model.add_drawing_failure(), None);
 }
+
+// `usage`を頼んでいないときの`UsageReturned`は、契約の違反である。
+#[test]
+#[should_panic(expected = "contract")]
+fn usage_returned_without_a_call_breaks_the_contract() {
+    let mut model = model_with_functions();
+
+    model.handle(Event::UsageReturned(Ok(star_usage())));
+}
+
+// `draw`を頼んでいないときの`DrawReturned`は、契約の違反である。
+#[test]
+#[should_panic(expected = "contract")]
+fn draw_returned_without_a_call_breaks_the_contract() {
+    let mut model = model_with_functions();
+
+    model.handle(Event::DrawReturned(Ok(drawing(200., 100.))));
+}
+
+// どの入力欄にもない名前の`ValueChanged`は、契約の違反である。
+#[test]
+#[should_panic(expected = "contract")]
+fn value_of_an_unknown_field_breaks_the_contract() {
+    let mut model = model_with_functions();
+    add_drawing(&mut model, drawing(200., 100.));
+
+    change_value(&mut model, "corners", Value::Integer(8));
+}
+
+// パネルが入力欄を出していないときの`ValueChanged`は、契約の違反である。
+#[test]
+#[should_panic(expected = "contract")]
+fn value_changed_without_the_inputs_breaks_the_contract() {
+    let mut model = model_with_functions();
+    let added = add_drawing(&mut model, drawing(200., 100.));
+    model.handle(Event::AddTextPressed);
+    click_drawing(&mut model, added.id(), 9);
+    model.handle(Event::UsageReturned(Err(UsageFailure::Unusable)));
+
+    change_value(&mut model, "points", Value::Integer(8));
+}
