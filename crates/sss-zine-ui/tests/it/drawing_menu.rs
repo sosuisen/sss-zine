@@ -1,10 +1,10 @@
 use std::{fs, path::Path};
 
-use freya::prelude::{Key, NamedKey};
+use freya::prelude::{AccessibilityRole, Key, NamedKey};
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
-use super::sheet_view::{Area, label_area, sheet_area, show_sheet};
+use super::sheet_view::{Area, area_of, label_area, sheet_area, show_sheet};
 use super::text::{add_sample_text, click, items, labelled_areas};
 
 const ADD_SHAPE: &str = "図形を追加";
@@ -256,4 +256,99 @@ fn typing_does_not_reach_the_selected_text_behind_the_menu_or_the_dialog() {
     assert!(shown(&runner, UNUSABLE).is_some());
     assert_eq!(behind_the_menu, before);
     assert_eq!(panel_names(&runner), before);
+}
+
+const LONG_NAME: &str = "a-sample-drawing-function-with-a-long-name.wasm";
+
+fn role_areas(runner: &TestingRunner, role: AccessibilityRole) -> Vec<Area> {
+    runner.find_many(|node, element| {
+        (element.accessibility().builder.role() == role).then(|| area_of(&node))
+    })
+}
+
+fn open_nested_menus(dir: &TempDir) -> TestingRunner {
+    put(dir.path(), "star.wasm", PROBE);
+    put(dir.path(), LONG_NAME, b"sample");
+    put(dir.path(), "shapes/round/circle.wasm", b"sample");
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    open_menu(&mut runner);
+    press(&mut runner, "shapes");
+    press(&mut runner, "round");
+    runner
+}
+
+// メニューとサブメニューは、内容に合う幅で出て、ウィンドウの全幅には広がらない。
+#[test]
+fn menus_are_not_as_wide_as_the_window() {
+    let dir = TempDir::new().unwrap();
+
+    let runner = open_nested_menus(&dir);
+
+    let menus = role_areas(&runner, AccessibilityRole::Menu);
+    assert_eq!(menus.len(), 3);
+    assert!(
+        menus.iter().all(|menu| menu.width < 1024. / 2.),
+        "{menus:?}"
+    );
+}
+
+// 同じメニューの項目は、いちばん長い項目と同じ幅である。
+#[test]
+fn items_of_a_menu_are_as_wide_as_the_widest_one() {
+    let dir = TempDir::new().unwrap();
+
+    let runner = open_nested_menus(&dir);
+
+    let items = role_areas(&runner, AccessibilityRole::MenuItem);
+    for menu in role_areas(&runner, AccessibilityRole::Menu) {
+        let widths: Vec<f32> = items
+            .iter()
+            .filter(|item| menu.contains(item.center()))
+            .map(|item| item.width)
+            .collect();
+        assert!(!widths.is_empty());
+        assert!(
+            widths.iter().all(|width| (width - widths[0]).abs() < 0.5),
+            "{widths:?}"
+        );
+    }
+}
+
+// 短い名前の項目も、行の右端を押せば選べる。
+#[test]
+fn a_short_item_is_chosen_at_the_right_end_of_its_row() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    put(dir.path(), LONG_NAME, b"sample");
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    open_menu(&mut runner);
+    let label = shown(&runner, PROBE_NAME).unwrap();
+    let long = shown(&runner, LONG_NAME).unwrap();
+    let row = role_areas(&runner, AccessibilityRole::MenuItem)
+        .into_iter()
+        .find(|item| item.contains(label.center()))
+        .unwrap();
+    assert!(row.right() >= long.right());
+
+    click(&mut runner, (row.right() - 2., row.center().1));
+
+    assert_eq!(labelled_areas(&runner, DRAWING_OBJECT).len(), 1);
+}
+
+// メニューは、「図形を追加」のボタンのすぐ下に、ボタンの左端にそろえて出る。
+#[test]
+fn menu_opens_just_below_the_add_shape_button() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+
+    open_menu(&mut runner);
+
+    let button = add_shape_button(&runner);
+    let menu = role_areas(&runner, AccessibilityRole::Menu)[0];
+    assert!((menu.left - button.left).abs() < 16., "{menu:?} {button:?}");
+    assert!(
+        menu.top >= button.bottom() - 1. && menu.top - button.bottom() < 16.,
+        "{menu:?} {button:?}"
+    );
 }
