@@ -64,3 +64,14 @@ fn a_reference_to_a_mask_adds_its_amount_plus_the_weight_of_a_mask() {
 
     assert_eq!(check_svg_limits(&source), Ok(1 + 1 + 3 + 1000));
 }
+
+// `filter`の参照は、先の`<filter>`の描く量に、フィルターの重み（1000）を足して足す。
+#[test]
+fn a_reference_to_a_filter_adds_its_amount_plus_the_weight_of_a_filter() {
+    let source = svg(concat!(
+        r#"<defs><filter id="f"><feGaussianBlur stdDeviation="4"/></filter></defs>"#,
+        r##"<rect filter="url(#f)"/>"##,
+    ));
+
+    assert_eq!(check_svg_limits(&source), Ok(1 + 1 + 2 + 1000));
+}
