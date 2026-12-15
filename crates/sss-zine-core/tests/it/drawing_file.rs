@@ -4,7 +4,9 @@ use std::path::PathBuf;
 
 use sss_zine_core::{DrawingObject, Event, MAX_SAVE_FILE_SIZE, Model, ReadZineError, read_zine};
 
-use super::drawing::{choose_star, drawing, drawings_of, field, model_with_functions, svg};
+use super::drawing::{
+    choose_star, click_drawing, drawing, drawings_of, field, model_with_functions, svg,
+};
 use super::reading::zip_of;
 use super::saving::{entry, manifest, saved};
 
@@ -192,4 +194,20 @@ fn file_with_a_broken_drawing_is_refused() {
             "{case}"
         );
     }
+}
+
+// 起動のときの一覧にないプラグインの描画オブジェクトを選択すると、`usage`を呼ばず、パネルはプラグインがないことを示す。
+#[test]
+fn clicking_a_drawing_of_a_missing_plugin_calls_nothing() {
+    let (mut model, _) = model_with_a_drawing();
+    let bytes = saved(&mut model);
+    let mut opened = super::images::model_with_sheet();
+    open(&mut opened, bytes);
+    let id = drawings_of(&opened)[0].id();
+
+    let effects = click_drawing(&mut opened, id, 9);
+
+    assert_eq!(effects, []);
+    assert_eq!(opened.selection(), Selection::DrawingSelected(id));
+    assert_eq!(opened.drawing_panel(), Some(&DrawingPanel::Missing));
 }
