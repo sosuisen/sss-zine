@@ -1095,11 +1095,19 @@ impl Model {
             .iter()
             .find_map(|object| object.as_drawing().filter(|drawing| drawing.id == id))
             .expect("contract: DrawingClicked must name a drawing on the sheet");
+        let is_listed = self
+            .drawing_functions
+            .iter()
+            .any(|function| function.plugin == drawing.plugin);
         let effect = Effect::File(FileEffect::CallUsage {
             plugin: drawing.plugin.clone(),
             plugin_version: Some(drawing.plugin_version),
         });
         self.select(Selection::DrawingSelected(id));
+        if !is_listed {
+            self.drawing_panel = Some(DrawingPanel::Missing);
+            return Vec::new();
+        }
         self.pending_call = Some(PendingCall::PanelUsage { id, random });
         vec![effect]
     }

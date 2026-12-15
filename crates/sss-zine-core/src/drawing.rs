@@ -61,6 +61,8 @@ pub enum DrawFailure {
 /// What the drawing options panel shows for the selected drawing (ADR 012).
 #[derive(Debug, Clone, PartialEq)]
 pub enum DrawingPanel {
+    /// The plugin was not in the folder of the drawing functions when the app started.
+    Missing,
     /// The inputs of the arguments.
     Fields(DrawingFields),
 }
