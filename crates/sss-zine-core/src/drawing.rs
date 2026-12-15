@@ -1,5 +1,34 @@
 use drawing_function_api::{Argument, Field, SvgSize, ValidationError};
 
+/// A plugin that was in the folder of the drawing functions when the app started.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DrawingFunction {
+    /// The place of the plugin, relative to the folder of the drawing functions, with `/`.
+    pub plugin: String,
+    /// The metadata of the plugin. [`None`] when it could not be read.
+    pub metadata: Option<DrawingFunctionMetadata>,
+}
+
+/// The metadata of a plugin, for the person.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DrawingFunctionMetadata {
+    /// The name of the drawing function.
+    pub name: String,
+    /// The description of the drawing function. It can be empty.
+    pub description: String,
+}
+
+impl DrawingFunction {
+    /// Returns the name in the menu: the name in the metadata, or the file name of the plugin.
+    #[must_use]
+    pub fn menu_name(&self) -> &str {
+        match &self.metadata {
+            Some(metadata) => &metadata.name,
+            None => self.plugin.rsplit('/').next().unwrap_or(&self.plugin),
+        }
+    }
+}
+
 /// Why the fields of a plugin did not come back from `usage`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UsageFailure {
