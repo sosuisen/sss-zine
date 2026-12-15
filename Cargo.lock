@@ -1225,8 +1225,21 @@ version = "0.0.0"
 dependencies = [
  "drawing-function-api",
  "drawing-function-host",
+ "drawing-function-sdk-macros",
  "wit-bindgen 0.64.1",
  "wit-component 0.264.0",
+]
+
+[[package]]
+name = "drawing-function-sdk-macros"
+version = "0.0.0"
+dependencies = [
+ "drawing-function-api",
+ "drawing-function-sdk",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+ "trybuild",
 ]
 
 [[package]]
@@ -4215,6 +4228,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8c447be3a2abfa84b2d91680c56600bd6b2873866de27b36ec911be705e291da"
 
 [[package]]
+name = "target-tuple"
+version = "1.0.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "876fef147edbcbddc8ac5cbbba92c7b86519e314e86638596c09673b2ed01e7f"
+
+[[package]]
 name = "tempfile"
 version = "3.27.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4457,6 +4476,21 @@ name = "tracing-core"
 version = "0.1.37"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "35ce68ad442924d0ecb5b35745e9f6c4acff2825ebb76cfccafacef9eed5315f"
+
+[[package]]
+name = "trybuild"
+version = "1.0.127"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4cffd62fb9c4de6cf29d1245b175a02a0e758731e63dec0eaaf25c5ad78fe259"
+dependencies = [
+ "glob",
+ "serde",
+ "serde_derive",
+ "serde_json",
+ "target-tuple",
+ "termcolor",
+ "toml",
+]
 
 [[package]]
 name = "ttf-parser"

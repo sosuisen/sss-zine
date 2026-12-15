@@ -1,0 +1,259 @@
+use drawing_function_api::check_usage;
+use drawing_function_sdk::call;
+use drawing_function_sdk::{
+    Arguments, Choice, ChoiceItem, Color, Draw, Field, FieldType, Invalid, Seed, UsageInfo,
+    ValidationError, Value, export,
+};
+
+use crate::argument;
+use crate::sample::{self, Sample};
+
+#[derive(Arguments)]
+#[drawing_function(
+    name = "星",
+    description = "頂点の数を選べる星を描きます。",
+    plugin_version = 1
+)]
+struct Star {
+    #[field(label = "頂点の数", min = 3, max = 20, default = 5)]
+    points: i32,
+    #[field(label = "線", default = Line::Solid)]
+    line: Line,
+    #[field(label = "色", default = "ffcc00ff")]
+    fill: Color,
+    #[field(label = "ゆらぎ")]
+    seed: Seed,
+}
+
+#[derive(Choice)]
+enum Line {
+    #[label("実線")]
+    Solid,
+    #[label("破線")]
+    Dashed,
+}
+
+impl Draw for Star {
+    fn draw(&self) -> Result<String, Invalid> {
+        if matches!(self.line, Line::Dashed) && self.points > 10 {
+            return Err(Invalid::field(Self::FIELD.points, "破線では10までです。"));
+        }
+        Ok(format!(
+            "{} {} {} {}",
+            self.points,
+            self.line.value(),
+            self.fill.hex(),
+            self.seed.0
+        ))
+    }
+}
+
+export!(Star);
+
+fn field(name: &str, label: &str, field_type: FieldType) -> Field {
+    Field {
+        name: name.to_string(),
+        label: label.to_string(),
+        field_type,
+    }
+}
+
+fn items(pairs: &[(&str, &str)]) -> Vec<ChoiceItem> {
+    pairs
+        .iter()
+        .map(|(value, label)| ChoiceItem {
+            value: value.to_string(),
+            label: label.to_string(),
+        })
+        .collect()
+}
+
+// ADRの例のとおりに書いた描画関数は、構造体に書いた順のフィールドを持つ。名前はRustのフィールドの名前、選択の値は列挙子の名前のままで、ゆらぎには既定値がない。
+#[test]
+fn the_example_of_the_adr_has_the_fields_in_the_order_of_the_struct() {
+    assert_eq!(
+        Star::fields(),
+        [
+            field(
+                "points",
+                "頂点の数",
+                FieldType::Integer {
+                    min: 3,
+                    max: 20,
+                    default: 5
+                }
+            ),
+            field(
+                "line",
+                "線",
+                FieldType::Choice {
+                    items: items(&[("Solid", "実線"), ("Dashed", "破線")]),
+                    default: "Solid".to_string(),
+                }
+            ),
+            field(
+                "fill",
+                "色",
+                FieldType::Color {
+                    default: "ffcc00ff".to_string()
+                }
+            ),
+            field("seed", "ゆらぎ", FieldType::Seed { default: None }),
+        ]
+    );
+    assert_eq!(
+        (Star::NAME, Star::DESCRIPTION, Star::PLUGIN_VERSION),
+        ("星", "頂点の数を選べる星を描きます。", 1)
+    );
+}
+
+// ADRの例のフィールドは、APIの確かめを通る。
+#[test]
+fn the_fields_of_the_example_of_the_adr_pass_the_check_of_the_api() {
+    let usage = UsageInfo {
+        plugin_version: Star::PLUGIN_VERSION,
+        fields: Star::fields(),
+    };
+
+    assert_eq!(check_usage(&usage, None), Ok(()));
+}
+
+// ADRの例の描画関数は、値の入った構造体として引数を受け取り、描く。
+#[test]
+fn the_example_of_the_adr_draws_from_the_values_in_the_struct() {
+    let values = [
+        argument("points", Value::Integer(12)),
+        argument("line", Value::Choice("Solid".to_string())),
+        argument("fill", Value::Color("0A1b2cff".to_string())),
+        argument("seed", Value::Seed(42)),
+    ];
+
+    assert_eq!(
+        call::draw::<Star>(1, &values),
+        Ok("12 Solid 0a1b2cff 42".to_string())
+    );
+}
+
+// ADRの例の描画関数が、型つきの名前で返したエラーは、フィールドの名前を持つ。
+#[test]
+fn an_error_named_by_the_typed_name_holds_the_name_of_the_field() {
+    let values = [
+        argument("points", Value::Integer(12)),
+        argument("line", Value::Choice("Dashed".to_string())),
+        argument("fill", Value::Color("0a1b2cff".to_string())),
+        argument("seed", Value::Seed(42)),
+    ];
+
+    assert_eq!(
+        call::draw::<Star>(1, &values),
+        Err(call::Refusal::Invalid(vec![ValidationError {
+            name: "points".to_string(),
+            message: "破線では10までです。".to_string(),
+        }]))
+    );
+}
+
+// 見本のフィールドは、属性で指定した名前と値を使う。指定のない列挙子は、名前の大文字と小文字を変えずに値にする。
+#[test]
+fn the_sample_uses_the_given_names_and_values_and_keeps_the_case_of_the_others() {
+    assert_eq!(
+        Sample::fields(),
+        [
+            field(
+                "count",
+                "数",
+                FieldType::Integer {
+                    min: 1,
+                    max: 20,
+                    default: 5
+                }
+            ),
+            field(
+                "scale",
+                "倍率",
+                FieldType::Float {
+                    min: 0.0,
+                    max: 4.0,
+                    default: 1.5
+                }
+            ),
+            field(
+                "line",
+                "線",
+                FieldType::Choice {
+                    items: items(&[("solid", "実線"), ("dashed", "破線"), ("Dotted", "点線")]),
+                    default: "solid".to_string(),
+                }
+            ),
+            field(
+                "fill",
+                "色",
+                FieldType::Color {
+                    default: "ffcc00ff".to_string()
+                }
+            ),
+            field("seed", "ゆらぎ", FieldType::Seed { default: Some(7) }),
+        ]
+    );
+}
+
+// 選択の列挙子と値は、互いに行き来できる。項目にない値は、どの列挙子にもならない。
+#[test]
+fn a_choice_turns_into_its_value_and_back() {
+    for line in [
+        sample::Line::Solid,
+        sample::Line::Dashed,
+        sample::Line::Dotted,
+    ] {
+        assert_eq!(sample::Line::from_value(line.value()), Some(line));
+    }
+    assert_eq!(sample::Line::from_value("dotted"), None);
+}
+
+#[derive(Arguments)]
+#[drawing_function(name = "生の名前", plugin_version = 1)]
+struct Raw {
+    #[field(label = "種類", min = -5, max = -1, default = -3)]
+    r#type: i32,
+    #[field(label = "大きさ", min = -2.5, max = 1, default = 0)]
+    size: f64,
+}
+
+// 生の識別子のフィールドは、r#を除いた名前で定義され、読み取られる。解説を省くと、解説は空である。負の数も書ける。
+#[test]
+fn a_raw_identifier_gives_the_name_without_its_prefix() {
+    assert_eq!(
+        Raw::fields(),
+        [
+            field(
+                "type",
+                "種類",
+                FieldType::Integer {
+                    min: -5,
+                    max: -1,
+                    default: -3
+                }
+            ),
+            field(
+                "size",
+                "大きさ",
+                FieldType::Float {
+                    min: -2.5,
+                    max: 1.0,
+                    default: 0.0
+                }
+            ),
+        ]
+    );
+    assert_eq!(Raw::DESCRIPTION, "");
+    assert_eq!(
+        Invalid::field(Raw::FIELD.r#type, "x").errors()[0].name,
+        "type"
+    );
+    let raw = Raw::read(&[
+        argument("type", Value::Integer(-2)),
+        argument("size", Value::Float(0.5)),
+    ])
+    .unwrap();
+    assert_eq!((raw.r#type, raw.size), (-2, 0.5));
+}

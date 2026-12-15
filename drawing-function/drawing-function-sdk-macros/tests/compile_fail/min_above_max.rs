@@ -1,0 +1,10 @@
+use drawing_function_sdk::Arguments;
+
+#[derive(Arguments)]
+#[drawing_function(name = "星", plugin_version = 1)]
+struct Star {
+    #[field(label = "頂点の数", min = 20, max = 3, default = 5)]
+    points: i32,
+}
+
+fn main() {}
