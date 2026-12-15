@@ -1,5 +1,8 @@
 use drawing_function_api::{Argument, Field, FieldType, SvgSize, UsageInfo, Value};
-use sss_zine_core::{Drawing, DrawingObject, Effect, Event, FileEffect, Model, Object, Selection};
+use sss_zine_core::{
+    Drawing, DrawingFunction, DrawingFunctionMetadata, DrawingObject, Effect, Event, FileEffect,
+    Model, Object, Selection,
+};
 
 use super::images::model_with_sheet;
 
@@ -167,4 +170,39 @@ fn start_reads_the_folder_of_the_drawing_functions() {
     let effects = model.handle(Event::Started);
 
     assert_eq!(effects, [Effect::File(FileEffect::ReadDrawingFunctions)]);
+}
+
+fn star_function() -> DrawingFunction {
+    DrawingFunction {
+        plugin: STAR.to_owned(),
+        metadata: Some(DrawingFunctionMetadata {
+            name: "星".to_owned(),
+            description: "星を描きます。".to_owned(),
+        }),
+    }
+}
+
+// 読んだ描画関数の一覧を、コアが持つ。メニューの名前は、メタデータの表示名で、メタデータのないプラグインはファイルの名前である。
+#[test]
+fn read_drawing_functions_are_kept_with_their_menu_names() {
+    let mut model = Model::new(None);
+    model.handle(Event::Started);
+    let broken = DrawingFunction {
+        plugin: "shapes/broken.wasm".to_owned(),
+        metadata: None,
+    };
+
+    let effects = model.handle(Event::DrawingFunctionsRead(vec![
+        star_function(),
+        broken.clone(),
+    ]));
+
+    assert_eq!(effects, []);
+    assert_eq!(model.drawing_functions(), [star_function(), broken]);
+    let names: Vec<_> = model
+        .drawing_functions()
+        .iter()
+        .map(DrawingFunction::menu_name)
+        .collect();
+    assert_eq!(names, ["星", "broken.wasm"]);
 }
