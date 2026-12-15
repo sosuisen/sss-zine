@@ -119,6 +119,7 @@ impl Component for FieldInput {
         });
         let input: Element = match &self.field.field_type {
             FieldType::Choice { items, .. } => choice(items, &self.value, &sender).into_element(),
+            FieldType::Color { .. } => color(&self.field.label, &self.value, sender).into_element(),
             _ => Input::new(setter)
                 .a11y_id(focus)
                 .on_pre_key_down(is_field_key)
@@ -190,6 +191,36 @@ fn choice(items: &[ChoiceItem], value: &Value, sender: &ValueSender) -> Select {
                 .child(item.label.clone())
                 .into_element()
         }))
+}
+
+fn color(name: &str, value: &Value, sender: ValueSender) -> Rect {
+    let code = match value {
+        Value::Color(code) => code.clone(),
+        _ => String::new(),
+    };
+    let opacity = code.get(6..8).unwrap_or("FF").to_owned();
+    let shown = code
+        .get(..6)
+        .and_then(|rgb| u32::from_str_radix(rgb, 16).ok())
+        .map_or(Color::WHITE, |rgb| {
+            let [_, red, green, blue] = rgb.to_be_bytes();
+            Color::from_rgb(red, green, blue)
+        });
+    rect()
+        .a11y_role(AccessibilityRole::Button)
+        .a11y_alt(name.to_owned())
+        .child(
+            ColorPicker::new(move |picked: Color| {
+                sender.send(Value::Color(format!(
+                    "{:02X}{:02X}{:02X}{opacity}",
+                    picked.r(),
+                    picked.g(),
+                    picked.b()
+                )));
+            })
+            .value(shown)
+            .key(&code),
+        )
 }
 
 fn shown(value: &Value) -> String {
