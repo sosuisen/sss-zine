@@ -331,6 +331,136 @@ fn image_in_an_outside_file_is_not_drawn_but_an_embedded_one_is() {
     assert!(red_of_the_opened(&image(&embedded)) > 0);
 }
 
+fn chunk(png: &mut Vec<u8>, kind: &[u8], data: &[u8]) {
+    let mut crc = flate2::Crc::new();
+    crc.update(kind);
+    crc.update(data);
+    png.extend(u32::try_from(data.len()).unwrap().to_be_bytes());
+    png.extend(kind);
+    png.extend(data);
+    png.extend(crc.sum().to_be_bytes());
+}
+
+fn black_png(width: u32, height: u32) -> Vec<u8> {
+    let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
+    let header = [width.to_be_bytes(), height.to_be_bytes()].concat();
+    chunk(&mut png, b"IHDR", &[&header[..], &[1, 0, 0, 0, 0]].concat());
+    let row = vec![0; width.div_ceil(8) as usize + 1];
+    let mut pixels = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::best());
+    for _ in 0..height {
+        pixels.write_all(&row).unwrap();
+    }
+    chunk(&mut png, b"IDAT", &pixels.finish().unwrap());
+    chunk(&mut png, b"IEND", &[]);
+    png
+}
+
+fn black_png_beside_a_red_rect(width: u32, height: u32) -> String {
+    let image = base64(&black_png(width, height));
+    svg_of(&format!(
+        r##"<image width="5" height="10" xlink:href="data:image/png;base64,{image}"/><rect x="5" width="5" height="10" fill="#ff0000"/>"##
+    ))
+}
+
+fn dark_pixels(picture: &RgbaImage) -> usize {
+    picture
+        .pixels()
+        .filter(|pixel| pixel.0[..3].iter().all(|channel| *channel < 128))
+        .count()
+}
+
+// 埋め込んだ画像の画素の数が上限（4096×4096）を超えると、その画像だけを描かず、SVGのほかの部分は描く。4097×4096の黒い画像の右に赤い長方形を置いたSVGでは、書き出したPNGの枠の右半分だけが赤く、黒い画素はない。
+#[test]
+fn embedded_image_over_the_pixel_limit_is_not_drawn_but_the_rest_is() {
+    let picture = exported(SHEET, FRAME, &black_png_beside_a_red_rect(4097, 4096));
+
+    assert_eq!(dark_pixels(&picture), 0);
+    assert_eq!(
+        red_pixels(&picture).len(),
+        (FRAME.width / 2 * FRAME.height) as usize
+    );
+}
+
+// 埋め込んだ画像の画素の数が、ちょうど上限（4096×4096）なら、描く。4096×4096の黒い画像は、縦横の比を保って、枠の左半分の中ほどを黒くする。
+#[test]
+fn embedded_image_of_the_pixel_limit_is_drawn() {
+    let picture = exported(SHEET, FRAME, &black_png_beside_a_red_rect(4096, 4096));
+
+    assert_eq!(
+        dark_pixels(&picture),
+        (FRAME.width / 2 * FRAME.height / 2) as usize
+    );
+}
+
+// PNG、JPEG、WebP、GIF、BMPで埋め込んだ画像は、描く。赤い画像は、枠を赤くする。
+#[test]
+fn embedded_images_of_the_formats_that_skia_reads_are_drawn() {
+    let red = RgbaImage::from_pixel(10, 10, RED);
+    for (format, mime) in [
+        (image::ImageFormat::Png, "png"),
+        (image::ImageFormat::Jpeg, "jpeg"),
+        (image::ImageFormat::WebP, "webp"),
+        (image::ImageFormat::Gif, "gif"),
+        (image::ImageFormat::Bmp, "bmp"),
+    ] {
+        let mut bytes = Cursor::new(Vec::new());
+        if format == image::ImageFormat::Jpeg {
+            image::DynamicImage::ImageRgba8(red.clone())
+                .to_rgb8()
+                .write_to(&mut bytes, format)
+                .unwrap();
+        } else {
+            red.write_to(&mut bytes, format).unwrap();
+        }
+        let svg = svg_of(&format!(
+            r#"<image width="10" height="10" xlink:href="data:image/{mime};base64,{}"/>"#,
+            base64(bytes.get_ref())
+        ));
+
+        let picture = exported(SHEET, FRAME, &svg);
+
+        let reddish = picture
+            .pixels()
+            .filter(|pixel| pixel.0[0] > 200 && pixel.0[1] < 60 && pixel.0[2] < 60)
+            .count();
+        assert_eq!(reddish, (FRAME.width * FRAME.height) as usize, "{mime}");
+    }
+}
+
+// `data:`で始まり、`;base64`のあとにカンマもデータもない画像は、描かず、SVGのほかの部分は描く。アプリは落ちない。
+#[test]
+fn embedded_image_without_its_data_is_not_drawn_but_the_rest_is() {
+    let svg = svg_of(
+        r##"<image width="5" height="10" xlink:href="data:image/png;base64"/><rect x="5" width="5" height="10" fill="#ff0000"/>"##,
+    );
+
+    let picture = exported(SHEET, FRAME, &svg);
+
+    assert_eq!(
+        red_pixels(&picture).len(),
+        (FRAME.width / 2 * FRAME.height) as usize
+    );
+}
+
+// SVGがURLを指す画像は、描かず、そのURLに接続もしない。
+#[test]
+fn image_at_a_url_is_not_fetched() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let url = format!("http://{}/red.png", listener.local_addr().unwrap());
+    let svg = svg_of(&format!(
+        r#"<image width="10" height="10" xlink:href="{url}"/>"#
+    ));
+
+    let picture = exported(SHEET, FRAME, &svg);
+
+    assert!(red_pixels(&picture).is_empty());
+    assert_eq!(
+        listener.accept().unwrap_err().kind(),
+        std::io::ErrorKind::WouldBlock
+    );
+}
+
 // 台紙に収まる描画オブジェクトは、画面のビットマップの上限（2048×2048の画素）を超えても、書き出したPNGでは、台紙の画素の数で描かれ、ぼやけない。2100pxの四角の台紙を埋める枠では、1画素の幅の縞が、縞のまま赤と白に描かれる。
 #[test]
 fn png_draws_a_picture_larger_than_the_screen_limit_sharply() {
