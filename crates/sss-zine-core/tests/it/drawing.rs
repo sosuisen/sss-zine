@@ -349,3 +349,14 @@ fn failed_usage_of_a_selected_drawing_shows_an_unusable_plugin() {
     assert_eq!(model.drawing_panel(), Some(&DrawingPanel::Unusable));
     assert_eq!(model.add_drawing_failure(), None);
 }
+
+// 描画オブジェクトを選択したときの`usage`が互換性がないと返すと、パネルは、互換性がないことを示す。
+#[test]
+fn incompatible_usage_of_a_selected_drawing_shows_it() {
+    let mut model = model_with_functions();
+    clicked_drawing(&mut model);
+
+    model.handle(Event::UsageReturned(Err(UsageFailure::Incompatible)));
+
+    assert_eq!(model.drawing_panel(), Some(&DrawingPanel::Incompatible));
+}
