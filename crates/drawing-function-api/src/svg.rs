@@ -80,9 +80,10 @@ fn root_size(root: &BytesStart) -> Result<SvgSize, SvgProblem> {
 }
 
 fn plain_number(text: &str) -> Option<f64> {
-    let digits = text.bytes().filter(u8::is_ascii_digit).count();
-    let dots = text.bytes().filter(|byte| *byte == b'.').count();
-    if digits == 0 || dots > 1 || digits + dots != text.len() || text.ends_with('.') {
+    let plain = text
+        .bytes()
+        .all(|byte| byte.is_ascii_digit() || byte == b'.');
+    if !plain || text.ends_with('.') {
         return None;
     }
     text.parse()
