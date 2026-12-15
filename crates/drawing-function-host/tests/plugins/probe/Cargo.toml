@@ -1,0 +1,25 @@
+# The test plugin of drawing-function-host. It is not a member of the workspace.
+# `cargo test -p drawing-function-host -- --ignored rebuilds` builds it into ../probe.wasm.
+[package]
+name = "probe"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+wit-bindgen = "0.64.1"
+
+[features]
+# `usage` always answers that the plugin version is incompatible.
+refusing = []
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+panic = "abort"
+
+[workspace]

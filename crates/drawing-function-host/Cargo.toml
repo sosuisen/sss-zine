@@ -1,0 +1,25 @@
+[package]
+name = "drawing-function-host"
+description = "Loads and runs the plugins of the sosuisha:drawing-function API with wasmtime"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+drawing-function-api = { path = "../drawing-function-api" }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+# Reads the custom section with the metadata, without running the plugin.
+wasmparser = "0.264.0"
+# No WASI, no async and no cache on the disk: a plugin must not reach the outside.
+wasmtime = { version = "51.0.1", default-features = false, features = ["runtime", "cranelift", "component-model", "std"] }
+
+[dev-dependencies]
+# The tests write small broken plugins as text.
+wat = "1.264.0"
+# Only the ignored test that rebuilds tests/plugins/probe.wasm uses it.
+wit-component = "0.264.0"
+
+[lints]
+workspace = true

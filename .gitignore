@@ -7,3 +7,6 @@
 # The output of cargo-mutants. Each run writes it again.
 /mutants.out/
 /mutants.out.old/
+
+# The build of the test plugin. Only tests/plugins/probe.wasm is committed.
+/crates/drawing-function-host/tests/plugins/*/target/
