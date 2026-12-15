@@ -11,6 +11,10 @@ linker = "rust-lld.exe"
 # Why `--no-rustc-wrapper`: the rustc wrapper of cargo-llvm-cov 0.9 left some crates
 # without instrumentation on Windows.
 #
+# Why `--no-cfg-coverage`: cargo-llvm-cov sets `cfg(coverage)` for every crate, also for the
+# dependencies. On Linux, the dependency tiny-xlib 0.2.5 then turns on a feature that only a
+# nightly compiler has, and the build fails. No crate of this workspace reads `cfg(coverage)`.
+#
 # These files are left out of the measurement, because no ordinary test can run them.
 # - crates/sss-zine/src/main.rs: the entry point, which opens the window
 # - crates/sss-zine-ui/src/os_dialog.rs: the file dialog of the OS, which waits for the artist
@@ -26,4 +30,4 @@ linker = "rust-lld.exe"
 #
 # `[/\\]` in the pattern: the paths have backslashes on Windows.
 [alias]
-cov = 'llvm-cov --no-rustc-wrapper -p drawing-function-api -p drawing-function-host -p drawing-function-sdk -p drawing-function-build -p sss-zine-core -p sss-zine-infra -p sss-zine-dispatcher -p sss-zine-ui --ignore-filename-regex sss-zine[/\\]src[/\\]main\.rs$|sss-zine[/\\]src[/\\]mac_menu\.rs$|sss-zine-ui[/\\]src[/\\]os_dialog\.rs$ --fail-under-lines 90'
+cov = 'llvm-cov --no-rustc-wrapper --no-cfg-coverage -p drawing-function-api -p drawing-function-host -p drawing-function-sdk -p drawing-function-build -p sss-zine-core -p sss-zine-infra -p sss-zine-dispatcher -p sss-zine-ui --ignore-filename-regex sss-zine[/\\]src[/\\]main\.rs$|sss-zine[/\\]src[/\\]mac_menu\.rs$|sss-zine-ui[/\\]src[/\\]os_dialog\.rs$ --fail-under-lines 90'
