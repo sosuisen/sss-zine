@@ -8,6 +8,7 @@
 /mutants.out/
 /mutants.out.old/
 
-# The build of the test plugin. Only tests/plugins/probe.wasm is committed.
+# The builds of the test plugins. Of the host, only tests/plugins/*.wasm is committed.
+# The tests of the SDK build their plugin each time.
 /drawing-function/drawing-function-host/tests/plugins/*/target/
 /drawing-function/drawing-function-sdk/tests/plugins/*/target/
