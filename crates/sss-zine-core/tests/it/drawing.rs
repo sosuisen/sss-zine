@@ -1,7 +1,7 @@
 use drawing_function_api::{Argument, Field, FieldType, SvgSize, UsageInfo, Value};
 use sss_zine_core::{
-    Drawing, DrawingFunction, DrawingFunctionMetadata, DrawingObject, Effect, Event, FileEffect,
-    Model, Object, Selection,
+    AddDrawingFailure, Drawing, DrawingFunction, DrawingFunctionMetadata, DrawingObject, Effect,
+    Event, FileEffect, Model, Object, Selection, UsageFailure,
 };
 
 use super::images::model_with_sheet;
@@ -223,4 +223,27 @@ fn choosing_a_drawing_function_out_of_the_list_breaks_the_contract() {
         plugin: "../outside.wasm".to_owned(),
         random: 7,
     });
+}
+
+fn choose_star(model: &mut Model) {
+    model.handle(Event::DrawingFunctionChosen {
+        plugin: STAR.to_owned(),
+        random: 7,
+    });
+}
+
+// `usage`が失敗すると、描画オブジェクトを追加せず、使えないプラグインだったことがコアに残る。
+#[test]
+fn failed_usage_adds_nothing_and_leaves_an_unusable_failure() {
+    let mut model = model_with_functions();
+    choose_star(&mut model);
+
+    let effects = model.handle(Event::UsageReturned(Err(UsageFailure::Unusable)));
+
+    assert_eq!(effects, []);
+    assert_eq!(drawings_of(&model), []);
+    assert_eq!(
+        model.add_drawing_failure(),
+        Some(&AddDrawingFailure::Unusable)
+    );
 }
