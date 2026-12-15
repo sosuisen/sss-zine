@@ -145,7 +145,7 @@ fn returned_drawing_is_added_at_the_center_and_selected() {
             argument("seed", Value::Seed(7)),
         ]
     );
-    assert_eq!(added.svg(), svg(200, 100));
+    assert_eq!(added.svg(), Some(svg(200, 100).as_str()));
     assert_eq!(model.selection(), Selection::DrawingSelected(added.id()));
 }
 
@@ -412,7 +412,7 @@ fn successful_draw_replaces_the_arguments_and_the_svg_but_not_the_frame() {
             argument("seed", Value::Seed(7)),
         ]
     );
-    assert_eq!(changed.svg(), svg(50, 60));
+    assert_eq!(changed.svg(), Some(svg(50, 60).as_str()));
     assert_eq!(
         (changed.x(), changed.y(), changed.width(), changed.height()),
         (added.x(), added.y(), added.width(), added.height())
@@ -581,7 +581,7 @@ fn successful_draw_replaces_only_the_selected_drawing() {
     assert_ne!(first.id(), second.id());
     assert_eq!(unchanged, &first);
     assert_eq!(changed.id(), second.id());
-    assert_eq!(changed.svg(), svg(50, 60));
+    assert_eq!(changed.svg(), Some(svg(50, 60).as_str()));
 }
 
 // 台紙を作る前の`DrawingFunctionChosen`は、契約の違反である。描画オブジェクトは、台紙の上にしか置けない。

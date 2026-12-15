@@ -139,6 +139,7 @@ impl Model {
             plugin_version,
             arguments,
             svg,
+            is_svg_over_limit: false,
             width,
             height,
             x: (center.0 - width as f32 / 2.).round() as i32,
