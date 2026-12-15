@@ -13,6 +13,7 @@ use super::exporting::export;
 use super::opening::press_open;
 use super::saving::{FakeDialog, show};
 use super::sheet_view::{painted_color, plain_png, sheet_area, show_sheet_with_dialogs};
+use super::text::labelled_areas;
 use super::zooming::press_with_shortcut_key;
 
 const RED: Rgba<u8> = Rgba([255, 0, 0, 255]);
@@ -330,4 +331,27 @@ fn picture_larger_than_the_limit_is_stretched_from_a_smaller_bitmap() {
             picture.get_pixel(x, y)
         );
     }
+}
+
+const THUMBNAIL: &str = "サムネイル";
+
+// オブジェクトパネルの描画オブジェクトの項目に、絵のサムネイルが出る。赤い四角のSVGなら、サムネイルの中央は赤い。
+#[test]
+fn panel_item_of_a_drawing_has_a_thumbnail_of_its_picture() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened(&dir, &svg_of(RED_SQUARE), 1.);
+
+    let [thumbnail] = labelled_areas(&runner, THUMBNAIL)[..] else {
+        panic!("one thumbnail");
+    };
+    assert_eq!(painted_color(&mut runner, thumbnail.center()), RED.0[..3]);
+}
+
+// 枠だけを出す描画オブジェクトの項目には、サムネイルは出ない。
+#[test]
+fn panel_item_of_a_drawing_without_a_picture_has_no_thumbnail() {
+    let dir = TempDir::new().unwrap();
+    let runner = opened(&dir, "not xml", 1.);
+
+    assert_eq!(labelled_areas(&runner, THUMBNAIL), []);
 }
