@@ -62,7 +62,7 @@ fn picture_size(drawing: &DrawingObject, scale: f32) -> (u32, u32) {
 fn draw_svg(svg: &str, (width, height): (u32, u32)) -> Option<ImageHandle> {
     let dom = Dom::from_str(svg, FontMgr::empty()).ok()?;
     let mut root = dom.root();
-    let size = root.intrinsic_size();
+    let size = Some(root.intrinsic_size()).filter(|size| !size.is_empty())?;
     root.set_preserve_aspect_ratio(PreserveAspectRatio::new(Align::None, Scale::Meet));
     let mut surface = raster_n32_premul((width as i32, height as i32))?;
     let canvas = surface.canvas();
