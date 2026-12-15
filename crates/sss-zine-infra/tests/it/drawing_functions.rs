@@ -1,6 +1,6 @@
 use std::{fs, path::Path};
 
-use sss_zine_core::{DrawingFunction, DrawingFunctionMetadata, Event, FileEffect};
+use sss_zine_core::{DrawingFunction, DrawingFunctionMetadata, Event, FileEffect, UsageFailure};
 use sss_zine_infra::Infra;
 use tempfile::TempDir;
 
@@ -123,4 +123,34 @@ fn calling_usage_returns_what_the_plugin_returned() {
     };
     assert_eq!(usage.plugin_version, 1);
     assert_eq!(usage.fields.len(), 5);
+}
+
+// 版を渡した`usage`に、プラグインが互換性がないと返すと、互換性がないことが届く。
+#[test]
+fn usage_tells_an_incompatible_plugin_version() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+
+    let answer = usage(&Infra::new(dir.path()), "star.wasm", Some(5));
+
+    assert_eq!(
+        answer,
+        Event::UsageReturned(Err(UsageFailure::Incompatible))
+    );
+}
+
+// プラグインのファイルがないとき、プラグインとして読めないときは、使えないプラグインであることが届く。
+#[test]
+fn usage_of_a_missing_or_broken_plugin_is_unusable() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "broken.wasm", b"sample");
+    let infra = Infra::new(dir.path());
+
+    for plugin in ["missing.wasm", "broken.wasm"] {
+        assert_eq!(
+            usage(&infra, plugin, None),
+            Event::UsageReturned(Err(UsageFailure::Unusable)),
+            "{plugin}"
+        );
+    }
 }
