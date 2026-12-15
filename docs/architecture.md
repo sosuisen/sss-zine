@@ -44,6 +44,7 @@ sss-zineのアプリのクレートは`crates/`に、描画関数のAPIに関わ
 | --- | --- | --- | --- |
 | `drawing-function/drawing-function-api` | 描画関数のAPI | 描画関数のAPI（ADR 011）の型と、純粋な確かめを持つ。sss-zineのクレートに依存しない。 | なし |
 | `drawing-function/drawing-function-host` | 描画関数のホスト | 描画関数のプラグイン（wasm）を確かめ、wasmtimeで実行する（ADR 011）。sss-zineのクレートに依存しない。 | `drawing-function-api` |
+| `drawing-function/drawing-function-sdk` | 描画関数のSDK | 描画関数のプラグインの作者が使う、トレイトと型を持つ（ADR 013）。プラグインのファイルにするときだけ、WITとつなぐ部分を作る。 | 描画関数のAPI |
 | `crates/sss-zine-core` | コア | 状態の型と、状態を変えるロジックを定義する。イベントを受け取り、エフェクトを返す。描画関数の値の型と確かめは、描画関数のAPIのものを使う（ADR 012）。 | `drawing-function-api` |
 | `crates/sss-zine-infra` | インフラ | ファイルを読み書きする。コアが返したファイルのエフェクトを実行する。描画関数のフォルダーを読み、プラグインを`drawing-function-host`で呼ぶ。コンパイルしたプラグインを、アプリが終わるまで持つ（ADR 012）。 | `sss-zine-core`、`drawing-function-host` |
 | `crates/sss-zine-dispatcher` | ディスパッチャー | イベントをコアに渡す。コアが返したファイルのエフェクトをインフラに渡し、画面のエフェクトをUIに返す。状態の値を所有する`Store`を持つ。 | `sss-zine-infra`、`sss-zine-core` |
