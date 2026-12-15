@@ -12,14 +12,17 @@ use sss_zine_core::{
 use zip::{CompressionMethod, ZipArchive};
 
 use super::images::{drop_at, encoded, file, model_with_sheet, png};
+use super::tool_entering::press_tool_field;
 
-pub(super) fn models_in_every_selection_state() -> [Model; 3] {
+pub(super) fn models_in_every_selection_state() -> [Model; 4] {
     let nothing = model_with_sheet();
     let mut image = model_with_sheet();
     drop_at(&mut image, &png("sample.png", 20, 10), 500., 400.);
     let mut text = model_with_sheet();
     text.handle(Event::AddTextPressed);
-    [nothing, image, text]
+    let mut tool = text.clone();
+    press_tool_field(&mut tool);
+    [nothing, image, text, tool]
 }
 
 pub(super) fn save_to(model: &mut Model, path: &str) -> (PathBuf, Vec<u8>) {
