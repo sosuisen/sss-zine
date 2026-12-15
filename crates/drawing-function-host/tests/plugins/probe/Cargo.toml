@@ -12,6 +12,10 @@ crate-type = ["cdylib"]
 [dependencies]
 wit-bindgen = "0.64.1"
 
+[features]
+# `usage` always answers that the plugin version is incompatible.
+refusing = []
+
 [profile.release]
 opt-level = "s"
 lto = true

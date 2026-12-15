@@ -64,17 +64,13 @@ fn does_not_load_a_plugin_without_the_exports() {
     );
 }
 
-// コンポーネントでないwasmは読み込まれない。
+// 検証に通らないコードを持つコンポーネントは読み込まれない。
 #[test]
-fn does_not_load_a_core_module() {
-    let section = METADATA.replace('"', "\\\"");
-    let module = wat::parse_str(format!(
-        r#"(module (@custom "sosuisha:drawing-function" "{section}"))"#
-    ))
-    .unwrap();
+fn does_not_load_a_component_that_does_not_validate() {
+    let broken = plugin(METADATA, "(core module (func (result i32)))");
 
     assert_eq!(
-        Host::new().load("a.wasm", &module),
+        Host::new().load("a.wasm", &broken),
         Err(PluginProblem::Compile)
     );
 }

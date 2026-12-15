@@ -101,3 +101,36 @@ fn rejects_bytes_that_are_not_wasm() {
     assert_eq!(read_metadata(b"not wasm"), Err(PluginProblem::Metadata));
     assert_eq!(read_metadata(b""), Err(PluginProblem::Metadata));
 }
+
+// コンポーネントの最上位と、入れ子のコンポーネントの中のカスタムセクションは、メタデータとして読まれない。
+#[test]
+fn reads_only_the_section_of_a_core_module_of_the_component() {
+    let section = METADATA.replace('"', "\\\"");
+    let top = wat::parse_str(format!(
+        r#"(component (@custom "sosuisha:drawing-function" "{section}"))"#
+    ))
+    .unwrap();
+    let nested = wat::parse_str(format!(
+        r#"(component (component (core module (@custom "sosuisha:drawing-function" "{section}"))))"#
+    ))
+    .unwrap();
+    let module = wat::parse_str(format!(
+        r#"(module (@custom "sosuisha:drawing-function" "{section}"))"#
+    ))
+    .unwrap();
+
+    assert_eq!(read_metadata(&top), Err(PluginProblem::Metadata));
+    assert_eq!(read_metadata(&nested), Err(PluginProblem::Metadata));
+    assert_eq!(read_metadata(&module), Err(PluginProblem::Metadata));
+}
+
+// UTF-8でない中身は読めない。
+#[test]
+fn rejects_metadata_that_is_not_utf8() {
+    let broken = wat::parse_str(
+        r#"(component (core module (@custom "sosuisha:drawing-function" "{\"api_version\":1,\"name\":\"\ff\",\"description\":\"\"}")))"#,
+    )
+    .unwrap();
+
+    assert_eq!(read_metadata(&broken), Err(PluginProblem::Metadata));
+}
