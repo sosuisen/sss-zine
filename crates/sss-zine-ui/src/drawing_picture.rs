@@ -157,6 +157,7 @@ impl Painting {
         {
             return Some(bitmap.clone());
         }
+        BITMAP_DRAWS.set(BITMAP_DRAWS.get() + 1);
         let info = ImageInfo::new_n32_premul((width, height), None);
         let mut surface = canvas
             .new_surface(&info, None)
@@ -187,6 +188,12 @@ fn fitted((width, height): (f32, f32), (area_width, area_height): (f32, f32)) ->
 
 thread_local! {
     static SVG_READS: Cell<usize> = const { Cell::new(0) };
+    static BITMAP_DRAWS: Cell<usize> = const { Cell::new(0) };
+}
+
+/// Returns how many times the screens on this thread have drawn the bitmap of a drawing object.
+pub fn bitmap_draws() -> usize {
+    BITMAP_DRAWS.get()
 }
 
 /// Returns how many times the screens on this thread have read the SVG of a drawing object.
