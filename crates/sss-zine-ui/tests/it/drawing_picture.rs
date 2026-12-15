@@ -10,6 +10,7 @@ use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use super::exporting::export;
+use super::leaving::press_open as press_open_without_changes;
 use super::opening::press_open;
 use super::saving::{FakeDialog, show};
 use super::sheet_view::{painted_color, plain_png, sheet_area, show_sheet_with_dialogs};
@@ -122,6 +123,10 @@ fn png_has_the_picture_stretched_to_the_frame() {
 
 fn opened(dir: &TempDir, svg: &str, display_scale: f64) -> TestingRunner {
     let dialog = FakeDialog::opening(file_with_a_drawing(dir.path(), SHEET, FRAME, svg));
+    opened_with(dir, &dialog, display_scale)
+}
+
+fn opened_with(dir: &TempDir, dialog: &FakeDialog, display_scale: f64) -> TestingRunner {
     let mut runner = show_sheet_with_dialogs(
         dir.path(),
         (
@@ -133,12 +138,16 @@ fn opened(dir: &TempDir, svg: &str, display_scale: f64) -> TestingRunner {
         dialog.dialogs(),
     );
     press_open(&mut runner);
-    let [item] = &items(&runner)[..] else {
+    assert_opened(&runner);
+    runner
+}
+
+fn assert_opened(runner: &TestingRunner) {
+    let [item] = &items(runner)[..] else {
         panic!("one item");
     };
     assert_eq!(item.name, "shapes/sample.wasm");
-    assert_eq!(labelled_areas(&runner, DRAWING).len(), 1);
-    runner
+    assert_eq!(labelled_areas(runner, DRAWING).len(), 1);
 }
 
 fn color_on_the_sheet(runner: &mut TestingRunner, (x, y): (u32, u32)) -> [u8; 3] {
@@ -363,4 +372,125 @@ fn drawing_with_an_svg_of_no_size_shows_only_its_frame() {
     let runner = opened(&dir, &svg, 1.);
 
     assert_eq!(labelled_areas(&runner, THUMBNAIL), []);
+}
+
+fn screen_pixels(runner: &mut TestingRunner) -> Vec<[u8; 3]> {
+    image::load_from_memory(runner.render().as_bytes())
+        .unwrap()
+        .to_rgb8()
+        .pixels()
+        .map(|pixel| pixel.0)
+        .collect()
+}
+
+// 台紙より大きな枠の描画オブジェクトは、書き出したPNGでは、台紙の画素の数に収まる大きさで描かれ、引き伸ばされる。300×200の台紙に600×400の枠を置くと、1画素の幅の縞は、赤と白が混ざって描かれる。
+#[test]
+fn png_draws_a_frame_larger_than_the_sheet_within_the_pixels_of_the_sheet() {
+    let frame = Frame {
+        x: 0,
+        y: 0,
+        width: 600,
+        height: 400,
+    };
+
+    let picture = exported(SHEET, frame, &stripes(frame.width));
+
+    assert!(red_pixels(&picture).is_empty());
+    let [red, green, _, _] = picture.get_pixel(0, 0).0;
+    assert!(red == 255 && green < 255, "{:?}", picture.get_pixel(0, 0));
+}
+
+// 画面では、表示する大きさがビットマップの上限（2048×2048の画素）を超える描画オブジェクトは、上限に収まる大きさのビットマップに描かれ、引き伸ばされる。2100pxの四角の台紙を埋める枠を100%で表示すると、1画素の幅の縞は、赤と白が混ざって描かれる。
+#[test]
+fn picture_larger_than_the_screen_limit_is_stretched_from_a_smaller_bitmap() {
+    const SIDE: u32 = 2100;
+    let dir = TempDir::new().unwrap();
+    let frame = Frame {
+        x: 0,
+        y: 0,
+        width: SIDE,
+        height: SIDE,
+    };
+    let file = file_with_a_drawing(dir.path(), (SIDE, SIDE), frame, &stripes(SIDE));
+    let mut runner = opened_with(&dir, &FakeDialog::opening(file), 1.);
+
+    press_with_shortcut_key(&mut runner, "0");
+
+    let sheet = sheet_area(&runner);
+    assert_eq!(sheet.width, SIDE as f32);
+    assert_eq!(sheet.left.fract(), 0., "{sheet:?}");
+    let screen = screen_pixels(&mut runner);
+    assert!(!screen.iter().any(|pixel| pixel[..] == RED.0[..3]));
+    assert!(
+        screen
+            .iter()
+            .any(|pixel| pixel[0] == 255 && pixel[1] > 0 && pixel[1] < 255)
+    );
+}
+
+fn stripes_across(height: u32, stripe: u32) -> String {
+    let rects: String = (0..height)
+        .step_by(2 * stripe as usize)
+        .map(|y| format!(r##"<rect y="{y}" width="1" height="{stripe}" fill="#ff0000"/>"##))
+        .collect();
+    format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="1" height="{height}" viewBox="0 0 1 {height}">{rects}</svg>"#
+    )
+}
+
+// 書き出したPNGでは、絵は、縦にも、枠の画素の数のビットマップに描かれる。1画素の高さの横の縞は、縞のまま、枠の半分の画素だけが赤い。
+#[test]
+fn png_draws_the_picture_at_the_height_of_the_frame() {
+    let picture = exported(SHEET, FRAME, &stripes_across(FRAME.height, 1));
+
+    let red = red_pixels(&picture);
+    assert_eq!(red.len(), (FRAME.width * FRAME.height / 2) as usize);
+    assert!(red.iter().all(|pixel| FRAME.contains(*pixel)), "{red:?}");
+}
+
+// 画面の倍率が2倍のときは、絵は、縦にも、画面の画素の数のビットマップに描かれる。画面の2画素の高さの横の縞は、縞のまま赤く描かれる。
+#[test]
+fn picture_is_drawn_at_the_scale_of_the_display_also_vertically() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened(&dir, &stripes_across(FRAME.height * 2, 2), 2.);
+
+    let sheet = sheet_area(&runner);
+    let scale = sheet.width / SHEET_WIDTH;
+    let x = (sheet.left + (FRAME.x + FRAME.width / 2) as f32 * scale) as u32;
+    let top = (sheet.top + FRAME.y as f32 * scale) as u32;
+    let bottom = (sheet.top + (FRAME.y + FRAME.height) as f32 * scale) as u32;
+    let screen = image::load_from_memory(runner.render().as_bytes())
+        .unwrap()
+        .to_rgb8();
+    let red = (top..bottom)
+        .filter(|y| screen.get_pixel(x, *y).0 == RED.0[..3])
+        .count();
+    assert!(red >= FRAME.height as usize / 4, "{red}");
+}
+
+// 別のファイルを開くと、描画オブジェクトは、そのファイルのSVGで描かれる。同じ位置と大きさの枠でも、前のファイルの絵は残らない。
+#[test]
+fn opening_another_file_draws_its_svg() {
+    let dir = TempDir::new().unwrap();
+    let red_file = TempDir::new().unwrap();
+    let empty_file = TempDir::new().unwrap();
+    let dialog = FakeDialog::opening(file_with_a_drawing(
+        red_file.path(),
+        SHEET,
+        FRAME,
+        &svg_of(RED_SQUARE),
+    ));
+    let mut runner = opened_with(&dir, &dialog, 1.);
+    assert!(red_on_the_screen(&mut runner) > 0);
+    dialog.open(Some(file_with_a_drawing(
+        empty_file.path(),
+        SHEET,
+        FRAME,
+        &svg_of(""),
+    )));
+
+    press_open_without_changes(&mut runner);
+
+    assert_opened(&runner);
+    assert_eq!(red_on_the_screen(&mut runner), 0);
 }
