@@ -391,3 +391,30 @@ fn changed_value_calls_draw_with_all_the_values() {
         })]
     );
 }
+
+// 入力欄の値の変更で`draw`が成功すると、描画オブジェクトの引数とSVGが新しい組に替わる。SVGの大きさが前と違っても、枠は変わらない。
+#[test]
+fn successful_draw_replaces_the_arguments_and_the_svg_but_not_the_frame() {
+    let mut model = model_with_functions();
+    let added = add_drawing(&mut model, drawing(200., 100.));
+    change_value(&mut model, "points", Value::Integer(8));
+
+    let effects = model.handle(Event::DrawReturned(Ok(drawing(50., 60.))));
+
+    assert_eq!(effects, []);
+    let [changed] = &drawings_of(&model)[..] else {
+        panic!("one drawing");
+    };
+    assert_eq!(
+        changed.arguments(),
+        [
+            argument("points", Value::Integer(8)),
+            argument("seed", Value::Seed(7)),
+        ]
+    );
+    assert_eq!(changed.svg(), svg(50, 60));
+    assert_eq!(
+        (changed.x(), changed.y(), changed.width(), changed.height()),
+        (added.x(), added.y(), added.width(), added.height())
+    );
+}
