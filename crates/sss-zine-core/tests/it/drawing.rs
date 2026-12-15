@@ -583,3 +583,13 @@ fn successful_draw_replaces_only_the_selected_drawing() {
     assert_eq!(changed.id(), second.id());
     assert_eq!(changed.svg(), svg(50, 60));
 }
+
+// 台紙を作る前の`DrawingFunctionChosen`は、契約の違反である。描画オブジェクトは、台紙の上にしか置けない。
+#[test]
+#[should_panic(expected = "contract")]
+fn drawing_function_chosen_before_the_sheet_breaks_the_contract() {
+    let mut model = Model::new(None);
+    model.handle(Event::DrawingFunctionsRead(vec![star_function()]));
+
+    choose_star(&mut model);
+}
