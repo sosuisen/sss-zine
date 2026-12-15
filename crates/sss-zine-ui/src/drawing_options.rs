@@ -12,6 +12,7 @@ use crate::{
 
 const OPTIONS: &str = "描画オプションパネル";
 const RANDOM: &str = "ランダム";
+const COULD_NOT_DRAW: &str = "描けませんでした";
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct DrawingTarget {
@@ -209,14 +210,15 @@ fn panel_errors(panel: &DrawingPanel) -> Vec<Element> {
     let DrawingPanel::Fields(fields) = panel else {
         return Vec::new();
     };
-    let Some(DrawFailure::Invalid(errors)) = &fields.failure else {
-        return Vec::new();
-    };
-    errors
-        .iter()
-        .filter(|error| error.name.is_empty())
-        .map(|error| error_label(&error.message))
-        .collect()
+    match &fields.failure {
+        Some(DrawFailure::Invalid(errors)) => errors
+            .iter()
+            .filter(|error| error.name.is_empty())
+            .map(|error| error_label(&error.message))
+            .collect(),
+        Some(DrawFailure::Failed) => vec![error_label(COULD_NOT_DRAW)],
+        None => Vec::new(),
+    }
 }
 
 fn errors_of(failure: Option<&DrawFailure>, name: &str) -> Vec<String> {
