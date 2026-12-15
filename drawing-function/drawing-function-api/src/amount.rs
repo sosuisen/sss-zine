@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 
+use quick_xml::XmlVersion;
 use quick_xml::events::BytesStart;
 
 use crate::limits;
@@ -65,13 +66,16 @@ impl Tree {
         let mut references = Vec::new();
         let mut paints = Vec::new();
         for attribute in element.attributes().flatten() {
+            let value = attribute
+                .normalized_value(XmlVersion::default())
+                .unwrap_or_else(|_| attribute.value.clone());
             match attribute.key.as_ref() {
                 "id" => {
-                    self.ids.insert(attribute.value.to_string(), index);
+                    self.ids.insert(value.into_owned(), index);
                 }
-                "fill" | "stroke" => paints.extend(ids_in(&attribute.value)),
+                "fill" | "stroke" => paints.extend(ids_in(&value)),
                 "style" => {
-                    for declaration in attribute.value.split(';') {
+                    for declaration in value.split(';') {
                         let name = declaration.split(':').next().unwrap_or_default().trim();
                         if matches!(name, "fill" | "stroke") {
                             paints.extend(ids_in(declaration));
@@ -80,7 +84,7 @@ impl Tree {
                         }
                     }
                 }
-                _ => references.extend(ids_in(&attribute.value)),
+                _ => references.extend(ids_in(&value)),
             }
         }
         self.nodes.push(Node {
