@@ -23,7 +23,7 @@ fn key_down(runner: &mut TestingRunner, key: Key, modifiers: Modifiers) {
     runner.sync_and_update();
 }
 
-fn press_with_shortcut_key(runner: &mut TestingRunner, character: &str) {
+pub(super) fn press_with_shortcut_key(runner: &mut TestingRunner, character: &str) {
     key_down(runner, Key::Character(character.to_owned()), SHORTCUT_KEY);
 }
 
