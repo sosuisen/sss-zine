@@ -38,7 +38,8 @@ pub enum SvgProblem {
 pub fn check_svg_limits(svg: &str) -> Result<u32, SvgProblem> {
     let mut tree = Tree::default();
     match walk(svg, &mut tree, |_| Ok(())) {
-        Ok(_) | Err(SvgProblem::Unreadable) => Some(tree.amount())
+        Ok(_) | Err(SvgProblem::Unreadable) => tree
+            .amount()
             .filter(|amount| *amount <= limits::SVG_DRAWING)
             .ok_or(SvgProblem::TooMuchToDraw),
         Err(problem) => Err(problem),
