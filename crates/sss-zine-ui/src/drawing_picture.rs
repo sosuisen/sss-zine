@@ -119,7 +119,11 @@ impl Painting {
             Place::Thumbnail => fitted(frame, (context.size.width, context.size.height)),
         };
         let scale = context.scale_factor as f32;
-        self.paint_through_bitmap(canvas, place, area, (area.0 * scale, area.1 * scale), limit);
+        let pixels = (area.0 * scale, area.1 * scale);
+        if pixels.0 < 1. || pixels.1 < 1. {
+            return;
+        }
+        self.paint_through_bitmap(canvas, place, area, pixels, limit);
     }
 
     fn paint_through_bitmap(
