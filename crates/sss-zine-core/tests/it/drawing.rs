@@ -529,3 +529,18 @@ fn drawing_can_be_moved_and_deleted() {
     assert_eq!(model.selection(), Selection::NoSelection);
     assert_eq!(model.drawing_panel(), None);
 }
+
+// 選択されている描画オブジェクトをもう一度クリックしても、何も起きない。入力欄の値は、そのまま残る。
+#[test]
+fn clicking_the_selected_drawing_does_nothing() {
+    let mut model = model_with_functions();
+    let added = add_drawing(&mut model, drawing(200., 100.));
+    change_value(&mut model, "points", Value::Integer(8));
+    model.handle(Event::DrawReturned(Err(DrawFailure::Failed)));
+    let panel = model.drawing_panel().cloned();
+
+    let effects = click_drawing(&mut model, added.id(), 9);
+
+    assert_eq!(effects, []);
+    assert_eq!(model.drawing_panel().cloned(), panel);
+}
