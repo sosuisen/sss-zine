@@ -215,6 +215,21 @@ fn name_description_and_field_labels_are_stacked_in_the_right_column_in_this_ord
     }
 }
 
+// 整数と小数のフィールドは、ラベルの右、同じ行に、最小値と最大値を出す。入力欄より上で、列の幅に収まる。
+#[test]
+fn the_range_of_a_number_field_is_shown_to_the_right_of_its_label() {
+    let runner = show();
+
+    for (label, range) in [("数", "1 – 20"), ("倍率", "0 – 4")] {
+        let (name, shown) = (label_area(&runner, label), label_area(&runner, range));
+        assert!(shown.left >= name.right(), "{label}: {name:?} {shown:?}");
+        assert!(shown.right() <= WINDOW.0, "{shown:?}");
+        assert!(shown.width > 0. && shown.height > 0., "{shown:?}");
+        assert_near(shown.center().1, name.center().1);
+        assert!(shown.bottom() <= entry(&runner, label).area.top);
+    }
+}
+
 // 入力欄は、そのフィールドのラベルの下、次のフィールドのラベルの上にあり、列の幅に収まる。最初の文字は既定値である。
 #[test]
 fn each_entry_is_under_its_label_inside_the_column_and_starts_with_the_default() {
