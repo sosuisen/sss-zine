@@ -366,3 +366,19 @@ fn references_are_read_after_the_character_references_of_the_value_are_replaced(
 
     assert_eq!(check_svg_limits(&source), Ok(1 + 1 + 2 * 40));
 }
+
+// `id`に区切りの文字（`,`、空白、`#`）があっても、`)`か値の終わりまでの`id`への参照として数える。数え足りない方向に違えないためである。
+#[test]
+fn an_id_with_a_comma_a_space_or_a_hash_is_found_up_to_the_parenthesis_or_the_end_of_the_value() {
+    for id in ["a,1", "a 1", "a#1"] {
+        let source = svg(&format!(
+            r##"<defs><clipPath id="{id}"><rect/></clipPath></defs><rect clip-path="url(#{id})"/><use href="#{id}"/>"##
+        ));
+
+        assert_eq!(
+            check_svg_limits(&source),
+            Ok(1 + (1 + 2 * 40) + (1 + 2 * 40)),
+            "{id:?}"
+        );
+    }
+}
