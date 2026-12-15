@@ -382,6 +382,12 @@ impl Model {
             Event::FilesDropped { paths, at } => return self.drop_files(paths, at),
             Event::FileRead { path, at, bytes } => self.add_image(path, at, bytes),
             Event::AddTextPressed => self.add_text(),
+            Event::DrawingFunctionChosen { plugin, .. } => {
+                return vec![Effect::File(FileEffect::CallUsage {
+                    plugin,
+                    plugin_version: None,
+                })];
+            }
             Event::ObjectClicked(id) => self.click_object(id),
             Event::ObjectReordered { id, to } => self.reorder_object(id, to),
             Event::ObjectDeleted(id) => self.delete_object(id),

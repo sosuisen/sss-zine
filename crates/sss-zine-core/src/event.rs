@@ -115,6 +115,16 @@ pub enum Event {
     /// objects.
     /// The text is selected.
     AddTextPressed,
+    /// The artist chose a drawing function in the menu of the button that adds a drawing.
+    ///
+    /// The model asks for the fields of the current plugin version with
+    /// [`FileEffect::CallUsage`](crate::FileEffect::CallUsage).
+    DrawingFunctionChosen {
+        /// The place of the plugin, relative to the folder of the drawing functions, with `/`.
+        plugin: String,
+        /// A random number for the seeds without a default value.
+        random: u32,
+    },
     /// The artist clicked an object in the object panel.
     ///
     /// The object is selected. A click on the selected object does nothing.
