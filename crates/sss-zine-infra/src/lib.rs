@@ -92,7 +92,17 @@ impl Infra {
                 &plugin,
                 plugin_version,
             ))),
-            FileEffect::CallDraw { .. } => None,
+            FileEffect::CallDraw {
+                plugin,
+                plugin_version,
+                arguments,
+            } => Some(Event::DrawReturned(drawing_functions::draw(
+                &mut self.host.borrow_mut(),
+                &self.drawing_functions_dir(),
+                &plugin,
+                plugin_version,
+                &arguments,
+            ))),
         }
     }
 
