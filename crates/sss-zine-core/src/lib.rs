@@ -31,7 +31,9 @@ mod zoom;
 pub use background_image::{
     BackgroundFrame, BackgroundImage, BackgroundImageChoice, BackgroundPlacement,
 };
-pub use drawing::{DrawFailure, Drawing, DrawingFunction, DrawingFunctionMetadata, UsageFailure};
+pub use drawing::{
+    AddDrawingFailure, DrawFailure, Drawing, DrawingFunction, DrawingFunctionMetadata, UsageFailure,
+};
 pub use drawing_object::DrawingObject;
 pub use effect::{Effect, FileEffect, ScreenEffect};
 pub use event::{Event, ImageSelectedEvent, SelectedEvent, TextSelectedEvent};

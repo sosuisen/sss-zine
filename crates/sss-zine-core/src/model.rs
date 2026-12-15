@@ -3,10 +3,10 @@ use std::path::{Path, PathBuf};
 use drawing_function_api::UsageInfo;
 
 use crate::{
-    BackgroundImage, BackgroundImageChoice, BackgroundPlacement, DrawFailure, Drawing,
-    DrawingFunction, DrawingObject, Effect, Event, FileEffect, ImageObject, ImageSelectedEvent,
-    Object, ObjectId, RgbColor, ScreenEffect, SelectedEvent, Sheet, SheetSize, TextObject,
-    TextSelectedEvent, UsageFailure,
+    AddDrawingFailure, BackgroundImage, BackgroundImageChoice, BackgroundPlacement, DrawFailure,
+    Drawing, DrawingFunction, DrawingObject, Effect, Event, FileEffect, ImageObject,
+    ImageSelectedEvent, Object, ObjectId, RgbColor, ScreenEffect, SelectedEvent, Sheet, SheetSize,
+    TextObject, TextSelectedEvent, UsageFailure,
     drawing::{PendingCall, default_arguments},
     extension::{PNG_EXTENSION, with_extension},
     image_object::{DecodedImage, decode},
@@ -90,6 +90,7 @@ pub struct Model {
     has_background_image_failed: bool,
     pending_call: Option<PendingCall>,
     drawing_functions: Vec<DrawingFunction>,
+    add_drawing_failure: Option<AddDrawingFailure>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -143,6 +144,7 @@ impl Model {
             has_background_image_failed: false,
             pending_call: None,
             drawing_functions: Vec::new(),
+            add_drawing_failure: None,
         }
     }
 
@@ -172,6 +174,11 @@ impl Model {
     /// It is empty until [`Event::DrawingFunctionsRead`] arrives.
     pub fn drawing_functions(&self) -> &[DrawingFunction] {
         &self.drawing_functions
+    }
+
+    /// Returns why the last drawing that the artist chose was not added.
+    pub fn add_drawing_failure(&self) -> Option<&AddDrawingFailure> {
+        self.add_drawing_failure.as_ref()
     }
 
     /// Returns the sheet, if it is made.
@@ -924,6 +931,7 @@ impl Model {
             panic!("contract: UsageReturned must arrive after CallUsage");
         };
         let Ok(usage) = result else {
+            self.add_drawing_failure = Some(AddDrawingFailure::Unusable);
             return Vec::new();
         };
         let arguments = default_arguments(&usage.fields, random);
