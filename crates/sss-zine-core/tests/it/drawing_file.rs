@@ -1,5 +1,7 @@
 use drawing_function_api::{ChoiceItem, FieldType, UsageInfo};
 use serde_json::json;
+use std::path::PathBuf;
+
 use sss_zine_core::{DrawingObject, Event, Model};
 
 use super::drawing::{choose_star, drawing, drawings_of, field, model_with_functions, svg};
@@ -80,4 +82,48 @@ fn saved_manifest_has_the_drawing_and_its_svg() {
         }])
     );
     assert_eq!(entry(&bytes, "drawings/1.svg"), svg(200, 100).into_bytes());
+}
+
+pub(super) fn open(model: &mut Model, bytes: Vec<u8>) -> Vec<sss_zine_core::Effect> {
+    model.handle(Event::SaveFileRead {
+        path: PathBuf::from("sample.zine"),
+        bytes: Some(bytes),
+    })
+}
+
+// 保存したファイルを開くと、描画オブジェクトが、枠と4つを持って戻る。開いただけでは、`usage`も`draw`も呼ばない。
+#[test]
+fn opening_a_saved_drawing_restores_it_without_calling_the_plugin() {
+    let (mut model, added) = model_with_a_drawing();
+    let bytes = saved(&mut model);
+    let mut opened = model_with_functions();
+
+    let effects = open(&mut opened, bytes);
+
+    assert_eq!(effects, []);
+    let [restored] = &drawings_of(&opened)[..] else {
+        panic!("one drawing is restored");
+    };
+    assert_eq!(
+        (
+            restored.x(),
+            restored.y(),
+            restored.width(),
+            restored.height(),
+            restored.plugin(),
+            restored.plugin_version(),
+            restored.arguments(),
+            restored.svg(),
+        ),
+        (
+            added.x(),
+            added.y(),
+            added.width(),
+            added.height(),
+            added.plugin(),
+            added.plugin_version(),
+            added.arguments(),
+            added.svg(),
+        )
+    );
 }
