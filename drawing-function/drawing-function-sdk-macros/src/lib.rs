@@ -23,9 +23,15 @@ mod expand;
 /// | `Color` | color | `default`, 8 hex digits: red, green, blue and opacity |
 /// | `Seed` | seed | `default` may be left out; the host then puts a random value |
 ///
-/// The `name` of the field is the name of the Rust field. `name = "..."` gives another one.
+/// The derive knows a type by the last name of its path: `sdk::Color` is a color field, and so
+/// is any other type named `Color`. Every type that is not `i32`, `f64`, `Color` or `Seed` is a
+/// choice field.
 ///
-/// The derive also writes the constant `FIELD`, which holds the name of each field:
+/// The `name` of the field is the name of the Rust field, without `r#`. `name = "..."` gives
+/// another one.
+///
+/// The derive also writes the struct `<Struct>Fields`, with one public field of the type
+/// `FieldName` for each field, and the constant `FIELD` of that struct:
 /// `Invalid::field(Self::FIELD.points, "...")` returns an error of the field `points`.
 ///
 /// The code does not compile when an attribute breaks a rule of the API.
@@ -37,7 +43,7 @@ pub fn derive_arguments(input: TokenStream) -> TokenStream {
 /// Writes `Choice` for an enum without data: each variant is one item of a choice field.
 ///
 /// Each variant has the attribute `#[label("...")]`. The `value` of the item is the name of
-/// the variant; `#[value("...")]` gives another one.
+/// the variant, without `r#`; `#[value("...")]` gives another one.
 ///
 /// The code does not compile when the items break a rule of the API.
 #[proc_macro_derive(Choice, attributes(label, value))]
