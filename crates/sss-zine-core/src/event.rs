@@ -351,6 +351,22 @@ pub enum ImageSelectedEvent {
         /// Neither of them may be 0.
         ratio: (u32, u32),
     },
+    /// The artist dragged a handle of the image without keeping the ratio.
+    ///
+    /// The side or the corner under the handle moves to the point, in pixels of the sheet.
+    /// The opposite side or corner stays where it is.
+    /// The point is rounded to whole pixels.
+    /// The width and the height stop at 10 pixels.
+    ResizedFreely {
+        /// The handle that the artist dragged.
+        handle: ResizeHandle,
+        /// The new place of the left or the right side. A handle on the middle of the top
+        /// or the bottom side does not use it.
+        x: f32,
+        /// The new place of the top or the bottom side. A handle on the middle of the left
+        /// or the right side does not use it.
+        y: f32,
+    },
 }
 
 /// What the screen tells the selected text.

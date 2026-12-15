@@ -1,3 +1,4 @@
+use freya::prelude::*;
 use freya_testing::prelude::*;
 use sss_zine_core::ResizeHandle::{
     self, Bottom, BottomLeft, BottomRight, Left, Right, Top, TopLeft, TopRight,
@@ -9,7 +10,7 @@ use super::dragging::{drag, point, send_right_button};
 use super::exporting::{dark_pixels, export, show_exporting};
 use super::selection::{click_item, frame_areas};
 use super::sheet_view::{
-    Area, assert_near, drop_files, plain_png, png, sheet_area, show_sheet,
+    Area, assert_near, drop_files, plain_png, png, send_shift, sheet_area, show_sheet,
     show_sheet_at_display_scale, wait_for_color,
 };
 use super::text::{add_sample_text, labelled_areas, press_add_text, text_areas};
@@ -223,6 +224,83 @@ fn corner_handle_keeps_the_ratio_of_the_image_at_the_start_of_the_drag() {
         frame_areas(&runner)[0],
         before,
         (0., 0., 200., 150.),
+        "右下のハンドル",
+    );
+}
+
+// Shiftを押しながら画像の角のハンドルをドラッグすると、縦横の比を保たない。幅と高さは、カーソルが動いた分だけ、それぞれ変わる。反対の角は動かない。画像は、100px×100pxである。
+#[test]
+fn shift_and_a_corner_handle_resize_an_image_without_keeping_the_ratio() {
+    let cases = [
+        ("右下のハンドル", (40., 10.), (0., 0., 40., 10.)),
+        ("左上のハンドル", (-10., -30.), (-10., -30., 10., 30.)),
+        ("右上のハンドル", (20., 30.), (0., 30., 20., -30.)),
+        ("左下のハンドル", (20., 30.), (20., 0., -20., 30.)),
+    ];
+
+    for (name, by, change) in cases {
+        let dir = TempDir::new().unwrap();
+        let mut runner = show_image(&dir);
+        let before = frame_areas(&runner)[0];
+        send_shift(&mut runner, KeyboardEventName::KeyDown, Modifiers::SHIFT);
+
+        drag_handle(&mut runner, name, by);
+
+        assert_changed(frame_areas(&runner)[0], before, change, name);
+    }
+}
+
+// ドラッグの途中でShiftを押すと、次にカーソルが動いたときから、比を保たない。Shiftを離すと、次にカーソルが動いたときから、ドラッグを始めたときの比に戻る。Shiftを押したり離したりしただけでは、大きさは変わらない。200px×150pxの画像の、右下のハンドルで確かめる。
+#[test]
+fn shift_pressed_or_released_during_a_drag_takes_effect_at_the_next_move() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    let file = png(dir.path(), "sample.png", 200, 150);
+    let center = sheet_area(&runner).center();
+    drop_files(&mut runner, &[file], center);
+    let before = frame_areas(&runner)[0];
+    let from = handle_center(&runner, "右下のハンドル");
+    let name = "右下のハンドル";
+
+    runner.press_cursor(point(from));
+    runner.move_cursor(point((from.0 + 40., from.1)));
+    runner.sync_and_update();
+    assert_changed(frame_areas(&runner)[0], before, (0., 0., 40., 30.), name);
+
+    send_shift(&mut runner, KeyboardEventName::KeyDown, Modifiers::SHIFT);
+    assert_changed(frame_areas(&runner)[0], before, (0., 0., 40., 30.), name);
+    runner.move_cursor(point((from.0 + 40., from.1 + 10.)));
+    runner.sync_and_update();
+    assert_changed(frame_areas(&runner)[0], before, (0., 0., 40., 10.), name);
+
+    send_shift(&mut runner, KeyboardEventName::KeyUp, Modifiers::empty());
+    assert_changed(frame_areas(&runner)[0], before, (0., 0., 40., 10.), name);
+    runner.move_cursor(point((from.0 + 40., from.1)));
+    runner.sync_and_update();
+    assert_changed(frame_areas(&runner)[0], before, (0., 0., 40., 30.), name);
+
+    runner.release_cursor(point((from.0 + 40., from.1)));
+    runner.sync_and_update();
+}
+
+// Shiftのキーを押したことは、修飾キーの印がまだ付いていなくても伝わる。離したことは、印がまだ残っていても伝わる。macOSでは、印がキーより後に変わる。
+#[test]
+fn shift_counts_by_its_own_key_even_when_the_modifier_flag_comes_late() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_image(&dir);
+    let before = frame_areas(&runner)[0];
+
+    send_shift(&mut runner, KeyboardEventName::KeyDown, Modifiers::empty());
+    drag_handle(&mut runner, "右下のハンドル", (40., 10.));
+    let free = frame_areas(&runner)[0];
+    assert_changed(free, before, (0., 0., 40., 10.), "右下のハンドル");
+
+    send_shift(&mut runner, KeyboardEventName::KeyUp, Modifiers::SHIFT);
+    drag_handle(&mut runner, "右下のハンドル", (14., 0.));
+    assert_changed(
+        frame_areas(&runner)[0],
+        free,
+        (0., 0., 14., 11.),
         "右下のハンドル",
     );
 }
