@@ -2,8 +2,9 @@ use drawing_function_api::{
     Argument, Field, FieldType, SvgSize, UsageInfo, ValidationError, Value,
 };
 use sss_zine_core::{
-    AddDrawingFailure, DrawFailure, Drawing, DrawingFunction, DrawingFunctionMetadata,
-    DrawingObject, Effect, Event, FileEffect, Model, Object, Selection, UsageFailure,
+    AddDrawingFailure, DrawFailure, Drawing, DrawingFields, DrawingFunction,
+    DrawingFunctionMetadata, DrawingObject, DrawingPanel, Effect, Event, FileEffect, Model, Object,
+    Selection, UsageFailure,
 };
 
 use super::images::model_with_sheet;
@@ -287,4 +288,21 @@ fn add_failure_stays_until_the_next_thing_that_the_artist_does() {
 
     assert_eq!(after_resize, Some(AddDrawingFailure::Unusable));
     assert_eq!(model.add_drawing_failure(), None);
+}
+
+// 描画オブジェクトを追加した後の描画オプションパネルは、`usage`が返したフィールドと、`draw`に渡した値を持つ。
+#[test]
+fn panel_after_adding_has_the_fields_and_the_drawn_values() {
+    let mut model = model_with_functions();
+
+    add_drawing(&mut model, drawing(200., 100.));
+
+    assert_eq!(
+        model.drawing_panel(),
+        Some(&DrawingPanel::Fields(DrawingFields {
+            fields: star_usage().fields,
+            values: vec![Value::Integer(5), Value::Seed(7)],
+            failure: None,
+        }))
+    );
 }
