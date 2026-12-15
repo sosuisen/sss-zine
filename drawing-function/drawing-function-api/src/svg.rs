@@ -13,6 +13,15 @@ pub struct SvgSize {
     pub height: f64,
 }
 
+/// What a host reads from an SVG that it may draw.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CheckedSvg {
+    /// The size that the root element gives.
+    pub size: SvgSize,
+    /// The drawing amount: an estimate of the time to draw the SVG, in plain elements.
+    pub amount: u32,
+}
+
 /// Why a host does not draw an SVG.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SvgProblem {
@@ -46,20 +55,26 @@ pub fn check_svg_limits(svg: &str) -> Result<u32, SvgProblem> {
     }
 }
 
-/// Reads the size of an SVG and checks its limits.
+/// Reads the size of an SVG, checks its limits, and returns the size with the drawing amount.
 ///
 /// # Errors
 ///
 /// Returns the reason when the host must not draw the SVG.
-pub fn svg_size(svg: &str) -> Result<SvgSize, SvgProblem> {
+pub fn check_svg(svg: &str) -> Result<CheckedSvg, SvgProblem> {
     let mut size = None;
-    let depth = walk(svg, &mut Tree::default(), |element| {
+    let mut tree = Tree::default();
+    let depth = walk(svg, &mut tree, |element| {
         if size.is_none() {
             size = Some(root_size(element)?);
         }
         Ok(())
     })?;
-    size.filter(|_| depth == 0).ok_or(SvgProblem::Unreadable)
+    let size = size.filter(|_| depth == 0).ok_or(SvgProblem::Unreadable)?;
+    let amount = tree
+        .amount()
+        .filter(|amount| *amount <= limits::SVG_DRAWING)
+        .ok_or(SvgProblem::TooMuchToDraw)?;
+    Ok(CheckedSvg { size, amount })
 }
 
 fn walk(
