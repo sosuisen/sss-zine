@@ -11,7 +11,7 @@
 
 sss-zineは、描き手がzineのページを作るためのデスクトップアプリである。
 台紙の上に、画像とテキストオブジェクトを置く。
-対応するOSは、WindowsとmacOSである。
+対応するOSは、Windows、macOS、Linuxである。
 GUIは、Freyaで作る（ADR 001）。
 
 画面は、次の5つである。
