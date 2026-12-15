@@ -131,4 +131,7 @@ pub enum FileEffect {
         /// The arguments, one for each field, in the order of the fields.
         arguments: Vec<Argument>,
     },
+    /// Read the folder of the drawing functions and the metadata of each plugin in it, and
+    /// answer with [`Event::DrawingFunctionsRead`](crate::Event::DrawingFunctionsRead).
+    ReadDrawingFunctions,
 }

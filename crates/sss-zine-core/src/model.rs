@@ -384,6 +384,7 @@ impl Model {
     /// Panics when the event breaks its contract.
     pub fn handle(&mut self, event: Event) -> Vec<Effect> {
         match event {
+            Event::Started => return vec![Effect::File(FileEffect::ReadDrawingFunctions)],
             Event::SheetSizeChosen(size) => return self.create_sheet(size),
             Event::BackgroundColorChosen(color) => return self.choose_background(color),
             Event::SheetSizeChanged(size) => return self.change_sheet_size(size),
