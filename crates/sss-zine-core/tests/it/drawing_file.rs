@@ -1,8 +1,11 @@
-use drawing_function_api::{ChoiceItem, FieldType, UsageInfo};
-use serde_json::{Value, json};
 use std::path::PathBuf;
 
-use sss_zine_core::{DrawingObject, Event, MAX_SAVE_FILE_SIZE, Model, ReadZineError, read_zine};
+use drawing_function_api::{ChoiceItem, FieldType, UsageInfo};
+use serde_json::{Value, json};
+use sss_zine_core::{
+    DrawingObject, DrawingPanel, Event, MAX_SAVE_FILE_SIZE, Model, ReadZineError, Selection,
+    read_zine,
+};
 
 use super::drawing::{
     choose_star, click_drawing, drawing, drawings_of, field, model_with_functions, svg,
