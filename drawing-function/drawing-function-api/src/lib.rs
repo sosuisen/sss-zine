@@ -4,6 +4,7 @@
 //! that it passes to the plugin. The crate runs no plugin and draws nothing.
 //! The rules are written in `docs/drawing-function-api.md`.
 
+mod amount;
 mod field;
 pub mod limits;
 mod svg;
