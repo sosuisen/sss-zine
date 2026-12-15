@@ -226,7 +226,7 @@ fn panel_errors(panel: &DrawingPanel) -> Vec<Element> {
     match &fields.failure {
         Some(DrawFailure::Invalid(errors)) => errors
             .iter()
-            .filter(|error| error.name.is_empty())
+            .filter(|error| !fields.fields.iter().any(|field| field.name == error.name))
             .map(|error| error_label(&error.message))
             .collect(),
         Some(DrawFailure::Failed) => vec![error_label(COULD_NOT_DRAW)],
