@@ -168,6 +168,7 @@ fn entry_element(entry: Entry, actions: Actions, inside: &PressedInside) -> Elem
     let inside = inside.clone();
     rect()
         .width(Size::fill_minimum())
+        .content(Content::fit())
         .on_mouse_down(move |_| inside.mark())
         .on_press(|event: Event<PressEventData>| event.stop_propagation())
         .child(item)
