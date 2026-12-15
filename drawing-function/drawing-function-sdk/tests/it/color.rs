@@ -29,5 +29,5 @@ fn takes_no_color_from_a_text_that_is_not_eight_characters_long() {
 fn takes_no_color_from_a_text_with_a_character_that_is_not_a_hex_digit() {
     assert_eq!(Color::parse("ffcc00fg"), None);
     assert_eq!(Color::parse("+fcc00ff"), None);
-    assert_eq!(Color::parse("あcc00"), None);
+    assert_eq!(Color::parse("あcc00f"), None);
 }

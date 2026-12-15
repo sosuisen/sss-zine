@@ -1,8 +1,10 @@
 use drawing_function_sdk::call::{self, Refusal};
-use drawing_function_sdk::{Argument, Arguments, Draw, Field, Invalid, UsageInfo, ValidationError};
+use drawing_function_sdk::{
+    Argument, Arguments, Draw, Field, Invalid, UsageInfo, ValidationError, Value,
+};
 
 use crate::sample::Sample;
-use crate::values;
+use crate::{argument, values};
 
 // バージョンを指定しないusageは、今のプラグインバージョンと、定義したフィールドを返す。
 #[test]
@@ -65,10 +67,115 @@ fn draw_gives_the_validation_errors_of_the_drawing_function_as_they_are() {
     );
 }
 
-// 引数がフィールドに合わないときは、フィールドに結びつかないエラーを1件返す。
+fn refused(values: &[Argument]) -> Vec<(String, bool)> {
+    let Err(Refusal::Invalid(errors)) = call::draw::<Sample>(2, values) else {
+        panic!("the arguments were accepted");
+    };
+    errors
+        .into_iter()
+        .map(|error| (error.name, error.message.is_empty()))
+        .collect()
+}
+
+fn named(names: &[&str]) -> Vec<(String, bool)> {
+    names.iter().map(|name| (name.to_string(), false)).collect()
+}
+
+// 範囲の外の値は、そのフィールドのエラーになる。描画関数は呼ばれない。
 #[test]
-fn draw_gives_one_error_of_no_field_when_the_arguments_do_not_fit_the_fields() {
-    let Err(Refusal::Invalid(errors)) = call::draw::<Sample>(2, &[]) else {
+fn a_value_outside_the_range_is_an_error_of_that_field() {
+    assert_eq!(refused(&values(0, 2.5, "solid")), named(&["count"]));
+    assert_eq!(refused(&values(21, 2.5, "solid")), named(&["count"]));
+    assert_eq!(refused(&values(3, 4.5, "solid")), named(&["scale"]));
+}
+
+// 項目にない選択の値は、そのフィールドのエラーになる。
+#[test]
+fn a_choice_value_that_is_not_among_the_items_is_an_error_of_that_field() {
+    assert_eq!(refused(&values(3, 2.5, "dotted")), named(&["line"]));
+}
+
+// 型が違う値は、そのフィールドのエラーになる。
+#[test]
+fn a_value_of_another_type_is_an_error_of_that_field() {
+    let mut values = values(3, 2.5, "solid");
+    values[0].value = Value::Float(3.0);
+
+    assert_eq!(refused(&values), named(&["count"]));
+}
+
+// 合わない値が2つ以上あれば、フィールドの順に、すべてがエラーになる。
+#[test]
+fn every_value_that_does_not_fit_is_an_error_in_the_order_of_the_fields() {
+    assert_eq!(
+        refused(&values(0, 9.0, "dotted")),
+        named(&["count", "scale", "line"])
+    );
+}
+
+// 引数がないフィールドは、そのフィールドのエラーになる。
+#[test]
+fn a_field_without_an_argument_is_an_error_of_that_field() {
+    assert_eq!(
+        refused(&[]),
+        named(&["count", "scale", "line", "fill", "seed"])
+    );
+}
+
+// 同じ名前の引数が2つあるフィールドは、そのフィールドのエラーになる。
+#[test]
+fn a_field_with_two_arguments_is_an_error_of_that_field() {
+    let mut values = values(3, 2.5, "solid");
+    values.push(argument("count", Value::Integer(4)));
+
+    assert_eq!(refused(&values), named(&["count"]));
+}
+
+// どのフィールドの名前でもない引数は、フィールドに結びつかないエラーになる。
+#[test]
+fn an_argument_with_the_name_of_no_field_is_an_error_of_no_field() {
+    let mut values = values(3, 2.5, "solid");
+    values.push(argument("extra", Value::Integer(4)));
+    values.push(argument("more", Value::Integer(5)));
+
+    assert_eq!(refused(&values), named(&[""]));
+}
+
+// 合わない値と、余分な引数があれば、フィールドのエラーの後に、結びつかないエラーが並ぶ。
+#[test]
+fn the_error_of_no_field_comes_after_the_errors_of_the_fields() {
+    let mut values = values(0, 2.5, "solid");
+    values.push(argument("extra", Value::Integer(4)));
+
+    assert_eq!(refused(&values), named(&["count", ""]));
+}
+
+struct Disagreeing;
+
+impl Arguments for Disagreeing {
+    const NAME: &'static str = "";
+    const DESCRIPTION: &'static str = "";
+    const PLUGIN_VERSION: u32 = 1;
+
+    fn fields() -> Vec<Field> {
+        Vec::new()
+    }
+
+    fn read(_: &[Argument]) -> Option<Self> {
+        None
+    }
+}
+
+impl Draw for Disagreeing {
+    fn draw(&self) -> Result<String, Invalid> {
+        Ok("svg".to_string())
+    }
+}
+
+// フィールドには合うのに読み取れない引数は、フィールドに結びつかないエラーを1件返す。
+#[test]
+fn arguments_that_fit_the_fields_but_cannot_be_read_give_one_error_of_no_field() {
+    let Err(Refusal::Invalid(errors)) = call::draw::<Disagreeing>(1, &[]) else {
         panic!("the arguments were accepted");
     };
 
@@ -77,9 +184,18 @@ fn draw_gives_one_error_of_no_field_when_the_arguments_do_not_fit_the_fields() {
     assert!(!errors[0].message.is_empty());
 }
 
-struct Unversioned;
+// 決まった名前のDrawingFunctionは、exportに渡した型である。
+#[test]
+fn the_fixed_name_drawing_function_is_the_exported_type() {
+    assert_eq!(
+        call::usage::<crate::sample::DrawingFunction>(None),
+        call::usage::<Sample>(None)
+    );
+}
 
-impl Arguments for Unversioned {
+struct NoFields;
+
+impl Arguments for NoFields {
     const NAME: &'static str = "";
     const DESCRIPTION: &'static str = "";
     const PLUGIN_VERSION: u32 = 1;
@@ -93,7 +209,7 @@ impl Arguments for Unversioned {
     }
 }
 
-impl Draw for Unversioned {
+impl Draw for NoFields {
     fn draw(&self) -> Result<String, Invalid> {
         Ok("svg".to_string())
     }
@@ -102,5 +218,5 @@ impl Draw for Unversioned {
 // フィールドのない描画関数は、引数なしで描ける。
 #[test]
 fn a_drawing_function_without_fields_draws_from_no_arguments() {
-    assert_eq!(call::draw::<Unversioned>(1, &[]), Ok("svg".to_string()));
+    assert_eq!(call::draw::<NoFields>(1, &[]), Ok("svg".to_string()));
 }

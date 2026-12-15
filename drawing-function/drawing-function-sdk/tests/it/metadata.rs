@@ -1,4 +1,4 @@
-use drawing_function_sdk::metadata::{bytes, length};
+use drawing_function_sdk::metadata::{bytes, check, length};
 
 fn text(name: &str, description: &str) -> String {
     const LENGTH: usize = 512;
@@ -56,4 +56,39 @@ fn fills_an_array_of_the_exact_length() {
         str::from_utf8(&BYTES).unwrap(),
         r#"{"api_version":1,"name":"a\"\u000a","description":"説明"}"#
     );
+}
+
+// 決まりに合う表示名、解説、プラグインバージョンは、確かめを通る。上限ちょうどの長さも通る。
+#[test]
+fn a_name_a_description_and_a_plugin_version_that_fit_the_rules_pass_the_check() {
+    check("星", "", 1);
+    check(&"a".repeat(1024), &"b".repeat(1024), u32::MAX);
+}
+
+// 空の表示名は、確かめで止まる。
+#[test]
+#[should_panic(expected = "name")]
+fn an_empty_name_stops_at_the_check() {
+    check("", "", 1);
+}
+
+// 1024バイトを超える表示名は、確かめで止まる。
+#[test]
+#[should_panic(expected = "name")]
+fn a_name_longer_than_1024_bytes_stops_at_the_check() {
+    check(&"a".repeat(1025), "", 1);
+}
+
+// 1024バイトを超える解説は、確かめで止まる。
+#[test]
+#[should_panic(expected = "description")]
+fn a_description_longer_than_1024_bytes_stops_at_the_check() {
+    check("a", &"b".repeat(1025), 1);
+}
+
+// プラグインバージョンの0は、確かめで止まる。
+#[test]
+#[should_panic(expected = "plugin version")]
+fn the_plugin_version_zero_stops_at_the_check() {
+    check("a", "", 0);
 }
