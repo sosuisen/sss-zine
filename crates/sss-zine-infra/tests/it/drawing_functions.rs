@@ -217,3 +217,28 @@ fn draw_tells_validation_errors_apart_from_other_failures() {
     );
     assert_eq!(incompatible, Event::DrawReturned(Err(DrawFailure::Failed)));
 }
+
+// フォルダーの外を指す場所の`usage`は、ファイルを読まずに、使えないプラグインになる。`..`、絶対パス、`\`の区切り、空の区切り、`.`のどれかを含む場所である。
+#[test]
+fn usage_never_reads_outside_the_folder() {
+    let dir = TempDir::new().unwrap();
+    fs::write(dir.path().join("probe.wasm"), PROBE).unwrap();
+    put(dir.path(), "shapes/star.wasm", PROBE);
+    let infra = Infra::new(dir.path());
+    let absolute = dir.path().join("probe.wasm").to_str().unwrap().to_owned();
+
+    for plugin in [
+        "../probe.wasm",
+        "shapes/../../probe.wasm",
+        absolute.as_str(),
+        "..\\probe.wasm",
+        "shapes//star.wasm",
+        "./shapes/star.wasm",
+    ] {
+        assert_eq!(
+            usage(&infra, plugin, None),
+            Event::UsageReturned(Err(UsageFailure::Unusable)),
+            "{plugin}"
+        );
+    }
+}
