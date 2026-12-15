@@ -15,6 +15,7 @@ sudo apt install build-essential libfontconfig1-dev libfreetype-dev libegl-dev l
 ```
 
 The build was checked on Ubuntu 26.04 and on the `ubuntu-latest` runner of GitHub Actions.
+The app builds and its tests pass on Linux, but the README does not list Linux as a supported OS yet.
 
 Build and run the app:
 
@@ -178,7 +179,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace --no-fail-fast
 ```
 
-The job `linux` installs the libraries of the section above before the commands.
+Before the commands, the job `linux` installs the libraries listed at the top of this file, except `build-essential`. The runner already has a C compiler.
 
 The job `ci` passes only when the jobs `changes`, `windows`, `macos` and `linux` all pass.
 The ruleset of `main` requires the job `ci`. So a pull request needs Windows, macOS and Linux.
