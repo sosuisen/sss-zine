@@ -1,0 +1,279 @@
+# 描画関数のAPI
+
+この文書は、描画関数のプラグインと、それを使うアプリの間の約束を書く。
+名前は、`sosuisha:drawing-function`である。
+
+この約束は、特定のアプリに依らない。
+プラグインを読み込んで実行するアプリを、ホストと呼ぶ。
+同じプラグインは、この約束を守るどのホストでも、同じ引数から同じSVGを返す。
+そのため、ホストごとの画面や保存の決まりは、ここには書かない。
+APIの原則と、その理由は、[ADR 011](adr/adr-011-drawing-function-api.md)にある。
+
+APIを変えたら、同じ変更の中で、この文書も直す。
+
+## 言葉
+
+- プラグインは、1つのwasmのファイルである。1つのプラグインが、1つの描画関数を持つ。
+- 描画関数は、引数を受け取って、図形をSVGの文字列で返す関数である。
+- 作者は、プラグインを作る人である。
+- ホストは、プラグインを読み込んで実行するアプリである。
+- 入力欄は、ホストが、引数の値を人に入れてもらうために出す部品である。
+- フィールドは、`usage`が返す、引数1つの説明である。
+- コンポーネントは、Component Modelの形のwasmである。インスタンスは、コンポーネントから作る、メモリーと変数を持つ実行の単位である。
+- カスタムセクションは、wasmのファイルの中の、名前つきのデータの領域である。
+- ケースは、WITのvariantが取りうる選択肢の1つである。
+- 描き方は、引数からSVGを作る手順である。
+
+## APIバージョン
+
+今のAPIバージョンは、1である。
+WIT、メタデータの項目、値の決まり、SVGの決まり、上限の値のどれかを変えたら、APIバージョンを上げる。
+上限の値は、緩めるときも、厳しくするときも、上げる。
+wasmtimeの版を上げてfuelの数え方が変わるときも、上限の値を変えたときと同じに扱う。
+APIバージョンは、WITのパッケージの版（`@1.0.0`）とは別の、整数である。
+
+## WIT
+
+```wit
+package sosuisha:drawing-function@1.0.0;
+
+world drawing-function {
+    record integer-spec { min: s32, max: s32, default: s32 }
+    record float-spec   { min: f64, max: f64, default: f64 }
+    record choice-item  { value: string, label: string }
+    record choice-spec  { items: list<choice-item>, default: string }
+    record color-spec   { default: string }
+    record seed-spec    { default: option<u32> }
+
+    variant field-type {
+        integer(integer-spec),
+        float(float-spec),
+        choice(choice-spec),
+        color(color-spec),
+        seed(seed-spec),
+    }
+
+    record field {
+        name: string,
+        label: string,
+        %type: field-type,
+    }
+
+    variant value {
+        integer(s32),
+        float(f64),
+        choice(string),
+        color(string),
+        seed(u32),
+    }
+
+    record argument { name: string, value: value }
+    record validation-error { name: string, message: string }
+
+    record usage-info {
+        plugin-version: u32,
+        fields: list<field>,
+    }
+
+    variant usage-error {
+        incompatible-plugin-version,
+    }
+
+    variant draw-error {
+        incompatible-plugin-version,
+        invalid(list<validation-error>),
+    }
+
+    export usage: func(plugin-version: option<u32>) -> result<usage-info, usage-error>;
+    export draw: func(plugin-version: u32, args: list<argument>) -> result<string, draw-error>;
+}
+```
+
+- worldは、何もimportしない。WASI（OSの機能の標準のインターフェース）をimportするwasmは、このworldに合わない。
+- 型は、worldの中に書く。importを0件にするためである。この形でimportが0件になるかは、最初の実装で確かめる。ならないときは、ホストの確かめを、「関数を1つもimportしない」に替える。
+- ホストは、コンポーネントのimportが0件であることと、`usage`と`draw`が上のWITと同じ名前と型でexportされていることを確かめる。合わないプラグインは、実行しない。
+- ホストは、`usage`と`draw`を呼ぶたびに、インスタンスを作り直す。プラグインは、呼び出しをまたいで状態を持てない。
+- 列挙の型の名前は、`choice`である。`enum`は、WITの予約語のためである。
+- 自由な文字列を受け取る型は、ない。
+
+## メタデータ
+
+プラグインは、`sosuisha:drawing-function`という名前のカスタムセクションを持つ。
+このカスタムセクションは、コンポーネントの中のコアモジュールにある。コンポーネントの最上位には、ない。
+Rustの`#[link_section]`で書いたデータは、ここに入る。ホストは、中のコアモジュールを探す。
+中身は、UTF-8のJSONである。
+ホストは、プラグインを実行せずに、これを読める。
+
+```json
+{ "api_version": 1, "name": "星", "description": "頂点の数を選べる星を描きます。" }
+```
+
+| 項目 | 値 | 意味 |
+| --- | --- | --- |
+| `api_version` | 整数 | APIバージョン。 |
+| `name` | 空でない文字列 | 人に見せる、描画関数の名前。 |
+| `description` | 文字列。空でもよい | 描画関数の解説。 |
+
+ホストは、次のどれかに当たるプラグインを、実行しない。
+
+- この名前のカスタムセクションがない。または、2つ以上ある。
+- 中身を、JSONのオブジェクトとして読めない。
+- 項目が、上の表に合わない。
+- `api_version`が、ホストの知らない値である。
+
+ホストは、上の表にない項目を、無視する。
+
+## プラグインバージョン
+
+- プラグインバージョンは、1以上の整数である。作者が決める。APIバージョンとは、別のものである。
+- 作者は、`usage`が返す`fields`か、同じ引数から`draw`が返すSVGを変えたら、プラグインバージョンを上げる。`fields`は、数、順、`name`、`label`、型、制約、初期値のどれを変えたときも含む。`draw`が`invalid`を返す条件を変えたときも、上げる。
+- プラグインのファイルは、今のプラグインバージョンを1つ持つ。それより古いプラグインバージョンの描き方も、持ち続けられる。
+- `usage`の`plugin-version`が`none`のときは、今のプラグインバージョンを使う。このとき、`incompatible-plugin-version`を返してはならない。返したプラグインを、ホストは使わない。
+- `draw`の`plugin-version`は、省略できない。ホストは、`usage`で知ったプラグインバージョンか、前に覚えたプラグインバージョンを渡す。
+- 互換性のないプラグインバージョンを受け取ったら、`incompatible-plugin-version`を返す。0と、今のプラグインバージョンより大きい値は、互換性がない。作者が描き方を残さなかった古いプラグインバージョンも、互換性がない。
+- `usage-info`の`plugin-version`は、使ったプラグインバージョンである。`some`で呼ばれたときは、その値と同じである。
+- プラグインのファイルを替えても、同じプラグインバージョンと同じ引数からは、同じフィールドの並びと、同じSVGを返す。
+- 絵を後から同じ描き方で作り直したいホストは、絵と一緒に、プラグインバージョンと引数を覚える。その後は、覚えたプラグインバージョンを、`usage`には`some`で、`draw`にはそのまま渡す。
+- 覚えた引数が、同じプラグインバージョンの`usage`の`fields`と合わなくなっていたときの扱いは、ホストが決める。ただし、`draw`には、下の「draw」の節の決まりに合う引数だけを渡す。
+
+## フィールドの型と値の型の対応
+
+`field-type`と`value`は、WITの上では、別の2つの型である。
+2つを結びつける決まりは、型では表せない。
+次の表が、その決まりである。
+
+| `field-type`のケース | `draw`に渡す`value`のケース | wasm側の型 | 値の決まり | 入力欄 |
+| --- | --- | --- | --- | --- |
+| `integer` | `integer` | `s32` | `min`以上、`max`以下。 | 整数の欄 |
+| `float` | `float` | `f64` | `min`以上、`max`以下。有限の値。 | 小数の欄 |
+| `choice` | `choice` | `string` | `items`のどれかの`value`と、同じ文字列。大文字と小文字を区別する。 | `items`から1つを選ぶ部品。`label`を出す |
+| `color` | `color` | `string` | 16進数の8桁。赤、緑、青、不透明度の順に2桁ずつ。`#`は付けない。大文字と小文字を区別しない。 | 色を選ぶ部品 |
+| `seed` | `seed` | `u32` | `u32`のすべての値。 | 整数の欄と、ランダムな値を入れる部品 |
+
+- ホストは、`field-type`のケースと同じ名前のケースの`value`を渡す。
+- ホストは、値の決まりに合う値だけを渡す。
+- プラグインは、違うケースの`value`や、値の決まりに合わない値を受け取ったら、`invalid`を返す。
+- プラグインは、colorの文字列を、大文字でも小文字でも読む。
+- 入力欄の列は、ホストが出す部品の目安である。見た目は、ホストが決める。
+
+## usage
+
+- `fields`の順が、入力欄の順である。
+- `name`は、引数を見分けるキーである。1つの描画関数の中で、重ならない。
+- `label`は、入力欄に添えて、人に見せる文字である。
+- `default`は、その型の値の決まりに合う。
+- `seed-spec`の`default`が`none`のときは、ホストが、初期値の代わりにランダムな値を入れる。
+- 引数のない描画関数は、空の`fields`を返す。
+
+ホストは、`usage`を呼ぶたびに、返った中身について、次を確かめる。
+1つでも合わないプラグインは、使わない。
+
+- `plugin-version`が、1以上である。`some`で呼んだときは、渡した値と同じである。
+- `name`が空でなく、重なっていない。
+- `label`が、空でない。
+- `integer`と`float`の`min`が、`max`以下である。
+- `float`の`min`、`max`、`default`が、有限の値である。
+- `choice`の`items`が、空でない。
+- `choice`の`items`の`value`が、空でなく、重なっていない。
+- `choice`の`items`の`label`が、空でない。
+- `default`が、上の表の値の決まりに合う。
+- 数と長さが、「上限」の節の値を超えない。
+
+## draw
+
+- ホストは、同じプラグインバージョンの`usage`が返したすべてのフィールドを、ちょうど1回ずつ、`usage`と同じ順で渡す。
+- 値を見分けるキーは、`name`である。
+- 成功したときは、SVGの文字列を返す。
+- 引数が合わないときは、`invalid`で、1件以上の`validation-error`の並びを返す。ホストは、空の並びも、失敗として扱う。`name`は、`field`の`name`である。フィールドに結びつかないエラーは、`name`を空の文字列にする。`message`は、人に見せる文である。言語は、作者が決める。
+- ホストは値の決まりに合う値だけを渡すので、ホストとの間で`invalid`を返すのは、`usage`の制約で表せない条件に合わないときである。たとえば、2つの引数の組み合わせに条件があるときである。
+- 同じプラグインバージョンと同じ引数からは、いつも同じSVGを返す。乱数は、seedの引数から作る。
+
+## SVGの決まり
+
+SVGの読み方と描き方は、描画ライブラリのSkiaに従う。
+このAPIは、使える要素と属性を定めず、ホストは、SVGの中身を検証しない。
+Skiaが扱わない要素や属性は、描かれないだけで、`draw`の失敗にはならない。
+作者は、ホストで描いて、見え方を確かめる。
+
+### プラグインが守ること
+
+- ルートの要素（`svg`）に、`width`と`height`を書く。単位のない、0より大きい10進数である。これが、絵のもとの大きさである。
+- ルートの要素に、`viewBox`を書く。`viewBox`がないと、描く大きさを変えても、中の図形が伸び縮みしない。
+- 文字は、パスの図形として出す。`text`は、描かれない。
+
+外のファイルやURLへの参照は、読まれない。
+
+### ホストが守ること
+
+- SkiaのSVGの機能で描く。
+- Skiaに、フォントを渡さない。
+- Skiaに、外のファイルやURLを読む手段を渡さない。`data:`で埋め込んだ画像は、描かれる。
+- ルートの要素の`width`と`height`を読む。読めないSVGは、`draw`の失敗として扱う。ホストがSVGについて確かめるのは、これと、長さの上限と、入れ子の深さの上限だけである。
+- `viewBox`の範囲を、描く先の四角いっぱいに伸び縮みさせて描く。縦横の比は、保たない。`preserveAspectRatio`は、何が書いてあっても、`none`として扱う。
+- 長さの上限か、要素の入れ子の深さの上限を超えたSVGは、`draw`の失敗として扱う。入れ子の深いSVGを描くと、Skiaのスタックがあふれて、ホストが落ちるためである。
+- Skiaが読めないSVGは、描かない。そのときに何を見せるかは、ホストが決める。
+
+## 上限
+
+上限の値は、どのホストでも同じである。
+同じプラグインが、あるホストでは動き、別のホストでは失敗することを、防ぐためである。
+
+| 対象 | 上限 | 超えたとき |
+| --- | --- | --- |
+| `usage`と`draw`の1回の呼び出しのfuel | 100,000,000 | 呼び出しの失敗 |
+| `usage`と`draw`の1回の呼び出しのメモリー | 64MiB | 呼び出しの失敗 |
+| `draw`が返すSVGの長さ（UTF-8のバイト数） | 1MiB | `draw`の失敗 |
+| `draw`が返すSVGの、要素の入れ子の深さ | 100 | `draw`の失敗 |
+| `fields`の数 | 64 | そのプラグインを使わない |
+| `choice`の`items`の数 | 256 | そのプラグインを使わない |
+| `name`、`label`、`value`、`message`、メタデータの`name`と`description`の長さ（UTF-8のバイト数） | 1024 | そのプラグインを使わない。`message`は、`draw`の失敗 |
+
+- fuelは、wasmtimeが数える、実行した命令の量である。数え方がwasmtimeのものなので、ホストは、`drawing-function-host`のクレートでプラグインを実行する。これは、このAPIと一緒に配る、wasmtimeでプラグインを実行するRustのクレートである。
+- 入れ子の深さは、ルートの要素を1と数える。
+
+## 例
+
+星を描く描画関数の例である。
+
+今のプラグインバージョンは、2である。
+
+`usage(none)`が返す値:
+
+```
+ok({
+  plugin-version: 2,
+  fields: [
+    { name: "points", label: "頂点の数",   type: integer({ min: 3, max: 20, default: 5 }) },
+    { name: "inner",  label: "内側の比率", type: float({ min: 0.1, max: 0.9, default: 0.4 }) },
+    { name: "fill",   label: "塗りの色",   type: color({ default: "FFD700FF" }) },
+    { name: "corner", label: "角の形",     type: choice({ items: [{ value: "sharp", label: "とがる" }, { value: "round", label: "丸い" }], default: "sharp" }) },
+    { name: "seed",   label: "ゆらぎ",     type: seed({ default: some(12345) }) },
+  ],
+})
+```
+
+`draw`の呼び出しと、成功の戻り値:
+
+```
+draw(2, [
+  { name: "points", value: integer(7) },
+  { name: "inner",  value: float(0.4) },
+  { name: "fill",   value: color("FFD700FF") },
+  { name: "corner", value: choice("sharp") },
+  { name: "seed",   value: seed(12345) },
+])
+
+ok("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"200\" viewBox=\"0 0 200 200\"><path d=\"...\" fill=\"#FFD700\"/></svg>")
+```
+
+引数の組み合わせが合わないときの戻り値:
+
+```
+err(invalid([ { name: "corner", message: "round corners need 12 points or fewer" } ]))
+```
+
+互換性のないプラグインバージョンで呼ばれたときの戻り値（`usage(some(9))`、`draw(9, ...)`）:
+
+```
+err(incompatible-plugin-version)
+```
