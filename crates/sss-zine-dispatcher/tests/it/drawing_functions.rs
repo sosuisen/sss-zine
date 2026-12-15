@@ -1,6 +1,7 @@
 use std::fs;
 
-use sss_zine_core::{Event, Object, SheetSize};
+use drawing_function_api::{Argument, Value};
+use sss_zine_core::{DrawingSelectedEvent, Event, Object, SheetSize};
 use sss_zine_dispatcher::Dispatcher;
 use sss_zine_infra::Infra;
 use tempfile::TempDir;
@@ -55,4 +56,43 @@ fn choosing_a_drawing_function_puts_its_drawing_on_the_sheet() {
     assert_eq!(drawing.plugin_version(), 1);
     assert!(drawing.svg().is_some_and(|svg| svg.starts_with("<svg ")));
     assert_eq!((drawing.width(), drawing.height()), (200, 200));
+}
+
+// 描画オブジェクトを選んでいるときに入力欄の値を変えると、インフラが`draw`を呼び、描画オブジェクトの引数とSVGが、新しい組に替わる。
+#[test]
+fn changing_a_value_of_the_selected_drawing_draws_it_again() {
+    let dir = TempDir::new().unwrap();
+    fs::create_dir_all(dir.path().join("drawing-functions")).unwrap();
+    fs::write(dir.path().join("drawing-functions/star.wasm"), PROBE).unwrap();
+    let dispatcher = Dispatcher::new(Infra::new(dir.path()));
+    let mut store = dispatcher.start();
+    dispatcher.dispatch(
+        &mut store,
+        Event::SheetSizeChosen(SheetSize::new(800, 600).unwrap()),
+    );
+    dispatcher.dispatch(
+        &mut store,
+        Event::DrawingFunctionChosen {
+            plugin: "star.wasm".to_owned(),
+            random: 7,
+        },
+    );
+
+    dispatcher.dispatch_to_drawing(
+        &mut store,
+        DrawingSelectedEvent::ValueChanged {
+            name: "points".to_owned(),
+            value: Value::Integer(7),
+        },
+    );
+
+    let drawing = store.model().sheet().unwrap().objects()[0]
+        .as_drawing()
+        .unwrap();
+    assert!(drawing.arguments().contains(&Argument {
+        name: "points".to_owned(),
+        value: Value::Integer(7),
+    }));
+    let svg = drawing.svg().unwrap();
+    assert_eq!(svg.matches(['M', 'L']).count(), 14, "{svg}");
 }
