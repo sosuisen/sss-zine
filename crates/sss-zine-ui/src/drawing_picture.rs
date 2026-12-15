@@ -19,11 +19,36 @@ struct Picture {
     handle: Option<ImageHandle>,
 }
 
+const SCREEN_MAX_PIXELS: f32 = 2048. * 2048.;
+
+#[derive(Clone, Copy)]
+pub(crate) struct PictureScale {
+    scale: f32,
+    max_pixels: f32,
+}
+
+impl PictureScale {
+    pub(crate) fn on_screen(scale: f32) -> Self {
+        Self {
+            scale,
+            max_pixels: SCREEN_MAX_PIXELS,
+        }
+    }
+
+    pub(crate) fn in_png(sheet: &Sheet, scale: f32) -> Self {
+        let size = sheet.size();
+        Self {
+            scale,
+            max_pixels: size.width() as f32 * scale * size.height() as f32 * scale,
+        }
+    }
+}
+
 #[derive(Clone, Default)]
 pub(crate) struct DrawingPictures(Rc<RefCell<HashMap<ObjectId, Picture>>>);
 
 impl DrawingPictures {
-    pub(crate) fn show(&self, sheet: &Sheet, scale: f32) {
+    pub(crate) fn show(&self, sheet: &Sheet, scale: PictureScale) {
         let mut pictures = self.0.borrow_mut();
         let mut old = mem::take(&mut *pictures);
         *pictures = sheet
@@ -54,14 +79,15 @@ impl DrawingPictures {
     }
 }
 
-const MAX_PICTURE_PIXELS: f32 = 2048. * 2048.;
-
-fn picture_size(drawing: &DrawingObject, scale: f32) -> (u32, u32) {
+fn picture_size(
+    drawing: &DrawingObject,
+    PictureScale { scale, max_pixels }: PictureScale,
+) -> (u32, u32) {
     let (width, height) = (
         drawing.width() as f32 * scale,
         drawing.height() as f32 * scale,
     );
-    let shrink = (MAX_PICTURE_PIXELS / (width * height)).sqrt().min(1.);
+    let shrink = (max_pixels / (width * height)).sqrt().min(1.);
     let side = |length: f32| (length * shrink).ceil().max(1.) as u32;
     (side(width), side(height))
 }

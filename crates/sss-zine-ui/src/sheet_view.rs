@@ -10,6 +10,7 @@ use crate::{
     background_image_dialog::BackgroundImageDialog,
     confirm_leave_dialog::ConfirmLeaveDialog,
     drawing_menu::use_shape_menu_state,
+    drawing_picture::PictureScale,
     file_menu::FileMenu,
     format_dialog::{FormatDialog, FormatFocuses, FormatPlace, SelectedFormat},
     location_of,
@@ -662,10 +663,10 @@ fn zoom_of(key: &Key) -> Option<Zoom> {
     }
 }
 
-fn drawing_scale(model: &Model, display_scale: State<f64>) -> Option<f32> {
+fn drawing_scale(model: &Model, display_scale: State<f64>) -> Option<PictureScale> {
     model
         .scale()
-        .map(|scale| scale * *display_scale.read() as f32)
+        .map(|scale| PictureScale::on_screen(scale * *display_scale.read() as f32))
 }
 
 fn sheet_area(
