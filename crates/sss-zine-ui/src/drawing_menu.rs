@@ -1,10 +1,11 @@
 use freya::prelude::*;
-use sss_zine_core::DrawingFunction;
+use sss_zine_core::{DrawingFunction, Event as ModelEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
     FileDialogs, PressedInside,
     icon_button::{Icon, IconButton},
+    random_number, send,
 };
 
 #[derive(PartialEq)]
@@ -19,6 +20,12 @@ impl Component for AddShapeMenu {
         let mut is_open = use_state(|| false);
         let inside = use_hook(PressedInside::default);
         let entries = entries(self.store.read().model().drawing_functions());
+        let actions = Actions {
+            store: self.store,
+            dispatcher: self.dispatcher,
+            dialogs: self.dialogs,
+            is_open,
+        };
         rect()
             .on_global_pointer_down({
                 let inside = inside.clone();
@@ -39,12 +46,12 @@ impl Component for AddShapeMenu {
                     is_open.toggle();
                 },
             ))
-            .maybe_child((*is_open.read()).then(|| items(entries, is_open, inside)))
+            .maybe_child((*is_open.read()).then(|| items(entries, actions, &inside)))
     }
 }
 
 enum Entry {
-    Function(String),
+    Function { plugin: String, name: String },
     Folder(String, Vec<Entry>),
 }
 
@@ -67,20 +74,49 @@ fn entries(functions: &[DrawingFunction]) -> Vec<Entry> {
             };
             level = inner;
         }
-        level.push(Entry::Function(function.menu_name().to_owned()));
+        level.push(Entry::Function {
+            plugin: function.plugin.clone(),
+            name: function.menu_name().to_owned(),
+        });
     }
     entries
 }
 
-fn entry_element(entry: Entry, inside: &PressedInside) -> Element {
+#[derive(Clone, Copy)]
+struct Actions {
+    store: State<Store>,
+    dispatcher: State<Dispatcher>,
+    dialogs: State<FileDialogs>,
+    is_open: State<bool>,
+}
+
+impl Actions {
+    fn choose(mut self, plugin: String) {
+        self.is_open.set(false);
+        send(
+            self.store,
+            self.dispatcher,
+            self.dialogs,
+            ModelEvent::DrawingFunctionChosen {
+                plugin,
+                random: random_number(),
+            },
+        );
+    }
+}
+
+fn entry_element(entry: Entry, actions: Actions, inside: &PressedInside) -> Element {
     let item = match entry {
-        Entry::Function(name) => MenuItem::new().child(name).into_element(),
+        Entry::Function { plugin, name } => MenuItem::new()
+            .on_press(move |_| actions.choose(plugin.clone()))
+            .child(name)
+            .into_element(),
         Entry::Folder(name, entries) => SubMenu::new()
             .label(name)
             .children(
                 entries
                     .into_iter()
-                    .map(|entry| entry_element(entry, inside)),
+                    .map(|entry| entry_element(entry, actions, inside)),
             )
             .into_element(),
     };
@@ -93,7 +129,8 @@ fn entry_element(entry: Entry, inside: &PressedInside) -> Element {
         .into_element()
 }
 
-fn items(entries: Vec<Entry>, mut is_open: State<bool>, inside: PressedInside) -> Rect {
+fn items(entries: Vec<Entry>, actions: Actions, inside: &PressedInside) -> Rect {
+    let mut is_open = actions.is_open;
     rect().width(Size::px(0.)).height(Size::px(0.)).child(
         rect().width(Size::window_percent(100.)).child(
             Menu::new()
@@ -101,7 +138,7 @@ fn items(entries: Vec<Entry>, mut is_open: State<bool>, inside: PressedInside) -
                 .children(
                     entries
                         .into_iter()
-                        .map(|entry| entry_element(entry, &inside)),
+                        .map(|entry| entry_element(entry, actions, inside)),
                 ),
         ),
     )
