@@ -126,10 +126,14 @@ fn a_number_attribute_takes_a_number_literal_that_fits_the_type() {
     ]);
 }
 
-// 選択のフィールドの型は、Choiceを付けた列挙型であり、既定値は、その列挙型の列挙子である。
+// 整数、小数、色、シードでない型のフィールドは、選択のフィールドである。選択のフィールドの型は、Choiceを付けた列挙型であり、既定値は、その列挙型の列挙子である。
 #[test]
 fn a_choice_field_has_an_enum_with_choice_and_one_of_its_variants_as_the_default() {
-    fail(&["not_a_choice", "choice_default_of_another_type"]);
+    fail(&[
+        "not_a_choice",
+        "tuple_field",
+        "choice_default_of_another_type",
+    ]);
 }
 
 // フィールドは64個までである。
