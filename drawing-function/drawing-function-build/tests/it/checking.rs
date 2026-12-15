@@ -109,3 +109,31 @@ fn the_text_of_a_failure_before_drawing_names_the_check() {
             .contains("usage")
     );
 }
+
+// ビルドと書き込みで止まったときの文は、何が起きたかを言う。
+#[test]
+fn the_text_of_a_failure_of_the_build_or_of_the_writing_says_what_happened() {
+    let write = Failure::Write(std::io::Error::other("disk"));
+
+    assert!(Failure::Cargo.to_string().contains("cargo"));
+    assert!(Failure::NoPlugin.to_string().contains("cdylib"));
+    assert!(
+        Failure::Component("broken".to_string())
+            .to_string()
+            .contains("component: broken")
+    );
+    assert!(write.to_string().contains("not written: disk"));
+}
+
+// 既定値でない失敗の文は、ホストの答えを言う。
+#[test]
+fn the_text_of_a_failure_that_is_no_refusal_gives_the_answer_of_the_host() {
+    let text = check(&host_plugin("sizeless.wasm"))
+        .unwrap_err()
+        .to_string();
+
+    assert!(
+        text.contains("the host answered: Svg(Unreadable)"),
+        "{text}"
+    );
+}
