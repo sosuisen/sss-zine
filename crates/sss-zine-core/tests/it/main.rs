@@ -6,6 +6,7 @@ mod background_image;
 mod background_image_file;
 mod deleting;
 mod deselecting;
+mod drawing;
 mod exporting;
 mod font_family;
 mod font_size;
