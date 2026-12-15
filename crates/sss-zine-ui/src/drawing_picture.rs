@@ -47,9 +47,16 @@ impl DrawingPictures {
     }
 }
 
+const MAX_PICTURE_PIXELS: f32 = 2048. * 2048.;
+
 fn picture_size(drawing: &DrawingObject, scale: f32) -> (u32, u32) {
-    let side = |length: u32| (length as f32 * scale).ceil().max(1.) as u32;
-    (side(drawing.width()), side(drawing.height()))
+    let (width, height) = (
+        drawing.width() as f32 * scale,
+        drawing.height() as f32 * scale,
+    );
+    let shrink = (MAX_PICTURE_PIXELS / (width * height)).sqrt().min(1.);
+    let side = |length: f32| (length * shrink).ceil().max(1.) as u32;
+    (side(width), side(height))
 }
 
 fn draw_svg(svg: &str, (width, height): (u32, u32)) -> Option<ImageHandle> {
