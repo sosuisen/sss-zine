@@ -62,6 +62,8 @@ pub enum DrawFailure {
 pub enum AddDrawingFailure {
     /// The plugin cannot be used: `usage` failed.
     Unusable,
+    /// `draw` with the default values failed.
+    Draw(DrawFailure),
 }
 
 #[derive(Debug, Clone)]
