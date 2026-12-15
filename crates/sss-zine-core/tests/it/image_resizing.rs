@@ -277,3 +277,33 @@ fn corner_handle_of_an_image_follows_the_point_when_the_resize_is_free() {
         assert_eq!(frames(&model), [expected], "{handle:?}");
     }
 }
+
+// 比を保たないリサイズでも、幅と高さは、それぞれ10pxで止まる。つかんだ角の反対の角は動かない。最初の画像は、左が400、上が350、右が600、下が450である。
+#[test]
+fn free_resize_stops_the_width_and_the_height_at_10_pixels() {
+    let cases = [
+        (ResizeHandle::BottomRight, (0., 0.), (400, 350, 10, 10)),
+        (ResizeHandle::TopLeft, (900., 900.), (590, 440, 10, 10)),
+        (ResizeHandle::BottomRight, (700., 0.), (400, 350, 300, 10)),
+    ];
+
+    for (handle, to, expected) in cases {
+        let mut model = model_with_image();
+
+        resize_freely(&mut model, handle, to);
+
+        assert_eq!(frames(&model), [expected], "{handle:?} to {to:?}");
+    }
+}
+
+// 比を保たない画像のリサイズも、描き手の操作である。保存の失敗の表示は消える。
+#[test]
+fn resizing_an_image_freely_forgets_a_failed_save() {
+    let mut model = model_with_image();
+    super::saving::written(&mut model, false);
+    assert!(model.has_save_failed());
+
+    resize_freely(&mut model, ResizeHandle::BottomRight, (700., 500.));
+
+    assert!(!model.has_save_failed());
+}
