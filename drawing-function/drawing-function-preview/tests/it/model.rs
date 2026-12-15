@@ -134,8 +134,5 @@ fn an_svg_that_the_host_refuses_gives_its_problem() {
 // フィールドの定義がAPIの決まりを破っていると、その問題を持つ。
 #[test]
 fn fields_that_break_a_rule_of_the_api_give_the_problem() {
-    assert_eq!(
-        Plugin::of::<Broken>().problem,
-        Some(UsageProblem::Range)
-    );
+    assert_eq!(Plugin::of::<Broken>().problem, Some(UsageProblem::Range));
 }
