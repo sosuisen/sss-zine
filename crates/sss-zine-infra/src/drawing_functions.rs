@@ -1,4 +1,7 @@
-use std::{fs, path::Path};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 use drawing_function_api::{Argument, UsageInfo};
 use drawing_function_host::{
@@ -83,17 +86,23 @@ fn load(host: &mut Host, root: &Path, location: &str) -> Result<(), UsageFailure
     if host.is_loaded(location) {
         return Ok(());
     }
-    if !is_inside(location) {
-        return Err(UsageFailure::Unusable);
-    }
-    let bytes = fs::read(root.join(location)).map_err(|_| UsageFailure::Unusable)?;
+    let path = path_inside(root, location).ok_or(UsageFailure::Unusable)?;
+    let bytes = fs::read(path).map_err(|_| UsageFailure::Unusable)?;
     host.load(location, &bytes)
         .map(|_| ())
         .map_err(|_| UsageFailure::Unusable)
 }
 
-fn is_inside(location: &str) -> bool {
-    location
-        .split('/')
-        .all(|part| !part.is_empty() && part != "." && part != ".." && !part.contains('\\'))
+fn path_inside(root: &Path, location: &str) -> Option<PathBuf> {
+    let mut path = root.to_path_buf();
+    for part in location.split('/') {
+        if part.is_empty() || part == "." || part == ".." || part.contains('\\') {
+            return None;
+        }
+        path.push(part);
+        if fs::symlink_metadata(&path).ok()?.file_type().is_symlink() {
+            return None;
+        }
+    }
+    Some(path)
 }
