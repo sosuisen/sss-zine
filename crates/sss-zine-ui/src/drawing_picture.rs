@@ -16,7 +16,7 @@ use freya::{
     prelude::{FillRenderContext, RenderCallback, RenderTarget},
 };
 use skia_safe::{
-    Canvas, Codec, Data, FilterMode, FontMgr, Image, ImageInfo, MipmapMode, Paint, Picture,
+    Canvas, Codec, Data, FilterMode, FontMgr, ISize, Image, ImageInfo, MipmapMode, Paint, Picture,
     PictureRecorder, Rect, SamplingOptions, Size, Typeface,
     resources::{
         ImageAsset, ResourceProvider,
@@ -152,7 +152,7 @@ impl Painting {
         let mut bitmaps = self.bitmaps.borrow_mut();
         if let Some(bitmap) = bitmaps
             .get(&place)
-            .filter(|bitmap| bitmap.width() == width && bitmap.height() == height)
+            .filter(|bitmap| bitmap.dimensions() == ISize::new(width, height))
             .filter(|bitmap| is_usable_on(bitmap, canvas))
         {
             return Some(bitmap.clone());
