@@ -1,0 +1,46 @@
+//! The derive macros of `drawing-function-sdk`.
+//!
+//! The author of a plugin uses them through the SDK, which exports them with its traits of
+//! the same names.
+
+use proc_macro::TokenStream;
+
+mod expand;
+
+/// Writes `Arguments` for a struct: each field of the struct is one field of the API.
+///
+/// The struct has the attribute
+/// `#[drawing_function(name = "...", description = "...", plugin_version = 1)]`.
+/// `description` may be left out; it is then empty.
+///
+/// Each field has the attribute `#[field(...)]`, and its Rust type gives the type of the field:
+///
+/// | Rust type | API type | Attributes besides `label` |
+/// | --- | --- | --- |
+/// | `i32` | integer | `min`, `max` and `default` |
+/// | `f64` | float | `min`, `max` and `default` |
+/// | an enum with `#[derive(Choice)]` | choice | `default`, a variant of the enum |
+/// | `Color` | color | `default`, 8 hex digits: red, green, blue and opacity |
+/// | `Seed` | seed | `default` may be left out; the host then puts a random value |
+///
+/// The `name` of the field is the name of the Rust field. `name = "..."` gives another one.
+///
+/// The derive also writes the constant `FIELD`, which holds the name of each field:
+/// `Invalid::field(Self::FIELD.points, "...")` returns an error of the field `points`.
+///
+/// The code does not compile when an attribute breaks a rule of the API.
+#[proc_macro_derive(Arguments, attributes(drawing_function, field))]
+pub fn derive_arguments(input: TokenStream) -> TokenStream {
+    expand::arguments(input.into()).into()
+}
+
+/// Writes `Choice` for an enum without data: each variant is one item of a choice field.
+///
+/// Each variant has the attribute `#[label("...")]`. The `value` of the item is the name of
+/// the variant; `#[value("...")]` gives another one.
+///
+/// The code does not compile when the items break a rule of the API.
+#[proc_macro_derive(Choice, attributes(label, value))]
+pub fn derive_choice(input: TokenStream) -> TokenStream {
+    expand::choice(input.into()).into()
+}

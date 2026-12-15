@@ -1,0 +1,5 @@
+error: another item already has the value `Solid`
+ --> tests/compile_fail/repeated_choice_value.rs:8:13
+  |
+8 |     #[value("Solid")]
+  |             ^^^^^^^

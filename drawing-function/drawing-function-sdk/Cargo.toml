@@ -8,6 +8,7 @@ repository.workspace = true
 
 [dependencies]
 drawing-function-api = { path = "../drawing-function-api" }
+drawing-function-sdk-macros = { path = "../drawing-function-sdk-macros" }
 
 # The glue to the WIT is only built for a plugin file.
 [target.'cfg(target_arch = "wasm32")'.dependencies]

@@ -1,23 +1,42 @@
 use drawing_function_api::ValidationError;
 
+/// The name of a field of a drawing function.
+///
+/// `#[derive(Arguments)]` makes one for each field, in the constant `FIELD` of the type:
+/// `Self::FIELD.points` names the field `points`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FieldName(&'static str);
+
+impl FieldName {
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn new(name: &'static str) -> Self {
+        Self(name)
+    }
+}
+
 /// One or more validation errors of a drawing function.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Invalid(Vec<ValidationError>);
 
 impl Invalid {
-    /// Returns an error that belongs to the field with `name`.
-    #[must_use]
-    pub fn field(name: &str, message: &str) -> Self {
+    fn of(name: &str, message: &str) -> Self {
         Self(vec![ValidationError {
             name: name.to_string(),
             message: message.to_string(),
         }])
     }
 
+    /// Returns an error that belongs to the field.
+    #[must_use]
+    pub fn field(field: FieldName, message: &str) -> Self {
+        Self::of(field.0, message)
+    }
+
     /// Returns an error that belongs to no field.
     #[must_use]
     pub fn general(message: &str) -> Self {
-        Self::field("", message)
+        Self::of("", message)
     }
 
     /// Returns these errors, followed by the errors of `other`.
