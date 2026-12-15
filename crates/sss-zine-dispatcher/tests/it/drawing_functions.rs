@@ -5,7 +5,8 @@ use sss_zine_dispatcher::Dispatcher;
 use sss_zine_infra::Infra;
 use tempfile::TempDir;
 
-const PROBE: &[u8] = include_bytes!("../../../../drawing-function/drawing-function-host/tests/plugins/probe.wasm");
+const PROBE: &[u8] =
+    include_bytes!("../../../../drawing-function/drawing-function-host/tests/plugins/probe.wasm");
 
 // 始めると、描画関数のフォルダーの一覧がモデルに入る。
 #[test]
