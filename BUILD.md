@@ -2,11 +2,22 @@
 
 This file is for people who build and change sss-zine.
 
-You can build the app on Windows and on macOS.
+You can build the app on Windows, on macOS and on Linux.
 
 You need the Rust toolchain.
 On Windows, you also need the Windows SDK. The build uses its resource compiler `rc.exe` to put the icon into the exe file.
 On macOS, you also need the Xcode Command Line Tools (`xcode-select --install`).
+On Linux, you also need a C compiler and the development files of these libraries, because the prebuilt Skia of Freya links to them.
+On Ubuntu, install them with this command:
+
+```
+sudo apt install build-essential libfontconfig1-dev libfreetype-dev libegl-dev libgl-dev libgles-dev libwayland-dev
+```
+
+The screen of the app is in Japanese, and the tests measure Japanese text.
+So the tests also need a Japanese font, such as `fonts-noto-cjk` on Ubuntu.
+
+The build was checked on Ubuntu 26.04 and on the `ubuntu-latest` runner of GitHub Actions.
 
 Build and run the app:
 
@@ -156,7 +167,7 @@ The `tools` workspace uses the same version, but the CI does not check it. Build
 
 GitHub Actions runs the checks for every pull request and for every push to `main`.
 The workflow is `.github/workflows/ci.yml`.
-The job `windows` runs these commands on Windows:
+The jobs `windows` and `linux` run these commands on Windows and on Linux:
 
 ```
 cargo fmt --all --check
@@ -172,10 +183,12 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace --no-fail-fast
 ```
 
-The job `ci` passes only when the jobs `changes`, `windows` and `macos` all pass.
-The ruleset of `main` requires the job `ci`. So a pull request needs both Windows and macOS.
+Before the commands, the job `linux` installs the libraries and the Japanese font listed at the top of this file, except `build-essential`. The runner already has a C compiler.
+
+The job `ci` passes only when the jobs `changes`, `windows`, `macos` and `linux` all pass.
+The ruleset of `main` requires the job `ci`. So a pull request needs Windows, macOS and Linux.
 Before a pull request, run the checks that your own machine can run.
-The CI runs the checks on both Windows and macOS.
+The CI runs the checks on Windows, macOS and Linux.
 
 A warning from Clippy or rustdoc fails the CI.
 The CI does not run the mutation tests. Run them on your machine before a pull request.

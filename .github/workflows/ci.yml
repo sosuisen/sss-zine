@@ -1,15 +1,14 @@
 # Runs the checks of docs/verification.md, except the mutation tests.
 #
 # The ruleset of `main` requires one check: the job `ci`.
-# The job `ci` passes only when the jobs `changes`, `windows` and `macos` all pass.
+# The job `ci` passes only when the jobs `changes`, `windows`, `macos` and `linux` all pass.
 # So this workflow starts for every change, also for a change of documents only.
 # A workflow that does not start would leave the required check waiting for ever.
 # The job `changes` looks at the changed files. When no file needs the checks,
 # the steps of the other jobs do not run and the jobs pass.
 #
-# The job `windows` runs every check on Windows.
+# The jobs `windows` and `linux` run every check, on Windows and on Linux.
 # The job `macos` runs Clippy and the tests on macOS.
-# The coverage, the formatting and the documentation are checked only on Windows.
 name: CI
 
 on:
@@ -139,10 +138,65 @@ jobs:
         if: needs.changes.outputs.needed == 'true'
         run: cargo test --workspace --no-fail-fast
 
+  linux:
+    needs: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.changes.outputs.needed == 'true'
+
+      # The prebuilt Skia of Freya links to these libraries.
+      # The tests measure Japanese text, so they need a Japanese font. BUILD.md lists them too.
+      - name: Install the libraries for Skia and a Japanese font
+        if: needs.changes.outputs.needed == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libfontconfig1-dev libfreetype-dev libegl-dev libgl-dev libgles-dev libwayland-dev \
+            fonts-noto-cjk
+
+      - name: Install the Rust toolchain
+        if: needs.changes.outputs.needed == 'true'
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: needs.changes.outputs.needed == 'true'
+        with:
+          cache-on-failure: true
+
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        if: needs.changes.outputs.needed == 'true'
+        with:
+          tool: cargo-llvm-cov@0.9.1
+
+      - name: Check the formatting
+        if: needs.changes.outputs.needed == 'true'
+        run: cargo fmt --all --check
+
+      - name: Run Clippy
+        if: needs.changes.outputs.needed == 'true'
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      # The glue of the SDK is only built for a plugin file. The step above does not see it.
+      - name: Run Clippy on the plugin side of the SDK
+        if: needs.changes.outputs.needed == 'true'
+        run: cargo clippy -p drawing-function-sdk --target wasm32-unknown-unknown -- -D warnings
+
+      - name: Build the documentation
+        if: needs.changes.outputs.needed == 'true'
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --no-deps --workspace
+
+      - name: Run the tests and measure the coverage
+        if: needs.changes.outputs.needed == 'true'
+        run: cargo cov --summary-only
+
   # `always()`: a job whose `needs` failed is skipped, and a skipped required check passes.
   # This job runs after a failure and after a cancel too, and fails.
   ci:
-    needs: [changes, windows, macos]
+    needs: [changes, windows, macos, linux]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
