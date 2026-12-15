@@ -7,7 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-# The SVG is only scanned for its root element and its depth. It is not drawn.
+# The SVG is only scanned for its root element, its depth and its references. It is not drawn.
 quick-xml = "0.42.0"
 
 [dev-dependencies]
