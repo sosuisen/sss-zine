@@ -184,4 +184,7 @@ fn each_reason_of_a_draw_failure_has_a_text() {
     assert!(draw(DrawFailure::Incompatible).contains("plugin version that `usage` gave"));
     assert!(draw(DrawFailure::Svg(SvgProblem::TooLong)).contains("longer than the limit"));
     assert!(draw(DrawFailure::Svg(SvgProblem::TooDeep)).contains("nested deeper"));
+    assert!(
+        draw(DrawFailure::Svg(SvgProblem::TooMuchToDraw)).contains("more to draw than the limit")
+    );
 }

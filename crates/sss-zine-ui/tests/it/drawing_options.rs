@@ -500,7 +500,7 @@ fn error_for_an_unknown_field_is_shown_above_the_fields() {
 
 const ROW_HEIGHT: f32 = 28.;
 const SHOWN_ROWS: usize = 6;
-const MODES: usize = 16;
+const MODES: usize = 17;
 
 struct Row {
     label: String,

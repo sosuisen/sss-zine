@@ -630,3 +630,98 @@ fn opening_another_file_draws_its_svg() {
     assert_opened(&runner);
     assert_eq!(red_on_the_screen(&mut runner), 0);
 }
+
+fn red_area(body: &str) -> usize {
+    let svg = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="10" height="10" viewBox="0 0 10 10">{body}</svg>"#
+    );
+    red_pixels(&exported(SHEET, FRAME, &svg)).len()
+}
+
+const WHOLE: usize = (FRAME.width * FRAME.height) as usize;
+const HALF: usize = WHOLE / 2;
+const RED_RECT: &str = r##"<rect id="r" width="10" height="10" fill="#ff0000"/>"##;
+const RED_PATTERN: &str = r##"<pattern id="p" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" fill="#ff0000"/></pattern>"##;
+
+// Skiaの`<use>`は、`xlink:href`の属性だけを読む。`href`だけの`<use>`は、描かれない（ADR 014）。
+#[test]
+fn skia_draws_a_use_only_through_xlink_href() {
+    assert_eq!(
+        red_area(&format!(
+            r##"<defs>{RED_RECT}</defs><use xlink:href="#r"/>"##
+        )),
+        WHOLE
+    );
+    assert_eq!(
+        red_area(&format!(r##"<defs>{RED_RECT}</defs><use href="#r"/>"##)),
+        0
+    );
+}
+
+// Skiaでは、`clip-path`、`mask`、`fill`、`filter`の参照が、`style`の属性の中の宣言でも効く（ADR 014）。
+#[test]
+fn skia_follows_clip_path_mask_fill_and_filter_in_a_style_attribute() {
+    let left_half_clip = r#"<clipPath id="c"><rect width="5" height="10"/></clipPath>"#;
+    let left_half_mask = r##"<mask id="m"><rect width="5" height="10" fill="#ffffff"/></mask>"##;
+    let red_flood = r##"<filter id="f" x="0" y="0" width="1" height="1"><feFlood flood-color="#ff0000"/></filter>"##;
+
+    assert_eq!(
+        red_area(&format!(
+            r##"<defs>{left_half_clip}</defs><rect width="10" height="10" fill="#ff0000" style="clip-path:url(#c)"/>"##
+        )),
+        HALF
+    );
+    assert_eq!(
+        red_area(&format!(
+            r##"<defs>{left_half_mask}</defs><rect width="10" height="10" fill="#ff0000" style="mask:url(#m)"/>"##
+        )),
+        HALF
+    );
+    assert_eq!(
+        red_area(&format!(
+            r#"<defs>{RED_PATTERN}</defs><rect width="10" height="10" style="fill:url(#p)"/>"#
+        )),
+        WHOLE
+    );
+    assert_eq!(
+        red_area(&format!(
+            r##"<defs>{red_flood}</defs><rect width="10" height="10" fill="#0000ff" style="filter:url(#f)"/>"##
+        )),
+        WHOLE
+    );
+}
+
+// Skiaでは、パターンを参照する`fill`が、`<g>`から子に受け継がれ、子ごとにパターンの中身が描かれる（ADR 014）。
+#[test]
+fn skia_passes_a_pattern_fill_of_a_group_to_each_child() {
+    assert_eq!(
+        red_area(&format!(
+            r#"<defs>{RED_PATTERN}</defs><g fill="url(#p)"><rect width="5" height="10"/><rect x="5" width="5" height="10"/></g>"#
+        )),
+        WHOLE
+    );
+}
+
+// Skiaでは、同じ`id`の要素が2つあると、後に書かれたほうが参照の先になる（ADR 014）。
+#[test]
+fn skia_takes_the_later_of_two_elements_with_the_same_id() {
+    assert_eq!(
+        red_area(&format!(
+            r##"<defs><rect id="r" width="10" height="10" fill="#0000ff"/>{RED_RECT}</defs><use xlink:href="#r"/>"##
+        )),
+        WHOLE
+    );
+}
+
+// Skiaは、`<style>`の要素、`<symbol>`、マーカー、`<feImage>`を描かない（ADR 014）。
+#[test]
+fn skia_does_not_draw_style_elements_symbols_markers_or_fe_images() {
+    for body in [
+        r##"<style>rect{fill:#ff0000}</style><rect width="10" height="10"/>"##,
+        r##"<symbol id="s"><rect width="10" height="10" fill="#ff0000"/></symbol><use xlink:href="#s"/>"##,
+        r##"<defs><marker id="m" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse"><rect width="10" height="10" fill="#ff0000"/></marker></defs><path d="M0 0 L10 10" stroke="#000000" marker-start="url(#m)"/>"##,
+        r##"<defs><rect id="r" width="10" height="10" fill="#ff0000"/><filter id="f" x="0" y="0" width="1" height="1"><feImage xlink:href="#r"/></filter></defs><rect width="10" height="10" fill="#0000ff" filter="url(#f)"/>"##,
+    ] {
+        assert_eq!(red_area(body), 0, "{body}");
+    }
+}
