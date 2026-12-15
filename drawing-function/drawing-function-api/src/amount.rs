@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use quick_xml::events::BytesStart;
 
 const DEFINING: [&str; 7] = [
@@ -13,6 +15,7 @@ const DEFINING: [&str; 7] = [
 struct Node {
     defining: bool,
     children: Vec<usize>,
+    references: Vec<String>,
 }
 
 #[derive(Default)]
@@ -20,14 +23,23 @@ pub struct Tree {
     nodes: Vec<Node>,
     roots: Vec<usize>,
     open: Vec<usize>,
+    ids: HashMap<String, usize>,
 }
 
 impl Tree {
     pub fn open(&mut self, element: &BytesStart) {
         let index = self.nodes.len();
+        let mut references = Vec::new();
+        for attribute in element.attributes().flatten() {
+            if attribute.key.as_ref() == "id" {
+                self.ids.insert(attribute.value.to_string(), index);
+            }
+            references.extend(ids_in(&attribute.value));
+        }
         self.nodes.push(Node {
             defining: DEFINING.contains(&element.local_name().as_ref()),
             children: Vec::new(),
+            references,
         });
         match self.open.last() {
             Some(&parent) => self.nodes[parent].children.push(index),
@@ -52,5 +64,23 @@ impl Tree {
             .filter(|&&child| !self.nodes[child].defining)
             .map(|&child| self.of(child))
             .sum::<u32>()
+            + node
+                .references
+                .iter()
+                .filter_map(|id| self.ids.get(id))
+                .map(|&target| self.of(target))
+                .sum::<u32>()
     }
+}
+
+fn ids_in(value: &str) -> impl Iterator<Item = String> + '_ {
+    value.split('#').skip(1).filter_map(|after| {
+        let id: String = after
+            .chars()
+            .take_while(|character| {
+                !matches!(character, ')' | '"' | '\'' | ';' | ',') && !character.is_whitespace()
+            })
+            .collect();
+        (!id.is_empty()).then_some(id)
+    })
 }
