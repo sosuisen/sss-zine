@@ -1,14 +1,16 @@
+use std::{fs, path::Path};
+
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
-use super::sheet_view::{label_area, show_sheet};
-use super::text::labelled_areas;
+use super::sheet_view::{Area, label_area, show_sheet};
+use super::text::{click, labelled_areas};
 
 const ADD_SHAPE: &str = "図形を追加";
 const ADD_TEXT: &str = "テキストを追加";
 const PANEL: &str = "オブジェクトパネル";
 
-fn add_shape_button(runner: &TestingRunner) -> super::sheet_view::Area {
+fn add_shape_button(runner: &TestingRunner) -> Area {
     label_area(runner, |text| text == ADD_SHAPE).expect("missing the add shape button")
 }
 
@@ -24,4 +26,37 @@ fn add_shape_button_is_at_the_top_of_the_object_panel() {
 
     assert!(button.left >= panel.left && button.right() <= panel.right());
     assert!((button.top - add_text.top).abs() < 1.);
+}
+
+const PROBE: &[u8] = include_bytes!("../../../drawing-function-host/tests/plugins/probe.wasm");
+const PROBE_NAME: &str = "Probe";
+
+fn put(settings_dir: &Path, location: &str, bytes: &[u8]) {
+    let path = settings_dir.join("drawing-functions").join(location);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, bytes).unwrap();
+}
+
+fn open_menu(runner: &mut TestingRunner) {
+    let button = add_shape_button(runner);
+    click(runner, button.center());
+}
+
+fn shown(runner: &TestingRunner, text: &str) -> Option<Area> {
+    label_area(runner, |label| label == text)
+}
+
+// 「図形を追加」を押すと、メニューに、描画関数が場所の順に並ぶ。名前は、メタデータの表示名である。メタデータを読めないものは、ファイルの名前である。
+#[test]
+fn menu_lists_the_drawing_functions_by_their_names() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    put(dir.path(), "broken.wasm", b"sample");
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+
+    open_menu(&mut runner);
+
+    let broken = shown(&runner, "broken.wasm").expect("missing the file name");
+    let probe = shown(&runner, PROBE_NAME).expect("missing the name in the metadata");
+    assert!(broken.bottom() <= probe.top);
 }
