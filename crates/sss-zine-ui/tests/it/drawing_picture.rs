@@ -316,9 +316,9 @@ fn image_in_an_outside_file_is_not_drawn_but_an_embedded_one_is() {
     assert!(red_of_the_opened(&image(&embedded)) > 0);
 }
 
-// 表示する大きさが、ビットマップの上限（2048×2048の画素）を超える描画オブジェクトは、上限に収まる大きさのビットマップに描かれ、枠いっぱいに引き伸ばされる。2100pxの四角の台紙を埋める枠では、1画素の幅の縞は、赤と白が混ざって描かれ、枠の四隅まで届く。
+// 台紙に収まる描画オブジェクトは、画面のビットマップの上限（2048×2048の画素）を超えても、書き出したPNGでは、台紙の画素の数で描かれ、ぼやけない。2100pxの四角の台紙を埋める枠では、1画素の幅の縞が、縞のまま赤と白に描かれる。
 #[test]
-fn picture_larger_than_the_limit_is_stretched_from_a_smaller_bitmap() {
+fn png_draws_a_picture_larger_than_the_screen_limit_sharply() {
     const SIDE: u32 = 2100;
     let frame = Frame {
         x: 0,
@@ -329,15 +329,7 @@ fn picture_larger_than_the_limit_is_stretched_from_a_smaller_bitmap() {
 
     let picture = exported((SIDE, SIDE), frame, &stripes(SIDE));
 
-    assert!(red_pixels(&picture).is_empty());
-    for (x, y) in [(0, 0), (SIDE - 1, 0), (0, SIDE - 1), (SIDE - 1, SIDE - 1)] {
-        let [red, green, _, _] = picture.get_pixel(x, y).0;
-        assert!(
-            red == 255 && green < 255,
-            "{x} {y} {:?}",
-            picture.get_pixel(x, y)
-        );
-    }
+    assert_eq!(red_pixels(&picture).len(), (SIDE / 2 * SIDE) as usize);
 }
 
 // オブジェクトパネルの描画オブジェクトの項目に、絵のサムネイルが出る。赤い四角のSVGなら、サムネイルの中央は赤い。
