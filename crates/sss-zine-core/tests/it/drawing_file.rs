@@ -1,10 +1,10 @@
 use std::path::PathBuf;
 
-use drawing_function_api::{ChoiceItem, FieldType, UsageInfo};
+use drawing_function_api::{ChoiceItem, FieldType, UsageInfo, Value as Input};
 use serde_json::{Value, json};
 use sss_zine_core::{
-    DrawingObject, DrawingPanel, Event, MAX_SAVE_FILE_SIZE, Model, ReadZineError, Selection,
-    read_zine,
+    DrawingFields, DrawingObject, DrawingPanel, Event, MAX_SAVE_FILE_SIZE, Model, ReadZineError,
+    Selection, read_zine,
 };
 
 use super::drawing::{
@@ -213,4 +213,71 @@ fn clicking_a_drawing_of_a_missing_plugin_calls_nothing() {
     assert_eq!(effects, []);
     assert_eq!(opened.selection(), Selection::DrawingSelected(id));
     assert_eq!(opened.drawing_panel(), Some(&DrawingPanel::Missing));
+}
+
+// 選択した描画オブジェクトの入力欄の値は、引数を名前で`usage`のフィールドと突き合わせて作る。名前と型が合う引数は、その値を入れ、今の制約に合わなければ初期値を入れる。型が違う引数と、引数にないフィールドは、初期値を入れ、初期値のないseedには選択したときの乱数を入れる。`usage`にない引数は出さない。描画オブジェクトの引数とSVGは変えない。
+#[test]
+fn panel_values_match_the_arguments_by_name_and_type() {
+    let (mut model, added) = model_with_a_drawing();
+    model.handle(Event::AddTextPressed);
+    model.handle(Event::DrawingClicked {
+        id: added.id(),
+        random: 9,
+    });
+    let fields = vec![
+        field(
+            "points",
+            FieldType::Integer {
+                min: 3,
+                max: 4,
+                default: 3,
+            },
+        ),
+        field(
+            "inner",
+            FieldType::Float {
+                min: 0.1,
+                max: 0.9,
+                default: 0.5,
+            },
+        ),
+        field(
+            "corner",
+            FieldType::Integer {
+                min: 0,
+                max: 9,
+                default: 1,
+            },
+        ),
+        field("seed", FieldType::Seed { default: None }),
+        field("extra", FieldType::Seed { default: None }),
+        field(
+            "size",
+            FieldType::Color {
+                default: "000000FF".to_owned(),
+            },
+        ),
+    ];
+
+    model.handle(Event::UsageReturned(Ok(UsageInfo {
+        plugin_version: 3,
+        fields: fields.clone(),
+    })));
+
+    assert_eq!(
+        model.drawing_panel(),
+        Some(&DrawingPanel::Fields(DrawingFields {
+            fields,
+            values: vec![
+                Input::Integer(3),
+                Input::Float(0.4),
+                Input::Integer(1),
+                Input::Seed(7),
+                Input::Seed(9),
+                Input::Color("000000FF".to_owned()),
+            ],
+            failure: None,
+        }))
+    );
+    assert_eq!(drawings_of(&model), [added]);
 }
