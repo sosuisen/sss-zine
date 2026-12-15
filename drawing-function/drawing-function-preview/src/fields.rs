@@ -6,6 +6,9 @@ use freya::prelude::*;
 
 pub(crate) const ERROR_COLOR: (u8, u8, u8) = (200, 30, 30);
 const SPACING: f32 = 4.;
+const RANGE_SPACING: f32 = 8.;
+const RANGE_SIZE: f32 = 13.;
+const RANGE_COLOR: (u8, u8, u8) = (110, 110, 110);
 const OPAQUE: u8 = 0xff;
 const COLOR_ENTRY_WIDTH: f32 = 140.;
 const SEED_ENTRY_WIDTH: f32 = 110.;
@@ -61,7 +64,17 @@ impl Component for FieldView {
             .spacing(SPACING)
             .a11y_role(AccessibilityRole::Group)
             .a11y_alt(self.field.label.clone())
-            .child(label().text(self.field.label.clone()))
+            .child(
+                rect()
+                    .horizontal()
+                    .width(Size::fill())
+                    .cross_align(Alignment::Center)
+                    .spacing(RANGE_SPACING)
+                    .child(label().text(self.field.label.clone()))
+                    .map(self.field.field_type.range_text(), |el, range| {
+                        el.child(label().color(RANGE_COLOR).font_size(RANGE_SIZE).text(range))
+                    }),
+            )
             .child(control)
             .map(self.message.clone(), |el, message| {
                 el.child(label().color(ERROR_COLOR).text(message))
