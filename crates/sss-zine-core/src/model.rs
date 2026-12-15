@@ -1063,7 +1063,6 @@ impl SelectedImage<'_> {
                 let image = self.image_mut();
                 let frame = image.frame().resized_keeping_ratio(handle, (x, y), ratio);
                 image.set_frame(frame);
-                self.model.artist_acted();
             }
             ImageSelectedEvent::ResizedFreely { handle, x, y } => {
                 let image = self.image_mut();
@@ -1071,6 +1070,7 @@ impl SelectedImage<'_> {
                 image.set_frame(frame);
             }
         }
+        self.model.artist_acted();
     }
 
     fn image_mut(&mut self) -> &mut ImageObject {
