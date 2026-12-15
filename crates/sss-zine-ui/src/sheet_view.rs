@@ -34,7 +34,17 @@ pub(crate) struct SheetView {
     pub(crate) format: FormatPlace,
     pub(crate) has_file_menu: bool,
     pub(crate) is_settings: State<bool>,
+    pub(crate) is_app_settings: State<bool>,
     pub(crate) new_sheet: NewSheet,
+}
+
+impl SheetView {
+    fn is_modal(&self, is_asking: bool) -> bool {
+        is_asking
+            || *self.is_settings.read()
+            || *self.is_app_settings.read()
+            || *self.new_sheet.creating.read()
+    }
 }
 
 impl Component for SheetView {
@@ -58,10 +68,7 @@ impl Component for SheetView {
         let has_pending_image = store.read().model().pending_background_image().is_some();
         let is_menu_open = use_state(|| false);
         let is_confirming_leave = store.read().model().confirming_leave().is_some();
-        let is_modal = *is_settings.read()
-            || has_pending_image
-            || *self.new_sheet.creating.read()
-            || is_confirming_leave;
+        let is_modal = self.is_modal(has_pending_image || is_confirming_leave);
         let moves = use_view_moves(is_modal, (store, dispatcher, dialogs));
         let is_dialog_shown = is_modal || *is_menu_open.read();
         use_selected_text_focus(store, &text_focuses, text_tools, is_dialog_shown);
@@ -456,19 +463,20 @@ impl SheetViewState {
     fn resize_selected(mut self, handle: ResizeHandle, to: (f32, f32), ratio: (u32, u32)) {
         let dispatcher = self.dispatcher.peek();
         let mut store = self.store.write();
+        let keeps_ratio = *self.moves.is_shift_held.peek() == store.model().shift_keeps_ratio();
         if let Some(mut image) = dispatcher.selected_image(&mut store) {
-            let event = if *self.moves.is_shift_held.peek() {
-                ImageSelectedEvent::ResizedFreely {
-                    handle,
-                    x: to.0,
-                    y: to.1,
-                }
-            } else {
+            let event = if keeps_ratio {
                 ImageSelectedEvent::Resized {
                     handle,
                     x: to.0,
                     y: to.1,
                     ratio,
+                }
+            } else {
+                ImageSelectedEvent::ResizedFreely {
+                    handle,
+                    x: to.0,
+                    y: to.1,
                 }
             };
             image.dispatch(event);

@@ -27,9 +27,10 @@ const NEW: &str = "新規...";
 const OPEN: &str = "開く...";
 const SAVE: &str = "保存";
 const SAVE_AS: &str = "別名で保存...";
+const APP_SETTINGS: &str = "アプリの設定...";
 const QUIT: &str = "終了";
 const SAVE_SHORTCUT: &str = "Ctrl+S";
-const ITEMS: [&str; 5] = [NEW, OPEN, SAVE, SAVE_AS, QUIT];
+const ITEMS: [&str; 6] = [NEW, OPEN, SAVE, SAVE_AS, APP_SETTINGS, QUIT];
 const SHEET_SIZE: &str = "台紙サイズ";
 const CREATE: &str = "作成";
 const CANCEL: &str = "キャンセル";
@@ -103,7 +104,7 @@ fn saved_sheet(dir: &TempDir, dialog: &FakeDialog) -> TestingRunner {
     runner
 }
 
-// 「ファイル」のメニューを押すと、「新規...」「開く...」「保存」「別名で保存...」「終了」が、この順に、上から並ぶ。
+// 「ファイル」のメニューを押すと、「新規...」「開く...」「保存」「別名で保存...」「アプリの設定...」「終了」が、この順に、上から並ぶ。
 #[test]
 fn file_menu_shows_its_items_from_the_top_in_order() {
     let dir = TempDir::new().unwrap();
@@ -113,7 +114,7 @@ fn file_menu_shows_its_items_from_the_top_in_order() {
 
     let tops = ITEMS.map(|item| menu_item(&runner, item).top);
     assert!(tops.is_sorted(), "{tops:?}");
-    assert!(tops[0] < tops[4], "{tops:?}");
+    assert!(tops[0] < tops[5], "{tops:?}");
 }
 
 fn row_of(runner: &TestingRunner, item: &str) -> TestingNode {
