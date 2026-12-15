@@ -10,6 +10,8 @@ const WINDOW: (f32, f32) = (840., 400.);
 const COLUMN_WIDTH: f32 = 240.;
 const RED: [u8; 3] = [255, 0, 0];
 const GREEN: [u8; 3] = [0, 255, 0];
+const BLUE: [u8; 3] = [0, 0, 255];
+const CURRENT_ROW: [u8; 3] = [210, 230, 255];
 const SHORTCUT_KEY: Modifiers = if cfg!(target_os = "macos") {
     Modifiers::META
 } else {
@@ -59,9 +61,16 @@ fn show_in<T>(window: (f32, f32)) -> TestingRunner
 where
     T: drawing_function_sdk::Arguments + drawing_function_sdk::Draw + 'static,
 {
+    show_scaled::<T>(window, 1.)
+}
+
+fn show_scaled<T>(window: (f32, f32), scale: f64) -> TestingRunner
+where
+    T: drawing_function_sdk::Arguments + drawing_function_sdk::Draw + 'static,
+{
     let plugin = Plugin::of::<T>();
     let (mut runner, ()) =
-        TestingRunner::new(move || screen(plugin.clone()), window.into(), |_| (), 1.);
+        TestingRunner::new(move || screen(&plugin), window.into(), |_| (), scale);
     runner.poll(Duration::from_millis(10), Duration::from_millis(300));
     runner
 }
@@ -210,8 +219,9 @@ fn the_picture_fills_the_window_beside_the_column_without_keeping_its_ratio() {
     assert_near(picture.right(), WINDOW.0);
     assert_near(picture.bottom(), WINDOW.1);
     assert_eq!(painted_color(&mut runner, (COLUMN_WIDTH + 5., 5.)), RED);
-    assert_eq!(painted_color(&mut runner, (COLUMN_WIDTH + 295., 395.)), RED);
+    assert_eq!(painted_color(&mut runner, (COLUMN_WIDTH + 295., 195.)), RED);
     assert_ne!(painted_color(&mut runner, (COLUMN_WIDTH + 305., 5.)), RED);
+    assert_ne!(painted_color(&mut runner, (COLUMN_WIDTH + 5., 205.)), RED);
     assert_ne!(painted_color(&mut runner, (WINDOW.0 - 5., 395.)), RED);
 }
 
@@ -223,8 +233,9 @@ fn the_picture_stretches_to_the_shape_of_the_window() {
     let picture = picture_area(&runner).expect("missing the picture");
     assert_near(picture.width, 200.);
     assert_near(picture.height, 700.);
-    assert_eq!(painted_color(&mut runner, (COLUMN_WIDTH + 95., 695.)), RED);
-    assert_ne!(painted_color(&mut runner, (COLUMN_WIDTH + 105., 695.)), RED);
+    assert_eq!(painted_color(&mut runner, (COLUMN_WIDTH + 95., 345.)), RED);
+    assert_ne!(painted_color(&mut runner, (COLUMN_WIDTH + 105., 345.)), RED);
+    assert_ne!(painted_color(&mut runner, (COLUMN_WIDTH + 95., 355.)), RED);
 }
 
 // 入力欄の値を変えると、絵が描き直される。
@@ -358,4 +369,61 @@ fn fields_that_break_a_rule_of_the_api_are_reported_in_the_column() {
     let message = label_area(&runner, "The app refuses these fields: Range");
     assert!(message.right() <= COLUMN_WIDTH);
     assert!(label_area(&runner, "broken").bottom() <= message.top);
+}
+
+// 画面の倍率が2倍のとき、絵は、画面の画素の数で描かれる。画面の1画素の幅の線が、混ざらずに描かれる。
+#[test]
+fn the_picture_is_drawn_with_the_pixels_of_the_screen_at_a_display_scale_of_two() {
+    let mut runner = show_scaled::<Sample>(WINDOW, 2.);
+
+    let line = (COLUMN_WIDTH * 2. + 900., 400.);
+    assert_eq!(painted_color(&mut runner, line), BLUE);
+    assert_ne!(painted_color(&mut runner, (line.0 - 1., line.1)), BLUE);
+    assert_ne!(painted_color(&mut runner, (line.0 + 1., line.1)), BLUE);
+}
+
+// 色の入力欄の右に、その色の見本がある。欄の色を変えると、見本の色も変わる。
+#[test]
+fn the_swatch_beside_the_color_entry_shows_the_color_of_the_entry() {
+    let mut runner = show();
+    let entry_area = entry(&runner, "色").area;
+    let swatch = (entry_area.right() + 16., entry_area.center().1);
+    assert!(swatch.0 <= COLUMN_WIDTH);
+    assert_eq!(painted_color(&mut runner, swatch), RED);
+
+    retype(&mut runner, "色", "00ff00ff");
+
+    assert_eq!(painted_color(&mut runner, swatch), GREEN);
+}
+
+// 選択の一覧では、今の項目だけに、色が付く。
+#[test]
+fn only_the_current_item_of_a_choice_is_marked() {
+    let mut runner = show();
+    let beside = |area: Area| (area.left - 4., area.center().1);
+    let (solid, dashed) = (label_area(&runner, "実線"), label_area(&runner, "破線"));
+    assert_eq!(painted_color(&mut runner, beside(solid)), CURRENT_ROW);
+    assert_ne!(painted_color(&mut runner, beside(dashed)), CURRENT_ROW);
+
+    click(&mut runner, dashed.center());
+
+    assert_ne!(painted_color(&mut runner, beside(solid)), CURRENT_ROW);
+    assert_eq!(painted_color(&mut runner, beside(dashed)), CURRENT_ROW);
+}
+
+// APIの確かめは通るが、アプリが描けないSVGは、そのことが絵の所に出る。ほかのときには出ない。
+#[test]
+fn an_svg_that_the_app_cannot_draw_is_reported_in_the_place_of_the_picture() {
+    const MESSAGE: &str = "The app cannot draw this SVG.";
+    let mut runner = show();
+    assert!(label_areas(&runner, MESSAGE).is_empty());
+
+    retype(&mut runner, "数", "19");
+
+    assert!(label_area(&runner, MESSAGE).left >= COLUMN_WIDTH);
+    assert!(picture_area(&runner).is_none());
+
+    retype(&mut runner, "数", "13");
+
+    assert!(label_areas(&runner, MESSAGE).is_empty());
 }
