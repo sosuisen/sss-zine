@@ -92,6 +92,11 @@ jobs:
         if: needs.changes.outputs.needed == 'true'
         run: cargo clippy --workspace --all-targets -- -D warnings
 
+      # The glue of the SDK is only built for a plugin file. The step above does not see it.
+      - name: Run Clippy on the plugin side of the SDK
+        if: needs.changes.outputs.needed == 'true'
+        run: cargo clippy -p drawing-function-sdk --target wasm32-unknown-unknown -- -D warnings
+
       - name: Build the documentation
         if: needs.changes.outputs.needed == 'true'
         env:
@@ -123,6 +128,11 @@ jobs:
       - name: Run Clippy
         if: needs.changes.outputs.needed == 'true'
         run: cargo clippy --workspace --all-targets -- -D warnings
+
+      # The glue of the SDK is only built for a plugin file. The step above does not see it.
+      - name: Run Clippy on the plugin side of the SDK
+        if: needs.changes.outputs.needed == 'true'
+        run: cargo clippy -p drawing-function-sdk --target wasm32-unknown-unknown -- -D warnings
 
       - name: Run the tests
         if: needs.changes.outputs.needed == 'true'
@@ -167,6 +177,11 @@ jobs:
       - name: Run Clippy
         if: needs.changes.outputs.needed == 'true'
         run: cargo clippy --workspace --all-targets -- -D warnings
+
+      # The glue of the SDK is only built for a plugin file. The step above does not see it.
+      - name: Run Clippy on the plugin side of the SDK
+        if: needs.changes.outputs.needed == 'true'
+        run: cargo clippy -p drawing-function-sdk --target wasm32-unknown-unknown -- -D warnings
 
       - name: Build the documentation
         if: needs.changes.outputs.needed == 'true'
