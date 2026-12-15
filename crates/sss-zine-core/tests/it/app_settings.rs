@@ -1,6 +1,7 @@
 use sss_zine_core::{Effect, Event, FileEffect, Model};
 
 use super::images::model_with_sheet;
+use super::saving::written;
 
 fn written_settings(effects: &[Effect]) -> String {
     let [Effect::File(FileEffect::WriteSettings(content))] = effects else {
@@ -48,10 +49,11 @@ fn shift_resize_that_is_not_a_boolean_is_read_as_not_keeping_the_ratio() {
     }
 }
 
-// 切り替えは、台紙の変更ではない。保存していない変更にならない。
+// 切り替えは、台紙の変更ではない。保存していない変更にならない。保存が書けた後の台紙で確かめる。
 #[test]
 fn choosing_the_shift_resize_is_not_an_unsaved_change() {
     let mut model = model_with_sheet();
+    written(&mut model, true);
     assert!(!model.has_unsaved_changes());
 
     model.handle(Event::ShiftKeepsRatioChosen(true));
