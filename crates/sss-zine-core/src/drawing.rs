@@ -1,4 +1,4 @@
-use drawing_function_api::{Argument, Field, SvgSize, ValidationError};
+use drawing_function_api::{Argument, Field, SvgSize, ValidationError, Value};
 
 /// A plugin that was in the folder of the drawing functions when the app started.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -57,6 +57,24 @@ pub enum DrawFailure {
     Failed,
 }
 
+/// What the drawing options panel shows for the selected drawing (ADR 012).
+#[derive(Debug, Clone, PartialEq)]
+pub enum DrawingPanel {
+    /// The inputs of the arguments.
+    Fields(DrawingFields),
+}
+
+/// The inputs of the arguments of the selected drawing.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DrawingFields {
+    /// The fields that `usage` returned, in the order of the inputs.
+    pub fields: Vec<Field>,
+    /// The values in the inputs, one for each field.
+    pub values: Vec<Value>,
+    /// Why the last `draw` with the values failed. [`None`] when it did not fail.
+    pub failure: Option<DrawFailure>,
+}
+
 /// Why a drawing was not added.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AddDrawingFailure {
@@ -75,6 +93,7 @@ pub(crate) enum PendingCall {
     AddDraw {
         plugin: String,
         plugin_version: u32,
+        fields: Vec<Field>,
         arguments: Vec<Argument>,
     },
 }

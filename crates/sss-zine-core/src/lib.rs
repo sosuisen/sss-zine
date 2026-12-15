@@ -32,7 +32,8 @@ pub use background_image::{
     BackgroundFrame, BackgroundImage, BackgroundImageChoice, BackgroundPlacement,
 };
 pub use drawing::{
-    AddDrawingFailure, DrawFailure, Drawing, DrawingFunction, DrawingFunctionMetadata, UsageFailure,
+    AddDrawingFailure, DrawFailure, Drawing, DrawingFields, DrawingFunction,
+    DrawingFunctionMetadata, DrawingPanel, UsageFailure,
 };
 pub use drawing_object::DrawingObject;
 pub use effect::{Effect, FileEffect, ScreenEffect};
