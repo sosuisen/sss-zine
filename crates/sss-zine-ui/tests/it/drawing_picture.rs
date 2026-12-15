@@ -4,6 +4,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use freya_testing::prelude::*;
 use image::{Rgba, RgbaImage};
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
@@ -11,8 +12,11 @@ use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 use super::exporting::export;
 use super::opening::press_open;
 use super::saving::{FakeDialog, show};
+use super::sheet_view::{painted_color, sheet_area, show_sheet_with_dialogs};
 
 const RED: Rgba<u8> = Rgba([255, 0, 0, 255]);
+const WHITE: [u8; 3] = [255, 255, 255];
+const WINDOW: (f32, f32) = (1024., 768.);
 const FRAME: Frame = Frame {
     x: 20,
     y: 30,
@@ -102,5 +106,48 @@ fn png_has_the_picture_stretched_to_the_frame() {
     assert!(
         red.iter().all(|pixel| left_half.contains(*pixel)),
         "{red:?}"
+    );
+}
+
+fn opened(dir: &TempDir, svg: &str, display_scale: f64) -> TestingRunner {
+    let dialog = FakeDialog::opening(file_with_a_drawing(dir.path(), FRAME, svg));
+    let mut runner = show_sheet_with_dialogs(
+        dir.path(),
+        WINDOW,
+        (600, 400),
+        display_scale,
+        dialog.dialogs(),
+    );
+    press_open(&mut runner);
+    runner
+}
+
+fn color_on_the_sheet(runner: &mut TestingRunner, (x, y): (u32, u32)) -> [u8; 3] {
+    let sheet = sheet_area(runner);
+    painted_color(runner, (sheet.left + x as f32, sheet.top + y as f32))
+}
+
+// 開いたファイルの描画オブジェクトは、台紙に、枠いっぱいに伸び縮みした絵で描かれる。左半分が赤いSVGは、枠の左半分を赤くし、右半分と枠の外は台紙の白のままである。
+#[test]
+fn picture_of_an_opened_drawing_is_shown_stretched_to_its_frame() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened(&dir, LEFT_HALF_RED, 1.);
+
+    let middle = FRAME.y + FRAME.height / 2;
+    assert_eq!(
+        color_on_the_sheet(&mut runner, (FRAME.x + 2, middle)),
+        RED.0[..3]
+    );
+    assert_eq!(
+        color_on_the_sheet(&mut runner, (FRAME.x + 47, middle)),
+        RED.0[..3]
+    );
+    assert_eq!(
+        color_on_the_sheet(&mut runner, (FRAME.x + 53, middle)),
+        WHITE
+    );
+    assert_eq!(
+        color_on_the_sheet(&mut runner, (FRAME.x - 3, middle)),
+        WHITE
     );
 }
