@@ -29,7 +29,7 @@ fn added_text_is_being_edited() {
     assert_eq!(model.selection(), Selection::TextEditing(text));
 }
 
-// 道具の欄が押されると、「テキストの道具を入力中」になる。選択されているテキストオブジェクトは同じである。台紙は変わらない。
+// 道具の欄に入ると、「テキストの道具を入力中」になる。選択されているテキストオブジェクトは同じである。台紙は変わらない。
 #[test]
 fn entering_a_tool_field_starts_entering_in_the_tool() {
     let mut model = model_with_sheet();
@@ -58,7 +58,7 @@ fn leaving_the_tool_fields_goes_back_to_editing() {
     assert_eq!(model.selection(), Selection::TextEditing(text));
 }
 
-// 「道具を入力中」に道具の欄が押されても、「編集中」に道具の欄から離れても、状態も台紙も変わらず、エフェクトも返らない。
+// 「道具を入力中」に道具の欄に入っても、「編集中」に道具の欄から離れても、状態も台紙も変わらず、エフェクトも返らない。
 #[test]
 fn entering_again_and_leaving_while_editing_change_nothing() {
     let mut model = model_with_sheet();
@@ -74,7 +74,7 @@ fn entering_again_and_leaving_while_editing_change_nothing() {
     assert_eq!(model.sheet().cloned(), sheet);
 }
 
-// 道具の欄を押すことと、離れることは、エフェクトを返さない。
+// 道具の欄に入ることと、離れることは、エフェクトを返さない。
 #[test]
 fn entering_and_leaving_a_tool_field_return_no_effect() {
     let mut model = model_with_sheet();
@@ -96,7 +96,7 @@ fn new_sheet_while_entering_in_a_tool_clears_the_selection() {
     assert_eq!(model.selection(), Selection::NoSelection);
 }
 
-// 道具の欄を押すことと、離れることは、描き手の操作に数えない。保存の失敗は消えない。
+// 道具の欄に入ることと、離れることは、描き手の操作に数えない。保存の失敗は消えない。
 #[test]
 fn entering_and_leaving_a_tool_field_are_not_operations_of_the_artist() {
     let mut model = model_with_sheet();

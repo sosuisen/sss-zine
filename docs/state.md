@@ -76,7 +76,7 @@ stateDiagram-v2
         state "TextToolEntering<br />テキストの道具を入力中" as TextToolEntering
         [*] --> TextEditing
         TextEditing --> TextToolEntering: ツールバーの文字を打つ欄がフォーカスを持つ
-        TextToolEntering --> TextEditing: 欄がフォーカスを手放した後で、<br />欄の外でマウスのボタンを離す<br />EnterかEscを押す<br />テキストオブジェクトがフォーカスを持つ
+        TextToolEntering --> TextEditing: どの欄にもフォーカスがなく、<br />離れる合図があるか、<br />テキストオブジェクトがフォーカスを持つ
     }
     [*] --> NoSelection
     NoSelection --> ImageSelected: パネルで画像をクリック<br />画像ファイルをドロップ
@@ -115,7 +115,7 @@ stateDiagram-v2
 
 台紙の上のクリックは、状態遷移を起こさない。
 `sss-zine-ui`は、この操作をイベントにしない。
-ただし、「テキストの道具を入力中」の間は、ツールバーの文字を打つ欄の外でマウスのボタンを離す操作を、「欄から離れる」のイベントにする。台紙の上も含む。
+ただし、「テキストの道具を入力中」の間は、ツールバーの文字を打つ欄の外でマウスのボタンを離す操作を、離れる合図として覚える。台紙の上も含む。合図の使い方は、「状態ごとのイベント」に書く。
 
 ## 記号
 

@@ -68,9 +68,7 @@ impl Component for TextColorField {
                     focus,
                     shown,
                     move |valid| target.send(TextSelectedEvent::ColorChanged(valid)),
-                    move || {
-                        focus.request_unfocus();
-                    },
+                    move || focus.request_unfocus(),
                 ),
             ))
     }
