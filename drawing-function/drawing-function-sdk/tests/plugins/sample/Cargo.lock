@@ -26,7 +26,18 @@ name = "drawing-function-sdk"
 version = "0.0.0"
 dependencies = [
  "drawing-function-api",
+ "drawing-function-sdk-macros",
  "wit-bindgen",
+]
+
+[[package]]
+name = "drawing-function-sdk-macros"
+version = "0.0.0"
+dependencies = [
+ "drawing-function-api",
+ "proc-macro2",
+ "quote",
+ "syn",
 ]
 
 [[package]]

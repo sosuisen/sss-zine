@@ -1,0 +1,5 @@
+error: `min` is not an attribute of a seed field
+ --> tests/compile_fail/seed_field_with_min.rs:6:28
+  |
+6 |     #[field(label = "ゆらぎ", min = 1)]
+  |                               ^^^

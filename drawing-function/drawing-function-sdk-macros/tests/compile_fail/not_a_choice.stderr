@@ -1,0 +1,14 @@
+error[E0277]: the trait bound `String: drawing_function_sdk::Choice` is not satisfied
+ --> tests/compile_fail/not_a_choice.rs:7:12
+  |
+7 |     title: String,
+  |            ^^^^^^ the trait `drawing_function_sdk::Choice` is not implemented for `String`
+
+error[E0277]: the trait bound `String: drawing_function_sdk::Choice` is not satisfied
+ --> tests/compile_fail/not_a_choice.rs:6:37
+  |
+3 | #[derive(Arguments)]
+  |          --------- required by a bound introduced by this call
+...
+6 |     #[field(label = "名前", default = String::new())]
+  |                                       ^^^^^^ the trait `drawing_function_sdk::Choice` is not implemented for `String`

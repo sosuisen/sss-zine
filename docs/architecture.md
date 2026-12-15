@@ -44,7 +44,8 @@ sss-zineのアプリのクレートは`crates/`に、描画関数のAPIに関わ
 | --- | --- | --- | --- |
 | `drawing-function/drawing-function-api` | 描画関数のAPI | 描画関数のAPI（ADR 011）の型と、純粋な確かめを持つ。sss-zineのクレートに依存しない。 | なし |
 | `drawing-function/drawing-function-host` | 描画関数のホスト | 描画関数のプラグイン（wasm）を確かめ、wasmtimeで実行する（ADR 011）。sss-zineのクレートに依存しない。 | `drawing-function-api` |
-| `drawing-function/drawing-function-sdk` | 描画関数のSDK | 描画関数のプラグインの作者が使う、トレイトと型を持つ（ADR 013）。プラグインのファイルにするときだけ、WITとつなぐ部分を作る。 | `drawing-function-api` |
+| `drawing-function/drawing-function-sdk` | 描画関数のSDK | 描画関数のプラグインの作者が使う、トレイトと型を持つ（ADR 013）。プラグインのファイルにするときだけ、WITとつなぐ部分を作る。 | `drawing-function-api`、`drawing-function-sdk-macros` |
+| `drawing-function/drawing-function-sdk-macros` | SDKの手続きマクロ | 引数の構造体と選択の列挙型の`derive`。属性がAPIの決まりに合わないとき、コンパイルを止める（ADR 013）。作者は、SDKを通して使う。 | `drawing-function-api` |
 | `drawing-function/drawing-function-build` | 描画関数のビルド | 描画関数のプラグインをビルドし、できたファイルを描画関数のホストで確かめてから書き出す（ADR 013）。 | `drawing-function-api`、`drawing-function-host` |
 | `drawing-function/drawing-function-preview` | 描画関数のプレビュー | 描画関数を、wasmにせずRustの関数として呼び、入力欄と絵を窓に出す（ADR 013）。画面はFreyaで作る。`sss-zine-ui`には依存しない。 | `drawing-function-api`、`drawing-function-sdk` |
 | `crates/sss-zine-core` | コア | 状態の型と、状態を変えるロジックを定義する。イベントを受け取り、エフェクトを返す。描画関数の値の型と確かめは、描画関数のAPIのものを使う（ADR 012）。 | `drawing-function-api` |

@@ -1,5 +1,6 @@
 use drawing_function_sdk::{
-    Argument, Arguments, ChoiceItem, Color, Draw, Field, FieldType, Invalid, Seed, arguments,
+    Argument, Arguments, ChoiceItem, Color, Draw, Field, FieldName, FieldType, Invalid, Seed,
+    arguments,
 };
 
 pub struct Sample {
@@ -81,13 +82,19 @@ impl Draw for Sample {
             std::panic::panic_any(12);
         }
         if self.scale == 4.0 {
-            return Err(Invalid::field("cuont", "名前の違うエラーです。"));
+            return Err(Invalid::field(
+                FieldName::new("cuont"),
+                "名前の違うエラーです。",
+            ));
         }
         if self.scale == 0.0 {
             return Err(Invalid::general("倍率が0では描けません。"));
         }
         if self.line == "dashed" && self.count > 10 {
-            return Err(Invalid::field("count", "破線は10個までです。"));
+            return Err(Invalid::field(
+                FieldName::new("count"),
+                "破線は10個までです。",
+            ));
         }
         if self.count == 20 {
             return Ok("<svg xmlns=\"http://www.w3.org/2000/svg\"/>".to_string());

@@ -38,9 +38,14 @@ fn unfit(fields: &[Field], values: &[Argument]) -> Vec<ValidationError> {
         .iter()
         .any(|argument| fields.iter().all(|field| field.name != argument.name));
     fields_in_error
-        .map(|field| Invalid::field(&field.name, "The value does not fit the field."))
-        .chain(unknown.then(|| Invalid::general("An argument belongs to no field.")))
-        .flat_map(|invalid| invalid.errors().to_vec())
+        .map(|field| ValidationError {
+            name: field.name.clone(),
+            message: "The value does not fit the field.".to_string(),
+        })
+        .chain(unknown.then(|| ValidationError {
+            name: String::new(),
+            message: "An argument belongs to no field.".to_string(),
+        }))
         .collect()
 }
 
