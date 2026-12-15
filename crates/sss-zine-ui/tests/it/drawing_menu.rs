@@ -4,7 +4,7 @@ use freya_testing::prelude::*;
 use tempfile::TempDir;
 
 use super::sheet_view::{Area, label_area, show_sheet};
-use super::text::{click, labelled_areas};
+use super::text::{click, items, labelled_areas};
 
 const ADD_SHAPE: &str = "図形を追加";
 const ADD_TEXT: &str = "テキストを追加";
@@ -82,4 +82,23 @@ fn subfolders_are_submenus_with_the_folder_names() {
 
     assert!(shown(&runner, "circle.wasm").is_some());
     assert!(shown(&runner, PROBE_NAME).is_some());
+}
+
+const DRAWING_OBJECT: &str = "描画オブジェクト";
+
+// メニューの描画関数を選ぶと、その描画関数の描画オブジェクトが、台紙とオブジェクトパネルに加わる。メニューは閉じる。
+#[test]
+fn choosing_a_drawing_function_adds_its_drawing() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "shapes/star.wasm", PROBE);
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    open_menu(&mut runner);
+    press(&mut runner, "shapes");
+
+    press(&mut runner, PROBE_NAME);
+
+    assert_eq!(labelled_areas(&runner, DRAWING_OBJECT).len(), 1);
+    let names: Vec<String> = items(&runner).into_iter().map(|item| item.name).collect();
+    assert_eq!(names, ["shapes/star.wasm"]);
+    assert!(shown(&runner, PROBE_NAME).is_none());
 }
