@@ -126,6 +126,9 @@ fn problems(outcome: &Outcome, fields: &[Field]) -> Vec<String> {
                 SvgProblem::TooDeep => {
                     "The app refuses this SVG: its elements are nested deeper than the limit."
                 }
+                SvgProblem::TooMuchToDraw => {
+                    "The app refuses this SVG: it has more to draw than the limit."
+                }
                 SvgProblem::Unreadable => {
                     "The app refuses this SVG: it cannot be read, or its root has no plain width and height."
                 }

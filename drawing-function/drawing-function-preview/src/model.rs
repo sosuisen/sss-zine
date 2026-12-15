@@ -4,7 +4,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use drawing_function_api::{
     Argument, Field, FieldType, SvgProblem, SvgSize, UsageInfo, UsageProblem, ValidationError,
-    Value, check_svg_limits, check_usage, limits, svg_size,
+    Value, check_svg, check_usage, limits,
 };
 use drawing_function_sdk::{
     Arguments, Draw,
@@ -142,8 +142,11 @@ fn draw<T: Arguments + Draw>(arguments: &[Argument]) -> Outcome {
         call::draw::<T>(T::PLUGIN_VERSION, arguments)
     }));
     match drawn {
-        Ok(Ok(svg)) => match check_svg_limits(&svg).and_then(|()| svg_size(&svg)) {
-            Ok(size) => Outcome::Picture { svg, size },
+        Ok(Ok(svg)) => match check_svg(&svg) {
+            Ok(checked) => Outcome::Picture {
+                svg,
+                size: checked.size,
+            },
             Err(problem) => Outcome::Svg(problem),
         },
         Ok(Err(Refusal::Invalid(errors))) if host_takes(&errors) => Outcome::Invalid(errors),
