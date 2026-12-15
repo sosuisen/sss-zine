@@ -49,3 +49,78 @@ fn reading_lists_the_plugins_in_the_folder_and_its_subfolders() {
         ]
     );
 }
+
+// `.wasm`でないファイルは並ばない。メタデータを読めないプラグインは、メタデータなしで並ぶ。
+#[test]
+fn reading_skips_other_files_and_keeps_plugins_without_metadata() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "notes.txt", b"sample");
+    put(dir.path(), "broken.wasm", b"sample");
+
+    let functions = read(&Infra::new(dir.path()));
+
+    assert_eq!(
+        functions,
+        [DrawingFunction {
+            plugin: "broken.wasm".to_owned(),
+            metadata: None,
+        }]
+    );
+}
+
+// `drawing-functions`のフォルダーがないときは、空の一覧が返る。
+#[test]
+fn reading_a_missing_folder_lists_nothing() {
+    let dir = TempDir::new().unwrap();
+
+    assert_eq!(read(&Infra::new(dir.path())), []);
+}
+
+// シンボリックリンクは、ファイルへのものも、フォルダーへのものも並ばない。フォルダーの外を読まないためである。
+#[cfg(unix)]
+#[test]
+fn reading_skips_symbolic_links() {
+    use std::os::unix::fs::symlink;
+
+    let dir = TempDir::new().unwrap();
+    let outside = TempDir::new().unwrap();
+    fs::write(outside.path().join("star.wasm"), PROBE).unwrap();
+    put(dir.path(), "kept.wasm", PROBE);
+    let folder = dir.path().join("drawing-functions");
+    symlink(outside.path().join("star.wasm"), folder.join("linked.wasm")).unwrap();
+    symlink(outside.path(), folder.join("linked")).unwrap();
+
+    let functions = read(&Infra::new(dir.path()));
+
+    assert_eq!(
+        functions,
+        [DrawingFunction {
+            plugin: "kept.wasm".to_owned(),
+            metadata: probe_metadata(),
+        }]
+    );
+}
+
+fn usage(infra: &Infra, plugin: &str, plugin_version: Option<u32>) -> Event {
+    infra
+        .run(FileEffect::CallUsage {
+            plugin: plugin.to_owned(),
+            plugin_version,
+        })
+        .expect("usage has an answer")
+}
+
+// `usage`を呼ぶエフェクトを実行すると、プラグインの`usage`が返したプラグインバージョンと入力欄が届く。
+#[test]
+fn calling_usage_returns_what_the_plugin_returned() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "shapes/star.wasm", PROBE);
+
+    let answer = usage(&Infra::new(dir.path()), "shapes/star.wasm", None);
+
+    let Event::UsageReturned(Ok(usage)) = answer else {
+        panic!("unexpected answer: {answer:?}");
+    };
+    assert_eq!(usage.plugin_version, 1);
+    assert_eq!(usage.fields.len(), 5);
+}
