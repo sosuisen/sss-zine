@@ -284,6 +284,20 @@ fn the_frame_follows_the_ratio_of_another_svg() {
     assert_near(frame.top, 176.);
 }
 
+// 高さが幅の5倍のSVGでは、枠は、高さに合わせた大きさで、左右の中央にある。
+#[test]
+fn the_frame_of_a_tall_svg_fits_the_height_of_its_place() {
+    let mut runner = show();
+
+    retype(&mut runner, "数", "1");
+
+    let frame = picture_area(&runner).expect("missing the picture");
+    assert_near(frame.width, 123.2);
+    assert_near(frame.height, 616.);
+    assert_near(frame.left, 238.4);
+    assert_near(frame.top, MARGIN);
+}
+
 // 縦長の窓では、比を保つ枠は、幅に合わせた大きさで、上下の中央にある。
 #[test]
 fn the_frame_that_keeps_its_ratio_fits_the_width_of_a_tall_place() {
