@@ -117,6 +117,9 @@ struct EmbeddedImages;
 
 impl ResourceProvider for EmbeddedImages {
     fn load(&self, resource_path: &str, resource_name: &str) -> Option<Data> {
+        if !resource_name.starts_with("data:") || !resource_name.contains(',') {
+            return None;
+        }
         match identify_resource_kind(resource_path, resource_name) {
             ResourceKind::Base64(data) => Some(data),
             ResourceKind::DownloadFromUrl(_) => None,
