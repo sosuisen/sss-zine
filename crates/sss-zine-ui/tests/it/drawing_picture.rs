@@ -6,6 +6,7 @@ use std::{
 
 use freya_testing::prelude::*;
 use image::{Rgba, RgbaImage};
+use sss_zine_ui::svg_reads;
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
@@ -629,4 +630,17 @@ fn opening_another_file_draws_its_svg() {
 
     assert_opened(&runner);
     assert_eq!(red_on_the_screen(&mut runner), 0);
+}
+
+// 台紙を拡大しても、描画オブジェクトのSVGを読み直さない。
+#[test]
+fn zooming_the_sheet_does_not_read_the_svg_again() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened(&dir, &svg_of(RED_SQUARE), 1.);
+    let reads = svg_reads();
+
+    press_with_shortcut_key(&mut runner, "+");
+
+    assert_eq!(sheet_area(&runner).width, SHEET_WIDTH * 1.25);
+    assert_eq!(svg_reads(), reads);
 }
