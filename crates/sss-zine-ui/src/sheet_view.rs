@@ -21,6 +21,7 @@ use crate::{
     send,
     sheet_settings::SheetSettingsDialog,
     text_editor::{TextEditing, selected_text_view, use_text_editing},
+    text_target::TextTarget,
     toolbar::{TextTools, toolbar},
 };
 
@@ -71,7 +72,8 @@ impl Component for SheetView {
         let is_modal = self.is_modal(has_pending_image || is_confirming_leave);
         let moves = use_view_moves(is_modal, (store, dispatcher, dialogs));
         let is_dialog_shown = is_modal || *is_menu_open.read();
-        use_selected_text_focus(store, &text_focuses, text_tools, is_dialog_shown);
+        let app = (store, dispatcher);
+        use_selected_text_focus(app, &text_focuses, text_tools, is_dialog_shown);
         let editing = use_text_editing(store, dispatcher);
 
         let store_ref = store.read();
@@ -228,7 +230,7 @@ fn work_area(toolbar: Rect, sheet: impl IntoElement, panel: impl IntoElement) ->
 }
 
 fn use_selected_text_focus(
-    store: State<Store>,
+    (store, dispatcher): (State<Store>, State<Dispatcher>),
     text_focuses: &TextFocuses,
     text_tools: TextTools,
     is_dialog_shown: bool,
@@ -239,9 +241,25 @@ fn use_selected_text_focus(
     };
     let is_editing = matches!(store.read().model().selection(), Selection::TextEditing(_));
     let is_text_focused = text_focus.is_some_and(|text_focus| text_focus.is_focused());
-    let is_tool_focused = text_tools.font_size_focus.is_focused()
+    let is_field_focused =
+        text_tools.font_size_focus.is_focused() || text_tools.text_color_focus.is_focused();
+    use_side_effect_with_deps(&is_field_focused, move |&is_field_focused| {
+        if is_field_focused {
+            spawn(async move {
+                let selection = store.peek().model().selection();
+                if let Selection::TextEditing(id) = selection {
+                    TextTarget {
+                        id,
+                        store,
+                        dispatcher,
+                    }
+                    .send(TextSelectedEvent::ToolFieldEntered);
+                }
+            });
+        }
+    });
+    let is_tool_focused = is_field_focused
         || text_tools.font_family_focus.is_focused()
-        || text_tools.text_color_focus.is_focused()
         || text_tools.format_focuses.is_any_focused();
     use_side_effect_with_deps(
         &(

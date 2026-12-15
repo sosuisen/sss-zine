@@ -3,7 +3,7 @@ use sss_zine_core::{FontSize, ObjectId, TextSelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::text_editor::is_field_key;
-use crate::text_target::{TextTarget, tool_field};
+use crate::{text_target::TextTarget, tool_field::tool_field};
 
 const FONT_SIZE: &str = "フォントサイズ";
 const FIELD_WIDTH: f32 = 48.;
@@ -55,7 +55,10 @@ impl Component for FontSizeField {
                 Input::new(setter)
                     .a11y_id(focus)
                     .on_pre_key_down(is_field_key)
-                    .on_submit(move |_| focus.request_unfocus())
+                    .on_submit(move |_| {
+                        target.leave_tool_field();
+                        focus.request_unfocus();
+                    })
                     .width(Size::px(FIELD_WIDTH)),
             ))
             .child(label().text("px"))

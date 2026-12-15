@@ -76,14 +76,12 @@ pub(crate) fn toolbar(
                 .horizontal()
                 .cross_align(Alignment::Center)
                 .spacing(8.)
-                .on_global_pointer_up(move |event: Event<PointerEventData>| {
+                .on_capture_global_pointer_up(move |event: Event<PointerEventData>| {
                     let location = event.global_location();
-                    if field_areas
+                    if !field_areas
                         .iter()
                         .any(|area| area.peek().to_f64().contains(location))
                     {
-                        target.press_tool_field();
-                    } else {
                         target.leave_tool_field();
                     }
                 })

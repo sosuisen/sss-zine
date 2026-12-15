@@ -444,24 +444,61 @@ fn eighth_character_in_the_toolbar_color_code_is_not_taken() {
     assert_eq!(shown_characters(&runner), [NEW_TEXT]);
 }
 
-// 色のコードの欄に打った後、フォントサイズの欄を、押してから離すまでが一度に届くほど速くクリックしても、その後に打った文字は、テキストオブジェクトに入らない。
-#[test]
-fn typing_after_a_fast_click_on_another_field_does_not_reach_the_text_object() {
-    let dir = TempDir::new().unwrap();
-    let mut runner = show_with_text(&dir, &FakeDialog::default());
-    let code = code_field(&runner).center;
+type Leave = fn(&mut TestingRunner);
+
+fn click_the_font_size_field_fast_after_the_code_field(runner: &mut TestingRunner) {
+    let code = code_field(runner).center;
     runner.press_cursor(code);
     runner.sync_and_update();
     runner.release_cursor(code);
     runner.poll(Duration::from_millis(10), Duration::from_millis(300));
-    let font_size = field_in(&runner, "フォントサイズ").expect("missing the font size field");
-
+    let font_size = field_in(runner, "フォントサイズ").expect("missing the font size field");
     send_in_one_batch(
-        &mut runner,
+        runner,
         click_events((font_size.center.0 as f32, font_size.center.1 as f32)),
     );
+}
+
+// 色のコードの欄をクリックした後、フォントサイズの欄を、押してから離すまでが一度に届くほど速くクリックしても、その後に打った文字は、テキストオブジェクトに入らない。
+#[test]
+fn typing_after_a_fast_click_on_another_field_does_not_reach_the_text_object() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    click_the_font_size_field_fast_after_the_code_field(&mut runner);
+
     runner.write_text("40");
     runner.poll(Duration::from_millis(10), Duration::from_millis(300));
 
     assert_eq!(shown_characters(&runner), [NEW_TEXT]);
+}
+
+// 欄を速くクリックした後でも、欄の外を押すか、Escを押すと、その後に打った文字は、テキストオブジェクトに入る。
+#[test]
+fn typing_reaches_the_text_object_again_after_leaving_the_fast_clicked_field() {
+    let leave: [(&str, Leave); 2] = [
+        ("click", |runner| {
+            runner.click_cursor(OUTSIDE);
+            runner.sync_and_update();
+        }),
+        ("escape", |runner| {
+            runner.press_key(Key::Named(NamedKey::Escape));
+            runner.sync_and_update();
+        }),
+    ];
+    for (name, leave) in leave {
+        let dir = TempDir::new().unwrap();
+        let mut runner = show_with_text(&dir, &FakeDialog::default());
+        click_the_font_size_field_fast_after_the_code_field(&mut runner);
+
+        leave(&mut runner);
+        runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+        runner.write_text("x");
+        runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+
+        assert_eq!(
+            shown_characters(&runner),
+            [format!("{NEW_TEXT}x")],
+            "{name}"
+        );
+    }
 }

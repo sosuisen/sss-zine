@@ -5,7 +5,8 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 use crate::{
     color_code::color_code_field,
     rgb::{color_of, rgb_of},
-    text_target::{TextTarget, tool_field},
+    text_target::TextTarget,
+    tool_field::tool_field,
 };
 
 const TEXT_COLOR: &str = "文字の色";
@@ -67,7 +68,10 @@ impl Component for TextColorField {
                     focus,
                     shown,
                     move |valid| target.send(TextSelectedEvent::ColorChanged(valid)),
-                    move || focus.request_unfocus(),
+                    move || {
+                        target.leave_tool_field();
+                        focus.request_unfocus();
+                    },
                 ),
             ))
     }

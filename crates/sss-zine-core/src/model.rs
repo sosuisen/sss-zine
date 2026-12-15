@@ -1134,7 +1134,7 @@ impl SelectedText<'_> {
     /// The model does not let this happen.
     pub fn handle(&mut self, event: TextSelectedEvent) -> Vec<Effect> {
         match event {
-            TextSelectedEvent::ToolFieldPressed => {
+            TextSelectedEvent::ToolFieldEntered => {
                 self.model.select(Selection::TextToolEntering(self.id));
             }
             TextSelectedEvent::ToolFieldLeft => {

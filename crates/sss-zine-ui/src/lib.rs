@@ -36,6 +36,7 @@ mod startup_dialog;
 mod text_color_field;
 mod text_editor;
 mod text_target;
+mod tool_field;
 mod toolbar;
 
 use freya::prelude::*;

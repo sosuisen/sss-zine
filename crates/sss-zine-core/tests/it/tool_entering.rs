@@ -1,21 +1,22 @@
 use sss_zine_core::{
-    Event, FontSize, Model, ResizeHandle, SelectedEvent, Selection, TextSelectedEvent,
+    Effect, Event, FontSize, Model, ResizeHandle, SelectedEvent, Selection, SheetSize,
+    TextSelectedEvent,
 };
 
 use super::images::model_with_sheet;
 use super::saving::written;
 use super::text::{add_text, texts_of};
 
-pub(super) fn press_tool_field(model: &mut Model) {
-    send(model, TextSelectedEvent::ToolFieldPressed);
+pub(super) fn enter_tool_field(model: &mut Model) -> Vec<Effect> {
+    send(model, TextSelectedEvent::ToolFieldEntered)
 }
 
-fn leave_tool_field(model: &mut Model) {
-    send(model, TextSelectedEvent::ToolFieldLeft);
+fn leave_tool_field(model: &mut Model) -> Vec<Effect> {
+    send(model, TextSelectedEvent::ToolFieldLeft)
 }
 
-fn send(model: &mut Model, event: TextSelectedEvent) {
-    model.selected_text_mut().unwrap().handle(event);
+fn send(model: &mut Model, event: TextSelectedEvent) -> Vec<Effect> {
+    model.selected_text_mut().unwrap().handle(event)
 }
 
 // テキストオブジェクトを追加した直後は、「テキストを編集中」である。
@@ -30,12 +31,12 @@ fn added_text_is_being_edited() {
 
 // 道具の欄が押されると、「テキストの道具を入力中」になる。選択されているテキストオブジェクトは同じである。台紙は変わらない。
 #[test]
-fn pressing_a_tool_field_starts_entering_in_the_tool() {
+fn entering_a_tool_field_starts_entering_in_the_tool() {
     let mut model = model_with_sheet();
     let text = add_text(&mut model);
     let sheet = model.sheet().cloned();
 
-    press_tool_field(&mut model);
+    enter_tool_field(&mut model);
 
     assert_eq!(model.selection(), Selection::TextToolEntering(text));
     assert_eq!(
@@ -50,36 +51,60 @@ fn pressing_a_tool_field_starts_entering_in_the_tool() {
 fn leaving_the_tool_fields_goes_back_to_editing() {
     let mut model = model_with_sheet();
     let text = add_text(&mut model);
-    press_tool_field(&mut model);
+    enter_tool_field(&mut model);
 
     leave_tool_field(&mut model);
 
     assert_eq!(model.selection(), Selection::TextEditing(text));
 }
 
-// 「道具を入力中」に道具の欄が押されても、「編集中」に道具の欄から離れても、状態は変わらない。
+// 「道具を入力中」に道具の欄が押されても、「編集中」に道具の欄から離れても、状態も台紙も変わらず、エフェクトも返らない。
 #[test]
-fn pressing_again_and_leaving_while_editing_change_nothing() {
+fn entering_again_and_leaving_while_editing_change_nothing() {
     let mut model = model_with_sheet();
     let text = add_text(&mut model);
+    let sheet = model.sheet().cloned();
 
-    leave_tool_field(&mut model);
+    assert_eq!(leave_tool_field(&mut model), []);
     assert_eq!(model.selection(), Selection::TextEditing(text));
 
-    press_tool_field(&mut model);
-    press_tool_field(&mut model);
+    enter_tool_field(&mut model);
+    assert_eq!(enter_tool_field(&mut model), []);
     assert_eq!(model.selection(), Selection::TextToolEntering(text));
+    assert_eq!(model.sheet().cloned(), sheet);
+}
+
+// 道具の欄を押すことと、離れることは、エフェクトを返さない。
+#[test]
+fn entering_and_leaving_a_tool_field_return_no_effect() {
+    let mut model = model_with_sheet();
+    add_text(&mut model);
+
+    assert_eq!(enter_tool_field(&mut model), []);
+    assert_eq!(leave_tool_field(&mut model), []);
+}
+
+// 「道具を入力中」に新しい台紙にすると、選択はなくなる。
+#[test]
+fn new_sheet_while_entering_in_a_tool_clears_the_selection() {
+    let mut model = model_with_sheet();
+    add_text(&mut model);
+    enter_tool_field(&mut model);
+
+    model.handle(Event::NewSheetSizeChosen(SheetSize::new(300, 200).unwrap()));
+
+    assert_eq!(model.selection(), Selection::NoSelection);
 }
 
 // 道具の欄を押すことと、離れることは、描き手の操作に数えない。保存の失敗は消えない。
 #[test]
-fn pressing_and_leaving_a_tool_field_are_not_operations_of_the_artist() {
+fn entering_and_leaving_a_tool_field_are_not_operations_of_the_artist() {
     let mut model = model_with_sheet();
     add_text(&mut model);
     written(&mut model, false);
     assert!(model.has_save_failed());
 
-    press_tool_field(&mut model);
+    enter_tool_field(&mut model);
     assert!(model.has_save_failed());
 
     leave_tool_field(&mut model);
@@ -92,7 +117,7 @@ fn pressing_and_leaving_a_tool_field_are_not_operations_of_the_artist() {
 fn changed_text_must_not_arrive_while_entering_in_a_tool() {
     let mut model = model_with_sheet();
     add_text(&mut model);
-    press_tool_field(&mut model);
+    enter_tool_field(&mut model);
 
     send(&mut model, TextSelectedEvent::TextChanged("40".to_owned()));
 }
@@ -102,7 +127,7 @@ fn changed_text_must_not_arrive_while_entering_in_a_tool() {
 fn format_resize_and_move_arrive_while_entering_in_a_tool() {
     let mut model = model_with_sheet();
     let text = add_text(&mut model);
-    press_tool_field(&mut model);
+    enter_tool_field(&mut model);
 
     send(
         &mut model,
@@ -134,7 +159,7 @@ fn clicking_objects_while_entering_in_a_tool() {
     let mut model = model_with_sheet();
     let first = add_text(&mut model);
     let second = add_text(&mut model);
-    press_tool_field(&mut model);
+    enter_tool_field(&mut model);
 
     model.handle(Event::ObjectClicked(second));
     assert_eq!(model.selection(), Selection::TextToolEntering(second));
@@ -148,7 +173,7 @@ fn clicking_objects_while_entering_in_a_tool() {
 fn deselecting_and_deleting_while_entering_in_a_tool_leave_no_selection() {
     let mut model = model_with_sheet();
     let text = add_text(&mut model);
-    press_tool_field(&mut model);
+    enter_tool_field(&mut model);
     let mut deleted = model.clone();
 
     model

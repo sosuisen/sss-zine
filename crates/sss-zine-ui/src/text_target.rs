@@ -27,28 +27,10 @@ impl TextTarget {
             text.dispatch(event);
         }
     }
-}
-
-impl TextTarget {
-    pub(crate) fn press_tool_field(self) {
-        if self.selection() == Selection::TextEditing(self.id) {
-            self.send(TextSelectedEvent::ToolFieldPressed);
-        }
-    }
 
     pub(crate) fn leave_tool_field(self) {
-        if self.selection() == Selection::TextToolEntering(self.id) {
+        if self.store.peek().model().selection() == Selection::TextToolEntering(self.id) {
             self.send(TextSelectedEvent::ToolFieldLeft);
         }
     }
-
-    fn selection(self) -> Selection {
-        self.store.peek().model().selection()
-    }
-}
-
-pub(crate) fn tool_field(mut area: State<Area>, field: impl IntoElement) -> Rect {
-    rect()
-        .on_sized(move |event: Event<SizedEventData>| area.set_if_modified(event.area))
-        .child(field)
 }
