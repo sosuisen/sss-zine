@@ -22,9 +22,10 @@ const DEFAULT_MODE: &str = if cfg!(feature = "invalid") {
     "star"
 };
 
-const MODES: [&str; 15] = [
+const MODES: [&str; 16] = [
     "star", "loop", "floats", "memory", "invalid", "empty-invalid", "long-message", "no-size", "deep",
     "long", "calls", "long-name", "many-errors", "nan", "unnamed-invalid",
+    "unknown-invalid",
 ];
 
 fn integer(name: &str, min: i32, max: i32, default: i32) -> Field {
@@ -141,6 +142,10 @@ impl Guest for Probe {
             }
             "invalid" => invalid("round corners need 12 points or fewer".to_string()),
             "empty-invalid" => Err(DrawError::Invalid(vec![])),
+            "unknown-invalid" => Err(DrawError::Invalid(vec![ValidationError {
+                name: "corners".to_string(),
+                message: "no field has this name".to_string(),
+            }])),
             "unnamed-invalid" => Err(DrawError::Invalid(vec![ValidationError {
                 name: String::new(),
                 message: "the star needs more room".to_string(),
