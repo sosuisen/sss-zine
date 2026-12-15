@@ -137,3 +137,36 @@ fn an_svg_whose_references_go_round_is_too_much_to_draw() {
         );
     }
 }
+
+fn chain_of_references(references: usize) -> String {
+    let groups: String = (1..=references)
+        .map(|level| {
+            let inner = if level == references {
+                "<rect/>".to_string()
+            } else {
+                format!(r##"<use xlink:href="#g{}"/>"##, level + 1)
+            };
+            format!(r#"<g id="g{level}">{inner}</g>"#)
+        })
+        .collect();
+    svg(&format!(r##"<defs>{groups}</defs><use xlink:href="#g1"/>"##))
+}
+
+// 参照をたどる深さが100のSVGは通り、101のSVGは、上限を超えたものとして断られる。
+#[test]
+fn an_svg_that_follows_references_deeper_than_100_is_too_much_to_draw() {
+    assert!(check_svg_limits(&chain_of_references(100)).is_ok());
+    assert_eq!(
+        check_svg_limits(&chain_of_references(101)),
+        Err(SvgProblem::TooMuchToDraw)
+    );
+}
+
+// 長い参照の鎖も、スタックをあふれさせずに数え、断る。
+#[test]
+fn a_long_chain_of_references_is_refused_without_overflowing_the_stack() {
+    assert_eq!(
+        check_svg_limits(&chain_of_references(30_000)),
+        Err(SvgProblem::TooMuchToDraw)
+    );
+}
