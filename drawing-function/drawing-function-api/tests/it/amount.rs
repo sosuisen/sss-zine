@@ -355,3 +355,14 @@ fn the_check_that_reads_the_size_returns_the_amount_and_refuses_too_much_to_draw
     );
     assert_eq!(check_svg(&blurred(100)), Err(SvgProblem::TooMuchToDraw));
 }
+
+// 属性の値の文字参照（`&quot;`など）は、戻してから参照を読む。
+#[test]
+fn references_are_read_after_the_character_references_of_the_value_are_replaced() {
+    let source = svg(concat!(
+        r#"<defs><clipPath id="c"><rect/></clipPath></defs>"#,
+        r##"<rect style="clip-path:url(&quot;#c&quot;)"/>"##,
+    ));
+
+    assert_eq!(check_svg_limits(&source), Ok(1 + 1 + 2 * 40));
+}
