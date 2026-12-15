@@ -53,6 +53,7 @@ pub(crate) fn drawing_options(model: &Model, target: DrawingTarget) -> Option<Re
                             .maybe_child(
                                 (!description.is_empty()).then(|| label().text(description)),
                             )
+                            .children(panel_errors(panel))
                             .children(inputs(drawing.id(), panel, target)),
                     ),
             ),
@@ -202,6 +203,20 @@ fn choice(items: &[ChoiceItem], value: &Value, sender: &ValueSender) -> Select {
                 .child(item.label.clone())
                 .into_element()
         }))
+}
+
+fn panel_errors(panel: &DrawingPanel) -> Vec<Element> {
+    let DrawingPanel::Fields(fields) = panel else {
+        return Vec::new();
+    };
+    let Some(DrawFailure::Invalid(errors)) = &fields.failure else {
+        return Vec::new();
+    };
+    errors
+        .iter()
+        .filter(|error| error.name.is_empty())
+        .map(|error| error_label(&error.message))
+        .collect()
 }
 
 fn errors_of(failure: Option<&DrawFailure>, name: &str) -> Vec<String> {
