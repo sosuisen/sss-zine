@@ -12,8 +12,8 @@ I like to put geometric artwork in my compositions.
 That is why you can freely add your own drawing functions to the tool.
 
 A drawing function is a program. It takes values such as a radius, an angle, and a number of repeats, and it draws a shape from them.
-This way of making shapes from parameters began in the computer art of the 1960s. Generative art has carried it on.
-I think sss-zine stands at the far end of that line.
+Since the 1960s, people have used this way of making shapes from parameters to make works with computer graphics.
+I think sss-zine is a small part of that tradition.
 
 I made it mainly to make the pages of a zine, a small booklet that a person makes on their own.
 I think it is also useful for layout work in general.
