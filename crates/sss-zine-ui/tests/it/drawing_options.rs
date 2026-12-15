@@ -241,9 +241,9 @@ fn swatch(runner: &TestingRunner, name: &str) -> Area {
 fn picked_color_changes_red_green_and_blue_and_keeps_the_opacity() {
     let dir = TempDir::new().unwrap();
     put(dir.path(), "star.wasm", PROBE);
-    let saved = dir.path().join("sample.zine");
+    let saved = file_with_drawing(dir.path(), "11223380");
     let dialog = FakeDialog::answering(saved.clone());
-    dialog.open(Some(file_with_drawing(dir.path(), "11223380")));
+    dialog.open(Some(saved.clone()));
     let mut runner =
         show_sheet_with_dialogs(dir.path(), (1024., 1200.), (600, 400), 1., dialog.dialogs());
     press_open(&mut runner);
