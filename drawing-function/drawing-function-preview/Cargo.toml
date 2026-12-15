@@ -9,6 +9,11 @@ repository.workspace = true
 [dependencies]
 drawing-function-api = { path = "../drawing-function-api" }
 drawing-function-sdk = { path = "../drawing-function-sdk" }
+freya = { version = "0.5.4", features = ["engine"] }
+
+[dev-dependencies]
+freya-testing = "0.5.4"
+image = { version = "0.25.10", default-features = false, features = ["png"] }
 
 [lints]
 workspace = true
