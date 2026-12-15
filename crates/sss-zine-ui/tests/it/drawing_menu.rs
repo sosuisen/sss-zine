@@ -292,6 +292,15 @@ fn menus_are_not_as_wide_as_the_window() {
     );
 }
 
+fn owner(menus: &[Area], item: &Area) -> Option<usize> {
+    menus
+        .iter()
+        .enumerate()
+        .filter(|(_, menu)| menu.contains(item.center()) && menu.left <= item.left)
+        .max_by(|(_, a), (_, b)| a.left.total_cmp(&b.left))
+        .map(|(index, _)| index)
+}
+
 // 同じメニューの項目は、いちばん長い項目と同じ幅である。
 #[test]
 fn items_of_a_menu_are_as_wide_as_the_widest_one() {
@@ -299,11 +308,12 @@ fn items_of_a_menu_are_as_wide_as_the_widest_one() {
 
     let runner = open_nested_menus(&dir);
 
+    let menus = role_areas(&runner, AccessibilityRole::Menu);
     let items = role_areas(&runner, AccessibilityRole::MenuItem);
-    for menu in role_areas(&runner, AccessibilityRole::Menu) {
+    for (index, _) in menus.iter().enumerate() {
         let widths: Vec<f32> = items
             .iter()
-            .filter(|item| menu.contains(item.center()))
+            .filter(|item| owner(&menus, item) == Some(index))
             .map(|item| item.width)
             .collect();
         assert!(!widths.is_empty());
