@@ -8,10 +8,16 @@ use super::images::model_with_sheet;
 
 const STAR: &str = "shapes/star.wasm";
 
+fn model_with_functions() -> Model {
+    let mut model = model_with_sheet();
+    model.handle(Event::DrawingFunctionsRead(vec![star_function()]));
+    model
+}
+
 // 描き手がメニューから描画関数を選ぶと、プラグインバージョンを省略した`usage`を呼ぶエフェクトが返る。
 #[test]
 fn choosing_a_drawing_function_calls_usage_without_a_plugin_version() {
-    let mut model = model_with_sheet();
+    let mut model = model_with_functions();
 
     let effects = model.handle(Event::DrawingFunctionChosen {
         plugin: STAR.to_owned(),
@@ -62,7 +68,7 @@ fn star_usage() -> UsageInfo {
 // `usage`が返ると、そのプラグインバージョンで、フィールドの初期値を引数にした`draw`を呼ぶエフェクトが返る。初期値のないseedには、選んだときの乱数が入る。
 #[test]
 fn returned_usage_calls_draw_with_the_default_values() {
-    let mut model = model_with_sheet();
+    let mut model = model_with_functions();
     model.handle(Event::DrawingFunctionChosen {
         plugin: STAR.to_owned(),
         random: 7,
@@ -110,7 +116,7 @@ fn drawings_of(model: &Model) -> Vec<DrawingObject> {
 // `draw`が返ると、描画オブジェクトが、台紙の中央に、SVGの幅と高さの枠で追加され、選択される。描画オブジェクトは、プラグインの場所、プラグインバージョン、`draw`に渡した引数、返ったSVGを持つ。
 #[test]
 fn returned_drawing_is_added_at_the_center_and_selected() {
-    let mut model = model_with_sheet();
+    let mut model = model_with_functions();
     model.handle(Event::DrawingFunctionChosen {
         plugin: STAR.to_owned(),
         random: 7,
@@ -153,7 +159,7 @@ fn add_drawing(model: &mut Model, drawn: Drawing) -> DrawingObject {
 // 枠の幅と高さは、SVGの幅と高さを整数に丸め、1から16384の間に収めたものである。
 #[test]
 fn frame_size_is_rounded_and_kept_between_1_and_16384() {
-    let mut model = model_with_sheet();
+    let mut model = model_with_functions();
 
     let small = add_drawing(&mut model, drawing(150.5, 0.4));
     let large = add_drawing(&mut model, drawing(16384.4, 1e300));
@@ -211,8 +217,7 @@ fn read_drawing_functions_are_kept_with_their_menu_names() {
 #[test]
 #[should_panic(expected = "contract")]
 fn choosing_a_drawing_function_out_of_the_list_breaks_the_contract() {
-    let mut model = model_with_sheet();
-    model.handle(Event::DrawingFunctionsRead(vec![star_function()]));
+    let mut model = model_with_functions();
 
     model.handle(Event::DrawingFunctionChosen {
         plugin: "../outside.wasm".to_owned(),
