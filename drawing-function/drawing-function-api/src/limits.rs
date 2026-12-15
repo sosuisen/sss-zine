@@ -16,3 +16,5 @@ pub const CHOICE_ITEMS: usize = 256;
 pub const TEXT_BYTES: usize = 1024;
 /// The weight of a reference to a `<clipPath>`: the amount of the clip path is multiplied by it.
 pub const SVG_CLIP_PATH_WEIGHT: u32 = 40;
+/// The weight of a reference to a `<mask>`: it is added to the amount of the mask.
+pub const SVG_MASK_WEIGHT: u32 = 1000;
