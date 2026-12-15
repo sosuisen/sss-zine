@@ -15,7 +15,7 @@ pub enum Event {
     ///
     /// The model asks for the drawing functions with
     /// [`FileEffect::ReadDrawingFunctions`](crate::FileEffect::ReadDrawingFunctions).
-    /// The screen sends it once, before the sheet is made.
+    /// It is sent once at the start, before the sheet is made.
     Started,
     /// The folder that
     /// [`FileEffect::ReadDrawingFunctions`](crate::FileEffect::ReadDrawingFunctions) named was
