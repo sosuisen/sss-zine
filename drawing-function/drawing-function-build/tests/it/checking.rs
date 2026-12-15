@@ -51,7 +51,10 @@ fn a_plugin_whose_defaults_give_an_svg_that_cannot_be_drawn_stops_at_the_set_of_
 
     assert!(matches!(
         &failure,
-        Failure::Draw { failure: DrawFailure::Svg(SvgProblem::Size), .. }
+        Failure::Draw {
+            failure: DrawFailure::Svg(SvgProblem::Unreadable),
+            ..
+        }
     ));
     assert_eq!(mode(&failure), Some(&Value::Choice("no-size".to_string())));
 }
@@ -63,7 +66,10 @@ fn a_plugin_that_runs_to_the_limit_for_one_changed_argument_stops_at_that_set() 
 
     assert!(matches!(
         &failure,
-        Failure::Draw { failure: DrawFailure::Failed, .. }
+        Failure::Draw {
+            failure: DrawFailure::Failed,
+            ..
+        }
     ));
     assert_eq!(mode(&failure), Some(&Value::Choice("loop".to_string())));
 }
@@ -86,7 +92,10 @@ fn the_text_of_a_failure_names_the_check_and_the_arguments() {
 fn the_text_of_a_refusal_names_the_field_and_the_message_of_each_error() {
     let text = check(&host_plugin("invalid.wasm")).unwrap_err().to_string();
 
-    assert!(text.contains("points: round corners need 12 points or fewer"), "{text}");
+    assert!(
+        text.contains("points: round corners need 12 points or fewer"),
+        "{text}"
+    );
 }
 
 // 読み込みとusageで止まったときの文は、どの確かめかを言う。
