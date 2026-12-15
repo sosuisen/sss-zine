@@ -329,3 +329,23 @@ fn clicking_a_drawing_selects_it_and_calls_usage_of_its_plugin_version() {
         })]
     );
 }
+
+fn clicked_drawing(model: &mut Model) -> ObjectId {
+    let added = add_drawing(model, drawing(200., 100.));
+    model.handle(Event::AddTextPressed);
+    click_drawing(model, added.id(), 9);
+    added.id()
+}
+
+// 描画オブジェクトを選択したときの`usage`が失敗すると、パネルは、使えないプラグインであることを示す。
+#[test]
+fn failed_usage_of_a_selected_drawing_shows_an_unusable_plugin() {
+    let mut model = model_with_functions();
+    clicked_drawing(&mut model);
+
+    let effects = model.handle(Event::UsageReturned(Err(UsageFailure::Unusable)));
+
+    assert_eq!(effects, []);
+    assert_eq!(model.drawing_panel(), Some(&DrawingPanel::Unusable));
+    assert_eq!(model.add_drawing_failure(), None);
+}
