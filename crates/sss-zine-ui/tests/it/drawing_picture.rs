@@ -191,13 +191,17 @@ fn stripes(width: u32) -> String {
 }
 
 fn pure_red_in_the_middle_row(runner: &mut TestingRunner) -> usize {
+    pure_red_in_the_row(runner, FRAME.y + FRAME.height / 2)
+}
+
+fn pure_red_in_the_row(runner: &mut TestingRunner, row: u32) -> usize {
     let sheet = sheet_area(runner);
     let scale = sheet.width / SHEET_WIDTH;
     let screen = image::load_from_memory(runner.render().as_bytes())
         .unwrap()
         .to_rgb8();
     let to_screen = |sheet_side: f32, length: u32| (sheet_side + length as f32 * scale) as u32;
-    let y = to_screen(sheet.top, FRAME.y + FRAME.height / 2);
+    let y = to_screen(sheet.top, row);
     (to_screen(sheet.left, FRAME.x)..to_screen(sheet.left, FRAME.x + FRAME.width))
         .filter(|x| screen.get_pixel(*x, y).0 == RED.0[..3])
         .count()
@@ -214,7 +218,7 @@ fn picture_is_drawn_at_the_scale_of_the_display() {
     assert!(red >= FRAME.width as usize / 2, "{red}");
 }
 
-// 台紙を拡大すると、絵は、拡大した大きさのビットマップに描き直され、ぼやけない。125%の台紙で画面の1画素の幅になる縞は、拡大した後に、縞のまま赤く描かれる。
+// 台紙を拡大すると、絵は、拡大した大きさのビットマップに描き直され、ぼやけない。125%の台紙で画面の1画素の幅になる縞は、拡大した後に、枠の中ほどでも下の端の近くでも、縞のまま赤く描かれる。
 #[test]
 fn picture_is_drawn_again_when_the_sheet_is_zoomed() {
     let dir = TempDir::new().unwrap();
@@ -223,8 +227,10 @@ fn picture_is_drawn_again_when_the_sheet_is_zoomed() {
     press_with_shortcut_key(&mut runner, "+");
 
     assert_eq!(sheet_area(&runner).width, SHEET_WIDTH * 1.25);
-    let red = pure_red_in_the_middle_row(&mut runner);
-    assert!(red >= FRAME.width as usize / 2, "{red}");
+    for row in [FRAME.y + FRAME.height / 2, FRAME.y + FRAME.height - 2] {
+        let red = pure_red_in_the_row(&mut runner, row);
+        assert!(red >= FRAME.width as usize / 2, "{row} {red}");
+    }
 }
 
 const RED_SQUARE: &str = r##"<rect width="10" height="10" fill="#ff0000"/>"##;
