@@ -130,3 +130,42 @@ fn draw_fails_for_a_plugin_that_is_not_loaded() {
         Err(DrawFailure::NotLoaded)
     );
 }
+
+// drawは、小数とcolorの値もプラグインに渡す。
+#[test]
+fn draw_passes_a_float_and_a_color_to_the_plugin() {
+    let mut arguments = arguments("star", 5);
+    arguments.push(Argument {
+        name: "ratio".to_string(),
+        value: Value::Float(1.0),
+    });
+    arguments.push(Argument {
+        name: "fill".to_string(),
+        value: Value::Color("0080ffFF".to_string()),
+    });
+
+    let drawing = host_with_probe().draw("probe.wasm", 1, &arguments).unwrap();
+
+    assert!(drawing.svg.contains("L158.779,19.098 "));
+    assert!(drawing.svg.contains(r##"fill="#0080ff""##));
+}
+
+// usageとdrawの型がAPIと違うプラグインは、呼び出しが失敗になる。
+#[test]
+fn a_call_fails_when_the_exports_have_another_type() {
+    let exports = r#"
+        (core module $m (func (export "f")))
+        (core instance $i (instantiate $m))
+        (func (export "usage") (canon lift (core func $i "f")))
+        (func (export "draw") (canon lift (core func $i "f")))
+    "#;
+    let mut host = Host::default();
+    host.load("a.wasm", &crate::plugin(crate::METADATA, exports))
+        .unwrap();
+
+    assert_eq!(
+        host.usage("a.wasm", None),
+        Err(drawing_function_host::UsageFailure::Failed)
+    );
+    assert_eq!(host.draw("a.wasm", 1, &[]), Err(DrawFailure::Failed));
+}

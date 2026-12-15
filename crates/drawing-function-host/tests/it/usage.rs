@@ -14,7 +14,7 @@ fn usage_without_a_version_returns_the_current_version_and_the_fields() {
         .map(|field| field.name.as_str())
         .collect();
     assert_eq!(usage.plugin_version, 1);
-    assert_eq!(names, ["mode", "points", "seed"]);
+    assert_eq!(names, ["mode", "points", "ratio", "fill", "seed"]);
     assert_eq!(usage.fields[1].label, "POINTS");
     assert_eq!(
         usage.fields[1].field_type,
@@ -26,6 +26,20 @@ fn usage_without_a_version_returns_the_current_version_and_the_fields() {
     );
     assert_eq!(
         usage.fields[2].field_type,
+        FieldType::Float {
+            min: 0.1,
+            max: 1.0,
+            default: 0.4
+        }
+    );
+    assert_eq!(
+        usage.fields[3].field_type,
+        FieldType::Color {
+            default: "FFD700FF".to_string()
+        }
+    );
+    assert_eq!(
+        usage.fields[4].field_type,
         FieldType::Seed { default: None }
     );
     assert!(
