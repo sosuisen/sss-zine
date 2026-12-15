@@ -115,7 +115,11 @@ impl Tree {
                 None => {
                     let index = frame.index;
                     stack.pop();
-                    states[index] = State::Done(self.counted(index, states));
+                    let counted = self.counted(index, states);
+                    if counted.references > REFERENCE_DEPTH {
+                        return None;
+                    }
+                    states[index] = State::Done(counted);
                 }
             }
         }
@@ -145,10 +149,14 @@ impl Tree {
     }
 
     fn counted(&self, index: usize, states: &[State]) -> Counted {
-        let amount_of = |index: usize| match states[index] {
-            State::Done(counted) => counted.amount,
-            State::New | State::Busy => CAP,
+        let counted_of = |index: usize| match states[index] {
+            State::Done(counted) => counted,
+            State::New | State::Busy => Counted {
+                amount: CAP,
+                references: REFERENCE_DEPTH + 1,
+            },
         };
+        let amount_of = |index: usize| counted_of(index).amount;
         let node = &self.nodes[index];
         let children = self.drawn_children(node).map(amount_of);
         let references = self
@@ -159,7 +167,17 @@ impl Tree {
             .targets(&node.paints)
             .map(|target| times(amount_of(target), base))
             .fold(base, plus);
-        Counted { amount }
+        let references = self
+            .drawn_children(node)
+            .map(|child| counted_of(child).references)
+            .chain(
+                self.targets(&node.references)
+                    .chain(self.targets(&node.paints))
+                    .map(|target| counted_of(target).references + 1),
+            )
+            .max()
+            .unwrap_or(0);
+        Counted { amount, references }
     }
 }
 
@@ -185,6 +203,7 @@ enum State {
 #[derive(Clone, Copy)]
 struct Counted {
     amount: u32,
+    references: usize,
 }
 
 struct Frame {
@@ -204,6 +223,8 @@ impl Frame {
         self.dependencies.next()
     }
 }
+
+const REFERENCE_DEPTH: usize = 100;
 
 const CAP: u32 = limits::SVG_DRAWING + 1;
 
