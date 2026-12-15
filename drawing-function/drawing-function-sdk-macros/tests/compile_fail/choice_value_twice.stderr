@@ -1,0 +1,5 @@
+error: an item has one `#[value(...)]`
+ --> tests/compile_fail/choice_value_twice.rs:7:5
+  |
+7 |     #[value("line")]
+  |     ^

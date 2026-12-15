@@ -1,0 +1,5 @@
+error: `Arguments` is derived for a struct
+ --> tests/compile_fail/arguments_for_an_enum.rs:4:6
+  |
+4 | enum Star {
+  |      ^^^^

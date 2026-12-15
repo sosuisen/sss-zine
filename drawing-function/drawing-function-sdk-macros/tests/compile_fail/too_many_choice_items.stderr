@@ -1,0 +1,5 @@
+error: a choice has at most 256 items
+   --> tests/compile_fail/too_many_choice_items.rs:518:5
+    |
+518 |     Item256,
+    |     ^^^^^^^

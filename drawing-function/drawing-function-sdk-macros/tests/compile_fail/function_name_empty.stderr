@@ -1,0 +1,5 @@
+error: the name of a drawing function is not empty
+ --> tests/compile_fail/function_name_empty.rs:4:27
+  |
+4 | #[drawing_function(name = "", plugin_version = 1)]
+  |                           ^^
