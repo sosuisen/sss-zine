@@ -15,7 +15,11 @@ pub use screen::screen;
 const WINDOW_SIZE: (f64, f64) = (960., 640.);
 
 /// Opens the preview window of the drawing function `T` and returns when the window closes.
-pub fn run<T: Arguments + Draw + 'static>() {
+///
+/// # Panics
+///
+/// Panics if the window cannot be opened.
+pub fn run<T: Arguments + Draw>() {
     let plugin = model::Plugin::of::<T>();
     launch(
         LaunchConfig::new().with_window(
