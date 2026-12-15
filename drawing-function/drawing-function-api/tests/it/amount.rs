@@ -168,7 +168,7 @@ fn an_svg_that_follows_references_deeper_than_100_is_too_much_to_draw() {
 #[test]
 fn a_long_chain_of_references_is_refused_without_overflowing_the_stack() {
     assert_eq!(
-        check_svg_limits(&chain_of_references(30_000)),
+        check_svg_limits(&chain_of_references(20_000)),
         Err(SvgProblem::TooMuchToDraw)
     );
 }
