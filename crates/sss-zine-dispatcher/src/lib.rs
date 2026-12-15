@@ -52,6 +52,13 @@ impl Dispatcher {
         Self { infra }
     }
 
+    /// Returns the store of the app that starts: it has the settings and the drawing functions.
+    pub fn start(&self) -> Store {
+        let mut store = Store::new(&self.infra);
+        self.dispatch(&mut store, Event::Started);
+        store
+    }
+
     /// Hands an event to the model, and returns the screen effects that the model returns.
     ///
     /// The file effects go to the file access.
