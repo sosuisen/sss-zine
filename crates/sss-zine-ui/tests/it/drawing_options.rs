@@ -79,6 +79,9 @@ fn option_panel_is_shown_only_while_a_drawing_is_selected() {
 const TALL: (f32, f32) = (1024., 1200.);
 const RANDOM: &str = "ランダム";
 const COULD_NOT_DRAW: &str = "描けませんでした";
+const MISSING: &str = "プラグインが見つかりません";
+const UNUSABLE: &str = "使えないプラグインです";
+const INCOMPATIBLE: &str = "互換性がありません";
 const LABELS: [&str; 5] = ["Mode", "POINTS", "Ratio", "Fill", "Seed"];
 
 // 入力欄は、フィールドの定義の順に、上から下へ縦に並ぶ。表示名、解説、ラベルと入力欄の順で、どれもパネルの幅に収まる。パネルの高さに収まらない欄は、パネルの中で縦に送って見る。
@@ -214,10 +217,14 @@ fn choosing_an_item_of_a_choice_changes_the_argument() {
 }
 
 fn file_with_drawing(dir: &Path, fill: &str) -> PathBuf {
+    file_with_plugin(dir, "star.wasm", 1, fill)
+}
+
+fn file_with_plugin(dir: &Path, plugin: &str, version: u32, fill: &str) -> PathBuf {
     let manifest = format!(
         r#"{{"version": 1, "sheet": {{"width": 600, "height": 400}}, "objects": [
             {{"type": "drawing", "x": 0, "y": 0, "width": 200, "height": 200, "file": "drawings/1.svg",
-              "plugin": "star.wasm", "plugin_version": 1, "arguments": [
+              "plugin": "{plugin}", "plugin_version": {version}, "arguments": [
                 {{"name": "mode", "type": "choice", "value": "star"}},
                 {{"name": "points", "type": "integer", "value": 5}},
                 {{"name": "ratio", "type": "float", "value": 0.4}},
@@ -360,4 +367,37 @@ fn other_failure_says_it_could_not_draw_until_the_next_success() {
 
     assert_eq!(value_of(&failed, "mode"), Value::Choice("star".to_owned()));
     assert!(label_area(&runner, |text| text == COULD_NOT_DRAW).is_none());
+}
+
+// プラグインがない、使えない、互換性がないときは、パネルに入力欄を出さず、どれに当たるかだけを出す。
+#[test]
+fn panel_says_only_why_the_arguments_cannot_be_changed() {
+    for (plugin, version, message) in [
+        ("absent.wasm", 1, MISSING),
+        ("broken.wasm", 1, UNUSABLE),
+        ("star.wasm", 5, INCOMPATIBLE),
+    ] {
+        let dir = TempDir::new().unwrap();
+        put(dir.path(), "star.wasm", PROBE);
+        put(dir.path(), "broken.wasm", b"sample");
+        let file = file_with_plugin(dir.path(), plugin, version, "FFD700FF");
+        let dialog = FakeDialog::answering(file.clone());
+        dialog.open(Some(file));
+        let mut runner = show(&dir, &dialog);
+        press_open(&mut runner);
+        press_discard(&mut runner);
+
+        click_item(&mut runner, 0);
+
+        let options = options_panel(&runner).expect("missing the option panel");
+        let shown = label_area(&runner, |text| text == message)
+            .unwrap_or_else(|| panic!("missing: {message}"));
+        assert!(inside(options, shown), "{options:?} {shown:?}");
+        assert!(
+            LABELS
+                .iter()
+                .all(|name| group_area(&runner, name).is_none()),
+            "{plugin}"
+        );
+    }
 }
