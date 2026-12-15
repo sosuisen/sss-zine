@@ -1,4 +1,9 @@
-use std::{cell::RefCell, collections::HashMap, mem, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    collections::HashMap,
+    mem,
+    rc::Rc,
+};
 
 use freya::{
     elements::image::ImageHandle,
@@ -12,7 +17,7 @@ use freya::{
     prelude::Bytes,
 };
 use skia_safe::{
-    Codec, Data, FontMgr, Typeface,
+    Codec, Data, FontMgr, Picture, PictureRecorder, Rect, Size, Typeface,
     resources::{
         ImageAsset, ResourceProvider,
         helpers::{ResourceKind, identify_resource_kind},
@@ -20,10 +25,10 @@ use skia_safe::{
 };
 use sss_zine_core::{DrawingObject, Object, ObjectId, Sheet};
 
-struct Picture {
+struct Drawn {
     svg: String,
-    size: (u32, u32),
-    handle: Option<ImageHandle>,
+    picture: Option<(Picture, Size)>,
+    bitmap: Option<((u32, u32), Option<ImageHandle>)>,
 }
 
 const SCREEN_MAX_PIXELS: f32 = 2048. * 2048.;
@@ -52,7 +57,7 @@ impl PictureScale {
 }
 
 #[derive(Clone, Default)]
-pub(crate) struct DrawingPictures(Rc<RefCell<HashMap<ObjectId, Picture>>>);
+pub(crate) struct DrawingPictures(Rc<RefCell<HashMap<ObjectId, Drawn>>>);
 
 impl DrawingPictures {
     pub(crate) fn show(&self, sheet: &Sheet, scale: PictureScale) {
@@ -65,15 +70,26 @@ impl DrawingPictures {
             .filter_map(|drawing| {
                 let svg = drawing.svg()?;
                 let size = picture_size(drawing, scale);
-                let picture = old
+                let mut drawn = old
                     .remove(&drawing.id())
-                    .filter(|picture| picture.svg == svg && picture.size == size)
-                    .unwrap_or_else(|| Picture {
+                    .filter(|drawn| drawn.svg == svg)
+                    .unwrap_or_else(|| Drawn {
                         svg: svg.to_owned(),
-                        size,
-                        handle: draw_svg(svg, size),
+                        picture: read_svg(svg),
+                        bitmap: None,
                     });
-                Some((drawing.id(), picture))
+                if drawn
+                    .bitmap
+                    .as_ref()
+                    .is_none_or(|(drawn_size, _)| *drawn_size != size)
+                {
+                    let handle = drawn
+                        .picture
+                        .as_ref()
+                        .and_then(|picture| draw_picture(picture, size));
+                    drawn.bitmap = Some((size, handle));
+                }
+                Some((drawing.id(), drawn))
             })
             .collect();
     }
@@ -82,7 +98,7 @@ impl DrawingPictures {
         self.0
             .borrow()
             .get(&drawing.id())
-            .and_then(|picture| picture.handle.clone())
+            .and_then(|drawn| drawn.bitmap.as_ref()?.1.clone())
     }
 }
 
@@ -99,15 +115,34 @@ fn picture_size(
     (side(width), side(height))
 }
 
-fn draw_svg(svg: &str, (width, height): (u32, u32)) -> Option<ImageHandle> {
+thread_local! {
+    static SVG_READS: Cell<usize> = const { Cell::new(0) };
+}
+
+/// Returns how many times the screens on this thread have read the SVG of a drawing object.
+pub fn svg_reads() -> usize {
+    SVG_READS.get()
+}
+
+fn read_svg(svg: &str) -> Option<(Picture, Size)> {
+    SVG_READS.set(SVG_READS.get() + 1);
     let dom = Dom::from_str(svg, EmbeddedImages).ok()?;
     let mut root = dom.root();
     let size = Some(root.intrinsic_size()).filter(|size| !size.is_empty())?;
     root.set_preserve_aspect_ratio(PreserveAspectRatio::new(Align::None, Scale::Meet));
+    let mut recorder = PictureRecorder::new();
+    dom.render(recorder.begin_recording(Rect::from_size(size), false));
+    Some((recorder.finish_recording_as_picture(None)?, size))
+}
+
+fn draw_picture(
+    (picture, size): &(Picture, Size),
+    (width, height): (u32, u32),
+) -> Option<ImageHandle> {
     let mut surface = raster_n32_premul((width as i32, height as i32))?;
     let canvas = surface.canvas();
     canvas.scale((width as f32 / size.width, height as f32 / size.height));
-    dom.render(canvas);
+    canvas.draw_picture(picture, None, None);
     Some(ImageHandle::new(surface.image_snapshot(), Bytes::new()))
 }
 

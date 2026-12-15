@@ -54,6 +54,7 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 pub use app_exit::AppExit;
 use app_settings_dialog::AppSettingsDialog;
 pub use clock::Clock;
+pub use drawing_picture::svg_reads;
 use file_dialogs::Answer;
 pub use file_dialogs::FileDialogs;
 pub use font_families::FontFamilies;
