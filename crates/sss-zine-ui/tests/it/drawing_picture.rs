@@ -13,12 +13,14 @@ use super::exporting::export;
 use super::opening::press_open;
 use super::saving::{FakeDialog, show};
 use super::sheet_view::{painted_color, plain_png, sheet_area, show_sheet_with_dialogs};
-use super::text::labelled_areas;
+use super::text::{items, labelled_areas};
 use super::zooming::press_with_shortcut_key;
 
 const RED: Rgba<u8> = Rgba([255, 0, 0, 255]);
 const WHITE: [u8; 3] = [255, 255, 255];
 const WINDOW: (f32, f32) = (1024., 768.);
+const DRAWING: &str = "描画オブジェクト";
+const THUMBNAIL: &str = "サムネイル";
 const SHEET: (u32, u32) = (300, 200);
 const SHEET_WIDTH: f32 = SHEET.0 as f32;
 const FRAME: Frame = Frame {
@@ -131,6 +133,11 @@ fn opened(dir: &TempDir, svg: &str, display_scale: f64) -> TestingRunner {
         dialog.dialogs(),
     );
     press_open(&mut runner);
+    let [item] = &items(&runner)[..] else {
+        panic!("one item");
+    };
+    assert_eq!(item.name, "shapes/sample.wasm");
+    assert_eq!(labelled_areas(&runner, DRAWING).len(), 1);
     runner
 }
 
@@ -332,8 +339,6 @@ fn picture_larger_than_the_limit_is_stretched_from_a_smaller_bitmap() {
         );
     }
 }
-
-const THUMBNAIL: &str = "サムネイル";
 
 // オブジェクトパネルの描画オブジェクトの項目に、絵のサムネイルが出る。赤い四角のSVGなら、サムネイルの中央は赤い。
 #[test]
