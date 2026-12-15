@@ -1,0 +1,5 @@
+error: a value is not empty
+ --> tests/compile_fail/choice_value_empty.rs:8:13
+  |
+8 |     #[value("")]
+  |             ^^

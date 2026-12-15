@@ -1,0 +1,5 @@
+error: a choice has no generic parameters
+ --> tests/compile_fail/choice_with_a_generic_parameter.rs:4:10
+  |
+4 | enum Line<T> {
+  |          ^

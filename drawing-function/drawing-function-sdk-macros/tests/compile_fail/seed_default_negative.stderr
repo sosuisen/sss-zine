@@ -1,0 +1,5 @@
+error: expected an integer literal from 0
+ --> tests/compile_fail/seed_default_negative.rs:6:38
+  |
+6 |     #[field(label = "ゆらぎ", default = -1)]
+  |                                         ^

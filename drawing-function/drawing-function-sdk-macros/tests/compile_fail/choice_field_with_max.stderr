@@ -1,0 +1,5 @@
+error: `max` is not an attribute of a choice field
+ --> tests/compile_fail/choice_field_with_max.rs:6:49
+  |
+6 |     #[field(label = "線", default = Line::Solid, max = 1)]
+  |                                                  ^^^

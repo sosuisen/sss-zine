@@ -1,0 +1,5 @@
+error: an integer field needs `label`
+ --> tests/compile_fail/integer_field_without_a_label.rs:7:5
+  |
+7 |     points: i32,
+  |     ^^^^^^
