@@ -60,3 +60,26 @@ fn menu_lists_the_drawing_functions_by_their_names() {
     let probe = shown(&runner, PROBE_NAME).expect("missing the name in the metadata");
     assert!(broken.bottom() <= probe.top);
 }
+
+fn press(runner: &mut TestingRunner, text: &str) {
+    let area = shown(runner, text).unwrap_or_else(|| panic!("missing: {text}"));
+    click(runner, area.center());
+}
+
+// サブフォルダーは、フォルダーの名前のサブメニューになる。サブメニューを開くと、中の描画関数とサブフォルダーが並ぶ。
+#[test]
+fn subfolders_are_submenus_with_the_folder_names() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    put(dir.path(), "shapes/round/circle.wasm", b"sample");
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    open_menu(&mut runner);
+    assert!(shown(&runner, "round").is_none());
+
+    press(&mut runner, "shapes");
+    assert!(shown(&runner, "circle.wasm").is_none());
+    press(&mut runner, "round");
+
+    assert!(shown(&runner, "circle.wasm").is_some());
+    assert!(shown(&runner, PROBE_NAME).is_some());
+}
