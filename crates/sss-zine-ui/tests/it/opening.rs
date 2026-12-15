@@ -505,7 +505,7 @@ fn image_dropped_after_an_open_is_painted_with_the_opened_image() {
     wait_for_color(&mut runner, center, BLUE);
 }
 
-// 描画オブジェクトのあるファイルを開くと、パネルの項目に、描画オブジェクトのプラグインの場所が出る。その項目をクリックすると、描画オブジェクトが選択される。
+// 描画オブジェクトのあるファイルを開くと、パネルの項目に、描画オブジェクトのプラグインの場所が出る。その項目をクリックすると、描画オブジェクトが選択される。台紙は、ファイルのサイズで表示される。
 #[test]
 fn drawing_of_the_opened_file_is_listed_and_can_be_selected() {
     let dir = TempDir::new().unwrap();
