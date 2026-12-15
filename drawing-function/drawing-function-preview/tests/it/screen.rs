@@ -8,6 +8,7 @@ use crate::sample::{Broken, Sample};
 
 const WINDOW: (f32, f32) = (840., 640.);
 const COLUMN_WIDTH: f32 = 240.;
+const COLUMN_LEFT: f32 = WINDOW.0 - COLUMN_WIDTH;
 const RED: [u8; 3] = [255, 0, 0];
 const GREEN: [u8; 3] = [0, 255, 0];
 const BLUE: [u8; 3] = [0, 0, 255];
@@ -169,13 +170,28 @@ fn painted_color(runner: &mut TestingRunner, at: (f32, f32)) -> [u8; 3] {
     picture.get_pixel(at.0 as u32, at.1 as u32).0
 }
 
+const HUE_BAR: (f32, f32) = (204., 18.);
+const SHADES: (f32, f32) = (204., 140.);
+
+fn sized_area(runner: &TestingRunner, size: (f32, f32)) -> Option<Area> {
+    runner.find(|node, _| {
+        let area = area_of(&node);
+        ((area.width - size.0).abs() < 0.5 && (area.height - size.1).abs() < 0.5).then_some(area)
+    })
+}
+
+fn picker_button(runner: &TestingRunner) -> (f32, f32) {
+    let entry_area = entry(runner, "色").area;
+    (entry_area.right() + 16., entry_area.center().1)
+}
+
 fn assert_near(left: f32, right: f32) {
     assert!((left - right).abs() <= 1., "{left} is not near {right}");
 }
 
-// 表示名、解説、フィールドのラベルが、窓の左の列に、この順に、上から下へ並ぶ。
+// 表示名、解説、フィールドのラベルが、窓の右の列に、この順に、上から下へ並ぶ。
 #[test]
-fn name_description_and_field_labels_are_stacked_in_the_left_column_in_this_order() {
+fn name_description_and_field_labels_are_stacked_in_the_right_column_in_this_order() {
     let runner = show();
 
     let texts = [
@@ -192,7 +208,10 @@ fn name_description_and_field_labels_are_stacked_in_the_left_column_in_this_orde
         assert!(pair[0].bottom() <= pair[1].top, "{pair:?}");
     }
     for area in areas {
-        assert!(area.left >= 0. && area.right() <= COLUMN_WIDTH, "{area:?}");
+        assert!(
+            area.left >= COLUMN_LEFT && area.right() <= WINDOW.0,
+            "{area:?}"
+        );
     }
 }
 
@@ -208,7 +227,7 @@ fn each_entry_is_under_its_label_inside_the_column_and_starts_with_the_default()
     assert_eq!(entry(&runner, "ゆらぎ").text, "0");
     assert!(label_area(&runner, "数").bottom() <= count.area.top);
     assert!(count.area.bottom() <= label_area(&runner, "倍率").top);
-    assert!(count.area.left >= 0. && count.area.right() <= COLUMN_WIDTH);
+    assert!(count.area.left >= COLUMN_LEFT && count.area.right() <= WINDOW.0);
     assert!(count.area.width >= 100.);
 }
 
@@ -218,22 +237,16 @@ fn the_picture_fills_the_window_beside_the_column_without_keeping_its_ratio() {
     let mut runner = show();
 
     let picture = picture_area(&runner).expect("missing the picture");
-    assert_near(picture.left, COLUMN_WIDTH);
+    assert_near(picture.left, 0.);
     assert_near(picture.top, 0.);
-    assert_near(picture.right(), WINDOW.0);
+    assert_near(picture.right(), COLUMN_LEFT);
     assert_near(picture.bottom(), WINDOW.1);
-    assert_eq!(painted_color(&mut runner, (COLUMN_WIDTH + 5., 5.)), RED);
-    assert_eq!(
-        painted_color(&mut runner, (COLUMN_WIDTH + 295., WINDOW.1 / 2. - 5.)),
-        RED
-    );
-    assert_ne!(painted_color(&mut runner, (COLUMN_WIDTH + 305., 5.)), RED);
+    assert_eq!(painted_color(&mut runner, (5., 5.)), RED);
+    assert_eq!(painted_color(&mut runner, (295., WINDOW.1 / 2. - 5.)), RED);
+    assert_ne!(painted_color(&mut runner, (305., 5.)), RED);
+    assert_ne!(painted_color(&mut runner, (5., WINDOW.1 / 2. + 5.)), RED);
     assert_ne!(
-        painted_color(&mut runner, (COLUMN_WIDTH + 5., WINDOW.1 / 2. + 5.)),
-        RED
-    );
-    assert_ne!(
-        painted_color(&mut runner, (WINDOW.0 - 5., WINDOW.1 - 5.)),
+        painted_color(&mut runner, (COLUMN_LEFT - 5., WINDOW.1 - 5.)),
         RED
     );
 }
@@ -246,9 +259,9 @@ fn the_picture_stretches_to_the_shape_of_the_window() {
     let picture = picture_area(&runner).expect("missing the picture");
     assert_near(picture.width, 200.);
     assert_near(picture.height, 700.);
-    assert_eq!(painted_color(&mut runner, (COLUMN_WIDTH + 95., 345.)), RED);
-    assert_ne!(painted_color(&mut runner, (COLUMN_WIDTH + 105., 345.)), RED);
-    assert_ne!(painted_color(&mut runner, (COLUMN_WIDTH + 95., 355.)), RED);
+    assert_eq!(painted_color(&mut runner, (95., 345.)), RED);
+    assert_ne!(painted_color(&mut runner, (105., 345.)), RED);
+    assert_ne!(painted_color(&mut runner, (95., 355.)), RED);
 }
 
 // 入力欄の値を変えると、絵が描き直される。
@@ -259,7 +272,7 @@ fn changing_an_entry_draws_the_picture_again() {
     retype(&mut runner, "色", "00ff00ff");
 
     assert_eq!(entry(&runner, "色").text, "00ff00ff");
-    assert_eq!(painted_color(&mut runner, (COLUMN_WIDTH + 5., 5.)), GREEN);
+    assert_eq!(painted_color(&mut runner, (5., 5.)), GREEN);
 }
 
 // 選択の項目は、ラベルで縦に並び、押すと、その値で描き直される。
@@ -289,7 +302,7 @@ fn a_validation_error_of_a_field_is_shown_under_its_entry_until_the_error_is_gon
 
     let message = label_area(&runner, "破線は10個までです。");
     assert!(entry(&runner, "数").area.bottom() <= message.top);
-    assert!(message.right() <= COLUMN_WIDTH);
+    assert!(message.left >= COLUMN_LEFT && message.right() <= WINDOW.0);
 
     retype(&mut runner, "数", "3");
 
@@ -305,7 +318,7 @@ fn a_validation_error_of_no_field_is_shown_in_the_place_of_the_picture() {
     retype(&mut runner, "倍率", "0");
 
     let message = label_area(&runner, "倍率が0では描けません。");
-    assert!(message.left >= COLUMN_WIDTH && message.right() <= WINDOW.0);
+    assert!(message.left >= 0. && message.right() <= COLUMN_LEFT);
     assert!(picture_area(&runner).is_none());
 }
 
@@ -331,7 +344,7 @@ fn a_panic_shows_its_message_in_the_place_of_the_picture_and_the_preview_goes_on
 
     let title = label_area(&runner, "The drawing function panicked:");
     let message = label_area(&runner, "thirteen is unlucky");
-    assert!(title.left >= COLUMN_WIDTH && title.bottom() <= message.top);
+    assert!(title.right() <= COLUMN_LEFT && title.bottom() <= message.top);
     assert!(message.right() <= WINDOW.0);
 
     retype(&mut runner, "数", "4");
@@ -350,7 +363,7 @@ fn an_svg_that_the_host_refuses_is_reported_in_the_place_of_the_picture() {
         &runner,
         "The app refuses this SVG: it cannot be read, or its root has no plain width and height.",
     );
-    assert!(message.left >= COLUMN_WIDTH);
+    assert!(message.right() <= COLUMN_LEFT);
     assert!(picture_area(&runner).is_none());
 }
 
@@ -361,7 +374,7 @@ fn the_random_button_beside_the_seed_entry_puts_another_value_into_it() {
     let button = label_area(&runner, "Random");
     let seed = entry(&runner, "ゆらぎ");
     assert!(seed.area.right() <= button.left);
-    assert!(button.right() <= COLUMN_WIDTH);
+    assert!(button.left >= COLUMN_LEFT && button.right() <= WINDOW.0);
     assert!(field_area(&runner, "ゆらぎ").holds(&button));
 
     click(&mut runner, button.center());
@@ -383,7 +396,7 @@ fn fields_that_break_a_rule_of_the_api_are_reported_in_the_column() {
         &runner,
         "The app refuses these fields: a minimum is above its maximum.",
     );
-    assert!(message.right() <= COLUMN_WIDTH);
+    assert!(message.left >= COLUMN_LEFT && message.right() <= WINDOW.0);
     assert!(label_area(&runner, "こわれた描画関数です。").bottom() <= message.top);
     assert!(message.bottom() <= field_area(&runner, "数").top);
 }
@@ -393,24 +406,73 @@ fn fields_that_break_a_rule_of_the_api_are_reported_in_the_column() {
 fn the_picture_is_drawn_with_the_pixels_of_the_screen_at_a_display_scale_of_two() {
     let mut runner = show_scaled::<Sample>((WINDOW.0 * 2., WINDOW.1 * 2.), 2.);
 
-    let line = (COLUMN_WIDTH * 2. + 900., 400.);
+    let line = (900., 400.);
     assert_eq!(painted_color(&mut runner, line), BLUE);
     assert_ne!(painted_color(&mut runner, (line.0 - 1., line.1)), BLUE);
     assert_ne!(painted_color(&mut runner, (line.0 + 1., line.1)), BLUE);
 }
 
-// 色の入力欄の右に、その色の見本がある。欄の色を変えると、見本の色も変わる。
+// 色の入力欄の右に、色を選ぶ部品のボタンがある。ボタンは、欄の色で塗られる。欄の色を変えると、ボタンの色も変わる。
 #[test]
-fn the_swatch_beside_the_color_entry_shows_the_color_of_the_entry() {
+fn the_button_of_the_color_picker_beside_the_color_entry_shows_the_color_of_the_entry() {
     let mut runner = show();
-    let entry_area = entry(&runner, "色").area;
-    let swatch = (entry_area.right() + 16., entry_area.center().1);
-    assert!(swatch.0 <= COLUMN_WIDTH);
-    assert_eq!(painted_color(&mut runner, swatch), RED);
+    let button = picker_button(&runner);
+    assert!(button.0 <= WINDOW.0);
+    assert_eq!(painted_color(&mut runner, button), RED);
 
     retype(&mut runner, "色", "00ff00ff");
 
-    assert_eq!(painted_color(&mut runner, swatch), GREEN);
+    assert_eq!(painted_color(&mut runner, button), GREEN);
+}
+
+// 色を選ぶ部品のボタンを押すと、窓の中に、色を選ぶ面が開く。色相の帯を押すと、欄の色が、その色相になる。不透明度の2桁は変わらない。
+#[test]
+fn picking_a_hue_in_the_color_picker_changes_the_entry_and_keeps_its_opacity() {
+    let mut runner = show();
+    retype(&mut runner, "色", "ff000080");
+    assert!(sized_area(&runner, HUE_BAR).is_none());
+
+    let button = picker_button(&runner);
+    click(&mut runner, button);
+    let hue = sized_area(&runner, HUE_BAR).expect("missing the hue bar");
+    assert!(hue.left >= 0. && hue.right() <= WINDOW.0 && hue.bottom() <= WINDOW.1);
+    click(&mut runner, (hue.left + hue.width / 3., hue.center().1));
+
+    assert_eq!(entry(&runner, "色").text, "00ff0080");
+    assert!(sized_area(&runner, HUE_BAR).is_some());
+}
+
+// 欄に色を打ち込んだ後に、色を選ぶ面を開くと、打ち込んだ色の色相から始まる。
+#[test]
+fn the_color_picker_starts_from_the_color_typed_into_the_entry() {
+    let mut runner = show();
+    retype(&mut runner, "色", "0000ffff");
+
+    let button = picker_button(&runner);
+    click(&mut runner, button);
+    let shades = sized_area(&runner, SHADES).expect("missing the shades");
+    click(&mut runner, (shades.right() - 2., shades.top + 2.));
+
+    let text = entry(&runner, "色").text;
+    let channel = |at: usize| u8::from_str_radix(&text[at..at + 2], 16).unwrap();
+    assert!(channel(4) >= 0xf0 && channel(0) <= 0x20, "{text}");
+    assert_eq!(&text[6..], "ff");
+}
+
+// 色にならない文字の欄でも、色を選べる。選んだ色は、不透明になる。
+#[test]
+fn picking_a_color_over_a_text_that_is_no_color_gives_an_opaque_color() {
+    let mut runner = show();
+    retype(&mut runner, "色", "abc");
+
+    let button = picker_button(&runner);
+    click(&mut runner, button);
+    let hue = sized_area(&runner, HUE_BAR).expect("missing the hue bar");
+    click(&mut runner, (hue.left + hue.width / 3., hue.center().1));
+
+    let text = entry(&runner, "色").text;
+    assert_eq!(text.len(), 8, "{text}");
+    assert_eq!(&text[6..], "ff");
 }
 
 // 選択の一覧では、今の項目だけに、色が付く。
@@ -437,7 +499,7 @@ fn an_svg_that_the_app_cannot_draw_is_reported_in_the_place_of_the_picture() {
 
     retype(&mut runner, "数", "19");
 
-    assert!(label_area(&runner, MESSAGE).left >= COLUMN_WIDTH);
+    assert!(label_area(&runner, MESSAGE).right() <= COLUMN_LEFT);
     assert!(picture_area(&runner).is_none());
 
     retype(&mut runner, "数", "13");
@@ -453,7 +515,7 @@ fn a_validation_error_of_an_unknown_field_is_shown_with_its_name_in_the_place_of
     retype(&mut runner, "倍率", "4");
 
     let message = label_area(&runner, "cuont: 名前の違うエラーです。");
-    assert!(message.left >= COLUMN_WIDTH && message.right() <= WINDOW.0);
+    assert!(message.left >= 0. && message.right() <= COLUMN_LEFT);
     assert!(picture_area(&runner).is_none());
 }
 
@@ -468,7 +530,7 @@ fn validation_errors_that_the_host_refuses_are_reported_in_the_place_of_the_pict
         &runner,
         "The app refuses these validation errors: there is none, there are more than 64, or a text is longer than 1024 bytes.",
     );
-    assert!(message.left >= COLUMN_WIDTH);
+    assert!(message.right() <= COLUMN_LEFT);
     assert!(label_areas(&runner, "多すぎます。").is_empty());
 }
 
@@ -499,5 +561,5 @@ fn an_svg_over_a_limit_of_the_host_is_reported_in_the_place_of_the_picture() {
         "The app refuses this SVG: its elements are nested deeper than the limit.",
     );
 
-    assert!(long.left >= COLUMN_WIDTH && deep.left >= COLUMN_WIDTH);
+    assert!(long.right() <= COLUMN_LEFT && deep.right() <= COLUMN_LEFT);
 }
