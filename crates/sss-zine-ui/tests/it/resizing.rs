@@ -260,6 +260,61 @@ fn shift_and_a_corner_handle_resize_an_image_without_keeping_the_ratio() {
     }
 }
 
+// ドラッグの途中でShiftを押すと、次にカーソルが動いたときから、比を保たない。Shiftを離すと、次にカーソルが動いたときから、ドラッグを始めたときの比に戻る。Shiftを押したり離したりしただけでは、大きさは変わらない。200px×150pxの画像の、右下のハンドルで確かめる。
+#[test]
+fn shift_pressed_or_released_during_a_drag_takes_effect_at_the_next_move() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    let file = png(dir.path(), "sample.png", 200, 150);
+    let center = sheet_area(&runner).center();
+    drop_files(&mut runner, &[file], center);
+    let before = frame_areas(&runner)[0];
+    let from = handle_center(&runner, "右下のハンドル");
+    let name = "右下のハンドル";
+
+    runner.press_cursor(point(from));
+    runner.move_cursor(point((from.0 + 40., from.1)));
+    runner.sync_and_update();
+    assert_changed(frame_areas(&runner)[0], before, (0., 0., 40., 30.), name);
+
+    send_shift(&mut runner, KeyboardEventName::KeyDown, Modifiers::SHIFT);
+    assert_changed(frame_areas(&runner)[0], before, (0., 0., 40., 30.), name);
+    runner.move_cursor(point((from.0 + 40., from.1 + 10.)));
+    runner.sync_and_update();
+    assert_changed(frame_areas(&runner)[0], before, (0., 0., 40., 10.), name);
+
+    send_shift(&mut runner, KeyboardEventName::KeyUp, Modifiers::empty());
+    assert_changed(frame_areas(&runner)[0], before, (0., 0., 40., 10.), name);
+    runner.move_cursor(point((from.0 + 40., from.1)));
+    runner.sync_and_update();
+    assert_changed(frame_areas(&runner)[0], before, (0., 0., 40., 30.), name);
+
+    runner.release_cursor(point((from.0 + 40., from.1)));
+    runner.sync_and_update();
+}
+
+// Shiftのキーを押したことは、修飾キーの印がまだ付いていなくても伝わる。離したことは、印がまだ残っていても伝わる。macOSでは、印がキーより後に変わる。
+#[test]
+fn shift_counts_by_its_own_key_even_when_the_modifier_flag_comes_late() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_image(&dir);
+    let before = frame_areas(&runner)[0];
+
+    send_shift(&mut runner, KeyboardEventName::KeyDown, Modifiers::empty());
+    drag_handle(&mut runner, "右下のハンドル", (40., 10.));
+    let free = frame_areas(&runner)[0];
+    assert_changed(free, before, (0., 0., 40., 10.), "右下のハンドル");
+
+    send_shift(&mut runner, KeyboardEventName::KeyUp, Modifiers::SHIFT);
+    drag_handle(&mut runner, "右下のハンドル", (14., 0.));
+    assert_changed(
+        frame_areas(&runner)[0],
+        free,
+        (0., 0., 14., 11.),
+        "右下のハンドル",
+    );
+}
+
 // ハンドルは、リサイズの後も、新しい枠の角と辺の中央にある。右下のハンドルをドラッグして確かめる。
 #[test]
 fn handles_follow_the_resized_frame() {
