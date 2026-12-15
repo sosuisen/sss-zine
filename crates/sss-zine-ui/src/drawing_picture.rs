@@ -35,11 +35,11 @@ impl PictureScale {
         }
     }
 
-    pub(crate) fn in_png(sheet: &Sheet, scale: f32) -> Self {
+    pub(crate) fn in_png(sheet: &Sheet) -> Self {
         let size = sheet.size();
         Self {
-            scale,
-            max_pixels: size.width() as f32 * scale * size.height() as f32 * scale,
+            scale: 1.,
+            max_pixels: size.width() as f32 * size.height() as f32,
         }
     }
 }
