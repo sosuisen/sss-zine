@@ -164,7 +164,7 @@ fn with(key: &str, value: Value) -> Value {
     entry
 }
 
-// 描画オブジェクトの項目が合わないファイルは、開けない。プラグインの場所が空、プラグインバージョンが0、引数の名前が空、型と値が合わない、色が16進数の8桁でない、SVGのファイルがない、SVGがUTF-8でない、のどれかのときである。
+// 描画オブジェクトの項目が合わないファイルは、開けない。プラグインの場所が空、プラグインバージョンが0、枠の幅か高さが0、引数の名前が空、引数の型が表にない、型と値が合わない、整数やseedが範囲の外、色が16進数の8桁でない、SVGのファイルがない、SVGがUTF-8でない、のどれかのときである。
 #[test]
 fn file_with_a_broken_drawing_is_refused() {
     let argument = |name: &str, kind: &str, value: Value| {
@@ -176,6 +176,8 @@ fn file_with_a_broken_drawing_is_refused() {
     let cases = [
         ("empty plugin", with("plugin", json!(""))),
         ("plugin version 0", with("plugin_version", json!(0))),
+        ("width 0", with("width", json!(0))),
+        ("height 0", with("height", json!(0))),
         ("empty name", argument("", "seed", json!(1))),
         ("unknown type", argument("a", "text", json!("x"))),
         ("type and value", argument("a", "integer", json!("5"))),
@@ -280,4 +282,22 @@ fn panel_values_match_the_arguments_by_name_and_type() {
         }))
     );
     assert_eq!(drawings_of(&model), [added]);
+}
+
+// 引数の小数は、開いても、保存したときと同じ値に戻る。小数を読むときに、最後の桁がずれない。
+#[test]
+fn float_argument_is_read_back_exactly() {
+    let value = 39.430_133_835_633_676;
+    let entry = with(
+        "arguments",
+        json!([{ "name": "a", "type": "float", "value": value }]),
+    );
+    let mut model = model_with_functions();
+
+    open(&mut model, drawing_manifest(entry));
+
+    assert_eq!(
+        drawings_of(&model)[0].arguments()[0].value,
+        Input::Float(value)
+    );
 }
