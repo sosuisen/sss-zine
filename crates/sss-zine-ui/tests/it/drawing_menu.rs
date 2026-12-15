@@ -29,7 +29,8 @@ fn add_shape_button_is_at_the_top_of_the_object_panel() {
     assert!((button.top - add_text.top).abs() < 1.);
 }
 
-const PROBE: &[u8] = include_bytes!("../../../drawing-function-host/tests/plugins/probe.wasm");
+const PROBE: &[u8] =
+    include_bytes!("../../../../drawing-function/drawing-function-host/tests/plugins/probe.wasm");
 const PROBE_NAME: &str = "Probe";
 
 fn put(settings_dir: &Path, location: &str, bytes: &[u8]) {
@@ -132,8 +133,9 @@ fn pressing_outside_the_menu_closes_it() {
     assert!(labelled_areas(&runner, DRAWING_OBJECT).is_empty());
 }
 
-const REFUSING: &[u8] =
-    include_bytes!("../../../drawing-function-host/tests/plugins/refusing.wasm");
+const REFUSING: &[u8] = include_bytes!(
+    "../../../../drawing-function/drawing-function-host/tests/plugins/refusing.wasm"
+);
 const UNUSABLE: &str = "このプラグインは使えません。";
 
 fn with_plugin(dir: &TempDir, bytes: &[u8]) -> TestingRunner {
@@ -157,7 +159,8 @@ fn choosing_an_unusable_plugin_shows_an_error_dialog() {
     assert!(labelled_areas(&runner, DRAWING_OBJECT).is_empty());
 }
 
-const INVALID: &[u8] = include_bytes!("../../../drawing-function-host/tests/plugins/invalid.wasm");
+const INVALID: &[u8] =
+    include_bytes!("../../../../drawing-function/drawing-function-host/tests/plugins/invalid.wasm");
 const NOT_DRAWN: &str = "図形を描けませんでした。";
 
 // `draw`がバリデーションエラーを返すと、ダイアログに、描けなかったことと、エラーの名前とメッセージが出る。
@@ -172,8 +175,9 @@ fn validation_errors_of_draw_are_shown_in_the_dialog() {
     assert!(labelled_areas(&runner, DRAWING_OBJECT).is_empty());
 }
 
-const SIZELESS: &[u8] =
-    include_bytes!("../../../drawing-function-host/tests/plugins/sizeless.wasm");
+const SIZELESS: &[u8] = include_bytes!(
+    "../../../../drawing-function/drawing-function-host/tests/plugins/sizeless.wasm"
+);
 const OK: &str = "OK";
 
 // `draw`がほかの形で失敗すると、ダイアログに、描けなかったことだけが出る。

@@ -7,8 +7,8 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-drawing-function-api = { path = "../drawing-function-api" }
-drawing-function-host = { path = "../drawing-function-host" }
+drawing-function-api = { path = "../../drawing-function/drawing-function-api" }
+drawing-function-host = { path = "../../drawing-function/drawing-function-host" }
 sss-zine-core = { path = "../sss-zine-core" }
 tempfile = "3.27.0"
 

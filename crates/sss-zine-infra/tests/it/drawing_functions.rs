@@ -7,7 +7,8 @@ use sss_zine_core::{
 use sss_zine_infra::Infra;
 use tempfile::TempDir;
 
-const PROBE: &[u8] = include_bytes!("../../../drawing-function-host/tests/plugins/probe.wasm");
+const PROBE: &[u8] =
+    include_bytes!("../../../../drawing-function/drawing-function-host/tests/plugins/probe.wasm");
 
 fn put(settings: &Path, location: &str, bytes: &[u8]) {
     let path = settings.join("drawing-functions").join(location);
