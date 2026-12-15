@@ -6,7 +6,10 @@ use sss_zine_core::{
     TextAlign as CoreAlign, TextObject, TextShadow as CoreShadow,
 };
 
-use crate::rgb::color_of;
+use crate::{
+    drawing_picture::{DrawingPictures, PictureScale},
+    rgb::color_of,
+};
 
 pub(crate) fn sheet_paper(sheet: &Sheet, scale: f32) -> Rect {
     let size = sheet.size();
@@ -203,7 +206,31 @@ pub(crate) fn image_view(
         .into_element()
 }
 
-pub(crate) fn drawing_frame_view(object: &DrawingObject, scale: f32, layer: i16) -> Element {
+pub(crate) fn drawing_view(
+    object: &DrawingObject,
+    picture: Option<ImageHandle>,
+    scale: f32,
+    layer: i16,
+) -> Element {
+    match picture {
+        Some(picture) => image(picture)
+            .key(object.id())
+            .layer(layer)
+            .a11y_alt("描画オブジェクト")
+            .position(
+                Position::new_absolute()
+                    .left(object.x() as f32 * scale)
+                    .top(object.y() as f32 * scale),
+            )
+            .width(Size::px(object.width() as f32 * scale))
+            .height(Size::px(object.height() as f32 * scale))
+            .aspect_ratio(AspectRatio::None)
+            .into_element(),
+        None => drawing_frame_view(object, scale, layer),
+    }
+}
+
+fn drawing_frame_view(object: &DrawingObject, scale: f32, layer: i16) -> Element {
     rect()
         .key(object.id())
         .layer(layer)
@@ -260,10 +287,14 @@ type BackgroundHandle = Option<(Arc<Vec<u8>>, ImageHandle)>;
 pub(crate) struct ImageHandles {
     objects: Rc<RefCell<HashMap<ObjectId, ImageHandle>>>,
     background: Rc<RefCell<BackgroundHandle>>,
+    drawings: DrawingPictures,
 }
 
 impl ImageHandles {
-    pub(crate) fn show(&self, sheet: &Sheet) {
+    pub(crate) fn show(&self, sheet: &Sheet, drawing_scale: Option<PictureScale>) {
+        if let Some(scale) = drawing_scale {
+            self.drawings.show(sheet, scale);
+        }
         self.show_background(sheet.background_image());
         let mut handles = self.objects.borrow_mut();
         let mut old = mem::take(&mut *handles);
@@ -287,6 +318,10 @@ impl ImageHandles {
             .get(&image.id())
             .expect("contract: the handles are made for the sheet before an image is drawn")
             .clone()
+    }
+
+    pub(crate) fn of_drawing(&self, drawing: &DrawingObject) -> Option<ImageHandle> {
+        self.drawings.of(drawing)
     }
 }
 

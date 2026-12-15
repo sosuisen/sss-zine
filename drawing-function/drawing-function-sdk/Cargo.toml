@@ -16,8 +16,8 @@ wit-bindgen = "0.64.1"
 
 [dev-dependencies]
 drawing-function-host = { path = "../drawing-function-host" }
-# The test wraps the sample plugin into a component.
-wit-component = "0.264.0"
+# The tests build the sample plugin with it.
+drawing-function-build = { path = "../drawing-function-build" }
 
 [lints]
 workspace = true
