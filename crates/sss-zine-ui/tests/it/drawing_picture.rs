@@ -671,3 +671,35 @@ fn opening_another_svg_reads_it_once() {
     assert_opened(&runner);
     assert_eq!(svg_reads(), reads + 1);
 }
+
+// 表示する幅が1画素より小さい描画オブジェクトは、何も描かない。幅1pxの枠の赤い四角のSVGは、50%の台紙では、枠の近くの画素を赤く染めない。
+#[test]
+fn drawing_narrower_than_a_pixel_is_not_drawn() {
+    let dir = TempDir::new().unwrap();
+    let frame = Frame { width: 1, ..FRAME };
+    let dialog = FakeDialog::opening(file_with_a_drawing(
+        dir.path(),
+        SHEET,
+        frame,
+        &svg_of(RED_SQUARE),
+    ));
+    let mut runner = opened_with(&dir, &dialog, 1.);
+
+    press_with_shortcut_key(&mut runner, "0");
+
+    for _ in 0..3 {
+        press_with_shortcut_key(&mut runner, "-");
+    }
+
+    let sheet = sheet_area(&runner);
+    assert_eq!(sheet.width, SHEET_WIDTH * 0.5);
+    let screen = image::load_from_memory(runner.render().as_bytes())
+        .unwrap()
+        .to_rgb8();
+    let x = (sheet.left + frame.x as f32 * 0.5) as u32;
+    let y = (sheet.top + (frame.y + frame.height / 2) as f32 * 0.5) as u32;
+    let near = (x - 1..=x + 1)
+        .map(|x| screen.get_pixel(x, y).0)
+        .collect::<Vec<_>>();
+    assert_eq!(near, [WHITE; 3]);
+}
