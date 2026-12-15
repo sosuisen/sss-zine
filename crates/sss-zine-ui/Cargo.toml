@@ -20,6 +20,7 @@ sss-zine-dispatcher = { path = "../sss-zine-dispatcher" }
 
 [dev-dependencies]
 accesskit = "0.25.2"
+flate2 = "1.1.11"
 image = { version = "0.25.10", default-features = false, features = ["png"] }
 sss-zine-infra = { path = "../sss-zine-infra" }
 tempfile = "3.27.0"
