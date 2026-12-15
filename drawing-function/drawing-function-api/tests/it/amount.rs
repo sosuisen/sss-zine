@@ -30,3 +30,15 @@ fn a_child_that_is_a_defining_element_has_no_amount() {
 
     assert_eq!(check_svg_limits(&source), Ok(3));
 }
+
+// `<use>`は、`xlink:href`でも`href`でも、参照する先の描く量を足す。
+#[test]
+fn a_use_adds_the_amount_of_what_it_refers_to_by_xlink_href_and_by_href() {
+    let source = svg(concat!(
+        r#"<defs><g id="a"><rect/><rect/></g></defs>"#,
+        r##"<use xlink:href="#a"/>"##,
+        r##"<use href="#a"/>"##,
+    ));
+
+    assert_eq!(check_svg_limits(&source), Ok(9));
+}
