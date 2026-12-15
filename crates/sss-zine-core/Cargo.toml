@@ -7,7 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-drawing-function-api = { path = "../drawing-function-api" }
+drawing-function-api = { path = "../../drawing-function/drawing-function-api" }
 # Only PNG and JPEG are read. Other formats are refused.
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg"] }
 serde = { version = "1.0.230", features = ["derive"] }

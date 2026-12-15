@@ -16,12 +16,15 @@ cargo run -p sss-zine
 
 The repository has two Cargo workspaces.
 
-- The root workspace holds the app.
+- The root workspace holds the app and the crates of the drawing function API.
   - `crates/sss-zine-core` is the model. It does not depend on the GUI library, and it does not touch files.
   - `crates/sss-zine-infra` reads and writes files for the model.
   - `crates/sss-zine-dispatcher` hands the events to the model. It hands the file effects of the model to `sss-zine-infra`. It gives the screen effects back to the GUI.
   - `crates/sss-zine-ui` is the GUI. It uses [Freya](https://freyaui.dev/).
   - `crates/sss-zine` is the entry point. It builds the parts above and opens the window. On macOS, it makes the menu bar of the OS with [muda](https://github.com/tauri-apps/muda).
+  - `drawing-function/drawing-function-api` holds the types and the checks of the drawing function API. A drawing function is a plugin that draws a shape.
+  - `drawing-function/drawing-function-host` loads and runs the plugins.
+  - The crates under `drawing-function/` do not depend on the crates under `crates/`.
 - The `tools` workspace holds the tools for development.
 
 ## Windows on ARM64
