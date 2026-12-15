@@ -4144,6 +4144,7 @@ dependencies = [
  "accesskit",
  "flate2",
  "freya",
+ "freya-skia-safe",
  "freya-testing",
  "futures-channel",
  "futures-util",
