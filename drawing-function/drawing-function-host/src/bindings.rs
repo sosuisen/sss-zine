@@ -1,6 +1,6 @@
 use drawing_function_api as api;
 
-wasmtime::component::bindgen!({ world: "drawing-function", path: "wit" });
+wasmtime::component::bindgen!({ world: "drawing-function", path: "../drawing-function-api/wit" });
 
 impl From<FieldType> for api::FieldType {
     fn from(field_type: FieldType) -> Self {
