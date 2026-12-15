@@ -644,3 +644,30 @@ fn zooming_the_sheet_does_not_read_the_svg_again() {
     assert_eq!(sheet_area(&runner).width, SHEET_WIDTH * 1.25);
     assert_eq!(svg_reads(), reads);
 }
+
+// 別のファイルを開いて、描画オブジェクトのSVGが変わると、SVGを1度だけ読み直す。
+#[test]
+fn opening_another_svg_reads_it_once() {
+    let dir = TempDir::new().unwrap();
+    let red_file = TempDir::new().unwrap();
+    let left_half_file = TempDir::new().unwrap();
+    let dialog = FakeDialog::opening(file_with_a_drawing(
+        red_file.path(),
+        SHEET,
+        FRAME,
+        &svg_of(RED_SQUARE),
+    ));
+    let mut runner = opened_with(&dir, &dialog, 1.);
+    let reads = svg_reads();
+    dialog.open(Some(file_with_a_drawing(
+        left_half_file.path(),
+        SHEET,
+        FRAME,
+        LEFT_HALF_RED,
+    )));
+
+    press_open_without_changes(&mut runner);
+
+    assert_opened(&runner);
+    assert_eq!(svg_reads(), reads + 1);
+}
