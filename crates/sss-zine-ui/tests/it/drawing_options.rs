@@ -76,6 +76,8 @@ fn option_panel_is_shown_only_while_a_drawing_is_selected() {
     assert!(options_panel(&runner).is_none());
 }
 
+const TALL: (f32, f32) = (1024., 1200.);
+const RANDOM: &str = "ランダム";
 const LABELS: [&str; 5] = ["Mode", "POINTS", "Ratio", "Fill", "Seed"];
 
 // 入力欄は、フィールドの定義の順に、上から下へ縦に並ぶ。表示名、解説、ラベルと入力欄の順で、どれもパネルの幅に収まる。パネルの高さに収まらない欄は、パネルの中で縦に送って見る。
@@ -135,6 +137,16 @@ fn with_saved_drawing(dir: &TempDir) -> (TestingRunner, PathBuf) {
     let dialog = FakeDialog::answering(path.clone());
     put(dir.path(), "star.wasm", PROBE);
     let mut runner = show(dir, &dialog);
+    open_menu(&mut runner);
+    press(&mut runner, PROBE_NAME);
+    (runner, path)
+}
+
+fn with_saved_drawing_in_a_tall_window(dir: &TempDir) -> (TestingRunner, PathBuf) {
+    let path = dir.path().join("sample.zine");
+    let dialog = FakeDialog::answering(path.clone());
+    put(dir.path(), "star.wasm", PROBE);
+    let mut runner = show_sheet_with_dialogs(dir.path(), TALL, (600, 400), 1., dialog.dialogs());
     open_menu(&mut runner);
     press(&mut runner, PROBE_NAME);
     (runner, path)
@@ -244,8 +256,7 @@ fn picked_color_changes_red_green_and_blue_and_keeps_the_opacity() {
     let saved = file_with_drawing(dir.path(), "11223380");
     let dialog = FakeDialog::answering(saved.clone());
     dialog.open(Some(saved.clone()));
-    let mut runner =
-        show_sheet_with_dialogs(dir.path(), (1024., 1200.), (600, 400), 1., dialog.dialogs());
+    let mut runner = show_sheet_with_dialogs(dir.path(), TALL, (600, 400), 1., dialog.dialogs());
     press_open(&mut runner);
     press_discard(&mut runner);
     click_item(&mut runner, 0);
@@ -264,4 +275,23 @@ fn picked_color_changes_red_green_and_blue_and_keeps_the_opacity() {
     let channel = |at: usize| u8::from_str_radix(&fill[at..at + 2], 16).unwrap();
     assert!(channel(0) < 60 && channel(4) > 200, "{fill}");
     assert!(svg.contains(&fill[..6]), "{svg}");
+}
+
+// seedの欄に数を打つと、引数が変わる。ランダムのボタンを押すと、別の数になり、欄にもその数が出る。
+#[test]
+fn seed_is_typed_or_made_at_random() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, path) = with_saved_drawing_in_a_tall_window(&dir);
+
+    replace(&mut runner, "Seed", "12345");
+    let (typed, _) = saved_drawing(&mut runner, &path);
+    press(&mut runner, RANDOM);
+    let (made, _) = saved_drawing(&mut runner, &path);
+
+    assert_eq!(value_of(&typed, "seed"), Value::Seed(12345));
+    let Value::Seed(seed) = value_of(&made, "seed") else {
+        panic!("{made:?}");
+    };
+    assert_ne!(seed, 12345);
+    assert_eq!(input(&runner, "Seed").text, seed.to_string());
 }
