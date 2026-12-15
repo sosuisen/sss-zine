@@ -9,9 +9,9 @@ use sss_zine_core::{
 
 use super::images::model_with_sheet;
 
-const STAR: &str = "shapes/star.wasm";
+pub(super) const STAR: &str = "shapes/star.wasm";
 
-fn model_with_functions() -> Model {
+pub(super) fn model_with_functions() -> Model {
     let mut model = model_with_sheet();
     model.handle(Event::DrawingFunctionsRead(vec![star_function()]));
     model
@@ -36,7 +36,7 @@ fn choosing_a_drawing_function_calls_usage_without_a_plugin_version() {
     );
 }
 
-fn field(name: &str, field_type: FieldType) -> Field {
+pub(super) fn field(name: &str, field_type: FieldType) -> Field {
     Field {
         name: name.to_owned(),
         label: format!("{name}のラベル"),
@@ -44,7 +44,7 @@ fn field(name: &str, field_type: FieldType) -> Field {
     }
 }
 
-fn argument(name: &str, value: Value) -> Argument {
+pub(super) fn argument(name: &str, value: Value) -> Argument {
     Argument {
         name: name.to_owned(),
         value,
@@ -92,20 +92,20 @@ fn returned_usage_calls_draw_with_the_default_values() {
     );
 }
 
-fn svg(width: u32, height: u32) -> String {
+pub(super) fn svg(width: u32, height: u32) -> String {
     format!(
         "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{width}\" height=\"{height}\" viewBox=\"0 0 {width} {height}\"/>"
     )
 }
 
-fn drawing(width: f64, height: f64) -> Drawing {
+pub(super) fn drawing(width: f64, height: f64) -> Drawing {
     Drawing {
         svg: svg(width as u32, height as u32),
         size: SvgSize { width, height },
     }
 }
 
-fn drawings_of(model: &Model) -> Vec<DrawingObject> {
+pub(super) fn drawings_of(model: &Model) -> Vec<DrawingObject> {
     model
         .sheet()
         .unwrap()
@@ -181,7 +181,7 @@ fn start_reads_the_folder_of_the_drawing_functions() {
     assert_eq!(effects, [Effect::File(FileEffect::ReadDrawingFunctions)]);
 }
 
-fn star_function() -> DrawingFunction {
+pub(super) fn star_function() -> DrawingFunction {
     DrawingFunction {
         plugin: STAR.to_owned(),
         metadata: Some(DrawingFunctionMetadata {
@@ -228,7 +228,7 @@ fn choosing_a_drawing_function_out_of_the_list_breaks_the_contract() {
     });
 }
 
-fn choose_star(model: &mut Model) {
+pub(super) fn choose_star(model: &mut Model) {
     model.handle(Event::DrawingFunctionChosen {
         plugin: STAR.to_owned(),
         random: 7,
@@ -307,7 +307,7 @@ fn panel_after_adding_has_the_fields_and_the_drawn_values() {
     );
 }
 
-fn click_drawing(model: &mut Model, id: ObjectId, random: u32) -> Vec<Effect> {
+pub(super) fn click_drawing(model: &mut Model, id: ObjectId, random: u32) -> Vec<Effect> {
     model.handle(Event::DrawingClicked { id, random })
 }
 
