@@ -4,7 +4,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use drawing_function_api::{
     Argument, Field, FieldType, SvgProblem, SvgSize, UsageInfo, UsageProblem, ValidationError,
-    Value, check_svg_limits, check_usage, svg_size,
+    Value, check_svg_limits, check_usage, limits, svg_size,
 };
 use drawing_function_sdk::{
     Arguments, Draw,
@@ -25,6 +25,8 @@ pub enum Outcome {
     Unread(Vec<String>),
     /// The validation errors that the drawing function returned.
     Invalid(Vec<ValidationError>),
+    /// The drawing function returned validation errors that the host refuses.
+    Errors,
     /// The drawing function returned an SVG that the host refuses.
     Svg(SvgProblem),
     /// The drawing function panicked, with this message.
@@ -121,6 +123,20 @@ pub fn value_of(field_type: &FieldType, text: &str) -> Option<Value> {
     field_type.accepts(&value).then_some(value)
 }
 
+/// Returns whether the host takes these validation errors.
+///
+/// The host refuses an empty list, more errors than [`limits::FIELDS`], and a name or a
+/// message longer than [`limits::TEXT_BYTES`].
+#[must_use]
+pub fn host_takes(errors: &[ValidationError]) -> bool {
+    let fits = |text: &str| text.len() <= limits::TEXT_BYTES;
+    !errors.is_empty()
+        && errors.len() <= limits::FIELDS
+        && errors
+            .iter()
+            .all(|error| fits(&error.name) && fits(&error.message))
+}
+
 fn draw<T: Arguments + Draw>(arguments: &[Argument]) -> Outcome {
     let drawn = catch_unwind(AssertUnwindSafe(|| {
         call::draw::<T>(T::PLUGIN_VERSION, arguments)
@@ -130,8 +146,8 @@ fn draw<T: Arguments + Draw>(arguments: &[Argument]) -> Outcome {
             Ok(size) => Outcome::Picture { svg, size },
             Err(problem) => Outcome::Svg(problem),
         },
-        Ok(Err(Refusal::Invalid(errors))) => Outcome::Invalid(errors),
-        Ok(Err(Refusal::Incompatible)) => Outcome::Invalid(Vec::new()),
+        Ok(Err(Refusal::Invalid(errors))) if host_takes(&errors) => Outcome::Invalid(errors),
+        Ok(Err(_)) => Outcome::Errors,
         Err(panic) => Outcome::Panic(
             panic
                 .downcast_ref::<String>()
