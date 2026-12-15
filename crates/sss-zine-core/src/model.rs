@@ -956,8 +956,12 @@ impl Model {
         else {
             panic!("contract: DrawReturned must arrive after CallDraw");
         };
-        let Ok(Drawing { svg, size }) = result else {
-            return;
+        let Drawing { svg, size } = match result {
+            Ok(drawing) => drawing,
+            Err(failure) => {
+                self.add_drawing_failure = Some(AddDrawingFailure::Draw(failure));
+                return;
+            }
         };
         let sheet = self
             .sheet
