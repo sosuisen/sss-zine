@@ -3,10 +3,13 @@ use std::{
     time::{Duration, Instant},
 };
 
-use freya::{elements::image::ImageHandle, prelude::*};
+use freya::{
+    elements::image::{Image, ImageHandle},
+    prelude::*,
+};
 use sss_zine_core::{
-    DropSide, Event as ModelEvent, ImageObject, Model, Object, ObjectId, SelectedEvent, Sheet,
-    TextObject, Zoom,
+    DrawingObject, DropSide, Event as ModelEvent, ImageObject, Model, Object, ObjectId,
+    SelectedEvent, Sheet, TextObject, Zoom,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 
@@ -14,6 +17,7 @@ use crate::mouse_focus::let_go_after_a_mouse_press;
 use crate::{
     Clock, FileDialogs,
     background::sheet_row,
+    drawing_picture::DrawingPictures,
     icon_button::{Icon, IconButton, icon},
     location_of,
     objects::{ImageHandles, SELECTION_COLOR},
@@ -107,7 +111,7 @@ const THUMBNAIL_HEIGHT: f32 = 80.;
 
 pub(crate) fn object_panel(
     model: &Model,
-    handles: &ImageHandles,
+    (handles, pictures): (&ImageHandles, &DrawingPictures),
     panel: PanelState,
     store: State<Store>,
     dispatcher: State<Dispatcher>,
@@ -159,7 +163,7 @@ pub(crate) fn object_panel(
                         Object::Text(text) => (text.text().to_owned(), text_item(text, delete)),
                         Object::Drawing(drawing) => (
                             drawing.plugin().to_owned(),
-                            item_content().child(item_title(drawing.plugin().to_owned(), delete)),
+                            drawing_item(drawing, pictures.of(drawing), delete),
                         ),
                     };
                     let side = drop_side(sheet, drag, id);
@@ -411,13 +415,22 @@ impl Component for DeleteButton {
 fn image_item(object: &ImageObject, handle: ImageHandle, delete: Element) -> Rect {
     item_content()
         .spacing(4.)
-        .child(
-            image(handle)
-                .a11y_alt("サムネイル")
-                .width(Size::fill())
-                .height(Size::px(THUMBNAIL_HEIGHT)),
-        )
+        .child(thumbnail(handle))
         .child(item_title(object.file_name(), delete))
+}
+
+fn drawing_item(object: &DrawingObject, picture: Option<ImageHandle>, delete: Element) -> Rect {
+    item_content()
+        .spacing(4.)
+        .maybe_child(picture.map(thumbnail))
+        .child(item_title(object.plugin().to_owned(), delete))
+}
+
+fn thumbnail(handle: ImageHandle) -> Image {
+    image(handle)
+        .a11y_alt("サムネイル")
+        .width(Size::fill())
+        .height(Size::px(THUMBNAIL_HEIGHT))
 }
 
 fn text_item(object: &TextObject, delete: Element) -> Rect {
