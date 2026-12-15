@@ -203,7 +203,31 @@ pub(crate) fn image_view(
         .into_element()
 }
 
-pub(crate) fn drawing_frame_view(object: &DrawingObject, scale: f32, layer: i16) -> Element {
+pub(crate) fn drawing_view(
+    object: &DrawingObject,
+    picture: Option<ImageHandle>,
+    scale: f32,
+    layer: i16,
+) -> Element {
+    match picture {
+        Some(picture) => image(picture)
+            .key(object.id())
+            .layer(layer)
+            .a11y_alt("描画オブジェクト")
+            .position(
+                Position::new_absolute()
+                    .left(object.x() as f32 * scale)
+                    .top(object.y() as f32 * scale),
+            )
+            .width(Size::px(object.width() as f32 * scale))
+            .height(Size::px(object.height() as f32 * scale))
+            .aspect_ratio(AspectRatio::None)
+            .into_element(),
+        None => drawing_frame_view(object, scale, layer),
+    }
+}
+
+fn drawing_frame_view(object: &DrawingObject, scale: f32, layer: i16) -> Element {
     rect()
         .key(object.id())
         .layer(layer)

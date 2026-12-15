@@ -14,9 +14,8 @@ use crate::{
     location_of,
     object_panel::{PanelDrag, PanelState, end_panel_drag, move_panel_drag, object_panel},
     objects::{
-        ImageHandles, TextFocuses, background_image_view, drawing_frame_view, image_view,
-        object_layer, resize_cursor, resize_handle, selection_frame, sheet_paper, shown_handles,
-        text_view,
+        ImageHandles, TextFocuses, background_image_view, drawing_view, image_view, object_layer,
+        resize_cursor, resize_handle, selection_frame, sheet_paper, shown_handles, text_view,
     },
     scroll_bars::{BAR_LAYER, Scrolling, scroll_bars},
     send,
@@ -736,7 +735,7 @@ fn sheet_rect(
                         text_view(text, scale, layer, focus).into_element()
                     }
                 }
-                Object::Drawing(drawing) => drawing_frame_view(drawing, scale, layer),
+                Object::Drawing(drawing) => drawing_view(drawing, None, scale, layer),
             }
         }))
         .maybe_child(selected_object.map(|object| {
