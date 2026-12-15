@@ -1,8 +1,10 @@
 use std::{fs, path::Path};
 
-use drawing_function_api::UsageInfo;
-use drawing_function_host::{Host, UsageFailure as HostUsageFailure, read_metadata};
-use sss_zine_core::{DrawingFunction, DrawingFunctionMetadata, UsageFailure};
+use drawing_function_api::{Argument, UsageInfo};
+use drawing_function_host::{
+    DrawFailure as HostDrawFailure, Host, UsageFailure as HostUsageFailure, read_metadata,
+};
+use sss_zine_core::{DrawFailure, Drawing, DrawingFunction, DrawingFunctionMetadata, UsageFailure};
 
 const EXTENSION: &str = "wasm";
 
@@ -55,6 +57,25 @@ pub(crate) fn usage(
         .map_err(|failure| match failure {
             HostUsageFailure::Incompatible => UsageFailure::Incompatible,
             _ => UsageFailure::Unusable,
+        })
+}
+
+pub(crate) fn draw(
+    host: &mut Host,
+    root: &Path,
+    location: &str,
+    plugin_version: u32,
+    arguments: &[Argument],
+) -> Result<Drawing, DrawFailure> {
+    load(host, root, location).map_err(|_| DrawFailure::Failed)?;
+    host.draw(location, plugin_version, arguments)
+        .map(|drawing| Drawing {
+            svg: drawing.svg,
+            size: drawing.size,
+        })
+        .map_err(|failure| match failure {
+            HostDrawFailure::Invalid(errors) => DrawFailure::Invalid(errors),
+            _ => DrawFailure::Failed,
         })
 }
 
