@@ -154,6 +154,17 @@ pub enum Event {
     /// sheet, on top of the other objects, and it is selected. Its frame has the size of the SVG.
     /// This event must arrive only after [`FileEffect::CallDraw`](crate::FileEffect::CallDraw).
     DrawReturned(Result<Drawing, DrawFailure>),
+    /// The artist clicked a drawing in the object panel.
+    ///
+    /// The drawing is selected. The model asks for the fields of the plugin version of the
+    /// drawing with [`FileEffect::CallUsage`](crate::FileEffect::CallUsage). A click on the
+    /// selected drawing does nothing.
+    DrawingClicked {
+        /// The drawing.
+        id: ObjectId,
+        /// A random number for the seeds without a default value.
+        random: u32,
+    },
     /// The artist clicked an object in the object panel.
     ///
     /// The object is selected. A click on the selected object does nothing.
