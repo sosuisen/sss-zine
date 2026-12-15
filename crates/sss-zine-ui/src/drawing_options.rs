@@ -1,10 +1,10 @@
 use freya::prelude::*;
-use sss_zine_core::{DrawingObject, Model};
+use sss_zine_core::{DrawingObject, DrawingPanel, Model};
 
 const OPTIONS: &str = "描画オプションパネル";
 
 pub(crate) fn drawing_options(model: &Model) -> Option<Rect> {
-    model.drawing_panel()?;
+    let panel = model.drawing_panel()?;
     let drawing = model.selected_object()?.as_drawing()?;
     let (name, description) = title(model, drawing);
     Some(
@@ -17,7 +17,8 @@ pub(crate) fn drawing_options(model: &Model) -> Option<Rect> {
             .spacing(6.)
             .background((38, 38, 38))
             .child(label().font_weight(FontWeight::BOLD).text(name))
-            .maybe_child((!description.is_empty()).then(|| label().text(description))),
+            .maybe_child((!description.is_empty()).then(|| label().text(description)))
+            .children(inputs(panel)),
     )
 }
 
@@ -37,4 +38,23 @@ fn title(model: &Model, drawing: &DrawingObject) -> (String, String) {
         ),
         None => (drawing.plugin().to_owned(), String::new()),
     }
+}
+
+fn inputs(panel: &DrawingPanel) -> Vec<Element> {
+    let DrawingPanel::Fields(fields) = panel else {
+        return Vec::new();
+    };
+    fields
+        .fields
+        .iter()
+        .map(|field| {
+            rect()
+                .a11y_role(AccessibilityRole::Group)
+                .a11y_alt(field.label.clone())
+                .width(Size::fill())
+                .spacing(4.)
+                .child(label().text(field.label.clone()))
+                .into_element()
+        })
+        .collect()
 }
