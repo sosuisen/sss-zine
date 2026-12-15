@@ -106,20 +106,22 @@ impl Tree {
 
     pub fn amount(&self) -> Option<u32> {
         let mut states = vec![State::New; self.nodes.len()];
+        let mut counts = vec![Counted::default(); self.nodes.len()];
         let mut total = 0;
         for &root in &self.roots {
-            total = plus(total, self.count(root, &mut states)?.amount);
+            self.count(root, &mut states, &mut counts)?;
+            total = plus(total, counts[root].amount);
         }
         Some(total)
     }
 
-    fn count(&self, start: usize, states: &mut [State]) -> Option<Counted> {
+    fn count(&self, start: usize, states: &mut [State], counts: &mut [Counted]) -> Option<()> {
         let mut stack = vec![Frame::new(start, self.dependencies(start))];
         states[start] = State::Busy;
         while let Some(frame) = stack.last_mut() {
             match frame.next() {
                 Some(dependency) => match states[dependency] {
-                    State::Done(_) => {}
+                    State::Done => {}
                     State::Busy => return None,
                     State::New => {
                         states[dependency] = State::Busy;
@@ -129,18 +131,15 @@ impl Tree {
                 None => {
                     let index = frame.index;
                     stack.pop();
-                    let counted = self.counted(index, states);
-                    if counted.references > REFERENCE_DEPTH {
+                    counts[index] = self.counted(index, counts);
+                    if counts[index].references > REFERENCE_DEPTH {
                         return None;
                     }
-                    states[index] = State::Done(counted);
+                    states[index] = State::Done;
                 }
             }
         }
-        match states[start] {
-            State::Done(counted) => Some(counted),
-            State::New | State::Busy => None,
-        }
+        Some(())
     }
 
     fn targets<'a>(&'a self, ids: &'a [String]) -> impl Iterator<Item = usize> + 'a {
@@ -162,15 +161,8 @@ impl Tree {
             .collect()
     }
 
-    fn counted(&self, index: usize, states: &[State]) -> Counted {
-        let counted_of = |index: usize| match states[index] {
-            State::Done(counted) => counted,
-            State::New | State::Busy => Counted {
-                amount: CAP,
-                references: REFERENCE_DEPTH + 1,
-            },
-        };
-        let amount_of = |index: usize| counted_of(index).amount;
+    fn counted(&self, index: usize, counts: &[Counted]) -> Counted {
+        let amount_of = |index: usize| counts[index].amount;
         let node = &self.nodes[index];
         let children = self.drawn_children(node).map(amount_of);
         let references = self
@@ -183,11 +175,11 @@ impl Tree {
             .fold(base, plus);
         let references = self
             .drawn_children(node)
-            .map(|child| counted_of(child).references)
+            .map(|child| counts[child].references)
             .chain(
                 self.targets(&node.references)
                     .chain(self.targets(&node.paints))
-                    .map(|target| counted_of(target).references + 1),
+                    .map(|target| counts[target].references + 1),
             )
             .max()
             .unwrap_or(0);
@@ -207,14 +199,14 @@ fn ids_in(value: &str) -> impl Iterator<Item = String> + '_ {
     })
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum State {
     New,
     Busy,
-    Done(Counted),
+    Done,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default)]
 struct Counted {
     amount: u32,
     references: usize,
