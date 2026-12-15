@@ -1,5 +1,5 @@
 use freya::prelude::*;
-use sss_zine_core::{AddDrawingFailure, DrawFailure, DrawingFunction, Event as ModelEvent};
+use sss_zine_core::{AddDrawingFailure, DrawFailure, DrawingFunction, Event as ModelEvent, Model};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
@@ -13,17 +13,44 @@ const UNUSABLE: &str = "このプラグインは使えません。";
 const NOT_DRAWN: &str = "図形を描けませんでした。";
 const DISABLED_COLOR: (u8, u8, u8) = (160, 160, 160);
 
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct ShapeMenuState {
+    is_open: State<bool>,
+    chosen: State<Option<String>>,
+}
+
+impl ShapeMenuState {
+    pub(crate) fn is_shown(self, model: &Model) -> bool {
+        *self.is_open.read() || self.failure_name(model).is_some()
+    }
+
+    fn failure_name(self, model: &Model) -> Option<String> {
+        model.add_drawing_failure()?;
+        self.chosen.read().clone()
+    }
+}
+
+pub(crate) fn use_shape_menu_state() -> ShapeMenuState {
+    ShapeMenuState {
+        is_open: use_state(|| false),
+        chosen: use_state(|| None),
+    }
+}
+
 #[derive(PartialEq)]
 pub(crate) struct AddShapeMenu {
     pub(crate) store: State<Store>,
     pub(crate) dispatcher: State<Dispatcher>,
     pub(crate) dialogs: State<FileDialogs>,
+    pub(crate) state: ShapeMenuState,
 }
 
 impl Component for AddShapeMenu {
     fn render(&self) -> impl IntoElement {
-        let mut is_open = use_state(|| false);
-        let chosen = use_state(|| None::<String>);
+        let ShapeMenuState {
+            mut is_open,
+            chosen,
+        } = self.state;
         let inside = use_hook(PressedInside::default);
         let entries = entries(self.store.read().model().drawing_functions());
         let actions = Actions {
