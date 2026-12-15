@@ -19,6 +19,7 @@ use super::text_color::{is_dark, screen};
 
 const OPEN: &str = "開く";
 const FONT_SIZE: f32 = 48.;
+const TEXT: &str = "HIH";
 
 struct Shadow {
     on: bool,
@@ -36,7 +37,7 @@ const SHARP: Shadow = Shadow {
 
 fn file_with_shadow(dir: &Path, shadow: &Shadow) -> PathBuf {
     let manifest = format!(
-        r##"{{"version": 1, "sheet": {{"width": 600, "height": 400}}, "objects": [{{"type": "text", "x": 100, "y": 100, "width": 400, "height": 200, "font_size": {FONT_SIZE}, "shadow": {}, "shadow_x": {}, "shadow_y": {}, "shadow_blur": {}, "shadow_color": "#ff0000", "text": "Sample"}}]}}"##,
+        r##"{{"version": 1, "sheet": {{"width": 600, "height": 400}}, "objects": [{{"type": "text", "x": 100, "y": 100, "width": 400, "height": 200, "font_size": {FONT_SIZE}, "shadow": {}, "shadow_x": {}, "shadow_y": {}, "shadow_blur": {}, "shadow_color": "#ff0000", "text": "{TEXT}"}}]}}"##,
         shadow.on, shadow.x, shadow.y, shadow.blur
     );
     let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
@@ -198,7 +199,7 @@ fn shadow_that_is_off_is_not_drawn() {
     assert_eq!(bounds(&picture, area, is_tinted), None);
 }
 
-// ぼかしを20%（48pxの文字で9.6px、ぼかしの強さはその半分）にすると、影の色が混じる範囲は、ぼかしが0%のときより横に広がり、影のいちばん濃いところは、塗りつぶした赤より薄くなる。薄さは、ぼかしの強さが半分でも2倍でもないことが分かる範囲にある。
+// ぼかしを20%（48pxの文字で9.6px、ぼかしの強さはその半分）にすると、影の色が混じる範囲は、ぼかしが0%のときより横に広がり、影のいちばん濃いところは、塗りつぶした赤より薄くなる。薄さは、ぼかしの強さが半分でも2倍でもないことが分かる範囲にある。文字は、左右の端が縦の線の「HIH」である。
 #[test]
 fn blurred_shadow_spreads_wider_and_paler_than_a_sharp_one() {
     let (sharp, sharp_area) = screen_picture(&SHARP, false);
@@ -233,7 +234,7 @@ fn shadow_is_drawn_shifted_in_the_exported_png() {
     assert_eq!(bounds(&picture, area, is_tinted), None);
 }
 
-// 書き出したPNGでも、ぼかしを20%にすると、影は、画面と同じく横に広がり、薄くなる。
+// 書き出したPNGでも、ぼかしを20%にすると、影は、画面と同じく横に広がり、薄くなる。文字は、画面と同じ「HIH」である。
 #[test]
 fn blurred_shadow_spreads_wider_and_paler_in_the_exported_png() {
     let (sharp, sharp_area) = png_picture(&SHARP);

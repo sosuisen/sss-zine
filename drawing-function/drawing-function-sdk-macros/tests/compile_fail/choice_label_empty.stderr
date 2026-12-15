@@ -1,0 +1,5 @@
+error: a label is not empty
+ --> tests/compile_fail/choice_label_empty.rs:7:13
+  |
+7 |     #[label("")]
+  |             ^^

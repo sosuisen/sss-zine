@@ -1,0 +1,18 @@
+use drawing_function_sdk::{Arguments, Choice, Color, Seed};
+
+#[derive(Arguments)]
+#[drawing_function(name = "星", plugin_version = 1)]
+struct Star {
+    #[field(label = "数", min = 1, max = 2147483648, default = 2)]
+    points: i32,
+}
+
+#[derive(Choice)]
+enum Line {
+    #[label("実線")]
+    Solid,
+}
+
+fn main() {
+    let _ = (Line::Solid, Color::parse(""), Seed(0));
+}

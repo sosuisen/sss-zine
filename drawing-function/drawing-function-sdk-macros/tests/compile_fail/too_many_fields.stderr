@@ -1,0 +1,5 @@
+error: a drawing function has at most 64 fields
+   --> tests/compile_fail/too_many_fields.rs:135:5
+    |
+135 |     field64: i32,
+    |     ^^^^^^^

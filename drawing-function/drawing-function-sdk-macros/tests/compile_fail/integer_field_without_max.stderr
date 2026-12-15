@@ -1,0 +1,5 @@
+error: an integer field needs `max`
+ --> tests/compile_fail/integer_field_without_max.rs:7:5
+  |
+7 |     points: i32,
+  |     ^^^^^^
