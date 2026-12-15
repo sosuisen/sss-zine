@@ -1,5 +1,7 @@
 //! The tests of the file access.
 
+mod drawing_functions;
+
 use std::{
     fs,
     path::{Path, PathBuf},
