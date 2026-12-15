@@ -10,11 +10,14 @@ pub struct Seed(pub u32);
 
 /// The arguments of a drawing function, and what the app shows about the function.
 pub trait Arguments: Sized {
-    /// The name of the drawing function, for the person.
+    /// The name of the drawing function, for the person. It is not empty.
     const NAME: &'static str;
     /// The description of the drawing function. It may be empty.
     const DESCRIPTION: &'static str;
-    /// The plugin version. Raise it when the same arguments would give another drawing.
+    /// The plugin version: 1 or more.
+    ///
+    /// Raise it when the same arguments would give another drawing, and when the fields or
+    /// the conditions of the validation errors change.
     const PLUGIN_VERSION: u32;
 
     /// Returns the fields, in the order of the inputs.

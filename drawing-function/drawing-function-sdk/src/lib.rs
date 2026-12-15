@@ -3,13 +3,15 @@
 //! The author gives a type that implements [`Arguments`] and [`Draw`], and hands it to
 //! [`export!`].
 
-// The macros of this crate and of `wit-bindgen` name this crate by its full path.
+// The code that `wit-bindgen` writes names this crate by its full path.
 extern crate self as drawing_function_sdk;
 
+#[doc(hidden)]
 pub mod arguments;
 pub mod call;
 mod color;
 mod invalid;
+#[doc(hidden)]
 pub mod metadata;
 #[cfg(target_arch = "wasm32")]
 #[doc(hidden)]
@@ -37,12 +39,22 @@ pub trait Draw {
 
 /// Makes a plugin from a public type that implements [`Arguments`] and [`Draw`].
 ///
-/// A crate calls it once. It also gives the type the fixed name `DrawingFunction`.
+/// A crate calls it once, at the root of the crate. It also gives the type the fixed name
+/// `DrawingFunction`, so the type itself must have another name.
+///
+/// The crate does not compile when the name, the description or the plugin version breaks a
+/// rule of the API.
 #[macro_export]
 macro_rules! export {
-    ($plugin:ident) => {
+    ($plugin:ty) => {
         #[doc(hidden)]
         pub type DrawingFunction = $plugin;
+
+        const _: () = $crate::metadata::check(
+            <$plugin as $crate::Arguments>::NAME,
+            <$plugin as $crate::Arguments>::DESCRIPTION,
+            <$plugin as $crate::Arguments>::PLUGIN_VERSION,
+        );
 
         #[cfg(target_arch = "wasm32")]
         const _: () = {
@@ -58,24 +70,26 @@ macro_rules! export {
                 <$plugin as $crate::Arguments>::DESCRIPTION,
             );
 
-            struct Glue;
+            struct DrawingFunctionGlue;
 
-            impl $crate::wasm::Guest for Glue {
+            impl $crate::wasm::Guest for DrawingFunctionGlue {
                 fn usage(
-                    plugin_version: Option<u32>,
-                ) -> Result<$crate::wasm::UsageInfo, $crate::wasm::UsageError> {
-                    $crate::wasm::usage::<$plugin>(plugin_version)
+                    plugin_version: ::core::option::Option<u32>,
+                ) -> ::core::result::Result<$crate::wasm::UsageInfo, $crate::wasm::UsageError>
+                {
+                    $crate::wasm::usage::<DrawingFunction>(plugin_version)
                 }
 
                 fn draw(
                     plugin_version: u32,
                     arguments: $crate::wasm::__rt::Vec<$crate::wasm::Argument>,
-                ) -> Result<$crate::wasm::__rt::String, $crate::wasm::DrawError> {
-                    $crate::wasm::draw::<$plugin>(plugin_version, &arguments)
+                ) -> ::core::result::Result<$crate::wasm::__rt::String, $crate::wasm::DrawError>
+                {
+                    $crate::wasm::draw::<DrawingFunction>(plugin_version, &arguments)
                 }
-            }
+    }
 
-    $crate::wasm::export_guest!(Glue with_types_in $crate::wasm);
+            $crate::wasm::export_guest!(DrawingFunctionGlue with_types_in $crate::wasm);
         };
     };
 }

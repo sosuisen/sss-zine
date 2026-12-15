@@ -2,7 +2,7 @@
 //!
 //! A plugin file answers the host with them. A preview calls them directly.
 
-use drawing_function_api::{Argument, UsageInfo, ValidationError};
+use drawing_function_api::{Argument, Field, UsageInfo, ValidationError};
 
 use crate::{Arguments, Draw, Invalid};
 
@@ -26,7 +26,28 @@ pub fn usage<T: Arguments>(plugin_version: Option<u32>) -> Option<UsageInfo> {
     })
 }
 
+fn unfit(fields: &[Field], values: &[Argument]) -> Vec<ValidationError> {
+    let fields_in_error = fields.iter().filter(|field| {
+        let mut given = values.iter().filter(|argument| argument.name == field.name);
+        !matches!(
+            (given.next(), given.next()),
+            (Some(argument), None) if field.field_type.accepts(&argument.value)
+        )
+    });
+    let unknown = values
+        .iter()
+        .any(|argument| fields.iter().all(|field| field.name != argument.name));
+    fields_in_error
+        .map(|field| Invalid::field(&field.name, "The value does not fit the field."))
+        .chain(unknown.then(|| Invalid::general("An argument belongs to no field.")))
+        .flat_map(|invalid| invalid.errors().to_vec())
+        .collect()
+}
+
 /// Draws with `T` from `values`.
+///
+/// The drawing function is only called with values that fit the fields: each field has
+/// exactly one value, and the value follows the rules of the type of the field.
 ///
 /// # Errors
 ///
@@ -39,8 +60,12 @@ pub fn draw<T: Arguments + Draw>(
     if plugin_version != T::PLUGIN_VERSION {
         return Err(Refusal::Incompatible);
     }
+    let errors = unfit(&T::fields(), values);
+    if !errors.is_empty() {
+        return Err(Refusal::Invalid(errors));
+    }
     T::read(values)
-        .ok_or_else(|| Invalid::general("The arguments do not fit the fields."))
+        .ok_or_else(|| Invalid::general("The arguments cannot be read."))
         .and_then(|arguments| arguments.draw())
         .map_err(|invalid| Refusal::Invalid(invalid.errors().to_vec()))
 }

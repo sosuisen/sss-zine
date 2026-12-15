@@ -1,11 +1,9 @@
+pub use drawing_function_api::API_VERSION;
 use drawing_function_api::limits;
 use serde::Deserialize;
 use wasmparser::{Encoding, Parser, Payload};
 
 use crate::host::PluginProblem;
-
-/// The API version that this host knows.
-pub const API_VERSION: u32 = 1;
 
 const SECTION: &str = "sosuisha:drawing-function";
 

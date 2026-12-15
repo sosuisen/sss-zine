@@ -1,6 +1,11 @@
 //! The metadata of a plugin file, made when the plugin is compiled.
 
-const API_VERSION: &str = "1";
+use drawing_function_api::{API_VERSION, limits};
+
+const VERSION: [u8; 1] = {
+    assert!(API_VERSION < 10);
+    [b'0' + API_VERSION as u8]
+};
 const HEX: &[u8; 16] = b"0123456789abcdef";
 
 const fn escaped_length(text: &str) -> usize {
@@ -67,7 +72,7 @@ const END: &[u8] = br#""}"#;
 #[must_use]
 pub const fn length(name: &str, description: &str) -> usize {
     START.len()
-        + API_VERSION.len()
+        + VERSION.len()
         + NAME.len()
         + escaped_length(name)
         + DESCRIPTION.len()
@@ -83,10 +88,32 @@ pub const fn length(name: &str, description: &str) -> usize {
 #[must_use]
 pub const fn bytes<const N: usize>(name: &str, description: &str) -> [u8; N] {
     let (out, to) = put([0; N], 0, START);
-    let (out, to) = put(out, to, API_VERSION.as_bytes());
+    let (out, to) = put(out, to, &VERSION);
     let (out, to) = put(out, to, NAME);
     let (out, to) = put_escaped(out, to, name);
     let (out, to) = put(out, to, DESCRIPTION);
     let (out, to) = put_escaped(out, to, description);
     put(out, to, END).0
+}
+
+/// Stops when the name, the description or the plugin version breaks a rule of the API.
+///
+/// # Panics
+///
+/// Panics when the name is empty, when the name or the description is longer than the limit
+/// of the API, or when the plugin version is 0.
+pub const fn check(name: &str, description: &str, plugin_version: u32) {
+    assert!(
+        !name.is_empty(),
+        "the name of a drawing function is not empty"
+    );
+    assert!(
+        name.len() <= limits::TEXT_BYTES,
+        "the name of a drawing function has at most 1024 bytes"
+    );
+    assert!(
+        description.len() <= limits::TEXT_BYTES,
+        "the description of a drawing function has at most 1024 bytes"
+    );
+    assert!(plugin_version >= 1, "the plugin version is 1 or more");
 }
