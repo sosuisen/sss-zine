@@ -78,6 +78,7 @@ fn option_panel_is_shown_only_while_a_drawing_is_selected() {
 
 const TALL: (f32, f32) = (1024., 1200.);
 const RANDOM: &str = "ランダム";
+const COULD_NOT_DRAW: &str = "描けませんでした";
 const LABELS: [&str; 5] = ["Mode", "POINTS", "Ratio", "Fill", "Seed"];
 
 // 入力欄は、フィールドの定義の順に、上から下へ縦に並ぶ。表示名、解説、ラベルと入力欄の順で、どれもパネルの幅に収まる。パネルの高さに収まらない欄は、パネルの中で縦に送って見る。
@@ -339,4 +340,24 @@ fn error_for_no_field_is_shown_above_the_fields() {
         "{description:?} {message:?}"
     );
     assert!(message.bottom() <= first.top, "{message:?} {first:?}");
+}
+
+// drawが値の誤りのほかの理由で失敗すると、パネルの決まった場所に「描けませんでした」と出る。次に描けると、消える。
+#[test]
+fn other_failure_says_it_could_not_draw_until_the_next_success() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, path) = with_saved_drawing_in_a_tall_window(&dir);
+
+    press(&mut runner, "STAR");
+    press(&mut runner, "NO-SIZE");
+    let message = label_area(&runner, |text| text == COULD_NOT_DRAW).expect("missing the error");
+    let first = group_area(&runner, LABELS[0]).unwrap();
+    assert!(message.bottom() <= first.top, "{message:?} {first:?}");
+    let (failed, _) = saved_drawing(&mut runner, &path);
+
+    press(&mut runner, "NO-SIZE");
+    press(&mut runner, "FLOATS");
+
+    assert_eq!(value_of(&failed, "mode"), Value::Choice("star".to_owned()));
+    assert!(label_area(&runner, |text| text == COULD_NOT_DRAW).is_none());
 }
