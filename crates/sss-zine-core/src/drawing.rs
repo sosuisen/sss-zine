@@ -128,12 +128,13 @@ pub(crate) fn input_values(fields: &[Field], arguments: &[Argument], random: u32
         .collect()
 }
 
-pub(crate) fn default_arguments(fields: &[Field], random: u32) -> Vec<Argument> {
+pub(crate) fn arguments_of(fields: &[Field], values: &[Value]) -> Vec<Argument> {
     fields
         .iter()
-        .map(|field| Argument {
+        .zip(values)
+        .map(|(field, value)| Argument {
             name: field.name.clone(),
-            value: field.field_type.default_value(random),
+            value: value.clone(),
         })
         .collect()
 }

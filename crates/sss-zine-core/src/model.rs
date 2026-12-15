@@ -1,13 +1,15 @@
+mod drawings;
+
 use std::path::{Path, PathBuf};
 
-use drawing_function_api::{Argument, UsageInfo};
+pub use drawings::SelectedDrawing;
 
 use crate::{
-    AddDrawingFailure, BackgroundImage, BackgroundImageChoice, BackgroundPlacement, DrawFailure,
-    Drawing, DrawingFields, DrawingFunction, DrawingObject, DrawingPanel, DrawingSelectedEvent,
-    Effect, Event, FileEffect, ImageObject, ImageSelectedEvent, Object, ObjectId, RgbColor,
-    ScreenEffect, SelectedEvent, Sheet, SheetSize, TextObject, TextSelectedEvent, UsageFailure,
-    drawing::{PendingCall, default_arguments, input_values},
+    AddDrawingFailure, BackgroundImage, BackgroundImageChoice, BackgroundPlacement,
+    DrawingFunction, DrawingPanel, Effect, Event, FileEffect, ImageObject, ImageSelectedEvent,
+    Object, ObjectId, RgbColor, ScreenEffect, SelectedEvent, Sheet, SheetSize, TextObject,
+    TextSelectedEvent,
+    drawing::PendingCall,
     extension::{PNG_EXTENSION, with_extension},
     image_object::{DecodedImage, decode},
     scroll::{ScrollAxis, ScrollBar},
@@ -930,143 +932,6 @@ impl Model {
         self.artist_acted();
     }
 
-    fn choose_drawing_function(&mut self, plugin: String, random: u32) -> Vec<Effect> {
-        assert!(
-            self.drawing_functions
-                .iter()
-                .any(|function| function.plugin == plugin),
-            "contract: DrawingFunctionChosen must name a plugin that was read at start"
-        );
-        self.artist_acted();
-        self.pending_call = Some(PendingCall::AddUsage {
-            plugin: plugin.clone(),
-            random,
-        });
-        vec![Effect::File(FileEffect::CallUsage {
-            plugin,
-            plugin_version: None,
-        })]
-    }
-
-    fn usage_returned(&mut self, result: Result<UsageInfo, UsageFailure>) -> Vec<Effect> {
-        match self.pending_call.take() {
-            Some(PendingCall::AddUsage { plugin, random }) => {
-                self.usage_returned_to_add(plugin, random, result)
-            }
-            Some(PendingCall::PanelUsage { id, random }) => {
-                self.drawing_panel = match result {
-                    Ok(usage) => {
-                        let arguments = self.drawing(id).arguments();
-                        Some(DrawingPanel::Fields(DrawingFields {
-                            values: input_values(&usage.fields, arguments, random),
-                            fields: usage.fields,
-                            failure: None,
-                        }))
-                    }
-                    Err(UsageFailure::Unusable) => Some(DrawingPanel::Unusable),
-                    Err(UsageFailure::Incompatible) => Some(DrawingPanel::Incompatible),
-                };
-                Vec::new()
-            }
-            _ => panic!("contract: UsageReturned must arrive after CallUsage"),
-        }
-    }
-
-    fn usage_returned_to_add(
-        &mut self,
-        plugin: String,
-        random: u32,
-        result: Result<UsageInfo, UsageFailure>,
-    ) -> Vec<Effect> {
-        let Ok(usage) = result else {
-            self.add_drawing_failure = Some(AddDrawingFailure::Unusable);
-            return Vec::new();
-        };
-        let arguments = default_arguments(&usage.fields, random);
-        self.pending_call = Some(PendingCall::AddDraw {
-            plugin: plugin.clone(),
-            plugin_version: usage.plugin_version,
-            fields: usage.fields,
-            arguments: arguments.clone(),
-        });
-        vec![Effect::File(FileEffect::CallDraw {
-            plugin,
-            plugin_version: usage.plugin_version,
-            arguments,
-        })]
-    }
-
-    fn draw_returned(&mut self, result: Result<Drawing, DrawFailure>) {
-        if let Some(PendingCall::PanelDraw { id, arguments }) = self
-            .pending_call
-            .take_if(|call| matches!(call, PendingCall::PanelDraw { .. }))
-        {
-            match result {
-                Ok(Drawing { svg, .. }) => {
-                    let drawing = self.drawing_mut(id);
-                    drawing.arguments = arguments;
-                    drawing.svg = svg;
-                    if let Some(DrawingPanel::Fields(inputs)) = &mut self.drawing_panel {
-                        inputs.failure = None;
-                    }
-                    self.artist_acted();
-                }
-                Err(failure) => {
-                    if let Some(DrawingPanel::Fields(inputs)) = &mut self.drawing_panel {
-                        inputs.failure = Some(failure);
-                    }
-                }
-            }
-            return;
-        }
-        let Some(PendingCall::AddDraw {
-            plugin,
-            plugin_version,
-            fields,
-            arguments,
-        }) = self.pending_call.take()
-        else {
-            panic!("contract: DrawReturned must arrive after CallDraw");
-        };
-        let Drawing { svg, size } = match result {
-            Ok(drawing) => drawing,
-            Err(failure) => {
-                self.add_drawing_failure = Some(AddDrawingFailure::Draw(failure));
-                return;
-            }
-        };
-        let sheet = self
-            .sheet
-            .as_mut()
-            .expect("contract: a drawing is added only after the sheet is made");
-        let center = sheet.center();
-        let (width, height) = (frame_side(size.width), frame_side(size.height));
-        let id = ObjectId(self.next_object_id);
-        self.next_object_id += 1;
-        let values = arguments
-            .iter()
-            .map(|argument| argument.value.clone())
-            .collect();
-        sheet.objects.push(Object::Drawing(DrawingObject {
-            id,
-            plugin,
-            plugin_version,
-            arguments,
-            svg,
-            width,
-            height,
-            x: (center.0 - width as f32 / 2.).round() as i32,
-            y: (center.1 - height as f32 / 2.).round() as i32,
-        }));
-        self.select(Selection::DrawingSelected(id));
-        self.drawing_panel = Some(DrawingPanel::Fields(DrawingFields {
-            fields,
-            values,
-            failure: None,
-        }));
-        self.artist_acted();
-    }
-
     fn select(&mut self, selection: Selection) {
         self.selection = selection;
         self.drawing_panel = None;
@@ -1144,60 +1009,6 @@ impl Model {
             self.artist_acted();
         }
         self.select(selection);
-    }
-
-    fn drawing(&self, id: ObjectId) -> &DrawingObject {
-        self.sheet
-            .as_ref()
-            .and_then(|sheet| {
-                sheet
-                    .objects
-                    .iter()
-                    .find_map(|object| object.as_drawing().filter(|drawing| drawing.id == id))
-            })
-            .expect("contract: the drawing is on the sheet")
-    }
-
-    fn drawing_mut(&mut self, id: ObjectId) -> &mut DrawingObject {
-        self.sheet
-            .as_mut()
-            .and_then(|sheet| {
-                sheet.objects.iter_mut().find_map(|object| match object {
-                    Object::Drawing(drawing) if drawing.id == id => Some(drawing),
-                    _ => None,
-                })
-            })
-            .expect("contract: the drawing is on the sheet")
-    }
-
-    fn click_drawing(&mut self, id: ObjectId, random: u32) -> Vec<Effect> {
-        if self.selection == Selection::DrawingSelected(id) {
-            return Vec::new();
-        }
-        let drawing = self
-            .sheet
-            .as_ref()
-            .expect("contract: DrawingClicked must not arrive before the sheet is made")
-            .objects
-            .iter()
-            .find_map(|object| object.as_drawing().filter(|drawing| drawing.id == id))
-            .expect("contract: DrawingClicked must name a drawing on the sheet");
-        let is_listed = self
-            .drawing_functions
-            .iter()
-            .any(|function| function.plugin == drawing.plugin);
-        let effect = Effect::File(FileEffect::CallUsage {
-            plugin: drawing.plugin.clone(),
-            plugin_version: Some(drawing.plugin_version),
-        });
-        self.select(Selection::DrawingSelected(id));
-        self.artist_acted();
-        if !is_listed {
-            self.drawing_panel = Some(DrawingPanel::Missing);
-            return Vec::new();
-        }
-        self.pending_call = Some(PendingCall::PanelUsage { id, random });
-        vec![effect]
     }
 
     fn reorder_object(&mut self, id: ObjectId, to: ObjectId) {
@@ -1475,64 +1286,6 @@ impl SelectedText<'_> {
             })
             .expect("contract: the selected text is on the sheet")
     }
-}
-
-/// The selected drawing, open to the events that need a selected drawing.
-///
-/// [`Model::selected_drawing_mut`] hands it out.
-#[derive(Debug)]
-pub struct SelectedDrawing<'a> {
-    model: &'a mut Model,
-    id: ObjectId,
-}
-
-impl SelectedDrawing<'_> {
-    /// Handles an event from the screen, and returns what the outside must do next.
-    ///
-    /// # Panics
-    ///
-    /// Panics when the panel does not show the inputs, when no field has the name, and when
-    /// the value does not fit the field.
-    pub fn handle(&mut self, event: DrawingSelectedEvent) -> Vec<Effect> {
-        let DrawingSelectedEvent::ValueChanged { name, value } = event;
-        let Some(DrawingPanel::Fields(inputs)) = &mut self.model.drawing_panel else {
-            panic!("contract: ValueChanged must arrive while the panel shows the inputs");
-        };
-        let index = inputs
-            .fields
-            .iter()
-            .position(|field| field.name == name)
-            .expect("contract: ValueChanged must name a field");
-        assert!(
-            inputs.fields[index].field_type.accepts(&value),
-            "contract: the value of ValueChanged must fit the field"
-        );
-        inputs.values[index] = value;
-        let arguments: Vec<Argument> = inputs
-            .fields
-            .iter()
-            .zip(&inputs.values)
-            .map(|(field, value)| Argument {
-                name: field.name.clone(),
-                value: value.clone(),
-            })
-            .collect();
-        let drawing = self.model.drawing(self.id);
-        let effect = Effect::File(FileEffect::CallDraw {
-            plugin: drawing.plugin.clone(),
-            plugin_version: drawing.plugin_version,
-            arguments: arguments.clone(),
-        });
-        self.model.pending_call = Some(PendingCall::PanelDraw {
-            id: self.id,
-            arguments,
-        });
-        vec![effect]
-    }
-}
-
-fn frame_side(length: f64) -> u32 {
-    length.round().clamp(1., f64::from(MAX_FRAME_SIDE)) as u32
 }
 
 fn fitted(width: u32, height: u32, sheet: SheetSize) -> (u32, u32) {
