@@ -149,7 +149,7 @@ fn app_settings_dialog_keeps_the_typing_from_the_selected_text_object() {
     assert_eq!(item_names(&runner), before);
 }
 
-// メニューバーの「アプリの設定」の項目で、台紙を作る前でも、アプリの設定のダイアログが出る。ダイアログが出ている間、メニューバーの「新規...」は捨てられる。
+// メニューバーの「設定...」の項目で、台紙を作る前でも、アプリの設定のダイアログが出る。ダイアログが出ている間、メニューバーの「新規...」は捨てられる。
 #[test]
 fn app_settings_item_of_the_menu_bar_shows_the_dialog_before_the_sheet() {
     let dir = TempDir::new().unwrap();
@@ -173,7 +173,7 @@ fn app_settings_item_of_the_menu_bar_shows_the_dialog_before_the_sheet() {
     assert!(has_label(&runner, SHEET_SIZE));
 }
 
-// 台紙の設定のダイアログが出ている間、メニューバーの「アプリの設定」の項目は捨てられる。
+// 台紙の設定のダイアログが出ている間、メニューバーの「設定...」の項目は捨てられる。
 #[test]
 fn app_settings_item_of_the_menu_bar_is_dropped_while_the_sheet_settings_are_shown() {
     let dir = TempDir::new().unwrap();
@@ -190,4 +190,39 @@ fn app_settings_item_of_the_menu_bar_is_dropped_while_the_sheet_settings_are_sho
     press_in_menu_bar(&mut runner, &menu_bar, MenuCommand::AppSettings);
 
     assert!(!has_label(&runner, TITLE));
+}
+
+// 「Shiftで縦横の比を保つ」をオンにしても、テキストオブジェクトの角のハンドルは、Shiftを押していても押していなくても、比を保たない。右下のハンドルを、右へ40px、下へ10px動かすと、幅が40px、高さが10px増える。
+#[test]
+fn turned_on_setting_does_not_change_the_corner_handle_of_a_text_object() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
+    add_sample_text(&mut runner);
+    open_app_settings(&mut runner);
+    press_choice(&mut runner, SHIFT_KEEPS_RATIO);
+    press_label(&mut runner, CLOSE);
+
+    let before = frame_areas(&runner)[0];
+    drag_handle(&mut runner, CORNER, (40., 10.));
+    let after = frame_areas(&runner)[0];
+    assert_changed(after, before, (0., 0., 40., 10.), CORNER);
+
+    send_shift(&mut runner, KeyboardEventName::KeyDown, Modifiers::SHIFT);
+    drag_handle(&mut runner, CORNER, (40., 10.));
+    assert_changed(frame_areas(&runner)[0], after, (0., 0., 40., 10.), CORNER);
+}
+
+// アプリの設定のダイアログが出ている間、ハンドルをドラッグしても、画像のサイズは変わらない。
+#[test]
+fn app_settings_dialog_keeps_the_drag_from_the_handle_of_the_image() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_image(&dir);
+    let before = frame_areas(&runner)[0];
+    open_app_settings(&mut runner);
+
+    drag_handle(&mut runner, CORNER, (40., 10.));
+
+    assert!(has_label(&runner, TITLE));
+    press_label(&mut runner, CLOSE);
+    assert_changed(frame_areas(&runner)[0], before, (0., 0., 0., 0.), CORNER);
 }
