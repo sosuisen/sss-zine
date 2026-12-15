@@ -1,0 +1,81 @@
+//! What the author of a drawing function plugin writes against.
+//!
+//! The author gives a type that implements [`Arguments`] and [`Draw`], and hands it to
+//! [`export!`].
+
+// The macros of this crate and of `wit-bindgen` name this crate by its full path.
+extern crate self as drawing_function_sdk;
+
+pub mod arguments;
+pub mod call;
+mod color;
+mod invalid;
+pub mod metadata;
+#[cfg(target_arch = "wasm32")]
+#[doc(hidden)]
+pub mod wasm;
+
+pub use arguments::{Arguments, Seed};
+pub use color::Color;
+pub use drawing_function_api::{
+    Argument, ChoiceItem, Field, FieldType, UsageInfo, ValidationError, Value,
+};
+pub use invalid::Invalid;
+
+/// A drawing function: it draws an SVG from its arguments.
+pub trait Draw {
+    /// Returns the SVG.
+    ///
+    /// The same arguments must always give the same SVG.
+    ///
+    /// # Errors
+    ///
+    /// Returns the validation errors when the arguments break a condition that the fields
+    /// cannot express.
+    fn draw(&self) -> Result<String, Invalid>;
+}
+
+/// Makes a plugin from a public type that implements [`Arguments`] and [`Draw`].
+///
+/// A crate calls it once. It also gives the type the fixed name `DrawingFunction`.
+#[macro_export]
+macro_rules! export {
+    ($plugin:ident) => {
+        #[doc(hidden)]
+        pub type DrawingFunction = $plugin;
+
+        #[cfg(target_arch = "wasm32")]
+        const _: () = {
+            const LENGTH: usize = $crate::metadata::length(
+                <$plugin as $crate::Arguments>::NAME,
+                <$plugin as $crate::Arguments>::DESCRIPTION,
+            );
+
+            #[unsafe(link_section = "sosuisha:drawing-function")]
+            #[used]
+            static METADATA: [u8; LENGTH] = $crate::metadata::bytes(
+                <$plugin as $crate::Arguments>::NAME,
+                <$plugin as $crate::Arguments>::DESCRIPTION,
+            );
+
+            struct Glue;
+
+            impl $crate::wasm::Guest for Glue {
+                fn usage(
+                    plugin_version: Option<u32>,
+                ) -> Result<$crate::wasm::UsageInfo, $crate::wasm::UsageError> {
+                    $crate::wasm::usage::<$plugin>(plugin_version)
+                }
+
+                fn draw(
+                    plugin_version: u32,
+                    arguments: $crate::wasm::__rt::Vec<$crate::wasm::Argument>,
+                ) -> Result<$crate::wasm::__rt::String, $crate::wasm::DrawError> {
+                    $crate::wasm::draw::<$plugin>(plugin_version, &arguments)
+                }
+            }
+
+    $crate::wasm::export_guest!(Glue with_types_in $crate::wasm);
+        };
+    };
+}

@@ -95,9 +95,11 @@ fn the_host_draws_with_the_defaults_that_usage_gave() {
         .map(|field| crate::argument(&field.name, field.field_type.default_value(0)))
         .collect();
 
-    let drawing = host.draw("sample.wasm", usage.plugin_version, &defaults);
+    let drawing = host
+        .draw("sample.wasm", usage.plugin_version, &defaults)
+        .unwrap();
 
-    assert_eq!(drawing.map(|drawing| drawing.svg), call::draw::<Sample>(2, &defaults));
+    assert_eq!(Ok(drawing.svg), call::draw::<Sample>(2, &defaults));
 }
 
 // 描画関数のバリデーションエラーは、フィールドの名前と文のまま、ホストに届く。

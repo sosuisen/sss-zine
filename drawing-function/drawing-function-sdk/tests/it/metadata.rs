@@ -21,7 +21,10 @@ fn the_metadata_is_json_with_the_api_version_the_name_and_the_description() {
 // 表示名と解説が空でも、メタデータになる。
 #[test]
 fn an_empty_name_and_an_empty_description_still_make_metadata() {
-    assert_eq!(text("", ""), r#"{"api_version":1,"name":"","description":""}"#);
+    assert_eq!(
+        text("", ""),
+        r#"{"api_version":1,"name":"","description":""}"#
+    );
 }
 
 // 引用符と逆斜線は、JSONの決まりでエスケープされる。
