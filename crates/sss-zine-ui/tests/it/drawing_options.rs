@@ -162,6 +162,8 @@ fn integer_in_range_changes_the_argument_and_the_svg() {
     let dir = TempDir::new().unwrap();
     let (mut runner, path) = with_saved_drawing(&dir);
 
+    reveal(&mut runner, "POINTS");
+
     replace(&mut runner, "POINTS", "7");
 
     let (arguments, svg) = saved_drawing(&mut runner, &path);
@@ -177,6 +179,7 @@ fn integer_out_of_range_or_not_a_number_changes_nothing() {
     let (mut runner, path) = with_saved_drawing(&dir);
 
     for text in ["99", "2", "x", "5.5"] {
+        reveal(&mut runner, "POINTS");
         replace(&mut runner, "POINTS", text);
     }
 
@@ -190,7 +193,10 @@ fn float_in_range_changes_the_argument_and_out_of_range_does_not() {
     let dir = TempDir::new().unwrap();
     let (mut runner, path) = with_saved_drawing(&dir);
 
+    reveal(&mut runner, "Ratio");
+
     replace(&mut runner, "Ratio", "0.25");
+    reveal(&mut runner, "Ratio");
     replace(&mut runner, "Ratio", "1.5");
 
     let (arguments, _) = saved_drawing(&mut runner, &path);
@@ -203,8 +209,7 @@ fn choosing_an_item_of_a_choice_changes_the_argument() {
     let dir = TempDir::new().unwrap();
     let (mut runner, path) = with_saved_drawing(&dir);
 
-    press(&mut runner, "STAR");
-    press(&mut runner, "FLOATS");
+    choose(&mut runner, "FLOATS");
 
     let (arguments, svg) = saved_drawing(&mut runner, &path);
     assert_eq!(
@@ -212,8 +217,7 @@ fn choosing_an_item_of_a_choice_changes_the_argument() {
         Value::Choice("floats".to_owned())
     );
     assert!(svg.contains("<!--"), "{svg}");
-    assert!(label_area(&runner, |text| text == "FLOATS").is_some());
-    assert!(label_area(&runner, |text| text == "STAR").is_none());
+    assert_eq!(selected_rows(&runner), ["FLOATS"]);
 }
 
 fn file_with_drawing(dir: &Path, fill: &str) -> PathBuf {
@@ -291,8 +295,11 @@ fn seed_is_typed_or_made_at_random() {
     let dir = TempDir::new().unwrap();
     let (mut runner, path) = with_saved_drawing_in_a_tall_window(&dir);
 
+    reveal(&mut runner, "Seed");
+
     replace(&mut runner, "Seed", "12345");
     let (typed, _) = saved_drawing(&mut runner, &path);
+    reveal(&mut runner, "Seed");
     press(&mut runner, RANDOM);
     let (made, _) = saved_drawing(&mut runner, &path);
 
@@ -310,8 +317,7 @@ fn validation_error_is_shown_in_its_field_and_the_arguments_stay() {
     let dir = TempDir::new().unwrap();
     let (mut runner, path) = with_saved_drawing_in_a_tall_window(&dir);
 
-    press(&mut runner, "STAR");
-    press(&mut runner, "INVALID");
+    choose(&mut runner, "INVALID");
 
     let message = label_area(&runner, |text| {
         text == "round corners need 12 points or fewer"
@@ -319,7 +325,7 @@ fn validation_error_is_shown_in_its_field_and_the_arguments_stay() {
     .expect("missing the error");
     let points = group_area(&runner, "POINTS").unwrap();
     assert!(inside(points, message), "{points:?} {message:?}");
-    assert!(label_area(&runner, |text| text == "INVALID").is_some());
+    assert_eq!(selected_rows(&runner), ["INVALID"]);
     let (arguments, _) = saved_drawing(&mut runner, &path);
     assert_eq!(
         value_of(&arguments, "mode"),
@@ -333,8 +339,7 @@ fn error_for_no_field_is_shown_above_the_fields() {
     let dir = TempDir::new().unwrap();
     let (mut runner, _) = with_saved_drawing_in_a_tall_window(&dir);
 
-    press(&mut runner, "STAR");
-    press(&mut runner, "UNNAMED-INVALID");
+    choose(&mut runner, "UNNAMED-INVALID");
 
     let message =
         label_area(&runner, |text| text == "the star needs more room").expect("missing the error");
@@ -355,15 +360,13 @@ fn other_failure_says_it_could_not_draw_until_the_next_success() {
     let dir = TempDir::new().unwrap();
     let (mut runner, path) = with_saved_drawing_in_a_tall_window(&dir);
 
-    press(&mut runner, "STAR");
-    press(&mut runner, "NO-SIZE");
+    choose(&mut runner, "NO-SIZE");
     let message = label_area(&runner, |text| text == COULD_NOT_DRAW).expect("missing the error");
     let first = group_area(&runner, LABELS[0]).unwrap();
     assert!(message.bottom() <= first.top, "{message:?} {first:?}");
     let (failed, _) = saved_drawing(&mut runner, &path);
 
-    press(&mut runner, "NO-SIZE");
-    press(&mut runner, "FLOATS");
+    choose(&mut runner, "FLOATS");
 
     assert_eq!(value_of(&failed, "mode"), Value::Choice("star".to_owned()));
     assert!(label_area(&runner, |text| text == COULD_NOT_DRAW).is_none());
@@ -411,9 +414,7 @@ fn fields_below_the_panel_come_into_it_with_the_wheel() {
     let last = LABELS[LABELS.len() - 1];
     assert!(!inside(options, group_area(&runner, last).unwrap()));
 
-    let (x, y) = options.center();
-    runner.scroll((f64::from(x), f64::from(y)), (0., -400.));
-    runner.sync_and_update();
+    turn_wheel_over_the_panel(&mut runner, -400.);
 
     let seed = group_area(&runner, last).unwrap();
     assert!(
@@ -456,8 +457,7 @@ fn error_for_an_unknown_field_is_shown_above_the_fields() {
     let dir = TempDir::new().unwrap();
     let (mut runner, _) = with_saved_drawing_in_a_tall_window(&dir);
 
-    press(&mut runner, "STAR");
-    press(&mut runner, "UNKNOWN-INVALID");
+    choose(&mut runner, "UNKNOWN-INVALID");
 
     let message =
         label_area(&runner, |text| text == "no field has this name").expect("missing the error");
@@ -486,6 +486,34 @@ fn rows(runner: &TestingRunner) -> Vec<Row> {
     })
 }
 
+fn turn_wheel_over_the_panel(runner: &mut TestingRunner, delta: f64) {
+    let options = options_panel(runner).unwrap();
+    let at = (f64::from(options.left + 4.), f64::from(options.center().1));
+    runner.scroll(at, (0., delta));
+    runner.sync_and_update();
+}
+
+fn reveal(runner: &mut TestingRunner, name: &str) {
+    for _ in 0..20 {
+        let options = options_panel(runner).unwrap();
+        let field = group_area(runner, name).unwrap();
+        if inside(options, field) {
+            return;
+        }
+        let delta = if field.top < options.top { 40. } else { -40. };
+        turn_wheel_over_the_panel(runner, delta);
+    }
+    panic!("the field never came into the panel: {name}");
+}
+
+fn selected_rows(runner: &TestingRunner) -> Vec<String> {
+    rows(runner)
+        .into_iter()
+        .filter(|row| row.is_selected)
+        .map(|row| row.label)
+        .collect()
+}
+
 fn choose(runner: &mut TestingRunner, label: &str) {
     let list = group_area(runner, LABELS[0]).unwrap();
     for _ in 0..MODES {
@@ -511,14 +539,9 @@ fn choice_lists_its_items_in_rows_and_marks_only_the_current_one() {
     let runner = with_drawing(&dir);
 
     let rows = rows(&runner);
-    let selected: Vec<&str> = rows
-        .iter()
-        .filter(|row| row.is_selected)
-        .map(|row| row.label.as_str())
-        .collect();
     assert_eq!(rows.len(), MODES);
     assert_eq!(rows[0].label, "STAR");
-    assert_eq!(selected, ["STAR"]);
+    assert_eq!(selected_rows(&runner), ["STAR"]);
     assert!(
         rows.iter()
             .all(|row| (row.area.height - ROW_HEIGHT).abs() < 0.5)
@@ -550,10 +573,5 @@ fn bottom_item_of_a_long_choice_is_chosen_after_scrolling_the_list() {
     choose(&mut runner, "UNKNOWN-INVALID");
 
     assert!(label_area(&runner, |text| text == "no field has this name").is_some());
-    let selected: Vec<String> = rows(&runner)
-        .into_iter()
-        .filter(|row| row.is_selected)
-        .map(|row| row.label)
-        .collect();
-    assert_eq!(selected, ["UNKNOWN-INVALID"]);
+    assert_eq!(selected_rows(&runner), ["UNKNOWN-INVALID"]);
 }

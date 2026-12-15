@@ -6,12 +6,14 @@ use sss_zine_core::{
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
-    FileDialogs, random_number, send_to_drawing, shown_text::use_shown_text,
-    text_editor::is_field_key,
+    FileDialogs, objects::SELECTION_COLOR, random_number, send_to_drawing,
+    shown_text::use_shown_text, text_editor::is_field_key,
 };
 
 const OPTIONS: &str = "描画オプションパネル";
 const RANDOM: &str = "ランダム";
+const ROW_HEIGHT: f32 = 28.;
+const SHOWN_ROWS: usize = 6;
 const COULD_NOT_DRAW: &str = "描けませんでした";
 const MISSING: &str = "プラグインが見つかりません";
 const UNUSABLE: &str = "使えないプラグインです";
@@ -183,27 +185,34 @@ impl ValueSender {
     }
 }
 
-fn choice(items: &[ChoiceItem], value: &Value, sender: &ValueSender) -> Select {
+fn choice(items: &[ChoiceItem], value: &Value, sender: &ValueSender) -> ScrollView {
     let current = match value {
         Value::Choice(current) => current.as_str(),
         _ => "",
     };
-    let selected = items
-        .iter()
-        .find(|item| item.value == current)
-        .map(|item| item.label.clone())
-        .unwrap_or_default();
-    Select::new()
-        .selected_item(label().text(selected))
-        .children(items.iter().map(|item| {
-            let sender = sender.clone();
-            let value = item.value.clone();
-            MenuItem::new()
-                .selected(item.value == current)
-                .on_press(move |_| sender.send(Value::Choice(value.clone())))
-                .child(item.label.clone())
-                .into_element()
-        }))
+    let rows = items.iter().map(|item| {
+        let sender = sender.clone();
+        let value = item.value.clone();
+        let is_current = item.value == current;
+        rect()
+            .key(item.value.clone())
+            .a11y_role(AccessibilityRole::ListBoxOption)
+            .a11y_alt(item.label.clone())
+            .a11y_focusable(true)
+            .a11y_builder(move |node| node.set_selected(is_current))
+            .width(Size::fill())
+            .height(Size::px(ROW_HEIGHT))
+            .padding((0., 8.))
+            .main_align(Alignment::Center)
+            .maybe(is_current, |row| row.background(SELECTION_COLOR))
+            .on_press(move |_| sender.send(Value::Choice(value.clone())))
+            .child(label().text(item.label.clone()))
+            .into_element()
+    });
+    ScrollView::new()
+        .width(Size::fill())
+        .height(Size::px(ROW_HEIGHT * items.len().min(SHOWN_ROWS) as f32))
+        .children(rows)
 }
 
 fn reason(panel: &DrawingPanel) -> Option<&'static str> {
