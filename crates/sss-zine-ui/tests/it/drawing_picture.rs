@@ -6,7 +6,7 @@ use std::{
 
 use freya_testing::prelude::*;
 use image::{Rgba, RgbaImage};
-use sss_zine_ui::svg_reads;
+use sss_zine_ui::{bitmap_draws, svg_reads};
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
@@ -702,4 +702,18 @@ fn drawing_narrower_than_a_pixel_is_not_drawn() {
         .map(|x| screen.get_pixel(x, y).0)
         .collect::<Vec<_>>();
     assert_eq!(near, [WHITE; 3]);
+}
+
+// 窓を描き直しても、表示する大きさが変わらなければ、描画オブジェクトのビットマップを描き直さず、覚えたものを使う。
+#[test]
+fn drawing_the_window_again_keeps_the_bitmap_of_a_drawing() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened(&dir, &svg_of(RED_SQUARE), 1.);
+    runner.render();
+    let draws = bitmap_draws();
+
+    runner.render();
+
+    assert!(red_on_the_screen(&mut runner) > 0);
+    assert_eq!(bitmap_draws(), draws);
 }
