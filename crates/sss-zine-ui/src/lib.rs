@@ -11,6 +11,7 @@ mod background_image_dialog;
 mod clock;
 mod color_code;
 mod confirm_leave_dialog;
+mod drawing_menu;
 mod file_dialogs;
 mod file_menu;
 mod font_families;
@@ -39,7 +40,12 @@ mod text_target;
 mod toolbar;
 
 use freya::prelude::*;
-use std::{cell::Cell, path::PathBuf, rc::Rc};
+use std::{
+    cell::Cell,
+    hash::{BuildHasher, Hasher, RandomState},
+    path::PathBuf,
+    rc::Rc,
+};
 
 use sss_zine_core::{Event as ModelEvent, Leave, OpenFailure, ScreenEffect};
 use sss_zine_dispatcher::{Dispatcher, Store};
@@ -438,4 +444,10 @@ impl PressedInside {
 fn location_of(event: &Event<PointerEventData>) -> (f32, f32) {
     let location = event.global_location();
     (location.x as f32, location.y as f32)
+}
+
+pub(crate) fn random_number() -> u32 {
+    let mut hasher = RandomState::new().build_hasher();
+    hasher.write_u64(0);
+    hasher.finish() as u32
 }
