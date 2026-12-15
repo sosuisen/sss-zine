@@ -18,3 +18,5 @@ pub const TEXT_BYTES: usize = 1024;
 pub const SVG_CLIP_PATH_WEIGHT: u32 = 40;
 /// The weight of a reference to a `<mask>`: it is added to the amount of the mask.
 pub const SVG_MASK_WEIGHT: u32 = 1000;
+/// The weight of a reference to a `<filter>`: it is added to the amount of the filter.
+pub const SVG_FILTER_WEIGHT: u32 = 1000;
