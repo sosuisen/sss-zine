@@ -821,6 +821,9 @@ fn resize_handles(view: SheetViewState, model: &Model, scale: f32, bottom: usize
     let Some(object) = model.selected_object() else {
         return Vec::new();
     };
+    if object.as_drawing().is_some() {
+        return Vec::new();
+    }
     shown_handles(object.width(), object.height(), scale)
         .into_iter()
         .enumerate()
