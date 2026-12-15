@@ -1,0 +1,130 @@
+use drawing_function_sdk::{
+    Argument, Arguments, ChoiceItem, Color, Draw, Field, FieldType, Invalid, Seed, arguments,
+};
+
+pub struct Sample {
+    count: i32,
+    scale: f64,
+    line: String,
+    fill: Color,
+    seed: Seed,
+}
+
+impl Arguments for Sample {
+    const NAME: &'static str = "見本";
+    const DESCRIPTION: &'static str = "テストのための描画関数です。";
+    const PLUGIN_VERSION: u32 = 1;
+
+    fn fields() -> Vec<Field> {
+        let field = |name: &str, label: &str, field_type| Field {
+            name: name.to_string(),
+            label: label.to_string(),
+            field_type,
+        };
+        let item = |value: &str, label: &str| ChoiceItem {
+            value: value.to_string(),
+            label: label.to_string(),
+        };
+        vec![
+            field(
+                "count",
+                "数",
+                FieldType::Integer {
+                    min: 1,
+                    max: 20,
+                    default: 5,
+                },
+            ),
+            field(
+                "scale",
+                "倍率",
+                FieldType::Float {
+                    min: 0.0,
+                    max: 4.0,
+                    default: 1.5,
+                },
+            ),
+            field(
+                "line",
+                "線",
+                FieldType::Choice {
+                    items: vec![item("solid", "実線"), item("dashed", "破線")],
+                    default: "solid".to_string(),
+                },
+            ),
+            field(
+                "fill",
+                "色",
+                FieldType::Color {
+                    default: "ff0000ff".to_string(),
+                },
+            ),
+            field("seed", "ゆらぎ", FieldType::Seed { default: None }),
+        ]
+    }
+
+    fn read(values: &[Argument]) -> Option<Self> {
+        Some(Self {
+            count: arguments::integer(values, "count")?,
+            scale: arguments::float(values, "scale")?,
+            line: arguments::choice(values, "line")?.to_string(),
+            fill: arguments::color(values, "fill")?,
+            seed: arguments::seed(values, "seed")?,
+        })
+    }
+}
+
+impl Draw for Sample {
+    fn draw(&self) -> Result<String, Invalid> {
+        assert!(self.count != 13, "thirteen is unlucky");
+        if self.scale == 0.0 {
+            return Err(Invalid::general("倍率が0では描けません。"));
+        }
+        if self.line == "dashed" && self.count > 10 {
+            return Err(Invalid::field("count", "破線は10個までです。"));
+        }
+        if self.count == 20 {
+            return Ok("<svg xmlns=\"http://www.w3.org/2000/svg\"/>".to_string());
+        }
+        Ok(format!(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{}\" height=\"50\" viewBox=\"0 0 100 50\">\
+             <rect width=\"50\" height=\"50\" fill=\"#{}\"/>\
+             <!-- {} {} {} --></svg>",
+            self.count * 10,
+            &self.fill.hex()[..6],
+            self.scale,
+            self.line,
+            self.seed.0
+        ))
+    }
+}
+
+pub struct Broken;
+
+impl Arguments for Broken {
+    const NAME: &'static str = "broken";
+    const DESCRIPTION: &'static str = "";
+    const PLUGIN_VERSION: u32 = 1;
+
+    fn fields() -> Vec<Field> {
+        vec![Field {
+            name: "count".to_string(),
+            label: "数".to_string(),
+            field_type: FieldType::Integer {
+                min: 9,
+                max: 1,
+                default: 5,
+            },
+        }]
+    }
+
+    fn read(_: &[Argument]) -> Option<Self> {
+        Some(Self)
+    }
+}
+
+impl Draw for Broken {
+    fn draw(&self) -> Result<String, Invalid> {
+        Ok(String::new())
+    }
+}
