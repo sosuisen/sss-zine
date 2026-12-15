@@ -137,3 +137,17 @@ fn a_seed_is_accepted_for_every_value() {
     assert!(seed.accepts(&Value::Seed(0)));
     assert!(seed.accepts(&Value::Seed(u32::MAX)));
 }
+
+// 小数は、最大値が無限大でも、有限でない値は受け付けられない。
+#[test]
+fn a_float_that_is_not_finite_is_never_accepted() {
+    let float = FieldType::Float {
+        min: f64::NEG_INFINITY,
+        max: f64::INFINITY,
+        default: 0.0,
+    };
+
+    assert!(float.accepts(&Value::Float(1.0)));
+    assert!(!float.accepts(&Value::Float(f64::INFINITY)));
+    assert!(!float.accepts(&Value::Float(f64::NEG_INFINITY)));
+}

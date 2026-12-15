@@ -71,7 +71,7 @@ fn rejects_a_root_without_a_width_or_a_height() {
     );
 }
 
-// 幅や高さが、単位のない、0より大きい10進数でないSVGは読めない。
+// 幅や高さが、単位のない、0より大きい10進数でないSVGは読めない。ピリオドで始まる数と、1より小さい数は読める。
 #[test]
 fn rejects_a_size_that_is_not_a_positive_plain_number() {
     for bad in [
@@ -162,5 +162,41 @@ fn siblings_do_not_add_to_the_depth() {
             width: 2.0,
             height: 3.0
         })
+    );
+}
+
+// 開いたまま終わる要素のあるSVGは読めない。
+#[test]
+fn rejects_an_element_that_is_never_closed() {
+    for bad in [
+        r#"<svg width="2" height="3">"#,
+        r#"<svg width="2" height="3"><g>"#,
+        r#"<svg width="2" height="3"><g></g>"#,
+    ] {
+        assert_eq!(svg_size(bad), Err(SvgProblem::Unreadable), "{bad:?}");
+    }
+}
+
+// 中身のある要素が上限を超える深さにあるSVGも通らない。上限ちょうどは通る。
+#[test]
+fn rejects_an_element_with_content_deeper_than_the_limit() {
+    let nested = |depth: usize| {
+        format!(
+            r#"<svg width="1" height="1">{}{}</svg>"#,
+            "<g>".repeat(depth - 1),
+            "</g>".repeat(depth - 1)
+        )
+    };
+
+    assert_eq!(
+        svg_size(&nested(limits::SVG_DEPTH)),
+        Ok(SvgSize {
+            width: 1.0,
+            height: 1.0
+        })
+    );
+    assert_eq!(
+        svg_size(&nested(limits::SVG_DEPTH + 1)),
+        Err(SvgProblem::TooDeep)
     );
 }
