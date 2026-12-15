@@ -147,10 +147,7 @@ fn the_text_of_a_failure_for_an_svg_says_what_is_wrong_with_the_svg() {
         .unwrap_err()
         .to_string();
 
-    assert!(
-        text.contains("the host answered: Svg(Unreadable)"),
-        "{text}"
-    );
+    assert!(text.contains("`width` and `height`"), "{text}");
 }
 
 fn text(failure: Failure) -> String {
