@@ -270,3 +270,21 @@ fn failed_draw_adds_nothing_and_leaves_the_draw_failure() {
         Some(&AddDrawingFailure::Draw(failure))
     );
 }
+
+// 追加の失敗は、描き手の操作でない出来事では消えず、次に描き手が何かすると消える。
+#[test]
+fn add_failure_stays_until_the_next_thing_that_the_artist_does() {
+    let mut model = model_with_functions();
+    choose_star(&mut model);
+    model.handle(Event::UsageReturned(Err(UsageFailure::Unusable)));
+
+    model.handle(Event::ViewResized {
+        width: 800.,
+        height: 600.,
+    });
+    let after_resize = model.add_drawing_failure().cloned();
+    model.handle(Event::AddTextPressed);
+
+    assert_eq!(after_resize, Some(AddDrawingFailure::Unusable));
+    assert_eq!(model.add_drawing_failure(), None);
+}
