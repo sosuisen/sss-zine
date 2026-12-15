@@ -70,7 +70,8 @@ fn a_package_that_is_no_plugin_stops_because_no_plugin_file_was_built() {
 fn a_plugin_that_fails_the_check_is_not_written() {
     let dist = scratch("unwritten").join("dist");
 
-    let written = drawing_function_build::write_checked(&crate::host_plugin("probe.wasm"), "probe", &dist);
+    let written =
+        drawing_function_build::write_checked(&crate::host_plugin("probe.wasm"), "probe", &dist);
 
     assert!(matches!(written, Err(Failure::Draw { .. })));
     assert!(!dist.exists());
