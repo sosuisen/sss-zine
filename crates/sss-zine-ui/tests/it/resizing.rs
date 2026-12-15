@@ -1,3 +1,4 @@
+use freya::prelude::*;
 use freya_testing::prelude::*;
 use sss_zine_core::ResizeHandle::{
     self, Bottom, BottomLeft, BottomRight, Left, Right, Top, TopLeft, TopRight,
@@ -225,6 +226,38 @@ fn corner_handle_keeps_the_ratio_of_the_image_at_the_start_of_the_drag() {
         (0., 0., 200., 150.),
         "右下のハンドル",
     );
+}
+
+fn send_shift(runner: &mut TestingRunner, name: KeyboardEventName, modifiers: Modifiers) {
+    runner.send_event(PlatformEvent::Keyboard {
+        name,
+        key: Key::Named(NamedKey::Shift),
+        code: Code::ShiftLeft,
+        modifiers,
+    });
+    runner.sync_and_update();
+}
+
+// Shiftを押しながら画像の角のハンドルをドラッグすると、縦横の比を保たない。幅と高さは、カーソルが動いた分だけ、それぞれ変わる。反対の角は動かない。画像は、100px×100pxである。
+#[test]
+fn shift_and_a_corner_handle_resize_an_image_without_keeping_the_ratio() {
+    let cases = [
+        ("右下のハンドル", (40., 10.), (0., 0., 40., 10.)),
+        ("左上のハンドル", (-10., -30.), (-10., -30., 10., 30.)),
+        ("右上のハンドル", (20., 30.), (0., 30., 20., -30.)),
+        ("左下のハンドル", (20., 30.), (20., 0., -20., 30.)),
+    ];
+
+    for (name, by, change) in cases {
+        let dir = TempDir::new().unwrap();
+        let mut runner = show_image(&dir);
+        let before = frame_areas(&runner)[0];
+        send_shift(&mut runner, KeyboardEventName::KeyDown, Modifiers::SHIFT);
+
+        drag_handle(&mut runner, name, by);
+
+        assert_changed(frame_areas(&runner)[0], before, change, name);
+    }
 }
 
 // ハンドルは、リサイズの後も、新しい枠の角と辺の中央にある。右下のハンドルをドラッグして確かめる。
