@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
 use drawing_function_api::{
-    Argument, SvgProblem, SvgSize, UsageInfo, UsageProblem, ValidationError, check_usage, limits,
-    svg_size,
+    Argument, SvgProblem, SvgSize, UsageInfo, UsageProblem, ValidationError, check_svg,
+    check_usage, limits,
 };
 use wasmtime::component::{Component, Linker};
 use wasmtime::{Config, Engine, Store, StoreLimits, StoreLimitsBuilder};
@@ -60,6 +60,8 @@ pub struct Drawing {
     pub svg: String,
     /// The size that the root element of the SVG gives.
     pub size: SvgSize,
+    /// The drawing amount of the SVG.
+    pub amount: u32,
 }
 
 const INSTANCES: usize = 16;
@@ -193,8 +195,12 @@ impl Host {
             .call_draw(&mut store, plugin_version, &arguments)
             .map_err(|_| DrawFailure::Failed)?
             .map_err(refusal)?;
-        let size = svg_size(&svg).map_err(DrawFailure::Svg)?;
-        Ok(Drawing { svg, size })
+        let checked = check_svg(&svg).map_err(DrawFailure::Svg)?;
+        Ok(Drawing {
+            svg,
+            size: checked.size,
+            amount: checked.amount,
+        })
     }
 
     fn instance(&self, location: &str) -> Option<Option<(Store<StoreLimits>, DrawingFunction)>> {

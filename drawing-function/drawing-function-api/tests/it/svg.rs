@@ -1,4 +1,8 @@
-use drawing_function_api::{SvgProblem, SvgSize, check_svg_limits, limits, svg_size};
+use drawing_function_api::{SvgProblem, SvgSize, check_svg, check_svg_limits, limits};
+
+fn svg_size(source: &str) -> Result<SvgSize, SvgProblem> {
+    check_svg(source).map(|checked| checked.size)
+}
 
 fn svg(root_attributes: &str, body: &str) -> String {
     format!(r#"<svg xmlns="http://www.w3.org/2000/svg" {root_attributes}>{body}</svg>"#)
