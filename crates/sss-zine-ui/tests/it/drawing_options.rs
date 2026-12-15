@@ -185,14 +185,14 @@ fn choosing_an_item_of_a_choice_changes_the_argument() {
     let (mut runner, path) = with_saved_drawing(&dir);
 
     press(&mut runner, "STAR");
-    press(&mut runner, "DEEP");
+    press(&mut runner, "FLOATS");
 
     let (arguments, svg) = saved_drawing(&mut runner, &path);
     assert_eq!(
         value_of(&arguments, "mode"),
-        Value::Choice("deep".to_owned())
+        Value::Choice("floats".to_owned())
     );
-    assert!(svg.contains("<g>"), "{svg}");
-    assert!(label_area(&runner, |text| text == "DEEP").is_some());
+    assert!(svg.contains("<!--"), "{svg}");
+    assert!(label_area(&runner, |text| text == "FLOATS").is_some());
     assert!(label_area(&runner, |text| text == "STAR").is_none());
 }

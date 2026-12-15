@@ -23,8 +23,8 @@ const DEFAULT_MODE: &str = if cfg!(feature = "invalid") {
 };
 
 const MODES: [&str; 15] = [
-    "star", "loop", "memory", "invalid", "empty-invalid", "long-message", "no-size", "deep", "long",
-    "calls", "long-name", "many-errors", "nan", "floats", "unnamed-invalid",
+    "star", "loop", "floats", "memory", "invalid", "empty-invalid", "long-message", "no-size", "deep",
+    "long", "calls", "long-name", "many-errors", "nan", "unnamed-invalid",
 ];
 
 fn integer(name: &str, min: i32, max: i32, default: i32) -> Field {
