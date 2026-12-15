@@ -1,7 +1,7 @@
 use drawing_function_api::{ChoiceItem, Field, FieldType, Value};
 use freya::prelude::*;
 use sss_zine_core::{
-    DrawingObject, DrawingPanel, DrawingSelectedEvent, Model, ObjectId, Selection,
+    DrawFailure, DrawingObject, DrawingPanel, DrawingSelectedEvent, Model, ObjectId, Selection,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 
@@ -90,6 +90,7 @@ fn inputs(id: ObjectId, panel: &DrawingPanel, target: DrawingTarget) -> Vec<Elem
                 id,
                 field: field.clone(),
                 value: value.clone(),
+                errors: errors_of(fields.failure.as_ref(), &field.name),
                 target,
             }
             .into_element()
@@ -102,6 +103,7 @@ struct FieldInput {
     id: ObjectId,
     field: Field,
     value: Value,
+    errors: Vec<String>,
     target: DrawingTarget,
 }
 
@@ -142,6 +144,7 @@ impl Component for FieldInput {
             .child(label().text(self.field.label.clone()))
             .child(input)
             .maybe_child(is_seed.then(|| random_button(sender)))
+            .children(self.errors.iter().map(|message| error_label(message)))
     }
 
     fn render_key(&self) -> DiffKey {
@@ -199,6 +202,25 @@ fn choice(items: &[ChoiceItem], value: &Value, sender: &ValueSender) -> Select {
                 .child(item.label.clone())
                 .into_element()
         }))
+}
+
+fn errors_of(failure: Option<&DrawFailure>, name: &str) -> Vec<String> {
+    let Some(DrawFailure::Invalid(errors)) = failure else {
+        return Vec::new();
+    };
+    errors
+        .iter()
+        .filter(|error| error.name == name)
+        .map(|error| error.message.clone())
+        .collect()
+}
+
+fn error_label(message: &str) -> Element {
+    label()
+        .color((255, 120, 120))
+        .width(Size::fill())
+        .text(message.to_owned())
+        .into_element()
 }
 
 fn random_button(sender: ValueSender) -> Button {
