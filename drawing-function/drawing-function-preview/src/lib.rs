@@ -19,7 +19,7 @@ pub fn run<T: Arguments + Draw + 'static>() {
     let plugin = model::Plugin::of::<T>();
     launch(
         LaunchConfig::new().with_window(
-            WindowConfig::new(move || screen(plugin.clone()))
+            WindowConfig::new(move || screen(&plugin))
                 .with_title(T::NAME)
                 .with_size(WINDOW_SIZE.0, WINDOW_SIZE.1),
         ),

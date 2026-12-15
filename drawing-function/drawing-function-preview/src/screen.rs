@@ -14,32 +14,22 @@ const NAME_SIZE: f32 = 18.;
 const UNREAD: &str = "Not a value of this field.";
 
 /// Returns the screen of the preview of `plugin`.
+///
+/// It is the root of a window: it keeps the texts of the entries.
 #[must_use]
-pub fn screen(plugin: Plugin) -> impl IntoElement {
-    Preview { plugin }
-}
+pub fn screen(plugin: &Plugin) -> impl IntoElement + use<> {
+    let texts = use_state(|| plugin.texts());
+    let size = use_state(|| (0., 0.));
+    let outcome = plugin.draw(&texts.read());
 
-#[derive(PartialEq)]
-struct Preview {
-    plugin: Plugin,
-}
-
-impl Component for Preview {
-    fn render(&self) -> impl IntoElement {
-        let plugin = self.plugin.clone();
-        let texts = use_state(|| plugin.texts());
-        let size = use_state(|| (0., 0.));
-        let outcome = plugin.draw(&texts.read());
-
-        rect()
-            .horizontal()
-            .width(Size::fill())
-            .height(Size::fill())
-            .background(Color::WHITE)
-            .color(Color::BLACK)
-            .child(column(&plugin, texts, &outcome))
-            .child(picture_place(&outcome, size))
-    }
+    rect()
+        .horizontal()
+        .width(Size::fill())
+        .height(Size::fill())
+        .background(Color::WHITE)
+        .color(Color::BLACK)
+        .child(column(plugin, texts, &outcome))
+        .child(picture_place(&outcome, size))
 }
 
 fn column(plugin: &Plugin, texts: State<Vec<String>>, outcome: &Outcome) -> impl IntoElement {
@@ -123,14 +113,12 @@ fn picture_place(outcome: &Outcome, mut size: State<(f32, f32)>) -> impl IntoEle
     let (width, height) = size();
     let scale = *Platform::get().current_window().scale_factor.read() as f32;
     let pixels = |length: f32| (length * scale).ceil() as u32;
+    let is_sized = width.min(height) >= 1.;
     let picture = match outcome {
-        Outcome::Picture { svg, .. } if width >= 1. && height >= 1. => {
-            draw_svg(svg, (pixels(width), pixels(height)))
-        }
+        Outcome::Picture { svg, .. } => draw_svg(svg, (pixels(width), pixels(height))),
         _ => None,
     };
-    let cannot_draw =
-        matches!(outcome, Outcome::Picture { .. }) && picture.is_none() && width >= 1.;
+    let cannot_draw = matches!(outcome, Outcome::Picture { .. } if is_sized && picture.is_none());
     rect()
         .width(Size::flex(1.))
         .height(Size::fill())

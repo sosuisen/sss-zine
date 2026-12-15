@@ -86,9 +86,15 @@ impl Draw for Sample {
         if self.count == 20 {
             return Ok("<svg xmlns=\"http://www.w3.org/2000/svg\"/>".to_string());
         }
+        if self.count == 19 {
+            return Ok("<!DOCTYPE svg [<!ENTITY a \"b\">]>\
+                 <svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"10\"/>"
+                .to_string());
+        }
         Ok(format!(
             "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{}\" height=\"50\" viewBox=\"0 0 100 50\">\
-             <rect width=\"50\" height=\"50\" fill=\"#{}\"/>\
+             <rect width=\"50\" height=\"25\" fill=\"#{}\"/>\
+             <rect x=\"75\" width=\"0.0833333333\" height=\"50\" fill=\"#0000ff\"/>\
              <!-- {} {} {} --></svg>",
             self.count * 10,
             &self.fill.hex()[..6],

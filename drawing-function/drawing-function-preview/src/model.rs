@@ -45,12 +45,6 @@ pub struct Plugin {
     draw: fn(&[Argument]) -> Outcome,
 }
 
-impl PartialEq for Plugin {
-    fn eq(&self, other: &Self) -> bool {
-        self.name == other.name && self.fields == other.fields
-    }
-}
-
 impl Plugin {
     /// Returns the drawing function `T`, as the preview sees it.
     #[must_use]
