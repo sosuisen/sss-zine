@@ -1,6 +1,7 @@
 use quick_xml::events::{BytesStart, Event};
 use quick_xml::reader::Reader;
 
+use crate::amount::Tree;
 use crate::limits;
 
 /// The size that the root element of an SVG gives.
@@ -32,13 +33,10 @@ pub enum SvgProblem {
 ///
 /// Returns [`SvgProblem::TooLong`] or [`SvgProblem::TooDeep`] when the SVG is over a limit.
 pub fn check_svg_limits(svg: &str) -> Result<u32, SvgProblem> {
-    let mut amount = 0;
-    match walk(svg, |_| {
-        amount += 1;
-        Ok(())
-    }) {
+    let mut tree = Tree::default();
+    match walk(svg, &mut tree, |_| Ok(())) {
         Err(problem @ (SvgProblem::TooLong | SvgProblem::TooDeep)) => Err(problem),
-        Ok(_) | Err(SvgProblem::Unreadable) => Ok(amount),
+        Ok(_) | Err(SvgProblem::Unreadable) => Ok(tree.amount()),
     }
 }
 
@@ -49,7 +47,7 @@ pub fn check_svg_limits(svg: &str) -> Result<u32, SvgProblem> {
 /// Returns the reason when the host must not draw the SVG.
 pub fn svg_size(svg: &str) -> Result<SvgSize, SvgProblem> {
     let mut size = None;
-    let depth = walk(svg, |element| {
+    let depth = walk(svg, &mut Tree::default(), |element| {
         if size.is_none() {
             size = Some(root_size(element)?);
         }
@@ -60,6 +58,7 @@ pub fn svg_size(svg: &str) -> Result<SvgSize, SvgProblem> {
 
 fn walk(
     svg: &str,
+    tree: &mut Tree,
     mut visit: impl FnMut(&BytesStart) -> Result<(), SvgProblem>,
 ) -> Result<usize, SvgProblem> {
     if svg.len() > limits::SVG_BYTES {
@@ -72,9 +71,17 @@ fn walk(
             Event::Start(element) => {
                 depth += 1;
                 enter(&element, depth, &mut visit)?;
+                tree.open(&element);
             }
-            Event::Empty(element) => enter(&element, depth + 1, &mut visit)?,
-            Event::End(_) => depth = depth.saturating_sub(1),
+            Event::Empty(element) => {
+                enter(&element, depth + 1, &mut visit)?;
+                tree.open(&element);
+                tree.close();
+            }
+            Event::End(_) => {
+                depth = depth.saturating_sub(1);
+                tree.close();
+            }
             Event::Eof => return Ok(depth),
             _ => {}
         }
