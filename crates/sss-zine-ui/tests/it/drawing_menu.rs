@@ -102,7 +102,7 @@ fn choosing_a_drawing_function_adds_its_drawing() {
     assert_eq!(labelled_areas(&runner, DRAWING_OBJECT).len(), 1);
     let names: Vec<String> = items(&runner).into_iter().map(|item| item.name).collect();
     assert_eq!(names, ["shapes/star.wasm"]);
-    assert!(shown(&runner, PROBE_NAME).is_none());
+    assert!(role_areas(&runner, AccessibilityRole::Menu).is_empty());
 }
 
 const NO_FUNCTIONS: &str = "描画関数がありません";
@@ -129,7 +129,7 @@ fn pressing_outside_the_menu_closes_it() {
     let sheet = sheet_area(&runner);
     click(&mut runner, sheet.center());
 
-    assert!(shown(&runner, PROBE_NAME).is_none());
+    assert!(role_areas(&runner, AccessibilityRole::Menu).is_empty());
     assert!(labelled_areas(&runner, DRAWING_OBJECT).is_empty());
 }
 
@@ -222,7 +222,7 @@ fn escape_closes_the_menu() {
 
     press_escape(&mut runner);
 
-    assert!(shown(&runner, PROBE_NAME).is_none());
+    assert!(role_areas(&runner, AccessibilityRole::Menu).is_empty());
 }
 
 // Escを押すと、エラーのダイアログが閉じる。
