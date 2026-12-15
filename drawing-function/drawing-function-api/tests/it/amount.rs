@@ -97,3 +97,24 @@ fn an_svg_at_the_limit_of_the_amount_passes_and_one_more_is_too_much_to_draw() {
     assert_eq!(check_svg_limits(&at_the_limit), Ok(limits::SVG_DRAWING));
     assert_eq!(check_svg_limits(&one_more), Err(SvgProblem::TooMuchToDraw));
 }
+
+// 足し算と掛け算は、上限+1で頭打ちになる。塗りの参照を重ねて、描く量がu32を超えるSVGも、上限を超えたものとして断られる。
+#[test]
+fn the_sums_and_the_products_stop_at_one_over_the_limit() {
+    let rects = "<rect/>".repeat(1000);
+    let patterns: String = (1..=5)
+        .map(|level| {
+            let fill = if level == 1 {
+                String::new()
+            } else {
+                format!(r##" fill="url(#p{})""##, level - 1)
+            };
+            format!(r#"<pattern id="p{level}"{fill}>{rects}</pattern>"#)
+        })
+        .collect();
+    let source = svg(&format!(
+        r##"<defs>{patterns}</defs><rect fill="url(#p5)"/>"##
+    ));
+
+    assert_eq!(check_svg_limits(&source), Err(SvgProblem::TooMuchToDraw));
+}
