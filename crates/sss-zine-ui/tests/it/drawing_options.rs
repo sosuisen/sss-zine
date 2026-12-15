@@ -318,3 +318,25 @@ fn validation_error_is_shown_in_its_field_and_the_arguments_stay() {
         Value::Choice("star".to_owned())
     );
 }
+
+// 名前の空のエラーは、パネルの決まった場所、表示名と解説の下で、最初の入力欄の上に出る。
+#[test]
+fn error_for_no_field_is_shown_above_the_fields() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = with_saved_drawing_in_a_tall_window(&dir);
+
+    press(&mut runner, "STAR");
+    press(&mut runner, "UNNAMED-INVALID");
+
+    let message =
+        label_area(&runner, |text| text == "the star needs more room").expect("missing the error");
+    let description = label_area(&runner, |text| text == DESCRIPTION).unwrap();
+    let first = group_area(&runner, LABELS[0]).unwrap();
+    let options = options_panel(&runner).unwrap();
+    assert!(inside(options, message), "{options:?} {message:?}");
+    assert!(
+        description.bottom() <= message.top,
+        "{description:?} {message:?}"
+    );
+    assert!(message.bottom() <= first.top, "{message:?} {first:?}");
+}
