@@ -37,10 +37,13 @@ GUIは、Freyaで作る（ADR 001）。
 コアは純粋な関数で、外の世界に触れない。
 コアの外の全部を、シェルと呼ぶ。
 
+sss-zineのアプリのクレートは`crates/`に、描画関数のAPIに関わるクレートは`drawing-function/`に置く（ADR 013）。
+`drawing-function/`の下のクレートは、`crates/`の下のクレートに依存しない。
+
 | クレート | 呼び名 | 役割 | 依存するクレート |
 | --- | --- | --- | --- |
-| `crates/drawing-function-api` | 描画関数のAPI | 描画関数のAPI（ADR 011）の型と、純粋な確かめを持つ。sss-zineのクレートに依存しない。 | なし |
-| `crates/drawing-function-host` | 描画関数のホスト | 描画関数のプラグイン（wasm）を確かめ、wasmtimeで実行する（ADR 011）。sss-zineのクレートに依存しない。 | `drawing-function-api` |
+| `drawing-function/drawing-function-api` | 描画関数のAPI | 描画関数のAPI（ADR 011）の型と、純粋な確かめを持つ。sss-zineのクレートに依存しない。 | なし |
+| `drawing-function/drawing-function-host` | 描画関数のホスト | 描画関数のプラグイン（wasm）を確かめ、wasmtimeで実行する（ADR 011）。sss-zineのクレートに依存しない。 | `drawing-function-api` |
 | `crates/sss-zine-core` | コア | 状態の型と、状態を変えるロジックを定義する。イベントを受け取り、エフェクトを返す。描画関数の値の型と確かめは、描画関数のAPIのものを使う（ADR 012）。 | `drawing-function-api` |
 | `crates/sss-zine-infra` | インフラ | ファイルを読み書きする。コアが返したファイルのエフェクトを実行する。描画関数のフォルダーを読み、プラグインを`drawing-function-host`で呼ぶ。コンパイルしたプラグインを、アプリが終わるまで持つ（ADR 012）。 | `sss-zine-core`、`drawing-function-host` |
 | `crates/sss-zine-dispatcher` | ディスパッチャー | イベントをコアに渡す。コアが返したファイルのエフェクトをインフラに渡し、画面のエフェクトをUIに返す。状態の値を所有する`Store`を持つ。 | `sss-zine-infra`、`sss-zine-core` |
@@ -190,5 +193,8 @@ UIを直すときに、知っておく。
 - [ADR 008: Save Format](adr/adr-008-save-format.md)
 - [ADR 009: Text Editing State in the UI](adr/adr-009-text-editing-state-in-the-ui.md)
 - [ADR 010: PNG Drawn with freya-testing](adr/adr-010-png-drawn-with-freya-testing.md)
+- [ADR 011: Drawing Function API](adr/adr-011-drawing-function-api.md)
+- [ADR 012: Drawing Objects](adr/adr-012-drawing-objects.md)
+- [ADR 013: Drawing Function Template](adr/adr-013-drawing-function-template.md)
 - [状態とイベント](state.md)
 - [ストーリーマップ](storymap.md)
