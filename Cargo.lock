@@ -1294,6 +1294,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "drawing-function-preview"
+version = "0.0.0"
+dependencies = [
+ "drawing-function-api",
+ "drawing-function-sdk",
+ "freya",
+ "freya-testing",
+ "image",
+]
+
+[[package]]
 name = "drawing-function-sdk"
 version = "0.0.0"
 dependencies = [
