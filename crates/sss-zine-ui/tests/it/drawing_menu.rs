@@ -124,7 +124,8 @@ fn pressing_outside_the_menu_closes_it() {
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
     open_menu(&mut runner);
 
-    click(&mut runner, sheet_area(&runner).center());
+    let sheet = sheet_area(&runner);
+    click(&mut runner, sheet.center());
 
     assert!(shown(&runner, PROBE_NAME).is_none());
     assert!(labelled_areas(&runner, DRAWING_OBJECT).is_empty());
