@@ -272,3 +272,36 @@ fn calls_never_follow_symbolic_links() {
         );
     }
 }
+
+// 一度コンパイルしたプラグインは、アプリが終わるまで持つ。ファイルを消したあとも`usage`と`draw`に使え、複製したインフラも同じものを使う。
+#[test]
+fn a_compiled_plugin_is_kept_after_its_file_is_removed() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    let infra = Infra::new(dir.path());
+    let first = usage(&infra, "star.wasm", None);
+    fs::remove_file(dir.path().join("drawing-functions/star.wasm")).unwrap();
+
+    let copy = infra.clone();
+
+    assert_eq!(usage(&copy, "star.wasm", None), first);
+    assert!(matches!(
+        draw(&copy, "star.wasm", 1, "star"),
+        Event::DrawReturned(Ok(_))
+    ));
+}
+
+// 一覧を読むときは、コンパイルしない。一覧のあとでファイルを消すと、そのプラグインは使えない。
+#[test]
+fn reading_the_list_does_not_compile_the_plugins() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    let infra = Infra::new(dir.path());
+    read(&infra);
+    fs::remove_file(dir.path().join("drawing-functions/star.wasm")).unwrap();
+
+    assert_eq!(
+        usage(&infra, "star.wasm", None),
+        Event::UsageReturned(Err(UsageFailure::Unusable))
+    );
+}
