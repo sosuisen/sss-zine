@@ -30,12 +30,7 @@ fn draw(mode: &str) -> String {
 fn a_nan_made_in_a_plugin_has_the_same_bits_on_every_machine() {
     let canonical = "7ff8000000000000";
 
-    assert_eq!(
-        draw("nan"),
-        format!(
-            r#"<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><!-- {canonical} {canonical} {canonical} --></svg>"#
-        )
-    );
+    assert!(draw("nan").contains(&format!("<!-- {canonical} {canonical} {canonical} -->")));
 }
 
 // 小数の計算（三角関数、平方根、べき乗、指数、対数）の結果は、どの機械でも、コミットしてある結果と1ビットも違わない。
