@@ -5,7 +5,8 @@ use tempfile::TempDir;
 use super::SHORTCUT_KEY;
 use super::dragging::{drag, point, send_right_button};
 use super::sheet_view::{
-    assert_near, drop_files, image_areas, label_area, png, sheet_area, show_sheet, toolbar_area,
+    assert_near, drop_files, image_areas, label_area, png, send_shift, sheet_area, show_sheet,
+    toolbar_area,
 };
 use super::text::labelled_areas;
 use super::zooming::release_shortcut_key;
@@ -66,23 +67,13 @@ fn wheel_moves_the_view_up_and_down() {
     assert_near(sheet_area(&runner).top, before.top);
 }
 
-fn send_shift(runner: &mut TestingRunner, name: KeyboardEventName) {
-    runner.send_event(PlatformEvent::Keyboard {
-        name,
-        key: Key::Named(NamedKey::Shift),
-        code: Code::ShiftLeft,
-        modifiers: Modifiers::SHIFT,
-    });
-    runner.sync_and_update();
-}
-
 // Shiftを押しながらホイールを手前へ回すと、表示が右へ動き、台紙はその分だけ左へ動く。Shiftを離すと、ホイールで上下に動く。
 #[test]
 fn shift_and_wheel_move_the_view_sideways() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_large_sheet(&dir);
     let before = sheet_area(&runner);
-    send_shift(&mut runner, KeyboardEventName::KeyDown);
+    send_shift(&mut runner, KeyboardEventName::KeyDown, Modifiers::SHIFT);
 
     turn_wheel(&mut runner, before.center(), (0., -53.));
 
@@ -90,7 +81,7 @@ fn shift_and_wheel_move_the_view_sideways() {
     assert_near(sideways.left, before.left - 53.);
     assert_near(sideways.top, before.top);
 
-    send_shift(&mut runner, KeyboardEventName::KeyUp);
+    send_shift(&mut runner, KeyboardEventName::KeyUp, Modifiers::SHIFT);
     turn_wheel(&mut runner, before.center(), (0., -53.));
 
     let down = sheet_area(&runner);
@@ -124,7 +115,7 @@ fn shift_and_a_sideways_wheel_still_move_the_view_sideways() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_large_sheet(&dir);
     let before = sheet_area(&runner);
-    send_shift(&mut runner, KeyboardEventName::KeyDown);
+    send_shift(&mut runner, KeyboardEventName::KeyDown, Modifiers::SHIFT);
 
     turn_wheel(&mut runner, before.center(), (-53., 0.));
 

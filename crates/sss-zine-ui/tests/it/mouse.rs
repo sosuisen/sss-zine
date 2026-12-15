@@ -7,7 +7,7 @@ use super::font_size::{file_with_objects, focus_field};
 use super::leaving::press_discard;
 use super::saving::{FakeDialog, show};
 use super::selection::{click_item, frame_areas};
-use super::sheet_view::{Area, assert_near, label_area, show_sheet};
+use super::sheet_view::{Area, assert_near, label_area, send_shift, show_sheet};
 use super::text::{add_sample_text, click, items, press_add_text};
 use super::typing::{press, shown_texts, type_characters};
 
@@ -37,16 +37,6 @@ fn click_at(runner: &mut TestingRunner, at: (f32, f32)) {
     runner.press_cursor(point(at));
     runner.sync_and_update();
     runner.release_cursor(point(at));
-    runner.sync_and_update();
-}
-
-fn shift_key(runner: &mut TestingRunner, name: KeyboardEventName) {
-    runner.send_event(PlatformEvent::Keyboard {
-        name,
-        key: Key::Named(NamedKey::Shift),
-        code: Code::ShiftLeft,
-        modifiers: Modifiers::SHIFT,
-    });
     runner.sync_and_update();
 }
 
@@ -153,12 +143,12 @@ fn shift_click_extends_the_range_until_shift_is_released() {
     let dir = TempDir::new().unwrap();
     let mut runner = sheet_with_two_lines(&dir, (600, 400));
 
-    shift_key(&mut runner, KeyboardEventName::KeyDown);
+    send_shift(&mut runner, KeyboardEventName::KeyDown, Modifiers::SHIFT);
     let second = second_line_start(&runner);
     click_at(&mut runner, second);
     assert_eq!(shown_texts(&runner)[0].highlights, [(5, 8)]);
 
-    shift_key(&mut runner, KeyboardEventName::KeyUp);
+    send_shift(&mut runner, KeyboardEventName::KeyUp, Modifiers::SHIFT);
     let first = first_line_start(&runner);
     click_at(&mut runner, first);
     let text = &shown_texts(&runner)[0];
@@ -543,9 +533,9 @@ fn shift_released_outside_the_text_object_does_not_extend_the_next_click() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
     add_sample_text(&mut runner);
-    shift_key(&mut runner, KeyboardEventName::KeyDown);
+    send_shift(&mut runner, KeyboardEventName::KeyDown, Modifiers::SHIFT);
     focus_field(&mut runner);
-    shift_key(&mut runner, KeyboardEventName::KeyUp);
+    send_shift(&mut runner, KeyboardEventName::KeyUp, Modifiers::SHIFT);
 
     let start = first_line_start(&runner);
     click_at(&mut runner, start);

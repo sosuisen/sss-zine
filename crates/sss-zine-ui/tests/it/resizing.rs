@@ -10,7 +10,7 @@ use super::dragging::{drag, point, send_right_button};
 use super::exporting::{dark_pixels, export, show_exporting};
 use super::selection::{click_item, frame_areas};
 use super::sheet_view::{
-    Area, assert_near, drop_files, plain_png, png, sheet_area, show_sheet,
+    Area, assert_near, drop_files, plain_png, png, send_shift, sheet_area, show_sheet,
     show_sheet_at_display_scale, wait_for_color,
 };
 use super::text::{add_sample_text, labelled_areas, press_add_text, text_areas};
@@ -226,16 +226,6 @@ fn corner_handle_keeps_the_ratio_of_the_image_at_the_start_of_the_drag() {
         (0., 0., 200., 150.),
         "右下のハンドル",
     );
-}
-
-fn send_shift(runner: &mut TestingRunner, name: KeyboardEventName, modifiers: Modifiers) {
-    runner.send_event(PlatformEvent::Keyboard {
-        name,
-        key: Key::Named(NamedKey::Shift),
-        code: Code::ShiftLeft,
-        modifiers,
-    });
-    runner.sync_and_update();
 }
 
 // Shiftを押しながら画像の角のハンドルをドラッグすると、縦横の比を保たない。幅と高さは、カーソルが動いた分だけ、それぞれ変わる。反対の角は動かない。画像は、100px×100pxである。
