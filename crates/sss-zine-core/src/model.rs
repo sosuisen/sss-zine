@@ -461,6 +461,7 @@ impl Model {
         self.has_export_failed = false;
         self.open_failure = None;
         self.has_background_image_failed = false;
+        self.add_drawing_failure = None;
     }
 
     fn ask_background_image(&mut self) -> Vec<Effect> {
