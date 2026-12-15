@@ -1,5 +1,6 @@
 use std::{fs, path::Path};
 
+use freya::prelude::{Key, NamedKey};
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
@@ -199,4 +200,33 @@ fn ok_closes_the_dialog_and_the_same_failure_shows_it_again() {
     press(&mut runner, "shapes");
     press(&mut runner, PROBE_NAME);
     assert!(shown(&runner, UNUSABLE).is_some());
+}
+
+fn press_escape(runner: &mut TestingRunner) {
+    runner.press_key(Key::Named(NamedKey::Escape));
+    runner.sync_and_update();
+}
+
+// Escを押すと、メニューが閉じる。
+#[test]
+fn escape_closes_the_menu() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    open_menu(&mut runner);
+
+    press_escape(&mut runner);
+
+    assert!(shown(&runner, PROBE_NAME).is_none());
+}
+
+// Escを押すと、エラーのダイアログが閉じる。
+#[test]
+fn escape_closes_the_error_dialog() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_plugin(&dir, REFUSING);
+
+    press_escape(&mut runner);
+
+    assert!(shown(&runner, UNUSABLE).is_none());
 }
