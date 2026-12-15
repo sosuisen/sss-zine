@@ -206,6 +206,7 @@ fn use_text_tools(families: State<FontFamilies>, format: FormatPlace) -> TextToo
         font_family_focus: use_a11y(),
         text_color_focus: use_a11y(),
         families,
+        field_areas: [use_state(Area::default), use_state(Area::default)],
     }
 }
 
@@ -236,6 +237,7 @@ fn use_selected_text_focus(
         Selection::TextEditing(id) | Selection::TextToolEntering(id) => Some(text_focuses.of(id)),
         Selection::NoSelection | Selection::ImageSelected(_) => None,
     };
+    let is_editing = matches!(store.read().model().selection(), Selection::TextEditing(_));
     let is_text_focused = text_focus.is_some_and(|text_focus| text_focus.is_focused());
     let is_tool_focused = text_tools.font_size_focus.is_focused()
         || text_tools.font_family_focus.is_focused()
@@ -247,8 +249,9 @@ fn use_selected_text_focus(
             is_text_focused,
             is_tool_focused,
             is_dialog_shown,
+            is_editing,
         ),
-        |&(text_focus, _, is_tool_focused, is_dialog_shown)| {
+        |&(text_focus, _, is_tool_focused, is_dialog_shown, is_editing)| {
             let Some(text_focus) = text_focus else {
                 return;
             };
@@ -256,7 +259,7 @@ fn use_selected_text_focus(
                 if text_focus.is_focused() {
                     text_focus.request_unfocus();
                 }
-            } else if !is_tool_focused {
+            } else if is_editing && !is_tool_focused {
                 text_focus.request_focus();
             }
         },
@@ -563,7 +566,7 @@ impl SheetViewState {
     fn is_text_selected(self) -> bool {
         matches!(
             self.store.peek().model().selection(),
-            Selection::TextEditing(_)
+            Selection::TextEditing(_) | Selection::TextToolEntering(_)
         )
     }
 

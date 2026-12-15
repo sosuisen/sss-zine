@@ -10,6 +10,7 @@ use crate::{
     icon_button::{Icon, IconButton},
     open_button, open_failure_text, press_save, send,
     text_color_field::TextColorField,
+    text_target::TextTarget,
 };
 
 const SAVE_FAILED: &str = "保存できませんでした";
@@ -29,6 +30,7 @@ pub(crate) struct TextTools {
     pub(crate) format_position: State<(f32, f32)>,
     pub(crate) format_grab: State<Option<(f32, f32)>>,
     pub(crate) families: State<FontFamilies>,
+    pub(crate) field_areas: [State<Area>; 2],
 }
 
 pub(crate) fn toolbar(
@@ -63,11 +65,33 @@ pub(crate) fn toolbar(
             send(store, dispatcher, dialogs, ModelEvent::ExportPressed);
         }));
     if let Some(text) = model.selected_object().and_then(Object::as_text) {
+        let target = TextTarget {
+            id: text.id(),
+            store,
+            dispatcher,
+        };
+        let field_areas = text_tools.field_areas;
         toolbar = toolbar.child(
             rect()
                 .horizontal()
                 .cross_align(Alignment::Center)
                 .spacing(8.)
+                .on_global_pointer_up(move |event: Event<PointerEventData>| {
+                    let location = event.global_location();
+                    if field_areas
+                        .iter()
+                        .any(|area| area.peek().to_f64().contains(location))
+                    {
+                        target.press_tool_field();
+                    } else {
+                        target.leave_tool_field();
+                    }
+                })
+                .on_global_key_down(move |event: Event<KeyboardEventData>| {
+                    if matches!(event.key, Key::Named(NamedKey::Enter | NamedKey::Escape)) {
+                        target.leave_tool_field();
+                    }
+                })
                 .child(FontFamilyMenu {
                     id: text.id(),
                     font_family: text.font_family().map(str::to_owned),
@@ -80,6 +104,7 @@ pub(crate) fn toolbar(
                     id: text.id(),
                     font_size: text.font_size(),
                     focus: text_tools.font_size_focus,
+                    area: text_tools.field_areas[0],
                     store,
                     dispatcher,
                 })
@@ -87,6 +112,7 @@ pub(crate) fn toolbar(
                     id: text.id(),
                     color: text.color(),
                     focus: text_tools.text_color_focus,
+                    area: text_tools.field_areas[1],
                     store,
                     dispatcher,
                 })

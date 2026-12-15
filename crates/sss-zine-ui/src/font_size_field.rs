@@ -3,7 +3,7 @@ use sss_zine_core::{FontSize, ObjectId, TextSelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::text_editor::is_field_key;
-use crate::text_target::TextTarget;
+use crate::text_target::{TextTarget, tool_field};
 
 const FONT_SIZE: &str = "フォントサイズ";
 const FIELD_WIDTH: f32 = 48.;
@@ -13,6 +13,7 @@ pub(crate) struct FontSizeField {
     pub(crate) id: ObjectId,
     pub(crate) font_size: u32,
     pub(crate) focus: AccessibilityId,
+    pub(crate) area: State<Area>,
     pub(crate) store: State<Store>,
     pub(crate) dispatcher: State<Dispatcher>,
 }
@@ -49,13 +50,14 @@ impl Component for FontSizeField {
             .spacing(8.)
             .a11y_role(AccessibilityRole::Group)
             .a11y_alt(FONT_SIZE)
-            .child(
+            .child(tool_field(
+                self.area,
                 Input::new(setter)
                     .a11y_id(focus)
                     .on_pre_key_down(is_field_key)
                     .on_submit(move |_| focus.request_unfocus())
                     .width(Size::px(FIELD_WIDTH)),
-            )
+            ))
             .child(label().text("px"))
     }
 }

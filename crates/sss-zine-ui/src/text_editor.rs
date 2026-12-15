@@ -4,7 +4,7 @@ use freya::{
     prelude::*,
     text_edit::{EditableConfig, EditableEvent, EditorLine, TextEditor, UseEditable, use_editable},
 };
-use sss_zine_core::{Object, ObjectId, TextObject, TextSelectedEvent};
+use sss_zine_core::{Object, ObjectId, Selection, TextObject, TextSelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{is_save_key, objects::text_frame};
@@ -166,6 +166,9 @@ impl TextEditing {
     fn send(&self, text: String) {
         let mut store = self.store;
         if selected_text(&store.peek()).is_some_and(|(_, current)| current == text) {
+            return;
+        }
+        if !matches!(store.peek().model().selection(), Selection::TextEditing(_)) {
             return;
         }
         self.dispatcher

@@ -5,7 +5,7 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 use crate::{
     color_code::color_code_field,
     rgb::{color_of, rgb_of},
-    text_target::TextTarget,
+    text_target::{TextTarget, tool_field},
 };
 
 const TEXT_COLOR: &str = "文字の色";
@@ -16,6 +16,7 @@ pub(crate) struct TextColorField {
     pub(crate) id: ObjectId,
     pub(crate) color: RgbColor,
     pub(crate) focus: AccessibilityId,
+    pub(crate) area: State<Area>,
     pub(crate) store: State<Store>,
     pub(crate) dispatcher: State<Dispatcher>,
 }
@@ -58,13 +59,16 @@ impl Component for TextColorField {
                         ),
                 ),
             )
-            .child(color_code_field(
-                TEXT_COLOR_CODE,
-                code,
-                focus,
-                shown,
-                move |valid| target.send(TextSelectedEvent::ColorChanged(valid)),
-                move || focus.request_unfocus(),
+            .child(tool_field(
+                self.area,
+                color_code_field(
+                    TEXT_COLOR_CODE,
+                    code,
+                    focus,
+                    shown,
+                    move |valid| target.send(TextSelectedEvent::ColorChanged(valid)),
+                    move || focus.request_unfocus(),
+                ),
             ))
     }
 }
