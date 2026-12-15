@@ -104,6 +104,7 @@ const DEFAULT_EXPORT_NAME: &str = "無題.png";
 const NEW_TEXT_FONT_SIZE: u32 = 32;
 const NEW_TEXT_WIDTH: u32 = 400;
 const NEW_TEXT_HEIGHT: u32 = 100;
+const MAX_FRAME_SIDE: u32 = 16384;
 
 impl Model {
     /// Starts the model without a sheet.
@@ -937,7 +938,7 @@ impl Model {
             .as_mut()
             .expect("contract: a drawing is added only after the sheet is made");
         let center = sheet.center();
-        let (width, height) = (size.width as u32, size.height as u32);
+        let (width, height) = (frame_side(size.width), frame_side(size.height));
         let id = ObjectId(self.next_object_id);
         self.next_object_id += 1;
         sheet.objects.push(Object::Drawing(DrawingObject {
@@ -1308,6 +1309,10 @@ impl SelectedText<'_> {
             })
             .expect("contract: the selected text is on the sheet")
     }
+}
+
+fn frame_side(length: f64) -> u32 {
+    length.round().clamp(1., f64::from(MAX_FRAME_SIDE)) as u32
 }
 
 fn fitted(width: u32, height: u32, sheet: SheetSize) -> (u32, u32) {
