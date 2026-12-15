@@ -3,7 +3,7 @@ use std::{fs, path::Path};
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
-use super::sheet_view::{Area, label_area, show_sheet};
+use super::sheet_view::{Area, label_area, sheet_area, show_sheet};
 use super::text::{click, items, labelled_areas};
 
 const ADD_SHAPE: &str = "図形を追加";
@@ -101,4 +101,31 @@ fn choosing_a_drawing_function_adds_its_drawing() {
     let names: Vec<String> = items(&runner).into_iter().map(|item| item.name).collect();
     assert_eq!(names, ["shapes/star.wasm"]);
     assert!(shown(&runner, PROBE_NAME).is_none());
+}
+
+const NO_FUNCTIONS: &str = "描画関数がありません";
+
+// 描画関数がないときは、メニューに、ないことが出る。
+#[test]
+fn menu_tells_that_there_are_no_drawing_functions() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+
+    open_menu(&mut runner);
+
+    assert!(shown(&runner, NO_FUNCTIONS).is_some());
+}
+
+// メニューの外を押すと、メニューが閉じ、描画オブジェクトは加わらない。
+#[test]
+fn pressing_outside_the_menu_closes_it() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    open_menu(&mut runner);
+
+    click(&mut runner, sheet_area(&runner).center());
+
+    assert!(shown(&runner, PROBE_NAME).is_none());
+    assert!(labelled_areas(&runner, DRAWING_OBJECT).is_empty());
 }
