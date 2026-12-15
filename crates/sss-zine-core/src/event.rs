@@ -3,8 +3,9 @@ use std::path::PathBuf;
 use drawing_function_api::UsageInfo;
 
 use crate::{
-    BackgroundImageChoice, FontSize, Leave, LetterSpacing, LineHeight, ObjectId, ResizeHandle,
-    RgbColor, ShadowBlur, ShadowOffset, SheetSize, TextAlign, UsageFailure, Zoom,
+    BackgroundImageChoice, DrawFailure, Drawing, FontSize, Leave, LetterSpacing, LineHeight,
+    ObjectId, ResizeHandle, RgbColor, ShadowBlur, ShadowOffset, SheetSize, TextAlign, UsageFailure,
+    Zoom,
 };
 
 /// What the outside tells the model: what the artist did, and the answers to the effects.
@@ -134,6 +135,12 @@ pub enum Event {
     /// fields, with [`FileEffect::CallDraw`](crate::FileEffect::CallDraw).
     /// This event must arrive only after [`FileEffect::CallUsage`](crate::FileEffect::CallUsage).
     UsageReturned(Result<UsageInfo, UsageFailure>),
+    /// The call that [`FileEffect::CallDraw`](crate::FileEffect::CallDraw) asked for returned.
+    ///
+    /// While a drawing is being added, a drawing that came back is added at the center of the
+    /// sheet, on top of the other objects, and it is selected. Its frame has the size of the SVG.
+    /// This event must arrive only after [`FileEffect::CallDraw`](crate::FileEffect::CallDraw).
+    DrawReturned(Result<Drawing, DrawFailure>),
     /// The artist clicked an object in the object panel.
     ///
     /// The object is selected. A click on the selected object does nothing.

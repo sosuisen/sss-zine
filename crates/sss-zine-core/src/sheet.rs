@@ -3,7 +3,7 @@ use std::cmp::Ordering;
 use crate::{BackgroundImage, Object, ObjectId, RgbColor, SheetSize};
 
 /// A base sheet.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Sheet {
     pub(crate) size: SheetSize,
     pub(crate) objects: Vec<Object>,
