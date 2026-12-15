@@ -130,3 +130,28 @@ fn pressing_outside_the_menu_closes_it() {
     assert!(shown(&runner, PROBE_NAME).is_none());
     assert!(labelled_areas(&runner, DRAWING_OBJECT).is_empty());
 }
+
+const REFUSING: &[u8] =
+    include_bytes!("../../../drawing-function-host/tests/plugins/refusing.wasm");
+const UNUSABLE: &str = "このプラグインは使えません。";
+
+fn with_plugin(dir: &TempDir, bytes: &[u8]) -> TestingRunner {
+    put(dir.path(), "shapes/sample.wasm", bytes);
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    open_menu(&mut runner);
+    press(&mut runner, "shapes");
+    press(&mut runner, PROBE_NAME);
+    runner
+}
+
+// 使えないプラグインを選ぶと、エラーのダイアログに、描画関数の名前と、使えないことが出る。描画オブジェクトは加わらない。
+#[test]
+fn choosing_an_unusable_plugin_shows_an_error_dialog() {
+    let dir = TempDir::new().unwrap();
+
+    let runner = with_plugin(&dir, REFUSING);
+
+    assert!(shown(&runner, UNUSABLE).is_some());
+    assert!(shown(&runner, PROBE_NAME).is_some());
+    assert!(labelled_areas(&runner, DRAWING_OBJECT).is_empty());
+}
