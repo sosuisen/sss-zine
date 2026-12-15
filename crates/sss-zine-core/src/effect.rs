@@ -1,5 +1,7 @@
 use std::path::PathBuf;
 
+use drawing_function_api::Argument;
+
 use crate::Sheet;
 
 /// What the model asks the outside to do.
@@ -118,5 +120,15 @@ pub enum FileEffect {
         plugin: String,
         /// The plugin version to ask for. [`None`] asks for the current one.
         plugin_version: Option<u32>,
+    },
+    /// Call `draw` of a plugin, and answer with
+    /// [`Event::DrawReturned`](crate::Event::DrawReturned).
+    CallDraw {
+        /// The place of the plugin, relative to the folder of the drawing functions, with `/`.
+        plugin: String,
+        /// The plugin version to draw with.
+        plugin_version: u32,
+        /// The arguments, one for each field, in the order of the fields.
+        arguments: Vec<Argument>,
     },
 }

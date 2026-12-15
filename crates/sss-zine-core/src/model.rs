@@ -1,9 +1,12 @@
 use std::path::{Path, PathBuf};
 
+use drawing_function_api::UsageInfo;
+
 use crate::{
     BackgroundImage, BackgroundImageChoice, BackgroundPlacement, Effect, Event, FileEffect,
     ImageObject, ImageSelectedEvent, Object, ObjectId, RgbColor, ScreenEffect, SelectedEvent,
-    Sheet, SheetSize, TextObject, TextSelectedEvent,
+    Sheet, SheetSize, TextObject, TextSelectedEvent, UsageFailure,
+    drawing::{PendingCall, default_arguments},
     extension::{PNG_EXTENSION, with_extension},
     image_object::{DecodedImage, decode},
     scroll::{ScrollAxis, ScrollBar},
@@ -82,6 +85,7 @@ pub struct Model {
     is_asking_background_image: bool,
     pending_background_image: Option<BackgroundImage>,
     has_background_image_failed: bool,
+    pending_call: Option<PendingCall>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -132,6 +136,7 @@ impl Model {
             is_asking_background_image: false,
             pending_background_image: None,
             has_background_image_failed: false,
+            pending_call: None,
         }
     }
 
@@ -382,12 +387,10 @@ impl Model {
             Event::FilesDropped { paths, at } => return self.drop_files(paths, at),
             Event::FileRead { path, at, bytes } => self.add_image(path, at, bytes),
             Event::AddTextPressed => self.add_text(),
-            Event::DrawingFunctionChosen { plugin, .. } => {
-                return vec![Effect::File(FileEffect::CallUsage {
-                    plugin,
-                    plugin_version: None,
-                })];
+            Event::DrawingFunctionChosen { plugin, random } => {
+                return self.choose_drawing_function(plugin, random);
             }
+            Event::UsageReturned(result) => return self.usage_returned(result),
             Event::ObjectClicked(id) => self.click_object(id),
             Event::ObjectReordered { id, to } => self.reorder_object(id, to),
             Event::ObjectDeleted(id) => self.delete_object(id),
@@ -874,6 +877,35 @@ impl Model {
         }));
         self.select(Selection::TextSelected(id));
         self.artist_acted();
+    }
+
+    fn choose_drawing_function(&mut self, plugin: String, random: u32) -> Vec<Effect> {
+        self.pending_call = Some(PendingCall::AddUsage {
+            plugin: plugin.clone(),
+            random,
+        });
+        vec![Effect::File(FileEffect::CallUsage {
+            plugin,
+            plugin_version: None,
+        })]
+    }
+
+    fn usage_returned(&mut self, result: Result<UsageInfo, UsageFailure>) -> Vec<Effect> {
+        let Some(PendingCall::AddUsage { plugin, random }) = self.pending_call.take() else {
+            panic!("contract: UsageReturned must arrive after CallUsage");
+        };
+        let Ok(usage) = result else {
+            return Vec::new();
+        };
+        self.pending_call = Some(PendingCall::AddDraw {
+            plugin: plugin.clone(),
+            plugin_version: usage.plugin_version,
+        });
+        vec![Effect::File(FileEffect::CallDraw {
+            plugin,
+            plugin_version: usage.plugin_version,
+            arguments: default_arguments(&usage.fields, random),
+        })]
     }
 
     fn select(&mut self, selection: Selection) {
