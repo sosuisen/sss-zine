@@ -15,6 +15,12 @@ wit-bindgen = "0.64.1"
 [features]
 # `usage` always answers that the plugin version is incompatible.
 refusing = []
+# The default mode of `draw` gives validation errors.
+invalid = []
+# The default mode of `draw` gives an SVG without a size.
+sizeless = []
+# The default mode of `draw` never stops.
+looping = []
 
 [profile.release]
 opt-level = "s"
