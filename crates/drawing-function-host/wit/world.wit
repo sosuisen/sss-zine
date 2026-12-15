@@ -1,0 +1,52 @@
+package sosuisha:drawing-function@1.0.0;
+
+world drawing-function {
+    record integer-spec { min: s32, max: s32, default: s32 }
+    record float-spec   { min: f64, max: f64, default: f64 }
+    record choice-item  { value: string, label: string }
+    record choice-spec  { items: list<choice-item>, default: string }
+    record color-spec   { default: string }
+    record seed-spec    { default: option<u32> }
+
+    variant field-type {
+        integer(integer-spec),
+        float(float-spec),
+        choice(choice-spec),
+        color(color-spec),
+        seed(seed-spec),
+    }
+
+    record field {
+        name: string,
+        label: string,
+        %type: field-type,
+    }
+
+    variant value {
+        integer(s32),
+        float(f64),
+        choice(string),
+        color(string),
+        seed(u32),
+    }
+
+    record argument { name: string, value: value }
+    record validation-error { name: string, message: string }
+
+    record usage-info {
+        plugin-version: u32,
+        fields: list<field>,
+    }
+
+    variant usage-error {
+        incompatible-plugin-version,
+    }
+
+    variant draw-error {
+        incompatible-plugin-version,
+        invalid(list<validation-error>),
+    }
+
+    export usage: func(plugin-version: option<u32>) -> result<usage-info, usage-error>;
+    export draw: func(plugin-version: u32, args: list<argument>) -> result<string, draw-error>;
+}
