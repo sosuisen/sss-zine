@@ -427,6 +427,21 @@ fn embedded_images_of_the_formats_that_skia_reads_are_drawn() {
     }
 }
 
+// `data:`で始まり、`;base64`のあとにカンマもデータもない画像は、描かず、SVGのほかの部分は描く。アプリは落ちない。
+#[test]
+fn embedded_image_without_its_data_is_not_drawn_but_the_rest_is() {
+    let svg = svg_of(
+        r##"<image width="5" height="10" xlink:href="data:image/png;base64"/><rect x="5" width="5" height="10" fill="#ff0000"/>"##,
+    );
+
+    let picture = exported(SHEET, FRAME, &svg);
+
+    assert_eq!(
+        red_pixels(&picture).len(),
+        (FRAME.width / 2 * FRAME.height) as usize
+    );
+}
+
 // SVGがURLを指す画像は、描かず、そのURLに接続もしない。
 #[test]
 fn image_at_a_url_is_not_fetched() {
