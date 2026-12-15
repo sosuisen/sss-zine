@@ -2,6 +2,8 @@ use std::collections::HashMap;
 
 use quick_xml::events::BytesStart;
 
+use crate::limits;
+
 const DEFINING: [&str; 7] = [
     "defs",
     "clipPath",
@@ -12,8 +14,32 @@ const DEFINING: [&str; 7] = [
     "radialGradient",
 ];
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Plain,
+    Defining,
+    ClipPath,
+}
+
+impl Kind {
+    fn of(name: &str) -> Self {
+        match name {
+            "clipPath" => Self::ClipPath,
+            name if DEFINING.contains(&name) => Self::Defining,
+            _ => Self::Plain,
+        }
+    }
+
+    fn weighed(self, amount: u32) -> u32 {
+        match self {
+            Self::ClipPath => amount * limits::SVG_CLIP_PATH_WEIGHT,
+            Self::Plain | Self::Defining => amount,
+        }
+    }
+}
+
 struct Node {
-    defining: bool,
+    kind: Kind,
     children: Vec<usize>,
     references: Vec<String>,
 }
@@ -37,7 +63,7 @@ impl Tree {
             references.extend(ids_in(&attribute.value));
         }
         self.nodes.push(Node {
-            defining: DEFINING.contains(&element.local_name().as_ref()),
+            kind: Kind::of(element.local_name().as_ref()),
             children: Vec::new(),
             references,
         });
@@ -61,14 +87,14 @@ impl Tree {
         1 + node
             .children
             .iter()
-            .filter(|&&child| !self.nodes[child].defining)
+            .filter(|&&child| self.nodes[child].kind == Kind::Plain)
             .map(|&child| self.of(child))
             .sum::<u32>()
             + node
                 .references
                 .iter()
                 .filter_map(|id| self.ids.get(id))
-                .map(|&target| self.of(target))
+                .map(|&target| self.nodes[target].kind.weighed(self.of(target)))
                 .sum::<u32>()
     }
 }

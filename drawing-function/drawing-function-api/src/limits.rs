@@ -14,3 +14,5 @@ pub const FIELDS: usize = 64;
 pub const CHOICE_ITEMS: usize = 256;
 /// The bytes of a name, a label, a choice value or a message.
 pub const TEXT_BYTES: usize = 1024;
+/// The weight of a reference to a `<clipPath>`: the amount of the clip path is multiplied by it.
+pub const SVG_CLIP_PATH_WEIGHT: u32 = 40;
