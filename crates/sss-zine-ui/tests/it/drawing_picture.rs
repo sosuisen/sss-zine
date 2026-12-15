@@ -755,6 +755,34 @@ fn thumbnail_keeps_the_ratio_of_the_frame_at_the_left() {
     assert_ne!(color(red_width * 2. + 2., middle), RED.0[..3]);
 }
 
+// 枠がサムネイルより横長なら、サムネイルは、幅いっぱいに描かれ、上に寄せた低い絵になる。300×20の枠の左半分が赤いSVGでは、サムネイルの左上は赤く、下の端は赤くない。
+#[test]
+fn thumbnail_of_a_wide_frame_fits_its_width() {
+    let dir = TempDir::new().unwrap();
+    let frame = Frame {
+        x: 0,
+        y: 0,
+        width: 300,
+        height: 20,
+    };
+    let dialog = FakeDialog::opening(file_with_a_drawing(dir.path(), SHEET, frame, LEFT_HALF_RED));
+    let mut runner = opened_with(&dir, &dialog, 1.);
+    let [thumbnail] = labelled_areas(&runner, THUMBNAIL)[..] else {
+        panic!("one thumbnail");
+    };
+    let picture_height = thumbnail.width * frame.height as f32 / frame.width as f32;
+    assert!(picture_height + 4. < thumbnail.height, "{thumbnail:?}");
+
+    let mut color = |x: f32, y: f32| painted_color(&mut runner, (thumbnail.left + x, y));
+
+    assert_eq!(color(1.5, thumbnail.top + 1.5), RED.0[..3]);
+    assert_eq!(
+        color(thumbnail.width / 2. - 2., thumbnail.top + 1.5),
+        RED.0[..3]
+    );
+    assert_ne!(color(1.5, thumbnail.top + picture_height + 2.), RED.0[..3]);
+}
+
 // 窓を描き直しても、表示する大きさが変わらなければ、描画オブジェクトのビットマップを描き直さず、覚えたものを使う。
 #[test]
 fn drawing_the_window_again_keeps_the_bitmap_of_a_drawing() {
