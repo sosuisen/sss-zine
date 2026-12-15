@@ -274,6 +274,7 @@ fn top_buttons(
                 send(store, dispatcher, dialogs, ModelEvent::AddTextPressed);
             },
         ))
+        .child(IconButton::new(Icon::AddShape, "図形を追加", |_| {}))
         .child(
             IconButton::new(Icon::Deselect, "選択解除", move |_| {
                 if let Some(mut selected) = dispatcher.peek().selected(&mut store.write()) {
