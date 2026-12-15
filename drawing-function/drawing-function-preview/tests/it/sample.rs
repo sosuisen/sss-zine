@@ -77,6 +77,12 @@ impl Arguments for Sample {
 impl Draw for Sample {
     fn draw(&self) -> Result<String, Invalid> {
         assert!(self.count != 13, "thirteen is unlucky");
+        if self.count == 12 {
+            std::panic::panic_any(12);
+        }
+        if self.scale == 4.0 {
+            return Err(Invalid::field("cuont", "名前の違うエラーです。"));
+        }
         if self.scale == 0.0 {
             return Err(Invalid::general("倍率が0では描けません。"));
         }
@@ -85,6 +91,24 @@ impl Draw for Sample {
         }
         if self.count == 20 {
             return Ok("<svg xmlns=\"http://www.w3.org/2000/svg\"/>".to_string());
+        }
+        if self.count == 11 {
+            return Err((0..64).fold(Invalid::general("多すぎます。"), |errors, _| {
+                errors.and(Invalid::general("多すぎます。"))
+            }));
+        }
+        if self.count == 18 {
+            return Ok(format!(
+                "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"10\">{}{}</svg>",
+                "<g>".repeat(200),
+                "</g>".repeat(200)
+            ));
+        }
+        if self.count == 17 {
+            return Ok(format!(
+                "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"10\"><!--{}--></svg>",
+                "a".repeat(1024 * 1024)
+            ));
         }
         if self.count == 19 {
             return Ok("<!DOCTYPE svg [<!ENTITY a \"b\">]>\
@@ -109,7 +133,7 @@ pub struct Broken;
 
 impl Arguments for Broken {
     const NAME: &'static str = "broken";
-    const DESCRIPTION: &'static str = "";
+    const DESCRIPTION: &'static str = "こわれた描画関数です。";
     const PLUGIN_VERSION: u32 = 1;
 
     fn fields() -> Vec<Field> {

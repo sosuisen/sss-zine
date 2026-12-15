@@ -136,3 +136,41 @@ fn an_svg_that_the_host_refuses_gives_its_problem() {
 fn fields_that_break_a_rule_of_the_api_give_the_problem() {
     assert_eq!(Plugin::of::<Broken>().problem, Some(UsageProblem::Range));
 }
+
+// payloadが文字でないpanicは、空のメッセージで返る。
+#[test]
+fn a_panic_without_a_text_gives_an_empty_message() {
+    assert_eq!(draw(&[(0, "12")]), Outcome::Panic(String::new()));
+}
+
+// ホストが受け取らないバリデーションエラーの並び（64個より多い）は、そのことが返る。
+#[test]
+fn more_validation_errors_than_the_host_takes_are_refused() {
+    assert_eq!(draw(&[(0, "11")]), Outcome::Errors);
+}
+
+// ホストが受け取るちょうど64個のバリデーションエラーは、そのまま返る。名前か文が1024バイトを超えると、断られる。
+#[test]
+fn validation_errors_within_the_limits_of_the_host_are_given_and_a_long_text_is_refused() {
+    use drawing_function_api::ValidationError;
+    use drawing_function_preview::model::host_takes;
+    let error = |name: &str, message: &str| ValidationError {
+        name: name.to_string(),
+        message: message.to_string(),
+    };
+    let long = "a".repeat(1025);
+
+    assert!(host_takes(&vec![error("", "x"); 64]));
+    assert!(!host_takes(&vec![error("", "x"); 65]));
+    assert!(!host_takes(&[]));
+    assert!(host_takes(&[error(&long[..1024], &long[..1024])]));
+    assert!(!host_takes(&[error(&long, "x")]));
+    assert!(!host_takes(&[error("x", &long)]));
+}
+
+// ホストが断るSVG（長すぎる、入れ子が深すぎる）は、その問題が返る。
+#[test]
+fn an_svg_over_a_limit_of_the_host_gives_its_problem() {
+    assert_eq!(draw(&[(0, "17")]), Outcome::Svg(SvgProblem::TooLong));
+    assert_eq!(draw(&[(0, "18")]), Outcome::Svg(SvgProblem::TooDeep));
+}

@@ -6,7 +6,7 @@ use freya_testing::prelude::*;
 
 use crate::sample::{Broken, Sample};
 
-const WINDOW: (f32, f32) = (840., 400.);
+const WINDOW: (f32, f32) = (840., 640.);
 const COLUMN_WIDTH: f32 = 240.;
 const RED: [u8; 3] = [255, 0, 0];
 const GREEN: [u8; 3] = [0, 255, 0];
@@ -124,6 +124,10 @@ fn entry(runner: &TestingRunner, label: &str) -> Entry {
         })
         .into_iter();
     let entry = entries.next().expect("missing the entry");
+    assert!(
+        entry.area.bottom() <= WINDOW.1,
+        "the entry is below the window"
+    );
     assert!(entries.next().is_none(), "more than one entry");
     entry
 }
@@ -219,10 +223,19 @@ fn the_picture_fills_the_window_beside_the_column_without_keeping_its_ratio() {
     assert_near(picture.right(), WINDOW.0);
     assert_near(picture.bottom(), WINDOW.1);
     assert_eq!(painted_color(&mut runner, (COLUMN_WIDTH + 5., 5.)), RED);
-    assert_eq!(painted_color(&mut runner, (COLUMN_WIDTH + 295., 195.)), RED);
+    assert_eq!(
+        painted_color(&mut runner, (COLUMN_WIDTH + 295., WINDOW.1 / 2. - 5.)),
+        RED
+    );
     assert_ne!(painted_color(&mut runner, (COLUMN_WIDTH + 305., 5.)), RED);
-    assert_ne!(painted_color(&mut runner, (COLUMN_WIDTH + 5., 205.)), RED);
-    assert_ne!(painted_color(&mut runner, (WINDOW.0 - 5., 395.)), RED);
+    assert_ne!(
+        painted_color(&mut runner, (COLUMN_WIDTH + 5., WINDOW.1 / 2. + 5.)),
+        RED
+    );
+    assert_ne!(
+        painted_color(&mut runner, (WINDOW.0 - 5., WINDOW.1 - 5.)),
+        RED
+    );
 }
 
 // 窓の形が違うと、絵も、その形に伸びる。
@@ -268,7 +281,7 @@ fn pressing_an_item_of_a_choice_draws_with_its_value() {
 
 // フィールドのバリデーションエラーは、そのフィールドの入力欄の下に出る。エラーが消えると、絵が戻る。
 #[test]
-fn a_validation_error_of_a_field_is_shown_under_its_entry_and_leaves_with_the_error() {
+fn a_validation_error_of_a_field_is_shown_under_its_entry_until_the_error_is_gone() {
     let mut runner = show();
     retype(&mut runner, "数", "11");
     let dashed = label_area(&runner, "破線").center();
@@ -305,6 +318,7 @@ fn an_entry_whose_text_is_no_value_says_so_under_it() {
 
     let message = label_area(&runner, "Not a value of this field.");
     assert!(field_area(&runner, "数").holds(&message));
+    assert!(entry(&runner, "数").area.bottom() <= message.top);
     assert!(picture_area(&runner).is_none());
 }
 
@@ -343,8 +357,7 @@ fn an_svg_that_the_host_refuses_is_reported_in_the_place_of_the_picture() {
 // seedの入力欄の右に、ランダムな値を入れるボタンがある。押すと、欄の値が変わる。
 #[test]
 fn the_random_button_beside_the_seed_entry_puts_another_value_into_it() {
-    let mut runner = show_in::<Sample>((WINDOW.0, 520.));
-    assert!(field_area(&runner, "ゆらぎ").bottom() <= 520.);
+    let mut runner = show();
     let button = label_area(&runner, "Random");
     let seed = entry(&runner, "ゆらぎ");
     assert!(seed.area.right() <= button.left);
@@ -366,9 +379,13 @@ fn the_random_button_beside_the_seed_entry_puts_another_value_into_it() {
 fn fields_that_break_a_rule_of_the_api_are_reported_in_the_column() {
     let runner = show_in::<Broken>(WINDOW);
 
-    let message = label_area(&runner, "The app refuses these fields: Range");
+    let message = label_area(
+        &runner,
+        "The app refuses these fields: a minimum is above its maximum.",
+    );
     assert!(message.right() <= COLUMN_WIDTH);
-    assert!(label_area(&runner, "broken").bottom() <= message.top);
+    assert!(label_area(&runner, "こわれた描画関数です。").bottom() <= message.top);
+    assert!(message.bottom() <= field_area(&runner, "数").top);
 }
 
 // 画面の倍率が2倍のとき、絵は、画面の画素の数で描かれる。画面の1画素の幅の線が、混ざらずに描かれる。
@@ -426,4 +443,61 @@ fn an_svg_that_the_app_cannot_draw_is_reported_in_the_place_of_the_picture() {
     retype(&mut runner, "数", "13");
 
     assert!(label_areas(&runner, MESSAGE).is_empty());
+}
+
+// どのフィールドの名前にも合わないバリデーションエラーは、名前と文が、絵の所に出る。
+#[test]
+fn a_validation_error_of_an_unknown_field_is_shown_with_its_name_in_the_place_of_the_picture() {
+    let mut runner = show();
+
+    retype(&mut runner, "倍率", "4");
+
+    let message = label_area(&runner, "cuont: 名前の違うエラーです。");
+    assert!(message.left >= COLUMN_WIDTH && message.right() <= WINDOW.0);
+    assert!(picture_area(&runner).is_none());
+}
+
+// ホストが受け取らないバリデーションエラーの並びは、そのことが絵の所に出る。
+#[test]
+fn validation_errors_that_the_host_refuses_are_reported_in_the_place_of_the_picture() {
+    let mut runner = show();
+
+    retype(&mut runner, "数", "11");
+
+    let message = label_area(
+        &runner,
+        "The app refuses these validation errors: there is none, there are more than 64, or a text is longer than 1024 bytes.",
+    );
+    assert!(message.left >= COLUMN_WIDTH);
+    assert!(label_areas(&runner, "多すぎます。").is_empty());
+}
+
+// 文字のないpanicは、その代わりの文が絵の所に出る。
+#[test]
+fn a_panic_without_a_text_says_so_in_the_place_of_the_picture() {
+    let mut runner = show();
+
+    retype(&mut runner, "数", "12");
+
+    let title = label_area(&runner, "The drawing function panicked:");
+    assert!(title.bottom() <= label_area(&runner, "(no message)").top);
+}
+
+// 長すぎるSVGと、入れ子が深すぎるSVGは、それぞれの文が絵の所に出る。
+#[test]
+fn an_svg_over_a_limit_of_the_host_is_reported_in_the_place_of_the_picture() {
+    let mut runner = show();
+
+    retype(&mut runner, "数", "17");
+    let long = label_area(
+        &runner,
+        "The app refuses this SVG: it is longer than the limit.",
+    );
+    retype(&mut runner, "数", "18");
+    let deep = label_area(
+        &runner,
+        "The app refuses this SVG: its elements are nested deeper than the limit.",
+    );
+
+    assert!(long.left >= COLUMN_WIDTH && deep.left >= COLUMN_WIDTH);
 }
