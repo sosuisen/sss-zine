@@ -1,8 +1,8 @@
-use drawing_function_api::{Field, SvgProblem, UsageProblem};
+use drawing_function_api::{ChoiceItem, Field, SvgProblem, SvgSize, UsageProblem};
 use freya::prelude::*;
 
 use crate::{
-    fields::{ERROR_COLOR, FieldView},
+    fields::{ERROR_COLOR, FieldView, choice},
     model::{Outcome, Plugin},
     picture::draw_svg,
 };
@@ -12,6 +12,11 @@ const PADDING: f32 = 12.;
 const SPACING: f32 = 12.;
 const NAME_SIZE: f32 = 18.;
 const UNREAD: &str = "Not a value of this field.";
+const FRAME_MARGIN: f32 = 12.;
+const GROUND_COLOR: (u8, u8, u8) = (232, 232, 232);
+const FRAME_LINE_COLOR: (u8, u8, u8) = (120, 120, 120);
+const KEEP: &str = "Keep the ratio";
+const STRETCH: &str = "Stretch to the window";
 
 /// Returns the screen of the preview of `plugin`.
 ///
@@ -21,6 +26,7 @@ const UNREAD: &str = "Not a value of this field.";
 pub fn screen(plugin: &Plugin) -> impl IntoElement + use<> {
     let texts = use_state(|| plugin.texts());
     let size = use_state(|| (0., 0.));
+    let keeps_ratio = use_state(|| true);
     let drawn = use_memo({
         let plugin = plugin.clone();
         move || plugin.draw(&texts.read())
@@ -34,11 +40,16 @@ pub fn screen(plugin: &Plugin) -> impl IntoElement + use<> {
         .height(Size::fill())
         .background(Color::WHITE)
         .color(Color::BLACK)
-        .child(picture_place(&outcome, &plugin.fields, size))
-        .child(column(plugin, texts, &outcome))
+        .child(picture_place(&outcome, &plugin.fields, size, keeps_ratio()))
+        .child(column(plugin, texts, keeps_ratio, &outcome))
 }
 
-fn column(plugin: &Plugin, texts: State<Vec<String>>, outcome: &Outcome) -> impl IntoElement {
+fn column(
+    plugin: &Plugin,
+    texts: State<Vec<String>>,
+    keeps_ratio: State<bool>,
+    outcome: &Outcome,
+) -> impl IntoElement {
     let message = |name: &str| match outcome {
         Outcome::Unread(names) => names
             .iter()
@@ -69,6 +80,7 @@ fn column(plugin: &Plugin, texts: State<Vec<String>>, outcome: &Outcome) -> impl
                         .font_weight(FontWeight::BOLD),
                 )
                 .child(label().text(plugin.description))
+                .child(frame_choice(keeps_ratio))
                 .map(plugin.problem, |el, problem| {
                     el.child(label().color(ERROR_COLOR).text(format!(
                         "The app refuses these fields: {}",
@@ -144,36 +156,91 @@ fn problems(outcome: &Outcome, fields: &[Field]) -> Vec<String> {
     }
 }
 
+fn frame_choice(mut keeps_ratio: State<bool>) -> impl IntoElement {
+    let labels = [(true, KEEP), (false, STRETCH)].map(|(keeps, text)| ChoiceItem {
+        value: keeps.to_string(),
+        label: text.to_owned(),
+    });
+    rect()
+        .width(Size::fill())
+        .a11y_role(AccessibilityRole::Group)
+        .a11y_alt("Frame")
+        .child(choice(&labels, &keeps_ratio().to_string(), move |value| {
+            keeps_ratio.set_if_modified(value == true.to_string());
+        }))
+}
+
+fn frame_size(place: (f32, f32), svg: SvgSize, keeps_ratio: bool) -> (f32, f32) {
+    let room = (
+        (place.0 - 2. * FRAME_MARGIN).max(0.),
+        (place.1 - 2. * FRAME_MARGIN).max(0.),
+    );
+    if !keeps_ratio {
+        return room;
+    }
+    let (width, height) = (svg.width as f32, svg.height as f32);
+    let scale = (room.0 / width).min(room.1 / height);
+    (width * scale, height * scale)
+}
+
 fn picture_place(
     outcome: &Outcome,
     fields: &[Field],
     mut size: State<(f32, f32)>,
+    keeps_ratio: bool,
 ) -> impl IntoElement {
-    let (width, height) = size();
     let scale = *Platform::get().current_window().scale_factor.read() as f32;
     let pixels = |length: f32| (length * scale).ceil() as u32;
-    let is_sized = width.min(height) >= 1.;
-    let picture = match outcome {
-        Outcome::Picture { svg, .. } => draw_svg(svg, (pixels(width), pixels(height))),
+    let frame = match outcome {
+        Outcome::Picture {
+            svg,
+            size: svg_size,
+        } => {
+            let (width, height) = frame_size(size(), *svg_size, keeps_ratio);
+            let picture = draw_svg(svg, (pixels(width), pixels(height)));
+            Some((width, height, picture))
+        }
         _ => None,
     };
-    let cannot_draw = matches!(outcome, Outcome::Picture { .. } if is_sized && picture.is_none());
+    let cannot_draw = matches!(&frame, Some((width, height, None)) if width.min(*height) >= 1.);
     rect()
         .width(Size::flex(1.))
         .height(Size::fill())
+        .background(GROUND_COLOR)
         .on_sized(move |event: Event<SizedEventData>| {
             size.set_if_modified((event.area.width(), event.area.height()));
         })
-        .map(picture, |el, picture| {
-            el.child(
-                image(picture)
-                    .a11y_role(AccessibilityRole::Image)
-                    .a11y_alt("Picture")
-                    .width(Size::fill())
-                    .height(Size::fill())
-                    .aspect_ratio(AspectRatio::None),
-            )
-        })
+        .map(
+            frame.and_then(|(width, height, picture)| Some((width, height, picture?))),
+            |el, (width, height, picture)| {
+                el.child(
+                    rect()
+                        .width(Size::fill())
+                        .height(Size::fill())
+                        .center()
+                        .child(
+                            rect()
+                                .width(Size::px(width))
+                                .height(Size::px(height))
+                                .background(Color::WHITE)
+                                .border(
+                                    Border::new()
+                                        .fill(FRAME_LINE_COLOR)
+                                        .width(1.)
+                                        .alignment(BorderAlignment::Outer),
+                                )
+                                .child(
+                                    image(picture)
+                                        .a11y_role(AccessibilityRole::Image)
+                                        .a11y_alt("Picture")
+                                        .width(Size::fill())
+                                        .height(Size::fill())
+                                        .aspect_ratio(AspectRatio::None),
+                                ),
+                        ),
+                )
+            },
+        )
         .maybe(cannot_draw, |el| {
             el.child(problem_label("The app cannot draw this SVG."))
         })
