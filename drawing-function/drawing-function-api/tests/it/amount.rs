@@ -42,3 +42,14 @@ fn a_use_adds_the_amount_of_what_it_refers_to_by_xlink_href_and_by_href() {
 
     assert_eq!(check_svg_limits(&source), Ok(9));
 }
+
+// `clip-path`の参照は、先の`<clipPath>`の描く量に、クリップパスの重み（40）を掛けて足す。
+#[test]
+fn a_reference_to_a_clip_path_adds_its_amount_times_the_weight_of_a_clip_path() {
+    let source = svg(concat!(
+        r#"<defs><clipPath id="c"><rect/><rect/></clipPath></defs>"#,
+        r##"<rect clip-path="url(#c)"/>"##,
+    ));
+
+    assert_eq!(check_svg_limits(&source), Ok(1 + 1 + 3 * 40));
+}
