@@ -133,7 +133,7 @@ impl Component for FieldInput {
         let input: Element = match &self.field.field_type {
             FieldType::Choice { items, .. } => choice(items, &self.value, &sender).into_element(),
             FieldType::Color { .. } => {
-                color(&self.field.label, &self.value, sender.clone()).into_element()
+                color(self.id, &self.field.label, &self.value, sender.clone()).into_element()
             }
             _ => Input::new(setter)
                 .a11y_id(focus)
@@ -259,7 +259,7 @@ fn random_button(sender: ValueSender) -> Button {
         .child(RANDOM)
 }
 
-fn color(name: &str, value: &Value, sender: ValueSender) -> Rect {
+fn color(id: ObjectId, name: &str, value: &Value, sender: ValueSender) -> Rect {
     let code = match value {
         Value::Color(code) => code.clone(),
         _ => String::new(),
@@ -285,7 +285,7 @@ fn color(name: &str, value: &Value, sender: ValueSender) -> Rect {
                 )));
             })
             .value(shown)
-            .key(&code),
+            .key(id),
         )
 }
 
