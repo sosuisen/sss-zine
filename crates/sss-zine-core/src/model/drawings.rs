@@ -246,6 +246,7 @@ impl SelectedDrawing<'_> {
             plugin_version: drawing.plugin_version,
             arguments: arguments.clone(),
         });
+        self.model.artist_acted();
         self.model.pending_call = Some(PendingCall::PanelDraw {
             id: self.id,
             arguments,
