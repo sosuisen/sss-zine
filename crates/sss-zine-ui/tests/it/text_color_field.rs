@@ -443,3 +443,25 @@ fn eighth_character_in_the_toolbar_color_code_is_not_taken() {
     assert_eq!(code_field(&runner).text, "#00ff00");
     assert_eq!(shown_characters(&runner), [NEW_TEXT]);
 }
+
+// 色のコードの欄に打った後、フォントサイズの欄を、押してから離すまでが一度に届くほど速くクリックしても、その後に打った文字は、テキストオブジェクトに入らない。
+#[test]
+fn typing_after_a_fast_click_on_another_field_does_not_reach_the_text_object() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    let code = code_field(&runner).center;
+    runner.press_cursor(code);
+    runner.sync_and_update();
+    runner.release_cursor(code);
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    let font_size = field_in(&runner, "フォントサイズ").expect("missing the font size field");
+
+    send_in_one_batch(
+        &mut runner,
+        click_events((font_size.center.0 as f32, font_size.center.1 as f32)),
+    );
+    runner.write_text("40");
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+
+    assert_eq!(shown_characters(&runner), [NEW_TEXT]);
+}
