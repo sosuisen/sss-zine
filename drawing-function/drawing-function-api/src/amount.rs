@@ -36,9 +36,9 @@ impl Kind {
 
     fn weighed(self, amount: u32) -> u32 {
         match self {
-            Self::ClipPath => amount * limits::SVG_CLIP_PATH_WEIGHT,
-            Self::Mask => amount + limits::SVG_MASK_WEIGHT,
-            Self::Filter => amount + limits::SVG_FILTER_WEIGHT,
+            Self::ClipPath => times(amount, limits::SVG_CLIP_PATH_WEIGHT),
+            Self::Mask => plus(amount, limits::SVG_MASK_WEIGHT),
+            Self::Filter => plus(amount, limits::SVG_FILTER_WEIGHT),
             Self::Plain | Self::Defining => amount,
         }
     }
@@ -91,33 +91,31 @@ impl Tree {
     }
 
     pub fn amount(&self) -> u32 {
-        self.roots.iter().map(|&root| self.of(root)).sum()
+        self.roots.iter().map(|&root| self.of(root)).fold(0, plus)
     }
 
     fn of(&self, index: usize) -> u32 {
         let node = &self.nodes[index];
         let base = self.base(node);
-        base + node
-            .paints
+        node.paints
             .iter()
             .filter_map(|id| self.ids.get(id))
-            .map(|&target| self.of(target) * base)
-            .sum::<u32>()
+            .map(|&target| times(self.of(target), base))
+            .fold(base, plus)
     }
 
     fn base(&self, node: &Node) -> u32 {
-        1 + node
+        let children = node
             .children
             .iter()
             .filter(|&&child| self.nodes[child].kind == Kind::Plain)
-            .map(|&child| self.of(child))
-            .sum::<u32>()
-            + node
-                .references
-                .iter()
-                .filter_map(|id| self.ids.get(id))
-                .map(|&target| self.nodes[target].kind.weighed(self.of(target)))
-                .sum::<u32>()
+            .map(|&child| self.of(child));
+        let references = node
+            .references
+            .iter()
+            .filter_map(|id| self.ids.get(id))
+            .map(|&target| self.nodes[target].kind.weighed(self.of(target)));
+        children.chain(references).fold(1, plus)
     }
 }
 
@@ -131,4 +129,14 @@ fn ids_in(value: &str) -> impl Iterator<Item = String> + '_ {
             .collect();
         (!id.is_empty()).then_some(id)
     })
+}
+
+const CAP: u32 = limits::SVG_DRAWING + 1;
+
+fn plus(left: u32, right: u32) -> u32 {
+    left.saturating_add(right).min(CAP)
+}
+
+fn times(left: u32, right: u32) -> u32 {
+    left.saturating_mul(right).min(CAP)
 }
