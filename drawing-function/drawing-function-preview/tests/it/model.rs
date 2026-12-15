@@ -1,0 +1,141 @@
+use drawing_function_api::{SvgProblem, SvgSize, UsageProblem};
+use drawing_function_preview::model::{Outcome, Plugin};
+
+use crate::sample::{Broken, Sample};
+
+fn texts(changes: &[(usize, &str)]) -> Vec<String> {
+    let mut texts = Plugin::of::<Sample>().texts();
+    for (index, text) in changes {
+        texts[*index] = (*text).to_string();
+    }
+    texts
+}
+
+fn draw(changes: &[(usize, &str)]) -> Outcome {
+    Plugin::of::<Sample>().draw(&texts(changes))
+}
+
+fn svg(changes: &[(usize, &str)]) -> String {
+    match draw(changes) {
+        Outcome::Picture { svg, .. } => svg,
+        other => panic!("{other:?}"),
+    }
+}
+
+// プレビューは、描画関数の表示名、解説、定義の順のフィールドを持つ。
+#[test]
+fn the_plugin_has_the_name_the_description_and_the_fields_in_the_order_of_the_definition() {
+    let plugin = Plugin::of::<Sample>();
+
+    let labels: Vec<&str> = plugin.fields.iter().map(|field| &*field.label).collect();
+    assert_eq!(plugin.name, "見本");
+    assert_eq!(plugin.description, "テストのための描画関数です。");
+    assert_eq!(labels, ["数", "倍率", "線", "色", "ゆらぎ"]);
+    assert_eq!(plugin.problem, None);
+}
+
+// 入力欄の最初の文字は、フィールドの既定値である。既定値のないseedは0である。
+#[test]
+fn the_first_texts_are_the_defaults_and_zero_for_a_seed_without_a_default() {
+    assert_eq!(texts(&[]), ["5", "1.5", "solid", "ff0000ff", "0"]);
+}
+
+// 既定値で描くと、SVGと、その大きさが返る。
+#[test]
+fn drawing_with_the_defaults_gives_the_svg_and_its_size() {
+    let outcome = draw(&[]);
+
+    let Outcome::Picture { svg, size } = outcome else {
+        panic!("{outcome:?}");
+    };
+    assert!(svg.contains("fill=\"#ff0000\""));
+    assert_eq!(
+        size,
+        SvgSize {
+            width: 50.0,
+            height: 50.0
+        }
+    );
+}
+
+// 入力欄の文字を変えると、その値が描画関数に渡る。
+#[test]
+fn the_values_of_the_changed_texts_reach_the_drawing_function() {
+    let svg = svg(&[
+        (0, "7"),
+        (1, "2.25"),
+        (2, "dashed"),
+        (3, "00ff0080"),
+        (4, "42"),
+    ]);
+
+    assert!(svg.contains("width=\"70\""));
+    assert!(svg.contains("fill=\"#00ff00\""));
+    assert!(svg.contains("<!-- 2.25 dashed 42 -->"));
+}
+
+// 型に合わない文字や、範囲の外の値の入力欄があると、描かず、そのフィールドの名前が返る。
+#[test]
+fn texts_that_are_no_value_of_their_field_are_named_and_nothing_is_drawn() {
+    assert_eq!(draw(&[(0, "five")]), Outcome::Unread(vec!["count".into()]));
+    assert_eq!(draw(&[(0, "21")]), Outcome::Unread(vec!["count".into()]));
+    assert_eq!(draw(&[(0, "")]), Outcome::Unread(vec!["count".into()]));
+    assert_eq!(draw(&[(1, "4.5")]), Outcome::Unread(vec!["scale".into()]));
+    assert_eq!(draw(&[(1, "NaN")]), Outcome::Unread(vec!["scale".into()]));
+    assert_eq!(draw(&[(2, "dotted")]), Outcome::Unread(vec!["line".into()]));
+    assert_eq!(draw(&[(3, "ff0000")]), Outcome::Unread(vec!["fill".into()]));
+    assert_eq!(draw(&[(4, "-1")]), Outcome::Unread(vec!["seed".into()]));
+    assert_eq!(
+        draw(&[(0, "x"), (4, "y")]),
+        Outcome::Unread(vec!["count".into(), "seed".into()])
+    );
+}
+
+// 数の前後の空白は、無視される。
+#[test]
+fn spaces_around_a_number_are_ignored() {
+    assert!(svg(&[(0, " 7 ")]).contains("width=\"70\""));
+}
+
+// 描画関数がバリデーションエラーを返すと、そのエラーが返る。
+#[test]
+fn the_validation_errors_of_the_drawing_function_are_given() {
+    let Outcome::Invalid(general) = draw(&[(1, "0")]) else {
+        panic!();
+    };
+    let Outcome::Invalid(of_field) = draw(&[(0, "11"), (2, "dashed")]) else {
+        panic!();
+    };
+
+    assert_eq!(general.len(), 1);
+    assert_eq!(general[0].name, "");
+    assert_eq!(general[0].message, "倍率が0では描けません。");
+    assert_eq!(of_field.len(), 1);
+    assert_eq!(of_field[0].name, "count");
+    assert_eq!(of_field[0].message, "破線は10個までです。");
+}
+
+// 描画関数がpanicすると、プレビューは終わらず、panicのメッセージが返る。その後も描ける。
+#[test]
+fn a_panic_of_the_drawing_function_gives_its_message_and_the_next_draw_works() {
+    assert_eq!(
+        draw(&[(0, "13")]),
+        Outcome::Panic("thirteen is unlucky".to_string())
+    );
+    assert!(matches!(draw(&[]), Outcome::Picture { .. }));
+}
+
+// ホストが断るSVGは、その問題が返る。
+#[test]
+fn an_svg_that_the_host_refuses_gives_its_problem() {
+    assert_eq!(draw(&[(0, "20")]), Outcome::Svg(SvgProblem::Unreadable));
+}
+
+// フィールドの定義がAPIの決まりを破っていると、その問題を持つ。
+#[test]
+fn fields_that_break_a_rule_of_the_api_give_the_problem() {
+    assert_eq!(
+        Plugin::of::<Broken>().problem,
+        Some(UsageProblem::Range)
+    );
+}
