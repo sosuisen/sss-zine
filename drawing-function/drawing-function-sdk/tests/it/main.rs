@@ -3,6 +3,7 @@
 mod arguments;
 mod call;
 mod color;
+mod derive;
 mod invalid;
 mod metadata;
 mod plugin;

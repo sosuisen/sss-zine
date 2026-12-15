@@ -1,7 +1,8 @@
 //! What the author of a drawing function plugin writes against.
 //!
-//! The author gives a type that implements [`Arguments`] and [`Draw`], and hands it to
-//! [`export!`].
+//! The author writes the arguments as a struct with `#[derive(Arguments)]`, implements
+//! [`Draw`] for it, and hands it to [`export!`]. A choice field is an enum with
+//! `#[derive(Choice)]`.
 
 // The code that `wit-bindgen` writes names this crate by its full path.
 extern crate self as drawing_function_sdk;
@@ -9,6 +10,7 @@ extern crate self as drawing_function_sdk;
 #[doc(hidden)]
 pub mod arguments;
 pub mod call;
+mod choice;
 mod color;
 mod invalid;
 #[doc(hidden)]
@@ -18,11 +20,13 @@ pub mod metadata;
 pub mod wasm;
 
 pub use arguments::{Arguments, Seed};
+pub use choice::Choice;
 pub use color::Color;
 pub use drawing_function_api::{
     Argument, ChoiceItem, Field, FieldType, UsageInfo, ValidationError, Value,
 };
-pub use invalid::Invalid;
+pub use drawing_function_sdk_macros::{Arguments, Choice};
+pub use invalid::{FieldName, Invalid};
 
 /// A drawing function: it draws an SVG from its arguments.
 pub trait Draw {

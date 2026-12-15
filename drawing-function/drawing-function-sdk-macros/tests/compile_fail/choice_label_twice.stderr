@@ -1,0 +1,5 @@
+error: an item has one `#[label(...)]`
+ --> tests/compile_fail/choice_label_twice.rs:6:5
+  |
+6 |     #[label("線")]
+  |     ^^^^^^^^^^^^^^
