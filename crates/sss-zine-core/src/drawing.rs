@@ -1,0 +1,140 @@
+use crate::ObjectId;
+use drawing_function_api::{Argument, Field, SvgSize, ValidationError, Value};
+
+/// A plugin that was in the folder of the drawing functions when the app started.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DrawingFunction {
+    /// The place of the plugin, relative to the folder of the drawing functions, with `/`.
+    pub plugin: String,
+    /// The metadata of the plugin. [`None`] when it could not be read.
+    pub metadata: Option<DrawingFunctionMetadata>,
+}
+
+/// The metadata of a plugin, for the person.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DrawingFunctionMetadata {
+    /// The name of the drawing function.
+    pub name: String,
+    /// The description of the drawing function. It can be empty.
+    pub description: String,
+}
+
+impl DrawingFunction {
+    /// Returns the name in the menu: the name in the metadata, or the file name of the plugin.
+    #[must_use]
+    pub fn menu_name(&self) -> &str {
+        match &self.metadata {
+            Some(metadata) => &metadata.name,
+            None => self.plugin.rsplit('/').next().unwrap_or(&self.plugin),
+        }
+    }
+}
+
+/// Why the fields of a plugin did not come back from `usage`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UsageFailure {
+    /// The plugin cannot be used: its file, its metadata, its checks or the call failed.
+    Unusable,
+    /// The plugin has no way of drawing for the plugin version that was asked for.
+    Incompatible,
+}
+
+/// What `draw` returned, after the host checked it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Drawing {
+    /// The SVG, as the plugin returned it.
+    pub svg: String,
+    /// The size that the root element of the SVG gives.
+    pub size: SvgSize,
+}
+
+/// Why `draw` gave no SVG.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DrawFailure {
+    /// The plugin did not accept the arguments. The errors are for the person.
+    Invalid(Vec<ValidationError>),
+    /// The call failed: the plugin cannot be used, the call broke or went over a limit, or the
+    /// SVG cannot be drawn.
+    Failed,
+}
+
+/// What the drawing options panel shows for the selected drawing (ADR 012).
+#[derive(Debug, Clone, PartialEq)]
+pub enum DrawingPanel {
+    /// The plugin was not in the folder of the drawing functions when the app started.
+    Missing,
+    /// The plugin cannot be used: `usage` failed.
+    Unusable,
+    /// The plugin has no way of drawing for the plugin version of the drawing.
+    Incompatible,
+    /// The inputs of the arguments.
+    Fields(DrawingFields),
+}
+
+/// The inputs of the arguments of the selected drawing.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DrawingFields {
+    /// The fields that `usage` returned, in the order of the inputs.
+    pub fields: Vec<Field>,
+    /// The values in the inputs, one for each field.
+    pub values: Vec<Value>,
+    /// Why the last `draw` with the values failed. [`None`] when it did not fail.
+    pub failure: Option<DrawFailure>,
+}
+
+/// Why a drawing was not added.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AddDrawingFailure {
+    /// The plugin cannot be used: `usage` failed.
+    Unusable,
+    /// `draw` with the default values failed.
+    Draw(DrawFailure),
+}
+
+#[derive(Debug, Clone)]
+pub(crate) enum PendingCall {
+    AddUsage {
+        plugin: String,
+        random: u32,
+    },
+    PanelUsage {
+        id: ObjectId,
+        random: u32,
+    },
+    PanelDraw {
+        id: ObjectId,
+        arguments: Vec<Argument>,
+    },
+    AddDraw {
+        plugin: String,
+        plugin_version: u32,
+        fields: Vec<Field>,
+        arguments: Vec<Argument>,
+    },
+}
+
+pub(crate) fn input_values(fields: &[Field], arguments: &[Argument], random: u32) -> Vec<Value> {
+    fields
+        .iter()
+        .map(|field| {
+            arguments
+                .iter()
+                .find(|argument| argument.name == field.name)
+                .map(|argument| &argument.value)
+                .filter(|value| field.field_type.accepts(value))
+                .cloned()
+                .unwrap_or_else(|| field.field_type.default_value(random))
+        })
+        .collect()
+}
+
+pub(crate) fn arguments_of(fields: &[Field], values: &[Value]) -> Vec<Argument> {
+    fields
+        .iter()
+        .zip(values)
+        .map(|(field, value)| Argument {
+            name: field.name.clone(),
+            value: value.clone(),
+        })
+        .collect()
+}

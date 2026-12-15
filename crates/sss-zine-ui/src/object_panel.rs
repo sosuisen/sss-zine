@@ -1,4 +1,7 @@
-use std::time::{Duration, Instant};
+use std::{
+    hash::{BuildHasher, Hasher, RandomState},
+    time::{Duration, Instant},
+};
 
 use freya::{elements::image::ImageHandle, prelude::*};
 use sss_zine_core::{
@@ -154,10 +157,15 @@ pub(crate) fn object_panel(
                             image_item(image, handles.of(image), delete),
                         ),
                         Object::Text(text) => (text.text().to_owned(), text_item(text, delete)),
+                        Object::Drawing(drawing) => (
+                            drawing.plugin().to_owned(),
+                            item_content().child(item_title(drawing.plugin().to_owned(), delete)),
+                        ),
                     };
                     let side = drop_side(sheet, drag, id);
                     panel_item(
                         id,
+                        object.as_drawing().is_some(),
                         selected == Some(id),
                         panel.drag,
                         store,
@@ -278,6 +286,7 @@ fn top_buttons(
 
 fn panel_item(
     id: ObjectId,
+    is_drawing: bool,
     is_selected: bool,
     mut panel_drag: State<Option<PanelDrag>>,
     store: State<Store>,
@@ -316,7 +325,15 @@ fn panel_item(
         .on_press(move |_| {
             let is_dragged = panel_drag.peek().is_some_and(|drag| drag.is_moving);
             if !is_dragged {
-                send(store, dispatcher, dialogs, ModelEvent::ObjectClicked(id));
+                let event = if is_drawing {
+                    ModelEvent::DrawingClicked {
+                        id,
+                        random: random_number(),
+                    }
+                } else {
+                    ModelEvent::ObjectClicked(id)
+                };
+                send(store, dispatcher, dialogs, event);
             }
         })
         .width(Size::fill())
@@ -428,4 +445,10 @@ const LINE_HEIGHT: f32 = 1.25;
 
 fn panel_label() -> Label {
     label().line_height(LINE_HEIGHT)
+}
+
+fn random_number() -> u32 {
+    let mut hasher = RandomState::new().build_hasher();
+    hasher.write_u64(0);
+    hasher.finish() as u32
 }

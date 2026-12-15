@@ -1,5 +1,7 @@
 use std::path::PathBuf;
 
+use drawing_function_api::Argument;
+
 use crate::Sheet;
 
 /// What the model asks the outside to do.
@@ -15,7 +17,7 @@ pub enum Effect {
 }
 
 /// What the model asks the screen to do.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum ScreenEffect {
     /// Ask the artist where to save the sheet, with the "save as" dialog of the OS.
     ///
@@ -111,4 +113,25 @@ pub enum FileEffect {
         /// The most bytes that the file may have.
         max_size: u64,
     },
+    /// Call `usage` of a plugin, and answer with
+    /// [`Event::UsageReturned`](crate::Event::UsageReturned).
+    CallUsage {
+        /// The place of the plugin, relative to the folder of the drawing functions, with `/`.
+        plugin: String,
+        /// The plugin version to ask for. [`None`] asks for the current one.
+        plugin_version: Option<u32>,
+    },
+    /// Call `draw` of a plugin, and answer with
+    /// [`Event::DrawReturned`](crate::Event::DrawReturned).
+    CallDraw {
+        /// The place of the plugin, relative to the folder of the drawing functions, with `/`.
+        plugin: String,
+        /// The plugin version to draw with.
+        plugin_version: u32,
+        /// The arguments, one for each field, in the order of the fields.
+        arguments: Vec<Argument>,
+    },
+    /// Read the folder of the drawing functions and the metadata of each plugin in it, and
+    /// answer with [`Event::DrawingFunctionsRead`](crate::Event::DrawingFunctionsRead).
+    ReadDrawingFunctions,
 }

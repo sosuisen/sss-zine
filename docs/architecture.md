@@ -41,7 +41,7 @@ GUIは、Freyaで作る（ADR 001）。
 | --- | --- | --- | --- |
 | `crates/drawing-function-api` | 描画関数のAPI | 描画関数のAPI（ADR 011）の型と、純粋な確かめを持つ。sss-zineのクレートに依存しない。 | なし |
 | `crates/drawing-function-host` | 描画関数のホスト | 描画関数のプラグイン（wasm）を確かめ、wasmtimeで実行する（ADR 011）。sss-zineのクレートに依存しない。 | `drawing-function-api` |
-| `crates/sss-zine-core` | コア | 状態の型と、状態を変えるロジックを定義する。イベントを受け取り、エフェクトを返す。 | なし |
+| `crates/sss-zine-core` | コア | 状態の型と、状態を変えるロジックを定義する。イベントを受け取り、エフェクトを返す。描画関数の値の型と確かめは、描画関数のAPIのものを使う（ADR 012）。 | `drawing-function-api` |
 | `crates/sss-zine-infra` | インフラ | ファイルを読み書きする。コアが返したファイルのエフェクトを実行する。 | `sss-zine-core` |
 | `crates/sss-zine-dispatcher` | ディスパッチャー | イベントをコアに渡す。コアが返したファイルのエフェクトをインフラに渡し、画面のエフェクトをUIに返す。状態の値を所有する`Store`を持つ。 | `sss-zine-infra`、`sss-zine-core` |
 | `crates/sss-zine-ui` | UI | 描き手の操作をイベントにして、ディスパッチャーに渡す。コアの状態を描く。画面のエフェクトを実行し、結果をイベントで返す。 | `sss-zine-dispatcher`、`sss-zine-core` |
@@ -50,11 +50,11 @@ GUIは、Freyaで作る（ADR 001）。
 クレートは、次の図で自分より右にあるクレートにだけ依存する。
 
 ```
-sss-zine ──→ sss-zine-ui ──→ sss-zine-dispatcher ──→ sss-zine-infra ──→ sss-zine-core
+sss-zine ──→ sss-zine-ui ──→ sss-zine-dispatcher ──→ sss-zine-infra ──→ sss-zine-core ──→ drawing-function-api
 ```
 
 `sss-zine-ui`は、`sss-zine-infra`に依存しない。
-`sss-zine-core`は、ほかのどのクレートにも、Freyaにも依存しない。
+`sss-zine-core`は、`drawing-function-api`のほかのどのクレートにも、Freyaにも依存しない。`drawing-function-host`（wasmtime）にも依存しない。
 Freyaに依存するのは、`sss-zine-ui`と`sss-zine`だけである。
 表の「依存するクレート」は、テスト用の依存を除く。
 
@@ -107,6 +107,7 @@ macOSのメニューバーの項目は、エントリーポイントが`MenuBar`
 ディスパッチャーは、それをインフラに渡す。このエフェクトに、答えのイベントはない。
 
 起動のときは、エントリーポイントが、インフラ、`Store`、ディスパッチャーの順に作り、UIに渡す。
+描画関数の一覧は、コアが持つ。起動を知らせるイベント（`Started`）に、コアは`drawing-functions`のフォルダーを読むエフェクトを返し、読んだ結果を一覧として持つ（ADR 012）。コアは、一覧にないプラグインを呼ばない。`Started`を送ることと、フォルダーを読むこと、プラグインを呼ぶことは、まだ実装していない（#228）。
 
 ## 外部とのやり取り
 

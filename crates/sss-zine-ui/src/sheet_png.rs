@@ -5,7 +5,8 @@ use freya_testing::TestingRunner;
 use sss_zine_core::{Object, Sheet};
 
 use crate::objects::{
-    ImageHandles, background_image_view, image_view, object_layer, sheet_paper, text_paragraph,
+    ImageHandles, background_image_view, drawing_frame_view, image_view, object_layer, sheet_paper,
+    text_paragraph,
 };
 
 const PNG_SCALE: f32 = 1.;
@@ -35,6 +36,7 @@ fn sheet_picture(sheet: &Sheet, handles: &ImageHandles) -> Rect {
             match object {
                 Object::Image(image) => image_view(image, handles.of(image), PNG_SCALE, layer),
                 Object::Text(text) => text_paragraph(text, PNG_SCALE, layer).into_element(),
+                Object::Drawing(drawing) => drawing_frame_view(drawing, PNG_SCALE, layer),
             }
         }))
 }

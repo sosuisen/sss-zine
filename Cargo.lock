@@ -4079,6 +4079,7 @@ dependencies = [
 name = "sss-zine-core"
 version = "0.0.0"
 dependencies = [
+ "drawing-function-api",
  "image",
  "serde",
  "serde_json",

@@ -14,8 +14,9 @@ use crate::{
     location_of,
     object_panel::{PanelDrag, PanelState, end_panel_drag, move_panel_drag, object_panel},
     objects::{
-        ImageHandles, TextFocuses, background_image_view, image_view, object_layer, resize_cursor,
-        resize_handle, selection_frame, sheet_paper, shown_handles, text_view,
+        ImageHandles, TextFocuses, background_image_view, drawing_frame_view, image_view,
+        object_layer, resize_cursor, resize_handle, selection_frame, sheet_paper, shown_handles,
+        text_view,
     },
     scroll_bars::{BAR_LAYER, Scrolling, scroll_bars},
     send,
@@ -234,7 +235,9 @@ fn use_selected_text_focus(
 ) {
     let text_focus = match store.read().model().selection() {
         Selection::TextSelected(id) => Some(text_focuses.of(id)),
-        Selection::NoSelection | Selection::ImageSelected(_) => None,
+        Selection::NoSelection | Selection::ImageSelected(_) | Selection::DrawingSelected(_) => {
+            None
+        }
     };
     let is_text_focused = text_focus.is_some_and(|text_focus| text_focus.is_focused());
     let is_tool_focused = text_tools.font_size_focus.is_focused()
@@ -733,6 +736,7 @@ fn sheet_rect(
                         text_view(text, scale, layer, focus).into_element()
                     }
                 }
+                Object::Drawing(drawing) => drawing_frame_view(drawing, scale, layer),
             }
         }))
         .maybe_child(selected_object.map(|object| {
@@ -744,7 +748,7 @@ fn sheet_rect(
                         .cursor(CursorIcon::Text)
                         .on_pointer_down(move |_| focus.request_focus())
                 }
-                Object::Image(_) => frame,
+                Object::Image(_) | Object::Drawing(_) => frame,
             }
         }))
         .children(resize_handles(
@@ -817,6 +821,9 @@ fn resize_handles(view: SheetViewState, model: &Model, scale: f32, bottom: usize
     let Some(object) = model.selected_object() else {
         return Vec::new();
     };
+    if object.as_drawing().is_some() {
+        return Vec::new();
+    }
     shown_handles(object.width(), object.height(), scale)
         .into_iter()
         .enumerate()

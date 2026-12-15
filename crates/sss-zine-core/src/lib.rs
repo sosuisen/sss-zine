@@ -5,6 +5,8 @@
 
 mod background_image;
 mod digits;
+mod drawing;
+mod drawing_object;
 mod effect;
 mod event;
 mod extension;
@@ -29,15 +31,23 @@ mod zoom;
 pub use background_image::{
     BackgroundFrame, BackgroundImage, BackgroundImageChoice, BackgroundPlacement,
 };
+pub use drawing::{
+    AddDrawingFailure, DrawFailure, Drawing, DrawingFields, DrawingFunction,
+    DrawingFunctionMetadata, DrawingPanel, UsageFailure,
+};
+pub use drawing_object::DrawingObject;
 pub use effect::{Effect, FileEffect, ScreenEffect};
-pub use event::{Event, ImageSelectedEvent, SelectedEvent, TextSelectedEvent};
+pub use event::{
+    DrawingSelectedEvent, Event, ImageSelectedEvent, SelectedEvent, TextSelectedEvent,
+};
 pub use extension::PNG_EXTENSION;
 pub use font_size::{FontSize, FontSizeError};
 pub use image_object::{ImageObject, ObjectId};
 pub use letter_spacing::{LetterSpacing, LetterSpacingError};
 pub use line_height::{LineHeight, LineHeightError};
 pub use model::{
-    Leave, Model, OpenFailure, SelectedImage, SelectedObject, SelectedText, Selection,
+    Leave, Model, OpenFailure, SelectedDrawing, SelectedImage, SelectedObject, SelectedText,
+    Selection,
 };
 pub use object::Object;
 pub use resize::ResizeHandle;
