@@ -190,8 +190,8 @@ UIが契約に違反するイベントを送らないことは、UIのテスト�
 ### このプロジェクトでの形
 
 次の道具を、プルリクエストの前に手元で回す。手元で回すのは、自分のOSで回せる範囲だけでよい。
-CI（GitHub Actions、`.github/workflows/ci.yml`）も、プルリクエストと`main`へのpushで、同じ道具を回す。CIは、WindowsとmacOSの両方で回す。整形、ドキュメント、カバレッジは、Windowsだけで回す。
-必須のチェックは、まとめのジョブ`ci`である。WindowsとmacOSのジョブが両方通ったときだけ通る。
+CI（GitHub Actions、`.github/workflows/ci.yml`）も、プルリクエストと`main`へのpushで、同じ道具を回す。CIは、WindowsとmacOSとLinuxで回す。整形、ドキュメント、カバレッジは、WindowsとLinuxだけで回す。
+必須のチェックは、まとめのジョブ`ci`である。Windows、macOS、Linuxのジョブが、すべて通ったときだけ通る。
 ただし、CIは、ミューテーションテストを回さない。時間がかかり、生き残りの多くは人が判断するためである。
 CIは、`tools/`のワークスペースを見ない。
 文書と`tools/`だけの変更では、CIは道具を回さずに通る。
