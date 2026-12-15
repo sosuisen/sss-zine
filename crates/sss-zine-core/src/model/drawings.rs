@@ -10,6 +10,10 @@ use crate::{
 impl Model {
     pub(super) fn choose_drawing_function(&mut self, plugin: String, random: u32) -> Vec<Effect> {
         assert!(
+            self.sheet.is_some(),
+            "contract: DrawingFunctionChosen must arrive after the sheet is made"
+        );
+        assert!(
             self.drawing_functions
                 .iter()
                 .any(|function| function.plugin == plugin),
