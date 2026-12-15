@@ -647,3 +647,17 @@ fn value_changed_without_the_inputs_breaks_the_contract() {
 
     change_value(&mut model, "points", Value::Integer(8));
 }
+
+// 台紙の上にない描画オブジェクトのクリックは、何もしない。削除した直後の項目へのクリックが、描き直しの前に届いたときである。
+#[test]
+fn click_on_a_deleted_drawing_does_nothing() {
+    let mut model = model_with_functions();
+    let added = add_drawing(&mut model, drawing(200., 100.));
+    model.handle(Event::ObjectDeleted(added.id()));
+
+    let effects = click_drawing(&mut model, added.id(), 9);
+
+    assert_eq!(effects, []);
+    assert_eq!(model.selection(), Selection::NoSelection);
+    assert_eq!(model.drawing_panel(), None);
+}
