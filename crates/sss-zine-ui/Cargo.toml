@@ -8,6 +8,7 @@ repository.workspace = true
 
 [dependencies]
 freya = { version = "0.5.4", features = ["engine"] }
+freya-skia-safe = { version = "0.104.0", default-features = false, features = ["svg"] }
 # Draws the sheet as a PNG image without a window (ADR 001).
 # The tests use it too.
 freya-testing = "0.5.4"
@@ -20,7 +21,8 @@ sss-zine-dispatcher = { path = "../sss-zine-dispatcher" }
 
 [dev-dependencies]
 accesskit = "0.25.2"
-image = { version = "0.25.10", default-features = false, features = ["png"] }
+flate2 = "1.1.11"
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp"] }
 sss-zine-infra = { path = "../sss-zine-infra" }
 tempfile = "3.27.0"
 # The tests make a save file of a newer version with it. The model uses the same version.

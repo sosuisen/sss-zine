@@ -4155,7 +4155,9 @@ name = "sss-zine-ui"
 version = "0.0.0"
 dependencies = [
  "accesskit",
+ "flate2",
  "freya",
+ "freya-skia-safe",
  "freya-testing",
  "futures-channel",
  "futures-util",
