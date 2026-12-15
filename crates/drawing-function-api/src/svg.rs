@@ -43,7 +43,7 @@ pub fn svg_size(svg: &str) -> Result<SvgSize, SvgProblem> {
             }
             Event::Empty(element) => enter(&element, depth + 1, &mut size)?,
             Event::End(_) => depth = depth.saturating_sub(1),
-            Event::Eof => return size.ok_or(SvgProblem::Unreadable),
+            Event::Eof => return size.filter(|_| depth == 0).ok_or(SvgProblem::Unreadable),
             _ => {}
         }
     }
