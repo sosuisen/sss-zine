@@ -1,8 +1,10 @@
 use std::path::PathBuf;
 
+use drawing_function_api::UsageInfo;
+
 use crate::{
     BackgroundImageChoice, FontSize, Leave, LetterSpacing, LineHeight, ObjectId, ResizeHandle,
-    RgbColor, ShadowBlur, ShadowOffset, SheetSize, TextAlign, Zoom,
+    RgbColor, ShadowBlur, ShadowOffset, SheetSize, TextAlign, UsageFailure, Zoom,
 };
 
 /// What the outside tells the model: what the artist did, and the answers to the effects.
@@ -125,6 +127,13 @@ pub enum Event {
         /// A random number for the seeds without a default value.
         random: u32,
     },
+    /// The call that [`FileEffect::CallUsage`](crate::FileEffect::CallUsage) asked for
+    /// returned.
+    ///
+    /// While a drawing is being added, the model asks to draw with the default values of the
+    /// fields, with [`FileEffect::CallDraw`](crate::FileEffect::CallDraw).
+    /// This event must arrive only after [`FileEffect::CallUsage`](crate::FileEffect::CallUsage).
+    UsageReturned(Result<UsageInfo, UsageFailure>),
     /// The artist clicked an object in the object panel.
     ///
     /// The object is selected. A click on the selected object does nothing.

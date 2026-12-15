@@ -5,6 +5,7 @@
 
 mod background_image;
 mod digits;
+mod drawing;
 mod effect;
 mod event;
 mod extension;
@@ -29,6 +30,7 @@ mod zoom;
 pub use background_image::{
     BackgroundFrame, BackgroundImage, BackgroundImageChoice, BackgroundPlacement,
 };
+pub use drawing::UsageFailure;
 pub use effect::{Effect, FileEffect, ScreenEffect};
 pub use event::{Event, ImageSelectedEvent, SelectedEvent, TextSelectedEvent};
 pub use extension::PNG_EXTENSION;

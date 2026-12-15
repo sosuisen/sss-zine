@@ -60,7 +60,7 @@ impl Infra {
                 let bytes = read_within(&path, max_size);
                 Some(Event::SaveFileRead { path, bytes })
             }
-            FileEffect::CallUsage { .. } => None,
+            FileEffect::CallUsage { .. } | FileEffect::CallDraw { .. } => None,
         }
     }
 
