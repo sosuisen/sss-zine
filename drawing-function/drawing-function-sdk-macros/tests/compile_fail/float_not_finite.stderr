@@ -1,5 +1,5 @@
 error: the limits and the default of a float field are finite
- --> tests/compile_fail/float_not_finite.rs:7:5
+ --> tests/compile_fail/float_not_finite.rs:6:44
   |
-7 |     scale: f64,
-  |     ^^^^^
+6 |     #[field(label = "倍率", min = 0.0, max = 1e999, default = 0.5)]
+  |                                              ^^^^^

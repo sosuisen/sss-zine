@@ -1,4 +1,3 @@
-use syn::spanned::Spanned;
 use syn::{Error, Expr, ExprLit, ExprUnary, Lit, LitFloat, LitInt, LitStr, Result, UnOp};
 
 pub fn string(expr: &Expr) -> Result<LitStr> {
@@ -7,7 +6,7 @@ pub fn string(expr: &Expr) -> Result<LitStr> {
             lit: Lit::Str(text),
             ..
         }) => Ok(text.clone()),
-        _ => Err(Error::new(expr.span(), "expected a string literal")),
+        _ => Err(Error::new_spanned(expr, "expected a string literal")),
     }
 }
 
@@ -31,17 +30,17 @@ fn number(expr: &Expr) -> Result<(bool, Number<'_>)> {
             lit: Lit::Float(digits),
             ..
         }) => Ok((false, Number::Float(digits))),
-        _ => Err(Error::new(expr.span(), "expected a number literal")),
+        _ => Err(Error::new_spanned(expr, "expected a number literal")),
     }
 }
 
 pub fn integer(expr: &Expr) -> Result<i32> {
     let (negative, Number::Integer(digits)) = number(expr)? else {
-        return Err(Error::new(expr.span(), "expected an integer literal"));
+        return Err(Error::new_spanned(expr, "expected an integer literal"));
     };
     let value = digits.base10_parse::<i64>()?;
     i32::try_from(if negative { -value } else { value })
-        .map_err(|_| Error::new(expr.span(), "the value does not fit in i32"))
+        .map_err(|_| Error::new_spanned(expr, "the value does not fit in i32"))
 }
 
 pub fn float(expr: &Expr) -> Result<f64> {
@@ -59,8 +58,8 @@ pub fn unsigned(expr: &Expr) -> Result<u32> {
             lit: Lit::Int(digits),
             ..
         }) => digits.base10_parse::<u32>(),
-        _ => Err(Error::new(
-            expr.span(),
+        _ => Err(Error::new_spanned(
+            expr,
             "expected an integer literal from 0",
         )),
     }

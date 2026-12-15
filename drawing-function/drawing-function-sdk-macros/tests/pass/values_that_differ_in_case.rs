@@ -10,5 +10,8 @@ enum Line {
 }
 
 fn main() {
-    assert_eq!(Line::from_value("solid").map(|line| line.value()), Some("solid"));
+    assert_eq!(
+        Line::from_value("solid").map(|line| line.value()),
+        Some("solid")
+    );
 }
