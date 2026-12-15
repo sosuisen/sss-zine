@@ -33,7 +33,7 @@ fn a_nan_made_in_a_plugin_has_the_same_bits_on_every_machine() {
     assert!(draw("nan").contains(&format!("<!-- {canonical} {canonical} {canonical} -->")));
 }
 
-// 小数の計算（三角関数、平方根、べき乗、指数、対数）の結果は、どの機械でも、コミットしてある結果と1ビットも違わない。
+// 小数の計算（三角関数、逆正接、平方根、べき乗、指数、対数、割り算）の結果は、どの機械でも、コミットしてある結果と1ビットも違わない。
 #[test]
 fn float_results_are_the_same_on_every_machine() {
     assert_eq!(draw("floats"), EXPECTED_FLOATS.trim_end());
