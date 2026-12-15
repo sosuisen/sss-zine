@@ -53,3 +53,14 @@ fn a_reference_to_a_clip_path_adds_its_amount_times_the_weight_of_a_clip_path() 
 
     assert_eq!(check_svg_limits(&source), Ok(1 + 1 + 3 * 40));
 }
+
+// `mask`の参照は、先の`<mask>`の描く量に、マスクの重み（1000）を足して足す。
+#[test]
+fn a_reference_to_a_mask_adds_its_amount_plus_the_weight_of_a_mask() {
+    let source = svg(concat!(
+        r#"<defs><mask id="m"><rect/><rect/></mask></defs>"#,
+        r##"<rect mask="url(#m)"/>"##,
+    ));
+
+    assert_eq!(check_svg_limits(&source), Ok(1 + 1 + 3 + 1000));
+}
