@@ -374,7 +374,7 @@ fn fields_that_break_a_rule_of_the_api_are_reported_in_the_column() {
 // 画面の倍率が2倍のとき、絵は、画面の画素の数で描かれる。画面の1画素の幅の線が、混ざらずに描かれる。
 #[test]
 fn the_picture_is_drawn_with_the_pixels_of_the_screen_at_a_display_scale_of_two() {
-    let mut runner = show_scaled::<Sample>(WINDOW, 2.);
+    let mut runner = show_scaled::<Sample>((WINDOW.0 * 2., WINDOW.1 * 2.), 2.);
 
     let line = (COLUMN_WIDTH * 2. + 900., 400.);
     assert_eq!(painted_color(&mut runner, line), BLUE);
