@@ -1,5 +1,7 @@
 //! The tests of the dispatcher.
 
+mod drawing_functions;
+
 use std::{
     fs,
     path::{Path, PathBuf},

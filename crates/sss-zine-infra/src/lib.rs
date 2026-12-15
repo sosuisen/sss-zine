@@ -3,21 +3,40 @@
 //! This crate runs the effects that the model (`sss-zine-core`) returns.
 //! It does not depend on the GUI library.
 
+mod drawing_functions;
+
 use std::{
+    cell::RefCell,
+    fmt,
     fs::{self, File},
     io::{self, Read, Write},
     path::{Path, PathBuf},
+    rc::Rc,
 };
 
+use drawing_function_host::Host;
 use sss_zine_core::{Event, FileEffect};
 use tempfile::NamedTempFile;
 
 const SETTINGS_FILE_NAME: &str = "settings.json";
+const DRAWING_FUNCTIONS_DIR_NAME: &str = "drawing-functions";
 
-/// The files that the app reads and writes.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// The files that the app reads and writes, and the drawing function plugins that it runs.
+///
+/// A clone shares the compiled plugins with the original.
+#[derive(Clone)]
 pub struct Infra {
     settings_dir: PathBuf,
+    host: Rc<RefCell<Host>>,
+}
+
+impl fmt::Debug for Infra {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("Infra")
+            .field("settings_dir", &self.settings_dir)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Infra {
@@ -25,6 +44,7 @@ impl Infra {
     pub fn new(settings_dir: impl Into<PathBuf>) -> Self {
         Self {
             settings_dir: settings_dir.into(),
+            host: Rc::default(),
         }
     }
 
@@ -60,10 +80,34 @@ impl Infra {
                 let bytes = read_within(&path, max_size);
                 Some(Event::SaveFileRead { path, bytes })
             }
-            FileEffect::ReadDrawingFunctions
-            | FileEffect::CallUsage { .. }
-            | FileEffect::CallDraw { .. } => None,
+            FileEffect::ReadDrawingFunctions => Some(Event::DrawingFunctionsRead(
+                drawing_functions::list(&self.drawing_functions_dir()),
+            )),
+            FileEffect::CallUsage {
+                plugin,
+                plugin_version,
+            } => Some(Event::UsageReturned(drawing_functions::usage(
+                &mut self.host.borrow_mut(),
+                &self.drawing_functions_dir(),
+                &plugin,
+                plugin_version,
+            ))),
+            FileEffect::CallDraw {
+                plugin,
+                plugin_version,
+                arguments,
+            } => Some(Event::DrawReturned(drawing_functions::draw(
+                &mut self.host.borrow_mut(),
+                &self.drawing_functions_dir(),
+                &plugin,
+                plugin_version,
+                &arguments,
+            ))),
         }
+    }
+
+    fn drawing_functions_dir(&self) -> PathBuf {
+        self.settings_dir.join(DRAWING_FUNCTIONS_DIR_NAME)
     }
 
     fn settings_file(&self) -> PathBuf {

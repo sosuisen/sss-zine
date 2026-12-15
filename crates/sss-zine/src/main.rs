@@ -11,7 +11,7 @@ use std::path::PathBuf;
 
 use freya::{engine::prelude::FontMgr, prelude::*};
 
-use sss_zine_dispatcher::{Dispatcher, Store};
+use sss_zine_dispatcher::Dispatcher;
 use sss_zine_infra::Infra;
 use sss_zine_ui::{AppExit, Clock, FileDialogs, FontFamilies};
 #[cfg(windows)]
@@ -21,8 +21,8 @@ const SETTINGS_DIR_NAME: &str = ".sss-zine";
 
 fn main() {
     let infra = Infra::new(settings_dir());
-    let store = Store::new(&infra);
     let dispatcher = Dispatcher::new(infra);
+    let store = dispatcher.start();
     let families = FontFamilies::new(FontMgr::default().family_names());
     let exit = AppExit::platform();
     let close_guard = exit.clone();
