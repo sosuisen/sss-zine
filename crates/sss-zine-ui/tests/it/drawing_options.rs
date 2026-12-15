@@ -260,6 +260,37 @@ fn swatch(runner: &TestingRunner, name: &str) -> Area {
         .unwrap_or_else(|| panic!("missing the swatch: {name}"))
 }
 
+const POPUP_WIDTH: f32 = 220.;
+const COLOR_AREA_HEIGHT: f32 = 140.;
+
+trait Point {
+    fn at(&self, x: f32, y: f32) -> (f32, f32);
+}
+
+impl Point for Area {
+    fn at(&self, x: f32, y: f32) -> (f32, f32) {
+        (self.left + self.width * x, self.top + self.height * y)
+    }
+}
+
+fn color_area(runner: &TestingRunner) -> Area {
+    let popup = runner
+        .find(|node, element| {
+            Rect::try_downcast(element)
+                .filter(|_| (node.layout().area.width() - POPUP_WIDTH).abs() < 0.5)
+                .map(|_| area_of(&node))
+        })
+        .expect("the color picker is not open");
+    runner
+        .find(|node, element| {
+            let area = area_of(&node);
+            Rect::try_downcast(element)
+                .filter(|_| (area.height - COLOR_AREA_HEIGHT).abs() < 0.5 && inside(popup, area))
+                .map(|_| area)
+        })
+        .expect("missing the area of colors")
+}
+
 // colorの欄は、色を選ぶ部品である。色を選ぶと、赤、緑、青が選んだ色になり、不透明度は今の値のまま、引数が変わる。
 #[test]
 fn picked_color_changes_red_green_and_blue_and_keeps_the_opacity() {
@@ -275,7 +306,8 @@ fn picked_color_changes_red_green_and_blue_and_keeps_the_opacity() {
     let swatch = swatch(&runner, "Fill");
 
     click(&mut runner, swatch.center());
-    click(&mut runner, (swatch.left - 12., swatch.top + 12.));
+    let colors = color_area(&runner);
+    click(&mut runner, colors.at(0.95, 0.05));
     click(&mut runner, (5., 5.));
 
     let (arguments, svg) = saved_drawing(&mut runner, &saved);
@@ -438,8 +470,9 @@ fn color_picker_stays_open_while_colors_are_picked() {
     let swatch = swatch(&runner, "Fill");
 
     click(&mut runner, swatch.center());
-    click(&mut runner, (swatch.left - 12., swatch.top + 12.));
-    click(&mut runner, (swatch.left - 200., swatch.top + 140.));
+    let colors = color_area(&runner);
+    click(&mut runner, colors.at(0.95, 0.05));
+    click(&mut runner, colors.at(0.05, 0.95));
     click(&mut runner, (5., 5.));
 
     let (arguments, _) = saved_drawing(&mut runner, &saved);
