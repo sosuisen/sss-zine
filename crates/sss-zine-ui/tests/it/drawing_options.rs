@@ -449,3 +449,18 @@ fn color_picker_stays_open_while_colors_are_picked() {
     assert!((0..3).all(|index| channel(index * 2) < 60), "{fill}");
     assert_eq!(&fill[6..], "80", "{fill}");
 }
+
+// どの入力欄とも名前の合わないエラーも、名前の空のエラーと同じく、最初の入力欄の上に出る。
+#[test]
+fn error_for_an_unknown_field_is_shown_above_the_fields() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = with_saved_drawing_in_a_tall_window(&dir);
+
+    press(&mut runner, "STAR");
+    press(&mut runner, "UNKNOWN-INVALID");
+
+    let message =
+        label_area(&runner, |text| text == "no field has this name").expect("missing the error");
+    let first = group_area(&runner, LABELS[0]).unwrap();
+    assert!(message.bottom() <= first.top, "{message:?} {first:?}");
+}
