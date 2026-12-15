@@ -168,9 +168,10 @@ fn validation_errors_within_the_limits_of_the_host_are_given_and_a_long_text_is_
     assert!(!host_takes(&[error("x", &long)]));
 }
 
-// ホストが断るSVG（長すぎる、入れ子が深すぎる）は、その問題が返る。
+// ホストが断るSVG（長すぎる、入れ子が深すぎる、描く量が多すぎる）は、その問題が返る。
 #[test]
 fn an_svg_over_a_limit_of_the_host_gives_its_problem() {
     assert_eq!(draw(&[(0, "17")]), Outcome::Svg(SvgProblem::TooLong));
     assert_eq!(draw(&[(0, "18")]), Outcome::Svg(SvgProblem::TooDeep));
+    assert_eq!(draw(&[(0, "16")]), Outcome::Svg(SvgProblem::TooMuchToDraw));
 }

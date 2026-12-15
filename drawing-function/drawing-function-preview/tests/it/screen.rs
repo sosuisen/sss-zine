@@ -575,7 +575,7 @@ fn a_panic_without_a_text_says_so_in_the_place_of_the_picture() {
     assert!(title.bottom() <= label_area(&runner, "(no message)").top);
 }
 
-// 長すぎるSVGと、入れ子が深すぎるSVGは、それぞれの文が絵の所に出る。
+// 長すぎるSVG、入れ子が深すぎるSVG、描く量が多すぎるSVGは、それぞれの文が絵の所に出る。
 #[test]
 fn an_svg_over_a_limit_of_the_host_is_reported_in_the_place_of_the_picture() {
     let mut runner = show();
@@ -591,5 +591,13 @@ fn an_svg_over_a_limit_of_the_host_is_reported_in_the_place_of_the_picture() {
         "The app refuses this SVG: its elements are nested deeper than the limit.",
     );
 
-    assert!(long.right() <= COLUMN_LEFT && deep.right() <= COLUMN_LEFT);
+    retype(&mut runner, "数", "16");
+    let heavy = label_area(
+        &runner,
+        "The app refuses this SVG: it has more to draw than the limit.",
+    );
+
+    assert!(
+        long.right() <= COLUMN_LEFT && deep.right() <= COLUMN_LEFT && heavy.right() <= COLUMN_LEFT
+    );
 }

@@ -40,6 +40,12 @@ fn draw_returns_the_svg_and_its_size() {
     );
 }
 
+// drawは、SVGの描く量も返す。星のSVGは、ルートとパスの2である。
+#[test]
+fn draw_returns_the_drawing_amount_of_the_svg() {
+    assert_eq!(draw("star").unwrap().amount, 2);
+}
+
 // drawは、引数の値をプラグインに渡す。同じ引数からは、同じSVGが返る。
 #[test]
 fn draw_passes_the_arguments_to_the_plugin() {
@@ -113,7 +119,7 @@ fn draw_fails_when_the_plugin_takes_too_much_memory() {
     assert_eq!(draw("memory"), Err(DrawFailure::Failed));
 }
 
-// 幅と高さを読めないSVG、深すぎるSVG、長すぎるSVGは、理由と一緒に失敗になる。
+// 幅と高さを読めないSVG、深すぎるSVG、長すぎるSVG、描く量が上限を超えるSVGは、理由と一緒に失敗になる。
 #[test]
 fn draw_fails_for_an_svg_that_the_host_must_not_draw() {
     assert_eq!(
@@ -122,6 +128,10 @@ fn draw_fails_for_an_svg_that_the_host_must_not_draw() {
     );
     assert_eq!(draw("deep"), Err(DrawFailure::Svg(SvgProblem::TooDeep)));
     assert_eq!(draw("long"), Err(DrawFailure::Svg(SvgProblem::TooLong)));
+    assert_eq!(
+        draw("heavy"),
+        Err(DrawFailure::Svg(SvgProblem::TooMuchToDraw))
+    );
 }
 
 // 読み込んでいない場所のdrawは失敗になる。

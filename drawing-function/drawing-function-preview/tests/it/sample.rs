@@ -111,6 +111,12 @@ impl Draw for Sample {
                 "</g>".repeat(200)
             ));
         }
+        if self.count == 16 {
+            return Ok(format!(
+                "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"10\">{}</svg>",
+                "<g/>".repeat(100_000)
+            ));
+        }
         if self.count == 17 {
             return Ok(format!(
                 "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"10\"><!--{}--></svg>",
