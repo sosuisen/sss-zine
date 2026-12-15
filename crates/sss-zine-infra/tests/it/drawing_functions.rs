@@ -305,3 +305,20 @@ fn reading_the_list_does_not_compile_the_plugins() {
         Event::UsageReturned(Err(UsageFailure::Unusable))
     );
 }
+
+// 名前に`\`を含むファイルとフォルダーは、一覧に並ばない。そのような場所のプラグインは呼べないためである。
+#[cfg(unix)]
+#[test]
+fn reading_skips_names_with_a_backslash() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "kept.wasm", PROBE);
+    put(dir.path(), "a\\b.wasm", PROBE);
+    put(dir.path(), "c\\d/star.wasm", PROBE);
+
+    let plugins: Vec<String> = read(&Infra::new(dir.path()))
+        .into_iter()
+        .map(|function| function.plugin)
+        .collect();
+
+    assert_eq!(plugins, ["kept.wasm"]);
+}
