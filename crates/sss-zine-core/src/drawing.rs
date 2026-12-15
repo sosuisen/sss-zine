@@ -109,6 +109,21 @@ pub(crate) enum PendingCall {
     },
 }
 
+pub(crate) fn input_values(fields: &[Field], arguments: &[Argument], random: u32) -> Vec<Value> {
+    fields
+        .iter()
+        .map(|field| {
+            arguments
+                .iter()
+                .find(|argument| argument.name == field.name)
+                .map(|argument| &argument.value)
+                .filter(|value| field.field_type.accepts(value))
+                .cloned()
+                .unwrap_or_else(|| field.field_type.default_value(random))
+        })
+        .collect()
+}
+
 pub(crate) fn default_arguments(fields: &[Field], random: u32) -> Vec<Argument> {
     fields
         .iter()

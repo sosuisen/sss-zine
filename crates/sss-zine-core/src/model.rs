@@ -7,7 +7,7 @@ use crate::{
     Drawing, DrawingFields, DrawingFunction, DrawingObject, DrawingPanel, Effect, Event,
     FileEffect, ImageObject, ImageSelectedEvent, Object, ObjectId, RgbColor, ScreenEffect,
     SelectedEvent, Sheet, SheetSize, TextObject, TextSelectedEvent, UsageFailure,
-    drawing::{PendingCall, default_arguments},
+    drawing::{PendingCall, default_arguments, input_values},
     extension::{PNG_EXTENSION, with_extension},
     image_object::{DecodedImage, decode},
     scroll::{ScrollAxis, ScrollBar},
@@ -942,9 +942,16 @@ impl Model {
             Some(PendingCall::AddUsage { plugin, random }) => {
                 self.usage_returned_to_add(plugin, random, result)
             }
-            Some(PendingCall::PanelUsage { .. }) => {
+            Some(PendingCall::PanelUsage { id, random }) => {
                 self.drawing_panel = match result {
-                    Ok(_) => None,
+                    Ok(usage) => {
+                        let arguments = self.drawing(id).arguments();
+                        Some(DrawingPanel::Fields(DrawingFields {
+                            values: input_values(&usage.fields, arguments, random),
+                            fields: usage.fields,
+                            failure: None,
+                        }))
+                    }
                     Err(UsageFailure::Unusable) => Some(DrawingPanel::Unusable),
                     Err(UsageFailure::Incompatible) => Some(DrawingPanel::Incompatible),
                 };
@@ -1103,6 +1110,18 @@ impl Model {
             self.artist_acted();
         }
         self.select(selection);
+    }
+
+    fn drawing(&self, id: ObjectId) -> &DrawingObject {
+        self.sheet
+            .as_ref()
+            .and_then(|sheet| {
+                sheet
+                    .objects
+                    .iter()
+                    .find_map(|object| object.as_drawing().filter(|drawing| drawing.id == id))
+            })
+            .expect("contract: the drawing is on the sheet")
     }
 
     fn click_drawing(&mut self, id: ObjectId, random: u32) -> Vec<Effect> {
