@@ -12,9 +12,9 @@ pub static METADATA: [u8; 77] =
 
 static CALLS: AtomicU32 = AtomicU32::new(0);
 
-const MODES: [&str; 12] = [
+const MODES: [&str; 14] = [
     "star", "loop", "memory", "invalid", "empty-invalid", "long-message", "no-size", "deep", "long",
-    "calls", "long-name", "many-errors",
+    "calls", "long-name", "many-errors", "nan", "floats",
 ];
 
 fn integer(name: &str, min: i32, max: i32, default: i32) -> Field {
@@ -59,6 +59,17 @@ fn svg(width: u32, body: &str) -> String {
     format!(
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="200" viewBox="0 0 200 200">{body}</svg>"#
     )
+}
+
+fn floats(count: i32, step: f64) -> String {
+    (1..=count)
+        .flat_map(|index| {
+            let x = step * f64::from(index);
+            [x.sin(), x.cos(), x.tan(), x.sqrt(), x.powf(1.7), x.exp(), x.ln(), x.atan2(step), x / 3.0]
+        })
+        .map(|value| format!("{:016x}", value.to_bits()))
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 fn star(points: i32, ratio: f64, fill: &str) -> String {
@@ -132,6 +143,13 @@ impl Guest for Probe {
             "many-errors" => Err(DrawError::Invalid(
                 (0..65).map(|_| ValidationError { name: String::new(), message: "m".to_string() }).collect(),
             )),
+            "nan" => {
+                let zero = ratio - ratio;
+                let infinity = ratio / zero;
+                let bits = [zero / zero, (-ratio).sqrt(), infinity - infinity].map(|nan| format!("{:016x}", nan.to_bits()));
+                Ok(svg(1, &format!("<!-- {} -->", bits.join(" "))))
+            }
+            "floats" => Ok(svg(1, &format!("<!-- {} -->", floats(points, ratio)))),
             _ => Ok(star(points, ratio, &fill)),
         }
     }
