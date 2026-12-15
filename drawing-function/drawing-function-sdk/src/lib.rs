@@ -44,6 +44,8 @@ pub trait Draw {
 ///
 /// The crate does not compile when the name, the description or the plugin version breaks a
 /// rule of the API.
+// rustfmt cannot read the call of `export_guest!`, and it moves that line on every run.
+#[rustfmt::skip]
 #[macro_export]
 macro_rules! export {
     ($plugin:ty) => {
@@ -87,7 +89,7 @@ macro_rules! export {
                 {
                     $crate::wasm::draw::<DrawingFunction>(plugin_version, &arguments)
                 }
-    }
+            }
 
             $crate::wasm::export_guest!(DrawingFunctionGlue with_types_in $crate::wasm);
         };
