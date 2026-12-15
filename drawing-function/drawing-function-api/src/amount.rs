@@ -48,6 +48,7 @@ struct Node {
     kind: Kind,
     children: Vec<usize>,
     references: Vec<String>,
+    paints: Vec<String>,
 }
 
 #[derive(Default)]
@@ -62,16 +63,21 @@ impl Tree {
     pub fn open(&mut self, element: &BytesStart) {
         let index = self.nodes.len();
         let mut references = Vec::new();
+        let mut paints = Vec::new();
         for attribute in element.attributes().flatten() {
-            if attribute.key.as_ref() == "id" {
-                self.ids.insert(attribute.value.to_string(), index);
+            match attribute.key.as_ref() {
+                "id" => {
+                    self.ids.insert(attribute.value.to_string(), index);
+                }
+                "fill" | "stroke" => paints.extend(ids_in(&attribute.value)),
+                _ => references.extend(ids_in(&attribute.value)),
             }
-            references.extend(ids_in(&attribute.value));
         }
         self.nodes.push(Node {
             kind: Kind::of(element.local_name().as_ref()),
             children: Vec::new(),
             references,
+            paints,
         });
         match self.open.last() {
             Some(&parent) => self.nodes[parent].children.push(index),
@@ -90,6 +96,16 @@ impl Tree {
 
     fn of(&self, index: usize) -> u32 {
         let node = &self.nodes[index];
+        let base = self.base(node);
+        base + node
+            .paints
+            .iter()
+            .filter_map(|id| self.ids.get(id))
+            .map(|&target| self.of(target) * base)
+            .sum::<u32>()
+    }
+
+    fn base(&self, node: &Node) -> u32 {
         1 + node
             .children
             .iter()
