@@ -3,7 +3,7 @@ use std::{cell::RefCell, collections::HashMap, mem, rc::Rc};
 use freya::{
     elements::image::ImageHandle,
     engine::prelude::{
-        FontMgr, raster_n32_premul,
+        raster_n32_premul,
         svg::{
             Dom, PreserveAspectRatio,
             preserve_aspect_ratio::{Align, Scale},
@@ -12,7 +12,7 @@ use freya::{
     prelude::Bytes,
 };
 use skia_safe::{
-    Codec, Data, Typeface,
+    Codec, Data, FontMgr, Typeface,
     resources::{
         ImageAsset, ResourceProvider,
         helpers::{ResourceKind, identify_resource_kind},
