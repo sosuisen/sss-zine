@@ -307,3 +307,22 @@ fn resizing_an_image_freely_forgets_a_failed_save() {
 
     assert!(!model.has_save_failed());
 }
+
+// 比を保たないリサイズでも、画像の辺のハンドルは、その向きだけ伸び縮みする。使わない向きの値は、無視される。最初の画像は、左が400、上が350、右が600、下が450である。
+#[test]
+fn side_handle_of_an_image_stretches_only_its_own_direction_when_the_resize_is_free() {
+    let cases = [
+        (ResizeHandle::Top, (999., 330.), (400, 330, 200, 120)),
+        (ResizeHandle::Right, (640., 999.), (400, 350, 240, 100)),
+        (ResizeHandle::Bottom, (999., 480.), (400, 350, 200, 130)),
+        (ResizeHandle::Left, (380., 999.), (380, 350, 220, 100)),
+    ];
+
+    for (handle, to, expected) in cases {
+        let mut model = model_with_image();
+
+        resize_freely(&mut model, handle, to);
+
+        assert_eq!(frames(&model), [expected], "{handle:?}");
+    }
+}
