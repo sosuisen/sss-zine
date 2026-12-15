@@ -333,10 +333,24 @@ fn the_frame_of_a_very_wide_svg_is_one_pixel_high() {
 // 絵の場所が余白より小さいときは、枠も、描けないという文も、出ない。
 #[test]
 fn a_place_smaller_than_the_margins_shows_no_frame_and_no_message() {
-    let runner = show_in::<Sample>((COLUMN_WIDTH + 20., 300.));
+    for window in [(COLUMN_WIDTH + 20., 300.), (WINDOW.0, 20.)] {
+        let runner = show_in::<Sample>(window);
 
-    assert!(picture_area(&runner).is_none());
-    assert!(label_areas(&runner, "The app cannot draw this SVG.").is_empty());
+        assert!(picture_area(&runner).is_none(), "{window:?}");
+        assert!(label_areas(&runner, "The app cannot draw this SVG.").is_empty());
+    }
+}
+
+// 余白を引いた絵の場所が、画面の1画素だけあれば、枠は出る。
+#[test]
+fn a_place_with_one_pixel_between_the_margins_shows_the_frame() {
+    let narrow = show_in::<Sample>((COLUMN_WIDTH + 25., 300.));
+    let frame = picture_area(&narrow).expect("missing the picture");
+    assert_eq!((frame.left, frame.width, frame.height), (MARGIN, 1., 1.));
+
+    let low = show_in::<Sample>((WINDOW.0, 25.));
+    let frame = picture_area(&low).expect("missing the picture");
+    assert_eq!((frame.top, frame.width, frame.height), (MARGIN, 1., 1.));
 }
 
 // 縦長の窓では、比を保つ枠は、幅に合わせた大きさで、上下の中央にある。
