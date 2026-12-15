@@ -355,3 +355,15 @@ fn panel_item_of_a_drawing_without_a_picture_has_no_thumbnail() {
 
     assert_eq!(labelled_areas(&runner, THUMBNAIL), []);
 }
+
+// ルートの要素の大きさが読めないSVGの描画オブジェクトは、絵を描かず、枠だけを出す。幅を割合で書いたSVGの項目には、サムネイルが出ない。
+#[test]
+fn drawing_with_an_svg_of_no_size_shows_only_its_frame() {
+    let dir = TempDir::new().unwrap();
+    let svg = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="10" viewBox="0 0 10 10">{RED_SQUARE}</svg>"#
+    );
+    let runner = opened(&dir, &svg, 1.);
+
+    assert_eq!(labelled_areas(&runner, THUMBNAIL), []);
+}
