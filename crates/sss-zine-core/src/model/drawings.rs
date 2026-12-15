@@ -181,14 +181,16 @@ impl Model {
         if self.selection == Selection::DrawingSelected(id) {
             return Vec::new();
         }
-        let drawing = self
+        let Some(drawing) = self
             .sheet
             .as_ref()
             .expect("contract: DrawingClicked must not arrive before the sheet is made")
             .objects
             .iter()
             .find_map(|object| object.as_drawing().filter(|drawing| drawing.id == id))
-            .expect("contract: DrawingClicked must name a drawing on the sheet");
+        else {
+            return Vec::new();
+        };
         let is_listed = self
             .drawing_functions
             .iter()
