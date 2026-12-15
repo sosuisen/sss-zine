@@ -150,3 +150,30 @@ fn integer_in_range_changes_the_argument_and_the_svg() {
     assert_eq!(corners(&svg), 14, "{svg}");
     assert_eq!(input(&runner, "POINTS").text, "7");
 }
+
+// integerの欄は、範囲の外の値と、数でないものを受け付けない。描画オブジェクトの引数は変わらない。
+#[test]
+fn integer_out_of_range_or_not_a_number_changes_nothing() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, path) = with_saved_drawing(&dir);
+
+    for text in ["99", "2", "x", "5.5"] {
+        replace(&mut runner, "POINTS", text);
+    }
+
+    let (arguments, _) = saved_drawing(&mut runner, &path);
+    assert_eq!(value_of(&arguments, "points"), Value::Integer(5));
+}
+
+// floatの欄に範囲の中の値を打つと、引数が変わる。範囲の外の値は受け付けない。
+#[test]
+fn float_in_range_changes_the_argument_and_out_of_range_does_not() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, path) = with_saved_drawing(&dir);
+
+    replace(&mut runner, "Ratio", "0.25");
+    replace(&mut runner, "Ratio", "1.5");
+
+    let (arguments, _) = saved_drawing(&mut runner, &path);
+    assert_eq!(value_of(&arguments, "ratio"), Value::Float(0.25));
+}
