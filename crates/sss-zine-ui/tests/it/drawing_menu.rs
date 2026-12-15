@@ -184,6 +184,7 @@ fn other_failures_of_draw_are_shown_in_the_dialog() {
     let runner = with_plugin(&dir, SIZELESS);
 
     assert!(shown(&runner, NOT_DRAWN).is_some());
+    assert!(label_area(&runner, |label| label.contains(": ")).is_none());
     assert!(labelled_areas(&runner, DRAWING_OBJECT).is_empty());
 }
 
