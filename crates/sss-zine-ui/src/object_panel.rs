@@ -12,7 +12,7 @@ use crate::{
     Clock, FileDialogs,
     background::sheet_row,
     drawing_menu::{AddShapeMenu, ShapeMenuState},
-    drawing_options::drawing_options,
+    drawing_options::{DrawingTarget, drawing_options},
     icon_button::{Icon, IconButton, icon},
     location_of,
     objects::{ImageHandles, SELECTION_COLOR},
@@ -185,7 +185,14 @@ pub(crate) fn object_panel(
         );
     }
     column
-        .maybe_child(drawing_options(model))
+        .maybe_child(drawing_options(
+            model,
+            DrawingTarget {
+                store,
+                dispatcher,
+                dialogs,
+            },
+        ))
         .child(
             rect()
                 .width(Size::fill())
