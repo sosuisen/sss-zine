@@ -17,6 +17,7 @@ use super::sheet_view::{painted_color, sheet_area, show_sheet_with_dialogs};
 const RED: Rgba<u8> = Rgba([255, 0, 0, 255]);
 const WHITE: [u8; 3] = [255, 255, 255];
 const WINDOW: (f32, f32) = (1024., 768.);
+const SHEET_WIDTH: f32 = 300.;
 const FRAME: Frame = Frame {
     x: 20,
     y: 30,
@@ -113,7 +114,10 @@ fn opened(dir: &TempDir, svg: &str, display_scale: f64) -> TestingRunner {
     let dialog = FakeDialog::opening(file_with_a_drawing(dir.path(), FRAME, svg));
     let mut runner = show_sheet_with_dialogs(
         dir.path(),
-        WINDOW,
+        (
+            WINDOW.0 * display_scale as f32,
+            WINDOW.1 * display_scale as f32,
+        ),
         (600, 400),
         display_scale,
         dialog.dialogs(),
@@ -150,4 +154,38 @@ fn picture_of_an_opened_drawing_is_shown_stretched_to_its_frame() {
         color_on_the_sheet(&mut runner, (FRAME.x - 3, middle)),
         WHITE
     );
+}
+
+fn stripes(width: u32) -> String {
+    let rects: String = (0..width)
+        .step_by(2)
+        .map(|x| format!(r##"<rect x="{x}" width="1" height="1" fill="#ff0000"/>"##))
+        .collect();
+    format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="1" viewBox="0 0 {width} 1">{rects}</svg>"#
+    )
+}
+
+fn pure_red_in_the_middle_row(runner: &mut TestingRunner) -> usize {
+    let sheet = sheet_area(runner);
+    let scale = sheet.width / SHEET_WIDTH;
+    let screen = image::load_from_memory(runner.render().as_bytes())
+        .unwrap()
+        .to_rgb8();
+    let to_screen = |sheet_side: f32, length: u32| (sheet_side + length as f32 * scale) as u32;
+    let y = to_screen(sheet.top, FRAME.y + FRAME.height / 2);
+    (to_screen(sheet.left, FRAME.x)..to_screen(sheet.left, FRAME.x + FRAME.width))
+        .filter(|x| screen.get_pixel(*x, y).0 == RED.0[..3])
+        .count()
+}
+
+// 画面の倍率が2倍のときは、絵は、画面の画素の数のビットマップに描かれ、ぼやけない。画面の1画素の幅の縞は、縞のまま赤く描かれる。
+#[test]
+fn picture_is_drawn_at_the_scale_of_the_display() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened(&dir, &stripes(FRAME.width * 2), 2.);
+
+    let red = pure_red_in_the_middle_row(&mut runner);
+
+    assert!(red >= FRAME.width as usize / 2, "{red}");
 }
