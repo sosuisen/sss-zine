@@ -29,6 +29,9 @@ fn add_folder(folder: &Path, prefix: &str, functions: &mut Vec<DrawingFunction>)
         let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
             continue;
         };
+        if name.contains('\\') {
+            continue;
+        }
         let location = format!("{prefix}{name}");
         if file_type.is_dir() {
             add_folder(&entry.path(), &format!("{location}/"), functions);
