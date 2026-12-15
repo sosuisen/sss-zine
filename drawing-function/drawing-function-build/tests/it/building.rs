@@ -35,7 +35,7 @@ fn the_sample_of_the_sdk_is_built_checked_and_written_under_the_package_name() {
     let built = build(&sample(), "sample", &dist).unwrap();
 
     assert_eq!(built.path, dist.join("sample.wasm"));
-    assert_eq!(built.checked.sets, 7);
+    assert_eq!(built.checked.sets, 8);
     let metadata = Host::new()
         .load("sample.wasm", &std::fs::read(built.path).unwrap())
         .unwrap();
@@ -48,7 +48,7 @@ fn the_check_of_the_sample_does_not_fail_for_a_refusal_of_a_set_that_is_not_the_
     let checked = check(&component(&sample()).unwrap()).unwrap();
 
     assert_eq!(checked.name, "見本 \"Sample\"");
-    assert_eq!(checked.sets, 7);
+    assert_eq!(checked.sets, 8);
     assert_eq!(checked.refused, 1);
 }
 
