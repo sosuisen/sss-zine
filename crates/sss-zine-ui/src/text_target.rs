@@ -11,7 +11,12 @@ pub(crate) struct TextTarget {
 
 impl TextTarget {
     pub(crate) fn send(mut self, event: TextSelectedEvent) {
-        if self.store.peek().model().selection() != Selection::TextEditing(self.id) {
+        let (Selection::TextEditing(id) | Selection::TextToolEntering(id)) =
+            self.store.peek().model().selection()
+        else {
+            return;
+        };
+        if id != self.id {
             return;
         }
         if let Some(mut text) = self

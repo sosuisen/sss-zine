@@ -21,8 +21,10 @@ pub enum Selection {
     NoSelection,
     /// An image is selected.
     ImageSelected(ObjectId),
-    /// A text is selected.
+    /// A text is selected, and what the artist types goes into the text.
     TextEditing(ObjectId),
+    /// A text is selected, and what the artist types goes into a field of the text tools.
+    TextToolEntering(ObjectId),
 }
 
 /// What the artist does that leaves the sheet.
@@ -246,7 +248,9 @@ impl Model {
     pub fn selected_object(&self) -> Option<&Object> {
         match self.selection {
             Selection::NoSelection => None,
-            Selection::ImageSelected(id) | Selection::TextEditing(id) => self
+            Selection::ImageSelected(id)
+            | Selection::TextEditing(id)
+            | Selection::TextToolEntering(id) => self
                 .sheet
                 .as_ref()?
                 .objects
@@ -261,9 +265,9 @@ impl Model {
     pub fn selected_mut(&mut self) -> Option<SelectedObject<'_>> {
         match self.selection {
             Selection::NoSelection => None,
-            Selection::ImageSelected(id) | Selection::TextEditing(id) => {
-                Some(SelectedObject { model: self, id })
-            }
+            Selection::ImageSelected(id)
+            | Selection::TextEditing(id)
+            | Selection::TextToolEntering(id) => Some(SelectedObject { model: self, id }),
         }
     }
 
@@ -272,7 +276,9 @@ impl Model {
     /// The events that need a selected image go through the returned value.
     pub fn selected_image_mut(&mut self) -> Option<SelectedImage<'_>> {
         match self.selection {
-            Selection::NoSelection | Selection::TextEditing(_) => None,
+            Selection::NoSelection | Selection::TextEditing(_) | Selection::TextToolEntering(_) => {
+                None
+            }
             Selection::ImageSelected(id) => Some(SelectedImage { model: self, id }),
         }
     }
@@ -283,7 +289,9 @@ impl Model {
     pub fn selected_text_mut(&mut self) -> Option<SelectedText<'_>> {
         match self.selection {
             Selection::NoSelection | Selection::ImageSelected(_) => None,
-            Selection::TextEditing(id) => Some(SelectedText { model: self, id }),
+            Selection::TextEditing(id) | Selection::TextToolEntering(id) => {
+                Some(SelectedText { model: self, id })
+            }
         }
     }
 
@@ -941,6 +949,9 @@ impl Model {
             Object::Image(_) => Selection::ImageSelected(id),
             Object::Text(_) => Selection::TextEditing(id),
         };
+        if self.selection == Selection::TextToolEntering(id) {
+            return;
+        }
         if self.selection != selection {
             self.artist_acted();
         }
@@ -974,8 +985,9 @@ impl Model {
             return;
         };
         sheet.objects.remove(index);
-        if let Selection::ImageSelected(selected) | Selection::TextEditing(selected) =
-            self.selection
+        if let Selection::ImageSelected(selected)
+        | Selection::TextEditing(selected)
+        | Selection::TextToolEntering(selected) = self.selection
             && selected == id
         {
             self.select(Selection::NoSelection);
@@ -1116,11 +1128,23 @@ impl SelectedText<'_> {
     ///
     /// # Panics
     ///
+    /// Panics when [`TextSelectedEvent::TextChanged`] arrives while the selection is
+    /// [`Selection::TextToolEntering`].
     /// Panics when the selected text is not on the sheet.
     /// The model does not let this happen.
     pub fn handle(&mut self, event: TextSelectedEvent) -> Vec<Effect> {
         match event {
+            TextSelectedEvent::ToolFieldPressed => {
+                self.model.select(Selection::TextToolEntering(self.id));
+            }
+            TextSelectedEvent::ToolFieldLeft => {
+                self.model.select(Selection::TextEditing(self.id));
+            }
             TextSelectedEvent::TextChanged(text) => {
+                assert!(
+                    self.model.selection == Selection::TextEditing(self.id),
+                    "contract: TextChanged must not arrive while the artist enters in a text tool"
+                );
                 if self.text_mut().text != text {
                     self.text_mut().text = text;
                     self.model.artist_acted();

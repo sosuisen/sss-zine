@@ -108,6 +108,10 @@ fn format_resize_and_move_arrive_while_entering_in_a_tool() {
         &mut model,
         TextSelectedEvent::FontSizeChanged(FontSize::parse("40").unwrap()),
     );
+    model
+        .selected_mut()
+        .unwrap()
+        .handle(SelectedEvent::Dragged { x: 10., y: 20. });
     send(
         &mut model,
         TextSelectedEvent::Resized {
@@ -116,10 +120,6 @@ fn format_resize_and_move_arrive_while_entering_in_a_tool() {
             y: 0.,
         },
     );
-    model
-        .selected_mut()
-        .unwrap()
-        .handle(SelectedEvent::Dragged { x: 10., y: 20. });
 
     let object = &texts_of(&model)[0];
     assert_eq!((object.font_size(), object.x(), object.y()), (40, 10, 20));
