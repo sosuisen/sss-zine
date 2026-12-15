@@ -455,3 +455,14 @@ fn successful_draw_after_a_failure_clears_the_failure() {
     };
     assert_eq!(inputs.failure, None);
 }
+
+// 描画オブジェクトのほかのオブジェクトが選択されると、描画オプションパネルはなくなる。
+#[test]
+fn selecting_another_object_removes_the_panel() {
+    let mut model = model_with_functions();
+    add_drawing(&mut model, drawing(200., 100.));
+
+    model.handle(Event::AddTextPressed);
+
+    assert_eq!(model.drawing_panel(), None);
+}
