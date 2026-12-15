@@ -18,6 +18,8 @@ const APP_NAME: &str = "sss-zine";
 const FILE: &str = "ファイル";
 const QUIT_KEY: &str = "CmdOrCtrl+Q";
 const SAVE_KEY: &str = "CmdOrCtrl+S";
+const SETTINGS: &str = "設定...";
+const SETTINGS_KEY: &str = "CmdOrCtrl+Comma";
 const FILE_ITEMS: [MenuCommand; 4] = [
     MenuCommand::New,
     MenuCommand::Open,
@@ -51,6 +53,7 @@ fn menu() -> Menu {
         &format!("{APP_NAME}を終了"),
         Some(QUIT_KEY),
     );
+    let settings = item(MenuCommand::AppSettings, SETTINGS, Some(SETTINGS_KEY));
     let app = Submenu::with_items(
         APP_NAME,
         true,
@@ -59,6 +62,8 @@ fn menu() -> Menu {
                 Some(&format!("{APP_NAME}について")),
                 Some(AboutMetadata::default()),
             ),
+            &separator,
+            &settings,
             &separator,
             &PredefinedMenuItem::services(Some("サービス")),
             &separator,
@@ -98,13 +103,17 @@ fn id_of(command: MenuCommand) -> &'static str {
         MenuCommand::Open => "open",
         MenuCommand::Save => "save",
         MenuCommand::SaveAs => "save-as",
+        MenuCommand::AppSettings => "app-settings",
         MenuCommand::Quit => "quit",
     }
 }
 
 fn command_of(id: &str) -> Option<MenuCommand> {
-    [FILE_ITEMS.as_slice(), &[MenuCommand::Quit]]
-        .concat()
-        .into_iter()
-        .find(|command| id_of(*command) == id)
+    [
+        FILE_ITEMS.as_slice(),
+        &[MenuCommand::AppSettings, MenuCommand::Quit],
+    ]
+    .concat()
+    .into_iter()
+    .find(|command| id_of(*command) == id)
 }
