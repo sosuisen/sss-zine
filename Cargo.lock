@@ -4090,6 +4090,7 @@ dependencies = [
 name = "sss-zine-dispatcher"
 version = "0.0.0"
 dependencies = [
+ "drawing-function-api",
  "image",
  "sss-zine-core",
  "sss-zine-infra",
