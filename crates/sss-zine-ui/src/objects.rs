@@ -6,7 +6,10 @@ use sss_zine_core::{
     TextAlign as CoreAlign, TextObject, TextShadow as CoreShadow,
 };
 
-use crate::{drawing_picture::DrawingPictures, rgb::color_of};
+use crate::{
+    drawing_picture::{DrawingPictures, PictureScale},
+    rgb::color_of,
+};
 
 pub(crate) fn sheet_paper(sheet: &Sheet, scale: f32) -> Rect {
     let size = sheet.size();
@@ -288,7 +291,7 @@ pub(crate) struct ImageHandles {
 }
 
 impl ImageHandles {
-    pub(crate) fn show(&self, sheet: &Sheet, drawing_scale: Option<f32>) {
+    pub(crate) fn show(&self, sheet: &Sheet, drawing_scale: Option<PictureScale>) {
         if let Some(scale) = drawing_scale {
             self.drawings.show(sheet, scale);
         }

@@ -4,6 +4,7 @@ use freya::prelude::*;
 use freya_testing::TestingRunner;
 use sss_zine_core::{Object, Sheet};
 
+use crate::drawing_picture::PictureScale;
 use crate::objects::{
     ImageHandles, background_image_view, drawing_view, image_view, object_layer, sheet_paper,
     text_paragraph,
@@ -15,7 +16,7 @@ pub(crate) fn draw_sheet_png(sheet: Sheet) -> Option<Vec<u8>> {
     thread::spawn(move || {
         let size = sheet.size();
         let handles = ImageHandles::default();
-        handles.show(&sheet, Some(PNG_SCALE));
+        handles.show(&sheet, Some(PictureScale::in_png(&sheet, PNG_SCALE)));
         let (mut runner, ()) = TestingRunner::new(
             move || sheet_picture(&sheet, &handles),
             (size.width() as f32, size.height() as f32).into(),
