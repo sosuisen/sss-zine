@@ -1068,6 +1068,7 @@ impl Model {
 
     fn select(&mut self, selection: Selection) {
         self.selection = selection;
+        self.drawing_panel = None;
     }
 
     fn view_resized(&mut self, width: f32, height: f32) {
