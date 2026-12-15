@@ -464,3 +464,96 @@ fn error_for_an_unknown_field_is_shown_above_the_fields() {
     let first = group_area(&runner, LABELS[0]).unwrap();
     assert!(message.bottom() <= first.top, "{message:?} {first:?}");
 }
+
+const ROW_HEIGHT: f32 = 28.;
+const SHOWN_ROWS: usize = 6;
+const MODES: usize = 16;
+
+struct Row {
+    label: String,
+    area: Area,
+    is_selected: bool,
+}
+
+fn rows(runner: &TestingRunner) -> Vec<Row> {
+    runner.find_many(|node, element| {
+        let accessibility = element.accessibility();
+        (accessibility.builder.role() == AccessibilityRole::ListBoxOption).then(|| Row {
+            label: accessibility.builder.label().unwrap_or_default().to_owned(),
+            area: area_of(&node),
+            is_selected: accessibility.builder.is_selected() == Some(true),
+        })
+    })
+}
+
+fn choose(runner: &mut TestingRunner, label: &str) {
+    let list = group_area(runner, LABELS[0]).unwrap();
+    for _ in 0..MODES {
+        let row = rows(runner)
+            .into_iter()
+            .find(|row| row.label == label)
+            .unwrap_or_else(|| panic!("missing the row: {label}"));
+        if inside(list, row.area) {
+            click(runner, row.area.center());
+            return;
+        }
+        let (x, y) = list.center();
+        runner.scroll((f64::from(x), f64::from(y)), (0., -f64::from(ROW_HEIGHT)));
+        runner.sync_and_update();
+    }
+    panic!("the row never came into the list: {label}");
+}
+
+// choiceの欄は、項目のラベルを1行ずつ縦に並べた一覧である。今の値の行だけが選ばれた印を持つ。一覧は、6行の高さで、パネルの幅と窓の中に収まる。
+#[test]
+fn choice_lists_its_items_in_rows_and_marks_only_the_current_one() {
+    let dir = TempDir::new().unwrap();
+    let runner = with_drawing(&dir);
+
+    let rows = rows(&runner);
+    let selected: Vec<&str> = rows
+        .iter()
+        .filter(|row| row.is_selected)
+        .map(|row| row.label.as_str())
+        .collect();
+    assert_eq!(rows.len(), MODES);
+    assert_eq!(rows[0].label, "STAR");
+    assert_eq!(selected, ["STAR"]);
+    assert!(
+        rows.iter()
+            .all(|row| (row.area.height - ROW_HEIGHT).abs() < 0.5)
+    );
+    for pair in rows.windows(2) {
+        assert!(
+            pair[0].area.bottom() <= pair[1].area.top + 0.5,
+            "{:?}",
+            pair[0].area
+        );
+    }
+    let options = options_panel(&runner).unwrap();
+    let list = group_area(&runner, LABELS[0]).unwrap();
+    let shown: Vec<&Row> = rows.iter().filter(|row| inside(list, row.area)).collect();
+    assert_eq!(shown.len(), SHOWN_ROWS);
+    assert!(
+        options.left <= list.left && list.right() <= options.right(),
+        "{options:?} {list:?}"
+    );
+    assert!(list.bottom() <= 768., "{list:?}");
+}
+
+// 項目の多いchoiceでも、一覧の中を送れば、いちばん下の項目まで選べる。選んだ行だけが選ばれた印を持つ。
+#[test]
+fn bottom_item_of_a_long_choice_is_chosen_after_scrolling_the_list() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_drawing(&dir);
+
+    choose(&mut runner, "UNKNOWN-INVALID");
+
+    assert!(label_area(&runner, |text| text == "no field has this name").is_some());
+    let selected: Vec<String> = rows(&runner)
+        .into_iter()
+        .filter(|row| row.is_selected)
+        .map(|row| row.label)
+        .collect();
+    assert_eq!(selected, ["UNKNOWN-INVALID"]);
+}
