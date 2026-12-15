@@ -59,8 +59,7 @@ fn module(manifest_dir: &Path) -> Result<Vec<u8>, Failure> {
     }
     let path = String::from_utf8_lossy(&output.stdout)
         .lines()
-        .filter_map(|message| plugin_file(message, &manifest))
-        .next_back()
+        .find_map(|message| plugin_file(message, &manifest))
         .ok_or(Failure::NoPlugin)?;
     std::fs::read(path).map_err(|_| Failure::NoPlugin)
 }
