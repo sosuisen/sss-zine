@@ -17,6 +17,7 @@ mod color_code;
 mod deleting;
 mod deselecting;
 mod dragging;
+mod drawing_menu;
 mod drawing_picture;
 mod escape;
 mod exporting;

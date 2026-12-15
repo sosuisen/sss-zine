@@ -9,6 +9,7 @@ use crate::{
     Clock, FileDialogs, FontFamilies, NewSheet,
     background_image_dialog::BackgroundImageDialog,
     confirm_leave_dialog::ConfirmLeaveDialog,
+    drawing_menu::use_shape_menu_state,
     file_menu::FileMenu,
     format_dialog::{FormatDialog, FormatFocuses, FormatPlace, SelectedFormat},
     location_of,
@@ -70,7 +71,8 @@ impl Component for SheetView {
         let is_confirming_leave = store.read().model().confirming_leave().is_some();
         let is_modal = self.is_modal(has_pending_image || is_confirming_leave);
         let moves = use_view_moves(is_modal, (store, dispatcher, dialogs));
-        let is_dialog_shown = is_modal || *is_menu_open.read();
+        let is_dialog_shown =
+            is_modal || *is_menu_open.read() || panel.shape_menu.is_shown(store.read().model());
         use_selected_text_focus(store, &text_focuses, text_tools, is_dialog_shown);
         let editing = use_text_editing(store, dispatcher);
 
@@ -166,6 +168,7 @@ fn use_panel_state(
         last_delete: use_state(|| None),
         clock,
         is_settings,
+        shape_menu: use_shape_menu_state(),
     }
 }
 
