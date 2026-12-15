@@ -177,3 +177,22 @@ fn float_in_range_changes_the_argument_and_out_of_range_does_not() {
     let (arguments, _) = saved_drawing(&mut runner, &path);
     assert_eq!(value_of(&arguments, "ratio"), Value::Float(0.25));
 }
+
+// choiceの欄は、今の項目のラベルを示す。押すと項目がラベルで並び、項目を選ぶと、引数が変わる。
+#[test]
+fn choosing_an_item_of_a_choice_changes_the_argument() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, path) = with_saved_drawing(&dir);
+
+    press(&mut runner, "STAR");
+    press(&mut runner, "DEEP");
+
+    let (arguments, svg) = saved_drawing(&mut runner, &path);
+    assert_eq!(
+        value_of(&arguments, "mode"),
+        Value::Choice("deep".to_owned())
+    );
+    assert!(svg.contains("<g>"), "{svg}");
+    assert!(label_area(&runner, |text| text == "DEEP").is_some());
+    assert!(label_area(&runner, |text| text == "STAR").is_none());
+}
