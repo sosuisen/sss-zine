@@ -16,7 +16,7 @@ pub(crate) fn draw_sheet_png(sheet: Sheet) -> Option<Vec<u8>> {
     thread::spawn(move || {
         let size = sheet.size();
         let handles = ImageHandles::default();
-        handles.show(&sheet, Some(PictureScale::in_png(&sheet, PNG_SCALE)));
+        handles.show(&sheet, Some(PictureScale::in_png(&sheet)));
         let (mut runner, ()) = TestingRunner::new(
             move || sheet_picture(&sheet, &handles),
             (size.width() as f32, size.height() as f32).into(),
