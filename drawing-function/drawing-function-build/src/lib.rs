@@ -13,38 +13,72 @@ pub use cargo::component;
 pub use check::{Checked, argument_sets, check};
 pub use failure::Failure;
 
-/// Checks `plugin` and writes it to `dist` as `<package>.wasm`.
+/// A plugin file that passed the checks and was written.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Built {
+    /// The place of the plugin file.
+    pub path: PathBuf,
+    /// What the checks found.
+    pub checked: Checked,
+}
+
+/// Returns the plugin file that `plugin` was written to, after its checks: `<package>.wasm`
+/// in `dist`.
 ///
 /// # Errors
 ///
 /// Returns the reason when the plugin does not pass a check, or when the file cannot be
 /// written. Nothing is written when a check does not pass.
-pub fn write_checked(plugin: &[u8], package: &str, dist: &Path) -> Result<PathBuf, Failure> {
-    check(plugin)?;
+///
+/// # Panics
+///
+/// Panics when wasmtime cannot run on this machine.
+pub fn write_checked(plugin: &[u8], package: &str, dist: &Path) -> Result<Built, Failure> {
+    let checked = check(plugin)?;
     let path = dist.join(format!("{package}.wasm"));
     std::fs::create_dir_all(dist)
         .and_then(|()| std::fs::write(&path, plugin))
         .map_err(Failure::Write)?;
-    Ok(path)
+    Ok(Built { path, checked })
 }
 
-/// Builds the plugin of the package in `manifest_dir`, checks it, and writes it to `dist`.
+/// Returns the plugin file of the package in `manifest_dir`, built, checked and written to
+/// `dist`.
+///
+/// When it fails, `dist` holds no plugin file of the package: an older file is removed.
 ///
 /// # Errors
 ///
 /// Returns the reason when the build fails, when the plugin does not pass a check, or when
-/// the file cannot be written. Nothing is written to `dist` then.
-pub fn build(manifest_dir: &Path, package: &str, dist: &Path) -> Result<PathBuf, Failure> {
-    write_checked(&component(manifest_dir)?, package, dist)
+/// the file cannot be written.
+///
+/// # Panics
+///
+/// Panics when wasmtime cannot run on this machine.
+pub fn build(manifest_dir: &Path, package: &str, dist: &Path) -> Result<Built, Failure> {
+    component(manifest_dir)
+        .and_then(|plugin| write_checked(&plugin, package, dist))
+        .inspect_err(|_| {
+            let _ = std::fs::remove_file(dist.join(format!("{package}.wasm")));
+        })
 }
 
-/// Runs the build command for the package in `manifest_dir` and says what happened.
+/// Returns the exit code of the build command for the package in `manifest_dir`.
 ///
-/// The plugin file goes to the `dist` folder of the package.
+/// It builds and checks the plugin, and writes it to the `dist` folder of the package.
+/// It prints the place of the file and the number of draw checks, or the reason of the failure.
+///
+/// # Panics
+///
+/// Panics when wasmtime cannot run on this machine.
 pub fn run(manifest_dir: &str, package: &str) -> ExitCode {
     let manifest_dir = Path::new(manifest_dir);
     match build(manifest_dir, package, &manifest_dir.join("dist")) {
-        Ok(path) => {
+        Ok(Built { path, checked }) => {
+            println!(
+                "Drew \"{}\" with {} sets of arguments. It refused {} of them with validation errors.",
+                checked.name, checked.sets, checked.refused
+            );
             println!("Wrote {}", path.display());
             ExitCode::SUCCESS
         }

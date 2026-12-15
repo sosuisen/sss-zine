@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use drawing_function_build::{Failure, build, check, component, run};
+use drawing_function_build::{Failure, argument_sets, build, check, component, run};
 use drawing_function_host::Host;
 
 use crate::sample;
@@ -32,11 +32,12 @@ fn package(name: &str, library: &str) -> PathBuf {
 fn the_sample_of_the_sdk_is_built_checked_and_written_under_the_package_name() {
     let dist = scratch("built").join("dist");
 
-    let path = build(&sample(), "sample", &dist).unwrap();
+    let built = build(&sample(), "sample", &dist).unwrap();
 
-    assert_eq!(path, dist.join("sample.wasm"));
+    assert_eq!(built.path, dist.join("sample.wasm"));
+    assert_eq!(built.checked.sets, 7);
     let metadata = Host::new()
-        .load("sample.wasm", &std::fs::read(path).unwrap())
+        .load("sample.wasm", &std::fs::read(built.path).unwrap())
         .unwrap();
     assert_eq!(metadata.name, "見本 \"Sample\"");
 }
@@ -99,6 +100,7 @@ fn the_command_exits_with_failure_when_the_build_does_not_pass() {
     let folder = scratch("failing");
 
     assert_eq!(run(folder.to_str().unwrap(), "failing"), ExitCode::FAILURE);
+    assert!(!folder.join("dist").exists());
 }
 
 // 描画関数を持たないcdylibのパッケージは、ファイルに書かれない。
@@ -124,4 +126,65 @@ fn a_dist_folder_that_cannot_be_made_stops_at_the_writing() {
     let written = drawing_function_build::write_checked(&sample, "sample", &dist);
 
     assert!(matches!(written, Err(Failure::Write(_))), "{written:?}");
+}
+
+// ビルドが通らなかったときは、前に書いたプラグインのファイルが消える。ほかのファイルは残る。
+#[test]
+fn a_failed_build_removes_the_plugin_file_of_an_earlier_build_and_nothing_else() {
+    let folder = scratch("stale");
+    let dist = folder.join("dist");
+    std::fs::create_dir_all(&dist).unwrap();
+    std::fs::write(dist.join("stale.wasm"), "old").unwrap();
+    std::fs::write(dist.join("other.wasm"), "other").unwrap();
+
+    assert!(build(&folder, "stale", &dist).is_err());
+
+    assert!(!dist.join("stale.wasm").exists());
+    assert!(dist.join("other.wasm").is_file());
+}
+
+// cdylibの依存を持つパッケージでも、そのパッケージ自身のファイルが選ばれる。
+#[test]
+fn the_file_of_the_package_itself_is_chosen_when_a_dependency_is_a_cdylib_too() {
+    let folder = scratch("with-dependency");
+    std::fs::create_dir_all(folder.join("src")).unwrap();
+    std::fs::create_dir_all(folder.join("inner/src")).unwrap();
+    std::fs::write(
+        folder.join("inner/Cargo.toml"),
+        "[package]\nname = \"inner\"\nversion = \"0.0.0\"\nedition = \"2024\"\n\n[lib]\ncrate-type = [\"cdylib\", \"rlib\"]\n",
+    )
+    .unwrap();
+    std::fs::write(folder.join("inner/src/lib.rs"), "").unwrap();
+    std::fs::write(
+        folder.join("Cargo.toml"),
+        format!(
+            "[package]\nname = \"outer-plugin\"\nversion = \"0.0.0\"\nedition = \"2024\"\n\n[lib]\nname = \"plugin\"\ncrate-type = [\"cdylib\", \"rlib\"]\n\n[dependencies]\ninner = {{ path = \"inner\" }}\ndrawing-function-sdk = {{ path = {:?} }}\n\n[workspace]\n",
+            sample().join("../../..")
+        ),
+    )
+    .unwrap();
+    std::fs::write(
+        folder.join("src/lib.rs"),
+        std::fs::read_to_string(sample().join("src/lib.rs")).unwrap(),
+    )
+    .unwrap();
+
+    let built = build(&folder, "outer-plugin", &folder.join("dist")).unwrap();
+
+    assert_eq!(built.path, folder.join("dist/outer-plugin.wasm"));
+    assert_eq!(built.checked.name, "見本 \"Sample\"");
+}
+
+// すべて既定値の組は、引数の組の最初の組である。
+#[test]
+fn the_check_of_the_sample_draws_as_many_sets_as_argument_sets_gives() {
+    let plugin = component(&sample()).unwrap();
+    let mut host = Host::new();
+    host.load("sample.wasm", &plugin).unwrap();
+    let usage = host.usage("sample.wasm", None).unwrap();
+
+    assert_eq!(
+        check(&plugin).unwrap().sets,
+        argument_sets(&usage.fields).len()
+    );
 }

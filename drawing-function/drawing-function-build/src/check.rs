@@ -53,13 +53,18 @@ pub fn argument_sets(fields: &[Field]) -> Vec<Vec<Argument>> {
     std::iter::once(defaults.clone()).chain(changed).collect()
 }
 
-/// Checks a plugin file in the host: the load, `usage`, and `draw` with [`argument_sets`].
+/// Returns what the checks of a plugin file found in the host: the load, `usage`, and `draw`
+/// with [`argument_sets`].
 ///
 /// Validation errors are a failure only for the set of defaults.
 ///
 /// # Errors
 ///
 /// Returns the first check that the plugin does not pass.
+///
+/// # Panics
+///
+/// Panics when wasmtime cannot run on this machine.
 pub fn check(plugin: &[u8]) -> Result<Checked, Failure> {
     let mut host = Host::new();
     let metadata = host.load(LOCATION, plugin).map_err(Failure::Load)?;
