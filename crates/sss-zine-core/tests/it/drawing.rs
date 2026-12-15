@@ -4,7 +4,7 @@ use drawing_function_api::{
 use sss_zine_core::{
     AddDrawingFailure, DrawFailure, Drawing, DrawingFields, DrawingFunction,
     DrawingFunctionMetadata, DrawingObject, DrawingPanel, DrawingSelectedEvent, Effect, Event,
-    FileEffect, Model, Object, ObjectId, Selection, UsageFailure,
+    FileEffect, Model, Object, ObjectId, SelectedEvent, Selection, UsageFailure,
 };
 
 use super::images::model_with_sheet;
@@ -464,5 +464,68 @@ fn selecting_another_object_removes_the_panel() {
 
     model.handle(Event::AddTextPressed);
 
+    assert_eq!(model.drawing_panel(), None);
+}
+
+// 初期値のないseedのフィールドが2つあっても、どちらにも同じ乱数が入る。
+#[test]
+fn two_seeds_without_a_default_get_the_same_random_number() {
+    let mut model = model_with_functions();
+    choose_star(&mut model);
+
+    let effects = model.handle(Event::UsageReturned(Ok(UsageInfo {
+        plugin_version: 1,
+        fields: vec![
+            field("a", FieldType::Seed { default: None }),
+            field("b", FieldType::Seed { default: None }),
+        ],
+    })));
+
+    let [Effect::File(FileEffect::CallDraw { arguments, .. })] = &effects[..] else {
+        panic!("one draw");
+    };
+    assert_eq!(
+        arguments,
+        &[argument("a", Value::Seed(7)), argument("b", Value::Seed(7))]
+    );
+}
+
+// 描画オブジェクトのIDを持つ`ObjectClicked`は、契約の違反である。描画オブジェクトの選択には、乱数を持つ`DrawingClicked`を使う。
+#[test]
+#[should_panic(expected = "contract")]
+fn object_clicked_with_a_drawing_breaks_the_contract() {
+    let mut model = model_with_functions();
+    let added = add_drawing(&mut model, drawing(200., 100.));
+    model.handle(Event::AddTextPressed);
+
+    model.handle(Event::ObjectClicked(added.id()));
+}
+
+// フィールドの制約に合わない値の`ValueChanged`は、契約の違反である。入力欄は、合わない値を受け付けないためである。
+#[test]
+#[should_panic(expected = "contract")]
+fn value_that_does_not_fit_the_field_breaks_the_contract() {
+    let mut model = model_with_functions();
+    add_drawing(&mut model, drawing(200., 100.));
+
+    change_value(&mut model, "points", Value::Integer(21));
+}
+
+// 描画オブジェクトは、ほかのオブジェクトと同じく、ドラッグで動き、削除できる。
+#[test]
+fn drawing_can_be_moved_and_deleted() {
+    let mut model = model_with_functions();
+    let added = add_drawing(&mut model, drawing(200., 100.));
+
+    model
+        .selected_mut()
+        .unwrap()
+        .handle(SelectedEvent::Dragged { x: 10.4, y: -5.6 });
+    let moved = drawings_of(&model)[0].clone();
+    model.handle(Event::ObjectDeleted(added.id()));
+
+    assert_eq!((moved.x(), moved.y()), (10, -6));
+    assert_eq!(drawings_of(&model), []);
+    assert_eq!(model.selection(), Selection::NoSelection);
     assert_eq!(model.drawing_panel(), None);
 }
