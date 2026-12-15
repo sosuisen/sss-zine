@@ -235,3 +235,11 @@ fn limit_check_rejects_an_svg_deeper_than_the_limit() {
         Err(SvgProblem::TooDeep)
     );
 }
+
+// 上限だけの確かめでは、XMLとして壊れているSVGと、要素のないものは通る。
+#[test]
+fn limit_check_lets_a_broken_document_pass() {
+    for broken in ["", "not xml", r#"<svg width="2" height="3"><g></svg>"#] {
+        assert_eq!(check_svg_limits(broken), Ok(()), "{broken:?}");
+    }
+}
