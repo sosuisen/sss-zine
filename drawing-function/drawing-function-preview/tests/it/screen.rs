@@ -4,7 +4,7 @@ use drawing_function_preview::{model::Plugin, screen};
 use freya::prelude::*;
 use freya_testing::prelude::*;
 
-use crate::sample::{Broken, Sample};
+use crate::sample::{Broken, Sample, Thin};
 
 const WINDOW: (f32, f32) = (840., 640.);
 const COLUMN_WIDTH: f32 = 240.;
@@ -292,10 +292,51 @@ fn the_frame_of_a_tall_svg_fits_the_height_of_its_place() {
     retype(&mut runner, "数", "1");
 
     let frame = picture_area(&runner).expect("missing the picture");
-    assert_near(frame.width, 123.2);
-    assert_near(frame.height, 616.);
-    assert_near(frame.left, 238.4);
-    assert_near(frame.top, MARGIN);
+    assert_eq!(
+        (frame.left, frame.top, frame.width, frame.height),
+        (238., MARGIN, 123., 616.)
+    );
+}
+
+// 画面の倍率が2倍のとき、比を保つ枠は、画面の画素にそろう。枠の線も、絵の端も、となりの色と混ざらない。
+#[test]
+fn the_frame_that_keeps_its_ratio_lies_on_the_pixels_of_the_screen_at_a_scale_of_two() {
+    let mut runner = show_scaled::<Sample>((WINDOW.0 * 2., WINDOW.1 * 2.), 2.);
+
+    retype(&mut runner, "数", "1");
+
+    assert_eq!(painted_color(&mut runner, (474., 600.)), GROUND);
+    assert_eq!(painted_color(&mut runner, (475., 600.)), FRAME_LINE);
+    assert_eq!(painted_color(&mut runner, (476., 600.)), FRAME_LINE);
+    assert_eq!(painted_color(&mut runner, (477., 600.)), RED);
+    assert_eq!(painted_color(&mut runner, (599., 600.)), RED);
+    assert_eq!(painted_color(&mut runner, (600., 600.)), WHITE);
+    assert_eq!(painted_color(&mut runner, (722., 600.)), WHITE);
+    assert_eq!(painted_color(&mut runner, (723., 600.)), FRAME_LINE);
+    assert_eq!(painted_color(&mut runner, (725., 600.)), GROUND);
+}
+
+// 幅が高さの1兆倍のSVGでも、枠は、画面の1画素の高さで、場所の幅いっぱいに出る。描けないという文は、出ない。
+#[test]
+fn the_frame_of_a_very_wide_svg_is_one_pixel_high() {
+    let mut runner = show_in::<Thin>(WINDOW);
+
+    let frame = picture_area(&runner).expect("missing the picture");
+    assert_eq!(
+        (frame.left, frame.top, frame.width, frame.height),
+        (MARGIN, 319., 576., 1.)
+    );
+    assert_eq!(painted_color(&mut runner, (300., 319.)), RED);
+    assert!(label_areas(&runner, "The app cannot draw this SVG.").is_empty());
+}
+
+// 絵の場所が余白より小さいときは、枠も、描けないという文も、出ない。
+#[test]
+fn a_place_smaller_than_the_margins_shows_no_frame_and_no_message() {
+    let runner = show_in::<Sample>((COLUMN_WIDTH + 20., 300.));
+
+    assert!(picture_area(&runner).is_none());
+    assert!(label_areas(&runner, "The app cannot draw this SVG.").is_empty());
 }
 
 // 縦長の窓では、比を保つ枠は、幅に合わせた大きさで、上下の中央にある。
@@ -608,6 +649,11 @@ fn an_svg_that_the_app_cannot_draw_is_reported_in_the_place_of_the_picture() {
 
     assert!(label_area(&runner, MESSAGE).right() <= COLUMN_LEFT);
     assert!(picture_area(&runner).is_none());
+    assert_eq!(painted_color(&mut runner, (MARGIN - 1., 500.)), FRAME_LINE);
+    assert_eq!(
+        painted_color(&mut runner, (MARGIN + 576., 500.)),
+        FRAME_LINE
+    );
 
     retype(&mut runner, "数", "13");
 

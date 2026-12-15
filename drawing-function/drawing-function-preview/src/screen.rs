@@ -170,17 +170,39 @@ fn frame_choice(mut keeps_ratio: State<bool>) -> impl IntoElement {
         }))
 }
 
-fn frame_size(place: (f32, f32), svg: SvgSize, keeps_ratio: bool) -> (f32, f32) {
-    let room = (
-        (place.0 - 2. * FRAME_MARGIN).max(0.),
-        (place.1 - 2. * FRAME_MARGIN).max(0.),
-    );
-    if !keeps_ratio {
-        return room;
+struct Frame {
+    left: f32,
+    top: f32,
+    width: f32,
+    height: f32,
+    pixels: (u32, u32),
+}
+
+fn frame(place: (f32, f32), svg: SvgSize, keeps_ratio: bool, scale: f32) -> Option<Frame> {
+    let scale = f64::from(scale);
+    let pixels = |length: f32| (f64::from(length) * scale).floor();
+    let place = (pixels(place.0), pixels(place.1));
+    let margin = (f64::from(FRAME_MARGIN) * scale).round();
+    let room = (place.0 - 2. * margin, place.1 - 2. * margin);
+    if room.0 < 1. || room.1 < 1. {
+        return None;
     }
-    let (width, height) = (svg.width as f32, svg.height as f32);
-    let scale = (room.0 / width).min(room.1 / height);
-    (width * scale, height * scale)
+    let ratio = svg.width / svg.height;
+    let (width, height) = if !keeps_ratio {
+        room
+    } else if ratio >= room.0 / room.1 {
+        (room.0, (room.0 / ratio).round().clamp(1., room.1))
+    } else {
+        ((room.1 * ratio).round().clamp(1., room.0), room.1)
+    };
+    let logical = |length: f64| (length / scale) as f32;
+    Some(Frame {
+        left: logical(((place.0 - width) / 2.).floor()),
+        top: logical(((place.1 - height) / 2.).floor()),
+        width: logical(width),
+        height: logical(height),
+        pixels: (width as u32, height as u32),
+    })
 }
 
 fn picture_place(
@@ -190,19 +212,16 @@ fn picture_place(
     keeps_ratio: bool,
 ) -> impl IntoElement {
     let scale = *Platform::get().current_window().scale_factor.read() as f32;
-    let pixels = |length: f32| (length * scale).ceil() as u32;
-    let frame = match outcome {
+    let framed = match outcome {
         Outcome::Picture {
             svg,
             size: svg_size,
-        } => {
-            let (width, height) = frame_size(size(), *svg_size, keeps_ratio);
-            let picture = draw_svg(svg, (pixels(width), pixels(height)));
-            Some((width, height, picture))
-        }
+        } => frame(size(), *svg_size, keeps_ratio, scale).map(|frame| {
+            let picture = draw_svg(svg, frame.pixels);
+            (frame, picture)
+        }),
         _ => None,
     };
-    let cannot_draw = matches!(&frame, Some((width, height, None)) if width.min(*height) >= 1.);
     rect()
         .width(Size::flex(1.))
         .height(Size::fill())
@@ -210,39 +229,39 @@ fn picture_place(
         .on_sized(move |event: Event<SizedEventData>| {
             size.set_if_modified((event.area.width(), event.area.height()));
         })
-        .map(
-            frame.and_then(|(width, height, picture)| Some((width, height, picture?))),
-            |el, (width, height, picture)| {
-                el.child(
-                    rect()
-                        .width(Size::fill())
-                        .height(Size::fill())
-                        .center()
-                        .child(
-                            rect()
-                                .width(Size::px(width))
-                                .height(Size::px(height))
-                                .background(Color::WHITE)
-                                .border(
-                                    Border::new()
-                                        .fill(FRAME_LINE_COLOR)
-                                        .width(1.)
-                                        .alignment(BorderAlignment::Outer),
-                                )
-                                .child(
+        .map(framed, |el, (frame, picture)| {
+            let cannot_draw = picture.is_none();
+            el.child(
+                rect()
+                    .width(Size::fill())
+                    .height(Size::fill())
+                    .padding((frame.top, 0., 0., frame.left))
+                    .child(
+                        rect()
+                            .width(Size::px(frame.width))
+                            .height(Size::px(frame.height))
+                            .background(Color::WHITE)
+                            .border(
+                                Border::new()
+                                    .fill(FRAME_LINE_COLOR)
+                                    .width(1.)
+                                    .alignment(BorderAlignment::Outer),
+                            )
+                            .map(picture, |el, picture| {
+                                el.child(
                                     image(picture)
                                         .a11y_role(AccessibilityRole::Image)
                                         .a11y_alt("Picture")
                                         .width(Size::fill())
                                         .height(Size::fill())
                                         .aspect_ratio(AspectRatio::None),
-                                ),
-                        ),
-                )
-            },
-        )
-        .maybe(cannot_draw, |el| {
-            el.child(problem_label("The app cannot draw this SVG."))
+                                )
+                            })
+                            .maybe(cannot_draw, |el| {
+                                el.child(problem_label("The app cannot draw this SVG."))
+                            }),
+                    ),
+            )
         })
         .children(
             problems(outcome, fields)
