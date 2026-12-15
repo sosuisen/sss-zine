@@ -564,3 +564,22 @@ fn choosing_a_function_and_clicking_a_drawing_clear_the_add_failure() {
     assert_eq!(after_click, None);
     assert_eq!(model.add_drawing_failure(), None);
 }
+
+// 描画オブジェクトが2つあるとき、入力欄の値の変更で描き直されるのは、選択されている描画オブジェクトだけである。
+#[test]
+fn successful_draw_replaces_only_the_selected_drawing() {
+    let mut model = model_with_functions();
+    let first = add_drawing(&mut model, drawing(200., 100.));
+    let second = add_drawing(&mut model, drawing(200., 100.));
+    change_value(&mut model, "points", Value::Integer(8));
+
+    model.handle(Event::DrawReturned(Ok(drawing(50., 60.))));
+
+    let [unchanged, changed] = &drawings_of(&model)[..] else {
+        panic!("two drawings");
+    };
+    assert_ne!(first.id(), second.id());
+    assert_eq!(unchanged, &first);
+    assert_eq!(changed.id(), second.id());
+    assert_eq!(changed.svg(), svg(50, 60));
+}
