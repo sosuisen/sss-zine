@@ -19,12 +19,14 @@ enum Kind {
     Plain,
     Defining,
     ClipPath,
+    Mask,
 }
 
 impl Kind {
     fn of(name: &str) -> Self {
         match name {
             "clipPath" => Self::ClipPath,
+            "mask" => Self::Mask,
             name if DEFINING.contains(&name) => Self::Defining,
             _ => Self::Plain,
         }
@@ -33,6 +35,7 @@ impl Kind {
     fn weighed(self, amount: u32) -> u32 {
         match self {
             Self::ClipPath => amount * limits::SVG_CLIP_PATH_WEIGHT,
+            Self::Mask => amount + limits::SVG_MASK_WEIGHT,
             Self::Plain | Self::Defining => amount,
         }
     }
