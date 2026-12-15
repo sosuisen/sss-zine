@@ -38,7 +38,7 @@ pub enum SvgProblem {
 /// Checks only the limits of an SVG, and returns its drawing amount.
 ///
 /// It does not read the size. A broken document passes, unless it goes over a limit before the
-/// place where it breaks.
+/// place where it breaks. Its drawing amount counts the elements before that place.
 ///
 /// # Errors
 ///
@@ -47,10 +47,7 @@ pub enum SvgProblem {
 pub fn check_svg_limits(svg: &str) -> Result<u32, SvgProblem> {
     let mut tree = Tree::default();
     match walk(svg, &mut tree, |_| Ok(())) {
-        Ok(_) | Err(SvgProblem::Unreadable) => tree
-            .amount()
-            .filter(|amount| *amount <= limits::SVG_DRAWING)
-            .ok_or(SvgProblem::TooMuchToDraw),
+        Ok(_) | Err(SvgProblem::Unreadable) => tree.amount(),
         Err(problem) => Err(problem),
     }
 }
@@ -70,11 +67,10 @@ pub fn check_svg(svg: &str) -> Result<CheckedSvg, SvgProblem> {
         Ok(())
     })?;
     let size = size.filter(|_| depth == 0).ok_or(SvgProblem::Unreadable)?;
-    let amount = tree
-        .amount()
-        .filter(|amount| *amount <= limits::SVG_DRAWING)
-        .ok_or(SvgProblem::TooMuchToDraw)?;
-    Ok(CheckedSvg { size, amount })
+    Ok(CheckedSvg {
+        size,
+        amount: tree.amount()?,
+    })
 }
 
 fn walk(

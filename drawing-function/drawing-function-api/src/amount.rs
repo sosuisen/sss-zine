@@ -4,6 +4,7 @@ use quick_xml::XmlVersion;
 use quick_xml::events::BytesStart;
 
 use crate::limits;
+use crate::svg::SvgProblem;
 
 const DEFINING: [&str; 7] = [
     "defs",
@@ -104,7 +105,13 @@ impl Tree {
         self.open.pop();
     }
 
-    pub fn amount(&self) -> Option<u32> {
+    pub fn amount(&self) -> Result<u32, SvgProblem> {
+        self.counted_amount()
+            .filter(|amount| *amount <= limits::SVG_DRAWING)
+            .ok_or(SvgProblem::TooMuchToDraw)
+    }
+
+    fn counted_amount(&self) -> Option<u32> {
         let mut states = vec![State::New; self.nodes.len()];
         let mut counts = vec![Counted::default(); self.nodes.len()];
         let mut total = 0;
