@@ -132,3 +132,14 @@ fn successful_draw_gives_the_picture_back() {
 
     assert_eq!(drawings_of(&model)[0].svg(), Some(svg(20, 10).as_str()));
 }
+
+// 描く量が上限を超えたSVGの描画オブジェクトも、開くと絵を持たない。長さの上限を超えたSVGと同じに扱う。
+#[test]
+fn drawing_with_an_svg_that_has_too_much_to_draw_opens_without_a_picture() {
+    let heavy = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10">{}</svg>"#,
+        "<g/>".repeat(limits::SVG_DRAWING as usize)
+    );
+
+    assert_eq!(opened_svg(&heavy), None);
+}

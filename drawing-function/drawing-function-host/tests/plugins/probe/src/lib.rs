@@ -22,9 +22,22 @@ const DEFAULT_MODE: &str = if cfg!(feature = "invalid") {
     "star"
 };
 
-const MODES: [&str; 14] = [
-    "star", "loop", "memory", "invalid", "empty-invalid", "long-message", "no-size", "deep", "long",
-    "calls", "long-name", "many-errors", "nan", "floats",
+const MODES: [&str; 15] = [
+    "star",
+    "loop",
+    "memory",
+    "invalid",
+    "empty-invalid",
+    "long-message",
+    "no-size",
+    "deep",
+    "long",
+    "calls",
+    "long-name",
+    "many-errors",
+    "nan",
+    "floats",
+    "heavy",
 ];
 
 fn integer(name: &str, min: i32, max: i32, default: i32) -> Field {
@@ -38,24 +51,36 @@ fn integer(name: &str, min: i32, max: i32, default: i32) -> Field {
 fn fields() -> Vec<Field> {
     let items = MODES
         .iter()
-        .map(|mode| ChoiceItem { value: mode.to_string(), label: mode.to_uppercase() })
+        .map(|mode| ChoiceItem {
+            value: mode.to_string(),
+            label: mode.to_uppercase(),
+        })
         .collect();
     vec![
         Field {
             name: "mode".to_string(),
             label: "Mode".to_string(),
-            type_: FieldType::Choice(ChoiceSpec { items, default: DEFAULT_MODE.to_string() }),
+            type_: FieldType::Choice(ChoiceSpec {
+                items,
+                default: DEFAULT_MODE.to_string(),
+            }),
         },
         integer("points", 3, 20, 5),
         Field {
             name: "ratio".to_string(),
             label: "Ratio".to_string(),
-            type_: FieldType::Float(FloatSpec { min: 0.1, max: 1.0, default: 0.4 }),
+            type_: FieldType::Float(FloatSpec {
+                min: 0.1,
+                max: 1.0,
+                default: 0.4,
+            }),
         },
         Field {
             name: "fill".to_string(),
             label: "Fill".to_string(),
-            type_: FieldType::Color(ColorSpec { default: "FFD700FF".to_string() }),
+            type_: FieldType::Color(ColorSpec {
+                default: "FFD700FF".to_string(),
+            }),
         },
         Field {
             name: "seed".to_string(),
@@ -75,7 +100,17 @@ fn floats(count: i32, step: f64) -> String {
     (1..=count)
         .flat_map(|index| {
             let x = step * f64::from(index);
-            [x.sin(), x.cos(), x.tan(), x.sqrt(), x.powf(1.7), x.exp(), x.ln(), x.atan2(step), x / 3.0]
+            [
+                x.sin(),
+                x.cos(),
+                x.tan(),
+                x.sqrt(),
+                x.powf(1.7),
+                x.exp(),
+                x.ln(),
+                x.atan2(step),
+                x / 3.0,
+            ]
         })
         .map(|value| format!("{:016x}", value.to_bits()))
         .collect::<Vec<_>>()
@@ -85,17 +120,27 @@ fn floats(count: i32, step: f64) -> String {
 fn star(points: i32, ratio: f64, fill: &str) -> String {
     let mut path = String::new();
     for corner in 0..points * 2 {
-        let radius = if corner % 2 == 0 { 100.0 } else { 100.0 * ratio };
+        let radius = if corner % 2 == 0 {
+            100.0
+        } else {
+            100.0 * ratio
+        };
         let angle = core::f64::consts::PI * f64::from(corner) / f64::from(points);
         let command = if corner == 0 { "M" } else { "L" };
         let (x, y) = (100.0 + radius * angle.sin(), 100.0 - radius * angle.cos());
         path.push_str(&format!("{command}{x:.3},{y:.3} "));
     }
-    svg(200, &format!(r##"<path d="{path}Z" fill="#{}"/>"##, &fill[..6]))
+    svg(
+        200,
+        &format!(r##"<path d="{path}Z" fill="#{}"/>"##, &fill[..6]),
+    )
 }
 
 fn invalid(message: String) -> Result<String, DrawError> {
-    Err(DrawError::Invalid(vec![ValidationError { name: "points".to_string(), message }]))
+    Err(DrawError::Invalid(vec![ValidationError {
+        name: "points".to_string(),
+        message,
+    }]))
 }
 
 struct Probe;
@@ -106,10 +151,19 @@ impl Guest for Probe {
             return Err(UsageError::IncompatiblePluginVersion);
         }
         match plugin_version.unwrap_or(1) {
-            1 => Ok(UsageInfo { plugin_version: 1, fields: fields() }),
-            2 => Ok(UsageInfo { plugin_version: 2, fields: vec![integer("a", 0, 1, 0), integer("a", 0, 1, 0)] }),
+            1 => Ok(UsageInfo {
+                plugin_version: 1,
+                fields: fields(),
+            }),
+            2 => Ok(UsageInfo {
+                plugin_version: 2,
+                fields: vec![integer("a", 0, 1, 0), integer("a", 0, 1, 0)],
+            }),
             3 => loop {},
-            4 => Ok(UsageInfo { plugin_version: 9, fields: vec![] }),
+            4 => Ok(UsageInfo {
+                plugin_version: 9,
+                fields: vec![],
+            }),
             _ => Err(UsageError::IncompatiblePluginVersion),
         }
     }
@@ -142,21 +196,33 @@ impl Guest for Probe {
             "invalid" => invalid("round corners need 12 points or fewer".to_string()),
             "empty-invalid" => Err(DrawError::Invalid(vec![])),
             "long-message" => invalid("m".repeat(1025)),
-            "no-size" => Ok(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2 2"/>"#.to_string()),
-            "deep" => Ok(svg(200, &format!("{}{}", "<g>".repeat(100), "</g>".repeat(100)))),
+            "no-size" => {
+                Ok(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2 2"/>"#.to_string())
+            }
+            "deep" => Ok(svg(
+                200,
+                &format!("{}{}", "<g>".repeat(100), "</g>".repeat(100)),
+            )),
             "long" => Ok(svg(200, &" ".repeat(1024 * 1024))),
+            "heavy" => Ok(svg(200, &"<g/>".repeat(100_000))),
             "calls" => Ok(svg(CALLS.fetch_add(1, Ordering::Relaxed) + 1, "")),
             "long-name" => Err(DrawError::Invalid(vec![ValidationError {
                 name: "n".repeat(1025),
                 message: "m".to_string(),
             }])),
             "many-errors" => Err(DrawError::Invalid(
-                (0..65).map(|_| ValidationError { name: String::new(), message: "m".to_string() }).collect(),
+                (0..65)
+                    .map(|_| ValidationError {
+                        name: String::new(),
+                        message: "m".to_string(),
+                    })
+                    .collect(),
             )),
             "nan" => {
                 let zero = ratio - ratio;
                 let infinity = ratio / zero;
-                let bits = [zero / zero, (-ratio).sqrt(), infinity - infinity].map(|nan| format!("{:016x}", nan.to_bits()));
+                let bits = [zero / zero, (-ratio).sqrt(), infinity - infinity]
+                    .map(|nan| format!("{:016x}", nan.to_bits()));
                 Ok(svg(1, &format!("<!-- {} -->", bits.join(" "))))
             }
             "floats" => Ok(svg(1, &format!("<!-- {} -->", floats(points, ratio)))),

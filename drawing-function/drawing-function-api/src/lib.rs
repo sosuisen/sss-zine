@@ -4,6 +4,7 @@
 //! that it passes to the plugin. The crate runs no plugin and draws nothing.
 //! The rules are written in `docs/drawing-function-api.md`.
 
+mod amount;
 mod field;
 pub mod limits;
 mod svg;
@@ -13,5 +14,5 @@ mod usage;
 pub const API_VERSION: u32 = 1;
 
 pub use field::{Argument, ChoiceItem, Field, FieldType, UsageInfo, ValidationError, Value};
-pub use svg::{SvgProblem, SvgSize, check_svg_limits, svg_size};
+pub use svg::{CheckedSvg, SvgProblem, SvgSize, check_svg, check_svg_limits};
 pub use usage::{UsageProblem, check_usage};
