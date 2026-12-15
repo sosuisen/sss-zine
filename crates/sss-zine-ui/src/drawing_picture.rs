@@ -153,6 +153,7 @@ impl Painting {
         if let Some(bitmap) = bitmaps
             .get(&place)
             .filter(|bitmap| bitmap.width() == width && bitmap.height() == height)
+            .filter(|bitmap| is_usable_on(bitmap, canvas))
         {
             return Some(bitmap.clone());
         }
@@ -169,6 +170,13 @@ impl Painting {
         let bitmap = surface.image_snapshot();
         bitmaps.insert(place, bitmap.clone());
         Some(bitmap)
+    }
+}
+
+fn is_usable_on(bitmap: &Image, canvas: &Canvas) -> bool {
+    match canvas.recording_context() {
+        Some(mut context) => bitmap.is_valid(Some(context.as_recorder())),
+        None => bitmap.is_valid(None),
     }
 }
 
