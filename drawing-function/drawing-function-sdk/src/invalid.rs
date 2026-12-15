@@ -4,6 +4,9 @@ use drawing_function_api::ValidationError;
 ///
 /// `#[derive(Arguments)]` makes one for each field, in the constant `FIELD` of the type:
 /// `Self::FIELD.points` names the field `points`.
+///
+/// Take care: take the name from `FIELD` of your own arguments struct. The name of a field of
+/// another struct compiles too.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FieldName(&'static str);
 
@@ -28,6 +31,9 @@ impl Invalid {
     }
 
     /// Returns an error that belongs to the field.
+    ///
+    /// Take care: give the name from `Self::FIELD` of your own arguments struct. The name of a
+    /// field of another struct compiles too, and the error then belongs to that name.
     #[must_use]
     pub fn field(field: FieldName, message: &str) -> Self {
         Self::of(field.0, message)
