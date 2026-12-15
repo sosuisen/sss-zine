@@ -1065,6 +1065,11 @@ impl SelectedImage<'_> {
                 image.set_frame(frame);
                 self.model.artist_acted();
             }
+            ImageSelectedEvent::ResizedFreely { handle, x, y } => {
+                let image = self.image_mut();
+                let frame = image.frame().resized(handle, (x, y));
+                image.set_frame(frame);
+            }
         }
     }
 
