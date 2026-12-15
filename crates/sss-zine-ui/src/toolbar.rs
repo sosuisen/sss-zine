@@ -10,7 +10,6 @@ use crate::{
     icon_button::{Icon, IconButton},
     open_button, open_failure_text, press_save, send,
     text_color_field::TextColorField,
-    text_target::TextTarget,
 };
 
 const SAVE_FAILED: &str = "保存できませんでした";
@@ -31,6 +30,7 @@ pub(crate) struct TextTools {
     pub(crate) format_grab: State<Option<(f32, f32)>>,
     pub(crate) families: State<FontFamilies>,
     pub(crate) field_areas: [State<Area>; 2],
+    pub(crate) is_leaving: State<bool>,
 }
 
 pub(crate) fn toolbar(
@@ -65,12 +65,8 @@ pub(crate) fn toolbar(
             send(store, dispatcher, dialogs, ModelEvent::ExportPressed);
         }));
     if let Some(text) = model.selected_object().and_then(Object::as_text) {
-        let target = TextTarget {
-            id: text.id(),
-            store,
-            dispatcher,
-        };
         let field_areas = text_tools.field_areas;
+        let mut is_leaving = text_tools.is_leaving;
         toolbar = toolbar.child(
             rect()
                 .horizontal()
@@ -78,16 +74,14 @@ pub(crate) fn toolbar(
                 .spacing(8.)
                 .on_capture_global_pointer_up(move |event: Event<PointerEventData>| {
                     let location = event.global_location();
-                    if !field_areas
+                    let is_inside = field_areas
                         .iter()
-                        .any(|area| area.peek().to_f64().contains(location))
-                    {
-                        target.leave_tool_field();
-                    }
+                        .any(|area| area.peek().to_f64().contains(location));
+                    is_leaving.set_if_modified(!is_inside);
                 })
                 .on_global_key_down(move |event: Event<KeyboardEventData>| {
                     if matches!(event.key, Key::Named(NamedKey::Enter | NamedKey::Escape)) {
-                        target.leave_tool_field();
+                        is_leaving.set_if_modified(true);
                     }
                 })
                 .child(FontFamilyMenu {

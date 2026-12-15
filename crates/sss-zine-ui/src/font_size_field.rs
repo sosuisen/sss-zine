@@ -56,7 +56,6 @@ impl Component for FontSizeField {
                     .a11y_id(focus)
                     .on_pre_key_down(is_field_key)
                     .on_submit(move |_| {
-                        target.leave_tool_field();
                         focus.request_unfocus();
                     })
                     .width(Size::px(FIELD_WIDTH)),

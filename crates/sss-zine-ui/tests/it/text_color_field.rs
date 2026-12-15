@@ -502,3 +502,29 @@ fn typing_reaches_the_text_object_again_after_leaving_the_fast_clicked_field() {
         );
     }
 }
+
+// 色のコードの欄の中で押し、欄の外で離した後に、フォントサイズの欄を速くクリックしても、その後に打った文字は、テキストオブジェクトに入らない。
+#[test]
+fn typing_after_a_drag_out_of_a_field_and_a_fast_click_does_not_reach_the_text_object() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    let code = code_field(&runner).center;
+    runner.click_cursor(code);
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    runner.press_cursor(code);
+    runner.sync_and_update();
+    runner.move_cursor(OUTSIDE);
+    runner.sync_and_update();
+    runner.release_cursor(OUTSIDE);
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    let font_size = field_in(&runner, "フォントサイズ").expect("missing the font size field");
+
+    send_in_one_batch(
+        &mut runner,
+        click_events((font_size.center.0 as f32, font_size.center.1 as f32)),
+    );
+    runner.write_text("40");
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+
+    assert_eq!(shown_characters(&runner), [NEW_TEXT]);
+}

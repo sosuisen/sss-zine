@@ -209,6 +209,7 @@ fn use_text_tools(families: State<FontFamilies>, format: FormatPlace) -> TextToo
         text_color_focus: use_a11y(),
         families,
         field_areas: [use_state(Area::default), use_state(Area::default)],
+        is_leaving: use_state(|| false),
     }
 }
 
@@ -243,21 +244,28 @@ fn use_selected_text_focus(
     let is_text_focused = text_focus.is_some_and(|text_focus| text_focus.is_focused());
     let is_field_focused =
         text_tools.font_size_focus.is_focused() || text_tools.text_color_focus.is_focused();
-    use_side_effect_with_deps(&is_field_focused, move |&is_field_focused| {
-        if is_field_focused {
-            spawn(async move {
-                let selection = store.peek().model().selection();
-                if let Selection::TextEditing(id) = selection {
-                    TextTarget {
-                        id,
-                        store,
-                        dispatcher,
-                    }
-                    .send(TextSelectedEvent::ToolFieldEntered);
+    let selection = store.read().model().selection();
+    let is_leaving = *text_tools.is_leaving.read();
+    use_side_effect_with_deps(
+        &(selection, is_field_focused, is_text_focused || is_leaving),
+        move |&(selection, is_field_focused, is_left)| {
+            let (id, event) = match selection {
+                Selection::TextEditing(id) if is_field_focused => {
+                    (id, TextSelectedEvent::ToolFieldEntered)
                 }
-            });
-        }
-    });
+                Selection::TextToolEntering(id) if !is_field_focused && is_left => {
+                    (id, TextSelectedEvent::ToolFieldLeft)
+                }
+                _ => return,
+            };
+            TextTarget {
+                id,
+                store,
+                dispatcher,
+            }
+            .send(event);
+        },
+    );
     let is_tool_focused = is_field_focused
         || text_tools.font_family_focus.is_focused()
         || text_tools.format_focuses.is_any_focused();

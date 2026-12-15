@@ -72,8 +72,8 @@ stateDiagram-v2
         state "TextEditing<br />テキストを編集中" as TextEditing
         state "TextToolEntering<br />テキストの道具を入力中" as TextToolEntering
         [*] --> TextEditing
-        TextEditing --> TextToolEntering: ツールバーの文字を打つ欄に入る
-        TextToolEntering --> TextEditing: 欄の外でマウスのボタンを離す<br />EnterかEscを押す
+        TextEditing --> TextToolEntering: ツールバーの文字を打つ欄がフォーカスを持つ
+        TextToolEntering --> TextEditing: 欄がフォーカスを手放した後で、<br />欄の外でマウスのボタンを離す<br />EnterかEscを押す<br />テキストオブジェクトがフォーカスを持つ
     }
     [*] --> NoSelection
     NoSelection --> ImageSelected: パネルで画像をクリック<br />画像ファイルをドロップ
@@ -173,12 +173,19 @@ stateDiagram-v2
 | 欄に入る | `TextSelectedEvent::ToolFieldEntered` | 状態を「テキストの道具を入力中」にする。描き手の操作に数えないので、「保存できませんでした」などの失敗は消えない。 |
 | 欄から離れる | `TextSelectedEvent::ToolFieldLeft` | 状態を「テキストを編集中」にする。描き手の操作に数えないので、失敗は消えない。 |
 
-`sss-zine-ui`は、対象の欄のどれかがフォーカスを得たときに、「欄に入る」を送る。マウスでも、Tabキーでも同じである。
-`sss-zine-ui`は、次のときに、「欄から離れる」を送る。
+`sss-zine-ui`は、2つのイベントを、今のフォーカスから決めて送る。1か所（`use_selected_text_focus`）で、次の2つだけを見る。
 
-- マウスのボタンを、対象の欄の外で離した。離した位置だけで決め、上に重なった部品は見ない。
-- 対象の欄で、Enterキーを押した。
-- EnterキーかEscキーの押下が、`sss-zine-ui`の一番外の部品まで届いた。
+| 今の様子 | 送るイベント |
+| --- | --- |
+| 対象の欄のどれかにフォーカスがあり、状態が「テキストを編集中」である | 欄に入る |
+| 対象の欄のどれにもフォーカスがなく、状態が「テキストの道具を入力中」で、離れる合図があるか、テキストオブジェクトにフォーカスがある | 欄から離れる |
+
+離れる合図は、`sss-zine-ui`が覚える真偽の値である。次のように変わる。
+
+- マウスのボタンを、対象の欄の外で離すと、真になる。対象の欄の中で離すと、偽になる。離した位置だけで決め、上に重なった部品は見ない。
+- EnterキーかEscキーの押下が、フォーカスを持つ部品に取り消されずに届くと、真になる。
+
+対象の欄にフォーカスがある間は、離れる合図が真でも、「テキストの道具を入力中」のままである。欄の中で押して、欄の外で離したとき、Freyaの入力欄はフォーカスを持ったままだからである。
 
 マウスのボタンを離したことは、Freyaの、親から子へ下りる段階のイベント（`on_capture_global_pointer_up`）で受ける。Freyaの入力欄は、押下と、離しのふつうのイベントを取り消すので、欄の上では、ほかのイベントが届かないためである。
 

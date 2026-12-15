@@ -382,13 +382,14 @@ pub enum ImageSelectedEvent {
 /// These events can be sent only while a text is selected.
 #[derive(Debug, Clone, PartialEq)]
 pub enum TextSelectedEvent {
-    /// A field of the text tools that takes typed characters got the focus.
+    /// A field of the text tools that takes typed characters has the focus.
     ///
     /// The selection becomes [`Selection::TextToolEntering`](crate::Selection::TextToolEntering).
     /// It is not an operation of the artist, so it keeps the failure messages.
     ToolFieldEntered,
-    /// The artist left the fields of the text tools: with a mouse button released outside
-    /// them, or with the Enter key or the Escape key.
+    /// No field of the text tools has the focus any more, and the artist left them: with a
+    /// mouse button released outside them, with the Enter key or the Escape key, or with the
+    /// focus on the text.
     ///
     /// The selection becomes [`Selection::TextEditing`](crate::Selection::TextEditing).
     /// It is not an operation of the artist, so it keeps the failure messages.

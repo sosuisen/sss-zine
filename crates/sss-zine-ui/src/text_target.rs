@@ -27,10 +27,4 @@ impl TextTarget {
             text.dispatch(event);
         }
     }
-
-    pub(crate) fn leave_tool_field(self) {
-        if self.store.peek().model().selection() == Selection::TextToolEntering(self.id) {
-            self.send(TextSelectedEvent::ToolFieldLeft);
-        }
-    }
 }
