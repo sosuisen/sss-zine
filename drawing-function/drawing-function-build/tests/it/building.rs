@@ -1,0 +1,94 @@
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+use drawing_function_build::{Failure, build, check, component, run};
+use drawing_function_host::Host;
+
+use crate::sample;
+
+fn scratch(name: &str) -> PathBuf {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    folder
+}
+
+// SDKで書いた見本は、ビルドされ、確かめを通り、パッケージの名前のファイルになる。
+#[test]
+fn the_sample_of_the_sdk_is_built_checked_and_written_under_the_package_name() {
+    let dist = scratch("built").join("dist");
+
+    let path = build(&sample(), "sample", &dist).unwrap();
+
+    assert_eq!(path, dist.join("sample.wasm"));
+    let metadata = Host::new()
+        .load("sample.wasm", &std::fs::read(path).unwrap())
+        .unwrap();
+    assert_eq!(metadata.name, "見本 \"Sample\"");
+}
+
+// 見本の確かめは、既定値でない組のバリデーションエラーを、失敗にしない。
+#[test]
+fn the_check_of_the_sample_does_not_fail_for_a_refusal_of_a_set_that_is_not_the_defaults() {
+    let checked = check(&component(&sample()).unwrap()).unwrap();
+
+    assert_eq!(checked.name, "見本 \"Sample\"");
+    assert_eq!(checked.sets, 7);
+    assert_eq!(checked.refused, 1);
+}
+
+// Cargoのパッケージのないフォルダーは、ビルドで止まる。出力のフォルダーは作られない。
+#[test]
+fn a_folder_without_a_cargo_package_stops_at_the_build_and_gets_no_output_folder() {
+    let folder = scratch("empty");
+    let dist = folder.join("dist");
+
+    assert!(matches!(
+        build(&folder, "empty", &dist),
+        Err(Failure::Cargo)
+    ));
+    assert!(!dist.exists());
+}
+
+// プラグインにならないパッケージは、プラグインのファイルがないと止まる。
+#[test]
+fn a_package_that_is_no_plugin_stops_because_no_plugin_file_was_built() {
+    let folder = scratch("plain");
+    std::fs::create_dir_all(folder.join("src")).unwrap();
+    std::fs::write(
+        folder.join("Cargo.toml"),
+        "[package]\nname = \"plain\"\nversion = \"0.0.0\"\nedition = \"2024\"\n\n[workspace]\n",
+    )
+    .unwrap();
+    std::fs::write(folder.join("src/lib.rs"), "").unwrap();
+
+    assert!(matches!(component(&folder), Err(Failure::NoPlugin)));
+}
+
+// 確かめを通らないプラグインは、出力のフォルダーに書かれない。
+#[test]
+fn a_plugin_that_fails_the_check_is_not_written() {
+    let dist = scratch("unwritten").join("dist");
+
+    let written = drawing_function_build::write_checked(&crate::host_plugin("probe.wasm"), "probe", &dist);
+
+    assert!(matches!(written, Err(Failure::Draw { .. })));
+    assert!(!dist.exists());
+}
+
+// コマンドは、通ったら成功の終了コードを返し、パッケージのdistフォルダーに書く。
+#[test]
+fn the_command_exits_with_success_and_writes_into_the_dist_folder_of_the_package() {
+    let _ = std::fs::remove_dir_all(sample().join("dist"));
+
+    assert_eq!(run(sample().to_str().unwrap(), "sample"), ExitCode::SUCCESS);
+    assert!(sample().join("dist/sample.wasm").is_file());
+}
+
+// コマンドは、通らなかったら失敗の終了コードを返す。
+#[test]
+fn the_command_exits_with_failure_when_the_build_does_not_pass() {
+    let folder = scratch("failing");
+
+    assert_eq!(run(folder.to_str().unwrap(), "failing"), ExitCode::FAILURE);
+}
