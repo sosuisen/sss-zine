@@ -4,3 +4,5 @@
 [toolchain]
 channel = "1.100.1"
 components = ["rustfmt", "clippy", "llvm-tools-preview"]
+# A drawing function plugin is built for this target.
+targets = ["wasm32-unknown-unknown"]
