@@ -1,5 +1,5 @@
-use drawing_function_api::{Argument, Field, FieldType, UsageInfo, Value};
-use sss_zine_core::{Effect, Event, FileEffect};
+use drawing_function_api::{Argument, Field, FieldType, SvgSize, UsageInfo, Value};
+use sss_zine_core::{Drawing, DrawingObject, Effect, Event, FileEffect, Model, Object, Selection};
 
 use super::images::model_with_sheet;
 
@@ -78,4 +78,61 @@ fn returned_usage_calls_draw_with_the_default_values() {
             ],
         })]
     );
+}
+
+fn svg(width: u32, height: u32) -> String {
+    format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{width}\" height=\"{height}\" viewBox=\"0 0 {width} {height}\"/>"
+    )
+}
+
+fn drawing(width: f64, height: f64) -> Drawing {
+    Drawing {
+        svg: svg(width as u32, height as u32),
+        size: SvgSize { width, height },
+    }
+}
+
+fn drawings_of(model: &Model) -> Vec<DrawingObject> {
+    model
+        .sheet()
+        .unwrap()
+        .objects()
+        .iter()
+        .filter_map(Object::as_drawing)
+        .cloned()
+        .collect()
+}
+
+// `draw`が返ると、描画オブジェクトが、台紙の中央に、SVGの幅と高さの枠で追加され、選択される。描画オブジェクトは、プラグインの場所、プラグインバージョン、`draw`に渡した引数、返ったSVGを持つ。
+#[test]
+fn returned_drawing_is_added_at_the_center_and_selected() {
+    let mut model = model_with_sheet();
+    model.handle(Event::DrawingFunctionChosen {
+        plugin: STAR.to_owned(),
+        random: 7,
+    });
+    model.handle(Event::UsageReturned(Ok(star_usage())));
+
+    let effects = model.handle(Event::DrawReturned(Ok(drawing(200., 100.))));
+
+    assert_eq!(effects, []);
+    let [added] = &drawings_of(&model)[..] else {
+        panic!("one drawing is added");
+    };
+    assert_eq!(
+        (added.x(), added.y(), added.width(), added.height()),
+        (400, 350, 200, 100)
+    );
+    assert_eq!(added.plugin(), STAR);
+    assert_eq!(added.plugin_version(), 2);
+    assert_eq!(
+        added.arguments(),
+        [
+            argument("points", Value::Integer(5)),
+            argument("seed", Value::Seed(7)),
+        ]
+    );
+    assert_eq!(added.svg(), svg(200, 100));
+    assert_eq!(model.selection(), Selection::DrawingSelected(added.id()));
 }
