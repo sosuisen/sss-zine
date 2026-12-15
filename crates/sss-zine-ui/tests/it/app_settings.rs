@@ -1,0 +1,228 @@
+use std::{fs, time::Duration};
+
+use freya::prelude::*;
+use freya_testing::prelude::*;
+use sss_zine_ui::{AppExit, MenuBar, MenuCommand};
+use tempfile::TempDir;
+
+use super::format_dialog::{choice, press_choice, press_escape, settings_text};
+use super::leaving::has_label;
+use super::resizing::{assert_changed, drag_handle, show_image};
+use super::selection::frame_areas;
+use super::sheet_view::{
+    cancelled_dialogs, label_area, send_shift, show_sheet, show_sheet_with_menu_bar,
+    start_new_sheet, start_with_menu_bar,
+};
+use super::text::{add_sample_text, click, items};
+use super::typing::type_characters;
+
+const FILE: &str = "ファイル";
+const APP_SETTINGS_ITEM: &str = "アプリの設定...";
+const TITLE: &str = "アプリの設定";
+const SHIFT_KEEPS_RATIO: &str = "Shiftで縦横の比を保つ";
+const CLOSE: &str = "閉じる";
+const CREATE: &str = "作成";
+const SHEET_SETTINGS: &str = "設定";
+const SHEET_SETTINGS_TITLE: &str = "台紙の設定";
+const SHEET_SIZE: &str = "台紙サイズ";
+const WINDOW: (f32, f32) = (1024., 768.);
+const CORNER: &str = "右下のハンドル";
+
+fn press_label(runner: &mut TestingRunner, text: &str) {
+    let area = label_area(runner, |label| label == text)
+        .unwrap_or_else(|| panic!("missing label: {text}"));
+    click(runner, area.center());
+}
+
+fn open_app_settings(runner: &mut TestingRunner) {
+    press_label(runner, FILE);
+    press_label(runner, APP_SETTINGS_ITEM);
+}
+
+fn keeps_ratio_with_shift(runner: &TestingRunner) -> bool {
+    choice(runner, SHIFT_KEEPS_RATIO)
+        .expect("missing the check box")
+        .is_selected
+}
+
+fn item_names(runner: &TestingRunner) -> Vec<String> {
+    items(runner).into_iter().map(|item| item.name).collect()
+}
+
+fn press_in_menu_bar(runner: &mut TestingRunner, menu_bar: &MenuBar, command: MenuCommand) {
+    menu_bar.press(command);
+    runner.poll_n(Duration::from_millis(1), 3);
+}
+
+// ファイルメニューの「アプリの設定...」を押すと、アプリの設定のダイアログが出る。「Shiftで縦横の比を保つ」のチェックボックスがあり、既定ではオフである。「閉じる」を押すと、ダイアログが閉じる。Escでも閉じる。
+#[test]
+fn app_settings_item_shows_the_dialog_and_close_or_escape_closes_it() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
+
+    open_app_settings(&mut runner);
+
+    assert!(has_label(&runner, TITLE));
+    assert!(!keeps_ratio_with_shift(&runner));
+
+    press_label(&mut runner, CLOSE);
+    assert!(!has_label(&runner, TITLE));
+
+    open_app_settings(&mut runner);
+    assert!(has_label(&runner, TITLE));
+    press_escape(&mut runner);
+    assert!(!has_label(&runner, TITLE));
+}
+
+// 「Shiftで縦横の比を保つ」をオンにすると、画像の角のハンドルは、Shiftを押さないときに比を保たず、Shiftを押している間は比を保つ。100px×100pxの画像の右下のハンドルを、右へ40px、下へ10px動かすと、140px×110pxになる。次に、Shiftを押して右へ14px動かすと、比を保って154px×121pxになる。
+#[test]
+fn turned_on_setting_swaps_what_shift_does_to_a_corner_handle() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_image(&dir);
+    open_app_settings(&mut runner);
+
+    press_choice(&mut runner, SHIFT_KEEPS_RATIO);
+
+    assert!(keeps_ratio_with_shift(&runner));
+    press_label(&mut runner, CLOSE);
+    let before = frame_areas(&runner)[0];
+    drag_handle(&mut runner, CORNER, (40., 10.));
+    let free = frame_areas(&runner)[0];
+    assert_changed(free, before, (0., 0., 40., 10.), CORNER);
+
+    send_shift(&mut runner, KeyboardEventName::KeyDown, Modifiers::SHIFT);
+    drag_handle(&mut runner, CORNER, (14., 0.));
+    assert_changed(frame_areas(&runner)[0], free, (0., 0., 14., 11.), CORNER);
+}
+
+// チェックボックスを押すたびに、設定のファイルに、その値が書かれる。
+#[test]
+fn pressed_check_box_is_written_to_the_settings_file() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
+    open_app_settings(&mut runner);
+
+    press_choice(&mut runner, SHIFT_KEEPS_RATIO);
+    let settings = settings_text(&dir);
+    assert!(
+        settings.contains(r#""shift_keeps_ratio": true"#),
+        "{settings}"
+    );
+
+    press_choice(&mut runner, SHIFT_KEEPS_RATIO);
+    let settings = settings_text(&dir);
+    assert!(
+        settings.contains(r#""shift_keeps_ratio": false"#),
+        "{settings}"
+    );
+    assert!(!keeps_ratio_with_shift(&runner));
+}
+
+// 設定のファイルでオンになっていると、起動したときから、チェックボックスはオンである。
+#[test]
+fn setting_turned_on_in_the_settings_file_is_on_after_the_launch() {
+    let dir = TempDir::new().unwrap();
+    fs::write(
+        dir.path().join("settings.json"),
+        r#"{"sheet_width": 600, "sheet_height": 400, "shift_keeps_ratio": true}"#,
+    )
+    .unwrap();
+    let mut runner = start_new_sheet(dir.path(), WINDOW, 1., cancelled_dialogs());
+    press_label(&mut runner, CREATE);
+
+    open_app_settings(&mut runner);
+
+    assert!(keeps_ratio_with_shift(&runner));
+}
+
+// テキストオブジェクトを選んだままアプリの設定のダイアログを出し、文字を打っても、テキストオブジェクトの文字は変わらない。
+#[test]
+fn app_settings_dialog_keeps_the_typing_from_the_selected_text_object() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
+    add_sample_text(&mut runner);
+    let before = item_names(&runner);
+    open_app_settings(&mut runner);
+
+    type_characters(&mut runner, "x");
+
+    assert_eq!(item_names(&runner), before);
+}
+
+// メニューバーの「設定...」の項目で、台紙を作る前でも、アプリの設定のダイアログが出る。ダイアログが出ている間、メニューバーの「新規...」は捨てられる。
+#[test]
+fn app_settings_item_of_the_menu_bar_shows_the_dialog_before_the_sheet() {
+    let dir = TempDir::new().unwrap();
+    let menu_bar = MenuBar::new();
+    let mut runner = start_with_menu_bar(
+        dir.path(),
+        cancelled_dialogs(),
+        AppExit::new(|| ()),
+        menu_bar.clone(),
+    );
+
+    press_in_menu_bar(&mut runner, &menu_bar, MenuCommand::AppSettings);
+
+    assert!(has_label(&runner, TITLE));
+    press_in_menu_bar(&mut runner, &menu_bar, MenuCommand::New);
+    assert!(!has_label(&runner, SHEET_SIZE));
+
+    press_label(&mut runner, CLOSE);
+    assert!(!has_label(&runner, TITLE));
+    press_in_menu_bar(&mut runner, &menu_bar, MenuCommand::New);
+    assert!(has_label(&runner, SHEET_SIZE));
+}
+
+// 台紙の設定のダイアログが出ている間、メニューバーの「設定...」の項目は捨てられる。
+#[test]
+fn app_settings_item_of_the_menu_bar_is_dropped_while_the_sheet_settings_are_shown() {
+    let dir = TempDir::new().unwrap();
+    let menu_bar = MenuBar::new();
+    let mut runner = show_sheet_with_menu_bar(
+        dir.path(),
+        cancelled_dialogs(),
+        AppExit::new(|| ()),
+        menu_bar.clone(),
+    );
+    press_label(&mut runner, SHEET_SETTINGS);
+    assert!(has_label(&runner, SHEET_SETTINGS_TITLE));
+
+    press_in_menu_bar(&mut runner, &menu_bar, MenuCommand::AppSettings);
+
+    assert!(!has_label(&runner, TITLE));
+}
+
+// 「Shiftで縦横の比を保つ」をオンにしても、テキストオブジェクトの角のハンドルは、Shiftを押していても押していなくても、比を保たない。右下のハンドルを、右へ40px、下へ10px動かすと、幅が40px、高さが10px増える。
+#[test]
+fn turned_on_setting_does_not_change_the_corner_handle_of_a_text_object() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
+    add_sample_text(&mut runner);
+    open_app_settings(&mut runner);
+    press_choice(&mut runner, SHIFT_KEEPS_RATIO);
+    press_label(&mut runner, CLOSE);
+
+    let before = frame_areas(&runner)[0];
+    drag_handle(&mut runner, CORNER, (40., 10.));
+    let after = frame_areas(&runner)[0];
+    assert_changed(after, before, (0., 0., 40., 10.), CORNER);
+
+    send_shift(&mut runner, KeyboardEventName::KeyDown, Modifiers::SHIFT);
+    drag_handle(&mut runner, CORNER, (40., 10.));
+    assert_changed(frame_areas(&runner)[0], after, (0., 0., 40., 10.), CORNER);
+}
+
+// アプリの設定のダイアログが出ている間、ハンドルをドラッグしても、画像のサイズは変わらない。
+#[test]
+fn app_settings_dialog_keeps_the_drag_from_the_handle_of_the_image() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_image(&dir);
+    let before = frame_areas(&runner)[0];
+    open_app_settings(&mut runner);
+
+    drag_handle(&mut runner, CORNER, (40., 10.));
+
+    assert!(has_label(&runner, TITLE));
+    press_label(&mut runner, CLOSE);
+    assert_changed(frame_areas(&runner)[0], before, (0., 0., 0., 0.), CORNER);
+}

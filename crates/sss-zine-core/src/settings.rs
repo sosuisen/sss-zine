@@ -24,6 +24,7 @@ struct SettingsFile<'a> {
     text_shadow_color: String,
     text_letter_spacing: i32,
     text_line_height: Option<u32>,
+    shift_keeps_ratio: bool,
 }
 
 #[derive(Default)]
@@ -34,6 +35,7 @@ pub(crate) struct Settings {
     pub(crate) last_text_color: Option<RgbColor>,
     pub(crate) last_text_format: TextFormat,
     pub(crate) last_text_shadow: TextShadow,
+    pub(crate) shift_keeps_ratio: bool,
 }
 
 pub(crate) fn read_settings(settings: &str) -> Settings {
@@ -84,6 +86,7 @@ pub(crate) fn read_settings(settings: &str) -> Settings {
                 .unwrap_or_default(),
         },
         last_text_shadow: read_shadow(&file),
+        shift_keeps_ratio: flag(&file, "shift_keeps_ratio"),
     }
 }
 
@@ -125,6 +128,7 @@ pub(crate) fn settings_of(
     last_text_color: RgbColor,
     last_text_format: TextFormat,
     last_text_shadow: TextShadow,
+    shift_keeps_ratio: bool,
 ) -> String {
     let file = SettingsFile {
         sheet_width: last_sheet_size.width(),
@@ -142,6 +146,7 @@ pub(crate) fn settings_of(
         text_shadow_color: last_text_shadow.color.to_hex(),
         text_letter_spacing: last_text_format.letter_spacing.get(),
         text_line_height: last_text_format.line_height.get(),
+        shift_keeps_ratio,
     };
     serde_json::to_string_pretty(&file)
         .expect("numbers, a font name and a color always turn into JSON")

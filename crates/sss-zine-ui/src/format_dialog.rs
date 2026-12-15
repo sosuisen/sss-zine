@@ -361,7 +361,7 @@ fn align_row(
         )
 }
 
-fn choice(
+pub(crate) fn choice(
     name: &'static str,
     (role, focus): (AccessibilityRole, AccessibilityId),
     state: Option<bool>,

@@ -66,6 +66,7 @@ pub struct Model {
     last_text_color: RgbColor,
     last_text_format: TextFormat,
     last_text_shadow: TextShadow,
+    shift_keeps_ratio: bool,
     sheet: Option<Sheet>,
     selection: Selection,
     view_size: Option<(f32, f32)>,
@@ -115,6 +116,7 @@ impl Model {
             last_text_color: settings.last_text_color.unwrap_or(RgbColor::BLACK),
             last_text_format: settings.last_text_format,
             last_text_shadow: settings.last_text_shadow,
+            shift_keeps_ratio: settings.shift_keeps_ratio,
             sheet: None,
             selection: Selection::NoSelection,
             view_size: None,
@@ -144,6 +146,13 @@ impl Model {
     /// A new sheet starts with this color.
     pub fn last_background(&self) -> RgbColor {
         self.last_background
+    }
+
+    /// Returns whether a drag of a corner handle of an image keeps the ratio while Shift is held.
+    ///
+    /// When it is `false`, the drag keeps the ratio while Shift is not held.
+    pub fn shift_keeps_ratio(&self) -> bool {
+        self.shift_keeps_ratio
     }
 
     /// Returns the sheet, if it is made.
@@ -379,6 +388,10 @@ impl Model {
             Event::SavePressed => return self.ask_save_path(),
             Event::NewSheetSizeChosen(size) => return self.replace_sheet(size),
             Event::SaveAsPressed => return self.ask_save_as_path(),
+            Event::ShiftKeepsRatioChosen(keeps) => {
+                self.shift_keeps_ratio = keeps;
+                return vec![self.settings_effect()];
+            }
             Event::SavePathChosen(path) => return self.save_to(path),
             Event::SaveCancelled => self.cancel_save(),
             Event::SaveFileWritten { path, succeeded } => {
@@ -738,6 +751,7 @@ impl Model {
             self.last_text_color,
             self.last_text_format,
             self.last_text_shadow,
+            self.shift_keeps_ratio,
         )))
     }
 
