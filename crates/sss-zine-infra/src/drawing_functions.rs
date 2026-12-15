@@ -83,8 +83,17 @@ fn load(host: &mut Host, root: &Path, location: &str) -> Result<(), UsageFailure
     if host.is_loaded(location) {
         return Ok(());
     }
+    if !is_inside(location) {
+        return Err(UsageFailure::Unusable);
+    }
     let bytes = fs::read(root.join(location)).map_err(|_| UsageFailure::Unusable)?;
     host.load(location, &bytes)
         .map(|_| ())
         .map_err(|_| UsageFailure::Unusable)
+}
+
+fn is_inside(location: &str) -> bool {
+    location
+        .split('/')
+        .all(|part| !part.is_empty() && part != "." && part != ".." && !part.contains('\\'))
 }
