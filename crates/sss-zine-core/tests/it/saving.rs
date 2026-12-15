@@ -130,6 +130,7 @@ pub(super) fn saved_values(sheet: &Sheet) -> Vec<Saved> {
                 font_size: text.font_size(),
                 text: text.text().to_owned(),
             },
+            Object::Drawing(_) => unreachable!("these tests save no drawing"),
         })
         .collect()
 }

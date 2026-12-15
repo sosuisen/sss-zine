@@ -3,6 +3,7 @@ use std::{
     path::PathBuf,
 };
 
+use drawing_function_api::{Argument, Value};
 use image::{
     DynamicImage, ExtendedColorType, ImageDecoder, ImageEncoder, ImageError, Limits,
     codecs::png::{PngDecoder, PngEncoder},
@@ -12,8 +13,8 @@ use serde_json::Number;
 use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 use crate::{
-    BackgroundImage, BackgroundPlacement, ImageObject, LetterSpacing, LineHeight, Object, ObjectId,
-    RgbColor, Sheet, SheetSize, TextAlign, TextObject,
+    BackgroundImage, BackgroundPlacement, DrawingObject, ImageObject, LetterSpacing, LineHeight,
+    Object, ObjectId, RgbColor, Sheet, SheetSize, TextAlign, TextObject,
     image_object::DecodedImage,
     text_format::TextFormat,
     text_shadow::{ShadowBlur, ShadowOffset, TextShadow},
@@ -97,6 +98,66 @@ enum ObjectEntry {
         line_height: Option<u32>,
         text: String,
     },
+    Drawing {
+        x: i32,
+        y: i32,
+        width: u32,
+        height: u32,
+        plugin: String,
+        plugin_version: u32,
+        arguments: Vec<ArgumentEntry>,
+        file: String,
+    },
+}
+
+#[derive(Serialize, Deserialize)]
+struct ArgumentEntry {
+    name: String,
+    #[serde(flatten)]
+    value: ValueEntry,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(tag = "type", content = "value", rename_all = "lowercase")]
+enum ValueEntry {
+    Integer(i32),
+    Float(f64),
+    Choice(String),
+    Color(String),
+    Seed(u32),
+}
+
+impl ArgumentEntry {
+    fn of(argument: &Argument) -> Self {
+        Self {
+            name: argument.name.clone(),
+            value: match &argument.value {
+                Value::Integer(value) => ValueEntry::Integer(*value),
+                Value::Float(value) => ValueEntry::Float(*value),
+                Value::Choice(value) => ValueEntry::Choice(value.clone()),
+                Value::Color(value) => ValueEntry::Color(value.clone()),
+                Value::Seed(value) => ValueEntry::Seed(*value),
+            },
+        }
+    }
+
+    fn read(self) -> Result<Argument, ReadZineError> {
+        let value = match self.value {
+            ValueEntry::Integer(value) => Value::Integer(value),
+            ValueEntry::Float(value) => Value::Float(value),
+            ValueEntry::Choice(value) => Value::Choice(value),
+            ValueEntry::Color(value) if is_color(&value) => Value::Color(value),
+            ValueEntry::Color(_) => return Err(ReadZineError::Invalid),
+            ValueEntry::Seed(value) => Value::Seed(value),
+        };
+        if self.name.is_empty() {
+            return Err(ReadZineError::Invalid);
+        }
+        Ok(Argument {
+            name: self.name,
+            value,
+        })
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -149,6 +210,7 @@ impl ShadowEntry {
 
 pub(crate) fn write_zine(sheet: &Sheet) -> Vec<u8> {
     let mut images = Vec::new();
+    let mut drawings = Vec::new();
     let objects = sheet
         .objects()
         .iter()
@@ -166,6 +228,20 @@ pub(crate) fn write_zine(sheet: &Sheet) -> Vec<u8> {
                     height: image.height(),
                     file,
                     name: image.file_name(),
+                }
+            }
+            Object::Drawing(drawing) => {
+                let file = format!("drawings/{}.svg", drawings.len() + 1);
+                drawings.push((file.clone(), drawing.svg().as_bytes().to_vec()));
+                ObjectEntry::Drawing {
+                    x: drawing.x(),
+                    y: drawing.y(),
+                    width: drawing.width(),
+                    height: drawing.height(),
+                    plugin: drawing.plugin().to_owned(),
+                    plugin_version: drawing.plugin_version(),
+                    arguments: drawing.arguments().iter().map(ArgumentEntry::of).collect(),
+                    file,
                 }
             }
             Object::Text(text) => ObjectEntry::Text {
@@ -219,6 +295,9 @@ pub(crate) fn write_zine(sheet: &Sheet) -> Vec<u8> {
         CompressionMethod::Deflated,
         &manifest,
     );
+    for (file, svg) in drawings {
+        add_entry(&mut zip, &file, CompressionMethod::Deflated, &svg);
+    }
     for (file, png) in images {
         add_entry(&mut zip, &file, CompressionMethod::Stored, &png);
     }
@@ -371,6 +450,30 @@ fn object_of(
     budget: &mut u64,
 ) -> Result<Object, ReadZineError> {
     match entry {
+        ObjectEntry::Drawing {
+            x,
+            y,
+            width,
+            height,
+            plugin,
+            plugin_version,
+            arguments,
+            file,
+        } => Ok(Object::Drawing(DrawingObject {
+            id,
+            plugin: non_empty(Some(plugin))?.unwrap_or_default(),
+            plugin_version: positive(plugin_version)?,
+            arguments: arguments
+                .into_iter()
+                .map(ArgumentEntry::read)
+                .collect::<Result<_, _>>()?,
+            svg: String::from_utf8(entry_of(zip, &file, budget)?)
+                .map_err(|_| ReadZineError::Invalid)?,
+            width: positive(width)?,
+            height: positive(height)?,
+            x,
+            y,
+        })),
         ObjectEntry::Image {
             x,
             y,
@@ -465,6 +568,10 @@ fn non_empty(name: Option<String>) -> Result<Option<String>, ReadZineError> {
         return Err(ReadZineError::Invalid);
     }
     Ok(name)
+}
+
+fn is_color(value: &str) -> bool {
+    value.len() == 8 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
 fn positive(value: u32) -> Result<u32, ReadZineError> {

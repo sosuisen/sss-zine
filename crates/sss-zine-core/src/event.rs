@@ -1,13 +1,29 @@
 use std::path::PathBuf;
 
+use drawing_function_api::{UsageInfo, Value};
+
 use crate::{
-    BackgroundImageChoice, FontSize, Leave, LetterSpacing, LineHeight, ObjectId, ResizeHandle,
-    RgbColor, ShadowBlur, ShadowOffset, SheetSize, TextAlign, Zoom,
+    BackgroundImageChoice, DrawFailure, Drawing, DrawingFunction, FontSize, Leave, LetterSpacing,
+    LineHeight, ObjectId, ResizeHandle, RgbColor, ShadowBlur, ShadowOffset, SheetSize, TextAlign,
+    UsageFailure, Zoom,
 };
 
 /// What the outside tells the model: what the artist did, and the answers to the effects.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
+    /// The app started.
+    ///
+    /// The model asks for the drawing functions with
+    /// [`FileEffect::ReadDrawingFunctions`](crate::FileEffect::ReadDrawingFunctions).
+    /// It is sent once at the start, before the sheet is made.
+    Started,
+    /// The folder that
+    /// [`FileEffect::ReadDrawingFunctions`](crate::FileEffect::ReadDrawingFunctions) named was
+    /// read.
+    ///
+    /// The model keeps the plugins until the app ends. It calls only these plugins.
+    /// See [`Model::drawing_functions`](crate::Model::drawing_functions).
+    DrawingFunctionsRead(Vec<DrawingFunction>),
     /// The artist chose the size in the dialog at launch.
     SheetSizeChosen(SheetSize),
     /// The artist chose the size of a new sheet, in the dialog that the file menu shows over the
@@ -115,6 +131,40 @@ pub enum Event {
     /// objects.
     /// The text is selected.
     AddTextPressed,
+    /// The artist chose a drawing function in the menu of the button that adds a drawing.
+    ///
+    /// The model asks for the fields of the current plugin version with
+    /// [`FileEffect::CallUsage`](crate::FileEffect::CallUsage).
+    DrawingFunctionChosen {
+        /// The place of the plugin, relative to the folder of the drawing functions, with `/`.
+        plugin: String,
+        /// A random number for the seeds without a default value.
+        random: u32,
+    },
+    /// The call that [`FileEffect::CallUsage`](crate::FileEffect::CallUsage) asked for
+    /// returned.
+    ///
+    /// While a drawing is being added, the model asks to draw with the default values of the
+    /// fields, with [`FileEffect::CallDraw`](crate::FileEffect::CallDraw).
+    /// This event must arrive only after [`FileEffect::CallUsage`](crate::FileEffect::CallUsage).
+    UsageReturned(Result<UsageInfo, UsageFailure>),
+    /// The call that [`FileEffect::CallDraw`](crate::FileEffect::CallDraw) asked for returned.
+    ///
+    /// While a drawing is being added, a drawing that came back is added at the center of the
+    /// sheet, on top of the other objects, and it is selected. Its frame has the size of the SVG.
+    /// This event must arrive only after [`FileEffect::CallDraw`](crate::FileEffect::CallDraw).
+    DrawReturned(Result<Drawing, DrawFailure>),
+    /// The artist clicked a drawing in the object panel.
+    ///
+    /// The drawing is selected. The model asks for the fields of the plugin version of the
+    /// drawing with [`FileEffect::CallUsage`](crate::FileEffect::CallUsage). A click on the
+    /// selected drawing does nothing.
+    DrawingClicked {
+        /// The drawing.
+        id: ObjectId,
+        /// A random number for the seeds without a default value.
+        random: u32,
+    },
     /// The artist clicked an object in the object panel.
     ///
     /// The object is selected. A click on the selected object does nothing.
@@ -462,4 +512,23 @@ pub enum TextSelectedEvent {
     ///
     /// It is handled like [`TextSelectedEvent::BoldChanged`].
     LineHeightChanged(LineHeight),
+}
+
+/// What the screen tells the selected drawing.
+///
+/// These events can be sent only while a drawing is selected.
+#[derive(Debug, Clone, PartialEq)]
+pub enum DrawingSelectedEvent {
+    /// The artist changed the value of an input in the drawing options panel.
+    ///
+    /// The random button of a seed sends it too, with the random number as the value.
+    /// The model asks to draw with all the values of the inputs, with
+    /// [`FileEffect::CallDraw`](crate::FileEffect::CallDraw).
+    /// It can be sent only while the panel shows the inputs, and the value must fit the field.
+    ValueChanged {
+        /// The name of the field.
+        name: String,
+        /// The new value.
+        value: Value,
+    },
 }
