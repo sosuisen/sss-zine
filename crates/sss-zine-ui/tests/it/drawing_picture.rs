@@ -18,7 +18,8 @@ use super::zooming::press_with_shortcut_key;
 const RED: Rgba<u8> = Rgba([255, 0, 0, 255]);
 const WHITE: [u8; 3] = [255, 255, 255];
 const WINDOW: (f32, f32) = (1024., 768.);
-const SHEET_WIDTH: f32 = 300.;
+const SHEET: (u32, u32) = (300, 200);
+const SHEET_WIDTH: f32 = SHEET.0 as f32;
 const FRAME: Frame = Frame {
     x: 22,
     y: 30,
@@ -48,7 +49,12 @@ impl Frame {
     }
 }
 
-fn file_with_a_drawing(dir: &Path, frame: Frame, svg: &str) -> PathBuf {
+fn file_with_a_drawing(
+    dir: &Path,
+    (sheet_width, sheet_height): (u32, u32),
+    frame: Frame,
+    svg: &str,
+) -> PathBuf {
     let Frame {
         x,
         y,
@@ -58,7 +64,7 @@ fn file_with_a_drawing(dir: &Path, frame: Frame, svg: &str) -> PathBuf {
     let manifest = format!(
         r#"{{
         "version": 1,
-        "sheet": {{ "width": 300, "height": 200 }},
+        "sheet": {{ "width": {sheet_width}, "height": {sheet_height} }},
         "objects": [{{
             "type": "drawing",
             "x": {x}, "y": {y}, "width": {width}, "height": {height},
@@ -80,9 +86,9 @@ fn file_with_a_drawing(dir: &Path, frame: Frame, svg: &str) -> PathBuf {
     path
 }
 
-fn exported(svg: &str) -> RgbaImage {
+fn exported(sheet: (u32, u32), frame: Frame, svg: &str) -> RgbaImage {
     let dir = TempDir::new().unwrap();
-    let dialog = FakeDialog::opening(file_with_a_drawing(dir.path(), FRAME, svg));
+    let dialog = FakeDialog::opening(file_with_a_drawing(dir.path(), sheet, frame, svg));
     dialog.export(Some(dir.path().join("sample.png")));
     let mut runner = show(&dir, &dialog);
     press_open(&mut runner);
@@ -100,7 +106,7 @@ fn red_pixels(picture: &RgbaImage) -> Vec<(u32, u32)> {
 // 描画オブジェクトの絵は、PNGに描かれる。SVGの`viewBox`は、枠いっぱいに、縦横の比を保たずに伸び縮みする。`preserveAspectRatio`に比を保つ値が書いてあっても、保たない。左半分が赤いSVGは、枠の左半分だけを赤くする。
 #[test]
 fn png_has_the_picture_stretched_to_the_frame() {
-    let picture = exported(LEFT_HALF_RED);
+    let picture = exported(SHEET, FRAME, LEFT_HALF_RED);
 
     let red = red_pixels(&picture);
     let left_half = FRAME.left_half();
@@ -112,7 +118,7 @@ fn png_has_the_picture_stretched_to_the_frame() {
 }
 
 fn opened(dir: &TempDir, svg: &str, display_scale: f64) -> TestingRunner {
-    let dialog = FakeDialog::opening(file_with_a_drawing(dir.path(), FRAME, svg));
+    let dialog = FakeDialog::opening(file_with_a_drawing(dir.path(), SHEET, FRAME, svg));
     let mut runner = show_sheet_with_dialogs(
         dir.path(),
         (
@@ -300,4 +306,28 @@ fn image_in_an_outside_file_is_not_drawn_but_an_embedded_one_is() {
     assert_eq!(red_of_the_opened(&image(&url)), 0);
     assert_eq!(red_of_the_opened(&image(&file.display().to_string())), 0);
     assert!(red_of_the_opened(&image(&embedded)) > 0);
+}
+
+// 表示する大きさが、ビットマップの上限（2048×2048の画素）を超える描画オブジェクトは、上限に収まる大きさのビットマップに描かれ、枠いっぱいに引き伸ばされる。2100pxの四角の台紙を埋める枠では、1画素の幅の縞は、赤と白が混ざって描かれ、枠の四隅まで届く。
+#[test]
+fn picture_larger_than_the_limit_is_stretched_from_a_smaller_bitmap() {
+    const SIDE: u32 = 2100;
+    let frame = Frame {
+        x: 0,
+        y: 0,
+        width: SIDE,
+        height: SIDE,
+    };
+
+    let picture = exported((SIDE, SIDE), frame, &stripes(SIDE));
+
+    assert!(red_pixels(&picture).is_empty());
+    for (x, y) in [(0, 0), (SIDE - 1, 0), (0, SIDE - 1), (SIDE - 1, SIDE - 1)] {
+        let [red, green, _, _] = picture.get_pixel(x, y).0;
+        assert!(
+            red == 255 && green < 255,
+            "{x} {y} {:?}",
+            picture.get_pixel(x, y)
+        );
+    }
 }
