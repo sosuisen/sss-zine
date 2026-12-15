@@ -457,12 +457,21 @@ impl SheetViewState {
         let dispatcher = self.dispatcher.peek();
         let mut store = self.store.write();
         if let Some(mut image) = dispatcher.selected_image(&mut store) {
-            image.dispatch(ImageSelectedEvent::Resized {
-                handle,
-                x: to.0,
-                y: to.1,
-                ratio,
-            });
+            let event = if *self.moves.is_shift_held.peek() {
+                ImageSelectedEvent::ResizedFreely {
+                    handle,
+                    x: to.0,
+                    y: to.1,
+                }
+            } else {
+                ImageSelectedEvent::Resized {
+                    handle,
+                    x: to.0,
+                    y: to.1,
+                    ratio,
+                }
+            };
+            image.dispatch(event);
             return;
         }
         dispatcher

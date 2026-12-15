@@ -336,6 +336,20 @@ fn sheet_is_highlighted(runner: &TestingRunner) -> bool {
         .expect("missing the sheet")
 }
 
+pub(super) fn send_shift(
+    runner: &mut TestingRunner,
+    name: KeyboardEventName,
+    modifiers: Modifiers,
+) {
+    runner.send_event(PlatformEvent::Keyboard {
+        name,
+        key: Key::Named(NamedKey::Shift),
+        code: Code::ShiftLeft,
+        modifiers,
+    });
+    runner.sync_and_update();
+}
+
 pub(super) fn png(dir: &Path, name: &str, width: u32, height: u32) -> PathBuf {
     let path = dir.join(name);
     image::RgbImage::new(width, height).save(&path).unwrap();
