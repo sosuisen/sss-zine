@@ -12,6 +12,10 @@ const COLUMN_LEFT: f32 = WINDOW.0 - COLUMN_WIDTH;
 const RED: [u8; 3] = [255, 0, 0];
 const GREEN: [u8; 3] = [0, 255, 0];
 const BLUE: [u8; 3] = [0, 0, 255];
+const WHITE: [u8; 3] = [255, 255, 255];
+const GROUND: [u8; 3] = [232, 232, 232];
+const FRAME_LINE: [u8; 3] = [120, 120, 120];
+const MARGIN: f32 = 12.;
 const CURRENT_ROW: [u8; 3] = [210, 230, 255];
 const SHORTCUT_KEY: Modifiers = if cfg!(target_os = "macos") {
     Modifiers::META
@@ -231,37 +235,126 @@ fn each_entry_is_under_its_label_inside_the_column_and_starts_with_the_default()
     assert!(count.area.width >= 100.);
 }
 
-// 絵は、窓の中の、列のほかの所いっぱいに、縦横の比を保たずに描かれる。
+// 初めは、絵の枠は、SVGの幅と高さの比のまま、余白を引いた絵の場所に収まる最大の大きさで、中央にある。絵は、枠いっぱいに描かれる。
 #[test]
-fn the_picture_fills_the_window_beside_the_column_without_keeping_its_ratio() {
+fn the_frame_first_keeps_the_ratio_of_the_svg_and_sits_in_the_middle_of_its_place() {
     let mut runner = show();
 
-    let picture = picture_area(&runner).expect("missing the picture");
-    assert_near(picture.left, 0.);
-    assert_near(picture.top, 0.);
-    assert_near(picture.right(), COLUMN_LEFT);
-    assert_near(picture.bottom(), WINDOW.1);
-    assert_eq!(painted_color(&mut runner, (5., 5.)), RED);
-    assert_eq!(painted_color(&mut runner, (295., WINDOW.1 / 2. - 5.)), RED);
-    assert_ne!(painted_color(&mut runner, (305., 5.)), RED);
-    assert_ne!(painted_color(&mut runner, (5., WINDOW.1 / 2. + 5.)), RED);
+    let frame = picture_area(&runner).expect("missing the picture");
+    assert_near(frame.width, 576.);
+    assert_near(frame.height, 576.);
+    assert_near(frame.left, MARGIN);
+    assert_near(frame.top, 32.);
+    assert_eq!(painted_color(&mut runner, (MARGIN + 5., 37.)), RED);
+    assert_eq!(painted_color(&mut runner, (295., 315.)), RED);
+    assert_eq!(painted_color(&mut runner, (305., 37.)), WHITE);
+    assert_eq!(painted_color(&mut runner, (MARGIN + 5., 325.)), WHITE);
+}
+
+// 枠の外は地の色で、枠の外側に1pxの線がある。枠の中の余白は白い。
+#[test]
+fn the_frame_has_a_line_around_it_and_the_ground_outside_has_its_own_color() {
+    let mut runner = show();
+
+    for outside in [(3., 3.), (COLUMN_LEFT - 3., 3.), (300., 20.), (300., 620.)] {
+        assert_eq!(painted_color(&mut runner, outside), GROUND, "{outside:?}");
+    }
+    for line in [
+        (MARGIN - 1., 500.),
+        (MARGIN + 576., 500.),
+        (500., 31.),
+        (500., 608.),
+    ] {
+        assert_eq!(painted_color(&mut runner, line), FRAME_LINE, "{line:?}");
+    }
+    assert_eq!(painted_color(&mut runner, (580., 600.)), WHITE);
+}
+
+// 幅が高さの2倍のSVGでは、枠も、幅が高さの2倍になる。
+#[test]
+fn the_frame_follows_the_ratio_of_another_svg() {
+    let mut runner = show();
+
+    retype(&mut runner, "数", "10");
+
+    let frame = picture_area(&runner).expect("missing the picture");
+    assert_near(frame.width, 576.);
+    assert_near(frame.height, 288.);
+    assert_near(frame.left, MARGIN);
+    assert_near(frame.top, 176.);
+}
+
+// 縦長の窓では、比を保つ枠は、幅に合わせた大きさで、上下の中央にある。
+#[test]
+fn the_frame_that_keeps_its_ratio_fits_the_width_of_a_tall_place() {
+    let runner = show_in::<Sample>((440., 700.));
+
+    let frame = picture_area(&runner).expect("missing the picture");
+    assert_near(frame.width, 176.);
+    assert_near(frame.height, 176.);
+    assert_near(frame.left, MARGIN);
+    assert_near(frame.top, 262.);
+}
+
+// 「Stretch to the window」を押すと、枠は、余白を引いた絵の場所いっぱいに伸び、絵は比を保たずに描かれる。「Keep the ratio」を押すと、戻る。
+#[test]
+fn pressing_stretch_fills_the_place_with_the_frame_and_pressing_keep_brings_the_ratio_back() {
+    let mut runner = show();
+    let (keep, stretch) = (
+        label_area(&runner, "Keep the ratio"),
+        label_area(&runner, "Stretch to the window"),
+    );
+    assert!(keep.left >= COLUMN_LEFT && keep.bottom() <= stretch.top);
+    assert!(stretch.bottom() <= label_area(&runner, "数").top);
+    assert_eq!(
+        painted_color(&mut runner, (keep.left - 4., keep.center().1)),
+        CURRENT_ROW
+    );
+
+    click(&mut runner, stretch.center());
+
+    let frame = picture_area(&runner).expect("missing the picture");
+    assert_near(frame.left, MARGIN);
+    assert_near(frame.top, MARGIN);
+    assert_near(frame.width, 576.);
+    assert_near(frame.height, 616.);
+    assert_eq!(painted_color(&mut runner, (295., MARGIN + 303.)), RED);
+    assert_eq!(painted_color(&mut runner, (295., MARGIN + 313.)), WHITE);
+    assert_eq!(
+        painted_color(&mut runner, (500., MARGIN + 616.)),
+        FRAME_LINE
+    );
+    assert_eq!(
+        painted_color(&mut runner, (stretch.left - 4., stretch.center().1)),
+        CURRENT_ROW
+    );
     assert_ne!(
-        painted_color(&mut runner, (COLUMN_LEFT - 5., WINDOW.1 - 5.)),
-        RED
+        painted_color(&mut runner, (keep.left - 4., keep.center().1)),
+        CURRENT_ROW
+    );
+
+    click(&mut runner, keep.center());
+
+    assert_near(
+        picture_area(&runner).expect("missing the picture").height,
+        576.,
     );
 }
 
-// 窓の形が違うと、絵も、その形に伸びる。
+// 比を保たないとき、窓の形が違うと、枠も、その形に伸びる。
 #[test]
-fn the_picture_stretches_to_the_shape_of_the_window() {
+fn the_stretched_frame_takes_the_shape_of_the_window() {
     let mut runner = show_in::<Sample>((440., 700.));
 
-    let picture = picture_area(&runner).expect("missing the picture");
-    assert_near(picture.width, 200.);
-    assert_near(picture.height, 700.);
+    let stretch = label_area(&runner, "Stretch to the window").center();
+    click(&mut runner, stretch);
+
+    let frame = picture_area(&runner).expect("missing the picture");
+    assert_near(frame.width, 176.);
+    assert_near(frame.height, 676.);
     assert_eq!(painted_color(&mut runner, (95., 345.)), RED);
-    assert_ne!(painted_color(&mut runner, (105., 345.)), RED);
-    assert_ne!(painted_color(&mut runner, (95., 355.)), RED);
+    assert_eq!(painted_color(&mut runner, (105., 345.)), WHITE);
+    assert_eq!(painted_color(&mut runner, (95., 355.)), WHITE);
 }
 
 // 入力欄の値を変えると、絵が描き直される。
@@ -272,7 +365,7 @@ fn changing_an_entry_draws_the_picture_again() {
     retype(&mut runner, "色", "00ff00ff");
 
     assert_eq!(entry(&runner, "色").text, "00ff00ff");
-    assert_eq!(painted_color(&mut runner, (5., 5.)), GREEN);
+    assert_eq!(painted_color(&mut runner, (40., 40.)), GREEN);
 }
 
 // 選択の項目は、ラベルで縦に並び、押すと、その値で描き直される。
@@ -404,9 +497,9 @@ fn fields_that_break_a_rule_of_the_api_are_reported_in_the_column() {
 // 画面の倍率が2倍のとき、絵は、画面の画素の数で描かれる。画面の1画素の幅の線が、混ざらずに描かれる。
 #[test]
 fn the_picture_is_drawn_with_the_pixels_of_the_screen_at_a_display_scale_of_two() {
-    let mut runner = show_scaled::<Sample>((WINDOW.0 * 2., WINDOW.1 * 2.), 2.);
+    let mut runner = show_scaled::<Sample>((864. * 2., WINDOW.1 * 2.), 2.);
 
-    let line = (900., 400.);
+    let line = (924., 400.);
     assert_eq!(painted_color(&mut runner, line), BLUE);
     assert_ne!(painted_color(&mut runner, (line.0 - 1., line.1)), BLUE);
     assert_ne!(painted_color(&mut runner, (line.0 + 1., line.1)), BLUE);
