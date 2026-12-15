@@ -134,7 +134,14 @@ impl Component for SheetView {
                     text_tools,
                 ),
                 sheet_area(view, model, sheet, (&handles, &pictures), &text_focuses),
-                object_panel(model, &handles, panel, store, dispatcher, dialogs),
+                object_panel(
+                    model,
+                    (&handles, &pictures),
+                    panel,
+                    store,
+                    dispatcher,
+                    dialogs,
+                ),
             ))
             .maybe_child(has_pending_image.then_some(BackgroundImageDialog {
                 store,
