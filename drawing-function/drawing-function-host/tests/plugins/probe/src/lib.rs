@@ -3,7 +3,7 @@
 
 use std::sync::atomic::{AtomicU32, Ordering};
 
-wit_bindgen::generate!({ world: "drawing-function", path: "../../../wit" });
+wit_bindgen::generate!({ world: "drawing-function", path: "../../../../drawing-function-api/wit" });
 
 #[unsafe(link_section = "sosuisha:drawing-function")]
 #[used]
