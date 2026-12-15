@@ -242,3 +242,33 @@ fn usage_never_reads_outside_the_folder() {
         );
     }
 }
+
+// フォルダーの中のシンボリックリンクを通る場所の`usage`と`draw`は、読まずに、使えないプラグインになる。リンクの先がフォルダーの外にあっても中にあっても同じである。
+#[cfg(unix)]
+#[test]
+fn calls_never_follow_symbolic_links() {
+    use std::os::unix::fs::symlink;
+
+    let dir = TempDir::new().unwrap();
+    let outside = TempDir::new().unwrap();
+    fs::write(outside.path().join("star.wasm"), PROBE).unwrap();
+    put(dir.path(), "kept.wasm", PROBE);
+    let folder = dir.path().join("drawing-functions");
+    symlink(outside.path().join("star.wasm"), folder.join("linked.wasm")).unwrap();
+    symlink(outside.path(), folder.join("linked")).unwrap();
+    symlink(folder.join("kept.wasm"), folder.join("inner.wasm")).unwrap();
+    let infra = Infra::new(dir.path());
+
+    for plugin in ["linked.wasm", "linked/star.wasm", "inner.wasm"] {
+        assert_eq!(
+            usage(&infra, plugin, None),
+            Event::UsageReturned(Err(UsageFailure::Unusable)),
+            "{plugin}"
+        );
+        assert_eq!(
+            draw(&infra, plugin, 1, "star"),
+            Event::DrawReturned(Err(DrawFailure::Failed)),
+            "{plugin}"
+        );
+    }
+}
