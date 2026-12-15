@@ -152,10 +152,6 @@ impl Component for FieldInput {
             .maybe_child(is_seed.then(|| random_button(sender)))
             .children(self.errors.iter().map(|message| error_label(message)))
     }
-
-    fn render_key(&self) -> DiffKey {
-        DiffKey::from(&self.field.name)
-    }
 }
 
 impl FieldInput {
