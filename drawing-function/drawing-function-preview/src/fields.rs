@@ -68,9 +68,10 @@ impl Component for FieldView {
                 rect()
                     .horizontal()
                     .width(Size::fill())
+                    .content(Content::Flex)
                     .cross_align(Alignment::Center)
                     .spacing(RANGE_SPACING)
-                    .child(label().text(self.field.label.clone()))
+                    .child(label().width(Size::flex(1.)).text(self.field.label.clone()))
                     .map(self.field.field_type.range_text(), |el, range| {
                         el.child(label().color(RANGE_COLOR).font_size(RANGE_SIZE).text(range))
                     }),
