@@ -217,3 +217,21 @@ fn limit_check_rejects_an_svg_longer_than_the_limit() {
     assert_eq!(check_svg_limits(&fits), Ok(()));
     assert_eq!(check_svg_limits(&long), Err(SvgProblem::TooLong));
 }
+
+// 上限だけの確かめでは、深さの上限を超えるSVGは通らない。ルートに幅と高さがなくても、深さで決める。上限ちょうどは通る。
+#[test]
+fn limit_check_rejects_an_svg_deeper_than_the_limit() {
+    let nested = |depth: usize| {
+        format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg">{}<rect/>{}</svg>"#,
+            "<g>".repeat(depth - 2),
+            "</g>".repeat(depth - 2)
+        )
+    };
+
+    assert_eq!(check_svg_limits(&nested(limits::SVG_DEPTH)), Ok(()));
+    assert_eq!(
+        check_svg_limits(&nested(limits::SVG_DEPTH + 1)),
+        Err(SvgProblem::TooDeep)
+    );
+}
