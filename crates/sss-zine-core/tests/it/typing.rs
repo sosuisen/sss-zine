@@ -54,7 +54,7 @@ fn text_can_be_changed_to_nothing() {
     change_to(&mut model, "");
 
     assert_eq!(text_of(&model, text), "");
-    assert_eq!(model.selection(), Selection::TextSelected(text));
+    assert_eq!(model.selection(), Selection::TextEditing(text));
 }
 
 // 文字が変わっても、選択されていないテキストオブジェクトは変わらない。選択も変わらない。
@@ -68,14 +68,14 @@ fn changed_text_changes_only_the_selected_text() {
 
     assert_eq!(text_of(&model, first), "テキスト");
     assert_eq!(text_of(&model, second), "い");
-    assert_eq!(model.selection(), Selection::TextSelected(second));
+    assert_eq!(model.selection(), Selection::TextEditing(second));
 
     model.handle(Event::ObjectClicked(first));
     change_to(&mut model, "あ");
 
     assert_eq!(text_of(&model, first), "あ");
     assert_eq!(text_of(&model, second), "い");
-    assert_eq!(model.selection(), Selection::TextSelected(first));
+    assert_eq!(model.selection(), Selection::TextEditing(first));
 }
 
 // 今と同じ文字が届いても、描き手の操作として数えず、保存の失敗は消えない。

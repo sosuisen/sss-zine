@@ -84,7 +84,7 @@ fn format_changes_only_on_the_selected_text_object() {
     assert_eq!(after[1].font_size(), before[1].font_size());
     assert_eq!(after[1].color(), before[1].color());
     assert_eq!(images_of(&model), [image]);
-    assert_eq!(model.selection(), Selection::TextSelected(selected));
+    assert_eq!(model.selection(), Selection::TextEditing(selected));
 }
 
 // 太字と斜体は、オンにした後で、オフに戻せる。

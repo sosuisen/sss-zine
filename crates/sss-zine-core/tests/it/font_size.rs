@@ -86,7 +86,7 @@ fn font_size_changes_only_on_the_selected_text_object() {
         )
     );
     assert_eq!(images_of(&model), [image]);
-    assert_eq!(model.selection(), Selection::TextSelected(selected));
+    assert_eq!(model.selection(), Selection::TextEditing(selected));
 }
 
 // フォントサイズを変えたテキストオブジェクトは、新しいフォントサイズで保存される。保存の中身を読み解いて確かめる。

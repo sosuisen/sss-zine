@@ -187,7 +187,7 @@ fn spacing_changes_only_on_the_selected_text_object() {
     assert_eq!(after[1].color(), before[1].color());
     assert_eq!(after[1].is_bold(), before[1].is_bold());
     assert_eq!(images_of(&model), [image]);
-    assert_eq!(model.selection(), Selection::TextSelected(selected));
+    assert_eq!(model.selection(), Selection::TextEditing(selected));
 }
 
 // 文字の間隔を変えても行の高さは変わらず、行の高さを変えても文字の間隔は変わらない。「自動」に戻せる。

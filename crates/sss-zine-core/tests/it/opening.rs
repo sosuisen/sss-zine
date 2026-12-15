@@ -166,7 +166,7 @@ fn object_added_after_the_first_open_gets_a_new_identity() {
     let unique: HashSet<ObjectId> = all.iter().copied().collect();
     assert_eq!(all.len(), 3);
     assert_eq!(unique.len(), 3, "{all:?}");
-    assert_eq!(model.selection(), Selection::TextSelected(all[2]));
+    assert_eq!(model.selection(), Selection::TextEditing(all[2]));
 }
 
 // 開いた台紙は、開く前からの表示領域の大きさに合わせた倍率で表示される。

@@ -105,7 +105,7 @@ fn shadow_changes_only_on_the_selected_text_object() {
     assert_eq!(after[1].is_bold(), before[1].is_bold());
     assert_eq!(after[1].align(), before[1].align());
     assert_eq!(images_of(&model), [image]);
-    assert_eq!(model.selection(), Selection::TextSelected(selected));
+    assert_eq!(model.selection(), Selection::TextEditing(selected));
 }
 
 // 影は、オンにした後で、オフに戻せる。オフにしても、ずれ、ぼかし、色は残る。

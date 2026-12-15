@@ -299,7 +299,7 @@ fn sheet_to_image_keeps_the_objects_and_the_selection() {
     );
 
     assert_eq!(model.sheet().unwrap().objects(), before);
-    assert!(matches!(model.selection(), Selection::TextSelected(_)));
+    assert!(matches!(model.selection(), Selection::TextEditing(_)));
 }
 
 // 一辺が16384pxを超える画像は、台紙のサイズを画像に合わせられない。候補の画像は、台紙のサイズを返さない。
@@ -409,7 +409,7 @@ fn removing_takes_the_background_image_off() {
     assert_eq!(effects, []);
     assert!(!has_background_image(&model));
     assert_eq!(model.sheet().unwrap().objects(), before);
-    assert!(matches!(model.selection(), Selection::TextSelected(_)));
+    assert!(matches!(model.selection(), Selection::TextEditing(_)));
 }
 
 // 「外す」を押すと、描き手の操作に数えるので、保存の失敗は消える。

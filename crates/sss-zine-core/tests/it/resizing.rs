@@ -148,7 +148,7 @@ fn only_the_selected_text_object_is_resized() {
         .map(|object| object.id())
         .collect();
     assert_eq!(after, ids);
-    assert_eq!(model.selection(), Selection::TextSelected(selected));
+    assert_eq!(model.selection(), Selection::TextEditing(selected));
 }
 
 // 台紙の外へも、リサイズできる。左上が負の座標でもよく、台紙より大きくてもよい。台紙は、幅1000px、高さ800pxである。

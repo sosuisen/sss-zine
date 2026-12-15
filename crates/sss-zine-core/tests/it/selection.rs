@@ -61,7 +61,7 @@ fn clicking_an_object_that_is_not_on_the_sheet_does_nothing() {
     let effects = model.handle(Event::ObjectClicked(deleted));
 
     assert_eq!(effects, []);
-    assert_eq!(model.selection(), Selection::TextSelected(text));
+    assert_eq!(model.selection(), Selection::TextEditing(text));
     assert!(model.has_save_failed());
 }
 

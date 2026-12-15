@@ -55,7 +55,7 @@ fn font_family_changes_only_on_the_selected_text_object() {
     assert_eq!(after[1].text(), before[1].text());
     assert_eq!(after[1].font_size(), before[1].font_size());
     assert_eq!(images_of(&model), [image]);
-    assert_eq!(model.selection(), Selection::TextSelected(selected));
+    assert_eq!(model.selection(), Selection::TextEditing(selected));
 }
 
 // 既定のフォントを選ぶと、テキストオブジェクトのフォントの指定がなくなる。

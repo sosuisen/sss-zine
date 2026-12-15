@@ -66,7 +66,7 @@ fn color_changes_only_on_the_selected_text_object() {
     assert_eq!(after[1].font_size(), before[1].font_size());
     assert_eq!(after[1].font_family(), before[1].font_family());
     assert_eq!(images_of(&model), [image]);
-    assert_eq!(model.selection(), Selection::TextSelected(selected));
+    assert_eq!(model.selection(), Selection::TextEditing(selected));
 }
 
 // 文字の色を変えると、保存していない変更になる。

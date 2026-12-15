@@ -101,14 +101,14 @@ fn added_text_is_selected_from_any_state() {
     let file = png("sample.png", 20, 10);
 
     let first = add_text(&mut model);
-    assert_eq!(model.selection(), Selection::TextSelected(first));
+    assert_eq!(model.selection(), Selection::TextEditing(first));
 
     let second = add_text(&mut model);
-    assert_eq!(model.selection(), Selection::TextSelected(second));
+    assert_eq!(model.selection(), Selection::TextEditing(second));
 
     drop_at(&mut model, &file, 500., 400.);
     let third = add_text(&mut model);
-    assert_eq!(model.selection(), Selection::TextSelected(third));
+    assert_eq!(model.selection(), Selection::TextEditing(third));
 }
 
 // パネルでクリックされたオブジェクトの種類で、選択の状態が決まる。
@@ -121,7 +121,7 @@ fn clicked_object_is_selected_as_its_kind() {
     let image = model.sheet().unwrap().objects()[1].id();
 
     model.handle(Event::ObjectClicked(text));
-    assert_eq!(model.selection(), Selection::TextSelected(text));
+    assert_eq!(model.selection(), Selection::TextEditing(text));
 
     model.handle(Event::ObjectClicked(image));
     assert_eq!(model.selection(), Selection::ImageSelected(image));
@@ -137,7 +137,7 @@ fn clicking_the_selected_text_changes_nothing() {
     let effects = model.handle(Event::ObjectClicked(text));
 
     assert_eq!(effects, []);
-    assert_eq!(model.selection(), Selection::TextSelected(text));
+    assert_eq!(model.selection(), Selection::TextEditing(text));
     assert_eq!(model.sheet().unwrap().objects(), before);
 }
 

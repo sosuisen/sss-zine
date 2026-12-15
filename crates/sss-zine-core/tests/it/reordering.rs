@@ -134,7 +134,7 @@ fn reordering_keeps_the_selected_text() {
         to: ids[0],
     });
 
-    assert_eq!(model.selection(), Selection::TextSelected(text));
+    assert_eq!(model.selection(), Selection::TextEditing(text));
 }
 
 // 台紙の上にないオブジェクトを動かすイベントが届くと、panicする。画像が3枚ある別の台紙の、3枚目のIDを、画像が2枚の台紙に渡して確かめる。

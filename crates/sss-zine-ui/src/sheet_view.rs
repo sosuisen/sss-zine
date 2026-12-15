@@ -233,7 +233,7 @@ fn use_selected_text_focus(
     is_dialog_shown: bool,
 ) {
     let text_focus = match store.read().model().selection() {
-        Selection::TextSelected(id) => Some(text_focuses.of(id)),
+        Selection::TextEditing(id) => Some(text_focuses.of(id)),
         Selection::NoSelection | Selection::ImageSelected(_) => None,
     };
     let is_text_focused = text_focus.is_some_and(|text_focus| text_focus.is_focused());
@@ -563,7 +563,7 @@ impl SheetViewState {
     fn is_text_selected(self) -> bool {
         matches!(
             self.store.peek().model().selection(),
-            Selection::TextSelected(_)
+            Selection::TextEditing(_)
         )
     }
 

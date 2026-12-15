@@ -22,7 +22,7 @@ pub enum Selection {
     /// An image is selected.
     ImageSelected(ObjectId),
     /// A text is selected.
-    TextSelected(ObjectId),
+    TextEditing(ObjectId),
 }
 
 /// What the artist does that leaves the sheet.
@@ -246,7 +246,7 @@ impl Model {
     pub fn selected_object(&self) -> Option<&Object> {
         match self.selection {
             Selection::NoSelection => None,
-            Selection::ImageSelected(id) | Selection::TextSelected(id) => self
+            Selection::ImageSelected(id) | Selection::TextEditing(id) => self
                 .sheet
                 .as_ref()?
                 .objects
@@ -261,7 +261,7 @@ impl Model {
     pub fn selected_mut(&mut self) -> Option<SelectedObject<'_>> {
         match self.selection {
             Selection::NoSelection => None,
-            Selection::ImageSelected(id) | Selection::TextSelected(id) => {
+            Selection::ImageSelected(id) | Selection::TextEditing(id) => {
                 Some(SelectedObject { model: self, id })
             }
         }
@@ -272,7 +272,7 @@ impl Model {
     /// The events that need a selected image go through the returned value.
     pub fn selected_image_mut(&mut self) -> Option<SelectedImage<'_>> {
         match self.selection {
-            Selection::NoSelection | Selection::TextSelected(_) => None,
+            Selection::NoSelection | Selection::TextEditing(_) => None,
             Selection::ImageSelected(id) => Some(SelectedImage { model: self, id }),
         }
     }
@@ -283,7 +283,7 @@ impl Model {
     pub fn selected_text_mut(&mut self) -> Option<SelectedText<'_>> {
         match self.selection {
             Selection::NoSelection | Selection::ImageSelected(_) => None,
-            Selection::TextSelected(id) => Some(SelectedText { model: self, id }),
+            Selection::TextEditing(id) => Some(SelectedText { model: self, id }),
         }
     }
 
@@ -866,7 +866,7 @@ impl Model {
             x: (center.0 - NEW_TEXT_WIDTH as f32 / 2.).round() as i32,
             y: (center.1 - NEW_TEXT_HEIGHT as f32 / 2.).round() as i32,
         }));
-        self.select(Selection::TextSelected(id));
+        self.select(Selection::TextEditing(id));
         self.artist_acted();
     }
 
@@ -939,7 +939,7 @@ impl Model {
         };
         let selection = match object {
             Object::Image(_) => Selection::ImageSelected(id),
-            Object::Text(_) => Selection::TextSelected(id),
+            Object::Text(_) => Selection::TextEditing(id),
         };
         if self.selection != selection {
             self.artist_acted();
@@ -974,7 +974,7 @@ impl Model {
             return;
         };
         sheet.objects.remove(index);
-        if let Selection::ImageSelected(selected) | Selection::TextSelected(selected) =
+        if let Selection::ImageSelected(selected) | Selection::TextEditing(selected) =
             self.selection
             && selected == id
         {
