@@ -13,6 +13,20 @@ fn scratch(name: &str) -> PathBuf {
     folder
 }
 
+fn package(name: &str, library: &str) -> PathBuf {
+    let folder = scratch(name);
+    std::fs::create_dir_all(folder.join("src")).unwrap();
+    std::fs::write(
+        folder.join("Cargo.toml"),
+        format!(
+            "[package]\nname = \"{name}\"\nversion = \"0.0.0\"\nedition = \"2024\"\n\n{library}\n[workspace]\n"
+        ),
+    )
+    .unwrap();
+    std::fs::write(folder.join("src/lib.rs"), "").unwrap();
+    folder
+}
+
 // SDKで書いた見本は、ビルドされ、確かめを通り、パッケージの名前のファイルになる。
 #[test]
 fn the_sample_of_the_sdk_is_built_checked_and_written_under_the_package_name() {
@@ -53,14 +67,7 @@ fn a_folder_without_a_cargo_package_stops_at_the_build_and_gets_no_output_folder
 // プラグインにならないパッケージは、プラグインのファイルがないと止まる。
 #[test]
 fn a_package_that_is_no_plugin_stops_because_no_plugin_file_was_built() {
-    let folder = scratch("plain");
-    std::fs::create_dir_all(folder.join("src")).unwrap();
-    std::fs::write(
-        folder.join("Cargo.toml"),
-        "[package]\nname = \"plain\"\nversion = \"0.0.0\"\nedition = \"2024\"\n\n[workspace]\n",
-    )
-    .unwrap();
-    std::fs::write(folder.join("src/lib.rs"), "").unwrap();
+    let folder = package("plain", "");
 
     assert!(matches!(component(&folder), Err(Failure::NoPlugin)));
 }
@@ -92,4 +99,29 @@ fn the_command_exits_with_failure_when_the_build_does_not_pass() {
     let folder = scratch("failing");
 
     assert_eq!(run(folder.to_str().unwrap(), "failing"), ExitCode::FAILURE);
+}
+
+// 描画関数を持たないcdylibのパッケージは、ファイルに書かれない。
+#[test]
+fn a_cdylib_package_without_a_drawing_function_is_not_written() {
+    let folder = package("bare", "[lib]\ncrate-type = [\"cdylib\"]\n");
+    let dist = folder.join("dist");
+
+    let built = build(&folder, "bare", &dist);
+
+    assert!(matches!(built, Err(Failure::Load(_))), "{built:?}");
+    assert!(!dist.exists());
+}
+
+// 出力のフォルダーを作れないときは、書き込みで止まる。
+#[test]
+fn a_dist_folder_that_cannot_be_made_stops_at_the_writing() {
+    let folder = scratch("blocked");
+    let dist = folder.join("dist");
+    std::fs::write(&dist, "a file where the folder should be").unwrap();
+    let sample = component(&sample()).unwrap();
+
+    let written = drawing_function_build::write_checked(&sample, "sample", &dist);
+
+    assert!(matches!(written, Err(Failure::Write(_))), "{written:?}");
 }
