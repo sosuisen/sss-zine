@@ -13,6 +13,9 @@ use crate::{
 const OPTIONS: &str = "描画オプションパネル";
 const RANDOM: &str = "ランダム";
 const COULD_NOT_DRAW: &str = "描けませんでした";
+const MISSING: &str = "プラグインが見つかりません";
+const UNUSABLE: &str = "使えないプラグインです";
+const INCOMPATIBLE: &str = "互換性がありません";
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct DrawingTarget {
@@ -54,6 +57,7 @@ pub(crate) fn drawing_options(model: &Model, target: DrawingTarget) -> Option<Re
                             .maybe_child(
                                 (!description.is_empty()).then(|| label().text(description)),
                             )
+                            .maybe_child(reason(panel).map(|reason| label().text(reason)))
                             .children(panel_errors(panel))
                             .children(inputs(drawing.id(), panel, target)),
                     ),
@@ -204,6 +208,15 @@ fn choice(items: &[ChoiceItem], value: &Value, sender: &ValueSender) -> Select {
                 .child(item.label.clone())
                 .into_element()
         }))
+}
+
+fn reason(panel: &DrawingPanel) -> Option<&'static str> {
+    match panel {
+        DrawingPanel::Missing => Some(MISSING),
+        DrawingPanel::Unusable => Some(UNUSABLE),
+        DrawingPanel::Incompatible => Some(INCOMPATIBLE),
+        DrawingPanel::Fields(_) => None,
+    }
 }
 
 fn panel_errors(panel: &DrawingPanel) -> Vec<Element> {
