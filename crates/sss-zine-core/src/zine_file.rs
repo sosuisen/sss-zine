@@ -3,7 +3,7 @@ use std::{
     path::PathBuf,
 };
 
-use drawing_function_api::{Argument, Value};
+use drawing_function_api::{Argument, Value, check_svg_limits};
 use image::{
     DynamicImage, ExtendedColorType, ImageDecoder, ImageEncoder, ImageError, Limits,
     codecs::png::{PngDecoder, PngEncoder},
@@ -232,7 +232,7 @@ pub(crate) fn write_zine(sheet: &Sheet) -> Vec<u8> {
             }
             Object::Drawing(drawing) => {
                 let file = format!("drawings/{}.svg", drawings.len() + 1);
-                drawings.push((file.clone(), drawing.svg().as_bytes().to_vec()));
+                drawings.push((file.clone(), drawing.svg.as_bytes().to_vec()));
                 ObjectEntry::Drawing {
                     x: drawing.x(),
                     y: drawing.y(),
@@ -459,21 +459,25 @@ fn object_of(
             plugin_version,
             arguments,
             file,
-        } => Ok(Object::Drawing(DrawingObject {
-            id,
-            plugin: non_empty(Some(plugin))?.unwrap_or_default(),
-            plugin_version: positive(plugin_version)?,
-            arguments: arguments
-                .into_iter()
-                .map(ArgumentEntry::read)
-                .collect::<Result<_, _>>()?,
-            svg: String::from_utf8(entry_of(zip, &file, budget)?)
-                .map_err(|_| ReadZineError::Invalid)?,
-            width: positive(width)?,
-            height: positive(height)?,
-            x,
-            y,
-        })),
+        } => {
+            let svg = String::from_utf8(entry_of(zip, &file, budget)?)
+                .map_err(|_| ReadZineError::Invalid)?;
+            Ok(Object::Drawing(DrawingObject {
+                id,
+                plugin: non_empty(Some(plugin))?.unwrap_or_default(),
+                plugin_version: positive(plugin_version)?,
+                arguments: arguments
+                    .into_iter()
+                    .map(ArgumentEntry::read)
+                    .collect::<Result<_, _>>()?,
+                is_svg_over_limit: check_svg_limits(&svg).is_err(),
+                svg,
+                width: positive(width)?,
+                height: positive(height)?,
+                x,
+                y,
+            }))
+        }
         ObjectEntry::Image {
             x,
             y,

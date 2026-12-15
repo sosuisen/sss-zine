@@ -14,6 +14,7 @@ pub struct DrawingObject {
     pub(crate) plugin_version: u32,
     pub(crate) arguments: Vec<Argument>,
     pub(crate) svg: String,
+    pub(crate) is_svg_over_limit: bool,
     pub(crate) width: u32,
     pub(crate) height: u32,
     pub(crate) x: i32,
@@ -44,8 +45,11 @@ impl DrawingObject {
     }
 
     /// Returns the SVG that the last `draw` that succeeded returned.
-    pub fn svg(&self) -> &str {
-        &self.svg
+    ///
+    /// Returns `None` when the SVG came from a save file and is over the limits of its length or
+    /// of the depth of its elements. Then only the frame of the drawing is shown.
+    pub fn svg(&self) -> Option<&str> {
+        (!self.is_svg_over_limit).then_some(self.svg.as_str())
     }
 
     /// Returns the width in pixels of the sheet.
