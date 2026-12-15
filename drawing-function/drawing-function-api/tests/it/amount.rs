@@ -75,3 +75,15 @@ fn a_reference_to_a_filter_adds_its_amount_plus_the_weight_of_a_filter() {
 
     assert_eq!(check_svg_limits(&source), Ok(1 + 1 + 2 + 1000));
 }
+
+// `fill`の参照は、先の描く量と、自分の土台の量の積を足す。子ごとに、先の中身が描かれるためである。
+#[test]
+fn a_fill_reference_adds_the_amount_of_its_target_times_the_base_amount() {
+    let source = svg(concat!(
+        r#"<defs><pattern id="p"><rect/><rect/></pattern></defs>"#,
+        r##"<g fill="url(#p)"><rect/><rect/><rect/></g>"##,
+    ));
+
+    let base = 1 + 3;
+    assert_eq!(check_svg_limits(&source), Ok(1 + base + 3 * base));
+}
