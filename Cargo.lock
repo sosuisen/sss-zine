@@ -1225,6 +1225,9 @@ version = "0.0.0"
 dependencies = [
  "drawing-function-api",
  "drawing-function-sdk",
+ "freya",
+ "freya-testing",
+ "image",
 ]
 
 [[package]]

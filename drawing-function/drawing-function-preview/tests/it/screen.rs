@@ -332,7 +332,8 @@ fn an_svg_that_the_host_refuses_is_reported_in_the_place_of_the_picture() {
 // seedの入力欄の右に、ランダムな値を入れるボタンがある。押すと、欄の値が変わる。
 #[test]
 fn the_random_button_beside_the_seed_entry_puts_another_value_into_it() {
-    let mut runner = show();
+    let mut runner = show_in::<Sample>((WINDOW.0, 520.));
+    assert!(field_area(&runner, "ゆらぎ").bottom() <= 520.);
     let button = label_area(&runner, "Random");
     let seed = entry(&runner, "ゆらぎ");
     assert!(seed.area.right() <= button.left);
