@@ -996,6 +996,18 @@ impl Model {
     }
 
     fn draw_returned(&mut self, result: Result<Drawing, DrawFailure>) {
+        if let Some(PendingCall::PanelDraw { id, arguments }) = self
+            .pending_call
+            .take_if(|call| matches!(call, PendingCall::PanelDraw { .. }))
+        {
+            if let Ok(Drawing { svg, .. }) = result {
+                let drawing = self.drawing_mut(id);
+                drawing.arguments = arguments;
+                drawing.svg = svg;
+                self.artist_acted();
+            }
+            return;
+        }
         let Some(PendingCall::AddDraw {
             plugin,
             plugin_version,
@@ -1130,6 +1142,18 @@ impl Model {
                     .objects
                     .iter()
                     .find_map(|object| object.as_drawing().filter(|drawing| drawing.id == id))
+            })
+            .expect("contract: the drawing is on the sheet")
+    }
+
+    fn drawing_mut(&mut self, id: ObjectId) -> &mut DrawingObject {
+        self.sheet
+            .as_mut()
+            .and_then(|sheet| {
+                sheet.objects.iter_mut().find_map(|object| match object {
+                    Object::Drawing(drawing) if drawing.id == id => Some(drawing),
+                    _ => None,
+                })
             })
             .expect("contract: the drawing is on the sheet")
     }
