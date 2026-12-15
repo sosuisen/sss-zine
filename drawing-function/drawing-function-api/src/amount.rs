@@ -195,14 +195,21 @@ impl Tree {
 }
 
 fn ids_in(value: &str) -> impl Iterator<Item = String> + '_ {
-    value.split('#').skip(1).filter_map(|after| {
-        let id: String = after
+    value.match_indices('#').flat_map(|(at, _)| {
+        let rest = &value[at + 1..];
+        let short: String = rest
             .chars()
             .take_while(|character| {
-                !matches!(character, ')' | '"' | '\'' | ';' | ',') && !character.is_whitespace()
+                !matches!(character, ')' | '"' | '\'' | ';' | ',' | '#')
+                    && !character.is_whitespace()
             })
             .collect();
-        (!id.is_empty()).then_some(id)
+        let long = rest.split(')').next().unwrap_or_default();
+        let long = (long != short).then(|| long.to_owned());
+        [Some(short), long]
+            .into_iter()
+            .flatten()
+            .filter(|id| !id.is_empty())
     })
 }
 
