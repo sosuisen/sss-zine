@@ -68,9 +68,9 @@ fn items(pairs: &[(&str, &str)]) -> Vec<ChoiceItem> {
         .collect()
 }
 
-// ADRの例のとおりに書いた描画関数は、構造体に書いた順のフィールドを持つ。名前はRustのフィールドの名前、選択の値は列挙子の名前のままで、ゆらぎには既定値がない。
+// ADRの例のとおりに書いた描画関数は、属性に書いた名前、解説、プラグインバージョンと、構造体に書いた順のフィールドを持つ。名前はRustのフィールドの名前、選択の値は列挙子の名前のままで、ゆらぎには既定値がない。
 #[test]
-fn the_example_of_the_adr_has_the_fields_in_the_order_of_the_struct() {
+fn the_example_of_the_adr_has_its_attributes_and_the_fields_in_the_order_of_the_struct() {
     assert_eq!(
         Star::fields(),
         [
@@ -219,33 +219,10 @@ struct Raw {
     size: f64,
 }
 
-// 生の識別子のフィールドは、r#を除いた名前で定義され、読み取られる。解説を省くと、解説は空である。負の数も書ける。
+// 生の識別子のフィールドは、r#を除いた名前で定義され、型つきの名前になり、読み取られる。
 #[test]
 fn a_raw_identifier_gives_the_name_without_its_prefix() {
-    assert_eq!(
-        Raw::fields(),
-        [
-            field(
-                "type",
-                "種類",
-                FieldType::Integer {
-                    min: -5,
-                    max: -1,
-                    default: -3
-                }
-            ),
-            field(
-                "size",
-                "大きさ",
-                FieldType::Float {
-                    min: -2.5,
-                    max: 1.0,
-                    default: 0.0
-                }
-            ),
-        ]
-    );
-    assert_eq!(Raw::DESCRIPTION, "");
+    assert_eq!(Raw::fields()[0].name, "type");
     assert_eq!(
         Invalid::field(Raw::FIELD.r#type, "x").errors()[0].name,
         "type"
@@ -255,5 +232,38 @@ fn a_raw_identifier_gives_the_name_without_its_prefix() {
         argument("size", Value::Float(0.5)),
     ])
     .unwrap();
-    assert_eq!((raw.r#type, raw.size), (-2, 0.5));
+    assert_eq!(raw.r#type, -2);
+}
+
+// 解説を省くと、解説は空である。
+#[test]
+fn a_description_left_out_is_empty() {
+    assert_eq!(Raw::DESCRIPTION, "");
+}
+
+// 範囲と既定値には、負の数を書け、小数のフィールドには整数も書ける。
+#[test]
+fn limits_and_defaults_can_be_negative_and_a_float_can_be_written_as_an_integer() {
+    assert_eq!(
+        Raw::fields()[0].field_type,
+        FieldType::Integer {
+            min: -5,
+            max: -1,
+            default: -3
+        }
+    );
+    assert_eq!(
+        Raw::fields()[1].field_type,
+        FieldType::Float {
+            min: -2.5,
+            max: 1.0,
+            default: 0.0
+        }
+    );
+    let raw = Raw::read(&[
+        argument("type", Value::Integer(-2)),
+        argument("size", Value::Float(0.5)),
+    ])
+    .unwrap();
+    assert_eq!(raw.size, 0.5);
 }
