@@ -26,4 +26,4 @@ linker = "rust-lld.exe"
 #
 # `[/\\]` in the pattern: the paths have backslashes on Windows.
 [alias]
-cov = 'llvm-cov --no-rustc-wrapper -p sss-zine-core -p sss-zine-infra -p sss-zine-dispatcher -p sss-zine-ui --ignore-filename-regex sss-zine[/\\]src[/\\]main\.rs$|sss-zine[/\\]src[/\\]mac_menu\.rs$|sss-zine-ui[/\\]src[/\\]os_dialog\.rs$ --fail-under-lines 90'
+cov = 'llvm-cov --no-rustc-wrapper -p drawing-function-api -p sss-zine-core -p sss-zine-infra -p sss-zine-dispatcher -p sss-zine-ui --ignore-filename-regex sss-zine[/\\]src[/\\]main\.rs$|sss-zine[/\\]src[/\\]mac_menu\.rs$|sss-zine-ui[/\\]src[/\\]os_dialog\.rs$ --fail-under-lines 90'

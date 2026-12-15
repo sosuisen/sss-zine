@@ -39,6 +39,7 @@ GUIは、Freyaで作る（ADR 001）。
 
 | クレート | 呼び名 | 役割 | 依存するクレート |
 | --- | --- | --- | --- |
+| `crates/drawing-function-api` | 描画関数のAPI | 描画関数のAPI（ADR 011）の型と、純粋な確かめを持つ。sss-zineのクレートに依存しない。 | なし |
 | `crates/sss-zine-core` | コア | 状態の型と、状態を変えるロジックを定義する。イベントを受け取り、エフェクトを返す。 | なし |
 | `crates/sss-zine-infra` | インフラ | ファイルを読み書きする。コアが返したファイルのエフェクトを実行する。 | `sss-zine-core` |
 | `crates/sss-zine-dispatcher` | ディスパッチャー | イベントをコアに渡す。コアが返したファイルのエフェクトをインフラに渡し、画面のエフェクトをUIに返す。状態の値を所有する`Store`を持つ。 | `sss-zine-infra`、`sss-zine-core` |
