@@ -15,7 +15,7 @@ use super::sheet_view::{
     Area, NEW_SHEET, drop_files, image_areas, label_area, plain_png, sheet_area,
     show_sheet_with_dialogs, start_with_dialogs, toolbar_area, wait_for_color,
 };
-use super::text::{add_sample_text, click, items, press_add_text, text_areas};
+use super::text::{add_sample_text, click, items, labelled_areas, press_add_text, text_areas};
 
 const OPEN: &str = "開く";
 const OPEN_SAVED: &str = "保存したファイルを開く";
@@ -521,4 +521,18 @@ fn drawing_of_the_opened_file_is_listed_and_can_be_selected() {
     assert_eq!(item.name, "shapes/star.wasm");
     assert!(item.is_selected);
     assert!(has_label(&runner, "300px × 200px"));
+}
+
+// 描画オブジェクトを選択しても、リサイズのハンドルは出ない。描画オブジェクトの枠のリサイズは、まだないためである。
+#[test]
+fn selected_drawing_has_no_resize_handles() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::opening(file_with_a_drawing(dir.path()));
+    let mut runner = show(&dir, &dialog);
+    press_open(&mut runner);
+
+    click_item(&mut runner, 0);
+
+    assert!(items(&runner)[0].is_selected);
+    assert_eq!(labelled_areas(&runner, "右下のハンドル"), []);
 }
