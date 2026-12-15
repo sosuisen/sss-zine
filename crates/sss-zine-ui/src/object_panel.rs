@@ -14,6 +14,7 @@ use crate::mouse_focus::let_go_after_a_mouse_press;
 use crate::{
     Clock, FileDialogs,
     background::sheet_row,
+    drawing_menu::AddShapeMenu,
     icon_button::{Icon, IconButton, icon},
     location_of,
     objects::{ImageHandles, SELECTION_COLOR},
@@ -274,7 +275,11 @@ fn top_buttons(
                 send(store, dispatcher, dialogs, ModelEvent::AddTextPressed);
             },
         ))
-        .child(IconButton::new(Icon::AddShape, "図形を追加", |_| {}))
+        .child(AddShapeMenu {
+            store,
+            dispatcher,
+            dialogs,
+        })
         .child(
             IconButton::new(Icon::Deselect, "選択解除", move |_| {
                 if let Some(mut selected) = dispatcher.peek().selected(&mut store.write()) {
