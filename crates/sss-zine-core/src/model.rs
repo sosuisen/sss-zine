@@ -1000,11 +1000,18 @@ impl Model {
             .pending_call
             .take_if(|call| matches!(call, PendingCall::PanelDraw { .. }))
         {
-            if let Ok(Drawing { svg, .. }) = result {
-                let drawing = self.drawing_mut(id);
-                drawing.arguments = arguments;
-                drawing.svg = svg;
-                self.artist_acted();
+            match result {
+                Ok(Drawing { svg, .. }) => {
+                    let drawing = self.drawing_mut(id);
+                    drawing.arguments = arguments;
+                    drawing.svg = svg;
+                    self.artist_acted();
+                }
+                Err(failure) => {
+                    if let Some(DrawingPanel::Fields(inputs)) = &mut self.drawing_panel {
+                        inputs.failure = Some(failure);
+                    }
+                }
             }
             return;
         }
