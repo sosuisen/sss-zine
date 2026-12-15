@@ -170,3 +170,33 @@ fn validation_errors_of_draw_are_shown_in_the_dialog() {
     assert!(shown(&runner, "points: round corners need 12 points or fewer").is_some());
     assert!(labelled_areas(&runner, DRAWING_OBJECT).is_empty());
 }
+
+const SIZELESS: &[u8] =
+    include_bytes!("../../../drawing-function-host/tests/plugins/sizeless.wasm");
+const OK: &str = "OK";
+
+// `draw`がほかの形で失敗すると、ダイアログに、描けなかったことだけが出る。
+#[test]
+fn other_failures_of_draw_are_shown_in_the_dialog() {
+    let dir = TempDir::new().unwrap();
+
+    let runner = with_plugin(&dir, SIZELESS);
+
+    assert!(shown(&runner, NOT_DRAWN).is_some());
+    assert!(labelled_areas(&runner, DRAWING_OBJECT).is_empty());
+}
+
+// ダイアログのOKを押すと、ダイアログが閉じる。同じ描画関数をもう一度選ぶと、ダイアログがまた出る。
+#[test]
+fn ok_closes_the_dialog_and_the_same_failure_shows_it_again() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_plugin(&dir, REFUSING);
+
+    press(&mut runner, OK);
+    assert!(shown(&runner, UNUSABLE).is_none());
+
+    open_menu(&mut runner);
+    press(&mut runner, "shapes");
+    press(&mut runner, PROBE_NAME);
+    assert!(shown(&runner, UNUSABLE).is_some());
+}
