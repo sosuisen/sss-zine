@@ -10,14 +10,14 @@ use crate::{
     background_image_dialog::BackgroundImageDialog,
     confirm_leave_dialog::ConfirmLeaveDialog,
     drawing_menu::use_shape_menu_state,
+    drawing_picture::PictureScale,
     file_menu::FileMenu,
     format_dialog::{FormatDialog, FormatFocuses, FormatPlace, SelectedFormat},
     location_of,
     object_panel::{PanelDrag, PanelState, end_panel_drag, move_panel_drag, object_panel},
     objects::{
-        ImageHandles, TextFocuses, background_image_view, drawing_frame_view, image_view,
-        object_layer, resize_cursor, resize_handle, selection_frame, sheet_paper, shown_handles,
-        text_view,
+        ImageHandles, TextFocuses, background_image_view, drawing_view, image_view, object_layer,
+        resize_cursor, resize_handle, selection_frame, sheet_paper, shown_handles, text_view,
     },
     scroll_bars::{BAR_LAYER, Scrolling, scroll_bars},
     send,
@@ -82,7 +82,8 @@ impl Component for SheetView {
         let sheet = model
             .sheet()
             .expect("contract: the sheet screen is shown after the sheet is made");
-        handles.show(sheet);
+        let display_scale = Platform::get().current_window().scale_factor;
+        handles.show(sheet, drawing_scale(model, display_scale));
         let view = SheetViewState {
             store,
             dispatcher,
@@ -92,7 +93,7 @@ impl Component for SheetView {
             is_file_over,
             drag,
             panel_drag,
-            display_scale: Platform::get().current_window().scale_factor,
+            display_scale,
             editing,
         };
 
@@ -662,6 +663,12 @@ fn zoom_of(key: &Key) -> Option<Zoom> {
     }
 }
 
+fn drawing_scale(model: &Model, display_scale: State<f64>) -> Option<PictureScale> {
+    model
+        .scale()
+        .map(|scale| PictureScale::on_screen(scale * *display_scale.read() as f32))
+}
+
 fn sheet_area(
     view: SheetViewState,
     model: &Model,
@@ -739,7 +746,9 @@ fn sheet_rect(
                         text_view(text, scale, layer, focus).into_element()
                     }
                 }
-                Object::Drawing(drawing) => drawing_frame_view(drawing, scale, layer),
+                Object::Drawing(drawing) => {
+                    drawing_view(drawing, handles.of_drawing(drawing), scale, layer)
+                }
             }
         }))
         .maybe_child(selected_object.map(|object| {
