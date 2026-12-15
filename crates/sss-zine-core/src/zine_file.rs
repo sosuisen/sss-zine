@@ -13,8 +13,8 @@ use serde_json::Number;
 use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 use crate::{
-    BackgroundImage, BackgroundPlacement, ImageObject, LetterSpacing, LineHeight, Object, ObjectId,
-    RgbColor, Sheet, SheetSize, TextAlign, TextObject,
+    BackgroundImage, BackgroundPlacement, DrawingObject, ImageObject, LetterSpacing, LineHeight,
+    Object, ObjectId, RgbColor, Sheet, SheetSize, TextAlign, TextObject,
     image_object::DecodedImage,
     text_format::TextFormat,
     text_shadow::{ShadowBlur, ShadowOffset, TextShadow},
@@ -137,6 +137,19 @@ impl ArgumentEntry {
                 Value::Choice(value) => ValueEntry::Choice(value.clone()),
                 Value::Color(value) => ValueEntry::Color(value.clone()),
                 Value::Seed(value) => ValueEntry::Seed(*value),
+            },
+        }
+    }
+
+    fn read(self) -> Argument {
+        Argument {
+            name: self.name,
+            value: match self.value {
+                ValueEntry::Integer(value) => Value::Integer(value),
+                ValueEntry::Float(value) => Value::Float(value),
+                ValueEntry::Choice(value) => Value::Choice(value),
+                ValueEntry::Color(value) => Value::Color(value),
+                ValueEntry::Seed(value) => Value::Seed(value),
             },
         }
     }
@@ -432,7 +445,27 @@ fn object_of(
     budget: &mut u64,
 ) -> Result<Object, ReadZineError> {
     match entry {
-        ObjectEntry::Drawing { .. } => Err(ReadZineError::Invalid),
+        ObjectEntry::Drawing {
+            x,
+            y,
+            width,
+            height,
+            plugin,
+            plugin_version,
+            arguments,
+            file,
+        } => Ok(Object::Drawing(DrawingObject {
+            id,
+            plugin,
+            plugin_version,
+            arguments: arguments.into_iter().map(ArgumentEntry::read).collect(),
+            svg: String::from_utf8(entry_of(zip, &file, budget)?)
+                .map_err(|_| ReadZineError::Invalid)?,
+            width: positive(width)?,
+            height: positive(height)?,
+            x,
+            y,
+        })),
         ObjectEntry::Image {
             x,
             y,
