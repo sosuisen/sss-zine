@@ -41,7 +41,7 @@ impl Store {
 }
 
 /// The way of every event to the model, and of every effect to the one that runs it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct Dispatcher {
     infra: Infra,
 }
@@ -50,6 +50,13 @@ impl Dispatcher {
     /// Returns the dispatcher that hands the effects to `infra`.
     pub fn new(infra: Infra) -> Self {
         Self { infra }
+    }
+
+    /// Returns the store of the app that starts: it has the settings and the drawing functions.
+    pub fn start(&self) -> Store {
+        let mut store = Store::new(&self.infra);
+        self.dispatch(&mut store, Event::Started);
+        store
     }
 
     /// Hands an event to the model, and returns the screen effects that the model returns.
