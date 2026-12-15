@@ -8,6 +8,9 @@ use crate::{
     random_number, send,
 };
 
+const NO_FUNCTIONS: &str = "描画関数がありません";
+const DISABLED_COLOR: (u8, u8, u8) = (160, 160, 160);
+
 #[derive(PartialEq)]
 pub(crate) struct AddShapeMenu {
     pub(crate) store: State<Store>,
@@ -129,12 +132,20 @@ fn entry_element(entry: Entry, actions: Actions, inside: &PressedInside) -> Elem
         .into_element()
 }
 
+fn no_functions() -> Rect {
+    rect()
+        .padding((8., 14.))
+        .color(DISABLED_COLOR)
+        .child(NO_FUNCTIONS)
+}
+
 fn items(entries: Vec<Entry>, actions: Actions, inside: &PressedInside) -> Rect {
     let mut is_open = actions.is_open;
     rect().width(Size::px(0.)).height(Size::px(0.)).child(
         rect().width(Size::window_percent(100.)).child(
             Menu::new()
                 .on_escape(move |()| is_open.set(false))
+                .maybe_child(entries.is_empty().then(no_functions))
                 .children(
                     entries
                         .into_iter()
