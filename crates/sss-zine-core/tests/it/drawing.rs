@@ -438,3 +438,20 @@ fn failed_draw_shows_the_failure_and_keeps_the_drawing_and_the_inputs() {
         }))
     );
 }
+
+// `draw`が失敗した後に、次の`draw`が成功すると、パネルのエラーは消える。
+#[test]
+fn successful_draw_after_a_failure_clears_the_failure() {
+    let mut model = model_with_functions();
+    add_drawing(&mut model, drawing(200., 100.));
+    change_value(&mut model, "points", Value::Integer(8));
+    model.handle(Event::DrawReturned(Err(DrawFailure::Failed)));
+    change_value(&mut model, "points", Value::Integer(9));
+
+    model.handle(Event::DrawReturned(Ok(drawing(200., 100.))));
+
+    let Some(DrawingPanel::Fields(inputs)) = model.drawing_panel() else {
+        panic!("the panel shows the inputs");
+    };
+    assert_eq!(inputs.failure, None);
+}
