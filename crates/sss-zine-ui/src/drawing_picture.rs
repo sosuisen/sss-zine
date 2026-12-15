@@ -13,12 +13,14 @@ use freya::{
 };
 use sss_zine_core::{DrawingObject, Object, ObjectId, Sheet};
 
-type PictureKey = (String, (u32, u32));
+struct Picture {
+    svg: String,
+    size: (u32, u32),
+    handle: Option<ImageHandle>,
+}
 
 #[derive(Clone, Default)]
-pub(crate) struct DrawingPictures(
-    Rc<RefCell<HashMap<ObjectId, (PictureKey, Option<ImageHandle>)>>>,
-);
+pub(crate) struct DrawingPictures(Rc<RefCell<HashMap<ObjectId, Picture>>>);
 
 impl DrawingPictures {
     pub(crate) fn show(&self, sheet: &Sheet, scale: f32) {
@@ -29,12 +31,17 @@ impl DrawingPictures {
             .iter()
             .filter_map(Object::as_drawing)
             .filter_map(|drawing| {
-                let key = (drawing.svg()?.to_owned(), picture_size(drawing, scale));
+                let svg = drawing.svg()?;
+                let size = picture_size(drawing, scale);
                 let picture = old
                     .remove(&drawing.id())
-                    .filter(|(old_key, _)| *old_key == key)
-                    .map_or_else(|| draw_svg(&key.0, key.1), |(_, picture)| picture);
-                Some((drawing.id(), (key, picture)))
+                    .filter(|picture| picture.svg == svg && picture.size == size)
+                    .unwrap_or_else(|| Picture {
+                        svg: svg.to_owned(),
+                        size,
+                        handle: draw_svg(svg, size),
+                    });
+                Some((drawing.id(), picture))
             })
             .collect();
     }
@@ -43,7 +50,7 @@ impl DrawingPictures {
         self.0
             .borrow()
             .get(&drawing.id())
-            .and_then(|(_, picture)| picture.clone())
+            .and_then(|picture| picture.handle.clone())
     }
 }
 

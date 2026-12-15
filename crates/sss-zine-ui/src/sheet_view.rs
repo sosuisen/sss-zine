@@ -9,7 +9,6 @@ use crate::{
     Clock, FileDialogs, FontFamilies, NewSheet,
     background_image_dialog::BackgroundImageDialog,
     confirm_leave_dialog::ConfirmLeaveDialog,
-    drawing_picture::DrawingPictures,
     file_menu::FileMenu,
     format_dialog::{FormatDialog, FormatFocuses, FormatPlace, SelectedFormat},
     location_of,
@@ -60,7 +59,6 @@ impl Component for SheetView {
         let sheet_origin = use_state(|| None::<(f32, f32)>);
         let is_file_over = use_state(|| false);
         let handles = use_hook(ImageHandles::default);
-        let pictures = use_hook(DrawingPictures::default);
         let drag = use_state(|| None::<Drag>);
         let panel_drag = use_state(|| None::<PanelDrag>);
         let is_settings = self.is_settings;
@@ -81,11 +79,8 @@ impl Component for SheetView {
         let sheet = model
             .sheet()
             .expect("contract: the sheet screen is shown after the sheet is made");
-        handles.show(sheet);
         let display_scale = Platform::get().current_window().scale_factor;
-        if let Some(scale) = model.scale() {
-            pictures.show(sheet, scale * *display_scale.read() as f32);
-        }
+        handles.show(sheet, drawing_scale(model, display_scale));
         let view = SheetViewState {
             store,
             dispatcher,
@@ -133,15 +128,8 @@ impl Component for SheetView {
                     self.new_sheet,
                     text_tools,
                 ),
-                sheet_area(view, model, sheet, (&handles, &pictures), &text_focuses),
-                object_panel(
-                    model,
-                    (&handles, &pictures),
-                    panel,
-                    store,
-                    dispatcher,
-                    dialogs,
-                ),
+                sheet_area(view, model, sheet, &handles, &text_focuses),
+                object_panel(model, &handles, panel, store, dispatcher, dialogs),
             ))
             .maybe_child(has_pending_image.then_some(BackgroundImageDialog {
                 store,
@@ -671,11 +659,17 @@ fn zoom_of(key: &Key) -> Option<Zoom> {
     }
 }
 
+fn drawing_scale(model: &Model, display_scale: State<f64>) -> Option<f32> {
+    model
+        .scale()
+        .map(|scale| scale * *display_scale.read() as f32)
+}
+
 fn sheet_area(
     view: SheetViewState,
     model: &Model,
     sheet: &Sheet,
-    handles: (&ImageHandles, &DrawingPictures),
+    handles: &ImageHandles,
     text_focuses: &TextFocuses,
 ) -> Rect {
     rect()
@@ -724,7 +718,7 @@ fn sheet_rect(
     view: SheetViewState,
     model: &Model,
     sheet: &Sheet,
-    (handles, pictures): (&ImageHandles, &DrawingPictures),
+    handles: &ImageHandles,
     text_focuses: &TextFocuses,
     scale: f32,
 ) -> Rect {
@@ -749,7 +743,7 @@ fn sheet_rect(
                     }
                 }
                 Object::Drawing(drawing) => {
-                    drawing_view(drawing, pictures.of(drawing), scale, layer)
+                    drawing_view(drawing, handles.of_drawing(drawing), scale, layer)
                 }
             }
         }))
