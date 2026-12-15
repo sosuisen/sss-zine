@@ -226,6 +226,7 @@ Skiaが扱わない要素や属性は、描かれないだけで、`draw`の失�
 | `draw`が返すSVGの、要素の入れ子の深さ | 100 | `draw`の失敗 |
 | `fields`の数 | 64 | そのプラグインを使わない |
 | `choice`の`items`の数 | 256 | そのプラグインを使わない |
+| `draw`が返すバリデーションエラーの数 | 64 | `draw`の失敗 |
 | `name`、`label`、`value`、`message`、メタデータの`name`と`description`の長さ（UTF-8のバイト数） | 1024 | そのプラグインを使わない。`message`は、`draw`の失敗 |
 
 - fuelは、wasmtimeが数える、実行した命令の量である。数え方がwasmtimeのものなので、ホストは、`drawing-function-host`のクレートでプラグインを実行する。これは、このAPIと一緒に配る、wasmtimeでプラグインを実行するRustのクレートである。

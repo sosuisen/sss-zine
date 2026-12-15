@@ -1,0 +1,140 @@
+//! A drawing function for the tests of drawing-function-host.
+//! The `mode` argument of `draw` and the plugin version of `usage` choose what it does.
+
+use std::sync::atomic::{AtomicU32, Ordering};
+
+wit_bindgen::generate!({ world: "drawing-function", path: "../../../wit" });
+
+#[unsafe(link_section = "sosuisha:drawing-function")]
+#[used]
+pub static METADATA: [u8; 77] =
+    *br#"{"api_version":1,"name":"Probe","description":"Does what the test asks for."}"#;
+
+static CALLS: AtomicU32 = AtomicU32::new(0);
+
+const MODES: [&str; 12] = [
+    "star", "loop", "memory", "invalid", "empty-invalid", "long-message", "no-size", "deep", "long",
+    "calls", "long-name", "many-errors",
+];
+
+fn integer(name: &str, min: i32, max: i32, default: i32) -> Field {
+    Field {
+        name: name.to_string(),
+        label: name.to_uppercase(),
+        type_: FieldType::Integer(IntegerSpec { min, max, default }),
+    }
+}
+
+fn fields() -> Vec<Field> {
+    let items = MODES
+        .iter()
+        .map(|mode| ChoiceItem { value: mode.to_string(), label: mode.to_uppercase() })
+        .collect();
+    vec![
+        Field {
+            name: "mode".to_string(),
+            label: "Mode".to_string(),
+            type_: FieldType::Choice(ChoiceSpec { items, default: "star".to_string() }),
+        },
+        integer("points", 3, 20, 5),
+        Field {
+            name: "ratio".to_string(),
+            label: "Ratio".to_string(),
+            type_: FieldType::Float(FloatSpec { min: 0.1, max: 1.0, default: 0.4 }),
+        },
+        Field {
+            name: "fill".to_string(),
+            label: "Fill".to_string(),
+            type_: FieldType::Color(ColorSpec { default: "FFD700FF".to_string() }),
+        },
+        Field {
+            name: "seed".to_string(),
+            label: "Seed".to_string(),
+            type_: FieldType::Seed(SeedSpec { default: None }),
+        },
+    ]
+}
+
+fn svg(width: u32, body: &str) -> String {
+    format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="200" viewBox="0 0 200 200">{body}</svg>"#
+    )
+}
+
+fn star(points: i32, ratio: f64, fill: &str) -> String {
+    let mut path = String::new();
+    for corner in 0..points * 2 {
+        let radius = if corner % 2 == 0 { 100.0 } else { 100.0 * ratio };
+        let angle = core::f64::consts::PI * f64::from(corner) / f64::from(points);
+        let command = if corner == 0 { "M" } else { "L" };
+        let (x, y) = (100.0 + radius * angle.sin(), 100.0 - radius * angle.cos());
+        path.push_str(&format!("{command}{x:.3},{y:.3} "));
+    }
+    svg(200, &format!(r##"<path d="{path}Z" fill="#{}"/>"##, &fill[..6]))
+}
+
+fn invalid(message: String) -> Result<String, DrawError> {
+    Err(DrawError::Invalid(vec![ValidationError { name: "points".to_string(), message }]))
+}
+
+struct Probe;
+
+impl Guest for Probe {
+    fn usage(plugin_version: Option<u32>) -> Result<UsageInfo, UsageError> {
+        if cfg!(feature = "refusing") {
+            return Err(UsageError::IncompatiblePluginVersion);
+        }
+        match plugin_version.unwrap_or(1) {
+            1 => Ok(UsageInfo { plugin_version: 1, fields: fields() }),
+            2 => Ok(UsageInfo { plugin_version: 2, fields: vec![integer("a", 0, 1, 0), integer("a", 0, 1, 0)] }),
+            3 => loop {},
+            4 => Ok(UsageInfo { plugin_version: 9, fields: vec![] }),
+            _ => Err(UsageError::IncompatiblePluginVersion),
+        }
+    }
+
+    fn draw(plugin_version: u32, args: Vec<Argument>) -> Result<String, DrawError> {
+        if plugin_version != 1 {
+            return Err(DrawError::IncompatiblePluginVersion);
+        }
+        let mut mode = String::from("star");
+        let mut points = 5;
+        let mut ratio = 0.4;
+        let mut fill = String::from("FFD700FF");
+        for argument in args {
+            match (argument.name.as_str(), argument.value) {
+                ("mode", Value::Choice(value)) => mode = value,
+                ("points", Value::Integer(value)) => points = value,
+                ("ratio", Value::Float(value)) => ratio = value,
+                ("fill", Value::Color(value)) => fill = value,
+                _ => {}
+            }
+        }
+        match mode.as_str() {
+            "loop" => loop {},
+            "memory" => {
+                let mut blocks = Vec::new();
+                loop {
+                    blocks.push(vec![1_u8; 1024 * 1024]);
+                }
+            }
+            "invalid" => invalid("round corners need 12 points or fewer".to_string()),
+            "empty-invalid" => Err(DrawError::Invalid(vec![])),
+            "long-message" => invalid("m".repeat(1025)),
+            "no-size" => Ok(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2 2"/>"#.to_string()),
+            "deep" => Ok(svg(200, &format!("{}{}", "<g>".repeat(100), "</g>".repeat(100)))),
+            "long" => Ok(svg(200, &" ".repeat(1024 * 1024))),
+            "calls" => Ok(svg(CALLS.fetch_add(1, Ordering::Relaxed) + 1, "")),
+            "long-name" => Err(DrawError::Invalid(vec![ValidationError {
+                name: "n".repeat(1025),
+                message: "m".to_string(),
+            }])),
+            "many-errors" => Err(DrawError::Invalid(
+                (0..65).map(|_| ValidationError { name: String::new(), message: "m".to_string() }).collect(),
+            )),
+            _ => Ok(star(points, ratio, &fill)),
+        }
+    }
+}
+
+export!(Probe);
