@@ -11,6 +11,12 @@ use crate::{
 /// What the outside tells the model: what the artist did, and the answers to the effects.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
+    /// The app started.
+    ///
+    /// The model asks for the drawing functions with
+    /// [`FileEffect::ReadDrawingFunctions`](crate::FileEffect::ReadDrawingFunctions).
+    /// The screen sends it once, before the sheet is made.
+    Started,
     /// The artist chose the size in the dialog at launch.
     SheetSizeChosen(SheetSize),
     /// The artist chose the size of a new sheet, in the dialog that the file menu shows over the
