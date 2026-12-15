@@ -46,7 +46,7 @@ fn press(runner: &mut TestingRunner, text: &str) {
     runner.sync_and_update();
 }
 
-fn press_open(runner: &mut TestingRunner) {
+pub(super) fn press_open(runner: &mut TestingRunner) {
     press(runner, OPEN);
     press_discard(runner);
 }
