@@ -141,17 +141,22 @@ impl ArgumentEntry {
         }
     }
 
-    fn read(self) -> Argument {
-        Argument {
-            name: self.name,
-            value: match self.value {
-                ValueEntry::Integer(value) => Value::Integer(value),
-                ValueEntry::Float(value) => Value::Float(value),
-                ValueEntry::Choice(value) => Value::Choice(value),
-                ValueEntry::Color(value) => Value::Color(value),
-                ValueEntry::Seed(value) => Value::Seed(value),
-            },
+    fn read(self) -> Result<Argument, ReadZineError> {
+        let value = match self.value {
+            ValueEntry::Integer(value) => Value::Integer(value),
+            ValueEntry::Float(value) => Value::Float(value),
+            ValueEntry::Choice(value) => Value::Choice(value),
+            ValueEntry::Color(value) if is_color(&value) => Value::Color(value),
+            ValueEntry::Color(_) => return Err(ReadZineError::Invalid),
+            ValueEntry::Seed(value) => Value::Seed(value),
+        };
+        if self.name.is_empty() {
+            return Err(ReadZineError::Invalid);
         }
+        Ok(Argument {
+            name: self.name,
+            value,
+        })
     }
 }
 
@@ -456,9 +461,12 @@ fn object_of(
             file,
         } => Ok(Object::Drawing(DrawingObject {
             id,
-            plugin,
-            plugin_version,
-            arguments: arguments.into_iter().map(ArgumentEntry::read).collect(),
+            plugin: non_empty(Some(plugin))?.unwrap_or_default(),
+            plugin_version: positive(plugin_version)?,
+            arguments: arguments
+                .into_iter()
+                .map(ArgumentEntry::read)
+                .collect::<Result<_, _>>()?,
             svg: String::from_utf8(entry_of(zip, &file, budget)?)
                 .map_err(|_| ReadZineError::Invalid)?,
             width: positive(width)?,
@@ -560,6 +568,10 @@ fn non_empty(name: Option<String>) -> Result<Option<String>, ReadZineError> {
         return Err(ReadZineError::Invalid);
     }
     Ok(name)
+}
+
+fn is_color(value: &str) -> bool {
+    value.len() == 8 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
 fn positive(value: u32) -> Result<u32, ReadZineError> {
