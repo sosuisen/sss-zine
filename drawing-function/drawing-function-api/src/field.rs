@@ -101,6 +101,18 @@ pub struct UsageInfo {
 }
 
 impl FieldType {
+    /// Returns the smallest and the largest value of a number field as one text, such as `3 – 20`.
+    ///
+    /// A host shows this text beside the input. A field that is no number has no such text.
+    #[must_use]
+    pub fn range_text(&self) -> Option<String> {
+        match self {
+            Self::Integer { min, max, .. } => Some(format!("{min} – {max}")),
+            Self::Float { min, max, .. } => Some(format!("{min} – {max}")),
+            Self::Choice { .. } | Self::Color { .. } | Self::Seed { .. } => None,
+        }
+    }
+
     /// Returns the default value of the field, as the case of [`Value`] that belongs to the type.
     ///
     /// A seed without a default takes `random`.
