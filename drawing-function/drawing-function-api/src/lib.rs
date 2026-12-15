@@ -9,6 +9,9 @@ pub mod limits;
 mod svg;
 mod usage;
 
+/// The version of the drawing function API that this crate describes.
+pub const API_VERSION: u32 = 1;
+
 pub use field::{Argument, ChoiceItem, Field, FieldType, UsageInfo, ValidationError, Value};
 pub use svg::{SvgProblem, SvgSize, check_svg_limits, svg_size};
 pub use usage::{UsageProblem, check_usage};
