@@ -1,4 +1,4 @@
-use drawing_function_api::{SvgProblem, SvgSize, limits, svg_size};
+use drawing_function_api::{SvgProblem, SvgSize, check_svg_limits, limits, svg_size};
 
 fn svg(root_attributes: &str, body: &str) -> String {
     format!(r#"<svg xmlns="http://www.w3.org/2000/svg" {root_attributes}>{body}</svg>"#)
@@ -199,4 +199,21 @@ fn rejects_an_element_with_content_deeper_than_the_limit() {
         svg_size(&nested(limits::SVG_DEPTH + 1)),
         Err(SvgProblem::TooDeep)
     );
+}
+
+// 上限だけの確かめでは、長さの上限を超えるSVGは通らない。上限ちょうどは通る。
+#[test]
+fn limit_check_rejects_an_svg_longer_than_the_limit() {
+    let empty = svg(r#"width="2" height="3""#, "");
+    let fits = svg(
+        r#"width="2" height="3""#,
+        &" ".repeat(limits::SVG_BYTES - empty.len()),
+    );
+    let long = svg(
+        r#"width="2" height="3""#,
+        &" ".repeat(limits::SVG_BYTES - empty.len() + 1),
+    );
+
+    assert_eq!(check_svg_limits(&fits), Ok(()));
+    assert_eq!(check_svg_limits(&long), Err(SvgProblem::TooLong));
 }
