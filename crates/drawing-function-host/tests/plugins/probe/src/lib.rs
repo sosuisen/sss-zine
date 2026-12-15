@@ -38,6 +38,16 @@ fn fields() -> Vec<Field> {
         },
         integer("points", 3, 20, 5),
         Field {
+            name: "ratio".to_string(),
+            label: "Ratio".to_string(),
+            type_: FieldType::Float(FloatSpec { min: 0.1, max: 1.0, default: 0.4 }),
+        },
+        Field {
+            name: "fill".to_string(),
+            label: "Fill".to_string(),
+            type_: FieldType::Color(ColorSpec { default: "FFD700FF".to_string() }),
+        },
+        Field {
             name: "seed".to_string(),
             label: "Seed".to_string(),
             type_: FieldType::Seed(SeedSpec { default: None }),
@@ -51,16 +61,16 @@ fn svg(width: u32, body: &str) -> String {
     )
 }
 
-fn star(points: i32) -> String {
+fn star(points: i32, ratio: f64, fill: &str) -> String {
     let mut path = String::new();
     for corner in 0..points * 2 {
-        let radius = if corner % 2 == 0 { 100.0 } else { 40.0 };
+        let radius = if corner % 2 == 0 { 100.0 } else { 100.0 * ratio };
         let angle = core::f64::consts::PI * f64::from(corner) / f64::from(points);
         let command = if corner == 0 { "M" } else { "L" };
         let (x, y) = (100.0 + radius * angle.sin(), 100.0 - radius * angle.cos());
         path.push_str(&format!("{command}{x:.3},{y:.3} "));
     }
-    svg(200, &format!(r##"<path d="{path}Z" fill="#FFD700"/>"##))
+    svg(200, &format!(r##"<path d="{path}Z" fill="#{}"/>"##, &fill[..6]))
 }
 
 fn invalid(message: String) -> Result<String, DrawError> {
@@ -86,10 +96,14 @@ impl Guest for Probe {
         }
         let mut mode = String::from("star");
         let mut points = 5;
+        let mut ratio = 0.4;
+        let mut fill = String::from("FFD700FF");
         for argument in args {
             match (argument.name.as_str(), argument.value) {
                 ("mode", Value::Choice(value)) => mode = value,
                 ("points", Value::Integer(value)) => points = value,
+                ("ratio", Value::Float(value)) => ratio = value,
+                ("fill", Value::Color(value)) => fill = value,
                 _ => {}
             }
         }
@@ -109,7 +123,7 @@ impl Guest for Probe {
             "long" => Ok(svg(200, &" ".repeat(1024 * 1024))),
             "calls" => Ok(svg(CALLS.fetch_add(1, Ordering::Relaxed) + 1, "")),
             "not-finite" => Ok(svg(200, &format!("<!-- {} -->", f64::from(points) * f64::NAN))),
-            _ => Ok(star(points)),
+            _ => Ok(star(points, ratio, &fill)),
         }
     }
 }

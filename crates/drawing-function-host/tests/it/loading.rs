@@ -93,3 +93,19 @@ fn keeps_the_first_plugin_of_a_location() {
     );
     assert!(host.usage("a.wasm", None).is_ok());
 }
+
+// usageとdrawの型がAPIと違うプラグインは読み込まれない。
+#[test]
+fn does_not_load_a_plugin_whose_exports_have_another_type() {
+    let exports = r#"
+        (core module $m (func (export "f")))
+        (core instance $i (instantiate $m))
+        (func (export "usage") (canon lift (core func $i "f")))
+        (func (export "draw") (canon lift (core func $i "f")))
+    "#;
+
+    assert_eq!(
+        Host::default().load("a.wasm", &plugin(METADATA, exports)),
+        Err(PluginProblem::Exports)
+    );
+}
