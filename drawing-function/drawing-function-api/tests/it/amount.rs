@@ -172,3 +172,17 @@ fn a_long_chain_of_references_is_refused_without_overflowing_the_stack() {
         Err(SvgProblem::TooMuchToDraw)
     );
 }
+
+// `style`の属性の中の参照も数える。`fill`と`stroke`の宣言の参照は、塗りの参照である。
+#[test]
+fn references_in_a_style_attribute_count_and_fill_and_stroke_there_are_paint_references() {
+    let source = svg(concat!(
+        r#"<defs><clipPath id="c"><rect/></clipPath><pattern id="p"><rect/></pattern></defs>"#,
+        r##"<rect style="clip-path: url(#c)"/>"##,
+        r##"<g style="opacity:0.5; stroke:url('#p')"><rect/></g>"##,
+    ));
+
+    let clipped = 1 + 2 * 40;
+    let painted = 2 + 2 * 2;
+    assert_eq!(check_svg_limits(&source), Ok(1 + clipped + painted));
+}
