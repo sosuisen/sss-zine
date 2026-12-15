@@ -36,6 +36,7 @@ The repository has two Cargo workspaces.
   - `drawing-function/drawing-function-api` holds the types and the checks of the drawing function API. A drawing function is a plugin that draws a shape.
   - `drawing-function/drawing-function-host` loads and runs the plugins.
   - `drawing-function/drawing-function-sdk` is what the author of a plugin writes against. Its tests build a sample plugin for the `wasm32-unknown-unknown` target. `rust-toolchain.toml` names the target, so rustup installs it.
+  - `drawing-function/drawing-function-preview` is the preview window that the template of a plugin opens. `cargo run -p drawing-function-preview --example sample` opens it with the sample drawing function of its tests.
   - The crates under `drawing-function/` do not depend on the crates under `crates/`.
 - The `tools` workspace holds the tools for development.
 
