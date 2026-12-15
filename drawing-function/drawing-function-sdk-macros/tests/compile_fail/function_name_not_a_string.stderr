@@ -1,0 +1,5 @@
+error: expected a string literal
+ --> tests/compile_fail/function_name_not_a_string.rs:4:27
+  |
+4 | #[drawing_function(name = 1, plugin_version = 1)]
+  |                           ^

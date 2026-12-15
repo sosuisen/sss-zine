@@ -1,0 +1,5 @@
+error: the default is from `min` to `max`
+ --> tests/compile_fail/float_default_outside_the_range.rs:6:59
+  |
+6 |     #[field(label = "倍率", min = 0.0, max = 1.0, default = -0.5)]
+  |                                                             ^^^^

@@ -2,87 +2,37 @@
 //!
 //! The tests read this file twice: as a module of the tests, and as a plugin file.
 
-use drawing_function_sdk::{
-    Argument, Arguments, ChoiceItem, Color, Draw, Field, FieldType, Invalid, Seed, arguments,
-    export,
-};
+use drawing_function_sdk::{Arguments, Choice, Color, Draw, Invalid, Seed, export};
 
+#[derive(Arguments)]
+#[drawing_function(
+    name = "見本 \"Sample\"",
+    description = "テスト用の\\見本です。",
+    plugin_version = 2
+)]
 pub struct Sample {
-    pub count: i32,
+    #[field(name = "count", label = "数", min = 1, max = 20, default = 5)]
+    pub points: i32,
+    #[field(label = "倍率", min = 0.0, max = 4.0, default = 1.5)]
     pub scale: f64,
-    pub line: String,
+    #[field(label = "線", default = Line::Solid)]
+    pub line: Line,
+    #[field(label = "色", default = "ffcc00ff")]
     pub fill: Color,
+    #[field(label = "ゆらぎ", default = 7)]
     pub seed: Seed,
 }
 
-fn field(name: &str, label: &str, field_type: FieldType) -> Field {
-    Field {
-        name: name.to_string(),
-        label: label.to_string(),
-        field_type,
-    }
-}
-
-fn item(value: &str, label: &str) -> ChoiceItem {
-    ChoiceItem {
-        value: value.to_string(),
-        label: label.to_string(),
-    }
-}
-
-impl Arguments for Sample {
-    const NAME: &'static str = "見本 \"Sample\"";
-    const DESCRIPTION: &'static str = "テスト用の\\見本です。";
-    const PLUGIN_VERSION: u32 = 2;
-
-    fn fields() -> Vec<Field> {
-        vec![
-            field(
-                "count",
-                "数",
-                FieldType::Integer {
-                    min: 1,
-                    max: 20,
-                    default: 5,
-                },
-            ),
-            field(
-                "scale",
-                "倍率",
-                FieldType::Float {
-                    min: 0.0,
-                    max: 4.0,
-                    default: 1.5,
-                },
-            ),
-            field(
-                "line",
-                "線",
-                FieldType::Choice {
-                    items: vec![item("solid", "実線"), item("dashed", "破線")],
-                    default: "solid".to_string(),
-                },
-            ),
-            field(
-                "fill",
-                "色",
-                FieldType::Color {
-                    default: "ffcc00ff".to_string(),
-                },
-            ),
-            field("seed", "ゆらぎ", FieldType::Seed { default: Some(7) }),
-        ]
-    }
-
-    fn read(values: &[Argument]) -> Option<Self> {
-        Some(Self {
-            count: arguments::integer(values, "count")?,
-            scale: arguments::float(values, "scale")?,
-            line: arguments::choice(values, "line")?.to_string(),
-            fill: arguments::color(values, "fill")?,
-            seed: arguments::seed(values, "seed")?,
-        })
-    }
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Choice)]
+pub enum Line {
+    #[label("実線")]
+    #[value("solid")]
+    Solid,
+    #[label("破線")]
+    #[value("dashed")]
+    Dashed,
+    #[label("点線")]
+    Dotted,
 }
 
 impl Draw for Sample {
@@ -90,15 +40,19 @@ impl Draw for Sample {
         if self.scale == 0.0 {
             return Err(Invalid::general("倍率が0では描けません。"));
         }
-        if self.line == "dashed" && self.count > 10 {
-            return Err(Invalid::field("count", "破線では10までです。")
-                .and(Invalid::field("line", "数が10を超えるときは実線にします。")));
+        if self.line == Line::Dashed && self.points > 10 {
+            return Err(
+                Invalid::field(Self::FIELD.points, "破線では10までです。").and(Invalid::field(
+                    Self::FIELD.line,
+                    "数が10を超えるときは実線にします。",
+                )),
+            );
         }
         Ok(format!(
             r##"<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="10" viewBox="0 0 {size} 10"><rect width="{size}" height="10" fill="#{fill}" data-line="{line}" data-scale="{scale}" data-seed="{seed}"/></svg>"##,
-            size = self.count * 10,
+            size = self.points * 10,
             fill = self.fill.hex(),
-            line = self.line,
+            line = self.line.value(),
             scale = self.scale,
             seed = self.seed.0,
         ))
