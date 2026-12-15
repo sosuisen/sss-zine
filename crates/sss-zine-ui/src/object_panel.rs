@@ -1,7 +1,4 @@
-use std::{
-    hash::{BuildHasher, Hasher, RandomState},
-    time::{Duration, Instant},
-};
+use std::time::{Duration, Instant};
 
 use freya::{elements::image::ImageHandle, prelude::*};
 use sss_zine_core::{
@@ -18,7 +15,7 @@ use crate::{
     icon_button::{Icon, IconButton, icon},
     location_of,
     objects::{ImageHandles, SELECTION_COLOR},
-    send,
+    random_number, send,
 };
 
 const DRAG_START_DISTANCE: f32 = 4.;
@@ -451,10 +448,4 @@ const LINE_HEIGHT: f32 = 1.25;
 
 fn panel_label() -> Label {
     label().line_height(LINE_HEIGHT)
-}
-
-fn random_number() -> u32 {
-    let mut hasher = RandomState::new().build_hasher();
-    hasher.write_u64(0);
-    hasher.finish() as u32
 }
