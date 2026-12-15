@@ -24,6 +24,23 @@ The repository has two Cargo workspaces.
   - `crates/sss-zine` is the entry point. It builds the parts above and opens the window. On macOS, it makes the menu bar of the OS with [muda](https://github.com/tauri-apps/muda).
 - The `tools` workspace holds the tools for development.
 
+## Windows on ARM64
+
+Freya's Skia has no prebuilt library for Windows on ARM64, so a native build compiles Skia from its source.
+On such a machine, build and run the app with this script in PowerShell:
+
+```
+scripts\build-windows-arm64.ps1
+scripts\build-windows-arm64.ps1 run
+```
+
+The comment at the top of the script tells what it needs and why.
+An x64 build also runs on Windows on ARM64, and needs no script:
+
+```
+cargo +1.100.1-x86_64-pc-windows-msvc run -p sss-zine
+```
+
 ## App icon
 
 `images/icon.ico` is the icon of the app on Windows.
