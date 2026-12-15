@@ -1,7 +1,4 @@
-use std::{
-    hash::{BuildHasher, Hasher, RandomState},
-    time::{Duration, Instant},
-};
+use std::time::{Duration, Instant};
 
 use freya::{elements::image::ImageHandle, prelude::*};
 use sss_zine_core::{
@@ -14,10 +11,11 @@ use crate::mouse_focus::let_go_after_a_mouse_press;
 use crate::{
     Clock, FileDialogs,
     background::sheet_row,
+    drawing_menu::{AddShapeMenu, ShapeMenuState},
     icon_button::{Icon, IconButton, icon},
     location_of,
     objects::{ImageHandles, SELECTION_COLOR},
-    send,
+    random_number, send,
 };
 
 const DRAG_START_DISTANCE: f32 = 4.;
@@ -30,6 +28,7 @@ pub(crate) struct PanelState {
     pub(crate) last_delete: State<Option<Instant>>,
     pub(crate) clock: State<Clock>,
     pub(crate) is_settings: State<bool>,
+    pub(crate) shape_menu: ShapeMenuState,
 }
 
 impl PanelState {
@@ -127,7 +126,11 @@ pub(crate) fn object_panel(
         .content(Content::Flex)
         .background((45, 45, 45))
         .color((255, 255, 255))
-        .child(top_buttons(selected.is_some(), store, dispatcher, dialogs));
+        .child(top_buttons(
+            selected.is_some(),
+            panel.shape_menu,
+            (store, dispatcher, dialogs),
+        ));
     if objects.is_empty() {
         column = column.child(
             rect()
@@ -258,9 +261,8 @@ fn sheet_status(sheet: &Sheet) -> Rect {
 
 fn top_buttons(
     is_selected: bool,
-    mut store: State<Store>,
-    dispatcher: State<Dispatcher>,
-    dialogs: State<FileDialogs>,
+    shape_menu: ShapeMenuState,
+    (mut store, dispatcher, dialogs): (State<Store>, State<Dispatcher>, State<FileDialogs>),
 ) -> Rect {
     rect()
         .horizontal()
@@ -274,6 +276,12 @@ fn top_buttons(
                 send(store, dispatcher, dialogs, ModelEvent::AddTextPressed);
             },
         ))
+        .child(AddShapeMenu {
+            store,
+            dispatcher,
+            dialogs,
+            state: shape_menu,
+        })
         .child(
             IconButton::new(Icon::Deselect, "選択解除", move |_| {
                 if let Some(mut selected) = dispatcher.peek().selected(&mut store.write()) {
@@ -445,10 +453,4 @@ const LINE_HEIGHT: f32 = 1.25;
 
 fn panel_label() -> Label {
     label().line_height(LINE_HEIGHT)
-}
-
-fn random_number() -> u32 {
-    let mut hasher = RandomState::new().build_hasher();
-    hasher.write_u64(0);
-    hasher.finish() as u32
 }

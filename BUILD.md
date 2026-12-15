@@ -18,7 +18,6 @@ The screen of the app is in Japanese, and the tests measure Japanese text.
 So the tests also need a Japanese font, such as `fonts-noto-cjk` on Ubuntu.
 
 The build was checked on Ubuntu 26.04 and on the `ubuntu-latest` runner of GitHub Actions.
-The app builds and its tests pass on Linux, but the README does not list Linux as a supported OS yet.
 
 Build and run the app:
 
@@ -36,6 +35,7 @@ The repository has two Cargo workspaces.
   - `crates/sss-zine` is the entry point. It builds the parts above and opens the window. On macOS, it makes the menu bar of the OS with [muda](https://github.com/tauri-apps/muda).
   - `drawing-function/drawing-function-api` holds the types and the checks of the drawing function API. A drawing function is a plugin that draws a shape.
   - `drawing-function/drawing-function-host` loads and runs the plugins.
+  - `drawing-function/drawing-function-sdk` is what the author of a plugin writes against. Its tests build a sample plugin for the `wasm32-unknown-unknown` target. `rust-toolchain.toml` names the target, so rustup installs it.
   - The crates under `drawing-function/` do not depend on the crates under `crates/`.
 - The `tools` workspace holds the tools for development.
 
