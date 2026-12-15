@@ -12,6 +12,7 @@ use crate::{
     Clock, FileDialogs,
     background::sheet_row,
     drawing_menu::{AddShapeMenu, ShapeMenuState},
+    drawing_options::drawing_options,
     icon_button::{Icon, IconButton, icon},
     location_of,
     objects::{ImageHandles, SELECTION_COLOR},
@@ -184,6 +185,7 @@ pub(crate) fn object_panel(
         );
     }
     column
+        .maybe_child(drawing_options(model))
         .child(
             rect()
                 .width(Size::fill())
