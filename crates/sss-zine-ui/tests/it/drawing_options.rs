@@ -421,3 +421,31 @@ fn fields_below_the_panel_come_into_it_with_the_wheel() {
         "{options:?} {seed:?}"
     );
 }
+
+// 色を選んでも、色を選ぶ部品は開いたままで、続けて別の色を選べる。
+#[test]
+fn color_picker_stays_open_while_colors_are_picked() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    let saved = file_with_drawing(dir.path(), "11223380");
+    let dialog = FakeDialog::answering(saved.clone());
+    dialog.open(Some(saved.clone()));
+    let mut runner = show_sheet_with_dialogs(dir.path(), TALL, (600, 400), 1., dialog.dialogs());
+    press_open(&mut runner);
+    press_discard(&mut runner);
+    click_item(&mut runner, 0);
+    let swatch = swatch(&runner, "Fill");
+
+    click(&mut runner, swatch.center());
+    click(&mut runner, (swatch.left - 12., swatch.top + 12.));
+    click(&mut runner, (swatch.left - 200., swatch.top + 140.));
+    click(&mut runner, (5., 5.));
+
+    let (arguments, _) = saved_drawing(&mut runner, &saved);
+    let Value::Color(fill) = value_of(&arguments, "fill") else {
+        panic!("{arguments:?}");
+    };
+    let channel = |at: usize| u8::from_str_radix(&fill[at..at + 2], 16).unwrap();
+    assert!((0..3).all(|index| channel(index * 2) < 60), "{fill}");
+    assert_eq!(&fill[6..], "80", "{fill}");
+}
