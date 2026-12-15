@@ -14,7 +14,8 @@ use crate::values;
 static PLUGIN: LazyLock<Vec<u8>> = LazyLock::new(|| {
     let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/plugins/sample");
     let status = Command::new(env!("CARGO"))
-        .args(["build", "--release", "--target", "wasm32-unknown-unknown"])
+        .args(["build", "--release", "--locked"])
+        .args(["--target", "wasm32-unknown-unknown"])
         .current_dir(&sample)
         .env_remove("CARGO_TARGET_DIR")
         .env_remove("CARGO_BUILD_TARGET_DIR")
@@ -24,7 +25,10 @@ static PLUGIN: LazyLock<Vec<u8>> = LazyLock::new(|| {
         .env("RUSTFLAGS", "")
         .status()
         .unwrap();
-    assert!(status.success());
+    assert!(
+        status.success(),
+        "the sample plugin was not built; `rustup target add wasm32-unknown-unknown` adds a missing target"
+    );
 
     let module =
         std::fs::read(sample.join("target/wasm32-unknown-unknown/release/sample.wasm")).unwrap();
