@@ -32,5 +32,8 @@ fn build(arguments: &[&str], rustflags: &str, output: &str) {
 fn rebuilds_the_test_plugins() {
     build(&["--features", "refusing"], "", "refusing.wasm");
     build(&[], "-C link-arg=--initial-memory=134217728", "greedy.wasm");
+    build(&["--features", "invalid"], "", "invalid.wasm");
+    build(&["--features", "sizeless"], "", "sizeless.wasm");
+    build(&["--features", "looping"], "", "looping.wasm");
     build(&[], "", "probe.wasm");
 }

@@ -5,7 +5,7 @@ use std::{
 
 use freya::prelude::*;
 use freya_testing::prelude::*;
-use sss_zine_dispatcher::{Dispatcher, Store};
+use sss_zine_dispatcher::Dispatcher;
 use sss_zine_infra::Infra;
 use sss_zine_ui::{AppExit, Clock, FileDialogs, FontFamilies, MenuBar};
 use tempfile::TempDir;
@@ -95,8 +95,8 @@ fn start_with_fonts(
     menu_bar: Option<MenuBar>,
 ) -> TestingRunner {
     let infra = Infra::new(settings_dir);
-    let store = Store::new(&infra);
     let dispatcher = Dispatcher::new(infra);
+    let store = dispatcher.start();
     let (runner, _) = TestingRunner::new(
         move || {
             sss_zine_ui::root(
