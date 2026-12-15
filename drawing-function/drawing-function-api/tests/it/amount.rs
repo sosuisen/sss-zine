@@ -118,3 +118,22 @@ fn the_sums_and_the_products_stop_at_one_over_the_limit() {
 
     assert_eq!(check_svg_limits(&source), Err(SvgProblem::TooMuchToDraw));
 }
+
+// 参照をたどって、数え終えていない要素に戻るSVG（循環）は、上限を超えたものとして断られる。
+#[test]
+fn an_svg_whose_references_go_round_is_too_much_to_draw() {
+    let cycles = [
+        r##"<use id="a" xlink:href="#a"/>"##,
+        r##"<defs><g id="a"><use xlink:href="#b"/></g><g id="b"><use xlink:href="#a"/></g></defs><use xlink:href="#a"/>"##,
+        r##"<g id="a"><rect clip-path="url(#a)"/></g>"##,
+        r##"<defs><pattern id="p"><rect fill="url(#p)"/></pattern></defs><rect fill="url(#p)"/>"##,
+    ];
+
+    for cycle in cycles {
+        assert_eq!(
+            check_svg_limits(&svg(cycle)),
+            Err(SvgProblem::TooMuchToDraw),
+            "{cycle}"
+        );
+    }
+}
