@@ -5,9 +5,13 @@ use sss_zine_core::{
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::{FileDialogs, send_to_drawing, shown_text::use_shown_text, text_editor::is_field_key};
+use crate::{
+    FileDialogs, random_number, send_to_drawing, shown_text::use_shown_text,
+    text_editor::is_field_key,
+};
 
 const OPTIONS: &str = "描画オプションパネル";
+const RANDOM: &str = "ランダム";
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct DrawingTarget {
@@ -117,9 +121,12 @@ impl Component for FieldInput {
             }
             text.set(typed);
         });
+        let is_seed = matches!(self.field.field_type, FieldType::Seed { .. });
         let input: Element = match &self.field.field_type {
             FieldType::Choice { items, .. } => choice(items, &self.value, &sender).into_element(),
-            FieldType::Color { .. } => color(&self.field.label, &self.value, sender).into_element(),
+            FieldType::Color { .. } => {
+                color(&self.field.label, &self.value, sender.clone()).into_element()
+            }
             _ => Input::new(setter)
                 .a11y_id(focus)
                 .on_pre_key_down(is_field_key)
@@ -134,6 +141,7 @@ impl Component for FieldInput {
             .spacing(4.)
             .child(label().text(self.field.label.clone()))
             .child(input)
+            .maybe_child(is_seed.then(|| random_button(sender)))
     }
 
     fn render_key(&self) -> DiffKey {
@@ -193,6 +201,12 @@ fn choice(items: &[ChoiceItem], value: &Value, sender: &ValueSender) -> Select {
         }))
 }
 
+fn random_button(sender: ValueSender) -> Button {
+    Button::new()
+        .on_press(move |_| sender.send(Value::Seed(random_number())))
+        .child(RANDOM)
+}
+
 fn color(name: &str, value: &Value, sender: ValueSender) -> Rect {
     let code = match value {
         Value::Color(code) => code.clone(),
@@ -236,6 +250,7 @@ fn parse(field_type: &FieldType, text: &str) -> Option<Value> {
     let value = match field_type {
         FieldType::Integer { .. } => Value::Integer(text.parse().ok()?),
         FieldType::Float { .. } => Value::Float(text.parse().ok()?),
+        FieldType::Seed { .. } => Value::Seed(text.parse().ok()?),
         _ => return None,
     };
     field_type.accepts(&value).then_some(value)
