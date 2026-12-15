@@ -1,5 +1,6 @@
 //! The tests of the host of drawing functions.
 
+mod determinism;
 mod drawing;
 mod loading;
 mod metadata;
