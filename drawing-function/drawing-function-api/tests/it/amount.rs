@@ -1,4 +1,4 @@
-use drawing_function_api::check_svg_limits;
+use drawing_function_api::{SvgProblem, check_svg_limits, limits};
 
 fn svg(body: &str) -> String {
     format!(
@@ -86,4 +86,14 @@ fn a_fill_reference_adds_the_amount_of_its_target_times_the_base_amount() {
 
     let base = 1 + 3;
     assert_eq!(check_svg_limits(&source), Ok(1 + base + 3 * base));
+}
+
+// 描く量が上限ちょうどのSVGは通り、1多いSVGは、描く量が上限を超えたものとして断られる。
+#[test]
+fn an_svg_at_the_limit_of_the_amount_passes_and_one_more_is_too_much_to_draw() {
+    let at_the_limit = svg(&"<g/>".repeat(limits::SVG_DRAWING as usize - 1));
+    let one_more = svg(&"<g/>".repeat(limits::SVG_DRAWING as usize));
+
+    assert_eq!(check_svg_limits(&at_the_limit), Ok(limits::SVG_DRAWING));
+    assert_eq!(check_svg_limits(&one_more), Err(SvgProblem::TooMuchToDraw));
 }
