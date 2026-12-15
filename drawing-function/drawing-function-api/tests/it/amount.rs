@@ -264,3 +264,78 @@ fn references_between_defining_elements_count_by_the_same_rules() {
         Ok(1 + (1 + pattern) + (1 + outer * 40))
     );
 }
+
+fn nested_uses(levels: usize, uses: usize) -> String {
+    let groups: String = (1..=levels)
+        .map(|level| {
+            let inner = format!(r##"<use xlink:href="#g{}"/>"##, level - 1).repeat(uses);
+            format!(r#"<g id="g{level}">{inner}</g>"#)
+        })
+        .collect();
+    svg(&format!(
+        r##"<defs><rect id="g0"/>{groups}</defs><use xlink:href="#g{levels}"/>"##
+    ))
+}
+
+fn blurred(rects: usize) -> String {
+    svg(&format!(
+        r##"<defs><filter id="f"><feGaussianBlur stdDeviation="4"/></filter></defs>{}"##,
+        r##"<rect filter="url(#f)"/>"##.repeat(rects)
+    ))
+}
+
+// ADR 014の、描くのに時間のかかるSVGの形は、どれも、上限を超えたものとして断られる。
+#[test]
+fn the_heavy_shapes_of_adr_014_are_too_much_to_draw() {
+    let rects = |count: usize| "<rect/>".repeat(count);
+    let heavy = [
+        nested_uses(7, 10),
+        svg(&format!(
+            r##"<defs><clipPath id="c">{}</clipPath></defs>{}"##,
+            rects(100),
+            r##"<rect clip-path="url(#c)"/>"##.repeat(100)
+        )),
+        blurred(100),
+        svg(&format!(
+            r##"<defs><pattern id="p">{}</pattern></defs><g fill="url(#p)">{}</g>"##,
+            rects(1000),
+            rects(1000)
+        )),
+        svg(&format!(
+            r##"<defs><mask id="m">{}</mask></defs>{}"##,
+            rects(1000),
+            r##"<rect mask="url(#m)"/>"##.repeat(100)
+        )),
+    ];
+
+    for (index, source) in heavy.iter().enumerate() {
+        assert_eq!(
+            check_svg_limits(source),
+            Err(SvgProblem::TooMuchToDraw),
+            "shape {index}"
+        );
+    }
+}
+
+// ぼかしのフィルターを使う長方形は、99個なら通り（描く量99298）、100個なら断られる（100301）。
+#[test]
+fn ninety_nine_blurred_rectangles_pass_and_a_hundred_are_too_much_to_draw() {
+    assert_eq!(check_svg_limits(&blurred(99)), Ok(1 + 99 * 1003));
+    assert_eq!(
+        check_svg_limits(&blurred(100)),
+        Err(SvgProblem::TooMuchToDraw)
+    );
+}
+
+// 1段に10個の`<use>`を重ねると、描く量は段ごとに約10倍になる。
+#[test]
+fn each_level_of_ten_uses_multiplies_the_amount_by_about_ten() {
+    assert_eq!(
+        check_svg_limits(&nested_uses(1, 10)),
+        Ok(1 + 1 + 1 + 10 * 2)
+    );
+    assert_eq!(
+        check_svg_limits(&nested_uses(2, 10)),
+        Ok(1 + 1 + (1 + 10 * (1 + 21)))
+    );
+}
