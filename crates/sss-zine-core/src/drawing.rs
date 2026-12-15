@@ -63,6 +63,10 @@ pub enum DrawFailure {
 pub enum DrawingPanel {
     /// The plugin was not in the folder of the drawing functions when the app started.
     Missing,
+    /// The plugin cannot be used: `usage` failed.
+    Unusable,
+    /// The plugin has no way of drawing for the plugin version of the drawing.
+    Incompatible,
     /// The inputs of the arguments.
     Fields(DrawingFields),
 }
