@@ -22,9 +22,9 @@ const DEFAULT_MODE: &str = if cfg!(feature = "invalid") {
     "star"
 };
 
-const MODES: [&str; 14] = [
+const MODES: [&str; 15] = [
     "star", "loop", "memory", "invalid", "empty-invalid", "long-message", "no-size", "deep", "long",
-    "calls", "long-name", "many-errors", "nan", "floats",
+    "calls", "long-name", "many-errors", "nan", "floats", "unnamed-invalid",
 ];
 
 fn integer(name: &str, min: i32, max: i32, default: i32) -> Field {
@@ -141,6 +141,10 @@ impl Guest for Probe {
             }
             "invalid" => invalid("round corners need 12 points or fewer".to_string()),
             "empty-invalid" => Err(DrawError::Invalid(vec![])),
+            "unnamed-invalid" => Err(DrawError::Invalid(vec![ValidationError {
+                name: String::new(),
+                message: "the star needs more room".to_string(),
+            }])),
             "long-message" => invalid("m".repeat(1025)),
             "no-size" => Ok(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2 2"/>"#.to_string()),
             "deep" => Ok(svg(200, &format!("{}{}", "<g>".repeat(100), "</g>".repeat(100)))),
