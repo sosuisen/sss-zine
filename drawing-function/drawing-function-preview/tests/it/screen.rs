@@ -1,0 +1,360 @@
+use std::time::Duration;
+
+use drawing_function_preview::{model::Plugin, screen};
+use freya::prelude::*;
+use freya_testing::prelude::*;
+
+use crate::sample::{Broken, Sample};
+
+const WINDOW: (f32, f32) = (840., 400.);
+const COLUMN_WIDTH: f32 = 240.;
+const RED: [u8; 3] = [255, 0, 0];
+const GREEN: [u8; 3] = [0, 255, 0];
+const SHORTCUT_KEY: Modifiers = if cfg!(target_os = "macos") {
+    Modifiers::META
+} else {
+    Modifiers::CONTROL
+};
+
+#[derive(Debug, Clone, Copy)]
+struct Area {
+    left: f32,
+    top: f32,
+    width: f32,
+    height: f32,
+}
+
+impl Area {
+    fn right(&self) -> f32 {
+        self.left + self.width
+    }
+
+    fn bottom(&self) -> f32 {
+        self.top + self.height
+    }
+
+    fn center(&self) -> (f32, f32) {
+        (self.left + self.width / 2., self.top + self.height / 2.)
+    }
+
+    fn holds(&self, other: &Area) -> bool {
+        self.left <= other.left
+            && other.right() <= self.right()
+            && self.top <= other.top
+            && other.bottom() <= self.bottom()
+    }
+}
+
+fn area_of(node: &freya_testing::TestingNode) -> Area {
+    let area = node.layout().area;
+    Area {
+        left: area.min_x(),
+        top: area.min_y(),
+        width: area.width(),
+        height: area.height(),
+    }
+}
+
+fn show_in<T>(window: (f32, f32)) -> TestingRunner
+where
+    T: drawing_function_sdk::Arguments + drawing_function_sdk::Draw + 'static,
+{
+    let plugin = Plugin::of::<T>();
+    let (mut runner, ()) =
+        TestingRunner::new(move || screen(plugin.clone()), window.into(), |_| (), 1.);
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    runner
+}
+
+fn show() -> TestingRunner {
+    show_in::<Sample>(WINDOW)
+}
+
+fn label_areas(runner: &TestingRunner, text: &str) -> Vec<Area> {
+    runner.find_many(|node, element| {
+        Label::try_downcast(element)
+            .is_some_and(|label| label.text == text)
+            .then(|| area_of(&node))
+    })
+}
+
+fn label_area(runner: &TestingRunner, text: &str) -> Area {
+    let areas = label_areas(runner, text);
+    assert_eq!(areas.len(), 1, "labels with the text {text:?}");
+    areas[0]
+}
+
+fn named_area(runner: &TestingRunner, role: AccessibilityRole, name: &str) -> Option<Area> {
+    runner.find(|node, element| {
+        let accessibility = element.accessibility();
+        (accessibility.builder.role() == role && accessibility.builder.label() == Some(name))
+            .then(|| area_of(&node))
+    })
+}
+
+fn field_area(runner: &TestingRunner, label: &str) -> Area {
+    named_area(runner, AccessibilityRole::Group, label).expect("missing the field")
+}
+
+struct Entry {
+    text: String,
+    area: Area,
+}
+
+fn entry(runner: &TestingRunner, label: &str) -> Entry {
+    let field = field_area(runner, label);
+    let mut entries = runner
+        .find_many(|node, element| {
+            let accessibility = element.accessibility();
+            (accessibility.builder.role() == AccessibilityRole::TextInput
+                && field.holds(&area_of(&node)))
+            .then(|| Entry {
+                text: accessibility.builder.label().unwrap_or_default().to_owned(),
+                area: area_of(&node),
+            })
+        })
+        .into_iter();
+    let entry = entries.next().expect("missing the entry");
+    assert!(entries.next().is_none(), "more than one entry");
+    entry
+}
+
+fn click(runner: &mut TestingRunner, at: (f32, f32)) {
+    let at = (f64::from(at.0), f64::from(at.1));
+    runner.press_cursor(at);
+    runner.sync_and_update();
+    runner.release_cursor(at);
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+}
+
+fn retype(runner: &mut TestingRunner, label: &str, text: &str) {
+    let at = entry(runner, label).area.center();
+    click(runner, at);
+    runner.send_event(PlatformEvent::Keyboard {
+        name: KeyboardEventName::KeyDown,
+        key: Key::Character("a".to_owned()),
+        code: Code::KeyA,
+        modifiers: SHORTCUT_KEY,
+    });
+    runner.sync_and_update();
+    if text.is_empty() {
+        runner.press_key(Key::Named(NamedKey::Backspace));
+    } else {
+        runner.write_text(text);
+    }
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+}
+
+fn picture_area(runner: &TestingRunner) -> Option<Area> {
+    named_area(runner, AccessibilityRole::Image, "Picture")
+}
+
+fn painted_color(runner: &mut TestingRunner, at: (f32, f32)) -> [u8; 3] {
+    let picture = image::load_from_memory(runner.render().as_bytes())
+        .unwrap()
+        .to_rgb8();
+    picture.get_pixel(at.0 as u32, at.1 as u32).0
+}
+
+fn assert_near(left: f32, right: f32) {
+    assert!((left - right).abs() <= 1., "{left} is not near {right}");
+}
+
+// 表示名、解説、フィールドのラベルが、窓の左の列に、この順に、上から下へ並ぶ。
+#[test]
+fn name_description_and_field_labels_are_stacked_in_the_left_column_in_this_order() {
+    let runner = show();
+
+    let texts = [
+        "見本",
+        "テストのための描画関数です。",
+        "数",
+        "倍率",
+        "線",
+        "色",
+        "ゆらぎ",
+    ];
+    let areas = texts.map(|text| label_area(&runner, text));
+    for pair in areas.windows(2) {
+        assert!(pair[0].bottom() <= pair[1].top, "{pair:?}");
+    }
+    for area in areas {
+        assert!(area.left >= 0. && area.right() <= COLUMN_WIDTH, "{area:?}");
+    }
+}
+
+// 入力欄は、そのフィールドのラベルの下、次のフィールドのラベルの上にあり、列の幅に収まる。最初の文字は既定値である。
+#[test]
+fn each_entry_is_under_its_label_inside_the_column_and_starts_with_the_default() {
+    let runner = show();
+
+    let count = entry(&runner, "数");
+    assert_eq!(count.text, "5");
+    assert_eq!(entry(&runner, "倍率").text, "1.5");
+    assert_eq!(entry(&runner, "色").text, "ff0000ff");
+    assert_eq!(entry(&runner, "ゆらぎ").text, "0");
+    assert!(label_area(&runner, "数").bottom() <= count.area.top);
+    assert!(count.area.bottom() <= label_area(&runner, "倍率").top);
+    assert!(count.area.left >= 0. && count.area.right() <= COLUMN_WIDTH);
+    assert!(count.area.width >= 100.);
+}
+
+// 絵は、窓の中の、列のほかの所いっぱいに、縦横の比を保たずに描かれる。
+#[test]
+fn the_picture_fills_the_window_beside_the_column_without_keeping_its_ratio() {
+    let mut runner = show();
+
+    let picture = picture_area(&runner).expect("missing the picture");
+    assert_near(picture.left, COLUMN_WIDTH);
+    assert_near(picture.top, 0.);
+    assert_near(picture.right(), WINDOW.0);
+    assert_near(picture.bottom(), WINDOW.1);
+    assert_eq!(painted_color(&mut runner, (COLUMN_WIDTH + 5., 5.)), RED);
+    assert_eq!(painted_color(&mut runner, (COLUMN_WIDTH + 295., 395.)), RED);
+    assert_ne!(painted_color(&mut runner, (COLUMN_WIDTH + 305., 5.)), RED);
+    assert_ne!(painted_color(&mut runner, (WINDOW.0 - 5., 395.)), RED);
+}
+
+// 窓の形が違うと、絵も、その形に伸びる。
+#[test]
+fn the_picture_stretches_to_the_shape_of_the_window() {
+    let mut runner = show_in::<Sample>((440., 700.));
+
+    let picture = picture_area(&runner).expect("missing the picture");
+    assert_near(picture.width, 200.);
+    assert_near(picture.height, 700.);
+    assert_eq!(painted_color(&mut runner, (COLUMN_WIDTH + 95., 695.)), RED);
+    assert_ne!(painted_color(&mut runner, (COLUMN_WIDTH + 105., 695.)), RED);
+}
+
+// 入力欄の値を変えると、絵が描き直される。
+#[test]
+fn changing_an_entry_draws_the_picture_again() {
+    let mut runner = show();
+
+    retype(&mut runner, "色", "00ff00ff");
+
+    assert_eq!(entry(&runner, "色").text, "00ff00ff");
+    assert_eq!(painted_color(&mut runner, (COLUMN_WIDTH + 5., 5.)), GREEN);
+}
+
+// 選択の項目は、ラベルで縦に並び、押すと、その値で描き直される。
+#[test]
+fn pressing_an_item_of_a_choice_draws_with_its_value() {
+    let mut runner = show();
+    retype(&mut runner, "数", "11");
+    let field = field_area(&runner, "線");
+    let (solid, dashed) = (label_area(&runner, "実線"), label_area(&runner, "破線"));
+    assert!(field.holds(&solid) && field.holds(&dashed));
+    assert!(solid.bottom() <= dashed.top);
+
+    click(&mut runner, dashed.center());
+
+    let message = label_area(&runner, "破線は10個までです。");
+    assert!(field_area(&runner, "数").holds(&message));
+    assert!(picture_area(&runner).is_none());
+}
+
+// フィールドのバリデーションエラーは、そのフィールドの入力欄の下に出る。エラーが消えると、絵が戻る。
+#[test]
+fn a_validation_error_of_a_field_is_shown_under_its_entry_and_leaves_with_the_error() {
+    let mut runner = show();
+    retype(&mut runner, "数", "11");
+    let dashed = label_area(&runner, "破線").center();
+    click(&mut runner, dashed);
+
+    let message = label_area(&runner, "破線は10個までです。");
+    assert!(entry(&runner, "数").area.bottom() <= message.top);
+    assert!(message.right() <= COLUMN_WIDTH);
+
+    retype(&mut runner, "数", "3");
+
+    assert!(label_areas(&runner, "破線は10個までです。").is_empty());
+    assert!(picture_area(&runner).is_some());
+}
+
+// フィールドに結びつかないバリデーションエラーは、絵の所に出る。
+#[test]
+fn a_validation_error_of_no_field_is_shown_in_the_place_of_the_picture() {
+    let mut runner = show();
+
+    retype(&mut runner, "倍率", "0");
+
+    let message = label_area(&runner, "倍率が0では描けません。");
+    assert!(message.left >= COLUMN_WIDTH && message.right() <= WINDOW.0);
+    assert!(picture_area(&runner).is_none());
+}
+
+// 値にならない文字の入力欄の下には、そのことが出る。絵の所には、何も描かれない。
+#[test]
+fn an_entry_whose_text_is_no_value_says_so_under_it() {
+    let mut runner = show();
+
+    retype(&mut runner, "数", "21");
+
+    let message = label_area(&runner, "Not a value of this field.");
+    assert!(field_area(&runner, "数").holds(&message));
+    assert!(picture_area(&runner).is_none());
+}
+
+// 描画関数がpanicすると、panicのメッセージが絵の所に出る。その後も、値を変えれば描かれる。
+#[test]
+fn a_panic_shows_its_message_in_the_place_of_the_picture_and_the_preview_goes_on() {
+    let mut runner = show();
+
+    retype(&mut runner, "数", "13");
+
+    let title = label_area(&runner, "The drawing function panicked:");
+    let message = label_area(&runner, "thirteen is unlucky");
+    assert!(title.left >= COLUMN_WIDTH && title.bottom() <= message.top);
+    assert!(message.right() <= WINDOW.0);
+
+    retype(&mut runner, "数", "4");
+
+    assert!(picture_area(&runner).is_some());
+}
+
+// ホストが断るSVGは、そのことが絵の所に出る。
+#[test]
+fn an_svg_that_the_host_refuses_is_reported_in_the_place_of_the_picture() {
+    let mut runner = show();
+
+    retype(&mut runner, "数", "20");
+
+    let message = label_area(
+        &runner,
+        "The app refuses this SVG: it cannot be read, or its root has no plain width and height.",
+    );
+    assert!(message.left >= COLUMN_WIDTH);
+    assert!(picture_area(&runner).is_none());
+}
+
+// seedの入力欄の右に、ランダムな値を入れるボタンがある。押すと、欄の値が変わる。
+#[test]
+fn the_random_button_beside_the_seed_entry_puts_another_value_into_it() {
+    let mut runner = show();
+    let button = label_area(&runner, "Random");
+    let seed = entry(&runner, "ゆらぎ");
+    assert!(seed.area.right() <= button.left);
+    assert!(button.right() <= COLUMN_WIDTH);
+    assert!(field_area(&runner, "ゆらぎ").holds(&button));
+
+    click(&mut runner, button.center());
+    let first = entry(&runner, "ゆらぎ").text;
+    click(&mut runner, button.center());
+    let second = entry(&runner, "ゆらぎ").text;
+
+    assert!(first.parse::<u32>().is_ok() && second.parse::<u32>().is_ok());
+    assert_ne!(first, second);
+    assert!(picture_area(&runner).is_some());
+}
+
+// フィールドの定義がAPIの決まりを破っていると、列の、解説の下に、そのことが出る。
+#[test]
+fn fields_that_break_a_rule_of_the_api_are_reported_in_the_column() {
+    let runner = show_in::<Broken>(WINDOW);
+
+    let message = label_area(&runner, "The app refuses these fields: Range");
+    assert!(message.right() <= COLUMN_WIDTH);
+    assert!(label_area(&runner, "broken").bottom() <= message.top);
+}
