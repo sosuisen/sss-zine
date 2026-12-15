@@ -57,6 +57,13 @@ pub enum DrawFailure {
     Failed,
 }
 
+/// Why a drawing was not added.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AddDrawingFailure {
+    /// The plugin cannot be used: `usage` failed.
+    Unusable,
+}
+
 #[derive(Debug, Clone)]
 pub(crate) enum PendingCall {
     AddUsage {
