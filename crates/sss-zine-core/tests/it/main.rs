@@ -8,6 +8,7 @@ mod deleting;
 mod deselecting;
 mod drawing;
 mod drawing_file;
+mod drawing_svg_limits;
 mod exporting;
 mod font_family;
 mod font_size;

@@ -23,40 +23,69 @@ pub enum SvgProblem {
     Unreadable,
 }
 
+/// Checks only the limits of an SVG: its length and the depth of its elements.
+///
+/// It does not read the size. A broken document passes, unless it goes over a limit before the
+/// place where it breaks.
+///
+/// # Errors
+///
+/// Returns [`SvgProblem::TooLong`] or [`SvgProblem::TooDeep`] when the SVG is over a limit.
+pub fn check_svg_limits(svg: &str) -> Result<(), SvgProblem> {
+    match walk(svg, |_| Ok(())) {
+        Err(problem @ (SvgProblem::TooLong | SvgProblem::TooDeep)) => Err(problem),
+        Ok(_) | Err(SvgProblem::Unreadable) => Ok(()),
+    }
+}
+
 /// Reads the size of an SVG and checks its limits.
 ///
 /// # Errors
 ///
 /// Returns the reason when the host must not draw the SVG.
 pub fn svg_size(svg: &str) -> Result<SvgSize, SvgProblem> {
+    let mut size = None;
+    let depth = walk(svg, |element| {
+        if size.is_none() {
+            size = Some(root_size(element)?);
+        }
+        Ok(())
+    })?;
+    size.filter(|_| depth == 0).ok_or(SvgProblem::Unreadable)
+}
+
+fn walk(
+    svg: &str,
+    mut visit: impl FnMut(&BytesStart) -> Result<(), SvgProblem>,
+) -> Result<usize, SvgProblem> {
     if svg.len() > limits::SVG_BYTES {
         return Err(SvgProblem::TooLong);
     }
     let mut reader = Reader::from_str(svg);
-    let mut size = None;
     let mut depth = 0_usize;
     loop {
         match reader.read_event().map_err(|_| SvgProblem::Unreadable)? {
             Event::Start(element) => {
                 depth += 1;
-                enter(&element, depth, &mut size)?;
+                enter(&element, depth, &mut visit)?;
             }
-            Event::Empty(element) => enter(&element, depth + 1, &mut size)?,
+            Event::Empty(element) => enter(&element, depth + 1, &mut visit)?,
             Event::End(_) => depth = depth.saturating_sub(1),
-            Event::Eof => return size.filter(|_| depth == 0).ok_or(SvgProblem::Unreadable),
+            Event::Eof => return Ok(depth),
             _ => {}
         }
     }
 }
 
-fn enter(element: &BytesStart, depth: usize, size: &mut Option<SvgSize>) -> Result<(), SvgProblem> {
+fn enter(
+    element: &BytesStart,
+    depth: usize,
+    visit: &mut impl FnMut(&BytesStart) -> Result<(), SvgProblem>,
+) -> Result<(), SvgProblem> {
     if depth > limits::SVG_DEPTH {
         return Err(SvgProblem::TooDeep);
     }
-    if size.is_none() {
-        *size = Some(root_size(element)?);
-    }
-    Ok(())
+    visit(element)
 }
 
 fn root_size(root: &BytesStart) -> Result<SvgSize, SvgProblem> {

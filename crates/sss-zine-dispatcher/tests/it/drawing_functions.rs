@@ -5,7 +5,8 @@ use sss_zine_dispatcher::Dispatcher;
 use sss_zine_infra::Infra;
 use tempfile::TempDir;
 
-const PROBE: &[u8] = include_bytes!("../../../drawing-function-host/tests/plugins/probe.wasm");
+const PROBE: &[u8] =
+    include_bytes!("../../../../drawing-function/drawing-function-host/tests/plugins/probe.wasm");
 
 // 始めると、描画関数のフォルダーの一覧がモデルに入る。
 #[test]
@@ -52,6 +53,6 @@ fn choosing_a_drawing_function_puts_its_drawing_on_the_sheet() {
     };
     assert_eq!(drawing.plugin(), "star.wasm");
     assert_eq!(drawing.plugin_version(), 1);
-    assert!(drawing.svg().starts_with("<svg "));
+    assert!(drawing.svg().is_some_and(|svg| svg.starts_with("<svg ")));
     assert_eq!((drawing.width(), drawing.height()), (200, 200));
 }
