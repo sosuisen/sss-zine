@@ -99,3 +99,36 @@ pub struct UsageInfo {
     /// The fields, in the order of the inputs.
     pub fields: Vec<Field>,
 }
+
+impl FieldType {
+    /// Returns the default value of the field, as the case of [`Value`] that belongs to the type.
+    ///
+    /// A seed without a default takes `random`.
+    #[must_use]
+    pub fn default_value(&self, random: u32) -> Value {
+        match self {
+            Self::Integer { default, .. } => Value::Integer(*default),
+            Self::Float { default, .. } => Value::Float(*default),
+            Self::Choice { default, .. } => Value::Choice(default.clone()),
+            Self::Color { default } => Value::Color(default.clone()),
+            Self::Seed { default } => Value::Seed(default.unwrap_or(random)),
+        }
+    }
+
+    /// Returns whether `value` has the case of this type and fits the limits of the field.
+    #[must_use]
+    pub fn accepts(&self, value: &Value) -> bool {
+        match (self, value) {
+            (Self::Integer { min, max, .. }, Value::Integer(value)) => min <= value && value <= max,
+            (Self::Float { min, max, .. }, Value::Float(value)) => min <= value && value <= max,
+            (Self::Choice { items, .. }, Value::Choice(value)) => {
+                items.iter().any(|item| &item.value == value)
+            }
+            (Self::Color { .. }, Value::Color(value)) => {
+                value.len() == 8 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
+            }
+            (Self::Seed { .. }, Value::Seed(_)) => true,
+            _ => false,
+        }
+    }
+}

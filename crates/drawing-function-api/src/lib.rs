@@ -6,5 +6,7 @@
 
 mod field;
 pub mod limits;
+mod usage;
 
 pub use field::{Argument, ChoiceItem, Field, FieldType, UsageInfo, ValidationError, Value};
+pub use usage::{UsageProblem, check_usage};
