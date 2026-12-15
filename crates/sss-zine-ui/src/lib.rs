@@ -5,6 +5,7 @@
 //! Every event goes to the model through the dispatcher (`sss-zine-dispatcher`).
 
 mod app_exit;
+mod app_settings_dialog;
 mod background;
 mod background_image_dialog;
 mod clock;
@@ -44,6 +45,7 @@ use sss_zine_core::{Event as ModelEvent, Leave, OpenFailure, ScreenEffect};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 pub use app_exit::AppExit;
+use app_settings_dialog::AppSettingsDialog;
 pub use clock::Clock;
 use file_dialogs::Answer;
 pub use file_dialogs::FileDialogs;
@@ -89,12 +91,14 @@ pub fn root(
     let creating = use_state(|| false);
     let sheets = use_state(|| 0_u64);
     let is_settings = use_state(|| false);
+    let is_app_settings = use_state(|| false);
     let asking_path = use_state(|| false);
     let format = FormatPlace::new();
     use_provide_context(|| Shell {
         creating,
         exit,
         asking_path,
+        app_settings: is_app_settings,
     });
     use_hook(|| close_guard.guard_close(move || close_requested(store, dispatcher)));
     let screen = Screen {
@@ -103,6 +107,7 @@ pub fn root(
         dialogs,
         creating,
         is_settings,
+        is_app_settings,
         asking_path,
     };
     use_menu_bar(menu_bar.as_ref(), screen);
@@ -114,6 +119,13 @@ pub fn root(
         sheets,
     });
 
+    let app_settings_dialog = (*is_app_settings.read()).then_some(AppSettingsDialog {
+        store,
+        dispatcher,
+        dialogs,
+        shown: is_app_settings,
+    });
+
     let has_sheet = store.read().model().sheet().is_some();
     let has_menu_bar = menu_bar.is_some();
     let root = rect()
@@ -123,7 +135,8 @@ pub fn root(
                 screen.press(MenuCommand::Save);
             }
         })
-        .child(ContextMenuViewer::new());
+        .child(ContextMenuViewer::new())
+        .maybe_child(app_settings_dialog);
     if has_sheet {
         root.child(SheetView {
             store,
@@ -134,6 +147,7 @@ pub fn root(
             format,
             has_file_menu: menu_bar.is_none(),
             is_settings,
+            is_app_settings,
             new_sheet: NewSheet {
                 creating,
                 sheets,
@@ -184,6 +198,7 @@ struct Shell {
     creating: State<bool>,
     exit: State<AppExit>,
     asking_path: State<bool>,
+    app_settings: State<bool>,
 }
 
 fn close_requested(mut store: State<Store>, dispatcher: State<Dispatcher>) -> CloseDecision {
@@ -214,6 +229,7 @@ fn press_menu_item(
         MenuCommand::Open => ModelEvent::LeaveRequested(Leave::Open),
         MenuCommand::Save => return press_save(store, dispatcher, dialogs),
         MenuCommand::SaveAs => ModelEvent::SaveAsPressed,
+        MenuCommand::AppSettings => return consume_context::<Shell>().app_settings.set(true),
         MenuCommand::Quit => ModelEvent::LeaveRequested(Leave::Quit),
     };
     send(store, dispatcher, dialogs, event);

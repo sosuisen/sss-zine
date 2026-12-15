@@ -53,7 +53,7 @@ fn show_text(dir: &TempDir, sheet: (u32, u32)) -> TestingRunner {
     runner
 }
 
-fn drag_handle(runner: &mut TestingRunner, name: &str, by: (f32, f32)) {
+pub(super) fn drag_handle(runner: &mut TestingRunner, name: &str, by: (f32, f32)) {
     let from = handle_center(runner, name);
     drag(runner, from, (from.0 + by.0, from.1 + by.1));
 }
@@ -63,7 +63,7 @@ fn cursor_at(runner: &mut TestingRunner, at: (f32, f32)) -> CursorIcon {
     runner.cursor_icon()
 }
 
-fn assert_changed(after: Area, before: Area, change: (f32, f32, f32, f32), name: &str) {
+pub(super) fn assert_changed(after: Area, before: Area, change: (f32, f32, f32, f32), name: &str) {
     let expected = [
         before.left + change.0,
         before.top + change.1,
@@ -172,7 +172,7 @@ fn dragged_handle_moves_only_its_own_side_or_corner() {
     }
 }
 
-fn show_image(dir: &TempDir) -> TestingRunner {
+pub(super) fn show_image(dir: &TempDir) -> TestingRunner {
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
     let file = plain_png(dir.path(), "sample.png", 100, RED);
     let center = sheet_area(&runner).center();

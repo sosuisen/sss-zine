@@ -269,6 +269,14 @@ pub enum Event {
         /// Whether the file was written.
         succeeded: bool,
     },
+    /// The artist chose whether a drag of a corner handle of an image keeps the ratio while
+    /// Shift is held.
+    ///
+    /// With `true`, the drag keeps the ratio while Shift is held, and does not keep it while
+    /// Shift is not held. With `false`, it is the other way around.
+    /// The choice goes to the settings file. It can be sent with or without a sheet.
+    /// It does not change the sheet.
+    ShiftKeepsRatioChosen(bool),
     /// The area where the screen shows the sheet got a size.
     ///
     /// The scale of the sheet follows the size, unless the artist chose a scale.

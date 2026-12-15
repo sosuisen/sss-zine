@@ -1,0 +1,87 @@
+use sss_zine_core::{Effect, Event, FileEffect, Model};
+
+use super::images::model_with_sheet;
+use super::saving::written;
+
+fn written_settings(effects: &[Effect]) -> String {
+    let [Effect::File(FileEffect::WriteSettings(content))] = effects else {
+        panic!("{effects:?}");
+    };
+    content.clone()
+}
+
+// 設定のファイルがないとき、Shiftを押したリサイズは、比を保たない。
+#[test]
+fn shift_does_not_keep_the_ratio_without_a_settings_file() {
+    assert!(!Model::new(None).shift_keeps_ratio());
+}
+
+// Shiftを押したリサイズが比を保つかを切り替えると、値が変わり、設定のファイルに書かれる。書かれた設定で起動すると、値が残る。元に戻しても、同じである。
+#[test]
+fn chosen_shift_resize_is_written_to_the_settings_and_read_at_the_next_launch() {
+    let mut model = Model::new(None);
+
+    let effects = model.handle(Event::ShiftKeepsRatioChosen(true));
+
+    assert!(model.shift_keeps_ratio());
+    let mut next = Model::new(Some(&written_settings(&effects)));
+    assert!(next.shift_keeps_ratio());
+
+    let effects = next.handle(Event::ShiftKeepsRatioChosen(false));
+
+    assert!(!next.shift_keeps_ratio());
+    assert!(!Model::new(Some(&written_settings(&effects))).shift_keeps_ratio());
+}
+
+// 設定の値が真偽値でないときと、項目がないときは、比を保たないとして読む。
+#[test]
+fn shift_resize_that_is_not_a_boolean_is_read_as_not_keeping_the_ratio() {
+    for settings in [
+        r#"{"shift_keeps_ratio": "true"}"#,
+        r#"{"shift_keeps_ratio": 1}"#,
+        r#"{"shift_keeps_ratio": null}"#,
+        "{}",
+    ] {
+        assert!(
+            !Model::new(Some(settings)).shift_keeps_ratio(),
+            "{settings}"
+        );
+    }
+}
+
+// 切り替えは、台紙の変更ではない。保存していない変更にならない。保存が書けた後の台紙で確かめる。
+#[test]
+fn choosing_the_shift_resize_is_not_an_unsaved_change() {
+    let mut model = model_with_sheet();
+    written(&mut model, true);
+    assert!(!model.has_unsaved_changes());
+
+    model.handle(Event::ShiftKeepsRatioChosen(true));
+
+    assert!(!model.has_unsaved_changes());
+}
+
+// ほかの設定を書くときも、切り替えた値は残る。背景色を選んだときに書かれる設定で確かめる。
+#[test]
+fn other_settings_writes_keep_the_chosen_shift_resize() {
+    let mut model = model_with_sheet();
+    model.handle(Event::ShiftKeepsRatioChosen(true));
+
+    let effects = model.handle(Event::BackgroundColorChosen(sss_zine_core::RgbColor::new(
+        0, 0, 128,
+    )));
+
+    assert!(Model::new(Some(&written_settings(&effects))).shift_keeps_ratio());
+}
+
+// 切り替えは、描き手の操作ではない。保存の失敗の表示は消えない。
+#[test]
+fn choosing_the_shift_resize_keeps_a_failed_save() {
+    let mut model = model_with_sheet();
+    written(&mut model, false);
+    assert!(model.has_save_failed());
+
+    model.handle(Event::ShiftKeepsRatioChosen(true));
+
+    assert!(model.has_save_failed());
+}

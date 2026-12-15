@@ -18,6 +18,8 @@ pub enum MenuCommand {
     Save,
     /// Saves the sheet as another file.
     SaveAs,
+    /// Shows the settings of the app.
+    AppSettings,
     /// Ends the app.
     Quit,
 }
@@ -30,6 +32,7 @@ impl MenuCommand {
             Self::Open => "開く...",
             Self::Save => "保存",
             Self::SaveAs => "別名で保存...",
+            Self::AppSettings => "アプリの設定...",
             Self::Quit => "終了",
         }
     }
@@ -82,6 +85,7 @@ pub(crate) struct Screen {
     pub(crate) dialogs: State<FileDialogs>,
     pub(crate) creating: State<bool>,
     pub(crate) is_settings: State<bool>,
+    pub(crate) is_app_settings: State<bool>,
     pub(crate) asking_path: State<bool>,
 }
 
@@ -99,6 +103,7 @@ impl Screen {
         let is_asking = model.confirming_leave().is_some()
             || *self.creating.peek()
             || *self.is_settings.peek()
+            || *self.is_app_settings.peek()
             || *self.asking_path.peek();
         (needs_sheet && model.sheet().is_none()) || (is_asking && command != MenuCommand::Quit)
     }
