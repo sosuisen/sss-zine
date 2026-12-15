@@ -14,9 +14,9 @@ fn the_amount_of_an_svg_without_references_is_the_number_of_its_elements() {
     assert_eq!(check_svg_limits(&source), Ok(5));
 }
 
-// 定義をする要素の子の量は0である。定義をする要素は、参照されなければ、自分の1だけを数える。
+// 定義をする要素である子の量は、0である。
 #[test]
-fn a_defining_element_counts_only_itself_when_nothing_refers_to_it() {
+fn a_child_that_is_a_defining_element_has_no_amount() {
     let source = svg(concat!(
         "<defs><rect/><rect/></defs>",
         "<clipPath><rect/></clipPath>",
@@ -28,5 +28,5 @@ fn a_defining_element_counts_only_itself_when_nothing_refers_to_it() {
         "<g><rect/></g>",
     ));
 
-    assert_eq!(check_svg_limits(&source), Ok(10));
+    assert_eq!(check_svg_limits(&source), Ok(3));
 }
