@@ -272,3 +272,70 @@ fn shadow_on_a_shrunk_sheet_is_shifted_at_the_same_scale() {
 
     assert_shifted_by(shift(&picture, around(text)), 40. * scale);
 }
+
+fn diag_file(dir: &Path, blur: i32, family: Option<&str>, text: &str) -> PathBuf {
+    let family = family.map(|f| format!(r#""font_family": "{f}", "#)).unwrap_or_default();
+    let manifest = format!(
+        r##"{{"version": 1, "sheet": {{"width": 600, "height": 400}}, "objects": [{{"type": "text", "x": 100, "y": 100, "width": 400, "height": 200, "font_size": {FONT_SIZE}, {family}"shadow": true, "shadow_x": 20, "shadow_y": 20, "shadow_blur": {blur}, "shadow_color": "#ff0000", "text": "{text}"}}]}}"##
+    );
+    let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+    zip.start_file("manifest.json", options).unwrap();
+    zip.write_all(manifest.as_bytes()).unwrap();
+    let path = dir.join("diag.zine");
+    fs::write(&path, zip.finish().unwrap().into_inner()).unwrap();
+    path
+}
+
+const DIAG_FONT: &[u8] = include_bytes!("../fonts/NotoSans-Regular.ttf");
+
+fn diag_picture(blur: i32, family: Option<&str>, text: &str, register: bool) -> (RgbaImage, Area) {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::default();
+    dialog.open(Some(diag_file(dir.path(), blur, family, text)));
+    let mut runner = show(&dir, &dialog);
+    if register {
+        runner.set_fonts(std::collections::HashMap::from([("DiagFont", DIAG_FONT)]));
+        runner.sync_and_update();
+    }
+    let open = label_area(&runner, |text| text == OPEN).expect("missing the open button");
+    click(&mut runner, open.center());
+    press_discard(&mut runner);
+    runner.sync_and_update();
+    let area = around(text_areas(&runner)[0]);
+    (screen(&mut runner), area)
+}
+
+#[test]
+fn zz_diag_shadow_fonts() {
+    let mut out = String::new();
+    let cases: [(Option<&str>, &str, bool); 6] = [
+        (None, "Sample", false),
+        (Some("Noto Sans"), "Sample", false),
+        (Some("DiagFont"), "Sample", true),
+        (None, "HIH", false),
+        (Some("DiagFont"), "HIH", true),
+        (Some("DiagFont"), "IIII", true),
+    ];
+    for (family, text, register) in cases {
+        let (sharp, sa) = diag_picture(0, family, text, register);
+        let (blurred, ba) = diag_picture(20, family, text, register);
+        let s = bounds(&sharp, sa, is_tinted).unwrap();
+        let b = bounds(&blurred, ba, is_tinted).unwrap();
+        let ink = bounds(&sharp, sa, is_dark).unwrap();
+        out += &format!(
+            "DIAG {family:?} {text} reg={register}: ink w {:.0} h {:.0} | sharp w {:.0} | blurred w {:.0} | spread L {:.0} R {:.0} T {:.0} B {:.0} | diff {:.0} | peak sharp {} blurred {}\n",
+            ink.right - ink.left, ink.bottom - ink.top,
+            s.right - s.left, b.right - b.left,
+            s.left - b.left, b.right - s.right, s.top - b.top, b.bottom - s.bottom,
+            (b.right - b.left) - (s.right - s.left),
+            peak_tint(&sharp, sa), peak_tint(&blurred, ba),
+        );
+        let y = ((s.top + s.bottom) / 2.) as u32;
+        let row: Vec<i32> = ((s.left as u32 - 12)..(s.left as u32 + 12))
+            .map(|x| { let [r, g, _, _] = blurred.get_pixel(x, y).0; i32::from(r) - i32::from(g) })
+            .collect();
+        out += &format!("DIAG   blurred row {row:?}\n");
+    }
+    panic!("\n{out}");
+}

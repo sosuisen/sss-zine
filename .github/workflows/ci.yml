@@ -1,149 +1,30 @@
-# Runs the checks of docs/verification.md, except the mutation tests.
-#
-# The ruleset of `main` requires one check: the job `ci`.
-# The job `ci` passes only when the jobs `changes`, `windows` and `macos` all pass.
-# So this workflow starts for every change, also for a change of documents only.
-# A workflow that does not start would leave the required check waiting for ever.
-# The job `changes` looks at the changed files. When no file needs the checks,
-# the steps of the other jobs do not run and the jobs pass.
-#
-# The job `windows` runs every check on Windows.
-# The job `macos` runs Clippy and the tests on macOS.
-# The coverage, the formatting and the documentation are checked only on Windows.
+# Temporary diagnostic workflow for #252. Never merged.
 name: CI
 
 on:
   pull_request:
-  push:
-    branches: [main]
 
 permissions:
   contents: read
 
-concurrency:
-  group: ci-${{ github.ref }}
-  # A new push to a pull request stops the older run. A run on `main` is never stopped.
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 jobs:
-  changes:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    outputs:
-      needed: ${{ steps.changes.outputs.needed }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-
-      # These files do not need the checks:
-      # - docs/, every Markdown file and LICENSE: documents
-      # - tools/: a separate workspace that the CI does not check
-      # When the base commit is unknown, the checks run.
-      # `--no-renames`: a file that moves into docs/ also shows its old path.
-      - name: Find out whether the checks are needed
-        id: changes
-        env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          needed=true
-          if git cat-file -e "$BASE^{commit}" 2>/dev/null; then
-            files=$(git diff --no-renames --name-only "$BASE...HEAD")
-            echo "$files"
-            others=$(grep -cvE '^(docs/|tools/|LICENSE$)|\.md$' <<<"$files" || true)
-            if [ "$others" = "0" ]; then
-              needed=false
-            fi
-          fi
-          echo "needed=$needed" >> "$GITHUB_OUTPUT"
-
-  windows:
-    needs: changes
-    runs-on: windows-latest
+  diag:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     defaults:
       run:
         shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: needs.changes.outputs.needed == 'true'
-
-      # rust-toolchain.toml names the version and the components.
-      - name: Install the Rust toolchain
-        if: needs.changes.outputs.needed == 'true'
-        run: rustup toolchain install
-
-      # Keeps the downloaded crates and the built dependencies between runs.
-      # A failed run saves them too. A failing test must not cost the long build of Freya again.
+      - run: rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        if: needs.changes.outputs.needed == 'true'
         with:
           cache-on-failure: true
-
-      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
-        if: needs.changes.outputs.needed == 'true'
-        with:
-          tool: cargo-llvm-cov@0.9.1
-
-      - name: Check the formatting
-        if: needs.changes.outputs.needed == 'true'
-        run: cargo fmt --all --check
-
-      - name: Run Clippy
-        if: needs.changes.outputs.needed == 'true'
-        run: cargo clippy --workspace --all-targets -- -D warnings
-
-      - name: Build the documentation
-        if: needs.changes.outputs.needed == 'true'
-        env:
-          RUSTDOCFLAGS: -D warnings
-        run: cargo doc --no-deps --workspace
-
-      # `cargo cov` runs all tests. It fails below 90% of the lines.
-      - name: Run the tests and measure the coverage
-        if: needs.changes.outputs.needed == 'true'
-        run: cargo cov --summary-only
-
-  macos:
-    needs: changes
-    runs-on: macos-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: needs.changes.outputs.needed == 'true'
-
-      - name: Install the Rust toolchain
-        if: needs.changes.outputs.needed == 'true'
-        run: rustup toolchain install
-
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        if: needs.changes.outputs.needed == 'true'
-        with:
-          cache-on-failure: true
-
-      - name: Run Clippy
-        if: needs.changes.outputs.needed == 'true'
-        run: cargo clippy --workspace --all-targets -- -D warnings
-
-      - name: Run the tests
-        if: needs.changes.outputs.needed == 'true'
-        run: cargo test --workspace --no-fail-fast
-
-  # `always()`: a job whose `needs` failed is skipped, and a skipped required check passes.
-  # This job runs after a failure and after a cancel too, and fails.
-  ci:
-    needs: [changes, windows, macos]
-    if: ${{ always() }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Fail unless every job passed
-        env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
-        run: |
-          echo "$RESULTS"
-          for result in $RESULTS; do
-            if [ "$result" != success ]; then
-              exit 1
-            fi
-          done
+      - name: Fonts
+        run: (fc-list 2>/dev/null | wc -l; fc-match sans-serif) || true
+      - name: Diagnostic
+        run: cargo test -p sss-zine-ui --test it zz_diag_shadow_fonts 2>&1 | grep -E "DIAG|panicked|error" || true
