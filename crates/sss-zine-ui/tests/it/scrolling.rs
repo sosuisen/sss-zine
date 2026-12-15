@@ -95,13 +95,7 @@ fn shift_pressed_without_its_modifier_still_turns_the_wheel_sideways() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_large_sheet(&dir);
     let before = sheet_area(&runner);
-    runner.send_event(PlatformEvent::Keyboard {
-        name: KeyboardEventName::KeyDown,
-        key: Key::Named(NamedKey::Shift),
-        code: Code::ShiftLeft,
-        modifiers: Modifiers::empty(),
-    });
-    runner.sync_and_update();
+    send_shift(&mut runner, KeyboardEventName::KeyDown, Modifiers::empty());
 
     turn_wheel(&mut runner, before.center(), (0., -53.));
 
