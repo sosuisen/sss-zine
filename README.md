@@ -4,14 +4,18 @@
 
 sss-zine is a simple layout tool for people who draw.
 
-- You put images, text, and artwork on a base sheet to make one composition.
-- You export the composition as one PNG image.
-- You can make artwork with drawing functions.
+- You can put images, text, and shapes on a base sheet to make one composition.
+- You can export the composition as one PNG image.
+- You can make shapes with drawing functions.
 
 I like to put geometric artwork in my compositions.
-That is why you can freely add shapes that drawing functions draw.
+That is why you can freely add your own drawing functions to the tool.
 
-I made it mainly to make the pages of a zine.
+A drawing function is a program. It takes values such as a radius, an angle, and a number of repeats, and it draws a shape from them.
+Since the 1960s, people have used this way of making shapes from parameters to make works with computer graphics.
+I think sss-zine is a small part of that tradition.
+
+I made it mainly to make the pages of a zine, a small booklet that a person makes on their own.
 I think it is also useful for layout work in general.
 
 ## Features: done and planned
