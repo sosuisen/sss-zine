@@ -1,7 +1,9 @@
-use drawing_function_api::{Argument, Field, FieldType, SvgSize, UsageInfo, Value};
+use drawing_function_api::{
+    Argument, Field, FieldType, SvgSize, UsageInfo, ValidationError, Value,
+};
 use sss_zine_core::{
-    AddDrawingFailure, Drawing, DrawingFunction, DrawingFunctionMetadata, DrawingObject, Effect,
-    Event, FileEffect, Model, Object, Selection, UsageFailure,
+    AddDrawingFailure, DrawFailure, Drawing, DrawingFunction, DrawingFunctionMetadata,
+    DrawingObject, Effect, Event, FileEffect, Model, Object, Selection, UsageFailure,
 };
 
 use super::images::model_with_sheet;
@@ -245,5 +247,26 @@ fn failed_usage_adds_nothing_and_leaves_an_unusable_failure() {
     assert_eq!(
         model.add_drawing_failure(),
         Some(&AddDrawingFailure::Unusable)
+    );
+}
+
+// `draw`が失敗すると、描画オブジェクトを追加せず、`draw`の失敗がコアに残る。
+#[test]
+fn failed_draw_adds_nothing_and_leaves_the_draw_failure() {
+    let mut model = model_with_functions();
+    choose_star(&mut model);
+    model.handle(Event::UsageReturned(Ok(star_usage())));
+    let failure = DrawFailure::Invalid(vec![ValidationError {
+        name: "points".to_owned(),
+        message: "多すぎます".to_owned(),
+    }]);
+
+    let effects = model.handle(Event::DrawReturned(Err(failure.clone())));
+
+    assert_eq!(effects, []);
+    assert_eq!(drawings_of(&model), []);
+    assert_eq!(
+        model.add_drawing_failure(),
+        Some(&AddDrawingFailure::Draw(failure))
     );
 }
