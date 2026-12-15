@@ -3,9 +3,10 @@ use std::path::{Path, PathBuf};
 use drawing_function_api::UsageInfo;
 
 use crate::{
-    BackgroundImage, BackgroundImageChoice, BackgroundPlacement, Effect, Event, FileEffect,
-    ImageObject, ImageSelectedEvent, Object, ObjectId, RgbColor, ScreenEffect, SelectedEvent,
-    Sheet, SheetSize, TextObject, TextSelectedEvent, UsageFailure,
+    BackgroundImage, BackgroundImageChoice, BackgroundPlacement, DrawFailure, Drawing,
+    DrawingObject, Effect, Event, FileEffect, ImageObject, ImageSelectedEvent, Object, ObjectId,
+    RgbColor, ScreenEffect, SelectedEvent, Sheet, SheetSize, TextObject, TextSelectedEvent,
+    UsageFailure,
     drawing::{PendingCall, default_arguments},
     extension::{PNG_EXTENSION, with_extension},
     image_object::{DecodedImage, decode},
@@ -26,6 +27,8 @@ pub enum Selection {
     ImageSelected(ObjectId),
     /// A text is selected.
     TextSelected(ObjectId),
+    /// A drawing is selected.
+    DrawingSelected(ObjectId),
 }
 
 /// What the artist does that leaves the sheet.
@@ -251,7 +254,9 @@ impl Model {
     pub fn selected_object(&self) -> Option<&Object> {
         match self.selection {
             Selection::NoSelection => None,
-            Selection::ImageSelected(id) | Selection::TextSelected(id) => self
+            Selection::ImageSelected(id)
+            | Selection::TextSelected(id)
+            | Selection::DrawingSelected(id) => self
                 .sheet
                 .as_ref()?
                 .objects
@@ -266,9 +271,9 @@ impl Model {
     pub fn selected_mut(&mut self) -> Option<SelectedObject<'_>> {
         match self.selection {
             Selection::NoSelection => None,
-            Selection::ImageSelected(id) | Selection::TextSelected(id) => {
-                Some(SelectedObject { model: self, id })
-            }
+            Selection::ImageSelected(id)
+            | Selection::TextSelected(id)
+            | Selection::DrawingSelected(id) => Some(SelectedObject { model: self, id }),
         }
     }
 
@@ -277,7 +282,9 @@ impl Model {
     /// The events that need a selected image go through the returned value.
     pub fn selected_image_mut(&mut self) -> Option<SelectedImage<'_>> {
         match self.selection {
-            Selection::NoSelection | Selection::TextSelected(_) => None,
+            Selection::NoSelection | Selection::TextSelected(_) | Selection::DrawingSelected(_) => {
+                None
+            }
             Selection::ImageSelected(id) => Some(SelectedImage { model: self, id }),
         }
     }
@@ -287,7 +294,9 @@ impl Model {
     /// The events that need a selected text go through the returned value.
     pub fn selected_text_mut(&mut self) -> Option<SelectedText<'_>> {
         match self.selection {
-            Selection::NoSelection | Selection::ImageSelected(_) => None,
+            Selection::NoSelection
+            | Selection::ImageSelected(_)
+            | Selection::DrawingSelected(_) => None,
             Selection::TextSelected(id) => Some(SelectedText { model: self, id }),
         }
     }
@@ -391,6 +400,7 @@ impl Model {
                 return self.choose_drawing_function(plugin, random);
             }
             Event::UsageReturned(result) => return self.usage_returned(result),
+            Event::DrawReturned(result) => self.draw_returned(result),
             Event::ObjectClicked(id) => self.click_object(id),
             Event::ObjectReordered { id, to } => self.reorder_object(id, to),
             Event::ObjectDeleted(id) => self.delete_object(id),
@@ -897,15 +907,52 @@ impl Model {
         let Ok(usage) = result else {
             return Vec::new();
         };
+        let arguments = default_arguments(&usage.fields, random);
         self.pending_call = Some(PendingCall::AddDraw {
             plugin: plugin.clone(),
             plugin_version: usage.plugin_version,
+            arguments: arguments.clone(),
         });
         vec![Effect::File(FileEffect::CallDraw {
             plugin,
             plugin_version: usage.plugin_version,
-            arguments: default_arguments(&usage.fields, random),
+            arguments,
         })]
+    }
+
+    fn draw_returned(&mut self, result: Result<Drawing, DrawFailure>) {
+        let Some(PendingCall::AddDraw {
+            plugin,
+            plugin_version,
+            arguments,
+        }) = self.pending_call.take()
+        else {
+            panic!("contract: DrawReturned must arrive after CallDraw");
+        };
+        let Ok(Drawing { svg, size }) = result else {
+            return;
+        };
+        let sheet = self
+            .sheet
+            .as_mut()
+            .expect("contract: a drawing is added only after the sheet is made");
+        let center = sheet.center();
+        let (width, height) = (size.width as u32, size.height as u32);
+        let id = ObjectId(self.next_object_id);
+        self.next_object_id += 1;
+        sheet.objects.push(Object::Drawing(DrawingObject {
+            id,
+            plugin,
+            plugin_version,
+            arguments,
+            svg,
+            width,
+            height,
+            x: (center.0 - width as f32 / 2.).round() as i32,
+            y: (center.1 - height as f32 / 2.).round() as i32,
+        }));
+        self.select(Selection::DrawingSelected(id));
+        self.artist_acted();
     }
 
     fn select(&mut self, selection: Selection) {
@@ -978,6 +1025,7 @@ impl Model {
         let selection = match object {
             Object::Image(_) => Selection::ImageSelected(id),
             Object::Text(_) => Selection::TextSelected(id),
+            Object::Drawing(_) => panic!("contract: ObjectClicked must not name a drawing"),
         };
         if self.selection != selection {
             self.artist_acted();
@@ -1012,8 +1060,9 @@ impl Model {
             return;
         };
         sheet.objects.remove(index);
-        if let Selection::ImageSelected(selected) | Selection::TextSelected(selected) =
-            self.selection
+        if let Selection::ImageSelected(selected)
+        | Selection::TextSelected(selected)
+        | Selection::DrawingSelected(selected) = self.selection
             && selected == id
         {
             self.select(Selection::NoSelection);

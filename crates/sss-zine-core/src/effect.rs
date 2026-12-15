@@ -17,7 +17,7 @@ pub enum Effect {
 }
 
 /// What the model asks the screen to do.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum ScreenEffect {
     /// Ask the artist where to save the sheet, with the "save as" dialog of the OS.
     ///

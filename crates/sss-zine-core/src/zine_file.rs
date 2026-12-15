@@ -152,23 +152,24 @@ pub(crate) fn write_zine(sheet: &Sheet) -> Vec<u8> {
     let objects = sheet
         .objects()
         .iter()
-        .map(|object| match object {
+        .filter_map(|object| match object {
             Object::Image(image) => {
                 let file = format!("images/{}.png", images.len() + 1);
                 images.push((
                     file.clone(),
                     png_of(image.pixels(), image.pixel_width(), image.pixel_height()),
                 ));
-                ObjectEntry::Image {
+                Some(ObjectEntry::Image {
                     x: image.x(),
                     y: image.y(),
                     width: image.width(),
                     height: image.height(),
                     file,
                     name: image.file_name(),
-                }
+                })
             }
-            Object::Text(text) => ObjectEntry::Text {
+            Object::Drawing(_) => None,
+            Object::Text(text) => Some(ObjectEntry::Text {
                 x: text.x(),
                 y: text.y(),
                 width: text.width(),
@@ -183,7 +184,7 @@ pub(crate) fn write_zine(sheet: &Sheet) -> Vec<u8> {
                 letter_spacing: Some(text.letter_spacing().get()),
                 line_height: text.line_height().get(),
                 text: text.text().to_owned(),
-            },
+            }),
         })
         .collect();
     let background_image = sheet.background_image().map(|image| {

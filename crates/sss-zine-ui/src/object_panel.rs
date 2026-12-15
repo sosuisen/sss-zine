@@ -154,6 +154,10 @@ pub(crate) fn object_panel(
                             image_item(image, handles.of(image), delete),
                         ),
                         Object::Text(text) => (text.text().to_owned(), text_item(text, delete)),
+                        Object::Drawing(drawing) => (
+                            drawing.plugin().to_owned(),
+                            item_content().child(item_title(drawing.plugin().to_owned(), delete)),
+                        ),
                     };
                     let side = drop_side(sheet, drag, id);
                     panel_item(

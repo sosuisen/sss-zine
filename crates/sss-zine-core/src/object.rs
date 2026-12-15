@@ -1,12 +1,14 @@
-use crate::{ImageObject, ObjectId, ResizeHandle, TextObject, resize::Frame};
+use crate::{DrawingObject, ImageObject, ObjectId, ResizeHandle, TextObject, resize::Frame};
 
 /// An object on the sheet.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Object {
     /// An image.
     Image(ImageObject),
     /// A text.
     Text(TextObject),
+    /// A drawing of a drawing function.
+    Drawing(DrawingObject),
 }
 
 impl Object {
@@ -15,6 +17,7 @@ impl Object {
         match self {
             Self::Image(image) => image.id,
             Self::Text(text) => text.id,
+            Self::Drawing(drawing) => drawing.id,
         }
     }
 
@@ -23,6 +26,7 @@ impl Object {
         match self {
             Self::Image(image) => image.width,
             Self::Text(text) => text.width,
+            Self::Drawing(drawing) => drawing.width,
         }
     }
 
@@ -31,6 +35,7 @@ impl Object {
         match self {
             Self::Image(image) => image.height,
             Self::Text(text) => text.height,
+            Self::Drawing(drawing) => drawing.height,
         }
     }
 
@@ -41,6 +46,7 @@ impl Object {
         match self {
             Self::Image(image) => image.x,
             Self::Text(text) => text.x,
+            Self::Drawing(drawing) => drawing.x,
         }
     }
 
@@ -51,6 +57,7 @@ impl Object {
         match self {
             Self::Image(image) => image.y,
             Self::Text(text) => text.y,
+            Self::Drawing(drawing) => drawing.y,
         }
     }
 
@@ -75,6 +82,7 @@ impl Object {
         match self {
             Self::Image(image) => image.frame(),
             Self::Text(text) => text.frame(),
+            Self::Drawing(drawing) => drawing.frame(),
         }
     }
 
@@ -82,15 +90,23 @@ impl Object {
     pub fn as_image(&self) -> Option<&ImageObject> {
         match self {
             Self::Image(image) => Some(image),
-            Self::Text(_) => None,
+            Self::Text(_) | Self::Drawing(_) => None,
         }
     }
 
     /// Returns the text, or [`None`] when the object is not a text.
     pub fn as_text(&self) -> Option<&TextObject> {
         match self {
-            Self::Image(_) => None,
+            Self::Image(_) | Self::Drawing(_) => None,
             Self::Text(text) => Some(text),
+        }
+    }
+
+    /// Returns the drawing, or [`None`] when the object is not a drawing.
+    pub fn as_drawing(&self) -> Option<&DrawingObject> {
+        match self {
+            Self::Image(_) | Self::Text(_) => None,
+            Self::Drawing(drawing) => Some(drawing),
         }
     }
 
@@ -103,6 +119,10 @@ impl Object {
             Self::Text(text) => {
                 text.x = x;
                 text.y = y;
+            }
+            Self::Drawing(drawing) => {
+                drawing.x = x;
+                drawing.y = y;
             }
         }
     }
