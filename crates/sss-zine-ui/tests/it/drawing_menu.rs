@@ -292,36 +292,37 @@ fn menus_are_not_as_wide_as_the_window() {
     );
 }
 
-fn owner(menus: &[Area], item: &Area) -> Option<usize> {
-    menus
-        .iter()
-        .enumerate()
-        .filter(|(_, menu)| menu.contains(item.center()) && menu.left <= item.left)
-        .max_by(|(_, a), (_, b)| a.left.total_cmp(&b.left))
-        .map(|(index, _)| index)
+fn assert_same_widths(items: &[Area]) {
+    assert!(
+        items
+            .iter()
+            .all(|item| (item.width - items[0].width).abs() < 0.5),
+        "{items:?}"
+    );
 }
 
-// 同じメニューの項目は、いちばん長い項目と同じ幅である。
+// メニューとサブメニューのそれぞれで、項目は、いちばん長い項目と同じ幅である。
 #[test]
 fn items_of_a_menu_are_as_wide_as_the_widest_one() {
     let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    put(dir.path(), LONG_NAME, b"sample");
+    put(dir.path(), "shapes/circle.wasm", b"sample");
+    put(dir.path(), &format!("shapes/{LONG_NAME}"), b"sample");
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
 
-    let runner = open_nested_menus(&dir);
+    open_menu(&mut runner);
+    let top = role_areas(&runner, AccessibilityRole::MenuItem);
+    press(&mut runner, "shapes");
+    let submenu: Vec<Area> = role_areas(&runner, AccessibilityRole::MenuItem)
+        .into_iter()
+        .filter(|item| !top.contains(item))
+        .collect();
 
-    let menus = role_areas(&runner, AccessibilityRole::Menu);
-    let items = role_areas(&runner, AccessibilityRole::MenuItem);
-    for (index, _) in menus.iter().enumerate() {
-        let widths: Vec<f32> = items
-            .iter()
-            .filter(|item| owner(&menus, item) == Some(index))
-            .map(|item| item.width)
-            .collect();
-        assert!(!widths.is_empty());
-        assert!(
-            widths.iter().all(|width| (width - widths[0]).abs() < 0.5),
-            "{widths:?}"
-        );
-    }
+    assert_eq!(top.len(), 3);
+    assert_same_widths(&top);
+    assert_eq!(submenu.len(), 2);
+    assert_same_widths(&submenu);
 }
 
 // 短い名前の項目も、行の右端を押せば選べる。
