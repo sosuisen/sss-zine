@@ -177,7 +177,7 @@ impl Painting {
 fn is_usable_on(bitmap: &Image, canvas: &Canvas) -> bool {
     match canvas.recording_context() {
         Some(mut context) => bitmap.is_valid(Some(context.as_recorder())),
-        None => bitmap.is_valid(None),
+        None => !bitmap.is_texture_backed(),
     }
 }
 
