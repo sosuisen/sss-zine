@@ -111,4 +111,12 @@ pub enum FileEffect {
         /// The most bytes that the file may have.
         max_size: u64,
     },
+    /// Call `usage` of a plugin, and answer with
+    /// [`Event::UsageReturned`](crate::Event::UsageReturned).
+    CallUsage {
+        /// The place of the plugin, relative to the folder of the drawing functions, with `/`.
+        plugin: String,
+        /// The plugin version to ask for. [`None`] asks for the current one.
+        plugin_version: Option<u32>,
+    },
 }
