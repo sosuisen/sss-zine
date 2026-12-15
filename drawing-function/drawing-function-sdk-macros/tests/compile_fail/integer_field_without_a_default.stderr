@@ -1,0 +1,5 @@
+error: an integer field needs `default`
+ --> tests/compile_fail/integer_field_without_a_default.rs:7:5
+  |
+7 |     points: i32,
+  |     ^^^^^^
