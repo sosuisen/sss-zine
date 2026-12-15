@@ -401,3 +401,23 @@ fn panel_says_only_why_the_arguments_cannot_be_changed() {
         );
     }
 }
+
+// パネルの高さに収まらない入力欄は、パネルの上でホイールを回すと、パネルの中に出てくる。
+#[test]
+fn fields_below_the_panel_come_into_it_with_the_wheel() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_drawing(&dir);
+    let options = options_panel(&runner).unwrap();
+    let last = LABELS[LABELS.len() - 1];
+    assert!(!inside(options, group_area(&runner, last).unwrap()));
+
+    let (x, y) = options.center();
+    runner.scroll((f64::from(x), f64::from(y)), (0., -400.));
+    runner.sync_and_update();
+
+    let seed = group_area(&runner, last).unwrap();
+    assert!(
+        inside(options_panel(&runner).unwrap(), seed),
+        "{options:?} {seed:?}"
+    );
+}
