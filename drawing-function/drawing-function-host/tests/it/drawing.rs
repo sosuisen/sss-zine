@@ -40,6 +40,12 @@ fn draw_returns_the_svg_and_its_size() {
     );
 }
 
+// drawは、SVGの描く量も返す。星のSVGは、ルートとパスの2である。
+#[test]
+fn draw_returns_the_drawing_amount_of_the_svg() {
+    assert_eq!(draw("star").unwrap().amount, 2);
+}
+
 // drawは、引数の値をプラグインに渡す。同じ引数からは、同じSVGが返る。
 #[test]
 fn draw_passes_the_arguments_to_the_plugin() {
