@@ -22,6 +22,9 @@ impl Component for ExportRow {
         let building = *export.read() == Export::Building;
         let exporter = self.exporter.clone();
         let start = move |_| {
+            if *export.peek() == Export::Building {
+                return;
+            }
             export.set(Export::Building);
             let (exporter, subfolder) = (exporter.clone(), subfolder.peek().clone());
             spawn(async move {
