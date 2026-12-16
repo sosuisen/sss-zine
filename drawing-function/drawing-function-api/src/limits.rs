@@ -14,3 +14,12 @@ pub const FIELDS: usize = 64;
 pub const CHOICE_ITEMS: usize = 256;
 /// The bytes of a name, a label, a choice value or a message.
 pub const TEXT_BYTES: usize = 1024;
+/// The drawing amount of the SVG that `draw` returns: an estimate of the time to draw it, in
+/// plain elements.
+pub const SVG_DRAWING: u32 = 100_000;
+/// The weight of a reference to a `<clipPath>`: the amount of the clip path is multiplied by it.
+pub const SVG_CLIP_PATH_WEIGHT: u32 = 40;
+/// The weight of a reference to a `<mask>`: it is added to the amount of the mask.
+pub const SVG_MASK_WEIGHT: u32 = 1000;
+/// The weight of a reference to a `<filter>`: it is added to the amount of the filter.
+pub const SVG_FILTER_WEIGHT: u32 = 1000;

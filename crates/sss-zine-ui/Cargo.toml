@@ -7,6 +7,8 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+# The fields and values of the drawing options panel (ADR 012).
+drawing-function-api = { path = "../../drawing-function/drawing-function-api" }
 freya = { version = "0.5.4", features = ["engine"] }
 freya-skia-safe = { version = "0.104.0", default-features = false, features = ["ganesh", "svg"] }
 # Draws the sheet as a PNG image without a window (ADR 001).

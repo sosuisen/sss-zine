@@ -1,6 +1,7 @@
 use quick_xml::events::{BytesStart, Event};
 use quick_xml::reader::Reader;
 
+use crate::amount::Tree;
 use crate::limits;
 
 /// The size that the root element of an SVG gives.
@@ -12,6 +13,15 @@ pub struct SvgSize {
     pub height: f64,
 }
 
+/// What a host reads from an SVG that it may draw.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CheckedSvg {
+    /// The size that the root element gives.
+    pub size: SvgSize,
+    /// The drawing amount: an estimate of the time to draw the SVG, in plain elements.
+    pub amount: u32,
+}
+
 /// Why a host does not draw an SVG.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SvgProblem {
@@ -19,43 +29,53 @@ pub enum SvgProblem {
     TooLong,
     /// The elements are nested deeper than [`limits::SVG_DEPTH`].
     TooDeep,
+    /// The drawing amount is over [`limits::SVG_DRAWING`].
+    TooMuchToDraw,
     /// The document is broken, or its root is not `svg`, or the root has no plain `width` and `height`.
     Unreadable,
 }
 
-/// Checks only the limits of an SVG: its length and the depth of its elements.
+/// Checks only the limits of an SVG, and returns its drawing amount.
 ///
 /// It does not read the size. A broken document passes, unless it goes over a limit before the
-/// place where it breaks.
+/// place where it breaks. Its drawing amount counts the elements before that place.
 ///
 /// # Errors
 ///
-/// Returns [`SvgProblem::TooLong`] or [`SvgProblem::TooDeep`] when the SVG is over a limit.
-pub fn check_svg_limits(svg: &str) -> Result<(), SvgProblem> {
-    match walk(svg, |_| Ok(())) {
-        Err(problem @ (SvgProblem::TooLong | SvgProblem::TooDeep)) => Err(problem),
-        Ok(_) | Err(SvgProblem::Unreadable) => Ok(()),
+/// Returns [`SvgProblem::TooLong`], [`SvgProblem::TooDeep`] or [`SvgProblem::TooMuchToDraw`]
+/// when the SVG is over a limit.
+pub fn check_svg_limits(svg: &str) -> Result<u32, SvgProblem> {
+    let mut tree = Tree::default();
+    match walk(svg, &mut tree, |_| Ok(())) {
+        Ok(_) | Err(SvgProblem::Unreadable) => tree.amount(),
+        Err(problem) => Err(problem),
     }
 }
 
-/// Reads the size of an SVG and checks its limits.
+/// Reads the size of an SVG, checks its limits, and returns the size with the drawing amount.
 ///
 /// # Errors
 ///
 /// Returns the reason when the host must not draw the SVG.
-pub fn svg_size(svg: &str) -> Result<SvgSize, SvgProblem> {
+pub fn check_svg(svg: &str) -> Result<CheckedSvg, SvgProblem> {
     let mut size = None;
-    let depth = walk(svg, |element| {
+    let mut tree = Tree::default();
+    let depth = walk(svg, &mut tree, |element| {
         if size.is_none() {
             size = Some(root_size(element)?);
         }
         Ok(())
     })?;
-    size.filter(|_| depth == 0).ok_or(SvgProblem::Unreadable)
+    let size = size.filter(|_| depth == 0).ok_or(SvgProblem::Unreadable)?;
+    Ok(CheckedSvg {
+        size,
+        amount: tree.amount()?,
+    })
 }
 
 fn walk(
     svg: &str,
+    tree: &mut Tree,
     mut visit: impl FnMut(&BytesStart) -> Result<(), SvgProblem>,
 ) -> Result<usize, SvgProblem> {
     if svg.len() > limits::SVG_BYTES {
@@ -68,9 +88,17 @@ fn walk(
             Event::Start(element) => {
                 depth += 1;
                 enter(&element, depth, &mut visit)?;
+                tree.open(&element);
             }
-            Event::Empty(element) => enter(&element, depth + 1, &mut visit)?,
-            Event::End(_) => depth = depth.saturating_sub(1),
+            Event::Empty(element) => {
+                enter(&element, depth + 1, &mut visit)?;
+                tree.open(&element);
+                tree.close();
+            }
+            Event::End(_) => {
+                depth = depth.saturating_sub(1);
+                tree.close();
+            }
             Event::Eof => return Ok(depth),
             _ => {}
         }
