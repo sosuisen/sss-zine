@@ -112,3 +112,18 @@ fn image_and_drawing_turned_by_90_degrees_are_drawn_turned_on_the_sheet() {
         picture.assert_at(FRAME_RIGHT, BACK, &case);
     }
 }
+
+// 回す前の枠が台紙の外にあっても、回した絵が台紙に入る所は、描かれる。台紙の上の外にある400px×20pxの横長の枠を90度回すと、絵の右の半分が、台紙の上の端から下へ入る。
+#[test]
+fn turned_picture_whose_frame_is_outside_the_sheet_is_drawn_where_it_comes_in() {
+    for kind in [Kind::Image, Kind::Drawing] {
+        let dir = TempDir::new().unwrap();
+        let file = two_color_file(&dir, kind, (100, -40, 400, 20), r#", "rotation": 90"#);
+
+        let picture = Picture::of_sheet(&dir, file);
+
+        let case = format!("{kind:?}");
+        picture.assert_at((300., 100.), RIGHT, &case);
+        picture.assert_at((300., 200.), BACK, &case);
+    }
+}
