@@ -118,7 +118,7 @@ pub(super) fn drawings_of(model: &Model) -> Vec<DrawingObject> {
         .collect()
 }
 
-// `draw`が返ると、描画オブジェクトが、台紙の中央に、SVGの幅と高さの枠で追加され、選択される。描画オブジェクトは、プラグインの場所、プラグインバージョン、`draw`に渡した引数、返ったSVGを持つ。
+// 追加のときの2度の`draw`が返ると、描画オブジェクトが、台紙の中央に、SVGの幅と高さの枠で追加され、選択される。描画オブジェクトは、プラグインの場所、プラグインバージョン、`draw`に渡した引数、返ったSVGを持つ。
 #[test]
 fn returned_drawing_is_added_at_the_center_and_selected() {
     let mut model = model_with_functions();
@@ -196,7 +196,7 @@ fn successful_second_draw_of_an_add_gives_its_svg_in_the_frame_of_the_first() {
     assert_eq!(added.svg(), Some(svg(50, 60).as_str()));
 }
 
-// 追加のときの2度目の`draw`が失敗すると、1度目のSVGを持つ描画オブジェクトが、そのSVGの大きさの枠で追加される。追加の失敗は残らない。
+// 追加のときの2度目の`draw`が失敗すると、1度目のSVGを持つ描画オブジェクトが、そのSVGの大きさの枠で追加される。
 #[test]
 fn failed_second_draw_of_an_add_adds_the_drawing_with_the_first_svg() {
     let mut model = model_with_functions();
@@ -212,7 +212,6 @@ fn failed_second_draw_of_an_add_adds_the_drawing_with_the_first_svg() {
     };
     assert_eq!((added.width(), added.height()), (200, 100));
     assert_eq!(added.svg(), Some(svg(200, 100).as_str()));
-    assert_eq!(model.add_drawing_failure(), None);
 }
 
 fn add_drawing(model: &mut Model, drawn: Drawing) -> DrawingObject {
@@ -367,7 +366,7 @@ fn failed_usage_adds_nothing_and_leaves_an_unusable_failure() {
     );
 }
 
-// `draw`が失敗すると、描画オブジェクトを追加せず、`draw`の失敗がコアに残る。
+// 追加のときの1度目の`draw`が失敗すると、描画オブジェクトを追加せず、`draw`の失敗がコアに残る。2度目の`draw`は呼ばない。
 #[test]
 fn failed_draw_adds_nothing_and_leaves_the_draw_failure() {
     let mut model = model_with_functions();

@@ -51,11 +51,12 @@ fn added_drawing_shows_the_picture_drawn_in_the_frame_made_from_the_first_svg() 
     assert_eq!(painted_color(&mut runner, center), [200, 100, 255]);
 }
 
-// 描画オブジェクトのハンドルをドラッグしている間は、描き直さない。ボタンを離すと、新しい枠の大きさを渡して描き直した絵になる。右のハンドルを右へ30px動かすので、高さの色（100）は変わらず、幅の色が変わる。
+// 描画オブジェクトのハンドルをドラッグしている間は、描き直さない。ボタンを離すと、新しい枠の大きさを渡して描き直した絵になる。右のハンドルを右へ30px動かすので、高さの色（100）は変わらず、幅の色が、画面の上の枠の幅の比から求めた新しい幅の色になる。
 #[test]
 fn released_handle_of_a_drawing_draws_the_picture_again_in_the_new_frame_size() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_added_colored_drawing(&dir);
+    let before = frame_areas(&runner)[0];
     let from = labelled_areas(&runner, "右のハンドル")[0].center();
     let to = (from.0 + 30., from.1);
 
@@ -69,10 +70,13 @@ fn released_handle_of_a_drawing_draws_the_picture_again_in_the_new_frame_size() 
     runner.release_cursor(point(to));
     runner.sync_and_update();
 
+    let width = (200. * frame_areas(&runner)[0].width / before.width).round() as u32;
     let center = picture_center(&runner);
-    let [width, height, blue] = painted_color(&mut runner, center);
+    assert_eq!(
+        painted_color(&mut runner, center),
+        [(width % 256) as u8, 100, 255]
+    );
     assert_ne!(width, 200);
-    assert_eq!((height, blue), (100, 255));
 }
 
 pub(super) fn show_drawing_of_a_missing_plugin(dir: &TempDir) -> TestingRunner {
