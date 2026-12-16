@@ -377,6 +377,8 @@ impl Model {
 
     /// Returns whether the folder of the drawing functions could not be opened, the last time
     /// that the artist asked for it.
+    ///
+    /// It is true from the failure until the next thing that the artist does.
     pub fn has_drawing_functions_folder_failed(&self) -> bool {
         self.has_drawing_functions_folder_failed
     }
@@ -462,6 +464,7 @@ impl Model {
                 return vec![self.settings_effect()];
             }
             Event::DrawingFunctionsFolderPressed => {
+                self.artist_acted();
                 return vec![Effect::File(FileEffect::OpenDrawingFunctionsFolder)];
             }
             Event::DrawingFunctionsFolderOpened { succeeded } => {
@@ -498,6 +501,7 @@ impl Model {
         self.open_failure = None;
         self.has_background_image_failed = false;
         self.add_drawing_failure = None;
+        self.has_drawing_functions_folder_failed = false;
     }
 
     fn ask_background_image(&mut self) -> Vec<Effect> {
