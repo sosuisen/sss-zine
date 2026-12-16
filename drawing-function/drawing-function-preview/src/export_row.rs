@@ -1,13 +1,12 @@
 use freya::prelude::*;
 
 use crate::{
-    export::Exporter,
+    export::{Exporter, REFUSED},
     fields::ERROR_COLOR,
     model::{Export, accepts_destination, destination_folder},
 };
 
 const SPACING: f32 = 4.;
-const REFUSED: &str = "Do not start with \"/\" or \"-\". Do not use \"..\", \"\\\" or \":\".";
 const BUILDING: &str = "Building. The first build can take minutes.";
 
 #[derive(PartialEq)]
