@@ -1,3 +1,4 @@
+use freya::prelude::Modifiers;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
@@ -5,7 +6,7 @@ use super::drawing_menu::{PROBE, PROBE_NAME, open_menu, press, put};
 use super::drawing_picture::{RED_SQUARE, opened, svg_of};
 use super::resizing::{HANDLES, assert_changed, drag_handle};
 use super::selection::{click_item, frame_areas};
-use super::sheet_view::{assert_near, label_area, show_sheet};
+use super::sheet_view::{assert_near, label_area, send_shift, show_sheet};
 use super::text::labelled_areas;
 
 const DRAWING: &str = "描画オブジェクト";
@@ -19,7 +20,7 @@ fn show_added_drawing(dir: &TempDir) -> TestingRunner {
     runner
 }
 
-fn show_drawing_of_a_missing_plugin(dir: &TempDir) -> TestingRunner {
+pub(super) fn show_drawing_of_a_missing_plugin(dir: &TempDir) -> TestingRunner {
     let mut runner = opened(dir, &svg_of(RED_SQUARE), 1.);
     click_item(&mut runner, 0);
     assert!(label_area(&runner, |text| text == MISSING).is_some());
@@ -85,6 +86,26 @@ fn dragged_corner_handle_of_a_drawing_of_a_missing_plugin_keeps_the_ratio() {
         let dir = TempDir::new().unwrap();
         let mut runner = show_drawing_of_a_missing_plugin(&dir);
         let before = frame_areas(&runner)[0];
+
+        drag_handle(&mut runner, name, by);
+
+        assert_changed(frame_areas(&runner)[0], before, change, name);
+    }
+}
+
+// Shiftを押しながら描画オブジェクトの角のハンドルをドラッグすると、画像と同じく、縦横の比を保たない。幅と高さは、カーソルが動いた分だけ、それぞれ変わる。反対の角は動かない。
+#[test]
+fn shift_and_a_corner_handle_resize_a_drawing_without_keeping_the_ratio() {
+    let cases = [
+        ("右下のハンドル", (40., 10.), (0., 0., 40., 10.)),
+        ("左上のハンドル", (-10., -30.), (-10., -30., 10., 30.)),
+    ];
+
+    for (name, by, change) in cases {
+        let dir = TempDir::new().unwrap();
+        let mut runner = show_drawing_of_a_missing_plugin(&dir);
+        let before = frame_areas(&runner)[0];
+        send_shift(&mut runner, KeyboardEventName::KeyDown, Modifiers::SHIFT);
 
         drag_handle(&mut runner, name, by);
 
