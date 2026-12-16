@@ -105,7 +105,7 @@ fn opacity_field_shows_the_opacity_of_the_selected_object() {
     assert_eq!((upper.text.as_str(), lower.text.as_str()), ("35", "100"));
 }
 
-// 不透明度の欄に40を打つと、選択しているオブジェクトの不透明度が40%になる。台紙では下の色と混ざり、項目の1行目は「40%」になる。
+// 不透明度の欄に40を打つと、選択しているオブジェクトの不透明度が40%になる。台紙では下の色と混ざり、項目の1行目は「40% 通常」になる。
 #[test]
 fn typed_opacity_is_given_to_the_selected_object() {
     let dir = TempDir::new().unwrap();
@@ -116,8 +116,8 @@ fn typed_opacity_is_given_to_the_selected_object() {
 
     let (over_lower, _) = sheet_colors(&mut runner, 1.);
     assert_near_color(over_lower, mix(UPPER, LOWER, 0.4), "over the lower");
-    assert_eq!(line_texts(&runner, 0)[0], "40%");
-    assert_eq!(line_texts(&runner, 1)[0], "100%");
+    assert_eq!(line_texts(&runner, 0)[0], "40% 通常");
+    assert_eq!(line_texts(&runner, 1)[0], "100% 通常");
 }
 
 // 0から100までの整数でない入力は、オブジェクトに反映しない。
@@ -130,7 +130,7 @@ fn opacity_out_of_the_range_is_not_given_to_the_object() {
 
         replace(&mut runner, OPACITY, typed);
 
-        assert_eq!(line_texts(&runner, 0)[0], "60%", "{typed}");
+        assert_eq!(line_texts(&runner, 0)[0], "60% 通常", "{typed}");
     }
 }
 
@@ -143,7 +143,7 @@ fn typing_in_the_opacity_field_does_not_change_the_selected_text() {
 
     replace(&mut runner, OPACITY, "40");
 
-    assert_eq!(line_texts(&runner, 0), ["40%", "HHHH"]);
+    assert_eq!(line_texts(&runner, 0), ["40% 通常", "HHHH"]);
 }
 
 // テキストオブジェクトを選択したまま、不透明度の欄に50と打つと、その場で、文字が下の色と半分ずつ混ざって描かれる。
@@ -231,5 +231,5 @@ fn enter_leaves_the_opacity_field() {
     runner.sync_and_update();
 
     assert_eq!(input(&runner, OPACITY).text, "4");
-    assert_eq!(line_texts(&runner, 0)[0], "4%");
+    assert_eq!(line_texts(&runner, 0)[0], "4% 通常");
 }

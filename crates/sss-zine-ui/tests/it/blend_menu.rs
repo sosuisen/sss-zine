@@ -29,13 +29,16 @@ fn blend_menu(runner: &TestingRunner) -> Menu {
         .find_many(|node, element| {
             let builder = &element.accessibility().builder;
             let area = area_of(&node);
-            (builder.role() == AccessibilityRole::ComboBox && panel.contains(area.center())).then(
-                || Menu {
-                    shown: builder.label().unwrap_or_default().to_owned(),
-                    is_disabled: builder.is_disabled(),
-                    area,
-                },
-            )
+            let shown = builder.label().unwrap_or_default();
+            let is_blend = shown.is_empty() || NAMES.contains(&shown);
+            (builder.role() == AccessibilityRole::ComboBox
+                && is_blend
+                && panel.contains(area.center()))
+            .then(|| Menu {
+                shown: builder.label().unwrap_or_default().to_owned(),
+                is_disabled: builder.is_disabled(),
+                area,
+            })
         })
         .into_iter();
     let menu = menus.next().expect("missing the blend menu");
@@ -104,7 +107,10 @@ fn blend_menu_is_left_of_the_opacity_field() {
     let field = input(&runner, OPACITY).area;
     assert!(menu.right() <= field.left, "{menu:?} {field:?}");
     let middle = menu.center().1;
-    assert!(field.top <= middle && middle <= field.bottom(), "{menu:?} {field:?}");
+    assert!(
+        field.top <= middle && middle <= field.bottom(),
+        "{menu:?} {field:?}"
+    );
 }
 
 // 何も選択していないとき、合成方法のメニューは空で、押せない。押しても一覧は開かない。オブジェクトを選択すると、押せるようになり、そのオブジェクトの合成方法の名前を表示する。
@@ -125,7 +131,10 @@ fn blend_menu_shows_the_blend_mode_of_the_selected_object() {
     assert_eq!(unselected.shown, "");
     assert_eq!(rows_when_unselected, 0);
     assert!(!upper.is_disabled);
-    assert_eq!((upper.shown.as_str(), lower.shown.as_str()), ("乗算", "通常"));
+    assert_eq!(
+        (upper.shown.as_str(), lower.shown.as_str()),
+        ("乗算", "通常")
+    );
 }
 
 // メニューを押すと一覧が開き、「通常」「乗算」「スクリーン」が、上からこの順に並ぶ。
@@ -177,15 +186,24 @@ fn open_list_is_inside_the_panel_below_the_menu() {
 
     let list = list_area(&runner);
     let panel = panel_area(&runner);
-    assert!(panel.left <= list.left && list.right() <= panel.right(), "{list:?} {panel:?}");
+    assert!(
+        panel.left <= list.left && list.right() <= panel.right(),
+        "{list:?} {panel:?}"
+    );
     assert!(list.bottom() <= panel.bottom(), "{list:?} {panel:?}");
-    assert!(menu.bottom() <= list.top && list.top - menu.bottom() < 4., "{menu:?} {list:?}");
+    assert!(
+        menu.bottom() <= list.top && list.top - menu.bottom() < 4.,
+        "{menu:?} {list:?}"
+    );
 }
 
 // 「文字の書式」と「描画オプション」のダイアログを、メニューのすぐ下に動かしても、開いた一覧は、ダイアログより上に出て、行を選べる。テキストオブジェクトを選択したまま一覧を開いても、一覧は閉じない。
 #[test]
 fn open_list_is_above_the_options_dialogs() {
-    for (kind, title) in [(Kind::Text, "文字の書式"), (Kind::Drawing, "描画オプション")] {
+    for (kind, title) in [
+        (Kind::Text, "文字の書式"),
+        (Kind::Drawing, "描画オプション"),
+    ] {
         let dir = TempDir::new().unwrap();
         let mut runner = opened_with(&dir, kind, "normal");
         click_item(&mut runner, 0);
@@ -198,7 +216,10 @@ fn open_list_is_above_the_options_dialogs() {
         drag(&mut runner, title_area.center(), by, true);
         let row_place = (menu.left + 10., menu.bottom() + 40.);
         let dialog = dialog_of(&runner, title);
-        assert!(dialog.contains(row_place), "{title}: {dialog:?} {row_place:?}");
+        assert!(
+            dialog.contains(row_place),
+            "{title}: {dialog:?} {row_place:?}"
+        );
 
         choose(&mut runner, "乗算");
 
