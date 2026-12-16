@@ -244,6 +244,18 @@ fn release_of_a_handle_after_a_size_change_calls_draw_with_the_current_frame_siz
     );
 }
 
+// ハンドルを離したとき、枠の大きさがドラッグの前と同じなら、`draw`を呼ばない。動いただけの枠も、同じ大きさに戻した枠も、同じである。
+#[test]
+fn release_of_a_handle_without_a_size_change_calls_nothing() {
+    let (mut model, _) = model_with_a_drawing();
+    resize(&mut model, ResizeHandle::Right, (640., 0.), (200, 100));
+    resize(&mut model, ResizeHandle::Right, (600., 0.), (200, 100));
+
+    let effects = release(&mut model, (200, 100));
+
+    assert_eq!(effects, []);
+}
+
 fn frames_of_draws(effects: &[Effect]) -> Vec<Option<FrameSize>> {
     effects
         .iter()
