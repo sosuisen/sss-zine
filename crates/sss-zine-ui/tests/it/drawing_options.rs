@@ -210,6 +210,7 @@ fn options_button_of_the_selected_drawing_shows_the_closed_dialog_again() {
 
 const TALL: (f32, f32) = (1024., 1200.);
 const SHORT: (f32, f32) = (1024., 480.);
+const SCROLLBAR_WIDTH: f32 = 20.;
 const RANDOM: &str = "ランダム";
 const COULD_NOT_DRAW: &str = "描けませんでした";
 const MISSING: &str = "プラグインが見つかりません";
@@ -587,6 +588,31 @@ fn fields_below_the_window_come_into_the_dialog_with_the_wheel() {
         inside(options_dialog(&runner).unwrap(), seed),
         "{options:?} {seed:?}"
     );
+}
+
+// ダイアログがスクロールするときは、右の端にスクロールバーの幅の余白が空き、入力欄はスクロールバーの下に入らない。右の端を押すと、その入力欄に文字を打てる。
+#[test]
+fn fields_stay_left_of_the_scrollbar_in_a_scrolling_dialog() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_drawing_in(&dir, SHORT);
+    reveal(&mut runner, "POINTS");
+    let field = input(&runner, "POINTS");
+    let dialog = options_dialog(&runner).unwrap();
+    assert!(
+        field.area.right() + SCROLLBAR_WIDTH <= dialog.right(),
+        "{dialog:?} {field:?}",
+        field = field.area
+    );
+
+    click(
+        &mut runner,
+        (field.area.right() - 3., field.area.center().1),
+    );
+    runner.press_key(Key::Named(NamedKey::End));
+    runner.write_text("1");
+    runner.sync_and_update();
+
+    assert_eq!(input(&runner, "POINTS").text, format!("{}1", field.text));
 }
 
 // 色を選んでも、色を選ぶ部品は開いたままで、続けて別の色を選べる。
