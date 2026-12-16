@@ -5,6 +5,7 @@ use std::{
     rc::Rc,
 };
 
+use drawing_function_api::check_svg_limits;
 use freya::{
     engine::prelude::{
         raster_n32_premul,
@@ -26,6 +27,8 @@ use skia_safe::{
 use sss_zine_core::{DrawingObject, Object, ObjectId, Sheet};
 
 const SCREEN_MAX_PIXELS: f32 = 2048. * 2048.;
+const LIGHT_AMOUNT: u32 = 500;
+const LIGHT_TOTAL: u64 = 2500;
 
 #[derive(Clone, Copy)]
 pub(crate) struct BitmapLimit(f32);
@@ -67,6 +70,8 @@ struct Drawn {
 struct Painting {
     picture: Picture,
     size: Size,
+    amount: u32,
+    is_light: Cell<bool>,
     bitmaps: RefCell<HashMap<Place, Image>>,
 }
 
@@ -97,6 +102,11 @@ impl DrawingPictures {
                 Some((drawing.id(), drawn))
             })
             .collect();
+        mark_light(
+            pictures
+                .values()
+                .filter_map(|drawn| drawn.painting.as_deref()),
+        );
     }
 
     pub(crate) fn painter(
@@ -114,6 +124,21 @@ impl DrawingPictures {
         Some(RenderCallback::new(move |context| {
             painting.paint(context, place, frame, size);
         }))
+    }
+}
+
+fn mark_light<'a>(paintings: impl Iterator<Item = &'a Painting> + Clone) {
+    let total: u64 = paintings
+        .clone()
+        .filter(|painting| painting.amount <= LIGHT_AMOUNT)
+        .map(|painting| u64::from(painting.amount))
+        .sum();
+    for painting in paintings {
+        let is_light = painting.amount <= LIGHT_AMOUNT && total <= LIGHT_TOTAL;
+        painting.is_light.set(is_light);
+        if is_light {
+            painting.bitmaps.borrow_mut().remove(&Place::Sheet);
+        }
     }
 }
 
@@ -137,7 +162,21 @@ impl Painting {
         if pixels.0 < 1. || pixels.1 < 1. {
             return;
         }
-        self.paint_through_bitmap(canvas, place, area, pixels, size);
+        if place == Place::Sheet && self.is_light.get() {
+            self.paint_directly(canvas, area);
+        } else {
+            self.paint_through_bitmap(canvas, place, area, pixels, size);
+        }
+    }
+
+    fn paint_directly(&self, canvas: &Canvas, (width, height): (f32, f32)) {
+        #[cfg(feature = "testing")]
+        counts::DIRECT_PAINTS.set(counts::DIRECT_PAINTS.get() + 1);
+        canvas.save();
+        canvas.clip_rect(Rect::from_wh(width, height), None, true);
+        canvas.scale((width / self.size.width, height / self.size.height));
+        canvas.draw_picture(&self.picture, None, None);
+        canvas.restore();
     }
 
     fn paint_through_bitmap(
@@ -215,11 +254,18 @@ mod counts {
     thread_local! {
         pub(super) static SVG_READS: Cell<usize> = const { Cell::new(0) };
         pub(super) static BITMAP_DRAWS: Cell<usize> = const { Cell::new(0) };
+        pub(super) static DIRECT_PAINTS: Cell<usize> = const { Cell::new(0) };
     }
 
     /// Returns how many times the screens on this thread have drawn the bitmap of a drawing object.
     pub fn bitmap_draws() -> usize {
         BITMAP_DRAWS.get()
+    }
+
+    /// Returns how many times the screens on this thread have painted a drawing object straight
+    /// onto the canvas of the window.
+    pub fn direct_paints() -> usize {
+        DIRECT_PAINTS.get()
     }
 
     /// Returns how many times the screens on this thread have read the SVG of a drawing object.
@@ -229,11 +275,12 @@ mod counts {
 }
 
 #[cfg(feature = "testing")]
-pub use counts::{bitmap_draws, svg_reads};
+pub use counts::{bitmap_draws, direct_paints, svg_reads};
 
 fn read_svg(svg: &str) -> Option<Painting> {
     #[cfg(feature = "testing")]
     counts::SVG_READS.set(counts::SVG_READS.get() + 1);
+    let amount = check_svg_limits(svg).ok()?;
     let dom = Dom::from_str(svg, EmbeddedImages).ok()?;
     let mut root = dom.root();
     let size = Some(root.intrinsic_size()).filter(|size| !size.is_empty())?;
@@ -243,6 +290,8 @@ fn read_svg(svg: &str) -> Option<Painting> {
     Some(Painting {
         picture: recorder.finish_recording_as_picture(None)?,
         size,
+        amount,
+        is_light: Cell::new(false),
         bitmaps: RefCell::default(),
     })
 }
