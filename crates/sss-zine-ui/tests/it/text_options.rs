@@ -136,30 +136,26 @@ pub(super) fn is_inside(inner: Area, outer: Area) -> bool {
     outer.contains((inner.left, inner.top)) && outer.contains((inner.right(), inner.bottom()))
 }
 
-// テキストオブジェクトの項目には、「削除」のボタンの左に、同じ行で、「オプション」という名前のボタンがある。画像の項目には、ない。
+pub(super) fn buttons_in(runner: &TestingRunner, item: Area) -> Vec<String> {
+    runner.find_many(|node, element| {
+        let accessibility = element.accessibility();
+        (accessibility.builder.role() == AccessibilityRole::Button
+            && is_inside(area_of(&node), item))
+        .then(|| accessibility.builder.label().unwrap_or_default().to_owned())
+    })
+}
+
+// テキストオブジェクトの項目のボタンは、「削除」だけである。「オプション」のボタンは、項目にない。
 #[test]
-fn text_item_has_an_options_button_left_of_its_delete_button() {
+fn text_item_has_only_a_delete_button() {
     let dir = TempDir::new().unwrap();
     let mut runner = show(&dir, &FakeDialog::default());
-    let file = png(dir.path(), "sample.png", 40, 40);
-    let at = sheet_area(&runner).center();
-    drop_files(&mut runner, &[file], at);
     add_sample_text(&mut runner);
     let text_item = items(&runner)[0].area;
 
-    let options = buttons_named(&runner, OPTIONS);
+    let buttons = buttons_in(&runner, text_item);
 
-    assert_eq!(options.len(), 1);
-    assert!(
-        is_inside(options[0], text_item),
-        "{options:?} {text_item:?}"
-    );
-    let delete = buttons_named(&runner, DELETE)
-        .into_iter()
-        .find(|delete| is_inside(*delete, text_item))
-        .expect("missing the delete button of the text item");
-    assert!(options[0].right() <= delete.left, "{options:?} {delete:?}");
-    assert!(options[0].top < delete.center().1 && delete.center().1 < options[0].bottom());
+    assert_eq!(buttons, [DELETE]);
 }
 
 pub(super) fn press_options(runner: &mut TestingRunner, index: usize) {
