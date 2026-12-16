@@ -4,9 +4,10 @@ use sss_zine_core::{
 };
 
 use super::drawing::click_drawing;
+use super::drawing::svg;
 use super::drawing_file::model_with_a_drawing;
 use super::images::{drop_at, png};
-use super::reading::file_of;
+use super::reading::{rgba_png, zip_of};
 use super::saving::{manifest, saved, written};
 use super::text::add_text;
 
@@ -149,53 +150,85 @@ fn saved_opacity_is_read_back_as_it_was() {
     assert_eq!(values, [12, 100, 0]);
 }
 
-fn manifest_with_opacity(opacity: Option<Value>) -> Value {
-    let mut image = json!({
-        "type": "image",
-        "x": 40, "y": 60, "width": 4, "height": 3,
-        "file": "images/1.png",
-        "name": "sample.png"
-    });
-    let mut text = json!({
-        "type": "text",
-        "x": 0, "y": 0, "width": 400, "height": 120,
-        "font_size": 32,
-        "text": "sample"
-    });
-    if let Some(opacity) = opacity {
-        image["opacity"] = opacity.clone();
-        text["opacity"] = opacity;
+fn file_with_opacities(opacities: [Option<Value>; 3]) -> Vec<u8> {
+    let mut objects = [
+        json!({
+            "type": "image",
+            "x": 40, "y": 60, "width": 4, "height": 3,
+            "file": "images/1.png",
+            "name": "sample.png"
+        }),
+        json!({
+            "type": "text",
+            "x": 0, "y": 0, "width": 400, "height": 120,
+            "font_size": 32,
+            "text": "sample"
+        }),
+        json!({
+            "type": "drawing",
+            "x": 1, "y": 2, "width": 20, "height": 10,
+            "plugin": "shapes/star.wasm",
+            "plugin_version": 1,
+            "arguments": [],
+            "file": "drawings/1.svg"
+        }),
+    ];
+    for (object, opacity) in objects.iter_mut().zip(opacities) {
+        if let Some(opacity) = opacity {
+            object["opacity"] = opacity;
+        }
     }
-    json!({
+    let manifest = json!({
         "version": 1,
         "sheet": { "width": 1200, "height": 1600 },
-        "objects": [image, text]
-    })
+        "objects": objects
+    });
+    zip_of(&[
+        ("manifest.json", manifest.to_string().into_bytes()),
+        ("images/1.png", rgba_png(4, 3)),
+        ("drawings/1.svg", svg(20, 10).into_bytes()),
+    ])
 }
 
-// 不透明度の項目がない古いファイルは、どのオブジェクトも100%として読み解ける。
-#[test]
-fn file_without_opacity_is_read_as_fully_opaque() {
-    let sheet = read_zine(&file_of(&manifest_with_opacity(None)), MAX_SAVE_FILE_SIZE).unwrap();
-
-    let values: Vec<u32> = sheet
+fn opacities_read(file: &[u8]) -> Vec<u32> {
+    read_zine(file, MAX_SAVE_FILE_SIZE)
+        .unwrap()
         .objects()
         .iter()
         .map(|object| object.opacity().get())
-        .collect();
-    assert_eq!(values, [100, 100]);
+        .collect()
 }
 
-// 不透明度が0から100までの整数でないファイルは、読み解けない。101、負の数、小数、文字列で確かめる。
+// 不透明度の項目がない古いファイルは、画像、テキスト、描画のどのオブジェクトも100%として読み解ける。
+#[test]
+fn file_without_opacity_is_read_as_fully_opaque() {
+    let file = file_with_opacities([None, None, None]);
+
+    assert_eq!(opacities_read(&file), [100, 100, 100]);
+}
+
+// 不透明度がnullの項目も、100%として読み解ける。
+#[test]
+fn null_opacity_is_read_as_fully_opaque() {
+    let file = file_with_opacities([Some(Value::Null), Some(json!(20)), Some(Value::Null)]);
+
+    assert_eq!(opacities_read(&file), [100, 20, 100]);
+}
+
+// 不透明度が0から100までの整数でないファイルは、読み解けない。101、負の数、小数、文字列で確かめる。画像、テキスト、描画のどのオブジェクトの項目でも同じである。
 #[test]
 fn file_with_an_opacity_that_is_not_a_whole_number_from_0_to_100_is_refused() {
     for opacity in [json!(101), json!(-1), json!(50.5), json!("50")] {
-        let file = file_of(&manifest_with_opacity(Some(opacity.clone())));
+        for kind in 0..3 {
+            let mut opacities = [None, None, None];
+            opacities[kind] = Some(opacity.clone());
+            let file = file_with_opacities(opacities);
 
-        assert_eq!(
-            read_zine(&file, MAX_SAVE_FILE_SIZE).unwrap_err(),
-            ReadZineError::Invalid,
-            "{opacity}"
-        );
+            assert_eq!(
+                read_zine(&file, MAX_SAVE_FILE_SIZE).unwrap_err(),
+                ReadZineError::Invalid,
+                "{opacity} at {kind}"
+            );
+        }
     }
 }
