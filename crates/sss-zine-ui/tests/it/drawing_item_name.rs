@@ -10,8 +10,10 @@ use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use super::drawing_menu::{PROBE, PROBE_NAME, open_menu, press, put, role_areas};
+use super::drawing_options::options_dialog;
 use super::opening::press_open;
 use super::saving::{FakeDialog, show};
+use super::selection::click_item;
 use super::sheet_view::{Area, area_of, show_sheet};
 use super::text::items;
 
@@ -149,6 +151,32 @@ fn item_of_a_function_without_a_readable_name_shows_the_file_name_without_the_ex
 
     assert_eq!(in_menu, ["broken"]);
     assert_item_is_named(&runner, 0, &in_menu[0]);
+}
+
+fn dialog_texts(runner: &TestingRunner) -> Vec<String> {
+    let dialog = options_dialog(runner).expect("missing the options dialog");
+    lines_in(runner, &[dialog])
+        .into_iter()
+        .map(|line| line.text)
+        .collect()
+}
+
+// 表示名を読めない描画関数の描画オブジェクトを選ぶと、「描画オプション」のダイアログにも、項目と同じ、拡張子`.wasm`を外したファイルの名前が出る。
+#[test]
+fn dialog_of_a_function_without_a_readable_name_shows_the_name_that_the_item_shows() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "shapes/broken.wasm", b"sample");
+    let mut runner = opened_with_drawings(&dir, &["shapes/broken.wasm"]);
+
+    click_item(&mut runner, 0);
+
+    assert_item_is_named(&runner, 0, "broken");
+    let texts = dialog_texts(&runner);
+    assert!(texts.iter().any(|text| text == "broken"), "{texts:?}");
+    assert!(
+        texts.iter().all(|text| !text.contains(".wasm")),
+        "{texts:?}"
+    );
 }
 
 // 描画関数のフォルダーにプラグインがない描画オブジェクトの項目には、プラグインの場所が出る。ファイルの名前だけが同じ別の描画関数の表示名は出ない。
