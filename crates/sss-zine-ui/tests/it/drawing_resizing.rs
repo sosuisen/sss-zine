@@ -1,6 +1,6 @@
 use freya::prelude::Modifiers;
 use freya_testing::prelude::*;
-use sss_zine_ui::bitmap_draws;
+use sss_zine_ui::{bitmap_draws, direct_paints};
 use tempfile::TempDir;
 
 use super::dragging::point;
@@ -152,4 +152,37 @@ fn picture_of_a_drawing_is_stretched_during_the_drag_and_drawn_again_at_the_rele
     );
     runner.render();
     assert_eq!(bitmap_draws(), drawn_again);
+}
+
+// 軽い描画オブジェクトのハンドルをドラッグしている間は、窓を描くたびに、絵を新しい枠いっぱいに、窓に直接描く。ビットマップは、ドラッグの間も、ボタンを離した後も、作らない。赤い四角の絵の、右のハンドルを右へ60px動かし、元の枠の右の端から50px右の点で確かめる。
+#[test]
+fn picture_of_a_light_drawing_is_painted_directly_at_the_new_frame_during_the_drag() {
+    let dir = TempDir::new().unwrap();
+    let bitmaps = bitmap_draws();
+    let mut runner = show_drawing_of_a_missing_plugin(&dir);
+    let before = frame_areas(&runner)[0];
+    let from = labelled_areas(&runner, "右のハンドル")[0].center();
+    let to = (from.0 + 60., from.1);
+    let added = (before.right() + 50., from.1);
+    assert_ne!(painted_color(&mut runner, added), RED.0[..3]);
+
+    runner.press_cursor(point(from));
+    runner.move_cursor(point(to));
+    runner.sync_and_update();
+
+    let paints = direct_paints();
+    assert_eq!(painted_color(&mut runner, added), RED.0[..3]);
+    assert!(direct_paints() > paints);
+
+    runner.release_cursor(point(to));
+    runner.sync_and_update();
+
+    assert_eq!(painted_color(&mut runner, added), RED.0[..3]);
+    assert_changed(
+        frame_areas(&runner)[0],
+        before,
+        (0., 0., 60., 0.),
+        "右のハンドル",
+    );
+    assert_eq!(bitmap_draws(), bitmaps);
 }
