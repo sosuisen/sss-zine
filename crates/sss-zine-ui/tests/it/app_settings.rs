@@ -12,6 +12,7 @@ use sss_zine_infra::Infra;
 use sss_zine_ui::{AppExit, MenuBar, MenuCommand};
 use tempfile::TempDir;
 
+use super::drawing_resizing::show_drawing_of_a_missing_plugin;
 use super::format_dialog::{choice, press_choice, press_escape, settings_text};
 use super::leaving::has_label;
 use super::resizing::{assert_changed, drag_handle, show_image};
@@ -138,6 +139,25 @@ fn turned_on_setting_swaps_what_shift_does_to_a_corner_handle() {
     send_shift(&mut runner, KeyboardEventName::KeyDown, Modifiers::SHIFT);
     drag_handle(&mut runner, CORNER, (14., 0.));
     assert_changed(frame_areas(&runner)[0], free, (0., 0., 14., 11.), CORNER);
+}
+
+// 「Shiftで縦横の比を保つ」をオンにすると、描画オブジェクトの角のハンドルも、画像と同じく、Shiftを押さないときに比を保たず、Shiftを押している間は比を保つ。100px×60pxの枠の右下のハンドルを、右へ40px、下へ10px動かすと、140px×70pxになる。次に、Shiftを押して右へ14px動かすと、比を保って154px×77pxになる。
+#[test]
+fn turned_on_setting_swaps_what_shift_does_to_a_corner_handle_of_a_drawing() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_drawing_of_a_missing_plugin(&dir);
+    open_app_settings(&mut runner);
+    press_choice(&mut runner, SHIFT_KEEPS_RATIO);
+    press_label(&mut runner, CLOSE);
+    let before = frame_areas(&runner)[0];
+
+    drag_handle(&mut runner, CORNER, (40., 10.));
+    let free = frame_areas(&runner)[0];
+    assert_changed(free, before, (0., 0., 40., 10.), CORNER);
+
+    send_shift(&mut runner, KeyboardEventName::KeyDown, Modifiers::SHIFT);
+    drag_handle(&mut runner, CORNER, (14., 0.));
+    assert_changed(frame_areas(&runner)[0], free, (0., 0., 14., 7.), CORNER);
 }
 
 // チェックボックスを押すたびに、設定のファイルに、その値が書かれる。
