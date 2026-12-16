@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use drawing_function_preview::export::Exporter;
+use drawing_function_preview::export::{Exporter, plugin_folder};
 
 const SUCCEEDS: &str = "version";
 const FAILS: &str = "run --bin missing";
@@ -148,4 +148,15 @@ fn a_package_folder_that_does_not_exist_gives_the_reason_that_cargo_cannot_start
 
     assert!(reason.starts_with("Cannot start cargo: "), "{reason}");
     assert!(!scene.plugins.exists());
+}
+
+// アプリのプラグインのフォルダーは、ホームのフォルダーの「.sss-zine/drawing-functions」である。
+#[test]
+fn the_plugin_folder_of_the_app_is_under_the_settings_folder_in_the_home_folder() {
+    let home = std::env::home_dir().unwrap();
+
+    assert_eq!(
+        plugin_folder(),
+        home.join(".sss-zine").join("drawing-functions")
+    );
 }
