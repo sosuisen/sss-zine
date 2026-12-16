@@ -20,11 +20,11 @@ use super::sheet_view::{image_areas, label_area, painted_color, sheet_area};
 use super::text::{click, labelled_areas};
 use super::zooming::press_with_shortcut_key;
 
-type Color = [u8; 3];
+pub(super) type Color = [u8; 3];
 
-const BACK: Color = [200, 100, 50];
-const LOWER: Color = [120, 220, 200];
-const UPPER: Color = [100, 200, 255];
+pub(super) const BACK: Color = [200, 100, 50];
+pub(super) const LOWER: Color = [120, 220, 200];
+pub(super) const UPPER: Color = [100, 200, 255];
 const BACKGROUND_IMAGE: Color = [40, 60, 160];
 const SHADOW: Color = [0, 0, 255];
 const FRAME_COLOR: Color = [0, 120, 255];
@@ -37,7 +37,7 @@ const OVER_LOWER: (u32, u32, u32, u32) = (155, 155, 295, 265);
 const OVER_BACK: (u32, u32, u32, u32) = (305, 155, 445, 265);
 
 #[derive(Clone, Copy, Debug)]
-enum Kind {
+pub(super) enum Kind {
     Image,
     Drawing,
     Text,
@@ -45,16 +45,16 @@ enum Kind {
 
 const KINDS: [Kind; 3] = [Kind::Image, Kind::Drawing, Kind::Text];
 
-fn mix(top: Color, under: Color, alpha: f32) -> Color {
+pub(super) fn mix(top: Color, under: Color, alpha: f32) -> Color {
     [0, 1, 2]
         .map(|i| (f32::from(top[i]) * alpha + f32::from(under[i]) * (1. - alpha)).round() as u8)
 }
 
-fn near(actual: Color, expected: Color) -> bool {
+pub(super) fn near(actual: Color, expected: Color) -> bool {
     (0..3).all(|i| (i32::from(actual[i]) - i32::from(expected[i])).abs() <= 2)
 }
 
-fn assert_near_color(actual: Color, expected: Color, case: &str) {
+pub(super) fn assert_near_color(actual: Color, expected: Color, case: &str) {
     assert!(
         near(actual, expected),
         "{case}: {actual:?} is not {expected:?}"
@@ -127,14 +127,14 @@ fn upper(kind: Kind, opacity: u32) -> (String, Option<(&'static str, Vec<u8>)>) 
     }
 }
 
-fn file_with(dir: &Path, kind: Kind, opacity: u32) -> PathBuf {
+pub(super) fn file_with(dir: &Path, kind: Kind, opacity: u32) -> PathBuf {
     let (object, file) = upper(kind, opacity);
     let mut files = vec![("images/1.png", png_bytes(LOWER))];
     files.extend(file);
     zine(dir, "", &[lower_image(), object], &files)
 }
 
-fn opened(dir: &TempDir, file: PathBuf, dialog: &FakeDialog) -> TestingRunner {
+pub(super) fn opened(dir: &TempDir, file: PathBuf, dialog: &FakeDialog) -> TestingRunner {
     dialog.open(Some(file));
     let mut runner = show(dir, dialog);
     let open = label_area(&runner, |text| text == OPEN).expect("missing the open button");
@@ -175,7 +175,7 @@ fn top_color(
         .map(|(color, _)| color)
 }
 
-fn sheet_colors(runner: &mut TestingRunner, scale: f32) -> (Color, Color) {
+pub(super) fn sheet_colors(runner: &mut TestingRunner, scale: f32) -> (Color, Color) {
     let sheet = sheet_area(runner);
     let picture = rendered(runner);
     let origin = (sheet.left, sheet.top);
