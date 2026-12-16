@@ -21,7 +21,7 @@ use super::sheet_view::{
     Area, area_of, cancelled_dialogs, label_area, send_shift, show_sheet, show_sheet_with_infra,
     show_sheet_with_menu_bar, start_new_sheet, start_with_menu_bar,
 };
-use super::text::{add_sample_text, click, items};
+use super::text::{add_sample_text, add_sample_text_without_its_dialog, click, items};
 use super::typing::type_characters;
 
 const FILE: &str = "ファイル";
@@ -262,7 +262,7 @@ fn app_settings_item_of_the_menu_bar_is_dropped_while_the_sheet_settings_are_sho
 fn turned_on_setting_does_not_change_the_corner_handle_of_a_text_object() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
-    add_sample_text(&mut runner);
+    add_sample_text_without_its_dialog(&mut runner);
     open_app_settings(&mut runner);
     press_choice(&mut runner, SHIFT_KEEPS_RATIO);
     press_label(&mut runner, CLOSE);

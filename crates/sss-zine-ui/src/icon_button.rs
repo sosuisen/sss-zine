@@ -16,9 +16,10 @@ pub(crate) enum Icon {
     Deselect,
     Delete,
     Settings,
-    Format,
     Fit,
     Submenu,
+    Close,
+    Options,
 }
 
 impl Icon {
@@ -33,9 +34,10 @@ impl Icon {
             Self::Deselect => include_bytes!("../assets/icons/square-dashed-x-corner.svg"),
             Self::Delete => include_bytes!("../assets/icons/trash-2.svg"),
             Self::Settings => include_bytes!("../assets/icons/settings.svg"),
-            Self::Format => include_bytes!("../assets/icons/a-large-small.svg"),
             Self::Fit => include_bytes!("../assets/icons/maximize.svg"),
             Self::Submenu => include_bytes!("../assets/icons/triangle-right.svg"),
+            Self::Close => include_bytes!("../assets/icons/x.svg"),
+            Self::Options => include_bytes!("../assets/icons/sliders-horizontal.svg"),
         }
     }
 }

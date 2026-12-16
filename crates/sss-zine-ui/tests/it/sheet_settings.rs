@@ -14,7 +14,7 @@ use super::sheet_view::{
     Area, area_of, cancelled_dialogs, drop_files, label_area, painted_color, plain_png, sheet_area,
     show_sheet, start_new_sheet,
 };
-use super::text::{add_sample_text, items};
+use super::text::{add_sample_text, add_sample_text_without_its_dialog, items};
 use super::typing::type_characters;
 
 const WINDOW: (f32, f32) = (1024., 768.);
@@ -303,7 +303,7 @@ fn dialog_keeps_the_typing_from_the_selected_text_object() {
 fn width_field_takes_the_typing_while_a_text_object_is_selected() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
-    add_sample_text(&mut runner);
+    add_sample_text_without_its_dialog(&mut runner);
     let text = text_of_the_only_item(&runner);
     click_label(&mut runner, SETTINGS);
 
