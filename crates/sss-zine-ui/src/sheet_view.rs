@@ -154,7 +154,7 @@ impl Component for SheetView {
                 model,
                 (store, dispatcher),
                 text_tools,
-                (is_dialog_shown, is_modal),
+                is_modal,
             ))
     }
 }
@@ -179,7 +179,7 @@ fn format_dialog(
     model: &Model,
     (store, dispatcher): (State<Store>, State<Dispatcher>),
     text_tools: TextTools,
-    (is_covered, is_modal): (bool, bool),
+    is_modal: bool,
 ) -> Option<FormatDialog> {
     let text = model.selected_object().and_then(Object::as_text)?;
     let options = text_tools.options;
@@ -198,7 +198,6 @@ fn format_dialog(
             text_tools.font_family_focus,
             text_tools.text_color_focus,
         ],
-        is_covered,
     })
 }
 
