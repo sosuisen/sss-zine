@@ -10,7 +10,7 @@ use super::sheet_view::{
     show_sheet_with_menu_bar,
 };
 use super::text::{add_sample_text, click};
-use super::waiting::settle;
+use super::waiting::{settle, wait_until};
 
 const SHADOW_COLOR: &str = "影の色";
 const COLOR_CODE: &str = "影の色のコード";
@@ -183,7 +183,9 @@ fn swatch_stays_in_place_and_opens_nothing_while_a_modal_dialog_is_shown() {
     let before = (swatch(&runner), input(&runner, COLOR_CODE).area);
 
     menu_bar.press(MenuCommand::AppSettings);
-    settle(&mut runner);
+    wait_until(&mut runner, "the app settings shown", |runner| {
+        label_area(runner, |text| text == "アプリの設定").is_some()
+    });
 
     let during = (swatch(&runner), input(&runner, COLOR_CODE).area);
     assert_eq!(during, before);
