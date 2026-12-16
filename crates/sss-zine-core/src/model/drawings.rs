@@ -287,12 +287,15 @@ impl SelectedDrawing<'_> {
                 self.model.artist_acted();
                 Vec::new()
             }
-            DrawingSelectedEvent::ResizeEnded { from: _ } => self.end_resize(),
+            DrawingSelectedEvent::ResizeEnded { from } => self.end_resize(from),
         }
     }
 
-    fn end_resize(&mut self) -> Vec<Effect> {
+    fn end_resize(&mut self, from: (u32, u32)) -> Vec<Effect> {
         let drawing = self.model.drawing(self.id);
+        if (drawing.width, drawing.height) == from {
+            return Vec::new();
+        }
         let effect = Effect::File(FileEffect::CallDraw {
             plugin: drawing.plugin.clone(),
             plugin_version: drawing.plugin_version,
