@@ -835,7 +835,7 @@ fn in_column(area: &Area) -> bool {
     area.left >= COLUMN_LEFT && area.right() <= WINDOW.0 && area.width > 0. && area.height > 0.
 }
 
-// エクスポートの行は、右の列の中で、表示名より上にある。入力欄は空で、「Export」のボタンは入力欄の右にある。
+// エクスポートの行は、右の列の中で、表示名より上にある。入力欄は空で、「Subfolder」という案内を出し、「Export」のボタンは入力欄の右にある。
 #[test]
 fn the_export_row_is_above_the_name_inside_the_column_with_the_button_right_of_the_entry() {
     let (runner, _fake) = show_export();
@@ -845,7 +845,7 @@ fn the_export_row_is_above_the_name_inside_the_column_with_the_button_right_of_t
     let button = label_area(&runner, "Export");
     assert!(in_column(&row), "{row:?}");
     assert!(row.bottom() <= label_area(&runner, "見本").top, "{row:?}");
-    assert_eq!(entry.text, "");
+    assert_eq!(entry.text, "Subfolder");
     assert!(
         in_column(&entry.area) && row.holds(&entry.area),
         "{entry:?}",
