@@ -32,7 +32,7 @@ pub use invalid::{FieldName, Invalid};
 /// A drawing function: it draws an SVG from its arguments.
 pub trait Draw {
     /// Returns the SVG in the shape and the size that the drawing function chooses: it is
-    /// called when there is no frame yet.
+    /// called when the host passes no frame size.
     ///
     /// The same arguments must always give the same SVG.
     ///
@@ -44,9 +44,10 @@ pub trait Draw {
 
     /// Returns the SVG for a frame of the size `frame`.
     ///
-    /// The app stretches the SVG to fill the frame. An SVG of the ratio of the frame keeps a
-    /// circle round, and an SVG of the size of the frame makes a length of 1 one pixel of the
-    /// sheet. The same arguments and the same frame must always give the same SVG.
+    /// The SVG may have another size than the frame. An SVG of the ratio of the frame keeps a
+    /// circle round when it is stretched to fill the frame, and an SVG of the size of the
+    /// frame makes a length of 1 a length of 1 of the frame. The same arguments and the same
+    /// frame must always give the same SVG.
     ///
     /// Without it, the drawing function draws with [`Draw::draw`] in every frame.
     ///
