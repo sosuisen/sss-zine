@@ -155,3 +155,26 @@ fn shadow_picker_opens_inside_a_low_window_and_is_pressed() {
         "{shown:?}"
     );
 }
+
+// アプリの設定のダイアログが出ている間も、影の色の見本のボタンは同じ場所に同じ大きさで残り、色のコードの欄も動かない。見本を押しても、色を選ぶ部品は開かない。
+#[test]
+fn swatch_stays_in_place_and_opens_nothing_while_a_modal_dialog_is_shown() {
+    let dir = TempDir::new().unwrap();
+    let menu_bar = MenuBar::new();
+    let mut runner = show_sheet_with_menu_bar(
+        dir.path(),
+        cancelled_dialogs(),
+        AppExit::new(|| ()),
+        menu_bar.clone(),
+    );
+    add_sample_text(&mut runner);
+    let before = (swatch(&runner), input(&runner, COLOR_CODE).area);
+
+    menu_bar.press(MenuCommand::AppSettings);
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+
+    let during = (swatch(&runner), input(&runner, COLOR_CODE).area);
+    assert_eq!(during, before);
+    click(&mut runner, during.0.center());
+    assert!(picker(&runner).is_none());
+}
