@@ -36,6 +36,41 @@ pub(crate) struct PanelState {
     pub(crate) is_settings: State<bool>,
     pub(crate) shape_menu: ShapeMenuState,
     pub(crate) options: ObjectOptions,
+    pub(crate) list_fit: ListFit,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct ListFit {
+    heights: State<ListHeights>,
+    overflows: State<bool>,
+}
+
+pub(crate) fn use_list_fit() -> ListFit {
+    ListFit {
+        heights: use_state(ListHeights::default),
+        overflows: use_state(|| false),
+    }
+}
+
+impl ListFit {
+    fn measure(mut self, change: impl FnOnce(&mut ListHeights)) {
+        let mut heights = *self.heights.peek();
+        change(&mut heights);
+        self.heights.set_if_modified(heights);
+        self.overflows.set_if_modified(heights.overflows());
+    }
+}
+
+#[derive(Clone, Copy, Default, PartialEq)]
+struct ListHeights {
+    viewport: f32,
+    content: f32,
+}
+
+impl ListHeights {
+    fn overflows(self) -> bool {
+        self.content > self.viewport
+    }
 }
 
 impl PanelState {
@@ -111,6 +146,31 @@ const OBJECT_PANEL_WIDTH: f32 = 240.;
 
 const THUMBNAIL_HEIGHT: f32 = 80.;
 
+const SCROLLBAR_WIDTH: f32 = 20.;
+
+fn item_list(fit: ListFit, items: impl IntoIterator<Item = Element>) -> ScrollView {
+    let right_gap = if *fit.overflows.read() {
+        SCROLLBAR_WIDTH
+    } else {
+        0.
+    };
+    ScrollView::new()
+        .width(Size::fill())
+        .height(Size::flex(1.))
+        .on_sized(move |e: Event<SizedEventData>| {
+            fit.measure(|heights| heights.viewport = e.area.height());
+        })
+        .child(
+            rect()
+                .width(Size::fill())
+                .padding(Gaps::new(0., right_gap, 0., 0.))
+                .on_sized(move |e: Event<SizedEventData>| {
+                    fit.measure(|heights| heights.content = e.area.height());
+                })
+                .children(items),
+        )
+}
+
 pub(crate) fn object_panel(
     model: &Model,
     handles: &ImageHandles,
@@ -143,56 +203,50 @@ pub(crate) fn object_panel(
                 .child(panel_label().text("オブジェクトはありません")),
         );
     } else {
-        column = column.child(
-            ScrollView::new()
-                .width(Size::fill())
-                .height(Size::flex(1.))
-                .children(objects.iter().rev().map(|object| {
-                    let id = object.id();
-                    let delete = delete_button(id, panel, (store, dispatcher, dialogs));
-                    let (name, content) = match object {
-                        Object::Image(image) => (
-                            image.file_name(),
-                            image_item(image, handles.of(image), delete),
+        column = column.child(item_list(
+            panel.list_fit,
+            objects.iter().rev().map(|object| {
+                let id = object.id();
+                let delete = delete_button(id, panel, (store, dispatcher, dialogs));
+                let (name, content) = match object {
+                    Object::Image(image) => (
+                        image.file_name(),
+                        image_item(image, handles.of(image), delete),
+                    ),
+                    Object::Text(text) => (
+                        text.text().to_owned(),
+                        text_item(
+                            text,
+                            options_button(id, panel, (store, dispatcher, dialogs)),
+                            delete,
                         ),
-                        Object::Text(text) => (
-                            text.text().to_owned(),
-                            text_item(
-                                text,
-                                options_button(id, panel, (store, dispatcher, dialogs)),
-                                delete,
-                            ),
+                    ),
+                    Object::Drawing(drawing) => (
+                        drawing.plugin().to_owned(),
+                        drawing_item(
+                            drawing,
+                            handles.painter_of(drawing, Place::Thumbnail, BitmapLimit::on_screen()),
+                            delete,
                         ),
-                        Object::Drawing(drawing) => (
-                            drawing.plugin().to_owned(),
-                            drawing_item(
-                                drawing,
-                                handles.painter_of(
-                                    drawing,
-                                    Place::Thumbnail,
-                                    BitmapLimit::on_screen(),
-                                ),
-                                delete,
-                            ),
-                        ),
-                    };
-                    let side = drop_side(sheet, drag, id);
-                    panel_item(
-                        id,
-                        object.as_drawing().is_some(),
-                        selected == Some(id),
-                        panel.drag,
-                        store,
-                        dispatcher,
-                        dialogs,
-                    )
-                    .a11y_alt(name)
-                    .child(drop_line(side == Some(DropSide::Above)))
-                    .child(content)
-                    .child(drop_line(side == Some(DropSide::Below)))
-                    .into_element()
-                })),
-        );
+                    ),
+                };
+                let side = drop_side(sheet, drag, id);
+                panel_item(
+                    id,
+                    object.as_drawing().is_some(),
+                    selected == Some(id),
+                    panel.drag,
+                    store,
+                    dispatcher,
+                    dialogs,
+                )
+                .a11y_alt(name)
+                .child(drop_line(side == Some(DropSide::Above)))
+                .child(content)
+                .child(drop_line(side == Some(DropSide::Below)))
+                .into_element()
+            }),
+        ));
     }
     column
         .maybe_child(drawing_options(
