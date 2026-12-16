@@ -10,7 +10,7 @@ use super::leaving::has_label;
 use super::resizing::{assert_changed, drag_handle, show_image};
 use super::selection::frame_areas;
 use super::sheet_view::{
-    cancelled_dialogs, label_area, send_shift, show_sheet, show_sheet_with_menu_bar,
+    Area, area_of, cancelled_dialogs, label_area, send_shift, show_sheet, show_sheet_with_menu_bar,
     start_new_sheet, start_with_menu_bar,
 };
 use super::text::{add_sample_text, click, items};
@@ -21,6 +21,10 @@ const APP_SETTINGS_ITEM: &str = "アプリの設定...";
 const TITLE: &str = "アプリの設定";
 const SHIFT_KEEPS_RATIO: &str = "Shiftで縦横の比を保つ";
 const CLOSE: &str = "閉じる";
+const KEEPS_WITHOUT_SHIFT: &str =
+    "画像の四隅のハンドルは、Shiftを押している間だけ、縦横の比を保ちません。";
+const DRAWING_FUNCTIONS_FOLDER: &str = "描画関数フォルダーを開く";
+const RESTART_NOTE: &str = "追加した描画関数を反映させるには、アプリの再起動が必要です。";
 const CREATE: &str = "作成";
 const SHEET_SETTINGS: &str = "設定";
 const SHEET_SETTINGS_TITLE: &str = "台紙の設定";
@@ -37,6 +41,26 @@ fn press_label(runner: &mut TestingRunner, text: &str) {
 fn open_app_settings(runner: &mut TestingRunner) {
     press_label(runner, FILE);
     press_label(runner, APP_SETTINGS_ITEM);
+}
+
+fn dialog_area(runner: &TestingRunner) -> Area {
+    runner
+        .find(|node, element| {
+            (element.accessibility().builder.role() == AccessibilityRole::Dialog)
+                .then(|| area_of(&node))
+        })
+        .expect("missing the dialog")
+}
+
+fn area_of_label(runner: &TestingRunner, text: &str) -> Area {
+    label_area(runner, |label| label == text).unwrap_or_else(|| panic!("missing label: {text}"))
+}
+
+fn inside(outer: Area, inner: Area) -> bool {
+    outer.left <= inner.left
+        && inner.right() <= outer.right()
+        && outer.top <= inner.top
+        && inner.bottom() <= outer.bottom()
 }
 
 fn keeps_ratio_with_shift(runner: &TestingRunner) -> bool {
@@ -225,4 +249,28 @@ fn app_settings_dialog_keeps_the_drag_from_the_handle_of_the_image() {
     assert!(has_label(&runner, TITLE));
     press_label(&mut runner, CLOSE);
     assert_changed(frame_areas(&runner)[0], before, (0., 0., 0., 0.), CORNER);
+}
+
+// アプリの設定のダイアログは、項目ごとに、操作する部品の下にその説明を置く。項目は、上から「Shiftで縦横の比を保つ」のスイッチと説明、「描画関数フォルダーを開く」のボタンと「追加した描画関数を反映させるには、アプリの再起動が必要です。」の順に並ぶ。どれもダイアログの中にある。
+#[test]
+fn app_settings_dialog_puts_each_description_under_its_control() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
+
+    open_app_settings(&mut runner);
+
+    let dialog = dialog_area(&runner);
+    let switch = choice(&runner, SHIFT_KEEPS_RATIO)
+        .expect("missing the check box")
+        .area;
+    let shift_note = area_of_label(&runner, KEEPS_WITHOUT_SHIFT);
+    let button = area_of_label(&runner, DRAWING_FUNCTIONS_FOLDER);
+    let restart_note = area_of_label(&runner, RESTART_NOTE);
+    let order = [switch, shift_note, button, restart_note];
+    for pair in order.windows(2) {
+        assert!(pair[0].bottom() <= pair[1].top, "{pair:?}");
+    }
+    for area in order {
+        assert!(inside(dialog, area), "{dialog:?} {area:?}");
+    }
 }
