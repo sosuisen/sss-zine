@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
@@ -8,7 +10,7 @@ use super::saving::{FakeDialog, show};
 use super::selection::click_item;
 use super::sheet_size_dialog::group_area;
 use super::sheet_view::{Area, area_of, drop_files, label_area, png, sheet_area, toolbar_area};
-use super::text::{add_sample_text, click, items};
+use super::text::{add_sample_text, click, items, press_add_text};
 
 const TITLE: &str = "文字の書式";
 const CLOSE: &str = "閉じる";
@@ -250,4 +252,73 @@ fn toolbar_has_nothing_right_of_the_export_button_while_a_text_object_is_selecte
 
     assert!(right_of_export.is_empty(), "{right_of_export:?}");
     assert!(label_area(&runner, |text| text == "書式").is_none());
+}
+
+fn hover(runner: &mut TestingRunner, at: (f32, f32)) {
+    runner.move_cursor((f64::from(at.0), f64::from(at.1)));
+    runner.poll(Duration::from_millis(15), Duration::from_millis(900));
+}
+
+// 項目の「オプション」のボタンにマウスを乗せると、「オプション」の名前が出て、離すと消える。
+#[test]
+fn hovering_the_options_button_shows_its_name_and_leaving_hides_it() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+    add_sample_text(&mut runner);
+    let button = buttons_named(&runner, OPTIONS)[0];
+
+    hover(&mut runner, button.center());
+    assert!(has_text(&runner, OPTIONS));
+
+    hover(&mut runner, (700., 5.));
+    assert!(!has_text(&runner, OPTIONS));
+}
+
+// 「オプション」のボタンを押したままほかの項目へ動かして離しても、項目の重ね順は変わらない。ボタンを押しても、項目のドラッグは始まらない。上の項目が、後から足したテキストオブジェクトである。
+#[test]
+fn pressing_the_options_button_does_not_start_a_drag_of_the_item() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+    add_sample_text(&mut runner);
+    press_add_text(&mut runner);
+    runner.write_text("2つ目");
+    runner.sync_and_update();
+    let names: Vec<String> = items(&runner).into_iter().map(|item| item.name).collect();
+    let mut buttons = buttons_named(&runner, OPTIONS);
+    buttons.sort_by(|a, b| a.top.total_cmp(&b.top));
+    let point = |area: Area| (f64::from(area.center().0), f64::from(area.center().1));
+
+    runner.move_cursor(point(buttons[1]));
+    runner.press_cursor(point(buttons[1]));
+    runner.sync_and_update();
+    runner.move_cursor(point(items(&runner)[0].area));
+    runner.sync_and_update();
+    runner.release_cursor(point(items(&runner)[0].area));
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+
+    let after: Vec<String> = items(&runner).into_iter().map(|item| item.name).collect();
+    assert_eq!(after, names);
+}
+
+// 1024px×768pxのウィンドウでは、最初の位置に出たダイアログの全体が、ウィンドウの中に収まる。いちばん下の影の色のコードの欄も、ウィンドウの中にある。
+#[test]
+fn whole_dialog_fits_in_a_window_of_1024_by_768() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+
+    add_sample_text(&mut runner);
+
+    let dialog = dialog_area(&runner);
+    let window = Area {
+        left: 0.,
+        top: 0.,
+        width: 1024.,
+        height: 768.,
+    };
+    assert!(is_inside(dialog, window), "{dialog:?}");
+    let shadow_color = group_area(&runner, "影の色のコード").expect("missing the shadow color");
+    assert!(
+        is_inside(shadow_color, dialog),
+        "{shadow_color:?} {dialog:?}"
+    );
 }
