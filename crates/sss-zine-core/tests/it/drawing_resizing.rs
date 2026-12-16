@@ -116,3 +116,39 @@ fn resizing_a_drawing_forgets_a_failed_save() {
 
     assert!(!model.has_save_failed());
 }
+
+fn resize_freely(model: &mut Model, handle: ResizeHandle, to: (f32, f32)) {
+    let effects = model
+        .selected_drawing_mut()
+        .expect("a drawing is selected")
+        .handle(DrawingSelectedEvent::ResizedFreely {
+            handle,
+            x: to.0,
+            y: to.1,
+        });
+    assert_eq!(effects, []);
+}
+
+// 比を保たないリサイズでは、描画オブジェクトの角のハンドルは、画像と同じく、つかんだ角を、届いた点へ動かす。幅と高さは、それぞれ変わり、10pxで止まる。つかんだ角の反対の角は動かない。
+#[test]
+fn corner_handle_of_a_drawing_follows_the_point_when_the_resize_is_free() {
+    let mut model = opened_without_the_plugin();
+
+    resize_freely(&mut model, ResizeHandle::TopRight, (620., 200.));
+    assert_eq!(frames(&model), [(400, 200, 220, 250)]);
+
+    resize_freely(&mut model, ResizeHandle::BottomRight, (700., 0.));
+    assert_eq!(frames(&model), [(400, 200, 300, 10)]);
+}
+
+// 比を保たない描画オブジェクトのリサイズも、描き手の操作である。保存の失敗の表示は消える。
+#[test]
+fn resizing_a_drawing_freely_forgets_a_failed_save() {
+    let (mut model, _) = model_with_a_drawing();
+    written(&mut model, false);
+    assert!(model.has_save_failed());
+
+    resize_freely(&mut model, ResizeHandle::BottomRight, (700., 500.));
+
+    assert!(!model.has_save_failed());
+}
