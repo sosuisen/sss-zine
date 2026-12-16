@@ -4,7 +4,7 @@ use std::process::ExitCode;
 use drawing_function_build::{Failure, argument_sets, build, check, component, run};
 use drawing_function_host::Host;
 
-use crate::sample;
+use crate::{sample, sample_build, sample_component};
 
 fn scratch(name: &str) -> PathBuf {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
@@ -31,6 +31,7 @@ fn package(name: &str, library: &str) -> PathBuf {
 #[test]
 fn the_sample_of_the_sdk_is_built_checked_and_written_under_the_package_name() {
     let dist = scratch("built").join("dist");
+    let _build = sample_build();
 
     let built = build(&sample(), "sample", &dist).unwrap();
 
@@ -45,7 +46,7 @@ fn the_sample_of_the_sdk_is_built_checked_and_written_under_the_package_name() {
 // 見本の確かめは、既定値でない組のバリデーションエラーを、失敗にしない。
 #[test]
 fn the_check_of_the_sample_does_not_fail_for_a_refusal_of_a_set_that_is_not_the_defaults() {
-    let checked = check(&component(&sample()).unwrap()).unwrap();
+    let checked = check(sample_component()).unwrap();
 
     assert_eq!(checked.name, "見本 \"Sample\"");
     assert_eq!(checked.sets, 8);
@@ -55,7 +56,7 @@ fn the_check_of_the_sample_does_not_fail_for_a_refusal_of_a_set_that_is_not_the_
 // 見本の確かめは、初期値の引数で、4つの枠の大きさのそれぞれで描く。
 #[test]
 fn the_check_of_the_sample_draws_with_the_defaults_in_each_of_the_four_frame_sizes() {
-    let checked = check(&component(&sample()).unwrap()).unwrap();
+    let checked = check(sample_component()).unwrap();
 
     assert_eq!(checked.frames, 4);
 }
@@ -96,6 +97,7 @@ fn a_plugin_that_fails_the_check_is_not_written() {
 // コマンドは、通ったら成功の終了コードを返し、パッケージのdistフォルダーに書く。
 #[test]
 fn the_command_exits_with_success_and_writes_into_the_dist_folder_of_the_package() {
+    let _build = sample_build();
     let _ = std::fs::remove_dir_all(sample().join("dist"));
 
     assert_eq!(run(sample().to_str().unwrap(), "sample"), ExitCode::SUCCESS);
@@ -129,9 +131,8 @@ fn a_dist_folder_that_cannot_be_made_stops_at_the_writing() {
     let folder = scratch("blocked");
     let dist = folder.join("dist");
     std::fs::write(&dist, "a file where the folder should be").unwrap();
-    let sample = component(&sample()).unwrap();
 
-    let written = drawing_function_build::write_checked(&sample, "sample", &dist);
+    let written = drawing_function_build::write_checked(sample_component(), "sample", &dist);
 
     assert!(matches!(written, Err(Failure::Write(_))), "{written:?}");
 }
@@ -186,13 +187,13 @@ fn the_file_of_the_package_itself_is_chosen_when_a_dependency_is_a_cdylib_too() 
 // すべて既定値の組は、引数の組の最初の組である。
 #[test]
 fn the_check_of_the_sample_draws_as_many_sets_as_argument_sets_gives() {
-    let plugin = component(&sample()).unwrap();
+    let plugin = sample_component();
     let mut host = Host::new();
-    host.load("sample.wasm", &plugin).unwrap();
+    host.load("sample.wasm", plugin).unwrap();
     let usage = host.usage("sample.wasm", None).unwrap();
 
     assert_eq!(
-        check(&plugin).unwrap().sets,
+        check(plugin).unwrap().sets,
         argument_sets(&usage.fields).len()
     );
 }
