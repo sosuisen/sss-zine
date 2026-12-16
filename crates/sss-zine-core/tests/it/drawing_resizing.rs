@@ -1,4 +1,5 @@
-use sss_zine_core::{DrawingPanel, DrawingSelectedEvent, Event, Model, ResizeHandle, Value};
+use drawing_function_api::Value;
+use sss_zine_core::{DrawingPanel, DrawingSelectedEvent, Event, Model, ResizeHandle};
 
 use super::drawing::{change_value, click_drawing, drawing, drawings_of, svg};
 use super::drawing_file::{model_with_a_drawing, open};
@@ -105,7 +106,7 @@ fn draw_that_returns_after_a_resize_keeps_the_resized_frame() {
 
     assert_eq!(effects, []);
     assert_eq!(frames(&model), [(400, 350, 240, 100)]);
-    assert_eq!(drawings_of(&model)[0].svg(), svg(50, 60));
+    assert_eq!(drawings_of(&model)[0].svg(), Some(svg(50, 60).as_str()));
 }
 
 // リサイズした描画オブジェクトを保存して開くと、枠は、リサイズした大きさで戻る。
