@@ -1,6 +1,6 @@
 use std::{fs, path::Path};
 
-use drawing_function_api::{Argument, SvgSize, ValidationError, Value};
+use drawing_function_api::{Argument, FrameSize, SvgSize, ValidationError, Value};
 use sss_zine_core::{
     DrawFailure, DrawingFunction, DrawingFunctionMetadata, Event, FileEffect, UsageFailure,
 };
@@ -174,6 +174,7 @@ fn draw(infra: &Infra, plugin: &str, plugin_version: u32, mode: &str) -> Event {
                     value: Value::Integer(5),
                 },
             ],
+            frame: None,
         })
         .expect("draw has an answer")
 }
@@ -322,4 +323,33 @@ fn reading_skips_names_with_a_backslash() {
         .collect();
 
     assert_eq!(plugins, ["kept.wasm"]);
+}
+
+// `draw`を呼ぶエフェクトの枠の大きさは、プラグインに渡る。
+#[test]
+fn calling_draw_passes_the_frame_size_to_the_plugin() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    let infra = Infra::new(dir.path());
+
+    let answer = infra
+        .run(FileEffect::CallDraw {
+            plugin: "star.wasm".to_owned(),
+            plugin_version: 1,
+            arguments: vec![Argument {
+                name: "mode".to_owned(),
+                value: Value::Choice("frame".to_owned()),
+            }],
+            frame: FrameSize::new(300, 200),
+        })
+        .expect("draw has an answer");
+
+    let Event::DrawReturned(Ok(drawing)) = answer else {
+        panic!("unexpected answer: {answer:?}");
+    };
+    assert!(
+        drawing.svg.contains("<!-- frame 300x200 -->"),
+        "{}",
+        drawing.svg
+    );
 }

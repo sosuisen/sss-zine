@@ -52,6 +52,14 @@ fn the_check_of_the_sample_does_not_fail_for_a_refusal_of_a_set_that_is_not_the_
     assert_eq!(checked.refused, 1);
 }
 
+// 見本の確かめは、初期値の引数で、4つの枠の大きさのそれぞれで描く。
+#[test]
+fn the_check_of_the_sample_draws_with_the_defaults_in_each_of_the_four_frame_sizes() {
+    let checked = check(&component(&sample()).unwrap()).unwrap();
+
+    assert_eq!(checked.frames, 4);
+}
+
 // Cargoのパッケージのないフォルダーは、ビルドで止まる。出力のフォルダーは作られない。
 #[test]
 fn a_folder_without_a_cargo_package_stops_at_the_build_and_gets_no_output_folder() {

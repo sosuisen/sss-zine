@@ -18,6 +18,8 @@ const DEFAULT_MODE: &str = if cfg!(feature = "invalid") {
     "no-size"
 } else if cfg!(feature = "looping") {
     "loop"
+} else if cfg!(feature = "framed") {
+    "frame-bound"
 } else {
     "star"
 };
@@ -69,15 +71,19 @@ fn fields() -> Vec<Field> {
             label: mode.to_uppercase(),
         })
         .collect();
+    let mode = Field {
+        name: "mode".to_string(),
+        label: "Mode".to_string(),
+        type_: FieldType::Choice(ChoiceSpec {
+            items,
+            default: DEFAULT_MODE.to_string(),
+        }),
+    };
+    if cfg!(feature = "framed") {
+        return vec![points()];
+    }
     vec![
-        Field {
-            name: "mode".to_string(),
-            label: "Mode".to_string(),
-            type_: FieldType::Choice(ChoiceSpec {
-                items,
-                default: DEFAULT_MODE.to_string(),
-            }),
-        },
+        mode,
         points(),
         Field {
             name: "ratio".to_string(),
@@ -181,11 +187,15 @@ impl Guest for Probe {
         }
     }
 
-    fn draw(plugin_version: u32, args: Vec<Argument>) -> Result<String, DrawError> {
+    fn draw(
+        plugin_version: u32,
+        args: Vec<Argument>,
+        frame: Option<FrameSize>,
+    ) -> Result<String, DrawError> {
         if plugin_version != 1 {
             return Err(DrawError::IncompatiblePluginVersion);
         }
-        let mut mode = String::from("star");
+        let mut mode = String::from(DEFAULT_MODE);
         let mut points = 5;
         let mut ratio = 0.4;
         let mut fill = String::from("FFD700FF");
@@ -247,6 +257,19 @@ impl Guest for Probe {
                 Ok(svg(1, &format!("<!-- {} -->", bits.join(" "))))
             }
             "floats" => Ok(svg(1, &format!("<!-- {} -->", floats(points, ratio)))),
+            "frame" => Ok(svg(
+                200,
+                &match frame {
+                    Some(FrameSize { width, height }) => format!("<!-- frame {width}x{height} -->"),
+                    None => "<!-- frame none -->".to_string(),
+                },
+            )),
+            "frame-bound" => match frame {
+                Some(FrameSize { width, height }) if width >= 16384 && height == 1 => {
+                    Ok(svg(200, &"<g/>".repeat(100_000)))
+                }
+                _ => Ok(star(points, ratio, &fill)),
+            },
             _ => Ok(star(points, ratio, &fill)),
         }
     }

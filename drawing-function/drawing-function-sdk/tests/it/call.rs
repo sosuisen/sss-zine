@@ -1,6 +1,6 @@
 use drawing_function_sdk::call::{self, Refusal};
 use drawing_function_sdk::{
-    Argument, Arguments, Draw, Field, Invalid, UsageInfo, ValidationError, Value,
+    Argument, Arguments, Draw, Field, Frame, Invalid, UsageInfo, ValidationError, Value,
 };
 
 use crate::sample::Sample;
@@ -34,7 +34,7 @@ fn usage_with_another_version_gives_nothing() {
 // drawは、引数を読んで、描画関数が返したSVGを返す。
 #[test]
 fn draw_reads_the_arguments_and_gives_the_svg_of_the_drawing_function() {
-    let svg = call::draw::<Sample>(2, &values(3, 2.5, "dashed")).unwrap();
+    let svg = call::draw::<Sample>(2, &values(3, 2.5, "dashed"), None).unwrap();
 
     assert_eq!(
         svg,
@@ -45,15 +45,21 @@ fn draw_reads_the_arguments_and_gives_the_svg_of_the_drawing_function() {
 // 今と違うプラグインバージョンのdrawは、互換性がないと返す。引数は読まない。
 #[test]
 fn draw_with_another_version_says_incompatible_without_reading_the_arguments() {
-    assert_eq!(call::draw::<Sample>(1, &[]), Err(Refusal::Incompatible));
-    assert_eq!(call::draw::<Sample>(3, &[]), Err(Refusal::Incompatible));
+    assert_eq!(
+        call::draw::<Sample>(1, &[], None),
+        Err(Refusal::Incompatible)
+    );
+    assert_eq!(
+        call::draw::<Sample>(3, &[], None),
+        Err(Refusal::Incompatible)
+    );
 }
 
 // 描画関数が返したバリデーションエラーは、そのまま返る。
 #[test]
 fn draw_gives_the_validation_errors_of_the_drawing_function_as_they_are() {
     assert_eq!(
-        call::draw::<Sample>(2, &values(11, 2.5, "dashed")),
+        call::draw::<Sample>(2, &values(11, 2.5, "dashed"), None),
         Err(Refusal::Invalid(vec![
             ValidationError {
                 name: "count".to_string(),
@@ -68,7 +74,7 @@ fn draw_gives_the_validation_errors_of_the_drawing_function_as_they_are() {
 }
 
 fn refused(values: &[Argument]) -> Vec<(String, bool)> {
-    let Err(Refusal::Invalid(errors)) = call::draw::<Sample>(2, values) else {
+    let Err(Refusal::Invalid(errors)) = call::draw::<Sample>(2, values, None) else {
         panic!("the arguments were accepted");
     };
     errors
@@ -175,7 +181,7 @@ impl Draw for Disagreeing {
 // フィールドには合うのに読み取れない引数は、フィールドに結びつかないエラーを1件返す。
 #[test]
 fn arguments_that_fit_the_fields_but_cannot_be_read_give_one_error_of_no_field() {
-    let Err(Refusal::Invalid(errors)) = call::draw::<Disagreeing>(1, &[]) else {
+    let Err(Refusal::Invalid(errors)) = call::draw::<Disagreeing>(1, &[], None) else {
         panic!("the arguments were accepted");
     };
 
@@ -218,5 +224,63 @@ impl Draw for NoFields {
 // フィールドのない描画関数は、引数なしで描ける。
 #[test]
 fn a_drawing_function_without_fields_draws_from_no_arguments() {
-    assert_eq!(call::draw::<NoFields>(1, &[]), Ok("svg".to_string()));
+    assert_eq!(call::draw::<NoFields>(1, &[], None), Ok("svg".to_string()));
+}
+
+struct Framed;
+
+impl Arguments for Framed {
+    const NAME: &'static str = "";
+    const DESCRIPTION: &'static str = "";
+    const PLUGIN_VERSION: u32 = 1;
+
+    fn fields() -> Vec<Field> {
+        Vec::new()
+    }
+
+    fn read(_: &[Argument]) -> Option<Self> {
+        Some(Self)
+    }
+}
+
+impl Draw for Framed {
+    fn draw(&self) -> Result<String, Invalid> {
+        Ok("no frame".to_string())
+    }
+
+    fn draw_in_frame(&self, frame: Frame) -> Result<String, Invalid> {
+        Ok(format!(
+            "{} {} {}",
+            frame.width(),
+            frame.height(),
+            frame.aspect_ratio()
+        ))
+    }
+}
+
+// 枠の大きさがあれば、drawは描画関数のdraw_in_frameを、その幅と高さと比で呼ぶ。
+#[test]
+fn draw_with_a_frame_size_calls_draw_in_frame_with_its_width_height_and_ratio() {
+    assert_eq!(
+        call::draw::<Framed>(1, &[], Frame::new(300, 200)),
+        Ok("300 200 1.5".to_string())
+    );
+}
+
+// 枠の大きさがなければ、drawは描画関数のdrawを呼ぶ。
+#[test]
+fn draw_without_a_frame_size_calls_draw() {
+    assert_eq!(
+        call::draw::<Framed>(1, &[], None),
+        Ok("no frame".to_string())
+    );
+}
+
+// draw_in_frameを書かない描画関数は、枠の大きさがあっても、drawで描く。
+#[test]
+fn a_drawing_function_without_draw_in_frame_draws_with_draw_in_a_frame() {
+    assert_eq!(
+        call::draw::<NoFields>(1, &[], Frame::new(16384, 1)),
+        Ok("svg".to_string())
+    );
 }

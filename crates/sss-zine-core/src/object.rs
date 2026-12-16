@@ -1,5 +1,6 @@
 use crate::{
-    DrawingObject, ImageObject, ObjectId, Opacity, ResizeHandle, TextObject, resize::Frame,
+    BlendMode, DrawingObject, ImageObject, ObjectId, Opacity, ResizeHandle, TextObject,
+    resize::Frame,
 };
 
 /// An object on the sheet.
@@ -72,6 +73,23 @@ impl Object {
         }
     }
 
+    /// Returns how the colors of the object are put together with the colors under it.
+    pub fn blend(&self) -> BlendMode {
+        match self {
+            Self::Image(image) => image.blend,
+            Self::Text(text) => text.blend,
+            Self::Drawing(drawing) => drawing.blend,
+        }
+    }
+
+    pub(crate) fn set_blend(&mut self, blend: BlendMode) {
+        match self {
+            Self::Image(image) => image.blend = blend,
+            Self::Text(text) => text.blend = blend,
+            Self::Drawing(drawing) => drawing.blend = blend,
+        }
+    }
+
     pub(crate) fn set_opacity(&mut self, opacity: Opacity) {
         match self {
             Self::Image(image) => image.opacity = opacity,
@@ -126,6 +144,14 @@ impl Object {
         match self {
             Self::Image(_) | Self::Text(_) => None,
             Self::Drawing(drawing) => Some(drawing),
+        }
+    }
+
+    pub(crate) fn set_id(&mut self, id: ObjectId) {
+        match self {
+            Self::Image(image) => image.id = id,
+            Self::Text(text) => text.id = id,
+            Self::Drawing(drawing) => drawing.id = id,
         }
     }
 

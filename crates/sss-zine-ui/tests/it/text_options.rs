@@ -267,10 +267,13 @@ fn top_options_button_shows_the_format_dialog_at_the_place_where_it_was_closed()
 }
 
 fn font_menu_area(runner: &TestingRunner) -> Area {
+    let dialog = dialog_area(runner);
     runner
         .find(|node, element| {
-            (element.accessibility().builder.role() == AccessibilityRole::ComboBox)
-                .then(|| area_of(&node))
+            let area = area_of(&node);
+            (element.accessibility().builder.role() == AccessibilityRole::ComboBox
+                && dialog.contains(area.center()))
+            .then_some(area)
         })
         .expect("missing the font menu")
 }
