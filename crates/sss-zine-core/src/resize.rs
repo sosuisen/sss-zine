@@ -127,6 +127,10 @@ impl Frame {
         )
     }
 
+    pub(crate) fn dragged_to(self, x: f32, y: f32) -> Self {
+        self.moved_to(step(self.x, x), step(self.y, y))
+    }
+
     pub(crate) fn moved_to(self, x: Hundredths, y: Hundredths) -> Self {
         Self {
             x: place(x.0),
@@ -145,8 +149,15 @@ fn along(start: Hundredths, length: Hundredths, side: Side) -> f32 {
     (start.pixels() + length.pixels() * part) as f32
 }
 
+fn step(from: Hundredths, to: f32) -> Hundredths {
+    let fraction = Hundredths(from.0.rem_euclid(Hundredths::from_pixels(1).0));
+    let whole =
+        Hundredths::from_pixels(i64::from((f64::from(to) - fraction.pixels()).round() as i32));
+    Hundredths(whole.0 + fraction.0)
+}
+
 fn pointer(to: f32) -> Hundredths {
-    Hundredths::from_pixels(i64::from(to.round() as i32))
+    Hundredths::rounded(f64::from(to)).clamp(MIN_PLACE, MAX_PLACE)
 }
 
 fn dragged(start: Hundredths, length: Hundredths, side: Side, to: f32) -> (Hundredths, Hundredths) {
@@ -171,7 +182,7 @@ fn reach(start: Hundredths, length: Hundredths, side: Side, to: f32) -> f64 {
 }
 
 fn scaled(length: f64, scale: f64) -> Hundredths {
-    Hundredths::from_pixels((length * scale).round() as i64).clamp(Hundredths(0), MAX_SIZE)
+    Hundredths::rounded(length * scale).clamp(Hundredths(0), MAX_SIZE)
 }
 
 fn placed(start: Hundredths, length: Hundredths, side: Side, new_length: Hundredths) -> Hundredths {

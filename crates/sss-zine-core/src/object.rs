@@ -140,7 +140,14 @@ impl Object {
     }
 
     pub(crate) fn move_to(&mut self, x: Hundredths, y: Hundredths) {
-        let frame = self.frame().moved_to(x, y);
+        self.change_frame(self.frame().moved_to(x, y));
+    }
+
+    pub(crate) fn drag_to(&mut self, x: f32, y: f32) {
+        self.change_frame(self.frame().dragged_to(x, y));
+    }
+
+    fn change_frame(&mut self, frame: Frame) {
         match self {
             Self::Image(image) => image.set_frame(frame),
             Self::Text(text) => text.set_frame(frame),

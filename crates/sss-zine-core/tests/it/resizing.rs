@@ -116,17 +116,17 @@ fn size_can_be_exactly_10_pixels() {
     }
 }
 
-// 渡した点は、いちばん近い整数のピクセルに丸められる。負の値も同じである。
+// 渡した点は、いちばん近い0.01ピクセルに丸められる。負の値も同じである。
 #[test]
-fn point_of_a_resize_is_rounded_to_the_nearest_pixel() {
+fn point_of_a_resize_is_rounded_to_the_nearest_hundredth() {
     let mut model = model_with_sheet();
     add_text(&mut model);
 
-    resize(&mut model, ResizeHandle::BottomRight, 710.6, 460.4);
-    assert_eq!(frames(&model), [(300., 350., 411., 110.)]);
+    resize(&mut model, ResizeHandle::BottomRight, 710.604, 460.396);
+    assert_eq!(frames(&model), [(300., 350., 410.6, 110.4)]);
 
-    resize(&mut model, ResizeHandle::TopLeft, 289.6, -0.6);
-    assert_eq!(frames(&model), [(290., -1., 421., 461.)]);
+    resize(&mut model, ResizeHandle::TopLeft, 289.596, -0.606);
+    assert_eq!(frames(&model), [(289.6, -0.61, 421., 461.01)]);
 }
 
 // 大きさが変わるのは、選択されているテキストオブジェクトだけである。ほかのオブジェクトの位置と大きさ、文字、重ね順、選択は変わらない。画像、テキストオブジェクト、テキストオブジェクトの順に足して、最後のテキストオブジェクトをリサイズする。
