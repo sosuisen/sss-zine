@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
-use super::dragging::drag;
+use super::dragging::{drag, point};
 use super::object_opacity::{BACK, Color, Kind, near, opened};
 use super::rotated_objects::two_color_file;
 use super::saving::FakeDialog;
@@ -161,5 +161,28 @@ fn handles_of_a_turned_image_are_on_the_turned_frame() {
         );
         assert_near(area.width, 8.);
         assert_near(area.height, 8.);
+    }
+}
+
+// 回したオブジェクトのハンドルの上のカーソルは、ハンドルを引く向きにいちばん近い形になる。90度では、右のハンドルは上下の形、上のハンドルは左右の形になる。45度では、右のハンドルは左上と右下の形、左下のハンドルは左右の形になる。
+#[test]
+fn cursor_on_a_handle_of_a_turned_image_points_the_nearest_way_it_pulls() {
+    for (degrees, name, expected) in [
+        (90, "右のハンドル", CursorIcon::NsResize),
+        (90, "上のハンドル", CursorIcon::EwResize),
+        (90, "左上のハンドル", CursorIcon::NeswResize),
+        (45, "右のハンドル", CursorIcon::NwseResize),
+        (45, "上のハンドル", CursorIcon::NeswResize),
+        (45, "左上のハンドル", CursorIcon::NsResize),
+        (45, "左下のハンドル", CursorIcon::EwResize),
+    ] {
+        let dir = TempDir::new().unwrap();
+        let extra = format!(r#", "rotation": {degrees}"#);
+        let file = two_color_file(&dir, Kind::Image, FRAME, &extra);
+        let mut runner = selected(&dir, file);
+
+        runner.move_cursor(point(handle_area(&runner, name).center()));
+
+        assert_eq!(runner.cursor_icon(), expected, "{degrees} {name}");
     }
 }
