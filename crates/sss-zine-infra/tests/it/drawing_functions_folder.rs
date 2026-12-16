@@ -57,3 +57,24 @@ fn opening_the_drawing_functions_folder_calls_the_opener_once() {
         }]
     );
 }
+
+// 描画関数のフォルダーがまだないときは、作ってから、開く関数を呼ぶ。
+#[test]
+fn missing_drawing_functions_folder_is_made_before_it_is_opened() {
+    let dir = TempDir::new().unwrap();
+    let (infra, opened) = infra_with_opener(dir.path(), || Ok(()));
+
+    let answer = open(&infra);
+
+    assert_eq!(
+        answer,
+        Some(Event::DrawingFunctionsFolderOpened { succeeded: true })
+    );
+    assert_eq!(
+        *opened.borrow(),
+        [Opened {
+            folder: dir.path().join("drawing-functions"),
+            existed: true
+        }]
+    );
+}
