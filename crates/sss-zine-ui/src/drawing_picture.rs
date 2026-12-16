@@ -5,6 +5,7 @@ use std::{
     rc::Rc,
 };
 
+use drawing_function_api::check_svg_limits;
 use freya::{
     engine::prelude::{
         raster_n32_premul,
@@ -26,6 +27,7 @@ use skia_safe::{
 use sss_zine_core::{DrawingObject, Object, ObjectId, Sheet};
 
 const SCREEN_MAX_PIXELS: f32 = 2048. * 2048.;
+const LIGHT_AMOUNT: u32 = 500;
 
 #[derive(Clone, Copy)]
 pub(crate) struct BitmapLimit(f32);
@@ -67,6 +69,7 @@ struct Drawn {
 struct Painting {
     picture: Picture,
     size: Size,
+    amount: u32,
     bitmaps: RefCell<HashMap<Place, Image>>,
 }
 
@@ -137,7 +140,20 @@ impl Painting {
         if pixels.0 < 1. || pixels.1 < 1. {
             return;
         }
-        self.paint_through_bitmap(canvas, place, area, pixels, size);
+        if self.amount <= LIGHT_AMOUNT {
+            self.paint_directly(canvas, area);
+        } else {
+            self.paint_through_bitmap(canvas, place, area, pixels, size);
+        }
+    }
+
+    fn paint_directly(&self, canvas: &Canvas, (width, height): (f32, f32)) {
+        #[cfg(feature = "testing")]
+        counts::DIRECT_PAINTS.set(counts::DIRECT_PAINTS.get() + 1);
+        canvas.save();
+        canvas.scale((width / self.size.width, height / self.size.height));
+        canvas.draw_picture(&self.picture, None, None);
+        canvas.restore();
     }
 
     fn paint_through_bitmap(
@@ -241,6 +257,7 @@ pub use counts::{bitmap_draws, direct_paints, svg_reads};
 fn read_svg(svg: &str) -> Option<Painting> {
     #[cfg(feature = "testing")]
     counts::SVG_READS.set(counts::SVG_READS.get() + 1);
+    let amount = check_svg_limits(svg).ok()?;
     let dom = Dom::from_str(svg, EmbeddedImages).ok()?;
     let mut root = dom.root();
     let size = Some(root.intrinsic_size()).filter(|size| !size.is_empty())?;
@@ -250,6 +267,7 @@ fn read_svg(svg: &str) -> Option<Painting> {
     Some(Painting {
         picture: recorder.finish_recording_as_picture(None)?,
         size,
+        amount,
         bitmaps: RefCell::default(),
     })
 }
