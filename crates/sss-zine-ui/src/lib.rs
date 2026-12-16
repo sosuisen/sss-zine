@@ -72,6 +72,11 @@ use sheet_size_dialog::SheetSizeDialog;
 use sheet_view::SheetView;
 use startup_dialog::StartupDialog;
 
+/// The smallest size of the window, in logical pixels: the width, then the height.
+///
+/// Every button of the toolbar fits in a window of this size.
+pub const MIN_WINDOW_SIZE: (f32, f32) = (800., 600.);
+
 /// Returns the root of the screen.
 ///
 /// Shows the start-up dialog until the sheet is made or opened, and the sheet after that.
