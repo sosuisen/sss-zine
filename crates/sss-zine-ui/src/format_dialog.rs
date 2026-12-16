@@ -1,17 +1,20 @@
 use freya::prelude::*;
 use sss_zine_core::{
-    LetterSpacing, LineHeight, ObjectId, TextAlign as CoreAlign, TextObject, TextSelectedEvent,
-    TextShadow,
+    LetterSpacing, LineHeight, ObjectId, RgbColor, TextAlign as CoreAlign, TextObject,
+    TextSelectedEvent, TextShadow,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
-    PressedInside,
+    FontFamilies, PressedInside,
+    font_family_menu::FontFamilyMenu,
+    font_size_field::FontSizeField,
     icon_button::{Icon, icon},
     is_dialog_escape, location_of,
     object_options::ObjectOptions,
     shadow_fields::ShadowFields,
     spacing_fields::{LETTER_SPACING, LINE_HEIGHT, SpacingField, SpacingKind, SpacingValue},
+    text_color_field::TextColorField,
     text_target::TextTarget,
 };
 
@@ -51,6 +54,37 @@ impl SelectedFormat {
             shadow: text.shadow(),
             letter_spacing: text.letter_spacing(),
             line_height: text.line_height(),
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct TextTools {
+    pub(crate) font_size_focus: AccessibilityId,
+    pub(crate) font_family_focus: AccessibilityId,
+    pub(crate) text_color_focus: AccessibilityId,
+    pub(crate) format_focuses: FormatFocuses,
+    pub(crate) options: ObjectOptions,
+    pub(crate) format_position: State<(f32, f32)>,
+    pub(crate) format_grab: State<Option<(f32, f32)>>,
+    pub(crate) families: State<FontFamilies>,
+}
+
+#[derive(Clone, PartialEq)]
+pub(crate) struct SelectedText {
+    id: ObjectId,
+    font_family: Option<String>,
+    font_size: u32,
+    color: RgbColor,
+}
+
+impl SelectedText {
+    pub(crate) fn of(text: &TextObject) -> Self {
+        Self {
+            id: text.id(),
+            font_family: text.font_family().map(str::to_owned),
+            font_size: text.font_size(),
+            color: text.color(),
         }
     }
 }
@@ -131,6 +165,8 @@ fn inside_window((left, top): (f32, f32), (width, height): (f32, f32)) -> (f32, 
 
 #[derive(PartialEq)]
 pub(crate) struct FormatDialog {
+    pub(crate) text: SelectedText,
+    pub(crate) families: State<FontFamilies>,
     pub(crate) selected: Option<SelectedFormat>,
     pub(crate) store: State<Store>,
     pub(crate) dispatcher: State<Dispatcher>,
@@ -180,6 +216,12 @@ impl Component for FormatDialog {
             focuses: focuses.shadow_fields,
         };
         let spacing = spacing_rows(selected, focuses, (self.store, self.dispatcher));
+        let text = text_rows(
+            &self.text,
+            self.families,
+            fields,
+            (self.store, self.dispatcher),
+        );
 
         rect()
             .a11y_role(AccessibilityRole::Dialog)
@@ -222,7 +264,12 @@ impl Component for FormatDialog {
                 }
             })
             .child(title_bar(position, grab, options))
-            .child(body(selected, focuses, send, (spacing, shadow_fields)))
+            .child(body(
+                selected,
+                focuses,
+                send,
+                (text, spacing, shadow_fields),
+            ))
     }
 }
 
@@ -293,13 +340,14 @@ fn body(
     selected: Option<SelectedFormat>,
     focuses: FormatFocuses,
     send: impl Fn(TextSelectedEvent) + Copy + 'static,
-    (spacing, shadow_fields): (Rect, ShadowFields),
+    (text, spacing, shadow_fields): (Rect, Rect, ShadowFields),
 ) -> Rect {
     let is_bold = selected.is_some_and(|selected| selected.is_bold);
     let is_italic = selected.is_some_and(|selected| selected.is_italic);
     rect()
         .padding(12.)
         .spacing(10.)
+        .child(text)
         .child(
             rect()
                 .horizontal()
@@ -321,6 +369,38 @@ fn body(
         .child(spacing)
         .child(shadow_choice(selected, focuses, send))
         .child(shadow_fields)
+}
+
+fn text_rows(
+    text: &SelectedText,
+    families: State<FontFamilies>,
+    [font_size_focus, font_family_focus, text_color_focus]: [AccessibilityId; 3],
+    (store, dispatcher): (State<Store>, State<Dispatcher>),
+) -> Rect {
+    rect()
+        .spacing(10.)
+        .child(FontFamilyMenu {
+            id: text.id,
+            font_family: text.font_family.clone(),
+            families,
+            focus: font_family_focus,
+            store,
+            dispatcher,
+        })
+        .child(FontSizeField {
+            id: text.id,
+            font_size: text.font_size,
+            focus: font_size_focus,
+            store,
+            dispatcher,
+        })
+        .child(TextColorField {
+            id: text.id,
+            color: text.color,
+            focus: text_color_focus,
+            store,
+            dispatcher,
+        })
 }
 
 fn shadow_choice(

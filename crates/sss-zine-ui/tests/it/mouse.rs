@@ -8,7 +8,9 @@ use super::leaving::press_discard;
 use super::saving::{FakeDialog, show};
 use super::selection::{click_item, frame_areas};
 use super::sheet_view::{Area, assert_near, label_area, send_shift, show_sheet};
-use super::text::{add_sample_text_without_its_dialog, click, items, press_add_text};
+use super::text::{
+    add_sample_text, add_sample_text_without_its_dialog, click, items, press_add_text,
+};
 use super::typing::{press, shown_texts, type_characters};
 
 fn sheet_with_two_lines(dir: &TempDir, sheet: (u32, u32)) -> TestingRunner {
@@ -532,7 +534,7 @@ fn pressing_the_empty_part_of_the_frame_moves_the_focus_to_the_text_object() {
 fn shift_released_outside_the_text_object_does_not_extend_the_next_click() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
-    add_sample_text_without_its_dialog(&mut runner);
+    add_sample_text(&mut runner);
     send_shift(&mut runner, KeyboardEventName::KeyDown, Modifiers::SHIFT);
     focus_field(&mut runner);
     send_shift(&mut runner, KeyboardEventName::KeyUp, Modifiers::SHIFT);
