@@ -1207,7 +1207,7 @@ impl SelectedImage<'_> {
                 ratio,
             } => {
                 assert!(
-                    ratio.0 > 0. && ratio.1 > 0.,
+                    ratio.0 >= 1. && ratio.1 >= 1.,
                     "contract: the ratio of a resize has no zero"
                 );
                 let image = self.image_mut();
