@@ -9,6 +9,7 @@ use super::background_image::is_disabled;
 use super::exporting::export;
 use super::saving::FakeDialog;
 use super::selection::frame_areas;
+use super::shadow_color::picker_code;
 use super::sheet_size_dialog::{
     color_code_area, color_code_field, fields, mouse_at, press_down, send_in_one_batch,
     type_color_code, typed_character,
@@ -412,4 +413,17 @@ fn valid_key_after_create_in_the_same_batch_does_not_change_the_sheet() {
     send_in_one_batch(&mut runner, events);
 
     assert_eq!(sheet_color(&mut runner), RED);
+}
+
+// 色のコードの欄に打った色のあとに、色を選ぶ部品を開くと、部品は、その色から始まる。部品の中の色のコードのボタンは、打った色のコードを示す。
+#[test]
+fn picker_starts_from_the_typed_color_code() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = start_new_sheet(dir.path(), WINDOW, 1., cancelled_dialogs());
+    type_color_code(&mut runner, "0000ff");
+
+    let picker = picker_area(&runner);
+    click(&mut runner, (picker.left + 20., picker.top + 12.));
+
+    assert_eq!(picker_code(&runner).as_deref(), Some("#0000FF"));
 }

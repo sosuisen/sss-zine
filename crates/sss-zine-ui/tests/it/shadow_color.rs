@@ -41,6 +41,14 @@ fn picker(runner: &TestingRunner) -> Option<Area> {
         .next()
 }
 
+pub(super) fn picker_code(runner: &TestingRunner) -> Option<String> {
+    runner.find(|_, element| {
+        Label::try_downcast(element)
+            .filter(|label| label.text.starts_with('#') && label.text.len() == 7)
+            .map(|label| label.text.to_string())
+    })
+}
+
 fn press_title(runner: &mut TestingRunner) {
     let dialog = dialog_area(runner);
     click(runner, (dialog.left + 40., dialog.top + 16.));
@@ -182,4 +190,50 @@ fn swatch_stays_in_place_and_opens_nothing_while_a_modal_dialog_is_shown() {
     assert_eq!(during, before);
     click(&mut runner, during.0.center());
     assert!(picker(&runner).is_none());
+}
+
+// 影の色のコードの欄に打った色のあとに、色を選ぶ部品を開くと、部品は、その色から始まる。部品の中の色のコードのボタンは、打った色のコードを示す。
+#[test]
+fn picker_starts_from_the_typed_shadow_color() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = show_one(&dir);
+    type_into(&mut runner, COLOR_CODE, "0000ff");
+
+    let swatch = swatch(&runner);
+    click(&mut runner, swatch.center());
+
+    assert_eq!(picker_code(&runner).as_deref(), Some("#0000FF"));
+}
+
+// 色を選ぶ部品で続けて2回色を選んでも、部品は開いたままで、部品の中の色のコードは、色のコードの欄と同じである。
+#[test]
+fn picker_stays_open_and_follows_the_picks() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = show_one(&dir);
+    let swatch = swatch(&runner);
+    click(&mut runner, swatch.center());
+    let picker = picker(&runner).expect("the picker is not open");
+
+    click(&mut runner, (picker.right() - 18., picker.top + 18.));
+    click(&mut runner, (picker.left + 18., picker.top + 130.));
+
+    let code = input(&runner, COLOR_CODE).text.to_uppercase();
+    assert_eq!(picker_code(&runner), Some(code));
+}
+
+// 部品で色を選んで閉じたあと、色のコードの欄に元の色を打ち、部品を開き直すと、部品は、その元の色から始まる。
+#[test]
+fn picker_starts_from_the_first_color_typed_back_after_a_pick() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = show_one(&dir);
+    let swatch = swatch(&runner);
+    click(&mut runner, swatch.center());
+    let picker = picker(&runner).expect("the picker is not open");
+    click(&mut runner, (picker.right() - 18., picker.top + 18.));
+    press_title(&mut runner);
+
+    type_into(&mut runner, COLOR_CODE, "999999");
+    click(&mut runner, swatch.center());
+
+    assert_eq!(picker_code(&runner).as_deref(), Some("#999999"));
 }
