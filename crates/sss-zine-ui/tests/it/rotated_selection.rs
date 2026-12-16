@@ -238,7 +238,7 @@ fn click_on_a_turned_text_places_the_caret_where_it_is_pressed() {
     let dir = TempDir::new().unwrap();
     let mut runner = selected_text(&dir, 90);
 
-    click_on_sheet(&mut runner, turned((152., 200.), TEXT_CENTER, 90.));
+    click_on_sheet(&mut runner, turned((152., 185.), TEXT_CENTER, 90.));
     assert_eq!(shown_texts(&runner)[0].cursor, Some(0));
 
     click_on_sheet(&mut runner, turned((440., 200.), TEXT_CENTER, 90.));
