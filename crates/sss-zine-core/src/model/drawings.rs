@@ -116,19 +116,20 @@ impl Model {
             .pending_call
             .take_if(|call| matches!(call, PendingCall::AddDraw { .. }))
         {
-            let size = match result {
-                Ok(Drawing { size, .. }) => size,
+            let first = match result {
+                Ok(drawing) => drawing,
                 Err(failure) => {
                     self.add_drawing_failure = Some(AddDrawingFailure::Draw(failure));
                     return Vec::new();
                 }
             };
-            let frame = FrameSize::new(frame_side(size.width), frame_side(size.height));
+            let frame = FrameSize::new(frame_side(first.size.width), frame_side(first.size.height));
             self.pending_call = Some(PendingCall::AddFramedDraw {
                 plugin: plugin.clone(),
                 plugin_version,
                 fields,
                 arguments: arguments.clone(),
+                first,
             });
             return vec![Effect::File(FileEffect::CallDraw {
                 plugin,
@@ -142,17 +143,12 @@ impl Model {
             plugin_version,
             fields,
             arguments,
+            first,
         }) = self.pending_call.take()
         else {
             panic!("contract: DrawReturned must arrive after CallDraw");
         };
-        let Drawing { svg, size } = match result {
-            Ok(drawing) => drawing,
-            Err(failure) => {
-                self.add_drawing_failure = Some(AddDrawingFailure::Draw(failure));
-                return Vec::new();
-            }
-        };
+        let Drawing { svg, size } = result.unwrap_or(first);
         let sheet = self
             .sheet
             .as_mut()
