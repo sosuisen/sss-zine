@@ -660,9 +660,9 @@ fn escape_closes_the_dialog() {
     assert!(!is_dialog_shown(&runner));
 }
 
-// ツールバーの文字の色のコードの欄にフォーカスがあるときにEscを押すと、書式のダイアログは閉じない。次のEscで閉じる。
+// 文字の色のコードの欄にフォーカスがあるときにEscを押すと、書式のダイアログは閉じない。次のEscで閉じる。
 #[test]
-fn escape_with_a_toolbar_field_focused_keeps_the_dialog_once() {
+fn escape_with_the_text_color_code_focused_keeps_the_dialog_once() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir, &FakeDialog::default());
     let code = group_area(&runner, "文字の色のコード").unwrap().center();
