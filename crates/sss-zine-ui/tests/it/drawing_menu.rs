@@ -88,6 +88,74 @@ fn subfolders_are_submenus_with_the_folder_names() {
 
 pub(super) const DRAWING_OBJECT: &str = "描画オブジェクト";
 
+const OPENS_A_SUBMENU: &str = "サブメニューを開く";
+
+fn row_of(runner: &TestingRunner, text: &str) -> Area {
+    let name = shown(runner, text).unwrap_or_else(|| panic!("missing: {text}"));
+    role_areas(runner, AccessibilityRole::MenuItem)
+        .into_iter()
+        .find(|item| item.contains(name.center()))
+        .unwrap_or_else(|| panic!("missing the row of {text}"))
+}
+
+fn assert_mark_at_the_right_end(mark: &Area, runner: &TestingRunner, text: &str) {
+    let name = shown(runner, text).unwrap();
+    let row = row_of(runner, text);
+    assert!(mark.width > 0. && mark.height > 0., "{mark:?}");
+    assert!(name.right() <= mark.left, "{name:?} {mark:?}");
+    assert!(mark.right() <= row.right(), "{mark:?} {row:?}");
+    assert!(
+        row.right() - mark.right() < mark.width * 1.5,
+        "{mark:?} {row:?}"
+    );
+    assert!(
+        row.top <= mark.top && mark.bottom() <= row.bottom(),
+        "{mark:?} {row:?}"
+    );
+    assert!(
+        (mark.center().1 - row.center().1).abs() <= 1.,
+        "{mark:?} {row:?}"
+    );
+}
+
+// フォルダーの項目には、行の右端に、サブメニューが開くことを示すアイコンがある。描画関数の項目には、ない。サブメニューの中のフォルダーにも、同じようにある。
+#[test]
+fn folders_have_a_mark_at_the_right_end_of_their_rows() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    put(dir.path(), "shapes/round/circle.wasm", b"sample");
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+
+    open_menu(&mut runner);
+    let marks = labelled_areas(&runner, OPENS_A_SUBMENU);
+    assert_eq!(marks.len(), 1, "{marks:?}");
+    assert_mark_at_the_right_end(&marks[0], &runner, "shapes");
+    assert!(!row_of(&runner, PROBE_NAME).contains(marks[0].center()));
+
+    press(&mut runner, "shapes");
+    let marks = labelled_areas(&runner, OPENS_A_SUBMENU);
+    assert_eq!(marks.len(), 2, "{marks:?}");
+    let inner = marks
+        .iter()
+        .find(|mark| row_of(&runner, "round").contains(mark.center()))
+        .expect("missing the mark of the inner folder");
+    assert_mark_at_the_right_end(inner, &runner, "round");
+}
+
+// フォルダーの項目は、アイコンの上を押しても、サブメニューが開く。
+#[test]
+fn pressing_the_mark_of_a_folder_opens_its_submenu() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "shapes/circle.wasm", b"sample");
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    open_menu(&mut runner);
+
+    let mark = labelled_areas(&runner, OPENS_A_SUBMENU)[0];
+    click(&mut runner, mark.center());
+
+    assert!(shown(&runner, "circle.wasm").is_some());
+}
+
 // メニューの描画関数を選ぶと、その描画関数の描画オブジェクトが、台紙とオブジェクトパネルに加わる。メニューは閉じる。
 #[test]
 fn choosing_a_drawing_function_adds_its_drawing() {
