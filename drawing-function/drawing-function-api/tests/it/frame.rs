@@ -10,6 +10,14 @@ fn a_frame_size_is_made_from_a_width_and_a_height_from_1_to_16384() {
     }
 }
 
+// 枠の大きさは、1から16384までの小数を持てる。
+#[test]
+fn a_frame_size_holds_fractions_from_1_to_16384() {
+    let frame = FrameSize::new(1.25, 16383.99).unwrap();
+
+    assert_eq!((frame.width(), frame.height()), (1.25, 16383.99));
+}
+
 // 幅か高さが0か16385の枠の大きさは、作れない。
 #[test]
 fn a_frame_size_with_a_side_of_0_or_16385_cannot_be_made() {
