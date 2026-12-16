@@ -5,6 +5,7 @@
 use drawing_function_sdk::{Arguments, Draw};
 use freya::prelude::*;
 
+pub mod export;
 mod fields;
 pub mod model;
 mod picture;
