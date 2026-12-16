@@ -359,26 +359,40 @@ fn shadow_outside_the_frame_of_a_half_opaque_text_is_not_cut_in_the_png() {
     assert!(below_the_frame > 100, "{below_the_frame}");
 }
 
-fn ink_rows(dir: &TempDir, opacity: u32) -> (u32, u32) {
-    let path = zine(
-        dir.path(),
-        "",
-        &[format!(
-            r##"{{"type": "text", "x": 100, "y": 150, "width": 400, "height": 60, "font_size": 96, "italic": true, "line_height": 50, "color": "#000000", "text": "Hgjq", "opacity": {opacity}}}"##
-        )],
-        &[],
+#[derive(Clone, Copy)]
+enum Place {
+    Sheet,
+    Png,
+}
+
+fn picture_of_the_sheet(dir: &TempDir, object: String, place: Place) -> (RgbImage, (f32, f32)) {
+    let path = zine(dir.path(), "", &[object], &[]);
+    let dialog = FakeDialog::default();
+    dialog.export(Some(dir.path().join("sample.png")));
+    let mut runner = opened(dir, path, &dialog);
+    match place {
+        Place::Sheet => {
+            let sheet = sheet_area(&runner);
+            (rendered(&mut runner), (sheet.left, sheet.top))
+        }
+        Place::Png => (
+            DynamicImage::ImageRgba8(export(&mut runner, dir)).to_rgb8(),
+            (0., 0.),
+        ),
+    }
+}
+
+fn ink_rows(text: &str, opacity: u32, place: Place) -> (u32, u32) {
+    let dir = TempDir::new().unwrap();
+    let object = format!(
+        r##"{{"type": "text", "x": 100, "y": 100, "width": 400, "height": 60, "font_size": 48, "italic": true, "color": "#000000", {text}, "opacity": {opacity}}}"##
     );
-    let mut runner = opened(dir, path, &FakeDialog::default());
-    let sheet = sheet_area(&runner);
-    let picture = rendered(&mut runner);
+    let (picture, (left, top)) = picture_of_the_sheet(&dir, object, place);
     let rows: Vec<u32> = (0..400)
         .filter(|&y| {
             (0..600).any(|x| {
                 let pixel = picture
-                    .get_pixel(
-                        (sheet.left + x as f32) as u32,
-                        (sheet.top + y as f32) as u32,
-                    )
+                    .get_pixel((left + x as f32) as u32, (top + y as f32) as u32)
                     .0;
                 (0..3).any(|i| (i32::from(pixel[i]) - i32::from(BACK[i])).abs() > 40)
             })
@@ -387,15 +401,29 @@ fn ink_rows(dir: &TempDir, opacity: u32) -> (u32, u32) {
     (rows[0], rows[rows.len() - 1])
 }
 
-// 行の高さが50%で、字の上や下が枠の外にはみ出すテキストオブジェクトも、不透明度が50%のとき、100%のときと同じ高さまで描かれる。
-#[test]
-fn glyphs_outside_the_frame_of_a_half_opaque_text_are_not_cut() {
-    let (top, bottom) = ink_rows(&TempDir::new().unwrap(), 100);
+fn assert_same_rows(text: &str, place: Place) {
+    let (top, bottom) = ink_rows(text, 100, place);
 
-    let (half_top, half_bottom) = ink_rows(&TempDir::new().unwrap(), 50);
+    let (half_top, half_bottom) = ink_rows(text, 50, place);
 
     assert!(half_top <= top + 2, "{half_top} {top}");
     assert!(half_bottom + 2 >= bottom, "{half_bottom} {bottom}");
+}
+
+const SHORT_LINES: &str = r#""line_height": 50, "text": "Hgjq""#;
+const OVERFLOWING_LINES: &str = r#""text": "H\nH\nH\nHgjq""#;
+
+// 行の高さが50%で、字の上や下が枠の外にはみ出すテキストオブジェクトも、不透明度が50%のとき、100%のときと同じ高さまで描かれる。
+#[test]
+fn glyphs_outside_the_frame_of_a_half_opaque_text_are_not_cut() {
+    assert_same_rows(SHORT_LINES, Place::Sheet);
+}
+
+// 枠の高さより行が多く、枠の下に2行以上はみ出すテキストオブジェクトも、不透明度が50%のとき、100%のときと同じ行まで描かれる。台紙でも、書き出したPNGでも同じである。
+#[test]
+fn lines_below_the_frame_of_a_half_opaque_text_are_drawn() {
+    assert_same_rows(OVERFLOWING_LINES, Place::Sheet);
+    assert_same_rows(OVERFLOWING_LINES, Place::Png);
 }
 
 fn deselect_by_clicking_the_lower(runner: &mut TestingRunner) {
