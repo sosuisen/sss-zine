@@ -1,5 +1,5 @@
 use drawing_function_api::{
-    Argument, Field, FieldType, SvgSize, UsageInfo, ValidationError, Value,
+    Argument, Field, FieldType, FrameSize, SvgSize, UsageInfo, ValidationError, Value,
 };
 use sss_zine_core::{
     AddDrawingFailure, DrawFailure, Drawing, DrawingFields, DrawingFunction,
@@ -371,7 +371,7 @@ pub(super) fn change_value(model: &mut Model, name: &str, value: Value) -> Vec<E
         })
 }
 
-// 入力欄の値が変わると、入力欄のすべての値を引数にして、描画オブジェクトのプラグインバージョンで`draw`を呼ぶエフェクトが返る。
+// 入力欄の値が変わると、入力欄のすべての値を引数にして、描画オブジェクトのプラグインバージョンと今の枠の大きさで`draw`を呼ぶエフェクトが返る。
 #[test]
 fn changed_value_calls_draw_with_all_the_values() {
     let mut model = model_with_functions();
@@ -388,6 +388,7 @@ fn changed_value_calls_draw_with_all_the_values() {
                 argument("points", Value::Integer(8)),
                 argument("seed", Value::Seed(7)),
             ],
+            frame: FrameSize::new(200, 100),
         })]
     );
 }
