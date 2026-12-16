@@ -381,3 +381,41 @@ fn a_gif_gives_the_size_that_holds_its_screen_and_its_first_frame() {
     );
     assert_eq!(amount_of(&gif(37, 23)), Ok(LARGEST));
 }
+
+// 形式の見出しが途中で食い違うもの（PNGの署名、GIFの版、RIFFの種類、WebPの区切り、BMPの負の幅）と、Base64でない`%`は、4096×4096として数える。
+#[test]
+fn headers_that_go_wrong_halfway_and_bad_percent_escapes_count_as_4096_by_4096() {
+    let mut not_png = png(37, 23);
+    not_png[3] = b'X';
+    let mut not_gif = gif_with_a_frame((37, 23), (0, 0, 37, 23), &[]);
+    not_gif[4] = b'8';
+    let mut not_webp = riff(&vp8l(37, 23));
+    not_webp[8..12].copy_from_slice(b"WAVE");
+    let mut alpha = riff(&vp8l(37, 23));
+    alpha[12..16].copy_from_slice(b"ALPH");
+    for image in [
+        not_png,
+        not_gif,
+        not_webp,
+        alpha,
+        bmp(&info_header(-37, 23)),
+    ] {
+        assert_eq!(amount_of(&image), Ok(LARGEST), "{image:?}");
+    }
+    let encoded = base64(&png(37, 23));
+    for url in [
+        format!("data:image/png;base64,%zz{encoded}"),
+        "data:image/png;base64,%4".to_owned(),
+    ] {
+        assert_eq!(amount_of_url(&url), Ok(LARGEST), "{url:.60}");
+    }
+}
+
+// JPEGの、長さを持たない区切り（RSTやTEM）は、飛ばして先を読む。
+#[test]
+fn a_jpeg_skips_the_segments_without_a_length() {
+    assert_eq!(
+        amount_of(&jpeg(37, 23, 0xc0, &[0xff, 0xd0, 0xff, 0x01])),
+        Ok(3)
+    );
+}
