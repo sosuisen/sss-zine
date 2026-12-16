@@ -1,6 +1,6 @@
 use drawing_function_api::{FrameSize, UsageInfo, Value, limits};
 
-use super::{MAX_FRAME_SIDE, Model, Selection};
+use super::{Model, Selection};
 use crate::{
     AddDrawingFailure, DrawFailure, Drawing, DrawingFields, DrawingObject, DrawingPanel,
     DrawingSelectedEvent, Effect, FileEffect, Object, ObjectId, Opacity, UsageFailure,
@@ -292,7 +292,10 @@ impl SelectedDrawing<'_> {
 }
 
 fn frame_side(length: f64) -> u32 {
-    length.round().clamp(1., f64::from(MAX_FRAME_SIDE)) as u32
+    length.round().clamp(
+        f64::from(limits::FRAME_SIZE_MIN),
+        f64::from(limits::FRAME_SIZE_MAX),
+    ) as u32
 }
 
 fn frame_size(width: u32, height: u32) -> Option<FrameSize> {
