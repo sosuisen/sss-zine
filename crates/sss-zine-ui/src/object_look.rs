@@ -33,20 +33,6 @@ struct Turn {
     paper: (f32, f32),
 }
 
-#[derive(Clone, Copy, Debug)]
-struct Extent {
-    left: f32,
-    top: f32,
-    right: f32,
-    bottom: f32,
-}
-
-impl Extent {
-    fn size(self) -> Size2D {
-        Size2D::new(self.right - self.left, self.bottom - self.top)
-    }
-}
-
 impl Turn {
     fn center(self) -> (f32, f32) {
         (self.at.0 + self.frame.0 / 2., self.at.1 + self.frame.1 / 2.)
@@ -64,56 +50,45 @@ impl Turn {
         self.sin_cos().1 < 0.
     }
 
-    fn extent(self, height: f32) -> Extent {
+    fn cover(self, height: f32) -> Size2D {
         let (sin, cos) = self.sin_cos();
-        let (half_width, half_height) = (self.frame.0 / 2., self.frame.1 / 2.);
-        let corners = [-half_width, half_width]
-            .into_iter()
-            .flat_map(|x| [-half_height, height - half_height].map(|y| (x, y)))
-            .map(|(x, y)| (x * cos - y * sin, x * sin + y * cos));
-        corners.fold(
-            Extent {
-                left: f32::MAX,
-                top: f32::MAX,
-                right: f32::MIN,
-                bottom: f32::MIN,
-            },
-            |extent, (x, y)| Extent {
-                left: extent.left.min(x),
-                top: extent.top.min(y),
-                right: extent.right.max(x),
-                bottom: extent.bottom.max(y),
-            },
-        )
+        let (sin, cos) = (sin.abs(), cos.abs());
+        let width = self.frame.0;
+        Size2D::new(width * cos + height * sin, width * sin + height * cos)
+    }
+
+    fn half_cover(self) -> (f32, f32) {
+        let cover = self.cover(self.frame.1);
+        (cover.width / 2., cover.height / 2.)
     }
 
     fn position(self) -> Position {
-        let extent = self.extent(self.frame.1);
+        let (half_width, half_height) = self.half_cover();
         let (x, y) = self.center();
         let position = Position::new_absolute();
         let position = if self.grows_left() {
-            position.right(self.paper.0 - x - extent.right)
+            position.right(self.paper.0 - x - half_width)
         } else {
-            position.left(x + extent.left)
+            position.left(x - half_width)
         };
         if self.grows_up() {
-            position.bottom(self.paper.1 - y - extent.bottom)
+            position.bottom(self.paper.1 - y - half_height)
         } else {
-            position.top(y + extent.top)
+            position.top(y - half_height)
         }
     }
 
     fn center_in(self, area: Area) -> (f32, f32) {
-        let extent = self.extent(self.frame.1);
+        let (half_width, half_height) = self.half_cover();
         let x = if self.grows_left() {
-            area.max_x() - extent.right
+            area.max_x() - half_width
         } else {
-            area.min_x() - extent.left
+            area.min_x() + half_width
         };
         let y = if self.grows_up() {
-            area.max_y() - extent.bottom
+            area.max_y() - half_height
         } else {
-            area.min_y() - extent.top
+            area.min_y() + half_height
         };
         (x, y)
     }
@@ -220,7 +195,7 @@ impl ElementExt for Looked {
         let mut layout = self.inner.layout().into_owned();
         layout.layout.position = turn.position();
         if self.look.is_bounded {
-            let size = turn.extent(turn.frame.1).size();
+            let size = turn.cover(turn.frame.1);
             layout.layout.width = Size::px(size.width);
             layout.layout.height = Size::px(size.height);
         } else {
@@ -268,7 +243,7 @@ impl ElementExt for Looked {
         } else {
             size.height.max(turn.frame.1)
         };
-        Some((turn.extent(height).size(), data))
+        Some((turn.cover(height), data))
     }
 
     fn should_hook_measurement(&self) -> bool {
