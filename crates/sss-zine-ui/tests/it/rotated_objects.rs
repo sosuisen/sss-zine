@@ -82,6 +82,15 @@ pub(super) fn text_file(dir: &TempDir, frame: (i32, i32, u32, u32), extra: &str)
     zine(dir.path(), "", &[object], &[])
 }
 
+fn lines_file(dir: &TempDir, frame: (i32, i32, u32, u32), extra: &str) -> PathBuf {
+    let (x, y, width, height) = frame;
+    let object = format!(
+        r##"{{"type": "text", "x": {x}, "y": {y}, "width": {width}, "height": {height}, "font_size": 48, "bold": true, "color": "{}", "text": "H\nH\nH"{extra}}}"##,
+        hex(INK)
+    );
+    zine(dir.path(), "", &[object], &[])
+}
+
 struct Picture {
     pixels: RgbImage,
     origin: (f32, f32),
@@ -273,6 +282,21 @@ fn turned_text_whose_frame_is_outside_the_sheet_is_drawn_where_it_comes_in() {
     let (left, top, right, bottom) = picture.box_of(INK).expect("no ink is drawn");
     assert!(
         top < 10. && bottom > 60.,
+        "{left}, {top}, {right}, {bottom}"
+    );
+}
+
+// 枠からはみ出したテキストの行も、回したテキストと一緒に描かれる。台紙の下の外にある枠の、はみ出した行は、180度回すと台紙に入る。
+#[test]
+fn overflowing_lines_of_a_turned_text_are_drawn_where_they_come_in() {
+    let dir = TempDir::new().unwrap();
+    let file = lines_file(&dir, (100, 410, 400, 20), r#", "rotation": 180"#);
+
+    let picture = Picture::of_sheet(&dir, file);
+
+    let (left, top, right, bottom) = picture.box_of(INK).expect("no ink is drawn");
+    assert!(
+        top < 330. && bottom > 390.,
         "{left}, {top}, {right}, {bottom}"
     );
 }
