@@ -85,6 +85,7 @@ fn menu_button(family: Option<&str>, focus: AccessibilityId, inside: PressedInsi
         .padding((6., 10.))
         .corner_radius(6.)
         .background((90, 90, 90))
+        .color((255, 255, 255))
         .on_press(move |event: Event<PressEventData>| {
             toggle(focus);
             event.prevent_default();
