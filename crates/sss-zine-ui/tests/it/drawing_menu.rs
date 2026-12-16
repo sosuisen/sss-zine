@@ -69,9 +69,9 @@ fn divider_is_painted_as_a_vertical_line_in_another_color_than_the_toolbar() {
     );
 }
 
-// 「図形を追加」のメニューとサブメニューは、ツールバーより下に、窓の中に収まって出る。
+// 「図形を追加」のメニューとサブメニューは、ツールバーの「図形を追加」のボタンより下に、窓の中に収まって出る。
 #[test]
-fn menu_and_submenu_open_below_the_toolbar_inside_the_window() {
+fn menu_and_submenu_open_below_the_add_shape_button_inside_the_window() {
     let dir = TempDir::new().unwrap();
     put(dir.path(), "shapes/round/circle.wasm", b"sample");
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
@@ -79,7 +79,7 @@ fn menu_and_submenu_open_below_the_toolbar_inside_the_window() {
     press(&mut runner, "shapes");
     press(&mut runner, "round");
 
-    let toolbar = labelled_areas(&runner, TOOLBAR)[0];
+    let button = add_shape_button(&runner);
     let window = Area {
         left: 0.,
         top: 0.,
@@ -89,7 +89,7 @@ fn menu_and_submenu_open_below_the_toolbar_inside_the_window() {
     let menus = role_areas(&runner, AccessibilityRole::Menu);
     assert_eq!(menus.len(), 3, "{menus:?}");
     for menu in menus {
-        assert!(menu.top >= toolbar.bottom() - 1., "{menu:?} {toolbar:?}");
+        assert!(menu.top >= button.bottom() - 1., "{menu:?} {button:?}");
         assert!(is_inside(window, menu), "{menu:?}");
     }
     assert!(shown(&runner, "circle.wasm").is_some());
