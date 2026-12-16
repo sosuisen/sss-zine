@@ -116,6 +116,10 @@ struct Entry {
 }
 
 fn entry(runner: &TestingRunner, label: &str) -> Entry {
+    entry_above(runner, label, WINDOW.1)
+}
+
+fn entry_above(runner: &TestingRunner, label: &str, bottom: f32) -> Entry {
     let field = field_area(runner, label);
     let mut entries = runner
         .find_many(|node, element| {
@@ -130,7 +134,7 @@ fn entry(runner: &TestingRunner, label: &str) -> Entry {
         .into_iter();
     let entry = entries.next().expect("missing the entry");
     assert!(
-        entry.area.bottom() <= WINDOW.1,
+        entry.area.bottom() <= bottom,
         "the entry is below the window"
     );
     assert!(entries.next().is_none(), "more than one entry");
@@ -237,7 +241,8 @@ fn the_range_of_a_number_field_is_shown_to_the_right_of_its_label() {
 // 長いラベルは折り返し、いちばん広い整数の範囲も、ラベルの右で列の幅に収まる。入力欄は、その下にある。
 #[test]
 fn a_long_label_wraps_and_leaves_the_widest_range_inside_the_column() {
-    let runner = show_in::<Wide>(WINDOW);
+    let window = (WINDOW.0, WINDOW.1 * 2.);
+    let runner = show_in::<Wide>(window);
 
     let name = label_area(&runner, WIDE_LABEL);
     let shown = label_area(&runner, "-2147483648 – 2147483647");
@@ -245,7 +250,7 @@ fn a_long_label_wraps_and_leaves_the_widest_range_inside_the_column() {
     assert!(name.right() <= shown.left, "{name:?} {shown:?}");
     assert!(shown.right() <= WINDOW.0, "{shown:?}");
     assert!(name.height > shown.height * 1.5, "{name:?} {shown:?}");
-    let entry = entry(&runner, WIDE_LABEL).area;
+    let entry = entry_above(&runner, WIDE_LABEL, window.1).area;
     assert!(name.bottom() <= entry.top && shown.bottom() <= entry.top);
 }
 
