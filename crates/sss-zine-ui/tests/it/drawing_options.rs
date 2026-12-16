@@ -101,6 +101,20 @@ fn closed_dialog_stays_closed_until_the_drawing_is_selected_again() {
     assert!(options_dialog(&runner).is_none());
 }
 
+// 入力欄にフォーカスがあるときにEscを押しても、ダイアログは閉じない。
+#[test]
+fn escape_in_a_field_leaves_the_dialog_open() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_drawing(&dir);
+    reveal(&mut runner, "POINTS");
+    let field = input(&runner, "POINTS").area;
+    click(&mut runner, field.center());
+
+    press_escape(&mut runner);
+
+    assert!(options_dialog(&runner).is_some());
+}
+
 // 描画オブジェクトの項目には、「削除」のボタンの左に、同じ行で、「オプション」という名前のボタンがある。
 #[test]
 fn drawing_item_has_an_options_button_left_of_its_delete_button() {
