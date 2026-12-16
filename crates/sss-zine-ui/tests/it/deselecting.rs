@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
@@ -8,6 +6,7 @@ use super::selection::frame_areas;
 use super::sheet_view::{Area, area_of, drop_files, label_area, plain_png, show_sheet};
 use super::text::{add_sample_text, labelled_areas};
 use super::typing::compose;
+use super::waiting::settle;
 
 const DESELECT: &str = "選択解除";
 const OPTIONS: &str = "オプション";
@@ -44,7 +43,7 @@ pub(super) fn button(runner: &TestingRunner, text: &str) -> ButtonState {
 fn press_deselect(runner: &mut TestingRunner) {
     let (x, y) = button(runner, DESELECT).area.center();
     runner.click_cursor((f64::from(x), f64::from(y)));
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    settle(runner);
 }
 
 fn drop_image(runner: &mut TestingRunner, dir: &TempDir) {
@@ -172,7 +171,7 @@ fn pressing_deselect_twice_before_a_redraw_does_not_panic() {
             button: Some(MouseButton::Left),
         });
     }
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    settle(&mut runner);
 
     assert!(frame_areas(&runner).is_empty());
 }
