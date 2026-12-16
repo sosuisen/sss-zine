@@ -106,6 +106,19 @@ fn sheet_size_and_scale_are_below_the_sheet_row_in_the_panel() {
     assert!(size.bottom() <= scale.top, "{size:?} {scale:?}");
 }
 
+// 台紙のサイズは、パネルの横の真ん中に表示される。サイズの文字の数が変わっても、真ん中にある。
+#[test]
+fn sheet_size_is_centred_in_the_panel() {
+    let dir = TempDir::new().unwrap();
+
+    for (sheet, text) in [((300, 200), "300px × 200px"), ((16000, 9), "16000px × 9px")] {
+        let runner = show_sheet(dir.path(), (1024., 768.), sheet);
+        let panel = panel_area(&runner);
+        let size = label_area(&runner, |label| label == text).expect("missing the size");
+        assert_near(size.center().0, panel.center().0);
+    }
+}
+
 // 項目が多くてパネルがスクロールするときも、台紙のサイズの行は「台紙」の行の下にあり、その下の表示倍率の行は、パネルの一番下にある。
 #[test]
 fn sheet_size_and_scale_stay_at_the_bottom_of_the_panel_while_the_items_scroll() {
