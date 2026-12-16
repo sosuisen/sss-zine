@@ -215,11 +215,18 @@ mod counts {
     thread_local! {
         pub(super) static SVG_READS: Cell<usize> = const { Cell::new(0) };
         pub(super) static BITMAP_DRAWS: Cell<usize> = const { Cell::new(0) };
+        pub(super) static DIRECT_PAINTS: Cell<usize> = const { Cell::new(0) };
     }
 
     /// Returns how many times the screens on this thread have drawn the bitmap of a drawing object.
     pub fn bitmap_draws() -> usize {
         BITMAP_DRAWS.get()
+    }
+
+    /// Returns how many times the screens on this thread have painted a drawing object straight
+    /// onto the canvas of the window.
+    pub fn direct_paints() -> usize {
+        DIRECT_PAINTS.get()
     }
 
     /// Returns how many times the screens on this thread have read the SVG of a drawing object.
@@ -229,7 +236,7 @@ mod counts {
 }
 
 #[cfg(feature = "testing")]
-pub use counts::{bitmap_draws, svg_reads};
+pub use counts::{bitmap_draws, direct_paints, svg_reads};
 
 fn read_svg(svg: &str) -> Option<Painting> {
     #[cfg(feature = "testing")]
