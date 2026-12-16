@@ -1,7 +1,7 @@
 use std::{any::Any, borrow::Cow, rc::Rc};
 
 use freya::{
-    engine::prelude::{Paint, SaveLayerRec, SkRect},
+    engine::prelude::{BlendMode as SkBlendMode, Paint, SaveLayerRec, SkRect},
     prelude::*,
     torin::prelude::{PostMeasure, Size2D},
 };
@@ -15,11 +15,12 @@ use freya_core::{
     node_id::NodeId,
     tree::DiffModifies,
 };
-use sss_zine_core::{Object, Opacity};
+use sss_zine_core::{BlendMode, Object, Opacity};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) struct Look {
     opacity: Opacity,
+    blend: BlendMode,
     is_bounded: bool,
 }
 
@@ -27,12 +28,21 @@ impl Look {
     pub(crate) fn of(object: &Object) -> Self {
         Self {
             opacity: object.opacity(),
+            blend: object.blend(),
             is_bounded: object.as_text().is_none(),
         }
     }
 
     fn is_plain(self) -> bool {
-        self.opacity == Opacity::FULL
+        self.opacity == Opacity::FULL && self.blend == BlendMode::Normal
+    }
+
+    fn sk_blend(self) -> SkBlendMode {
+        match self.blend {
+            BlendMode::Normal => SkBlendMode::SrcOver,
+            BlendMode::Multiply => SkBlendMode::Multiply,
+            BlendMode::Screen => SkBlendMode::Screen,
+        }
     }
 
     fn alpha(self) -> f32 {
@@ -165,6 +175,7 @@ impl ElementExt for Looked {
         let frame = SkRect::new(area.min_x(), area.min_y(), area.max_x(), area.max_y());
         let mut paint = Paint::default();
         paint.set_alpha_f(look.alpha());
+        paint.set_blend_mode(look.sk_blend());
         let layer = SaveLayerRec::default().paint(&paint);
         let layer = if look.is_bounded {
             layer.bounds(&frame)
