@@ -332,9 +332,8 @@ pub enum Event {
     ///
     /// It can be sent with or without a sheet. It does not change the sheet.
     DrawingFunctionsFolderPressed,
-    /// The folder that
-    /// [`FileEffect::OpenDrawingFunctionsFolder`](crate::FileEffect::OpenDrawingFunctionsFolder)
-    /// named was opened, or could not be opened.
+    /// The folder of the drawing functions was opened, or could not be opened, for
+    /// [`FileEffect::OpenDrawingFunctionsFolder`](crate::FileEffect::OpenDrawingFunctionsFolder).
     ///
     /// See [`Model::has_drawing_functions_folder_failed`](crate::Model::has_drawing_functions_folder_failed).
     DrawingFunctionsFolderOpened {
