@@ -94,7 +94,8 @@ fn row_of(runner: &TestingRunner, text: &str) -> Area {
     let name = shown(runner, text).unwrap_or_else(|| panic!("missing: {text}"));
     role_areas(runner, AccessibilityRole::MenuItem)
         .into_iter()
-        .find(|item| item.contains(name.center()))
+        .filter(|item| item.contains(name.center()))
+        .max_by(|a, b| a.left.total_cmp(&b.left))
         .unwrap_or_else(|| panic!("missing the row of {text}"))
 }
 
@@ -129,15 +130,16 @@ fn folders_have_a_mark_at_the_right_end_of_their_rows() {
     open_menu(&mut runner);
     let marks = labelled_areas(&runner, OPENS_A_SUBMENU);
     assert_eq!(marks.len(), 1, "{marks:?}");
-    assert_mark_at_the_right_end(&marks[0], &runner, "shapes");
-    assert!(!row_of(&runner, PROBE_NAME).contains(marks[0].center()));
+    let outer = marks[0];
+    assert_mark_at_the_right_end(&outer, &runner, "shapes");
+    assert!(!row_of(&runner, PROBE_NAME).contains(outer.center()));
 
     press(&mut runner, "shapes");
     let marks = labelled_areas(&runner, OPENS_A_SUBMENU);
     assert_eq!(marks.len(), 2, "{marks:?}");
     let inner = marks
         .iter()
-        .find(|mark| row_of(&runner, "round").contains(mark.center()))
+        .find(|mark| **mark != outer)
         .expect("missing the mark of the inner folder");
     assert_mark_at_the_right_end(inner, &runner, "round");
 }
