@@ -46,9 +46,12 @@ impl PanelColor {
 }
 
 const HEX_FIELD: usize = 6;
+const OPACITY_FIELD: usize = 7;
+const OPACITY: &str = "A";
+const CHECKER: [(u8, u8, u8); 2] = [(255, 255, 255), (204, 204, 204)];
 
 #[derive(Clone, Copy, PartialEq)]
-pub(crate) struct ColorFocuses([AccessibilityId; 7]);
+pub(crate) struct ColorFocuses([AccessibilityId; 8]);
 
 impl ColorFocuses {
     fn new() -> Self {
@@ -187,7 +190,14 @@ impl Component for ColorPanel {
                     .width(Size::px(SWATCH.0))
                     .height(Size::px(SWATCH.1))
                     .corner_radius(4.)
-                    .background(color_of(value.rgb))
+                    .maybe_child(value.alpha.map(|_| checker(SWATCH.0, SWATCH.1)))
+                    .child(
+                        rect()
+                            .position(Position::new_absolute())
+                            .expanded()
+                            .corner_radius(4.)
+                            .background(swatch_color(value)),
+                    )
                     .on_sized(move |event: Event<SizedEventData>| {
                         preview.set_if_modified(Some(event.area));
                     })
@@ -201,6 +211,10 @@ impl Component for ColorPanel {
     fn render_key(&self) -> DiffKey {
         self.key.clone().or(self.default_key())
     }
+}
+
+fn swatch_color(value: PanelColor) -> Color {
+    color_of(value.rgb).with_a(value.alpha.unwrap_or(u8::MAX))
 }
 
 fn place_of(preview: Area, size: Size2D, window: Area) -> Area {
@@ -497,27 +511,73 @@ impl Channel {
 
 fn channel_rows(picking: &Picking, focuses: ColorFocuses) -> Vec<Element> {
     let hsv = *picking.hsv.read();
-    let rgb = picking.known.read().rgb;
+    let PanelColor { rgb, alpha } = *picking.known.read();
+    let opacity = alpha.map(|alpha| {
+        let picking = picking.clone();
+        ChannelRow {
+            name: OPACITY,
+            max: 100,
+            checkered: true,
+            focus: focuses.0[OPACITY_FIELD],
+            value: (f32::from(alpha) * 100. / 255.).round() as u32,
+            colors: vec![color_of(rgb).with_a(0), color_of(rgb)],
+            on_set: EventHandler::from(move |percent: u32| {
+                let alpha = (percent as f32 * 255. / 100.).round() as u8;
+                let rgb = picking.known.peek().rgb;
+                picking.choose(PanelColor {
+                    rgb,
+                    alpha: Some(alpha),
+                });
+            }),
+        }
+    });
     Channel::ALL
         .into_iter()
         .zip(focuses.0)
         .map(|(channel, focus)| {
             let picking = picking.clone();
             ChannelRow {
-                channel,
+                name: channel.name(),
+                max: channel.max(),
+                checkered: false,
                 focus,
                 value: channel.of(rgb, hsv),
                 colors: channel.colors(rgb, hsv),
                 on_set: EventHandler::from(move |value| channel.apply(&picking, value)),
             }
-            .into_element()
         })
+        .chain(opacity)
+        .map(IntoElement::into_element)
         .collect()
+}
+
+fn checker(width: f32, height: f32) -> Rect {
+    let cell = height / 2.;
+    let count = (width / cell).ceil() as usize;
+    let row = |first: usize| {
+        rect().horizontal().children((0..count).map(|index| {
+            rect()
+                .width(Size::px(cell))
+                .height(Size::px(cell))
+                .background(CHECKER[(index + first) % 2])
+                .into_element()
+        }))
+    };
+    rect()
+        .position(Position::new_absolute())
+        .width(Size::px(width))
+        .height(Size::px(height))
+        .overflow(Overflow::Clip)
+        .corner_radius(4.)
+        .child(row(0))
+        .child(row(1))
 }
 
 #[derive(PartialEq)]
 struct ChannelRow {
-    channel: Channel,
+    name: &'static str,
+    max: u32,
+    checkered: bool,
     focus: AccessibilityId,
     value: u32,
     colors: Vec<Color>,
@@ -530,7 +590,7 @@ impl Component for ChannelRow {
         let mut text = use_shown_text(self.value.to_string(), focus);
         let mut dragging = use_state(|| false);
         let mut area = use_state(Area::default);
-        let (name, max) = (self.channel.name(), self.channel.max());
+        let (name, max) = (self.name, self.max);
         let typed = self.on_set.clone();
         let setter = WritableSetter::new(text, move |entered: String| {
             if *text.peek() == entered {
@@ -552,7 +612,8 @@ impl Component for ChannelRow {
             LinearGradient::new().angle(-90.),
             |gradient, (index, color)| gradient.stop((*color, index as f32 * 100. / last)),
         );
-        let thumb_at = self.value as f32 / max as f32 * area.read().width();
+        let width = area.read().width();
+        let thumb_at = self.value as f32 / max as f32 * width;
         rect()
             .horizontal()
             .width(Size::fill())
@@ -564,8 +625,6 @@ impl Component for ChannelRow {
                 rect()
                     .width(Size::flex(1.))
                     .height(Size::px(BAR_HEIGHT))
-                    .corner_radius(4.)
-                    .background(gradient)
                     .on_sized(move |event: Event<SizedEventData>| area.set_if_modified(event.area))
                     .on_pointer_down({
                         let set_at = set_at.clone();
@@ -585,6 +644,14 @@ impl Component for ChannelRow {
                         }
                     })
                     .on_global_pointer_up(move |_| dragging.set_if_modified(false))
+                    .maybe_child(self.checkered.then(|| checker(width, BAR_HEIGHT)))
+                    .child(
+                        rect()
+                            .position(Position::new_absolute())
+                            .expanded()
+                            .corner_radius(4.)
+                            .background(gradient),
+                    )
                     .child(thumb(thumb_at, BAR_HEIGHT / 2.)),
             )
             .child(
