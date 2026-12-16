@@ -4,6 +4,7 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
     FileDialogs, FontFamilies, NewSheet,
+    drawing_menu::{AddShapeMenu, ShapeMenuState},
     font_family_menu::FontFamilyMenu,
     font_size_field::FontSizeField,
     format_dialog::FormatFocuses,
@@ -20,6 +21,8 @@ const CALLOUT_LAYER: i16 = 900;
 const TOOLBAR_COLOR: (u8, u8, u8) = (60, 60, 60);
 
 const TOOLBAR_HEIGHT: f32 = 56.;
+const DIVIDER_HEIGHT: f32 = 24.;
+const DIVIDER_COLOR: (u8, u8, u8) = (120, 120, 120);
 const TEXT_TOOLS_TOP: f32 = 1.;
 
 #[derive(Clone, Copy)]
@@ -41,6 +44,7 @@ pub(crate) fn toolbar(
     dialogs: State<FileDialogs>,
     new_sheet: NewSheet,
     text_tools: TextTools,
+    shape_menu: ShapeMenuState,
 ) -> Rect {
     let mut toolbar = rect()
         .a11y_role(AccessibilityRole::Toolbar)
@@ -65,7 +69,21 @@ pub(crate) fn toolbar(
         )
         .child(IconButton::new(Icon::Export, "書き出す", move |_| {
             send(store, dispatcher, dialogs, ModelEvent::ExportPressed);
-        }));
+        }))
+        .child(divider())
+        .child(IconButton::new(
+            Icon::AddText,
+            "テキストを追加",
+            move |_| {
+                send(store, dispatcher, dialogs, ModelEvent::AddTextPressed);
+            },
+        ))
+        .child(AddShapeMenu {
+            store,
+            dispatcher,
+            dialogs,
+            state: shape_menu,
+        });
     if let Some(text) = model.selected_object().and_then(Object::as_text) {
         toolbar = toolbar.child(
             text_tools_place().child(
@@ -106,6 +124,15 @@ pub(crate) fn toolbar(
         .width(Size::fill())
         .child(toolbar)
         .child(failure_callouts(model))
+}
+
+fn divider() -> Rect {
+    rect()
+        .a11y_role(AccessibilityRole::Splitter)
+        .a11y_alt("仕切り")
+        .width(Size::px(1.))
+        .height(Size::px(DIVIDER_HEIGHT))
+        .background(DIVIDER_COLOR)
 }
 
 fn text_tools_place() -> Rect {

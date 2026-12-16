@@ -130,6 +130,7 @@ impl Component for SheetView {
                     dialogs,
                     self.new_sheet,
                     text_tools,
+                    panel.shape_menu,
                 ),
                 sheet_area(view, model, sheet, &handles, &text_focuses),
                 object_panel(model, &handles, panel, store, dispatcher, dialogs),
