@@ -19,14 +19,14 @@ use super::sheet_view::{painted_color, plain_png, sheet_area, show_sheet_with_di
 use super::text::{items, labelled_areas};
 use super::zooming::press_with_shortcut_key;
 
-const RED: Rgba<u8> = Rgba([255, 0, 0, 255]);
+pub(super) const RED: Rgba<u8> = Rgba([255, 0, 0, 255]);
 const WHITE: [u8; 3] = [255, 255, 255];
 const WINDOW: (f32, f32) = (1024., 768.);
 const DRAWING: &str = "描画オブジェクト";
 const THUMBNAIL: &str = "サムネイル";
 const SHEET: (u32, u32) = (300, 200);
 const SHEET_WIDTH: f32 = SHEET.0 as f32;
-const FRAME: Frame = Frame {
+pub(super) const FRAME: Frame = Frame {
     x: 22,
     y: 30,
     width: 100,
@@ -35,11 +35,11 @@ const FRAME: Frame = Frame {
 const LEFT_HALF_RED: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 10 10" preserveAspectRatio="xMidYMid meet"><rect width="5" height="10" fill="#ff0000"/></svg>"##;
 
 #[derive(Clone, Copy)]
-struct Frame {
-    x: u32,
-    y: u32,
-    width: u32,
-    height: u32,
+pub(super) struct Frame {
+    pub(super) x: u32,
+    pub(super) y: u32,
+    pub(super) width: u32,
+    pub(super) height: u32,
 }
 
 impl Frame {
@@ -123,7 +123,7 @@ fn png_has_the_picture_stretched_to_the_frame() {
     );
 }
 
-fn opened(dir: &TempDir, svg: &str, display_scale: f64) -> TestingRunner {
+pub(super) fn opened(dir: &TempDir, svg: &str, display_scale: f64) -> TestingRunner {
     let dialog = FakeDialog::opening(file_with_a_drawing(dir.path(), SHEET, FRAME, svg));
     opened_with(dir, &dialog, display_scale)
 }
@@ -152,7 +152,7 @@ fn assert_opened(runner: &TestingRunner) {
     assert_eq!(labelled_areas(runner, DRAWING).len(), 1);
 }
 
-fn color_on_the_sheet(runner: &mut TestingRunner, (x, y): (u32, u32)) -> [u8; 3] {
+pub(super) fn color_on_the_sheet(runner: &mut TestingRunner, (x, y): (u32, u32)) -> [u8; 3] {
     let sheet = sheet_area(runner);
     painted_color(runner, (sheet.left + x as f32, sheet.top + y as f32))
 }
@@ -235,9 +235,9 @@ fn picture_is_drawn_again_when_the_sheet_is_zoomed() {
     }
 }
 
-const RED_SQUARE: &str = r##"<rect width="10" height="10" fill="#ff0000"/>"##;
+pub(super) const RED_SQUARE: &str = r##"<rect width="10" height="10" fill="#ff0000"/>"##;
 
-fn svg_of(body: &str) -> String {
+pub(super) fn svg_of(body: &str) -> String {
     format!(
         r#"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="10" height="10" viewBox="0 0 10 10">{body}</svg>"#
     )

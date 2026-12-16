@@ -1,0 +1,93 @@
+use freya_testing::prelude::*;
+use tempfile::TempDir;
+
+use super::drawing_menu::{PROBE, PROBE_NAME, open_menu, press, put};
+use super::drawing_picture::{RED_SQUARE, opened, svg_of};
+use super::resizing::{HANDLES, assert_changed, drag_handle};
+use super::selection::{click_item, frame_areas};
+use super::sheet_view::{assert_near, label_area, show_sheet};
+use super::text::labelled_areas;
+
+const DRAWING: &str = "描画オブジェクト";
+const MISSING: &str = "プラグインが見つかりません";
+
+fn show_added_drawing(dir: &TempDir) -> TestingRunner {
+    put(dir.path(), "star.wasm", PROBE);
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    open_menu(&mut runner);
+    press(&mut runner, PROBE_NAME);
+    runner
+}
+
+fn show_drawing_of_a_missing_plugin(dir: &TempDir) -> TestingRunner {
+    let mut runner = opened(dir, &svg_of(RED_SQUARE), 1.);
+    click_item(&mut runner, 0);
+    assert!(label_area(&runner, |text| text == MISSING).is_some());
+    runner
+}
+
+// 選択されている描画オブジェクトの選択の枠の、四隅と四辺の中央に、8つのハンドルが出る。ハンドルは、画面の上で8pxの四角で、中心が枠の角か辺の中央にある。
+#[test]
+fn selected_drawing_shows_eight_handles_on_its_frame() {
+    let dir = TempDir::new().unwrap();
+
+    let runner = show_added_drawing(&dir);
+
+    let frame = frame_areas(&runner)[0];
+    for (name, (across, down)) in HANDLES {
+        let handles = labelled_areas(&runner, name);
+        assert_eq!(handles.len(), 1, "{name}");
+        let center = handles[0].center();
+        assert_near(center.0, frame.left + frame.width * across);
+        assert_near(center.1, frame.top + frame.height * down);
+        assert_near(handles[0].width, 8.);
+        assert_near(handles[0].height, 8.);
+    }
+}
+
+// 描画オプションパネルが入力欄を出している描画オブジェクトの、辺のハンドルをドラッグすると、その向きだけ伸び縮みする。描画オブジェクトの絵の枠も、選択の枠に付いて変わる。どのハンドルも、右へ30px、下へ20pxドラッグする。
+#[test]
+fn dragged_side_handle_of_a_drawing_stretches_only_its_own_direction() {
+    let cases = [
+        ("上のハンドル", (0., 20., 0., -20.)),
+        ("右のハンドル", (0., 0., 30., 0.)),
+        ("下のハンドル", (0., 0., 0., 20.)),
+        ("左のハンドル", (30., 0., -30., 0.)),
+    ];
+
+    for (name, change) in cases {
+        let dir = TempDir::new().unwrap();
+        let mut runner = show_added_drawing(&dir);
+        let before = frame_areas(&runner)[0];
+
+        drag_handle(&mut runner, name, (30., 20.));
+
+        let after = frame_areas(&runner)[0];
+        assert_changed(after, before, change, name);
+        assert_changed(
+            labelled_areas(&runner, DRAWING)[0],
+            after,
+            (0., 0., 0., 0.),
+            name,
+        );
+    }
+}
+
+// プラグインが見つからない描画オブジェクトも、ハンドルでリサイズできる。角のハンドルは、画像と同じく、ドラッグを始めたときの枠の縦横の比を保ち、大きく動いたほうに合わせる。反対の角は動かない。枠は、100px×60pxである。
+#[test]
+fn dragged_corner_handle_of_a_drawing_of_a_missing_plugin_keeps_the_ratio() {
+    let cases = [
+        ("右下のハンドル", (40., 10.), (0., 0., 40., 24.)),
+        ("左上のハンドル", (-10., -30.), (-50., -30., 50., 30.)),
+    ];
+
+    for (name, by, change) in cases {
+        let dir = TempDir::new().unwrap();
+        let mut runner = show_drawing_of_a_missing_plugin(&dir);
+        let before = frame_areas(&runner)[0];
+
+        drag_handle(&mut runner, name, by);
+
+        assert_changed(frame_areas(&runner)[0], before, change, name);
+    }
+}
