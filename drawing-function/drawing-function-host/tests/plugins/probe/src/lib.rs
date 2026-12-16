@@ -267,7 +267,7 @@ impl Guest for Probe {
                 },
             )),
             "frame-bound" => match frame {
-                Some(FrameSize { width, height }) if width >= 16384 && height == 1 => {
+                Some(FrameSize { width, height }) if width >= 16384. && height <= 1. => {
                     Ok(svg(200, &"<g/>".repeat(100_000)))
                 }
                 _ => Ok(star(points, ratio, &fill)),
@@ -276,16 +276,16 @@ impl Guest for Probe {
                 Some(FrameSize { width, height }) => solid(
                     width,
                     height,
-                    &format!("#{:02x}{:02x}ff", width % 256, height % 256),
+                    &format!("#{:02x}{:02x}ff", width as u32 % 256, height as u32 % 256),
                 ),
-                None => solid(200, 100, "#ff0000"),
+                None => solid(200., 100., "#ff0000"),
             }),
             _ => Ok(star(points, ratio, &fill)),
         }
     }
 }
 
-fn solid(width: u32, height: u32, fill: &str) -> String {
+fn solid(width: f64, height: f64, fill: &str) -> String {
     format!(
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}"><rect width="{width}" height="{height}" fill="{fill}"/></svg>"#
     )

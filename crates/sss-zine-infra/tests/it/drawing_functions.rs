@@ -340,7 +340,7 @@ fn calling_draw_passes_the_frame_size_to_the_plugin() {
                 name: "mode".to_owned(),
                 value: Value::Choice("frame".to_owned()),
             }],
-            frame: FrameSize::new(300, 200),
+            frame: FrameSize::new(300., 200.),
         })
         .expect("draw has an answer");
 

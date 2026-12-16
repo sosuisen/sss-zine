@@ -194,8 +194,10 @@ fn scale() -> f32 {
 }
 
 fn stretched_frame_size(place: (f32, f32), scale: f32) -> FrameSize {
-    let side =
-        |length: f32| (length.round() as u32).clamp(limits::FRAME_SIZE_MIN, limits::FRAME_SIZE_MAX);
+    let side = |length: f32| {
+        ((f64::from(length) * 100.).round() / 100.)
+            .clamp(limits::FRAME_SIZE_MIN, limits::FRAME_SIZE_MAX)
+    };
     let (width, height) =
         frame(place, None, scale).map_or((1., 1.), |frame| (frame.width, frame.height));
     FrameSize::new(side(width), side(height)).expect("a side within the limits of a frame")

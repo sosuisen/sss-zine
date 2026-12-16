@@ -170,7 +170,7 @@ fn first_draw_of_an_add_calls_draw_again_with_the_frame_size_made_from_the_svg()
                 argument("points", Value::Integer(5)),
                 argument("seed", Value::Seed(7)),
             ],
-            frame: FrameSize::new(151, 100),
+            frame: FrameSize::new(151., 100.),
         })]
     );
     assert_eq!(drawings_of(&model), []);
@@ -503,7 +503,7 @@ fn changed_value_calls_draw_with_all_the_values_and_the_current_frame_size() {
                 argument("points", Value::Integer(8)),
                 argument("seed", Value::Seed(7)),
             ],
-            frame: FrameSize::new(200, 100),
+            frame: FrameSize::new(200., 100.),
         })]
     );
 }
