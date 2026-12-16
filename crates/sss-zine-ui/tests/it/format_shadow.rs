@@ -76,18 +76,18 @@ fn select(runner: &mut TestingRunner, name: &str) {
     click_item(runner, index);
 }
 
-struct Input {
-    area: Area,
+pub(super) struct Input {
+    pub(super) area: Area,
     center: (f32, f32),
-    text: String,
-    is_disabled: bool,
+    pub(super) text: String,
+    pub(super) is_disabled: bool,
 }
 
 fn is_inside(area: Area, (x, y): (f32, f32)) -> bool {
     (area.left..=area.right()).contains(&x) && (area.top..=area.bottom()).contains(&y)
 }
 
-fn input(runner: &TestingRunner, name: &str) -> Input {
+pub(super) fn input(runner: &TestingRunner, name: &str) -> Input {
     let area = group_area(runner, name).unwrap_or_else(|| panic!("missing the field: {name}"));
     runner
         .find_many(|node, element| {
@@ -117,7 +117,7 @@ fn focus(runner: &mut TestingRunner, name: &str) {
     runner.poll(Duration::from_millis(10), Duration::from_millis(300));
 }
 
-fn type_into(runner: &mut TestingRunner, name: &str, text: &str) {
+pub(super) fn type_into(runner: &mut TestingRunner, name: &str, text: &str) {
     focus(runner, name);
     send_in_one_batch(runner, deletes(12));
     send_in_one_batch(runner, backspaces(12));
@@ -161,13 +161,13 @@ fn saved_after(runner: &mut TestingRunner, dir: &TempDir) -> Vec<Shadow> {
     saved_shadows(&dir.path().join("shadows.zine"))
 }
 
-fn show_one(dir: &TempDir) -> (TestingRunner, PathBuf) {
+pub(super) fn show_one(dir: &TempDir) -> (TestingRunner, PathBuf) {
     let saved = dir.path().join("sample.zine");
     let runner = show_with_text(dir, &FakeDialog::answering(saved.clone()));
     (runner, saved)
 }
 
-fn saved_one(runner: &mut TestingRunner, saved: &Path) -> Shadow {
+pub(super) fn saved_one(runner: &mut TestingRunner, saved: &Path) -> Shadow {
     press_save(runner);
     saved_shadows(saved)[0]
 }
