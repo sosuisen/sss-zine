@@ -102,6 +102,17 @@ fn closed_dialog_stays_closed_until_the_drawing_is_selected_again() {
     assert!(options_dialog(&runner).is_none());
 }
 
+// Escを押しても、ダイアログは閉じない。閉じるのは「×」だけである。
+#[test]
+fn escape_leaves_the_dialog_open() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_drawing(&dir);
+
+    press_escape(&mut runner);
+
+    assert!(options_dialog(&runner).is_some());
+}
+
 // 入力欄にフォーカスがあるときにEscを押しても、ダイアログは閉じない。
 #[test]
 fn escape_in_a_field_leaves_the_dialog_open() {
