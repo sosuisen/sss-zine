@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
@@ -13,6 +15,7 @@ use super::saving::FakeDialog;
 use super::selection::click_item;
 use super::sheet_view::{Area, area_of, label_area};
 use super::text::click;
+use super::typing::type_characters;
 
 const OPACITY: &str = "不透明度";
 const NAMES: [&str; 3] = ["通常", "乗算", "スクリーン"];
@@ -236,4 +239,56 @@ fn dialog_of(runner: &TestingRunner, title: &str) -> Area {
             .then(|| area_of(&node))
         })
         .unwrap_or_else(|| panic!("missing the dialog: {title}"))
+}
+
+type Closer = fn(&mut TestingRunner);
+
+// 一覧が開いている間に、一覧の外を押すか、メニューをもう一度押すか、EscかEnterを押すと、一覧は閉じる。合成方法は変わらず、オブジェクトは選択されたままである。
+#[test]
+fn open_list_closes_without_changing_the_blend_mode() {
+    let closers: [(&str, Closer); 4] = [
+        ("press outside", |runner| {
+            let title =
+                label_area(runner, |text| text == "オブジェクト").expect("missing the title");
+            click(runner, title.center());
+        }),
+        ("press the menu", |runner| {
+            let center = blend_menu(runner).area.center();
+            click(runner, center);
+        }),
+        ("escape", |runner| {
+            runner.press_key(Key::Named(NamedKey::Escape));
+        }),
+        ("enter", |runner| {
+            runner.press_key(Key::Named(NamedKey::Enter));
+        }),
+    ];
+    for (name, close) in closers {
+        let dir = TempDir::new().unwrap();
+        let mut runner = opened_with(&dir, Kind::Image, "multiply");
+        click_item(&mut runner, 0);
+        open_menu(&mut runner);
+        assert_eq!(rows(&runner).len(), 3, "{name}");
+
+        close(&mut runner);
+        runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+
+        assert!(rows(&runner).is_empty(), "{name}");
+        assert_eq!(blend_menu(&runner).shown, "乗算", "{name}");
+    }
+}
+
+// テキストオブジェクトを選択したまま一覧で合成方法を選ぶと、フォーカスはテキストオブジェクトに戻り、その後に打った文字は、テキストオブジェクトの文字に足される。
+#[test]
+fn focus_returns_to_the_text_object_after_choosing() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened_with(&dir, Kind::Text, "normal");
+    click_item(&mut runner, 0);
+    runner.sync_and_update();
+
+    choose(&mut runner, "乗算");
+    runner.sync_and_update();
+    type_characters(&mut runner, "a");
+
+    assert_eq!(line_texts(&runner, 0)[1], "HHHHa");
 }
