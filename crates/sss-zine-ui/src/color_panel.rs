@@ -7,6 +7,7 @@ pub(crate) const PANEL: &str = "色を選ぶパネル";
 const SQUARE: &str = "彩度と明度";
 const HUE: &str = "色相";
 const HEX: &str = "HEX";
+const HUE_END: f32 = 359.99;
 const WIDTH: f32 = 260.;
 const SQUARE_HEIGHT: f32 = 140.;
 const BAR_HEIGHT: f32 = 14.;
@@ -86,7 +87,6 @@ enum Drag {
 struct Picking {
     hsv: State<Hsv>,
     known: State<PanelColor>,
-    hex: State<String>,
     on_change: EventHandler<PanelColor>,
 }
 
@@ -121,9 +121,8 @@ impl Picking {
     }
 
     fn show(&self, color: PanelColor) {
-        let (mut known, mut hex) = (self.known, self.hex);
+        let mut known = self.known;
         known.set(color);
-        hex.set(color.code());
     }
 
     fn follow(&self, color: PanelColor) {
@@ -165,7 +164,6 @@ impl Component for ColorPanel {
         let picking = Picking {
             hsv: use_state(|| Hsv::of(value.rgb)),
             known: use_state(|| value),
-            hex: use_state(|| value.code()),
             on_change: self.on_change.clone(),
         };
         let focuses = ColorFocuses::use_shared();
@@ -178,7 +176,7 @@ impl Component for ColorPanel {
         };
         let follower = picking.clone();
         use_side_effect_with_deps(&value, move |&value| follower.follow(value));
-        let window = *Platform::get().current_window().root_size.peek();
+        let window = *Platform::get().current_window().root_size.read();
         let place = preview()
             .zip(size())
             .map(|(preview, size)| place_of(preview, size, Area::from_size(window)));
@@ -244,6 +242,7 @@ fn popup(
         .zip(place)
         .map(|(preview, place)| place.origin - Point2D::new(preview.max_x(), preview.min_y()));
     let mut dragging = drag;
+    let shown = *picking.known.read();
     rect()
         .layer(Layer::Overlay)
         .width(Size::px(0.))
@@ -288,12 +287,17 @@ fn popup(
                         |area: Option<Area>| area.is_none_or(|area| !area.contains(at));
                     if is_outside(place) && is_outside(preview) {
                         open.set(false);
+                        dragging.set_if_modified(Drag::None);
                     }
                 })
                 .child(square_area(picking.clone(), drag, square))
                 .child(hue_bar(picking.clone(), drag, hue))
                 .children(channel_rows(&picking, focuses))
-                .child(hex_field(picking, focuses.0[HEX_FIELD])),
+                .child(HexField {
+                    color: shown,
+                    focus: focuses.0[HEX_FIELD],
+                    on_typed: EventHandler::new(move |color| picking.typed(color)),
+                }),
         )
 }
 
@@ -308,7 +312,7 @@ fn pick_square(picking: &Picking, area: Area, at: CursorPoint) {
 fn pick_hue(picking: &Picking, area: Area, at: CursorPoint) {
     let at = at.to_f32();
     let hsv = *picking.hsv.peek();
-    let hue = ((at.x - area.min_x()) / area.width()).clamp(0., 1.) * 359.99;
+    let hue = ((at.x - area.min_x()) / area.width()).clamp(0., 1.) * HUE_END;
     picking.pick(Hsv::new(hue, hsv.saturation(), hsv.value()));
 }
 
@@ -496,7 +500,10 @@ impl Channel {
                 let rgb = picking.known.peek().rgb;
                 picking.mix(self.with_rgb(rgb, part));
             }
-            Self::Hue => picking.pick(Hsv::new(value as f32, hsv.saturation(), hsv.value())),
+            Self::Hue => {
+                let hue = (value as f32).min(HUE_END);
+                picking.pick(Hsv::new(hue, hsv.saturation(), hsv.value()));
+            }
             Self::Saturation => picking.pick(Hsv::new(hsv.hue(), percent, hsv.value())),
             Self::Value => picking.pick(Hsv::new(hsv.hue(), hsv.saturation(), percent)),
         }
@@ -664,35 +671,45 @@ impl Component for ChannelRow {
     }
 }
 
-fn hex_field(picking: Picking, focus: AccessibilityId) -> Rect {
-    let mut hex = picking.hex;
-    let alpha = picking.known.peek().alpha;
-    let setter = WritableSetter::new(hex, move |text: String| {
-        if *hex.peek() == text {
-            return;
-        }
-        let parsed = PanelColor::parse(&text, alpha);
-        hex.set(text);
-        if let Some(color) = parsed {
-            picking.typed(color);
-        }
-    });
-    rect()
-        .horizontal()
-        .cross_align(Alignment::Center)
-        .spacing(8.)
-        .child(label().width(Size::px(LABEL_WIDTH)).text(HEX))
-        .child(
-            rect()
-                .a11y_role(AccessibilityRole::Group)
-                .a11y_alt(HEX)
-                .width(Size::fill())
-                .child(
-                    Input::new(setter)
-                        .a11y_id(focus)
-                        .on_pre_key_down(is_field_key)
-                        .on_submit(move |_| focus.request_unfocus())
-                        .width(Size::fill()),
-                ),
-        )
+#[derive(PartialEq)]
+struct HexField {
+    color: PanelColor,
+    focus: AccessibilityId,
+    on_typed: EventHandler<PanelColor>,
+}
+
+impl Component for HexField {
+    fn render(&self) -> impl IntoElement {
+        let focus = self.focus;
+        let mut text = use_shown_text(self.color.code(), focus);
+        let alpha = self.color.alpha;
+        let on_typed = self.on_typed.clone();
+        let setter = WritableSetter::new(text, move |entered: String| {
+            if *text.peek() == entered {
+                return;
+            }
+            if let Some(color) = PanelColor::parse(&entered, alpha) {
+                on_typed.call(color);
+            }
+            text.set(entered);
+        });
+        rect()
+            .horizontal()
+            .cross_align(Alignment::Center)
+            .spacing(8.)
+            .child(label().width(Size::px(LABEL_WIDTH)).text(HEX))
+            .child(
+                rect()
+                    .a11y_role(AccessibilityRole::Group)
+                    .a11y_alt(HEX)
+                    .width(Size::fill())
+                    .child(
+                        Input::new(setter)
+                            .a11y_id(focus)
+                            .on_pre_key_down(is_field_key)
+                            .on_submit(move |_| focus.request_unfocus())
+                            .width(Size::fill()),
+                    ),
+            )
+    }
 }
