@@ -5,6 +5,7 @@ use sss_zine_core::{
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 
+use crate::color_panel::ColorFocuses;
 use crate::{
     Clock, FileDialogs, FontFamilies, NewSheet,
     background_image_dialog::BackgroundImageDialog,
@@ -259,6 +260,7 @@ fn use_text_tools(
 ) -> TextTools {
     TextTools {
         format_focuses: FormatFocuses::new(),
+        color_focuses: ColorFocuses::provide(),
         options,
         format_position: format.position,
         font_size_focus: use_a11y(),
@@ -314,6 +316,7 @@ fn use_selected_text_focus(
         || text_tools.font_family_focus.is_focused()
         || text_tools.text_color_focus.is_focused()
         || text_tools.format_focuses.is_any_focused()
+        || text_tools.color_focuses.is_any_focused()
         || panel.opacity_focus.is_focused()
         || panel.blend_focus.is_focused();
     use_side_effect_with_deps(
