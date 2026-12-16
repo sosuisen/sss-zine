@@ -7,19 +7,21 @@ use std::{
     sync::Arc,
 };
 
-use crate::model::{destination_folder, last_lines};
+use crate::model::{accepts_destination, destination_folder, last_lines};
 
 const SETTINGS_DIR_NAME: &str = ".sss-zine";
 const DRAWING_FUNCTIONS_DIR_NAME: &str = "drawing-functions";
 const KEPT_LINES: usize = 12;
+pub(crate) const REFUSED: &str =
+    "Do not start with \"/\" or \"-\". Do not use \"..\", \"\\\" or \":\".";
 
-type Export = dyn Fn(&str) -> Result<PathBuf, String> + Send + Sync;
+type ExportFn = dyn Fn(&str) -> Result<PathBuf, String> + Send + Sync;
 
 /// What the Export button of the preview window calls.
 #[derive(Clone)]
 pub struct Exporter {
     plugin_folder: PathBuf,
-    export: Arc<Export>,
+    export: Arc<ExportFn>,
 }
 
 impl Exporter {
@@ -67,8 +69,12 @@ impl Exporter {
     ///
     /// # Errors
     ///
-    /// Returns the reason as a text when the build or the copy fails.
+    /// Returns the reason as a text when [`accepts_destination`] refuses `subfolder`, or when
+    /// the build or the copy fails.
     pub fn export(&self, subfolder: &str) -> Result<PathBuf, String> {
+        if !accepts_destination(subfolder) {
+            return Err(REFUSED.to_owned());
+        }
         (self.export)(subfolder)
     }
 }
