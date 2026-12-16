@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
@@ -14,6 +12,7 @@ use super::sheet_view::{
 };
 use super::text::{add_sample_text, items};
 use super::typing::type_characters;
+use super::waiting::settle;
 
 const SETTINGS: &str = "設定";
 const SETTINGS_TITLE: &str = "台紙の設定";
@@ -32,10 +31,6 @@ fn has_label(runner: &TestingRunner, text: &str) -> bool {
 fn press_escape(runner: &mut TestingRunner) {
     runner.press_key(Key::Named(NamedKey::Escape));
     runner.sync_and_update();
-}
-
-fn settle(runner: &mut TestingRunner) {
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
 }
 
 fn show_size_dialog_at_start(dir: &TempDir) -> TestingRunner {
