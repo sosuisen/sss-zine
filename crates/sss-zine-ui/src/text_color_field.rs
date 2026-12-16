@@ -4,7 +4,7 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
     color_code::color_code_field,
-    rgb::{color_of, rgb_of},
+    color_swatch::{color_picker, color_swatch},
     text_target::TextTarget,
 };
 
@@ -45,22 +45,17 @@ impl Component for TextColorField {
             .cross_align(Alignment::Center)
             .spacing(8.)
             .child(label().text(SHOWN_NAME))
-            .child(
-                TooltipContainer::new(Tooltip::new_text(TEXT_COLOR)).child(
-                    rect()
-                        .a11y_role(AccessibilityRole::Button)
-                        .a11y_alt(TEXT_COLOR)
-                        .child(
-                            ColorPicker::new(move |picked: Color| {
-                                let picked = rgb_of(picked);
-                                code.set(picked.to_hex());
-                                target.send(TextSelectedEvent::ColorChanged(picked));
-                            })
-                            .value(color_of(color))
-                            .key((self.id, self.is_modal)),
-                        ),
-                ),
-            )
+            .child(color_swatch(
+                TEXT_COLOR,
+                Some(color_picker(
+                    color,
+                    (self.id, self.is_modal),
+                    code,
+                    move |picked| {
+                        target.send(TextSelectedEvent::ColorChanged(picked));
+                    },
+                )),
+            ))
             .child(color_code_field(
                 TEXT_COLOR_CODE,
                 code,
