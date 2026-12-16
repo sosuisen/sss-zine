@@ -25,7 +25,7 @@ pub(super) fn shown_texts(runner: &TestingRunner) -> Vec<ShownText> {
         if accessibility.builder.label() != Some(TEXT_OBJECT) {
             return None;
         }
-        let paragraph = Paragraph::try_downcast(element)?;
+        let paragraph = sss_zine_ui::paragraph_of(element)?;
         let characters = paragraph.spans.iter().map(|span| &*span.text).collect();
         let underlined = paragraph
             .spans

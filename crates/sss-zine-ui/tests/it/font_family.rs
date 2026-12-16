@@ -99,7 +99,7 @@ fn shown_font_families(runner: &TestingRunner) -> Vec<Vec<String>> {
         if element.accessibility().builder.label() != Some(TEXT_OBJECT) {
             return None;
         }
-        let paragraph = Paragraph::try_downcast(element)?;
+        let paragraph = sss_zine_ui::paragraph_of(element)?;
         Some(
             paragraph
                 .text_style_data
@@ -235,7 +235,7 @@ fn shown_spans(runner: &TestingRunner) -> Vec<Vec<String>> {
         if element.accessibility().builder.label() != Some(TEXT_OBJECT) {
             return None;
         }
-        let paragraph = Paragraph::try_downcast(element)?;
+        let paragraph = sss_zine_ui::paragraph_of(element)?;
         Some(
             paragraph
                 .spans

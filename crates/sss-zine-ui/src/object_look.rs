@@ -1,0 +1,196 @@
+use std::{any::Any, borrow::Cow, rc::Rc};
+
+use freya::{
+    engine::prelude::{Paint, SaveLayerRec, SkRRect, SkRect},
+    prelude::*,
+    torin::prelude::{Area, PostMeasure, Size2D},
+};
+use freya_core::{
+    data::{AccessibilityData, EffectData, LayoutData, StyleState, TextStyleData},
+    element::{
+        ClipContext, ElementExt, EventHandlers, EventMeasurementContext, LayoutContext,
+        PostMeasureContext, RenderContext,
+    },
+    layers::Layer,
+    node_id::NodeId,
+    tree::DiffModifies,
+};
+use sss_zine_core::{Object, Opacity};
+
+use crate::objects::shadow_reach;
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) struct Look {
+    opacity: Opacity,
+    outset: f32,
+}
+
+impl Look {
+    pub(crate) fn of(object: &Object, scale: f32) -> Self {
+        Self {
+            opacity: object.opacity(),
+            outset: object
+                .as_text()
+                .map_or(0., |text| shadow_reach(text, scale)),
+        }
+    }
+
+    pub(crate) fn plain() -> Self {
+        Self {
+            opacity: Opacity::FULL,
+            outset: 0.,
+        }
+    }
+
+    fn is_plain(self) -> bool {
+        self.opacity == Opacity::FULL
+    }
+
+    fn alpha(self) -> f32 {
+        self.opacity.get() as f32 / Opacity::MAX as f32
+    }
+}
+
+struct Looked {
+    inner: Rc<dyn ElementExt>,
+    look: Look,
+}
+
+pub(crate) fn with_look(element: Element, look: Look) -> Element {
+    match element {
+        Element::Element {
+            key,
+            element,
+            elements,
+        } => Element::Element {
+            key,
+            element: Rc::new(Looked {
+                inner: element,
+                look,
+            }),
+            elements,
+        },
+        component @ Element::Component { .. } => component,
+    }
+}
+
+/// Returns the paragraph of `element`, looking inside the element that draws an object with
+/// its opacity.
+#[cfg(feature = "testing")]
+pub fn paragraph_of(
+    element: &dyn ElementExt,
+) -> Option<freya::elements::paragraph::ParagraphElement> {
+    match (element as &dyn Any).downcast_ref::<Looked>() {
+        Some(looked) => Paragraph::try_downcast(looked.inner.as_ref()),
+        None => Paragraph::try_downcast(element),
+    }
+}
+
+impl Looked {
+    fn of(other: &Rc<dyn ElementExt>) -> Option<&Self> {
+        (other.as_ref() as &dyn Any).downcast_ref::<Self>()
+    }
+}
+
+impl ElementExt for Looked {
+    fn changed(&self, other: &Rc<dyn ElementExt>) -> bool {
+        Self::of(other)
+            .is_none_or(|other| self.look != other.look || self.inner.changed(&other.inner))
+    }
+
+    fn diff(&self, other: &Rc<dyn ElementExt>) -> DiffModifies {
+        let Some(other) = Self::of(other) else {
+            return DiffModifies::all();
+        };
+        let mut diff = self.inner.diff(&other.inner);
+        if self.look != other.look {
+            diff.insert(DiffModifies::STYLE);
+        }
+        diff
+    }
+
+    fn layout(&'_ self) -> Cow<'_, LayoutData> {
+        self.inner.layout()
+    }
+
+    fn accessibility(&'_ self) -> Cow<'_, AccessibilityData> {
+        self.inner.accessibility()
+    }
+
+    fn effect(&'_ self) -> Option<Cow<'_, EffectData>> {
+        self.inner.effect()
+    }
+
+    fn style(&'_ self) -> Cow<'_, StyleState> {
+        self.inner.style()
+    }
+
+    fn is_transparent(&self) -> bool {
+        self.inner.is_transparent()
+    }
+
+    fn text_style(&'_ self) -> Cow<'_, TextStyleData> {
+        self.inner.text_style()
+    }
+
+    fn layer(&self) -> Layer {
+        self.inner.layer()
+    }
+
+    fn events_handlers(&'_ self) -> Option<Cow<'_, EventHandlers>> {
+        self.inner.events_handlers()
+    }
+
+    fn measure(&self, context: LayoutContext) -> Option<(Size2D, Rc<dyn Any>)> {
+        self.inner.measure(context)
+    }
+
+    fn should_hook_measurement(&self) -> bool {
+        self.inner.should_hook_measurement()
+    }
+
+    fn should_measure_inner_children(&self) -> bool {
+        self.inner.should_measure_inner_children()
+    }
+
+    fn needs_post_measure(&self) -> bool {
+        self.inner.needs_post_measure()
+    }
+
+    fn post_measure(&self, context: PostMeasureContext) -> PostMeasure<NodeId> {
+        self.inner.post_measure(context)
+    }
+
+    fn is_point_inside(&self, context: EventMeasurementContext) -> bool {
+        self.inner.is_point_inside(context)
+    }
+
+    fn clip(&self, context: ClipContext) {
+        self.inner.clip(context);
+    }
+
+    fn render(&self, context: RenderContext) {
+        let look = self.look;
+        if look.is_plain() {
+            self.inner.render(context);
+            return;
+        }
+        let canvas = context.canvas;
+        let area = context.layout_node.visible_area();
+        let bounds = SkRect::new(area.min_x(), area.min_y(), area.max_x(), area.max_y())
+            .with_outset((look.outset, look.outset));
+        let mut paint = Paint::default();
+        paint.set_alpha_f(look.alpha());
+        let count = canvas.save_layer(&SaveLayerRec::default().paint(&paint).bounds(&bounds));
+        self.inner.render(context);
+        canvas.restore_to_count(count);
+    }
+
+    fn render_rect(&self, area: &Area, scale_factor: f32) -> SkRRect {
+        self.inner.render_rect(area, scale_factor)
+    }
+
+    fn finish_accessibility(&self, builder: &mut accesskit::Node) {
+        self.inner.finish_accessibility(builder);
+    }
+}

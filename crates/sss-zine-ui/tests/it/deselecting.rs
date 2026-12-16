@@ -63,7 +63,7 @@ fn shown_texts(runner: &TestingRunner) -> Vec<ShownText> {
         if element.accessibility().builder.label() != Some(TEXT_OBJECT) {
             return None;
         }
-        let paragraph = Paragraph::try_downcast(element)?;
+        let paragraph = sss_zine_ui::paragraph_of(element)?;
         Some(ShownText {
             characters: paragraph
                 .spans
