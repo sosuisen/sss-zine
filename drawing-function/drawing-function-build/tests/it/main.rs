@@ -20,7 +20,7 @@ fn sample() -> PathBuf {
 
 // The tests run side by side. Cargo writes the built file of the sample again while another
 // test reads it, and that test then finds no file or half a file. So every build of the sample
-// waits for this lock.
+// in this test binary waits for this lock.
 static SAMPLE_BUILD: Mutex<()> = Mutex::new(());
 
 fn sample_build() -> MutexGuard<'static, ()> {
