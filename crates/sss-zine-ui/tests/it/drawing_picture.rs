@@ -1412,3 +1412,26 @@ fn png_draws_a_light_frame_larger_than_the_sheet_sharply() {
 
     assert_eq!(red_pixels(&picture).len(), (SHEET.0 / 2 * SHEET.1) as usize);
 }
+
+// 絵を描かず、枠だけを出す描画オブジェクトの描く量は、合計に入らない。描く量が500の5つと、ルートの要素の大きさが読めないSVGの1つでは、5つは窓に直接描かれ、ビットマップは作られない。
+#[test]
+fn amount_of_a_drawing_without_a_picture_is_not_added_to_the_total() {
+    let dir = TempDir::new().unwrap();
+    let sizeless = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="10" viewBox="0 0 10 10">{RED_SQUARE}</svg>"#
+    );
+    assert_eq!(check_svg_limits(&sizeless), Ok(2));
+    let drawings = five_drawings_of_500_and(Some(&sizeless));
+    let paints = direct_paints();
+    let bitmaps = bitmap_draws();
+
+    let mut runner = opened_with_drawings(&dir, &borrowed(&drawings));
+
+    assert!(red_on_the_screen(&mut runner) > 0);
+    assert!(
+        direct_paints() >= paints + 5,
+        "{}",
+        direct_paints() - paints
+    );
+    assert_eq!(bitmap_draws(), bitmaps);
+}
