@@ -58,14 +58,8 @@ fn window_size() -> (f32, f32) {
     (size.width, size.height)
 }
 
-#[derive(Clone, Default)]
+#[derive(Clone, Default, PartialEq)]
 pub(crate) struct FieldFocuses(Rc<RefCell<Vec<AccessibilityId>>>);
-
-impl PartialEq for FieldFocuses {
-    fn eq(&self, other: &Self) -> bool {
-        Rc::ptr_eq(&self.0, &other.0)
-    }
-}
 
 impl FieldFocuses {
     pub(crate) fn add(&self, focus: AccessibilityId) {
