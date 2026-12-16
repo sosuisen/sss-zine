@@ -56,18 +56,31 @@ fn first_place_is_left_of_the_object_panel_and_under_the_toolbar() {
     }
 }
 
-// ダイアログの幅より狭い台紙の場所しかないウィンドウでは、最初に出るダイアログは、ウィンドウの左の端で止まる。ウィンドウの外へは出ない。
+// 最小の大きさのウィンドウでも、最初に出るダイアログは、オブジェクトパネルの左で、ツールバーの下に出る。左右の端と、タイトルと「閉じる」は、ウィンドウの中にある。
 #[test]
-fn first_place_stays_inside_a_narrow_window() {
+fn first_place_stays_inside_the_smallest_window() {
     let dir = TempDir::new().unwrap();
-    let mut runner = show_sheet(dir.path(), (500., 768.), (600, 400));
+    let window = sss_zine_ui::MIN_WINDOW_SIZE;
+    let mut runner = show_sheet(dir.path(), window, (600, 400));
 
     add_sample_text(&mut runner);
 
     let dialog = dialog_area(&runner);
-    let title = label_area(&runner, |text| text == TITLE).expect("missing the title");
-    assert_eq!(dialog.left, 0.);
-    assert!(title.left >= 0. && title.top >= 0., "{title:?}");
+    let panel = panel_area(&runner);
+    let toolbar = toolbar_area(&runner);
+    assert!(
+        dialog.left >= 0. && dialog.right() <= panel.left,
+        "{dialog:?} {panel:?}"
+    );
+    assert!(dialog.top >= toolbar.bottom(), "{dialog:?} {toolbar:?}");
+    for name in [TITLE, "閉じる"] {
+        let area = label_area(&runner, |text| text == name).expect(name);
+        assert!(area.left >= 0. && area.top >= 0., "{area:?}");
+        assert!(
+            area.bottom() <= window.1 && area.right() <= window.0,
+            "{area:?}"
+        );
+    }
 }
 
 fn shown_name(runner: &TestingRunner) -> String {

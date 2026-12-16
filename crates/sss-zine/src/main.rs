@@ -13,7 +13,7 @@ use freya::{engine::prelude::FontMgr, prelude::*};
 
 use sss_zine_dispatcher::Dispatcher;
 use sss_zine_infra::Infra;
-use sss_zine_ui::{AppExit, Clock, FileDialogs, FontFamilies};
+use sss_zine_ui::{AppExit, Clock, FileDialogs, FontFamilies, MIN_WINDOW_SIZE};
 #[cfg(windows)]
 use windows_icon::with_icons;
 
@@ -42,6 +42,7 @@ fn main() {
             })
             .with_title("sss-zine")
             .with_size(1024., 768.)
+            .with_min_size(f64::from(MIN_WINDOW_SIZE.0), f64::from(MIN_WINDOW_SIZE.1))
             .with_on_close(move |_, _| close_guard.on_close())
             .with_window_attributes(with_icons),
         ),
