@@ -1,7 +1,7 @@
 use freya::prelude::*;
 use sss_zine_core::{
     DrawingObject, DrawingSelectedEvent, Event as ModelEvent, ImageSelectedEvent, Model, Object,
-    ObjectId, ResizeHandle, SelectedEvent, Selection, Sheet, TextSelectedEvent, Zoom,
+    ObjectId, ResizeHandle, Rotation, SelectedEvent, Selection, Sheet, TextSelectedEvent, Zoom,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 
@@ -114,7 +114,7 @@ impl Component for SheetView {
             .content(Content::flex())
             .background((90, 90, 90))
             .map(resized_handle(*drag.read()), |el, handle| {
-                el.cursor(resize_cursor(handle))
+                el.cursor(resize_cursor(handle, Rotation::ZERO))
             })
             .on_file_drop(move |event: Event<FileEventData>| view.on_file_drop(&event))
             .on_capture_global_pointer_move(move |event: Event<PointerEventData>| {
