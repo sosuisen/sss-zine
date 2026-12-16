@@ -868,7 +868,7 @@ fn sheet_rect(
         }))
         .maybe_child(selected_object.map(|object| {
             let frame = selection_frame(object, scale, object_layer(sheet.objects().len()));
-            match object {
+            let frame = match object {
                 Object::Text(text) => {
                     let focus = text_focuses.of(text.id());
                     frame
@@ -876,7 +876,11 @@ fn sheet_rect(
                         .on_pointer_down(move |_| focus.request_focus())
                 }
                 Object::Image(_) | Object::Drawing(_) => frame,
-            }
+            };
+            with_look(
+                frame.into_element(),
+                Look::frame_of(object, sheet.size(), scale),
+            )
         }))
         .children(resize_handles(
             view,

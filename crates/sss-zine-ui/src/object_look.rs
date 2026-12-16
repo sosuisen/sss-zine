@@ -34,6 +34,19 @@ struct Turn {
 }
 
 impl Turn {
+    fn of(object: &Object, sheet: SheetSize, scale: f32) -> Option<Self> {
+        let rotation = object.rotation();
+        (rotation != Rotation::ZERO).then(|| Self {
+            degrees: rotation.degrees() as f32,
+            at: (object.x() as f32 * scale, object.y() as f32 * scale),
+            frame: (
+                object.width() as f32 * scale,
+                object.height() as f32 * scale,
+            ),
+            paper: (sheet.width() as f32 * scale, sheet.height() as f32 * scale),
+        })
+    }
+
     fn center(self) -> (f32, f32) {
         (self.at.0 + self.frame.0 / 2., self.at.1 + self.frame.1 / 2.)
     }
@@ -96,20 +109,20 @@ impl Turn {
 
 impl Look {
     pub(crate) fn of(object: &Object, sheet: SheetSize, scale: f32) -> Self {
-        let rotation = object.rotation();
         Self {
             opacity: object.opacity(),
             blend: object.blend(),
             is_bounded: object.as_text().is_none(),
-            turn: (rotation != Rotation::ZERO).then(|| Turn {
-                degrees: rotation.degrees() as f32,
-                at: (object.x() as f32 * scale, object.y() as f32 * scale),
-                frame: (
-                    object.width() as f32 * scale,
-                    object.height() as f32 * scale,
-                ),
-                paper: (sheet.width() as f32 * scale, sheet.height() as f32 * scale),
-            }),
+            turn: Turn::of(object, sheet, scale),
+        }
+    }
+
+    pub(crate) fn frame_of(object: &Object, sheet: SheetSize, scale: f32) -> Self {
+        Self {
+            opacity: Opacity::FULL,
+            blend: BlendMode::Normal,
+            is_bounded: true,
+            turn: Turn::of(object, sheet, scale),
         }
     }
 
