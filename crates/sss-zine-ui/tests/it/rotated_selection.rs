@@ -5,16 +5,22 @@ use tempfile::TempDir;
 
 use super::dragging::{drag, point};
 use super::object_opacity::{BACK, Color, Kind, near, opened};
-use super::rotated_objects::two_color_file;
+use super::rotated_objects::{text_file, two_color_file};
 use super::saving::FakeDialog;
 use super::selection::{click_item, frame_areas};
 use super::sheet_view::{Area, assert_near, painted_color, sheet_area};
 use super::text::labelled_areas;
+use super::typing::shown_texts;
+use super::waiting::wait_for_the_text_focus;
 
 const SHEET_WIDTH: f32 = 600.;
 // The frame is 200x40 with its center at (300, 170). Turned by 90 degrees, it covers x 280..320
 // and y 70..270.
 const FRAME: (i32, i32, u32, u32) = (200, 150, 200, 40);
+// The text frame is 300x60 with its center at (300, 200). Turned by 90 degrees, it covers x 270..330
+// and y 50..350.
+const TEXT_FRAME: (i32, i32, u32, u32) = (150, 170, 300, 60);
+const TEXT_CENTER: (f32, f32) = (300., 200.);
 const SELECTION: Color = [0, 120, 255];
 const TURNED_ONLY: (f32, f32) = (300., 100.);
 const UNTURNED_ONLY: (f32, f32) = (220., 170.);
@@ -200,4 +206,41 @@ fn cursor_keeps_the_turned_resize_shape_while_a_handle_is_dragged() {
     runner.move_cursor(point(to));
 
     assert_eq!(runner.cursor_icon(), CursorIcon::NsResize);
+}
+
+fn turned(point: (f32, f32), center: (f32, f32), degrees: f32) -> (f32, f32) {
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    let (dx, dy) = (point.0 - center.0, point.1 - center.1);
+    (
+        center.0 + dx * cos - dy * sin,
+        center.1 + dx * sin + dy * cos,
+    )
+}
+
+fn selected_text(dir: &TempDir, degrees: i32) -> TestingRunner {
+    let file = text_file(dir, TEXT_FRAME, &format!(r#", "rotation": {degrees}"#));
+    let mut runner = selected(dir, file);
+    wait_for_the_text_focus(&mut runner);
+    runner
+}
+
+fn click_on_sheet(runner: &mut TestingRunner, at: (f32, f32)) {
+    let at = Screen::of(runner).at(at);
+    runner.press_cursor(point(at));
+    runner.sync_and_update();
+    runner.release_cursor(point(at));
+    runner.sync_and_update();
+}
+
+// 90度回したテキストオブジェクトの文字を押すと、カーソルが、押した文字の所に動く。回す前の枠の左の端に当たる所を押すと先頭に、文字より右に当たる所を押すと末尾に動く。
+#[test]
+fn click_on_a_turned_text_places_the_caret_where_it_is_pressed() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = selected_text(&dir, 90);
+
+    click_on_sheet(&mut runner, turned((152., 200.), TEXT_CENTER, 90.));
+    assert_eq!(shown_texts(&runner)[0].cursor, Some(0));
+
+    click_on_sheet(&mut runner, turned((440., 200.), TEXT_CENTER, 90.));
+    assert_eq!(shown_texts(&runner)[0].cursor, Some(4));
 }
