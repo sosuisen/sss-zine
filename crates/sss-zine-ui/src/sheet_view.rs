@@ -132,6 +132,7 @@ impl Component for SheetView {
                 toolbar(model, store, dispatcher, dialogs, self.new_sheet),
                 sheet_area(view, model, sheet, &handles, &text_focuses),
                 object_panel(model, &handles, panel, store, dispatcher, dialogs),
+                self.options,
             ))
             .maybe_child(has_pending_image.then_some(BackgroundImageDialog {
                 store,
@@ -218,7 +219,12 @@ fn use_text_tools(
     }
 }
 
-fn work_area(toolbar: Rect, sheet: impl IntoElement, panel: impl IntoElement) -> Rect {
+fn work_area(
+    toolbar: Rect,
+    sheet: impl IntoElement,
+    panel: impl IntoElement,
+    options: ObjectOptions,
+) -> Rect {
     rect()
         .width(Size::fill())
         .height(Size::flex(1.))
@@ -229,7 +235,14 @@ fn work_area(toolbar: Rect, sheet: impl IntoElement, panel: impl IntoElement) ->
                 .width(Size::flex(1.))
                 .height(Size::fill())
                 .overflow(Overflow::Clip)
-                .child(toolbar)
+                .child(
+                    rect()
+                        .width(Size::fill())
+                        .on_sized(move |event: Event<SizedEventData>| {
+                            options.measure_corner(event.area.max_x(), event.area.max_y());
+                        })
+                        .child(toolbar),
+                )
                 .child(sheet),
         )
         .child(panel)

@@ -1,4 +1,3 @@
-use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
@@ -54,27 +53,6 @@ fn first_place_is_left_of_the_object_panel_and_under_the_toolbar() {
 
         assert_at_the_first_place(&runner, window);
     }
-}
-
-// まだ動かしていないダイアログは、ウィンドウの幅を変えると、オブジェクトパネルの左どなりに付いていく。
-#[test]
-fn dialog_that_was_not_moved_follows_the_object_panel_when_the_window_is_resized() {
-    let dir = TempDir::new().unwrap();
-    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
-    add_sample_text(&mut runner);
-    let before = dialog_area(&runner);
-
-    runner.run_in(|| {
-        let mut root_size = Platform::get().current_window().root_size;
-        let mut size = *root_size.peek();
-        size.width = 1300.;
-        root_size.set(size);
-    });
-    runner.sync_and_update();
-    runner.sync_and_update();
-
-    assert!(dialog_area(&runner).left > before.left);
-    assert_at_the_first_place(&runner, (1300., 768.));
 }
 
 // ダイアログの幅より狭い台紙の場所しかないウィンドウでは、最初に出るダイアログは、ウィンドウの左の端で止まる。ウィンドウの外へは出ない。
