@@ -5,7 +5,7 @@ use tempfile::TempDir;
 
 use super::dragging::{drag, point};
 use super::object_opacity::{BACK, Color, Kind, near, opened};
-use super::rotated_objects::{text_file, two_color_file};
+use super::rotated_objects::{lines_file, text_file, two_color_file};
 use super::saving::FakeDialog;
 use super::selection::{click_item, frame_areas};
 use super::sheet_view::{Area, assert_near, painted_color, sheet_area};
@@ -280,4 +280,29 @@ fn turned_text_is_grabbed_on_its_turned_strips() {
     let (before, after) = dragged_frame(&mut runner, from, (20., 30.));
     assert_near(after.left, before.left + 20. * scale);
     assert_near(after.top, before.top + 30. * scale);
+}
+
+// 90度回したテキストオブジェクトの行が枠の下にはみ出すとき、帯の下の辺は、はみ出した行の下にある。回した形を囲む箱の高さの所ではない。
+#[test]
+fn turned_text_is_grabbed_below_its_overflowing_lines() {
+    let dir = TempDir::new().unwrap();
+    let file = lines_file(&dir, TEXT_FRAME, r#", "rotation": 90"#);
+    let mut runner = selected(&dir, file);
+    wait_for_the_text_focus(&mut runner);
+    let screen = Screen::of(&runner);
+    let text = shown_texts(&runner)[0].area;
+    let (height, box_height) = (text.width / screen.scale, text.height / screen.scale);
+    assert!(height > TEXT_FRAME.3 as f32 * 2., "{height}");
+
+    let top = TEXT_FRAME.1 as f32;
+    let below_the_lines = turned((250., top + height + 4.), TEXT_CENTER, 90.);
+    let below_the_box = turned((250., top + box_height + 4.), TEXT_CENTER, 90.);
+    assert_eq!(
+        cursor_on_sheet(&mut runner, below_the_lines),
+        CursorIcon::Move
+    );
+    assert_eq!(
+        cursor_on_sheet(&mut runner, below_the_box),
+        CursorIcon::Default
+    );
 }
