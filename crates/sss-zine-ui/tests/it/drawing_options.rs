@@ -15,7 +15,7 @@ use super::drawing_menu::{PANEL, PROBE, PROBE_NAME, open_menu, press, put};
 use super::format_dialog::{close_dialog, drag, press_deselect, press_escape};
 use super::format_spacing::dialog_area as format_dialog_area;
 use super::format_spacing::{input, replace};
-use super::leaving::{press_discard, press_open};
+use super::leaving::{label_areas, press_discard, press_open};
 use super::saving::{FakeDialog, press_save, show};
 use super::selection::click_item;
 use super::sheet_size_dialog::group_area;
@@ -64,9 +64,12 @@ fn adding_a_drawing_shows_its_options_dialog_left_of_the_object_panel() {
     let objects = labelled_areas(&runner, PANEL)[0];
     let dialog = options_dialog(&runner).expect("missing the options dialog");
     assert!(dialog.right() <= objects.left, "{dialog:?} {objects:?}");
-    let name = label_area(&runner, |text| text == PROBE_NAME).unwrap();
+    let names = label_areas(&runner, PROBE_NAME);
     let description = label_area(&runner, |text| text == DESCRIPTION).unwrap();
-    assert!(inside(dialog, name), "{dialog:?} {name:?}");
+    assert!(
+        names.iter().any(|name| inside(dialog, *name)),
+        "{dialog:?} {names:?}"
+    );
     assert!(inside(dialog, description), "{dialog:?} {description:?}");
     assert!(!inside(objects, description), "{objects:?} {description:?}");
 }
