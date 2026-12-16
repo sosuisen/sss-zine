@@ -15,7 +15,9 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 use crate::{
     BackgroundImage, BackgroundPlacement, BlendMode, DrawingObject, ImageObject, LetterSpacing,
     LineHeight, Object, ObjectId, Opacity, RgbColor, Sheet, SheetSize, TextAlign, TextObject,
+    hundredths::Hundredths,
     image_object::DecodedImage,
+    resize::{Frame, MAX_PLACE, MAX_SIZE, MIN_PLACE},
     text_format::TextFormat,
     text_shadow::{ShadowBlur, ShadowOffset, TextShadow},
 };
@@ -68,20 +70,20 @@ enum PlacementEntry {
 #[serde(tag = "type", rename_all = "lowercase")]
 enum ObjectEntry {
     Image {
-        x: i32,
-        y: i32,
-        width: u32,
-        height: u32,
+        x: FrameNumber,
+        y: FrameNumber,
+        width: FrameNumber,
+        height: FrameNumber,
         file: String,
         name: String,
         #[serde(flatten)]
         look: LookEntry,
     },
     Text {
-        x: i32,
-        y: i32,
-        width: u32,
-        height: u32,
+        x: FrameNumber,
+        y: FrameNumber,
+        width: FrameNumber,
+        height: FrameNumber,
         font_size: u32,
         font_family: Option<String>,
         #[serde(default)]
@@ -103,10 +105,10 @@ enum ObjectEntry {
         look: LookEntry,
     },
     Drawing {
-        x: i32,
-        y: i32,
-        width: u32,
-        height: u32,
+        x: FrameNumber,
+        y: FrameNumber,
+        width: FrameNumber,
+        height: FrameNumber,
         plugin: String,
         plugin_version: u32,
         arguments: Vec<ArgumentEntry>,
@@ -258,10 +260,10 @@ pub(crate) fn write_zine(sheet: &Sheet) -> Vec<u8> {
                     png_of(image.pixels(), image.pixel_width(), image.pixel_height()),
                 ));
                 ObjectEntry::Image {
-                    x: image.x(),
-                    y: image.y(),
-                    width: image.width(),
-                    height: image.height(),
+                    x: FrameNumber(image.frame.x),
+                    y: FrameNumber(image.frame.y),
+                    width: FrameNumber(image.frame.width),
+                    height: FrameNumber(image.frame.height),
                     file,
                     name: image.file_name(),
                     look: LookEntry::of(object),
@@ -271,10 +273,10 @@ pub(crate) fn write_zine(sheet: &Sheet) -> Vec<u8> {
                 let file = format!("drawings/{}.svg", drawings.len() + 1);
                 drawings.push((file.clone(), drawing.svg.as_bytes().to_vec()));
                 ObjectEntry::Drawing {
-                    x: drawing.x(),
-                    y: drawing.y(),
-                    width: drawing.width(),
-                    height: drawing.height(),
+                    x: FrameNumber(drawing.frame.x),
+                    y: FrameNumber(drawing.frame.y),
+                    width: FrameNumber(drawing.frame.width),
+                    height: FrameNumber(drawing.frame.height),
                     plugin: drawing.plugin().to_owned(),
                     plugin_version: drawing.plugin_version(),
                     arguments: drawing.arguments().iter().map(ArgumentEntry::of).collect(),
@@ -283,10 +285,10 @@ pub(crate) fn write_zine(sheet: &Sheet) -> Vec<u8> {
                 }
             }
             Object::Text(text) => ObjectEntry::Text {
-                x: text.x(),
-                y: text.y(),
-                width: text.width(),
-                height: text.height(),
+                x: FrameNumber(text.frame.x),
+                y: FrameNumber(text.frame.y),
+                width: FrameNumber(text.frame.width),
+                height: FrameNumber(text.frame.height),
                 font_size: text.font_size(),
                 font_family: text.font_family().map(str::to_owned),
                 color: Some(text.color().to_hex()),
@@ -512,10 +514,7 @@ fn object_of(
                     .collect::<Result<_, _>>()?,
                 is_svg_over_limit: check_svg_limits(&svg).is_err(),
                 svg,
-                width: positive(width)?,
-                height: positive(height)?,
-                x,
-                y,
+                frame: frame_of(x, y, width, height)?,
                 opacity: look.opacity()?,
                 blend: look.blend()?,
             }))
@@ -537,10 +536,7 @@ fn object_of(
             Ok(Object::Image(ImageObject {
                 id,
                 path: PathBuf::from(file_name_of(&name)),
-                width: positive(width)?,
-                height: positive(height)?,
-                x,
-                y,
+                frame: frame_of(x, y, width, height)?,
                 pixel_width,
                 pixel_height,
                 pixels,
@@ -574,13 +570,62 @@ fn object_of(
                 .ok_or(ReadZineError::Invalid)?,
             format: text_format_of(bold, italic, align, letter_spacing, line_height)?,
             shadow: shadow.read()?,
-            width: positive(width)?,
-            height: positive(height)?,
-            x,
-            y,
+            frame: frame_of(x, y, width, height)?,
             opacity: look.opacity()?,
             blend: look.blend()?,
         })),
+    }
+}
+
+fn frame_of(
+    x: FrameNumber,
+    y: FrameNumber,
+    width: FrameNumber,
+    height: FrameNumber,
+) -> Result<Frame, ReadZineError> {
+    let place = |value: FrameNumber| {
+        (MIN_PLACE..=MAX_PLACE)
+            .contains(&value.0)
+            .then_some(value.0)
+            .ok_or(ReadZineError::Invalid)
+    };
+    let size = |value: FrameNumber| {
+        (Hundredths::from_pixels(1)..=MAX_SIZE)
+            .contains(&value.0)
+            .then_some(value.0)
+            .ok_or(ReadZineError::Invalid)
+    };
+    Ok(Frame {
+        x: place(x)?,
+        y: place(y)?,
+        width: size(width)?,
+        height: size(height)?,
+    })
+}
+
+#[derive(Clone, Copy, Serialize, Deserialize)]
+#[serde(try_from = "f64", into = "Number")]
+struct FrameNumber(Hundredths);
+
+impl TryFrom<f64> for FrameNumber {
+    type Error = &'static str;
+
+    fn try_from(pixels: f64) -> Result<Self, Self::Error> {
+        let hundredths = (pixels * 100.).round();
+        if hundredths / 100. != pixels {
+            return Err("not a number of hundredths");
+        }
+        Ok(Self(Hundredths(hundredths as i64)))
+    }
+}
+
+impl From<FrameNumber> for Number {
+    fn from(value: FrameNumber) -> Self {
+        let Hundredths(hundredths) = value.0;
+        if hundredths % 100 == 0 {
+            return Number::from(hundredths / 100);
+        }
+        Number::from_f64(value.0.pixels()).expect("contract: a frame value is finite")
     }
 }
 
