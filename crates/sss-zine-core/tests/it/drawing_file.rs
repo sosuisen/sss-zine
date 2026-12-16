@@ -59,6 +59,7 @@ pub(super) fn model_with_a_drawing() -> (Model, DrawingObject) {
     choose_star(&mut model);
     model.handle(Event::UsageReturned(Ok(every_type_usage())));
     model.handle(Event::DrawReturned(Ok(drawing(200., 100.))));
+    model.handle(Event::DrawReturned(Ok(drawing(200., 100.))));
     let added = drawings_of(&model).pop().unwrap();
     (model, added)
 }

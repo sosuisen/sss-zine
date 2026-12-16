@@ -129,6 +129,12 @@ pub(crate) enum PendingCall {
         fields: Vec<Field>,
         arguments: Vec<Argument>,
     },
+    AddFramedDraw {
+        plugin: String,
+        plugin_version: u32,
+        fields: Vec<Field>,
+        arguments: Vec<Argument>,
+    },
 }
 
 pub(crate) fn input_values(fields: &[Field], arguments: &[Argument], random: u32) -> Vec<Value> {

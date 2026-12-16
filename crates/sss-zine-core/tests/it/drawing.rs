@@ -127,6 +127,7 @@ fn returned_drawing_is_added_at_the_center_and_selected() {
         random: 7,
     });
     model.handle(Event::UsageReturned(Ok(star_usage())));
+    model.handle(Event::DrawReturned(Ok(drawing(200., 100.))));
 
     let effects = model.handle(Event::DrawReturned(Ok(drawing(200., 100.))));
 
@@ -181,6 +182,7 @@ fn add_drawing(model: &mut Model, drawn: Drawing) -> DrawingObject {
         random: 7,
     });
     model.handle(Event::UsageReturned(Ok(star_usage())));
+    model.handle(Event::DrawReturned(Ok(drawn.clone())));
     model.handle(Event::DrawReturned(Ok(drawn)));
     drawings_of(model).pop().unwrap()
 }
