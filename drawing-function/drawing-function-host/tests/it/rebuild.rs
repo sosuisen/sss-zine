@@ -35,5 +35,6 @@ fn rebuilds_the_test_plugins() {
     build(&["--features", "invalid"], "", "invalid.wasm");
     build(&["--features", "sizeless"], "", "sizeless.wasm");
     build(&["--features", "looping"], "", "looping.wasm");
+    build(&["--features", "wide"], "", "wide.wasm");
     build(&[], "", "probe.wasm");
 }
