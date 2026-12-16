@@ -94,7 +94,26 @@ fn start_with_fonts(
     exit: AppExit,
     menu_bar: Option<MenuBar>,
 ) -> TestingRunner {
-    let infra = Infra::new(settings_dir);
+    start_with_infra(
+        Infra::new(settings_dir),
+        (window, display_scale),
+        dialogs,
+        families,
+        clock,
+        exit,
+        menu_bar,
+    )
+}
+
+fn start_with_infra(
+    infra: Infra,
+    (window, display_scale): ((f32, f32), f64),
+    dialogs: FileDialogs,
+    families: FontFamilies,
+    clock: Clock,
+    exit: AppExit,
+    menu_bar: Option<MenuBar>,
+) -> TestingRunner {
     let dispatcher = Dispatcher::new(infra);
     let store = dispatcher.start();
     let (runner, _) = TestingRunner::new(
@@ -148,6 +167,24 @@ pub(super) fn show_sheet_with_dialogs(
 ) -> TestingRunner {
     write_settings(settings_dir, sheet);
     let mut runner = start_new_sheet(settings_dir, window, display_scale, dialogs);
+    press_label(&mut runner, CREATE);
+    runner
+}
+
+pub(super) fn show_sheet_with_infra(settings_dir: &Path, infra: Infra) -> TestingRunner {
+    write_settings(settings_dir, (600, 400));
+    let families = FontFamilies::new(FONT_FAMILIES.map(str::to_owned));
+    let mut runner = start_with_infra(
+        infra,
+        ((1024., 768.), 1.),
+        cancelled_dialogs(),
+        families,
+        Clock::system(),
+        AppExit::platform(),
+        None,
+    );
+    runner.sync_and_update();
+    press_label(&mut runner, NEW_SHEET);
     press_label(&mut runner, CREATE);
     runner
 }
