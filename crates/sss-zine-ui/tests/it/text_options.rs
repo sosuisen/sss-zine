@@ -1,10 +1,16 @@
+use freya::prelude::*;
+use freya_testing::prelude::*;
 use tempfile::TempDir;
 
-use super::format_dialog::{close_dialog, is_dialog_shown, press_deselect};
+use super::format_dialog::{choice, close_dialog, is_dialog_shown, press_deselect};
+use super::format_spacing::dialog_area;
 use super::saving::{FakeDialog, show};
 use super::selection::click_item;
-use super::sheet_view::{drop_files, png, sheet_area};
-use super::text::add_sample_text;
+use super::sheet_view::{Area, area_of, drop_files, label_area, png, sheet_area};
+use super::text::{add_sample_text, click};
+
+const TITLE: &str = "文字の書式";
+const CLOSE: &str = "閉じる";
 
 // テキストオブジェクトを足すと、「文字の書式」のダイアログが、ボタンを押さなくても出る。足す前は、出ていない。
 #[test]
@@ -62,4 +68,50 @@ fn closed_dialog_stays_closed_until_the_text_object_is_selected_again() {
     click_item(&mut runner, 0);
 
     assert!(is_dialog_shown(&runner));
+}
+
+fn icon_area(runner: &TestingRunner, name: &str) -> Option<Area> {
+    runner.find(|node, element| {
+        let accessibility = element.accessibility();
+        (accessibility.builder.role() == AccessibilityRole::SvgRoot
+            && accessibility.builder.label() == Some(name))
+        .then(|| area_of(&node))
+    })
+}
+
+fn has_text(runner: &TestingRunner, text: &str) -> bool {
+    runner
+        .find(|_, element| {
+            Label::try_downcast(element)
+                .filter(|label| label.text == text)
+                .map(|_| ())
+        })
+        .is_some()
+}
+
+// ダイアログのタイトルバーの右の端に、「閉じる」という名前の「×」のアイコンのボタンがある。タイトルと同じ高さにあり、太字の欄より上にある。押すと、ダイアログが閉じる。「閉じる」の文字のボタンは、ダイアログにない。
+#[test]
+fn close_icon_at_the_right_end_of_the_title_bar_closes_the_dialog() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+    add_sample_text(&mut runner);
+    let dialog = dialog_area(&runner);
+    let title = label_area(&runner, |text| text == TITLE).expect("missing the title");
+    let bold = choice(&runner, "太字")
+        .expect("missing the bold control")
+        .area;
+
+    let close = icon_area(&runner, CLOSE).expect("missing the close icon");
+
+    assert!(!has_text(&runner, CLOSE));
+    assert!(title.right() <= close.left, "{title:?} {close:?}");
+    assert!(close.right() <= dialog.right(), "{close:?} {dialog:?}");
+    assert!(
+        dialog.right() - close.right() < close.width * 2.,
+        "{close:?} {dialog:?}"
+    );
+    assert!(title.top < close.center().1 && close.center().1 < title.bottom());
+    assert!(close.bottom() <= bold.top, "{close:?} {bold:?}");
+    click(&mut runner, close.center());
+    assert!(!is_dialog_shown(&runner));
 }
