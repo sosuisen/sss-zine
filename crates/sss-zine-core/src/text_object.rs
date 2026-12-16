@@ -1,6 +1,6 @@
 use crate::{
-    BlendMode, LetterSpacing, LineHeight, ObjectId, Opacity, RgbColor, TextAlign, resize::Frame,
-    text_format::TextFormat, text_shadow::TextShadow,
+    BlendMode, LetterSpacing, LineHeight, ObjectId, Opacity, RgbColor, Rotation, TextAlign,
+    resize::Frame, text_format::TextFormat, text_shadow::TextShadow,
 };
 
 /// A text on the sheet.
@@ -20,6 +20,7 @@ pub struct TextObject {
     pub(crate) frame: Frame,
     pub(crate) opacity: Opacity,
     pub(crate) blend: BlendMode,
+    pub(crate) rotation: Rotation,
 }
 
 impl TextObject {

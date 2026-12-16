@@ -414,3 +414,98 @@ fn hovering_the_add_text_button_shows_its_name_with_or_without_a_selected_text()
         );
     }
 }
+
+// ツールバーとオブジェクトパネルの、どのアイコンのボタンにマウスを乗せても、名前の全体が、ウィンドウの中に出る。ウィンドウの端のボタンも同じである。
+#[test]
+fn name_of_every_icon_button_is_shown_inside_the_window() {
+    const WINDOW: (f32, f32) = (1024., 768.);
+    const FIT: &str = "ウィンドウに合わせる";
+    const PADDING: (f32, f32) = (10., 4.);
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+    let mut outside = Vec::new();
+
+    for name in TOOLBAR_NAMES
+        .into_iter()
+        .chain(PANEL_NAMES)
+        .chain(["図形を追加", FIT])
+    {
+        let (_, label) = shown_name(&mut runner, name);
+        // The box around the name is wider than the name by its padding.
+        let is_inside = label.left - PADDING.0 >= 0.
+            && label.top - PADDING.1 >= 0.
+            && label.right() + PADDING.0 <= WINDOW.0
+            && label.bottom() + PADDING.1 <= WINDOW.1;
+        if !is_inside {
+            outside.push((name, label));
+        }
+        hover(&mut runner, OUTSIDE);
+    }
+
+    assert!(outside.is_empty(), "{outside:?}");
+}
+
+fn shown_name(runner: &mut TestingRunner, name: &str) -> (Area, Area) {
+    let icon = icon_area(runner, name).unwrap_or_else(|| panic!("no icon: {name}"));
+    hover(
+        runner,
+        (f64::from(icon.center().0), f64::from(icon.center().1)),
+    );
+    // Freya places the name in two steps: it measures the name first and moves it after that.
+    // So the place is read only after it stayed the same for half a second.
+    let mut label = None;
+    let mut same = 0;
+    for _ in 0..100 {
+        runner.poll(Duration::from_millis(15), Duration::from_millis(100));
+        let now = text_label_area(runner, name);
+        same = if now.is_some() && now == label {
+            same + 1
+        } else {
+            0
+        };
+        label = now;
+        if same == 5 {
+            break;
+        }
+    }
+    (icon, label.unwrap_or_else(|| panic!("not shown: {name}")))
+}
+
+// ウィンドウの端から離れたボタンでは、名前は、ボタンの下に、真ん中をそろえて出る。
+#[test]
+fn name_of_a_button_away_from_the_edges_is_centred_under_the_button() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+
+    let (icon, label) = shown_name(&mut runner, SAVE);
+
+    assert_near(label.center().0, icon.center().0);
+    assert!(label.top > icon.bottom(), "{label:?} {icon:?}");
+}
+
+// ウィンドウの左の端の「新規作成」では、名前は、ボタンの右に、縦の真ん中をそろえて出る。
+#[test]
+fn name_of_the_button_at_the_left_edge_is_shown_right_of_the_button() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+
+    let (icon, label) = shown_name(&mut runner, "新規作成");
+
+    assert!(label.left > icon.right(), "{label:?} {icon:?}");
+    assert_near(label.center().1, icon.center().1);
+}
+
+// ウィンドウの右の端の「選択解除」と「ウィンドウに合わせる」では、名前は、ボタンの左に、縦の真ん中をそろえて出る。
+#[test]
+fn names_of_the_buttons_at_the_right_edge_are_shown_left_of_the_buttons() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+
+    for name in ["選択解除", "ウィンドウに合わせる"] {
+        let (icon, label) = shown_name(&mut runner, name);
+
+        assert!(label.right() < icon.left, "{name} {label:?} {icon:?}");
+        assert_near(label.center().1, icon.center().1);
+        hover(&mut runner, OUTSIDE);
+    }
+}

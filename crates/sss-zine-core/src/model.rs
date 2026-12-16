@@ -7,8 +7,8 @@ pub use drawings::SelectedDrawing;
 use crate::{
     AddDrawingFailure, BackgroundImage, BackgroundImageChoice, BackgroundPlacement, BlendMode,
     DrawingFunction, DrawingPanel, Effect, Event, FileEffect, ImageObject, ImageSelectedEvent,
-    Object, ObjectId, Opacity, RgbColor, ScreenEffect, SelectedEvent, Sheet, SheetSize, TextObject,
-    TextSelectedEvent,
+    Object, ObjectId, Opacity, RgbColor, Rotation, ScreenEffect, SelectedEvent, Sheet, SheetSize,
+    TextObject, TextSelectedEvent,
     drawing::PendingCall,
     extension::{PNG_EXTENSION, with_extension},
     hundredths::Hundredths,
@@ -927,6 +927,7 @@ impl Model {
             pixel_height: height,
             pixels,
             opacity: Opacity::FULL,
+            rotation: Rotation::ZERO,
             blend: BlendMode::Normal,
         }));
         self.select(Selection::ImageSelected(id));
@@ -956,6 +957,7 @@ impl Model {
                 i64::from(NEW_TEXT_HEIGHT),
             ),
             opacity: Opacity::FULL,
+            rotation: Rotation::ZERO,
             blend: BlendMode::Normal,
         }));
         self.select(Selection::TextSelected(id));
@@ -1166,6 +1168,10 @@ impl SelectedObject<'_> {
             }
             SelectedEvent::BlendChanged(blend) => {
                 self.object_mut().set_blend(blend);
+                self.model.artist_acted();
+            }
+            SelectedEvent::RotationChanged(rotation) => {
+                self.object_mut().set_rotation(rotation);
                 self.model.artist_acted();
             }
         }
