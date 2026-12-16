@@ -28,6 +28,7 @@ mod object_look;
 mod object_options;
 mod object_panel;
 mod objects;
+mod opacity_field;
 mod os_dialog;
 mod rgb;
 mod scroll_bars;

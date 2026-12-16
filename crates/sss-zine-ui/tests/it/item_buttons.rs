@@ -29,7 +29,8 @@ fn item_list(runner: &TestingRunner) -> Area {
                 .then(|| area_of(&node))
         })
         .into_iter()
-        .find(|area: &Area| panel.contains((area.left, area.top)))
+        .filter(|area: &Area| panel.contains((area.left, area.top)))
+        .max_by(|a, b| a.height.total_cmp(&b.height))
         .expect("missing the list of the items")
 }
 

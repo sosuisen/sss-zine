@@ -83,7 +83,7 @@ impl Component for SheetView {
         let moves = use_view_moves(is_modal, (store, dispatcher, dialogs));
         let is_dialog_shown =
             is_modal || *is_menu_open.read() || panel.shape_menu.is_shown(store.read().model());
-        use_selected_text_focus(store, &text_focuses, text_tools, is_dialog_shown);
+        use_selected_text_focus(store, &text_focuses, (text_tools, panel), is_dialog_shown);
         let editing = use_text_editing(store, dispatcher);
         let selected = store.read().model().selected_object().map(Object::id);
         self.options.use_open_at_each_selection(selected);
@@ -183,6 +183,7 @@ fn use_panel_state(
         shape_menu: use_shape_menu_state(),
         options,
         list_fit: use_list_fit(),
+        opacity_focus: use_a11y(),
     }
 }
 
@@ -295,7 +296,7 @@ fn work_area(
 fn use_selected_text_focus(
     store: State<Store>,
     text_focuses: &TextFocuses,
-    text_tools: TextTools,
+    (text_tools, panel): (TextTools, PanelState),
     is_dialog_shown: bool,
 ) {
     let text_focus = match store.read().model().selection() {
@@ -308,7 +309,8 @@ fn use_selected_text_focus(
     let is_tool_focused = text_tools.font_size_focus.is_focused()
         || text_tools.font_family_focus.is_focused()
         || text_tools.text_color_focus.is_focused()
-        || text_tools.format_focuses.is_any_focused();
+        || text_tools.format_focuses.is_any_focused()
+        || panel.opacity_focus.is_focused();
     use_side_effect_with_deps(
         &(
             text_focus,
