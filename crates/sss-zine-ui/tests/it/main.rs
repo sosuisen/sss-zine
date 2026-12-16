@@ -37,6 +37,7 @@ mod leaving;
 mod menu_bar;
 mod menu_corners;
 mod mouse;
+mod object_blend;
 mod object_opacity;
 mod object_panel;
 mod opacity_field;
