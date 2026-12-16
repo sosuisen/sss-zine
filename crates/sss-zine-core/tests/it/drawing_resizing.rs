@@ -271,6 +271,17 @@ fn release_of_a_handle_after_a_size_change_calls_draw_with_the_current_frame_siz
     );
 }
 
+// 枠の幅がドラッグの前と0.01pxだけ違っても、ハンドルを離すと`draw`を呼ぶ。渡す枠の大きさは、丸めずに、枠の幅と高さのままである。
+#[test]
+fn release_after_a_change_of_a_hundredth_calls_draw_with_the_unrounded_frame_size() {
+    let (mut model, _) = model_with_a_drawing();
+    resize(&mut model, ResizeHandle::Right, (600.01, 0.), (200., 100.));
+
+    let effects = release(&mut model, (200., 100.));
+
+    assert_eq!(frames_of_draws(&effects), [FrameSize::new(200.01, 100.)]);
+}
+
 // ハンドルを離したとき、枠の大きさがドラッグの前と同じなら、`draw`を呼ばない。ドラッグの途中で大きさを変えても、同じ大きさに戻して離せば、呼ばない。
 #[test]
 fn release_of_a_handle_without_a_size_change_calls_nothing() {
