@@ -287,13 +287,15 @@ stateDiagram-v2
 画面の描き直しが遅れると、削除したオブジェクトの削除ボタンが、もう一度押されることがあるためである。
 `sss-zine-ui`は、削除ボタンの押下を項目に伝えない。そのため、削除ボタンを押しても、`ObjectClicked`は送られず、重ね順を変えるドラッグも始まらない。
 
-「アプリの設定を変える」のイベントは、次の1つである。
+「アプリの設定を変える」のイベントは、次の3つである。
 
 | イベント | 名前 | すること |
 | --- | --- | --- |
 | Shiftを押したリサイズが比を保つかが選ばれる | `ShiftKeepsRatioChosen` | 値を覚え、設定のファイルに書くファイルのエフェクト（`WriteSettings`）を返す。台紙も、選択も、保存や書き出しの失敗も変えない。 |
+| 「描画関数フォルダーを開く」が押される | `DrawingFunctionsFolderPressed` | 描き手の操作として、保存や書き出しなどの失敗を消し、描画関数のフォルダーを開くファイルのエフェクト（`OpenDrawingFunctionsFolder`）を返す。インフラは、フォルダーがなければ作り、OSのファイル管理のアプリで開く。 |
+| 描画関数のフォルダーが開けた、または開けなかった | `DrawingFunctionsFolderOpened` | 開けなかったことを覚える（`Model::has_drawing_functions_folder_failed`）。開けたら、忘れる。開けなかったことは、描き手の次の操作でも忘れる。 |
 
-`ShiftKeepsRatioChosen`は、台紙が作られる前でも、どの選択の状態でも送ってよい。
+3つとも、台紙が作られる前でも、どの選択の状態でも送ってよい。
 `sss-zine-ui`は、画像の角のハンドルのドラッグで、この値とShiftから、`ImageSelectedEvent::Resized`と`ImageSelectedEvent::ResizedFreely`のどちらを送るかを決める。
 
 「台紙の背景色を指定する」のイベントは、次の1つである。
