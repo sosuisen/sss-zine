@@ -6,6 +6,11 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[features]
+# Counts how many times the screens read the SVG of a drawing object and draw its bitmap,
+# and gives the counts to the tests. The app is built without it.
+testing = []
+
 [dependencies]
 # The fields and values of the drawing options panel (ADR 012).
 drawing-function-api = { path = "../../drawing-function/drawing-function-api" }
@@ -22,6 +27,8 @@ sss-zine-core = { path = "../sss-zine-core" }
 sss-zine-dispatcher = { path = "../sss-zine-dispatcher" }
 
 [dev-dependencies]
+# The tests turn on the counts of the drawing objects.
+sss-zine-ui = { path = ".", features = ["testing"] }
 accesskit = "0.25.2"
 flate2 = "1.1.11"
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp"] }

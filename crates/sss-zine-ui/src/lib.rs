@@ -55,6 +55,7 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 pub use app_exit::AppExit;
 use app_settings_dialog::AppSettingsDialog;
 pub use clock::Clock;
+#[cfg(feature = "testing")]
 pub use drawing_picture::{bitmap_draws, svg_reads};
 use file_dialogs::Answer;
 pub use file_dialogs::FileDialogs;
