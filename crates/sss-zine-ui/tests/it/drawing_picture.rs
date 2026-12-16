@@ -26,7 +26,7 @@ const DRAWING: &str = "描画オブジェクト";
 const THUMBNAIL: &str = "サムネイル";
 const SHEET: (u32, u32) = (300, 200);
 const SHEET_WIDTH: f32 = SHEET.0 as f32;
-pub(super) const FRAME: Frame = Frame {
+const FRAME: Frame = Frame {
     x: 22,
     y: 30,
     width: 100,
@@ -35,11 +35,11 @@ pub(super) const FRAME: Frame = Frame {
 const LEFT_HALF_RED: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 10 10" preserveAspectRatio="xMidYMid meet"><rect width="5" height="10" fill="#ff0000"/></svg>"##;
 
 #[derive(Clone, Copy)]
-pub(super) struct Frame {
-    pub(super) x: u32,
-    pub(super) y: u32,
-    pub(super) width: u32,
-    pub(super) height: u32,
+struct Frame {
+    x: u32,
+    y: u32,
+    width: u32,
+    height: u32,
 }
 
 impl Frame {
@@ -152,7 +152,7 @@ fn assert_opened(runner: &TestingRunner) {
     assert_eq!(labelled_areas(runner, DRAWING).len(), 1);
 }
 
-pub(super) fn color_on_the_sheet(runner: &mut TestingRunner, (x, y): (u32, u32)) -> [u8; 3] {
+fn color_on_the_sheet(runner: &mut TestingRunner, (x, y): (u32, u32)) -> [u8; 3] {
     let sheet = sheet_area(runner);
     painted_color(runner, (sheet.left + x as f32, sheet.top + y as f32))
 }
