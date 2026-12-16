@@ -484,8 +484,8 @@ fn halves_colors(runner: &mut TestingRunner) -> ([u8; 3], [u8; 3]) {
 fn frame_colors_of_the_picture(runner: &TestingRunner) -> ([u8; 3], [u8; 3]) {
     let picture = picture_area(runner).expect("missing the picture");
     (
-        length_color(picture.width.round() as u32),
-        length_color(picture.height.round() as u32),
+        length_color(f64::from(picture.width)),
+        length_color(f64::from(picture.height)),
     )
 }
 
@@ -562,6 +562,21 @@ fn the_stretched_view_draws_again_in_the_new_size_when_its_place_is_resized() {
     assert_eq!(after, frame_colors_of_the_picture(&runner));
 }
 
+// 「Stretch to the window」で渡る枠の大きさは、絵の範囲の幅と高さを、整数ではなく0.01ピクセルに丸めたものである。画面の倍率を2倍にし、画面の画素で奇数の幅と高さの絵にして、論理の幅と高さに0.5を持たせて確かめる。
+#[test]
+fn the_stretched_frame_size_is_rounded_to_a_hundredth_of_a_pixel() {
+    let mut runner = show_scaled::<Framed>((WINDOW.0 * 2. + 1., WINDOW.1 * 2. + 1.), 2., None);
+    stretch(&mut runner);
+
+    let picture = picture_area(&runner).expect("missing the picture");
+    assert_eq!((picture.width % 2., picture.height % 2.), (1., 1.));
+    let logical = |length: f32| length_color(f64::from(length) / 2.);
+    assert_eq!(
+        halves_colors(&mut runner),
+        (logical(picture.width), logical(picture.height))
+    );
+}
+
 // 画面の倍率が2倍でも、「Stretch to the window」で渡る枠の大きさは、画面の画素ではなく、論理の幅と高さである。
 #[test]
 fn the_stretched_frame_size_is_in_logical_pixels_at_a_display_scale_of_two() {
@@ -569,7 +584,7 @@ fn the_stretched_frame_size_is_in_logical_pixels_at_a_display_scale_of_two() {
     stretch(&mut runner);
 
     let picture = picture_area(&runner).expect("missing the picture");
-    let logical = |length: f32| length_color((length / 2.).round() as u32);
+    let logical = |length: f32| length_color(f64::from(length / 2.));
     assert_eq!(
         halves_colors(&mut runner),
         (logical(picture.width), logical(picture.height))

@@ -203,7 +203,7 @@ fn a_plugin_that_fails_in_one_frame_size_stops_at_that_frame_size() {
     else {
         panic!("{failure:?}");
     };
-    assert_eq!(frame, FrameSize::new(16384, 1));
+    assert_eq!(frame, FrameSize::new(16384., 1.));
     assert_eq!(failure, DrawFailure::Svg(SvgProblem::TooMuchToDraw));
     assert_eq!(arguments[0].value, Value::Integer(5));
 }

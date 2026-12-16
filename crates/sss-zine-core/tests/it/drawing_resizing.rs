@@ -191,7 +191,7 @@ fn draw_of_a_changed_value_after_a_resize_carries_the_resized_frame() {
 
     let effects = change_value(&mut model, "points", Value::Integer(8));
 
-    assert_eq!(frames_of_draws(&effects), [FrameSize::new(240, 100)]);
+    assert_eq!(frames_of_draws(&effects), [FrameSize::new(240., 100.)]);
 }
 
 // 枠が16384より大きいときは、比を保ったまま、長い辺が16384になるまで縮めた大きさで、値の変更の`draw`が呼ばれる。
@@ -203,7 +203,7 @@ fn draw_of_a_frame_larger_than_16384_carries_the_frame_shrunk_to_16384_with_its_
 
     let effects = change_value(&mut model, "points", Value::Integer(8));
 
-    assert_eq!(frames_of_draws(&effects), [FrameSize::new(16384, 41)]);
+    assert_eq!(frames_of_draws(&effects), [FrameSize::new(16384., 40.96)]);
 }
 
 // 高さが16384より大きい縦長の枠でも、比を保ったまま、長い辺が16384になるまで縮めた大きさで、値の変更の`draw`が呼ばれる。
@@ -215,7 +215,7 @@ fn draw_of_a_tall_frame_larger_than_16384_carries_the_frame_shrunk_to_16384_with
 
     let effects = change_value(&mut model, "points", Value::Integer(8));
 
-    assert_eq!(frames_of_draws(&effects), [FrameSize::new(82, 16384)]);
+    assert_eq!(frames_of_draws(&effects), [FrameSize::new(81.92, 16384.)]);
 }
 
 fn frames_of_draws(effects: &[Effect]) -> Vec<Option<FrameSize>> {
@@ -228,6 +228,18 @@ fn frames_of_draws(effects: &[Effect]) -> Vec<Option<FrameSize>> {
         .collect()
 }
 
+// 16384まで縮めた短い辺は、0.01ピクセルに丸める。30000 x 100の枠では、短い辺は54.6133…で、54.61になる。
+#[test]
+fn shrunk_side_of_a_frame_larger_than_16384_is_rounded_to_a_hundredth_of_a_pixel() {
+    let (mut model, _) = model_with_a_drawing();
+    resize(&mut model, ResizeHandle::Right, (30_400., 0.), (200, 100));
+    assert_eq!(frames(&model), [(400, 350, 30_000, 100)]);
+
+    let effects = change_value(&mut model, "points", Value::Integer(8));
+
+    assert_eq!(frames_of_draws(&effects), [FrameSize::new(16384., 54.61)]);
+}
+
 // 16384まで縮めた短い辺が1より小さくなるときは、短い辺を1にした大きさで、値の変更の`draw`が呼ばれる。
 #[test]
 fn draw_of_a_very_long_frame_carries_a_short_side_of_1() {
@@ -238,5 +250,5 @@ fn draw_of_a_very_long_frame_carries_a_short_side_of_1() {
 
     let effects = change_value(&mut model, "points", Value::Integer(8));
 
-    assert_eq!(frames_of_draws(&effects), [FrameSize::new(16384, 1)]);
+    assert_eq!(frames_of_draws(&effects), [FrameSize::new(16384., 1.)]);
 }
