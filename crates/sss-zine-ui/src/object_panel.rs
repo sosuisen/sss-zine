@@ -162,7 +162,7 @@ pub(crate) fn object_panel(
                             text.text().to_owned(),
                             text_item(
                                 text,
-                                options_button(id, panel, (store, dispatcher, dialogs)),
+                                options_button(id, false, panel, (store, dispatcher, dialogs)),
                                 delete,
                             ),
                         ),
@@ -175,6 +175,7 @@ pub(crate) fn object_panel(
                                     Place::Thumbnail,
                                     BitmapLimit::on_screen(),
                                 ),
+                                options_button(id, true, panel, (store, dispatcher, dialogs)),
                                 delete,
                             ),
                         ),
@@ -347,15 +348,7 @@ fn panel_item(
         .on_press(move |_| {
             let is_dragged = panel_drag.peek().is_some_and(|drag| drag.is_moving);
             if !is_dragged {
-                let event = if is_drawing {
-                    ModelEvent::DrawingClicked {
-                        id,
-                        random: random_number(),
-                    }
-                } else {
-                    ModelEvent::ObjectClicked(id)
-                };
-                send(store, dispatcher, dialogs, event);
+                send(store, dispatcher, dialogs, click_event(id, is_drawing));
             }
         })
         .width(Size::fill())
@@ -440,6 +433,7 @@ fn delete_button(
 
 fn options_button(
     id: ObjectId,
+    is_drawing: bool,
     panel: PanelState,
     (store, dispatcher, dialogs): (State<Store>, State<Dispatcher>, State<FileDialogs>),
 ) -> Element {
@@ -449,12 +443,23 @@ fn options_button(
         on_press: EventHandler::new(move |()| {
             let selected = store.peek().model().selected_object().map(Object::id);
             if selected != Some(id) {
-                send(store, dispatcher, dialogs, ModelEvent::ObjectClicked(id));
+                send(store, dispatcher, dialogs, click_event(id, is_drawing));
             }
             panel.options.open();
         }),
     }
     .into_element()
+}
+
+fn click_event(id: ObjectId, is_drawing: bool) -> ModelEvent {
+    if is_drawing {
+        ModelEvent::DrawingClicked {
+            id,
+            random: random_number(),
+        }
+    } else {
+        ModelEvent::ObjectClicked(id)
+    }
 }
 
 fn image_item(object: &ImageObject, handle: ImageHandle, delete: Element) -> Rect {
@@ -464,11 +469,19 @@ fn image_item(object: &ImageObject, handle: ImageHandle, delete: Element) -> Rec
         .child(item_title(object.file_name(), vec![delete]))
 }
 
-fn drawing_item(object: &DrawingObject, painter: Option<RenderCallback>, delete: Element) -> Rect {
+fn drawing_item(
+    object: &DrawingObject,
+    painter: Option<RenderCallback>,
+    options: Element,
+    delete: Element,
+) -> Rect {
     item_content()
         .spacing(4.)
         .maybe_child(painter.map(drawing_thumbnail))
-        .child(item_title(object.plugin().to_owned(), vec![delete]))
+        .child(item_title(
+            object.plugin().to_owned(),
+            vec![options, delete],
+        ))
 }
 
 fn thumbnail(handle: ImageHandle) -> Image {
