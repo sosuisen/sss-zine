@@ -101,7 +101,7 @@ fn divider_is_painted_as_a_vertical_line_in_another_color_than_the_toolbar() {
 #[test]
 fn long_submenu_shifts_left_to_stay_inside_the_smallest_window() {
     let dir = TempDir::new().unwrap();
-    put(dir.path(), &format!("shapes/{LONG_NAME}"), b"sample");
+    put(dir.path(), &format!("shapes/{LONG_FILE}"), b"sample");
     let (width, height) = sss_zine_ui::MIN_WINDOW_SIZE;
     let mut runner = show_sheet(dir.path(), (width, height), (600, 400));
     open_menu(&mut runner);
@@ -145,7 +145,7 @@ fn menu_and_submenu_open_below_the_add_shape_button_inside_the_window() {
         assert!(menu.top >= button.bottom() - 1., "{menu:?} {button:?}");
         assert!(is_inside(window, menu), "{menu:?}");
     }
-    assert!(shown(&runner, "circle.wasm").is_some());
+    assert!(shown(&runner, "circle").is_some());
 }
 
 pub(super) const PROBE: &[u8] =
@@ -167,7 +167,7 @@ pub(super) fn shown(runner: &TestingRunner, text: &str) -> Option<Area> {
     label_area(runner, |label| label == text)
 }
 
-// 「図形を追加」を押すと、メニューに、描画関数が場所の順に並ぶ。名前は、メタデータの表示名である。メタデータを読めないものは、ファイルの名前である。
+// 「図形を追加」を押すと、メニューに、描画関数が場所の順に並ぶ。名前は、メタデータの表示名である。メタデータを読めないものは、拡張子`.wasm`を外したファイルの名前である。
 #[test]
 fn menu_lists_the_drawing_functions_by_their_names() {
     let dir = TempDir::new().unwrap();
@@ -177,7 +177,7 @@ fn menu_lists_the_drawing_functions_by_their_names() {
 
     open_menu(&mut runner);
 
-    let broken = shown(&runner, "broken.wasm").expect("missing the file name");
+    let broken = shown(&runner, "broken").expect("missing the file name");
     let probe = shown(&runner, PROBE_NAME).expect("missing the name in the metadata");
     assert!(broken.bottom() <= probe.top);
 }
@@ -198,10 +198,10 @@ fn subfolders_are_submenus_with_the_folder_names() {
     assert!(shown(&runner, "round").is_none());
 
     press(&mut runner, "shapes");
-    assert!(shown(&runner, "circle.wasm").is_none());
+    assert!(shown(&runner, "circle").is_none());
     press(&mut runner, "round");
 
-    assert!(shown(&runner, "circle.wasm").is_some());
+    assert!(shown(&runner, "circle").is_some());
     assert!(shown(&runner, PROBE_NAME).is_some());
 }
 
@@ -370,7 +370,7 @@ fn pressing_the_mark_of_a_folder_opens_its_submenu() {
     let mark = labelled_areas(&runner, OPENS_A_SUBMENU)[0];
     click(&mut runner, mark.center());
 
-    assert!(shown(&runner, "circle.wasm").is_some());
+    assert!(shown(&runner, "circle").is_some());
 }
 
 // メニューの描画関数を選ぶと、その描画関数の描画オブジェクトが、台紙とオブジェクトパネルに加わる。メニューは閉じる。
@@ -547,7 +547,8 @@ fn typing_does_not_reach_the_selected_text_behind_the_menu_or_the_dialog() {
     assert_eq!(panel_names(&runner), before);
 }
 
-const LONG_NAME: &str = "a-sample-drawing-function-with-a-long-name.wasm";
+const LONG_NAME: &str = "a-sample-drawing-function-with-a-long-name";
+const LONG_FILE: &str = "a-sample-drawing-function-with-a-long-name.wasm";
 
 pub(super) fn role_areas(runner: &TestingRunner, role: AccessibilityRole) -> Vec<Area> {
     runner.find_many(|node, element| {
@@ -557,7 +558,7 @@ pub(super) fn role_areas(runner: &TestingRunner, role: AccessibilityRole) -> Vec
 
 fn open_nested_menus(dir: &TempDir) -> TestingRunner {
     put(dir.path(), "star.wasm", PROBE);
-    put(dir.path(), LONG_NAME, b"sample");
+    put(dir.path(), LONG_FILE, b"sample");
     put(dir.path(), "shapes/round/circle.wasm", b"sample");
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
     open_menu(&mut runner);
@@ -595,9 +596,9 @@ fn assert_same_widths(items: &[Area]) {
 fn items_of_a_menu_are_as_wide_as_the_widest_one() {
     let dir = TempDir::new().unwrap();
     put(dir.path(), "star.wasm", PROBE);
-    put(dir.path(), LONG_NAME, b"sample");
+    put(dir.path(), LONG_FILE, b"sample");
     put(dir.path(), "shapes/circle.wasm", b"sample");
-    put(dir.path(), &format!("shapes/{LONG_NAME}"), b"sample");
+    put(dir.path(), &format!("shapes/{LONG_FILE}"), b"sample");
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
 
     open_menu(&mut runner);
@@ -619,7 +620,7 @@ fn items_of_a_menu_are_as_wide_as_the_widest_one() {
 fn a_short_item_is_chosen_at_the_right_end_of_its_row() {
     let dir = TempDir::new().unwrap();
     put(dir.path(), "star.wasm", PROBE);
-    put(dir.path(), LONG_NAME, b"sample");
+    put(dir.path(), LONG_FILE, b"sample");
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
     open_menu(&mut runner);
     let label = shown(&runner, PROBE_NAME).unwrap();

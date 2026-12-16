@@ -132,9 +132,10 @@ fn probe_named(name: &str) -> Vec<u8> {
     bytes
 }
 
-// 表示名を読めない描画関数の描画オブジェクトの項目には、メニューと同じ、ファイルの名前が出る。サブフォルダーの中にあっても、フォルダーの名前は付かない。
+// 表示名を読めない描画関数の描画オブジェクトの項目には、メニューと同じ、拡張子`.wasm`を外したファイルの名前が出る。サブフォルダーの中にあっても、フォルダーの名前は付かない。
 #[test]
-fn item_of_a_function_without_a_readable_name_shows_the_file_name_as_the_menu_does() {
+fn item_of_a_function_without_a_readable_name_shows_the_file_name_without_the_extension_as_the_menu_does()
+ {
     let dir = TempDir::new().unwrap();
     put(dir.path(), "shapes/broken.wasm", b"sample");
     let mut runner = opened_with_drawings(&dir, &["shapes/broken.wasm"]);
@@ -146,7 +147,7 @@ fn item_of_a_function_without_a_readable_name_shows_the_file_name_as_the_menu_do
         .filter(|name| name != "shapes")
         .collect();
 
-    assert_eq!(in_menu, ["broken.wasm"]);
+    assert_eq!(in_menu, ["broken"]);
     assert_item_is_named(&runner, 0, &in_menu[0]);
 }
 
@@ -199,14 +200,15 @@ fn delete_button_in(runner: &TestingRunner, item: Area) -> Area {
 // 長い名前は、項目の2行目で1行のまま切られ、「削除」のボタンと重ならない。行の高さは、短い名前の行と同じである。
 #[test]
 fn long_name_stays_on_one_line_left_of_the_delete_button() {
-    let long = format!("{}.wasm", "sample-".repeat(20));
+    let long = "sample-".repeat(20);
+    let file = format!("{long}.wasm");
     let dir = TempDir::new().unwrap();
-    put(dir.path(), &long, b"sample");
+    put(dir.path(), &file, b"sample");
     put(dir.path(), "short.wasm", b"sample");
-    let runner = opened_with_drawings(&dir, &["short.wasm", &long]);
+    let runner = opened_with_drawings(&dir, &["short.wasm", &file]);
 
     assert_item_is_named(&runner, 0, &long);
-    assert_item_is_named(&runner, 1, "short.wasm");
+    assert_item_is_named(&runner, 1, "short");
     let item = items(&runner)[0].area;
     let name = item_lines(&runner, 0).pop().unwrap().area;
     let short = item_lines(&runner, 1).pop().unwrap().area;

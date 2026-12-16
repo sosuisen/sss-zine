@@ -191,7 +191,7 @@ pub(super) fn star_function() -> DrawingFunction {
     }
 }
 
-// 読んだ描画関数の一覧を、コアが持つ。メニューの名前は、メタデータの表示名で、メタデータのないプラグインはファイルの名前である。
+// 読んだ描画関数の一覧を、コアが持つ。メニューの名前は、メタデータの表示名で、メタデータのないプラグインは拡張子を外したファイルの名前である。
 #[test]
 fn read_drawing_functions_are_kept_with_their_menu_names() {
     let mut model = Model::new(None);
@@ -213,7 +213,7 @@ fn read_drawing_functions_are_kept_with_their_menu_names() {
         .iter()
         .map(DrawingFunction::menu_name)
         .collect();
-    assert_eq!(names, ["星", "broken.wasm"]);
+    assert_eq!(names, ["星", "broken"]);
 }
 
 // メタデータのない描画関数のメニューの名前は、拡張子`.wasm`を外したファイルの名前である。フォルダーの名前は付かない。
