@@ -26,7 +26,7 @@ use super::text_options::{buttons_in, press_top_options, top_options};
 const DIALOG: &str = "描画オプション";
 const DESCRIPTION: &str = "Does what the test asks for.";
 
-fn with_drawing(dir: &TempDir) -> TestingRunner {
+pub(super) fn with_drawing(dir: &TempDir) -> TestingRunner {
     with_drawing_in(dir, (1024., 768.))
 }
 

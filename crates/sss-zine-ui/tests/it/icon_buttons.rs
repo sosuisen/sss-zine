@@ -12,7 +12,7 @@ use super::sheet_view::{Area, area_of, cancelled_dialogs, label_area, start_new_
 use super::text::{add_sample_text, press_add_text};
 
 const TOOLBAR_NAMES: [&str; 4] = ["新規作成", "開く", "保存", "書き出す"];
-const PANEL_NAMES: [&str; 4] = ["テキストを追加", "オプション", "選択解除", "設定"];
+const PANEL_NAMES: [&str; 5] = ["テキストを追加", "オプション", "複製", "選択解除", "設定"];
 const DELETE: &str = "削除";
 const SAVE: &str = "保存";
 const CREATE: &str = "作成";
