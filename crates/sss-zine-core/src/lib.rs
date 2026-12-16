@@ -12,6 +12,7 @@ mod effect;
 mod event;
 mod extension;
 mod font_size;
+mod hundredths;
 mod image_object;
 mod letter_spacing;
 mod line_height;

@@ -237,7 +237,7 @@ fn chosen_place_gets_the_save_file() {
     let sheet = read_zine(&fs::read(&path).unwrap(), MAX_SAVE_FILE_SIZE).unwrap();
     assert_eq!((sheet.size().width(), sheet.size().height()), (600, 400));
     let image = sheet.objects()[0].as_image().unwrap();
-    assert_eq!((image.width(), image.height()), (200, 100));
+    assert_eq!((image.width(), image.height()), (200., 100.));
     assert_eq!(image.file_name(), "sample.png");
     assert!(!says_that_the_save_failed(&runner));
 }

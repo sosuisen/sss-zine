@@ -5,6 +5,7 @@ use crate::{
     AddDrawingFailure, BlendMode, DrawFailure, Drawing, DrawingFields, DrawingObject, DrawingPanel,
     DrawingSelectedEvent, Effect, FileEffect, Object, ObjectId, Opacity, UsageFailure,
     drawing::{AddCall, PendingCall, arguments_of, input_values},
+    resize::Frame,
 };
 
 impl Model {
@@ -173,10 +174,12 @@ impl Model {
             arguments,
             svg,
             is_svg_over_limit: false,
-            width,
-            height,
-            x: (center.0 - width as f32 / 2.).round() as i32,
-            y: (center.1 - height as f32 / 2.).round() as i32,
+            frame: Frame::whole(
+                (center.0 - width as f32 / 2.).round() as i64,
+                (center.1 - height as f32 / 2.).round() as i64,
+                i64::from(width),
+                i64::from(height),
+            ),
             opacity: Opacity::FULL,
             blend: BlendMode::Normal,
         }));
@@ -273,7 +276,7 @@ impl SelectedDrawing<'_> {
                 ratio,
             } => {
                 assert!(
-                    ratio.0 > 0 && ratio.1 > 0,
+                    ratio.0 >= 1. && ratio.1 >= 1.,
                     "contract: the ratio of a resize has no zero"
                 );
                 let drawing = self.model.drawing_mut(self.id);
@@ -293,17 +296,17 @@ impl SelectedDrawing<'_> {
         }
     }
 
-    fn end_resize(&mut self, from: (u32, u32)) -> Vec<Effect> {
+    fn end_resize(&mut self, from: (f64, f64)) -> Vec<Effect> {
         let drawing = self.model.drawing(self.id);
         let is_usable = matches!(self.model.drawing_panel, Some(DrawingPanel::Fields(_)));
-        if !is_usable || (drawing.width, drawing.height) == from {
+        if !is_usable || (drawing.width(), drawing.height()) == from {
             return Vec::new();
         }
         let effect = Effect::File(FileEffect::CallDraw {
             plugin: drawing.plugin.clone(),
             plugin_version: drawing.plugin_version,
             arguments: drawing.arguments.clone(),
-            frame: frame_size(drawing.width, drawing.height),
+            frame: frame_size(drawing.width(), drawing.height()),
         });
         self.model.pending_call = Some(PendingCall::PanelDraw {
             id: self.id,
@@ -332,7 +335,7 @@ impl SelectedDrawing<'_> {
             plugin: drawing.plugin.clone(),
             plugin_version: drawing.plugin_version,
             arguments: arguments.clone(),
-            frame: frame_size(drawing.width, drawing.height),
+            frame: frame_size(drawing.width(), drawing.height()),
         });
         self.model.artist_acted();
         self.model.pending_call = Some(PendingCall::PanelDraw {
@@ -349,8 +352,7 @@ fn frame_side(length: f64) -> u32 {
         .clamp(limits::FRAME_SIZE_MIN, limits::FRAME_SIZE_MAX) as u32
 }
 
-fn frame_size(width: u32, height: u32) -> Option<FrameSize> {
-    let (width, height) = (f64::from(width), f64::from(height));
+fn frame_size(width: f64, height: f64) -> Option<FrameSize> {
     let (max, longer) = (limits::FRAME_SIZE_MAX, width.max(height));
     if longer <= max {
         return FrameSize::new(width, height);

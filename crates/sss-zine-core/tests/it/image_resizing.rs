@@ -11,7 +11,7 @@ fn model_with_image() -> Model {
     model
 }
 
-fn resize(model: &mut Model, handle: ResizeHandle, to: (f32, f32), ratio: (u32, u32)) {
+fn resize(model: &mut Model, handle: ResizeHandle, to: (f32, f32), ratio: (f64, f64)) {
     model
         .selected_image_mut()
         .expect("an image is selected")
@@ -23,7 +23,7 @@ fn resize(model: &mut Model, handle: ResizeHandle, to: (f32, f32), ratio: (u32, 
         });
 }
 
-fn frames(model: &Model) -> Vec<(i32, i32, u32, u32)> {
+fn frames(model: &Model) -> Vec<(f64, f64, f64, f64)> {
     images_of(model)
         .iter()
         .map(|image| (image.x(), image.y(), image.width(), image.height()))
@@ -34,17 +34,17 @@ fn frames(model: &Model) -> Vec<(i32, i32, u32, u32)> {
 #[test]
 fn side_handle_of_an_image_stretches_only_its_own_direction() {
     let cases = [
-        (ResizeHandle::Top, (999., 330.), (400, 330, 200, 120)),
-        (ResizeHandle::Right, (640., 999.), (400, 350, 240, 100)),
-        (ResizeHandle::Bottom, (999., 480.), (400, 350, 200, 130)),
-        (ResizeHandle::Left, (380., 999.), (380, 350, 220, 100)),
+        (ResizeHandle::Top, (999., 330.), (400., 330., 200., 120.)),
+        (ResizeHandle::Right, (640., 999.), (400., 350., 240., 100.)),
+        (ResizeHandle::Bottom, (999., 480.), (400., 350., 200., 130.)),
+        (ResizeHandle::Left, (380., 999.), (380., 350., 220., 100.)),
     ];
 
     for (handle, to, expected) in cases {
         let mut model = model_with_image();
-        assert_eq!(frames(&model), [(400, 350, 200, 100)]);
+        assert_eq!(frames(&model), [(400., 350., 200., 100.)]);
 
-        resize(&mut model, handle, to, (200, 100));
+        resize(&mut model, handle, to, (200., 100.));
 
         assert_eq!(frames(&model), [expected], "{handle:?}");
     }
@@ -57,22 +57,34 @@ fn corner_handle_of_an_image_keeps_the_ratio_and_follows_the_larger_change() {
         (
             ResizeHandle::BottomRight,
             (700., 460.),
-            (400, 350, 300, 150),
+            (400., 350., 300., 150.),
         ),
         (
             ResizeHandle::BottomRight,
             (620., 600.),
-            (400, 350, 500, 250),
+            (400., 350., 500., 250.),
         ),
-        (ResizeHandle::TopLeft, (300., 340.), (300, 300, 300, 150)),
-        (ResizeHandle::TopRight, (700., 340.), (400, 300, 300, 150)),
-        (ResizeHandle::BottomLeft, (380., 600.), (100, 350, 500, 250)),
+        (
+            ResizeHandle::TopLeft,
+            (300., 340.),
+            (300., 300., 300., 150.),
+        ),
+        (
+            ResizeHandle::TopRight,
+            (700., 340.),
+            (400., 300., 300., 150.),
+        ),
+        (
+            ResizeHandle::BottomLeft,
+            (380., 600.),
+            (100., 350., 500., 250.),
+        ),
     ];
 
     for (handle, to, expected) in cases {
         let mut model = model_with_image();
 
-        resize(&mut model, handle, to, (200, 100));
+        resize(&mut model, handle, to, (200., 100.));
 
         assert_eq!(frames(&model), [expected], "{handle:?} to {to:?}");
     }
@@ -85,26 +97,26 @@ fn corner_handle_stops_when_the_shorter_side_reaches_10_pixels() {
         (
             ResizeHandle::BottomRight,
             (0., 0.),
-            (200, 100),
-            (400, 350, 20, 10),
+            (200., 100.),
+            (400., 350., 20., 10.),
         ),
         (
             ResizeHandle::TopLeft,
             (900., 900.),
-            (200, 100),
-            (580, 440, 20, 10),
+            (200., 100.),
+            (580., 440., 20., 10.),
         ),
         (
             ResizeHandle::BottomLeft,
             (900., 0.),
-            (100, 300),
-            (590, 350, 10, 30),
+            (100., 300.),
+            (590., 350., 10., 30.),
         ),
         (
             ResizeHandle::TopRight,
             (0., 900.),
-            (100, 300),
-            (400, 420, 10, 30),
+            (100., 300.),
+            (400., 420., 10., 30.),
         ),
     ];
 
@@ -125,13 +137,13 @@ fn corner_handle_of_a_thin_image_does_not_jump_when_grabbed() {
     let [(x, y, width, height)] = frames(&model)[..] else {
         panic!("one image is on the sheet");
     };
-    let corner = ((x + width as i32) as f32, (y + height as i32) as f32);
+    let corner = ((x + width) as f32, (y + height) as f32);
 
-    resize(&mut model, ResizeHandle::BottomRight, corner, (100, 5));
-    assert_eq!(frames(&model), [(x, y, 100, 5)]);
+    resize(&mut model, ResizeHandle::BottomRight, corner, (100., 5.));
+    assert_eq!(frames(&model), [(x, y, 100., 5.)]);
 
-    resize(&mut model, ResizeHandle::BottomRight, (0., 0.), (100, 5));
-    assert_eq!(frames(&model), [(x, y, 100, 5)]);
+    resize(&mut model, ResizeHandle::BottomRight, (0., 0.), (100., 5.));
+    assert_eq!(frames(&model), [(x, y, 100., 5.)]);
 }
 
 // リサイズした画像は、新しい位置と大きさで保存される。保存するPNGの画素は、元の200px×100pxのままである。読み解いた画像も、元の画素を持つ。
@@ -139,7 +151,7 @@ fn corner_handle_of_a_thin_image_does_not_jump_when_grabbed() {
 fn resized_image_is_saved_at_its_new_size_with_the_original_pixels() {
     let mut model = model_with_image();
     let pixels = images_of(&model)[0].pixels().clone();
-    resize(&mut model, ResizeHandle::Right, (700., 0.), (200, 100));
+    resize(&mut model, ResizeHandle::Right, (700., 0.), (200., 100.));
 
     let bytes = saved(&mut model);
 
@@ -149,7 +161,7 @@ fn resized_image_is_saved_at_its_new_size_with_the_original_pixels() {
     let image = read.objects()[0].as_image().unwrap();
     assert_eq!(
         (image.x(), image.y(), image.width(), image.height()),
-        (400, 350, 300, 100)
+        (400., 350., 300., 100.)
     );
     assert_eq!(image.pixels(), &pixels);
 }
@@ -163,20 +175,25 @@ fn corner_handle_keeps_the_ratio_that_the_event_carries() {
         &mut model,
         ResizeHandle::BottomRight,
         (700., 460.),
-        (100, 100),
+        (100., 100.),
     );
 
-    assert_eq!(frames(&model), [(400, 350, 300, 300)]);
+    assert_eq!(frames(&model), [(400., 350., 300., 300.)]);
 }
 
-// 角のハンドルでは、渡した点を整数に丸めてから、比を保った幅と高さを決め、それぞれを整数に丸める。比が3対2で、右の辺を700.6へ動かすと、幅は301px、高さは200.67pxを丸めた201pxになる。
+// 角のハンドルでは、渡した点を0.01ピクセルに丸めてから、比を保った幅と高さを決め、それぞれを0.01ピクセルに丸める。比が3対2で、右の辺を700.704へ動かすと、幅は300.7px、高さは200.4666…pxを丸めた200.47pxになる。
 #[test]
-fn size_kept_in_ratio_is_rounded_to_whole_pixels() {
+fn size_kept_in_ratio_is_rounded_to_hundredths() {
     let mut model = model_with_image();
 
-    resize(&mut model, ResizeHandle::BottomRight, (700.6, 0.), (3, 2));
+    resize(
+        &mut model,
+        ResizeHandle::BottomRight,
+        (700.704, 0.),
+        (3., 2.),
+    );
 
-    assert_eq!(frames(&model), [(400, 350, 301, 201)]);
+    assert_eq!(frames(&model), [(400., 350., 300.7, 200.47)]);
 }
 
 // 整数で表せないほど遠い点へ角のハンドルを動かしても、値は一周せず、表せる端で止まる。
@@ -188,12 +205,17 @@ fn far_point_of_a_corner_handle_stops_at_the_limit_of_the_integers() {
         &mut model,
         ResizeHandle::TopLeft,
         (f32::MIN, f32::MIN),
-        (200, 100),
+        (200., 100.),
     );
 
     assert_eq!(
         frames(&model),
-        [(i32::MIN, i32::MIN, u32::MAX, 2_147_484_098)]
+        [(
+            f64::from(i32::MIN),
+            f64::from(i32::MIN),
+            f64::from(u32::MAX),
+            2_147_484_098.,
+        )]
     );
 }
 
@@ -207,10 +229,10 @@ fn only_the_selected_image_is_resized() {
     let before = model.sheet().unwrap().objects()[..2].to_vec();
     let selection = model.selection();
 
-    resize(&mut model, ResizeHandle::Right, (700., 0.), (200, 100));
+    resize(&mut model, ResizeHandle::Right, (700., 0.), (200., 100.));
 
     assert_eq!(model.sheet().unwrap().objects()[..2], before);
-    assert_eq!(frames(&model)[1], (400, 350, 300, 100));
+    assert_eq!(frames(&model)[1], (400., 350., 300., 100.));
     assert_eq!(model.selection(), selection);
 }
 
@@ -221,7 +243,7 @@ fn resizing_an_image_forgets_a_failed_save() {
     super::saving::written(&mut model, false);
     assert!(model.has_save_failed());
 
-    resize(&mut model, ResizeHandle::Right, (700., 0.), (200, 100));
+    resize(&mut model, ResizeHandle::Right, (700., 0.), (200., 100.));
 
     assert!(!model.has_save_failed());
 }
@@ -232,7 +254,7 @@ fn resizing_an_image_forgets_a_failed_save() {
 fn resize_with_a_ratio_of_zero_width_panics() {
     let mut model = model_with_image();
 
-    resize(&mut model, ResizeHandle::Right, (700., 0.), (0, 100));
+    resize(&mut model, ResizeHandle::Right, (700., 0.), (0., 100.));
 }
 
 // 比の高さが0のリサイズのイベントが届くと、panicする。
@@ -241,7 +263,21 @@ fn resize_with_a_ratio_of_zero_width_panics() {
 fn resize_with_a_ratio_of_zero_height_panics() {
     let mut model = model_with_image();
 
-    resize(&mut model, ResizeHandle::Right, (700., 0.), (200, 0));
+    resize(&mut model, ResizeHandle::Right, (700., 0.), (200., 0.));
+}
+
+// 比の幅か高さが1より小さいリサイズのイベントが届くと、panicする。枠の幅と高さは1px以上なので、画面は1より小さい値を送らない。
+#[test]
+#[should_panic]
+fn resize_with_a_ratio_below_1_panics() {
+    let mut model = model_with_image();
+
+    resize(
+        &mut model,
+        ResizeHandle::BottomRight,
+        (0., 0.),
+        (0.99, 100.),
+    );
 }
 
 fn resize_freely(model: &mut Model, handle: ResizeHandle, to: (f32, f32)) {
@@ -262,11 +298,23 @@ fn corner_handle_of_an_image_follows_the_point_when_the_resize_is_free() {
         (
             ResizeHandle::BottomRight,
             (700., 460.),
-            (400, 350, 300, 110),
+            (400., 350., 300., 110.),
         ),
-        (ResizeHandle::TopLeft, (300., 340.), (300, 340, 300, 110)),
-        (ResizeHandle::TopRight, (620., 200.), (400, 200, 220, 250)),
-        (ResizeHandle::BottomLeft, (380., 600.), (380, 350, 220, 250)),
+        (
+            ResizeHandle::TopLeft,
+            (300., 340.),
+            (300., 340., 300., 110.),
+        ),
+        (
+            ResizeHandle::TopRight,
+            (620., 200.),
+            (400., 200., 220., 250.),
+        ),
+        (
+            ResizeHandle::BottomLeft,
+            (380., 600.),
+            (380., 350., 220., 250.),
+        ),
     ];
 
     for (handle, to, expected) in cases {
@@ -282,9 +330,13 @@ fn corner_handle_of_an_image_follows_the_point_when_the_resize_is_free() {
 #[test]
 fn free_resize_stops_the_width_and_the_height_at_10_pixels() {
     let cases = [
-        (ResizeHandle::BottomRight, (0., 0.), (400, 350, 10, 10)),
-        (ResizeHandle::TopLeft, (900., 900.), (590, 440, 10, 10)),
-        (ResizeHandle::BottomRight, (700., 0.), (400, 350, 300, 10)),
+        (ResizeHandle::BottomRight, (0., 0.), (400., 350., 10., 10.)),
+        (ResizeHandle::TopLeft, (900., 900.), (590., 440., 10., 10.)),
+        (
+            ResizeHandle::BottomRight,
+            (700., 0.),
+            (400., 350., 300., 10.),
+        ),
     ];
 
     for (handle, to, expected) in cases {
@@ -312,10 +364,10 @@ fn resizing_an_image_freely_forgets_a_failed_save() {
 #[test]
 fn side_handle_of_an_image_stretches_only_its_own_direction_when_the_resize_is_free() {
     let cases = [
-        (ResizeHandle::Top, (999., 330.), (400, 330, 200, 120)),
-        (ResizeHandle::Right, (640., 999.), (400, 350, 240, 100)),
-        (ResizeHandle::Bottom, (999., 480.), (400, 350, 200, 130)),
-        (ResizeHandle::Left, (380., 999.), (380, 350, 220, 100)),
+        (ResizeHandle::Top, (999., 330.), (400., 330., 200., 120.)),
+        (ResizeHandle::Right, (640., 999.), (400., 350., 240., 100.)),
+        (ResizeHandle::Bottom, (999., 480.), (400., 350., 200., 130.)),
+        (ResizeHandle::Left, (380., 999.), (380., 350., 220., 100.)),
     ];
 
     for (handle, to, expected) in cases {

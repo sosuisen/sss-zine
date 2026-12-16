@@ -15,6 +15,7 @@ mod duplicating;
 mod exporting;
 mod font_family;
 mod font_size;
+mod frame_values;
 mod image_resizing;
 mod images;
 mod leaving;
