@@ -12,6 +12,7 @@ mod accessibility;
 mod app_settings;
 mod background;
 mod background_image;
+mod blend_menu;
 mod caret;
 mod color_code;
 mod deleting;
