@@ -1497,3 +1497,56 @@ fn thumbnail_of_a_light_drawing_is_painted_through_a_bitmap_made_once() {
 
     assert_eq!(bitmap_draws(), bitmaps + 1);
 }
+
+fn opened_with_light_drawings(dir: &TempDir, count: usize) -> TestingRunner {
+    let drawings = vec![(FRAME, svg_of_amount(500)); count];
+    opened_with_drawings(dir, &borrowed(&drawings))
+}
+
+// 軽い描画オブジェクトは、窓を1度描くたびに、台紙で1度だけ、直接描かれる。サムネイルは、直接描かれない。直接描いた回数は、軽いものが1つなら1ずつ、3つなら3ずつ増える。
+#[test]
+fn each_paint_of_the_window_paints_a_light_drawing_directly_once() {
+    for count in [1, 3] {
+        let dir = TempDir::new().unwrap();
+        let mut runner = opened_with_light_drawings(&dir, count);
+        runner.render();
+        let paints = direct_paints();
+
+        runner.render();
+        assert_eq!(direct_paints(), paints + count);
+
+        runner.render();
+        assert_eq!(direct_paints(), paints + 2 * count);
+    }
+}
+
+fn thumbnail_of_the_opened(svg: &str) -> RgbImage {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened(&dir, svg, 1.);
+    let [thumbnail] = labelled_areas(&runner, THUMBNAIL)[..] else {
+        panic!("one thumbnail");
+    };
+    let screen = image::load_from_memory(runner.render().as_bytes())
+        .unwrap()
+        .to_rgb8();
+    let (left, top) = (thumbnail.left.floor() as u32, thumbnail.top.floor() as u32);
+    let right = (thumbnail.left + thumbnail.width).ceil() as u32;
+    let bottom = (thumbnail.top + thumbnail.height).ceil() as u32;
+    image::imageops::crop_imm(&screen, left, top, right - left, bottom - top).to_image()
+}
+
+// サムネイルは、同じ絵なら、軽いものでも、重いものでも、すべての画素が同じである。どちらも、ビットマップに描かれるためである。青い四角、赤い円、回した緑の四角の絵で確かめる。
+#[test]
+fn thumbnail_looks_the_same_for_a_light_and_a_heavy_drawing_of_the_same_picture() {
+    let svg = svg_of(SHAPES);
+    assert!(check_svg_limits(&svg).unwrap() <= 500);
+
+    let light = thumbnail_of_the_opened(&svg);
+    let heavy = thumbnail_of_the_opened(&heavy(&svg));
+
+    assert_eq!(light.dimensions(), heavy.dimensions());
+    assert!(light == heavy);
+    for color in [Rgb(RED.0[..3].try_into().unwrap()), GREEN, BLUE] {
+        assert!(light.pixels().any(|pixel| *pixel == color), "{color:?}");
+    }
+}
