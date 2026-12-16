@@ -12,7 +12,6 @@ use super::sheet_view::{
 };
 use super::text::click;
 
-const TITLE: &str = "描画オプション";
 const CREATE: &str = "作成";
 const LEFT_HANDLE: &str = "左のハンドル";
 
@@ -62,17 +61,23 @@ fn first_place_is_left_of_the_object_panel_and_under_the_toolbar() {
     }
 }
 
-// ダイアログの幅より狭い台紙の場所しかないウィンドウでは、最初に出るダイアログは、ウィンドウの左の端で止まる。ウィンドウの外へは出ない。
+// 最小の大きさのウィンドウでも、最初に出るダイアログは、オブジェクトパネルの左で、ツールバーの下に出る。左右の端と下の端は、ウィンドウの中にある。
 #[test]
-fn first_place_stays_inside_a_narrow_window() {
+fn first_place_stays_inside_the_smallest_window() {
     let dir = TempDir::new().unwrap();
+    let window = sss_zine_ui::MIN_WINDOW_SIZE;
 
-    let runner = show_drawing(&dir, (500., 768.));
+    let runner = show_drawing(&dir, window);
 
     let dialog = options_dialog(&runner).expect("missing the options dialog");
-    let title = label_area(&runner, |text| text == TITLE).expect("missing the title");
-    assert_eq!(dialog.left, 0.);
-    assert!(title.left >= 0. && title.top >= 0., "{title:?}");
+    let panel = panel_area(&runner);
+    let toolbar = toolbar_area(&runner);
+    assert!(
+        dialog.left >= 0. && dialog.right() <= panel.left,
+        "{dialog:?} {panel:?}"
+    );
+    assert!(dialog.top >= toolbar.bottom(), "{dialog:?} {toolbar:?}");
+    assert!(dialog.bottom() <= window.1, "{dialog:?} {window:?}");
 }
 
 // 1024px×768pxのウィンドウで、既定の大きさの新しい台紙に足したばかりの描画オブジェクトは、中央がダイアログに隠れない。ダイアログを開いたまま、中央をつかんで動かせる。ダイアログは閉じず、動かない。
