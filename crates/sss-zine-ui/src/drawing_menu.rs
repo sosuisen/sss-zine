@@ -1,5 +1,8 @@
 use freya::prelude::*;
-use sss_zine_core::{AddDrawingFailure, DrawFailure, DrawingFunction, Event as ModelEvent, Model};
+use sss_zine_core::{
+    AddDrawingFailure, DrawFailure, DrawingFunction, DrawingObject, Event as ModelEvent, Model,
+    without_plugin_extension,
+};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
@@ -91,6 +94,25 @@ impl Component for AddShapeMenu {
             .maybe_child((*is_open.read()).then(|| items(entries, actions, &inside)))
             .maybe_child(failure_dialog)
     }
+}
+
+pub(crate) fn function_of<'a>(
+    model: &'a Model,
+    drawing: &DrawingObject,
+) -> Option<&'a DrawingFunction> {
+    model
+        .drawing_functions()
+        .iter()
+        .find(|function| function.plugin == drawing.plugin())
+}
+
+pub(crate) fn drawing_name(model: &Model, drawing: &DrawingObject) -> String {
+    function_of(model, drawing)
+        .map_or_else(
+            || without_plugin_extension(drawing.plugin()),
+            DrawingFunction::menu_name,
+        )
+        .to_owned()
 }
 
 enum Entry {
