@@ -65,7 +65,7 @@ fn new_objects_are_not_rotated() {
     assert_eq!(rotations(&model), [0, 0, 0]);
 }
 
-// 角度が変わるのは、選択されているオブジェクトだけである。ほかのオブジェクトと選択は変わらない。描画オブジェクト、画像、テキストオブジェクトの順に、1つずつ選択して変える。
+// 角度が変わるのは、選択されているオブジェクトだけである。ほかのオブジェクトと選択は変わらない。画像、描画オブジェクト、テキストオブジェクトの順に、1つずつ選択して変える。
 #[test]
 fn rotation_changes_only_on_the_selected_object() {
     let mut model = model_with_three_kinds();
