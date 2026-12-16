@@ -788,8 +788,12 @@ fn list_opened_above_the_dialog_is_drawn_and_pressed_outside_it() {
         "{row:?} {dialog:?}",
         row = row.area
     );
-    let at = (row.area.right() - 3., row.area.center().1);
-    assert_eq!(painted_color(&mut runner, at), [255, 255, 255]);
+    let list = box_area(&runner);
+    let at = (
+        f32::midpoint(row.area.right(), list.right()),
+        row.area.center().1,
+    );
+    assert_eq!(painted_color(&mut runner, at), WHITE);
     click(&mut runner, row.area.center());
     runner.sync_and_update();
     assert_eq!(shown_font_families(&runner), [["Mono Sample"]]);
