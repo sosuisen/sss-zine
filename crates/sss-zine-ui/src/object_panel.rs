@@ -164,7 +164,10 @@ pub(crate) fn object_panel(
                             image.file_name(),
                             image_item(image, handles.of(image), delete),
                         ),
-                        Object::Text(text) => (text.text().to_owned(), text_item(text, delete)),
+                        Object::Text(text) => (
+                            text.text().to_owned(),
+                            text_item(text, OptionsButton.into_element(), delete),
+                        ),
                         Object::Drawing(drawing) => (
                             drawing.plugin().to_owned(),
                             drawing_item(
@@ -437,18 +440,50 @@ impl Component for DeleteButton {
     }
 }
 
+const OPTIONS: &str = "オプション";
+
+#[derive(PartialEq)]
+struct OptionsButton;
+
+impl Component for OptionsButton {
+    fn render(&self) -> impl IntoElement {
+        let mut is_hovered = use_state(|| false);
+        let background = if *is_hovered.read() {
+            (95, 95, 95)
+        } else {
+            (70, 70, 70)
+        };
+        let button = rect()
+            .a11y_role(AccessibilityRole::Button)
+            .a11y_alt(OPTIONS)
+            .padding((2., 4.))
+            .corner_radius(4.)
+            .background(background)
+            .color((220, 220, 220))
+            .cursor(CursorIcon::Pointer)
+            .on_pointer_over(move |_| is_hovered.set_if_modified(true))
+            .on_pointer_out(move |_| is_hovered.set_if_modified(false))
+            .on_pointer_down(|event: Event<PointerEventData>| event.stop_propagation())
+            .on_press(|event: Event<PressEventData>| event.stop_propagation())
+            .child(icon(Icon::Options, DELETE_ICON_SIZE));
+        TooltipContainer::new(Tooltip::new_text(OPTIONS))
+            .position(AttachedPosition::Left)
+            .child(button)
+    }
+}
+
 fn image_item(object: &ImageObject, handle: ImageHandle, delete: Element) -> Rect {
     item_content()
         .spacing(4.)
         .child(thumbnail(handle))
-        .child(item_title(object.file_name(), delete))
+        .child(item_title(object.file_name(), vec![delete]))
 }
 
 fn drawing_item(object: &DrawingObject, painter: Option<RenderCallback>, delete: Element) -> Rect {
     item_content()
         .spacing(4.)
         .maybe_child(painter.map(drawing_thumbnail))
-        .child(item_title(object.plugin().to_owned(), delete))
+        .child(item_title(object.plugin().to_owned(), vec![delete]))
 }
 
 fn thumbnail(handle: ImageHandle) -> Image {
@@ -466,11 +501,11 @@ fn drawing_thumbnail(painter: RenderCallback) -> Rect {
         .background(painter)
 }
 
-fn text_item(object: &TextObject, delete: Element) -> Rect {
-    item_content().child(item_title(object.text().to_owned(), delete))
+fn text_item(object: &TextObject, options: Element, delete: Element) -> Rect {
+    item_content().child(item_title(object.text().to_owned(), vec![options, delete]))
 }
 
-fn item_title(text: String, delete: Element) -> Rect {
+fn item_title(text: String, buttons: Vec<Element>) -> Rect {
     rect()
         .horizontal()
         .content(Content::Flex)
@@ -484,7 +519,7 @@ fn item_title(text: String, delete: Element) -> Rect {
                 .text_overflow(TextOverflow::Ellipsis)
                 .text(text),
         )
-        .child(delete)
+        .children(buttons)
 }
 
 const LINE_HEIGHT: f32 = 1.25;
