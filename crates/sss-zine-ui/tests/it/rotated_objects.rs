@@ -8,6 +8,8 @@ use super::object_opacity::{BACK, Color, Kind, mix, near, opened, rendered, zine
 use super::saving::FakeDialog;
 use super::sheet_view::{Area, sheet_area};
 use super::text::labelled_areas;
+use super::waiting::wait_until;
+use super::zooming::press_with_shortcut_key;
 
 const LEFT: Color = [230, 40, 40];
 const RIGHT: Color = [40, 40, 230];
@@ -162,6 +164,7 @@ fn assert_box_near(actual: (f32, f32, f32, f32), expected: (f32, f32, f32, f32),
 struct Picture {
     pixels: RgbImage,
     origin: (f32, f32),
+    scale: f32,
 }
 
 impl Picture {
@@ -171,6 +174,21 @@ impl Picture {
         Self {
             pixels: rendered(&mut runner),
             origin: (sheet.left, sheet.top),
+            scale: 1.,
+        }
+    }
+
+    fn of_zoomed_sheet(dir: &TempDir, file: PathBuf) -> Self {
+        let mut runner = opened(dir, file, &FakeDialog::default());
+        press_with_shortcut_key(&mut runner, "+");
+        wait_until(&mut runner, "the sheet zoomed in", |runner| {
+            sheet_area(runner).width > SHEET.0 as f32 + 1.
+        });
+        let sheet = sheet_area(&runner);
+        Self {
+            pixels: rendered(&mut runner),
+            origin: (sheet.left, sheet.top),
+            scale: sheet.width / SHEET.0 as f32,
         }
     }
 
@@ -181,6 +199,7 @@ impl Picture {
         Self {
             pixels: DynamicImage::ImageRgba8(export(&mut runner, dir)).to_rgb8(),
             origin: (0., 0.),
+            scale: 1.,
         }
     }
 
@@ -203,7 +222,10 @@ impl Picture {
 
     fn at(&self, (x, y): (f32, f32)) -> Color {
         self.pixels
-            .get_pixel((x + self.origin.0) as u32, (y + self.origin.1) as u32)
+            .get_pixel(
+                (x * self.scale + self.origin.0) as u32,
+                (y * self.scale + self.origin.1) as u32,
+            )
             .0
     }
 
@@ -245,6 +267,24 @@ fn image_and_drawing_turned_by_45_degrees_are_drawn_aslant_on_the_sheet() {
         let case = format!("{kind:?}");
         picture.assert_at((258., 128.), LEFT, &case);
         picture.assert_at((342., 212.), RIGHT, &case);
+        picture.assert_at(FRAME_LEFT, BACK, &case);
+        picture.assert_at(FRAME_RIGHT, BACK, &case);
+    }
+}
+
+// 表示の倍率を変えても、回した画像と描画オブジェクトは、同じ形に回して描かれる。
+#[test]
+fn turned_picture_is_drawn_turned_at_another_zoom() {
+    for kind in [Kind::Image, Kind::Drawing] {
+        let dir = TempDir::new().unwrap();
+        let file = two_color_file(&dir, kind, FRAME, r#", "rotation": 90"#);
+
+        let picture = Picture::of_zoomed_sheet(&dir, file);
+
+        let case = format!("{kind:?} at {}", picture.scale);
+        assert!(picture.scale > 1.1, "{case}");
+        picture.assert_at(TURNED_TOP, LEFT, &case);
+        picture.assert_at(TURNED_BOTTOM, RIGHT, &case);
         picture.assert_at(FRAME_LEFT, BACK, &case);
         picture.assert_at(FRAME_RIGHT, BACK, &case);
     }
@@ -367,6 +407,10 @@ fn turned_text_whose_frame_is_outside_the_sheet_is_drawn_where_it_comes_in() {
     let (left, top, right, bottom) = picture.box_of(INK).expect("no ink is drawn");
     assert!(
         top < 10. && bottom > 60.,
+        "{left}, {top}, {right}, {bottom}"
+    );
+    assert!(
+        left >= 270. && right < 330.,
         "{left}, {top}, {right}, {bottom}"
     );
 }
