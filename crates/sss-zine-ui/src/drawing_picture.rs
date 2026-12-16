@@ -28,6 +28,7 @@ use sss_zine_core::{DrawingObject, Object, ObjectId, Sheet};
 
 const SCREEN_MAX_PIXELS: f32 = 2048. * 2048.;
 const LIGHT_AMOUNT: u32 = 500;
+const LIGHT_TOTAL: u64 = 2500;
 
 #[derive(Clone, Copy)]
 pub(crate) struct BitmapLimit(f32);
@@ -70,6 +71,7 @@ struct Painting {
     picture: Picture,
     size: Size,
     amount: u32,
+    is_light: Cell<bool>,
     bitmaps: RefCell<HashMap<Place, Image>>,
 }
 
@@ -100,6 +102,11 @@ impl DrawingPictures {
                 Some((drawing.id(), drawn))
             })
             .collect();
+        mark_light(
+            pictures
+                .values()
+                .filter_map(|drawn| drawn.painting.as_deref()),
+        );
     }
 
     pub(crate) fn painter(
@@ -117,6 +124,19 @@ impl DrawingPictures {
         Some(RenderCallback::new(move |context| {
             painting.paint(context, place, frame, size);
         }))
+    }
+}
+
+fn mark_light<'a>(paintings: impl Iterator<Item = &'a Painting> + Clone) {
+    let total: u64 = paintings
+        .clone()
+        .filter(|painting| painting.amount <= LIGHT_AMOUNT)
+        .map(|painting| u64::from(painting.amount))
+        .sum();
+    for painting in paintings {
+        painting
+            .is_light
+            .set(painting.amount <= LIGHT_AMOUNT && total <= LIGHT_TOTAL);
     }
 }
 
@@ -140,7 +160,7 @@ impl Painting {
         if pixels.0 < 1. || pixels.1 < 1. {
             return;
         }
-        if self.amount <= LIGHT_AMOUNT {
+        if self.is_light.get() {
             self.paint_directly(canvas, area);
         } else {
             self.paint_through_bitmap(canvas, place, area, pixels, size);
@@ -268,6 +288,7 @@ fn read_svg(svg: &str) -> Option<Painting> {
         picture: recorder.finish_recording_as_picture(None)?,
         size,
         amount,
+        is_light: Cell::new(false),
         bitmaps: RefCell::default(),
     })
 }
