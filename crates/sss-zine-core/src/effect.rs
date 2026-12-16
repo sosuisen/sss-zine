@@ -134,7 +134,8 @@ pub enum FileEffect {
     /// Read the folder of the drawing functions and the metadata of each plugin in it, and
     /// answer with [`Event::DrawingFunctionsRead`](crate::Event::DrawingFunctionsRead).
     ReadDrawingFunctions,
-    /// Open the folder of the drawing functions in the file manager of the OS, and answer with
+    /// Make the folder of the drawing functions if it is missing, start the file manager of the
+    /// OS on it, and answer with
     /// [`Event::DrawingFunctionsFolderOpened`](crate::Event::DrawingFunctionsFolderOpened).
     OpenDrawingFunctionsFolder,
 }

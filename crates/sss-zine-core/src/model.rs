@@ -378,7 +378,8 @@ impl Model {
     /// Returns whether the folder of the drawing functions could not be opened, the last time
     /// that the artist asked for it.
     ///
-    /// It is true from the failure until the next thing that the artist does.
+    /// It is true from the failure until the next thing that the artist does, or until the
+    /// folder is opened.
     pub fn has_drawing_functions_folder_failed(&self) -> bool {
         self.has_drawing_functions_folder_failed
     }
