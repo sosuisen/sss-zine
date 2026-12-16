@@ -36,7 +36,10 @@ impl DrawingFunction {
 /// Returns the place of a plugin without the extension `.wasm`.
 #[must_use]
 pub fn without_plugin_extension(plugin: &str) -> &str {
-    plugin.strip_suffix(".wasm").unwrap_or(plugin)
+    match plugin.strip_suffix(".wasm") {
+        Some(stem) if !stem.is_empty() && !stem.ends_with('/') => stem,
+        _ => plugin,
+    }
 }
 
 /// Why the fields of a plugin did not come back from `usage`.
