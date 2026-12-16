@@ -7,7 +7,7 @@ use super::format_spacing::dialog_area;
 use super::saving::{FakeDialog, show};
 use super::selection::click_item;
 use super::sheet_size_dialog::group_area;
-use super::sheet_view::{Area, area_of, drop_files, label_area, png, sheet_area};
+use super::sheet_view::{Area, area_of, drop_files, label_area, png, sheet_area, toolbar_area};
 use super::text::{add_sample_text, click, items};
 
 const TITLE: &str = "文字の書式";
@@ -228,4 +228,26 @@ fn dialog_has_the_font_the_font_size_and_the_text_color_above_the_bold_control()
     assert!(code.bottom() <= bold.top, "{code:?} {bold:?}");
     assert!(swatch.right() <= code.left, "{swatch:?} {code:?}");
     assert!(code.top < swatch.center().1 && swatch.center().1 < code.bottom());
+}
+
+// テキストオブジェクトを選択していても、ツールバーの「書き出す」のボタンの右には、何もない。「書式」のボタンも、ない。
+#[test]
+fn toolbar_has_nothing_right_of_the_export_button_while_a_text_object_is_selected() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+    add_sample_text(&mut runner);
+    let toolbar = toolbar_area(&runner);
+    let export = label_area(&runner, |text| text == "書き出す").expect("missing the button");
+
+    let right_of_export: Vec<Area> = runner.find_many(|node, _| {
+        let area = area_of(&node);
+        (area.width > 0.
+            && area.height > 0.
+            && area.left >= export.right()
+            && is_inside(area, toolbar))
+        .then_some(area)
+    });
+
+    assert!(right_of_export.is_empty(), "{right_of_export:?}");
+    assert!(label_area(&runner, |text| text == "書式").is_none());
 }
