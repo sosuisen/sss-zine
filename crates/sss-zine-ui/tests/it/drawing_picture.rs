@@ -11,12 +11,13 @@ use sss_zine_ui::{bitmap_draws, direct_paints, svg_reads};
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
+use super::drawing_menu::{PROBE, PROBE_NAME, open_menu, press, put};
 use super::exporting::export;
 use super::leaving::press_open as press_open_without_changes;
 use super::opening::press_open;
 use super::saving::{FakeDialog, show};
 use super::sheet_view::{painted_color, plain_png, sheet_area, show_sheet_with_dialogs};
-use super::text::{items, labelled_areas};
+use super::text::{click, items, labelled_areas};
 use super::zooming::press_with_shortcut_key;
 
 pub(super) const RED: Rgba<u8> = Rgba([255, 0, 0, 255]);
@@ -1291,4 +1292,46 @@ fn picture_looks_the_same_painted_directly_and_through_a_bitmap() {
     }
     let on_whole_pixels = measured.iter().filter(|case| case.1).count();
     assert_eq!((on_whole_pixels, measured.len()), (3, 6), "{measured:?}");
+}
+
+const DELETE: &str = "削除";
+
+fn delete_the_top_item(runner: &mut TestingRunner) {
+    let mut buttons = labelled_areas(runner, DELETE);
+    buttons.sort_by(|a, b| a.top.total_cmp(&b.top));
+    click(runner, buttons[0].center());
+}
+
+// 軽いものになった描画オブジェクトのビットマップは、捨てられる。重いものに戻ると、ビットマップは、作り直される。6つの項目がパネルに収まる高さの窓で、描く量が500の5つと1の1つ（合計は2501）を開き、1のものを削除して軽くした後、描画関数で1つ足して、もう一度重くする。足した後には、前からある5つのビットマップが、少なくとも1つずつ作られる。
+#[test]
+fn bitmaps_of_drawings_that_became_light_are_dropped_and_made_again_when_heavy_again() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    let drawings = five_drawings_of_500_and(Some(&svg_of("")));
+    let mut runner = opened_with_drawings_at(&dir, &borrowed(&drawings), (WINDOW.0, 1200.), 1.);
+    runner.render();
+    let heavy = bitmap_draws();
+    let paints = direct_paints();
+
+    delete_the_top_item(&mut runner);
+
+    assert_eq!(items(&runner).len(), 5);
+    runner.render();
+    assert_eq!(bitmap_draws(), heavy);
+    assert!(
+        direct_paints() >= paints + 5,
+        "{}",
+        direct_paints() - paints
+    );
+
+    open_menu(&mut runner);
+    press(&mut runner, PROBE_NAME);
+
+    assert_eq!(items(&runner).len(), 6);
+    runner.render();
+    let paints_while_heavy = direct_paints();
+    runner.render();
+    assert_eq!(direct_paints(), paints_while_heavy);
+    let made_again = bitmap_draws() - heavy;
+    assert!(made_again >= 5, "{made_again}");
 }
