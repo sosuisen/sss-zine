@@ -1,7 +1,6 @@
 use std::{
     fs,
     path::{Path, PathBuf},
-    time::Duration,
 };
 
 use freya_testing::prelude::*;
@@ -19,6 +18,7 @@ use super::sheet_view::{
 };
 use super::text::{add_sample_text, items};
 use super::typing::type_characters;
+use super::waiting::{settle, wait_until};
 
 const WINDOW: (f32, f32) = (1024., 768.);
 const SHEET: (u32, u32) = (600, 400);
@@ -49,7 +49,7 @@ pub(super) fn click_label(runner: &mut TestingRunner, text: &str) {
         .unwrap_or_else(|| panic!("missing label: {text}"))
         .center();
     runner.click_cursor((f64::from(x), f64::from(y)));
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    settle(runner);
 }
 
 fn has_label(runner: &TestingRunner, text: &str) -> bool {
@@ -426,7 +426,9 @@ fn close_is_disabled_while_the_file_dialog_is_open() {
     click_label(&mut runner, CLOSE);
     assert!(has_label(&runner, TITLE));
     dialog.hold_background(false);
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    wait_until(&mut runner, "the picture chosen", |runner| {
+        has_label(runner, ACTUAL)
+    });
     assert!(has_label(&runner, ACTUAL));
     click_label(&mut runner, FIT);
     assert!(!is_disabled(&runner, CLOSE));
