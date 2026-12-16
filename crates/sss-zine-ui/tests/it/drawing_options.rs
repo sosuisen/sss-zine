@@ -12,10 +12,9 @@ use sss_zine_ui::{AppExit, MenuBar, MenuCommand};
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
-use super::color_panel::panel_area;
+use super::color_panel::{panel_area, type_in_panel};
 use super::drawing_menu::{PANEL, PROBE, PROBE_NAME, open_menu, press, put};
 use super::format_dialog::{close_dialog, drag, press_deselect, press_escape};
-use super::format_shadow::type_into;
 use super::format_spacing::dialog_area as format_dialog_area;
 use super::format_spacing::{input, replace};
 use super::leaving::{label_areas, press_discard, press_open};
@@ -915,7 +914,7 @@ fn typed_opacity_changes_only_the_opacity_of_the_drawing_color() {
     click(&mut runner, swatch.center());
     assert_eq!(input(&runner, "A").text, "50");
 
-    type_into(&mut runner, "A", "20");
+    type_in_panel(&mut runner, "A", "20");
 
     assert_eq!(input(&runner, "HEX").text, "#11223333");
     click(&mut runner, (5., 5.));
@@ -965,7 +964,7 @@ fn typed_eight_hex_digits_become_the_drawing_color() {
     let swatch = swatch(&runner, "Fill");
     click(&mut runner, swatch.center());
 
-    type_into(&mut runner, "HEX", "#44556677");
+    type_in_panel(&mut runner, "HEX", "44556677");
 
     assert_eq!(input(&runner, "A").text, "47");
     click(&mut runner, (5., 5.));
