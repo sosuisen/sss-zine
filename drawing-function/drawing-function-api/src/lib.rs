@@ -6,6 +6,7 @@
 
 mod amount;
 mod field;
+mod image;
 pub mod limits;
 mod svg;
 mod usage;
