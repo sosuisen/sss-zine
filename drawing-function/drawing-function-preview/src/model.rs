@@ -6,8 +6,8 @@ use std::{
 };
 
 use drawing_function_api::{
-    Argument, Field, FieldType, SvgProblem, SvgSize, UsageInfo, UsageProblem, ValidationError,
-    Value, check_svg, check_usage, limits,
+    Argument, Field, FieldType, FrameSize, SvgProblem, SvgSize, UsageInfo, UsageProblem,
+    ValidationError, Value, check_svg, check_usage, limits,
 };
 use drawing_function_sdk::{
     Arguments, Draw,
@@ -69,7 +69,7 @@ pub struct Plugin {
     pub fields: Vec<Field>,
     /// The rule of the API that the fields break, if any.
     pub problem: Option<UsageProblem>,
-    draw: fn(&[Argument]) -> Outcome,
+    draw: fn(&[Argument], Option<FrameSize>) -> Outcome,
 }
 
 impl Plugin {
@@ -99,11 +99,12 @@ impl Plugin {
             .collect()
     }
 
-    /// Returns what the drawing function gives for the texts of the entries.
+    /// Returns what the drawing function gives for the texts of the entries, in a frame of
+    /// the size `frame` if there is one.
     ///
     /// `texts` has one text for each field, in the order of the fields.
     #[must_use]
-    pub fn draw(&self, texts: &[String]) -> Outcome {
+    pub fn draw(&self, texts: &[String], frame: Option<FrameSize>) -> Outcome {
         let read = self.fields.iter().zip(texts).map(|(field, text)| {
             value_of(&field.field_type, text)
                 .map(|value| Argument {
@@ -115,7 +116,7 @@ impl Plugin {
         let (arguments, unread): (Vec<_>, Vec<_>) = read.partition(Result::is_ok);
         if unread.is_empty() {
             let arguments: Vec<Argument> = arguments.into_iter().flatten().collect();
-            (self.draw)(&arguments)
+            (self.draw)(&arguments, frame)
         } else {
             Outcome::Unread(unread.into_iter().filter_map(Result::err).collect())
         }
@@ -192,9 +193,9 @@ pub fn last_lines(text: &str, count: usize) -> String {
     lines[lines.len().saturating_sub(count)..].join("\n")
 }
 
-fn draw<T: Arguments + Draw>(arguments: &[Argument]) -> Outcome {
+fn draw<T: Arguments + Draw>(arguments: &[Argument], frame: Option<FrameSize>) -> Outcome {
     let drawn = catch_unwind(AssertUnwindSafe(|| {
-        call::draw::<T>(T::PLUGIN_VERSION, arguments, None)
+        call::draw::<T>(T::PLUGIN_VERSION, arguments, frame)
     }));
     match drawn {
         Ok(Ok(svg)) => match check_svg(&svg) {

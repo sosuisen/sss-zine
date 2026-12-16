@@ -494,14 +494,30 @@ fn stretch(runner: &mut TestingRunner) {
     click(runner, at);
 }
 
-fn resize(runner: &mut TestingRunner, window: (f32, f32)) {
-    runner.run_in(|| {
-        let mut root_size = Platform::get().current_window().root_size;
-        let mut size = *root_size.peek();
-        size.width = window.0;
-        size.height = window.1;
-        root_size.set(size);
-    });
+fn show_resizable<T>(window: (f32, f32)) -> (TestingRunner, State<(f32, f32)>)
+where
+    T: drawing_function_sdk::Arguments + drawing_function_sdk::Draw + 'static,
+{
+    let plugin = Plugin::of::<T>();
+    let (mut runner, place) = TestingRunner::new(
+        move || {
+            let place = consume_context::<State<(f32, f32)>>();
+            let (width, height) = place();
+            rect()
+                .width(Size::px(width))
+                .height(Size::px(height))
+                .child(screen(&plugin, None))
+        },
+        window.into(),
+        move |runner| runner.provide_root_context(|| State::create(window)),
+        1.,
+    );
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    (runner, place)
+}
+
+fn resize(runner: &mut TestingRunner, mut place: State<(f32, f32)>, size: (f32, f32)) {
+    runner.run_in(|| place.set(size));
     runner.poll(Duration::from_millis(10), Duration::from_millis(300));
 }
 
@@ -526,15 +542,21 @@ fn the_stretched_view_passes_the_width_and_the_height_of_the_picture_as_the_fram
     );
 }
 
-// 「Stretch to the window」では、窓の大きさが変わると、新しい幅と高さで描き直される。
+// 「Stretch to the window」では、絵の場所の大きさが変わると、新しい幅と高さで描き直される。窓の大きさを変えたときと同じである。
 #[test]
 fn the_stretched_view_draws_again_in_the_new_size_when_the_window_is_resized() {
-    let mut runner = show_in::<Framed>(WINDOW);
+    let (mut runner, place) = show_resizable::<Framed>(WINDOW);
     stretch(&mut runner);
     let before = halves_colors(&mut runner);
+    let area_before = picture_area(&runner).expect("missing the picture");
 
-    resize(&mut runner, (WINDOW.0 - 200., WINDOW.1 - 100.));
+    resize(&mut runner, place, (WINDOW.0 - 200., WINDOW.1 - 100.));
 
+    let area_after = picture_area(&runner).expect("missing the picture");
+    assert_ne!(
+        (area_before.width, area_before.height),
+        (area_after.width, area_after.height)
+    );
     let after = halves_colors(&mut runner);
     assert_ne!(after, before);
     assert_eq!(after, frame_colors_of_the_picture(&runner));

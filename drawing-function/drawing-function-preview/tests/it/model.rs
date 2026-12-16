@@ -16,7 +16,7 @@ fn texts(changes: &[(usize, &str)]) -> Vec<String> {
 }
 
 fn draw(changes: &[(usize, &str)]) -> Outcome {
-    Plugin::of::<Sample>().draw(&texts(changes))
+    Plugin::of::<Sample>().draw(&texts(changes), None)
 }
 
 fn svg(changes: &[(usize, &str)]) -> String {
