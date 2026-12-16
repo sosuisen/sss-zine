@@ -404,3 +404,29 @@ fn zoom_buttons_stay_in_place_when_the_scale_changes_its_digits() {
     assert!(small < 100 && large == 800, "{small} {large}");
     assert_near(plus_left(&runner), before);
 }
+
+// 倍率の行の「－」「＋」「100%」「ウィンドウに合わせる」のボタンは、上の端と下の端がそろい、パネルの中に収まる。文字は、ボタンの縦の真ん中にある。
+#[test]
+fn zoom_buttons_have_one_height_and_stay_in_the_panel() {
+    use super::deselecting::button;
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (300, 200));
+    for _ in 0..12 {
+        press_button(&mut runner, "＋");
+    }
+
+    let panel = super::object_panel::panel_area(&runner);
+    let fit = button(&runner, "ウィンドウに合わせる").area;
+    for name in ["－", "＋", "100%"] {
+        let area = button(&runner, name).area;
+        let text = label_area(&runner, |label| label == name).unwrap();
+        assert_near(area.top, fit.top);
+        assert_near(area.height, fit.height);
+        assert_near(text.center().1, area.center().1);
+        assert!(area.left >= panel.left, "{name} {area:?} {panel:?}");
+    }
+    assert!(
+        fit.left + fit.width <= panel.left + panel.width,
+        "{fit:?} {panel:?}"
+    );
+}
