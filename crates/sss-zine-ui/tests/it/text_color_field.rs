@@ -9,6 +9,7 @@ use accesskit::{NodeId, TreeUpdate};
 use freya::prelude::*;
 use freya_testing::prelude::*;
 use sss_zine_core::{MAX_SAVE_FILE_SIZE, RgbColor, read_zine};
+use sss_zine_ui::{AppExit, MenuBar, MenuCommand};
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
@@ -20,7 +21,9 @@ use super::selection::click_item;
 use super::sheet_size_dialog::{
     Field, backspaces, deletes, field_in, group_area, send_in_one_batch, typed_character,
 };
-use super::sheet_view::{Area, area_of, label_area, show_sheet_with_dialogs};
+use super::sheet_view::{
+    Area, area_of, cancelled_dialogs, label_area, show_sheet_with_dialogs, show_sheet_with_menu_bar,
+};
 use super::text::{add_sample_text, click};
 use super::typing::shown_texts;
 
@@ -442,4 +445,32 @@ fn eighth_character_in_the_text_color_code_is_not_taken() {
 
     assert_eq!(code_field(&runner).text, "#00ff00");
     assert_eq!(shown_characters(&runner), [NEW_TEXT]);
+}
+
+fn is_picker_open(runner: &TestingRunner) -> bool {
+    label_area(runner, |text| text.starts_with('#')).is_some()
+}
+
+// 色を選ぶ部品を開いたまま、OSのメニューバーの「アプリの設定...」でアプリの設定のダイアログを出すと、色を選ぶ部品は閉じる。開いている部品には、「#」で始まる色のコードのボタンがある。
+#[test]
+fn open_picker_closes_when_a_modal_dialog_is_shown() {
+    let dir = TempDir::new().unwrap();
+    let menu_bar = MenuBar::new();
+    let mut runner = show_sheet_with_menu_bar(
+        dir.path(),
+        cancelled_dialogs(),
+        AppExit::new(|| ()),
+        menu_bar.clone(),
+    );
+    add_sample_text(&mut runner);
+    assert!(!is_picker_open(&runner));
+    let swatch = swatch(&runner);
+    click(&mut runner, swatch.center());
+    assert!(is_picker_open(&runner));
+
+    menu_bar.press(MenuCommand::AppSettings);
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+
+    assert!(label_area(&runner, |text| text == "アプリの設定").is_some());
+    assert!(!is_picker_open(&runner));
 }
