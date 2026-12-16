@@ -12,13 +12,14 @@ use sss_zine_ui::FontFamilies;
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
+use super::format_dialog::drag as drag_by;
 use super::leaving::press_discard;
 use super::saving::{FakeDialog, press_save, says_that_the_save_failed, show};
 use super::selection::{click_item, frame_areas};
 use super::sheet_size_dialog::send_in_one_batch;
 use super::sheet_view::{
     Area, area_of, drop_files, label_area, painted_color, plain_png, sheet_area, show_sheet,
-    show_sheet_at_display_scale, show_sheet_with_fonts,
+    show_sheet_at_display_scale, show_sheet_with_fonts, show_sheet_with_fonts_in,
 };
 use super::text::{add_sample_text, click, items, press_add_text};
 use super::typing::{compose, type_characters};
@@ -629,4 +630,86 @@ fn font_menu_draws_its_name_in_white_on_its_dark_button() {
             .iter()
             .any(|pixel| pixel.iter().all(|part| *part < 40))
     );
+}
+
+const TITLE: &str = "文字の書式";
+const LAST_FONT: &str = "Sample 30";
+const WHITE: [u8; 3] = [255, 255, 255];
+
+fn thirty_fonts() -> FontFamilies {
+    FontFamilies::new((1..=30).map(|number| format!("Sample {number:02}")))
+}
+
+fn box_area(runner: &TestingRunner) -> Area {
+    runner
+        .find(|node, element| {
+            (element.accessibility().builder.role() == AccessibilityRole::ListBox)
+                .then(|| area_of(&node))
+        })
+        .expect("missing the font list")
+}
+
+fn choose_the_last_font_by_the_wheel(runner: &mut TestingRunner, list: Area) {
+    let center = list.center();
+    runner.scroll((f64::from(center.0), f64::from(center.1)), (0., -2000.));
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    let last = rows(runner)
+        .into_iter()
+        .find(|row| row.name == LAST_FONT)
+        .expect("the last font is not shown after the wheel");
+    assert!(contains(list, last.area), "{list:?} {:?}", last.area);
+    click(runner, last.area.center());
+    runner.sync_and_update();
+}
+
+// メニューの下に400pxの場所がない低いウィンドウでは、開いた一覧は、メニューの下に出て、ウィンドウの下の端までの高さになる。一覧の下の端は、ウィンドウの下の端より下に出ない。ホイールで回すと、最後のフォントが一覧の中に出て、選べる。
+#[test]
+fn open_list_is_shortened_to_end_inside_a_low_window() {
+    let dir = TempDir::new().unwrap();
+    let window = (1024., 500.);
+    let mut runner = show_sheet_with_fonts_in(dir.path(), window, thirty_fonts());
+    add_sample_text(&mut runner);
+    let button = menu(&runner).area;
+
+    open_menu(&mut runner);
+
+    let list = box_area(&runner);
+    assert!(button.bottom() <= list.top, "{button:?} {list:?}");
+    assert!(list.bottom() <= window.1, "{list:?}");
+    assert!(list.bottom() > window.1 - 16., "{list:?}");
+    assert_eq!(
+        painted_color(&mut runner, (list.left + 2., list.bottom() - 2.)),
+        WHITE
+    );
+    choose_the_last_font_by_the_wheel(&mut runner, list);
+    assert_eq!(menu(&runner).shown, LAST_FONT);
+}
+
+// ダイアログを下へ動かして、メニューがウィンドウの下の端の近くにあるときは、開いた一覧は、メニューの上に出る。一覧は、ウィンドウの中にあり、ダイアログの上の端より上の部分も、白い背景で描かれる。ホイールで回すと、最後のフォントが一覧の中に出て、選べる。
+#[test]
+fn open_list_goes_above_the_menu_near_the_bottom_of_the_window() {
+    let dir = TempDir::new().unwrap();
+    let window = (1024., 768.);
+    let mut runner = show_sheet_with_fonts_in(dir.path(), window, thirty_fonts());
+    add_sample_text(&mut runner);
+    let title = label_area(&runner, |text| text == TITLE).expect("missing the title");
+    let down = window.1 - 10. - menu(&runner).area.bottom();
+    drag_by(&mut runner, title.center(), (0., down), true);
+    let button = menu(&runner).area;
+    let title = label_area(&runner, |text| text == TITLE).expect("missing the title");
+    assert!(button.bottom() <= window.1 && button.bottom() > window.1 - 20.);
+
+    open_menu(&mut runner);
+
+    let list = box_area(&runner);
+    assert!(list.top >= 0., "{list:?}");
+    assert!(list.bottom() <= button.top, "{list:?} {button:?}");
+    assert!(button.top - list.bottom() < 4., "{list:?} {button:?}");
+    assert!(list.top < title.top, "{list:?} {title:?}");
+    assert_eq!(
+        painted_color(&mut runner, (list.left + 2., title.top - 20.)),
+        WHITE
+    );
+    choose_the_last_font_by_the_wheel(&mut runner, list);
+    assert_eq!(menu(&runner).shown, LAST_FONT);
 }
