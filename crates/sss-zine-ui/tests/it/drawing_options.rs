@@ -24,8 +24,8 @@ use super::saving::{FakeDialog, press_save, show};
 use super::selection::click_item;
 use super::sheet_size_dialog::group_area;
 use super::sheet_view::{
-    Area, area_of, cancelled_dialogs, label_area, show_sheet, show_sheet_with_dialogs,
-    show_sheet_with_menu_bar,
+    Area, area_of, cancelled_dialogs, label_area, painted_color, show_sheet,
+    show_sheet_with_dialogs, show_sheet_with_menu_bar,
 };
 use super::text::{click, items, labelled_areas, press_add_text};
 use super::text_options::{buttons_in, press_top_options, top_options};
@@ -923,4 +923,28 @@ fn typed_opacity_changes_only_the_opacity_of_the_drawing_color() {
         value_of(&arguments, "fill"),
         Value::Color("112233FF".to_owned())
     );
+}
+
+// 不透明度が0の描画の色の見本には、後ろの市松模様の、白と灰色の升が見える。
+#[test]
+fn swatch_of_a_clear_drawing_color_shows_the_checkerboard() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    let saved = file_with_drawing(dir.path(), "FF000000");
+    let dialog = FakeDialog::answering(saved.clone());
+    dialog.open(Some(saved.clone()));
+    let mut runner = show_sheet_with_dialogs(dir.path(), TALL, (600, 400), 1., dialog.dialogs());
+    press_open(&mut runner);
+    press_discard(&mut runner);
+    click_item(&mut runner, 0);
+    let swatch = swatch(&runner, "Fill");
+    let cell = swatch.height / 2.;
+    let first = (swatch.left + cell / 2., swatch.top + cell / 2.);
+    let second = (swatch.left + cell * 1.5, swatch.top + cell / 2.);
+
+    let clear = [first, second].map(|at| painted_color(&mut runner, at));
+
+    assert!(clear.contains(&[255, 255, 255]), "{clear:?}");
+    assert!(clear.iter().any(|color| color[0] < 230), "{clear:?}");
+    assert!(clear.iter().all(|color| color[0] == color[2]), "{clear:?}");
 }
