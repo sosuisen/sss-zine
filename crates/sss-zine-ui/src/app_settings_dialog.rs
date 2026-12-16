@@ -15,6 +15,7 @@ const KEEPS_WITHOUT_SHIFT: &str =
     "画像の四隅のハンドルは、Shiftを押している間だけ、縦横の比を保ちません。";
 const DRAWING_FUNCTIONS_FOLDER: &str = "描画関数フォルダーを開く";
 const RESTART_NOTE: &str = "追加した描画関数を反映させるには、アプリの再起動が必要です。";
+const FOLDER_FAILED: &str = "描画関数フォルダーを開けませんでした。";
 const CLOSE: &str = "閉じる";
 
 #[derive(PartialEq)]
@@ -31,12 +32,13 @@ impl Component for AppSettingsDialog {
         let dispatcher = self.dispatcher;
         let dialogs = self.dialogs;
         let mut shown = self.shown;
-        let (keeps_ratio, was_confirming) = {
+        let (keeps_ratio, was_confirming, folder_failed) = {
             let store_ref = store.read();
             let model = store_ref.model();
             (
                 model.shift_keeps_ratio(),
                 model.confirming_leave().is_some(),
+                model.has_drawing_functions_folder_failed(),
             )
         };
         let focus = use_a11y();
@@ -80,6 +82,12 @@ impl Component for AppSettingsDialog {
                         .child(DRAWING_FUNCTIONS_FOLDER),
                     RESTART_NOTE,
                 ))
+                .maybe_child(folder_failed.then(|| {
+                    label()
+                        .text_align(TextAlign::Center)
+                        .color((200, 0, 0))
+                        .text(FOLDER_FAILED)
+                }))
                 .child(
                     dismiss_button()
                         .on_press(move |_| shown.set_if_modified(false))
