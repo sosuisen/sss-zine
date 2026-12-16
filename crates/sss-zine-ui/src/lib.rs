@@ -16,6 +16,7 @@ mod drawing_options;
 mod drawing_picture;
 mod file_dialogs;
 mod file_menu;
+mod floating_dialog;
 mod font_families;
 mod font_family_menu;
 mod font_size_field;
@@ -57,6 +58,7 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 pub use app_exit::AppExit;
 use app_settings_dialog::AppSettingsDialog;
 pub use clock::Clock;
+use drawing_options::DrawingOptionsPlace;
 #[cfg(feature = "testing")]
 pub use drawing_picture::{bitmap_draws, direct_paints, svg_reads};
 use file_dialogs::Answer;
@@ -116,6 +118,7 @@ pub fn root(
     let is_app_settings = use_state(|| false);
     let asking_path = use_state(|| false);
     let format = FormatPlace::new();
+    let drawing_place = DrawingOptionsPlace::new();
     let options = ObjectOptions::new();
     use_provide_context(|| Shell {
         creating,
@@ -168,6 +171,7 @@ pub fn root(
             families,
             clock,
             format,
+            drawing_place,
             options,
             has_file_menu: menu_bar.is_none(),
             is_settings,

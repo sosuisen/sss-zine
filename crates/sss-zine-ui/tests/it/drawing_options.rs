@@ -5,34 +5,46 @@ use std::{
 };
 
 use drawing_function_api::{Argument, Value};
+use freya::prelude::{AccessibilityRole, Platform};
 use freya_testing::prelude::*;
 use sss_zine_core::{MAX_SAVE_FILE_SIZE, read_zine};
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use super::drawing_menu::{PANEL, PROBE, PROBE_NAME, open_menu, press, put};
-use super::format_dialog::press_deselect;
+use super::format_dialog::{close_dialog, drag, press_deselect, press_escape};
+use super::format_spacing::dialog_area as format_dialog_area;
 use super::format_spacing::{input, replace};
 use super::leaving::{press_discard, press_open};
 use super::saving::{FakeDialog, press_save, show};
 use super::selection::click_item;
 use super::sheet_size_dialog::group_area;
 use super::sheet_view::{Area, area_of, label_area, show_sheet, show_sheet_with_dialogs};
-use super::text::{click, labelled_areas, press_add_text};
+use super::text::{click, items, labelled_areas, press_add_text};
+use super::text_options::{buttons_named, is_inside, press_options};
 
-const OPTIONS: &str = "描画オプションパネル";
+const DIALOG: &str = "描画オプション";
 const DESCRIPTION: &str = "Does what the test asks for.";
 
 fn with_drawing(dir: &TempDir) -> TestingRunner {
+    with_drawing_in(dir, (1024., 768.))
+}
+
+fn with_drawing_in(dir: &TempDir, window: (f32, f32)) -> TestingRunner {
     put(dir.path(), "star.wasm", PROBE);
-    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    let mut runner = show_sheet(dir.path(), window, (600, 400));
     open_menu(&mut runner);
     press(&mut runner, PROBE_NAME);
     runner
 }
 
-fn options_panel(runner: &TestingRunner) -> Option<Area> {
-    labelled_areas(runner, OPTIONS).first().copied()
+pub(super) fn options_dialog(runner: &TestingRunner) -> Option<Area> {
+    runner.find(|node, element| {
+        let accessibility = element.accessibility();
+        (accessibility.builder.role() == AccessibilityRole::Dialog
+            && accessibility.builder.label() == Some(DIALOG))
+        .then(|| area_of(&node))
+    })
 }
 
 fn inside(outer: Area, inner: Area) -> bool {
@@ -42,41 +54,172 @@ fn inside(outer: Area, inner: Area) -> bool {
         && inner.bottom() <= outer.bottom()
 }
 
-// 描画オブジェクトを追加すると、選択され、オブジェクトパネルの下の部分に、描画オプションパネルが出る。パネルには、描画関数の表示名と解説が出る。
+// 描画オブジェクトを追加すると、選択され、「描画オプション」のダイアログが、オブジェクトパネルより左に出る。ダイアログには、描画関数の表示名と解説が出る。オブジェクトパネルの中には出ない。
 #[test]
-fn adding_a_drawing_shows_its_option_panel_in_the_object_panel() {
+fn adding_a_drawing_shows_its_options_dialog_left_of_the_object_panel() {
     let dir = TempDir::new().unwrap();
 
     let runner = with_drawing(&dir);
 
     let objects = labelled_areas(&runner, PANEL)[0];
-    let options = options_panel(&runner).expect("missing the option panel");
-    assert!(inside(objects, options), "{objects:?} {options:?}");
-    assert!(
-        options.top > objects.top + objects.height / 3.,
-        "{objects:?} {options:?}"
-    );
+    let dialog = options_dialog(&runner).expect("missing the options dialog");
+    assert!(dialog.right() <= objects.left, "{dialog:?} {objects:?}");
     let name = label_area(&runner, |text| text == PROBE_NAME).unwrap();
     let description = label_area(&runner, |text| text == DESCRIPTION).unwrap();
-    assert!(inside(options, name), "{options:?} {name:?}");
-    assert!(inside(options, description), "{options:?} {description:?}");
+    assert!(inside(dialog, name), "{dialog:?} {name:?}");
+    assert!(inside(dialog, description), "{dialog:?} {description:?}");
+    assert!(!inside(objects, description), "{objects:?} {description:?}");
 }
 
-// 選択を解除するか、ほかのオブジェクトを選択すると、描画オプションパネルは消える。描画オブジェクトを選択し直すと、また出る。
+// 選択を解除するか、ほかのオブジェクトを選択すると、描画オプションのダイアログは消える。描画オブジェクトを選択し直すと、また出る。
 #[test]
-fn option_panel_is_shown_only_while_a_drawing_is_selected() {
+fn options_dialog_is_shown_only_while_a_drawing_is_selected() {
     let dir = TempDir::new().unwrap();
     let mut runner = with_drawing(&dir);
 
     press_deselect(&mut runner);
-    assert!(options_panel(&runner).is_none());
+    assert!(options_dialog(&runner).is_none());
     click_item(&mut runner, 0);
-    assert!(options_panel(&runner).is_some());
+    assert!(options_dialog(&runner).is_some());
     press_add_text(&mut runner);
-    assert!(options_panel(&runner).is_none());
+    assert!(options_dialog(&runner).is_none());
+}
+
+// 「×」を押すと、ダイアログは閉じ、描画オブジェクトを選択したままでは出ない。選択を外して選び直すと、また出る。
+#[test]
+fn closed_dialog_stays_closed_until_the_drawing_is_selected_again() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_drawing(&dir);
+
+    close_dialog(&mut runner);
+    assert!(options_dialog(&runner).is_none());
+    assert!(items(&runner)[0].is_selected);
+    press_deselect(&mut runner);
+    click_item(&mut runner, 0);
+
+    assert!(options_dialog(&runner).is_some());
+}
+
+// Escを押しても、ダイアログは閉じない。閉じるのは「×」だけである。
+#[test]
+fn escape_leaves_the_dialog_open() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_drawing(&dir);
+
+    press_escape(&mut runner);
+
+    assert!(options_dialog(&runner).is_some());
+}
+
+// 入力欄にフォーカスがあるときにEscを押しても、ダイアログは閉じない。
+#[test]
+fn escape_in_a_field_leaves_the_dialog_open() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_drawing(&dir);
+    reveal(&mut runner, "POINTS");
+    let field = input(&runner, "POINTS").area;
+    click(&mut runner, field.center());
+
+    press_escape(&mut runner);
+
+    assert!(options_dialog(&runner).is_some());
+}
+
+// タイトルバーをドラッグすると、ダイアログは、動かした分だけ動く。動かした場所は、「文字の書式」のダイアログの場所とは別に残り、描画オブジェクトを選び直すと、その場所に出る。
+#[test]
+fn dragged_dialog_keeps_its_own_place_apart_from_the_format_dialog() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    press_add_text(&mut runner);
+    let format = format_dialog_area(&runner);
+    open_menu(&mut runner);
+    press(&mut runner, PROBE_NAME);
+    let before = options_dialog(&runner).unwrap();
+    let title = label_area(&runner, |text| text == DIALOG).unwrap();
+
+    drag(&mut runner, title.center(), (-60., 40.), true);
+
+    let moved = options_dialog(&runner).unwrap();
+    assert_eq!(
+        (moved.left - before.left, moved.top - before.top),
+        (-60., 40.)
+    );
+    click_item(&mut runner, 1);
+    assert_eq!(format_dialog_area(&runner), format);
+    click_item(&mut runner, 0);
+    assert_eq!(options_dialog(&runner).unwrap(), moved);
+}
+
+// ウィンドウを小さくすると、はみ出たダイアログは、タイトルバーごとウィンドウの中に戻る。
+#[test]
+fn shrinking_the_window_brings_the_title_bar_back_inside() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_drawing(&dir);
+
+    runner.run_in(|| {
+        let mut root_size = Platform::get().current_window().root_size;
+        let mut size = *root_size.peek();
+        size.width = 400.;
+        size.height = 150.;
+        root_size.set(size);
+    });
+    runner.sync_and_update();
+
+    let title = label_area(&runner, |text| text == DIALOG).unwrap();
+    assert!(title.right() <= 400. && title.bottom() <= 150., "{title:?}");
+    assert!(title.left >= 0. && title.top >= 0., "{title:?}");
+}
+
+// 描画オブジェクトの項目には、「削除」のボタンの左に、同じ行で、「オプション」という名前のボタンがある。
+#[test]
+fn drawing_item_has_an_options_button_left_of_its_delete_button() {
+    let dir = TempDir::new().unwrap();
+    let runner = with_drawing(&dir);
+    let item = items(&runner)[0].area;
+
+    let options = buttons_named(&runner, "オプション");
+
+    assert_eq!(options.len(), 1);
+    assert!(is_inside(options[0], item), "{options:?} {item:?}");
+    let delete = buttons_named(&runner, "削除")
+        .into_iter()
+        .find(|delete| is_inside(*delete, item))
+        .expect("missing the delete button of the drawing item");
+    assert!(options[0].right() <= delete.left, "{options:?} {delete:?}");
+    assert!(options[0].top < delete.center().1 && delete.center().1 < options[0].bottom());
+}
+
+// 選択していない描画オブジェクトの項目の「オプション」を押すと、その描画オブジェクトが選択され、ダイアログが出る。
+#[test]
+fn options_button_of_an_unselected_drawing_selects_it_and_shows_the_dialog() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_drawing(&dir);
+    press_deselect(&mut runner);
+    assert!(options_dialog(&runner).is_none());
+
+    press_options(&mut runner, 0);
+
+    assert!(items(&runner)[0].is_selected);
+    assert!(options_dialog(&runner).is_some());
+}
+
+// 選択している描画オブジェクトの項目の「オプション」を押すと、閉じたダイアログが、また出る。
+#[test]
+fn options_button_of_the_selected_drawing_shows_the_closed_dialog_again() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_drawing(&dir);
+    close_dialog(&mut runner);
+
+    press_options(&mut runner, 0);
+
+    assert!(items(&runner)[0].is_selected);
+    assert!(options_dialog(&runner).is_some());
 }
 
 const TALL: (f32, f32) = (1024., 1200.);
+const SHORT: (f32, f32) = (1024., 480.);
+const SCROLLBAR_WIDTH: f32 = 20.;
 const RANDOM: &str = "ランダム";
 const COULD_NOT_DRAW: &str = "描けませんでした";
 const MISSING: &str = "プラグインが見つかりません";
@@ -84,14 +227,14 @@ const UNUSABLE: &str = "使えないプラグインです";
 const INCOMPATIBLE: &str = "互換性がありません";
 const LABELS: [&str; 5] = ["Mode", "POINTS", "Ratio", "Fill", "Seed"];
 
-// 入力欄は、フィールドの定義の順に、上から下へ縦に並ぶ。表示名、解説、ラベルと入力欄の順で、どれもパネルの幅に収まる。パネルの高さに収まらない欄は、パネルの中で縦に送って見る。
+// 入力欄は、フィールドの定義の順に、上から下へ縦に並ぶ。表示名、解説、ラベルと入力欄の順で、どれもダイアログの幅に収まる。
 #[test]
 fn inputs_are_listed_from_top_to_bottom_in_the_order_of_the_fields() {
     let dir = TempDir::new().unwrap();
 
     let runner = with_drawing(&dir);
 
-    let options = options_panel(&runner).unwrap();
+    let options = options_dialog(&runner).unwrap();
     let description = label_area(&runner, |text| text == DESCRIPTION).unwrap();
     let groups: Vec<Area> = LABELS
         .iter()
@@ -365,7 +508,7 @@ fn validation_error_is_shown_in_its_field_and_the_arguments_stay() {
     );
 }
 
-// 名前の空のエラーは、パネルの決まった場所、表示名と解説の下で、最初の入力欄の上に出る。
+// 名前の空のエラーは、ダイアログの決まった場所、表示名と解説の下で、最初の入力欄の上に出る。
 #[test]
 fn error_for_no_field_is_shown_above_the_fields() {
     let dir = TempDir::new().unwrap();
@@ -377,7 +520,7 @@ fn error_for_no_field_is_shown_above_the_fields() {
         label_area(&runner, |text| text == "the star needs more room").expect("missing the error");
     let description = label_area(&runner, |text| text == DESCRIPTION).unwrap();
     let first = group_area(&runner, LABELS[0]).unwrap();
-    let options = options_panel(&runner).unwrap();
+    let options = options_dialog(&runner).unwrap();
     assert!(inside(options, message), "{options:?} {message:?}");
     assert!(
         description.bottom() <= message.top,
@@ -386,7 +529,7 @@ fn error_for_no_field_is_shown_above_the_fields() {
     assert!(message.bottom() <= first.top, "{message:?} {first:?}");
 }
 
-// drawが値の誤りのほかの理由で失敗すると、パネルの決まった場所に「描けませんでした」と出る。次に描けると、消える。
+// drawが値の誤りのほかの理由で失敗すると、ダイアログの決まった場所に「描けませんでした」と出る。次に描けると、消える。
 #[test]
 fn other_failure_says_it_could_not_draw_until_the_next_success() {
     let dir = TempDir::new().unwrap();
@@ -404,9 +547,9 @@ fn other_failure_says_it_could_not_draw_until_the_next_success() {
     assert!(label_area(&runner, |text| text == COULD_NOT_DRAW).is_none());
 }
 
-// プラグインがない、使えない、互換性がないときは、パネルに入力欄を出さず、どれに当たるかだけを出す。
+// プラグインがない、使えない、互換性がないときは、ダイアログに入力欄を出さず、どれに当たるかだけを出す。
 #[test]
-fn panel_says_only_why_the_arguments_cannot_be_changed() {
+fn dialog_says_only_why_the_arguments_cannot_be_changed() {
     for (plugin, version, message) in [
         ("absent.wasm", 1, MISSING),
         ("broken.wasm", 1, UNUSABLE),
@@ -424,7 +567,7 @@ fn panel_says_only_why_the_arguments_cannot_be_changed() {
 
         click_item(&mut runner, 0);
 
-        let options = options_panel(&runner).expect("missing the option panel");
+        let options = options_dialog(&runner).expect("missing the options dialog");
         let shown = label_area(&runner, |text| text == message)
             .unwrap_or_else(|| panic!("missing: {message}"));
         assert!(inside(options, shown), "{options:?} {shown:?}");
@@ -437,22 +580,48 @@ fn panel_says_only_why_the_arguments_cannot_be_changed() {
     }
 }
 
-// パネルの高さに収まらない入力欄は、パネルの上でホイールを回すと、パネルの中に出てくる。
+// ダイアログは、窓の下端より下に出ない。窓の高さに収まらない入力欄は、ダイアログの上でホイールを回すと、ダイアログの中に出てくる。
 #[test]
-fn fields_below_the_panel_come_into_it_with_the_wheel() {
+fn fields_below_the_window_come_into_the_dialog_with_the_wheel() {
     let dir = TempDir::new().unwrap();
-    let mut runner = with_drawing(&dir);
-    let options = options_panel(&runner).unwrap();
+    let mut runner = with_drawing_in(&dir, SHORT);
+    let options = options_dialog(&runner).unwrap();
+    assert!(options.bottom() <= SHORT.1, "{options:?}");
     let last = LABELS[LABELS.len() - 1];
     assert!(!inside(options, group_area(&runner, last).unwrap()));
 
-    turn_wheel_over_the_panel(&mut runner, -400.);
+    turn_wheel_over_the_dialog(&mut runner, -400.);
 
     let seed = group_area(&runner, last).unwrap();
     assert!(
-        inside(options_panel(&runner).unwrap(), seed),
+        inside(options_dialog(&runner).unwrap(), seed),
         "{options:?} {seed:?}"
     );
+}
+
+// ダイアログがスクロールするときは、右の端にスクロールバーの幅の余白が空き、入力欄はスクロールバーの下に入らない。右の端を押すと、その入力欄に文字を打てる。
+#[test]
+fn fields_stay_left_of_the_scrollbar_in_a_scrolling_dialog() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_drawing_in(&dir, SHORT);
+    reveal(&mut runner, "POINTS");
+    let field = input(&runner, "POINTS");
+    let dialog = options_dialog(&runner).unwrap();
+    assert!(
+        field.area.right() + SCROLLBAR_WIDTH <= dialog.right(),
+        "{dialog:?} {field:?}",
+        field = field.area
+    );
+
+    click(
+        &mut runner,
+        (field.area.right() - 3., field.area.center().1),
+    );
+    runner.press_key(Key::Named(NamedKey::End));
+    runner.write_text("1");
+    runner.sync_and_update();
+
+    assert_eq!(input(&runner, "POINTS").text, format!("{}1", field.text));
 }
 
 // 色を選んでも、色を選ぶ部品は開いたままで、続けて別の色を選べる。
@@ -519,8 +688,8 @@ fn rows(runner: &TestingRunner) -> Vec<Row> {
     })
 }
 
-fn turn_wheel_over_the_panel(runner: &mut TestingRunner, delta: f64) {
-    let options = options_panel(runner).unwrap();
+fn turn_wheel_over_the_dialog(runner: &mut TestingRunner, delta: f64) {
+    let options = options_dialog(runner).unwrap();
     let at = (f64::from(options.left + 4.), f64::from(options.center().1));
     runner.scroll(at, (0., delta));
     runner.sync_and_update();
@@ -528,15 +697,15 @@ fn turn_wheel_over_the_panel(runner: &mut TestingRunner, delta: f64) {
 
 fn reveal(runner: &mut TestingRunner, name: &str) {
     for _ in 0..20 {
-        let options = options_panel(runner).unwrap();
+        let options = options_dialog(runner).unwrap();
         let field = group_area(runner, name).unwrap();
         if inside(options, field) {
             return;
         }
         let delta = if field.top < options.top { 40. } else { -40. };
-        turn_wheel_over_the_panel(runner, delta);
+        turn_wheel_over_the_dialog(runner, delta);
     }
-    panic!("the field never came into the panel: {name}");
+    panic!("the field never came into the dialog: {name}");
 }
 
 fn selected_rows(runner: &TestingRunner) -> Vec<String> {
@@ -565,7 +734,7 @@ fn choose(runner: &mut TestingRunner, label: &str) {
     panic!("the row never came into the list: {label}");
 }
 
-// choiceの欄は、項目のラベルを1行ずつ縦に並べた一覧である。今の値の行だけが選ばれた印を持つ。一覧は、6行の高さで、パネルの幅と窓の中に収まる。
+// choiceの欄は、項目のラベルを1行ずつ縦に並べた一覧である。今の値の行だけが選ばれた印を持つ。一覧は、6行の高さで、ダイアログの幅と窓の中に収まる。
 #[test]
 fn choice_lists_its_items_in_rows_and_marks_only_the_current_one() {
     let dir = TempDir::new().unwrap();
@@ -586,7 +755,7 @@ fn choice_lists_its_items_in_rows_and_marks_only_the_current_one() {
             pair[0].area
         );
     }
-    let options = options_panel(&runner).unwrap();
+    let options = options_dialog(&runner).unwrap();
     let list = group_area(&runner, LABELS[0]).unwrap();
     let shown: Vec<&Row> = rows.iter().filter(|row| inside(list, row.area)).collect();
     assert_eq!(shown.len(), SHOWN_ROWS);
@@ -638,13 +807,13 @@ fn overlaps_vertically(one: Area, other: Area) -> bool {
     one.top < other.bottom() && other.top < one.bottom()
 }
 
-// 整数と小数のフィールドでは、ラベルの右の同じ行に、最小値と最大値の範囲が、パネルの幅に収まって出る。
+// 整数と小数のフィールドでは、ラベルの右の同じ行に、最小値と最大値の範囲が、ダイアログの幅に収まって出る。
 #[test]
-fn range_of_a_number_field_is_shown_right_of_its_label_inside_the_panel() {
+fn range_of_a_number_field_is_shown_right_of_its_label_inside_the_dialog() {
     let dir = TempDir::new().unwrap();
     let runner = with_plugin_in_a_tall_window(&dir, PROBE);
 
-    let options = options_panel(&runner).unwrap();
+    let options = options_dialog(&runner).unwrap();
     for (name, range) in [("POINTS", "3 – 20"), ("Ratio", "0.1 – 1")] {
         let (label, shown) = (shown_label(&runner, name), shown_label(&runner, range));
         assert!(label.right() <= shown.left, "{label:?} {shown:?}");
@@ -668,14 +837,14 @@ fn only_number_fields_show_a_range() {
     assert_eq!(shown, ["0.1 – 1", "3 – 20"]);
 }
 
-// 長いラベルは折り返し、いちばん広い整数の範囲も、ラベルの右でパネルの幅に収まる。入力欄は、その下にある。
+// 長いラベルは折り返し、いちばん広い整数の範囲も、ラベルの右でダイアログの幅に収まる。入力欄は、その下にある。
 #[test]
-fn long_label_wraps_and_leaves_the_widest_range_inside_the_panel() {
+fn long_label_wraps_and_leaves_the_widest_range_inside_the_dialog() {
     let dir = TempDir::new().unwrap();
 
     let runner = with_plugin_in_a_tall_window(&dir, WIDE);
 
-    let options = options_panel(&runner).unwrap();
+    let options = options_dialog(&runner).unwrap();
     let (label, shown) = (
         shown_label(&runner, WIDE_LABEL),
         shown_label(&runner, WIDEST_RANGE),

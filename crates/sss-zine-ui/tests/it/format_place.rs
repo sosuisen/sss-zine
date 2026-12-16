@@ -2,7 +2,7 @@ use freya_testing::prelude::*;
 use tempfile::TempDir;
 
 use super::dragging::drag;
-use super::format_dialog::{is_dialog_shown, press_choice};
+use super::format_dialog::{choice, is_dialog_shown, press_choice};
 use super::format_spacing::dialog_area;
 use super::object_panel::panel_area;
 use super::resizing::drag_handle;
@@ -17,6 +17,7 @@ const TITLE: &str = "文字の書式";
 const CREATE: &str = "作成";
 const BOLD: &str = "太字";
 const LEFT_HANDLE: &str = "左のハンドル";
+const SHADOW: &str = "影";
 
 fn show_default_sheet(dir: &TempDir, window: (f32, f32)) -> TestingRunner {
     let mut runner = start_new_sheet(dir.path(), window, 1., cancelled_dialogs());
@@ -55,7 +56,7 @@ fn first_place_is_left_of_the_object_panel_and_under_the_toolbar() {
     }
 }
 
-// 最小の大きさのウィンドウでも、最初に出るダイアログは、オブジェクトパネルの左で、ツールバーの下に出る。左右の端と、タイトルと「閉じる」は、ウィンドウの中にある。
+// 最小の大きさのウィンドウでも、最初に出るダイアログは、オブジェクトパネルの左で、ツールバーの下に出る。左右の端と下の端、タイトルと「閉じる」は、ウィンドウの中にある。
 #[test]
 fn first_place_stays_inside_the_smallest_window() {
     let dir = TempDir::new().unwrap();
@@ -72,6 +73,7 @@ fn first_place_stays_inside_the_smallest_window() {
         "{dialog:?} {panel:?}"
     );
     assert!(dialog.top >= toolbar.bottom(), "{dialog:?} {toolbar:?}");
+    assert!(dialog.bottom() <= window.1, "{dialog:?} {window:?}");
     for name in [TITLE, "閉じる"] {
         let area = label_area(&runner, |text| text == name).expect(name);
         assert!(area.left >= 0. && area.top >= 0., "{area:?}");
@@ -139,4 +141,33 @@ fn just_added_text_object_is_moved_by_its_left_frame_line_with_the_dialog_open()
     assert_near(after.left, before.left - 40.);
     assert_near(after.top, before.top + 30.);
     assert_eq!(dialog_area(&runner), dialog);
+}
+
+fn inside(outer: Area, inner: Area) -> bool {
+    outer.top <= inner.top && inner.bottom() <= outer.bottom()
+}
+
+// 低い窓では、書式のダイアログは窓の下端より下に出ない。ダイアログの上でホイールを回すと、窓の外にあった影の欄がダイアログの中に出てきて、押せる。
+#[test]
+fn shadow_comes_into_a_low_window_with_the_wheel_and_is_pressed() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 400.), (600, 400));
+    add_sample_text(&mut runner);
+    let dialog = dialog_area(&runner);
+    assert!(dialog.bottom() <= 400., "{dialog:?}");
+    assert!(!inside(dialog, choice(&runner, SHADOW).unwrap().area));
+
+    for _ in 0..20 {
+        if inside(dialog, choice(&runner, SHADOW).unwrap().area) {
+            break;
+        }
+        let at = (f64::from(dialog.left + 4.), f64::from(dialog.center().1));
+        runner.scroll(at, (0., -40.));
+        runner.sync_and_update();
+    }
+    let shadow = choice(&runner, SHADOW).unwrap().area;
+    assert!(inside(dialog, shadow), "{dialog:?} {shadow:?}");
+    press_choice(&mut runner, SHADOW);
+
+    assert!(choice(&runner, SHADOW).unwrap().is_selected);
 }
