@@ -1,7 +1,14 @@
-use std::{fs, time::Duration};
+use std::{
+    cell::RefCell,
+    fs, io,
+    path::{Path, PathBuf},
+    rc::Rc,
+    time::Duration,
+};
 
 use freya::prelude::*;
 use freya_testing::prelude::*;
+use sss_zine_infra::Infra;
 use sss_zine_ui::{AppExit, MenuBar, MenuCommand};
 use tempfile::TempDir;
 
@@ -10,8 +17,8 @@ use super::leaving::has_label;
 use super::resizing::{assert_changed, drag_handle, show_image};
 use super::selection::frame_areas;
 use super::sheet_view::{
-    Area, area_of, cancelled_dialogs, label_area, send_shift, show_sheet, show_sheet_with_menu_bar,
-    start_new_sheet, start_with_menu_bar,
+    Area, area_of, cancelled_dialogs, label_area, send_shift, show_sheet, show_sheet_with_infra,
+    show_sheet_with_menu_bar, start_new_sheet, start_with_menu_bar,
 };
 use super::text::{add_sample_text, click, items};
 use super::typing::type_characters;
@@ -61,6 +68,19 @@ fn inside(outer: Area, inner: Area) -> bool {
         && inner.right() <= outer.right()
         && outer.top <= inner.top
         && inner.bottom() <= outer.bottom()
+}
+
+fn show_sheet_opening_folders(
+    settings_dir: &Path,
+    answer: fn() -> io::Result<()>,
+) -> (TestingRunner, Rc<RefCell<Vec<PathBuf>>>) {
+    let opened = Rc::new(RefCell::new(Vec::new()));
+    let log = Rc::clone(&opened);
+    let infra = Infra::with_folder_opener(settings_dir, move |folder: &Path| {
+        log.borrow_mut().push(folder.to_owned());
+        answer()
+    });
+    (show_sheet_with_infra(settings_dir, infra), opened)
 }
 
 fn keeps_ratio_with_shift(runner: &TestingRunner) -> bool {
@@ -273,4 +293,18 @@ fn app_settings_dialog_puts_each_description_under_its_control() {
     for area in order {
         assert!(inside(dialog, area), "{dialog:?} {area:?}");
     }
+}
+
+// 「描画関数フォルダーを開く」を押すと、設定のフォルダーの下のdrawing-functionsのフォルダーが作られ、1度だけ開かれる。
+#[test]
+fn drawing_functions_folder_button_opens_the_folder_once() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, opened) = show_sheet_opening_folders(dir.path(), || Ok(()));
+    open_app_settings(&mut runner);
+
+    press_label(&mut runner, DRAWING_FUNCTIONS_FOLDER);
+
+    let folder = dir.path().join("drawing-functions");
+    assert!(folder.is_dir());
+    assert_eq!(*opened.borrow(), [folder]);
 }
