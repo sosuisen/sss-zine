@@ -1,6 +1,6 @@
 use drawing_function_api::Argument;
 
-use crate::{BlendMode, ObjectId, Opacity, resize::Frame};
+use crate::{BlendMode, ObjectId, Opacity, Rotation, resize::Frame};
 
 /// A drawing on the sheet: the SVG that a drawing function returned (ADR 012).
 ///
@@ -18,6 +18,7 @@ pub struct DrawingObject {
     pub(crate) frame: Frame,
     pub(crate) opacity: Opacity,
     pub(crate) blend: BlendMode,
+    pub(crate) rotation: Rotation,
 }
 
 impl DrawingObject {
