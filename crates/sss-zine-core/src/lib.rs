@@ -4,6 +4,7 @@
 //! It takes events and returns effects.
 
 mod background_image;
+mod blend_mode;
 mod digits;
 mod drawing;
 mod drawing_object;
@@ -32,6 +33,7 @@ mod zoom;
 pub use background_image::{
     BackgroundFrame, BackgroundImage, BackgroundImageChoice, BackgroundPlacement,
 };
+pub use blend_mode::BlendMode;
 pub use drawing::{
     AddDrawingFailure, DrawFailure, Drawing, DrawingFields, DrawingFunction,
     DrawingFunctionMetadata, DrawingPanel, UsageFailure, without_plugin_extension,

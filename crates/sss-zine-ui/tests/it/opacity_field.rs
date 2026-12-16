@@ -6,7 +6,7 @@ use super::background_image::is_disabled;
 use super::format_spacing::{input, replace};
 use super::leaving::label_areas;
 use super::object_opacity::{
-    Kind, LOWER, UPPER, assert_near_color, file_with, mix, opened, sheet_colors,
+    Kind, LOWER, UPPER, assert_near_color, file_with, file_with_look, mix, opened, sheet_colors,
 };
 use super::object_panel::panel_area;
 use super::saving::FakeDialog;
@@ -47,7 +47,7 @@ fn item_lines(runner: &TestingRunner, index: usize) -> Vec<Line> {
     lines
 }
 
-fn line_texts(runner: &TestingRunner, index: usize) -> Vec<String> {
+pub(super) fn line_texts(runner: &TestingRunner, index: usize) -> Vec<String> {
     item_lines(runner, index)
         .into_iter()
         .map(|line| line.text)
@@ -105,7 +105,7 @@ fn opacity_field_shows_the_opacity_of_the_selected_object() {
     assert_eq!((upper.text.as_str(), lower.text.as_str()), ("35", "100"));
 }
 
-// 不透明度の欄に40を打つと、選択しているオブジェクトの不透明度が40%になる。台紙では下の色と混ざり、項目の1行目は「40%」になる。
+// 不透明度の欄に40を打つと、選択しているオブジェクトの不透明度が40%になる。台紙では下の色と混ざり、項目の1行目は「40% 通常」になる。
 #[test]
 fn typed_opacity_is_given_to_the_selected_object() {
     let dir = TempDir::new().unwrap();
@@ -116,8 +116,8 @@ fn typed_opacity_is_given_to_the_selected_object() {
 
     let (over_lower, _) = sheet_colors(&mut runner, 1.);
     assert_near_color(over_lower, mix(UPPER, LOWER, 0.4), "over the lower");
-    assert_eq!(line_texts(&runner, 0)[0], "40%");
-    assert_eq!(line_texts(&runner, 1)[0], "100%");
+    assert_eq!(line_texts(&runner, 0)[0], "40% 通常");
+    assert_eq!(line_texts(&runner, 1)[0], "100% 通常");
 }
 
 // 0から100までの整数でない入力は、オブジェクトに反映しない。
@@ -130,7 +130,7 @@ fn opacity_out_of_the_range_is_not_given_to_the_object() {
 
         replace(&mut runner, OPACITY, typed);
 
-        assert_eq!(line_texts(&runner, 0)[0], "60%", "{typed}");
+        assert_eq!(line_texts(&runner, 0)[0], "60% 通常", "{typed}");
     }
 }
 
@@ -143,7 +143,7 @@ fn typing_in_the_opacity_field_does_not_change_the_selected_text() {
 
     replace(&mut runner, OPACITY, "40");
 
-    assert_eq!(line_texts(&runner, 0), ["40%", "HHHH"]);
+    assert_eq!(line_texts(&runner, 0), ["40% 通常", "HHHH"]);
 }
 
 // テキストオブジェクトを選択したまま、不透明度の欄に50と打つと、その場で、文字が下の色と半分ずつ混ざって描かれる。
@@ -159,19 +159,24 @@ fn opacity_typed_for_the_selected_text_is_drawn_at_once() {
     assert_near_color(over_lower, mix(UPPER, LOWER, 0.5), "over the lower");
 }
 
-// オブジェクトパネルの項目は2行である。1行目に不透明度、2行目に名前を出す。どの種類のオブジェクトも同じである。
+// オブジェクトパネルの項目は2行である。1行目に不透明度と合成方法を、半角の空白で区切って出し、2行目に名前を出す。どの種類のオブジェクトも同じである。
 #[test]
-fn item_shows_the_opacity_above_its_name() {
+fn item_shows_the_opacity_and_the_blend_mode_above_its_name() {
     for (kind, name) in [
         (Kind::Image, "upper.png"),
         (Kind::Drawing, "shapes/sample"),
         (Kind::Text, "HHHH"),
     ] {
         let dir = TempDir::new().unwrap();
-        let runner = opened_with(&dir, kind, 35);
+        let file = file_with_look(dir.path(), kind, r#""opacity": 35, "blend": "multiply""#);
+        let runner = opened(&dir, file, &FakeDialog::default());
 
-        assert_eq!(line_texts(&runner, 0), ["35%", name], "{kind:?}");
-        assert_eq!(line_texts(&runner, 1), ["100%", "lower.png"], "{kind:?}");
+        assert_eq!(line_texts(&runner, 0), ["35% 乗算", name], "{kind:?}");
+        assert_eq!(
+            line_texts(&runner, 1),
+            ["100% 通常", "lower.png"],
+            "{kind:?}"
+        );
     }
 }
 
@@ -226,5 +231,5 @@ fn enter_leaves_the_opacity_field() {
     runner.sync_and_update();
 
     assert_eq!(input(&runner, OPACITY).text, "4");
-    assert_eq!(line_texts(&runner, 0)[0], "4%");
+    assert_eq!(line_texts(&runner, 0)[0], "4% 通常");
 }

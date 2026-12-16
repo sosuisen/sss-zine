@@ -3,9 +3,9 @@ use std::path::PathBuf;
 use drawing_function_api::{UsageInfo, Value};
 
 use crate::{
-    BackgroundImageChoice, DrawFailure, Drawing, DrawingFunction, FontSize, Leave, LetterSpacing,
-    LineHeight, ObjectId, Opacity, ResizeHandle, RgbColor, ShadowBlur, ShadowOffset, SheetSize,
-    TextAlign, UsageFailure, Zoom,
+    BackgroundImageChoice, BlendMode, DrawFailure, Drawing, DrawingFunction, FontSize, Leave,
+    LetterSpacing, LineHeight, ObjectId, Opacity, ResizeHandle, RgbColor, ShadowBlur, ShadowOffset,
+    SheetSize, TextAlign, UsageFailure, Zoom,
 };
 
 /// What the outside tells the model: what the artist did, and the answers to the effects.
@@ -395,6 +395,10 @@ pub enum SelectedEvent {
     ///
     /// The selected object gets the opacity.
     OpacityChanged(Opacity),
+    /// The artist chose a blend mode in the blend mode menu.
+    ///
+    /// The selected object gets the blend mode.
+    BlendChanged(BlendMode),
 }
 
 /// What the screen tells the selected image.
