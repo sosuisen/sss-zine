@@ -1375,9 +1375,7 @@ fn sparse_stripes(width: u32, step: usize) -> String {
     )
 }
 
-// 軽い絵は、表示する大きさがビットマップの上限（2048×2048の画素）を超えても、ぼやけない。2100pxの四角の台紙を埋める枠を100%で表示すると、21pxおきの1画素の幅の縞が、縞のまま赤く描かれる。縞は100本で、描く量は500以下である。
-#[test]
-fn light_picture_larger_than_the_screen_limit_is_painted_sharply() {
+fn middle_row_of_a_sheet_larger_than_the_screen_limit(svg: &str) -> Vec<[u8; 3]> {
     const SIDE: u32 = 2100;
     let dir = TempDir::new().unwrap();
     let frame = Frame {
@@ -1386,9 +1384,7 @@ fn light_picture_larger_than_the_screen_limit_is_painted_sharply() {
         width: SIDE,
         height: SIDE,
     };
-    let svg = sparse_stripes(SIDE, 21);
-    assert!(check_svg_limits(&svg).unwrap() <= 500);
-    let file = file_with_a_drawing(dir.path(), (SIDE, SIDE), frame, &svg);
+    let file = file_with_a_drawing(dir.path(), (SIDE, SIDE), frame, svg);
     let mut runner = opened_with(&dir, &FakeDialog::opening(file), 1.);
 
     press_with_shortcut_key(&mut runner, "0");
@@ -1396,8 +1392,52 @@ fn light_picture_larger_than_the_screen_limit_is_painted_sharply() {
     let sheet = sheet_area(&runner);
     assert_eq!(sheet.width, SIDE as f32);
     assert!((sheet.left - sheet.left.round()).abs() < 0.001, "{sheet:?}");
-    let screen = screen_pixels(&mut runner);
-    assert!(screen.iter().any(|pixel| pixel[..] == RED.0[..3]));
+    let middle = WINDOW.1 as u32 / 2;
+    assert!(sheet.top < middle as f32, "{sheet:?}");
+    let screen = image::load_from_memory(runner.render().as_bytes())
+        .unwrap()
+        .to_rgb8();
+    (0..screen.width())
+        .map(|x| screen.get_pixel(x, middle).0)
+        .collect()
+}
+
+fn is_between_red_and_white(pixel: &[u8; 3]) -> bool {
+    pixel[0] == 255 && pixel[1] == pixel[2] && pixel[1] > 0 && pixel[1] < 255
+}
+
+// 軽い絵は、表示する大きさがビットマップの上限（2048×2048の画素）を超えても、ぼやけない。2100pxの四角の台紙を埋める枠を100%で表示すると、21pxおきの1画素の幅の縞が、窓の中ほどの行で、ちょうど21画素おきに、1画素の幅の赤で描かれ、縞の間は白だけである。縞は100本で、描く量は500以下である。同じ絵を重いものにすると、上限に収まるビットマップから引き伸ばされ、その行に赤い画素はなく、赤と白が混ざった画素が並ぶ。
+#[test]
+fn light_picture_larger_than_the_screen_limit_is_painted_sharply() {
+    const STEP: u32 = 21;
+    let svg = sparse_stripes(2100, STEP as usize);
+    assert!(check_svg_limits(&svg).unwrap() <= 500);
+
+    let light = middle_row_of_a_sheet_larger_than_the_screen_limit(&svg);
+    let stretched = middle_row_of_a_sheet_larger_than_the_screen_limit(&heavy(&svg));
+
+    let red: Vec<usize> = (0..light.len())
+        .filter(|x| light[*x] == RED.0[..3])
+        .collect();
+    assert!(red.len() >= 10, "{red:?}");
+    assert!(
+        red.windows(2)
+            .all(|pair| pair[1] - pair[0] == STEP as usize),
+        "{red:?}"
+    );
+    let stripes = &light[red[0]..=red[red.len() - 1]];
+    assert!(
+        stripes
+            .iter()
+            .all(|pixel| pixel[..] == RED.0[..3] || *pixel == WHITE),
+        "{stripes:?}"
+    );
+    assert!(!stretched.iter().any(|pixel| pixel[..] == RED.0[..3]));
+    let mixed = stretched
+        .iter()
+        .filter(|pixel| is_between_red_and_white(pixel))
+        .count();
+    assert!(mixed >= red.len(), "{mixed} {}", red.len());
 }
 
 // 台紙より大きな枠の軽い描画オブジェクトは、書き出したPNGでも、直接描かれ、ぼやけない。300×200の台紙に600×400の枠を置くと、1画素の幅の縞は、縞のまま、台紙の画素の半分を赤くする。
