@@ -171,7 +171,11 @@ pub(crate) fn object_panel(
                             text_item(
                                 text,
                                 OptionsButton {
-                                    options: panel.options,
+                                    id,
+                                    panel,
+                                    store,
+                                    dispatcher,
+                                    dialogs,
                                 }
                                 .into_element(),
                                 delete,
@@ -453,13 +457,23 @@ const OPTIONS: &str = "オプション";
 
 #[derive(PartialEq)]
 struct OptionsButton {
-    options: ObjectOptions,
+    id: ObjectId,
+    panel: PanelState,
+    store: State<Store>,
+    dispatcher: State<Dispatcher>,
+    dialogs: State<FileDialogs>,
 }
 
 impl Component for OptionsButton {
     fn render(&self) -> impl IntoElement {
         let mut is_hovered = use_state(|| false);
-        let options = self.options;
+        let Self {
+            id,
+            panel,
+            store,
+            dispatcher,
+            dialogs,
+        } = *self;
         let background = if *is_hovered.read() {
             (95, 95, 95)
         } else {
@@ -478,7 +492,11 @@ impl Component for OptionsButton {
             .on_pointer_down(|event: Event<PointerEventData>| event.stop_propagation())
             .on_press(move |event: Event<PressEventData>| {
                 event.stop_propagation();
-                options.open();
+                let selected = store.peek().model().selected_object().map(Object::id);
+                if selected != Some(id) {
+                    send(store, dispatcher, dialogs, ModelEvent::ObjectClicked(id));
+                }
+                panel.options.open();
             })
             .child(icon(Icon::Options, DELETE_ICON_SIZE));
         TooltipContainer::new(Tooltip::new_text(OPTIONS))
