@@ -332,6 +332,7 @@ fn top_row(is_selected: bool, mut store: State<Store>, dispatcher: State<Dispatc
         .spacing(8.)
         .cross_align(Alignment::Center)
         .child(panel_label().text("オブジェクト"))
+        .child(IconButton::new(Icon::Options, OPTIONS, |_| {}))
         .child(
             IconButton::new(Icon::Deselect, "選択解除", move |_| {
                 if let Some(mut selected) = dispatcher.peek().selected(&mut store.write()) {
