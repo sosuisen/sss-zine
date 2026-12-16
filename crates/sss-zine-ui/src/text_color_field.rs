@@ -17,6 +17,7 @@ pub(crate) struct TextColorField {
     pub(crate) id: ObjectId,
     pub(crate) color: RgbColor,
     pub(crate) focus: AccessibilityId,
+    pub(crate) is_modal: bool,
     pub(crate) store: State<Store>,
     pub(crate) dispatcher: State<Dispatcher>,
 }
@@ -56,7 +57,7 @@ impl Component for TextColorField {
                                 target.send(TextSelectedEvent::ColorChanged(picked));
                             })
                             .value(color_of(color))
-                            .key(self.id),
+                            .key((self.id, self.is_modal)),
                         ),
                 ),
             )
