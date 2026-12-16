@@ -1,11 +1,11 @@
-use drawing_function_api::{SvgProblem, SvgSize, UsageProblem};
+use drawing_function_api::{FrameSize, SvgProblem, SvgSize, UsageProblem};
 use std::path::Path;
 
 use drawing_function_preview::model::{
     Export, Outcome, Plugin, accepts_destination, destination_folder, last_lines,
 };
 
-use crate::sample::{Broken, Sample};
+use crate::sample::{Broken, Framed, Sample};
 
 fn texts(changes: &[(usize, &str)]) -> Vec<String> {
     let mut texts = Plugin::of::<Sample>().texts();
@@ -247,5 +247,22 @@ fn the_result_of_an_export_becomes_the_state_with_the_copied_file_or_with_the_re
     assert_eq!(
         Export::from(Err("no build".to_owned())),
         Export::Failed("no build".to_owned())
+    );
+}
+
+// 枠の大きさを渡して描くと、描画関数は、その枠の大きさで描く。
+#[test]
+fn drawing_with_a_frame_size_draws_in_that_frame() {
+    let outcome = Plugin::of::<Framed>().draw(&[], FrameSize::new(300, 200));
+
+    let Outcome::Picture { size, .. } = outcome else {
+        panic!("{outcome:?}");
+    };
+    assert_eq!(
+        size,
+        SvgSize {
+            width: 300.0,
+            height: 200.0
+        }
     );
 }
