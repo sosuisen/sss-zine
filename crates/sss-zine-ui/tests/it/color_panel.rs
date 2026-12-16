@@ -76,3 +76,50 @@ fn typed_red_makes_the_text_red_and_shows_its_hue_saturation_and_value() {
     let shown = ["H", "S", "V"].map(|name| input(&runner, name).text);
     assert_eq!(shown, ["0", "100", "100"]);
 }
+
+// パネルのRの欄に範囲の外の256を打っても、Gの欄に数でない文字を打っても、文字の色は変わらない。
+#[test]
+fn out_of_range_or_not_a_number_leaves_the_text_color() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    let swatch = button_area(&runner, TEXT_COLOR);
+    click(&mut runner, swatch.center());
+
+    type_into(&mut runner, "R", "256");
+    type_into(&mut runner, "G", "x");
+
+    assert_eq!(input(&runner, HEX).text, "#000000");
+    assert_eq!(input(&runner, TEXT_COLOR_CODE).text, "#000000");
+}
+
+// パネルのGのスライダーの右の端の近くを押すと、文字の色は緑に近い色になり、Gの欄はその緑を示す。
+#[test]
+fn pressing_near_the_right_end_of_the_green_slider_makes_the_text_green() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    let swatch = button_area(&runner, TEXT_COLOR);
+    click(&mut runner, swatch.center());
+    let field = input(&runner, "G").area;
+
+    click(&mut runner, (field.left - 12., field.center().1));
+
+    let picked = RgbColor::parse(&input(&runner, TEXT_COLOR_CODE).text).unwrap();
+    assert!(picked.green() > 230, "{picked:?}");
+    assert_eq!((picked.red(), picked.blue()), (0, 0));
+    assert_eq!(input(&runner, "G").text, picked.green().to_string());
+}
+
+// パネルのHEXの欄に色のコードを打つと、文字の色はその色になり、Rの欄はその赤を示す。
+#[test]
+fn typed_hex_in_the_panel_changes_the_text_color_and_the_channels() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    let swatch = button_area(&runner, TEXT_COLOR);
+    click(&mut runner, swatch.center());
+
+    type_into(&mut runner, HEX, "#804020");
+
+    assert_eq!(input(&runner, TEXT_COLOR_CODE).text, "#804020");
+    let shown = ["R", "G", "B"].map(|name| input(&runner, name).text);
+    assert_eq!(shown, ["128", "64", "32"]);
+}
