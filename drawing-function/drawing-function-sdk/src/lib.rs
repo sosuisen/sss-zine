@@ -22,6 +22,7 @@ pub mod wasm;
 pub use arguments::{Arguments, Seed};
 pub use choice::Choice;
 pub use color::Color;
+pub use drawing_function_api::FrameSize as Frame;
 pub use drawing_function_api::{
     Argument, ChoiceItem, Field, FieldType, UsageInfo, ValidationError, Value,
 };
@@ -30,7 +31,8 @@ pub use invalid::{FieldName, Invalid};
 
 /// A drawing function: it draws an SVG from its arguments.
 pub trait Draw {
-    /// Returns the SVG.
+    /// Returns the SVG in the shape and the size that the drawing function chooses: it is
+    /// called when there is no frame yet.
     ///
     /// The same arguments must always give the same SVG.
     ///
@@ -39,6 +41,23 @@ pub trait Draw {
     /// Returns the validation errors when the arguments break a condition that the fields
     /// cannot express.
     fn draw(&self) -> Result<String, Invalid>;
+
+    /// Returns the SVG for a frame of the size `frame`.
+    ///
+    /// The app stretches the SVG to fill the frame. An SVG of the ratio of the frame keeps a
+    /// circle round, and an SVG of the size of the frame makes a length of 1 one pixel of the
+    /// sheet. The same arguments and the same frame must always give the same SVG.
+    ///
+    /// Without it, the drawing function draws with [`Draw::draw`] in every frame.
+    ///
+    /// # Errors
+    ///
+    /// Returns the validation errors when the arguments break a condition that the fields
+    /// cannot express. No size of a frame must be a reason for an error.
+    fn draw_in_frame(&self, frame: Frame) -> Result<String, Invalid> {
+        let _ = frame;
+        self.draw()
+    }
 }
 
 /// Makes a plugin from a public type that implements [`Arguments`] and [`Draw`].

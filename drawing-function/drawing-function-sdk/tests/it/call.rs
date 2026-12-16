@@ -34,7 +34,7 @@ fn usage_with_another_version_gives_nothing() {
 // drawは、引数を読んで、描画関数が返したSVGを返す。
 #[test]
 fn draw_reads_the_arguments_and_gives_the_svg_of_the_drawing_function() {
-    let svg = call::draw::<Sample>(2, &values(3, 2.5, "dashed")).unwrap();
+    let svg = call::draw::<Sample>(2, &values(3, 2.5, "dashed"), None).unwrap();
 
     assert_eq!(
         svg,
@@ -45,15 +45,21 @@ fn draw_reads_the_arguments_and_gives_the_svg_of_the_drawing_function() {
 // 今と違うプラグインバージョンのdrawは、互換性がないと返す。引数は読まない。
 #[test]
 fn draw_with_another_version_says_incompatible_without_reading_the_arguments() {
-    assert_eq!(call::draw::<Sample>(1, &[]), Err(Refusal::Incompatible));
-    assert_eq!(call::draw::<Sample>(3, &[]), Err(Refusal::Incompatible));
+    assert_eq!(
+        call::draw::<Sample>(1, &[], None),
+        Err(Refusal::Incompatible)
+    );
+    assert_eq!(
+        call::draw::<Sample>(3, &[], None),
+        Err(Refusal::Incompatible)
+    );
 }
 
 // 描画関数が返したバリデーションエラーは、そのまま返る。
 #[test]
 fn draw_gives_the_validation_errors_of_the_drawing_function_as_they_are() {
     assert_eq!(
-        call::draw::<Sample>(2, &values(11, 2.5, "dashed")),
+        call::draw::<Sample>(2, &values(11, 2.5, "dashed"), None),
         Err(Refusal::Invalid(vec![
             ValidationError {
                 name: "count".to_string(),
@@ -68,7 +74,7 @@ fn draw_gives_the_validation_errors_of_the_drawing_function_as_they_are() {
 }
 
 fn refused(values: &[Argument]) -> Vec<(String, bool)> {
-    let Err(Refusal::Invalid(errors)) = call::draw::<Sample>(2, values) else {
+    let Err(Refusal::Invalid(errors)) = call::draw::<Sample>(2, values, None) else {
         panic!("the arguments were accepted");
     };
     errors
@@ -175,7 +181,7 @@ impl Draw for Disagreeing {
 // フィールドには合うのに読み取れない引数は、フィールドに結びつかないエラーを1件返す。
 #[test]
 fn arguments_that_fit_the_fields_but_cannot_be_read_give_one_error_of_no_field() {
-    let Err(Refusal::Invalid(errors)) = call::draw::<Disagreeing>(1, &[]) else {
+    let Err(Refusal::Invalid(errors)) = call::draw::<Disagreeing>(1, &[], None) else {
         panic!("the arguments were accepted");
     };
 
@@ -218,7 +224,7 @@ impl Draw for NoFields {
 // フィールドのない描画関数は、引数なしで描ける。
 #[test]
 fn a_drawing_function_without_fields_draws_from_no_arguments() {
-    assert_eq!(call::draw::<NoFields>(1, &[]), Ok("svg".to_string()));
+    assert_eq!(call::draw::<NoFields>(1, &[], None), Ok("svg".to_string()));
 }
 
 struct Framed;
