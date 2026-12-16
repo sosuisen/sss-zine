@@ -20,6 +20,7 @@ mod dragging;
 mod drawing_menu;
 mod drawing_options;
 mod drawing_picture;
+mod drawing_place;
 mod drawing_resizing;
 mod escape;
 mod exporting;

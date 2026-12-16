@@ -13,6 +13,7 @@ use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use super::format_dialog::drag as drag_by;
+use super::format_spacing::dialog_area;
 use super::leaving::press_discard;
 use super::saving::{FakeDialog, press_save, says_that_the_save_failed, show};
 use super::selection::{click_item, frame_areas};
@@ -762,4 +763,38 @@ fn open_list_closes_when_a_modal_dialog_is_shown() {
     runner.poll(Duration::from_millis(10), Duration::from_millis(300));
     assert!(label_area(&runner, |text| text == APP_SETTINGS).is_none());
     assert!(rows(&runner).is_empty());
+}
+
+// 書式のダイアログを窓の下のほうへ動かすと、フォントの一覧は上に開き、ダイアログの上の端より上まで出る。ダイアログの外に出た行も描かれ、押すと、そのフォントになる。
+#[test]
+fn list_opened_above_the_dialog_is_drawn_and_pressed_outside_it() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    let dialog = dialog_area(&runner);
+    let title = (dialog.left + 40., dialog.top + 12.);
+    drag_by(&mut runner, title, (400., 690. - dialog.top), true);
+    let dialog = dialog_area(&runner);
+    assert_eq!(dialog.top, 690.);
+
+    open_menu(&mut runner);
+
+    let row = rows(&runner)
+        .into_iter()
+        .find(|row| row.name == "Mono Sample")
+        .expect("missing the row");
+    assert!(
+        row.area.center().1 < dialog.top,
+        "{row:?} {dialog:?}",
+        row = row.area
+    );
+    let list = box_area(&runner);
+    let at = (
+        f32::midpoint(row.area.right(), list.right()),
+        row.area.center().1,
+    );
+    assert_eq!(painted_color(&mut runner, at), WHITE);
+    click(&mut runner, row.area.center());
+    runner.sync_and_update();
+    assert_eq!(shown_font_families(&runner), [["Mono Sample"]]);
 }
