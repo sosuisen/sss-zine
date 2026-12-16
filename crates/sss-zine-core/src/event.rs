@@ -392,8 +392,8 @@ pub enum Event {
 pub enum SelectedEvent {
     /// The artist dragged the object.
     ///
-    /// The top left corner of the object moves to the point, in pixels of the sheet.
-    /// The point is rounded to whole pixels.
+    /// The top left corner of the object moves toward the point, in pixels of the sheet.
+    /// The object moves by whole pixels and keeps the fraction of its place.
     Dragged {
         /// The new left edge of the object.
         x: f32,
