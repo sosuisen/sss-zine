@@ -4,6 +4,7 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
     CONTROL_BORDER_COLOR, FileDialogs,
+    color_swatch::CurrentColorPicker,
     icon_button::{Icon, IconButton},
     objects::{ImageHandles, background_image_view, sheet_paper},
     rgb::rgb_of,
@@ -23,7 +24,7 @@ pub(crate) fn background_picker(value: Color, on_change: impl FnMut(Color) + 'st
                 .width(1.)
                 .alignment(BorderAlignment::Outer),
         )
-        .child(ColorPicker::new(on_change).value(value))
+        .child(CurrentColorPicker::new(value, on_change))
 }
 
 pub(crate) fn choose_background(
