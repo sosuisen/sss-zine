@@ -542,9 +542,9 @@ fn the_stretched_view_passes_the_width_and_the_height_of_the_picture_as_the_fram
     );
 }
 
-// 「Stretch to the window」では、絵の場所の大きさが変わると、新しい幅と高さで描き直される。窓の大きさを変えたときと同じである。
+// 「Stretch to the window」では、絵の場所の大きさが変わると、新しい幅と高さで描き直される。
 #[test]
-fn the_stretched_view_draws_again_in_the_new_size_when_the_window_is_resized() {
+fn the_stretched_view_draws_again_in_the_new_size_when_its_place_is_resized() {
     let (mut runner, place) = show_resizable::<Framed>(WINDOW);
     stretch(&mut runner);
     let before = halves_colors(&mut runner);
@@ -560,6 +560,20 @@ fn the_stretched_view_draws_again_in_the_new_size_when_the_window_is_resized() {
     let after = halves_colors(&mut runner);
     assert_ne!(after, before);
     assert_eq!(after, frame_colors_of_the_picture(&runner));
+}
+
+// 画面の倍率が2倍でも、「Stretch to the window」で渡る枠の大きさは、画面の画素ではなく、論理の幅と高さである。
+#[test]
+fn the_stretched_frame_size_is_in_logical_pixels_at_a_display_scale_of_two() {
+    let mut runner = show_scaled::<Framed>((WINDOW.0 * 2., WINDOW.1 * 2.), 2., None);
+    stretch(&mut runner);
+
+    let picture = picture_area(&runner).expect("missing the picture");
+    let logical = |length: f32| length_color((length / 2.).round() as u32);
+    assert_eq!(
+        halves_colors(&mut runner),
+        (logical(picture.width), logical(picture.height))
+    );
 }
 
 // 「Keep the ratio」に戻すと、枠の大きさを渡さずに描き直される。
