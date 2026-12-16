@@ -12,14 +12,15 @@ use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use super::drawing_menu::{PANEL, PROBE, PROBE_NAME, open_menu, press, put};
-use super::format_dialog::press_deselect;
+use super::format_dialog::{close_dialog, press_deselect, press_escape};
 use super::format_spacing::{input, replace};
 use super::leaving::{press_discard, press_open};
 use super::saving::{FakeDialog, press_save, show};
 use super::selection::click_item;
 use super::sheet_size_dialog::group_area;
 use super::sheet_view::{Area, area_of, label_area, show_sheet, show_sheet_with_dialogs};
-use super::text::{click, labelled_areas, press_add_text};
+use super::text::{click, items, labelled_areas, press_add_text};
+use super::text_options::{buttons_named, is_inside, press_options};
 
 const DIALOG: &str = "描画オプション";
 const DESCRIPTION: &str = "Does what the test asks for.";
@@ -81,6 +82,69 @@ fn option_panel_is_shown_only_while_a_drawing_is_selected() {
     assert!(options_dialog(&runner).is_some());
     press_add_text(&mut runner);
     assert!(options_dialog(&runner).is_none());
+}
+
+// 「×」を押すと、ダイアログは閉じ、描画オブジェクトを選択したままでは出ない。選択を外して選び直すと、また出る。Escでも閉じる。
+#[test]
+fn closed_dialog_stays_closed_until_the_drawing_is_selected_again() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_drawing(&dir);
+
+    close_dialog(&mut runner);
+    assert!(options_dialog(&runner).is_none());
+    assert!(items(&runner)[0].is_selected);
+    press_deselect(&mut runner);
+    click_item(&mut runner, 0);
+    assert!(options_dialog(&runner).is_some());
+    press_escape(&mut runner);
+
+    assert!(options_dialog(&runner).is_none());
+}
+
+// 描画オブジェクトの項目には、「削除」のボタンの左に、同じ行で、「オプション」という名前のボタンがある。
+#[test]
+fn drawing_item_has_an_options_button_left_of_its_delete_button() {
+    let dir = TempDir::new().unwrap();
+    let runner = with_drawing(&dir);
+    let item = items(&runner)[0].area;
+
+    let options = buttons_named(&runner, "オプション");
+
+    assert_eq!(options.len(), 1);
+    assert!(is_inside(options[0], item), "{options:?} {item:?}");
+    let delete = buttons_named(&runner, "削除")
+        .into_iter()
+        .find(|delete| is_inside(*delete, item))
+        .expect("missing the delete button of the drawing item");
+    assert!(options[0].right() <= delete.left, "{options:?} {delete:?}");
+    assert!(options[0].top < delete.center().1 && delete.center().1 < options[0].bottom());
+}
+
+// 選択していない描画オブジェクトの項目の「オプション」を押すと、その描画オブジェクトが選択され、ダイアログが出る。
+#[test]
+fn options_button_of_an_unselected_drawing_selects_it_and_shows_the_dialog() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_drawing(&dir);
+    press_deselect(&mut runner);
+    assert!(options_dialog(&runner).is_none());
+
+    press_options(&mut runner, 0);
+
+    assert!(items(&runner)[0].is_selected);
+    assert!(options_dialog(&runner).is_some());
+}
+
+// 選択している描画オブジェクトの項目の「オプション」を押すと、閉じたダイアログが、また出る。
+#[test]
+fn options_button_of_the_selected_drawing_shows_the_closed_dialog_again() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_drawing(&dir);
+    close_dialog(&mut runner);
+
+    press_options(&mut runner, 0);
+
+    assert!(items(&runner)[0].is_selected);
+    assert!(options_dialog(&runner).is_some());
 }
 
 const TALL: (f32, f32) = (1024., 1200.);
