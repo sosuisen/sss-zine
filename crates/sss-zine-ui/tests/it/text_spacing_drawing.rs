@@ -11,6 +11,7 @@ use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use super::exporting::export;
+use super::format_dialog::close_dialog;
 use super::leaving::press_discard;
 use super::saving::{FakeDialog, show};
 use super::selection::click_item;
@@ -114,6 +115,7 @@ fn selected_extent(spacing: &Spacing) -> Extent {
     let dir = TempDir::new().unwrap();
     let mut runner = opened(&dir, spacing, &FakeDialog::default());
     click_item(&mut runner, 0);
+    close_dialog(&mut runner);
     let area = text_areas(&runner)[0];
     extent_in(&screen(&mut runner), area)
 }

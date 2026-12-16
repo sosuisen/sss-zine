@@ -1,14 +1,20 @@
 use freya::prelude::*;
 use sss_zine_core::{
-    LetterSpacing, LineHeight, ObjectId, TextAlign as CoreAlign, TextObject, TextSelectedEvent,
-    TextShadow,
+    LetterSpacing, LineHeight, ObjectId, RgbColor, TextAlign as CoreAlign, TextObject,
+    TextSelectedEvent, TextShadow,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
-    PressedInside, dismiss_button, is_dialog_escape, location_of,
+    FontFamilies, PressedInside,
+    font_family_menu::FontFamilyMenu,
+    font_size_field::FontSizeField,
+    icon_button::{Icon, icon},
+    location_of,
+    object_options::ObjectOptions,
     shadow_fields::ShadowFields,
     spacing_fields::{LETTER_SPACING, LINE_HEIGHT, SpacingField, SpacingKind, SpacingValue},
+    text_color_field::TextColorField,
     text_target::TextTarget,
 };
 
@@ -18,13 +24,12 @@ const BOLD: &str = "太字";
 const ITALIC: &str = "斜体";
 const SHADOW: &str = "影";
 const WIDTH: f32 = 320.;
+const CLOSE_ICON_SIZE: f32 = 16.;
 const LAYER: i16 = 1000;
 const REACH: f32 = 40.;
 const SELECTED_COLOR: (u8, u8, u8) = (0, 120, 255);
 const IDLE_COLOR: (u8, u8, u8) = (235, 235, 235);
 const DISABLED_TEXT_COLOR: (u8, u8, u8) = (170, 170, 170);
-
-pub(crate) const FIRST_POSITION: (f32, f32) = (320., 120.);
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct SelectedFormat {
@@ -47,6 +52,37 @@ impl SelectedFormat {
             shadow: text.shadow(),
             letter_spacing: text.letter_spacing(),
             line_height: text.line_height(),
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct TextTools {
+    pub(crate) font_size_focus: AccessibilityId,
+    pub(crate) font_family_focus: AccessibilityId,
+    pub(crate) text_color_focus: AccessibilityId,
+    pub(crate) format_focuses: FormatFocuses,
+    pub(crate) options: ObjectOptions,
+    pub(crate) format_position: State<Option<(f32, f32)>>,
+    pub(crate) format_grab: State<Option<(f32, f32)>>,
+    pub(crate) families: State<FontFamilies>,
+}
+
+#[derive(Clone, PartialEq)]
+pub(crate) struct SelectedText {
+    id: ObjectId,
+    font_family: Option<String>,
+    font_size: u32,
+    color: RgbColor,
+}
+
+impl SelectedText {
+    pub(crate) fn of(text: &TextObject) -> Self {
+        Self {
+            id: text.id(),
+            font_family: text.font_family().map(str::to_owned),
+            font_size: text.font_size(),
+            color: text.color(),
         }
     }
 }
@@ -102,15 +138,13 @@ impl FormatFocuses {
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct FormatPlace {
-    pub(crate) shown: State<bool>,
-    pub(crate) position: State<(f32, f32)>,
+    pub(crate) position: State<Option<(f32, f32)>>,
 }
 
 impl FormatPlace {
     pub(crate) fn new() -> Self {
         Self {
-            shown: use_state(|| false),
-            position: use_state(|| FIRST_POSITION),
+            position: use_state(|| None),
         }
     }
 }
@@ -129,36 +163,29 @@ fn inside_window((left, top): (f32, f32), (width, height): (f32, f32)) -> (f32, 
 
 #[derive(PartialEq)]
 pub(crate) struct FormatDialog {
+    pub(crate) text: SelectedText,
+    pub(crate) families: State<FontFamilies>,
     pub(crate) selected: Option<SelectedFormat>,
     pub(crate) store: State<Store>,
     pub(crate) dispatcher: State<Dispatcher>,
-    pub(crate) shown: State<bool>,
-    pub(crate) position: State<(f32, f32)>,
+    pub(crate) options: ObjectOptions,
+    pub(crate) position: State<Option<(f32, f32)>>,
     pub(crate) grab: State<Option<(f32, f32)>>,
     pub(crate) focuses: FormatFocuses,
     pub(crate) fields: [AccessibilityId; 3],
-    pub(crate) is_covered: bool,
 }
 
 impl Component for FormatDialog {
     fn render(&self) -> impl IntoElement {
-        let (store, mut shown) = (self.store, self.shown);
+        let options = self.options;
         let (mut position, mut grab) = (self.position, self.grab);
         let window = *Platform::get().current_window().root_size.read();
-        let (left, top) = inside_window(*position.read(), (window.width, window.height));
+        let place = position
+            .read()
+            .unwrap_or_else(|| options.first_place(WIDTH));
+        let (left, top) = inside_window(place, (window.width, window.height));
         let inside = use_hook(PressedInside::default);
-        let (is_covered, fields) = (self.is_covered, self.fields);
-        let escape_fields = [
-            fields[0],
-            fields[1],
-            fields[2],
-            self.focuses.letter_spacing,
-            self.focuses.line_height,
-            self.focuses.shadow_fields[0],
-            self.focuses.shadow_fields[1],
-            self.focuses.shadow_fields[2],
-            self.focuses.shadow_fields[3],
-        ];
+        let fields = self.fields;
         let target = self.selected.map(|selected| TextTarget {
             id: selected.id,
             store: self.store,
@@ -178,6 +205,12 @@ impl Component for FormatDialog {
             focuses: focuses.shadow_fields,
         };
         let spacing = spacing_rows(selected, focuses, (self.store, self.dispatcher));
+        let text = text_rows(
+            &self.text,
+            self.families,
+            (fields, selected.is_none()),
+            (self.store, self.dispatcher),
+        );
 
         rect()
             .a11y_role(AccessibilityRole::Dialog)
@@ -198,10 +231,10 @@ impl Component for FormatDialog {
             .on_global_pointer_move(move |event: Event<PointerEventData>| {
                 if let Some(offset) = *grab.peek() {
                     let at = location_of(&event);
-                    position.set(inside_window(
+                    position.set(Some(inside_window(
                         (at.0 - offset.0, at.1 - offset.1),
                         window_size(),
-                    ));
+                    )));
                 }
             })
             .on_global_pointer_up(move |_| grab.set_if_modified(None))
@@ -214,35 +247,74 @@ impl Component for FormatDialog {
                     focuses.release();
                 }
             })
-            .on_global_key_down(move |event: Event<KeyboardEventData>| {
-                if is_dialog_escape(&event, store, is_covered, &escape_fields) {
-                    shown.set(false);
-                }
-            })
-            .child(
-                rect()
-                    .width(Size::fill())
-                    .padding(8.)
-                    .background((70, 70, 70))
-                    .color((255, 255, 255))
-                    .cursor(CursorIcon::Move)
-                    .on_pointer_down(move |event: Event<PointerEventData>| {
-                        if event.is_primary() {
-                            let at = location_of(&event);
-                            let (left, top) = inside_window(*position.peek(), window_size());
-                            position.set((left, top));
-                            grab.set(Some((at.0 - left, at.1 - top)));
-                        }
-                    })
-                    .child(label().text(TITLE)),
-            )
+            .child(title_bar((left, top), grab, options))
             .child(body(
                 selected,
                 focuses,
                 send,
-                shown,
-                (spacing, shadow_fields),
+                (text, spacing, shadow_fields),
             ))
+    }
+}
+
+fn title_bar(
+    (left, top): (f32, f32),
+    mut grab: State<Option<(f32, f32)>>,
+    options: ObjectOptions,
+) -> Rect {
+    rect()
+        .width(Size::fill())
+        .horizontal()
+        .content(Content::Flex)
+        .cross_align(Alignment::Center)
+        .spacing(8.)
+        .padding((4., 4., 4., 8.))
+        .background((70, 70, 70))
+        .color((255, 255, 255))
+        .cursor(CursorIcon::Move)
+        .on_pointer_down(move |event: Event<PointerEventData>| {
+            if event.is_primary() {
+                let at = location_of(&event);
+                grab.set(Some((at.0 - left, at.1 - top)));
+            }
+        })
+        .child(label().width(Size::flex(1.)).max_lines(1).text(TITLE))
+        .child(CloseButton { options })
+}
+
+#[derive(PartialEq)]
+struct CloseButton {
+    options: ObjectOptions,
+}
+
+impl Component for CloseButton {
+    fn render(&self) -> impl IntoElement {
+        let mut is_hovered = use_state(|| false);
+        let options = self.options;
+        let background = if *is_hovered.read() {
+            (110, 110, 110)
+        } else {
+            (70, 70, 70)
+        };
+        let button = rect()
+            .a11y_role(AccessibilityRole::Button)
+            .padding(4.)
+            .corner_radius(4.)
+            .background(background)
+            .cursor(CursorIcon::Pointer)
+            .on_pointer_over(move |_| is_hovered.set_if_modified(true))
+            .on_pointer_out(move |_| is_hovered.set_if_modified(false))
+            .on_pointer_down(|event: Event<PointerEventData>| event.stop_propagation())
+            .on_press(move |event: Event<PressEventData>| {
+                event.stop_propagation();
+                options.close();
+            })
+            .child(
+                icon(Icon::Close, CLOSE_ICON_SIZE)
+                    .a11y_alt(CLOSE)
+                    .a11y_builder(|node| node.set_value(CLOSE)),
+            );
+        TooltipContainer::new(Tooltip::new_text(CLOSE)).child(button)
     }
 }
 
@@ -250,14 +322,14 @@ fn body(
     selected: Option<SelectedFormat>,
     focuses: FormatFocuses,
     send: impl Fn(TextSelectedEvent) + Copy + 'static,
-    mut shown: State<bool>,
-    (spacing, shadow_fields): (Rect, ShadowFields),
+    (text, spacing, shadow_fields): (Rect, Rect, ShadowFields),
 ) -> Rect {
     let is_bold = selected.is_some_and(|selected| selected.is_bold);
     let is_italic = selected.is_some_and(|selected| selected.is_italic);
     rect()
         .padding(12.)
         .spacing(10.)
+        .child(text)
         .child(
             rect()
                 .horizontal()
@@ -279,11 +351,43 @@ fn body(
         .child(spacing)
         .child(shadow_choice(selected, focuses, send))
         .child(shadow_fields)
-        .child(
-            dismiss_button()
-                .on_press(move |_| shown.set(false))
-                .child(CLOSE),
-        )
+}
+
+fn text_rows(
+    text: &SelectedText,
+    families: State<FontFamilies>,
+    ([font_size_focus, font_family_focus, text_color_focus], is_modal): (
+        [AccessibilityId; 3],
+        bool,
+    ),
+    (store, dispatcher): (State<Store>, State<Dispatcher>),
+) -> Rect {
+    rect()
+        .spacing(10.)
+        .child(FontFamilyMenu {
+            id: text.id,
+            font_family: text.font_family.clone(),
+            families,
+            focus: font_family_focus,
+            is_modal,
+            store,
+            dispatcher,
+        })
+        .child(FontSizeField {
+            id: text.id,
+            font_size: text.font_size,
+            focus: font_size_focus,
+            store,
+            dispatcher,
+        })
+        .child(TextColorField {
+            id: text.id,
+            color: text.color,
+            focus: text_color_focus,
+            is_modal,
+            store,
+            dispatcher,
+        })
 }
 
 fn shadow_choice(

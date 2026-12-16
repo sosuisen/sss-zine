@@ -1,7 +1,14 @@
-use std::{fs, time::Duration};
+use std::{
+    cell::RefCell,
+    fs, io,
+    path::{Path, PathBuf},
+    rc::Rc,
+    time::Duration,
+};
 
 use freya::prelude::*;
 use freya_testing::prelude::*;
+use sss_zine_infra::Infra;
 use sss_zine_ui::{AppExit, MenuBar, MenuCommand};
 use tempfile::TempDir;
 
@@ -11,10 +18,10 @@ use super::leaving::has_label;
 use super::resizing::{assert_changed, drag_handle, show_image};
 use super::selection::frame_areas;
 use super::sheet_view::{
-    cancelled_dialogs, label_area, send_shift, show_sheet, show_sheet_with_menu_bar,
-    start_new_sheet, start_with_menu_bar,
+    Area, area_of, cancelled_dialogs, label_area, send_shift, show_sheet, show_sheet_with_infra,
+    show_sheet_with_menu_bar, start_new_sheet, start_with_menu_bar,
 };
-use super::text::{add_sample_text, click, items};
+use super::text::{add_sample_text, add_sample_text_without_its_dialog, click, items};
 use super::typing::type_characters;
 
 const FILE: &str = "ファイル";
@@ -22,6 +29,11 @@ const APP_SETTINGS_ITEM: &str = "アプリの設定...";
 const TITLE: &str = "アプリの設定";
 const SHIFT_KEEPS_RATIO: &str = "Shiftで縦横の比を保つ";
 const CLOSE: &str = "閉じる";
+const KEEPS_WITHOUT_SHIFT: &str =
+    "画像の四隅のハンドルは、Shiftを押している間だけ、縦横の比を保ちません。";
+const DRAWING_FUNCTIONS_FOLDER: &str = "描画関数フォルダーを開く";
+const RESTART_NOTE: &str = "追加した描画関数を反映させるには、アプリの再起動が必要です。";
+const FOLDER_FAILED: &str = "描画関数フォルダーを開けませんでした。";
 const CREATE: &str = "作成";
 const SHEET_SETTINGS: &str = "設定";
 const SHEET_SETTINGS_TITLE: &str = "台紙の設定";
@@ -38,6 +50,39 @@ fn press_label(runner: &mut TestingRunner, text: &str) {
 fn open_app_settings(runner: &mut TestingRunner) {
     press_label(runner, FILE);
     press_label(runner, APP_SETTINGS_ITEM);
+}
+
+fn dialog_area(runner: &TestingRunner) -> Area {
+    runner
+        .find(|node, element| {
+            (element.accessibility().builder.role() == AccessibilityRole::Dialog)
+                .then(|| area_of(&node))
+        })
+        .expect("missing the dialog")
+}
+
+fn area_of_label(runner: &TestingRunner, text: &str) -> Area {
+    label_area(runner, |label| label == text).unwrap_or_else(|| panic!("missing label: {text}"))
+}
+
+fn inside(outer: Area, inner: Area) -> bool {
+    outer.left <= inner.left
+        && inner.right() <= outer.right()
+        && outer.top <= inner.top
+        && inner.bottom() <= outer.bottom()
+}
+
+fn show_sheet_opening_folders(
+    settings_dir: &Path,
+    answer: fn() -> io::Result<()>,
+) -> (TestingRunner, Rc<RefCell<Vec<PathBuf>>>) {
+    let opened = Rc::new(RefCell::new(Vec::new()));
+    let log = Rc::clone(&opened);
+    let infra = Infra::with_folder_opener(settings_dir, move |folder: &Path| {
+        log.borrow_mut().push(folder.to_owned());
+        answer()
+    });
+    (show_sheet_with_infra(settings_dir, infra), opened)
 }
 
 fn keeps_ratio_with_shift(runner: &TestingRunner) -> bool {
@@ -217,7 +262,7 @@ fn app_settings_item_of_the_menu_bar_is_dropped_while_the_sheet_settings_are_sho
 fn turned_on_setting_does_not_change_the_corner_handle_of_a_text_object() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
-    add_sample_text(&mut runner);
+    add_sample_text_without_its_dialog(&mut runner);
     open_app_settings(&mut runner);
     press_choice(&mut runner, SHIFT_KEEPS_RATIO);
     press_label(&mut runner, CLOSE);
@@ -245,4 +290,65 @@ fn app_settings_dialog_keeps_the_drag_from_the_handle_of_the_image() {
     assert!(has_label(&runner, TITLE));
     press_label(&mut runner, CLOSE);
     assert_changed(frame_areas(&runner)[0], before, (0., 0., 0., 0.), CORNER);
+}
+
+// アプリの設定のダイアログは、項目ごとに、操作する部品の下にその説明を置く。項目は、上から「Shiftで縦横の比を保つ」のスイッチと説明、「描画関数フォルダーを開く」のボタンと「追加した描画関数を反映させるには、アプリの再起動が必要です。」の順に並ぶ。どれもダイアログの中にある。
+#[test]
+fn app_settings_dialog_puts_each_description_under_its_control() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
+
+    open_app_settings(&mut runner);
+
+    let dialog = dialog_area(&runner);
+    let switch = choice(&runner, SHIFT_KEEPS_RATIO)
+        .expect("missing the check box")
+        .area;
+    let shift_note = area_of_label(&runner, KEEPS_WITHOUT_SHIFT);
+    let button = area_of_label(&runner, DRAWING_FUNCTIONS_FOLDER);
+    let restart_note = area_of_label(&runner, RESTART_NOTE);
+    let order = [switch, shift_note, button, restart_note];
+    for pair in order.windows(2) {
+        assert!(pair[0].bottom() <= pair[1].top, "{pair:?}");
+    }
+    for area in order {
+        assert!(inside(dialog, area), "{dialog:?} {area:?}");
+    }
+}
+
+// 「描画関数フォルダーを開く」を押すと、設定のフォルダーの下のdrawing-functionsのフォルダーが作られ、1度だけ開かれる。
+#[test]
+fn drawing_functions_folder_button_opens_the_folder_once() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, opened) = show_sheet_opening_folders(dir.path(), || Ok(()));
+    open_app_settings(&mut runner);
+
+    press_label(&mut runner, DRAWING_FUNCTIONS_FOLDER);
+
+    let folder = dir.path().join("drawing-functions");
+    assert!(folder.is_dir());
+    assert_eq!(*opened.borrow(), [folder]);
+}
+
+// 描画関数のフォルダーを開けなかったときは、アプリは落ちず、ダイアログの中に「描画関数フォルダーを開けませんでした。」が出る。押す前と、開けたときは出ない。
+#[test]
+fn failure_to_open_the_drawing_functions_folder_is_told_in_the_dialog() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = show_sheet_opening_folders(dir.path(), || Ok(()));
+    open_app_settings(&mut runner);
+    press_label(&mut runner, DRAWING_FUNCTIONS_FOLDER);
+    assert!(!has_label(&runner, FOLDER_FAILED));
+
+    let dir = TempDir::new().unwrap();
+    let (mut runner, opened) =
+        show_sheet_opening_folders(dir.path(), || Err(io::Error::other("sample")));
+    open_app_settings(&mut runner);
+    assert!(!has_label(&runner, FOLDER_FAILED));
+
+    press_label(&mut runner, DRAWING_FUNCTIONS_FOLDER);
+
+    assert_eq!(opened.borrow().len(), 1);
+    let message = area_of_label(&runner, FOLDER_FAILED);
+    let dialog = dialog_area(&runner);
+    assert!(inside(dialog, message), "{dialog:?} {message:?}");
 }

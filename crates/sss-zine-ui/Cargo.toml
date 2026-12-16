@@ -32,7 +32,8 @@ sss-zine-ui = { path = ".", features = ["testing"] }
 accesskit = "0.25.2"
 flate2 = "1.1.11"
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp"] }
-sss-zine-infra = { path = "../sss-zine-infra" }
+# The tests open the folder of the drawing functions with their own function.
+sss-zine-infra = { path = "../sss-zine-infra", features = ["testing"] }
 tempfile = "3.27.0"
 # The tests make a save file of a newer version with it. The model uses the same version.
 zip = { version = "9.9.0", default-features = false }

@@ -4,6 +4,7 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
+use super::format_dialog::close_dialog;
 use super::selection::frame_areas;
 use super::sheet_view::{
     Area, area_of, assert_near, drop_files, label_area, plain_png, png, sheet_area, show_sheet,
@@ -54,6 +55,11 @@ pub(super) fn add_sample_text(runner: &mut TestingRunner) {
     press_add_text(runner);
     runner.write_text(NEW_TEXT);
     runner.sync_and_update();
+}
+
+pub(super) fn add_sample_text_without_its_dialog(runner: &mut TestingRunner) {
+    add_sample_text(runner);
+    close_dialog(runner);
 }
 
 pub(super) fn text_areas(runner: &TestingRunner) -> Vec<Area> {

@@ -122,7 +122,7 @@ fn deselect_button_clears_the_selection_of_an_image() {
     assert!(!button(&runner, DESELECT).is_enabled);
 }
 
-// テキストオブジェクトの変換中に「選択解除」を押すと、変換中の文字は確定されずに消え、カーソルも、ツールバーのフォントサイズの欄も消える。
+// テキストオブジェクトの変換中に「選択解除」を押すと、変換中の文字は確定されずに消え、カーソルも、書式のダイアログのフォントサイズの欄も消える。
 #[test]
 fn deselect_button_drops_the_composition_and_hides_the_text_fields() {
     let dir = TempDir::new().unwrap();
