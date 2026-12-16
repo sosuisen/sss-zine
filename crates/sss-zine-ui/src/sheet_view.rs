@@ -1,7 +1,8 @@
 use freya::prelude::*;
 use sss_zine_core::{
     DrawingObject, DrawingSelectedEvent, Event as ModelEvent, ImageSelectedEvent, Model, Object,
-    ObjectId, ResizeHandle, Rotation, SelectedEvent, Selection, Sheet, TextSelectedEvent, Zoom,
+    ObjectId, ResizeHandle, Rotation, SelectedEvent, Selection, Sheet, SheetSize,
+    TextSelectedEvent, Zoom,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 
@@ -809,6 +810,7 @@ fn sheet_area(
                         .children(grab_strips(
                             view,
                             model,
+                            size,
                             scale,
                             object_layer(sheet.objects().len() + 1),
                         ))
@@ -858,7 +860,14 @@ fn sheet_rect(
                 Object::Text(text) => {
                     let focus = text_focuses.of(text.id());
                     if selected == Some(text.id()) {
-                        let view = selected_text_view(text, &view.editing, scale, layer, focus);
+                        let view = selected_text_view(
+                            text,
+                            object.rotation(),
+                            &view.editing,
+                            scale,
+                            layer,
+                            focus,
+                        );
                         with_look(view, look)
                     } else {
                         with_look(text_view(text, scale, layer, focus).into_element(), look)
@@ -920,7 +929,13 @@ fn text_area_height(object: &Object, shown_height: Option<f32>, scale: f32) -> f
     shown_height.map_or(frame_height, |height| height.max(frame_height))
 }
 
-fn grab_strips(view: SheetViewState, model: &Model, scale: f32, layer: i16) -> Vec<Element> {
+fn grab_strips(
+    view: SheetViewState,
+    model: &Model,
+    sheet: SheetSize,
+    scale: f32,
+    layer: i16,
+) -> Vec<Element> {
     let Some(object) = model
         .selected_object()
         .filter(|object| object.as_text().is_some())
@@ -942,14 +957,16 @@ fn grab_strips(view: SheetViewState, model: &Model, scale: f32, layer: i16) -> V
     ]
     .into_iter()
     .map(|(left, top, width, height)| {
-        rect()
+        let strip = rect()
             .layer(layer)
             .position(Position::new_absolute().left(x + left).top(y + top))
             .width(Size::px(width))
             .height(Size::px(height))
             .cursor(CursorIcon::Move)
             .on_pointer_down(move |event: Event<PointerEventData>| view.on_grab_down(&event))
-            .into_element()
+            .into_element();
+        let look = Look::strip_of(object, sheet, scale, (x + left, y + top, width, height));
+        with_look(strip, look)
     })
     .collect()
 }
