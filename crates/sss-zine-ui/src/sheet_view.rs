@@ -12,7 +12,9 @@ use crate::{
     drawing_menu::use_shape_menu_state,
     drawing_picture::{BitmapLimit, Place},
     file_menu::FileMenu,
-    format_dialog::{FormatDialog, FormatFocuses, FormatPlace, SelectedFormat},
+    format_dialog::{
+        FormatDialog, FormatFocuses, FormatPlace, SelectedFormat, SelectedText, TextTools,
+    },
     location_of,
     object_options::ObjectOptions,
     object_panel::{PanelDrag, PanelState, end_panel_drag, move_panel_drag, object_panel},
@@ -24,7 +26,7 @@ use crate::{
     send,
     sheet_settings::SheetSettingsDialog,
     text_editor::{TextEditing, selected_text_view, use_text_editing},
-    toolbar::{TextTools, toolbar},
+    toolbar::toolbar,
 };
 
 #[derive(PartialEq)]
@@ -188,6 +190,8 @@ fn format_dialog(
     let text = model.selected_object().and_then(Object::as_text)?;
     let options = text_tools.options;
     options.is_open().then(|| FormatDialog {
+        text: SelectedText::of(text),
+        families: text_tools.families,
         selected: (!is_modal).then(|| SelectedFormat::of(text)),
         store,
         dispatcher,

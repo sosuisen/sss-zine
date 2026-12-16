@@ -130,9 +130,9 @@ fn replace_field_text(runner: &mut TestingRunner, text: &str) {
     }
 }
 
-// ツールバーの文字の部分は、左から、「フォント」の文字、フォントのメニュー、フォントサイズの入力欄、「px」の文字の順に並ぶ。「フォントサイズ」の文字は見えず、入力欄を包むグループの名前として、読み上げに伝わる。
+// 書式のダイアログでは、「フォント」の文字の右にフォントのメニューがあり、その下の行に、フォントサイズの入力欄と、その右の「px」の文字がある。「フォントサイズ」の文字は見えず、入力欄を包むグループの名前として、読み上げに伝わる。
 #[test]
-fn toolbar_orders_font_label_menu_field_and_unit_from_left_to_right() {
+fn dialog_puts_the_font_label_left_of_the_menu_and_the_unit_right_of_the_size_field() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
     add_sample_text(&mut runner);
@@ -147,13 +147,15 @@ fn toolbar_orders_font_label_menu_field_and_unit_from_left_to_right() {
     let field = &font_size_fields(&runner)[0].area;
     let unit = label_area(&runner, |text| text == "px").expect("missing the unit label");
     assert!(font.right() <= menu.left, "{font:?} {menu:?}");
-    assert!(menu.right() <= field.left, "{menu:?} {field:?}");
+    assert!(menu.top < font.center().1 && font.center().1 < menu.bottom());
+    assert!(menu.bottom() <= field.top, "{menu:?} {field:?}");
     assert!(field.right() <= unit.left, "{field:?} {unit:?}");
+    assert!(field.top < unit.center().1 && unit.center().1 < field.bottom());
     assert!(label_area(&runner, |text| text == FONT_SIZE).is_none());
     assert_eq!(named_groups(&runner, FONT_SIZE), 1);
 }
 
-// フォントサイズの入力欄は、テキストオブジェクトを選択している間だけ、ツールバーに出る。入力欄には、そのテキストオブジェクトのフォントサイズが入っている。
+// フォントサイズの入力欄は、テキストオブジェクトを選択している間だけ、書式のダイアログに出る。入力欄には、そのテキストオブジェクトのフォントサイズが入っている。
 #[test]
 fn font_size_field_shows_the_size_of_the_selected_text_object_only() {
     let dir = TempDir::new().unwrap();
@@ -171,7 +173,7 @@ fn font_size_field_shows_the_size_of_the_selected_text_object_only() {
     assert!(font_size_fields(&runner).is_empty());
 }
 
-// テキストオブジェクトを選択しても、画像を選択しても、ツールバーの位置と高さは、何も選択していないときと同じである。文字の部分は、ツールバーの中に収まる。
+// テキストオブジェクトを選択しても、画像を選択しても、ツールバーの位置と高さは、何も選択していないときと同じである。フォントサイズの入力欄は、ツールバーより下の、書式のダイアログにある。
 #[test]
 fn toolbar_keeps_its_height_when_a_text_object_is_selected() {
     let dir = TempDir::new().unwrap();
@@ -180,16 +182,8 @@ fn toolbar_keeps_its_height_when_a_text_object_is_selected() {
 
     add_sample_text(&mut runner);
     assert_eq!(toolbar_area(&runner), toolbar);
-    let tools = group_area(&runner, FONT_SIZE).expect("missing the font size");
-    assert!(
-        toolbar.top < tools.top && tools.bottom() <= toolbar.bottom(),
-        "{tools:?} {toolbar:?}"
-    );
     let field = font_size_fields(&runner)[0].area;
-    assert!(
-        toolbar.top <= field.top && field.bottom() <= toolbar.bottom(),
-        "{field:?} {toolbar:?}"
-    );
+    assert!(toolbar.bottom() <= field.top, "{field:?} {toolbar:?}");
 
     drop_files(
         &mut runner,

@@ -158,9 +158,9 @@ fn show_with_text(dir: &TempDir, dialog: &FakeDialog) -> TestingRunner {
     runner
 }
 
-// 文字の色の欄は、テキストオブジェクトを選んでいる間だけ、ツールバーの「px」の右に出る。色の見本のボタンが左、色のコードの欄が右である。
+// 文字の色の欄は、テキストオブジェクトを選んでいる間だけ、書式のダイアログの「px」の行の下に出る。色の見本のボタンが左、色のコードの欄が右で、同じ行にある。
 #[test]
-fn text_color_field_is_right_of_px_only_while_a_text_object_is_selected() {
+fn text_color_field_is_below_the_unit_only_while_a_text_object_is_selected() {
     let dir = TempDir::new().unwrap();
     let mut runner = show(&dir, &FakeDialog::default());
     assert!(swatch_area(&runner).is_none());
@@ -170,11 +170,11 @@ fn text_color_field_is_right_of_px_only_while_a_text_object_is_selected() {
     let unit = label_area(&runner, |text| text == "px").expect("missing the unit label");
     let swatch = swatch(&runner);
     let code = group_area(&runner, TEXT_COLOR_CODE).expect("missing the color code field");
-    assert!(unit.right() <= swatch.left, "{unit:?} {swatch:?}");
+    assert!(unit.bottom() <= swatch.top, "{unit:?} {swatch:?}");
     assert!(swatch.right() <= code.left, "{swatch:?} {code:?}");
     assert!(
-        (swatch.center().1 - unit.center().1).abs() < 4.,
-        "{swatch:?} {unit:?}"
+        code.top < swatch.center().1 && swatch.center().1 < code.bottom(),
+        "{swatch:?} {code:?}"
     );
     press_button(&mut runner, DESELECT);
     assert!(swatch_area(&runner).is_none());

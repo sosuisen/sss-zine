@@ -174,23 +174,6 @@ pub(super) fn item_named(runner: &TestingRunner, name: &str) -> usize {
         .unwrap_or_else(|| panic!("missing the item: {name}"))
 }
 
-// 書式のボタンは、テキストオブジェクトを選んでいる間だけ、ツールバーの文字の色のコードの欄の右に出る。
-#[test]
-fn format_button_is_right_of_the_color_code_only_while_a_text_object_is_selected() {
-    let dir = TempDir::new().unwrap();
-    let mut runner = show(&dir, &FakeDialog::default());
-    assert!(label_area(&runner, |text| text == FORMAT).is_none());
-
-    add_sample_text(&mut runner);
-
-    let code = group_area(&runner, "文字の色のコード").expect("missing the color code field");
-    let button = label_area(&runner, |text| text == FORMAT).expect("missing the format button");
-    assert!(code.right() <= button.left, "{code:?} {button:?}");
-    assert!((button.center().1 - code.center().1).abs() < 4.);
-    press_deselect(&mut runner);
-    assert!(label_area(&runner, |text| text == FORMAT).is_none());
-}
-
 pub(super) fn press_deselect(runner: &mut TestingRunner) {
     let button = label_area(runner, |text| text == DESELECT).expect("missing the button");
     click(runner, button.center());
