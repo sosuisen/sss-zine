@@ -1,4 +1,4 @@
-use sss_zine_core::{Event, Model, SelectedEvent, Selection};
+use sss_zine_core::{Event, Model, Object, Rotation, SelectedEvent, Selection};
 
 use super::images::{drop_at, images_of, model_with_sheet, png};
 use super::selection::model_with_images;
@@ -84,4 +84,33 @@ fn image_contains_the_points_inside_its_rectangle() {
     assert!(!image.contains((120., 55.)));
     assert!(!image.contains((110., 49.5)));
     assert!(!image.contains((110., 60.)));
+}
+
+fn turned_image(tenths: i32) -> Model {
+    let mut model = model_with_sheet();
+    let file = png("sample.png", 20, 10);
+    drop_at(&mut model, &file, 110., 55.);
+    model
+        .selected_mut()
+        .expect("an object is selected")
+        .handle(SelectedEvent::RotationChanged(
+            Rotation::new(tenths).unwrap(),
+        ));
+    model
+}
+
+fn first_object(model: &Model) -> &Object {
+    &model.sheet().unwrap().objects()[0]
+}
+
+// 90度回した画像は、回った四角の中の点を含み、回す前の四角にだけある点を含まない。幅が20pxで高さが10pxの画像を、中心が(110, 55)になるように置いて確かめる。回った四角は、xが105から115、yが45から65である。
+#[test]
+fn turned_image_contains_the_points_inside_its_turned_rectangle() {
+    let model = turned_image(900);
+    let image = first_object(&model);
+
+    assert!(image.contains((110., 46.)));
+    assert!(image.contains((114.5, 64.5)));
+    assert!(!image.contains((102., 55.)));
+    assert!(!image.contains((118., 55.)));
 }
