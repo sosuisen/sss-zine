@@ -103,10 +103,21 @@ impl Object {
     ///
     /// The left and top edges are inside. The right and bottom edges are outside.
     pub fn contains(&self, point: (f32, f32)) -> bool {
+        let point = self.turned_by(point, -self.rotation().degrees());
         let left = self.x() as f32;
         let top = self.y() as f32;
         (left..left + self.width() as f32).contains(&point.0)
             && (top..top + self.height() as f32).contains(&point.1)
+    }
+
+    fn turned_by(&self, point: (f32, f32), degrees: f64) -> (f32, f32) {
+        let center = (self.x() + self.width() / 2., self.y() + self.height() / 2.);
+        let (sin, cos) = degrees.to_radians().sin_cos();
+        let (dx, dy) = (f64::from(point.0) - center.0, f64::from(point.1) - center.1);
+        (
+            (center.0 + dx * cos - dy * sin) as f32,
+            (center.1 + dx * sin + dy * cos) as f32,
+        )
     }
 
     /// Returns the point of a handle on the frame, in pixels of the sheet.
