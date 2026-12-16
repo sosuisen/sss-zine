@@ -391,9 +391,9 @@ fn keys_typed_after_pressing_the_shadow_check_box_do_not_reach_the_text_object()
     assert_eq!(shown_characters(&runner), [NEW_TEXT]);
 }
 
-// 影の欄にフォーカスがあるときにEscを押すと、書式のダイアログは閉じない。次のEscで閉じる。
+// 影の欄にフォーカスがあるときにEscを押しても、書式のダイアログは閉じない。次のEscでも閉じない。
 #[test]
-fn escape_with_a_shadow_field_focused_keeps_the_dialog_once() {
+fn escape_with_a_shadow_field_focused_keeps_the_dialog() {
     for name in FIELDS {
         let dir = TempDir::new().unwrap();
         let (mut runner, _) = show_one(&dir);
@@ -403,7 +403,7 @@ fn escape_with_a_shadow_field_focused_keeps_the_dialog_once() {
         assert!(is_dialog_shown(&runner), "{name}");
         press_escape(&mut runner);
 
-        assert!(!is_dialog_shown(&runner), "{name}");
+        assert!(is_dialog_shown(&runner), "{name}");
     }
 }
 

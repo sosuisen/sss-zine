@@ -7,7 +7,7 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
     FontFamilies, PressedInside,
-    floating_dialog::{Closing, DialogPlace, FieldFocuses, floating_dialog},
+    floating_dialog::{DialogPlace, floating_dialog},
     font_family_menu::FontFamilyMenu,
     font_size_field::FontSizeField,
     object_options::ObjectOptions,
@@ -154,25 +154,14 @@ pub(crate) struct FormatDialog {
     pub(crate) position: State<Option<(f32, f32)>>,
     pub(crate) focuses: FormatFocuses,
     pub(crate) fields: [AccessibilityId; 3],
-    pub(crate) is_covered: bool,
 }
 
 impl Component for FormatDialog {
     fn render(&self) -> impl IntoElement {
-        let (store, options) = (self.store, self.options);
+        let options = self.options;
         let place = DialogPlace::use_place(self.position, WIDTH, options.first_place(WIDTH));
         let inside = use_hook(PressedInside::default);
-        let escapes = use_hook(FieldFocuses::default);
-        let (is_covered, fields) = (self.is_covered, self.fields);
-        for field in fields
-            .into_iter()
-            .chain([self.focuses.letter_spacing, self.focuses.line_height])
-        {
-            escapes.add(field);
-        }
-        for field in self.focuses.shadow_fields {
-            escapes.add(field);
-        }
+        let fields = self.fields;
         let target = self.selected.map(|selected| TextTarget {
             id: selected.id,
             store: self.store,
@@ -202,12 +191,7 @@ impl Component for FormatDialog {
         floating_dialog(
             TITLE,
             place,
-            Closing {
-                options,
-                store,
-                is_covered,
-                fields: escapes.clone(),
-            },
+            options,
             body(selected, focuses, send, (text, spacing, shadow_fields)),
         )
         .on_mouse_down({

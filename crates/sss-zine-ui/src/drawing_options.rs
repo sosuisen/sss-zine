@@ -7,7 +7,7 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
     FileDialogs,
-    floating_dialog::{Closing, DialogPlace, FieldFocuses, floating_dialog},
+    floating_dialog::{DialogPlace, floating_dialog},
     object_options::ObjectOptions,
     objects::SELECTION_COLOR,
     random_number, send_to_drawing,
@@ -62,12 +62,10 @@ pub(crate) struct DrawingOptionsDialog {
     pub(crate) target: DrawingTarget,
     pub(crate) options: ObjectOptions,
     pub(crate) place: DrawingOptionsPlace,
-    pub(crate) is_covered: bool,
 }
 
 impl Component for DrawingOptionsDialog {
     fn render(&self) -> impl IntoElement {
-        let fields = use_hook(FieldFocuses::default);
         let place =
             DialogPlace::use_place(self.place.position, WIDTH, self.options.first_place(WIDTH));
         let target = self.target;
@@ -76,18 +74,13 @@ impl Component for DrawingOptionsDialog {
         floating_dialog(
             TITLE,
             place,
-            Closing {
-                options: self.options,
-                store: target.store,
-                is_covered: self.is_covered,
-                fields: fields.clone(),
-            },
-            rect().maybe_child(content(model, target, &fields)),
+            self.options,
+            rect().maybe_child(content(model, target)),
         )
     }
 }
 
-fn content(model: &Model, target: DrawingTarget, fields: &FieldFocuses) -> Option<Rect> {
+fn content(model: &Model, target: DrawingTarget) -> Option<Rect> {
     let panel = model.drawing_panel()?;
     let drawing = model.selected_object()?.as_drawing()?;
     let (name, description) = title(model, drawing);
@@ -100,7 +93,7 @@ fn content(model: &Model, target: DrawingTarget, fields: &FieldFocuses) -> Optio
             .maybe_child((!description.is_empty()).then(|| label().text(description)))
             .maybe_child(reason(panel).map(|reason| label().text(reason)))
             .children(panel_errors(panel))
-            .children(inputs(drawing.id(), panel, target, fields)),
+            .children(inputs(drawing.id(), panel, target)),
     )
 }
 
@@ -122,12 +115,7 @@ fn title(model: &Model, drawing: &DrawingObject) -> (String, String) {
     }
 }
 
-fn inputs(
-    id: ObjectId,
-    panel: &DrawingPanel,
-    target: DrawingTarget,
-    focuses: &FieldFocuses,
-) -> Vec<Element> {
+fn inputs(id: ObjectId, panel: &DrawingPanel, target: DrawingTarget) -> Vec<Element> {
     let DrawingPanel::Fields(fields) = panel else {
         return Vec::new();
     };
@@ -142,7 +130,6 @@ fn inputs(
                 value: value.clone(),
                 errors: errors_of(fields.failure.as_ref(), &field.name),
                 target,
-                focuses: focuses.clone(),
             }
             .into_element()
         })
@@ -156,13 +143,11 @@ struct FieldInput {
     value: Value,
     errors: Vec<String>,
     target: DrawingTarget,
-    focuses: FieldFocuses,
 }
 
 impl Component for FieldInput {
     fn render(&self) -> impl IntoElement {
         let focus = use_a11y();
-        self.focuses.add(focus);
         let mut text = use_shown_text(shown(&self.value), focus);
         let sender = self.sender();
         let field_type = self.field.field_type.clone();

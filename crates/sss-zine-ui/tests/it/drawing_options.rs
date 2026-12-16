@@ -85,7 +85,7 @@ fn options_dialog_is_shown_only_while_a_drawing_is_selected() {
     assert!(options_dialog(&runner).is_none());
 }
 
-// 「×」を押すと、ダイアログは閉じ、描画オブジェクトを選択したままでは出ない。選択を外して選び直すと、また出る。Escでも閉じる。
+// 「×」を押すと、ダイアログは閉じ、描画オブジェクトを選択したままでは出ない。選択を外して選び直すと、また出る。
 #[test]
 fn closed_dialog_stays_closed_until_the_drawing_is_selected_again() {
     let dir = TempDir::new().unwrap();
@@ -96,10 +96,8 @@ fn closed_dialog_stays_closed_until_the_drawing_is_selected_again() {
     assert!(items(&runner)[0].is_selected);
     press_deselect(&mut runner);
     click_item(&mut runner, 0);
-    assert!(options_dialog(&runner).is_some());
-    press_escape(&mut runner);
 
-    assert!(options_dialog(&runner).is_none());
+    assert!(options_dialog(&runner).is_some());
 }
 
 // Escを押しても、ダイアログは閉じない。閉じるのは「×」だけである。
