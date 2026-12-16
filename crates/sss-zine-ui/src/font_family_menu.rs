@@ -149,6 +149,7 @@ fn font_list(
         });
     anchor.child(
         rect()
+            .a11y_role(AccessibilityRole::ListBox)
             .layer(Layer::Overlay)
             .on_mouse_down(move |_| inside.mark())
             .width(Size::px(LIST_WIDTH))
