@@ -3,7 +3,7 @@ use std::{any::Any, borrow::Cow, rc::Rc};
 use freya::{
     engine::prelude::{BlendMode as SkBlendMode, Paint, SaveLayerRec, SkPoint, SkRect},
     prelude::*,
-    torin::prelude::{PostMeasure, Size2D},
+    torin::prelude::{Area, Position, PostMeasure, Size, Size2D},
 };
 use freya_core::{
     data::{AccessibilityData, EffectData, LayoutData, StyleState, TextStyleData},
@@ -28,7 +28,23 @@ pub(crate) struct Look {
 #[derive(Clone, Copy, PartialEq, Debug)]
 struct Turn {
     degrees: f32,
+    at: (f32, f32),
     frame: (f32, f32),
+}
+
+impl Turn {
+    fn center(self) -> (f32, f32) {
+        (self.at.0 + self.frame.0 / 2., self.at.1 + self.frame.1 / 2.)
+    }
+
+    fn cover(self) -> (f32, f32) {
+        let (sin, cos) = self.degrees.to_radians().sin_cos();
+        let (width, height) = self.frame;
+        (
+            width * cos.abs() + height * sin.abs(),
+            width * sin.abs() + height * cos.abs(),
+        )
+    }
 }
 
 impl Look {
@@ -40,6 +56,7 @@ impl Look {
             is_bounded: object.as_text().is_none(),
             turn: (rotation != Rotation::ZERO).then(|| Turn {
                 degrees: rotation.degrees() as f32,
+                at: (object.x() as f32 * scale, object.y() as f32 * scale),
                 frame: (
                     object.width() as f32 * scale,
                     object.height() as f32 * scale,
@@ -118,13 +135,24 @@ impl ElementExt for Looked {
         };
         let mut diff = self.inner.diff(&other.inner);
         if self.look != other.look {
-            diff.insert(DiffModifies::STYLE);
+            diff.insert(DiffModifies::STYLE | DiffModifies::LAYOUT);
         }
         diff
     }
 
     fn layout(&'_ self) -> Cow<'_, LayoutData> {
-        self.inner.layout()
+        let Some(turn) = self.covering_turn() else {
+            return self.inner.layout();
+        };
+        let mut layout = self.inner.layout().into_owned();
+        let (width, height) = turn.cover();
+        let center = turn.center();
+        layout.layout.position = Position::new_absolute()
+            .left(center.0 - width / 2.)
+            .top(center.1 - height / 2.);
+        layout.layout.width = Size::px(width);
+        layout.layout.height = Size::px(height);
+        Cow::Owned(layout)
     }
 
     fn accessibility(&'_ self) -> Cow<'_, AccessibilityData> {
@@ -152,7 +180,14 @@ impl ElementExt for Looked {
     }
 
     fn measure(&self, context: LayoutContext) -> Option<(Size2D, Rc<dyn Any>)> {
-        self.inner.measure(context)
+        let Some(turn) = self.covering_turn() else {
+            return self.inner.measure(context);
+        };
+        let frame = Size2D::new(turn.frame.0, turn.frame.1);
+        self.inner.measure(LayoutContext {
+            area_size: &frame,
+            ..context
+        })
     }
 
     fn should_hook_measurement(&self) -> bool {
@@ -180,6 +215,20 @@ impl ElementExt for Looked {
     }
 
     fn render(&self, context: RenderContext) {
+        let mut frame_node = context.layout_node.clone();
+        if let Some(turn) = self.covering_turn() {
+            let center = frame_node.visible_area().center();
+            let area = Area::new(
+                (center.x - turn.frame.0 / 2., center.y - turn.frame.1 / 2.).into(),
+                turn.frame.into(),
+            );
+            frame_node.area = area;
+            frame_node.inner_area = area.cast_unit();
+        }
+        let context = RenderContext {
+            layout_node: &frame_node,
+            ..context
+        };
         let canvas = context.canvas;
         let count = canvas.save();
         if let Some(turn) = self.look.turn {
@@ -200,6 +249,10 @@ impl ElementExt for Looked {
 }
 
 impl Looked {
+    fn covering_turn(&self) -> Option<Turn> {
+        self.look.turn.filter(|_| self.look.is_bounded)
+    }
+
     fn render_looked(&self, context: RenderContext) {
         let look = self.look;
         if look.is_plain() {
