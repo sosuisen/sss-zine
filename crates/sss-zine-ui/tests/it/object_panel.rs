@@ -124,7 +124,8 @@ fn sheet_size_and_scale_stay_at_the_bottom_of_the_panel_while_the_items_scroll()
     assert!(row.bottom() <= size.top, "{row:?} {size:?}");
     assert!(size.bottom() <= fit.top, "{size:?} {fit:?}");
     assert_near(scale.center().1, fit.center().1);
-    assert_near(panel.bottom() - fit.bottom(), 8.);
+    // The buttons of the row are 32px high, and 8px are free under them.
+    assert_near(panel.bottom() - fit.center().1, 8. + 16.);
 }
 
 // オブジェクトがないとき、パネルに「オブジェクトはありません」と表示される。画像をドロップすると、消える。
