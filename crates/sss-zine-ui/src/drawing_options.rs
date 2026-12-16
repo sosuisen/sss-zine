@@ -17,7 +17,6 @@ use crate::{
 
 const TITLE: &str = "描画オプション";
 const WIDTH: f32 = 300.;
-const FIRST_POSITION: (f32, f32) = (320., 120.);
 const RANDOM: &str = "ランダム";
 const ROW_HEIGHT: f32 = 28.;
 const SHOWN_ROWS: usize = 6;
@@ -47,13 +46,13 @@ impl DrawingTarget {
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct DrawingOptionsPlace {
-    position: State<(f32, f32)>,
+    position: State<Option<(f32, f32)>>,
 }
 
 impl DrawingOptionsPlace {
     pub(crate) fn new() -> Self {
         Self {
-            position: use_state(|| FIRST_POSITION),
+            position: use_state(|| None),
         }
     }
 }
@@ -68,17 +67,12 @@ pub(crate) struct DrawingOptionsDialog {
 
 impl Component for DrawingOptionsDialog {
     fn render(&self) -> impl IntoElement {
-        let grab = use_state(|| None);
         let fields = use_hook(FieldFocuses::default);
-        let mut content_height = use_state(|| f32::MAX);
+        let place =
+            DialogPlace::use_place(self.place.position, WIDTH, self.options.first_place(WIDTH));
         let target = self.target;
         let store_ref = target.store.read();
         let model = store_ref.model();
-        let place = DialogPlace {
-            position: self.place.position,
-            grab,
-            width: WIDTH,
-        };
         floating_dialog(
             TITLE,
             place,
@@ -88,16 +82,7 @@ impl Component for DrawingOptionsDialog {
                 is_covered: self.is_covered,
                 fields: fields.clone(),
             },
-        )
-        .child(
-            ScrollView::new()
-                .width(Size::fill())
-                .height(Size::px(content_height.read().min(place.body_height())))
-                .maybe_child(content(model, target, &fields).map(|content| {
-                    content.on_sized(move |event: Event<SizedEventData>| {
-                        content_height.set_if_modified(event.area.height());
-                    })
-                })),
+            rect().maybe_child(content(model, target, &fields)),
         )
     }
 }
