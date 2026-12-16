@@ -1,6 +1,6 @@
-use sss_zine_core::{DrawingPanel, DrawingSelectedEvent, Model, ResizeHandle};
+use sss_zine_core::{DrawingPanel, DrawingSelectedEvent, Event, Model, ResizeHandle, Value};
 
-use super::drawing::{click_drawing, drawings_of};
+use super::drawing::{change_value, click_drawing, drawing, drawings_of, svg};
 use super::drawing_file::{model_with_a_drawing, open};
 use super::saving::{saved, written};
 
@@ -92,6 +92,33 @@ fn drawing_of_a_missing_plugin_is_resized() {
 
     assert_eq!(frames(&model), [(400, 350, 200, 130)]);
     assert_eq!(model.drawing_panel(), Some(&DrawingPanel::Missing));
+}
+
+// 入力欄の値の変更の`draw`を待つ間にリサイズしても、届いた答えは、SVGだけを替える。枠は、リサイズした大きさのままである。
+#[test]
+fn draw_that_returns_after_a_resize_keeps_the_resized_frame() {
+    let (mut model, _) = model_with_a_drawing();
+    change_value(&mut model, "points", Value::Integer(8));
+
+    resize(&mut model, ResizeHandle::Right, (640., 0.), (200, 100));
+    let effects = model.handle(Event::DrawReturned(Ok(drawing(50., 60.))));
+
+    assert_eq!(effects, []);
+    assert_eq!(frames(&model), [(400, 350, 240, 100)]);
+    assert_eq!(drawings_of(&model)[0].svg(), svg(50, 60));
+}
+
+// リサイズした描画オブジェクトを保存して開くと、枠は、リサイズした大きさで戻る。
+#[test]
+fn resized_frame_of_a_drawing_comes_back_from_the_saved_file() {
+    let (mut model, _) = model_with_a_drawing();
+    resize(&mut model, ResizeHandle::Bottom, (0., 480.), (200, 100));
+
+    let bytes = saved(&mut model);
+    let mut opened = super::images::model_with_sheet();
+    open(&mut opened, bytes);
+
+    assert_eq!(frames(&opened), [(400, 350, 200, 130)]);
 }
 
 // 描画オブジェクトのリサイズで、台紙は、開いたファイルから変わったことになる。
