@@ -214,7 +214,7 @@ fn of_two_elements_with_the_same_id_the_later_one_is_the_target() {
 fn a_reference_to_an_id_that_is_not_in_the_svg_adds_nothing() {
     let source = svg(concat!(
         r##"<use xlink:href="#missing"/>"##,
-        r#"<image href="data:image/png;base64,AAAA"/>"#,
+        r#"<image href="picture.png"/>"#,
         r##"<rect fill="#ff0000" stroke="url(#none)"/>"##,
     ));
 
