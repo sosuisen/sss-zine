@@ -114,3 +114,24 @@ fn turned_image_contains_the_points_inside_its_turned_rectangle() {
     assert!(!image.contains((102., 55.)));
     assert!(!image.contains((118., 55.)));
 }
+
+fn assert_point_near(actual: (f32, f32), expected: (f32, f32)) {
+    assert!(
+        (actual.0 - expected.0).abs() < 0.001 && (actual.1 - expected.1).abs() < 0.001,
+        "{actual:?} is not {expected:?}"
+    );
+}
+
+// 回す前の枠の点は、枠の中心のまわりに、角度だけ時計回りに回った所に来る。回った点を逆に回すと、元の点に戻る。中心が(110, 55)の画像の左上の角は、90度で(115, 45)に、-90度で(105, 65)に、180度で(120, 60)に来る。
+#[test]
+fn point_of_the_frame_turns_around_the_center_of_the_frame() {
+    for (tenths, expected) in [(900, (115., 45.)), (-900, (105., 65.)), (1800, (120., 60.))] {
+        let model = turned_image(tenths);
+        let image = first_object(&model);
+
+        let turned = image.turned((100., 50.));
+
+        assert_point_near(turned, expected);
+        assert_point_near(image.unturned(turned), (100., 50.));
+    }
+}
