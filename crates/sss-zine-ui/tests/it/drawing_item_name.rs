@@ -177,7 +177,8 @@ fn items_of_two_functions_show_the_names_of_their_own_functions() {
     let [other, star] = &in_menu[..] else {
         panic!("two entries: {in_menu:?}");
     };
-    assert_ne!(other, star);
+    assert_eq!(other, "Other");
+    assert_eq!(star, PROBE_NAME);
     assert_item_is_named(&runner, 0, other);
     assert_item_is_named(&runner, 1, star);
 }
