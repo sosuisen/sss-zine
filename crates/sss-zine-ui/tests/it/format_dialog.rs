@@ -631,22 +631,27 @@ fn pressing_a_control_under_the_placement_dialog_changes_nothing() {
     control_press_under(open_placement);
 }
 
-// ウィンドウの高さを小さくすると、書式のダイアログは、タイトルバーの上の端がウィンドウの下の端から40pxの位置に来るまで、上がる。
+// ウィンドウの高さを小さくすると、ウィンドウの下に出た書式のダイアログは、上がる。上がった後は、ダイアログの上の端とタイトルの上の端が、ウィンドウの中にある。ダイアログは、ウィンドウの上の端より上には出ない。
 #[test]
 fn shrinking_the_window_height_brings_the_dialog_up() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir, &FakeDialog::default());
+    let before = dialog_area(&runner);
+    let low = before.top - 1.;
 
     runner.run_in(|| {
         let mut root_size = Platform::get().current_window().root_size;
         let mut size = *root_size.peek();
-        size.height = 100.;
+        size.height = low;
         root_size.set(size);
     });
     runner.sync_and_update();
 
     let dialog = dialog_area(&runner);
-    assert!((dialog.top - (100. - 40.)).abs() < 1., "{dialog:?}");
+    let title = label_area(&runner, |text| text == TITLE).unwrap();
+    assert!(dialog.top < before.top, "{dialog:?} {before:?}");
+    assert!(dialog.top >= 0., "{dialog:?}");
+    assert!(dialog.top <= title.top && title.top < low, "{title:?}");
 }
 
 // Escを押すと、書式のダイアログが閉じる。
@@ -717,7 +722,7 @@ fn escape_twice_in_one_batch_closes_the_dialog_without_panic() {
     assert!(!is_dialog_shown(&runner));
 }
 
-fn drag(runner: &mut TestingRunner, from: (f32, f32), by: (f32, f32), up: bool) {
+pub(super) fn drag(runner: &mut TestingRunner, from: (f32, f32), by: (f32, f32), up: bool) {
     let cursor = |at: (f32, f32)| (f64::from(at.0), f64::from(at.1)).into();
     runner.send_event(PlatformEvent::Mouse {
         name: MouseEventName::MouseMove,

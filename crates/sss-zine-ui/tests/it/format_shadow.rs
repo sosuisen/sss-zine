@@ -27,6 +27,7 @@ use super::text::{click, items};
 use super::text_color_field::{click_events, delete_events, press_events, send_up_with_a_key};
 use super::typing::shown_texts;
 
+const SETTINGS_TITLE: &str = "台紙の設定";
 const SHADOW: &str = "影";
 const X: &str = "影の横のずれ";
 const Y: &str = "影の縦のずれ";
@@ -492,7 +493,17 @@ fn shadow_controls_refuse_an_accessibility_click_while_the_question_is_shown() {
     }
 }
 
-// 台紙の設定のダイアログが出ているとき、影のチェックボックスと欄の位置を押しても、影は変わらない。設定のダイアログを閉じた後に打った文字も、影の欄に入らない。
+fn close_settings_with_escape(runner: &mut TestingRunner) {
+    for _ in 0..2 {
+        if !label_areas(runner, SETTINGS_TITLE).is_empty() {
+            press_escape(runner);
+        }
+    }
+    assert!(label_areas(runner, SETTINGS_TITLE).is_empty());
+    assert!(is_dialog_shown(runner));
+}
+
+// 台紙の設定のダイアログが出ているとき、影のチェックボックスと欄の位置を押しても、影は変わらない。設定のダイアログを閉じた後に打った文字も、影の欄に入らない。押した位置に設定のダイアログの入力欄があると、最初のEscはその欄のフォーカスを外すだけなので、設定のダイアログが閉じるまでEscを押す。
 #[test]
 fn pressing_the_shadow_controls_under_the_settings_dialog_changes_nothing() {
     let dir = TempDir::new().unwrap();
@@ -503,7 +514,7 @@ fn pressing_the_shadow_controls_under_the_settings_dialog_changes_nothing() {
 
     click(&mut runner, check_box);
     click(&mut runner, x);
-    press_escape(&mut runner);
+    close_settings_with_escape(&mut runner);
     runner.write_text("9");
     runner.sync_and_update();
 
