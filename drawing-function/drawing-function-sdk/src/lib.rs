@@ -89,9 +89,10 @@ macro_rules! export {
                 fn draw(
                     plugin_version: u32,
                     arguments: $crate::wasm::__rt::Vec<$crate::wasm::Argument>,
+                    frame: ::core::option::Option<$crate::wasm::FrameSize>,
                 ) -> ::core::result::Result<$crate::wasm::__rt::String, $crate::wasm::DrawError>
                 {
-                    $crate::wasm::draw::<DrawingFunction>(plugin_version, &arguments)
+                    $crate::wasm::draw::<DrawingFunction>(plugin_version, &arguments, frame)
                 }
             }
 

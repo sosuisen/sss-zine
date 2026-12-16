@@ -72,6 +72,7 @@ pub fn usage<T: Arguments>(plugin_version: Option<u32>) -> Result<UsageInfo, Usa
 pub fn draw<T: Arguments + Draw>(
     plugin_version: u32,
     arguments: &[Argument],
+    _frame: Option<FrameSize>,
 ) -> Result<String, DrawError> {
     let arguments: Vec<_> = arguments
         .iter()
