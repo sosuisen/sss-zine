@@ -3,7 +3,7 @@ use std::sync::LazyLock;
 
 use drawing_function_host::{DrawFailure, Host, UsageFailure};
 use drawing_function_sdk::call::{self, Refusal};
-use drawing_function_sdk::{Arguments, ValidationError};
+use drawing_function_sdk::{Arguments, Frame, ValidationError};
 
 use crate::sample::Sample;
 use crate::values;
@@ -108,4 +108,16 @@ fn an_error_of_no_field_reaches_the_host() {
             message: "倍率が0では描けません。".to_string(),
         }]))
     );
+}
+
+// SDKで作ったプラグインは、ホストから受け取った枠の大きさで、描画関数のdraw_in_frameを呼ぶ。
+#[test]
+fn a_plugin_made_with_the_sdk_draws_in_the_frame_size_from_the_host() {
+    let arguments = values(3, 2.5, "dashed");
+    let frame = Frame::new(300, 200);
+
+    let drawing = host().draw("sample.wasm", 2, &arguments, frame).unwrap();
+
+    assert_eq!(Ok(drawing.svg), call::draw::<Sample>(2, &arguments, frame));
+    assert_eq!((drawing.size.width, drawing.size.height), (300.0, 200.0));
 }
