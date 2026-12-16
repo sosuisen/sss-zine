@@ -344,6 +344,24 @@ fn release_of_a_frame_larger_than_16384_carries_the_frame_shrunk_to_16384() {
     assert_eq!(frames_of_draws(&effects), [FrameSize::new(16384, 41)]);
 }
 
+// 入力欄の値の変更の`draw`が失敗したあとで、ハンドルを離したときの`draw`が成功しても、パネルのエラーは残る。失敗した値は、描画オブジェクトの引数になっていないためである。絵は、離したときの`draw`のSVGに替わる。
+#[test]
+fn successful_draw_at_the_release_keeps_the_failure_of_a_changed_value() {
+    let (mut model, _) = model_with_a_drawing();
+    change_value(&mut model, "points", Value::Integer(8));
+    model.handle(Event::DrawReturned(Err(DrawFailure::Failed)));
+    resize(&mut model, ResizeHandle::Right, (640., 0.), (200, 100));
+    release(&mut model, (200, 100));
+
+    model.handle(Event::DrawReturned(Ok(drawing(50., 60.))));
+
+    assert_eq!(drawings_of(&model)[0].svg(), Some(svg(50, 60).as_str()));
+    let Some(DrawingPanel::Fields(inputs)) = model.drawing_panel() else {
+        panic!("the panel shows the inputs");
+    };
+    assert_eq!(inputs.failure, Some(DrawFailure::Failed));
+}
+
 fn frames_of_draws(effects: &[Effect]) -> Vec<Option<FrameSize>> {
     effects
         .iter()
