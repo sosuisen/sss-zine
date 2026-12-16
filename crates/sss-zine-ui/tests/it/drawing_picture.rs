@@ -1065,3 +1065,46 @@ fn light_drawings_of_a_total_amount_over_2500_are_all_painted_through_bitmaps() 
         bitmap_draws() - bitmaps
     );
 }
+
+// 軽い描画オブジェクトの描く量の合計がちょうど2500なら、すべてが窓に直接描かれ、ビットマップは作られない。描く量が500の5つである。
+#[test]
+fn light_drawings_of_a_total_amount_of_2500_are_all_painted_directly() {
+    let dir = TempDir::new().unwrap();
+    let drawings = five_drawings_of_500_and(None);
+    let paints = direct_paints();
+    let bitmaps = bitmap_draws();
+
+    let mut runner = opened_with_drawings(&dir, &borrowed(&drawings));
+
+    assert!(red_on_the_screen(&mut runner) > 0);
+    assert!(
+        direct_paints() >= paints + 5,
+        "{}",
+        direct_paints() - paints
+    );
+    assert_eq!(bitmap_draws(), bitmaps);
+}
+
+// 重い描画オブジェクトの描く量は、合計に入らない。描く量が500の5つと、501の1つでは、5つは窓に直接描かれ、ビットマップは、重い1つの分だけ作られる。
+#[test]
+fn amount_of_a_heavy_drawing_is_not_added_to_the_total_of_the_light_ones() {
+    let dir = TempDir::new().unwrap();
+    let alone = TempDir::new().unwrap();
+    let before = bitmap_draws();
+    opened(&alone, &svg_of_amount(501), 1.).render();
+    let of_one_heavy = bitmap_draws() - before;
+    let drawings = five_drawings_of_500_and(Some(&svg_of_amount(501)));
+    let paints = direct_paints();
+    let bitmaps = bitmap_draws();
+
+    let mut runner = opened_with_drawings(&dir, &borrowed(&drawings));
+
+    runner.render();
+    assert!(
+        direct_paints() >= paints + 5,
+        "{}",
+        direct_paints() - paints
+    );
+    assert_eq!(bitmap_draws() - bitmaps, of_one_heavy);
+    assert!(of_one_heavy > 0);
+}
