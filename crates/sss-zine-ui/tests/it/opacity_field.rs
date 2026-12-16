@@ -146,6 +146,19 @@ fn typing_in_the_opacity_field_does_not_change_the_selected_text() {
     assert_eq!(line_texts(&runner, 0), ["40%", "HHHH"]);
 }
 
+// テキストオブジェクトを選択したまま、不透明度の欄に50と打つと、その場で、文字が下の色と半分ずつ混ざって描かれる。
+#[test]
+fn opacity_typed_for_the_selected_text_is_drawn_at_once() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened_with(&dir, Kind::Text, 100);
+    click_item(&mut runner, 0);
+
+    replace(&mut runner, OPACITY, "50");
+
+    let (over_lower, _) = sheet_colors(&mut runner, 1.);
+    assert_near_color(over_lower, mix(UPPER, LOWER, 0.5), "over the lower");
+}
+
 // オブジェクトパネルの項目は2行である。1行目に不透明度、2行目に名前を出す。どの種類のオブジェクトも同じである。
 #[test]
 fn item_shows_the_opacity_above_its_name() {
