@@ -7,10 +7,12 @@ use super::format_spacing::dialog_area;
 use super::saving::{FakeDialog, show};
 use super::selection::click_item;
 use super::sheet_view::{Area, area_of, drop_files, label_area, png, sheet_area};
-use super::text::{add_sample_text, click};
+use super::text::{add_sample_text, click, items};
 
 const TITLE: &str = "文字の書式";
 const CLOSE: &str = "閉じる";
+const OPTIONS: &str = "オプション";
+const DELETE: &str = "削除";
 
 // テキストオブジェクトを足すと、「文字の書式」のダイアログが、ボタンを押さなくても出る。足す前は、出ていない。
 #[test]
@@ -114,4 +116,43 @@ fn close_icon_at_the_right_end_of_the_title_bar_closes_the_dialog() {
     assert!(close.bottom() <= bold.top, "{close:?} {bold:?}");
     click(&mut runner, close.center());
     assert!(!is_dialog_shown(&runner));
+}
+
+fn buttons_named(runner: &TestingRunner, name: &str) -> Vec<Area> {
+    runner.find_many(|node, element| {
+        let accessibility = element.accessibility();
+        (accessibility.builder.role() == AccessibilityRole::Button
+            && accessibility.builder.label() == Some(name))
+        .then(|| area_of(&node))
+    })
+}
+
+fn is_inside(inner: Area, outer: Area) -> bool {
+    outer.contains((inner.left, inner.top)) && outer.contains((inner.right(), inner.bottom()))
+}
+
+// テキストオブジェクトの項目には、「削除」のボタンの左に、同じ行で、「オプション」という名前のボタンがある。画像の項目には、ない。
+#[test]
+fn text_item_has_an_options_button_left_of_its_delete_button() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+    let file = png(dir.path(), "sample.png", 40, 40);
+    let at = sheet_area(&runner).center();
+    drop_files(&mut runner, &[file], at);
+    add_sample_text(&mut runner);
+    let text_item = items(&runner)[0].area;
+
+    let options = buttons_named(&runner, OPTIONS);
+
+    assert_eq!(options.len(), 1);
+    assert!(
+        is_inside(options[0], text_item),
+        "{options:?} {text_item:?}"
+    );
+    let delete = buttons_named(&runner, DELETE)
+        .into_iter()
+        .find(|delete| is_inside(*delete, text_item))
+        .expect("missing the delete button of the text item");
+    assert!(options[0].right() <= delete.left, "{options:?} {delete:?}");
+    assert!(options[0].top < delete.center().1 && delete.center().1 < options[0].bottom());
 }
