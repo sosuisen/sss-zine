@@ -126,12 +126,14 @@ impl Infra {
                 plugin,
                 plugin_version,
                 arguments,
+                frame,
             } => Some(Event::DrawReturned(drawing_functions::draw(
                 &mut self.host.borrow_mut(),
                 &self.drawing_functions_dir(),
                 &plugin,
                 plugin_version,
                 &arguments,
+                frame,
             ))),
         }
     }

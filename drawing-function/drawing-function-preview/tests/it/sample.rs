@@ -1,6 +1,6 @@
 use drawing_function_sdk::{
-    Argument, Arguments, ChoiceItem, Color, Draw, Field, FieldName, FieldType, Invalid, Seed,
-    arguments,
+    Argument, Arguments, ChoiceItem, Color, Draw, Field, FieldName, FieldType, Frame, Invalid,
+    Seed, arguments,
 };
 
 pub struct Sample {
@@ -227,5 +227,43 @@ impl Arguments for Wide {
 impl Draw for Wide {
     fn draw(&self) -> Result<String, Invalid> {
         Ok(r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>"#.to_string())
+    }
+}
+
+pub struct Framed;
+
+/// Returns the color that `Framed` paints for a length: its high byte in red and its low byte
+/// in green.
+pub fn length_color(length: u32) -> [u8; 3] {
+    [(length >> 8) as u8, (length & 0xff) as u8, 0]
+}
+
+impl Arguments for Framed {
+    const NAME: &'static str = "framed";
+    const DESCRIPTION: &'static str = "受け取った枠の幅と高さを、色で描く描画関数です。";
+    const PLUGIN_VERSION: u32 = 1;
+
+    fn fields() -> Vec<Field> {
+        Vec::new()
+    }
+
+    fn read(_: &[Argument]) -> Option<Self> {
+        Some(Self)
+    }
+}
+
+impl Draw for Framed {
+    fn draw(&self) -> Result<String, Invalid> {
+        Ok(r##"<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50"><rect width="100" height="50" fill="#0000ff"/></svg>"##.to_string())
+    }
+
+    fn draw_in_frame(&self, frame: Frame) -> Result<String, Invalid> {
+        let (width, height) = (frame.width(), frame.height());
+        let hex = |color: [u8; 3]| format!("{:02x}{:02x}{:02x}", color[0], color[1], color[2]);
+        Ok(format!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 2 1" preserveAspectRatio="none"><rect width="1" height="1" fill="#{}"/><rect x="1" width="1" height="1" fill="#{}"/></svg>"##,
+            hex(length_color(width)),
+            hex(length_color(height)),
+        ))
     }
 }

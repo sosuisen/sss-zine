@@ -2,6 +2,7 @@
 
 mod amount;
 mod amount_properties;
+mod frame;
 mod image_amount;
 mod limits;
 mod svg;

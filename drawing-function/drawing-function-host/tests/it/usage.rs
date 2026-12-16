@@ -120,7 +120,7 @@ fn a_call_fails_when_the_plugin_starts_with_too_much_memory() {
 
     assert_eq!(host.usage("probe.wasm", None), Err(UsageFailure::Failed));
     assert_eq!(
-        host.draw("probe.wasm", 1, &[]),
+        host.draw("probe.wasm", 1, &[], None),
         Err(drawing_function_host::DrawFailure::Failed)
     );
 }

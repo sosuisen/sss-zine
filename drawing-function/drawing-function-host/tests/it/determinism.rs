@@ -20,7 +20,7 @@ fn draw(mode: &str) -> String {
         },
     ];
     host_with_probe()
-        .draw("probe.wasm", 1, &arguments)
+        .draw("probe.wasm", 1, &arguments, None)
         .unwrap()
         .svg
 }
