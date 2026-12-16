@@ -192,7 +192,12 @@ pub(crate) fn object_panel(
         .content(Content::Flex)
         .background((45, 45, 45))
         .color((255, 255, 255))
-        .child(top_row(selected.is_some(), store, dispatcher));
+        .child(top_row(
+            selected.is_some(),
+            panel.options,
+            store,
+            dispatcher,
+        ));
     if objects.is_empty() {
         column = column.child(
             rect()
@@ -324,7 +329,12 @@ fn sheet_status(sheet: &Sheet) -> Rect {
         )
 }
 
-fn top_row(is_selected: bool, mut store: State<Store>, dispatcher: State<Dispatcher>) -> Rect {
+fn top_row(
+    is_selected: bool,
+    options: ObjectOptions,
+    mut store: State<Store>,
+    dispatcher: State<Dispatcher>,
+) -> Rect {
     rect()
         .horizontal()
         .width(Size::fill())
@@ -332,7 +342,9 @@ fn top_row(is_selected: bool, mut store: State<Store>, dispatcher: State<Dispatc
         .spacing(8.)
         .cross_align(Alignment::Center)
         .child(panel_label().text("オブジェクト"))
-        .child(IconButton::new(Icon::Options, OPTIONS, |_| {}))
+        .child(IconButton::new(Icon::Options, OPTIONS, move |_| {
+            options.open();
+        }))
         .child(
             IconButton::new(Icon::Deselect, "選択解除", move |_| {
                 if let Some(mut selected) = dispatcher.peek().selected(&mut store.write()) {
