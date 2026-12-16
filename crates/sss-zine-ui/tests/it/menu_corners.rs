@@ -4,7 +4,7 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
-use super::drawing_menu::{PROBE, PROBE_NAME, open_menu, put, role_areas};
+use super::drawing_menu::{PROBE, PROBE_NAME, open_menu, press, put, role_areas};
 use super::sheet_view::{
     Area, area_of, cancelled_dialogs, label_area, painted_color, show_sheet, start_new_sheet,
 };
@@ -12,6 +12,7 @@ use super::text::click;
 
 const FILE: &str = "ファイル";
 const A4: &str = "A4(144dpi) - 1192x1684";
+const CREATE: &str = "作成";
 
 fn corners_inside(area: &Area) -> [(f32, f32); 4] {
     let (left, top) = (area.left + 1.5, area.top + 1.5);
@@ -106,7 +107,7 @@ fn file_menu_has_square_corners() {
     assert_square_menus(&mut runner, 1);
 }
 
-// 台紙サイズの規定値のプルダウンで、選ばれている項目の色は、角が丸くなく、行の左端と右端の隅まで付く。一覧の外枠の丸い角には、はみ出さない。
+// 台紙サイズの規定値のプルダウンで、選ばれている項目の色は、角が丸くなく、行の左端と右端の隅まで付く。一覧の外枠の丸い角の内側には、その色は付かない。
 #[test]
 fn selected_preset_is_colored_to_the_corners_of_its_row() {
     let dir = TempDir::new().unwrap();
@@ -127,14 +128,84 @@ fn selected_preset_is_colored_to_the_corners_of_its_row() {
     let selected = row_with(&runner, A4);
 
     assert_colored_to_its_corners(&mut runner, &selected, list_background);
-    for outside in [
-        (selected.left - 1., selected.top - 1.),
-        (selected.right(), selected.top - 1.),
-    ] {
-        assert_eq!(
-            painted_color(&mut runner, outside),
-            list_background,
-            "{outside:?}"
+    let selected_color = painted_color(&mut runner, (selected.left + 1.5, selected.center().1));
+    let list = rounded_list_around(&runner, &selected);
+    for corner in corners_inside(&list) {
+        assert_ne!(
+            painted_color(&mut runner, corner),
+            selected_color,
+            "{corner:?} of {list:?}"
         );
     }
+}
+
+fn rounded_list_around(runner: &TestingRunner, row: &Area) -> Area {
+    let lists: Vec<Area> = runner.find_many(|node, element| {
+        Rect::try_downcast(element)
+            .filter(|rect| rect.style.corner_radius != CornerRadius::default())
+            .map(|_| area_of(&node))
+            .filter(|area| {
+                area.contains((row.left, row.top))
+                    && area.contains((row.right() - 1., row.bottom() - 1.))
+            })
+    });
+    lists
+        .into_iter()
+        .min_by(|a, b| (a.width * a.height).total_cmp(&(b.width * b.height)))
+        .expect("missing the list around the row")
+}
+
+fn corner_radii(runner: &TestingRunner, role: AccessibilityRole) -> Vec<CornerRadius> {
+    runner.find_many(|_, element| {
+        (element.accessibility().builder.role() == role)
+            .then(|| Rect::try_downcast(element).map(|rect| rect.style.corner_radius))
+            .flatten()
+    })
+}
+
+// 「図形を追加」のメニュー、サブメニュー、それらの項目は、どれも角の丸みが0である。
+#[test]
+fn menus_submenus_and_their_items_have_no_corner_radius() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    put(dir.path(), "shapes/round/circle.wasm", b"sample");
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    open_menu(&mut runner);
+    press(&mut runner, "shapes");
+    press(&mut runner, "round");
+
+    let menus = corner_radii(&runner, AccessibilityRole::Menu);
+    let items = corner_radii(&runner, AccessibilityRole::MenuItem);
+
+    assert_eq!(menus.len(), 3);
+    assert_eq!(items.len(), 4);
+    for radius in menus.into_iter().chain(items) {
+        assert_eq!(radius, CornerRadius::new_all(0.));
+    }
+}
+
+// OSの強調の色が変わると、テーマの強調の色で塗る「作成」のボタンも、その色に変わる。
+#[test]
+fn buttons_follow_a_change_of_the_accent_color_of_the_os() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = start_new_sheet(dir.path(), (1024., 768.), 1., cancelled_dialogs());
+    let label = label_area(&runner, |label| label == CREATE).expect("missing the create button");
+
+    runner.run_in(|| {
+        Platform::get()
+            .current_window()
+            .accent_color
+            .set(AccentColor(Some(Srgba {
+                red: 0.,
+                green: 0.5,
+                blue: 0.,
+                alpha: 1.,
+            })));
+    });
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+
+    assert_eq!(
+        painted_color(&mut runner, (label.left - 4., label.center().1)),
+        [0, 128, 0]
+    );
 }
