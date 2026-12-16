@@ -948,3 +948,29 @@ fn swatch_of_a_clear_drawing_color_shows_the_checkerboard() {
     assert!(clear.iter().any(|color| color[0] < 230), "{clear:?}");
     assert!(clear.iter().all(|color| color[0] == color[2]), "{clear:?}");
 }
+
+// 描画の色のパネルのHEXの欄に、赤、緑、青、不透明度の8桁を打つと、保存した描画の色は、その8桁になる。
+#[test]
+fn typed_eight_hex_digits_become_the_drawing_color() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    let saved = file_with_drawing(dir.path(), "11223380");
+    let dialog = FakeDialog::answering(saved.clone());
+    dialog.open(Some(saved.clone()));
+    let mut runner = show_sheet_with_dialogs(dir.path(), TALL, (600, 400), 1., dialog.dialogs());
+    press_open(&mut runner);
+    press_discard(&mut runner);
+    click_item(&mut runner, 0);
+    let swatch = swatch(&runner, "Fill");
+    click(&mut runner, swatch.center());
+
+    type_into(&mut runner, "HEX", "#44556677");
+
+    assert_eq!(input(&runner, "A").text, "47");
+    click(&mut runner, (5., 5.));
+    let (arguments, _) = saved_drawing(&mut runner, &saved);
+    assert_eq!(
+        value_of(&arguments, "fill"),
+        Value::Color("44556677".to_owned())
+    );
+}
