@@ -6,11 +6,12 @@ use tempfile::TempDir;
 
 use super::selection::frame_areas;
 use super::sheet_view::{Area, area_of, drop_files, label_area, plain_png, show_sheet};
-use super::text::add_sample_text;
+use super::text::{add_sample_text, labelled_areas};
 use super::typing::compose;
 
 const DESELECT: &str = "選択解除";
-const ADD_TEXT: &str = "テキストを追加";
+const OBJECTS: &str = "オブジェクト";
+const PANEL: &str = "オブジェクトパネル";
 const TEXT_OBJECT: &str = "テキストのオブジェクト";
 const RED: [u8; 3] = [255, 0, 0];
 
@@ -74,21 +75,29 @@ fn shown_texts(runner: &TestingRunner) -> Vec<ShownText> {
     })
 }
 
-// オブジェクトパネルの一番上の行に、「テキストを追加」の右に並んで、「選択解除」のボタンがある。
+// オブジェクトパネルの一番上の行では、左に「オブジェクト」のラベルがあり、そのすぐ右に「選択解除」のボタンがある。
 #[test]
-fn deselect_button_is_right_of_the_add_text_button_at_the_top_of_the_panel() {
+fn deselect_button_is_right_of_the_objects_label_at_the_top_of_the_panel() {
     let dir = TempDir::new().unwrap();
 
     let runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
 
-    let add_text = button(&runner, ADD_TEXT).area;
+    let panel = labelled_areas(&runner, PANEL)[0];
+    let title = label_area(&runner, |text| text == OBJECTS).expect("missing the label");
     let deselect = button(&runner, DESELECT).area;
+    let empty = label_area(&runner, |text| text == "オブジェクトはありません").unwrap();
+    assert!(panel.left <= title.left && title.right() <= deselect.left);
     assert!(
-        add_text.right() <= deselect.left,
-        "{add_text:?} {deselect:?}"
+        title.left - panel.left < deselect.width,
+        "{title:?} {panel:?}"
     );
-    assert_eq!(add_text.center().1, deselect.center().1);
-    assert!(deselect.right() <= 1024., "{deselect:?}");
+    assert!(deselect.right() <= panel.right(), "{deselect:?} {panel:?}");
+    assert!(deselect.top <= title.center().1 && title.center().1 <= deselect.bottom());
+    assert!(panel.top <= deselect.top && deselect.bottom() <= empty.top);
+    assert!(
+        deselect.left - title.right() < deselect.width,
+        "{title:?} {deselect:?}"
+    );
 }
 
 // 「選択解除」は、オブジェクトを選択している間だけ押せる。何も選択していないときは、押せない形で表示される。

@@ -253,25 +253,25 @@ fn font_size_row_and_text_color_row_start_with_a_visible_name() {
     }
 }
 
-// テキストオブジェクトを選択していても、ツールバーの「書き出す」のボタンの右には、何もない。「書式」のボタンも、ない。
+// テキストオブジェクトを選択していても、ツールバーの「図形を追加」のボタンの右には、何もない。「書式」のボタンも、ない。
 #[test]
-fn toolbar_has_nothing_right_of_the_export_button_while_a_text_object_is_selected() {
+fn toolbar_has_nothing_right_of_the_add_shape_button_while_a_text_object_is_selected() {
     let dir = TempDir::new().unwrap();
     let mut runner = show(&dir, &FakeDialog::default());
     add_sample_text(&mut runner);
     let toolbar = toolbar_area(&runner);
-    let export = label_area(&runner, |text| text == "書き出す").expect("missing the button");
+    let add_shape = label_area(&runner, |text| text == "図形を追加").expect("missing the button");
 
-    let right_of_export: Vec<Area> = runner.find_many(|node, _| {
+    let right_of_add_shape: Vec<Area> = runner.find_many(|node, _| {
         let area = area_of(&node);
         (area.width > 0.
             && area.height > 0.
-            && area.left >= export.right()
+            && area.left >= add_shape.right()
             && is_inside(area, toolbar))
         .then_some(area)
     });
 
-    assert!(right_of_export.is_empty(), "{right_of_export:?}");
+    assert!(right_of_add_shape.is_empty(), "{right_of_add_shape:?}");
     assert!(label_area(&runner, |text| text == "書式").is_none());
 }
 
