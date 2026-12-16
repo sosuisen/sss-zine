@@ -332,6 +332,15 @@ pub enum Event {
     ///
     /// It can be sent with or without a sheet. It does not change the sheet.
     DrawingFunctionsFolderPressed,
+    /// The folder that
+    /// [`FileEffect::OpenDrawingFunctionsFolder`](crate::FileEffect::OpenDrawingFunctionsFolder)
+    /// named was opened, or could not be opened.
+    ///
+    /// See [`Model::has_drawing_functions_folder_failed`](crate::Model::has_drawing_functions_folder_failed).
+    DrawingFunctionsFolderOpened {
+        /// Whether the folder was opened.
+        succeeded: bool,
+    },
     /// The area where the screen shows the sheet got a size.
     ///
     /// The scale of the sheet follows the size, unless the artist chose a scale.
