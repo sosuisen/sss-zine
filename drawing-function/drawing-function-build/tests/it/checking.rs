@@ -190,7 +190,7 @@ fn each_reason_of_a_draw_failure_has_a_text() {
     );
 }
 
-// 初期値の引数で、枠の大きさのどれかで描けないプラグインは、その枠の大きさで止まる。止まった枠の大きさと引数が分かる。
+// 初期値の引数で、枠の大きさのどれかで描けないプラグインは、その枠の大きさで止まる。止まった枠の大きさと引数が分かる。テスト用のプラグインは、2つ目の枠の大きさ（16384 x 1）だけで描けない。
 #[test]
 fn a_plugin_that_fails_in_one_frame_size_stops_at_that_frame_size() {
     let failure = check(&host_plugin("framed.wasm")).unwrap_err();
@@ -203,7 +203,7 @@ fn a_plugin_that_fails_in_one_frame_size_stops_at_that_frame_size() {
     else {
         panic!("{failure:?}");
     };
-    assert_eq!(frame, FrameSize::new(16384, 16384));
+    assert_eq!(frame, FrameSize::new(16384, 1));
     assert_eq!(failure, DrawFailure::Svg(SvgProblem::TooMuchToDraw));
     assert_eq!(arguments[0].value, Value::Integer(5));
 }
@@ -214,7 +214,7 @@ fn the_text_of_a_failure_in_a_frame_size_names_the_width_and_the_height() {
     let text = check(&host_plugin("framed.wasm")).unwrap_err().to_string();
 
     assert!(
-        text.starts_with("the draw check failed in a frame of 16384 x 16384 with these arguments:"),
+        text.starts_with("the draw check failed in a frame of 16384 x 1 with these arguments:"),
         "{text}"
     );
     assert!(text.contains("points = 5"), "{text}");
