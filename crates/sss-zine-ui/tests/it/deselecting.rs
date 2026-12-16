@@ -11,6 +11,7 @@ use super::typing::compose;
 
 const DESELECT: &str = "選択解除";
 const OPTIONS: &str = "オプション";
+const DUPLICATE: &str = "複製";
 const OBJECTS: &str = "オブジェクト";
 const PANEL: &str = "オブジェクトパネル";
 const TEXT_OBJECT: &str = "テキストのオブジェクト";
@@ -76,38 +77,38 @@ fn shown_texts(runner: &TestingRunner) -> Vec<ShownText> {
     })
 }
 
-// オブジェクトパネルのいちばん上の行では、左から、「オブジェクト」のラベル、「オプション」のボタン、「選択解除」のボタンが、同じ行に並ぶ。3つは重ならず、パネルの中に収まる。
+// オブジェクトパネルのいちばん上の行では、左から、「オブジェクト」のラベル、「オプション」、「複製」、「選択解除」のボタンが、同じ行に並ぶ。4つは重ならず、最小の窓（800×600）でも、パネルの中に収まる。
 #[test]
-fn top_row_of_the_panel_holds_the_label_the_options_button_and_the_deselect_button() {
+fn top_row_of_the_panel_holds_the_label_and_the_options_duplicate_and_deselect_buttons() {
     let dir = TempDir::new().unwrap();
 
-    let runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    let runner = show_sheet(dir.path(), (800., 600.), (600, 400));
 
     let panel = labelled_areas(&runner, PANEL)[0];
     let title = label_area(&runner, |text| text == OBJECTS).expect("missing the label");
     let options = button(&runner, OPTIONS).area;
+    let duplicate = button(&runner, DUPLICATE).area;
     let deselect = button(&runner, DESELECT).area;
     let empty = label_area(&runner, |text| text == "オブジェクトはありません").unwrap();
     assert!(panel.left <= title.left, "{title:?} {panel:?}");
-    assert!(title.right() <= options.left, "{title:?} {options:?}");
-    assert!(options.right() <= deselect.left, "{options:?} {deselect:?}");
-    assert!(deselect.right() <= panel.right(), "{deselect:?} {panel:?}");
     assert!(
         title.left - panel.left < deselect.width,
         "{title:?} {panel:?}"
     );
-    for button in [options, deselect] {
+    let row = [title, options, duplicate, deselect];
+    for pair in row.windows(2) {
+        let (left, right) = (pair[0], pair[1]);
+        assert!(left.right() <= right.left, "{left:?} {right:?}");
+        assert!(
+            right.left - left.right() < right.width,
+            "{left:?} {right:?}"
+        );
+    }
+    assert!(deselect.right() <= panel.right(), "{deselect:?} {panel:?}");
+    for button in [options, duplicate, deselect] {
         assert!(button.top <= title.center().1 && title.center().1 <= button.bottom());
         assert!(panel.top <= button.top && button.bottom() <= empty.top);
     }
-    assert!(
-        options.left - title.right() < options.width,
-        "{title:?} {options:?}"
-    );
-    assert!(
-        deselect.left - options.right() < deselect.width,
-        "{options:?} {deselect:?}"
-    );
 }
 
 // 「選択解除」は、オブジェクトを選択している間だけ押せる。何も選択していないときは、押せない形で表示される。

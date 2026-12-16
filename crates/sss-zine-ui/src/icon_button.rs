@@ -3,6 +3,7 @@ use freya::prelude::*;
 use crate::mouse_focus::let_go_after_a_mouse_press;
 
 const ICON_SIZE: f32 = 20.;
+const BUTTON_PADDING: f32 = 6.;
 const DISABLED_COLOR: (u8, u8, u8) = (160, 160, 160);
 
 #[derive(Clone, Copy, PartialEq)]
@@ -14,6 +15,7 @@ pub(crate) enum Icon {
     AddText,
     AddShape,
     Deselect,
+    Duplicate,
     Delete,
     Settings,
     Fit,
@@ -32,6 +34,7 @@ impl Icon {
             Self::AddText => include_bytes!("../assets/icons/type.svg"),
             Self::AddShape => include_bytes!("../assets/icons/shapes.svg"),
             Self::Deselect => include_bytes!("../assets/icons/square-dashed-x-corner.svg"),
+            Self::Duplicate => include_bytes!("../assets/icons/copy.svg"),
             Self::Delete => include_bytes!("../assets/icons/trash-2.svg"),
             Self::Settings => include_bytes!("../assets/icons/settings.svg"),
             Self::Fit => include_bytes!("../assets/icons/maximize.svg"),
@@ -82,6 +85,7 @@ impl Component for IconButton {
         let color = (!self.enabled).then_some(Color::from(DISABLED_COLOR));
         TooltipContainer::new(Tooltip::new_text(name)).child(
             Button::new()
+                .padding(Gaps::new_all(BUTTON_PADDING))
                 .enabled(self.enabled)
                 .on_press({
                     let on_press = self.on_press.clone();
