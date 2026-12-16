@@ -3,7 +3,7 @@ use drawing_function_api::{Argument, FrameSize, UsageInfo, Value, limits};
 use super::{Model, Selection};
 use crate::{
     AddDrawingFailure, BlendMode, DrawFailure, Drawing, DrawingFields, DrawingObject, DrawingPanel,
-    DrawingSelectedEvent, Effect, FileEffect, Object, ObjectId, Opacity, UsageFailure,
+    DrawingSelectedEvent, Effect, FileEffect, Object, ObjectId, Opacity, Rotation, UsageFailure,
     drawing::{AddCall, PendingCall, arguments_of, input_values},
     resize::Frame,
 };
@@ -181,6 +181,7 @@ impl Model {
                 i64::from(height),
             ),
             opacity: Opacity::FULL,
+            rotation: Rotation::ZERO,
             blend: BlendMode::Normal,
         }));
         self.select(Selection::DrawingSelected(id));
