@@ -1,4 +1,5 @@
 use freya::prelude::*;
+use sss_zine_core::ObjectId;
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct ObjectOptions {
@@ -10,6 +11,10 @@ impl ObjectOptions {
         Self {
             closed: use_state(|| false),
         }
+    }
+
+    pub(crate) fn use_open_at_each_selection(self, selected: Option<ObjectId>) {
+        use_side_effect_with_deps(&selected, move |_| self.open());
     }
 
     pub(crate) fn is_open(self) -> bool {

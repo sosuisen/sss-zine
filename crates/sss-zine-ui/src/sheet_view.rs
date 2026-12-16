@@ -78,6 +78,8 @@ impl Component for SheetView {
             is_modal || *is_menu_open.read() || panel.shape_menu.is_shown(store.read().model());
         use_selected_text_focus(store, &text_focuses, text_tools, is_dialog_shown);
         let editing = use_text_editing(store, dispatcher);
+        let selected = store.read().model().selected_object().map(Object::id);
+        self.options.use_open_at_each_selection(selected);
 
         let store_ref = store.read();
         let model = store_ref.model();
