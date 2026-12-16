@@ -111,7 +111,7 @@ fn pressing_duplicate_twice_duplicates_the_duplicate() {
     );
 }
 
-// テキストオブジェクトを選択して「複製」を押すと、同じ文字の複製が選択され、編集できる。打った文字は、複製にだけ入る。
+// テキストオブジェクトを選択して「複製」を押すと、同じ文字の複製が選択され、編集できる。打った文字は、カーソルのある複製にだけ入り、元は変わらない。
 #[test]
 fn duplicate_of_a_text_is_selected_for_editing() {
     let dir = TempDir::new().unwrap();
@@ -125,15 +125,18 @@ fn duplicate_of_a_text_is_selected_for_editing() {
     assert_eq!(items(&runner).len(), 3);
     assert!(items(&runner)[0].is_selected);
     assert_moved_by(frame_areas(&runner)[0], original, OFFSET * scale(&runner));
-    let mut texts: Vec<String> = shown_texts(&runner)
+    let mut texts: Vec<(String, bool)> = shown_texts(&runner)
         .into_iter()
-        .map(|text| text.characters)
+        .map(|text| (text.characters, text.cursor.is_some()))
         .collect();
     texts.sort();
-    assert_eq!(texts, ["HHHH", "HHHHX"]);
+    assert_eq!(
+        texts,
+        [("HHHH".to_owned(), false), ("HHHHX".to_owned(), true)]
+    );
 }
 
-// 描画オブジェクトを選択して「複製」を押すと、複製が選択され、「描画オプション」のダイアログは、複製のオプションを出し続ける。
+// 描画オブジェクトを選択して「複製」を押すと、複製が選択され、「描画オプション」のダイアログは出たままである。
 #[test]
 fn duplicate_of_a_drawing_is_selected_with_its_options() {
     let dir = TempDir::new().unwrap();
@@ -162,7 +165,7 @@ fn drawing_of_a_missing_plugin_is_duplicated() {
     assert!(label_area(&runner, |text| text == MISSING).is_some());
 }
 
-// 最小の窓（800×600）でも、パネルのいちばん上の行の「複製」は、ほかのボタンと同じ大きさで、パネルの中に収まる。
+// 最小の窓（800×600）でも、パネルのいちばん上の行の「複製」は、「選択解除」と同じ大きさで、同じ高さに並ぶ。
 #[test]
 fn duplicate_button_fits_the_top_row_of_the_smallest_window() {
     let dir = TempDir::new().unwrap();
