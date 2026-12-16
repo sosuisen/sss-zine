@@ -2,7 +2,7 @@ use freya_testing::prelude::*;
 use sss_zine_core::RgbColor;
 use tempfile::TempDir;
 
-use super::format_dialog::show_with_text;
+use super::format_dialog::{drag, show_with_text};
 use super::format_shadow::{input, type_into};
 use super::saving::FakeDialog;
 use super::sheet_size_dialog::group_area;
@@ -11,6 +11,7 @@ use super::text::click;
 
 const PANEL: &str = "色を選ぶパネル";
 const SQUARE: &str = "彩度と明度";
+const HUE: &str = "色相";
 const HEX: &str = "HEX";
 const TEXT_COLOR: &str = "文字の色";
 const TEXT_COLOR_CODE: &str = "文字の色のコード";
@@ -122,4 +123,75 @@ fn typed_hex_in_the_panel_changes_the_text_color_and_the_channels() {
     assert_eq!(input(&runner, TEXT_COLOR_CODE).text, "#804020");
     let shown = ["R", "G", "B"].map(|name| input(&runner, name).text);
     assert_eq!(shown, ["128", "64", "32"]);
+}
+
+// 彩度と明度の四角の左下を押したまま右上へ動かすと、文字の色は、動かした先の赤に近い色になる。
+#[test]
+fn dragging_in_the_square_makes_the_text_the_color_where_it_ends() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    let swatch = button_area(&runner, TEXT_COLOR);
+    click(&mut runner, swatch.center());
+    let from = square_at(&runner, (0.05, 0.95));
+    let to = square_at(&runner, (0.95, 0.05));
+
+    drag(&mut runner, from, (to.0 - from.0, to.1 - from.1), true);
+
+    let picked = RgbColor::parse(&input(&runner, TEXT_COLOR_CODE).text).unwrap();
+    assert!(is_reddish(picked), "{picked:?}");
+}
+
+// 赤を選んでから、色相の帯の3分の1の所を押すと、文字の色は緑に近い色になる。
+#[test]
+fn pressing_the_hue_bar_changes_the_hue_of_the_text_color() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    let swatch = button_area(&runner, TEXT_COLOR);
+    click(&mut runner, swatch.center());
+    let red = square_at(&runner, (0.95, 0.05));
+    click(&mut runner, red);
+    let hue = group_area(&runner, HUE).expect("missing the hue bar");
+
+    click(&mut runner, (hue.left + hue.width / 3., hue.center().1));
+
+    let picked = RgbColor::parse(&input(&runner, TEXT_COLOR_CODE).text).unwrap();
+    assert!(
+        picked.green() > 200 && picked.red() < 60 && picked.blue() < 60,
+        "{picked:?}"
+    );
+}
+
+// Rのスライダーの左の端を押したまま右の端の近くへ動かすと、文字の赤は、動かした先の値になる。
+#[test]
+fn dragging_the_red_slider_makes_the_text_red() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    let swatch = button_area(&runner, TEXT_COLOR);
+    click(&mut runner, swatch.center());
+    let field = input(&runner, "R").area;
+    let from = (field.left - 100., field.center().1);
+
+    drag(&mut runner, from, (100. - 12., 0.), true);
+
+    let picked = RgbColor::parse(&input(&runner, TEXT_COLOR_CODE).text).unwrap();
+    assert!(picked.red() > 230, "{picked:?}");
+    assert_eq!((picked.green(), picked.blue()), (0, 0));
+}
+
+// 黒から、Vの欄に100と打つと白に、続けてSの欄に100と打つと赤に、Hの欄に240と打つと青になる。
+#[test]
+fn typed_hue_saturation_and_value_make_the_text_color() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    let swatch = button_area(&runner, TEXT_COLOR);
+    click(&mut runner, swatch.center());
+
+    type_into(&mut runner, "V", "100");
+    let white = input(&runner, TEXT_COLOR_CODE).text;
+    type_into(&mut runner, "S", "100");
+    let red = input(&runner, TEXT_COLOR_CODE).text;
+    type_into(&mut runner, "H", "240");
+    let blue = input(&runner, TEXT_COLOR_CODE).text;
+
+    assert_eq!([white, red, blue], ["#ffffff", "#ff0000", "#0000ff"]);
 }
