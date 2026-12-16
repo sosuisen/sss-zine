@@ -218,6 +218,32 @@ fn draw_of_a_tall_frame_larger_than_16384_carries_the_frame_shrunk_to_16384_with
     assert_eq!(frames_of_draws(&effects), [FrameSize::new(82, 16384)]);
 }
 
+fn release(model: &mut Model, from: (u32, u32)) -> Vec<Effect> {
+    model
+        .selected_drawing_mut()
+        .expect("a drawing is selected")
+        .handle(DrawingSelectedEvent::ResizeEnded { from })
+}
+
+// ハンドルを離したとき、枠の大きさがドラッグの前と違えば、描画オブジェクトのプラグインバージョンと引数と今の枠の大きさで`draw`を呼ぶエフェクトが返る。
+#[test]
+fn release_of_a_handle_after_a_size_change_calls_draw_with_the_current_frame_size() {
+    let (mut model, added) = model_with_a_drawing();
+    resize(&mut model, ResizeHandle::Right, (640., 0.), (200, 100));
+
+    let effects = release(&mut model, (200, 100));
+
+    assert_eq!(
+        effects,
+        [Effect::File(FileEffect::CallDraw {
+            plugin: added.plugin().to_owned(),
+            plugin_version: added.plugin_version(),
+            arguments: added.arguments().to_vec(),
+            frame: FrameSize::new(240, 100),
+        })]
+    );
+}
+
 fn frames_of_draws(effects: &[Effect]) -> Vec<Option<FrameSize>> {
     effects
         .iter()
