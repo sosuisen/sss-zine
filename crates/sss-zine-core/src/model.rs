@@ -104,6 +104,7 @@ struct ChosenView {
 }
 
 const SHEET_MARGIN: f32 = 16.;
+const DUPLICATE_OFFSET: i32 = 16;
 const VISIBLE_SHEET_EDGE: f32 = 50.;
 const DEFAULT_SAVE_NAME: &str = "無題.zine";
 const DEFAULT_EXPORT_NAME: &str = "無題.png";
@@ -457,6 +458,7 @@ impl Model {
             Event::DrawingClicked { id, random } => return self.click_drawing(id, random),
             Event::ObjectReordered { id, to } => self.reorder_object(id, to),
             Event::ObjectDeleted(id) => self.delete_object(id),
+            Event::DuplicatePressed { random } => return self.duplicate(random),
             Event::SavePressed => return self.ask_save_path(),
             Event::NewSheetSizeChosen(size) => return self.replace_sheet(size),
             Event::SaveAsPressed => return self.ask_save_as_path(),
@@ -1050,6 +1052,36 @@ impl Model {
         if from != to {
             self.artist_acted();
         }
+    }
+
+    fn duplicate(&mut self, random: u32) -> Vec<Effect> {
+        let Some(id) = self.selected_object().map(Object::id) else {
+            return Vec::new();
+        };
+        let copy_id = ObjectId(self.next_object_id);
+        self.next_object_id += 1;
+        let sheet = self
+            .sheet
+            .as_mut()
+            .expect("contract: an object is selected only on a sheet");
+        let index = sheet
+            .index_of(id)
+            .expect("contract: the selected object is on the sheet");
+        let mut copy = sheet.objects[index].clone();
+        copy.set_id(copy_id);
+        copy.move_to(copy.x() + DUPLICATE_OFFSET, copy.y() + DUPLICATE_OFFSET);
+        let selection = match copy {
+            Object::Image(_) => Some(Selection::ImageSelected(copy_id)),
+            Object::Text(_) => Some(Selection::TextSelected(copy_id)),
+            Object::Drawing(_) => None,
+        };
+        sheet.objects.insert(index + 1, copy);
+        let Some(selection) = selection else {
+            return self.click_drawing(copy_id, random);
+        };
+        self.select(selection);
+        self.artist_acted();
+        Vec::new()
     }
 
     fn delete_object(&mut self, id: ObjectId) {

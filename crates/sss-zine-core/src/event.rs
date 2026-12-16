@@ -186,6 +186,16 @@ pub enum Event {
     ///
     /// The object leaves the sheet. The other objects keep their stacking order.
     ObjectDeleted(ObjectId),
+    /// The artist pressed the duplicate button of the object panel.
+    ///
+    /// A copy of the selected object goes one above it in the stacking order, moved right and
+    /// down by 16 pixels of the sheet, and is selected. The copy of a drawing is selected as
+    /// [`Event::DrawingClicked`] selects a drawing, so the model may ask for its fields.
+    /// Without a selection, nothing happens.
+    DuplicatePressed {
+        /// A random number for the seeds without a default value.
+        random: u32,
+    },
     /// The artist pressed the save button.
     ///
     /// With an open save file, the model asks to write the sheet over it with
