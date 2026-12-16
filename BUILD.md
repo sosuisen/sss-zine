@@ -103,6 +103,11 @@ cargo run -p storymap-image
 cargo test --workspace --no-fail-fast
 ```
 
+The tests of `crates/sss-zine-ui` count how many times the screen reads the SVG of a drawing object and draws its bitmap.
+The counts are behind the `testing` feature of `sss-zine-ui`.
+`sss-zine-ui` names itself as a dev-dependency with this feature, so `cargo test` and `cargo cov` turn it on without an argument.
+A build of the app, such as `cargo build -p sss-zine` or `cargo build --workspace`, does not turn it on.
+
 ## Formatting
 
 rustfmt formats the code.
