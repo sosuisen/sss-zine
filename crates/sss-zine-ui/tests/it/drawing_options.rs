@@ -8,9 +8,11 @@ use drawing_function_api::{Argument, Value};
 use freya::prelude::{AccessibilityRole, Platform};
 use freya_testing::prelude::*;
 use sss_zine_core::{MAX_SAVE_FILE_SIZE, read_zine};
+use sss_zine_ui::{AppExit, MenuBar, MenuCommand};
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
+use super::color_panel::{panel_area, type_in_panel};
 use super::drawing_menu::{PANEL, PROBE, PROBE_NAME, open_menu, press, put};
 use super::format_dialog::{close_dialog, drag, press_deselect, press_escape};
 use super::format_spacing::dialog_area as format_dialog_area;
@@ -19,9 +21,13 @@ use super::leaving::{label_areas, press_discard, press_open};
 use super::saving::{FakeDialog, press_save, show};
 use super::selection::click_item;
 use super::sheet_size_dialog::group_area;
-use super::sheet_view::{Area, area_of, label_area, show_sheet, show_sheet_with_dialogs};
+use super::sheet_view::{
+    Area, area_of, cancelled_dialogs, label_area, painted_color, show_sheet,
+    show_sheet_with_dialogs, show_sheet_with_menu_bar,
+};
 use super::text::{click, items, labelled_areas, press_add_text};
 use super::text_options::{buttons_in, press_top_options, top_options};
+use super::waiting::wait_until;
 
 const DIALOG: &str = "描画オプション";
 const DESCRIPTION: &str = "Does what the test asks for.";
@@ -421,9 +427,6 @@ fn swatch(runner: &TestingRunner, name: &str) -> Area {
         .unwrap_or_else(|| panic!("missing the swatch: {name}"))
 }
 
-const POPUP_WIDTH: f32 = 220.;
-const COLOR_AREA_HEIGHT: f32 = 140.;
-
 trait Point {
     fn at(&self, x: f32, y: f32) -> (f32, f32);
 }
@@ -435,21 +438,8 @@ impl Point for Area {
 }
 
 fn color_area(runner: &TestingRunner) -> Area {
-    let popup = runner
-        .find(|node, element| {
-            Rect::try_downcast(element)
-                .filter(|_| (node.layout().area.width() - POPUP_WIDTH).abs() < 0.5)
-                .map(|_| area_of(&node))
-        })
-        .expect("the color picker is not open");
-    runner
-        .find(|node, element| {
-            let area = area_of(&node);
-            Rect::try_downcast(element)
-                .filter(|_| (area.height - COLOR_AREA_HEIGHT).abs() < 0.5 && inside(popup, area))
-                .map(|_| area)
-        })
-        .expect("missing the area of colors")
+    panel_area(runner).expect("the color picker is not open");
+    group_area(runner, "彩度と明度").expect("missing the area of colors")
 }
 
 // colorの欄は、色を選ぶ部品である。色を選ぶと、赤、緑、青が選んだ色になり、不透明度は今の値のまま、引数が変わる。
@@ -879,5 +869,108 @@ fn long_label_wraps_and_leaves_the_widest_range_inside_the_dialog() {
     assert!(
         options.left <= entry.left && entry.right() <= options.right(),
         "{entry:?}"
+    );
+}
+
+// 描画オプションで色を選ぶパネルを開いたまま、アプリの設定のモーダルが開くと、パネルは閉じる。
+#[test]
+fn open_color_panel_closes_when_a_modal_dialog_is_shown() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    let menu_bar = MenuBar::new();
+    let mut runner = show_sheet_with_menu_bar(
+        dir.path(),
+        cancelled_dialogs(),
+        AppExit::new(|| ()),
+        menu_bar.clone(),
+    );
+    open_menu(&mut runner);
+    press(&mut runner, PROBE_NAME);
+    let swatch = swatch(&runner, "Fill");
+    click(&mut runner, swatch.center());
+    assert!(panel_area(&runner).is_some());
+
+    menu_bar.press(MenuCommand::AppSettings);
+    wait_until(&mut runner, "the app settings", |runner| {
+        label_area(runner, |text| text == "アプリの設定").is_some()
+    });
+
+    assert!(panel_area(&runner).is_none());
+}
+
+// 描画の色のパネルには不透明度のAの欄があり、色の不透明度を百分率で示す。Aの欄に20と打つと、HEXの欄は8桁で不透明度が33になり、保存した描画の色も、同じ赤、緑、青のまま、不透明度が33になる。
+#[test]
+fn typed_opacity_changes_only_the_opacity_of_the_drawing_color() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    let saved = file_with_drawing(dir.path(), "11223380");
+    let dialog = FakeDialog::answering(saved.clone());
+    dialog.open(Some(saved.clone()));
+    let mut runner = show_sheet_with_dialogs(dir.path(), TALL, (600, 400), 1., dialog.dialogs());
+    press_open(&mut runner);
+    press_discard(&mut runner);
+    click_item(&mut runner, 0);
+    let swatch = swatch(&runner, "Fill");
+    click(&mut runner, swatch.center());
+    assert_eq!(input(&runner, "A").text, "50");
+
+    type_in_panel(&mut runner, "A", "20");
+
+    assert_eq!(input(&runner, "HEX").text, "#11223333");
+    click(&mut runner, (5., 5.));
+    let (arguments, _) = saved_drawing(&mut runner, &saved);
+    assert_eq!(
+        value_of(&arguments, "fill"),
+        Value::Color("11223333".to_owned())
+    );
+}
+
+// 不透明度が0の描画の色の見本には、後ろの市松模様の、白と灰色の升が見える。
+#[test]
+fn swatch_of_a_clear_drawing_color_shows_the_checkerboard() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    let saved = file_with_drawing(dir.path(), "FF000000");
+    let dialog = FakeDialog::answering(saved.clone());
+    dialog.open(Some(saved.clone()));
+    let mut runner = show_sheet_with_dialogs(dir.path(), TALL, (600, 400), 1., dialog.dialogs());
+    press_open(&mut runner);
+    press_discard(&mut runner);
+    click_item(&mut runner, 0);
+    let swatch = swatch(&runner, "Fill");
+    let cell = swatch.height / 2.;
+    let first = (swatch.left + cell / 2., swatch.top + cell / 2.);
+    let second = (swatch.left + cell * 1.5, swatch.top + cell / 2.);
+
+    let clear = [first, second].map(|at| painted_color(&mut runner, at));
+
+    assert!(clear.contains(&[255, 255, 255]), "{clear:?}");
+    assert!(clear.iter().any(|color| color[0] < 230), "{clear:?}");
+    assert!(clear.iter().all(|color| color[0] == color[2]), "{clear:?}");
+}
+
+// 描画の色のパネルのHEXの欄に、赤、緑、青、不透明度の8桁を打つと、保存した描画の色は、その8桁になる。
+#[test]
+fn typed_eight_hex_digits_become_the_drawing_color() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    let saved = file_with_drawing(dir.path(), "11223380");
+    let dialog = FakeDialog::answering(saved.clone());
+    dialog.open(Some(saved.clone()));
+    let mut runner = show_sheet_with_dialogs(dir.path(), TALL, (600, 400), 1., dialog.dialogs());
+    press_open(&mut runner);
+    press_discard(&mut runner);
+    click_item(&mut runner, 0);
+    let swatch = swatch(&runner, "Fill");
+    click(&mut runner, swatch.center());
+
+    type_in_panel(&mut runner, "HEX", "44556677");
+
+    assert_eq!(input(&runner, "A").text, "47");
+    click(&mut runner, (5., 5.));
+    let (arguments, _) = saved_drawing(&mut runner, &saved);
+    assert_eq!(
+        value_of(&arguments, "fill"),
+        Value::Color("44556677".to_owned())
     );
 }

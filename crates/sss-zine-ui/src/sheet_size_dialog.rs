@@ -78,6 +78,7 @@ impl Component for SheetSizeDialog {
             create_sheet(store, dispatcher, dialogs, size, *background.read());
         };
 
+        let is_asking = store.read().model().confirming_leave().is_some();
         let mut dialog = dialog_frame()
             .child(label().font_size(20.).text("台紙サイズ"))
             .child(preset_menu(size.ok(), width, height, |_| {}))
@@ -85,6 +86,7 @@ impl Component for SheetSizeDialog {
             .child(side_field("縦", side_input(height).a11y_id(height_focus)))
             .child(background_row(
                 *background.read(),
+                is_asking,
                 move |color| {
                     background.set(color);
                     code.set(rgb_of(color).to_hex());
@@ -142,6 +144,7 @@ fn create_sheet(
 
 pub(crate) fn background_row(
     value: Color,
+    is_asking: bool,
     on_change: impl FnMut(Color) + 'static,
     code: Rect,
 ) -> Rect {
@@ -150,7 +153,7 @@ pub(crate) fn background_row(
         .cross_align(Alignment::Center)
         .spacing(8.)
         .child(label().text("背景色"))
-        .child(background_picker(value, on_change))
+        .child(background_picker(value, is_asking, on_change))
         .child(code)
 }
 
