@@ -2,6 +2,7 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
+use super::background_image::is_disabled;
 use super::format_spacing::{input, replace};
 use super::leaving::label_areas;
 use super::object_opacity::{
@@ -17,6 +18,7 @@ const OPACITY: &str = "不透明度";
 const TITLE: &str = "オブジェクト";
 const DELETE: &str = "削除";
 const THUMBNAIL: &str = "サムネイル";
+const SAVE: &str = "保存";
 
 fn opened_with(dir: &TempDir, kind: Kind, opacity: u32) -> TestingRunner {
     opened(
@@ -182,4 +184,17 @@ fn thumbnail_lines_and_delete_button_of_an_item_do_not_overlap() {
         name = name.area
     );
     assert!(delete.right() <= item.right(), "{delete:?} {item:?}");
+}
+
+// 開いた直後の台紙で、不透明度の欄から不透明度を変えると、保存していない変更になり、「保存」を押せるようになる。
+#[test]
+fn changed_opacity_makes_the_save_button_pressable() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened_with(&dir, Kind::Image, 100);
+    click_item(&mut runner, 0);
+    assert!(is_disabled(&runner, SAVE));
+
+    replace(&mut runner, OPACITY, "40");
+
+    assert!(!is_disabled(&runner, SAVE));
 }
