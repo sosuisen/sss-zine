@@ -34,7 +34,7 @@ pub use background_image::{
 };
 pub use drawing::{
     AddDrawingFailure, DrawFailure, Drawing, DrawingFields, DrawingFunction,
-    DrawingFunctionMetadata, DrawingPanel, UsageFailure,
+    DrawingFunctionMetadata, DrawingPanel, UsageFailure, without_plugin_extension,
 };
 pub use drawing_object::DrawingObject;
 pub use effect::{Effect, FileEffect, ScreenEffect};

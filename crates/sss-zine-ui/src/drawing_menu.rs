@@ -1,6 +1,7 @@
 use freya::prelude::*;
 use sss_zine_core::{
     AddDrawingFailure, DrawFailure, DrawingFunction, DrawingObject, Event as ModelEvent, Model,
+    without_plugin_extension,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 
@@ -107,7 +108,10 @@ pub(crate) fn function_of<'a>(
 
 pub(crate) fn drawing_name(model: &Model, drawing: &DrawingObject) -> String {
     function_of(model, drawing)
-        .map_or(drawing.plugin(), DrawingFunction::menu_name)
+        .map_or_else(
+            || without_plugin_extension(drawing.plugin()),
+            DrawingFunction::menu_name,
+        )
         .to_owned()
 }
 
