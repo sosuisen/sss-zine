@@ -258,6 +258,14 @@ fn only_a_trailing_lower_case_extension_is_removed_from_the_place_of_a_plugin() 
     );
 }
 
+// ファイルの名前が`.wasm`だけの場所は、そのままである。一覧は、この名前を拡張子とみなさない。空の名前を出さないためである。
+#[test]
+fn place_whose_file_name_is_only_the_extension_is_kept() {
+    let shown = [".wasm", "shapes/.wasm"].map(without_plugin_extension);
+
+    assert_eq!(shown, [".wasm", "shapes/.wasm"]);
+}
+
 // 起動のときの一覧にない場所の描画関数を選ぶのは、契約の違反である。メニューは、一覧から作るためである。
 #[test]
 #[should_panic(expected = "contract")]
