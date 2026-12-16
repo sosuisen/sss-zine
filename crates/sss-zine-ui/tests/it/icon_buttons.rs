@@ -439,7 +439,7 @@ fn name_of_every_icon_button_is_shown_inside_the_window() {
         if !is_inside {
             outside.push((name, label));
         }
-        hover(&mut runner, OUTSIDE);
+        leave_until_hidden(&mut runner, name);
     }
 
     assert!(outside.is_empty(), "{outside:?}");
@@ -447,28 +447,13 @@ fn name_of_every_icon_button_is_shown_inside_the_window() {
 
 fn shown_name(runner: &mut TestingRunner, name: &str) -> (Area, Area) {
     let icon = icon_area(runner, name).unwrap_or_else(|| panic!("no icon: {name}"));
-    hover(
+    hover_until_shown(
         runner,
         (f64::from(icon.center().0), f64::from(icon.center().1)),
+        name,
     );
-    // Freya places the name in two steps: it measures the name first and moves it after that.
-    // So the place is read only after it stayed the same for half a second.
-    let mut label = None;
-    let mut same = 0;
-    for _ in 0..100 {
-        runner.poll(Duration::from_millis(15), Duration::from_millis(100));
-        let now = text_label_area(runner, name);
-        same = if now.is_some() && now == label {
-            same + 1
-        } else {
-            0
-        };
-        label = now;
-        if same == 5 {
-            break;
-        }
-    }
-    (icon, label.unwrap_or_else(|| panic!("not shown: {name}")))
+    let label = shown_label_area(runner, name).unwrap_or_else(|| panic!("not shown: {name}"));
+    (icon, label)
 }
 
 // ウィンドウの端から離れたボタンでは、名前は、ボタンの下に、真ん中をそろえて出る。
@@ -506,6 +491,6 @@ fn names_of_the_buttons_at_the_right_edge_are_shown_left_of_the_buttons() {
 
         assert!(label.right() < icon.left, "{name} {label:?} {icon:?}");
         assert_near(label.center().1, icon.center().1);
-        hover(&mut runner, OUTSIDE);
+        leave_until_hidden(&mut runner, name);
     }
 }
