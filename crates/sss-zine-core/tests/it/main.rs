@@ -4,6 +4,7 @@ mod app_settings;
 mod background;
 mod background_image;
 mod background_image_file;
+mod blend;
 mod deleting;
 mod deselecting;
 mod drawing;
