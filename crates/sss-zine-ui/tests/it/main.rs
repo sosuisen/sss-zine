@@ -30,6 +30,7 @@ mod format_dialog;
 mod format_shadow;
 mod format_spacing;
 mod icon_buttons;
+mod item_buttons;
 mod leaving;
 mod menu_bar;
 mod mouse;
