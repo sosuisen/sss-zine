@@ -28,6 +28,17 @@ pub(super) fn button_area(runner: &TestingRunner, name: &str) -> Area {
         .unwrap_or_else(|| panic!("missing the button: {name}"))
 }
 
+fn slider_area(runner: &TestingRunner, name: &str) -> Area {
+    runner
+        .find(|node, element| {
+            let accessibility = element.accessibility();
+            (accessibility.builder.role() == AccessibilityRole::Slider
+                && accessibility.builder.label() == Some(name))
+            .then(|| area_of(&node))
+        })
+        .unwrap_or_else(|| panic!("missing the slider: {name}"))
+}
+
 pub(super) fn panel_area(runner: &TestingRunner) -> Option<Area> {
     group_area(runner, PANEL)
 }
@@ -280,4 +291,57 @@ fn drag_does_not_outlive_the_closed_panel() {
     runner.sync_and_update();
 
     assert_eq!(input(&runner, TEXT_COLOR_CODE).text, before);
+}
+
+// 四角形の上の辺の真ん中を押すと、文字の色は、彩度が半分の明るい赤になり、パネルは開いたままである。
+#[test]
+fn pressing_the_middle_of_the_top_of_the_square_makes_half_saturated_red_and_keeps_the_panel() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    let swatch = button_area(&runner, TEXT_COLOR);
+    click(&mut runner, swatch.center());
+
+    let at = square_at(&runner, (0.5, 0.0));
+    click(&mut runner, at);
+
+    assert!(panel_area(&runner).is_some());
+    let picked = RgbColor::parse(&input(&runner, TEXT_COLOR_CODE).text).unwrap();
+    assert_eq!(picked.red(), 255, "{picked:?}");
+    assert!((118..=138).contains(&picked.green()), "{picked:?}");
+    assert_eq!(picked.green(), picked.blue(), "{picked:?}");
+}
+
+// 黒から、Vの欄に50と打つと、文字の色は、明るさが半分の灰色になる。
+#[test]
+fn typed_value_of_50_makes_the_text_half_bright_gray() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    let swatch = button_area(&runner, TEXT_COLOR);
+    click(&mut runner, swatch.center());
+
+    type_into(&mut runner, "V", "50");
+
+    let picked = RgbColor::parse(&input(&runner, TEXT_COLOR_CODE).text).unwrap();
+    assert!((126..=129).contains(&picked.red()), "{picked:?}");
+    assert_eq!(
+        (picked.green(), picked.blue()),
+        (picked.red(), picked.red())
+    );
+}
+
+// Gのスライダーの真ん中を押すと、文字の緑は、半分の明るさの値になり、Gの欄もその値を示す。
+#[test]
+fn pressing_the_middle_of_the_green_slider_makes_half_green() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    let swatch = button_area(&runner, TEXT_COLOR);
+    click(&mut runner, swatch.center());
+    let slider = slider_area(&runner, "Gのスライダー");
+
+    click(&mut runner, slider.center());
+
+    let picked = RgbColor::parse(&input(&runner, TEXT_COLOR_CODE).text).unwrap();
+    assert!((120..=135).contains(&picked.green()), "{picked:?}");
+    assert_eq!((picked.red(), picked.blue()), (0, 0));
+    assert_eq!(input(&runner, "G").text, picked.green().to_string());
 }

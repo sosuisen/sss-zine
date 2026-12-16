@@ -898,7 +898,7 @@ fn open_color_panel_closes_when_a_modal_dialog_is_shown() {
     assert!(panel_area(&runner).is_none());
 }
 
-// 描画の色のパネルには不透明度のAの欄があり、色の不透明度を百分率で示す。Aの欄に100と打つと、HEXの欄は8桁で不透明度もFFになり、保存した描画の色も、同じ赤、緑、青のまま、不透明度がFFになる。
+// 描画の色のパネルには不透明度のAの欄があり、色の不透明度を百分率で示す。Aの欄に20と打つと、HEXの欄は8桁で不透明度が33になり、保存した描画の色も、同じ赤、緑、青のまま、不透明度が33になる。
 #[test]
 fn typed_opacity_changes_only_the_opacity_of_the_drawing_color() {
     let dir = TempDir::new().unwrap();
@@ -914,14 +914,14 @@ fn typed_opacity_changes_only_the_opacity_of_the_drawing_color() {
     click(&mut runner, swatch.center());
     assert_eq!(input(&runner, "A").text, "50");
 
-    type_into(&mut runner, "A", "100");
+    type_into(&mut runner, "A", "20");
 
-    assert_eq!(input(&runner, "HEX").text, "#112233ff");
+    assert_eq!(input(&runner, "HEX").text, "#11223333");
     click(&mut runner, (5., 5.));
     let (arguments, _) = saved_drawing(&mut runner, &saved);
     assert_eq!(
         value_of(&arguments, "fill"),
-        Value::Color("112233FF".to_owned())
+        Value::Color("11223333".to_owned())
     );
 }
 
