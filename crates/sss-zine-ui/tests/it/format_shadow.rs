@@ -15,7 +15,7 @@ use super::SHORTCUT_KEY;
 use super::accessibility::duplicate_children;
 use super::format_dialog::{
     choice, click_action, is_dialog_shown, item_named, open_settings, press_choice, press_deselect,
-    press_escape, press_format_button, send_up_with_click_on, show_with_text, updates_after,
+    press_escape, send_up_with_click_on, show_with_text, updates_after,
 };
 use super::format_spacing::dialog_area;
 use super::leaving::{has_question, label_areas, press_discard, press_new_sheet, press_open};
@@ -35,7 +35,6 @@ const COLOR: &str = "影の色のコード";
 const FIELDS: [&str; 4] = [X, Y, BLUR, COLOR];
 const DESELECT: &str = "選択解除";
 const CLOSE: &str = "閉じる";
-const FORMAT: &str = "書式";
 const NEW_TEXT: &str = "テキスト";
 
 type Shadow = (bool, i32, i32, u32, RgbColor);
@@ -163,8 +162,7 @@ fn saved_after(runner: &mut TestingRunner, dir: &TempDir) -> Vec<Shadow> {
 
 fn show_one(dir: &TempDir) -> (TestingRunner, PathBuf) {
     let saved = dir.path().join("sample.zine");
-    let mut runner = show_with_text(dir, &FakeDialog::answering(saved.clone()));
-    press_format_button(&mut runner);
+    let runner = show_with_text(dir, &FakeDialog::answering(saved.clone()));
     (runner, saved)
 }
 
@@ -186,7 +184,6 @@ fn shadow_controls_show_the_shadow_of_the_selected_text_object() {
     let dir = TempDir::new().unwrap();
     let mut runner = opened_with_two(&dir);
     select(&mut runner, "下");
-    press_format_button(&mut runner);
     assert_eq!(
         shown_values(&runner),
         values(false, ["5", "5", "5", "#999999"])
@@ -451,7 +448,6 @@ fn shadow_key_in_the_same_batch_as_selecting_another_text_object_changes_no_shad
         let dir = TempDir::new().unwrap();
         let mut runner = opened_with_two(&dir);
         select(&mut runner, "下");
-        press_format_button(&mut runner);
         type_into(&mut runner, name, typed);
         let after_typing = saved_after(&mut runner, &dir);
         let other = items(&runner)[item_named(&runner, "上")].area.center();
@@ -470,7 +466,6 @@ fn click_on_the_shadow_check_box_in_the_same_batch_as_selecting_another_text_obj
     let dir = TempDir::new().unwrap();
     let mut runner = opened_with_two(&dir);
     select(&mut runner, "下");
-    press_format_button(&mut runner);
     press_choice(&mut runner, SHADOW);
     let other = items(&runner)[item_named(&runner, "上")].area.center();
     let shadow = choice(&runner, SHADOW).unwrap().id;
@@ -516,14 +511,12 @@ fn pressing_the_shadow_controls_under_the_settings_dialog_changes_nothing() {
     assert_eq!(saved_one(&mut runner, &saved), DEFAULT);
 }
 
-// 書式のダイアログを開き、影を押し、欄に打ち、選択を外し、また選び、閉じても、1回の更新に同じ子が2回出ない。
+// 書式のダイアログの影を押し、欄に打ち、選択を外し、また選び、閉じても、1回の更新に同じ子が2回出ない。
 #[test]
 fn the_shadow_controls_list_no_child_twice() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir, &FakeDialog::default());
     let mut updates = Vec::new();
-    let format = super::sheet_view::label_area(&runner, |text| text == FORMAT).unwrap();
-    updates.extend(updates_after(&mut runner, click_events(format.center())));
     let press = click_events(choice(&runner, SHADOW).unwrap().area.center());
     updates.extend(updates_after(&mut runner, press));
     focus(&mut runner, X);

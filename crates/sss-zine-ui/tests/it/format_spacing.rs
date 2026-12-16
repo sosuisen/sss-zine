@@ -17,7 +17,7 @@ use super::accessibility::duplicate_children;
 use super::escape::escape_down;
 use super::format_dialog::{
     is_dialog_shown, item_named, open_placement, open_question, open_settings, open_size_dialog,
-    press_deselect, press_escape, press_format_button, settings_text, show_choosing_an_image,
+    options_button, press_deselect, press_escape, settings_text, show_choosing_an_image,
     show_with_text, updates_after,
 };
 use super::leaving::{press_discard, press_open};
@@ -32,7 +32,6 @@ const LETTER_SPACING: &str = "文字の間隔";
 const LINE_HEIGHT: &str = "行の高さ";
 const AUTO: &str = "自動";
 const TEXT_OBJECT: &str = "テキストのオブジェクト";
-const FORMAT: &str = "書式";
 const SETTINGS: &str = "設定";
 
 type Values = (i32, Option<u32>);
@@ -157,8 +156,7 @@ fn saved_values(path: &Path) -> Vec<Values> {
 
 fn with_dialog() -> (TempDir, TestingRunner) {
     let dir = TempDir::new().unwrap();
-    let mut runner = show_with_text(&dir, &FakeDialog::default());
-    press_format_button(&mut runner);
+    let runner = show_with_text(&dir, &FakeDialog::default());
     (dir, runner)
 }
 
@@ -169,7 +167,6 @@ fn dialog_shows_the_spacing_of_the_selected_text_object() {
     let mut runner = opened_with_two(&dir, &FakeDialog::default());
     let index = item_named(&runner, "下");
     click_item(&mut runner, index);
-    press_format_button(&mut runner);
     assert_eq!(shown_texts(&runner), ("-20".to_owned(), "150".to_owned()));
 
     let index = item_named(&runner, "上");
@@ -186,7 +183,6 @@ fn fields_follow_the_text_object_selected_while_a_field_has_the_focus() {
         let mut runner = opened_with_two(&dir, &FakeDialog::default());
         let index = item_named(&runner, "下");
         click_item(&mut runner, index);
-        press_format_button(&mut runner);
         replace(&mut runner, name, "9x");
 
         let other = item_named(&runner, "上");
@@ -418,7 +414,6 @@ fn typed_value_is_saved_for_the_selected_text_object_only() {
     let mut runner = opened_with_two(&dir, &FakeDialog::answering(saved.clone()));
     let index = item_named(&runner, "上");
     click_item(&mut runner, index);
-    press_format_button(&mut runner);
 
     replace(&mut runner, LETTER_SPACING, "75");
     replace(&mut runner, LINE_HEIGHT, "250");
@@ -467,7 +462,6 @@ fn fields_are_usable_again_after_selecting_the_text_object_again() {
 fn disabled_under(open: fn(&mut TestingRunner)) {
     let dir = TempDir::new().unwrap();
     let mut runner = show_choosing_an_image(&dir);
-    press_format_button(&mut runner);
     let at = input(&runner, LETTER_SPACING).area.center();
     open(&mut runner);
     assert!(input(&runner, LETTER_SPACING).is_disabled);
@@ -534,7 +528,6 @@ fn stale_in_one_batch(name: &str, first: &str, expected: [Values; 2]) {
     let saved = dir.path().join("spacing.zine");
     let mut runner = opened_with_two(&dir, &FakeDialog::answering(saved.clone()));
     click_item(&mut runner, 0);
-    press_format_button(&mut runner);
     replace(&mut runner, name, first);
     let other = items(&runner)[1].area.center();
 
@@ -590,14 +583,12 @@ fn assert_no_duplicates(updates: &[TreeUpdate]) {
     }
 }
 
-// 書式のダイアログを開き、2つの欄に打ち、選択を外し、また選び、閉じても、1回の更新に同じ子が2回出ない。
+// 書式のダイアログの2つの欄に打ち、選択を外し、また選び、閉じても、1回の更新に同じ子が2回出ない。
 #[test]
 fn the_spacing_fields_list_no_child_twice() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir, &FakeDialog::default());
     let mut updates = Vec::new();
-    let open = click_events(label_area(&runner, |text| text == FORMAT).unwrap().center());
-    updates.extend(updates_after(&mut runner, open));
     for name in [LETTER_SPACING, LINE_HEIGHT] {
         let events = click_events(input(&runner, name).area.center());
         updates.extend(updates_after(&mut runner, events));
@@ -642,14 +633,14 @@ fn the_spacing_fields_and_the_settings_dialog_list_no_child_twice_in_either_orde
 
     press(&mut runner, &mut updates, SETTINGS);
     escape(&mut runner, &mut updates);
-    press(&mut runner, &mut updates, FORMAT);
     let events = click_events(input(&runner, LETTER_SPACING).area.center());
     updates.extend(updates_after(&mut runner, events));
     updates.extend(updates_after(&mut runner, vec![typed("5")]));
     press(&mut runner, &mut updates, SETTINGS);
     escape(&mut runner, &mut updates);
     escape(&mut runner, &mut updates);
-    press(&mut runner, &mut updates, FORMAT);
+    let events = click_events(options_button(&runner).center());
+    updates.extend(updates_after(&mut runner, events));
     press(&mut runner, &mut updates, SETTINGS);
     escape(&mut runner, &mut updates);
 

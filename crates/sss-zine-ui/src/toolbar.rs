@@ -1,10 +1,9 @@
 use freya::prelude::*;
-use sss_zine_core::{Event as ModelEvent, Model, Object};
+use sss_zine_core::{Event as ModelEvent, Model};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
     FileDialogs, NewSheet,
-    format_dialog::TextTools,
     icon_button::{Icon, IconButton},
     open_button, open_failure_text, press_save, send,
 };
@@ -17,7 +16,6 @@ const CALLOUT_LAYER: i16 = 900;
 const TOOLBAR_COLOR: (u8, u8, u8) = (60, 60, 60);
 
 const TOOLBAR_HEIGHT: f32 = 56.;
-const TEXT_TOOLS_TOP: f32 = 1.;
 
 pub(crate) fn toolbar(
     model: &Model,
@@ -25,9 +23,8 @@ pub(crate) fn toolbar(
     dispatcher: State<Dispatcher>,
     dialogs: State<FileDialogs>,
     new_sheet: NewSheet,
-    text_tools: TextTools,
 ) -> Rect {
-    let mut toolbar = rect()
+    let toolbar = rect()
         .a11y_role(AccessibilityRole::Toolbar)
         .a11y_alt("ツールバー")
         .width(Size::fill())
@@ -51,29 +48,10 @@ pub(crate) fn toolbar(
         .child(IconButton::new(Icon::Export, "書き出す", move |_| {
             send(store, dispatcher, dialogs, ModelEvent::ExportPressed);
         }));
-    if model.selected_object().and_then(Object::as_text).is_some() {
-        toolbar = toolbar.child(
-            text_tools_place().child(
-                rect()
-                    .horizontal()
-                    .cross_align(Alignment::Center)
-                    .spacing(8.)
-                    .child(IconButton::new(Icon::Format, "書式", move |_| {
-                        text_tools.options.open();
-                    })),
-            ),
-        );
-    }
     rect()
         .width(Size::fill())
         .child(toolbar)
         .child(failure_callouts(model))
-}
-
-fn text_tools_place() -> Rect {
-    rect()
-        .height(Size::fill())
-        .padding((TEXT_TOOLS_TOP, 0., 0., 0.))
 }
 
 fn failure_callouts(model: &Model) -> Rect {

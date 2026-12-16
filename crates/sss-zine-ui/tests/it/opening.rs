@@ -128,9 +128,9 @@ fn assert_is_inside_the_dialog(message: Area, below: Area) {
     assert!(message.top >= below.bottom(), "{message:?} {below:?}");
 }
 
-// テキストオブジェクトを選択していて、開けなかった知らせも出ているときに、ウィンドウの幅が1200pxなら、ツールバーは1行に収まる。高さは知らせがないときと同じで、右の端の書式のボタンは、ツールバーの右の端の内側にある。
+// テキストオブジェクトを選択していて、開けなかった知らせも出ているときも、ツールバーの高さは、知らせがないときと同じである。右の端の「書き出す」のボタンは、ツールバーの右の端の内側にある。
 #[test]
-fn toolbar_stays_on_one_line_at_1200px_with_the_open_failure() {
+fn toolbar_keeps_its_height_with_the_open_failure_while_a_text_object_is_selected() {
     let dir = TempDir::new().unwrap();
     let dialog = FakeDialog::opening(dir.path().join("missing.zine"));
     let mut runner =
@@ -141,7 +141,7 @@ fn toolbar_stays_on_one_line_at_1200px_with_the_open_failure() {
     press_open(&mut runner);
 
     let toolbar = toolbar_area(&runner);
-    let button = area(&runner, "書式");
+    let button = area(&runner, "書き出す");
     assert!(has_label(&runner, OPEN_FAILED));
     assert_eq!(toolbar.height.round(), height.round(), "{toolbar:?}");
     assert!(button.right() <= toolbar.right(), "{button:?} {toolbar:?}");
