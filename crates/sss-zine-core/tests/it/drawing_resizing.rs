@@ -1,9 +1,12 @@
 use drawing_function_api::{FrameSize, Value};
 use sss_zine_core::{
-    DrawingPanel, DrawingSelectedEvent, Effect, Event, FileEffect, Model, ResizeHandle,
+    DrawFailure, DrawingPanel, DrawingSelectedEvent, Effect, Event, FileEffect, Model,
+    ResizeHandle, UsageFailure,
 };
 
-use super::drawing::{change_value, click_drawing, drawing, drawings_of, svg};
+use super::drawing::{
+    change_value, click_drawing, drawing, drawings_of, model_with_functions, svg,
+};
 use super::drawing_file::{model_with_a_drawing, open};
 use super::saving::{saved, written};
 
@@ -210,7 +213,7 @@ fn draw_of_a_changed_value_after_a_resize_carries_the_resized_frame() {
 
     let effects = change_value(&mut model, "points", Value::Integer(8));
 
-    assert_eq!(frames_of_draws(&effects), [FrameSize::new(240, 100)]);
+    assert_eq!(frames_of_draws(&effects), [FrameSize::new(240., 100.)]);
 }
 
 // 枠が16384より大きいときは、比を保ったまま、長い辺が16384になるまで縮めた大きさで、値の変更の`draw`が呼ばれる。
@@ -222,7 +225,7 @@ fn draw_of_a_frame_larger_than_16384_carries_the_frame_shrunk_to_16384_with_its_
 
     let effects = change_value(&mut model, "points", Value::Integer(8));
 
-    assert_eq!(frames_of_draws(&effects), [FrameSize::new(16384, 41)]);
+    assert_eq!(frames_of_draws(&effects), [FrameSize::new(16384., 40.96)]);
 }
 
 // 高さが16384より大きい縦長の枠でも、比を保ったまま、長い辺が16384になるまで縮めた大きさで、値の変更の`draw`が呼ばれる。
@@ -239,7 +242,148 @@ fn draw_of_a_tall_frame_larger_than_16384_carries_the_frame_shrunk_to_16384_with
 
     let effects = change_value(&mut model, "points", Value::Integer(8));
 
-    assert_eq!(frames_of_draws(&effects), [FrameSize::new(82, 16384)]);
+    assert_eq!(frames_of_draws(&effects), [FrameSize::new(81.92, 16384.)]);
+}
+
+fn release(model: &mut Model, from: (f64, f64)) -> Vec<Effect> {
+    model
+        .selected_drawing_mut()
+        .expect("a drawing is selected")
+        .handle(DrawingSelectedEvent::ResizeEnded { from })
+}
+
+// ハンドルを離したとき、枠の大きさがドラッグの前と違えば、描画オブジェクトのプラグインバージョンと引数と今の枠の大きさで`draw`を呼ぶエフェクトが返る。
+#[test]
+fn release_of_a_handle_after_a_size_change_calls_draw_with_the_current_frame_size() {
+    let (mut model, added) = model_with_a_drawing();
+    resize(&mut model, ResizeHandle::Right, (640., 0.), (200., 100.));
+
+    let effects = release(&mut model, (200., 100.));
+
+    assert_eq!(
+        effects,
+        [Effect::File(FileEffect::CallDraw {
+            plugin: added.plugin().to_owned(),
+            plugin_version: added.plugin_version(),
+            arguments: added.arguments().to_vec(),
+            frame: FrameSize::new(240., 100.),
+        })]
+    );
+}
+
+// ハンドルを離したとき、枠の大きさがドラッグの前と同じなら、`draw`を呼ばない。ドラッグの途中で大きさを変えても、同じ大きさに戻して離せば、呼ばない。
+#[test]
+fn release_of_a_handle_without_a_size_change_calls_nothing() {
+    let (mut model, _) = model_with_a_drawing();
+    resize(&mut model, ResizeHandle::Right, (640., 0.), (200., 100.));
+    resize(&mut model, ResizeHandle::Right, (600., 0.), (200., 100.));
+
+    let effects = release(&mut model, (200., 100.));
+
+    assert_eq!(effects, []);
+}
+
+// プラグインがない、使えない、互換性がない描画オブジェクトでは、枠の大きさを変えてハンドルを離しても、`draw`を呼ばない。
+#[test]
+fn release_of_a_handle_of_a_drawing_without_a_usable_plugin_calls_nothing() {
+    let cases = [
+        ("missing", opened_without_the_plugin()),
+        (
+            "unusable",
+            opened_with_a_failed_usage(UsageFailure::Unusable),
+        ),
+        (
+            "incompatible",
+            opened_with_a_failed_usage(UsageFailure::Incompatible),
+        ),
+    ];
+
+    for (name, mut model) in cases {
+        resize(&mut model, ResizeHandle::Right, (640., 0.), (200., 100.));
+
+        let effects = release(&mut model, (200., 100.));
+
+        assert_eq!(effects, [], "{name}");
+    }
+}
+
+fn opened_with_a_failed_usage(failure: UsageFailure) -> Model {
+    let (mut model, _) = model_with_a_drawing();
+    let bytes = saved(&mut model);
+    let mut opened = model_with_functions();
+    open(&mut opened, bytes);
+    let id = drawings_of(&opened)[0].id();
+    click_drawing(&mut opened, id, 9);
+    opened.handle(Event::UsageReturned(Err(failure)));
+    opened
+}
+
+// ハンドルを離したときの`draw`が成功すると、描画オブジェクトのSVGが替わる。SVGの大きさが違っても、枠は離したときの大きさのままである。
+#[test]
+fn successful_draw_at_the_release_replaces_the_svg_but_not_the_frame() {
+    let (mut model, added) = model_with_a_drawing();
+    resize(&mut model, ResizeHandle::Right, (640., 0.), (200., 100.));
+    release(&mut model, (200., 100.));
+
+    let effects = model.handle(Event::DrawReturned(Ok(drawing(50., 60.))));
+
+    assert_eq!(effects, []);
+    assert_eq!(frames(&model), [(400., 350., 240., 100.)]);
+    let [drawn] = &drawings_of(&model)[..] else {
+        panic!("one drawing");
+    };
+    assert_eq!(drawn.svg(), Some(svg(50, 60).as_str()));
+    assert_eq!(drawn.arguments(), added.arguments());
+}
+
+// ハンドルを離したときの`draw`が失敗すると、パネルにエラーが出る。描画オブジェクトの引数とSVGは変わらず、枠は離したときの大きさのままである。
+#[test]
+fn failed_draw_at_the_release_shows_the_failure_and_keeps_the_svg_and_the_frame() {
+    let (mut model, added) = model_with_a_drawing();
+    resize(&mut model, ResizeHandle::Right, (640., 0.), (200., 100.));
+    release(&mut model, (200., 100.));
+
+    model.handle(Event::DrawReturned(Err(DrawFailure::Failed)));
+
+    assert_eq!(frames(&model), [(400., 350., 240., 100.)]);
+    let [kept] = &drawings_of(&model)[..] else {
+        panic!("one drawing");
+    };
+    assert_eq!(kept.svg(), added.svg());
+    assert_eq!(kept.arguments(), added.arguments());
+    let Some(DrawingPanel::Fields(inputs)) = model.drawing_panel() else {
+        panic!("the panel shows the inputs");
+    };
+    assert_eq!(inputs.failure, Some(DrawFailure::Failed));
+}
+
+// 16384を超える枠でハンドルを離すと、値を変えたときと同じく、比を保って長い辺を16384に縮め、短い辺を0.01pxに丸めた大きさで`draw`を呼ぶ。
+#[test]
+fn release_of_a_frame_larger_than_16384_carries_the_frame_shrunk_to_16384() {
+    let (mut model, _) = model_with_a_drawing();
+    resize(&mut model, ResizeHandle::Right, (40_400., 0.), (200., 100.));
+
+    let effects = release(&mut model, (200., 100.));
+
+    assert_eq!(frames_of_draws(&effects), [FrameSize::new(16384., 40.96)]);
+}
+
+// 入力欄の値の変更の`draw`が失敗したあとで、ハンドルを離したときの`draw`が成功しても、パネルのエラーは残る。失敗した値は、描画オブジェクトの引数になっていないためである。絵は、離したときの`draw`のSVGに替わる。
+#[test]
+fn successful_draw_at_the_release_keeps_the_failure_of_a_changed_value() {
+    let (mut model, _) = model_with_a_drawing();
+    change_value(&mut model, "points", Value::Integer(8));
+    model.handle(Event::DrawReturned(Err(DrawFailure::Failed)));
+    resize(&mut model, ResizeHandle::Right, (640., 0.), (200., 100.));
+    release(&mut model, (200., 100.));
+
+    model.handle(Event::DrawReturned(Ok(drawing(50., 60.))));
+
+    assert_eq!(drawings_of(&model)[0].svg(), Some(svg(50, 60).as_str()));
+    let Some(DrawingPanel::Fields(inputs)) = model.drawing_panel() else {
+        panic!("the panel shows the inputs");
+    };
+    assert_eq!(inputs.failure, Some(DrawFailure::Failed));
 }
 
 fn frames_of_draws(effects: &[Effect]) -> Vec<Option<FrameSize>> {
@@ -250,6 +394,18 @@ fn frames_of_draws(effects: &[Effect]) -> Vec<Option<FrameSize>> {
             _ => None,
         })
         .collect()
+}
+
+// 16384まで縮めた短い辺は、0.01ピクセルに丸める。30000 x 100の枠では、短い辺は54.6133…で、54.61になる。
+#[test]
+fn shrunk_side_of_a_frame_larger_than_16384_is_rounded_to_a_hundredth_of_a_pixel() {
+    let (mut model, _) = model_with_a_drawing();
+    resize(&mut model, ResizeHandle::Right, (30_400., 0.), (200., 100.));
+    assert_eq!(frames(&model), [(400., 350., 30_000., 100.)]);
+
+    let effects = change_value(&mut model, "points", Value::Integer(8));
+
+    assert_eq!(frames_of_draws(&effects), [FrameSize::new(16384., 54.61)]);
 }
 
 // 16384まで縮めた短い辺が1より小さくなるときは、短い辺を1にした大きさで、値の変更の`draw`が呼ばれる。
@@ -267,5 +423,5 @@ fn draw_of_a_very_long_frame_carries_a_short_side_of_1() {
 
     let effects = change_value(&mut model, "points", Value::Integer(8));
 
-    assert_eq!(frames_of_draws(&effects), [FrameSize::new(16384, 1)]);
+    assert_eq!(frames_of_draws(&effects), [FrameSize::new(16384., 1.)]);
 }

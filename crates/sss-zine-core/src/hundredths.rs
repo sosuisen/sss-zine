@@ -15,8 +15,4 @@ impl Hundredths {
     pub(crate) fn pixels(self) -> f64 {
         self.0 as f64 / PER_PIXEL as f64
     }
-
-    pub(crate) fn whole_pixels(self) -> i64 {
-        self.0.div_euclid(PER_PIXEL)
-    }
 }

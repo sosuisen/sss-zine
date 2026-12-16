@@ -51,7 +51,7 @@ impl Sample {
         Ok(())
     }
 
-    fn svg(&self, width: u32, height: u32) -> String {
+    fn svg(&self, width: f64, height: f64) -> String {
         format!(
             r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}"><rect width="{width}" height="{height}" fill="#{fill}" data-line="{line}" data-scale="{scale}" data-seed="{seed}"/></svg>"##,
             fill = self.fill.hex(),
@@ -65,7 +65,7 @@ impl Sample {
 impl Draw for Sample {
     fn draw(&self) -> Result<String, Invalid> {
         self.check()?;
-        Ok(self.svg(self.points.unsigned_abs() * 10, 10))
+        Ok(self.svg(f64::from(self.points.unsigned_abs() * 10), 10.))
     }
 
     fn draw_in_frame(&self, frame: Frame) -> Result<String, Invalid> {
