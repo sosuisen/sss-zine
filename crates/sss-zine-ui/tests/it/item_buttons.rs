@@ -8,7 +8,6 @@ use super::object_panel::panel_area;
 use super::sheet_view::{Area, area_of, show_sheet};
 use super::text::{click, items, press_add_text};
 
-const OPTIONS: &str = "オプション";
 const DELETE: &str = "削除";
 
 fn buttons_named(runner: &TestingRunner, name: &str) -> Vec<Area> {
@@ -79,19 +78,6 @@ fn right_end_of_the_delete_button_removes_the_item_while_the_list_overflows() {
     click_after_moving_there(&mut runner, right_end_inside(delete));
 
     assert_eq!(items(&runner).len(), 19);
-}
-
-// 一覧があふれているときも、テキストの項目の「オプション」のボタンの右端の内側へマウスを動かして押すと、その項目が選択される。
-#[test]
-fn right_end_of_the_options_button_selects_the_item_while_the_list_overflows() {
-    let dir = TempDir::new().unwrap();
-    let mut runner = show_overflowing_list(&dir);
-    let options = buttons_named(&runner, OPTIONS)[1];
-
-    click_after_moving_there(&mut runner, right_end_inside(options));
-
-    let selected: Vec<bool> = items(&runner).iter().map(|item| item.is_selected).collect();
-    assert!(selected[1], "{selected:?}");
 }
 
 // 一覧があふれているとき、スクロールバーのつまみをつかんで下へ動かすと、一覧が上へ送られる。

@@ -217,14 +217,7 @@ pub(crate) fn object_panel(
                         image.file_name(),
                         image_item(image, handles.of(image), delete),
                     ),
-                    Object::Text(text) => (
-                        text.text().to_owned(),
-                        text_item(
-                            text,
-                            options_button(id, false, panel, (store, dispatcher, dialogs)),
-                            delete,
-                        ),
-                    ),
+                    Object::Text(text) => (text.text().to_owned(), text_item(text, delete)),
                     Object::Drawing(drawing) => (
                         drawing.plugin().to_owned(),
                         drawing_item(
@@ -548,8 +541,8 @@ fn drawing_thumbnail(painter: RenderCallback) -> Rect {
         .background(painter)
 }
 
-fn text_item(object: &TextObject, options: Element, delete: Element) -> Rect {
-    item_content().child(item_title(object.text().to_owned(), vec![options, delete]))
+fn text_item(object: &TextObject, delete: Element) -> Rect {
+    item_content().child(item_title(object.text().to_owned(), vec![delete]))
 }
 
 fn item_title(text: String, buttons: Vec<Element>) -> Rect {

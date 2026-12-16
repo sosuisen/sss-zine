@@ -110,14 +110,7 @@ pub(super) fn press_choice(runner: &mut TestingRunner, name: &str) {
 }
 
 pub(super) fn options_button(runner: &TestingRunner) -> Area {
-    runner
-        .find(|node, element| {
-            let accessibility = element.accessibility();
-            (accessibility.builder.role() == AccessibilityRole::Button
-                && accessibility.builder.label() == Some(OPTIONS))
-            .then(|| area_of(&node))
-        })
-        .expect("missing the options button")
+    label_area(runner, |text| text == OPTIONS).expect("missing the options button")
 }
 
 pub(super) fn press_options_button(runner: &mut TestingRunner) {
@@ -227,7 +220,7 @@ fn dialog_of_a_selected_text_object_has_its_controls() {
     assert!(!choice(&runner, BOLD).unwrap().is_disabled);
 }
 
-// 「閉じる」を押すと、書式のダイアログが閉じる。パネルの項目の「オプション」のボタンを押すと、また出る。
+// 「閉じる」を押すと、書式のダイアログが閉じる。パネルのいちばん上の「オプション」のボタンを押すと、また出る。
 #[test]
 fn close_button_closes_the_dialog_and_the_options_button_opens_it_again() {
     let dir = TempDir::new().unwrap();
