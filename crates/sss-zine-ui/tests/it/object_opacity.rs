@@ -359,6 +359,45 @@ fn shadow_outside_the_frame_of_a_half_opaque_text_is_not_cut_in_the_png() {
     assert!(below_the_frame > 100, "{below_the_frame}");
 }
 
+fn ink_rows(dir: &TempDir, opacity: u32) -> (u32, u32) {
+    let path = zine(
+        dir.path(),
+        "",
+        &[format!(
+            r##"{{"type": "text", "x": 100, "y": 150, "width": 400, "height": 60, "font_size": 96, "italic": true, "line_height": 50, "color": "#000000", "text": "Hgjq", "opacity": {opacity}}}"##
+        )],
+        &[],
+    );
+    let mut runner = opened(dir, path, &FakeDialog::default());
+    let sheet = sheet_area(&runner);
+    let picture = rendered(&mut runner);
+    let rows: Vec<u32> = (0..400)
+        .filter(|&y| {
+            (0..600).any(|x| {
+                let pixel = picture
+                    .get_pixel(
+                        (sheet.left + x as f32) as u32,
+                        (sheet.top + y as f32) as u32,
+                    )
+                    .0;
+                (0..3).any(|i| (i32::from(pixel[i]) - i32::from(BACK[i])).abs() > 40)
+            })
+        })
+        .collect();
+    (rows[0], rows[rows.len() - 1])
+}
+
+// 行の高さが50%で、字の上や下が枠の外にはみ出すテキストオブジェクトも、不透明度が50%のとき、100%のときと同じ高さまで描かれる。
+#[test]
+fn glyphs_outside_the_frame_of_a_half_opaque_text_are_not_cut() {
+    let (top, bottom) = ink_rows(&TempDir::new().unwrap(), 100);
+
+    let (half_top, half_bottom) = ink_rows(&TempDir::new().unwrap(), 50);
+
+    assert!(half_top <= top + 2, "{half_top} {top}");
+    assert!(half_bottom + 2 >= bottom, "{half_bottom} {bottom}");
+}
+
 fn deselect_by_clicking_the_lower(runner: &mut TestingRunner) {
     click_item(runner, 1);
     runner.sync_and_update();
@@ -429,7 +468,7 @@ fn frame_of_an_invisible_object_is_shown() {
     assert_eq!(painted_color(&mut runner, below_the_object), FRAME_COLOR);
 }
 
-// オブジェクトパネルのサムネイルには、不透明度が効かない。0%の画像も、サムネイルでは、その色で見える。正方形の画像のサムネイルは、高さと同じ幅で、左に寄る。
+// オブジェクトパネルのサムネイルには、不透明度が効かない。0%の画像も、サムネイルでは、その色で見える。サムネイルの絵は、左に寄っている。
 #[test]
 fn thumbnail_shows_an_invisible_object_as_it_is() {
     let dir = TempDir::new().unwrap();
