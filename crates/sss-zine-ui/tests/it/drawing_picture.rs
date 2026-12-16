@@ -392,30 +392,40 @@ fn embedded_image_of_the_pixel_limit_is_drawn() {
     );
 }
 
+const FORMATS: [(image::ImageFormat, &str); 5] = [
+    (image::ImageFormat::Png, "png"),
+    (image::ImageFormat::Jpeg, "jpeg"),
+    (image::ImageFormat::WebP, "webp"),
+    (image::ImageFormat::Gif, "gif"),
+    (image::ImageFormat::Bmp, "bmp"),
+];
+
+fn encoded(picture: &RgbaImage, format: image::ImageFormat) -> Vec<u8> {
+    let mut bytes = Cursor::new(Vec::new());
+    if format == image::ImageFormat::Jpeg {
+        image::DynamicImage::ImageRgba8(picture.clone())
+            .to_rgb8()
+            .write_to(&mut bytes, format)
+            .unwrap();
+    } else {
+        picture.write_to(&mut bytes, format).unwrap();
+    }
+    bytes.into_inner()
+}
+
+fn embedded_image(bytes: &[u8], mime: &str) -> String {
+    svg_of(&format!(
+        r#"<image width="10" height="10" xlink:href="data:image/{mime};base64,{}"/>"#,
+        base64(bytes)
+    ))
+}
+
 // PNG、JPEG、WebP、GIF、BMPで埋め込んだ画像は、描く。赤い画像は、枠を赤くする。
 #[test]
 fn embedded_images_of_the_formats_that_skia_reads_are_drawn() {
     let red = RgbaImage::from_pixel(10, 10, RED);
-    for (format, mime) in [
-        (image::ImageFormat::Png, "png"),
-        (image::ImageFormat::Jpeg, "jpeg"),
-        (image::ImageFormat::WebP, "webp"),
-        (image::ImageFormat::Gif, "gif"),
-        (image::ImageFormat::Bmp, "bmp"),
-    ] {
-        let mut bytes = Cursor::new(Vec::new());
-        if format == image::ImageFormat::Jpeg {
-            image::DynamicImage::ImageRgba8(red.clone())
-                .to_rgb8()
-                .write_to(&mut bytes, format)
-                .unwrap();
-        } else {
-            red.write_to(&mut bytes, format).unwrap();
-        }
-        let svg = svg_of(&format!(
-            r#"<image width="10" height="10" xlink:href="data:image/{mime};base64,{}"/>"#,
-            base64(bytes.get_ref())
-        ));
+    for (format, mime) in FORMATS {
+        let svg = embedded_image(&encoded(&red, format), mime);
 
         let picture = exported(SHEET, FRAME, &svg);
 
