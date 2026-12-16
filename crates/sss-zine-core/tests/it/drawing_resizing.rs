@@ -206,6 +206,18 @@ fn draw_of_a_frame_larger_than_16384_carries_the_frame_shrunk_to_16384_with_its_
     assert_eq!(frames_of_draws(&effects), [FrameSize::new(16384, 41)]);
 }
 
+// 高さが16384より大きい縦長の枠でも、比を保ったまま、長い辺が16384になるまで縮めた大きさで、値の変更の`draw`が呼ばれる。
+#[test]
+fn draw_of_a_tall_frame_larger_than_16384_carries_the_frame_shrunk_to_16384_with_its_ratio() {
+    let (mut model, _) = model_with_a_drawing();
+    resize(&mut model, ResizeHandle::Bottom, (0., 40_350.), (200, 100));
+    assert_eq!(frames(&model), [(400, 350, 200, 40_000)]);
+
+    let effects = change_value(&mut model, "points", Value::Integer(8));
+
+    assert_eq!(frames_of_draws(&effects), [FrameSize::new(82, 16384)]);
+}
+
 fn frames_of_draws(effects: &[Effect]) -> Vec<Option<FrameSize>> {
     effects
         .iter()
