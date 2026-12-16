@@ -87,7 +87,8 @@ fn saved_manifest_has_the_drawing_and_its_svg() {
             ],
             "file": "drawings/1.svg",
             "opacity": 100,
-            "blend": "normal"
+            "blend": "normal",
+            "rotation": 0
         }])
     );
     assert_eq!(entry(&bytes, "drawings/1.svg"), svg(200, 100).into_bytes());
