@@ -150,8 +150,11 @@ pub enum Event {
     UsageReturned(Result<UsageInfo, UsageFailure>),
     /// The call that [`FileEffect::CallDraw`](crate::FileEffect::CallDraw) asked for returned.
     ///
-    /// While a drawing is being added, a drawing that came back is added at the center of the
-    /// sheet, on top of the other objects, and it is selected. Its frame has the size of the SVG.
+    /// While a drawing is being added, the first `draw` is called without a frame size. When it
+    /// comes back, the model makes the frame from the size of its SVG, and asks to draw again
+    /// with that frame size. When the second one comes back, the drawing is added at the center
+    /// of the sheet, on top of the other objects, and it is selected. It has the SVG of the
+    /// second `draw`, or the SVG of the first one when the second one failed.
     /// This event must arrive only after [`FileEffect::CallDraw`](crate::FileEffect::CallDraw).
     DrawReturned(Result<Drawing, DrawFailure>),
     /// The artist clicked a drawing in the object panel.
@@ -590,8 +593,10 @@ pub enum DrawingSelectedEvent {
     /// The artist released the handle that [`DrawingSelectedEvent::Resized`] or
     /// [`DrawingSelectedEvent::ResizedFreely`] moved.
     ///
-    /// The model asks to draw with the arguments of the drawing and the size of its frame,
-    /// with [`FileEffect::CallDraw`](crate::FileEffect::CallDraw).
+    /// When the size of the frame is not `from` and the drawing options panel shows the inputs,
+    /// the model asks to draw with the arguments of the drawing and the size of its frame, with
+    /// [`FileEffect::CallDraw`](crate::FileEffect::CallDraw). A frame larger than 16384 is passed
+    /// shrunk with its ratio until the longer side is 16384.
     /// It can be sent whatever the drawing options panel shows.
     ResizeEnded {
         /// The width and the height of the frame when the drag started.
