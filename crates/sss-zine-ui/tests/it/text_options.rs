@@ -177,3 +177,19 @@ fn options_button_of_the_selected_item_shows_the_closed_dialog_again() {
     assert!(is_dialog_shown(&runner));
     assert!(items(&runner)[0].is_selected);
 }
+
+// 選択していないテキストオブジェクトの項目の「オプション」を押すと、そのテキストオブジェクトが選択され、閉じていたダイアログが出る。上の項目が、後から足したテキストオブジェクトである。
+#[test]
+fn options_button_of_an_unselected_item_selects_it_and_shows_the_dialog() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+    add_sample_text(&mut runner);
+    add_sample_text(&mut runner);
+    close_dialog(&mut runner);
+
+    press_options(&mut runner, 1);
+
+    let selected: Vec<bool> = items(&runner).iter().map(|item| item.is_selected).collect();
+    assert_eq!(selected, [false, true]);
+    assert!(is_dialog_shown(&runner));
+}
