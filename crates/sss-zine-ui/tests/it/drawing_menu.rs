@@ -4,7 +4,7 @@ use freya::prelude::{AccessibilityRole, Key, NamedKey};
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
-use super::sheet_view::{Area, area_of, label_area, sheet_area, show_sheet};
+use super::sheet_view::{Area, area_of, label_area, painted_color, sheet_area, show_sheet};
 use super::text::{add_sample_text, click, items, labelled_areas};
 
 const ADD_SHAPE: &str = "図形を追加";
@@ -87,6 +87,126 @@ fn subfolders_are_submenus_with_the_folder_names() {
 }
 
 pub(super) const DRAWING_OBJECT: &str = "描画オブジェクト";
+
+const OPENS_A_SUBMENU: &str = "サブメニューを開く";
+
+fn row_of(runner: &TestingRunner, text: &str) -> Area {
+    let name = shown(runner, text).unwrap_or_else(|| panic!("missing: {text}"));
+    role_areas(runner, AccessibilityRole::MenuItem)
+        .into_iter()
+        .filter(|item| item.contains(name.center()))
+        .max_by(|a, b| a.left.total_cmp(&b.left))
+        .unwrap_or_else(|| panic!("missing the row of {text}"))
+}
+
+fn assert_mark_at_the_right_end(mark: &Area, runner: &TestingRunner, text: &str) {
+    let name = shown(runner, text).unwrap();
+    let row = row_of(runner, text);
+    assert!(mark.width > 0. && mark.height > 0., "{mark:?}");
+    assert!(name.right() <= mark.left, "{name:?} {mark:?}");
+    assert!(mark.right() <= row.right(), "{mark:?} {row:?}");
+    assert!(
+        row.right() - mark.right() < mark.width * 1.5,
+        "{mark:?} {row:?}"
+    );
+    assert!(
+        row.top <= mark.top && mark.bottom() <= row.bottom(),
+        "{mark:?} {row:?}"
+    );
+    assert!(
+        (mark.center().1 - row.center().1).abs() <= 1.,
+        "{mark:?} {row:?}"
+    );
+}
+
+// フォルダーの項目には、行の右端に、サブメニューが開くことを示すアイコンがある。描画関数の項目には、ない。サブメニューの中のフォルダーにも、同じようにある。
+#[test]
+fn folders_have_a_mark_at_the_right_end_of_their_rows() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    put(dir.path(), "shapes/round/circle.wasm", b"sample");
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+
+    open_menu(&mut runner);
+    let marks = labelled_areas(&runner, OPENS_A_SUBMENU);
+    assert_eq!(marks.len(), 1, "{marks:?}");
+    let outer = marks[0];
+    assert_mark_at_the_right_end(&outer, &runner, "shapes");
+    assert!(!row_of(&runner, PROBE_NAME).contains(outer.center()));
+
+    press(&mut runner, "shapes");
+    let marks = labelled_areas(&runner, OPENS_A_SUBMENU);
+    assert_eq!(marks.len(), 2, "{marks:?}");
+    let inner = marks
+        .iter()
+        .find(|mark| **mark != outer)
+        .expect("missing the mark of the inner folder");
+    assert_mark_at_the_right_end(inner, &runner, "round");
+}
+
+fn wait_for_a_dark_color(runner: &mut TestingRunner, at: (f32, f32)) -> [u8; 3] {
+    let is_dark = |color: [u8; 3]| color.iter().all(|&value| value < 128);
+    for _ in 0..50 {
+        if is_dark(painted_color(runner, at)) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        runner.sync_and_update();
+    }
+    painted_color(runner, at)
+}
+
+// フォルダーのアイコンは、メニューの文字と同じ暗い色で描かれ、メニューの明るい背景の上で見える。
+#[test]
+fn mark_of_a_folder_is_painted_in_a_dark_color_on_the_light_menu() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "shapes/circle.wasm", b"sample");
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    open_menu(&mut runner);
+    let mark = labelled_areas(&runner, OPENS_A_SUBMENU)[0];
+    let row = row_of(&runner, "shapes");
+
+    let painted = wait_for_a_dark_color(&mut runner, mark.center());
+
+    let background = painted_color(&mut runner, (row.left + 3., row.center().1));
+    assert!(painted.iter().all(|&value| value < 128), "{painted:?}");
+    assert!(
+        background.iter().all(|&value| value > 200),
+        "{background:?}"
+    );
+}
+
+// 日本語の名前のフォルダーでも、アイコンは、行の右端で、名前と同じ高さにある。
+#[test]
+fn mark_of_a_folder_with_a_japanese_name_is_level_with_the_name() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "サンプル/circle.wasm", b"sample");
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+
+    open_menu(&mut runner);
+
+    let mark = labelled_areas(&runner, OPENS_A_SUBMENU)[0];
+    let name = shown(&runner, "サンプル").unwrap();
+    assert_mark_at_the_right_end(&mark, &runner, "サンプル");
+    assert!(
+        (mark.center().1 - name.center().1).abs() <= 1.,
+        "{mark:?} {name:?}"
+    );
+}
+
+// フォルダーの項目は、アイコンの上を押しても、サブメニューが開く。
+#[test]
+fn pressing_the_mark_of_a_folder_opens_its_submenu() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "shapes/circle.wasm", b"sample");
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    open_menu(&mut runner);
+
+    let mark = labelled_areas(&runner, OPENS_A_SUBMENU)[0];
+    click(&mut runner, mark.center());
+
+    assert!(shown(&runner, "circle.wasm").is_some());
+}
 
 // メニューの描画関数を選ぶと、その描画関数の描画オブジェクトが、台紙とオブジェクトパネルに加わる。メニューは閉じる。
 #[test]

@@ -166,7 +166,8 @@ where
     T: drawing_function_sdk::Arguments + drawing_function_sdk::Draw + 'static,
 {
     let plugin = Plugin::of::<T>();
-    let (mut runner, ()) = TestingRunner::new(move || screen(&plugin), WINDOW.into(), |_| (), 1.);
+    let (mut runner, ()) =
+        TestingRunner::new(move || screen(&plugin, None), WINDOW.into(), |_| (), 1.);
     runner.poll(Duration::from_millis(10), Duration::from_millis(300));
     runner
 }
