@@ -134,6 +134,7 @@ pub(crate) enum PendingCall {
         plugin_version: u32,
         fields: Vec<Field>,
         arguments: Vec<Argument>,
+        first: Drawing,
     },
 }
 
