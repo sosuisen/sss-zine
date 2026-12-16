@@ -36,6 +36,7 @@ mod leaving;
 mod menu_bar;
 mod menu_corners;
 mod mouse;
+mod object_opacity;
 mod object_panel;
 mod opening;
 mod overwriting;
