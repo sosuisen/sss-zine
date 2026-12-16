@@ -1,0 +1,328 @@
+use std::time::Duration;
+
+use freya::prelude::*;
+use freya_testing::prelude::*;
+use tempfile::TempDir;
+
+use super::format_dialog::drag;
+use super::format_spacing::input;
+use super::object_opacity::{
+    BACK, Kind, LOWER, UPPER, assert_near_color, file_with_look, opened, sheet_colors,
+};
+use super::object_panel::panel_area;
+use super::opacity_field::line_texts;
+use super::saving::FakeDialog;
+use super::selection::click_item;
+use super::sheet_view::{Area, area_of, label_area, painted_color};
+use super::text::click;
+use super::typing::{shown_texts, type_characters};
+
+const OPACITY: &str = "不透明度";
+const NAMES: [&str; 3] = ["通常", "乗算", "スクリーン"];
+const CURRENT_ROW_COLOR: [u8; 3] = [210, 230, 255];
+
+struct Menu {
+    shown: String,
+    is_disabled: bool,
+    area: Area,
+}
+
+fn blend_menu(runner: &TestingRunner) -> Menu {
+    let panel = panel_area(runner);
+    let mut menus = runner
+        .find_many(|node, element| {
+            let builder = &element.accessibility().builder;
+            let area = area_of(&node);
+            let shown = builder.label().unwrap_or_default();
+            let is_blend = shown.is_empty() || NAMES.contains(&shown);
+            (builder.role() == AccessibilityRole::ComboBox
+                && is_blend
+                && panel.contains(area.center()))
+            .then(|| Menu {
+                shown: builder.label().unwrap_or_default().to_owned(),
+                is_disabled: builder.is_disabled(),
+                area,
+            })
+        })
+        .into_iter();
+    let menu = menus.next().expect("missing the blend menu");
+    assert!(menus.next().is_none(), "more than one blend menu");
+    menu
+}
+
+struct Row {
+    name: String,
+    area: Area,
+}
+
+fn rows(runner: &TestingRunner) -> Vec<Row> {
+    let mut rows: Vec<Row> = runner.find_many(|node, element| {
+        if element.accessibility().builder.role() != AccessibilityRole::ListBoxOption {
+            return None;
+        }
+        let label = Label::try_downcast(element)?;
+        Some(Row {
+            name: label.text.to_string(),
+            area: area_of(&node),
+        })
+    });
+    rows.sort_by(|a, b| a.area.top.total_cmp(&b.area.top));
+    rows
+}
+
+fn list_area(runner: &TestingRunner) -> Area {
+    runner
+        .find(|node, element| {
+            (element.accessibility().builder.role() == AccessibilityRole::ListBox)
+                .then(|| area_of(&node))
+        })
+        .expect("missing the blend list")
+}
+
+fn open_menu(runner: &mut TestingRunner) {
+    let center = blend_menu(runner).area.center();
+    click(runner, center);
+    runner.sync_and_update();
+}
+
+fn choose(runner: &mut TestingRunner, name: &str) {
+    open_menu(runner);
+    let row = rows(runner)
+        .into_iter()
+        .find(|row| row.name == name)
+        .unwrap_or_else(|| panic!("missing the row: {name}"));
+    click(runner, row.area.center());
+    runner.sync_and_update();
+}
+
+fn opened_with(dir: &TempDir, kind: Kind, blend: &str) -> TestingRunner {
+    let file = file_with_look(dir.path(), kind, &format!(r#""blend": "{blend}""#));
+    opened(dir, file, &FakeDialog::default())
+}
+
+// 合成方法のメニューは、不透明度の欄と同じ行の、欄の左にある。
+#[test]
+fn blend_menu_is_left_of_the_opacity_field() {
+    let dir = TempDir::new().unwrap();
+    let runner = opened_with(&dir, Kind::Image, "normal");
+
+    let menu = blend_menu(&runner).area;
+
+    let field = input(&runner, OPACITY).area;
+    assert!(menu.right() <= field.left, "{menu:?} {field:?}");
+    let middle = menu.center().1;
+    assert!(
+        field.top <= middle && middle <= field.bottom(),
+        "{menu:?} {field:?}"
+    );
+}
+
+// 何も選択していないとき、合成方法のメニューは空で、押せない。押しても一覧は開かない。オブジェクトを選択すると、押せるようになり、そのオブジェクトの合成方法の名前を表示する。
+#[test]
+fn blend_menu_shows_the_blend_mode_of_the_selected_object() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened_with(&dir, Kind::Image, "multiply");
+    let unselected = blend_menu(&runner);
+    open_menu(&mut runner);
+    let rows_when_unselected = rows(&runner).len();
+
+    click_item(&mut runner, 0);
+    let upper = blend_menu(&runner);
+    click_item(&mut runner, 1);
+    let lower = blend_menu(&runner);
+
+    assert!(unselected.is_disabled);
+    assert_eq!(unselected.shown, "");
+    assert_eq!(rows_when_unselected, 0);
+    assert!(!upper.is_disabled);
+    assert_eq!(
+        (upper.shown.as_str(), lower.shown.as_str()),
+        ("乗算", "通常")
+    );
+}
+
+// メニューを押すと一覧が開き、「通常」「乗算」「スクリーン」が、上からこの順に、一覧の中に並ぶ。今の合成方法の行だけに、薄い青の印が付く。
+#[test]
+fn opened_menu_lists_normal_multiply_and_screen() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened_with(&dir, Kind::Image, "multiply");
+    click_item(&mut runner, 0);
+
+    open_menu(&mut runner);
+
+    let rows = rows(&runner);
+    let list = list_area(&runner);
+    let names: Vec<&str> = rows.iter().map(|row| row.name.as_str()).collect();
+    assert_eq!(names, NAMES);
+    for row in &rows {
+        assert!(
+            list.contains((row.area.left, row.area.bottom())),
+            "{list:?} {:?}",
+            row.area
+        );
+    }
+    let marks: Vec<bool> = rows
+        .iter()
+        .map(|row| {
+            let at = (list.left + 4., row.area.center().1);
+            painted_color(&mut runner, at) == CURRENT_ROW_COLOR
+        })
+        .collect();
+    assert_eq!(marks, [false, true, false]);
+}
+
+// テキストオブジェクトを選択したまま一覧を開いても、一覧は開いたままで、打った文字はテキストオブジェクトに入らない。
+#[test]
+fn open_list_keeps_open_and_keeps_keys_out_of_the_selected_text() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened_with(&dir, Kind::Text, "normal");
+    click_item(&mut runner, 0);
+    runner.sync_and_update();
+
+    open_menu(&mut runner);
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    type_characters(&mut runner, "a");
+
+    assert_eq!(rows(&runner).len(), 3);
+    assert_eq!(shown_texts(&runner)[0].characters, "HHHH");
+}
+
+// 一覧で「スクリーン」を選ぶと、選択しているオブジェクトがスクリーンで描かれる。メニューと、項目の1行目に「スクリーン」と出て、ほかの項目は変わらない。一覧は閉じる。
+#[test]
+fn chosen_blend_mode_is_given_to_the_selected_object() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened_with(&dir, Kind::Image, "normal");
+    click_item(&mut runner, 0);
+
+    choose(&mut runner, "スクリーン");
+
+    let screen = |under: [u8; 3]| {
+        [0, 1, 2].map(|i| {
+            (255. - (255. - f32::from(UPPER[i])) * (255. - f32::from(under[i])) / 255.).round()
+                as u8
+        })
+    };
+    let (over_lower, over_back) = sheet_colors(&mut runner, 1.);
+    assert_near_color(over_lower, screen(LOWER), "over the lower");
+    assert_near_color(over_back, screen(BACK), "over the back");
+    assert_eq!(blend_menu(&runner).shown, "スクリーン");
+    assert_eq!(line_texts(&runner, 0)[0], "100% スクリーン");
+    assert_eq!(line_texts(&runner, 1)[0], "100% 通常");
+    assert!(rows(&runner).is_empty());
+}
+
+// 開いた一覧は、オブジェクトパネルの中に収まる。一覧はメニューのすぐ下に出て、角のない四角である。
+#[test]
+fn open_list_is_inside_the_panel_below_the_menu() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened_with(&dir, Kind::Image, "normal");
+    click_item(&mut runner, 0);
+    let menu = blend_menu(&runner).area;
+
+    open_menu(&mut runner);
+
+    let list = list_area(&runner);
+    let panel = panel_area(&runner);
+    assert!(
+        panel.left <= list.left && list.right() <= panel.right(),
+        "{list:?} {panel:?}"
+    );
+    assert!(list.bottom() <= panel.bottom(), "{list:?} {panel:?}");
+    assert!(
+        menu.bottom() <= list.top && list.top - menu.bottom() < 4.,
+        "{menu:?} {list:?}"
+    );
+}
+
+// 「文字の書式」と「描画オプション」のダイアログを、メニューのすぐ下に動かしても、開いた一覧は、ダイアログより上に出て、行を選べる。テキストオブジェクトを選択したまま一覧を開いても、一覧は閉じない。
+#[test]
+fn open_list_is_above_the_options_dialogs() {
+    for (kind, title) in [
+        (Kind::Text, "文字の書式"),
+        (Kind::Drawing, "描画オプション"),
+    ] {
+        let dir = TempDir::new().unwrap();
+        let mut runner = opened_with(&dir, kind, "normal");
+        click_item(&mut runner, 0);
+        runner.sync_and_update();
+        let menu = blend_menu(&runner).area;
+        let title_area = label_area(&runner, |text| text == title)
+            .unwrap_or_else(|| panic!("missing the dialog: {title}"));
+        let to = (menu.left, menu.bottom() + 30.);
+        let by = (to.0 - title_area.left, to.1 - title_area.center().1);
+        drag(&mut runner, title_area.center(), by, true);
+        let row_place = (menu.left + 10., menu.bottom() + 40.);
+        let dialog = dialog_of(&runner, title);
+        assert!(
+            dialog.contains(row_place),
+            "{title}: {dialog:?} {row_place:?}"
+        );
+
+        choose(&mut runner, "乗算");
+
+        assert_eq!(blend_menu(&runner).shown, "乗算", "{title}");
+    }
+}
+
+fn dialog_of(runner: &TestingRunner, title: &str) -> Area {
+    runner
+        .find(|node, element| {
+            let accessibility = element.accessibility();
+            (accessibility.builder.role() == AccessibilityRole::Dialog
+                && accessibility.builder.label() == Some(title))
+            .then(|| area_of(&node))
+        })
+        .unwrap_or_else(|| panic!("missing the dialog: {title}"))
+}
+
+type Closer = fn(&mut TestingRunner);
+
+// 一覧が開いている間に、一覧の外を押すか、メニューをもう一度押すか、EscかEnterを押すと、一覧は閉じる。合成方法は変わらず、オブジェクトは選択されたままである。
+#[test]
+fn open_list_closes_without_changing_the_blend_mode() {
+    let closers: [(&str, Closer); 4] = [
+        ("press outside", |runner| {
+            let title =
+                label_area(runner, |text| text == "オブジェクト").expect("missing the title");
+            click(runner, title.center());
+        }),
+        ("press the menu", |runner| {
+            let center = blend_menu(runner).area.center();
+            click(runner, center);
+        }),
+        ("escape", |runner| {
+            runner.press_key(Key::Named(NamedKey::Escape));
+        }),
+        ("enter", |runner| {
+            runner.press_key(Key::Named(NamedKey::Enter));
+        }),
+    ];
+    for (name, close) in closers {
+        let dir = TempDir::new().unwrap();
+        let mut runner = opened_with(&dir, Kind::Image, "multiply");
+        click_item(&mut runner, 0);
+        open_menu(&mut runner);
+        assert_eq!(rows(&runner).len(), 3, "{name}");
+
+        close(&mut runner);
+        runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+
+        assert!(rows(&runner).is_empty(), "{name}");
+        assert_eq!(blend_menu(&runner).shown, "乗算", "{name}");
+    }
+}
+
+// テキストオブジェクトを選択したまま一覧で合成方法を選ぶと、フォーカスはテキストオブジェクトに戻り、その後に打った文字は、テキストオブジェクトの文字に足される。
+#[test]
+fn focus_returns_to_the_text_object_after_choosing() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened_with(&dir, Kind::Text, "normal");
+    click_item(&mut runner, 0);
+    runner.sync_and_update();
+
+    choose(&mut runner, "乗算");
+    runner.sync_and_update();
+    type_characters(&mut runner, "a");
+
+    assert_eq!(line_texts(&runner, 0)[1], "HHHHa");
+}

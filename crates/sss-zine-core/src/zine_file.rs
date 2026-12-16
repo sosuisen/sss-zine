@@ -13,8 +13,8 @@ use serde_json::Number;
 use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 use crate::{
-    BackgroundImage, BackgroundPlacement, DrawingObject, ImageObject, LetterSpacing, LineHeight,
-    Object, ObjectId, Opacity, RgbColor, Sheet, SheetSize, TextAlign, TextObject,
+    BackgroundImage, BackgroundPlacement, BlendMode, DrawingObject, ImageObject, LetterSpacing,
+    LineHeight, Object, ObjectId, Opacity, RgbColor, Sheet, SheetSize, TextAlign, TextObject,
     image_object::DecodedImage,
     text_format::TextFormat,
     text_shadow::{ShadowBlur, ShadowOffset, TextShadow},
@@ -170,12 +170,15 @@ impl ArgumentEntry {
 struct LookEntry {
     #[serde(default)]
     opacity: Option<u32>,
+    #[serde(default)]
+    blend: Option<String>,
 }
 
 impl LookEntry {
     fn of(object: &Object) -> Self {
         Self {
             opacity: Some(object.opacity().get()),
+            blend: Some(object.blend().name().to_owned()),
         }
     }
 
@@ -183,6 +186,13 @@ impl LookEntry {
         self.opacity
             .map_or(Ok(Opacity::FULL), Opacity::new)
             .map_err(|_| ReadZineError::Invalid)
+    }
+
+    fn blend(&self) -> Result<BlendMode, ReadZineError> {
+        self.blend
+            .as_deref()
+            .map_or(Some(BlendMode::Normal), BlendMode::from_name)
+            .ok_or(ReadZineError::Invalid)
     }
 }
 
@@ -507,6 +517,7 @@ fn object_of(
                 x,
                 y,
                 opacity: look.opacity()?,
+                blend: look.blend()?,
             }))
         }
         ObjectEntry::Image {
@@ -534,6 +545,7 @@ fn object_of(
                 pixel_height,
                 pixels,
                 opacity: look.opacity()?,
+                blend: look.blend()?,
             }))
         }
         ObjectEntry::Text {
@@ -567,6 +579,7 @@ fn object_of(
             x,
             y,
             opacity: look.opacity()?,
+            blend: look.blend()?,
         })),
     }
 }
