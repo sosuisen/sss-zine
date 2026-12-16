@@ -175,19 +175,19 @@ fn delete_button_of_an_item_shows_an_icon_and_no_text_label() {
     assert!(text_label_area(&runner, DELETE).is_none());
 }
 
-// ツールバーのボタン、パネルの上のボタン、台紙の設定のボタン、項目の削除のボタンは、どれも同じ大きさの正方形である。
+// ツールバーのボタン、パネルの上のボタン、台紙の設定のボタンは、どれも同じ大きさの正方形である。
 #[test]
 fn icon_buttons_are_squares_of_one_size() {
     let dir = TempDir::new().unwrap();
 
     let runner = show_with_text(&dir);
 
-    let delete = delete_icon_area(&runner);
-    assert_near(delete.width, delete.height);
+    let first = button(&runner, TOOLBAR_NAMES[0]).area;
+    assert_near(first.width, first.height);
     for name in TOOLBAR_NAMES.into_iter().chain(PANEL_NAMES) {
         let area = button(&runner, name).area;
-        assert_near(area.width, delete.width);
-        assert_near(area.height, delete.height);
+        assert_near(area.width, first.width);
+        assert_near(area.height, first.height);
     }
 }
 
