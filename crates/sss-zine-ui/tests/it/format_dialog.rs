@@ -654,20 +654,20 @@ fn shrinking_the_window_height_brings_the_dialog_up() {
     assert!(dialog.top <= title.top && title.top < low, "{title:?}");
 }
 
-// Escを押すと、書式のダイアログが閉じる。
+// Escを押しても、書式のダイアログは閉じない。
 #[test]
-fn escape_closes_the_dialog() {
+fn escape_keeps_the_dialog() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir, &FakeDialog::default());
 
     press_escape(&mut runner);
 
-    assert!(!is_dialog_shown(&runner));
+    assert!(is_dialog_shown(&runner));
 }
 
-// 文字の色のコードの欄にフォーカスがあるときにEscを押すと、書式のダイアログは閉じない。次のEscで閉じる。
+// 文字の色のコードの欄にフォーカスがあるときにEscを押しても、書式のダイアログは閉じない。次のEscでも閉じない。
 #[test]
-fn escape_with_the_text_color_code_focused_keeps_the_dialog_once() {
+fn escape_with_the_text_color_code_focused_keeps_the_dialog() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir, &FakeDialog::default());
     let code = group_area(&runner, "文字の色のコード").unwrap().center();
@@ -677,10 +677,10 @@ fn escape_with_the_text_color_code_focused_keeps_the_dialog_once() {
     assert!(is_dialog_shown(&runner));
     press_escape(&mut runner);
 
-    assert!(!is_dialog_shown(&runner));
+    assert!(is_dialog_shown(&runner));
 }
 
-// 台紙の設定のダイアログが書式のダイアログの上に出ているときにEscを1回押すと、台紙の設定のダイアログだけが閉じる。次のEscで、書式のダイアログが閉じる。
+// 台紙の設定のダイアログが書式のダイアログの上に出ているときにEscを1回押すと、台紙の設定のダイアログだけが閉じる。次のEscでも、書式のダイアログは閉じない。
 #[test]
 fn escape_closes_only_the_settings_dialog_over_the_format_dialog() {
     let dir = TempDir::new().unwrap();
@@ -694,7 +694,7 @@ fn escape_closes_only_the_settings_dialog_over_the_format_dialog() {
     assert!(label_area(&runner, |text| text == SETTINGS_TITLE).is_none());
     assert!(is_dialog_shown(&runner));
     press_escape(&mut runner);
-    assert!(!is_dialog_shown(&runner));
+    assert!(is_dialog_shown(&runner));
 }
 
 // 保存を確かめるダイアログが書式のダイアログの上に出ているときにEscを1回押すと、確かめるダイアログだけが閉じる。書式のダイアログは残る。
@@ -711,15 +711,15 @@ fn escape_closes_only_the_question_over_the_format_dialog() {
     assert!(is_dialog_shown(&runner));
 }
 
-// Escを2回、描き直す前にまとめて押しても、止まらない。書式のダイアログは閉じる。
+// Escを2回、描き直す前にまとめて押しても、止まらない。書式のダイアログは閉じない。
 #[test]
-fn escape_twice_in_one_batch_closes_the_dialog_without_panic() {
+fn escape_twice_in_one_batch_keeps_the_dialog_without_panic() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir, &FakeDialog::default());
 
     send_in_one_batch(&mut runner, vec![escape_down(), escape_down()]);
 
-    assert!(!is_dialog_shown(&runner));
+    assert!(is_dialog_shown(&runner));
 }
 
 pub(super) fn drag(runner: &mut TestingRunner, from: (f32, f32), by: (f32, f32), up: bool) {
@@ -871,13 +871,18 @@ fn the_format_and_settings_dialogs_list_no_child_twice_in_either_order() {
     let escape = |runner: &mut TestingRunner, updates: &mut Vec<TreeUpdate>| {
         updates.extend(updates_after(runner, vec![escape_down()]));
     };
+    let close_format = |runner: &mut TestingRunner, updates: &mut Vec<TreeUpdate>| {
+        let events = click_events(label_area(runner, |text| text == CLOSE).unwrap().center());
+        updates.extend(updates_after(runner, events));
+    };
 
     open_settings(&mut runner, &mut updates);
     escape(&mut runner, &mut updates);
     open_format(&mut runner, &mut updates);
     open_settings(&mut runner, &mut updates);
     escape(&mut runner, &mut updates);
-    escape(&mut runner, &mut updates);
+    close_format(&mut runner, &mut updates);
+    assert!(!is_dialog_shown(&runner));
     open_format(&mut runner, &mut updates);
     open_settings(&mut runner, &mut updates);
     escape(&mut runner, &mut updates);

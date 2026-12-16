@@ -498,9 +498,9 @@ fn fields_are_disabled_under_the_placement_dialog() {
     disabled_under(open_placement);
 }
 
-// 欄にフォーカスがあるときにEscを押すと、書式のダイアログは閉じない。フォーカスが外れるだけである。次のEscで閉じる。
+// 欄にフォーカスがあるときにEscを押しても、書式のダイアログは閉じない。フォーカスが外れるだけである。次のEscでも閉じない。
 #[test]
-fn escape_with_a_spacing_field_focused_keeps_the_dialog_once() {
+fn escape_with_a_spacing_field_focused_keeps_the_dialog() {
     for name in [LETTER_SPACING, LINE_HEIGHT] {
         let (_dir, mut runner) = with_dialog();
         focus(&mut runner, name);
@@ -509,7 +509,7 @@ fn escape_with_a_spacing_field_focused_keeps_the_dialog_once() {
         assert!(is_dialog_shown(&runner), "{name}");
         press_escape(&mut runner);
 
-        assert!(!is_dialog_shown(&runner), "{name}");
+        assert!(is_dialog_shown(&runner), "{name}");
     }
 }
 
@@ -638,7 +638,8 @@ fn the_spacing_fields_and_the_settings_dialog_list_no_child_twice_in_either_orde
     updates.extend(updates_after(&mut runner, vec![typed("5")]));
     press(&mut runner, &mut updates, SETTINGS);
     escape(&mut runner, &mut updates);
-    escape(&mut runner, &mut updates);
+    press(&mut runner, &mut updates, "閉じる");
+    assert!(!is_dialog_shown(&runner));
     let events = click_events(options_button(&runner).center());
     updates.extend(updates_after(&mut runner, events));
     press(&mut runner, &mut updates, SETTINGS);
