@@ -181,14 +181,19 @@ fn corner_handle_keeps_the_ratio_that_the_event_carries() {
     assert_eq!(frames(&model), [(400., 350., 300., 300.)]);
 }
 
-// 角のハンドルでは、渡した点を整数に丸めてから、比を保った幅と高さを決め、それぞれを整数に丸める。比が3対2で、右の辺を700.6へ動かすと、幅は301px、高さは200.67pxを丸めた201pxになる。
+// 角のハンドルでは、渡した点を0.01ピクセルに丸めてから、比を保った幅と高さを決め、それぞれを0.01ピクセルに丸める。比が3対2で、右の辺を700.704へ動かすと、幅は300.7px、高さは200.4666…pxを丸めた200.47pxになる。
 #[test]
-fn size_kept_in_ratio_is_rounded_to_whole_pixels() {
+fn size_kept_in_ratio_is_rounded_to_hundredths() {
     let mut model = model_with_image();
 
-    resize(&mut model, ResizeHandle::BottomRight, (700.6, 0.), (3., 2.));
+    resize(
+        &mut model,
+        ResizeHandle::BottomRight,
+        (700.704, 0.),
+        (3., 2.),
+    );
 
-    assert_eq!(frames(&model), [(400., 350., 301., 201.)]);
+    assert_eq!(frames(&model), [(400., 350., 300.7, 200.47)]);
 }
 
 // 整数で表せないほど遠い点へ角のハンドルを動かしても、値は一周せず、表せる端で止まる。

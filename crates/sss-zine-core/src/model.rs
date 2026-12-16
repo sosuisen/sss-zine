@@ -1153,10 +1153,7 @@ impl SelectedObject<'_> {
     pub fn handle(&mut self, event: SelectedEvent) {
         match event {
             SelectedEvent::Dragged { x, y } => {
-                self.object_mut().move_to(
-                    Hundredths::from_pixels(i64::from(x.round() as i32)),
-                    Hundredths::from_pixels(i64::from(y.round() as i32)),
-                );
+                self.object_mut().drag_to(x, y);
                 self.model.artist_acted();
             }
             SelectedEvent::DeselectPressed => {

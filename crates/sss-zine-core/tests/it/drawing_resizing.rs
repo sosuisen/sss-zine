@@ -35,7 +35,7 @@ fn side_handle_of_a_drawing_stretches_only_its_own_direction() {
 
     resize(&mut model, ResizeHandle::Right, (640.4, 999.), (200., 100.));
 
-    assert_eq!(frames(&model), [(400., 350., 240., 100.)]);
+    assert_eq!(frames(&model), [(400., 350., 240.4, 100.)]);
     assert_eq!(drawings_of(&model)[0].svg(), added.svg());
 }
 
