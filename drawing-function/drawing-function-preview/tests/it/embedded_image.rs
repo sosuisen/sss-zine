@@ -1,4 +1,8 @@
-use std::{io::Write, path::PathBuf, time::Duration};
+use std::{
+    io::Write,
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 use drawing_function_preview::{model::Plugin, screen};
 use drawing_function_sdk::{Argument, Arguments, Draw, Field, Invalid};
@@ -23,6 +27,7 @@ const AT_THE_LIMIT: u8 = 2;
 const OUTSIDE_FILE: u8 = 3;
 const OUTSIDE_PATH: u8 = 4;
 const NO_DATA: u8 = 5;
+const TEXT: u8 = 6;
 
 struct Embedded<const CASE: u8>;
 
@@ -43,13 +48,15 @@ impl<const CASE: u8> Arguments for Embedded<CASE> {
 impl<const CASE: u8> Draw for Embedded<CASE> {
     fn draw(&self) -> Result<String, Invalid> {
         Ok(match CASE {
-            RED_AND_BLUE => svg(&image_element(&data_url(&red_and_blue_png()))),
+            RED_AND_BLUE => svg(&format!(
+                r#"<image x="50" width="50" height="25" xlink:href="{}"/>"#,
+                data_url(&red_and_blue_png())
+            )),
             OVER_THE_LIMIT => black_image_beside_a_red_rect(4097, 4096),
             AT_THE_LIMIT => black_image_beside_a_red_rect(4096, 4096),
-            OUTSIDE_FILE => svg(&image_element(
-                &format!("file:///{}", red_png_file().display()).replace('\\', "/"),
-            )),
-            OUTSIDE_PATH => svg(&image_element(&red_png_file().display().to_string())),
+            OUTSIDE_FILE => image_beside_a_red_rect(&file_url(&red_png_path(CASE))),
+            OUTSIDE_PATH => image_beside_a_red_rect(&red_png_path(CASE).display().to_string()),
+            TEXT => svg(r##"<text x="0" y="40" font-size="40" fill="#ff0000">MW</text>"##),
             _ => svg(
                 r##"<image width="50" height="50" xlink:href="data:image/png;base64"/><rect x="50" width="50" height="50" fill="#ff0000"/>"##,
             ),
@@ -61,10 +68,6 @@ fn svg(content: &str) -> String {
     format!(
         r#"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="100" height="50" viewBox="0 0 100 50">{content}</svg>"#
     )
-}
-
-fn image_element(href: &str) -> String {
-    format!(r#"<image width="100" height="50" xlink:href="{href}"/>"#)
 }
 
 fn data_url(png: &[u8]) -> String {
@@ -98,13 +101,36 @@ fn red_and_blue_png() -> Vec<u8> {
     png.into_inner()
 }
 
-fn red_png_file() -> PathBuf {
-    let path =
-        std::env::temp_dir().join(format!("sss-zine-preview-red-{}.png", std::process::id()));
+fn red_png_path(case: u8) -> PathBuf {
+    std::env::temp_dir().join(format!(
+        "sss-zine-preview-red-{}-{case}.png",
+        std::process::id()
+    ))
+}
+
+fn file_url(path: &Path) -> String {
+    let path = path.display().to_string().replace('\\', "/");
+    if path.starts_with('/') {
+        format!("file://{path}")
+    } else {
+        format!("file:///{path}")
+    }
+}
+
+fn image_beside_a_red_rect(href: &str) -> String {
+    svg(&format!(
+        r##"<image width="50" height="50" xlink:href="{href}"/><rect x="50" width="50" height="50" fill="#ff0000"/>"##
+    ))
+}
+
+fn show_with_a_red_png_file<const CASE: u8>() -> TestingRunner {
+    let path = red_png_path(CASE);
     image::RgbImage::from_pixel(10, 10, image::Rgb(RED))
         .save(&path)
         .unwrap();
-    path
+    let runner = show::<Embedded<CASE>>();
+    std::fs::remove_file(&path).unwrap();
+    runner
 }
 
 fn chunk(png: &mut Vec<u8>, kind: &[u8], data: &[u8]) {
@@ -132,10 +158,7 @@ fn black_png(width: u32, height: u32) -> Vec<u8> {
 }
 
 fn black_image_beside_a_red_rect(width: u32, height: u32) -> String {
-    svg(&format!(
-        r##"<image width="50" height="50" xlink:href="{}"/><rect x="50" width="50" height="50" fill="#ff0000"/>"##,
-        data_url(&black_png(width, height))
-    ))
+    image_beside_a_red_rect(&data_url(&black_png(width, height)))
 }
 
 fn show<T>() -> TestingRunner
@@ -153,6 +176,21 @@ fn painted_color(runner: &mut TestingRunner, at: (f32, f32)) -> [u8; 3] {
         .unwrap()
         .to_rgb8();
     picture.get_pixel(at.0 as u32, at.1 as u32).0
+}
+
+fn red_pixels_in_kept_frame(runner: &mut TestingRunner) -> usize {
+    let picture = image::load_from_memory(runner.render().as_bytes())
+        .unwrap()
+        .to_rgb8();
+    picture
+        .enumerate_pixels()
+        .filter(|(x, y, pixel)| {
+            (FRAME_LEFT..FRAME_LEFT + FRAME_WIDTH).contains(&(*x as f32))
+                && (KEPT_FRAME_TOP..KEPT_FRAME_TOP + KEPT_FRAME_HEIGHT).contains(&(*y as f32))
+                && pixel.0[0] > 128
+                && pixel.0[1] < 128
+        })
+        .count()
 }
 
 fn in_kept_frame(x: f32, y: f32) -> (f32, f32) {
@@ -179,45 +217,42 @@ fn press_stretch(runner: &mut TestingRunner) {
     runner.poll(Duration::from_millis(10), Duration::from_millis(300));
 }
 
-// `data:`で埋め込んだPNGの画像は、枠の中の、SVGが置いた位置に描かれる。左半分が赤、右半分が青の20×10の画像は、枠の左半分を赤く、右半分を青くする。
+// `data:`で埋め込んだPNGの画像は、枠の中の、SVGが置いた位置に描かれる。左半分が赤、右半分が青の20×10の画像をSVGの右上に置くと、枠の右上が赤と青になり、ほかは白い。
 #[test]
 fn an_embedded_png_is_drawn_where_the_svg_places_it_in_the_frame() {
     let mut runner = show::<Embedded<RED_AND_BLUE>>();
 
-    for y in [0.1, 0.5, 0.9] {
-        assert_eq!(painted_color(&mut runner, in_kept_frame(0.1, y)), RED);
-        assert_eq!(painted_color(&mut runner, in_kept_frame(0.4, y)), RED);
-        assert_eq!(painted_color(&mut runner, in_kept_frame(0.6, y)), BLUE);
-        assert_eq!(painted_color(&mut runner, in_kept_frame(0.9, y)), BLUE);
+    for y in [0.05, 0.45] {
+        assert_eq!(painted_color(&mut runner, in_kept_frame(0.55, y)), RED);
+        assert_eq!(painted_color(&mut runner, in_kept_frame(0.7, y)), RED);
+        assert_eq!(painted_color(&mut runner, in_kept_frame(0.8, y)), BLUE);
+        assert_eq!(painted_color(&mut runner, in_kept_frame(0.95, y)), BLUE);
+        assert_eq!(painted_color(&mut runner, in_kept_frame(0.25, y)), WHITE);
     }
+    assert_eq!(painted_color(&mut runner, in_kept_frame(0.75, 0.75)), WHITE);
 }
 
-// 枠を窓に伸ばすと、埋め込んだ画像も、枠と同じに伸びる。左半分が赤、右半分が青の画像は、伸びた枠の上から下まで、左半分を赤く、右半分を青くする。
+// 枠を窓に伸ばすと、埋め込んだ画像も、枠と同じに伸びる。SVGの右上に置いた、左半分が赤、右半分が青の画像は、伸びた枠の右上の4分の1を、上から下まで埋める。
 #[test]
 fn an_embedded_image_stretches_with_the_frame() {
     let mut runner = show::<Embedded<RED_AND_BLUE>>();
 
     press_stretch(&mut runner);
 
-    for y in [0.05, 0.5, 0.95] {
-        let top = STRETCHED_FRAME_TOP + STRETCHED_FRAME_HEIGHT * y;
-        assert_eq!(
-            painted_color(&mut runner, (FRAME_LEFT + FRAME_WIDTH * 0.1, top)),
-            RED
-        );
-        assert_eq!(
-            painted_color(&mut runner, (FRAME_LEFT + FRAME_WIDTH * 0.4, top)),
-            RED
-        );
-        assert_eq!(
-            painted_color(&mut runner, (FRAME_LEFT + FRAME_WIDTH * 0.6, top)),
-            BLUE
-        );
-        assert_eq!(
-            painted_color(&mut runner, (FRAME_LEFT + FRAME_WIDTH * 0.9, top)),
-            BLUE
-        );
+    let at = |x: f32, y: f32| {
+        (
+            FRAME_LEFT + FRAME_WIDTH * x,
+            STRETCHED_FRAME_TOP + STRETCHED_FRAME_HEIGHT * y,
+        )
+    };
+    for y in [0.03, 0.47] {
+        assert_eq!(painted_color(&mut runner, at(0.55, y)), RED);
+        assert_eq!(painted_color(&mut runner, at(0.7, y)), RED);
+        assert_eq!(painted_color(&mut runner, at(0.8, y)), BLUE);
+        assert_eq!(painted_color(&mut runner, at(0.95, y)), BLUE);
+        assert_eq!(painted_color(&mut runner, at(0.25, y)), WHITE);
     }
+    assert_eq!(painted_color(&mut runner, at(0.75, 0.53)), WHITE);
 }
 
 // 埋め込んだ画像の画素の数が上限（4096×4096）を超えると、その画像だけを描かず、SVGのほかの部分は描く。4097×4096の黒い画像の場所は白く、右の長方形は赤い。
@@ -238,20 +273,22 @@ fn an_embedded_image_of_the_pixel_limit_is_drawn() {
     assert_eq!(painted_color(&mut runner, in_kept_frame(0.75, 0.5)), RED);
 }
 
-// SVGが`file:`のURLで外のファイルを指す画像は、描かれない。
+// SVGが`file:`のURLで外のファイルを指す画像は、描かれず、SVGのほかの部分は描かれる。
 #[test]
-fn an_image_in_an_outside_file_url_is_not_drawn() {
-    let mut runner = show::<Embedded<OUTSIDE_FILE>>();
+fn an_image_in_an_outside_file_url_is_not_drawn_but_the_rest_is() {
+    let mut runner = show_with_a_red_png_file::<OUTSIDE_FILE>();
 
-    assert_eq!(painted_color(&mut runner, in_kept_frame(0.5, 0.5)), WHITE);
+    assert_eq!(painted_color(&mut runner, in_kept_frame(0.25, 0.5)), WHITE);
+    assert_eq!(painted_color(&mut runner, in_kept_frame(0.75, 0.5)), RED);
 }
 
-// SVGがファイルのパスで外のファイルを指す画像は、描かれない。
+// SVGがファイルのパスで外のファイルを指す画像は、描かれず、SVGのほかの部分は描かれる。
 #[test]
-fn an_image_at_an_outside_path_is_not_drawn() {
-    let mut runner = show::<Embedded<OUTSIDE_PATH>>();
+fn an_image_at_an_outside_path_is_not_drawn_but_the_rest_is() {
+    let mut runner = show_with_a_red_png_file::<OUTSIDE_PATH>();
 
-    assert_eq!(painted_color(&mut runner, in_kept_frame(0.5, 0.5)), WHITE);
+    assert_eq!(painted_color(&mut runner, in_kept_frame(0.25, 0.5)), WHITE);
+    assert_eq!(painted_color(&mut runner, in_kept_frame(0.75, 0.5)), RED);
 }
 
 // `;base64`のあとにカンマもデータもない`data:`の画像は、描かれず、SVGのほかの部分は描かれる。プレビューは落ちない。
@@ -261,4 +298,12 @@ fn an_embedded_image_without_its_data_is_not_drawn_but_the_rest_is() {
 
     assert_eq!(painted_color(&mut runner, in_kept_frame(0.25, 0.5)), WHITE);
     assert_eq!(painted_color(&mut runner, in_kept_frame(0.75, 0.5)), RED);
+}
+
+// SVGの文字は、プレビューでも描かれない。アプリと同じに、Skiaにフォントを渡さない。
+#[test]
+fn text_in_the_svg_is_not_drawn() {
+    let mut runner = show::<Embedded<TEXT>>();
+
+    assert_eq!(red_pixels_in_kept_frame(&mut runner), 0);
 }
