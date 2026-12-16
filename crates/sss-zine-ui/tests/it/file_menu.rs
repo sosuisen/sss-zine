@@ -1,10 +1,4 @@
-use std::{
-    cell::Cell,
-    fs,
-    path::Path,
-    rc::Rc,
-    time::{Duration, Instant},
-};
+use std::{cell::Cell, fs, path::Path, rc::Rc, time::Instant};
 
 use freya::prelude::*;
 use freya_testing::{TestingNode, prelude::*};
@@ -21,6 +15,7 @@ use super::sheet_view::{
 };
 use super::text::{add_sample_text, click, items, labelled_areas, text_areas};
 use super::typing::type_characters;
+use super::waiting::settle;
 
 const FILE: &str = "ファイル";
 const NEW: &str = "新規...";
@@ -476,7 +471,7 @@ fn click_width_field(runner: &mut TestingRunner) {
         .find(|field| field.center.1 > 150.)
         .expect("missing the width field");
     runner.click_cursor(width.center);
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    settle(runner);
 }
 
 // テキストオブジェクトを選んだまま「新規...」のダイアログの入力欄に数字を打っても、テキストオブジェクトの文字は変わらない。「キャンセル」の後も、変わらない。
