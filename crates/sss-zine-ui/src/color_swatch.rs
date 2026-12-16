@@ -62,26 +62,26 @@ impl KeyExt for CurrentColorPicker {
 impl Component for CurrentColorPicker {
     fn render(&self) -> impl IntoElement {
         let value = rgb_of(self.value);
-        let mut picked = use_state(|| None::<RgbColor>);
-        let mut start = use_state(|| value);
+        let mut known = use_state(|| None::<RgbColor>);
+        let mut generation = use_state(|| 0_u32);
         use_side_effect_with_deps(&value, move |&value| {
-            if *picked.peek() != Some(value) {
-                start.set(value);
-                picked.set(None);
+            if *known.peek() != Some(value) {
+                *generation.write() += 1;
+                known.set(Some(value));
             }
         });
-        let start = if *picked.peek() == Some(value) {
-            *start.peek()
+        let generation = if *known.peek() == Some(value) {
+            *generation.peek()
         } else {
-            value
+            *generation.peek() + 1
         };
         let on_change = self.on_change.clone();
         ColorPicker::new(move |color: Color| {
-            picked.set(Some(rgb_of(color)));
+            known.set(Some(rgb_of(color)));
             on_change.call(color);
         })
         .value(self.value)
-        .key(start.to_hex())
+        .key(generation)
     }
 
     fn render_key(&self) -> DiffKey {
