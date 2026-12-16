@@ -4,7 +4,7 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
     FileDialogs, PressedInside, dialog_frame,
-    icon_button::{Icon, IconButton},
+    icon_button::{Icon, IconButton, icon},
     random_number, send, top_overlay,
 };
 
@@ -12,6 +12,9 @@ const NO_FUNCTIONS: &str = "描画関数がありません";
 const UNUSABLE: &str = "このプラグインは使えません。";
 const NOT_DRAWN: &str = "図形を描けませんでした。";
 const DISABLED_COLOR: (u8, u8, u8) = (160, 160, 160);
+const OPENS_A_SUBMENU: &str = "サブメニューを開く";
+const MARK_SIZE: f32 = 12.;
+const MARK_ROOM: f32 = 24.;
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct ShapeMenuState {
@@ -147,7 +150,42 @@ impl Actions {
     }
 }
 
+fn folder_label(name: String) -> Rect {
+    rect()
+        .horizontal()
+        .child(name)
+        .child(rect().width(Size::px(MARK_ROOM)))
+}
+
+fn folder_mark(name: &str) -> Rect {
+    let padding = MenuItem::new().get_padding();
+    rect()
+        .position(
+            Position::new_absolute()
+                .top(padding.top())
+                .right(padding.right()),
+        )
+        .horizontal()
+        .cross_align(Alignment::Center)
+        .interactive(false)
+        .child(
+            label()
+                .width(Size::px(0.))
+                .max_lines(1)
+                .text(name.to_owned()),
+        )
+        .child(
+            icon(Icon::Submenu, MARK_SIZE)
+                .theme_color()
+                .a11y_alt(OPENS_A_SUBMENU),
+        )
+}
+
 fn entry_element(entry: Entry, actions: Actions, inside: &PressedInside) -> Element {
+    let mark = match &entry {
+        Entry::Folder(name, _) => Some(folder_mark(name)),
+        Entry::Function { .. } => None,
+    };
     let item = match entry {
         Entry::Function { plugin, name } => MenuItem::new()
             .on_press({
@@ -157,7 +195,7 @@ fn entry_element(entry: Entry, actions: Actions, inside: &PressedInside) -> Elem
             .child(name)
             .into_element(),
         Entry::Folder(name, entries) => SubMenu::new()
-            .label(name)
+            .label(folder_label(name))
             .children(
                 entries
                     .into_iter()
@@ -172,6 +210,7 @@ fn entry_element(entry: Entry, actions: Actions, inside: &PressedInside) -> Elem
         .on_mouse_down(move |_| inside.mark())
         .on_press(|event: Event<PressEventData>| event.stop_propagation())
         .child(item)
+        .maybe_child(mark)
         .into_element()
 }
 
