@@ -215,3 +215,16 @@ fn frames_of_draws(effects: &[Effect]) -> Vec<Option<FrameSize>> {
         })
         .collect()
 }
+
+// 16384まで縮めた短い辺が1より小さくなるときは、短い辺を1にした大きさで、値の変更の`draw`が呼ばれる。
+#[test]
+fn draw_of_a_very_long_frame_carries_a_short_side_of_1() {
+    let (mut model, _) = model_with_a_drawing();
+    resize(&mut model, ResizeHandle::Right, (400_400., 0.), (200, 100));
+    resize(&mut model, ResizeHandle::Bottom, (0., 0.), (200, 100));
+    assert_eq!(frames(&model), [(400, 350, 400_000, 10)]);
+
+    let effects = change_value(&mut model, "points", Value::Integer(8));
+
+    assert_eq!(frames_of_draws(&effects), [FrameSize::new(16384, 1)]);
+}
