@@ -14,6 +14,7 @@ use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use super::accessibility::duplicate_children;
 use super::escape::escape_down;
+use super::format_spacing::dialog_area;
 use super::leaving::{press_answer, press_discard, press_new_sheet, press_open};
 use super::saving::{FakeDialog, press_save, show};
 use super::selection::click_item;
@@ -669,8 +670,8 @@ fn shrinking_the_window_height_brings_the_dialog_up() {
     });
     runner.sync_and_update();
 
-    let title = label_area(&runner, |text| text == TITLE).unwrap();
-    assert!((title.top - (100. - 40. + 8.)).abs() < 1., "{title:?}");
+    let dialog = dialog_area(&runner);
+    assert!((dialog.top - (100. - 40.)).abs() < 1., "{dialog:?}");
 }
 
 // Escを押すと、書式のダイアログが閉じる。

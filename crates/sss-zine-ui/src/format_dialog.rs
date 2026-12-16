@@ -6,7 +6,9 @@ use sss_zine_core::{
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
-    PressedInside, dismiss_button, is_dialog_escape, location_of,
+    PressedInside,
+    icon_button::{Icon, icon},
+    is_dialog_escape, location_of,
     object_options::ObjectOptions,
     shadow_fields::ShadowFields,
     spacing_fields::{LETTER_SPACING, LINE_HEIGHT, SpacingField, SpacingKind, SpacingValue},
@@ -19,6 +21,7 @@ const BOLD: &str = "太字";
 const ITALIC: &str = "斜体";
 const SHADOW: &str = "影";
 const WIDTH: f32 = 320.;
+const CLOSE_ICON_SIZE: f32 = 16.;
 const LAYER: i16 = 1000;
 const REACH: f32 = 40.;
 const SELECTED_COLOR: (u8, u8, u8) = (0, 120, 255);
@@ -218,30 +221,71 @@ impl Component for FormatDialog {
                     options.close();
                 }
             })
+            .child(title_bar(position, grab, options))
+            .child(body(selected, focuses, send, (spacing, shadow_fields)))
+    }
+}
+
+fn title_bar(
+    mut position: State<(f32, f32)>,
+    mut grab: State<Option<(f32, f32)>>,
+    options: ObjectOptions,
+) -> Rect {
+    rect()
+        .width(Size::fill())
+        .horizontal()
+        .content(Content::Flex)
+        .cross_align(Alignment::Center)
+        .spacing(8.)
+        .padding((4., 4., 4., 8.))
+        .background((70, 70, 70))
+        .color((255, 255, 255))
+        .cursor(CursorIcon::Move)
+        .on_pointer_down(move |event: Event<PointerEventData>| {
+            if event.is_primary() {
+                let at = location_of(&event);
+                let (left, top) = inside_window(*position.peek(), window_size());
+                position.set((left, top));
+                grab.set(Some((at.0 - left, at.1 - top)));
+            }
+        })
+        .child(label().width(Size::flex(1.)).max_lines(1).text(TITLE))
+        .child(CloseButton { options })
+}
+
+#[derive(PartialEq)]
+struct CloseButton {
+    options: ObjectOptions,
+}
+
+impl Component for CloseButton {
+    fn render(&self) -> impl IntoElement {
+        let mut is_hovered = use_state(|| false);
+        let options = self.options;
+        let background = if *is_hovered.read() {
+            (110, 110, 110)
+        } else {
+            (70, 70, 70)
+        };
+        let button = rect()
+            .a11y_role(AccessibilityRole::Button)
+            .padding(4.)
+            .corner_radius(4.)
+            .background(background)
+            .cursor(CursorIcon::Pointer)
+            .on_pointer_over(move |_| is_hovered.set_if_modified(true))
+            .on_pointer_out(move |_| is_hovered.set_if_modified(false))
+            .on_pointer_down(|event: Event<PointerEventData>| event.stop_propagation())
+            .on_press(move |event: Event<PressEventData>| {
+                event.stop_propagation();
+                options.close();
+            })
             .child(
-                rect()
-                    .width(Size::fill())
-                    .padding(8.)
-                    .background((70, 70, 70))
-                    .color((255, 255, 255))
-                    .cursor(CursorIcon::Move)
-                    .on_pointer_down(move |event: Event<PointerEventData>| {
-                        if event.is_primary() {
-                            let at = location_of(&event);
-                            let (left, top) = inside_window(*position.peek(), window_size());
-                            position.set((left, top));
-                            grab.set(Some((at.0 - left, at.1 - top)));
-                        }
-                    })
-                    .child(label().text(TITLE)),
-            )
-            .child(body(
-                selected,
-                focuses,
-                send,
-                options,
-                (spacing, shadow_fields),
-            ))
+                icon(Icon::Close, CLOSE_ICON_SIZE)
+                    .a11y_alt(CLOSE)
+                    .a11y_builder(|node| node.set_value(CLOSE)),
+            );
+        TooltipContainer::new(Tooltip::new_text(CLOSE)).child(button)
     }
 }
 
@@ -249,7 +293,6 @@ fn body(
     selected: Option<SelectedFormat>,
     focuses: FormatFocuses,
     send: impl Fn(TextSelectedEvent) + Copy + 'static,
-    options: ObjectOptions,
     (spacing, shadow_fields): (Rect, ShadowFields),
 ) -> Rect {
     let is_bold = selected.is_some_and(|selected| selected.is_bold);
@@ -278,11 +321,6 @@ fn body(
         .child(spacing)
         .child(shadow_choice(selected, focuses, send))
         .child(shadow_fields)
-        .child(
-            dismiss_button()
-                .on_press(move |_| options.close())
-                .child(CLOSE),
-        )
 }
 
 fn shadow_choice(
