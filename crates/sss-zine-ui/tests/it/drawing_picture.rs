@@ -4,6 +4,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use drawing_function_api::{check_svg_limits, limits};
 use freya_testing::prelude::*;
 use image::{Rgba, RgbaImage};
 use tempfile::TempDir;
@@ -418,6 +419,28 @@ fn embedded_image(bytes: &[u8], mime: &str) -> String {
         r#"<image width="10" height="10" xlink:href="data:image/{mime};base64,{}"/>"#,
         base64(bytes)
     ))
+}
+
+// 描く量の数え方が、5つの形式の見出しから読む幅と高さは、Skiaが読む幅と高さと同じである（ADR 016）。画像1つのSVGの描く量は、ルートと`<image>`の2に、Skiaが読む画素の数を400で割って切り上げた数を足したものになる。
+#[test]
+fn the_drawing_amount_reads_the_size_that_skia_reads_in_each_format() {
+    for (width, height) in [(37, 23), (255, 129)] {
+        let picture = RgbaImage::from_pixel(width, height, RED);
+        for (format, mime) in FORMATS {
+            let bytes = encoded(&picture, format);
+            let size = skia_safe::Codec::from_data(skia_safe::Data::new_copy(&bytes))
+                .unwrap()
+                .dimensions();
+            let pixels = u32::try_from(size.width * size.height).unwrap();
+
+            assert_eq!(
+                check_svg_limits(&embedded_image(&bytes, mime)),
+                Ok(2 + pixels.div_ceil(limits::SVG_IMAGE_WEIGHT)),
+                "{mime} {width}x{height}"
+            );
+            assert_eq!((size.width, size.height), (width as i32, height as i32));
+        }
+    }
 }
 
 // PNG、JPEG、WebP、GIF、BMPで埋め込んだ画像は、描く。赤い画像は、枠を赤くする。
