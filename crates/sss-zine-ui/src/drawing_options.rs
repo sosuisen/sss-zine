@@ -1,12 +1,14 @@
 use drawing_function_api::{ChoiceItem, Field, FieldType, Value};
 use freya::prelude::*;
 use sss_zine_core::{
-    DrawFailure, DrawingObject, DrawingPanel, DrawingSelectedEvent, Model, ObjectId, Selection,
+    DrawFailure, DrawingObject, DrawingPanel, DrawingSelectedEvent, Model, ObjectId, RgbColor,
+    RgbaColor, Selection,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
     FileDialogs,
+    color_panel::{ColorPanel, PanelColor},
     drawing_menu::{drawing_name, function_of},
     floating_dialog::{DialogPlace, floating_dialog},
     object_options::ObjectOptions,
@@ -63,6 +65,7 @@ pub(crate) struct DrawingOptionsDialog {
     pub(crate) target: DrawingTarget,
     pub(crate) options: ObjectOptions,
     pub(crate) place: DrawingOptionsPlace,
+    pub(crate) is_modal: bool,
 }
 
 impl Component for DrawingOptionsDialog {
@@ -76,12 +79,12 @@ impl Component for DrawingOptionsDialog {
             TITLE,
             place,
             self.options,
-            rect().maybe_child(content(model, target)),
+            rect().maybe_child(content(model, target, self.is_modal)),
         )
     }
 }
 
-fn content(model: &Model, target: DrawingTarget) -> Option<Rect> {
+fn content(model: &Model, target: DrawingTarget, is_modal: bool) -> Option<Rect> {
     let panel = model.drawing_panel()?;
     let drawing = model.selected_object()?.as_drawing()?;
     let (name, description) = title(model, drawing);
@@ -94,7 +97,7 @@ fn content(model: &Model, target: DrawingTarget) -> Option<Rect> {
             .maybe_child((!description.is_empty()).then(|| label().text(description)))
             .maybe_child(reason(panel).map(|reason| label().text(reason)))
             .children(panel_errors(panel))
-            .children(inputs(drawing.id(), panel, target)),
+            .children(inputs(drawing.id(), panel, target, is_modal)),
     )
 }
 
@@ -106,7 +109,12 @@ fn title(model: &Model, drawing: &DrawingObject) -> (String, String) {
     (drawing_name(model, drawing), description)
 }
 
-fn inputs(id: ObjectId, panel: &DrawingPanel, target: DrawingTarget) -> Vec<Element> {
+fn inputs(
+    id: ObjectId,
+    panel: &DrawingPanel,
+    target: DrawingTarget,
+    is_modal: bool,
+) -> Vec<Element> {
     let DrawingPanel::Fields(fields) = panel else {
         return Vec::new();
     };
@@ -121,6 +129,7 @@ fn inputs(id: ObjectId, panel: &DrawingPanel, target: DrawingTarget) -> Vec<Elem
                 value: value.clone(),
                 errors: errors_of(fields.failure.as_ref(), &field.name),
                 target,
+                is_modal,
             }
             .into_element()
         })
@@ -134,6 +143,7 @@ struct FieldInput {
     value: Value,
     errors: Vec<String>,
     target: DrawingTarget,
+    is_modal: bool,
 }
 
 impl Component for FieldInput {
@@ -155,9 +165,13 @@ impl Component for FieldInput {
         let is_seed = matches!(self.field.field_type, FieldType::Seed { .. });
         let input: Element = match &self.field.field_type {
             FieldType::Choice { items, .. } => choice(items, &self.value, &sender).into_element(),
-            FieldType::Color { .. } => {
-                color(self.id, &self.field.label, &self.value, sender.clone()).into_element()
-            }
+            FieldType::Color { .. } => color(
+                (self.id, self.is_modal),
+                &self.field.label,
+                &self.value,
+                sender.clone(),
+            )
+            .into_element(),
             _ => Input::new(setter)
                 .a11y_id(focus)
                 .on_pre_key_down(is_field_key)
@@ -301,33 +315,27 @@ fn random_button(sender: ValueSender) -> Button {
         .child(RANDOM)
 }
 
-fn color(id: ObjectId, name: &str, value: &Value, sender: ValueSender) -> Rect {
-    let code = match value {
-        Value::Color(code) => code.clone(),
-        _ => String::new(),
-    };
-    let opacity = code.get(6..8).unwrap_or("FF").to_owned();
-    let shown = code
-        .get(..6)
-        .and_then(|rgb| u32::from_str_radix(rgb, 16).ok())
-        .map_or(Color::WHITE, |rgb| {
-            let [_, red, green, blue] = rgb.to_be_bytes();
-            Color::from_rgb(red, green, blue)
-        });
+fn color(key: (ObjectId, bool), name: &str, value: &Value, sender: ValueSender) -> Rect {
+    let shown = match value {
+        Value::Color(code) => RgbaColor::parse(code).ok(),
+        _ => None,
+    }
+    .unwrap_or(RgbaColor::new(RgbColor::WHITE, u8::MAX));
     rect()
         .a11y_role(AccessibilityRole::Button)
         .a11y_alt(name.to_owned())
         .child(
-            ColorPicker::new(move |picked: Color| {
-                sender.send(Value::Color(format!(
-                    "{:02X}{:02X}{:02X}{opacity}",
-                    picked.r(),
-                    picked.g(),
-                    picked.b()
-                )));
-            })
-            .value(shown)
-            .key(id),
+            ColorPanel::new(
+                PanelColor {
+                    rgb: shown.rgb(),
+                    alpha: Some(shown.alpha()),
+                },
+                move |picked: PanelColor| {
+                    let code = RgbaColor::new(picked.rgb, picked.alpha.unwrap_or(u8::MAX)).to_hex();
+                    sender.send(Value::Color(code[1..].to_uppercase()));
+                },
+            )
+            .key(key),
         )
 }
 

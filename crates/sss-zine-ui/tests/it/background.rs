@@ -6,6 +6,7 @@ use sss_zine_ui::FileDialogs;
 use tempfile::TempDir;
 
 use super::background_image::is_disabled;
+use super::color_panel::square_at;
 use super::exporting::export;
 use super::saving::FakeDialog;
 use super::selection::frame_areas;
@@ -69,8 +70,8 @@ fn picker_area(runner: &TestingRunner) -> Area {
 fn pick_black(runner: &mut TestingRunner) {
     let picker = picker_area(runner);
     click(runner, (picker.left + 20., picker.top + 12.));
-    let swatch_right = picker.left + 40.;
-    click(runner, (swatch_right + 12., picker.top + 8. + 137.));
+    let at = square_at(runner, (0.02, 0.98));
+    click(runner, at);
     click_label(runner, "背景色");
 }
 
@@ -161,24 +162,6 @@ fn exported_png_is_painted_with_the_background() {
     assert_eq!(picture.get_pixel(0, 0).0, [0, 0, 128, 255]);
     assert_eq!(picture.get_pixel(599, 399).0, [0, 0, 128, 255]);
     assert_ne!(sheet_color(&mut runner), WHITE);
-}
-
-fn press_color_code(runner: &mut TestingRunner, code: &str) {
-    let picker = picker_area(runner);
-    click(runner, (picker.left + 20., picker.top + 12.));
-    click_label(runner, code);
-}
-
-// 台紙のサイズのダイアログで、色を選ぶ部品の色のコードを押すと、止まらずに、コピーのメニューが出る。
-#[test]
-fn color_code_in_the_sheet_size_dialog_opens_the_copy_menu() {
-    let dir = TempDir::new().unwrap();
-    write_settings(dir.path(), "#000080");
-    let mut runner = start_new_sheet(dir.path(), WINDOW, 1., cancelled_dialogs());
-
-    press_color_code(&mut runner, "#000080");
-
-    assert!(label_area(&runner, |text| text == "Copy as HEX").is_some());
 }
 
 // 台紙のサイズのダイアログで色を選んでから「キャンセル」を押すと、選んだ色は捨てられる。もう一度「新規作成」を押して「作成」を押すと、台紙は前回の色で描かれる。
@@ -426,5 +409,5 @@ fn picker_starts_from_the_typed_color_code() {
     let picker = picker_area(&runner);
     click(&mut runner, (picker.left + 20., picker.top + 12.));
 
-    assert_eq!(picker_code(&runner).as_deref(), Some("#0000FF"));
+    assert_eq!(picker_code(&runner).as_deref(), Some("#0000ff"));
 }

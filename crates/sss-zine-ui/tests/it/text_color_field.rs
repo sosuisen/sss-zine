@@ -14,6 +14,7 @@ use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use super::SHORTCUT_KEY;
 use super::accessibility::duplicate_children;
+use super::color_panel::{panel_area, square_at};
 use super::leaving::press_discard;
 use super::saving::{FakeDialog, press_save, show};
 use super::selection::click_item;
@@ -310,7 +311,8 @@ fn picked_color_changes_the_text_color_and_the_code_field() {
     let swatch = swatch(&runner);
 
     click(&mut runner, swatch.center());
-    click(&mut runner, (swatch.right() + 200., swatch.top + 10.));
+    let at = square_at(&runner, (0.95, 0.05));
+    click(&mut runner, at);
     click(&mut runner, (OUTSIDE.0 as f32, OUTSIDE.1 as f32));
     press_save(&mut runner);
 
@@ -457,7 +459,7 @@ fn eighth_character_in_the_text_color_code_is_not_taken() {
 }
 
 fn is_picker_open(runner: &TestingRunner) -> bool {
-    label_area(runner, |text| text.starts_with('#') && text.len() == 7).is_some()
+    panel_area(runner).is_some()
 }
 
 // 色を選ぶ部品を開いたまま、OSのメニューバーの「アプリの設定...」でアプリの設定のダイアログを出すと、色を選ぶ部品は閉じる。開いている部品には、「#」で始まる7字の色のコードのボタンがある。

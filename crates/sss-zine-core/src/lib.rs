@@ -12,6 +12,7 @@ mod effect;
 mod event;
 mod extension;
 mod font_size;
+mod hsv;
 mod hundredths;
 mod image_object;
 mod letter_spacing;
@@ -47,6 +48,7 @@ pub use event::{
 };
 pub use extension::PNG_EXTENSION;
 pub use font_size::{FontSize, FontSizeError};
+pub use hsv::Hsv;
 pub use image_object::{ImageObject, ObjectId};
 pub use letter_spacing::{LetterSpacing, LetterSpacingError};
 pub use line_height::{LineHeight, LineHeightError};
@@ -57,7 +59,7 @@ pub use model::{
 pub use object::Object;
 pub use opacity::{Opacity, OpacityError};
 pub use resize::ResizeHandle;
-pub use rgb_color::{RgbColor, RgbColorError};
+pub use rgb_color::{RgbColor, RgbColorError, RgbaColor};
 pub use rotation::{Rotation, RotationError};
 pub use scroll::{ScrollAxis, ScrollBar};
 pub use sheet::{DropSide, Sheet};
