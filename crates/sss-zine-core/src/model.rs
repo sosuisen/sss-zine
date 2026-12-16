@@ -1069,7 +1069,10 @@ impl Model {
             .expect("contract: the selected object is on the sheet");
         let mut copy = sheet.objects[index].clone();
         copy.set_id(copy_id);
-        copy.move_to(copy.x() + DUPLICATE_OFFSET, copy.y() + DUPLICATE_OFFSET);
+        copy.move_to(
+            copy.x().saturating_add(DUPLICATE_OFFSET),
+            copy.y().saturating_add(DUPLICATE_OFFSET),
+        );
         let selection = match copy {
             Object::Image(_) => Some(Selection::ImageSelected(copy_id)),
             Object::Text(_) => Some(Selection::TextSelected(copy_id)),
