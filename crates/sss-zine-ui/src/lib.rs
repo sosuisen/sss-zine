@@ -12,6 +12,7 @@ mod clock;
 mod color_code;
 mod confirm_leave_dialog;
 mod drawing_menu;
+mod drawing_options;
 mod drawing_picture;
 mod file_dialogs;
 mod file_menu;
@@ -48,7 +49,7 @@ use std::{
     rc::Rc,
 };
 
-use sss_zine_core::{Event as ModelEvent, Leave, OpenFailure, ScreenEffect};
+use sss_zine_core::{DrawingSelectedEvent, Event as ModelEvent, Leave, OpenFailure, ScreenEffect};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 pub use app_exit::AppExit;
@@ -258,13 +259,35 @@ fn send(
 }
 
 fn dispatch_event(
-    mut shell: Shell,
+    shell: Shell,
     mut store: State<Store>,
     dispatcher: State<Dispatcher>,
     dialogs: State<FileDialogs>,
     event: ModelEvent,
 ) {
     let effects = dispatcher.peek().dispatch(&mut store.write(), event);
+    run_screen_effects(shell, store, dispatcher, dialogs, effects);
+}
+
+fn send_to_drawing(
+    mut store: State<Store>,
+    dispatcher: State<Dispatcher>,
+    dialogs: State<FileDialogs>,
+    event: DrawingSelectedEvent,
+) {
+    let effects = dispatcher
+        .peek()
+        .dispatch_to_drawing(&mut store.write(), event);
+    run_screen_effects(consume_context(), store, dispatcher, dialogs, effects);
+}
+
+fn run_screen_effects(
+    mut shell: Shell,
+    store: State<Store>,
+    dispatcher: State<Dispatcher>,
+    dialogs: State<FileDialogs>,
+    effects: Vec<ScreenEffect>,
+) {
     for effect in effects {
         match effect {
             ScreenEffect::AskSavePath { default_name } => send_answer(

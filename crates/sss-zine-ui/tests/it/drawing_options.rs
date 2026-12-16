@@ -1,0 +1,610 @@
+use std::{
+    fs,
+    io::{Cursor, Write},
+    path::{Path, PathBuf},
+};
+
+use drawing_function_api::{Argument, Value};
+use freya_testing::prelude::*;
+use sss_zine_core::{MAX_SAVE_FILE_SIZE, read_zine};
+use tempfile::TempDir;
+use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
+
+use super::drawing_menu::{PANEL, PROBE, PROBE_NAME, open_menu, press, put};
+use super::format_dialog::press_deselect;
+use super::format_spacing::{input, replace};
+use super::leaving::{press_discard, press_open};
+use super::saving::{FakeDialog, press_save, show};
+use super::selection::click_item;
+use super::sheet_size_dialog::group_area;
+use super::sheet_view::{Area, area_of, label_area, show_sheet, show_sheet_with_dialogs};
+use super::text::{click, labelled_areas, press_add_text};
+
+const OPTIONS: &str = "描画オプションパネル";
+const DESCRIPTION: &str = "Does what the test asks for.";
+
+fn with_drawing(dir: &TempDir) -> TestingRunner {
+    put(dir.path(), "star.wasm", PROBE);
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    open_menu(&mut runner);
+    press(&mut runner, PROBE_NAME);
+    runner
+}
+
+fn options_panel(runner: &TestingRunner) -> Option<Area> {
+    labelled_areas(runner, OPTIONS).first().copied()
+}
+
+fn inside(outer: Area, inner: Area) -> bool {
+    outer.left <= inner.left
+        && inner.right() <= outer.right()
+        && outer.top <= inner.top
+        && inner.bottom() <= outer.bottom()
+}
+
+// 描画オブジェクトを追加すると、選択され、オブジェクトパネルの下の部分に、描画オプションパネルが出る。パネルには、描画関数の表示名と解説が出る。
+#[test]
+fn adding_a_drawing_shows_its_option_panel_in_the_object_panel() {
+    let dir = TempDir::new().unwrap();
+
+    let runner = with_drawing(&dir);
+
+    let objects = labelled_areas(&runner, PANEL)[0];
+    let options = options_panel(&runner).expect("missing the option panel");
+    assert!(inside(objects, options), "{objects:?} {options:?}");
+    assert!(
+        options.top > objects.top + objects.height / 3.,
+        "{objects:?} {options:?}"
+    );
+    let name = label_area(&runner, |text| text == PROBE_NAME).unwrap();
+    let description = label_area(&runner, |text| text == DESCRIPTION).unwrap();
+    assert!(inside(options, name), "{options:?} {name:?}");
+    assert!(inside(options, description), "{options:?} {description:?}");
+}
+
+// 選択を解除するか、ほかのオブジェクトを選択すると、描画オプションパネルは消える。描画オブジェクトを選択し直すと、また出る。
+#[test]
+fn option_panel_is_shown_only_while_a_drawing_is_selected() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_drawing(&dir);
+
+    press_deselect(&mut runner);
+    assert!(options_panel(&runner).is_none());
+    click_item(&mut runner, 0);
+    assert!(options_panel(&runner).is_some());
+    press_add_text(&mut runner);
+    assert!(options_panel(&runner).is_none());
+}
+
+const TALL: (f32, f32) = (1024., 1200.);
+const RANDOM: &str = "ランダム";
+const COULD_NOT_DRAW: &str = "描けませんでした";
+const MISSING: &str = "プラグインが見つかりません";
+const UNUSABLE: &str = "使えないプラグインです";
+const INCOMPATIBLE: &str = "互換性がありません";
+const LABELS: [&str; 5] = ["Mode", "POINTS", "Ratio", "Fill", "Seed"];
+
+// 入力欄は、フィールドの定義の順に、上から下へ縦に並ぶ。表示名、解説、ラベルと入力欄の順で、どれもパネルの幅に収まる。パネルの高さに収まらない欄は、パネルの中で縦に送って見る。
+#[test]
+fn inputs_are_listed_from_top_to_bottom_in_the_order_of_the_fields() {
+    let dir = TempDir::new().unwrap();
+
+    let runner = with_drawing(&dir);
+
+    let options = options_panel(&runner).unwrap();
+    let description = label_area(&runner, |text| text == DESCRIPTION).unwrap();
+    let groups: Vec<Area> = LABELS
+        .iter()
+        .map(|name| group_area(&runner, name).unwrap_or_else(|| panic!("missing: {name}")))
+        .collect();
+    assert!(
+        description.bottom() <= groups[0].top,
+        "{description:?} {groups:?}"
+    );
+    for pair in groups.windows(2) {
+        assert!(pair[0].bottom() <= pair[1].top, "{groups:?}");
+    }
+    assert!(
+        groups
+            .iter()
+            .all(|group| options.left <= group.left && group.right() <= options.right()),
+        "{options:?} {groups:?}"
+    );
+    assert!(inside(options, groups[0]), "{options:?} {groups:?}");
+}
+
+fn saved_drawing(runner: &mut TestingRunner, path: &Path) -> (Vec<Argument>, String) {
+    press_save(runner);
+    let sheet = read_zine(&fs::read(path).unwrap(), MAX_SAVE_FILE_SIZE).unwrap();
+    let drawing = sheet.objects()[0].as_drawing().unwrap();
+    (
+        drawing.arguments().to_vec(),
+        drawing.svg().unwrap_or_default().to_owned(),
+    )
+}
+
+fn value_of(arguments: &[Argument], name: &str) -> Value {
+    arguments
+        .iter()
+        .find(|argument| argument.name == name)
+        .unwrap_or_else(|| panic!("missing: {name}"))
+        .value
+        .clone()
+}
+
+fn corners(svg: &str) -> usize {
+    svg.matches(['M', 'L']).count()
+}
+
+fn with_saved_drawing(dir: &TempDir) -> (TestingRunner, PathBuf) {
+    let path = dir.path().join("sample.zine");
+    let dialog = FakeDialog::answering(path.clone());
+    put(dir.path(), "star.wasm", PROBE);
+    let mut runner = show(dir, &dialog);
+    open_menu(&mut runner);
+    press(&mut runner, PROBE_NAME);
+    (runner, path)
+}
+
+fn with_saved_drawing_in_a_tall_window(dir: &TempDir) -> (TestingRunner, PathBuf) {
+    let path = dir.path().join("sample.zine");
+    let dialog = FakeDialog::answering(path.clone());
+    put(dir.path(), "star.wasm", PROBE);
+    let mut runner = show_sheet_with_dialogs(dir.path(), TALL, (600, 400), 1., dialog.dialogs());
+    open_menu(&mut runner);
+    press(&mut runner, PROBE_NAME);
+    (runner, path)
+}
+
+// integerの欄に範囲の中の値を打つと、その場で、描画オブジェクトの引数とSVGが変わる。
+#[test]
+fn integer_in_range_changes_the_argument_and_the_svg() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, path) = with_saved_drawing(&dir);
+
+    reveal(&mut runner, "POINTS");
+
+    replace(&mut runner, "POINTS", "7");
+
+    let (arguments, svg) = saved_drawing(&mut runner, &path);
+    assert_eq!(value_of(&arguments, "points"), Value::Integer(7));
+    assert_eq!(corners(&svg), 14, "{svg}");
+    assert_eq!(input(&runner, "POINTS").text, "7");
+}
+
+// integerの欄は、範囲の外の値と、数でないものを受け付けない。描画オブジェクトの引数は変わらない。
+#[test]
+fn integer_out_of_range_or_not_a_number_changes_nothing() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, path) = with_saved_drawing(&dir);
+
+    for text in ["99", "2", "x", "5.5"] {
+        reveal(&mut runner, "POINTS");
+        replace(&mut runner, "POINTS", text);
+    }
+
+    let (arguments, _) = saved_drawing(&mut runner, &path);
+    assert_eq!(value_of(&arguments, "points"), Value::Integer(5));
+}
+
+// floatの欄に範囲の中の値を打つと、引数が変わる。範囲の外の値は受け付けない。
+#[test]
+fn float_in_range_changes_the_argument_and_out_of_range_does_not() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, path) = with_saved_drawing(&dir);
+
+    reveal(&mut runner, "Ratio");
+
+    replace(&mut runner, "Ratio", "0.25");
+    reveal(&mut runner, "Ratio");
+    replace(&mut runner, "Ratio", "1.5");
+
+    let (arguments, _) = saved_drawing(&mut runner, &path);
+    assert_eq!(value_of(&arguments, "ratio"), Value::Float(0.25));
+}
+
+// choiceの欄は、今の項目のラベルを示す。押すと項目がラベルで並び、項目を選ぶと、引数が変わる。
+#[test]
+fn choosing_an_item_of_a_choice_changes_the_argument() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, path) = with_saved_drawing(&dir);
+
+    choose(&mut runner, "FLOATS");
+
+    let (arguments, svg) = saved_drawing(&mut runner, &path);
+    assert_eq!(
+        value_of(&arguments, "mode"),
+        Value::Choice("floats".to_owned())
+    );
+    assert!(svg.contains("<!--"), "{svg}");
+    assert_eq!(selected_rows(&runner), ["FLOATS"]);
+}
+
+fn file_with_drawing(dir: &Path, fill: &str) -> PathBuf {
+    file_with_plugin(dir, "star.wasm", 1, fill)
+}
+
+fn file_with_plugin(dir: &Path, plugin: &str, version: u32, fill: &str) -> PathBuf {
+    let manifest = format!(
+        r#"{{"version": 1, "sheet": {{"width": 600, "height": 400}}, "objects": [
+            {{"type": "drawing", "x": 0, "y": 0, "width": 200, "height": 200, "file": "drawings/1.svg",
+              "plugin": "{plugin}", "plugin_version": {version}, "arguments": [
+                {{"name": "mode", "type": "choice", "value": "star"}},
+                {{"name": "points", "type": "integer", "value": 5}},
+                {{"name": "ratio", "type": "float", "value": 0.4}},
+                {{"name": "fill", "type": "color", "value": "{fill}"}},
+                {{"name": "seed", "type": "seed", "value": 7}}
+            ]}}
+        ]}}"#
+    );
+    let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+    zip.start_file("manifest.json", options).unwrap();
+    zip.write_all(manifest.as_bytes()).unwrap();
+    zip.start_file("drawings/1.svg", options).unwrap();
+    zip.write_all(br#"<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"/>"#)
+        .unwrap();
+    let path = dir.join("drawing.zine");
+    fs::write(&path, zip.finish().unwrap().into_inner()).unwrap();
+    path
+}
+
+fn swatch(runner: &TestingRunner, name: &str) -> Area {
+    runner
+        .find(|node, element| {
+            let accessibility = element.accessibility();
+            (accessibility.builder.role() == AccessibilityRole::Button
+                && accessibility.builder.label() == Some(name))
+            .then(|| area_of(&node))
+        })
+        .unwrap_or_else(|| panic!("missing the swatch: {name}"))
+}
+
+const POPUP_WIDTH: f32 = 220.;
+const COLOR_AREA_HEIGHT: f32 = 140.;
+
+trait Point {
+    fn at(&self, x: f32, y: f32) -> (f32, f32);
+}
+
+impl Point for Area {
+    fn at(&self, x: f32, y: f32) -> (f32, f32) {
+        (self.left + self.width * x, self.top + self.height * y)
+    }
+}
+
+fn color_area(runner: &TestingRunner) -> Area {
+    let popup = runner
+        .find(|node, element| {
+            Rect::try_downcast(element)
+                .filter(|_| (node.layout().area.width() - POPUP_WIDTH).abs() < 0.5)
+                .map(|_| area_of(&node))
+        })
+        .expect("the color picker is not open");
+    runner
+        .find(|node, element| {
+            let area = area_of(&node);
+            Rect::try_downcast(element)
+                .filter(|_| (area.height - COLOR_AREA_HEIGHT).abs() < 0.5 && inside(popup, area))
+                .map(|_| area)
+        })
+        .expect("missing the area of colors")
+}
+
+// colorの欄は、色を選ぶ部品である。色を選ぶと、赤、緑、青が選んだ色になり、不透明度は今の値のまま、引数が変わる。
+#[test]
+fn picked_color_changes_red_green_and_blue_and_keeps_the_opacity() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    let saved = file_with_drawing(dir.path(), "11223380");
+    let dialog = FakeDialog::answering(saved.clone());
+    dialog.open(Some(saved.clone()));
+    let mut runner = show_sheet_with_dialogs(dir.path(), TALL, (600, 400), 1., dialog.dialogs());
+    press_open(&mut runner);
+    press_discard(&mut runner);
+    click_item(&mut runner, 0);
+    let swatch = swatch(&runner, "Fill");
+
+    click(&mut runner, swatch.center());
+    let colors = color_area(&runner);
+    click(&mut runner, colors.at(0.95, 0.05));
+    click(&mut runner, (5., 5.));
+
+    let (arguments, svg) = saved_drawing(&mut runner, &saved);
+    let Value::Color(fill) = value_of(&arguments, "fill") else {
+        panic!("{arguments:?}");
+    };
+    assert_eq!(fill.len(), 8, "{fill}");
+    assert_eq!(&fill[6..], "80", "{fill}");
+    let channel = |at: usize| u8::from_str_radix(&fill[at..at + 2], 16).unwrap();
+    assert!(channel(0) < 60 && channel(4) > 200, "{fill}");
+    assert!(svg.contains(&fill[..6]), "{svg}");
+}
+
+// seedの欄に数を打つと、引数が変わる。ランダムのボタンを押すと、別の数になり、欄にもその数が出る。
+#[test]
+fn seed_is_typed_or_made_at_random() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, path) = with_saved_drawing_in_a_tall_window(&dir);
+
+    reveal(&mut runner, "Seed");
+
+    replace(&mut runner, "Seed", "12345");
+    let (typed, _) = saved_drawing(&mut runner, &path);
+    reveal(&mut runner, "Seed");
+    press(&mut runner, RANDOM);
+    let (made, _) = saved_drawing(&mut runner, &path);
+
+    assert_eq!(value_of(&typed, "seed"), Value::Seed(12345));
+    let Value::Seed(seed) = value_of(&made, "seed") else {
+        panic!("{made:?}");
+    };
+    assert_ne!(seed, 12345);
+    assert_eq!(input(&runner, "Seed").text, seed.to_string());
+}
+
+// drawが値を受け付けないと、エラーは名前の合う入力欄の中に出る。描画オブジェクトの引数は変わらず、失敗した値は入力欄に残る。
+#[test]
+fn validation_error_is_shown_in_its_field_and_the_arguments_stay() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, path) = with_saved_drawing_in_a_tall_window(&dir);
+
+    choose(&mut runner, "INVALID");
+
+    let message = label_area(&runner, |text| {
+        text == "round corners need 12 points or fewer"
+    })
+    .expect("missing the error");
+    let points = group_area(&runner, "POINTS").unwrap();
+    assert!(inside(points, message), "{points:?} {message:?}");
+    assert_eq!(selected_rows(&runner), ["INVALID"]);
+    let (arguments, _) = saved_drawing(&mut runner, &path);
+    assert_eq!(
+        value_of(&arguments, "mode"),
+        Value::Choice("star".to_owned())
+    );
+}
+
+// 名前の空のエラーは、パネルの決まった場所、表示名と解説の下で、最初の入力欄の上に出る。
+#[test]
+fn error_for_no_field_is_shown_above_the_fields() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = with_saved_drawing_in_a_tall_window(&dir);
+
+    choose(&mut runner, "UNNAMED-INVALID");
+
+    let message =
+        label_area(&runner, |text| text == "the star needs more room").expect("missing the error");
+    let description = label_area(&runner, |text| text == DESCRIPTION).unwrap();
+    let first = group_area(&runner, LABELS[0]).unwrap();
+    let options = options_panel(&runner).unwrap();
+    assert!(inside(options, message), "{options:?} {message:?}");
+    assert!(
+        description.bottom() <= message.top,
+        "{description:?} {message:?}"
+    );
+    assert!(message.bottom() <= first.top, "{message:?} {first:?}");
+}
+
+// drawが値の誤りのほかの理由で失敗すると、パネルの決まった場所に「描けませんでした」と出る。次に描けると、消える。
+#[test]
+fn other_failure_says_it_could_not_draw_until_the_next_success() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, path) = with_saved_drawing_in_a_tall_window(&dir);
+
+    choose(&mut runner, "NO-SIZE");
+    let message = label_area(&runner, |text| text == COULD_NOT_DRAW).expect("missing the error");
+    let first = group_area(&runner, LABELS[0]).unwrap();
+    assert!(message.bottom() <= first.top, "{message:?} {first:?}");
+    let (failed, _) = saved_drawing(&mut runner, &path);
+
+    choose(&mut runner, "FLOATS");
+
+    assert_eq!(value_of(&failed, "mode"), Value::Choice("star".to_owned()));
+    assert!(label_area(&runner, |text| text == COULD_NOT_DRAW).is_none());
+}
+
+// プラグインがない、使えない、互換性がないときは、パネルに入力欄を出さず、どれに当たるかだけを出す。
+#[test]
+fn panel_says_only_why_the_arguments_cannot_be_changed() {
+    for (plugin, version, message) in [
+        ("absent.wasm", 1, MISSING),
+        ("broken.wasm", 1, UNUSABLE),
+        ("star.wasm", 5, INCOMPATIBLE),
+    ] {
+        let dir = TempDir::new().unwrap();
+        put(dir.path(), "star.wasm", PROBE);
+        put(dir.path(), "broken.wasm", b"sample");
+        let file = file_with_plugin(dir.path(), plugin, version, "FFD700FF");
+        let dialog = FakeDialog::answering(file.clone());
+        dialog.open(Some(file));
+        let mut runner = show(&dir, &dialog);
+        press_open(&mut runner);
+        press_discard(&mut runner);
+
+        click_item(&mut runner, 0);
+
+        let options = options_panel(&runner).expect("missing the option panel");
+        let shown = label_area(&runner, |text| text == message)
+            .unwrap_or_else(|| panic!("missing: {message}"));
+        assert!(inside(options, shown), "{options:?} {shown:?}");
+        assert!(
+            LABELS
+                .iter()
+                .all(|name| group_area(&runner, name).is_none()),
+            "{plugin}"
+        );
+    }
+}
+
+// パネルの高さに収まらない入力欄は、パネルの上でホイールを回すと、パネルの中に出てくる。
+#[test]
+fn fields_below_the_panel_come_into_it_with_the_wheel() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_drawing(&dir);
+    let options = options_panel(&runner).unwrap();
+    let last = LABELS[LABELS.len() - 1];
+    assert!(!inside(options, group_area(&runner, last).unwrap()));
+
+    turn_wheel_over_the_panel(&mut runner, -400.);
+
+    let seed = group_area(&runner, last).unwrap();
+    assert!(
+        inside(options_panel(&runner).unwrap(), seed),
+        "{options:?} {seed:?}"
+    );
+}
+
+// 色を選んでも、色を選ぶ部品は開いたままで、続けて別の色を選べる。
+#[test]
+fn color_picker_stays_open_while_colors_are_picked() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    let saved = file_with_drawing(dir.path(), "11223380");
+    let dialog = FakeDialog::answering(saved.clone());
+    dialog.open(Some(saved.clone()));
+    let mut runner = show_sheet_with_dialogs(dir.path(), TALL, (600, 400), 1., dialog.dialogs());
+    press_open(&mut runner);
+    press_discard(&mut runner);
+    click_item(&mut runner, 0);
+    let swatch = swatch(&runner, "Fill");
+
+    click(&mut runner, swatch.center());
+    let colors = color_area(&runner);
+    click(&mut runner, colors.at(0.95, 0.05));
+    click(&mut runner, colors.at(0.05, 0.95));
+    click(&mut runner, (5., 5.));
+
+    let (arguments, _) = saved_drawing(&mut runner, &saved);
+    let Value::Color(fill) = value_of(&arguments, "fill") else {
+        panic!("{arguments:?}");
+    };
+    let channel = |at: usize| u8::from_str_radix(&fill[at..at + 2], 16).unwrap();
+    assert!((0..3).all(|index| channel(index * 2) < 60), "{fill}");
+    assert_eq!(&fill[6..], "80", "{fill}");
+}
+
+// どの入力欄とも名前の合わないエラーも、名前の空のエラーと同じく、最初の入力欄の上に出る。
+#[test]
+fn error_for_an_unknown_field_is_shown_above_the_fields() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = with_saved_drawing_in_a_tall_window(&dir);
+
+    choose(&mut runner, "UNKNOWN-INVALID");
+
+    let message =
+        label_area(&runner, |text| text == "no field has this name").expect("missing the error");
+    let first = group_area(&runner, LABELS[0]).unwrap();
+    assert!(message.bottom() <= first.top, "{message:?} {first:?}");
+}
+
+const ROW_HEIGHT: f32 = 28.;
+const SHOWN_ROWS: usize = 6;
+const MODES: usize = 17;
+
+struct Row {
+    label: String,
+    area: Area,
+    is_selected: bool,
+}
+
+fn rows(runner: &TestingRunner) -> Vec<Row> {
+    runner.find_many(|node, element| {
+        let accessibility = element.accessibility();
+        (accessibility.builder.role() == AccessibilityRole::ListBoxOption).then(|| Row {
+            label: accessibility.builder.label().unwrap_or_default().to_owned(),
+            area: area_of(&node),
+            is_selected: accessibility.builder.is_selected() == Some(true),
+        })
+    })
+}
+
+fn turn_wheel_over_the_panel(runner: &mut TestingRunner, delta: f64) {
+    let options = options_panel(runner).unwrap();
+    let at = (f64::from(options.left + 4.), f64::from(options.center().1));
+    runner.scroll(at, (0., delta));
+    runner.sync_and_update();
+}
+
+fn reveal(runner: &mut TestingRunner, name: &str) {
+    for _ in 0..20 {
+        let options = options_panel(runner).unwrap();
+        let field = group_area(runner, name).unwrap();
+        if inside(options, field) {
+            return;
+        }
+        let delta = if field.top < options.top { 40. } else { -40. };
+        turn_wheel_over_the_panel(runner, delta);
+    }
+    panic!("the field never came into the panel: {name}");
+}
+
+fn selected_rows(runner: &TestingRunner) -> Vec<String> {
+    rows(runner)
+        .into_iter()
+        .filter(|row| row.is_selected)
+        .map(|row| row.label)
+        .collect()
+}
+
+fn choose(runner: &mut TestingRunner, label: &str) {
+    let list = group_area(runner, LABELS[0]).unwrap();
+    for _ in 0..MODES {
+        let row = rows(runner)
+            .into_iter()
+            .find(|row| row.label == label)
+            .unwrap_or_else(|| panic!("missing the row: {label}"));
+        if inside(list, row.area) {
+            click(runner, row.area.center());
+            return;
+        }
+        let (x, y) = list.center();
+        runner.scroll((f64::from(x), f64::from(y)), (0., -f64::from(ROW_HEIGHT)));
+        runner.sync_and_update();
+    }
+    panic!("the row never came into the list: {label}");
+}
+
+// choiceの欄は、項目のラベルを1行ずつ縦に並べた一覧である。今の値の行だけが選ばれた印を持つ。一覧は、6行の高さで、パネルの幅と窓の中に収まる。
+#[test]
+fn choice_lists_its_items_in_rows_and_marks_only_the_current_one() {
+    let dir = TempDir::new().unwrap();
+    let runner = with_drawing(&dir);
+
+    let rows = rows(&runner);
+    assert_eq!(rows.len(), MODES);
+    assert_eq!(rows[0].label, "STAR");
+    assert_eq!(selected_rows(&runner), ["STAR"]);
+    assert!(
+        rows.iter()
+            .all(|row| (row.area.height - ROW_HEIGHT).abs() < 0.5)
+    );
+    for pair in rows.windows(2) {
+        assert!(
+            pair[0].area.bottom() <= pair[1].area.top + 0.5,
+            "{:?}",
+            pair[0].area
+        );
+    }
+    let options = options_panel(&runner).unwrap();
+    let list = group_area(&runner, LABELS[0]).unwrap();
+    let shown: Vec<&Row> = rows.iter().filter(|row| inside(list, row.area)).collect();
+    assert_eq!(shown.len(), SHOWN_ROWS);
+    assert!(
+        options.left <= list.left && list.right() <= options.right(),
+        "{options:?} {list:?}"
+    );
+    assert!(list.bottom() <= 768., "{list:?}");
+}
+
+// 項目の多いchoiceでも、一覧の中を送れば、いちばん下の項目まで選べる。選んだ行だけが選ばれた印を持つ。
+#[test]
+fn bottom_item_of_a_long_choice_is_chosen_after_scrolling_the_list() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_drawing(&dir);
+
+    choose(&mut runner, "UNKNOWN-INVALID");
+
+    assert!(label_area(&runner, |text| text == "no field has this name").is_some());
+    assert_eq!(selected_rows(&runner), ["UNKNOWN-INVALID"]);
+}
