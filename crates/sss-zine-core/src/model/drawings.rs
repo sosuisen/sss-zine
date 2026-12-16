@@ -2,7 +2,7 @@ use drawing_function_api::{FrameSize, UsageInfo, Value, limits};
 
 use super::{Model, Selection};
 use crate::{
-    AddDrawingFailure, DrawFailure, Drawing, DrawingFields, DrawingObject, DrawingPanel,
+    AddDrawingFailure, BlendMode, DrawFailure, Drawing, DrawingFields, DrawingObject, DrawingPanel,
     DrawingSelectedEvent, Effect, FileEffect, Object, ObjectId, Opacity, UsageFailure,
     drawing::{PendingCall, arguments_of, input_values},
 };
@@ -147,6 +147,7 @@ impl Model {
             x: (center.0 - width as f32 / 2.).round() as i32,
             y: (center.1 - height as f32 / 2.).round() as i32,
             opacity: Opacity::FULL,
+            blend: BlendMode::Normal,
         }));
         self.select(Selection::DrawingSelected(id));
         self.drawing_panel = Some(DrawingPanel::Fields(DrawingFields {

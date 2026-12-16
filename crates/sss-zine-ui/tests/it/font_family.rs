@@ -38,11 +38,18 @@ struct Menu {
 }
 
 fn menus(runner: &TestingRunner) -> Vec<Menu> {
+    let dialog = runner.find(|node, element| {
+        let builder = &element.accessibility().builder;
+        (builder.role() == AccessibilityRole::Dialog && builder.label() == Some(TITLE))
+            .then(|| area_of(&node))
+    });
     runner.find_many(|node, element| {
-        let accessibility = element.accessibility();
-        (accessibility.builder.role() == AccessibilityRole::ComboBox).then(|| Menu {
-            shown: accessibility.builder.label().unwrap_or_default().to_owned(),
-            area: area_of(&node),
+        let builder = &element.accessibility().builder;
+        let area = area_of(&node);
+        let is_in_the_dialog = dialog.is_some_and(|dialog| dialog.contains(area.center()));
+        (builder.role() == AccessibilityRole::ComboBox && is_in_the_dialog).then(|| Menu {
+            shown: builder.label().unwrap_or_default().to_owned(),
+            area,
         })
     })
 }

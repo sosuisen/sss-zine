@@ -11,14 +11,14 @@ use super::reading::{rgba_png, zip_of};
 use super::saving::{manifest, saved, written};
 use super::text::add_text;
 
-fn model_with_three_kinds() -> Model {
+pub(super) fn model_with_three_kinds() -> Model {
     let (mut model, _) = model_with_a_drawing();
     drop_at(&mut model, &png("sample.png", 20, 10), 500., 400.);
     add_text(&mut model);
     model
 }
 
-fn select(model: &mut Model, index: usize) {
+pub(super) fn select(model: &mut Model, index: usize) {
     let object = &model.sheet().unwrap().objects()[index];
     let id = object.id();
     if object.as_drawing().is_some() {
@@ -151,6 +151,10 @@ fn saved_opacity_is_read_back_as_it_was() {
 }
 
 fn file_with_opacities(opacities: [Option<Value>; 3]) -> Vec<u8> {
+    file_with_looks("opacity", opacities)
+}
+
+pub(super) fn file_with_looks(key: &str, values: [Option<Value>; 3]) -> Vec<u8> {
     let mut objects = [
         json!({
             "type": "image",
@@ -173,9 +177,9 @@ fn file_with_opacities(opacities: [Option<Value>; 3]) -> Vec<u8> {
             "file": "drawings/1.svg"
         }),
     ];
-    for (object, opacity) in objects.iter_mut().zip(opacities) {
-        if let Some(opacity) = opacity {
-            object["opacity"] = opacity;
+    for (object, value) in objects.iter_mut().zip(values) {
+        if let Some(value) = value {
+            object[key] = value;
         }
     }
     let manifest = json!({

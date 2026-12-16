@@ -8,11 +8,11 @@ const FONT: &str = "フォント";
 const DEFAULT_FONT: &str = "既定のフォント";
 const MENU_WIDTH: f32 = 200.;
 const LIST_WIDTH: f32 = 280.;
-const ROW_HEIGHT: f32 = 32.;
+pub(crate) const ROW_HEIGHT: f32 = 32.;
 const MAX_LIST_HEIGHT: f32 = 400.;
 const WINDOW_EDGE_GAP: f32 = 4.;
 const LIST_ABOVE_GAP: f32 = 2.;
-const CURRENT_ROW_COLOR: (u8, u8, u8) = (210, 230, 255);
+pub(crate) const CURRENT_ROW_COLOR: (u8, u8, u8) = (210, 230, 255);
 
 #[derive(PartialEq)]
 pub(crate) struct FontFamilyMenu {
@@ -143,13 +143,13 @@ fn toggle(focus: AccessibilityId) {
 }
 
 #[derive(Clone, Copy)]
-struct ListRoom {
-    button_span: Option<(f32, f32)>,
-    window_height: f32,
+pub(crate) struct ListRoom {
+    pub(crate) button_span: Option<(f32, f32)>,
+    pub(crate) window_height: f32,
 }
 
 impl ListRoom {
-    fn place(self, wanted: f32) -> (f32, f32) {
+    pub(crate) fn place(self, wanted: f32) -> (f32, f32) {
         let Some((top, bottom)) = self.button_span else {
             return (wanted, 0.);
         };
