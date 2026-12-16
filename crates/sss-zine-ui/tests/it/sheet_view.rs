@@ -116,7 +116,7 @@ fn start_with_infra(
 ) -> TestingRunner {
     let dispatcher = Dispatcher::new(infra);
     let store = dispatcher.start();
-    let (runner, _) = TestingRunner::new(
+    let (mut runner, _) = TestingRunner::new(
         move || {
             sss_zine_ui::root(
                 store.clone(),
@@ -132,6 +132,7 @@ fn start_with_infra(
         |_| (),
         display_scale,
     );
+    runner.animation_clock().disable();
     runner
 }
 
