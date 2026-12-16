@@ -1,7 +1,7 @@
 use std::{any::Any, borrow::Cow, rc::Rc};
 
 use freya::{
-    engine::prelude::{BlendMode as SkBlendMode, Paint, SaveLayerRec, SkRect},
+    engine::prelude::{BlendMode as SkBlendMode, Paint, SaveLayerRec, SkPoint, SkRect},
     prelude::*,
     torin::prelude::{PostMeasure, Size2D},
 };
@@ -15,21 +15,36 @@ use freya_core::{
     node_id::NodeId,
     tree::DiffModifies,
 };
-use sss_zine_core::{BlendMode, Object, Opacity};
+use sss_zine_core::{BlendMode, Object, Opacity, Rotation};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) struct Look {
     opacity: Opacity,
     blend: BlendMode,
     is_bounded: bool,
+    turn: Option<Turn>,
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+struct Turn {
+    degrees: f32,
+    frame: (f32, f32),
 }
 
 impl Look {
-    pub(crate) fn of(object: &Object) -> Self {
+    pub(crate) fn of(object: &Object, scale: f32) -> Self {
+        let rotation = object.rotation();
         Self {
             opacity: object.opacity(),
             blend: object.blend(),
             is_bounded: object.as_text().is_none(),
+            turn: (rotation != Rotation::ZERO).then(|| Turn {
+                degrees: rotation.degrees() as f32,
+                frame: (
+                    object.width() as f32 * scale,
+                    object.height() as f32 * scale,
+                ),
+            }),
         }
     }
 
@@ -165,6 +180,27 @@ impl ElementExt for Looked {
     }
 
     fn render(&self, context: RenderContext) {
+        let canvas = context.canvas;
+        let count = canvas.save();
+        if let Some(turn) = self.look.turn {
+            let area = context.layout_node.visible_area();
+            let center = SkPoint::new(
+                area.min_x() + turn.frame.0 / 2.,
+                area.min_y() + turn.frame.1 / 2.,
+            );
+            canvas.rotate(turn.degrees, Some(center));
+        }
+        self.render_looked(context);
+        canvas.restore_to_count(count);
+    }
+
+    fn finish_accessibility(&self, builder: &mut accesskit::Node) {
+        self.inner.finish_accessibility(builder);
+    }
+}
+
+impl Looked {
+    fn render_looked(&self, context: RenderContext) {
         let look = self.look;
         if look.is_plain() {
             self.inner.render(context);
@@ -185,9 +221,5 @@ impl ElementExt for Looked {
         let count = canvas.save_layer(&layer);
         self.inner.render(context);
         canvas.restore_to_count(count);
-    }
-
-    fn finish_accessibility(&self, builder: &mut accesskit::Node) {
-        self.inner.finish_accessibility(builder);
     }
 }
