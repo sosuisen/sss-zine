@@ -1025,8 +1025,25 @@ fn drawing_of_an_amount_over_500_is_painted_through_a_bitmap() {
 }
 
 fn opened_with_drawings(dir: &TempDir, drawings: &[(Frame, &str)]) -> TestingRunner {
+    opened_with_drawings_at(dir, drawings, 1.)
+}
+
+fn opened_with_drawings_at(
+    dir: &TempDir,
+    drawings: &[(Frame, &str)],
+    display_scale: f64,
+) -> TestingRunner {
     let dialog = FakeDialog::opening(file_with_drawings(dir.path(), SHEET, drawings));
-    let mut runner = show_sheet_with_dialogs(dir.path(), WINDOW, (600, 400), 1., dialog.dialogs());
+    let mut runner = show_sheet_with_dialogs(
+        dir.path(),
+        (
+            WINDOW.0 * display_scale as f32,
+            WINDOW.1 * display_scale as f32,
+        ),
+        (600, 400),
+        display_scale,
+        dialog.dialogs(),
+    );
     press_open(&mut runner);
     assert_eq!(items(&runner).len(), drawings.len());
     runner
@@ -1107,4 +1124,40 @@ fn amount_of_a_heavy_drawing_is_not_added_to_the_total_of_the_light_ones() {
     );
     assert_eq!(bitmap_draws() - bitmaps, of_one_heavy);
     assert!(of_one_heavy > 0);
+}
+
+const OVERFLOWING_RED: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 10 10"><rect x="-50" y="-50" width="200" height="200" fill="#ff0000"/></svg>"##;
+
+// 窓に直接描く絵も、ビットマップに描く絵も、枠で切り抜かれる。枠からはみ出す赤い四角のSVGは、台紙では、枠の中だけを赤くする。サムネイルでは、枠の縦横の比の領域だけを赤くし、その右は赤くない。
+#[test]
+fn picture_is_clipped_to_the_frame_painted_directly_and_through_a_bitmap() {
+    for svg in [OVERFLOWING_RED.to_owned(), heavy(OVERFLOWING_RED)] {
+        let dir = TempDir::new().unwrap();
+        let mut runner = opened(&dir, &svg, 1.);
+        let [thumbnail] = labelled_areas(&runner, THUMBNAIL)[..] else {
+            panic!("one thumbnail");
+        };
+        let width = thumbnail.height * FRAME.width as f32 / FRAME.height as f32;
+        assert!(thumbnail.width > width + 4., "{thumbnail:?}");
+        let middle = thumbnail.top + thumbnail.height / 2.;
+
+        let mut in_the_thumbnail =
+            |x: f32| painted_color(&mut runner, (thumbnail.left + x, middle));
+
+        assert_eq!(in_the_thumbnail(width - 2.), RED.0[..3]);
+        assert_ne!(in_the_thumbnail(width + 2.), RED.0[..3]);
+        let middle = FRAME.y + FRAME.height / 2;
+        let right = FRAME.x + FRAME.width;
+        for (x, y) in [(FRAME.x + 3, middle), (right - 3, middle)] {
+            assert_eq!(color_on_the_sheet(&mut runner, (x, y)), RED.0[..3]);
+        }
+        for (x, y) in [
+            (FRAME.x - 3, middle),
+            (right + 3, middle),
+            (FRAME.x + 3, FRAME.y - 3),
+            (FRAME.x + 3, FRAME.y + FRAME.height + 3),
+        ] {
+            assert_eq!(color_on_the_sheet(&mut runner, (x, y)), WHITE);
+        }
+    }
 }
