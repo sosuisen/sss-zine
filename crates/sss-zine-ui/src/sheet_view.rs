@@ -66,7 +66,7 @@ impl Component for SheetView {
         let drag = use_state(|| None::<Drag>);
         let panel_drag = use_state(|| None::<PanelDrag>);
         let is_settings = self.is_settings;
-        let panel = use_panel_state(panel_drag, self.clock, is_settings);
+        let panel = use_panel_state(panel_drag, self.clock, is_settings, self.options);
         let text_focuses = use_hook(TextFocuses::default);
         let text_tools = use_text_tools(self.families, self.format, self.options);
         let has_pending_image = store.read().model().pending_background_image().is_some();
@@ -167,6 +167,7 @@ fn use_panel_state(
     drag: State<Option<PanelDrag>>,
     clock: State<Clock>,
     is_settings: State<bool>,
+    options: ObjectOptions,
 ) -> PanelState {
     PanelState {
         drag,
@@ -174,6 +175,7 @@ fn use_panel_state(
         clock,
         is_settings,
         shape_menu: use_shape_menu_state(),
+        options,
     }
 }
 
