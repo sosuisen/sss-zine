@@ -11,6 +11,7 @@ use sss_zine_ui::{AppExit, Clock, FileDialogs, FontFamilies, MenuBar};
 use tempfile::TempDir;
 
 use super::text::labelled_areas;
+use super::waiting::wait_until;
 
 const CREATE: &str = "作成";
 pub(super) const NEW_SHEET: &str = "新規作成";
@@ -429,14 +430,9 @@ pub(super) fn painted_color(runner: &mut TestingRunner, at: (f32, f32)) -> [u8; 
 }
 
 pub(super) fn wait_for_color(runner: &mut TestingRunner, at: (f32, f32), color: [u8; 3]) {
-    for _ in 0..250 {
-        if painted_color(runner, at) == color {
-            return;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(20));
-        runner.sync_and_update();
-    }
-    panic!("{color:?} is not painted at {at:?}");
+    wait_until(runner, &format!("{color:?} painted at {at:?}"), |runner| {
+        painted_color(runner, at) == color
+    });
 }
 
 pub(super) fn send_files(
