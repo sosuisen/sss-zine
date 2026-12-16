@@ -1,5 +1,9 @@
 use drawing_function_api::{SvgProblem, SvgSize, UsageProblem};
-use drawing_function_preview::model::{Outcome, Plugin};
+use std::path::Path;
+
+use drawing_function_preview::model::{
+    Outcome, Plugin, accepts_destination, destination_folder, last_lines,
+};
 
 use crate::sample::{Broken, Sample};
 
@@ -174,4 +178,62 @@ fn an_svg_over_a_limit_of_the_host_gives_its_problem() {
     assert_eq!(draw(&[(0, "17")]), Outcome::Svg(SvgProblem::TooLong));
     assert_eq!(draw(&[(0, "18")]), Outcome::Svg(SvgProblem::TooDeep));
     assert_eq!(draw(&[(0, "16")]), Outcome::Svg(SvgProblem::TooMuchToDraw));
+}
+
+// 空のエクスポート先と、「/」で区切った名前は、受け付けられる。
+#[test]
+fn an_empty_destination_and_names_separated_by_slashes_are_accepted() {
+    for subfolder in ["", "shapes", "shapes/stars", "my shapes/a.b", "a-b/c_d"] {
+        assert!(accepts_destination(subfolder), "{subfolder:?}");
+    }
+}
+
+// 「/」か「-」で始まるエクスポート先と、「..」「\」「:」を含むエクスポート先は、断られる。
+#[test]
+fn a_destination_that_starts_with_a_slash_or_a_hyphen_or_holds_dots_a_backslash_or_a_colon_is_refused()
+ {
+    for subfolder in [
+        "/shapes",
+        "-shapes",
+        "..",
+        "shapes/..",
+        "shapes/../stars",
+        "a..b",
+        "shapes\\stars",
+        "C:",
+        "shapes:stars",
+    ] {
+        assert!(!accepts_destination(subfolder), "{subfolder:?}");
+    }
+}
+
+// 空のエクスポート先のフォルダーは、プラグインのフォルダーそのものである。
+#[test]
+fn the_folder_of_an_empty_destination_is_the_plugin_folder_itself() {
+    let plugins = Path::new("home").join("plugins");
+
+    assert_eq!(destination_folder(&plugins, ""), plugins);
+}
+
+// エクスポート先のフォルダーは、プラグインのフォルダーの下に、「/」で区切った名前を順につないだものである。
+#[test]
+fn the_folder_of_a_destination_joins_its_names_under_the_plugin_folder() {
+    let plugins = Path::new("home").join("plugins");
+
+    assert_eq!(
+        destination_folder(&plugins, "shapes/stars"),
+        plugins.join("shapes").join("stars")
+    );
+    assert_eq!(
+        destination_folder(&plugins, "shapes//stars/"),
+        plugins.join("shapes").join("stars")
+    );
+}
+
+// 長い出力は、終わりの行だけが残る。前後の空白の行は除かれる。
+#[test]
+fn a_long_output_keeps_only_its_last_lines_without_the_blank_lines_around_it() {
+    assert_eq!(last_lines("\n one\ntwo\nthree\n\n", 2), "two\nthree");
+    assert_eq!(last_lines("one\r\ntwo\r\n", 5), "one\ntwo");
+    assert_eq!(last_lines("  \n", 3), "");
 }
