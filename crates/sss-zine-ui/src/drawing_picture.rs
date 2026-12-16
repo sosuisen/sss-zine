@@ -137,7 +137,7 @@ fn mark_light<'a>(paintings: impl Iterator<Item = &'a Painting> + Clone) {
         let is_light = painting.amount <= LIGHT_AMOUNT && total <= LIGHT_TOTAL;
         painting.is_light.set(is_light);
         if is_light {
-            painting.bitmaps.borrow_mut().clear();
+            painting.bitmaps.borrow_mut().remove(&Place::Sheet);
         }
     }
 }
@@ -162,7 +162,7 @@ impl Painting {
         if pixels.0 < 1. || pixels.1 < 1. {
             return;
         }
-        if self.is_light.get() {
+        if place == Place::Sheet && self.is_light.get() {
             self.paint_directly(canvas, area);
         } else {
             self.paint_through_bitmap(canvas, place, area, pixels, size);
