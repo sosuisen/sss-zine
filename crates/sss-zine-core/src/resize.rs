@@ -24,9 +24,9 @@ pub enum ResizeHandle {
 }
 
 const MIN_SIZE: Hundredths = Hundredths::from_pixels(10);
-const MAX_SIZE: Hundredths = Hundredths::from_pixels(u32::MAX as i64);
-const MIN_PLACE: Hundredths = Hundredths::from_pixels(i32::MIN as i64);
-const MAX_PLACE: Hundredths = Hundredths::from_pixels(i32::MAX as i64);
+pub(crate) const MAX_SIZE: Hundredths = Hundredths::from_pixels(u32::MAX as i64);
+pub(crate) const MIN_PLACE: Hundredths = Hundredths::from_pixels(i32::MIN as i64);
+pub(crate) const MAX_PLACE: Hundredths = Hundredths::from_pixels(i32::MAX as i64);
 
 #[derive(Clone, Copy)]
 enum Side {
