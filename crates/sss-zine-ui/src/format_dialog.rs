@@ -7,6 +7,7 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
     PressedInside, dismiss_button, is_dialog_escape, location_of,
+    object_options::ObjectOptions,
     shadow_fields::ShadowFields,
     spacing_fields::{LETTER_SPACING, LINE_HEIGHT, SpacingField, SpacingKind, SpacingValue},
     text_target::TextTarget,
@@ -102,14 +103,12 @@ impl FormatFocuses {
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct FormatPlace {
-    pub(crate) shown: State<bool>,
     pub(crate) position: State<(f32, f32)>,
 }
 
 impl FormatPlace {
     pub(crate) fn new() -> Self {
         Self {
-            shown: use_state(|| false),
             position: use_state(|| FIRST_POSITION),
         }
     }
@@ -132,7 +131,7 @@ pub(crate) struct FormatDialog {
     pub(crate) selected: Option<SelectedFormat>,
     pub(crate) store: State<Store>,
     pub(crate) dispatcher: State<Dispatcher>,
-    pub(crate) shown: State<bool>,
+    pub(crate) options: ObjectOptions,
     pub(crate) position: State<(f32, f32)>,
     pub(crate) grab: State<Option<(f32, f32)>>,
     pub(crate) focuses: FormatFocuses,
@@ -142,7 +141,7 @@ pub(crate) struct FormatDialog {
 
 impl Component for FormatDialog {
     fn render(&self) -> impl IntoElement {
-        let (store, mut shown) = (self.store, self.shown);
+        let (store, options) = (self.store, self.options);
         let (mut position, mut grab) = (self.position, self.grab);
         let window = *Platform::get().current_window().root_size.read();
         let (left, top) = inside_window(*position.read(), (window.width, window.height));
@@ -216,7 +215,7 @@ impl Component for FormatDialog {
             })
             .on_global_key_down(move |event: Event<KeyboardEventData>| {
                 if is_dialog_escape(&event, store, is_covered, &escape_fields) {
-                    shown.set(false);
+                    options.close();
                 }
             })
             .child(
@@ -240,7 +239,7 @@ impl Component for FormatDialog {
                 selected,
                 focuses,
                 send,
-                shown,
+                options,
                 (spacing, shadow_fields),
             ))
     }
@@ -250,7 +249,7 @@ fn body(
     selected: Option<SelectedFormat>,
     focuses: FormatFocuses,
     send: impl Fn(TextSelectedEvent) + Copy + 'static,
-    mut shown: State<bool>,
+    options: ObjectOptions,
     (spacing, shadow_fields): (Rect, ShadowFields),
 ) -> Rect {
     let is_bold = selected.is_some_and(|selected| selected.is_bold);
@@ -281,7 +280,7 @@ fn body(
         .child(shadow_fields)
         .child(
             dismiss_button()
-                .on_press(move |_| shown.set(false))
+                .on_press(move |_| options.close())
                 .child(CLOSE),
         )
 }

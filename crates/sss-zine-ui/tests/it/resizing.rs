@@ -13,7 +13,7 @@ use super::sheet_view::{
     Area, assert_near, drop_files, plain_png, png, send_shift, sheet_area, show_sheet,
     show_sheet_at_display_scale, wait_for_color,
 };
-use super::text::{add_sample_text, labelled_areas, press_add_text, text_areas};
+use super::text::{add_sample_text_without_its_dialog, labelled_areas, press_add_text, text_areas};
 use super::typing::type_characters;
 
 const HANDLES: [(&str, (f32, f32)); 8] = [
@@ -49,7 +49,7 @@ fn handle_center(runner: &TestingRunner, name: &str) -> (f32, f32) {
 
 fn show_text(dir: &TempDir, sheet: (u32, u32)) -> TestingRunner {
     let mut runner = show_sheet(dir.path(), (1024., 768.), sheet);
-    add_sample_text(&mut runner);
+    add_sample_text_without_its_dialog(&mut runner);
     runner
 }
 
@@ -85,7 +85,7 @@ fn selected_text_object_shows_eight_handles_on_its_frame() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
 
-    add_sample_text(&mut runner);
+    add_sample_text_without_its_dialog(&mut runner);
 
     let frame = frame_areas(&runner)[0];
     for (name, (across, down)) in HANDLES {
@@ -104,7 +104,7 @@ fn selected_text_object_shows_eight_handles_on_its_frame() {
 fn selected_image_shows_eight_handles_and_the_text_object_shows_none() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
-    add_sample_text(&mut runner);
+    add_sample_text_without_its_dialog(&mut runner);
     let file = plain_png(dir.path(), "sample.png", 50, RED);
     let center = sheet_area(&runner).center();
 
@@ -127,7 +127,7 @@ fn selected_image_shows_eight_handles_and_the_text_object_shows_none() {
 fn handle_is_not_hidden_by_an_image_above_the_text_object() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
-    add_sample_text(&mut runner);
+    add_sample_text_without_its_dialog(&mut runner);
     let frame = frame_areas(&runner)[0];
     let file = plain_png(dir.path(), "sample.png", 500, RED);
     drop_files(&mut runner, &[file], (frame.left, frame.top));
@@ -376,7 +376,7 @@ fn dragged_handle_follows_the_cursor_on_a_shrunk_sheet() {
 fn dragged_handle_follows_the_cursor_on_a_display_scaled_to_150_percent() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet_at_display_scale(dir.path(), (1536., 1152.), (600, 400), 1.5);
-    add_sample_text(&mut runner);
+    add_sample_text_without_its_dialog(&mut runner);
     let before = frame_areas(&runner)[0];
 
     drag_handle(&mut runner, "左のハンドル", (-60., 0.));

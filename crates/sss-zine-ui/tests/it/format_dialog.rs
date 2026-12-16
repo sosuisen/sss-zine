@@ -113,7 +113,7 @@ pub(super) fn press_format_button(runner: &mut TestingRunner) {
     click(runner, button.center());
 }
 
-fn press_close(runner: &mut TestingRunner) {
+pub(super) fn close_dialog(runner: &mut TestingRunner) {
     let button = label_area(runner, |text| text == CLOSE).expect("missing the close button");
     click(runner, button.center());
 }
@@ -218,14 +218,11 @@ fn bold_and_italic_are_check_boxes_and_the_aligns_are_radio_buttons() {
     assert!(!choice(&runner, BOLD).unwrap().is_selected);
 }
 
-// 書式のボタンを押すと、書式のダイアログが出る。太字、斜体、4つの揃えの欄と「閉じる」だけが、ダイアログにある。ダイアログは、台紙を隠す背景を持たない。
+// テキストオブジェクトを選ぶと出る書式のダイアログには、太字、斜体、4つの揃えの欄と「閉じる」がある。欄は、押せる形である。
 #[test]
-fn pressing_the_format_button_shows_the_dialog_with_its_controls() {
+fn dialog_of_a_selected_text_object_has_its_controls() {
     let dir = TempDir::new().unwrap();
-    let mut runner = show_with_text(&dir, &FakeDialog::default());
-    assert!(!is_dialog_shown(&runner));
-
-    press_format_button(&mut runner);
+    let runner = show_with_text(&dir, &FakeDialog::default());
 
     assert!(is_dialog_shown(&runner));
     for name in [BOLD, ITALIC, LEFT, CENTER, RIGHT, JUSTIFY] {
@@ -243,7 +240,7 @@ fn close_button_closes_the_dialog_and_the_format_button_opens_it_again() {
     let mut runner = show_with_text(&dir, &FakeDialog::default());
     press_format_button(&mut runner);
 
-    press_close(&mut runner);
+    close_dialog(&mut runner);
     assert!(!is_dialog_shown(&runner));
     press_format_button(&mut runner);
 
@@ -266,20 +263,16 @@ fn dialog_follows_the_selected_text_object() {
     assert_eq!(shown_format(&runner), PLAIN);
 }
 
-// テキストオブジェクトを選んでいないとき、ダイアログの欄は押せない。押しても、書式は変わらない。選び直すと、また押せる。
+// 選択を外すと、ダイアログは消える。選び直すと、また出て、欄を押せる。
 #[test]
-fn controls_are_disabled_while_no_text_object_is_selected() {
+fn deselecting_hides_the_dialog_and_selecting_again_shows_it_with_usable_controls() {
     let dir = TempDir::new().unwrap();
     let saved = dir.path().join("sample.zine");
     let mut runner = show_with_text(&dir, &FakeDialog::answering(saved.clone()));
-    press_format_button(&mut runner);
 
     press_deselect(&mut runner);
 
-    for name in [BOLD, ITALIC, LEFT, CENTER, RIGHT, JUSTIFY] {
-        assert!(choice(&runner, name).unwrap().is_disabled, "{name}");
-    }
-    press_choice(&mut runner, BOLD);
+    assert!(!is_dialog_shown(&runner));
     click_item(&mut runner, 0);
     assert!(!choice(&runner, BOLD).unwrap().is_disabled);
     press_choice(&mut runner, RIGHT);
@@ -451,7 +444,7 @@ fn click_on_a_control_in_the_same_batch_as_delete_is_dropped() {
     send_up_with_click_on(&mut runner, press, italic);
 
     assert!(shown_characters(&runner).is_empty());
-    assert!(choice(&runner, ITALIC).unwrap().is_disabled);
+    assert!(!is_dialog_shown(&runner));
 }
 
 // 別のテキストオブジェクトを選ぶ押下と、欄への補助技術の押下が、描き直す前にまとめて届いても、止まらない。新しく選んだテキストオブジェクトの書式は変わらない。
@@ -497,9 +490,9 @@ fn pressing_close_twice_in_one_batch_closes_the_dialog() {
     assert!(!is_dialog_shown(&runner));
 }
 
-// ダイアログを開いたまま、保存したファイルを開いて台紙が置き換わっても、止まらない。ダイアログは残り、欄は選択がないので押せない。
+// ダイアログを開いたまま、保存したファイルを開いて台紙が置き換わっても、止まらない。選択がなくなるので、ダイアログは消える。
 #[test]
-fn opening_a_file_keeps_the_dialog_with_the_controls_disabled() {
+fn opening_a_file_hides_the_dialog() {
     let dir = TempDir::new().unwrap();
     let dialog = FakeDialog::default();
     dialog.open(Some(file_with_two_formats(dir.path())));
@@ -510,13 +503,12 @@ fn opening_a_file_keeps_the_dialog_with_the_controls_disabled() {
     press_discard(&mut runner);
     runner.sync_and_update();
 
-    assert!(is_dialog_shown(&runner));
-    assert!(choice(&runner, BOLD).unwrap().is_disabled);
+    assert!(!is_dialog_shown(&runner));
 }
 
-// ダイアログを動かして開いたまま、新しい台紙にしても、ダイアログは同じ位置に残る。選んでいるテキストオブジェクトがないので、欄は押せない。
+// ダイアログを動かしてから新しい台紙にすると、選択がなくなるので、ダイアログは消える。テキストオブジェクトを足すと、動かした位置にまた出る。
 #[test]
-fn making_a_new_sheet_keeps_the_dialog_where_it_was() {
+fn dialog_comes_back_where_it_was_moved_on_a_new_sheet() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir, &FakeDialog::default());
     press_format_button(&mut runner);
@@ -528,10 +520,11 @@ fn making_a_new_sheet_keeps_the_dialog_where_it_was() {
     press_new_sheet(&mut runner);
     press_discard(&mut runner);
     press_answer(&mut runner, "作成");
+    assert!(!is_dialog_shown(&runner));
+    add_sample_text(&mut runner);
 
     let kept = label_area(&runner, |text| text == TITLE).expect("the dialog is closed");
     assert_eq!((kept.left, kept.top), (moved.left, moved.top));
-    assert!(choice(&runner, BOLD).unwrap().is_disabled);
 }
 
 // 保存を確かめるダイアログが出ている間、書式のダイアログの欄は、補助技術の押下も受けない。「保存しない」で開いた台紙のテキストオブジェクトの書式は、変わらない。
@@ -550,7 +543,6 @@ fn controls_refuse_an_accessibility_click_while_the_question_is_shown() {
     press_discard(&mut runner);
     runner.poll(Duration::from_millis(10), Duration::from_millis(300));
 
-    assert!(is_dialog_shown(&runner));
     for (name, format) in [("下", PLAIN), ("上", STYLED)] {
         let index = item_named(&runner, name);
         click_item(&mut runner, index);
