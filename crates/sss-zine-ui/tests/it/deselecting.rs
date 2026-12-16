@@ -16,12 +16,12 @@ const PANEL: &str = "オブジェクトパネル";
 const TEXT_OBJECT: &str = "テキストのオブジェクト";
 const RED: [u8; 3] = [255, 0, 0];
 
-struct ButtonState {
-    area: Area,
-    is_enabled: bool,
+pub(super) struct ButtonState {
+    pub(super) area: Area,
+    pub(super) is_enabled: bool,
 }
 
-fn button(runner: &TestingRunner, text: &str) -> ButtonState {
+pub(super) fn button(runner: &TestingRunner, text: &str) -> ButtonState {
     let (x, y) = label_area(runner, |label| label == text)
         .unwrap_or_else(|| panic!("missing the button: {text}"))
         .center();
