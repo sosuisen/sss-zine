@@ -7,7 +7,7 @@ use std::{
 use drawing_function_api::{check_svg_limits, limits};
 use freya_testing::prelude::*;
 use image::{Rgba, RgbaImage};
-use sss_zine_ui::{bitmap_draws, svg_reads};
+use sss_zine_ui::{bitmap_draws, direct_paints, svg_reads};
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
@@ -968,4 +968,27 @@ fn skia_does_not_draw_style_elements_symbols_markers_or_fe_images_of_elements() 
     ] {
         assert_eq!(red_area(body), 0, "{body}");
     }
+}
+
+fn svg_of_amount(amount: u32) -> String {
+    let svg = svg_of(&format!(
+        "{RED_SQUARE}{}",
+        "<g/>".repeat(amount as usize - 2)
+    ));
+    assert_eq!(check_svg_limits(&svg), Ok(amount));
+    svg
+}
+
+// 描く量が500以下の描画オブジェクトは、ビットマップを作らず、窓を描くたびに、窓に直接描かれる。描く量がちょうど500の赤い四角は、枠を赤くする。
+#[test]
+fn drawing_of_an_amount_up_to_500_is_painted_directly_at_each_paint_of_the_window() {
+    let dir = TempDir::new().unwrap();
+    let bitmaps = bitmap_draws();
+    let mut runner = opened(&dir, &svg_of_amount(500), 1.);
+
+    assert!(red_on_the_screen(&mut runner) > 0);
+    let paints = direct_paints();
+    runner.render();
+    assert!(direct_paints() > paints, "{paints}");
+    assert_eq!(bitmap_draws(), bitmaps);
 }
