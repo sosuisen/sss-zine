@@ -1,4 +1,4 @@
-use std::{fs, path::Path, time::Duration};
+use std::{fs, path::Path};
 
 use freya::prelude::*;
 use freya_testing::prelude::*;
@@ -8,6 +8,7 @@ use super::SHORTCUT_KEY;
 use super::sheet_view::{
     Area, area_of, cancelled_dialogs, label_area, painted_color, start_new_sheet,
 };
+use super::waiting::settle;
 
 const OPACITY: &str = "不透明度";
 const DIALOG_TITLE: &str = "台紙サイズ";
@@ -52,7 +53,7 @@ fn count_labels(runner: &TestingRunner, text: &str) -> usize {
 fn click_label(runner: &mut TestingRunner, text: &str) {
     let point = label_center(runner, text).unwrap_or_else(|| panic!("missing label: {text}"));
     runner.click_cursor(point);
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    settle(runner);
 }
 
 pub(super) struct Field {
@@ -485,7 +486,7 @@ fn pressing_create_twice_before_a_redraw_does_not_panic() {
             button: Some(MouseButton::Left),
         });
     }
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    settle(&mut runner);
 
     assert!(!has_label(&runner, DIALOG_TITLE));
     assert!(has_label(&runner, "1192px × 1684px"));
@@ -589,7 +590,7 @@ pub(super) fn send_in_one_batch(runner: &mut TestingRunner, events: Vec<Platform
     for event in events {
         runner.send_event(event);
     }
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    settle(runner);
 }
 
 // 幅の欄を空にする打鍵と「作成」の押下が、描き直す前にまとめて届いても、止まらない。押下は捨てられ、台紙は作られない。
