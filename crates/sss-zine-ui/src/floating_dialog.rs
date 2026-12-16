@@ -1,3 +1,5 @@
+use std::{cell::RefCell, rc::Rc};
+
 use freya::prelude::*;
 use sss_zine_dispatcher::Store;
 
@@ -40,11 +42,33 @@ fn window_size() -> (f32, f32) {
     (size.width, size.height)
 }
 
+#[derive(Clone, Default)]
+pub(crate) struct FieldFocuses(Rc<RefCell<Vec<AccessibilityId>>>);
+
+impl PartialEq for FieldFocuses {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl FieldFocuses {
+    pub(crate) fn add(&self, focus: AccessibilityId) {
+        let mut focuses = self.0.borrow_mut();
+        if !focuses.contains(&focus) {
+            focuses.push(focus);
+        }
+    }
+
+    fn all(&self) -> Vec<AccessibilityId> {
+        self.0.borrow().clone()
+    }
+}
+
 pub(crate) struct Closing {
     pub(crate) options: ObjectOptions,
     pub(crate) store: State<Store>,
     pub(crate) is_covered: bool,
-    pub(crate) fields: Vec<AccessibilityId>,
+    pub(crate) fields: FieldFocuses,
 }
 
 pub(crate) fn floating_dialog(title: &'static str, place: DialogPlace, closing: Closing) -> Rect {
@@ -85,7 +109,7 @@ pub(crate) fn floating_dialog(title: &'static str, place: DialogPlace, closing: 
         })
         .on_global_pointer_up(move |_| grab_state.set_if_modified(None))
         .on_global_key_down(move |event: Event<KeyboardEventData>| {
-            if is_dialog_escape(&event, store, is_covered, &fields) {
+            if is_dialog_escape(&event, store, is_covered, &fields.all()) {
                 options.close();
             }
         })
