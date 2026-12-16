@@ -10,7 +10,7 @@ use crate::{
     font_family_menu::FontFamilyMenu,
     font_size_field::FontSizeField,
     icon_button::{Icon, icon},
-    is_dialog_escape, location_of,
+    location_of,
     object_options::ObjectOptions,
     shadow_fields::ShadowFields,
     spacing_fields::{LETTER_SPACING, LINE_HEIGHT, SpacingField, SpacingKind, SpacingValue},
@@ -173,12 +173,11 @@ pub(crate) struct FormatDialog {
     pub(crate) grab: State<Option<(f32, f32)>>,
     pub(crate) focuses: FormatFocuses,
     pub(crate) fields: [AccessibilityId; 3],
-    pub(crate) is_covered: bool,
 }
 
 impl Component for FormatDialog {
     fn render(&self) -> impl IntoElement {
-        let (store, options) = (self.store, self.options);
+        let options = self.options;
         let (mut position, mut grab) = (self.position, self.grab);
         let window = *Platform::get().current_window().root_size.read();
         let place = position
@@ -186,18 +185,7 @@ impl Component for FormatDialog {
             .unwrap_or_else(|| options.first_place(WIDTH));
         let (left, top) = inside_window(place, (window.width, window.height));
         let inside = use_hook(PressedInside::default);
-        let (is_covered, fields) = (self.is_covered, self.fields);
-        let escape_fields = [
-            fields[0],
-            fields[1],
-            fields[2],
-            self.focuses.letter_spacing,
-            self.focuses.line_height,
-            self.focuses.shadow_fields[0],
-            self.focuses.shadow_fields[1],
-            self.focuses.shadow_fields[2],
-            self.focuses.shadow_fields[3],
-        ];
+        let fields = self.fields;
         let target = self.selected.map(|selected| TextTarget {
             id: selected.id,
             store: self.store,
@@ -257,11 +245,6 @@ impl Component for FormatDialog {
             .on_global_pointer_down(move |_| {
                 if !inside.take() {
                     focuses.release();
-                }
-            })
-            .on_global_key_down(move |event: Event<KeyboardEventData>| {
-                if is_dialog_escape(&event, store, is_covered, &escape_fields) {
-                    options.close();
                 }
             })
             .child(title_bar((left, top), grab, options))

@@ -1,11 +1,11 @@
 use freya::prelude::Modifiers;
 use freya_testing::prelude::*;
-use sss_zine_ui::bitmap_draws;
+use sss_zine_ui::{bitmap_draws, direct_paints};
 use tempfile::TempDir;
 
 use super::dragging::point;
 use super::drawing_menu::{PROBE, PROBE_NAME, open_menu, press, put};
-use super::drawing_picture::{RED, RED_SQUARE, opened, svg_of};
+use super::drawing_picture::{RED, RED_SQUARE, heavy, opened, svg_of};
 use super::resizing::{HANDLES, assert_changed, drag_handle};
 use super::selection::{click_item, frame_areas};
 use super::sheet_view::{assert_near, label_area, painted_color, send_shift, show_sheet};
@@ -23,7 +23,11 @@ fn show_added_drawing(dir: &TempDir) -> TestingRunner {
 }
 
 pub(super) fn show_drawing_of_a_missing_plugin(dir: &TempDir) -> TestingRunner {
-    let mut runner = opened(dir, &svg_of(RED_SQUARE), 1.);
+    show_drawing_with(dir, &svg_of(RED_SQUARE))
+}
+
+fn show_drawing_with(dir: &TempDir, svg: &str) -> TestingRunner {
+    let mut runner = opened(dir, svg, 1.);
     click_item(&mut runner, 0);
     assert!(label_area(&runner, |text| text == MISSING).is_some());
     runner
@@ -115,11 +119,11 @@ fn shift_and_a_corner_handle_resize_a_drawing_without_keeping_the_ratio() {
     }
 }
 
-// 描画オブジェクトのハンドルをドラッグしている間は、絵を描き直さず、今あるビットマップを新しい枠いっぱいに引き伸ばす。ボタンを離すと、新しい大きさのビットマップに描き直し、枠は新しい大きさのままである。その後は、窓を描き直しても、描き直さない。赤い四角の絵の、右のハンドルを右へ60px動かし、元の枠の右の端から50px右の点で確かめる。
+// 重い描画オブジェクトのハンドルをドラッグしている間は、絵を描き直さず、今あるビットマップを新しい枠いっぱいに引き伸ばす。ボタンを離すと、新しい大きさのビットマップに描き直し、枠は新しい大きさのままである。その後は、窓を描き直しても、描き直さない。赤い四角の絵の、右のハンドルを右へ60px動かし、元の枠の右の端から50px右の点で確かめる。
 #[test]
 fn picture_of_a_drawing_is_stretched_during_the_drag_and_drawn_again_at_the_release() {
     let dir = TempDir::new().unwrap();
-    let mut runner = show_drawing_of_a_missing_plugin(&dir);
+    let mut runner = show_drawing_with(&dir, &heavy(&svg_of(RED_SQUARE)));
     let before = frame_areas(&runner)[0];
     let from = labelled_areas(&runner, "右のハンドル")[0].center();
     let to = (from.0 + 60., from.1);
@@ -148,4 +152,40 @@ fn picture_of_a_drawing_is_stretched_during_the_drag_and_drawn_again_at_the_rele
     );
     runner.render();
     assert_eq!(bitmap_draws(), drawn_again);
+}
+
+// 軽い描画オブジェクトのハンドルをドラッグしている間は、窓を描くたびに、絵を新しい枠いっぱいに、窓に直接描く。台紙のビットマップは、ドラッグの間も、ボタンを離した後も、作らない。サムネイルのビットマップは、ドラッグの間は作り直さず、ボタンを離すと、新しい枠の縦横の比で1度だけ作り直す。赤い四角の絵の、右のハンドルを右へ60px動かし、元の枠の右の端から50px右の点で確かめる。
+#[test]
+fn picture_of_a_light_drawing_is_painted_directly_at_the_new_frame_during_the_drag() {
+    let dir = TempDir::new().unwrap();
+    let bitmaps = bitmap_draws();
+    let mut runner = show_drawing_of_a_missing_plugin(&dir);
+    let before = frame_areas(&runner)[0];
+    let from = labelled_areas(&runner, "右のハンドル")[0].center();
+    let to = (from.0 + 60., from.1);
+    let added = (before.right() + 50., from.1);
+    assert_ne!(painted_color(&mut runner, added), RED.0[..3]);
+    assert_eq!(bitmap_draws(), bitmaps + 1);
+
+    runner.press_cursor(point(from));
+    runner.move_cursor(point(to));
+    runner.sync_and_update();
+
+    let paints = direct_paints();
+    assert_eq!(painted_color(&mut runner, added), RED.0[..3]);
+    assert!(direct_paints() > paints);
+    assert_eq!(bitmap_draws(), bitmaps + 1);
+
+    runner.release_cursor(point(to));
+    runner.sync_and_update();
+
+    assert_eq!(painted_color(&mut runner, added), RED.0[..3]);
+    assert_changed(
+        frame_areas(&runner)[0],
+        before,
+        (0., 0., 60., 0.),
+        "右のハンドル",
+    );
+    runner.render();
+    assert_eq!(bitmap_draws(), bitmaps + 2);
 }
