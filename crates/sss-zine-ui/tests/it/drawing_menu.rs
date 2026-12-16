@@ -6,7 +6,7 @@ use tempfile::TempDir;
 
 use super::format_spacing::dialog_area;
 use super::sheet_view::{Area, area_of, label_area, painted_color, sheet_area, show_sheet};
-use super::text::{add_sample_text, click, items, labelled_areas};
+use super::text::{add_sample_text, click, items, labelled_areas, text_areas};
 
 const ADD_SHAPE: &str = "図形を追加";
 const ADD_TEXT: &str = "テキストを追加";
@@ -52,6 +52,28 @@ fn add_buttons_follow_a_divider_after_the_export_button_in_the_toolbar() {
     for area in [add_text, add_shape] {
         assert!(area.right() <= panel.left, "{panel:?} {area:?}");
     }
+}
+
+// 最小の大きさのウィンドウでも、ツールバーの6つのボタンと仕切りは、すべてツールバーの中にある。「テキストを追加」と「図形を追加」は、押せる。
+#[test]
+fn toolbar_buttons_fit_and_work_in_the_smallest_window() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    let mut runner = show_sheet(dir.path(), sss_zine_ui::MIN_WINDOW_SIZE, (600, 400));
+
+    let toolbar = labelled_areas(&runner, TOOLBAR)[0];
+    let buttons = ["新規作成", "開く", "保存", EXPORT, ADD_TEXT, ADD_SHAPE]
+        .map(|name| label_area(&runner, |text| text == name).expect(name));
+    for area in buttons
+        .into_iter()
+        .chain([labelled_areas(&runner, DIVIDER)[0]])
+    {
+        assert!(is_inside(toolbar, area), "{toolbar:?} {area:?}");
+    }
+    add_sample_text(&mut runner);
+    assert_eq!(text_areas(&runner).len(), 1);
+    open_menu(&mut runner);
+    assert!(shown(&runner, PROBE_NAME).is_some());
 }
 
 // 仕切りは、ツールバーの背景と違う色の、縦に長い線として描かれる。
