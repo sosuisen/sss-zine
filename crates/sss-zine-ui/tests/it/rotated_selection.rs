@@ -244,3 +244,40 @@ fn click_on_a_turned_text_places_the_caret_where_it_is_pressed() {
     click_on_sheet(&mut runner, turned((440., 200.), TEXT_CENTER, 90.));
     assert_eq!(shown_texts(&runner)[0].cursor, Some(4));
 }
+
+fn cursor_on_sheet(runner: &mut TestingRunner, at: (f32, f32)) -> CursorIcon {
+    let at = Screen::of(runner).at(at);
+    runner.move_cursor(point(at));
+    runner.cursor_icon()
+}
+
+// 90度回したテキストオブジェクトの外側の帯は、回った形にある。回った帯の4つの辺の上では、カーソルが移動の形になる。回す前の帯にだけある所では、ふつうの形である。回った帯をドラッグすると、テキストオブジェクトは、ドラッグした分だけ動く。
+#[test]
+fn turned_text_is_grabbed_on_its_turned_strips() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = selected_text(&dir, 90);
+    let height = shown_texts(&runner)[0].area.width / Screen::of(&runner).scale;
+    let bottom = TEXT_FRAME.1 as f32 + height + 4.;
+
+    for unturned in [(250., 166.), (250., bottom), (146., 220.), (454., 220.)] {
+        let at = turned(unturned, TEXT_CENTER, 90.);
+        assert_eq!(
+            cursor_on_sheet(&mut runner, at),
+            CursorIcon::Move,
+            "{unturned:?}"
+        );
+    }
+    for at in [(250., 166.), (430., bottom)] {
+        assert_eq!(
+            cursor_on_sheet(&mut runner, at),
+            CursorIcon::Default,
+            "{at:?}"
+        );
+    }
+
+    let scale = Screen::of(&runner).scale;
+    let from = turned((250., 166.), TEXT_CENTER, 90.);
+    let (before, after) = dragged_frame(&mut runner, from, (20., 30.));
+    assert_near(after.left, before.left + 20. * scale);
+    assert_near(after.top, before.top + 30. * scale);
+}
