@@ -27,6 +27,7 @@ mod reading;
 mod reordering;
 mod resizing;
 mod rgb_color;
+mod rgba_color;
 mod save_as;
 mod saving;
 mod scrolling;
