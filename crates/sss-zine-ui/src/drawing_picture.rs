@@ -171,6 +171,7 @@ impl Painting {
         #[cfg(feature = "testing")]
         counts::DIRECT_PAINTS.set(counts::DIRECT_PAINTS.get() + 1);
         canvas.save();
+        canvas.clip_rect(Rect::from_wh(width, height), None, true);
         canvas.scale((width / self.size.width, height / self.size.height));
         canvas.draw_picture(&self.picture, None, None);
         canvas.restore();
