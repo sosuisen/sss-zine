@@ -58,3 +58,29 @@ pub(super) fn click_into_field(runner: &mut TestingRunner, at: (f32, f32)) {
         runner.sync_and_update().focus == field
     });
 }
+
+pub(super) fn settle(runner: &mut TestingRunner) {
+    let mut quiet = 0;
+    wait_until(runner, "the screen to settle", |runner| {
+        if runner.sync_and_update().nodes.is_empty() {
+            quiet += 1;
+        } else {
+            quiet = 0;
+        }
+        quiet >= 3
+    });
+}
+
+pub(super) fn focused_role(runner: &mut TestingRunner) -> Option<AccessibilityRole> {
+    let focus = runner.sync_and_update().focus;
+    runner.find(|_, element| {
+        let accessibility = element.accessibility();
+        (accessibility.a11y_id == Some(focus)).then(|| accessibility.builder.role())
+    })
+}
+
+pub(super) fn wait_for_the_text_focus(runner: &mut TestingRunner) {
+    wait_until(runner, "the focus on the text", |runner| {
+        focused_role(runner) == Some(AccessibilityRole::MultilineTextInput)
+    });
+}
