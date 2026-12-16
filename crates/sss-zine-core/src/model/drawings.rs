@@ -1,4 +1,4 @@
-use drawing_function_api::{UsageInfo, Value};
+use drawing_function_api::{FrameSize, UsageInfo, Value};
 
 use super::{MAX_FRAME_SIDE, Model, Selection};
 use crate::{
@@ -79,6 +79,7 @@ impl Model {
             plugin,
             plugin_version: usage.plugin_version,
             arguments,
+            frame: None,
         })]
     }
 
@@ -279,6 +280,7 @@ impl SelectedDrawing<'_> {
             plugin: drawing.plugin.clone(),
             plugin_version: drawing.plugin_version,
             arguments: arguments.clone(),
+            frame: FrameSize::new(drawing.width, drawing.height),
         });
         self.model.artist_acted();
         self.model.pending_call = Some(PendingCall::PanelDraw {

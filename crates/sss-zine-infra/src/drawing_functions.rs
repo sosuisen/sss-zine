@@ -3,7 +3,7 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
-use drawing_function_api::{Argument, UsageInfo};
+use drawing_function_api::{Argument, FrameSize, UsageInfo};
 use drawing_function_host::{
     DrawFailure as HostDrawFailure, Host, UsageFailure as HostUsageFailure, read_metadata,
 };
@@ -72,9 +72,10 @@ pub(crate) fn draw(
     location: &str,
     plugin_version: u32,
     arguments: &[Argument],
+    frame: Option<FrameSize>,
 ) -> Result<Drawing, DrawFailure> {
     load(host, root, location).map_err(|_| DrawFailure::Failed)?;
-    host.draw(location, plugin_version, arguments, None)
+    host.draw(location, plugin_version, arguments, frame)
         .map(|drawing| Drawing {
             svg: drawing.svg,
             size: drawing.size,

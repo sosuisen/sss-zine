@@ -174,6 +174,7 @@ fn draw(infra: &Infra, plugin: &str, plugin_version: u32, mode: &str) -> Event {
                     value: Value::Integer(5),
                 },
             ],
+            frame: None,
         })
         .expect("draw has an answer")
 }
