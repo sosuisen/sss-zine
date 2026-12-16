@@ -23,6 +23,7 @@ mod drawing_options;
 mod drawing_picture;
 mod drawing_place;
 mod drawing_resizing;
+mod duplicating;
 mod escape;
 mod exporting;
 mod file_menu;
