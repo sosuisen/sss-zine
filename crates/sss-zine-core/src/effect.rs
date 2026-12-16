@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use drawing_function_api::Argument;
+use drawing_function_api::{Argument, FrameSize};
 
 use crate::Sheet;
 
@@ -130,6 +130,8 @@ pub enum FileEffect {
         plugin_version: u32,
         /// The arguments, one for each field, in the order of the fields.
         arguments: Vec<Argument>,
+        /// The size of the frame of the drawing. [`None`] when the drawing has no frame yet.
+        frame: Option<FrameSize>,
     },
     /// Read the folder of the drawing functions and the metadata of each plugin in it, and
     /// answer with [`Event::DrawingFunctionsRead`](crate::Event::DrawingFunctionsRead).

@@ -88,6 +88,7 @@ fn returned_usage_calls_draw_with_the_default_values() {
                 argument("points", Value::Integer(5)),
                 argument("seed", Value::Seed(7)),
             ],
+            frame: None,
         })]
     );
 }
