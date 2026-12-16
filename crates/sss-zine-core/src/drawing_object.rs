@@ -84,4 +84,11 @@ impl DrawingObject {
             height: self.height,
         }
     }
+
+    pub(crate) fn set_frame(&mut self, frame: Frame) {
+        self.x = frame.x;
+        self.y = frame.y;
+        self.width = frame.width;
+        self.height = frame.height;
+    }
 }
