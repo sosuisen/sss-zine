@@ -37,6 +37,16 @@ impl Rotation {
         Ok(Self(tenths))
     }
 
+    pub(crate) fn from_degrees(degrees: f64) -> Result<Self, RotationError> {
+        let tenths = (degrees * 10.).round();
+        if tenths / 10. != degrees
+            || !(f64::from(Self::MIN)..=f64::from(Self::MAX)).contains(&tenths)
+        {
+            return Err(RotationError);
+        }
+        Self::new(tenths as i32)
+    }
+
     /// Returns the angle in tenths of a degree.
     pub fn tenths(self) -> i32 {
         self.0
