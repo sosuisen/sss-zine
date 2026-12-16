@@ -14,6 +14,7 @@ const CLOSE_ICON_SIZE: f32 = 16.;
 const LAYER: i16 = 1000;
 const REACH: f32 = 40.;
 const TITLE_BAR_HEIGHT: f32 = 32.;
+const SCROLLBAR_WIDTH: f32 = 20.;
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct DialogPlace {
@@ -101,6 +102,8 @@ pub(crate) fn floating_dialog(
     let window = *Platform::get().current_window().root_size.read();
     let (left, top) = place.shown((window.width, window.height));
     let room = (window.height - top - TITLE_BAR_HEIGHT).max(0.);
+    let height = *body_height.read();
+    let gutter = if height > room { SCROLLBAR_WIDTH } else { 0. };
     let Closing {
         options,
         store,
@@ -141,10 +144,11 @@ pub(crate) fn floating_dialog(
         .child(
             ScrollView::new()
                 .width(Size::fill())
-                .height(Size::px(body_height.read().min(room)))
+                .height(Size::px(height.min(room)))
                 .child(
                     rect()
                         .width(Size::fill())
+                        .padding((0., gutter, 0., 0.))
                         .on_sized(move |event: Event<SizedEventData>| {
                             body_height.set_if_modified(event.area.height());
                         })
