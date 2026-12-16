@@ -36,6 +36,28 @@ pub enum Outcome {
     Panic(String),
 }
 
+/// Where the export of the plugin file stands.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Export {
+    /// No export has run yet.
+    Idle,
+    /// The build runs.
+    Building,
+    /// The plugin file was copied to this path.
+    Done(PathBuf),
+    /// The export failed, for this reason.
+    Failed(String),
+}
+
+impl From<Result<PathBuf, String>> for Export {
+    fn from(result: Result<PathBuf, String>) -> Self {
+        match result {
+            Ok(file) => Self::Done(file),
+            Err(reason) => Self::Failed(reason),
+        }
+    }
+}
+
 /// A drawing function, as the preview sees it.
 #[derive(Debug, Clone)]
 pub struct Plugin {
