@@ -1,4 +1,4 @@
-use drawing_function_api::{SvgProblem, UsageProblem, Value};
+use drawing_function_api::{FrameSize, SvgProblem, UsageProblem, Value};
 use drawing_function_build::{Failure, check};
 use drawing_function_host::{DrawFailure, PluginProblem, UsageFailure};
 
@@ -177,6 +177,7 @@ fn each_reason_of_a_draw_failure_has_a_text() {
     let draw = |failure| {
         text(Failure::Draw {
             arguments: Vec::new(),
+            frame: None,
             failure,
         })
     };
@@ -187,4 +188,34 @@ fn each_reason_of_a_draw_failure_has_a_text() {
     assert!(
         draw(DrawFailure::Svg(SvgProblem::TooMuchToDraw)).contains("more to draw than the limit")
     );
+}
+
+// 初期値の引数で、枠の大きさのどれかで描けないプラグインは、その枠の大きさで止まる。止まった枠の大きさと引数が分かる。
+#[test]
+fn a_plugin_that_fails_in_one_frame_size_stops_at_that_frame_size() {
+    let failure = check(&host_plugin("framed.wasm")).unwrap_err();
+
+    let Failure::Draw {
+        arguments,
+        frame,
+        failure,
+    } = failure
+    else {
+        panic!("{failure:?}");
+    };
+    assert_eq!(frame, FrameSize::new(16384, 16384));
+    assert_eq!(failure, DrawFailure::Svg(SvgProblem::TooMuchToDraw));
+    assert_eq!(arguments[0].value, Value::Integer(5));
+}
+
+// 枠の大きさで止まったときの文は、その枠の幅と高さを言う。
+#[test]
+fn the_text_of_a_failure_in_a_frame_size_names_the_width_and_the_height() {
+    let text = check(&host_plugin("framed.wasm")).unwrap_err().to_string();
+
+    assert!(
+        text.starts_with("the draw check failed in a frame of 16384 x 16384 with these arguments:"),
+        "{text}"
+    );
+    assert!(text.contains("points = 5"), "{text}");
 }
