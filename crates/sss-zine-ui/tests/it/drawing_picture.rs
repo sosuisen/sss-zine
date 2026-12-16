@@ -849,32 +849,34 @@ fn thumbnail_keeps_the_ratio_of_the_frame_at_the_left() {
     assert_ne!(color(red_width * 2. + 2., middle), RED.0[..3]);
 }
 
-// 枠がサムネイルより横長なら、サムネイルは、幅いっぱいに描かれ、上に寄せた低い絵になる。300×20の枠の左半分が赤いSVGでは、サムネイルの左上は赤く、下の端は赤くない。
+// 枠がサムネイルより横長なら、サムネイルは、幅いっぱいに描かれ、上に寄せた低い絵になる。300×20の枠の左半分が赤いSVGでは、サムネイルの左上は赤く、下の端は赤くない。軽い絵でも、重い絵でも、同じである。
 #[test]
 fn thumbnail_of_a_wide_frame_fits_its_width() {
-    let dir = TempDir::new().unwrap();
     let frame = Frame {
         x: 0,
         y: 0,
         width: 300,
         height: 20,
     };
-    let dialog = FakeDialog::opening(file_with_a_drawing(dir.path(), SHEET, frame, LEFT_HALF_RED));
-    let mut runner = opened_with(&dir, &dialog, 1.);
-    let [thumbnail] = labelled_areas(&runner, THUMBNAIL)[..] else {
-        panic!("one thumbnail");
-    };
-    let picture_height = thumbnail.width * frame.height as f32 / frame.width as f32;
-    assert!(picture_height + 4. < thumbnail.height, "{thumbnail:?}");
+    for svg in [LEFT_HALF_RED.to_owned(), heavy(LEFT_HALF_RED)] {
+        let dir = TempDir::new().unwrap();
+        let dialog = FakeDialog::opening(file_with_a_drawing(dir.path(), SHEET, frame, &svg));
+        let mut runner = opened_with(&dir, &dialog, 1.);
+        let [thumbnail] = labelled_areas(&runner, THUMBNAIL)[..] else {
+            panic!("one thumbnail");
+        };
+        let picture_height = thumbnail.width * frame.height as f32 / frame.width as f32;
+        assert!(picture_height + 4. < thumbnail.height, "{thumbnail:?}");
 
-    let mut color = |x: f32, y: f32| painted_color(&mut runner, (thumbnail.left + x, y));
+        let mut color = |x: f32, y: f32| painted_color(&mut runner, (thumbnail.left + x, y));
 
-    assert_eq!(color(1.5, thumbnail.top + 1.5), RED.0[..3]);
-    assert_eq!(
-        color(thumbnail.width / 2. - 2., thumbnail.top + 1.5),
-        RED.0[..3]
-    );
-    assert_ne!(color(1.5, thumbnail.top + picture_height + 2.), RED.0[..3]);
+        assert_eq!(color(1.5, thumbnail.top + 1.5), RED.0[..3]);
+        assert_eq!(
+            color(thumbnail.width / 2. - 2., thumbnail.top + 1.5),
+            RED.0[..3]
+        );
+        assert_ne!(color(1.5, thumbnail.top + picture_height + 2.), RED.0[..3]);
+    }
 }
 
 // 窓を描き直しても、表示する大きさが変わらなければ、重い描画オブジェクトのビットマップを描き直さず、覚えたものを使う。
@@ -1334,4 +1336,79 @@ fn bitmaps_of_drawings_that_became_light_are_dropped_and_made_again_when_heavy_a
     assert_eq!(direct_paints(), paints_while_heavy);
     let made_again = bitmap_draws() - heavy;
     assert!(made_again >= 5, "{made_again}");
+}
+
+// 軽い絵は、窓に直接描かれるので、画面の倍率が2倍でも、台紙を拡大しても、ぼやけない。画面の1画素の幅の縞は、どちらでも、縞のまま赤く描かれる。台紙を拡大しても、SVGは読み直されず、ビットマップも作られない。
+#[test]
+fn light_picture_is_sharp_at_the_scale_of_the_display_and_when_the_sheet_is_zoomed() {
+    let bitmaps = bitmap_draws();
+    let doubled = TempDir::new().unwrap();
+    let mut runner = opened(&doubled, &stripes(FRAME.width * 2), 2.);
+    let red = pure_red_in_the_middle_row(&mut runner);
+    assert!(red >= FRAME.width as usize / 2, "{red}");
+
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened(&dir, &stripes(FRAME.width * 5 / 4), 1.);
+    let reads = svg_reads();
+    press_with_shortcut_key(&mut runner, "+");
+
+    assert_eq!(sheet_area(&runner).width, SHEET_WIDTH * 1.25);
+    for row in [FRAME.y + FRAME.height / 2, FRAME.y + FRAME.height - 2] {
+        let red = pure_red_in_the_row(&mut runner, row);
+        assert!(red >= FRAME.width as usize / 2, "{row} {red}");
+    }
+    assert_eq!(svg_reads(), reads);
+    assert_eq!(bitmap_draws(), bitmaps);
+}
+
+fn sparse_stripes(width: u32, step: usize) -> String {
+    let rects: String = (0..width)
+        .step_by(step)
+        .map(|x| format!(r##"<rect x="{x}" width="1" height="1" fill="#ff0000"/>"##))
+        .collect();
+    format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="1" viewBox="0 0 {width} 1">{rects}</svg>"#
+    )
+}
+
+// 軽い絵は、表示する大きさがビットマップの上限（2048×2048の画素）を超えても、ぼやけない。2100pxの四角の台紙を埋める枠を100%で表示すると、21pxおきの1画素の幅の縞が、縞のまま赤く描かれる。縞は100本で、描く量は500以下である。
+#[test]
+fn light_picture_larger_than_the_screen_limit_is_painted_sharply() {
+    const SIDE: u32 = 2100;
+    let dir = TempDir::new().unwrap();
+    let frame = Frame {
+        x: 0,
+        y: 0,
+        width: SIDE,
+        height: SIDE,
+    };
+    let svg = sparse_stripes(SIDE, 21);
+    assert!(check_svg_limits(&svg).unwrap() <= 500);
+    let file = file_with_a_drawing(dir.path(), (SIDE, SIDE), frame, &svg);
+    let mut runner = opened_with(&dir, &FakeDialog::opening(file), 1.);
+
+    press_with_shortcut_key(&mut runner, "0");
+
+    let sheet = sheet_area(&runner);
+    assert_eq!(sheet.width, SIDE as f32);
+    assert!((sheet.left - sheet.left.round()).abs() < 0.001, "{sheet:?}");
+    let screen = screen_pixels(&mut runner);
+    assert!(screen.iter().any(|pixel| pixel[..] == RED.0[..3]));
+}
+
+// 台紙より大きな枠の軽い描画オブジェクトは、書き出したPNGでも、直接描かれ、ぼやけない。300×200の台紙に600×400の枠を置くと、1画素の幅の縞は、縞のまま、台紙の画素の半分を赤くする。
+#[test]
+fn png_draws_a_light_frame_larger_than_the_sheet_sharply() {
+    let frame = Frame {
+        x: 0,
+        y: 0,
+        width: 600,
+        height: 400,
+    };
+    let svg = stripes(frame.width);
+    assert!(check_svg_limits(&svg).unwrap() <= 500);
+
+    let picture = exported(SHEET, frame, &svg);
+
+    assert_eq!(red_pixels(&picture).len(), (SHEET.0 / 2 * SHEET.1) as usize);
 }
