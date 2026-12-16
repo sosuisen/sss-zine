@@ -287,7 +287,23 @@ impl SelectedDrawing<'_> {
                 self.model.artist_acted();
                 Vec::new()
             }
+            DrawingSelectedEvent::ResizeEnded { from: _ } => self.end_resize(),
         }
+    }
+
+    fn end_resize(&mut self) -> Vec<Effect> {
+        let drawing = self.model.drawing(self.id);
+        let effect = Effect::File(FileEffect::CallDraw {
+            plugin: drawing.plugin.clone(),
+            plugin_version: drawing.plugin_version,
+            arguments: drawing.arguments.clone(),
+            frame: frame_size(drawing.width, drawing.height),
+        });
+        self.model.pending_call = Some(PendingCall::PanelDraw {
+            id: self.id,
+            arguments: drawing.arguments.clone(),
+        });
+        vec![effect]
     }
 
     fn change_value(&mut self, name: &str, value: Value) -> Vec<Effect> {
