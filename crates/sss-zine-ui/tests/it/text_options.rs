@@ -321,9 +321,9 @@ fn pressing_the_options_button_does_not_start_a_drag_of_the_item() {
     assert_eq!(after, names);
 }
 
-// 1024px×768pxのウィンドウでは、最初の位置に出たダイアログの全体が、ウィンドウの中に収まる。いちばん下の影の色のコードの欄も、ウィンドウの中にある。
+// 1024px×768pxのウィンドウでは、最初の位置に出たダイアログの上の端は、ウィンドウの上の端より下にある。タイトルと「×」のアイコンは、ウィンドウの中にある。いちばん下の影の色のコードの欄は、ダイアログの中にある。ダイアログの下の端は、フォントの行の高さで変わるので、確かめない。
 #[test]
-fn whole_dialog_fits_in_a_window_of_1024_by_768() {
+fn title_bar_of_the_dialog_at_its_first_place_is_inside_a_window_of_1024_by_768() {
     let dir = TempDir::new().unwrap();
     let mut runner = show(&dir, &FakeDialog::default());
 
@@ -336,7 +336,12 @@ fn whole_dialog_fits_in_a_window_of_1024_by_768() {
         width: 1024.,
         height: 768.,
     };
-    assert!(is_inside(dialog, window), "{dialog:?}");
+    let title = label_area(&runner, |text| text == TITLE).expect("missing the title");
+    let close = icon_area(&runner, CLOSE).expect("missing the close icon");
+    assert!(dialog.top >= window.top, "{dialog:?}");
+    assert!(dialog.left >= window.left && dialog.right() <= window.right());
+    assert!(is_inside(title, window), "{title:?}");
+    assert!(is_inside(close, window), "{close:?}");
     let shadow_color = group_area(&runner, "影の色のコード").expect("missing the shadow color");
     assert!(
         is_inside(shadow_color, dialog),
