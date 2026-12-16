@@ -6,17 +6,18 @@ use std::{
 
 use drawing_function_api::{check_svg_limits, limits};
 use freya_testing::prelude::*;
-use image::{Rgba, RgbaImage};
-use sss_zine_ui::{bitmap_draws, svg_reads};
+use image::{Rgb, RgbImage, Rgba, RgbaImage};
+use sss_zine_ui::{bitmap_draws, direct_paints, svg_reads};
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
+use super::drawing_menu::{PROBE, PROBE_NAME, open_menu, press, put};
 use super::exporting::export;
 use super::leaving::press_open as press_open_without_changes;
 use super::opening::press_open;
 use super::saving::{FakeDialog, show};
 use super::sheet_view::{painted_color, plain_png, sheet_area, show_sheet_with_dialogs};
-use super::text::{items, labelled_areas};
+use super::text::{click, items, labelled_areas};
 use super::zooming::press_with_shortcut_key;
 
 pub(super) const RED: Rgba<u8> = Rgba([255, 0, 0, 255]);
@@ -55,38 +56,55 @@ impl Frame {
     }
 }
 
-fn file_with_a_drawing(
+fn file_with_a_drawing(dir: &Path, sheet: (u32, u32), frame: Frame, svg: &str) -> PathBuf {
+    file_with_drawings(dir, sheet, &[(frame, svg)])
+}
+
+fn file_with_drawings(
     dir: &Path,
     (sheet_width, sheet_height): (u32, u32),
-    frame: Frame,
-    svg: &str,
+    drawings: &[(Frame, &str)],
 ) -> PathBuf {
-    let Frame {
-        x,
-        y,
-        width,
-        height,
-    } = frame;
-    let manifest = format!(
-        r#"{{
-        "version": 1,
-        "sheet": {{ "width": {sheet_width}, "height": {sheet_height} }},
-        "objects": [{{
+    let objects: Vec<String> = drawings
+        .iter()
+        .enumerate()
+        .map(|(index, (frame, _))| {
+            let Frame {
+                x,
+                y,
+                width,
+                height,
+            } = frame;
+            format!(
+                r#"{{
             "type": "drawing",
             "x": {x}, "y": {y}, "width": {width}, "height": {height},
             "plugin": "shapes/sample.wasm",
             "plugin_version": 1,
             "arguments": [],
-            "file": "drawings/1.svg"
-        }}]
-    }}"#
+            "file": "drawings/{}.svg"
+        }}"#,
+                index + 1
+            )
+        })
+        .collect();
+    let manifest = format!(
+        r#"{{
+        "version": 1,
+        "sheet": {{ "width": {sheet_width}, "height": {sheet_height} }},
+        "objects": [{}]
+    }}"#,
+        objects.join(",")
     );
     let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
     let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
     zip.start_file("manifest.json", options).unwrap();
     zip.write_all(manifest.as_bytes()).unwrap();
-    zip.start_file("drawings/1.svg", options).unwrap();
-    zip.write_all(svg.as_bytes()).unwrap();
+    for (index, (_, svg)) in drawings.iter().enumerate() {
+        zip.start_file(format!("drawings/{}.svg", index + 1), options)
+            .unwrap();
+        zip.write_all(svg.as_bytes()).unwrap();
+    }
     let path = dir.join("drawing.zine");
     fs::write(&path, zip.finish().unwrap().into_inner()).unwrap();
     path
@@ -209,22 +227,22 @@ fn pure_red_in_the_row(runner: &mut TestingRunner, row: u32) -> usize {
         .count()
 }
 
-// 画面の倍率が2倍のときは、絵は、画面の画素の数のビットマップに描かれ、ぼやけない。画面の1画素の幅の縞は、縞のまま赤く描かれる。
+// 画面の倍率が2倍のときは、重い絵は、画面の画素の数のビットマップに描かれ、ぼやけない。画面の1画素の幅の縞は、縞のまま赤く描かれる。
 #[test]
 fn picture_is_drawn_at_the_scale_of_the_display() {
     let dir = TempDir::new().unwrap();
-    let mut runner = opened(&dir, &stripes(FRAME.width * 2), 2.);
+    let mut runner = opened(&dir, &heavy(&stripes(FRAME.width * 2)), 2.);
 
     let red = pure_red_in_the_middle_row(&mut runner);
 
     assert!(red >= FRAME.width as usize / 2, "{red}");
 }
 
-// 台紙を拡大すると、絵は、拡大した大きさのビットマップに描き直され、ぼやけない。125%の台紙で画面の1画素の幅になる縞は、拡大した後に、枠の中ほどでも下の端の近くでも、縞のまま赤く描かれる。
+// 台紙を拡大すると、重い絵は、拡大した大きさのビットマップに描き直され、ぼやけない。125%の台紙で画面の1画素の幅になる縞は、拡大した後に、枠の中ほどでも下の端の近くでも、縞のまま赤く描かれる。
 #[test]
 fn picture_is_drawn_again_when_the_sheet_is_zoomed() {
     let dir = TempDir::new().unwrap();
-    let mut runner = opened(&dir, &stripes(FRAME.width * 5 / 4), 1.);
+    let mut runner = opened(&dir, &heavy(&stripes(FRAME.width * 5 / 4)), 1.);
 
     press_with_shortcut_key(&mut runner, "+");
 
@@ -233,6 +251,12 @@ fn picture_is_drawn_again_when_the_sheet_is_zoomed() {
         let red = pure_red_in_the_row(&mut runner, row);
         assert!(red >= FRAME.width as usize / 2, "{row} {red}");
     }
+}
+
+pub(super) fn heavy(svg: &str) -> String {
+    let heavy = svg.replacen("</svg>", &format!("{}</svg>", "<g/>".repeat(500)), 1);
+    assert!(check_svg_limits(&heavy).unwrap() > 500);
+    heavy
 }
 
 pub(super) const RED_SQUARE: &str = r##"<rect width="10" height="10" fill="#ff0000"/>"##;
@@ -590,7 +614,7 @@ fn screen_pixels(runner: &mut TestingRunner) -> Vec<[u8; 3]> {
         .collect()
 }
 
-// 台紙より大きな枠の描画オブジェクトは、書き出したPNGでは、台紙の画素の数に収まる大きさで描かれ、引き伸ばされる。300×200の台紙に600×400の枠を置くと、1画素の幅の縞は、赤と白が混ざって描かれる。
+// 台紙より大きな枠の重い描画オブジェクトは、書き出したPNGでは、台紙の画素の数に収まる大きさで描かれ、引き伸ばされる。300×200の台紙に600×400の枠を置くと、1画素の幅の縞は、赤と白が混ざって描かれる。
 #[test]
 fn png_draws_a_frame_larger_than_the_sheet_within_the_pixels_of_the_sheet() {
     let frame = Frame {
@@ -600,7 +624,7 @@ fn png_draws_a_frame_larger_than_the_sheet_within_the_pixels_of_the_sheet() {
         height: 400,
     };
 
-    let picture = exported(SHEET, frame, &stripes(frame.width));
+    let picture = exported(SHEET, frame, &heavy(&stripes(frame.width)));
 
     assert!(red_pixels(&picture).is_empty());
     let [red, green, _, _] = picture.get_pixel(0, 0).0;
@@ -645,21 +669,21 @@ fn stripes_across(height: u32, stripe: u32) -> String {
     )
 }
 
-// 書き出したPNGでは、絵は、縦にも、枠の画素の数のビットマップに描かれる。1画素の高さの横の縞は、縞のまま、枠の半分の画素だけが赤い。
+// 書き出したPNGでは、重い絵は、縦にも、枠の画素の数のビットマップに描かれる。1画素の高さの横の縞は、縞のまま、枠の半分の画素だけが赤い。
 #[test]
 fn png_draws_the_picture_at_the_height_of_the_frame() {
-    let picture = exported(SHEET, FRAME, &stripes_across(FRAME.height, 1));
+    let picture = exported(SHEET, FRAME, &heavy(&stripes_across(FRAME.height, 1)));
 
     let red = red_pixels(&picture);
     assert_eq!(red.len(), (FRAME.width * FRAME.height / 2) as usize);
     assert!(red.iter().all(|pixel| FRAME.contains(*pixel)), "{red:?}");
 }
 
-// 画面の倍率が2倍のときは、絵は、縦にも、画面の画素の数のビットマップに描かれる。画面の2画素の高さの横の縞は、縞のまま赤く描かれる。
+// 画面の倍率が2倍のときは、重い絵は、縦にも、画面の画素の数のビットマップに描かれる。画面の2画素の高さの横の縞は、縞のまま赤く描かれる。
 #[test]
 fn picture_is_drawn_at_the_scale_of_the_display_also_vertically() {
     let dir = TempDir::new().unwrap();
-    let mut runner = opened(&dir, &stripes_across(FRAME.height * 2, 2), 2.);
+    let mut runner = opened(&dir, &heavy(&stripes_across(FRAME.height * 2, 2)), 2.);
 
     let sheet = sheet_area(&runner);
     let scale = sheet.width / SHEET_WIDTH;
@@ -702,11 +726,11 @@ fn opening_another_file_draws_its_svg() {
     assert_eq!(red_on_the_screen(&mut runner), 0);
 }
 
-// 台紙を拡大しても、描画オブジェクトのSVGを読み直さない。ビットマップは、拡大した大きさで描き直す。
+// 台紙を拡大しても、描画オブジェクトのSVGを読み直さない。重い絵のビットマップは、拡大した大きさで描き直す。
 #[test]
 fn zooming_the_sheet_does_not_read_the_svg_again() {
     let dir = TempDir::new().unwrap();
-    let mut runner = opened(&dir, &svg_of(RED_SQUARE), 1.);
+    let mut runner = opened(&dir, &heavy(&svg_of(RED_SQUARE)), 1.);
     let reads = svg_reads();
     let draws = bitmap_draws();
 
@@ -825,41 +849,45 @@ fn thumbnail_keeps_the_ratio_of_the_frame_at_the_left() {
     assert_ne!(color(red_width * 2. + 2., middle), RED.0[..3]);
 }
 
-// 枠がサムネイルより横長なら、サムネイルは、幅いっぱいに描かれ、上に寄せた低い絵になる。300×20の枠の左半分が赤いSVGでは、サムネイルの左上は赤く、下の端は赤くない。
+// 枠がサムネイルより横長なら、サムネイルは、幅いっぱいに描かれ、上に寄せた低い絵になる。300×20の枠の左半分が赤いSVGでは、サムネイルの左上は赤く、下の端は赤くない。軽い絵でも、重い絵でも、同じである。
 #[test]
 fn thumbnail_of_a_wide_frame_fits_its_width() {
-    let dir = TempDir::new().unwrap();
     let frame = Frame {
         x: 0,
         y: 0,
         width: 300,
         height: 20,
     };
-    let dialog = FakeDialog::opening(file_with_a_drawing(dir.path(), SHEET, frame, LEFT_HALF_RED));
-    let mut runner = opened_with(&dir, &dialog, 1.);
-    let [thumbnail] = labelled_areas(&runner, THUMBNAIL)[..] else {
-        panic!("one thumbnail");
-    };
-    let picture_height = thumbnail.width * frame.height as f32 / frame.width as f32;
-    assert!(picture_height + 4. < thumbnail.height, "{thumbnail:?}");
+    for svg in [LEFT_HALF_RED.to_owned(), heavy(LEFT_HALF_RED)] {
+        let dir = TempDir::new().unwrap();
+        let dialog = FakeDialog::opening(file_with_a_drawing(dir.path(), SHEET, frame, &svg));
+        let mut runner = opened_with(&dir, &dialog, 1.);
+        let [thumbnail] = labelled_areas(&runner, THUMBNAIL)[..] else {
+            panic!("one thumbnail");
+        };
+        let picture_height = thumbnail.width * frame.height as f32 / frame.width as f32;
+        assert!(picture_height + 4. < thumbnail.height, "{thumbnail:?}");
 
-    let mut color = |x: f32, y: f32| painted_color(&mut runner, (thumbnail.left + x, y));
+        let mut color = |x: f32, y: f32| painted_color(&mut runner, (thumbnail.left + x, y));
 
-    assert_eq!(color(1.5, thumbnail.top + 1.5), RED.0[..3]);
-    assert_eq!(
-        color(thumbnail.width / 2. - 2., thumbnail.top + 1.5),
-        RED.0[..3]
-    );
-    assert_ne!(color(1.5, thumbnail.top + picture_height + 2.), RED.0[..3]);
+        assert_eq!(color(1.5, thumbnail.top + 1.5), RED.0[..3]);
+        assert_eq!(
+            color(thumbnail.width / 2. - 2., thumbnail.top + 1.5),
+            RED.0[..3]
+        );
+        assert_ne!(color(1.5, thumbnail.top + picture_height + 2.), RED.0[..3]);
+    }
 }
 
-// 窓を描き直しても、表示する大きさが変わらなければ、描画オブジェクトのビットマップを描き直さず、覚えたものを使う。
+// 窓を描き直しても、表示する大きさが変わらなければ、重い描画オブジェクトのビットマップを描き直さず、覚えたものを使う。
 #[test]
 fn drawing_the_window_again_keeps_the_bitmap_of_a_drawing() {
     let dir = TempDir::new().unwrap();
-    let mut runner = opened(&dir, &svg_of(RED_SQUARE), 1.);
+    let before = bitmap_draws();
+    let mut runner = opened(&dir, &heavy(&svg_of(RED_SQUARE)), 1.);
     runner.render();
     let draws = bitmap_draws();
+    assert!(draws > before, "{draws} {before}");
 
     runner.render();
 
@@ -959,5 +987,566 @@ fn skia_does_not_draw_style_elements_symbols_markers_or_fe_images_of_elements() 
         r##"<defs><rect id="r" width="10" height="10" fill="#ff0000"/><filter id="f" x="0" y="0" width="1" height="1"><feImage xlink:href="#r"/></filter></defs><rect width="10" height="10" fill="#0000ff" filter="url(#f)"/>"##,
     ] {
         assert_eq!(red_area(body), 0, "{body}");
+    }
+}
+
+fn svg_of_amount(amount: u32) -> String {
+    let svg = svg_of(&format!(
+        "{RED_SQUARE}{}",
+        "<g/>".repeat(amount as usize - 2)
+    ));
+    assert_eq!(check_svg_limits(&svg), Ok(amount));
+    svg
+}
+
+// 描く量が500以下の描画オブジェクトは、台紙では、ビットマップを作らず、窓を描くたびに、窓に直接描かれる。描く量がちょうど500の赤い四角は、枠を赤くする。作られるビットマップは、サムネイルの1つだけである。
+#[test]
+fn drawing_of_an_amount_up_to_500_is_painted_directly_at_each_paint_of_the_window() {
+    let dir = TempDir::new().unwrap();
+    let bitmaps = bitmap_draws();
+    let mut runner = opened(&dir, &svg_of_amount(500), 1.);
+
+    assert!(red_on_the_screen(&mut runner) > 0);
+    let paints = direct_paints();
+    runner.render();
+    assert!(direct_paints() > paints, "{paints}");
+    assert_eq!(bitmap_draws(), bitmaps + 1);
+}
+
+// 描く量が500を超える描画オブジェクトは、ビットマップに描かれ、窓には直接描かれない。描く量が501の赤い四角は、枠を赤くする。
+#[test]
+fn drawing_of_an_amount_over_500_is_painted_through_a_bitmap() {
+    let dir = TempDir::new().unwrap();
+    let paints = direct_paints();
+    let bitmaps = bitmap_draws();
+    let mut runner = opened(&dir, &svg_of_amount(501), 1.);
+
+    assert!(red_on_the_screen(&mut runner) > 0);
+    runner.render();
+    assert_eq!(direct_paints(), paints);
+    assert!(bitmap_draws() > bitmaps);
+}
+
+fn opened_with_drawings(dir: &TempDir, drawings: &[(Frame, &str)]) -> TestingRunner {
+    opened_with_drawings_at(dir, drawings, WINDOW, 1.)
+}
+
+fn opened_with_drawings_at(
+    dir: &TempDir,
+    drawings: &[(Frame, &str)],
+    window: (f32, f32),
+    display_scale: f64,
+) -> TestingRunner {
+    let dialog = FakeDialog::opening(file_with_drawings(dir.path(), SHEET, drawings));
+    let mut runner = show_sheet_with_dialogs(
+        dir.path(),
+        (
+            window.0 * display_scale as f32,
+            window.1 * display_scale as f32,
+        ),
+        (600, 400),
+        display_scale,
+        dialog.dialogs(),
+    );
+    press_open(&mut runner);
+    assert_eq!(items(&runner).len(), drawings.len());
+    runner
+}
+
+const TALL_WINDOW: (f32, f32) = (WINDOW.0, 1200.);
+
+fn five_drawings_of_500_and(last: Option<&str>) -> Vec<(Frame, String)> {
+    let mut drawings = vec![(FRAME, svg_of_amount(500)); 5];
+    drawings.extend(last.map(|svg| (FRAME, svg.to_owned())));
+    drawings
+}
+
+fn borrowed(drawings: &[(Frame, String)]) -> Vec<(Frame, &str)> {
+    drawings
+        .iter()
+        .map(|(frame, svg)| (*frame, svg.as_str()))
+        .collect()
+}
+
+// 表示している台紙の、軽い描画オブジェクトの描く量の合計が2500を超えると、すべてがビットマップに描かれ、窓に直接は描かれない。描く量が500の5つと、1の1つで、合計は2501である。
+#[test]
+fn light_drawings_of_a_total_amount_over_2500_are_all_painted_through_bitmaps() {
+    let dir = TempDir::new().unwrap();
+    let empty = svg_of("");
+    assert_eq!(check_svg_limits(&empty), Ok(1));
+    let drawings = five_drawings_of_500_and(Some(&empty));
+    let paints = direct_paints();
+    let bitmaps = bitmap_draws();
+
+    let mut runner = opened_with_drawings(&dir, &borrowed(&drawings));
+
+    assert!(red_on_the_screen(&mut runner) > 0);
+    assert_eq!(direct_paints(), paints);
+    assert!(
+        bitmap_draws() >= bitmaps + 6,
+        "{}",
+        bitmap_draws() - bitmaps
+    );
+}
+
+// 軽い描画オブジェクトの描く量の合計がちょうど2500なら、すべてが台紙では窓に直接描かれ、台紙のビットマップは作られない。描く量が500の5つである。5つの項目がパネルに収まる高さの窓で、作られるビットマップは、サムネイルの5つだけである。
+#[test]
+fn light_drawings_of_a_total_amount_of_2500_are_all_painted_directly() {
+    let dir = TempDir::new().unwrap();
+    let drawings = five_drawings_of_500_and(None);
+    let paints = direct_paints();
+    let bitmaps = bitmap_draws();
+
+    let mut runner = opened_with_drawings_at(&dir, &borrowed(&drawings), TALL_WINDOW, 1.);
+
+    assert!(red_on_the_screen(&mut runner) > 0);
+    assert!(
+        direct_paints() >= paints + 5,
+        "{}",
+        direct_paints() - paints
+    );
+    assert_eq!(bitmap_draws(), bitmaps + 5);
+}
+
+// 重い描画オブジェクトの描く量は、合計に入らない。描く量が500の5つと、501の1つでは、5つは台紙では窓に直接描かれる。6つの項目がパネルに収まる高さの窓で、作られるビットマップは、重い1つの分と、軽い5つのサムネイルの分だけである。
+#[test]
+fn amount_of_a_heavy_drawing_is_not_added_to_the_total_of_the_light_ones() {
+    let dir = TempDir::new().unwrap();
+    let alone = TempDir::new().unwrap();
+    let before = bitmap_draws();
+    opened(&alone, &svg_of_amount(501), 1.).render();
+    let of_one_heavy = bitmap_draws() - before;
+    let drawings = five_drawings_of_500_and(Some(&svg_of_amount(501)));
+    let paints = direct_paints();
+    let bitmaps = bitmap_draws();
+
+    let mut runner = opened_with_drawings_at(&dir, &borrowed(&drawings), TALL_WINDOW, 1.);
+
+    runner.render();
+    assert!(
+        direct_paints() >= paints + 5,
+        "{}",
+        direct_paints() - paints
+    );
+    assert_eq!(bitmap_draws() - bitmaps, of_one_heavy + 5);
+    assert!(of_one_heavy > 0);
+}
+
+const OVERFLOWING_RED: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 10 10"><rect x="-50" y="-50" width="200" height="200" fill="#ff0000"/></svg>"##;
+
+// 窓に直接描く絵も、ビットマップに描く絵も、枠で切り抜かれる。枠からはみ出す赤い四角のSVGは、台紙では、枠の中だけを赤くする。サムネイルでは、枠の縦横の比の領域だけを赤くし、その右は赤くない。
+#[test]
+fn picture_is_clipped_to_the_frame_painted_directly_and_through_a_bitmap() {
+    for svg in [OVERFLOWING_RED.to_owned(), heavy(OVERFLOWING_RED)] {
+        let dir = TempDir::new().unwrap();
+        let mut runner = opened(&dir, &svg, 1.);
+        let [thumbnail] = labelled_areas(&runner, THUMBNAIL)[..] else {
+            panic!("one thumbnail");
+        };
+        let width = thumbnail.height * FRAME.width as f32 / FRAME.height as f32;
+        assert!(thumbnail.width > width + 4., "{thumbnail:?}");
+        let middle = thumbnail.top + thumbnail.height / 2.;
+
+        let mut in_the_thumbnail =
+            |x: f32| painted_color(&mut runner, (thumbnail.left + x, middle));
+
+        assert_eq!(in_the_thumbnail(width - 2.), RED.0[..3]);
+        assert_ne!(in_the_thumbnail(width + 2.), RED.0[..3]);
+        let middle = FRAME.y + FRAME.height / 2;
+        let right = FRAME.x + FRAME.width;
+        for (x, y) in [(FRAME.x + 3, middle), (right - 3, middle)] {
+            assert_eq!(color_on_the_sheet(&mut runner, (x, y)), RED.0[..3]);
+        }
+        for (x, y) in [
+            (FRAME.x - 3, middle),
+            (right + 3, middle),
+            (FRAME.x + 3, FRAME.y - 3),
+            (FRAME.x + 3, FRAME.y + FRAME.height + 3),
+        ] {
+            assert_eq!(color_on_the_sheet(&mut runner, (x, y)), WHITE);
+        }
+    }
+}
+
+const GREEN: Rgb<u8> = Rgb([0, 255, 0]);
+const BLUE: Rgb<u8> = Rgb([0, 0, 255]);
+const SHAPES: &str = r##"<rect x="-5" y="-5" width="20" height="20" fill="#0000ff"/><circle cx="3" cy="5" r="2.5" fill="#ff0000"/><rect x="6" y="3" width="3" height="4" fill="#00ff00" transform="rotate(20 7.5 5)"/>"##;
+const MARGIN: u32 = 3;
+const AWAY: Frame = Frame {
+    x: 200,
+    y: 150,
+    width: 10,
+    height: 10,
+};
+
+fn frame_on_the_screen(runner: &mut TestingRunner) -> (RgbImage, bool) {
+    let sheet = sheet_area(runner);
+    let scale = sheet.width / SHEET_WIDTH;
+    let pixel = |sheet_side: f32, length: u32| sheet_side + length as f32 * scale;
+    let sides = [
+        pixel(sheet.left, FRAME.x),
+        pixel(sheet.top, FRAME.y),
+        pixel(sheet.left, FRAME.x + FRAME.width),
+        pixel(sheet.top, FRAME.y + FRAME.height),
+    ];
+    let is_on_whole_pixels = sides.iter().all(|side| (side - side.round()).abs() < 0.01);
+    let [left, top] = [sides[0], sides[1]].map(|side| side.floor() as u32 - MARGIN);
+    let [right, bottom] = [sides[2], sides[3]].map(|side| side.ceil() as u32 + MARGIN);
+    let screen = image::load_from_memory(runner.render().as_bytes())
+        .unwrap()
+        .to_rgb8();
+    let frame = image::imageops::crop_imm(&screen, left, top, right - left, bottom - top);
+    (frame.to_image(), is_on_whole_pixels)
+}
+
+struct Painted {
+    picture: RgbImage,
+    is_direct: bool,
+    is_on_whole_pixels: bool,
+}
+
+fn shapes_painted_among(
+    fillers: usize,
+    (window_height, display_scale, zoom_ins): (f32, f64, usize),
+) -> Painted {
+    let dir = TempDir::new().unwrap();
+    let subject = svg_of(SHAPES);
+    let filler = svg_of_amount(500);
+    let mut drawings = vec![(AWAY, filler.as_str()); fillers];
+    drawings.push((FRAME, &subject));
+    let paints = direct_paints();
+    let bitmaps = bitmap_draws();
+    let mut runner =
+        opened_with_drawings_at(&dir, &drawings, (WINDOW.0, window_height), display_scale);
+    for _ in 0..zoom_ins {
+        press_with_shortcut_key(&mut runner, "+");
+    }
+    let (picture, is_on_whole_pixels) = frame_on_the_screen(&mut runner);
+    let is_direct = direct_paints() > paints;
+    let only_thumbnails = bitmap_draws() - bitmaps <= drawings.len();
+    assert_eq!(is_direct, only_thumbnails);
+    Painted {
+        picture,
+        is_direct,
+        is_on_whole_pixels,
+    }
+}
+
+fn is_inner(picture: &RgbImage, x: u32, y: u32) -> bool {
+    let color = picture.get_pixel(x, y);
+    let around = |at: u32, end: u32| at.saturating_sub(2)..(at + 3).min(end);
+    around(x, picture.width())
+        .all(|x| around(y, picture.height()).all(|y| picture.get_pixel(x, y) == color))
+}
+
+fn largest_difference(a: &Rgb<u8>, b: &Rgb<u8>) -> u8 {
+    (0..3)
+        .map(|channel| a.0[channel].abs_diff(b.0[channel]))
+        .max()
+        .unwrap()
+}
+
+const ROUNDING: u8 = 16;
+const HALF_PIXEL_BLUR: u8 = 112;
+
+// 同じ絵は、窓に直接描いても、ビットマップに描いても、同じに見える。枠からはみ出す青い四角、赤い円、回した緑の四角の絵を、描く量が500の絵4つ（合計は2500以下）と並べて直接描いたものと、5つ（合計は2500を超える）と並べてビットマップに描いたものを、台紙の上の枠とその外の3画素で比べる。直接描くときに作られるビットマップは、多くても、サムネイルの数だけである。周りの2画素までが同じ色の点は、どの場合も、同じ色である。色の境の点の差は、枠が画面の画素の境に乗るときは16まで、乗らないときは112までである。乗らないときは、ビットマップを画素の間に貼るので、境が1画素ぶんぼやける。その差は、まっすぐな境で25%、直角の角で44%（112）までである。
+#[test]
+fn picture_looks_the_same_painted_directly_and_through_a_bitmap() {
+    let mut measured = Vec::new();
+    for case in [
+        (768., 1., 0),
+        (769., 1., 0),
+        (768., 2., 0),
+        (768.5, 2., 0),
+        (768., 1., 1),
+        (769., 1., 1),
+    ] {
+        let direct = shapes_painted_among(4, case);
+        let bitmap = shapes_painted_among(5, case);
+        let case = format!("{case:?}");
+        assert!(direct.is_direct && !bitmap.is_direct, "{case}");
+        assert_eq!(direct.is_on_whole_pixels, bitmap.is_on_whole_pixels);
+        let is_on_whole_pixels = bitmap.is_on_whole_pixels;
+        let (direct, bitmap) = (direct.picture, bitmap.picture);
+        assert_eq!(direct.dimensions(), bitmap.dimensions(), "{case}");
+
+        let mut inner_colors = Vec::new();
+        let mut largest = 0;
+        for (x, y, color) in bitmap.enumerate_pixels() {
+            largest = largest.max(largest_difference(color, direct.get_pixel(x, y)));
+            if is_inner(&bitmap, x, y) {
+                assert_eq!(direct.get_pixel(x, y), color, "{case} {x} {y}");
+                if !inner_colors.contains(color) {
+                    inner_colors.push(*color);
+                }
+            }
+        }
+
+        for color in [Rgb(WHITE), Rgb(RED.0[..3].try_into().unwrap()), GREEN, BLUE] {
+            assert!(inner_colors.contains(&color), "{case} {color:?}");
+        }
+        measured.push((case, is_on_whole_pixels, largest));
+    }
+    for (case, is_on_whole_pixels, largest) in &measured {
+        let tolerance = if *is_on_whole_pixels {
+            ROUNDING
+        } else {
+            HALF_PIXEL_BLUR
+        };
+        assert!(*largest <= tolerance, "{case} {measured:?}");
+    }
+    let on_whole_pixels = measured.iter().filter(|case| case.1).count();
+    assert_eq!((on_whole_pixels, measured.len()), (3, 6), "{measured:?}");
+}
+
+const DELETE: &str = "削除";
+
+fn delete_the_top_item(runner: &mut TestingRunner) {
+    let mut buttons = labelled_areas(runner, DELETE);
+    buttons.sort_by(|a, b| a.top.total_cmp(&b.top));
+    click(runner, buttons[0].center());
+}
+
+// 軽いものになった描画オブジェクトの台紙のビットマップは、捨てられる。サムネイルのビットマップは、残り、作り直されない。重いものに戻ると、台紙のビットマップは、作り直される。6つの項目がパネルに収まる高さの窓で、描く量が500の5つと1の1つ（合計は2501）を開き、1のものを削除して軽くした後、描画関数で1つ足して、もう一度重くする。削除した後には、ビットマップは1つも作られない。足した後には、前からある5つの台紙のビットマップが、少なくとも1つずつ作られる。
+#[test]
+fn bitmaps_of_drawings_that_became_light_are_dropped_and_made_again_when_heavy_again() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    let drawings = five_drawings_of_500_and(Some(&svg_of("")));
+    let mut runner = opened_with_drawings_at(&dir, &borrowed(&drawings), TALL_WINDOW, 1.);
+    runner.render();
+    let heavy = bitmap_draws();
+    let paints = direct_paints();
+
+    delete_the_top_item(&mut runner);
+
+    assert_eq!(items(&runner).len(), 5);
+    runner.render();
+    assert_eq!(bitmap_draws(), heavy);
+    assert!(
+        direct_paints() >= paints + 5,
+        "{}",
+        direct_paints() - paints
+    );
+
+    open_menu(&mut runner);
+    press(&mut runner, PROBE_NAME);
+
+    assert_eq!(items(&runner).len(), 6);
+    runner.render();
+    let paints_while_heavy = direct_paints();
+    runner.render();
+    assert_eq!(direct_paints(), paints_while_heavy);
+    let made_again = bitmap_draws() - heavy;
+    assert!(made_again >= 5, "{made_again}");
+}
+
+// 軽い絵は、台紙では、窓に直接描かれるので、画面の倍率が2倍でも、台紙を拡大しても、ぼやけない。画面の1画素の幅の縞は、どちらでも、縞のまま赤く描かれる。台紙を拡大しても、SVGは読み直されず、ビットマップも作られない。サムネイルのビットマップは、拡大の前に作ったものが使われる。
+#[test]
+fn light_picture_is_sharp_at_the_scale_of_the_display_and_when_the_sheet_is_zoomed() {
+    let doubled = TempDir::new().unwrap();
+    let mut runner = opened(&doubled, &stripes(FRAME.width * 2), 2.);
+    let red = pure_red_in_the_middle_row(&mut runner);
+    assert!(red >= FRAME.width as usize / 2, "{red}");
+
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened(&dir, &stripes(FRAME.width * 5 / 4), 1.);
+    runner.render();
+    let reads = svg_reads();
+    let bitmaps = bitmap_draws();
+    press_with_shortcut_key(&mut runner, "+");
+
+    assert_eq!(sheet_area(&runner).width, SHEET_WIDTH * 1.25);
+    for row in [FRAME.y + FRAME.height / 2, FRAME.y + FRAME.height - 2] {
+        let red = pure_red_in_the_row(&mut runner, row);
+        assert!(red >= FRAME.width as usize / 2, "{row} {red}");
+    }
+    assert_eq!(svg_reads(), reads);
+    assert_eq!(bitmap_draws(), bitmaps);
+}
+
+fn sparse_stripes(width: u32, step: usize) -> String {
+    let rects: String = (0..width)
+        .step_by(step)
+        .map(|x| format!(r##"<rect x="{x}" width="1" height="1" fill="#ff0000"/>"##))
+        .collect();
+    format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="1" viewBox="0 0 {width} 1">{rects}</svg>"#
+    )
+}
+
+fn middle_row_of_a_sheet_larger_than_the_screen_limit(svg: &str) -> Vec<[u8; 3]> {
+    const SIDE: u32 = 2100;
+    let dir = TempDir::new().unwrap();
+    let frame = Frame {
+        x: 0,
+        y: 0,
+        width: SIDE,
+        height: SIDE,
+    };
+    let file = file_with_a_drawing(dir.path(), (SIDE, SIDE), frame, svg);
+    let mut runner = opened_with(&dir, &FakeDialog::opening(file), 1.);
+
+    press_with_shortcut_key(&mut runner, "0");
+
+    let sheet = sheet_area(&runner);
+    assert_eq!(sheet.width, SIDE as f32);
+    assert!((sheet.left - sheet.left.round()).abs() < 0.001, "{sheet:?}");
+    let middle = WINDOW.1 as u32 / 2;
+    assert!(sheet.top < middle as f32, "{sheet:?}");
+    let screen = image::load_from_memory(runner.render().as_bytes())
+        .unwrap()
+        .to_rgb8();
+    (0..screen.width())
+        .map(|x| screen.get_pixel(x, middle).0)
+        .collect()
+}
+
+fn is_between_red_and_white(pixel: &[u8; 3]) -> bool {
+    pixel[0] == 255 && pixel[1] == pixel[2] && pixel[1] > 0 && pixel[1] < 255
+}
+
+// 軽い絵は、表示する大きさがビットマップの上限（2048×2048の画素）を超えても、ぼやけない。2100pxの四角の台紙を埋める枠を100%で表示すると、21pxおきの1画素の幅の縞が、窓の中ほどの行で、ちょうど21画素おきに、1画素の幅の赤で描かれ、縞の間は白だけである。縞は100本で、描く量は500以下である。同じ絵を重いものにすると、上限に収まるビットマップから引き伸ばされ、その行に赤い画素はなく、赤と白が混ざった画素が並ぶ。
+#[test]
+fn light_picture_larger_than_the_screen_limit_is_painted_sharply() {
+    const STEP: u32 = 21;
+    let svg = sparse_stripes(2100, STEP as usize);
+    assert!(check_svg_limits(&svg).unwrap() <= 500);
+
+    let light = middle_row_of_a_sheet_larger_than_the_screen_limit(&svg);
+    let stretched = middle_row_of_a_sheet_larger_than_the_screen_limit(&heavy(&svg));
+
+    let red: Vec<usize> = (0..light.len())
+        .filter(|x| light[*x] == RED.0[..3])
+        .collect();
+    assert!(red.len() >= 10, "{red:?}");
+    assert!(
+        red.windows(2)
+            .all(|pair| pair[1] - pair[0] == STEP as usize),
+        "{red:?}"
+    );
+    let stripes = &light[red[0]..=red[red.len() - 1]];
+    assert!(
+        stripes
+            .iter()
+            .all(|pixel| pixel[..] == RED.0[..3] || *pixel == WHITE),
+        "{stripes:?}"
+    );
+    assert!(!stretched.iter().any(|pixel| pixel[..] == RED.0[..3]));
+    let mixed = stretched
+        .iter()
+        .filter(|pixel| is_between_red_and_white(pixel))
+        .count();
+    assert!(mixed >= red.len(), "{mixed} {}", red.len());
+}
+
+// 台紙より大きな枠の軽い描画オブジェクトは、書き出したPNGでも、直接描かれ、ぼやけない。300×200の台紙に600×400の枠を置くと、1画素の幅の縞は、縞のまま、台紙の画素の半分を赤くする。
+#[test]
+fn png_draws_a_light_frame_larger_than_the_sheet_sharply() {
+    let frame = Frame {
+        x: 0,
+        y: 0,
+        width: 600,
+        height: 400,
+    };
+    let svg = stripes(frame.width);
+    assert!(check_svg_limits(&svg).unwrap() <= 500);
+
+    let picture = exported(SHEET, frame, &svg);
+
+    assert_eq!(red_pixels(&picture).len(), (SHEET.0 / 2 * SHEET.1) as usize);
+}
+
+// 絵を描かず、枠だけを出す描画オブジェクトの描く量は、合計に入らない。描く量が500の5つと、ルートの要素の大きさが読めないSVGの1つでは、5つは台紙では窓に直接描かれ、台紙のビットマップは作られない。6つの項目がパネルに収まる高さの窓で、作られるビットマップは、サムネイルの5つだけである。
+#[test]
+fn amount_of_a_drawing_without_a_picture_is_not_added_to_the_total() {
+    let dir = TempDir::new().unwrap();
+    let sizeless = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="10" viewBox="0 0 10 10">{RED_SQUARE}</svg>"#
+    );
+    assert_eq!(check_svg_limits(&sizeless), Ok(2));
+    let drawings = five_drawings_of_500_and(Some(&sizeless));
+    let paints = direct_paints();
+    let bitmaps = bitmap_draws();
+
+    let mut runner = opened_with_drawings_at(&dir, &borrowed(&drawings), TALL_WINDOW, 1.);
+
+    assert!(red_on_the_screen(&mut runner) > 0);
+    assert!(
+        direct_paints() >= paints + 5,
+        "{}",
+        direct_paints() - paints
+    );
+    assert_eq!(bitmap_draws(), bitmaps + 5);
+}
+
+// 軽い描画オブジェクトのサムネイルは、ビットマップに描かれる。そのビットマップは、1度だけ作られ、窓を描き直しても、作り直されない。描く量が500の赤い四角のサムネイルの中央は赤い。
+#[test]
+fn thumbnail_of_a_light_drawing_is_painted_through_a_bitmap_made_once() {
+    let dir = TempDir::new().unwrap();
+    let bitmaps = bitmap_draws();
+    let mut runner = opened(&dir, &svg_of_amount(500), 1.);
+    let [thumbnail] = labelled_areas(&runner, THUMBNAIL)[..] else {
+        panic!("one thumbnail");
+    };
+
+    assert_eq!(painted_color(&mut runner, thumbnail.center()), RED.0[..3]);
+    assert_eq!(bitmap_draws(), bitmaps + 1);
+
+    runner.render();
+
+    assert_eq!(bitmap_draws(), bitmaps + 1);
+}
+
+fn opened_with_light_drawings(dir: &TempDir, count: usize) -> TestingRunner {
+    let drawings = vec![(FRAME, svg_of_amount(500)); count];
+    opened_with_drawings(dir, &borrowed(&drawings))
+}
+
+// 軽い描画オブジェクトは、窓を1度描くたびに、台紙で1度だけ、直接描かれる。サムネイルは、直接描かれない。直接描いた回数は、軽いものが1つなら1ずつ、3つなら3ずつ増える。
+#[test]
+fn each_paint_of_the_window_paints_a_light_drawing_directly_once() {
+    for count in [1, 3] {
+        let dir = TempDir::new().unwrap();
+        let mut runner = opened_with_light_drawings(&dir, count);
+        runner.render();
+        let paints = direct_paints();
+
+        runner.render();
+        assert_eq!(direct_paints(), paints + count);
+
+        runner.render();
+        assert_eq!(direct_paints(), paints + 2 * count);
+    }
+}
+
+fn thumbnail_of_the_opened(svg: &str) -> RgbImage {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened(&dir, svg, 1.);
+    let [thumbnail] = labelled_areas(&runner, THUMBNAIL)[..] else {
+        panic!("one thumbnail");
+    };
+    let screen = image::load_from_memory(runner.render().as_bytes())
+        .unwrap()
+        .to_rgb8();
+    let (left, top) = (thumbnail.left.floor() as u32, thumbnail.top.floor() as u32);
+    let right = (thumbnail.left + thumbnail.width).ceil() as u32;
+    let bottom = (thumbnail.top + thumbnail.height).ceil() as u32;
+    image::imageops::crop_imm(&screen, left, top, right - left, bottom - top).to_image()
+}
+
+// サムネイルは、同じ絵なら、軽いものでも、重いものでも、すべての画素が同じである。どちらも、ビットマップに描かれるためである。青い四角、赤い円、回した緑の四角の絵で確かめる。
+#[test]
+fn thumbnail_looks_the_same_for_a_light_and_a_heavy_drawing_of_the_same_picture() {
+    let svg = svg_of(SHAPES);
+    assert!(check_svg_limits(&svg).unwrap() <= 500);
+
+    let light = thumbnail_of_the_opened(&svg);
+    let heavy = thumbnail_of_the_opened(&heavy(&svg));
+
+    assert_eq!(light.dimensions(), heavy.dimensions());
+    assert!(light == heavy);
+    for color in [Rgb(RED.0[..3].try_into().unwrap()), GREEN, BLUE] {
+        assert!(light.pixels().any(|pixel| *pixel == color), "{color:?}");
     }
 }

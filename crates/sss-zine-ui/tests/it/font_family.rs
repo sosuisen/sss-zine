@@ -717,6 +717,28 @@ fn open_list_goes_above_the_menu_near_the_bottom_of_the_window() {
     assert_eq!(menu(&runner).shown, LAST_FONT);
 }
 
+// メニューの上に400pxの場所がない低いウィンドウで、メニューの上に出た一覧は、短くなり、ウィンドウの上の端との間に小さなすき間を残す。
+#[test]
+fn open_list_above_the_menu_is_shortened_to_start_inside_a_low_window() {
+    let dir = TempDir::new().unwrap();
+    let window = (1024., 400.);
+    let mut runner = show_sheet_with_fonts_in(dir.path(), window, thirty_fonts());
+    add_sample_text(&mut runner);
+    let title = label_area(&runner, |text| text == TITLE).expect("missing the title");
+    let down = window.1 - 10. - menu(&runner).area.bottom();
+    drag_by(&mut runner, title.center(), (0., down), true);
+    let button = menu(&runner).area;
+    assert!(button.bottom() <= window.1 && button.bottom() > window.1 - 20.);
+
+    open_menu(&mut runner);
+
+    let list = box_area(&runner);
+    assert!(list.bottom() <= button.top, "{list:?} {button:?}");
+    assert!(list.top >= 1., "{list:?}");
+    assert!(list.top <= 8., "{list:?}");
+    assert!(list.height < 400., "{list:?}");
+}
+
 // フォントの一覧を開いたまま、OSのメニューバーの「アプリの設定...」でアプリの設定のダイアログを出すと、一覧は閉じる。ダイアログを閉じても、一覧は閉じたままである。
 #[test]
 fn open_list_closes_when_a_modal_dialog_is_shown() {
