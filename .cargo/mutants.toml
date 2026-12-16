@@ -9,9 +9,13 @@ timeout_multiplier = 2.0
 # - crates/sss-zine-ui/src/os_dialog.rs: the file dialog of the OS, which waits for the artist
 # - crates/sss-zine/src/mac_menu.rs: the menu bar of macOS, which the OS shows and the artist
 #   chooses from. The developer agreed to leave it out on 2026-12-14 (#181).
+# - crates/sss-zine-infra/src/file_manager.rs: it starts the file manager of the OS, which opens
+#   a window. The tests open the folder with their own function instead. The developer agreed
+#   to leave it out on 2026-12-16 (#294).
 # `cargo cov` skips the same files. See .cargo/config.toml.
 exclude_globs = [
     "crates/sss-zine/src/main.rs",
     "crates/sss-zine/src/mac_menu.rs",
     "crates/sss-zine-ui/src/os_dialog.rs",
+    "crates/sss-zine-infra/src/file_manager.rs",
 ]
