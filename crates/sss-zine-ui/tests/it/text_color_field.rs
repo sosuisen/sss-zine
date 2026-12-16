@@ -25,7 +25,7 @@ use super::sheet_view::{
 };
 use super::text::{add_sample_text, click};
 use super::typing::shown_texts;
-use super::waiting::{click_into_field, shown_label_area, wait_until};
+use super::waiting::{click_into_field, shown_label_area, wait_for_the_text_focus, wait_until};
 
 const TEXT_COLOR: &str = "文字の色";
 const TEXT_COLOR_CODE: &str = "文字の色のコード";
@@ -416,9 +416,7 @@ fn enter_in_the_code_field_returns_the_focus_to_the_text_object() {
     type_code(&mut runner, "00ff00");
 
     runner.press_key(Key::Named(NamedKey::Enter));
-    wait_until(&mut runner, "the code field left", |runner| {
-        code_field(runner).text == "#00ff00"
-    });
+    wait_for_the_text_focus(&mut runner);
     runner.write_text("x");
     wait_until(&mut runner, "x in the text", |runner| {
         shown_characters(runner) == [format!("{NEW_TEXT}x")]
