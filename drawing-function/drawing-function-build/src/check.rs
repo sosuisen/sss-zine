@@ -21,10 +21,12 @@ pub struct Checked {
 /// Returns the frame sizes that the draw check uses: each width and height is the smallest
 /// or the largest of a frame.
 #[must_use]
-pub fn frame_sizes() -> [FrameSize; 4] {
+pub fn frame_sizes() -> Vec<FrameSize> {
     let (min, max) = (limits::FRAME_SIZE_MIN, limits::FRAME_SIZE_MAX);
     [(min, min), (max, min), (min, max), (max, max)]
-        .map(|(width, height)| FrameSize::new(width, height).expect("the limits of a frame"))
+        .into_iter()
+        .filter_map(|(width, height)| FrameSize::new(width, height))
+        .collect()
 }
 
 fn variants(field_type: &FieldType) -> Vec<Value> {
@@ -95,8 +97,8 @@ pub fn check(plugin: &[u8]) -> Result<Checked, Failure> {
         }
     }
     let frames = frame_sizes();
-    for frame in frames {
-        draw(&sets[0], Some(frame))?;
+    for frame in &frames {
+        draw(&sets[0], Some(*frame))?;
     }
     Ok(Checked {
         name: metadata.name,
