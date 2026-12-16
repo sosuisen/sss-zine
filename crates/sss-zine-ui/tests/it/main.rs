@@ -18,6 +18,7 @@ mod deleting;
 mod deselecting;
 mod dragging;
 mod drawing_menu;
+mod drawing_options;
 mod drawing_picture;
 mod escape;
 mod exporting;

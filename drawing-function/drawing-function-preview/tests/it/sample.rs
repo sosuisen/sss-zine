@@ -197,3 +197,35 @@ impl Draw for Thin {
         )
     }
 }
+
+pub struct Wide;
+
+pub const WIDE_LABEL: &str = "とても長い名前を持つ、整数のフィールドのラベルです";
+
+impl Arguments for Wide {
+    const NAME: &'static str = "wide";
+    const DESCRIPTION: &'static str = "ラベルと範囲が長い描画関数です。";
+    const PLUGIN_VERSION: u32 = 1;
+
+    fn fields() -> Vec<Field> {
+        vec![Field {
+            name: "count".to_string(),
+            label: WIDE_LABEL.to_string(),
+            field_type: FieldType::Integer {
+                min: i32::MIN,
+                max: i32::MAX,
+                default: 0,
+            },
+        }]
+    }
+
+    fn read(_: &[Argument]) -> Option<Self> {
+        Some(Self)
+    }
+}
+
+impl Draw for Wide {
+    fn draw(&self) -> Result<String, Invalid> {
+        Ok(r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>"#.to_string())
+    }
+}
