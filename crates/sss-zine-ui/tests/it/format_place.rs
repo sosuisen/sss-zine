@@ -56,7 +56,7 @@ fn first_place_is_left_of_the_object_panel_and_under_the_toolbar() {
     }
 }
 
-// 最小の大きさのウィンドウでも、最初に出るダイアログは、オブジェクトパネルの左で、ツールバーの下に出る。左右の端と、タイトルと「閉じる」は、ウィンドウの中にある。
+// 最小の大きさのウィンドウでも、最初に出るダイアログは、オブジェクトパネルの左で、ツールバーの下に出る。左右の端と下の端、タイトルと「閉じる」は、ウィンドウの中にある。
 #[test]
 fn first_place_stays_inside_the_smallest_window() {
     let dir = TempDir::new().unwrap();
@@ -73,6 +73,7 @@ fn first_place_stays_inside_the_smallest_window() {
         "{dialog:?} {panel:?}"
     );
     assert!(dialog.top >= toolbar.bottom(), "{dialog:?} {toolbar:?}");
+    assert!(dialog.bottom() <= window.1, "{dialog:?} {window:?}");
     for name in [TITLE, "閉じる"] {
         let area = label_area(&runner, |text| text == name).expect(name);
         assert!(area.left >= 0. && area.top >= 0., "{area:?}");
