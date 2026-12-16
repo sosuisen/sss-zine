@@ -2,8 +2,9 @@
 
 use std::{
     fmt,
+    io::{self, BufRead, BufReader},
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::{ChildStderr, Command, Stdio},
     sync::Arc,
 };
 
@@ -104,16 +105,18 @@ pub fn plugin_folder() -> PathBuf {
 }
 
 fn build(manifest_dir: &Path) -> Result<(), String> {
+    let cannot_start = |error: io::Error| format!("Cannot start cargo: {error}");
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
-    let output = Command::new(cargo)
+    let mut child = Command::new(cargo)
         .arg("wasm")
         .current_dir(manifest_dir)
         .stdin(Stdio::null())
-        .output()
-        .map_err(|error| format!("Cannot start cargo: {error}"))?;
-    let errors = String::from_utf8_lossy(&output.stderr);
-    eprint!("{errors}");
-    if output.status.success() {
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(cannot_start)?;
+    let errors = child.stderr.take().map(pass_on).unwrap_or_default();
+    if child.wait().map_err(cannot_start)?.success() {
         Ok(())
     } else {
         Err(format!(
@@ -121,6 +124,17 @@ fn build(manifest_dir: &Path) -> Result<(), String> {
             last_lines(&errors, KEPT_LINES)
         ))
     }
+}
+
+fn pass_on(errors: ChildStderr) -> String {
+    let mut all = String::new();
+    for line in BufReader::new(errors).split(b'\n').map_while(Result::ok) {
+        let line = String::from_utf8_lossy(&line);
+        eprintln!("{line}");
+        all.push_str(&line);
+        all.push('\n');
+    }
+    all
 }
 
 fn copy(file: &Path, folder: &Path) -> Result<PathBuf, String> {
