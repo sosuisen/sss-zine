@@ -199,8 +199,7 @@ pub(crate) fn object_panel(
         .child(top_row(
             selected.is_some(),
             panel.options,
-            store,
-            dispatcher,
+            (store, dispatcher, dialogs),
         ))
         .child(look_row(model.selected_object(), panel, store, dispatcher));
     if objects.is_empty() {
@@ -356,8 +355,7 @@ fn look_row(
 fn top_row(
     is_selected: bool,
     options: ObjectOptions,
-    mut store: State<Store>,
-    dispatcher: State<Dispatcher>,
+    (mut store, dispatcher, dialogs): (State<Store>, State<Dispatcher>, State<FileDialogs>),
 ) -> Rect {
     rect()
         .horizontal()
@@ -369,6 +367,19 @@ fn top_row(
         .child(
             IconButton::new(Icon::Options, OPTIONS, move |_| options.open())
                 .enabled(!options.is_open()),
+        )
+        .child(
+            IconButton::new(Icon::Duplicate, "複製", move |_| {
+                send(
+                    store,
+                    dispatcher,
+                    dialogs,
+                    ModelEvent::DuplicatePressed {
+                        random: random_number(),
+                    },
+                );
+            })
+            .enabled(is_selected),
         )
         .child(
             IconButton::new(Icon::Deselect, "選択解除", move |_| {
