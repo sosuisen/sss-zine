@@ -6,6 +6,7 @@ use drawing_function_sdk::{Arguments, Draw};
 use freya::prelude::*;
 
 pub mod export;
+mod export_row;
 mod fields;
 pub mod model;
 mod picture;
@@ -24,7 +25,7 @@ pub fn run<T: Arguments + Draw>() {
     let plugin = model::Plugin::of::<T>();
     launch(
         LaunchConfig::new().with_window(
-            WindowConfig::new(move || screen(&plugin))
+            WindowConfig::new(move || screen(&plugin, None))
                 .with_title(T::NAME)
                 .with_size(WINDOW_SIZE.0, WINDOW_SIZE.1),
         ),
