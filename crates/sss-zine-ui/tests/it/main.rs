@@ -48,6 +48,7 @@ mod opening;
 mod overwriting;
 mod reordering;
 mod resizing;
+mod rotated_objects;
 mod save_key;
 mod saving;
 mod scrolling;
