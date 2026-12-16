@@ -1,4 +1,4 @@
-use drawing_function_api::{Argument, Field, FieldType, Value};
+use drawing_function_api::{Argument, Field, FieldType, FrameSize, Value, limits};
 use drawing_function_host::{DrawFailure, Host};
 
 use crate::Failure;
@@ -14,6 +14,17 @@ pub struct Checked {
     pub sets: usize,
     /// The number of those sets that the drawing function answered with validation errors.
     pub refused: usize,
+    /// The number of frame sizes that `draw` was called with, with the defaults.
+    pub frames: usize,
+}
+
+/// Returns the frame sizes that the draw check uses: each width and height is the smallest
+/// or the largest of a frame.
+#[must_use]
+pub fn frame_sizes() -> [FrameSize; 4] {
+    let (min, max) = (limits::FRAME_SIZE_MIN, limits::FRAME_SIZE_MAX);
+    [(min, min), (max, min), (min, max), (max, max)]
+        .map(|(width, height)| FrameSize::new(width, height).expect("the limits of a frame"))
 }
 
 fn variants(field_type: &FieldType) -> Vec<Value> {
@@ -53,8 +64,9 @@ pub fn argument_sets(fields: &[Field]) -> Vec<Vec<Argument>> {
     std::iter::once(defaults.clone()).chain(changed).collect()
 }
 
-/// Returns what the checks of a plugin file found in the host: the load, `usage`, and `draw`
-/// with [`argument_sets`].
+/// Returns what the checks of a plugin file found in the host: the load, `usage`, `draw`
+/// without a frame with [`argument_sets`], and `draw` with the defaults in each of
+/// [`frame_sizes`].
 ///
 /// Validation errors are a failure only for the set of defaults.
 ///
@@ -71,21 +83,25 @@ pub fn check(plugin: &[u8]) -> Result<Checked, Failure> {
     let usage = host.usage(LOCATION, None).map_err(Failure::Usage)?;
     let sets = argument_sets(&usage.fields);
     let mut refused = 0;
+    let draw = |arguments: &Vec<Argument>, frame| {
+        host.draw(LOCATION, usage.plugin_version, arguments, frame)
+            .map_err(|failure| (arguments.clone(), frame, failure))
+    };
     for (index, arguments) in sets.iter().enumerate() {
-        match host.draw(LOCATION, usage.plugin_version, arguments, None) {
+        match draw(arguments, None) {
             Ok(_) => {}
-            Err(DrawFailure::Invalid(_)) if index > 0 => refused += 1,
-            Err(failure) => {
-                return Err(Failure::Draw {
-                    arguments: arguments.clone(),
-                    failure,
-                });
-            }
+            Err((_, _, DrawFailure::Invalid(_))) if index > 0 => refused += 1,
+            Err(failure) => return Err(failure.into()),
         }
+    }
+    let frames = frame_sizes();
+    for frame in frames {
+        draw(&sets[0], Some(frame))?;
     }
     Ok(Checked {
         name: metadata.name,
         sets: sets.len(),
         refused,
+        frames: frames.len(),
     })
 }
