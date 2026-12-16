@@ -180,6 +180,7 @@ UIを直すときに、知っておく。
 | 画面の組み立て | `crates/sss-zine-ui/src/lib.rs`の`root` |
 | ボタンのアイコン | `crates/sss-zine-ui/src/icon_button.rs`。`IconButton`が、`Button`の中にアイコン（`SvgViewer`）を描き、名前を`TooltipContainer`に出す。名前は、アイコンの`a11y_alt`と、アイコンのノードの値に入れる。Freyaは、ボタンの下の子の値を、ボタンの名前にするためである。SVGは`crates/sss-zine-ui/assets/icons/`にあり、`include_bytes!`で埋め込む。 |
 | OSのダイアログ | `crates/sss-zine-ui/src/os_dialog.rs`。本物のダイアログを出すのは、ここだけである。テストは、`FileDialogs`を差し替える。 |
+| OSのファイル管理のアプリ | `crates/sss-zine-infra/src/file_manager.rs`。本物のアプリを起こすのは、ここだけである。テストは、`Infra::with_folder_opener`（`testing`のfeature）で、フォルダーを開く関数を差し替える。 |
 | 時刻 | `crates/sss-zine-ui/src/clock.rs`の`Clock`。エントリーポイントは、OSの時計を渡す。テストは、手で進める時計を渡す。 |
 | OSのフォントの一覧 | `crates/sss-zine/src/main.rs`。本物の一覧を読むのは、ここだけである。テストは、決まった名前の`FontFamilies`を渡す。 |
 | テストの方法と、道具 | [検証の方法](verification.md) |

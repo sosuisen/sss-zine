@@ -1,6 +1,7 @@
 //! The tests of the file access.
 
 mod drawing_functions;
+mod drawing_functions_folder;
 
 use std::{
     fs,
