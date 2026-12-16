@@ -7,7 +7,7 @@ use super::format_dialog::{drag, show_with_text};
 use super::format_shadow::{input, type_into};
 use super::saving::FakeDialog;
 use super::sheet_size_dialog::group_area;
-use super::sheet_view::{Area, area_of};
+use super::sheet_view::{Area, area_of, label_area};
 use super::text::click;
 
 const PANEL: &str = "色を選ぶパネル";
@@ -344,4 +344,18 @@ fn pressing_the_middle_of_the_green_slider_makes_half_green() {
     assert!((120..=135).contains(&picked.green()), "{picked:?}");
     assert_eq!((picked.red(), picked.blue()), (0, 0));
     assert_eq!(input(&runner, "G").text, picked.green().to_string());
+}
+
+// パネルの中の、押しても色の変わらない所（Rの文字）を押しても、パネルは開いたままである。
+#[test]
+fn pressing_a_quiet_part_of_the_panel_keeps_it_open() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    let swatch = button_area(&runner, TEXT_COLOR);
+    click(&mut runner, swatch.center());
+    let name = label_area(&runner, |text| text == "R").expect("missing the name");
+
+    click(&mut runner, name.center());
+
+    assert!(panel_area(&runner).is_some());
 }
