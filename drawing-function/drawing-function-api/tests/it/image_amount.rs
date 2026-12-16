@@ -419,3 +419,44 @@ fn a_jpeg_skips_the_segments_without_a_length() {
         Ok(3)
     );
 }
+
+// JPEGの、ハフマン表（DHT）などの区切りは、幅と高さを持つ区切りとして読まない。
+#[test]
+fn a_jpeg_does_not_read_a_huffman_table_as_its_frame() {
+    let table = [0xff, 0xc4, 0, 5, 0, 0, 0];
+    assert_eq!(amount_of(&jpeg(401, 1, 0xc0, &table)), Ok(2));
+}
+
+// 全体の色の表を持たないGIFは、表を飛ばさずに読む。
+#[test]
+fn a_gif_without_a_global_color_table_is_read_without_skipping_one() {
+    let mut bytes = gif(1, 1);
+    bytes.extend([0x2c, 0, 0, 0, 0]);
+    bytes.extend(401_u16.to_le_bytes());
+    bytes.extend(1_u16.to_le_bytes());
+    assert_eq!(amount_of(&bytes), Ok(2));
+}
+
+// WebPの幅と高さは、1を足して読む。400×1と401×1は、量が違う。
+#[test]
+fn webp_sizes_add_one_to_the_stored_values() {
+    for (width, height, amount) in [(400, 1, 1), (401, 1, 2), (1, 401, 2)] {
+        assert_eq!(amount_of(&riff(&vp8l(width, height))), Ok(amount));
+        assert_eq!(amount_of(&riff(&vp8x(width, height))), Ok(amount));
+    }
+}
+
+// Base64の`+`と`/`も、データとして読む。
+#[test]
+fn plus_and_slash_of_base64_are_read_as_data() {
+    for character in ['+', '/'] {
+        let width = (1..10_000)
+            .find(|width| base64(&png(*width, 1)[..24]).contains(character))
+            .unwrap();
+        assert_eq!(
+            amount_of(&png(width, 1)),
+            Ok(width.div_ceil(400)),
+            "{character}"
+        );
+    }
+}
