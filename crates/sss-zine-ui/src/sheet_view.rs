@@ -12,8 +12,11 @@ use crate::{
     drawing_menu::use_shape_menu_state,
     drawing_picture::{BitmapLimit, Place},
     file_menu::FileMenu,
-    format_dialog::{FormatDialog, FormatFocuses, FormatPlace, SelectedFormat},
+    format_dialog::{
+        FormatDialog, FormatFocuses, FormatPlace, SelectedFormat, SelectedText, TextTools,
+    },
     location_of,
+    object_options::ObjectOptions,
     object_panel::{PanelDrag, PanelState, end_panel_drag, move_panel_drag, object_panel},
     objects::{
         ImageHandles, TextFocuses, background_image_view, drawing_view, image_view, object_layer,
@@ -23,7 +26,7 @@ use crate::{
     send, send_to_drawing,
     sheet_settings::SheetSettingsDialog,
     text_editor::{TextEditing, selected_text_view, use_text_editing},
-    toolbar::{TextTools, toolbar},
+    toolbar::toolbar,
 };
 
 #[derive(PartialEq)]
@@ -34,6 +37,7 @@ pub(crate) struct SheetView {
     pub(crate) families: State<FontFamilies>,
     pub(crate) clock: State<Clock>,
     pub(crate) format: FormatPlace,
+    pub(crate) options: ObjectOptions,
     pub(crate) has_file_menu: bool,
     pub(crate) is_settings: State<bool>,
     pub(crate) is_app_settings: State<bool>,
@@ -64,9 +68,9 @@ impl Component for SheetView {
         let drag = use_state(|| None::<Drag>);
         let panel_drag = use_state(|| None::<PanelDrag>);
         let is_settings = self.is_settings;
-        let panel = use_panel_state(panel_drag, self.clock, is_settings);
+        let panel = use_panel_state(panel_drag, self.clock, is_settings, self.options);
         let text_focuses = use_hook(TextFocuses::default);
-        let text_tools = use_text_tools(self.families, self.format);
+        let text_tools = use_text_tools(self.families, self.format, self.options);
         let has_pending_image = store.read().model().pending_background_image().is_some();
         let is_menu_open = use_state(|| false);
         let is_confirming_leave = store.read().model().confirming_leave().is_some();
@@ -76,6 +80,8 @@ impl Component for SheetView {
             is_modal || *is_menu_open.read() || panel.shape_menu.is_shown(store.read().model());
         use_selected_text_focus(store, &text_focuses, text_tools, is_dialog_shown);
         let editing = use_text_editing(store, dispatcher);
+        let selected = store.read().model().selected_object().map(Object::id);
+        self.options.use_open_at_each_selection(selected);
 
         let store_ref = store.read();
         let model = store_ref.model();
@@ -123,16 +129,10 @@ impl Component for SheetView {
                 is_open: is_menu_open,
             }))
             .child(work_area(
-                toolbar(
-                    model,
-                    store,
-                    dispatcher,
-                    dialogs,
-                    self.new_sheet,
-                    text_tools,
-                ),
+                toolbar(model, store, dispatcher, dialogs, self.new_sheet),
                 sheet_area(view, model, sheet, &handles, &text_focuses),
                 object_panel(model, &handles, panel, store, dispatcher, dialogs),
+                self.options,
             ))
             .maybe_child(has_pending_image.then_some(BackgroundImageDialog {
                 store,
@@ -154,7 +154,7 @@ impl Component for SheetView {
                 model,
                 (store, dispatcher),
                 text_tools,
-                (is_dialog_shown, is_modal),
+                is_modal,
             ))
     }
 }
@@ -163,6 +163,7 @@ fn use_panel_state(
     drag: State<Option<PanelDrag>>,
     clock: State<Clock>,
     is_settings: State<bool>,
+    options: ObjectOptions,
 ) -> PanelState {
     PanelState {
         drag,
@@ -170,6 +171,7 @@ fn use_panel_state(
         clock,
         is_settings,
         shape_menu: use_shape_menu_state(),
+        options,
     }
 }
 
@@ -177,18 +179,17 @@ fn format_dialog(
     model: &Model,
     (store, dispatcher): (State<Store>, State<Dispatcher>),
     text_tools: TextTools,
-    (is_covered, is_modal): (bool, bool),
+    is_modal: bool,
 ) -> Option<FormatDialog> {
-    let shown = text_tools.format_shown;
-    (*shown.read()).then(|| FormatDialog {
-        selected: model
-            .selected_object()
-            .and_then(Object::as_text)
-            .filter(|_| !is_modal)
-            .map(SelectedFormat::of),
+    let text = model.selected_object().and_then(Object::as_text)?;
+    let options = text_tools.options;
+    options.is_open().then(|| FormatDialog {
+        text: SelectedText::of(text),
+        families: text_tools.families,
+        selected: (!is_modal).then(|| SelectedFormat::of(text)),
         store,
         dispatcher,
-        shown,
+        options,
         position: text_tools.format_position,
         grab: text_tools.format_grab,
         focuses: text_tools.format_focuses,
@@ -197,14 +198,17 @@ fn format_dialog(
             text_tools.font_family_focus,
             text_tools.text_color_focus,
         ],
-        is_covered,
     })
 }
 
-fn use_text_tools(families: State<FontFamilies>, format: FormatPlace) -> TextTools {
+fn use_text_tools(
+    families: State<FontFamilies>,
+    format: FormatPlace,
+    options: ObjectOptions,
+) -> TextTools {
     TextTools {
         format_focuses: FormatFocuses::new(),
-        format_shown: format.shown,
+        options,
         format_position: format.position,
         format_grab: use_state(|| None),
         font_size_focus: use_a11y(),
@@ -214,7 +218,12 @@ fn use_text_tools(families: State<FontFamilies>, format: FormatPlace) -> TextToo
     }
 }
 
-fn work_area(toolbar: Rect, sheet: impl IntoElement, panel: impl IntoElement) -> Rect {
+fn work_area(
+    toolbar: Rect,
+    sheet: impl IntoElement,
+    panel: impl IntoElement,
+    options: ObjectOptions,
+) -> Rect {
     rect()
         .width(Size::fill())
         .height(Size::flex(1.))
@@ -225,7 +234,14 @@ fn work_area(toolbar: Rect, sheet: impl IntoElement, panel: impl IntoElement) ->
                 .width(Size::flex(1.))
                 .height(Size::fill())
                 .overflow(Overflow::Clip)
-                .child(toolbar)
+                .child(
+                    rect()
+                        .width(Size::fill())
+                        .on_sized(move |event: Event<SizedEventData>| {
+                            options.measure_corner(event.area.max_x(), event.area.max_y());
+                        })
+                        .child(toolbar),
+                )
                 .child(sheet),
         )
         .child(panel)

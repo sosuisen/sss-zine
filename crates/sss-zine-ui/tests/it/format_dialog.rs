@@ -14,6 +14,7 @@ use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use super::accessibility::duplicate_children;
 use super::escape::escape_down;
+use super::format_spacing::dialog_area;
 use super::leaving::{press_answer, press_discard, press_new_sheet, press_open};
 use super::saving::{FakeDialog, press_save, show};
 use super::selection::click_item;
@@ -23,7 +24,7 @@ use super::text::{add_sample_text, click, items};
 use super::text_color_field::{click_events, delete_events, press_events};
 use super::typing::shown_texts;
 
-const FORMAT: &str = "書式";
+const OPTIONS: &str = "オプション";
 const TITLE: &str = "文字の書式";
 const CLOSE: &str = "閉じる";
 const DESELECT: &str = "選択解除";
@@ -108,12 +109,23 @@ pub(super) fn press_choice(runner: &mut TestingRunner, name: &str) {
     click(runner, at);
 }
 
-pub(super) fn press_format_button(runner: &mut TestingRunner) {
-    let button = label_area(runner, |text| text == FORMAT).expect("missing the format button");
+pub(super) fn options_button(runner: &TestingRunner) -> Area {
+    runner
+        .find(|node, element| {
+            let accessibility = element.accessibility();
+            (accessibility.builder.role() == AccessibilityRole::Button
+                && accessibility.builder.label() == Some(OPTIONS))
+            .then(|| area_of(&node))
+        })
+        .expect("missing the options button")
+}
+
+pub(super) fn press_options_button(runner: &mut TestingRunner) {
+    let button = options_button(runner);
     click(runner, button.center());
 }
 
-fn press_close(runner: &mut TestingRunner) {
+pub(super) fn close_dialog(runner: &mut TestingRunner) {
     let button = label_area(runner, |text| text == CLOSE).expect("missing the close button");
     click(runner, button.center());
 }
@@ -173,23 +185,6 @@ pub(super) fn item_named(runner: &TestingRunner, name: &str) -> usize {
         .unwrap_or_else(|| panic!("missing the item: {name}"))
 }
 
-// 書式のボタンは、テキストオブジェクトを選んでいる間だけ、ツールバーの文字の色のコードの欄の右に出る。
-#[test]
-fn format_button_is_right_of_the_color_code_only_while_a_text_object_is_selected() {
-    let dir = TempDir::new().unwrap();
-    let mut runner = show(&dir, &FakeDialog::default());
-    assert!(label_area(&runner, |text| text == FORMAT).is_none());
-
-    add_sample_text(&mut runner);
-
-    let code = group_area(&runner, "文字の色のコード").expect("missing the color code field");
-    let button = label_area(&runner, |text| text == FORMAT).expect("missing the format button");
-    assert!(code.right() <= button.left, "{code:?} {button:?}");
-    assert!((button.center().1 - code.center().1).abs() < 4.);
-    press_deselect(&mut runner);
-    assert!(label_area(&runner, |text| text == FORMAT).is_none());
-}
-
 pub(super) fn press_deselect(runner: &mut TestingRunner) {
     let button = label_area(runner, |text| text == DESELECT).expect("missing the button");
     click(runner, button.center());
@@ -199,8 +194,7 @@ pub(super) fn press_deselect(runner: &mut TestingRunner) {
 #[test]
 fn bold_and_italic_are_check_boxes_and_the_aligns_are_radio_buttons() {
     let dir = TempDir::new().unwrap();
-    let mut runner = show_with_text(&dir, &FakeDialog::default());
-    press_format_button(&mut runner);
+    let runner = show_with_text(&dir, &FakeDialog::default());
 
     for name in [BOLD, ITALIC] {
         assert_eq!(
@@ -218,14 +212,11 @@ fn bold_and_italic_are_check_boxes_and_the_aligns_are_radio_buttons() {
     assert!(!choice(&runner, BOLD).unwrap().is_selected);
 }
 
-// 書式のボタンを押すと、書式のダイアログが出る。太字、斜体、4つの揃えの欄と「閉じる」だけが、ダイアログにある。ダイアログは、台紙を隠す背景を持たない。
+// テキストオブジェクトを選ぶと出る書式のダイアログには、太字、斜体、4つの揃えの欄と「閉じる」がある。欄は、押せる形である。
 #[test]
-fn pressing_the_format_button_shows_the_dialog_with_its_controls() {
+fn dialog_of_a_selected_text_object_has_its_controls() {
     let dir = TempDir::new().unwrap();
-    let mut runner = show_with_text(&dir, &FakeDialog::default());
-    assert!(!is_dialog_shown(&runner));
-
-    press_format_button(&mut runner);
+    let runner = show_with_text(&dir, &FakeDialog::default());
 
     assert!(is_dialog_shown(&runner));
     for name in [BOLD, ITALIC, LEFT, CENTER, RIGHT, JUSTIFY] {
@@ -236,16 +227,15 @@ fn pressing_the_format_button_shows_the_dialog_with_its_controls() {
     assert!(!choice(&runner, BOLD).unwrap().is_disabled);
 }
 
-// 「閉じる」を押すと、書式のダイアログが閉じる。もう一度書式のボタンを押すと、また出る。
+// 「閉じる」を押すと、書式のダイアログが閉じる。パネルの項目の「オプション」のボタンを押すと、また出る。
 #[test]
-fn close_button_closes_the_dialog_and_the_format_button_opens_it_again() {
+fn close_button_closes_the_dialog_and_the_options_button_opens_it_again() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir, &FakeDialog::default());
-    press_format_button(&mut runner);
 
-    press_close(&mut runner);
+    close_dialog(&mut runner);
     assert!(!is_dialog_shown(&runner));
-    press_format_button(&mut runner);
+    press_options_button(&mut runner);
 
     assert!(is_dialog_shown(&runner));
 }
@@ -257,7 +247,6 @@ fn dialog_follows_the_selected_text_object() {
     let mut runner = opened_with_two(&dir, &FakeDialog::default());
     let index = item_named(&runner, "上");
     click_item(&mut runner, index);
-    press_format_button(&mut runner);
     assert_eq!(shown_format(&runner), STYLED);
 
     let index = item_named(&runner, "下");
@@ -266,20 +255,16 @@ fn dialog_follows_the_selected_text_object() {
     assert_eq!(shown_format(&runner), PLAIN);
 }
 
-// テキストオブジェクトを選んでいないとき、ダイアログの欄は押せない。押しても、書式は変わらない。選び直すと、また押せる。
+// 選択を外すと、ダイアログは消える。選び直すと、また出て、欄を押せる。
 #[test]
-fn controls_are_disabled_while_no_text_object_is_selected() {
+fn deselecting_hides_the_dialog_and_selecting_again_shows_it_with_usable_controls() {
     let dir = TempDir::new().unwrap();
     let saved = dir.path().join("sample.zine");
     let mut runner = show_with_text(&dir, &FakeDialog::answering(saved.clone()));
-    press_format_button(&mut runner);
 
     press_deselect(&mut runner);
 
-    for name in [BOLD, ITALIC, LEFT, CENTER, RIGHT, JUSTIFY] {
-        assert!(choice(&runner, name).unwrap().is_disabled, "{name}");
-    }
-    press_choice(&mut runner, BOLD);
+    assert!(!is_dialog_shown(&runner));
     click_item(&mut runner, 0);
     assert!(!choice(&runner, BOLD).unwrap().is_disabled);
     press_choice(&mut runner, RIGHT);
@@ -293,7 +278,6 @@ fn controls_change_the_format_of_the_selected_text_object_at_once() {
     let dir = TempDir::new().unwrap();
     let saved = dir.path().join("sample.zine");
     let mut runner = show_with_text(&dir, &FakeDialog::answering(saved.clone()));
-    press_format_button(&mut runner);
 
     press_choice(&mut runner, BOLD);
     press_choice(&mut runner, ITALIC);
@@ -312,7 +296,6 @@ fn controls_change_the_format_of_the_selected_text_object_at_once() {
 fn chosen_format_is_written_to_the_settings_file() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir, &FakeDialog::default());
-    press_format_button(&mut runner);
 
     press_choice(&mut runner, BOLD);
     press_choice(&mut runner, CENTER);
@@ -329,7 +312,6 @@ fn new_text_object_starts_with_the_format_chosen_last() {
     let dir = TempDir::new().unwrap();
     let saved = dir.path().join("sample.zine");
     let mut runner = show_with_text(&dir, &FakeDialog::answering(saved.clone()));
-    press_format_button(&mut runner);
     press_choice(&mut runner, ITALIC);
     press_choice(&mut runner, RIGHT);
 
@@ -346,7 +328,6 @@ fn new_text_object_starts_with_the_format_chosen_last() {
 fn the_sheet_stays_usable_while_the_dialog_is_open() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir, &FakeDialog::default());
-    press_format_button(&mut runner);
     press_choice(&mut runner, BOLD);
 
     let area = super::text::text_areas(&runner)[0];
@@ -363,7 +344,6 @@ fn the_sheet_stays_usable_while_the_dialog_is_open() {
 fn keys_typed_with_a_control_focused_do_not_reach_the_text_object() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir, &FakeDialog::default());
-    press_format_button(&mut runner);
     press_choice(&mut runner, ITALIC);
 
     runner.write_text("x");
@@ -411,7 +391,6 @@ pub(super) fn send_up_with_click_on(
 fn enter_on_a_focused_control_presses_it() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir, &FakeDialog::default());
-    press_format_button(&mut runner);
     press_choice(&mut runner, ITALIC);
     assert_eq!(shown_format(&runner), (false, true, TextAlign::Left));
 
@@ -426,7 +405,6 @@ fn click_on_a_control_in_the_same_batch_as_deselect_is_dropped() {
     let dir = TempDir::new().unwrap();
     let saved = dir.path().join("sample.zine");
     let mut runner = show_with_text(&dir, &FakeDialog::answering(saved.clone()));
-    press_format_button(&mut runner);
     press_choice(&mut runner, ITALIC);
     let press = press_events(&runner, DESELECT);
     let italic = choice(&runner, ITALIC).unwrap().id;
@@ -443,7 +421,6 @@ fn click_on_a_control_in_the_same_batch_as_deselect_is_dropped() {
 fn click_on_a_control_in_the_same_batch_as_delete_is_dropped() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir, &FakeDialog::default());
-    press_format_button(&mut runner);
     press_choice(&mut runner, ITALIC);
     let press = delete_events(&runner);
     let italic = choice(&runner, ITALIC).unwrap().id;
@@ -451,7 +428,7 @@ fn click_on_a_control_in_the_same_batch_as_delete_is_dropped() {
     send_up_with_click_on(&mut runner, press, italic);
 
     assert!(shown_characters(&runner).is_empty());
-    assert!(choice(&runner, ITALIC).unwrap().is_disabled);
+    assert!(!is_dialog_shown(&runner));
 }
 
 // 別のテキストオブジェクトを選ぶ押下と、欄への補助技術の押下が、描き直す前にまとめて届いても、止まらない。新しく選んだテキストオブジェクトの書式は変わらない。
@@ -462,7 +439,6 @@ fn click_on_a_control_in_the_same_batch_as_selecting_another_text_object_changes
     let mut runner = opened_with_two(&dir, &dialog);
     let index = item_named(&runner, "下");
     click_item(&mut runner, index);
-    press_format_button(&mut runner);
     press_choice(&mut runner, BOLD);
     let other = items(&runner)[item_named(&runner, "上")].area.center();
     let bold = choice(&runner, BOLD).unwrap().id;
@@ -481,7 +457,6 @@ fn click_on_a_control_in_the_same_batch_as_selecting_another_text_object_changes
 fn pressing_close_twice_in_one_batch_closes_the_dialog() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir, &FakeDialog::default());
-    press_format_button(&mut runner);
     let at = label_area(&runner, |text| text == CLOSE).unwrap().center();
     let mut press = click_events(at);
     let up = press.pop().expect("missing the mouse up");
@@ -497,29 +472,26 @@ fn pressing_close_twice_in_one_batch_closes_the_dialog() {
     assert!(!is_dialog_shown(&runner));
 }
 
-// ダイアログを開いたまま、保存したファイルを開いて台紙が置き換わっても、止まらない。ダイアログは残り、欄は選択がないので押せない。
+// ダイアログを開いたまま、保存したファイルを開いて台紙が置き換わっても、止まらない。選択がなくなるので、ダイアログは消える。
 #[test]
-fn opening_a_file_keeps_the_dialog_with_the_controls_disabled() {
+fn opening_a_file_hides_the_dialog() {
     let dir = TempDir::new().unwrap();
     let dialog = FakeDialog::default();
     dialog.open(Some(file_with_two_formats(dir.path())));
     let mut runner = show_with_text(&dir, &dialog);
-    press_format_button(&mut runner);
 
     press_open(&mut runner);
     press_discard(&mut runner);
     runner.sync_and_update();
 
-    assert!(is_dialog_shown(&runner));
-    assert!(choice(&runner, BOLD).unwrap().is_disabled);
+    assert!(!is_dialog_shown(&runner));
 }
 
-// ダイアログを動かして開いたまま、新しい台紙にしても、ダイアログは同じ位置に残る。選んでいるテキストオブジェクトがないので、欄は押せない。
+// ダイアログを動かしてから新しい台紙にすると、選択がなくなるので、ダイアログは消える。テキストオブジェクトを足すと、動かした位置にまた出る。
 #[test]
-fn making_a_new_sheet_keeps_the_dialog_where_it_was() {
+fn dialog_comes_back_where_it_was_moved_on_a_new_sheet() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir, &FakeDialog::default());
-    press_format_button(&mut runner);
     let title = label_area(&runner, |text| text == TITLE).unwrap();
     drag(&mut runner, title.center(), (60., 40.), true);
     let moved = label_area(&runner, |text| text == TITLE).unwrap();
@@ -528,10 +500,11 @@ fn making_a_new_sheet_keeps_the_dialog_where_it_was() {
     press_new_sheet(&mut runner);
     press_discard(&mut runner);
     press_answer(&mut runner, "作成");
+    assert!(!is_dialog_shown(&runner));
+    add_sample_text(&mut runner);
 
     let kept = label_area(&runner, |text| text == TITLE).expect("the dialog is closed");
     assert_eq!((kept.left, kept.top), (moved.left, moved.top));
-    assert!(choice(&runner, BOLD).unwrap().is_disabled);
 }
 
 // 保存を確かめるダイアログが出ている間、書式のダイアログの欄は、補助技術の押下も受けない。「保存しない」で開いた台紙のテキストオブジェクトの書式は、変わらない。
@@ -541,7 +514,6 @@ fn controls_refuse_an_accessibility_click_while_the_question_is_shown() {
     let dialog = FakeDialog::default();
     dialog.open(Some(file_with_two_formats(dir.path())));
     let mut runner = show_with_text(&dir, &dialog);
-    press_format_button(&mut runner);
     press_choice(&mut runner, BOLD);
     press_open(&mut runner);
     let bold = choice(&runner, BOLD).unwrap().id;
@@ -550,7 +522,6 @@ fn controls_refuse_an_accessibility_click_while_the_question_is_shown() {
     press_discard(&mut runner);
     runner.poll(Duration::from_millis(10), Duration::from_millis(300));
 
-    assert!(is_dialog_shown(&runner));
     for (name, format) in [("下", PLAIN), ("上", STYLED)] {
         let index = item_named(&runner, name);
         click_item(&mut runner, index);
@@ -593,7 +564,6 @@ pub(super) fn show_choosing_an_image(dir: &TempDir) -> TestingRunner {
 fn close_press_under(open: fn(&mut TestingRunner)) {
     let dir = TempDir::new().unwrap();
     let mut runner = show_choosing_an_image(&dir);
-    press_format_button(&mut runner);
     let at = label_area(&runner, |text| text == CLOSE).unwrap().center();
     open(&mut runner);
 
@@ -605,7 +575,6 @@ fn close_press_under(open: fn(&mut TestingRunner)) {
 fn control_press_under(open: fn(&mut TestingRunner)) {
     let dir = TempDir::new().unwrap();
     let mut runner = show_choosing_an_image(&dir);
-    press_format_button(&mut runner);
     let at = choice(&runner, BOLD).unwrap().area.center();
     open(&mut runner);
 
@@ -662,43 +631,45 @@ fn pressing_a_control_under_the_placement_dialog_changes_nothing() {
     control_press_under(open_placement);
 }
 
-// ウィンドウの高さを小さくすると、書式のダイアログは、タイトルバーの上の端がウィンドウの下の端から40pxの位置に来るまで、上がる。
+// ウィンドウの高さを小さくすると、ウィンドウの下に出た書式のダイアログは、上がる。上がった後は、ダイアログの上の端とタイトルの上の端が、ウィンドウの中にある。ダイアログは、ウィンドウの上の端より上には出ない。
 #[test]
 fn shrinking_the_window_height_brings_the_dialog_up() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir, &FakeDialog::default());
-    press_format_button(&mut runner);
+    let before = dialog_area(&runner);
+    let low = before.top - 1.;
 
     runner.run_in(|| {
         let mut root_size = Platform::get().current_window().root_size;
         let mut size = *root_size.peek();
-        size.height = 100.;
+        size.height = low;
         root_size.set(size);
     });
     runner.sync_and_update();
 
+    let dialog = dialog_area(&runner);
     let title = label_area(&runner, |text| text == TITLE).unwrap();
-    assert!((title.top - (100. - 40. + 8.)).abs() < 1., "{title:?}");
+    assert!(dialog.top < before.top, "{dialog:?} {before:?}");
+    assert!(dialog.top >= 0., "{dialog:?}");
+    assert!(dialog.top <= title.top && title.top < low, "{title:?}");
 }
 
-// Escを押すと、書式のダイアログが閉じる。
+// Escを押しても、書式のダイアログは閉じない。
 #[test]
-fn escape_closes_the_dialog() {
+fn escape_keeps_the_dialog() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir, &FakeDialog::default());
-    press_format_button(&mut runner);
 
     press_escape(&mut runner);
 
-    assert!(!is_dialog_shown(&runner));
+    assert!(is_dialog_shown(&runner));
 }
 
-// ツールバーの文字の色のコードの欄にフォーカスがあるときにEscを押すと、書式のダイアログは閉じない。次のEscで閉じる。
+// 文字の色のコードの欄にフォーカスがあるときにEscを押しても、書式のダイアログは閉じない。次のEscでも閉じない。
 #[test]
-fn escape_with_a_toolbar_field_focused_keeps_the_dialog_once() {
+fn escape_with_the_text_color_code_focused_keeps_the_dialog() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir, &FakeDialog::default());
-    press_format_button(&mut runner);
     let code = group_area(&runner, "文字の色のコード").unwrap().center();
     click(&mut runner, code);
 
@@ -706,15 +677,14 @@ fn escape_with_a_toolbar_field_focused_keeps_the_dialog_once() {
     assert!(is_dialog_shown(&runner));
     press_escape(&mut runner);
 
-    assert!(!is_dialog_shown(&runner));
+    assert!(is_dialog_shown(&runner));
 }
 
-// 台紙の設定のダイアログが書式のダイアログの上に出ているときにEscを1回押すと、台紙の設定のダイアログだけが閉じる。次のEscで、書式のダイアログが閉じる。
+// 台紙の設定のダイアログが書式のダイアログの上に出ているときにEscを1回押すと、台紙の設定のダイアログだけが閉じる。次のEscでも、書式のダイアログは閉じない。
 #[test]
 fn escape_closes_only_the_settings_dialog_over_the_format_dialog() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir, &FakeDialog::default());
-    press_format_button(&mut runner);
     let settings = label_area(&runner, |text| text == SETTINGS).unwrap();
     click(&mut runner, settings.center());
     assert!(label_area(&runner, |text| text == SETTINGS_TITLE).is_some());
@@ -724,7 +694,7 @@ fn escape_closes_only_the_settings_dialog_over_the_format_dialog() {
     assert!(label_area(&runner, |text| text == SETTINGS_TITLE).is_none());
     assert!(is_dialog_shown(&runner));
     press_escape(&mut runner);
-    assert!(!is_dialog_shown(&runner));
+    assert!(is_dialog_shown(&runner));
 }
 
 // 保存を確かめるダイアログが書式のダイアログの上に出ているときにEscを1回押すと、確かめるダイアログだけが閉じる。書式のダイアログは残る。
@@ -732,7 +702,6 @@ fn escape_closes_only_the_settings_dialog_over_the_format_dialog() {
 fn escape_closes_only_the_question_over_the_format_dialog() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir, &FakeDialog::default());
-    press_format_button(&mut runner);
     press_new_sheet(&mut runner);
     assert!(super::leaving::has_question(&runner));
 
@@ -742,19 +711,18 @@ fn escape_closes_only_the_question_over_the_format_dialog() {
     assert!(is_dialog_shown(&runner));
 }
 
-// Escを2回、描き直す前にまとめて押しても、止まらない。書式のダイアログは閉じる。
+// Escを2回、描き直す前にまとめて押しても、止まらない。書式のダイアログは閉じない。
 #[test]
-fn escape_twice_in_one_batch_closes_the_dialog_without_panic() {
+fn escape_twice_in_one_batch_keeps_the_dialog_without_panic() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir, &FakeDialog::default());
-    press_format_button(&mut runner);
 
     send_in_one_batch(&mut runner, vec![escape_down(), escape_down()]);
 
-    assert!(!is_dialog_shown(&runner));
+    assert!(is_dialog_shown(&runner));
 }
 
-fn drag(runner: &mut TestingRunner, from: (f32, f32), by: (f32, f32), up: bool) {
+pub(super) fn drag(runner: &mut TestingRunner, from: (f32, f32), by: (f32, f32), up: bool) {
     let cursor = |at: (f32, f32)| (f64::from(at.0), f64::from(at.1)).into();
     runner.send_event(PlatformEvent::Mouse {
         name: MouseEventName::MouseMove,
@@ -792,7 +760,6 @@ fn drag(runner: &mut TestingRunner, from: (f32, f32), by: (f32, f32), up: bool) 
 fn dragging_the_title_bar_moves_the_dialog() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir, &FakeDialog::default());
-    press_format_button(&mut runner);
     let title = label_area(&runner, |text| text == TITLE).unwrap();
     let bold = choice(&runner, BOLD).unwrap().area;
     let from = title.center();
@@ -813,7 +780,6 @@ fn dragging_the_title_bar_moves_the_dialog() {
 fn shrinking_the_window_brings_the_dialog_back_inside() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir, &FakeDialog::default());
-    press_format_button(&mut runner);
     let before = label_area(&runner, |text| text == TITLE).unwrap();
     assert!(before.right() > 400. && before.bottom() > 110.);
 
@@ -839,7 +805,6 @@ fn pressing_another_text_object_in_the_panel_takes_the_focus_off_the_control() {
     let mut runner = opened_with_two(&dir, &dialog);
     let index = item_named(&runner, "下");
     click_item(&mut runner, index);
-    press_format_button(&mut runner);
     press_choice(&mut runner, BOLD);
     let other = item_named(&runner, "上");
     click_item(&mut runner, other);
@@ -865,14 +830,12 @@ pub(super) fn updates_after(
     updates
 }
 
-// 書式のダイアログを開き、欄を押し、選択を外し、また選び、閉じても、1回の更新に同じ子が2回出ない。
+// 書式のダイアログの欄を押し、選択を外し、また選び、閉じても、1回の更新に同じ子が2回出ない。
 #[test]
 fn the_format_dialog_lists_no_child_twice() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir, &FakeDialog::default());
     let mut updates = Vec::new();
-    let open = click_events(label_area(&runner, |text| text == FORMAT).unwrap().center());
-    updates.extend(updates_after(&mut runner, open));
     let press = click_events(choice(&runner, BOLD).unwrap().area.center());
     updates.extend(updates_after(&mut runner, press));
     let deselect = press_events(&runner, DESELECT);
@@ -894,7 +857,7 @@ fn the_format_and_settings_dialogs_list_no_child_twice_in_either_order() {
     let mut runner = show_with_text(&dir, &FakeDialog::default());
     let mut updates = Vec::new();
     let open_format = |runner: &mut TestingRunner, updates: &mut Vec<TreeUpdate>| {
-        let events = click_events(label_area(runner, |text| text == FORMAT).unwrap().center());
+        let events = click_events(options_button(runner).center());
         updates.extend(updates_after(runner, events));
     };
     let open_settings = |runner: &mut TestingRunner, updates: &mut Vec<TreeUpdate>| {
@@ -908,13 +871,18 @@ fn the_format_and_settings_dialogs_list_no_child_twice_in_either_order() {
     let escape = |runner: &mut TestingRunner, updates: &mut Vec<TreeUpdate>| {
         updates.extend(updates_after(runner, vec![escape_down()]));
     };
+    let close_format = |runner: &mut TestingRunner, updates: &mut Vec<TreeUpdate>| {
+        let events = click_events(label_area(runner, |text| text == CLOSE).unwrap().center());
+        updates.extend(updates_after(runner, events));
+    };
 
     open_settings(&mut runner, &mut updates);
     escape(&mut runner, &mut updates);
     open_format(&mut runner, &mut updates);
     open_settings(&mut runner, &mut updates);
     escape(&mut runner, &mut updates);
-    escape(&mut runner, &mut updates);
+    close_format(&mut runner, &mut updates);
+    assert!(!is_dialog_shown(&runner));
     open_format(&mut runner, &mut updates);
     open_settings(&mut runner, &mut updates);
     escape(&mut runner, &mut updates);

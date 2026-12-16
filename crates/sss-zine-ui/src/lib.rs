@@ -23,6 +23,7 @@ mod format_dialog;
 mod icon_button;
 mod menu_bar;
 mod mouse_focus;
+mod object_options;
 mod object_panel;
 mod objects;
 mod os_dialog;
@@ -64,6 +65,7 @@ use format_dialog::FormatPlace;
 use icon_button::{Icon, IconButton};
 pub use menu_bar::{MenuBar, MenuCommand};
 use menu_bar::{Screen, use_menu_bar};
+use object_options::ObjectOptions;
 pub use objects::shown_handles;
 use sheet_png::draw_sheet_png;
 use sheet_size_dialog::SheetSizeDialog;
@@ -106,6 +108,7 @@ pub fn root(
     let is_app_settings = use_state(|| false);
     let asking_path = use_state(|| false);
     let format = FormatPlace::new();
+    let options = ObjectOptions::new();
     use_provide_context(|| Shell {
         creating,
         exit,
@@ -157,6 +160,7 @@ pub fn root(
             families,
             clock,
             format,
+            options,
             has_file_menu: menu_bar.is_none(),
             is_settings,
             is_app_settings,

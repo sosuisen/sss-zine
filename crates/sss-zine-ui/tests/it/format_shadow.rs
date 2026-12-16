@@ -15,7 +15,7 @@ use super::SHORTCUT_KEY;
 use super::accessibility::duplicate_children;
 use super::format_dialog::{
     choice, click_action, is_dialog_shown, item_named, open_settings, press_choice, press_deselect,
-    press_escape, press_format_button, send_up_with_click_on, show_with_text, updates_after,
+    press_escape, send_up_with_click_on, show_with_text, updates_after,
 };
 use super::format_spacing::dialog_area;
 use super::leaving::{has_question, label_areas, press_discard, press_new_sheet, press_open};
@@ -27,6 +27,7 @@ use super::text::{click, items};
 use super::text_color_field::{click_events, delete_events, press_events, send_up_with_a_key};
 use super::typing::shown_texts;
 
+const SETTINGS_TITLE: &str = "台紙の設定";
 const SHADOW: &str = "影";
 const X: &str = "影の横のずれ";
 const Y: &str = "影の縦のずれ";
@@ -35,7 +36,6 @@ const COLOR: &str = "影の色のコード";
 const FIELDS: [&str; 4] = [X, Y, BLUR, COLOR];
 const DESELECT: &str = "選択解除";
 const CLOSE: &str = "閉じる";
-const FORMAT: &str = "書式";
 const NEW_TEXT: &str = "テキスト";
 
 type Shadow = (bool, i32, i32, u32, RgbColor);
@@ -163,8 +163,7 @@ fn saved_after(runner: &mut TestingRunner, dir: &TempDir) -> Vec<Shadow> {
 
 fn show_one(dir: &TempDir) -> (TestingRunner, PathBuf) {
     let saved = dir.path().join("sample.zine");
-    let mut runner = show_with_text(dir, &FakeDialog::answering(saved.clone()));
-    press_format_button(&mut runner);
+    let runner = show_with_text(dir, &FakeDialog::answering(saved.clone()));
     (runner, saved)
 }
 
@@ -186,7 +185,6 @@ fn shadow_controls_show_the_shadow_of_the_selected_text_object() {
     let dir = TempDir::new().unwrap();
     let mut runner = opened_with_two(&dir);
     select(&mut runner, "下");
-    press_format_button(&mut runner);
     assert_eq!(
         shown_values(&runner),
         values(false, ["5", "5", "5", "#999999"])
@@ -200,19 +198,15 @@ fn shadow_controls_show_the_shadow_of_the_selected_text_object() {
     );
 }
 
-// テキストオブジェクトを選んでいないとき、影のチェックボックスと欄は使えない。押しても、影は変わらない。選び直すと、また使える。
+// 選択を外して選び直すと、影のチェックボックスと欄は、また使える。影は、変わっていない。
 #[test]
-fn shadow_controls_are_disabled_while_no_text_object_is_selected() {
+fn shadow_controls_are_usable_again_after_selecting_the_text_object_again() {
     let dir = TempDir::new().unwrap();
     let (mut runner, saved) = show_one(&dir);
 
     press_deselect(&mut runner);
 
-    assert!(choice(&runner, SHADOW).unwrap().is_disabled);
-    for name in FIELDS {
-        assert!(input(&runner, name).is_disabled, "{name}");
-    }
-    press_choice(&mut runner, SHADOW);
+    assert!(choice(&runner, SHADOW).is_none());
     click_item(&mut runner, 0);
     assert!(!choice(&runner, SHADOW).unwrap().is_disabled);
     for name in FIELDS {
@@ -397,9 +391,9 @@ fn keys_typed_after_pressing_the_shadow_check_box_do_not_reach_the_text_object()
     assert_eq!(shown_characters(&runner), [NEW_TEXT]);
 }
 
-// 影の欄にフォーカスがあるときにEscを押すと、書式のダイアログは閉じない。次のEscで閉じる。
+// 影の欄にフォーカスがあるときにEscを押しても、書式のダイアログは閉じない。次のEscでも閉じない。
 #[test]
-fn escape_with_a_shadow_field_focused_keeps_the_dialog_once() {
+fn escape_with_a_shadow_field_focused_keeps_the_dialog() {
     for name in FIELDS {
         let dir = TempDir::new().unwrap();
         let (mut runner, _) = show_one(&dir);
@@ -409,7 +403,7 @@ fn escape_with_a_shadow_field_focused_keeps_the_dialog_once() {
         assert!(is_dialog_shown(&runner), "{name}");
         press_escape(&mut runner);
 
-        assert!(!is_dialog_shown(&runner), "{name}");
+        assert!(is_dialog_shown(&runner), "{name}");
     }
 }
 
@@ -424,7 +418,7 @@ fn shadow_key_in_the_same_batch_as_deselect_is_dropped() {
 
         send_up_with_a_key(&mut runner, events);
 
-        assert!(choice(&runner, SHADOW).unwrap().is_disabled, "{name}");
+        assert!(choice(&runner, SHADOW).is_none(), "{name}");
         click_item(&mut runner, 0);
         assert_eq!(
             saved_one(&mut runner, &saved),
@@ -445,7 +439,7 @@ fn shadow_key_in_the_same_batch_as_delete_is_dropped() {
     send_up_with_a_key(&mut runner, events);
 
     assert!(shown_characters(&runner).is_empty());
-    assert!(input(&runner, Y).is_disabled);
+    assert!(choice(&runner, SHADOW).is_none());
 }
 
 // 影の欄にフォーカスがあるまま、別のテキストオブジェクトを選ぶ押下と、欄のキーが、描き直す前にまとめて届いても、キーは、どちらのテキストオブジェクトの影も変えない。
@@ -455,7 +449,6 @@ fn shadow_key_in_the_same_batch_as_selecting_another_text_object_changes_no_shad
         let dir = TempDir::new().unwrap();
         let mut runner = opened_with_two(&dir);
         select(&mut runner, "下");
-        press_format_button(&mut runner);
         type_into(&mut runner, name, typed);
         let after_typing = saved_after(&mut runner, &dir);
         let other = items(&runner)[item_named(&runner, "上")].area.center();
@@ -474,7 +467,6 @@ fn click_on_the_shadow_check_box_in_the_same_batch_as_selecting_another_text_obj
     let dir = TempDir::new().unwrap();
     let mut runner = opened_with_two(&dir);
     select(&mut runner, "下");
-    press_format_button(&mut runner);
     press_choice(&mut runner, SHADOW);
     let other = items(&runner)[item_named(&runner, "上")].area.center();
     let shadow = choice(&runner, SHADOW).unwrap().id;
@@ -501,7 +493,17 @@ fn shadow_controls_refuse_an_accessibility_click_while_the_question_is_shown() {
     }
 }
 
-// 台紙の設定のダイアログが出ているとき、影のチェックボックスと欄の位置を押しても、影は変わらない。設定のダイアログを閉じた後に打った文字も、影の欄に入らない。
+fn close_settings_with_escape(runner: &mut TestingRunner) {
+    for _ in 0..2 {
+        if !label_areas(runner, SETTINGS_TITLE).is_empty() {
+            press_escape(runner);
+        }
+    }
+    assert!(label_areas(runner, SETTINGS_TITLE).is_empty());
+    assert!(is_dialog_shown(runner));
+}
+
+// 台紙の設定のダイアログが出ているとき、影のチェックボックスと欄の位置を押しても、影は変わらない。設定のダイアログを閉じた後に打った文字も、影の欄に入らない。押した位置に設定のダイアログの入力欄があると、最初のEscはその欄のフォーカスを外すだけなので、設定のダイアログが閉じるまでEscを押す。
 #[test]
 fn pressing_the_shadow_controls_under_the_settings_dialog_changes_nothing() {
     let dir = TempDir::new().unwrap();
@@ -512,7 +514,7 @@ fn pressing_the_shadow_controls_under_the_settings_dialog_changes_nothing() {
 
     click(&mut runner, check_box);
     click(&mut runner, x);
-    press_escape(&mut runner);
+    close_settings_with_escape(&mut runner);
     runner.write_text("9");
     runner.sync_and_update();
 
@@ -520,14 +522,12 @@ fn pressing_the_shadow_controls_under_the_settings_dialog_changes_nothing() {
     assert_eq!(saved_one(&mut runner, &saved), DEFAULT);
 }
 
-// 書式のダイアログを開き、影を押し、欄に打ち、選択を外し、また選び、閉じても、1回の更新に同じ子が2回出ない。
+// 書式のダイアログの影を押し、欄に打ち、選択を外し、また選び、閉じても、1回の更新に同じ子が2回出ない。
 #[test]
 fn the_shadow_controls_list_no_child_twice() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir, &FakeDialog::default());
     let mut updates = Vec::new();
-    let format = super::sheet_view::label_area(&runner, |text| text == FORMAT).unwrap();
-    updates.extend(updates_after(&mut runner, click_events(format.center())));
     let press = click_events(choice(&runner, SHADOW).unwrap().area.center());
     updates.extend(updates_after(&mut runner, press));
     focus(&mut runner, X);

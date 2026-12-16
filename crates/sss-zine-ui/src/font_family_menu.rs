@@ -10,6 +10,8 @@ const MENU_WIDTH: f32 = 200.;
 const LIST_WIDTH: f32 = 280.;
 const ROW_HEIGHT: f32 = 32.;
 const MAX_LIST_HEIGHT: f32 = 400.;
+const WINDOW_EDGE_GAP: f32 = 4.;
+const LIST_ABOVE_GAP: f32 = 2.;
 const CURRENT_ROW_COLOR: (u8, u8, u8) = (210, 230, 255);
 
 #[derive(PartialEq)]
@@ -18,15 +20,25 @@ pub(crate) struct FontFamilyMenu {
     pub(crate) font_family: Option<String>,
     pub(crate) families: State<FontFamilies>,
     pub(crate) focus: AccessibilityId,
+    pub(crate) is_modal: bool,
     pub(crate) store: State<Store>,
     pub(crate) dispatcher: State<Dispatcher>,
 }
 
 impl Component for FontFamilyMenu {
     fn render(&self) -> impl IntoElement {
-        let is_open = use_focus(self.focus)().is_focused();
+        let (focus, is_modal) = (self.focus, self.is_modal);
+        let is_focused = use_focus(focus)().is_focused();
+        use_side_effect_with_deps(&(is_modal, is_focused), move |&(is_modal, is_focused)| {
+            if is_modal && is_focused {
+                focus.request_unfocus();
+            }
+        });
+        let is_open = is_focused && !is_modal;
         let inside = use_hook(PressedInside::default);
         let list_offset = use_state(|| (0., 0.));
+        let mut button_span = use_state(|| None::<(f32, f32)>);
+        let window_height = Platform::get().current_window().root_size.read().height;
         let menu = MenuState {
             focus: self.focus,
             target: TextTarget {
@@ -42,6 +54,9 @@ impl Component for FontFamilyMenu {
             .child(label().text(FONT))
             .child(
                 rect()
+                    .on_sized(move |event: Event<SizedEventData>| {
+                        button_span.set_if_modified(Some((event.area.min_y(), event.area.max_y())));
+                    })
                     .child(menu_button(
                         self.font_family.as_deref(),
                         self.focus,
@@ -54,6 +69,10 @@ impl Component for FontFamilyMenu {
                             menu,
                             inside,
                             list_offset,
+                            ListRoom {
+                                button_span: *button_span.read(),
+                                window_height,
+                            },
                         ))
                     }),
             )
@@ -85,6 +104,7 @@ fn menu_button(family: Option<&str>, focus: AccessibilityId, inside: PressedInsi
         .padding((6., 10.))
         .corner_radius(6.)
         .background((90, 90, 90))
+        .color((255, 255, 255))
         .on_press(move |event: Event<PressEventData>| {
             toggle(focus);
             event.prevent_default();
@@ -122,22 +142,45 @@ fn toggle(focus: AccessibilityId) {
     }
 }
 
+#[derive(Clone, Copy)]
+struct ListRoom {
+    button_span: Option<(f32, f32)>,
+    window_height: f32,
+}
+
+impl ListRoom {
+    fn place(self, wanted: f32) -> (f32, f32) {
+        let Some((top, bottom)) = self.button_span else {
+            return (wanted, 0.);
+        };
+        let below = self.window_height - bottom - WINDOW_EDGE_GAP;
+        let above = top - WINDOW_EDGE_GAP;
+        if below >= wanted || below >= above {
+            (wanted.min(below).max(ROW_HEIGHT), 0.)
+        } else {
+            let height = wanted.min(above).max(ROW_HEIGHT);
+            (height, -(height + bottom - top + LIST_ABOVE_GAP))
+        }
+    }
+}
+
 fn font_list(
     families: State<FontFamilies>,
     current: Option<String>,
     menu: MenuState,
     inside: PressedInside,
     mut offset: State<(f32, f32)>,
+    room: ListRoom,
 ) -> Rect {
     let length = families.read().names().len() + 1;
-    let height = (length as f32 * ROW_HEIGHT).min(MAX_LIST_HEIGHT);
+    let (height, shift) = room.place((length as f32 * ROW_HEIGHT).min(MAX_LIST_HEIGHT));
     let (offset_x, offset_y) = *offset.read();
     let display_scale = Platform::get().current_window().scale_factor;
     let anchor = rect()
         .width(Size::px(0.))
         .height(Size::px(0.))
         .offset_x(offset_x)
-        .offset_y(offset_y)
+        .offset_y(offset_y + shift)
         .on_sized(move |event: Event<SizedEventData>| {
             let scale = *display_scale.peek() as f32;
             let to_whole_pixel = |value: f32| (value * scale).ceil() / scale - value;
@@ -148,6 +191,7 @@ fn font_list(
         });
     anchor.child(
         rect()
+            .a11y_role(AccessibilityRole::ListBox)
             .layer(Layer::Overlay)
             .on_mouse_down(move |_| inside.mark())
             .width(Size::px(LIST_WIDTH))

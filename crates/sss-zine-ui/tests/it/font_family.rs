@@ -8,17 +8,19 @@ use std::{
 use freya::prelude::*;
 use freya_testing::prelude::*;
 use sss_zine_core::{MAX_SAVE_FILE_SIZE, read_zine};
-use sss_zine_ui::FontFamilies;
+use sss_zine_ui::{AppExit, FontFamilies, MenuBar, MenuCommand};
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
+use super::format_dialog::drag as drag_by;
 use super::leaving::press_discard;
 use super::saving::{FakeDialog, press_save, says_that_the_save_failed, show};
 use super::selection::{click_item, frame_areas};
 use super::sheet_size_dialog::send_in_one_batch;
 use super::sheet_view::{
-    Area, area_of, drop_files, label_area, painted_color, plain_png, sheet_area, show_sheet,
-    show_sheet_at_display_scale, show_sheet_with_fonts,
+    Area, area_of, cancelled_dialogs, drop_files, label_area, painted_color, plain_png, sheet_area,
+    show_sheet, show_sheet_at_display_scale, show_sheet_with_fonts, show_sheet_with_fonts_in,
+    show_sheet_with_menu_bar,
 };
 use super::text::{add_sample_text, click, items, press_add_text};
 use super::typing::{compose, type_characters};
@@ -111,7 +113,7 @@ fn shown_font_families(runner: &TestingRunner) -> Vec<Vec<String>> {
 
 type Close = fn(&mut TestingRunner);
 
-// フォントのメニューは、テキストオブジェクトを選択している間だけ、ツールバーに出る。新しいテキストオブジェクトでは、「既定のフォント」と出る。
+// フォントのメニューは、テキストオブジェクトを選択している間だけ、書式のダイアログに出る。新しいテキストオブジェクトでは、「既定のフォント」と出る。
 #[test]
 fn font_menu_shows_the_font_of_the_selected_text_object_only() {
     let dir = TempDir::new().unwrap();
@@ -600,4 +602,164 @@ fn open_list_lies_on_whole_screen_pixels_at_125_percent() {
 
 fn is_on_a_pixel_border(position: f32) -> bool {
     (position - position.round()).abs() < 0.01
+}
+
+// 書式のダイアログのフォントのメニューは、濃い灰色のボタンで、フォントの名前を白い文字で描く。白いダイアログの黒い文字の色は、使わない。
+#[test]
+fn font_menu_draws_its_name_in_white_on_its_dark_button() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    let area = menu(&runner).area;
+    let picture = image::load_from_memory(runner.render().as_bytes())
+        .unwrap()
+        .to_rgb8();
+
+    let pixels: Vec<[u8; 3]> = (area.top as u32 + 6..area.bottom() as u32 - 6)
+        .flat_map(|y| (area.left as u32 + 6..area.right() as u32 - 6).map(move |x| (x, y)))
+        .map(|(x, y)| picture.get_pixel(x, y).0)
+        .collect();
+
+    assert!(pixels.contains(&[90, 90, 90]));
+    assert!(
+        pixels
+            .iter()
+            .any(|pixel| pixel.iter().all(|part| *part > 230))
+    );
+    assert!(
+        !pixels
+            .iter()
+            .any(|pixel| pixel.iter().all(|part| *part < 40))
+    );
+}
+
+const TITLE: &str = "文字の書式";
+const APP_SETTINGS: &str = "アプリの設定";
+const LAST_FONT: &str = "Sample 30";
+const WHITE: [u8; 3] = [255, 255, 255];
+
+fn thirty_fonts() -> FontFamilies {
+    FontFamilies::new((1..=30).map(|number| format!("Sample {number:02}")))
+}
+
+fn box_area(runner: &TestingRunner) -> Area {
+    runner
+        .find(|node, element| {
+            (element.accessibility().builder.role() == AccessibilityRole::ListBox)
+                .then(|| area_of(&node))
+        })
+        .expect("missing the font list")
+}
+
+fn choose_the_last_font_by_the_wheel(runner: &mut TestingRunner, list: Area) {
+    let center = list.center();
+    runner.scroll((f64::from(center.0), f64::from(center.1)), (0., -2000.));
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    let last = rows(runner)
+        .into_iter()
+        .find(|row| row.name == LAST_FONT)
+        .expect("the last font is not shown after the wheel");
+    assert!(contains(list, last.area), "{list:?} {:?}", last.area);
+    click(runner, last.area.center());
+    runner.sync_and_update();
+}
+
+// メニューの下に400pxの場所がない低いウィンドウでは、開いた一覧は、メニューの下に出て、ウィンドウの下の端までの高さになる。一覧の下の端は、ウィンドウの下の端より下に出ない。ホイールで回すと、最後のフォントが一覧の中に出て、選べる。
+#[test]
+fn open_list_is_shortened_to_end_inside_a_low_window() {
+    let dir = TempDir::new().unwrap();
+    let window = (1024., 500.);
+    let mut runner = show_sheet_with_fonts_in(dir.path(), window, thirty_fonts());
+    add_sample_text(&mut runner);
+    let button = menu(&runner).area;
+
+    open_menu(&mut runner);
+
+    let list = box_area(&runner);
+    assert!(button.bottom() <= list.top, "{button:?} {list:?}");
+    assert!(list.bottom() <= window.1, "{list:?}");
+    assert!(list.bottom() > window.1 - 16., "{list:?}");
+    assert_eq!(
+        painted_color(&mut runner, (list.left + 2., list.bottom() - 2.)),
+        WHITE
+    );
+    choose_the_last_font_by_the_wheel(&mut runner, list);
+    assert_eq!(menu(&runner).shown, LAST_FONT);
+}
+
+// ダイアログを下へ動かして、メニューがウィンドウの下の端の近くにあるときは、開いた一覧は、メニューの上に出る。一覧は、ウィンドウの中にあり、ダイアログの上の端より上の部分も、白い背景で描かれる。ホイールで回すと、最後のフォントが一覧の中に出て、選べる。
+#[test]
+fn open_list_goes_above_the_menu_near_the_bottom_of_the_window() {
+    let dir = TempDir::new().unwrap();
+    let window = (1024., 768.);
+    let mut runner = show_sheet_with_fonts_in(dir.path(), window, thirty_fonts());
+    add_sample_text(&mut runner);
+    let title = label_area(&runner, |text| text == TITLE).expect("missing the title");
+    let down = window.1 - 10. - menu(&runner).area.bottom();
+    drag_by(&mut runner, title.center(), (0., down), true);
+    let button = menu(&runner).area;
+    let title = label_area(&runner, |text| text == TITLE).expect("missing the title");
+    assert!(button.bottom() <= window.1 && button.bottom() > window.1 - 20.);
+
+    open_menu(&mut runner);
+
+    let list = box_area(&runner);
+    assert!(list.top >= 0., "{list:?}");
+    assert!(list.bottom() <= button.top, "{list:?} {button:?}");
+    assert!(button.top - list.bottom() < 4., "{list:?} {button:?}");
+    assert!(list.top < title.top, "{list:?} {title:?}");
+    assert_eq!(
+        painted_color(&mut runner, (list.left + 2., title.top - 20.)),
+        WHITE
+    );
+    choose_the_last_font_by_the_wheel(&mut runner, list);
+    assert_eq!(menu(&runner).shown, LAST_FONT);
+}
+
+// メニューの上に400pxの場所がない低いウィンドウで、メニューの上に出た一覧は、短くなり、ウィンドウの上の端との間に小さなすき間を残す。
+#[test]
+fn open_list_above_the_menu_is_shortened_to_start_inside_a_low_window() {
+    let dir = TempDir::new().unwrap();
+    let window = (1024., 400.);
+    let mut runner = show_sheet_with_fonts_in(dir.path(), window, thirty_fonts());
+    add_sample_text(&mut runner);
+    let title = label_area(&runner, |text| text == TITLE).expect("missing the title");
+    let down = window.1 - 10. - menu(&runner).area.bottom();
+    drag_by(&mut runner, title.center(), (0., down), true);
+    let button = menu(&runner).area;
+    assert!(button.bottom() <= window.1 && button.bottom() > window.1 - 20.);
+
+    open_menu(&mut runner);
+
+    let list = box_area(&runner);
+    assert!(list.bottom() <= button.top, "{list:?} {button:?}");
+    assert!(list.top >= 1., "{list:?}");
+    assert!(list.top <= 8., "{list:?}");
+    assert!(list.height < 400., "{list:?}");
+}
+
+// フォントの一覧を開いたまま、OSのメニューバーの「アプリの設定...」でアプリの設定のダイアログを出すと、一覧は閉じる。ダイアログを閉じても、一覧は閉じたままである。
+#[test]
+fn open_list_closes_when_a_modal_dialog_is_shown() {
+    let dir = TempDir::new().unwrap();
+    let menu_bar = MenuBar::new();
+    let mut runner = show_sheet_with_menu_bar(
+        dir.path(),
+        cancelled_dialogs(),
+        AppExit::new(|| ()),
+        menu_bar.clone(),
+    );
+    add_sample_text(&mut runner);
+    open_menu(&mut runner);
+    assert_eq!(rows(&runner).len(), 4);
+
+    menu_bar.press(MenuCommand::AppSettings);
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+
+    assert!(label_area(&runner, |text| text == APP_SETTINGS).is_some());
+    assert!(rows(&runner).is_empty());
+    runner.press_key(Key::Named(NamedKey::Escape));
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    assert!(label_area(&runner, |text| text == APP_SETTINGS).is_none());
+    assert!(rows(&runner).is_empty());
 }
