@@ -11,7 +11,7 @@ use drawing_function_preview::{export::Exporter, model::Plugin, screen};
 use freya::prelude::*;
 use freya_testing::prelude::*;
 
-use crate::sample::{Broken, Sample, Thin, WIDE_LABEL, Wide};
+use crate::sample::{Broken, Framed, Sample, Thin, WIDE_LABEL, Wide, length_color};
 
 const WINDOW: (f32, f32) = (840., 640.);
 const COLUMN_WIDTH: f32 = 240.;
@@ -470,6 +470,122 @@ fn the_stretched_frame_takes_the_shape_of_the_window() {
     assert_eq!(painted_color(&mut runner, (95., 345.)), RED);
     assert_eq!(painted_color(&mut runner, (105., 345.)), WHITE);
     assert_eq!(painted_color(&mut runner, (95., 355.)), WHITE);
+}
+
+fn halves_colors(runner: &mut TestingRunner) -> ([u8; 3], [u8; 3]) {
+    let picture = picture_area(runner).expect("missing the picture");
+    let middle = picture.top + picture.height / 2.;
+    (
+        painted_color(runner, (picture.left + picture.width / 4., middle)),
+        painted_color(runner, (picture.left + picture.width * 3. / 4., middle)),
+    )
+}
+
+fn frame_colors_of_the_picture(runner: &TestingRunner) -> ([u8; 3], [u8; 3]) {
+    let picture = picture_area(runner).expect("missing the picture");
+    (
+        length_color(picture.width.round() as u32),
+        length_color(picture.height.round() as u32),
+    )
+}
+
+fn stretch(runner: &mut TestingRunner) {
+    let at = label_area(runner, "Stretch to the window").center();
+    click(runner, at);
+}
+
+fn show_resizable<T>(window: (f32, f32)) -> (TestingRunner, State<(f32, f32)>)
+where
+    T: drawing_function_sdk::Arguments + drawing_function_sdk::Draw + 'static,
+{
+    let plugin = Plugin::of::<T>();
+    let (mut runner, place) = TestingRunner::new(
+        move || {
+            let place = consume_context::<State<(f32, f32)>>();
+            let (width, height) = place();
+            rect()
+                .width(Size::px(width))
+                .height(Size::px(height))
+                .child(screen(&plugin, None))
+        },
+        window.into(),
+        move |runner| runner.provide_root_context(|| State::create(window)),
+        1.,
+    );
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    (runner, place)
+}
+
+fn resize(runner: &mut TestingRunner, mut place: State<(f32, f32)>, size: (f32, f32)) {
+    runner.run_in(|| place.set(size));
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+}
+
+// 比を保つ表示では、描画関数に、枠の大きさは渡らない。描画関数は、初期の形で描く。
+#[test]
+fn the_view_that_keeps_the_ratio_passes_no_frame_size() {
+    let mut runner = show_in::<Framed>(WINDOW);
+
+    assert_eq!(halves_colors(&mut runner), (BLUE, BLUE));
+}
+
+// 「Stretch to the window」では、描画関数に、絵を描く範囲の幅と高さが、枠の大きさとして渡る。
+#[test]
+fn the_stretched_view_passes_the_width_and_the_height_of_the_picture_as_the_frame_size() {
+    let mut runner = show_in::<Framed>(WINDOW);
+
+    stretch(&mut runner);
+
+    assert_eq!(
+        halves_colors(&mut runner),
+        frame_colors_of_the_picture(&runner)
+    );
+}
+
+// 「Stretch to the window」では、絵の場所の大きさが変わると、新しい幅と高さで描き直される。
+#[test]
+fn the_stretched_view_draws_again_in_the_new_size_when_its_place_is_resized() {
+    let (mut runner, place) = show_resizable::<Framed>(WINDOW);
+    stretch(&mut runner);
+    let before = halves_colors(&mut runner);
+    let area_before = picture_area(&runner).expect("missing the picture");
+
+    resize(&mut runner, place, (WINDOW.0 - 200., WINDOW.1 - 100.));
+
+    let area_after = picture_area(&runner).expect("missing the picture");
+    assert_ne!(
+        (area_before.width, area_before.height),
+        (area_after.width, area_after.height)
+    );
+    let after = halves_colors(&mut runner);
+    assert_ne!(after, before);
+    assert_eq!(after, frame_colors_of_the_picture(&runner));
+}
+
+// 画面の倍率が2倍でも、「Stretch to the window」で渡る枠の大きさは、画面の画素ではなく、論理の幅と高さである。
+#[test]
+fn the_stretched_frame_size_is_in_logical_pixels_at_a_display_scale_of_two() {
+    let mut runner = show_scaled::<Framed>((WINDOW.0 * 2., WINDOW.1 * 2.), 2., None);
+    stretch(&mut runner);
+
+    let picture = picture_area(&runner).expect("missing the picture");
+    let logical = |length: f32| length_color((length / 2.).round() as u32);
+    assert_eq!(
+        halves_colors(&mut runner),
+        (logical(picture.width), logical(picture.height))
+    );
+}
+
+// 「Keep the ratio」に戻すと、枠の大きさを渡さずに描き直される。
+#[test]
+fn pressing_keep_draws_again_without_a_frame_size() {
+    let mut runner = show_in::<Framed>(WINDOW);
+    stretch(&mut runner);
+
+    let keep = label_area(&runner, "Keep the ratio").center();
+    click(&mut runner, keep);
+
+    assert_eq!(halves_colors(&mut runner), (BLUE, BLUE));
 }
 
 // 入力欄の値を変えると、絵が描き直される。
