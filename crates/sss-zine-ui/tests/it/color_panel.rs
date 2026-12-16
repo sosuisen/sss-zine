@@ -162,9 +162,9 @@ fn pressing_the_hue_bar_changes_the_hue_of_the_text_color() {
     );
 }
 
-// Rのスライダーの左の端を押したまま右の端の近くへ動かすと、文字の赤は、動かした先の値になる。
+// Rのスライダーの中ほどを押したまま右の端の近くへ動かすと、文字の色は、赤のほぼいっぱいの色になる。
 #[test]
-fn dragging_the_red_slider_makes_the_text_red() {
+fn dragging_the_red_slider_to_the_right_makes_the_text_almost_full_red() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir, &FakeDialog::default());
     let swatch = button_area(&runner, TEXT_COLOR);
