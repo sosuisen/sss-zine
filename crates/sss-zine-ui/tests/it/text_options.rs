@@ -1,17 +1,16 @@
-use std::time::Duration;
-
 use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
-use super::format_dialog::{choice, close_dialog, is_dialog_shown, press_deselect};
+use super::deselecting::{ButtonState, button};
+use super::format_dialog::{choice, close_dialog, drag, is_dialog_shown, press_deselect};
 use super::format_spacing::{dialog_area, input};
 use super::leaving::label_areas;
 use super::saving::{FakeDialog, show};
 use super::selection::click_item;
 use super::sheet_size_dialog::group_area;
 use super::sheet_view::{Area, area_of, drop_files, label_area, png, sheet_area, toolbar_area};
-use super::text::{add_sample_text, click, items, press_add_text};
+use super::text::{add_sample_text, click, items};
 
 const TITLE: &str = "文字の書式";
 const CLOSE: &str = "閉じる";
@@ -135,67 +134,136 @@ pub(super) fn is_inside(inner: Area, outer: Area) -> bool {
     outer.contains((inner.left, inner.top)) && outer.contains((inner.right(), inner.bottom()))
 }
 
-// テキストオブジェクトの項目には、「削除」のボタンの左に、同じ行で、「オプション」という名前のボタンがある。画像の項目には、ない。
+pub(super) fn buttons_in(runner: &TestingRunner, item: Area) -> Vec<String> {
+    runner.find_many(|node, element| {
+        let accessibility = element.accessibility();
+        (accessibility.builder.role() == AccessibilityRole::Button
+            && is_inside(area_of(&node), item))
+        .then(|| accessibility.builder.label().unwrap_or_default().to_owned())
+    })
+}
+
+// テキストオブジェクトの項目のボタンは、「削除」だけである。「オプション」のボタンは、項目にない。
 #[test]
-fn text_item_has_an_options_button_left_of_its_delete_button() {
+fn text_item_has_only_a_delete_button() {
     let dir = TempDir::new().unwrap();
     let mut runner = show(&dir, &FakeDialog::default());
-    let file = png(dir.path(), "sample.png", 40, 40);
-    let at = sheet_area(&runner).center();
-    drop_files(&mut runner, &[file], at);
     add_sample_text(&mut runner);
     let text_item = items(&runner)[0].area;
 
-    let options = buttons_named(&runner, OPTIONS);
+    let buttons = buttons_in(&runner, text_item);
 
-    assert_eq!(options.len(), 1);
-    assert!(
-        is_inside(options[0], text_item),
-        "{options:?} {text_item:?}"
-    );
-    let delete = buttons_named(&runner, DELETE)
-        .into_iter()
-        .find(|delete| is_inside(*delete, text_item))
-        .expect("missing the delete button of the text item");
-    assert!(options[0].right() <= delete.left, "{options:?} {delete:?}");
-    assert!(options[0].top < delete.center().1 && delete.center().1 < options[0].bottom());
+    assert_eq!(buttons, [DELETE]);
 }
 
-pub(super) fn press_options(runner: &mut TestingRunner, index: usize) {
-    let mut buttons = buttons_named(runner, OPTIONS);
-    buttons.sort_by(|a, b| a.top.total_cmp(&b.top));
-    click(runner, buttons[index].center());
+pub(super) fn top_options(runner: &TestingRunner) -> ButtonState {
+    button(runner, OPTIONS)
 }
 
-// 選択しているテキストオブジェクトの項目の「オプション」を押すと、閉じたダイアログが、また出る。選択は、そのままである。
+pub(super) fn press_top_options(runner: &mut TestingRunner) {
+    let at = top_options(runner).area.center();
+    click(runner, at);
+}
+
+// テキストオブジェクトを選択したまま「×」で閉じたあと、パネルのいちばん上の「オプション」を押すと、「文字の書式」のダイアログが、また出る。選択は、そのままである。
 #[test]
-fn options_button_of_the_selected_item_shows_the_closed_dialog_again() {
+fn top_options_button_shows_the_closed_format_dialog_again() {
     let dir = TempDir::new().unwrap();
     let mut runner = show(&dir, &FakeDialog::default());
     add_sample_text(&mut runner);
     close_dialog(&mut runner);
     assert!(!is_dialog_shown(&runner));
 
-    press_options(&mut runner, 0);
+    press_top_options(&mut runner);
 
     assert!(is_dialog_shown(&runner));
     assert!(items(&runner)[0].is_selected);
 }
 
-// 選択していないテキストオブジェクトの項目の「オプション」を押すと、そのテキストオブジェクトが選択され、閉じていたダイアログが出る。上の項目が、後から足したテキストオブジェクトである。
+// 「文字の書式」のダイアログが出ている間は、いちばん上の「オプション」は、押せない形である。「×」で閉じると押せる形になり、押して出し直すと、また押せない形になる。
 #[test]
-fn options_button_of_an_unselected_item_selects_it_and_shows_the_dialog() {
+fn top_options_button_is_disabled_while_the_format_dialog_is_shown() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+    add_sample_text(&mut runner);
+    assert!(!top_options(&runner).is_enabled);
+
+    close_dialog(&mut runner);
+    assert!(top_options(&runner).is_enabled);
+    press_top_options(&mut runner);
+
+    assert!(!top_options(&runner).is_enabled);
+}
+
+// 「×」で閉じたあとに別のテキストオブジェクトを選択すると、ダイアログが自動で出て、いちばん上の「オプション」は、押せない形になる。上の項目が、後から足したテキストオブジェクトである。
+#[test]
+fn selecting_another_text_object_shows_the_dialog_and_disables_the_top_options_button() {
     let dir = TempDir::new().unwrap();
     let mut runner = show(&dir, &FakeDialog::default());
     add_sample_text(&mut runner);
     add_sample_text(&mut runner);
     close_dialog(&mut runner);
+    assert!(top_options(&runner).is_enabled);
 
-    press_options(&mut runner, 1);
+    click_item(&mut runner, 1);
 
     let selected: Vec<bool> = items(&runner).iter().map(|item| item.is_selected).collect();
     assert_eq!(selected, [false, true]);
     assert!(is_dialog_shown(&runner));
+    assert!(!top_options(&runner).is_enabled);
+}
+
+// 何も選択していないときは、いちばん上の「オプション」は、押せない形である。押しても、何も選択されず、ダイアログも出ない。ダイアログを「×」で閉じてから選択を外したときも、同じである。
+#[test]
+fn top_options_button_is_disabled_while_nothing_is_selected() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+    assert!(!top_options(&runner).is_enabled);
+    add_sample_text(&mut runner);
+    close_dialog(&mut runner);
+
+    press_deselect(&mut runner);
+
+    assert!(!top_options(&runner).is_enabled);
+    press_top_options(&mut runner);
+    assert!(!items(&runner)[0].is_selected);
+    assert!(!is_dialog_shown(&runner));
+}
+
+// 画像を選択しているときは、いちばん上の「オプション」は、押せない形である。押しても、ダイアログは出ない。テキストオブジェクトのダイアログを「×」で閉じてから、画像をドロップして選択する。
+#[test]
+fn top_options_button_is_disabled_while_an_image_is_selected() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+    add_sample_text(&mut runner);
+    close_dialog(&mut runner);
+    let file = png(dir.path(), "sample.png", 40, 40);
+    let at = sheet_area(&runner).center();
+
+    drop_files(&mut runner, &[file], at);
+
+    assert!(items(&runner)[0].is_selected);
+    assert!(!top_options(&runner).is_enabled);
+    press_top_options(&mut runner);
+    assert!(!is_dialog_shown(&runner));
+}
+
+// タイトルバーをドラッグして動かしたダイアログを「×」で閉じ、いちばん上の「オプション」で出し直すと、動かした場所に出る。
+#[test]
+fn top_options_button_shows_the_format_dialog_at_the_place_where_it_was_closed() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+    add_sample_text(&mut runner);
+    let first = dialog_area(&runner);
+    let title = label_area(&runner, |text| text == TITLE).expect("missing the title");
+    drag(&mut runner, title.center(), (-60., 40.), true);
+    let moved = dialog_area(&runner);
+    assert_ne!(moved, first);
+    close_dialog(&mut runner);
+
+    press_top_options(&mut runner);
+
+    assert_eq!(dialog_area(&runner), moved);
 }
 
 fn font_menu_area(runner: &TestingRunner) -> Area {
@@ -273,52 +341,6 @@ fn toolbar_has_nothing_right_of_the_add_shape_button_while_a_text_object_is_sele
 
     assert!(right_of_add_shape.is_empty(), "{right_of_add_shape:?}");
     assert!(label_area(&runner, |text| text == "書式").is_none());
-}
-
-fn hover(runner: &mut TestingRunner, at: (f32, f32)) {
-    runner.move_cursor((f64::from(at.0), f64::from(at.1)));
-    runner.poll(Duration::from_millis(15), Duration::from_millis(900));
-}
-
-// 項目の「オプション」のボタンにマウスを乗せると、「オプション」の名前が出て、離すと消える。
-#[test]
-fn hovering_the_options_button_shows_its_name_and_leaving_hides_it() {
-    let dir = TempDir::new().unwrap();
-    let mut runner = show(&dir, &FakeDialog::default());
-    add_sample_text(&mut runner);
-    let button = buttons_named(&runner, OPTIONS)[0];
-
-    hover(&mut runner, button.center());
-    assert!(has_text(&runner, OPTIONS));
-
-    hover(&mut runner, (700., 5.));
-    assert!(!has_text(&runner, OPTIONS));
-}
-
-// 「オプション」のボタンを押したままほかの項目へ動かして離しても、項目の重ね順は変わらない。ボタンを押しても、項目のドラッグは始まらない。上の項目が、後から足したテキストオブジェクトである。
-#[test]
-fn pressing_the_options_button_does_not_start_a_drag_of_the_item() {
-    let dir = TempDir::new().unwrap();
-    let mut runner = show(&dir, &FakeDialog::default());
-    add_sample_text(&mut runner);
-    press_add_text(&mut runner);
-    runner.write_text("2つ目");
-    runner.sync_and_update();
-    let names: Vec<String> = items(&runner).into_iter().map(|item| item.name).collect();
-    let mut buttons = buttons_named(&runner, OPTIONS);
-    buttons.sort_by(|a, b| a.top.total_cmp(&b.top));
-    let point = |area: Area| (f64::from(area.center().0), f64::from(area.center().1));
-
-    runner.move_cursor(point(buttons[1]));
-    runner.press_cursor(point(buttons[1]));
-    runner.sync_and_update();
-    runner.move_cursor(point(items(&runner)[0].area));
-    runner.sync_and_update();
-    runner.release_cursor(point(items(&runner)[0].area));
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
-
-    let after: Vec<String> = items(&runner).into_iter().map(|item| item.name).collect();
-    assert_eq!(after, names);
 }
 
 // 1024px×768pxのウィンドウでは、最初の位置に出たダイアログの上の端は、ウィンドウの上の端より下にある。タイトルと「×」のアイコンは、ウィンドウの中にある。いちばん下の影の色のコードの欄は、ダイアログの中にある。ダイアログの下の端は、フォントの行の高さで変わるので、確かめない。
