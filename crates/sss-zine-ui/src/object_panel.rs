@@ -303,11 +303,10 @@ fn zoom_buttons(
         .child(button("－", Zoom::Out))
         .child(button("＋", Zoom::In))
         .child(button("100%", Zoom::Actual))
-        .child(IconButton::new(
-            Icon::Fit,
-            "ウィンドウに合わせる",
-            zoom_by(Zoom::Fit),
-        ))
+        .child(
+            IconButton::new(Icon::Fit, "ウィンドウに合わせる", zoom_by(Zoom::Fit))
+                .name_side(AttachedPosition::Left),
+        )
 }
 
 fn sheet_status(sheet: &Sheet) -> Rect {
