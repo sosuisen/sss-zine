@@ -8,7 +8,8 @@ use tempfile::TempDir;
 use super::format_shadow::{input, saved_one, show_one, type_into};
 use super::format_spacing::dialog_area;
 use super::sheet_view::{
-    Area, area_of, cancelled_dialogs, label_area, painted_color, show_sheet_with_menu_bar,
+    Area, area_of, cancelled_dialogs, label_area, painted_color, show_sheet,
+    show_sheet_with_menu_bar,
 };
 use super::text::{add_sample_text, click};
 
@@ -107,4 +108,50 @@ fn open_shadow_picker_closes_when_a_modal_dialog_is_shown() {
 
     assert!(label_area(&runner, |text| text == "アプリの設定").is_some());
     assert!(picker(&runner).is_none());
+}
+
+fn is_reddish([red, green, blue]: [u8; 3]) -> bool {
+    red > 200 && green < 60 && blue < 60
+}
+
+// 低い窓で、書式のダイアログの中身をホイールで送り、影の色の見本のボタンを押すと、色を選ぶ部品は窓の中に描かれ、押して色を選べる。
+#[test]
+fn shadow_picker_opens_inside_a_low_window_and_is_pressed() {
+    let dir = TempDir::new().unwrap();
+    let window = (1024., 400.);
+    let mut runner = show_sheet(dir.path(), window, (600, 400));
+    add_sample_text(&mut runner);
+    let dialog = dialog_area(&runner);
+    for _ in 0..20 {
+        if dialog.bottom() >= swatch(&runner).bottom() {
+            break;
+        }
+        let at = (f64::from(dialog.left + 4.), f64::from(dialog.center().1));
+        runner.scroll(at, (0., -40.));
+        runner.sync_and_update();
+    }
+    let swatch = swatch(&runner);
+    assert!(swatch.bottom() <= dialog.bottom(), "{swatch:?} {dialog:?}");
+
+    click(&mut runner, swatch.center());
+
+    let picker = picker(&runner).expect("the picker is not open");
+    assert!(
+        picker.left >= 0. && picker.right() <= window.0,
+        "{picker:?} {window:?}"
+    );
+    assert!(
+        picker.top >= 0. && picker.bottom() <= window.1,
+        "{picker:?} {window:?}"
+    );
+    let at = (picker.right() - 18., picker.top + 18.);
+    let painted = painted_color(&mut runner, at);
+    assert!(is_reddish(painted), "{painted:?} at {at:?}");
+    click(&mut runner, at);
+    press_title(&mut runner);
+    let shown = RgbColor::parse(&input(&runner, COLOR_CODE).text).unwrap();
+    assert!(
+        is_reddish([shown.red(), shown.green(), shown.blue()]),
+        "{shown:?}"
+    );
 }
