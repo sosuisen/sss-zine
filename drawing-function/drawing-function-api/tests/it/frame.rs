@@ -13,7 +13,14 @@ fn a_frame_size_is_made_from_a_width_and_a_height_from_1_to_16384() {
 // 幅か高さが0か16385の枠の大きさは、作れない。
 #[test]
 fn a_frame_size_with_a_side_of_0_or_16385_cannot_be_made() {
-    for (width, height) in [(0, 1), (1, 0), (16385, 1), (1, 16385), (0, 0), (u32::MAX, 5)] {
+    for (width, height) in [
+        (0, 1),
+        (1, 0),
+        (16385, 1),
+        (1, 16385),
+        (0, 0),
+        (u32::MAX, 5),
+    ] {
         assert_eq!(FrameSize::new(width, height), None, "{width} x {height}");
     }
 }
