@@ -248,6 +248,13 @@ impl SelectedDrawing<'_> {
                 self.model.artist_acted();
                 Vec::new()
             }
+            DrawingSelectedEvent::ResizedFreely { handle, x, y } => {
+                let drawing = self.model.drawing_mut(self.id);
+                let frame = drawing.frame().resized(handle, (x, y));
+                drawing.set_frame(frame);
+                self.model.artist_acted();
+                Vec::new()
+            }
         }
     }
 
