@@ -10,6 +10,7 @@ use super::text::{add_sample_text, labelled_areas};
 use super::typing::compose;
 
 const DESELECT: &str = "選択解除";
+const OPTIONS: &str = "オプション";
 const OBJECTS: &str = "オブジェクト";
 const PANEL: &str = "オブジェクトパネル";
 const TEXT_OBJECT: &str = "テキストのオブジェクト";
@@ -75,28 +76,37 @@ fn shown_texts(runner: &TestingRunner) -> Vec<ShownText> {
     })
 }
 
-// オブジェクトパネルの一番上の行では、左に「オブジェクト」のラベルがあり、そのすぐ右に「選択解除」のボタンがある。
+// オブジェクトパネルのいちばん上の行では、左から、「オブジェクト」のラベル、「オプション」のボタン、「選択解除」のボタンが、同じ行に並ぶ。3つは重ならず、パネルの中に収まる。
 #[test]
-fn deselect_button_is_right_of_the_objects_label_at_the_top_of_the_panel() {
+fn top_row_of_the_panel_holds_the_label_the_options_button_and_the_deselect_button() {
     let dir = TempDir::new().unwrap();
 
     let runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
 
     let panel = labelled_areas(&runner, PANEL)[0];
     let title = label_area(&runner, |text| text == OBJECTS).expect("missing the label");
+    let options = button(&runner, OPTIONS).area;
     let deselect = button(&runner, DESELECT).area;
     let empty = label_area(&runner, |text| text == "オブジェクトはありません").unwrap();
-    assert!(panel.left <= title.left && title.right() <= deselect.left);
+    assert!(panel.left <= title.left, "{title:?} {panel:?}");
+    assert!(title.right() <= options.left, "{title:?} {options:?}");
+    assert!(options.right() <= deselect.left, "{options:?} {deselect:?}");
+    assert!(deselect.right() <= panel.right(), "{deselect:?} {panel:?}");
     assert!(
         title.left - panel.left < deselect.width,
         "{title:?} {panel:?}"
     );
-    assert!(deselect.right() <= panel.right(), "{deselect:?} {panel:?}");
-    assert!(deselect.top <= title.center().1 && title.center().1 <= deselect.bottom());
-    assert!(panel.top <= deselect.top && deselect.bottom() <= empty.top);
+    for button in [options, deselect] {
+        assert!(button.top <= title.center().1 && title.center().1 <= button.bottom());
+        assert!(panel.top <= button.top && button.bottom() <= empty.top);
+    }
     assert!(
-        deselect.left - title.right() < deselect.width,
-        "{title:?} {deselect:?}"
+        options.left - title.right() < options.width,
+        "{title:?} {options:?}"
+    );
+    assert!(
+        deselect.left - options.right() < deselect.width,
+        "{options:?} {deselect:?}"
     );
 }
 
