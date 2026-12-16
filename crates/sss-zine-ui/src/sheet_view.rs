@@ -156,7 +156,7 @@ impl Component for SheetView {
                 model,
                 (store, dispatcher, dialogs),
                 (text_tools, self.drawing_place),
-                (is_dialog_shown, is_modal),
+                is_modal,
             ))
     }
 }
@@ -181,19 +181,13 @@ fn option_dialogs(
     model: &Model,
     (store, dispatcher, dialogs): (State<Store>, State<Dispatcher>, State<FileDialogs>),
     (text_tools, drawing_place): (TextTools, DrawingOptionsPlace),
-    (is_covered, is_modal): (bool, bool),
+    is_modal: bool,
 ) -> Vec<Element> {
-    let format = format_dialog(
-        model,
-        (store, dispatcher),
-        text_tools,
-        (is_covered, is_modal),
-    );
+    let format = format_dialog(model, (store, dispatcher), text_tools, is_modal);
     let drawing = drawing_dialog(
         model,
         (store, dispatcher, dialogs),
         (text_tools.options, drawing_place),
-        is_covered,
     );
     format
         .map(IntoElement::into_element)
@@ -206,7 +200,6 @@ fn drawing_dialog(
     model: &Model,
     (store, dispatcher, dialogs): (State<Store>, State<Dispatcher>, State<FileDialogs>),
     (options, place): (ObjectOptions, DrawingOptionsPlace),
-    is_covered: bool,
 ) -> Option<DrawingOptionsDialog> {
     model.selected_object().and_then(Object::as_drawing)?;
     options.is_open().then_some(DrawingOptionsDialog {
@@ -217,7 +210,6 @@ fn drawing_dialog(
         },
         options,
         place,
-        is_covered,
     })
 }
 
@@ -225,7 +217,7 @@ fn format_dialog(
     model: &Model,
     (store, dispatcher): (State<Store>, State<Dispatcher>),
     text_tools: TextTools,
-    (is_covered, is_modal): (bool, bool),
+    is_modal: bool,
 ) -> Option<FormatDialog> {
     let text = model.selected_object().and_then(Object::as_text)?;
     let options = text_tools.options;
@@ -243,7 +235,6 @@ fn format_dialog(
             text_tools.font_family_focus,
             text_tools.text_color_focus,
         ],
-        is_covered,
     })
 }
 

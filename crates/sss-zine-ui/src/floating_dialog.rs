@@ -1,11 +1,8 @@
-use std::{cell::RefCell, rc::Rc};
-
 use freya::prelude::*;
-use sss_zine_dispatcher::Store;
 
 use crate::{
     icon_button::{Icon, icon},
-    is_dialog_escape, location_of,
+    location_of,
     object_options::ObjectOptions,
 };
 
@@ -58,33 +55,10 @@ fn window_size() -> (f32, f32) {
     (size.width, size.height)
 }
 
-#[derive(Clone, Default, PartialEq)]
-pub(crate) struct FieldFocuses(Rc<RefCell<Vec<AccessibilityId>>>);
-
-impl FieldFocuses {
-    pub(crate) fn add(&self, focus: AccessibilityId) {
-        let mut focuses = self.0.borrow_mut();
-        if !focuses.contains(&focus) {
-            focuses.push(focus);
-        }
-    }
-
-    fn all(&self) -> Vec<AccessibilityId> {
-        self.0.borrow().clone()
-    }
-}
-
-pub(crate) struct Closing {
-    pub(crate) options: ObjectOptions,
-    pub(crate) store: State<Store>,
-    pub(crate) is_covered: bool,
-    pub(crate) fields: FieldFocuses,
-}
-
 pub(crate) fn floating_dialog(
     title: &'static str,
     place: DialogPlace,
-    closing: Closing,
+    options: ObjectOptions,
     body: impl IntoElement,
 ) -> Rect {
     let DialogPlace {
@@ -98,12 +72,6 @@ pub(crate) fn floating_dialog(
     let room = (window.height - top - TITLE_BAR_HEIGHT).max(0.);
     let height = *body_height.read();
     let gutter = if height > room { SCROLLBAR_WIDTH } else { 0. };
-    let Closing {
-        options,
-        store,
-        is_covered,
-        fields,
-    } = closing;
     rect()
         .a11y_role(AccessibilityRole::Dialog)
         .a11y_alt(title)
@@ -129,11 +97,6 @@ pub(crate) fn floating_dialog(
             }
         })
         .on_global_pointer_up(move |_| grab.set_if_modified(None))
-        .on_global_key_down(move |event: Event<KeyboardEventData>| {
-            if is_dialog_escape(&event, store, is_covered, &fields.all()) {
-                options.close();
-            }
-        })
         .child(title_bar(title, (left, top), grab, options))
         .child(
             ScrollView::new()
