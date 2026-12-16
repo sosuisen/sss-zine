@@ -293,7 +293,8 @@ impl SelectedDrawing<'_> {
 
     fn end_resize(&mut self, from: (u32, u32)) -> Vec<Effect> {
         let drawing = self.model.drawing(self.id);
-        if (drawing.width, drawing.height) == from {
+        let is_usable = matches!(self.model.drawing_panel, Some(DrawingPanel::Fields(_)));
+        if !is_usable || (drawing.width, drawing.height) == from {
             return Vec::new();
         }
         let effect = Effect::File(FileEffect::CallDraw {
