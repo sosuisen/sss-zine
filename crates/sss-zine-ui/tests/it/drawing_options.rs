@@ -5,6 +5,7 @@ use std::{
 };
 
 use drawing_function_api::{Argument, Value};
+use freya::prelude::AccessibilityRole;
 use freya_testing::prelude::*;
 use sss_zine_core::{MAX_SAVE_FILE_SIZE, read_zine};
 use tempfile::TempDir;
@@ -17,10 +18,13 @@ use super::leaving::{press_discard, press_open};
 use super::saving::{FakeDialog, press_save, show};
 use super::selection::click_item;
 use super::sheet_size_dialog::group_area;
-use super::sheet_view::{Area, area_of, label_area, show_sheet, show_sheet_with_dialogs};
+use super::sheet_view::{
+    Area, area_of, label_area, sheet_area, show_sheet, show_sheet_with_dialogs,
+};
 use super::text::{click, labelled_areas, press_add_text};
 
 const OPTIONS: &str = "描画オプションパネル";
+const DIALOG: &str = "描画オプション";
 const DESCRIPTION: &str = "Does what the test asks for.";
 
 fn with_drawing(dir: &TempDir) -> TestingRunner {
@@ -35,6 +39,15 @@ fn options_panel(runner: &TestingRunner) -> Option<Area> {
     labelled_areas(runner, OPTIONS).first().copied()
 }
 
+pub(super) fn options_dialog(runner: &TestingRunner) -> Option<Area> {
+    runner.find(|node, element| {
+        let accessibility = element.accessibility();
+        (accessibility.builder.role() == AccessibilityRole::Dialog
+            && accessibility.builder.label() == Some(DIALOG))
+        .then(|| area_of(&node))
+    })
+}
+
 fn inside(outer: Area, inner: Area) -> bool {
     outer.left <= inner.left
         && inner.right() <= outer.right()
@@ -42,24 +55,22 @@ fn inside(outer: Area, inner: Area) -> bool {
         && inner.bottom() <= outer.bottom()
 }
 
-// 描画オブジェクトを追加すると、選択され、オブジェクトパネルの下の部分に、描画オプションパネルが出る。パネルには、描画関数の表示名と解説が出る。
+// 描画オブジェクトを追加すると、選択され、「描画オプション」のダイアログが、台紙の上に出る。ダイアログには、描画関数の表示名と解説が出る。オブジェクトパネルの中には出ない。
 #[test]
-fn adding_a_drawing_shows_its_option_panel_in_the_object_panel() {
+fn adding_a_drawing_shows_its_options_dialog_over_the_sheet() {
     let dir = TempDir::new().unwrap();
 
     let runner = with_drawing(&dir);
 
     let objects = labelled_areas(&runner, PANEL)[0];
-    let options = options_panel(&runner).expect("missing the option panel");
-    assert!(inside(objects, options), "{objects:?} {options:?}");
-    assert!(
-        options.top > objects.top + objects.height / 3.,
-        "{objects:?} {options:?}"
-    );
+    let sheet = sheet_area(&runner);
+    let dialog = options_dialog(&runner).expect("missing the options dialog");
+    assert!(inside(sheet, dialog), "{sheet:?} {dialog:?}");
     let name = label_area(&runner, |text| text == PROBE_NAME).unwrap();
     let description = label_area(&runner, |text| text == DESCRIPTION).unwrap();
-    assert!(inside(options, name), "{options:?} {name:?}");
-    assert!(inside(options, description), "{options:?} {description:?}");
+    assert!(inside(dialog, name), "{dialog:?} {name:?}");
+    assert!(inside(dialog, description), "{dialog:?} {description:?}");
+    assert!(!inside(objects, description), "{objects:?} {description:?}");
 }
 
 // 選択を解除するか、ほかのオブジェクトを選択すると、描画オプションパネルは消える。描画オブジェクトを選択し直すと、また出る。
