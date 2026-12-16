@@ -1,6 +1,6 @@
 use crate::limits;
 
-/// The size of the frame of a drawing, in pixels of the sheet.
+/// The size of a frame: the rectangle that a host draws the SVG of `draw` in.
 ///
 /// Its width and its height are always from [`limits::FRAME_SIZE_MIN`] to
 /// [`limits::FRAME_SIZE_MAX`].
