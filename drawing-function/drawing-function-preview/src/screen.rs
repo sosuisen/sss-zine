@@ -2,6 +2,8 @@ use drawing_function_api::{ChoiceItem, Field, SvgProblem, SvgSize, UsageProblem}
 use freya::prelude::*;
 
 use crate::{
+    export::Exporter,
+    export_row::ExportRow,
     fields::{ERROR_COLOR, FieldView, choice},
     model::{Outcome, Plugin},
     picture::draw_svg,
@@ -21,9 +23,11 @@ const STRETCH: &str = "Stretch to the window";
 /// Returns the screen of the preview of `plugin`.
 ///
 /// It is the root of a window: it keeps the texts of the entries. Call it with the same
-/// `plugin` each time the window is rendered.
+/// `plugin` and the same `exporter` each time the window is rendered.
+///
+/// With an `exporter`, the screen has the export row above the name of the plugin.
 #[must_use]
-pub fn screen(plugin: &Plugin) -> impl IntoElement + use<> {
+pub fn screen(plugin: &Plugin, exporter: Option<&Exporter>) -> impl IntoElement + use<> {
     let texts = use_state(|| plugin.texts());
     let size = use_state(|| (0., 0.));
     let keeps_ratio = use_state(|| true);
@@ -41,11 +45,12 @@ pub fn screen(plugin: &Plugin) -> impl IntoElement + use<> {
         .background(Color::WHITE)
         .color(Color::BLACK)
         .child(picture_place(&outcome, &plugin.fields, size, keeps_ratio()))
-        .child(column(plugin, texts, keeps_ratio, &outcome))
+        .child(column(plugin, exporter, texts, keeps_ratio, &outcome))
 }
 
 fn column(
     plugin: &Plugin,
+    exporter: Option<&Exporter>,
     texts: State<Vec<String>>,
     keeps_ratio: State<bool>,
     outcome: &Outcome,
@@ -73,6 +78,9 @@ fn column(
                 .width(Size::fill())
                 .padding(PADDING)
                 .spacing(SPACING)
+                .map(exporter.cloned(), |el, exporter| {
+                    el.child(ExportRow { exporter })
+                })
                 .child(
                     label()
                         .text(plugin.name)

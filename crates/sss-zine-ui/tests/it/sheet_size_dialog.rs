@@ -605,3 +605,78 @@ fn create_press_in_the_same_batch_as_emptying_a_field_is_dropped() {
     assert!(has_label(&runner, DIALOG_TITLE));
     assert_eq!(field_texts(&runner).0, "");
 }
+
+fn open_menu_away_from_the_items(runner: &mut TestingRunner, shown: &str) {
+    click_label(runner, shown);
+    runner.move_cursor((1., 1.));
+    runner.sync_and_update();
+}
+
+fn marked_presets(runner: &TestingRunner) -> Vec<String> {
+    let items: Vec<(Area, Fill)> = runner.find_many(|node, element| {
+        (element.accessibility().builder.role() == AccessibilityRole::MenuItem)
+            .then(|| {
+                Rect::try_downcast(element).map(|rect| (area_of(&node), rect.style.background))
+            })
+            .flatten()
+    });
+    assert_eq!(items.len(), 4, "the menu is not open");
+    let marked: Vec<Area> = items
+        .into_iter()
+        .filter(|(_, background)| *background != Fill::from(Color::TRANSPARENT))
+        .map(|(area, _)| area)
+        .collect();
+    [A4, POSTCARD, THREE_TO_FOUR, SQUARE]
+        .into_iter()
+        .filter(|text| {
+            label_areas(runner, text)
+                .into_iter()
+                .any(|label| marked.iter().any(|item| item.contains(label.center())))
+        })
+        .map(str::to_owned)
+        .collect()
+}
+
+fn label_areas(runner: &TestingRunner, text: &str) -> Vec<Area> {
+    runner.find_many(|node, element| {
+        Label::try_downcast(element)
+            .filter(|label| label.text == text)
+            .map(|_| area_of(&node))
+    })
+}
+
+// 開いたメニューでは、今の規定値の項目だけが、背景の色で選ばれた印を持つ。初めての起動では、A4(144dpi)である。
+#[test]
+fn only_the_current_preset_is_marked_in_the_opened_menu() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+
+    open_menu_away_from_the_items(&mut runner, A4);
+
+    assert_eq!(marked_presets(&runner), [A4]);
+}
+
+// 別の規定値を選んでからメニューを開くと、選ばれた印は、その規定値の項目に移っている。
+#[test]
+fn mark_in_the_opened_menu_moves_to_the_chosen_preset() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+    click_label(&mut runner, A4);
+    click_label(&mut runner, SQUARE);
+
+    open_menu_away_from_the_items(&mut runner, SQUARE);
+
+    assert_eq!(marked_presets(&runner), [SQUARE]);
+}
+
+// 入力欄の値がどの規定値とも違うとき、開いたメニューのどの項目にも、選ばれた印はない。
+#[test]
+fn no_item_is_marked_in_the_opened_menu_while_the_fields_differ_from_every_preset() {
+    let dir = TempDir::new().unwrap();
+    save_last_size(dir.path(), 640, 480);
+    let mut runner = launch(dir.path());
+
+    open_menu_away_from_the_items(&mut runner, NO_PRESET);
+
+    assert_eq!(marked_presets(&runner), Vec::<String>::new());
+}
