@@ -8,7 +8,7 @@ use std::{
 use freya::prelude::*;
 use freya_testing::prelude::*;
 use sss_zine_core::{MAX_SAVE_FILE_SIZE, read_zine};
-use sss_zine_ui::FontFamilies;
+use sss_zine_ui::{AppExit, FontFamilies, MenuBar, MenuCommand};
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
@@ -18,8 +18,9 @@ use super::saving::{FakeDialog, press_save, says_that_the_save_failed, show};
 use super::selection::{click_item, frame_areas};
 use super::sheet_size_dialog::send_in_one_batch;
 use super::sheet_view::{
-    Area, area_of, drop_files, label_area, painted_color, plain_png, sheet_area, show_sheet,
-    show_sheet_at_display_scale, show_sheet_with_fonts, show_sheet_with_fonts_in,
+    Area, area_of, cancelled_dialogs, drop_files, label_area, painted_color, plain_png, sheet_area,
+    show_sheet, show_sheet_at_display_scale, show_sheet_with_fonts, show_sheet_with_fonts_in,
+    show_sheet_with_menu_bar,
 };
 use super::text::{add_sample_text, click, items, press_add_text};
 use super::typing::{compose, type_characters};
@@ -633,6 +634,7 @@ fn font_menu_draws_its_name_in_white_on_its_dark_button() {
 }
 
 const TITLE: &str = "文字の書式";
+const APP_SETTINGS: &str = "アプリの設定";
 const LAST_FONT: &str = "Sample 30";
 const WHITE: [u8; 3] = [255, 255, 255];
 
@@ -712,4 +714,30 @@ fn open_list_goes_above_the_menu_near_the_bottom_of_the_window() {
     );
     choose_the_last_font_by_the_wheel(&mut runner, list);
     assert_eq!(menu(&runner).shown, LAST_FONT);
+}
+
+// フォントの一覧を開いたまま、OSのメニューバーの「アプリの設定...」でアプリの設定のダイアログを出すと、一覧は閉じる。ダイアログを閉じても、一覧は閉じたままである。
+#[test]
+fn open_list_closes_when_a_modal_dialog_is_shown() {
+    let dir = TempDir::new().unwrap();
+    let menu_bar = MenuBar::new();
+    let mut runner = show_sheet_with_menu_bar(
+        dir.path(),
+        cancelled_dialogs(),
+        AppExit::new(|| ()),
+        menu_bar.clone(),
+    );
+    add_sample_text(&mut runner);
+    open_menu(&mut runner);
+    assert_eq!(rows(&runner).len(), 4);
+
+    menu_bar.press(MenuCommand::AppSettings);
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+
+    assert!(label_area(&runner, |text| text == APP_SETTINGS).is_some());
+    assert!(rows(&runner).is_empty());
+    runner.press_key(Key::Named(NamedKey::Escape));
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    assert!(label_area(&runner, |text| text == APP_SETTINGS).is_none());
+    assert!(rows(&runner).is_empty());
 }
