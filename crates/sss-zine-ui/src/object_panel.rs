@@ -192,7 +192,12 @@ pub(crate) fn object_panel(
         .content(Content::Flex)
         .background((45, 45, 45))
         .color((255, 255, 255))
-        .child(top_row(selected.is_some(), store, dispatcher));
+        .child(top_row(
+            selected.is_some(),
+            panel.options,
+            store,
+            dispatcher,
+        ));
     if objects.is_empty() {
         column = column.child(
             rect()
@@ -212,20 +217,12 @@ pub(crate) fn object_panel(
                         image.file_name(),
                         image_item(image, handles.of(image), delete),
                     ),
-                    Object::Text(text) => (
-                        text.text().to_owned(),
-                        text_item(
-                            text,
-                            options_button(id, false, panel, (store, dispatcher, dialogs)),
-                            delete,
-                        ),
-                    ),
+                    Object::Text(text) => (text.text().to_owned(), text_item(text, delete)),
                     Object::Drawing(drawing) => (
                         drawing.plugin().to_owned(),
                         drawing_item(
                             drawing,
                             handles.painter_of(drawing, Place::Thumbnail, BitmapLimit::on_screen()),
-                            options_button(id, true, panel, (store, dispatcher, dialogs)),
                             delete,
                         ),
                     ),
@@ -324,7 +321,12 @@ fn sheet_status(sheet: &Sheet) -> Rect {
         )
 }
 
-fn top_row(is_selected: bool, mut store: State<Store>, dispatcher: State<Dispatcher>) -> Rect {
+fn top_row(
+    is_selected: bool,
+    options: ObjectOptions,
+    mut store: State<Store>,
+    dispatcher: State<Dispatcher>,
+) -> Rect {
     rect()
         .horizontal()
         .width(Size::fill())
@@ -332,6 +334,10 @@ fn top_row(is_selected: bool, mut store: State<Store>, dispatcher: State<Dispatc
         .spacing(8.)
         .cross_align(Alignment::Center)
         .child(panel_label().text("オブジェクト"))
+        .child(
+            IconButton::new(Icon::Options, OPTIONS, move |_| options.open())
+                .enabled(!options.is_open()),
+        )
         .child(
             IconButton::new(Icon::Deselect, "選択解除", move |_| {
                 if let Some(mut selected) = dispatcher.peek().selected(&mut store.write()) {
@@ -466,26 +472,6 @@ fn delete_button(
     .into_element()
 }
 
-fn options_button(
-    id: ObjectId,
-    is_drawing: bool,
-    panel: PanelState,
-    (store, dispatcher, dialogs): (State<Store>, State<Dispatcher>, State<FileDialogs>),
-) -> Element {
-    ItemButton {
-        icon: Icon::Options,
-        name: OPTIONS,
-        on_press: EventHandler::new(move |()| {
-            let selected = store.peek().model().selected_object().map(Object::id);
-            if selected != Some(id) {
-                send(store, dispatcher, dialogs, click_event(id, is_drawing));
-            }
-            panel.options.open();
-        }),
-    }
-    .into_element()
-}
-
 fn click_event(id: ObjectId, is_drawing: bool) -> ModelEvent {
     if is_drawing {
         ModelEvent::DrawingClicked {
@@ -504,19 +490,11 @@ fn image_item(object: &ImageObject, handle: ImageHandle, delete: Element) -> Rec
         .child(item_title(object.file_name(), vec![delete]))
 }
 
-fn drawing_item(
-    object: &DrawingObject,
-    painter: Option<RenderCallback>,
-    options: Element,
-    delete: Element,
-) -> Rect {
+fn drawing_item(object: &DrawingObject, painter: Option<RenderCallback>, delete: Element) -> Rect {
     item_content()
         .spacing(4.)
         .maybe_child(painter.map(drawing_thumbnail))
-        .child(item_title(
-            object.plugin().to_owned(),
-            vec![options, delete],
-        ))
+        .child(item_title(object.plugin().to_owned(), vec![delete]))
 }
 
 fn thumbnail(handle: ImageHandle) -> Image {
@@ -534,8 +512,8 @@ fn drawing_thumbnail(painter: RenderCallback) -> Rect {
         .background(painter)
 }
 
-fn text_item(object: &TextObject, options: Element, delete: Element) -> Rect {
-    item_content().child(item_title(object.text().to_owned(), vec![options, delete]))
+fn text_item(object: &TextObject, delete: Element) -> Rect {
+    item_content().child(item_title(object.text().to_owned(), vec![delete]))
 }
 
 fn item_title(text: String, buttons: Vec<Element>) -> Rect {

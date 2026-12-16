@@ -21,7 +21,7 @@ use super::selection::click_item;
 use super::sheet_size_dialog::group_area;
 use super::sheet_view::{Area, area_of, label_area, show_sheet, show_sheet_with_dialogs};
 use super::text::{click, items, labelled_areas, press_add_text};
-use super::text_options::{buttons_named, is_inside, press_options};
+use super::text_options::{buttons_in, press_top_options, top_options};
 
 const DIALOG: &str = "描画オプション";
 const DESCRIPTION: &str = "Does what the test asks for.";
@@ -171,50 +171,65 @@ fn shrinking_the_window_brings_the_title_bar_back_inside() {
     assert!(title.left >= 0. && title.top >= 0., "{title:?}");
 }
 
-// 描画オブジェクトの項目には、「削除」のボタンの左に、同じ行で、「オプション」という名前のボタンがある。
+// 描画オブジェクトの項目のボタンは、「削除」だけである。「オプション」のボタンは、項目にない。
 #[test]
-fn drawing_item_has_an_options_button_left_of_its_delete_button() {
+fn drawing_item_has_only_a_delete_button() {
     let dir = TempDir::new().unwrap();
     let runner = with_drawing(&dir);
     let item = items(&runner)[0].area;
 
-    let options = buttons_named(&runner, "オプション");
+    let buttons = buttons_in(&runner, item);
 
-    assert_eq!(options.len(), 1);
-    assert!(is_inside(options[0], item), "{options:?} {item:?}");
-    let delete = buttons_named(&runner, "削除")
-        .into_iter()
-        .find(|delete| is_inside(*delete, item))
-        .expect("missing the delete button of the drawing item");
-    assert!(options[0].right() <= delete.left, "{options:?} {delete:?}");
-    assert!(options[0].top < delete.center().1 && delete.center().1 < options[0].bottom());
+    assert_eq!(buttons, ["削除"]);
 }
 
-// 選択していない描画オブジェクトの項目の「オプション」を押すと、その描画オブジェクトが選択され、ダイアログが出る。
+// 描画オブジェクトの選択を外すと、いちばん上の「オプション」は、押せない形になる。押しても、描画オブジェクトは選択されず、ダイアログも出ない。
 #[test]
-fn options_button_of_an_unselected_drawing_selects_it_and_shows_the_dialog() {
-    let dir = TempDir::new().unwrap();
-    let mut runner = with_drawing(&dir);
-    press_deselect(&mut runner);
-    assert!(options_dialog(&runner).is_none());
-
-    press_options(&mut runner, 0);
-
-    assert!(items(&runner)[0].is_selected);
-    assert!(options_dialog(&runner).is_some());
-}
-
-// 選択している描画オブジェクトの項目の「オプション」を押すと、閉じたダイアログが、また出る。
-#[test]
-fn options_button_of_the_selected_drawing_shows_the_closed_dialog_again() {
+fn top_options_button_does_nothing_while_the_drawing_is_not_selected() {
     let dir = TempDir::new().unwrap();
     let mut runner = with_drawing(&dir);
     close_dialog(&mut runner);
+    press_deselect(&mut runner);
+    assert!(!top_options(&runner).is_enabled);
 
-    press_options(&mut runner, 0);
+    press_top_options(&mut runner);
+
+    assert!(!items(&runner)[0].is_selected);
+    assert!(options_dialog(&runner).is_none());
+}
+
+// 「描画オプション」のダイアログが出ている間は、いちばん上の「オプション」は、押せない形である。「×」で閉じると押せる形になり、押すと、ダイアログがまた出て、押せない形に戻る。選択は、そのままである。
+#[test]
+fn top_options_button_shows_the_closed_drawing_dialog_again() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_drawing(&dir);
+    assert!(!top_options(&runner).is_enabled);
+    close_dialog(&mut runner);
+    assert!(options_dialog(&runner).is_none());
+    assert!(top_options(&runner).is_enabled);
+
+    press_top_options(&mut runner);
 
     assert!(items(&runner)[0].is_selected);
     assert!(options_dialog(&runner).is_some());
+    assert!(!top_options(&runner).is_enabled);
+}
+
+// タイトルバーをドラッグして動かした「描画オプション」のダイアログを「×」で閉じ、いちばん上の「オプション」で出し直すと、動かした場所に出る。
+#[test]
+fn top_options_button_shows_the_drawing_dialog_at_the_place_where_it_was_closed() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_drawing(&dir);
+    let first = options_dialog(&runner).unwrap();
+    let title = label_area(&runner, |text| text == DIALOG).unwrap();
+    drag(&mut runner, title.center(), (-60., 40.), true);
+    let moved = options_dialog(&runner).unwrap();
+    assert_ne!(moved, first);
+    close_dialog(&mut runner);
+
+    press_top_options(&mut runner);
+
+    assert_eq!(options_dialog(&runner).unwrap(), moved);
 }
 
 const TALL: (f32, f32) = (1024., 1200.);
