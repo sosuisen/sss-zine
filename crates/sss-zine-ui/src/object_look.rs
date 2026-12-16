@@ -1,9 +1,9 @@
 use std::{any::Any, borrow::Cow, rc::Rc};
 
 use freya::{
-    engine::prelude::{Paint, SaveLayerRec, SkRRect, SkRect},
+    engine::prelude::{Paint, SaveLayerRec, SkRect},
     prelude::*,
-    torin::prelude::{Area, PostMeasure, Size2D},
+    torin::prelude::{PostMeasure, Size2D},
 };
 use freya_core::{
     data::{AccessibilityData, EffectData, LayoutData, StyleState, TextStyleData},
@@ -181,10 +181,6 @@ impl ElementExt for Looked {
         let count = canvas.save_layer(&layer);
         self.inner.render(context);
         canvas.restore_to_count(count);
-    }
-
-    fn render_rect(&self, area: &Area, scale_factor: f32) -> SkRRect {
-        self.inner.render_rect(area, scale_factor)
     }
 
     fn finish_accessibility(&self, builder: &mut accesskit::Node) {
