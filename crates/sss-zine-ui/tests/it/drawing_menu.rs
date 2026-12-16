@@ -4,7 +4,7 @@ use freya::prelude::{AccessibilityRole, Key, NamedKey};
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
-use super::sheet_view::{Area, area_of, label_area, sheet_area, show_sheet};
+use super::sheet_view::{Area, area_of, label_area, painted_color, sheet_area, show_sheet};
 use super::text::{add_sample_text, click, items, labelled_areas};
 
 const ADD_SHAPE: &str = "図形を追加";
@@ -142,6 +142,56 @@ fn folders_have_a_mark_at_the_right_end_of_their_rows() {
         .find(|mark| **mark != outer)
         .expect("missing the mark of the inner folder");
     assert_mark_at_the_right_end(inner, &runner, "round");
+}
+
+fn wait_for_a_dark_color(runner: &mut TestingRunner, at: (f32, f32)) -> [u8; 3] {
+    let is_dark = |color: [u8; 3]| color.iter().all(|&value| value < 128);
+    for _ in 0..50 {
+        if is_dark(painted_color(runner, at)) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        runner.sync_and_update();
+    }
+    painted_color(runner, at)
+}
+
+// フォルダーのアイコンは、メニューの文字と同じ暗い色で描かれ、メニューの明るい背景の上で見える。
+#[test]
+fn mark_of_a_folder_is_painted_in_a_dark_color_on_the_light_menu() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "shapes/circle.wasm", b"sample");
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    open_menu(&mut runner);
+    let mark = labelled_areas(&runner, OPENS_A_SUBMENU)[0];
+    let row = row_of(&runner, "shapes");
+
+    let painted = wait_for_a_dark_color(&mut runner, mark.center());
+
+    let background = painted_color(&mut runner, (row.left + 3., row.center().1));
+    assert!(painted.iter().all(|&value| value < 128), "{painted:?}");
+    assert!(
+        background.iter().all(|&value| value > 200),
+        "{background:?}"
+    );
+}
+
+// 日本語の名前のフォルダーでも、アイコンは、行の右端で、名前と同じ高さにある。
+#[test]
+fn mark_of_a_folder_with_a_japanese_name_is_level_with_the_name() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "サンプル/circle.wasm", b"sample");
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+
+    open_menu(&mut runner);
+
+    let mark = labelled_areas(&runner, OPENS_A_SUBMENU)[0];
+    let name = shown(&runner, "サンプル").unwrap();
+    assert_mark_at_the_right_end(&mark, &runner, "サンプル");
+    assert!(
+        (mark.center().1 - name.center().1).abs() <= 1.,
+        "{mark:?} {name:?}"
+    );
 }
 
 // フォルダーの項目は、アイコンの上を押しても、サブメニューが開く。
