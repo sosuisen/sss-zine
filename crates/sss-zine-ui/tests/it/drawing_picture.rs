@@ -992,3 +992,17 @@ fn drawing_of_an_amount_up_to_500_is_painted_directly_at_each_paint_of_the_windo
     assert!(direct_paints() > paints, "{paints}");
     assert_eq!(bitmap_draws(), bitmaps);
 }
+
+// 描く量が500を超える描画オブジェクトは、ビットマップに描かれ、窓には直接描かれない。描く量が501の赤い四角は、枠を赤くする。
+#[test]
+fn drawing_of_an_amount_over_500_is_painted_through_a_bitmap() {
+    let dir = TempDir::new().unwrap();
+    let paints = direct_paints();
+    let bitmaps = bitmap_draws();
+    let mut runner = opened(&dir, &svg_of_amount(501), 1.);
+
+    assert!(red_on_the_screen(&mut runner) > 0);
+    runner.render();
+    assert_eq!(direct_paints(), paints);
+    assert!(bitmap_draws() > bitmaps);
+}
