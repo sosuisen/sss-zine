@@ -10,6 +10,7 @@ use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use super::exporting::export;
+use super::format_dialog::close_dialog;
 use super::leaving::press_discard;
 use super::saving::{FakeDialog, show};
 use super::selection::click_item;
@@ -101,6 +102,7 @@ fn selected_text_object_is_drawn_in_its_color() {
     let mut runner = opened(&dir, "#FF0000", &dialog);
 
     click_item(&mut runner, 0);
+    close_dialog(&mut runner);
     let area = text_areas(&runner)[0];
     let picture = screen(&mut runner);
 

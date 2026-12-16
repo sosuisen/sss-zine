@@ -4289,6 +4289,7 @@ dependencies = [
  "drawing-function-api",
  "drawing-function-host",
  "sss-zine-core",
+ "sss-zine-infra",
  "tempfile",
 ]
 

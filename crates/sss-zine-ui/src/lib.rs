@@ -23,6 +23,7 @@ mod format_dialog;
 mod icon_button;
 mod menu_bar;
 mod mouse_focus;
+mod object_options;
 mod object_panel;
 mod objects;
 mod os_dialog;
@@ -56,7 +57,7 @@ pub use app_exit::AppExit;
 use app_settings_dialog::AppSettingsDialog;
 pub use clock::Clock;
 #[cfg(feature = "testing")]
-pub use drawing_picture::{bitmap_draws, svg_reads};
+pub use drawing_picture::{bitmap_draws, direct_paints, svg_reads};
 use file_dialogs::Answer;
 pub use file_dialogs::FileDialogs;
 pub use font_families::FontFamilies;
@@ -64,6 +65,7 @@ use format_dialog::FormatPlace;
 use icon_button::{Icon, IconButton};
 pub use menu_bar::{MenuBar, MenuCommand};
 use menu_bar::{Screen, use_menu_bar};
+use object_options::ObjectOptions;
 pub use objects::shown_handles;
 use sheet_png::draw_sheet_png;
 use sheet_size_dialog::SheetSizeDialog;
@@ -91,6 +93,8 @@ pub fn root(
     exit: AppExit,
     menu_bar: Option<MenuBar>,
 ) -> impl IntoElement {
+    let mut theme = use_init_theme(theme_with_square_menus);
+    use_side_effect(move || theme.set(theme_with_square_menus()));
     let close_guard = exit.clone();
     let exit = use_state(move || exit);
     let dispatcher = use_state(move || dispatcher);
@@ -104,6 +108,7 @@ pub fn root(
     let is_app_settings = use_state(|| false);
     let asking_path = use_state(|| false);
     let format = FormatPlace::new();
+    let options = ObjectOptions::new();
     use_provide_context(|| Shell {
         creating,
         exit,
@@ -155,6 +160,7 @@ pub fn root(
             families,
             clock,
             format,
+            options,
             has_file_menu: menu_bar.is_none(),
             is_settings,
             is_app_settings,
@@ -209,6 +215,34 @@ struct Shell {
     exit: State<AppExit>,
     asking_path: State<bool>,
     app_settings: State<bool>,
+}
+
+fn theme_with_square_menus() -> Theme {
+    let mut theme = light_theme();
+    let square = Preference::Specific(CornerRadius::new_all(0.));
+    let container = theme
+        .get::<MenuContainerThemePreference>("menu_container")
+        .cloned()
+        .expect("the light theme has a menu container");
+    theme.set(
+        "menu_container",
+        MenuContainerThemePreference {
+            corner_radius: square.clone(),
+            ..container
+        },
+    );
+    let item = theme
+        .get::<MenuItemThemePreference>("menu_item")
+        .cloned()
+        .expect("the light theme has a menu item");
+    theme.set(
+        "menu_item",
+        MenuItemThemePreference {
+            corner_radius: square,
+            ..item
+        },
+    );
+    theme
 }
 
 fn close_requested(mut store: State<Store>, dispatcher: State<Dispatcher>) -> CloseDecision {
