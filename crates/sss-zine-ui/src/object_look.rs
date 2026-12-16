@@ -31,13 +31,6 @@ impl Look {
         }
     }
 
-    pub(crate) fn plain() -> Self {
-        Self {
-            opacity: Opacity::FULL,
-            is_bounded: true,
-        }
-    }
-
     fn is_plain(self) -> bool {
         self.opacity == Opacity::FULL
     }

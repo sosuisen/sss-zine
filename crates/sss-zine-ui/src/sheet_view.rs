@@ -836,7 +836,7 @@ fn sheet_rect(
                     let focus = text_focuses.of(text.id());
                     if selected == Some(text.id()) {
                         let view = selected_text_view(text, &view.editing, scale, layer, focus);
-                        with_look(view, Look::plain())
+                        with_look(view, look)
                     } else {
                         with_look(text_view(text, scale, layer, focus).into_element(), look)
                     }
