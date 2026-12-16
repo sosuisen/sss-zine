@@ -24,7 +24,7 @@ const TITLE: &str = "台紙の設定";
 const CLOSE: &str = "閉じる";
 const PICKER: &str = "背景色の選択";
 
-fn click_label(runner: &mut TestingRunner, text: &str) {
+pub(super) fn click_label(runner: &mut TestingRunner, text: &str) {
     let (x, y) = label_area(runner, |label| label == text)
         .unwrap_or_else(|| panic!("missing label: {text}"))
         .center();
@@ -83,7 +83,7 @@ fn click_the_dialog_width(runner: &mut TestingRunner) {
     settle(runner);
 }
 
-fn type_into_the_dialog_width(runner: &mut TestingRunner, text: &str) {
+pub(super) fn type_into_the_dialog_width(runner: &mut TestingRunner, text: &str) {
     click_the_dialog_width(runner);
     runner.write_text(text);
     runner.sync_and_update();
