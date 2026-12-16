@@ -448,10 +448,10 @@ fn eighth_character_in_the_text_color_code_is_not_taken() {
 }
 
 fn is_picker_open(runner: &TestingRunner) -> bool {
-    label_area(runner, |text| text.starts_with('#')).is_some()
+    label_area(runner, |text| text.starts_with('#') && text.len() == 7).is_some()
 }
 
-// 色を選ぶ部品を開いたまま、OSのメニューバーの「アプリの設定...」でアプリの設定のダイアログを出すと、色を選ぶ部品は閉じる。開いている部品には、「#」で始まる色のコードのボタンがある。
+// 色を選ぶ部品を開いたまま、OSのメニューバーの「アプリの設定...」でアプリの設定のダイアログを出すと、色を選ぶ部品は閉じる。開いている部品には、「#」で始まる7字の色のコードのボタンがある。
 #[test]
 fn open_picker_closes_when_a_modal_dialog_is_shown() {
     let dir = TempDir::new().unwrap();
