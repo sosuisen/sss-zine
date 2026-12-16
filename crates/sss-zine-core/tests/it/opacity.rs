@@ -3,6 +3,7 @@ use sss_zine_core::{
     Event, MAX_SAVE_FILE_SIZE, Model, Opacity, ReadZineError, SelectedEvent, read_zine,
 };
 
+use super::drawing::click_drawing;
 use super::drawing_file::model_with_a_drawing;
 use super::images::{drop_at, png};
 use super::reading::file_of;
@@ -17,8 +18,13 @@ fn model_with_three_kinds() -> Model {
 }
 
 fn select(model: &mut Model, index: usize) {
-    let id = model.sheet().unwrap().objects()[index].id();
-    model.handle(Event::ObjectClicked(id));
+    let object = &model.sheet().unwrap().objects()[index];
+    let id = object.id();
+    if object.as_drawing().is_some() {
+        click_drawing(model, id, 0);
+    } else {
+        model.handle(Event::ObjectClicked(id));
+    }
 }
 
 fn set_opacity(model: &mut Model, text: &str) {

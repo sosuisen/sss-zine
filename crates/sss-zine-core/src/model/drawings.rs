@@ -3,7 +3,7 @@ use drawing_function_api::{UsageInfo, Value};
 use super::{MAX_FRAME_SIDE, Model, Selection};
 use crate::{
     AddDrawingFailure, DrawFailure, Drawing, DrawingFields, DrawingObject, DrawingPanel,
-    DrawingSelectedEvent, Effect, FileEffect, Object, ObjectId, UsageFailure,
+    DrawingSelectedEvent, Effect, FileEffect, Object, ObjectId, Opacity, UsageFailure,
     drawing::{PendingCall, arguments_of, input_values},
 };
 
@@ -145,6 +145,7 @@ impl Model {
             height,
             x: (center.0 - width as f32 / 2.).round() as i32,
             y: (center.1 - height as f32 / 2.).round() as i32,
+            opacity: Opacity::FULL,
         }));
         self.select(Selection::DrawingSelected(id));
         self.drawing_panel = Some(DrawingPanel::Fields(DrawingFields {

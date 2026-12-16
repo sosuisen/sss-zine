@@ -1,6 +1,6 @@
 use image::RgbaImage;
 
-use crate::resize::Frame;
+use crate::{Opacity, resize::Frame};
 use std::{
     path::{Path, PathBuf},
     sync::Arc,
@@ -24,6 +24,7 @@ pub struct ImageObject {
     pub(crate) pixel_width: u32,
     pub(crate) pixel_height: u32,
     pub(crate) pixels: Arc<Vec<u8>>,
+    pub(crate) opacity: Opacity,
 }
 
 impl ImageObject {
