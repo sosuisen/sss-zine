@@ -85,3 +85,16 @@ fn choosing_the_shift_resize_keeps_a_failed_save() {
 
     assert!(model.has_save_failed());
 }
+
+// 「描画関数フォルダーを開く」を押すと、描画関数のフォルダーを開くエフェクトが1つ出る。台紙がなくても、あっても出る。
+#[test]
+fn drawing_functions_folder_button_asks_to_open_the_folder_once() {
+    for mut model in [Model::new(None), model_with_sheet()] {
+        let effects = model.handle(Event::DrawingFunctionsFolderPressed);
+
+        assert_eq!(
+            effects,
+            [Effect::File(FileEffect::OpenDrawingFunctionsFolder)]
+        );
+    }
+}
