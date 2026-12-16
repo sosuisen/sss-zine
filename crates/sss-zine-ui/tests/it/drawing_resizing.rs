@@ -24,6 +24,61 @@ fn show_added_drawing(dir: &TempDir) -> TestingRunner {
     runner
 }
 
+const COLORED: &[u8] =
+    include_bytes!("../../../../drawing-function/drawing-function-host/tests/plugins/colored.wasm");
+
+fn show_added_colored_drawing(dir: &TempDir) -> TestingRunner {
+    put(dir.path(), "colored.wasm", COLORED);
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    open_menu(&mut runner);
+    press(&mut runner, PROBE_NAME);
+    close_dialog(&mut runner);
+    runner
+}
+
+fn picture_center(runner: &TestingRunner) -> (f32, f32) {
+    labelled_areas(runner, DRAWING)[0].center()
+}
+
+// 追加した描画オブジェクトの絵は、枠の大きさを渡さずに描いたSVGの大きさで枠を作り、その枠の大きさを渡してもう一度描いた絵である。テスト用のプラグインは、枠がないと赤で、枠があると幅と高さを256で割った余りの色（200 x 100なら#c864ff）で塗る。
+#[test]
+fn added_drawing_shows_the_picture_drawn_in_the_frame_made_from_the_first_svg() {
+    let dir = TempDir::new().unwrap();
+
+    let mut runner = show_added_colored_drawing(&dir);
+
+    let center = picture_center(&runner);
+    assert_eq!(painted_color(&mut runner, center), [200, 100, 255]);
+}
+
+// 描画オブジェクトのハンドルをドラッグしている間は、描き直さない。ボタンを離すと、新しい枠の大きさを渡して描き直した絵になる。右のハンドルを右へ30px動かすので、高さの色（100）は変わらず、幅の色が、画面の上の枠の幅の比から求めた新しい幅の色になる。
+#[test]
+fn released_handle_of_a_drawing_draws_the_picture_again_in_the_new_frame_size() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_added_colored_drawing(&dir);
+    let before = frame_areas(&runner)[0];
+    let from = labelled_areas(&runner, "右のハンドル")[0].center();
+    let to = (from.0 + 30., from.1);
+
+    runner.press_cursor(point(from));
+    runner.move_cursor(point(to));
+    runner.sync_and_update();
+
+    let center = picture_center(&runner);
+    assert_eq!(painted_color(&mut runner, center), [200, 100, 255]);
+
+    runner.release_cursor(point(to));
+    runner.sync_and_update();
+
+    let width = (200. * frame_areas(&runner)[0].width / before.width).round() as u32;
+    let center = picture_center(&runner);
+    assert_eq!(
+        painted_color(&mut runner, center),
+        [(width % 256) as u8, 100, 255]
+    );
+    assert_ne!(width, 200);
+}
+
 pub(super) fn show_drawing_of_a_missing_plugin(dir: &TempDir) -> TestingRunner {
     show_drawing_with(dir, &svg_of(RED_SQUARE))
 }
