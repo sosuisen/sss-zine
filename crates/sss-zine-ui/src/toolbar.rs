@@ -20,6 +20,7 @@ const CALLOUT_LAYER: i16 = 900;
 const TOOLBAR_COLOR: (u8, u8, u8) = (60, 60, 60);
 
 const TOOLBAR_HEIGHT: f32 = 56.;
+const TEXT_TOOLS_TOP: f32 = 1.;
 
 #[derive(Clone, Copy)]
 pub(crate) struct TextTools {
@@ -67,42 +68,50 @@ pub(crate) fn toolbar(
         }));
     if let Some(text) = model.selected_object().and_then(Object::as_text) {
         toolbar = toolbar.child(
-            rect()
-                .horizontal()
-                .cross_align(Alignment::Center)
-                .spacing(8.)
-                .child(FontFamilyMenu {
-                    id: text.id(),
-                    font_family: text.font_family().map(str::to_owned),
-                    families: text_tools.families,
-                    focus: text_tools.font_family_focus,
-                    store,
-                    dispatcher,
-                })
-                .child(FontSizeField {
-                    id: text.id(),
-                    font_size: text.font_size(),
-                    focus: text_tools.font_size_focus,
-                    store,
-                    dispatcher,
-                })
-                .child(TextColorField {
-                    id: text.id(),
-                    color: text.color(),
-                    focus: text_tools.text_color_focus,
-                    store,
-                    dispatcher,
-                })
-                .child(IconButton::new(Icon::Format, "書式", move |_| {
-                    let mut format_shown = text_tools.format_shown;
-                    format_shown.set(true);
-                })),
+            text_tools_place().child(
+                rect()
+                    .horizontal()
+                    .cross_align(Alignment::Center)
+                    .spacing(8.)
+                    .child(FontFamilyMenu {
+                        id: text.id(),
+                        font_family: text.font_family().map(str::to_owned),
+                        families: text_tools.families,
+                        focus: text_tools.font_family_focus,
+                        store,
+                        dispatcher,
+                    })
+                    .child(FontSizeField {
+                        id: text.id(),
+                        font_size: text.font_size(),
+                        focus: text_tools.font_size_focus,
+                        store,
+                        dispatcher,
+                    })
+                    .child(TextColorField {
+                        id: text.id(),
+                        color: text.color(),
+                        focus: text_tools.text_color_focus,
+                        store,
+                        dispatcher,
+                    })
+                    .child(IconButton::new(Icon::Format, "書式", move |_| {
+                        let mut format_shown = text_tools.format_shown;
+                        format_shown.set(true);
+                    })),
+            ),
         );
     }
     rect()
         .width(Size::fill())
         .child(toolbar)
         .child(failure_callouts(model))
+}
+
+fn text_tools_place() -> Rect {
+    rect()
+        .height(Size::fill())
+        .padding((TEXT_TOOLS_TOP, 0., 0., 0.))
 }
 
 fn failure_callouts(model: &Model) -> Rect {
