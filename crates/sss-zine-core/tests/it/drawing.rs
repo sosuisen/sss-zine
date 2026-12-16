@@ -151,6 +151,30 @@ fn returned_drawing_is_added_at_the_center_and_selected() {
     assert_eq!(model.selection(), Selection::DrawingSelected(added.id()));
 }
 
+// 追加のときの1度目の`draw`が返ると、まだ描画オブジェクトを追加せず、そのSVGの大きさから作った枠の大きさを渡して、同じ引数で2度目の`draw`を呼ぶエフェクトが返る。
+#[test]
+fn first_draw_of_an_add_calls_draw_again_with_the_frame_size_made_from_the_svg() {
+    let mut model = model_with_functions();
+    choose_star(&mut model);
+    model.handle(Event::UsageReturned(Ok(star_usage())));
+
+    let effects = model.handle(Event::DrawReturned(Ok(drawing(150.5, 99.6))));
+
+    assert_eq!(
+        effects,
+        [Effect::File(FileEffect::CallDraw {
+            plugin: STAR.to_owned(),
+            plugin_version: 2,
+            arguments: vec![
+                argument("points", Value::Integer(5)),
+                argument("seed", Value::Seed(7)),
+            ],
+            frame: FrameSize::new(151, 100),
+        })]
+    );
+    assert_eq!(drawings_of(&model), []);
+}
+
 fn add_drawing(model: &mut Model, drawn: Drawing) -> DrawingObject {
     model.handle(Event::DrawingFunctionChosen {
         plugin: STAR.to_owned(),
