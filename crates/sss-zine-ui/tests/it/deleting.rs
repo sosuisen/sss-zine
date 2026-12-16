@@ -16,6 +16,7 @@ use super::sheet_view::{
     show_sheet_with_clock, wait_for_color,
 };
 use super::text::{add_sample_text, click, items, labelled_areas, text_areas};
+use super::waiting::settle;
 
 const DELETE: &str = "削除";
 const EMPTY: &str = "オブジェクトはありません";
@@ -76,7 +77,7 @@ fn pressing_the_delete_button_does_not_start_a_drag_of_the_item() {
     runner.move_cursor(point(to));
     runner.sync_and_update();
     runner.release_cursor(point(to));
-    runner.poll(Duration::from_millis(10), Duration::from_millis(100));
+    settle(&mut runner);
 
     assert_eq!(names(&runner), ["blue.png", "green.png", "red.png"]);
 }
@@ -172,7 +173,7 @@ fn delete_button_takes_the_focus_out_of_the_font_size_field() {
     runner.press_cursor(field);
     runner.sync_and_update();
     runner.release_cursor(field);
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    settle(&mut runner);
 
     press_delete(&mut runner, 1);
     runner.write_text("a");
