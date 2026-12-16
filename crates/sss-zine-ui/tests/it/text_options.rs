@@ -4,6 +4,7 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
+use super::deselecting::{ButtonState, button};
 use super::format_dialog::{choice, close_dialog, is_dialog_shown, press_deselect};
 use super::format_spacing::{dialog_area, input};
 use super::leaving::label_areas;
@@ -167,16 +168,25 @@ pub(super) fn press_options(runner: &mut TestingRunner, index: usize) {
     click(runner, buttons[index].center());
 }
 
-// 選択しているテキストオブジェクトの項目の「オプション」を押すと、閉じたダイアログが、また出る。選択は、そのままである。
+pub(super) fn top_options(runner: &TestingRunner) -> ButtonState {
+    button(runner, OPTIONS)
+}
+
+pub(super) fn press_top_options(runner: &mut TestingRunner) {
+    let at = top_options(runner).area.center();
+    click(runner, at);
+}
+
+// テキストオブジェクトを選択したまま「×」で閉じたあと、パネルのいちばん上の「オプション」を押すと、「文字の書式」のダイアログが、また出る。選択は、そのままである。
 #[test]
-fn options_button_of_the_selected_item_shows_the_closed_dialog_again() {
+fn top_options_button_shows_the_closed_format_dialog_again() {
     let dir = TempDir::new().unwrap();
     let mut runner = show(&dir, &FakeDialog::default());
     add_sample_text(&mut runner);
     close_dialog(&mut runner);
     assert!(!is_dialog_shown(&runner));
 
-    press_options(&mut runner, 0);
+    press_top_options(&mut runner);
 
     assert!(is_dialog_shown(&runner));
     assert!(items(&runner)[0].is_selected);
