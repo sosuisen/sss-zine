@@ -5,8 +5,8 @@ use freya::{
     prelude::*,
 };
 use sss_zine_core::{
-    BlendMode, DrawingObject, DropSide, Event as ModelEvent, ImageObject, Model, Object, ObjectId,
-    Opacity, SelectedEvent, Sheet, TextObject, Zoom,
+    BlendMode, DropSide, Event as ModelEvent, ImageObject, Model, Object, ObjectId, Opacity,
+    SelectedEvent, Sheet, TextObject, Zoom,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 
@@ -15,7 +15,7 @@ use crate::{
     Clock, FileDialogs,
     background::sheet_row,
     blend_menu::{BlendMenu, blend_name},
-    drawing_menu::ShapeMenuState,
+    drawing_menu::{ShapeMenuState, drawing_name},
     drawing_picture::{BitmapLimit, Place},
     icon_button::{Icon, IconButton, icon},
     location_of,
@@ -224,14 +224,12 @@ pub(crate) fn object_panel(
                         image_item(image, handles.of(image), lines),
                     ),
                     Object::Text(text) => (text.text().to_owned(), text_item(text, lines)),
-                    Object::Drawing(drawing) => (
-                        drawing.plugin().to_owned(),
-                        drawing_item(
-                            drawing,
-                            handles.painter_of(drawing, Place::Thumbnail, BitmapLimit::on_screen()),
-                            lines,
-                        ),
-                    ),
+                    Object::Drawing(drawing) => {
+                        let name = drawing_name(model, drawing);
+                        let painter =
+                            handles.painter_of(drawing, Place::Thumbnail, BitmapLimit::on_screen());
+                        (name.clone(), drawing_item(name, painter, lines))
+                    }
                 };
                 let side = drop_side(sheet, drag, id);
                 panel_item(
@@ -527,14 +525,14 @@ fn image_item(
 }
 
 fn drawing_item(
-    object: &DrawingObject,
+    name: String,
     painter: Option<RenderCallback>,
     lines: ((Opacity, BlendMode), Element),
 ) -> Rect {
     item_content()
         .spacing(4.)
         .maybe_child(painter.map(drawing_thumbnail))
-        .child(item_lines(lines, object.plugin().to_owned()))
+        .child(item_lines(lines, name))
 }
 
 fn thumbnail(handle: ImageHandle) -> Image {
