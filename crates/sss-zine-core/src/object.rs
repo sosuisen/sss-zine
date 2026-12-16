@@ -147,6 +147,14 @@ impl Object {
         }
     }
 
+    pub(crate) fn set_id(&mut self, id: ObjectId) {
+        match self {
+            Self::Image(image) => image.id = id,
+            Self::Text(text) => text.id = id,
+            Self::Drawing(drawing) => drawing.id = id,
+        }
+    }
+
     pub(crate) fn move_to(&mut self, x: i32, y: i32) {
         match self {
             Self::Image(image) => {
