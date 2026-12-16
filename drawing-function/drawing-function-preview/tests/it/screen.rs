@@ -484,9 +484,13 @@ fn halves_colors(runner: &mut TestingRunner) -> ([u8; 3], [u8; 3]) {
 fn frame_colors_of_the_picture(runner: &TestingRunner) -> ([u8; 3], [u8; 3]) {
     let picture = picture_area(runner).expect("missing the picture");
     (
-        length_color(f64::from(picture.width)),
-        length_color(f64::from(picture.height)),
+        length_color(hundredth(f64::from(picture.width))),
+        length_color(hundredth(f64::from(picture.height))),
     )
+}
+
+fn hundredth(length: f64) -> f64 {
+    (length * 100.).round() / 100.
 }
 
 fn stretch(runner: &mut TestingRunner) {
@@ -562,9 +566,9 @@ fn the_stretched_view_draws_again_in_the_new_size_when_its_place_is_resized() {
     assert_eq!(after, frame_colors_of_the_picture(&runner));
 }
 
-// 「Stretch to the window」で渡る枠の大きさは、絵の範囲の幅と高さを、整数ではなく0.01ピクセルに丸めたものである。画面の倍率を2倍にし、画面の画素で奇数の幅と高さの絵にして、論理の幅と高さに0.5を持たせて確かめる。
+// 「Stretch to the window」で渡る枠の大きさは、整数に丸めない。画面の倍率を2倍にし、画面の画素で奇数の幅と高さの絵にすると、論理の幅と高さの0.5が、そのまま渡る。
 #[test]
-fn the_stretched_frame_size_is_rounded_to_a_hundredth_of_a_pixel() {
+fn the_stretched_frame_size_keeps_a_half_pixel() {
     let mut runner = show_scaled::<Framed>((WINDOW.0 * 2. + 1., WINDOW.1 * 2. + 1.), 2., None);
     stretch(&mut runner);
 
@@ -584,7 +588,7 @@ fn the_stretched_frame_size_is_in_logical_pixels_at_a_display_scale_of_two() {
     stretch(&mut runner);
 
     let picture = picture_area(&runner).expect("missing the picture");
-    let logical = |length: f32| length_color(f64::from(length / 2.));
+    let logical = |length: f32| length_color(hundredth(f64::from(length / 2.)));
     assert_eq!(
         halves_colors(&mut runner),
         (logical(picture.width), logical(picture.height))

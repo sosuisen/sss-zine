@@ -232,14 +232,14 @@ impl Draw for Wide {
 
 pub struct Framed;
 
-/// Returns the color that `Framed` paints for a length: the length in hundredths of a pixel,
+/// Returns the color that `Framed` paints for a length: the length in thousandths of a pixel,
 /// with its three bytes in red, green and blue.
 pub fn length_color(length: f64) -> [u8; 3] {
-    let hundredths = (length * 100.).round() as u32;
+    let thousandths = (length * 1000.).round() as u32;
     [
-        (hundredths >> 16) as u8,
-        (hundredths >> 8) as u8,
-        hundredths as u8,
+        (thousandths >> 16) as u8,
+        (thousandths >> 8) as u8,
+        thousandths as u8,
     ]
 }
 
