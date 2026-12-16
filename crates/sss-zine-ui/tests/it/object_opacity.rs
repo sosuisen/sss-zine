@@ -9,15 +9,17 @@ use image::{DynamicImage, ImageFormat, RgbImage};
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
+use freya::prelude::*;
 use freya_testing::prelude::*;
 
 use super::dragging::drag;
 use super::exporting::export;
 use super::leaving::press_discard;
 use super::saving::{FakeDialog, show};
-use super::selection::click_item;
+use super::selection::{click_item, frame_areas};
 use super::sheet_view::{image_areas, label_area, painted_color, sheet_area};
 use super::text::{click, labelled_areas};
+use super::typing::{ShownText, compose, press, shown_texts, type_characters};
 use super::zooming::press_with_shortcut_key;
 
 pub(super) type Color = [u8; 3];
@@ -431,9 +433,9 @@ fn deselect_by_clicking_the_lower(runner: &mut TestingRunner) {
     runner.sync_and_update();
 }
 
-// 文字を編集している間は、テキストオブジェクトは100%で描かれる。編集をやめると、決めた不透明度に戻る。
+// テキストオブジェクトを選択して編集している間も、テキストオブジェクトは、決めた不透明度で描かれる。選択を外しても、同じである。
 #[test]
-fn text_being_edited_is_drawn_fully_opaque_until_the_editing_ends() {
+fn text_being_edited_is_drawn_with_its_opacity() {
     let dir = TempDir::new().unwrap();
     let mut runner = opened(
         &dir,
@@ -447,8 +449,68 @@ fn text_being_edited_is_drawn_fully_opaque_until_the_editing_ends() {
     deselect_by_clicking_the_lower(&mut runner);
     let (after, _) = sheet_colors(&mut runner, 1.);
 
-    assert_near_color(editing, UPPER, "while editing");
+    assert_near_color(editing, mix(UPPER, LOWER, 0.5), "while editing");
     assert_near_color(after, mix(UPPER, LOWER, 0.5), "after editing");
+}
+
+fn edited_text(runner: &TestingRunner) -> ShownText {
+    shown_texts(runner).remove(0)
+}
+
+// 不透明度が50%のテキストオブジェクトも、選択すると編集できる。打った文字が入り、矢印のキーでカーソルが動き、変換中の文字には下線が付き、文字を押すと、押した所にカーソルが動く。
+#[test]
+fn half_opaque_text_is_edited_as_usual() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened(
+        &dir,
+        file_with(dir.path(), Kind::Text, 50),
+        &FakeDialog::default(),
+    );
+    click_item(&mut runner, 0);
+    let before = edited_text(&runner);
+    assert!(before.cursor.is_some(), "the text is not edited");
+
+    type_characters(&mut runner, "a");
+    let typed = edited_text(&runner);
+    press(&mut runner, NamedKey::ArrowLeft);
+    let moved = edited_text(&runner);
+    compose(&mut runner, "にほ");
+    let composing = edited_text(&runner);
+    compose(&mut runner, "");
+    click(&mut runner, (before.area.left + 2., before.area.top + 20.));
+    let clicked = edited_text(&runner);
+
+    assert_eq!(
+        typed.characters.chars().count(),
+        before.characters.chars().count() + 1
+    );
+    assert_eq!(typed.cursor, before.cursor.map(|cursor| cursor + 1));
+    assert_eq!(moved.cursor, before.cursor);
+    assert_eq!(composing.underlined, "にほ");
+    assert_eq!(clicked.cursor, Some(0));
+}
+
+// 不透明度が0%のテキストオブジェクトも、選択すると、選択の枠が見え、打った文字が入る。
+#[test]
+fn invisible_text_shows_its_frame_and_takes_typing() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened(
+        &dir,
+        file_with(dir.path(), Kind::Text, 0),
+        &FakeDialog::default(),
+    );
+    click_item(&mut runner, 0);
+    let before = edited_text(&runner).characters;
+
+    type_characters(&mut runner, "a");
+
+    let frame = frame_areas(&runner)[0];
+    let x = frame.left + frame.width / 4.;
+    let colors: Vec<Color> = (-4..4)
+        .map(|dy| painted_color(&mut runner, (x, frame.top + dy as f32)))
+        .collect();
+    assert!(colors.contains(&FRAME_COLOR), "{colors:?}");
+    assert_eq!(edited_text(&runner).characters, format!("{before}a"));
 }
 
 // 不透明度が0%の画像は、台紙の上では見えないが、パネルで選択すると、台紙の上でドラッグして動かせる。
