@@ -1,4 +1,6 @@
-use crate::{DrawingObject, ImageObject, ObjectId, ResizeHandle, TextObject, resize::Frame};
+use crate::{
+    DrawingObject, ImageObject, ObjectId, Opacity, ResizeHandle, TextObject, resize::Frame,
+};
 
 /// An object on the sheet.
 #[derive(Debug, Clone, PartialEq)]
@@ -58,6 +60,23 @@ impl Object {
             Self::Image(image) => image.y,
             Self::Text(text) => text.y,
             Self::Drawing(drawing) => drawing.y,
+        }
+    }
+
+    /// Returns how much the object hides what is under it.
+    pub fn opacity(&self) -> Opacity {
+        match self {
+            Self::Image(image) => image.opacity,
+            Self::Text(text) => text.opacity,
+            Self::Drawing(drawing) => drawing.opacity,
+        }
+    }
+
+    pub(crate) fn set_opacity(&mut self, opacity: Opacity) {
+        match self {
+            Self::Image(image) => image.opacity = opacity,
+            Self::Text(text) => text.opacity = opacity,
+            Self::Drawing(drawing) => drawing.opacity = opacity,
         }
     }
 

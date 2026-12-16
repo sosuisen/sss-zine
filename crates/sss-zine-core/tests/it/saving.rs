@@ -183,7 +183,7 @@ fn choosing_the_save_path_returns_the_effect_that_writes_the_file() {
     );
 }
 
-// 保存の中身には、オブジェクトが、台紙の重ね順のまま、下から並ぶ。画像は、位置、大きさ、zipの中のPNGの名前、ファイル名を持つ。テキストは、位置、枠の大きさ、フォントサイズ、フォント、文字を持つ。既定のフォントは、nullである。PNGの名前の番号は、画像だけを下から数えた順で、1から始まる。ファイル名に、フォルダーは入らない。
+// 保存の中身には、オブジェクトが、台紙の重ね順のまま、下から並ぶ。画像は、位置、大きさ、zipの中のPNGの名前、ファイル名を持つ。テキストは、位置、枠の大きさ、フォントサイズ、フォント、文字を持つ。どのオブジェクトも、不透明度を持つ。既定のフォントは、nullである。PNGの名前の番号は、画像だけを下から数えた順で、1から始まる。ファイル名に、フォルダーは入らない。
 #[test]
 fn saved_manifest_lists_the_objects_from_the_bottom() {
     let mut model = model_with_image_text_image();
@@ -197,7 +197,8 @@ fn saved_manifest_lists_the_objects_from_the_bottom() {
                 "type": "image",
                 "x": 400, "y": 350, "width": 200, "height": 100,
                 "file": "images/1.png",
-                "name": "first.png"
+                "name": "first.png",
+                "opacity": 100
             },
             {
                 "type": "text",
@@ -215,13 +216,15 @@ fn saved_manifest_lists_the_objects_from_the_bottom() {
                 "shadow_color": "#999999",
                 "letter_spacing": 0,
                 "line_height": null,
-                "text": "こんにちは\nsample"
+                "text": "こんにちは\nsample",
+                "opacity": 100
             },
             {
                 "type": "image",
                 "x": -22, "y": 766, "width": 64, "height": 48,
                 "file": "images/2.png",
-                "name": "second.png"
+                "name": "second.png",
+                "opacity": 100
             }
         ])
     );
