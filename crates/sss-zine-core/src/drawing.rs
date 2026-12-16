@@ -27,10 +27,16 @@ impl DrawingFunction {
             Some(metadata) => &metadata.name,
             None => {
                 let file_name = self.plugin.rsplit('/').next().unwrap_or(&self.plugin);
-                file_name.strip_suffix(".wasm").unwrap_or(file_name)
+                without_plugin_extension(file_name)
             }
         }
     }
+}
+
+/// Returns the place of a plugin without the extension `.wasm`.
+#[must_use]
+pub fn without_plugin_extension(plugin: &str) -> &str {
+    plugin.strip_suffix(".wasm").unwrap_or(plugin)
 }
 
 /// Why the fields of a plugin did not come back from `usage`.
