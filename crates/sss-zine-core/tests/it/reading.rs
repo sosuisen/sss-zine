@@ -164,7 +164,7 @@ fn file_without_a_version_from_1_is_refused() {
     }
 }
 
-// 台紙のサイズ、オブジェクトの位置と大きさ、フォントサイズが、形式の決める範囲の数でないファイルは、読み解けない。台紙の辺は1から16384の整数、位置は-2147483648から2147483647、幅と高さは0より大きく4294967295まで、フォントサイズは1以上の整数である。位置と大きさは、小数2桁までの数で、3桁以上の小数を持つ数は読み解けない。
+// 台紙のサイズ、オブジェクトの位置と大きさ、フォントサイズが、形式の決める範囲の数でないファイルは、読み解けない。台紙の辺は1から16384の整数、位置は-2147483648から2147483647、幅と高さは1から4294967295まで、フォントサイズは1以上の整数である。位置と大きさは、小数2桁までの数で、3桁以上の小数を持つ数は読み解けない。
 #[test]
 fn file_with_a_number_out_of_its_range_is_refused() {
     for (pointer, value) in [
@@ -180,6 +180,8 @@ fn file_with_a_number_out_of_its_range_is_refused() {
         ("/objects/0/y", json!(2147483647.01)),
         ("/objects/0/width", json!(4294967295.01)),
         ("/objects/0/height", json!(0.004)),
+        ("/objects/0/height", json!(0.99)),
+        ("/objects/1/width", json!(0.5)),
         ("/objects/0/width", json!(0)),
         ("/objects/0/height", json!(0)),
         ("/objects/1/x", json!("0")),
@@ -204,7 +206,7 @@ fn place_and_size_with_two_decimals_are_read() {
     manifest["objects"][0]["x"] = json!(87.27);
     manifest["objects"][0]["y"] = json!(-0.5);
     manifest["objects"][0]["width"] = json!(100.4);
-    manifest["objects"][0]["height"] = json!(0.01);
+    manifest["objects"][0]["height"] = json!(1.01);
     manifest["objects"][1]["x"] = json!(-2147483648);
     manifest["objects"][1]["y"] = json!(2147483647);
     manifest["objects"][1]["width"] = json!(4294967295_u32);
@@ -214,7 +216,7 @@ fn place_and_size_with_two_decimals_are_read() {
     let image = &sheet.objects()[0];
     assert_eq!(
         (image.x(), image.y(), image.width(), image.height()),
-        (87.27, -0.5, 100.4, 0.01)
+        (87.27, -0.5, 100.4, 1.01)
     );
     let text = &sheet.objects()[1];
     assert_eq!(
