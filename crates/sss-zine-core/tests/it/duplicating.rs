@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use drawing_function_api::{FieldType, UsageInfo};
 use serde_json::{Value, json};
 use sss_zine_core::{
@@ -282,4 +284,18 @@ fn duplicate_near_the_largest_place_stops_at_it() {
 
     let copy = &model.sheet().unwrap().objects()[1];
     assert_eq!((copy.x(), copy.y()), (i32::MAX, i32::MAX));
+}
+
+// 複製のあとに追加したオブジェクトも、ほかのどのオブジェクトとも違うIDを持つ。
+#[test]
+fn object_added_after_a_duplicate_has_its_own_id() {
+    let mut model = opened(model_with_functions());
+    select(&mut model, IMAGE);
+    duplicate(&mut model);
+
+    model.handle(Event::AddTextPressed);
+
+    let all = ids(&model);
+    assert_eq!(all.len(), 5);
+    assert_eq!(all.iter().collect::<HashSet<_>>().len(), 5);
 }
