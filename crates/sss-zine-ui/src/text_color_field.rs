@@ -9,6 +9,7 @@ use crate::{
 };
 
 const TEXT_COLOR: &str = "文字の色";
+const SHOWN_NAME: &str = "色";
 const TEXT_COLOR_CODE: &str = "文字の色のコード";
 
 #[derive(PartialEq)]
@@ -42,6 +43,7 @@ impl Component for TextColorField {
             .horizontal()
             .cross_align(Alignment::Center)
             .spacing(8.)
+            .child(label().text(SHOWN_NAME))
             .child(
                 TooltipContainer::new(Tooltip::new_text(TEXT_COLOR)).child(
                     rect()
