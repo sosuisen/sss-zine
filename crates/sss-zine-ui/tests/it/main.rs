@@ -50,6 +50,7 @@ mod text;
 mod text_color;
 mod text_color_field;
 mod text_format_drawing;
+mod text_options;
 mod text_shadow_drawing;
 mod text_spacing_drawing;
 mod typing;
