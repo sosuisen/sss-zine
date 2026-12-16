@@ -39,6 +39,7 @@ mod menu_corners;
 mod mouse;
 mod object_opacity;
 mod object_panel;
+mod opacity_field;
 mod opening;
 mod overwriting;
 mod reordering;
