@@ -1435,3 +1435,21 @@ fn amount_of_a_drawing_without_a_picture_is_not_added_to_the_total() {
     );
     assert_eq!(bitmap_draws(), bitmaps);
 }
+
+// 軽い描画オブジェクトのサムネイルは、ビットマップに描かれる。そのビットマップは、1度だけ作られ、窓を描き直しても、作り直されない。描く量が500の赤い四角のサムネイルの中央は赤い。
+#[test]
+fn thumbnail_of_a_light_drawing_is_painted_through_a_bitmap_made_once() {
+    let dir = TempDir::new().unwrap();
+    let bitmaps = bitmap_draws();
+    let mut runner = opened(&dir, &svg_of_amount(500), 1.);
+    let [thumbnail] = labelled_areas(&runner, THUMBNAIL)[..] else {
+        panic!("one thumbnail");
+    };
+
+    assert_eq!(painted_color(&mut runner, thumbnail.center()), RED.0[..3]);
+    assert_eq!(bitmap_draws(), bitmaps + 1);
+
+    runner.render();
+
+    assert_eq!(bitmap_draws(), bitmaps + 1);
+}
