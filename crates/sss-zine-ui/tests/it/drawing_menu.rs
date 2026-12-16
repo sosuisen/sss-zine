@@ -4,8 +4,11 @@ use freya::prelude::{AccessibilityRole, Key, NamedKey};
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
-use super::sheet_view::{Area, area_of, label_area, painted_color, sheet_area, show_sheet};
-use super::text::{add_sample_text, click, items, labelled_areas};
+use super::format_spacing::dialog_area;
+use super::sheet_view::{
+    Area, area_of, label_area, named_areas, painted_color, sheet_area, show_sheet,
+};
+use super::text::{add_sample_text, click, items, labelled_areas, text_areas};
 
 const ADD_SHAPE: &str = "図形を追加";
 const ADD_TEXT: &str = "テキストを追加";
@@ -15,18 +18,134 @@ fn add_shape_button(runner: &TestingRunner) -> Area {
     label_area(runner, |text| text == ADD_SHAPE).expect("missing the add shape button")
 }
 
-// オブジェクトパネルの上端に、「テキストを追加」と並んで、「図形を追加」のボタンがある。
+const TOOLBAR: &str = "ツールバー";
+const WIDE_FOLDER: &str = "a-folder-with-a-name-long-enough-to-reach-the-text-options";
+const DIVIDER: &str = "仕切り";
+const EXPORT: &str = "書き出す";
+
+fn is_inside(outer: Area, inner: Area) -> bool {
+    outer.left <= inner.left
+        && inner.right() <= outer.right()
+        && outer.top <= inner.top
+        && inner.bottom() <= outer.bottom()
+}
+
+// ツールバーでは、「書き出す」の右に仕切りがあり、その右に「テキストを追加」と「図形を追加」が、この順に並ぶ。2つのボタンは、オブジェクトパネルにはない。
 #[test]
-fn add_shape_button_is_at_the_top_of_the_object_panel() {
+fn add_buttons_follow_a_divider_after_the_export_button_in_the_toolbar() {
     let dir = TempDir::new().unwrap();
     let runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
 
+    let toolbar = labelled_areas(&runner, TOOLBAR)[0];
     let panel = labelled_areas(&runner, PANEL)[0];
-    let button = add_shape_button(&runner);
+    let export = label_area(&runner, |text| text == EXPORT).unwrap();
+    let divider = labelled_areas(&runner, DIVIDER)[0];
     let add_text = label_area(&runner, |text| text == ADD_TEXT).unwrap();
+    let add_shape = add_shape_button(&runner);
+    assert!(export.right() <= divider.left, "{export:?} {divider:?}");
+    assert!(divider.right() <= add_text.left, "{divider:?} {add_text:?}");
+    assert!(
+        add_text.right() <= add_shape.left,
+        "{add_text:?} {add_shape:?}"
+    );
+    for area in [divider, add_text, add_shape] {
+        assert!(is_inside(toolbar, area), "{toolbar:?} {area:?}");
+    }
+    for name in [ADD_TEXT, ADD_SHAPE] {
+        let areas = named_areas(&runner, name);
+        assert_eq!(areas.len(), 1, "{name} {areas:?}");
+        assert!(areas[0].right() <= panel.left, "{name} {panel:?} {areas:?}");
+    }
+}
 
-    assert!(button.left >= panel.left && button.right() <= panel.right());
-    assert!((button.top - add_text.top).abs() < 1.);
+// 最小の大きさのウィンドウでも、ツールバーの6つのボタンと仕切りは、すべてツールバーの中にある。「テキストを追加」と「図形を追加」は、押せる。
+#[test]
+fn toolbar_buttons_fit_and_work_in_the_smallest_window() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    let mut runner = show_sheet(dir.path(), sss_zine_ui::MIN_WINDOW_SIZE, (600, 400));
+
+    let toolbar = labelled_areas(&runner, TOOLBAR)[0];
+    let buttons = ["新規作成", "開く", "保存", EXPORT, ADD_TEXT, ADD_SHAPE]
+        .map(|name| label_area(&runner, |text| text == name).expect(name));
+    for area in buttons
+        .into_iter()
+        .chain([labelled_areas(&runner, DIVIDER)[0]])
+    {
+        assert!(is_inside(toolbar, area), "{toolbar:?} {area:?}");
+    }
+    add_sample_text(&mut runner);
+    assert_eq!(text_areas(&runner).len(), 1);
+    open_menu(&mut runner);
+    assert!(shown(&runner, PROBE_NAME).is_some());
+}
+
+// 仕切りは、ツールバーの背景と違う色の、縦に長い線として描かれる。
+#[test]
+fn divider_is_painted_as_a_vertical_line_in_another_color_than_the_toolbar() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+
+    let export = label_area(&runner, |text| text == EXPORT).unwrap();
+    let divider = labelled_areas(&runner, DIVIDER)[0];
+    assert!(divider.height > divider.width * 4., "{divider:?}");
+    let (x, y) = divider.center();
+    let gap = ((export.right() + divider.left) / 2., y);
+    assert_ne!(
+        painted_color(&mut runner, (x, y)),
+        painted_color(&mut runner, gap)
+    );
+}
+
+// 最小の大きさのウィンドウで、長い名前のサブメニューが右に収まらないときも、サブメニューは左へずれて、ウィンドウの中に収まる。
+#[test]
+fn long_submenu_shifts_left_to_stay_inside_the_smallest_window() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), &format!("shapes/{LONG_NAME}"), b"sample");
+    let (width, height) = sss_zine_ui::MIN_WINDOW_SIZE;
+    let mut runner = show_sheet(dir.path(), (width, height), (600, 400));
+    open_menu(&mut runner);
+    press(&mut runner, "shapes");
+
+    let window = Area {
+        left: 0.,
+        top: 0.,
+        width,
+        height,
+    };
+    let menus = role_areas(&runner, AccessibilityRole::Menu);
+    assert_eq!(menus.len(), 2, "{menus:?}");
+    for menu in menus {
+        assert!(is_inside(window, menu), "{menu:?}");
+    }
+    let item = shown(&runner, LONG_NAME).expect("missing the long item");
+    assert!(is_inside(window, item), "{item:?}");
+}
+
+// 「図形を追加」のメニューとサブメニューは、ツールバーの「図形を追加」のボタンより下に、窓の中に収まって出る。
+#[test]
+fn menu_and_submenu_open_below_the_add_shape_button_inside_the_window() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "shapes/round/circle.wasm", b"sample");
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    open_menu(&mut runner);
+    press(&mut runner, "shapes");
+    press(&mut runner, "round");
+
+    let button = add_shape_button(&runner);
+    let window = Area {
+        left: 0.,
+        top: 0.,
+        width: 1024.,
+        height: 768.,
+    };
+    let menus = role_areas(&runner, AccessibilityRole::Menu);
+    assert_eq!(menus.len(), 3, "{menus:?}");
+    for menu in menus {
+        assert!(menu.top >= button.bottom() - 1., "{menu:?} {button:?}");
+        assert!(is_inside(window, menu), "{menu:?}");
+    }
+    assert!(shown(&runner, "circle.wasm").is_some());
 }
 
 pub(super) const PROBE: &[u8] =
@@ -532,4 +651,25 @@ fn menu_opens_just_below_the_add_shape_button() {
         menu.top >= button.bottom() - 1. && menu.top - button.bottom() < 16.,
         "{menu:?} {button:?}"
     );
+}
+
+// テキストオブジェクトを足して「文字の書式」のダイアログが出ている間も、「図形を追加」のメニューは、ダイアログより上に出る。重なった所でフォルダーの項目を押すと、そのサブメニューが開く。
+#[test]
+fn menu_opens_over_the_text_options_dialog() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), &format!("{WIDE_FOLDER}/star.wasm"), PROBE);
+    let mut runner = show_sheet(dir.path(), (800., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    open_menu(&mut runner);
+
+    let dialog = dialog_area(&runner);
+    let folder = shown(&runner, WIDE_FOLDER).expect("missing the folder");
+    let left = folder.left.max(dialog.left);
+    let right = folder.right().min(dialog.right());
+    let top = folder.top.max(dialog.top);
+    let bottom = folder.bottom().min(dialog.bottom());
+    assert!(left < right && top < bottom, "{folder:?} {dialog:?}");
+    click(&mut runner, ((left + right) / 2., (top + bottom) / 2.));
+
+    assert!(shown(&runner, PROBE_NAME).is_some());
 }

@@ -4,6 +4,7 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
     FileDialogs, NewSheet,
+    drawing_menu::{AddShapeMenu, ShapeMenuState},
     icon_button::{Icon, IconButton},
     open_button, open_failure_text, press_save, send,
 };
@@ -16,13 +17,14 @@ const CALLOUT_LAYER: i16 = 900;
 const TOOLBAR_COLOR: (u8, u8, u8) = (60, 60, 60);
 
 const TOOLBAR_HEIGHT: f32 = 56.;
+const DIVIDER_HEIGHT: f32 = 24.;
+const DIVIDER_COLOR: (u8, u8, u8) = (120, 120, 120);
 
 pub(crate) fn toolbar(
     model: &Model,
-    store: State<Store>,
-    dispatcher: State<Dispatcher>,
-    dialogs: State<FileDialogs>,
+    (store, dispatcher, dialogs): (State<Store>, State<Dispatcher>, State<FileDialogs>),
     new_sheet: NewSheet,
+    shape_menu: ShapeMenuState,
 ) -> Rect {
     let toolbar = rect()
         .a11y_role(AccessibilityRole::Toolbar)
@@ -47,11 +49,34 @@ pub(crate) fn toolbar(
         )
         .child(IconButton::new(Icon::Export, "書き出す", move |_| {
             send(store, dispatcher, dialogs, ModelEvent::ExportPressed);
-        }));
+        }))
+        .child(divider())
+        .child(IconButton::new(
+            Icon::AddText,
+            "テキストを追加",
+            move |_| {
+                send(store, dispatcher, dialogs, ModelEvent::AddTextPressed);
+            },
+        ))
+        .child(AddShapeMenu {
+            store,
+            dispatcher,
+            dialogs,
+            state: shape_menu,
+        });
     rect()
         .width(Size::fill())
         .child(toolbar)
         .child(failure_callouts(model))
+}
+
+fn divider() -> Rect {
+    rect()
+        .a11y_role(AccessibilityRole::Splitter)
+        .a11y_alt("仕切り")
+        .width(Size::px(1.))
+        .height(Size::px(DIVIDER_HEIGHT))
+        .background(DIVIDER_COLOR)
 }
 
 fn failure_callouts(model: &Model) -> Rect {

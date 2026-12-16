@@ -14,7 +14,7 @@ use crate::mouse_focus::let_go_after_a_mouse_press;
 use crate::{
     Clock, FileDialogs,
     background::sheet_row,
-    drawing_menu::{AddShapeMenu, ShapeMenuState},
+    drawing_menu::ShapeMenuState,
     drawing_options::{DrawingTarget, drawing_options},
     drawing_picture::{BitmapLimit, Place},
     icon_button::{Icon, IconButton, icon},
@@ -193,11 +193,7 @@ pub(crate) fn object_panel(
         .content(Content::Flex)
         .background((45, 45, 45))
         .color((255, 255, 255))
-        .child(top_buttons(
-            selected.is_some(),
-            panel.shape_menu,
-            (store, dispatcher, dialogs),
-        ));
+        .child(top_row(selected.is_some(), store, dispatcher));
     if objects.is_empty() {
         column = column.child(
             rect()
@@ -336,29 +332,14 @@ fn sheet_status(sheet: &Sheet) -> Rect {
         )
 }
 
-fn top_buttons(
-    is_selected: bool,
-    shape_menu: ShapeMenuState,
-    (mut store, dispatcher, dialogs): (State<Store>, State<Dispatcher>, State<FileDialogs>),
-) -> Rect {
+fn top_row(is_selected: bool, mut store: State<Store>, dispatcher: State<Dispatcher>) -> Rect {
     rect()
         .horizontal()
         .width(Size::fill())
         .padding(8.)
         .spacing(8.)
-        .child(IconButton::new(
-            Icon::AddText,
-            "テキストを追加",
-            move |_| {
-                send(store, dispatcher, dialogs, ModelEvent::AddTextPressed);
-            },
-        ))
-        .child(AddShapeMenu {
-            store,
-            dispatcher,
-            dialogs,
-            state: shape_menu,
-        })
+        .cross_align(Alignment::Center)
+        .child(panel_label().text("オブジェクト"))
         .child(
             IconButton::new(Icon::Deselect, "選択解除", move |_| {
                 if let Some(mut selected) = dispatcher.peek().selected(&mut store.write()) {
