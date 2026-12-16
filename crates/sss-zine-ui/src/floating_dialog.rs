@@ -17,16 +17,26 @@ const TITLE_BAR_HEIGHT: f32 = 32.;
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct DialogPlace {
-    pub(crate) position: State<(f32, f32)>,
-    pub(crate) grab: State<Option<(f32, f32)>>,
-    pub(crate) width: f32,
+    position: State<Option<(f32, f32)>>,
+    grab: State<Option<(f32, f32)>>,
+    body_height: State<f32>,
+    width: f32,
+    first: (f32, f32),
 }
 
 impl DialogPlace {
-    pub(crate) fn body_height(self) -> f32 {
-        let window = *Platform::get().current_window().root_size.read();
-        let (_, top) = self.inside_window(*self.position.read(), (window.width, window.height));
-        (window.height - top - TITLE_BAR_HEIGHT).max(0.)
+    pub(crate) fn use_place(
+        position: State<Option<(f32, f32)>>,
+        width: f32,
+        first: (f32, f32),
+    ) -> Self {
+        Self {
+            position,
+            grab: use_state(|| None),
+            body_height: use_state(|| f32::MAX),
+            width,
+            first,
+        }
     }
 
     fn inside_window(self, (left, top): (f32, f32), (width, height): (f32, f32)) -> (f32, f32) {
@@ -34,6 +44,11 @@ impl DialogPlace {
             left.clamp(0., (width - self.width).max(0.)),
             top.clamp(0., (height - REACH).max(0.)),
         )
+    }
+
+    fn shown(self, (width, height): (f32, f32)) -> (f32, f32) {
+        let place = self.position.read().unwrap_or(self.first);
+        self.inside_window(place, (width, height))
     }
 }
 
@@ -71,13 +86,21 @@ pub(crate) struct Closing {
     pub(crate) fields: FieldFocuses,
 }
 
-pub(crate) fn floating_dialog(title: &'static str, place: DialogPlace, closing: Closing) -> Rect {
+pub(crate) fn floating_dialog(
+    title: &'static str,
+    place: DialogPlace,
+    closing: Closing,
+    body: impl IntoElement,
+) -> Rect {
     let DialogPlace {
-        mut position, grab, ..
+        mut position,
+        mut grab,
+        mut body_height,
+        ..
     } = place;
-    let mut grab_state = grab;
     let window = *Platform::get().current_window().root_size.read();
-    let (left, top) = place.inside_window(*position.read(), (window.width, window.height));
+    let (left, top) = place.shown((window.width, window.height));
+    let room = (window.height - top - TITLE_BAR_HEIGHT).max(0.);
     let Closing {
         options,
         store,
@@ -103,25 +126,39 @@ pub(crate) fn floating_dialog(title: &'static str, place: DialogPlace, closing: 
         .on_global_pointer_move(move |event: Event<PointerEventData>| {
             if let Some(offset) = *grab.peek() {
                 let at = location_of(&event);
-                position
-                    .set(place.inside_window((at.0 - offset.0, at.1 - offset.1), window_size()));
+                position.set(Some(
+                    place.inside_window((at.0 - offset.0, at.1 - offset.1), window_size()),
+                ));
             }
         })
-        .on_global_pointer_up(move |_| grab_state.set_if_modified(None))
+        .on_global_pointer_up(move |_| grab.set_if_modified(None))
         .on_global_key_down(move |event: Event<KeyboardEventData>| {
             if is_dialog_escape(&event, store, is_covered, &fields.all()) {
                 options.close();
             }
         })
-        .child(title_bar(title, place, options))
+        .child(title_bar(title, (left, top), grab, options))
+        .child(
+            ScrollView::new()
+                .width(Size::fill())
+                .height(Size::px(body_height.read().min(room)))
+                .child(
+                    rect()
+                        .width(Size::fill())
+                        .on_sized(move |event: Event<SizedEventData>| {
+                            body_height.set_if_modified(event.area.height());
+                        })
+                        .child(body),
+                ),
+        )
 }
 
-fn title_bar(title: &'static str, place: DialogPlace, options: ObjectOptions) -> Rect {
-    let DialogPlace {
-        mut position,
-        mut grab,
-        ..
-    } = place;
+fn title_bar(
+    title: &'static str,
+    (left, top): (f32, f32),
+    mut grab: State<Option<(f32, f32)>>,
+    options: ObjectOptions,
+) -> Rect {
     rect()
         .width(Size::fill())
         .height(Size::px(TITLE_BAR_HEIGHT))
@@ -136,8 +173,6 @@ fn title_bar(title: &'static str, place: DialogPlace, options: ObjectOptions) ->
         .on_pointer_down(move |event: Event<PointerEventData>| {
             if event.is_primary() {
                 let at = location_of(&event);
-                let (left, top) = place.inside_window(*position.peek(), window_size());
-                position.set((left, top));
                 grab.set(Some((at.0 - left, at.1 - top)));
             }
         })
