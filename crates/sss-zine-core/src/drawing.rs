@@ -123,19 +123,20 @@ pub(crate) enum PendingCall {
         id: ObjectId,
         arguments: Vec<Argument>,
     },
-    AddDraw {
-        plugin: String,
-        plugin_version: u32,
-        fields: Vec<Field>,
-        arguments: Vec<Argument>,
-    },
+    AddDraw(AddCall),
     AddFramedDraw {
-        plugin: String,
-        plugin_version: u32,
-        fields: Vec<Field>,
-        arguments: Vec<Argument>,
-        first: Drawing,
+        call: AddCall,
+        frame: (u32, u32),
+        svg: String,
     },
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct AddCall {
+    pub(crate) plugin: String,
+    pub(crate) plugin_version: u32,
+    pub(crate) fields: Vec<Field>,
+    pub(crate) arguments: Vec<Argument>,
 }
 
 pub(crate) fn input_values(fields: &[Field], arguments: &[Argument], random: u32) -> Vec<Value> {

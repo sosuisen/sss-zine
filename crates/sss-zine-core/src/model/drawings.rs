@@ -1,10 +1,10 @@
-use drawing_function_api::{FrameSize, UsageInfo, Value, limits};
+use drawing_function_api::{Argument, FrameSize, UsageInfo, Value, limits};
 
 use super::{Model, Selection};
 use crate::{
     AddDrawingFailure, BlendMode, DrawFailure, Drawing, DrawingFields, DrawingObject, DrawingPanel,
     DrawingSelectedEvent, Effect, FileEffect, Object, ObjectId, Opacity, UsageFailure,
-    drawing::{PendingCall, arguments_of, input_values},
+    drawing::{AddCall, PendingCall, arguments_of, input_values},
 };
 
 impl Model {
@@ -69,12 +69,12 @@ impl Model {
         };
         let values = input_values(&usage.fields, &[], random);
         let arguments = arguments_of(&usage.fields, &values);
-        self.pending_call = Some(PendingCall::AddDraw {
+        self.pending_call = Some(PendingCall::AddDraw(AddCall {
             plugin: plugin.clone(),
             plugin_version: usage.plugin_version,
             fields: usage.fields,
             arguments: arguments.clone(),
-        });
+        }));
         vec![Effect::File(FileEffect::CallDraw {
             plugin,
             plugin_version: usage.plugin_version,
@@ -84,78 +84,80 @@ impl Model {
     }
 
     pub(super) fn draw_returned(&mut self, result: Result<Drawing, DrawFailure>) -> Vec<Effect> {
-        if let Some(PendingCall::PanelDraw { id, arguments }) = self
-            .pending_call
-            .take_if(|call| matches!(call, PendingCall::PanelDraw { .. }))
-        {
-            match result {
-                Ok(Drawing { svg, .. }) => {
-                    let drawing = self.drawing_mut(id);
-                    drawing.arguments = arguments;
-                    drawing.svg = svg;
-                    drawing.is_svg_over_limit = false;
-                    if let Some(DrawingPanel::Fields(inputs)) = &mut self.drawing_panel {
-                        inputs.failure = None;
-                    }
-                    self.artist_acted();
+        match self.pending_call.take() {
+            Some(PendingCall::PanelDraw { id, arguments }) => {
+                self.panel_draw_returned(id, arguments, result);
+                Vec::new()
+            }
+            Some(PendingCall::AddDraw(call)) => self.first_add_draw_returned(call, result),
+            Some(PendingCall::AddFramedDraw { call, frame, svg }) => {
+                self.add_drawing(call, frame, result.map_or(svg, |drawing| drawing.svg));
+                Vec::new()
+            }
+            _ => panic!("contract: DrawReturned must arrive after CallDraw"),
+        }
+    }
+
+    fn panel_draw_returned(
+        &mut self,
+        id: ObjectId,
+        arguments: Vec<Argument>,
+        result: Result<Drawing, DrawFailure>,
+    ) {
+        match result {
+            Ok(Drawing { svg, .. }) => {
+                let drawing = self.drawing_mut(id);
+                drawing.arguments = arguments;
+                drawing.svg = svg;
+                drawing.is_svg_over_limit = false;
+                if let Some(DrawingPanel::Fields(inputs)) = &mut self.drawing_panel {
+                    inputs.failure = None;
                 }
-                Err(failure) => {
-                    if let Some(DrawingPanel::Fields(inputs)) = &mut self.drawing_panel {
-                        inputs.failure = Some(failure);
-                    }
+                self.artist_acted();
+            }
+            Err(failure) => {
+                if let Some(DrawingPanel::Fields(inputs)) = &mut self.drawing_panel {
+                    inputs.failure = Some(failure);
                 }
             }
-            return Vec::new();
         }
-        if let Some(PendingCall::AddDraw {
-            plugin,
-            plugin_version,
-            fields,
-            arguments,
-        }) = self
-            .pending_call
-            .take_if(|call| matches!(call, PendingCall::AddDraw { .. }))
-        {
-            let first = match result {
-                Ok(drawing) => drawing,
-                Err(failure) => {
-                    self.add_drawing_failure = Some(AddDrawingFailure::Draw(failure));
-                    return Vec::new();
-                }
-            };
-            let frame = FrameSize::new(frame_side(first.size.width), frame_side(first.size.height));
-            self.pending_call = Some(PendingCall::AddFramedDraw {
-                plugin: plugin.clone(),
-                plugin_version,
-                fields,
-                arguments: arguments.clone(),
-                first,
-            });
-            return vec![Effect::File(FileEffect::CallDraw {
-                plugin,
-                plugin_version,
-                arguments,
-                frame,
-            })];
-        }
-        let Some(PendingCall::AddFramedDraw {
-            plugin,
-            plugin_version,
-            fields,
-            arguments,
-            first,
-        }) = self.pending_call.take()
-        else {
-            panic!("contract: DrawReturned must arrive after CallDraw");
+    }
+
+    fn first_add_draw_returned(
+        &mut self,
+        call: AddCall,
+        result: Result<Drawing, DrawFailure>,
+    ) -> Vec<Effect> {
+        let Drawing { svg, size } = match result {
+            Ok(drawing) => drawing,
+            Err(failure) => {
+                self.add_drawing_failure = Some(AddDrawingFailure::Draw(failure));
+                return Vec::new();
+            }
         };
-        let size = first.size;
-        let svg = result.map_or(first.svg, |drawing| drawing.svg);
+        let frame = (frame_side(size.width), frame_side(size.height));
+        let effect = Effect::File(FileEffect::CallDraw {
+            plugin: call.plugin.clone(),
+            plugin_version: call.plugin_version,
+            arguments: call.arguments.clone(),
+            frame: FrameSize::new(frame.0, frame.1),
+        });
+        self.pending_call = Some(PendingCall::AddFramedDraw { call, frame, svg });
+        vec![effect]
+    }
+
+    fn add_drawing(&mut self, call: AddCall, (width, height): (u32, u32), svg: String) {
+        let AddCall {
+            plugin,
+            plugin_version,
+            fields,
+            arguments,
+        } = call;
         let sheet = self
             .sheet
             .as_mut()
             .expect("contract: a drawing is added only after the sheet is made");
         let center = sheet.center();
-        let (width, height) = (frame_side(size.width), frame_side(size.height));
         let id = ObjectId(self.next_object_id);
         self.next_object_id += 1;
         let values = arguments
@@ -183,7 +185,6 @@ impl Model {
             failure: None,
         }));
         self.artist_acted();
-        Vec::new()
     }
 
     fn drawing(&self, id: ObjectId) -> &DrawingObject {
