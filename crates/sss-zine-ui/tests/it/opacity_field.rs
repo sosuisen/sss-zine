@@ -198,3 +198,20 @@ fn changed_opacity_makes_the_save_button_pressable() {
 
     assert!(!is_disabled(&runner, SAVE));
 }
+
+// 不透明度の欄でEnterを押すと、欄からフォーカスが外れる。そのあと打った数字は、欄に入らない。
+#[test]
+fn enter_leaves_the_opacity_field() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened_with(&dir, Kind::Image, 100);
+    click_item(&mut runner, 0);
+    replace(&mut runner, OPACITY, "4");
+
+    runner.press_key(Key::Named(NamedKey::Enter));
+    runner.sync_and_update();
+    runner.write_text("0");
+    runner.sync_and_update();
+
+    assert_eq!(input(&runner, OPACITY).text, "4");
+    assert_eq!(line_texts(&runner, 0)[0], "4%");
+}
