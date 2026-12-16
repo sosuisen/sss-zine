@@ -101,10 +101,13 @@ fn a_drawing_function_without_fields_has_one_empty_set() {
 // 枠の大きさの確かめは、幅と高さが1か16384である4つの組で描く。
 #[test]
 fn the_frame_sizes_of_the_check_are_the_four_corners_of_the_range() {
-    let sizes: Vec<(u32, u32)> = frame_sizes()
+    let sizes: Vec<(f64, f64)> = frame_sizes()
         .iter()
         .map(|frame| (frame.width(), frame.height()))
         .collect();
 
-    assert_eq!(sizes, [(1, 1), (16384, 1), (1, 16384), (16384, 16384)]);
+    assert_eq!(
+        sizes,
+        [(1., 1.), (16384., 1.), (1., 16384.), (16384., 16384.)]
+    );
 }

@@ -262,7 +262,7 @@ impl Draw for Framed {
 #[test]
 fn draw_with_a_frame_size_calls_draw_in_frame_with_its_width_height_and_ratio() {
     assert_eq!(
-        call::draw::<Framed>(1, &[], Frame::new(300, 200)),
+        call::draw::<Framed>(1, &[], Frame::new(300., 200.)),
         Ok("300 200 1.5".to_string())
     );
 }
@@ -280,7 +280,7 @@ fn draw_without_a_frame_size_calls_draw() {
 #[test]
 fn a_drawing_function_without_draw_in_frame_draws_with_draw_in_a_frame() {
     assert_eq!(
-        call::draw::<NoFields>(1, &[], Frame::new(16384, 1)),
+        call::draw::<NoFields>(1, &[], Frame::new(16384., 1.)),
         Ok("svg".to_string())
     );
 }

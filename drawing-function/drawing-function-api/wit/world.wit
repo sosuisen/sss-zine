@@ -32,7 +32,7 @@ world drawing-function {
 
     record argument { name: string, value: value }
     record validation-error { name: string, message: string }
-    record frame-size { width: u32, height: u32 }
+    record frame-size { width: f64, height: f64 }
 
     record usage-info {
         plugin-version: u32,
