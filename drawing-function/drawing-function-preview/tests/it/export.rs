@@ -1,10 +1,17 @@
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+};
 
 use drawing_function_preview::export::{Exporter, plugin_folder};
 
 const SUCCEEDS: &str = "version";
 const FAILS: &str = "run --bin missing";
 const WASM: &[u8] = b"the plugin file";
+const REFUSED: &str = "Do not start with \"/\" or \"-\". Do not use \"..\", \"\\\" or \":\".";
 
 struct Scene {
     package: PathBuf,
@@ -159,4 +166,37 @@ fn the_plugin_folder_of_the_app_is_under_the_settings_folder_in_the_home_folder(
         plugin_folder(),
         home.join(".sss-zine").join("drawing-functions")
     );
+}
+
+// 本物のエクスポートは、断られるエクスポート先では、断りの文を返し、プラグインのフォルダーの外にも中にも何も書かない。
+#[test]
+fn the_exporter_of_a_package_refuses_a_bad_destination_and_writes_nothing() {
+    let scene = scene("export-refused", SUCCEEDS);
+    scene.write_dist("export-refused");
+
+    let refused = scene.exporter("export-refused").export("../outside");
+
+    assert_eq!(refused, Err(REFUSED.to_owned()));
+    assert!(!scene.plugins.with_file_name("outside").exists());
+    assert!(!scene.plugins.exists());
+}
+
+// 断られるエクスポート先では、エクスポートに渡した関数は呼ばれない。
+#[test]
+fn the_function_of_an_exporter_is_not_called_for_a_bad_destination() {
+    let called = Arc::new(AtomicBool::new(false));
+    let exporter = Exporter::new(PathBuf::from("plugins"), {
+        let called = Arc::clone(&called);
+        move |_| {
+            called.store(true, Ordering::SeqCst);
+            Ok(PathBuf::new())
+        }
+    });
+
+    for subfolder in ["-x", "/x", "a/../b", "a\\b", "c:"] {
+        assert_eq!(exporter.export(subfolder), Err(REFUSED.to_owned()));
+    }
+    assert!(!called.load(Ordering::SeqCst));
+    assert_eq!(exporter.export("shapes"), Ok(PathBuf::new()));
+    assert!(called.load(Ordering::SeqCst));
 }
