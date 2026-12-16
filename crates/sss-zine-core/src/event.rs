@@ -531,4 +531,24 @@ pub enum DrawingSelectedEvent {
         /// The new value.
         value: Value,
     },
+    /// The artist dragged a handle of the drawing.
+    ///
+    /// The frame changes like the frame of an image at [`ImageSelectedEvent::Resized`].
+    /// The SVG stays the same, and no drawing function is called.
+    /// It can be sent whatever the drawing options panel shows.
+    Resized {
+        /// The handle that the artist dragged.
+        handle: ResizeHandle,
+        /// The new place of the left or the right side. A handle on the middle of the top
+        /// or the bottom side does not use it.
+        x: f32,
+        /// The new place of the top or the bottom side. A handle on the middle of the left
+        /// or the right side does not use it.
+        y: f32,
+        /// The width and the height whose ratio a handle on a corner keeps.
+        ///
+        /// The screen sends the size of the frame when the drag started.
+        /// Neither of them may be 0.
+        ratio: (u32, u32),
+    },
 }
