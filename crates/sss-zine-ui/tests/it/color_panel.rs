@@ -3,7 +3,7 @@ use sss_zine_core::RgbColor;
 use tempfile::TempDir;
 
 use super::format_dialog::show_with_text;
-use super::format_shadow::input;
+use super::format_shadow::{input, type_into};
 use super::saving::FakeDialog;
 use super::sheet_size_dialog::group_area;
 use super::sheet_view::{Area, area_of};
@@ -59,4 +59,20 @@ fn text_color_is_picked_in_the_color_panel() {
     let picked = RgbColor::parse(&input(&runner, HEX).text).unwrap();
     assert!(is_reddish(picked), "{picked:?}");
     assert_eq!(input(&runner, TEXT_COLOR_CODE).text, picked.to_hex());
+}
+
+// 文字の色のパネルのRの欄に255と打つと、文字の色は赤になる。パネルのHEXの欄は#ff0000に、HとSとVの欄は0、100、100になる。
+#[test]
+fn typed_red_makes_the_text_red_and_shows_its_hue_saturation_and_value() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    let swatch = button_area(&runner, TEXT_COLOR);
+    click(&mut runner, swatch.center());
+
+    type_into(&mut runner, "R", "255");
+
+    assert_eq!(input(&runner, HEX).text, "#ff0000");
+    assert_eq!(input(&runner, TEXT_COLOR_CODE).text, "#ff0000");
+    let shown = ["H", "S", "V"].map(|name| input(&runner, name).text);
+    assert_eq!(shown, ["0", "100", "100"]);
 }
