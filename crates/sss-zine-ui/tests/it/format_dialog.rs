@@ -717,7 +717,7 @@ fn escape_twice_in_one_batch_closes_the_dialog_without_panic() {
     assert!(!is_dialog_shown(&runner));
 }
 
-fn drag(runner: &mut TestingRunner, from: (f32, f32), by: (f32, f32), up: bool) {
+pub(super) fn drag(runner: &mut TestingRunner, from: (f32, f32), by: (f32, f32), up: bool) {
     let cursor = |at: (f32, f32)| (f64::from(at.0), f64::from(at.1)).into();
     runner.send_event(PlatformEvent::Mouse {
         name: MouseEventName::MouseMove,
