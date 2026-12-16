@@ -1,6 +1,9 @@
 //! What the preview works out without a window.
 
-use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::{
+    panic::{AssertUnwindSafe, catch_unwind},
+    path::{Path, PathBuf},
+};
 
 use drawing_function_api::{
     Argument, Field, FieldType, SvgProblem, SvgSize, UsageInfo, UsageProblem, ValidationError,
@@ -31,6 +34,28 @@ pub enum Outcome {
     Svg(SvgProblem),
     /// The drawing function panicked, with this message.
     Panic(String),
+}
+
+/// Where the export of the plugin file stands.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Export {
+    /// No export has run yet.
+    Idle,
+    /// The build runs.
+    Building,
+    /// The plugin file was copied to this path.
+    Done(PathBuf),
+    /// The export failed, for this reason.
+    Failed(String),
+}
+
+impl From<Result<PathBuf, String>> for Export {
+    fn from(result: Result<PathBuf, String>) -> Self {
+        match result {
+            Ok(file) => Self::Done(file),
+            Err(reason) => Self::Failed(reason),
+        }
+    }
 }
 
 /// A drawing function, as the preview sees it.
@@ -135,6 +160,36 @@ pub fn host_takes(errors: &[ValidationError]) -> bool {
         && errors
             .iter()
             .all(|error| fits(&error.name) && fits(&error.message))
+}
+
+/// Returns whether `subfolder` can be the export destination.
+///
+/// It names a subfolder under the plugin folder, with `/` between the names. An empty text
+/// is the plugin folder itself. A text that starts with `/` or `-`, or that holds `..`, `\`
+/// or `:`, is refused.
+#[must_use]
+pub fn accepts_destination(subfolder: &str) -> bool {
+    !subfolder.starts_with(['/', '-'])
+        && !subfolder.contains("..")
+        && !subfolder.contains(['\\', ':'])
+}
+
+/// Returns the folder of the export destination `subfolder` under `plugin_folder`.
+#[must_use]
+pub fn destination_folder(plugin_folder: &Path, subfolder: &str) -> PathBuf {
+    subfolder
+        .split('/')
+        .filter(|name| !name.is_empty())
+        .fold(plugin_folder.to_path_buf(), |folder, name| {
+            folder.join(name)
+        })
+}
+
+/// Returns the last `count` lines of `text`, without the blank lines around the text.
+#[must_use]
+pub fn last_lines(text: &str, count: usize) -> String {
+    let lines: Vec<&str> = text.trim().lines().collect();
+    lines[lines.len().saturating_sub(count)..].join("\n")
 }
 
 fn draw<T: Arguments + Draw>(arguments: &[Argument]) -> Outcome {
