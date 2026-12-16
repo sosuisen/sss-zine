@@ -14,6 +14,7 @@ mod background;
 mod background_image;
 mod caret;
 mod color_code;
+mod color_panel;
 mod deleting;
 mod deselecting;
 mod dragging;
