@@ -601,3 +601,32 @@ fn open_list_lies_on_whole_screen_pixels_at_125_percent() {
 fn is_on_a_pixel_border(position: f32) -> bool {
     (position - position.round()).abs() < 0.01
 }
+
+// 書式のダイアログのフォントのメニューは、濃い灰色のボタンで、フォントの名前を白い文字で描く。白いダイアログの黒い文字の色は、使わない。
+#[test]
+fn font_menu_draws_its_name_in_white_on_its_dark_button() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    let area = menu(&runner).area;
+    let picture = image::load_from_memory(runner.render().as_bytes())
+        .unwrap()
+        .to_rgb8();
+
+    let pixels: Vec<[u8; 3]> = (area.top as u32 + 6..area.bottom() as u32 - 6)
+        .flat_map(|y| (area.left as u32 + 6..area.right() as u32 - 6).map(move |x| (x, y)))
+        .map(|(x, y)| picture.get_pixel(x, y).0)
+        .collect();
+
+    assert!(pixels.contains(&[90, 90, 90]));
+    assert!(
+        pixels
+            .iter()
+            .any(|pixel| pixel.iter().all(|part| *part > 230))
+    );
+    assert!(
+        !pixels
+            .iter()
+            .any(|pixel| pixel.iter().all(|part| *part < 40))
+    );
+}
