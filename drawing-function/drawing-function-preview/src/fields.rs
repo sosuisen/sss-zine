@@ -117,7 +117,7 @@ fn picker(text: &str, typed: u32, mut put: impl FnMut(String) + 'static) -> Rect
         )
 }
 
-fn choice(
+pub(crate) fn choice(
     items: &[ChoiceItem],
     current: &str,
     put: impl FnMut(String) + Copy + 'static,
