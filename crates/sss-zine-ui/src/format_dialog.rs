@@ -220,7 +220,7 @@ impl Component for FormatDialog {
         let text = text_rows(
             &self.text,
             self.families,
-            fields,
+            (fields, selected.is_none()),
             (self.store, self.dispatcher),
         );
 
@@ -373,7 +373,10 @@ fn body(
 fn text_rows(
     text: &SelectedText,
     families: State<FontFamilies>,
-    [font_size_focus, font_family_focus, text_color_focus]: [AccessibilityId; 3],
+    ([font_size_focus, font_family_focus, text_color_focus], is_modal): (
+        [AccessibilityId; 3],
+        bool,
+    ),
     (store, dispatcher): (State<Store>, State<Dispatcher>),
 ) -> Rect {
     rect()
@@ -383,6 +386,7 @@ fn text_rows(
             font_family: text.font_family.clone(),
             families,
             focus: font_family_focus,
+            is_modal,
             store,
             dispatcher,
         })
@@ -397,6 +401,7 @@ fn text_rows(
             id: text.id,
             color: text.color,
             focus: text_color_focus,
+            is_modal,
             store,
             dispatcher,
         })

@@ -20,13 +20,21 @@ pub(crate) struct FontFamilyMenu {
     pub(crate) font_family: Option<String>,
     pub(crate) families: State<FontFamilies>,
     pub(crate) focus: AccessibilityId,
+    pub(crate) is_modal: bool,
     pub(crate) store: State<Store>,
     pub(crate) dispatcher: State<Dispatcher>,
 }
 
 impl Component for FontFamilyMenu {
     fn render(&self) -> impl IntoElement {
-        let is_open = use_focus(self.focus)().is_focused();
+        let (focus, is_modal) = (self.focus, self.is_modal);
+        let is_focused = use_focus(focus)().is_focused();
+        use_side_effect_with_deps(&(is_modal, is_focused), move |&(is_modal, is_focused)| {
+            if is_modal && is_focused {
+                focus.request_unfocus();
+            }
+        });
+        let is_open = is_focused && !is_modal;
         let inside = use_hook(PressedInside::default);
         let list_offset = use_state(|| (0., 0.));
         let mut button_span = use_state(|| None::<(f32, f32)>);
