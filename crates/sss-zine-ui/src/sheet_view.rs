@@ -10,6 +10,7 @@ use crate::{
     background_image_dialog::BackgroundImageDialog,
     confirm_leave_dialog::ConfirmLeaveDialog,
     drawing_menu::use_shape_menu_state,
+    drawing_options::{DrawingOptionsDialog, DrawingOptionsPlace, DrawingTarget},
     drawing_picture::{BitmapLimit, Place},
     file_menu::FileMenu,
     format_dialog::{
@@ -39,6 +40,7 @@ pub(crate) struct SheetView {
     pub(crate) families: State<FontFamilies>,
     pub(crate) clock: State<Clock>,
     pub(crate) format: FormatPlace,
+    pub(crate) drawing_place: DrawingOptionsPlace,
     pub(crate) options: ObjectOptions,
     pub(crate) has_file_menu: bool,
     pub(crate) is_settings: State<bool>,
@@ -157,10 +159,10 @@ impl Component for SheetView {
                 dispatcher,
                 dialogs,
             }))
-            .maybe_child(format_dialog(
+            .children(option_dialogs(
                 model,
-                (store, dispatcher),
-                text_tools,
+                (store, dispatcher, dialogs),
+                (text_tools, self.drawing_place),
                 is_modal,
             ))
     }
@@ -183,6 +185,42 @@ fn use_panel_state(
     }
 }
 
+fn option_dialogs(
+    model: &Model,
+    (store, dispatcher, dialogs): (State<Store>, State<Dispatcher>, State<FileDialogs>),
+    (text_tools, drawing_place): (TextTools, DrawingOptionsPlace),
+    is_modal: bool,
+) -> Vec<Element> {
+    let format = format_dialog(model, (store, dispatcher), text_tools, is_modal);
+    let drawing = drawing_dialog(
+        model,
+        (store, dispatcher, dialogs),
+        (text_tools.options, drawing_place),
+    );
+    format
+        .map(IntoElement::into_element)
+        .into_iter()
+        .chain(drawing.map(IntoElement::into_element))
+        .collect()
+}
+
+fn drawing_dialog(
+    model: &Model,
+    (store, dispatcher, dialogs): (State<Store>, State<Dispatcher>, State<FileDialogs>),
+    (options, place): (ObjectOptions, DrawingOptionsPlace),
+) -> Option<DrawingOptionsDialog> {
+    model.selected_object().and_then(Object::as_drawing)?;
+    options.is_open().then_some(DrawingOptionsDialog {
+        target: DrawingTarget {
+            store,
+            dispatcher,
+            dialogs,
+        },
+        options,
+        place,
+    })
+}
+
 fn format_dialog(
     model: &Model,
     (store, dispatcher): (State<Store>, State<Dispatcher>),
@@ -199,7 +237,6 @@ fn format_dialog(
         dispatcher,
         options,
         position: text_tools.format_position,
-        grab: text_tools.format_grab,
         focuses: text_tools.format_focuses,
         fields: [
             text_tools.font_size_focus,
@@ -218,7 +255,6 @@ fn use_text_tools(
         format_focuses: FormatFocuses::new(),
         options,
         format_position: format.position,
-        format_grab: use_state(|| None),
         font_size_focus: use_a11y(),
         font_family_focus: use_a11y(),
         text_color_focus: use_a11y(),

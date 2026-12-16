@@ -122,7 +122,7 @@ fn close_icon_at_the_right_end_of_the_title_bar_closes_the_dialog() {
     assert!(!is_dialog_shown(&runner));
 }
 
-fn buttons_named(runner: &TestingRunner, name: &str) -> Vec<Area> {
+pub(super) fn buttons_named(runner: &TestingRunner, name: &str) -> Vec<Area> {
     runner.find_many(|node, element| {
         let accessibility = element.accessibility();
         (accessibility.builder.role() == AccessibilityRole::Button
@@ -131,7 +131,7 @@ fn buttons_named(runner: &TestingRunner, name: &str) -> Vec<Area> {
     })
 }
 
-fn is_inside(inner: Area, outer: Area) -> bool {
+pub(super) fn is_inside(inner: Area, outer: Area) -> bool {
     outer.contains((inner.left, inner.top)) && outer.contains((inner.right(), inner.bottom()))
 }
 
@@ -161,7 +161,7 @@ fn text_item_has_an_options_button_left_of_its_delete_button() {
     assert!(options[0].top < delete.center().1 && delete.center().1 < options[0].bottom());
 }
 
-fn press_options(runner: &mut TestingRunner, index: usize) {
+pub(super) fn press_options(runner: &mut TestingRunner, index: usize) {
     let mut buttons = buttons_named(runner, OPTIONS);
     buttons.sort_by(|a, b| a.top.total_cmp(&b.top));
     click(runner, buttons[index].center());
