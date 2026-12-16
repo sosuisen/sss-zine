@@ -95,11 +95,18 @@ impl Component for AddShapeMenu {
     }
 }
 
-pub(crate) fn drawing_name(model: &Model, drawing: &DrawingObject) -> String {
+pub(crate) fn function_of<'a>(
+    model: &'a Model,
+    drawing: &DrawingObject,
+) -> Option<&'a DrawingFunction> {
     model
         .drawing_functions()
         .iter()
         .find(|function| function.plugin == drawing.plugin())
+}
+
+pub(crate) fn drawing_name(model: &Model, drawing: &DrawingObject) -> String {
+    function_of(model, drawing)
         .map_or(drawing.plugin(), DrawingFunction::menu_name)
         .to_owned()
 }

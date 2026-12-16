@@ -7,6 +7,7 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
     FileDialogs,
+    drawing_menu::{drawing_name, function_of},
     floating_dialog::{DialogPlace, floating_dialog},
     object_options::ObjectOptions,
     objects::SELECTION_COLOR,
@@ -98,21 +99,11 @@ fn content(model: &Model, target: DrawingTarget) -> Option<Rect> {
 }
 
 fn title(model: &Model, drawing: &DrawingObject) -> (String, String) {
-    let function = model
-        .drawing_functions()
-        .iter()
-        .find(|function| function.plugin == drawing.plugin());
-    match function {
-        Some(function) => (
-            function.menu_name().to_owned(),
-            function
-                .metadata
-                .as_ref()
-                .map(|metadata| metadata.description.clone())
-                .unwrap_or_default(),
-        ),
-        None => (drawing.plugin().to_owned(), String::new()),
-    }
+    let description = function_of(model, drawing)
+        .and_then(|function| function.metadata.as_ref())
+        .map(|metadata| metadata.description.clone())
+        .unwrap_or_default();
+    (drawing_name(model, drawing), description)
 }
 
 fn inputs(id: ObjectId, panel: &DrawingPanel, target: DrawingTarget) -> Vec<Element> {
