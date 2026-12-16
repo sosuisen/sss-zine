@@ -649,8 +649,10 @@ fn range_of_a_number_field_is_shown_right_of_its_label_inside_the_panel() {
         let (label, shown) = (shown_label(&runner, name), shown_label(&runner, range));
         assert!(label.right() <= shown.left, "{label:?} {shown:?}");
         assert!(overlaps_vertically(label, shown), "{label:?} {shown:?}");
-        assert!(shown.right() <= options.right(), "{options:?} {shown:?}");
-        assert!(shown.bottom() <= input(&runner, name).area.top, "{shown:?}");
+        let entry = input(&runner, name).area;
+        assert!(shown.right() <= entry.right(), "{entry:?} {shown:?}");
+        assert!(entry.right() <= options.right(), "{options:?} {entry:?}");
+        assert!(shown.bottom() <= entry.top, "{shown:?}");
     }
 }
 
@@ -680,9 +682,9 @@ fn long_label_wraps_and_leaves_the_widest_range_inside_the_panel() {
     );
     assert!(options.left <= label.left, "{options:?} {label:?}");
     assert!(label.right() <= shown.left, "{label:?} {shown:?}");
-    assert!(shown.right() <= options.right(), "{options:?} {shown:?}");
     assert!(label.height > shown.height * 1.5, "{label:?} {shown:?}");
     let entry = input(&runner, WIDE_LABEL).area;
+    assert!(shown.right() <= entry.right(), "{entry:?} {shown:?}");
     assert!(
         label.bottom() <= entry.top && shown.bottom() <= entry.top,
         "{entry:?}"
