@@ -26,3 +26,7 @@ pub const SVG_FILTER_WEIGHT: u32 = 1000;
 /// The weight of an embedded image: the pixels that one plain element weighs. The amount of an
 /// image is its pixels divided by it, rounded up.
 pub const SVG_IMAGE_WEIGHT: u32 = 400;
+/// The smallest width and the smallest height of a frame, in pixels of the sheet.
+pub const FRAME_SIZE_MIN: u32 = 1;
+/// The largest width and the largest height of a frame, in pixels of the sheet.
+pub const FRAME_SIZE_MAX: u32 = 16384;

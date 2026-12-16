@@ -1,6 +1,6 @@
-use drawing_function_api::{UsageInfo, Value};
+use drawing_function_api::{FrameSize, UsageInfo, Value, limits};
 
-use super::{MAX_FRAME_SIDE, Model, Selection};
+use super::{Model, Selection};
 use crate::{
     AddDrawingFailure, BlendMode, DrawFailure, Drawing, DrawingFields, DrawingObject, DrawingPanel,
     DrawingSelectedEvent, Effect, FileEffect, Object, ObjectId, Opacity, UsageFailure,
@@ -79,6 +79,7 @@ impl Model {
             plugin,
             plugin_version: usage.plugin_version,
             arguments,
+            frame: None,
         })]
     }
 
@@ -280,6 +281,7 @@ impl SelectedDrawing<'_> {
             plugin: drawing.plugin.clone(),
             plugin_version: drawing.plugin_version,
             arguments: arguments.clone(),
+            frame: frame_size(drawing.width, drawing.height),
         });
         self.model.artist_acted();
         self.model.pending_call = Some(PendingCall::PanelDraw {
@@ -291,5 +293,21 @@ impl SelectedDrawing<'_> {
 }
 
 fn frame_side(length: f64) -> u32 {
-    length.round().clamp(1., f64::from(MAX_FRAME_SIDE)) as u32
+    length.round().clamp(
+        f64::from(limits::FRAME_SIZE_MIN),
+        f64::from(limits::FRAME_SIZE_MAX),
+    ) as u32
+}
+
+fn frame_size(width: u32, height: u32) -> Option<FrameSize> {
+    let (max, longer) = (limits::FRAME_SIZE_MAX, width.max(height));
+    if longer <= max {
+        return FrameSize::new(width, height);
+    }
+    let shrunk = |side: u32| {
+        (f64::from(side) * f64::from(max) / f64::from(longer))
+            .round()
+            .max(f64::from(limits::FRAME_SIZE_MIN)) as u32
+    };
+    FrameSize::new(shrunk(width), shrunk(height))
 }
