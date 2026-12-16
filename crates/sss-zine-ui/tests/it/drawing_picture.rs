@@ -443,6 +443,43 @@ fn the_drawing_amount_reads_the_size_that_skia_reads_in_each_format() {
     }
 }
 
+fn gif_with_a_frame_outside_its_screen() -> Vec<u8> {
+    let mut bytes = encoded(&RgbaImage::from_pixel(8, 6, RED), image::ImageFormat::Gif);
+    bytes[6..10].copy_from_slice(&[1, 0, 1, 0]);
+    let packed = bytes[10];
+    let mut at = 13
+        + if packed & 0x80 == 0 {
+            0
+        } else {
+            3 << ((packed & 7) + 1)
+        };
+    while bytes[at] == 0x21 {
+        at += 2;
+        while bytes[at] != 0 {
+            at += usize::from(bytes[at]) + 1;
+        }
+        at += 1;
+    }
+    assert_eq!(bytes[at], 0x2c);
+    bytes[at + 1..at + 5].copy_from_slice(&[3, 0, 2, 0]);
+    bytes
+}
+
+// GIFの最初の画像が画面からはみ出すと、Skiaは、画面と画像の両方を含む大きさで読む。描く量も、その大きさで数える（ADR 016とのちがい）。画面が1×1で、(3, 2)に8×6の画像を置いたGIFは、11×8である。
+#[test]
+fn skia_reads_a_gif_by_its_screen_and_its_first_frame() {
+    let bytes = gif_with_a_frame_outside_its_screen();
+    let size = skia_safe::Codec::from_data(skia_safe::Data::new_copy(&bytes))
+        .unwrap()
+        .dimensions();
+
+    assert_eq!((size.width, size.height), (11, 8));
+    assert_eq!(
+        check_svg_limits(&embedded_image(&bytes, "gif")),
+        Ok(2 + (11 * 8_u32).div_ceil(limits::SVG_IMAGE_WEIGHT))
+    );
+}
+
 // PNG、JPEG、WebP、GIF、BMPで埋め込んだ画像は、描く。赤い画像は、枠を赤くする。
 #[test]
 fn embedded_images_of_the_formats_that_skia_reads_are_drawn() {
