@@ -618,6 +618,16 @@ impl SheetViewState {
             if *self.drag.peek() == Some(Drag::Select) {
                 self.editing.release();
             }
+            if let Some(Drag::Resize { ratio, .. }) = *self.drag.peek()
+                && self.is_drawing_selected()
+            {
+                send_to_drawing(
+                    self.store,
+                    self.dispatcher,
+                    self.dialogs,
+                    DrawingSelectedEvent::ResizeEnded { from: ratio },
+                );
+            }
             self.drag.set_if_modified(None);
             end_panel_drag(self.panel_drag, self.store, self.dispatcher, self.dialogs);
         }
