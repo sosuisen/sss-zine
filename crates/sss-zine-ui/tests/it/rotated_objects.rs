@@ -1,9 +1,10 @@
 use std::{io::Cursor, path::PathBuf};
 
-use image::{ImageFormat, RgbImage};
+use image::{DynamicImage, ImageFormat, RgbImage};
 use tempfile::TempDir;
 
-use super::object_opacity::{BACK, Color, Kind, near, opened, rendered, zine};
+use super::exporting::export;
+use super::object_opacity::{BACK, Color, Kind, mix, near, opened, rendered, zine};
 use super::saving::FakeDialog;
 use super::sheet_view::sheet_area;
 
@@ -16,6 +17,12 @@ const TURNED_TOP: (f32, f32) = (300., 100.);
 const TURNED_BOTTOM: (f32, f32) = (300., 240.);
 const FRAME_LEFT: (f32, f32) = (220., 170.);
 const FRAME_RIGHT: (f32, f32) = (380., 170.);
+const SHEET: (u32, u32) = (600, 400);
+const INK: Color = [0, 0, 0];
+const SHADOW: Color = [0, 0, 255];
+// The text frame is 400x60 with its center at (300, 220). Turned by 90 degrees, it covers x 270..330
+// and y 20..420.
+const TEXT_FRAME: (i32, i32, u32, u32) = (100, 190, 400, 60);
 
 fn hex(color: Color) -> String {
     format!("#{:02x}{:02x}{:02x}", color[0], color[1], color[2])
@@ -66,6 +73,15 @@ pub(super) fn two_color_file(
     zine(dir.path(), "", &[object], &[file])
 }
 
+pub(super) fn text_file(dir: &TempDir, frame: (i32, i32, u32, u32), extra: &str) -> PathBuf {
+    let (x, y, width, height) = frame;
+    let object = format!(
+        r##"{{"type": "text", "x": {x}, "y": {y}, "width": {width}, "height": {height}, "font_size": 48, "bold": true, "color": "{}", "text": "HHHH"{extra}}}"##,
+        hex(INK)
+    );
+    zine(dir.path(), "", &[object], &[])
+}
+
 struct Picture {
     pixels: RgbImage,
     origin: (f32, f32),
@@ -79,6 +95,33 @@ impl Picture {
             pixels: rendered(&mut runner),
             origin: (sheet.left, sheet.top),
         }
+    }
+
+    fn of_png(dir: &TempDir, file: PathBuf) -> Self {
+        let dialog = FakeDialog::default();
+        dialog.export(Some(dir.path().join("sample.png")));
+        let mut runner = opened(dir, file, &dialog);
+        Self {
+            pixels: DynamicImage::ImageRgba8(export(&mut runner, dir)).to_rgb8(),
+            origin: (0., 0.),
+        }
+    }
+
+    fn box_of(&self, color: Color) -> Option<(f32, f32, f32, f32)> {
+        let points: Vec<(f32, f32)> = (0..SHEET.1)
+            .flat_map(|y| (0..SHEET.0).map(move |x| (x as f32, y as f32)))
+            .filter(|point| near(self.at(*point), color))
+            .collect();
+        let xs = points.iter().map(|point| point.0);
+        let ys = points.iter().map(|point| point.1);
+        (!points.is_empty()).then(|| {
+            (
+                xs.clone().fold(f32::MAX, f32::min),
+                ys.clone().fold(f32::MAX, f32::min),
+                xs.fold(f32::MIN, f32::max),
+                ys.fold(f32::MIN, f32::max),
+            )
+        })
     }
 
     fn at(&self, (x, y): (f32, f32)) -> Color {
@@ -126,4 +169,95 @@ fn turned_picture_whose_frame_is_outside_the_sheet_is_drawn_where_it_comes_in() 
         picture.assert_at((300., 100.), RIGHT, &case);
         picture.assert_at((300., 200.), BACK, &case);
     }
+}
+
+// 角度が90度のテキストは、枠の中心のまわりに回って描かれる。横に並んだ文字は、縦に並んで描かれ、回した枠の中に収まる。
+#[test]
+fn text_turned_by_90_degrees_is_drawn_upright_in_its_turned_frame() {
+    let dir = TempDir::new().unwrap();
+    let file = text_file(&dir, TEXT_FRAME, r#", "rotation": 90"#);
+
+    let picture = Picture::of_sheet(&dir, file);
+
+    let (left, top, right, bottom) = picture.box_of(INK).expect("no ink is drawn");
+    assert!(
+        bottom - top > (right - left) * 2.,
+        "{left}, {top}, {right}, {bottom}"
+    );
+    assert!(left >= 270. && right < 330., "{left}, {right}");
+}
+
+// テキストの影は、テキストと一緒に回る。下へずれる影は、90度回したテキストでは、左へずれて描かれる。
+#[test]
+fn shadow_turns_with_its_text() {
+    let dir = TempDir::new().unwrap();
+    let file = text_file(
+        &dir,
+        TEXT_FRAME,
+        r##", "shadow": true, "shadow_x": 0, "shadow_y": 100, "shadow_blur": 0, "shadow_color": "#0000ff", "rotation": 90"##,
+    );
+
+    let picture = Picture::of_sheet(&dir, file);
+
+    let ink = picture.box_of(INK).expect("no ink is drawn");
+    let shadow = picture.box_of(SHADOW).expect("no shadow is drawn");
+    assert!(shadow.0 < ink.0 - 30., "shadow {shadow:?}, ink {ink:?}");
+    assert!(
+        (shadow.1 - ink.1).abs() < 10.,
+        "shadow {shadow:?}, ink {ink:?}"
+    );
+}
+
+// 不透明度は、回したオブジェクトにも効く。不透明度が50%で90度回した画像は、回した形のまま、下の色と半分ずつ混ざる。
+#[test]
+fn half_opaque_turned_picture_is_mixed_where_it_is_turned() {
+    let dir = TempDir::new().unwrap();
+    let file = two_color_file(
+        &dir,
+        Kind::Image,
+        FRAME,
+        r#", "rotation": 90, "opacity": 50"#,
+    );
+
+    let picture = Picture::of_sheet(&dir, file);
+
+    picture.assert_at(TURNED_TOP, mix(LEFT, BACK, 0.5), "turned top");
+    picture.assert_at(FRAME_LEFT, BACK, "frame left");
+}
+
+// 書き出したPNGでも、角度のある画像と描画オブジェクトは、回して描かれる。回す前の枠が台紙の外にあっても、回した絵が台紙に入る所は描かれる。
+#[test]
+fn turned_picture_is_drawn_turned_in_the_exported_png() {
+    for kind in [Kind::Image, Kind::Drawing] {
+        let case = format!("{kind:?}");
+        let dir = TempDir::new().unwrap();
+        let file = two_color_file(&dir, kind, FRAME, r#", "rotation": 90"#);
+        let picture = Picture::of_png(&dir, file);
+        picture.assert_at(TURNED_TOP, LEFT, &case);
+        picture.assert_at(TURNED_BOTTOM, RIGHT, &case);
+        picture.assert_at(FRAME_LEFT, BACK, &case);
+
+        let dir = TempDir::new().unwrap();
+        let file = two_color_file(&dir, kind, (100, -40, 400, 20), r#", "rotation": 90"#);
+        let picture = Picture::of_png(&dir, file);
+        picture.assert_at((300., 100.), RIGHT, &case);
+    }
+}
+
+// 書き出したPNGでも、角度のあるテキストは、影と一緒に回して描かれる。
+#[test]
+fn turned_text_and_its_shadow_are_drawn_turned_in_the_exported_png() {
+    let dir = TempDir::new().unwrap();
+    let file = text_file(
+        &dir,
+        TEXT_FRAME,
+        r##", "shadow": true, "shadow_x": 0, "shadow_y": 100, "shadow_blur": 0, "shadow_color": "#0000ff", "rotation": 90"##,
+    );
+
+    let picture = Picture::of_png(&dir, file);
+
+    let ink = picture.box_of(INK).expect("no ink is drawn");
+    let shadow = picture.box_of(SHADOW).expect("no shadow is drawn");
+    assert!(ink.3 - ink.1 > (ink.2 - ink.0) * 2., "ink {ink:?}");
+    assert!(shadow.0 < ink.0 - 30., "shadow {shadow:?}, ink {ink:?}");
 }
