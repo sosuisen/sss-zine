@@ -109,8 +109,8 @@ impl Infra {
             )),
             FileEffect::OpenDrawingFunctionsFolder => {
                 let folder = self.drawing_functions_dir();
-                let _ = fs::create_dir_all(&folder);
-                let succeeded = (self.folder_opener)(&folder).is_ok();
+                let succeeded =
+                    fs::create_dir_all(&folder).is_ok() && (self.folder_opener)(&folder).is_ok();
                 Some(Event::DrawingFunctionsFolderOpened { succeeded })
             }
             FileEffect::CallUsage {
