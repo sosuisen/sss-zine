@@ -13,6 +13,8 @@ const KEEPS_WITH_SHIFT: &str =
     "画像の四隅のハンドルは、Shiftを押している間だけ、縦横の比を保ちます。";
 const KEEPS_WITHOUT_SHIFT: &str =
     "画像の四隅のハンドルは、Shiftを押している間だけ、縦横の比を保ちません。";
+const DRAWING_FUNCTIONS_FOLDER: &str = "描画関数フォルダーを開く";
+const RESTART_NOTE: &str = "追加した描画関数を反映させるには、アプリの再起動が必要です。";
 const CLOSE: &str = "閉じる";
 
 #[derive(PartialEq)]
@@ -46,21 +48,29 @@ impl Component for AppSettingsDialog {
 
         overlay(
             dialog_frame()
+                .a11y_role(AccessibilityRole::Dialog)
+                .a11y_alt(TITLE)
                 .child(label().font_size(20.).text(TITLE))
-                .child(choice(
-                    SHIFT_KEEPS_RATIO,
-                    (AccessibilityRole::CheckBox, focus),
-                    Some(keeps_ratio),
-                    move || {
-                        send(
-                            store,
-                            dispatcher,
-                            dialogs,
-                            ModelEvent::ShiftKeepsRatioChosen(!keeps_ratio),
-                        );
-                    },
+                .child(setting(
+                    choice(
+                        SHIFT_KEEPS_RATIO,
+                        (AccessibilityRole::CheckBox, focus),
+                        Some(keeps_ratio),
+                        move || {
+                            send(
+                                store,
+                                dispatcher,
+                                dialogs,
+                                ModelEvent::ShiftKeepsRatioChosen(!keeps_ratio),
+                            );
+                        },
+                    ),
+                    note,
                 ))
-                .child(label().text_align(TextAlign::Center).text(note))
+                .child(setting(
+                    Button::new().child(DRAWING_FUNCTIONS_FOLDER),
+                    RESTART_NOTE,
+                ))
                 .child(
                     dismiss_button()
                         .on_press(move |_| shown.set_if_modified(false))
@@ -73,4 +83,13 @@ impl Component for AppSettingsDialog {
             }
         })
     }
+}
+
+fn setting(control: impl IntoElement, note: &'static str) -> Rect {
+    rect()
+        .width(Size::fill())
+        .spacing(6.)
+        .cross_align(Alignment::Center)
+        .child(control)
+        .child(label().text_align(TextAlign::Center).text(note))
 }
