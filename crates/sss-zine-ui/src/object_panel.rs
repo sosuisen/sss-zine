@@ -36,11 +36,33 @@ pub(crate) struct PanelState {
     pub(crate) is_settings: State<bool>,
     pub(crate) shape_menu: ShapeMenuState,
     pub(crate) options: ObjectOptions,
-    pub(crate) list_heights: State<ListHeights>,
+    pub(crate) list_fit: ListFit,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct ListFit {
+    heights: State<ListHeights>,
+    overflows: State<bool>,
+}
+
+pub(crate) fn use_list_fit() -> ListFit {
+    ListFit {
+        heights: use_state(ListHeights::default),
+        overflows: use_state(|| false),
+    }
+}
+
+impl ListFit {
+    fn measure(mut self, change: impl FnOnce(&mut ListHeights)) {
+        let mut heights = *self.heights.peek();
+        change(&mut heights);
+        self.heights.set_if_modified(heights);
+        self.overflows.set_if_modified(heights.overflows());
+    }
 }
 
 #[derive(Clone, Copy, Default, PartialEq)]
-pub(crate) struct ListHeights {
+struct ListHeights {
     viewport: f32,
     content: f32,
 }
@@ -126,11 +148,8 @@ const THUMBNAIL_HEIGHT: f32 = 80.;
 
 const SCROLLBAR_WIDTH: f32 = 20.;
 
-fn item_list(
-    mut heights: State<ListHeights>,
-    items: impl IntoIterator<Item = Element>,
-) -> ScrollView {
-    let right_gap = if heights.read().overflows() {
+fn item_list(fit: ListFit, items: impl IntoIterator<Item = Element>) -> ScrollView {
+    let right_gap = if *fit.overflows.read() {
         SCROLLBAR_WIDTH
     } else {
         0.
@@ -139,18 +158,14 @@ fn item_list(
         .width(Size::fill())
         .height(Size::flex(1.))
         .on_sized(move |e: Event<SizedEventData>| {
-            let viewport = e.area.height();
-            let content = heights.peek().content;
-            heights.set_if_modified(ListHeights { viewport, content });
+            fit.measure(|heights| heights.viewport = e.area.height());
         })
         .child(
             rect()
                 .width(Size::fill())
                 .padding(Gaps::new(0., right_gap, 0., 0.))
                 .on_sized(move |e: Event<SizedEventData>| {
-                    let content = e.area.height();
-                    let viewport = heights.peek().viewport;
-                    heights.set_if_modified(ListHeights { viewport, content });
+                    fit.measure(|heights| heights.content = e.area.height());
                 })
                 .children(items),
         )
@@ -193,7 +208,7 @@ pub(crate) fn object_panel(
         );
     } else {
         column = column.child(item_list(
-            panel.list_heights,
+            panel.list_fit,
             objects.iter().rev().map(|object| {
                 let id = object.id();
                 let delete = delete_button(id, panel, (store, dispatcher, dialogs));
