@@ -384,7 +384,8 @@ fn top_row(
                     selected.dispatch(SelectedEvent::DeselectPressed);
                 }
             })
-            .enabled(is_selected),
+            .enabled(is_selected)
+            .name_side(AttachedPosition::Left),
         )
 }
 
