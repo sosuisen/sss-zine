@@ -2,7 +2,6 @@ use std::{
     fs,
     io::{Cursor, Write},
     path::{Path, PathBuf},
-    time::Duration,
 };
 
 use freya::prelude::*;
@@ -26,6 +25,7 @@ use super::sheet_view::{
 use super::text::{add_sample_text, click, items, press_add_text};
 use super::text_color_field::{click_events, send_up_with_a_key};
 use super::typing::{compose, type_characters};
+use super::waiting::settle;
 
 const FONT_SIZE: &str = "フォントサイズ";
 const OPEN: &str = "開く";
@@ -102,7 +102,7 @@ fn press(runner: &mut TestingRunner, key: NamedKey) {
 
 fn leave_field_by(runner: &mut TestingRunner, key: NamedKey) {
     press(runner, key);
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    settle(runner);
 }
 
 pub(super) fn focus_field(runner: &mut TestingRunner) {
@@ -111,7 +111,7 @@ pub(super) fn focus_field(runner: &mut TestingRunner) {
     runner.press_cursor(center);
     runner.sync_and_update();
     runner.release_cursor(center);
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    settle(runner);
 }
 
 fn replace_field_text(runner: &mut TestingRunner, text: &str) {
@@ -455,7 +455,7 @@ fn clicking_the_characters_moves_the_focus_from_the_field_to_the_text_object() {
     runner.press_cursor(at);
     runner.sync_and_update();
     runner.release_cursor(at);
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    settle(&mut runner);
     type_characters(&mut runner, "a");
 
     assert_eq!(shown_characters(&runner), ["aテキスト"]);

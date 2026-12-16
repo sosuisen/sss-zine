@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
@@ -7,6 +5,7 @@ use tempfile::TempDir;
 use super::object_panel::panel_area;
 use super::sheet_view::{Area, area_of, show_sheet};
 use super::text::{click, items, press_add_text};
+use super::waiting::settle;
 
 const DELETE: &str = "削除";
 
@@ -96,7 +95,7 @@ fn dragging_the_scroll_thumb_down_scrolls_the_list_while_it_overflows() {
     runner.move_cursor(to);
     runner.sync_and_update();
     runner.release_cursor(to);
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    settle(&mut runner);
 
     let moved = items(&runner)[0].area;
     assert!(moved.top < first.top, "{moved:?} {first:?}");

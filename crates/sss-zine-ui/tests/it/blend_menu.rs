@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
@@ -16,6 +14,7 @@ use super::selection::click_item;
 use super::sheet_view::{Area, area_of, label_area, painted_color};
 use super::text::click;
 use super::typing::{shown_texts, type_characters};
+use super::waiting::settle;
 
 const OPACITY: &str = "不透明度";
 const NAMES: [&str; 3] = ["通常", "乗算", "スクリーン"];
@@ -180,7 +179,7 @@ fn open_list_keeps_open_and_keeps_keys_out_of_the_selected_text() {
     runner.sync_and_update();
 
     open_menu(&mut runner);
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    settle(&mut runner);
     type_characters(&mut runner, "a");
 
     assert_eq!(rows(&runner).len(), 3);
@@ -305,7 +304,7 @@ fn open_list_closes_without_changing_the_blend_mode() {
         assert_eq!(rows(&runner).len(), 3, "{name}");
 
         close(&mut runner);
-        runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+        settle(&mut runner);
 
         assert!(rows(&runner).is_empty(), "{name}");
         assert_eq!(blend_menu(&runner).shown, "乗算", "{name}");

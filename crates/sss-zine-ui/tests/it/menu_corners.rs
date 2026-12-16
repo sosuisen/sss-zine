@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
@@ -9,6 +7,7 @@ use super::sheet_view::{
     Area, area_of, cancelled_dialogs, label_area, painted_color, show_sheet, start_new_sheet,
 };
 use super::text::click;
+use super::waiting::settle;
 
 const FILE: &str = "ファイル";
 const A4: &str = "A4(144dpi) - 1192x1684";
@@ -68,7 +67,7 @@ fn show_add_shape_menu(dir: &TempDir) -> TestingRunner {
 
 fn hover(runner: &mut TestingRunner, at: (f32, f32)) {
     runner.move_cursor((f64::from(at.0), f64::from(at.1)));
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    settle(runner);
 }
 
 // 「図形を追加」のメニューの外枠は、角が丸くない。四隅の内側も、メニューの背景の色である。
@@ -202,7 +201,7 @@ fn buttons_follow_a_change_of_the_accent_color_of_the_os() {
                 alpha: 1.,
             })));
     });
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    settle(&mut runner);
 
     assert_eq!(
         painted_color(&mut runner, (label.left - 4., label.center().1)),

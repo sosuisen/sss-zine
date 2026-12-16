@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
@@ -9,6 +7,7 @@ use super::sheet_view::{
     wait_for_color,
 };
 use super::text::{add_sample_text, items, labelled_areas};
+use super::waiting::settle;
 
 const DROP_LINE: &str = "ドロップの位置";
 const THUMBNAIL: &str = "サムネイル";
@@ -32,7 +31,7 @@ fn move_to(runner: &mut TestingRunner, at: (f32, f32)) {
 
 fn release(runner: &mut TestingRunner, at: (f32, f32)) {
     runner.release_cursor(point(at));
-    runner.poll(Duration::from_millis(10), Duration::from_millis(100));
+    settle(runner);
 }
 
 fn item_center(runner: &TestingRunner, index: usize) -> (f32, f32) {

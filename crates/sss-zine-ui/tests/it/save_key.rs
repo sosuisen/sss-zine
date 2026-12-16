@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use freya::prelude::*;
 use freya_testing::prelude::*;
 use sss_zine_ui::{AppExit, MenuBar};
@@ -12,6 +10,7 @@ use super::saving::{FakeDialog, show};
 use super::sheet_view::{show_sheet_with_menu_bar, start_with_dialogs};
 use super::text::add_sample_text;
 use super::typing::shown_texts;
+use super::waiting::settle;
 
 fn press_s(runner: &mut TestingRunner, modifiers: Modifiers) {
     press_letter(runner, "s", modifiers);
@@ -24,7 +23,7 @@ fn press_letter(runner: &mut TestingRunner, letter: &str, modifiers: Modifiers) 
         code: Code::KeyS,
         modifiers,
     });
-    runner.poll_n(Duration::from_millis(1), 3);
+    settle(runner);
 }
 
 // メニューバーがないとき、Ctrl+S（macOSではCmd+S）で、台紙を保存する。
