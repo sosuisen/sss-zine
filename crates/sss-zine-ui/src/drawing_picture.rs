@@ -134,9 +134,11 @@ fn mark_light<'a>(paintings: impl Iterator<Item = &'a Painting> + Clone) {
         .map(|painting| u64::from(painting.amount))
         .sum();
     for painting in paintings {
-        painting
-            .is_light
-            .set(painting.amount <= LIGHT_AMOUNT && total <= LIGHT_TOTAL);
+        let is_light = painting.amount <= LIGHT_AMOUNT && total <= LIGHT_TOTAL;
+        painting.is_light.set(is_light);
+        if is_light {
+            painting.bitmaps.borrow_mut().clear();
+        }
     }
 }
 
