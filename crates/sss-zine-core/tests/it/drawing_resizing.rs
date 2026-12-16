@@ -247,7 +247,7 @@ fn release_of_a_handle_after_a_size_change_calls_draw_with_the_current_frame_siz
     );
 }
 
-// ハンドルを離したとき、枠の大きさがドラッグの前と同じなら、`draw`を呼ばない。動いただけの枠も、同じ大きさに戻した枠も、同じである。
+// ハンドルを離したとき、枠の大きさがドラッグの前と同じなら、`draw`を呼ばない。ドラッグの途中で大きさを変えても、同じ大きさに戻して離せば、呼ばない。
 #[test]
 fn release_of_a_handle_without_a_size_change_calls_nothing() {
     let (mut model, _) = model_with_a_drawing();
