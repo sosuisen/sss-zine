@@ -32,6 +32,7 @@ mod format_place;
 mod format_shadow;
 mod format_spacing;
 mod icon_buttons;
+mod item_buttons;
 mod leaving;
 mod menu_bar;
 mod menu_corners;
