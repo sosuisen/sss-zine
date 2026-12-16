@@ -165,6 +165,23 @@ fn image_and_drawing_turned_by_90_degrees_are_drawn_turned_on_the_sheet() {
     }
 }
 
+// 角度が45度の画像と描画オブジェクトは、斜めに描かれる。絵の左の半分は左上に、右の半分は右下に来て、回す前の枠の左右の端には、何も描かれない。
+#[test]
+fn image_and_drawing_turned_by_45_degrees_are_drawn_aslant_on_the_sheet() {
+    for kind in [Kind::Image, Kind::Drawing] {
+        let dir = TempDir::new().unwrap();
+        let file = two_color_file(&dir, kind, FRAME, r#", "rotation": 45"#);
+
+        let picture = Picture::of_sheet(&dir, file);
+
+        let case = format!("{kind:?}");
+        picture.assert_at((258., 128.), LEFT, &case);
+        picture.assert_at((342., 212.), RIGHT, &case);
+        picture.assert_at(FRAME_LEFT, BACK, &case);
+        picture.assert_at(FRAME_RIGHT, BACK, &case);
+    }
+}
+
 // 回す前の枠が台紙の外にあっても、回した絵が台紙に入る所は、描かれる。台紙の上の外にある400px×20pxの横長の枠を90度回すと、絵の右の半分が、台紙の上の端から下へ入る。
 #[test]
 fn turned_picture_whose_frame_is_outside_the_sheet_is_drawn_where_it_comes_in() {
@@ -182,7 +199,7 @@ fn turned_picture_whose_frame_is_outside_the_sheet_is_drawn_where_it_comes_in() 
 
 // 角度が90度のテキストは、枠の中心のまわりに回って描かれる。横に並んだ文字は、縦に並んで描かれ、回した枠の中に収まる。
 #[test]
-fn text_turned_by_90_degrees_is_drawn_upright_in_its_turned_frame() {
+fn text_turned_by_90_degrees_is_drawn_vertically_in_its_turned_frame() {
     let dir = TempDir::new().unwrap();
     let file = text_file(&dir, TEXT_FRAME, r#", "rotation": 90"#);
 
@@ -271,7 +288,7 @@ fn turned_text_and_its_shadow_are_drawn_turned_in_the_exported_png() {
     assert!(shadow.0 < ink.0 - 30., "shadow {shadow:?}, ink {ink:?}");
 }
 
-// 回す前の枠が台紙の外にあるテキストも、回した文字が台紙に入る所は、描かれる。台紙の上の外にある横長の枠を90度回すと、文字が台紙の上の端から下へ入る。
+// 回す前の枠が台紙の外にあるテキストも、回した文字が台紙に入る所は、描かれる。台紙の上の外にある横長の枠を-90度（反時計回りに90度）回すと、文字が台紙の上の端から下へ入る。
 #[test]
 fn turned_text_whose_frame_is_outside_the_sheet_is_drawn_where_it_comes_in() {
     let dir = TempDir::new().unwrap();
