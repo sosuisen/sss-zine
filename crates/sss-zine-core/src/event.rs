@@ -327,6 +327,19 @@ pub enum Event {
     /// The choice goes to the settings file. It can be sent with or without a sheet.
     /// It does not change the sheet.
     ShiftKeepsRatioChosen(bool),
+    /// The artist pressed the button that opens the folder of the drawing functions, in the
+    /// dialog of the app settings.
+    ///
+    /// It can be sent with or without a sheet. It does not change the sheet.
+    DrawingFunctionsFolderPressed,
+    /// The folder of the drawing functions was opened, or could not be opened, for
+    /// [`FileEffect::OpenDrawingFunctionsFolder`](crate::FileEffect::OpenDrawingFunctionsFolder).
+    ///
+    /// See [`Model::has_drawing_functions_folder_failed`](crate::Model::has_drawing_functions_folder_failed).
+    DrawingFunctionsFolderOpened {
+        /// Whether the folder was opened.
+        succeeded: bool,
+    },
     /// The area where the screen shows the sheet got a size.
     ///
     /// The scale of the sheet follows the size, unless the artist chose a scale.
@@ -530,5 +543,40 @@ pub enum DrawingSelectedEvent {
         name: String,
         /// The new value.
         value: Value,
+    },
+    /// The artist dragged a handle of the drawing.
+    ///
+    /// The frame changes like the frame of an image at [`ImageSelectedEvent::Resized`].
+    /// The SVG stays the same, and no drawing function is called.
+    /// It can be sent whatever the drawing options panel shows.
+    Resized {
+        /// The handle that the artist dragged.
+        handle: ResizeHandle,
+        /// The new place of the left or the right side. A handle on the middle of the top
+        /// or the bottom side does not use it.
+        x: f32,
+        /// The new place of the top or the bottom side. A handle on the middle of the left
+        /// or the right side does not use it.
+        y: f32,
+        /// The width and the height whose ratio a handle on a corner keeps.
+        ///
+        /// The screen sends the size of the frame when the drag started.
+        /// Neither of them may be 0.
+        ratio: (u32, u32),
+    },
+    /// The artist dragged a handle of the drawing without keeping the ratio.
+    ///
+    /// The frame changes like the frame of an image at [`ImageSelectedEvent::ResizedFreely`].
+    /// The SVG stays the same, and no drawing function is called.
+    /// It can be sent whatever the drawing options panel shows.
+    ResizedFreely {
+        /// The handle that the artist dragged.
+        handle: ResizeHandle,
+        /// The new place of the left or the right side. A handle on the middle of the top
+        /// or the bottom side does not use it.
+        x: f32,
+        /// The new place of the top or the bottom side. A handle on the middle of the left
+        /// or the right side does not use it.
+        y: f32,
     },
 }

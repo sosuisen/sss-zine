@@ -94,6 +94,7 @@ pub struct Model {
     drawing_functions: Vec<DrawingFunction>,
     add_drawing_failure: Option<AddDrawingFailure>,
     drawing_panel: Option<DrawingPanel>,
+    has_drawing_functions_folder_failed: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -149,6 +150,7 @@ impl Model {
             drawing_functions: Vec::new(),
             add_drawing_failure: None,
             drawing_panel: None,
+            has_drawing_functions_folder_failed: false,
         }
     }
 
@@ -373,6 +375,15 @@ impl Model {
             .map(|pending| pending.leave)
     }
 
+    /// Returns whether the folder of the drawing functions could not be opened, the last time
+    /// that the artist asked for it.
+    ///
+    /// It is true from the failure until the next thing that the artist does, or until the
+    /// folder is opened.
+    pub fn has_drawing_functions_folder_failed(&self) -> bool {
+        self.has_drawing_functions_folder_failed
+    }
+
     /// Returns whether the last export of the sheet failed.
     ///
     /// It is true from a sheet that could not be drawn, or a failed write of the PNG file,
@@ -453,6 +464,13 @@ impl Model {
                 self.shift_keeps_ratio = keeps;
                 return vec![self.settings_effect()];
             }
+            Event::DrawingFunctionsFolderPressed => {
+                self.artist_acted();
+                return vec![Effect::File(FileEffect::OpenDrawingFunctionsFolder)];
+            }
+            Event::DrawingFunctionsFolderOpened { succeeded } => {
+                self.has_drawing_functions_folder_failed = !succeeded;
+            }
             Event::SavePathChosen(path) => return self.save_to(path),
             Event::SaveCancelled => self.cancel_save(),
             Event::SaveFileWritten { path, succeeded } => {
@@ -484,6 +502,7 @@ impl Model {
         self.open_failure = None;
         self.has_background_image_failed = false;
         self.add_drawing_failure = None;
+        self.has_drawing_functions_folder_failed = false;
     }
 
     fn ask_background_image(&mut self) -> Vec<Effect> {

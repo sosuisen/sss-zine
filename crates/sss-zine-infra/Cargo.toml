@@ -6,6 +6,11 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[features]
+# Lets the tests open a folder with their own function, instead of the file manager of the OS.
+# The app is built without it.
+testing = []
+
 [dependencies]
 drawing-function-api = { path = "../../drawing-function/drawing-function-api" }
 drawing-function-host = { path = "../../drawing-function/drawing-function-host" }
@@ -13,6 +18,8 @@ sss-zine-core = { path = "../sss-zine-core" }
 tempfile = "3.27.0"
 
 [dev-dependencies]
+# The tests open the folder of the drawing functions with their own function.
+sss-zine-infra = { path = ".", features = ["testing"] }
 tempfile = "3.27.0"
 
 [lints]

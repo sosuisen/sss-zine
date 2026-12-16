@@ -19,7 +19,7 @@ use super::sheet_view::{painted_color, plain_png, sheet_area, show_sheet_with_di
 use super::text::{items, labelled_areas};
 use super::zooming::press_with_shortcut_key;
 
-const RED: Rgba<u8> = Rgba([255, 0, 0, 255]);
+pub(super) const RED: Rgba<u8> = Rgba([255, 0, 0, 255]);
 const WHITE: [u8; 3] = [255, 255, 255];
 const WINDOW: (f32, f32) = (1024., 768.);
 const DRAWING: &str = "描画オブジェクト";
@@ -123,7 +123,7 @@ fn png_has_the_picture_stretched_to_the_frame() {
     );
 }
 
-fn opened(dir: &TempDir, svg: &str, display_scale: f64) -> TestingRunner {
+pub(super) fn opened(dir: &TempDir, svg: &str, display_scale: f64) -> TestingRunner {
     let dialog = FakeDialog::opening(file_with_a_drawing(dir.path(), SHEET, FRAME, svg));
     opened_with(dir, &dialog, display_scale)
 }
@@ -235,9 +235,9 @@ fn picture_is_drawn_again_when_the_sheet_is_zoomed() {
     }
 }
 
-const RED_SQUARE: &str = r##"<rect width="10" height="10" fill="#ff0000"/>"##;
+pub(super) const RED_SQUARE: &str = r##"<rect width="10" height="10" fill="#ff0000"/>"##;
 
-fn svg_of(body: &str) -> String {
+pub(super) fn svg_of(body: &str) -> String {
     format!(
         r#"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="10" height="10" viewBox="0 0 10 10">{body}</svg>"#
     )
