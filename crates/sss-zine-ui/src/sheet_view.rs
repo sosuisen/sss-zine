@@ -1,7 +1,7 @@
 use freya::prelude::*;
 use sss_zine_core::{
-    DrawingSelectedEvent, Event as ModelEvent, ImageSelectedEvent, Model, Object, ResizeHandle,
-    SelectedEvent, Selection, Sheet, TextSelectedEvent, Zoom,
+    DrawingObject, DrawingSelectedEvent, Event as ModelEvent, ImageSelectedEvent, Model, Object,
+    ObjectId, ResizeHandle, SelectedEvent, Selection, Sheet, TextSelectedEvent, Zoom,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 
@@ -83,7 +83,7 @@ impl Component for SheetView {
             .sheet()
             .expect("contract: the sheet screen is shown after the sheet is made");
         let display_scale = Platform::get().current_window().scale_factor;
-        handles.show(sheet);
+        handles.show(sheet, resized_drawing(model, *drag.read()));
         let view = SheetViewState {
             store,
             dispatcher,
@@ -288,6 +288,14 @@ fn resized_handle(drag: Option<Drag>) -> Option<ResizeHandle> {
         Drag::Resize { handle, .. } => Some(handle),
         Drag::Move { .. } | Drag::Select => None,
     }
+}
+
+fn resized_drawing(model: &Model, drag: Option<Drag>) -> Option<ObjectId> {
+    resized_handle(drag)?;
+    model
+        .selected_object()
+        .and_then(Object::as_drawing)
+        .map(DrawingObject::id)
 }
 
 #[derive(Clone, Copy)]
