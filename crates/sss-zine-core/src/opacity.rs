@@ -53,9 +53,3 @@ impl Opacity {
         self.0
     }
 }
-
-impl Default for Opacity {
-    fn default() -> Self {
-        Self::FULL
-    }
-}
