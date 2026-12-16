@@ -207,6 +207,16 @@ fn the_function_of_an_exporter_is_not_called_for_a_bad_destination() {
     assert!(called.load(Ordering::SeqCst));
 }
 
+// エクスポートは、写しとは等しく、同じフォルダーでも別の関数を持つものとは等しくない。画面は、これで描き直すかを決める。
+#[test]
+fn an_exporter_equals_its_clone_and_differs_from_one_with_another_function() {
+    let exporter = Exporter::new(PathBuf::from("plugins"), |_| Ok(PathBuf::new()));
+    let other = Exporter::new(PathBuf::from("plugins"), |_| Ok(PathBuf::new()));
+
+    assert!(exporter == exporter.clone());
+    assert!(exporter != other);
+}
+
 // 標準出力とエラー出力の両方に大量に書いて失敗するビルドでも、エクスポートは止まらず、理由にはエラー出力の終わりの12行だけが残る。
 #[test]
 fn a_build_that_writes_much_to_both_outputs_does_not_hang_and_keeps_the_last_error_lines() {
