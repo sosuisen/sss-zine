@@ -171,7 +171,7 @@ fn font_size_field_shows_the_size_of_the_selected_text_object_only() {
     assert!(font_size_fields(&runner).is_empty());
 }
 
-// テキストオブジェクトを選択しても、画像を選択しても、ツールバーの位置と高さは、何も選択していないときと同じである。文字の部分は、ツールバーの中に収まる。
+// テキストオブジェクトを選択しても、画像を選択しても、ツールバーの位置と高さは、何も選択していないときと同じである。文字の部分は、ツールバーの中に収まり、上の端は画面の画素の境にある。
 #[test]
 fn toolbar_keeps_its_height_when_a_text_object_is_selected() {
     let dir = TempDir::new().unwrap();
@@ -182,9 +182,10 @@ fn toolbar_keeps_its_height_when_a_text_object_is_selected() {
     assert_eq!(toolbar_area(&runner), toolbar);
     let tools = group_area(&runner, FONT_SIZE).expect("missing the font size");
     assert!(
-        toolbar.top <= tools.top && tools.bottom() <= toolbar.bottom(),
+        toolbar.top < tools.top && tools.bottom() <= toolbar.bottom(),
         "{tools:?} {toolbar:?}"
     );
+    assert_eq!(tools.top.fract(), 0., "{tools:?}");
     let field = font_size_fields(&runner)[0].area;
     assert!(
         toolbar.top <= field.top && field.bottom() <= toolbar.bottom(),
