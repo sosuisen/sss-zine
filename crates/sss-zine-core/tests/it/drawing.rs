@@ -216,6 +216,21 @@ fn read_drawing_functions_are_kept_with_their_menu_names() {
     assert_eq!(names, ["星", "broken.wasm"]);
 }
 
+// メタデータのない描画関数のメニューの名前は、拡張子`.wasm`を外したファイルの名前である。フォルダーの名前は付かない。
+#[test]
+fn menu_name_of_a_function_without_metadata_is_the_file_name_without_the_extension() {
+    let names = ["other.wasm", "shapes/round/circle.wasm"].map(|plugin| {
+        DrawingFunction {
+            plugin: plugin.to_owned(),
+            metadata: None,
+        }
+        .menu_name()
+        .to_owned()
+    });
+
+    assert_eq!(names, ["other", "circle"]);
+}
+
 // 起動のときの一覧にない場所の描画関数を選ぶのは、契約の違反である。メニューは、一覧から作るためである。
 #[test]
 #[should_panic(expected = "contract")]
