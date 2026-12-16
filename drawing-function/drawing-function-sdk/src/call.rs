@@ -4,7 +4,7 @@
 
 use drawing_function_api::{Argument, Field, UsageInfo, ValidationError};
 
-use crate::{Arguments, Draw, Invalid};
+use crate::{Arguments, Draw, Frame, Invalid};
 
 /// Why `draw` gave no SVG.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -49,7 +49,8 @@ fn unfit(fields: &[Field], values: &[Argument]) -> Vec<ValidationError> {
         .collect()
 }
 
-/// Draws with `T` from `values`.
+/// Draws with `T` from `values`: with [`Draw::draw_in_frame`] when there is a `frame`, and
+/// with [`Draw::draw`] when there is none.
 ///
 /// The drawing function is only called with values that fit the fields: each field has
 /// exactly one value, and the value follows the rules of the type of the field.
@@ -61,6 +62,7 @@ fn unfit(fields: &[Field], values: &[Argument]) -> Vec<ValidationError> {
 pub fn draw<T: Arguments + Draw>(
     plugin_version: u32,
     values: &[Argument],
+    frame: Option<Frame>,
 ) -> Result<String, Refusal> {
     if plugin_version != T::PLUGIN_VERSION {
         return Err(Refusal::Incompatible);
@@ -71,6 +73,9 @@ pub fn draw<T: Arguments + Draw>(
     }
     T::read(values)
         .ok_or_else(|| Invalid::general("The arguments cannot be read."))
-        .and_then(|arguments| arguments.draw())
+        .and_then(|arguments| match frame {
+            Some(frame) => arguments.draw_in_frame(frame),
+            None => arguments.draw(),
+        })
         .map_err(|invalid| Refusal::Invalid(invalid.errors().to_vec()))
 }

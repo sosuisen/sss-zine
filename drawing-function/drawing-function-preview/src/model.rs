@@ -194,7 +194,7 @@ pub fn last_lines(text: &str, count: usize) -> String {
 
 fn draw<T: Arguments + Draw>(arguments: &[Argument]) -> Outcome {
     let drawn = catch_unwind(AssertUnwindSafe(|| {
-        call::draw::<T>(T::PLUGIN_VERSION, arguments)
+        call::draw::<T>(T::PLUGIN_VERSION, arguments, None)
     }));
     match drawn {
         Ok(Ok(svg)) => match check_svg(&svg) {

@@ -129,7 +129,7 @@ fn the_example_of_the_adr_draws_from_the_values_in_the_struct() {
     ];
 
     assert_eq!(
-        call::draw::<Star>(1, &values),
+        call::draw::<Star>(1, &values, None),
         Ok("12 Solid 0a1b2cff 42".to_string())
     );
 }
@@ -145,7 +145,7 @@ fn an_error_named_by_the_typed_name_holds_the_name_of_the_field() {
     ];
 
     assert_eq!(
-        call::draw::<Star>(1, &values),
+        call::draw::<Star>(1, &values, None),
         Err(call::Refusal::Invalid(vec![ValidationError {
             name: "points".to_string(),
             message: "破線では10までです。".to_string(),

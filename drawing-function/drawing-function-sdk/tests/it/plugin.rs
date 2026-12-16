@@ -61,7 +61,7 @@ fn draw_in_the_host_gives_the_same_svg_as_the_direct_call_of_the_rust_function()
 
     let drawing = host().draw("sample.wasm", 2, &arguments, None).unwrap();
 
-    assert_eq!(Ok(drawing.svg), call::draw::<Sample>(2, &arguments));
+    assert_eq!(Ok(drawing.svg), call::draw::<Sample>(2, &arguments, None));
     assert_eq!((drawing.size.width, drawing.size.height), (30.0, 10.0));
 }
 
@@ -80,14 +80,14 @@ fn the_host_draws_with_the_defaults_that_usage_gave() {
         .draw("sample.wasm", usage.plugin_version, &defaults, None)
         .unwrap();
 
-    assert_eq!(Ok(drawing.svg), call::draw::<Sample>(2, &defaults));
+    assert_eq!(Ok(drawing.svg), call::draw::<Sample>(2, &defaults, None));
 }
 
 // 描画関数のバリデーションエラーは、フィールドの名前と文のまま、ホストに届く。
 #[test]
 fn the_validation_errors_reach_the_host_with_their_names_and_messages() {
     let arguments = values(11, 2.5, "dashed");
-    let Err(Refusal::Invalid(expected)) = call::draw::<Sample>(2, &arguments) else {
+    let Err(Refusal::Invalid(expected)) = call::draw::<Sample>(2, &arguments, None) else {
         panic!("the arguments were accepted");
     };
 
