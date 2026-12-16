@@ -156,3 +156,24 @@ fn text_item_has_an_options_button_left_of_its_delete_button() {
     assert!(options[0].right() <= delete.left, "{options:?} {delete:?}");
     assert!(options[0].top < delete.center().1 && delete.center().1 < options[0].bottom());
 }
+
+fn press_options(runner: &mut TestingRunner, index: usize) {
+    let mut buttons = buttons_named(runner, OPTIONS);
+    buttons.sort_by(|a, b| a.top.total_cmp(&b.top));
+    click(runner, buttons[index].center());
+}
+
+// 選択しているテキストオブジェクトの項目の「オプション」を押すと、閉じたダイアログが、また出る。選択は、そのままである。
+#[test]
+fn options_button_of_the_selected_item_shows_the_closed_dialog_again() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+    add_sample_text(&mut runner);
+    close_dialog(&mut runner);
+    assert!(!is_dialog_shown(&runner));
+
+    press_options(&mut runner, 0);
+
+    assert!(is_dialog_shown(&runner));
+    assert!(items(&runner)[0].is_selected);
+}
