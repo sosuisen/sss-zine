@@ -6,11 +6,17 @@ use sss_zine_core::{
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
-    FileDialogs, objects::SELECTION_COLOR, random_number, send_to_drawing,
-    shown_text::use_shown_text, text_editor::is_field_key,
+    FileDialogs,
+    floating_dialog::{DialogPlace, floating_dialog},
+    object_options::ObjectOptions,
+    objects::SELECTION_COLOR,
+    random_number, send_to_drawing,
+    shown_text::use_shown_text,
+    text_editor::is_field_key,
 };
 
-const OPTIONS: &str = "描画オプションパネル";
+const TITLE: &str = "描画オプション";
+const WIDTH: f32 = 300.;
 const RANDOM: &str = "ランダム";
 const ROW_HEIGHT: f32 = 28.;
 const SHOWN_ROWS: usize = 6;
@@ -38,35 +44,56 @@ impl DrawingTarget {
     }
 }
 
-pub(crate) fn drawing_options(model: &Model, target: DrawingTarget) -> Option<Rect> {
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct DrawingOptionsPlace {
+    position: State<Option<(f32, f32)>>,
+}
+
+impl DrawingOptionsPlace {
+    pub(crate) fn new() -> Self {
+        Self {
+            position: use_state(|| None),
+        }
+    }
+}
+
+#[derive(PartialEq)]
+pub(crate) struct DrawingOptionsDialog {
+    pub(crate) target: DrawingTarget,
+    pub(crate) options: ObjectOptions,
+    pub(crate) place: DrawingOptionsPlace,
+}
+
+impl Component for DrawingOptionsDialog {
+    fn render(&self) -> impl IntoElement {
+        let place =
+            DialogPlace::use_place(self.place.position, WIDTH, self.options.first_place(WIDTH));
+        let target = self.target;
+        let store_ref = target.store.read();
+        let model = store_ref.model();
+        floating_dialog(
+            TITLE,
+            place,
+            self.options,
+            rect().maybe_child(content(model, target)),
+        )
+    }
+}
+
+fn content(model: &Model, target: DrawingTarget) -> Option<Rect> {
     let panel = model.drawing_panel()?;
     let drawing = model.selected_object()?.as_drawing()?;
     let (name, description) = title(model, drawing);
     Some(
         rect()
-            .a11y_role(AccessibilityRole::Group)
-            .a11y_alt(OPTIONS)
             .width(Size::fill())
-            .height(Size::flex(1.))
-            .background((38, 38, 38))
-            .child(
-                ScrollView::new()
-                    .width(Size::fill())
-                    .height(Size::fill())
-                    .child(
-                        rect()
-                            .width(Size::fill())
-                            .padding(8.)
-                            .spacing(6.)
-                            .child(label().font_weight(FontWeight::BOLD).text(name))
-                            .maybe_child(
-                                (!description.is_empty()).then(|| label().text(description)),
-                            )
-                            .maybe_child(reason(panel).map(|reason| label().text(reason)))
-                            .children(panel_errors(panel))
-                            .children(inputs(drawing.id(), panel, target)),
-                    ),
-            ),
+            .padding(8.)
+            .spacing(6.)
+            .child(label().font_weight(FontWeight::BOLD).text(name))
+            .maybe_child((!description.is_empty()).then(|| label().text(description)))
+            .maybe_child(reason(panel).map(|reason| label().text(reason)))
+            .children(panel_errors(panel))
+            .children(inputs(drawing.id(), panel, target)),
     )
 }
 
@@ -271,7 +298,7 @@ fn errors_of(failure: Option<&DrawFailure>, name: &str) -> Vec<String> {
 
 fn error_label(message: &str) -> Element {
     label()
-        .color((255, 120, 120))
+        .color((200, 0, 0))
         .width(Size::fill())
         .text(message.to_owned())
         .into_element()
