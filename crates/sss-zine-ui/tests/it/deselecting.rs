@@ -87,6 +87,10 @@ fn deselect_button_is_right_of_the_objects_label_at_the_top_of_the_panel() {
     let deselect = button(&runner, DESELECT).area;
     let empty = label_area(&runner, |text| text == "オブジェクトはありません").unwrap();
     assert!(panel.left <= title.left && title.right() <= deselect.left);
+    assert!(
+        title.left - panel.left < deselect.width,
+        "{title:?} {panel:?}"
+    );
     assert!(deselect.right() <= panel.right(), "{deselect:?} {panel:?}");
     assert!(deselect.top <= title.center().1 && title.center().1 <= deselect.bottom());
     assert!(panel.top <= deselect.top && deselect.bottom() <= empty.top);

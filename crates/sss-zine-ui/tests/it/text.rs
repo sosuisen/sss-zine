@@ -7,8 +7,8 @@ use tempfile::TempDir;
 use super::format_dialog::close_dialog;
 use super::selection::frame_areas;
 use super::sheet_view::{
-    Area, area_of, assert_near, drop_files, label_area, plain_png, png, sheet_area, show_sheet,
-    wait_for_color,
+    Area, area_of, assert_near, drop_files, label_area, named_areas, plain_png, png, sheet_area,
+    show_sheet, wait_for_color,
 };
 
 const ADD_TEXT: &str = "テキストを追加";
@@ -80,6 +80,11 @@ fn add_text_button_is_in_the_toolbar_and_not_in_the_object_panel() {
     assert!(toolbar.left <= button.left && button.right() <= toolbar.right());
     assert!(toolbar.top <= button.top && button.bottom() <= toolbar.bottom());
     assert!(button.right() <= panel.left, "{button:?} {panel:?}");
+    let in_panel: Vec<Area> = named_areas(&runner, ADD_TEXT)
+        .into_iter()
+        .filter(|area| area.right() > panel.left)
+        .collect();
+    assert!(in_panel.is_empty(), "{in_panel:?}");
 }
 
 // ボタンを押して文字を打つと、文字が、台紙の中央の枠の左上から、幅400pxで表示される。文字の高さは、1行の高さである。

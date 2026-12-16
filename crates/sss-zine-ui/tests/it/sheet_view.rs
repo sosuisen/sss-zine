@@ -324,6 +324,16 @@ pub(super) fn label_area(runner: &TestingRunner, is_wanted: impl Fn(&str) -> boo
     })
 }
 
+pub(super) fn named_areas(runner: &TestingRunner, name: &str) -> Vec<Area> {
+    runner.find_many(|node, element| {
+        let accessibility = element.accessibility();
+        let is_icon = accessibility.builder.role() == AccessibilityRole::SvgRoot
+            && accessibility.builder.label() == Some(name);
+        let is_label = Label::try_downcast(element).is_some_and(|label| label.text == name);
+        (is_icon || is_label).then(|| area_of(&node))
+    })
+}
+
 pub(super) fn sheet_area(runner: &TestingRunner) -> Area {
     runner
         .find(|node, element| {

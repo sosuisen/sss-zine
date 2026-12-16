@@ -74,6 +74,7 @@ fn first_place_stays_inside_the_smallest_window() {
     assert!(dialog.top >= toolbar.bottom(), "{dialog:?} {toolbar:?}");
     for name in [TITLE, "閉じる"] {
         let area = label_area(&runner, |text| text == name).expect(name);
+        assert!(area.left >= 0. && area.top >= 0., "{area:?}");
         assert!(
             area.bottom() <= window.1 && area.right() <= window.0,
             "{area:?}"
