@@ -48,6 +48,7 @@ mod save_key;
 mod saving;
 mod scrolling;
 mod selection;
+mod shadow_color;
 mod sheet_settings;
 mod sheet_size_dialog;
 mod sheet_thumbnail;
