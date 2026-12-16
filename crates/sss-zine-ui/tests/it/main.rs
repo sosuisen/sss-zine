@@ -27,6 +27,7 @@ mod file_menu;
 mod font_family;
 mod font_size;
 mod format_dialog;
+mod format_place;
 mod format_shadow;
 mod format_spacing;
 mod icon_buttons;
