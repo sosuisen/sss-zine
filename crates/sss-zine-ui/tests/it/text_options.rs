@@ -6,6 +6,7 @@ use super::format_dialog::{choice, close_dialog, is_dialog_shown, press_deselect
 use super::format_spacing::dialog_area;
 use super::saving::{FakeDialog, show};
 use super::selection::click_item;
+use super::sheet_size_dialog::group_area;
 use super::sheet_view::{Area, area_of, drop_files, label_area, png, sheet_area};
 use super::text::{add_sample_text, click, items};
 
@@ -192,4 +193,39 @@ fn options_button_of_an_unselected_item_selects_it_and_shows_the_dialog() {
     let selected: Vec<bool> = items(&runner).iter().map(|item| item.is_selected).collect();
     assert_eq!(selected, [false, true]);
     assert!(is_dialog_shown(&runner));
+}
+
+fn font_menu_area(runner: &TestingRunner) -> Area {
+    runner
+        .find(|node, element| {
+            (element.accessibility().builder.role() == AccessibilityRole::ComboBox)
+                .then(|| area_of(&node))
+        })
+        .expect("missing the font menu")
+}
+
+// ダイアログの上の部分に、上から、フォントのメニュー、フォントサイズの入力欄、文字の色の欄の順に並ぶ。どれもダイアログの中にあり、太字の欄より上にある。文字の色の見本のボタンは、色のコードの欄の左の、同じ行にある。
+#[test]
+fn dialog_has_the_font_the_font_size_and_the_text_color_above_the_bold_control() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+    add_sample_text(&mut runner);
+    let dialog = dialog_area(&runner);
+    let bold = choice(&runner, "太字")
+        .expect("missing the bold control")
+        .area;
+
+    let menu = font_menu_area(&runner);
+    let size = group_area(&runner, "フォントサイズ").expect("missing the font size field");
+    let code = group_area(&runner, "文字の色のコード").expect("missing the color code field");
+    let swatch = buttons_named(&runner, "文字の色")[0];
+
+    for area in [menu, size, code, swatch] {
+        assert!(is_inside(area, dialog), "{area:?} {dialog:?}");
+    }
+    assert!(menu.bottom() <= size.top, "{menu:?} {size:?}");
+    assert!(size.bottom() <= code.top, "{size:?} {code:?}");
+    assert!(code.bottom() <= bold.top, "{code:?} {bold:?}");
+    assert!(swatch.right() <= code.left, "{swatch:?} {code:?}");
+    assert!(code.top < swatch.center().1 && swatch.center().1 < code.bottom());
 }
