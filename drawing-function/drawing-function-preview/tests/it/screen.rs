@@ -831,6 +831,12 @@ fn wait_for_label(runner: &mut TestingRunner, text: &str) -> Area {
     label_area(runner, text)
 }
 
+fn assert_no_call(runner: &mut TestingRunner, fake: &Fake) {
+    runner.poll(Duration::from_millis(10), Duration::from_millis(100));
+    let call = fake.calls.recv_timeout(Duration::from_millis(200));
+    assert!(call.is_err(), "the exporter was called with {call:?}");
+}
+
 fn in_column(area: &Area) -> bool {
     area.left >= COLUMN_LEFT && area.right() <= WINDOW.0 && area.width > 0. && area.height > 0.
 }
@@ -912,7 +918,7 @@ fn a_refused_destination_shows_an_error_and_its_button_does_not_call_the_exporte
     );
     assert!(export_area(&runner).bottom() <= label_area(&runner, "見本").top);
     press_export(&mut runner);
-    assert!(fake.calls.try_recv().is_err());
+    assert_no_call(&mut runner, &fake);
     assert!(label_areas(&runner, BUILDING).is_empty());
 
     retype(&mut runner, "Export", "stars");
@@ -938,7 +944,7 @@ fn pressing_export_calls_the_exporter_once_and_shows_building_and_then_the_copie
         "{building:?}"
     );
     press_export(&mut runner);
-    assert!(fake.calls.try_recv().is_err());
+    assert_no_call(&mut runner, &fake);
 
     let file = plugins().join("shapes").join("stars").join("sample.wasm");
     fake.results.send(Ok(file.clone())).unwrap();
@@ -950,7 +956,7 @@ fn pressing_export_calls_the_exporter_once_and_shows_building_and_then_the_copie
     );
     assert!(label_areas(&runner, BUILDING).is_empty());
     assert!(export_area(&runner).bottom() <= label_area(&runner, "見本").top);
-    assert!(fake.calls.try_recv().is_err());
+    assert_no_call(&mut runner, &fake);
     press_export(&mut runner);
     assert_eq!(fake.calls.recv_timeout(WAIT).unwrap(), "shapes/stars");
 }
@@ -982,4 +988,21 @@ fn a_failed_export_shows_its_reason_wrapped_inside_the_column() {
     assert!(export_area(&runner).bottom() <= label_area(&runner, "見本").top);
     press_export(&mut runner);
     assert_eq!(fake.calls.recv_timeout(WAIT).unwrap(), "");
+}
+
+// 画面が描き直される前に「Export」を2回押しても、エクスポートは1回しか始まらない。
+#[test]
+fn two_presses_before_the_screen_is_drawn_again_start_one_export() {
+    let (mut runner, fake) = show_export();
+    let at = label_area(&runner, "Export").center();
+    let at = (f64::from(at.0), f64::from(at.1));
+
+    for _ in 0..2 {
+        runner.press_cursor(at);
+        runner.release_cursor(at);
+    }
+    runner.poll(Duration::from_millis(10), Duration::from_millis(100));
+
+    assert_eq!(fake.calls.recv_timeout(WAIT).unwrap(), "");
+    assert_no_call(&mut runner, &fake);
 }
