@@ -17,6 +17,7 @@ const HUE: &str = "色相";
 const HEX: &str = "HEX";
 const TEXT_COLOR: &str = "文字の色";
 const TEXT_COLOR_CODE: &str = "文字の色のコード";
+const KNOB_REACH: i64 = 7;
 
 pub(super) fn button_area(runner: &TestingRunner, name: &str) -> Area {
     runner
@@ -29,15 +30,31 @@ pub(super) fn button_area(runner: &TestingRunner, name: &str) -> Area {
         .unwrap_or_else(|| panic!("missing the button: {name}"))
 }
 
+fn slider(runner: &TestingRunner, name: &str) -> Option<Area> {
+    runner.find(|node, element| {
+        let accessibility = element.accessibility();
+        (accessibility.builder.role() == AccessibilityRole::Slider
+            && accessibility.builder.label() == Some(name))
+        .then(|| area_of(&node))
+    })
+}
+
 fn slider_area(runner: &TestingRunner, name: &str) -> Area {
-    runner
-        .find(|node, element| {
-            let accessibility = element.accessibility();
-            (accessibility.builder.role() == AccessibilityRole::Slider
-                && accessibility.builder.label() == Some(name))
-            .then(|| area_of(&node))
+    slider(runner, name).unwrap_or_else(|| panic!("missing the slider: {name}"))
+}
+
+fn brightness_around(runner: &mut TestingRunner, (x, y): (f32, f32)) -> Vec<u32> {
+    let picture = image::load_from_memory(runner.render().as_bytes())
+        .unwrap()
+        .to_rgb8();
+    let (x, y) = (x as i64, y as i64);
+    (-KNOB_REACH..=KNOB_REACH)
+        .flat_map(|dy| (-KNOB_REACH..=KNOB_REACH).map(move |dx| (x + dx, y + dy)))
+        .map(|(x, y)| {
+            let [red, green, blue] = picture.get_pixel(x as u32, y as u32).0;
+            (u32::from(red) + u32::from(green) + u32::from(blue)) / 3
         })
-        .unwrap_or_else(|| panic!("missing the slider: {name}"))
+        .collect()
 }
 
 pub(super) fn type_in_panel(runner: &mut TestingRunner, name: &str, text: &str) {
@@ -364,4 +381,76 @@ fn pressing_a_quiet_part_of_the_panel_keeps_it_open() {
     click(&mut runner, name.center());
 
     assert!(panel_area(&runner).is_some());
+}
+
+// 白のとき、R、G、Bのスライダーのつまみは右の端にあり、白い帯と白いパネルの上でも、暗い輪で見える。
+#[test]
+fn knobs_of_the_rgb_sliders_are_seen_on_white() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    let swatch = button_area(&runner, TEXT_COLOR);
+    click(&mut runner, swatch.center());
+
+    type_in_panel(&mut runner, HEX, "ffffff");
+
+    for name in ["Rのスライダー", "Gのスライダー", "Bのスライダー"] {
+        let slider = slider_area(&runner, name);
+        let around = brightness_around(&mut runner, (slider.right(), slider.center().1));
+        let darkest = around.into_iter().min().unwrap();
+        assert!(darkest < 160, "{name}: {darkest}");
+    }
+}
+
+// 黒のとき、R、G、Bのスライダーのつまみは左の端にあり、黒い帯の上でも、明るい輪で見える。
+#[test]
+fn knobs_of_the_rgb_sliders_are_seen_on_black() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    let swatch = button_area(&runner, TEXT_COLOR);
+
+    click(&mut runner, swatch.center());
+
+    for name in ["Rのスライダー", "Gのスライダー", "Bのスライダー"] {
+        let slider = slider_area(&runner, name);
+        let inside = (slider.left + 4., slider.center().1);
+        let color = super::sheet_view::painted_color(&mut runner, inside);
+        assert!(color.iter().all(|part| *part > 200), "{name}: {color:?}");
+    }
+}
+
+// H、S、Vの数の欄は、色相の帯のすぐ下に、左からこの順に、1行に並ぶ。R、G、Bの行は、その下にある。
+#[test]
+fn hue_saturation_and_value_fields_are_in_one_row_under_the_hue_bar() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    let swatch = button_area(&runner, TEXT_COLOR);
+
+    click(&mut runner, swatch.center());
+
+    let hue = group_area(&runner, HUE).expect("missing the hue bar");
+    let [h, s, v] = ["H", "S", "V"].map(|name| input(&runner, name).area);
+    let red = input(&runner, "R").area;
+    assert!(h.top >= hue.bottom(), "{h:?} {hue:?}");
+    assert!((h.top - s.top).abs() < 1. && (s.top - v.top).abs() < 1.);
+    assert!(
+        h.right() <= s.left && s.right() <= v.left,
+        "{h:?} {s:?} {v:?}"
+    );
+    assert!(red.top >= h.bottom(), "{red:?} {h:?}");
+}
+
+// R、G、Bにはスライダーがあり、H、S、Vにはスライダーがない。
+#[test]
+fn only_red_green_and_blue_have_sliders() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    let swatch = button_area(&runner, TEXT_COLOR);
+
+    click(&mut runner, swatch.center());
+
+    let with_slider: Vec<&str> = ["R", "G", "B", "H", "S", "V"]
+        .into_iter()
+        .filter(|name| slider(&runner, &format!("{name}のスライダー")).is_some())
+        .collect();
+    assert_eq!(with_slider, ["R", "G", "B"]);
 }
