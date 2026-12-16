@@ -42,7 +42,7 @@ fn the_sample_of_the_sdk_is_built_checked_and_written_under_the_package_name() {
     assert_eq!(metadata.name, "見本 \"Sample\"");
 }
 
-// 見本の確かめは、既定値でない組のバリデーションエラーを、失敗にしない。
+// 見本の確かめは、既定値でない組のバリデーションエラーを、失敗にしない。初期値の引数で、4つの枠の大きさでも描く。
 #[test]
 fn the_check_of_the_sample_does_not_fail_for_a_refusal_of_a_set_that_is_not_the_defaults() {
     let checked = check(&component(&sample()).unwrap()).unwrap();
@@ -50,6 +50,7 @@ fn the_check_of_the_sample_does_not_fail_for_a_refusal_of_a_set_that_is_not_the_
     assert_eq!(checked.name, "見本 \"Sample\"");
     assert_eq!(checked.sets, 8);
     assert_eq!(checked.refused, 1);
+    assert_eq!(checked.frames, 4);
 }
 
 // Cargoのパッケージのないフォルダーは、ビルドで止まる。出力のフォルダーは作られない。
