@@ -14,7 +14,6 @@ const NOT_DRAWN: &str = "図形を描けませんでした。";
 const DISABLED_COLOR: (u8, u8, u8) = (160, 160, 160);
 const OPENS_A_SUBMENU: &str = "サブメニューを開く";
 const MARK_SIZE: f32 = 12.;
-const ITEM_PADDING: (f32, f32) = (8., 14.);
 const MARK_ROOM: f32 = 24.;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -158,25 +157,37 @@ fn folder_label(name: String) -> Rect {
         .child(rect().width(Size::px(MARK_ROOM)))
 }
 
-fn folder_mark() -> Rect {
+fn folder_mark(name: &str) -> Rect {
+    let padding = MenuItem::new().get_padding();
     rect()
         .position(
             Position::new_absolute()
-                .top(ITEM_PADDING.0)
-                .right(ITEM_PADDING.1),
+                .top(padding.top())
+                .right(padding.right()),
         )
         .horizontal()
         .cross_align(Alignment::Center)
         .interactive(false)
-        .child(label().width(Size::px(0.)).max_lines(1).text(" "))
-        .child(icon(Icon::Submenu, MARK_SIZE).a11y_alt(OPENS_A_SUBMENU))
+        .child(
+            label()
+                .width(Size::px(0.))
+                .max_lines(1)
+                .text(name.to_owned()),
+        )
+        .child(
+            icon(Icon::Submenu, MARK_SIZE)
+                .theme_color()
+                .a11y_alt(OPENS_A_SUBMENU),
+        )
 }
 
 fn entry_element(entry: Entry, actions: Actions, inside: &PressedInside) -> Element {
-    let mark = matches!(entry, Entry::Folder(..)).then(folder_mark);
+    let mark = match &entry {
+        Entry::Folder(name, _) => Some(folder_mark(name)),
+        Entry::Function { .. } => None,
+    };
     let item = match entry {
         Entry::Function { plugin, name } => MenuItem::new()
-            .padding(ITEM_PADDING)
             .on_press({
                 let name = name.clone();
                 move |_| actions.choose(plugin.clone(), name.clone())
