@@ -223,7 +223,6 @@ pub(crate) fn object_panel(
                         drawing_item(
                             drawing,
                             handles.painter_of(drawing, Place::Thumbnail, BitmapLimit::on_screen()),
-                            options_button(id, true, panel, (store, dispatcher, dialogs)),
                             delete,
                         ),
                     ),
@@ -473,26 +472,6 @@ fn delete_button(
     .into_element()
 }
 
-fn options_button(
-    id: ObjectId,
-    is_drawing: bool,
-    panel: PanelState,
-    (store, dispatcher, dialogs): (State<Store>, State<Dispatcher>, State<FileDialogs>),
-) -> Element {
-    ItemButton {
-        icon: Icon::Options,
-        name: OPTIONS,
-        on_press: EventHandler::new(move |()| {
-            let selected = store.peek().model().selected_object().map(Object::id);
-            if selected != Some(id) {
-                send(store, dispatcher, dialogs, click_event(id, is_drawing));
-            }
-            panel.options.open();
-        }),
-    }
-    .into_element()
-}
-
 fn click_event(id: ObjectId, is_drawing: bool) -> ModelEvent {
     if is_drawing {
         ModelEvent::DrawingClicked {
@@ -511,19 +490,11 @@ fn image_item(object: &ImageObject, handle: ImageHandle, delete: Element) -> Rec
         .child(item_title(object.file_name(), vec![delete]))
 }
 
-fn drawing_item(
-    object: &DrawingObject,
-    painter: Option<RenderCallback>,
-    options: Element,
-    delete: Element,
-) -> Rect {
+fn drawing_item(object: &DrawingObject, painter: Option<RenderCallback>, delete: Element) -> Rect {
     item_content()
         .spacing(4.)
         .maybe_child(painter.map(drawing_thumbnail))
-        .child(item_title(
-            object.plugin().to_owned(),
-            vec![options, delete],
-        ))
+        .child(item_title(object.plugin().to_owned(), vec![delete]))
 }
 
 fn thumbnail(handle: ImageHandle) -> Image {

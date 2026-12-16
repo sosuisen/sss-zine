@@ -21,7 +21,7 @@ use super::selection::click_item;
 use super::sheet_size_dialog::group_area;
 use super::sheet_view::{Area, area_of, label_area, show_sheet, show_sheet_with_dialogs};
 use super::text::{click, items, labelled_areas, press_add_text};
-use super::text_options::{buttons_in, press_options, press_top_options, top_options};
+use super::text_options::{buttons_in, press_top_options, top_options};
 
 const DIALOG: &str = "描画オプション";
 const DESCRIPTION: &str = "Does what the test asks for.";
@@ -183,18 +183,19 @@ fn drawing_item_has_only_a_delete_button() {
     assert_eq!(buttons, ["削除"]);
 }
 
-// 選択していない描画オブジェクトの項目の「オプション」を押すと、その描画オブジェクトが選択され、ダイアログが出る。
+// 描画オブジェクトの選択を外すと、いちばん上の「オプション」は、押せない形になる。押しても、描画オブジェクトは選択されず、ダイアログも出ない。
 #[test]
-fn options_button_of_an_unselected_drawing_selects_it_and_shows_the_dialog() {
+fn top_options_button_does_nothing_while_the_drawing_is_not_selected() {
     let dir = TempDir::new().unwrap();
     let mut runner = with_drawing(&dir);
+    close_dialog(&mut runner);
     press_deselect(&mut runner);
+    assert!(!top_options(&runner).is_enabled);
+
+    press_top_options(&mut runner);
+
+    assert!(!items(&runner)[0].is_selected);
     assert!(options_dialog(&runner).is_none());
-
-    press_options(&mut runner, 0);
-
-    assert!(items(&runner)[0].is_selected);
-    assert!(options_dialog(&runner).is_some());
 }
 
 // 「描画オプション」のダイアログが出ている間は、いちばん上の「オプション」は、押せない形である。「×」で閉じると押せる形になり、押すと、ダイアログがまた出て、押せない形に戻る。選択は、そのままである。
