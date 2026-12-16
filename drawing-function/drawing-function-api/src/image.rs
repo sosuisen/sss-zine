@@ -66,7 +66,7 @@ fn jpeg(reader: &mut Reader) -> Option<(u64, u64)> {
                 return pair(u16::from_be_bytes([w0, w1]), u16::from_be_bytes([h0, h1]));
             }
             0x01 | 0xd0..=0xd7 => {}
-            0xd8..=0xda => return None,
+            0x00 | 0xd8..=0xda => return None,
             _ => {
                 let length = u16::from_be_bytes(reader.bytes()?);
                 reader.skip(usize::from(length.checked_sub(2)?))?;
@@ -89,10 +89,37 @@ fn bmp(reader: &mut Reader) -> Option<(u64, u64)> {
 }
 
 fn gif(reader: &mut Reader) -> Option<(u64, u64)> {
-    let [b'F', b'8', b'7' | b'9', b'a', w0, w1, h0, h1] = reader.bytes()? else {
+    let [b'F', b'8', b'7' | b'9', b'a', w0, w1, h0, h1, packed, _, _] = reader.bytes()? else {
         return None;
     };
-    pair(u16::from_le_bytes([w0, w1]), u16::from_le_bytes([h0, h1]))
+    if packed & 0x80 != 0 {
+        reader.skip(3 << ((packed & 7) + 1))?;
+    }
+    loop {
+        match reader.bytes()? {
+            [0x21] => {
+                reader.skip(1)?;
+                loop {
+                    let [size] = reader.bytes()?;
+                    if size == 0 {
+                        break;
+                    }
+                    reader.skip(usize::from(size))?;
+                }
+            }
+            [0x2c] => {
+                let [l0, l1, t0, t1, fw0, fw1, fh0, fh1] = reader.bytes()?;
+                let reach = |start: [u8; 2], length: [u8; 2]| {
+                    u32::from(u16::from_le_bytes(start)) + u32::from(u16::from_le_bytes(length))
+                };
+                return pair(
+                    reach([l0, l1], [fw0, fw1]).max(u32::from(u16::from_le_bytes([w0, w1]))),
+                    reach([t0, t1], [fh0, fh1]).max(u32::from(u16::from_le_bytes([h0, h1]))),
+                );
+            }
+            _ => return None,
+        }
+    }
 }
 
 fn webp(reader: &mut Reader) -> Option<(u64, u64)> {

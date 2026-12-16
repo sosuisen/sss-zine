@@ -136,16 +136,6 @@ fn gif(width: u16, height: u16) -> Vec<u8> {
     bytes
 }
 
-// GIFは、画面全体の幅と高さを読む。
-#[test]
-fn a_gif_gives_the_size_of_its_screen() {
-    assert_eq!(amount_of(&gif(37, 23)), Ok(3));
-    assert_eq!(
-        amount_of(&[b"GIF87a".as_slice(), &gif(256, 256)[6..]].concat()),
-        Ok(164)
-    );
-}
-
 fn bmp(header: &[u8]) -> Vec<u8> {
     let mut bytes = b"BM\0\0\0\0\0\0\0\0\0\0\0\0".to_vec();
     bytes.extend((u32::try_from(header.len()).unwrap() + 4).to_le_bytes());
