@@ -55,38 +55,55 @@ impl Frame {
     }
 }
 
-fn file_with_a_drawing(
+fn file_with_a_drawing(dir: &Path, sheet: (u32, u32), frame: Frame, svg: &str) -> PathBuf {
+    file_with_drawings(dir, sheet, &[(frame, svg)])
+}
+
+fn file_with_drawings(
     dir: &Path,
     (sheet_width, sheet_height): (u32, u32),
-    frame: Frame,
-    svg: &str,
+    drawings: &[(Frame, &str)],
 ) -> PathBuf {
-    let Frame {
-        x,
-        y,
-        width,
-        height,
-    } = frame;
-    let manifest = format!(
-        r#"{{
-        "version": 1,
-        "sheet": {{ "width": {sheet_width}, "height": {sheet_height} }},
-        "objects": [{{
+    let objects: Vec<String> = drawings
+        .iter()
+        .enumerate()
+        .map(|(index, (frame, _))| {
+            let Frame {
+                x,
+                y,
+                width,
+                height,
+            } = frame;
+            format!(
+                r#"{{
             "type": "drawing",
             "x": {x}, "y": {y}, "width": {width}, "height": {height},
             "plugin": "shapes/sample.wasm",
             "plugin_version": 1,
             "arguments": [],
-            "file": "drawings/1.svg"
-        }}]
-    }}"#
+            "file": "drawings/{}.svg"
+        }}"#,
+                index + 1
+            )
+        })
+        .collect();
+    let manifest = format!(
+        r#"{{
+        "version": 1,
+        "sheet": {{ "width": {sheet_width}, "height": {sheet_height} }},
+        "objects": [{}]
+    }}"#,
+        objects.join(",")
     );
     let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
     let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
     zip.start_file("manifest.json", options).unwrap();
     zip.write_all(manifest.as_bytes()).unwrap();
-    zip.start_file("drawings/1.svg", options).unwrap();
-    zip.write_all(svg.as_bytes()).unwrap();
+    for (index, (_, svg)) in drawings.iter().enumerate() {
+        zip.start_file(format!("drawings/{}.svg", index + 1), options)
+            .unwrap();
+        zip.write_all(svg.as_bytes()).unwrap();
+    }
     let path = dir.join("drawing.zine");
     fs::write(&path, zip.finish().unwrap().into_inner()).unwrap();
     path
@@ -1005,4 +1022,46 @@ fn drawing_of_an_amount_over_500_is_painted_through_a_bitmap() {
     runner.render();
     assert_eq!(direct_paints(), paints);
     assert!(bitmap_draws() > bitmaps);
+}
+
+fn opened_with_drawings(dir: &TempDir, drawings: &[(Frame, &str)]) -> TestingRunner {
+    let dialog = FakeDialog::opening(file_with_drawings(dir.path(), SHEET, drawings));
+    let mut runner = show_sheet_with_dialogs(dir.path(), WINDOW, (600, 400), 1., dialog.dialogs());
+    press_open(&mut runner);
+    assert_eq!(items(&runner).len(), drawings.len());
+    runner
+}
+
+fn five_drawings_of_500_and(last: Option<&str>) -> Vec<(Frame, String)> {
+    let mut drawings = vec![(FRAME, svg_of_amount(500)); 5];
+    drawings.extend(last.map(|svg| (FRAME, svg.to_owned())));
+    drawings
+}
+
+fn borrowed(drawings: &[(Frame, String)]) -> Vec<(Frame, &str)> {
+    drawings
+        .iter()
+        .map(|(frame, svg)| (*frame, svg.as_str()))
+        .collect()
+}
+
+// 表示している台紙の、軽い描画オブジェクトの描く量の合計が2500を超えると、すべてがビットマップに描かれ、窓に直接は描かれない。描く量が500の5つと、1の1つで、合計は2501である。
+#[test]
+fn light_drawings_of_a_total_amount_over_2500_are_all_painted_through_bitmaps() {
+    let dir = TempDir::new().unwrap();
+    let empty = svg_of("");
+    assert_eq!(check_svg_limits(&empty), Ok(1));
+    let drawings = five_drawings_of_500_and(Some(&empty));
+    let paints = direct_paints();
+    let bitmaps = bitmap_draws();
+
+    let mut runner = opened_with_drawings(&dir, &borrowed(&drawings));
+
+    assert!(red_on_the_screen(&mut runner) > 0);
+    assert_eq!(direct_paints(), paints);
+    assert!(
+        bitmap_draws() >= bitmaps + 6,
+        "{}",
+        bitmap_draws() - bitmaps
+    );
 }
