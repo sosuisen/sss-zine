@@ -1301,6 +1301,7 @@ dependencies = [
  "drawing-function-sdk",
  "flate2",
  "freya",
+ "freya-skia-safe",
  "freya-testing",
  "image",
 ]
