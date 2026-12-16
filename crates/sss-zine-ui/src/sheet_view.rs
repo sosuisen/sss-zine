@@ -468,23 +468,28 @@ impl SheetViewState {
     }
 
     fn resize_selected(mut self, handle: ResizeHandle, to: (f32, f32), ratio: (u32, u32)) {
+        let keeps_ratio =
+            *self.moves.is_shift_held.peek() == self.store.peek().model().shift_keeps_ratio();
         if self.is_drawing_selected() {
-            send_to_drawing(
-                self.store,
-                self.dispatcher,
-                self.dialogs,
+            let event = if keeps_ratio {
                 DrawingSelectedEvent::Resized {
                     handle,
                     x: to.0,
                     y: to.1,
                     ratio,
-                },
-            );
+                }
+            } else {
+                DrawingSelectedEvent::ResizedFreely {
+                    handle,
+                    x: to.0,
+                    y: to.1,
+                }
+            };
+            send_to_drawing(self.store, self.dispatcher, self.dialogs, event);
             return;
         }
         let dispatcher = self.dispatcher.peek();
         let mut store = self.store.write();
-        let keeps_ratio = *self.moves.is_shift_held.peek() == store.model().shift_keeps_ratio();
         if let Some(mut image) = dispatcher.selected_image(&mut store) {
             let event = if keeps_ratio {
                 ImageSelectedEvent::Resized {
