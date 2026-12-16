@@ -92,6 +92,12 @@ jobs:
         if: needs.changes.outputs.needed == 'true'
         run: cargo clippy --workspace --all-targets -- -D warnings
 
+      # The step above builds the tests, which turn on the `testing` feature of sss-zine-ui.
+      # This step checks the code as the app builds it, without that feature.
+      - name: Run Clippy without the tests
+        if: needs.changes.outputs.needed == 'true'
+        run: cargo clippy --workspace -- -D warnings
+
       # The glue of the SDK is only built for a plugin file. The step above does not see it.
       - name: Run Clippy on the plugin side of the SDK
         if: needs.changes.outputs.needed == 'true'
@@ -128,6 +134,12 @@ jobs:
       - name: Run Clippy
         if: needs.changes.outputs.needed == 'true'
         run: cargo clippy --workspace --all-targets -- -D warnings
+
+      # The step above builds the tests, which turn on the `testing` feature of sss-zine-ui.
+      # This step checks the code as the app builds it, without that feature.
+      - name: Run Clippy without the tests
+        if: needs.changes.outputs.needed == 'true'
+        run: cargo clippy --workspace -- -D warnings
 
       # The glue of the SDK is only built for a plugin file. The step above does not see it.
       - name: Run Clippy on the plugin side of the SDK
@@ -177,6 +189,12 @@ jobs:
       - name: Run Clippy
         if: needs.changes.outputs.needed == 'true'
         run: cargo clippy --workspace --all-targets -- -D warnings
+
+      # The step above builds the tests, which turn on the `testing` feature of sss-zine-ui.
+      # This step checks the code as the app builds it, without that feature.
+      - name: Run Clippy without the tests
+        if: needs.changes.outputs.needed == 'true'
+        run: cargo clippy --workspace -- -D warnings
 
       # The glue of the SDK is only built for a plugin file. The step above does not see it.
       - name: Run Clippy on the plugin side of the SDK

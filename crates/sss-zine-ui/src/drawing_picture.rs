@@ -1,9 +1,4 @@
-use std::{
-    cell::{Cell, RefCell},
-    collections::HashMap,
-    mem,
-    rc::Rc,
-};
+use std::{cell::RefCell, collections::HashMap, mem, rc::Rc};
 
 use freya::{
     engine::prelude::{
@@ -157,7 +152,8 @@ impl Painting {
         {
             return Some(bitmap.clone());
         }
-        BITMAP_DRAWS.set(BITMAP_DRAWS.get() + 1);
+        #[cfg(feature = "testing")]
+        counts::BITMAP_DRAWS.set(counts::BITMAP_DRAWS.get() + 1);
         let info = ImageInfo::new_n32_premul((width, height), None);
         let mut surface = canvas
             .new_surface(&info, None)
@@ -186,23 +182,32 @@ fn fitted((width, height): (f32, f32), (area_width, area_height): (f32, f32)) ->
     (width * ratio, height * ratio)
 }
 
-thread_local! {
-    static SVG_READS: Cell<usize> = const { Cell::new(0) };
-    static BITMAP_DRAWS: Cell<usize> = const { Cell::new(0) };
+#[cfg(feature = "testing")]
+mod counts {
+    use std::cell::Cell;
+
+    thread_local! {
+        pub(super) static SVG_READS: Cell<usize> = const { Cell::new(0) };
+        pub(super) static BITMAP_DRAWS: Cell<usize> = const { Cell::new(0) };
+    }
+
+    /// Returns how many times the screens on this thread have drawn the bitmap of a drawing object.
+    pub fn bitmap_draws() -> usize {
+        BITMAP_DRAWS.get()
+    }
+
+    /// Returns how many times the screens on this thread have read the SVG of a drawing object.
+    pub fn svg_reads() -> usize {
+        SVG_READS.get()
+    }
 }
 
-/// Returns how many times the screens on this thread have drawn the bitmap of a drawing object.
-pub fn bitmap_draws() -> usize {
-    BITMAP_DRAWS.get()
-}
-
-/// Returns how many times the screens on this thread have read the SVG of a drawing object.
-pub fn svg_reads() -> usize {
-    SVG_READS.get()
-}
+#[cfg(feature = "testing")]
+pub use counts::{bitmap_draws, svg_reads};
 
 fn read_svg(svg: &str) -> Option<Painting> {
-    SVG_READS.set(SVG_READS.get() + 1);
+    #[cfg(feature = "testing")]
+    counts::SVG_READS.set(counts::SVG_READS.get() + 1);
     let dom = Dom::from_str(svg, EmbeddedImages).ok()?;
     let mut root = dom.root();
     let size = Some(root.intrinsic_size()).filter(|size| !size.is_empty())?;
