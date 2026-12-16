@@ -12,7 +12,7 @@ use super::sheet_view::{Area, area_of, label_area, show_sheet_with_exit};
 use super::text::{add_sample_text, click, press_add_text};
 use super::typing::shown_texts;
 
-const QUESTION: &str = "保存していない変更があります。保存しますか。";
+const QUESTION: &str = "保存していない変更があります。保存しますか？";
 const SAVE: &str = "保存";
 const DISCARD: &str = "保存しない";
 const CANCEL: &str = "キャンセル";
@@ -144,6 +144,89 @@ fn the_question_has_three_buttons() {
     for text in [SAVE, DISCARD, CANCEL] {
         assert!(has_label(&launched.runner, text), "{text}");
     }
+}
+
+fn answer_button(runner: &TestingRunner, text: &str) -> Area {
+    let center = lowest_label(runner, text).center();
+    runner
+        .find_many(|node, element| {
+            (element.accessibility().builder.role() == AccessibilityRole::Button)
+                .then(|| area_of(&node))
+        })
+        .into_iter()
+        .find(|button| button.contains(center))
+        .unwrap_or_else(|| panic!("missing button: {text}"))
+}
+
+fn question_frame(runner: &TestingRunner) -> Area {
+    let center = lowest_label(runner, QUESTION).center();
+    runner
+        .find_many(|node, element| {
+            Rect::try_downcast(element)
+                .filter(|rect| rect.style.background == Fill::from(Color::WHITE))
+                .map(|_| area_of(&node))
+        })
+        .into_iter()
+        .filter(|frame| frame.contains(center))
+        .min_by(|first, second| first.width.total_cmp(&second.width))
+        .expect("missing the frame of the question")
+}
+
+fn holds(outer: &Area, inner: &Area) -> bool {
+    outer.left <= inner.left
+        && inner.right() <= outer.right()
+        && outer.top <= inner.top
+        && inner.bottom() <= outer.bottom()
+}
+
+// 「保存」「保存しない」「キャンセル」のボタンは、文言の下に、左からこの順で、重ならずに横1行に並ぶ。行は文言の左端から始まり、どのボタンもダイアログの枠の中にある。
+#[test]
+fn the_three_buttons_are_in_one_row_under_the_question() {
+    let dir = TempDir::new().unwrap();
+    let mut launched = launch(&dir, &FakeDialog::default());
+
+    press_new_sheet(&mut launched.runner);
+
+    let runner = &launched.runner;
+    let question = lowest_label(runner, QUESTION);
+    let frame = question_frame(runner);
+    let buttons = [SAVE, DISCARD, CANCEL].map(|text| answer_button(runner, text));
+    for button in &buttons {
+        assert!((button.top - buttons[0].top).abs() <= 1., "{buttons:?}");
+        assert!(question.bottom() <= button.top, "{question:?} {button:?}");
+        assert!(holds(&frame, button), "{frame:?} {button:?}");
+    }
+    for pair in buttons.windows(2) {
+        assert!(pair[0].right() < pair[1].left, "{buttons:?}");
+    }
+    assert!(
+        (buttons[0].left - question.left).abs() <= 1.,
+        "{question:?} {buttons:?}"
+    );
+}
+
+// 文言は、1行で出る。枠の幅は文言に合い、文言の左と右の余白は、上の余白と同じである。
+#[test]
+fn the_question_is_on_one_line_inside_the_frame() {
+    let dir = TempDir::new().unwrap();
+    let mut launched = launch(&dir, &FakeDialog::default());
+
+    press_new_sheet(&mut launched.runner);
+
+    let runner = &launched.runner;
+    let question = lowest_label(runner, QUESTION);
+    let one_line = lowest_label(runner, SAVE);
+    let frame = question_frame(runner);
+    assert!(
+        question.height < one_line.height * 1.5,
+        "{question:?} {one_line:?}"
+    );
+    let padding = question.top - frame.top;
+    let left = question.left - frame.left;
+    let right = frame.right() - question.right();
+    assert!(padding > 0., "{frame:?} {question:?}");
+    assert!((left - padding).abs() <= 1., "{frame:?} {question:?}");
+    assert!((right - padding).abs() <= 1., "{frame:?} {question:?}");
 }
 
 // 「キャンセル」を押すと、ダイアログは閉じ、元の操作は動かない。
