@@ -2,15 +2,18 @@ use std::{
     fs,
     io::{Cursor, Write},
     path::{Path, PathBuf},
+    time::Duration,
 };
 
 use drawing_function_api::{Argument, Value};
 use freya::prelude::{AccessibilityRole, Platform};
 use freya_testing::prelude::*;
 use sss_zine_core::{MAX_SAVE_FILE_SIZE, read_zine};
+use sss_zine_ui::{AppExit, MenuBar, MenuCommand};
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
+use super::color_panel::panel_area;
 use super::drawing_menu::{PANEL, PROBE, PROBE_NAME, open_menu, press, put};
 use super::format_dialog::{close_dialog, drag, press_deselect, press_escape};
 use super::format_spacing::dialog_area as format_dialog_area;
@@ -19,7 +22,10 @@ use super::leaving::{press_discard, press_open};
 use super::saving::{FakeDialog, press_save, show};
 use super::selection::click_item;
 use super::sheet_size_dialog::group_area;
-use super::sheet_view::{Area, area_of, label_area, show_sheet, show_sheet_with_dialogs};
+use super::sheet_view::{
+    Area, area_of, cancelled_dialogs, label_area, show_sheet, show_sheet_with_dialogs,
+    show_sheet_with_menu_bar,
+};
 use super::text::{click, items, labelled_areas, press_add_text};
 use super::text_options::{buttons_in, press_top_options, top_options};
 
@@ -429,7 +435,7 @@ impl Point for Area {
 }
 
 fn color_area(runner: &TestingRunner) -> Area {
-    super::color_panel::panel_area(runner).expect("the color picker is not open");
+    panel_area(runner).expect("the color picker is not open");
     group_area(runner, "彩度と明度").expect("missing the area of colors")
 }
 
@@ -861,4 +867,29 @@ fn long_label_wraps_and_leaves_the_widest_range_inside_the_dialog() {
         options.left <= entry.left && entry.right() <= options.right(),
         "{entry:?}"
     );
+}
+
+// 描画オプションで色を選ぶパネルを開いたまま、アプリの設定のモーダルが開くと、パネルは閉じる。
+#[test]
+fn open_color_panel_closes_when_a_modal_dialog_is_shown() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    let menu_bar = MenuBar::new();
+    let mut runner = show_sheet_with_menu_bar(
+        dir.path(),
+        cancelled_dialogs(),
+        AppExit::new(|| ()),
+        menu_bar.clone(),
+    );
+    open_menu(&mut runner);
+    press(&mut runner, PROBE_NAME);
+    let swatch = swatch(&runner, "Fill");
+    click(&mut runner, swatch.center());
+    assert!(panel_area(&runner).is_some());
+
+    menu_bar.press(MenuCommand::AppSettings);
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+
+    assert!(label_area(&runner, |text| text == "アプリの設定").is_some());
+    assert!(panel_area(&runner).is_none());
 }
