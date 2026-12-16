@@ -8,6 +8,8 @@ use std::{
 
 use drawing_function_preview::export::{Exporter, plugin_folder};
 
+const NOISY: &str = "run --quiet";
+const NOISY_MAIN: &str = "fn main() {\n    for line in 0..5000 {\n        println!(\"out {line} {}\", \"-\".repeat(60));\n        eprintln!(\"err {line} {}\", \"-\".repeat(60));\n    }\n    eprintln!(\"the last line\");\n    std::process::exit(1);\n}\n";
 const SUCCEEDS: &str = "version";
 const FAILS: &str = "run --bin missing";
 const WASM: &[u8] = b"the plugin file";
@@ -31,6 +33,10 @@ impl Scene {
 }
 
 fn scene(name: &str, alias: &str) -> Scene {
+    scene_with(name, alias, "fn main() {}\n")
+}
+
+fn scene_with(name: &str, alias: &str, main: &str) -> Scene {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     let _ = std::fs::remove_dir_all(&folder);
     let package = folder.join("package");
@@ -43,7 +49,7 @@ fn scene(name: &str, alias: &str) -> Scene {
         ),
     )
     .unwrap();
-    std::fs::write(package.join("src/main.rs"), "fn main() {}\n").unwrap();
+    std::fs::write(package.join("src/main.rs"), main).unwrap();
     std::fs::write(
         package.join(".cargo/config.toml"),
         format!("[alias]\nwasm = \"{alias}\"\n"),
@@ -199,4 +205,20 @@ fn the_function_of_an_exporter_is_not_called_for_a_bad_destination() {
     assert!(!called.load(Ordering::SeqCst));
     assert_eq!(exporter.export("shapes"), Ok(PathBuf::new()));
     assert!(called.load(Ordering::SeqCst));
+}
+
+// 標準出力とエラー出力の両方に大量に書いて失敗するビルドでも、エクスポートは止まらず、理由にはエラー出力の終わりの12行だけが残る。
+#[test]
+fn a_build_that_writes_much_to_both_outputs_does_not_hang_and_keeps_the_last_error_lines() {
+    let scene = scene_with("export-noisy", NOISY, NOISY_MAIN);
+
+    let reason = scene.exporter("export-noisy").export("").unwrap_err();
+
+    let lines: Vec<&str> = reason.lines().collect();
+    assert_eq!(lines.len(), 13, "{reason}");
+    assert_eq!(lines[0], "cargo wasm failed.");
+    assert!(reason.contains("\nthe last line"), "{reason}");
+    assert!(reason.contains("\nerr 4999 -"), "{reason}");
+    assert!(!reason.contains("err 4980 "), "{reason}");
+    assert!(!reason.contains("out "), "{reason}");
 }
