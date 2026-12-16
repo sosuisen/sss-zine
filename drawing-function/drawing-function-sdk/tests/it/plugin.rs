@@ -49,7 +49,7 @@ fn an_older_plugin_version_from_the_host_is_incompatible() {
         Err(UsageFailure::Incompatible)
     );
     assert_eq!(
-        host().draw("sample.wasm", 1, &values(3, 2.5, "dashed")),
+        host().draw("sample.wasm", 1, &values(3, 2.5, "dashed"), None),
         Err(DrawFailure::Incompatible)
     );
 }
@@ -59,7 +59,7 @@ fn an_older_plugin_version_from_the_host_is_incompatible() {
 fn draw_in_the_host_gives_the_same_svg_as_the_direct_call_of_the_rust_function() {
     let arguments = values(3, 2.5, "dashed");
 
-    let drawing = host().draw("sample.wasm", 2, &arguments).unwrap();
+    let drawing = host().draw("sample.wasm", 2, &arguments, None).unwrap();
 
     assert_eq!(Ok(drawing.svg), call::draw::<Sample>(2, &arguments));
     assert_eq!((drawing.size.width, drawing.size.height), (30.0, 10.0));
@@ -77,7 +77,7 @@ fn the_host_draws_with_the_defaults_that_usage_gave() {
         .collect();
 
     let drawing = host
-        .draw("sample.wasm", usage.plugin_version, &defaults)
+        .draw("sample.wasm", usage.plugin_version, &defaults, None)
         .unwrap();
 
     assert_eq!(Ok(drawing.svg), call::draw::<Sample>(2, &defaults));
@@ -93,7 +93,7 @@ fn the_validation_errors_reach_the_host_with_their_names_and_messages() {
 
     assert_eq!(expected.len(), 2);
     assert_eq!(
-        host().draw("sample.wasm", 2, &arguments),
+        host().draw("sample.wasm", 2, &arguments, None),
         Err(DrawFailure::Invalid(expected))
     );
 }
@@ -102,7 +102,7 @@ fn the_validation_errors_reach_the_host_with_their_names_and_messages() {
 #[test]
 fn an_error_of_no_field_reaches_the_host() {
     assert_eq!(
-        host().draw("sample.wasm", 2, &values(3, 0.0, "solid")),
+        host().draw("sample.wasm", 2, &values(3, 0.0, "solid"), None),
         Err(DrawFailure::Invalid(vec![ValidationError {
             name: String::new(),
             message: "倍率が0では描けません。".to_string(),

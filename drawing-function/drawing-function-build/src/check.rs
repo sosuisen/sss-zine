@@ -72,7 +72,7 @@ pub fn check(plugin: &[u8]) -> Result<Checked, Failure> {
     let sets = argument_sets(&usage.fields);
     let mut refused = 0;
     for (index, arguments) in sets.iter().enumerate() {
-        match host.draw(LOCATION, usage.plugin_version, arguments) {
+        match host.draw(LOCATION, usage.plugin_version, arguments, None) {
             Ok(_) => {}
             Err(DrawFailure::Invalid(_)) if index > 0 => refused += 1,
             Err(failure) => {
