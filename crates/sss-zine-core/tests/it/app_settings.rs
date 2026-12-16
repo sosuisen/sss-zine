@@ -1,7 +1,7 @@
 use sss_zine_core::{Effect, Event, FileEffect, Model};
 
 use super::images::model_with_sheet;
-use super::saving::written;
+use super::saving::{model_with_image_and_selected_text, operations_of_the_artist, written};
 
 fn written_settings(effects: &[Effect]) -> String {
     let [Effect::File(FileEffect::WriteSettings(content))] = effects else {
@@ -112,4 +112,21 @@ fn failure_to_open_the_drawing_functions_folder_stays_until_it_opens() {
     model.handle(Event::DrawingFunctionsFolderOpened { succeeded: true });
 
     assert!(!model.has_drawing_functions_folder_failed());
+}
+
+// 描画関数のフォルダーを開けなかったことは、描き手の次の操作で消える。操作は、保存の失敗が消える操作と同じである。「描画関数フォルダーを開く」をもう一度押したときも消える。
+#[test]
+fn failure_to_open_the_drawing_functions_folder_is_forgotten_at_the_next_operation() {
+    let mut operations = operations_of_the_artist();
+    operations.push(("folder button", |model| {
+        model.handle(Event::DrawingFunctionsFolderPressed);
+    }));
+    for (name, operate) in operations {
+        let mut model = model_with_image_and_selected_text();
+        model.handle(Event::DrawingFunctionsFolderOpened { succeeded: false });
+
+        operate(&mut model);
+
+        assert!(!model.has_drawing_functions_folder_failed(), "{name}");
+    }
 }
