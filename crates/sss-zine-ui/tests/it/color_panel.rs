@@ -1,3 +1,4 @@
+use freya::prelude::Platform;
 use freya_testing::prelude::*;
 use sss_zine_core::RgbColor;
 use tempfile::TempDir;
@@ -194,4 +195,89 @@ fn typed_hue_saturation_and_value_make_the_text_color() {
     let blue = input(&runner, TEXT_COLOR_CODE).text;
 
     assert_eq!([white, red, blue], ["#ffffff", "#ff0000", "#0000ff"]);
+}
+
+// パネルのHEXの欄に正しくないコードを打ってから、Gの欄を押すと、HEXの欄は、今の色のコードに戻る。
+#[test]
+fn hex_field_shows_the_color_again_after_wrong_text_loses_the_focus() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    let swatch = button_area(&runner, TEXT_COLOR);
+    click(&mut runner, swatch.center());
+    type_into(&mut runner, HEX, "#12");
+    assert_eq!(input(&runner, HEX).text, "#12");
+
+    let other = input(&runner, "G").area;
+    click(&mut runner, other.center());
+
+    assert_eq!(input(&runner, HEX).text, "#000000");
+}
+
+// 赤のあとでHの欄に360と打ち、Gの欄を押しても、Hの欄は360のままで、文字の色は赤のままである。
+#[test]
+fn hue_of_360_stays_360() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    let swatch = button_area(&runner, TEXT_COLOR);
+    click(&mut runner, swatch.center());
+    type_into(&mut runner, "V", "100");
+    type_into(&mut runner, "S", "100");
+
+    type_into(&mut runner, "H", "360");
+    let other = input(&runner, "G").area;
+    click(&mut runner, other.center());
+
+    assert_eq!(input(&runner, "H").text, "360");
+    assert_eq!(input(&runner, TEXT_COLOR_CODE).text, "#ff0000");
+}
+
+// パネルを開いたまま、ウィンドウを最小の800×600に縮めると、パネルはウィンドウの中に戻る。
+#[test]
+fn shrinking_the_window_brings_the_open_panel_back_inside() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    let swatch = button_area(&runner, TEXT_COLOR);
+    click(&mut runner, swatch.center());
+    let before = panel_area(&runner).unwrap();
+    assert!(before.bottom() > 600., "{before:?}");
+
+    runner.run_in(|| {
+        let mut root_size = Platform::get().current_window().root_size;
+        let mut size = *root_size.peek();
+        size.width = 800.;
+        size.height = 600.;
+        root_size.set(size);
+    });
+    runner.sync_and_update();
+
+    let after = panel_area(&runner).unwrap();
+    assert!(after.right() <= 800. && after.bottom() <= 600., "{after:?}");
+    assert!(after.left >= 0. && after.top >= 0., "{after:?}");
+}
+
+// 四角を押したまま、パネルの外を押して閉じ、また開いても、ボタンを押さずに動かすだけでは、文字の色は変わらない。
+#[test]
+fn drag_does_not_outlive_the_closed_panel() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    let swatch = button_area(&runner, TEXT_COLOR);
+    click(&mut runner, swatch.center());
+    let from = square_at(&runner, (0.05, 0.95));
+    drag(&mut runner, from, (0., 0.), false);
+    let outside = (5.0_f64, 5.0_f64);
+    runner.send_event(PlatformEvent::Mouse {
+        name: MouseEventName::MouseDown,
+        cursor: outside.into(),
+        button: Some(MouseButton::Right),
+    });
+    runner.sync_and_update();
+    assert!(panel_area(&runner).is_none());
+    click(&mut runner, swatch.center());
+    let before = input(&runner, TEXT_COLOR_CODE).text;
+
+    let to = square_at(&runner, (0.95, 0.05));
+    runner.move_cursor((f64::from(to.0), f64::from(to.1)));
+    runner.sync_and_update();
+
+    assert_eq!(input(&runner, TEXT_COLOR_CODE).text, before);
 }
