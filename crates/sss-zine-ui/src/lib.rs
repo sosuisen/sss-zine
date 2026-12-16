@@ -91,7 +91,8 @@ pub fn root(
     exit: AppExit,
     menu_bar: Option<MenuBar>,
 ) -> impl IntoElement {
-    use_init_theme(theme_with_square_menus);
+    let mut theme = use_init_theme(theme_with_square_menus);
+    use_side_effect(move || theme.set(theme_with_square_menus()));
     let close_guard = exit.clone();
     let exit = use_state(move || exit);
     let dispatcher = use_state(move || dispatcher);
