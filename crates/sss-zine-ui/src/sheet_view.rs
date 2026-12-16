@@ -113,9 +113,10 @@ impl Component for SheetView {
             .expanded()
             .content(Content::flex())
             .background((90, 90, 90))
-            .map(resized_handle(*drag.read()), |el, handle| {
-                el.cursor(resize_cursor(handle, Rotation::ZERO))
-            })
+            .map(
+                resized_handle(*drag.read()).zip(selected_rotation(&store.read())),
+                |el, (handle, rotation)| el.cursor(resize_cursor(handle, rotation)),
+            )
             .on_file_drop(move |event: Event<FileEventData>| view.on_file_drop(&event))
             .on_capture_global_pointer_move(move |event: Event<PointerEventData>| {
                 move_panel_drag(panel_drag, &event);
@@ -359,6 +360,10 @@ fn resized_handle(drag: Option<Drag>) -> Option<ResizeHandle> {
         Drag::Resize { handle, .. } => Some(handle),
         Drag::Move { .. } | Drag::Select => None,
     }
+}
+
+fn selected_rotation(store: &Store) -> Option<Rotation> {
+    store.model().selected_object().map(Object::rotation)
 }
 
 fn resized_drawing(model: &Model, drag: Option<Drag>) -> Option<ObjectId> {
