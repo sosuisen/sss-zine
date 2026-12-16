@@ -102,8 +102,8 @@ fn selection_frame_of_a_turned_image_is_drawn_along_the_turned_frame() {
     assert_near(frame.right(), right);
     assert_near(frame.bottom(), bottom);
 
-    let above_the_top = screen.at((300., 70.));
-    let left_of_the_left = screen.at((280., 170.));
+    let above_the_top = screen.at((310., 70.));
+    let left_of_the_left = screen.at((280., 120.));
     let above_the_unturned_top = screen.at((240., 150.));
     for (at, expected, case) in [
         (
