@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use quick_xml::XmlVersion;
 use quick_xml::events::BytesStart;
 
+use crate::image::image_amounts;
 use crate::limits;
 use crate::svg::SvgProblem;
 
@@ -51,6 +52,7 @@ struct Node {
     children: Vec<usize>,
     references: Vec<String>,
     paints: Vec<String>,
+    images: u32,
 }
 
 #[derive(Default)]
@@ -66,10 +68,12 @@ impl Tree {
         let index = self.nodes.len();
         let mut references = Vec::new();
         let mut paints = Vec::new();
+        let mut images = 0;
         for attribute in element.attributes().flatten() {
             let value = attribute
                 .normalized_value(XmlVersion::default())
                 .unwrap_or_else(|_| attribute.value.clone());
+            images = image_amounts(&value).fold(images, plus);
             match attribute.key.as_ref() {
                 "id" => {
                     self.ids.insert(value.into_owned(), index);
@@ -93,6 +97,7 @@ impl Tree {
             children: Vec::new(),
             references,
             paints,
+            images,
         });
         match self.open.last() {
             Some(&parent) => self.nodes[parent].children.push(index),
@@ -175,7 +180,7 @@ impl Tree {
         let references = self
             .targets(&node.references)
             .map(|target| self.nodes[target].kind.weighed(amount_of(target)));
-        let base = children.chain(references).fold(1, plus);
+        let base = children.chain(references).fold(plus(1, node.images), plus);
         let amount = self
             .targets(&node.paints)
             .map(|target| times(amount_of(target), base))

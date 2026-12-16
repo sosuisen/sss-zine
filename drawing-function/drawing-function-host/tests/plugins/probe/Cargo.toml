@@ -21,6 +21,8 @@ invalid = []
 sizeless = []
 # The default mode of `draw` never stops.
 looping = []
+# The field of the points has a long label and the widest range of an integer.
+wide = []
 
 [profile.release]
 opt-level = "s"

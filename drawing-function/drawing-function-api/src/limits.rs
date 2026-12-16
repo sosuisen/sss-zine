@@ -23,3 +23,6 @@ pub const SVG_CLIP_PATH_WEIGHT: u32 = 40;
 pub const SVG_MASK_WEIGHT: u32 = 1000;
 /// The weight of a reference to a `<filter>`: it is added to the amount of the filter.
 pub const SVG_FILTER_WEIGHT: u32 = 1000;
+/// The weight of an embedded image: the pixels that one plain element weighs. The amount of an
+/// image is its pixels divided by it, rounded up.
+pub const SVG_IMAGE_WEIGHT: u32 = 400;

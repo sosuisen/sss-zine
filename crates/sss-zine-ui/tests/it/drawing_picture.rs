@@ -4,6 +4,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use drawing_function_api::{check_svg_limits, limits};
 use freya_testing::prelude::*;
 use image::{Rgba, RgbaImage};
 use sss_zine_ui::{bitmap_draws, svg_reads};
@@ -393,30 +394,99 @@ fn embedded_image_of_the_pixel_limit_is_drawn() {
     );
 }
 
+const FORMATS: [(image::ImageFormat, &str); 5] = [
+    (image::ImageFormat::Png, "png"),
+    (image::ImageFormat::Jpeg, "jpeg"),
+    (image::ImageFormat::WebP, "webp"),
+    (image::ImageFormat::Gif, "gif"),
+    (image::ImageFormat::Bmp, "bmp"),
+];
+
+fn encoded(picture: &RgbaImage, format: image::ImageFormat) -> Vec<u8> {
+    let mut bytes = Cursor::new(Vec::new());
+    if format == image::ImageFormat::Jpeg {
+        image::DynamicImage::ImageRgba8(picture.clone())
+            .to_rgb8()
+            .write_to(&mut bytes, format)
+            .unwrap();
+    } else {
+        picture.write_to(&mut bytes, format).unwrap();
+    }
+    bytes.into_inner()
+}
+
+fn embedded_image(bytes: &[u8], mime: &str) -> String {
+    svg_of(&format!(
+        r#"<image width="10" height="10" xlink:href="data:image/{mime};base64,{}"/>"#,
+        base64(bytes)
+    ))
+}
+
+// 描く量の数え方が、5つの形式の見出しから読む幅と高さは、Skiaが読む幅と高さと同じである（ADR 016）。画像1つのSVGの描く量は、ルートと`<image>`の2に、Skiaが読む画素の数を400で割って切り上げた数を足したものになる。
+#[test]
+fn the_drawing_amount_reads_the_size_that_skia_reads_in_each_format() {
+    for (width, height) in [(37, 23), (255, 129)] {
+        let picture = RgbaImage::from_pixel(width, height, RED);
+        for (format, mime) in FORMATS {
+            let bytes = encoded(&picture, format);
+            let size = skia_safe::Codec::from_data(skia_safe::Data::new_copy(&bytes))
+                .unwrap()
+                .dimensions();
+            let pixels = u32::try_from(size.width * size.height).unwrap();
+
+            assert_eq!(
+                check_svg_limits(&embedded_image(&bytes, mime)),
+                Ok(2 + pixels.div_ceil(limits::SVG_IMAGE_WEIGHT)),
+                "{mime} {width}x{height}"
+            );
+            assert_eq!((size.width, size.height), (width as i32, height as i32));
+        }
+    }
+}
+
+fn gif_with_a_first_image_outside_its_logical_screen() -> Vec<u8> {
+    let mut bytes = encoded(&RgbaImage::from_pixel(8, 6, RED), image::ImageFormat::Gif);
+    bytes[6..10].copy_from_slice(&[1, 0, 1, 0]);
+    let packed = bytes[10];
+    let mut at = 13
+        + if packed & 0x80 == 0 {
+            0
+        } else {
+            3 << ((packed & 7) + 1)
+        };
+    while bytes[at] == 0x21 {
+        at += 2;
+        while bytes[at] != 0 {
+            at += usize::from(bytes[at]) + 1;
+        }
+        at += 1;
+    }
+    assert_eq!(bytes[at], 0x2c);
+    bytes[at + 1..at + 5].copy_from_slice(&[3, 0, 2, 0]);
+    bytes
+}
+
+// GIFの1枚目の画像が論理画面からはみ出すと、Skiaは、論理画面と1枚目の画像の両方が収まる大きさで読む。描く量も、その大きさで数える（ADR 016）。論理画面が1×1で、1枚目の画像が(3, 2)の8×6のGIFは、11×8である。
+#[test]
+fn skia_reads_a_gif_by_its_logical_screen_and_its_first_image() {
+    let bytes = gif_with_a_first_image_outside_its_logical_screen();
+    let size = skia_safe::Codec::from_data(skia_safe::Data::new_copy(&bytes))
+        .unwrap()
+        .dimensions();
+
+    assert_eq!((size.width, size.height), (11, 8));
+    assert_eq!(
+        check_svg_limits(&embedded_image(&bytes, "gif")),
+        Ok(2 + (11 * 8_u32).div_ceil(limits::SVG_IMAGE_WEIGHT))
+    );
+}
+
 // PNG、JPEG、WebP、GIF、BMPで埋め込んだ画像は、描く。赤い画像は、枠を赤くする。
 #[test]
 fn embedded_images_of_the_formats_that_skia_reads_are_drawn() {
     let red = RgbaImage::from_pixel(10, 10, RED);
-    for (format, mime) in [
-        (image::ImageFormat::Png, "png"),
-        (image::ImageFormat::Jpeg, "jpeg"),
-        (image::ImageFormat::WebP, "webp"),
-        (image::ImageFormat::Gif, "gif"),
-        (image::ImageFormat::Bmp, "bmp"),
-    ] {
-        let mut bytes = Cursor::new(Vec::new());
-        if format == image::ImageFormat::Jpeg {
-            image::DynamicImage::ImageRgba8(red.clone())
-                .to_rgb8()
-                .write_to(&mut bytes, format)
-                .unwrap();
-        } else {
-            red.write_to(&mut bytes, format).unwrap();
-        }
-        let svg = svg_of(&format!(
-            r#"<image width="10" height="10" xlink:href="data:image/{mime};base64,{}"/>"#,
-            base64(bytes.get_ref())
-        ));
+    for (format, mime) in FORMATS {
+        let svg = embedded_image(&encoded(&red, format), mime);
 
         let picture = exported(SHEET, FRAME, &svg);
 
@@ -879,9 +949,9 @@ fn skia_takes_the_later_of_two_elements_with_the_same_id() {
     );
 }
 
-// Skiaは、`<style>`の要素、`<symbol>`、マーカー、`<feImage>`を描かない（ADR 014）。
+// Skiaは、`<style>`の要素、`<symbol>`、マーカー、要素を指す`<feImage>`を描かない（ADR 014）。`data:`の画像を持つ`<feImage>`は描く（ADR 016）。
 #[test]
-fn skia_does_not_draw_style_elements_symbols_markers_or_fe_images() {
+fn skia_does_not_draw_style_elements_symbols_markers_or_fe_images_of_elements() {
     for body in [
         r##"<style>rect{fill:#ff0000}</style><rect width="10" height="10"/>"##,
         r##"<symbol id="s"><rect width="10" height="10" fill="#ff0000"/></symbol><use xlink:href="#s"/>"##,
