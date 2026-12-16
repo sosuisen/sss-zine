@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use drawing_function_api::{
-    Argument, SvgProblem, SvgSize, UsageInfo, UsageProblem, ValidationError, check_svg,
+    Argument, FrameSize, SvgProblem, SvgSize, UsageInfo, UsageProblem, ValidationError, check_svg,
     check_usage, limits,
 };
 use wasmtime::component::{Component, Linker};
@@ -175,7 +175,8 @@ impl Host {
         Ok(usage)
     }
 
-    /// Calls `draw` of the plugin under `location` and checks what it returned.
+    /// Calls `draw` of the plugin under `location` with the size of the frame, if there is
+    /// one, and checks what it returned.
     ///
     /// # Errors
     ///
@@ -185,14 +186,19 @@ impl Host {
         location: &str,
         plugin_version: u32,
         arguments: &[Argument],
+        frame: Option<FrameSize>,
     ) -> Result<Drawing, DrawFailure> {
         let (mut store, plugin) = self
             .instance(location)
             .ok_or(DrawFailure::NotLoaded)?
             .ok_or(DrawFailure::Failed)?;
         let arguments: Vec<bindings::Argument> = arguments.iter().map(Into::into).collect();
+        let frame = frame.map(|frame| bindings::FrameSize {
+            width: frame.width(),
+            height: frame.height(),
+        });
         let svg = plugin
-            .call_draw(&mut store, plugin_version, &arguments)
+            .call_draw(&mut store, plugin_version, &arguments, frame)
             .map_err(|_| DrawFailure::Failed)?
             .map_err(refusal)?;
         let checked = check_svg(&svg).map_err(DrawFailure::Svg)?;

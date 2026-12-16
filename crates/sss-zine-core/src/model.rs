@@ -111,7 +111,6 @@ const DEFAULT_EXPORT_NAME: &str = "無題.png";
 const NEW_TEXT_FONT_SIZE: u32 = 32;
 const NEW_TEXT_WIDTH: u32 = 400;
 const NEW_TEXT_HEIGHT: u32 = 100;
-const MAX_FRAME_SIDE: u32 = 16384;
 
 impl Model {
     /// Starts the model without a sheet.

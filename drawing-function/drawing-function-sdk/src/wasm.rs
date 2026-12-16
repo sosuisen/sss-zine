@@ -72,6 +72,7 @@ pub fn usage<T: Arguments>(plugin_version: Option<u32>) -> Result<UsageInfo, Usa
 pub fn draw<T: Arguments + Draw>(
     plugin_version: u32,
     arguments: &[Argument],
+    frame: Option<FrameSize>,
 ) -> Result<String, DrawError> {
     let arguments: Vec<_> = arguments
         .iter()
@@ -80,7 +81,18 @@ pub fn draw<T: Arguments + Draw>(
             value: value(&argument.value),
         })
         .collect();
-    call::draw::<T>(plugin_version, &arguments).map_err(|refusal| match refusal {
+    let frame = match frame {
+        Some(FrameSize { width, height }) => {
+            Some(crate::Frame::new(width, height).ok_or_else(|| {
+                DrawError::Invalid(vec![ValidationError {
+                    name: String::new(),
+                    message: "The size of the frame is outside the range of the API.".to_string(),
+                }])
+            })?)
+        }
+        None => None,
+    };
+    call::draw::<T>(plugin_version, &arguments, frame).map_err(|refusal| match refusal {
         Refusal::Incompatible => DrawError::IncompatiblePluginVersion,
         Refusal::Invalid(errors) => DrawError::Invalid(
             errors

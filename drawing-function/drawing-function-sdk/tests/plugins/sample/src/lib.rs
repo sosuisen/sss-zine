@@ -2,7 +2,7 @@
 //!
 //! The tests read this file twice: as a module of the tests, and as a plugin file.
 
-use drawing_function_sdk::{Arguments, Choice, Color, Draw, Invalid, Seed, export};
+use drawing_function_sdk::{Arguments, Choice, Color, Draw, Frame, Invalid, Seed, export};
 
 #[derive(Arguments)]
 #[drawing_function(
@@ -35,8 +35,8 @@ pub enum Line {
     Dotted,
 }
 
-impl Draw for Sample {
-    fn draw(&self) -> Result<String, Invalid> {
+impl Sample {
+    fn check(&self) -> Result<(), Invalid> {
         if self.scale == 0.0 {
             return Err(Invalid::general("倍率が0では描けません。"));
         }
@@ -48,14 +48,29 @@ impl Draw for Sample {
                 )),
             );
         }
-        Ok(format!(
-            r##"<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="10" viewBox="0 0 {size} 10"><rect width="{size}" height="10" fill="#{fill}" data-line="{line}" data-scale="{scale}" data-seed="{seed}"/></svg>"##,
-            size = self.points * 10,
+        Ok(())
+    }
+
+    fn svg(&self, width: u32, height: u32) -> String {
+        format!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}"><rect width="{width}" height="{height}" fill="#{fill}" data-line="{line}" data-scale="{scale}" data-seed="{seed}"/></svg>"##,
             fill = self.fill.hex(),
             line = self.line.value(),
             scale = self.scale,
             seed = self.seed.0,
-        ))
+        )
+    }
+}
+
+impl Draw for Sample {
+    fn draw(&self) -> Result<String, Invalid> {
+        self.check()?;
+        Ok(self.svg(self.points.unsigned_abs() * 10, 10))
+    }
+
+    fn draw_in_frame(&self, frame: Frame) -> Result<String, Invalid> {
+        self.check()?;
+        Ok(self.svg(frame.width(), frame.height()))
     }
 }
 

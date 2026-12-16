@@ -1,6 +1,6 @@
 use std::fmt;
 
-use drawing_function_api::{Argument, SvgProblem, Value};
+use drawing_function_api::{Argument, FrameSize, SvgProblem, Value};
 use drawing_function_host::{DrawFailure, PluginProblem, UsageFailure};
 
 /// Why the build command wrote no plugin file.
@@ -22,11 +22,23 @@ pub enum Failure {
     Draw {
         /// The arguments of the call.
         arguments: Vec<Argument>,
+        /// The frame size of the call, if there was one.
+        frame: Option<FrameSize>,
         /// What the host answered.
         failure: DrawFailure,
     },
     /// The plugin file could not be written.
     Write(std::io::Error),
+}
+
+impl From<(Vec<Argument>, Option<FrameSize>, DrawFailure)> for Failure {
+    fn from((arguments, frame, failure): (Vec<Argument>, Option<FrameSize>, DrawFailure)) -> Self {
+        Self::Draw {
+            arguments,
+            frame,
+            failure,
+        }
+    }
 }
 
 const STOPPED: &str = "it panicked, or it went over the limit of steps or of memory";
@@ -69,9 +81,19 @@ fn value(value: &Value) -> String {
 fn draw(
     formatter: &mut fmt::Formatter<'_>,
     arguments: &[Argument],
+    frame: Option<FrameSize>,
     failure: &DrawFailure,
 ) -> fmt::Result {
-    writeln!(formatter, "the draw check failed with these arguments:")?;
+    write!(formatter, "the draw check failed")?;
+    if let Some(frame) = frame {
+        write!(
+            formatter,
+            " in a frame of {} x {}",
+            frame.width(),
+            frame.height()
+        )?;
+    }
+    writeln!(formatter, " with these arguments:")?;
     for argument in arguments {
         writeln!(
             formatter,
@@ -136,7 +158,11 @@ impl fmt::Display for Failure {
             Self::Usage(failure) => {
                 write!(formatter, "the usage check failed: {}", usage(*failure))
             }
-            Self::Draw { arguments, failure } => draw(formatter, arguments, failure),
+            Self::Draw {
+                arguments,
+                frame,
+                failure,
+            } => draw(formatter, arguments, *frame, failure),
             Self::Write(error) => write!(formatter, "the plugin file was not written: {error}"),
         }
     }

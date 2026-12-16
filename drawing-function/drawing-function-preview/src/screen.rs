@@ -1,4 +1,4 @@
-use drawing_function_api::{ChoiceItem, Field, SvgProblem, SvgSize, UsageProblem};
+use drawing_function_api::{ChoiceItem, Field, FrameSize, SvgProblem, UsageProblem, limits};
 use freya::prelude::*;
 
 use crate::{
@@ -33,7 +33,10 @@ pub fn screen(plugin: &Plugin, exporter: Option<&Exporter>) -> impl IntoElement 
     let keeps_ratio = use_state(|| true);
     let drawn = use_memo({
         let plugin = plugin.clone();
-        move || plugin.draw(&texts.read())
+        move || {
+            let frame = (!keeps_ratio()).then(|| stretched_frame_size(size(), scale()));
+            plugin.draw(&texts.read(), frame)
+        }
     });
     let outcome = drawn.read();
 
@@ -186,7 +189,21 @@ struct Frame {
     pixels: (u32, u32),
 }
 
-fn frame(place: (f32, f32), svg: SvgSize, keeps_ratio: bool, scale: f32) -> Option<Frame> {
+fn scale() -> f32 {
+    *Platform::get().current_window().scale_factor.read() as f32
+}
+
+fn stretched_frame_size(place: (f32, f32), scale: f32) -> FrameSize {
+    let side =
+        |length: f32| (length.round() as u32).clamp(limits::FRAME_SIZE_MIN, limits::FRAME_SIZE_MAX);
+    let (width, height) =
+        frame(place, None, scale).map_or((1., 1.), |frame| (frame.width, frame.height));
+    FrameSize::new(side(width), side(height)).expect("a side within the limits of a frame")
+}
+
+/// Returns the frame of the picture in `place`: with the `ratio` of the SVG, or filling the
+/// place without one.
+fn frame(place: (f32, f32), ratio: Option<f64>, scale: f32) -> Option<Frame> {
     let scale = f64::from(scale);
     let pixels = |length: f32| (f64::from(length) * scale).floor();
     let place = (pixels(place.0), pixels(place.1));
@@ -195,13 +212,12 @@ fn frame(place: (f32, f32), svg: SvgSize, keeps_ratio: bool, scale: f32) -> Opti
     if room.0 < 1. || room.1 < 1. {
         return None;
     }
-    let ratio = svg.width / svg.height;
-    let (width, height) = if !keeps_ratio {
-        room
-    } else if ratio >= room.0 / room.1 {
-        (room.0, (room.0 / ratio).round().clamp(1., room.1))
-    } else {
-        ((room.1 * ratio).round().clamp(1., room.0), room.1)
+    let (width, height) = match ratio {
+        None => room,
+        Some(ratio) if ratio >= room.0 / room.1 => {
+            (room.0, (room.0 / ratio).round().clamp(1., room.1))
+        }
+        Some(ratio) => ((room.1 * ratio).round().clamp(1., room.0), room.1),
     };
     let logical = |length: f64| (length / scale) as f32;
     Some(Frame {
@@ -219,12 +235,16 @@ fn picture_place(
     mut size: State<(f32, f32)>,
     keeps_ratio: bool,
 ) -> impl IntoElement {
-    let scale = *Platform::get().current_window().scale_factor.read() as f32;
     let framed = match outcome {
         Outcome::Picture {
             svg,
             size: svg_size,
-        } => frame(size(), *svg_size, keeps_ratio, scale).map(|frame| {
+        } => frame(
+            size(),
+            keeps_ratio.then(|| svg_size.width / svg_size.height),
+            scale(),
+        )
+        .map(|frame| {
             let picture = draw_svg(svg, frame.pixels);
             (frame, picture)
         }),
