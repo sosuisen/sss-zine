@@ -176,6 +176,26 @@ fn first_draw_of_an_add_calls_draw_again_with_the_frame_size_made_from_the_svg()
     assert_eq!(drawings_of(&model), []);
 }
 
+// 追加のときの2度目の`draw`が成功すると、描画オブジェクトは2度目のSVGを持つ。枠は、1度目のSVGの大きさから作ったままで、2度目のSVGの大きさが違っても作り直さない。
+#[test]
+fn successful_second_draw_of_an_add_gives_its_svg_in_the_frame_of_the_first() {
+    let mut model = model_with_functions();
+    choose_star(&mut model);
+    model.handle(Event::UsageReturned(Ok(star_usage())));
+    model.handle(Event::DrawReturned(Ok(drawing(200., 100.))));
+
+    model.handle(Event::DrawReturned(Ok(drawing(50., 60.))));
+
+    let [added] = &drawings_of(&model)[..] else {
+        panic!("one drawing is added");
+    };
+    assert_eq!(
+        (added.x(), added.y(), added.width(), added.height()),
+        (400, 350, 200, 100)
+    );
+    assert_eq!(added.svg(), Some(svg(50, 60).as_str()));
+}
+
 // 追加のときの2度目の`draw`が失敗すると、1度目のSVGを持つ描画オブジェクトが、そのSVGの大きさの枠で追加される。追加の失敗は残らない。
 #[test]
 fn failed_second_draw_of_an_add_adds_the_drawing_with_the_first_svg() {
