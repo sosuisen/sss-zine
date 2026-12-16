@@ -5,7 +5,9 @@ use freya_testing::prelude::*;
 use tempfile::TempDir;
 
 use super::format_spacing::dialog_area;
-use super::sheet_view::{Area, area_of, label_area, painted_color, sheet_area, show_sheet};
+use super::sheet_view::{
+    Area, area_of, label_area, named_areas, painted_color, sheet_area, show_sheet,
+};
 use super::text::{add_sample_text, click, items, labelled_areas, text_areas};
 
 const ADD_SHAPE: &str = "図形を追加";
@@ -49,8 +51,10 @@ fn add_buttons_follow_a_divider_after_the_export_button_in_the_toolbar() {
     for area in [divider, add_text, add_shape] {
         assert!(is_inside(toolbar, area), "{toolbar:?} {area:?}");
     }
-    for area in [add_text, add_shape] {
-        assert!(area.right() <= panel.left, "{panel:?} {area:?}");
+    for name in [ADD_TEXT, ADD_SHAPE] {
+        let areas = named_areas(&runner, name);
+        assert_eq!(areas.len(), 1, "{name} {areas:?}");
+        assert!(areas[0].right() <= panel.left, "{name} {panel:?} {areas:?}");
     }
 }
 
@@ -91,6 +95,31 @@ fn divider_is_painted_as_a_vertical_line_in_another_color_than_the_toolbar() {
         painted_color(&mut runner, (x, y)),
         painted_color(&mut runner, gap)
     );
+}
+
+// 最小の大きさのウィンドウで、長い名前のサブメニューが右に収まらないときも、サブメニューは左へずれて、ウィンドウの中に収まる。
+#[test]
+fn long_submenu_shifts_left_to_stay_inside_the_smallest_window() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), &format!("shapes/{LONG_NAME}"), b"sample");
+    let (width, height) = sss_zine_ui::MIN_WINDOW_SIZE;
+    let mut runner = show_sheet(dir.path(), (width, height), (600, 400));
+    open_menu(&mut runner);
+    press(&mut runner, "shapes");
+
+    let window = Area {
+        left: 0.,
+        top: 0.,
+        width,
+        height,
+    };
+    let menus = role_areas(&runner, AccessibilityRole::Menu);
+    assert_eq!(menus.len(), 2, "{menus:?}");
+    for menu in menus {
+        assert!(is_inside(window, menu), "{menu:?}");
+    }
+    let item = shown(&runner, LONG_NAME).expect("missing the long item");
+    assert!(is_inside(window, item), "{item:?}");
 }
 
 // 「図形を追加」のメニューとサブメニューは、ツールバーの「図形を追加」のボタンより下に、窓の中に収まって出る。
@@ -624,7 +653,7 @@ fn menu_opens_just_below_the_add_shape_button() {
     );
 }
 
-// テキストオブジェクトを足して「文字の書式」のダイアログが出ている間も、「図形を追加」のメニューは、ダイアログより上に出る。重なった所を押すと、メニューの項目が選ばれる。
+// テキストオブジェクトを足して「文字の書式」のダイアログが出ている間も、「図形を追加」のメニューは、ダイアログより上に出る。重なった所でフォルダーの項目を押すと、そのサブメニューが開く。
 #[test]
 fn menu_opens_over_the_text_options_dialog() {
     let dir = TempDir::new().unwrap();
