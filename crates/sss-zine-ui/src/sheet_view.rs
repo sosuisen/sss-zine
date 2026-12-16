@@ -10,6 +10,7 @@ use crate::{
     background_image_dialog::BackgroundImageDialog,
     confirm_leave_dialog::ConfirmLeaveDialog,
     drawing_menu::use_shape_menu_state,
+    drawing_options::{DrawingOptionsDialog, DrawingOptionsPlace, DrawingTarget},
     drawing_picture::{BitmapLimit, Place},
     file_menu::FileMenu,
     format_dialog::{
@@ -37,6 +38,7 @@ pub(crate) struct SheetView {
     pub(crate) families: State<FontFamilies>,
     pub(crate) clock: State<Clock>,
     pub(crate) format: FormatPlace,
+    pub(crate) drawing_place: DrawingOptionsPlace,
     pub(crate) options: ObjectOptions,
     pub(crate) has_file_menu: bool,
     pub(crate) is_settings: State<bool>,
@@ -155,6 +157,12 @@ impl Component for SheetView {
                 text_tools,
                 (is_dialog_shown, is_modal),
             ))
+            .maybe_child(drawing_dialog(
+                model,
+                (store, dispatcher, dialogs),
+                (self.options, self.drawing_place),
+                is_dialog_shown,
+            ))
     }
 }
 
@@ -172,6 +180,25 @@ fn use_panel_state(
         shape_menu: use_shape_menu_state(),
         options,
     }
+}
+
+fn drawing_dialog(
+    model: &Model,
+    (store, dispatcher, dialogs): (State<Store>, State<Dispatcher>, State<FileDialogs>),
+    (options, place): (ObjectOptions, DrawingOptionsPlace),
+    is_covered: bool,
+) -> Option<DrawingOptionsDialog> {
+    model.selected_object().and_then(Object::as_drawing)?;
+    options.is_open().then_some(DrawingOptionsDialog {
+        target: DrawingTarget {
+            store,
+            dispatcher,
+            dialogs,
+        },
+        options,
+        place,
+        is_covered,
+    })
 }
 
 fn format_dialog(

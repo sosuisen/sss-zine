@@ -6,6 +6,7 @@ use tempfile::TempDir;
 use super::dragging::point;
 use super::drawing_menu::{PROBE, PROBE_NAME, open_menu, press, put};
 use super::drawing_picture::{RED, RED_SQUARE, opened, svg_of};
+use super::format_dialog::close_dialog;
 use super::resizing::{HANDLES, assert_changed, drag_handle};
 use super::selection::{click_item, frame_areas};
 use super::sheet_view::{assert_near, label_area, painted_color, send_shift, show_sheet};
@@ -19,6 +20,7 @@ fn show_added_drawing(dir: &TempDir) -> TestingRunner {
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
     open_menu(&mut runner);
     press(&mut runner, PROBE_NAME);
+    close_dialog(&mut runner);
     runner
 }
 

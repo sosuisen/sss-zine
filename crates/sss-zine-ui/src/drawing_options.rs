@@ -6,11 +6,18 @@ use sss_zine_core::{
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
-    FileDialogs, objects::SELECTION_COLOR, random_number, send_to_drawing,
-    shown_text::use_shown_text, text_editor::is_field_key,
+    FileDialogs,
+    floating_dialog::{Closing, DialogPlace, floating_dialog},
+    object_options::ObjectOptions,
+    objects::SELECTION_COLOR,
+    random_number, send_to_drawing,
+    shown_text::use_shown_text,
+    text_editor::is_field_key,
 };
 
-const OPTIONS: &str = "描画オプションパネル";
+const TITLE: &str = "描画オプション";
+const WIDTH: f32 = 300.;
+const FIRST_POSITION: (f32, f32) = (320., 120.);
 const RANDOM: &str = "ランダム";
 const ROW_HEIGHT: f32 = 28.;
 const SHOWN_ROWS: usize = 6;
@@ -38,35 +45,76 @@ impl DrawingTarget {
     }
 }
 
-pub(crate) fn drawing_options(model: &Model, target: DrawingTarget) -> Option<Rect> {
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct DrawingOptionsPlace {
+    position: State<(f32, f32)>,
+}
+
+impl DrawingOptionsPlace {
+    pub(crate) fn new() -> Self {
+        Self {
+            position: use_state(|| FIRST_POSITION),
+        }
+    }
+}
+
+#[derive(PartialEq)]
+pub(crate) struct DrawingOptionsDialog {
+    pub(crate) target: DrawingTarget,
+    pub(crate) options: ObjectOptions,
+    pub(crate) place: DrawingOptionsPlace,
+    pub(crate) is_covered: bool,
+}
+
+impl Component for DrawingOptionsDialog {
+    fn render(&self) -> impl IntoElement {
+        let grab = use_state(|| None);
+        let mut content_height = use_state(|| f32::MAX);
+        let target = self.target;
+        let store_ref = target.store.read();
+        let model = store_ref.model();
+        let place = DialogPlace {
+            position: self.place.position,
+            grab,
+            width: WIDTH,
+        };
+        floating_dialog(
+            TITLE,
+            place,
+            Closing {
+                options: self.options,
+                store: target.store,
+                is_covered: self.is_covered,
+                fields: Vec::new(),
+            },
+        )
+        .child(
+            ScrollView::new()
+                .width(Size::fill())
+                .height(Size::px(content_height.read().min(place.body_height())))
+                .maybe_child(content(model, target).map(|content| {
+                    content.on_sized(move |event: Event<SizedEventData>| {
+                        content_height.set_if_modified(event.area.height());
+                    })
+                })),
+        )
+    }
+}
+
+fn content(model: &Model, target: DrawingTarget) -> Option<Rect> {
     let panel = model.drawing_panel()?;
     let drawing = model.selected_object()?.as_drawing()?;
     let (name, description) = title(model, drawing);
     Some(
         rect()
-            .a11y_role(AccessibilityRole::Group)
-            .a11y_alt(OPTIONS)
             .width(Size::fill())
-            .height(Size::flex(1.))
-            .background((38, 38, 38))
-            .child(
-                ScrollView::new()
-                    .width(Size::fill())
-                    .height(Size::fill())
-                    .child(
-                        rect()
-                            .width(Size::fill())
-                            .padding(8.)
-                            .spacing(6.)
-                            .child(label().font_weight(FontWeight::BOLD).text(name))
-                            .maybe_child(
-                                (!description.is_empty()).then(|| label().text(description)),
-                            )
-                            .maybe_child(reason(panel).map(|reason| label().text(reason)))
-                            .children(panel_errors(panel))
-                            .children(inputs(drawing.id(), panel, target)),
-                    ),
-            ),
+            .padding(8.)
+            .spacing(6.)
+            .child(label().font_weight(FontWeight::BOLD).text(name))
+            .maybe_child((!description.is_empty()).then(|| label().text(description)))
+            .maybe_child(reason(panel).map(|reason| label().text(reason)))
+            .children(panel_errors(panel))
+            .children(inputs(drawing.id(), panel, target)),
     )
 }
 
