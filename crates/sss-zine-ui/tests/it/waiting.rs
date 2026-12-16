@@ -1,5 +1,6 @@
 use std::time::{Duration, Instant};
 
+use accesskit::NodeId;
 use freya::prelude::*;
 use freya_testing::{TestingNode, prelude::*};
 
@@ -50,8 +51,7 @@ pub(super) fn click_into_field(runner: &mut TestingRunner, at: (f32, f32)) {
                 .then(|| (area_of(&node), accessibility.a11y_id))
         })
         .into_iter()
-        .find(|(area, _)| area.contains(at))
-        .and_then(|(_, id)| id)
+        .find_map(|(area, id)| id.filter(|_| area.contains(at)))
         .unwrap_or_else(|| panic!("no field at {at:?}"));
     runner.click_cursor((f64::from(at.0), f64::from(at.1)));
     wait_until(runner, &format!("focus on the field at {at:?}"), |runner| {
@@ -60,15 +60,39 @@ pub(super) fn click_into_field(runner: &mut TestingRunner, at: (f32, f32)) {
 }
 
 pub(super) fn settle(runner: &mut TestingRunner) {
+    let mut last = None;
     let mut quiet = 0;
     wait_until(runner, "the screen to settle", |runner| {
-        if runner.sync_and_update().nodes.is_empty() {
+        let now = Some(snapshot(runner));
+        if now == last {
             quiet += 1;
         } else {
             quiet = 0;
+            last = now;
         }
         quiet >= 3
     });
+}
+
+fn snapshot(runner: &mut TestingRunner) -> (NodeId, Vec<String>) {
+    let focus = runner.sync_and_update().focus;
+    let nodes = runner.find_many(|node, element| {
+        let accessibility = element.accessibility();
+        let text = Label::try_downcast(element).map(|label| label.text.to_string());
+        let opacity = Rect::try_downcast(element)
+            .and_then(|rect| rect.effect)
+            .and_then(|effect| effect.opacity);
+        Some(format!(
+            "{:?} {:?} {:?} {:?} {:?} {:?}",
+            area_of(&node),
+            accessibility.builder.role(),
+            accessibility.builder.label(),
+            accessibility.builder.is_disabled(),
+            text,
+            opacity,
+        ))
+    });
+    (focus, nodes)
 }
 
 pub(super) fn focused_role(runner: &mut TestingRunner) -> Option<AccessibilityRole> {
