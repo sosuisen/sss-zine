@@ -164,17 +164,17 @@ fn draw_passes_a_float_and_a_color_to_the_plugin() {
     assert!(drawing.svg.contains(r##"fill="#0080ff""##));
 }
 
-// drawは、枠の大きさをプラグインに渡す。
+// drawは、枠の大きさを、小数も含めて、プラグインに渡す。
 #[test]
 fn draw_passes_the_frame_size_to_the_plugin() {
-    let frame = FrameSize::new(300, 200);
+    let frame = FrameSize::new(300.25, 200.5);
 
     let drawing = host_with_probe()
         .draw("probe.wasm", 1, &arguments("frame", 5), frame)
         .unwrap();
 
     assert!(
-        drawing.svg.contains("<!-- frame 300x200 -->"),
+        drawing.svg.contains("<!-- frame 300.25x200.5 -->"),
         "{}",
         drawing.svg
     );

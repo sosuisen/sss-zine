@@ -118,7 +118,7 @@ pub(super) fn drawings_of(model: &Model) -> Vec<DrawingObject> {
         .collect()
 }
 
-// `draw`が返ると、描画オブジェクトが、台紙の中央に、SVGの幅と高さの枠で追加され、選択される。描画オブジェクトは、プラグインの場所、プラグインバージョン、`draw`に渡した引数、返ったSVGを持つ。
+// 追加のときの2度の`draw`が返ると、描画オブジェクトが、台紙の中央に、SVGの幅と高さの枠で追加され、選択される。描画オブジェクトは、プラグインの場所、プラグインバージョン、`draw`に渡した引数、返ったSVGを持つ。
 #[test]
 fn returned_drawing_is_added_at_the_center_and_selected() {
     let mut model = model_with_functions();
@@ -127,6 +127,7 @@ fn returned_drawing_is_added_at_the_center_and_selected() {
         random: 7,
     });
     model.handle(Event::UsageReturned(Ok(star_usage())));
+    model.handle(Event::DrawReturned(Ok(drawing(200., 100.))));
 
     let effects = model.handle(Event::DrawReturned(Ok(drawing(200., 100.))));
 
@@ -151,12 +152,75 @@ fn returned_drawing_is_added_at_the_center_and_selected() {
     assert_eq!(model.selection(), Selection::DrawingSelected(added.id()));
 }
 
+// 追加のときの1度目の`draw`が返ると、まだ描画オブジェクトを追加せず、そのSVGの大きさから作った枠の大きさを渡して、同じ引数で2度目の`draw`を呼ぶエフェクトが返る。
+#[test]
+fn first_draw_of_an_add_calls_draw_again_with_the_frame_size_made_from_the_svg() {
+    let mut model = model_with_functions();
+    choose_star(&mut model);
+    model.handle(Event::UsageReturned(Ok(star_usage())));
+
+    let effects = model.handle(Event::DrawReturned(Ok(drawing(150.5, 99.6))));
+
+    assert_eq!(
+        effects,
+        [Effect::File(FileEffect::CallDraw {
+            plugin: STAR.to_owned(),
+            plugin_version: 2,
+            arguments: vec![
+                argument("points", Value::Integer(5)),
+                argument("seed", Value::Seed(7)),
+            ],
+            frame: FrameSize::new(151., 100.),
+        })]
+    );
+    assert_eq!(drawings_of(&model), []);
+}
+
+// 追加のときの2度目の`draw`が成功すると、描画オブジェクトは2度目のSVGを持つ。枠は、1度目のSVGの大きさから作ったままで、2度目のSVGの大きさが違っても作り直さない。
+#[test]
+fn successful_second_draw_of_an_add_gives_its_svg_in_the_frame_of_the_first() {
+    let mut model = model_with_functions();
+    choose_star(&mut model);
+    model.handle(Event::UsageReturned(Ok(star_usage())));
+    model.handle(Event::DrawReturned(Ok(drawing(200., 100.))));
+
+    model.handle(Event::DrawReturned(Ok(drawing(50., 60.))));
+
+    let [added] = &drawings_of(&model)[..] else {
+        panic!("one drawing is added");
+    };
+    assert_eq!(
+        (added.x(), added.y(), added.width(), added.height()),
+        (400., 350., 200., 100.)
+    );
+    assert_eq!(added.svg(), Some(svg(50, 60).as_str()));
+}
+
+// 追加のときの2度目の`draw`が失敗すると、1度目のSVGを持つ描画オブジェクトが、そのSVGの大きさの枠で追加される。
+#[test]
+fn failed_second_draw_of_an_add_adds_the_drawing_with_the_first_svg() {
+    let mut model = model_with_functions();
+    choose_star(&mut model);
+    model.handle(Event::UsageReturned(Ok(star_usage())));
+    model.handle(Event::DrawReturned(Ok(drawing(200., 100.))));
+
+    let effects = model.handle(Event::DrawReturned(Err(DrawFailure::Failed)));
+
+    assert_eq!(effects, []);
+    let [added] = &drawings_of(&model)[..] else {
+        panic!("one drawing is added");
+    };
+    assert_eq!((added.width(), added.height()), (200., 100.));
+    assert_eq!(added.svg(), Some(svg(200, 100).as_str()));
+}
+
 fn add_drawing(model: &mut Model, drawn: Drawing) -> DrawingObject {
     model.handle(Event::DrawingFunctionChosen {
         plugin: STAR.to_owned(),
         random: 7,
     });
     model.handle(Event::UsageReturned(Ok(star_usage())));
+    model.handle(Event::DrawReturned(Ok(drawn.clone())));
     model.handle(Event::DrawReturned(Ok(drawn)));
     drawings_of(model).pop().unwrap()
 }
@@ -302,7 +366,7 @@ fn failed_usage_adds_nothing_and_leaves_an_unusable_failure() {
     );
 }
 
-// `draw`が失敗すると、描画オブジェクトを追加せず、`draw`の失敗がコアに残る。
+// 追加のときの1度目の`draw`が失敗すると、描画オブジェクトを追加せず、`draw`の失敗がコアに残る。2度目の`draw`は呼ばない。
 #[test]
 fn failed_draw_adds_nothing_and_leaves_the_draw_failure() {
     let mut model = model_with_functions();
@@ -439,7 +503,7 @@ fn changed_value_calls_draw_with_all_the_values_and_the_current_frame_size() {
                 argument("points", Value::Integer(8)),
                 argument("seed", Value::Seed(7)),
             ],
-            frame: FrameSize::new(200, 100),
+            frame: FrameSize::new(200., 100.),
         })]
     );
 }

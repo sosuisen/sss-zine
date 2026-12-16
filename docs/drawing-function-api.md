@@ -69,7 +69,7 @@ world drawing-function {
 
     record argument { name: string, value: value }
     record validation-error { name: string, message: string }
-    record frame-size { width: u32, height: u32 }
+    record frame-size { width: f64, height: f64 }
 
     record usage-info {
         plugin-version: u32,
@@ -188,7 +188,7 @@ Rustの`#[link_section]`で書いたデータは、ここに入る。ホスト�
 - 引数が合わないときは、`invalid`で、1件以上の`validation-error`の並びを返す。ホストは、空の並びも、失敗として扱う。`name`は、`field`の`name`である。フィールドに結びつかないエラーは、`name`を空の文字列にする。`message`は、人に見せる文である。言語は、作者が決める。
 - ホストは値の決まりに合う値だけを渡すので、ホストとの間で`invalid`を返すのは、`usage`の制約で表せない条件に合わないときである。たとえば、2つの引数の組み合わせに条件があるときである。
 - 同じプラグインバージョン、同じ引数、同じ`frame`（`frame`がないことを含む）からは、いつも同じSVGを返す。乱数は、seedの引数から作る。
-- `frame`は、枠の大きさである（[ADR 018](adr/adr-018-frame-size-for-drawing-functions.md)）。枠は、ホストが返ったSVGを描く長方形で、`width`と`height`は、その幅と高さである。どちらも、「上限」の節の範囲の整数である。
+- `frame`は、枠の大きさである（[ADR 018](adr/adr-018-frame-size-for-drawing-functions.md)）。枠は、ホストが返ったSVGを描く長方形で、`width`と`height`は、その幅と高さである。どちらも、「上限」の節の範囲の数で、小数を持てる（ADR 019）。
   - `frame`があるとき、プラグインは、その枠に合わせて描いてよい。`frame`がないとき、プラグインは、自分の決めた大きさと形（初期の形）で描く。
   - 返すSVGの大きさは、枠の大きさと違ってよい。枠と同じ比のSVGを返せば、枠いっぱいに伸び縮みさせて描いても、丸は丸のまま描かれる。枠と同じ大きさのSVGを返せば、SVGの中の長さ1が、枠の長さ1になる。
   - プラグインは、範囲の中のどの枠の大きさでも、枠の大きさを理由に失敗してはならない。描く量が枠の大きさで増えるプラグインは、描く量の上限を超えないように、自分で量を抑える。
@@ -269,13 +269,13 @@ SVGの文字列だけから決まり、`drawing-function-api`のクレートが�
 | `choice`の`items`の数 | 256 | そのプラグインを使わない |
 | `draw`が返すバリデーションエラーの数 | 64 | `draw`の失敗 |
 | `name`、`label`、`value`、`message`、メタデータの`name`と`description`の長さ（UTF-8のバイト数） | 1024 | そのプラグインを使わない。`message`は、`draw`の失敗 |
-| `draw`に渡す`frame`の`width`と`height` | 1から16384 | ホストは、範囲の外の値を渡さない |
+| `draw`に渡す`frame`の`width`と`height` | 1から16384（小数を持てる） | ホストは、範囲の外の値と、数でない値（無限大、NaN）を渡さない |
 
 - fuelは、wasmtimeが数える、実行した命令の量である。数え方がwasmtimeのものなので、ホストは、`drawing-function-host`のクレートでプラグインを実行する。これは、このAPIと一緒に配る、wasmtimeでプラグインを実行するRustのクレートである。
 - 入れ子の深さは、ルートの要素を1と数える。
 - 描く量の重みは、クリップパスが40（掛ける）、マスクが1000（足す）、フィルターが1000（足す）、画像が400（画素の数を割る）である。
 - 描く量の上限と重みは、APIバージョン1のまま加えた（ADR 014、ADR 016）。
-- `draw`の`frame`と、その範囲は、APIバージョン1のまま加えた（ADR 018）。アプリをまだリリースしておらず、古い形のプラグインを受け取った人がいないためである。古い形でビルドしたプラグインは、`draw`の型が合わないので、ホストが読み込まない。
+- `draw`の`frame`と、その範囲は、APIバージョン1のまま加えた（ADR 018）。`frame`の`width`と`height`を整数から小数を持てる数に変えたときも、APIバージョン1のままにした（ADR 019）。アプリをまだリリースしておらず、古い形のプラグインを受け取った人がいないためである。古い形でビルドしたプラグインは、`draw`の型が合わないので、ホストが読み込まない。
 
 ## 例
 

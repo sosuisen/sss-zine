@@ -454,7 +454,7 @@ impl Model {
                 return self.choose_drawing_function(plugin, random);
             }
             Event::UsageReturned(result) => return self.usage_returned(result),
-            Event::DrawReturned(result) => self.draw_returned(result),
+            Event::DrawReturned(result) => return self.draw_returned(result),
             Event::ObjectClicked(id) => self.click_object(id),
             Event::DrawingClicked { id, random } => return self.click_drawing(id, random),
             Event::ObjectReordered { id, to } => self.reorder_object(id, to),
