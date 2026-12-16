@@ -1,4 +1,4 @@
-use std::{collections::HashMap, collections::HashSet, time::Duration};
+use std::{collections::HashMap, collections::HashSet};
 
 use accesskit::{NodeId, TreeUpdate};
 use freya::prelude::*;
@@ -13,9 +13,12 @@ use super::sheet_view::{
     Area, area_of, assert_near, cancelled_dialogs, label_area, start_new_sheet,
 };
 use super::text::{add_sample_text, press_add_text};
+use super::waiting::{shown_label_area, wait_until};
+
+const ADD_TEXT: &str = "テキストを追加";
 
 const TOOLBAR_NAMES: [&str; 4] = ["新規作成", "開く", "保存", "書き出す"];
-const PANEL_NAMES: [&str; 5] = ["テキストを追加", "オプション", "複製", "選択解除", "設定"];
+const PANEL_NAMES: [&str; 5] = [ADD_TEXT, "オプション", "複製", "選択解除", "設定"];
 const DELETE: &str = "削除";
 const SAVE: &str = "保存";
 const CREATE: &str = "作成";
@@ -82,30 +85,48 @@ fn updates_of_making_the_sheet(dir: &TempDir) -> Vec<TreeUpdate> {
     collect_click(&mut runner, create.center())
 }
 
-fn hover_updates(runner: &mut TestingRunner, over: Area) -> Vec<TreeUpdate> {
+fn hover_updates(runner: &mut TestingRunner, over: Area, name: &str) -> Vec<TreeUpdate> {
     let mut updates = Vec::new();
-    for point in [over.center(), (OUTSIDE.0 as f32, OUTSIDE.1 as f32)] {
+    for (point, shown) in [
+        (over.center(), true),
+        ((OUTSIDE.0 as f32, OUTSIDE.1 as f32), false),
+    ] {
         runner.send_event(PlatformEvent::Mouse {
             name: MouseEventName::MouseMove,
             cursor: (f64::from(point.0), f64::from(point.1)).into(),
             button: None,
         });
         updates.push(runner.sync_and_update());
-        for _ in 0..60 {
-            runner.poll_n(Duration::from_millis(15), 1);
+        wait_until(runner, &format!("{name} shown: {shown}"), |runner| {
             updates.push(runner.sync_and_update());
-        }
+            if shown {
+                shown_label_area(runner, name).is_some()
+            } else {
+                text_label_area(runner, name).is_none()
+            }
+        });
     }
     updates
 }
 
-fn hover(runner: &mut TestingRunner, at: (f64, f64)) {
+fn hover_until_shown(runner: &mut TestingRunner, at: (f64, f64), name: &str) {
     runner.move_cursor(at);
-    runner.poll(Duration::from_millis(15), Duration::from_millis(900));
+    wait_until(runner, &format!("shown: {name}"), |runner| {
+        shown_label_area(runner, name).is_some()
+    });
 }
 
-fn darkest(runner: &mut TestingRunner, name: &str) -> u32 {
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+fn leave_until_hidden(runner: &mut TestingRunner, name: &str) {
+    runner.move_cursor(OUTSIDE);
+    wait_until(runner, &format!("hidden: {name}"), |runner| {
+        text_label_area(runner, name).is_none()
+    });
+}
+
+fn darkest(runner: &mut TestingRunner, name: &str, is_enabled: bool) -> u32 {
+    wait_until(runner, &format!("{name} enabled: {is_enabled}"), |runner| {
+        is_button_enabled(runner, name) == is_enabled
+    });
     let area = icon_area(runner, name).unwrap_or_else(|| panic!("missing the icon: {name}"));
     let picture = image::load_from_memory(runner.render().as_bytes())
         .unwrap()
@@ -118,6 +139,18 @@ fn darkest(runner: &mut TestingRunner, name: &str) -> u32 {
         }
     }
     darkest
+}
+
+fn is_button_enabled(runner: &TestingRunner, name: &str) -> bool {
+    let icon = icon_area(runner, name).unwrap_or_else(|| panic!("missing the icon: {name}"));
+    runner
+        .find(|node, element| {
+            let accessibility = element.accessibility();
+            (accessibility.builder.role() == AccessibilityRole::Button
+                && area_of(&node).contains(icon.center()))
+            .then(|| !accessibility.builder.is_disabled())
+        })
+        .unwrap_or_else(|| panic!("missing the button: {name}"))
 }
 
 fn delete_icon_area(runner: &TestingRunner) -> Area {
@@ -211,7 +244,7 @@ fn toolbar_and_panel_buttons_keep_their_names_on_the_button_nodes() {
 fn delete_button_keeps_its_name_on_the_button_node() {
     let dir = TempDir::new().unwrap();
     let mut runner = show(&dir, &FakeDialog::default());
-    let add = icon_area(&runner, "テキストを追加").expect("missing the add icon");
+    let add = icon_area(&runner, ADD_TEXT).expect("missing the add icon");
 
     let names = button_names(&collect_click(&mut runner, add.center()));
 
@@ -226,16 +259,17 @@ fn hovering_a_toolbar_button_shows_its_name_and_leaving_hides_it() {
 
     for name in TOOLBAR_NAMES {
         let icon = icon_area(&runner, name).unwrap_or_else(|| panic!("no icon: {name}"));
-        hover(
+        hover_until_shown(
             &mut runner,
             (f64::from(icon.center().0), f64::from(icon.center().1)),
+            name,
         );
         assert!(
             text_label_area(&runner, name).is_some(),
             "not shown: {name}"
         );
 
-        hover(&mut runner, OUTSIDE);
+        leave_until_hidden(&mut runner, name);
         assert!(
             text_label_area(&runner, name).is_none(),
             "not hidden: {name}"
@@ -251,16 +285,17 @@ fn hovering_a_panel_button_shows_its_name_and_leaving_hides_it() {
 
     for name in PANEL_NAMES {
         let area = icon_area(&runner, name).unwrap_or_else(|| panic!("no icon: {name}"));
-        hover(
+        hover_until_shown(
             &mut runner,
             (f64::from(area.center().0), f64::from(area.center().1)),
+            name,
         );
         assert!(
             text_label_area(&runner, name).is_some(),
             "not shown: {name}"
         );
 
-        hover(&mut runner, OUTSIDE);
+        leave_until_hidden(&mut runner, name);
         assert!(
             text_label_area(&runner, name).is_none(),
             "not hidden: {name}"
@@ -275,30 +310,32 @@ fn hovering_a_delete_button_shows_its_name_and_leaving_hides_it() {
     let mut runner = show_with_text(&dir);
     let button = delete_icon_area(&runner);
 
-    hover(
+    hover_until_shown(
         &mut runner,
         (f64::from(button.center().0), f64::from(button.center().1)),
+        DELETE,
     );
     assert!(text_label_area(&runner, DELETE).is_some());
 
-    hover(&mut runner, OUTSIDE);
+    leave_until_hidden(&mut runner, DELETE);
     assert!(text_label_area(&runner, DELETE).is_none());
 }
 
-// ボタンにマウスを乗せて離しても、1回の更新に同じ子が2回出ない。
+// ボタンにマウスを乗せて離しても、1回の更新に同じ子が2回出ない。名前が出るときと消えるときのアニメーションの間の更新も、確かめる。
 #[test]
 fn hovering_buttons_in_and_out_lists_no_child_twice() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir);
+    runner.animation_clock().enable();
 
     for name in TOOLBAR_NAMES.into_iter().chain(PANEL_NAMES) {
         let icon = icon_area(&runner, name).unwrap_or_else(|| panic!("no icon: {name}"));
-        for update in &hover_updates(&mut runner, icon) {
+        for update in &hover_updates(&mut runner, icon, name) {
             assert_eq!(duplicate_children(update), Vec::<NodeId>::new(), "{name}");
         }
     }
     let delete = delete_icon_area(&runner);
-    for update in &hover_updates(&mut runner, delete) {
+    for update in &hover_updates(&mut runner, delete, DELETE) {
         assert_eq!(duplicate_children(update), Vec::<NodeId>::new());
     }
 }
@@ -309,10 +346,10 @@ fn disabled_save_icon_is_lighter_than_the_enabled_one() {
     let dir = TempDir::new().unwrap();
     let dialog = FakeDialog::answering(dir.path().join("sample.zine"));
     let mut runner = show(&dir, &dialog);
-    let enabled = darkest(&mut runner, SAVE);
+    let enabled = darkest(&mut runner, SAVE, true);
 
     press_save(&mut runner);
-    let disabled = darkest(&mut runner, SAVE);
+    let disabled = darkest(&mut runner, SAVE, false);
 
     assert!(enabled < 60, "{enabled}");
     assert!(disabled > enabled + 60, "{disabled} {enabled}");
@@ -323,10 +360,10 @@ fn disabled_save_icon_is_lighter_than_the_enabled_one() {
 fn disabled_deselect_icon_is_lighter_than_the_enabled_one() {
     let dir = TempDir::new().unwrap();
     let mut runner = show(&dir, &FakeDialog::default());
-    let disabled = darkest(&mut runner, "選択解除");
+    let disabled = darkest(&mut runner, "選択解除", false);
 
     press_add_text(&mut runner);
-    let enabled = darkest(&mut runner, "選択解除");
+    let enabled = darkest(&mut runner, "選択解除", true);
 
     assert!(enabled < 60, "{enabled}");
     assert!(disabled > enabled + 60, "{disabled} {enabled}");
@@ -337,10 +374,10 @@ fn disabled_deselect_icon_is_lighter_than_the_enabled_one() {
 fn disabled_options_icon_is_lighter_than_the_enabled_one() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir);
-    let disabled = darkest(&mut runner, "オプション");
+    let disabled = darkest(&mut runner, "オプション", false);
 
     close_dialog(&mut runner);
-    let enabled = darkest(&mut runner, "オプション");
+    let enabled = darkest(&mut runner, "オプション", true);
 
     assert!(enabled < 60, "{enabled}");
     assert!(disabled > enabled + 60, "{disabled} {enabled}");
@@ -351,29 +388,109 @@ fn disabled_options_icon_is_lighter_than_the_enabled_one() {
 fn hovering_the_add_text_button_shows_its_name_with_or_without_a_selected_text() {
     let dir = TempDir::new().unwrap();
     let mut runner = show(&dir, &FakeDialog::default());
-    let add = icon_area(&runner, "テキストを追加").expect("missing the add icon");
+    let add = icon_area(&runner, ADD_TEXT).expect("missing the add icon");
     let over = (f64::from(add.center().0), f64::from(add.center().1));
 
     for round in 0..3 {
-        hover(&mut runner, over);
+        hover_until_shown(&mut runner, over, ADD_TEXT);
         assert!(
-            text_label_area(&runner, "テキストを追加").is_some(),
+            text_label_area(&runner, ADD_TEXT).is_some(),
             "none: {round}"
         );
-        hover(&mut runner, OUTSIDE);
+        leave_until_hidden(&mut runner, ADD_TEXT);
         assert!(
-            text_label_area(&runner, "テキストを追加").is_none(),
+            text_label_area(&runner, ADD_TEXT).is_none(),
             "none out: {round}"
         );
     }
 
     press_add_text(&mut runner);
     for round in 0..3 {
-        hover(&mut runner, OUTSIDE);
-        hover(&mut runner, over);
+        leave_until_hidden(&mut runner, ADD_TEXT);
+        hover_until_shown(&mut runner, over, ADD_TEXT);
         assert!(
-            text_label_area(&runner, "テキストを追加").is_some(),
+            text_label_area(&runner, ADD_TEXT).is_some(),
             "text: {round}"
         );
+    }
+}
+
+// ツールバーとオブジェクトパネルの、どのアイコンのボタンにマウスを乗せても、名前の全体が、ウィンドウの中に出る。ウィンドウの端のボタンも同じである。
+#[test]
+fn name_of_every_icon_button_is_shown_inside_the_window() {
+    const WINDOW: (f32, f32) = (1024., 768.);
+    const FIT: &str = "ウィンドウに合わせる";
+    const PADDING: (f32, f32) = (10., 4.);
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+    let mut outside = Vec::new();
+
+    for name in TOOLBAR_NAMES
+        .into_iter()
+        .chain(PANEL_NAMES)
+        .chain(["図形を追加", FIT])
+    {
+        let (_, label) = shown_name(&mut runner, name);
+        // The box around the name is wider than the name by its padding.
+        let is_inside = label.left - PADDING.0 >= 0.
+            && label.top - PADDING.1 >= 0.
+            && label.right() + PADDING.0 <= WINDOW.0
+            && label.bottom() + PADDING.1 <= WINDOW.1;
+        if !is_inside {
+            outside.push((name, label));
+        }
+        leave_until_hidden(&mut runner, name);
+    }
+
+    assert!(outside.is_empty(), "{outside:?}");
+}
+
+fn shown_name(runner: &mut TestingRunner, name: &str) -> (Area, Area) {
+    let icon = icon_area(runner, name).unwrap_or_else(|| panic!("no icon: {name}"));
+    hover_until_shown(
+        runner,
+        (f64::from(icon.center().0), f64::from(icon.center().1)),
+        name,
+    );
+    let label = shown_label_area(runner, name).unwrap_or_else(|| panic!("not shown: {name}"));
+    (icon, label)
+}
+
+// ウィンドウの端から離れたボタンでは、名前は、ボタンの下に、真ん中をそろえて出る。
+#[test]
+fn name_of_a_button_away_from_the_edges_is_centred_under_the_button() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+
+    let (icon, label) = shown_name(&mut runner, SAVE);
+
+    assert_near(label.center().0, icon.center().0);
+    assert!(label.top > icon.bottom(), "{label:?} {icon:?}");
+}
+
+// ウィンドウの左の端の「新規作成」では、名前は、ボタンの右に、縦の真ん中をそろえて出る。
+#[test]
+fn name_of_the_button_at_the_left_edge_is_shown_right_of_the_button() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+
+    let (icon, label) = shown_name(&mut runner, "新規作成");
+
+    assert!(label.left > icon.right(), "{label:?} {icon:?}");
+    assert_near(label.center().1, icon.center().1);
+}
+
+// ウィンドウの右の端の「選択解除」と「ウィンドウに合わせる」では、名前は、ボタンの左に、縦の真ん中をそろえて出る。
+#[test]
+fn names_of_the_buttons_at_the_right_edge_are_shown_left_of_the_buttons() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+
+    for name in ["選択解除", "ウィンドウに合わせる"] {
+        let (icon, label) = shown_name(&mut runner, name);
+
+        assert!(label.right() < icon.left, "{name} {label:?} {icon:?}");
+        assert_near(label.center().1, icon.center().1);
+        leave_until_hidden(&mut runner, name);
     }
 }

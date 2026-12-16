@@ -2,7 +2,6 @@ use std::{
     fs,
     io::{Cursor, Write},
     path::{Path, PathBuf},
-    time::Duration,
 };
 
 use accesskit::{Action, ActionRequest, NodeId, Toggled, TreeId, TreeUpdate};
@@ -23,6 +22,7 @@ use super::sheet_view::{Area, area_of, label_area};
 use super::text::{add_sample_text, click, items};
 use super::text_color_field::{click_events, delete_events, press_events};
 use super::typing::shown_texts;
+use super::waiting::settle;
 
 const OPTIONS: &str = "オプション";
 const TITLE: &str = "文字の書式";
@@ -125,7 +125,7 @@ pub(super) fn close_dialog(runner: &mut TestingRunner) {
 
 pub(super) fn press_escape(runner: &mut TestingRunner) {
     runner.press_key(Key::Named(NamedKey::Escape));
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    settle(runner);
 }
 
 fn shown_format(runner: &TestingRunner) -> Format {
@@ -326,7 +326,7 @@ fn the_sheet_stays_usable_while_the_dialog_is_open() {
     let area = super::text::text_areas(&runner)[0];
     click(&mut runner, (area.left + 4., area.top + 4.));
     runner.write_text("x");
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    settle(&mut runner);
 
     assert!(is_dialog_shown(&runner));
     assert_eq!(shown_characters(&runner), [format!("x{NEW_TEXT}")]);
@@ -340,7 +340,7 @@ fn keys_typed_with_a_control_focused_do_not_reach_the_text_object() {
     press_choice(&mut runner, ITALIC);
 
     runner.write_text("x");
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    settle(&mut runner);
     send_in_one_batch(&mut runner, vec![typed_character("y")]);
 
     assert_eq!(shown_characters(&runner), [NEW_TEXT]);
@@ -376,7 +376,7 @@ pub(super) fn send_up_with_click_on(
     }
     runner.send_event(up);
     assert!(runner.send_accessibility_action(click_action(control)));
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    settle(runner);
 }
 
 // フォーカスのあるダイアログの欄でEnterを押すと、その欄を押したことになる。
@@ -513,7 +513,7 @@ fn controls_refuse_an_accessibility_click_while_the_question_is_shown() {
 
     assert!(!runner.send_accessibility_action(click_action(bold)));
     press_discard(&mut runner);
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    settle(&mut runner);
 
     for (name, format) in [("下", PLAIN), ("上", STYLED)] {
         let index = item_named(&runner, name);

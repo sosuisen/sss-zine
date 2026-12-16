@@ -125,7 +125,7 @@ fn dropped_png_file_is_added_at_its_pixel_size() {
     let images = images_of(&model);
     assert_eq!(images.len(), 1);
     assert_eq!(images[0].path(), file.path);
-    assert_eq!((images[0].width(), images[0].height()), (200, 100));
+    assert_eq!((images[0].width(), images[0].height()), (200., 100.));
 }
 
 // 画像は、ファイル名を答える。フォルダーの部分は含まない。
@@ -149,7 +149,7 @@ fn dropped_jpeg_file_is_added_at_its_pixel_size() {
 
     let images = images_of(&model);
     assert_eq!(images.len(), 1);
-    assert_eq!((images[0].width(), images[0].height()), (64, 48));
+    assert_eq!((images[0].width(), images[0].height()), (64., 48.));
 }
 
 // ドロップした画像は、デコードした画素を持つ。画素は、左上から右へ、行ごとに並ぶ。1つの点は、赤、緑、青、不透明度の4バイトである。不透明度は、色に掛けられていない。
@@ -203,7 +203,7 @@ fn center_of_the_image_comes_to_the_drop_point() {
     drop_at(&mut model, &file, 500., 400.);
 
     let image = &images_of(&model)[0];
-    assert_eq!((image.x(), image.y()), (400, 350));
+    assert_eq!((image.x(), image.y()), (400., 350.));
 }
 
 // 台紙の端の近くにドロップした画像は、台紙の外にはみ出す。左上の座標は、負になることがある。
@@ -215,7 +215,7 @@ fn image_dropped_near_the_edge_sticks_out_of_the_sheet() {
     drop_at(&mut model, &file, 10., 790.);
 
     let image = &images_of(&model)[0];
-    assert_eq!((image.x(), image.y()), (-90, 740));
+    assert_eq!((image.x(), image.y()), (-90., 740.));
 }
 
 // 位置は、台紙のピクセルの整数である。端数は四捨五入される。3px×5pxの画像を(10.2, 10.2)にドロップすると、左上は(8.7, 7.7)から(9, 8)になる。(10.7, 10.7)にドロップすると、(9.2, 8.2)から(9, 8)になる。
@@ -229,7 +229,7 @@ fn position_of_the_image_is_rounded_to_whole_pixels() {
         drop_at(&mut model, &file, point, point);
 
         let image = &images_of(&model)[0];
-        assert_eq!((image.x(), image.y()), (9, 8), "dropped at {point}");
+        assert_eq!((image.x(), image.y()), (9., 8.), "dropped at {point}");
     }
 }
 
@@ -244,7 +244,7 @@ fn image_dropped_outside_the_sheet_is_placed_at_the_center() {
         drop_at(&mut model, &file, outside.0, outside.1);
 
         let image = &images_of(&model)[0];
-        assert_eq!((image.x(), image.y()), (400, 350), "{outside:?}");
+        assert_eq!((image.x(), image.y()), (400., 350.), "{outside:?}");
     }
 }
 
@@ -253,7 +253,7 @@ fn image_dropped_outside_the_sheet_is_placed_at_the_center() {
 fn edge_of_the_sheet_is_inside_the_sheet() {
     let file = png("sample.png", 200, 100);
 
-    for (corner, expected) in [((0., 0.), (-100, -50)), ((1000., 800.), (900, 750))] {
+    for (corner, expected) in [((0., 0.), (-100., -50.)), ((1000., 800.), (900., 750.))] {
         let mut model = model_with_sheet();
 
         drop_at(&mut model, &file, corner.0, corner.1);
@@ -272,7 +272,7 @@ fn image_dropped_at_an_unknown_point_is_placed_at_the_center() {
     drop_file(&mut model, &file, None);
 
     let image = &images_of(&model)[0];
-    assert_eq!((image.x(), image.y()), (400, 350));
+    assert_eq!((image.x(), image.y()), (400., 350.));
 }
 
 // 追加された画像は、選択される。
@@ -413,7 +413,7 @@ fn image_wider_than_the_sheet_is_scaled_down_to_the_sheet_width() {
     drop_at(&mut model, &file, 500., 400.);
 
     let image = &images_of(&model)[0];
-    assert_eq!((image.width(), image.height()), (1000, 200));
+    assert_eq!((image.width(), image.height()), (1000., 200.));
 }
 
 // 台紙より背の高い画像は、縦横比を保ったまま、台紙の高さに収まるまで縮小される。400px×1600pxの画像は、200px×800pxになる。
@@ -425,13 +425,13 @@ fn image_taller_than_the_sheet_is_scaled_down_to_the_sheet_height() {
     drop_at(&mut model, &file, 500., 400.);
 
     let image = &images_of(&model)[0];
-    assert_eq!((image.width(), image.height()), (200, 800));
+    assert_eq!((image.width(), image.height()), (200., 800.));
 }
 
 // 幅も高さも台紙より大きい画像は、台紙に収まる最大の大きさに縮小される。2000px×1000pxの画像は、1000px×500pxになる。1500px×2000pxの画像は、600px×800pxになる。
 #[test]
 fn image_larger_than_the_sheet_on_both_sides_is_scaled_to_the_largest_size_that_fits() {
-    for (size, expected) in [((2000, 1000), (1000, 500)), ((1500, 2000), (600, 800))] {
+    for (size, expected) in [((2000, 1000), (1000., 500.)), ((1500, 2000), (600., 800.))] {
         let mut model = model_with_sheet();
         let file = png("big.png", size.0, size.1);
 
@@ -451,7 +451,7 @@ fn image_of_exactly_the_sheet_size_is_not_scaled() {
     drop_at(&mut model, &file, 500., 400.);
 
     let image = &images_of(&model)[0];
-    assert_eq!((image.width(), image.height()), (1000, 800));
+    assert_eq!((image.width(), image.height()), (1000., 800.));
 }
 
 // 台紙に収まる画像は、縮小されず、元のピクセルの大きさのままである。幅だけ、または高さだけが台紙と同じ画像も、縮小されない。
@@ -464,7 +464,8 @@ fn image_that_fits_in_the_sheet_keeps_its_pixel_size() {
         drop_at(&mut model, &file, 500., 400.);
 
         let image = &images_of(&model)[0];
-        assert_eq!((image.width(), image.height()), size, "{size:?}");
+        let expected = (f64::from(size.0), f64::from(size.1));
+        assert_eq!((image.width(), image.height()), expected, "{size:?}");
     }
 }
 
@@ -477,7 +478,7 @@ fn scaled_down_image_keeps_at_least_one_pixel_on_each_side() {
     drop_at(&mut model, &file, 500., 400.);
 
     let image = &images_of(&model)[0];
-    assert_eq!((image.width(), image.height()), (1000, 1));
+    assert_eq!((image.width(), image.height()), (1000., 1.));
 }
 
 // 縮小した画像の画素の数は、元のままである。変わるのは、表示の大きさだけである。
@@ -501,7 +502,7 @@ fn scaled_down_image_dropped_near_the_edge_is_centered_on_the_drop_point_and_sti
     drop_at(&mut model, &file, 100., 50.);
 
     let image = &images_of(&model)[0];
-    assert_eq!((image.x(), image.y()), (-400, -50));
+    assert_eq!((image.x(), image.y()), (-400., -50.));
 }
 
 // 台紙の外にドロップした縮小済みの画像も、台紙の中央に置かれる。
@@ -513,7 +514,7 @@ fn scaled_down_image_dropped_outside_the_sheet_is_placed_at_the_center() {
     drop_at(&mut model, &file, -1., 400.);
 
     let image = &images_of(&model)[0];
-    assert_eq!((image.x(), image.y()), (400, 0));
+    assert_eq!((image.x(), image.y()), (400., 0.));
 }
 
 // 縮小した辺の小数は、切り捨てられる。3000px×1001pxの画像は、333.67pxではなく、1000px×333pxになる。
@@ -525,5 +526,5 @@ fn fraction_of_the_scaled_side_is_rounded_down() {
     drop_at(&mut model, &file, 500., 400.);
 
     let image = &images_of(&model)[0];
-    assert_eq!((image.width(), image.height()), (1000, 333));
+    assert_eq!((image.width(), image.height()), (1000., 333.));
 }

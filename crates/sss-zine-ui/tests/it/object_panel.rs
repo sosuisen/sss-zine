@@ -87,7 +87,7 @@ fn toolbar_is_left_of_the_object_panel() {
     assert_near(toolbar.right(), panel.left);
 }
 
-// 台紙のサイズと表示倍率は、パネルの「台紙」の行の下に表示される。表示倍率の行は、台紙のサイズの行の上にある。ツールバーには出ない。
+// 台紙のサイズと表示倍率は、パネルの「台紙」の行の下に表示される。台紙のサイズの行は、表示倍率の行の上にある。ツールバーには出ない。
 #[test]
 fn sheet_size_and_scale_are_below_the_sheet_row_in_the_panel() {
     let dir = TempDir::new().unwrap();
@@ -103,12 +103,25 @@ fn sheet_size_and_scale_are_below_the_sheet_row_in_the_panel() {
     assert!(!is_inside(size, toolbar) && !is_inside(scale, toolbar));
     assert!(size.top >= row.bottom(), "{size:?} {row:?}");
     assert!(scale.top >= row.bottom(), "{scale:?} {row:?}");
-    assert!(scale.bottom() <= size.top, "{scale:?} {size:?}");
+    assert!(size.bottom() <= scale.top, "{size:?} {scale:?}");
 }
 
-// 項目が多くてパネルがスクロールするときも、台紙のサイズの行は、「台紙」の行の下で、パネルの一番下にある。
+// 台紙のサイズは、パネルの横の真ん中に表示される。サイズの文字の数が変わっても、真ん中にある。
 #[test]
-fn sheet_status_stays_at_the_bottom_of_the_panel_while_the_items_scroll() {
+fn sheet_size_is_centred_in_the_panel() {
+    let dir = TempDir::new().unwrap();
+
+    for (sheet, text) in [((300, 200), "300px × 200px"), ((16000, 9), "16000px × 9px")] {
+        let runner = show_sheet(dir.path(), (1024., 768.), sheet);
+        let panel = panel_area(&runner);
+        let size = label_area(&runner, |label| label == text).expect("missing the size");
+        assert_near(size.center().0, panel.center().0);
+    }
+}
+
+// 項目が多くてパネルがスクロールするときも、台紙のサイズの行は「台紙」の行の下にあり、その下の表示倍率の行は、パネルの一番下にある。
+#[test]
+fn sheet_size_and_scale_stay_at_the_bottom_of_the_panel_while_the_items_scroll() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
     for _ in 0..20 {
@@ -119,8 +132,13 @@ fn sheet_status_stays_at_the_bottom_of_the_panel_while_the_items_scroll() {
     let row = label_area(&runner, |text| text == "台紙").expect("missing the sheet row");
     let size = label_area(&runner, |text| text == "600px × 400px").expect("missing the size");
     assert!(items(&runner).len() >= 20);
+    let scale = scale_label(&runner).0;
+    let fit = labelled_areas(&runner, "ウィンドウに合わせる")[0];
     assert!(row.bottom() <= size.top, "{row:?} {size:?}");
-    assert_near(panel.bottom() - size.bottom(), 8.);
+    assert!(size.bottom() <= fit.top, "{size:?} {fit:?}");
+    assert_near(scale.center().1, fit.center().1);
+    // The buttons of the row are 32px high, and 8px are free under them.
+    assert_near(panel.bottom() - fit.center().1, 8. + 16.);
 }
 
 // オブジェクトがないとき、パネルに「オブジェクトはありません」と表示される。画像をドロップすると、消える。

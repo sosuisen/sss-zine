@@ -1,4 +1,4 @@
-use std::{cell::Cell, rc::Rc, time::Duration};
+use std::{cell::Cell, rc::Rc};
 
 use freya_testing::prelude::*;
 use sss_zine_ui::{AppExit, MenuBar, MenuCommand};
@@ -12,6 +12,7 @@ use super::sheet_view::{
     cancelled_dialogs, label_area, show_sheet_with_menu_bar, start_with_menu_bar,
 };
 use super::text::click;
+use super::waiting::settle;
 
 const FILE: &str = "ファイル";
 const SHEET_SIZE: &str = "台紙サイズ";
@@ -20,7 +21,7 @@ const SETTINGS_TITLE: &str = "台紙の設定";
 
 fn press(runner: &mut TestingRunner, menu_bar: &MenuBar, command: MenuCommand) {
     menu_bar.press(command);
-    runner.poll_n(Duration::from_millis(1), 3);
+    settle(runner);
 }
 
 fn counted_exit() -> (AppExit, Rc<Cell<usize>>) {

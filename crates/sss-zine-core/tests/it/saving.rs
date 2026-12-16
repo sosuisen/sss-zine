@@ -93,18 +93,18 @@ pub(super) fn model_with_image_text_image() -> Model {
 #[derive(Debug, PartialEq)]
 pub(super) enum Saved {
     Image {
-        x: i32,
-        y: i32,
-        width: u32,
-        height: u32,
+        x: f64,
+        y: f64,
+        width: f64,
+        height: f64,
         name: String,
         pixels: Vec<u8>,
     },
     Text {
-        x: i32,
-        y: i32,
-        width: u32,
-        height: u32,
+        x: f64,
+        y: f64,
+        width: f64,
+        height: f64,
         font_size: u32,
         text: String,
     },
@@ -199,7 +199,8 @@ fn saved_manifest_lists_the_objects_from_the_bottom() {
                 "file": "images/1.png",
                 "name": "first.png",
                 "opacity": 100,
-                "blend": "normal"
+                "blend": "normal",
+                "rotation": 0
             },
             {
                 "type": "text",
@@ -219,7 +220,8 @@ fn saved_manifest_lists_the_objects_from_the_bottom() {
                 "line_height": null,
                 "text": "こんにちは\nsample",
                 "opacity": 100,
-                "blend": "normal"
+                "blend": "normal",
+                "rotation": 0
             },
             {
                 "type": "image",
@@ -227,7 +229,8 @@ fn saved_manifest_lists_the_objects_from_the_bottom() {
                 "file": "images/2.png",
                 "name": "second.png",
                 "opacity": 100,
-                "blend": "normal"
+                "blend": "normal",
+                "rotation": 0
             }
         ])
     );
@@ -349,7 +352,7 @@ fn image_from_a_jpeg_is_saved_as_png_and_read_back_with_the_same_pixels() {
     assert_eq!(image::guess_format(&png).unwrap(), ImageFormat::Png);
     let before = model.sheet().unwrap().objects()[0].as_image().unwrap();
     let after = read.objects()[0].as_image().unwrap();
-    assert_eq!((after.width(), after.height()), (8, 6));
+    assert_eq!((after.width(), after.height()), (8., 6.));
     assert_eq!(after.pixels(), before.pixels());
     assert!(
         after

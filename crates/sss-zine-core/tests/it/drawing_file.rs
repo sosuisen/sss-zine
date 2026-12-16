@@ -59,6 +59,7 @@ pub(super) fn model_with_a_drawing() -> (Model, DrawingObject) {
     choose_star(&mut model);
     model.handle(Event::UsageReturned(Ok(every_type_usage())));
     model.handle(Event::DrawReturned(Ok(drawing(200., 100.))));
+    model.handle(Event::DrawReturned(Ok(drawing(200., 100.))));
     let added = drawings_of(&model).pop().unwrap();
     (model, added)
 }
@@ -86,7 +87,8 @@ fn saved_manifest_has_the_drawing_and_its_svg() {
             ],
             "file": "drawings/1.svg",
             "opacity": 100,
-            "blend": "normal"
+            "blend": "normal",
+            "rotation": 0
         }])
     );
     assert_eq!(entry(&bytes, "drawings/1.svg"), svg(200, 100).into_bytes());

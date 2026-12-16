@@ -2,7 +2,6 @@ use std::{
     fs,
     io::{Cursor, Write},
     path::{Path, PathBuf},
-    time::Duration,
 };
 
 use accesskit::{NodeId, TreeUpdate};
@@ -27,6 +26,7 @@ use super::sheet_size_dialog::group_area;
 use super::sheet_view::{Area, area_of, label_area};
 use super::text::{click, items, press_add_text};
 use super::text_color_field::{click_events, delete_events, press_events, send_up_with_a_key};
+use super::waiting::settle;
 
 const LETTER_SPACING: &str = "文字の間隔";
 const LINE_HEIGHT: &str = "行の高さ";
@@ -74,7 +74,7 @@ pub(super) fn focus(runner: &mut TestingRunner, name: &str) {
     runner.press_cursor(center);
     runner.sync_and_update();
     runner.release_cursor(center);
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    settle(runner);
 }
 
 pub(super) fn replace(runner: &mut TestingRunner, name: &str, text: &str) {
@@ -96,7 +96,7 @@ pub(super) fn replace(runner: &mut TestingRunner, name: &str, text: &str) {
 
 fn leave_by(runner: &mut TestingRunner, key: NamedKey) {
     runner.press_key(Key::Named(key));
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    settle(runner);
 }
 
 fn drawn_values(runner: &TestingRunner) -> Vec<Values> {

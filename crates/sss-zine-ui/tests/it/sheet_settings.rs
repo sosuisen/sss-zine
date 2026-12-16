@@ -1,4 +1,4 @@
-use std::{fs, time::Duration};
+use std::fs;
 
 use freya_testing::prelude::*;
 use sss_zine_core::RgbColor;
@@ -16,6 +16,7 @@ use super::sheet_view::{
 };
 use super::text::{add_sample_text, add_sample_text_without_its_dialog, items};
 use super::typing::type_characters;
+use super::waiting::settle;
 
 const WINDOW: (f32, f32) = (1024., 768.);
 const SETTINGS: &str = "設定";
@@ -28,7 +29,7 @@ fn click_label(runner: &mut TestingRunner, text: &str) {
         .unwrap_or_else(|| panic!("missing label: {text}"))
         .center();
     runner.click_cursor((f64::from(x), f64::from(y)));
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    settle(runner);
 }
 
 fn has_label(runner: &TestingRunner, text: &str) -> bool {
@@ -58,7 +59,7 @@ fn dialog_field_texts(runner: &TestingRunner) -> Vec<String> {
 
 fn click(runner: &mut TestingRunner, at: (f32, f32)) {
     runner.click_cursor((f64::from(at.0), f64::from(at.1)));
-    runner.poll(Duration::from_millis(10), Duration::from_millis(400));
+    settle(runner);
 }
 
 fn pick_black(runner: &mut TestingRunner) {
@@ -79,7 +80,7 @@ fn is_dark(color: [u8; 3]) -> bool {
 
 fn click_the_dialog_width(runner: &mut TestingRunner) {
     runner.click_cursor(dialog_fields(runner)[0].center);
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    settle(runner);
 }
 
 fn type_into_the_dialog_width(runner: &mut TestingRunner, text: &str) {
@@ -158,7 +159,7 @@ fn leaving_a_field_resizes_the_sheet_while_the_dialog_stays_open() {
     assert!(has_label(&runner, "600px × 400px"));
 
     runner.click_cursor(dialog_fields(&runner)[1].center);
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    settle(&mut runner);
 
     assert!(has_label(&runner, CLOSE));
     assert!(has_label(&runner, "6000px × 400px"));
@@ -689,7 +690,7 @@ fn picking_a_color_does_not_write_the_settings_a_second_time() {
         .modified()
         .unwrap();
 
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    settle(&mut runner);
 
     let second = fs::metadata(settings_file(&dir))
         .unwrap()

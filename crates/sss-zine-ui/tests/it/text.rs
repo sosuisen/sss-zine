@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
@@ -10,6 +8,7 @@ use super::sheet_view::{
     Area, area_of, assert_near, drop_files, label_area, named_areas, plain_png, png, sheet_area,
     show_sheet, wait_for_color,
 };
+use super::waiting::settle;
 
 const ADD_TEXT: &str = "テキストを追加";
 const NEW_TEXT: &str = "テキスト";
@@ -43,7 +42,7 @@ pub(super) fn items(runner: &TestingRunner) -> Vec<Item> {
 
 pub(super) fn click(runner: &mut TestingRunner, at: (f32, f32)) {
     runner.click_cursor((f64::from(at.0), f64::from(at.1)));
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    settle(runner);
 }
 
 pub(super) fn press_add_text(runner: &mut TestingRunner) {

@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
@@ -7,6 +5,7 @@ use tempfile::TempDir;
 use super::sheet_view::{
     Area, area_of, drop_files, image_areas, painted_color, plain_png, png, sheet_area, show_sheet,
 };
+use super::waiting::settle;
 
 const FRAME: &str = "選択の枠";
 const FRAME_COLOR: [u8; 3] = [0, 120, 255];
@@ -52,7 +51,7 @@ pub(super) fn frame_areas(runner: &TestingRunner) -> Vec<Area> {
 pub(super) fn click_item(runner: &mut TestingRunner, index: usize) {
     let (x, y) = items(runner)[index].area.center();
     runner.click_cursor((f64::from(x), f64::from(y)));
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    settle(runner);
 }
 
 fn assert_same_area(actual: Area, expected: Area) {

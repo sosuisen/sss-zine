@@ -128,7 +128,7 @@ const MIN_SIDE_FOR_SIDE_HANDLES: f32 = 24.;
 /// The handles on the top and bottom sides are hidden when the frame is narrower than 24px
 /// on screen. The handles on the left and right sides are hidden when the frame is lower
 /// than 24px on screen. The handles on the corners are always shown.
-pub fn shown_handles(width: u32, height: u32, scale: f32) -> Vec<ResizeHandle> {
+pub fn shown_handles(width: f64, height: f64, scale: f32) -> Vec<ResizeHandle> {
     let is_wide = width as f32 * scale >= MIN_SIDE_FOR_SIDE_HANDLES;
     let is_tall = height as f32 * scale >= MIN_SIDE_FOR_SIDE_HANDLES;
     ResizeHandle::ALL

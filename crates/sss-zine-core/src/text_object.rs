@@ -1,6 +1,6 @@
 use crate::{
-    BlendMode, LetterSpacing, LineHeight, ObjectId, Opacity, RgbColor, TextAlign, resize::Frame,
-    text_format::TextFormat, text_shadow::TextShadow,
+    BlendMode, LetterSpacing, LineHeight, ObjectId, Opacity, RgbColor, Rotation, TextAlign,
+    resize::Frame, text_format::TextFormat, text_shadow::TextShadow,
 };
 
 /// A text on the sheet.
@@ -17,12 +17,10 @@ pub struct TextObject {
     pub(crate) color: RgbColor,
     pub(crate) format: TextFormat,
     pub(crate) shadow: TextShadow,
-    pub(crate) width: u32,
-    pub(crate) height: u32,
-    pub(crate) x: i32,
-    pub(crate) y: i32,
+    pub(crate) frame: Frame,
     pub(crate) opacity: Opacity,
     pub(crate) blend: BlendMode,
+    pub(crate) rotation: Rotation,
 }
 
 impl TextObject {
@@ -84,42 +82,34 @@ impl TextObject {
     }
 
     /// Returns the width of the frame in pixels of the sheet.
-    pub fn width(&self) -> u32 {
-        self.width
+    pub fn width(&self) -> f64 {
+        self.frame.width.pixels()
     }
 
     /// Returns the height of the frame in pixels of the sheet.
-    pub fn height(&self) -> u32 {
-        self.height
+    pub fn height(&self) -> f64 {
+        self.frame.height.pixels()
     }
 
     /// Returns the left edge in pixels from the left edge of the sheet.
     ///
     /// It can be negative.
-    pub fn x(&self) -> i32 {
-        self.x
+    pub fn x(&self) -> f64 {
+        self.frame.x.pixels()
     }
 
     /// Returns the top edge in pixels from the top edge of the sheet.
     ///
     /// It can be negative.
-    pub fn y(&self) -> i32 {
-        self.y
+    pub fn y(&self) -> f64 {
+        self.frame.y.pixels()
     }
 
     pub(crate) fn frame(&self) -> Frame {
-        Frame {
-            x: self.x,
-            y: self.y,
-            width: self.width,
-            height: self.height,
-        }
+        self.frame
     }
 
     pub(crate) fn set_frame(&mut self, frame: Frame) {
-        self.x = frame.x;
-        self.y = frame.y;
-        self.width = frame.width;
-        self.height = frame.height;
+        self.frame = frame;
     }
 }

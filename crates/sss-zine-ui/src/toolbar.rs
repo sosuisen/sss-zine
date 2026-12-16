@@ -37,9 +37,12 @@ pub(crate) fn toolbar(
         .padding(8.)
         .background(TOOLBAR_COLOR)
         .color((255, 255, 255))
-        .child(IconButton::new(Icon::NewSheet, "新規作成", move |_| {
-            new_sheet.open();
-        }))
+        .child(
+            IconButton::new(Icon::NewSheet, "新規作成", move |_| {
+                new_sheet.open();
+            })
+            .name_side(AttachedPosition::Right),
+        )
         .child(open_button(store, dispatcher, dialogs))
         .child(
             IconButton::new(Icon::Save, "保存", move |_| {
