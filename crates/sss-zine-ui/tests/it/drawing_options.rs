@@ -5,14 +5,15 @@ use std::{
 };
 
 use drawing_function_api::{Argument, Value};
-use freya::prelude::AccessibilityRole;
+use freya::prelude::{AccessibilityRole, Platform};
 use freya_testing::prelude::*;
 use sss_zine_core::{MAX_SAVE_FILE_SIZE, read_zine};
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use super::drawing_menu::{PANEL, PROBE, PROBE_NAME, open_menu, press, put};
-use super::format_dialog::{close_dialog, press_deselect, press_escape};
+use super::format_dialog::{close_dialog, drag, press_deselect, press_escape};
+use super::format_spacing::dialog_area as format_dialog_area;
 use super::format_spacing::{input, replace};
 use super::leaving::{press_discard, press_open};
 use super::saving::{FakeDialog, press_save, show};
@@ -113,6 +114,52 @@ fn escape_in_a_field_leaves_the_dialog_open() {
     press_escape(&mut runner);
 
     assert!(options_dialog(&runner).is_some());
+}
+
+// タイトルバーをドラッグすると、ダイアログは、動かした分だけ動く。動かした場所は、「文字の書式」のダイアログの場所とは別に残り、描画オブジェクトを選び直すと、その場所に出る。
+#[test]
+fn dragged_dialog_keeps_its_own_place_apart_from_the_format_dialog() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    press_add_text(&mut runner);
+    let format = format_dialog_area(&runner);
+    open_menu(&mut runner);
+    press(&mut runner, PROBE_NAME);
+    let before = options_dialog(&runner).unwrap();
+    let title = label_area(&runner, |text| text == DIALOG).unwrap();
+
+    drag(&mut runner, title.center(), (-60., 40.), true);
+
+    let moved = options_dialog(&runner).unwrap();
+    assert_eq!(
+        (moved.left - before.left, moved.top - before.top),
+        (-60., 40.)
+    );
+    click_item(&mut runner, 1);
+    assert_eq!(format_dialog_area(&runner), format);
+    click_item(&mut runner, 0);
+    assert_eq!(options_dialog(&runner).unwrap(), moved);
+}
+
+// ウィンドウを小さくすると、はみ出たダイアログは、タイトルバーごとウィンドウの中に戻る。
+#[test]
+fn shrinking_the_window_brings_the_title_bar_back_inside() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_drawing(&dir);
+
+    runner.run_in(|| {
+        let mut root_size = Platform::get().current_window().root_size;
+        let mut size = *root_size.peek();
+        size.width = 400.;
+        size.height = 150.;
+        root_size.set(size);
+    });
+    runner.sync_and_update();
+
+    let title = label_area(&runner, |text| text == DIALOG).unwrap();
+    assert!(title.right() <= 400. && title.bottom() <= 150., "{title:?}");
+    assert!(title.left >= 0. && title.top >= 0., "{title:?}");
 }
 
 // 描画オブジェクトの項目には、「削除」のボタンの左に、同じ行で、「オプション」という名前のボタンがある。
