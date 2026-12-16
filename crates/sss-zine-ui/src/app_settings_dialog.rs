@@ -68,7 +68,16 @@ impl Component for AppSettingsDialog {
                     note,
                 ))
                 .child(setting(
-                    Button::new().child(DRAWING_FUNCTIONS_FOLDER),
+                    Button::new()
+                        .on_press(move |_| {
+                            send(
+                                store,
+                                dispatcher,
+                                dialogs,
+                                ModelEvent::DrawingFunctionsFolderPressed,
+                            );
+                        })
+                        .child(DRAWING_FUNCTIONS_FOLDER),
                     RESTART_NOTE,
                 ))
                 .child(
