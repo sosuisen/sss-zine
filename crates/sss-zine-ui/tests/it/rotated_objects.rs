@@ -261,3 +261,18 @@ fn turned_text_and_its_shadow_are_drawn_turned_in_the_exported_png() {
     assert!(ink.3 - ink.1 > (ink.2 - ink.0) * 2., "ink {ink:?}");
     assert!(shadow.0 < ink.0 - 30., "shadow {shadow:?}, ink {ink:?}");
 }
+
+// 回す前の枠が台紙の外にあるテキストも、回した文字が台紙に入る所は、描かれる。台紙の上の外にある横長の枠を90度回すと、文字が台紙の上の端から下へ入る。
+#[test]
+fn turned_text_whose_frame_is_outside_the_sheet_is_drawn_where_it_comes_in() {
+    let dir = TempDir::new().unwrap();
+    let file = text_file(&dir, (100, -130, 400, 60), r#", "rotation": -90"#);
+
+    let picture = Picture::of_sheet(&dir, file);
+
+    let (left, top, right, bottom) = picture.box_of(INK).expect("no ink is drawn");
+    assert!(
+        top < 10. && bottom > 60.,
+        "{left}, {top}, {right}, {bottom}"
+    );
+}

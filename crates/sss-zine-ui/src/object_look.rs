@@ -15,7 +15,7 @@ use freya_core::{
     node_id::NodeId,
     tree::DiffModifies,
 };
-use sss_zine_core::{BlendMode, Object, Opacity, Rotation};
+use sss_zine_core::{BlendMode, Object, Opacity, Rotation, SheetSize};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) struct Look {
@@ -30,6 +30,21 @@ struct Turn {
     degrees: f32,
     at: (f32, f32),
     frame: (f32, f32),
+    paper: (f32, f32),
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Extent {
+    left: f32,
+    top: f32,
+    right: f32,
+    bottom: f32,
+}
+
+impl Extent {
+    fn size(self) -> Size2D {
+        Size2D::new(self.right - self.left, self.bottom - self.top)
+    }
 }
 
 impl Turn {
@@ -37,18 +52,75 @@ impl Turn {
         (self.at.0 + self.frame.0 / 2., self.at.1 + self.frame.1 / 2.)
     }
 
-    fn cover(self) -> (f32, f32) {
-        let (sin, cos) = self.degrees.to_radians().sin_cos();
-        let (width, height) = self.frame;
-        (
-            width * cos.abs() + height * sin.abs(),
-            width * sin.abs() + height * cos.abs(),
+    fn sin_cos(self) -> (f32, f32) {
+        self.degrees.to_radians().sin_cos()
+    }
+
+    fn grows_left(self) -> bool {
+        self.sin_cos().0 > 0.
+    }
+
+    fn grows_up(self) -> bool {
+        self.sin_cos().1 < 0.
+    }
+
+    fn extent(self, height: f32) -> Extent {
+        let (sin, cos) = self.sin_cos();
+        let (half_width, half_height) = (self.frame.0 / 2., self.frame.1 / 2.);
+        let corners = [-half_width, half_width]
+            .into_iter()
+            .flat_map(|x| [-half_height, height - half_height].map(|y| (x, y)))
+            .map(|(x, y)| (x * cos - y * sin, x * sin + y * cos));
+        corners.fold(
+            Extent {
+                left: f32::MAX,
+                top: f32::MAX,
+                right: f32::MIN,
+                bottom: f32::MIN,
+            },
+            |extent, (x, y)| Extent {
+                left: extent.left.min(x),
+                top: extent.top.min(y),
+                right: extent.right.max(x),
+                bottom: extent.bottom.max(y),
+            },
         )
+    }
+
+    fn position(self) -> Position {
+        let extent = self.extent(self.frame.1);
+        let (x, y) = self.center();
+        let position = Position::new_absolute();
+        let position = if self.grows_left() {
+            position.right(self.paper.0 - x - extent.right)
+        } else {
+            position.left(x + extent.left)
+        };
+        if self.grows_up() {
+            position.bottom(self.paper.1 - y - extent.bottom)
+        } else {
+            position.top(y + extent.top)
+        }
+    }
+
+    fn center_in(self, area: Area) -> (f32, f32) {
+        let extent = self.extent(self.frame.1);
+        let x = if self.grows_left() {
+            area.max_x() - extent.right
+        } else {
+            area.min_x() - extent.left
+        };
+        let y = if self.grows_up() {
+            area.max_y() - extent.bottom
+        } else {
+            area.min_y() - extent.top
+        };
+        (x, y)
     }
 }
 
 impl Look {
-    pub(crate) fn of(object: &Object, scale: f32) -> Self {
+    pub(crate) fn of(object: &Object, sheet: SheetSize, scale: f32) -> Self {
         let rotation = object.rotation();
         Self {
             opacity: object.opacity(),
@@ -61,6 +133,7 @@ impl Look {
                     object.width() as f32 * scale,
                     object.height() as f32 * scale,
                 ),
+                paper: (sheet.width() as f32 * scale, sheet.height() as f32 * scale),
             }),
         }
     }
@@ -141,17 +214,19 @@ impl ElementExt for Looked {
     }
 
     fn layout(&'_ self) -> Cow<'_, LayoutData> {
-        let Some(turn) = self.covering_turn() else {
+        let Some(turn) = self.look.turn else {
             return self.inner.layout();
         };
         let mut layout = self.inner.layout().into_owned();
-        let (width, height) = turn.cover();
-        let center = turn.center();
-        layout.layout.position = Position::new_absolute()
-            .left(center.0 - width / 2.)
-            .top(center.1 - height / 2.);
-        layout.layout.width = Size::px(width);
-        layout.layout.height = Size::px(height);
+        layout.layout.position = turn.position();
+        if self.look.is_bounded {
+            let size = turn.extent(turn.frame.1).size();
+            layout.layout.width = Size::px(size.width);
+            layout.layout.height = Size::px(size.height);
+        } else {
+            layout.layout.width = Size::Inner;
+            layout.layout.height = Size::Inner;
+        }
         Cow::Owned(layout)
     }
 
@@ -180,14 +255,20 @@ impl ElementExt for Looked {
     }
 
     fn measure(&self, context: LayoutContext) -> Option<(Size2D, Rc<dyn Any>)> {
-        let Some(turn) = self.covering_turn() else {
+        let Some(turn) = self.look.turn else {
             return self.inner.measure(context);
         };
         let frame = Size2D::new(turn.frame.0, turn.frame.1);
-        self.inner.measure(LayoutContext {
+        let (size, data) = self.inner.measure(LayoutContext {
             area_size: &frame,
             ..context
-        })
+        })?;
+        let height = if self.look.is_bounded {
+            turn.frame.1
+        } else {
+            size.height.max(turn.frame.1)
+        };
+        Some((turn.extent(height).size(), data))
     }
 
     fn should_hook_measurement(&self) -> bool {
@@ -215,30 +296,25 @@ impl ElementExt for Looked {
     }
 
     fn render(&self, context: RenderContext) {
+        let Some(turn) = self.look.turn else {
+            self.render_looked(context);
+            return;
+        };
+        let (x, y) = turn.center_in(context.layout_node.visible_area());
+        let area = Area::new(
+            (x - turn.frame.0 / 2., y - turn.frame.1 / 2.).into(),
+            turn.frame.into(),
+        );
         let mut frame_node = context.layout_node.clone();
-        if let Some(turn) = self.covering_turn() {
-            let center = frame_node.visible_area().center();
-            let area = Area::new(
-                (center.x - turn.frame.0 / 2., center.y - turn.frame.1 / 2.).into(),
-                turn.frame.into(),
-            );
-            frame_node.area = area;
-            frame_node.inner_area = area.cast_unit();
-        }
+        frame_node.area = area;
+        frame_node.inner_area = area.cast_unit();
         let context = RenderContext {
             layout_node: &frame_node,
             ..context
         };
         let canvas = context.canvas;
         let count = canvas.save();
-        if let Some(turn) = self.look.turn {
-            let area = context.layout_node.visible_area();
-            let center = SkPoint::new(
-                area.min_x() + turn.frame.0 / 2.,
-                area.min_y() + turn.frame.1 / 2.,
-            );
-            canvas.rotate(turn.degrees, Some(center));
-        }
+        canvas.rotate(turn.degrees, Some(SkPoint::new(x, y)));
         self.render_looked(context);
         canvas.restore_to_count(count);
     }
@@ -249,10 +325,6 @@ impl ElementExt for Looked {
 }
 
 impl Looked {
-    fn covering_turn(&self) -> Option<Turn> {
-        self.look.turn.filter(|_| self.look.is_bounded)
-    }
-
     fn render_looked(&self, context: RenderContext) {
         let look = self.look;
         if look.is_plain() {

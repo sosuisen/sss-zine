@@ -44,6 +44,6 @@ fn sheet_picture(sheet: &Sheet, handles: &ImageHandles) -> Rect {
                     drawing_view(drawing, painter, PNG_SCALE, layer)
                 }
             };
-            with_look(element, Look::of(object, PNG_SCALE))
+            with_look(element, Look::of(object, sheet.size(), PNG_SCALE))
         }))
 }
