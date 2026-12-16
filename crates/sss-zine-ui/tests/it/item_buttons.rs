@@ -35,7 +35,11 @@ fn item_list(runner: &TestingRunner) -> Area {
 }
 
 fn show_texts(dir: &TempDir, count: usize) -> TestingRunner {
-    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    show_texts_in(dir, 768., count)
+}
+
+fn show_texts_in(dir: &TempDir, window_height: f32, count: usize) -> TestingRunner {
+    let mut runner = show_sheet(dir.path(), (1024., window_height), (600, 400));
     for _ in 0..count {
         press_add_text(&mut runner);
     }
@@ -118,6 +122,33 @@ fn items_fill_the_width_of_the_list_while_it_does_not_overflow() {
     let runner = show_texts(&dir, 2);
     let list = item_list(&runner);
 
+    for item in items(&runner) {
+        assert!(
+            (item.area.right() - list.right()).abs() < 0.5,
+            "{:?} {list:?}",
+            item.area
+        );
+    }
+}
+
+fn content_height(runner: &TestingRunner) -> f32 {
+    let items = items(runner);
+    items.last().unwrap().area.bottom() - items[0].area.top
+}
+
+// 項目の高さの合計が、一覧の高さとちょうど同じときは、あふれていないので、項目の行は一覧の幅いっぱいである。
+#[test]
+fn items_fill_the_width_of_the_list_while_they_just_fit_in_it() {
+    let dir = TempDir::new().unwrap();
+    let probe = show_texts(&dir, 10);
+    let shortage = item_list(&probe).height - content_height(&probe);
+    drop(probe);
+    let other = TempDir::new().unwrap();
+
+    let runner = show_texts_in(&other, 768. - shortage, 10);
+
+    let list = item_list(&runner);
+    assert_eq!(content_height(&runner), list.height);
     for item in items(&runner) {
         assert!(
             (item.area.right() - list.right()).abs() < 0.5,
