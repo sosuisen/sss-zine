@@ -5,6 +5,7 @@ use sss_zine_core::{
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 
+use crate::color_panel::ColorFocuses;
 use crate::{
     FontFamilies, PressedInside,
     floating_dialog::{DialogPlace, floating_dialog},
@@ -57,6 +58,7 @@ pub(crate) struct TextTools {
     pub(crate) font_family_focus: AccessibilityId,
     pub(crate) text_color_focus: AccessibilityId,
     pub(crate) format_focuses: FormatFocuses,
+    pub(crate) color_focuses: ColorFocuses,
     pub(crate) options: ObjectOptions,
     pub(crate) format_position: State<Option<(f32, f32)>>,
     pub(crate) families: State<FontFamilies>,

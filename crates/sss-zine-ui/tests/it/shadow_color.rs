@@ -117,11 +117,11 @@ fn is_reddish([red, green, blue]: [u8; 3]) -> bool {
     red > 200 && green < 60 && blue < 60
 }
 
-// 低い窓で、書式のダイアログの中身をホイールで送り、影の色の見本のボタンを押すと、色を選ぶ部品は窓の中に描かれ、押して色を選べる。
+// 最小の窓（800×600）で、書式のダイアログの中身をホイールで送り、影の色の見本のボタンを押すと、色を選ぶパネルは窓の中に描かれ、押して色を選べる。
 #[test]
-fn shadow_picker_opens_inside_a_low_window_and_is_pressed() {
+fn shadow_picker_opens_inside_the_smallest_window_and_is_pressed() {
     let dir = TempDir::new().unwrap();
-    let window = (1024., 400.);
+    let window = (800., 600.);
     let mut runner = show_sheet(dir.path(), window, (600, 400));
     add_sample_text(&mut runner);
     let dialog = dialog_area(&runner);
