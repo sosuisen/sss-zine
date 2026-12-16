@@ -19,6 +19,9 @@ freya-skia-safe = { version = "0.104.0", default-features = false, features = ["
 # Draws the sheet as a PNG image without a window (ADR 001).
 # The tests use it too.
 freya-testing = "0.5.4"
+# The element that draws an object with its opacity (ADR 017).
+freya-core = "0.5.4"
+accesskit = "0.25.2"
 # The menu bar of the OS sends its commands to the screen through a channel.
 futures-channel = "0.3.34"
 futures-util = { version = "0.3.34", default-features = false }
@@ -29,7 +32,6 @@ sss-zine-dispatcher = { path = "../sss-zine-dispatcher" }
 [dev-dependencies]
 # The tests turn on the counts of the drawing objects.
 sss-zine-ui = { path = ".", features = ["testing"] }
-accesskit = "0.25.2"
 flate2 = "1.1.11"
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp"] }
 # The tests open the folder of the drawing functions with their own function.

@@ -5,7 +5,7 @@ use freya::{
     prelude::*,
 };
 use sss_zine_core::{
-    DrawingObject, DropSide, Event as ModelEvent, ImageObject, Model, Object, ObjectId,
+    DrawingObject, DropSide, Event as ModelEvent, ImageObject, Model, Object, ObjectId, Opacity,
     SelectedEvent, Sheet, TextObject, Zoom,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
@@ -20,6 +20,7 @@ use crate::{
     location_of,
     object_options::ObjectOptions,
     objects::{ImageHandles, SELECTION_COLOR},
+    opacity_field::OpacityField,
     random_number, send,
 };
 
@@ -36,6 +37,7 @@ pub(crate) struct PanelState {
     pub(crate) shape_menu: ShapeMenuState,
     pub(crate) options: ObjectOptions,
     pub(crate) list_fit: ListFit,
+    pub(crate) opacity_focus: AccessibilityId,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -197,7 +199,15 @@ pub(crate) fn object_panel(
             panel.options,
             store,
             dispatcher,
-        ));
+        ))
+        .child(OpacityField {
+            selected: model
+                .selected_object()
+                .map(|object| (object.id(), object.opacity())),
+            focus: panel.opacity_focus,
+            store,
+            dispatcher,
+        });
     if objects.is_empty() {
         column = column.child(
             rect()
@@ -212,18 +222,19 @@ pub(crate) fn object_panel(
             objects.iter().rev().map(|object| {
                 let id = object.id();
                 let delete = delete_button(id, panel, (store, dispatcher, dialogs));
+                let lines = (object.opacity(), delete);
                 let (name, content) = match object {
                     Object::Image(image) => (
                         image.file_name(),
-                        image_item(image, handles.of(image), delete),
+                        image_item(image, handles.of(image), lines),
                     ),
-                    Object::Text(text) => (text.text().to_owned(), text_item(text, delete)),
+                    Object::Text(text) => (text.text().to_owned(), text_item(text, lines)),
                     Object::Drawing(drawing) => (
                         drawing.plugin().to_owned(),
                         drawing_item(
                             drawing,
                             handles.painter_of(drawing, Place::Thumbnail, BitmapLimit::on_screen()),
-                            delete,
+                            lines,
                         ),
                     ),
                 };
@@ -483,18 +494,22 @@ fn click_event(id: ObjectId, is_drawing: bool) -> ModelEvent {
     }
 }
 
-fn image_item(object: &ImageObject, handle: ImageHandle, delete: Element) -> Rect {
+fn image_item(object: &ImageObject, handle: ImageHandle, lines: (Opacity, Element)) -> Rect {
     item_content()
         .spacing(4.)
         .child(thumbnail(handle))
-        .child(item_title(object.file_name(), vec![delete]))
+        .child(item_lines(lines, object.file_name()))
 }
 
-fn drawing_item(object: &DrawingObject, painter: Option<RenderCallback>, delete: Element) -> Rect {
+fn drawing_item(
+    object: &DrawingObject,
+    painter: Option<RenderCallback>,
+    lines: (Opacity, Element),
+) -> Rect {
     item_content()
         .spacing(4.)
         .maybe_child(painter.map(drawing_thumbnail))
-        .child(item_title(object.plugin().to_owned(), vec![delete]))
+        .child(item_lines(lines, object.plugin().to_owned()))
 }
 
 fn thumbnail(handle: ImageHandle) -> Image {
@@ -512,8 +527,15 @@ fn drawing_thumbnail(painter: RenderCallback) -> Rect {
         .background(painter)
 }
 
-fn text_item(object: &TextObject, delete: Element) -> Rect {
-    item_content().child(item_title(object.text().to_owned(), vec![delete]))
+fn text_item(object: &TextObject, lines: (Opacity, Element)) -> Rect {
+    item_content().child(item_lines(lines, object.text().to_owned()))
+}
+
+fn item_lines((opacity, delete): (Opacity, Element), name: String) -> Rect {
+    rect()
+        .width(Size::fill())
+        .child(panel_label().text(format!("{}%", opacity.get())))
+        .child(item_title(name, vec![delete]))
 }
 
 fn item_title(text: String, buttons: Vec<Element>) -> Rect {

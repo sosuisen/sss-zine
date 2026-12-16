@@ -9,6 +9,7 @@ use super::sheet_view::{
     Area, area_of, cancelled_dialogs, label_area, painted_color, start_new_sheet,
 };
 
+const OPACITY: &str = "不透明度";
 const DIALOG_TITLE: &str = "台紙サイズ";
 const CREATE: &str = "作成";
 const PRIMARY: [u8; 3] = [103, 80, 164];
@@ -94,9 +95,10 @@ pub(super) fn field_in(runner: &TestingRunner, name: &str) -> Option<Field> {
 
 pub(super) fn fields(runner: &TestingRunner) -> Vec<Field> {
     let area = color_code_area(runner);
+    let opacity = group_area(runner, OPACITY);
     text_inputs(runner)
         .into_iter()
-        .filter(|field| !is_inside(area, field.center))
+        .filter(|field| !is_inside(area, field.center) && !is_inside(opacity, field.center))
         .collect()
 }
 

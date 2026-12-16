@@ -1,5 +1,5 @@
 use crate::{
-    LetterSpacing, LineHeight, ObjectId, RgbColor, TextAlign, resize::Frame,
+    LetterSpacing, LineHeight, ObjectId, Opacity, RgbColor, TextAlign, resize::Frame,
     text_format::TextFormat, text_shadow::TextShadow,
 };
 
@@ -21,6 +21,7 @@ pub struct TextObject {
     pub(crate) height: u32,
     pub(crate) x: i32,
     pub(crate) y: i32,
+    pub(crate) opacity: Opacity,
 }
 
 impl TextObject {

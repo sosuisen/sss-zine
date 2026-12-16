@@ -19,7 +19,7 @@ pub(super) fn zip_of(entries: &[(&str, Vec<u8>)]) -> Vec<u8> {
     zip.finish().unwrap().into_inner()
 }
 
-fn rgba_png(width: u32, height: u32) -> Vec<u8> {
+pub(super) fn rgba_png(width: u32, height: u32) -> Vec<u8> {
     encoded(RgbaImage::new(width, height), ImageFormat::Png)
 }
 

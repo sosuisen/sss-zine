@@ -4,7 +4,6 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use freya::prelude::*;
 use freya_testing::prelude::*;
 use image::RgbaImage;
 use tempfile::TempDir;
@@ -233,7 +232,7 @@ fn paragraph_styles(runner: &TestingRunner) -> Vec<(f32, f32, Option<f32>)> {
         if element.accessibility().builder.label() != Some(TEXT_OBJECT) {
             return None;
         }
-        let paragraph = Paragraph::try_downcast(element)?;
+        let paragraph = sss_zine_ui::paragraph_of(element)?;
         Some((
             paragraph.text_style_data.font_size.map(f32::from)?,
             paragraph
