@@ -1,10 +1,11 @@
+use drawing_function_api::{FieldType, UsageInfo};
 use serde_json::{Value, json};
 use sss_zine_core::{
     DrawingPanel, Effect, Event, FileEffect, MAX_SAVE_FILE_SIZE, Model, ObjectId, Selection,
     read_zine,
 };
 
-use super::drawing::{STAR, model_with_functions, svg};
+use super::drawing::{STAR, field, model_with_functions, svg};
 use super::drawing_file::open;
 use super::images::model_with_sheet;
 use super::opacity::select;
@@ -149,13 +150,27 @@ fn duplicate_of_an_image_or_a_text_is_selected() {
     }
 }
 
-// 描画オブジェクトを複製すると、複製が選択され、パネルで描画オブジェクトを選択したときと同じに、そのプラグインバージョンで`usage`を呼ぶ。`draw`は呼ばない。
+// 描画オブジェクトを複製すると、複製が選択され、パネルで描画オブジェクトを選択したときと同じに、そのプラグインバージョンで`usage`を呼ぶ。`usage`が返っても、`draw`は呼ばず、複製の引数は元のままである。
 #[test]
 fn duplicate_of_a_drawing_is_selected_and_asks_for_its_fields() {
     let mut model = opened(model_with_functions());
     select(&mut model, DRAWING);
 
     let effects = duplicate(&mut model);
+    let after_usage = model.handle(Event::UsageReturned(Ok(UsageInfo {
+        plugin_version: 3,
+        fields: vec![
+            field(
+                "points",
+                FieldType::Integer {
+                    min: 3,
+                    max: 20,
+                    default: 5,
+                },
+            ),
+            field("seed", FieldType::Seed { default: None }),
+        ],
+    })));
 
     assert_eq!(
         model.selection(),
@@ -167,6 +182,12 @@ fn duplicate_of_a_drawing_is_selected_and_asks_for_its_fields() {
             plugin: STAR.to_owned(),
             plugin_version: Some(3),
         })]
+    );
+    assert_eq!(after_usage, []);
+    let objects = model.sheet().unwrap().objects();
+    assert_eq!(
+        objects[DRAWING + 1].as_drawing().unwrap().arguments(),
+        objects[DRAWING].as_drawing().unwrap().arguments()
     );
 }
 
@@ -235,4 +256,30 @@ fn duplicate_without_a_selection_does_nothing() {
     assert_eq!(effects, []);
     assert_eq!(model.sheet().unwrap(), &before);
     assert_eq!(model.selection(), Selection::NoSelection);
+}
+
+// 元が座標の数の上限の近くにあっても、複製は上限で止まった所に置かれ、落ちない。
+#[test]
+fn duplicate_near_the_largest_place_stops_at_it() {
+    let manifest = json!({
+        "version": 1,
+        "sheet": { "width": 1200, "height": 1600 },
+        "objects": [{
+            "type": "text",
+            "x": i32::MAX - 8, "y": i32::MAX - 8, "width": 400, "height": 120,
+            "font_size": 32,
+            "text": "sample"
+        }]
+    });
+    let mut model = model_with_sheet();
+    open(
+        &mut model,
+        zip_of(&[("manifest.json", manifest.to_string().into_bytes())]),
+    );
+    select(&mut model, 0);
+
+    duplicate(&mut model);
+
+    let copy = &model.sheet().unwrap().objects()[1];
+    assert_eq!((copy.x(), copy.y()), (i32::MAX, i32::MAX));
 }
