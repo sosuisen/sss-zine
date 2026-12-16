@@ -14,7 +14,8 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 use crate::{
     BackgroundImage, BackgroundPlacement, BlendMode, DrawingObject, ImageObject, LetterSpacing,
-    LineHeight, Object, ObjectId, Opacity, RgbColor, Sheet, SheetSize, TextAlign, TextObject,
+    LineHeight, Object, ObjectId, Opacity, RgbColor, Rotation, Sheet, SheetSize, TextAlign,
+    TextObject,
     hundredths::Hundredths,
     image_object::DecodedImage,
     resize::{Frame, MAX_PLACE, MAX_SIZE, MIN_PLACE},
@@ -516,6 +517,7 @@ fn object_of(
                 svg,
                 frame: frame_of(x, y, width, height)?,
                 opacity: look.opacity()?,
+                rotation: Rotation::ZERO,
                 blend: look.blend()?,
             }))
         }
@@ -541,6 +543,7 @@ fn object_of(
                 pixel_height,
                 pixels,
                 opacity: look.opacity()?,
+                rotation: Rotation::ZERO,
                 blend: look.blend()?,
             }))
         }
@@ -572,6 +575,7 @@ fn object_of(
             shadow: shadow.read()?,
             frame: frame_of(x, y, width, height)?,
             opacity: look.opacity()?,
+            rotation: Rotation::ZERO,
             blend: look.blend()?,
         })),
     }

@@ -4,8 +4,8 @@ use drawing_function_api::{UsageInfo, Value};
 
 use crate::{
     BackgroundImageChoice, BlendMode, DrawFailure, Drawing, DrawingFunction, FontSize, Leave,
-    LetterSpacing, LineHeight, ObjectId, Opacity, ResizeHandle, RgbColor, ShadowBlur, ShadowOffset,
-    SheetSize, TextAlign, UsageFailure, Zoom,
+    LetterSpacing, LineHeight, ObjectId, Opacity, ResizeHandle, RgbColor, Rotation, ShadowBlur,
+    ShadowOffset, SheetSize, TextAlign, UsageFailure, Zoom,
 };
 
 /// What the outside tells the model: what the artist did, and the answers to the effects.
@@ -412,6 +412,10 @@ pub enum SelectedEvent {
     ///
     /// The selected object gets the blend mode.
     BlendChanged(BlendMode),
+    /// The artist gave an angle to the selected object.
+    ///
+    /// The selected object turns to the angle. Its place and size stay as they are.
+    RotationChanged(Rotation),
 }
 
 /// What the screen tells the selected image.
