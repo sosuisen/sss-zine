@@ -4,8 +4,10 @@ use freya_testing::prelude::*;
 use sss_zine_ui::{AppExit, MenuBar, MenuCommand};
 use tempfile::TempDir;
 
+use super::color_panel::panel_area;
 use super::leaving::{has_label, has_question};
 use super::saving::FakeDialog;
+use super::sheet_size_dialog::group_area;
 use super::sheet_view::{
     cancelled_dialogs, label_area, show_sheet_with_menu_bar, start_with_menu_bar,
 };
@@ -278,4 +280,23 @@ fn quit_item_of_the_menu_bar_ends_the_app_while_the_size_dialog_is_shown() {
     press(&mut runner, &menu_bar, MenuCommand::Quit);
 
     assert_eq!(exits.get(), 1);
+}
+
+// 台紙の設定のダイアログで背景色のパネルを開いたまま、メニューバーの「終了」で保存するかを尋ねられると、パネルは閉じる。
+#[test]
+fn background_color_panel_closes_when_quit_asks_over_the_settings_dialog() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::default();
+    let menu_bar = MenuBar::new();
+    let mut runner = show_sheet(&dir, &dialog, &menu_bar);
+    let settings = label_area(&runner, |label| label == SETTINGS).expect("missing the settings");
+    click(&mut runner, settings.center());
+    let picker = group_area(&runner, "背景色の選択").expect("missing the color picker");
+    click(&mut runner, (picker.left + 20., picker.top + 12.));
+    assert!(panel_area(&runner).is_some());
+
+    press(&mut runner, &menu_bar, MenuCommand::Quit);
+
+    assert!(has_question(&runner));
+    assert!(panel_area(&runner).is_none());
 }
