@@ -25,7 +25,10 @@ impl DrawingFunction {
     pub fn menu_name(&self) -> &str {
         match &self.metadata {
             Some(metadata) => &metadata.name,
-            None => self.plugin.rsplit('/').next().unwrap_or(&self.plugin),
+            None => {
+                let file_name = self.plugin.rsplit('/').next().unwrap_or(&self.plugin);
+                file_name.strip_suffix(".wasm").unwrap_or(file_name)
+            }
         }
     }
 }
