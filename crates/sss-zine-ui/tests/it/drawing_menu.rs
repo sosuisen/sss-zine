@@ -4,6 +4,7 @@ use freya::prelude::{AccessibilityRole, Key, NamedKey};
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
+use super::format_spacing::dialog_area;
 use super::sheet_view::{Area, area_of, label_area, painted_color, sheet_area, show_sheet};
 use super::text::{add_sample_text, click, items, labelled_areas};
 
@@ -16,6 +17,7 @@ fn add_shape_button(runner: &TestingRunner) -> Area {
 }
 
 const TOOLBAR: &str = "ツールバー";
+const WIDE_FOLDER: &str = "a-folder-with-a-name-long-enough-to-reach-the-text-options";
 const DIVIDER: &str = "仕切り";
 const EXPORT: &str = "書き出す";
 
@@ -598,4 +600,25 @@ fn menu_opens_just_below_the_add_shape_button() {
         menu.top >= button.bottom() - 1. && menu.top - button.bottom() < 16.,
         "{menu:?} {button:?}"
     );
+}
+
+// テキストオブジェクトを足して「文字の書式」のダイアログが出ている間も、「図形を追加」のメニューは、ダイアログより上に出る。重なった所を押すと、メニューの項目が選ばれる。
+#[test]
+fn menu_opens_over_the_text_options_dialog() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), &format!("{WIDE_FOLDER}/star.wasm"), PROBE);
+    let mut runner = show_sheet(dir.path(), (800., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    open_menu(&mut runner);
+
+    let dialog = dialog_area(&runner);
+    let folder = shown(&runner, WIDE_FOLDER).expect("missing the folder");
+    let left = folder.left.max(dialog.left);
+    let right = folder.right().min(dialog.right());
+    let top = folder.top.max(dialog.top);
+    let bottom = folder.bottom().min(dialog.bottom());
+    assert!(left < right && top < bottom, "{folder:?} {dialog:?}");
+    click(&mut runner, ((left + right) / 2., (top + bottom) / 2.));
+
+    assert!(shown(&runner, PROBE_NAME).is_some());
 }
