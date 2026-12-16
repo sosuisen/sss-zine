@@ -148,7 +148,8 @@ impl Model {
         else {
             panic!("contract: DrawReturned must arrive after CallDraw");
         };
-        let Drawing { svg, size } = result.unwrap_or(first);
+        let size = first.size;
+        let svg = result.map_or(first.svg, |drawing| drawing.svg);
         let sheet = self
             .sheet
             .as_mut()
