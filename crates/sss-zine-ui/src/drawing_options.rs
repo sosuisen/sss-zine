@@ -313,7 +313,7 @@ fn errors_of(failure: Option<&DrawFailure>, name: &str) -> Vec<String> {
 
 fn error_label(message: &str) -> Element {
     label()
-        .color((255, 120, 120))
+        .color((200, 0, 0))
         .width(Size::fill())
         .text(message.to_owned())
         .into_element()
