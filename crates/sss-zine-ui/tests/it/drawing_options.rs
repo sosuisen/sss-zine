@@ -16,6 +16,7 @@ use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 use super::color_panel::panel_area;
 use super::drawing_menu::{PANEL, PROBE, PROBE_NAME, open_menu, press, put};
 use super::format_dialog::{close_dialog, drag, press_deselect, press_escape};
+use super::format_shadow::type_into;
 use super::format_spacing::dialog_area as format_dialog_area;
 use super::format_spacing::{input, replace};
 use super::leaving::{label_areas, press_discard, press_open};
@@ -895,4 +896,31 @@ fn open_color_panel_closes_when_a_modal_dialog_is_shown() {
 
     assert!(label_area(&runner, |text| text == "アプリの設定").is_some());
     assert!(panel_area(&runner).is_none());
+}
+
+// 描画の色のパネルには不透明度のAの欄があり、色の不透明度を百分率で示す。Aの欄に100と打つと、HEXの欄は8桁で不透明度もFFになり、保存した描画の色も、同じ赤、緑、青のまま、不透明度がFFになる。
+#[test]
+fn typed_opacity_changes_only_the_opacity_of_the_drawing_color() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    let saved = file_with_drawing(dir.path(), "11223380");
+    let dialog = FakeDialog::answering(saved.clone());
+    dialog.open(Some(saved.clone()));
+    let mut runner = show_sheet_with_dialogs(dir.path(), TALL, (600, 400), 1., dialog.dialogs());
+    press_open(&mut runner);
+    press_discard(&mut runner);
+    click_item(&mut runner, 0);
+    let swatch = swatch(&runner, "Fill");
+    click(&mut runner, swatch.center());
+    assert_eq!(input(&runner, "A").text, "50");
+
+    type_into(&mut runner, "A", "100");
+
+    assert_eq!(input(&runner, "HEX").text, "#112233ff");
+    click(&mut runner, (5., 5.));
+    let (arguments, _) = saved_drawing(&mut runner, &saved);
+    assert_eq!(
+        value_of(&arguments, "fill"),
+        Value::Color("112233FF".to_owned())
+    );
 }
