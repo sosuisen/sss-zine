@@ -1,4 +1,4 @@
-use drawing_function_api::{Argument, SvgProblem, SvgSize, ValidationError, Value};
+use drawing_function_api::{Argument, FrameSize, SvgProblem, SvgSize, ValidationError, Value};
 use drawing_function_host::{DrawFailure, Drawing, Host};
 
 use crate::host_with_probe;
@@ -160,4 +160,26 @@ fn draw_passes_a_float_and_a_color_to_the_plugin() {
 
     assert!(drawing.svg.contains("L158.779,19.098 "));
     assert!(drawing.svg.contains(r##"fill="#0080ff""##));
+}
+
+// drawは、枠の大きさをプラグインに渡す。
+#[test]
+fn draw_passes_the_frame_size_to_the_plugin() {
+    let frame = FrameSize::new(300, 200);
+
+    let drawing = host_with_probe()
+        .draw("probe.wasm", 1, &arguments("frame", 5), frame)
+        .unwrap();
+
+    assert!(drawing.svg.contains("<!-- frame 300x200 -->"), "{}", drawing.svg);
+}
+
+// 枠の大きさを渡さないdrawでは、プラグインに、枠の大きさがないと伝わる。
+#[test]
+fn draw_without_a_frame_size_tells_the_plugin_that_there_is_none() {
+    let drawing = host_with_probe()
+        .draw("probe.wasm", 1, &arguments("frame", 5), None)
+        .unwrap();
+
+    assert!(drawing.svg.contains("<!-- frame none -->"), "{}", drawing.svg);
 }
