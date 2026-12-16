@@ -5,6 +5,7 @@ use crate::{
     AddDrawingFailure, BlendMode, DrawFailure, Drawing, DrawingFields, DrawingObject, DrawingPanel,
     DrawingSelectedEvent, Effect, FileEffect, Object, ObjectId, Opacity, UsageFailure,
     drawing::{PendingCall, arguments_of, input_values},
+    resize::Frame,
 };
 
 impl Model {
@@ -142,10 +143,12 @@ impl Model {
             arguments,
             svg,
             is_svg_over_limit: false,
-            width,
-            height,
-            x: (center.0 - width as f32 / 2.).round() as i32,
-            y: (center.1 - height as f32 / 2.).round() as i32,
+            frame: Frame::whole(
+                (center.0 - width as f32 / 2.).round() as i64,
+                (center.1 - height as f32 / 2.).round() as i64,
+                i64::from(width),
+                i64::from(height),
+            ),
             opacity: Opacity::FULL,
             blend: BlendMode::Normal,
         }));
@@ -242,7 +245,7 @@ impl SelectedDrawing<'_> {
                 ratio,
             } => {
                 assert!(
-                    ratio.0 > 0 && ratio.1 > 0,
+                    ratio.0 > 0. && ratio.1 > 0.,
                     "contract: the ratio of a resize has no zero"
                 );
                 let drawing = self.model.drawing_mut(self.id);
@@ -281,7 +284,10 @@ impl SelectedDrawing<'_> {
             plugin: drawing.plugin.clone(),
             plugin_version: drawing.plugin_version,
             arguments: arguments.clone(),
-            frame: frame_size(drawing.width, drawing.height),
+            frame: frame_size(
+                drawing.frame.width.whole_pixels() as u32,
+                drawing.frame.height.whole_pixels() as u32,
+            ),
         });
         self.model.artist_acted();
         self.model.pending_call = Some(PendingCall::PanelDraw {

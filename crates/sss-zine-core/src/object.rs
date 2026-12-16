@@ -1,6 +1,6 @@
 use crate::{
     BlendMode, DrawingObject, ImageObject, ObjectId, Opacity, ResizeHandle, TextObject,
-    resize::Frame,
+    hundredths::Hundredths, resize::Frame,
 };
 
 /// An object on the sheet.
@@ -25,43 +25,27 @@ impl Object {
     }
 
     /// Returns the width in pixels of the sheet.
-    pub fn width(&self) -> u32 {
-        match self {
-            Self::Image(image) => image.width,
-            Self::Text(text) => text.width,
-            Self::Drawing(drawing) => drawing.width,
-        }
+    pub fn width(&self) -> f64 {
+        self.frame().width.pixels()
     }
 
     /// Returns the height in pixels of the sheet.
-    pub fn height(&self) -> u32 {
-        match self {
-            Self::Image(image) => image.height,
-            Self::Text(text) => text.height,
-            Self::Drawing(drawing) => drawing.height,
-        }
+    pub fn height(&self) -> f64 {
+        self.frame().height.pixels()
     }
 
     /// Returns the left edge in pixels from the left edge of the sheet.
     ///
     /// It can be negative.
-    pub fn x(&self) -> i32 {
-        match self {
-            Self::Image(image) => image.x,
-            Self::Text(text) => text.x,
-            Self::Drawing(drawing) => drawing.x,
-        }
+    pub fn x(&self) -> f64 {
+        self.frame().x.pixels()
     }
 
     /// Returns the top edge in pixels from the top edge of the sheet.
     ///
     /// It can be negative.
-    pub fn y(&self) -> i32 {
-        match self {
-            Self::Image(image) => image.y,
-            Self::Text(text) => text.y,
-            Self::Drawing(drawing) => drawing.y,
-        }
+    pub fn y(&self) -> f64 {
+        self.frame().y.pixels()
     }
 
     /// Returns how much the object hides what is under it.
@@ -115,7 +99,7 @@ impl Object {
         self.frame().handle_point(handle)
     }
 
-    fn frame(&self) -> Frame {
+    pub(crate) fn frame(&self) -> Frame {
         match self {
             Self::Image(image) => image.frame(),
             Self::Text(text) => text.frame(),
@@ -155,20 +139,12 @@ impl Object {
         }
     }
 
-    pub(crate) fn move_to(&mut self, x: i32, y: i32) {
+    pub(crate) fn move_to(&mut self, x: Hundredths, y: Hundredths) {
+        let frame = self.frame().moved_to(x, y);
         match self {
-            Self::Image(image) => {
-                image.x = x;
-                image.y = y;
-            }
-            Self::Text(text) => {
-                text.x = x;
-                text.y = y;
-            }
-            Self::Drawing(drawing) => {
-                drawing.x = x;
-                drawing.y = y;
-            }
+            Self::Image(image) => image.set_frame(frame),
+            Self::Text(text) => text.set_frame(frame),
+            Self::Drawing(drawing) => drawing.set_frame(frame),
         }
     }
 }

@@ -1,3 +1,5 @@
+use crate::hundredths::Hundredths;
+
 /// A handle on the frame of the selected object.
 ///
 /// The artist drags it to change the width and the height of the object.
@@ -21,7 +23,10 @@ pub enum ResizeHandle {
     Left,
 }
 
-const MIN_SIZE: i64 = 10;
+const MIN_SIZE: Hundredths = Hundredths::from_pixels(10);
+const MAX_SIZE: Hundredths = Hundredths::from_pixels(u32::MAX as i64);
+const MIN_PLACE: Hundredths = Hundredths::from_pixels(i32::MIN as i64);
+const MAX_PLACE: Hundredths = Hundredths::from_pixels(i32::MAX as i64);
 
 #[derive(Clone, Copy)]
 enum Side {
@@ -60,15 +65,24 @@ impl ResizeHandle {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Frame {
-    pub(crate) x: i32,
-    pub(crate) y: i32,
-    pub(crate) width: u32,
-    pub(crate) height: u32,
+    pub(crate) x: Hundredths,
+    pub(crate) y: Hundredths,
+    pub(crate) width: Hundredths,
+    pub(crate) height: Hundredths,
 }
 
 impl Frame {
+    pub(crate) fn whole(x: i64, y: i64, width: i64, height: i64) -> Self {
+        Self {
+            x: Hundredths::from_pixels(x),
+            y: Hundredths::from_pixels(y),
+            width: Hundredths::from_pixels(width),
+            height: Hundredths::from_pixels(height),
+        }
+    }
+
     pub(crate) fn resized(self, handle: ResizeHandle, to: (f32, f32)) -> Self {
         let (x, width) = dragged(self.x, self.width, handle.horizontal(), to.0);
         let (y, height) = dragged(self.y, self.height, handle.vertical(), to.1);
@@ -84,7 +98,7 @@ impl Frame {
         self,
         handle: ResizeHandle,
         to: (f32, f32),
-        ratio: (u32, u32),
+        ratio: (f64, f64),
     ) -> Self {
         let (horizontal, vertical) = (handle.horizontal(), handle.vertical());
         if matches!(horizontal, Side::Middle) || matches!(vertical, Side::Middle) {
@@ -92,10 +106,9 @@ impl Frame {
         }
         let reach_x = reach(self.x, self.width, horizontal, to.0);
         let reach_y = reach(self.y, self.height, vertical, to.1);
-        let (ratio_x, ratio_y) = (f64::from(ratio.0), f64::from(ratio.1));
-        let min_scale = (MIN_SIZE as f64 / ratio_x)
-            .max(MIN_SIZE as f64 / ratio_y)
-            .min(1.);
+        let (ratio_x, ratio_y) = ratio;
+        let min_size = MIN_SIZE.pixels();
+        let min_scale = (min_size / ratio_x).max(min_size / ratio_y).min(1.);
         let scale = (reach_x / ratio_x).max(reach_y / ratio_y).max(min_scale);
         let width = scaled(ratio.0, scale);
         let height = scaled(ratio.1, scale);
@@ -113,54 +126,65 @@ impl Frame {
             along(self.y, self.height, handle.vertical()),
         )
     }
+
+    pub(crate) fn moved_to(self, x: Hundredths, y: Hundredths) -> Self {
+        Self {
+            x: place(x.0),
+            y: place(y.0),
+            ..self
+        }
+    }
 }
 
-fn along(start: i32, length: u32, side: Side) -> f32 {
+fn along(start: Hundredths, length: Hundredths, side: Side) -> f32 {
     let part = match side {
         Side::Start => 0.,
         Side::Middle => 0.5,
         Side::End => 1.,
     };
-    start as f32 + length as f32 * part
+    (start.pixels() + length.pixels() * part) as f32
 }
 
-fn dragged(start: i32, length: u32, side: Side, to: f32) -> (i32, u32) {
-    let to = i64::from(to.round() as i32);
-    let end = i64::from(start) + i64::from(length);
+fn pointer(to: f32) -> Hundredths {
+    Hundredths::from_pixels(i64::from(to.round() as i32))
+}
+
+fn dragged(start: Hundredths, length: Hundredths, side: Side, to: f32) -> (Hundredths, Hundredths) {
+    let to = pointer(to);
+    let end = start.0 + length.0;
     match side {
         Side::Start => {
-            let length = length_between(to, end);
-            let start = (end - i64::from(length)).clamp(i64::from(i32::MIN), i64::from(i32::MAX));
-            (start as i32, length)
+            let length = length_between(to.0, end);
+            (place(end - length.0), length)
         }
         Side::Middle => (start, length),
-        Side::End => (start, length_between(i64::from(start), to)),
+        Side::End => (start, length_between(start.0, to.0)),
     }
 }
 
-fn reach(start: i32, length: u32, side: Side, to: f32) -> f64 {
-    let to = f64::from(to.round() as i32);
-    let start = f64::from(start);
+fn reach(start: Hundredths, length: Hundredths, side: Side, to: f32) -> f64 {
+    let to = pointer(to).pixels();
     match side {
-        Side::End => to - start,
-        Side::Start | Side::Middle => start + f64::from(length) - to,
+        Side::End => to - start.pixels(),
+        Side::Start | Side::Middle => start.pixels() + length.pixels() - to,
     }
 }
 
-fn scaled(length: u32, scale: f64) -> u32 {
-    (f64::from(length) * scale).round() as u32
+fn scaled(length: f64, scale: f64) -> Hundredths {
+    Hundredths::from_pixels((length * scale).round() as i64).clamp(Hundredths(0), MAX_SIZE)
 }
 
-fn placed(start: i32, length: u32, side: Side, new_length: u32) -> i32 {
+fn placed(start: Hundredths, length: Hundredths, side: Side, new_length: Hundredths) -> Hundredths {
     match side {
         Side::End => start,
-        Side::Start | Side::Middle => {
-            (i64::from(start) + i64::from(length) - i64::from(new_length))
-                .clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32
-        }
+        Side::Start | Side::Middle => place(start.0 + length.0 - new_length.0),
     }
 }
 
-fn length_between(start: i64, end: i64) -> u32 {
-    (end - start).clamp(MIN_SIZE, i64::from(u32::MAX)) as u32
+fn place(hundredths: i64) -> Hundredths {
+    Hundredths(hundredths).clamp(MIN_PLACE, MAX_PLACE)
+}
+
+fn length_between(start: i64, end: i64) -> Hundredths {
+    Hundredths(end - start).clamp(MIN_SIZE, MAX_SIZE)
 }

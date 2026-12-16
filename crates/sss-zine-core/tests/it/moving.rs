@@ -10,7 +10,7 @@ fn move_selected(model: &mut Model, x: f32, y: f32) {
         .handle(SelectedEvent::Dragged { x, y });
 }
 
-fn positions(model: &Model) -> Vec<(i32, i32)> {
+fn positions(model: &Model) -> Vec<(f64, f64)> {
     images_of(model)
         .iter()
         .map(|image| (image.x(), image.y()))
@@ -24,7 +24,7 @@ fn selected_image_moves_to_the_given_point() {
 
     move_selected(&mut model, 120., 45.);
 
-    assert_eq!(positions(&model), [(120, 45)]);
+    assert_eq!(positions(&model), [(120., 45.)]);
 }
 
 // 渡した点は、いちばん近い整数のピクセルに丸められる。
@@ -34,7 +34,7 @@ fn point_of_a_move_is_rounded_to_the_nearest_pixel() {
 
     move_selected(&mut model, 10.4, 10.6);
 
-    assert_eq!(positions(&model), [(10, 11)]);
+    assert_eq!(positions(&model), [(10., 11.)]);
 }
 
 // 画像は、台紙の外へも動かせる。左上が負の座標でもよい。
@@ -44,7 +44,7 @@ fn selected_image_can_move_outside_the_sheet() {
 
     move_selected(&mut model, -300., 5000.);
 
-    assert_eq!(positions(&model), [(-300, 5000)]);
+    assert_eq!(positions(&model), [(-300., 5000.)]);
 }
 
 // 動くのは、選択されている画像だけである。ほかの画像の位置も、重ね順も、選択も変わらない。3枚のうち1枚目を選択して動かす。
@@ -56,7 +56,7 @@ fn only_the_selected_image_moves() {
 
     move_selected(&mut model, 1., 2.);
 
-    assert_eq!(positions(&model), [(1, 2), before[1], before[2]]);
+    assert_eq!(positions(&model), [(1., 2.), before[1], before[2]]);
     let after: Vec<_> = images_of(&model).iter().map(|image| image.id()).collect();
     assert_eq!(after, ids);
     assert_eq!(model.selection(), Selection::ImageSelected(ids[0]));
@@ -76,7 +76,7 @@ fn image_contains_the_points_inside_its_rectangle() {
     let file = png("sample.png", 20, 10);
     drop_at(&mut model, &file, 110., 55.);
     let image = &model.sheet().unwrap().objects()[0];
-    assert_eq!((image.x(), image.y()), (100, 50));
+    assert_eq!((image.x(), image.y()), (100., 50.));
 
     assert!(image.contains((100., 50.)));
     assert!(image.contains((119.5, 59.5)));

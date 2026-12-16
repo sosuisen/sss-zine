@@ -87,7 +87,7 @@ fn answer_of_the_infra_goes_back_to_the_model() {
     let objects = store.model().sheet().unwrap().objects();
     assert_eq!(objects.len(), 1);
     let image = objects[0].as_image().unwrap();
-    assert_eq!((image.width(), image.height()), (40, 30));
+    assert_eq!((image.width(), image.height()), (40., 30.));
 }
 
 // 読めないファイルをドロップしても、台紙は変わらない。
@@ -129,7 +129,7 @@ fn event_for_the_selected_object_reaches_it() {
         .dispatch(SelectedEvent::Dragged { x: 12., y: 34. });
 
     let object = store.model().selected_object().unwrap();
-    assert_eq!((object.x(), object.y()), (12, 34));
+    assert_eq!((object.x(), object.y()), (12., 34.));
 }
 
 // 選択されているテキストへのイベントは、そのテキストに届く。文字を打つと、テキストに足される。
@@ -185,13 +185,13 @@ fn event_for_the_selected_image_reaches_it() {
             handle: ResizeHandle::Right,
             x: 500.,
             y: 0.,
-            ratio: (40, 30),
+            ratio: (40., 30.),
         });
 
     let object = store.model().selected_object().unwrap();
     assert_eq!(
         (object.x(), object.width(), object.height()),
-        (380, 120, 30)
+        (380., 120., 30.)
     );
 }
 
@@ -291,7 +291,7 @@ fn chosen_save_path_gets_the_save_file() {
     assert_eq!(read.size(), sheet.size());
     assert_eq!(read.objects().len(), 1);
     let image = read.objects()[0].as_image().unwrap();
-    assert_eq!((image.width(), image.height()), (40, 30));
+    assert_eq!((image.width(), image.height()), (40., 30.));
     assert!(!store.model().has_save_failed());
 }
 
@@ -443,7 +443,7 @@ fn chosen_file_is_read_by_the_infra_and_becomes_the_sheet() {
     assert_eq!((sheet.size().width(), sheet.size().height()), (800, 600));
     assert_eq!(sheet.objects().len(), 1);
     let image = sheet.objects()[0].as_image().unwrap();
-    assert_eq!((image.width(), image.height()), (40, 30));
+    assert_eq!((image.width(), image.height()), (40., 30.));
     assert_eq!(image.file_name(), "sample.png");
     assert_eq!(store.model().selection(), Selection::NoSelection);
     assert_eq!(store.model().open_failure(), None);
