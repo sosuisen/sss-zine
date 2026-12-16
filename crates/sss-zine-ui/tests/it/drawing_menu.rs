@@ -386,7 +386,7 @@ fn choosing_a_drawing_function_adds_its_drawing() {
 
     assert_eq!(labelled_areas(&runner, DRAWING_OBJECT).len(), 1);
     let names: Vec<String> = items(&runner).into_iter().map(|item| item.name).collect();
-    assert_eq!(names, ["shapes/star.wasm"]);
+    assert_eq!(names, [PROBE_NAME]);
     assert!(role_areas(&runner, AccessibilityRole::Menu).is_empty());
 }
 
