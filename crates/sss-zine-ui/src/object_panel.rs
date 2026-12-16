@@ -342,9 +342,10 @@ fn top_row(
         .spacing(8.)
         .cross_align(Alignment::Center)
         .child(panel_label().text("オブジェクト"))
-        .child(IconButton::new(Icon::Options, OPTIONS, move |_| {
-            options.open();
-        }))
+        .child(
+            IconButton::new(Icon::Options, OPTIONS, move |_| options.open())
+                .enabled(!options.is_open()),
+        )
         .child(
             IconButton::new(Icon::Deselect, "選択解除", move |_| {
                 if let Some(mut selected) = dispatcher.peek().selected(&mut store.write()) {
