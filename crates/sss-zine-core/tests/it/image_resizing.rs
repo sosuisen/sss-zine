@@ -266,6 +266,20 @@ fn resize_with_a_ratio_of_zero_height_panics() {
     resize(&mut model, ResizeHandle::Right, (700., 0.), (200., 0.));
 }
 
+// 比の幅か高さが1より小さいリサイズのイベントが届くと、panicする。枠の幅と高さは1px以上なので、画面は1より小さい値を送らない。
+#[test]
+#[should_panic]
+fn resize_with_a_ratio_below_1_panics() {
+    let mut model = model_with_image();
+
+    resize(
+        &mut model,
+        ResizeHandle::BottomRight,
+        (0., 0.),
+        (0.99, 100.),
+    );
+}
+
 fn resize_freely(model: &mut Model, handle: ResizeHandle, to: (f32, f32)) {
     model
         .selected_image_mut()

@@ -20,7 +20,7 @@ fn frames(model: &Model) -> Vec<(f64, f64, f64, f64)> {
         .collect()
 }
 
-// 選択されているテキストオブジェクトの右の辺のハンドルを動かすと、右の辺が、渡した点の横の位置に来る。左の辺と、上下の辺は動かない。最初の枠は、左上が(300., 350.)で、幅400px、高さ100pxである。
+// 選択されているテキストオブジェクトの右の辺のハンドルを動かすと、右の辺が、渡した点の横の位置に来る。左の辺と、上下の辺は動かない。最初の枠は、左上が(300, 350)で、幅400px、高さ100pxである。
 #[test]
 fn right_handle_moves_the_right_side_to_the_given_point() {
     let mut model = model_with_sheet();
@@ -224,7 +224,7 @@ fn resized_text_object_is_saved_at_its_new_size() {
     );
 }
 
-// ハンドルは8つあり、枠の四隅と、四辺の中央にある。幅が401pxで高さが100pxの枠を、左上が(300., 350.)になるように置いて確かめる。
+// ハンドルは8つあり、枠の四隅と、四辺の中央にある。幅が401pxで高さが100pxの枠を、左上が(300, 350)になるように置いて確かめる。
 #[test]
 fn handles_are_on_the_corners_and_the_middles_of_the_sides() {
     let mut model = model_with_sheet();
