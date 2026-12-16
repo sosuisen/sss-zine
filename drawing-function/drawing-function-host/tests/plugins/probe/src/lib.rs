@@ -20,6 +20,8 @@ const DEFAULT_MODE: &str = if cfg!(feature = "invalid") {
     "loop"
 } else if cfg!(feature = "framed") {
     "frame-bound"
+} else if cfg!(feature = "colored") {
+    "frame-color"
 } else {
     "star"
 };
@@ -79,7 +81,7 @@ fn fields() -> Vec<Field> {
             default: DEFAULT_MODE.to_string(),
         }),
     };
-    if cfg!(feature = "framed") {
+    if cfg!(any(feature = "framed", feature = "colored")) {
         return vec![points()];
     }
     vec![
@@ -270,9 +272,23 @@ impl Guest for Probe {
                 }
                 _ => Ok(star(points, ratio, &fill)),
             },
+            "frame-color" => Ok(match frame {
+                Some(FrameSize { width, height }) => solid(
+                    width,
+                    height,
+                    &format!("#{:02x}{:02x}ff", width % 256, height % 256),
+                ),
+                None => solid(200, 100, "#ff0000"),
+            }),
             _ => Ok(star(points, ratio, &fill)),
         }
     }
+}
+
+fn solid(width: u32, height: u32, fill: &str) -> String {
+    format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}"><rect width="{width}" height="{height}" fill="{fill}"/></svg>"#
+    )
 }
 
 export!(Probe);
