@@ -192,7 +192,7 @@ impl Host {
             .ok_or(DrawFailure::Failed)?;
         let arguments: Vec<bindings::Argument> = arguments.iter().map(Into::into).collect();
         let svg = plugin
-            .call_draw(&mut store, plugin_version, &arguments)
+            .call_draw(&mut store, plugin_version, &arguments, None)
             .map_err(|_| DrawFailure::Failed)?
             .map_err(refusal)?;
         let checked = check_svg(&svg).map_err(DrawFailure::Svg)?;

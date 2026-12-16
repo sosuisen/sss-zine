@@ -23,6 +23,8 @@ sizeless = []
 looping = []
 # The field of the points has a long label and the widest range of an integer.
 wide = []
+# The only field is the points, and the default mode draws too much in a frame of 16384 x 16384.
+framed = []
 
 [profile.release]
 opt-level = "s"
