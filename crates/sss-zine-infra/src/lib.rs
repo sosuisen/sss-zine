@@ -83,6 +83,7 @@ impl Infra {
             FileEffect::ReadDrawingFunctions => Some(Event::DrawingFunctionsRead(
                 drawing_functions::list(&self.drawing_functions_dir()),
             )),
+            FileEffect::OpenDrawingFunctionsFolder => None,
             FileEffect::CallUsage {
                 plugin,
                 plugin_version,

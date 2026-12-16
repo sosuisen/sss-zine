@@ -453,6 +453,9 @@ impl Model {
                 self.shift_keeps_ratio = keeps;
                 return vec![self.settings_effect()];
             }
+            Event::DrawingFunctionsFolderPressed => {
+                return vec![Effect::File(FileEffect::OpenDrawingFunctionsFolder)];
+            }
             Event::SavePathChosen(path) => return self.save_to(path),
             Event::SaveCancelled => self.cancel_save(),
             Event::SaveFileWritten { path, succeeded } => {

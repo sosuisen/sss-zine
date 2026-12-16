@@ -327,6 +327,11 @@ pub enum Event {
     /// The choice goes to the settings file. It can be sent with or without a sheet.
     /// It does not change the sheet.
     ShiftKeepsRatioChosen(bool),
+    /// The artist pressed the button that opens the folder of the drawing functions, in the
+    /// dialog of the app settings.
+    ///
+    /// It can be sent with or without a sheet. It does not change the sheet.
+    DrawingFunctionsFolderPressed,
     /// The area where the screen shows the sheet got a size.
     ///
     /// The scale of the sheet follows the size, unless the artist chose a scale.
