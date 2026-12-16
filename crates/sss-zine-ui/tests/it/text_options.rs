@@ -156,12 +156,6 @@ fn text_item_has_only_a_delete_button() {
     assert_eq!(buttons, [DELETE]);
 }
 
-pub(super) fn press_options(runner: &mut TestingRunner, index: usize) {
-    let mut buttons = buttons_named(runner, OPTIONS);
-    buttons.sort_by(|a, b| a.top.total_cmp(&b.top));
-    click(runner, buttons[index].center());
-}
-
 pub(super) fn top_options(runner: &TestingRunner) -> ButtonState {
     button(runner, OPTIONS)
 }
