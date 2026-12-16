@@ -5,7 +5,8 @@ use freya_testing::prelude::*;
 use tempfile::TempDir;
 
 use super::format_dialog::{choice, close_dialog, is_dialog_shown, press_deselect};
-use super::format_spacing::dialog_area;
+use super::format_spacing::{dialog_area, input};
+use super::leaving::label_areas;
 use super::saving::{FakeDialog, show};
 use super::selection::click_item;
 use super::sheet_size_dialog::group_area;
@@ -230,6 +231,26 @@ fn dialog_has_the_font_the_font_size_and_the_text_color_above_the_bold_control()
     assert!(code.bottom() <= bold.top, "{code:?} {bold:?}");
     assert!(swatch.right() <= code.left, "{swatch:?} {code:?}");
     assert!(code.top < swatch.center().1 && swatch.center().1 < code.bottom());
+}
+
+// フォントサイズの行は「サイズ」、文字の色の行は「色」という見える名前で始まる。名前は、同じ行の欄の左にあり、左の端は「フォント」の名前の左の端と同じである。
+#[test]
+fn font_size_row_and_text_color_row_start_with_a_visible_name() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+    add_sample_text(&mut runner);
+    let font = label_areas(&runner, "フォント")[0];
+    let size = input(&runner, "フォントサイズ").area;
+    let swatch = buttons_named(&runner, "文字の色")[0];
+
+    for (name, field) in [("サイズ", size), ("色", swatch)] {
+        let label = label_areas(&runner, name)
+            .into_iter()
+            .find(|label| field.top < label.center().1 && label.center().1 < field.bottom())
+            .unwrap_or_else(|| panic!("missing the name in the row: {name}"));
+        assert!(label.right() <= field.left, "{name} {label:?} {field:?}");
+        assert_eq!(label.left, font.left, "{name}");
+    }
 }
 
 // テキストオブジェクトを選択していても、ツールバーの「書き出す」のボタンの右には、何もない。「書式」のボタンも、ない。
