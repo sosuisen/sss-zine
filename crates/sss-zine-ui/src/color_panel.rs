@@ -218,14 +218,8 @@ fn swatch_color(value: PanelColor) -> Color {
 }
 
 fn place_of(preview: Area, size: Size2D, window: Area) -> Area {
-    let wanted = Area::new(Point2D::new(preview.max_x(), preview.min_y()), size);
-    let origin = if wanted.max_x() > window.max_x() && preview.min_x() >= size.width {
-        Point2D::new(preview.min_x() - size.width, wanted.min_y())
-    } else {
-        wanted.origin
-    };
     Area::new(
-        origin
+        Point2D::new(preview.max_x(), preview.min_y())
             .min(window.max() - size.to_vector())
             .max(window.origin),
         size,
