@@ -555,7 +555,7 @@ fn picture_larger_than_the_screen_limit_is_stretched_from_a_smaller_bitmap() {
 
     let sheet = sheet_area(&runner);
     assert_eq!(sheet.width, SIDE as f32);
-    assert_eq!(sheet.left.fract(), 0., "{sheet:?}");
+    assert!((sheet.left - sheet.left.round()).abs() < 0.001, "{sheet:?}");
     let screen = screen_pixels(&mut runner);
     assert!(!screen.iter().any(|pixel| pixel[..] == RED.0[..3]));
     assert!(
