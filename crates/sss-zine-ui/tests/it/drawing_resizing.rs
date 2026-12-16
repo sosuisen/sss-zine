@@ -154,7 +154,7 @@ fn picture_of_a_drawing_is_stretched_during_the_drag_and_drawn_again_at_the_rele
     assert_eq!(bitmap_draws(), drawn_again);
 }
 
-// 軽い描画オブジェクトのハンドルをドラッグしている間は、窓を描くたびに、絵を新しい枠いっぱいに、窓に直接描く。ビットマップは、ドラッグの間も、ボタンを離した後も、作らない。赤い四角の絵の、右のハンドルを右へ60px動かし、元の枠の右の端から50px右の点で確かめる。
+// 軽い描画オブジェクトのハンドルをドラッグしている間は、窓を描くたびに、絵を新しい枠いっぱいに、窓に直接描く。台紙のビットマップは、ドラッグの間も、ボタンを離した後も、作らない。サムネイルのビットマップは、ドラッグの間は作り直さず、ボタンを離すと、新しい枠の縦横の比で1度だけ作り直す。赤い四角の絵の、右のハンドルを右へ60px動かし、元の枠の右の端から50px右の点で確かめる。
 #[test]
 fn picture_of_a_light_drawing_is_painted_directly_at_the_new_frame_during_the_drag() {
     let dir = TempDir::new().unwrap();
@@ -165,6 +165,7 @@ fn picture_of_a_light_drawing_is_painted_directly_at_the_new_frame_during_the_dr
     let to = (from.0 + 60., from.1);
     let added = (before.right() + 50., from.1);
     assert_ne!(painted_color(&mut runner, added), RED.0[..3]);
+    assert_eq!(bitmap_draws(), bitmaps + 1);
 
     runner.press_cursor(point(from));
     runner.move_cursor(point(to));
@@ -173,6 +174,7 @@ fn picture_of_a_light_drawing_is_painted_directly_at_the_new_frame_during_the_dr
     let paints = direct_paints();
     assert_eq!(painted_color(&mut runner, added), RED.0[..3]);
     assert!(direct_paints() > paints);
+    assert_eq!(bitmap_draws(), bitmaps + 1);
 
     runner.release_cursor(point(to));
     runner.sync_and_update();
@@ -184,5 +186,6 @@ fn picture_of_a_light_drawing_is_painted_directly_at_the_new_frame_during_the_dr
         (0., 0., 60., 0.),
         "右のハンドル",
     );
-    assert_eq!(bitmap_draws(), bitmaps);
+    runner.render();
+    assert_eq!(bitmap_draws(), bitmaps + 2);
 }

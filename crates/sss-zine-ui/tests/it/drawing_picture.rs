@@ -999,7 +999,7 @@ fn svg_of_amount(amount: u32) -> String {
     svg
 }
 
-// 描く量が500以下の描画オブジェクトは、ビットマップを作らず、窓を描くたびに、窓に直接描かれる。描く量がちょうど500の赤い四角は、枠を赤くする。
+// 描く量が500以下の描画オブジェクトは、台紙では、ビットマップを作らず、窓を描くたびに、窓に直接描かれる。描く量がちょうど500の赤い四角は、枠を赤くする。作られるビットマップは、サムネイルの1つだけである。
 #[test]
 fn drawing_of_an_amount_up_to_500_is_painted_directly_at_each_paint_of_the_window() {
     let dir = TempDir::new().unwrap();
@@ -1010,7 +1010,7 @@ fn drawing_of_an_amount_up_to_500_is_painted_directly_at_each_paint_of_the_windo
     let paints = direct_paints();
     runner.render();
     assert!(direct_paints() > paints, "{paints}");
-    assert_eq!(bitmap_draws(), bitmaps);
+    assert_eq!(bitmap_draws(), bitmaps + 1);
 }
 
 // 描く量が500を超える描画オブジェクトは、ビットマップに描かれ、窓には直接描かれない。描く量が501の赤い四角は、枠を赤くする。
@@ -1053,6 +1053,8 @@ fn opened_with_drawings_at(
     runner
 }
 
+const TALL_WINDOW: (f32, f32) = (WINDOW.0, 1200.);
+
 fn five_drawings_of_500_and(last: Option<&str>) -> Vec<(Frame, String)> {
     let mut drawings = vec![(FRAME, svg_of_amount(500)); 5];
     drawings.extend(last.map(|svg| (FRAME, svg.to_owned())));
@@ -1087,7 +1089,7 @@ fn light_drawings_of_a_total_amount_over_2500_are_all_painted_through_bitmaps() 
     );
 }
 
-// 軽い描画オブジェクトの描く量の合計がちょうど2500なら、すべてが窓に直接描かれ、ビットマップは作られない。描く量が500の5つである。
+// 軽い描画オブジェクトの描く量の合計がちょうど2500なら、すべてが台紙では窓に直接描かれ、台紙のビットマップは作られない。描く量が500の5つである。5つの項目がパネルに収まる高さの窓で、作られるビットマップは、サムネイルの5つだけである。
 #[test]
 fn light_drawings_of_a_total_amount_of_2500_are_all_painted_directly() {
     let dir = TempDir::new().unwrap();
@@ -1095,7 +1097,7 @@ fn light_drawings_of_a_total_amount_of_2500_are_all_painted_directly() {
     let paints = direct_paints();
     let bitmaps = bitmap_draws();
 
-    let mut runner = opened_with_drawings(&dir, &borrowed(&drawings));
+    let mut runner = opened_with_drawings_at(&dir, &borrowed(&drawings), TALL_WINDOW, 1.);
 
     assert!(red_on_the_screen(&mut runner) > 0);
     assert!(
@@ -1103,10 +1105,10 @@ fn light_drawings_of_a_total_amount_of_2500_are_all_painted_directly() {
         "{}",
         direct_paints() - paints
     );
-    assert_eq!(bitmap_draws(), bitmaps);
+    assert_eq!(bitmap_draws(), bitmaps + 5);
 }
 
-// 重い描画オブジェクトの描く量は、合計に入らない。描く量が500の5つと、501の1つでは、5つは窓に直接描かれ、ビットマップは、重い1つの分だけ作られる。
+// 重い描画オブジェクトの描く量は、合計に入らない。描く量が500の5つと、501の1つでは、5つは台紙では窓に直接描かれる。6つの項目がパネルに収まる高さの窓で、作られるビットマップは、重い1つの分と、軽い5つのサムネイルの分だけである。
 #[test]
 fn amount_of_a_heavy_drawing_is_not_added_to_the_total_of_the_light_ones() {
     let dir = TempDir::new().unwrap();
@@ -1118,7 +1120,7 @@ fn amount_of_a_heavy_drawing_is_not_added_to_the_total_of_the_light_ones() {
     let paints = direct_paints();
     let bitmaps = bitmap_draws();
 
-    let mut runner = opened_with_drawings(&dir, &borrowed(&drawings));
+    let mut runner = opened_with_drawings_at(&dir, &borrowed(&drawings), TALL_WINDOW, 1.);
 
     runner.render();
     assert!(
@@ -1126,7 +1128,7 @@ fn amount_of_a_heavy_drawing_is_not_added_to_the_total_of_the_light_ones() {
         "{}",
         direct_paints() - paints
     );
-    assert_eq!(bitmap_draws() - bitmaps, of_one_heavy);
+    assert_eq!(bitmap_draws() - bitmaps, of_one_heavy + 5);
     assert!(of_one_heavy > 0);
 }
 
@@ -1221,7 +1223,8 @@ fn shapes_painted_among(
     }
     let (picture, is_on_whole_pixels) = frame_on_the_screen(&mut runner);
     let is_direct = direct_paints() > paints;
-    assert_ne!(is_direct, bitmap_draws() > bitmaps);
+    let only_thumbnails = bitmap_draws() - bitmaps <= drawings.len();
+    assert_eq!(is_direct, only_thumbnails);
     Painted {
         picture,
         is_direct,
@@ -1246,7 +1249,7 @@ fn largest_difference(a: &Rgb<u8>, b: &Rgb<u8>) -> u8 {
 const ROUNDING: u8 = 16;
 const HALF_PIXEL_BLUR: u8 = 112;
 
-// 同じ絵は、窓に直接描いても、ビットマップに描いても、同じに見える。枠からはみ出す青い四角、赤い円、回した緑の四角の絵を、描く量が500の絵4つ（合計は2500以下）と並べて直接描いたものと、5つ（合計は2500を超える）と並べてビットマップに描いたものを、枠とその外の3画素で比べる。周りの2画素までが同じ色の点は、どの場合も、同じ色である。色の境の点の差は、枠が画面の画素の境に乗るときは16まで、乗らないときは112までである。乗らないときは、ビットマップを画素の間に貼るので、境が1画素ぶんぼやける。その差は、まっすぐな境で25%、直角の角で44%（112）までである。
+// 同じ絵は、窓に直接描いても、ビットマップに描いても、同じに見える。枠からはみ出す青い四角、赤い円、回した緑の四角の絵を、描く量が500の絵4つ（合計は2500以下）と並べて直接描いたものと、5つ（合計は2500を超える）と並べてビットマップに描いたものを、台紙の上の枠とその外の3画素で比べる。直接描くときに作られるビットマップは、多くても、サムネイルの数だけである。周りの2画素までが同じ色の点は、どの場合も、同じ色である。色の境の点の差は、枠が画面の画素の境に乗るときは16まで、乗らないときは112までである。乗らないときは、ビットマップを画素の間に貼るので、境が1画素ぶんぼやける。その差は、まっすぐな境で25%、直角の角で44%（112）までである。
 #[test]
 fn picture_looks_the_same_painted_directly_and_through_a_bitmap() {
     let mut measured = Vec::new();
@@ -1304,13 +1307,13 @@ fn delete_the_top_item(runner: &mut TestingRunner) {
     click(runner, buttons[0].center());
 }
 
-// 軽いものになった描画オブジェクトのビットマップは、捨てられる。重いものに戻ると、ビットマップは、作り直される。6つの項目がパネルに収まる高さの窓で、描く量が500の5つと1の1つ（合計は2501）を開き、1のものを削除して軽くした後、描画関数で1つ足して、もう一度重くする。足した後には、前からある5つのビットマップが、少なくとも1つずつ作られる。
+// 軽いものになった描画オブジェクトの台紙のビットマップは、捨てられる。サムネイルのビットマップは、残り、作り直されない。重いものに戻ると、台紙のビットマップは、作り直される。6つの項目がパネルに収まる高さの窓で、描く量が500の5つと1の1つ（合計は2501）を開き、1のものを削除して軽くした後、描画関数で1つ足して、もう一度重くする。削除した後には、ビットマップは1つも作られない。足した後には、前からある5つの台紙のビットマップが、少なくとも1つずつ作られる。
 #[test]
 fn bitmaps_of_drawings_that_became_light_are_dropped_and_made_again_when_heavy_again() {
     let dir = TempDir::new().unwrap();
     put(dir.path(), "star.wasm", PROBE);
     let drawings = five_drawings_of_500_and(Some(&svg_of("")));
-    let mut runner = opened_with_drawings_at(&dir, &borrowed(&drawings), (WINDOW.0, 1200.), 1.);
+    let mut runner = opened_with_drawings_at(&dir, &borrowed(&drawings), TALL_WINDOW, 1.);
     runner.render();
     let heavy = bitmap_draws();
     let paints = direct_paints();
@@ -1338,10 +1341,9 @@ fn bitmaps_of_drawings_that_became_light_are_dropped_and_made_again_when_heavy_a
     assert!(made_again >= 5, "{made_again}");
 }
 
-// 軽い絵は、窓に直接描かれるので、画面の倍率が2倍でも、台紙を拡大しても、ぼやけない。画面の1画素の幅の縞は、どちらでも、縞のまま赤く描かれる。台紙を拡大しても、SVGは読み直されず、ビットマップも作られない。
+// 軽い絵は、台紙では、窓に直接描かれるので、画面の倍率が2倍でも、台紙を拡大しても、ぼやけない。画面の1画素の幅の縞は、どちらでも、縞のまま赤く描かれる。台紙を拡大しても、SVGは読み直されず、ビットマップも作られない。サムネイルのビットマップは、拡大の前に作ったものが使われる。
 #[test]
 fn light_picture_is_sharp_at_the_scale_of_the_display_and_when_the_sheet_is_zoomed() {
-    let bitmaps = bitmap_draws();
     let doubled = TempDir::new().unwrap();
     let mut runner = opened(&doubled, &stripes(FRAME.width * 2), 2.);
     let red = pure_red_in_the_middle_row(&mut runner);
@@ -1349,7 +1351,9 @@ fn light_picture_is_sharp_at_the_scale_of_the_display_and_when_the_sheet_is_zoom
 
     let dir = TempDir::new().unwrap();
     let mut runner = opened(&dir, &stripes(FRAME.width * 5 / 4), 1.);
+    runner.render();
     let reads = svg_reads();
+    let bitmaps = bitmap_draws();
     press_with_shortcut_key(&mut runner, "+");
 
     assert_eq!(sheet_area(&runner).width, SHEET_WIDTH * 1.25);
@@ -1413,7 +1417,7 @@ fn png_draws_a_light_frame_larger_than_the_sheet_sharply() {
     assert_eq!(red_pixels(&picture).len(), (SHEET.0 / 2 * SHEET.1) as usize);
 }
 
-// 絵を描かず、枠だけを出す描画オブジェクトの描く量は、合計に入らない。描く量が500の5つと、ルートの要素の大きさが読めないSVGの1つでは、5つは窓に直接描かれ、ビットマップは作られない。
+// 絵を描かず、枠だけを出す描画オブジェクトの描く量は、合計に入らない。描く量が500の5つと、ルートの要素の大きさが読めないSVGの1つでは、5つは台紙では窓に直接描かれ、台紙のビットマップは作られない。6つの項目がパネルに収まる高さの窓で、作られるビットマップは、サムネイルの5つだけである。
 #[test]
 fn amount_of_a_drawing_without_a_picture_is_not_added_to_the_total() {
     let dir = TempDir::new().unwrap();
@@ -1425,7 +1429,7 @@ fn amount_of_a_drawing_without_a_picture_is_not_added_to_the_total() {
     let paints = direct_paints();
     let bitmaps = bitmap_draws();
 
-    let mut runner = opened_with_drawings(&dir, &borrowed(&drawings));
+    let mut runner = opened_with_drawings_at(&dir, &borrowed(&drawings), TALL_WINDOW, 1.);
 
     assert!(red_on_the_screen(&mut runner) > 0);
     assert!(
@@ -1433,7 +1437,7 @@ fn amount_of_a_drawing_without_a_picture_is_not_added_to_the_total() {
         "{}",
         direct_paints() - paints
     );
-    assert_eq!(bitmap_draws(), bitmaps);
+    assert_eq!(bitmap_draws(), bitmaps + 5);
 }
 
 // 軽い描画オブジェクトのサムネイルは、ビットマップに描かれる。そのビットマップは、1度だけ作られ、窓を描き直しても、作り直されない。描く量が500の赤い四角のサムネイルの中央は赤い。
