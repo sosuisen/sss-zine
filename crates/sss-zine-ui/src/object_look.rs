@@ -183,7 +183,7 @@ impl ElementExt for Looked {
         };
         let mut diff = self.inner.diff(&other.inner);
         if self.look != other.look {
-            diff.insert(DiffModifies::STYLE | DiffModifies::LAYOUT);
+            diff.insert(DiffModifies::STYLE);
         }
         diff
     }
