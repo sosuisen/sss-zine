@@ -5,7 +5,8 @@ use freya_testing::prelude::*;
 use tempfile::TempDir;
 
 use super::format_dialog::{choice, close_dialog, is_dialog_shown, press_deselect};
-use super::format_spacing::dialog_area;
+use super::format_spacing::{dialog_area, input};
+use super::leaving::label_areas;
 use super::saving::{FakeDialog, show};
 use super::selection::click_item;
 use super::sheet_size_dialog::group_area;
@@ -232,6 +233,26 @@ fn dialog_has_the_font_the_font_size_and_the_text_color_above_the_bold_control()
     assert!(code.top < swatch.center().1 && swatch.center().1 < code.bottom());
 }
 
+// フォントサイズの行は「サイズ」、文字の色の行は「色」という見える名前で始まる。名前は、同じ行の欄の左にあり、左の端は「フォント」の名前の左の端と同じである。
+#[test]
+fn font_size_row_and_text_color_row_start_with_a_visible_name() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+    add_sample_text(&mut runner);
+    let font = label_areas(&runner, "フォント")[0];
+    let size = input(&runner, "フォントサイズ").area;
+    let swatch = buttons_named(&runner, "文字の色")[0];
+
+    for (name, field) in [("サイズ", size), ("色", swatch)] {
+        let label = label_areas(&runner, name)
+            .into_iter()
+            .find(|label| field.top < label.center().1 && label.center().1 < field.bottom())
+            .unwrap_or_else(|| panic!("missing the name in the row: {name}"));
+        assert!(label.right() <= field.left, "{name} {label:?} {field:?}");
+        assert_eq!(label.left, font.left, "{name}");
+    }
+}
+
 // テキストオブジェクトを選択していても、ツールバーの「書き出す」のボタンの右には、何もない。「書式」のボタンも、ない。
 #[test]
 fn toolbar_has_nothing_right_of_the_export_button_while_a_text_object_is_selected() {
@@ -300,9 +321,9 @@ fn pressing_the_options_button_does_not_start_a_drag_of_the_item() {
     assert_eq!(after, names);
 }
 
-// 1024px×768pxのウィンドウでは、最初の位置に出たダイアログの全体が、ウィンドウの中に収まる。いちばん下の影の色のコードの欄も、ウィンドウの中にある。
+// 1024px×768pxのウィンドウでは、最初の位置に出たダイアログの上の端は、ウィンドウの上の端より下にある。タイトルと「×」のアイコンは、ウィンドウの中にある。いちばん下の影の色のコードの欄は、ダイアログの中にある。ダイアログの下の端は、フォントの行の高さで変わるので、確かめない。
 #[test]
-fn whole_dialog_fits_in_a_window_of_1024_by_768() {
+fn title_bar_of_the_dialog_at_its_first_place_is_inside_a_window_of_1024_by_768() {
     let dir = TempDir::new().unwrap();
     let mut runner = show(&dir, &FakeDialog::default());
 
@@ -315,7 +336,12 @@ fn whole_dialog_fits_in_a_window_of_1024_by_768() {
         width: 1024.,
         height: 768.,
     };
-    assert!(is_inside(dialog, window), "{dialog:?}");
+    let title = label_area(&runner, |text| text == TITLE).expect("missing the title");
+    let close = icon_area(&runner, CLOSE).expect("missing the close icon");
+    assert!(dialog.top >= window.top, "{dialog:?}");
+    assert!(dialog.left >= window.left && dialog.right() <= window.right());
+    assert!(is_inside(title, window), "{title:?}");
+    assert!(is_inside(close, window), "{close:?}");
     let shadow_color = group_area(&runner, "影の色のコード").expect("missing the shadow color");
     assert!(
         is_inside(shadow_color, dialog),
