@@ -112,7 +112,10 @@ impl Component for ShadowFields {
                             rect()
                                 .a11y_role(AccessibilityRole::Button)
                                 .a11y_alt(SHADOW_COLOR)
-                                .maybe_child(picker),
+                                .child(match picker {
+                                    Some(picker) => picker.into_element(),
+                                    None => empty_swatch().into_element(),
+                                }),
                         ),
                     )
                     .child(color_code_field_when(
@@ -159,6 +162,19 @@ fn percent_field<T: 'static>(
         )
         .child(label().margin((0., 0., 0., 6.)).text("%"))
         .child(label().margin((0., 0., 0., 8.)).text(range))
+}
+
+fn empty_swatch() -> Rect {
+    rect()
+        .width(Size::px(40.))
+        .height(Size::px(24.))
+        .corner_radius(4.)
+        .border(
+            Border::new()
+                .fill((200, 200, 200))
+                .width(1.)
+                .alignment(BorderAlignment::Inner),
+        )
 }
 
 fn offset_range() -> String {
