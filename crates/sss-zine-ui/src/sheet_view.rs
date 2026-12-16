@@ -17,7 +17,9 @@ use crate::{
     },
     location_of,
     object_options::ObjectOptions,
-    object_panel::{PanelDrag, PanelState, end_panel_drag, move_panel_drag, object_panel},
+    object_panel::{
+        ListHeights, PanelDrag, PanelState, end_panel_drag, move_panel_drag, object_panel,
+    },
     objects::{
         ImageHandles, TextFocuses, background_image_view, drawing_view, image_view, object_layer,
         resize_cursor, resize_handle, selection_frame, sheet_paper, shown_handles, text_view,
@@ -171,6 +173,7 @@ fn use_panel_state(
         is_settings,
         shape_menu: use_shape_menu_state(),
         options,
+        list_heights: use_state(ListHeights::default),
     }
 }
 
