@@ -111,7 +111,7 @@ fn shown_font_families(runner: &TestingRunner) -> Vec<Vec<String>> {
 
 type Close = fn(&mut TestingRunner);
 
-// フォントのメニューは、テキストオブジェクトを選択している間だけ、ツールバーに出る。新しいテキストオブジェクトでは、「既定のフォント」と出る。
+// フォントのメニューは、テキストオブジェクトを選択している間だけ、書式のダイアログに出る。新しいテキストオブジェクトでは、「既定のフォント」と出る。
 #[test]
 fn font_menu_shows_the_font_of_the_selected_text_object_only() {
     let dir = TempDir::new().unwrap();

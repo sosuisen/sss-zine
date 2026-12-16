@@ -339,7 +339,7 @@ fn field_follows_the_text_object_selected_in_the_panel() {
     assert_eq!(shown_font_sizes(&runner), [32., 48.]);
 }
 
-// 入力欄の文字列を変えないキーでは、「保存できませんでした」の表示は消えない。入力欄で←を押して確かめる。ツールバーがすべて収まる1020pxの幅のウィンドウで確かめる。
+// 入力欄の文字列を変えないキーでは、「保存できませんでした」の表示は消えない。入力欄で←を押して確かめる。
 #[test]
 fn arrow_key_in_the_field_keeps_the_save_failure_message() {
     let dir = TempDir::new().unwrap();

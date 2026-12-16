@@ -431,9 +431,9 @@ fn typing_after_the_picker_closes_goes_to_the_text_object() {
     assert_eq!(shown_characters(&runner), [format!("{NEW_TEXT}x")]);
 }
 
-// ツールバーの文字の色のコードの欄に7字を打った後、8字目を打っても、欄は7字のままである。8字目は、テキストオブジェクトの文字にも入らない。
+// 書式のダイアログの文字の色のコードの欄に7字を打った後、8字目を打っても、欄は7字のままである。8字目は、テキストオブジェクトの文字にも入らない。
 #[test]
-fn eighth_character_in_the_toolbar_color_code_is_not_taken() {
+fn eighth_character_in_the_text_color_code_is_not_taken() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir, &FakeDialog::default());
     type_code(&mut runner, "#00ff00");
