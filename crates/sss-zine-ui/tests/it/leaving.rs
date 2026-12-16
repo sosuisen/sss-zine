@@ -167,7 +167,8 @@ fn question_frame(runner: &TestingRunner) -> Area {
                 .map(|_| area_of(&node))
         })
         .into_iter()
-        .find(|frame| frame.contains(center))
+        .filter(|frame| frame.contains(center))
+        .min_by(|first, second| first.width.total_cmp(&second.width))
         .expect("missing the frame of the question")
 }
 
@@ -202,6 +203,30 @@ fn the_three_buttons_are_in_one_row_under_the_question() {
         (buttons[0].left - question.left).abs() <= 1.,
         "{question:?} {buttons:?}"
     );
+}
+
+// 文言は、1行で出る。枠の幅は文言に合い、文言の左と右の余白は、上の余白と同じである。
+#[test]
+fn the_question_is_on_one_line_inside_the_frame() {
+    let dir = TempDir::new().unwrap();
+    let mut launched = launch(&dir, &FakeDialog::default());
+
+    press_new_sheet(&mut launched.runner);
+
+    let runner = &launched.runner;
+    let question = lowest_label(runner, QUESTION);
+    let one_line = lowest_label(runner, SAVE);
+    let frame = question_frame(runner);
+    assert!(
+        question.height < one_line.height * 1.5,
+        "{question:?} {one_line:?}"
+    );
+    let padding = question.top - frame.top;
+    let left = question.left - frame.left;
+    let right = frame.right() - question.right();
+    assert!(padding > 0., "{frame:?} {question:?}");
+    assert!((left - padding).abs() <= 1., "{frame:?} {question:?}");
+    assert!((right - padding).abs() <= 1., "{frame:?} {question:?}");
 }
 
 // 「キャンセル」を押すと、ダイアログは閉じ、元の操作は動かない。
