@@ -1,0 +1,126 @@
+use std::path::PathBuf;
+
+use freya_testing::prelude::*;
+use tempfile::TempDir;
+
+use super::dragging::drag;
+use super::object_opacity::{BACK, Color, Kind, near, opened};
+use super::rotated_objects::two_color_file;
+use super::saving::FakeDialog;
+use super::selection::{click_item, frame_areas};
+use super::sheet_view::{Area, assert_near, painted_color, sheet_area};
+
+const SHEET_WIDTH: f32 = 600.;
+// The frame is 200x40 with its center at (300, 170). Turned by 90 degrees, it covers x 280..320
+// and y 70..270.
+const FRAME: (i32, i32, u32, u32) = (200, 150, 200, 40);
+const SELECTION: Color = [0, 120, 255];
+const TURNED_ONLY: (f32, f32) = (300., 100.);
+const UNTURNED_ONLY: (f32, f32) = (220., 170.);
+
+struct Screen {
+    origin: (f32, f32),
+    scale: f32,
+}
+
+impl Screen {
+    fn of(runner: &TestingRunner) -> Self {
+        let sheet = sheet_area(runner);
+        Self {
+            origin: (sheet.left, sheet.top),
+            scale: sheet.width / SHEET_WIDTH,
+        }
+    }
+
+    fn at(&self, point: (f32, f32)) -> (f32, f32) {
+        (
+            self.origin.0 + point.0 * self.scale,
+            self.origin.1 + point.1 * self.scale,
+        )
+    }
+}
+
+fn selected(dir: &TempDir, file: PathBuf) -> TestingRunner {
+    let mut runner = opened(dir, file, &FakeDialog::default());
+    click_item(&mut runner, 0);
+    runner
+}
+
+fn dragged_frame(runner: &mut TestingRunner, from: (f32, f32), by: (f32, f32)) -> (Area, Area) {
+    let screen = Screen::of(runner);
+    let before = frame_areas(runner)[0];
+    let from = screen.at(from);
+    drag(
+        runner,
+        from,
+        (from.0 + by.0 * screen.scale, from.1 + by.1 * screen.scale),
+    );
+    (before, frame_areas(runner)[0])
+}
+
+// 90度回した画像と描画オブジェクトは、回った形の中を押してドラッグすると、ドラッグした分だけ動く。回す前の枠にだけある所を押しても、動かない。
+#[test]
+fn turned_picture_moves_when_dragged_inside_its_turned_shape() {
+    for kind in [Kind::Image, Kind::Drawing] {
+        let dir = TempDir::new().unwrap();
+        let file = two_color_file(&dir, kind, FRAME, r#", "rotation": 90"#);
+        let mut runner = selected(&dir, file);
+        let scale = Screen::of(&runner).scale;
+
+        let (before, after) = dragged_frame(&mut runner, UNTURNED_ONLY, (20., 30.));
+        assert_near(after.left, before.left);
+        assert_near(after.top, before.top);
+
+        let (before, after) = dragged_frame(&mut runner, TURNED_ONLY, (20., 30.));
+        assert_near(after.left, before.left + 20. * scale);
+        assert_near(after.top, before.top + 30. * scale);
+    }
+}
+
+fn assert_color_at(runner: &mut TestingRunner, at: (f32, f32), expected: Color, case: &str) {
+    let actual = painted_color(runner, at);
+    assert!(
+        near(actual, expected),
+        "{case} at {at:?}: {actual:?} is not {expected:?}"
+    );
+}
+
+// 90度回した画像の選択の枠は、回った枠に沿って描かれ、回す前の枠の線は描かれない。枠の要素は、回った枠を囲む箱に置かれる。
+#[test]
+fn selection_frame_of_a_turned_image_is_drawn_along_the_turned_frame() {
+    let dir = TempDir::new().unwrap();
+    let file = two_color_file(&dir, Kind::Image, FRAME, r#", "rotation": 90"#);
+    let mut runner = selected(&dir, file);
+    let screen = Screen::of(&runner);
+
+    let frame = frame_areas(&runner)[0];
+    let (left, top) = screen.at((280., 70.));
+    let (right, bottom) = screen.at((320., 270.));
+    assert_near(frame.left, left);
+    assert_near(frame.top, top);
+    assert_near(frame.right(), right);
+    assert_near(frame.bottom(), bottom);
+
+    let above_the_top = screen.at((300., 70.));
+    let left_of_the_left = screen.at((280., 170.));
+    let above_the_unturned_top = screen.at((240., 150.));
+    for (at, expected, case) in [
+        (
+            (above_the_top.0, above_the_top.1 - 1.),
+            SELECTION,
+            "turned top",
+        ),
+        (
+            (left_of_the_left.0 - 1., left_of_the_left.1),
+            SELECTION,
+            "turned left",
+        ),
+        (
+            (above_the_unturned_top.0, above_the_unturned_top.1 - 1.),
+            BACK,
+            "unturned top",
+        ),
+    ] {
+        assert_color_at(&mut runner, at, expected, case);
+    }
+}
