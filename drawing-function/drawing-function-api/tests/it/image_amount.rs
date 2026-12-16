@@ -337,3 +337,57 @@ proptest::proptest! {
         proptest::prop_assert!((1..=LARGEST).contains(&(amount - 2)));
     }
 }
+
+// JPEGの区切りの間に、区切りでないバイトか`FF 00`があれば、4096×4096として数える。libjpegは、それを飛ばして先を読むので、たどり方がずれ、偽の幅と高さを読まないためである。
+#[test]
+fn a_jpeg_with_bytes_between_its_segments_counts_as_4096_by_4096() {
+    let hidden_small_frame = [0xff, 0xc0, 0, 11, 8, 0, 1, 0, 1, 1, 1, 0x11, 0];
+    let large_frame = jpeg(4096, 4096, 0xc0, &[])[2..].to_vec();
+    let mut stuffed = vec![0xff, 0xd8, 0xff, 0x00, 0x00, 0x19];
+    stuffed.extend(&large_frame);
+    stuffed.extend([0xff, 0xfe, 0, 15]);
+    stuffed.extend(hidden_small_frame);
+    let mut junk = vec![0xff, 0xd8, 0x12];
+    junk.extend(&large_frame);
+
+    assert_eq!(amount_of(&stuffed), Ok(LARGEST));
+    assert_eq!(amount_of(&junk), Ok(LARGEST));
+}
+
+fn gif_with_a_frame(screen: (u16, u16), frame: (u16, u16, u16, u16), before: &[u8]) -> Vec<u8> {
+    let mut bytes = gif(screen.0, screen.1);
+    bytes[10] = 0x81;
+    bytes.extend([0; 12]);
+    bytes.extend(before);
+    bytes.push(0x2c);
+    for value in [frame.0, frame.1, frame.2, frame.3] {
+        bytes.extend(value.to_le_bytes());
+    }
+    bytes.extend([0, 2, 2, 0x4c, 0x01, 0, 0x3b]);
+    bytes
+}
+
+// GIFは、Skiaと同じく、画面と最初の画像の両方を含む幅と高さを読む。画像の区切りの前の拡張のブロックは、飛ばす。画像の区切りが見つからなければ、4096×4096として数える。
+#[test]
+fn a_gif_gives_the_size_that_holds_its_screen_and_its_first_frame() {
+    let extension = [
+        0x21, 0xf9, 4, 0, 0, 0, 0, 0, 0x21, 0xfe, 3, b'a', b'b', b'c', 2, b'd', b'e', 0,
+    ];
+    assert_eq!(
+        amount_of(&gif_with_a_frame((37, 23), (0, 0, 37, 23), &[])),
+        Ok(3)
+    );
+    assert_eq!(
+        amount_of(&gif_with_a_frame((1, 1), (0, 0, 256, 256), &extension)),
+        Ok(164)
+    );
+    assert_eq!(
+        amount_of(&gif_with_a_frame((1, 1), (4095, 4095, 1, 1), &[])),
+        Ok(LARGEST)
+    );
+    assert_eq!(
+        amount_of(&gif_with_a_frame((256, 1), (0, 0, 1, 256), &[])),
+        Ok(164)
+    );
+    assert_eq!(amount_of(&gif(37, 23)), Ok(LARGEST));
+}
