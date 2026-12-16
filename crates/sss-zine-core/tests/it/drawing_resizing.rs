@@ -1,5 +1,7 @@
-use drawing_function_api::Value;
-use sss_zine_core::{DrawingPanel, DrawingSelectedEvent, Event, Model, ResizeHandle};
+use drawing_function_api::{FrameSize, Value};
+use sss_zine_core::{
+    DrawingPanel, DrawingSelectedEvent, Effect, Event, FileEffect, Model, ResizeHandle,
+};
 
 use super::drawing::{change_value, click_drawing, drawing, drawings_of, svg};
 use super::drawing_file::{model_with_a_drawing, open};
@@ -179,4 +181,37 @@ fn resizing_a_drawing_freely_forgets_a_failed_save() {
     resize_freely(&mut model, ResizeHandle::BottomRight, (700., 500.));
 
     assert!(!model.has_save_failed());
+}
+
+// リサイズした枠の大きさで、値の変更の`draw`が呼ばれる。
+#[test]
+fn draw_of_a_changed_value_after_a_resize_carries_the_resized_frame() {
+    let (mut model, _) = model_with_a_drawing();
+    resize(&mut model, ResizeHandle::Right, (640., 0.), (200, 100));
+
+    let effects = change_value(&mut model, "points", Value::Integer(8));
+
+    assert_eq!(frames_of_draws(&effects), [FrameSize::new(240, 100)]);
+}
+
+// 枠が16384より大きいときは、比を保ったまま、長い辺が16384になるまで縮めた大きさで、値の変更の`draw`が呼ばれる。
+#[test]
+fn draw_of_a_frame_larger_than_16384_carries_the_frame_shrunk_to_16384_with_its_ratio() {
+    let (mut model, _) = model_with_a_drawing();
+    resize(&mut model, ResizeHandle::Right, (40_400., 0.), (200, 100));
+    assert_eq!(frames(&model), [(400, 350, 40_000, 100)]);
+
+    let effects = change_value(&mut model, "points", Value::Integer(8));
+
+    assert_eq!(frames_of_draws(&effects), [FrameSize::new(16384, 41)]);
+}
+
+fn frames_of_draws(effects: &[Effect]) -> Vec<Option<FrameSize>> {
+    effects
+        .iter()
+        .filter_map(|effect| match effect {
+            Effect::File(FileEffect::CallDraw { frame, .. }) => Some(*frame),
+            _ => None,
+        })
+        .collect()
 }
