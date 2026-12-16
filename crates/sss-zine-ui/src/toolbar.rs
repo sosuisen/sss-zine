@@ -19,6 +19,8 @@ const FAILED_COLOR: (u8, u8, u8) = (255, 140, 140);
 const CALLOUT_LAYER: i16 = 900;
 const TOOLBAR_COLOR: (u8, u8, u8) = (60, 60, 60);
 
+const TOOLBAR_HEIGHT: f32 = 56.;
+
 #[derive(Clone, Copy)]
 pub(crate) struct TextTools {
     pub(crate) font_size_focus: AccessibilityId,
@@ -43,6 +45,7 @@ pub(crate) fn toolbar(
         .a11y_role(AccessibilityRole::Toolbar)
         .a11y_alt("ツールバー")
         .width(Size::fill())
+        .height(Size::px(TOOLBAR_HEIGHT))
         .horizontal()
         .cross_align(Alignment::Center)
         .spacing(16.)
