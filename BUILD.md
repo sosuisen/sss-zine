@@ -103,6 +103,13 @@ cargo run -p storymap-image
 cargo test --workspace --no-fail-fast
 ```
 
+The tests of `crates/sss-zine-ui` count how many times the screens read the SVG of a drawing object and draws its bitmap.
+The counts are behind the `testing` feature of `sss-zine-ui`.
+`sss-zine-ui` names itself as a dev-dependency with this feature, so `cargo test` and `cargo cov` turn it on without an argument.
+A build of the app, such as `cargo build -p sss-zine` or `cargo build --workspace`, does not turn it on.
+A command that builds the tests, such as `cargo clippy --workspace --all-targets`, turns it on.
+So the CI runs Clippy a second time without `--all-targets`, to check the code as the app builds it.
+
 ## Formatting
 
 rustfmt formats the code.
@@ -174,6 +181,7 @@ The jobs `windows` and `linux` run these commands on Windows and on Linux:
 ```
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
+cargo clippy --workspace -- -D warnings
 cargo doc --no-deps --workspace
 cargo cov --summary-only
 ```
@@ -182,6 +190,7 @@ The job `macos` runs Clippy and the tests on macOS:
 
 ```
 cargo clippy --workspace --all-targets -- -D warnings
+cargo clippy --workspace -- -D warnings
 cargo test --workspace --no-fail-fast
 ```
 
