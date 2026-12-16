@@ -8,12 +8,12 @@ use super::leaving::press_discard;
 use super::saving::{FakeDialog, show};
 use super::selection::{click_item, frame_areas};
 use super::sheet_view::{Area, assert_near, label_area, send_shift, show_sheet};
-use super::text::{add_sample_text, click, items, press_add_text};
+use super::text::{add_sample_text_without_its_dialog, click, items, press_add_text};
 use super::typing::{press, shown_texts, type_characters};
 
 fn sheet_with_two_lines(dir: &TempDir, sheet: (u32, u32)) -> TestingRunner {
     let mut runner = show_sheet(dir.path(), (1024., 768.), sheet);
-    add_sample_text(&mut runner);
+    add_sample_text_without_its_dialog(&mut runner);
     press(&mut runner, NamedKey::Enter);
     type_characters(&mut runner, "2行目");
     runner
@@ -106,7 +106,7 @@ fn drag_over_the_characters_selects_a_range() {
 fn drag_in_the_empty_part_of_the_frame_moves_nothing() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
-    add_sample_text(&mut runner);
+    add_sample_text_without_its_dialog(&mut runner);
     let frame = frame_areas(&runner)[0];
     let from = (
         frame.left + frame.width - 20.,
@@ -123,7 +123,7 @@ fn drag_in_the_empty_part_of_the_frame_moves_nothing() {
 fn double_click_selects_a_word() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
-    add_sample_text(&mut runner);
+    add_sample_text_without_its_dialog(&mut runner);
     for _ in 0..4 {
         press(&mut runner, NamedKey::Backspace);
     }
@@ -161,7 +161,7 @@ fn shift_click_extends_the_range_until_shift_is_released() {
 fn text_object_moves_when_its_frame_line_is_grabbed() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
-    add_sample_text(&mut runner);
+    add_sample_text_without_its_dialog(&mut runner);
     let frame = frame_areas(&runner)[0];
     let from = grab_point(frame);
 
@@ -178,7 +178,7 @@ fn text_object_moves_when_its_frame_line_is_grabbed() {
 fn grabbed_text_object_follows_the_cursor_on_a_shrunk_sheet() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (2400, 1600));
-    add_sample_text(&mut runner);
+    add_sample_text_without_its_dialog(&mut runner);
     let frame = frame_areas(&runner)[0];
     let from = grab_point(frame);
 
@@ -194,7 +194,7 @@ fn grabbed_text_object_follows_the_cursor_on_a_shrunk_sheet() {
 fn cursor_shows_where_the_text_object_can_be_grabbed() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
-    add_sample_text(&mut runner);
+    add_sample_text_without_its_dialog(&mut runner);
     let frame = frame_areas(&runner)[0];
     let x = frame.left + frame.width / 4.;
     let cursor_at = |runner: &mut TestingRunner, at: (f32, f32)| {
@@ -228,7 +228,7 @@ fn cursor_shows_where_the_text_object_can_be_grabbed() {
 fn right_button_on_the_frame_line_does_not_move_the_text_object() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
-    add_sample_text(&mut runner);
+    add_sample_text_without_its_dialog(&mut runner);
     let frame = frame_areas(&runner)[0];
     let from = grab_point(frame);
     let to = (from.0 + 40., from.1 + 30.);
@@ -246,7 +246,7 @@ fn right_button_on_the_frame_line_does_not_move_the_text_object() {
 fn grab_area_is_8px_around_the_frame_on_a_shrunk_sheet() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (2400, 1600));
-    add_sample_text(&mut runner);
+    add_sample_text_without_its_dialog(&mut runner);
     let frame = frame_areas(&runner)[0];
     let (right, bottom) = (frame.right(), frame.bottom());
     let mut cursor_at = |at: (f32, f32)| {
@@ -328,7 +328,7 @@ fn assert_frame_moved(runner: &mut TestingRunner, from: (f32, f32)) {
 fn click_in_the_same_batch_as_a_deletion_keeps_the_caret_inside_the_characters() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
-    add_sample_text(&mut runner);
+    add_sample_text_without_its_dialog(&mut runner);
     let end = first_line_end(&runner);
 
     for _ in 0..3 {
@@ -348,7 +348,7 @@ fn click_in_the_same_batch_as_a_deletion_keeps_the_caret_inside_the_characters()
 fn double_click_in_the_same_batch_as_a_deletion_does_not_stop_the_app() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
-    add_sample_text(&mut runner);
+    add_sample_text_without_its_dialog(&mut runner);
     let end = first_line_end(&runner);
     click_at(&mut runner, end);
 
@@ -369,7 +369,7 @@ fn double_click_in_the_same_batch_as_a_deletion_does_not_stop_the_app() {
 fn drag_in_the_same_batch_as_a_deletion_keeps_the_range_inside_the_characters() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
-    add_sample_text(&mut runner);
+    add_sample_text_without_its_dialog(&mut runner);
     let start = first_line_start(&runner);
     let end = first_line_end(&runner);
     runner.press_cursor(point(start));
@@ -392,7 +392,7 @@ fn drag_in_the_same_batch_as_a_deletion_keeps_the_range_inside_the_characters() 
 fn click_in_the_same_batch_as_selecting_another_text_object_uses_its_own_characters() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
-    add_sample_text(&mut runner);
+    add_sample_text_without_its_dialog(&mut runner);
     press_add_text(&mut runner);
     type_characters(&mut runner, "テ");
     click_item(&mut runner, 1);
@@ -532,7 +532,7 @@ fn pressing_the_empty_part_of_the_frame_moves_the_focus_to_the_text_object() {
 fn shift_released_outside_the_text_object_does_not_extend_the_next_click() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
-    add_sample_text(&mut runner);
+    add_sample_text_without_its_dialog(&mut runner);
     send_shift(&mut runner, KeyboardEventName::KeyDown, Modifiers::SHIFT);
     focus_field(&mut runner);
     send_shift(&mut runner, KeyboardEventName::KeyUp, Modifiers::SHIFT);

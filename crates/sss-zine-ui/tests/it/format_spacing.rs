@@ -448,17 +448,17 @@ fn typed_value_is_written_to_the_settings_and_used_for_the_next_text_object() {
     assert_eq!(drawn_values(&runner), [(30, Some(200)), (30, Some(200))]);
 }
 
-// 選択がないとき、2つの欄は押せない。選び直すと、また押せる。
+// 選択を外すと、2つの欄は、ダイアログごと消える。選び直すと、また出て、押せる。
 #[test]
-fn fields_are_disabled_while_no_text_object_is_selected() {
+fn fields_are_usable_again_after_selecting_the_text_object_again() {
     let (_dir, mut runner) = with_dialog();
     assert!(!input(&runner, LETTER_SPACING).is_disabled);
     assert!(!input(&runner, LINE_HEIGHT).is_disabled);
 
     press_deselect(&mut runner);
 
-    assert!(input(&runner, LETTER_SPACING).is_disabled);
-    assert!(input(&runner, LINE_HEIGHT).is_disabled);
+    assert!(group_area(&runner, LETTER_SPACING).is_none());
+    assert!(group_area(&runner, LINE_HEIGHT).is_none());
     click_item(&mut runner, 0);
     assert!(!input(&runner, LETTER_SPACING).is_disabled);
     assert!(!input(&runner, LINE_HEIGHT).is_disabled);
@@ -566,13 +566,13 @@ fn stale_after(press: fn(&TestingRunner) -> Vec<PlatformEvent>) -> TestingRunner
     runner
 }
 
-// 「選択解除」の押下と、欄のキーが、描き直す前にまとめて届いても、止まらない。選択は外れ、2つの欄は押せない形になる。
+// 「選択解除」の押下と、欄のキーが、描き直す前にまとめて届いても、止まらない。選択は外れ、2つの欄は、ダイアログごと消える。
 #[test]
 fn spacing_key_in_the_same_batch_as_deselect_is_dropped() {
     let runner = stale_after(|runner| press_events(runner, "選択解除"));
 
-    assert!(input(&runner, LETTER_SPACING).is_disabled);
-    assert!(input(&runner, LINE_HEIGHT).is_disabled);
+    assert!(group_area(&runner, LETTER_SPACING).is_none());
+    assert!(group_area(&runner, LINE_HEIGHT).is_none());
 }
 
 // テキストオブジェクトの「削除」の押下と、欄のキーが、描き直す前にまとめて届いても、止まらない。テキストオブジェクトは消える。
@@ -581,7 +581,7 @@ fn spacing_key_in_the_same_batch_as_delete_is_dropped() {
     let runner = stale_after(delete_events);
 
     assert!(drawn_values(&runner).is_empty());
-    assert!(input(&runner, LETTER_SPACING).is_disabled);
+    assert!(group_area(&runner, LETTER_SPACING).is_none());
 }
 
 fn assert_no_duplicates(updates: &[TreeUpdate]) {

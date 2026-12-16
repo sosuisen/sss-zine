@@ -200,19 +200,15 @@ fn shadow_controls_show_the_shadow_of_the_selected_text_object() {
     );
 }
 
-// テキストオブジェクトを選んでいないとき、影のチェックボックスと欄は使えない。押しても、影は変わらない。選び直すと、また使える。
+// 選択を外して選び直すと、影のチェックボックスと欄は、また使える。影は、変わっていない。
 #[test]
-fn shadow_controls_are_disabled_while_no_text_object_is_selected() {
+fn shadow_controls_are_usable_again_after_selecting_the_text_object_again() {
     let dir = TempDir::new().unwrap();
     let (mut runner, saved) = show_one(&dir);
 
     press_deselect(&mut runner);
 
-    assert!(choice(&runner, SHADOW).unwrap().is_disabled);
-    for name in FIELDS {
-        assert!(input(&runner, name).is_disabled, "{name}");
-    }
-    press_choice(&mut runner, SHADOW);
+    assert!(choice(&runner, SHADOW).is_none());
     click_item(&mut runner, 0);
     assert!(!choice(&runner, SHADOW).unwrap().is_disabled);
     for name in FIELDS {
@@ -424,7 +420,7 @@ fn shadow_key_in_the_same_batch_as_deselect_is_dropped() {
 
         send_up_with_a_key(&mut runner, events);
 
-        assert!(choice(&runner, SHADOW).unwrap().is_disabled, "{name}");
+        assert!(choice(&runner, SHADOW).is_none(), "{name}");
         click_item(&mut runner, 0);
         assert_eq!(
             saved_one(&mut runner, &saved),
@@ -445,7 +441,7 @@ fn shadow_key_in_the_same_batch_as_delete_is_dropped() {
     send_up_with_a_key(&mut runner, events);
 
     assert!(shown_characters(&runner).is_empty());
-    assert!(input(&runner, Y).is_disabled);
+    assert!(choice(&runner, SHADOW).is_none());
 }
 
 // 影の欄にフォーカスがあるまま、別のテキストオブジェクトを選ぶ押下と、欄のキーが、描き直す前にまとめて届いても、キーは、どちらのテキストオブジェクトの影も変えない。

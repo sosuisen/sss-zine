@@ -14,6 +14,7 @@ use crate::{
     file_menu::FileMenu,
     format_dialog::{FormatDialog, FormatFocuses, FormatPlace, SelectedFormat},
     location_of,
+    object_options::ObjectOptions,
     object_panel::{PanelDrag, PanelState, end_panel_drag, move_panel_drag, object_panel},
     objects::{
         ImageHandles, TextFocuses, background_image_view, drawing_view, image_view, object_layer,
@@ -34,6 +35,7 @@ pub(crate) struct SheetView {
     pub(crate) families: State<FontFamilies>,
     pub(crate) clock: State<Clock>,
     pub(crate) format: FormatPlace,
+    pub(crate) options: ObjectOptions,
     pub(crate) has_file_menu: bool,
     pub(crate) is_settings: State<bool>,
     pub(crate) is_app_settings: State<bool>,
@@ -66,7 +68,7 @@ impl Component for SheetView {
         let is_settings = self.is_settings;
         let panel = use_panel_state(panel_drag, self.clock, is_settings);
         let text_focuses = use_hook(TextFocuses::default);
-        let text_tools = use_text_tools(self.families, self.format);
+        let text_tools = use_text_tools(self.families, self.format, self.options);
         let has_pending_image = store.read().model().pending_background_image().is_some();
         let is_menu_open = use_state(|| false);
         let is_confirming_leave = store.read().model().confirming_leave().is_some();
@@ -179,16 +181,13 @@ fn format_dialog(
     text_tools: TextTools,
     (is_covered, is_modal): (bool, bool),
 ) -> Option<FormatDialog> {
-    let shown = text_tools.format_shown;
-    (*shown.read()).then(|| FormatDialog {
-        selected: model
-            .selected_object()
-            .and_then(Object::as_text)
-            .filter(|_| !is_modal)
-            .map(SelectedFormat::of),
+    let text = model.selected_object().and_then(Object::as_text)?;
+    let options = text_tools.options;
+    options.is_open().then(|| FormatDialog {
+        selected: (!is_modal).then(|| SelectedFormat::of(text)),
         store,
         dispatcher,
-        shown,
+        options,
         position: text_tools.format_position,
         grab: text_tools.format_grab,
         focuses: text_tools.format_focuses,
@@ -201,10 +200,14 @@ fn format_dialog(
     })
 }
 
-fn use_text_tools(families: State<FontFamilies>, format: FormatPlace) -> TextTools {
+fn use_text_tools(
+    families: State<FontFamilies>,
+    format: FormatPlace,
+    options: ObjectOptions,
+) -> TextTools {
     TextTools {
         format_focuses: FormatFocuses::new(),
-        format_shown: format.shown,
+        options,
         format_position: format.position,
         format_grab: use_state(|| None),
         font_size_focus: use_a11y(),
