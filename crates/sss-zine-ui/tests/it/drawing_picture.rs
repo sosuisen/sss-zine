@@ -6,7 +6,7 @@ use std::{
 
 use drawing_function_api::{check_svg_limits, limits};
 use freya_testing::prelude::*;
-use image::{Rgba, RgbaImage};
+use image::{Rgb, RgbImage, Rgba, RgbaImage};
 use sss_zine_ui::{bitmap_draws, direct_paints, svg_reads};
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
@@ -1025,20 +1025,21 @@ fn drawing_of_an_amount_over_500_is_painted_through_a_bitmap() {
 }
 
 fn opened_with_drawings(dir: &TempDir, drawings: &[(Frame, &str)]) -> TestingRunner {
-    opened_with_drawings_at(dir, drawings, 1.)
+    opened_with_drawings_at(dir, drawings, WINDOW, 1.)
 }
 
 fn opened_with_drawings_at(
     dir: &TempDir,
     drawings: &[(Frame, &str)],
+    window: (f32, f32),
     display_scale: f64,
 ) -> TestingRunner {
     let dialog = FakeDialog::opening(file_with_drawings(dir.path(), SHEET, drawings));
     let mut runner = show_sheet_with_dialogs(
         dir.path(),
         (
-            WINDOW.0 * display_scale as f32,
-            WINDOW.1 * display_scale as f32,
+            window.0 * display_scale as f32,
+            window.1 * display_scale as f32,
         ),
         (600, 400),
         display_scale,
@@ -1160,4 +1161,134 @@ fn picture_is_clipped_to_the_frame_painted_directly_and_through_a_bitmap() {
             assert_eq!(color_on_the_sheet(&mut runner, (x, y)), WHITE);
         }
     }
+}
+
+const GREEN: Rgb<u8> = Rgb([0, 255, 0]);
+const BLUE: Rgb<u8> = Rgb([0, 0, 255]);
+const SHAPES: &str = r##"<rect x="-5" y="-5" width="20" height="20" fill="#0000ff"/><circle cx="3" cy="5" r="2.5" fill="#ff0000"/><rect x="6" y="3" width="3" height="4" fill="#00ff00" transform="rotate(20 7.5 5)"/>"##;
+const MARGIN: u32 = 3;
+const AWAY: Frame = Frame {
+    x: 200,
+    y: 150,
+    width: 10,
+    height: 10,
+};
+
+fn frame_on_the_screen(runner: &mut TestingRunner) -> (RgbImage, bool) {
+    let sheet = sheet_area(runner);
+    let scale = sheet.width / SHEET_WIDTH;
+    let pixel = |sheet_side: f32, length: u32| sheet_side + length as f32 * scale;
+    let sides = [
+        pixel(sheet.left, FRAME.x),
+        pixel(sheet.top, FRAME.y),
+        pixel(sheet.left, FRAME.x + FRAME.width),
+        pixel(sheet.top, FRAME.y + FRAME.height),
+    ];
+    let is_on_whole_pixels = sides.iter().all(|side| (side - side.round()).abs() < 0.01);
+    let [left, top] = [sides[0], sides[1]].map(|side| side.floor() as u32 - MARGIN);
+    let [right, bottom] = [sides[2], sides[3]].map(|side| side.ceil() as u32 + MARGIN);
+    let screen = image::load_from_memory(runner.render().as_bytes())
+        .unwrap()
+        .to_rgb8();
+    let frame = image::imageops::crop_imm(&screen, left, top, right - left, bottom - top);
+    (frame.to_image(), is_on_whole_pixels)
+}
+
+struct Painted {
+    picture: RgbImage,
+    is_direct: bool,
+    is_on_whole_pixels: bool,
+}
+
+fn shapes_painted_among(
+    fillers: usize,
+    (window_height, display_scale, zoom_ins): (f32, f64, usize),
+) -> Painted {
+    let dir = TempDir::new().unwrap();
+    let subject = svg_of(SHAPES);
+    let filler = svg_of_amount(500);
+    let mut drawings = vec![(AWAY, filler.as_str()); fillers];
+    drawings.push((FRAME, &subject));
+    let paints = direct_paints();
+    let bitmaps = bitmap_draws();
+    let mut runner =
+        opened_with_drawings_at(&dir, &drawings, (WINDOW.0, window_height), display_scale);
+    for _ in 0..zoom_ins {
+        press_with_shortcut_key(&mut runner, "+");
+    }
+    let (picture, is_on_whole_pixels) = frame_on_the_screen(&mut runner);
+    let is_direct = direct_paints() > paints;
+    assert_ne!(is_direct, bitmap_draws() > bitmaps);
+    Painted {
+        picture,
+        is_direct,
+        is_on_whole_pixels,
+    }
+}
+
+fn is_inner(picture: &RgbImage, x: u32, y: u32) -> bool {
+    let color = picture.get_pixel(x, y);
+    let around = |at: u32, end: u32| at.saturating_sub(2)..(at + 3).min(end);
+    around(x, picture.width())
+        .all(|x| around(y, picture.height()).all(|y| picture.get_pixel(x, y) == color))
+}
+
+fn largest_difference(a: &Rgb<u8>, b: &Rgb<u8>) -> u8 {
+    (0..3)
+        .map(|channel| a.0[channel].abs_diff(b.0[channel]))
+        .max()
+        .unwrap()
+}
+
+const ROUNDING: u8 = 16;
+const HALF_PIXEL_BLUR: u8 = 112;
+
+// 同じ絵は、窓に直接描いても、ビットマップに描いても、同じに見える。枠からはみ出す青い四角、赤い円、回した緑の四角の絵を、描く量が500の絵4つ（合計は2500以下）と並べて直接描いたものと、5つ（合計は2500を超える）と並べてビットマップに描いたものを、枠とその外の3画素で比べる。周りの2画素までが同じ色の点は、どの場合も、同じ色である。色の境の点の差は、枠が画面の画素の境に乗るときは16まで、乗らないときは112までである。乗らないときは、ビットマップを画素の間に貼るので、境が1画素ぶんぼやける。その差は、まっすぐな境で25%、直角の角で44%（112）までである。
+#[test]
+fn picture_looks_the_same_painted_directly_and_through_a_bitmap() {
+    let mut measured = Vec::new();
+    for case in [
+        (768., 1., 0),
+        (769., 1., 0),
+        (768., 2., 0),
+        (768.5, 2., 0),
+        (768., 1., 1),
+        (769., 1., 1),
+    ] {
+        let direct = shapes_painted_among(4, case);
+        let bitmap = shapes_painted_among(5, case);
+        let case = format!("{case:?}");
+        assert!(direct.is_direct && !bitmap.is_direct, "{case}");
+        assert_eq!(direct.is_on_whole_pixels, bitmap.is_on_whole_pixels);
+        let is_on_whole_pixels = bitmap.is_on_whole_pixels;
+        let (direct, bitmap) = (direct.picture, bitmap.picture);
+        assert_eq!(direct.dimensions(), bitmap.dimensions(), "{case}");
+
+        let mut inner_colors = Vec::new();
+        let mut largest = 0;
+        for (x, y, color) in bitmap.enumerate_pixels() {
+            largest = largest.max(largest_difference(color, direct.get_pixel(x, y)));
+            if is_inner(&bitmap, x, y) {
+                assert_eq!(direct.get_pixel(x, y), color, "{case} {x} {y}");
+                if !inner_colors.contains(color) {
+                    inner_colors.push(*color);
+                }
+            }
+        }
+
+        for color in [Rgb(WHITE), Rgb(RED.0[..3].try_into().unwrap()), GREEN, BLUE] {
+            assert!(inner_colors.contains(&color), "{case} {color:?}");
+        }
+        measured.push((case, is_on_whole_pixels, largest));
+    }
+    for (case, is_on_whole_pixels, largest) in &measured {
+        let tolerance = if *is_on_whole_pixels {
+            ROUNDING
+        } else {
+            HALF_PIXEL_BLUR
+        };
+        assert!(*largest <= tolerance, "{case} {measured:?}");
+    }
+    let on_whole_pixels = measured.iter().filter(|case| case.1).count();
+    assert_eq!((on_whole_pixels, measured.len()), (3, 6), "{measured:?}");
 }
