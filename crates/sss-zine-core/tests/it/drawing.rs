@@ -1,10 +1,11 @@
 use drawing_function_api::{
-    Argument, Field, FieldType, SvgSize, UsageInfo, ValidationError, Value,
+    Argument, Field, FieldType, FrameSize, SvgSize, UsageInfo, ValidationError, Value,
 };
 use sss_zine_core::{
     AddDrawingFailure, DrawFailure, Drawing, DrawingFields, DrawingFunction,
     DrawingFunctionMetadata, DrawingObject, DrawingPanel, DrawingSelectedEvent, Effect, Event,
     FileEffect, Model, Object, ObjectId, SelectedEvent, Selection, UsageFailure,
+    without_plugin_extension,
 };
 
 use super::images::model_with_sheet;
@@ -68,9 +69,9 @@ fn star_usage() -> UsageInfo {
     }
 }
 
-// `usage`が返ると、そのプラグインバージョンで、フィールドの初期値を引数にした`draw`を呼ぶエフェクトが返る。初期値のないseedには、選んだときの乱数が入る。
+// `usage`が返ると、そのプラグインバージョンで、フィールドの初期値を引数にした`draw`を呼ぶエフェクトが返る。枠はまだないので、枠の大きさは渡さない。初期値のないseedには、選んだときの乱数が入る。
 #[test]
-fn returned_usage_calls_draw_with_the_default_values() {
+fn returned_usage_calls_draw_with_the_default_values_and_no_frame_size() {
     let mut model = model_with_functions();
     model.handle(Event::DrawingFunctionChosen {
         plugin: STAR.to_owned(),
@@ -88,6 +89,7 @@ fn returned_usage_calls_draw_with_the_default_values() {
                 argument("points", Value::Integer(5)),
                 argument("seed", Value::Seed(7)),
             ],
+            frame: None,
         })]
     );
 }
@@ -191,7 +193,7 @@ pub(super) fn star_function() -> DrawingFunction {
     }
 }
 
-// 読んだ描画関数の一覧を、コアが持つ。メニューの名前は、メタデータの表示名で、メタデータのないプラグインはファイルの名前である。
+// 読んだ描画関数の一覧を、コアが持つ。メニューの名前は、メタデータの表示名で、メタデータのないプラグインは拡張子を外したファイルの名前である。
 #[test]
 fn read_drawing_functions_are_kept_with_their_menu_names() {
     let mut model = Model::new(None);
@@ -213,7 +215,56 @@ fn read_drawing_functions_are_kept_with_their_menu_names() {
         .iter()
         .map(DrawingFunction::menu_name)
         .collect();
-    assert_eq!(names, ["星", "broken.wasm"]);
+    assert_eq!(names, ["星", "broken"]);
+}
+
+// メタデータのない描画関数のメニューの名前は、拡張子`.wasm`を外したファイルの名前である。フォルダーの名前は付かない。
+#[test]
+fn menu_name_of_a_function_without_metadata_is_the_file_name_without_the_extension() {
+    let names = ["other.wasm", "shapes/round/circle.wasm"].map(|plugin| {
+        DrawingFunction {
+            plugin: plugin.to_owned(),
+            metadata: None,
+        }
+        .menu_name()
+        .to_owned()
+    });
+
+    assert_eq!(names, ["other", "circle"]);
+}
+
+// プラグインの場所から外れるのは、末尾の小文字の`.wasm`だけである。フォルダーの名前は残る。末尾が`.wasm`でない場所は、そのままである。
+#[test]
+fn only_a_trailing_lower_case_extension_is_removed_from_the_place_of_a_plugin() {
+    let shown = [
+        "shapes/star.wasm",
+        "shapes/star",
+        "shapes/star.WASM",
+        "shapes/star.wasm.bak",
+        "a.wasm/star.wasm",
+        "star.wasm.wasm",
+    ]
+    .map(without_plugin_extension);
+
+    assert_eq!(
+        shown,
+        [
+            "shapes/star",
+            "shapes/star",
+            "shapes/star.WASM",
+            "shapes/star.wasm.bak",
+            "a.wasm/star",
+            "star.wasm",
+        ]
+    );
+}
+
+// ファイルの名前が`.wasm`だけの場所は、そのままである。一覧は、この名前を拡張子とみなさない。空の名前を出さないためである。
+#[test]
+fn place_whose_file_name_is_only_the_extension_is_kept() {
+    let shown = [".wasm", "shapes/.wasm"].map(without_plugin_extension);
+
+    assert_eq!(shown, [".wasm", "shapes/.wasm"]);
 }
 
 // 起動のときの一覧にない場所の描画関数を選ぶのは、契約の違反である。メニューは、一覧から作るためである。
@@ -371,9 +422,9 @@ pub(super) fn change_value(model: &mut Model, name: &str, value: Value) -> Vec<E
         })
 }
 
-// 入力欄の値が変わると、入力欄のすべての値を引数にして、描画オブジェクトのプラグインバージョンで`draw`を呼ぶエフェクトが返る。
+// 入力欄の値が変わると、入力欄のすべての値を引数にして、描画オブジェクトのプラグインバージョンと今の枠の大きさで`draw`を呼ぶエフェクトが返る。
 #[test]
-fn changed_value_calls_draw_with_all_the_values() {
+fn changed_value_calls_draw_with_all_the_values_and_the_current_frame_size() {
     let mut model = model_with_functions();
     add_drawing(&mut model, drawing(200., 100.));
 
@@ -388,6 +439,7 @@ fn changed_value_calls_draw_with_all_the_values() {
                 argument("points", Value::Integer(8)),
                 argument("seed", Value::Seed(7)),
             ],
+            frame: FrameSize::new(200, 100),
         })]
     );
 }

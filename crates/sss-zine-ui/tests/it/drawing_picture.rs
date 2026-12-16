@@ -166,7 +166,7 @@ fn assert_opened(runner: &TestingRunner) {
     let [item] = &items(runner)[..] else {
         panic!("one item");
     };
-    assert_eq!(item.name, "shapes/sample.wasm");
+    assert_eq!(item.name, "shapes/sample");
     assert_eq!(labelled_areas(runner, DRAWING).len(), 1);
 }
 

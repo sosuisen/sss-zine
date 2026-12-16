@@ -20,13 +20,31 @@ pub struct DrawingFunctionMetadata {
 }
 
 impl DrawingFunction {
-    /// Returns the name in the menu: the name in the metadata, or the file name of the plugin.
+    /// Returns the name in the menu.
+    ///
+    /// It is the name in the metadata. Without metadata, it is the file name of the plugin
+    /// without the extension `.wasm`, as [`without_plugin_extension`] gives it.
     #[must_use]
     pub fn menu_name(&self) -> &str {
         match &self.metadata {
             Some(metadata) => &metadata.name,
-            None => self.plugin.rsplit('/').next().unwrap_or(&self.plugin),
+            None => {
+                let file_name = self.plugin.rsplit('/').next().unwrap_or(&self.plugin);
+                without_plugin_extension(file_name)
+            }
         }
+    }
+}
+
+/// Returns the place of a plugin without the extension `.wasm`.
+///
+/// Only a lower-case `.wasm` at the end is removed. A place without that ending is returned as
+/// it is. So is a place whose file name is only `.wasm`.
+#[must_use]
+pub fn without_plugin_extension(plugin: &str) -> &str {
+    match plugin.strip_suffix(".wasm") {
+        Some(stem) if !stem.is_empty() && !stem.ends_with('/') => stem,
+        _ => plugin,
     }
 }
 

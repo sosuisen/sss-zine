@@ -6,13 +6,16 @@ use freya_testing::prelude::*;
 use tempfile::TempDir;
 
 use super::accessibility::duplicate_children;
+use super::deselecting::button;
 use super::format_dialog::close_dialog;
 use super::saving::{FakeDialog, press_save, show};
-use super::sheet_view::{Area, area_of, cancelled_dialogs, label_area, start_new_sheet};
+use super::sheet_view::{
+    Area, area_of, assert_near, cancelled_dialogs, label_area, start_new_sheet,
+};
 use super::text::{add_sample_text, press_add_text};
 
 const TOOLBAR_NAMES: [&str; 4] = ["新規作成", "開く", "保存", "書き出す"];
-const PANEL_NAMES: [&str; 4] = ["テキストを追加", "オプション", "選択解除", "設定"];
+const PANEL_NAMES: [&str; 5] = ["テキストを追加", "オプション", "複製", "選択解除", "設定"];
 const DELETE: &str = "削除";
 const SAVE: &str = "保存";
 const CREATE: &str = "作成";
@@ -170,6 +173,22 @@ fn delete_button_of_an_item_shows_an_icon_and_no_text_label() {
             && icon.bottom() <= button.bottom()
     }));
     assert!(text_label_area(&runner, DELETE).is_none());
+}
+
+// ツールバーのボタン、パネルの上のボタン、台紙の設定のボタンは、どれも同じ大きさの正方形である。
+#[test]
+fn icon_buttons_are_squares_of_one_size() {
+    let dir = TempDir::new().unwrap();
+
+    let runner = show_with_text(&dir);
+
+    let first = button(&runner, TOOLBAR_NAMES[0]).area;
+    assert_near(first.width, first.height);
+    for name in TOOLBAR_NAMES.into_iter().chain(PANEL_NAMES) {
+        let area = button(&runner, name).area;
+        assert_near(area.width, first.width);
+        assert_near(area.height, first.height);
+    }
 }
 
 // ツールバーのボタンと、パネルの上のボタンと、台紙の設定のボタンは、アクセシビリティの木の中に、ボタンのノードとして、名前つきで残る。

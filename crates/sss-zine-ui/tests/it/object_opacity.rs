@@ -27,16 +27,16 @@ pub(super) type Color = [u8; 3];
 pub(super) const BACK: Color = [200, 100, 50];
 pub(super) const LOWER: Color = [120, 220, 200];
 pub(super) const UPPER: Color = [100, 200, 255];
-const BACKGROUND_IMAGE: Color = [40, 60, 160];
+pub(super) const BACKGROUND_IMAGE: Color = [40, 60, 160];
 const SHADOW: Color = [0, 0, 255];
 const FRAME_COLOR: Color = [0, 120, 255];
 const OPEN: &str = "開く";
-const THUMBNAIL: &str = "サムネイル";
+pub(super) const THUMBNAIL: &str = "サムネイル";
 // The sheet is 600x400. The lower image covers x 100..300 and y 100..350. The upper object
 // covers x 150..450 and y 150..270, so its left part is over the lower image and its right
 // part is over the sheet.
-const OVER_LOWER: (u32, u32, u32, u32) = (155, 155, 295, 265);
-const OVER_BACK: (u32, u32, u32, u32) = (305, 155, 445, 265);
+pub(super) const OVER_LOWER: (u32, u32, u32, u32) = (155, 155, 295, 265);
+pub(super) const OVER_BACK: (u32, u32, u32, u32) = (305, 155, 445, 265);
 
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Kind {
@@ -45,7 +45,7 @@ pub(super) enum Kind {
     Text,
 }
 
-const KINDS: [Kind; 3] = [Kind::Image, Kind::Drawing, Kind::Text];
+pub(super) const KINDS: [Kind; 3] = [Kind::Image, Kind::Drawing, Kind::Text];
 
 pub(super) fn mix(top: Color, under: Color, alpha: f32) -> Color {
     [0, 1, 2]
@@ -67,7 +67,7 @@ fn hex(color: Color) -> String {
     format!("#{:02x}{:02x}{:02x}", color[0], color[1], color[2])
 }
 
-fn png_bytes(color: Color) -> Vec<u8> {
+pub(super) fn png_bytes(color: Color) -> Vec<u8> {
     let mut bytes = Cursor::new(Vec::new());
     image::RgbaImage::from_pixel(8, 8, image::Rgba([color[0], color[1], color[2], 255]))
         .write_to(&mut bytes, ImageFormat::Png)
@@ -75,7 +75,12 @@ fn png_bytes(color: Color) -> Vec<u8> {
     bytes.into_inner()
 }
 
-fn zine(dir: &Path, sheet_extra: &str, objects: &[String], files: &[(&str, Vec<u8>)]) -> PathBuf {
+pub(super) fn zine(
+    dir: &Path,
+    sheet_extra: &str,
+    objects: &[String],
+    files: &[(&str, Vec<u8>)],
+) -> PathBuf {
     let manifest = format!(
         r#"{{"version": 1, "sheet": {{"width": 600, "height": 400, "background": "{}"{sheet_extra}}}, "objects": [{}]}}"#,
         hex(BACK),
@@ -99,16 +104,20 @@ fn lower_image() -> String {
 }
 
 fn upper(kind: Kind, opacity: u32) -> (String, Option<(&'static str, Vec<u8>)>) {
+    upper_with(kind, &format!(r#""opacity": {opacity}"#))
+}
+
+pub(super) fn upper_with(kind: Kind, look: &str) -> (String, Option<(&'static str, Vec<u8>)>) {
     match kind {
         Kind::Image => (
             format!(
-                r#"{{"type": "image", "x": 150, "y": 150, "width": 300, "height": 120, "file": "images/2.png", "name": "upper.png", "opacity": {opacity}}}"#
+                r#"{{"type": "image", "x": 150, "y": 150, "width": 300, "height": 120, "file": "images/2.png", "name": "upper.png", {look}}}"#
             ),
             Some(("images/2.png", png_bytes(UPPER))),
         ),
         Kind::Drawing => (
             format!(
-                r#"{{"type": "drawing", "x": 150, "y": 150, "width": 300, "height": 120, "plugin": "shapes/sample.wasm", "plugin_version": 1, "arguments": [], "file": "drawings/1.svg", "opacity": {opacity}}}"#
+                r#"{{"type": "drawing", "x": 150, "y": 150, "width": 300, "height": 120, "plugin": "shapes/sample.wasm", "plugin_version": 1, "arguments": [], "file": "drawings/1.svg", {look}}}"#
             ),
             Some((
                 "drawings/1.svg",
@@ -121,7 +130,7 @@ fn upper(kind: Kind, opacity: u32) -> (String, Option<(&'static str, Vec<u8>)>) 
         ),
         Kind::Text => (
             format!(
-                r#"{{"type": "text", "x": 150, "y": 150, "width": 300, "height": 120, "font_size": 96, "bold": true, "color": "{}", "text": "HHHH", "opacity": {opacity}}}"#,
+                r#"{{"type": "text", "x": 150, "y": 150, "width": 300, "height": 120, "font_size": 96, "bold": true, "color": "{}", "text": "HHHH", {look}}}"#,
                 hex(UPPER)
             ),
             None,
@@ -130,7 +139,11 @@ fn upper(kind: Kind, opacity: u32) -> (String, Option<(&'static str, Vec<u8>)>) 
 }
 
 pub(super) fn file_with(dir: &Path, kind: Kind, opacity: u32) -> PathBuf {
-    let (object, file) = upper(kind, opacity);
+    file_with_look(dir, kind, &format!(r#""opacity": {opacity}"#))
+}
+
+pub(super) fn file_with_look(dir: &Path, kind: Kind, look: &str) -> PathBuf {
+    let (object, file) = upper_with(kind, look);
     let mut files = vec![("images/1.png", png_bytes(LOWER))];
     files.extend(file);
     zine(dir, "", &[lower_image(), object], &files)
@@ -147,13 +160,13 @@ pub(super) fn opened(dir: &TempDir, file: PathBuf, dialog: &FakeDialog) -> Testi
     runner
 }
 
-fn rendered(runner: &mut TestingRunner) -> RgbImage {
+pub(super) fn rendered(runner: &mut TestingRunner) -> RgbImage {
     image::load_from_memory(runner.render().as_bytes())
         .unwrap()
         .to_rgb8()
 }
 
-fn top_color(
+pub(super) fn top_color(
     picture: &RgbImage,
     origin: (f32, f32),
     scale: f32,
@@ -428,7 +441,7 @@ fn lines_below_the_frame_of_a_half_opaque_text_are_drawn() {
     assert_same_rows(OVERFLOWING_LINES, Place::Png);
 }
 
-fn deselect_by_clicking_the_lower(runner: &mut TestingRunner) {
+pub(super) fn deselect_by_clicking_the_lower(runner: &mut TestingRunner) {
     click_item(runner, 1);
     runner.sync_and_update();
 }

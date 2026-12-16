@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 pub use drawings::SelectedDrawing;
 
 use crate::{
-    AddDrawingFailure, BackgroundImage, BackgroundImageChoice, BackgroundPlacement,
+    AddDrawingFailure, BackgroundImage, BackgroundImageChoice, BackgroundPlacement, BlendMode,
     DrawingFunction, DrawingPanel, Effect, Event, FileEffect, ImageObject, ImageSelectedEvent,
     Object, ObjectId, Opacity, RgbColor, ScreenEffect, SelectedEvent, Sheet, SheetSize, TextObject,
     TextSelectedEvent,
@@ -104,13 +104,13 @@ struct ChosenView {
 }
 
 const SHEET_MARGIN: f32 = 16.;
+const DUPLICATE_OFFSET: i32 = 16;
 const VISIBLE_SHEET_EDGE: f32 = 50.;
 const DEFAULT_SAVE_NAME: &str = "無題.zine";
 const DEFAULT_EXPORT_NAME: &str = "無題.png";
 const NEW_TEXT_FONT_SIZE: u32 = 32;
 const NEW_TEXT_WIDTH: u32 = 400;
 const NEW_TEXT_HEIGHT: u32 = 100;
-const MAX_FRAME_SIDE: u32 = 16384;
 
 impl Model {
     /// Starts the model without a sheet.
@@ -457,6 +457,7 @@ impl Model {
             Event::DrawingClicked { id, random } => return self.click_drawing(id, random),
             Event::ObjectReordered { id, to } => self.reorder_object(id, to),
             Event::ObjectDeleted(id) => self.delete_object(id),
+            Event::DuplicatePressed { random } => return self.duplicate(random),
             Event::SavePressed => return self.ask_save_path(),
             Event::NewSheetSizeChosen(size) => return self.replace_sheet(size),
             Event::SaveAsPressed => return self.ask_save_as_path(),
@@ -922,6 +923,7 @@ impl Model {
             pixel_height: height,
             pixels,
             opacity: Opacity::FULL,
+            blend: BlendMode::Normal,
         }));
         self.select(Selection::ImageSelected(id));
         self.artist_acted();
@@ -948,6 +950,7 @@ impl Model {
             x: (center.0 - NEW_TEXT_WIDTH as f32 / 2.).round() as i32,
             y: (center.1 - NEW_TEXT_HEIGHT as f32 / 2.).round() as i32,
             opacity: Opacity::FULL,
+            blend: BlendMode::Normal,
         }));
         self.select(Selection::TextSelected(id));
         self.artist_acted();
@@ -1050,6 +1053,39 @@ impl Model {
         }
     }
 
+    fn duplicate(&mut self, random: u32) -> Vec<Effect> {
+        let Some(id) = self.selected_object().map(Object::id) else {
+            return Vec::new();
+        };
+        let copy_id = ObjectId(self.next_object_id);
+        self.next_object_id += 1;
+        let sheet = self
+            .sheet
+            .as_mut()
+            .expect("contract: an object is selected only on a sheet");
+        let index = sheet
+            .index_of(id)
+            .expect("contract: the selected object is on the sheet");
+        let mut copy = sheet.objects[index].clone();
+        copy.set_id(copy_id);
+        copy.move_to(
+            copy.x().saturating_add(DUPLICATE_OFFSET),
+            copy.y().saturating_add(DUPLICATE_OFFSET),
+        );
+        let selection = match copy {
+            Object::Image(_) => Some(Selection::ImageSelected(copy_id)),
+            Object::Text(_) => Some(Selection::TextSelected(copy_id)),
+            Object::Drawing(_) => None,
+        };
+        sheet.objects.insert(index + 1, copy);
+        let Some(selection) = selection else {
+            return self.click_drawing(copy_id, random);
+        };
+        self.select(selection);
+        self.artist_acted();
+        Vec::new()
+    }
+
     fn delete_object(&mut self, id: ObjectId) {
         let sheet = self
             .sheet
@@ -1120,6 +1156,10 @@ impl SelectedObject<'_> {
             }
             SelectedEvent::OpacityChanged(opacity) => {
                 self.object_mut().set_opacity(opacity);
+                self.model.artist_acted();
+            }
+            SelectedEvent::BlendChanged(blend) => {
+                self.object_mut().set_blend(blend);
                 self.model.artist_acted();
             }
         }

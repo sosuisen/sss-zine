@@ -6,9 +6,9 @@ use std::{
 use image::{ColorType, ImageFormat, Rgb, RgbImage, RgbaImage};
 use serde_json::{Value, json};
 use sss_zine_core::{
-    Effect, Event, FileEffect, FontSize, MAX_SAVE_FILE_SIZE, Model, Object, ObjectId, Opacity,
-    ResizeHandle, RgbColor, ScreenEffect, SelectedEvent, Sheet, SheetSize, TextSelectedEvent, Zoom,
-    read_zine,
+    BlendMode, Effect, Event, FileEffect, FontSize, MAX_SAVE_FILE_SIZE, Model, Object, ObjectId,
+    Opacity, ResizeHandle, RgbColor, ScreenEffect, SelectedEvent, Sheet, SheetSize,
+    TextSelectedEvent, Zoom, read_zine,
 };
 use zip::{CompressionMethod, ZipArchive};
 
@@ -198,7 +198,8 @@ fn saved_manifest_lists_the_objects_from_the_bottom() {
                 "x": 400, "y": 350, "width": 200, "height": 100,
                 "file": "images/1.png",
                 "name": "first.png",
-                "opacity": 100
+                "opacity": 100,
+                "blend": "normal"
             },
             {
                 "type": "text",
@@ -217,14 +218,16 @@ fn saved_manifest_lists_the_objects_from_the_bottom() {
                 "letter_spacing": 0,
                 "line_height": null,
                 "text": "こんにちは\nsample",
-                "opacity": 100
+                "opacity": 100,
+                "blend": "normal"
             },
             {
                 "type": "image",
                 "x": -22, "y": 766, "width": 64, "height": 48,
                 "file": "images/2.png",
                 "name": "second.png",
-                "opacity": 100
+                "opacity": 100,
+                "blend": "normal"
             }
         ])
     );
@@ -541,10 +544,19 @@ pub(super) fn operations_of_the_artist() -> Vec<(&'static str, Operation)> {
                 .unwrap()
                 .handle(SelectedEvent::OpacityChanged(Opacity::parse("50").unwrap()));
         }),
+        ("blend mode", |model| {
+            model
+                .selected_mut()
+                .unwrap()
+                .handle(SelectedEvent::BlendChanged(BlendMode::Screen));
+        }),
+        ("duplicate", |model| {
+            model.handle(Event::DuplicatePressed { random: 5 });
+        }),
     ]
 }
 
-// 保存の失敗は、描き手の次の操作で消える。操作とは、「開く」を押す、「保存」を押す、「書き出す」を押す、テキストを追加する、背景色を変える、台紙のサイズを変える、画像のファイルを1つドロップして画像が追加される、パネルで別のオブジェクトをクリックする、重ね順を変える、オブジェクトをドラッグで動かす、選択解除ボタンを押す、テキストオブジェクトをハンドルでリサイズする、フォントサイズを変える、フォントを変える、テキストオブジェクトの文字を変える、オブジェクトの不透明度を変える、である。
+// 保存の失敗は、描き手の次の操作で消える。操作とは、「開く」を押す、「保存」を押す、「書き出す」を押す、テキストを追加する、背景色を変える、台紙のサイズを変える、画像のファイルを1つドロップして画像が追加される、パネルで別のオブジェクトをクリックする、重ね順を変える、オブジェクトをドラッグで動かす、選択解除ボタンを押す、テキストオブジェクトをハンドルでリサイズする、フォントサイズを変える、フォントを変える、テキストオブジェクトの文字を変える、オブジェクトの不透明度を変える、オブジェクトの合成方法を変える、オブジェクトを複製する、である。
 #[test]
 fn failed_save_is_forgotten_at_the_next_operation_of_the_artist() {
     for (name, operate) in operations_of_the_artist() {
