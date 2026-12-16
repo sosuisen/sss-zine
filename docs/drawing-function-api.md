@@ -69,6 +69,7 @@ world drawing-function {
 
     record argument { name: string, value: value }
     record validation-error { name: string, message: string }
+    record frame-size { width: u32, height: u32 }
 
     record usage-info {
         plugin-version: u32,
@@ -85,7 +86,7 @@ world drawing-function {
     }
 
     export usage: func(plugin-version: option<u32>) -> result<usage-info, usage-error>;
-    export draw: func(plugin-version: u32, args: list<argument>) -> result<string, draw-error>;
+    export draw: func(plugin-version: u32, args: list<argument>, frame: option<frame-size>) -> result<string, draw-error>;
 }
 ```
 
