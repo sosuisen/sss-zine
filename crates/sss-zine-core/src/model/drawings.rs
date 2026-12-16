@@ -83,7 +83,7 @@ impl Model {
         })]
     }
 
-    pub(super) fn draw_returned(&mut self, result: Result<Drawing, DrawFailure>) {
+    pub(super) fn draw_returned(&mut self, result: Result<Drawing, DrawFailure>) -> Vec<Effect> {
         if let Some(PendingCall::PanelDraw { id, arguments }) = self
             .pending_call
             .take_if(|call| matches!(call, PendingCall::PanelDraw { .. }))
@@ -105,9 +105,39 @@ impl Model {
                     }
                 }
             }
-            return;
+            return Vec::new();
         }
-        let Some(PendingCall::AddDraw {
+        if let Some(PendingCall::AddDraw {
+            plugin,
+            plugin_version,
+            fields,
+            arguments,
+        }) = self
+            .pending_call
+            .take_if(|call| matches!(call, PendingCall::AddDraw { .. }))
+        {
+            let size = match result {
+                Ok(Drawing { size, .. }) => size,
+                Err(failure) => {
+                    self.add_drawing_failure = Some(AddDrawingFailure::Draw(failure));
+                    return Vec::new();
+                }
+            };
+            let frame = FrameSize::new(frame_side(size.width), frame_side(size.height));
+            self.pending_call = Some(PendingCall::AddFramedDraw {
+                plugin: plugin.clone(),
+                plugin_version,
+                fields,
+                arguments: arguments.clone(),
+            });
+            return vec![Effect::File(FileEffect::CallDraw {
+                plugin,
+                plugin_version,
+                arguments,
+                frame,
+            })];
+        }
+        let Some(PendingCall::AddFramedDraw {
             plugin,
             plugin_version,
             fields,
@@ -120,7 +150,7 @@ impl Model {
             Ok(drawing) => drawing,
             Err(failure) => {
                 self.add_drawing_failure = Some(AddDrawingFailure::Draw(failure));
-                return;
+                return Vec::new();
             }
         };
         let sheet = self
@@ -156,6 +186,7 @@ impl Model {
             failure: None,
         }));
         self.artist_acted();
+        Vec::new()
     }
 
     fn drawing(&self, id: ObjectId) -> &DrawingObject {
