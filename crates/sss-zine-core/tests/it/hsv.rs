@@ -48,7 +48,10 @@ fn every_color_comes_back_from_hsv() {
 #[test]
 fn hsv_makes_the_color_of_its_hue_saturation_and_value() {
     assert_eq!(Hsv::new(60., 1., 1.).to_rgb(), RgbColor::new(255, 255, 0));
-    assert_eq!(Hsv::new(240., 0.5, 1.).to_rgb(), RgbColor::new(128, 128, 255));
+    assert_eq!(
+        Hsv::new(240., 0.5, 1.).to_rgb(),
+        RgbColor::new(128, 128, 255)
+    );
     assert_eq!(Hsv::new(0., 0., 0.6).to_rgb(), RgbColor::new(153, 153, 153));
     assert_eq!(Hsv::new(200., 1., 0.).to_rgb(), RgbColor::BLACK);
 }
