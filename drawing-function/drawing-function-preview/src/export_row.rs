@@ -1,8 +1,14 @@
 use freya::prelude::*;
 
-use crate::{export::Exporter, model::destination_folder};
+use crate::{
+    export::Exporter,
+    fields::ERROR_COLOR,
+    model::{Export, accepts_destination, destination_folder},
+};
 
 const SPACING: f32 = 4.;
+const REFUSED: &str = "Do not start with \"/\" or \"-\". Do not use \"..\", \"\\\" or \":\".";
+const BUILDING: &str = "Building. The first build can take minutes.";
 
 #[derive(PartialEq)]
 pub(crate) struct ExportRow {
@@ -12,7 +18,24 @@ pub(crate) struct ExportRow {
 impl Component for ExportRow {
     fn render(&self) -> impl IntoElement {
         let subfolder = use_state(String::new);
-        let folder = destination_folder(self.exporter.plugin_folder(), &subfolder.read());
+        let mut export = use_state(|| Export::Idle);
+        let accepted = accepts_destination(&subfolder.read());
+        let building = *export.read() == Export::Building;
+        let exporter = self.exporter.clone();
+        let start = move |_| {
+            export.set(Export::Building);
+            let (exporter, subfolder) = (exporter.clone(), subfolder.peek().clone());
+            spawn(async move {
+                let result = thread(move || exporter.export(&subfolder)).await;
+                export.set(result.into());
+            });
+        };
+        let destination = if accepted {
+            let folder = destination_folder(self.exporter.plugin_folder(), &subfolder.read());
+            label().text(folder.display().to_string())
+        } else {
+            label().color(ERROR_COLOR).text(REFUSED)
+        };
 
         rect()
             .width(Size::fill())
@@ -31,12 +54,24 @@ impl Component for ExportRow {
                             .placeholder("Subfolder")
                             .width(Size::flex(1.)),
                     )
-                    .child(Button::new().child("Export")),
+                    .child(
+                        Button::new()
+                            .enabled(accepted && !building)
+                            .on_press(start)
+                            .child("Export"),
+                    ),
             )
-            .child(
-                label()
-                    .width(Size::fill())
-                    .text(folder.display().to_string()),
-            )
+            .child(destination.width(Size::fill()))
+            .maybe_child(result(&export.read()))
     }
+}
+
+fn result(export: &Export) -> Option<Label> {
+    let shown = match export {
+        Export::Idle => return None,
+        Export::Building => label().text(BUILDING),
+        Export::Done(file) => label().text(format!("Exported to {}", file.display())),
+        Export::Failed(reason) => label().color(ERROR_COLOR).text(reason.clone()),
+    };
+    Some(shown.width(Size::fill()))
 }
