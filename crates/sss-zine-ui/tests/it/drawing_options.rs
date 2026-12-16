@@ -21,9 +21,7 @@ use super::selection::click_item;
 use super::sheet_size_dialog::group_area;
 use super::sheet_view::{Area, area_of, label_area, show_sheet, show_sheet_with_dialogs};
 use super::text::{click, items, labelled_areas, press_add_text};
-use super::text_options::{
-    buttons_named, is_inside, press_options, press_top_options, top_options,
-};
+use super::text_options::{buttons_in, press_options, press_top_options, top_options};
 
 const DIALOG: &str = "描画オプション";
 const DESCRIPTION: &str = "Does what the test asks for.";
@@ -173,23 +171,16 @@ fn shrinking_the_window_brings_the_title_bar_back_inside() {
     assert!(title.left >= 0. && title.top >= 0., "{title:?}");
 }
 
-// 描画オブジェクトの項目には、「削除」のボタンの左に、同じ行で、「オプション」という名前のボタンがある。
+// 描画オブジェクトの項目のボタンは、「削除」だけである。「オプション」のボタンは、項目にない。
 #[test]
-fn drawing_item_has_an_options_button_left_of_its_delete_button() {
+fn drawing_item_has_only_a_delete_button() {
     let dir = TempDir::new().unwrap();
     let runner = with_drawing(&dir);
     let item = items(&runner)[0].area;
 
-    let options = buttons_named(&runner, "オプション");
+    let buttons = buttons_in(&runner, item);
 
-    assert_eq!(options.len(), 1);
-    assert!(is_inside(options[0], item), "{options:?} {item:?}");
-    let delete = buttons_named(&runner, "削除")
-        .into_iter()
-        .find(|delete| is_inside(*delete, item))
-        .expect("missing the delete button of the drawing item");
-    assert!(options[0].right() <= delete.left, "{options:?} {delete:?}");
-    assert!(options[0].top < delete.center().1 && delete.center().1 < options[0].bottom());
+    assert_eq!(buttons, ["削除"]);
 }
 
 // 選択していない描画オブジェクトの項目の「オプション」を押すと、その描画オブジェクトが選択され、ダイアログが出る。
