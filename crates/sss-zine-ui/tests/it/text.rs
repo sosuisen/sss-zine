@@ -60,19 +60,20 @@ pub(super) fn text_areas(runner: &TestingRunner) -> Vec<Area> {
     labelled_areas(runner, TEXT_OBJECT)
 }
 
-// オブジェクトパネルの上端に、「テキストを追加」のボタンがある。オブジェクトがないときも、ある。
+// ツールバーに、「テキストを追加」のボタンがある。オブジェクトがないときも、ある。オブジェクトパネルには、ない。
 #[test]
-fn add_text_button_is_at_the_top_of_the_object_panel() {
+fn add_text_button_is_in_the_toolbar_and_not_in_the_object_panel() {
     let dir = TempDir::new().unwrap();
     let runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
 
+    let toolbar = labelled_areas(&runner, "ツールバー")[0];
     let panel = labelled_areas(&runner, PANEL)[0];
     let button = label_area(&runner, |text| text == ADD_TEXT).expect("missing the add button");
-    let message = label_area(&runner, |text| text == EMPTY).expect("missing the message");
+    assert!(label_area(&runner, |text| text == EMPTY).is_some());
 
-    assert!(button.left >= panel.left && button.right() <= panel.right());
-    assert!(button.top >= panel.top);
-    assert!(button.bottom() <= message.top);
+    assert!(toolbar.left <= button.left && button.right() <= toolbar.right());
+    assert!(toolbar.top <= button.top && button.bottom() <= toolbar.bottom());
+    assert!(button.right() <= panel.left, "{button:?} {panel:?}");
 }
 
 // ボタンを押して文字を打つと、文字が、台紙の中央の枠の左上から、幅400pxで表示される。文字の高さは、1行の高さである。

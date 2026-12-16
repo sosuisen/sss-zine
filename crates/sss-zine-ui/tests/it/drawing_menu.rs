@@ -15,18 +15,84 @@ fn add_shape_button(runner: &TestingRunner) -> Area {
     label_area(runner, |text| text == ADD_SHAPE).expect("missing the add shape button")
 }
 
-// オブジェクトパネルの上端に、「テキストを追加」と並んで、「図形を追加」のボタンがある。
+const TOOLBAR: &str = "ツールバー";
+const DIVIDER: &str = "仕切り";
+const EXPORT: &str = "書き出す";
+
+fn is_inside(outer: Area, inner: Area) -> bool {
+    outer.left <= inner.left
+        && inner.right() <= outer.right()
+        && outer.top <= inner.top
+        && inner.bottom() <= outer.bottom()
+}
+
+// ツールバーでは、「書き出す」の右に仕切りがあり、その右に「テキストを追加」と「図形を追加」が、この順に並ぶ。2つのボタンは、オブジェクトパネルにはない。
 #[test]
-fn add_shape_button_is_at_the_top_of_the_object_panel() {
+fn add_buttons_follow_a_divider_after_the_export_button_in_the_toolbar() {
     let dir = TempDir::new().unwrap();
     let runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
 
+    let toolbar = labelled_areas(&runner, TOOLBAR)[0];
     let panel = labelled_areas(&runner, PANEL)[0];
-    let button = add_shape_button(&runner);
+    let export = label_area(&runner, |text| text == EXPORT).unwrap();
+    let divider = labelled_areas(&runner, DIVIDER)[0];
     let add_text = label_area(&runner, |text| text == ADD_TEXT).unwrap();
+    let add_shape = add_shape_button(&runner);
+    assert!(export.right() <= divider.left, "{export:?} {divider:?}");
+    assert!(divider.right() <= add_text.left, "{divider:?} {add_text:?}");
+    assert!(
+        add_text.right() <= add_shape.left,
+        "{add_text:?} {add_shape:?}"
+    );
+    for area in [divider, add_text, add_shape] {
+        assert!(is_inside(toolbar, area), "{toolbar:?} {area:?}");
+    }
+    for area in [add_text, add_shape] {
+        assert!(area.right() <= panel.left, "{panel:?} {area:?}");
+    }
+}
 
-    assert!(button.left >= panel.left && button.right() <= panel.right());
-    assert!((button.top - add_text.top).abs() < 1.);
+// 仕切りは、ツールバーの背景と違う色の、縦に長い線として描かれる。
+#[test]
+fn divider_is_painted_as_a_vertical_line_in_another_color_than_the_toolbar() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+
+    let export = label_area(&runner, |text| text == EXPORT).unwrap();
+    let divider = labelled_areas(&runner, DIVIDER)[0];
+    assert!(divider.height > divider.width * 4., "{divider:?}");
+    let (x, y) = divider.center();
+    let gap = ((export.right() + divider.left) / 2., y);
+    assert_ne!(
+        painted_color(&mut runner, (x, y)),
+        painted_color(&mut runner, gap)
+    );
+}
+
+// 「図形を追加」のメニューとサブメニューは、ツールバーより下に、窓の中に収まって出る。
+#[test]
+fn menu_and_submenu_open_below_the_toolbar_inside_the_window() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "shapes/round/circle.wasm", b"sample");
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    open_menu(&mut runner);
+    press(&mut runner, "shapes");
+    press(&mut runner, "round");
+
+    let toolbar = labelled_areas(&runner, TOOLBAR)[0];
+    let window = Area {
+        left: 0.,
+        top: 0.,
+        width: 1024.,
+        height: 768.,
+    };
+    let menus = role_areas(&runner, AccessibilityRole::Menu);
+    assert_eq!(menus.len(), 3, "{menus:?}");
+    for menu in menus {
+        assert!(menu.top >= toolbar.bottom() - 1., "{menu:?} {toolbar:?}");
+        assert!(is_inside(window, menu), "{menu:?}");
+    }
+    assert!(shown(&runner, "circle.wasm").is_some());
 }
 
 pub(super) const PROBE: &[u8] =
