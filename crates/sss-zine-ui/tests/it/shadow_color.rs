@@ -76,14 +76,18 @@ fn picked_color_changes_the_shadow_color_and_the_code_field() {
     let picker = picker(&runner).expect("the picker is not open");
 
     click(&mut runner, (picker.right() - 18., picker.top + 18.));
-    press_title(&mut runner);
 
-    assert!(self::picker(&runner).is_none());
     let shown = RgbColor::parse(&input(&runner, COLOR_CODE).text).unwrap();
     assert!(
-        shown.red() > 200 && shown.green() < 60 && shown.blue() < 60,
+        is_reddish([shown.red(), shown.green(), shown.blue()]),
         "{shown:?}"
     );
+    assert_eq!(
+        painted_color(&mut runner, swatch.center()),
+        [shown.red(), shown.green(), shown.blue()]
+    );
+    press_title(&mut runner);
+    assert!(self::picker(&runner).is_none());
     assert_eq!(saved_one(&mut runner, &saved).4, shown);
 }
 
@@ -122,6 +126,7 @@ fn shadow_picker_opens_inside_a_low_window_and_is_pressed() {
     let mut runner = show_sheet(dir.path(), window, (600, 400));
     add_sample_text(&mut runner);
     let dialog = dialog_area(&runner);
+    assert!(dialog.bottom() < swatch(&runner).bottom(), "{dialog:?}");
     for _ in 0..20 {
         if dialog.bottom() >= swatch(&runner).bottom() {
             break;
