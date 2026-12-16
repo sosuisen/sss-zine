@@ -13,12 +13,13 @@ use super::object_panel::panel_area;
 use super::opacity_field::line_texts;
 use super::saving::FakeDialog;
 use super::selection::click_item;
-use super::sheet_view::{Area, area_of, label_area};
+use super::sheet_view::{Area, area_of, label_area, painted_color};
 use super::text::click;
-use super::typing::type_characters;
+use super::typing::{shown_texts, type_characters};
 
 const OPACITY: &str = "不透明度";
 const NAMES: [&str; 3] = ["通常", "乗算", "スクリーン"];
+const CURRENT_ROW_COLOR: [u8; 3] = [210, 230, 255];
 
 struct Menu {
     shown: String,
@@ -140,17 +141,50 @@ fn blend_menu_shows_the_blend_mode_of_the_selected_object() {
     );
 }
 
-// メニューを押すと一覧が開き、「通常」「乗算」「スクリーン」が、上からこの順に並ぶ。
+// メニューを押すと一覧が開き、「通常」「乗算」「スクリーン」が、上からこの順に、一覧の中に並ぶ。今の合成方法の行だけに、薄い青の印が付く。
 #[test]
 fn opened_menu_lists_normal_multiply_and_screen() {
     let dir = TempDir::new().unwrap();
-    let mut runner = opened_with(&dir, Kind::Image, "normal");
+    let mut runner = opened_with(&dir, Kind::Image, "multiply");
     click_item(&mut runner, 0);
 
     open_menu(&mut runner);
 
-    let names: Vec<String> = rows(&runner).into_iter().map(|row| row.name).collect();
+    let rows = rows(&runner);
+    let list = list_area(&runner);
+    let names: Vec<&str> = rows.iter().map(|row| row.name.as_str()).collect();
     assert_eq!(names, NAMES);
+    for row in &rows {
+        assert!(
+            list.contains((row.area.left, row.area.bottom())),
+            "{list:?} {:?}",
+            row.area
+        );
+    }
+    let marks: Vec<bool> = rows
+        .iter()
+        .map(|row| {
+            let at = (list.left + 4., row.area.center().1);
+            painted_color(&mut runner, at) == CURRENT_ROW_COLOR
+        })
+        .collect();
+    assert_eq!(marks, [false, true, false]);
+}
+
+// テキストオブジェクトを選択したまま一覧を開いても、一覧は開いたままで、打った文字はテキストオブジェクトに入らない。
+#[test]
+fn open_list_keeps_open_and_keeps_keys_out_of_the_selected_text() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened_with(&dir, Kind::Text, "normal");
+    click_item(&mut runner, 0);
+    runner.sync_and_update();
+
+    open_menu(&mut runner);
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    type_characters(&mut runner, "a");
+
+    assert_eq!(rows(&runner).len(), 3);
+    assert_eq!(shown_texts(&runner)[0].characters, "HHHH");
 }
 
 // 一覧で「スクリーン」を選ぶと、選択しているオブジェクトがスクリーンで描かれる。メニューと、項目の1行目に「スクリーン」と出て、ほかの項目は変わらない。一覧は閉じる。
