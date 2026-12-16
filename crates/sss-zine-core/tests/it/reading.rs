@@ -164,7 +164,7 @@ fn file_without_a_version_from_1_is_refused() {
     }
 }
 
-// 台紙のサイズ、オブジェクトの位置と大きさ、フォントサイズが、形式の決める範囲の整数でないファイルは、読み解けない。台紙の辺は1から16384、位置は整数、幅と高さとフォントサイズは1以上の整数である。
+// 台紙のサイズ、オブジェクトの位置と大きさ、フォントサイズが、形式の決める範囲の数でないファイルは、読み解けない。台紙の辺は1から16384の整数、位置は-2147483648から2147483647、幅と高さは0より大きく4294967295まで、フォントサイズは1以上の整数である。位置と大きさは、小数2桁までの数で、3桁以上の小数を持つ数は読み解けない。
 #[test]
 fn file_with_a_number_out_of_its_range_is_refused() {
     for (pointer, value) in [
@@ -174,12 +174,17 @@ fn file_with_a_number_out_of_its_range_is_refused() {
         ("/sheet/height", json!(16385)),
         ("/sheet/width", json!(1200.5)),
         ("/sheet/width", json!("1200")),
-        ("/objects/0/x", json!(1.5)),
+        ("/objects/0/x", json!(87.2700001)),
+        ("/objects/0/x", json!(0.001)),
         ("/objects/0/y", json!(2147483648_i64)),
+        ("/objects/0/y", json!(2147483647.01)),
+        ("/objects/0/width", json!(4294967295.01)),
+        ("/objects/0/height", json!(0.004)),
         ("/objects/0/width", json!(0)),
         ("/objects/0/height", json!(0)),
         ("/objects/1/x", json!("0")),
         ("/objects/1/y", json!(-2147483649_i64)),
+        ("/objects/1/y", json!(-2147483648.01)),
         ("/objects/1/width", json!(0)),
         ("/objects/1/width", json!(-1)),
         ("/objects/1/height", json!(0)),
@@ -190,6 +195,36 @@ fn file_with_a_number_out_of_its_range_is_refused() {
 
         assert_invalid(&file_of(&manifest), &manifest.to_string());
     }
+}
+
+// オブジェクトの位置と大きさは、小数2桁までの数として読み解ける。範囲の端の数も読み解ける。
+#[test]
+fn place_and_size_with_two_decimals_are_read() {
+    let mut manifest = manifest();
+    manifest["objects"][0]["x"] = json!(87.27);
+    manifest["objects"][0]["y"] = json!(-0.5);
+    manifest["objects"][0]["width"] = json!(100.4);
+    manifest["objects"][0]["height"] = json!(0.01);
+    manifest["objects"][1]["x"] = json!(-2147483648);
+    manifest["objects"][1]["y"] = json!(2147483647);
+    manifest["objects"][1]["width"] = json!(4294967295_u32);
+
+    let sheet = read_zine(&file_of(&manifest), MAX_SAVE_FILE_SIZE).unwrap();
+
+    let image = &sheet.objects()[0];
+    assert_eq!(
+        (image.x(), image.y(), image.width(), image.height()),
+        (87.27, -0.5, 100.4, 0.01)
+    );
+    let text = &sheet.objects()[1];
+    assert_eq!(
+        (text.x(), text.y(), text.width()),
+        (
+            f64::from(i32::MIN),
+            f64::from(i32::MAX),
+            f64::from(u32::MAX)
+        )
+    );
 }
 
 // 画像の中身が、赤、緑、青、不透明度が8ビットずつのPNGでないファイルは、読み解けない。JPEG、不透明度のないPNG、16ビットのPNG、途中で切れたPNGで確かめる。
