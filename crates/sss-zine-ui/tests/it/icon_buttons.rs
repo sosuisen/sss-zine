@@ -321,11 +321,12 @@ fn hovering_a_delete_button_shows_its_name_and_leaving_hides_it() {
     assert!(text_label_area(&runner, DELETE).is_none());
 }
 
-// ボタンにマウスを乗せて離しても、1回の更新に同じ子が2回出ない。
+// ボタンにマウスを乗せて離しても、1回の更新に同じ子が2回出ない。名前が出るときと消えるときのアニメーションの間の更新も、確かめる。
 #[test]
 fn hovering_buttons_in_and_out_lists_no_child_twice() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir);
+    runner.animation_clock().enable();
 
     for name in TOOLBAR_NAMES.into_iter().chain(PANEL_NAMES) {
         let icon = icon_area(&runner, name).unwrap_or_else(|| panic!("no icon: {name}"));
@@ -405,7 +406,7 @@ fn hovering_the_add_text_button_shows_its_name_with_or_without_a_selected_text()
 
     press_add_text(&mut runner);
     for round in 0..3 {
-        runner.move_cursor(OUTSIDE);
+        leave_until_hidden(&mut runner, ADD_TEXT);
         hover_until_shown(&mut runner, over, ADD_TEXT);
         assert!(
             text_label_area(&runner, ADD_TEXT).is_some(),
