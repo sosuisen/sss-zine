@@ -1,7 +1,7 @@
 use freya::prelude::*;
 use sss_zine_core::{
-    Event as ModelEvent, ImageSelectedEvent, Model, Object, ResizeHandle, SelectedEvent, Selection,
-    Sheet, TextSelectedEvent, Zoom,
+    DrawingSelectedEvent, Event as ModelEvent, ImageSelectedEvent, Model, Object, ResizeHandle,
+    SelectedEvent, Selection, Sheet, TextSelectedEvent, Zoom,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 
@@ -20,7 +20,7 @@ use crate::{
         resize_cursor, resize_handle, selection_frame, sheet_paper, shown_handles, text_view,
     },
     scroll_bars::{BAR_LAYER, Scrolling, scroll_bars},
-    send,
+    send, send_to_drawing,
     sheet_settings::SheetSettingsDialog,
     text_editor::{TextEditing, selected_text_view, use_text_editing},
     toolbar::{TextTools, toolbar},
@@ -468,6 +468,20 @@ impl SheetViewState {
     }
 
     fn resize_selected(mut self, handle: ResizeHandle, to: (f32, f32), ratio: (u32, u32)) {
+        if self.is_drawing_selected() {
+            send_to_drawing(
+                self.store,
+                self.dispatcher,
+                self.dialogs,
+                DrawingSelectedEvent::Resized {
+                    handle,
+                    x: to.0,
+                    y: to.1,
+                    ratio,
+                },
+            );
+            return;
+        }
         let dispatcher = self.dispatcher.peek();
         let mut store = self.store.write();
         let keeps_ratio = *self.moves.is_shift_held.peek() == store.model().shift_keeps_ratio();
@@ -565,6 +579,13 @@ impl SheetViewState {
         if let Some(zoom) = zoom_of(&event.key) {
             self.send(ModelEvent::Zoomed { zoom, anchor: None });
         }
+    }
+
+    fn is_drawing_selected(self) -> bool {
+        matches!(
+            self.store.peek().model().selection(),
+            Selection::DrawingSelected(_)
+        )
     }
 
     fn is_text_selected(self) -> bool {
@@ -829,9 +850,6 @@ fn resize_handles(view: SheetViewState, model: &Model, scale: f32, bottom: usize
     let Some(object) = model.selected_object() else {
         return Vec::new();
     };
-    if object.as_drawing().is_some() {
-        return Vec::new();
-    }
     shown_handles(object.width(), object.height(), scale)
         .into_iter()
         .enumerate()
