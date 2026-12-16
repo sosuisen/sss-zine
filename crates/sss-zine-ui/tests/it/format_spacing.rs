@@ -37,13 +37,13 @@ const SETTINGS: &str = "設定";
 
 type Values = (i32, Option<u32>);
 
-struct Input {
-    area: Area,
-    text: String,
-    is_disabled: bool,
+pub(super) struct Input {
+    pub(super) area: Area,
+    pub(super) text: String,
+    pub(super) is_disabled: bool,
 }
 
-fn input(runner: &TestingRunner, name: &str) -> Input {
+pub(super) fn input(runner: &TestingRunner, name: &str) -> Input {
     let group = group_area(runner, name).unwrap_or_else(|| panic!("missing the group: {name}"));
     let mut inputs = runner.find_many(|node, element| {
         let accessibility = element.accessibility();
@@ -69,7 +69,7 @@ fn shown_texts(runner: &TestingRunner) -> (String, String) {
     )
 }
 
-fn focus(runner: &mut TestingRunner, name: &str) {
+pub(super) fn focus(runner: &mut TestingRunner, name: &str) {
     let (x, y) = input(runner, name).area.center();
     let center = (f64::from(x), f64::from(y));
     runner.press_cursor(center);
@@ -78,7 +78,7 @@ fn focus(runner: &mut TestingRunner, name: &str) {
     runner.poll(Duration::from_millis(10), Duration::from_millis(300));
 }
 
-fn replace(runner: &mut TestingRunner, name: &str, text: &str) {
+pub(super) fn replace(runner: &mut TestingRunner, name: &str, text: &str) {
     focus(runner, name);
     runner.send_event(PlatformEvent::Keyboard {
         name: KeyboardEventName::KeyDown,

@@ -9,7 +9,7 @@ use super::text::{add_sample_text, click, items, labelled_areas};
 
 const ADD_SHAPE: &str = "図形を追加";
 const ADD_TEXT: &str = "テキストを追加";
-const PANEL: &str = "オブジェクトパネル";
+pub(super) const PANEL: &str = "オブジェクトパネル";
 
 fn add_shape_button(runner: &TestingRunner) -> Area {
     label_area(runner, |text| text == ADD_SHAPE).expect("missing the add shape button")
@@ -29,22 +29,22 @@ fn add_shape_button_is_at_the_top_of_the_object_panel() {
     assert!((button.top - add_text.top).abs() < 1.);
 }
 
-const PROBE: &[u8] =
+pub(super) const PROBE: &[u8] =
     include_bytes!("../../../../drawing-function/drawing-function-host/tests/plugins/probe.wasm");
-const PROBE_NAME: &str = "Probe";
+pub(super) const PROBE_NAME: &str = "Probe";
 
-fn put(settings_dir: &Path, location: &str, bytes: &[u8]) {
+pub(super) fn put(settings_dir: &Path, location: &str, bytes: &[u8]) {
     let path = settings_dir.join("drawing-functions").join(location);
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(path, bytes).unwrap();
 }
 
-fn open_menu(runner: &mut TestingRunner) {
+pub(super) fn open_menu(runner: &mut TestingRunner) {
     let button = add_shape_button(runner);
     click(runner, button.center());
 }
 
-fn shown(runner: &TestingRunner, text: &str) -> Option<Area> {
+pub(super) fn shown(runner: &TestingRunner, text: &str) -> Option<Area> {
     label_area(runner, |label| label == text)
 }
 
@@ -63,7 +63,7 @@ fn menu_lists_the_drawing_functions_by_their_names() {
     assert!(broken.bottom() <= probe.top);
 }
 
-fn press(runner: &mut TestingRunner, text: &str) {
+pub(super) fn press(runner: &mut TestingRunner, text: &str) {
     let area = shown(runner, text).unwrap_or_else(|| panic!("missing: {text}"));
     click(runner, area.center());
 }
@@ -86,7 +86,7 @@ fn subfolders_are_submenus_with_the_folder_names() {
     assert!(shown(&runner, PROBE_NAME).is_some());
 }
 
-const DRAWING_OBJECT: &str = "描画オブジェクト";
+pub(super) const DRAWING_OBJECT: &str = "描画オブジェクト";
 
 // メニューの描画関数を選ぶと、その描画関数の描画オブジェクトが、台紙とオブジェクトパネルに加わる。メニューは閉じる。
 #[test]
@@ -102,7 +102,7 @@ fn choosing_a_drawing_function_adds_its_drawing() {
     assert_eq!(labelled_areas(&runner, DRAWING_OBJECT).len(), 1);
     let names: Vec<String> = items(&runner).into_iter().map(|item| item.name).collect();
     assert_eq!(names, ["shapes/star.wasm"]);
-    assert!(shown(&runner, PROBE_NAME).is_none());
+    assert!(role_areas(&runner, AccessibilityRole::Menu).is_empty());
 }
 
 const NO_FUNCTIONS: &str = "描画関数がありません";
@@ -129,7 +129,7 @@ fn pressing_outside_the_menu_closes_it() {
     let sheet = sheet_area(&runner);
     click(&mut runner, sheet.center());
 
-    assert!(shown(&runner, PROBE_NAME).is_none());
+    assert!(role_areas(&runner, AccessibilityRole::Menu).is_empty());
     assert!(labelled_areas(&runner, DRAWING_OBJECT).is_empty());
 }
 
@@ -222,7 +222,7 @@ fn escape_closes_the_menu() {
 
     press_escape(&mut runner);
 
-    assert!(shown(&runner, PROBE_NAME).is_none());
+    assert!(role_areas(&runner, AccessibilityRole::Menu).is_empty());
 }
 
 // Escを押すと、エラーのダイアログが閉じる。
@@ -264,7 +264,7 @@ fn typing_does_not_reach_the_selected_text_behind_the_menu_or_the_dialog() {
 
 const LONG_NAME: &str = "a-sample-drawing-function-with-a-long-name.wasm";
 
-fn role_areas(runner: &TestingRunner, role: AccessibilityRole) -> Vec<Area> {
+pub(super) fn role_areas(runner: &TestingRunner, role: AccessibilityRole) -> Vec<Area> {
     runner.find_many(|node, element| {
         (element.accessibility().builder.role() == role).then(|| area_of(&node))
     })
