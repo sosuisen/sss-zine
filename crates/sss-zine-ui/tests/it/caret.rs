@@ -8,6 +8,7 @@ use super::SHORTCUT_KEY;
 use super::sheet_view::show_sheet;
 use super::text::{add_sample_text, click, items};
 use super::typing::{compose, press, shown_texts, type_characters};
+use super::waiting::settle;
 
 fn key_down(runner: &mut TestingRunner, key: Key, code: Code, modifiers: Modifiers) {
     runner.send_event(PlatformEvent::Keyboard {
@@ -236,7 +237,7 @@ fn key_in_the_same_batch_as_selecting_another_text_is_dropped() {
         code: Code::KeyX,
         modifiers: Modifiers::default(),
     });
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    settle(&mut runner);
 
     let texts = shown_texts(&runner);
     assert_eq!(texts[0].characters, "テキスト");
