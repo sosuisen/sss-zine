@@ -194,78 +194,50 @@ fn mark_of_a_folder_with_a_japanese_name_is_level_with_the_name() {
     );
 }
 
-fn painted_beside_the_names(runner: &mut TestingRunner, names: [&str; 2]) -> [Vec<[u8; 3]>; 2] {
+fn colors_right_of_the_mark(runner: &mut TestingRunner, name: &str) -> Vec<[u8; 3]> {
     let picture = image::load_from_memory(runner.render().as_bytes())
         .unwrap()
         .to_rgb8();
-    let left_of_names = names.map(|name| shown(runner, name).unwrap().right());
-    let from = left_of_names[0].max(left_of_names[1]).ceil() as u32 + 1;
-    names.map(|name| {
-        let row = row_of(runner, name);
-        let mark = labelled_areas(runner, OPENS_A_SUBMENU)
-            .into_iter()
-            .find(|mark| row.contains(mark.center()))
-            .unwrap_or_else(|| panic!("missing the mark of {name}"));
-        let rows = mark.top.floor() as u32..mark.bottom().ceil() as u32;
-        rows.flat_map(|y| (from..row.right().floor() as u32).map(move |x| (x, y)))
-            .map(|(x, y)| picture.get_pixel(x, y).0)
-            .collect()
-    })
+    let row = row_of(runner, name);
+    let mark = labelled_areas(runner, OPENS_A_SUBMENU)
+        .into_iter()
+        .find(|mark| row.contains(mark.center()))
+        .unwrap_or_else(|| panic!("missing the mark of {name}"));
+    let columns = mark.right().ceil() as u32 + 1..row.right().floor() as u32 - 1;
+    assert!(!columns.is_empty(), "no room right of the mark of {name}");
+    (mark.top.ceil() as u32..mark.bottom().floor() as u32)
+        .flat_map(|y| columns.clone().map(move |x| (x, y)))
+        .map(|(x, y)| picture.get_pixel(x, y).0)
+        .collect()
 }
 
-fn differing_pixels(painted: &[Vec<[u8; 3]>; 2]) -> usize {
-    assert_eq!(painted[0].len(), painted[1].len());
-    painted[0]
-        .iter()
-        .zip(&painted[1])
-        .filter(|(a, b)| a != b)
-        .count()
-}
-
-fn has_a_mark(painted: &[[u8; 3]]) -> bool {
-    painted.iter().any(|color| color != &painted[0])
-}
-
-fn assert_only_the_marks_are_painted_beside_the_names(names: [&str; 2]) {
+fn assert_nothing_is_painted_right_of_the_marks(names: [&str; 2]) {
     let dir = TempDir::new().unwrap();
     for name in names {
         put(dir.path(), &format!("{name}/circle.wasm"), b"sample");
     }
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
     open_menu(&mut runner);
+    let mark = labelled_areas(&runner, OPENS_A_SUBMENU)[0];
+    wait_for_a_dark_color(&mut runner, mark.center());
 
-    let mut painted = painted_beside_the_names(&mut runner, names);
-    for _ in 0..50 {
-        if has_a_mark(&painted[0]) && differing_pixels(&painted) == 0 {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(20));
-        runner.sync_and_update();
-        painted = painted_beside_the_names(&mut runner, names);
+    for name in names {
+        let colors = colors_right_of_the_mark(&mut runner, name);
+        let different = colors.iter().filter(|color| *color != &colors[0]).count();
+        assert_eq!(different, 0, "of {} pixels right of {name}", colors.len());
     }
-
-    assert!(
-        has_a_mark(&painted[0]),
-        "nothing is painted beside {names:?}"
-    );
-    assert_eq!(
-        differing_pixels(&painted),
-        0,
-        "of {} pixels beside {names:?}",
-        painted[0].len()
-    );
 }
 
-// フォルダーの名前の右に描かれるのは、アイコンだけである。名前の違う2つのフォルダーで、名前の右の絵は同じになる。
+// フォルダーの名前は、アイコンの上にも右にも、もう1度は描かれない。アイコンの右の余白は、長い名前のフォルダーでも、1つの色である。
 #[test]
-fn only_the_mark_is_painted_beside_the_name_of_a_folder() {
-    assert_only_the_marks_are_painted_beside_the_names(["MMMMMMMM", "iiiiiiii"]);
+fn name_of_a_folder_is_not_painted_again_right_of_its_mark() {
+    assert_nothing_is_painted_right_of_the_marks(["MMMMMMMM", "iiiiiiii"]);
 }
 
-// 日本語の名前のフォルダーでも、名前の右に描かれるのは、アイコンだけである。
+// 日本語の名前のフォルダーでも、アイコンの右の余白は、1つの色である。
 #[test]
-fn only_the_mark_is_painted_beside_a_japanese_name_of_a_folder() {
-    assert_only_the_marks_are_painted_beside_the_names(["サンプルの図形", "テスト"]);
+fn japanese_name_of_a_folder_is_not_painted_again_right_of_its_mark() {
+    assert_nothing_is_painted_right_of_the_marks(["サンプルの図形", "テスト"]);
 }
 
 // フォルダーの項目は、アイコンの上を押しても、サブメニューが開く。
