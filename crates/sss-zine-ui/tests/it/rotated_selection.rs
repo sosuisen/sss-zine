@@ -186,3 +186,18 @@ fn cursor_on_a_handle_of_a_turned_image_points_the_nearest_way_it_pulls() {
         assert_eq!(runner.cursor_icon(), expected, "{degrees} {name}");
     }
 }
+
+// 90度回した画像の右のハンドルをドラッグしている間は、カーソルがハンドルから外れても、上下の形のままである。
+#[test]
+fn cursor_keeps_the_turned_resize_shape_while_a_handle_is_dragged() {
+    let dir = TempDir::new().unwrap();
+    let file = two_color_file(&dir, Kind::Image, FRAME, r#", "rotation": 90"#);
+    let mut runner = selected(&dir, file);
+    let from = handle_area(&runner, "右のハンドル").center();
+    let to = (from.0 + 45., from.1 + 30.);
+
+    runner.press_cursor(point(from));
+    runner.move_cursor(point(to));
+
+    assert_eq!(runner.cursor_icon(), CursorIcon::NsResize);
+}
