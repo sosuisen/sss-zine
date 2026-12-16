@@ -9,6 +9,7 @@ use super::rotated_objects::two_color_file;
 use super::saving::FakeDialog;
 use super::selection::{click_item, frame_areas};
 use super::sheet_view::{Area, assert_near, painted_color, sheet_area};
+use super::text::labelled_areas;
 
 const SHEET_WIDTH: f32 = 600.;
 // The frame is 200x40 with its center at (300, 170). Turned by 90 degrees, it covers x 280..320
@@ -122,5 +123,43 @@ fn selection_frame_of_a_turned_image_is_drawn_along_the_turned_frame() {
         ),
     ] {
         assert_color_at(&mut runner, at, expected, case);
+    }
+}
+
+fn handle_area(runner: &TestingRunner, name: &str) -> Area {
+    labelled_areas(runner, name)
+        .into_iter()
+        .next()
+        .unwrap_or_else(|| panic!("missing the {name}"))
+}
+
+// 90度回した画像の8つのハンドルは、回った枠の角と辺の真ん中に置かれる。ハンドルは回らず、8pxの四角のままである。右のハンドルは回った枠の下の辺の真ん中に、左上のハンドルは右上の角に来る。
+#[test]
+fn handles_of_a_turned_image_are_on_the_turned_frame() {
+    let dir = TempDir::new().unwrap();
+    let file = two_color_file(&dir, Kind::Image, FRAME, r#", "rotation": 90"#);
+    let runner = selected(&dir, file);
+    let screen = Screen::of(&runner);
+
+    for (name, expected) in [
+        ("左上のハンドル", (320., 70.)),
+        ("上のハンドル", (320., 170.)),
+        ("右上のハンドル", (320., 270.)),
+        ("右のハンドル", (300., 270.)),
+        ("右下のハンドル", (280., 270.)),
+        ("下のハンドル", (280., 170.)),
+        ("左下のハンドル", (280., 70.)),
+        ("左のハンドル", (300., 70.)),
+    ] {
+        let area = handle_area(&runner, name);
+        let (x, y) = screen.at(expected);
+        assert!(
+            (area.center().0 - x).abs() <= 1. && (area.center().1 - y).abs() <= 1.,
+            "{name}: {:?} is not {:?}",
+            area.center(),
+            (x, y)
+        );
+        assert_near(area.width, 8.);
+        assert_near(area.height, 8.);
     }
 }
