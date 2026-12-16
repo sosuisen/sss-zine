@@ -587,4 +587,14 @@ pub enum DrawingSelectedEvent {
         /// or the right side does not use it.
         y: f32,
     },
+    /// The artist released the handle that [`DrawingSelectedEvent::Resized`] or
+    /// [`DrawingSelectedEvent::ResizedFreely`] moved.
+    ///
+    /// The model asks to draw with the arguments of the drawing and the size of its frame,
+    /// with [`FileEffect::CallDraw`](crate::FileEffect::CallDraw).
+    /// It can be sent whatever the drawing options panel shows.
+    ResizeEnded {
+        /// The width and the height of the frame when the drag started.
+        from: (u32, u32),
+    },
 }
