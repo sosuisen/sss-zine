@@ -20,7 +20,7 @@ use super::selection::{click_item, frame_areas};
 use super::sheet_size_dialog::group_area;
 use super::sheet_view::{
     Area, area_of, drop_files, label_area, plain_png, sheet_area, show_sheet,
-    show_sheet_with_dialogs,
+    show_sheet_with_dialogs, toolbar_area,
 };
 use super::text::{add_sample_text, click, items, press_add_text};
 use super::text_color_field::{click_events, send_up_with_a_key};
@@ -169,6 +169,35 @@ fn font_size_field_shows_the_size_of_the_selected_text_object_only() {
         (100., 100.),
     );
     assert!(font_size_fields(&runner).is_empty());
+}
+
+// テキストオブジェクトを選択しても、画像を選択しても、ツールバーの位置と高さは、何も選択していないときと同じである。文字の部分は、ツールバーの中に収まる。
+#[test]
+fn toolbar_keeps_its_height_when_a_text_object_is_selected() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    let toolbar = toolbar_area(&runner);
+
+    add_sample_text(&mut runner);
+    assert_eq!(toolbar_area(&runner), toolbar);
+    let tools = group_area(&runner, FONT_SIZE).expect("missing the font size");
+    assert!(
+        toolbar.top < tools.top && tools.bottom() <= toolbar.bottom(),
+        "{tools:?} {toolbar:?}"
+    );
+    let field = font_size_fields(&runner)[0].area;
+    assert!(
+        toolbar.top <= field.top && field.bottom() <= toolbar.bottom(),
+        "{field:?} {toolbar:?}"
+    );
+
+    drop_files(
+        &mut runner,
+        &[plain_png(dir.path(), "sample.png", 20, RED)],
+        (100., 100.),
+    );
+    assert!(font_size_fields(&runner).is_empty());
+    assert_eq!(toolbar_area(&runner), toolbar);
 }
 
 // 入力欄に1から10000までの整数が入るたびに、Enterを押さなくても、すぐに、選択されているテキストオブジェクトのフォントサイズが変わる。入力欄に打った数字は、テキストオブジェクトの文字には入らない。
