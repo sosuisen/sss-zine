@@ -220,3 +220,20 @@ fn picker_stays_open_and_follows_the_picks() {
     let code = input(&runner, COLOR_CODE).text.to_uppercase();
     assert_eq!(picker_code(&runner), Some(code));
 }
+
+// 部品で色を選んで閉じたあと、色のコードの欄に元の色を打ち、部品を開き直すと、部品は、その元の色から始まる。
+#[test]
+fn picker_starts_from_the_first_color_typed_back_after_a_pick() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = show_one(&dir);
+    let swatch = swatch(&runner);
+    click(&mut runner, swatch.center());
+    let picker = picker(&runner).expect("the picker is not open");
+    click(&mut runner, (picker.right() - 18., picker.top + 18.));
+    press_title(&mut runner);
+
+    type_into(&mut runner, COLOR_CODE, "999999");
+    click(&mut runner, swatch.center());
+
+    assert_eq!(picker_code(&runner).as_deref(), Some("#999999"));
+}
