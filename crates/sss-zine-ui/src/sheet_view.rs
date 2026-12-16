@@ -1,8 +1,7 @@
 use freya::prelude::*;
 use sss_zine_core::{
     DrawingObject, DrawingSelectedEvent, Event as ModelEvent, ImageSelectedEvent, Model, Object,
-    ObjectId, ResizeHandle, Rotation, SelectedEvent, Selection, Sheet, SheetSize,
-    TextSelectedEvent, Zoom,
+    ObjectId, ResizeHandle, SelectedEvent, Selection, Sheet, SheetSize, TextSelectedEvent, Zoom,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 
@@ -114,10 +113,7 @@ impl Component for SheetView {
             .expanded()
             .content(Content::flex())
             .background((90, 90, 90))
-            .map(
-                resized_handle(*drag.read()).zip(selected_rotation(&store.read())),
-                |el, (handle, rotation)| el.cursor(resize_cursor(handle, rotation)),
-            )
+            .map(dragged_cursor(*drag.read(), &store.read()), Rect::cursor)
             .on_file_drop(move |event: Event<FileEventData>| view.on_file_drop(&event))
             .on_capture_global_pointer_move(move |event: Event<PointerEventData>| {
                 move_panel_drag(panel_drag, &event);
@@ -363,8 +359,9 @@ fn resized_handle(drag: Option<Drag>) -> Option<ResizeHandle> {
     }
 }
 
-fn selected_rotation(store: &Store) -> Option<Rotation> {
-    store.model().selected_object().map(Object::rotation)
+fn dragged_cursor(drag: Option<Drag>, store: &Store) -> Option<CursorIcon> {
+    let rotation = store.model().selected_object()?.rotation();
+    Some(resize_cursor(resized_handle(drag)?, rotation))
 }
 
 fn resized_drawing(model: &Model, drag: Option<Drag>) -> Option<ObjectId> {
