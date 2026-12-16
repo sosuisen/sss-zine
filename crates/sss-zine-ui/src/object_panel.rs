@@ -16,6 +16,7 @@ use crate::{
     background::sheet_row,
     drawing_menu::{AddShapeMenu, ShapeMenuState},
     drawing_options::{DrawingTarget, drawing_options},
+    drawing_picture::{BitmapLimit, Place},
     icon_button::{Icon, IconButton, icon},
     location_of,
     objects::{ImageHandles, SELECTION_COLOR},
@@ -166,7 +167,15 @@ pub(crate) fn object_panel(
                         Object::Text(text) => (text.text().to_owned(), text_item(text, delete)),
                         Object::Drawing(drawing) => (
                             drawing.plugin().to_owned(),
-                            drawing_item(drawing, handles.of_drawing(drawing), delete),
+                            drawing_item(
+                                drawing,
+                                handles.painter_of(
+                                    drawing,
+                                    Place::Thumbnail,
+                                    BitmapLimit::on_screen(),
+                                ),
+                                delete,
+                            ),
                         ),
                     };
                     let side = drop_side(sheet, drag, id);
@@ -435,10 +444,10 @@ fn image_item(object: &ImageObject, handle: ImageHandle, delete: Element) -> Rec
         .child(item_title(object.file_name(), delete))
 }
 
-fn drawing_item(object: &DrawingObject, picture: Option<ImageHandle>, delete: Element) -> Rect {
+fn drawing_item(object: &DrawingObject, painter: Option<RenderCallback>, delete: Element) -> Rect {
     item_content()
         .spacing(4.)
-        .maybe_child(picture.map(thumbnail))
+        .maybe_child(painter.map(drawing_thumbnail))
         .child(item_title(object.plugin().to_owned(), delete))
 }
 
@@ -447,6 +456,14 @@ fn thumbnail(handle: ImageHandle) -> Image {
         .a11y_alt("サムネイル")
         .width(Size::fill())
         .height(Size::px(THUMBNAIL_HEIGHT))
+}
+
+fn drawing_thumbnail(painter: RenderCallback) -> Rect {
+    rect()
+        .a11y_alt("サムネイル")
+        .width(Size::fill())
+        .height(Size::px(THUMBNAIL_HEIGHT))
+        .background(painter)
 }
 
 fn text_item(object: &TextObject, delete: Element) -> Rect {
