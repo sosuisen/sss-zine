@@ -304,3 +304,36 @@ fn many_large_images_go_over_the_limit_without_overflowing() {
         Err(drawing_function_api::SvgProblem::TooMuchToDraw)
     );
 }
+
+fn signatures() -> impl proptest::strategy::Strategy<Value = Vec<u8>> {
+    use proptest::prelude::*;
+    prop::sample::select(vec![
+        b"\x89PNG\r\n\x1a\n".to_vec(),
+        vec![0xff, 0xd8, 0xff],
+        b"GIF89a".to_vec(),
+        b"BM".to_vec(),
+        b"RIFF\0\0\0\0WEBPVP8X".to_vec(),
+        b"RIFF\0\0\0\0WEBPVP8 ".to_vec(),
+        b"RIFF\0\0\0\0WEBPVP8L".to_vec(),
+        Vec::new(),
+    ])
+}
+
+proptest::proptest! {
+    // どんなバイトの画像でも、画像1つの量は1から41944で、数える処理はpanicしない。
+    #[test]
+    fn the_amount_of_one_image_is_from_1_to_41944_for_any_bytes(
+        signature in signatures(),
+        rest in proptest::collection::vec(proptest::prelude::any::<u8>(), 0..64),
+    ) {
+        let amount = amount_of(&[signature, rest].concat()).unwrap();
+        proptest::prop_assert!((1..=LARGEST).contains(&amount));
+    }
+
+    // `data:`のあとがどんな文字でも、数える処理はpanicせず、画像1つの量は1から41944である。
+    #[test]
+    fn the_amount_of_one_embedded_value_is_from_1_to_41944_for_any_text(text in "[^\"<&:]{0,200}") {
+        let amount = check_svg_limits(&svg(&format!(r#"<rect class="data:{text}"/>"#))).unwrap();
+        proptest::prop_assert!((1..=LARGEST).contains(&(amount - 2)));
+    }
+}
