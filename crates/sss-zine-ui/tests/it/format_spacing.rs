@@ -104,7 +104,7 @@ fn drawn_values(runner: &TestingRunner) -> Vec<Values> {
         if element.accessibility().builder.label() != Some(TEXT_OBJECT) {
             return None;
         }
-        let paragraph = Paragraph::try_downcast(element)?;
+        let paragraph = sss_zine_ui::paragraph_of(element)?;
         let font_size = f32::from(paragraph.text_style_data.font_size?);
         let spacing = paragraph
             .text_style_data

@@ -7,7 +7,7 @@ pub use drawings::SelectedDrawing;
 use crate::{
     AddDrawingFailure, BackgroundImage, BackgroundImageChoice, BackgroundPlacement,
     DrawingFunction, DrawingPanel, Effect, Event, FileEffect, ImageObject, ImageSelectedEvent,
-    Object, ObjectId, RgbColor, ScreenEffect, SelectedEvent, Sheet, SheetSize, TextObject,
+    Object, ObjectId, Opacity, RgbColor, ScreenEffect, SelectedEvent, Sheet, SheetSize, TextObject,
     TextSelectedEvent,
     drawing::PendingCall,
     extension::{PNG_EXTENSION, with_extension},
@@ -921,6 +921,7 @@ impl Model {
             pixel_width: width,
             pixel_height: height,
             pixels,
+            opacity: Opacity::FULL,
         }));
         self.select(Selection::ImageSelected(id));
         self.artist_acted();
@@ -946,6 +947,7 @@ impl Model {
             height: NEW_TEXT_HEIGHT,
             x: (center.0 - NEW_TEXT_WIDTH as f32 / 2.).round() as i32,
             y: (center.1 - NEW_TEXT_HEIGHT as f32 / 2.).round() as i32,
+            opacity: Opacity::FULL,
         }));
         self.select(Selection::TextSelected(id));
         self.artist_acted();
@@ -1114,6 +1116,10 @@ impl SelectedObject<'_> {
             }
             SelectedEvent::DeselectPressed => {
                 self.model.select(Selection::NoSelection);
+                self.model.artist_acted();
+            }
+            SelectedEvent::OpacityChanged(opacity) => {
+                self.object_mut().set_opacity(opacity);
                 self.model.artist_acted();
             }
         }

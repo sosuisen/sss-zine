@@ -1,6 +1,6 @@
 use drawing_function_api::Argument;
 
-use crate::{ObjectId, resize::Frame};
+use crate::{ObjectId, Opacity, resize::Frame};
 
 /// A drawing on the sheet: the SVG that a drawing function returned (ADR 012).
 ///
@@ -19,6 +19,7 @@ pub struct DrawingObject {
     pub(crate) height: u32,
     pub(crate) x: i32,
     pub(crate) y: i32,
+    pub(crate) opacity: Opacity,
 }
 
 impl DrawingObject {

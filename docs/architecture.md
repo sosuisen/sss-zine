@@ -86,6 +86,7 @@ Freyaに依存するのは、`sss-zine-ui`と`sss-zine`だけである。
 | 画像のファイルは、インフラが読み、コアがデコードする。 | 006 |
 | テキストオブジェクトの文字は、枠の幅で折り返し、枠の高さを超えてもすべて描く。 | 007 |
 | 保存のファイルは、zipである。中身は、コアが作り、読み解く。 | 008 |
+| オブジェクトの要素は、いつも自作の要素で包む。包む要素は、描くときだけ、不透明度を指定したレイヤーを開く。100%のときは、レイヤーを開かない。 | 017 |
 
 ## 1つの操作の流れ
 
@@ -202,5 +203,6 @@ UIを直すときに、知っておく。
 - [ADR 011: Drawing Function API](adr/adr-011-drawing-function-api.md)
 - [ADR 012: Drawing Objects](adr/adr-012-drawing-objects.md)
 - [ADR 013: Drawing Function Template](adr/adr-013-drawing-function-template.md)
+- [ADR 017: Opacity and Blend Mode of an Object](adr/adr-017-opacity-and-blend-mode.md)
 - [状態とイベント](state.md)
 - [ストーリーマップ](storymap.md)

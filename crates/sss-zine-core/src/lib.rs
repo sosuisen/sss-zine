@@ -16,6 +16,7 @@ mod letter_spacing;
 mod line_height;
 mod model;
 mod object;
+mod opacity;
 mod resize;
 mod rgb_color;
 mod scroll;
@@ -50,6 +51,7 @@ pub use model::{
     Selection,
 };
 pub use object::Object;
+pub use opacity::{Opacity, OpacityError};
 pub use resize::ResizeHandle;
 pub use rgb_color::{RgbColor, RgbColorError};
 pub use scroll::{ScrollAxis, ScrollBar};

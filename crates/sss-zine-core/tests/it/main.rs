@@ -19,6 +19,7 @@ mod leaving;
 mod model;
 mod moving;
 mod new_sheet;
+mod opacity;
 mod opening;
 mod overwriting;
 mod reading;

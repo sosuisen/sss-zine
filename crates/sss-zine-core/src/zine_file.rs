@@ -14,7 +14,7 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 use crate::{
     BackgroundImage, BackgroundPlacement, DrawingObject, ImageObject, LetterSpacing, LineHeight,
-    Object, ObjectId, RgbColor, Sheet, SheetSize, TextAlign, TextObject,
+    Object, ObjectId, Opacity, RgbColor, Sheet, SheetSize, TextAlign, TextObject,
     image_object::DecodedImage,
     text_format::TextFormat,
     text_shadow::{ShadowBlur, ShadowOffset, TextShadow},
@@ -74,6 +74,8 @@ enum ObjectEntry {
         height: u32,
         file: String,
         name: String,
+        #[serde(flatten)]
+        look: LookEntry,
     },
     Text {
         x: i32,
@@ -97,6 +99,8 @@ enum ObjectEntry {
         #[serde(default)]
         line_height: Option<u32>,
         text: String,
+        #[serde(flatten)]
+        look: LookEntry,
     },
     Drawing {
         x: i32,
@@ -107,6 +111,8 @@ enum ObjectEntry {
         plugin_version: u32,
         arguments: Vec<ArgumentEntry>,
         file: String,
+        #[serde(flatten)]
+        look: LookEntry,
     },
 }
 
@@ -157,6 +163,26 @@ impl ArgumentEntry {
             name: self.name,
             value,
         })
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+struct LookEntry {
+    #[serde(default)]
+    opacity: Option<u32>,
+}
+
+impl LookEntry {
+    fn of(object: &Object) -> Self {
+        Self {
+            opacity: Some(object.opacity().get()),
+        }
+    }
+
+    fn opacity(&self) -> Result<Opacity, ReadZineError> {
+        self.opacity
+            .map_or(Ok(Opacity::FULL), Opacity::new)
+            .map_err(|_| ReadZineError::Invalid)
     }
 }
 
@@ -228,6 +254,7 @@ pub(crate) fn write_zine(sheet: &Sheet) -> Vec<u8> {
                     height: image.height(),
                     file,
                     name: image.file_name(),
+                    look: LookEntry::of(object),
                 }
             }
             Object::Drawing(drawing) => {
@@ -242,6 +269,7 @@ pub(crate) fn write_zine(sheet: &Sheet) -> Vec<u8> {
                     plugin_version: drawing.plugin_version(),
                     arguments: drawing.arguments().iter().map(ArgumentEntry::of).collect(),
                     file,
+                    look: LookEntry::of(object),
                 }
             }
             Object::Text(text) => ObjectEntry::Text {
@@ -259,6 +287,7 @@ pub(crate) fn write_zine(sheet: &Sheet) -> Vec<u8> {
                 letter_spacing: Some(text.letter_spacing().get()),
                 line_height: text.line_height().get(),
                 text: text.text().to_owned(),
+                look: LookEntry::of(object),
             },
         })
         .collect();
@@ -459,6 +488,7 @@ fn object_of(
             plugin_version,
             arguments,
             file,
+            look,
         } => {
             let svg = String::from_utf8(entry_of(zip, &file, budget)?)
                 .map_err(|_| ReadZineError::Invalid)?;
@@ -476,6 +506,7 @@ fn object_of(
                 height: positive(height)?,
                 x,
                 y,
+                opacity: look.opacity()?,
             }))
         }
         ObjectEntry::Image {
@@ -485,6 +516,7 @@ fn object_of(
             height,
             file,
             name,
+            look,
         } => {
             let DecodedImage {
                 width: pixel_width,
@@ -501,6 +533,7 @@ fn object_of(
                 pixel_width,
                 pixel_height,
                 pixels,
+                opacity: look.opacity()?,
             }))
         }
         ObjectEntry::Text {
@@ -518,6 +551,7 @@ fn object_of(
             letter_spacing,
             line_height,
             text,
+            look,
         } => Ok(Object::Text(TextObject {
             id,
             text,
@@ -526,28 +560,39 @@ fn object_of(
             color: color
                 .map_or(Some(RgbColor::BLACK), |hex| RgbColor::from_hex(&hex))
                 .ok_or(ReadZineError::Invalid)?,
-            format: TextFormat {
-                bold: bold.unwrap_or_default(),
-                italic: italic.unwrap_or_default(),
-                align: align
-                    .map_or(Some(TextAlign::default()), |name| {
-                        TextAlign::from_name(&name)
-                    })
-                    .ok_or(ReadZineError::Invalid)?,
-                letter_spacing: letter_spacing
-                    .map_or(Ok(LetterSpacing::default()), LetterSpacing::new)
-                    .map_err(|_| ReadZineError::Invalid)?,
-                line_height: line_height
-                    .map_or(Ok(LineHeight::default()), LineHeight::new)
-                    .map_err(|_| ReadZineError::Invalid)?,
-            },
+            format: text_format_of(bold, italic, align, letter_spacing, line_height)?,
             shadow: shadow.read()?,
             width: positive(width)?,
             height: positive(height)?,
             x,
             y,
+            opacity: look.opacity()?,
         })),
     }
+}
+
+fn text_format_of(
+    bold: Option<bool>,
+    italic: Option<bool>,
+    align: Option<String>,
+    letter_spacing: Option<i32>,
+    line_height: Option<u32>,
+) -> Result<TextFormat, ReadZineError> {
+    Ok(TextFormat {
+        bold: bold.unwrap_or_default(),
+        italic: italic.unwrap_or_default(),
+        align: align
+            .map_or(Some(TextAlign::default()), |name| {
+                TextAlign::from_name(&name)
+            })
+            .ok_or(ReadZineError::Invalid)?,
+        letter_spacing: letter_spacing
+            .map_or(Ok(LetterSpacing::default()), LetterSpacing::new)
+            .map_err(|_| ReadZineError::Invalid)?,
+        line_height: line_height
+            .map_or(Ok(LineHeight::default()), LineHeight::new)
+            .map_err(|_| ReadZineError::Invalid)?,
+    })
 }
 
 fn decode_png(bytes: &[u8], budget: &mut u64) -> Result<DecodedImage, ReadZineError> {
