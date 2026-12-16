@@ -608,3 +608,87 @@ fn bottom_item_of_a_long_choice_is_chosen_after_scrolling_the_list() {
     assert!(label_area(&runner, |text| text == "no field has this name").is_some());
     assert_eq!(selected_rows(&runner), ["UNKNOWN-INVALID"]);
 }
+
+const WIDE: &[u8] =
+    include_bytes!("../../../../drawing-function/drawing-function-host/tests/plugins/wide.wasm");
+const WIDE_LABEL: &str = "NUMBER OF THE CORNERS AROUND THE MIDDLE OF THE STAR";
+const WIDEST_RANGE: &str = "-2147483648 – 2147483647";
+
+fn with_plugin_in_a_tall_window(dir: &TempDir, plugin: &[u8]) -> TestingRunner {
+    put(dir.path(), "star.wasm", plugin);
+    let mut runner = show_sheet(dir.path(), TALL, (600, 400));
+    open_menu(&mut runner);
+    press(&mut runner, PROBE_NAME);
+    runner
+}
+
+fn ranges(runner: &TestingRunner) -> Vec<String> {
+    runner.find_many(|_, element| {
+        Label::try_downcast(element)
+            .filter(|label| label.text.contains(" – "))
+            .map(|label| label.text.to_string())
+    })
+}
+
+fn shown_label(runner: &TestingRunner, text: &str) -> Area {
+    label_area(runner, |shown| shown == text).unwrap_or_else(|| panic!("missing the label: {text}"))
+}
+
+fn overlaps_vertically(one: Area, other: Area) -> bool {
+    one.top < other.bottom() && other.top < one.bottom()
+}
+
+// 整数と小数のフィールドでは、ラベルの右の同じ行に、最小値と最大値の範囲が、パネルの幅に収まって出る。
+#[test]
+fn range_of_a_number_field_is_shown_right_of_its_label_inside_the_panel() {
+    let dir = TempDir::new().unwrap();
+    let runner = with_plugin_in_a_tall_window(&dir, PROBE);
+
+    let options = options_panel(&runner).unwrap();
+    for (name, range) in [("POINTS", "3 – 20"), ("Ratio", "0.1 – 1")] {
+        let (label, shown) = (shown_label(&runner, name), shown_label(&runner, range));
+        assert!(label.right() <= shown.left, "{label:?} {shown:?}");
+        assert!(overlaps_vertically(label, shown), "{label:?} {shown:?}");
+        assert!(shown.right() <= options.right(), "{options:?} {shown:?}");
+        assert!(shown.bottom() <= input(&runner, name).area.top, "{shown:?}");
+    }
+}
+
+// 選択、色、シードのフィールドには、範囲が出ない。範囲が出るのは、整数と小数のフィールドだけである。
+#[test]
+fn only_number_fields_show_a_range() {
+    let dir = TempDir::new().unwrap();
+
+    let runner = with_plugin_in_a_tall_window(&dir, PROBE);
+
+    let mut shown = ranges(&runner);
+    shown.sort();
+    assert_eq!(shown, ["0.1 – 1", "3 – 20"]);
+}
+
+// 長いラベルは折り返し、いちばん広い整数の範囲も、ラベルの右でパネルの幅に収まる。入力欄は、その下にある。
+#[test]
+fn long_label_wraps_and_leaves_the_widest_range_inside_the_panel() {
+    let dir = TempDir::new().unwrap();
+
+    let runner = with_plugin_in_a_tall_window(&dir, WIDE);
+
+    let options = options_panel(&runner).unwrap();
+    let (label, shown) = (
+        shown_label(&runner, WIDE_LABEL),
+        shown_label(&runner, WIDEST_RANGE),
+    );
+    assert!(options.left <= label.left, "{options:?} {label:?}");
+    assert!(label.right() <= shown.left, "{label:?} {shown:?}");
+    assert!(shown.right() <= options.right(), "{options:?} {shown:?}");
+    assert!(label.height > shown.height * 1.5, "{label:?} {shown:?}");
+    let entry = input(&runner, WIDE_LABEL).area;
+    assert!(
+        label.bottom() <= entry.top && shown.bottom() <= entry.top,
+        "{entry:?}"
+    );
+    assert!(
+        options.left <= entry.left && entry.right() <= options.right(),
+        "{entry:?}"
+    );
+}
