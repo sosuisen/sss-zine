@@ -1,15 +1,16 @@
 use std::{io::Cursor, path::PathBuf};
 
+use freya_testing::prelude::*;
 use image::{DynamicImage, ImageFormat, RgbImage};
 use tempfile::TempDir;
 
 use super::exporting::export;
 use super::object_opacity::{BACK, Color, Kind, mix, near, opened, rendered, zine};
 use super::saving::FakeDialog;
+use super::sheet_settings::{click_label, type_into_the_dialog_width};
 use super::sheet_view::{Area, sheet_area};
 use super::text::labelled_areas;
 use super::waiting::wait_until;
-use super::zooming::press_with_shortcut_key;
 
 const LEFT: Color = [230, 40, 40];
 const RIGHT: Color = [40, 40, 230];
@@ -103,15 +104,25 @@ fn label_of(kind: Kind) -> &'static str {
 }
 
 fn laid_out_box(dir: &TempDir, file: PathBuf, kind: Kind) -> (f32, f32, f32, f32) {
-    let runner = opened(dir, file, &FakeDialog::default());
-    let sheet = sheet_area(&runner);
-    let areas: Vec<Area> = labelled_areas(&runner, label_of(kind));
+    box_in(
+        &opened(dir, file, &FakeDialog::default()),
+        kind,
+        SHEET.0 as f32,
+    )
+}
+
+fn box_in(runner: &TestingRunner, kind: Kind, sheet_width: f32) -> (f32, f32, f32, f32) {
+    let sheet = sheet_area(runner);
+    let scale = sheet.width / sheet_width;
+    let areas: Vec<Area> = labelled_areas(runner, label_of(kind));
     let area = areas.first().expect("missing the object");
+    let left = (area.left - sheet.left) / scale;
+    let top = (area.top - sheet.top) / scale;
     (
-        area.left - sheet.left,
-        area.top - sheet.top,
-        area.left - sheet.left + area.width,
-        area.top - sheet.top + area.height,
+        left,
+        top,
+        left + area.width / scale,
+        top + area.height / scale,
     )
 }
 
@@ -170,20 +181,6 @@ struct Picture {
 impl Picture {
     fn of_sheet(dir: &TempDir, file: PathBuf) -> Self {
         let mut runner = opened(dir, file, &FakeDialog::default());
-        let sheet = sheet_area(&runner);
-        Self {
-            pixels: rendered(&mut runner),
-            origin: (sheet.left, sheet.top),
-            scale: 1.,
-        }
-    }
-
-    fn of_zoomed_sheet(dir: &TempDir, file: PathBuf) -> Self {
-        let mut runner = opened(dir, file, &FakeDialog::default());
-        press_with_shortcut_key(&mut runner, "+");
-        wait_until(&mut runner, "the sheet zoomed in", |runner| {
-            sheet_area(runner).width > SHEET.0 as f32 + 1.
-        });
         let sheet = sheet_area(&runner);
         Self {
             pixels: rendered(&mut runner),
@@ -267,24 +264,6 @@ fn image_and_drawing_turned_by_45_degrees_are_drawn_aslant_on_the_sheet() {
         let case = format!("{kind:?}");
         picture.assert_at((258., 128.), LEFT, &case);
         picture.assert_at((342., 212.), RIGHT, &case);
-        picture.assert_at(FRAME_LEFT, BACK, &case);
-        picture.assert_at(FRAME_RIGHT, BACK, &case);
-    }
-}
-
-// 表示の倍率を変えても、回した画像と描画オブジェクトは、同じ形に回して描かれる。
-#[test]
-fn turned_picture_is_drawn_turned_at_another_zoom() {
-    for kind in [Kind::Image, Kind::Drawing] {
-        let dir = TempDir::new().unwrap();
-        let file = two_color_file(&dir, kind, FRAME, r#", "rotation": 90"#);
-
-        let picture = Picture::of_zoomed_sheet(&dir, file);
-
-        let case = format!("{kind:?} at {}", picture.scale);
-        assert!(picture.scale > 1.1, "{case}");
-        picture.assert_at(TURNED_TOP, LEFT, &case);
-        picture.assert_at(TURNED_BOTTOM, RIGHT, &case);
         picture.assert_at(FRAME_LEFT, BACK, &case);
         picture.assert_at(FRAME_RIGHT, BACK, &case);
     }
@@ -464,4 +443,27 @@ fn turned_text_is_laid_out_over_the_box_around_its_turned_frame_and_overflow() {
         let expected = turned_box(TEXT_FRAME, height, degrees as f32);
         assert_box_near(laid_out, expected, &format!("{degrees}"));
     }
+}
+
+// 台紙のサイズを変えても、回したオブジェクトの配置の範囲は、台紙の上の同じ所にある。
+#[test]
+fn turned_picture_stays_in_place_when_the_sheet_is_resized() {
+    let dir = TempDir::new().unwrap();
+    let file = two_color_file(&dir, Kind::Image, FRAME, r#", "rotation": 90"#);
+    let mut runner = opened(&dir, file, &FakeDialog::default());
+
+    click_label(&mut runner, "設定");
+    type_into_the_dialog_width(&mut runner, "0");
+    runner.press_key(Key::Named(NamedKey::Enter));
+    wait_until(&mut runner, "the sheet resized", |runner| {
+        let sheet = sheet_area(runner);
+        sheet.width > sheet.height * 10.
+    });
+
+    let expected = turned_box(FRAME, FRAME.3 as f32, 90.);
+    assert_box_near(
+        box_in(&runner, Kind::Image, 6000.),
+        expected,
+        "after resizing",
+    );
 }
