@@ -377,3 +377,32 @@ fn hovering_the_add_text_button_shows_its_name_with_or_without_a_selected_text()
         );
     }
 }
+
+// どのアイコンのボタンにマウスを乗せても、名前の全体が、ウィンドウの中に出る。窓の端のボタンも同じである。
+#[test]
+fn name_of_every_icon_button_is_shown_inside_the_window() {
+    const WINDOW: (f32, f32) = (1024., 768.);
+    const FIT: &str = "ウィンドウに合わせる";
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+    let mut outside = Vec::new();
+
+    for name in TOOLBAR_NAMES.into_iter().chain(PANEL_NAMES).chain([FIT]) {
+        let icon = icon_area(&runner, name).unwrap_or_else(|| panic!("no icon: {name}"));
+        hover(
+            &mut runner,
+            (f64::from(icon.center().0), f64::from(icon.center().1)),
+        );
+        let label = text_label_area(&runner, name).unwrap_or_else(|| panic!("not shown: {name}"));
+        let is_inside = label.left >= 0.
+            && label.top >= 0.
+            && label.right() <= WINDOW.0
+            && label.bottom() <= WINDOW.1;
+        if !is_inside {
+            outside.push((name, label));
+        }
+        hover(&mut runner, OUTSIDE);
+    }
+
+    assert!(outside.is_empty(), "{outside:?}");
+}
