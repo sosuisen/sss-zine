@@ -152,17 +152,11 @@ impl Component for SheetView {
                 dispatcher,
                 dialogs,
             }))
-            .maybe_child(format_dialog(
-                model,
-                (store, dispatcher),
-                text_tools,
-                (is_dialog_shown, is_modal),
-            ))
-            .maybe_child(drawing_dialog(
+            .children(option_dialogs(
                 model,
                 (store, dispatcher, dialogs),
-                (self.options, self.drawing_place),
-                is_dialog_shown,
+                (text_tools, self.drawing_place),
+                (is_dialog_shown, is_modal),
             ))
     }
 }
@@ -181,6 +175,31 @@ fn use_panel_state(
         shape_menu: use_shape_menu_state(),
         options,
     }
+}
+
+fn option_dialogs(
+    model: &Model,
+    (store, dispatcher, dialogs): (State<Store>, State<Dispatcher>, State<FileDialogs>),
+    (text_tools, drawing_place): (TextTools, DrawingOptionsPlace),
+    (is_covered, is_modal): (bool, bool),
+) -> Vec<Element> {
+    let format = format_dialog(
+        model,
+        (store, dispatcher),
+        text_tools,
+        (is_covered, is_modal),
+    );
+    let drawing = drawing_dialog(
+        model,
+        (store, dispatcher, dialogs),
+        (text_tools.options, drawing_place),
+        is_covered,
+    );
+    format
+        .map(IntoElement::into_element)
+        .into_iter()
+        .chain(drawing.map(IntoElement::into_element))
+        .collect()
 }
 
 fn drawing_dialog(
