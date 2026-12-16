@@ -172,6 +172,32 @@ impl Draw for Broken {
     }
 }
 
+pub struct Thin;
+
+impl Arguments for Thin {
+    const NAME: &'static str = "thin";
+    const DESCRIPTION: &'static str = "とても横長の絵を返す描画関数です。";
+    const PLUGIN_VERSION: u32 = 1;
+
+    fn fields() -> Vec<Field> {
+        Vec::new()
+    }
+
+    fn read(_: &[Argument]) -> Option<Self> {
+        Some(Self)
+    }
+}
+
+impl Draw for Thin {
+    fn draw(&self) -> Result<String, Invalid> {
+        Ok(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1000000000000\" height=\"1\">\
+            <rect width=\"1000000000000\" height=\"1\" fill=\"#ff0000\"/></svg>"
+                .to_string(),
+        )
+    }
+}
+
 pub struct Wide;
 
 pub const WIDE_LABEL: &str = "とても長い名前を持つ、整数のフィールドのラベルです";
