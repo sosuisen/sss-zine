@@ -9,6 +9,7 @@ use super::saving::FakeDialog;
 use super::sheet_size_dialog::group_area;
 use super::sheet_view::{Area, area_of, label_area};
 use super::text::click;
+use super::waiting::settle;
 
 const PANEL: &str = "色を選ぶパネル";
 const SQUARE: &str = "彩度と明度";
@@ -37,6 +38,11 @@ fn slider_area(runner: &TestingRunner, name: &str) -> Area {
             .then(|| area_of(&node))
         })
         .unwrap_or_else(|| panic!("missing the slider: {name}"))
+}
+
+pub(super) fn type_in_panel(runner: &mut TestingRunner, name: &str, text: &str) {
+    type_into(runner, name, text);
+    settle(runner);
 }
 
 pub(super) fn panel_area(runner: &TestingRunner) -> Option<Area> {
@@ -82,7 +88,7 @@ fn typed_red_makes_the_text_red_and_shows_its_hue_saturation_and_value() {
     let swatch = button_area(&runner, TEXT_COLOR);
     click(&mut runner, swatch.center());
 
-    type_into(&mut runner, "R", "255");
+    type_in_panel(&mut runner, "R", "255");
 
     assert_eq!(input(&runner, HEX).text, "#ff0000");
     assert_eq!(input(&runner, TEXT_COLOR_CODE).text, "#ff0000");
@@ -98,8 +104,8 @@ fn out_of_range_or_not_a_number_leaves_the_text_color() {
     let swatch = button_area(&runner, TEXT_COLOR);
     click(&mut runner, swatch.center());
 
-    type_into(&mut runner, "R", "256");
-    type_into(&mut runner, "G", "x");
+    type_in_panel(&mut runner, "R", "256");
+    type_in_panel(&mut runner, "G", "x");
 
     assert_eq!(input(&runner, HEX).text, "#000000");
     assert_eq!(input(&runner, TEXT_COLOR_CODE).text, "#000000");
@@ -130,7 +136,7 @@ fn typed_hex_in_the_panel_changes_the_text_color_and_the_channels() {
     let swatch = button_area(&runner, TEXT_COLOR);
     click(&mut runner, swatch.center());
 
-    type_into(&mut runner, HEX, "#804020");
+    type_in_panel(&mut runner, HEX, "804020");
 
     assert_eq!(input(&runner, TEXT_COLOR_CODE).text, "#804020");
     let shown = ["R", "G", "B"].map(|name| input(&runner, name).text);
@@ -198,11 +204,11 @@ fn typed_hue_saturation_and_value_make_the_text_color() {
     let swatch = button_area(&runner, TEXT_COLOR);
     click(&mut runner, swatch.center());
 
-    type_into(&mut runner, "V", "100");
+    type_in_panel(&mut runner, "V", "100");
     let white = input(&runner, TEXT_COLOR_CODE).text;
-    type_into(&mut runner, "S", "100");
+    type_in_panel(&mut runner, "S", "100");
     let red = input(&runner, TEXT_COLOR_CODE).text;
-    type_into(&mut runner, "H", "240");
+    type_in_panel(&mut runner, "H", "240");
     let blue = input(&runner, TEXT_COLOR_CODE).text;
 
     assert_eq!([white, red, blue], ["#ffffff", "#ff0000", "#0000ff"]);
@@ -215,8 +221,8 @@ fn hex_field_shows_the_color_again_after_wrong_text_loses_the_focus() {
     let mut runner = show_with_text(&dir, &FakeDialog::default());
     let swatch = button_area(&runner, TEXT_COLOR);
     click(&mut runner, swatch.center());
-    type_into(&mut runner, HEX, "#12");
-    assert_eq!(input(&runner, HEX).text, "#12");
+    type_in_panel(&mut runner, HEX, "12");
+    assert_eq!(input(&runner, HEX).text, "12");
 
     let other = input(&runner, "G").area;
     click(&mut runner, other.center());
@@ -231,10 +237,10 @@ fn hue_of_360_stays_360() {
     let mut runner = show_with_text(&dir, &FakeDialog::default());
     let swatch = button_area(&runner, TEXT_COLOR);
     click(&mut runner, swatch.center());
-    type_into(&mut runner, "V", "100");
-    type_into(&mut runner, "S", "100");
+    type_in_panel(&mut runner, "V", "100");
+    type_in_panel(&mut runner, "S", "100");
 
-    type_into(&mut runner, "H", "360");
+    type_in_panel(&mut runner, "H", "360");
     let other = input(&runner, "G").area;
     click(&mut runner, other.center());
 
@@ -319,7 +325,7 @@ fn typed_value_of_50_makes_the_text_half_bright_gray() {
     let swatch = button_area(&runner, TEXT_COLOR);
     click(&mut runner, swatch.center());
 
-    type_into(&mut runner, "V", "50");
+    type_in_panel(&mut runner, "V", "50");
 
     let picked = RgbColor::parse(&input(&runner, TEXT_COLOR_CODE).text).unwrap();
     assert!((126..=129).contains(&picked.red()), "{picked:?}");
