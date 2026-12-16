@@ -1,9 +1,12 @@
 use drawing_function_api::{FrameSize, Value};
 use sss_zine_core::{
     DrawingPanel, DrawingSelectedEvent, Effect, Event, FileEffect, Model, ResizeHandle,
+    UsageFailure,
 };
 
-use super::drawing::{change_value, click_drawing, drawing, drawings_of, svg};
+use super::drawing::{
+    change_value, click_drawing, drawing, drawings_of, model_with_functions, svg,
+};
 use super::drawing_file::{model_with_a_drawing, open};
 use super::saving::{saved, written};
 
@@ -254,6 +257,41 @@ fn release_of_a_handle_without_a_size_change_calls_nothing() {
     let effects = release(&mut model, (200, 100));
 
     assert_eq!(effects, []);
+}
+
+// プラグインがない、使えない、互換性がない描画オブジェクトでは、枠の大きさを変えてハンドルを離しても、`draw`を呼ばない。
+#[test]
+fn release_of_a_handle_of_a_drawing_without_a_usable_plugin_calls_nothing() {
+    let cases = [
+        ("missing", opened_without_the_plugin()),
+        (
+            "unusable",
+            opened_with_a_failed_usage(UsageFailure::Unusable),
+        ),
+        (
+            "incompatible",
+            opened_with_a_failed_usage(UsageFailure::Incompatible),
+        ),
+    ];
+
+    for (name, mut model) in cases {
+        resize(&mut model, ResizeHandle::Right, (640., 0.), (200, 100));
+
+        let effects = release(&mut model, (200, 100));
+
+        assert_eq!(effects, [], "{name}");
+    }
+}
+
+fn opened_with_a_failed_usage(failure: UsageFailure) -> Model {
+    let (mut model, _) = model_with_a_drawing();
+    let bytes = saved(&mut model);
+    let mut opened = model_with_functions();
+    open(&mut opened, bytes);
+    let id = drawings_of(&opened)[0].id();
+    click_drawing(&mut opened, id, 9);
+    opened.handle(Event::UsageReturned(Err(failure)));
+    opened
 }
 
 fn frames_of_draws(effects: &[Effect]) -> Vec<Option<FrameSize>> {
