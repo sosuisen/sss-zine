@@ -5,7 +5,7 @@ use tempfile::TempDir;
 
 use super::dragging::point;
 use super::drawing_menu::{PROBE, PROBE_NAME, open_menu, press, put};
-use super::drawing_picture::{RED, RED_SQUARE, opened, svg_of};
+use super::drawing_picture::{RED, RED_SQUARE, heavy, opened, svg_of};
 use super::resizing::{HANDLES, assert_changed, drag_handle};
 use super::selection::{click_item, frame_areas};
 use super::sheet_view::{assert_near, label_area, painted_color, send_shift, show_sheet};
@@ -23,7 +23,11 @@ fn show_added_drawing(dir: &TempDir) -> TestingRunner {
 }
 
 pub(super) fn show_drawing_of_a_missing_plugin(dir: &TempDir) -> TestingRunner {
-    let mut runner = opened(dir, &svg_of(RED_SQUARE), 1.);
+    show_drawing_with(dir, &svg_of(RED_SQUARE))
+}
+
+fn show_drawing_with(dir: &TempDir, svg: &str) -> TestingRunner {
+    let mut runner = opened(dir, svg, 1.);
     click_item(&mut runner, 0);
     assert!(label_area(&runner, |text| text == MISSING).is_some());
     runner
@@ -115,11 +119,11 @@ fn shift_and_a_corner_handle_resize_a_drawing_without_keeping_the_ratio() {
     }
 }
 
-// 描画オブジェクトのハンドルをドラッグしている間は、絵を描き直さず、今あるビットマップを新しい枠いっぱいに引き伸ばす。ボタンを離すと、新しい大きさのビットマップに描き直し、枠は新しい大きさのままである。その後は、窓を描き直しても、描き直さない。赤い四角の絵の、右のハンドルを右へ60px動かし、元の枠の右の端から50px右の点で確かめる。
+// 重い描画オブジェクトのハンドルをドラッグしている間は、絵を描き直さず、今あるビットマップを新しい枠いっぱいに引き伸ばす。ボタンを離すと、新しい大きさのビットマップに描き直し、枠は新しい大きさのままである。その後は、窓を描き直しても、描き直さない。赤い四角の絵の、右のハンドルを右へ60px動かし、元の枠の右の端から50px右の点で確かめる。
 #[test]
 fn picture_of_a_drawing_is_stretched_during_the_drag_and_drawn_again_at_the_release() {
     let dir = TempDir::new().unwrap();
-    let mut runner = show_drawing_of_a_missing_plugin(&dir);
+    let mut runner = show_drawing_with(&dir, &heavy(&svg_of(RED_SQUARE)));
     let before = frame_areas(&runner)[0];
     let from = labelled_areas(&runner, "右のハンドル")[0].center();
     let to = (from.0 + 60., from.1);
