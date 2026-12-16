@@ -80,6 +80,7 @@ impl Component for SheetSettingsDialog {
             .child(label().font_size(20.).text("台紙の設定"))
             .child(background_row(
                 *background.read(),
+                was_confirming,
                 move |color| {
                     background.set(color);
                     code.set(rgb_of(color).to_hex());

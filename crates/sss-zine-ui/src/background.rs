@@ -13,7 +13,11 @@ use crate::{
 
 const PICKER: &str = "背景色の選択";
 
-pub(crate) fn background_picker(value: Color, mut on_change: impl FnMut(Color) + 'static) -> Rect {
+pub(crate) fn background_picker(
+    value: Color,
+    is_asking: bool,
+    mut on_change: impl FnMut(Color) + 'static,
+) -> Rect {
     rect()
         .a11y_role(AccessibilityRole::Group)
         .a11y_alt(PICKER)
@@ -24,10 +28,13 @@ pub(crate) fn background_picker(value: Color, mut on_change: impl FnMut(Color) +
                 .width(1.)
                 .alignment(BorderAlignment::Outer),
         )
-        .child(ColorPanel::new(
-            PanelColor::opaque(rgb_of(value)),
-            move |picked: PanelColor| on_change(color_of(picked.rgb)),
-        ))
+        .child(
+            ColorPanel::new(
+                PanelColor::opaque(rgb_of(value)),
+                move |picked: PanelColor| on_change(color_of(picked.rgb)),
+            )
+            .key(is_asking),
+        )
 }
 
 pub(crate) fn choose_background(
