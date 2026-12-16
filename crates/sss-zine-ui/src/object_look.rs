@@ -1,9 +1,9 @@
 use std::{any::Any, borrow::Cow, rc::Rc};
 
 use freya::{
-    engine::prelude::{BlendMode as SkBlendMode, Paint, SaveLayerRec, SkRect},
+    engine::prelude::{BlendMode as SkBlendMode, Paint, SaveLayerRec, SkPoint, SkRect},
     prelude::*,
-    torin::prelude::{PostMeasure, Size2D},
+    torin::prelude::{Area, Position, PostMeasure, Size, Size2D},
 };
 use freya_core::{
     data::{AccessibilityData, EffectData, LayoutData, StyleState, TextStyleData},
@@ -15,21 +15,101 @@ use freya_core::{
     node_id::NodeId,
     tree::DiffModifies,
 };
-use sss_zine_core::{BlendMode, Object, Opacity};
+use sss_zine_core::{BlendMode, Object, Opacity, Rotation, SheetSize};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) struct Look {
     opacity: Opacity,
     blend: BlendMode,
     is_bounded: bool,
+    turn: Option<Turn>,
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+struct Turn {
+    degrees: f32,
+    at: (f32, f32),
+    frame: (f32, f32),
+    paper: (f32, f32),
+}
+
+impl Turn {
+    fn center(self) -> (f32, f32) {
+        (self.at.0 + self.frame.0 / 2., self.at.1 + self.frame.1 / 2.)
+    }
+
+    fn sin_cos(self) -> (f32, f32) {
+        self.degrees.to_radians().sin_cos()
+    }
+
+    fn grows_left(self) -> bool {
+        self.sin_cos().0 > 0.
+    }
+
+    fn grows_up(self) -> bool {
+        self.sin_cos().1 < 0.
+    }
+
+    fn cover(self, height: f32) -> Size2D {
+        let (sin, cos) = self.sin_cos();
+        let (sin, cos) = (sin.abs(), cos.abs());
+        let width = self.frame.0;
+        Size2D::new(width * cos + height * sin, width * sin + height * cos)
+    }
+
+    fn half_cover(self) -> (f32, f32) {
+        let cover = self.cover(self.frame.1);
+        (cover.width / 2., cover.height / 2.)
+    }
+
+    fn position(self) -> Position {
+        let (half_width, half_height) = self.half_cover();
+        let (x, y) = self.center();
+        let position = Position::new_absolute();
+        let position = if self.grows_left() {
+            position.right(self.paper.0 - x - half_width)
+        } else {
+            position.left(x - half_width)
+        };
+        if self.grows_up() {
+            position.bottom(self.paper.1 - y - half_height)
+        } else {
+            position.top(y - half_height)
+        }
+    }
+
+    fn center_in(self, area: Area) -> (f32, f32) {
+        let (half_width, half_height) = self.half_cover();
+        let x = if self.grows_left() {
+            area.max_x() - half_width
+        } else {
+            area.min_x() + half_width
+        };
+        let y = if self.grows_up() {
+            area.max_y() - half_height
+        } else {
+            area.min_y() + half_height
+        };
+        (x, y)
+    }
 }
 
 impl Look {
-    pub(crate) fn of(object: &Object) -> Self {
+    pub(crate) fn of(object: &Object, sheet: SheetSize, scale: f32) -> Self {
+        let rotation = object.rotation();
         Self {
             opacity: object.opacity(),
             blend: object.blend(),
             is_bounded: object.as_text().is_none(),
+            turn: (rotation != Rotation::ZERO).then(|| Turn {
+                degrees: rotation.degrees() as f32,
+                at: (object.x() as f32 * scale, object.y() as f32 * scale),
+                frame: (
+                    object.width() as f32 * scale,
+                    object.height() as f32 * scale,
+                ),
+                paper: (sheet.width() as f32 * scale, sheet.height() as f32 * scale),
+            }),
         }
     }
 
@@ -109,7 +189,20 @@ impl ElementExt for Looked {
     }
 
     fn layout(&'_ self) -> Cow<'_, LayoutData> {
-        self.inner.layout()
+        let Some(turn) = self.look.turn else {
+            return self.inner.layout();
+        };
+        let mut layout = self.inner.layout().into_owned();
+        layout.layout.position = turn.position();
+        if self.look.is_bounded {
+            let size = turn.cover(turn.frame.1);
+            layout.layout.width = Size::px(size.width);
+            layout.layout.height = Size::px(size.height);
+        } else {
+            layout.layout.width = Size::Inner;
+            layout.layout.height = Size::Inner;
+        }
+        Cow::Owned(layout)
     }
 
     fn accessibility(&'_ self) -> Cow<'_, AccessibilityData> {
@@ -137,7 +230,20 @@ impl ElementExt for Looked {
     }
 
     fn measure(&self, context: LayoutContext) -> Option<(Size2D, Rc<dyn Any>)> {
-        self.inner.measure(context)
+        let Some(turn) = self.look.turn else {
+            return self.inner.measure(context);
+        };
+        let frame = Size2D::new(turn.frame.0, turn.frame.1);
+        let (size, data) = self.inner.measure(LayoutContext {
+            area_size: &frame,
+            ..context
+        })?;
+        let height = if self.look.is_bounded {
+            turn.frame.1
+        } else {
+            size.height.max(turn.frame.1)
+        };
+        Some((turn.cover(height), data))
     }
 
     fn should_hook_measurement(&self) -> bool {
@@ -165,6 +271,36 @@ impl ElementExt for Looked {
     }
 
     fn render(&self, context: RenderContext) {
+        let Some(turn) = self.look.turn else {
+            self.render_looked(context);
+            return;
+        };
+        let (x, y) = turn.center_in(context.layout_node.visible_area());
+        let area = Area::new(
+            (x - turn.frame.0 / 2., y - turn.frame.1 / 2.).into(),
+            turn.frame.into(),
+        );
+        let mut frame_node = context.layout_node.clone();
+        frame_node.area = area;
+        frame_node.inner_area = area.cast_unit();
+        let context = RenderContext {
+            layout_node: &frame_node,
+            ..context
+        };
+        let canvas = context.canvas;
+        let count = canvas.save();
+        canvas.rotate(turn.degrees, Some(SkPoint::new(x, y)));
+        self.render_looked(context);
+        canvas.restore_to_count(count);
+    }
+
+    fn finish_accessibility(&self, builder: &mut accesskit::Node) {
+        self.inner.finish_accessibility(builder);
+    }
+}
+
+impl Looked {
+    fn render_looked(&self, context: RenderContext) {
         let look = self.look;
         if look.is_plain() {
             self.inner.render(context);
@@ -185,9 +321,5 @@ impl ElementExt for Looked {
         let count = canvas.save_layer(&layer);
         self.inner.render(context);
         canvas.restore_to_count(count);
-    }
-
-    fn finish_accessibility(&self, builder: &mut accesskit::Node) {
-        self.inner.finish_accessibility(builder);
     }
 }
