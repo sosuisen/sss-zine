@@ -1,6 +1,6 @@
 use drawing_function_sdk::call::{self, Refusal};
 use drawing_function_sdk::{
-    Argument, Arguments, Draw, Field, Invalid, UsageInfo, ValidationError, Value,
+    Argument, Arguments, Draw, Field, Frame, Invalid, UsageInfo, ValidationError, Value,
 };
 
 use crate::sample::Sample;
@@ -219,4 +219,62 @@ impl Draw for NoFields {
 #[test]
 fn a_drawing_function_without_fields_draws_from_no_arguments() {
     assert_eq!(call::draw::<NoFields>(1, &[]), Ok("svg".to_string()));
+}
+
+struct Framed;
+
+impl Arguments for Framed {
+    const NAME: &'static str = "";
+    const DESCRIPTION: &'static str = "";
+    const PLUGIN_VERSION: u32 = 1;
+
+    fn fields() -> Vec<Field> {
+        Vec::new()
+    }
+
+    fn read(_: &[Argument]) -> Option<Self> {
+        Some(Self)
+    }
+}
+
+impl Draw for Framed {
+    fn draw(&self) -> Result<String, Invalid> {
+        Ok("no frame".to_string())
+    }
+
+    fn draw_in_frame(&self, frame: Frame) -> Result<String, Invalid> {
+        Ok(format!(
+            "{} {} {}",
+            frame.width(),
+            frame.height(),
+            frame.aspect_ratio()
+        ))
+    }
+}
+
+// 枠の大きさがあれば、drawは描画関数のdraw_in_frameを、その幅と高さと比で呼ぶ。
+#[test]
+fn draw_with_a_frame_size_calls_draw_in_frame_with_its_width_height_and_ratio() {
+    assert_eq!(
+        call::draw::<Framed>(1, &[], Frame::new(300, 200)),
+        Ok("300 200 1.5".to_string())
+    );
+}
+
+// 枠の大きさがなければ、drawは描画関数のdrawを呼ぶ。
+#[test]
+fn draw_without_a_frame_size_calls_draw() {
+    assert_eq!(
+        call::draw::<Framed>(1, &[], None),
+        Ok("no frame".to_string())
+    );
+}
+
+// draw_in_frameを書かない描画関数は、枠の大きさがあっても、drawで描く。
+#[test]
+fn a_drawing_function_without_draw_in_frame_draws_with_draw_in_a_frame() {
+    assert_eq!(
+        call::draw::<NoFields>(1, &[], Frame::new(16384, 1)),
+        Ok("svg".to_string())
+    );
 }
