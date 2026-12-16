@@ -4,6 +4,7 @@ use crate::mouse_focus::let_go_after_a_mouse_press;
 
 const ICON_SIZE: f32 = 20.;
 const BUTTON_PADDING: f32 = 6.;
+pub(crate) const BUTTON_SIZE: f32 = ICON_SIZE + BUTTON_PADDING * 2.;
 const DISABLED_COLOR: (u8, u8, u8) = (160, 160, 160);
 
 #[derive(Clone, Copy, PartialEq)]
@@ -56,6 +57,7 @@ pub(crate) struct IconButton {
     icon: Icon,
     name: &'static str,
     enabled: bool,
+    name_side: AttachedPosition,
     on_press: EventHandler<Event<PressEventData>>,
 }
 
@@ -69,6 +71,7 @@ impl IconButton {
             icon,
             name,
             enabled: true,
+            name_side: AttachedPosition::Bottom,
             on_press: on_press.into(),
         }
     }
@@ -77,29 +80,39 @@ impl IconButton {
         self.enabled = enabled;
         self
     }
+
+    /// Sets the side of the button where its name is shown.
+    ///
+    /// A button at an edge of the window uses this to keep its name inside the window.
+    pub(crate) fn name_side(mut self, side: AttachedPosition) -> Self {
+        self.name_side = side;
+        self
+    }
 }
 
 impl Component for IconButton {
     fn render(&self) -> impl IntoElement {
         let name = self.name;
         let color = (!self.enabled).then_some(Color::from(DISABLED_COLOR));
-        TooltipContainer::new(Tooltip::new_text(name)).child(
-            Button::new()
-                .padding(Gaps::new_all(BUTTON_PADDING))
-                .enabled(self.enabled)
-                .on_press({
-                    let on_press = self.on_press.clone();
-                    move |event: Event<PressEventData>| {
-                        let_go_after_a_mouse_press(&event);
-                        on_press.call(event);
-                    }
-                })
-                .child(
-                    icon(self.icon, ICON_SIZE)
-                        .a11y_alt(name)
-                        .a11y_builder(move |node| node.set_value(name))
-                        .map(color, |el, color| el.color(color)),
-                ),
-        )
+        TooltipContainer::new(Tooltip::new_text(name))
+            .position(self.name_side)
+            .child(
+                Button::new()
+                    .padding(Gaps::new_all(BUTTON_PADDING))
+                    .enabled(self.enabled)
+                    .on_press({
+                        let on_press = self.on_press.clone();
+                        move |event: Event<PressEventData>| {
+                            let_go_after_a_mouse_press(&event);
+                            on_press.call(event);
+                        }
+                    })
+                    .child(
+                        icon(self.icon, ICON_SIZE)
+                            .a11y_alt(name)
+                            .a11y_builder(move |node| node.set_value(name))
+                            .map(color, |el, color| el.color(color)),
+                    ),
+            )
     }
 }
