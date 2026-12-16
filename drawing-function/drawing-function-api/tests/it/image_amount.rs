@@ -170,3 +170,137 @@ fn a_bmp_gives_its_size_with_a_negative_height_and_with_the_old_header() {
     assert_eq!(amount_of(&bmp(&info_header(37, -23))), Ok(3));
     assert_eq!(amount_of(&bmp(&[37, 0, 23, 0, 1, 0, 24, 0])), Ok(3));
 }
+
+const LARGEST: u32 = 41_944;
+
+fn amount_of_url(url: &str) -> Result<u32, drawing_function_api::SvgProblem> {
+    check_svg_limits(&svg(&format!(r#"<image href="{url}"/>"#))).map(|amount| amount - 2)
+}
+
+// 5つの形式でないデータ、SVG、読めない見出し、幅か高さが0の画像、4096×4096を超える画像は、4096×4096の画像（41944）として数える。
+#[test]
+fn data_that_is_not_a_readable_image_of_the_five_formats_counts_as_4096_by_4096() {
+    let svg_image = base64(br#"<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>"#);
+    for url in [
+        format!("data:text/plain;base64,{}", base64(b"hello")),
+        format!("data:image/svg+xml;base64,{svg_image}"),
+        format!("data:image/png;base64,{}", base64(&png(20, 20)[..20])),
+        "data:image/png;base64,".to_owned(),
+        "data:image/png;base64".to_owned(),
+        data_url(&png(0, 20)),
+        data_url(&png(20, 0)),
+        data_url(&png(4097, 4096)),
+        data_url(&png(u32::MAX, u32::MAX)),
+    ] {
+        assert_eq!(amount_of_url(&url), Ok(LARGEST), "{url:.60}");
+    }
+    assert_eq!(amount_of(&png(4096, 4096)), Ok(LARGEST));
+    assert_eq!(amount_of(&png(4096, 4095)), Ok(LARGEST - 11));
+}
+
+// Base64で書かれていない値は、4096×4096の画像として数える。
+#[test]
+fn data_that_is_not_base64_counts_as_4096_by_4096() {
+    let encoded = base64(&png(20, 20));
+    for url in [
+        format!("data:image/png,{encoded}"),
+        "data:image/png,%89PNG%0D%0A%1A%0A".to_owned(),
+        format!("data:image/png;base64,!{encoded}"),
+        format!("data:image/png;base64,-{encoded}"),
+        format!("data:{};base64,{encoded}", "x".repeat(300)),
+    ] {
+        assert_eq!(amount_of_url(&url), Ok(LARGEST), "{url:.60}");
+    }
+}
+
+// 形式は、データの先頭のバイトで見分ける。`data:`のあとに書かれた種類は見ない。`data:`と`;base64`の大文字と小文字は、区別しない。
+#[test]
+fn the_format_is_told_by_the_first_bytes_and_the_letters_of_data_and_base64_may_be_capitals() {
+    let encoded = base64(&png(37, 23));
+    assert_eq!(
+        amount_of_url(&format!("data:image/jpeg;base64,{encoded}")),
+        Ok(3)
+    );
+    assert_eq!(amount_of_url(&format!("data:;base64,{encoded}")), Ok(3));
+    assert_eq!(
+        amount_of_url(&format!("DATA:image/png;BASE64,{encoded}")),
+        Ok(3)
+    );
+}
+
+// Skiaと同じく、データの中の空白は除き、`%xx`は戻してから読む。
+#[test]
+fn spaces_are_removed_and_percent_escapes_are_decoded_before_the_data_is_read() {
+    let encoded = base64(&png(37, 23));
+    let spaced: String = encoded
+        .chars()
+        .flat_map(|character| [character, '\n', ' '])
+        .collect();
+    let escaped: String = encoded
+        .chars()
+        .map(|character| format!("%{:02X}", u32::from(character)))
+        .collect();
+    assert_eq!(
+        amount_of_url(&format!("data:image/png;base64,{spaced}")),
+        Ok(3)
+    );
+    assert_eq!(
+        amount_of_url(&format!("data:image/png;base64,{escaped}")),
+        Ok(3)
+    );
+}
+
+// 埋め込みの値は、どの属性の中でも、`style`の`url(data:...)`でも数える。1つの値に2つあれば、それぞれを数える。
+#[test]
+fn embedded_values_count_in_any_attribute_in_a_style_url_and_twice_in_one_value() {
+    let url = data_url(&png(37, 23));
+    assert_eq!(
+        check_svg_limits(&svg(&format!(r#"<rect class="{url}"/>"#))),
+        Ok(1 + 1 + 3)
+    );
+    assert_eq!(
+        check_svg_limits(&svg(&format!(
+            r#"<rect style="fill:url({url});filter:url({url})"/>"#
+        ))),
+        Ok(1 + 1 + 3 + 3)
+    );
+    assert_eq!(
+        check_svg_limits(&svg(&format!(r#"<image href="{url} {url}"/>"#))),
+        Ok(1 + 1 + 3 + 3)
+    );
+}
+
+// 画像の量は、要素の描く量に入るので、`<use>`で参照するたびに足される。
+#[test]
+fn the_image_amount_is_added_again_for_each_use() {
+    let image = format!(r#"<image id="i" href="{}"/>"#, data_url(&png(256, 256)));
+    assert_eq!(
+        check_svg_limits(&svg(&format!(
+            r##"<defs>{image}</defs><use xlink:href="#i"/><use xlink:href="#i"/><use xlink:href="#i"/>"##
+        ))),
+        Ok(1 + 3 * (1 + 1 + 164))
+    );
+}
+
+// 4096×4096の画像を3つ持つ要素は、上限を超える。1つの値に何千もの`data:`があっても、和は頭打ちになる。
+#[test]
+fn many_large_images_go_over_the_limit_without_overflowing() {
+    let url = data_url(&png(4096, 4096));
+    assert_eq!(
+        check_svg_limits(&svg(&format!(
+            r#"<image href="{url}"/><image href="{url}"/>"#
+        ))),
+        Ok(1 + 2 * (1 + LARGEST))
+    );
+    assert_eq!(
+        check_svg_limits(&svg(&format!(r#"<image href="{url} {url} {url}"/>"#))),
+        Err(drawing_function_api::SvgProblem::TooMuchToDraw)
+    );
+    assert_eq!(
+        check_svg_limits(&svg(&format!(
+            r#"<image href="{}"/>"#,
+            "data:".repeat(100_000)
+        ))),
+        Err(drawing_function_api::SvgProblem::TooMuchToDraw)
+    );
+}
