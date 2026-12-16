@@ -3,7 +3,6 @@ use std::{
     fs, io,
     path::{Path, PathBuf},
     rc::Rc,
-    time::Duration,
 };
 
 use freya::prelude::*;
@@ -23,6 +22,7 @@ use super::sheet_view::{
 };
 use super::text::{add_sample_text, add_sample_text_without_its_dialog, click, items};
 use super::typing::type_characters;
+use super::waiting::settle;
 
 const FILE: &str = "ファイル";
 const APP_SETTINGS_ITEM: &str = "アプリの設定...";
@@ -97,7 +97,7 @@ fn item_names(runner: &TestingRunner) -> Vec<String> {
 
 fn press_in_menu_bar(runner: &mut TestingRunner, menu_bar: &MenuBar, command: MenuCommand) {
     menu_bar.press(command);
-    runner.poll_n(Duration::from_millis(1), 3);
+    settle(runner);
 }
 
 // ファイルメニューの「アプリの設定...」を押すと、アプリの設定のダイアログが出る。「Shiftで縦横の比を保つ」のチェックボックスがあり、既定ではオフである。「閉じる」を押すと、ダイアログが閉じる。Escでも閉じる。
