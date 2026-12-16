@@ -204,3 +204,19 @@ fn picker_starts_from_the_typed_shadow_color() {
 
     assert_eq!(picker_code(&runner).as_deref(), Some("#0000FF"));
 }
+
+// 色を選ぶ部品で続けて2回色を選んでも、部品は開いたままで、部品の中の色のコードは、色のコードの欄と同じである。
+#[test]
+fn picker_stays_open_and_follows_the_picks() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = show_one(&dir);
+    let swatch = swatch(&runner);
+    click(&mut runner, swatch.center());
+    let picker = picker(&runner).expect("the picker is not open");
+
+    click(&mut runner, (picker.right() - 18., picker.top + 18.));
+    click(&mut runner, (picker.left + 18., picker.top + 130.));
+
+    let code = input(&runner, COLOR_CODE).text.to_uppercase();
+    assert_eq!(picker_code(&runner), Some(code));
+}
