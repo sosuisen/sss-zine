@@ -1,7 +1,7 @@
 use sss_zine_core::{Effect, Event, FileEffect, Model};
 
 use super::images::model_with_sheet;
-use super::saving::written;
+use super::saving::{model_with_image_and_selected_text, operations_of_the_artist, written};
 
 fn written_settings(effects: &[Effect]) -> String {
     let [Effect::File(FileEffect::WriteSettings(content))] = effects else {
@@ -84,4 +84,49 @@ fn choosing_the_shift_resize_keeps_a_failed_save() {
     model.handle(Event::ShiftKeepsRatioChosen(true));
 
     assert!(model.has_save_failed());
+}
+
+// 「描画関数フォルダーを開く」を押すと、描画関数のフォルダーを開くエフェクトが1つ出る。台紙がなくても、あっても出る。
+#[test]
+fn drawing_functions_folder_button_asks_to_open_the_folder_once() {
+    for mut model in [Model::new(None), model_with_sheet()] {
+        let effects = model.handle(Event::DrawingFunctionsFolderPressed);
+
+        assert_eq!(
+            effects,
+            [Effect::File(FileEffect::OpenDrawingFunctionsFolder)]
+        );
+    }
+}
+
+// 描画関数のフォルダーを開けなかったことは、モデルに残る。次に開けたら、消える。
+#[test]
+fn failure_to_open_the_drawing_functions_folder_stays_until_it_opens() {
+    let mut model = Model::new(None);
+    assert!(!model.has_drawing_functions_folder_failed());
+
+    model.handle(Event::DrawingFunctionsFolderOpened { succeeded: false });
+
+    assert!(model.has_drawing_functions_folder_failed());
+
+    model.handle(Event::DrawingFunctionsFolderOpened { succeeded: true });
+
+    assert!(!model.has_drawing_functions_folder_failed());
+}
+
+// 描画関数のフォルダーを開けなかったことは、描き手の次の操作で消える。操作は、保存の失敗が消える操作と同じである。「描画関数フォルダーを開く」をもう一度押したときも消える。
+#[test]
+fn failure_to_open_the_drawing_functions_folder_is_forgotten_at_the_next_operation() {
+    let mut operations = operations_of_the_artist();
+    operations.push(("folder button", |model| {
+        model.handle(Event::DrawingFunctionsFolderPressed);
+    }));
+    for (name, operate) in operations {
+        let mut model = model_with_image_and_selected_text();
+        model.handle(Event::DrawingFunctionsFolderOpened { succeeded: false });
+
+        operate(&mut model);
+
+        assert!(!model.has_drawing_functions_folder_failed(), "{name}");
+    }
 }
