@@ -1,4 +1,4 @@
-use std::{fs, path::Path, time::Duration};
+use std::{fs, path::Path};
 
 use freya_testing::prelude::*;
 use sss_zine_core::RgbColor;
@@ -18,6 +18,7 @@ use super::sheet_view::{
     Area, area_of, cancelled_dialogs, drop_files, label_area, painted_color, plain_png, sheet_area,
     start_new_sheet,
 };
+use super::waiting::settle;
 
 const PICKER: &str = "背景色の選択";
 const SHEET_ROW: &str = "台紙";
@@ -38,7 +39,7 @@ pub(super) fn write_settings(dir: &Path, background: &str) {
 
 fn click(runner: &mut TestingRunner, at: (f32, f32)) {
     runner.click_cursor((f64::from(at.0), f64::from(at.1)));
-    runner.poll(Duration::from_millis(10), Duration::from_millis(400));
+    settle(runner);
 }
 
 fn click_label(runner: &mut TestingRunner, text: &str) {
