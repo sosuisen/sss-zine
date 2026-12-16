@@ -265,7 +265,7 @@ impl Guest for Probe {
                 },
             )),
             "frame-bound" => match frame {
-                Some(FrameSize { width, height }) if width >= 16384 && height >= 16384 => {
+                Some(FrameSize { width, height }) if width >= 16384 && height == 1 => {
                     Ok(svg(200, &"<g/>".repeat(100_000)))
                 }
                 _ => Ok(star(points, ratio, &fill)),

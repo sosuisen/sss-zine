@@ -96,14 +96,15 @@ pub fn check(plugin: &[u8]) -> Result<Checked, Failure> {
             Err(failure) => return Err(failure.into()),
         }
     }
-    let frames = frame_sizes();
-    for frame in &frames {
-        draw(&sets[0], Some(*frame))?;
+    let mut frames = 0;
+    for frame in frame_sizes() {
+        draw(&sets[0], Some(frame))?;
+        frames += 1;
     }
     Ok(Checked {
         name: metadata.name,
         sets: sets.len(),
         refused,
-        frames: frames.len(),
+        frames,
     })
 }
