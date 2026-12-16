@@ -153,14 +153,7 @@ pub(crate) fn object_panel(
                 .height(Size::flex(1.))
                 .children(objects.iter().rev().map(|object| {
                     let id = object.id();
-                    let delete = DeleteButton {
-                        id,
-                        panel,
-                        store,
-                        dispatcher,
-                        dialogs,
-                    }
-                    .into_element();
+                    let delete = delete_button(id, panel, (store, dispatcher, dialogs));
                     let (name, content) = match object {
                         Object::Image(image) => (
                             image.file_name(),
@@ -170,14 +163,7 @@ pub(crate) fn object_panel(
                             text.text().to_owned(),
                             text_item(
                                 text,
-                                OptionsButton {
-                                    id,
-                                    panel,
-                                    store,
-                                    dispatcher,
-                                    dialogs,
-                                }
-                                .into_element(),
+                                options_button(id, panel, (store, dispatcher, dialogs)),
                                 delete,
                             ),
                         ),
@@ -402,78 +388,21 @@ fn drop_line(is_shown: bool) -> Rect {
 }
 
 const DELETE: &str = "削除";
-
-const DELETE_ICON_SIZE: f32 = 14.;
-
-#[derive(PartialEq)]
-struct DeleteButton {
-    id: ObjectId,
-    panel: PanelState,
-    store: State<Store>,
-    dispatcher: State<Dispatcher>,
-    dialogs: State<FileDialogs>,
-}
-
-impl Component for DeleteButton {
-    fn render(&self) -> impl IntoElement {
-        let mut is_hovered = use_state(|| false);
-        let Self {
-            id,
-            panel,
-            store,
-            dispatcher,
-            dialogs,
-        } = *self;
-        let background = if *is_hovered.read() {
-            (95, 95, 95)
-        } else {
-            (70, 70, 70)
-        };
-        let button = rect()
-            .a11y_role(AccessibilityRole::Button)
-            .a11y_alt(DELETE)
-            .padding((2., 4.))
-            .corner_radius(4.)
-            .background(background)
-            .color((220, 220, 220))
-            .cursor(CursorIcon::Pointer)
-            .on_pointer_over(move |_| is_hovered.set_if_modified(true))
-            .on_pointer_out(move |_| is_hovered.set_if_modified(false))
-            .on_pointer_down(|event: Event<PointerEventData>| event.stop_propagation())
-            .on_press(move |event: Event<PressEventData>| {
-                event.stop_propagation();
-                if panel.allows_delete() {
-                    send(store, dispatcher, dialogs, ModelEvent::ObjectDeleted(id));
-                }
-            })
-            .child(icon(Icon::Delete, DELETE_ICON_SIZE));
-        TooltipContainer::new(Tooltip::new_text(DELETE))
-            .position(AttachedPosition::Left)
-            .child(button)
-    }
-}
-
 const OPTIONS: &str = "オプション";
 
+const ITEM_ICON_SIZE: f32 = 14.;
+
 #[derive(PartialEq)]
-struct OptionsButton {
-    id: ObjectId,
-    panel: PanelState,
-    store: State<Store>,
-    dispatcher: State<Dispatcher>,
-    dialogs: State<FileDialogs>,
+struct ItemButton {
+    icon: Icon,
+    name: &'static str,
+    on_press: EventHandler<()>,
 }
 
-impl Component for OptionsButton {
+impl Component for ItemButton {
     fn render(&self) -> impl IntoElement {
         let mut is_hovered = use_state(|| false);
-        let Self {
-            id,
-            panel,
-            store,
-            dispatcher,
-            dialogs,
-        } = *self;
+        let on_press = self.on_press.clone();
         let background = if *is_hovered.read() {
             (95, 95, 95)
         } else {
@@ -481,7 +410,7 @@ impl Component for OptionsButton {
         };
         let button = rect()
             .a11y_role(AccessibilityRole::Button)
-            .a11y_alt(OPTIONS)
+            .a11y_alt(self.name)
             .padding((2., 4.))
             .corner_radius(4.)
             .background(background)
@@ -492,17 +421,49 @@ impl Component for OptionsButton {
             .on_pointer_down(|event: Event<PointerEventData>| event.stop_propagation())
             .on_press(move |event: Event<PressEventData>| {
                 event.stop_propagation();
-                let selected = store.peek().model().selected_object().map(Object::id);
-                if selected != Some(id) {
-                    send(store, dispatcher, dialogs, ModelEvent::ObjectClicked(id));
-                }
-                panel.options.open();
+                on_press.call(());
             })
-            .child(icon(Icon::Options, DELETE_ICON_SIZE));
-        TooltipContainer::new(Tooltip::new_text(OPTIONS))
+            .child(icon(self.icon, ITEM_ICON_SIZE));
+        TooltipContainer::new(Tooltip::new_text(self.name))
             .position(AttachedPosition::Left)
             .child(button)
     }
+}
+
+fn delete_button(
+    id: ObjectId,
+    panel: PanelState,
+    (store, dispatcher, dialogs): (State<Store>, State<Dispatcher>, State<FileDialogs>),
+) -> Element {
+    ItemButton {
+        icon: Icon::Delete,
+        name: DELETE,
+        on_press: EventHandler::new(move |()| {
+            if panel.allows_delete() {
+                send(store, dispatcher, dialogs, ModelEvent::ObjectDeleted(id));
+            }
+        }),
+    }
+    .into_element()
+}
+
+fn options_button(
+    id: ObjectId,
+    panel: PanelState,
+    (store, dispatcher, dialogs): (State<Store>, State<Dispatcher>, State<FileDialogs>),
+) -> Element {
+    ItemButton {
+        icon: Icon::Options,
+        name: OPTIONS,
+        on_press: EventHandler::new(move |()| {
+            let selected = store.peek().model().selected_object().map(Object::id);
+            if selected != Some(id) {
+                send(store, dispatcher, dialogs, ModelEvent::ObjectClicked(id));
+            }
+            panel.options.open();
+        }),
+    }
+    .into_element()
 }
 
 fn image_item(object: &ImageObject, handle: ImageHandle, delete: Element) -> Rect {
