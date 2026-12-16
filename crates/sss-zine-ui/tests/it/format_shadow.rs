@@ -2,7 +2,6 @@ use std::{
     fs,
     io::{Cursor, Write},
     path::{Path, PathBuf},
-    time::Duration,
 };
 
 use accesskit::NodeId;
@@ -26,7 +25,7 @@ use super::sheet_view::{Area, area_of};
 use super::text::{click, items};
 use super::text_color_field::{click_events, delete_events, press_events, send_up_with_a_key};
 use super::typing::shown_texts;
-use super::waiting::{click_into_field, wait_until};
+use super::waiting::{click_into_field, settle, wait_for_the_text_focus, wait_until};
 
 const SETTINGS_TITLE: &str = "台紙の設定";
 const SHADOW: &str = "影";
@@ -371,9 +370,13 @@ fn keys_in_a_shadow_field_stay_there_and_enter_returns_the_focus() {
         type_into(&mut runner, name, typed);
         assert_eq!(shown_characters(&runner), [NEW_TEXT], "{name}");
         runner.press_key(Key::Named(NamedKey::Enter));
-        runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+        wait_for_the_text_focus(&mut runner);
         runner.write_text("x");
-        runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+        wait_until(
+            &mut runner,
+            &format!("x in the text after {name}"),
+            |runner| shown_characters(runner) == [format!("{NEW_TEXT}x")],
+        );
 
         assert_eq!(
             shown_characters(&runner),
@@ -392,7 +395,7 @@ fn keys_typed_after_pressing_the_shadow_check_box_do_not_reach_the_text_object()
     press_choice(&mut runner, SHADOW);
 
     runner.write_text("x");
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    settle(&mut runner);
 
     assert_eq!(shown_characters(&runner), [NEW_TEXT]);
 }
