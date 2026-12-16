@@ -1,4 +1,4 @@
-use drawing_function_api::UsageInfo;
+use drawing_function_api::{UsageInfo, Value};
 
 use super::{MAX_FRAME_SIDE, Model, Selection};
 use crate::{
@@ -226,10 +226,39 @@ impl SelectedDrawing<'_> {
     ///
     /// # Panics
     ///
-    /// Panics when the panel does not show the inputs, when no field has the name, and when
-    /// the value does not fit the field.
+    /// Panics when [`DrawingSelectedEvent::ValueChanged`] arrives while the panel does not show
+    /// the inputs, when no field has its name, and when its value does not fit the field.
+    /// Panics when the ratio of [`DrawingSelectedEvent::Resized`] has a zero.
     pub fn handle(&mut self, event: DrawingSelectedEvent) -> Vec<Effect> {
-        let DrawingSelectedEvent::ValueChanged { name, value } = event;
+        match event {
+            DrawingSelectedEvent::ValueChanged { name, value } => self.change_value(&name, value),
+            DrawingSelectedEvent::Resized {
+                handle,
+                x,
+                y,
+                ratio,
+            } => {
+                assert!(
+                    ratio.0 > 0 && ratio.1 > 0,
+                    "contract: the ratio of a resize has no zero"
+                );
+                let drawing = self.model.drawing_mut(self.id);
+                let frame = drawing.frame().resized_keeping_ratio(handle, (x, y), ratio);
+                drawing.set_frame(frame);
+                self.model.artist_acted();
+                Vec::new()
+            }
+            DrawingSelectedEvent::ResizedFreely { handle, x, y } => {
+                let drawing = self.model.drawing_mut(self.id);
+                let frame = drawing.frame().resized(handle, (x, y));
+                drawing.set_frame(frame);
+                self.model.artist_acted();
+                Vec::new()
+            }
+        }
+    }
+
+    fn change_value(&mut self, name: &str, value: Value) -> Vec<Effect> {
         let Some(DrawingPanel::Fields(inputs)) = &mut self.model.drawing_panel else {
             panic!("contract: ValueChanged must arrive while the panel shows the inputs");
         };

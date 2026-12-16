@@ -1,4 +1,9 @@
-use std::{cell::RefCell, collections::HashMap, mem, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    collections::HashMap,
+    mem,
+    rc::Rc,
+};
 
 use freya::{
     engine::prelude::{
@@ -42,6 +47,12 @@ impl BitmapLimit {
     }
 }
 
+#[derive(Clone, Copy)]
+struct BitmapSize {
+    limit: BitmapLimit,
+    is_kept: bool,
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum Place {
     Sheet,
@@ -60,11 +71,15 @@ struct Painting {
 }
 
 #[derive(Clone, Default)]
-pub(crate) struct DrawingPictures(Rc<RefCell<HashMap<ObjectId, Drawn>>>);
+pub(crate) struct DrawingPictures {
+    drawn: Rc<RefCell<HashMap<ObjectId, Drawn>>>,
+    resized: Rc<Cell<Option<ObjectId>>>,
+}
 
 impl DrawingPictures {
-    pub(crate) fn show(&self, sheet: &Sheet) {
-        let mut pictures = self.0.borrow_mut();
+    pub(crate) fn show(&self, sheet: &Sheet, resized: Option<ObjectId>) {
+        self.resized.set(resized);
+        let mut pictures = self.drawn.borrow_mut();
         let mut old = mem::take(&mut *pictures);
         *pictures = sheet
             .objects()
@@ -90,10 +105,14 @@ impl DrawingPictures {
         place: Place,
         limit: BitmapLimit,
     ) -> Option<RenderCallback> {
-        let painting = self.0.borrow().get(&drawing.id())?.painting.clone()?;
+        let painting = self.drawn.borrow().get(&drawing.id())?.painting.clone()?;
         let frame = (drawing.width() as f32, drawing.height() as f32);
+        let size = BitmapSize {
+            limit,
+            is_kept: self.resized.get() == Some(drawing.id()),
+        };
         Some(RenderCallback::new(move |context| {
-            painting.paint(context, place, frame, limit);
+            painting.paint(context, place, frame, size);
         }))
     }
 }
@@ -104,7 +123,7 @@ impl Painting {
         context: &mut FillRenderContext,
         place: Place,
         frame: (f32, f32),
-        limit: BitmapLimit,
+        size: BitmapSize,
     ) {
         let RenderTarget::Background { canvas, .. } = &context.target else {
             return;
@@ -118,7 +137,7 @@ impl Painting {
         if pixels.0 < 1. || pixels.1 < 1. {
             return;
         }
-        self.paint_through_bitmap(canvas, place, area, pixels, limit);
+        self.paint_through_bitmap(canvas, place, area, pixels, size);
     }
 
     fn paint_through_bitmap(
@@ -127,9 +146,9 @@ impl Painting {
         place: Place,
         (width, height): (f32, f32),
         pixels: (f32, f32),
-        limit: BitmapLimit,
+        size: BitmapSize,
     ) {
-        let Some(bitmap) = self.bitmap(canvas, place, limit.bitmap_size(pixels)) else {
+        let Some(bitmap) = self.bitmap(canvas, place, pixels, size) else {
             return;
         };
         let mut paint = Paint::default();
@@ -143,11 +162,18 @@ impl Painting {
         );
     }
 
-    fn bitmap(&self, canvas: &Canvas, place: Place, (width, height): (i32, i32)) -> Option<Image> {
+    fn bitmap(
+        &self,
+        canvas: &Canvas,
+        place: Place,
+        pixels: (f32, f32),
+        size: BitmapSize,
+    ) -> Option<Image> {
+        let (width, height) = size.limit.bitmap_size(pixels);
         let mut bitmaps = self.bitmaps.borrow_mut();
         if let Some(bitmap) = bitmaps
             .get(&place)
-            .filter(|bitmap| bitmap.dimensions() == ISize::new(width, height))
+            .filter(|bitmap| size.is_kept || bitmap.dimensions() == ISize::new(width, height))
             .filter(|bitmap| is_usable_on(bitmap, canvas))
         {
             return Some(bitmap.clone());

@@ -1,0 +1,182 @@
+use drawing_function_api::Value;
+use sss_zine_core::{DrawingPanel, DrawingSelectedEvent, Event, Model, ResizeHandle};
+
+use super::drawing::{change_value, click_drawing, drawing, drawings_of, svg};
+use super::drawing_file::{model_with_a_drawing, open};
+use super::saving::{saved, written};
+
+fn resize(model: &mut Model, handle: ResizeHandle, to: (f32, f32), ratio: (u32, u32)) {
+    let effects = model
+        .selected_drawing_mut()
+        .expect("a drawing is selected")
+        .handle(DrawingSelectedEvent::Resized {
+            handle,
+            x: to.0,
+            y: to.1,
+            ratio,
+        });
+    assert_eq!(effects, []);
+}
+
+fn frames(model: &Model) -> Vec<(i32, i32, u32, u32)> {
+    drawings_of(model)
+        .iter()
+        .map(|drawing| (drawing.x(), drawing.y(), drawing.width(), drawing.height()))
+        .collect()
+}
+
+// 描画オブジェクトの辺のハンドルは、画像と同じく、その向きだけ伸び縮みする。反対側の辺は動かない。プラグインは呼ばず、SVGも変わらない。最初の枠は、左が400、上が350、右が600、下が450である。
+#[test]
+fn side_handle_of_a_drawing_stretches_only_its_own_direction() {
+    let (mut model, added) = model_with_a_drawing();
+    assert_eq!(frames(&model), [(400, 350, 200, 100)]);
+
+    resize(&mut model, ResizeHandle::Right, (640.4, 999.), (200, 100));
+
+    assert_eq!(frames(&model), [(400, 350, 240, 100)]);
+    assert_eq!(drawings_of(&model)[0].svg(), added.svg());
+}
+
+// 描画オブジェクトの角のハンドルは、画像と同じく、イベントが運ぶ比を保ち、伸びの割合が大きいほうに合わせる。つかんだ角の反対の角は動かない。
+#[test]
+fn corner_handle_of_a_drawing_keeps_the_ratio_and_follows_the_larger_change() {
+    let (mut model, _) = model_with_a_drawing();
+
+    resize(&mut model, ResizeHandle::TopLeft, (300., 340.), (200, 100));
+
+    assert_eq!(frames(&model), [(300, 300, 300, 150)]);
+}
+
+// 描画オブジェクトも、画像と同じく、辺は10pxで止まり、角は短いほうの辺が10pxになった所で止まる。
+#[test]
+fn resized_drawing_stops_at_10_pixels() {
+    let (mut model, _) = model_with_a_drawing();
+
+    resize(&mut model, ResizeHandle::Right, (0., 0.), (200, 100));
+    assert_eq!(frames(&model), [(400, 350, 10, 100)]);
+
+    resize(&mut model, ResizeHandle::BottomRight, (0., 0.), (200, 100));
+    assert_eq!(frames(&model), [(400, 350, 20, 10)]);
+}
+
+// 比の幅か高さが0のリサイズのイベントは、契約の違反である。画面は、ドラッグを始めたときの枠の大きさを送るので、0は送らない。
+#[test]
+#[should_panic(expected = "contract")]
+fn resize_of_a_drawing_with_a_ratio_of_zero_breaks_the_contract() {
+    let (mut model, _) = model_with_a_drawing();
+
+    resize(
+        &mut model,
+        ResizeHandle::BottomRight,
+        (700., 460.),
+        (200, 0),
+    );
+}
+
+fn opened_without_the_plugin() -> Model {
+    let (mut model, _) = model_with_a_drawing();
+    let bytes = saved(&mut model);
+    let mut opened = super::images::model_with_sheet();
+    open(&mut opened, bytes);
+    let id = drawings_of(&opened)[0].id();
+    click_drawing(&mut opened, id, 9);
+    assert_eq!(opened.drawing_panel(), Some(&DrawingPanel::Missing));
+    opened
+}
+
+// パネルがプラグインがないことを示している描画オブジェクトも、リサイズできる。パネルの表示は変わらない。
+#[test]
+fn drawing_of_a_missing_plugin_is_resized() {
+    let mut model = opened_without_the_plugin();
+
+    resize(&mut model, ResizeHandle::Bottom, (0., 480.), (200, 100));
+
+    assert_eq!(frames(&model), [(400, 350, 200, 130)]);
+    assert_eq!(model.drawing_panel(), Some(&DrawingPanel::Missing));
+}
+
+// 入力欄の値の変更の`draw`を待つ間にリサイズしても、届いた答えは、SVGだけを替える。枠は、リサイズした大きさのままである。
+#[test]
+fn draw_that_returns_after_a_resize_keeps_the_resized_frame() {
+    let (mut model, _) = model_with_a_drawing();
+    change_value(&mut model, "points", Value::Integer(8));
+
+    resize(&mut model, ResizeHandle::Right, (640., 0.), (200, 100));
+    let effects = model.handle(Event::DrawReturned(Ok(drawing(50., 60.))));
+
+    assert_eq!(effects, []);
+    assert_eq!(frames(&model), [(400, 350, 240, 100)]);
+    assert_eq!(drawings_of(&model)[0].svg(), Some(svg(50, 60).as_str()));
+}
+
+// リサイズした描画オブジェクトを保存して開くと、枠は、リサイズした大きさで戻る。
+#[test]
+fn resized_frame_of_a_drawing_comes_back_from_the_saved_file() {
+    let (mut model, _) = model_with_a_drawing();
+    resize(&mut model, ResizeHandle::Bottom, (0., 480.), (200, 100));
+
+    let bytes = saved(&mut model);
+    let mut opened = super::images::model_with_sheet();
+    open(&mut opened, bytes);
+
+    assert_eq!(frames(&opened), [(400, 350, 200, 130)]);
+}
+
+// 描画オブジェクトのリサイズで、台紙は、開いたファイルから変わったことになる。
+#[test]
+fn resizing_a_drawing_leaves_unsaved_changes() {
+    let mut model = opened_without_the_plugin();
+    assert!(!model.has_unsaved_changes());
+
+    resize(&mut model, ResizeHandle::Right, (700., 0.), (200, 100));
+
+    assert!(model.has_unsaved_changes());
+}
+
+// 描画オブジェクトのリサイズは、描き手の操作である。保存の失敗の表示は消える。
+#[test]
+fn resizing_a_drawing_forgets_a_failed_save() {
+    let (mut model, _) = model_with_a_drawing();
+    written(&mut model, false);
+    assert!(model.has_save_failed());
+
+    resize(&mut model, ResizeHandle::Right, (700., 0.), (200, 100));
+
+    assert!(!model.has_save_failed());
+}
+
+fn resize_freely(model: &mut Model, handle: ResizeHandle, to: (f32, f32)) {
+    let effects = model
+        .selected_drawing_mut()
+        .expect("a drawing is selected")
+        .handle(DrawingSelectedEvent::ResizedFreely {
+            handle,
+            x: to.0,
+            y: to.1,
+        });
+    assert_eq!(effects, []);
+}
+
+// 比を保たないリサイズでは、描画オブジェクトの角のハンドルは、画像と同じく、つかんだ角を、届いた点へ動かす。幅と高さは、それぞれ変わり、10pxで止まる。つかんだ角の反対の角は動かない。
+#[test]
+fn corner_handle_of_a_drawing_follows_the_point_when_the_resize_is_free() {
+    let mut model = opened_without_the_plugin();
+
+    resize_freely(&mut model, ResizeHandle::TopRight, (620., 200.));
+    assert_eq!(frames(&model), [(400, 200, 220, 250)]);
+
+    resize_freely(&mut model, ResizeHandle::BottomRight, (700., 0.));
+    assert_eq!(frames(&model), [(400, 200, 300, 10)]);
+}
+
+// 比を保たない描画オブジェクトのリサイズも、描き手の操作である。保存の失敗の表示は消える。
+#[test]
+fn resizing_a_drawing_freely_forgets_a_failed_save() {
+    let (mut model, _) = model_with_a_drawing();
+    written(&mut model, false);
+    assert!(model.has_save_failed());
+
+    resize_freely(&mut model, ResizeHandle::BottomRight, (700., 500.));
+
+    assert!(!model.has_save_failed());
+}
