@@ -78,3 +78,18 @@ fn missing_drawing_functions_folder_is_made_before_it_is_opened() {
         }]
     );
 }
+
+// フォルダーを開く関数が失敗すると、開けなかったと答える。
+#[test]
+fn failed_opener_is_answered_as_not_opened() {
+    let dir = TempDir::new().unwrap();
+    let (infra, opened) = infra_with_opener(dir.path(), || Err(io::Error::other("sample")));
+
+    let answer = open(&infra);
+
+    assert_eq!(
+        answer,
+        Some(Event::DrawingFunctionsFolderOpened { succeeded: false })
+    );
+    assert_eq!(opened.borrow().len(), 1);
+}
