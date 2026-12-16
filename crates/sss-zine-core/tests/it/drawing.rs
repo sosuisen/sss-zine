@@ -176,6 +176,25 @@ fn first_draw_of_an_add_calls_draw_again_with_the_frame_size_made_from_the_svg()
     assert_eq!(drawings_of(&model), []);
 }
 
+// 追加のときの2度目の`draw`が失敗すると、1度目のSVGを持つ描画オブジェクトが、そのSVGの大きさの枠で追加される。追加の失敗は残らない。
+#[test]
+fn failed_second_draw_of_an_add_adds_the_drawing_with_the_first_svg() {
+    let mut model = model_with_functions();
+    choose_star(&mut model);
+    model.handle(Event::UsageReturned(Ok(star_usage())));
+    model.handle(Event::DrawReturned(Ok(drawing(200., 100.))));
+
+    let effects = model.handle(Event::DrawReturned(Err(DrawFailure::Failed)));
+
+    assert_eq!(effects, []);
+    let [added] = &drawings_of(&model)[..] else {
+        panic!("one drawing is added");
+    };
+    assert_eq!((added.width(), added.height()), (200, 100));
+    assert_eq!(added.svg(), Some(svg(200, 100).as_str()));
+    assert_eq!(model.add_drawing_failure(), None);
+}
+
 fn add_drawing(model: &mut Model, drawn: Drawing) -> DrawingObject {
     model.handle(Event::DrawingFunctionChosen {
         plugin: STAR.to_owned(),
