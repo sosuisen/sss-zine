@@ -242,7 +242,7 @@ impl Iterator for Decoded<'_> {
     fn next(&mut self) -> Option<u8> {
         while self.bits < 8 {
             let value = sextet(self.character()?)?;
-            self.group = (self.group << 6 | value) & 0xffff;
+            self.group = ((self.group << 6) + value) & 0xffff;
             self.bits += 6;
         }
         self.bits -= 8;
