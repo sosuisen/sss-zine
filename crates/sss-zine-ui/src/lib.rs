@@ -95,6 +95,8 @@ pub fn root(
     exit: AppExit,
     menu_bar: Option<MenuBar>,
 ) -> impl IntoElement {
+    let mut theme = use_init_theme(theme_with_square_menus);
+    use_side_effect(move || theme.set(theme_with_square_menus()));
     let close_guard = exit.clone();
     let exit = use_state(move || exit);
     let dispatcher = use_state(move || dispatcher);
@@ -217,6 +219,34 @@ struct Shell {
     exit: State<AppExit>,
     asking_path: State<bool>,
     app_settings: State<bool>,
+}
+
+fn theme_with_square_menus() -> Theme {
+    let mut theme = light_theme();
+    let square = Preference::Specific(CornerRadius::new_all(0.));
+    let container = theme
+        .get::<MenuContainerThemePreference>("menu_container")
+        .cloned()
+        .expect("the light theme has a menu container");
+    theme.set(
+        "menu_container",
+        MenuContainerThemePreference {
+            corner_radius: square.clone(),
+            ..container
+        },
+    );
+    let item = theme
+        .get::<MenuItemThemePreference>("menu_item")
+        .cloned()
+        .expect("the light theme has a menu item");
+    theme.set(
+        "menu_item",
+        MenuItemThemePreference {
+            corner_radius: square,
+            ..item
+        },
+    );
+    theme
 }
 
 fn close_requested(mut store: State<Store>, dispatcher: State<Dispatcher>) -> CloseDecision {

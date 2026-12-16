@@ -190,23 +190,32 @@ pub(super) fn show_sheet_with_infra(settings_dir: &Path, infra: Infra) -> Testin
 }
 
 pub(super) fn show_sheet_with_fonts(settings_dir: &Path, families: FontFamilies) -> TestingRunner {
-    show_sheet_with_fonts_and_clock(settings_dir, families, Clock::system())
+    show_sheet_with_fonts_in(settings_dir, (1024., 768.), families)
+}
+
+pub(super) fn show_sheet_with_fonts_in(
+    settings_dir: &Path,
+    window: (f32, f32),
+    families: FontFamilies,
+) -> TestingRunner {
+    show_sheet_with_fonts_and_clock(settings_dir, window, families, Clock::system())
 }
 
 pub(super) fn show_sheet_with_clock(settings_dir: &Path, clock: Clock) -> TestingRunner {
     let families = FontFamilies::new(FONT_FAMILIES.map(str::to_owned));
-    show_sheet_with_fonts_and_clock(settings_dir, families, clock)
+    show_sheet_with_fonts_and_clock(settings_dir, (1024., 768.), families, clock)
 }
 
 fn show_sheet_with_fonts_and_clock(
     settings_dir: &Path,
+    window: (f32, f32),
     families: FontFamilies,
     clock: Clock,
 ) -> TestingRunner {
     write_settings(settings_dir, (600, 400));
     let mut runner = start_with_fonts(
         settings_dir,
-        ((1024., 768.), 1.),
+        (window, 1.),
         cancelled_dialogs(),
         families,
         clock,

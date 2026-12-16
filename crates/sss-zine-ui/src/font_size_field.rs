@@ -6,6 +6,7 @@ use crate::text_editor::is_field_key;
 use crate::text_target::TextTarget;
 
 const FONT_SIZE: &str = "フォントサイズ";
+const SHOWN_NAME: &str = "サイズ";
 const FIELD_WIDTH: f32 = 48.;
 
 #[derive(PartialEq)]
@@ -49,6 +50,7 @@ impl Component for FontSizeField {
             .spacing(8.)
             .a11y_role(AccessibilityRole::Group)
             .a11y_alt(FONT_SIZE)
+            .child(label().text(SHOWN_NAME))
             .child(
                 Input::new(setter)
                     .a11y_id(focus)

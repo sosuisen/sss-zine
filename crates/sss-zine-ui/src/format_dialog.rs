@@ -31,8 +31,6 @@ const SELECTED_COLOR: (u8, u8, u8) = (0, 120, 255);
 const IDLE_COLOR: (u8, u8, u8) = (235, 235, 235);
 const DISABLED_TEXT_COLOR: (u8, u8, u8) = (170, 170, 170);
 
-pub(crate) const FIRST_POSITION: (f32, f32) = (320., 120.);
-
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct SelectedFormat {
     id: ObjectId,
@@ -65,7 +63,7 @@ pub(crate) struct TextTools {
     pub(crate) text_color_focus: AccessibilityId,
     pub(crate) format_focuses: FormatFocuses,
     pub(crate) options: ObjectOptions,
-    pub(crate) format_position: State<(f32, f32)>,
+    pub(crate) format_position: State<Option<(f32, f32)>>,
     pub(crate) format_grab: State<Option<(f32, f32)>>,
     pub(crate) families: State<FontFamilies>,
 }
@@ -140,13 +138,13 @@ impl FormatFocuses {
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct FormatPlace {
-    pub(crate) position: State<(f32, f32)>,
+    pub(crate) position: State<Option<(f32, f32)>>,
 }
 
 impl FormatPlace {
     pub(crate) fn new() -> Self {
         Self {
-            position: use_state(|| FIRST_POSITION),
+            position: use_state(|| None),
         }
     }
 }
@@ -171,7 +169,7 @@ pub(crate) struct FormatDialog {
     pub(crate) store: State<Store>,
     pub(crate) dispatcher: State<Dispatcher>,
     pub(crate) options: ObjectOptions,
-    pub(crate) position: State<(f32, f32)>,
+    pub(crate) position: State<Option<(f32, f32)>>,
     pub(crate) grab: State<Option<(f32, f32)>>,
     pub(crate) focuses: FormatFocuses,
     pub(crate) fields: [AccessibilityId; 3],
@@ -183,7 +181,10 @@ impl Component for FormatDialog {
         let (store, options) = (self.store, self.options);
         let (mut position, mut grab) = (self.position, self.grab);
         let window = *Platform::get().current_window().root_size.read();
-        let (left, top) = inside_window(*position.read(), (window.width, window.height));
+        let place = position
+            .read()
+            .unwrap_or_else(|| options.first_place(WIDTH));
+        let (left, top) = inside_window(place, (window.width, window.height));
         let inside = use_hook(PressedInside::default);
         let (is_covered, fields) = (self.is_covered, self.fields);
         let escape_fields = [
@@ -219,7 +220,7 @@ impl Component for FormatDialog {
         let text = text_rows(
             &self.text,
             self.families,
-            fields,
+            (fields, selected.is_none()),
             (self.store, self.dispatcher),
         );
 
@@ -242,10 +243,10 @@ impl Component for FormatDialog {
             .on_global_pointer_move(move |event: Event<PointerEventData>| {
                 if let Some(offset) = *grab.peek() {
                     let at = location_of(&event);
-                    position.set(inside_window(
+                    position.set(Some(inside_window(
                         (at.0 - offset.0, at.1 - offset.1),
                         window_size(),
-                    ));
+                    )));
                 }
             })
             .on_global_pointer_up(move |_| grab.set_if_modified(None))
@@ -263,7 +264,7 @@ impl Component for FormatDialog {
                     options.close();
                 }
             })
-            .child(title_bar(position, grab, options))
+            .child(title_bar((left, top), grab, options))
             .child(body(
                 selected,
                 focuses,
@@ -274,7 +275,7 @@ impl Component for FormatDialog {
 }
 
 fn title_bar(
-    mut position: State<(f32, f32)>,
+    (left, top): (f32, f32),
     mut grab: State<Option<(f32, f32)>>,
     options: ObjectOptions,
 ) -> Rect {
@@ -291,8 +292,6 @@ fn title_bar(
         .on_pointer_down(move |event: Event<PointerEventData>| {
             if event.is_primary() {
                 let at = location_of(&event);
-                let (left, top) = inside_window(*position.peek(), window_size());
-                position.set((left, top));
                 grab.set(Some((at.0 - left, at.1 - top)));
             }
         })
@@ -374,7 +373,10 @@ fn body(
 fn text_rows(
     text: &SelectedText,
     families: State<FontFamilies>,
-    [font_size_focus, font_family_focus, text_color_focus]: [AccessibilityId; 3],
+    ([font_size_focus, font_family_focus, text_color_focus], is_modal): (
+        [AccessibilityId; 3],
+        bool,
+    ),
     (store, dispatcher): (State<Store>, State<Dispatcher>),
 ) -> Rect {
     rect()
@@ -384,6 +386,7 @@ fn text_rows(
             font_family: text.font_family.clone(),
             families,
             focus: font_family_focus,
+            is_modal,
             store,
             dispatcher,
         })
@@ -398,6 +401,7 @@ fn text_rows(
             id: text.id,
             color: text.color,
             focus: text_color_focus,
+            is_modal,
             store,
             dispatcher,
         })
