@@ -7,6 +7,7 @@ use std::{
 use drawing_function_api::{check_svg_limits, limits};
 use freya_testing::prelude::*;
 use image::{Rgba, RgbaImage};
+use sss_zine_ui::{bitmap_draws, svg_reads};
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
@@ -699,6 +700,171 @@ fn opening_another_file_draws_its_svg() {
 
     assert_opened(&runner);
     assert_eq!(red_on_the_screen(&mut runner), 0);
+}
+
+// 台紙を拡大しても、描画オブジェクトのSVGを読み直さない。ビットマップは、拡大した大きさで描き直す。
+#[test]
+fn zooming_the_sheet_does_not_read_the_svg_again() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened(&dir, &svg_of(RED_SQUARE), 1.);
+    let reads = svg_reads();
+    let draws = bitmap_draws();
+
+    press_with_shortcut_key(&mut runner, "+");
+
+    assert_eq!(sheet_area(&runner).width, SHEET_WIDTH * 1.25);
+    runner.render();
+    assert_eq!(svg_reads(), reads);
+    assert!(bitmap_draws() > draws);
+}
+
+// 別のファイルを開いて、描画オブジェクトのSVGが変わると、SVGを1度だけ読み直す。
+#[test]
+fn opening_another_svg_reads_it_once() {
+    let dir = TempDir::new().unwrap();
+    let red_file = TempDir::new().unwrap();
+    let left_half_file = TempDir::new().unwrap();
+    let dialog = FakeDialog::opening(file_with_a_drawing(
+        red_file.path(),
+        SHEET,
+        FRAME,
+        &svg_of(RED_SQUARE),
+    ));
+    let mut runner = opened_with(&dir, &dialog, 1.);
+    let reads = svg_reads();
+    dialog.open(Some(file_with_a_drawing(
+        left_half_file.path(),
+        SHEET,
+        FRAME,
+        LEFT_HALF_RED,
+    )));
+
+    press_open_without_changes(&mut runner);
+
+    assert_opened(&runner);
+    assert_eq!(svg_reads(), reads + 1);
+}
+
+fn colors_around_a_drawing_at(frame: Frame, zoom_outs: usize) -> Vec<[u8; 3]> {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::opening(file_with_a_drawing(
+        dir.path(),
+        SHEET,
+        frame,
+        &svg_of(RED_SQUARE),
+    ));
+    let mut runner = opened_with(&dir, &dialog, 1.);
+    press_with_shortcut_key(&mut runner, "0");
+    for _ in 0..zoom_outs {
+        press_with_shortcut_key(&mut runner, "-");
+    }
+    let sheet = sheet_area(&runner);
+    let scale = sheet.width / SHEET_WIDTH;
+    let screen = image::load_from_memory(runner.render().as_bytes())
+        .unwrap()
+        .to_rgb8();
+    let x = (sheet.left + frame.x as f32 * scale) as u32;
+    let y = (sheet.top + frame.y as f32 * scale) as u32;
+    [(x - 1, y), (x, y), (x + 1, y), (x, y - 1), (x, y + 1)]
+        .into_iter()
+        .map(|(x, y)| screen.get_pixel(x, y).0)
+        .collect()
+}
+
+// 表示する幅が1画素より小さい描画オブジェクトは、何も描かない。幅1pxの枠の赤い四角のSVGは、50%の台紙では、枠の近くの画素を赤く染めない。
+#[test]
+fn drawing_narrower_than_a_pixel_is_not_drawn() {
+    let colors = colors_around_a_drawing_at(Frame { width: 1, ..FRAME }, 3);
+
+    assert_eq!(colors, [WHITE; 5]);
+}
+
+// 表示する高さが1画素より小さい描画オブジェクトも、何も描かない。高さ1pxの枠の赤い四角のSVGは、50%の台紙では、枠の近くの画素を赤く染めない。
+#[test]
+fn drawing_lower_than_a_pixel_is_not_drawn() {
+    let colors = colors_around_a_drawing_at(Frame { height: 1, ..FRAME }, 3);
+
+    assert_eq!(colors, [WHITE; 5]);
+}
+
+// 表示する幅と高さがちょうど1画素の描画オブジェクトは、描く。1px四方の枠の赤い四角のSVGは、100%の台紙で、その位置の画素を赤く染める。
+#[test]
+fn drawing_of_one_pixel_is_drawn() {
+    let colors = colors_around_a_drawing_at(
+        Frame {
+            width: 1,
+            height: 1,
+            ..FRAME
+        },
+        0,
+    );
+
+    assert_ne!(colors[1], WHITE);
+    assert_eq!(colors[1][0], 255);
+}
+
+// オブジェクトパネルのサムネイルは、枠の縦横の比を保ち、サムネイルの高さいっぱいに、左に寄せて描かれる。100×60の枠の左半分が赤いSVGでは、赤いのは、左から高さの100/60×1/2の幅までで、上から下までである。
+#[test]
+fn thumbnail_keeps_the_ratio_of_the_frame_at_the_left() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened(&dir, LEFT_HALF_RED, 1.);
+    let [thumbnail] = labelled_areas(&runner, THUMBNAIL)[..] else {
+        panic!("one thumbnail");
+    };
+    let red_width = thumbnail.height * FRAME.width as f32 / FRAME.height as f32 / 2.;
+    assert!(thumbnail.width > red_width * 2. + 4., "{thumbnail:?}");
+    let middle = thumbnail.top + thumbnail.height / 2.;
+    let bottom = thumbnail.top + thumbnail.height - 1.5;
+
+    let mut color = |x: f32, y: f32| painted_color(&mut runner, (thumbnail.left + x, y));
+
+    assert_eq!(color(1.5, thumbnail.top + 1.5), RED.0[..3]);
+    assert_eq!(color(1.5, bottom), RED.0[..3]);
+    assert_eq!(color(red_width - 2., middle), RED.0[..3]);
+    assert_ne!(color(red_width + 2., middle), RED.0[..3]);
+    assert_ne!(color(red_width * 2. + 2., middle), RED.0[..3]);
+}
+
+// 枠がサムネイルより横長なら、サムネイルは、幅いっぱいに描かれ、上に寄せた低い絵になる。300×20の枠の左半分が赤いSVGでは、サムネイルの左上は赤く、下の端は赤くない。
+#[test]
+fn thumbnail_of_a_wide_frame_fits_its_width() {
+    let dir = TempDir::new().unwrap();
+    let frame = Frame {
+        x: 0,
+        y: 0,
+        width: 300,
+        height: 20,
+    };
+    let dialog = FakeDialog::opening(file_with_a_drawing(dir.path(), SHEET, frame, LEFT_HALF_RED));
+    let mut runner = opened_with(&dir, &dialog, 1.);
+    let [thumbnail] = labelled_areas(&runner, THUMBNAIL)[..] else {
+        panic!("one thumbnail");
+    };
+    let picture_height = thumbnail.width * frame.height as f32 / frame.width as f32;
+    assert!(picture_height + 4. < thumbnail.height, "{thumbnail:?}");
+
+    let mut color = |x: f32, y: f32| painted_color(&mut runner, (thumbnail.left + x, y));
+
+    assert_eq!(color(1.5, thumbnail.top + 1.5), RED.0[..3]);
+    assert_eq!(
+        color(thumbnail.width / 2. - 2., thumbnail.top + 1.5),
+        RED.0[..3]
+    );
+    assert_ne!(color(1.5, thumbnail.top + picture_height + 2.), RED.0[..3]);
+}
+
+// 窓を描き直しても、表示する大きさが変わらなければ、描画オブジェクトのビットマップを描き直さず、覚えたものを使う。
+#[test]
+fn drawing_the_window_again_keeps_the_bitmap_of_a_drawing() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened(&dir, &svg_of(RED_SQUARE), 1.);
+    runner.render();
+    let draws = bitmap_draws();
+
+    runner.render();
+
+    assert!(red_on_the_screen(&mut runner) > 0);
+    assert_eq!(bitmap_draws(), draws);
 }
 
 fn red_area(body: &str) -> usize {

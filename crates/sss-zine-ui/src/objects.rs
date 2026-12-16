@@ -7,7 +7,7 @@ use sss_zine_core::{
 };
 
 use crate::{
-    drawing_picture::{DrawingPictures, PictureScale},
+    drawing_picture::{BitmapLimit, DrawingPictures, Place},
     rgb::color_of,
 };
 
@@ -208,29 +208,10 @@ pub(crate) fn image_view(
 
 pub(crate) fn drawing_view(
     object: &DrawingObject,
-    picture: Option<ImageHandle>,
+    painter: Option<RenderCallback>,
     scale: f32,
     layer: i16,
 ) -> Element {
-    match picture {
-        Some(picture) => image(picture)
-            .key(object.id())
-            .layer(layer)
-            .a11y_alt("描画オブジェクト")
-            .position(
-                Position::new_absolute()
-                    .left(object.x() as f32 * scale)
-                    .top(object.y() as f32 * scale),
-            )
-            .width(Size::px(object.width() as f32 * scale))
-            .height(Size::px(object.height() as f32 * scale))
-            .aspect_ratio(AspectRatio::None)
-            .into_element(),
-        None => drawing_frame_view(object, scale, layer),
-    }
-}
-
-fn drawing_frame_view(object: &DrawingObject, scale: f32, layer: i16) -> Element {
     rect()
         .key(object.id())
         .layer(layer)
@@ -242,6 +223,7 @@ fn drawing_frame_view(object: &DrawingObject, scale: f32, layer: i16) -> Element
         )
         .width(Size::px(object.width() as f32 * scale))
         .height(Size::px(object.height() as f32 * scale))
+        .map(painter, |el, painter| el.background(painter))
         .into_element()
 }
 
@@ -291,10 +273,8 @@ pub(crate) struct ImageHandles {
 }
 
 impl ImageHandles {
-    pub(crate) fn show(&self, sheet: &Sheet, drawing_scale: Option<PictureScale>) {
-        if let Some(scale) = drawing_scale {
-            self.drawings.show(sheet, scale);
-        }
+    pub(crate) fn show(&self, sheet: &Sheet) {
+        self.drawings.show(sheet);
         self.show_background(sheet.background_image());
         let mut handles = self.objects.borrow_mut();
         let mut old = mem::take(&mut *handles);
@@ -320,8 +300,13 @@ impl ImageHandles {
             .clone()
     }
 
-    pub(crate) fn of_drawing(&self, drawing: &DrawingObject) -> Option<ImageHandle> {
-        self.drawings.of(drawing)
+    pub(crate) fn painter_of(
+        &self,
+        drawing: &DrawingObject,
+        place: Place,
+        limit: BitmapLimit,
+    ) -> Option<RenderCallback> {
+        self.drawings.painter(drawing, place, limit)
     }
 }
 

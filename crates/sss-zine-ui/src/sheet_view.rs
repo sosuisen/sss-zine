@@ -10,7 +10,7 @@ use crate::{
     background_image_dialog::BackgroundImageDialog,
     confirm_leave_dialog::ConfirmLeaveDialog,
     drawing_menu::use_shape_menu_state,
-    drawing_picture::PictureScale,
+    drawing_picture::{BitmapLimit, Place},
     file_menu::FileMenu,
     format_dialog::{FormatDialog, FormatFocuses, FormatPlace, SelectedFormat},
     location_of,
@@ -83,7 +83,7 @@ impl Component for SheetView {
             .sheet()
             .expect("contract: the sheet screen is shown after the sheet is made");
         let display_scale = Platform::get().current_window().scale_factor;
-        handles.show(sheet, drawing_scale(model, display_scale));
+        handles.show(sheet);
         let view = SheetViewState {
             store,
             dispatcher,
@@ -663,12 +663,6 @@ fn zoom_of(key: &Key) -> Option<Zoom> {
     }
 }
 
-fn drawing_scale(model: &Model, display_scale: State<f64>) -> Option<PictureScale> {
-    model
-        .scale()
-        .map(|scale| PictureScale::on_screen(scale * *display_scale.read() as f32))
-}
-
 fn sheet_area(
     view: SheetViewState,
     model: &Model,
@@ -747,7 +741,9 @@ fn sheet_rect(
                     }
                 }
                 Object::Drawing(drawing) => {
-                    drawing_view(drawing, handles.of_drawing(drawing), scale, layer)
+                    let painter =
+                        handles.painter_of(drawing, Place::Sheet, BitmapLimit::on_screen());
+                    drawing_view(drawing, painter, scale, layer)
                 }
             }
         }))
