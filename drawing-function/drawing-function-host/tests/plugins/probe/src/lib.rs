@@ -50,6 +50,17 @@ fn integer(name: &str, min: i32, max: i32, default: i32) -> Field {
     }
 }
 
+fn points() -> Field {
+    if cfg!(feature = "wide") {
+        Field {
+            label: "NUMBER OF THE CORNERS AROUND THE MIDDLE OF THE STAR".to_string(),
+            ..integer("points", i32::MIN, i32::MAX, 5)
+        }
+    } else {
+        integer("points", 3, 20, 5)
+    }
+}
+
 fn fields() -> Vec<Field> {
     let items = MODES
         .iter()
@@ -67,7 +78,7 @@ fn fields() -> Vec<Field> {
                 default: DEFAULT_MODE.to_string(),
             }),
         },
-        integer("points", 3, 20, 5),
+        points(),
         Field {
             name: "ratio".to_string(),
             label: "Ratio".to_string(),
