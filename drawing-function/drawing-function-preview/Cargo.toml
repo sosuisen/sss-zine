@@ -12,6 +12,7 @@ drawing-function-sdk = { path = "../drawing-function-sdk" }
 freya = { version = "0.5.4", features = ["engine"] }
 
 [dev-dependencies]
+flate2 = "1.1.11"
 freya-testing = "0.5.4"
 image = { version = "0.25.10", default-features = false, features = ["png"] }
 
