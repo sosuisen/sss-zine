@@ -4301,6 +4301,7 @@ dependencies = [
  "drawing-function-api",
  "flate2",
  "freya",
+ "freya-core",
  "freya-skia-safe",
  "freya-testing",
  "futures-channel",

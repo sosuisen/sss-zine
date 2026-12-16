@@ -16,6 +16,7 @@ use crate::{
         FormatDialog, FormatFocuses, FormatPlace, SelectedFormat, SelectedText, TextTools,
     },
     location_of,
+    object_look::{Look, with_look},
     object_options::ObjectOptions,
     object_panel::{
         PanelDrag, PanelState, end_panel_drag, move_panel_drag, object_panel, use_list_fit,
@@ -788,20 +789,24 @@ fn sheet_rect(
         .maybe_child(background_image_view(sheet, handles, scale))
         .children(sheet.objects().iter().enumerate().map(|(index, object)| {
             let layer = object_layer(index);
+            let look = Look::of(object, scale);
             match object {
-                Object::Image(image) => image_view(image, handles.of(image), scale, layer),
+                Object::Image(image) => {
+                    with_look(image_view(image, handles.of(image), scale, layer), look)
+                }
                 Object::Text(text) => {
                     let focus = text_focuses.of(text.id());
                     if selected == Some(text.id()) {
-                        selected_text_view(text, &view.editing, scale, layer, focus)
+                        let view = selected_text_view(text, &view.editing, scale, layer, focus);
+                        with_look(view, Look::plain())
                     } else {
-                        text_view(text, scale, layer, focus).into_element()
+                        with_look(text_view(text, scale, layer, focus).into_element(), look)
                     }
                 }
                 Object::Drawing(drawing) => {
                     let painter =
                         handles.painter_of(drawing, Place::Sheet, BitmapLimit::on_screen());
-                    drawing_view(drawing, painter, scale, layer)
+                    with_look(drawing_view(drawing, painter, scale, layer), look)
                 }
             }
         }))

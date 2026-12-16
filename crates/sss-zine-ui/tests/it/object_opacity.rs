@@ -11,12 +11,13 @@ use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use freya_testing::prelude::*;
 
+use super::dragging::drag;
 use super::exporting::export;
-use super::leaving::{label_areas, press_discard};
+use super::leaving::press_discard;
 use super::saving::{FakeDialog, show};
 use super::selection::click_item;
-use super::sheet_view::{label_area, painted_color, sheet_area};
-use super::text::{click, items};
+use super::sheet_view::{image_areas, label_area, painted_color, sheet_area};
+use super::text::{click, labelled_areas};
 use super::zooming::press_with_shortcut_key;
 
 type Color = [u8; 3];
@@ -320,7 +321,6 @@ fn text_with_shadow(dir: &Path) -> PathBuf {
 fn shadow_outside_the_frame_of_a_half_opaque_text_is_not_cut() {
     let dir = TempDir::new().unwrap();
     let mut runner = opened(&dir, text_with_shadow(dir.path()), &FakeDialog::default());
-    click_item(&mut runner, 0);
     let sheet = sheet_area(&runner);
     let picture = rendered(&mut runner);
     let expected = mix(SHADOW, BACK, 0.5);
@@ -338,6 +338,24 @@ fn shadow_outside_the_frame_of_a_half_opaque_text_is_not_cut() {
         })
         .count();
 
+    assert!(below_the_frame > 100, "{below_the_frame}");
+}
+
+// 書き出したPNGでも、不透明度が100%でないテキストオブジェクトの、枠の外の影は切れずに描かれる。
+#[test]
+fn shadow_outside_the_frame_of_a_half_opaque_text_is_not_cut_in_the_png() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::default();
+    dialog.export(Some(dir.path().join("sample.png")));
+    let mut runner = opened(&dir, text_with_shadow(dir.path()), &dialog);
+
+    let picture = DynamicImage::ImageRgba8(export(&mut runner, &dir)).to_rgb8();
+
+    let expected = mix(SHADOW, BACK, 0.5);
+    let below_the_frame = (100..500)
+        .flat_map(|x| (161..220).map(move |y| (x, y)))
+        .filter(|&(x, y)| near(picture.get_pixel(x, y).0, expected))
+        .count();
     assert!(below_the_frame > 100, "{below_the_frame}");
 }
 
@@ -366,9 +384,9 @@ fn text_being_edited_is_drawn_fully_opaque_until_the_editing_ends() {
     assert_near_color(after, mix(UPPER, LOWER, 0.5), "after editing");
 }
 
-// 不透明度が0%のオブジェクトは、台紙の上では見えないが、押すと選択できる。
+// 不透明度が0%の画像は、台紙の上では見えないが、パネルで選択すると、台紙の上でドラッグして動かせる。
 #[test]
-fn invisible_object_is_selected_by_pressing_it_on_the_sheet() {
+fn invisible_object_is_dragged_on_the_sheet() {
     let dir = TempDir::new().unwrap();
     let mut runner = opened(
         &dir,
@@ -378,12 +396,20 @@ fn invisible_object_is_selected_by_pressing_it_on_the_sheet() {
     let sheet = sheet_area(&runner);
     let at = (sheet.left + 400., sheet.top + 200.);
     assert_near_color(painted_color(&mut runner, at), BACK, "the invisible image");
-    deselect_by_clicking_the_lower(&mut runner);
+    click_item(&mut runner, 0);
+    let before = image_areas(&runner)[1];
 
-    click(&mut runner, at);
+    drag(&mut runner, at, (at.0 + 20., at.1 + 30.));
 
-    let selected: Vec<bool> = items(&runner).iter().map(|item| item.is_selected).collect();
-    assert_eq!(selected, [true, false]);
+    let after = image_areas(&runner)[1];
+    assert!(
+        (after.left - before.left - 20.).abs() < 1.,
+        "{after:?} {before:?}"
+    );
+    assert!(
+        (after.top - before.top - 30.).abs() < 1.,
+        "{after:?} {before:?}"
+    );
 }
 
 // 不透明度が0%のオブジェクトを選択すると、選択の枠は、ふつうに見える。
@@ -403,7 +429,7 @@ fn frame_of_an_invisible_object_is_shown() {
     assert_eq!(painted_color(&mut runner, below_the_object), FRAME_COLOR);
 }
 
-// オブジェクトパネルのサムネイルには、不透明度が効かない。0%の画像も、サムネイルでは、その色で見える。
+// オブジェクトパネルのサムネイルには、不透明度が効かない。0%の画像も、サムネイルでは、その色で見える。正方形の画像のサムネイルは、高さと同じ幅で、左に寄る。
 #[test]
 fn thumbnail_shows_an_invisible_object_as_it_is() {
     let dir = TempDir::new().unwrap();
@@ -412,9 +438,12 @@ fn thumbnail_shows_an_invisible_object_as_it_is() {
         file_with(dir.path(), Kind::Image, 0),
         &FakeDialog::default(),
     );
-    let colors: Vec<Color> = label_areas(&runner, THUMBNAIL)
+    let colors: Vec<Color> = labelled_areas(&runner, THUMBNAIL)
         .into_iter()
-        .map(|thumbnail| painted_color(&mut runner, thumbnail.center()))
+        .map(|thumbnail| {
+            let at = (thumbnail.left + thumbnail.height / 2., thumbnail.center().1);
+            painted_color(&mut runner, at)
+        })
         .collect();
 
     assert_eq!(colors, [UPPER, LOWER]);
