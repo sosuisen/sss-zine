@@ -24,7 +24,7 @@ const DEFAULT_MODE: &str = if cfg!(feature = "invalid") {
     "star"
 };
 
-const MODES: [&str; 19] = [
+const MODES: [&str; 17] = [
     "star",
     "loop",
     "memory",
@@ -42,8 +42,6 @@ const MODES: [&str; 19] = [
     "heavy",
     "unnamed-invalid",
     "unknown-invalid",
-    "frame",
-    "frame-bound",
 ];
 
 fn integer(name: &str, min: i32, max: i32, default: i32) -> Field {
