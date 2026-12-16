@@ -237,7 +237,6 @@ fn format_dialog(
         dispatcher,
         options,
         position: text_tools.format_position,
-        grab: text_tools.format_grab,
         focuses: text_tools.format_focuses,
         fields: [
             text_tools.font_size_focus,
@@ -257,7 +256,6 @@ fn use_text_tools(
         format_focuses: FormatFocuses::new(),
         options,
         format_position: format.position,
-        format_grab: use_state(|| None),
         font_size_focus: use_a11y(),
         font_family_focus: use_a11y(),
         text_color_focus: use_a11y(),
