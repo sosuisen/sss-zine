@@ -17,28 +17,24 @@ use freya_core::{
 };
 use sss_zine_core::{Object, Opacity};
 
-use crate::objects::shadow_reach;
-
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) struct Look {
     opacity: Opacity,
-    outset: f32,
+    is_bounded: bool,
 }
 
 impl Look {
-    pub(crate) fn of(object: &Object, scale: f32) -> Self {
+    pub(crate) fn of(object: &Object) -> Self {
         Self {
             opacity: object.opacity(),
-            outset: object
-                .as_text()
-                .map_or(0., |text| shadow_reach(text, scale)),
+            is_bounded: object.as_text().is_none(),
         }
     }
 
     pub(crate) fn plain() -> Self {
         Self {
             opacity: Opacity::FULL,
-            outset: 0.,
+            is_bounded: true,
         }
     }
 
@@ -125,10 +121,6 @@ impl ElementExt for Looked {
         self.inner.style()
     }
 
-    fn is_transparent(&self) -> bool {
-        self.inner.is_transparent()
-    }
-
     fn text_style(&'_ self) -> Cow<'_, TextStyleData> {
         self.inner.text_style()
     }
@@ -177,11 +169,16 @@ impl ElementExt for Looked {
         }
         let canvas = context.canvas;
         let area = context.layout_node.visible_area();
-        let bounds = SkRect::new(area.min_x(), area.min_y(), area.max_x(), area.max_y())
-            .with_outset((look.outset, look.outset));
+        let frame = SkRect::new(area.min_x(), area.min_y(), area.max_x(), area.max_y());
         let mut paint = Paint::default();
         paint.set_alpha_f(look.alpha());
-        let count = canvas.save_layer(&SaveLayerRec::default().paint(&paint).bounds(&bounds));
+        let layer = SaveLayerRec::default().paint(&paint);
+        let layer = if look.is_bounded {
+            layer.bounds(&frame)
+        } else {
+            layer
+        };
+        let count = canvas.save_layer(&layer);
         self.inner.render(context);
         canvas.restore_to_count(count);
     }

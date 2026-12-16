@@ -84,23 +84,6 @@ pub(crate) fn text_frame(object: &TextObject, scale: f32, layer: i16) -> Paragra
         })
 }
 
-pub(crate) fn shadow_reach(object: &TextObject, scale: f32) -> f32 {
-    let shadow = object.shadow();
-    if !shadow.is_on() {
-        return 0.;
-    }
-    let font_size = object.font_size() as f32 * scale;
-    let percent = |value: f32| value * font_size / 100.;
-    let offset = percent(
-        shadow
-            .x()
-            .get()
-            .unsigned_abs()
-            .max(shadow.y().get().unsigned_abs()) as f32,
-    );
-    offset + percent(shadow.blur().get() as f32) * 2.
-}
-
 fn shadow_of(shadow: CoreShadow, font_size: f32) -> TextShadow {
     let percent = |value: i32| value as f32 * font_size / 100.;
     TextShadow::new(
