@@ -6,7 +6,8 @@ use tempfile::TempDir;
 use super::exporting::export;
 use super::object_opacity::{BACK, Color, Kind, mix, near, opened, rendered, zine};
 use super::saving::FakeDialog;
-use super::sheet_view::sheet_area;
+use super::sheet_view::{Area, sheet_area};
+use super::text::labelled_areas;
 
 const LEFT: Color = [230, 40, 40];
 const RIGHT: Color = [40, 40, 230];
@@ -89,6 +90,73 @@ fn lines_file(dir: &TempDir, frame: (i32, i32, u32, u32), extra: &str) -> PathBu
         hex(INK)
     );
     zine(dir.path(), "", &[object], &[])
+}
+
+fn label_of(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Image => "画像",
+        Kind::Drawing => "描画オブジェクト",
+        Kind::Text => "テキストのオブジェクト",
+    }
+}
+
+fn laid_out_box(dir: &TempDir, file: PathBuf, kind: Kind) -> (f32, f32, f32, f32) {
+    let runner = opened(dir, file, &FakeDialog::default());
+    let sheet = sheet_area(&runner);
+    let areas: Vec<Area> = labelled_areas(&runner, label_of(kind));
+    let area = areas.first().expect("missing the object");
+    (
+        area.left - sheet.left,
+        area.top - sheet.top,
+        area.left - sheet.left + area.width,
+        area.top - sheet.top + area.height,
+    )
+}
+
+fn turned_box(frame: (i32, i32, u32, u32), height: f32, degrees: f32) -> (f32, f32, f32, f32) {
+    let (x, y, width, frame_height) = (
+        frame.0 as f32,
+        frame.1 as f32,
+        frame.2 as f32,
+        frame.3 as f32,
+    );
+    let center = (x + width / 2., y + frame_height / 2.);
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    let corners: Vec<(f32, f32)> = [
+        (x, y),
+        (x + width, y),
+        (x, y + height),
+        (x + width, y + height),
+    ]
+    .into_iter()
+    .map(|(cx, cy)| (cx - center.0, cy - center.1))
+    .map(|(dx, dy)| {
+        (
+            center.0 + dx * cos - dy * sin,
+            center.1 + dx * sin + dy * cos,
+        )
+    })
+    .collect();
+    let xs = corners.iter().map(|corner| corner.0);
+    let ys = corners.iter().map(|corner| corner.1);
+    (
+        xs.clone().fold(f32::MAX, f32::min),
+        ys.clone().fold(f32::MAX, f32::min),
+        xs.fold(f32::MIN, f32::max),
+        ys.fold(f32::MIN, f32::max),
+    )
+}
+
+fn assert_box_near(actual: (f32, f32, f32, f32), expected: (f32, f32, f32, f32), case: &str) {
+    let close = [
+        (actual.0, expected.0),
+        (actual.1, expected.1),
+        (actual.2, expected.2),
+        (actual.3, expected.3),
+    ]
+    .iter()
+    .all(|(a, e)| (a - e).abs() < 1.);
+    assert!(close, "{case}: {actual:?} is not {expected:?}");
 }
 
 struct Picture {
@@ -316,4 +384,40 @@ fn overflowing_lines_of_a_turned_text_are_drawn_where_they_come_in() {
         top < 330. && bottom > 390.,
         "{left}, {top}, {right}, {bottom}"
     );
+}
+
+// 回した画像と描画オブジェクトの配置の範囲は、回した枠をちょうど囲む四角である。
+#[test]
+fn turned_picture_is_laid_out_over_the_box_around_its_turned_frame() {
+    for kind in [Kind::Image, Kind::Drawing] {
+        for degrees in [30, -150] {
+            let dir = TempDir::new().unwrap();
+            let file = two_color_file(&dir, kind, FRAME, &format!(r#", "rotation": {degrees}"#));
+
+            let laid_out = laid_out_box(&dir, file, kind);
+
+            let expected = turned_box(FRAME, FRAME.3 as f32, degrees as f32);
+            assert_box_near(laid_out, expected, &format!("{kind:?} {degrees}"));
+        }
+    }
+}
+
+// 回したテキストの配置の範囲は、回した枠と、枠からはみ出した行を、ちょうど囲む四角である。はみ出した行の高さは、回さないときのテキストの高さである。
+#[test]
+fn turned_text_is_laid_out_over_the_box_around_its_turned_frame_and_overflow() {
+    let dir = TempDir::new().unwrap();
+    let file = lines_file(&dir, TEXT_FRAME, "");
+    let (_, top, _, bottom) = laid_out_box(&dir, file, Kind::Text);
+    let height = bottom - top;
+    assert!(height > TEXT_FRAME.3 as f32 * 2., "{height}");
+
+    for degrees in [90, -90, 180, 30] {
+        let dir = TempDir::new().unwrap();
+        let file = lines_file(&dir, TEXT_FRAME, &format!(r#", "rotation": {degrees}"#));
+
+        let laid_out = laid_out_box(&dir, file, Kind::Text);
+
+        let expected = turned_box(TEXT_FRAME, height, degrees as f32);
+        assert_box_near(laid_out, expected, &format!("{degrees}"));
+    }
 }
