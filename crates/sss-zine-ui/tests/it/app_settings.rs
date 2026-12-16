@@ -32,6 +32,7 @@ const KEEPS_WITHOUT_SHIFT: &str =
     "画像の四隅のハンドルは、Shiftを押している間だけ、縦横の比を保ちません。";
 const DRAWING_FUNCTIONS_FOLDER: &str = "描画関数フォルダーを開く";
 const RESTART_NOTE: &str = "追加した描画関数を反映させるには、アプリの再起動が必要です。";
+const FOLDER_FAILED: &str = "描画関数フォルダーを開けませんでした。";
 const CREATE: &str = "作成";
 const SHEET_SETTINGS: &str = "設定";
 const SHEET_SETTINGS_TITLE: &str = "台紙の設定";
@@ -307,4 +308,27 @@ fn drawing_functions_folder_button_opens_the_folder_once() {
     let folder = dir.path().join("drawing-functions");
     assert!(folder.is_dir());
     assert_eq!(*opened.borrow(), [folder]);
+}
+
+// 描画関数のフォルダーを開けなかったときは、アプリは落ちず、ダイアログの中に「描画関数フォルダーを開けませんでした。」が出る。押す前と、開けたときは出ない。
+#[test]
+fn failure_to_open_the_drawing_functions_folder_is_told_in_the_dialog() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = show_sheet_opening_folders(dir.path(), || Ok(()));
+    open_app_settings(&mut runner);
+    press_label(&mut runner, DRAWING_FUNCTIONS_FOLDER);
+    assert!(!has_label(&runner, FOLDER_FAILED));
+
+    let dir = TempDir::new().unwrap();
+    let (mut runner, opened) =
+        show_sheet_opening_folders(dir.path(), || Err(io::Error::other("sample")));
+    open_app_settings(&mut runner);
+    assert!(!has_label(&runner, FOLDER_FAILED));
+
+    press_label(&mut runner, DRAWING_FUNCTIONS_FOLDER);
+
+    assert_eq!(opened.borrow().len(), 1);
+    let message = area_of_label(&runner, FOLDER_FAILED);
+    let dialog = dialog_area(&runner);
+    assert!(inside(dialog, message), "{dialog:?} {message:?}");
 }
