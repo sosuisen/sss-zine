@@ -59,7 +59,7 @@ use app_settings_dialog::AppSettingsDialog;
 pub use clock::Clock;
 use drawing_options::DrawingOptionsPlace;
 #[cfg(feature = "testing")]
-pub use drawing_picture::{bitmap_draws, svg_reads};
+pub use drawing_picture::{bitmap_draws, direct_paints, svg_reads};
 use file_dialogs::Answer;
 pub use file_dialogs::FileDialogs;
 pub use font_families::FontFamilies;
