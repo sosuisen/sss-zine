@@ -21,7 +21,9 @@ use super::selection::click_item;
 use super::sheet_size_dialog::group_area;
 use super::sheet_view::{Area, area_of, label_area, show_sheet, show_sheet_with_dialogs};
 use super::text::{click, items, labelled_areas, press_add_text};
-use super::text_options::{buttons_named, is_inside, press_options};
+use super::text_options::{
+    buttons_named, is_inside, press_options, press_top_options, top_options,
+};
 
 const DIALOG: &str = "描画オプション";
 const DESCRIPTION: &str = "Does what the test asks for.";
@@ -204,17 +206,38 @@ fn options_button_of_an_unselected_drawing_selects_it_and_shows_the_dialog() {
     assert!(options_dialog(&runner).is_some());
 }
 
-// 選択している描画オブジェクトの項目の「オプション」を押すと、閉じたダイアログが、また出る。
+// 「描画オプション」のダイアログが出ている間は、いちばん上の「オプション」は、押せない形である。「×」で閉じると押せる形になり、押すと、ダイアログがまた出て、押せない形に戻る。選択は、そのままである。
 #[test]
-fn options_button_of_the_selected_drawing_shows_the_closed_dialog_again() {
+fn top_options_button_shows_the_closed_drawing_dialog_again() {
     let dir = TempDir::new().unwrap();
     let mut runner = with_drawing(&dir);
+    assert!(!top_options(&runner).is_enabled);
     close_dialog(&mut runner);
+    assert!(options_dialog(&runner).is_none());
+    assert!(top_options(&runner).is_enabled);
 
-    press_options(&mut runner, 0);
+    press_top_options(&mut runner);
 
     assert!(items(&runner)[0].is_selected);
     assert!(options_dialog(&runner).is_some());
+    assert!(!top_options(&runner).is_enabled);
+}
+
+// タイトルバーをドラッグして動かした「描画オプション」のダイアログを「×」で閉じ、いちばん上の「オプション」で出し直すと、動かした場所に出る。
+#[test]
+fn top_options_button_shows_the_drawing_dialog_at_the_place_where_it_was_closed() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_drawing(&dir);
+    let first = options_dialog(&runner).unwrap();
+    let title = label_area(&runner, |text| text == DIALOG).unwrap();
+    drag(&mut runner, title.center(), (-60., 40.), true);
+    let moved = options_dialog(&runner).unwrap();
+    assert_ne!(moved, first);
+    close_dialog(&mut runner);
+
+    press_top_options(&mut runner);
+
+    assert_eq!(options_dialog(&runner).unwrap(), moved);
 }
 
 const TALL: (f32, f32) = (1024., 1200.);

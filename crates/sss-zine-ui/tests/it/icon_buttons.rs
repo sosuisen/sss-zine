@@ -6,12 +6,13 @@ use freya_testing::prelude::*;
 use tempfile::TempDir;
 
 use super::accessibility::duplicate_children;
+use super::format_dialog::close_dialog;
 use super::saving::{FakeDialog, press_save, show};
 use super::sheet_view::{Area, area_of, cancelled_dialogs, label_area, start_new_sheet};
 use super::text::{add_sample_text, press_add_text};
 
 const TOOLBAR_NAMES: [&str; 4] = ["新規作成", "開く", "保存", "書き出す"];
-const PANEL_NAMES: [&str; 3] = ["テキストを追加", "選択解除", "設定"];
+const PANEL_NAMES: [&str; 4] = ["テキストを追加", "オプション", "選択解除", "設定"];
 const DELETE: &str = "削除";
 const SAVE: &str = "保存";
 const CREATE: &str = "作成";
@@ -307,6 +308,20 @@ fn disabled_deselect_icon_is_lighter_than_the_enabled_one() {
 
     press_add_text(&mut runner);
     let enabled = darkest(&mut runner, "選択解除");
+
+    assert!(enabled < 60, "{enabled}");
+    assert!(disabled > enabled + 60, "{disabled} {enabled}");
+}
+
+// ダイアログが出ている間の「オプション」のアイコンは、「×」で閉じたあとより薄く描かれる。
+#[test]
+fn disabled_options_icon_is_lighter_than_the_enabled_one() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir);
+    let disabled = darkest(&mut runner, "オプション");
+
+    close_dialog(&mut runner);
+    let enabled = darkest(&mut runner, "オプション");
 
     assert!(enabled < 60, "{enabled}");
     assert!(disabled > enabled + 60, "{disabled} {enabled}");
