@@ -71,9 +71,9 @@ fn adding_a_drawing_shows_its_options_dialog_left_of_the_object_panel() {
     assert!(!inside(objects, description), "{objects:?} {description:?}");
 }
 
-// 選択を解除するか、ほかのオブジェクトを選択すると、描画オプションパネルは消える。描画オブジェクトを選択し直すと、また出る。
+// 選択を解除するか、ほかのオブジェクトを選択すると、描画オプションのダイアログは消える。描画オブジェクトを選択し直すと、また出る。
 #[test]
-fn option_panel_is_shown_only_while_a_drawing_is_selected() {
+fn options_dialog_is_shown_only_while_a_drawing_is_selected() {
     let dir = TempDir::new().unwrap();
     let mut runner = with_drawing(&dir);
 
@@ -217,7 +217,7 @@ const UNUSABLE: &str = "使えないプラグインです";
 const INCOMPATIBLE: &str = "互換性がありません";
 const LABELS: [&str; 5] = ["Mode", "POINTS", "Ratio", "Fill", "Seed"];
 
-// 入力欄は、フィールドの定義の順に、上から下へ縦に並ぶ。表示名、解説、ラベルと入力欄の順で、どれもパネルの幅に収まる。パネルの高さに収まらない欄は、パネルの中で縦に送って見る。
+// 入力欄は、フィールドの定義の順に、上から下へ縦に並ぶ。表示名、解説、ラベルと入力欄の順で、どれもダイアログの幅に収まる。
 #[test]
 fn inputs_are_listed_from_top_to_bottom_in_the_order_of_the_fields() {
     let dir = TempDir::new().unwrap();
@@ -498,7 +498,7 @@ fn validation_error_is_shown_in_its_field_and_the_arguments_stay() {
     );
 }
 
-// 名前の空のエラーは、パネルの決まった場所、表示名と解説の下で、最初の入力欄の上に出る。
+// 名前の空のエラーは、ダイアログの決まった場所、表示名と解説の下で、最初の入力欄の上に出る。
 #[test]
 fn error_for_no_field_is_shown_above_the_fields() {
     let dir = TempDir::new().unwrap();
@@ -519,7 +519,7 @@ fn error_for_no_field_is_shown_above_the_fields() {
     assert!(message.bottom() <= first.top, "{message:?} {first:?}");
 }
 
-// drawが値の誤りのほかの理由で失敗すると、パネルの決まった場所に「描けませんでした」と出る。次に描けると、消える。
+// drawが値の誤りのほかの理由で失敗すると、ダイアログの決まった場所に「描けませんでした」と出る。次に描けると、消える。
 #[test]
 fn other_failure_says_it_could_not_draw_until_the_next_success() {
     let dir = TempDir::new().unwrap();
@@ -537,9 +537,9 @@ fn other_failure_says_it_could_not_draw_until_the_next_success() {
     assert!(label_area(&runner, |text| text == COULD_NOT_DRAW).is_none());
 }
 
-// プラグインがない、使えない、互換性がないときは、パネルに入力欄を出さず、どれに当たるかだけを出す。
+// プラグインがない、使えない、互換性がないときは、ダイアログに入力欄を出さず、どれに当たるかだけを出す。
 #[test]
-fn panel_says_only_why_the_arguments_cannot_be_changed() {
+fn dialog_says_only_why_the_arguments_cannot_be_changed() {
     for (plugin, version, message) in [
         ("absent.wasm", 1, MISSING),
         ("broken.wasm", 1, UNUSABLE),
@@ -557,7 +557,7 @@ fn panel_says_only_why_the_arguments_cannot_be_changed() {
 
         click_item(&mut runner, 0);
 
-        let options = options_dialog(&runner).expect("missing the option panel");
+        let options = options_dialog(&runner).expect("missing the options dialog");
         let shown = label_area(&runner, |text| text == message)
             .unwrap_or_else(|| panic!("missing: {message}"));
         assert!(inside(options, shown), "{options:?} {shown:?}");
@@ -580,7 +580,7 @@ fn fields_below_the_window_come_into_the_dialog_with_the_wheel() {
     let last = LABELS[LABELS.len() - 1];
     assert!(!inside(options, group_area(&runner, last).unwrap()));
 
-    turn_wheel_over_the_panel(&mut runner, -400.);
+    turn_wheel_over_the_dialog(&mut runner, -400.);
 
     let seed = group_area(&runner, last).unwrap();
     assert!(
@@ -653,7 +653,7 @@ fn rows(runner: &TestingRunner) -> Vec<Row> {
     })
 }
 
-fn turn_wheel_over_the_panel(runner: &mut TestingRunner, delta: f64) {
+fn turn_wheel_over_the_dialog(runner: &mut TestingRunner, delta: f64) {
     let options = options_dialog(runner).unwrap();
     let at = (f64::from(options.left + 4.), f64::from(options.center().1));
     runner.scroll(at, (0., delta));
@@ -668,9 +668,9 @@ fn reveal(runner: &mut TestingRunner, name: &str) {
             return;
         }
         let delta = if field.top < options.top { 40. } else { -40. };
-        turn_wheel_over_the_panel(runner, delta);
+        turn_wheel_over_the_dialog(runner, delta);
     }
-    panic!("the field never came into the panel: {name}");
+    panic!("the field never came into the dialog: {name}");
 }
 
 fn selected_rows(runner: &TestingRunner) -> Vec<String> {
@@ -699,7 +699,7 @@ fn choose(runner: &mut TestingRunner, label: &str) {
     panic!("the row never came into the list: {label}");
 }
 
-// choiceの欄は、項目のラベルを1行ずつ縦に並べた一覧である。今の値の行だけが選ばれた印を持つ。一覧は、6行の高さで、パネルの幅と窓の中に収まる。
+// choiceの欄は、項目のラベルを1行ずつ縦に並べた一覧である。今の値の行だけが選ばれた印を持つ。一覧は、6行の高さで、ダイアログの幅と窓の中に収まる。
 #[test]
 fn choice_lists_its_items_in_rows_and_marks_only_the_current_one() {
     let dir = TempDir::new().unwrap();
@@ -772,9 +772,9 @@ fn overlaps_vertically(one: Area, other: Area) -> bool {
     one.top < other.bottom() && other.top < one.bottom()
 }
 
-// 整数と小数のフィールドでは、ラベルの右の同じ行に、最小値と最大値の範囲が、パネルの幅に収まって出る。
+// 整数と小数のフィールドでは、ラベルの右の同じ行に、最小値と最大値の範囲が、ダイアログの幅に収まって出る。
 #[test]
-fn range_of_a_number_field_is_shown_right_of_its_label_inside_the_panel() {
+fn range_of_a_number_field_is_shown_right_of_its_label_inside_the_dialog() {
     let dir = TempDir::new().unwrap();
     let runner = with_plugin_in_a_tall_window(&dir, PROBE);
 
@@ -802,9 +802,9 @@ fn only_number_fields_show_a_range() {
     assert_eq!(shown, ["0.1 – 1", "3 – 20"]);
 }
 
-// 長いラベルは折り返し、いちばん広い整数の範囲も、ラベルの右でパネルの幅に収まる。入力欄は、その下にある。
+// 長いラベルは折り返し、いちばん広い整数の範囲も、ラベルの右でダイアログの幅に収まる。入力欄は、その下にある。
 #[test]
-fn long_label_wraps_and_leaves_the_widest_range_inside_the_panel() {
+fn long_label_wraps_and_leaves_the_widest_range_inside_the_dialog() {
     let dir = TempDir::new().unwrap();
 
     let runner = with_plugin_in_a_tall_window(&dir, WIDE);
