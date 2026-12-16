@@ -590,7 +590,7 @@ fn frame_of(
             .ok_or(ReadZineError::Invalid)
     };
     let size = |value: FrameNumber| {
-        (Hundredths(1)..=MAX_SIZE)
+        (Hundredths::from_pixels(1)..=MAX_SIZE)
             .contains(&value.0)
             .then_some(value.0)
             .ok_or(ReadZineError::Invalid)
