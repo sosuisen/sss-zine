@@ -169,10 +169,13 @@ fn folder_mark(name: &str) -> Rect {
         .cross_align(Alignment::Center)
         .interactive(false)
         .child(
-            label()
-                .width(Size::px(0.))
-                .max_lines(1)
-                .text(name.to_owned()),
+            rect().width(Size::px(0.)).overflow(Overflow::Clip).child(
+                label()
+                    .width(Size::px(0.))
+                    .max_lines(1)
+                    .color(Color::TRANSPARENT)
+                    .text(name.to_owned()),
+            ),
         )
         .child(
             icon(Icon::Submenu, MARK_SIZE)

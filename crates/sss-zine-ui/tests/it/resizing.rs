@@ -16,7 +16,7 @@ use super::sheet_view::{
 use super::text::{add_sample_text, labelled_areas, press_add_text, text_areas};
 use super::typing::type_characters;
 
-const HANDLES: [(&str, (f32, f32)); 8] = [
+pub(super) const HANDLES: [(&str, (f32, f32)); 8] = [
     ("左上のハンドル", (0., 0.)),
     ("上のハンドル", (0.5, 0.)),
     ("右上のハンドル", (1., 0.)),

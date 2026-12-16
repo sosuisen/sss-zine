@@ -273,8 +273,8 @@ pub(crate) struct ImageHandles {
 }
 
 impl ImageHandles {
-    pub(crate) fn show(&self, sheet: &Sheet) {
-        self.drawings.show(sheet);
+    pub(crate) fn show(&self, sheet: &Sheet, resized: Option<ObjectId>) {
+        self.drawings.show(sheet, resized);
         self.show_background(sheet.background_image());
         let mut handles = self.objects.borrow_mut();
         let mut old = mem::take(&mut *handles);
