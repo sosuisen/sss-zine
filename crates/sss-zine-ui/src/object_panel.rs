@@ -17,7 +17,7 @@ use crate::{
     blend_menu::{BlendMenu, blend_name},
     drawing_menu::{ShapeMenuState, drawing_name},
     drawing_picture::{BitmapLimit, Place},
-    icon_button::{Icon, IconButton, icon},
+    icon_button::{BUTTON_SIZE, Icon, IconButton, icon},
     location_of,
     object_options::ObjectOptions,
     objects::{ImageHandles, SELECTION_COLOR},
@@ -281,6 +281,7 @@ fn zoom_buttons(
     let button = |text: &'static str, zoom: Zoom| {
         Button::new()
             .compact()
+            .height(Size::px(BUTTON_SIZE))
             .on_press(move |event: Event<PressEventData>| {
                 let_go_after_a_mouse_press(&event);
                 zoom_by(zoom)(event);
@@ -315,8 +316,8 @@ fn sheet_status(sheet: &Sheet) -> Rect {
     rect()
         .horizontal()
         .width(Size::fill())
+        .main_align(Alignment::Center)
         .padding((0., 8., 8., 8.))
-        .spacing(16.)
         .child(
             label()
                 .max_lines(1)

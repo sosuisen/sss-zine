@@ -4,6 +4,7 @@ use crate::mouse_focus::let_go_after_a_mouse_press;
 
 const ICON_SIZE: f32 = 20.;
 const BUTTON_PADDING: f32 = 6.;
+pub(crate) const BUTTON_SIZE: f32 = ICON_SIZE + BUTTON_PADDING * 2.;
 const DISABLED_COLOR: (u8, u8, u8) = (160, 160, 160);
 
 #[derive(Clone, Copy, PartialEq)]
