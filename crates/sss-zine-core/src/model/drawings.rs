@@ -293,21 +293,18 @@ impl SelectedDrawing<'_> {
 }
 
 fn frame_side(length: f64) -> u32 {
-    length.round().clamp(
-        f64::from(limits::FRAME_SIZE_MIN),
-        f64::from(limits::FRAME_SIZE_MAX),
-    ) as u32
+    length
+        .round()
+        .clamp(limits::FRAME_SIZE_MIN, limits::FRAME_SIZE_MAX) as u32
 }
 
 fn frame_size(width: u32, height: u32) -> Option<FrameSize> {
+    let (width, height) = (f64::from(width), f64::from(height));
     let (max, longer) = (limits::FRAME_SIZE_MAX, width.max(height));
     if longer <= max {
         return FrameSize::new(width, height);
     }
-    let shrunk = |side: u32| {
-        (f64::from(side) * f64::from(max) / f64::from(longer))
-            .round()
-            .max(f64::from(limits::FRAME_SIZE_MIN)) as u32
-    };
+    let shrunk =
+        |side: f64| ((side * max / longer * 100.).round() / 100.).max(limits::FRAME_SIZE_MIN);
     FrameSize::new(shrunk(width), shrunk(height))
 }

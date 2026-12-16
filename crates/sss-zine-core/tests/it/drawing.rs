@@ -439,7 +439,7 @@ fn changed_value_calls_draw_with_all_the_values_and_the_current_frame_size() {
                 argument("points", Value::Integer(8)),
                 argument("seed", Value::Seed(7)),
             ],
-            frame: FrameSize::new(200, 100),
+            frame: FrameSize::new(200., 100.),
         })]
     );
 }
