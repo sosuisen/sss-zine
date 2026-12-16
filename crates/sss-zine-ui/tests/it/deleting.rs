@@ -9,6 +9,7 @@ use freya_testing::prelude::*;
 use sss_zine_ui::Clock;
 use tempfile::TempDir;
 
+use super::format_spacing::dialog_area;
 use super::selection::{click_item, frame_areas};
 use super::sheet_view::{
     Area, area_of, drop_files, image_areas, label_area, plain_png, sheet_area, show_sheet,
@@ -147,7 +148,11 @@ fn show_image_and_text(dir: &TempDir) -> TestingRunner {
 fn delete_button_closes_the_open_font_menu() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_image_and_text(&dir);
-    let menu = role_areas(&runner, AccessibilityRole::ComboBox)[0];
+    let dialog = dialog_area(&runner);
+    let menu = role_areas(&runner, AccessibilityRole::ComboBox)
+        .into_iter()
+        .find(|area| dialog.contains(area.center()))
+        .expect("missing the font menu");
     click(&mut runner, menu.center());
     runner.sync_and_update();
     assert!(!role_areas(&runner, AccessibilityRole::ListBoxOption).is_empty());

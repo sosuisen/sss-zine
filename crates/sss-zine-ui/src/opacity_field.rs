@@ -39,8 +39,6 @@ impl Component for OpacityField {
 
         rect()
             .horizontal()
-            .width(Size::fill())
-            .padding((0., 8., 8., 8.))
             .spacing(8.)
             .cross_align(Alignment::Center)
             .a11y_role(AccessibilityRole::Group)

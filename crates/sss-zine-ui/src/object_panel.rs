@@ -5,8 +5,8 @@ use freya::{
     prelude::*,
 };
 use sss_zine_core::{
-    DrawingObject, DropSide, Event as ModelEvent, ImageObject, Model, Object, ObjectId, Opacity,
-    SelectedEvent, Sheet, TextObject, Zoom,
+    BlendMode, DrawingObject, DropSide, Event as ModelEvent, ImageObject, Model, Object, ObjectId,
+    Opacity, SelectedEvent, Sheet, TextObject, Zoom,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 
@@ -14,6 +14,7 @@ use crate::mouse_focus::let_go_after_a_mouse_press;
 use crate::{
     Clock, FileDialogs,
     background::sheet_row,
+    blend_menu::{BlendMenu, blend_name},
     drawing_menu::ShapeMenuState,
     drawing_picture::{BitmapLimit, Place},
     icon_button::{Icon, IconButton, icon},
@@ -38,6 +39,7 @@ pub(crate) struct PanelState {
     pub(crate) options: ObjectOptions,
     pub(crate) list_fit: ListFit,
     pub(crate) opacity_focus: AccessibilityId,
+    pub(crate) blend_focus: AccessibilityId,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -200,14 +202,7 @@ pub(crate) fn object_panel(
             store,
             dispatcher,
         ))
-        .child(OpacityField {
-            selected: model
-                .selected_object()
-                .map(|object| (object.id(), object.opacity())),
-            focus: panel.opacity_focus,
-            store,
-            dispatcher,
-        });
+        .child(look_row(model.selected_object(), panel, store, dispatcher));
     if objects.is_empty() {
         column = column.child(
             rect()
@@ -222,7 +217,7 @@ pub(crate) fn object_panel(
             objects.iter().rev().map(|object| {
                 let id = object.id();
                 let delete = delete_button(id, panel, (store, dispatcher, dialogs));
-                let lines = (object.opacity(), delete);
+                let lines = ((object.opacity(), object.blend()), delete);
                 let (name, content) = match object {
                     Object::Image(image) => (
                         image.file_name(),
@@ -330,6 +325,32 @@ fn sheet_status(sheet: &Sheet) -> Rect {
                 .max_lines(1)
                 .text(format!("{}px × {}px", size.width(), size.height())),
         )
+}
+
+fn look_row(
+    selected: Option<&Object>,
+    panel: PanelState,
+    store: State<Store>,
+    dispatcher: State<Dispatcher>,
+) -> Rect {
+    rect()
+        .horizontal()
+        .width(Size::fill())
+        .padding((0., 8., 8., 8.))
+        .spacing(8.)
+        .cross_align(Alignment::Center)
+        .child(BlendMenu {
+            selected: selected.map(Object::blend),
+            focus: panel.blend_focus,
+            store,
+            dispatcher,
+        })
+        .child(OpacityField {
+            selected: selected.map(|object| (object.id(), object.opacity())),
+            focus: panel.opacity_focus,
+            store,
+            dispatcher,
+        })
 }
 
 fn top_row(
@@ -494,7 +515,11 @@ fn click_event(id: ObjectId, is_drawing: bool) -> ModelEvent {
     }
 }
 
-fn image_item(object: &ImageObject, handle: ImageHandle, lines: (Opacity, Element)) -> Rect {
+fn image_item(
+    object: &ImageObject,
+    handle: ImageHandle,
+    lines: ((Opacity, BlendMode), Element),
+) -> Rect {
     item_content()
         .spacing(4.)
         .child(thumbnail(handle))
@@ -504,7 +529,7 @@ fn image_item(object: &ImageObject, handle: ImageHandle, lines: (Opacity, Elemen
 fn drawing_item(
     object: &DrawingObject,
     painter: Option<RenderCallback>,
-    lines: (Opacity, Element),
+    lines: ((Opacity, BlendMode), Element),
 ) -> Rect {
     item_content()
         .spacing(4.)
@@ -527,14 +552,14 @@ fn drawing_thumbnail(painter: RenderCallback) -> Rect {
         .background(painter)
 }
 
-fn text_item(object: &TextObject, lines: (Opacity, Element)) -> Rect {
+fn text_item(object: &TextObject, lines: ((Opacity, BlendMode), Element)) -> Rect {
     item_content().child(item_lines(lines, object.text().to_owned()))
 }
 
-fn item_lines((opacity, delete): (Opacity, Element), name: String) -> Rect {
+fn item_lines(((opacity, blend), delete): ((Opacity, BlendMode), Element), name: String) -> Rect {
     rect()
         .width(Size::fill())
-        .child(panel_label().text(format!("{}%", opacity.get())))
+        .child(panel_label().text(format!("{}% {}", opacity.get(), blend_name(blend))))
         .child(item_title(name, vec![delete]))
 }
 
