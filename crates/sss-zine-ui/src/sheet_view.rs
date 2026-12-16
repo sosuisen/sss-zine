@@ -198,6 +198,7 @@ fn option_dialogs(
         model,
         (store, dispatcher, dialogs),
         (text_tools.options, drawing_place),
+        is_modal,
     );
     format
         .map(IntoElement::into_element)
@@ -210,6 +211,7 @@ fn drawing_dialog(
     model: &Model,
     (store, dispatcher, dialogs): (State<Store>, State<Dispatcher>, State<FileDialogs>),
     (options, place): (ObjectOptions, DrawingOptionsPlace),
+    is_modal: bool,
 ) -> Option<DrawingOptionsDialog> {
     model.selected_object().and_then(Object::as_drawing)?;
     options.is_open().then_some(DrawingOptionsDialog {
@@ -220,6 +222,7 @@ fn drawing_dialog(
         },
         options,
         place,
+        is_modal,
     })
 }
 

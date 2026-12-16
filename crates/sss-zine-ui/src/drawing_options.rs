@@ -64,6 +64,7 @@ pub(crate) struct DrawingOptionsDialog {
     pub(crate) target: DrawingTarget,
     pub(crate) options: ObjectOptions,
     pub(crate) place: DrawingOptionsPlace,
+    pub(crate) is_modal: bool,
 }
 
 impl Component for DrawingOptionsDialog {
@@ -77,12 +78,12 @@ impl Component for DrawingOptionsDialog {
             TITLE,
             place,
             self.options,
-            rect().maybe_child(content(model, target)),
+            rect().maybe_child(content(model, target, self.is_modal)),
         )
     }
 }
 
-fn content(model: &Model, target: DrawingTarget) -> Option<Rect> {
+fn content(model: &Model, target: DrawingTarget, is_modal: bool) -> Option<Rect> {
     let panel = model.drawing_panel()?;
     let drawing = model.selected_object()?.as_drawing()?;
     let (name, description) = title(model, drawing);
@@ -95,7 +96,7 @@ fn content(model: &Model, target: DrawingTarget) -> Option<Rect> {
             .maybe_child((!description.is_empty()).then(|| label().text(description)))
             .maybe_child(reason(panel).map(|reason| label().text(reason)))
             .children(panel_errors(panel))
-            .children(inputs(drawing.id(), panel, target)),
+            .children(inputs(drawing.id(), panel, target, is_modal)),
     )
 }
 
@@ -117,7 +118,12 @@ fn title(model: &Model, drawing: &DrawingObject) -> (String, String) {
     }
 }
 
-fn inputs(id: ObjectId, panel: &DrawingPanel, target: DrawingTarget) -> Vec<Element> {
+fn inputs(
+    id: ObjectId,
+    panel: &DrawingPanel,
+    target: DrawingTarget,
+    is_modal: bool,
+) -> Vec<Element> {
     let DrawingPanel::Fields(fields) = panel else {
         return Vec::new();
     };
@@ -132,6 +138,7 @@ fn inputs(id: ObjectId, panel: &DrawingPanel, target: DrawingTarget) -> Vec<Elem
                 value: value.clone(),
                 errors: errors_of(fields.failure.as_ref(), &field.name),
                 target,
+                is_modal,
             }
             .into_element()
         })
@@ -145,6 +152,7 @@ struct FieldInput {
     value: Value,
     errors: Vec<String>,
     target: DrawingTarget,
+    is_modal: bool,
 }
 
 impl Component for FieldInput {
@@ -166,9 +174,13 @@ impl Component for FieldInput {
         let is_seed = matches!(self.field.field_type, FieldType::Seed { .. });
         let input: Element = match &self.field.field_type {
             FieldType::Choice { items, .. } => choice(items, &self.value, &sender).into_element(),
-            FieldType::Color { .. } => {
-                color(self.id, &self.field.label, &self.value, sender.clone()).into_element()
-            }
+            FieldType::Color { .. } => color(
+                (self.id, self.is_modal),
+                &self.field.label,
+                &self.value,
+                sender.clone(),
+            )
+            .into_element(),
             _ => Input::new(setter)
                 .a11y_id(focus)
                 .on_pre_key_down(is_field_key)
@@ -312,7 +324,7 @@ fn random_button(sender: ValueSender) -> Button {
         .child(RANDOM)
 }
 
-fn color(id: ObjectId, name: &str, value: &Value, sender: ValueSender) -> Rect {
+fn color(key: (ObjectId, bool), name: &str, value: &Value, sender: ValueSender) -> Rect {
     let shown = match value {
         Value::Color(code) => RgbaColor::parse(code).ok(),
         _ => None,
@@ -332,7 +344,7 @@ fn color(id: ObjectId, name: &str, value: &Value, sender: ValueSender) -> Rect {
                     sender.send(Value::Color(code[1..].to_uppercase()));
                 },
             )
-            .key(id),
+            .key(key),
         )
 }
 
