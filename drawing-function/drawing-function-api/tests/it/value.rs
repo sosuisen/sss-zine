@@ -151,3 +151,50 @@ fn a_float_that_is_not_finite_is_never_accepted() {
     assert!(!float.accepts(&Value::Float(f64::INFINITY)));
     assert!(!float.accepts(&Value::Float(f64::NEG_INFINITY)));
 }
+
+// 整数と小数のフィールドは、最小値と最大値を「3 – 20」の形の文字にする。小数は、要る桁だけを出す。
+#[test]
+fn a_number_field_gives_its_range_as_text() {
+    let types = each_type();
+
+    assert_eq!(types[0].range_text().as_deref(), Some("3 – 20"));
+    assert_eq!(types[1].range_text().as_deref(), Some("0.5 – 2"));
+    let negative = FieldType::Integer {
+        min: -10,
+        max: -1,
+        default: -5,
+    };
+    assert_eq!(negative.range_text().as_deref(), Some("-10 – -1"));
+}
+
+// 選択、色、seedのフィールドには、範囲の文字がない。
+#[test]
+fn a_field_that_is_no_number_has_no_range_text() {
+    for field_type in &each_type()[2..] {
+        assert_eq!(field_type.range_text(), None, "{field_type:?}");
+    }
+}
+
+// 小数は、12文字までなら普通の形で、それより長いときは指数の形で出る。負の0は、0と出る。
+#[test]
+fn a_long_float_of_a_range_is_written_with_an_exponent() {
+    let range = |min: f64, max: f64| {
+        FieldType::Float {
+            min,
+            max,
+            default: min,
+        }
+        .range_text()
+    };
+
+    assert_eq!(range(-0.25, 0.000_001).as_deref(), Some("-0.25 – 0.000001"));
+    assert_eq!(range(-0.0, 1e21).as_deref(), Some("0 – 1e21"));
+    assert_eq!(
+        range(123_456_789.12, 123_456_789.125).as_deref(),
+        Some("123456789.12 – 1.23456789125e8")
+    );
+    assert_eq!(
+        range(f64::MIN, 1e-300).as_deref(),
+        Some("-1.7976931348623157e308 – 1e-300")
+    );
+}
