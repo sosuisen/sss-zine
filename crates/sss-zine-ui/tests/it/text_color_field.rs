@@ -2,7 +2,6 @@ use std::{
     fs,
     io::{Cursor, Write},
     path::{Path, PathBuf},
-    time::Duration,
 };
 
 use accesskit::{NodeId, TreeUpdate};
@@ -26,6 +25,7 @@ use super::sheet_view::{
 };
 use super::text::{add_sample_text, click};
 use super::typing::shown_texts;
+use super::waiting::{click_into_field, shown_label_area, wait_for_the_text_focus, wait_until};
 
 const TEXT_COLOR: &str = "文字の色";
 const TEXT_COLOR_CODE: &str = "文字の色のコード";
@@ -113,13 +113,15 @@ fn code_field(runner: &TestingRunner) -> Field {
 }
 
 fn type_code(runner: &mut TestingRunner, text: &str) {
-    runner.click_cursor(code_field(runner).center);
-    runner.sync_and_update();
+    let (x, y) = code_field(runner).center;
+    click_into_field(runner, (x as f32, y as f32));
     let mut clearing = deletes(12);
     clearing.extend(backspaces(12));
     send_in_one_batch(runner, clearing);
     runner.write_text(text);
-    runner.sync_and_update();
+    wait_until(runner, &format!("the code shows {text}"), |runner| {
+        code_field(runner).text == text
+    });
 }
 
 fn file_with_colors(dir: &Path, colors: [&str; 2]) -> PathBuf {
@@ -222,10 +224,11 @@ fn keys_typed_in_the_code_field_do_not_reach_the_selected_text_object() {
     let mut runner = show_with_text(&dir, &FakeDialog::default());
 
     type_code(&mut runner, "#12g4");
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
     send_in_one_batch(&mut runner, backspaces(5));
     runner.write_text("ff8800");
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    wait_until(&mut runner, "the code shows ff8800", |runner| {
+        code_field(runner).text == "ff8800"
+    });
 
     assert_eq!(shown_characters(&runner), [NEW_TEXT]);
     assert_eq!(code_field(&runner).text, "ff8800");
@@ -328,12 +331,14 @@ fn hovering_the_swatch_shows_its_name_and_leaving_hides_it() {
     let center = swatch(&runner).center();
 
     runner.move_cursor((f64::from(center.0), f64::from(center.1)));
-    runner.poll(Duration::from_millis(15), Duration::from_millis(900));
-    assert!(tooltip_shown(&runner));
+    wait_until(&mut runner, "the name shown", |runner| {
+        shown_label_area(runner, TEXT_COLOR).is_some()
+    });
 
     runner.move_cursor(OUTSIDE);
-    runner.poll(Duration::from_millis(15), Duration::from_millis(900));
-    assert!(!tooltip_shown(&runner));
+    wait_until(&mut runner, "the name hidden", |runner| {
+        !tooltip_shown(runner)
+    });
 }
 
 fn updates_after(runner: &mut TestingRunner, events: Vec<PlatformEvent>) -> Vec<TreeUpdate> {
@@ -411,9 +416,11 @@ fn enter_in_the_code_field_returns_the_focus_to_the_text_object() {
     type_code(&mut runner, "00ff00");
 
     runner.press_key(Key::Named(NamedKey::Enter));
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    wait_for_the_text_focus(&mut runner);
     runner.write_text("x");
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    wait_until(&mut runner, "x in the text", |runner| {
+        shown_characters(runner) == [format!("{NEW_TEXT}x")]
+    });
 
     assert_eq!(shown_characters(&runner), [format!("{NEW_TEXT}x")]);
     assert_eq!(code_field(&runner).text, "#00ff00");
@@ -429,7 +436,9 @@ fn typing_after_the_picker_closes_goes_to_the_text_object() {
     click(&mut runner, swatch.center());
     click(&mut runner, (OUTSIDE.0 as f32, OUTSIDE.1 as f32));
     runner.write_text("x");
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    wait_until(&mut runner, "x in the text", |runner| {
+        shown_characters(runner) == [format!("{NEW_TEXT}x")]
+    });
 
     assert_eq!(shown_characters(&runner), [format!("{NEW_TEXT}x")]);
 }
@@ -469,7 +478,13 @@ fn open_picker_closes_when_a_modal_dialog_is_shown() {
     assert!(is_picker_open(&runner));
 
     menu_bar.press(MenuCommand::AppSettings);
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    wait_until(
+        &mut runner,
+        "the app settings shown and the picker closed",
+        |runner| {
+            label_area(runner, |text| text == "アプリの設定").is_some() && !is_picker_open(runner)
+        },
+    );
 
     assert!(label_area(&runner, |text| text == "アプリの設定").is_some());
     assert!(!is_picker_open(&runner));
