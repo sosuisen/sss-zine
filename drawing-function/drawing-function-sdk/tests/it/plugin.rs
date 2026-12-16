@@ -3,7 +3,7 @@ use std::sync::LazyLock;
 
 use drawing_function_host::{DrawFailure, Host, UsageFailure};
 use drawing_function_sdk::call::{self, Refusal};
-use drawing_function_sdk::{Arguments, ValidationError};
+use drawing_function_sdk::{Arguments, Frame, ValidationError};
 
 use crate::sample::Sample;
 use crate::values;
@@ -49,7 +49,7 @@ fn an_older_plugin_version_from_the_host_is_incompatible() {
         Err(UsageFailure::Incompatible)
     );
     assert_eq!(
-        host().draw("sample.wasm", 1, &values(3, 2.5, "dashed")),
+        host().draw("sample.wasm", 1, &values(3, 2.5, "dashed"), None),
         Err(DrawFailure::Incompatible)
     );
 }
@@ -59,9 +59,9 @@ fn an_older_plugin_version_from_the_host_is_incompatible() {
 fn draw_in_the_host_gives_the_same_svg_as_the_direct_call_of_the_rust_function() {
     let arguments = values(3, 2.5, "dashed");
 
-    let drawing = host().draw("sample.wasm", 2, &arguments).unwrap();
+    let drawing = host().draw("sample.wasm", 2, &arguments, None).unwrap();
 
-    assert_eq!(Ok(drawing.svg), call::draw::<Sample>(2, &arguments));
+    assert_eq!(Ok(drawing.svg), call::draw::<Sample>(2, &arguments, None));
     assert_eq!((drawing.size.width, drawing.size.height), (30.0, 10.0));
 }
 
@@ -77,23 +77,23 @@ fn the_host_draws_with_the_defaults_that_usage_gave() {
         .collect();
 
     let drawing = host
-        .draw("sample.wasm", usage.plugin_version, &defaults)
+        .draw("sample.wasm", usage.plugin_version, &defaults, None)
         .unwrap();
 
-    assert_eq!(Ok(drawing.svg), call::draw::<Sample>(2, &defaults));
+    assert_eq!(Ok(drawing.svg), call::draw::<Sample>(2, &defaults, None));
 }
 
 // 描画関数のバリデーションエラーは、フィールドの名前と文のまま、ホストに届く。
 #[test]
 fn the_validation_errors_reach_the_host_with_their_names_and_messages() {
     let arguments = values(11, 2.5, "dashed");
-    let Err(Refusal::Invalid(expected)) = call::draw::<Sample>(2, &arguments) else {
+    let Err(Refusal::Invalid(expected)) = call::draw::<Sample>(2, &arguments, None) else {
         panic!("the arguments were accepted");
     };
 
     assert_eq!(expected.len(), 2);
     assert_eq!(
-        host().draw("sample.wasm", 2, &arguments),
+        host().draw("sample.wasm", 2, &arguments, None),
         Err(DrawFailure::Invalid(expected))
     );
 }
@@ -102,10 +102,22 @@ fn the_validation_errors_reach_the_host_with_their_names_and_messages() {
 #[test]
 fn an_error_of_no_field_reaches_the_host() {
     assert_eq!(
-        host().draw("sample.wasm", 2, &values(3, 0.0, "solid")),
+        host().draw("sample.wasm", 2, &values(3, 0.0, "solid"), None),
         Err(DrawFailure::Invalid(vec![ValidationError {
             name: String::new(),
             message: "倍率が0では描けません。".to_string(),
         }]))
     );
+}
+
+// SDKで作ったプラグインは、ホストから受け取った枠の大きさで、描画関数のdraw_in_frameを呼ぶ。
+#[test]
+fn a_plugin_made_with_the_sdk_draws_in_the_frame_size_from_the_host() {
+    let arguments = values(3, 2.5, "dashed");
+    let frame = Frame::new(300, 200);
+
+    let drawing = host().draw("sample.wasm", 2, &arguments, frame).unwrap();
+
+    assert_eq!(Ok(drawing.svg), call::draw::<Sample>(2, &arguments, frame));
+    assert_eq!((drawing.size.width, drawing.size.height), (300.0, 200.0));
 }

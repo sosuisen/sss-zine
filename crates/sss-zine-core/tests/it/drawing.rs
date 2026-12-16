@@ -1,5 +1,5 @@
 use drawing_function_api::{
-    Argument, Field, FieldType, SvgSize, UsageInfo, ValidationError, Value,
+    Argument, Field, FieldType, FrameSize, SvgSize, UsageInfo, ValidationError, Value,
 };
 use sss_zine_core::{
     AddDrawingFailure, DrawFailure, Drawing, DrawingFields, DrawingFunction,
@@ -69,9 +69,9 @@ fn star_usage() -> UsageInfo {
     }
 }
 
-// `usage`が返ると、そのプラグインバージョンで、フィールドの初期値を引数にした`draw`を呼ぶエフェクトが返る。初期値のないseedには、選んだときの乱数が入る。
+// `usage`が返ると、そのプラグインバージョンで、フィールドの初期値を引数にした`draw`を呼ぶエフェクトが返る。枠はまだないので、枠の大きさは渡さない。初期値のないseedには、選んだときの乱数が入る。
 #[test]
-fn returned_usage_calls_draw_with_the_default_values() {
+fn returned_usage_calls_draw_with_the_default_values_and_no_frame_size() {
     let mut model = model_with_functions();
     model.handle(Event::DrawingFunctionChosen {
         plugin: STAR.to_owned(),
@@ -89,6 +89,7 @@ fn returned_usage_calls_draw_with_the_default_values() {
                 argument("points", Value::Integer(5)),
                 argument("seed", Value::Seed(7)),
             ],
+            frame: None,
         })]
     );
 }
@@ -421,9 +422,9 @@ pub(super) fn change_value(model: &mut Model, name: &str, value: Value) -> Vec<E
         })
 }
 
-// 入力欄の値が変わると、入力欄のすべての値を引数にして、描画オブジェクトのプラグインバージョンで`draw`を呼ぶエフェクトが返る。
+// 入力欄の値が変わると、入力欄のすべての値を引数にして、描画オブジェクトのプラグインバージョンと今の枠の大きさで`draw`を呼ぶエフェクトが返る。
 #[test]
-fn changed_value_calls_draw_with_all_the_values() {
+fn changed_value_calls_draw_with_all_the_values_and_the_current_frame_size() {
     let mut model = model_with_functions();
     add_drawing(&mut model, drawing(200., 100.));
 
@@ -438,6 +439,7 @@ fn changed_value_calls_draw_with_all_the_values() {
                 argument("points", Value::Integer(8)),
                 argument("seed", Value::Seed(7)),
             ],
+            frame: FrameSize::new(200, 100),
         })]
     );
 }

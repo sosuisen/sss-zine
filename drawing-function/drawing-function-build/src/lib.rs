@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 pub use cargo::component;
-pub use check::{Checked, argument_sets, check};
+pub use check::{Checked, argument_sets, check, frame_sizes};
 pub use failure::Failure;
 
 /// A plugin file that passed the checks and was written.
@@ -76,8 +76,8 @@ pub fn run(manifest_dir: &str, package: &str) -> ExitCode {
     match build(manifest_dir, package, &manifest_dir.join("dist")) {
         Ok(Built { path, checked }) => {
             println!(
-                "Drew \"{}\" with {} sets of arguments. It refused {} of them with validation errors.",
-                checked.name, checked.sets, checked.refused
+                "Drew \"{}\" with {} sets of arguments. It refused {} of them with validation errors. Drew it with the defaults in {} frame sizes.",
+                checked.name, checked.sets, checked.refused, checked.frames
             );
             println!("Wrote {}", path.display());
             ExitCode::SUCCESS
