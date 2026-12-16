@@ -5,6 +5,7 @@ use sss_zine_core::{
     AddDrawingFailure, DrawFailure, Drawing, DrawingFields, DrawingFunction,
     DrawingFunctionMetadata, DrawingObject, DrawingPanel, DrawingSelectedEvent, Effect, Event,
     FileEffect, Model, Object, ObjectId, SelectedEvent, Selection, UsageFailure,
+    without_plugin_extension,
 };
 
 use super::images::model_with_sheet;
@@ -229,6 +230,32 @@ fn menu_name_of_a_function_without_metadata_is_the_file_name_without_the_extensi
     });
 
     assert_eq!(names, ["other", "circle"]);
+}
+
+// プラグインの場所から外れるのは、末尾の小文字の`.wasm`だけである。フォルダーの名前は残る。末尾が`.wasm`でない場所は、そのままである。
+#[test]
+fn only_a_trailing_lower_case_extension_is_removed_from_the_place_of_a_plugin() {
+    let shown = [
+        "shapes/star.wasm",
+        "shapes/star",
+        "shapes/star.WASM",
+        "shapes/star.wasm.bak",
+        "a.wasm/star.wasm",
+        "star.wasm.wasm",
+    ]
+    .map(without_plugin_extension);
+
+    assert_eq!(
+        shown,
+        [
+            "shapes/star",
+            "shapes/star",
+            "shapes/star.WASM",
+            "shapes/star.wasm.bak",
+            "a.wasm/star",
+            "star.wasm",
+        ]
+    );
 }
 
 // 起動のときの一覧にない場所の描画関数を選ぶのは、契約の違反である。メニューは、一覧から作るためである。
