@@ -758,7 +758,7 @@ fn open_list_above_the_menu_is_shortened_to_start_inside_a_low_window() {
     assert!(list.height < 400., "{list:?}");
 }
 
-// フォントの一覧を開いたまま、OSのメニューバーの「アプリの設定...」でアプリの設定のダイアログを出すと、一覧は閉じる。ダイアログを閉じても、一覧は閉じたままである。
+// フォントの一覧を開いたまま、OSのメニューバーの「アプリの設定...」でアプリの設定のダイアログを出すと、一覧は閉じる。ダイアログを閉じると、フォーカスはテキストに戻り、一覧は閉じたままである。
 #[test]
 fn open_list_closes_when_a_modal_dialog_is_shown() {
     let dir = TempDir::new().unwrap();
