@@ -32,6 +32,7 @@ mod format_spacing;
 mod icon_buttons;
 mod leaving;
 mod menu_bar;
+mod menu_corners;
 mod mouse;
 mod object_panel;
 mod opening;
