@@ -96,7 +96,8 @@ pub struct DrawingFields {
     pub fields: Vec<Field>,
     /// The values in the inputs, one for each field.
     pub values: Vec<Value>,
-    /// Why the last `draw` with the values failed. [`None`] when it did not fail.
+    /// Why a `draw` failed. A later `draw` that succeeds clears it only when the values are the
+    /// arguments of the drawing. [`None`] when no `draw` failed.
     pub failure: Option<DrawFailure>,
 }
 
