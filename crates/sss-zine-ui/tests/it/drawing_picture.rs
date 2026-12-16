@@ -746,9 +746,9 @@ fn skia_takes_the_later_of_two_elements_with_the_same_id() {
     );
 }
 
-// Skiaは、`<style>`の要素、`<symbol>`、マーカー、`<feImage>`を描かない（ADR 014）。
+// Skiaは、`<style>`の要素、`<symbol>`、マーカー、要素を指す`<feImage>`を描かない（ADR 014）。`data:`の画像を持つ`<feImage>`は描く（ADR 016）。
 #[test]
-fn skia_does_not_draw_style_elements_symbols_markers_or_fe_images() {
+fn skia_does_not_draw_style_elements_symbols_markers_or_fe_images_of_elements() {
     for body in [
         r##"<style>rect{fill:#ff0000}</style><rect width="10" height="10"/>"##,
         r##"<symbol id="s"><rect width="10" height="10" fill="#ff0000"/></symbol><use xlink:href="#s"/>"##,
