@@ -3,7 +3,10 @@ use sss_zine_core::{ObjectId, RgbColor, ShadowBlur, ShadowOffset, TextSelectedEv
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
-    color_code::color_code_field_when, shown_text::use_shown_text, text_editor::is_field_key,
+    color_code::color_code_field_when,
+    rgb::{color_of, rgb_of},
+    shown_text::use_shown_text,
+    text_editor::is_field_key,
     text_target::TextTarget,
 };
 
@@ -11,6 +14,7 @@ const X: (&str, &str) = ("影の横のずれ", "横のずれ");
 const Y: (&str, &str) = ("影の縦のずれ", "縦のずれ");
 const BLUR: (&str, &str) = ("影のぼかし", "ぼかし");
 const COLOR: &str = "影の色のコード";
+const SHADOW_COLOR: &str = "影の色";
 const NAME_WIDTH: f32 = 72.;
 const FIELD_WIDTH: f32 = 64.;
 
@@ -63,6 +67,16 @@ impl Component for ShadowFields {
             }
         };
         let enabled = target.is_some();
+        let mut code = color;
+        let picker = self.selected.map(|(id, shadow)| {
+            ColorPicker::new(move |picked: Color| {
+                let picked = rgb_of(picked);
+                code.set(picked.to_hex());
+                send(TextSelectedEvent::ShadowColorChanged(picked));
+            })
+            .value(color_of(shadow.color()))
+            .key(id)
+        });
 
         rect()
             .spacing(6.)
@@ -91,7 +105,16 @@ impl Component for ShadowFields {
                 rect()
                     .horizontal()
                     .cross_align(Alignment::Center)
-                    .child(label().width(Size::px(NAME_WIDTH)).text("色"))
+                    .spacing(8.)
+                    .child(label().width(Size::px(NAME_WIDTH - 8.)).text("色"))
+                    .child(
+                        TooltipContainer::new(Tooltip::new_text(SHADOW_COLOR)).child(
+                            rect()
+                                .a11y_role(AccessibilityRole::Button)
+                                .a11y_alt(SHADOW_COLOR)
+                                .maybe_child(picker),
+                        ),
+                    )
                     .child(color_code_field_when(
                         COLOR,
                         color,
