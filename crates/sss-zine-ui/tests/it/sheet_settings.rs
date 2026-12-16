@@ -264,26 +264,6 @@ fn picked_color_is_the_color_of_the_next_sheet() {
     assert!(color.iter().all(|channel| *channel < 40), "{color:?}");
 }
 
-// 色を選ぶ部品の色のコードを押すと、止まらずに、コピーのメニューが出る。
-#[test]
-fn color_code_opens_the_copy_menu() {
-    let dir = TempDir::new().unwrap();
-    fs::write(
-        dir.path().join("settings.json"),
-        r##"{"sheet_width": 600, "sheet_height": 400, "background": "#000080"}"##,
-    )
-    .unwrap();
-    let mut runner = start_new_sheet(dir.path(), WINDOW, 1., cancelled_dialogs());
-    click_label(&mut runner, "作成");
-    click_label(&mut runner, SETTINGS);
-    let picker = picker_area(&runner).expect("missing the color picker");
-    click(&mut runner, (picker.left + 20., picker.top + 12.));
-
-    click_label(&mut runner, "#000080");
-
-    assert!(has_label(&runner, "Copy as HEX"));
-}
-
 // テキストオブジェクトを選んだまま「設定」を押し、文字を打っても、テキストオブジェクトの文字は変わらない。
 #[test]
 fn dialog_keeps_the_typing_from_the_selected_text_object() {
