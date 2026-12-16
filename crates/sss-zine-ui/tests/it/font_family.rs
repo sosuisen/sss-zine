@@ -2,7 +2,6 @@ use std::{
     fs,
     io::{Cursor, Write},
     path::{Path, PathBuf},
-    time::Duration,
 };
 
 use freya::prelude::*;
@@ -25,6 +24,7 @@ use super::sheet_view::{
 };
 use super::text::{add_sample_text, click, items, press_add_text};
 use super::typing::{compose, type_characters};
+use super::waiting::{settle, wait_for_the_text_focus, wait_until};
 
 const DEFAULT_FONT: &str = "既定のフォント";
 const TEXT_OBJECT: &str = "テキストのオブジェクト";
@@ -282,7 +282,6 @@ fn focus_returns_to_the_text_object_when_the_menu_is_closed() {
         }),
         ("escape", |runner| {
             runner.press_key(Key::Named(NamedKey::Escape));
-            runner.poll(Duration::from_millis(10), Duration::from_millis(300));
         }),
         ("click", |runner| {
             let sheet = sheet_area(runner);
@@ -296,7 +295,11 @@ fn focus_returns_to_the_text_object_when_the_menu_is_closed() {
         open_menu(&mut runner);
 
         close(&mut runner);
+        wait_for_the_text_focus(&mut runner);
         type_characters(&mut runner, "a");
+        wait_until(&mut runner, "a in the text", |runner| {
+            items(runner)[0].name == "テキストa"
+        });
 
         assert!(rows(&runner).is_empty(), "{name}");
         assert_eq!(items(&runner)[0].name, "テキストa", "{name}");
@@ -429,7 +432,7 @@ fn clicking_the_scrollbar_track_keeps_the_list_open() {
 
     runner.move_cursor(at);
     runner.click_cursor(at);
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    settle(&mut runner);
 
     assert!(!rows(&runner).is_empty());
 }
@@ -445,7 +448,9 @@ fn press_outside_the_list_closes_it() {
         f64::from(sheet.right() - 5.),
         f64::from(sheet.bottom() - 5.),
     ));
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    wait_until(&mut runner, "the list closed", |runner| {
+        rows(runner).is_empty()
+    });
 
     assert!(rows(&runner).is_empty());
 }
@@ -460,8 +465,11 @@ fn enter_or_space_closes_the_open_list() {
         open_menu(&mut runner);
 
         runner.press_key(key.clone());
-        runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+        wait_for_the_text_focus(&mut runner);
         type_characters(&mut runner, "a");
+        wait_until(&mut runner, "a in the text", |runner| {
+            items(runner)[0].name == "テキストa"
+        });
 
         assert!(rows(&runner).is_empty(), "{key:?}");
         assert_eq!(items(&runner)[0].name, "テキストa", "{key:?}");
@@ -478,7 +486,7 @@ fn arrow_keys_keep_the_list_open() {
         open_menu(&mut runner);
 
         runner.press_key(Key::Named(key));
-        runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+        settle(&mut runner);
 
         assert_eq!(rows(&runner).len(), 4, "{key:?}");
     }
@@ -662,7 +670,11 @@ fn box_area(runner: &TestingRunner) -> Area {
 fn choose_the_last_font_by_the_wheel(runner: &mut TestingRunner, list: Area) {
     let center = list.center();
     runner.scroll((f64::from(center.0), f64::from(center.1)), (0., -2000.));
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    wait_until(runner, "the last font inside the list", |runner| {
+        rows(runner)
+            .iter()
+            .any(|row| row.name == LAST_FONT && contains(list, row.area))
+    });
     let last = rows(runner)
         .into_iter()
         .find(|row| row.name == LAST_FONT)
@@ -762,12 +774,21 @@ fn open_list_closes_when_a_modal_dialog_is_shown() {
     assert_eq!(rows(&runner).len(), 4);
 
     menu_bar.press(MenuCommand::AppSettings);
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    wait_until(
+        &mut runner,
+        "the app settings shown and the list closed",
+        |runner| {
+            label_area(runner, |text| text == APP_SETTINGS).is_some() && rows(runner).is_empty()
+        },
+    );
 
     assert!(label_area(&runner, |text| text == APP_SETTINGS).is_some());
     assert!(rows(&runner).is_empty());
     runner.press_key(Key::Named(NamedKey::Escape));
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    wait_until(&mut runner, "the app settings closed", |runner| {
+        label_area(runner, |text| text == APP_SETTINGS).is_none()
+    });
+    wait_for_the_text_focus(&mut runner);
     assert!(label_area(&runner, |text| text == APP_SETTINGS).is_none());
     assert!(rows(&runner).is_empty());
 }
