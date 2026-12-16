@@ -46,8 +46,8 @@ fn added_text_has_a_frame_of_400_by_100_at_the_center_of_the_sheet() {
     model.handle(Event::AddTextPressed);
 
     let text = &texts_of(&model)[0];
-    assert_eq!((text.width(), text.height()), (400, 100));
-    assert_eq!((text.x(), text.y()), (300, 350));
+    assert_eq!((text.width(), text.height()), (400., 100.));
+    assert_eq!((text.x(), text.y()), (300., 350.));
 }
 
 // 台紙が枠より小さいとき、足されたテキストの枠は、台紙からはみ出して中央に置かれる。
@@ -59,7 +59,7 @@ fn added_text_is_centered_on_a_sheet_smaller_than_the_frame() {
     model.handle(Event::AddTextPressed);
 
     let text = &texts_of(&model)[0];
-    assert_eq!((text.x(), text.y()), (-100, -25));
+    assert_eq!((text.x(), text.y()), (-100., -25.));
 }
 
 // 足されたテキストのフォントサイズは、32pxである。
@@ -164,7 +164,7 @@ fn selected_text_moves_when_dragged() {
         .handle(SelectedEvent::Dragged { x: 12.4, y: -7.6 });
 
     let text = &texts_of(&model)[0];
-    assert_eq!((text.x(), text.y()), (12, -8));
+    assert_eq!((text.x(), text.y()), (12., -8.));
 }
 
 // テキストの枠は、左と上の辺を含み、右と下の辺を含まない。

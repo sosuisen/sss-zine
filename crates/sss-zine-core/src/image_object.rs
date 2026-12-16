@@ -1,6 +1,6 @@
 use image::RgbaImage;
 
-use crate::{BlendMode, Opacity, resize::Frame};
+use crate::{BlendMode, Opacity, Rotation, resize::Frame};
 use std::{
     path::{Path, PathBuf},
     sync::Arc,
@@ -17,15 +17,13 @@ pub struct ObjectId(pub(crate) u64);
 pub struct ImageObject {
     pub(crate) id: ObjectId,
     pub(crate) path: PathBuf,
-    pub(crate) width: u32,
-    pub(crate) height: u32,
-    pub(crate) x: i32,
-    pub(crate) y: i32,
+    pub(crate) frame: Frame,
     pub(crate) pixel_width: u32,
     pub(crate) pixel_height: u32,
     pub(crate) pixels: Arc<Vec<u8>>,
     pub(crate) opacity: Opacity,
     pub(crate) blend: BlendMode,
+    pub(crate) rotation: Rotation,
 }
 
 impl ImageObject {
@@ -48,27 +46,27 @@ impl ImageObject {
     }
 
     /// Returns the width in pixels of the sheet.
-    pub fn width(&self) -> u32 {
-        self.width
+    pub fn width(&self) -> f64 {
+        self.frame.width.pixels()
     }
 
     /// Returns the height in pixels of the sheet.
-    pub fn height(&self) -> u32 {
-        self.height
+    pub fn height(&self) -> f64 {
+        self.frame.height.pixels()
     }
 
     /// Returns the left edge in pixels from the left edge of the sheet.
     ///
     /// It can be negative.
-    pub fn x(&self) -> i32 {
-        self.x
+    pub fn x(&self) -> f64 {
+        self.frame.x.pixels()
     }
 
     /// Returns the top edge in pixels from the top edge of the sheet.
     ///
     /// It can be negative.
-    pub fn y(&self) -> i32 {
-        self.y
+    pub fn y(&self) -> f64 {
+        self.frame.y.pixels()
     }
 
     /// Returns the number of pixels in a row of the image.
@@ -96,19 +94,11 @@ impl ImageObject {
     }
 
     pub(crate) fn frame(&self) -> Frame {
-        Frame {
-            x: self.x,
-            y: self.y,
-            width: self.width,
-            height: self.height,
-        }
+        self.frame
     }
 
     pub(crate) fn set_frame(&mut self, frame: Frame) {
-        self.x = frame.x;
-        self.y = frame.y;
-        self.width = frame.width;
-        self.height = frame.height;
+        self.frame = frame;
     }
 }
 

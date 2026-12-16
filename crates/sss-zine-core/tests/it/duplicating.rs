@@ -220,11 +220,11 @@ fn duplicating_twice_duplicates_the_duplicate() {
     duplicate(&mut model);
 
     let objects = model.sheet().unwrap().objects();
-    let places: Vec<(i32, i32)> = objects[..3]
+    let places: Vec<(f64, f64)> = objects[..3]
         .iter()
         .map(|object| (object.x(), object.y()))
         .collect();
-    assert_eq!(places, [(40, 60), (56, 76), (72, 92)]);
+    assert_eq!(places, [(40., 60.), (56., 76.), (72., 92.)]);
     assert_eq!(model.selection(), Selection::ImageSelected(objects[2].id()));
 }
 
@@ -283,7 +283,8 @@ fn duplicate_near_the_largest_place_stops_at_it() {
     duplicate(&mut model);
 
     let copy = &model.sheet().unwrap().objects()[1];
-    assert_eq!((copy.x(), copy.y()), (i32::MAX, i32::MAX));
+    let largest = f64::from(i32::MAX);
+    assert_eq!((copy.x(), copy.y()), (largest, largest));
 }
 
 // 複製のあとに追加したオブジェクトも、ほかのどのオブジェクトとも違うIDを持つ。

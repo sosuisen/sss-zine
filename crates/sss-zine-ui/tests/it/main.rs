@@ -67,4 +67,5 @@ mod text_options;
 mod text_shadow_drawing;
 mod text_spacing_drawing;
 mod typing;
+mod waiting;
 mod zooming;

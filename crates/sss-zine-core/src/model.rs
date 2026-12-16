@@ -7,11 +7,13 @@ pub use drawings::SelectedDrawing;
 use crate::{
     AddDrawingFailure, BackgroundImage, BackgroundImageChoice, BackgroundPlacement, BlendMode,
     DrawingFunction, DrawingPanel, Effect, Event, FileEffect, ImageObject, ImageSelectedEvent,
-    Object, ObjectId, Opacity, RgbColor, ScreenEffect, SelectedEvent, Sheet, SheetSize, TextObject,
-    TextSelectedEvent,
+    Object, ObjectId, Opacity, RgbColor, Rotation, ScreenEffect, SelectedEvent, Sheet, SheetSize,
+    TextObject, TextSelectedEvent,
     drawing::PendingCall,
     extension::{PNG_EXTENSION, with_extension},
+    hundredths::Hundredths,
     image_object::{DecodedImage, decode},
+    resize::Frame,
     scroll::{ScrollAxis, ScrollBar},
     settings,
     text_format::TextFormat,
@@ -104,7 +106,7 @@ struct ChosenView {
 }
 
 const SHEET_MARGIN: f32 = 16.;
-const DUPLICATE_OFFSET: i32 = 16;
+const DUPLICATE_OFFSET: Hundredths = Hundredths::from_pixels(16);
 const VISIBLE_SHEET_EDGE: f32 = 50.;
 const DEFAULT_SAVE_NAME: &str = "無題.zine";
 const DEFAULT_EXPORT_NAME: &str = "無題.png";
@@ -452,7 +454,7 @@ impl Model {
                 return self.choose_drawing_function(plugin, random);
             }
             Event::UsageReturned(result) => return self.usage_returned(result),
-            Event::DrawReturned(result) => self.draw_returned(result),
+            Event::DrawReturned(result) => return self.draw_returned(result),
             Event::ObjectClicked(id) => self.click_object(id),
             Event::DrawingClicked { id, random } => return self.click_drawing(id, random),
             Event::ObjectReordered { id, to } => self.reorder_object(id, to),
@@ -915,14 +917,17 @@ impl Model {
         sheet.objects.push(Object::Image(ImageObject {
             id,
             path,
-            width: shown_width,
-            height: shown_height,
-            x: (center.0 - shown_width as f32 / 2.).round() as i32,
-            y: (center.1 - shown_height as f32 / 2.).round() as i32,
+            frame: Frame::whole(
+                (center.0 - shown_width as f32 / 2.).round() as i64,
+                (center.1 - shown_height as f32 / 2.).round() as i64,
+                i64::from(shown_width),
+                i64::from(shown_height),
+            ),
             pixel_width: width,
             pixel_height: height,
             pixels,
             opacity: Opacity::FULL,
+            rotation: Rotation::ZERO,
             blend: BlendMode::Normal,
         }));
         self.select(Selection::ImageSelected(id));
@@ -945,11 +950,14 @@ impl Model {
             color: self.last_text_color,
             format: self.last_text_format,
             shadow: self.last_text_shadow,
-            width: NEW_TEXT_WIDTH,
-            height: NEW_TEXT_HEIGHT,
-            x: (center.0 - NEW_TEXT_WIDTH as f32 / 2.).round() as i32,
-            y: (center.1 - NEW_TEXT_HEIGHT as f32 / 2.).round() as i32,
+            frame: Frame::whole(
+                (center.0 - NEW_TEXT_WIDTH as f32 / 2.).round() as i64,
+                (center.1 - NEW_TEXT_HEIGHT as f32 / 2.).round() as i64,
+                i64::from(NEW_TEXT_WIDTH),
+                i64::from(NEW_TEXT_HEIGHT),
+            ),
             opacity: Opacity::FULL,
+            rotation: Rotation::ZERO,
             blend: BlendMode::Normal,
         }));
         self.select(Selection::TextSelected(id));
@@ -1068,9 +1076,10 @@ impl Model {
             .expect("contract: the selected object is on the sheet");
         let mut copy = sheet.objects[index].clone();
         copy.set_id(copy_id);
+        let frame = copy.frame();
         copy.move_to(
-            copy.x().saturating_add(DUPLICATE_OFFSET),
-            copy.y().saturating_add(DUPLICATE_OFFSET),
+            Hundredths(frame.x.0 + DUPLICATE_OFFSET.0),
+            Hundredths(frame.y.0 + DUPLICATE_OFFSET.0),
         );
         let selection = match copy {
             Object::Image(_) => Some(Selection::ImageSelected(copy_id)),
@@ -1146,8 +1155,7 @@ impl SelectedObject<'_> {
     pub fn handle(&mut self, event: SelectedEvent) {
         match event {
             SelectedEvent::Dragged { x, y } => {
-                self.object_mut()
-                    .move_to(x.round() as i32, y.round() as i32);
+                self.object_mut().drag_to(x, y);
                 self.model.artist_acted();
             }
             SelectedEvent::DeselectPressed => {
@@ -1160,6 +1168,10 @@ impl SelectedObject<'_> {
             }
             SelectedEvent::BlendChanged(blend) => {
                 self.object_mut().set_blend(blend);
+                self.model.artist_acted();
+            }
+            SelectedEvent::RotationChanged(rotation) => {
+                self.object_mut().set_rotation(rotation);
                 self.model.artist_acted();
             }
         }
@@ -1201,7 +1213,7 @@ impl SelectedImage<'_> {
                 ratio,
             } => {
                 assert!(
-                    ratio.0 > 0 && ratio.1 > 0,
+                    ratio.0 >= 1. && ratio.1 >= 1.,
                     "contract: the ratio of a resize has no zero"
                 );
                 let image = self.image_mut();

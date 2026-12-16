@@ -2,7 +2,6 @@ use std::{
     fs,
     io::{Cursor, Write},
     path::{Path, PathBuf},
-    time::Duration,
 };
 
 use drawing_function_api::{Argument, Value};
@@ -29,6 +28,7 @@ use super::sheet_view::{
 };
 use super::text::{click, items, labelled_areas, press_add_text};
 use super::text_options::{buttons_in, press_top_options, top_options};
+use super::waiting::wait_until;
 
 const DIALOG: &str = "描画オプション";
 const DESCRIPTION: &str = "Does what the test asks for.";
@@ -892,9 +892,10 @@ fn open_color_panel_closes_when_a_modal_dialog_is_shown() {
     assert!(panel_area(&runner).is_some());
 
     menu_bar.press(MenuCommand::AppSettings);
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    wait_until(&mut runner, "the app settings", |runner| {
+        label_area(runner, |text| text == "アプリの設定").is_some()
+    });
 
-    assert!(label_area(&runner, |text| text == "アプリの設定").is_some());
     assert!(panel_area(&runner).is_none());
 }
 

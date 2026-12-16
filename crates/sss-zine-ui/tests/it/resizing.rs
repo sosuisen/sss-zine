@@ -492,9 +492,9 @@ fn width_changes_how_the_characters_wrap_and_height_does_not() {
 // 画面の上で枠の幅が24pxより小さいときは、上と下のハンドルは出ず、ほかの6つは出る。表示倍率100%の23pxと、50%の47pxで確かめる。
 #[test]
 fn top_and_bottom_handles_are_hidden_below_24_pixels_of_width_on_screen() {
-    for (width, scale) in [(23, 1.), (47, 0.5)] {
+    for (width, scale) in [(23., 1.), (47., 0.5)] {
         assert_eq!(
-            shown_handles(width, 100, scale),
+            shown_handles(width, 100., scale),
             [Right, Left, TopLeft, TopRight, BottomRight, BottomLeft],
             "{width} {scale}"
         );
@@ -504,9 +504,9 @@ fn top_and_bottom_handles_are_hidden_below_24_pixels_of_width_on_screen() {
 // 画面の上で枠の高さが24pxより小さいときは、左と右のハンドルは出ず、ほかの6つは出る。表示倍率100%の23pxと、50%の47pxで確かめる。
 #[test]
 fn left_and_right_handles_are_hidden_below_24_pixels_of_height_on_screen() {
-    for (height, scale) in [(23, 1.), (47, 0.5)] {
+    for (height, scale) in [(23., 1.), (47., 0.5)] {
         assert_eq!(
-            shown_handles(100, height, scale),
+            shown_handles(100., height, scale),
             [Top, Bottom, TopLeft, TopRight, BottomRight, BottomLeft],
             "{height} {scale}"
         );
@@ -516,7 +516,7 @@ fn left_and_right_handles_are_hidden_below_24_pixels_of_height_on_screen() {
 // 画面の上で枠の幅と高さがちょうど24pxのときは、8つのハンドルがすべて出る。表示倍率100%の24pxと、50%の48pxで確かめる。
 #[test]
 fn all_handles_are_shown_at_24_pixels_on_screen() {
-    for (size, scale) in [(24, 1.), (48, 0.5)] {
+    for (size, scale) in [(24., 1.), (48., 0.5)] {
         assert_eq!(
             shown_handles(size, size, scale),
             ResizeHandle::ALL,
@@ -529,7 +529,7 @@ fn all_handles_are_shown_at_24_pixels_on_screen() {
 #[test]
 fn only_the_corner_handles_are_shown_when_both_sides_are_below_24_pixels() {
     assert_eq!(
-        shown_handles(23, 23, 1.),
+        shown_handles(23., 23., 1.),
         [TopLeft, TopRight, BottomRight, BottomLeft]
     );
 }

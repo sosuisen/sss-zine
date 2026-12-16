@@ -9,6 +9,7 @@ use super::sheet_view::{
     Area, area_of, label_area, named_areas, painted_color, sheet_area, show_sheet,
 };
 use super::text::{add_sample_text, click, items, labelled_areas, text_areas};
+use super::waiting::wait_until;
 
 const ADD_SHAPE: &str = "図形を追加";
 const ADD_TEXT: &str = "テキストを追加";
@@ -265,13 +266,9 @@ fn folders_have_a_mark_at_the_right_end_of_their_rows() {
 
 fn wait_for_a_dark_color(runner: &mut TestingRunner, at: (f32, f32)) -> [u8; 3] {
     let is_dark = |color: [u8; 3]| color.iter().all(|&value| value < 128);
-    for _ in 0..50 {
-        if is_dark(painted_color(runner, at)) {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(20));
-        runner.sync_and_update();
-    }
+    wait_until(runner, &format!("a dark color at {at:?}"), |runner| {
+        is_dark(painted_color(runner, at))
+    });
     painted_color(runner, at)
 }
 

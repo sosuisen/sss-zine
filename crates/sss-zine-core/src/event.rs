@@ -4,8 +4,8 @@ use drawing_function_api::{UsageInfo, Value};
 
 use crate::{
     BackgroundImageChoice, BlendMode, DrawFailure, Drawing, DrawingFunction, FontSize, Leave,
-    LetterSpacing, LineHeight, ObjectId, Opacity, ResizeHandle, RgbColor, ShadowBlur, ShadowOffset,
-    SheetSize, TextAlign, UsageFailure, Zoom,
+    LetterSpacing, LineHeight, ObjectId, Opacity, ResizeHandle, RgbColor, Rotation, ShadowBlur,
+    ShadowOffset, SheetSize, TextAlign, UsageFailure, Zoom,
 };
 
 /// What the outside tells the model: what the artist did, and the answers to the effects.
@@ -150,8 +150,11 @@ pub enum Event {
     UsageReturned(Result<UsageInfo, UsageFailure>),
     /// The call that [`FileEffect::CallDraw`](crate::FileEffect::CallDraw) asked for returned.
     ///
-    /// While a drawing is being added, a drawing that came back is added at the center of the
-    /// sheet, on top of the other objects, and it is selected. Its frame has the size of the SVG.
+    /// While a drawing is being added, the first `draw` is called without a frame size. When it
+    /// comes back, the model makes the frame from the size of its SVG, and asks to draw again
+    /// with that frame size. When the second one comes back, the drawing is added at the center
+    /// of the sheet, on top of the other objects, and it is selected. It has the SVG of the
+    /// second `draw`, or the SVG of the first one when the second one failed.
     /// This event must arrive only after [`FileEffect::CallDraw`](crate::FileEffect::CallDraw).
     DrawReturned(Result<Drawing, DrawFailure>),
     /// The artist clicked a drawing in the object panel.
@@ -389,8 +392,8 @@ pub enum Event {
 pub enum SelectedEvent {
     /// The artist dragged the object.
     ///
-    /// The top left corner of the object moves to the point, in pixels of the sheet.
-    /// The point is rounded to whole pixels.
+    /// The top left corner of the object moves toward the point, in pixels of the sheet.
+    /// The object moves by whole pixels and keeps the fraction of its place.
     Dragged {
         /// The new left edge of the object.
         x: f32,
@@ -409,6 +412,10 @@ pub enum SelectedEvent {
     ///
     /// The selected object gets the blend mode.
     BlendChanged(BlendMode),
+    /// The artist gave an angle to the selected object.
+    ///
+    /// The selected object turns to the angle. Its place and size stay as they are.
+    RotationChanged(Rotation),
 }
 
 /// What the screen tells the selected image.
@@ -437,8 +444,8 @@ pub enum ImageSelectedEvent {
         /// The width and the height whose ratio a handle on a corner keeps.
         ///
         /// The screen sends the size of the image when the drag started.
-        /// Neither of them may be 0.
-        ratio: (u32, u32),
+        /// Both of them must be 1 or larger.
+        ratio: (f64, f64),
     },
     /// The artist dragged a handle of the image without keeping the ratio.
     ///
@@ -579,8 +586,8 @@ pub enum DrawingSelectedEvent {
         /// The width and the height whose ratio a handle on a corner keeps.
         ///
         /// The screen sends the size of the frame when the drag started.
-        /// Neither of them may be 0.
-        ratio: (u32, u32),
+        /// Both of them must be 1 or larger.
+        ratio: (f64, f64),
     },
     /// The artist dragged a handle of the drawing without keeping the ratio.
     ///
@@ -596,5 +603,17 @@ pub enum DrawingSelectedEvent {
         /// The new place of the top or the bottom side. A handle on the middle of the left
         /// or the right side does not use it.
         y: f32,
+    },
+    /// The artist released the handle that [`DrawingSelectedEvent::Resized`] or
+    /// [`DrawingSelectedEvent::ResizedFreely`] moved.
+    ///
+    /// When the size of the frame is not `from` and the drawing options panel shows the inputs,
+    /// the model asks to draw with the arguments of the drawing and the size of its frame, with
+    /// [`FileEffect::CallDraw`](crate::FileEffect::CallDraw). A frame larger than 16384 is passed
+    /// shrunk with its ratio until the longer side is 16384.
+    /// It can be sent whatever the drawing options panel shows.
+    ResizeEnded {
+        /// The width and the height of the frame when the drag started.
+        from: (f64, f64),
     },
 }

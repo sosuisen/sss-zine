@@ -350,7 +350,7 @@ enum Drag {
     Resize {
         handle: ResizeHandle,
         offset: (f32, f32),
-        ratio: (u32, u32),
+        ratio: (f64, f64),
     },
 }
 
@@ -546,7 +546,7 @@ impl SheetViewState {
             .dispatch(SelectedEvent::Dragged { x: to.0, y: to.1 });
     }
 
-    fn resize_selected(mut self, handle: ResizeHandle, to: (f32, f32), ratio: (u32, u32)) {
+    fn resize_selected(mut self, handle: ResizeHandle, to: (f32, f32), ratio: (f64, f64)) {
         let keeps_ratio =
             *self.moves.is_shift_held.peek() == self.store.peek().model().shift_keeps_ratio();
         if self.is_drawing_selected() {
@@ -623,6 +623,16 @@ impl SheetViewState {
             self.moves.pan_from.set_if_modified(None);
             if *self.drag.peek() == Some(Drag::Select) {
                 self.editing.release();
+            }
+            if let Some(Drag::Resize { ratio, .. }) = *self.drag.peek()
+                && self.is_drawing_selected()
+            {
+                send_to_drawing(
+                    self.store,
+                    self.dispatcher,
+                    self.dialogs,
+                    DrawingSelectedEvent::ResizeEnded { from: ratio },
+                );
             }
             self.drag.set_if_modified(None);
             end_panel_drag(self.panel_drag, self.store, self.dispatcher, self.dialogs);
