@@ -74,7 +74,7 @@ pub(crate) fn draw(
     arguments: &[Argument],
 ) -> Result<Drawing, DrawFailure> {
     load(host, root, location).map_err(|_| DrawFailure::Failed)?;
-    host.draw(location, plugin_version, arguments)
+    host.draw(location, plugin_version, arguments, None)
         .map(|drawing| Drawing {
             svg: drawing.svg,
             size: drawing.size,
