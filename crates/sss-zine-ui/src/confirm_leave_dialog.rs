@@ -37,10 +37,10 @@ impl Component for ConfirmLeaveDialog {
                     .child("キャンセル"),
             );
         top_overlay(
-            dialog_frame().child(
+            dialog_frame().width(Size::auto()).child(
                 rect()
                     .spacing(12.)
-                    .child(label().text(QUESTION))
+                    .child(label().max_lines(1).text(QUESTION))
                     .child(buttons),
             ),
         )
