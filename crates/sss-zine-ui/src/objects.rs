@@ -142,7 +142,7 @@ pub fn shown_handles(width: f64, height: f64, scale: f32) -> Vec<ResizeHandle> {
 }
 
 pub(crate) fn resize_handle(object: &Object, handle: ResizeHandle, scale: f32, layer: i16) -> Rect {
-    let (x, y) = object.handle_point(handle);
+    let (x, y) = object.turned(object.handle_point(handle));
     rect()
         .a11y_alt(handle_name(handle))
         .layer(layer)
