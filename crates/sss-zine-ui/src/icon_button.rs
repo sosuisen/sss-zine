@@ -18,6 +18,7 @@ pub(crate) enum Icon {
     Settings,
     Format,
     Fit,
+    Submenu,
 }
 
 impl Icon {
@@ -34,6 +35,7 @@ impl Icon {
             Self::Settings => include_bytes!("../assets/icons/settings.svg"),
             Self::Format => include_bytes!("../assets/icons/a-large-small.svg"),
             Self::Fit => include_bytes!("../assets/icons/maximize.svg"),
+            Self::Submenu => include_bytes!("../assets/icons/triangle-right.svg"),
         }
     }
 }
