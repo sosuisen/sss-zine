@@ -1,6 +1,13 @@
-use std::time::Duration;
+use std::{
+    path::{Path, PathBuf},
+    sync::{
+        Mutex,
+        mpsc::{Receiver, Sender, channel},
+    },
+    time::{Duration, Instant},
+};
 
-use drawing_function_preview::{model::Plugin, screen};
+use drawing_function_preview::{export::Exporter, model::Plugin, screen};
 use freya::prelude::*;
 use freya_testing::prelude::*;
 
@@ -66,16 +73,20 @@ fn show_in<T>(window: (f32, f32)) -> TestingRunner
 where
     T: drawing_function_sdk::Arguments + drawing_function_sdk::Draw + 'static,
 {
-    show_scaled::<T>(window, 1.)
+    show_scaled::<T>(window, 1., None)
 }
 
-fn show_scaled<T>(window: (f32, f32), scale: f64) -> TestingRunner
+fn show_scaled<T>(window: (f32, f32), scale: f64, exporter: Option<Exporter>) -> TestingRunner
 where
     T: drawing_function_sdk::Arguments + drawing_function_sdk::Draw + 'static,
 {
     let plugin = Plugin::of::<T>();
-    let (mut runner, ()) =
-        TestingRunner::new(move || screen(&plugin), window.into(), |_| (), scale);
+    let (mut runner, ()) = TestingRunner::new(
+        move || screen(&plugin, exporter.as_ref()),
+        window.into(),
+        |_| (),
+        scale,
+    );
     runner.poll(Duration::from_millis(10), Duration::from_millis(300));
     runner
 }
@@ -336,7 +347,7 @@ fn the_frame_of_a_tall_svg_fits_the_height_of_its_place() {
 // 画面の倍率が2倍のとき、比を保つ枠は、画面の画素にそろう。枠の線も、絵の端も、となりの色と混ざらない。
 #[test]
 fn the_frame_that_keeps_its_ratio_lies_on_the_pixels_of_the_screen_at_a_scale_of_two() {
-    let mut runner = show_scaled::<Sample>((WINDOW.0 * 2., WINDOW.1 * 2.), 2.);
+    let mut runner = show_scaled::<Sample>((WINDOW.0 * 2., WINDOW.1 * 2.), 2., None);
 
     retype(&mut runner, "数", "1");
 
@@ -601,7 +612,7 @@ fn fields_that_break_a_rule_of_the_api_are_reported_in_the_column() {
 // 画面の倍率が2倍のとき、絵は、画面の画素の数で描かれる。画面の1画素の幅の線が、混ざらずに描かれる。
 #[test]
 fn the_picture_is_drawn_with_the_pixels_of_the_screen_at_a_display_scale_of_two() {
-    let mut runner = show_scaled::<Sample>((864. * 2., WINDOW.1 * 2.), 2.);
+    let mut runner = show_scaled::<Sample>((864. * 2., WINDOW.1 * 2.), 2., None);
 
     let line = (924., 400.);
     assert_eq!(painted_color(&mut runner, line), BLUE);
@@ -772,4 +783,226 @@ fn an_svg_over_a_limit_of_the_host_is_reported_in_the_place_of_the_picture() {
     assert!(
         long.right() <= COLUMN_LEFT && deep.right() <= COLUMN_LEFT && heavy.right() <= COLUMN_LEFT
     );
+}
+
+const EXPORT_WINDOW: (f32, f32) = (WINDOW.0, WINDOW.1 * 2.);
+const REFUSED: &str = "Do not start with \"/\" or \"-\". Do not use \"..\", \"\\\" or \":\".";
+const BUILDING: &str = "Building. The first build can take minutes.";
+const WAIT: Duration = Duration::from_secs(10);
+
+struct Fake {
+    calls: Receiver<String>,
+    results: Sender<Result<PathBuf, String>>,
+}
+
+fn plugins() -> PathBuf {
+    Path::new("home")
+        .join(".sss-zine")
+        .join("drawing-functions")
+}
+
+fn show_export() -> (TestingRunner, Fake) {
+    let (called, calls) = channel();
+    let (results, waiting) = channel::<Result<PathBuf, String>>();
+    let waiting = Mutex::new(waiting);
+    let exporter = Exporter::new(plugins(), move |subfolder| {
+        let _ = called.send(subfolder.to_owned());
+        let result = waiting.lock().unwrap().recv();
+        result.unwrap_or_else(|_| Err("the test ended".to_owned()))
+    });
+    let runner = show_scaled::<Sample>(EXPORT_WINDOW, 1., Some(exporter));
+    (runner, Fake { calls, results })
+}
+
+fn export_area(runner: &TestingRunner) -> Area {
+    field_area(runner, "Export")
+}
+
+fn press_export(runner: &mut TestingRunner) {
+    let at = label_area(runner, "Export").center();
+    click(runner, at);
+}
+
+fn wait_for_label(runner: &mut TestingRunner, text: &str) -> Area {
+    let started = Instant::now();
+    while label_areas(runner, text).is_empty() && started.elapsed() < WAIT {
+        runner.poll(Duration::from_millis(10), Duration::from_millis(50));
+    }
+    label_area(runner, text)
+}
+
+fn assert_no_call(runner: &mut TestingRunner, fake: &Fake) {
+    runner.poll(Duration::from_millis(10), Duration::from_millis(100));
+    let call = fake.calls.recv_timeout(Duration::from_millis(200));
+    assert!(call.is_err(), "the exporter was called with {call:?}");
+}
+
+fn in_column(area: &Area) -> bool {
+    area.left >= COLUMN_LEFT && area.right() <= WINDOW.0 && area.width > 0. && area.height > 0.
+}
+
+// エクスポートの行は、右の列の中で、表示名より上にある。入力欄は空で、「Subfolder」という案内を出し、「Export」のボタンは入力欄の右にある。
+#[test]
+fn the_export_row_is_above_the_name_inside_the_column_with_the_button_right_of_the_entry() {
+    let (runner, _fake) = show_export();
+
+    let row = export_area(&runner);
+    let entry = entry(&runner, "Export");
+    let button = label_area(&runner, "Export");
+    assert!(in_column(&row), "{row:?}");
+    assert!(row.bottom() <= label_area(&runner, "見本").top, "{row:?}");
+    assert_eq!(entry.text, "Subfolder");
+    assert!(
+        in_column(&entry.area) && row.holds(&entry.area),
+        "{entry:?}",
+        entry = entry.area
+    );
+    assert!(row.holds(&button), "{button:?}");
+    assert!(entry.area.right() <= button.left, "{button:?}");
+    assert!(entry.area.width >= 100., "{entry:?}", entry = entry.area);
+}
+
+// エクスポートのない画面には、エクスポートの行がない。
+#[test]
+fn the_screen_without_an_exporter_has_no_export_row() {
+    let runner = show();
+
+    assert!(named_area(&runner, AccessibilityRole::Group, "Export").is_none());
+    assert!(label_areas(&runner, "Export").is_empty());
+}
+
+// 入力欄の下に、コピー先のフォルダーの全体のパスが出る。初めはプラグインのフォルダーで、入力に合わせて変わる。
+#[test]
+fn the_full_path_of_the_destination_is_under_the_entry_and_follows_the_typed_subfolder() {
+    let (mut runner, _fake) = show_export();
+    let first = label_area(&runner, &plugins().display().to_string());
+    assert!(
+        in_column(&first) && export_area(&runner).holds(&first),
+        "{first:?}"
+    );
+    assert!(
+        entry(&runner, "Export").area.bottom() <= first.top,
+        "{first:?}"
+    );
+
+    retype(&mut runner, "Export", "shapes/stars");
+
+    let folder = plugins().join("shapes").join("stars");
+    let shown = label_area(&runner, &folder.display().to_string());
+    assert!(
+        in_column(&shown) && export_area(&runner).holds(&shown),
+        "{shown:?}"
+    );
+    assert!(
+        entry(&runner, "Export").area.bottom() <= shown.top,
+        "{shown:?}"
+    );
+    assert!(label_areas(&runner, &plugins().display().to_string()).is_empty());
+}
+
+// 断られるエクスポート先では、パスの代わりにエラーの文が出て、ボタンを押しても、エクスポートは呼ばれない。直すと、パスに戻り、ボタンが効く。
+#[test]
+fn a_refused_destination_shows_an_error_and_its_button_does_not_call_the_exporter() {
+    let (mut runner, fake) = show_export();
+
+    retype(&mut runner, "Export", "../stars");
+
+    let error = label_area(&runner, REFUSED);
+    assert!(
+        in_column(&error) && export_area(&runner).holds(&error),
+        "{error:?}"
+    );
+    assert!(
+        entry(&runner, "Export").area.bottom() <= error.top,
+        "{error:?}"
+    );
+    assert!(export_area(&runner).bottom() <= label_area(&runner, "見本").top);
+    press_export(&mut runner);
+    assert_no_call(&mut runner, &fake);
+    assert!(label_areas(&runner, BUILDING).is_empty());
+
+    retype(&mut runner, "Export", "stars");
+
+    assert!(label_areas(&runner, REFUSED).is_empty());
+    label_area(&runner, &plugins().join("stars").display().to_string());
+    press_export(&mut runner);
+    assert_eq!(fake.calls.recv_timeout(WAIT).unwrap(), "stars");
+}
+
+// 「Export」を押すと、入力したサブフォルダーでエクスポートが1回呼ばれ、終わるまでビルド中の文が出る。その間は、ボタンを押しても2回目は始まらない。成功すると、コピーしたファイルの全体のパスが出て、ボタンがまた効く。
+#[test]
+fn pressing_export_calls_the_exporter_once_and_shows_building_and_then_the_copied_file() {
+    let (mut runner, fake) = show_export();
+    retype(&mut runner, "Export", "shapes/stars");
+
+    press_export(&mut runner);
+
+    assert_eq!(fake.calls.recv_timeout(WAIT).unwrap(), "shapes/stars");
+    let building = wait_for_label(&mut runner, BUILDING);
+    assert!(
+        in_column(&building) && export_area(&runner).holds(&building),
+        "{building:?}"
+    );
+    press_export(&mut runner);
+    assert_no_call(&mut runner, &fake);
+
+    let file = plugins().join("shapes").join("stars").join("sample.wasm");
+    fake.results.send(Ok(file.clone())).unwrap();
+
+    let done = wait_for_label(&mut runner, &format!("Exported to {}", file.display()));
+    assert!(
+        in_column(&done) && export_area(&runner).holds(&done),
+        "{done:?}"
+    );
+    assert!(label_areas(&runner, BUILDING).is_empty());
+    assert!(export_area(&runner).bottom() <= label_area(&runner, "見本").top);
+    assert_no_call(&mut runner, &fake);
+    press_export(&mut runner);
+    assert_eq!(fake.calls.recv_timeout(WAIT).unwrap(), "shapes/stars");
+}
+
+// エクスポートが失敗すると、その理由が出る。長い理由は、列の幅の中で折り返す。ボタンは、また効く。
+#[test]
+fn a_failed_export_shows_its_reason_wrapped_inside_the_column() {
+    let (mut runner, fake) = show_export();
+    let reason = format!(
+        "cargo wasm failed.\n{}",
+        "error: could not compile ".repeat(8)
+    );
+
+    press_export(&mut runner);
+    assert_eq!(fake.calls.recv_timeout(WAIT).unwrap(), "");
+    let building = wait_for_label(&mut runner, BUILDING);
+    fake.results.send(Err(reason.clone())).unwrap();
+
+    let failed = wait_for_label(&mut runner, &reason);
+    assert!(
+        in_column(&failed) && export_area(&runner).holds(&failed),
+        "{failed:?}"
+    );
+    assert!(
+        failed.height > building.height * 3.,
+        "{failed:?} {building:?}"
+    );
+    assert!(label_areas(&runner, BUILDING).is_empty());
+    assert!(export_area(&runner).bottom() <= label_area(&runner, "見本").top);
+    press_export(&mut runner);
+    assert_eq!(fake.calls.recv_timeout(WAIT).unwrap(), "");
+}
+
+// 画面が描き直される前に「Export」を2回押しても、エクスポートは1回しか始まらない。
+#[test]
+fn two_presses_before_the_screen_is_drawn_again_start_one_export() {
+    let (mut runner, fake) = show_export();
+    let at = label_area(&runner, "Export").center();
+    let at = (f64::from(at.0), f64::from(at.1));
+
+    for _ in 0..2 {
+        runner.press_cursor(at);
+        runner.release_cursor(at);
+    }
+    runner.poll(Duration::from_millis(10), Duration::from_millis(100));
+
+    assert_eq!(fake.calls.recv_timeout(WAIT).unwrap(), "");
+    assert_no_call(&mut runner, &fake);
 }
