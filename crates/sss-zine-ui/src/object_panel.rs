@@ -19,6 +19,7 @@ use crate::{
     drawing_picture::{BitmapLimit, Place},
     icon_button::{Icon, IconButton, icon},
     location_of,
+    object_options::ObjectOptions,
     objects::{ImageHandles, SELECTION_COLOR},
     random_number, send,
 };
@@ -34,6 +35,7 @@ pub(crate) struct PanelState {
     pub(crate) clock: State<Clock>,
     pub(crate) is_settings: State<bool>,
     pub(crate) shape_menu: ShapeMenuState,
+    pub(crate) options: ObjectOptions,
 }
 
 impl PanelState {
@@ -166,7 +168,14 @@ pub(crate) fn object_panel(
                         ),
                         Object::Text(text) => (
                             text.text().to_owned(),
-                            text_item(text, OptionsButton.into_element(), delete),
+                            text_item(
+                                text,
+                                OptionsButton {
+                                    options: panel.options,
+                                }
+                                .into_element(),
+                                delete,
+                            ),
                         ),
                         Object::Drawing(drawing) => (
                             drawing.plugin().to_owned(),
@@ -443,11 +452,14 @@ impl Component for DeleteButton {
 const OPTIONS: &str = "オプション";
 
 #[derive(PartialEq)]
-struct OptionsButton;
+struct OptionsButton {
+    options: ObjectOptions,
+}
 
 impl Component for OptionsButton {
     fn render(&self) -> impl IntoElement {
         let mut is_hovered = use_state(|| false);
+        let options = self.options;
         let background = if *is_hovered.read() {
             (95, 95, 95)
         } else {
@@ -464,7 +476,10 @@ impl Component for OptionsButton {
             .on_pointer_over(move |_| is_hovered.set_if_modified(true))
             .on_pointer_out(move |_| is_hovered.set_if_modified(false))
             .on_pointer_down(|event: Event<PointerEventData>| event.stop_propagation())
-            .on_press(|event: Event<PressEventData>| event.stop_propagation())
+            .on_press(move |event: Event<PressEventData>| {
+                event.stop_propagation();
+                options.open();
+            })
             .child(icon(Icon::Options, DELETE_ICON_SIZE));
         TooltipContainer::new(Tooltip::new_text(OPTIONS))
             .position(AttachedPosition::Left)
