@@ -129,14 +129,7 @@ impl Component for SheetView {
                 is_open: is_menu_open,
             }))
             .child(work_area(
-                toolbar(
-                    model,
-                    store,
-                    dispatcher,
-                    dialogs,
-                    self.new_sheet,
-                    text_tools,
-                ),
+                toolbar(model, store, dispatcher, dialogs, self.new_sheet),
                 sheet_area(view, model, sheet, &handles, &text_focuses),
                 object_panel(model, &handles, panel, store, dispatcher, dialogs),
             ))
