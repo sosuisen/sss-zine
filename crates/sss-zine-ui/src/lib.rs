@@ -10,6 +10,7 @@ mod background;
 mod background_image_dialog;
 mod clock;
 mod color_code;
+mod color_panel;
 mod color_swatch;
 mod confirm_leave_dialog;
 mod drawing_menu;

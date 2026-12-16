@@ -418,9 +418,6 @@ fn swatch(runner: &TestingRunner, name: &str) -> Area {
         .unwrap_or_else(|| panic!("missing the swatch: {name}"))
 }
 
-const POPUP_WIDTH: f32 = 220.;
-const COLOR_AREA_HEIGHT: f32 = 140.;
-
 trait Point {
     fn at(&self, x: f32, y: f32) -> (f32, f32);
 }
@@ -432,21 +429,8 @@ impl Point for Area {
 }
 
 fn color_area(runner: &TestingRunner) -> Area {
-    let popup = runner
-        .find(|node, element| {
-            Rect::try_downcast(element)
-                .filter(|_| (node.layout().area.width() - POPUP_WIDTH).abs() < 0.5)
-                .map(|_| area_of(&node))
-        })
-        .expect("the color picker is not open");
-    runner
-        .find(|node, element| {
-            let area = area_of(&node);
-            Rect::try_downcast(element)
-                .filter(|_| (area.height - COLOR_AREA_HEIGHT).abs() < 0.5 && inside(popup, area))
-                .map(|_| area)
-        })
-        .expect("missing the area of colors")
+    super::color_panel::panel_area(runner).expect("the color picker is not open");
+    group_area(runner, "彩度と明度").expect("missing the area of colors")
 }
 
 // colorの欄は、色を選ぶ部品である。色を選ぶと、赤、緑、青が選んだ色になり、不透明度は今の値のまま、引数が変わる。

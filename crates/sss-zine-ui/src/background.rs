@@ -4,16 +4,16 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
     CONTROL_BORDER_COLOR, FileDialogs,
-    color_swatch::CurrentColorPicker,
+    color_panel::{ColorPanel, PanelColor},
     icon_button::{Icon, IconButton},
     objects::{ImageHandles, background_image_view, sheet_paper},
-    rgb::rgb_of,
+    rgb::{color_of, rgb_of},
     send,
 };
 
 const PICKER: &str = "背景色の選択";
 
-pub(crate) fn background_picker(value: Color, on_change: impl FnMut(Color) + 'static) -> Rect {
+pub(crate) fn background_picker(value: Color, mut on_change: impl FnMut(Color) + 'static) -> Rect {
     rect()
         .a11y_role(AccessibilityRole::Group)
         .a11y_alt(PICKER)
@@ -24,7 +24,10 @@ pub(crate) fn background_picker(value: Color, on_change: impl FnMut(Color) + 'st
                 .width(1.)
                 .alignment(BorderAlignment::Outer),
         )
-        .child(CurrentColorPicker::new(value, on_change))
+        .child(ColorPanel::new(
+            PanelColor::opaque(rgb_of(value)),
+            move |picked: PanelColor| on_change(color_of(picked.rgb)),
+        ))
 }
 
 pub(crate) fn choose_background(

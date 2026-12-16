@@ -5,6 +5,7 @@ use sss_zine_core::RgbColor;
 use sss_zine_ui::{AppExit, MenuBar, MenuCommand};
 use tempfile::TempDir;
 
+use super::color_panel::{panel_area, square_at};
 use super::format_shadow::{input, saved_one, show_one, type_into};
 use super::format_spacing::dialog_area;
 use super::sheet_view::{
@@ -17,7 +18,7 @@ const SHADOW_COLOR: &str = "影の色";
 const COLOR_CODE: &str = "影の色のコード";
 const GREY: [u8; 3] = [0x99, 0x99, 0x99];
 const RED: [u8; 3] = [200, 30, 40];
-const PICKER_WIDTH: f32 = 220.;
+const HEX: &str = "HEX";
 
 fn swatch(runner: &TestingRunner) -> Area {
     runner
@@ -31,22 +32,11 @@ fn swatch(runner: &TestingRunner) -> Area {
 }
 
 fn picker(runner: &TestingRunner) -> Option<Area> {
-    let code = label_area(runner, |text| text.starts_with('#') && text.len() == 7)?;
-    runner
-        .find_many(|node, _| {
-            let area = area_of(&node);
-            (area.width == PICKER_WIDTH && area.contains(code.center())).then_some(area)
-        })
-        .into_iter()
-        .next()
+    panel_area(runner)
 }
 
 pub(super) fn picker_code(runner: &TestingRunner) -> Option<String> {
-    runner.find(|_, element| {
-        Label::try_downcast(element)
-            .filter(|label| label.text.starts_with('#') && label.text.len() == 7)
-            .map(|label| label.text.to_string())
-    })
+    panel_area(runner).map(|_| input(runner, HEX).text)
 }
 
 fn press_title(runner: &mut TestingRunner) {
@@ -81,9 +71,10 @@ fn picked_color_changes_the_shadow_color_and_the_code_field() {
     let (mut runner, saved) = show_one(&dir);
     let swatch = swatch(&runner);
     click(&mut runner, swatch.center());
-    let picker = picker(&runner).expect("the picker is not open");
+    picker(&runner).expect("the picker is not open");
 
-    click(&mut runner, (picker.right() - 18., picker.top + 18.));
+    let at = square_at(&runner, (0.95, 0.05));
+    click(&mut runner, at);
 
     let shown = RgbColor::parse(&input(&runner, COLOR_CODE).text).unwrap();
     assert!(
@@ -157,7 +148,7 @@ fn shadow_picker_opens_inside_a_low_window_and_is_pressed() {
         picker.top >= 0. && picker.bottom() <= window.1,
         "{picker:?} {window:?}"
     );
-    let at = (picker.right() - 18., picker.top + 18.);
+    let at = square_at(&runner, (0.95, 0.05));
     let painted = painted_color(&mut runner, at);
     assert!(is_reddish(painted), "{painted:?} at {at:?}");
     click(&mut runner, at);
@@ -202,7 +193,7 @@ fn picker_starts_from_the_typed_shadow_color() {
     let swatch = swatch(&runner);
     click(&mut runner, swatch.center());
 
-    assert_eq!(picker_code(&runner).as_deref(), Some("#0000FF"));
+    assert_eq!(picker_code(&runner).as_deref(), Some("#0000ff"));
 }
 
 // 色を選ぶ部品で続けて2回色を選んでも、部品は開いたままで、部品の中の色のコードは、色のコードの欄と同じである。
@@ -212,12 +203,14 @@ fn picker_stays_open_and_follows_the_picks() {
     let (mut runner, _) = show_one(&dir);
     let swatch = swatch(&runner);
     click(&mut runner, swatch.center());
-    let picker = picker(&runner).expect("the picker is not open");
+    picker(&runner).expect("the picker is not open");
 
-    click(&mut runner, (picker.right() - 18., picker.top + 18.));
-    click(&mut runner, (picker.left + 18., picker.top + 130.));
+    let at = square_at(&runner, (0.95, 0.05));
+    click(&mut runner, at);
+    let at = square_at(&runner, (0.05, 0.9));
+    click(&mut runner, at);
 
-    let code = input(&runner, COLOR_CODE).text.to_uppercase();
+    let code = input(&runner, COLOR_CODE).text;
     assert_eq!(picker_code(&runner), Some(code));
 }
 
@@ -228,8 +221,9 @@ fn picker_starts_from_the_first_color_typed_back_after_a_pick() {
     let (mut runner, _) = show_one(&dir);
     let swatch = swatch(&runner);
     click(&mut runner, swatch.center());
-    let picker = picker(&runner).expect("the picker is not open");
-    click(&mut runner, (picker.right() - 18., picker.top + 18.));
+    picker(&runner).expect("the picker is not open");
+    let at = square_at(&runner, (0.95, 0.05));
+    click(&mut runner, at);
     press_title(&mut runner);
 
     type_into(&mut runner, COLOR_CODE, "999999");

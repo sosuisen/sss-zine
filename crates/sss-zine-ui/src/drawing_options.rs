@@ -1,12 +1,14 @@
 use drawing_function_api::{ChoiceItem, Field, FieldType, Value};
 use freya::prelude::*;
 use sss_zine_core::{
-    DrawFailure, DrawingObject, DrawingPanel, DrawingSelectedEvent, Model, ObjectId, Selection,
+    DrawFailure, DrawingObject, DrawingPanel, DrawingSelectedEvent, Model, ObjectId, RgbColor,
+    RgbaColor, Selection,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
     FileDialogs,
+    color_panel::{ColorPanel, PanelColor},
     floating_dialog::{DialogPlace, floating_dialog},
     object_options::ObjectOptions,
     objects::SELECTION_COLOR,
@@ -311,31 +313,25 @@ fn random_button(sender: ValueSender) -> Button {
 }
 
 fn color(id: ObjectId, name: &str, value: &Value, sender: ValueSender) -> Rect {
-    let code = match value {
-        Value::Color(code) => code.clone(),
-        _ => String::new(),
-    };
-    let opacity = code.get(6..8).unwrap_or("FF").to_owned();
-    let shown = code
-        .get(..6)
-        .and_then(|rgb| u32::from_str_radix(rgb, 16).ok())
-        .map_or(Color::WHITE, |rgb| {
-            let [_, red, green, blue] = rgb.to_be_bytes();
-            Color::from_rgb(red, green, blue)
-        });
+    let shown = match value {
+        Value::Color(code) => RgbaColor::parse(code).ok(),
+        _ => None,
+    }
+    .unwrap_or(RgbaColor::new(RgbColor::WHITE, u8::MAX));
     rect()
         .a11y_role(AccessibilityRole::Button)
         .a11y_alt(name.to_owned())
         .child(
-            ColorPicker::new(move |picked: Color| {
-                sender.send(Value::Color(format!(
-                    "{:02X}{:02X}{:02X}{opacity}",
-                    picked.r(),
-                    picked.g(),
-                    picked.b()
-                )));
-            })
-            .value(shown)
+            ColorPanel::new(
+                PanelColor {
+                    rgb: shown.rgb(),
+                    alpha: Some(shown.alpha()),
+                },
+                move |picked: PanelColor| {
+                    let code = RgbaColor::new(picked.rgb, picked.alpha.unwrap_or(u8::MAX)).to_hex();
+                    sender.send(Value::Color(code[1..].to_uppercase()));
+                },
+            )
             .key(id),
         )
 }
