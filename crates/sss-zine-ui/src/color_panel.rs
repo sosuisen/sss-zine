@@ -624,6 +624,8 @@ impl Component for ChannelRow {
             .child(label().width(Size::px(LABEL_WIDTH)).text(name))
             .child(
                 rect()
+                    .a11y_role(AccessibilityRole::Slider)
+                    .a11y_alt(format!("{name}のスライダー"))
                     .width(Size::flex(1.))
                     .height(Size::px(BAR_HEIGHT))
                     .on_sized(move |event: Event<SizedEventData>| area.set_if_modified(event.area))
