@@ -85,6 +85,15 @@ fn resize_of_a_drawing_with_a_ratio_of_zero_breaks_the_contract() {
     );
 }
 
+// 比の幅か高さが1より小さいリサイズのイベントも、契約の違反である。枠の幅と高さは1px以上なので、画面は1より小さい値を送らない。
+#[test]
+#[should_panic(expected = "contract")]
+fn resize_of_a_drawing_with_a_ratio_below_1_breaks_the_contract() {
+    let (mut model, _) = model_with_a_drawing();
+
+    resize(&mut model, ResizeHandle::BottomRight, (0., 0.), (200., 0.5));
+}
+
 fn opened_without_the_plugin() -> Model {
     let (mut model, _) = model_with_a_drawing();
     let bytes = saved(&mut model);
