@@ -14,6 +14,9 @@ const OPTIONS: &str = "描画オプションパネル";
 const RANDOM: &str = "ランダム";
 const ROW_HEIGHT: f32 = 28.;
 const SHOWN_ROWS: usize = 6;
+const RANGE_SPACING: f32 = 8.;
+const RANGE_SIZE: f32 = 13.;
+const RANGE_COLOR: (u8, u8, u8) = (110, 110, 110);
 const COULD_NOT_DRAW: &str = "描けませんでした";
 const MISSING: &str = "プラグインが見つかりません";
 const UNUSABLE: &str = "使えないプラグインです";
@@ -149,11 +152,27 @@ impl Component for FieldInput {
             .a11y_alt(self.field.label.clone())
             .width(Size::fill())
             .spacing(4.)
-            .child(label().text(self.field.label.clone()))
+            .child(label_row(&self.field))
             .child(input)
             .maybe_child(is_seed.then(|| random_button(sender)))
             .children(self.errors.iter().map(|message| error_label(message)))
     }
+}
+
+fn label_row(field: &Field) -> Rect {
+    rect()
+        .horizontal()
+        .width(Size::fill())
+        .content(Content::Flex)
+        .cross_align(Alignment::Center)
+        .spacing(RANGE_SPACING)
+        .child(label().width(Size::flex(1.)).text(field.label.clone()))
+        .maybe_child(
+            field
+                .field_type
+                .range_text()
+                .map(|range| label().color(RANGE_COLOR).font_size(RANGE_SIZE).text(range)),
+        )
 }
 
 impl FieldInput {
