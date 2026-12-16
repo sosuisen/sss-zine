@@ -1,7 +1,7 @@
 use drawing_function_api::{FrameSize, Value};
 use sss_zine_core::{
-    DrawingPanel, DrawingSelectedEvent, Effect, Event, FileEffect, Model, ResizeHandle,
-    UsageFailure,
+    DrawFailure, DrawingPanel, DrawingSelectedEvent, Effect, Event, FileEffect, Model,
+    ResizeHandle, UsageFailure,
 };
 
 use super::drawing::{
@@ -292,6 +292,56 @@ fn opened_with_a_failed_usage(failure: UsageFailure) -> Model {
     click_drawing(&mut opened, id, 9);
     opened.handle(Event::UsageReturned(Err(failure)));
     opened
+}
+
+// ハンドルを離したときの`draw`が成功すると、描画オブジェクトのSVGが替わる。SVGの大きさが違っても、枠は離したときの大きさのままである。
+#[test]
+fn successful_draw_at_the_release_replaces_the_svg_but_not_the_frame() {
+    let (mut model, added) = model_with_a_drawing();
+    resize(&mut model, ResizeHandle::Right, (640., 0.), (200, 100));
+    release(&mut model, (200, 100));
+
+    let effects = model.handle(Event::DrawReturned(Ok(drawing(50., 60.))));
+
+    assert_eq!(effects, []);
+    assert_eq!(frames(&model), [(400, 350, 240, 100)]);
+    let [drawn] = &drawings_of(&model)[..] else {
+        panic!("one drawing");
+    };
+    assert_eq!(drawn.svg(), Some(svg(50, 60).as_str()));
+    assert_eq!(drawn.arguments(), added.arguments());
+}
+
+// ハンドルを離したときの`draw`が失敗すると、パネルにエラーが出る。描画オブジェクトの引数とSVGは変わらず、枠は離したときの大きさのままである。
+#[test]
+fn failed_draw_at_the_release_shows_the_failure_and_keeps_the_svg_and_the_frame() {
+    let (mut model, added) = model_with_a_drawing();
+    resize(&mut model, ResizeHandle::Right, (640., 0.), (200, 100));
+    release(&mut model, (200, 100));
+
+    model.handle(Event::DrawReturned(Err(DrawFailure::Failed)));
+
+    assert_eq!(frames(&model), [(400, 350, 240, 100)]);
+    let [kept] = &drawings_of(&model)[..] else {
+        panic!("one drawing");
+    };
+    assert_eq!(kept.svg(), added.svg());
+    assert_eq!(kept.arguments(), added.arguments());
+    let Some(DrawingPanel::Fields(inputs)) = model.drawing_panel() else {
+        panic!("the panel shows the inputs");
+    };
+    assert_eq!(inputs.failure, Some(DrawFailure::Failed));
+}
+
+// 16384を超える枠でハンドルを離すと、値を変えたときと同じく、比を保って長い辺を16384に縮めた大きさで`draw`を呼ぶ。
+#[test]
+fn release_of_a_frame_larger_than_16384_carries_the_frame_shrunk_to_16384() {
+    let (mut model, _) = model_with_a_drawing();
+    resize(&mut model, ResizeHandle::Right, (40_400., 0.), (200, 100));
+
+    let effects = release(&mut model, (200, 100));
+
+    assert_eq!(frames_of_draws(&effects), [FrameSize::new(16384, 41)]);
 }
 
 fn frames_of_draws(effects: &[Effect]) -> Vec<Option<FrameSize>> {
