@@ -827,7 +827,7 @@ fn sheet_rect(
         .maybe_child(background_image_view(sheet, handles, scale))
         .children(sheet.objects().iter().enumerate().map(|(index, object)| {
             let layer = object_layer(index);
-            let look = Look::of(object, scale);
+            let look = Look::of(object);
             match object {
                 Object::Image(image) => {
                     with_look(image_view(image, handles.of(image), scale, layer), look)
