@@ -15,7 +15,9 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 use crate::{
     BackgroundImage, BackgroundPlacement, BlendMode, DrawingObject, ImageObject, LetterSpacing,
     LineHeight, Object, ObjectId, Opacity, RgbColor, Sheet, SheetSize, TextAlign, TextObject,
+    hundredths::Hundredths,
     image_object::DecodedImage,
+    resize::Frame,
     text_format::TextFormat,
     text_shadow::{ShadowBlur, ShadowOffset, TextShadow},
 };
@@ -258,10 +260,10 @@ pub(crate) fn write_zine(sheet: &Sheet) -> Vec<u8> {
                     png_of(image.pixels(), image.pixel_width(), image.pixel_height()),
                 ));
                 ObjectEntry::Image {
-                    x: image.x(),
-                    y: image.y(),
-                    width: image.width(),
-                    height: image.height(),
+                    x: whole(image.frame.x) as i32,
+                    y: whole(image.frame.y) as i32,
+                    width: whole(image.frame.width) as u32,
+                    height: whole(image.frame.height) as u32,
                     file,
                     name: image.file_name(),
                     look: LookEntry::of(object),
@@ -271,10 +273,10 @@ pub(crate) fn write_zine(sheet: &Sheet) -> Vec<u8> {
                 let file = format!("drawings/{}.svg", drawings.len() + 1);
                 drawings.push((file.clone(), drawing.svg.as_bytes().to_vec()));
                 ObjectEntry::Drawing {
-                    x: drawing.x(),
-                    y: drawing.y(),
-                    width: drawing.width(),
-                    height: drawing.height(),
+                    x: whole(drawing.frame.x) as i32,
+                    y: whole(drawing.frame.y) as i32,
+                    width: whole(drawing.frame.width) as u32,
+                    height: whole(drawing.frame.height) as u32,
                     plugin: drawing.plugin().to_owned(),
                     plugin_version: drawing.plugin_version(),
                     arguments: drawing.arguments().iter().map(ArgumentEntry::of).collect(),
@@ -283,10 +285,10 @@ pub(crate) fn write_zine(sheet: &Sheet) -> Vec<u8> {
                 }
             }
             Object::Text(text) => ObjectEntry::Text {
-                x: text.x(),
-                y: text.y(),
-                width: text.width(),
-                height: text.height(),
+                x: whole(text.frame.x) as i32,
+                y: whole(text.frame.y) as i32,
+                width: whole(text.frame.width) as u32,
+                height: whole(text.frame.height) as u32,
                 font_size: text.font_size(),
                 font_family: text.font_family().map(str::to_owned),
                 color: Some(text.color().to_hex()),
@@ -512,10 +514,7 @@ fn object_of(
                     .collect::<Result<_, _>>()?,
                 is_svg_over_limit: check_svg_limits(&svg).is_err(),
                 svg,
-                width: positive(width)?,
-                height: positive(height)?,
-                x,
-                y,
+                frame: frame_of(x, y, width, height)?,
                 opacity: look.opacity()?,
                 blend: look.blend()?,
             }))
@@ -537,10 +536,7 @@ fn object_of(
             Ok(Object::Image(ImageObject {
                 id,
                 path: PathBuf::from(file_name_of(&name)),
-                width: positive(width)?,
-                height: positive(height)?,
-                x,
-                y,
+                frame: frame_of(x, y, width, height)?,
                 pixel_width,
                 pixel_height,
                 pixels,
@@ -574,14 +570,24 @@ fn object_of(
                 .ok_or(ReadZineError::Invalid)?,
             format: text_format_of(bold, italic, align, letter_spacing, line_height)?,
             shadow: shadow.read()?,
-            width: positive(width)?,
-            height: positive(height)?,
-            x,
-            y,
+            frame: frame_of(x, y, width, height)?,
             opacity: look.opacity()?,
             blend: look.blend()?,
         })),
     }
+}
+
+fn frame_of(x: i32, y: i32, width: u32, height: u32) -> Result<Frame, ReadZineError> {
+    Ok(Frame::whole(
+        i64::from(x),
+        i64::from(y),
+        i64::from(positive(width)?),
+        i64::from(positive(height)?),
+    ))
+}
+
+fn whole(value: Hundredths) -> i64 {
+    value.whole_pixels()
 }
 
 fn text_format_of(

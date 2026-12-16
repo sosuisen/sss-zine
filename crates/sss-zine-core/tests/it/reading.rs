@@ -86,12 +86,12 @@ fn file_made_by_hand_in_the_format_is_read() {
 
     assert_eq!((sheet.size().width(), sheet.size().height()), (1200, 1600));
     let image = sheet.objects()[0].as_image().unwrap();
-    assert_eq!((image.x(), image.y()), (40, 60));
-    assert_eq!((image.width(), image.height()), (4, 3));
+    assert_eq!((image.x(), image.y()), (40., 60.));
+    assert_eq!((image.width(), image.height()), (4., 3.));
     assert_eq!(image.file_name(), "sample.png");
     let text = sheet.objects()[1].as_text().unwrap();
-    assert_eq!((text.x(), text.y()), (-100, 200));
-    assert_eq!((text.width(), text.height()), (400, 120));
+    assert_eq!((text.x(), text.y()), (-100., 200.));
+    assert_eq!((text.width(), text.height()), (400., 120.));
     assert_eq!(text.font_size(), 32);
     assert_eq!(text.text(), "sample");
 }
@@ -225,7 +225,7 @@ fn file_with_an_image_of_another_size_is_read() {
         .unwrap();
 
         let image = sheet.objects()[0].as_image().unwrap();
-        assert_eq!((image.width(), image.height()), (4, 3), "{case}");
+        assert_eq!((image.width(), image.height()), (4., 3.), "{case}");
         assert_eq!((image.pixel_width(), image.pixel_height()), size, "{case}");
         assert_eq!(
             image.pixels().len(),

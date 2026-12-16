@@ -437,8 +437,8 @@ pub enum ImageSelectedEvent {
         /// The width and the height whose ratio a handle on a corner keeps.
         ///
         /// The screen sends the size of the image when the drag started.
-        /// Neither of them may be 0.
-        ratio: (u32, u32),
+        /// Both of them must be larger than 0.
+        ratio: (f64, f64),
     },
     /// The artist dragged a handle of the image without keeping the ratio.
     ///
@@ -579,8 +579,8 @@ pub enum DrawingSelectedEvent {
         /// The width and the height whose ratio a handle on a corner keeps.
         ///
         /// The screen sends the size of the frame when the drag started.
-        /// Neither of them may be 0.
-        ratio: (u32, u32),
+        /// Both of them must be larger than 0.
+        ratio: (f64, f64),
     },
     /// The artist dragged a handle of the drawing without keeping the ratio.
     ///

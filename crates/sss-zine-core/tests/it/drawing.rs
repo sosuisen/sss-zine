@@ -136,7 +136,7 @@ fn returned_drawing_is_added_at_the_center_and_selected() {
     };
     assert_eq!(
         (added.x(), added.y(), added.width(), added.height()),
-        (400, 350, 200, 100)
+        (400., 350., 200., 100.)
     );
     assert_eq!(added.plugin(), STAR);
     assert_eq!(added.plugin_version(), 2);
@@ -169,8 +169,8 @@ fn frame_size_is_rounded_and_kept_between_1_and_16384() {
     let small = add_drawing(&mut model, drawing(150.5, 0.4));
     let large = add_drawing(&mut model, drawing(16384.4, 1e300));
 
-    assert_eq!((small.width(), small.height()), (151, 1));
-    assert_eq!((large.width(), large.height()), (16384, 16384));
+    assert_eq!((small.width(), small.height()), (151., 1.));
+    assert_eq!((large.width(), large.height()), (16384., 16384.));
 }
 
 // アプリが起動したことを知らせると、描画関数のフォルダーを読むエフェクトが返る。台紙が作られる前でもよい。
@@ -576,7 +576,7 @@ fn drawing_can_be_moved_and_deleted() {
     let moved = drawings_of(&model)[0].clone();
     model.handle(Event::ObjectDeleted(added.id()));
 
-    assert_eq!((moved.x(), moved.y()), (10, -6));
+    assert_eq!((moved.x(), moved.y()), (10., -6.));
     assert_eq!(drawings_of(&model), []);
     assert_eq!(model.selection(), Selection::NoSelection);
     assert_eq!(model.drawing_panel(), None);
