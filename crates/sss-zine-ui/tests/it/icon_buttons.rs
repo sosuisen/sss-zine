@@ -378,7 +378,7 @@ fn hovering_the_add_text_button_shows_its_name_with_or_without_a_selected_text()
     }
 }
 
-// どのアイコンのボタンにマウスを乗せても、名前の全体が、ウィンドウの中に出る。窓の端のボタンも同じである。
+// ツールバーとオブジェクトパネルの、どのアイコンのボタンにマウスを乗せても、名前の全体が、ウィンドウの中に出る。ウィンドウの端のボタンも同じである。
 #[test]
 fn name_of_every_icon_button_is_shown_inside_the_window() {
     const WINDOW: (f32, f32) = (1024., 768.);
@@ -388,7 +388,11 @@ fn name_of_every_icon_button_is_shown_inside_the_window() {
     let mut runner = show(&dir, &FakeDialog::default());
     let mut outside = Vec::new();
 
-    for name in TOOLBAR_NAMES.into_iter().chain(PANEL_NAMES).chain([FIT]) {
+    for name in TOOLBAR_NAMES
+        .into_iter()
+        .chain(PANEL_NAMES)
+        .chain(["図形を追加", FIT])
+    {
         let icon = icon_area(&runner, name).unwrap_or_else(|| panic!("no icon: {name}"));
         hover(
             &mut runner,
