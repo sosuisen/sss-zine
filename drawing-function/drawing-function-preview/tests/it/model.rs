@@ -2,7 +2,7 @@ use drawing_function_api::{SvgProblem, SvgSize, UsageProblem};
 use std::path::Path;
 
 use drawing_function_preview::model::{
-    Outcome, Plugin, accepts_destination, destination_folder, last_lines,
+    Export, Outcome, Plugin, accepts_destination, destination_folder, last_lines,
 };
 
 use crate::sample::{Broken, Sample};
@@ -236,4 +236,16 @@ fn a_long_output_keeps_only_its_last_lines_without_the_blank_lines_around_it() {
     assert_eq!(last_lines("\n one\ntwo\nthree\n\n", 2), "two\nthree");
     assert_eq!(last_lines("one\r\ntwo\r\n", 5), "one\ntwo");
     assert_eq!(last_lines("  \n", 3), "");
+}
+
+// エクスポートの結果は、成功ならコピーしたファイルのパスを、失敗なら理由を持つ状態になる。
+#[test]
+fn the_result_of_an_export_becomes_the_state_with_the_copied_file_or_with_the_reason() {
+    let file = Path::new("plugins").join("sample.wasm");
+
+    assert_eq!(Export::from(Ok(file.clone())), Export::Done(file));
+    assert_eq!(
+        Export::from(Err("no build".to_owned())),
+        Export::Failed("no build".to_owned())
+    );
 }

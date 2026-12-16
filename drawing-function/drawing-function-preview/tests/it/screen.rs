@@ -893,3 +893,93 @@ fn the_full_path_of_the_destination_is_under_the_entry_and_follows_the_typed_sub
     );
     assert!(label_areas(&runner, &plugins().display().to_string()).is_empty());
 }
+
+// 断られるエクスポート先では、パスの代わりにエラーの文が出て、ボタンを押しても、エクスポートは呼ばれない。直すと、パスに戻り、ボタンが効く。
+#[test]
+fn a_refused_destination_shows_an_error_and_its_button_does_not_call_the_exporter() {
+    let (mut runner, fake) = show_export();
+
+    retype(&mut runner, "Export", "../stars");
+
+    let error = label_area(&runner, REFUSED);
+    assert!(
+        in_column(&error) && export_area(&runner).holds(&error),
+        "{error:?}"
+    );
+    assert!(
+        entry(&runner, "Export").area.bottom() <= error.top,
+        "{error:?}"
+    );
+    assert!(export_area(&runner).bottom() <= label_area(&runner, "見本").top);
+    press_export(&mut runner);
+    assert!(fake.calls.try_recv().is_err());
+    assert!(label_areas(&runner, BUILDING).is_empty());
+
+    retype(&mut runner, "Export", "stars");
+
+    assert!(label_areas(&runner, REFUSED).is_empty());
+    label_area(&runner, &plugins().join("stars").display().to_string());
+    press_export(&mut runner);
+    assert_eq!(fake.calls.recv_timeout(WAIT).unwrap(), "stars");
+}
+
+// 「Export」を押すと、入力したサブフォルダーでエクスポートが1回呼ばれ、終わるまでビルド中の文が出る。その間は、ボタンを押しても2回目は始まらない。成功すると、コピーしたファイルの全体のパスが出て、ボタンがまた効く。
+#[test]
+fn pressing_export_calls_the_exporter_once_and_shows_building_and_then_the_copied_file() {
+    let (mut runner, fake) = show_export();
+    retype(&mut runner, "Export", "shapes/stars");
+
+    press_export(&mut runner);
+
+    assert_eq!(fake.calls.recv_timeout(WAIT).unwrap(), "shapes/stars");
+    let building = wait_for_label(&mut runner, BUILDING);
+    assert!(
+        in_column(&building) && export_area(&runner).holds(&building),
+        "{building:?}"
+    );
+    press_export(&mut runner);
+    assert!(fake.calls.try_recv().is_err());
+
+    let file = plugins().join("shapes").join("stars").join("sample.wasm");
+    fake.results.send(Ok(file.clone())).unwrap();
+
+    let done = wait_for_label(&mut runner, &format!("Exported to {}", file.display()));
+    assert!(
+        in_column(&done) && export_area(&runner).holds(&done),
+        "{done:?}"
+    );
+    assert!(label_areas(&runner, BUILDING).is_empty());
+    assert!(export_area(&runner).bottom() <= label_area(&runner, "見本").top);
+    assert!(fake.calls.try_recv().is_err());
+    press_export(&mut runner);
+    assert_eq!(fake.calls.recv_timeout(WAIT).unwrap(), "shapes/stars");
+}
+
+// エクスポートが失敗すると、その理由が出る。長い理由は、列の幅の中で折り返す。ボタンは、また効く。
+#[test]
+fn a_failed_export_shows_its_reason_wrapped_inside_the_column() {
+    let (mut runner, fake) = show_export();
+    let reason = format!(
+        "cargo wasm failed.\n{}",
+        "error: could not compile ".repeat(8)
+    );
+
+    press_export(&mut runner);
+    assert_eq!(fake.calls.recv_timeout(WAIT).unwrap(), "");
+    let building = wait_for_label(&mut runner, BUILDING);
+    fake.results.send(Err(reason.clone())).unwrap();
+
+    let failed = wait_for_label(&mut runner, &reason);
+    assert!(
+        in_column(&failed) && export_area(&runner).holds(&failed),
+        "{failed:?}"
+    );
+    assert!(
+        failed.height > building.height * 3.,
+        "{failed:?} {building:?}"
+    );
+    assert!(label_areas(&runner, BUILDING).is_empty());
+    assert!(export_area(&runner).bottom() <= label_area(&runner, "見本").top);
+    press_export(&mut runner);
+    assert_eq!(fake.calls.recv_timeout(WAIT).unwrap(), "");
+}
