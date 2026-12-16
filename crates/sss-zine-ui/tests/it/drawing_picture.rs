@@ -209,22 +209,22 @@ fn pure_red_in_the_row(runner: &mut TestingRunner, row: u32) -> usize {
         .count()
 }
 
-// 画面の倍率が2倍のときは、絵は、画面の画素の数のビットマップに描かれ、ぼやけない。画面の1画素の幅の縞は、縞のまま赤く描かれる。
+// 画面の倍率が2倍のときは、重い絵は、画面の画素の数のビットマップに描かれ、ぼやけない。画面の1画素の幅の縞は、縞のまま赤く描かれる。
 #[test]
 fn picture_is_drawn_at_the_scale_of_the_display() {
     let dir = TempDir::new().unwrap();
-    let mut runner = opened(&dir, &stripes(FRAME.width * 2), 2.);
+    let mut runner = opened(&dir, &heavy(&stripes(FRAME.width * 2)), 2.);
 
     let red = pure_red_in_the_middle_row(&mut runner);
 
     assert!(red >= FRAME.width as usize / 2, "{red}");
 }
 
-// 台紙を拡大すると、絵は、拡大した大きさのビットマップに描き直され、ぼやけない。125%の台紙で画面の1画素の幅になる縞は、拡大した後に、枠の中ほどでも下の端の近くでも、縞のまま赤く描かれる。
+// 台紙を拡大すると、重い絵は、拡大した大きさのビットマップに描き直され、ぼやけない。125%の台紙で画面の1画素の幅になる縞は、拡大した後に、枠の中ほどでも下の端の近くでも、縞のまま赤く描かれる。
 #[test]
 fn picture_is_drawn_again_when_the_sheet_is_zoomed() {
     let dir = TempDir::new().unwrap();
-    let mut runner = opened(&dir, &stripes(FRAME.width * 5 / 4), 1.);
+    let mut runner = opened(&dir, &heavy(&stripes(FRAME.width * 5 / 4)), 1.);
 
     press_with_shortcut_key(&mut runner, "+");
 
@@ -233,6 +233,12 @@ fn picture_is_drawn_again_when_the_sheet_is_zoomed() {
         let red = pure_red_in_the_row(&mut runner, row);
         assert!(red >= FRAME.width as usize / 2, "{row} {red}");
     }
+}
+
+pub(super) fn heavy(svg: &str) -> String {
+    let heavy = svg.replacen("</svg>", &format!("{}</svg>", "<g/>".repeat(500)), 1);
+    assert!(check_svg_limits(&heavy).unwrap() > 500);
+    heavy
 }
 
 pub(super) const RED_SQUARE: &str = r##"<rect width="10" height="10" fill="#ff0000"/>"##;
@@ -590,7 +596,7 @@ fn screen_pixels(runner: &mut TestingRunner) -> Vec<[u8; 3]> {
         .collect()
 }
 
-// 台紙より大きな枠の描画オブジェクトは、書き出したPNGでは、台紙の画素の数に収まる大きさで描かれ、引き伸ばされる。300×200の台紙に600×400の枠を置くと、1画素の幅の縞は、赤と白が混ざって描かれる。
+// 台紙より大きな枠の重い描画オブジェクトは、書き出したPNGでは、台紙の画素の数に収まる大きさで描かれ、引き伸ばされる。300×200の台紙に600×400の枠を置くと、1画素の幅の縞は、赤と白が混ざって描かれる。
 #[test]
 fn png_draws_a_frame_larger_than_the_sheet_within_the_pixels_of_the_sheet() {
     let frame = Frame {
@@ -600,7 +606,7 @@ fn png_draws_a_frame_larger_than_the_sheet_within_the_pixels_of_the_sheet() {
         height: 400,
     };
 
-    let picture = exported(SHEET, frame, &stripes(frame.width));
+    let picture = exported(SHEET, frame, &heavy(&stripes(frame.width)));
 
     assert!(red_pixels(&picture).is_empty());
     let [red, green, _, _] = picture.get_pixel(0, 0).0;
@@ -645,21 +651,21 @@ fn stripes_across(height: u32, stripe: u32) -> String {
     )
 }
 
-// 書き出したPNGでは、絵は、縦にも、枠の画素の数のビットマップに描かれる。1画素の高さの横の縞は、縞のまま、枠の半分の画素だけが赤い。
+// 書き出したPNGでは、重い絵は、縦にも、枠の画素の数のビットマップに描かれる。1画素の高さの横の縞は、縞のまま、枠の半分の画素だけが赤い。
 #[test]
 fn png_draws_the_picture_at_the_height_of_the_frame() {
-    let picture = exported(SHEET, FRAME, &stripes_across(FRAME.height, 1));
+    let picture = exported(SHEET, FRAME, &heavy(&stripes_across(FRAME.height, 1)));
 
     let red = red_pixels(&picture);
     assert_eq!(red.len(), (FRAME.width * FRAME.height / 2) as usize);
     assert!(red.iter().all(|pixel| FRAME.contains(*pixel)), "{red:?}");
 }
 
-// 画面の倍率が2倍のときは、絵は、縦にも、画面の画素の数のビットマップに描かれる。画面の2画素の高さの横の縞は、縞のまま赤く描かれる。
+// 画面の倍率が2倍のときは、重い絵は、縦にも、画面の画素の数のビットマップに描かれる。画面の2画素の高さの横の縞は、縞のまま赤く描かれる。
 #[test]
 fn picture_is_drawn_at_the_scale_of_the_display_also_vertically() {
     let dir = TempDir::new().unwrap();
-    let mut runner = opened(&dir, &stripes_across(FRAME.height * 2, 2), 2.);
+    let mut runner = opened(&dir, &heavy(&stripes_across(FRAME.height * 2, 2)), 2.);
 
     let sheet = sheet_area(&runner);
     let scale = sheet.width / SHEET_WIDTH;
@@ -702,11 +708,11 @@ fn opening_another_file_draws_its_svg() {
     assert_eq!(red_on_the_screen(&mut runner), 0);
 }
 
-// 台紙を拡大しても、描画オブジェクトのSVGを読み直さない。ビットマップは、拡大した大きさで描き直す。
+// 台紙を拡大しても、描画オブジェクトのSVGを読み直さない。重い絵のビットマップは、拡大した大きさで描き直す。
 #[test]
 fn zooming_the_sheet_does_not_read_the_svg_again() {
     let dir = TempDir::new().unwrap();
-    let mut runner = opened(&dir, &svg_of(RED_SQUARE), 1.);
+    let mut runner = opened(&dir, &heavy(&svg_of(RED_SQUARE)), 1.);
     let reads = svg_reads();
     let draws = bitmap_draws();
 
@@ -853,13 +859,15 @@ fn thumbnail_of_a_wide_frame_fits_its_width() {
     assert_ne!(color(1.5, thumbnail.top + picture_height + 2.), RED.0[..3]);
 }
 
-// 窓を描き直しても、表示する大きさが変わらなければ、描画オブジェクトのビットマップを描き直さず、覚えたものを使う。
+// 窓を描き直しても、表示する大きさが変わらなければ、重い描画オブジェクトのビットマップを描き直さず、覚えたものを使う。
 #[test]
 fn drawing_the_window_again_keeps_the_bitmap_of_a_drawing() {
     let dir = TempDir::new().unwrap();
-    let mut runner = opened(&dir, &svg_of(RED_SQUARE), 1.);
+    let before = bitmap_draws();
+    let mut runner = opened(&dir, &heavy(&svg_of(RED_SQUARE)), 1.);
     runner.render();
     let draws = bitmap_draws();
+    assert!(draws > before, "{draws} {before}");
 
     runner.render();
 
