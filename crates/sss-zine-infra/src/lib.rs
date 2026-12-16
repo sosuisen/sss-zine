@@ -4,6 +4,7 @@
 //! It does not depend on the GUI library.
 
 mod drawing_functions;
+mod file_manager;
 
 use std::{
     cell::RefCell,
@@ -18,6 +19,8 @@ use drawing_function_host::Host;
 use sss_zine_core::{Event, FileEffect};
 use tempfile::NamedTempFile;
 
+type FolderOpener = dyn Fn(&Path) -> io::Result<()>;
+
 const SETTINGS_FILE_NAME: &str = "settings.json";
 const DRAWING_FUNCTIONS_DIR_NAME: &str = "drawing-functions";
 
@@ -28,6 +31,7 @@ const DRAWING_FUNCTIONS_DIR_NAME: &str = "drawing-functions";
 pub struct Infra {
     settings_dir: PathBuf,
     host: Rc<RefCell<Host>>,
+    folder_opener: Rc<FolderOpener>,
 }
 
 impl fmt::Debug for Infra {
@@ -41,10 +45,30 @@ impl fmt::Debug for Infra {
 
 impl Infra {
     /// Makes the file access. `settings_dir` is the folder that keeps the settings file.
+    ///
+    /// It opens a folder in the file manager of the OS.
     pub fn new(settings_dir: impl Into<PathBuf>) -> Self {
+        Self::with(settings_dir, file_manager::open)
+    }
+
+    /// Makes the file access that opens a folder with `folder_opener` instead of the file
+    /// manager of the OS. `settings_dir` is the folder that keeps the settings file.
+    #[cfg(feature = "testing")]
+    pub fn with_folder_opener(
+        settings_dir: impl Into<PathBuf>,
+        folder_opener: impl Fn(&Path) -> io::Result<()> + 'static,
+    ) -> Self {
+        Self::with(settings_dir, folder_opener)
+    }
+
+    fn with(
+        settings_dir: impl Into<PathBuf>,
+        folder_opener: impl Fn(&Path) -> io::Result<()> + 'static,
+    ) -> Self {
         Self {
             settings_dir: settings_dir.into(),
             host: Rc::default(),
+            folder_opener: Rc::new(folder_opener),
         }
     }
 
@@ -83,7 +107,10 @@ impl Infra {
             FileEffect::ReadDrawingFunctions => Some(Event::DrawingFunctionsRead(
                 drawing_functions::list(&self.drawing_functions_dir()),
             )),
-            FileEffect::OpenDrawingFunctionsFolder => None,
+            FileEffect::OpenDrawingFunctionsFolder => {
+                let _ = (self.folder_opener)(&self.drawing_functions_dir());
+                Some(Event::DrawingFunctionsFolderOpened { succeeded: true })
+            }
             FileEffect::CallUsage {
                 plugin,
                 plugin_version,
