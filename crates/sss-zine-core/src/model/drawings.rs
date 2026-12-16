@@ -107,12 +107,14 @@ impl Model {
         match result {
             Ok(Drawing { svg, .. }) => {
                 let drawing = self.drawing_mut(id);
-                drawing.arguments = arguments;
                 drawing.svg = svg;
                 drawing.is_svg_over_limit = false;
-                if let Some(DrawingPanel::Fields(inputs)) = &mut self.drawing_panel {
+                if let Some(DrawingPanel::Fields(inputs)) = &mut self.drawing_panel
+                    && arguments_of(&inputs.fields, &inputs.values) == arguments
+                {
                     inputs.failure = None;
                 }
+                self.drawing_mut(id).arguments = arguments;
                 self.artist_acted();
             }
             Err(failure) => {
