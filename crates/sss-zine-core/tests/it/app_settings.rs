@@ -98,3 +98,18 @@ fn drawing_functions_folder_button_asks_to_open_the_folder_once() {
         );
     }
 }
+
+// 描画関数のフォルダーを開けなかったことは、モデルに残る。次に開けたら、消える。
+#[test]
+fn failure_to_open_the_drawing_functions_folder_stays_until_it_opens() {
+    let mut model = Model::new(None);
+    assert!(!model.has_drawing_functions_folder_failed());
+
+    model.handle(Event::DrawingFunctionsFolderOpened { succeeded: false });
+
+    assert!(model.has_drawing_functions_folder_failed());
+
+    model.handle(Event::DrawingFunctionsFolderOpened { succeeded: true });
+
+    assert!(!model.has_drawing_functions_folder_failed());
+}
