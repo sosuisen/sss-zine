@@ -26,6 +26,7 @@ use super::sheet_view::{Area, area_of};
 use super::text::{click, items};
 use super::text_color_field::{click_events, delete_events, press_events, send_up_with_a_key};
 use super::typing::shown_texts;
+use super::waiting::{click_into_field, wait_until};
 
 const SETTINGS_TITLE: &str = "台紙の設定";
 const SHADOW: &str = "影";
@@ -113,8 +114,7 @@ pub(super) fn input(runner: &TestingRunner, name: &str) -> Input {
 
 fn focus(runner: &mut TestingRunner, name: &str) {
     let at = input(runner, name).center;
-    runner.click_cursor((f64::from(at.0), f64::from(at.1)));
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    click_into_field(runner, at);
 }
 
 pub(super) fn type_into(runner: &mut TestingRunner, name: &str, text: &str) {
@@ -122,7 +122,10 @@ pub(super) fn type_into(runner: &mut TestingRunner, name: &str, text: &str) {
     send_in_one_batch(runner, deletes(12));
     send_in_one_batch(runner, backspaces(12));
     runner.write_text(text);
-    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+    let shown = text.trim_start_matches('#');
+    wait_until(runner, &format!("{name} shows {shown}"), |runner| {
+        input(runner, name).text == shown
+    });
 }
 
 fn shown_values(runner: &TestingRunner) -> (bool, [String; 4]) {
@@ -322,6 +325,9 @@ fn values_outside_the_ranges_change_nothing_and_go_back_when_the_field_is_left()
         );
         let other = if name == X { Y } else { X };
         focus(&mut runner, other);
+        wait_until(&mut runner, &format!("{name} goes back"), |runner| {
+            shown_values(runner) == values(false, ["5", "5", "5", "#999999"])
+        });
 
         assert_eq!(
             shown_values(&runner),
