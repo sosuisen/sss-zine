@@ -443,7 +443,7 @@ fn the_drawing_amount_reads_the_size_that_skia_reads_in_each_format() {
     }
 }
 
-fn gif_with_a_frame_outside_its_screen() -> Vec<u8> {
+fn gif_with_a_first_image_outside_its_logical_screen() -> Vec<u8> {
     let mut bytes = encoded(&RgbaImage::from_pixel(8, 6, RED), image::ImageFormat::Gif);
     bytes[6..10].copy_from_slice(&[1, 0, 1, 0]);
     let packed = bytes[10];
@@ -465,10 +465,10 @@ fn gif_with_a_frame_outside_its_screen() -> Vec<u8> {
     bytes
 }
 
-// GIFの最初の画像が画面からはみ出すと、Skiaは、画面と画像の両方を含む大きさで読む。描く量も、その大きさで数える（ADR 016とのちがい）。画面が1×1で、(3, 2)に8×6の画像を置いたGIFは、11×8である。
+// GIFの1枚目の画像が論理画面からはみ出すと、Skiaは、論理画面と1枚目の画像の両方が収まる大きさで読む。描く量も、その大きさで数える（ADR 016）。論理画面が1×1で、1枚目の画像が(3, 2)の8×6のGIFは、11×8である。
 #[test]
-fn skia_reads_a_gif_by_its_screen_and_its_first_frame() {
-    let bytes = gif_with_a_frame_outside_its_screen();
+fn skia_reads_a_gif_by_its_logical_screen_and_its_first_image() {
+    let bytes = gif_with_a_first_image_outside_its_logical_screen();
     let size = skia_safe::Codec::from_data(skia_safe::Data::new_copy(&bytes))
         .unwrap()
         .dimensions();

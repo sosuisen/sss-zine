@@ -119,7 +119,7 @@ fn vp8x(width: u32, height: u32) -> Vec<u8> {
     bytes
 }
 
-// WebPは、VP8、VP8L、VP8Xのどの形でも、幅と高さを読む。VP8Xは、画面全体の幅と高さである。
+// WebPは、VP8、VP8L、VP8Xのどの形でも、幅と高さを読む。VP8Xは、キャンバスの幅と高さである。
 #[test]
 fn a_webp_gives_its_size_in_each_of_its_three_forms() {
     assert_eq!(amount_of(&riff(&vp8(37, 23))), Ok(3));
@@ -344,39 +344,47 @@ fn a_jpeg_with_bytes_between_its_segments_counts_as_4096_by_4096() {
     assert_eq!(amount_of(&junk), Ok(LARGEST));
 }
 
-fn gif_with_a_frame(screen: (u16, u16), frame: (u16, u16, u16, u16), before: &[u8]) -> Vec<u8> {
-    let mut bytes = gif(screen.0, screen.1);
+fn gif_with_a_first_image(
+    logical_screen: (u16, u16),
+    image: (u16, u16, u16, u16),
+    before: &[u8],
+) -> Vec<u8> {
+    let mut bytes = gif(logical_screen.0, logical_screen.1);
     bytes[10] = 0x81;
     bytes.extend([0; 12]);
     bytes.extend(before);
     bytes.push(0x2c);
-    for value in [frame.0, frame.1, frame.2, frame.3] {
+    for value in [image.0, image.1, image.2, image.3] {
         bytes.extend(value.to_le_bytes());
     }
     bytes.extend([0, 2, 2, 0x4c, 0x01, 0, 0x3b]);
     bytes
 }
 
-// GIFは、Skiaと同じく、画面と最初の画像の両方を含む幅と高さを読む。画像の区切りの前の拡張のブロックは、飛ばす。画像の区切りが見つからなければ、4096×4096として数える。
+// GIFは、Skiaと同じく、論理画面と1枚目の画像の両方が収まる幅と高さを読む。1枚目の画像の前の拡張のブロックは、飛ばす。1枚目の画像までたどれなければ、4096×4096として数える。
 #[test]
-fn a_gif_gives_the_size_that_holds_its_screen_and_its_first_frame() {
+fn a_gif_gives_the_size_that_holds_its_logical_screen_and_its_first_image() {
     let extension = [
         0x21, 0xf9, 4, 0, 0, 0, 0, 0, 0x21, 0xfe, 3, b'a', b'b', b'c', 2, b'd', b'e', 0,
     ];
     assert_eq!(
-        amount_of(&gif_with_a_frame((37, 23), (0, 0, 37, 23), &[])),
+        amount_of(&gif_with_a_first_image((37, 23), (0, 0, 37, 23), &[])),
         Ok(3)
     );
     assert_eq!(
-        amount_of(&gif_with_a_frame((1, 1), (0, 0, 256, 256), &extension)),
+        amount_of(&gif_with_a_first_image(
+            (1, 1),
+            (0, 0, 256, 256),
+            &extension
+        )),
         Ok(164)
     );
     assert_eq!(
-        amount_of(&gif_with_a_frame((1, 1), (4095, 4095, 1, 1), &[])),
+        amount_of(&gif_with_a_first_image((1, 1), (4095, 4095, 1, 1), &[])),
         Ok(LARGEST)
     );
     assert_eq!(
-        amount_of(&gif_with_a_frame((256, 1), (0, 0, 1, 256), &[])),
+        amount_of(&gif_with_a_first_image((256, 1), (0, 0, 1, 256), &[])),
         Ok(164)
     );
     assert_eq!(amount_of(&gif(37, 23)), Ok(LARGEST));
@@ -387,7 +395,7 @@ fn a_gif_gives_the_size_that_holds_its_screen_and_its_first_frame() {
 fn headers_that_go_wrong_halfway_and_bad_percent_escapes_count_as_4096_by_4096() {
     let mut not_png = png(37, 23);
     not_png[3] = b'X';
-    let mut not_gif = gif_with_a_frame((37, 23), (0, 0, 37, 23), &[]);
+    let mut not_gif = gif_with_a_first_image((37, 23), (0, 0, 37, 23), &[]);
     not_gif[4] = b'8';
     let mut not_webp = riff(&vp8l(37, 23));
     not_webp[8..12].copy_from_slice(b"WAVE");
