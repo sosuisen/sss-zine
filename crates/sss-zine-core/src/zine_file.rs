@@ -14,7 +14,8 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 use crate::{
     BackgroundImage, BackgroundPlacement, BlendMode, DrawingObject, ImageObject, LetterSpacing,
-    LineHeight, Object, ObjectId, Opacity, RgbColor, Sheet, SheetSize, TextAlign, TextObject,
+    LineHeight, Object, ObjectId, Opacity, RgbColor, Rotation, RotationError, Sheet, SheetSize,
+    TextAlign, TextObject,
     hundredths::Hundredths,
     image_object::DecodedImage,
     resize::{Frame, MAX_PLACE, MAX_SIZE, MIN_PLACE},
@@ -174,6 +175,8 @@ struct LookEntry {
     opacity: Option<u32>,
     #[serde(default)]
     blend: Option<String>,
+    #[serde(default)]
+    rotation: Option<Number>,
 }
 
 impl LookEntry {
@@ -181,7 +184,20 @@ impl LookEntry {
         Self {
             opacity: Some(object.opacity().get()),
             blend: Some(object.blend().name().to_owned()),
+            rotation: Some(degrees_of(object.rotation())),
         }
+    }
+
+    fn rotation(&self) -> Result<Rotation, ReadZineError> {
+        self.rotation
+            .as_ref()
+            .map_or(Ok(Rotation::ZERO), |degrees| {
+                degrees
+                    .as_f64()
+                    .ok_or(RotationError)
+                    .and_then(Rotation::from_degrees)
+            })
+            .map_err(|_| ReadZineError::Invalid)
     }
 
     fn opacity(&self) -> Result<Opacity, ReadZineError> {
@@ -516,6 +532,7 @@ fn object_of(
                 svg,
                 frame: frame_of(x, y, width, height)?,
                 opacity: look.opacity()?,
+                rotation: look.rotation()?,
                 blend: look.blend()?,
             }))
         }
@@ -541,6 +558,7 @@ fn object_of(
                 pixel_height,
                 pixels,
                 opacity: look.opacity()?,
+                rotation: look.rotation()?,
                 blend: look.blend()?,
             }))
         }
@@ -572,9 +590,18 @@ fn object_of(
             shadow: shadow.read()?,
             frame: frame_of(x, y, width, height)?,
             opacity: look.opacity()?,
+            rotation: look.rotation()?,
             blend: look.blend()?,
         })),
     }
+}
+
+fn degrees_of(rotation: Rotation) -> Number {
+    let tenths = rotation.tenths();
+    if tenths % 10 == 0 {
+        return Number::from(tenths / 10);
+    }
+    Number::from_f64(rotation.degrees()).expect("contract: a rotation is finite")
 }
 
 fn frame_of(

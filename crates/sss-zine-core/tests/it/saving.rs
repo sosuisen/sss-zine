@@ -199,7 +199,8 @@ fn saved_manifest_lists_the_objects_from_the_bottom() {
                 "file": "images/1.png",
                 "name": "first.png",
                 "opacity": 100,
-                "blend": "normal"
+                "blend": "normal",
+                "rotation": 0
             },
             {
                 "type": "text",
@@ -219,7 +220,8 @@ fn saved_manifest_lists_the_objects_from_the_bottom() {
                 "line_height": null,
                 "text": "こんにちは\nsample",
                 "opacity": 100,
-                "blend": "normal"
+                "blend": "normal",
+                "rotation": 0
             },
             {
                 "type": "image",
@@ -227,7 +229,8 @@ fn saved_manifest_lists_the_objects_from_the_bottom() {
                 "file": "images/2.png",
                 "name": "second.png",
                 "opacity": 100,
-                "blend": "normal"
+                "blend": "normal",
+                "rotation": 0
             }
         ])
     );

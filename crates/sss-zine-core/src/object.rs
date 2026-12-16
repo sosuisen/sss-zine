@@ -1,5 +1,5 @@
 use crate::{
-    BlendMode, DrawingObject, ImageObject, ObjectId, Opacity, ResizeHandle, TextObject,
+    BlendMode, DrawingObject, ImageObject, ObjectId, Opacity, ResizeHandle, Rotation, TextObject,
     hundredths::Hundredths, resize::Frame,
 };
 
@@ -71,6 +71,23 @@ impl Object {
             Self::Image(image) => image.blend = blend,
             Self::Text(text) => text.blend = blend,
             Self::Drawing(drawing) => drawing.blend = blend,
+        }
+    }
+
+    /// Returns the angle of the object.
+    pub fn rotation(&self) -> Rotation {
+        match self {
+            Self::Image(image) => image.rotation,
+            Self::Text(text) => text.rotation,
+            Self::Drawing(drawing) => drawing.rotation,
+        }
+    }
+
+    pub(crate) fn set_rotation(&mut self, rotation: Rotation) {
+        match self {
+            Self::Image(image) => image.rotation = rotation,
+            Self::Text(text) => text.rotation = rotation,
+            Self::Drawing(drawing) => drawing.rotation = rotation,
         }
     }
 
