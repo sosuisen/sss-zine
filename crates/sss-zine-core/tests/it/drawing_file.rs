@@ -85,7 +85,8 @@ fn saved_manifest_has_the_drawing_and_its_svg() {
                 { "name": "seed", "type": "seed", "value": 7 }
             ],
             "file": "drawings/1.svg",
-            "opacity": 100
+            "opacity": 100,
+            "blend": "normal"
         }])
     );
     assert_eq!(entry(&bytes, "drawings/1.svg"), svg(200, 100).into_bytes());

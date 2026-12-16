@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 pub use drawings::SelectedDrawing;
 
 use crate::{
-    AddDrawingFailure, BackgroundImage, BackgroundImageChoice, BackgroundPlacement,
+    AddDrawingFailure, BackgroundImage, BackgroundImageChoice, BackgroundPlacement, BlendMode,
     DrawingFunction, DrawingPanel, Effect, Event, FileEffect, ImageObject, ImageSelectedEvent,
     Object, ObjectId, Opacity, RgbColor, ScreenEffect, SelectedEvent, Sheet, SheetSize, TextObject,
     TextSelectedEvent,
@@ -921,6 +921,7 @@ impl Model {
             pixel_height: height,
             pixels,
             opacity: Opacity::FULL,
+            blend: BlendMode::Normal,
         }));
         self.select(Selection::ImageSelected(id));
         self.artist_acted();
@@ -947,6 +948,7 @@ impl Model {
             x: (center.0 - NEW_TEXT_WIDTH as f32 / 2.).round() as i32,
             y: (center.1 - NEW_TEXT_HEIGHT as f32 / 2.).round() as i32,
             opacity: Opacity::FULL,
+            blend: BlendMode::Normal,
         }));
         self.select(Selection::TextSelected(id));
         self.artist_acted();
@@ -1119,6 +1121,10 @@ impl SelectedObject<'_> {
             }
             SelectedEvent::OpacityChanged(opacity) => {
                 self.object_mut().set_opacity(opacity);
+                self.model.artist_acted();
+            }
+            SelectedEvent::BlendChanged(blend) => {
+                self.object_mut().set_blend(blend);
                 self.model.artist_acted();
             }
         }

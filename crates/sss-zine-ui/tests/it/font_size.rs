@@ -14,6 +14,7 @@ use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use super::SHORTCUT_KEY;
 use super::exporting::{dark_pixels, export, show_exporting};
+use super::format_spacing::dialog_area;
 use super::leaving::press_discard;
 use super::saving::{FakeDialog, press_save, says_that_the_save_failed, show};
 use super::selection::{click_item, frame_areas};
@@ -138,10 +139,13 @@ fn dialog_puts_the_font_label_left_of_the_menu_and_the_unit_right_of_the_size_fi
     add_sample_text(&mut runner);
 
     let font = label_area(&runner, |text| text == "フォント").expect("missing the font label");
+    let dialog = dialog_area(&runner);
     let menu = runner
         .find(|node, element| {
-            (element.accessibility().builder.role() == AccessibilityRole::ComboBox)
-                .then(|| area_of(&node))
+            let area = area_of(&node);
+            (element.accessibility().builder.role() == AccessibilityRole::ComboBox
+                && dialog.contains(area.center()))
+            .then_some(area)
         })
         .expect("missing the font menu");
     let field = &font_size_fields(&runner)[0].area;
