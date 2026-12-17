@@ -2,13 +2,13 @@ use drawing_function_api::{ChoiceItem, Field, FieldType, Value};
 use freya::prelude::*;
 use sss_zine_core::{
     DrawFailure, DrawingObject, DrawingPanel, DrawingSelectedEvent, Model, ObjectId, RgbColor,
-    RgbaColor, Selection,
+    Selection,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
     FileDialogs,
-    color_panel::{ColorPanel, PanelColor},
+    color_panel::ColorPanel,
     drawing_menu::{drawing_name, function_of},
     floating_dialog::{DialogPlace, floating_dialog},
     object_options::ObjectOptions,
@@ -317,24 +317,17 @@ fn random_button(sender: ValueSender) -> Button {
 
 fn color(key: (ObjectId, bool), name: &str, value: &Value, sender: ValueSender) -> Rect {
     let shown = match value {
-        Value::Color(code) => RgbaColor::parse(code).ok(),
+        Value::Color(code) => RgbColor::parse(code).ok(),
         _ => None,
     }
-    .unwrap_or(RgbaColor::new(RgbColor::WHITE, u8::MAX));
+    .unwrap_or(RgbColor::WHITE);
     rect()
         .a11y_role(AccessibilityRole::Button)
         .a11y_alt(name.to_owned())
         .child(
-            ColorPanel::new(
-                PanelColor {
-                    rgb: shown.rgb(),
-                    alpha: Some(shown.alpha()),
-                },
-                move |picked: PanelColor| {
-                    let code = RgbaColor::new(picked.rgb, picked.alpha.unwrap_or(u8::MAX)).to_hex();
-                    sender.send(Value::Color(code[1..].to_uppercase()));
-                },
-            )
+            ColorPanel::new(shown, move |picked: RgbColor| {
+                sender.send(Value::Color(picked.to_hex()[1..].to_uppercase()));
+            })
             .key(key),
         )
 }
