@@ -233,3 +233,18 @@ fn ratio_kept_resize_of_a_turned_drawing_follows_its_angle() {
     let moved = distance(drawing.fixed_point(ResizeHandle::TopLeft), fixed);
     assert!(moved <= 0.0071, "{moved}");
 }
+
+// 30度回した画像の右のハンドルを、左の辺を越えて引いても、幅は、画像の向きに沿って10ピクセルで止まり、左の辺の真ん中は動かない。
+#[test]
+fn turned_image_stops_at_10_pixels_along_its_angle() {
+    let mut model = turned_image(300);
+    let fixed = first_object(&model).fixed_point(ResizeHandle::Right);
+
+    let to = along_the_turn(fixed, 30., -25., 3.);
+    resize_freely(&mut model, ResizeHandle::Right, to, fixed);
+
+    let image = first_object(&model);
+    assert_eq!((image.width(), image.height()), (10., 10.));
+    let moved = distance(image.fixed_point(ResizeHandle::Right), fixed);
+    assert!(moved <= 0.0071, "{moved}");
+}
