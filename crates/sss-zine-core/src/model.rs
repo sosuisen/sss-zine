@@ -1219,13 +1219,10 @@ impl SelectedImage<'_> {
                 );
                 let image = self.image_mut();
                 let degrees = image.rotation.degrees();
-                let frame = image.frame().resized_turned_keeping_ratio(
-                    handle,
-                    (x, y),
-                    fixed,
-                    degrees,
-                    ratio,
-                );
+                let frame =
+                    image
+                        .frame()
+                        .resized_keeping_ratio(handle, (x, y), fixed, degrees, ratio);
                 image.set_frame(frame);
             }
             ImageSelectedEvent::ResizedFreely {
@@ -1236,7 +1233,7 @@ impl SelectedImage<'_> {
             } => {
                 let image = self.image_mut();
                 let degrees = image.rotation.degrees();
-                let frame = image.frame().resized_turned(handle, (x, y), fixed, degrees);
+                let frame = image.frame().resized(handle, (x, y), fixed, degrees);
                 image.set_frame(frame);
             }
         }
@@ -1290,7 +1287,7 @@ impl SelectedText<'_> {
             } => {
                 let text = self.text_mut();
                 let degrees = text.rotation.degrees();
-                let frame = text.frame().resized_turned(handle, (x, y), fixed, degrees);
+                let frame = text.frame().resized(handle, (x, y), fixed, degrees);
                 text.set_frame(frame);
                 self.model.artist_acted();
             }

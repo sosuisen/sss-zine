@@ -283,13 +283,10 @@ impl SelectedDrawing<'_> {
                 );
                 let drawing = self.model.drawing_mut(self.id);
                 let degrees = drawing.rotation.degrees();
-                let frame = drawing.frame().resized_turned_keeping_ratio(
-                    handle,
-                    (x, y),
-                    fixed,
-                    degrees,
-                    ratio,
-                );
+                let frame =
+                    drawing
+                        .frame()
+                        .resized_keeping_ratio(handle, (x, y), fixed, degrees, ratio);
                 drawing.set_frame(frame);
                 self.model.artist_acted();
                 Vec::new()
@@ -302,9 +299,7 @@ impl SelectedDrawing<'_> {
             } => {
                 let drawing = self.model.drawing_mut(self.id);
                 let degrees = drawing.rotation.degrees();
-                let frame = drawing
-                    .frame()
-                    .resized_turned(handle, (x, y), fixed, degrees);
+                let frame = drawing.frame().resized(handle, (x, y), fixed, degrees);
                 drawing.set_frame(frame);
                 self.model.artist_acted();
                 Vec::new()
