@@ -1,9 +1,11 @@
+use std::rc::Rc;
+
 use freya::prelude::*;
-use sss_zine_core::{Event as ModelEvent, RgbColor};
-use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::{mouse_focus::let_go_after_a_mouse_press, rgb::color_of};
+use crate::{hex::to_hex, mouse_focus::let_go_after_a_mouse_press};
 
+/// The most colors that a color history keeps.
+pub const HISTORY_LIMIT: usize = 16;
 const HISTORY: &str = "色の履歴";
 const HISTORY_COLOR: &str = "履歴の色";
 const IN_A_ROW: usize = 8;
@@ -12,35 +14,62 @@ const GAP: f32 = 5.;
 const EDGE: (u8, u8, u8) = (200, 200, 200);
 const FOCUSED_EDGE: (u8, u8, u8) = (60, 60, 60);
 
-#[derive(Clone, Copy)]
-pub(crate) struct ColorHistory {
-    store: State<Store>,
-    dispatcher: State<Dispatcher>,
+/// The colors that the panels have picked, the newest first.
+///
+/// The panels read it from the context. Provide it above every [`ColorPanel`](crate::ColorPanel).
+#[derive(Clone)]
+pub struct ColorHistory {
+    colors: Rc<dyn Fn() -> Vec<Color>>,
+    add: Rc<dyn Fn(Color)>,
 }
 
 impl ColorHistory {
-    pub(crate) fn provide(store: State<Store>, dispatcher: State<Dispatcher>) {
-        use_provide_context(move || Self { store, dispatcher });
+    /// Returns the history that `colors` reads and `add` changes.
+    ///
+    /// `add` gets a color each time a panel closes after a pick. It puts the color first.
+    pub fn new(colors: impl Fn() -> Vec<Color> + 'static, add: impl Fn(Color) + 'static) -> Self {
+        Self {
+            colors: Rc::new(colors),
+            add: Rc::new(add),
+        }
     }
 
-    pub(crate) fn colors(self) -> Vec<RgbColor> {
-        self.store.read().model().color_history().to_vec()
+    /// Returns a history that only the memory keeps. It is lost when the component goes away.
+    ///
+    /// A picked color goes first. The same color is not kept twice. The history keeps the
+    /// newest [`HISTORY_LIMIT`] colors.
+    pub fn use_in_memory() -> Self {
+        let kept = use_state(Vec::<Color>::new);
+        Self::new(
+            move || kept.read().clone(),
+            move |color| {
+                let mut kept = kept;
+                let mut colors = kept.write();
+                colors.retain(|old| *old != color);
+                colors.insert(0, color);
+                colors.truncate(HISTORY_LIMIT);
+            },
+        )
     }
 
-    pub(crate) fn add(self, color: RgbColor) {
-        let mut store = self.store;
-        let effects = self
-            .dispatcher
-            .peek()
-            .dispatch(&mut store.write(), ModelEvent::ColorUsed(color));
-        debug_assert!(effects.is_empty());
+    /// Puts the history into the context of the component and of its children.
+    pub fn provide(self) {
+        use_provide_context(move || self);
+    }
+
+    pub(crate) fn colors(&self) -> Vec<Color> {
+        (self.colors)()
+    }
+
+    pub(crate) fn add(&self, color: Color) {
+        (self.add)(color);
     }
 }
 
 pub(crate) fn history_rows(
-    colors: &[RgbColor],
+    colors: &[Color],
     focuses: &[AccessibilityId],
-    on_press: &EventHandler<RgbColor>,
+    on_press: &EventHandler<Color>,
 ) -> Option<Rect> {
     let swatches: Vec<HistorySwatch> = colors
         .iter()
@@ -69,9 +98,9 @@ pub(crate) fn history_rows(
 
 #[derive(PartialEq, Clone)]
 struct HistorySwatch {
-    color: RgbColor,
+    color: Color,
     focus: AccessibilityId,
-    on_press: EventHandler<RgbColor>,
+    on_press: EventHandler<Color>,
 }
 
 impl Component for HistorySwatch {
@@ -88,11 +117,11 @@ impl Component for HistorySwatch {
             .a11y_id(self.focus)
             .a11y_focusable(true)
             .a11y_role(AccessibilityRole::Button)
-            .a11y_alt(format!("{HISTORY_COLOR} {}", color.to_hex()))
+            .a11y_alt(format!("{HISTORY_COLOR} {}", to_hex(color)))
             .width(Size::px(SIZE))
             .height(Size::px(SIZE))
             .corner_radius(4.)
-            .background(color_of(color))
+            .background(color)
             .border(
                 Border::new()
                     .fill(edge)

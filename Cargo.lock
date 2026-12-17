@@ -872,6 +872,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "color-picker"
+version = "0.0.0"
+dependencies = [
+ "freya",
+ "freya-testing",
+]
+
+[[package]]
 name = "color_quant"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4298,6 +4306,7 @@ name = "sss-zine-ui"
 version = "0.0.0"
 dependencies = [
  "accesskit",
+ "color-picker",
  "drawing-function-api",
  "flate2",
  "freya",

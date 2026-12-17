@@ -1,3 +1,4 @@
+use color_picker::ColorFocuses;
 use freya::prelude::*;
 use sss_zine_core::{
     DrawingObject, DrawingSelectedEvent, Event as ModelEvent, ImageSelectedEvent, Model, Object,
@@ -5,7 +6,6 @@ use sss_zine_core::{
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::color_panel::ColorFocuses;
 use crate::{
     Clock, FileDialogs, FontFamilies, NewSheet,
     background_image_dialog::BackgroundImageDialog,

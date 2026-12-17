@@ -1,13 +1,13 @@
+use color_picker::ColorPanel;
 use freya::prelude::*;
 use sss_zine_core::{Event as ModelEvent, Model, Sheet};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
     CONTROL_BORDER_COLOR, FileDialogs,
-    color_panel::ColorPanel,
     icon_button::{Icon, IconButton},
     objects::{ImageHandles, background_image_view, sheet_paper},
-    rgb::{color_of, rgb_of},
+    rgb::rgb_of,
     send,
 };
 
@@ -16,7 +16,7 @@ const PICKER: &str = "背景色の選択";
 pub(crate) fn background_picker(
     value: Color,
     is_asking: bool,
-    mut on_change: impl FnMut(Color) + 'static,
+    on_change: impl FnMut(Color) + 'static,
 ) -> Rect {
     rect()
         .a11y_role(AccessibilityRole::Group)
@@ -28,12 +28,7 @@ pub(crate) fn background_picker(
                 .width(1.)
                 .alignment(BorderAlignment::Outer),
         )
-        .child(
-            ColorPanel::new(rgb_of(value), move |picked| {
-                on_change(color_of(picked));
-            })
-            .key(is_asking),
-        )
+        .child(ColorPanel::new(value, on_change).key(is_asking))
 }
 
 pub(crate) fn choose_background(
