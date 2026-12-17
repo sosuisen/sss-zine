@@ -13,6 +13,7 @@ use crate::{
     drawing_menu::use_shape_menu_state,
     drawing_options::{DrawingOptionsDialog, DrawingOptionsPlace, DrawingTarget},
     drawing_picture::{BitmapLimit, Place},
+    eyedropper::{Eyedropper, Sight},
     file_menu::FileMenu,
     format_dialog::{
         FormatDialog, FormatFocuses, FormatPlace, SelectedFormat, SelectedText, TextTools,
@@ -48,6 +49,7 @@ pub(crate) struct SheetView {
     pub(crate) has_file_menu: bool,
     pub(crate) is_settings: State<bool>,
     pub(crate) is_app_settings: State<bool>,
+    pub(crate) eyedropper: Eyedropper,
     pub(crate) new_sheet: NewSheet,
 }
 
@@ -89,6 +91,8 @@ impl Component for SheetView {
         let editing = use_text_editing(store, dispatcher);
         let selected = store.read().model().selected_object().map(Object::id);
         self.options.use_open_at_each_selection(selected);
+        self.eyedropper.provide();
+        let sight = use_hook(Sight::default);
 
         let store_ref = store.read();
         let model = store_ref.model();
@@ -166,6 +170,7 @@ impl Component for SheetView {
                 (text_tools, self.drawing_place),
                 is_modal,
             ))
+            .maybe_child(self.eyedropper.pick_layer(&sight, view.shown_sheet(model)))
     }
 }
 
@@ -444,6 +449,20 @@ impl SheetViewState {
             .peek()
             .model()
             .sheet_point(location_of(event), origin)
+    }
+
+    fn shown_sheet(self, model: &Model) -> Option<Area> {
+        let view = Area::new(
+            (*self.moves.view_origin.read())?.into(),
+            model.view_size()?.into(),
+        );
+        let size = model.sheet()?.size();
+        let scale = model.scale()?;
+        let sheet = Area::new(
+            (*self.sheet_origin.read())?.into(),
+            (size.width() as f32 * scale, size.height() as f32 * scale).into(),
+        );
+        view.intersection(&sheet)
     }
 
     fn on_pointer_down(mut self, event: &Event<PointerEventData>) {

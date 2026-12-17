@@ -5,7 +5,7 @@ use sss_zine_core::{COLOR_HISTORY_LIMIT, Hsv, RgbColor};
 
 use crate::{
     color_history::{ColorHistory, history_rows},
-    eyedropper::eyedropper_button,
+    eyedropper::{PanelEyedropper, eyedropper_button},
     rgb::color_of,
     shown_text::use_shown_text,
     text_editor::is_field_key,
@@ -154,6 +154,7 @@ impl Component for ColorPanel {
             history: use_consume::<ColorHistory>(),
         };
         let focuses = ColorFocuses::use_shared();
+        let dropper = PanelEyedropper::use_for_panel();
         let mut preview = use_state(|| None::<Area>);
         let size = use_state(|| None::<Size2D>);
         let areas = Areas {
@@ -186,9 +187,15 @@ impl Component for ColorPanel {
                         open.toggle();
                     }),
             )
-            .maybe_child(
-                open().then(|| popup(picking, areas, focuses, (open, size), (preview(), place))),
-            )
+            .maybe_child(open().then(|| {
+                popup(
+                    picking,
+                    areas,
+                    (focuses, dropper),
+                    (open, size),
+                    (preview(), place),
+                )
+            }))
     }
 
     fn render_key(&self) -> DiffKey {
@@ -215,7 +222,7 @@ struct Areas {
 fn popup(
     picking: Picking,
     Areas { drag, square, hue }: Areas,
-    focuses: ColorFocuses,
+    (focuses, dropper): (ColorFocuses, PanelEyedropper),
     (mut open, mut size): (State<bool>, State<Option<Size2D>>),
     (preview, place): (Option<Area>, Option<Area>),
 ) -> Rect {
@@ -227,6 +234,11 @@ fn popup(
     let closer = picking.clone();
     let presser = picking.clone();
     let on_history_press = EventHandler::new(move |color| presser.mix(color));
+    let taker = picking.clone();
+    let on_dropper_press = move || {
+        let taker = taker.clone();
+        dropper.start(EventHandler::new(move |color| taker.mix(color)));
+    };
     let history = history_rows(
         &picking.history.colors(),
         &focuses.history,
@@ -283,16 +295,19 @@ fn popup(
                 .child(square_area(picking.clone(), drag, square))
                 .child(hue_bar(picking.clone(), drag, hue))
                 .children(channel_rows(&picking, focuses))
-                .child(hex_row(HexField {
-                    color: shown,
-                    focus: focuses.fields[HEX_FIELD],
-                    on_typed: EventHandler::new(move |color| picking.mix(color)),
-                }))
+                .child(hex_row(
+                    HexField {
+                        color: shown,
+                        focus: focuses.fields[HEX_FIELD],
+                        on_typed: EventHandler::new(move |color| picking.mix(color)),
+                    },
+                    eyedropper_button(dropper, on_dropper_press),
+                ))
                 .maybe_child(history),
         )
 }
 
-fn hex_row(field: HexField) -> Rect {
+fn hex_row(field: HexField, eyedropper: impl IntoElement) -> Rect {
     rect()
         .horizontal()
         .width(Size::fill())
@@ -300,7 +315,7 @@ fn hex_row(field: HexField) -> Rect {
         .cross_align(Alignment::Center)
         .spacing(8.)
         .child(rect().width(Size::flex(1.)).child(field))
-        .child(eyedropper_button())
+        .child(eyedropper)
 }
 
 fn pick_square(picking: &Picking, area: Area, at: CursorPoint) {
