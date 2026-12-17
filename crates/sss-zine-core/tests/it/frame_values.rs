@@ -114,6 +114,7 @@ fn resized_frame_is_rounded_to_hundredths_and_keeps_the_opposite_side() {
 fn ratio_kept_resize_rounds_the_size_to_hundredths() {
     let mut model = selected((json!(400), json!(350), json!(200), json!(100)));
 
+    let fixed = fixed_of(&model, ResizeHandle::BottomRight);
     resize(
         &mut model,
         ImageSelectedEvent::Resized {
@@ -121,6 +122,7 @@ fn ratio_kept_resize_rounds_the_size_to_hundredths() {
             x: 700.3,
             y: 0.,
             ratio: (200., 100.),
+            fixed,
         },
     );
 

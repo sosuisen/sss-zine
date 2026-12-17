@@ -446,6 +446,9 @@ pub enum ImageSelectedEvent {
         /// The screen sends the size of the image when the drag started.
         /// Both of them must be 1 or larger.
         ratio: (f64, f64),
+        /// The point that stays where it is, as [`crate::Object::fixed_point`] gave it when
+        /// the drag started.
+        fixed: (f64, f64),
     },
     /// The artist dragged a handle of the image without keeping the ratio.
     ///

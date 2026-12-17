@@ -124,24 +124,33 @@ impl Frame {
         fixed: (f64, f64),
         degrees: f64,
     ) -> Self {
-        let (sin, cos) = degrees.to_radians().sin_cos();
-        let to = (pointer(to.0).pixels(), pointer(to.1).pixels());
-        let (dx, dy) = (to.0 - fixed.0, to.1 - fixed.1);
+        let (across, down) = reach_along(to, fixed, degrees);
+        let width = turned_length(self.width, handle.horizontal(), across);
+        let height = turned_length(self.height, handle.vertical(), down);
+        placed_turned(handle, fixed, degrees, (width, height))
+    }
+
+    pub(crate) fn resized_turned_keeping_ratio(
+        self,
+        handle: ResizeHandle,
+        to: (f32, f32),
+        fixed: (f64, f64),
+        degrees: f64,
+        ratio: (f64, f64),
+    ) -> Self {
         let (horizontal, vertical) = (handle.horizontal(), handle.vertical());
-        let width = turned_length(self.width, horizontal, dx * cos + dy * sin);
-        let height = turned_length(self.height, vertical, dy * cos - dx * sin);
-        let across = horizontal.sign() * width.pixels() / 2.;
-        let down = vertical.sign() * height.pixels() / 2.;
-        let center = (
-            fixed.0 + across * cos - down * sin,
-            fixed.1 + across * sin + down * cos,
-        );
-        Self {
-            x: place(Hundredths::rounded(center.0 - width.pixels() / 2.).0),
-            y: place(Hundredths::rounded(center.1 - height.pixels() / 2.).0),
-            width,
-            height,
+        if matches!(horizontal, Side::Middle) || matches!(vertical, Side::Middle) {
+            return self.resized_turned(handle, to, fixed, degrees);
         }
+        let (across, down) = reach_along(to, fixed, degrees);
+        let (ratio_x, ratio_y) = ratio;
+        let min_size = MIN_SIZE.pixels();
+        let min_scale = (min_size / ratio_x).max(min_size / ratio_y).min(1.);
+        let scale = (horizontal.sign() * across / ratio_x)
+            .max(vertical.sign() * down / ratio_y)
+            .max(min_scale);
+        let size = (scaled(ratio_x, scale), scaled(ratio_y, scale));
+        placed_turned(handle, fixed, degrees, size)
     }
 
     pub(crate) fn resized_keeping_ratio(
@@ -225,6 +234,36 @@ fn dragged(start: Hundredths, length: Hundredths, side: Side, to: f32) -> (Hundr
         }
         Side::Middle => (start, length),
         Side::End => (start, length_between(start.0, to.0)),
+    }
+}
+
+fn reach_along(to: (f32, f32), fixed: (f64, f64), degrees: f64) -> (f64, f64) {
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    let (dx, dy) = (
+        pointer(to.0).pixels() - fixed.0,
+        pointer(to.1).pixels() - fixed.1,
+    );
+    (dx * cos + dy * sin, dy * cos - dx * sin)
+}
+
+fn placed_turned(
+    handle: ResizeHandle,
+    fixed: (f64, f64),
+    degrees: f64,
+    (width, height): (Hundredths, Hundredths),
+) -> Frame {
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    let across = handle.horizontal().sign() * width.pixels() / 2.;
+    let down = handle.vertical().sign() * height.pixels() / 2.;
+    let center = (
+        fixed.0 + across * cos - down * sin,
+        fixed.1 + across * sin + down * cos,
+    );
+    Frame {
+        x: place(Hundredths::rounded(center.0 - width.pixels() / 2.).0),
+        y: place(Hundredths::rounded(center.1 - height.pixels() / 2.).0),
+        width,
+        height,
     }
 }
 
