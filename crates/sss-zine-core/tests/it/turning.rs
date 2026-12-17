@@ -60,3 +60,18 @@ fn turning_toward_the_pointer_gives_the_direction_less_the_offset() {
 
     assert_eq!(first_object(&model).rotation().tenths(), 348);
 }
+
+// 向きから差を引いた角度が範囲の外に出ると、一回りして、-180より大きく180以下に収まる。向きが-170度で差が20度なら170度に、向きが170度で差が-20度なら-170度になり、ちょうど-180度なら180度になる。
+#[test]
+fn turned_angle_wraps_into_the_range_above_minus_180_and_up_to_180() {
+    let mut model = turned_image(0);
+
+    turn_toward(&mut model, point_toward(-170.), 20., false);
+    assert_eq!(first_object(&model).rotation().tenths(), 1700);
+
+    turn_toward(&mut model, point_toward(170.), -20., false);
+    assert_eq!(first_object(&model).rotation().tenths(), -1700);
+
+    turn_toward(&mut model, point_toward(-90.), 90., false);
+    assert_eq!(first_object(&model).rotation().tenths(), 1800);
+}
