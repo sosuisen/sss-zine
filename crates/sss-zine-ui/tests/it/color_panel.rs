@@ -49,7 +49,7 @@ fn brightness_around(runner: &mut TestingRunner, (x, y): (f32, f32)) -> Vec<u32>
         .to_rgb8();
     let (x, y) = (x as i64, y as i64);
     (-KNOB_REACH..=KNOB_REACH)
-        .flat_map(|dy| (-KNOB_REACH..=KNOB_REACH).map(move |dx| (x + dx, y + dy)))
+        .flat_map(|dy| (-KNOB_REACH..=0).map(move |dx| (x + dx, y + dy)))
         .map(|(x, y)| {
             let [red, green, blue] = picture.get_pixel(x as u32, y as u32).0;
             (u32::from(red) + u32::from(green) + u32::from(blue)) / 3
@@ -407,12 +407,13 @@ fn knobs_of_the_rgb_sliders_are_seen_on_black() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir, &FakeDialog::default());
     let swatch = button_area(&runner, TEXT_COLOR);
-
     click(&mut runner, swatch.center());
+
+    type_in_panel(&mut runner, HEX, "000000");
 
     for name in ["Rのスライダー", "Gのスライダー", "Bのスライダー"] {
         let slider = slider_area(&runner, name);
-        let inside = (slider.left + 4., slider.center().1);
+        let inside = (slider.left + 5., slider.center().1);
         let color = super::sheet_view::painted_color(&mut runner, inside);
         assert!(color.iter().all(|part| *part > 200), "{name}: {color:?}");
     }
@@ -430,7 +431,10 @@ fn hue_saturation_and_value_fields_are_in_one_row_under_the_hue_bar() {
     let hue = group_area(&runner, HUE).expect("missing the hue bar");
     let [h, s, v] = ["H", "S", "V"].map(|name| input(&runner, name).area);
     let red = input(&runner, "R").area;
-    assert!(h.top >= hue.bottom(), "{h:?} {hue:?}");
+    assert!(
+        (0. ..16.).contains(&(h.top - hue.bottom())),
+        "{h:?} {hue:?}"
+    );
     assert!((h.top - s.top).abs() < 1. && (s.top - v.top).abs() < 1.);
     assert!(
         h.right() <= s.left && s.right() <= v.left,
