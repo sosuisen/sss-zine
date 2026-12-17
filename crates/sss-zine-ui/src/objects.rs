@@ -115,7 +115,6 @@ pub(crate) fn selection_frame(object: &Object, scale: f32, layer: i16) -> Rect {
 pub(crate) fn selection_line(object: &Object, scale: f32, layer: i16) -> Rect {
     rect()
         .layer(layer)
-        .interactive(false)
         .position(
             Position::new_absolute()
                 .left(object.x() as f32 * scale)
