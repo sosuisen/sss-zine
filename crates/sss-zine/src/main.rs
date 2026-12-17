@@ -1,6 +1,7 @@
 //! The entry point of sss-zine.
 //!
 //! It builds the file access, the store that keeps the model, and the dispatcher.
+//! The store opens the file that the command line names.
 //! It hands the store, the dispatcher, and the dialogs of the OS to the screen, and opens
 //! the window. On macOS, it puts the file menu in the menu bar of the OS.
 
@@ -22,7 +23,8 @@ const SETTINGS_DIR_NAME: &str = ".sss-zine";
 fn main() {
     let infra = Infra::new(settings_dir());
     let dispatcher = Dispatcher::new(infra);
-    let store = dispatcher.start();
+    let working_dir = std::env::current_dir().unwrap_or_default();
+    let store = dispatcher.start_with(sss_zine::file_to_open(std::env::args_os(), &working_dir));
     let families = FontFamilies::new(FontMgr::default().family_names());
     let exit = AppExit::platform();
     let close_guard = exit.clone();
