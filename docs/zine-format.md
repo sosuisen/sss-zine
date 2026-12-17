@@ -99,7 +99,7 @@ images/
 | `arguments` | 配列。空でもよい | 描画オブジェクトの引数。`draw`に渡した名前と値の組である。並びは、`usage`の入力欄の並びである。 |
 | `arguments`の`name` | 空でない文字列 | 引数の名前。 |
 | `arguments`の`type` | `integer`、`float`、`choice`、`color`、`seed` | 引数の型。 |
-| `arguments`の`value` | 型で決まる | 引数の値。`integer`は32ビットの符号つき整数、`float`は数、`choice`は文字列、`color`は16進数の8桁の文字列（赤、緑、青、不透明度の順に2桁ずつ）、`seed`は32ビットの符号なし整数である。 |
+| `arguments`の`value` | 型で決まる | 引数の値。`integer`は32ビットの符号つき整数、`float`は数、`choice`は文字列、`color`は16進数の6桁の文字列（赤、緑、青の順に2桁ずつ。[ADR 020](adr/adr-020-color-without-opacity.md)）、`seed`は32ビットの符号なし整数である。 |
 
 - 表の項目は、`sheet`の`background`と`background_image`、オブジェクトの`opacity`と`blend`と`rotation`、テキストオブジェクトの`font_family`、`color`、`bold`、`italic`、`align`、`letter_spacing`、`line_height`、`shadow`、`shadow_x`、`shadow_y`、`shadow_blur`、`shadow_color`を除いて、すべて必須である。`background_image`の`file`、`name`、`placement`は、`background_image`があるときは、すべて必須である。`file`と`name`は、画像だけが持つ。`font_size`、`font_family`、`color`、`bold`、`italic`、`align`、`letter_spacing`、`line_height`、`shadow`、`shadow_x`、`shadow_y`、`shadow_blur`、`shadow_color`、`text`は、テキストオブジェクトだけが持つ。
 - `plugin`、`plugin_version`、`arguments`は、描画オブジェクトだけが持つ。`file`は、画像と描画オブジェクトが持つ。描画オブジェクトは、`name`を持たない。
@@ -160,7 +160,7 @@ images/
 - `font_family`が、文字列でも`null`でもないとき（数、真偽値、配列、オブジェクト）と、空の文字列のときは、3に合わないものとして扱う。
 - テキストオブジェクトの`color`が、文字列でも`null`でもないとき（数、真偽値、配列、オブジェクト）と、`#`と16進数の6桁でない文字列のときは、3に合わないものとして扱う。
 - `font_family`の名前のフォントが、開いた機械にないときも、開ける。アプリは、その文字を既定のフォントで描く。名前は消さずに持ち、保存し直すと同じ名前を書く。
-- 描画オブジェクトの`plugin`が空のとき、`plugin_version`が0のとき、`arguments`の`name`が空のとき、`type`が表にないとき、`value`が`type`に合わないとき、`color`の値が16進数の8桁でないとき、`width`か`height`が0のときは、3に合わないものとして扱う。
+- 描画オブジェクトの`plugin`が空のとき、`plugin_version`が0のとき、`arguments`の`name`が空のとき、`type`が表にないとき、`value`が`type`に合わないとき、`color`の値が16進数の6桁でないとき、`width`か`height`が0のときは、3に合わないものとして扱う。
 - オブジェクトの`x`、`y`、`width`、`height`が、小数3桁以上の部分を持つとき（`0.001`、`87.2700001`）と、範囲の外のときは、3に合わないものとして扱う。
 - 描画オブジェクトの`file`の名前のファイルがzipの中にないとき、またはUTF-8の文字列として読めないときは、4に合わないものとして扱う。
 - SVGの中身は、開くときに検証せず、そのまま持つ。XMLとして壊れていても、開ける。

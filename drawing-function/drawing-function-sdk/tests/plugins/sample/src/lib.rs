@@ -17,7 +17,7 @@ pub struct Sample {
     pub scale: f64,
     #[field(label = "線", default = Line::Solid)]
     pub line: Line,
-    #[field(label = "色", default = "ffcc00ff")]
+    #[field(label = "色", default = "ffcc00")]
     pub fill: Color,
     #[field(label = "ゆらぎ", default = 7)]
     pub seed: Seed,

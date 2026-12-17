@@ -44,7 +44,7 @@ fn fields() -> Vec<Field> {
         field(
             "fill",
             FieldType::Color {
-                default: "ffcc00ff".to_string(),
+                default: "ffcc00".to_string(),
             },
         ),
         field("seed", FieldType::Seed { default: Some(7) }),
@@ -57,7 +57,7 @@ fn set(count: i32, scale: f64, line: &str) -> Vec<Argument> {
         ("count", Value::Integer(count)),
         ("scale", Value::Float(scale)),
         ("line", Value::Choice(line.to_string())),
-        ("fill", Value::Color("ffcc00ff".to_string())),
+        ("fill", Value::Color("ffcc00".to_string())),
         ("seed", Value::Seed(7)),
         ("noise", Value::Seed(0)),
     ]

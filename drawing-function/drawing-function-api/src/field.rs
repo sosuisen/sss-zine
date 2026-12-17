@@ -35,7 +35,7 @@ pub enum FieldType {
         /// The `value` of the default item.
         default: String,
     },
-    /// A color as 8 hex digits: red, green, blue and opacity.
+    /// A color as 6 hex digits: red, green and blue.
     Color {
         /// The default color.
         default: String,
@@ -67,7 +67,7 @@ pub enum Value {
     Float(f64),
     /// The value of a choice field: the `value` of the chosen item.
     Choice(String),
-    /// The value of a color field: 8 hex digits.
+    /// The value of a color field: 6 hex digits.
     Color(String),
     /// The value of a seed field.
     Seed(u32),
@@ -144,7 +144,7 @@ impl FieldType {
                 items.iter().any(|item| &item.value == value)
             }
             (Self::Color { .. }, Value::Color(value)) => {
-                value.len() == 8 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
+                value.len() == 6 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
             }
             (Self::Seed { .. }, Value::Seed(_)) => true,
             _ => false,

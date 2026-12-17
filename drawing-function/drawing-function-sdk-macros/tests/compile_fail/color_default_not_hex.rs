@@ -3,7 +3,7 @@ use drawing_function_sdk::{Arguments, Choice, Color, Seed};
 #[derive(Arguments)]
 #[drawing_function(name = "星", plugin_version = 1)]
 struct Star {
-    #[field(label = "色", default = "ggcc00ff")]
+    #[field(label = "色", default = "ggcc00")]
     fill: Color,
 }
 

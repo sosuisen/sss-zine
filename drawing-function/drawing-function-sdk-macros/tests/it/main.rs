@@ -109,12 +109,12 @@ fn a_range_with_its_default_follows_the_rules_of_the_api() {
     ]);
 }
 
-// 8桁の16進数でない色の既定値は、コンパイルを止める。
+// 6桁の16進数でない色の既定値は、コンパイルを止める。不透明度を足した8桁も止める。
 #[test]
-fn a_color_default_that_is_not_8_hex_digits_stops_the_compile() {
+fn a_color_default_that_is_not_6_hex_digits_stops_the_compile() {
     fail(&[
         "color_default",
-        "color_default_with_nine_digits",
+        "color_default_with_seven_digits",
         "color_default_not_hex",
     ]);
 }

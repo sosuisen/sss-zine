@@ -1,5 +1,5 @@
 error: `min` is not an attribute of a color field
- --> tests/compile_fail/color_field_with_min.rs:6:48
+ --> tests/compile_fail/color_field_with_min.rs:6:46
   |
-6 |     #[field(label = "色", default = "ffcc00ff", min = 1)]
-  |                                                 ^^^
+6 |     #[field(label = "色", default = "ffcc00", min = 1)]
+  |                                               ^^^

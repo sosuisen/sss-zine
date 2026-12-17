@@ -30,7 +30,7 @@ pub(super) fn button_area(runner: &TestingRunner, name: &str) -> Area {
         .unwrap_or_else(|| panic!("missing the button: {name}"))
 }
 
-fn slider(runner: &TestingRunner, name: &str) -> Option<Area> {
+pub(super) fn slider(runner: &TestingRunner, name: &str) -> Option<Area> {
     runner.find(|node, element| {
         let accessibility = element.accessibility();
         (accessibility.builder.role() == AccessibilityRole::Slider
