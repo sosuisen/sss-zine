@@ -101,8 +101,8 @@ fn menu_button(family: Option<&str>, focus: AccessibilityId, inside: PressedInsi
         .a11y_role(AccessibilityRole::ComboBox)
         .a11y_alt(shown.clone())
         .width(Size::px(MENU_WIDTH))
-        .padding((6., 10.))
-        .corner_radius(6.)
+        .padding((4., 10.))
+        .corner_radius(4.)
         .background((90, 90, 90))
         .color((255, 255, 255))
         .on_press(move |event: Event<PressEventData>| {
