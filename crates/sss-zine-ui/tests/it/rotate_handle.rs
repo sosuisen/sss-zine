@@ -4,6 +4,7 @@ use freya_testing::prelude::*;
 use tempfile::TempDir;
 
 use super::dragging::{drag, point};
+use super::format_spacing::input;
 use super::object_opacity::{KINDS, Kind};
 use super::rotated_objects::{assert_box_near, box_in, text_file, turned_box, two_color_file};
 use super::rotated_selection::{FRAME, Screen, handle_area, selected, turned};
@@ -216,4 +217,21 @@ fn rotate_handle_is_round() {
     let outside = painted_color(&mut runner, (area.left - 2.5, area.top - 2.5));
 
     assert_eq!(corner, outside);
+}
+
+// 回転のハンドルで回すと、オブジェクトパネルの角度の欄も、その角度になる。30度の画像、テキストオブジェクト、描画オブジェクトを45度引くと、欄は30から75のあたりになる。
+#[test]
+fn angle_field_follows_the_angle_turned_with_the_rotate_handle() {
+    for kind in KINDS {
+        let dir = TempDir::new().unwrap();
+        let mut runner = turned_object(&dir, kind, 30);
+        assert_eq!(input(&runner, "角度").text, "30", "{kind:?}");
+        let pressed = handle_area(&runner, ROTATE_HANDLE).center();
+        let to = turned_on_screen(&runner, pressed, 45.);
+
+        drag(&mut runner, pressed, to);
+
+        let shown: f32 = input(&runner, "角度").text.parse().unwrap();
+        assert!((shown - 75.).abs() <= 1., "{kind:?} {shown}");
+    }
 }
