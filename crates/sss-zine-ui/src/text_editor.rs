@@ -4,10 +4,10 @@ use freya::{
     prelude::*,
     text_edit::{EditableConfig, EditableEvent, EditorLine, TextEditor, UseEditable, use_editable},
 };
-use sss_zine_core::{Object, ObjectId, TextObject, TextSelectedEvent};
+use sss_zine_core::{Object, ObjectId, Rotation, TextObject, TextSelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::{is_save_key, objects::text_frame};
+use crate::{is_save_key, object_look::upright_height, objects::text_frame};
 
 const SHORTCUT_LETTERS: [&str; 6] = ["a", "c", "x", "v", "z", "y"];
 
@@ -104,9 +104,10 @@ impl TextEditing {
             .is_some_and(|(laid_out, text)| *laid_out == id && *text == shown)
     }
 
-    fn on_sized(&self, id: ObjectId, event: &SizedEventData) {
+    fn on_sized(&self, id: ObjectId, upright: (Rotation, f32), event: &SizedEventData) {
         let mut shown_height = self.shown_height;
-        shown_height.set_if_modified(Some((id, event.area.height())));
+        let height = upright_height(upright.0, upright.1, event.area.size);
+        shown_height.set_if_modified(Some((id, height)));
     }
 
     pub(crate) fn shown_height(&self, id: ObjectId) -> Option<f32> {
@@ -208,12 +209,14 @@ fn editor_key(event: &KeyboardEventData) -> Option<Key> {
 
 pub(crate) fn selected_text_view(
     object: &TextObject,
+    rotation: Rotation,
     editing: &TextEditing,
     scale: f32,
     layer: i16,
     focus: AccessibilityId,
 ) -> Element {
     let id = object.id();
+    let upright = (rotation, object.width() as f32 * scale);
     let editor = editing.editable.editor().read();
     let (before, composing, after) = editor.preedit_text_segments();
     let selection = editor.get_visible_selection(EditorLine::SingleParagraph);
@@ -236,7 +239,7 @@ pub(crate) fn selected_text_view(
         .on_pointer_down(move |_| focus.request_focus())
         .on_key_down(move |event: Event<KeyboardEventData>| editing.on_key_down(id, &event))
         .on_global_key_up(move |event: Event<KeyboardEventData>| editing.on_key_up(&event))
-        .on_sized(move |event: Event<SizedEventData>| editing.on_sized(id, &event))
+        .on_sized(move |event: Event<SizedEventData>| editing.on_sized(id, upright, &event))
         .on_ime_preedit(move |event: Event<ImePreeditEventData>| {
             editing.on_ime_preedit(&event);
         })

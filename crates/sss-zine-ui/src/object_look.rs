@@ -34,6 +34,19 @@ struct Turn {
 }
 
 impl Turn {
+    fn of(object: &Object, sheet: SheetSize, scale: f32) -> Option<Self> {
+        let rotation = object.rotation();
+        (rotation != Rotation::ZERO).then(|| Self {
+            degrees: rotation.degrees() as f32,
+            at: (object.x() as f32 * scale, object.y() as f32 * scale),
+            frame: (
+                object.width() as f32 * scale,
+                object.height() as f32 * scale,
+            ),
+            paper: (sheet.width() as f32 * scale, sheet.height() as f32 * scale),
+        })
+    }
+
     fn center(self) -> (f32, f32) {
         (self.at.0 + self.frame.0 / 2., self.at.1 + self.frame.1 / 2.)
     }
@@ -55,6 +68,20 @@ impl Turn {
         let (sin, cos) = (sin.abs(), cos.abs());
         let width = self.frame.0;
         Size2D::new(width * cos + height * sin, width * sin + height * cos)
+    }
+
+    fn upright_height(self, cover: Size2D) -> f32 {
+        upright_from(self.degrees, self.frame.0, cover)
+    }
+
+    fn holds(self, area: Area, point: (f32, f32)) -> bool {
+        let (x, y) = self.center_in(area);
+        let (sin, cos) = self.sin_cos();
+        let (dx, dy) = (point.0 - x, point.1 - y);
+        let (along, across) = (dx * cos + dy * sin, dy * cos - dx * sin);
+        let (half_width, half_height) = (self.frame.0 / 2., self.frame.1 / 2.);
+        (-half_width..half_width).contains(&along)
+            && (-half_height..self.upright_height(area.size) - half_height).contains(&across)
     }
 
     fn half_cover(self) -> (f32, f32) {
@@ -96,20 +123,41 @@ impl Turn {
 
 impl Look {
     pub(crate) fn of(object: &Object, sheet: SheetSize, scale: f32) -> Self {
-        let rotation = object.rotation();
         Self {
             opacity: object.opacity(),
             blend: object.blend(),
             is_bounded: object.as_text().is_none(),
-            turn: (rotation != Rotation::ZERO).then(|| Turn {
-                degrees: rotation.degrees() as f32,
-                at: (object.x() as f32 * scale, object.y() as f32 * scale),
-                frame: (
-                    object.width() as f32 * scale,
-                    object.height() as f32 * scale,
+            turn: Turn::of(object, sheet, scale),
+        }
+    }
+
+    pub(crate) fn frame_of(object: &Object, sheet: SheetSize, scale: f32) -> Self {
+        Self {
+            opacity: Opacity::FULL,
+            blend: BlendMode::Normal,
+            is_bounded: true,
+            turn: Turn::of(object, sheet, scale),
+        }
+    }
+
+    pub(crate) fn strip_of(
+        object: &Object,
+        sheet: SheetSize,
+        scale: f32,
+        strip: (f32, f32, f32, f32),
+    ) -> Self {
+        let (left, top, width, height) = strip;
+        let center = object.turned(((left + width / 2.) / scale, (top + height / 2.) / scale));
+        Self {
+            turn: Turn::of(object, sheet, scale).map(|turn| Turn {
+                at: (
+                    center.0 * scale - width / 2.,
+                    center.1 * scale - height / 2.,
                 ),
-                paper: (sheet.width() as f32 * scale, sheet.height() as f32 * scale),
+                frame: (width, height),
+                ..turn
             }),
+            ..Self::frame_of(object, sheet, scale)
         }
     }
 
@@ -151,6 +199,18 @@ pub(crate) fn with_look(element: Element, look: Look) -> Element {
         },
         component @ Element::Component { .. } => component,
     }
+}
+
+pub(crate) fn upright_height(rotation: Rotation, width: f32, cover: Size2D) -> f32 {
+    if rotation == Rotation::ZERO {
+        return cover.height;
+    }
+    upright_from(rotation.degrees() as f32, width, cover)
+}
+
+fn upright_from(degrees: f32, width: f32, cover: Size2D) -> f32 {
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    (cover.width + cover.height) / (sin.abs() + cos.abs()) - width
 }
 
 /// Returns the paragraph of `element`, looking inside the element that draws an object with
@@ -263,7 +323,11 @@ impl ElementExt for Looked {
     }
 
     fn is_point_inside(&self, context: EventMeasurementContext) -> bool {
-        self.inner.is_point_inside(context)
+        let Some(turn) = self.look.turn else {
+            return self.inner.is_point_inside(context);
+        };
+        let cursor = context.cursor.to_f32();
+        turn.holds(context.layout_node.visible_area(), (cursor.x, cursor.y))
     }
 
     fn clip(&self, context: ClipContext) {
