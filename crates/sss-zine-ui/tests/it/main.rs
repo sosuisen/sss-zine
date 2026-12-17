@@ -57,6 +57,7 @@ mod rotate_handle;
 mod rotated_objects;
 mod rotated_resizing;
 mod rotated_selection;
+mod rotated_text_frame;
 mod save_key;
 mod saving;
 mod scrolling;
