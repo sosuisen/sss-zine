@@ -128,9 +128,9 @@ fn assert_is_inside_the_dialog(message: Area, below: Area) {
     assert!(message.top >= below.bottom(), "{message:?} {below:?}");
 }
 
-// 起動のときに渡したファイルが開けると、起動のダイアログを出さずに、その台紙を表示する。知らせは、表示されない。
+// 起動のときに渡したファイルが開けると、起動のダイアログも、開けなかった知らせも出さずに、その台紙を表示する。
 #[test]
-fn file_given_at_start_up_is_shown_without_the_start_up_dialog() {
+fn file_given_at_start_up_is_shown_without_the_start_up_dialog_or_a_failure() {
     let dir = TempDir::new().unwrap();
     let file = saved_file(dir.path());
     let settings = TempDir::new().unwrap();
@@ -149,8 +149,8 @@ fn file_given_at_start_up_that_cannot_be_opened_shows_the_failure_in_the_start_u
 
     let runner = start_opening(dir.path(), WINDOW, dir.path().join("missing.zine"));
 
-    assert!(has_label(&runner, OPEN_SAVED));
-    assert!(has_label(&runner, OPEN_FAILED));
+    assert!(has_label(&runner, NEW_SHEET));
+    assert_is_inside_the_dialog(area(&runner, OPEN_FAILED), area(&runner, OPEN_SAVED));
 }
 
 // 起動のときに渡したファイルの名前に空白と日本語があっても、その台紙を表示する。
