@@ -7,7 +7,7 @@ pub(crate) const COLOR_CODE: &str = "色のコード";
 const COLOR_CODE_REASON: &str = "色のコードは、「#RRGGBB」か「RRGGBB」の形で入力してください。";
 const MAX_LENGTH: usize = 7;
 const HEX_DIGITS: &str = "0123456789ABCDEFabcdef";
-const TEXT_PADDING: f32 = 8.;
+const TEXT_PADDING: f32 = 6.;
 
 pub(crate) fn color_code_field(
     name: &'static str,

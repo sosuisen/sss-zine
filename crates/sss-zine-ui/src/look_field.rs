@@ -27,8 +27,8 @@ impl LookValue {
 
     fn field_width(self) -> f32 {
         match self {
-            Self::Opacity => 56.,
-            Self::Angle => 72.,
+            Self::Opacity => 52.,
+            Self::Angle => 68.,
         }
     }
 
