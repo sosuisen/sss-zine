@@ -15,6 +15,7 @@ mod background;
 mod background_image;
 mod blend_menu;
 mod caret;
+mod click_selecting;
 mod color_code;
 mod color_history;
 mod color_panel;
