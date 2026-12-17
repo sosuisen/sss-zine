@@ -11,6 +11,7 @@ use sss_zine_ui::{AppExit, FontFamilies, MenuBar, MenuCommand};
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
+use super::font_size::font_size_fields;
 use super::format_dialog::drag as drag_by;
 use super::format_spacing::dialog_area;
 use super::leaving::press_discard;
@@ -138,6 +139,22 @@ fn font_menu_shows_the_font_of_the_selected_text_object_only() {
         (100., 100.),
     );
     assert!(menus(&runner).is_empty());
+}
+
+// フォントのメニューの高さは、書式のダイアログのフォントサイズの欄の高さと同じである。メニューの上下の余白は、コンパクトな欄と同じに小さい。
+#[test]
+fn font_menu_is_as_tall_as_the_font_size_field() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+
+    let menu = menu(&runner).area;
+
+    let field = font_size_fields(&runner).remove(0).area;
+    assert!(
+        (menu.height - field.height).abs() <= 1.,
+        "{menu:?} {field:?}"
+    );
 }
 
 // メニューを押すと、一覧が開く。先頭は「既定のフォント」の行で、その下に、フォントが名前の順に並ぶ。大文字と小文字は区別しない。各行は、そのフォントで名前を描く。「既定のフォント」の行は、フォントを指定しない。
