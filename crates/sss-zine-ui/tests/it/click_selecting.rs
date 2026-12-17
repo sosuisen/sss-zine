@@ -3,12 +3,15 @@ use freya_testing::prelude::*;
 use tempfile::TempDir;
 
 use super::deselecting::button;
+use super::dragging::{drag, point};
+use super::selection::click_item;
 use super::selection::frame_areas;
 use super::sheet_view::{
     Area, area_of, drop_files, image_areas, label_area, plain_png, scale_label, sheet_area,
     show_sheet,
 };
-use super::text::add_sample_text;
+use super::text::{add_sample_text, add_sample_text_without_its_dialog};
+use super::typing::{shown_texts, type_characters};
 use super::waiting::settle;
 
 const RED: [u8; 3] = [255, 0, 0];
@@ -126,4 +129,110 @@ fn clicking_a_dialog_keeps_the_selection() {
     click(&mut runner, (dialog.left + 3., dialog.bottom() - 3.));
 
     assert_selected(&runner, selected);
+}
+
+fn click_slowly(runner: &mut TestingRunner, at: (f32, f32)) {
+    runner.press_cursor(point(at));
+    runner.sync_and_update();
+    runner.release_cursor(point(at));
+    runner.sync_and_update();
+}
+
+fn assert_moved(after: Area, before: Area, by: (f32, f32)) {
+    assert!(
+        (after.left - before.left - by.0).abs() <= 1.
+            && (after.top - before.top - by.1).abs() <= 1.,
+        "{before:?} {after:?}"
+    );
+}
+
+fn show_unselected_text(dir: &TempDir) -> TestingRunner {
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text_without_its_dialog(&mut runner);
+    let sheet = sheet_area(&runner);
+    click(&mut runner, (sheet.left + 5., sheet.bottom() - 5.));
+    assert!(frame_areas(&runner).is_empty());
+    runner
+}
+
+// 選ばれていないオブジェクトを押して、そのままドラッグすると、そのオブジェクトが選ばれ、ドラッグした分だけ動く。
+#[test]
+fn dragging_an_unselected_object_selects_and_moves_it() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_two_images(&dir);
+    let before = image_areas(&runner)[0];
+
+    let from = before.center();
+    drag(&mut runner, from, (from.0 + 30., from.1 + 20.));
+
+    let after = image_areas(&runner)[0];
+    assert_moved(after, before, (30., 20.));
+    assert_selected(&runner, after);
+}
+
+// 選ばれていないテキストオブジェクトをクリックすると、そのテキストオブジェクトが選ばれ、クリックした所にカーソルが置かれる。続けて打った文字は、そこに入る。
+#[test]
+fn clicking_an_unselected_text_selects_it_and_puts_the_caret_where_clicked() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_unselected_text(&dir);
+    let area = shown_texts(&runner)[0].area;
+
+    click_slowly(&mut runner, (area.left + 1., area.center().1));
+    type_characters(&mut runner, "a");
+
+    assert_eq!(frame_areas(&runner).len(), 1);
+    let text = &shown_texts(&runner)[0];
+    assert_eq!(text.characters, "aテキスト");
+    assert_eq!(text.cursor, Some(1));
+}
+
+// 選ばれていないテキストオブジェクトを押して、そのままドラッグすると、文字は選ばれずに、テキストオブジェクトが選ばれて、ドラッグした分だけ動く。
+#[test]
+fn dragging_an_unselected_text_moves_its_frame_without_selecting_characters() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_unselected_text(&dir);
+    let before = shown_texts(&runner)[0].area;
+
+    let from = before.center();
+    drag(&mut runner, from, (from.0 + 30., from.1 + 20.));
+
+    let text = &shown_texts(&runner)[0];
+    assert_moved(text.area, before, (30., 20.));
+    assert!(text.highlights.is_empty(), "{:?}", text.highlights);
+    assert_eq!(frame_areas(&runner).len(), 1);
+}
+
+// 選んでいるオブジェクトの上に、別のオブジェクトが重なっている所を押してドラッグすると、選んでいる下のオブジェクトが動く。上のオブジェクトは動かない。
+#[test]
+fn dragging_where_another_object_covers_the_selected_one_moves_the_selected_one() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    let sheet = sheet_area(&runner);
+    let files = [
+        plain_png(dir.path(), "red.png", 60, RED),
+        plain_png(dir.path(), "blue.png", 60, BLUE),
+    ];
+    drop_files(
+        &mut runner,
+        &files[..1],
+        (sheet.left + 100., sheet.top + 100.),
+    );
+    drop_files(
+        &mut runner,
+        &files[1..],
+        (sheet.left + 120., sheet.top + 120.),
+    );
+    click_item(&mut runner, 1);
+    let [lower, upper] = [image_areas(&runner)[0], image_areas(&runner)[1]];
+    let overlap = (
+        (lower.right() + upper.left) / 2.,
+        (lower.bottom() + upper.top) / 2.,
+    );
+    assert!(lower.contains(overlap) && upper.contains(overlap));
+
+    drag(&mut runner, overlap, (overlap.0 + 30., overlap.1 + 20.));
+
+    assert_moved(image_areas(&runner)[0], lower, (30., 20.));
+    assert_moved(image_areas(&runner)[1], upper, (0., 0.));
+    assert_selected(&runner, image_areas(&runner)[0]);
 }
