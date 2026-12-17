@@ -5,6 +5,8 @@
 //! It hands the store, the dispatcher, and the dialogs of the OS to the screen, and opens
 //! the window. On macOS, it puts the file menu in the menu bar of the OS.
 
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 #[cfg(target_os = "macos")]
 mod mac_menu;
 
