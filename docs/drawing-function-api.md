@@ -148,7 +148,7 @@ Rustの`#[link_section]`で書いたデータは、ここに入る。ホスト�
 | `integer` | `integer` | `s32` | `min`以上、`max`以下。 | 整数の欄 |
 | `float` | `float` | `f64` | `min`以上、`max`以下。有限の値。 | 小数の欄 |
 | `choice` | `choice` | `string` | `items`のどれかの`value`と、同じ文字列。大文字と小文字を区別する。 | `items`から1つを選ぶ部品。`label`を出す |
-| `color` | `color` | `string` | 16進数の8桁。赤、緑、青、不透明度の順に2桁ずつ。`#`は付けない。大文字と小文字を区別しない。 | 色を選ぶ部品 |
+| `color` | `color` | `string` | 16進数の6桁。赤、緑、青の順に2桁ずつ。`#`は付けない。大文字と小文字を区別しない。不透明度は持たない（[ADR 020](adr/adr-020-color-without-opacity.md)）。 | 色を選ぶ部品 |
 | `seed` | `seed` | `u32` | `u32`のすべての値。 | 整数の欄と、ランダムな値を入れる部品 |
 
 - ホストは、`field-type`のケースと同じ名前のケースの`value`を渡す。
@@ -291,7 +291,7 @@ ok({
   fields: [
     { name: "points", label: "頂点の数",   type: integer({ min: 3, max: 20, default: 5 }) },
     { name: "inner",  label: "内側の比率", type: float({ min: 0.1, max: 0.9, default: 0.4 }) },
-    { name: "fill",   label: "塗りの色",   type: color({ default: "FFD700FF" }) },
+    { name: "fill",   label: "塗りの色",   type: color({ default: "FFD700" }) },
     { name: "corner", label: "角の形",     type: choice({ items: [{ value: "sharp", label: "とがる" }, { value: "round", label: "丸い" }], default: "sharp" }) },
     { name: "seed",   label: "ゆらぎ",     type: seed({ default: some(12345) }) },
   ],
@@ -304,7 +304,7 @@ ok({
 draw(2, [
   { name: "points", value: integer(7) },
   { name: "inner",  value: float(0.4) },
-  { name: "fill",   value: color("FFD700FF") },
+  { name: "fill",   value: color("FFD700") },
   { name: "corner", value: choice("sharp") },
   { name: "seed",   value: seed(12345) },
 ], some({ width: 200, height: 200 }))
