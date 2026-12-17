@@ -16,7 +16,9 @@ use super::exporting::export;
 use super::leaving::press_open as press_open_without_changes;
 use super::opening::press_open;
 use super::saving::{FakeDialog, show};
-use super::sheet_view::{painted_color, plain_png, sheet_area, show_sheet_with_dialogs};
+use super::sheet_view::{
+    assert_near, painted_color, plain_png, sheet_area, show_sheet_with_dialogs,
+};
 use super::text::{click, items, labelled_areas};
 use super::zooming::press_with_shortcut_key;
 
@@ -827,56 +829,46 @@ fn drawing_of_one_pixel_is_drawn() {
     assert_eq!(colors[1][0], 255);
 }
 
-// オブジェクトパネルのサムネイルは、枠の縦横の比を保ち、サムネイルの高さいっぱいに、左に寄せて描かれる。100×60の枠の左半分が赤いSVGでは、赤いのは、左から高さの100/60×1/2の幅までで、上から下までである。
+// オブジェクトパネルのサムネイルは、枠の縦横の比を保ち、60px×60pxの枠いっぱいの大きさで描かれる。100×60の枠の左半分が赤いSVGでは、サムネイルは60×36で、左半分が赤い。軽い絵でも、重い絵でも、同じである。
 #[test]
-fn thumbnail_keeps_the_ratio_of_the_frame_at_the_left() {
-    let dir = TempDir::new().unwrap();
-    let mut runner = opened(&dir, LEFT_HALF_RED, 1.);
-    let [thumbnail] = labelled_areas(&runner, THUMBNAIL)[..] else {
-        panic!("one thumbnail");
-    };
-    let red_width = thumbnail.height * FRAME.width as f32 / FRAME.height as f32 / 2.;
-    assert!(thumbnail.width > red_width * 2. + 4., "{thumbnail:?}");
-    let middle = thumbnail.top + thumbnail.height / 2.;
-    let bottom = thumbnail.top + thumbnail.height - 1.5;
+fn thumbnail_keeps_the_ratio_of_the_frame() {
+    for svg in [LEFT_HALF_RED.to_owned(), heavy(LEFT_HALF_RED)] {
+        let dir = TempDir::new().unwrap();
+        let mut runner = opened(&dir, &svg, 1.);
+        let [thumbnail] = labelled_areas(&runner, THUMBNAIL)[..] else {
+            panic!("one thumbnail");
+        };
+        assert_near(thumbnail.width, 60.);
+        assert_near(thumbnail.height, 36.);
+        let middle = thumbnail.center().1;
 
-    let mut color = |x: f32, y: f32| painted_color(&mut runner, (thumbnail.left + x, y));
+        let mut color = |x: f32| painted_color(&mut runner, (thumbnail.left + x, middle));
 
-    assert_eq!(color(1.5, thumbnail.top + 1.5), RED.0[..3]);
-    assert_eq!(color(1.5, bottom), RED.0[..3]);
-    assert_eq!(color(red_width - 2., middle), RED.0[..3]);
-    assert_ne!(color(red_width + 2., middle), RED.0[..3]);
-    assert_ne!(color(red_width * 2. + 2., middle), RED.0[..3]);
+        assert_eq!(color(2.), RED.0[..3]);
+        assert_eq!(color(28.), RED.0[..3]);
+        assert_ne!(color(32.), RED.0[..3]);
+        assert_ne!(color(58.), RED.0[..3]);
+    }
 }
 
-// 枠がサムネイルより横長なら、サムネイルは、幅いっぱいに描かれ、上に寄せた低い絵になる。300×20の枠の左半分が赤いSVGでは、サムネイルの左上は赤く、下の端は赤くない。軽い絵でも、重い絵でも、同じである。
+// 枠が横に長いと、サムネイルは、60pxの幅いっぱいの、低い絵になる。300×20の枠では、60×4になる。
 #[test]
-fn thumbnail_of_a_wide_frame_fits_its_width() {
+fn thumbnail_of_a_wide_frame_fits_the_width_of_the_box() {
     let frame = Frame {
         x: 0,
         y: 0,
         width: 300,
         height: 20,
     };
-    for svg in [LEFT_HALF_RED.to_owned(), heavy(LEFT_HALF_RED)] {
-        let dir = TempDir::new().unwrap();
-        let dialog = FakeDialog::opening(file_with_a_drawing(dir.path(), SHEET, frame, &svg));
-        let mut runner = opened_with(&dir, &dialog, 1.);
-        let [thumbnail] = labelled_areas(&runner, THUMBNAIL)[..] else {
-            panic!("one thumbnail");
-        };
-        let picture_height = thumbnail.width * frame.height as f32 / frame.width as f32;
-        assert!(picture_height + 4. < thumbnail.height, "{thumbnail:?}");
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::opening(file_with_a_drawing(dir.path(), SHEET, frame, LEFT_HALF_RED));
+    let runner = opened_with(&dir, &dialog, 1.);
+    let [thumbnail] = labelled_areas(&runner, THUMBNAIL)[..] else {
+        panic!("one thumbnail");
+    };
 
-        let mut color = |x: f32, y: f32| painted_color(&mut runner, (thumbnail.left + x, y));
-
-        assert_eq!(color(1.5, thumbnail.top + 1.5), RED.0[..3]);
-        assert_eq!(
-            color(thumbnail.width / 2. - 2., thumbnail.top + 1.5),
-            RED.0[..3]
-        );
-        assert_ne!(color(1.5, thumbnail.top + picture_height + 2.), RED.0[..3]);
-    }
+    assert_near(thumbnail.width, 60.);
+    assert_near(thumbnail.height, 4.);
 }
 
 // 窓を描き直しても、表示する大きさが変わらなければ、重い描画オブジェクトのビットマップを描き直さず、覚えたものを使う。
@@ -1134,7 +1126,7 @@ fn amount_of_a_heavy_drawing_is_not_added_to_the_total_of_the_light_ones() {
 
 const OVERFLOWING_RED: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 10 10"><rect x="-50" y="-50" width="200" height="200" fill="#ff0000"/></svg>"##;
 
-// 窓に直接描く絵も、ビットマップに描く絵も、枠で切り抜かれる。枠からはみ出す赤い四角のSVGは、台紙では、枠の中だけを赤くする。サムネイルでは、枠の縦横の比の領域だけを赤くし、その右は赤くない。
+// 窓に直接描く絵も、ビットマップに描く絵も、枠で切り抜かれる。枠からはみ出す赤い四角のSVGは、台紙では、枠の中だけを赤くする。サムネイルでは、サムネイルの中だけを赤くし、その右は赤くない。
 #[test]
 fn picture_is_clipped_to_the_frame_painted_directly_and_through_a_bitmap() {
     for svg in [OVERFLOWING_RED.to_owned(), heavy(OVERFLOWING_RED)] {
@@ -1143,8 +1135,7 @@ fn picture_is_clipped_to_the_frame_painted_directly_and_through_a_bitmap() {
         let [thumbnail] = labelled_areas(&runner, THUMBNAIL)[..] else {
             panic!("one thumbnail");
         };
-        let width = thumbnail.height * FRAME.width as f32 / FRAME.height as f32;
-        assert!(thumbnail.width > width + 4., "{thumbnail:?}");
+        let width = thumbnail.width;
         let middle = thumbnail.top + thumbnail.height / 2.;
 
         let mut in_the_thumbnail =

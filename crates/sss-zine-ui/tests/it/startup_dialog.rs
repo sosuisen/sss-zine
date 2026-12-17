@@ -3,6 +3,7 @@ use std::path::Path;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
+use super::sheet_view::has_sheet_size;
 use super::sheet_view::{Area, NEW_SHEET, label_area, start};
 
 const TITLE: &str = "sss-zine";
@@ -36,7 +37,7 @@ fn start_up_dialog_is_shown_at_launch() {
     assert!(!has_label(&runner, "台紙サイズ"));
     assert!(!has_label(&runner, "作成"));
     assert!(!has_label(&runner, "開く"));
-    assert!(!has_label(&runner, "1192px × 1684px"));
+    assert!(!has_sheet_size(&runner, 1192, 1684));
 }
 
 // スタートアップダイアログでは、見出しの「sss-zine」の下に「新規作成」があり、その下に「保存したファイルを開く」がある。どれも、画面の中央の幅360pxのダイアログの中にある。

@@ -7,7 +7,7 @@ use crate::text_target::TextTarget;
 
 const FONT_SIZE: &str = "フォントサイズ";
 const SHOWN_NAME: &str = "サイズ";
-const FIELD_WIDTH: f32 = 48.;
+const FIELD_WIDTH: f32 = 44.;
 
 #[derive(PartialEq)]
 pub(crate) struct FontSizeField {

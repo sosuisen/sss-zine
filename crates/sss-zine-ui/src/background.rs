@@ -127,8 +127,7 @@ fn remove_background_image(
     }
 }
 
-const SHEET_THUMBNAIL_HEIGHT: f32 = 40.;
-const SHEET_THUMBNAIL_MAX_WIDTH: f32 = 80.;
+const SHEET_THUMBNAIL_BOX: f32 = 60.;
 
 pub(crate) fn sheet_row(
     mut is_settings: State<bool>,
@@ -147,13 +146,33 @@ pub(crate) fn sheet_row(
         .child(IconButton::new(Icon::Settings, "設定", move |_| {
             is_settings.set(true);
         }))
+        .child(sheet_size(sheet))
+}
+
+fn sheet_size(sheet: &Sheet) -> Rect {
+    let size = sheet.size();
+    rect()
+        .horizontal()
+        .spacing(4.)
+        .child(rect().child(label().text("W:")).child(label().text("H:")))
+        .child(
+            rect()
+                .child(label().max_lines(1).text(format!("{}px", size.width())))
+                .child(label().max_lines(1).text(format!("{}px", size.height()))),
+        )
 }
 
 fn sheet_thumbnail(sheet: &Sheet, handles: &ImageHandles) -> Rect {
     let size = sheet.size();
-    let scale = (SHEET_THUMBNAIL_HEIGHT / size.height() as f32)
-        .min(SHEET_THUMBNAIL_MAX_WIDTH / size.width() as f32);
-    sheet_paper(sheet, scale)
-        .a11y_alt("台紙のサムネイル")
-        .maybe_child(background_image_view(sheet, handles, scale))
+    let scale =
+        (SHEET_THUMBNAIL_BOX / size.height() as f32).min(SHEET_THUMBNAIL_BOX / size.width() as f32);
+    rect()
+        .width(Size::px(SHEET_THUMBNAIL_BOX))
+        .height(Size::px(SHEET_THUMBNAIL_BOX))
+        .center()
+        .child(
+            sheet_paper(sheet, scale)
+                .a11y_alt("台紙のサムネイル")
+                .maybe_child(background_image_view(sheet, handles, scale)),
+        )
 }

@@ -12,6 +12,7 @@ use super::exporting::{export, show_exporting};
 use super::saving::{FakeDialog, press_save, show};
 use super::selection::frame_areas;
 use super::sheet_size_dialog::{mouse_at, press_down, send_in_one_batch};
+use super::sheet_view::has_sheet_size;
 use super::sheet_view::{
     area_of, cancelled_dialogs, drop_files, label_area, painted_color, plain_png, sheet_area,
     show_sheet_with_dialogs, start_new_sheet,
@@ -213,7 +214,7 @@ fn sheet_to_image_resizes_the_sheet_and_fills_it() {
     let dir = TempDir::new().unwrap();
     let (_, mut runner) = place(&dir, (100, 50), RED, SHEET_TO_IMAGE);
 
-    assert!(has_label(&runner, "100px × 50px"));
+    assert!(has_sheet_size(&runner, 100, 50));
     assert_eq!(painted_closed(&mut runner, 2., 2.), RED);
     assert_eq!(color_at(&mut runner, 98., 48.), RED);
 }

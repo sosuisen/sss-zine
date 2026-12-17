@@ -148,7 +148,11 @@ pub(crate) fn end_panel_drag(
 
 const OBJECT_PANEL_WIDTH: f32 = 240.;
 
-const THUMBNAIL_HEIGHT: f32 = 80.;
+const PANEL_FONT_SIZE: f32 = 13.;
+
+const LOOK_LINE_FONT_SIZE: f32 = 10.;
+
+const THUMBNAIL_BOX: f32 = 60.;
 
 const SCROLLBAR_WIDTH: f32 = 20.;
 
@@ -197,13 +201,13 @@ pub(crate) fn object_panel(
         .content(Content::Flex)
         .background((45, 45, 45))
         .color((255, 255, 255))
+        .font_size(PANEL_FONT_SIZE)
         .child(top_row(
             selected.is_some(),
             panel.options,
             (store, dispatcher, dialogs),
         ))
-        .child(look_row(model.selected_object(), panel, store, dispatcher))
-        .child(angle_row(model.selected_object(), panel, store, dispatcher));
+        .child(look_row(model.selected_object(), panel, store, dispatcher));
     if objects.is_empty() {
         column = column.child(
             rect()
@@ -219,17 +223,18 @@ pub(crate) fn object_panel(
                 let id = object.id();
                 let delete = delete_button(id, panel, (store, dispatcher, dialogs));
                 let lines = ((object.opacity(), object.blend()), delete);
+                let size = thumbnail_size(object);
                 let (name, content) = match object {
                     Object::Image(image) => (
                         image.file_name(),
-                        image_item(image, handles.of(image), lines),
+                        image_item(image, (handles.of(image), size), lines),
                     ),
                     Object::Text(text) => (text.text().to_owned(), text_item(text, lines)),
                     Object::Drawing(drawing) => {
                         let name = drawing_name(model, drawing);
                         let painter =
                             handles.painter_of(drawing, Place::Thumbnail, BitmapLimit::on_screen());
-                        (name.clone(), drawing_item(name, painter, lines))
+                        (name.clone(), drawing_item(name, (painter, size), lines))
                     }
                 };
                 let side = drop_side(sheet, drag, id);
@@ -256,7 +261,6 @@ pub(crate) fn object_panel(
                 .width(Size::fill())
                 .background((60, 60, 60))
                 .child(sheet_row(panel.is_settings, sheet, handles))
-                .child(sheet_status(sheet))
                 .child(zoom_buttons(model.scale(), store, dispatcher, dialogs)),
         )
         .into_element()
@@ -312,20 +316,6 @@ fn zoom_buttons(
         )
 }
 
-fn sheet_status(sheet: &Sheet) -> Rect {
-    let size = sheet.size();
-    rect()
-        .horizontal()
-        .width(Size::fill())
-        .main_align(Alignment::Center)
-        .padding((0., 8., 8., 8.))
-        .child(
-            label()
-                .max_lines(1)
-                .text(format!("{}px × {}px", size.width(), size.height())),
-        )
-}
-
 fn look_row(
     selected: Option<&Object>,
     panel: PanelState,
@@ -350,19 +340,6 @@ fn look_row(
             panel.opacity_focus,
             (store, dispatcher),
         ))
-}
-
-fn angle_row(
-    selected: Option<&Object>,
-    panel: PanelState,
-    store: State<Store>,
-    dispatcher: State<Dispatcher>,
-) -> Rect {
-    rect()
-        .horizontal()
-        .width(Size::fill())
-        .padding((0., 8., 8., 8.))
-        .cross_align(Alignment::Center)
         .child(LookField::new(
             LookValue::Angle,
             selected,
@@ -548,38 +525,63 @@ fn click_event(id: ObjectId, is_drawing: bool) -> ModelEvent {
 
 fn image_item(
     object: &ImageObject,
-    handle: ImageHandle,
+    (handle, size): (ImageHandle, (f32, f32)),
     lines: ((Opacity, BlendMode), Element),
 ) -> Rect {
-    item_content()
-        .spacing(4.)
-        .child(thumbnail(handle))
-        .child(item_lines(lines, object.file_name()))
+    picture_item(
+        thumbnail(handle, size).into_element(),
+        item_lines(lines, object.file_name()),
+    )
 }
 
 fn drawing_item(
     name: String,
-    painter: Option<RenderCallback>,
+    (painter, size): (Option<RenderCallback>, (f32, f32)),
     lines: ((Opacity, BlendMode), Element),
 ) -> Rect {
-    item_content()
-        .spacing(4.)
-        .maybe_child(painter.map(drawing_thumbnail))
-        .child(item_lines(lines, name))
+    picture_item(
+        painter
+            .map(|painter| drawing_thumbnail(painter, size).into_element())
+            .unwrap_or_else(|| rect().into_element()),
+        item_lines(lines, name),
+    )
 }
 
-fn thumbnail(handle: ImageHandle) -> Image {
+fn picture_item(picture: Element, lines: Rect) -> Rect {
+    item_content()
+        .horizontal()
+        .content(Content::Flex)
+        .cross_align(Alignment::Center)
+        .spacing(8.)
+        .child(
+            rect()
+                .width(Size::px(THUMBNAIL_BOX))
+                .height(Size::px(THUMBNAIL_BOX))
+                .center()
+                .child(picture),
+        )
+        .child(rect().width(Size::flex(1.)).child(lines))
+}
+
+fn thumbnail_size(object: &Object) -> (f32, f32) {
+    let (width, height) = (object.width() as f32, object.height() as f32);
+    let ratio = (THUMBNAIL_BOX / width).min(THUMBNAIL_BOX / height);
+    (width * ratio, height * ratio)
+}
+
+fn thumbnail(handle: ImageHandle, (width, height): (f32, f32)) -> Image {
     image(handle)
         .a11y_alt("サムネイル")
-        .width(Size::fill())
-        .height(Size::px(THUMBNAIL_HEIGHT))
+        .aspect_ratio(AspectRatio::None)
+        .width(Size::px(width))
+        .height(Size::px(height))
 }
 
-fn drawing_thumbnail(painter: RenderCallback) -> Rect {
+fn drawing_thumbnail(painter: RenderCallback, (width, height): (f32, f32)) -> Rect {
     rect()
         .a11y_alt("サムネイル")
-        .width(Size::fill())
-        .height(Size::px(THUMBNAIL_HEIGHT))
+        .width(Size::px(width))
+        .height(Size::px(height))
         .background(painter)
 }
 
@@ -590,25 +592,29 @@ fn text_item(object: &TextObject, lines: ((Opacity, BlendMode), Element)) -> Rec
 fn item_lines(((opacity, blend), delete): ((Opacity, BlendMode), Element), name: String) -> Rect {
     rect()
         .width(Size::fill())
-        .child(panel_label().text(format!("{}% {}", opacity.get(), blend_name(blend))))
-        .child(item_title(name, vec![delete]))
-}
-
-fn item_title(text: String, buttons: Vec<Element>) -> Rect {
-    rect()
-        .horizontal()
-        .content(Content::Flex)
-        .cross_align(Alignment::Center)
-        .spacing(8.)
-        .width(Size::fill())
+        .child(
+            rect()
+                .horizontal()
+                .content(Content::Flex)
+                .cross_align(Alignment::Center)
+                .spacing(8.)
+                .width(Size::fill())
+                .child(
+                    panel_label()
+                        .width(Size::flex(1.))
+                        .max_lines(1)
+                        .font_size(LOOK_LINE_FONT_SIZE)
+                        .text(format!("{}% {}", opacity.get(), blend_name(blend))),
+                )
+                .child(delete),
+        )
         .child(
             panel_label()
-                .width(Size::flex(1.))
+                .width(Size::fill())
                 .max_lines(1)
                 .text_overflow(TextOverflow::Ellipsis)
-                .text(text),
+                .text(name),
         )
-        .children(buttons)
 }
 
 const LINE_HEIGHT: f32 = 1.25;
