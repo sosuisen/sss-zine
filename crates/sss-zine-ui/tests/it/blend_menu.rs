@@ -116,6 +116,21 @@ fn blend_menu_is_left_of_the_opacity_field() {
     );
 }
 
+// メニューの高さは、隣の不透明度の欄の高さと同じである。メニューの上下の余白は、コンパクトな欄と同じに小さい。
+#[test]
+fn blend_menu_is_as_tall_as_the_opacity_field() {
+    let dir = TempDir::new().unwrap();
+    let runner = opened_with(&dir, Kind::Image, "normal");
+
+    let menu = blend_menu(&runner).area;
+
+    let field = input(&runner, OPACITY).area;
+    assert!(
+        (menu.height - field.height).abs() <= 1.,
+        "{menu:?} {field:?}"
+    );
+}
+
 // メニューの幅は、いちばん幅の広い名前の「スクリーン」の文字の幅に、左右の余白の10pxずつを足して、小数を切り上げた幅である。「スクリーン」は、左右の余白を残して、切れずにメニューに収まる。
 #[test]
 fn blend_menu_is_just_wide_enough_for_the_widest_name() {
