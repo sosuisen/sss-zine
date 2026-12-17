@@ -25,7 +25,13 @@ struct SettingsFile<'a> {
     text_letter_spacing: i32,
     text_line_height: Option<u32>,
     shift_keeps_ratio: bool,
+    color_history: Vec<String>,
 }
+
+/// The largest number of colors that the color history keeps.
+///
+/// See [`Model::color_history`](crate::Model::color_history).
+pub const COLOR_HISTORY_LIMIT: usize = 16;
 
 #[derive(Default)]
 pub(crate) struct Settings {
@@ -36,6 +42,18 @@ pub(crate) struct Settings {
     pub(crate) last_text_format: TextFormat,
     pub(crate) last_text_shadow: TextShadow,
     pub(crate) shift_keeps_ratio: bool,
+    pub(crate) color_history: Vec<RgbColor>,
+}
+
+pub(crate) struct Kept<'a> {
+    pub(crate) sheet_size: SheetSize,
+    pub(crate) font_family: Option<&'a str>,
+    pub(crate) background: RgbColor,
+    pub(crate) text_color: RgbColor,
+    pub(crate) text_format: TextFormat,
+    pub(crate) text_shadow: TextShadow,
+    pub(crate) shift_keeps_ratio: bool,
+    pub(crate) color_history: &'a [RgbColor],
 }
 
 pub(crate) fn read_settings(settings: &str) -> Settings {
@@ -87,7 +105,25 @@ pub(crate) fn read_settings(settings: &str) -> Settings {
         },
         last_text_shadow: read_shadow(&file),
         shift_keeps_ratio: flag(&file, "shift_keeps_ratio"),
+        color_history: read_color_history(&file),
     }
+}
+
+fn read_color_history(file: &Value) -> Vec<RgbColor> {
+    let codes = file.get("color_history").and_then(Value::as_array);
+    let colors = codes
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .filter_map(RgbColor::from_hex);
+    let mut history = Vec::new();
+    for color in colors {
+        if !history.contains(&color) {
+            history.push(color);
+        }
+    }
+    history.truncate(COLOR_HISTORY_LIMIT);
+    history
 }
 
 fn flag(file: &Value, name: &str) -> bool {
@@ -121,33 +157,30 @@ fn read_shadow(file: &Value) -> TextShadow {
     }
 }
 
-pub(crate) fn settings_of(
-    last_sheet_size: SheetSize,
-    last_font_family: Option<&str>,
-    last_background: RgbColor,
-    last_text_color: RgbColor,
-    last_text_format: TextFormat,
-    last_text_shadow: TextShadow,
-    shift_keeps_ratio: bool,
-) -> String {
+pub(crate) fn settings_of(kept: &Kept) -> String {
     let file = SettingsFile {
-        sheet_width: last_sheet_size.width(),
-        sheet_height: last_sheet_size.height(),
-        font_family: last_font_family,
-        background: last_background.to_hex(),
-        text_color: last_text_color.to_hex(),
-        text_bold: last_text_format.bold,
-        text_italic: last_text_format.italic,
-        text_align: last_text_format.align.name(),
-        text_shadow: last_text_shadow.on,
-        text_shadow_x: last_text_shadow.x.get(),
-        text_shadow_y: last_text_shadow.y.get(),
-        text_shadow_blur: last_text_shadow.blur.get(),
-        text_shadow_color: last_text_shadow.color.to_hex(),
-        text_letter_spacing: last_text_format.letter_spacing.get(),
-        text_line_height: last_text_format.line_height.get(),
-        shift_keeps_ratio,
+        sheet_width: kept.sheet_size.width(),
+        sheet_height: kept.sheet_size.height(),
+        font_family: kept.font_family,
+        background: kept.background.to_hex(),
+        text_color: kept.text_color.to_hex(),
+        text_bold: kept.text_format.bold,
+        text_italic: kept.text_format.italic,
+        text_align: kept.text_format.align.name(),
+        text_shadow: kept.text_shadow.on,
+        text_shadow_x: kept.text_shadow.x.get(),
+        text_shadow_y: kept.text_shadow.y.get(),
+        text_shadow_blur: kept.text_shadow.blur.get(),
+        text_shadow_color: kept.text_shadow.color.to_hex(),
+        text_letter_spacing: kept.text_format.letter_spacing.get(),
+        text_line_height: kept.text_format.line_height.get(),
+        shift_keeps_ratio: kept.shift_keeps_ratio,
+        color_history: kept
+            .color_history
+            .iter()
+            .map(|color| color.to_hex())
+            .collect(),
     };
     serde_json::to_string_pretty(&file)
-        .expect("numbers, a font name and a color always turn into JSON")
+        .expect("numbers, a font name and colors always turn into JSON")
 }
