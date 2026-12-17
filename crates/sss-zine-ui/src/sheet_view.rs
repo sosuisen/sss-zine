@@ -918,7 +918,9 @@ fn sheet_area(
                     .on_pointer_down(move |event: Event<PointerEventData>| view.on_pan_down(&event))
             }),
         )
-        .children(scroll_bars(model, view.moves.scrolling))
+        .maybe(!view.eyedropper.is_picking(), |el| {
+            el.children(scroll_bars(model, view.moves.scrolling))
+        })
 }
 
 fn sheet_rect(
