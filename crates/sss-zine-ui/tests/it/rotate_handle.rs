@@ -4,17 +4,22 @@ use freya_testing::prelude::*;
 use tempfile::TempDir;
 
 use super::dragging::{drag, point};
-use super::object_opacity::Kind;
-use super::rotated_objects::two_color_file;
+use super::object_opacity::{KINDS, Kind};
+use super::rotated_objects::{text_file, two_color_file};
 use super::rotated_selection::{FRAME, Screen, handle_area, selected, turned};
 use super::sheet_view::send_shift;
 
 const CENTER: (f32, f32) = (300., 170.);
 const TOP_MIDDLE: (f32, f32) = (300., 150.);
 const ROTATE_HANDLE: &str = "回転のハンドル";
+const TURNED_ONLY: (f32, f32) = (300., 100.);
 
 fn turned_object(dir: &TempDir, kind: Kind, degrees: i32) -> TestingRunner {
-    let file = two_color_file(dir, kind, FRAME, &format!(r#", "rotation": {degrees}"#));
+    let extra = format!(r#", "rotation": {degrees}"#);
+    let file = match kind {
+        Kind::Text => text_file(dir, FRAME, &extra),
+        Kind::Image | Kind::Drawing => two_color_file(dir, kind, FRAME, &extra),
+    };
     selected(dir, file)
 }
 
@@ -105,4 +110,38 @@ fn shift_turns_by_multiples_of_15_degrees_whatever_the_ratio_setting() {
 
         assert_turned_to(&runner, 60.);
     }
+}
+
+// テキストオブジェクトと描画オブジェクトも、画像と同じに、回転のハンドルを引くと中心のまわりに回る。45度のオブジェクトを-60度引くと、-15度になる。
+#[test]
+fn every_kind_of_object_turns_with_the_rotate_handle() {
+    for kind in KINDS {
+        let dir = TempDir::new().unwrap();
+        let mut runner = turned_object(&dir, kind, 45);
+        let pressed = handle_area(&runner, ROTATE_HANDLE).center();
+        let to = turned_on_screen(&runner, pressed, -60.);
+
+        drag(&mut runner, pressed, to);
+
+        assert_turned_to(&runner, -15.);
+    }
+}
+
+// 回転のハンドルで角度だけを変えたときも、回った形の中をつかめる。0度の画像を90度回すと、回す前の枠の外で、回った形の中にある所を押して、画像を動かせる。
+#[test]
+fn object_turned_with_the_handle_is_grabbed_inside_its_new_shape() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = turned_object(&dir, Kind::Image, 0);
+    let pressed = handle_area(&runner, ROTATE_HANDLE).center();
+    let to = turned_on_screen(&runner, pressed, 90.);
+    drag(&mut runner, pressed, to);
+    let before = handle_area(&runner, "上のハンドル").center();
+    let grabbed = Screen::of(&runner).at(TURNED_ONLY);
+
+    drag(&mut runner, grabbed, (grabbed.0 + 20., grabbed.1 + 30.));
+
+    assert_close(
+        handle_area(&runner, "上のハンドル").center(),
+        (before.0 + 20., before.1 + 30.),
+    );
 }
