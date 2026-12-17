@@ -112,10 +112,8 @@ fn menu_button(
         .a11y_alt(shown.clone())
         .width(Size::px(MENU_WIDTH))
         .padding((MENU_PADDING, 10.))
-        .maybe(line > 0., |el| {
-            el.height(Size::px(line + 2. * MENU_PADDING))
-                .main_align(Alignment::Center)
-        })
+        .height(Size::px(line + 2. * MENU_PADDING))
+        .main_align(Alignment::Center)
         .corner_radius(4.)
         .background((90, 90, 90))
         .color((255, 255, 255))
