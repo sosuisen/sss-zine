@@ -37,3 +37,11 @@ fn relative_path_is_read_from_the_working_folder() {
 
     assert_eq!(opened, Some(work.join("sample.zine")));
 }
+
+// macOSが古いFinderから起動したときに渡す`-psn_`の引数は、ファイルとして扱わない。
+#[test]
+fn process_serial_number_of_macos_is_not_a_file_to_open() {
+    let opened = file_to_open(command_line(&["-psn_0_12345"]), Path::new("work"));
+
+    assert_eq!(opened, None);
+}
