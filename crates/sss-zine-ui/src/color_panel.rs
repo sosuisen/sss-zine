@@ -13,6 +13,8 @@ const SQUARE_HEIGHT: f32 = 140.;
 const BAR_HEIGHT: f32 = 14.;
 const SWATCH: (f32, f32) = (40., 24.);
 const THUMB: f32 = 12.;
+const THUMB_EDGE: (u8, u8, u8) = (60, 60, 60);
+const FIELD_NAME_GAP: f32 = 4.;
 const BORDER: (u8, u8, u8) = (200, 200, 200);
 const LABEL_WIDTH: f32 = 32.;
 const FIELD_WIDTH: f32 = 56.;
@@ -46,6 +48,7 @@ impl PanelColor {
     }
 }
 
+const MIXED: usize = 3;
 const HEX_FIELD: usize = 6;
 const OPACITY_FIELD: usize = 7;
 const OPACITY: &str = "A";
@@ -361,12 +364,12 @@ fn square_area(picking: Picking, drag: State<Drag>, mut area: State<Area>) -> Re
                     LinearGradient::new()
                         .stop(((255, 255, 255, 0.), 0.))
                         .stop(((0, 0, 0), 100.)),
-                ),
+                )
+                .child(thumb(
+                    hsv.saturation() * size.width,
+                    (1. - hsv.value()) * size.height,
+                )),
         )
-        .child(thumb(
-            hsv.saturation() * size.width,
-            (1. - hsv.value()) * size.height,
-        ))
 }
 
 fn hue_bar(picking: Picking, drag: State<Drag>, mut area: State<Area>) -> Rect {
@@ -407,7 +410,12 @@ fn thumb(x: f32, y: f32) -> Rect {
                 .width(2.)
                 .alignment(BorderAlignment::Inner),
         )
-        .shadow(Shadow::new().blur(2.).color((0, 0, 0, 0.5)))
+        .border(
+            Border::new()
+                .fill(THUMB_EDGE)
+                .width(1.)
+                .alignment(BorderAlignment::Outer),
+        )
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -461,25 +469,10 @@ impl Channel {
         }
     }
 
-    fn colors(self, rgb: RgbColor, hsv: Hsv) -> Vec<Color> {
-        let (hue, saturation, value) = (hsv.hue(), hsv.saturation(), hsv.value());
-        let rgbs = match self {
-            Self::Red | Self::Green | Self::Blue => {
-                vec![self.with_rgb(rgb, 0), self.with_rgb(rgb, u8::MAX)]
-            }
-            Self::Hue => (0_u8..=6)
-                .map(|step| Hsv::new(f32::from(step) * 60., 1., 1.).to_rgb())
-                .collect(),
-            Self::Saturation => vec![
-                Hsv::new(hue, 0., value).to_rgb(),
-                Hsv::new(hue, 1., value).to_rgb(),
-            ],
-            Self::Value => vec![
-                Hsv::new(hue, saturation, 0.).to_rgb(),
-                Hsv::new(hue, saturation, 1.).to_rgb(),
-            ],
-        };
-        rgbs.into_iter().map(color_of).collect()
+    fn colors(self, rgb: RgbColor) -> Vec<Color> {
+        [self.with_rgb(rgb, 0), self.with_rgb(rgb, u8::MAX)]
+            .map(color_of)
+            .to_vec()
     }
 
     fn with_rgb(self, rgb: RgbColor, part: u8) -> RgbColor {
@@ -516,39 +509,63 @@ fn channel_rows(picking: &Picking, focuses: ColorFocuses) -> Vec<Element> {
     let opacity = alpha.map(|alpha| {
         let picking = picking.clone();
         ChannelRow {
-            name: OPACITY,
-            max: 100,
             checkered: true,
-            focus: focuses.0[OPACITY_FIELD],
-            value: (f32::from(alpha) * 100. / 255.).round() as u32,
             colors: vec![color_of(rgb).with_a(0), color_of(rgb)],
-            on_set: EventHandler::from(move |percent: u32| {
-                let alpha = (percent as f32 * 255. / 100.).round() as u8;
-                let rgb = picking.known.peek().rgb;
-                picking.choose(PanelColor {
-                    rgb,
-                    alpha: Some(alpha),
-                });
-            }),
+            field: ChannelField {
+                name: OPACITY,
+                max: 100,
+                focus: focuses.0[OPACITY_FIELD],
+                value: (f32::from(alpha) * 100. / 255.).round() as u32,
+                on_set: EventHandler::from(move |percent: u32| {
+                    let alpha = (percent as f32 * 255. / 100.).round() as u8;
+                    let rgb = picking.known.peek().rgb;
+                    picking.choose(PanelColor {
+                        rgb,
+                        alpha: Some(alpha),
+                    });
+                }),
+            },
         }
     });
-    Channel::ALL
-        .into_iter()
-        .zip(focuses.0)
-        .map(|(channel, focus)| {
-            let picking = picking.clone();
-            ChannelRow {
-                name: channel.name(),
-                max: channel.max(),
-                checkered: false,
-                focus,
-                value: channel.of(rgb, hsv),
-                colors: channel.colors(rgb, hsv),
-                on_set: EventHandler::from(move |value| channel.apply(&picking, value)),
-            }
-        })
-        .chain(opacity)
-        .map(IntoElement::into_element)
+    let field = |channel: Channel, focus: AccessibilityId| {
+        let picking = picking.clone();
+        ChannelField {
+            name: channel.name(),
+            max: channel.max(),
+            focus,
+            value: channel.of(rgb, hsv),
+            on_set: EventHandler::from(move |value| channel.apply(&picking, value)),
+        }
+    };
+    let fields = Channel::ALL.into_iter().zip(focuses.0);
+    let mixed = fields.clone().take(MIXED).map(|(channel, focus)| {
+        ChannelRow {
+            field: field(channel, focus),
+            checkered: false,
+            colors: channel.colors(rgb),
+        }
+        .into_element()
+    });
+    let toned = fields.skip(MIXED).map(|(channel, focus)| {
+        rect()
+            .horizontal()
+            .width(Size::flex(1.))
+            .cross_align(Alignment::Center)
+            .spacing(FIELD_NAME_GAP)
+            .child(channel.name())
+            .child(rect().width(Size::fill()).child(field(channel, focus)))
+            .into_element()
+    });
+    let tones = rect()
+        .horizontal()
+        .width(Size::fill())
+        .content(Content::Flex)
+        .spacing(8.)
+        .children(toned)
+        .into_element();
+    std::iter::once(tones)
+        .chain(mixed)
+        .chain(opacity.map(IntoElement::into_element))
         .collect()
 }
 
@@ -574,24 +591,20 @@ fn checker(width: f32, height: f32) -> Rect {
         .child(row(1))
 }
 
-#[derive(PartialEq)]
-struct ChannelRow {
+#[derive(PartialEq, Clone)]
+struct ChannelField {
     name: &'static str,
     max: u32,
-    checkered: bool,
     focus: AccessibilityId,
     value: u32,
-    colors: Vec<Color>,
     on_set: EventHandler<u32>,
 }
 
-impl Component for ChannelRow {
+impl Component for ChannelField {
     fn render(&self) -> impl IntoElement {
         let focus = self.focus;
         let mut text = use_shown_text(self.value.to_string(), focus);
-        let mut dragging = use_state(|| false);
-        let mut area = use_state(Area::default);
-        let (name, max) = (self.name, self.max);
+        let max = self.max;
         let typed = self.on_set.clone();
         let setter = WritableSetter::new(text, move |entered: String| {
             if *text.peek() == entered {
@@ -602,7 +615,33 @@ impl Component for ChannelRow {
             }
             text.set(entered);
         });
-        let on_set = self.on_set.clone();
+        rect()
+            .a11y_role(AccessibilityRole::Group)
+            .a11y_alt(self.name)
+            .width(Size::fill())
+            .child(
+                Input::new(setter)
+                    .a11y_id(focus)
+                    .on_pre_key_down(is_field_key)
+                    .on_submit(move |_| focus.request_unfocus())
+                    .width(Size::fill()),
+            )
+    }
+}
+
+#[derive(PartialEq)]
+struct ChannelRow {
+    field: ChannelField,
+    checkered: bool,
+    colors: Vec<Color>,
+}
+
+impl Component for ChannelRow {
+    fn render(&self) -> impl IntoElement {
+        let mut dragging = use_state(|| false);
+        let mut area = use_state(Area::default);
+        let (name, max) = (self.field.name, self.field.max);
+        let on_set = self.field.on_set.clone();
         let set_at = move |at: CursorPoint| {
             let area = *area.peek();
             let part = ((at.to_f32().x - area.min_x()) / area.width()).clamp(0., 1.);
@@ -614,7 +653,7 @@ impl Component for ChannelRow {
             |gradient, (index, color)| gradient.stop((*color, index as f32 * 100. / last)),
         );
         let width = area.read().width();
-        let thumb_at = self.value as f32 / max as f32 * width;
+        let thumb_at = self.field.value as f32 / max as f32 * width;
         rect()
             .horizontal()
             .width(Size::fill())
@@ -653,22 +692,14 @@ impl Component for ChannelRow {
                             .position(Position::new_absolute())
                             .expanded()
                             .corner_radius(4.)
-                            .background(gradient),
-                    )
-                    .child(thumb(thumb_at, BAR_HEIGHT / 2.)),
+                            .background(gradient)
+                            .child(thumb(thumb_at, BAR_HEIGHT / 2.)),
+                    ),
             )
             .child(
                 rect()
-                    .a11y_role(AccessibilityRole::Group)
-                    .a11y_alt(name)
                     .width(Size::px(FIELD_WIDTH))
-                    .child(
-                        Input::new(setter)
-                            .a11y_id(focus)
-                            .on_pre_key_down(is_field_key)
-                            .on_submit(move |_| focus.request_unfocus())
-                            .width(Size::fill()),
-                    ),
+                    .child(self.field.clone()),
             )
     }
 }
