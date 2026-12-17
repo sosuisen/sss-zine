@@ -1,6 +1,10 @@
-use sss_zine_core::{ImageSelectedEvent, Model, ResizeHandle};
+use sss_zine_core::{
+    ImageSelectedEvent, Model, ResizeHandle, Rotation, SelectedEvent, TextSelectedEvent,
+};
 
+use super::images::model_with_sheet;
 use super::moving::{first_object, turned_image};
+use super::text::add_text;
 
 fn assert_point_close(actual: (f64, f64), expected: (f64, f64)) {
     assert!(
@@ -130,5 +134,40 @@ fn ratio_kept_resize_of_a_turned_image_follows_its_angle() {
     let image = first_object(&model);
     assert_eq!((image.width(), image.height()), (41., 20.5));
     let moved = distance(image.fixed_point(ResizeHandle::BottomRight), fixed);
+    assert!(moved <= 0.0071, "{moved}");
+}
+
+fn turned_text(tenths: i32) -> Model {
+    let mut model = model_with_sheet();
+    add_text(&mut model);
+    model
+        .selected_mut()
+        .expect("an object is selected")
+        .handle(SelectedEvent::RotationChanged(
+            Rotation::new(tenths).unwrap(),
+        ));
+    model
+}
+
+// 45度回したテキストオブジェクトの左のハンドルを引くと、右の辺の真ん中は台紙の上で動かず、幅は、テキストの向きに沿った長さになる。高さは変わらない。
+#[test]
+fn left_handle_of_a_turned_text_keeps_the_middle_of_the_right_side() {
+    let mut model = turned_text(450);
+    let fixed = first_object(&model).fixed_point(ResizeHandle::Left);
+
+    let to = along_the_turn(fixed, 45., -437.214, 9.);
+    model
+        .selected_text_mut()
+        .expect("a text object is selected")
+        .handle(TextSelectedEvent::Resized {
+            handle: ResizeHandle::Left,
+            x: to.0 as f32,
+            y: to.1 as f32,
+            fixed,
+        });
+
+    let text = first_object(&model);
+    assert_eq!((text.width(), text.height()), (437.21, 100.));
+    let moved = distance(text.fixed_point(ResizeHandle::Left), fixed);
     assert!(moved <= 0.0071, "{moved}");
 }
