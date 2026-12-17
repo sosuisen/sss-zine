@@ -13,7 +13,7 @@ use crate::{
     drawing_menu::use_shape_menu_state,
     drawing_options::{DrawingOptionsDialog, DrawingOptionsPlace, DrawingTarget},
     drawing_picture::{BitmapLimit, Place},
-    eyedropper::{Eyedropper, Sight},
+    eyedropper::Eyedropper,
     file_menu::FileMenu,
     format_dialog::{
         FormatDialog, FormatFocuses, FormatPlace, SelectedFormat, SelectedText, TextTools,
@@ -91,8 +91,6 @@ impl Component for SheetView {
         let editing = use_text_editing(store, dispatcher);
         let selected = store.read().model().selected_object().map(Object::id);
         self.options.use_open_at_each_selection(selected);
-        self.eyedropper.provide();
-        let sight = use_hook(Sight::default);
 
         let store_ref = store.read();
         let model = store_ref.model();
@@ -112,7 +110,7 @@ impl Component for SheetView {
             panel_drag,
             display_scale,
             editing,
-            eyedropper: self.eyedropper,
+            eyedropper: self.eyedropper.provide(),
         };
 
         rect()
@@ -171,7 +169,7 @@ impl Component for SheetView {
                 (text_tools, self.drawing_place),
                 is_modal,
             ))
-            .maybe_child(self.eyedropper.pick_layer(&sight, view.shown_sheet(model)))
+            .maybe_child(self.eyedropper.pick_layer(view.shown_sheet(model)))
     }
 }
 
