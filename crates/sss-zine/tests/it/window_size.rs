@@ -22,19 +22,20 @@ fn window_opens_with_the_kept_size() {
     );
 }
 
-// 覚えた大きさが画面より大きければ、はみ出す辺だけを、画面の辺の長さに縮める。
+// 覚えた大きさが画面の9割より大きければ、はみ出す辺だけを、画面の辺の9割の長さに縮める。タイトルバーと、タスクバーやDockの分を空けるためである。
 #[test]
-fn kept_size_larger_than_the_screen_shrinks_to_the_screen() {
+fn kept_size_larger_than_most_of_the_screen_shrinks_to_most_of_the_screen() {
     let screen = Some((1280., 720.));
 
-    assert_eq!(window_size(kept(2000., 600.), screen), (1280., 600.));
-    assert_eq!(window_size(kept(1000., 900.), screen), (1000., 720.));
+    assert_eq!(window_size(kept(2000., 600.), screen), (1152., 600.));
+    assert_eq!(window_size(kept(1000., 900.), screen), (1000., 648.));
+    assert_eq!(window_size(kept(1152., 648.), screen), (1152., 648.));
 }
 
-// 既定の大きさも、画面より大きければ、画面に収める。
+// 既定の大きさも、画面の9割より大きければ、画面の9割に収める。
 #[test]
-fn default_size_larger_than_the_screen_shrinks_to_the_screen() {
-    assert_eq!(window_size(None, Some((800., 600.))), (800., 600.));
+fn default_size_larger_than_most_of_the_screen_shrinks_to_most_of_the_screen() {
+    assert_eq!(window_size(None, Some((800., 600.))), (720., 540.));
 }
 
 // 画面の大きさが分からないときは、覚えた大きさをそのまま使う。
