@@ -25,8 +25,8 @@ use crate::{
     },
     objects::{
         ImageHandles, TextFocuses, background_image_view, drawing_view, image_view, object_layer,
-        resize_cursor, resize_handle, rotate_handle, selection_frame, sheet_paper, shown_handles,
-        text_view,
+        resize_cursor, resize_handle, rotate_handle, selection_frame, selection_line, sheet_paper,
+        shown_handles, text_view,
     },
     scroll_bars::{BAR_LAYER, Scrolling, scroll_bars},
     send, send_to_drawing,
@@ -867,21 +867,7 @@ fn sheet_area(
                             scale,
                             object_layer(sheet.objects().len() + 1),
                         ))
-                        .children(resize_handles(
-                            view,
-                            model,
-                            scale,
-                            sheet.objects().len() + 2,
-                        ))
-                        .maybe_child(model.selected_object().map(|object| {
-                            let layer =
-                                object_layer(sheet.objects().len() + 1 + ResizeHandle::ALL.len());
-                            rotate_handle(object, scale, layer).on_pointer_down(
-                                move |event: Event<PointerEventData>| {
-                                    view.on_rotate_down(&event);
-                                },
-                            )
-                        }))
+                        .children(selection_marks(view, model, sheet, scale))
                 }),
         )
         .maybe_child(
@@ -1031,6 +1017,28 @@ fn grab_strips(
         with_look(strip, look)
     })
     .collect()
+}
+
+fn selection_marks(view: SheetViewState, model: &Model, sheet: &Sheet, scale: f32) -> Vec<Element> {
+    let Some(object) = model.selected_object() else {
+        return Vec::new();
+    };
+    let bottom = sheet.objects().len() + 1;
+    let line = with_look(
+        selection_line(object, scale, object_layer(bottom)).into_element(),
+        Look::frame_of(object, sheet.size(), scale),
+    );
+    let rotate = rotate_handle(
+        object,
+        scale,
+        object_layer(bottom + ResizeHandle::ALL.len()),
+    )
+    .on_pointer_down(move |event: Event<PointerEventData>| view.on_rotate_down(&event))
+    .into_element();
+    std::iter::once(line)
+        .chain(resize_handles(view, model, scale, bottom + 1))
+        .chain(std::iter::once(rotate))
+        .collect()
 }
 
 fn resize_handles(view: SheetViewState, model: &Model, scale: f32, bottom: usize) -> Vec<Element> {
