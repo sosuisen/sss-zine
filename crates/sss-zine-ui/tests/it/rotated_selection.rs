@@ -17,7 +17,7 @@ use super::zooming::press_with_shortcut_key;
 const SHEET_WIDTH: f32 = 600.;
 // The frame is 200x40 with its center at (300, 170). Turned by 90 degrees, it covers x 280..320
 // and y 70..270.
-const FRAME: (i32, i32, u32, u32) = (200, 150, 200, 40);
+pub(super) const FRAME: (i32, i32, u32, u32) = (200, 150, 200, 40);
 // The text frame is 300x60 with its center at (300, 200). Turned by 90 degrees, it covers x 270..330
 // and y 50..350.
 const TEXT_FRAME: (i32, i32, u32, u32) = (150, 170, 300, 60);
@@ -26,13 +26,13 @@ const SELECTION: Color = [0, 120, 255];
 const TURNED_ONLY: (f32, f32) = (300., 100.);
 const UNTURNED_ONLY: (f32, f32) = (220., 170.);
 
-struct Screen {
+pub(super) struct Screen {
     origin: (f32, f32),
-    scale: f32,
+    pub(super) scale: f32,
 }
 
 impl Screen {
-    fn of(runner: &TestingRunner) -> Self {
+    pub(super) fn of(runner: &TestingRunner) -> Self {
         let sheet = sheet_area(runner);
         Self {
             origin: (sheet.left, sheet.top),
@@ -40,7 +40,7 @@ impl Screen {
         }
     }
 
-    fn at(&self, point: (f32, f32)) -> (f32, f32) {
+    pub(super) fn at(&self, point: (f32, f32)) -> (f32, f32) {
         (
             self.origin.0 + point.0 * self.scale,
             self.origin.1 + point.1 * self.scale,
@@ -48,7 +48,7 @@ impl Screen {
     }
 }
 
-fn selected(dir: &TempDir, file: PathBuf) -> TestingRunner {
+pub(super) fn selected(dir: &TempDir, file: PathBuf) -> TestingRunner {
     let mut runner = opened(dir, file, &FakeDialog::default());
     click_item(&mut runner, 0);
     runner
@@ -133,7 +133,7 @@ fn selection_frame_of_a_turned_image_is_drawn_along_the_turned_frame() {
     }
 }
 
-fn handle_area(runner: &TestingRunner, name: &str) -> Area {
+pub(super) fn handle_area(runner: &TestingRunner, name: &str) -> Area {
     labelled_areas(runner, name)
         .into_iter()
         .next()
@@ -210,7 +210,7 @@ fn cursor_keeps_the_turned_resize_shape_while_a_handle_is_dragged() {
     assert_eq!(runner.cursor_icon(), CursorIcon::NsResize);
 }
 
-fn turned(point: (f32, f32), center: (f32, f32), degrees: f32) -> (f32, f32) {
+pub(super) fn turned(point: (f32, f32), center: (f32, f32), degrees: f32) -> (f32, f32) {
     let (sin, cos) = degrees.to_radians().sin_cos();
     let (dx, dy) = (point.0 - center.0, point.1 - center.1);
     (
