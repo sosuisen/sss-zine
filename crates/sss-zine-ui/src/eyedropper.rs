@@ -6,7 +6,7 @@ use sss_zine_core::RgbColor;
 
 use crate::{
     floating_dialog::LAYER as DIALOG_LAYER,
-    format_dialog::{IDLE_COLOR, SELECTED_COLOR},
+    format_dialog::{DISABLED_TEXT_COLOR, IDLE_COLOR, SELECTED_COLOR},
     icon_button::{Icon, icon},
     location_of,
 };
@@ -101,9 +101,12 @@ impl PanelEyedropper {
             .is_some_and(|session| session.user == self.user)
     }
 
-    pub(crate) fn is_on(self) -> bool {
-        self.shared
-            .is_some_and(|shared| self.uses(&shared.session.read()))
+    fn state(self) -> Option<bool> {
+        self.shared.map(|shared| self.uses(&shared.session.read()))
+    }
+
+    fn is_on(self) -> bool {
+        self.state() == Some(true)
     }
 
     pub(crate) fn shown(self, value: RgbColor) -> RgbColor {
@@ -204,16 +207,19 @@ pub(crate) fn eyedropper_button(
     dropper: PanelEyedropper,
     on_press: impl Fn() + 'static,
 ) -> TooltipContainer {
-    let is_on = dropper.is_on();
-    let (background, color) = if is_on {
-        (SELECTED_COLOR, (255, 255, 255))
-    } else {
-        (IDLE_COLOR, (0, 0, 0))
+    let state = dropper.state();
+    let is_enabled = state.is_some();
+    let is_on = state == Some(true);
+    let (background, color) = match state {
+        None => (IDLE_COLOR, DISABLED_TEXT_COLOR),
+        Some(true) => (SELECTED_COLOR, (255, 255, 255)),
+        Some(false) => (IDLE_COLOR, (0, 0, 0)),
     };
     TooltipContainer::new(Tooltip::new_text(EYEDROPPER)).child(
         rect()
             .a11y_role(AccessibilityRole::Button)
             .a11y_alt(EYEDROPPER)
+            .a11y_enabled(is_enabled)
             .a11y_builder(move |node| node.set_toggled(is_on.into()))
             .padding(4.)
             .corner_radius(4.)
@@ -224,7 +230,7 @@ pub(crate) fn eyedropper_button(
                     .width(1.)
                     .alignment(BorderAlignment::Inner),
             )
-            .on_press(move |_| on_press())
+            .maybe(is_enabled, |el| el.on_press(move |_| on_press()))
             .child(icon(Icon::Eyedropper, ICON_SIZE).color(color)),
     )
 }
