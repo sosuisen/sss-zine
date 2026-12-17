@@ -217,7 +217,7 @@ pub(super) fn show_sheet_with_infra(settings_dir: &Path, infra: Infra) -> Testin
     write_settings(settings_dir, (600, 400));
     let families = FontFamilies::new(FONT_FAMILIES.map(str::to_owned));
     let mut runner = start_with_infra(
-        (infra, None),
+        (infra, None, None),
         ((1024., 768.), 1.),
         cancelled_dialogs(),
         families,
