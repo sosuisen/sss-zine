@@ -19,7 +19,7 @@ struct Star {
     points: i32,
     #[field(label = "線", default = Line::Solid)]
     line: Line,
-    #[field(label = "色", default = "ffcc00ff")]
+    #[field(label = "色", default = "ffcc00")]
     fill: Color,
     #[field(label = "ゆらぎ")]
     seed: Seed,
@@ -95,7 +95,7 @@ fn the_example_of_the_adr_has_its_attributes_and_the_fields_in_the_order_of_the_
                 "fill",
                 "色",
                 FieldType::Color {
-                    default: "ffcc00ff".to_string()
+                    default: "ffcc00".to_string()
                 }
             ),
             field("seed", "ゆらぎ", FieldType::Seed { default: None }),
@@ -124,13 +124,13 @@ fn the_example_of_the_adr_draws_from_the_values_in_the_struct() {
     let values = [
         argument("points", Value::Integer(12)),
         argument("line", Value::Choice("Solid".to_string())),
-        argument("fill", Value::Color("0A1b2cff".to_string())),
+        argument("fill", Value::Color("0A1b2c".to_string())),
         argument("seed", Value::Seed(42)),
     ];
 
     assert_eq!(
         call::draw::<Star>(1, &values, None),
-        Ok("12 Solid 0a1b2cff 42".to_string())
+        Ok("12 Solid 0a1b2c 42".to_string())
     );
 }
 
@@ -140,7 +140,7 @@ fn an_error_named_by_the_typed_name_holds_the_name_of_the_field() {
     let values = [
         argument("points", Value::Integer(12)),
         argument("line", Value::Choice("Dashed".to_string())),
-        argument("fill", Value::Color("0a1b2cff".to_string())),
+        argument("fill", Value::Color("0a1b2c".to_string())),
         argument("seed", Value::Seed(42)),
     ];
 
@@ -189,7 +189,7 @@ fn the_sample_uses_the_given_names_and_values_and_keeps_the_case_of_the_others()
                 "fill",
                 "色",
                 FieldType::Color {
-                    default: "ffcc00ff".to_string()
+                    default: "ffcc00".to_string()
                 }
             ),
             field("seed", "ゆらぎ", FieldType::Seed { default: Some(7) }),

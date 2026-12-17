@@ -305,7 +305,7 @@ fn field_error(problem: UsageProblem, field: &Declared) -> Error {
         ),
         _ if field.kind == Kind::Color => (
             "default",
-            "a color is 8 hex digits: red, green, blue and opacity".to_string(),
+            "a color is 6 hex digits: red, green and blue".to_string(),
         ),
         _ => ("default", "the default is from `min` to `max`".to_string()),
     };
