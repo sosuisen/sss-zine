@@ -3,14 +3,17 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
+use super::color_history::saved_history;
 use super::color_panel::{button_area, panel_area};
+use super::drawing_menu::{PROBE, PROBE_NAME, open_menu, press, put};
 use super::format_dialog::{is_dialog_shown, press_escape, show_with_text};
 use super::format_shadow::input;
 use super::saving::FakeDialog;
 use super::selection::frame_areas;
+use super::sheet_size_dialog::{color_code_field, group_area};
 use super::sheet_view::{
     Area, area_of, cancelled_dialogs, drop_files, image_areas, label_area, painted_color,
-    plain_png, sheet_area, show_sheet_with_dialogs, wait_for_color,
+    plain_png, sheet_area, show_sheet_with_dialogs, start_new_sheet, wait_for_color,
 };
 use super::text::{add_sample_text, click};
 use super::waiting::settle;
@@ -22,6 +25,12 @@ const TEXT_COLOR: &str = "文字の色";
 const TEXT_COLOR_CODE: &str = "文字の色のコード";
 const HANDLE: &str = "ハンドル";
 const FORMAT_TITLE: &str = "文字の書式";
+const SHADOW_COLOR: &str = "影の色";
+const SHADOW_COLOR_CODE: &str = "影の色のコード";
+const DRAWING_COLOR: &str = "Fill";
+const BACKGROUND_PICKER: &str = "背景色の選択";
+const SETTINGS: &str = "設定";
+const SETTINGS_TITLE: &str = "台紙の設定";
 const RED: [u8; 3] = [255, 0, 0];
 const BLACK: [u8; 3] = [0, 0, 0];
 const FRAME_COLOR: [u8; 3] = [0, 120, 255];
@@ -31,6 +40,7 @@ const INSET: f32 = 3.;
 struct Toggle {
     area: Area,
     is_on: bool,
+    is_disabled: bool,
 }
 
 fn eyedropper(runner: &TestingRunner) -> Option<Toggle> {
@@ -41,6 +51,7 @@ fn eyedropper(runner: &TestingRunner) -> Option<Toggle> {
         .then(|| Toggle {
             area: area_of(&node),
             is_on: accessibility.builder.toggled() == Some(Toggled::True),
+            is_disabled: accessibility.builder.is_disabled(),
         })
     })
 }
@@ -62,6 +73,12 @@ fn show_with_a_red_image_and_a_text_at(
     dir: &TempDir,
     display_scale: f64,
 ) -> (TestingRunner, (f32, f32)) {
+    let (mut runner, at) = show_with_a_red_image_at(dir, display_scale);
+    add_sample_text(&mut runner);
+    (runner, at)
+}
+
+fn show_with_a_red_image_at(dir: &TempDir, display_scale: f64) -> (TestingRunner, (f32, f32)) {
     let scale = display_scale as f32;
     let window = (WINDOW.0 * scale, WINDOW.1 * scale);
     let mut runner = show_sheet_with_dialogs(
@@ -76,8 +93,26 @@ fn show_with_a_red_image_and_a_text_at(
     let file = plain_png(dir.path(), "sample.png", 80, RED);
     drop_files(&mut runner, &[file], at);
     wait_for_color(&mut runner, at, RED);
-    add_sample_text(&mut runner);
     (runner, at)
+}
+
+fn open_background_panel(runner: &mut TestingRunner) {
+    let picker = group_area(runner, BACKGROUND_PICKER).expect("missing the background picker");
+    click(runner, picker.center());
+}
+
+fn start_picking_the_background(dir: &TempDir) -> (TestingRunner, (f32, f32)) {
+    let (mut runner, red) = show_with_a_red_image_at(dir, 1.);
+    let settings = label_area(&runner, |text| text == SETTINGS).expect("missing the button");
+    click(&mut runner, settings.center());
+    open_background_panel(&mut runner);
+    assert_ne!(painted_color(&mut runner, red), RED);
+    press_eyedropper_and_paint(&mut runner);
+    (runner, red)
+}
+
+fn is_settings_shown(runner: &TestingRunner) -> bool {
+    label_area(runner, |text| text == SETTINGS_TITLE).is_some()
 }
 
 fn dialog_areas(runner: &TestingRunner) -> Vec<Area> {
@@ -387,4 +422,112 @@ fn closing_the_panel_with_the_swatch_ends_the_picking_without_a_color() {
     assert_picking_ended_without_a_color(&mut runner);
     open_panel(&mut runner, TEXT_COLOR);
     assert!(!shown_eyedropper(&runner).is_on);
+}
+
+// スポイトで取った色は、パネルを開いている間は履歴に入らず、パネルを閉じると、色の履歴に入る。
+#[test]
+fn color_taken_with_the_eyedropper_enters_the_history_when_the_panel_is_closed() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, red) = start_picking_the_text_color(&dir);
+    click(&mut runner, red);
+    assert!(saved_history(dir.path()).is_empty());
+
+    open_panel(&mut runner, TEXT_COLOR);
+
+    assert!(panel_area(&runner).is_none());
+    assert_eq!(saved_history(dir.path()), ["#ff0000"]);
+}
+
+// 台紙ができる前の台紙サイズのダイアログでは、スポイトのボタンは押せない。押しても、押された状態にならない。
+#[test]
+fn eyedropper_button_is_disabled_before_the_sheet_is_made() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = start_new_sheet(dir.path(), WINDOW, 1., cancelled_dialogs());
+    open_background_panel(&mut runner);
+    assert!(shown_eyedropper(&runner).is_disabled);
+
+    press_eyedropper(&mut runner);
+
+    assert!(!shown_eyedropper(&runner).is_on);
+    assert!(panel_area(&runner).is_some());
+}
+
+// 影の色のパネルのスポイトで台紙の赤い画像を押すと、影の色が赤になる。文字の色は変わらない。
+#[test]
+fn eyedropper_of_the_shadow_color_takes_the_color_for_the_shadow() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, red) = show_with_a_red_image_and_a_text(&dir);
+    open_panel(&mut runner, SHADOW_COLOR);
+
+    pick_at(&mut runner, red);
+
+    assert_eq!(input(&runner, SHADOW_COLOR_CODE).text, "#ff0000");
+    assert_eq!(input(&runner, TEXT_COLOR_CODE).text, "#000000");
+    let swatch = button_area(&runner, SHADOW_COLOR).center();
+    assert_eq!(painted_color(&mut runner, swatch), RED);
+}
+
+// 描画オプションの色のパネルのスポイトで台紙の赤い画像を押すと、描画オブジェクトの色の引数が赤になり、色の見本は赤く描かれる。
+#[test]
+fn eyedropper_of_a_drawing_color_takes_the_color_for_the_argument() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    let (mut runner, red) = show_with_a_red_image_at(&dir, 1.);
+    open_menu(&mut runner);
+    press(&mut runner, PROBE_NAME);
+    open_panel(&mut runner, DRAWING_COLOR);
+    let swatch = button_area(&runner, DRAWING_COLOR).center();
+    assert_ne!(painted_color(&mut runner, swatch), RED);
+
+    pick_at(&mut runner, red);
+
+    assert_eq!(input(&runner, HEX).text, "#ff0000");
+    assert_eq!(painted_color(&mut runner, swatch), RED);
+}
+
+// 台紙の設定の背景色のパネルでスポイトのボタンを押すと、色を取る間、台紙は暗くならず、赤い画像は赤のまま描かれる。画像を押すと、台紙の背景色が赤になり、色のコードの欄は#ff0000になる。取り終えると、台紙はまた暗くなる。
+#[test]
+fn eyedropper_of_the_sheet_settings_takes_the_undimmed_color_for_the_background() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, red) = start_picking_the_background(&dir);
+    assert_eq!(painted_color(&mut runner, red), RED);
+
+    click(&mut runner, red);
+
+    assert_eq!(color_code_field(&runner).text, "#ff0000");
+    assert!(is_settings_shown(&runner));
+    assert!(panel_area(&runner).is_some());
+    let sheet = sheet_area(&runner);
+    let corner = (sheet.left + 4., sheet.top + 4.);
+    assert_eq!(painted_color(&mut runner, corner), [153, 0, 0]);
+}
+
+// 台紙の設定で色を取る間、ツールバーのボタンを押しても何も起きず、状態は続く。
+#[test]
+fn toolbar_stays_out_of_reach_while_the_eyedropper_of_the_sheet_settings_picks() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = start_picking_the_background(&dir);
+    let add_text = label_area(&runner, |text| text == "テキストを追加").expect("missing");
+
+    click(&mut runner, add_text.center());
+
+    assert!(shown_eyedropper(&runner).is_on);
+    assert!(is_settings_shown(&runner));
+    assert!(label_area(&runner, |text| text == FORMAT_TITLE).is_none());
+}
+
+// 台紙の設定で色を取る間にEscを押すと、色を取る状態だけが終わり、ダイアログとパネルは開いたままである。もう一度Escを押すと、ダイアログが閉じる。
+#[test]
+fn escape_in_the_sheet_settings_ends_the_picking_first_and_closes_the_dialog_next() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = start_picking_the_background(&dir);
+
+    press_escape(&mut runner);
+
+    assert!(is_settings_shown(&runner));
+    assert!(panel_area(&runner).is_some());
+    assert!(!shown_eyedropper(&runner).is_on);
+    assert_eq!(color_code_field(&runner).text, "#ffffff");
+    press_escape(&mut runner);
+    assert!(!is_settings_shown(&runner));
 }
