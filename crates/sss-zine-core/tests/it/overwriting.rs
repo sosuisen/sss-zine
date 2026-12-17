@@ -75,12 +75,17 @@ fn changes_of_the_sheet() -> Vec<(&'static str, Operation)> {
                 .handle(SelectedEvent::Dragged { x: 1., y: 2. });
         }),
         ("resize", |model| {
+            let fixed = model
+                .selected_object()
+                .unwrap()
+                .fixed_point(ResizeHandle::Right);
             to_text(
                 model,
                 TextSelectedEvent::Resized {
                     handle: ResizeHandle::Right,
                     x: 900.,
                     y: 0.,
+                    fixed,
                 },
             );
         }),

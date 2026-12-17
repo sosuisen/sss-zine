@@ -177,6 +177,11 @@ fn event_for_the_selected_image_reaches_it() {
     let dir = TempDir::new().unwrap();
     let (mut store, dispatcher) = start_with_sheet(dir.path());
     drop_file(&mut store, &dispatcher, png(dir.path(), "sample.png"));
+    let fixed = store
+        .model()
+        .selected_object()
+        .unwrap()
+        .fixed_point(ResizeHandle::Right);
 
     dispatcher
         .selected_image(&mut store)
@@ -186,6 +191,7 @@ fn event_for_the_selected_image_reaches_it() {
             x: 500.,
             y: 0.,
             ratio: (40., 30.),
+            fixed,
         });
 
     let object = store.model().selected_object().unwrap();
