@@ -3,7 +3,8 @@
 //! It builds the file access, the store that keeps the model, and the dispatcher.
 //! The store opens the file that the command line names.
 //! It hands the store, the dispatcher, and the dialogs of the OS to the screen, and opens
-//! the window. On macOS, it puts the file menu in the menu bar of the OS.
+//! the window with the size that the settings keep. On macOS, it puts the file menu in the
+//! menu bar of the OS.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -12,11 +13,16 @@ mod mac_menu;
 
 use std::path::PathBuf;
 
-use freya::{engine::prelude::FontMgr, prelude::*};
+use freya::{
+    engine::prelude::FontMgr,
+    prelude::*,
+    winit::{dpi::LogicalSize, event_loop::ActiveEventLoop, window::WindowAttributes},
+};
 
+use sss_zine_core::WindowSize;
 use sss_zine_dispatcher::Dispatcher;
 use sss_zine_infra::Infra;
-use sss_zine_ui::{AppExit, Clock, FileDialogs, FontFamilies, MIN_WINDOW_SIZE};
+use sss_zine_ui::{AppExit, Clock, FileDialogs, FontFamilies, MIN_WINDOW_SIZE, WindowFrame};
 #[cfg(windows)]
 use windows_icon::with_icons;
 
@@ -27,6 +33,7 @@ fn main() {
     let dispatcher = Dispatcher::new(infra);
     let working_dir = std::env::current_dir().unwrap_or_default();
     let store = dispatcher.start_with(sss_zine::file_to_open(std::env::args_os(), &working_dir));
+    let kept_size = store.model().window_size();
     let families = FontFamilies::new(FontMgr::default().family_names());
     let exit = AppExit::platform();
     let close_guard = exit.clone();
@@ -45,12 +52,42 @@ fn main() {
                 )
             })
             .with_title("sss-zine")
-            .with_size(1024., 768.)
             .with_min_size(f64::from(MIN_WINDOW_SIZE.0), f64::from(MIN_WINDOW_SIZE.1))
             .with_on_close(move |_, _| close_guard.on_close())
-            .with_window_attributes(with_icons),
+            .with_root_context(window_frame())
+            .with_window_attributes(move |attributes, event_loop| {
+                with_icons(with_size(attributes, event_loop, kept_size), event_loop)
+            }),
         ),
     )
+}
+
+fn with_size(
+    attributes: WindowAttributes,
+    event_loop: &ActiveEventLoop,
+    kept: Option<WindowSize>,
+) -> WindowAttributes {
+    let screen = event_loop.primary_monitor().map(|monitor| {
+        let size = monitor.size().to_logical::<f64>(monitor.scale_factor());
+        (size.width, size.height)
+    });
+    let (width, height) = sss_zine::window_size(kept, screen);
+    attributes.with_inner_size(LogicalSize::new(width, height))
+}
+
+fn window_frame() -> WindowFrame {
+    WindowFrame::new(|| {
+        let id = Platform::window_id();
+        let answer = Platform::get().post_callback(move |context| {
+            context.windows.get(&id).is_some_and(|app| {
+                let window = app.window();
+                !window.is_maximized()
+                    && window.is_minimized() != Some(true)
+                    && window.fullscreen().is_none()
+            })
+        });
+        async move { answer.await.unwrap_or(false) }
+    })
 }
 
 #[cfg(target_os = "macos")]
@@ -66,10 +103,7 @@ fn with_menu_bar(config: LaunchConfig) -> (LaunchConfig, Option<sss_zine_ui::Men
 }
 
 #[cfg(not(windows))]
-fn with_icons(
-    attributes: freya::winit::window::WindowAttributes,
-    _event_loop: &freya::winit::event_loop::ActiveEventLoop,
-) -> freya::winit::window::WindowAttributes {
+fn with_icons(attributes: WindowAttributes, _event_loop: &ActiveEventLoop) -> WindowAttributes {
     attributes
 }
 
