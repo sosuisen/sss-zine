@@ -98,7 +98,7 @@ fn press_background_picker(runner: &mut TestingRunner) {
     click(runner, picker.center());
 }
 
-fn focused_name(runner: &mut TestingRunner) -> Option<String> {
+pub(super) fn focused_name(runner: &mut TestingRunner) -> Option<String> {
     let focus = runner.sync_and_update().focus;
     runner.find(|_, element| {
         let accessibility = element.accessibility();

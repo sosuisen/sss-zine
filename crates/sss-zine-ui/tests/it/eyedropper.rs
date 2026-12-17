@@ -3,7 +3,7 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
-use super::color_history::saved_history;
+use super::color_history::{focused_name, saved_history};
 use super::color_panel::{button_area, panel_area};
 use super::drawing_menu::{PROBE, PROBE_NAME, open_menu, press, put};
 use super::format_dialog::{is_dialog_shown, press_escape, show_with_text};
@@ -16,7 +16,7 @@ use super::sheet_view::{
     plain_png, sheet_area, show_sheet_with_dialogs, start_new_sheet, wait_for_color,
 };
 use super::text::{add_sample_text, click};
-use super::waiting::settle;
+use super::waiting::{click_into_field, settle, wait_until};
 use super::zooming::{press_with_shortcut_key, release_shortcut_key};
 
 const EYEDROPPER: &str = "スポイト";
@@ -530,4 +530,36 @@ fn escape_in_the_sheet_settings_ends_the_picking_first_and_closes_the_dialog_nex
     assert_eq!(color_code_field(&runner).text, "#ffffff");
     press_escape(&mut runner);
     assert!(!is_settings_shown(&runner));
+}
+
+// HEXの欄からTabを押すと、スポイトのボタンにフォーカスが移り、ボタンの縁は青く描かれる。テキストオブジェクトを選んでいても、フォーカスはボタンに残る。EnterかSpaceを押すと、色を取る状態になり、もう一度押すと、状態が終わる。
+#[test]
+fn eyedropper_button_is_reached_with_tab_and_pressed_with_the_keyboard() {
+    for key in [Key::Named(NamedKey::Enter), Key::Character(" ".to_owned())] {
+        let dir = TempDir::new().unwrap();
+        let (mut runner, _) = show_with_a_red_image_and_a_text(&dir);
+        open_panel(&mut runner, TEXT_COLOR);
+        let hex = input(&runner, HEX).area;
+        click_into_field(&mut runner, hex.center());
+        let button = shown_eyedropper(&runner).area;
+        let edge = (button.left + 0.5, button.center().1);
+        let [red, _, blue] = painted_color(&mut runner, edge);
+        assert!(blue < red + 50, "{red} {blue}");
+
+        runner.press_key(Key::Named(NamedKey::Tab));
+        wait_until(&mut runner, "the focus on the eyedropper", |runner| {
+            focused_name(runner).as_deref() == Some(EYEDROPPER)
+        });
+        settle(&mut runner);
+
+        assert_eq!(focused_name(&mut runner).as_deref(), Some(EYEDROPPER));
+        let [red, _, blue] = painted_color(&mut runner, edge);
+        assert!(blue > red + 50, "{red} {blue}");
+        runner.press_key(key.clone());
+        settle(&mut runner);
+        assert!(shown_eyedropper(&runner).is_on, "{key:?}");
+        runner.press_key(key.clone());
+        settle(&mut runner);
+        assert!(!shown_eyedropper(&runner).is_on, "{key:?}");
+    }
 }
