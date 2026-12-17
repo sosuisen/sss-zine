@@ -74,11 +74,9 @@ fn dragging_the_rotate_handle_turns_the_object_around_its_center() {
     let handle = handle_area(&runner, ROTATE_HANDLE).center();
     let pressed = (handle.0 + 3., handle.1 + 2.);
 
-    drag(
-        &mut runner,
-        pressed,
-        turned_on_screen(&runner, pressed, 45.),
-    );
+    let to = turned_on_screen(&runner, pressed, 45.);
+
+    drag(&mut runner, pressed, to);
 
     assert_turned_to(&runner, 75.);
 }
