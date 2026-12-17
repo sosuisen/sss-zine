@@ -8,6 +8,7 @@ use super::drawing::{
     change_value, click_drawing, drawing, drawings_of, model_with_functions, svg,
 };
 use super::drawing_file::{model_with_a_drawing, open};
+use super::image_resizing::fixed_of;
 use super::saving::{saved, written};
 
 fn resize(model: &mut Model, handle: ResizeHandle, to: (f32, f32), ratio: (f64, f64)) {
@@ -170,6 +171,7 @@ fn resizing_a_drawing_forgets_a_failed_save() {
 }
 
 fn resize_freely(model: &mut Model, handle: ResizeHandle, to: (f32, f32)) {
+    let fixed = fixed_of(model, handle);
     let effects = model
         .selected_drawing_mut()
         .expect("a drawing is selected")
@@ -177,6 +179,7 @@ fn resize_freely(model: &mut Model, handle: ResizeHandle, to: (f32, f32)) {
             handle,
             x: to.0,
             y: to.1,
+            fixed,
         });
     assert_eq!(effects, []);
 }

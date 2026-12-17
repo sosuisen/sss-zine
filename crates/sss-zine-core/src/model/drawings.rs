@@ -286,9 +286,17 @@ impl SelectedDrawing<'_> {
                 self.model.artist_acted();
                 Vec::new()
             }
-            DrawingSelectedEvent::ResizedFreely { handle, x, y } => {
+            DrawingSelectedEvent::ResizedFreely {
+                handle,
+                x,
+                y,
+                fixed,
+            } => {
                 let drawing = self.model.drawing_mut(self.id);
-                let frame = drawing.frame().resized(handle, (x, y));
+                let degrees = drawing.rotation.degrees();
+                let frame = drawing
+                    .frame()
+                    .resized_turned(handle, (x, y), fixed, degrees);
                 drawing.set_frame(frame);
                 self.model.artist_acted();
                 Vec::new()
