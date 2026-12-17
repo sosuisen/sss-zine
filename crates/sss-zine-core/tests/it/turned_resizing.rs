@@ -64,3 +64,37 @@ fn right_handle_of_a_turned_image_keeps_the_middle_of_the_left_side() {
     let moved = distance(image.fixed_point(ResizeHandle::Right), fixed);
     assert!(moved <= 0.0071, "{moved}");
 }
+
+// 30度回した画像の右下のハンドルを引くと、左上の角は台紙の上で動かず、幅と高さは、それぞれ画像の向きに沿った長さになる。
+#[test]
+fn corner_handle_of_a_turned_image_keeps_the_opposite_corner() {
+    let mut model = turned_image(300);
+    let fixed = first_object(&model).fixed_point(ResizeHandle::BottomRight);
+
+    let to = along_the_turn(fixed, 30., 41.004, 23.456);
+    resize_freely(&mut model, ResizeHandle::BottomRight, to, fixed);
+
+    let image = first_object(&model);
+    assert_eq!((image.width(), image.height()), (41., 23.46));
+    let moved = distance(image.fixed_point(ResizeHandle::BottomRight), fixed);
+    assert!(moved <= 0.0071, "{moved}");
+}
+
+// 1回のドラッグの間に何度ポインターが動いても、新しい枠は、ドラッグの始めの動かさない点から決まる。ずれは積もらず、最後の枠の動かさない点は、始めの点から0.007ピクセルまでである。
+#[test]
+fn many_moves_in_one_drag_do_not_pile_up_the_rounding() {
+    let mut model = turned_image(300);
+    let fixed = first_object(&model).fixed_point(ResizeHandle::TopLeft);
+
+    for step in 1..=50 {
+        let reach = 20. + f64::from(step) * 1.337;
+        let to = along_the_turn(fixed, 30., -reach, -reach * 0.61);
+        resize_freely(&mut model, ResizeHandle::TopLeft, to, fixed);
+    }
+
+    let moved = distance(
+        first_object(&model).fixed_point(ResizeHandle::TopLeft),
+        fixed,
+    );
+    assert!(moved <= 0.0071, "{moved}");
+}
