@@ -12,17 +12,32 @@ use crate::objects::{
 };
 
 const PNG_SCALE: f32 = 1.;
+const THUMBNAIL_SIDE: f32 = 256.;
 
 pub(crate) fn draw_sheet_png(sheet: Sheet) -> Option<Vec<u8>> {
+    draw_scaled(sheet, PNG_SCALE)
+}
+
+pub(crate) fn draw_thumbnail(sheet: Sheet) -> Option<Vec<u8>> {
+    let size = sheet.size();
+    let scale = THUMBNAIL_SIDE / size.width().max(size.height()) as f32;
+    draw_scaled(sheet, scale)
+}
+
+fn draw_scaled(sheet: Sheet, scale: f32) -> Option<Vec<u8>> {
     thread::spawn(move || {
         let size = sheet.size();
         let handles = ImageHandles::default();
         handles.show(&sheet, None);
         let (mut runner, ()) = TestingRunner::new(
-            move || sheet_picture(&sheet, &handles),
-            (size.width() as f32, size.height() as f32).into(),
+            move || sheet_picture(&sheet, &handles, scale),
+            (
+                (size.width() as f32 * scale).round(),
+                (size.height() as f32 * scale).round(),
+            )
+                .into(),
             |_| (),
-            f64::from(PNG_SCALE),
+            1.,
         );
         runner.render().as_bytes().to_vec()
     })
@@ -30,20 +45,20 @@ pub(crate) fn draw_sheet_png(sheet: Sheet) -> Option<Vec<u8>> {
     .ok()
 }
 
-fn sheet_picture(sheet: &Sheet, handles: &ImageHandles) -> Rect {
-    sheet_paper(sheet, PNG_SCALE)
-        .maybe_child(background_image_view(sheet, handles, PNG_SCALE))
+fn sheet_picture(sheet: &Sheet, handles: &ImageHandles, scale: f32) -> Rect {
+    sheet_paper(sheet, scale)
+        .maybe_child(background_image_view(sheet, handles, scale))
         .children(sheet.objects().iter().enumerate().map(|(index, object)| {
             let layer = object_layer(index);
             let element = match object {
-                Object::Image(image) => image_view(image, handles.of(image), PNG_SCALE, layer),
-                Object::Text(text) => text_paragraph(text, PNG_SCALE, layer).into_element(),
+                Object::Image(image) => image_view(image, handles.of(image), scale, layer),
+                Object::Text(text) => text_paragraph(text, scale, layer).into_element(),
                 Object::Drawing(drawing) => {
                     let painter =
                         handles.painter_of(drawing, Place::Sheet, BitmapLimit::in_png(sheet));
-                    drawing_view(drawing, painter, PNG_SCALE, layer)
+                    drawing_view(drawing, painter, scale, layer)
                 }
             };
-            with_look(element, Look::of(object, sheet.size(), PNG_SCALE))
+            with_look(element, Look::of(object, sheet.size(), scale))
         }))
 }

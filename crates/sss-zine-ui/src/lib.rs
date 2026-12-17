@@ -82,7 +82,7 @@ use menu_bar::{Screen, use_menu_bar};
 pub use object_look::paragraph_of;
 use object_options::ObjectOptions;
 pub use objects::shown_handles;
-use sheet_png::draw_sheet_png;
+use sheet_png::{draw_sheet_png, draw_thumbnail};
 use sheet_size_dialog::SheetSizeDialog;
 use sheet_view::SheetView;
 use startup_dialog::StartupDialog;
@@ -390,7 +390,7 @@ fn run_screen_effects(
                 ModelEvent::ExportCancelled,
             ),
             ScreenEffect::DrawThumbnail { sheet, path } => {
-                let png = draw_sheet_png(sheet);
+                let png = draw_thumbnail(sheet);
                 dispatch_event(
                     shell,
                     store,
