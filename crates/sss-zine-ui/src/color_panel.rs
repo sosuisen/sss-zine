@@ -165,7 +165,10 @@ impl Component for ColorPanel {
         let follower = picking.clone();
         use_side_effect_with_deps(&value, move |&value| follower.follow(value));
         let (closer, leaver) = (picking.clone(), picking.clone());
-        use_drop(move || leaver.close());
+        use_drop(move || {
+            leaver.close();
+            dropper.stop();
+        });
         let window = *Platform::get().current_window().root_size.read();
         let place = preview()
             .zip(size())
@@ -184,6 +187,7 @@ impl Component for ColorPanel {
                     })
                     .on_press(move |_| {
                         closer.close();
+                        dropper.stop();
                         open.toggle();
                     }),
             )
@@ -237,7 +241,7 @@ fn popup(
     let taker = picking.clone();
     let on_dropper_press = move || {
         let taker = taker.clone();
-        dropper.start(EventHandler::new(move |color| taker.mix(color)));
+        dropper.toggle(EventHandler::new(move |color| taker.mix(color)));
     };
     let history = history_rows(
         &picking.history.colors(),
@@ -290,6 +294,12 @@ fn popup(
                         open.set(false);
                         dragging.set_if_modified(Drag::None);
                         closer.close();
+                        dropper.stop();
+                    }
+                })
+                .on_global_key_down(move |event: Event<KeyboardEventData>| {
+                    if event.key == Key::Named(NamedKey::Escape) {
+                        dropper.stop();
                     }
                 })
                 .child(square_area(picking.clone(), drag, square))
