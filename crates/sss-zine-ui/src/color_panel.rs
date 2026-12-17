@@ -25,7 +25,7 @@ const THUMB_EDGE: (u8, u8, u8) = (60, 60, 60);
 const FIELD_NAME_GAP: f32 = 4.;
 const BORDER: (u8, u8, u8) = (200, 200, 200);
 const LABEL_WIDTH: f32 = 32.;
-const FIELD_WIDTH: f32 = 56.;
+const FIELD_WIDTH: f32 = 52.;
 
 const MIXED: usize = 3;
 const HEX_FIELD: usize = 6;

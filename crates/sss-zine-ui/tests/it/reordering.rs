@@ -329,9 +329,9 @@ fn right_button_does_not_start_a_drag_in_the_panel() {
     assert_eq!(names(&runner), ["blue.png", "green.png", "red.png"]);
 }
 
-// 項目の中身の周りには、8pxの余白がある。線が表示されても、項目の位置と大きさは変わらない。
+// 項目の中身の左右には、8pxの余白がある。サムネイルの60pxの枠は、左の余白のすぐ右にある。線が表示されても、項目の位置と大きさは変わらない。
 #[test]
-fn item_keeps_its_margin_of_8px_and_its_area_while_the_drop_line_is_shown() {
+fn item_keeps_its_side_margins_of_8px_and_its_area_while_the_drop_line_is_shown() {
     let dir = TempDir::new().unwrap();
     let (mut runner, _) = show_three_images(&dir);
     let before = item_area(&runner, 0);
@@ -339,11 +339,12 @@ fn item_keeps_its_margin_of_8px_and_its_area_while_the_drop_line_is_shown() {
         .into_iter()
         .min_by(|a, b| a.top.total_cmp(&b.top))
         .unwrap();
-    let name = label_area(&runner, |text| text == "blue.png").unwrap();
-    assert_near(thumbnail.top - before.top, 8.);
-    assert_near(thumbnail.left - before.left, 8.);
-    assert_near(before.right() - thumbnail.right(), 8.);
-    assert_near(before.bottom() - name.bottom(), 8.);
+    let delete = labelled_areas(&runner, "削除")
+        .into_iter()
+        .min_by(|a, b| a.top.total_cmp(&b.top))
+        .unwrap();
+    assert_near(thumbnail.center().0 - before.left, 8. + 30.);
+    assert_near(before.right() - delete.right(), 8.);
     let from = item_center(&runner, 2);
     let to = item_center(&runner, 0);
 

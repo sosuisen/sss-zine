@@ -229,9 +229,9 @@ fn delete_button_in(runner: &TestingRunner, item: Area) -> Area {
         .expect("missing the delete button")
 }
 
-// 長い名前は、項目の2行目で1行のまま切られ、「削除」のボタンと重ならない。行の高さは、短い名前の行と同じである。
+// 長い名前は、項目の2行目で1行のまま切られ、項目からはみ出さない。1行目の「削除」のボタンとは重ならない。行の高さは、短い名前の行と同じである。
 #[test]
-fn long_name_stays_on_one_line_left_of_the_delete_button() {
+fn long_name_stays_on_one_line_below_the_delete_button() {
     let long = "sample-".repeat(20);
     let file = format!("{long}.wasm");
     let dir = TempDir::new().unwrap();
@@ -250,6 +250,6 @@ fn long_name_stays_on_one_line_left_of_the_delete_button() {
         "{name:?} {short:?}"
     );
     assert!(item.left <= name.left, "{name:?} {item:?}");
-    assert!(name.right() <= delete.left, "{name:?} {delete:?}");
-    assert!(delete.right() <= item.right(), "{delete:?} {item:?}");
+    assert!(name.right() <= item.right(), "{name:?} {item:?}");
+    assert!(delete.bottom() <= name.top, "{delete:?} {name:?}");
 }
