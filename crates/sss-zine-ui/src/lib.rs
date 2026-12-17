@@ -287,23 +287,25 @@ fn close_requested(mut store: State<Store>, dispatcher: State<Dispatcher>) -> Cl
 const _: () = assert!(color_picker::HISTORY_LIMIT == sss_zine_core::COLOR_HISTORY_LIMIT);
 
 fn provide_color_history(store: State<Store>, dispatcher: State<Dispatcher>) {
-    ColorHistory::new(
-        move || {
-            let model = store.read();
-            model
-                .model()
-                .color_history()
-                .iter()
-                .map(|&color| rgb::color_of(color))
-                .collect()
-        },
-        move |color| {
-            let mut store = store;
-            let used = ModelEvent::ColorUsed(rgb::rgb_of(color));
-            let effects = dispatcher.peek().dispatch(&mut store.write(), used);
-            debug_assert!(effects.is_empty());
-        },
-    )
+    use_hook(|| {
+        ColorHistory::new(
+            move || {
+                let model = store.read();
+                model
+                    .model()
+                    .color_history()
+                    .iter()
+                    .map(|&color| rgb::color_of(color))
+                    .collect()
+            },
+            move |color| {
+                let mut store = store;
+                let used = ModelEvent::ColorUsed(rgb::rgb_of(color));
+                let effects = dispatcher.peek().dispatch(&mut store.write(), used);
+                debug_assert!(effects.is_empty());
+            },
+        )
+    })
     .provide();
 }
 

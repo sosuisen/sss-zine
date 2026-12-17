@@ -17,6 +17,7 @@ const FOCUSED_EDGE: (u8, u8, u8) = (60, 60, 60);
 /// The colors that the panels have picked, the newest first.
 ///
 /// The panels read it from the context. Provide it above every [`ColorPanel`](crate::ColorPanel).
+/// A panel shows the first [`HISTORY_LIMIT`] colors and leaves out the rest.
 #[derive(Clone)]
 pub struct ColorHistory {
     colors: Rc<dyn Fn() -> Vec<Color>>,
@@ -26,7 +27,8 @@ pub struct ColorHistory {
 impl ColorHistory {
     /// Returns the history that `colors` reads and `add` changes.
     ///
-    /// `add` gets a color each time a panel closes after a pick. It puts the color first.
+    /// `colors` returns the colors, the newest first. A panel calls `add` with the last picked
+    /// color when it closes after a pick. `add` must put the color first.
     pub fn new(colors: impl Fn() -> Vec<Color> + 'static, add: impl Fn(Color) + 'static) -> Self {
         Self {
             colors: Rc::new(colors),
@@ -40,16 +42,18 @@ impl ColorHistory {
     /// newest [`HISTORY_LIMIT`] colors.
     pub fn use_in_memory() -> Self {
         let kept = use_state(Vec::<Color>::new);
-        Self::new(
-            move || kept.read().clone(),
-            move |color| {
-                let mut kept = kept;
-                let mut colors = kept.write();
-                colors.retain(|old| *old != color);
-                colors.insert(0, color);
-                colors.truncate(HISTORY_LIMIT);
-            },
-        )
+        use_hook(|| {
+            Self::new(
+                move || kept.read().clone(),
+                move |color| {
+                    let mut kept = kept;
+                    let mut colors = kept.write();
+                    colors.retain(|old| *old != color);
+                    colors.insert(0, color);
+                    colors.truncate(HISTORY_LIMIT);
+                },
+            )
+        })
     }
 
     /// Puts the history into the context of the component and of its children.
