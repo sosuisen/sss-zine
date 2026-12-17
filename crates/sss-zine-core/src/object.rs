@@ -139,6 +139,19 @@ impl Object {
         )
     }
 
+    /// Returns the direction from the center of the frame to `point`, in degrees, or `None`
+    /// when `point` is just on the center.
+    ///
+    /// Straight up is 0, and clockwise is positive. It is larger than -180 and up to 180.
+    pub fn direction_of(&self, point: (f32, f32)) -> Option<f64> {
+        let center = (self.x() + self.width() / 2., self.y() + self.height() / 2.);
+        let (dx, dy) = (f64::from(point.0) - center.0, f64::from(point.1) - center.1);
+        if dx == 0. && dy == 0. {
+            return None;
+        }
+        Some(dx.atan2(-dy).to_degrees())
+    }
+
     /// Returns the point that stays where it is on the sheet while `handle` is dragged, in
     /// pixels of the sheet, without rounding.
     ///

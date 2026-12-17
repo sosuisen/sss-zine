@@ -25,7 +25,8 @@ use crate::{
     },
     objects::{
         ImageHandles, TextFocuses, background_image_view, drawing_view, image_view, object_layer,
-        resize_cursor, resize_handle, selection_frame, sheet_paper, shown_handles, text_view,
+        resize_cursor, resize_handle, rotate_handle, selection_frame, sheet_paper, shown_handles,
+        text_view,
     },
     scroll_bars::{BAR_LAYER, Scrolling, scroll_bars},
     send, send_to_drawing,
@@ -353,12 +354,15 @@ enum Drag {
         ratio: (f64, f64),
         fixed: (f64, f64),
     },
+    Rotate {
+        offset: f64,
+    },
 }
 
 fn resized_handle(drag: Option<Drag>) -> Option<ResizeHandle> {
     match drag? {
         Drag::Resize { handle, .. } => Some(handle),
-        Drag::Move { .. } | Drag::Select => None,
+        Drag::Move { .. } | Drag::Select | Drag::Rotate { .. } => None,
     }
 }
 
@@ -534,7 +538,22 @@ impl SheetViewState {
                 let to = (point.0 - offset.0, point.1 - offset.1);
                 self.resize_selected(handle, to, ratio, fixed);
             }
+            Drag::Rotate { offset } => self.turn_selected(point, offset),
         }
+    }
+
+    fn turn_selected(mut self, point: (f32, f32), offset: f64) {
+        let by_15 = *self.moves.is_shift_held.peek();
+        self.dispatcher
+            .peek()
+            .selected(&mut self.store.write())
+            .expect("contract: a turn goes on only while an object is selected")
+            .dispatch(SelectedEvent::TurnedToward {
+                x: point.0,
+                y: point.1,
+                offset,
+                by_15,
+            });
     }
 
     fn select_to(self, point: (f32, f32)) {
@@ -634,6 +653,26 @@ impl SheetViewState {
             offset: (point.0 - at.0, point.1 - at.1),
             ratio: (object.width(), object.height()),
             fixed: object.fixed_point(handle),
+        }));
+    }
+
+    fn on_rotate_down(mut self, event: &Event<PointerEventData>) {
+        if !event.is_primary() {
+            return;
+        }
+        let Some(point) = self.pointer_on_sheet(event) else {
+            return;
+        };
+        let store_ref = self.store.peek();
+        let Some(object) = store_ref.model().selected_object() else {
+            return;
+        };
+        let Some(direction) = object.direction_of(point) else {
+            return;
+        };
+        event.stop_propagation();
+        self.drag.set(Some(Drag::Rotate {
+            offset: direction - object.rotation().degrees(),
         }));
     }
 
@@ -828,6 +867,15 @@ fn sheet_area(
                             scale,
                             object_layer(sheet.objects().len() + 1),
                         ))
+                        .maybe_child(model.selected_object().map(|object| {
+                            let layer =
+                                object_layer(sheet.objects().len() + 1 + ResizeHandle::ALL.len());
+                            rotate_handle(object, scale, layer).on_pointer_down(
+                                move |event: Event<PointerEventData>| {
+                                    view.on_rotate_down(&event);
+                                },
+                            )
+                        }))
                 }),
         )
         .maybe_child(
