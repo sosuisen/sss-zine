@@ -244,7 +244,8 @@ pub enum Event {
     /// [`ScreenEffect::AskOpenPath`](crate::ScreenEffect::AskOpenPath).
     /// This event can arrive before the sheet is made.
     OpenPressed,
-    /// The artist chose the save file to open, in the dialog of the OS.
+    /// The artist chose the save file to open, in the dialog of the OS, or gave it to the app
+    /// when it started.
     ///
     /// The model asks for the content of the file with
     /// [`FileEffect::ReadSaveFile`](crate::FileEffect::ReadSaveFile).
