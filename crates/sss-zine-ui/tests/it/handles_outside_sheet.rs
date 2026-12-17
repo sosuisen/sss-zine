@@ -133,7 +133,7 @@ fn selection_frame_outside_the_sheet_is_drawn() {
         let color = painted_color(&mut runner, at);
 
         assert!(
-            color[2] > 200 && color[0] < 80,
+            color[2] > 200 && color[1] > 80 && color[0] < 80,
             "{degrees}: {color:?} is not the color of the frame"
         );
     }
