@@ -574,6 +574,7 @@ impl SheetViewState {
                     handle,
                     x: to.0,
                     y: to.1,
+                    fixed,
                 }
             };
             send_to_drawing(self.store, self.dispatcher, self.dialogs, event);

@@ -220,6 +220,10 @@ fn step(from: Hundredths, to: f32) -> Hundredths {
     Hundredths(whole.0 + fraction.0)
 }
 
+fn place_of(to: f32) -> f64 {
+    f64::from(to).clamp(MIN_PLACE.pixels(), MAX_PLACE.pixels())
+}
+
 fn pointer(to: f32) -> Hundredths {
     Hundredths::rounded(f64::from(to)).clamp(MIN_PLACE, MAX_PLACE)
 }
@@ -239,10 +243,7 @@ fn dragged(start: Hundredths, length: Hundredths, side: Side, to: f32) -> (Hundr
 
 fn reach_along(to: (f32, f32), fixed: (f64, f64), degrees: f64) -> (f64, f64) {
     let (sin, cos) = degrees.to_radians().sin_cos();
-    let (dx, dy) = (
-        pointer(to.0).pixels() - fixed.0,
-        pointer(to.1).pixels() - fixed.1,
-    );
+    let (dx, dy) = (place_of(to.0) - fixed.0, place_of(to.1) - fixed.1);
     (dx * cos + dy * sin, dy * cos - dx * sin)
 }
 
