@@ -8,7 +8,7 @@ use crate::{
     AddDrawingFailure, BackgroundImage, BackgroundImageChoice, BackgroundPlacement, BlendMode,
     DrawingFunction, DrawingPanel, Effect, Event, FileEffect, ImageObject, ImageSelectedEvent,
     Object, ObjectId, Opacity, RgbColor, Rotation, ScreenEffect, SelectedEvent, Sheet, SheetSize,
-    TextObject, TextSelectedEvent,
+    TextObject, TextSelectedEvent, WindowSize,
     drawing::PendingCall,
     extension::{PNG_EXTENSION, with_extension},
     hundredths::Hundredths,
@@ -78,6 +78,7 @@ pub struct Model {
     last_text_shadow: TextShadow,
     shift_keeps_ratio: bool,
     color_history: Vec<RgbColor>,
+    window_size: Option<WindowSize>,
     sheet: Option<Sheet>,
     selection: Selection,
     view_size: Option<(f32, f32)>,
@@ -135,6 +136,7 @@ impl Model {
             last_text_shadow: settings.last_text_shadow,
             shift_keeps_ratio: settings.shift_keeps_ratio,
             color_history: settings.color_history,
+            window_size: settings.window_size,
             sheet: None,
             selection: Selection::NoSelection,
             view_size: None,
@@ -176,6 +178,14 @@ impl Model {
     /// When it is `false`, the drag keeps the ratio while Shift is not held.
     pub fn shift_keeps_ratio(&self) -> bool {
         self.shift_keeps_ratio
+    }
+
+    /// Returns the size of the window that the settings file keeps, or [`None`] when it keeps
+    /// none.
+    ///
+    /// It comes from the settings file at the start. See [`Event::WindowResized`].
+    pub fn window_size(&self) -> Option<WindowSize> {
+        self.window_size
     }
 
     /// Returns the colors that the artist used in the color panel, the newest first.
@@ -477,6 +487,7 @@ impl Model {
                 self.shift_keeps_ratio = keeps;
                 return vec![self.settings_effect()];
             }
+            Event::WindowResized(size) => return self.resize_window(size),
             Event::ColorUsed(color) => return self.use_color(color),
             Event::DrawingFunctionsFolderPressed => {
                 self.artist_acted();
@@ -848,7 +859,16 @@ impl Model {
             text_shadow: self.last_text_shadow,
             shift_keeps_ratio: self.shift_keeps_ratio,
             color_history: &self.color_history,
+            window_size: self.window_size,
         })))
+    }
+
+    fn resize_window(&mut self, size: WindowSize) -> Vec<Effect> {
+        if self.window_size == Some(size) {
+            return Vec::new();
+        }
+        self.window_size = Some(size);
+        vec![self.settings_effect()]
     }
 
     fn use_color(&mut self, color: RgbColor) -> Vec<Effect> {

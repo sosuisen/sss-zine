@@ -1,5 +1,7 @@
 //! The tests of the command line of sss-zine.
 
+mod window_size;
+
 use std::{ffi::OsString, path::Path};
 
 use sss_zine::file_to_open;

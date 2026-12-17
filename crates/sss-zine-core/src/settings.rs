@@ -5,6 +5,7 @@ use crate::{
     LetterSpacing, LineHeight, RgbColor, SheetSize, TextAlign,
     text_format::TextFormat,
     text_shadow::{ShadowBlur, ShadowOffset, TextShadow},
+    window_size::WindowSize,
 };
 
 #[derive(Serialize)]
@@ -26,6 +27,10 @@ struct SettingsFile<'a> {
     text_line_height: Option<u32>,
     shift_keeps_ratio: bool,
     color_history: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    window_width: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    window_height: Option<f32>,
 }
 
 /// The largest number of colors that the color history keeps.
@@ -43,6 +48,7 @@ pub(crate) struct Settings {
     pub(crate) last_text_shadow: TextShadow,
     pub(crate) shift_keeps_ratio: bool,
     pub(crate) color_history: Vec<RgbColor>,
+    pub(crate) window_size: Option<WindowSize>,
 }
 
 pub(crate) struct Kept<'a> {
@@ -54,6 +60,7 @@ pub(crate) struct Kept<'a> {
     pub(crate) text_shadow: TextShadow,
     pub(crate) shift_keeps_ratio: bool,
     pub(crate) color_history: &'a [RgbColor],
+    pub(crate) window_size: Option<WindowSize>,
 }
 
 pub(crate) fn read_settings(settings: &str) -> Settings {
@@ -106,7 +113,14 @@ pub(crate) fn read_settings(settings: &str) -> Settings {
         last_text_shadow: read_shadow(&file),
         shift_keeps_ratio: flag(&file, "shift_keeps_ratio"),
         color_history: read_color_history(&file),
+        window_size: read_window_size(&file),
     }
+}
+
+fn read_window_size(file: &Value) -> Option<WindowSize> {
+    let side = |name| file.get(name).and_then(Value::as_f64);
+    let (width, height) = side("window_width").zip(side("window_height"))?;
+    WindowSize::new(width as f32, height as f32).ok()
 }
 
 fn read_color_history(file: &Value) -> Vec<RgbColor> {
@@ -180,6 +194,8 @@ pub(crate) fn settings_of(kept: &Kept) -> String {
             .iter()
             .map(|color| color.to_hex())
             .collect(),
+        window_width: kept.window_size.map(WindowSize::width),
+        window_height: kept.window_size.map(WindowSize::height),
     };
     serde_json::to_string_pretty(&file)
         .expect("numbers, a font name and colors always turn into JSON")
