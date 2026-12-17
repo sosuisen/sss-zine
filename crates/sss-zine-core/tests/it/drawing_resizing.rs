@@ -12,6 +12,7 @@ use super::image_resizing::fixed_of;
 use super::saving::{saved, written};
 
 fn resize(model: &mut Model, handle: ResizeHandle, to: (f32, f32), ratio: (f64, f64)) {
+    let fixed = fixed_of(model, handle);
     let effects = model
         .selected_drawing_mut()
         .expect("a drawing is selected")
@@ -20,6 +21,7 @@ fn resize(model: &mut Model, handle: ResizeHandle, to: (f32, f32), ratio: (f64, 
             x: to.0,
             y: to.1,
             ratio,
+            fixed,
         });
     assert_eq!(effects, []);
 }
