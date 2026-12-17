@@ -103,10 +103,8 @@ fn menu_button(
         .a11y_alt(shown)
         .width(Size::px(width))
         .padding((MENU_PADDING, SIDE_PADDING))
-        .maybe(line > 0., |el| {
-            el.height(Size::px(line + 2. * MENU_PADDING))
-                .main_align(Alignment::Center)
-        })
+        .height(Size::px(line + 2. * MENU_PADDING))
+        .main_align(Alignment::Center)
         .background(if is_enabled {
             ENABLED_BACKGROUND
         } else {
