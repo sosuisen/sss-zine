@@ -563,3 +563,19 @@ fn eyedropper_button_is_reached_with_tab_and_pressed_with_the_keyboard() {
         assert!(!shown_eyedropper(&runner).is_on, "{key:?}");
     }
 }
+
+// 色を取る間、ポインターを赤い画像の上から書式のダイアログの上に動かすと、見本は元の黒に戻る。
+#[test]
+fn swatch_goes_back_when_the_pointer_moves_onto_the_dialog() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, red) = start_picking_the_text_color(&dir);
+    let swatch = button_area(&runner, TEXT_COLOR).center();
+    let title = label_area(&runner, |text| text == FORMAT_TITLE).expect("missing the title");
+    move_to(&mut runner, red);
+    assert_eq!(painted_color(&mut runner, swatch), RED);
+
+    move_to(&mut runner, title.center());
+
+    assert_eq!(painted_color(&mut runner, swatch), BLACK);
+    assert!(shown_eyedropper(&runner).is_on);
+}
