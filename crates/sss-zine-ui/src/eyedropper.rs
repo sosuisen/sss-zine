@@ -9,6 +9,7 @@ use crate::{
     format_dialog::{DISABLED_TEXT_COLOR, IDLE_COLOR, SELECTED_COLOR},
     icon_button::{Icon, icon},
     location_of,
+    mouse_focus::let_go_after_a_mouse_press,
 };
 
 const EYEDROPPER: &str = "スポイト";
@@ -205,6 +206,7 @@ impl Seen {
 
 pub(crate) fn eyedropper_button(
     dropper: PanelEyedropper,
+    focus: AccessibilityId,
     on_press: impl Fn() + 'static,
 ) -> TooltipContainer {
     let state = dropper.state();
@@ -217,20 +219,31 @@ pub(crate) fn eyedropper_button(
     };
     TooltipContainer::new(Tooltip::new_text(EYEDROPPER)).child(
         rect()
+            .a11y_id(focus)
             .a11y_role(AccessibilityRole::Button)
             .a11y_alt(EYEDROPPER)
             .a11y_enabled(is_enabled)
+            .a11y_focusable(is_enabled)
             .a11y_builder(move |node| node.set_toggled(is_on.into()))
             .padding(4.)
             .corner_radius(4.)
             .background(background)
             .border(
                 Border::new()
-                    .fill(EDGE)
+                    .fill(if focus.is_focused() {
+                        SELECTED_COLOR
+                    } else {
+                        EDGE
+                    })
                     .width(1.)
                     .alignment(BorderAlignment::Inner),
             )
-            .maybe(is_enabled, |el| el.on_press(move |_| on_press()))
+            .maybe(is_enabled, |el| {
+                el.on_press(move |event: Event<PressEventData>| {
+                    let_go_after_a_mouse_press(&event);
+                    on_press();
+                })
+            })
             .child(icon(Icon::Eyedropper, ICON_SIZE).color(color)),
     )
 }
