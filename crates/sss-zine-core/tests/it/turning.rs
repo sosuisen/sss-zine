@@ -1,3 +1,5 @@
+use sss_zine_core::{Model, SelectedEvent};
+
 use super::moving::{first_object, turned_image};
 
 fn assert_degrees_close(actual: Option<f64>, expected: f64) {
@@ -28,4 +30,33 @@ fn point_on_the_center_has_no_direction() {
     let model = turned_image(450);
 
     assert_eq!(first_object(&model).direction_of((110., 55.)), None);
+}
+
+fn point_toward(degrees: f32) -> (f32, f32) {
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    let center = (110., 55.);
+    (center.0 + 80. * sin, center.1 - 80. * cos)
+}
+
+fn turn_toward(model: &mut Model, point: (f32, f32), offset: f64, by_15: bool) {
+    model
+        .selected_mut()
+        .expect("an object is selected")
+        .handle(SelectedEvent::TurnedToward {
+            x: point.0,
+            y: point.1,
+            offset,
+            by_15,
+        });
+}
+
+// 回転のハンドルを引くと、角度は、中心からポインターへの向きから、ドラッグの始めに覚えた差を引いたものになり、0.1度に丸められる。向きが47.26度で、差が12.5度なら、角度は34.8度である。
+#[test]
+fn turning_toward_the_pointer_gives_the_direction_less_the_offset() {
+    let mut model = turned_image(0);
+    let point = point_toward(47.26);
+
+    turn_toward(&mut model, point, 12.5, false);
+
+    assert_eq!(first_object(&model).rotation().tenths(), 348);
 }
