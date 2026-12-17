@@ -8,11 +8,11 @@ use super::sheet_view::{
     Area, area_of, drop_files, image_areas, label_area, plain_png, scale_label, sheet_area,
     show_sheet,
 };
+use super::text::add_sample_text;
 use super::waiting::settle;
 
 const RED: [u8; 3] = [255, 0, 0];
 const BLUE: [u8; 3] = [0, 0, 255];
-const OPTIONS: &str = "オプション";
 const OBJECTS: &str = "オブジェクト";
 
 fn show_two_images(dir: &TempDir) -> TestingRunner {
@@ -22,8 +22,16 @@ fn show_two_images(dir: &TempDir) -> TestingRunner {
         plain_png(dir.path(), "red.png", 60, RED),
         plain_png(dir.path(), "blue.png", 60, BLUE),
     ];
-    drop_files(&mut runner, &files[..1], (sheet.left + 100., sheet.top + 100.));
-    drop_files(&mut runner, &files[1..], (sheet.left + 300., sheet.top + 100.));
+    drop_files(
+        &mut runner,
+        &files[..1],
+        (sheet.left + 100., sheet.top + 100.),
+    );
+    drop_files(
+        &mut runner,
+        &files[1..],
+        (sheet.left + 300., sheet.top + 100.),
+    );
     settle(&mut runner);
     runner
 }
@@ -90,22 +98,24 @@ fn clicking_the_toolbar_or_the_panel_keeps_the_selection() {
     let mut runner = show_two_images(&dir);
     let selected = image_areas(&runner)[1];
 
-    click(&mut runner, scale_label(&runner).0.center());
-    click(
-        &mut runner,
-        label_area(&runner, |text| text == OBJECTS).unwrap().center(),
-    );
+    let scale = scale_label(&runner).0.center();
+    let title = label_area(&runner, |text| text == OBJECTS)
+        .unwrap()
+        .center();
+
+    click(&mut runner, scale);
+    click(&mut runner, title);
 
     assert_selected(&runner, selected);
 }
 
-// 台紙の上に出たダイアログの、欄のない所をクリックしても、選択は変わらない。オブジェクトのオプションのダイアログで確かめる。
+// 台紙の上に出たダイアログの、欄のない所をクリックしても、選択は変わらない。テキストオブジェクトの書式のダイアログで確かめる。
 #[test]
 fn clicking_a_dialog_keeps_the_selection() {
     let dir = TempDir::new().unwrap();
-    let mut runner = show_two_images(&dir);
-    let selected = image_areas(&runner)[1];
-    click(&mut runner, button(&runner, OPTIONS).area.center());
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    let selected = frame_areas(&runner)[0];
     let dialog = runner
         .find(|node, element| {
             (element.accessibility().builder.role() == AccessibilityRole::Dialog)

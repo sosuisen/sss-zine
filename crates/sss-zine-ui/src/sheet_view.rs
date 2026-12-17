@@ -29,6 +29,7 @@ use crate::{
         resize_cursor, resize_handle, rotate_handle, selection_frame, selection_line, sheet_paper,
         shown_handles, text_view,
     },
+    random_number,
     scroll_bars::{BAR_LAYER, Scrolling, scroll_bars},
     send, send_to_drawing,
     sheet_settings::SheetSettingsDialog,
@@ -471,31 +472,54 @@ impl SheetViewState {
         view.intersection(&sheet)
     }
 
-    fn on_pointer_down(mut self, event: &Event<PointerEventData>) {
+    fn on_pointer_down(self, event: &Event<PointerEventData>) {
         if !event.is_primary() {
             return;
         }
         let Some(point) = self.pointer_on_sheet(event) else {
             return;
         };
+        if !self.press_selected(point) {
+            self.send(ModelEvent::SheetPressed {
+                x: point.0,
+                y: point.1,
+                random: random_number(),
+            });
+        }
+    }
+
+    fn press_selected(mut self, point: (f32, f32)) -> bool {
         let store_ref = self.store.peek();
         let model_ref = store_ref.model();
         let Some(object) = model_ref.selected_object() else {
-            return;
+            return false;
         };
         match (object, model_ref.scale()) {
             (Object::Text(text), Some(scale)) => {
                 let location = text_location(object, point, scale);
                 let height = text_area_height(object, self.editing.shown_height(text.id()), scale);
-                if (0. ..object.width() as f32 * scale).contains(&location.0)
-                    && (0. ..height).contains(&location.1)
-                {
+                let is_inside = (0. ..object.width() as f32 * scale).contains(&location.0)
+                    && (0. ..height).contains(&location.1);
+                if is_inside {
                     self.editing.press(text.id(), location);
                     self.drag.set(Some(Drag::Select));
                 }
+                is_inside
             }
-            _ if object.contains(point) => self.start_move(object, point),
-            _ => {}
+            _ if object.contains(point) => {
+                self.start_move(object, point);
+                true
+            }
+            _ => false,
+        }
+    }
+
+    fn on_backdrop_down(mut self, event: &Event<PointerEventData>) {
+        if !event.is_primary() {
+            return;
+        }
+        if let Some(mut selected) = self.dispatcher.peek().selected(&mut self.store.write()) {
+            selected.dispatch(SelectedEvent::DeselectPressed);
         }
     }
 
@@ -874,6 +898,14 @@ fn sheet_area(
         .overflow(Overflow::Clip)
         .on_sized(move |event: Event<SizedEventData>| view.on_area_sized(&event))
         .on_wheel(move |event: Event<WheelEventData>| view.on_wheel(&event))
+        .child(
+            rect()
+                .position(Position::new_absolute())
+                .expanded()
+                .on_pointer_down(move |event: Event<PointerEventData>| {
+                    view.on_backdrop_down(&event);
+                }),
+        )
         .maybe_child(
             model
                 .scale()

@@ -289,7 +289,7 @@ fn open_menu_keeps_the_text_object_selected_and_keeps_keys_out_of_it() {
     assert_eq!(rows(&runner).len(), 4);
 }
 
-// 行を選ぶか、Escを押すか、一覧の外の台紙をクリックすると、一覧は閉じ、フォーカスは、選択されているテキストオブジェクトに戻る。その後に打った文字は、テキストオブジェクトの文字に足される。
+// 行を選ぶか、Escを押すか、一覧の外の、テキストオブジェクトの文字の右をクリックすると、一覧は閉じ、フォーカスは、選択されているテキストオブジェクトに戻る。その後に打った文字は、テキストオブジェクトの文字に足される。
 #[test]
 fn focus_returns_to_the_text_object_when_the_menu_is_closed() {
     let close: [(&str, Close); 3] = [
@@ -301,8 +301,8 @@ fn focus_returns_to_the_text_object_when_the_menu_is_closed() {
             runner.press_key(Key::Named(NamedKey::Escape));
         }),
         ("click", |runner| {
-            let sheet = sheet_area(runner);
-            click(runner, (sheet.right() - 5., sheet.bottom() - 5.));
+            let frame = frame_areas(runner)[0];
+            click(runner, (frame.right() - frame.width / 4., frame.top + 15.));
         }),
     ];
     for (name, close) in close {

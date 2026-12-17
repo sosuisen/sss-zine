@@ -547,9 +547,9 @@ fn shift_released_outside_the_text_object_does_not_extend_the_next_click() {
     assert!(shown.highlights.is_empty(), "{:?}", shown.highlights);
 }
 
-// 縮めて表示された台紙で、枠の右の、つかめる所より外をクリックしても、文字の行の高さでも、カーソルは動かない。
+// 縮めて表示された台紙で、枠の右の、つかめる所より外を、文字の行の高さでクリックすると、テキストオブジェクトをつかまずに、選択が外れる。
 #[test]
-fn click_right_of_the_grab_area_leaves_the_caret_on_a_shrunk_sheet() {
+fn click_right_of_the_grab_area_clears_the_selection_on_a_shrunk_sheet() {
     let dir = TempDir::new().unwrap();
     let mut runner = sheet_with_two_lines(&dir, (2400, 1600));
     let first = first_line_start(&runner);
@@ -558,5 +558,5 @@ fn click_right_of_the_grab_area_leaves_the_caret_on_a_shrunk_sheet() {
 
     click_at(&mut runner, (frame.right() + 12., first.1));
 
-    assert_eq!(shown_texts(&runner)[0].cursor, Some(0));
+    assert!(frame_areas(&runner).is_empty());
 }
