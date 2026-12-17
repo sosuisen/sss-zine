@@ -27,3 +27,13 @@ fn absolute_path_of_the_first_argument_is_the_file_to_open() {
 
     assert_eq!(opened, Some(file));
 }
+
+// 相対のパスは、起動したときの作業フォルダーから読む。
+#[test]
+fn relative_path_is_read_from_the_working_folder() {
+    let work = std::env::temp_dir().join("work");
+
+    let opened = file_to_open(command_line(&["sample.zine"]), &work);
+
+    assert_eq!(opened, Some(work.join("sample.zine")));
+}
