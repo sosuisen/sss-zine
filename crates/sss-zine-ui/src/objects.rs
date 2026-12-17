@@ -184,6 +184,7 @@ pub(crate) fn rotate_handle(object: &Object, scale: f32, layer: i16) -> Rect {
         .width(Size::px(ROTATE_HANDLE_SIZE))
         .height(Size::px(ROTATE_HANDLE_SIZE))
         .corner_radius(ROTATE_HANDLE_SIZE / 2.)
+        .cursor(CursorIcon::Grab)
         .background(HANDLE_COLOR)
         .border(
             Border::new()
