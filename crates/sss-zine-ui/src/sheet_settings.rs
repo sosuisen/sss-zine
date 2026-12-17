@@ -7,7 +7,9 @@ use crate::{
     color_code::{
         COLOR_CODE, color_code_field, invalid_color_code_text, parse_code, use_apply_on_blur,
     },
-    dialog_frame, dismiss_button, is_dialog_escape, message, overlay,
+    dialog_frame, dismiss_button,
+    eyedropper::Eyedropper,
+    is_dialog_escape, message, overlay,
     rgb::{color_of, rgb_of},
     send,
     sheet_size_dialog::{background_row, invalid_size_text, preset_menu, side_field, side_input},
@@ -72,6 +74,7 @@ impl Component for SheetSettingsDialog {
         use_apply_on_blur([code_focus], apply_code);
 
         let was_confirming = store.read().model().confirming_leave().is_some();
+        let was_picking = use_consume::<Eyedropper>().is_picking();
         let width_focus = use_a11y();
         let height_focus = use_a11y();
         use_apply_on_blur([width_focus, height_focus], apply_size);
@@ -116,9 +119,10 @@ impl Component for SheetSettingsDialog {
                     .child("閉じる"),
             ),
         )
+        .maybe(was_picking, |el| el.background(Color::TRANSPARENT))
         .on_global_key_down(move |event: Event<KeyboardEventData>| {
             let fields = [code_focus, width_focus, height_focus];
-            if is_dialog_escape(&event, store, was_confirming, &fields) {
+            if !was_picking && is_dialog_escape(&event, store, was_confirming, &fields) {
                 close();
             }
         })
