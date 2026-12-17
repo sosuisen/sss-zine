@@ -12,6 +12,7 @@ fn model_with_image() -> Model {
 }
 
 fn resize(model: &mut Model, handle: ResizeHandle, to: (f32, f32), ratio: (f64, f64)) {
+    let fixed = fixed_of(model, handle);
     model
         .selected_image_mut()
         .expect("an image is selected")
@@ -20,6 +21,7 @@ fn resize(model: &mut Model, handle: ResizeHandle, to: (f32, f32), ratio: (f64, 
             x: to.0,
             y: to.1,
             ratio,
+            fixed,
         });
 }
 

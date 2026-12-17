@@ -1211,13 +1211,21 @@ impl SelectedImage<'_> {
                 x,
                 y,
                 ratio,
+                fixed,
             } => {
                 assert!(
                     ratio.0 >= 1. && ratio.1 >= 1.,
                     "contract: the ratio of a resize has no zero"
                 );
                 let image = self.image_mut();
-                let frame = image.frame().resized_keeping_ratio(handle, (x, y), ratio);
+                let degrees = image.rotation.degrees();
+                let frame = image.frame().resized_turned_keeping_ratio(
+                    handle,
+                    (x, y),
+                    fixed,
+                    degrees,
+                    ratio,
+                );
                 image.set_frame(frame);
             }
             ImageSelectedEvent::ResizedFreely {
