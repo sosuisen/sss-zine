@@ -13,16 +13,15 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 use crate::mouse_focus::let_go_after_a_mouse_press;
 use crate::{
     Clock, FileDialogs,
-    angle_field::AngleField,
     background::sheet_row,
     blend_menu::{BlendMenu, blend_name},
     drawing_menu::{ShapeMenuState, drawing_name},
     drawing_picture::{BitmapLimit, Place},
     icon_button::{BUTTON_SIZE, Icon, IconButton, icon},
     location_of,
+    look_field::{LookField, LookValue},
     object_options::ObjectOptions,
     objects::{ImageHandles, SELECTION_COLOR},
-    opacity_field::OpacityField,
     random_number, send,
 };
 
@@ -345,12 +344,12 @@ fn look_row(
             store,
             dispatcher,
         })
-        .child(OpacityField {
-            selected: selected.map(|object| (object.id(), object.opacity())),
-            focus: panel.opacity_focus,
-            store,
-            dispatcher,
-        })
+        .child(LookField::new(
+            LookValue::Opacity,
+            selected,
+            panel.opacity_focus,
+            (store, dispatcher),
+        ))
 }
 
 fn angle_row(
@@ -364,12 +363,12 @@ fn angle_row(
         .width(Size::fill())
         .padding((0., 8., 8., 8.))
         .cross_align(Alignment::Center)
-        .child(AngleField {
-            selected: selected.map(|object| (object.id(), object.rotation())),
-            focus: panel.angle_focus,
-            store,
-            dispatcher,
-        })
+        .child(LookField::new(
+            LookValue::Angle,
+            selected,
+            panel.angle_focus,
+            (store, dispatcher),
+        ))
 }
 
 fn top_row(
