@@ -3,7 +3,7 @@ use sss_zine_core::{Object, ObjectId, Opacity, Rotation, SelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
-    sample_width::{hidden_label, widest_sample_space},
+    sample_width::{FIELD_SIDE_PADDING, hidden_label, widest_sample_space},
     shown_text::use_shown_text,
     text_editor::is_field_key,
 };
@@ -116,14 +116,16 @@ impl Component for LookField {
             .a11y_role(AccessibilityRole::Group)
             .a11y_alt(value.name())
             .child(
-                rect().child(widest_sample_space(width, samples)).child(
-                    Input::new(setter)
-                        .a11y_id(focus)
-                        .on_pre_key_down(is_field_key)
-                        .enabled(is_selected)
-                        .on_submit(move |_| focus.request_unfocus())
-                        .width(Size::px(*width.read())),
-                ),
+                rect()
+                    .child(widest_sample_space(width, FIELD_SIDE_PADDING, samples))
+                    .child(
+                        Input::new(setter)
+                            .a11y_id(focus)
+                            .on_pre_key_down(is_field_key)
+                            .enabled(is_selected)
+                            .on_submit(move |_| focus.request_unfocus())
+                            .width(Size::px(*width.read())),
+                    ),
             )
             .child(label().text(value.unit()))
     }

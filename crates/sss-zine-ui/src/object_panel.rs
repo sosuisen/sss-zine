@@ -148,6 +148,10 @@ pub(crate) fn end_panel_drag(
 
 const OBJECT_PANEL_WIDTH: f32 = 240.;
 
+const PANEL_FONT_SIZE: f32 = 13.;
+
+const LOOK_LINE_FONT_SIZE: f32 = 10.;
+
 const THUMBNAIL_HEIGHT: f32 = 80.;
 
 const SCROLLBAR_WIDTH: f32 = 20.;
@@ -197,12 +201,12 @@ pub(crate) fn object_panel(
         .content(Content::Flex)
         .background((45, 45, 45))
         .color((255, 255, 255))
+        .font_size(PANEL_FONT_SIZE)
         .child(top_row(
             selected.is_some(),
             panel.options,
             (store, dispatcher, dialogs),
         ))
-        .child(blend_row(model.selected_object(), panel, store, dispatcher))
         .child(look_row(model.selected_object(), panel, store, dispatcher));
     if objects.is_empty() {
         column = column.child(
@@ -326,24 +330,6 @@ fn sheet_status(sheet: &Sheet) -> Rect {
         )
 }
 
-fn blend_row(
-    selected: Option<&Object>,
-    panel: PanelState,
-    store: State<Store>,
-    dispatcher: State<Dispatcher>,
-) -> Rect {
-    rect()
-        .horizontal()
-        .width(Size::fill())
-        .padding((0., 8., 8., 8.))
-        .child(BlendMenu {
-            selected: selected.map(Object::blend),
-            focus: panel.blend_focus,
-            store,
-            dispatcher,
-        })
-}
-
 fn look_row(
     selected: Option<&Object>,
     panel: PanelState,
@@ -356,6 +342,12 @@ fn look_row(
         .padding((0., 8., 8., 8.))
         .spacing(8.)
         .cross_align(Alignment::Center)
+        .child(BlendMenu {
+            selected: selected.map(Object::blend),
+            focus: panel.blend_focus,
+            store,
+            dispatcher,
+        })
         .child(LookField::new(
             LookValue::Opacity,
             selected,
@@ -589,7 +581,11 @@ fn text_item(object: &TextObject, lines: ((Opacity, BlendMode), Element)) -> Rec
 fn item_lines(((opacity, blend), delete): ((Opacity, BlendMode), Element), name: String) -> Rect {
     rect()
         .width(Size::fill())
-        .child(panel_label().text(format!("{}% {}", opacity.get(), blend_name(blend))))
+        .child(panel_label().font_size(LOOK_LINE_FONT_SIZE).text(format!(
+            "{}% {}",
+            opacity.get(),
+            blend_name(blend)
+        )))
         .child(item_title(name, vec![delete]))
 }
 
