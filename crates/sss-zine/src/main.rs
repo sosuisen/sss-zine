@@ -79,14 +79,20 @@ fn window_frame() -> WindowFrame {
     WindowFrame::new(|| {
         let id = Platform::window_id();
         let answer = Platform::get().post_callback(move |context| {
-            context.windows.get(&id).is_some_and(|app| {
+            context.windows.get(&id).and_then(|app| {
                 let window = app.window();
-                !window.is_maximized()
+                let shows_own_size = !window.is_maximized()
                     && window.is_minimized() != Some(true)
-                    && window.fullscreen().is_none()
+                    && window.fullscreen().is_none();
+                shows_own_size.then(|| {
+                    let size = window
+                        .inner_size()
+                        .to_logical::<f32>(app.effective_scale_factor());
+                    (size.width, size.height)
+                })
             })
         });
-        async move { answer.await.unwrap_or(false) }
+        async move { answer.await.ok().flatten() }
     })
 }
 
