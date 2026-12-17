@@ -333,6 +333,28 @@ fn swatch_shows_the_color_under_the_pointer_while_the_eyedropper_picks() {
     assert_eq!(painted_color(&mut runner, swatch), BLACK);
 }
 
+// 影の色のパネルのスポイトで色を取る間、ポインターを赤い画像の上に動かしても、文字の色の見本は黒のままである。影の色の見本だけが赤く描かれる。
+#[test]
+fn only_the_swatch_of_the_open_panel_shows_the_color_under_the_pointer() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, red) = show_with_a_red_image_and_a_text(&dir);
+    open_panel(&mut runner, SHADOW_COLOR);
+    let other = button_area(&runner, TEXT_COLOR).center();
+    assert_uncovered_by_the_panel(&runner, other);
+    press_eyedropper_and_paint(&mut runner);
+
+    move_to(&mut runner, red);
+
+    let swatch = button_area(&runner, SHADOW_COLOR).center();
+    assert_eq!(painted_color(&mut runner, swatch), RED);
+    assert_eq!(painted_color(&mut runner, other), BLACK);
+}
+
+fn assert_uncovered_by_the_panel(runner: &TestingRunner, at: (f32, f32)) {
+    let panel = panel_area(runner).expect("missing the panel");
+    assert!(!panel.contains(at), "{at:?} is under {panel:?}");
+}
+
 // 色を取る間にEscを押すと、色を取らずに状態が終わる。ボタンは押された状態でなくなり、見本は元の色に戻り、選択の枠が戻る。パネルと書式のダイアログは開いたままである。そのあと台紙の赤い画像を押しても、文字の色は変わらない。
 #[test]
 fn escape_ends_the_picking_without_a_color_and_keeps_the_panel_and_the_dialog() {
@@ -578,6 +600,25 @@ fn swatch_goes_back_when_the_pointer_moves_onto_the_dialog() {
 
     assert_eq!(painted_color(&mut runner, swatch), BLACK);
     assert!(shown_eyedropper(&runner).is_on);
+}
+
+// 色を取る間、書式のダイアログの何もない縁が台紙に重なっている所では、ポインターを置いても見本は黒のままで、押しても色は取れない。押すと、パネルが閉じて、状態が終わる。
+#[test]
+fn blank_edge_of_the_dialog_over_the_sheet_gives_no_color() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = start_picking_the_text_color(&dir);
+    let swatch = button_area(&runner, TEXT_COLOR).center();
+    let dialog = dialog_areas(&runner)[0];
+    let sheet = sheet_area(&runner);
+    let edge = (dialog.left + 3., sheet.center().1);
+    assert!(sheet.contains(edge) && dialog.contains(edge), "{edge:?}");
+
+    move_to(&mut runner, edge);
+    assert_eq!(painted_color(&mut runner, swatch), BLACK);
+    click(&mut runner, edge);
+
+    assert!(panel_area(&runner).is_none());
+    assert_picking_ended_without_a_color(&mut runner);
 }
 
 fn takes_at(runner: &mut TestingRunner, at: (f32, f32)) -> Option<String> {
