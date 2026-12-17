@@ -99,21 +99,21 @@ fn opened_with(dir: &TempDir, kind: Kind, blend: &str) -> TestingRunner {
     opened(dir, file, &FakeDialog::default())
 }
 
-// 合成方法のメニューは、不透明度の欄と同じ行の、欄の左にある。
+// 合成方法のメニューは、不透明度の欄のある行のすぐ上の行にある。左の端は、不透明度の欄の左の端とそろう。
 #[test]
-fn blend_menu_is_left_of_the_opacity_field() {
+fn blend_menu_is_in_the_row_above_the_opacity_field() {
     let dir = TempDir::new().unwrap();
     let runner = opened_with(&dir, Kind::Image, "normal");
 
     let menu = blend_menu(&runner).area;
 
     let field = input(&runner, OPACITY).area;
-    assert!(menu.right() <= field.left, "{menu:?} {field:?}");
-    let middle = menu.center().1;
+    assert!(menu.bottom() <= field.top, "{menu:?} {field:?}");
     assert!(
-        field.top <= middle && middle <= field.bottom(),
+        field.top - menu.bottom() < field.height,
         "{menu:?} {field:?}"
     );
+    assert_eq!(menu.left, field.left, "{menu:?} {field:?}");
 }
 
 // 何も選択していないとき、合成方法のメニューは空で、押せない。押しても一覧は開かない。オブジェクトを選択すると、押せるようになり、そのオブジェクトの合成方法の名前を表示する。
