@@ -541,6 +541,7 @@ impl SheetViewState {
     }
 
     fn turn_selected(mut self, point: (f32, f32), offset: f64) {
+        let by_15 = *self.moves.is_shift_held.peek();
         self.dispatcher
             .peek()
             .selected(&mut self.store.write())
@@ -549,7 +550,7 @@ impl SheetViewState {
                 x: point.0,
                 y: point.1,
                 offset,
-                by_15: false,
+                by_15,
             });
     }
 
