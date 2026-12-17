@@ -43,6 +43,7 @@ mod text_color;
 mod text_format;
 mod text_shadow;
 mod text_spacing;
+mod thumbnail_file;
 mod turned_resizing;
 mod turning;
 mod typing;
