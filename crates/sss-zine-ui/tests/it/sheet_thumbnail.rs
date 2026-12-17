@@ -20,21 +20,29 @@ fn thumbnail_area(runner: &freya_testing::prelude::TestingRunner) -> Area {
     areas[0]
 }
 
-// 台紙の行で、台紙のサムネイルは「台紙」の左に並ぶ。高さは40pxで、台紙の縦横比を保つ。
+// 台紙の行で、台紙のサムネイルは「台紙」の左に並ぶ。サムネイルは、60px×60pxの枠いっぱいに、台紙の縦横比を保って描かれ、枠の真ん中にある。3000×1000の台紙は60×20、1000×3000の台紙は20×60で、2つのサムネイルの中心は同じ所にある。
 #[test]
-fn sheet_thumbnail_is_left_of_the_sheet_label_at_40px_high() {
+fn sheet_thumbnail_fills_a_box_of_60px_keeping_the_ratio() {
     let dir = TempDir::new().unwrap();
-    let runner = show_sheet(dir.path(), WINDOW, (600, 400));
+    let wide_runner = show_sheet(dir.path(), WINDOW, (3000, 1000));
+    let tall_runner = show_sheet(dir.path(), WINDOW, (1000, 3000));
 
-    let thumbnail = thumbnail_area(&runner);
-    let sheet_label = label_area(&runner, |label| label == "台紙").unwrap();
-    assert_near(thumbnail.height, 40.);
-    assert_near(thumbnail.width, 60.);
-    assert!(
-        thumbnail.right() <= sheet_label.left,
-        "{thumbnail:?} {sheet_label:?}"
-    );
-    assert_near(thumbnail.center().1, sheet_label.center().1);
+    let wide = thumbnail_area(&wide_runner);
+    let tall = thumbnail_area(&tall_runner);
+    assert_near(wide.width, 60.);
+    assert_near(wide.height, 20.);
+    assert_near(tall.width, 20.);
+    assert_near(tall.height, 60.);
+    assert_near(wide.center().0, tall.center().0);
+    assert_near(wide.center().1, tall.center().1);
+    for (runner, thumbnail) in [(&wide_runner, wide), (&tall_runner, tall)] {
+        let sheet_label = label_area(runner, |label| label == "台紙").unwrap();
+        assert!(
+            thumbnail.right() <= sheet_label.left,
+            "{thumbnail:?} {sheet_label:?}"
+        );
+        assert_near(thumbnail.center().1, sheet_label.center().1);
+    }
 }
 
 // 台紙のサムネイルには、台紙の背景画像が描かれる。
@@ -64,17 +72,17 @@ fn sheet_thumbnail_does_not_show_the_objects() {
     assert_eq!(painted_color(&mut runner, thumbnail.center()), WHITE);
 }
 
-// 横長の台紙のサムネイルは、幅80pxに縦横比を保って縮み、「設定」のボタンはパネルの中に残る。
+// 横長の台紙のサムネイルは、幅60pxに縦横比を保って縮み、「設定」のボタンはパネルの中に残る。
 #[test]
-fn wide_sheet_thumbnail_is_80px_wide_and_keeps_the_settings_button_in_the_panel() {
+fn wide_sheet_thumbnail_is_60px_wide_and_keeps_the_settings_button_in_the_panel() {
     let dir = TempDir::new().unwrap();
     let runner = show_sheet(dir.path(), WINDOW, (8000, 400));
 
     let thumbnail = thumbnail_area(&runner);
     let settings = label_area(&runner, |label| label == "設定").unwrap();
     let panel = panel_area(&runner);
-    assert_near(thumbnail.width, 80.);
-    assert_near(thumbnail.height, 4.);
+    assert_near(thumbnail.width, 60.);
+    assert_near(thumbnail.height, 3.);
     assert!(settings.right() <= panel.right(), "{settings:?} {panel:?}");
 }
 

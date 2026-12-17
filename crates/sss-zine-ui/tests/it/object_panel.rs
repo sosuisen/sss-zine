@@ -135,7 +135,7 @@ fn widest_sheet_keeps_its_width_and_height_in_the_panel() {
 
 // 項目が多くてパネルがスクロールするときも、「台紙」の行の下の表示倍率の行は、パネルの一番下にある。
 #[test]
-fn sheet_size_and_scale_stay_at_the_bottom_of_the_panel_while_the_items_scroll() {
+fn sheet_row_and_scale_stay_at_the_bottom_of_the_panel_while_the_items_scroll() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
     for _ in 0..20 {
