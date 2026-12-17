@@ -494,7 +494,7 @@ impl SheetViewState {
         let store_ref = self.store.peek();
         if let Some(object) = store_ref.model().selected_object() {
             self.drag.set(Some(Drag::Pressed {
-                offset: (point.0 - object.x() as f32, point.1 - object.y() as f32),
+                offset: grab_offset(object, point),
                 at: point,
             }));
         }
@@ -549,7 +549,7 @@ impl SheetViewState {
 
     fn start_move(mut self, object: &Object, point: (f32, f32)) {
         self.drag.set(Some(Drag::Move {
-            offset: (point.0 - object.x() as f32, point.1 - object.y() as f32),
+            offset: grab_offset(object, point),
         }));
     }
 
@@ -1054,6 +1054,10 @@ fn sheet_rect(
 }
 
 const GRAB_WIDTH: f32 = 8.;
+
+fn grab_offset(object: &Object, point: (f32, f32)) -> (f32, f32) {
+    (point.0 - object.x() as f32, point.1 - object.y() as f32)
+}
 
 fn text_location(object: &Object, point: (f32, f32), scale: f32) -> (f32, f32) {
     let point = object.unturned(point);
