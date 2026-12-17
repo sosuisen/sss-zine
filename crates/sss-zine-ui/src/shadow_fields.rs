@@ -16,7 +16,7 @@ const BLUR: (&str, &str) = ("影のぼかし", "ぼかし");
 const COLOR: &str = "影の色のコード";
 const SHADOW_COLOR: &str = "影の色";
 const NAME_WIDTH: f32 = 72.;
-const FIELD_WIDTH: f32 = 64.;
+const FIELD_WIDTH: f32 = 60.;
 
 #[derive(PartialEq)]
 pub(crate) struct ShadowFields {

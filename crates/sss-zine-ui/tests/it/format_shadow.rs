@@ -83,8 +83,11 @@ pub(super) struct Input {
     pub(super) is_disabled: bool,
 }
 
-fn is_inside(area: Area, (x, y): (f32, f32)) -> bool {
-    (area.left..=area.right()).contains(&x) && (area.top..=area.bottom()).contains(&y)
+fn holds(outer: Area, inner: Area) -> bool {
+    outer.left <= inner.left
+        && inner.right() <= outer.right()
+        && outer.top <= inner.top
+        && inner.bottom() <= outer.bottom()
 }
 
 pub(super) fn input(runner: &TestingRunner, name: &str) -> Input {
@@ -107,7 +110,7 @@ pub(super) fn input(runner: &TestingRunner, name: &str) -> Input {
             })
         })
         .into_iter()
-        .find(|input| is_inside(area, input.center))
+        .find(|input| holds(area, input.area))
         .unwrap_or_else(|| panic!("missing the input of: {name}"))
 }
 

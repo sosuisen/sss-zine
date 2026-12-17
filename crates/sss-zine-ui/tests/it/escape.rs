@@ -7,6 +7,7 @@ use super::sheet_settings::show_settings;
 use super::sheet_size_dialog::{
     color_code_field, fields, focus_width, mouse_at, press_down, send_in_one_batch,
 };
+use super::sheet_view::has_sheet_size;
 use super::sheet_view::{
     cancelled_dialogs, label_area, plain_png, show_sheet, show_sheet_with_dialogs, start_new_sheet,
 };
@@ -19,7 +20,7 @@ const SETTINGS_TITLE: &str = "台紙の設定";
 const CREATE: &str = "作成";
 const DISCARD: &str = "保存しない";
 const QUESTION: &str = "保存していない変更があります。保存しますか？";
-const START_SIZE: &str = "1192px × 1684px";
+const START_SIZE: (u32, u32) = (1192, 1684);
 const CLOSE: &str = "閉じる";
 const DIALOG_TITLE: &str = "台紙サイズ";
 const NEW_SHEET: &str = "新規作成";
@@ -253,10 +254,10 @@ fn first_escape_applies_the_typed_size_and_second_escape_closes_the_settings_dia
     settle(&mut runner);
 
     assert!(has_label(&runner, SETTINGS_TITLE));
-    assert!(has_label(&runner, "6000px × 400px"));
+    assert!(has_sheet_size(&runner, 6000, 400));
     press_escape(&mut runner);
     assert!(!has_label(&runner, SETTINGS_TITLE));
-    assert!(has_label(&runner, "6000px × 400px"));
+    assert!(has_sheet_size(&runner, 6000, 400));
 }
 
 // フォーカスのある欄でEscを2回、描き直す前にまとめて押しても、止まらない。フォーカスを外すだけで、ダイアログは閉じない。
@@ -298,7 +299,7 @@ fn create_press_after_escape_in_one_batch_is_dropped() {
     send_in_one_batch(&mut runner, events);
 
     assert!(has_label(&runner, NEW_SHEET));
-    assert!(!has_label(&runner, START_SIZE));
+    assert!(!has_sheet_size(&runner, START_SIZE.0, START_SIZE.1));
 }
 
 // 「作成」の押下の後にEscが、描き直す前にまとめて届いても、止まらない。台紙は作られる。
@@ -315,7 +316,7 @@ fn escape_after_create_press_in_one_batch_keeps_the_new_sheet() {
     send_in_one_batch(&mut runner, events);
 
     assert!(!has_label(&runner, DIALOG_TITLE));
-    assert!(has_label(&runner, START_SIZE));
+    assert!(has_sheet_size(&runner, START_SIZE.0, START_SIZE.1));
 }
 
 // 台紙サイズのダイアログの上に保存を確かめるダイアログが出ているときにEscを1回押すと、確かめるダイアログだけが閉じる。台紙サイズのダイアログは残る。

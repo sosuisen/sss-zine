@@ -8,7 +8,7 @@ use crate::{shown_text::use_shown_text, text_target::TextTarget};
 pub(crate) const LETTER_SPACING: &str = "文字の間隔";
 pub(crate) const LINE_HEIGHT: &str = "行の高さ";
 const AUTO: &str = "自動";
-const FIELD_WIDTH: f32 = 56.;
+const FIELD_WIDTH: f32 = 52.;
 
 #[derive(PartialEq)]
 pub(crate) struct SpacingField {

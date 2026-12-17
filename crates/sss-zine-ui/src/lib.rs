@@ -36,6 +36,7 @@ mod object_panel;
 mod objects;
 mod os_dialog;
 mod rgb;
+mod sample_width;
 mod scroll_bars;
 mod shadow_fields;
 mod sheet_png;
@@ -113,8 +114,8 @@ pub fn root(
     exit: AppExit,
     menu_bar: Option<MenuBar>,
 ) -> impl IntoElement {
-    let mut theme = use_init_theme(theme_with_square_menus);
-    use_side_effect(move || theme.set(theme_with_square_menus()));
+    let mut theme = use_init_theme(app_theme);
+    use_side_effect(move || theme.set(app_theme()));
     let close_guard = exit.clone();
     let exit = use_state(move || exit);
     let dispatcher = use_state(move || dispatcher);
@@ -242,8 +243,13 @@ struct Shell {
     app_settings: State<bool>,
 }
 
-fn theme_with_square_menus() -> Theme {
+fn app_theme() -> Theme {
     let mut theme = light_theme();
+    let compact = theme
+        .get::<InputLayoutThemePreference>("compact_input_layout")
+        .cloned()
+        .expect("the light theme has a compact input layout");
+    theme.set("input_layout", compact);
     let square = Preference::Specific(CornerRadius::new_all(0.));
     let container = theme
         .get::<MenuContainerThemePreference>("menu_container")

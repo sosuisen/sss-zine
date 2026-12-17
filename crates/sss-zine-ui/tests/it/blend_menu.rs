@@ -11,7 +11,7 @@ use super::object_panel::panel_area;
 use super::opacity_field::line_texts;
 use super::saving::FakeDialog;
 use super::selection::click_item;
-use super::sheet_view::{Area, area_of, label_area, painted_color};
+use super::sheet_view::{Area, area_of, assert_near, label_area, painted_color};
 use super::text::click;
 use super::typing::{shown_texts, type_characters};
 use super::waiting::settle;
@@ -114,6 +114,55 @@ fn blend_menu_is_left_of_the_opacity_field() {
         field.top <= middle && middle <= field.bottom(),
         "{menu:?} {field:?}"
     );
+}
+
+// メニューの高さは、隣の不透明度の欄の高さと同じである。メニューの上下の余白は、コンパクトな欄と同じに小さい。
+#[test]
+fn blend_menu_is_as_tall_as_the_opacity_field() {
+    let dir = TempDir::new().unwrap();
+    let runner = opened_with(&dir, Kind::Image, "normal");
+
+    let menu = blend_menu(&runner).area;
+
+    let field = input(&runner, OPACITY).area;
+    assert!(
+        (menu.height - field.height).abs() <= 1.,
+        "{menu:?} {field:?}"
+    );
+}
+
+// メニューの幅は、いちばん幅の広い名前の「スクリーン」の文字の幅に、左右の余白の10pxずつを足して、小数を切り上げた幅である。「スクリーン」は、左右の余白を残して、切れずにメニューに収まる。
+#[test]
+fn blend_menu_is_just_wide_enough_for_the_widest_name() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened_with(&dir, Kind::Image, "screen");
+    click_item(&mut runner, 0);
+
+    let menu = blend_menu(&runner);
+
+    assert_eq!(menu.shown, "スクリーン");
+    let name = runner
+        .find_many(|node, element| {
+            Label::try_downcast(element)
+                .filter(|label| {
+                    label.text == "スクリーン" && !label.accessibility.builder.is_hidden()
+                })
+                .map(|_| area_of(&node))
+        })
+        .into_iter()
+        .find(|name| menu.area.contains(name.center()))
+        .expect("missing the name in the menu");
+    assert!(
+        menu.area.left + 10. <= name.left,
+        "{name:?} {menu:?}",
+        menu = menu.area
+    );
+    assert!(
+        name.right() + 10. <= menu.area.right(),
+        "{name:?} {menu:?}",
+        menu = menu.area
+    );
+    assert_near(menu.area.width, (name.width + 20.).ceil());
 }
 
 // 何も選択していないとき、合成方法のメニューは空で、押せない。押しても一覧は開かない。オブジェクトを選択すると、押せるようになり、そのオブジェクトの合成方法の名前を表示する。
