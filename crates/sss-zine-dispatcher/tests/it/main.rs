@@ -501,6 +501,46 @@ fn file_that_is_not_a_save_file_is_not_opened() {
     assert!(store.model().sheet().is_none());
 }
 
+// 起動のときにファイルを渡して始めると、そのファイルが、変更の印のない台紙になり、上書き保存の先はそのファイルである。
+#[test]
+fn starting_with_a_file_opens_it_as_an_unchanged_sheet_saved_to_that_file() {
+    let dir = TempDir::new().unwrap();
+    let path = saved_file(dir.path());
+    let settings = TempDir::new().unwrap();
+
+    let store = Dispatcher::new(Infra::new(settings.path())).start_with(Some(path.clone()));
+
+    let sheet = store.model().sheet().unwrap();
+    assert_eq!((sheet.size().width(), sheet.size().height()), (800, 600));
+    assert_eq!(sheet.objects().len(), 1);
+    assert_eq!(store.model().file_path(), Some(path.as_path()));
+    assert!(!store.model().has_unsaved_changes());
+    assert_eq!(store.model().open_failure(), None);
+}
+
+// 起動のときに開けないファイルを渡して始めると、台紙はなく、モデルは開けなかったことを覚えている。
+#[test]
+fn starting_with_a_file_that_cannot_be_opened_leaves_no_sheet() {
+    let dir = TempDir::new().unwrap();
+
+    let store =
+        Dispatcher::new(Infra::new(dir.path())).start_with(Some(dir.path().join("missing.zine")));
+
+    assert!(store.model().sheet().is_none());
+    assert_eq!(store.model().open_failure(), Some(OpenFailure::Unreadable));
+}
+
+// 起動のときにファイルがなければ、台紙はなく、開けなかったことも覚えていない。
+#[test]
+fn starting_without_a_file_leaves_no_sheet_and_no_failure() {
+    let dir = TempDir::new().unwrap();
+
+    let store = Dispatcher::new(Infra::new(dir.path())).start_with(None);
+
+    assert!(store.model().sheet().is_none());
+    assert_eq!(store.model().open_failure(), None);
+}
+
 // 開くダイアログが取り消されても、何も返らず、台紙は変わらない。
 #[test]
 fn cancelled_open_changes_nothing() {
