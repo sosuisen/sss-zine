@@ -5,6 +5,7 @@ use sss_zine_core::{COLOR_HISTORY_LIMIT, Hsv, RgbColor};
 
 use crate::{
     color_history::{ColorHistory, history_rows},
+    eyedropper::eyedropper_button,
     rgb::color_of,
     shown_text::use_shown_text,
     text_editor::is_field_key,
@@ -282,13 +283,24 @@ fn popup(
                 .child(square_area(picking.clone(), drag, square))
                 .child(hue_bar(picking.clone(), drag, hue))
                 .children(channel_rows(&picking, focuses))
-                .child(HexField {
+                .child(hex_row(HexField {
                     color: shown,
                     focus: focuses.fields[HEX_FIELD],
                     on_typed: EventHandler::new(move |color| picking.mix(color)),
-                })
+                }))
                 .maybe_child(history),
         )
+}
+
+fn hex_row(field: HexField) -> Rect {
+    rect()
+        .horizontal()
+        .width(Size::fill())
+        .content(Content::Flex)
+        .cross_align(Alignment::Center)
+        .spacing(8.)
+        .child(rect().width(Size::flex(1.)).child(field))
+        .child(eyedropper_button())
 }
 
 fn pick_square(picking: &Picking, area: Area, at: CursorPoint) {
