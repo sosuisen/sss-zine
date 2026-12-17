@@ -43,9 +43,9 @@ fn color_on_sheet(runner: &mut TestingRunner, point: (f32, f32)) -> [u8; 3] {
     )
 }
 
-// 角度の欄は、オブジェクトパネルの、不透明度の欄の下、最初の項目より上にある。欄の右には「°」がある。
+// 角度の欄は、オブジェクトパネルの、不透明度の欄の下、最初の項目より上にある。欄の右には「°」がある。角度は不透明度より桁が多いので、欄は不透明度の欄より広い。
 #[test]
-fn angle_field_is_below_the_opacity_field_with_a_degree_sign_at_its_right() {
+fn angle_field_is_below_the_opacity_field_and_wider_with_a_degree_sign_at_its_right() {
     let dir = TempDir::new().unwrap();
     let runner = opened_with(&dir, Kind::Image, "0");
 
@@ -57,6 +57,7 @@ fn angle_field_is_below_the_opacity_field_with_a_degree_sign_at_its_right() {
     assert!(panel.contains(field.center()), "{field:?} {panel:?}");
     assert!(opacity.bottom() <= field.top, "{opacity:?} {field:?}");
     assert!(field.bottom() <= first.top, "{field:?} {first:?}");
+    assert!(opacity.width < field.width, "{opacity:?} {field:?}");
     let sign = label_areas(&runner, "°")
         .into_iter()
         .find(|area| panel.contains(area.center()))
