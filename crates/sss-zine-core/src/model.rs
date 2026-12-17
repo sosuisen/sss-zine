@@ -1190,6 +1190,7 @@ impl SelectedObject<'_> {
                 if let Ok(rotation) = Rotation::new(wrapped) {
                     object.set_rotation(rotation);
                 }
+                self.model.artist_acted();
             }
         }
     }
