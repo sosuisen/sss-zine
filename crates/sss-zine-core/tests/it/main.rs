@@ -5,6 +5,7 @@ mod background;
 mod background_image;
 mod background_image_file;
 mod blend;
+mod color_history;
 mod deleting;
 mod deselecting;
 mod drawing;
