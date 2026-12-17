@@ -28,7 +28,10 @@ struct SettingsFile<'a> {
     color_history: Vec<String>,
 }
 
-pub(crate) const COLOR_HISTORY_LIMIT: usize = 16;
+/// The largest number of colors that the color history keeps.
+///
+/// See [`Model::color_history`](crate::Model::color_history).
+pub const COLOR_HISTORY_LIMIT: usize = 16;
 
 #[derive(Default)]
 pub(crate) struct Settings {

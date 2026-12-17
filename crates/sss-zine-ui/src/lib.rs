@@ -11,6 +11,7 @@ mod background_image_dialog;
 mod blend_menu;
 mod clock;
 mod color_code;
+mod color_history;
 mod color_panel;
 mod color_swatch;
 mod confirm_leave_dialog;
@@ -62,6 +63,7 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 pub use app_exit::AppExit;
 use app_settings_dialog::AppSettingsDialog;
 pub use clock::Clock;
+use color_history::ColorHistory;
 use drawing_options::DrawingOptionsPlace;
 #[cfg(feature = "testing")]
 pub use drawing_picture::{bitmap_draws, direct_paints, svg_reads};
@@ -130,6 +132,7 @@ pub fn root(
         asking_path,
         app_settings: is_app_settings,
     });
+    ColorHistory::provide(store, dispatcher);
     use_hook(|| close_guard.guard_close(move || close_requested(store, dispatcher)));
     let screen = Screen {
         store,
