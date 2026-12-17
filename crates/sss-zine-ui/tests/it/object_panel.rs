@@ -183,6 +183,55 @@ fn thumbnail_shows_the_image_of_its_item() {
     assert_eq!(painted_color(&mut runner, thumbnails[0].center()), GREEN);
 }
 
+fn dropped_thumbnail(width: u32, height: u32) -> (Area, Area, Area) {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    let file = png(dir.path(), "sample.png", width, height);
+    let point = sheet_area(&runner).center();
+    drop_files(&mut runner, &[file], point);
+    let [thumbnail] = labelled_areas(&runner, THUMBNAIL)[..] else {
+        panic!("one thumbnail");
+    };
+    let (_, item) = items(&runner).remove(0);
+    let name = label_area(&runner, |text| text == "sample.png").expect("missing the name");
+    (thumbnail, item, name)
+}
+
+// 画像の項目のサムネイルは、縦横の比を保ち、60px×60pxの枠いっぱいの大きさで描かれる。300×100の画像は60×20、100×300の画像は20×60になる。20×20の小さい画像は、60×60に引き延ばされる。
+#[test]
+fn thumbnail_fills_a_box_of_sixty_px_keeping_the_ratio() {
+    for (width, height, expected) in [
+        (300, 100, (60., 20.)),
+        (100, 300, (20., 60.)),
+        (20, 20, (60., 60.)),
+    ] {
+        let (thumbnail, _, _) = dropped_thumbnail(width, height);
+
+        assert_near(thumbnail.width, expected.0);
+        assert_near(thumbnail.height, expected.1);
+    }
+}
+
+// サムネイルは、項目の左の60px×60pxの枠の中央にある。横長の画像と縦長の画像で、サムネイルの中心は、項目の中で同じ所にある。名前は、その枠の右にある。
+#[test]
+fn thumbnail_is_centred_in_a_box_left_of_the_name() {
+    let (wide, wide_item, wide_name) = dropped_thumbnail(300, 100);
+    let (tall, tall_item, _) = dropped_thumbnail(100, 300);
+
+    let place = |area: Area, item: Area| {
+        let (x, y) = area.center();
+        (x - item.left, y - item.top)
+    };
+    let (wide_x, wide_y) = place(wide, wide_item);
+    let (tall_x, tall_y) = place(tall, tall_item);
+    assert_near(wide_x, tall_x);
+    assert_near(wide_y, tall_y);
+    assert!(
+        wide.center().0 + 30. <= wide_name.left,
+        "{wide:?} {wide_name:?}"
+    );
+}
+
 // 画像をドロップすると、パネルに項目が1つ増える。項目には、サムネイルとファイル名が表示される。
 #[test]
 fn dropped_image_is_listed_with_its_thumbnail_and_file_name() {
