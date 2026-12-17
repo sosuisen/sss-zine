@@ -19,12 +19,11 @@ const WINDOW: (f32, f32) = (1024., 768.);
 const SELECTION: Color = [0, 120, 255];
 const LEFT: Color = [230, 40, 40];
 const RIGHT: Color = [40, 40, 230];
-// The frame is 160x40 with its center at (150, 200), on the left of the text format dialog.
 const FRAME: (i32, i32, u32, u32) = (70, 180, 160, 40);
 const CENTER: (f32, f32) = (150., 200.);
 const HALF: (f32, f32) = (80., 20.);
 const DISPLAY_SCALES: [f32; 3] = [1., 1.25, 1.75];
-const ANGLES: [i32; 2] = [45, 120];
+const ANGLES: [i32; 3] = [45, 120, -60];
 const KINDS: [Kind; 3] = [Kind::Text, Kind::Image, Kind::Drawing];
 
 fn text_file(dir: &TempDir, text: &str, degrees: i32) -> PathBuf {
@@ -155,7 +154,7 @@ fn ink_extent(runner: &mut TestingRunner, degrees: i32) -> (f32, f32, f32, f32) 
     extent
 }
 
-// 画面の倍率が1でなくても、回したオブジェクトの選択の線は、ハンドルと同じ、回ったモデルの枠の上辺に沿って描かれる。テキスト、画像、描画オブジェクトのどれでも同じである。
+// 画面の倍率が1でなくても、回したオブジェクトの選択の線は、回ったモデルの枠の上辺に沿って描かれる。テキスト、画像、描画オブジェクトのどれでも同じである。
 #[test]
 fn selection_line_of_a_turned_object_follows_the_turned_frame_at_other_display_scales() {
     for display_scale in DISPLAY_SCALES {
@@ -222,26 +221,36 @@ fn letters_of_a_turned_text_are_drawn_where_they_are_at_display_scale_1() {
             .iter()
             .all(|(a, e)| (a - e).abs() <= 2.);
             assert!(
-                close && actual.0 >= -HALF.0 && actual.2 <= HALF.0,
+                close
+                    && actual.0 >= -HALF.0
+                    && actual.2 <= HALF.0
+                    && actual.1 >= -HALF.1
+                    && actual.3 <= HALF.1,
                 "{degrees} degrees, display {display_scale}: {actual:?} is not {expected:?}"
             );
         }
     }
 }
 
-// 画面の倍率が1でなくても、回したテキストは、倍率1と同じ幅で折り返す。枠に1行で入る文は、1行のままである。
+// 画面の倍率が1でなくても、回したテキストは、倍率1と同じ幅で折り返す。枠に1行で入る文は1行のまま、入らない文は倍率1と同じ行数になる。
 #[test]
 fn turned_text_wraps_at_the_width_of_its_frame_at_other_display_scales() {
-    for display_scale in DISPLAY_SCALES {
+    for text in ["HH HH", "HH HH HH HH"] {
         let dir = TempDir::new().unwrap();
-        let file = text_file(&dir, "HH HH", 45);
-        let mut runner = opened_at_display_scale(&dir, file, display_scale);
+        let mut runner = opened_at_display_scale(&dir, text_file(&dir, text, 45), 1.);
         let (_, top, _, bottom) = ink_extent(&mut runner, 45);
-        assert!(
-            bottom - top < 32.,
-            "display {display_scale}: the letters are {} high",
-            bottom - top
-        );
+        let expected = bottom - top;
+        for display_scale in [1.25, 1.75] {
+            let dir = TempDir::new().unwrap();
+            let file = text_file(&dir, text, 45);
+            let mut runner = opened_at_display_scale(&dir, file, display_scale);
+            let (_, top, _, bottom) = ink_extent(&mut runner, 45);
+            assert!(
+                (bottom - top - expected).abs() <= 2.,
+                "{text} on display {display_scale}: the letters are {} high, not {expected}",
+                bottom - top
+            );
+        }
     }
 }
 
