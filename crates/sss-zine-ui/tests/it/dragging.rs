@@ -103,25 +103,6 @@ fn image_moves_during_the_drag_and_stops_after_the_release() {
     assert_moved(image_areas(&runner)[0], before, (45., 10.));
 }
 
-// 選択されていない画像の上でドラッグしても、どの画像も動かない。2枚を離してドロップすると、2枚目が選択されている。1枚目の上でドラッグする。
-#[test]
-fn dragging_on_an_image_that_is_not_selected_moves_nothing() {
-    let dir = TempDir::new().unwrap();
-    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
-    let file = png(dir.path(), "sample.png", 100, 60);
-    let center = sheet_area(&runner).center();
-    let first = (center.0 - 150., center.1 - 100.);
-    drop_files(&mut runner, std::slice::from_ref(&file), first);
-    drop_files(&mut runner, &[file], (center.0 + 150., center.1 + 100.));
-    let before = image_areas(&runner);
-
-    drag(&mut runner, first, (first.0 + 50., first.1 + 50.));
-
-    let after = image_areas(&runner);
-    assert_moved(after[0], before[0], (0., 0.));
-    assert_moved(after[1], before[1], (0., 0.));
-}
-
 // 台紙の、画像のない所でドラッグしても、選択されている画像は動かない。
 #[test]
 fn dragging_on_the_empty_sheet_moves_nothing() {

@@ -155,18 +155,19 @@ fn show_unselected_text(dir: &TempDir) -> TestingRunner {
     runner
 }
 
-// 選ばれていないオブジェクトを押して、そのままドラッグすると、そのオブジェクトが選ばれ、ドラッグした分だけ動く。
+// 選ばれていないオブジェクトを押して、そのままドラッグすると、そのオブジェクトが選ばれ、ドラッグした分だけ動く。選ばれていたオブジェクトは動かない。
 #[test]
 fn dragging_an_unselected_object_selects_and_moves_it() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_two_images(&dir);
-    let before = image_areas(&runner)[0];
+    let [before, other] = [image_areas(&runner)[0], image_areas(&runner)[1]];
 
     let from = before.center();
     drag(&mut runner, from, (from.0 + 30., from.1 + 20.));
 
     let after = image_areas(&runner)[0];
     assert_moved(after, before, (30., 20.));
+    assert_moved(image_areas(&runner)[1], other, (0., 0.));
     assert_selected(&runner, after);
 }
 
