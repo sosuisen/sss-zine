@@ -19,9 +19,9 @@ use crate::{
     drawing_picture::{BitmapLimit, Place},
     icon_button::{BUTTON_SIZE, Icon, IconButton, icon},
     location_of,
+    look_field::{LookField, LookValue},
     object_options::ObjectOptions,
     objects::{ImageHandles, SELECTION_COLOR},
-    opacity_field::OpacityField,
     random_number, send,
 };
 
@@ -39,6 +39,7 @@ pub(crate) struct PanelState {
     pub(crate) options: ObjectOptions,
     pub(crate) list_fit: ListFit,
     pub(crate) opacity_focus: AccessibilityId,
+    pub(crate) angle_focus: AccessibilityId,
     pub(crate) blend_focus: AccessibilityId,
 }
 
@@ -201,7 +202,8 @@ pub(crate) fn object_panel(
             panel.options,
             (store, dispatcher, dialogs),
         ))
-        .child(look_row(model.selected_object(), panel, store, dispatcher));
+        .child(look_row(model.selected_object(), panel, store, dispatcher))
+        .child(angle_row(model.selected_object(), panel, store, dispatcher));
     if objects.is_empty() {
         column = column.child(
             rect()
@@ -342,12 +344,31 @@ fn look_row(
             store,
             dispatcher,
         })
-        .child(OpacityField {
-            selected: selected.map(|object| (object.id(), object.opacity())),
-            focus: panel.opacity_focus,
-            store,
-            dispatcher,
-        })
+        .child(LookField::new(
+            LookValue::Opacity,
+            selected,
+            panel.opacity_focus,
+            (store, dispatcher),
+        ))
+}
+
+fn angle_row(
+    selected: Option<&Object>,
+    panel: PanelState,
+    store: State<Store>,
+    dispatcher: State<Dispatcher>,
+) -> Rect {
+    rect()
+        .horizontal()
+        .width(Size::fill())
+        .padding((0., 8., 8., 8.))
+        .cross_align(Alignment::Center)
+        .child(LookField::new(
+            LookValue::Angle,
+            selected,
+            panel.angle_focus,
+            (store, dispatcher),
+        ))
 }
 
 fn top_row(

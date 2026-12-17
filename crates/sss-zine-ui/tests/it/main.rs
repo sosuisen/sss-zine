@@ -9,6 +9,7 @@ const SHORTCUT_KEY: Modifiers = if cfg!(target_os = "macos") {
 };
 
 mod accessibility;
+mod angle_field;
 mod app_settings;
 mod background;
 mod background_image;

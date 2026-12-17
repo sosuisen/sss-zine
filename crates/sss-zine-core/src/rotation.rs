@@ -1,3 +1,5 @@
+use crate::digits::half_width_digits;
+
 /// The angle of an object, in tenths of a degree. Clockwise is positive.
 ///
 /// It is a whole number larger than [`Rotation::MIN`] and up to [`Rotation::MAX`].
@@ -37,6 +39,30 @@ impl Rotation {
         Ok(Self(tenths))
     }
 
+    /// Makes a rotation from the text of the angle field.
+    ///
+    /// The text is a number of degrees with at most one decimal place. Full-width digits,
+    /// minus signs and decimal points are read as half-width ones. -180 makes
+    /// [`Rotation::MAX`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RotationError`] when the text is not such a number. Returns it also when
+    /// the number is outside the range.
+    pub fn parse(text: &str) -> Result<Self, RotationError> {
+        let (sign, number) = match text.strip_prefix(['-', '－']) {
+            Some(number) => (-1, number),
+            None => (1, text),
+        };
+        let (whole, tenth) = number.split_once(['.', '．']).unwrap_or((number, "0"));
+        if tenth.chars().count() != 1 {
+            return Err(RotationError);
+        }
+        let whole: u16 = digits_of(whole)?;
+        let tenth: u16 = digits_of(tenth)?;
+        Self::new(sign * (i32::from(whole) * 10 + i32::from(tenth)))
+    }
+
     pub(crate) fn from_degrees(degrees: f64) -> Result<Self, RotationError> {
         let tenths = (degrees * 10.).round();
         if tenths / 10. != degrees
@@ -56,4 +82,10 @@ impl Rotation {
     pub fn degrees(self) -> f64 {
         f64::from(self.0) / 10.
     }
+}
+
+fn digits_of(text: &str) -> Result<u16, RotationError> {
+    half_width_digits(text)
+        .and_then(|digits| digits.parse().ok())
+        .ok_or(RotationError)
 }
