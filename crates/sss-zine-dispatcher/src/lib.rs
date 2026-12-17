@@ -7,7 +7,7 @@
 //! It keeps no state.
 //! The state stays in a [`Store`], and only this crate can change what is in it.
 
-use std::collections::VecDeque;
+use std::{collections::VecDeque, path::PathBuf};
 
 use sss_zine_core::{
     DrawingSelectedEvent, Effect, Event, FileEffect, ImageSelectedEvent, Model, ScreenEffect,
@@ -56,6 +56,20 @@ impl Dispatcher {
     pub fn start(&self) -> Store {
         let mut store = Store::new(&self.infra);
         self.dispatch(&mut store, Event::Started);
+        store
+    }
+
+    /// Returns the store of the app that starts like [`Dispatcher::start`], and then opens
+    /// `file` the way the open dialog does.
+    ///
+    /// A file that cannot be opened leaves the store without a sheet, with the failure that
+    /// [`Model::open_failure`](sss_zine_core::Model::open_failure) returns.
+    /// Without `file`, it is the same as [`Dispatcher::start`].
+    pub fn start_with(&self, file: Option<PathBuf>) -> Store {
+        let mut store = self.start();
+        if let Some(path) = file {
+            self.dispatch(&mut store, Event::OpenPathChosen(path));
+        }
         store
     }
 
