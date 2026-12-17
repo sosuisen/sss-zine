@@ -5,7 +5,7 @@ use drawing_function_api::{UsageInfo, Value};
 use crate::{
     BackgroundImageChoice, BlendMode, DrawFailure, Drawing, DrawingFunction, FontSize, Leave,
     LetterSpacing, LineHeight, ObjectId, Opacity, ResizeHandle, RgbColor, Rotation, ShadowBlur,
-    ShadowOffset, SheetSize, TextAlign, UsageFailure, Zoom,
+    ShadowOffset, SheetSize, TextAlign, UsageFailure, WindowSize, Zoom,
 };
 
 /// What the outside tells the model: what the artist did, and the answers to the effects.
@@ -341,6 +341,11 @@ pub enum Event {
     /// The choice goes to the settings file. It can be sent with or without a sheet.
     /// It does not change the sheet.
     ShiftKeepsRatioChosen(bool),
+    /// The window of the app took a new size.
+    ///
+    /// The size goes to the settings file, and the next launch opens the window with it.
+    /// It can be sent with or without a sheet. It does not change the sheet.
+    WindowResized(WindowSize),
     /// The artist picked a color in the color panel, and the panel was closed.
     ///
     /// The color goes to the newest place of the color history. A color that the history
