@@ -25,7 +25,8 @@ use crate::{
     },
     objects::{
         ImageHandles, TextFocuses, background_image_view, drawing_view, image_view, object_layer,
-        resize_cursor, resize_handle, selection_frame, sheet_paper, shown_handles, text_view,
+        resize_cursor, resize_handle, rotate_handle, selection_frame, sheet_paper, shown_handles,
+        text_view,
     },
     scroll_bars::{BAR_LAYER, Scrolling, scroll_bars},
     send, send_to_drawing,
@@ -913,7 +914,11 @@ fn sheet_rect(
             model,
             scale,
             sheet.objects().len() + 1,
-        ));
+        ))
+        .maybe_child(selected_object.map(|object| {
+            let layer = object_layer(sheet.objects().len() + 1 + ResizeHandle::ALL.len());
+            rotate_handle(object, scale, layer).into_element()
+        }));
     if *view.is_file_over.read() {
         sheet_rect.border(
             Border::new()
