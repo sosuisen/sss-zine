@@ -110,6 +110,19 @@ pub(crate) fn selection_frame(object: &Object, scale: f32, layer: i16) -> Rect {
         )
         .width(Size::px(object.width() as f32 * scale))
         .height(Size::px(object.height() as f32 * scale))
+}
+
+pub(crate) fn selection_line(object: &Object, scale: f32, layer: i16) -> Rect {
+    rect()
+        .layer(layer)
+        .interactive(false)
+        .position(
+            Position::new_absolute()
+                .left(object.x() as f32 * scale)
+                .top(object.y() as f32 * scale),
+        )
+        .width(Size::px(object.width() as f32 * scale))
+        .height(Size::px(object.height() as f32 * scale))
         .border(
             Border::new()
                 .fill(SELECTION_COLOR)
