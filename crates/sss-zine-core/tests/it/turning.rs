@@ -84,6 +84,6 @@ fn turning_by_15_rounds_the_angle_to_the_nearest_multiple_of_15() {
     turn_toward(&mut model, point_toward(64.), 10., true);
     assert_eq!(first_object(&model).rotation().tenths(), 600);
 
-    turn_toward(&mut model, point_toward(-97.6), 0., true);
+    turn_toward(&mut model, point_toward(-96.), 0., true);
     assert_eq!(first_object(&model).rotation().tenths(), -900);
 }

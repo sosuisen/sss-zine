@@ -1174,12 +1174,18 @@ impl SelectedObject<'_> {
                 self.object_mut().set_rotation(rotation);
                 self.model.artist_acted();
             }
-            SelectedEvent::TurnedToward { x, y, offset, .. } => {
+            SelectedEvent::TurnedToward {
+                x,
+                y,
+                offset,
+                by_15,
+            } => {
                 let object = self.object_mut();
                 let Some(direction) = object.direction_of((x, y)) else {
                     return;
                 };
-                let tenths = ((direction - offset) * 10.).round() as i32;
+                let step = if by_15 { 15. } else { 0.1 };
+                let tenths = (((direction - offset) / step).round() * step * 10.).round() as i32;
                 let wrapped = (tenths - Rotation::MIN).rem_euclid(3600) + Rotation::MIN;
                 if let Ok(rotation) = Rotation::new(wrapped) {
                     object.set_rotation(rotation);
