@@ -132,3 +132,12 @@ fn thumbnail_for_another_file_writes_nothing() {
     assert_eq!(effects, []);
 }
 
+// 台紙が作られる前にサムネイルを描いた結果が届くと、panicする。
+#[test]
+#[should_panic]
+fn thumbnail_drawn_event_panics_before_the_sheet_is_made() {
+    Model::new(None).handle(Event::ThumbnailDrawn {
+        path: PathBuf::from("sample.zine"),
+        png: None,
+    });
+}
