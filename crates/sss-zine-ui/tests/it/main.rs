@@ -78,5 +78,6 @@ mod text_spacing_drawing;
 mod turned_on_scaled_display;
 mod typing;
 mod waiting;
+mod window_size;
 mod zine_thumbnail;
 mod zooming;

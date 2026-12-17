@@ -7,7 +7,7 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use sss_zine_dispatcher::Dispatcher;
 use sss_zine_infra::Infra;
-use sss_zine_ui::{AppExit, Clock, FileDialogs, FontFamilies, MenuBar};
+use sss_zine_ui::{AppExit, Clock, FileDialogs, FontFamilies, MenuBar, WindowFrame};
 use tempfile::TempDir;
 
 use super::text::labelled_areas;
@@ -96,7 +96,7 @@ fn start_with_fonts(
     menu_bar: Option<MenuBar>,
 ) -> TestingRunner {
     start_with_infra(
-        (Infra::new(settings_dir), None),
+        (Infra::new(settings_dir), None, None),
         (window, display_scale),
         dialogs,
         families,
@@ -107,7 +107,7 @@ fn start_with_fonts(
 }
 
 fn start_with_infra(
-    (infra, file): (Infra, Option<PathBuf>),
+    (infra, file, frame): (Infra, Option<PathBuf>, Option<WindowFrame>),
     (window, display_scale): ((f32, f32), f64),
     dialogs: FileDialogs,
     families: FontFamilies,
@@ -130,10 +130,33 @@ fn start_with_infra(
             )
         },
         window.into(),
-        |_| (),
+        move |runner| {
+            if let Some(frame) = frame {
+                runner.provide_root_context(move || frame);
+            }
+        },
         display_scale,
     );
     runner.animation_clock().disable();
+    runner
+}
+
+pub(super) fn start_with_frame(
+    settings_dir: &Path,
+    window: (f32, f32),
+    frame: WindowFrame,
+) -> TestingRunner {
+    let families = FontFamilies::new(FONT_FAMILIES.map(str::to_owned));
+    let mut runner = start_with_infra(
+        (Infra::new(settings_dir), None, Some(frame)),
+        (window, 1.),
+        cancelled_dialogs(),
+        families,
+        Clock::system(),
+        AppExit::platform(),
+        None,
+    );
+    runner.sync_and_update();
     runner
 }
 
@@ -144,7 +167,7 @@ pub(super) fn start_opening(
 ) -> TestingRunner {
     let families = FontFamilies::new(FONT_FAMILIES.map(str::to_owned));
     let mut runner = start_with_infra(
-        (Infra::new(settings_dir), Some(file)),
+        (Infra::new(settings_dir), Some(file), None),
         (window, 1.),
         cancelled_dialogs(),
         families,
@@ -196,7 +219,7 @@ pub(super) fn show_sheet_with_infra(settings_dir: &Path, infra: Infra) -> Testin
     write_settings(settings_dir, (600, 400));
     let families = FontFamilies::new(FONT_FAMILIES.map(str::to_owned));
     let mut runner = start_with_infra(
-        (infra, None),
+        (infra, None, None),
         ((1024., 768.), 1.),
         cancelled_dialogs(),
         families,
