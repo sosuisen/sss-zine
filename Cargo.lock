@@ -4254,6 +4254,7 @@ version = "0.0.0"
 dependencies = [
  "freya",
  "muda",
+ "sss-zine-core",
  "sss-zine-dispatcher",
  "sss-zine-infra",
  "sss-zine-ui",
