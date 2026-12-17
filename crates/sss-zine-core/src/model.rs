@@ -1180,7 +1180,8 @@ impl SelectedObject<'_> {
                     return;
                 };
                 let tenths = ((direction - offset) * 10.).round() as i32;
-                if let Ok(rotation) = Rotation::new(tenths) {
+                let wrapped = (tenths - Rotation::MIN).rem_euclid(3600) + Rotation::MIN;
+                if let Ok(rotation) = Rotation::new(wrapped) {
                     object.set_rotation(rotation);
                 }
             }
