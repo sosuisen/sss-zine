@@ -117,3 +117,9 @@ fn thumbnail_is_drawn_again_at_each_save() {
     let middle = *thumbnail(&path).get_pixel(128, 85);
     assert!(is_near(middle, [30, 30, 220]), "{middle:?}");
 }
+
+// とても細い台紙でも、`thumbnail.jpg`が入る。短い辺は、0pxにならず、1pxである。
+#[test]
+fn thumbnail_of_a_very_thin_sheet_is_one_pixel_wide() {
+    assert_eq!(saved_thumbnail((1, 600)).dimensions(), (1, 256));
+}
