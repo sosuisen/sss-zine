@@ -4,7 +4,7 @@ use tempfile::TempDir;
 use super::dragging::drag;
 use super::object_opacity::{Kind, opened};
 use super::rotated_objects::two_color_file;
-use super::rotated_selection::{Screen, handle_area, selected};
+use super::rotated_selection::{Screen, handle_area, selected, turned};
 use super::saving::FakeDialog;
 use super::selection::click_item;
 use super::sheet_view::{painted_color, toolbar_area};
@@ -108,4 +108,26 @@ fn resize_handle_beyond_the_view_is_not_drawn_over_the_toolbar() {
     assert!(handle_area(&runner, "左上のハンドル").contains(handle));
     assert!(toolbar_area(&runner).contains(handle), "{handle:?}");
     assert_eq!(painted_color(&mut runner, handle), before);
+}
+
+// 台紙の外に出た選択の枠の線も、描かれる。台紙の左上からはみ出した画像の上の辺の、台紙の外にある所のすぐ外側（画面で1px）は、枠の色である。0度で縮めて表示した台紙と、30度でもっと縮めて表示した台紙で確かめる。
+#[test]
+fn selection_frame_outside_the_sheet_is_drawn() {
+    for (degrees, zoom_outs) in [(0, 1), (30, 2)] {
+        let dir = TempDir::new().unwrap();
+        let mut runner = selected_over_the_top_left(&dir, degrees, zoom_outs);
+        let screen = Screen::of(&runner);
+        let (x, y, width, height) = OVER_THE_TOP_LEFT;
+        let center = (x as f32 + width as f32 / 2., y as f32 + height as f32 / 2.);
+        let on_the_line = (x as f32 + 20., y as f32 - 1. / screen.scale);
+        let at = screen.at(turned(on_the_line, center, degrees as f32));
+        assert!(is_outside_the_sheet(&runner, at), "{degrees} {at:?}");
+
+        let color = painted_color(&mut runner, at);
+
+        assert!(
+            color[2] > 200 && color[0] < 80,
+            "{degrees}: {color:?} is not the color of the frame"
+        );
+    }
 }
