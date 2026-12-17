@@ -5,7 +5,7 @@ use tempfile::TempDir;
 
 use super::dragging::{drag, point};
 use super::object_opacity::{KINDS, Kind};
-use super::rotated_objects::{text_file, two_color_file};
+use super::rotated_objects::{assert_box_near, box_in, text_file, turned_box, two_color_file};
 use super::rotated_selection::{FRAME, Screen, handle_area, selected, turned};
 use super::sheet_view::send_shift;
 use super::zooming::press_with_shortcut_key;
@@ -184,4 +184,23 @@ fn rotate_handle_outside_the_sheet_can_be_dragged() {
         top_after.0 > top_before.0 + 5.,
         "{top_after:?} {top_before:?}"
     );
+}
+
+// 回転のハンドルで角度だけを変えると、画像と描画オブジェクトの配置の範囲は、新しい角度で回した枠をちょうど囲む四角になる。30度のオブジェクトを45度引いて、75度にする。
+#[test]
+fn turning_with_the_handle_lays_out_the_object_over_its_new_turned_frame() {
+    for kind in [Kind::Image, Kind::Drawing] {
+        let dir = TempDir::new().unwrap();
+        let mut runner = turned_object(&dir, kind, 30);
+        let pressed = handle_area(&runner, ROTATE_HANDLE).center();
+        let to = turned_on_screen(&runner, pressed, 45.);
+
+        drag(&mut runner, pressed, to);
+
+        assert_box_near(
+            box_in(&runner, kind, 600.),
+            turned_box(FRAME, FRAME.3 as f32, 75.),
+            &format!("{kind:?}"),
+        );
+    }
 }
