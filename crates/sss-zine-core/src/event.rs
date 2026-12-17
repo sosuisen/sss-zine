@@ -201,8 +201,8 @@ pub enum Event {
     },
     /// The artist pressed the save button.
     ///
-    /// With an open save file, the model asks to write the sheet over it with
-    /// [`FileEffect::WriteSaveFile`](crate::FileEffect::WriteSaveFile). Without one, it asks
+    /// With an open save file, the model asks to draw the thumbnail of the sheet for it with
+    /// [`ScreenEffect::DrawThumbnail`](crate::ScreenEffect::DrawThumbnail). Without one, it asks
     /// where to save the sheet with
     /// [`ScreenEffect::AskSavePath`](crate::ScreenEffect::AskSavePath).
     /// This event must not arrive without unsaved changes; see
@@ -218,14 +218,27 @@ pub enum Event {
     SaveAsPressed,
     /// The artist chose where to save the sheet, in the dialog of the OS.
     ///
-    /// The model makes the content of the file, and asks to write it with
-    /// [`FileEffect::WriteSaveFile`](crate::FileEffect::WriteSaveFile).
+    /// The model asks to draw the thumbnail of the sheet for the file with
+    /// [`ScreenEffect::DrawThumbnail`](crate::ScreenEffect::DrawThumbnail).
     /// A path without the extension `.zine` gets it at the end.
     SavePathChosen(PathBuf),
     /// The artist closed the dialog of the OS without a place to save the sheet.
     ///
     /// Nothing changes.
     SaveCancelled,
+    /// The thumbnail that [`ScreenEffect::DrawThumbnail`](crate::ScreenEffect::DrawThumbnail)
+    /// named was drawn, or could not be drawn.
+    ///
+    /// The model makes the content of the save file, with the thumbnail as `thumbnail.png` at
+    /// its root, and asks to write it with
+    /// [`FileEffect::WriteSaveFile`](crate::FileEffect::WriteSaveFile).
+    /// The model handles only the thumbnail for the file that it asked to save last.
+    ThumbnailDrawn {
+        /// The save file that the thumbnail is for.
+        path: PathBuf,
+        /// The PNG image. [`None`] when the thumbnail could not be drawn.
+        png: Option<Vec<u8>>,
+    },
     /// The file that [`FileEffect::WriteSaveFile`](crate::FileEffect::WriteSaveFile) named
     /// was written, or could not be written.
     ///

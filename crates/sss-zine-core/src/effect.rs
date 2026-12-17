@@ -66,6 +66,17 @@ pub enum ScreenEffect {
         /// The file that the image is for. It goes back to the model as it is.
         path: PathBuf,
     },
+    /// Draw the thumbnail of the sheet for a save file, as one PNG image.
+    ///
+    /// The image shows what [`ScreenEffect::DrawSheetPng`] shows, scaled to fit in 100 by 100
+    /// pixels with the ratio of the width to the height of the sheet.
+    /// The screen answers with [`Event::ThumbnailDrawn`](crate::Event::ThumbnailDrawn).
+    DrawThumbnail {
+        /// The sheet to draw.
+        sheet: Sheet,
+        /// The save file that the thumbnail is for. It goes back to the model as it is.
+        path: PathBuf,
+    },
 }
 
 /// What the model asks the file access to do.

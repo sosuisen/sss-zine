@@ -389,6 +389,16 @@ fn run_screen_effects(
                 ModelEvent::ExportPathChosen,
                 ModelEvent::ExportCancelled,
             ),
+            ScreenEffect::DrawThumbnail { sheet, path } => {
+                let png = draw_sheet_png(sheet);
+                dispatch_event(
+                    shell,
+                    store,
+                    dispatcher,
+                    dialogs,
+                    ModelEvent::ThumbnailDrawn { path, png },
+                );
+            }
             ScreenEffect::DrawSheetPng { sheet, path } => {
                 let bytes = draw_sheet_png(sheet);
                 dispatch_event(
