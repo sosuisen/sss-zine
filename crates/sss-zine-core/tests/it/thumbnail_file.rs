@@ -1,11 +1,13 @@
 use std::{
-    io::{Cursor, Read},
+    io::{Cursor, Read, Write},
     path::PathBuf,
 };
 
 use image::{ImageFormat, Rgb, RgbImage};
-use sss_zine_core::{Effect, Event, FileEffect, Model, ScreenEffect};
-use zip::ZipArchive;
+use sss_zine_core::{
+    Effect, Event, FileEffect, MAX_SAVE_FILE_SIZE, Model, ScreenEffect, read_zine,
+};
+use zip::{ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 use super::images::{encoded, model_with_sheet};
 
@@ -53,4 +55,44 @@ fn drawn_thumbnail_goes_to_the_root_of_the_save_file_as_jpeg() {
         r.abs_diff(200) <= 8 && g.abs_diff(40) <= 8 && b.abs_diff(40) <= 8,
         "{r} {g} {b}"
     );
+}
+
+// サムネイルが描けなかったときや、描かれた絵がPNGとして読めないときも、台紙は保存され、`thumbnail.jpg`だけがない。
+#[test]
+fn sheet_is_saved_without_a_thumbnail_that_could_not_be_drawn() {
+    for png in [None, Some(b"not a png".to_vec())] {
+        let mut model = model_with_sheet();
+        let sheet = model.sheet().unwrap().clone();
+        let path = PathBuf::from("sample.zine");
+        model.handle(Event::SavePathChosen(path.clone()));
+
+        let bytes = thumbnail_drawn(&mut model, path, png.clone());
+
+        assert_eq!(entry(&bytes, "thumbnail.jpg"), None, "{png:?}");
+        let read = read_zine(&bytes, MAX_SAVE_FILE_SIZE).unwrap();
+        assert_eq!(read.size(), sheet.size(), "{png:?}");
+    }
+}
+
+// 開くときは`thumbnail.jpg`を読まない。JPEGとして読めない`thumbnail.jpg`のある保存のファイルも、同じ台紙として開ける。
+#[test]
+fn save_file_with_a_broken_thumbnail_opens_as_it_was_saved() {
+    let mut model = model_with_sheet();
+    let sheet = model.sheet().unwrap().clone();
+    let path = PathBuf::from("sample.zine");
+    model.handle(Event::SavePathChosen(path.clone()));
+    let saved = thumbnail_drawn(&mut model, path, None);
+
+    let mut source = ZipArchive::new(Cursor::new(saved.as_slice())).unwrap();
+    let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+    for index in 0..source.len() {
+        zip.raw_copy_file(source.by_index_raw(index).unwrap())
+            .unwrap();
+    }
+    zip.start_file("thumbnail.jpg", SimpleFileOptions::default())
+        .unwrap();
+    zip.write_all(b"not a jpeg").unwrap();
+    let bytes = zip.finish().unwrap().into_inner();
+
+    assert_eq!(read_zine(&bytes, MAX_SAVE_FILE_SIZE).unwrap(), sheet);
 }
