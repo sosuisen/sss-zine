@@ -87,41 +87,55 @@ fn toolbar_is_left_of_the_object_panel() {
     assert_near(toolbar.right(), panel.left);
 }
 
-// 台紙のサイズと表示倍率は、パネルの「台紙」の行の下に表示される。台紙のサイズの行は、表示倍率の行の上にある。ツールバーには出ない。
+// 「台紙」の行には、左から、「台紙」、設定のボタン、台紙の幅と高さが並ぶ。幅は上の段に「W:」と「3000px」、高さは下の段に「H:」と「1000px」で、2つの数の左の端はそろう。表示倍率は、その行の下にある。どれもツールバーには出ない。
 #[test]
-fn sheet_size_and_scale_are_below_the_sheet_row_in_the_panel() {
+fn sheet_row_shows_the_width_and_the_height_in_two_lines() {
     let dir = TempDir::new().unwrap();
 
     let runner = show_sheet(dir.path(), (1024., 768.), (3000, 1000));
 
     let panel = panel_area(&runner);
     let toolbar = labelled_areas(&runner, TOOLBAR)[0];
-    let row = label_area(&runner, |text| text == "台紙").expect("missing the sheet row");
-    let size = label_area(&runner, |text| text == "3000px × 1000px").expect("missing the size");
+    let area = |text: &str| label_area(&runner, |label| label == text).expect(text);
+    let row = area("台紙");
+    let settings = labelled_areas(&runner, "設定")[0];
+    let (w, width, h, height) = (area("W:"), area("3000px"), area("H:"), area("1000px"));
     let scale = scale_label(&runner).0;
-    assert!(is_inside(size, panel) && is_inside(scale, panel));
-    assert!(!is_inside(size, toolbar) && !is_inside(scale, toolbar));
-    assert!(size.top >= row.bottom(), "{size:?} {row:?}");
-    assert!(scale.top >= row.bottom(), "{scale:?} {row:?}");
-    assert!(size.bottom() <= scale.top, "{size:?} {scale:?}");
+    for part in [w, width, h, height, scale] {
+        assert!(is_inside(part, panel), "{part:?} {panel:?}");
+        assert!(!is_inside(part, toolbar), "{part:?} {toolbar:?}");
+    }
+    assert!(row.right() <= settings.left, "{row:?} {settings:?}");
+    assert!(settings.right() <= w.left, "{settings:?} {w:?}");
+    assert!(w.right() <= width.left && h.right() <= height.left);
+    assert_near(width.left, height.left);
+    assert!(w.bottom() <= h.top, "{w:?} {h:?}");
+    assert_near(w.center().1, width.center().1);
+    assert_near(h.center().1, height.center().1);
+    assert!(
+        row.top < h.bottom() && w.top < row.bottom(),
+        "{row:?} {w:?} {h:?}"
+    );
+    assert!(h.bottom() <= scale.top, "{h:?} {scale:?}");
 }
 
-// 台紙のサイズは、パネルの横の真ん中に表示される。サイズの文字の数が変わっても、真ん中にある。
+// 幅がいちばん大きい台紙（16384px×400px）でも、台紙の幅と高さの文字は、パネルの中に収まる。
 #[test]
-fn sheet_size_is_centred_in_the_panel() {
+fn widest_sheet_keeps_its_width_and_height_in_the_panel() {
     let dir = TempDir::new().unwrap();
 
-    for (sheet, text) in [((300, 200), "300px × 200px"), ((16000, 9), "16000px × 9px")] {
-        let runner = show_sheet(dir.path(), (1024., 768.), sheet);
-        let panel = panel_area(&runner);
-        let size = label_area(&runner, |label| label == text).expect("missing the size");
-        assert_near(size.center().0, panel.center().0);
+    let runner = show_sheet(dir.path(), (1024., 768.), (16384, 400));
+
+    let panel = panel_area(&runner);
+    let area = |text: &str| label_area(&runner, |label| label == text).expect(text);
+    for part in [area("16384px"), area("400px")] {
+        assert!(is_inside(part, panel), "{part:?} {panel:?}");
     }
 }
 
-// 項目が多くてパネルがスクロールするときも、台紙のサイズの行は「台紙」の行の下にあり、その下の表示倍率の行は、パネルの一番下にある。
+// 項目が多くてパネルがスクロールするときも、「台紙」の行の下の表示倍率の行は、パネルの一番下にある。
 #[test]
-fn sheet_size_and_scale_stay_at_the_bottom_of_the_panel_while_the_items_scroll() {
+fn sheet_row_and_scale_stay_at_the_bottom_of_the_panel_while_the_items_scroll() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
     for _ in 0..20 {
@@ -130,12 +144,10 @@ fn sheet_size_and_scale_stay_at_the_bottom_of_the_panel_while_the_items_scroll()
 
     let panel = panel_area(&runner);
     let row = label_area(&runner, |text| text == "台紙").expect("missing the sheet row");
-    let size = label_area(&runner, |text| text == "600px × 400px").expect("missing the size");
     assert!(items(&runner).len() >= 20);
     let scale = scale_label(&runner).0;
     let fit = labelled_areas(&runner, "ウィンドウに合わせる")[0];
-    assert!(row.bottom() <= size.top, "{row:?} {size:?}");
-    assert!(size.bottom() <= fit.top, "{size:?} {fit:?}");
+    assert!(row.bottom() <= fit.top, "{row:?} {fit:?}");
     assert_near(scale.center().1, fit.center().1);
     // The buttons of the row are 32px high, and 8px are free under them.
     assert_near(panel.bottom() - fit.center().1, 8. + 16.);
@@ -183,7 +195,56 @@ fn thumbnail_shows_the_image_of_its_item() {
     assert_eq!(painted_color(&mut runner, thumbnails[0].center()), GREEN);
 }
 
-// 画像をドロップすると、パネルに項目が1つ増える。項目には、サムネイルとファイル名が表示される。
+fn dropped_thumbnail(width: u32, height: u32) -> (Area, Area, Area) {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    let file = png(dir.path(), "sample.png", width, height);
+    let point = sheet_area(&runner).center();
+    drop_files(&mut runner, &[file], point);
+    let [thumbnail] = labelled_areas(&runner, THUMBNAIL)[..] else {
+        panic!("one thumbnail");
+    };
+    let (_, item) = items(&runner).remove(0);
+    let name = label_area(&runner, |text| text == "sample.png").expect("missing the name");
+    (thumbnail, item, name)
+}
+
+// 画像の項目のサムネイルは、縦横の比を保ち、60px×60pxの枠いっぱいの大きさで描かれる。300×100の画像は60×20、100×300の画像は20×60になる。20×20の小さい画像は、60×60に引き延ばされる。
+#[test]
+fn thumbnail_fills_a_box_of_sixty_px_keeping_the_ratio() {
+    for (width, height, expected) in [
+        (300, 100, (60., 20.)),
+        (100, 300, (20., 60.)),
+        (20, 20, (60., 60.)),
+    ] {
+        let (thumbnail, _, _) = dropped_thumbnail(width, height);
+
+        assert_near(thumbnail.width, expected.0);
+        assert_near(thumbnail.height, expected.1);
+    }
+}
+
+// サムネイルは、項目の左の60px×60pxの枠の中央にある。横長の画像と縦長の画像で、サムネイルの中心は、項目の中で同じ所にある。名前は、その枠の右にある。
+#[test]
+fn thumbnail_is_centred_in_a_box_left_of_the_name() {
+    let (wide, wide_item, wide_name) = dropped_thumbnail(300, 100);
+    let (tall, tall_item, _) = dropped_thumbnail(100, 300);
+
+    let place = |area: Area, item: Area| {
+        let (x, y) = area.center();
+        (x - item.left, y - item.top)
+    };
+    let (wide_x, wide_y) = place(wide, wide_item);
+    let (tall_x, tall_y) = place(tall, tall_item);
+    assert_near(wide_x, tall_x);
+    assert_near(wide_y, tall_y);
+    assert!(
+        wide.center().0 + 30. <= wide_name.left,
+        "{wide:?} {wide_name:?}"
+    );
+}
+
+// 画像をドロップすると、パネルに項目が1つ増える。項目には、サムネイルと、その右にファイル名が表示される。
 #[test]
 fn dropped_image_is_listed_with_its_thumbnail_and_file_name() {
     let dir = TempDir::new().unwrap();
@@ -206,7 +267,7 @@ fn dropped_image_is_listed_with_its_thumbnail_and_file_name() {
     let text = label_area(&runner, |text| text == "sample.png").expect("missing the file name");
     assert!(is_inside(text, *item), "{text:?} {item:?}");
     assert!(
-        text.top >= thumbnails[0].bottom(),
+        text.left >= thumbnails[0].right(),
         "{text:?} {thumbnails:?}"
     );
 }

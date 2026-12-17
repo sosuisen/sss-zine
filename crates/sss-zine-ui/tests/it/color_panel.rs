@@ -5,6 +5,7 @@ use tempfile::TempDir;
 
 use super::format_dialog::{drag, show_with_text};
 use super::format_shadow::{input, type_into};
+use super::format_spacing::dialog_area;
 use super::saving::FakeDialog;
 use super::sheet_size_dialog::group_area;
 use super::sheet_view::{Area, area_of, label_area};
@@ -265,11 +266,18 @@ fn hue_of_360_stays_360() {
     assert_eq!(input(&runner, TEXT_COLOR_CODE).text, "#ff0000");
 }
 
-// パネルを開いたまま、ウィンドウを最小の800×600に縮めると、パネルはウィンドウの中に戻る。
+// 書式のダイアログを下へ動かしてからパネルを開くと、パネルの下の端は600pxより下にある。パネルを開いたまま、ウィンドウを最小の800×600に縮めると、パネルはウィンドウの中に戻る。
 #[test]
 fn shrinking_the_window_brings_the_open_panel_back_inside() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir, &FakeDialog::default());
+    let dialog = dialog_area(&runner);
+    drag(
+        &mut runner,
+        (dialog.left + 40., dialog.top + 16.),
+        (0., 60.),
+        true,
+    );
     let swatch = button_area(&runner, TEXT_COLOR);
     click(&mut runner, swatch.center());
     let before = panel_area(&runner).unwrap();

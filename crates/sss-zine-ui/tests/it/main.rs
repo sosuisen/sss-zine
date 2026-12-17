@@ -40,6 +40,7 @@ mod format_shadow;
 mod format_spacing;
 mod handles_outside_sheet;
 mod icon_buttons;
+mod input_fields;
 mod item_buttons;
 mod leaving;
 mod menu_bar;

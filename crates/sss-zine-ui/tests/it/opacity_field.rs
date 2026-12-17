@@ -11,7 +11,7 @@ use super::object_opacity::{
 use super::object_panel::panel_area;
 use super::saving::FakeDialog;
 use super::selection::click_item;
-use super::sheet_view::{Area, area_of};
+use super::sheet_view::{Area, area_of, assert_near};
 use super::text::{items, labelled_areas};
 
 const OPACITY: &str = "不透明度";
@@ -180,7 +180,7 @@ fn item_shows_the_opacity_and_the_blend_mode_above_its_name() {
     }
 }
 
-// 項目の、サムネイル、1行目、2行目は、上から順に、重ならずに並ぶ。「削除」のボタンは2行目の右にあり、1行目とは重ならない。
+// 項目の1行目と2行目は、サムネイルの右に、上から順に、重ならずに並ぶ。「削除」のボタンは1行目の右の端にあり、2行目とは重ならない。
 #[test]
 fn thumbnail_lines_and_delete_button_of_an_item_do_not_overlap() {
     let dir = TempDir::new().unwrap();
@@ -193,15 +193,23 @@ fn thumbnail_lines_and_delete_button_of_an_item_do_not_overlap() {
 
     let thumbnail = inside(&runner, THUMBNAIL, item);
     let delete = inside(&runner, DELETE, item);
-    assert_apart_vertically(thumbnail, opacity.area);
+    for line in [&opacity.area, &name.area] {
+        assert!(thumbnail.right() <= line.left, "{thumbnail:?} {line:?}");
+    }
     assert_apart_vertically(opacity.area, name.area);
-    assert_apart_vertically(opacity.area, delete);
+    assert_apart_vertically(delete, name.area);
+    let middle = delete.center().1;
     assert!(
-        name.area.right() <= delete.left,
-        "{name:?} {delete:?}",
-        name = name.area
+        opacity.area.top <= middle && middle <= opacity.area.bottom(),
+        "{delete:?} {opacity:?}",
+        opacity = opacity.area
     );
-    assert!(delete.right() <= item.right(), "{delete:?} {item:?}");
+    assert!(
+        opacity.area.right() <= delete.left,
+        "{opacity:?} {delete:?}",
+        opacity = opacity.area
+    );
+    assert_near(item.right() - delete.right(), 8.);
 }
 
 // 開いた直後の台紙で、不透明度の欄から不透明度を変えると、保存していない変更になり、「保存」を押せるようになる。
@@ -232,4 +240,54 @@ fn enter_leaves_the_opacity_field() {
 
     assert_eq!(input(&runner, OPACITY).text, "4");
     assert_eq!(line_texts(&runner, 0)[0], "4% 通常");
+}
+
+// オブジェクトパネルの文字は13pxで、パネルの外の16pxの文字（書式のダイアログの「px」）の16分の13の高さである。「オブジェクト」、「%」、「°」、台紙の幅と高さ、倍率のどれも同じである。
+#[test]
+fn text_of_the_object_panel_is_thirteen_px() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened_with(&dir, Kind::Text, 100);
+    click_item(&mut runner, 0);
+    let panel = panel_area(&runner);
+    let outside = label_areas(&runner, "px")
+        .into_iter()
+        .find(|area| !panel.contains(area.center()))
+        .expect("missing a label outside the panel");
+
+    for text in [
+        // "台紙", "－" and "＋" are left out. Their glyphs may come from another font, whose line height differs by the OS.
+        TITLE, "%", "°", "W:", "H:", "600px", "400px", "100%",
+    ] {
+        let inside: Vec<Area> = label_areas(&runner, text)
+            .into_iter()
+            .filter(|area| panel.contains(area.center()))
+            .collect();
+        assert!(!inside.is_empty(), "{text}");
+        for area in inside {
+            assert!(
+                (area.height - outside.height * 13. / 16.).abs() <= 1.5,
+                "{text}: {area:?} {outside:?}"
+            );
+        }
+    }
+}
+
+// 項目の1行目（不透明度と合成方法）の文字は10pxで、2行目（名前）の13pxの文字の13分の10の高さである。
+#[test]
+fn look_line_of_an_item_is_ten_px() {
+    let dir = TempDir::new().unwrap();
+    let runner = opened_with(&dir, Kind::Image, 35);
+
+    let [look, name] = &item_lines(&runner, 1)[..] else {
+        panic!("two lines");
+    };
+
+    assert_eq!(look.text, "100% 通常");
+    assert!(
+        (look.area.height - name.area.height * 10. / 13.).abs() <= 1.,
+        "{:?} {:?}",
+        look.area,
+        name.area
+    );
+    assert!(look.area.height < name.area.height - 2.);
 }

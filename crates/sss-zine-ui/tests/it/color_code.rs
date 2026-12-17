@@ -4,7 +4,7 @@ use tempfile::TempDir;
 
 use super::sheet_settings::show_settings;
 use super::sheet_size_dialog::{color_code_area, color_code_field, type_color_code};
-use super::sheet_view::{area_of, cancelled_dialogs, start_new_sheet};
+use super::sheet_view::{area_of, assert_near, cancelled_dialogs, start_new_sheet};
 
 fn new_sheet_dialog(dir: &TempDir) -> TestingRunner {
     start_new_sheet(dir.path(), (1024., 768.), 1., cancelled_dialogs())
@@ -46,7 +46,7 @@ fn input_that_would_pass_seven_characters_at_once_is_not_taken_at_all() {
     assert_eq!(color_code_field(&runner).text, "#ff00");
 }
 
-fn shown_code_width(runner: &TestingRunner, code: &str) -> f32 {
+pub(super) fn shown_code_width(runner: &TestingRunner, code: &str) -> f32 {
     runner
         .find_many(|node, element| {
             sss_zine_ui::paragraph_of(element)
@@ -102,4 +102,29 @@ fn widest_color_code_fits_in_the_field() {
     let field = color_code_area(&runner).unwrap();
     assert!(shown_code_width(&runner, "#DDDDDD") <= field.width);
     assert!(field.width < 100.);
+}
+
+fn sample_width(runner: &TestingRunner, is_wanted: impl Fn(&str) -> bool) -> f32 {
+    runner
+        .find_many(|node, element| {
+            Label::try_downcast(element)
+                .filter(|label| is_sample_code(&label.text) && is_wanted(&label.text))
+                .map(|_| area_of(&node).width)
+        })
+        .into_iter()
+        .fold(0., f32::max)
+}
+
+// 色のコードの欄の幅は、いちばん幅の広い見本の文字の幅に、左右の余白の6pxずつを足して、小数を切り上げた幅である。
+#[test]
+fn color_code_field_is_as_wide_as_the_widest_sample_code_with_six_px_on_each_side() {
+    let dir = TempDir::new().unwrap();
+    let runner = show_settings(&dir);
+
+    let widest =
+        sample_width(&runner, |text| text == "#") + sample_width(&runner, |text| text != "#");
+
+    let field = color_code_area(&runner).unwrap();
+    assert!(widest > 0.);
+    assert_near(field.width, (widest + 12.).ceil());
 }

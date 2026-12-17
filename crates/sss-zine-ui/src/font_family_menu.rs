@@ -2,11 +2,15 @@ use freya::prelude::*;
 use sss_zine_core::{ObjectId, TextSelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::{CONTROL_BORDER_COLOR, FontFamilies, PressedInside, text_target::TextTarget};
+use crate::{
+    CONTROL_BORDER_COLOR, FontFamilies, PressedInside, sample_width::line_sample_space,
+    text_target::TextTarget,
+};
 
 const FONT: &str = "フォント";
 const DEFAULT_FONT: &str = "既定のフォント";
 const MENU_WIDTH: f32 = 200.;
+const MENU_PADDING: f32 = 4.;
 const LIST_WIDTH: f32 = 280.;
 pub(crate) const ROW_HEIGHT: f32 = 32.;
 const MAX_LIST_HEIGHT: f32 = 400.;
@@ -38,6 +42,7 @@ impl Component for FontFamilyMenu {
         let inside = use_hook(PressedInside::default);
         let list_offset = use_state(|| (0., 0.));
         let mut button_span = use_state(|| None::<(f32, f32)>);
+        let line = use_state(|| 0.);
         let window_height = Platform::get().current_window().root_size.read().height;
         let menu = MenuState {
             focus: self.focus,
@@ -57,9 +62,10 @@ impl Component for FontFamilyMenu {
                     .on_sized(move |event: Event<SizedEventData>| {
                         button_span.set_if_modified(Some((event.area.min_y(), event.area.max_y())));
                     })
+                    .child(line_sample_space(line))
                     .child(menu_button(
                         self.font_family.as_deref(),
-                        self.focus,
+                        (self.focus, *line.read()),
                         inside.clone(),
                     ))
                     .maybe(is_open, |el| {
@@ -93,7 +99,11 @@ impl MenuState {
     }
 }
 
-fn menu_button(family: Option<&str>, focus: AccessibilityId, inside: PressedInside) -> Rect {
+fn menu_button(
+    family: Option<&str>,
+    (focus, line): (AccessibilityId, f32),
+    inside: PressedInside,
+) -> Rect {
     let shown = family.unwrap_or(DEFAULT_FONT).to_owned();
     rect()
         .a11y_id(focus)
@@ -101,8 +111,10 @@ fn menu_button(family: Option<&str>, focus: AccessibilityId, inside: PressedInsi
         .a11y_role(AccessibilityRole::ComboBox)
         .a11y_alt(shown.clone())
         .width(Size::px(MENU_WIDTH))
-        .padding((6., 10.))
-        .corner_radius(6.)
+        .padding((MENU_PADDING, 10.))
+        .height(Size::px(line + 2. * MENU_PADDING))
+        .main_align(Alignment::Center)
+        .corner_radius(4.)
         .background((90, 90, 90))
         .color((255, 255, 255))
         .on_press(move |event: Event<PressEventData>| {
