@@ -1220,9 +1220,15 @@ impl SelectedImage<'_> {
                 let frame = image.frame().resized_keeping_ratio(handle, (x, y), ratio);
                 image.set_frame(frame);
             }
-            ImageSelectedEvent::ResizedFreely { handle, x, y } => {
+            ImageSelectedEvent::ResizedFreely {
+                handle,
+                x,
+                y,
+                fixed,
+            } => {
                 let image = self.image_mut();
-                let frame = image.frame().resized(handle, (x, y));
+                let degrees = image.rotation.degrees();
+                let frame = image.frame().resized_turned(handle, (x, y), fixed, degrees);
                 image.set_frame(frame);
             }
         }
