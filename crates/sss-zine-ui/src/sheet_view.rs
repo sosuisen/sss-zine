@@ -349,6 +349,10 @@ fn use_selected_text_focus(
 
 #[derive(Clone, Copy, PartialEq)]
 enum Drag {
+    Pressed {
+        offset: (f32, f32),
+        at: (f32, f32),
+    },
     Move {
         offset: (f32, f32),
     },
@@ -367,7 +371,7 @@ enum Drag {
 fn resized_handle(drag: Option<Drag>) -> Option<ResizeHandle> {
     match drag? {
         Drag::Resize { handle, .. } => Some(handle),
-        Drag::Move { .. } | Drag::Select | Drag::Rotate { .. } => None,
+        Drag::Pressed { .. } | Drag::Move { .. } | Drag::Select | Drag::Rotate { .. } => None,
     }
 }
 
@@ -472,19 +476,39 @@ impl SheetViewState {
         view.intersection(&sheet)
     }
 
-    fn on_pointer_down(self, event: &Event<PointerEventData>) {
+    fn on_pointer_down(mut self, event: &Event<PointerEventData>) {
         if !event.is_primary() {
             return;
         }
         let Some(point) = self.pointer_on_sheet(event) else {
             return;
         };
-        if !self.press_selected(point) {
-            self.send(ModelEvent::SheetPressed {
-                x: point.0,
-                y: point.1,
-                random: random_number(),
-            });
+        if self.press_selected(point) {
+            return;
+        }
+        self.send(ModelEvent::SheetPressed {
+            x: point.0,
+            y: point.1,
+            random: random_number(),
+        });
+        let store_ref = self.store.peek();
+        if let Some(object) = store_ref.model().selected_object() {
+            self.drag.set(Some(Drag::Pressed {
+                offset: (point.0 - object.x() as f32, point.1 - object.y() as f32),
+                at: point,
+            }));
+        }
+    }
+
+    fn place_caret(self, point: (f32, f32)) {
+        let store_ref = self.store.peek();
+        let model_ref = store_ref.model();
+        if let (Some(object @ Object::Text(text)), Some(scale)) =
+            (model_ref.selected_object(), model_ref.scale())
+        {
+            self.editing
+                .press(text.id(), text_location(object, point, scale));
+            self.editing.release();
         }
     }
 
@@ -576,6 +600,12 @@ impl SheetViewState {
             return;
         };
         match drag {
+            Drag::Pressed { at, .. } if at == point => {}
+            Drag::Pressed { offset, .. } => {
+                let mut drag_state = self.drag;
+                drag_state.set(Some(Drag::Move { offset }));
+                self.move_selected((point.0 - offset.0, point.1 - offset.1));
+            }
             Drag::Move { offset } => self.move_selected((point.0 - offset.0, point.1 - offset.1)),
             Drag::Select => self.select_to(point),
             Drag::Resize {
@@ -729,8 +759,10 @@ impl SheetViewState {
         if event.is_primary() {
             self.moves.scrolling.on_pointer_up();
             self.moves.pan_from.set_if_modified(None);
-            if *self.drag.peek() == Some(Drag::Select) {
-                self.editing.release();
+            match *self.drag.peek() {
+                Some(Drag::Select) => self.editing.release(),
+                Some(Drag::Pressed { at, .. }) => self.place_caret(at),
+                _ => {}
             }
             if let Some(Drag::Resize { ratio, .. }) = *self.drag.peek()
                 && self.is_drawing_selected()
