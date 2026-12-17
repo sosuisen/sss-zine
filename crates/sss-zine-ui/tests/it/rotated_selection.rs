@@ -4,7 +4,7 @@ use freya_testing::prelude::*;
 use tempfile::TempDir;
 
 use super::dragging::{drag, point};
-use super::object_opacity::{BACK, Color, Kind, near, opened};
+use super::object_opacity::{BACK, Color, Kind, near, opened, rendered};
 use super::rotated_objects::{lines_file, text_file, two_color_file};
 use super::saving::FakeDialog;
 use super::selection::{click_item, frame_areas};
@@ -400,4 +400,140 @@ fn press_on_an_overflowing_line_of_a_turned_text_places_the_caret_there() {
     click_on_sheet(&mut runner, turned_45((62., third_line)));
 
     assert_eq!(shown_texts(&runner)[0].cursor, Some(4));
+}
+
+fn color_on_sheet(runner: &mut TestingRunner, at: (f32, f32)) -> Color {
+    let at = Screen::of(runner).at(at);
+    painted_color(runner, at)
+}
+
+fn brightness(color: Color) -> u32 {
+    color.iter().map(|&channel| u32::from(channel)).sum()
+}
+
+fn darkest_around(runner: &mut TestingRunner, at: (f32, f32)) -> u32 {
+    let around: Vec<(f32, f32)> = [-1., 0., 1.]
+        .into_iter()
+        .flat_map(|dx| [-1., 0., 1.].map(|dy| (at.0 + dx, at.1 + dy)))
+        .collect();
+    colors_on_sheet(runner, &around)
+        .into_iter()
+        .map(brightness)
+        .min()
+        .expect("there are points around")
+}
+
+fn is_dark(color: Color) -> bool {
+    color.iter().all(|&channel| channel < 100)
+}
+
+fn colors_on_sheet(runner: &mut TestingRunner, points: &[(f32, f32)]) -> Vec<Color> {
+    let screen = Screen::of(runner);
+    let picture = rendered(runner);
+    points
+        .iter()
+        .map(|&at| {
+            let at = screen.at(at);
+            picture.get_pixel(at.0 as u32, at.1 as u32).0
+        })
+        .collect()
+}
+
+fn caret_point_at_the_head() -> (f32, f32) {
+    let dir = TempDir::new().unwrap();
+    let mut runner = selected_text(&dir, 0);
+    let (left, top) = (TEXT_FRAME.0 as f32, TEXT_FRAME.1 as f32);
+    let column: Vec<(f32, f32)> = (0..TEXT_FRAME.3)
+        .flat_map(|y| [0.5, 1.5].map(|x| (left + x, top + y as f32 + 0.5)))
+        .collect();
+    press(&mut runner, NamedKey::End);
+    let without = colors_on_sheet(&mut runner, &column);
+    press(&mut runner, NamedKey::Home);
+    let with = colors_on_sheet(&mut runner, &column);
+    column
+        .iter()
+        .zip(without.iter().zip(with))
+        .find(|(_, (without, with))| !is_dark(**without) && is_dark(*with))
+        .map(|(&at, _)| at)
+        .expect("the caret at the head is drawn on the left edge of the frame")
+}
+
+// 回したテキストオブジェクトのカーソルは、文字と一緒に回って描かれる。回さないテキストで先頭のカーソルが描かれる所を、90度でも-30度でも回した所が、先頭のカーソルで暗くなり、カーソルを末尾に動かすと明るくなる。
+#[test]
+fn caret_of_a_turned_text_is_drawn_turned() {
+    let on_the_caret = caret_point_at_the_head();
+    for degrees in [90, -30] {
+        let dir = TempDir::new().unwrap();
+        let mut runner = selected_text(&dir, degrees);
+        let turned_caret = turned(on_the_caret, TEXT_CENTER, degrees as f32);
+
+        press(&mut runner, NamedKey::Home);
+        let with = darkest_around(&mut runner, turned_caret);
+        press(&mut runner, NamedKey::End);
+        let without = darkest_around(&mut runner, turned_caret);
+
+        assert!(with + 150 < without, "{degrees}: {with} {without}");
+    }
+}
+
+// 90度回したテキストオブジェクトの選択の範囲は、文字と一緒に回って描かれる。すべてを選ぶと、回した行の中の、文字のない所の色が変わる。回す前の行にだけある所の色は、変わらない。
+#[test]
+fn selection_of_a_turned_text_is_drawn_turned() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = selected_text(&dir, 90);
+    press(&mut runner, NamedKey::End);
+    let in_the_line = turned((220., 174.), TEXT_CENTER, 90.);
+    let unturned_line = (220., 174.);
+    let before = (
+        color_on_sheet(&mut runner, in_the_line),
+        color_on_sheet(&mut runner, unturned_line),
+    );
+
+    press_with_shortcut_key(&mut runner, "a");
+    runner.sync_and_update();
+
+    assert_eq!(shown_texts(&runner)[0].highlights, vec![(0, 4)]);
+    assert_ne!(color_on_sheet(&mut runner, in_the_line), before.0);
+    assert_eq!(color_on_sheet(&mut runner, unturned_line), before.1);
+}
+
+fn drag_on_sheet(runner: &mut TestingRunner, from: (f32, f32), to: (f32, f32)) {
+    let screen = Screen::of(runner);
+    let (from, to) = (point(screen.at(from)), point(screen.at(to)));
+    runner.press_cursor(from);
+    runner.sync_and_update();
+    runner.move_cursor(to);
+    runner.sync_and_update();
+    runner.release_cursor(to);
+    runner.sync_and_update();
+}
+
+// 回したテキストオブジェクトの文字をドラッグすると、ドラッグした所の文字が選ばれる。-30度で、縮めた台紙でも、回さないテキストを同じ所でドラッグしたときと、同じ文字が選ばれる。
+#[test]
+fn drag_on_a_turned_text_selects_the_characters_it_passes() {
+    let (from, to) = ((160., 200.), (226., 200.));
+    let upright = TempDir::new().unwrap();
+    let mut runner = selected_text(&upright, 0);
+    press(&mut runner, NamedKey::End);
+    drag_on_sheet(&mut runner, from, to);
+    let expected = shown_texts(&runner)[0].highlights.clone();
+    assert!(
+        matches!(expected[..], [(0, end)] if 0 < end && end < 4),
+        "{expected:?}"
+    );
+
+    let dir = TempDir::new().unwrap();
+    let mut runner = selected_text(&dir, -30);
+    press(&mut runner, NamedKey::End);
+    let unzoomed = Screen::of(&runner).scale;
+    press_with_shortcut_key(&mut runner, "-");
+    runner.sync_and_update();
+    assert!(Screen::of(&runner).scale < unzoomed * 0.9);
+    drag_on_sheet(
+        &mut runner,
+        turned(from, TEXT_CENTER, -30.),
+        turned(to, TEXT_CENTER, -30.),
+    );
+
+    assert_eq!(shown_texts(&runner)[0].highlights, expected);
 }
