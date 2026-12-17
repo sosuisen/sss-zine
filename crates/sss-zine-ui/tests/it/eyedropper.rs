@@ -4,13 +4,13 @@ use freya_testing::prelude::*;
 use tempfile::TempDir;
 
 use super::color_panel::{button_area, panel_area};
-use super::format_dialog::show_with_text;
+use super::format_dialog::{is_dialog_shown, press_escape, show_with_text};
 use super::format_shadow::input;
 use super::saving::FakeDialog;
 use super::selection::frame_areas;
 use super::sheet_view::{
-    Area, area_of, cancelled_dialogs, drop_files, image_areas, painted_color, plain_png,
-    sheet_area, show_sheet_with_dialogs, wait_for_color,
+    Area, area_of, cancelled_dialogs, drop_files, image_areas, label_area, painted_color,
+    plain_png, sheet_area, show_sheet_with_dialogs, wait_for_color,
 };
 use super::text::{add_sample_text, click};
 use super::waiting::settle;
@@ -21,6 +21,7 @@ const HEX: &str = "HEX";
 const TEXT_COLOR: &str = "文字の色";
 const TEXT_COLOR_CODE: &str = "文字の色のコード";
 const HANDLE: &str = "ハンドル";
+const FORMAT_TITLE: &str = "文字の書式";
 const RED: [u8; 3] = [255, 0, 0];
 const BLACK: [u8; 3] = [0, 0, 0];
 const FRAME_COLOR: [u8; 3] = [0, 120, 255];
@@ -133,6 +134,32 @@ fn handle_count(runner: &TestingRunner) -> usize {
 fn move_to(runner: &mut TestingRunner, at: (f32, f32)) {
     runner.move_cursor((f64::from(at.0), f64::from(at.1)));
     settle(runner);
+}
+
+fn press_with(runner: &mut TestingRunner, button: MouseButton, at: (f32, f32)) {
+    for name in [MouseEventName::MouseDown, MouseEventName::MouseUp] {
+        runner.send_event(PlatformEvent::Mouse {
+            name,
+            cursor: (f64::from(at.0), f64::from(at.1)).into(),
+            button: Some(button),
+        });
+    }
+    settle(runner);
+}
+
+fn start_picking_the_text_color(dir: &TempDir) -> (TestingRunner, (f32, f32)) {
+    let (mut runner, red) = show_with_a_red_image_and_a_text(dir);
+    open_panel(&mut runner, TEXT_COLOR);
+    press_eyedropper_and_paint(&mut runner);
+    assert_uncovered(&runner, red);
+    (runner, red)
+}
+
+fn assert_picking_ended_without_a_color(runner: &mut TestingRunner) {
+    assert_eq!(frame_areas(runner).len(), 1);
+    assert_eq!(input(runner, TEXT_COLOR_CODE).text, "#000000");
+    let swatch = button_area(runner, TEXT_COLOR).center();
+    assert_eq!(painted_color(runner, swatch), BLACK);
 }
 
 fn open_panel(runner: &mut TestingRunner, swatch: &str) {
@@ -269,4 +296,95 @@ fn swatch_shows_the_color_under_the_pointer_while_the_eyedropper_picks() {
     assert_eq!(input(&runner, HEX).text, "#000000");
     move_to(&mut runner, off_the_sheet);
     assert_eq!(painted_color(&mut runner, swatch), BLACK);
+}
+
+// 色を取る間にEscを押すと、色を取らずに状態が終わる。ボタンは押された状態でなくなり、見本は元の色に戻り、選択の枠が戻る。パネルと書式のダイアログは開いたままである。そのあと台紙の赤い画像を押しても、文字の色は変わらない。
+#[test]
+fn escape_ends_the_picking_without_a_color_and_keeps_the_panel_and_the_dialog() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, red) = start_picking_the_text_color(&dir);
+    move_to(&mut runner, red);
+
+    press_escape(&mut runner);
+
+    assert!(!shown_eyedropper(&runner).is_on);
+    assert!(panel_area(&runner).is_some());
+    assert!(is_dialog_shown(&runner));
+    assert_picking_ended_without_a_color(&mut runner);
+    click(&mut runner, red);
+    assert_eq!(input(&runner, TEXT_COLOR_CODE).text, "#000000");
+}
+
+// 色を取る間にスポイトのボタンをもう一度押すと、色を取らずに状態が終わる。パネルは開いたままである。そのあと台紙の赤い画像を押しても、文字の色は変わらない。
+#[test]
+fn pressing_the_eyedropper_button_again_ends_the_picking_without_a_color() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, red) = start_picking_the_text_color(&dir);
+    move_to(&mut runner, red);
+
+    press_eyedropper(&mut runner);
+
+    assert!(!shown_eyedropper(&runner).is_on);
+    assert!(panel_area(&runner).is_some());
+    assert_picking_ended_without_a_color(&mut runner);
+    click(&mut runner, red);
+    assert_eq!(input(&runner, TEXT_COLOR_CODE).text, "#000000");
+}
+
+// 色を取る間に台紙の外を押しても、色は取れず、状態は続き、パネルは開いたままである。そのあと台紙の赤い画像を押すと、赤が取れる。
+#[test]
+fn press_off_the_sheet_takes_nothing_and_keeps_the_picking() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, red) = start_picking_the_text_color(&dir);
+    let sheet = sheet_area(&runner);
+    let off_the_sheet = (sheet.left - 10., sheet.center().1);
+
+    click(&mut runner, off_the_sheet);
+
+    assert!(shown_eyedropper(&runner).is_on);
+    assert_eq!(input(&runner, TEXT_COLOR_CODE).text, "#000000");
+    runner.render_to_surface();
+    click(&mut runner, red);
+    assert_eq!(input(&runner, TEXT_COLOR_CODE).text, "#ff0000");
+}
+
+// 色を取る間に主ボタンでないボタンで台紙の赤い画像を押しても、色は取れず、状態は続く。
+#[test]
+fn press_with_the_secondary_button_takes_nothing_and_keeps_the_picking() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, red) = start_picking_the_text_color(&dir);
+
+    press_with(&mut runner, MouseButton::Right, red);
+
+    assert!(shown_eyedropper(&runner).is_on);
+    assert!(panel_area(&runner).is_some());
+    assert_eq!(input(&runner, TEXT_COLOR_CODE).text, "#000000");
+}
+
+// 色を取る間に書式のダイアログの題を押すと、パネルの外を押したことになり、パネルが閉じて、色を取らずに状態が終わる。
+#[test]
+fn press_on_the_dialog_closes_the_panel_and_ends_the_picking_without_a_color() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = start_picking_the_text_color(&dir);
+    let title = label_area(&runner, |text| text == FORMAT_TITLE).expect("missing the title");
+
+    click(&mut runner, title.center());
+
+    assert!(panel_area(&runner).is_none());
+    assert_picking_ended_without_a_color(&mut runner);
+    assert_ne!(runner.cursor_icon(), CursorIcon::Crosshair);
+}
+
+// 色を取る間に見本のボタンを押すと、パネルが閉じて、色を取らずに状態が終わる。パネルを開き直すと、スポイトのボタンは押された状態でない。
+#[test]
+fn closing_the_panel_with_the_swatch_ends_the_picking_without_a_color() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = start_picking_the_text_color(&dir);
+
+    open_panel(&mut runner, TEXT_COLOR);
+
+    assert!(panel_area(&runner).is_none());
+    assert_picking_ended_without_a_color(&mut runner);
+    open_panel(&mut runner, TEXT_COLOR);
+    assert!(!shown_eyedropper(&runner).is_on);
 }
