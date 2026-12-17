@@ -45,3 +45,42 @@ fn process_serial_number_of_macos_is_not_a_file_to_open() {
 
     assert_eq!(opened, None);
 }
+
+// 引数が2つ以上あるときは、1つ目だけを開く。
+#[test]
+fn only_the_first_of_two_arguments_is_opened() {
+    let work = std::env::temp_dir().join("work");
+
+    let opened = file_to_open(command_line(&["first.zine", "second.zine"]), &work);
+
+    assert_eq!(opened, Some(work.join("first.zine")));
+}
+
+// UTF-8でないファイル名も、そのまま開くファイルになる。
+#[test]
+fn name_that_is_not_utf8_is_opened_as_it_is() {
+    let work = std::env::temp_dir().join("work");
+    let name = name_that_is_not_utf8();
+
+    let opened = file_to_open([OsString::from("sss-zine"), name.clone()], &work);
+
+    assert_eq!(opened, Some(work.join(name)));
+}
+
+#[cfg(windows)]
+fn name_that_is_not_utf8() -> OsString {
+    use std::os::windows::ffi::OsStringExt;
+    let lone_surrogate = 0xD800;
+    let rest = ".zine".encode_utf16();
+    OsString::from_wide(
+        &std::iter::once(lone_surrogate)
+            .chain(rest)
+            .collect::<Vec<_>>(),
+    )
+}
+
+#[cfg(unix)]
+fn name_that_is_not_utf8() -> OsString {
+    use std::os::unix::ffi::OsStringExt;
+    OsString::from_vec(b"\xff.zine".to_vec())
+}
