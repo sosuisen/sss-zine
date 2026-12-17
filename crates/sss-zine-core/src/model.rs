@@ -15,7 +15,7 @@ use crate::{
     image_object::{DecodedImage, decode},
     resize::Frame,
     scroll::{ScrollAxis, ScrollBar},
-    settings,
+    settings::{self, COLOR_HISTORY_LIMIT, Kept},
     text_format::TextFormat,
     text_shadow::TextShadow,
     zine_file::{self, MAX_SAVE_FILE_SIZE, ReadZineError, ZINE_EXTENSION},
@@ -77,6 +77,7 @@ pub struct Model {
     last_text_format: TextFormat,
     last_text_shadow: TextShadow,
     shift_keeps_ratio: bool,
+    color_history: Vec<RgbColor>,
     sheet: Option<Sheet>,
     selection: Selection,
     view_size: Option<(f32, f32)>,
@@ -133,6 +134,7 @@ impl Model {
             last_text_format: settings.last_text_format,
             last_text_shadow: settings.last_text_shadow,
             shift_keeps_ratio: settings.shift_keeps_ratio,
+            color_history: settings.color_history,
             sheet: None,
             selection: Selection::NoSelection,
             view_size: None,
@@ -174,6 +176,14 @@ impl Model {
     /// When it is `false`, the drag keeps the ratio while Shift is not held.
     pub fn shift_keeps_ratio(&self) -> bool {
         self.shift_keeps_ratio
+    }
+
+    /// Returns the colors that the artist used in the color panel, the newest first.
+    ///
+    /// It has at most 16 colors, and each color once. It comes from the settings file at the
+    /// start. See [`Event::ColorUsed`].
+    pub fn color_history(&self) -> &[RgbColor] {
+        &self.color_history
     }
 
     /// Returns the plugins that were in the folder of the drawing functions at the start, in
@@ -467,6 +477,7 @@ impl Model {
                 self.shift_keeps_ratio = keeps;
                 return vec![self.settings_effect()];
             }
+            Event::ColorUsed(color) => return self.use_color(color),
             Event::DrawingFunctionsFolderPressed => {
                 self.artist_acted();
                 return vec![Effect::File(FileEffect::OpenDrawingFunctionsFolder)];
@@ -828,15 +839,23 @@ impl Model {
     }
 
     fn settings_effect(&self) -> Effect {
-        Effect::File(FileEffect::WriteSettings(settings::settings_of(
-            self.last_sheet_size,
-            self.last_font_family.as_deref(),
-            self.last_background,
-            self.last_text_color,
-            self.last_text_format,
-            self.last_text_shadow,
-            self.shift_keeps_ratio,
-        )))
+        Effect::File(FileEffect::WriteSettings(settings::settings_of(&Kept {
+            sheet_size: self.last_sheet_size,
+            font_family: self.last_font_family.as_deref(),
+            background: self.last_background,
+            text_color: self.last_text_color,
+            text_format: self.last_text_format,
+            text_shadow: self.last_text_shadow,
+            shift_keeps_ratio: self.shift_keeps_ratio,
+            color_history: &self.color_history,
+        })))
+    }
+
+    fn use_color(&mut self, color: RgbColor) -> Vec<Effect> {
+        self.color_history.retain(|kept| *kept != color);
+        self.color_history.insert(0, color);
+        self.color_history.truncate(COLOR_HISTORY_LIMIT);
+        vec![self.settings_effect()]
     }
 
     fn change_sheet_size(&mut self, size: SheetSize) -> Vec<Effect> {

@@ -340,6 +340,14 @@ pub enum Event {
     /// The choice goes to the settings file. It can be sent with or without a sheet.
     /// It does not change the sheet.
     ShiftKeepsRatioChosen(bool),
+    /// The artist picked a color in the color panel, and the panel was closed.
+    ///
+    /// The color goes to the newest place of the color history. A color that the history
+    /// already has moves there. The history keeps at most 16 colors, and the oldest color
+    /// leaves it. Returns the effect that writes the settings.
+    /// It can be sent with or without a sheet. It does not change the sheet.
+    /// See [`Model::color_history`](crate::Model::color_history).
+    ColorUsed(RgbColor),
     /// The artist pressed the button that opens the folder of the drawing functions, in the
     /// dialog of the app settings.
     ///
