@@ -13,7 +13,7 @@ use super::saving::{FakeDialog, press_save, says_that_the_save_failed, show};
 use super::selection::{click_item, frame_areas};
 use super::sheet_view::{
     Area, NEW_SHEET, drop_files, image_areas, label_area, plain_png, sheet_area,
-    show_sheet_with_dialogs, start_with_dialogs, toolbar_area, wait_for_color,
+    show_sheet_with_dialogs, start_opening, start_with_dialogs, toolbar_area, wait_for_color,
 };
 use super::text::{add_sample_text, click, items, press_add_text, text_areas};
 
@@ -126,6 +126,44 @@ fn assert_is_inside_the_dialog(message: Area, below: Area) {
     assert!(message.left >= left, "{message:?}");
     assert!(message.right() <= left + DIALOG_WIDTH, "{message:?}");
     assert!(message.top >= below.bottom(), "{message:?} {below:?}");
+}
+
+// 起動のときに渡したファイルが開けると、起動のダイアログを出さずに、その台紙を表示する。知らせは、表示されない。
+#[test]
+fn file_given_at_start_up_is_shown_without_the_start_up_dialog() {
+    let dir = TempDir::new().unwrap();
+    let file = saved_file(dir.path());
+    let settings = TempDir::new().unwrap();
+
+    let mut runner = start_opening(settings.path(), WINDOW, file);
+
+    assert_shows_the_saved_sheet(&mut runner);
+    assert!(!has_label(&runner, OPEN_SAVED));
+    assert!(!has_label(&runner, OPEN_FAILED));
+}
+
+// 起動のときに開けないファイルを渡すと、起動のダイアログに、開けなかった知らせが出る。
+#[test]
+fn file_given_at_start_up_that_cannot_be_opened_shows_the_failure_in_the_start_up_dialog() {
+    let dir = TempDir::new().unwrap();
+
+    let runner = start_opening(dir.path(), WINDOW, dir.path().join("missing.zine"));
+
+    assert!(has_label(&runner, OPEN_SAVED));
+    assert!(has_label(&runner, OPEN_FAILED));
+}
+
+// 起動のときに渡したファイルの名前に空白と日本語があっても、その台紙を表示する。
+#[test]
+fn file_given_at_start_up_with_a_space_and_japanese_in_its_name_is_shown() {
+    let dir = TempDir::new().unwrap();
+    let file = dir.path().join("サンプル ファイル.zine");
+    fs::rename(saved_file(dir.path()), &file).unwrap();
+    let settings = TempDir::new().unwrap();
+
+    let mut runner = start_opening(settings.path(), WINDOW, file);
+
+    assert_shows_the_saved_sheet(&mut runner);
 }
 
 // テキストオブジェクトを選択していて、開けなかった知らせも出ているときも、ツールバーの高さは、知らせがないときと同じである。右の端の「書き出す」のボタンは、ツールバーの右の端の内側にある。
