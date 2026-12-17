@@ -96,7 +96,7 @@ fn start_with_fonts(
     menu_bar: Option<MenuBar>,
 ) -> TestingRunner {
     start_with_infra(
-        Infra::new(settings_dir),
+        (Infra::new(settings_dir), None),
         (window, display_scale),
         dialogs,
         families,
@@ -107,7 +107,7 @@ fn start_with_fonts(
 }
 
 fn start_with_infra(
-    infra: Infra,
+    (infra, file): (Infra, Option<PathBuf>),
     (window, display_scale): ((f32, f32), f64),
     dialogs: FileDialogs,
     families: FontFamilies,
@@ -116,7 +116,7 @@ fn start_with_infra(
     menu_bar: Option<MenuBar>,
 ) -> TestingRunner {
     let dispatcher = Dispatcher::new(infra);
-    let store = dispatcher.start();
+    let store = dispatcher.start_with(file);
     let (mut runner, _) = TestingRunner::new(
         move || {
             sss_zine_ui::root(
@@ -134,6 +134,25 @@ fn start_with_infra(
         display_scale,
     );
     runner.animation_clock().disable();
+    runner
+}
+
+pub(super) fn start_opening(
+    settings_dir: &Path,
+    window: (f32, f32),
+    file: PathBuf,
+) -> TestingRunner {
+    let families = FontFamilies::new(FONT_FAMILIES.map(str::to_owned));
+    let mut runner = start_with_infra(
+        (Infra::new(settings_dir), Some(file)),
+        (window, 1.),
+        cancelled_dialogs(),
+        families,
+        Clock::system(),
+        AppExit::platform(),
+        None,
+    );
+    runner.sync_and_update();
     runner
 }
 
@@ -177,7 +196,7 @@ pub(super) fn show_sheet_with_infra(settings_dir: &Path, infra: Infra) -> Testin
     write_settings(settings_dir, (600, 400));
     let families = FontFamilies::new(FONT_FAMILIES.map(str::to_owned));
     let mut runner = start_with_infra(
-        infra,
+        (infra, None),
         ((1024., 768.), 1.),
         cancelled_dialogs(),
         families,
