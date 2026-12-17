@@ -38,12 +38,22 @@ fn relative_path_is_read_from_the_working_folder() {
     assert_eq!(opened, Some(work.join("sample.zine")));
 }
 
-// macOSが古いFinderから起動したときに渡す`-psn_`の引数は、ファイルとして扱わない。
+// macOSが渡す`-psn_`の引数は、ファイルとして扱わない。
 #[test]
 fn process_serial_number_of_macos_is_not_a_file_to_open() {
     let opened = file_to_open(command_line(&["-psn_0_12345"]), Path::new("work"));
 
     assert_eq!(opened, None);
+}
+
+// macOSが渡す`-psn_`の引数の後ろにあるファイルの引数が、開くファイルになる。
+#[test]
+fn argument_after_the_process_serial_number_is_the_file_to_open() {
+    let work = std::env::temp_dir().join("work");
+
+    let opened = file_to_open(command_line(&["-psn_0_12345", "sample.zine"]), &work);
+
+    assert_eq!(opened, Some(work.join("sample.zine")));
 }
 
 // 引数が2つ以上あるときは、1つ目だけを開く。

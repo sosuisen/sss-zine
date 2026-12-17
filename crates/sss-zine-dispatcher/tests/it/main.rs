@@ -501,9 +501,9 @@ fn file_that_is_not_a_save_file_is_not_opened() {
     assert!(store.model().sheet().is_none());
 }
 
-// 起動のときにファイルを渡して始めると、そのファイルが台紙になる。上書き保存の先はそのファイルで、変更の印はない。
+// 起動のときにファイルを渡して始めると、そのファイルが、変更の印のない台紙になり、上書き保存の先はそのファイルである。
 #[test]
-fn starting_with_a_file_opens_it_as_the_sheet() {
+fn starting_with_a_file_opens_it_as_an_unchanged_sheet_saved_to_that_file() {
     let dir = TempDir::new().unwrap();
     let path = saved_file(dir.path());
     let settings = TempDir::new().unwrap();
