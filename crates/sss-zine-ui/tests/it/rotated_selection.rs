@@ -10,7 +10,7 @@ use super::saving::FakeDialog;
 use super::selection::{click_item, frame_areas};
 use super::sheet_view::{Area, assert_near, painted_color, sheet_area};
 use super::text::labelled_areas;
-use super::typing::shown_texts;
+use super::typing::{press, shown_texts};
 use super::waiting::wait_for_the_text_focus;
 
 const SHEET_WIDTH: f32 = 600.;
@@ -170,7 +170,7 @@ fn handles_of_a_turned_image_are_on_the_turned_frame() {
     }
 }
 
-// 回したオブジェクトのハンドルの上のカーソルは、ハンドルを引く向きにいちばん近い形になる。90度では、右のハンドルは上下の形、上のハンドルは左右の形になる。45度では、右のハンドルは左上と右下の形、左下のハンドルは左右の形になる。
+// 回したオブジェクトのハンドルの上のカーソルは、ハンドルを引く向きにいちばん近い形になる。90度では、右のハンドルは上下の形、上のハンドルは左右の形、左上のハンドルは右上と左下の形になる。45度では、右のハンドルは左上と右下の形、上のハンドルは右上と左下の形、左上のハンドルは上下の形、左下のハンドルは左右の形になる。30度では、右のハンドルは、近いほうの左上と右下の形になる。
 #[test]
 fn cursor_on_a_handle_of_a_turned_image_points_the_nearest_way_it_pulls() {
     for (degrees, name, expected) in [
@@ -181,6 +181,7 @@ fn cursor_on_a_handle_of_a_turned_image_points_the_nearest_way_it_pulls() {
         (45, "上のハンドル", CursorIcon::NeswResize),
         (45, "左上のハンドル", CursorIcon::NsResize),
         (45, "左下のハンドル", CursorIcon::EwResize),
+        (30, "右のハンドル", CursorIcon::NwseResize),
     ] {
         let dir = TempDir::new().unwrap();
         let extra = format!(r#", "rotation": {degrees}"#);
@@ -232,17 +233,19 @@ fn click_on_sheet(runner: &mut TestingRunner, at: (f32, f32)) {
     runner.sync_and_update();
 }
 
-// 90度回したテキストオブジェクトの文字を押すと、カーソルが、押した文字の所に動く。回す前の枠の左の端に当たる所を押すと先頭に、文字より右に当たる所を押すと末尾に動く。
+// 90度回したテキストオブジェクトの文字を押すと、カーソルが、押した文字の所に動く。カーソルが先頭にあるとき、文字より右に当たる所を押すと末尾に、回す前の枠の左の端に当たる所を押すと先頭に動く。
 #[test]
 fn click_on_a_turned_text_places_the_caret_where_it_is_pressed() {
     let dir = TempDir::new().unwrap();
     let mut runner = selected_text(&dir, 90);
-
-    click_on_sheet(&mut runner, turned((152., 185.), TEXT_CENTER, 90.));
+    press(&mut runner, NamedKey::Home);
     assert_eq!(shown_texts(&runner)[0].cursor, Some(0));
 
     click_on_sheet(&mut runner, turned((440., 200.), TEXT_CENTER, 90.));
     assert_eq!(shown_texts(&runner)[0].cursor, Some(4));
+
+    click_on_sheet(&mut runner, turned((152., 185.), TEXT_CENTER, 90.));
+    assert_eq!(shown_texts(&runner)[0].cursor, Some(0));
 }
 
 fn cursor_on_sheet(runner: &mut TestingRunner, at: (f32, f32)) -> CursorIcon {
@@ -305,4 +308,75 @@ fn turned_text_is_grabbed_below_its_overflowing_lines() {
         cursor_on_sheet(&mut runner, below_the_box),
         CursorIcon::Default
     );
+}
+
+// The text frame is 300x60 with its center at (210, 90).
+const ANGLED_TEXT_FRAME: (i32, i32, u32, u32) = (60, 60, 300, 60);
+const ANGLED_TEXT_CENTER: (f32, f32) = (210., 90.);
+
+fn lines_height(runner: &TestingRunner) -> f32 {
+    shown_texts(runner)[0].area.height / Screen::of(runner).scale
+}
+
+fn selected_lines(dir: &TempDir, degrees: i32) -> TestingRunner {
+    let file = lines_file(
+        dir,
+        ANGLED_TEXT_FRAME,
+        &format!(r#", "rotation": {degrees}"#),
+    );
+    let mut runner = selected(dir, file);
+    wait_for_the_text_focus(&mut runner);
+    runner
+}
+
+fn turned_45(unturned: (f32, f32)) -> (f32, f32) {
+    turned(unturned, ANGLED_TEXT_CENTER, 45.)
+}
+
+// 45度回したテキストオブジェクトの行が枠の下にはみ出すとき、回った帯の4つの辺の上では、カーソルが移動の形になる。帯の上の辺と枠を、回った形で囲む箱の中でも、帯の外では、ふつうの形である。下の辺は、はみ出した行の下にある。
+#[test]
+fn text_turned_at_an_angle_is_grabbed_only_on_its_turned_strips() {
+    let upright = TempDir::new().unwrap();
+    let height = lines_height(&selected_lines(&upright, 0));
+    assert!(height > ANGLED_TEXT_FRAME.3 as f32 * 2., "{height}");
+    let dir = TempDir::new().unwrap();
+    let mut runner = selected_lines(&dir, 45);
+    let (left, top) = (ANGLED_TEXT_FRAME.0 as f32, ANGLED_TEXT_FRAME.1 as f32);
+    let (right, bottom) = (left + 300., top + height);
+
+    for unturned in [
+        (160., top - 4.),
+        (160., bottom + 4.),
+        (left - 4., 180.),
+        (right + 4., 110.),
+    ] {
+        assert_eq!(
+            cursor_on_sheet(&mut runner, turned_45(unturned)),
+            CursorIcon::Move,
+            "{unturned:?}"
+        );
+    }
+    for unturned in [(290., 0.), (160., bottom + 20.)] {
+        assert_eq!(
+            cursor_on_sheet(&mut runner, turned_45(unturned)),
+            CursorIcon::Default,
+            "{unturned:?}"
+        );
+    }
+}
+
+// 45度回したテキストオブジェクトの、枠の下にはみ出した3行目の文字を押すと、カーソルが、3行目の先頭に動く。
+#[test]
+fn press_on_an_overflowing_line_of_a_turned_text_places_the_caret_there() {
+    let upright = TempDir::new().unwrap();
+    let height = lines_height(&selected_lines(&upright, 0));
+    let dir = TempDir::new().unwrap();
+    let mut runner = selected_lines(&dir, 45);
+    press(&mut runner, NamedKey::End);
+    assert_eq!(shown_texts(&runner)[0].cursor, Some(5));
+
+    let third_line = ANGLED_TEXT_FRAME.1 as f32 + height * 5. / 6.;
+    click_on_sheet(&mut runner, turned_45((62., third_line)));
+
+    assert_eq!(shown_texts(&runner)[0].cursor, Some(4));
 }
