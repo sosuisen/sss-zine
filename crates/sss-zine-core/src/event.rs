@@ -344,7 +344,7 @@ pub enum Event {
     ///
     /// The color goes to the newest place of the color history. A color that the history
     /// already has moves there. The history keeps at most 16 colors, and the oldest color
-    /// leaves it. Returns the effect that writes the settings.
+    /// leaves it. The history goes to the settings file.
     /// It can be sent with or without a sheet. It does not change the sheet.
     /// See [`Model::color_history`](crate::Model::color_history).
     ColorUsed(RgbColor),
