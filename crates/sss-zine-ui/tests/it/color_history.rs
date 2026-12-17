@@ -319,7 +319,7 @@ fn sixteen_history_colors_are_in_two_rows_and_the_panel_fits_in_the_smallest_win
     }
 }
 
-// 履歴の色の縁は、薄い灰色である。キーボードで操作しているときにTabで移ると、その色の縁は、暗い色になる。
+// 履歴の色の縁は、薄い色である。キーボードで操作しているときにTabで移ると、その色の縁は、暗い色になる。縁の画素は、OSによって隣の色と少し混ざるので、明るさの範囲で確かめる。
 #[test]
 fn history_color_focused_with_the_keyboard_has_a_dark_edge() {
     let dir = TempDir::new().unwrap();
@@ -327,7 +327,8 @@ fn history_color_focused_with_the_keyboard_has_a_dark_edge() {
     press_button(&mut runner, TEXT_COLOR);
     let (_, color) = history_colors(&runner).remove(0);
     let edge = (color.left + 0.5, color.center().1);
-    assert_eq!(painted_color(&mut runner, edge), [200, 200, 200]);
+    let light = painted_color(&mut runner, edge);
+    assert!(light.iter().all(|&channel| channel > 150), "{light:?}");
     let hex = input(&runner, HEX).area;
     click_into_field(&mut runner, hex.center());
     runner.run_in(|| {
@@ -341,7 +342,9 @@ fn history_color_focused_with_the_keyboard_has_a_dark_edge() {
     });
     settle(&mut runner);
 
-    assert_eq!(painted_color(&mut runner, edge), [60, 60, 60]);
     let inside = (color.left + 1.5, color.center().1);
-    assert_eq!(painted_color(&mut runner, inside), [60, 60, 60]);
+    for point in [edge, inside] {
+        let dark = painted_color(&mut runner, point);
+        assert!(dark.iter().all(|&channel| channel < 110), "{dark:?}");
+    }
 }
