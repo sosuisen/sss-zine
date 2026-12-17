@@ -16,7 +16,10 @@ fn window_opens_with_the_default_size_without_a_kept_size() {
 // 覚えた大きさがあれば、窓はその大きさで開く。端数も、そのまま使う。
 #[test]
 fn window_opens_with_the_kept_size() {
-    assert_eq!(window_size(kept(800.5, 600.25), LARGE_SCREEN), (800.5, 600.25));
+    assert_eq!(
+        window_size(kept(800.5, 600.25), LARGE_SCREEN),
+        (800.5, 600.25)
+    );
 }
 
 // 覚えた大きさが画面より大きければ、はみ出す辺だけを、画面の辺の長さに縮める。
