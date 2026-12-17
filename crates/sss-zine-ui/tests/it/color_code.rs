@@ -46,7 +46,7 @@ fn input_that_would_pass_seven_characters_at_once_is_not_taken_at_all() {
     assert_eq!(color_code_field(&runner).text, "#ff00");
 }
 
-fn shown_code_width(runner: &TestingRunner, code: &str) -> f32 {
+pub(super) fn shown_code_width(runner: &TestingRunner, code: &str) -> f32 {
     runner
         .find_many(|node, element| {
             sss_zine_ui::paragraph_of(element)

@@ -3,6 +3,7 @@ use freya_testing::prelude::*;
 use tempfile::TempDir;
 
 use super::background_image::is_disabled;
+use super::color_code::shown_code_width;
 use super::format_spacing::{input, replace};
 use super::leaving::label_areas;
 use super::object_opacity::{KINDS, Kind, LOWER, UPPER, assert_near_color, file_with_look, opened};
@@ -10,7 +11,7 @@ use super::object_panel::panel_area;
 use super::opacity_field::line_texts;
 use super::saving::FakeDialog;
 use super::selection::click_item;
-use super::sheet_view::{painted_color, sheet_area};
+use super::sheet_view::{area_of, assert_near, painted_color, sheet_area};
 use super::text::items;
 use super::waiting::settle;
 
@@ -43,9 +44,9 @@ fn color_on_sheet(runner: &mut TestingRunner, point: (f32, f32)) -> [u8; 3] {
     )
 }
 
-// 角度の欄は、オブジェクトパネルの、不透明度の欄の下、最初の項目より上にある。欄の右には「°」がある。角度は不透明度より桁が多いので、欄は不透明度の欄より広い。
+// 角度の欄は、不透明度の欄と同じ行の、「%」の右にある。欄の右には「°」があり、「°」まで、オブジェクトパネルの中に収まる。行は、最初の項目より上にある。
 #[test]
-fn angle_field_is_below_the_opacity_field_and_wider_with_a_degree_sign_at_its_right() {
+fn angle_field_is_right_of_the_percent_sign_in_the_row_of_the_opacity_field() {
     let dir = TempDir::new().unwrap();
     let runner = opened_with(&dir, Kind::Image, "0");
 
@@ -54,16 +55,92 @@ fn angle_field_is_below_the_opacity_field_and_wider_with_a_degree_sign_at_its_ri
     let panel = panel_area(&runner);
     let opacity = input(&runner, OPACITY).area;
     let first = items(&runner)[0].area;
-    assert!(panel.contains(field.center()), "{field:?} {panel:?}");
-    assert!(opacity.bottom() <= field.top, "{opacity:?} {field:?}");
+    let sign_in_panel = |text: &str| {
+        label_areas(&runner, text)
+            .into_iter()
+            .find(|area| panel.contains(area.center()))
+            .unwrap_or_else(|| panic!("missing the sign: {text}"))
+    };
+    let (percent, degree) = (sign_in_panel("%"), sign_in_panel("°"));
+    assert_eq!(
+        field.center().1,
+        opacity.center().1,
+        "{opacity:?} {field:?}"
+    );
+    assert!(opacity.right() <= percent.left, "{opacity:?} {percent:?}");
+    assert!(percent.right() <= field.left, "{percent:?} {field:?}");
+    assert!(field.right() <= degree.left, "{field:?} {degree:?}");
+    assert!(field.top <= degree.center().1 && degree.center().1 <= field.bottom());
+    assert!(degree.right() <= panel.right(), "{degree:?} {panel:?}");
     assert!(field.bottom() <= first.top, "{field:?} {first:?}");
-    assert!(opacity.width < field.width, "{opacity:?} {field:?}");
-    let sign = label_areas(&runner, "°")
+}
+
+fn widest_sample(runner: &TestingRunner, is_sample: impl Fn(&str) -> bool) -> f32 {
+    runner
+        .find_many(|node, element| {
+            Label::try_downcast(element)
+                .filter(|label| is_sample(&label.text) && label.accessibility.builder.is_hidden())
+                .map(|_| area_of(&node).width)
+        })
         .into_iter()
-        .find(|area| panel.contains(area.center()))
-        .expect("missing the degree sign");
-    assert!(field.right() <= sign.left, "{field:?} {sign:?}");
-    assert!(field.top <= sign.center().1 && sign.center().1 <= field.bottom());
+        .fold(0., f32::max)
+}
+
+fn is_angle_sample(text: &str) -> bool {
+    ('0'..='9').any(|digit| text == format!("-1{digit}{digit}.{digit}"))
+}
+
+fn assert_fits_closely(runner: &mut TestingRunner, name: &str, text: &str, widest: f32) {
+    click_item(runner, 0);
+    replace(runner, name, text);
+    let field = input(runner, name);
+    assert_eq!(field.text, text);
+    assert!(widest > 0.);
+    assert!(
+        shown_code_width(runner, text) <= field.area.width,
+        "{text} is cut in {:?}",
+        field.area
+    );
+    assert_near(field.area.width, (widest + 12.).ceil());
+}
+
+// 不透明度の欄の幅は、いちばん幅の広い値の「100」の文字の幅に、左右の余白の6pxずつを足して、小数を切り上げた幅である。「100」は、切れずに欄に収まる。
+#[test]
+fn opacity_field_is_just_wide_enough_for_100() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened_with(&dir, Kind::Image, "0");
+    let widest = widest_sample(&runner, |text| text == "100");
+
+    assert_fits_closely(&mut runner, OPACITY, "100", widest);
+}
+
+// 角度の欄の幅は、いちばん幅の広い6字の値（「-1」と、同じ数字を2つと、「.」と、その数字を並べた見本のうち、いちばん幅の広いもの）の文字の幅に、左右の余白の6pxずつを足して、小数を切り上げた幅である。「-180.0」は、切れずに欄に収まる。
+#[test]
+fn angle_field_is_just_wide_enough_for_minus_180_point_0() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened_with(&dir, Kind::Image, "0");
+    let widest = widest_sample(&runner, is_angle_sample);
+
+    assert_fits_closely(&mut runner, ANGLE, "-180.0", widest);
+}
+
+// 不透明度と角度の欄の幅を決めるために置いた見本の文字は、どれも読み上げから隠れている。
+#[test]
+fn sample_values_that_size_the_look_fields_are_hidden_from_screen_readers() {
+    let dir = TempDir::new().unwrap();
+    let runner = opened_with(&dir, Kind::Image, "0");
+
+    let samples: Vec<bool> = runner
+        .find_many(|_, element| {
+            Label::try_downcast(element)
+                .filter(|label| label.text == "100" || is_angle_sample(&label.text))
+                .map(|label| label.accessibility.builder.is_hidden())
+        })
+        .into_iter()
+        .collect();
+
+    assert_eq!(samples.len(), 11);
+    assert!(samples.iter().all(|hidden| *hidden), "{samples:?}");
 }
 
 // 何も選択していないとき、角度の欄は空で、押せない。オブジェクトを選択すると、欄は押せるようになり、そのオブジェクトの角度を表示する。画像、描画オブジェクト、テキストオブジェクトのどれも同じである。
