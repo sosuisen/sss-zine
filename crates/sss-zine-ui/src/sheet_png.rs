@@ -10,6 +10,7 @@ use crate::objects::{
     ImageHandles, background_image_view, drawing_view, image_view, object_layer, sheet_paper,
     text_paragraph,
 };
+use crate::rgb::color_of;
 
 const PNG_SCALE: f32 = 1.;
 const THUMBNAIL_SIDE: f32 = 256.;
@@ -30,7 +31,13 @@ fn draw_scaled(sheet: Sheet, scale: f32) -> Option<Vec<u8>> {
         let handles = ImageHandles::default();
         handles.show(&sheet, None);
         let (mut runner, ()) = TestingRunner::new(
-            move || sheet_picture(&sheet, &handles, scale),
+            move || {
+                rect()
+                    .width(Size::fill())
+                    .height(Size::fill())
+                    .background(color_of(sheet.background()))
+                    .child(sheet_picture(&sheet, &handles, scale))
+            },
             (
                 (size.width() as f32 * scale).round().max(1.),
                 (size.height() as f32 * scale).round().max(1.),
