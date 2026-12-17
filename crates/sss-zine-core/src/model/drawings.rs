@@ -275,20 +275,31 @@ impl SelectedDrawing<'_> {
                 x,
                 y,
                 ratio,
+                fixed,
             } => {
                 assert!(
                     ratio.0 >= 1. && ratio.1 >= 1.,
                     "contract: the ratio of a resize has no zero"
                 );
                 let drawing = self.model.drawing_mut(self.id);
-                let frame = drawing.frame().resized_keeping_ratio(handle, (x, y), ratio);
+                let degrees = drawing.rotation.degrees();
+                let frame =
+                    drawing
+                        .frame()
+                        .resized_keeping_ratio(handle, (x, y), fixed, degrees, ratio);
                 drawing.set_frame(frame);
                 self.model.artist_acted();
                 Vec::new()
             }
-            DrawingSelectedEvent::ResizedFreely { handle, x, y } => {
+            DrawingSelectedEvent::ResizedFreely {
+                handle,
+                x,
+                y,
+                fixed,
+            } => {
                 let drawing = self.model.drawing_mut(self.id);
-                let frame = drawing.frame().resized(handle, (x, y));
+                let degrees = drawing.rotation.degrees();
+                let frame = drawing.frame().resized(handle, (x, y), fixed, degrees);
                 drawing.set_frame(frame);
                 self.model.artist_acted();
                 Vec::new()

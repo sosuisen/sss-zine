@@ -86,7 +86,7 @@ fn image_contains_the_points_inside_its_rectangle() {
     assert!(!image.contains((110., 60.)));
 }
 
-fn turned_image(tenths: i32) -> Model {
+pub(super) fn turned_image(tenths: i32) -> Model {
     let mut model = model_with_sheet();
     let file = png("sample.png", 20, 10);
     drop_at(&mut model, &file, 110., 55.);
@@ -99,7 +99,7 @@ fn turned_image(tenths: i32) -> Model {
     model
 }
 
-fn first_object(model: &Model) -> &Object {
+pub(super) fn first_object(model: &Model) -> &Object {
     &model.sheet().unwrap().objects()[0]
 }
 

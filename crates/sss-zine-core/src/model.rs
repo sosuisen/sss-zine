@@ -1211,18 +1211,29 @@ impl SelectedImage<'_> {
                 x,
                 y,
                 ratio,
+                fixed,
             } => {
                 assert!(
                     ratio.0 >= 1. && ratio.1 >= 1.,
                     "contract: the ratio of a resize has no zero"
                 );
                 let image = self.image_mut();
-                let frame = image.frame().resized_keeping_ratio(handle, (x, y), ratio);
+                let degrees = image.rotation.degrees();
+                let frame =
+                    image
+                        .frame()
+                        .resized_keeping_ratio(handle, (x, y), fixed, degrees, ratio);
                 image.set_frame(frame);
             }
-            ImageSelectedEvent::ResizedFreely { handle, x, y } => {
+            ImageSelectedEvent::ResizedFreely {
+                handle,
+                x,
+                y,
+                fixed,
+            } => {
                 let image = self.image_mut();
-                let frame = image.frame().resized(handle, (x, y));
+                let degrees = image.rotation.degrees();
+                let frame = image.frame().resized(handle, (x, y), fixed, degrees);
                 image.set_frame(frame);
             }
         }
@@ -1268,9 +1279,15 @@ impl SelectedText<'_> {
                     self.model.artist_acted();
                 }
             }
-            TextSelectedEvent::Resized { handle, x, y } => {
+            TextSelectedEvent::Resized {
+                handle,
+                x,
+                y,
+                fixed,
+            } => {
                 let text = self.text_mut();
-                let frame = text.frame().resized(handle, (x, y));
+                let degrees = text.rotation.degrees();
+                let frame = text.frame().resized(handle, (x, y), fixed, degrees);
                 text.set_frame(frame);
                 self.model.artist_acted();
             }

@@ -349,6 +349,7 @@ enum Drag {
         handle: ResizeHandle,
         offset: (f32, f32),
         ratio: (f64, f64),
+        fixed: (f64, f64),
     },
 }
 
@@ -526,8 +527,10 @@ impl SheetViewState {
                 handle,
                 offset,
                 ratio,
+                fixed,
             } => {
-                self.resize_selected(handle, (point.0 - offset.0, point.1 - offset.1), ratio);
+                let to = (point.0 - offset.0, point.1 - offset.1);
+                self.resize_selected(handle, to, ratio, fixed);
             }
         }
     }
@@ -549,7 +552,13 @@ impl SheetViewState {
             .dispatch(SelectedEvent::Dragged { x: to.0, y: to.1 });
     }
 
-    fn resize_selected(mut self, handle: ResizeHandle, to: (f32, f32), ratio: (f64, f64)) {
+    fn resize_selected(
+        mut self,
+        handle: ResizeHandle,
+        to: (f32, f32),
+        ratio: (f64, f64),
+        fixed: (f64, f64),
+    ) {
         let keeps_ratio =
             *self.moves.is_shift_held.peek() == self.store.peek().model().shift_keeps_ratio();
         if self.is_drawing_selected() {
@@ -559,12 +568,14 @@ impl SheetViewState {
                     x: to.0,
                     y: to.1,
                     ratio,
+                    fixed,
                 }
             } else {
                 DrawingSelectedEvent::ResizedFreely {
                     handle,
                     x: to.0,
                     y: to.1,
+                    fixed,
                 }
             };
             send_to_drawing(self.store, self.dispatcher, self.dialogs, event);
@@ -579,12 +590,14 @@ impl SheetViewState {
                     x: to.0,
                     y: to.1,
                     ratio,
+                    fixed,
                 }
             } else {
                 ImageSelectedEvent::ResizedFreely {
                     handle,
                     x: to.0,
                     y: to.1,
+                    fixed,
                 }
             };
             image.dispatch(event);
@@ -597,6 +610,7 @@ impl SheetViewState {
                 handle,
                 x: to.0,
                 y: to.1,
+                fixed,
             });
     }
 
@@ -611,12 +625,13 @@ impl SheetViewState {
         let Some(object) = store_ref.model().selected_object() else {
             return;
         };
-        let at = object.handle_point(handle);
+        let at = object.turned(object.handle_point(handle));
         event.stop_propagation();
         self.drag.set(Some(Drag::Resize {
             handle,
             offset: (point.0 - at.0, point.1 - at.1),
             ratio: (object.width(), object.height()),
+            fixed: object.fixed_point(handle),
         }));
     }
 

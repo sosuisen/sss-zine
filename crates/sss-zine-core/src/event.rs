@@ -425,43 +425,49 @@ pub enum SelectedEvent {
 pub enum ImageSelectedEvent {
     /// The artist dragged a handle of the image.
     ///
-    /// A handle on a side moves the side to the point, in pixels of the sheet.
-    /// A handle on a corner keeps `ratio`. It follows the point across or down, the one
-    /// that makes the image larger.
-    /// The opposite side or corner stays where it is.
-    /// The point is rounded to whole pixels, and so are the new width and height.
+    /// A handle on a side moves the side to the point, in pixels of the sheet, along the
+    /// angle of the image.
+    /// A handle on a corner keeps `ratio`. It follows the point across or down the image,
+    /// the one that makes the image larger.
+    /// `fixed`, the point opposite to the handle, stays where it is on the sheet.
+    /// The new width and height are rounded to hundredths of a pixel first, and then the
+    /// place is worked out from `fixed` and rounded to hundredths of a pixel.
     /// A side stops at 10 pixels. A corner stops when the shorter side reaches 10 pixels.
     /// If the image was smaller when the drag started, a corner stops at the size in `ratio`.
     Resized {
         /// The handle that the artist dragged.
         handle: ResizeHandle,
-        /// The new place of the left or the right side. A handle on the middle of the top
-        /// or the bottom side does not use it.
+        /// Where the artist dragged the handle across the sheet.
         x: f32,
-        /// The new place of the top or the bottom side. A handle on the middle of the left
-        /// or the right side does not use it.
+        /// Where the artist dragged the handle down the sheet.
         y: f32,
         /// The width and the height whose ratio a handle on a corner keeps.
         ///
         /// The screen sends the size of the image when the drag started.
         /// Both of them must be 1 or larger.
         ratio: (f64, f64),
+        /// The point that stays where it is, as [`crate::Object::fixed_point`] gave it when
+        /// the drag started.
+        fixed: (f64, f64),
     },
     /// The artist dragged a handle of the image without keeping the ratio.
     ///
-    /// The side or the corner under the handle moves to the point, in pixels of the sheet.
-    /// The opposite side or corner stays where it is.
-    /// The point is rounded to whole pixels.
+    /// The side or the corner under the handle moves to the point, in pixels of the sheet,
+    /// along the angle of the image.
+    /// `fixed`, the point opposite to the handle, stays where it is on the sheet.
+    /// The new width and height are rounded to hundredths of a pixel first, and then the
+    /// place is worked out from `fixed` and rounded to hundredths of a pixel.
     /// The width and the height stop at 10 pixels.
     ResizedFreely {
         /// The handle that the artist dragged.
         handle: ResizeHandle,
-        /// The new place of the left or the right side. A handle on the middle of the top
-        /// or the bottom side does not use it.
+        /// Where the artist dragged the handle across the sheet.
         x: f32,
-        /// The new place of the top or the bottom side. A handle on the middle of the left
-        /// or the right side does not use it.
+        /// Where the artist dragged the handle down the sheet.
         y: f32,
+        /// The point that stays where it is, as [`crate::Object::fixed_point`] gave it when the drag
+        /// started.
+        fixed: (f64, f64),
     },
 }
 
@@ -479,19 +485,17 @@ pub enum TextSelectedEvent {
     TextChanged(String),
     /// The artist dragged a handle of the text.
     ///
-    /// The side or the corner under the handle moves to the point, in pixels of the sheet.
-    /// The opposite side or corner stays where it is.
-    /// The point is rounded to whole pixels.
-    /// The width and the height stop at 10 pixels.
+    /// The frame changes like the frame of an image at [`ImageSelectedEvent::ResizedFreely`].
     Resized {
         /// The handle that the artist dragged.
         handle: ResizeHandle,
-        /// The new place of the left or the right side. A handle on the middle of the top
-        /// or the bottom side does not use it.
+        /// Where the artist dragged the handle across the sheet.
         x: f32,
-        /// The new place of the top or the bottom side. A handle on the middle of the left
-        /// or the right side does not use it.
+        /// Where the artist dragged the handle down the sheet.
         y: f32,
+        /// The point that stays where it is, as [`crate::Object::fixed_point`] gave it when
+        /// the drag started.
+        fixed: (f64, f64),
     },
     /// The artist gave a font size in the font size field.
     ///
@@ -577,17 +581,18 @@ pub enum DrawingSelectedEvent {
     Resized {
         /// The handle that the artist dragged.
         handle: ResizeHandle,
-        /// The new place of the left or the right side. A handle on the middle of the top
-        /// or the bottom side does not use it.
+        /// Where the artist dragged the handle across the sheet.
         x: f32,
-        /// The new place of the top or the bottom side. A handle on the middle of the left
-        /// or the right side does not use it.
+        /// Where the artist dragged the handle down the sheet.
         y: f32,
         /// The width and the height whose ratio a handle on a corner keeps.
         ///
         /// The screen sends the size of the frame when the drag started.
         /// Both of them must be 1 or larger.
         ratio: (f64, f64),
+        /// The point that stays where it is, as [`crate::Object::fixed_point`] gave it when
+        /// the drag started.
+        fixed: (f64, f64),
     },
     /// The artist dragged a handle of the drawing without keeping the ratio.
     ///
@@ -597,12 +602,13 @@ pub enum DrawingSelectedEvent {
     ResizedFreely {
         /// The handle that the artist dragged.
         handle: ResizeHandle,
-        /// The new place of the left or the right side. A handle on the middle of the top
-        /// or the bottom side does not use it.
+        /// Where the artist dragged the handle across the sheet.
         x: f32,
-        /// The new place of the top or the bottom side. A handle on the middle of the left
-        /// or the right side does not use it.
+        /// Where the artist dragged the handle down the sheet.
         y: f32,
+        /// The point that stays where it is, as [`crate::Object::fixed_point`] gave it when
+        /// the drag started.
+        fixed: (f64, f64),
     },
     /// The artist released the handle that [`DrawingSelectedEvent::Resized`] or
     /// [`DrawingSelectedEvent::ResizedFreely`] moved.
