@@ -1,3 +1,5 @@
+use std::fs;
+
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
@@ -5,6 +7,7 @@ use super::dragging::{drag, point};
 use super::object_opacity::Kind;
 use super::rotated_objects::two_color_file;
 use super::rotated_selection::{FRAME, Screen, handle_area, selected, turned};
+use super::sheet_view::send_shift;
 
 const CENTER: (f32, f32) = (300., 170.);
 const TOP_MIDDLE: (f32, f32) = (300., 150.);
@@ -79,4 +82,27 @@ fn dragging_the_rotate_handle_turns_the_object_around_its_center() {
     drag(&mut runner, pressed, to);
 
     assert_turned_to(&runner, 75.);
+}
+
+// Shiftを押しながら回転のハンドルを引くと、角度は15度の倍数に丸められる。リサイズで比を保つのをShiftにする設定には、左右されない。30度の画像を37度引くと、67度に近い60度になる。
+#[test]
+fn shift_turns_by_multiples_of_15_degrees_whatever_the_ratio_setting() {
+    for keeps_ratio in [false, true] {
+        let dir = TempDir::new().unwrap();
+        fs::write(
+            dir.path().join("settings.json"),
+            format!(
+                r#"{{"sheet_width": 600, "sheet_height": 400, "shift_keeps_ratio": {keeps_ratio}}}"#
+            ),
+        )
+        .unwrap();
+        let mut runner = turned_object(&dir, Kind::Image, 30);
+        let pressed = handle_area(&runner, ROTATE_HANDLE).center();
+        let to = turned_on_screen(&runner, pressed, 37.);
+        send_shift(&mut runner, KeyboardEventName::KeyDown, Modifiers::SHIFT);
+
+        drag(&mut runner, pressed, to);
+
+        assert_turned_to(&runner, 60.);
+    }
 }
