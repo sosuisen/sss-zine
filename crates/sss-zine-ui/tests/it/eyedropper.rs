@@ -1,6 +1,7 @@
 use accesskit::Toggled;
 use freya::prelude::*;
 use freya_testing::prelude::*;
+use sss_zine_ui::sheet_reads;
 use tempfile::TempDir;
 
 use super::color_history::{focused_name, saved_history};
@@ -798,4 +799,26 @@ fn scroll_bars_are_hidden_while_the_eyedropper_picks() {
     assert_eq!(scroll_bar_count(&runner), 0);
     press_escape(&mut runner);
     assert_eq!(scroll_bar_count(&runner), 2);
+}
+
+// 台紙の画素は、色を取る状態が始まったあとに1回だけ読まれる。ポインターを動かして見本が描き直されても、読み直されない。色を取る前は、読まれない。
+#[test]
+fn pointer_moves_do_not_read_the_sheet_again() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, red) = show_with_a_red_image_and_a_text(&dir);
+    open_panel(&mut runner, TEXT_COLOR);
+    let swatch = button_area(&runner, TEXT_COLOR).center();
+    let image = image_areas(&runner)[0];
+    let white = (image.left - INSET, image.top + INSET);
+    runner.render_to_surface();
+    assert_eq!(sheet_reads(), 0);
+
+    press_eyedropper_and_paint(&mut runner);
+    assert_eq!(sheet_reads(), 1);
+    for (at, color) in [(red, RED), (white, [255; 3]), (red, RED)] {
+        move_to(&mut runner, at);
+        assert_eq!(painted_color(&mut runner, swatch), color);
+    }
+
+    assert_eq!(sheet_reads(), 1);
 }
