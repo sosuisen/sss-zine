@@ -38,6 +38,7 @@ mod format_dialog;
 mod format_place;
 mod format_shadow;
 mod format_spacing;
+mod handles_outside_sheet;
 mod icon_buttons;
 mod item_buttons;
 mod leaving;
