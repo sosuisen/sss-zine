@@ -163,6 +163,36 @@ pub(crate) fn resize_handle(object: &Object, handle: ResizeHandle, scale: f32, l
         )
 }
 
+const ROTATE_HANDLE_SIZE: f32 = 10.;
+const ROTATE_HANDLE_DISTANCE: f32 = 24.;
+
+pub(crate) fn rotate_handle(object: &Object, scale: f32, layer: i16) -> Rect {
+    let (x, y) = object.turned(object.handle_point(ResizeHandle::Top));
+    let (sin, cos) = (object.rotation().degrees() as f32).to_radians().sin_cos();
+    let center = (
+        x * scale + ROTATE_HANDLE_DISTANCE * sin,
+        y * scale - ROTATE_HANDLE_DISTANCE * cos,
+    );
+    rect()
+        .a11y_alt("回転のハンドル")
+        .layer(layer)
+        .position(
+            Position::new_absolute()
+                .left(center.0 - ROTATE_HANDLE_SIZE / 2.)
+                .top(center.1 - ROTATE_HANDLE_SIZE / 2.),
+        )
+        .width(Size::px(ROTATE_HANDLE_SIZE))
+        .height(Size::px(ROTATE_HANDLE_SIZE))
+        .corner_radius(ROTATE_HANDLE_SIZE / 2.)
+        .background(HANDLE_COLOR)
+        .border(
+            Border::new()
+                .fill(SELECTION_COLOR)
+                .width(1.)
+                .alignment(BorderAlignment::Inner),
+        )
+}
+
 pub(crate) fn resize_cursor(handle: ResizeHandle, rotation: Rotation) -> CursorIcon {
     let pulled = pulled_degrees(handle) + rotation.degrees();
     match (pulled / 45.).round().rem_euclid(4.) as u8 {
