@@ -568,6 +568,7 @@ impl SheetViewState {
                     x: to.0,
                     y: to.1,
                     ratio,
+                    fixed,
                 }
             } else {
                 DrawingSelectedEvent::ResizedFreely {
