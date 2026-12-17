@@ -402,7 +402,7 @@ fn successful_draw_at_the_release_keeps_the_failure_of_a_changed_value() {
     assert_eq!(inputs.failure, Some(DrawFailure::Failed));
 }
 
-fn frames_of_draws(effects: &[Effect]) -> Vec<Option<FrameSize>> {
+pub(super) fn frames_of_draws(effects: &[Effect]) -> Vec<Option<FrameSize>> {
     effects
         .iter()
         .filter_map(|effect| match effect {
