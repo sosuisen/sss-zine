@@ -416,6 +416,21 @@ pub enum SelectedEvent {
     ///
     /// The selected object turns to the angle. Its place and size stay as they are.
     RotationChanged(Rotation),
+    /// The artist dragged the rotation handle of the selected object.
+    ///
+    /// The angle becomes the direction from the center of the frame to the point, as
+    /// [`crate::Object::direction_of`] gives it, less `offset`, rounded to a tenth of a degree.
+    TurnedToward {
+        /// Where the pointer is across the sheet.
+        x: f32,
+        /// Where the pointer is down the sheet.
+        y: f32,
+        /// The direction of the point pressed at the start of the drag, less the angle that
+        /// the object had then, in degrees.
+        offset: f64,
+        /// Whether the angle is rounded to a multiple of 15 degrees.
+        by_15: bool,
+    },
 }
 
 /// What the screen tells the selected image.
