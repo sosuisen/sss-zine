@@ -1,7 +1,9 @@
 use sss_zine_core::{
-    ImageSelectedEvent, Model, ResizeHandle, Rotation, SelectedEvent, TextSelectedEvent,
+    DrawingSelectedEvent, ImageSelectedEvent, Model, ResizeHandle, Rotation, SelectedEvent,
+    TextSelectedEvent,
 };
 
+use super::drawing_file::model_with_a_drawing;
 use super::images::model_with_sheet;
 use super::moving::{first_object, turned_image};
 use super::text::add_text;
@@ -169,5 +171,40 @@ fn left_handle_of_a_turned_text_keeps_the_middle_of_the_right_side() {
     let text = first_object(&model);
     assert_eq!((text.width(), text.height()), (437.21, 100.));
     let moved = distance(text.fixed_point(ResizeHandle::Left), fixed);
+    assert!(moved <= 0.0071, "{moved}");
+}
+
+fn turned_drawing(tenths: i32) -> Model {
+    let (mut model, _) = model_with_a_drawing();
+    model
+        .selected_mut()
+        .expect("an object is selected")
+        .handle(SelectedEvent::RotationChanged(
+            Rotation::new(tenths).unwrap(),
+        ));
+    model
+}
+
+// 30度回した描画オブジェクトの上のハンドルを、比を保たずに引くと、下の辺の真ん中は台紙の上で動かず、高さは、描画オブジェクトの向きに沿った長さになる。幅は変わらない。
+#[test]
+fn top_handle_of_a_turned_drawing_keeps_the_middle_of_the_bottom_side() {
+    let mut model = turned_drawing(300);
+    let fixed = first_object(&model).fixed_point(ResizeHandle::Top);
+
+    let to = along_the_turn(fixed, 30., 5., -133.333);
+    let effects = model
+        .selected_drawing_mut()
+        .expect("a drawing is selected")
+        .handle(DrawingSelectedEvent::ResizedFreely {
+            handle: ResizeHandle::Top,
+            x: to.0 as f32,
+            y: to.1 as f32,
+            fixed,
+        });
+
+    assert_eq!(effects, []);
+    let drawing = first_object(&model);
+    assert_eq!((drawing.width(), drawing.height()), (200., 133.33));
+    let moved = distance(drawing.fixed_point(ResizeHandle::Top), fixed);
     assert!(moved <= 0.0071, "{moved}");
 }
