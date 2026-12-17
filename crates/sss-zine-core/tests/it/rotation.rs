@@ -51,6 +51,84 @@ fn tenths_outside_the_range_are_not_a_rotation() {
     }
 }
 
+// 角度は、入力欄の文字列から作られる。小数は1桁まで読む。負の数と、全角の数字、負号、小数点も読む。
+#[test]
+fn rotation_is_parsed_from_the_text_of_the_field() {
+    for (text, tenths) in [
+        ("0", 0),
+        ("45", 450),
+        ("12.5", 125),
+        ("-90", -900),
+        ("-0.5", -5),
+        ("0.0", 0),
+        ("-0", 0),
+        ("180", 1800),
+        ("180.0", 1800),
+        ("-179.9", -1799),
+        ("007", 70),
+        ("１２．５", 125),
+        ("－９０", -900),
+    ] {
+        assert_eq!(Rotation::parse(text).unwrap().tenths(), tenths, "{text:?}");
+    }
+}
+
+// 欄の-180は、180度の角度になる。
+#[test]
+fn text_of_minus_180_is_parsed_as_180_degrees() {
+    for text in ["-180", "-180.0"] {
+        assert_eq!(Rotation::parse(text).unwrap().tenths(), 1800, "{text:?}");
+    }
+}
+
+// 範囲の外の数、小数が2桁以上ある数、数でない文字列は、角度にならない。
+#[test]
+fn text_that_is_not_a_number_of_the_range_with_one_decimal_is_not_a_rotation() {
+    for text in [
+        "",
+        " ",
+        "-",
+        ".",
+        "5.",
+        ".5",
+        "-.5",
+        "180.1",
+        "-180.1",
+        "181",
+        "-181",
+        "360",
+        "1.25",
+        "1.00",
+        "1.2.3",
+        "+5",
+        "--5",
+        "5-",
+        " 5",
+        "5 ",
+        "1e2",
+        "abc",
+        "12a",
+        "1.a",
+        "65536",
+        "4294967296",
+        "99999999999999999999",
+    ] {
+        assert!(Rotation::parse(text).is_err(), "{text:?}");
+    }
+}
+
+// どの角度も、度を表す文字列にして読み直すと、同じ角度になる。
+#[test]
+fn every_rotation_is_parsed_back_from_its_degrees() {
+    for tenths in Rotation::MIN + 1..=Rotation::MAX {
+        let rotation = Rotation::new(tenths).unwrap();
+
+        let text = rotation.degrees().to_string();
+
+        assert_eq!(Rotation::parse(&text), Ok(rotation), "{text:?}");
+    }
+}
+
 // 角度の既定の値は、0度である。
 #[test]
 fn zero_rotation_is_0_degrees() {
