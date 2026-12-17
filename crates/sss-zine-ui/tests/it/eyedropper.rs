@@ -6,15 +6,21 @@ use tempfile::TempDir;
 use super::color_panel::{button_area, panel_area};
 use super::format_dialog::show_with_text;
 use super::format_shadow::input;
-use super::saving::{FakeDialog, show};
-use super::sheet_view::{Area, area_of, drop_files, plain_png, sheet_area, wait_for_color};
+use super::saving::FakeDialog;
+use super::sheet_view::{
+    Area, area_of, cancelled_dialogs, drop_files, image_areas, plain_png, sheet_area,
+    show_sheet_with_dialogs, wait_for_color,
+};
 use super::text::{add_sample_text, click};
+use super::zooming::{press_with_shortcut_key, release_shortcut_key};
 
 const EYEDROPPER: &str = "スポイト";
 const HEX: &str = "HEX";
 const TEXT_COLOR: &str = "文字の色";
 const TEXT_COLOR_CODE: &str = "文字の色のコード";
 const RED: [u8; 3] = [255, 0, 0];
+const WINDOW: (f32, f32) = (1024., 768.);
+const INSET: f32 = 3.;
 
 struct Toggle {
     area: Area,
@@ -43,14 +49,67 @@ fn press_eyedropper(runner: &mut TestingRunner) {
 }
 
 fn show_with_a_red_image_and_a_text(dir: &TempDir) -> (TestingRunner, (f32, f32)) {
-    let mut runner = show(dir, &FakeDialog::default());
+    show_with_a_red_image_and_a_text_at(dir, 1.)
+}
+
+fn show_with_a_red_image_and_a_text_at(
+    dir: &TempDir,
+    display_scale: f64,
+) -> (TestingRunner, (f32, f32)) {
+    let scale = display_scale as f32;
+    let window = (WINDOW.0 * scale, WINDOW.1 * scale);
+    let mut runner = show_sheet_with_dialogs(
+        dir.path(),
+        window,
+        (600, 400),
+        display_scale,
+        cancelled_dialogs(),
+    );
     let sheet = sheet_area(&runner);
-    let at = (sheet.left + 60., sheet.bottom() - 60.);
+    let at = (sheet.left + 60. * scale, sheet.bottom() - 60. * scale);
     let file = plain_png(dir.path(), "sample.png", 80, RED);
     drop_files(&mut runner, &[file], at);
     wait_for_color(&mut runner, at, RED);
     add_sample_text(&mut runner);
     (runner, at)
+}
+
+fn dialog_areas(runner: &TestingRunner) -> Vec<Area> {
+    runner.find_many(|node, element| {
+        (element.accessibility().builder.role() == AccessibilityRole::Dialog)
+            .then(|| area_of(&node))
+    })
+}
+
+fn assert_uncovered(runner: &TestingRunner, at: (f32, f32)) {
+    let covers = dialog_areas(runner).into_iter().chain(panel_area(runner));
+    for cover in covers {
+        assert!(!cover.contains(at), "{at:?} is under {cover:?}");
+    }
+}
+
+fn press_eyedropper_and_paint(runner: &mut TestingRunner) {
+    press_eyedropper(runner);
+    runner.render_to_surface();
+}
+
+fn pick_at(runner: &mut TestingRunner, at: (f32, f32)) {
+    press_eyedropper_and_paint(runner);
+    assert_uncovered(runner, at);
+    click(runner, at);
+}
+
+fn picks_around_the_corner_of_the_image(runner: &mut TestingRunner) -> [String; 2] {
+    open_panel(runner, TEXT_COLOR);
+    let image = image_areas(runner)[0];
+    [
+        (image.left + INSET, image.top + INSET),
+        (image.left - INSET, image.top + INSET),
+    ]
+    .map(|at| {
+        pick_at(runner, at);
+        input(runner, HEX).text
+    })
 }
 
 fn open_panel(runner: &mut TestingRunner, swatch: &str) {
@@ -85,12 +144,41 @@ fn pressing_the_sheet_with_the_eyedropper_takes_the_color_painted_there() {
     open_panel(&mut runner, TEXT_COLOR);
     assert!(!shown_eyedropper(&runner).is_on);
 
-    press_eyedropper(&mut runner);
+    press_eyedropper_and_paint(&mut runner);
     assert!(shown_eyedropper(&runner).is_on);
+    assert_uncovered(&runner, red);
     click(&mut runner, red);
 
     assert_eq!(input(&runner, HEX).text, "#ff0000");
     assert_eq!(input(&runner, TEXT_COLOR_CODE).text, "#ff0000");
     assert!(panel_area(&runner).is_some());
     assert!(!shown_eyedropper(&runner).is_on);
+}
+
+// 表示の倍率が75%でも125%でも、押した点に描かれた色が取れる。赤い画像の左上の角の3px内側を押すと赤が、3px外側を押すと台紙の白が取れる。
+#[test]
+fn eyedropper_takes_the_color_at_the_pressed_point_at_other_zooms() {
+    for key in ["-", "+"] {
+        let dir = TempDir::new().unwrap();
+        let (mut runner, _) = show_with_a_red_image_and_a_text(&dir);
+        let width = sheet_area(&runner).width;
+        press_with_shortcut_key(&mut runner, key);
+        release_shortcut_key(&mut runner);
+        assert_ne!(sheet_area(&runner).width, width);
+
+        let picked = picks_around_the_corner_of_the_image(&mut runner);
+
+        assert_eq!(picked, ["#ff0000", "#ffffff"], "zoomed with {key}");
+    }
+}
+
+// 画面の倍率が2でも、押した点に描かれた色が取れる。赤い画像の左上の角の3px内側を押すと赤が、3px外側を押すと台紙の白が取れる。
+#[test]
+fn eyedropper_takes_the_color_at_the_pressed_point_at_a_display_scale_of_two() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = show_with_a_red_image_and_a_text_at(&dir, 2.);
+
+    let picked = picks_around_the_corner_of_the_image(&mut runner);
+
+    assert_eq!(picked, ["#ff0000", "#ffffff"]);
 }
