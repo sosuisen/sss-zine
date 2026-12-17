@@ -1,4 +1,4 @@
-use sss_zine_core::ResizeHandle;
+use sss_zine_core::{ImageSelectedEvent, Model, ResizeHandle};
 
 use super::moving::{first_object, turned_image};
 
@@ -24,4 +24,43 @@ fn fixed_point_of_a_handle_is_the_opposite_point_turned_with_the_object() {
         image.fixed_point(ResizeHandle::BottomRight),
         (110. - 10. * cos + 2.5, 50. - 5. * cos),
     );
+}
+
+fn resize_freely(model: &mut Model, handle: ResizeHandle, to: (f64, f64), fixed: (f64, f64)) {
+    model
+        .selected_image_mut()
+        .expect("an image is selected")
+        .handle(ImageSelectedEvent::ResizedFreely {
+            handle,
+            x: to.0 as f32,
+            y: to.1 as f32,
+            fixed,
+        });
+}
+
+fn along_the_turn(from: (f64, f64), degrees: f64, across: f64, down: f64) -> (f64, f64) {
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    (
+        from.0 + across * cos - down * sin,
+        from.1 + across * sin + down * cos,
+    )
+}
+
+fn distance(a: (f64, f64), b: (f64, f64)) -> f64 {
+    (a.0 - b.0).hypot(a.1 - b.1)
+}
+
+// 30度回した画像の右のハンドルを引くと、左の辺の真ん中は台紙の上で動かず、幅は、動かさない点からポインターまでの、画像の向きに沿った長さを0.01に丸めたものになる。高さは変わらない。動かさない点のずれは、0.007ピクセルまでである。
+#[test]
+fn right_handle_of_a_turned_image_keeps_the_middle_of_the_left_side() {
+    let mut model = turned_image(300);
+    let fixed = first_object(&model).fixed_point(ResizeHandle::Right);
+
+    let to = along_the_turn(fixed, 30., 37.123, 7.);
+    resize_freely(&mut model, ResizeHandle::Right, to, fixed);
+
+    let image = first_object(&model);
+    assert_eq!((image.width(), image.height()), (37.12, 10.));
+    let moved = distance(image.fixed_point(ResizeHandle::Right), fixed);
+    assert!(moved <= 0.0071, "{moved}");
 }
