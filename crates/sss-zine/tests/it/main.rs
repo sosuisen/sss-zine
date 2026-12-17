@@ -5,7 +5,11 @@ use std::{ffi::OsString, path::Path};
 use sss_zine::file_to_open;
 
 fn command_line(args: &[&str]) -> Vec<OsString> {
-    ["sss-zine"].iter().chain(args).map(OsString::from).collect()
+    ["sss-zine"]
+        .iter()
+        .chain(args)
+        .map(OsString::from)
+        .collect()
 }
 
 // 起動のときに引数がなければ、開くファイルはない。
