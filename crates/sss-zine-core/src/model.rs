@@ -914,6 +914,10 @@ impl Model {
     }
 
     fn thumbnail_drawn(&self, path: &Path, png: Option<Vec<u8>>) -> Vec<Effect> {
+        assert!(
+            self.sheet.is_some(),
+            "contract: ThumbnailDrawn must not arrive before the sheet is made"
+        );
         let Some((path, sheet)) = self
             .pending_save
             .as_ref()
