@@ -56,6 +56,7 @@ impl Eyedropper {
 
     pub(crate) fn pick_layer(self, sheet: Option<Area>) -> Option<Rect> {
         let sight = self.sight.peek().clone();
+        sight.forget();
         let (watcher, hoverer, taker) = (sight.clone(), sight.clone(), sight);
         let mut hovered = self.hovered;
         self.is_picking().then(|| {
@@ -147,6 +148,10 @@ impl PanelEyedropper {
 struct Sight(Rc<RefCell<Option<Seen>>>);
 
 impl Sight {
+    fn forget(&self) {
+        self.0.borrow_mut().take();
+    }
+
     fn look(&self, context: &mut FillRenderContext, sheet: Option<Area>) {
         let RenderTarget::Background { canvas, .. } = &context.target else {
             return;
