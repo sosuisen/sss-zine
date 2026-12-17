@@ -70,6 +70,9 @@ impl Eyedropper {
                 .on_pointer_down(move |event: Event<PointerEventData>| {
                     event.stop_propagation();
                     event.prevent_default();
+                    if !event.is_primary() {
+                        return;
+                    }
                     if let Some(color) = taker.color_at(location_of(&event)) {
                         self.take(color);
                     }
@@ -92,14 +95,15 @@ impl PanelEyedropper {
         }
     }
 
+    fn uses(self, session: &Option<Session>) -> bool {
+        session
+            .as_ref()
+            .is_some_and(|session| session.user == self.user)
+    }
+
     pub(crate) fn is_on(self) -> bool {
-        self.shared.is_some_and(|shared| {
-            shared
-                .session
-                .read()
-                .as_ref()
-                .is_some_and(|session| session.user == self.user)
-        })
+        self.shared
+            .is_some_and(|shared| self.uses(&shared.session.read()))
     }
 
     pub(crate) fn shown(self, value: RgbColor) -> RgbColor {
@@ -109,12 +113,27 @@ impl PanelEyedropper {
             .unwrap_or(value)
     }
 
-    pub(crate) fn start(self, on_take: EventHandler<RgbColor>) {
-        if let Some(mut shared) = self.shared {
+    pub(crate) fn toggle(self, on_take: EventHandler<RgbColor>) {
+        let Some(mut shared) = self.shared else {
+            return;
+        };
+        if self.uses(&shared.session.peek()) {
+            self.stop();
+        } else {
             shared.session.set(Some(Session {
                 user: self.user,
                 on_take,
             }));
+        }
+    }
+
+    pub(crate) fn stop(self) {
+        let Some(mut shared) = self.shared else {
+            return;
+        };
+        if self.uses(&shared.session.peek()) {
+            shared.session.set(None);
+            shared.hovered.set_if_modified(None);
         }
     }
 }
