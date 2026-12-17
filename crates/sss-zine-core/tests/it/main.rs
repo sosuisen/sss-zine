@@ -44,6 +44,7 @@ mod text_format;
 mod text_shadow;
 mod text_spacing;
 mod turned_resizing;
+mod turning;
 mod typing;
 mod view;
 mod zooming;
