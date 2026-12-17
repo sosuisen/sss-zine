@@ -1036,15 +1036,17 @@ fn selection_marks(view: SheetViewState, model: &Model, sheet: &Sheet, scale: f3
     .on_pointer_down(move |event: Event<PointerEventData>| view.on_rotate_down(&event))
     .into_element();
     std::iter::once(line)
-        .chain(resize_handles(view, model, scale, bottom + 1))
+        .chain(resize_handles(view, object, scale, bottom + 1))
         .chain(std::iter::once(rotate))
         .collect()
 }
 
-fn resize_handles(view: SheetViewState, model: &Model, scale: f32, bottom: usize) -> Vec<Element> {
-    let Some(object) = model.selected_object() else {
-        return Vec::new();
-    };
+fn resize_handles(
+    view: SheetViewState,
+    object: &Object,
+    scale: f32,
+    bottom: usize,
+) -> Vec<Element> {
     shown_handles(object.width(), object.height(), scale)
         .into_iter()
         .enumerate()
