@@ -35,6 +35,16 @@ enum Side {
     End,
 }
 
+impl Side {
+    fn sign(self) -> f64 {
+        match self {
+            Self::Start => -1.,
+            Self::Middle => 0.,
+            Self::End => 1.,
+        }
+    }
+}
+
 impl ResizeHandle {
     /// The eight handles. The handles on the corners come after the handles on the sides.
     pub const ALL: [Self; 8] = [
@@ -102,6 +112,33 @@ impl Frame {
         Self {
             x,
             y,
+            width,
+            height,
+        }
+    }
+
+    pub(crate) fn resized_turned(
+        self,
+        handle: ResizeHandle,
+        to: (f32, f32),
+        fixed: (f64, f64),
+        degrees: f64,
+    ) -> Self {
+        let (sin, cos) = degrees.to_radians().sin_cos();
+        let to = (pointer(to.0).pixels(), pointer(to.1).pixels());
+        let (dx, dy) = (to.0 - fixed.0, to.1 - fixed.1);
+        let (horizontal, vertical) = (handle.horizontal(), handle.vertical());
+        let width = turned_length(self.width, horizontal, dx * cos + dy * sin);
+        let height = turned_length(self.height, vertical, dy * cos - dx * sin);
+        let across = horizontal.sign() * width.pixels() / 2.;
+        let down = vertical.sign() * height.pixels() / 2.;
+        let center = (
+            fixed.0 + across * cos - down * sin,
+            fixed.1 + across * sin + down * cos,
+        );
+        Self {
+            x: place(Hundredths::rounded(center.0 - width.pixels() / 2.).0),
+            y: place(Hundredths::rounded(center.1 - height.pixels() / 2.).0),
             width,
             height,
         }
@@ -188,6 +225,15 @@ fn dragged(start: Hundredths, length: Hundredths, side: Side, to: f32) -> (Hundr
         }
         Side::Middle => (start, length),
         Side::End => (start, length_between(start.0, to.0)),
+    }
+}
+
+fn turned_length(length: Hundredths, side: Side, reach: f64) -> Hundredths {
+    match side {
+        Side::Middle => length,
+        Side::Start | Side::End => {
+            Hundredths::rounded(side.sign() * reach).clamp(MIN_SIZE, MAX_SIZE)
+        }
     }
 }
 
