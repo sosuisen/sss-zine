@@ -1,10 +1,13 @@
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
-use super::object_opacity::Kind;
+use super::dragging::drag;
+use super::object_opacity::{Kind, opened};
 use super::rotated_objects::two_color_file;
 use super::rotated_selection::{Screen, handle_area, selected};
-use super::sheet_view::painted_color;
+use super::saving::FakeDialog;
+use super::selection::click_item;
+use super::sheet_view::{painted_color, toolbar_area};
 use super::zooming::press_with_shortcut_key;
 
 const OVER_THE_TOP_LEFT: (i32, i32, u32, u32) = (-40, -30, 200, 100);
@@ -19,6 +22,19 @@ fn selected_over_the_top_left(dir: &TempDir, degrees: i32, zoom_outs: usize) -> 
         runner.sync_and_update();
     }
     runner
+}
+
+fn assert_close(actual: (f32, f32), expected: (f32, f32), degrees: i32) {
+    assert!(
+        (actual.0 - expected.0).abs() <= 1.5 && (actual.1 - expected.1).abs() <= 1.5,
+        "{degrees}: {actual:?} is not {expected:?}"
+    );
+}
+
+fn along_the_diagonal(from: (f32, f32), fixed: (f32, f32), length: f32) -> (f32, f32) {
+    let (dx, dy) = (from.0 - fixed.0, from.1 - fixed.1);
+    let ratio = length / dx.hypot(dy);
+    (from.0 + dx * ratio, from.1 + dy * ratio)
 }
 
 fn is_outside_the_sheet(runner: &TestingRunner, point: (f32, f32)) -> bool {
@@ -42,4 +58,54 @@ fn resize_handle_outside_the_sheet_is_drawn() {
 
         assert_eq!(color, HANDLE_COLOR, "{degrees}");
     }
+}
+
+// 台紙の外に出たリサイズのハンドルも、押して引ける。左上のハンドルを、対角線に沿って外へ25px引くと、ハンドルはポインターに付いて動き、反対の右下のハンドルは動かない。0度で縮めて表示した台紙と、30度でもっと縮めて表示した台紙で確かめる。
+#[test]
+fn resize_handle_outside_the_sheet_can_be_dragged() {
+    for (degrees, zoom_outs) in [(0, 1), (30, 2)] {
+        let dir = TempDir::new().unwrap();
+        let mut runner = selected_over_the_top_left(&dir, degrees, zoom_outs);
+        let pressed = handle_area(&runner, "左上のハンドル").center();
+        assert!(
+            is_outside_the_sheet(&runner, pressed),
+            "{degrees} {pressed:?}"
+        );
+        let fixed = handle_area(&runner, "右下のハンドル").center();
+        let to = along_the_diagonal(pressed, fixed, 25.);
+
+        drag(&mut runner, pressed, to);
+
+        assert_close(handle_area(&runner, "左上のハンドル").center(), to, degrees);
+        assert_close(
+            handle_area(&runner, "右下のハンドル").center(),
+            fixed,
+            degrees,
+        );
+    }
+}
+
+// 表示の範囲の外に出たリサイズのハンドルは、ツールバーの上に描かれない。ツールバーの高さに左上の角が来る画像を選択しても、そこに塗られる色は、選択する前と同じである。
+#[test]
+fn resize_handle_beyond_the_view_is_not_drawn_over_the_toolbar() {
+    let dir = TempDir::new().unwrap();
+    let probe = opened(
+        &dir,
+        two_color_file(&dir, Kind::Image, OVER_THE_TOP_LEFT, ""),
+        &FakeDialog::default(),
+    );
+    let screen = Screen::of(&probe);
+    let toolbar = toolbar_area(&probe).center();
+    let top_left = screen.at((0., 0.));
+    let y = ((toolbar.1 - top_left.1) / screen.scale).round() as i32;
+    let file = two_color_file(&dir, Kind::Image, (100, y, 200, 100), "");
+    let mut runner = opened(&dir, file, &FakeDialog::default());
+    let handle = Screen::of(&runner).at((100., y as f32));
+    let before = painted_color(&mut runner, handle);
+
+    click_item(&mut runner, 0);
+
+    assert!(handle_area(&runner, "左上のハンドル").contains(handle));
+    assert!(toolbar_area(&runner).contains(handle), "{handle:?}");
+    assert_eq!(painted_color(&mut runner, handle), before);
 }
