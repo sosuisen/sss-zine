@@ -148,7 +148,12 @@ fn entry_above(runner: &TestingRunner, label: &str, bottom: f32) -> Entry {
         entry.area.bottom() <= bottom,
         "the entry is below the window"
     );
-    assert!(entries.next().is_none(), "more than one entry");
+    // The open color panel has its own entries. They come after the entry of the field.
+    let is_panel_open = panel_part(runner, PANEL).is_some();
+    assert!(
+        is_panel_open || entries.next().is_none(),
+        "more than one entry"
+    );
     entry
 }
 
@@ -205,6 +210,14 @@ fn history_codes(runner: &TestingRunner) -> Vec<String> {
         let code = accessibility.builder.label()?.strip_prefix(HISTORY_COLOR)?;
         (accessibility.builder.role() == AccessibilityRole::Button).then(|| code.to_owned())
     })
+}
+
+fn close_the_panel(runner: &mut TestingRunner) {
+    click(runner, (50., 50.));
+    assert!(
+        panel_part(runner, PANEL).is_none(),
+        "the panel is still open"
+    );
 }
 
 fn pick_a_third_of_the_hues(runner: &mut TestingRunner) {
@@ -829,7 +842,7 @@ fn picking_a_color_over_a_text_that_is_no_color_gives_six_hex_digits() {
     assert!(text.bytes().all(|byte| byte.is_ascii_hexdigit()), "{text}");
 }
 
-// 色を選んでパネルを閉じると、選んだ色が色の履歴に入る。開き直したパネルで履歴の色を押すと、欄はその色になる。
+// 色を選んでから、パネルの外を押して閉じると、選んだ色が色の履歴に入る。開き直したパネルで履歴の色を押すと、欄はその色になる。
 #[test]
 fn a_color_picked_in_the_preview_enters_the_history_of_the_panel() {
     let mut runner = show();
@@ -837,7 +850,7 @@ fn a_color_picked_in_the_preview_enters_the_history_of_the_panel() {
     click(&mut runner, button);
     assert!(panel_part(&runner, HISTORY).is_none());
     pick_a_third_of_the_hues(&mut runner);
-    click(&mut runner, button);
+    close_the_panel(&mut runner);
     retype(&mut runner, "色", "0000ff");
 
     click(&mut runner, button);
@@ -872,7 +885,7 @@ fn a_new_preview_starts_with_an_empty_history() {
     let button = picker_button(&runner);
     click(&mut runner, button);
     pick_a_third_of_the_hues(&mut runner);
-    click(&mut runner, button);
+    close_the_panel(&mut runner);
 
     let mut next = show();
     click(&mut next, button);

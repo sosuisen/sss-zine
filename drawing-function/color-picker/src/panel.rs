@@ -138,6 +138,7 @@ impl Picking {
 pub struct ColorPanel {
     value: Color,
     on_change: EventHandler<Color>,
+    shows_eyedropper: bool,
     key: DiffKey,
 }
 
@@ -147,7 +148,17 @@ impl ColorPanel {
         Self {
             value,
             on_change: on_change.into(),
+            shows_eyedropper: true,
             key: DiffKey::None,
+        }
+    }
+
+    /// Returns the swatch whose panel has no eyedropper button.
+    #[must_use]
+    pub fn without_eyedropper(self) -> Self {
+        Self {
+            shows_eyedropper: false,
+            ..self
         }
     }
 }
@@ -211,7 +222,7 @@ impl Component for ColorPanel {
                 popup(
                     picking,
                     areas,
-                    (focuses, dropper),
+                    (focuses, dropper, self.shows_eyedropper),
                     (open, size),
                     (preview(), place),
                 )
@@ -242,7 +253,7 @@ struct Areas {
 fn popup(
     picking: Picking,
     Areas { drag, square, hue }: Areas,
-    (focuses, dropper): (ColorFocuses, PanelEyedropper),
+    (focuses, dropper, shows_eyedropper): (ColorFocuses, PanelEyedropper, bool),
     (mut open, mut size): (State<bool>, State<Option<Size2D>>),
     (preview, place): (Option<Area>, Option<Area>),
 ) -> Rect {
@@ -327,13 +338,14 @@ fn popup(
                         focus: focuses.fields[HEX_FIELD],
                         on_typed: EventHandler::new(move |color| picking.mix(color)),
                     },
-                    eyedropper_button(dropper, focuses.eyedropper, on_dropper_press),
+                    shows_eyedropper
+                        .then(|| eyedropper_button(dropper, focuses.eyedropper, on_dropper_press)),
                 ))
                 .maybe_child(history),
         )
 }
 
-fn hex_row(field: HexField, eyedropper: impl IntoElement) -> Rect {
+fn hex_row(field: HexField, eyedropper: Option<impl IntoElement>) -> Rect {
     rect()
         .horizontal()
         .width(Size::fill())
@@ -341,7 +353,7 @@ fn hex_row(field: HexField, eyedropper: impl IntoElement) -> Rect {
         .cross_align(Alignment::Center)
         .spacing(8.)
         .child(rect().width(Size::flex(1.)).child(field))
-        .child(eyedropper)
+        .maybe_child(eyedropper)
 }
 
 fn pick_square(picking: &Picking, area: Area, at: CursorPoint) {
