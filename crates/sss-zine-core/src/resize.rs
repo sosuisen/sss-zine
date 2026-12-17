@@ -48,6 +48,19 @@ impl ResizeHandle {
         Self::BottomLeft,
     ];
 
+    pub(crate) fn opposite(self) -> Self {
+        match self {
+            Self::TopLeft => Self::BottomRight,
+            Self::Top => Self::Bottom,
+            Self::TopRight => Self::BottomLeft,
+            Self::Right => Self::Left,
+            Self::BottomRight => Self::TopLeft,
+            Self::Bottom => Self::Top,
+            Self::BottomLeft => Self::TopRight,
+            Self::Left => Self::Right,
+        }
+    }
+
     fn horizontal(self) -> Side {
         match self {
             Self::TopLeft | Self::Left | Self::BottomLeft => Side::Start,
@@ -121,6 +134,11 @@ impl Frame {
     }
 
     pub(crate) fn handle_point(self, handle: ResizeHandle) -> (f32, f32) {
+        let (x, y) = self.point_of(handle);
+        (x as f32, y as f32)
+    }
+
+    pub(crate) fn point_of(self, handle: ResizeHandle) -> (f64, f64) {
         (
             along(self.x, self.width, handle.horizontal()),
             along(self.y, self.height, handle.vertical()),
@@ -140,13 +158,13 @@ impl Frame {
     }
 }
 
-fn along(start: Hundredths, length: Hundredths, side: Side) -> f32 {
+fn along(start: Hundredths, length: Hundredths, side: Side) -> f64 {
     let part = match side {
         Side::Start => 0.,
         Side::Middle => 0.5,
         Side::End => 1.,
     };
-    (start.pixels() + length.pixels() * part) as f32
+    start.pixels() + length.pixels() * part
 }
 
 fn step(from: Hundredths, to: f32) -> Hundredths {
