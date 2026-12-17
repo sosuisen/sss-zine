@@ -920,7 +920,7 @@ fn color_panel_of_a_drawing_has_no_opacity_and_shows_six_hex_digits() {
     assert_eq!(input(&runner, "HEX").text, "#112233");
 }
 
-// 描画の色の見本は、どこも、その色で塗られる。市松模様はない。
+// 描画の色の見本は、どこも、その色で塗られる。
 #[test]
 fn swatch_of_a_drawing_color_is_painted_with_the_plain_color() {
     let dir = TempDir::new().unwrap();
@@ -968,9 +968,9 @@ fn typed_six_hex_digits_become_the_drawing_color() {
     );
 }
 
-// 描画の色のパネルのHEXの欄に、不透明度を足した8桁を打っても、描画の色は変わらない。
+// 描画の色のパネルのHEXの欄に、不透明度を足した8桁を一度に入れても、描画の色は変わらない。
 #[test]
-fn typed_eight_hex_digits_leave_the_drawing_color() {
+fn eight_hex_digits_entered_at_once_leave_the_drawing_color() {
     let dir = TempDir::new().unwrap();
     put(dir.path(), "star.wasm", PROBE);
     let saved = file_with_drawing(dir.path(), "112233");
