@@ -571,7 +571,7 @@ fn frame_of_an_invisible_object_is_shown() {
     assert_eq!(painted_color(&mut runner, below_the_object), FRAME_COLOR);
 }
 
-// オブジェクトパネルのサムネイルには、不透明度が効かない。0%の画像も、サムネイルでは、その色で見える。サムネイルの絵は、左に寄っている。
+// オブジェクトパネルのサムネイルには、不透明度が効かない。0%の画像も、サムネイルでは、その色で見える。
 #[test]
 fn thumbnail_shows_an_invisible_object_as_it_is() {
     let dir = TempDir::new().unwrap();

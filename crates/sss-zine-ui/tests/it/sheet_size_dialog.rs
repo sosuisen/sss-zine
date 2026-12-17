@@ -5,6 +5,7 @@ use freya_testing::prelude::*;
 use tempfile::TempDir;
 
 use super::SHORTCUT_KEY;
+use super::sheet_view::has_sheet_size;
 use super::sheet_view::{
     Area, area_of, cancelled_dialogs, label_area, painted_color, start_new_sheet,
 };
@@ -173,7 +174,7 @@ fn sheet_size_dialog_is_shown_after_new_sheet_is_pressed() {
 
     assert!(has_label(&runner, DIALOG_TITLE));
     assert!(has_label(&runner, CREATE));
-    assert!(!has_label(&runner, "1192px × 1684px"));
+    assert!(!has_sheet_size(&runner, 1192, 1684));
     assert!(!has_label(&runner, "新規作成"));
     assert!(!has_label(&runner, "保存したファイルを開く"));
 }
@@ -209,7 +210,7 @@ fn create_button_closes_the_dialog_and_shows_the_sheet() {
     click_label(&mut runner, CREATE);
 
     assert!(!has_label(&runner, DIALOG_TITLE));
-    assert!(has_label(&runner, "1192px × 1684px"));
+    assert!(has_sheet_size(&runner, 1192, 1684));
 }
 
 // ダイアログには、前回のサイズが入力されている。
@@ -221,7 +222,7 @@ fn dialog_starts_with_the_last_sheet_size() {
 
     click_label(&mut runner, CREATE);
 
-    assert!(has_label(&runner, "640px × 480px"));
+    assert!(has_sheet_size(&runner, 640, 480));
 }
 
 // 台紙を作ると、そのサイズが設定のフォルダーに保存される。次の起動では、ダイアログにそのサイズが入力されている。
@@ -250,7 +251,7 @@ fn sheet_is_shown_even_when_the_settings_cannot_be_saved() {
 
     click_label(&mut runner, CREATE);
 
-    assert!(has_label(&runner, "1192px × 1684px"));
+    assert!(has_sheet_size(&runner, 1192, 1684));
 }
 
 // 入力欄に打った数が、台紙のサイズになる。1192の後ろに0を打つと、横は11920pxになる。
@@ -262,7 +263,7 @@ fn typed_width_becomes_the_width_of_the_sheet() {
     type_into_width(&mut runner, "0");
     click_label(&mut runner, CREATE);
 
-    assert!(has_label(&runner, "11920px × 1684px"));
+    assert!(has_sheet_size(&runner, 11920, 1684));
 }
 
 // 入力が台紙サイズとして正しくないとき、その理由が表示され、「作成」を押しても台紙は作られない。1192の後ろに00を打つと、横は上限を超える。
@@ -375,7 +376,7 @@ fn choosing_a_preset_replaces_an_input_that_is_not_a_sheet_size() {
     assert!(!has_label(&runner, INVALID));
     click_label(&mut runner, CREATE);
 
-    assert!(has_label(&runner, "1000px × 1000px"));
+    assert!(has_sheet_size(&runner, 1000, 1000));
 }
 
 // 台紙の画面では、台紙のサイズの表示が、ウィンドウの中に見えている。台紙がウィンドウより大きくても、見えている。
@@ -386,7 +387,7 @@ fn size_of_the_sheet_is_visible_in_the_window() {
 
     click_label(&mut runner, CREATE);
 
-    let (x, y) = label_center(&runner, "1192px × 1684px").unwrap();
+    let (x, y) = label_center(&runner, "1192px").unwrap();
     assert!((0. ..1024.).contains(&x), "x = {x}");
     assert!((0. ..768.).contains(&y), "y = {y}");
 }
@@ -493,7 +494,7 @@ fn pressing_create_twice_before_a_redraw_does_not_panic() {
     settle(&mut runner);
 
     assert!(!has_label(&runner, DIALOG_TITLE));
-    assert!(has_label(&runner, "1192px × 1684px"));
+    assert!(has_sheet_size(&runner, 1192, 1684));
 }
 
 // 台紙サイズのダイアログには、「作成」の下に「キャンセル」のボタンがある。

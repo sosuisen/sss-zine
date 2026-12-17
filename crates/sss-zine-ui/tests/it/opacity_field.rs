@@ -11,7 +11,7 @@ use super::object_opacity::{
 use super::object_panel::panel_area;
 use super::saving::FakeDialog;
 use super::selection::click_item;
-use super::sheet_view::{Area, area_of};
+use super::sheet_view::{Area, area_of, assert_near};
 use super::text::{items, labelled_areas};
 
 const OPACITY: &str = "不透明度";
@@ -180,7 +180,7 @@ fn item_shows_the_opacity_and_the_blend_mode_above_its_name() {
     }
 }
 
-// 項目の、サムネイル、1行目、2行目は、上から順に、重ならずに並ぶ。「削除」のボタンは2行目の右にあり、1行目とは重ならない。
+// 項目の1行目と2行目は、サムネイルの右に、上から順に、重ならずに並ぶ。「削除」のボタンは1行目の右の端にあり、2行目とは重ならない。
 #[test]
 fn thumbnail_lines_and_delete_button_of_an_item_do_not_overlap() {
     let dir = TempDir::new().unwrap();
@@ -193,15 +193,23 @@ fn thumbnail_lines_and_delete_button_of_an_item_do_not_overlap() {
 
     let thumbnail = inside(&runner, THUMBNAIL, item);
     let delete = inside(&runner, DELETE, item);
-    assert_apart_vertically(thumbnail, opacity.area);
+    for line in [&opacity.area, &name.area] {
+        assert!(thumbnail.right() <= line.left, "{thumbnail:?} {line:?}");
+    }
     assert_apart_vertically(opacity.area, name.area);
-    assert_apart_vertically(opacity.area, delete);
+    assert_apart_vertically(delete, name.area);
+    let middle = delete.center().1;
     assert!(
-        name.area.right() <= delete.left,
-        "{name:?} {delete:?}",
-        name = name.area
+        opacity.area.top <= middle && middle <= opacity.area.bottom(),
+        "{delete:?} {opacity:?}",
+        opacity = opacity.area
     );
-    assert!(delete.right() <= item.right(), "{delete:?} {item:?}");
+    assert!(
+        opacity.area.right() <= delete.left,
+        "{opacity:?} {delete:?}",
+        opacity = opacity.area
+    );
+    assert_near(item.right() - delete.right(), 8.);
 }
 
 // 開いた直後の台紙で、不透明度の欄から不透明度を変えると、保存していない変更になり、「保存」を押せるようになる。
@@ -246,7 +254,9 @@ fn text_of_the_object_panel_is_thirteen_px() {
         .find(|area| !panel.contains(area.center()))
         .expect("missing a label outside the panel");
 
-    for text in [TITLE, "%", "°", "台紙", "600px × 400px", "100%", "－", "＋"] {
+    for text in [
+        TITLE, "%", "°", "台紙", "W:", "H:", "600px", "400px", "100%", "－", "＋",
+    ] {
         let inside: Vec<Area> = label_areas(&runner, text)
             .into_iter()
             .filter(|area| panel.contains(area.center()))
