@@ -26,6 +26,7 @@ struct Session {
 pub(crate) struct Eyedropper {
     session: State<Option<Session>>,
     hovered: State<Option<RgbColor>>,
+    sight: State<Sight>,
 }
 
 impl Eyedropper {
@@ -33,11 +34,12 @@ impl Eyedropper {
         Self {
             session: use_state(|| None),
             hovered: use_state(|| None),
+            sight: use_state(Sight::default),
         }
     }
 
-    pub(crate) fn provide(self) {
-        use_provide_context(move || self);
+    pub(crate) fn provide(self) -> Self {
+        use_provide_context(move || self)
     }
 
     pub(crate) fn is_picking(self) -> bool {
@@ -52,8 +54,9 @@ impl Eyedropper {
         }
     }
 
-    pub(crate) fn pick_layer(self, sight: &Sight, sheet: Option<Area>) -> Option<Rect> {
-        let (watcher, hoverer, taker) = (sight.clone(), sight.clone(), sight.clone());
+    pub(crate) fn pick_layer(self, sheet: Option<Area>) -> Option<Rect> {
+        let sight = self.sight.peek().clone();
+        let (watcher, hoverer, taker) = (sight.clone(), sight.clone(), sight);
         let mut hovered = self.hovered;
         self.is_picking().then(|| {
             rect()
@@ -143,7 +146,7 @@ impl PanelEyedropper {
 }
 
 #[derive(Clone, Default)]
-pub(crate) struct Sight(Rc<RefCell<Option<Seen>>>);
+struct Sight(Rc<RefCell<Option<Seen>>>);
 
 impl Sight {
     fn look(&self, context: &mut FillRenderContext, sheet: Option<Area>) {
