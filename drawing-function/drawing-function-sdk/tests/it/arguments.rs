@@ -10,7 +10,7 @@ fn reads_the_value_of_each_type_by_its_name() {
     assert_eq!(arguments::integer(&values, "count"), Some(3));
     assert_eq!(arguments::float(&values, "scale"), Some(2.5));
     assert_eq!(arguments::choice(&values, "line"), Some("dashed"));
-    assert_eq!(arguments::color(&values, "fill"), Color::parse("0a1b2cff"));
+    assert_eq!(arguments::color(&values, "fill"), Color::parse("0a1b2c"));
     assert_eq!(arguments::seed(&values, "seed"), Some(Seed(42)));
 }
 

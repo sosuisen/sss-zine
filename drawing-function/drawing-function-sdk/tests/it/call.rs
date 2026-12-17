@@ -38,7 +38,7 @@ fn draw_reads_the_arguments_and_gives_the_svg_of_the_drawing_function() {
 
     assert_eq!(
         svg,
-        r##"<svg xmlns="http://www.w3.org/2000/svg" width="30" height="10" viewBox="0 0 30 10"><rect width="30" height="10" fill="#0a1b2cff" data-line="dashed" data-scale="2.5" data-seed="42"/></svg>"##
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="30" height="10" viewBox="0 0 30 10"><rect width="30" height="10" fill="#0a1b2c" data-line="dashed" data-scale="2.5" data-seed="42"/></svg>"##
     );
 }
 

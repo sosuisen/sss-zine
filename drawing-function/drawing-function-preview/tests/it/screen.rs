@@ -273,7 +273,7 @@ fn each_entry_is_under_its_label_inside_the_column_and_starts_with_the_default()
     let count = entry(&runner, "数");
     assert_eq!(count.text, "5");
     assert_eq!(entry(&runner, "倍率").text, "1.5");
-    assert_eq!(entry(&runner, "色").text, "ff0000ff");
+    assert_eq!(entry(&runner, "色").text, "ff0000");
     assert_eq!(entry(&runner, "ゆらぎ").text, "0");
     assert!(label_area(&runner, "数").bottom() <= count.area.top);
     assert!(count.area.bottom() <= label_area(&runner, "倍率").top);
@@ -612,9 +612,9 @@ fn pressing_keep_draws_again_without_a_frame_size() {
 fn changing_an_entry_draws_the_picture_again() {
     let mut runner = show();
 
-    retype(&mut runner, "色", "00ff00ff");
+    retype(&mut runner, "色", "00ff00");
 
-    assert_eq!(entry(&runner, "色").text, "00ff00ff");
+    assert_eq!(entry(&runner, "色").text, "00ff00");
     assert_eq!(painted_color(&mut runner, (40., 40.)), GREEN);
 }
 
@@ -763,16 +763,15 @@ fn the_button_of_the_color_picker_beside_the_color_entry_shows_the_color_of_the_
     assert!(button.0 <= WINDOW.0);
     assert_eq!(painted_color(&mut runner, button), RED);
 
-    retype(&mut runner, "色", "00ff00ff");
+    retype(&mut runner, "色", "00ff00");
 
     assert_eq!(painted_color(&mut runner, button), GREEN);
 }
 
-// 色を選ぶ部品のボタンを押すと、窓の中に、色を選ぶ面が開く。色相の帯を押すと、欄の色が、その色相になる。不透明度の2桁は変わらない。
+// 色を選ぶ部品のボタンを押すと、窓の中に、色を選ぶ面が開く。色相の帯を押すと、欄の色が、その色相の6桁になる。
 #[test]
-fn picking_a_hue_in_the_color_picker_changes_the_entry_and_keeps_its_opacity() {
+fn picking_a_hue_in_the_color_picker_changes_the_entry_to_six_digits_of_that_hue() {
     let mut runner = show();
-    retype(&mut runner, "色", "ff000080");
     assert!(sized_area(&runner, HUE_BAR).is_none());
 
     let button = picker_button(&runner);
@@ -781,7 +780,7 @@ fn picking_a_hue_in_the_color_picker_changes_the_entry_and_keeps_its_opacity() {
     assert!(hue.left >= 0. && hue.right() <= WINDOW.0 && hue.bottom() <= WINDOW.1);
     click(&mut runner, (hue.left + hue.width / 3., hue.center().1));
 
-    assert_eq!(entry(&runner, "色").text, "00ff0080");
+    assert_eq!(entry(&runner, "色").text, "00ff00");
     assert!(sized_area(&runner, HUE_BAR).is_some());
 }
 
@@ -789,7 +788,7 @@ fn picking_a_hue_in_the_color_picker_changes_the_entry_and_keeps_its_opacity() {
 #[test]
 fn the_color_picker_starts_from_the_color_typed_into_the_entry() {
     let mut runner = show();
-    retype(&mut runner, "色", "0000ffff");
+    retype(&mut runner, "色", "0000ff");
 
     let button = picker_button(&runner);
     click(&mut runner, button);
@@ -799,12 +798,12 @@ fn the_color_picker_starts_from_the_color_typed_into_the_entry() {
     let text = entry(&runner, "色").text;
     let channel = |at: usize| u8::from_str_radix(&text[at..at + 2], 16).unwrap();
     assert!(channel(4) >= 0xf0 && channel(0) <= 0x20, "{text}");
-    assert_eq!(&text[6..], "ff");
+    assert_eq!(text.len(), 6, "{text}");
 }
 
-// 色にならない文字の欄でも、色を選べる。選んだ色は、不透明になる。
+// 色にならない文字の欄でも、色を選べる。欄は、16進数の6桁になる。
 #[test]
-fn picking_a_color_over_a_text_that_is_no_color_gives_an_opaque_color() {
+fn picking_a_color_over_a_text_that_is_no_color_gives_six_hex_digits() {
     let mut runner = show();
     retype(&mut runner, "色", "abc");
 
@@ -814,8 +813,8 @@ fn picking_a_color_over_a_text_that_is_no_color_gives_an_opaque_color() {
     click(&mut runner, (hue.left + hue.width / 3., hue.center().1));
 
     let text = entry(&runner, "色").text;
-    assert_eq!(text.len(), 8, "{text}");
-    assert_eq!(&text[6..], "ff");
+    assert_eq!(text.len(), 6, "{text}");
+    assert!(text.bytes().all(|byte| byte.is_ascii_hexdigit()), "{text}");
 }
 
 // 選択の一覧では、今の項目だけに、色が付く。

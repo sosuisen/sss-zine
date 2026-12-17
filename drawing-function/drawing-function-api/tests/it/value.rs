@@ -20,7 +20,7 @@ fn each_type() -> Vec<FieldType> {
             default: "round".to_string(),
         },
         FieldType::Color {
-            default: "FFD700FF".to_string(),
+            default: "FFD700".to_string(),
         },
         FieldType::Seed { default: Some(7) },
     ]
@@ -40,7 +40,7 @@ fn the_default_value_has_the_case_of_the_field_type() {
             Value::Integer(5),
             Value::Float(1.0),
             Value::Choice("round".to_string()),
-            Value::Color("FFD700FF".to_string()),
+            Value::Color("FFD700".to_string()),
             Value::Seed(7),
         ]
     );
@@ -116,15 +116,15 @@ fn a_choice_is_accepted_only_when_it_is_the_value_of_an_item() {
     assert!(!choice.accepts(&Value::Choice("sharp".to_string())));
 }
 
-// colorは、16進数8桁だけが受け付けられる。大文字と小文字を区別しない。
+// colorは、16進数6桁だけが受け付けられる。大文字と小文字を区別しない。不透明度を足した8桁は受け付けられない。
 #[test]
-fn a_color_is_accepted_only_as_eight_hex_digits() {
+fn a_color_is_accepted_only_as_six_hex_digits() {
     let color = FieldType::Color {
-        default: "00000000".to_string(),
+        default: "000000".to_string(),
     };
 
-    assert!(color.accepts(&Value::Color("ffd700FF".to_string())));
-    for bad in ["FFD700F", "FFD700FF0", "FFD700FG", "#FFD700F"] {
+    assert!(color.accepts(&Value::Color("ffd7AB".to_string())));
+    for bad in ["FFD70", "FFD7000", "FFD700FF", "FFD70G", "#FFD70"] {
         assert!(!color.accepts(&Value::Color(bad.to_string())), "{bad}");
     }
 }
