@@ -21,6 +21,16 @@ pub(crate) fn widest_sample_space(
         )
 }
 
+pub(crate) fn line_sample_space(mut height: State<f32>) -> Rect {
+    rect().height(Size::px(0.)).overflow(Overflow::Clip).child(
+        rect()
+            .on_sized(move |event: Event<SizedEventData>| {
+                height.set_if_modified(event.area.height());
+            })
+            .child(hidden_label("0")),
+    )
+}
+
 pub(crate) fn hidden_label(text: impl Into<String>) -> Label {
     label()
         .a11y_builder(|node| node.set_hidden())

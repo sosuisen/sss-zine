@@ -5,7 +5,7 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 use crate::{
     CONTROL_BORDER_COLOR, PressedInside,
     font_family_menu::{CURRENT_ROW_COLOR, ListRoom, ROW_HEIGHT},
-    sample_width::{hidden_label, widest_sample_space},
+    sample_width::{hidden_label, line_sample_space, widest_sample_space},
 };
 
 const SIDE_PADDING: f32 = 10.;
@@ -37,6 +37,7 @@ impl Component for BlendMenu {
         let inside = use_hook(PressedInside::default);
         let mut button_span = use_state(|| None::<(f32, f32)>);
         let width = use_state(|| 0.);
+        let line = use_state(|| 0.);
         let names = BlendMode::ALL.map(|blend| hidden_label(blend_name(blend)).into_element());
         let window_height = Platform::get().current_window().root_size.read().height;
         let chooser = Chooser {
@@ -49,9 +50,10 @@ impl Component for BlendMenu {
                 button_span.set_if_modified(Some((event.area.min_y(), event.area.max_y())));
             })
             .child(widest_sample_space(width, SIDE_PADDING, names))
+            .child(line_sample_space(line))
             .child(menu_button(
                 selected,
-                (focus, *width.read()),
+                (focus, (*width.read(), *line.read())),
                 inside.clone(),
             ))
             .maybe(is_focused, |el| {
@@ -88,7 +90,7 @@ impl Chooser {
 
 fn menu_button(
     selected: Option<BlendMode>,
-    (focus, width): (AccessibilityId, f32),
+    (focus, (width, line)): (AccessibilityId, (f32, f32)),
     inside: PressedInside,
 ) -> Rect {
     let shown = selected.map(blend_name).unwrap_or_default();
@@ -101,6 +103,10 @@ fn menu_button(
         .a11y_alt(shown)
         .width(Size::px(width))
         .padding((MENU_PADDING, SIDE_PADDING))
+        .maybe(line > 0., |el| {
+            el.height(Size::px(line + 2. * MENU_PADDING))
+                .main_align(Alignment::Center)
+        })
         .background(if is_enabled {
             ENABLED_BACKGROUND
         } else {
