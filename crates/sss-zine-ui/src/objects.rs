@@ -100,8 +100,20 @@ pub(crate) fn object_layer(index: usize) -> i16 {
 pub(crate) const SELECTION_COLOR: (u8, u8, u8) = (0, 120, 255);
 
 pub(crate) fn selection_frame(object: &Object, scale: f32, layer: i16) -> Rect {
+    frame_box(object, scale, layer).a11y_alt("選択の枠")
+}
+
+pub(crate) fn selection_line(object: &Object, scale: f32, layer: i16) -> Rect {
+    frame_box(object, scale, layer).border(
+        Border::new()
+            .fill(SELECTION_COLOR)
+            .width(2.)
+            .alignment(BorderAlignment::Outer),
+    )
+}
+
+fn frame_box(object: &Object, scale: f32, layer: i16) -> Rect {
     rect()
-        .a11y_alt("選択の枠")
         .layer(layer)
         .position(
             Position::new_absolute()
@@ -110,12 +122,6 @@ pub(crate) fn selection_frame(object: &Object, scale: f32, layer: i16) -> Rect {
         )
         .width(Size::px(object.width() as f32 * scale))
         .height(Size::px(object.height() as f32 * scale))
-        .border(
-            Border::new()
-                .fill(SELECTION_COLOR)
-                .width(2.)
-                .alignment(BorderAlignment::Outer),
-        )
 }
 
 const HANDLE_SIZE: f32 = 8.;
