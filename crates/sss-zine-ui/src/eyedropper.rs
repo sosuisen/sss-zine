@@ -151,7 +151,10 @@ impl Sight {
         let RenderTarget::Background { canvas, .. } = &context.target else {
             return;
         };
-        let scale = context.scale_factor as f32;
+        self.see(canvas, sheet, context.scale_factor as f32);
+    }
+
+    fn see(&self, canvas: &Canvas, sheet: Option<Area>, scale: f32) {
         *self.0.borrow_mut() = sheet.and_then(|sheet| Seen::read(canvas, sheet, scale));
     }
 
