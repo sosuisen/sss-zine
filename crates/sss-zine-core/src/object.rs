@@ -125,13 +125,27 @@ impl Object {
     }
 
     fn turned_by(&self, point: (f32, f32), degrees: f64) -> (f32, f32) {
+        let (x, y) = self.turned_exactly((f64::from(point.0), f64::from(point.1)), degrees);
+        (x as f32, y as f32)
+    }
+
+    fn turned_exactly(&self, point: (f64, f64), degrees: f64) -> (f64, f64) {
         let center = (self.x() + self.width() / 2., self.y() + self.height() / 2.);
         let (sin, cos) = degrees.to_radians().sin_cos();
-        let (dx, dy) = (f64::from(point.0) - center.0, f64::from(point.1) - center.1);
+        let (dx, dy) = (point.0 - center.0, point.1 - center.1);
         (
-            (center.0 + dx * cos - dy * sin) as f32,
-            (center.1 + dx * sin + dy * cos) as f32,
+            center.0 + dx * cos - dy * sin,
+            center.1 + dx * sin + dy * cos,
         )
+    }
+
+    /// Returns the point that stays where it is on the sheet while `handle` is dragged, in
+    /// pixels of the sheet, without rounding.
+    ///
+    /// It is the point of the frame opposite to the handle, turned by the angle of the object.
+    pub fn fixed_point(&self, handle: ResizeHandle) -> (f64, f64) {
+        let point = self.frame().point_of(handle.opposite());
+        self.turned_exactly(point, self.rotation().degrees())
     }
 
     /// Returns the point of a handle on the frame, in pixels of the sheet.
