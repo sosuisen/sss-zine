@@ -327,10 +327,8 @@ fn pressing_select_twice_before_a_redraw_asks_once() {
 fn pressing_select_while_the_placements_are_shown_does_not_panic() {
     let dir = TempDir::new().unwrap();
     let (dialog, mut runner) = choose_file(&dir, (100, 50), RED);
-    let select_down = mouse_at(&runner, MouseEventName::MouseDown, SELECT);
-    let select_up = mouse_at(&runner, MouseEventName::MouseUp, SELECT);
 
-    send_in_one_batch(&mut runner, vec![select_down, select_up]);
+    click_label(&mut runner, SELECT);
 
     assert_eq!(dialog.background_asked(), 1);
 }
