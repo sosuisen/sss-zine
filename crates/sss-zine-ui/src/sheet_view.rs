@@ -865,6 +865,15 @@ fn sheet_area(
                             scale,
                             object_layer(sheet.objects().len() + 1),
                         ))
+                        .maybe_child(model.selected_object().map(|object| {
+                            let layer =
+                                object_layer(sheet.objects().len() + 1 + ResizeHandle::ALL.len());
+                            rotate_handle(object, scale, layer).on_pointer_down(
+                                move |event: Event<PointerEventData>| {
+                                    view.on_rotate_down(&event);
+                                },
+                            )
+                        }))
                 }),
         )
         .maybe_child(
@@ -952,13 +961,7 @@ fn sheet_rect(
             model,
             scale,
             sheet.objects().len() + 1,
-        ))
-        .maybe_child(selected_object.map(|object| {
-            let layer = object_layer(sheet.objects().len() + 1 + ResizeHandle::ALL.len());
-            rotate_handle(object, scale, layer)
-                .on_pointer_down(move |event: Event<PointerEventData>| view.on_rotate_down(&event))
-                .into_element()
-        }));
+        ));
     if *view.is_file_over.read() {
         sheet_rect.border(
             Border::new()
