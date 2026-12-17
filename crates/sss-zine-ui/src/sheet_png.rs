@@ -32,8 +32,8 @@ fn draw_scaled(sheet: Sheet, scale: f32) -> Option<Vec<u8>> {
         let (mut runner, ()) = TestingRunner::new(
             move || sheet_picture(&sheet, &handles, scale),
             (
-                (size.width() as f32 * scale).round(),
-                (size.height() as f32 * scale).round(),
+                (size.width() as f32 * scale).round().max(1.),
+                (size.height() as f32 * scale).round().max(1.),
             )
                 .into(),
             |_| (),
