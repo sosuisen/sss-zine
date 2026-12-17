@@ -890,7 +890,7 @@ fn a_color_picked_again_moves_to_the_front_of_the_history_once() {
     assert_eq!(history_codes(&runner), ["#00ff00", "#0000ff"]);
 }
 
-// 色相の帯は、左から右へ、色相の順に塗られる。帯のまん中は、シアンである。
+// 色相の帯のまん中は、シアンに塗られる。
 #[test]
 fn the_middle_of_the_hue_bar_is_cyan() {
     let mut runner = show();
