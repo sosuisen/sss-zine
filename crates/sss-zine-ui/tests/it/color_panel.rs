@@ -454,3 +454,43 @@ fn only_red_green_and_blue_have_sliders() {
         .collect();
     assert_eq!(with_slider, ["R", "G", "B"]);
 }
+
+// 四角の中を押すと、つまみの白い輪は、押した所のまわりに描かれる。
+#[test]
+fn knob_of_the_square_is_drawn_where_the_color_is_picked() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    let swatch = button_area(&runner, TEXT_COLOR);
+    click(&mut runner, swatch.center());
+    let at = square_at(&runner, (0.75, 0.25));
+
+    click(&mut runner, at);
+
+    let ring = super::sheet_view::painted_color(&mut runner, (at.0 + 5., at.1));
+    assert!(ring.iter().all(|part| *part > 200), "{ring:?}");
+    let away = super::sheet_view::painted_color(&mut runner, (at.0 + 20., at.1));
+    assert!(away[1] < 120 && away[2] < 120, "{away:?}");
+}
+
+// Rのスライダーの帯は、左の端が赤のない今の色、右の端が赤のいっぱいの今の色である。
+#[test]
+fn bar_of_the_red_slider_runs_from_no_red_to_full_red_of_the_color() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    let swatch = button_area(&runner, TEXT_COLOR);
+    click(&mut runner, swatch.center());
+
+    type_in_panel(&mut runner, HEX, "804020");
+
+    let slider = slider_area(&runner, "Rのスライダー");
+    let y = slider.center().1;
+    let left = super::sheet_view::painted_color(&mut runner, (slider.left + 3., y));
+    let right = super::sheet_view::painted_color(&mut runner, (slider.right() - 3., y));
+    assert!(left[0] < 30 && right[0] > 225, "{left:?} {right:?}");
+    for end in [left, right] {
+        assert!(
+            end[1].abs_diff(64) < 12 && end[2].abs_diff(32) < 12,
+            "{end:?}"
+        );
+    }
+}
