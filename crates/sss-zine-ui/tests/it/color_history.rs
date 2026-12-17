@@ -179,23 +179,26 @@ fn pressed_history_color_becomes_the_text_color_and_the_newest_of_the_history() 
     assert_eq!(history_codes(&runner), ["#0000ff", "#804020"]);
 }
 
-// HEXの欄からTabで履歴の色に移り、Enterを押すと、文字の色はその色になる。
+// HEXの欄からTabで履歴の色に移り、EnterかSpaceを押すと、文字の色はその色になる。パネルは開いたままである。
 #[test]
 fn history_color_is_pressed_with_the_keyboard() {
-    let dir = TempDir::new().unwrap();
-    let mut runner = show_with_history(&dir, &["#804020"]);
-    press_button(&mut runner, TEXT_COLOR);
-    let hex = input(&runner, HEX).area;
-    click_into_field(&mut runner, hex.center());
+    for key in [Key::Named(NamedKey::Enter), Key::Character(" ".to_owned())] {
+        let dir = TempDir::new().unwrap();
+        let mut runner = show_with_history(&dir, &["#804020"]);
+        press_button(&mut runner, TEXT_COLOR);
+        let hex = input(&runner, HEX).area;
+        click_into_field(&mut runner, hex.center());
 
-    runner.press_key(Key::Named(NamedKey::Tab));
-    wait_until(&mut runner, "the focus on the history color", |runner| {
-        focused_name(runner).as_deref() == Some("履歴の色 #804020")
-    });
-    runner.press_key(Key::Named(NamedKey::Enter));
-    settle(&mut runner);
+        runner.press_key(Key::Named(NamedKey::Tab));
+        wait_until(&mut runner, "the focus on the history color", |runner| {
+            focused_name(runner).as_deref() == Some("履歴の色 #804020")
+        });
+        runner.press_key(key.clone());
+        settle(&mut runner);
 
-    assert_eq!(input(&runner, TEXT_COLOR_CODE).text, "#804020");
+        assert_eq!(input(&runner, TEXT_COLOR_CODE).text, "#804020", "{key:?}");
+        assert_eq!(input(&runner, HEX).text, "#804020", "{key:?}");
+    }
 }
 
 // 文字の色のパネルで色を選んでも、パネルが開いている間は、履歴に入らない。パネルの外を押して閉じると、その色が履歴に入り、設定のファイルに書かれる。次の色を選んで見本のボタンで閉じると、その色がいちばん新しい所に入る。
