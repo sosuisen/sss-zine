@@ -98,3 +98,37 @@ fn many_moves_in_one_drag_do_not_pile_up_the_rounding() {
     );
     assert!(moved <= 0.0071, "{moved}");
 }
+
+fn resize_keeping_ratio(
+    model: &mut Model,
+    handle: ResizeHandle,
+    to: (f64, f64),
+    fixed: (f64, f64),
+    ratio: (f64, f64),
+) {
+    model
+        .selected_image_mut()
+        .expect("an image is selected")
+        .handle(ImageSelectedEvent::Resized {
+            handle,
+            x: to.0 as f32,
+            y: to.1 as f32,
+            ratio,
+            fixed,
+        });
+}
+
+// 30度回した画像の角のハンドルで比を保つリサイズをすると、画像の向きに沿って、遠くへ届いたほうに合わせて、比を保って大きくなる。向かいの角は動かない。20x10の画像の右下のハンドルを、向きに沿って右へ41、下へ15の所に引くと、41x20.5になる。
+#[test]
+fn ratio_kept_resize_of_a_turned_image_follows_its_angle() {
+    let mut model = turned_image(300);
+    let fixed = first_object(&model).fixed_point(ResizeHandle::BottomRight);
+
+    let to = along_the_turn(fixed, 30., 41., 15.);
+    resize_keeping_ratio(&mut model, ResizeHandle::BottomRight, to, fixed, (20., 10.));
+
+    let image = first_object(&model);
+    assert_eq!((image.width(), image.height()), (41., 20.5));
+    let moved = distance(image.fixed_point(ResizeHandle::BottomRight), fixed);
+    assert!(moved <= 0.0071, "{moved}");
+}
