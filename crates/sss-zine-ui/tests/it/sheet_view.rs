@@ -147,7 +147,7 @@ pub(super) fn start_with_frame(
     frame: WindowFrame,
 ) -> TestingRunner {
     let families = FontFamilies::new(FONT_FAMILIES.map(str::to_owned));
-    start_with_infra(
+    let mut runner = start_with_infra(
         (Infra::new(settings_dir), None, Some(frame)),
         (window, 1.),
         cancelled_dialogs(),
@@ -155,7 +155,9 @@ pub(super) fn start_with_frame(
         Clock::system(),
         AppExit::platform(),
         None,
-    )
+    );
+    runner.sync_and_update();
+    runner
 }
 
 pub(super) fn start_opening(
