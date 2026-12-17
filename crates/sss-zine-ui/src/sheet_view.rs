@@ -112,6 +112,7 @@ impl Component for SheetView {
             panel_drag,
             display_scale,
             editing,
+            eyedropper: self.eyedropper,
         };
 
         rect()
@@ -396,6 +397,7 @@ struct SheetViewState {
     panel_drag: State<Option<PanelDrag>>,
     display_scale: State<f64>,
     editing: TextEditing,
+    eyedropper: Eyedropper,
 }
 
 #[derive(Clone, Copy)]
@@ -449,6 +451,12 @@ impl SheetViewState {
             .peek()
             .model()
             .sheet_point(location_of(event), origin)
+    }
+
+    fn framed_object(self, model: &Model) -> Option<&Object> {
+        model
+            .selected_object()
+            .filter(|_| !self.eyedropper.is_picking())
     }
 
     fn shown_sheet(self, model: &Model) -> Option<Area> {
@@ -886,7 +894,7 @@ fn sheet_area(
                             scale,
                             object_layer(sheet.objects().len() + 1),
                         ))
-                        .maybe_child(model.selected_object().map(|object| {
+                        .maybe_child(view.framed_object(model).map(|object| {
                             let layer =
                                 object_layer(sheet.objects().len() + 1 + ResizeHandle::ALL.len());
                             rotate_handle(object, scale, layer).on_pointer_down(
@@ -961,7 +969,7 @@ fn sheet_rect(
                 }
             }
         }))
-        .maybe_child(selected_object.map(|object| {
+        .maybe_child(view.framed_object(model).map(|object| {
             let frame = selection_frame(object, scale, object_layer(sheet.objects().len()));
             let frame = match object {
                 Object::Text(text) => {
@@ -1017,8 +1025,8 @@ fn grab_strips(
     scale: f32,
     layer: i16,
 ) -> Vec<Element> {
-    let Some(object) = model
-        .selected_object()
+    let Some(object) = view
+        .framed_object(model)
         .filter(|object| object.as_text().is_some())
     else {
         return Vec::new();
@@ -1053,7 +1061,7 @@ fn grab_strips(
 }
 
 fn resize_handles(view: SheetViewState, model: &Model, scale: f32, bottom: usize) -> Vec<Element> {
-    let Some(object) = model.selected_object() else {
+    let Some(object) = view.framed_object(model) else {
         return Vec::new();
     };
     shown_handles(object.width(), object.height(), scale)
