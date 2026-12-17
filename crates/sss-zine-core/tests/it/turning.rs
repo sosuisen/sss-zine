@@ -110,3 +110,13 @@ fn turning_with_the_handle_forgets_a_failed_save() {
 
     assert!(!model.has_save_failed());
 }
+
+// 差がとても大きくても、角度は、一回りした分を除いて、正しく範囲に収まる。向きが30度で、差が-3,600,000,000度なら、角度は30度である。
+#[test]
+fn huge_offset_still_wraps_into_the_range() {
+    let mut model = turned_image(0);
+
+    turn_toward(&mut model, point_toward(30.), -3.6e9, false);
+
+    assert_eq!(first_object(&model).rotation().tenths(), 300);
+}
