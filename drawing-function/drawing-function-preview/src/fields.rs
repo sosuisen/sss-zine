@@ -9,7 +9,6 @@ const SPACING: f32 = 4.;
 const RANGE_SPACING: f32 = 8.;
 const RANGE_SIZE: f32 = 13.;
 const RANGE_COLOR: (u8, u8, u8) = (110, 110, 110);
-const OPAQUE: u8 = 0xff;
 const COLOR_ENTRY_WIDTH: f32 = 140.;
 const SEED_ENTRY_WIDTH: f32 = 110.;
 const ROW_HEIGHT: f32 = 28.;
@@ -95,10 +94,8 @@ fn line(entry: Input, beside: impl IntoElement) -> Element {
 }
 
 fn picker(text: &str, typed: u32, mut put: impl FnMut(String) + 'static) -> Rect {
-    let color = PluginColor::parse(text);
-    let opacity = color.map_or(OPAQUE, |color| color.opacity);
-    let shown = color.map_or(Color::TRANSPARENT, |color| {
-        Color::from_argb(color.opacity, color.red, color.green, color.blue)
+    let shown = PluginColor::parse(text).map_or(Color::TRANSPARENT, |color| {
+        Color::from_rgb(color.red, color.green, color.blue)
     });
     rect()
         .border(Border::new().fill(BORDER_COLOR).width(1.))
@@ -106,7 +103,7 @@ fn picker(text: &str, typed: u32, mut put: impl FnMut(String) + 'static) -> Rect
         .child(
             ColorPicker::new(move |picked: Color| {
                 put(format!(
-                    "{:02x}{:02x}{:02x}{opacity:02x}",
+                    "{:02x}{:02x}{:02x}",
                     picked.r(),
                     picked.g(),
                     picked.b()
