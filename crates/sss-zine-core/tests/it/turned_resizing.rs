@@ -208,3 +208,28 @@ fn top_handle_of_a_turned_drawing_keeps_the_middle_of_the_bottom_side() {
     let moved = distance(drawing.fixed_point(ResizeHandle::Top), fixed);
     assert!(moved <= 0.0071, "{moved}");
 }
+
+// 30度回した描画オブジェクトの左上のハンドルで比を保つリサイズをすると、描画オブジェクトの向きに沿って比を保って大きくなり、右下の角は動かない。プラグインは呼ばない。200x100の描画オブジェクトを、向きに沿って左へ300、上へ90の所に引くと、300x150になる。
+#[test]
+fn ratio_kept_resize_of_a_turned_drawing_follows_its_angle() {
+    let mut model = turned_drawing(300);
+    let fixed = first_object(&model).fixed_point(ResizeHandle::TopLeft);
+
+    let to = along_the_turn(fixed, 30., -300., -90.);
+    let effects = model
+        .selected_drawing_mut()
+        .expect("a drawing is selected")
+        .handle(DrawingSelectedEvent::Resized {
+            handle: ResizeHandle::TopLeft,
+            x: to.0 as f32,
+            y: to.1 as f32,
+            ratio: (200., 100.),
+            fixed,
+        });
+
+    assert_eq!(effects, []);
+    let drawing = first_object(&model);
+    assert_eq!((drawing.width(), drawing.height()), (300., 150.));
+    let moved = distance(drawing.fixed_point(ResizeHandle::TopLeft), fixed);
+    assert!(moved <= 0.0071, "{moved}");
+}
