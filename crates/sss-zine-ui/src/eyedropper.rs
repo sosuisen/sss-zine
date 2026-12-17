@@ -24,12 +24,14 @@ struct Session {
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct Eyedropper {
     session: State<Option<Session>>,
+    hovered: State<Option<RgbColor>>,
 }
 
 impl Eyedropper {
     pub(crate) fn new() -> Self {
         Self {
             session: use_state(|| None),
+            hovered: use_state(|| None),
         }
     }
 
@@ -37,28 +39,34 @@ impl Eyedropper {
         use_provide_context(move || self);
     }
 
-    fn is_picking(self) -> bool {
+    pub(crate) fn is_picking(self) -> bool {
         self.session.read().is_some()
     }
 
     fn take(mut self, color: RgbColor) {
         let session = self.session.write().take();
+        self.hovered.set_if_modified(None);
         if let Some(session) = session {
             session.on_take.call(color);
         }
     }
 
     pub(crate) fn pick_layer(self, sight: &Sight, sheet: Option<Area>) -> Option<Rect> {
-        let (watcher, taker) = (sight.clone(), sight.clone());
+        let (watcher, hoverer, taker) = (sight.clone(), sight.clone(), sight.clone());
+        let mut hovered = self.hovered;
         self.is_picking().then(|| {
             rect()
                 .layer(PICK_LAYER)
                 .position(Position::new_global().top(0.).left(0.))
                 .width(Size::window_percent(100.))
                 .height(Size::window_percent(100.))
+                .cursor(CursorIcon::Crosshair)
                 .background(RenderCallback::new(move |context| {
                     watcher.look(context, sheet);
                 }))
+                .on_pointer_move(move |event: Event<PointerEventData>| {
+                    hovered.set_if_modified(hoverer.color_at(location_of(&event)));
+                })
                 .on_pointer_down(move |event: Event<PointerEventData>| {
                     event.stop_propagation();
                     event.prevent_default();
@@ -92,6 +100,13 @@ impl PanelEyedropper {
                 .as_ref()
                 .is_some_and(|session| session.user == self.user)
         })
+    }
+
+    pub(crate) fn shown(self, value: RgbColor) -> RgbColor {
+        self.shared
+            .filter(|_| self.is_on())
+            .and_then(|shared| *shared.hovered.read())
+            .unwrap_or(value)
     }
 
     pub(crate) fn start(self, on_take: EventHandler<RgbColor>) {

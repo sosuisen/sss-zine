@@ -178,7 +178,7 @@ impl Component for ColorPanel {
                     .width(Size::px(SWATCH.0))
                     .height(Size::px(SWATCH.1))
                     .corner_radius(4.)
-                    .background(color_of(value))
+                    .background(color_of(dropper.shown(value)))
                     .on_sized(move |event: Event<SizedEventData>| {
                         preview.set_if_modified(Some(event.area));
                     })
