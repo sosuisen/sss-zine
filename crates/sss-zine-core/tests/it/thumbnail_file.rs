@@ -3,7 +3,7 @@ use std::{
     path::PathBuf,
 };
 
-use image::{ImageFormat, Rgb, RgbImage};
+use image::{ImageFormat, Rgb, RgbImage, codecs::jpeg::JpegEncoder};
 use sss_zine_core::{
     Effect, Event, FileEffect, MAX_SAVE_FILE_SIZE, Model, ScreenEffect, read_zine,
 };
@@ -74,9 +74,9 @@ fn sheet_is_saved_without_a_thumbnail_that_could_not_be_drawn() {
     }
 }
 
-// 開くときは`thumbnail.jpg`を読まない。JPEGとして読めない`thumbnail.jpg`のある保存のファイルも、同じ台紙として開ける。
+// JPEGとして読めない`thumbnail.jpg`のある保存のファイルも、読み解くと、保存した台紙と同じである。
 #[test]
-fn save_file_with_a_broken_thumbnail_opens_as_it_was_saved() {
+fn save_file_with_a_broken_thumbnail_reads_as_the_saved_sheet() {
     let mut model = model_with_sheet();
     let sheet = model.sheet().unwrap().clone();
     let path = PathBuf::from("sample.zine");
@@ -96,3 +96,39 @@ fn save_file_with_a_broken_thumbnail_opens_as_it_was_saved() {
 
     assert_eq!(read_zine(&bytes, MAX_SAVE_FILE_SIZE).unwrap(), sheet);
 }
+
+// `thumbnail.jpg`は、画面が描いた絵を、品質85でJPEGにしたものである。
+#[test]
+fn thumbnail_is_a_jpeg_of_quality_85() {
+    let mut model = model_with_sheet();
+    let path = PathBuf::from("sample.zine");
+    model.handle(Event::SavePathChosen(path.clone()));
+    let drawn = RgbImage::from_fn(30, 20, |x, y| Rgb([(x * 8) as u8, (y * 12) as u8, 90]));
+
+    let bytes = thumbnail_drawn(
+        &mut model,
+        path,
+        Some(encoded(drawn.clone(), ImageFormat::Png)),
+    );
+
+    let mut expected = Vec::new();
+    JpegEncoder::new_with_quality(&mut expected, 85)
+        .encode_image(&drawn)
+        .unwrap();
+    assert_eq!(entry(&bytes, "thumbnail.jpg"), Some(expected));
+}
+
+// 最後に保存を頼んだファイルとは別のファイルのサムネイルが届いても、何も書かない。
+#[test]
+fn thumbnail_for_another_file_writes_nothing() {
+    let mut model = model_with_sheet();
+    model.handle(Event::SavePathChosen(PathBuf::from("sample.zine")));
+
+    let effects = model.handle(Event::ThumbnailDrawn {
+        path: PathBuf::from("other.zine"),
+        png: None,
+    });
+
+    assert_eq!(effects, []);
+}
+
