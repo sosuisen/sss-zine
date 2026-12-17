@@ -34,12 +34,12 @@ const RED: [u8; 3] = [255, 0, 0];
 
 type Leave = fn(&mut TestingRunner);
 
-struct Field {
-    text: String,
-    area: Area,
+pub(super) struct Field {
+    pub(super) text: String,
+    pub(super) area: Area,
 }
 
-fn font_size_fields(runner: &TestingRunner) -> Vec<Field> {
+pub(super) fn font_size_fields(runner: &TestingRunner) -> Vec<Field> {
     let group = group_area(runner, FONT_SIZE);
     runner.find_many(|node, element| {
         let accessibility = element.accessibility();
