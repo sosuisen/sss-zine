@@ -18,6 +18,7 @@ use super::waiting::{click_into_field, settle, wait_until};
 
 const HISTORY_COLOR: &str = "履歴の色 ";
 const HEX: &str = "HEX";
+const EYEDROPPER: &str = "スポイト";
 const TEXT_COLOR: &str = "文字の色";
 const TEXT_COLOR_CODE: &str = "文字の色のコード";
 const SHADOW_COLOR: &str = "影の色";
@@ -107,6 +108,13 @@ pub(super) fn focused_name(runner: &mut TestingRunner) -> Option<String> {
     })?
 }
 
+fn tab_to(runner: &mut TestingRunner, name: &str) {
+    runner.press_key(Key::Named(NamedKey::Tab));
+    wait_until(runner, &format!("the focus on {name}"), |runner| {
+        focused_name(runner).as_deref() == Some(name)
+    });
+}
+
 // 履歴が空のとき、パネルに履歴の色はなく、パネルはHEXの行のすぐ下で終わる。
 #[test]
 fn panel_without_a_history_shows_no_history_colors_and_ends_under_the_hex_row() {
@@ -179,7 +187,7 @@ fn pressed_history_color_becomes_the_text_color_and_the_newest_of_the_history() 
     assert_eq!(history_codes(&runner), ["#0000ff", "#804020"]);
 }
 
-// HEXの欄からTabで履歴の色に移り、EnterかSpaceを押すと、文字の色はその色になる。パネルは開いたままである。
+// HEXの欄からTabを2回押すと、スポイトのボタンの次に履歴の色に移り、EnterかSpaceを押すと、文字の色はその色になる。パネルは開いたままである。
 #[test]
 fn history_color_is_pressed_with_the_keyboard() {
     for key in [Key::Named(NamedKey::Enter), Key::Character(" ".to_owned())] {
@@ -189,10 +197,8 @@ fn history_color_is_pressed_with_the_keyboard() {
         let hex = input(&runner, HEX).area;
         click_into_field(&mut runner, hex.center());
 
-        runner.press_key(Key::Named(NamedKey::Tab));
-        wait_until(&mut runner, "the focus on the history color", |runner| {
-            focused_name(runner).as_deref() == Some("履歴の色 #804020")
-        });
+        tab_to(&mut runner, EYEDROPPER);
+        tab_to(&mut runner, "履歴の色 #804020");
         runner.press_key(key.clone());
         settle(&mut runner);
 
@@ -335,10 +341,8 @@ fn history_color_focused_with_the_keyboard_has_a_dark_edge() {
         mode.set(NavigationMode::Keyboard);
     });
 
-    runner.press_key(Key::Named(NamedKey::Tab));
-    wait_until(&mut runner, "the focus on the history color", |runner| {
-        focused_name(runner).as_deref() == Some("履歴の色 #804020")
-    });
+    tab_to(&mut runner, EYEDROPPER);
+    tab_to(&mut runner, "履歴の色 #804020");
     settle(&mut runner);
 
     assert_eq!(painted_color(&mut runner, edge), [60, 60, 60]);

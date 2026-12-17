@@ -6,14 +6,14 @@ use tempfile::TempDir;
 use super::color_history::{focused_name, saved_history};
 use super::color_panel::{button_area, panel_area};
 use super::drawing_menu::{PROBE, PROBE_NAME, open_menu, press, put};
-use super::format_dialog::{is_dialog_shown, press_escape, show_with_text};
+use super::format_dialog::{drag, is_dialog_shown, open_size_dialog, press_escape, show_with_text};
 use super::format_shadow::input;
 use super::saving::FakeDialog;
 use super::selection::frame_areas;
 use super::sheet_size_dialog::{color_code_field, group_area};
 use super::sheet_view::{
     Area, area_of, cancelled_dialogs, drop_files, image_areas, label_area, painted_color,
-    plain_png, sheet_area, show_sheet_with_dialogs, start_new_sheet, wait_for_color,
+    plain_png, sheet_area, show_sheet_with_dialogs, start_new_sheet, toolbar_area, wait_for_color,
 };
 use super::text::{add_sample_text, click};
 use super::waiting::{click_into_field, settle, wait_until};
@@ -578,4 +578,102 @@ fn swatch_goes_back_when_the_pointer_moves_onto_the_dialog() {
 
     assert_eq!(painted_color(&mut runner, swatch), BLACK);
     assert!(shown_eyedropper(&runner).is_on);
+}
+
+fn takes_at(runner: &mut TestingRunner, at: (f32, f32)) -> Option<String> {
+    if !shown_eyedropper(runner).is_on {
+        press_eyedropper_and_paint(runner);
+    }
+    assert_uncovered(runner, at);
+    click(runner, at);
+    (!shown_eyedropper(runner).is_on).then(|| input(runner, HEX).text)
+}
+
+// 台紙の縁の2px内側を押すと、台紙の白が取れる。2px外側を押すと、何も取れず、色を取る状態が続く。表示の倍率が100%でも75%でも、同じである。
+#[test]
+fn only_points_inside_the_edges_of_the_sheet_are_taken() {
+    for zooms_out in [false, true] {
+        let dir = TempDir::new().unwrap();
+        let (mut runner, _) = show_with_a_red_image_and_a_text(&dir);
+        if zooms_out {
+            press_with_shortcut_key(&mut runner, "-");
+            release_shortcut_key(&mut runner);
+        }
+        let title = label_area(&runner, |text| text == FORMAT_TITLE).expect("missing the title");
+        drag(&mut runner, title.center(), (-226., -200.), true);
+        open_panel(&mut runner, TEXT_COLOR);
+        let sheet = sheet_area(&runner);
+        let (left, right, bottom) = (sheet.left, sheet.right(), sheet.bottom());
+
+        for inside in [(left + 2., bottom - 2.), (right - 2., bottom - 2.)] {
+            let taken = takes_at(&mut runner, inside);
+            assert_eq!(taken.as_deref(), Some("#ffffff"), "{inside:?}");
+        }
+        for outside in [
+            (left - 2., bottom - 2.),
+            (left + 2., bottom + 2.),
+            (right + 2., bottom - 2.),
+        ] {
+            assert_eq!(takes_at(&mut runner, outside), None, "{outside:?}");
+        }
+    }
+}
+
+// 台紙を大きく表示して、台紙が表示の範囲からはみ出しているとき、ツールバーの上を押しても、何も取れず、色を取る状態が続く。
+#[test]
+fn part_of_the_sheet_outside_the_view_is_not_taken() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = show_with_a_red_image_and_a_text(&dir);
+    for _ in 0..4 {
+        press_with_shortcut_key(&mut runner, "+");
+    }
+    release_shortcut_key(&mut runner);
+    open_panel(&mut runner, TEXT_COLOR);
+    let toolbar = toolbar_area(&runner);
+    let sheet = sheet_area(&runner);
+    let on_the_toolbar = (toolbar.left + 300., toolbar.center().1);
+    assert!(sheet.contains(on_the_toolbar), "{sheet:?} {toolbar:?}");
+
+    assert_eq!(takes_at(&mut runner, on_the_toolbar), None);
+    assert_eq!(input(&runner, TEXT_COLOR_CODE).text, "#000000");
+}
+
+// 台紙の上に出した台紙サイズのダイアログでも、スポイトのボタンは押せない。
+#[test]
+fn eyedropper_button_is_disabled_in_the_size_dialog_over_the_sheet() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = show_with_a_red_image_at(&dir, 1.);
+    open_size_dialog(&mut runner);
+    open_background_panel(&mut runner);
+    assert!(shown_eyedropper(&runner).is_disabled);
+
+    press_eyedropper(&mut runner);
+
+    assert!(!shown_eyedropper(&runner).is_on);
+}
+
+// 色を取る間、台紙の上でホイールを回しても、表示は動かない。色を取る前は、同じ操作で動く。
+#[test]
+fn wheel_does_not_scroll_the_view_while_the_eyedropper_picks() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = show_with_a_red_image_and_a_text(&dir);
+    for _ in 0..4 {
+        press_with_shortcut_key(&mut runner, "+");
+    }
+    release_shortcut_key(&mut runner);
+    open_panel(&mut runner, TEXT_COLOR);
+    let view = toolbar_area(&runner);
+    let at = (view.left + 100., view.bottom() + 300.);
+    let turn_wheel = |runner: &mut TestingRunner| {
+        runner.scroll((f64::from(at.0), f64::from(at.1)), (0., -120.));
+        settle(runner);
+        sheet_area(runner).top
+    };
+    let first = sheet_area(&runner).top;
+    let scrolled = turn_wheel(&mut runner);
+    assert_ne!(scrolled, first);
+
+    press_eyedropper_and_paint(&mut runner);
+
+    assert_eq!(turn_wheel(&mut runner), scrolled);
 }
