@@ -100,7 +100,7 @@ fn fields() -> Vec<Field> {
             name: "fill".to_string(),
             label: "Fill".to_string(),
             type_: FieldType::Color(ColorSpec {
-                default: "FFD700FF".to_string(),
+                default: "FFD700".to_string(),
             }),
         },
         Field {
@@ -153,7 +153,7 @@ fn star(points: i32, ratio: f64, fill: &str) -> String {
     }
     svg(
         200,
-        &format!(r##"<path d="{path}Z" fill="#{}"/>"##, &fill[..6]),
+        &format!(r##"<path d="{path}Z" fill="#{}"/>"##, fill),
     )
 }
 
@@ -200,7 +200,7 @@ impl Guest for Probe {
         let mut mode = String::from(DEFAULT_MODE);
         let mut points = 5;
         let mut ratio = 0.4;
-        let mut fill = String::from("FFD700FF");
+        let mut fill = String::from("FFD700");
         for argument in args {
             match (argument.name.as_str(), argument.value) {
                 ("mode", Value::Choice(value)) => mode = value,

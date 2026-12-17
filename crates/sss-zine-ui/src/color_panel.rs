@@ -1,5 +1,5 @@
 use freya::{prelude::*, torin::prelude::Point2D};
-use sss_zine_core::{Hsv, RgbColor, RgbaColor};
+use sss_zine_core::{Hsv, RgbColor};
 
 use crate::{rgb::color_of, shown_text::use_shown_text, text_editor::is_field_key};
 
@@ -13,46 +13,17 @@ const SQUARE_HEIGHT: f32 = 140.;
 const BAR_HEIGHT: f32 = 14.;
 const SWATCH: (f32, f32) = (40., 24.);
 const THUMB: f32 = 12.;
+const THUMB_EDGE: (u8, u8, u8) = (60, 60, 60);
+const FIELD_NAME_GAP: f32 = 4.;
 const BORDER: (u8, u8, u8) = (200, 200, 200);
 const LABEL_WIDTH: f32 = 32.;
 const FIELD_WIDTH: f32 = 56.;
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct PanelColor {
-    pub(crate) rgb: RgbColor,
-    pub(crate) alpha: Option<u8>,
-}
-
-impl PanelColor {
-    pub(crate) fn opaque(rgb: RgbColor) -> Self {
-        Self { rgb, alpha: None }
-    }
-
-    fn code(self) -> String {
-        match self.alpha {
-            Some(alpha) => RgbaColor::new(self.rgb, alpha).to_hex(),
-            None => self.rgb.to_hex(),
-        }
-    }
-
-    fn parse(text: &str, alpha: Option<u8>) -> Option<Self> {
-        match alpha {
-            Some(_) => RgbaColor::parse(text).ok().map(|color| Self {
-                rgb: color.rgb(),
-                alpha: Some(color.alpha()),
-            }),
-            None => RgbColor::parse(text).ok().map(Self::opaque),
-        }
-    }
-}
-
+const MIXED: usize = 3;
 const HEX_FIELD: usize = 6;
-const OPACITY_FIELD: usize = 7;
-const OPACITY: &str = "A";
-const CHECKER: [(u8, u8, u8); 2] = [(255, 255, 255), (204, 204, 204)];
 
 #[derive(Clone, Copy, PartialEq)]
-pub(crate) struct ColorFocuses([AccessibilityId; 8]);
+pub(crate) struct ColorFocuses([AccessibilityId; 7]);
 
 impl ColorFocuses {
     fn new() -> Self {
@@ -86,49 +57,37 @@ enum Drag {
 #[derive(Clone)]
 struct Picking {
     hsv: State<Hsv>,
-    known: State<PanelColor>,
-    on_change: EventHandler<PanelColor>,
+    known: State<RgbColor>,
+    on_change: EventHandler<RgbColor>,
 }
 
 impl Picking {
     fn pick(&self, hsv: Hsv) {
         let mut chosen = self.hsv;
         chosen.set(hsv);
-        let color = PanelColor {
-            rgb: hsv.to_rgb(),
-            alpha: self.known.peek().alpha,
-        };
-        self.choose(color);
+        self.choose(hsv.to_rgb());
     }
 
-    fn choose(&self, color: PanelColor) {
+    fn choose(&self, color: RgbColor) {
         self.show(color);
         self.on_change.call(color);
     }
 
-    fn mix(&self, rgb: RgbColor) {
+    fn mix(&self, color: RgbColor) {
         let mut hsv = self.hsv;
-        hsv.set(Hsv::of(rgb));
-        let alpha = self.known.peek().alpha;
-        self.choose(PanelColor { rgb, alpha });
+        hsv.set(Hsv::of(color));
+        self.choose(color);
     }
 
-    fn typed(&self, color: PanelColor) {
-        let (mut hsv, mut known) = (self.hsv, self.known);
-        hsv.set(Hsv::of(color.rgb));
-        known.set(color);
-        self.on_change.call(color);
-    }
-
-    fn show(&self, color: PanelColor) {
+    fn show(&self, color: RgbColor) {
         let mut known = self.known;
         known.set(color);
     }
 
-    fn follow(&self, color: PanelColor) {
+    fn follow(&self, color: RgbColor) {
         if *self.known.peek() != color {
             let mut hsv = self.hsv;
-            hsv.set(Hsv::of(color.rgb));
+            hsv.set(Hsv::of(color));
             self.show(color);
         }
     }
@@ -136,13 +95,13 @@ impl Picking {
 
 #[derive(PartialEq)]
 pub(crate) struct ColorPanel {
-    value: PanelColor,
-    on_change: EventHandler<PanelColor>,
+    value: RgbColor,
+    on_change: EventHandler<RgbColor>,
     key: DiffKey,
 }
 
 impl ColorPanel {
-    pub(crate) fn new(value: PanelColor, on_change: impl Into<EventHandler<PanelColor>>) -> Self {
+    pub(crate) fn new(value: RgbColor, on_change: impl Into<EventHandler<RgbColor>>) -> Self {
         Self {
             value,
             on_change: on_change.into(),
@@ -162,7 +121,7 @@ impl Component for ColorPanel {
         let value = self.value;
         let mut open = use_state(|| false);
         let picking = Picking {
-            hsv: use_state(|| Hsv::of(value.rgb)),
+            hsv: use_state(|| Hsv::of(value)),
             known: use_state(|| value),
             on_change: self.on_change.clone(),
         };
@@ -188,14 +147,7 @@ impl Component for ColorPanel {
                     .width(Size::px(SWATCH.0))
                     .height(Size::px(SWATCH.1))
                     .corner_radius(4.)
-                    .maybe_child(value.alpha.map(|_| checker(SWATCH.0, SWATCH.1)))
-                    .child(
-                        rect()
-                            .position(Position::new_absolute())
-                            .expanded()
-                            .corner_radius(4.)
-                            .background(swatch_color(value)),
-                    )
+                    .background(color_of(value))
                     .on_sized(move |event: Event<SizedEventData>| {
                         preview.set_if_modified(Some(event.area));
                     })
@@ -209,10 +161,6 @@ impl Component for ColorPanel {
     fn render_key(&self) -> DiffKey {
         self.key.clone().or(self.default_key())
     }
-}
-
-fn swatch_color(value: PanelColor) -> Color {
-    color_of(value.rgb).with_a(value.alpha.unwrap_or(u8::MAX))
 }
 
 fn place_of(preview: Area, size: Size2D, window: Area) -> Area {
@@ -296,7 +244,7 @@ fn popup(
                 .child(HexField {
                     color: shown,
                     focus: focuses.0[HEX_FIELD],
-                    on_typed: EventHandler::new(move |color| picking.typed(color)),
+                    on_typed: EventHandler::new(move |color| picking.mix(color)),
                 }),
         )
 }
@@ -361,12 +309,12 @@ fn square_area(picking: Picking, drag: State<Drag>, mut area: State<Area>) -> Re
                     LinearGradient::new()
                         .stop(((255, 255, 255, 0.), 0.))
                         .stop(((0, 0, 0), 100.)),
-                ),
+                )
+                .child(thumb(
+                    hsv.saturation() * size.width,
+                    (1. - hsv.value()) * size.height,
+                )),
         )
-        .child(thumb(
-            hsv.saturation() * size.width,
-            (1. - hsv.value()) * size.height,
-        ))
 }
 
 fn hue_bar(picking: Picking, drag: State<Drag>, mut area: State<Area>) -> Rect {
@@ -407,7 +355,12 @@ fn thumb(x: f32, y: f32) -> Rect {
                 .width(2.)
                 .alignment(BorderAlignment::Inner),
         )
-        .shadow(Shadow::new().blur(2.).color((0, 0, 0, 0.5)))
+        .border(
+            Border::new()
+                .fill(THUMB_EDGE)
+                .width(1.)
+                .alignment(BorderAlignment::Outer),
+        )
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -461,25 +414,10 @@ impl Channel {
         }
     }
 
-    fn colors(self, rgb: RgbColor, hsv: Hsv) -> Vec<Color> {
-        let (hue, saturation, value) = (hsv.hue(), hsv.saturation(), hsv.value());
-        let rgbs = match self {
-            Self::Red | Self::Green | Self::Blue => {
-                vec![self.with_rgb(rgb, 0), self.with_rgb(rgb, u8::MAX)]
-            }
-            Self::Hue => (0_u8..=6)
-                .map(|step| Hsv::new(f32::from(step) * 60., 1., 1.).to_rgb())
-                .collect(),
-            Self::Saturation => vec![
-                Hsv::new(hue, 0., value).to_rgb(),
-                Hsv::new(hue, 1., value).to_rgb(),
-            ],
-            Self::Value => vec![
-                Hsv::new(hue, saturation, 0.).to_rgb(),
-                Hsv::new(hue, saturation, 1.).to_rgb(),
-            ],
-        };
-        rgbs.into_iter().map(color_of).collect()
+    fn colors(self, rgb: RgbColor) -> Vec<Color> {
+        [self.with_rgb(rgb, 0), self.with_rgb(rgb, u8::MAX)]
+            .map(color_of)
+            .to_vec()
     }
 
     fn with_rgb(self, rgb: RgbColor, part: u8) -> RgbColor {
@@ -497,7 +435,7 @@ impl Channel {
         match self {
             Self::Red | Self::Green | Self::Blue => {
                 let part = u8::try_from(value).unwrap_or(u8::MAX);
-                let rgb = picking.known.peek().rgb;
+                let rgb = *picking.known.peek();
                 picking.mix(self.with_rgb(rgb, part));
             }
             Self::Hue => {
@@ -512,86 +450,59 @@ impl Channel {
 
 fn channel_rows(picking: &Picking, focuses: ColorFocuses) -> Vec<Element> {
     let hsv = *picking.hsv.read();
-    let PanelColor { rgb, alpha } = *picking.known.read();
-    let opacity = alpha.map(|alpha| {
+    let rgb = *picking.known.read();
+    let field = |channel: Channel, focus: AccessibilityId| {
         let picking = picking.clone();
-        ChannelRow {
-            name: OPACITY,
-            max: 100,
-            checkered: true,
-            focus: focuses.0[OPACITY_FIELD],
-            value: (f32::from(alpha) * 100. / 255.).round() as u32,
-            colors: vec![color_of(rgb).with_a(0), color_of(rgb)],
-            on_set: EventHandler::from(move |percent: u32| {
-                let alpha = (percent as f32 * 255. / 100.).round() as u8;
-                let rgb = picking.known.peek().rgb;
-                picking.choose(PanelColor {
-                    rgb,
-                    alpha: Some(alpha),
-                });
-            }),
+        ChannelField {
+            name: channel.name(),
+            max: channel.max(),
+            focus,
+            value: channel.of(rgb, hsv),
+            on_set: EventHandler::from(move |value| channel.apply(&picking, value)),
         }
-    });
-    Channel::ALL
-        .into_iter()
-        .zip(focuses.0)
-        .map(|(channel, focus)| {
-            let picking = picking.clone();
-            ChannelRow {
-                name: channel.name(),
-                max: channel.max(),
-                checkered: false,
-                focus,
-                value: channel.of(rgb, hsv),
-                colors: channel.colors(rgb, hsv),
-                on_set: EventHandler::from(move |value| channel.apply(&picking, value)),
-            }
-        })
-        .chain(opacity)
-        .map(IntoElement::into_element)
-        .collect()
-}
-
-fn checker(width: f32, height: f32) -> Rect {
-    let cell = height / 2.;
-    let count = (width / cell).ceil() as usize;
-    let row = |first: usize| {
-        rect().horizontal().children((0..count).map(|index| {
-            rect()
-                .width(Size::px(cell))
-                .height(Size::px(cell))
-                .background(CHECKER[(index + first) % 2])
-                .into_element()
-        }))
     };
-    rect()
-        .position(Position::new_absolute())
-        .width(Size::px(width))
-        .height(Size::px(height))
-        .overflow(Overflow::Clip)
-        .corner_radius(4.)
-        .child(row(0))
-        .child(row(1))
+    let fields = Channel::ALL.into_iter().zip(focuses.0);
+    let mixed = fields.clone().take(MIXED).map(|(channel, focus)| {
+        ChannelRow {
+            field: field(channel, focus),
+            colors: channel.colors(rgb),
+        }
+        .into_element()
+    });
+    let toned = fields.skip(MIXED).map(|(channel, focus)| {
+        rect()
+            .horizontal()
+            .width(Size::flex(1.))
+            .cross_align(Alignment::Center)
+            .spacing(FIELD_NAME_GAP)
+            .child(channel.name())
+            .child(rect().width(Size::fill()).child(field(channel, focus)))
+            .into_element()
+    });
+    let tones = rect()
+        .horizontal()
+        .width(Size::fill())
+        .content(Content::Flex)
+        .spacing(8.)
+        .children(toned)
+        .into_element();
+    std::iter::once(tones).chain(mixed).collect()
 }
 
-#[derive(PartialEq)]
-struct ChannelRow {
+#[derive(PartialEq, Clone)]
+struct ChannelField {
     name: &'static str,
     max: u32,
-    checkered: bool,
     focus: AccessibilityId,
     value: u32,
-    colors: Vec<Color>,
     on_set: EventHandler<u32>,
 }
 
-impl Component for ChannelRow {
+impl Component for ChannelField {
     fn render(&self) -> impl IntoElement {
         let focus = self.focus;
         let mut text = use_shown_text(self.value.to_string(), focus);
-        let mut dragging = use_state(|| false);
-        let mut area = use_state(Area::default);
-        let (name, max) = (self.name, self.max);
+        let max = self.max;
         let typed = self.on_set.clone();
         let setter = WritableSetter::new(text, move |entered: String| {
             if *text.peek() == entered {
@@ -602,7 +513,32 @@ impl Component for ChannelRow {
             }
             text.set(entered);
         });
-        let on_set = self.on_set.clone();
+        rect()
+            .a11y_role(AccessibilityRole::Group)
+            .a11y_alt(self.name)
+            .width(Size::fill())
+            .child(
+                Input::new(setter)
+                    .a11y_id(focus)
+                    .on_pre_key_down(is_field_key)
+                    .on_submit(move |_| focus.request_unfocus())
+                    .width(Size::fill()),
+            )
+    }
+}
+
+#[derive(PartialEq)]
+struct ChannelRow {
+    field: ChannelField,
+    colors: Vec<Color>,
+}
+
+impl Component for ChannelRow {
+    fn render(&self) -> impl IntoElement {
+        let mut dragging = use_state(|| false);
+        let mut area = use_state(Area::default);
+        let (name, max) = (self.field.name, self.field.max);
+        let on_set = self.field.on_set.clone();
         let set_at = move |at: CursorPoint| {
             let area = *area.peek();
             let part = ((at.to_f32().x - area.min_x()) / area.width()).clamp(0., 1.);
@@ -614,7 +550,7 @@ impl Component for ChannelRow {
             |gradient, (index, color)| gradient.stop((*color, index as f32 * 100. / last)),
         );
         let width = area.read().width();
-        let thumb_at = self.value as f32 / max as f32 * width;
+        let thumb_at = self.field.value as f32 / max as f32 * width;
         rect()
             .horizontal()
             .width(Size::fill())
@@ -647,50 +583,40 @@ impl Component for ChannelRow {
                         }
                     })
                     .on_global_pointer_up(move |_| dragging.set_if_modified(false))
-                    .maybe_child(self.checkered.then(|| checker(width, BAR_HEIGHT)))
                     .child(
                         rect()
                             .position(Position::new_absolute())
                             .expanded()
                             .corner_radius(4.)
-                            .background(gradient),
-                    )
-                    .child(thumb(thumb_at, BAR_HEIGHT / 2.)),
+                            .background(gradient)
+                            .child(thumb(thumb_at, BAR_HEIGHT / 2.)),
+                    ),
             )
             .child(
                 rect()
-                    .a11y_role(AccessibilityRole::Group)
-                    .a11y_alt(name)
                     .width(Size::px(FIELD_WIDTH))
-                    .child(
-                        Input::new(setter)
-                            .a11y_id(focus)
-                            .on_pre_key_down(is_field_key)
-                            .on_submit(move |_| focus.request_unfocus())
-                            .width(Size::fill()),
-                    ),
+                    .child(self.field.clone()),
             )
     }
 }
 
 #[derive(PartialEq)]
 struct HexField {
-    color: PanelColor,
+    color: RgbColor,
     focus: AccessibilityId,
-    on_typed: EventHandler<PanelColor>,
+    on_typed: EventHandler<RgbColor>,
 }
 
 impl Component for HexField {
     fn render(&self) -> impl IntoElement {
         let focus = self.focus;
-        let mut text = use_shown_text(self.color.code(), focus);
-        let alpha = self.color.alpha;
+        let mut text = use_shown_text(self.color.to_hex(), focus);
         let on_typed = self.on_typed.clone();
         let setter = WritableSetter::new(text, move |entered: String| {
             if *text.peek() == entered {
                 return;
             }
-            if let Some(color) = PanelColor::parse(&entered, alpha) {
+            if let Ok(color) = RgbColor::parse(&entered) {
                 on_typed.call(color);
             }
             text.set(entered);

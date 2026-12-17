@@ -18,7 +18,7 @@ fn file_with_svg(svg: &str) -> Vec<u8> {
             "x": 1, "y": 2, "width": 20, "height": 10,
             "plugin": "shapes/star.wasm",
             "plugin_version": 1,
-            "arguments": [{ "name": "fill", "type": "color", "value": "ffd700ff" }],
+            "arguments": [{ "name": "fill", "type": "color", "value": "ffd700" }],
             "file": "drawings/1.svg"
         }]
     });
@@ -64,7 +64,7 @@ fn drawing_with_a_too_long_svg_opens_without_a_picture() {
             10.,
             "shapes/star.wasm",
             1,
-            &[argument("fill", Value::Color("ffd700ff".to_owned()))][..],
+            &[argument("fill", Value::Color("ffd700".to_owned()))][..],
         )
     );
 }
@@ -122,11 +122,11 @@ fn successful_draw_gives_the_picture_back() {
         fields: vec![field(
             "fill",
             FieldType::Color {
-                default: "000000FF".to_owned(),
+                default: "000000".to_owned(),
             },
         )],
     })));
-    change_value(&mut model, "fill", Value::Color("FF0000FF".to_owned()));
+    change_value(&mut model, "fill", Value::Color("FF0000".to_owned()));
 
     model.handle(Event::DrawReturned(Ok(drawing(20., 10.))));
 

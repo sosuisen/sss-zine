@@ -153,7 +153,7 @@ fn draw_passes_a_float_and_a_color_to_the_plugin() {
     });
     arguments.push(Argument {
         name: "fill".to_string(),
-        value: Value::Color("0080ffFF".to_string()),
+        value: Value::Color("0080fF".to_string()),
     });
 
     let drawing = host_with_probe()
@@ -161,7 +161,7 @@ fn draw_passes_a_float_and_a_color_to_the_plugin() {
         .unwrap();
 
     assert!(drawing.svg.contains("L158.779,19.098 "));
-    assert!(drawing.svg.contains(r##"fill="#0080ff""##));
+    assert!(drawing.svg.contains(r##"fill="#0080fF""##));
 }
 
 // drawは、枠の大きさを、小数も含めて、プラグインに渡す。

@@ -30,7 +30,6 @@ mod reading;
 mod reordering;
 mod resizing;
 mod rgb_color;
-mod rgba_color;
 mod rotation;
 mod save_as;
 mod saving;
