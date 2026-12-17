@@ -1184,12 +1184,8 @@ impl SelectedObject<'_> {
                 let Some(direction) = object.direction_of((x, y)) else {
                     return;
                 };
-                let step = if by_15 { 15. } else { 0.1 };
-                let tenths = (((direction - offset) / step).round() * step * 10.).round() as i32;
-                let wrapped = (tenths - Rotation::MIN).rem_euclid(3600) + Rotation::MIN;
-                if let Ok(rotation) = Rotation::new(wrapped) {
-                    object.set_rotation(rotation);
-                }
+                let step = if by_15 { 150 } else { 1 };
+                object.set_rotation(Rotation::nearest(direction - offset, step));
                 self.model.artist_acted();
             }
         }
