@@ -122,24 +122,21 @@ impl PanelEyedropper {
     }
 
     pub(crate) fn toggle(self, on_take: EventHandler<RgbColor>) {
-        let Some(mut shared) = self.shared else {
-            return;
-        };
-        if self.uses(&shared.session.peek()) {
-            self.stop();
-        } else {
-            shared.session.set(Some(Session {
+        if let Some(mut shared) = self.shared {
+            let is_on = self.uses(&shared.session.peek());
+            shared.session.set((!is_on).then_some(Session {
                 user: self.user,
                 on_take,
             }));
+            shared.hovered.set_if_modified(None);
         }
     }
 
     pub(crate) fn stop(self) {
-        let Some(mut shared) = self.shared else {
-            return;
-        };
-        if self.uses(&shared.session.peek()) {
+        let user = self
+            .shared
+            .filter(|shared| self.uses(&shared.session.peek()));
+        if let Some(mut shared) = user {
             shared.session.set(None);
             shared.hovered.set_if_modified(None);
         }
