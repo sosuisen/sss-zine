@@ -5,6 +5,7 @@ use sss_zine_core::{COLOR_HISTORY_LIMIT, Hsv, RgbColor};
 
 use crate::{
     color_history::{ColorHistory, history_rows},
+    eyedropper::{PanelEyedropper, eyedropper_button},
     rgb::color_of,
     shown_text::use_shown_text,
     text_editor::is_field_key,
@@ -33,6 +34,7 @@ const HEX_FIELD: usize = 6;
 pub(crate) struct ColorFocuses {
     fields: [AccessibilityId; 7],
     history: [AccessibilityId; COLOR_HISTORY_LIMIT],
+    eyedropper: AccessibilityId,
 }
 
 impl ColorFocuses {
@@ -40,6 +42,7 @@ impl ColorFocuses {
         Self {
             fields: std::array::from_fn(|_| use_a11y()),
             history: std::array::from_fn(|_| use_a11y()),
+            eyedropper: use_a11y(),
         }
     }
 
@@ -58,6 +61,7 @@ impl ColorFocuses {
         self.fields
             .iter()
             .chain(&self.history)
+            .chain([&self.eyedropper])
             .any(|focus| focus.is_focused())
     }
 }
@@ -153,6 +157,7 @@ impl Component for ColorPanel {
             history: use_consume::<ColorHistory>(),
         };
         let focuses = ColorFocuses::use_shared();
+        let dropper = PanelEyedropper::use_for_panel();
         let mut preview = use_state(|| None::<Area>);
         let size = use_state(|| None::<Size2D>);
         let areas = Areas {
@@ -163,7 +168,10 @@ impl Component for ColorPanel {
         let follower = picking.clone();
         use_side_effect_with_deps(&value, move |&value| follower.follow(value));
         let (closer, leaver) = (picking.clone(), picking.clone());
-        use_drop(move || leaver.close());
+        use_drop(move || {
+            leaver.close();
+            dropper.stop();
+        });
         let window = *Platform::get().current_window().root_size.read();
         let place = preview()
             .zip(size())
@@ -176,18 +184,25 @@ impl Component for ColorPanel {
                     .width(Size::px(SWATCH.0))
                     .height(Size::px(SWATCH.1))
                     .corner_radius(4.)
-                    .background(color_of(value))
+                    .background(color_of(dropper.shown(value)))
                     .on_sized(move |event: Event<SizedEventData>| {
                         preview.set_if_modified(Some(event.area));
                     })
                     .on_press(move |_| {
                         closer.close();
+                        dropper.stop();
                         open.toggle();
                     }),
             )
-            .maybe_child(
-                open().then(|| popup(picking, areas, focuses, (open, size), (preview(), place))),
-            )
+            .maybe_child(open().then(|| {
+                popup(
+                    picking,
+                    areas,
+                    (focuses, dropper),
+                    (open, size),
+                    (preview(), place),
+                )
+            }))
     }
 
     fn render_key(&self) -> DiffKey {
@@ -214,7 +229,7 @@ struct Areas {
 fn popup(
     picking: Picking,
     Areas { drag, square, hue }: Areas,
-    focuses: ColorFocuses,
+    (focuses, dropper): (ColorFocuses, PanelEyedropper),
     (mut open, mut size): (State<bool>, State<Option<Size2D>>),
     (preview, place): (Option<Area>, Option<Area>),
 ) -> Rect {
@@ -226,6 +241,11 @@ fn popup(
     let closer = picking.clone();
     let presser = picking.clone();
     let on_history_press = EventHandler::new(move |color| presser.mix(color));
+    let taker = picking.clone();
+    let on_dropper_press = move || {
+        let taker = taker.clone();
+        dropper.toggle(EventHandler::new(move |color| taker.mix(color)));
+    };
     let history = history_rows(
         &picking.history.colors(),
         &focuses.history,
@@ -277,18 +297,38 @@ fn popup(
                         open.set(false);
                         dragging.set_if_modified(Drag::None);
                         closer.close();
+                        dropper.stop();
+                    }
+                })
+                .on_global_key_down(move |event: Event<KeyboardEventData>| {
+                    if event.key == Key::Named(NamedKey::Escape) {
+                        dropper.stop();
                     }
                 })
                 .child(square_area(picking.clone(), drag, square))
                 .child(hue_bar(picking.clone(), drag, hue))
                 .children(channel_rows(&picking, focuses))
-                .child(HexField {
-                    color: shown,
-                    focus: focuses.fields[HEX_FIELD],
-                    on_typed: EventHandler::new(move |color| picking.mix(color)),
-                })
+                .child(hex_row(
+                    HexField {
+                        color: shown,
+                        focus: focuses.fields[HEX_FIELD],
+                        on_typed: EventHandler::new(move |color| picking.mix(color)),
+                    },
+                    eyedropper_button(dropper, focuses.eyedropper, on_dropper_press),
+                ))
                 .maybe_child(history),
         )
+}
+
+fn hex_row(field: HexField, eyedropper: impl IntoElement) -> Rect {
+    rect()
+        .horizontal()
+        .width(Size::fill())
+        .content(Content::Flex)
+        .cross_align(Alignment::Center)
+        .spacing(8.)
+        .child(rect().width(Size::flex(1.)).child(field))
+        .child(eyedropper)
 }
 
 fn pick_square(picking: &Picking, area: Area, at: CursorPoint) {

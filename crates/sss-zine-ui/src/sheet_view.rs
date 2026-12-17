@@ -13,6 +13,7 @@ use crate::{
     drawing_menu::use_shape_menu_state,
     drawing_options::{DrawingOptionsDialog, DrawingOptionsPlace, DrawingTarget},
     drawing_picture::{BitmapLimit, Place},
+    eyedropper::Eyedropper,
     file_menu::FileMenu,
     format_dialog::{
         FormatDialog, FormatFocuses, FormatPlace, SelectedFormat, SelectedText, TextTools,
@@ -48,6 +49,7 @@ pub(crate) struct SheetView {
     pub(crate) has_file_menu: bool,
     pub(crate) is_settings: State<bool>,
     pub(crate) is_app_settings: State<bool>,
+    pub(crate) eyedropper: Eyedropper,
     pub(crate) new_sheet: NewSheet,
 }
 
@@ -108,6 +110,7 @@ impl Component for SheetView {
             panel_drag,
             display_scale,
             editing,
+            eyedropper: self.eyedropper.provide(),
         };
 
         rect()
@@ -166,6 +169,7 @@ impl Component for SheetView {
                 (text_tools, self.drawing_place),
                 is_modal,
             ))
+            .maybe_child(self.eyedropper.pick_layer(view.shown_sheet(model)))
     }
 }
 
@@ -391,6 +395,7 @@ struct SheetViewState {
     panel_drag: State<Option<PanelDrag>>,
     display_scale: State<f64>,
     editing: TextEditing,
+    eyedropper: Eyedropper,
 }
 
 #[derive(Clone, Copy)]
@@ -444,6 +449,26 @@ impl SheetViewState {
             .peek()
             .model()
             .sheet_point(location_of(event), origin)
+    }
+
+    fn framed_object(self, model: &Model) -> Option<&Object> {
+        model
+            .selected_object()
+            .filter(|_| !self.eyedropper.is_picking())
+    }
+
+    fn shown_sheet(self, model: &Model) -> Option<Area> {
+        let view = Area::new(
+            (*self.moves.view_origin.read())?.into(),
+            model.view_size()?.into(),
+        );
+        let size = model.sheet()?.size();
+        let scale = model.scale()?;
+        let sheet = Area::new(
+            (*self.sheet_origin.read())?.into(),
+            (size.width() as f32 * scale, size.height() as f32 * scale).into(),
+        );
+        view.intersection(&sheet)
     }
 
     fn on_pointer_down(mut self, event: &Event<PointerEventData>) {
@@ -885,7 +910,9 @@ fn sheet_area(
                     .on_pointer_down(move |event: Event<PointerEventData>| view.on_pan_down(&event))
             }),
         )
-        .children(scroll_bars(model, view.moves.scrolling))
+        .maybe(!view.eyedropper.is_picking(), |el| {
+            el.children(scroll_bars(model, view.moves.scrolling))
+        })
 }
 
 fn sheet_rect(
@@ -934,7 +961,7 @@ fn sheet_rect(
                 }
             }
         }))
-        .maybe_child(selected_object.map(|object| {
+        .maybe_child(view.framed_object(model).map(|object| {
             let frame = selection_frame(object, scale, object_layer(sheet.objects().len()));
             let frame = match object {
                 Object::Text(text) => {
@@ -984,8 +1011,8 @@ fn grab_strips(
     scale: f32,
     layer: i16,
 ) -> Vec<Element> {
-    let Some(object) = model
-        .selected_object()
+    let Some(object) = view
+        .framed_object(model)
         .filter(|object| object.as_text().is_some())
     else {
         return Vec::new();
@@ -1020,7 +1047,7 @@ fn grab_strips(
 }
 
 fn selection_marks(view: SheetViewState, model: &Model, sheet: &Sheet, scale: f32) -> Vec<Element> {
-    let Some(object) = model.selected_object() else {
+    let Some(object) = view.framed_object(model) else {
         return Vec::new();
     };
     let bottom = sheet.objects().len() + 1;

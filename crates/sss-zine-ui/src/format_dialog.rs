@@ -23,9 +23,9 @@ const BOLD: &str = "太字";
 const ITALIC: &str = "斜体";
 const SHADOW: &str = "影";
 const WIDTH: f32 = 320.;
-const SELECTED_COLOR: (u8, u8, u8) = (0, 120, 255);
-const IDLE_COLOR: (u8, u8, u8) = (235, 235, 235);
-const DISABLED_TEXT_COLOR: (u8, u8, u8) = (170, 170, 170);
+pub(crate) const SELECTED_COLOR: (u8, u8, u8) = (0, 120, 255);
+pub(crate) const IDLE_COLOR: (u8, u8, u8) = (235, 235, 235);
+pub(crate) const DISABLED_TEXT_COLOR: (u8, u8, u8) = (170, 170, 170);
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct SelectedFormat {

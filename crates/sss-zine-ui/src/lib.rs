@@ -18,6 +18,7 @@ mod confirm_leave_dialog;
 mod drawing_menu;
 mod drawing_options;
 mod drawing_picture;
+mod eyedropper;
 mod file_dialogs;
 mod file_menu;
 mod floating_dialog;
@@ -67,6 +68,9 @@ use color_history::ColorHistory;
 use drawing_options::DrawingOptionsPlace;
 #[cfg(feature = "testing")]
 pub use drawing_picture::{bitmap_draws, direct_paints, svg_reads};
+use eyedropper::Eyedropper;
+#[cfg(feature = "testing")]
+pub use eyedropper::sheet_reads;
 use file_dialogs::Answer;
 pub use file_dialogs::FileDialogs;
 pub use font_families::FontFamilies;
@@ -126,6 +130,7 @@ pub fn root(
     let format = FormatPlace::new();
     let drawing_place = DrawingOptionsPlace::new();
     let options = ObjectOptions::new();
+    let eyedropper = Eyedropper::new();
     use_provide_context(|| Shell {
         creating,
         exit,
@@ -183,6 +188,7 @@ pub fn root(
             has_file_menu: menu_bar.is_none(),
             is_settings,
             is_app_settings,
+            eyedropper,
             new_sheet: NewSheet {
                 creating,
                 sheets,
