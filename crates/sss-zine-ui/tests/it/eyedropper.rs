@@ -15,7 +15,7 @@ use super::sheet_view::{
     Area, area_of, cancelled_dialogs, drop_files, image_areas, label_area, painted_color,
     plain_png, sheet_area, show_sheet_with_dialogs, start_new_sheet, toolbar_area, wait_for_color,
 };
-use super::text::{add_sample_text, click};
+use super::text::{add_sample_text, click, labelled_areas};
 use super::waiting::{click_into_field, settle, wait_until};
 use super::zooming::{press_with_shortcut_key, release_shortcut_key};
 
@@ -257,15 +257,17 @@ fn eyedropper_takes_the_color_at_the_pressed_point_at_other_zooms() {
     }
 }
 
-// 画面の倍率が2でも、押した点に描かれた色が取れる。赤い画像の左上の角の3px内側を押すと赤が、3px外側を押すと台紙の白が取れる。
+// 画面の倍率が1.25、1.5、2でも、押した点に描かれた色が取れる。赤い画像の左上の角の3px内側を押すと赤が、3px外側を押すと台紙の白が取れる。
 #[test]
-fn eyedropper_takes_the_color_at_the_pressed_point_at_a_display_scale_of_two() {
-    let dir = TempDir::new().unwrap();
-    let (mut runner, _) = show_with_a_red_image_and_a_text_at(&dir, 2.);
+fn eyedropper_takes_the_color_at_the_pressed_point_at_other_display_scales() {
+    for display_scale in [1.25, 1.5, 2.] {
+        let dir = TempDir::new().unwrap();
+        let (mut runner, _) = show_with_a_red_image_and_a_text_at(&dir, display_scale);
 
-    let picked = picks_around_the_corner_of_the_image(&mut runner);
+        let picked = picks_around_the_corner_of_the_image(&mut runner);
 
-    assert_eq!(picked, ["#ff0000", "#ffffff"]);
+        assert_eq!(picked, ["#ff0000", "#ffffff"], "{display_scale}");
+    }
 }
 
 // 色を取る間、選択の枠と、リサイズのハンドルと、回転のハンドルは描かれない。枠の線があった点を押すと、線の青ではなく、下の台紙の白が取れる。取り終えると、枠とハンドルは戻る。
@@ -717,4 +719,83 @@ fn wheel_does_not_scroll_the_view_while_the_eyedropper_picks() {
     press_eyedropper_and_paint(&mut runner);
 
     assert_eq!(turn_wheel(&mut runner), scrolled);
+}
+
+fn zoom_out(runner: &mut TestingRunner) -> (f32, f32) {
+    let before = image_areas(runner)[0];
+    press_with_shortcut_key(runner, "-");
+    release_shortcut_key(runner);
+    let image = image_areas(runner)[0];
+    assert!(image.width < before.width, "{image:?} {before:?}");
+    let red = image.center();
+    assert_uncovered(runner, red);
+    red
+}
+
+// 一度色を取ったあとで表示を小さくし、もう一度色を取る状態にする。画面が描かれる前に赤い画像を押しても、前に見た色は取れず、状態が続く。画面が描かれたあとに押すと、赤が取れる。
+#[test]
+fn new_picking_never_takes_a_color_seen_by_the_picking_before() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = show_with_a_red_image_and_a_text(&dir);
+    open_panel(&mut runner, TEXT_COLOR);
+    let image = image_areas(&runner)[0];
+    pick_at(&mut runner, (image.left - INSET, image.top + INSET));
+    assert_eq!(input(&runner, HEX).text, "#ffffff");
+    let red = zoom_out(&mut runner);
+
+    press_eyedropper(&mut runner);
+    click(&mut runner, red);
+
+    assert!(shown_eyedropper(&runner).is_on);
+    assert_eq!(input(&runner, HEX).text, "#ffffff");
+    runner.render_to_surface();
+    click(&mut runner, red);
+    assert_eq!(input(&runner, HEX).text, "#ff0000");
+}
+
+// 色を取る間に表示を小さくすると、小さくなった赤い画像の上を押したときに、赤が取れる。画像の3px外側を押すと、台紙の白が取れる。
+#[test]
+fn view_zoomed_while_the_eyedropper_picks_is_seen_again() {
+    for is_inside in [true, false] {
+        let dir = TempDir::new().unwrap();
+        let (mut runner, _) = start_picking_the_text_color(&dir);
+        let red = zoom_out(&mut runner);
+        let image = image_areas(&runner)[0];
+        let (at, color) = if is_inside {
+            (red, "#ff0000")
+        } else {
+            ((image.left - INSET, image.top + INSET), "#ffffff")
+        };
+        runner.render_to_surface();
+
+        click(&mut runner, at);
+
+        assert_eq!(input(&runner, HEX).text, color);
+    }
+}
+
+fn scroll_bar_count(runner: &TestingRunner) -> usize {
+    ["縦のスクロールバー", "横のスクロールバー"]
+        .map(|bar| labelled_areas(runner, bar).len())
+        .iter()
+        .sum()
+}
+
+// 色を取る間、スクロールバーは表示されない。状態が終わると、戻る。
+#[test]
+fn scroll_bars_are_hidden_while_the_eyedropper_picks() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = show_with_a_red_image_and_a_text(&dir);
+    for _ in 0..4 {
+        press_with_shortcut_key(&mut runner, "+");
+    }
+    release_shortcut_key(&mut runner);
+    open_panel(&mut runner, TEXT_COLOR);
+    assert_eq!(scroll_bar_count(&runner), 2);
+
+    press_eyedropper(&mut runner);
+
+    assert_eq!(scroll_bar_count(&runner), 0);
+    press_escape(&mut runner);
+    assert_eq!(scroll_bar_count(&runner), 2);
 }
