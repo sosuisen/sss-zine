@@ -156,11 +156,11 @@ impl Sight {
         let RenderTarget::Background { canvas, .. } = &context.target else {
             return;
         };
-        self.see(canvas, sheet, context.scale_factor as f32);
-    }
-
-    fn see(&self, canvas: &Canvas, sheet: Option<Area>, scale: f32) {
-        *self.0.borrow_mut() = sheet.and_then(|sheet| Seen::read(canvas, sheet, scale));
+        let scale = context.scale_factor as f32;
+        let mut kept = self.0.borrow_mut();
+        if kept.as_ref().is_none_or(|seen| seen.scale != scale) {
+            *kept = sheet.and_then(|sheet| Seen::read(canvas, sheet, scale));
+        }
     }
 
     fn color_at(&self, at: (f32, f32)) -> Option<RgbColor> {
@@ -179,6 +179,8 @@ struct Seen {
 
 impl Seen {
     fn read(canvas: &Canvas, area: Area, scale: f32) -> Option<Self> {
+        #[cfg(feature = "testing")]
+        counts::SHEET_READS.set(counts::SHEET_READS.get() + 1);
         let area = area.scale(scale, scale).round_in().to_i32();
         let (width, height) = (area.width(), area.height());
         let row = usize::try_from(width).ok()? * 4;
@@ -256,3 +258,21 @@ pub(crate) fn eyedropper_button(
             .child(icon(Icon::Eyedropper, ICON_SIZE).color(color)),
     )
 }
+
+#[cfg(feature = "testing")]
+mod counts {
+    use std::cell::Cell;
+
+    thread_local! {
+        pub(super) static SHEET_READS: Cell<usize> = const { Cell::new(0) };
+    }
+
+    /// Returns how many times the eyedroppers on this thread have read the pixels of the sheet
+    /// back from the screen.
+    pub fn sheet_reads() -> usize {
+        SHEET_READS.get()
+    }
+}
+
+#[cfg(feature = "testing")]
+pub use counts::sheet_reads;
