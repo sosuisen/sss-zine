@@ -1,6 +1,7 @@
 use sss_zine_core::{Model, SelectedEvent};
 
 use super::moving::{first_object, turned_image};
+use super::saving::written;
 
 fn assert_degrees_close(actual: Option<f64>, expected: f64) {
     let actual = actual.expect("the pointer has a direction");
@@ -96,4 +97,16 @@ fn turning_toward_the_center_keeps_the_angle() {
     turn_toward(&mut model, (110., 55.), 0., false);
 
     assert_eq!(first_object(&model).rotation().tenths(), 450);
+}
+
+// 回転のハンドルで回すのは、描き手の操作である。保存の失敗の表示は消える。
+#[test]
+fn turning_with_the_handle_forgets_a_failed_save() {
+    let mut model = turned_image(0);
+    written(&mut model, false);
+    assert!(model.has_save_failed());
+
+    turn_toward(&mut model, point_toward(30.), 0., false);
+
+    assert!(!model.has_save_failed());
 }
