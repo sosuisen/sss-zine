@@ -36,6 +36,7 @@ mod object_panel;
 mod objects;
 mod os_dialog;
 mod rgb;
+mod sample_width;
 mod scroll_bars;
 mod shadow_fields;
 mod sheet_png;

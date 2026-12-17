@@ -1,13 +1,15 @@
 use freya::prelude::*;
 use sss_zine_core::{RgbColor, RgbColorError};
 
-use crate::text_editor::is_field_key;
+use crate::{
+    sample_width::{hidden_label, widest_sample_space},
+    text_editor::is_field_key,
+};
 
 pub(crate) const COLOR_CODE: &str = "色のコード";
 const COLOR_CODE_REASON: &str = "色のコードは、「#RRGGBB」か「RRGGBB」の形で入力してください。";
 const MAX_LENGTH: usize = 7;
 const HEX_DIGITS: &str = "0123456789ABCDEFabcdef";
-const TEXT_PADDING: f32 = 6.;
 
 pub(crate) fn color_code_field(
     name: &'static str,
@@ -41,6 +43,7 @@ pub(crate) fn color_code_field_when(
     rect()
         .a11y_role(AccessibilityRole::Group)
         .a11y_alt(name)
+        .child(widest_sample_space(width, sample_codes()))
         .child(
             Input::new(setter)
                 .a11y_id(focus)
@@ -53,30 +56,16 @@ pub(crate) fn color_code_field_when(
                 })
                 .on_submit(move |_| on_submit()),
         )
-        .child(widest_code_space(width))
 }
 
-fn widest_code_space(mut width: State<f32>) -> Rect {
-    rect()
-        .height(Size::px(0.))
-        .on_sized(move |event: Event<SizedEventData>| {
-            width.set_if_modified(event.area.width().ceil());
-        })
-        .overflow(Overflow::Clip)
-        .padding((0., TEXT_PADDING))
-        .children(HEX_DIGITS.chars().map(|digit| {
-            rect()
-                .horizontal()
-                .child(hidden_label("#"))
-                .child(hidden_label(digit.to_string().repeat(MAX_LENGTH - 1)))
-                .into_element()
-        }))
-}
-
-fn hidden_label(text: impl Into<String>) -> Label {
-    label()
-        .a11y_builder(|node| node.set_hidden())
-        .text(text.into())
+fn sample_codes() -> impl Iterator<Item = Element> {
+    HEX_DIGITS.chars().map(|digit| {
+        rect()
+            .horizontal()
+            .child(hidden_label("#"))
+            .child(hidden_label(digit.to_string().repeat(MAX_LENGTH - 1)))
+            .into_element()
+    })
 }
 
 pub(crate) fn invalid_color_code_text() -> &'static str {

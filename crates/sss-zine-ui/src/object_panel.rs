@@ -202,8 +202,8 @@ pub(crate) fn object_panel(
             panel.options,
             (store, dispatcher, dialogs),
         ))
-        .child(look_row(model.selected_object(), panel, store, dispatcher))
-        .child(angle_row(model.selected_object(), panel, store, dispatcher));
+        .child(blend_row(model.selected_object(), panel, store, dispatcher))
+        .child(look_row(model.selected_object(), panel, store, dispatcher));
     if objects.is_empty() {
         column = column.child(
             rect()
@@ -326,6 +326,24 @@ fn sheet_status(sheet: &Sheet) -> Rect {
         )
 }
 
+fn blend_row(
+    selected: Option<&Object>,
+    panel: PanelState,
+    store: State<Store>,
+    dispatcher: State<Dispatcher>,
+) -> Rect {
+    rect()
+        .horizontal()
+        .width(Size::fill())
+        .padding((0., 8., 8., 8.))
+        .child(BlendMenu {
+            selected: selected.map(Object::blend),
+            focus: panel.blend_focus,
+            store,
+            dispatcher,
+        })
+}
+
 fn look_row(
     selected: Option<&Object>,
     panel: PanelState,
@@ -338,31 +356,12 @@ fn look_row(
         .padding((0., 8., 8., 8.))
         .spacing(8.)
         .cross_align(Alignment::Center)
-        .child(BlendMenu {
-            selected: selected.map(Object::blend),
-            focus: panel.blend_focus,
-            store,
-            dispatcher,
-        })
         .child(LookField::new(
             LookValue::Opacity,
             selected,
             panel.opacity_focus,
             (store, dispatcher),
         ))
-}
-
-fn angle_row(
-    selected: Option<&Object>,
-    panel: PanelState,
-    store: State<Store>,
-    dispatcher: State<Dispatcher>,
-) -> Rect {
-    rect()
-        .horizontal()
-        .width(Size::fill())
-        .padding((0., 8., 8., 8.))
-        .cross_align(Alignment::Center)
         .child(LookField::new(
             LookValue::Angle,
             selected,
