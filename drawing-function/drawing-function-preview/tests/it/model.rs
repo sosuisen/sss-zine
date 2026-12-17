@@ -87,7 +87,7 @@ fn texts_that_are_no_value_of_their_field_are_named_and_nothing_is_drawn() {
     assert_eq!(draw(&[(1, "4.5")]), Outcome::Unread(vec!["scale".into()]));
     assert_eq!(draw(&[(1, "NaN")]), Outcome::Unread(vec!["scale".into()]));
     assert_eq!(draw(&[(2, "dotted")]), Outcome::Unread(vec!["line".into()]));
-    assert_eq!(draw(&[(3, "ff0000")]), Outcome::Unread(vec!["fill".into()]));
+    assert_eq!(draw(&[(3, "ff0000ff")]), Outcome::Unread(vec!["fill".into()]));
     assert_eq!(draw(&[(4, "-1")]), Outcome::Unread(vec!["seed".into()]));
     assert_eq!(
         draw(&[(0, "x"), (4, "y")]),
