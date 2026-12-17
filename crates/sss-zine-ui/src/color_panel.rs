@@ -28,14 +28,19 @@ const FIELD_WIDTH: f32 = 56.;
 
 const MIXED: usize = 3;
 const HEX_FIELD: usize = 6;
-const HISTORY: usize = 7;
 
 #[derive(Clone, Copy, PartialEq)]
-pub(crate) struct ColorFocuses([AccessibilityId; HISTORY + COLOR_HISTORY_LIMIT]);
+pub(crate) struct ColorFocuses {
+    fields: [AccessibilityId; 7],
+    history: [AccessibilityId; COLOR_HISTORY_LIMIT],
+}
 
 impl ColorFocuses {
     fn new() -> Self {
-        Self(std::array::from_fn(|_| use_a11y()))
+        Self {
+            fields: std::array::from_fn(|_| use_a11y()),
+            history: std::array::from_fn(|_| use_a11y()),
+        }
     }
 
     pub(crate) fn provide() -> Self {
@@ -50,7 +55,10 @@ impl ColorFocuses {
     }
 
     pub(crate) fn is_any_focused(self) -> bool {
-        self.0.iter().any(|focus| focus.is_focused())
+        self.fields
+            .iter()
+            .chain(&self.history)
+            .any(|focus| focus.is_focused())
     }
 }
 
@@ -220,7 +228,7 @@ fn popup(
     let on_history_press = EventHandler::new(move |color| presser.mix(color));
     let history = history_rows(
         &picking.history.colors(),
-        &focuses.0[HISTORY..],
+        &focuses.history,
         &on_history_press,
     );
     rect()
@@ -276,7 +284,7 @@ fn popup(
                 .children(channel_rows(&picking, focuses))
                 .child(HexField {
                     color: shown,
-                    focus: focuses.0[HEX_FIELD],
+                    focus: focuses.fields[HEX_FIELD],
                     on_typed: EventHandler::new(move |color| picking.mix(color)),
                 })
                 .maybe_child(history),
@@ -495,7 +503,7 @@ fn channel_rows(picking: &Picking, focuses: ColorFocuses) -> Vec<Element> {
             on_set: EventHandler::from(move |value| channel.apply(&picking, value)),
         }
     };
-    let fields = Channel::ALL.into_iter().zip(focuses.0);
+    let fields = Channel::ALL.into_iter().zip(focuses.fields);
     let mixed = fields.clone().take(MIXED).map(|(channel, focus)| {
         ChannelRow {
             field: field(channel, focus),
