@@ -331,7 +331,7 @@ fn right_button_does_not_start_a_drag_in_the_panel() {
 
 // 項目の中身の左右には、8pxの余白がある。サムネイルの60pxの枠は、左の余白のすぐ右にある。線が表示されても、項目の位置と大きさは変わらない。
 #[test]
-fn item_keeps_its_margin_of_8px_and_its_area_while_the_drop_line_is_shown() {
+fn item_keeps_its_side_margins_of_8px_and_its_area_while_the_drop_line_is_shown() {
     let dir = TempDir::new().unwrap();
     let (mut runner, _) = show_three_images(&dir);
     let before = item_area(&runner, 0);
