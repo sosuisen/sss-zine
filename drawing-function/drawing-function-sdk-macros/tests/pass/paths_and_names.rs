@@ -24,7 +24,7 @@ macro_rules! arguments {
             scale: (f64),
             #[field(label = "線", default = shapes::Line::Dashed)]
             line: shapes::Line,
-            #[field(label = "色", default = "FFCC00FF")]
+            #[field(label = "色", default = "FFCC00")]
             fill: sdk::Color,
             #[field(label = "ゆらぎ")]
             seed: sdk::Seed,
@@ -60,14 +60,14 @@ fn main() {
     assert_eq!(
         fields[3].field_type,
         sdk::FieldType::Color {
-            default: "FFCC00FF".to_string()
+            default: "FFCC00".to_string()
         }
     );
     let star = Star::read(&[
         argument("values", Value::Integer(3)),
         argument("scale", Value::Float(0.5)),
         argument("line", Value::Choice("Solid".to_string())),
-        argument("fill", Value::Color("FFCC00FF".to_string())),
+        argument("fill", Value::Color("FFCC00".to_string())),
         argument("seed", Value::Seed(9)),
     ])
     .unwrap();

@@ -86,7 +86,7 @@ pub(super) fn text_file(dir: &TempDir, frame: (i32, i32, u32, u32), extra: &str)
     zine(dir.path(), "", &[object], &[])
 }
 
-fn lines_file(dir: &TempDir, frame: (i32, i32, u32, u32), extra: &str) -> PathBuf {
+pub(super) fn lines_file(dir: &TempDir, frame: (i32, i32, u32, u32), extra: &str) -> PathBuf {
     let (x, y, width, height) = frame;
     let object = format!(
         r##"{{"type": "text", "x": {x}, "y": {y}, "width": {width}, "height": {height}, "font_size": 48, "bold": true, "color": "{}", "text": "H\nH\nH"{extra}}}"##,

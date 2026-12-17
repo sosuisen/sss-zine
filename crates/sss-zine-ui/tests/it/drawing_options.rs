@@ -12,7 +12,7 @@ use sss_zine_ui::{AppExit, MenuBar, MenuCommand};
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
-use super::color_panel::{panel_area, type_in_panel};
+use super::color_panel::{panel_area, slider, type_in_panel};
 use super::drawing_menu::{PANEL, PROBE, PROBE_NAME, open_menu, press, put};
 use super::format_dialog::{close_dialog, drag, press_deselect, press_escape};
 use super::format_spacing::dialog_area as format_dialog_area;
@@ -442,12 +442,12 @@ fn color_area(runner: &TestingRunner) -> Area {
     group_area(runner, "彩度と明度").expect("missing the area of colors")
 }
 
-// colorの欄は、色を選ぶ部品である。色を選ぶと、赤、緑、青が選んだ色になり、不透明度は今の値のまま、引数が変わる。
+// colorの欄は、色を選ぶ部品である。色を選ぶと、引数は、選んだ色の赤、緑、青の6桁になる。
 #[test]
-fn picked_color_changes_red_green_and_blue_and_keeps_the_opacity() {
+fn picked_color_becomes_six_digits_of_red_green_and_blue() {
     let dir = TempDir::new().unwrap();
     put(dir.path(), "star.wasm", PROBE);
-    let saved = file_with_drawing(dir.path(), "11223380");
+    let saved = file_with_drawing(dir.path(), "112233");
     let dialog = FakeDialog::answering(saved.clone());
     dialog.open(Some(saved.clone()));
     let mut runner = show_sheet_with_dialogs(dir.path(), TALL, (600, 400), 1., dialog.dialogs());
@@ -465,11 +465,10 @@ fn picked_color_changes_red_green_and_blue_and_keeps_the_opacity() {
     let Value::Color(fill) = value_of(&arguments, "fill") else {
         panic!("{arguments:?}");
     };
-    assert_eq!(fill.len(), 8, "{fill}");
-    assert_eq!(&fill[6..], "80", "{fill}");
+    assert_eq!(fill.len(), 6, "{fill}");
     let channel = |at: usize| u8::from_str_radix(&fill[at..at + 2], 16).unwrap();
     assert!(channel(0) < 60 && channel(4) > 200, "{fill}");
-    assert!(svg.contains(&fill[..6]), "{svg}");
+    assert!(svg.contains(&fill), "{svg}");
 }
 
 // seedの欄に数を打つと、引数が変わる。ランダムのボタンを押すと、別の数になり、欄にもその数が出る。
@@ -566,7 +565,7 @@ fn dialog_says_only_why_the_arguments_cannot_be_changed() {
         let dir = TempDir::new().unwrap();
         put(dir.path(), "star.wasm", PROBE);
         put(dir.path(), "broken.wasm", b"sample");
-        let file = file_with_plugin(dir.path(), plugin, version, "FFD700FF");
+        let file = file_with_plugin(dir.path(), plugin, version, "FFD700");
         let dialog = FakeDialog::answering(file.clone());
         dialog.open(Some(file));
         let mut runner = show(&dir, &dialog);
@@ -637,7 +636,7 @@ fn fields_stay_left_of_the_scrollbar_in_a_scrolling_dialog() {
 fn color_picker_stays_open_while_colors_are_picked() {
     let dir = TempDir::new().unwrap();
     put(dir.path(), "star.wasm", PROBE);
-    let saved = file_with_drawing(dir.path(), "11223380");
+    let saved = file_with_drawing(dir.path(), "112233");
     let dialog = FakeDialog::answering(saved.clone());
     dialog.open(Some(saved.clone()));
     let mut runner = show_sheet_with_dialogs(dir.path(), TALL, (600, 400), 1., dialog.dialogs());
@@ -657,8 +656,8 @@ fn color_picker_stays_open_while_colors_are_picked() {
         panic!("{arguments:?}");
     };
     let channel = |at: usize| u8::from_str_radix(&fill[at..at + 2], 16).unwrap();
+    assert_eq!(fill.len(), 6, "{fill}");
     assert!((0..3).all(|index| channel(index * 2) < 60), "{fill}");
-    assert_eq!(&fill[6..], "80", "{fill}");
 }
 
 // どの入力欄とも名前の合わないエラーも、名前の空のエラーと同じく、最初の入力欄の上に出る。
@@ -898,12 +897,12 @@ fn open_color_panel_closes_when_a_modal_dialog_is_shown() {
     assert!(panel_area(&runner).is_none());
 }
 
-// 描画の色のパネルには不透明度のAの欄があり、色の不透明度を百分率で示す。Aの欄に20と打つと、HEXの欄は8桁で不透明度が33になり、保存した描画の色も、同じ赤、緑、青のまま、不透明度が33になる。
+// 描画の色のパネルは、不透明度を扱わない。Aの欄もAのスライダーもなく、HEXの欄は、「#」と6桁である。
 #[test]
-fn typed_opacity_changes_only_the_opacity_of_the_drawing_color() {
+fn color_panel_of_a_drawing_has_no_opacity_and_shows_six_hex_digits() {
     let dir = TempDir::new().unwrap();
     put(dir.path(), "star.wasm", PROBE);
-    let saved = file_with_drawing(dir.path(), "11223380");
+    let saved = file_with_drawing(dir.path(), "112233");
     let dialog = FakeDialog::answering(saved.clone());
     dialog.open(Some(saved.clone()));
     let mut runner = show_sheet_with_dialogs(dir.path(), TALL, (600, 400), 1., dialog.dialogs());
@@ -911,26 +910,22 @@ fn typed_opacity_changes_only_the_opacity_of_the_drawing_color() {
     press_discard(&mut runner);
     click_item(&mut runner, 0);
     let swatch = swatch(&runner, "Fill");
+
     click(&mut runner, swatch.center());
-    assert_eq!(input(&runner, "A").text, "50");
 
-    type_in_panel(&mut runner, "A", "20");
-
-    assert_eq!(input(&runner, "HEX").text, "#11223333");
-    click(&mut runner, (5., 5.));
-    let (arguments, _) = saved_drawing(&mut runner, &saved);
-    assert_eq!(
-        value_of(&arguments, "fill"),
-        Value::Color("11223333".to_owned())
-    );
+    assert!(panel_area(&runner).is_some());
+    assert!(group_area(&runner, "A").is_none());
+    assert!(slider(&runner, "Aのスライダー").is_none());
+    assert!(slider(&runner, "Rのスライダー").is_some());
+    assert_eq!(input(&runner, "HEX").text, "#112233");
 }
 
-// 不透明度が0の描画の色の見本には、後ろの市松模様の、白と灰色の升が見える。
+// 描画の色の見本は、どこも、その色で塗られる。
 #[test]
-fn swatch_of_a_clear_drawing_color_shows_the_checkerboard() {
+fn swatch_of_a_drawing_color_is_painted_with_the_plain_color() {
     let dir = TempDir::new().unwrap();
     put(dir.path(), "star.wasm", PROBE);
-    let saved = file_with_drawing(dir.path(), "FF000000");
+    let saved = file_with_drawing(dir.path(), "FF0000");
     let dialog = FakeDialog::answering(saved.clone());
     dialog.open(Some(saved.clone()));
     let mut runner = show_sheet_with_dialogs(dir.path(), TALL, (600, 400), 1., dialog.dialogs());
@@ -942,19 +937,43 @@ fn swatch_of_a_clear_drawing_color_shows_the_checkerboard() {
     let first = (swatch.left + cell / 2., swatch.top + cell / 2.);
     let second = (swatch.left + cell * 1.5, swatch.top + cell / 2.);
 
-    let clear = [first, second].map(|at| painted_color(&mut runner, at));
+    let painted = [first, second].map(|at| painted_color(&mut runner, at));
 
-    assert!(clear.contains(&[255, 255, 255]), "{clear:?}");
-    assert!(clear.iter().any(|color| color[0] < 230), "{clear:?}");
-    assert!(clear.iter().all(|color| color[0] == color[2]), "{clear:?}");
+    assert_eq!(painted, [[255, 0, 0]; 2]);
 }
 
-// 描画の色のパネルのHEXの欄に、赤、緑、青、不透明度の8桁を打つと、保存した描画の色は、その8桁になる。
+// 描画の色のパネルのHEXの欄に、赤、緑、青の6桁を打つと、保存した描画の色は、その6桁の大文字になる。
 #[test]
-fn typed_eight_hex_digits_become_the_drawing_color() {
+fn typed_six_hex_digits_become_the_drawing_color() {
     let dir = TempDir::new().unwrap();
     put(dir.path(), "star.wasm", PROBE);
-    let saved = file_with_drawing(dir.path(), "11223380");
+    let saved = file_with_drawing(dir.path(), "112233");
+    let dialog = FakeDialog::answering(saved.clone());
+    dialog.open(Some(saved.clone()));
+    let mut runner = show_sheet_with_dialogs(dir.path(), TALL, (600, 400), 1., dialog.dialogs());
+    press_open(&mut runner);
+    press_discard(&mut runner);
+    click_item(&mut runner, 0);
+    let swatch = swatch(&runner, "Fill");
+    click(&mut runner, swatch.center());
+
+    type_in_panel(&mut runner, "HEX", "4455aa");
+
+    assert_eq!(input(&runner, "R").text, "68");
+    click(&mut runner, (5., 5.));
+    let (arguments, _) = saved_drawing(&mut runner, &saved);
+    assert_eq!(
+        value_of(&arguments, "fill"),
+        Value::Color("4455AA".to_owned())
+    );
+}
+
+// 描画の色のパネルのHEXの欄に、不透明度を足した8桁を一度に入れても、描画の色は変わらない。
+#[test]
+fn eight_hex_digits_entered_at_once_leave_the_drawing_color() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    let saved = file_with_drawing(dir.path(), "112233");
     let dialog = FakeDialog::answering(saved.clone());
     dialog.open(Some(saved.clone()));
     let mut runner = show_sheet_with_dialogs(dir.path(), TALL, (600, 400), 1., dialog.dialogs());
@@ -966,11 +985,11 @@ fn typed_eight_hex_digits_become_the_drawing_color() {
 
     type_in_panel(&mut runner, "HEX", "44556677");
 
-    assert_eq!(input(&runner, "A").text, "47");
+    assert_eq!(input(&runner, "R").text, "17");
     click(&mut runner, (5., 5.));
     let (arguments, _) = saved_drawing(&mut runner, &saved);
     assert_eq!(
         value_of(&arguments, "fill"),
-        Value::Color("44556677".to_owned())
+        Value::Color("112233".to_owned())
     );
 }

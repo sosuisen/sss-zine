@@ -2,6 +2,7 @@ use serde_json::{Value, json};
 use sss_zine_core::{Event, ImageSelectedEvent, Model, ResizeHandle, SelectedEvent};
 
 use super::drawing_file::open;
+use super::image_resizing::fixed_of;
 use super::images::model_with_sheet;
 use super::reading::file_of;
 use super::saving::{manifest, saved};
@@ -80,21 +81,29 @@ fn resized_frame_is_rounded_to_hundredths_and_keeps_the_opposite_side() {
     for (handle, (x, y), expected) in cases {
         let mut model = selected((json!(400), json!(350), json!(200), json!(100)));
 
+        let fixed = fixed_of(&model, handle);
         resize(
             &mut model,
-            ImageSelectedEvent::ResizedFreely { handle, x, y },
+            ImageSelectedEvent::ResizedFreely {
+                handle,
+                x,
+                y,
+                fixed,
+            },
         );
 
         assert_eq!(frame(&model), expected, "{handle:?}");
     }
 
     let mut model = selected((json!(87.27), json!(-0.5), json!(100), json!(33.3)));
+    let fixed = fixed_of(&model, ResizeHandle::TopLeft);
     resize(
         &mut model,
         ImageSelectedEvent::ResizedFreely {
             handle: ResizeHandle::TopLeft,
             x: 50.004,
             y: -20.333,
+            fixed,
         },
     );
     assert_eq!(frame(&model), (50., -20.33, 137.27, 53.13));
@@ -105,6 +114,7 @@ fn resized_frame_is_rounded_to_hundredths_and_keeps_the_opposite_side() {
 fn ratio_kept_resize_rounds_the_size_to_hundredths() {
     let mut model = selected((json!(400), json!(350), json!(200), json!(100)));
 
+    let fixed = fixed_of(&model, ResizeHandle::BottomRight);
     resize(
         &mut model,
         ImageSelectedEvent::Resized {
@@ -112,6 +122,7 @@ fn ratio_kept_resize_rounds_the_size_to_hundredths() {
             x: 700.3,
             y: 0.,
             ratio: (200., 100.),
+            fixed,
         },
     );
 

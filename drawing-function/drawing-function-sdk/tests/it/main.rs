@@ -24,7 +24,7 @@ fn values(count: i32, scale: f64, line: &str) -> Vec<Argument> {
         argument("count", Value::Integer(count)),
         argument("scale", Value::Float(scale)),
         argument("line", Value::Choice(line.to_string())),
-        argument("fill", Value::Color("0a1B2cff".to_string())),
+        argument("fill", Value::Color("0a1B2c".to_string())),
         argument("seed", Value::Seed(42)),
     ]
 }

@@ -12,6 +12,7 @@ fn model_with_image() -> Model {
 }
 
 fn resize(model: &mut Model, handle: ResizeHandle, to: (f32, f32), ratio: (f64, f64)) {
+    let fixed = fixed_of(model, handle);
     model
         .selected_image_mut()
         .expect("an image is selected")
@@ -20,6 +21,7 @@ fn resize(model: &mut Model, handle: ResizeHandle, to: (f32, f32), ratio: (f64, 
             x: to.0,
             y: to.1,
             ratio,
+            fixed,
         });
 }
 
@@ -280,7 +282,15 @@ fn resize_with_a_ratio_below_1_panics() {
     );
 }
 
+pub(super) fn fixed_of(model: &Model, handle: ResizeHandle) -> (f64, f64) {
+    model
+        .selected_object()
+        .expect("an object is selected")
+        .fixed_point(handle)
+}
+
 fn resize_freely(model: &mut Model, handle: ResizeHandle, to: (f32, f32)) {
+    let fixed = fixed_of(model, handle);
     model
         .selected_image_mut()
         .expect("an image is selected")
@@ -288,6 +298,7 @@ fn resize_freely(model: &mut Model, handle: ResizeHandle, to: (f32, f32)) {
             handle,
             x: to.0,
             y: to.1,
+            fixed,
         });
 }
 

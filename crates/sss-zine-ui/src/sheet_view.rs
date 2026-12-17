@@ -1,7 +1,7 @@
 use freya::prelude::*;
 use sss_zine_core::{
     DrawingObject, DrawingSelectedEvent, Event as ModelEvent, ImageSelectedEvent, Model, Object,
-    ObjectId, ResizeHandle, SelectedEvent, Selection, Sheet, TextSelectedEvent, Zoom,
+    ObjectId, ResizeHandle, SelectedEvent, Selection, Sheet, SheetSize, TextSelectedEvent, Zoom,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 
@@ -113,9 +113,7 @@ impl Component for SheetView {
             .expanded()
             .content(Content::flex())
             .background((90, 90, 90))
-            .map(resized_handle(*drag.read()), |el, handle| {
-                el.cursor(resize_cursor(handle))
-            })
+            .map(dragged_cursor(*drag.read(), &store.read()), Rect::cursor)
             .on_file_drop(move |event: Event<FileEventData>| view.on_file_drop(&event))
             .on_capture_global_pointer_move(move |event: Event<PointerEventData>| {
                 move_panel_drag(panel_drag, &event);
@@ -353,6 +351,7 @@ enum Drag {
         handle: ResizeHandle,
         offset: (f32, f32),
         ratio: (f64, f64),
+        fixed: (f64, f64),
     },
 }
 
@@ -361,6 +360,11 @@ fn resized_handle(drag: Option<Drag>) -> Option<ResizeHandle> {
         Drag::Resize { handle, .. } => Some(handle),
         Drag::Move { .. } | Drag::Select => None,
     }
+}
+
+fn dragged_cursor(drag: Option<Drag>, store: &Store) -> Option<CursorIcon> {
+    let rotation = store.model().selected_object()?.rotation();
+    Some(resize_cursor(resized_handle(drag)?, rotation))
 }
 
 fn resized_drawing(model: &Model, drag: Option<Drag>) -> Option<ObjectId> {
@@ -525,8 +529,10 @@ impl SheetViewState {
                 handle,
                 offset,
                 ratio,
+                fixed,
             } => {
-                self.resize_selected(handle, (point.0 - offset.0, point.1 - offset.1), ratio);
+                let to = (point.0 - offset.0, point.1 - offset.1);
+                self.resize_selected(handle, to, ratio, fixed);
             }
         }
     }
@@ -548,7 +554,13 @@ impl SheetViewState {
             .dispatch(SelectedEvent::Dragged { x: to.0, y: to.1 });
     }
 
-    fn resize_selected(mut self, handle: ResizeHandle, to: (f32, f32), ratio: (f64, f64)) {
+    fn resize_selected(
+        mut self,
+        handle: ResizeHandle,
+        to: (f32, f32),
+        ratio: (f64, f64),
+        fixed: (f64, f64),
+    ) {
         let keeps_ratio =
             *self.moves.is_shift_held.peek() == self.store.peek().model().shift_keeps_ratio();
         if self.is_drawing_selected() {
@@ -558,12 +570,14 @@ impl SheetViewState {
                     x: to.0,
                     y: to.1,
                     ratio,
+                    fixed,
                 }
             } else {
                 DrawingSelectedEvent::ResizedFreely {
                     handle,
                     x: to.0,
                     y: to.1,
+                    fixed,
                 }
             };
             send_to_drawing(self.store, self.dispatcher, self.dialogs, event);
@@ -578,12 +592,14 @@ impl SheetViewState {
                     x: to.0,
                     y: to.1,
                     ratio,
+                    fixed,
                 }
             } else {
                 ImageSelectedEvent::ResizedFreely {
                     handle,
                     x: to.0,
                     y: to.1,
+                    fixed,
                 }
             };
             image.dispatch(event);
@@ -596,6 +612,7 @@ impl SheetViewState {
                 handle,
                 x: to.0,
                 y: to.1,
+                fixed,
             });
     }
 
@@ -610,12 +627,13 @@ impl SheetViewState {
         let Some(object) = store_ref.model().selected_object() else {
             return;
         };
-        let at = object.handle_point(handle);
+        let at = object.turned(object.handle_point(handle));
         event.stop_propagation();
         self.drag.set(Some(Drag::Resize {
             handle,
             offset: (point.0 - at.0, point.1 - at.1),
             ratio: (object.width(), object.height()),
+            fixed: object.fixed_point(handle),
         }));
     }
 
@@ -806,6 +824,7 @@ fn sheet_area(
                         .children(grab_strips(
                             view,
                             model,
+                            size,
                             scale,
                             object_layer(sheet.objects().len() + 1),
                         ))
@@ -855,7 +874,14 @@ fn sheet_rect(
                 Object::Text(text) => {
                     let focus = text_focuses.of(text.id());
                     if selected == Some(text.id()) {
-                        let view = selected_text_view(text, &view.editing, scale, layer, focus);
+                        let view = selected_text_view(
+                            text,
+                            object.rotation(),
+                            &view.editing,
+                            scale,
+                            layer,
+                            focus,
+                        );
                         with_look(view, look)
                     } else {
                         with_look(text_view(text, scale, layer, focus).into_element(), look)
@@ -870,7 +896,7 @@ fn sheet_rect(
         }))
         .maybe_child(selected_object.map(|object| {
             let frame = selection_frame(object, scale, object_layer(sheet.objects().len()));
-            match object {
+            let frame = match object {
                 Object::Text(text) => {
                     let focus = text_focuses.of(text.id());
                     frame
@@ -878,7 +904,11 @@ fn sheet_rect(
                         .on_pointer_down(move |_| focus.request_focus())
                 }
                 Object::Image(_) | Object::Drawing(_) => frame,
-            }
+            };
+            with_look(
+                frame.into_element(),
+                Look::frame_of(object, sheet.size(), scale),
+            )
         }))
         .children(resize_handles(
             view,
@@ -901,6 +931,7 @@ fn sheet_rect(
 const GRAB_WIDTH: f32 = 8.;
 
 fn text_location(object: &Object, point: (f32, f32), scale: f32) -> (f32, f32) {
+    let point = object.unturned(point);
     (
         (point.0 - object.x() as f32) * scale,
         (point.1 - object.y() as f32) * scale,
@@ -912,7 +943,13 @@ fn text_area_height(object: &Object, shown_height: Option<f32>, scale: f32) -> f
     shown_height.map_or(frame_height, |height| height.max(frame_height))
 }
 
-fn grab_strips(view: SheetViewState, model: &Model, scale: f32, layer: i16) -> Vec<Element> {
+fn grab_strips(
+    view: SheetViewState,
+    model: &Model,
+    sheet: SheetSize,
+    scale: f32,
+    layer: i16,
+) -> Vec<Element> {
     let Some(object) = model
         .selected_object()
         .filter(|object| object.as_text().is_some())
@@ -934,14 +971,16 @@ fn grab_strips(view: SheetViewState, model: &Model, scale: f32, layer: i16) -> V
     ]
     .into_iter()
     .map(|(left, top, width, height)| {
-        rect()
+        let strip = rect()
             .layer(layer)
             .position(Position::new_absolute().left(x + left).top(y + top))
             .width(Size::px(width))
             .height(Size::px(height))
             .cursor(CursorIcon::Move)
             .on_pointer_down(move |event: Event<PointerEventData>| view.on_grab_down(&event))
-            .into_element()
+            .into_element();
+        let look = Look::strip_of(object, sheet, scale, (x + left, y + top, width, height));
+        with_look(strip, look)
     })
     .collect()
 }

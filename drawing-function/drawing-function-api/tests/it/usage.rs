@@ -62,7 +62,7 @@ fn accepts_a_usage_with_a_field_of_each_type() {
                 "round",
             ),
         ),
-        field("fill", color("ffD700FF")),
+        field("fill", color("ffD700")),
         field("seed", FieldType::Seed { default: None }),
     ];
 
@@ -110,7 +110,7 @@ fn rejects_an_empty_field_name() {
 fn rejects_two_fields_with_the_same_name() {
     let fields = vec![
         field("size", integer(0, 1, 0)),
-        field("size", color("00000000")),
+        field("size", color("000000")),
     ];
 
     assert_eq!(problem(fields), Err(UsageProblem::FieldName));
@@ -241,16 +241,18 @@ fn rejects_a_choice_default_that_is_no_item() {
     );
 }
 
-// 初期値が16進数8桁でないcolorは通らない。
+// 初期値が16進数6桁でないcolorは通らない。不透明度を足した8桁も通らない。
 #[test]
-fn rejects_a_color_default_that_is_not_eight_hex_digits() {
+fn rejects_a_color_default_that_is_not_six_hex_digits() {
     for bad in [
         "",
-        "FFD700",
-        "#FFD700FF",
-        "FFD700FFF",
-        "GGD700FF",
-        "ＦＦD700FF",
+        "FFD70",
+        "FFD7000",
+        "FFD700FF",
+        "#FFD700",
+        "GGD700",
+        "ＦＦD700",
+        "ＦＦ",
     ] {
         assert_eq!(
             problem(vec![field("a", color(bad))]),

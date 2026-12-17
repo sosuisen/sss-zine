@@ -20,7 +20,7 @@ mod expand;
 /// | `i32` | integer | `min`, `max` and `default` |
 /// | `f64` | float | `min`, `max` and `default` |
 /// | an enum with `#[derive(Choice)]` | choice | `default`, a variant of the enum |
-/// | `Color` | color | `default`, 8 hex digits: red, green, blue and opacity |
+/// | `Color` | color | `default`, 6 hex digits: red, green and blue |
 /// | `Seed` | seed | `default` may be left out; the host then puts a random value |
 ///
 /// The derive knows a type by the last name of its path: `sdk::Color` is a color field.
