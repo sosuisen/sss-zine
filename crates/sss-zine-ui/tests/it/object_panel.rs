@@ -119,6 +119,20 @@ fn sheet_row_shows_the_width_and_the_height_in_two_lines() {
     assert!(h.bottom() <= scale.top, "{h:?} {scale:?}");
 }
 
+// いちばん大きい横長の台紙（16384px×400px）でも、台紙の幅と高さの文字は、パネルの中に収まる。
+#[test]
+fn widest_sheet_keeps_its_width_and_height_in_the_panel() {
+    let dir = TempDir::new().unwrap();
+
+    let runner = show_sheet(dir.path(), (1024., 768.), (16384, 400));
+
+    let panel = panel_area(&runner);
+    let area = |text: &str| label_area(&runner, |label| label == text).expect(text);
+    for part in [area("16384px"), area("400px")] {
+        assert!(is_inside(part, panel), "{part:?} {panel:?}");
+    }
+}
+
 // 項目が多くてパネルがスクロールするときも、「台紙」の行の下の表示倍率の行は、パネルの一番下にある。
 #[test]
 fn sheet_size_and_scale_stay_at_the_bottom_of_the_panel_while_the_items_scroll() {
