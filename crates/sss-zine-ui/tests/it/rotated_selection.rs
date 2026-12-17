@@ -12,6 +12,7 @@ use super::sheet_view::{Area, assert_near, painted_color, sheet_area};
 use super::text::labelled_areas;
 use super::typing::{press, shown_texts};
 use super::waiting::wait_for_the_text_focus;
+use super::zooming::press_with_shortcut_key;
 
 const SHEET_WIDTH: f32 = 600.;
 // The frame is 200x40 with its center at (300, 170). Turned by 90 degrees, it covers x 280..320
@@ -333,6 +334,30 @@ fn turned_45(unturned: (f32, f32)) -> (f32, f32) {
     turned(unturned, ANGLED_TEXT_CENTER, 45.)
 }
 
+fn assert_grabbed_only_on_the_turned_strips(runner: &mut TestingRunner, height: f32) {
+    let (left, top) = (ANGLED_TEXT_FRAME.0 as f32, ANGLED_TEXT_FRAME.1 as f32);
+    let (right, bottom) = (left + ANGLED_TEXT_FRAME.2 as f32, top + height);
+    for unturned in [
+        (160., top - 4.),
+        (160., bottom + 4.),
+        (left - 4., 180.),
+        (right + 4., 110.),
+    ] {
+        assert_eq!(
+            cursor_on_sheet(runner, turned_45(unturned)),
+            CursorIcon::Move,
+            "{unturned:?}"
+        );
+    }
+    for unturned in [(290., 0.), (160., bottom + 20.)] {
+        assert_eq!(
+            cursor_on_sheet(runner, turned_45(unturned)),
+            CursorIcon::Default,
+            "{unturned:?}"
+        );
+    }
+}
+
 // 45度回したテキストオブジェクトの行が枠の下にはみ出すとき、回った帯の4つの辺の上では、カーソルが移動の形になる。帯の上の辺と枠を、回った形で囲む箱の中でも、帯の外では、ふつうの形である。下の辺は、はみ出した行の下にある。
 #[test]
 fn text_turned_at_an_angle_is_grabbed_only_on_its_turned_strips() {
@@ -341,28 +366,24 @@ fn text_turned_at_an_angle_is_grabbed_only_on_its_turned_strips() {
     assert!(height > ANGLED_TEXT_FRAME.3 as f32 * 2., "{height}");
     let dir = TempDir::new().unwrap();
     let mut runner = selected_lines(&dir, 45);
-    let (left, top) = (ANGLED_TEXT_FRAME.0 as f32, ANGLED_TEXT_FRAME.1 as f32);
-    let (right, bottom) = (left + 300., top + height);
 
-    for unturned in [
-        (160., top - 4.),
-        (160., bottom + 4.),
-        (left - 4., 180.),
-        (right + 4., 110.),
-    ] {
-        assert_eq!(
-            cursor_on_sheet(&mut runner, turned_45(unturned)),
-            CursorIcon::Move,
-            "{unturned:?}"
-        );
-    }
-    for unturned in [(290., 0.), (160., bottom + 20.)] {
-        assert_eq!(
-            cursor_on_sheet(&mut runner, turned_45(unturned)),
-            CursorIcon::Default,
-            "{unturned:?}"
-        );
-    }
+    assert_grabbed_only_on_the_turned_strips(&mut runner, height);
+}
+
+// 台紙を縮めて表示しても、45度回したテキストオブジェクトの回った帯は、台紙の上の同じ所にある。
+#[test]
+fn turned_strips_stay_in_place_on_a_zoomed_sheet() {
+    let upright = TempDir::new().unwrap();
+    let height = lines_height(&selected_lines(&upright, 0));
+    let dir = TempDir::new().unwrap();
+    let mut runner = selected_lines(&dir, 45);
+    let unzoomed = Screen::of(&runner).scale;
+
+    press_with_shortcut_key(&mut runner, "-");
+    runner.sync_and_update();
+    assert!(Screen::of(&runner).scale < unzoomed * 0.9);
+
+    assert_grabbed_only_on_the_turned_strips(&mut runner, height);
 }
 
 // 45度回したテキストオブジェクトの、枠の下にはみ出した3行目の文字を押すと、カーソルが、3行目の先頭に動く。
