@@ -2,7 +2,7 @@ use std::{cell::RefCell, collections::HashMap, mem, rc::Rc, sync::Arc};
 
 use freya::{elements::image::ImageHandle, engine::prelude::AlphaType, prelude::*};
 use sss_zine_core::{
-    BackgroundImage, DrawingObject, ImageObject, Object, ObjectId, ResizeHandle, Sheet,
+    BackgroundImage, DrawingObject, ImageObject, Object, ObjectId, ResizeHandle, Rotation, Sheet,
     TextAlign as CoreAlign, TextObject, TextShadow as CoreShadow,
 };
 
@@ -142,7 +142,7 @@ pub fn shown_handles(width: f64, height: f64, scale: f32) -> Vec<ResizeHandle> {
 }
 
 pub(crate) fn resize_handle(object: &Object, handle: ResizeHandle, scale: f32, layer: i16) -> Rect {
-    let (x, y) = object.handle_point(handle);
+    let (x, y) = object.turned(object.handle_point(handle));
     rect()
         .a11y_alt(handle_name(handle))
         .layer(layer)
@@ -153,7 +153,7 @@ pub(crate) fn resize_handle(object: &Object, handle: ResizeHandle, scale: f32, l
         )
         .width(Size::px(HANDLE_SIZE))
         .height(Size::px(HANDLE_SIZE))
-        .cursor(resize_cursor(handle))
+        .cursor(resize_cursor(handle, object.rotation()))
         .background(HANDLE_COLOR)
         .border(
             Border::new()
@@ -163,12 +163,26 @@ pub(crate) fn resize_handle(object: &Object, handle: ResizeHandle, scale: f32, l
         )
 }
 
-pub(crate) fn resize_cursor(handle: ResizeHandle) -> CursorIcon {
+pub(crate) fn resize_cursor(handle: ResizeHandle, rotation: Rotation) -> CursorIcon {
+    let pulled = pulled_degrees(handle) + rotation.degrees();
+    match (pulled / 45.).round().rem_euclid(4.) as u8 {
+        0 => CursorIcon::EwResize,
+        1 => CursorIcon::NwseResize,
+        2 => CursorIcon::NsResize,
+        _ => CursorIcon::NeswResize,
+    }
+}
+
+fn pulled_degrees(handle: ResizeHandle) -> f64 {
     match handle {
-        ResizeHandle::TopLeft | ResizeHandle::BottomRight => CursorIcon::NwseResize,
-        ResizeHandle::TopRight | ResizeHandle::BottomLeft => CursorIcon::NeswResize,
-        ResizeHandle::Top | ResizeHandle::Bottom => CursorIcon::NsResize,
-        ResizeHandle::Left | ResizeHandle::Right => CursorIcon::EwResize,
+        ResizeHandle::Right => 0.,
+        ResizeHandle::BottomRight => 45.,
+        ResizeHandle::Bottom => 90.,
+        ResizeHandle::BottomLeft => 135.,
+        ResizeHandle::Left => 180.,
+        ResizeHandle::TopLeft => 225.,
+        ResizeHandle::Top => 270.,
+        ResizeHandle::TopRight => 315.,
     }
 }
 
