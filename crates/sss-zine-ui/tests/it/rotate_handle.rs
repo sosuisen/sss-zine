@@ -1,7 +1,7 @@
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
-use super::dragging::point;
+use super::dragging::{drag, point};
 use super::object_opacity::Kind;
 use super::rotated_objects::two_color_file;
 use super::rotated_selection::{FRAME, Screen, handle_area, selected, turned};
@@ -49,4 +49,36 @@ fn cursor_on_the_rotate_handle_is_a_grabbing_hand() {
     runner.move_cursor(point(handle_area(&runner, ROTATE_HANDLE).center()));
 
     assert_eq!(runner.cursor_icon(), CursorIcon::Grab);
+}
+
+fn turned_on_screen(runner: &TestingRunner, point: (f32, f32), degrees: f32) -> (f32, f32) {
+    turned(point, Screen::of(runner).at(CENTER), degrees)
+}
+
+fn assert_turned_to(runner: &TestingRunner, degrees: f32) {
+    assert_close(
+        handle_area(runner, ROTATE_HANDLE).center(),
+        expected_handle(runner, degrees),
+    );
+    assert_close(
+        handle_area(runner, "上のハンドル").center(),
+        Screen::of(runner).at(turned(TOP_MIDDLE, CENTER, degrees)),
+    );
+}
+
+// 回転のハンドルを、ハンドルの端を押して、中心のまわりに45度引くと、30度の画像は75度になる。押した瞬間に、角度は跳ばない。
+#[test]
+fn dragging_the_rotate_handle_turns_the_object_around_its_center() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = turned_object(&dir, Kind::Image, 30);
+    let handle = handle_area(&runner, ROTATE_HANDLE).center();
+    let pressed = (handle.0 + 3., handle.1 + 2.);
+
+    drag(
+        &mut runner,
+        pressed,
+        turned_on_screen(&runner, pressed, 45.),
+    );
+
+    assert_turned_to(&runner, 75.);
 }
