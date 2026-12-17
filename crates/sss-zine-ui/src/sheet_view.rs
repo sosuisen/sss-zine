@@ -608,6 +608,7 @@ impl SheetViewState {
                 handle,
                 x: to.0,
                 y: to.1,
+                fixed,
             });
     }
 

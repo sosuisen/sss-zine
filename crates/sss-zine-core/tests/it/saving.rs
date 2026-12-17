@@ -517,12 +517,17 @@ pub(super) fn operations_of_the_artist() -> Vec<(&'static str, Operation)> {
                 .handle(SelectedEvent::DeselectPressed);
         }),
         ("resize", |model| {
+            let fixed = model
+                .selected_object()
+                .unwrap()
+                .fixed_point(ResizeHandle::Right);
             to_text(
                 model,
                 TextSelectedEvent::Resized {
                     handle: ResizeHandle::Right,
                     x: 900.,
                     y: 0.,
+                    fixed,
                 },
             );
         }),

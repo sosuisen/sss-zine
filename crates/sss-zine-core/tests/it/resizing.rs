@@ -2,15 +2,22 @@ use sss_zine_core::{
     MAX_SAVE_FILE_SIZE, Model, ResizeHandle, SelectedEvent, Selection, TextSelectedEvent, read_zine,
 };
 
+use super::image_resizing::fixed_of;
 use super::images::{drop_at, images_of, model_with_sheet, png};
 use super::saving::saved;
 use super::text::{add_text, texts_of};
 
 fn resize(model: &mut Model, handle: ResizeHandle, x: f32, y: f32) {
+    let fixed = fixed_of(model, handle);
     model
         .selected_text_mut()
         .expect("a text object is selected")
-        .handle(TextSelectedEvent::Resized { handle, x, y });
+        .handle(TextSelectedEvent::Resized {
+            handle,
+            x,
+            y,
+            fixed,
+        });
 }
 
 fn frames(model: &Model) -> Vec<(f64, f64, f64, f64)> {
