@@ -7,18 +7,23 @@ use super::color_panel::{button_area, panel_area};
 use super::format_dialog::show_with_text;
 use super::format_shadow::input;
 use super::saving::FakeDialog;
+use super::selection::frame_areas;
 use super::sheet_view::{
-    Area, area_of, cancelled_dialogs, drop_files, image_areas, plain_png, sheet_area,
-    show_sheet_with_dialogs, wait_for_color,
+    Area, area_of, cancelled_dialogs, drop_files, image_areas, painted_color, plain_png,
+    sheet_area, show_sheet_with_dialogs, wait_for_color,
 };
 use super::text::{add_sample_text, click};
+use super::waiting::settle;
 use super::zooming::{press_with_shortcut_key, release_shortcut_key};
 
 const EYEDROPPER: &str = "スポイト";
 const HEX: &str = "HEX";
 const TEXT_COLOR: &str = "文字の色";
 const TEXT_COLOR_CODE: &str = "文字の色のコード";
+const HANDLE: &str = "ハンドル";
 const RED: [u8; 3] = [255, 0, 0];
+const BLACK: [u8; 3] = [0, 0, 0];
+const FRAME_COLOR: [u8; 3] = [0, 120, 255];
 const WINDOW: (f32, f32) = (1024., 768.);
 const INSET: f32 = 3.;
 
@@ -112,6 +117,24 @@ fn picks_around_the_corner_of_the_image(runner: &mut TestingRunner) -> [String; 
     })
 }
 
+fn handle_count(runner: &TestingRunner) -> usize {
+    runner
+        .find_many(|_, element| {
+            element
+                .accessibility()
+                .builder
+                .label()
+                .filter(|label| label.ends_with(HANDLE))
+                .map(|_| ())
+        })
+        .len()
+}
+
+fn move_to(runner: &mut TestingRunner, at: (f32, f32)) {
+    runner.move_cursor((f64::from(at.0), f64::from(at.1)));
+    settle(runner);
+}
+
 fn open_panel(runner: &mut TestingRunner, swatch: &str) {
     let swatch = button_area(runner, swatch);
     click(runner, swatch.center());
@@ -181,4 +204,69 @@ fn eyedropper_takes_the_color_at_the_pressed_point_at_a_display_scale_of_two() {
     let picked = picks_around_the_corner_of_the_image(&mut runner);
 
     assert_eq!(picked, ["#ff0000", "#ffffff"]);
+}
+
+// 色を取る間、選択の枠と、リサイズのハンドルと、回転のハンドルは描かれない。枠の線があった点を押すと、線の青ではなく、下の台紙の白が取れる。取り終えると、枠とハンドルは戻る。
+#[test]
+fn selection_frame_and_handles_are_hidden_while_the_eyedropper_picks() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = show_with_a_red_image_and_a_text(&dir);
+    open_panel(&mut runner, TEXT_COLOR);
+    let frame = frame_areas(&runner)[0];
+    let handles = handle_count(&runner);
+    assert!(handles > 4, "{handles}");
+    let on_the_line = (frame.left - 1., frame.center().1 + 10.);
+    assert_eq!(painted_color(&mut runner, on_the_line), FRAME_COLOR);
+
+    press_eyedropper_and_paint(&mut runner);
+
+    assert_eq!(frame_areas(&runner), []);
+    assert_eq!(handle_count(&runner), 0);
+    assert_uncovered(&runner, on_the_line);
+    click(&mut runner, on_the_line);
+    assert_eq!(input(&runner, HEX).text, "#ffffff");
+    assert_eq!(frame_areas(&runner), [frame]);
+    assert_eq!(handle_count(&runner), handles);
+}
+
+// 色を取る間、カーソルは、台紙の上でも、選んだテキストの枠のすぐ外でも、十字である。取り終えると、十字でなくなる。
+#[test]
+fn cursor_is_a_crosshair_while_the_eyedropper_picks() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, red) = show_with_a_red_image_and_a_text(&dir);
+    open_panel(&mut runner, TEXT_COLOR);
+    let frame = frame_areas(&runner)[0];
+    let beside_the_text = (frame.left - 4., frame.center().1 + 10.);
+    move_to(&mut runner, beside_the_text);
+    assert_eq!(runner.cursor_icon(), CursorIcon::Move);
+
+    press_eyedropper_and_paint(&mut runner);
+
+    for at in [beside_the_text, red] {
+        move_to(&mut runner, at);
+        assert_eq!(runner.cursor_icon(), CursorIcon::Crosshair, "at {at:?}");
+    }
+    click(&mut runner, red);
+    move_to(&mut runner, red);
+    assert_ne!(runner.cursor_icon(), CursorIcon::Crosshair);
+}
+
+// 色を取る間、ポインターを赤い画像の上に動かすと、文字の色の見本は赤く描かれる。文字の色は変わらない。ポインターを台紙の外に動かすと、見本は元の黒に戻る。
+#[test]
+fn swatch_shows_the_color_under_the_pointer_while_the_eyedropper_picks() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, red) = show_with_a_red_image_and_a_text(&dir);
+    open_panel(&mut runner, TEXT_COLOR);
+    let swatch = button_area(&runner, TEXT_COLOR).center();
+    let sheet = sheet_area(&runner);
+    let off_the_sheet = (sheet.left - 10., sheet.center().1);
+    press_eyedropper_and_paint(&mut runner);
+
+    move_to(&mut runner, red);
+
+    assert_eq!(painted_color(&mut runner, swatch), RED);
+    assert_eq!(input(&runner, TEXT_COLOR_CODE).text, "#000000");
+    assert_eq!(input(&runner, HEX).text, "#000000");
+    move_to(&mut runner, off_the_sheet);
+    assert_eq!(painted_color(&mut runner, swatch), BLACK);
 }
