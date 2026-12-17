@@ -1305,6 +1305,7 @@ dependencies = [
 name = "drawing-function-preview"
 version = "0.0.0"
 dependencies = [
+ "color-picker",
  "drawing-function-api",
  "drawing-function-sdk",
  "flate2",
