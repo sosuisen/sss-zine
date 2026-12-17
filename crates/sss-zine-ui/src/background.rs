@@ -147,6 +147,20 @@ pub(crate) fn sheet_row(
         .child(IconButton::new(Icon::Settings, "設定", move |_| {
             is_settings.set(true);
         }))
+        .child(sheet_size(sheet))
+}
+
+fn sheet_size(sheet: &Sheet) -> Rect {
+    let size = sheet.size();
+    rect()
+        .horizontal()
+        .spacing(4.)
+        .child(rect().child(label().text("W:")).child(label().text("H:")))
+        .child(
+            rect()
+                .child(label().max_lines(1).text(format!("{}px", size.width())))
+                .child(label().max_lines(1).text(format!("{}px", size.height()))),
+        )
 }
 
 fn sheet_thumbnail(sheet: &Sheet, handles: &ImageHandles) -> Rect {

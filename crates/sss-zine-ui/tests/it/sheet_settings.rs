@@ -10,6 +10,7 @@ use super::sheet_size_dialog::{
     Field, backspaces, color_code_area, color_code_field, fields, focus_width, mouse_at,
     press_down, send_in_one_batch, shortcut_key_and_zero, type_color_code, typed_character,
 };
+use super::sheet_view::has_sheet_size;
 use super::sheet_view::{
     Area, area_of, cancelled_dialogs, drop_files, label_area, painted_color, plain_png, sheet_area,
     show_sheet, start_new_sheet,
@@ -133,7 +134,7 @@ fn chosen_preset_resizes_the_sheet_while_the_dialog_stays_open() {
     click_label(&mut runner, "1:1 - 1000x1000");
 
     assert!(has_label(&runner, CLOSE));
-    assert!(has_label(&runner, "1000px × 1000px"));
+    assert!(has_sheet_size(&runner, 1000, 1000));
 }
 
 // 横の欄に打ってEnterを押すと、ダイアログを開いたまま、台紙がそのサイズになる。
@@ -147,7 +148,7 @@ fn enter_in_a_field_resizes_the_sheet_while_the_dialog_stays_open() {
     runner.sync_and_update();
 
     assert!(has_label(&runner, CLOSE));
-    assert!(has_label(&runner, "6000px × 400px"));
+    assert!(has_sheet_size(&runner, 6000, 400));
 }
 
 // 横の欄に打ってから縦の欄を押すと、横の欄からフォーカスが外れ、ダイアログを開いたまま、台紙がそのサイズになる。
@@ -156,13 +157,13 @@ fn leaving_a_field_resizes_the_sheet_while_the_dialog_stays_open() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_settings(&dir);
     type_into_the_dialog_width(&mut runner, "0");
-    assert!(has_label(&runner, "600px × 400px"));
+    assert!(has_sheet_size(&runner, 600, 400));
 
     runner.click_cursor(dialog_fields(&runner)[1].center);
     settle(&mut runner);
 
     assert!(has_label(&runner, CLOSE));
-    assert!(has_label(&runner, "6000px × 400px"));
+    assert!(has_sheet_size(&runner, 6000, 400));
 }
 
 fn text_of_the_only_item(runner: &TestingRunner) -> String {
@@ -179,7 +180,7 @@ fn typing_alone_does_not_resize_the_sheet() {
 
     type_into_the_dialog_width(&mut runner, "0");
 
-    assert!(has_label(&runner, "600px × 400px"));
+    assert!(has_sheet_size(&runner, 600, 400));
 }
 
 // 横の欄を空にしてEnterを押すと、台紙のサイズは変わらず、サイズの正しくない理由が表示される。
@@ -193,7 +194,7 @@ fn invalid_size_keeps_the_sheet_and_shows_the_reason() {
     runner.press_key(Key::Named(NamedKey::Enter));
     runner.sync_and_update();
 
-    assert!(has_label(&runner, "600px × 400px"));
+    assert!(has_sheet_size(&runner, 600, 400));
     assert!(has_label(
         &runner,
         "横と縦は、1pxから16384pxまでの整数で入力してください。"
@@ -210,7 +211,7 @@ fn close_button_closes_the_dialog_and_keeps_the_typed_size() {
     click_label(&mut runner, CLOSE);
 
     assert!(!has_label(&runner, TITLE));
-    assert!(has_label(&runner, "6000px × 400px"));
+    assert!(has_sheet_size(&runner, 6000, 400));
 }
 
 // 「閉じる」を2回、描き直す前にまとめて押しても、止まらずにダイアログが閉じる。
@@ -248,7 +249,7 @@ fn enter_in_the_same_batch_as_emptying_a_field_does_not_panic() {
 
     send_in_one_batch(&mut runner, events);
 
-    assert!(has_label(&runner, "600px × 400px"));
+    assert!(has_sheet_size(&runner, 600, 400));
 }
 
 // 選んだ色は、設定のファイルに書かれる。次の起動の台紙は、その色で作られる。

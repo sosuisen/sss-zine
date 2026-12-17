@@ -11,6 +11,7 @@ use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 use super::leaving::press_discard;
 use super::saving::{FakeDialog, press_save, says_that_the_save_failed, show};
 use super::selection::{click_item, frame_areas};
+use super::sheet_view::has_sheet_size;
 use super::sheet_view::{
     Area, NEW_SHEET, drop_files, image_areas, label_area, plain_png, sheet_area,
     show_sheet_with_dialogs, start_with_dialogs, toolbar_area, wait_for_color,
@@ -111,7 +112,7 @@ fn item_names(runner: &TestingRunner) -> Vec<String> {
 }
 
 fn assert_shows_the_saved_sheet(runner: &mut TestingRunner) {
-    assert!(has_label(runner, "300px × 200px"));
+    assert!(has_sheet_size(runner, 300, 200));
     assert_eq!(item_names(runner), ["blue.png"]);
     assert_eq!(image_areas(runner).len(), 1);
     assert_eq!(text_areas(runner).len(), 0);
@@ -189,7 +190,7 @@ fn file_chosen_from_the_toolbar_replaces_the_sheet() {
     press_open(&mut runner);
 
     assert_shows_the_saved_sheet(&mut runner);
-    assert!(!has_label(&runner, "600px × 400px"));
+    assert!(!has_sheet_size(&runner, 600, 400));
     assert!(!has_label(&runner, OPEN_FAILED));
     assert!(!has_label(&runner, NEWER_VERSION));
 }
@@ -224,7 +225,7 @@ fn cancelled_open_dialog_changes_nothing_on_the_sheet_screen() {
 
     assert_eq!(dialog.open_asked(), 1);
     assert_eq!(dialog.answers_taken(), 1);
-    assert!(has_label(&runner, "600px × 400px"));
+    assert!(has_sheet_size(&runner, 600, 400));
     assert_eq!(item_names(&runner), before);
     assert_eq!(frame_areas(&runner).len(), 1);
     assert!(!has_label(&runner, OPEN_FAILED));
@@ -271,7 +272,7 @@ fn file_of_a_newer_version_is_told_in_the_toolbar() {
     let sheet = sheet_area(&runner);
     assert!(message.bottom() <= sheet.top, "{message:?} {sheet:?}");
     assert!(!has_label(&runner, OPEN_FAILED));
-    assert!(has_label(&runner, "600px × 400px"));
+    assert!(has_sheet_size(&runner, 600, 400));
 }
 
 // 保存のファイルでないファイルを選んだときも、「ファイルを開けませんでした。」と表示される。PNGのファイルで確かめる。
@@ -284,7 +285,7 @@ fn file_that_is_not_a_save_file_is_told_in_the_toolbar() {
     press_open(&mut runner);
 
     assert!(has_label(&runner, OPEN_FAILED));
-    assert!(has_label(&runner, "600px × 400px"));
+    assert!(has_sheet_size(&runner, 600, 400));
 }
 
 // 開けなかった知らせは、描き手の次の操作で消える。「テキストを追加」を押して確かめる。
@@ -384,7 +385,7 @@ fn cancelled_open_dialog_keeps_the_start_up_dialog() {
 
     press(&mut runner, NEW_SHEET);
     press(&mut runner, CREATE);
-    assert!(has_label(&runner, "1192px × 1684px"));
+    assert!(has_sheet_size(&runner, 1192, 1684));
 }
 
 // スタートアップダイアログで開けなかったときは、ダイアログの中の「保存したファイルを開く」のボタンの下に「ファイルを開けませんでした。」と表示され、ダイアログは残る。
@@ -445,7 +446,7 @@ fn message_in_the_start_up_dialog_is_not_carried_to_the_new_sheet() {
     assert!(!has_label(&runner, OPEN_FAILED));
 
     press(&mut runner, CREATE);
-    assert!(has_label(&runner, "1192px × 1684px"));
+    assert!(has_sheet_size(&runner, 1192, 1684));
     assert!(!has_label(&runner, OPEN_FAILED));
 }
 
@@ -520,5 +521,5 @@ fn drawing_of_the_opened_file_is_listed_and_can_be_selected() {
     };
     assert_eq!(item.name, "shapes/star");
     assert!(item.is_selected);
-    assert!(has_label(&runner, "300px × 200px"));
+    assert!(has_sheet_size(&runner, 300, 200));
 }

@@ -784,3 +784,22 @@ fn highlight_ends_when_the_file_is_dropped() {
 
     assert!(!sheet_is_highlighted(&runner));
 }
+
+pub(super) fn has_sheet_size(runner: &TestingRunner, width: u32, height: u32) -> bool {
+    [("W:", width), ("H:", height)]
+        .into_iter()
+        .all(|(name, value)| {
+            let value = format!("{value}px");
+            let row = |text: &str| {
+                runner.find_many(|node, element| {
+                    Label::try_downcast(element)
+                        .filter(|label| label.text == text)
+                        .map(|_| area_of(&node).center().1)
+                })
+            };
+            let values = row(&value);
+            row(name)
+                .into_iter()
+                .any(|y| values.iter().any(|other| (other - y).abs() < 1.))
+        })
+}
