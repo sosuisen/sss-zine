@@ -122,16 +122,28 @@ fn content_height(runner: &TestingRunner) -> f32 {
     items.last().unwrap().area.bottom() - items[0].area.top
 }
 
+// The layout rounds the heights, so at some window heights the list misses the height of its
+// items by the smallest step of a number. This tries several numbers of items until the two
+// heights are the same.
+fn show_texts_that_just_fit() -> (TempDir, TestingRunner) {
+    for count in 6..=14 {
+        let probe_dir = TempDir::new().unwrap();
+        let probe = show_texts(&probe_dir, count);
+        let shortage = item_list(&probe).height - content_height(&probe);
+        drop(probe);
+        let dir = TempDir::new().unwrap();
+        let runner = show_texts_in(&dir, 768. - shortage, count);
+        if item_list(&runner).height == content_height(&runner) {
+            return (dir, runner);
+        }
+    }
+    panic!("no window height makes the list as high as its items");
+}
+
 // 項目の高さの合計が、一覧の高さとちょうど同じときは、あふれていないので、項目の行は一覧の幅いっぱいである。
 #[test]
 fn items_fill_the_width_of_the_list_while_they_just_fit_in_it() {
-    let dir = TempDir::new().unwrap();
-    let probe = show_texts(&dir, 10);
-    let shortage = item_list(&probe).height - content_height(&probe);
-    drop(probe);
-    let other = TempDir::new().unwrap();
-
-    let runner = show_texts_in(&other, 768. - shortage, 10);
+    let (_dir, runner) = show_texts_that_just_fit();
 
     let list = item_list(&runner);
     assert_eq!(content_height(&runner), list.height);

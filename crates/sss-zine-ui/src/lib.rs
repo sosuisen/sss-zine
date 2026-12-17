@@ -4,6 +4,7 @@
 //! draws the state of the model.
 //! Every event goes to the model through the dispatcher (`sss-zine-dispatcher`).
 
+mod angle_field;
 mod app_exit;
 mod app_settings_dialog;
 mod background;

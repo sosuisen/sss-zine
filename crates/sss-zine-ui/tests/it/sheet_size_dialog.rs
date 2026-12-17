@@ -11,6 +11,7 @@ use super::sheet_view::{
 use super::waiting::settle;
 
 const OPACITY: &str = "不透明度";
+const ANGLE: &str = "角度";
 const DIALOG_TITLE: &str = "台紙サイズ";
 const CREATE: &str = "作成";
 const PRIMARY: [u8; 3] = [103, 80, 164];
@@ -95,11 +96,14 @@ pub(super) fn field_in(runner: &TestingRunner, name: &str) -> Option<Field> {
 }
 
 pub(super) fn fields(runner: &TestingRunner) -> Vec<Field> {
-    let area = color_code_area(runner);
-    let opacity = group_area(runner, OPACITY);
+    let others = [
+        color_code_area(runner),
+        group_area(runner, OPACITY),
+        group_area(runner, ANGLE),
+    ];
     text_inputs(runner)
         .into_iter()
-        .filter(|field| !is_inside(area, field.center) && !is_inside(opacity, field.center))
+        .filter(|field| !others.iter().any(|area| is_inside(*area, field.center)))
         .collect()
 }
 

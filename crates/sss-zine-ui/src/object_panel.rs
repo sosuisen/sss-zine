@@ -13,6 +13,7 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 use crate::mouse_focus::let_go_after_a_mouse_press;
 use crate::{
     Clock, FileDialogs,
+    angle_field::AngleField,
     background::sheet_row,
     blend_menu::{BlendMenu, blend_name},
     drawing_menu::{ShapeMenuState, drawing_name},
@@ -39,6 +40,7 @@ pub(crate) struct PanelState {
     pub(crate) options: ObjectOptions,
     pub(crate) list_fit: ListFit,
     pub(crate) opacity_focus: AccessibilityId,
+    pub(crate) angle_focus: AccessibilityId,
     pub(crate) blend_focus: AccessibilityId,
 }
 
@@ -201,7 +203,8 @@ pub(crate) fn object_panel(
             panel.options,
             (store, dispatcher, dialogs),
         ))
-        .child(look_row(model.selected_object(), panel, store, dispatcher));
+        .child(look_row(model.selected_object(), panel, store, dispatcher))
+        .child(angle_row(model.selected_object(), panel, store, dispatcher));
     if objects.is_empty() {
         column = column.child(
             rect()
@@ -345,6 +348,25 @@ fn look_row(
         .child(OpacityField {
             selected: selected.map(|object| (object.id(), object.opacity())),
             focus: panel.opacity_focus,
+            store,
+            dispatcher,
+        })
+}
+
+fn angle_row(
+    selected: Option<&Object>,
+    panel: PanelState,
+    store: State<Store>,
+    dispatcher: State<Dispatcher>,
+) -> Rect {
+    rect()
+        .horizontal()
+        .width(Size::fill())
+        .padding((0., 8., 8., 8.))
+        .cross_align(Alignment::Center)
+        .child(AngleField {
+            selected: selected.map(|object| (object.id(), object.rotation())),
+            focus: panel.angle_focus,
             store,
             dispatcher,
         })
