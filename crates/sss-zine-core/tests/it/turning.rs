@@ -75,3 +75,15 @@ fn turned_angle_wraps_into_the_range_above_minus_180_and_up_to_180() {
     turn_toward(&mut model, point_toward(-90.), 90., false);
     assert_eq!(first_object(&model).rotation().tenths(), 1800);
 }
+
+// Shiftを押しているとき、角度は、いちばん近い15度の倍数に丸められる。差を引いたあとに丸めるので、向きが64度で差が10度なら、54度は60度になる。
+#[test]
+fn turning_by_15_rounds_the_angle_to_the_nearest_multiple_of_15() {
+    let mut model = turned_image(0);
+
+    turn_toward(&mut model, point_toward(64.), 10., true);
+    assert_eq!(first_object(&model).rotation().tenths(), 600);
+
+    turn_toward(&mut model, point_toward(-97.6), 0., true);
+    assert_eq!(first_object(&model).rotation().tenths(), -900);
+}
