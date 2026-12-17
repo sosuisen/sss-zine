@@ -625,7 +625,7 @@ impl SheetViewState {
         let Some(object) = store_ref.model().selected_object() else {
             return;
         };
-        let at = object.handle_point(handle);
+        let at = object.turned(object.handle_point(handle));
         event.stop_propagation();
         self.drag.set(Some(Drag::Resize {
             handle,
