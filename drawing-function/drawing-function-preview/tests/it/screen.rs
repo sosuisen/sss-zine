@@ -221,8 +221,18 @@ fn close_the_panel(runner: &mut TestingRunner) {
 }
 
 fn pick_a_third_of_the_hues(runner: &mut TestingRunner) {
+    pick_hue_at(runner, 1. / 3.);
+}
+
+fn pick_hue_at(runner: &mut TestingRunner, part: f32) {
     let hue = panel_part(runner, HUE).expect("missing the hue bar");
-    click(runner, (hue.left + hue.width / 3., hue.center().1));
+    click(runner, (hue.left + hue.width * part, hue.center().1));
+}
+
+fn pick_and_close(runner: &mut TestingRunner, button: (f32, f32), part: f32) {
+    click(runner, button);
+    pick_hue_at(runner, part);
+    close_the_panel(runner);
 }
 
 fn picker_button(runner: &TestingRunner) -> (f32, f32) {
@@ -866,6 +876,36 @@ fn a_color_picked_in_the_preview_enters_the_history_of_the_panel() {
     assert_eq!(entry(&runner, "色").text, "00ff00");
 }
 
+// 履歴にある色をもう一度選ぶと、その色は履歴に1つだけ残り、先頭に来る。
+#[test]
+fn a_color_picked_again_moves_to_the_front_of_the_history_once() {
+    let mut runner = show();
+    let button = picker_button(&runner);
+    pick_and_close(&mut runner, button, 1. / 3.);
+    pick_and_close(&mut runner, button, 2. / 3.);
+    pick_and_close(&mut runner, button, 1. / 3.);
+
+    click(&mut runner, button);
+
+    assert_eq!(history_codes(&runner), ["#00ff00", "#0000ff"]);
+}
+
+// 色相の帯は、左から右へ、色相の順に塗られる。帯のまん中は、シアンである。
+#[test]
+fn the_middle_of_the_hue_bar_is_cyan() {
+    let mut runner = show();
+    let button = picker_button(&runner);
+    click(&mut runner, button);
+    let hue = panel_part(&runner, HUE).expect("missing the hue bar");
+
+    let [red, green, blue] = painted_color(&mut runner, hue.center());
+
+    assert!(
+        red < 40 && green > 215 && blue > 215,
+        "{red} {green} {blue}"
+    );
+}
+
 // プレビューの色を選ぶパネルには、スポイトのボタンがない。HEXの欄はある。
 #[test]
 fn the_color_panel_of_the_preview_has_no_eyedropper_button() {
@@ -886,6 +926,8 @@ fn a_new_preview_starts_with_an_empty_history() {
     click(&mut runner, button);
     pick_a_third_of_the_hues(&mut runner);
     close_the_panel(&mut runner);
+    click(&mut runner, button);
+    assert_eq!(history_codes(&runner), ["#00ff00"]);
 
     let mut next = show();
     click(&mut next, button);
