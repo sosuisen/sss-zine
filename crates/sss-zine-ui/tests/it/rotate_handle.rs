@@ -1,6 +1,7 @@
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
+use super::dragging::point;
 use super::object_opacity::Kind;
 use super::rotated_objects::two_color_file;
 use super::rotated_selection::{FRAME, Screen, handle_area, selected, turned};
@@ -37,4 +38,15 @@ fn rotate_handle_is_24_pixels_outside_the_middle_of_the_turned_top_side() {
         handle_area(&runner, ROTATE_HANDLE).center(),
         expected_handle(&runner, 30.),
     );
+}
+
+// 回転のハンドルの上のカーソルは、つかむ手の形である。
+#[test]
+fn cursor_on_the_rotate_handle_is_a_grabbing_hand() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = turned_object(&dir, Kind::Image, 30);
+
+    runner.move_cursor(point(handle_area(&runner, ROTATE_HANDLE).center()));
+
+    assert_eq!(runner.cursor_icon(), CursorIcon::Grab);
 }
