@@ -7,7 +7,7 @@ use super::dragging::{drag, point};
 use super::object_opacity::{KINDS, Kind};
 use super::rotated_objects::{assert_box_near, box_in, text_file, turned_box, two_color_file};
 use super::rotated_selection::{FRAME, Screen, handle_area, selected, turned};
-use super::sheet_view::send_shift;
+use super::sheet_view::{painted_color, send_shift};
 use super::zooming::press_with_shortcut_key;
 
 const CENTER: (f32, f32) = (300., 170.);
@@ -203,4 +203,17 @@ fn turning_with_the_handle_lays_out_the_object_over_its_new_turned_frame() {
             &format!("{kind:?}"),
         );
     }
+}
+
+// 回転のハンドルは丸く、四角いリサイズのハンドルと見分けられる。ハンドルの四角の角には、枠の色が塗られず、すぐ外と同じ色のままである。
+#[test]
+fn rotate_handle_is_round() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = turned_object(&dir, Kind::Image, 0);
+    let area = handle_area(&runner, ROTATE_HANDLE);
+
+    let corner = painted_color(&mut runner, (area.left + 0.5, area.top + 0.5));
+    let outside = painted_color(&mut runner, (area.left - 2.5, area.top - 2.5));
+
+    assert_eq!(corner, outside);
 }
