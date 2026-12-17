@@ -12,6 +12,7 @@ use sss_zine_ui::{AppExit, MenuBar, MenuCommand};
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
+use super::color_history::saved_history;
 use super::color_panel::{panel_area, slider, type_in_panel};
 use super::drawing_menu::{PANEL, PROBE, PROBE_NAME, open_menu, press, put};
 use super::format_dialog::{close_dialog, drag, press_deselect, press_escape};
@@ -895,6 +896,22 @@ fn open_color_panel_closes_when_a_modal_dialog_is_shown() {
     });
 
     assert!(panel_area(&runner).is_none());
+}
+
+// 描画オプションの色のパネルで選んだ色も、パネルの外を押して閉じると、履歴に入る。
+#[test]
+fn picked_drawing_color_enters_the_history_when_the_panel_is_closed() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_drawing(&dir);
+    let swatch = swatch(&runner, "Fill");
+    click(&mut runner, swatch.center());
+    type_in_panel(&mut runner, "HEX", "804020");
+    assert!(saved_history(dir.path()).is_empty());
+
+    click(&mut runner, (5., 5.));
+
+    assert!(panel_area(&runner).is_none());
+    assert_eq!(saved_history(dir.path()), ["#804020"]);
 }
 
 // 描画の色のパネルは、不透明度を扱わない。Aの欄もAのスライダーもなく、HEXの欄は、「#」と6桁である。
