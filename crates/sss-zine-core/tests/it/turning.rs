@@ -21,3 +21,11 @@ fn direction_from_the_center_is_zero_straight_up_and_clockwise_is_positive() {
     assert_degrees_close(image.direction_of((3., 55.)), -90.);
     assert_degrees_close(image.direction_of((110. + 40. * sin, 55. - 40. * cos)), 30.);
 }
+
+// ポインターがちょうど枠の中心にあるとき、向きはない。
+#[test]
+fn point_on_the_center_has_no_direction() {
+    let model = turned_image(450);
+
+    assert_eq!(first_object(&model).direction_of((110., 55.)), None);
+}
