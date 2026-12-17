@@ -1174,6 +1174,20 @@ impl SelectedObject<'_> {
                 self.object_mut().set_rotation(rotation);
                 self.model.artist_acted();
             }
+            SelectedEvent::TurnedToward {
+                x,
+                y,
+                offset,
+                by_15,
+            } => {
+                let object = self.object_mut();
+                let Some(direction) = object.direction_of((x, y)) else {
+                    return;
+                };
+                let step = if by_15 { 150 } else { 1 };
+                object.set_rotation(Rotation::nearest(direction - offset, step));
+                self.model.artist_acted();
+            }
         }
     }
 

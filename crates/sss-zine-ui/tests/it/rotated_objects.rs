@@ -111,7 +111,7 @@ fn laid_out_box(dir: &TempDir, file: PathBuf, kind: Kind) -> (f32, f32, f32, f32
     )
 }
 
-fn box_in(runner: &TestingRunner, kind: Kind, sheet_width: f32) -> (f32, f32, f32, f32) {
+pub(super) fn box_in(runner: &TestingRunner, kind: Kind, sheet_width: f32) -> (f32, f32, f32, f32) {
     let sheet = sheet_area(runner);
     let scale = sheet.width / sheet_width;
     let areas: Vec<Area> = labelled_areas(runner, label_of(kind));
@@ -126,7 +126,11 @@ fn box_in(runner: &TestingRunner, kind: Kind, sheet_width: f32) -> (f32, f32, f3
     )
 }
 
-fn turned_box(frame: (i32, i32, u32, u32), height: f32, degrees: f32) -> (f32, f32, f32, f32) {
+pub(super) fn turned_box(
+    frame: (i32, i32, u32, u32),
+    height: f32,
+    degrees: f32,
+) -> (f32, f32, f32, f32) {
     let (x, y, width, frame_height) = (
         frame.0 as f32,
         frame.1 as f32,
@@ -160,7 +164,11 @@ fn turned_box(frame: (i32, i32, u32, u32), height: f32, degrees: f32) -> (f32, f
     )
 }
 
-fn assert_box_near(actual: (f32, f32, f32, f32), expected: (f32, f32, f32, f32), case: &str) {
+pub(super) fn assert_box_near(
+    actual: (f32, f32, f32, f32),
+    expected: (f32, f32, f32, f32),
+    case: &str,
+) {
     let close = [
         (actual.0, expected.0),
         (actual.1, expected.1),

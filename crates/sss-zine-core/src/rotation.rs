@@ -73,6 +73,13 @@ impl Rotation {
         Self::new(tenths as i32)
     }
 
+    pub(crate) fn nearest(degrees: f64, step: i32) -> Self {
+        let steps = (degrees.rem_euclid(360.) * 10. / f64::from(step)).round() as i32;
+        let turn = 3600;
+        Self::new((steps * step - Self::MIN).rem_euclid(turn) + Self::MIN)
+            .expect("contract: a wrapped angle is in its range")
+    }
+
     /// Returns the angle in tenths of a degree.
     pub fn tenths(self) -> i32 {
         self.0
