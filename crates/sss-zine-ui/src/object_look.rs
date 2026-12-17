@@ -47,6 +47,14 @@ impl Turn {
         })
     }
 
+    fn scaled(self, factor: f64) -> Self {
+        let factor = factor as f32;
+        Self {
+            frame: (self.frame.0 * factor, self.frame.1 * factor),
+            ..self
+        }
+    }
+
     fn center(self) -> (f32, f32) {
         (self.at.0 + self.frame.0 / 2., self.at.1 + self.frame.1 / 2.)
     }
@@ -293,6 +301,7 @@ impl ElementExt for Looked {
         let Some(turn) = self.look.turn else {
             return self.inner.measure(context);
         };
+        let turn = turn.scaled(context.scale_factor);
         let frame = Size2D::new(turn.frame.0, turn.frame.1);
         let (size, data) = self.inner.measure(LayoutContext {
             area_size: &frame,
@@ -326,6 +335,7 @@ impl ElementExt for Looked {
         let Some(turn) = self.look.turn else {
             return self.inner.is_point_inside(context);
         };
+        let turn = turn.scaled(context.scale_factor);
         let cursor = context.cursor.to_f32();
         turn.holds(context.layout_node.visible_area(), (cursor.x, cursor.y))
     }
@@ -339,6 +349,7 @@ impl ElementExt for Looked {
             self.render_looked(context);
             return;
         };
+        let turn = turn.scaled(context.scale_factor);
         let (x, y) = turn.center_in(context.layout_node.visible_area());
         let area = Area::new(
             (x - turn.frame.0 / 2., y - turn.frame.1 / 2.).into(),
