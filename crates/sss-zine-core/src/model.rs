@@ -502,6 +502,7 @@ impl Model {
             Event::ExportPathChosen(path) => return self.draw_to(path),
             Event::ExportCancelled => self.cancel_export(),
             Event::SheetPngDrawn { path, bytes } => return self.write_png(path, bytes),
+            Event::ThumbnailDrawn { path, png } => return self.thumbnail_drawn(&path, png),
             Event::PngFileWritten { succeeded, .. } => self.png_file_written(succeeded),
             Event::ViewResized { width, height } => self.view_resized(width, height),
             Event::Zoomed { zoom, anchor } => self.zoom(zoom, anchor),
@@ -908,9 +909,23 @@ impl Model {
             .sheet
             .clone()
             .expect("contract: a save file is written only after the sheet is made");
-        let bytes = zine_file::write_zine(&sheet);
-        self.pending_save = Some((path.clone(), sheet));
-        vec![Effect::File(FileEffect::WriteSaveFile { path, bytes })]
+        self.pending_save = Some((path.clone(), sheet.clone()));
+        vec![Effect::Screen(ScreenEffect::DrawThumbnail { sheet, path })]
+    }
+
+    fn thumbnail_drawn(&self, path: &Path, png: Option<Vec<u8>>) -> Vec<Effect> {
+        let Some((path, sheet)) = self
+            .pending_save
+            .as_ref()
+            .filter(|(pending, _)| pending == path)
+        else {
+            return Vec::new();
+        };
+        let bytes = zine_file::write_zine(sheet, png.as_deref());
+        vec![Effect::File(FileEffect::WriteSaveFile {
+            path: path.clone(),
+            bytes,
+        })]
     }
 
     fn add_image(&mut self, path: PathBuf, at: Option<(f32, f32)>, bytes: Option<Vec<u8>>) {

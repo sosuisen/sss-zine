@@ -42,7 +42,7 @@ fn drawn_thumbnail_goes_to_the_root_of_the_save_file_as_jpeg() {
         })]
     );
     let drawn = RgbImage::from_pixel(30, 20, Rgb([200, 40, 40]));
-    let bytes = thumbnail_drawn(&mut model, path, Some(encoded(&drawn, ImageFormat::Png)));
+    let bytes = thumbnail_drawn(&mut model, path, Some(encoded(drawn, ImageFormat::Png)));
     let jpeg = entry(&bytes, "thumbnail.jpg").expect("missing thumbnail.jpg");
     let thumbnail = image::load_from_memory_with_format(&jpeg, ImageFormat::Jpeg)
         .unwrap()
