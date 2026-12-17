@@ -49,11 +49,8 @@ impl Turn {
 
     fn scaled(self, factor: f64) -> Self {
         let factor = factor as f32;
-        let times = |(x, y): (f32, f32)| (x * factor, y * factor);
         Self {
-            at: times(self.at),
-            frame: times(self.frame),
-            paper: times(self.paper),
+            frame: (self.frame.0 * factor, self.frame.1 * factor),
             ..self
         }
     }
