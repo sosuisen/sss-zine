@@ -71,6 +71,7 @@ impl Eyedropper {
                 .on_pointer_move(move |event: Event<PointerEventData>| {
                     hovered.set_if_modified(hoverer.color_at(location_of(&event)));
                 })
+                .on_pointer_leave(move |_| hovered.set_if_modified(None))
                 .on_pointer_down(move |event: Event<PointerEventData>| {
                     event.stop_propagation();
                     event.prevent_default();
