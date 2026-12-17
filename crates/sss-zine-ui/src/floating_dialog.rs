@@ -8,7 +8,7 @@ use crate::{
 
 const CLOSE: &str = "閉じる";
 const CLOSE_ICON_SIZE: f32 = 16.;
-const LAYER: i16 = 1000;
+pub(crate) const LAYER: i16 = 1000;
 const REACH: f32 = 40.;
 const TITLE_BAR_HEIGHT: f32 = 32.;
 const SCROLLBAR_WIDTH: f32 = 20.;
