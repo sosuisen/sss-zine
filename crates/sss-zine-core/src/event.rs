@@ -487,19 +487,17 @@ pub enum TextSelectedEvent {
     TextChanged(String),
     /// The artist dragged a handle of the text.
     ///
-    /// The side or the corner under the handle moves to the point, in pixels of the sheet.
-    /// The opposite side or corner stays where it is.
-    /// The point is rounded to whole pixels.
-    /// The width and the height stop at 10 pixels.
+    /// The frame changes like the frame of an image at [`ImageSelectedEvent::ResizedFreely`].
     Resized {
         /// The handle that the artist dragged.
         handle: ResizeHandle,
-        /// The new place of the left or the right side. A handle on the middle of the top
-        /// or the bottom side does not use it.
+        /// Where the artist dragged the handle across the sheet.
         x: f32,
-        /// The new place of the top or the bottom side. A handle on the middle of the left
-        /// or the right side does not use it.
+        /// Where the artist dragged the handle down the sheet.
         y: f32,
+        /// The point that stays where it is, as [`crate::Object::fixed_point`] gave it when
+        /// the drag started.
+        fixed: (f64, f64),
     },
     /// The artist gave a font size in the font size field.
     ///

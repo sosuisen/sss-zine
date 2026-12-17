@@ -1282,9 +1282,15 @@ impl SelectedText<'_> {
                     self.model.artist_acted();
                 }
             }
-            TextSelectedEvent::Resized { handle, x, y } => {
+            TextSelectedEvent::Resized {
+                handle,
+                x,
+                y,
+                fixed,
+            } => {
                 let text = self.text_mut();
-                let frame = text.frame().resized(handle, (x, y));
+                let degrees = text.rotation.degrees();
+                let frame = text.frame().resized_turned(handle, (x, y), fixed, degrees);
                 text.set_frame(frame);
                 self.model.artist_acted();
             }
