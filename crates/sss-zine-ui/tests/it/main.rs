@@ -30,6 +30,7 @@ mod drawing_resizing;
 mod duplicating;
 mod escape;
 mod exporting;
+mod eyedropper;
 mod file_menu;
 mod font_family;
 mod font_size;
