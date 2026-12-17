@@ -41,7 +41,7 @@ fn the_plugin_has_the_name_the_description_and_the_fields_in_the_order_of_the_de
 // 入力欄の最初の文字は、フィールドの既定値である。既定値のないseedは0である。
 #[test]
 fn the_first_texts_are_the_defaults_and_zero_for_a_seed_without_a_default() {
-    assert_eq!(texts(&[]), ["5", "1.5", "solid", "ff0000ff", "0"]);
+    assert_eq!(texts(&[]), ["5", "1.5", "solid", "ff0000", "0"]);
 }
 
 // 既定値で描くと、SVGと、その大きさが返る。
@@ -69,7 +69,7 @@ fn the_values_of_the_changed_texts_reach_the_drawing_function() {
         (0, "7"),
         (1, "2.25"),
         (2, "dashed"),
-        (3, "00ff0080"),
+        (3, "00ff00"),
         (4, "42"),
     ]);
 
@@ -87,7 +87,10 @@ fn texts_that_are_no_value_of_their_field_are_named_and_nothing_is_drawn() {
     assert_eq!(draw(&[(1, "4.5")]), Outcome::Unread(vec!["scale".into()]));
     assert_eq!(draw(&[(1, "NaN")]), Outcome::Unread(vec!["scale".into()]));
     assert_eq!(draw(&[(2, "dotted")]), Outcome::Unread(vec!["line".into()]));
-    assert_eq!(draw(&[(3, "ff0000")]), Outcome::Unread(vec!["fill".into()]));
+    assert_eq!(
+        draw(&[(3, "ff0000ff")]),
+        Outcome::Unread(vec!["fill".into()])
+    );
     assert_eq!(draw(&[(4, "-1")]), Outcome::Unread(vec!["seed".into()]));
     assert_eq!(
         draw(&[(0, "x"), (4, "y")]),

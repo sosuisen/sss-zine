@@ -35,7 +35,7 @@ fn usage_without_a_version_returns_the_current_version_and_the_fields() {
     assert_eq!(
         usage.fields[3].field_type,
         FieldType::Color {
-            default: "FFD700FF".to_string()
+            default: "FFD700".to_string()
         }
     );
     assert_eq!(

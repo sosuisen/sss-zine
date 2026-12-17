@@ -46,7 +46,7 @@ fn every_type_usage() -> UsageInfo {
             field(
                 "fill",
                 FieldType::Color {
-                    default: "FFD700FF".to_owned(),
+                    default: "FFD700".to_owned(),
                 },
             ),
             field("seed", FieldType::Seed { default: None }),
@@ -82,7 +82,7 @@ fn saved_manifest_has_the_drawing_and_its_svg() {
                 { "name": "points", "type": "integer", "value": 5 },
                 { "name": "inner", "type": "float", "value": 0.4 },
                 { "name": "corner", "type": "choice", "value": "sharp" },
-                { "name": "fill", "type": "color", "value": "FFD700FF" },
+                { "name": "fill", "type": "color", "value": "FFD700" },
                 { "name": "seed", "type": "seed", "value": 7 }
             ],
             "file": "drawings/1.svg",
@@ -157,7 +157,7 @@ fn drawing_entry() -> Value {
         "x": 1, "y": 2, "width": 20, "height": 10,
         "plugin": "shapes/star.wasm",
         "plugin_version": 1,
-        "arguments": [{ "name": "fill", "type": "color", "value": "ffd700ff" }],
+        "arguments": [{ "name": "fill", "type": "color", "value": "ffd700" }],
         "file": "drawings/1.svg"
     })
 }
@@ -168,7 +168,7 @@ fn with(key: &str, value: Value) -> Value {
     entry
 }
 
-// 描画オブジェクトの項目が合わないファイルは、開けない。プラグインの場所が空、プラグインバージョンが0、枠の幅か高さが0、引数の名前が空、引数の型が表にない、型と値が合わない、整数やseedが範囲の外、色が16進数の8桁でない、SVGのファイルがない、SVGがUTF-8でない、のどれかのときである。
+// 描画オブジェクトの項目が合わないファイルは、開けない。プラグインの場所が空、プラグインバージョンが0、枠の幅か高さが0、引数の名前が空、引数の型が表にない、型と値が合わない、整数やseedが範囲の外、色が16進数の6桁でない、SVGのファイルがない、SVGがUTF-8でない、のどれかのときである。
 #[test]
 fn file_with_a_broken_drawing_is_refused() {
     let argument = |name: &str, kind: &str, value: Value| {
@@ -190,8 +190,13 @@ fn file_with_a_broken_drawing_is_refused() {
             argument("a", "integer", json!(2_147_483_648_u64)),
         ),
         ("seed out of range", argument("a", "seed", json!(-1))),
-        ("short color", argument("a", "color", json!("ffd700"))),
-        ("color not hex", argument("a", "color", json!("ffd700zz"))),
+        ("short color", argument("a", "color", json!("ffd70"))),
+        ("long color", argument("a", "color", json!("ffd7000"))),
+        (
+            "color with opacity",
+            argument("a", "color", json!("ffd700ff")),
+        ),
+        ("color not hex", argument("a", "color", json!("ffd70z"))),
         ("missing svg", with("file", json!("drawings/2.svg"))),
         ("svg not utf-8", with("file", json!("drawings/bad.svg"))),
     ];
@@ -260,7 +265,7 @@ fn panel_values_match_the_arguments_by_name_and_type() {
         field(
             "size",
             FieldType::Color {
-                default: "000000FF".to_owned(),
+                default: "000000".to_owned(),
             },
         ),
     ];
@@ -280,7 +285,7 @@ fn panel_values_match_the_arguments_by_name_and_type() {
                 Input::Integer(1),
                 Input::Seed(7),
                 Input::Seed(9),
-                Input::Color("000000FF".to_owned()),
+                Input::Color("000000".to_owned()),
             ],
             failure: None,
         }))

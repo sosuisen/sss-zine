@@ -59,7 +59,7 @@ pub use model::{
 pub use object::Object;
 pub use opacity::{Opacity, OpacityError};
 pub use resize::ResizeHandle;
-pub use rgb_color::{RgbColor, RgbColorError, RgbaColor};
+pub use rgb_color::{RgbColor, RgbColorError};
 pub use rotation::{Rotation, RotationError};
 pub use scroll::{ScrollAxis, ScrollBar};
 pub use sheet::{DropSide, Sheet};
