@@ -1,7 +1,14 @@
-use freya::{prelude::*, torin::prelude::Point2D};
-use sss_zine_core::{Hsv, RgbColor};
+use std::{cell::Cell, rc::Rc};
 
-use crate::{rgb::color_of, shown_text::use_shown_text, text_editor::is_field_key};
+use freya::{prelude::*, torin::prelude::Point2D};
+use sss_zine_core::{COLOR_HISTORY_LIMIT, Hsv, RgbColor};
+
+use crate::{
+    color_history::{ColorHistory, history_rows},
+    rgb::color_of,
+    shown_text::use_shown_text,
+    text_editor::is_field_key,
+};
 
 pub(crate) const PANEL: &str = "色を選ぶパネル";
 const SQUARE: &str = "彩度と明度";
@@ -21,9 +28,10 @@ const FIELD_WIDTH: f32 = 56.;
 
 const MIXED: usize = 3;
 const HEX_FIELD: usize = 6;
+const HISTORY: usize = 7;
 
 #[derive(Clone, Copy, PartialEq)]
-pub(crate) struct ColorFocuses([AccessibilityId; 7]);
+pub(crate) struct ColorFocuses([AccessibilityId; HISTORY + COLOR_HISTORY_LIMIT]);
 
 impl ColorFocuses {
     fn new() -> Self {
@@ -59,6 +67,8 @@ struct Picking {
     hsv: State<Hsv>,
     known: State<RgbColor>,
     on_change: EventHandler<RgbColor>,
+    picked: Rc<Cell<Option<RgbColor>>>,
+    history: ColorHistory,
 }
 
 impl Picking {
@@ -70,7 +80,14 @@ impl Picking {
 
     fn choose(&self, color: RgbColor) {
         self.show(color);
+        self.picked.set(Some(color));
         self.on_change.call(color);
+    }
+
+    fn close(&self) {
+        if let Some(color) = self.picked.take() {
+            self.history.add(color);
+        }
     }
 
     fn mix(&self, color: RgbColor) {
@@ -124,6 +141,8 @@ impl Component for ColorPanel {
             hsv: use_state(|| Hsv::of(value)),
             known: use_state(|| value),
             on_change: self.on_change.clone(),
+            picked: use_hook(|| Rc::new(Cell::new(None))),
+            history: use_consume::<ColorHistory>(),
         };
         let focuses = ColorFocuses::use_shared();
         let mut preview = use_state(|| None::<Area>);
@@ -135,6 +154,8 @@ impl Component for ColorPanel {
         };
         let follower = picking.clone();
         use_side_effect_with_deps(&value, move |&value| follower.follow(value));
+        let (closer, leaver) = (picking.clone(), picking.clone());
+        use_drop(move || leaver.close());
         let window = *Platform::get().current_window().root_size.read();
         let place = preview()
             .zip(size())
@@ -151,7 +172,10 @@ impl Component for ColorPanel {
                     .on_sized(move |event: Event<SizedEventData>| {
                         preview.set_if_modified(Some(event.area));
                     })
-                    .on_press(move |_| open.toggle()),
+                    .on_press(move |_| {
+                        closer.close();
+                        open.toggle();
+                    }),
             )
             .maybe_child(
                 open().then(|| popup(picking, areas, focuses, (open, size), (preview(), place))),
@@ -191,6 +215,14 @@ fn popup(
         .map(|(preview, place)| place.origin - Point2D::new(preview.max_x(), preview.min_y()));
     let mut dragging = drag;
     let shown = *picking.known.read();
+    let closer = picking.clone();
+    let presser = picking.clone();
+    let on_history_press = EventHandler::new(move |color| presser.mix(color));
+    let history = history_rows(
+        &picking.history.colors(),
+        &focuses.0[HISTORY..],
+        &on_history_press,
+    );
     rect()
         .layer(Layer::Overlay)
         .width(Size::px(0.))
@@ -236,6 +268,7 @@ fn popup(
                     if is_outside(place) && is_outside(preview) {
                         open.set(false);
                         dragging.set_if_modified(Drag::None);
+                        closer.close();
                     }
                 })
                 .child(square_area(picking.clone(), drag, square))
@@ -245,7 +278,8 @@ fn popup(
                     color: shown,
                     focus: focuses.0[HEX_FIELD],
                     on_typed: EventHandler::new(move |color| picking.mix(color)),
-                }),
+                })
+                .maybe_child(history),
         )
 }
 
