@@ -28,3 +28,15 @@ fn resized_window_is_written_to_the_settings_and_read_at_the_next_launch() {
     let next = Model::new(Some(&written_settings(&effects)));
     assert_eq!(next.window_size(), Some(size(800.5, 600.25)));
 }
+
+// 覚えた大きさと同じ大きさがまた届いても、設定のファイルは書かれない。起動のたびに書かないためである。
+#[test]
+fn the_same_window_size_again_writes_nothing() {
+    let mut model = Model::new(None);
+    let effects = model.handle(Event::WindowResized(size(800., 600.)));
+    let mut next = Model::new(Some(&written_settings(&effects)));
+
+    let effects = next.handle(Event::WindowResized(size(800., 600.)));
+
+    assert_eq!(effects, []);
+}
