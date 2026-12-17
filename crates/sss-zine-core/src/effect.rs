@@ -68,8 +68,9 @@ pub enum ScreenEffect {
     },
     /// Draw the thumbnail of the sheet for a save file, as one PNG image.
     ///
-    /// The image shows what [`ScreenEffect::DrawSheetPng`] shows, scaled to fit in 100 by 100
-    /// pixels with the ratio of the width to the height of the sheet.
+    /// The image shows what [`ScreenEffect::DrawSheetPng`] shows, scaled so that the longer side is 256
+    /// pixels, with the ratio of the width to the height of the sheet. Each side is at least
+    /// 1 pixel.
     /// The screen answers with [`Event::ThumbnailDrawn`](crate::Event::ThumbnailDrawn).
     DrawThumbnail {
         /// The sheet to draw.
