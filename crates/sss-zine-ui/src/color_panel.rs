@@ -34,6 +34,7 @@ const HEX_FIELD: usize = 6;
 pub(crate) struct ColorFocuses {
     fields: [AccessibilityId; 7],
     history: [AccessibilityId; COLOR_HISTORY_LIMIT],
+    eyedropper: AccessibilityId,
 }
 
 impl ColorFocuses {
@@ -41,6 +42,7 @@ impl ColorFocuses {
         Self {
             fields: std::array::from_fn(|_| use_a11y()),
             history: std::array::from_fn(|_| use_a11y()),
+            eyedropper: use_a11y(),
         }
     }
 
@@ -59,6 +61,7 @@ impl ColorFocuses {
         self.fields
             .iter()
             .chain(&self.history)
+            .chain([&self.eyedropper])
             .any(|focus| focus.is_focused())
     }
 }
@@ -311,7 +314,7 @@ fn popup(
                         focus: focuses.fields[HEX_FIELD],
                         on_typed: EventHandler::new(move |color| picking.mix(color)),
                     },
-                    eyedropper_button(dropper, on_dropper_press),
+                    eyedropper_button(dropper, focuses.eyedropper, on_dropper_press),
                 ))
                 .maybe_child(history),
         )
