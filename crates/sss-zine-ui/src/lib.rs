@@ -46,6 +46,7 @@ mod text_color_field;
 mod text_editor;
 mod text_target;
 mod toolbar;
+mod window_frame;
 
 use color_picker::{ColorHistory, is_save_key};
 use freya::prelude::*;
@@ -83,6 +84,7 @@ use sheet_png::draw_sheet_png;
 use sheet_size_dialog::SheetSizeDialog;
 use sheet_view::SheetView;
 use startup_dialog::StartupDialog;
+pub use window_frame::WindowFrame;
 
 /// The smallest size of the window, in logical pixels: the width, then the height.
 ///
@@ -135,6 +137,7 @@ pub fn root(
         app_settings: is_app_settings,
     });
     provide_color_history(store, dispatcher);
+    window_frame::use_kept_window_size(store, dispatcher);
     use_hook(|| close_guard.guard_close(move || close_requested(store, dispatcher)));
     let screen = Screen {
         store,
