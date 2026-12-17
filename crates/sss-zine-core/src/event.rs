@@ -229,10 +229,13 @@ pub enum Event {
     /// The thumbnail that [`ScreenEffect::DrawThumbnail`](crate::ScreenEffect::DrawThumbnail)
     /// named was drawn, or could not be drawn.
     ///
-    /// The model makes the content of the save file, with the thumbnail as `thumbnail.png` at
-    /// its root, and asks to write it with
+    /// The model makes the content of the save file, with the thumbnail turned into a JPEG of
+    /// quality 85 as `thumbnail.jpg` at its root, and asks to write it with
     /// [`FileEffect::WriteSaveFile`](crate::FileEffect::WriteSaveFile).
+    /// Without a thumbnail, or with one that is not a PNG image, the save file has no
+    /// `thumbnail.jpg`.
     /// The model handles only the thumbnail for the file that it asked to save last.
+    /// This event must not arrive before the sheet is made.
     ThumbnailDrawn {
         /// The save file that the thumbnail is for.
         path: PathBuf,
