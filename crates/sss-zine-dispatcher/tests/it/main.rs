@@ -518,6 +518,29 @@ fn starting_with_a_file_opens_it_as_the_sheet() {
     assert_eq!(store.model().open_failure(), None);
 }
 
+// 起動のときに開けないファイルを渡して始めると、台紙はなく、モデルは開けなかったことを覚えている。
+#[test]
+fn starting_with_a_file_that_cannot_be_opened_leaves_no_sheet() {
+    let dir = TempDir::new().unwrap();
+
+    let store =
+        Dispatcher::new(Infra::new(dir.path())).start_with(Some(dir.path().join("missing.zine")));
+
+    assert!(store.model().sheet().is_none());
+    assert_eq!(store.model().open_failure(), Some(OpenFailure::Unreadable));
+}
+
+// 起動のときにファイルがなければ、台紙はなく、開けなかったことも覚えていない。
+#[test]
+fn starting_without_a_file_leaves_no_sheet_and_no_failure() {
+    let dir = TempDir::new().unwrap();
+
+    let store = Dispatcher::new(Infra::new(dir.path())).start_with(None);
+
+    assert!(store.model().sheet().is_none());
+    assert_eq!(store.model().open_failure(), None);
+}
+
 // 開くダイアログが取り消されても、何も返らず、台紙は変わらない。
 #[test]
 fn cancelled_open_changes_nothing() {
