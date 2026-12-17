@@ -172,6 +172,23 @@ pub enum Event {
     ///
     /// The object is selected. A click on the selected object does nothing.
     ObjectClicked(ObjectId),
+    /// The artist pressed the primary button on the view of the sheet, at a point in pixels
+    /// of the sheet. The point may be outside the sheet.
+    ///
+    /// When the selected object contains the point, nothing changes. Otherwise the top
+    /// object whose frame (turned by its angle) contains the point is selected, as
+    /// [`Event::ObjectClicked`] or [`Event::DrawingClicked`] selects it. When no object
+    /// contains the point, the selection is cleared. This event must not arrive before the
+    /// sheet is made.
+    SheetPressed {
+        /// The x of the point in pixels of the sheet.
+        x: f32,
+        /// The y of the point in pixels of the sheet.
+        y: f32,
+        /// A random number for the seeds without a default value, as in
+        /// [`Event::DrawingClicked`].
+        random: u32,
+    },
     /// The artist dragged an object in the object panel and dropped it on an object.
     ///
     /// The dragged object takes the place of the object under the drop in the stacking

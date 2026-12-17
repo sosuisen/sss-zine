@@ -114,7 +114,10 @@ fn pressing_a_drawing_selects_it_and_calls_usage() {
 
     assert_eq!(model.selection(), Selection::DrawingSelected(object.id()));
     assert!(
-        matches!(effects.as_slice(), [Effect::File(FileEffect::CallUsage { .. })]),
+        matches!(
+            effects.as_slice(),
+            [Effect::File(FileEffect::CallUsage { .. })]
+        ),
         "{effects:?}"
     );
 }
