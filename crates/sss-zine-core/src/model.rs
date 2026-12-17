@@ -487,10 +487,7 @@ impl Model {
                 self.shift_keeps_ratio = keeps;
                 return vec![self.settings_effect()];
             }
-            Event::WindowResized(size) => {
-                self.window_size = Some(size);
-                return vec![self.settings_effect()];
-            }
+            Event::WindowResized(size) => return self.resize_window(size),
             Event::ColorUsed(color) => return self.use_color(color),
             Event::DrawingFunctionsFolderPressed => {
                 self.artist_acted();
@@ -864,6 +861,14 @@ impl Model {
             color_history: &self.color_history,
             window_size: self.window_size,
         })))
+    }
+
+    fn resize_window(&mut self, size: WindowSize) -> Vec<Effect> {
+        if self.window_size == Some(size) {
+            return Vec::new();
+        }
+        self.window_size = Some(size);
+        vec![self.settings_effect()]
     }
 
     fn use_color(&mut self, color: RgbColor) -> Vec<Effect> {
