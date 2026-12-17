@@ -242,7 +242,7 @@ fn enter_leaves_the_opacity_field() {
     assert_eq!(line_texts(&runner, 0)[0], "4% 通常");
 }
 
-// オブジェクトパネルの文字は13pxで、パネルの外の16pxの文字（書式のダイアログの「px」）の16分の13の高さである。「オブジェクト」、「%」、「°」、「台紙」、台紙のサイズ、倍率、「－」、「＋」のどれも同じである。
+// オブジェクトパネルの文字は13pxで、パネルの外の16pxの文字（書式のダイアログの「px」）の16分の13の高さである。「オブジェクト」、「%」、「°」、台紙の幅と高さ、倍率のどれも同じである。
 #[test]
 fn text_of_the_object_panel_is_thirteen_px() {
     let dir = TempDir::new().unwrap();
@@ -255,7 +255,8 @@ fn text_of_the_object_panel_is_thirteen_px() {
         .expect("missing a label outside the panel");
 
     for text in [
-        TITLE, "%", "°", "台紙", "W:", "H:", "600px", "400px", "100%", "－", "＋",
+        // "台紙", "－" and "＋" are left out. Their glyphs may come from another font, whose line height differs by the OS.
+        TITLE, "%", "°", "W:", "H:", "600px", "400px", "100%",
     ] {
         let inside: Vec<Area> = label_areas(&runner, text)
             .into_iter()
