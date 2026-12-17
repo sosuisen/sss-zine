@@ -183,6 +183,7 @@ fn use_panel_state(
         options,
         list_fit: use_list_fit(),
         opacity_focus: use_a11y(),
+        angle_focus: use_a11y(),
         blend_focus: use_a11y(),
     }
 }
@@ -316,6 +317,7 @@ fn use_selected_text_focus(
         || text_tools.format_focuses.is_any_focused()
         || text_tools.color_focuses.is_any_focused()
         || panel.opacity_focus.is_focused()
+        || panel.angle_focus.is_focused()
         || panel.blend_focus.is_focused();
     use_side_effect_with_deps(
         &(
