@@ -867,6 +867,12 @@ fn sheet_area(
                             scale,
                             object_layer(sheet.objects().len() + 1),
                         ))
+                        .children(resize_handles(
+                            view,
+                            model,
+                            scale,
+                            sheet.objects().len() + 2,
+                        ))
                         .maybe_child(model.selected_object().map(|object| {
                             let layer =
                                 object_layer(sheet.objects().len() + 1 + ResizeHandle::ALL.len());
@@ -957,13 +963,7 @@ fn sheet_rect(
                 frame.into_element(),
                 Look::frame_of(object, sheet.size(), scale),
             )
-        }))
-        .children(resize_handles(
-            view,
-            model,
-            scale,
-            sheet.objects().len() + 1,
-        ));
+        }));
     if *view.is_file_over.read() {
         sheet_rect.border(
             Border::new()
