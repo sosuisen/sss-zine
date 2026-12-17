@@ -1,0 +1,40 @@
+use freya_testing::prelude::*;
+use tempfile::TempDir;
+
+use super::object_opacity::Kind;
+use super::rotated_objects::two_color_file;
+use super::rotated_selection::{FRAME, Screen, handle_area, selected, turned};
+
+const CENTER: (f32, f32) = (300., 170.);
+const TOP_MIDDLE: (f32, f32) = (300., 150.);
+const ROTATE_HANDLE: &str = "回転のハンドル";
+
+fn turned_object(dir: &TempDir, kind: Kind, degrees: i32) -> TestingRunner {
+    let file = two_color_file(dir, kind, FRAME, &format!(r#", "rotation": {degrees}"#));
+    selected(dir, file)
+}
+
+fn assert_close(actual: (f32, f32), expected: (f32, f32)) {
+    assert!(
+        (actual.0 - expected.0).abs() <= 1. && (actual.1 - expected.1).abs() <= 1.,
+        "{actual:?} is not {expected:?}"
+    );
+}
+
+fn expected_handle(runner: &TestingRunner, degrees: f32) -> (f32, f32) {
+    let top = Screen::of(runner).at(turned(TOP_MIDDLE, CENTER, degrees));
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    (top.0 + 24. * sin, top.1 - 24. * cos)
+}
+
+// 回転のハンドルは、回った枠の上の辺の真ん中から、画面の上で24px、枠の外へ離れた所にある。30度回した画像で確かめる。
+#[test]
+fn rotate_handle_is_24_pixels_outside_the_middle_of_the_turned_top_side() {
+    let dir = TempDir::new().unwrap();
+    let runner = turned_object(&dir, Kind::Image, 30);
+
+    assert_close(
+        handle_area(&runner, ROTATE_HANDLE).center(),
+        expected_handle(&runner, 30.),
+    );
+}
