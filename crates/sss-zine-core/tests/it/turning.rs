@@ -87,3 +87,13 @@ fn turning_by_15_rounds_the_angle_to_the_nearest_multiple_of_15() {
     turn_toward(&mut model, point_toward(-96.), 0., true);
     assert_eq!(first_object(&model).rotation().tenths(), -900);
 }
+
+// ポインターがちょうど枠の中心にあるとき、回転のハンドルを引いても、角度は変わらない。
+#[test]
+fn turning_toward_the_center_keeps_the_angle() {
+    let mut model = turned_image(450);
+
+    turn_toward(&mut model, (110., 55.), 0., false);
+
+    assert_eq!(first_object(&model).rotation().tenths(), 450);
+}
