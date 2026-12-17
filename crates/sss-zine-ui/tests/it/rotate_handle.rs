@@ -164,3 +164,24 @@ fn rotate_handle_works_on_a_zoomed_sheet() {
 
     assert_turned_to(&runner, 60.);
 }
+
+// 回転のハンドルは、台紙の外に出ても描かれ、押して引ける。台紙の上の端に置いた画像では、ハンドルは台紙の上の外にあり、右へ引くと画像が回る。表示の範囲の端で切られないように、台紙を縮めて表示して確かめる。
+#[test]
+fn rotate_handle_outside_the_sheet_can_be_dragged() {
+    let dir = TempDir::new().unwrap();
+    let file = two_color_file(&dir, Kind::Image, (200, 4, 200, 40), "");
+    let mut runner = selected(&dir, file);
+    press_with_shortcut_key(&mut runner, "-");
+    runner.sync_and_update();
+    let pressed = handle_area(&runner, ROTATE_HANDLE).center();
+    assert!(pressed.1 < Screen::of(&runner).at((0., 0.)).1);
+    let top_before = handle_area(&runner, "上のハンドル").center();
+
+    drag(&mut runner, pressed, (pressed.0 + 60., pressed.1));
+
+    let top_after = handle_area(&runner, "上のハンドル").center();
+    assert!(
+        top_after.0 > top_before.0 + 5.,
+        "{top_after:?} {top_before:?}"
+    );
+}
