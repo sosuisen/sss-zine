@@ -501,6 +501,23 @@ fn file_that_is_not_a_save_file_is_not_opened() {
     assert!(store.model().sheet().is_none());
 }
 
+// 起動のときにファイルを渡して始めると、そのファイルが台紙になる。上書き保存の先はそのファイルで、変更の印はない。
+#[test]
+fn starting_with_a_file_opens_it_as_the_sheet() {
+    let dir = TempDir::new().unwrap();
+    let path = saved_file(dir.path());
+    let settings = TempDir::new().unwrap();
+
+    let store = Dispatcher::new(Infra::new(settings.path())).start_with(Some(path.clone()));
+
+    let sheet = store.model().sheet().unwrap();
+    assert_eq!((sheet.size().width(), sheet.size().height()), (800, 600));
+    assert_eq!(sheet.objects().len(), 1);
+    assert_eq!(store.model().file_path(), Some(path.as_path()));
+    assert!(!store.model().has_unsaved_changes());
+    assert_eq!(store.model().open_failure(), None);
+}
+
 // 開くダイアログが取り消されても、何も返らず、台紙は変わらない。
 #[test]
 fn cancelled_open_changes_nothing() {
