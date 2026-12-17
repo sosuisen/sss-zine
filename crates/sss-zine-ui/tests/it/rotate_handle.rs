@@ -8,6 +8,7 @@ use super::object_opacity::{KINDS, Kind};
 use super::rotated_objects::{text_file, two_color_file};
 use super::rotated_selection::{FRAME, Screen, handle_area, selected, turned};
 use super::sheet_view::send_shift;
+use super::zooming::press_with_shortcut_key;
 
 const CENTER: (f32, f32) = (300., 170.);
 const TOP_MIDDLE: (f32, f32) = (300., 150.);
@@ -144,4 +145,22 @@ fn object_turned_with_the_handle_is_grabbed_inside_its_new_shape() {
         handle_area(&runner, "上のハンドル").center(),
         (before.0 + 20., before.1 + 30.),
     );
+}
+
+// 台紙を縮めて表示しても、回転のハンドルは、回った枠の上の辺の真ん中から画面で24px外にあり、引くと中心のまわりに回る。-40度の描画オブジェクトを100度引くと、60度になる。
+#[test]
+fn rotate_handle_works_on_a_zoomed_sheet() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = turned_object(&dir, Kind::Drawing, -40);
+    let unzoomed = Screen::of(&runner).scale;
+    press_with_shortcut_key(&mut runner, "-");
+    runner.sync_and_update();
+    assert!(Screen::of(&runner).scale < unzoomed * 0.9);
+    assert_turned_to(&runner, -40.);
+    let pressed = handle_area(&runner, ROTATE_HANDLE).center();
+    let to = turned_on_screen(&runner, pressed, 100.);
+
+    drag(&mut runner, pressed, to);
+
+    assert_turned_to(&runner, 60.);
 }
