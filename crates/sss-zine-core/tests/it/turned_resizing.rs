@@ -1,9 +1,11 @@
+use drawing_function_api::FrameSize;
 use sss_zine_core::{
     DrawingSelectedEvent, ImageSelectedEvent, Model, ResizeHandle, Rotation, SelectedEvent,
     TextSelectedEvent,
 };
 
 use super::drawing_file::model_with_a_drawing;
+use super::drawing_resizing::frames_of_draws;
 use super::images::model_with_sheet;
 use super::moving::{first_object, turned_image};
 use super::text::add_text;
@@ -247,4 +249,23 @@ fn turned_image_stops_at_10_pixels_along_its_angle() {
     assert_eq!((image.width(), image.height()), (10., 10.));
     let moved = distance(image.fixed_point(ResizeHandle::Right), fixed);
     assert!(moved <= 0.0071, "{moved}");
+}
+
+// 回した描画オブジェクトでも、ハンドルを離したとき、大きさがドラッグの前と違えば、今の枠の大きさで`draw`を呼ぶ。
+#[test]
+fn release_after_a_turned_resize_calls_draw_with_the_new_size() {
+    let mut model = turned_drawing(300);
+    let fixed = first_object(&model).fixed_point(ResizeHandle::Right);
+    let to = along_the_turn(fixed, 30., 240., 0.);
+    let mut drawing = model.selected_drawing_mut().expect("a drawing is selected");
+    drawing.handle(DrawingSelectedEvent::ResizedFreely {
+        handle: ResizeHandle::Right,
+        x: to.0 as f32,
+        y: to.1 as f32,
+        fixed,
+    });
+
+    let effects = drawing.handle(DrawingSelectedEvent::ResizeEnded { from: (200., 100.) });
+
+    assert_eq!(frames_of_draws(&effects), [FrameSize::new(240., 100.)]);
 }
