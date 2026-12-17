@@ -16,6 +16,7 @@ mod background_image;
 mod blend_menu;
 mod caret;
 mod color_code;
+mod color_history;
 mod color_panel;
 mod deleting;
 mod deselecting;
