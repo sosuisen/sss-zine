@@ -2,12 +2,12 @@
 
 # plans
 
-## #409 .zineのルートにthumbnail.pngを置く
+## #409 .zineのルートにthumbnail.jpgを置く
 
-- [ ] 保存すると、台紙を描いたサムネイルが、zipのルートに`thumbnail.png`として入る（core: 画面がサムネイルを返したあとに書く）
-- [ ] サムネイルが描けなかったときは、`thumbnail.png`なしで保存する
-- [ ] `thumbnail.png`が壊れた`.zine`も、今と同じに開ける
-- [ ] 保存した`thumbnail.png`は、台紙の縦横の比を保ち、長い辺が100pxである（縦長、横長）
-- [ ] `thumbnail.png`の色は、台紙の色と合う
-- [ ] `thumbnail.png`には、書き出しと同じく、オブジェクトが同じ場所に描かれる
+- [ ] 保存すると、台紙を描いたサムネイルが、zipのルートに品質85のJPEGの`thumbnail.jpg`として入る（core: 画面が描いたPNGを、JPEGにして書く）
+- [ ] サムネイルが描けなかったときは、`thumbnail.jpg`なしで保存する
+- [ ] `thumbnail.jpg`が壊れた`.zine`も、今と同じに開ける
+- [ ] 保存した`thumbnail.jpg`は、台紙の縦横の比を保ち、長い辺が256pxである（縦長、横長）
+- [ ] `thumbnail.jpg`の色は、台紙の色と合う
+- [ ] `thumbnail.jpg`には、書き出しと同じく、オブジェクトが同じ場所に描かれる
 - [ ] 保存するたびに作り直される（台紙の色を変えて保存し直すと、変わる）
