@@ -10,7 +10,9 @@ use tempfile::TempDir;
 use zip::ZipArchive;
 
 use super::saving::{FakeDialog, press_save};
-use super::sheet_view::{drop_files, plain_png, sheet_area, show_sheet_with_dialogs};
+use super::sheet_view::{
+    drop_files, label_area, plain_png, sheet_area, show_sheet_with_dialogs, start_new_sheet,
+};
 
 const WINDOW: (f32, f32) = (1024., 768.);
 
@@ -46,19 +48,6 @@ fn saved_thumbnail(sheet: (u32, u32)) -> RgbImage {
 fn thumbnail_keeps_the_ratio_of_the_sheet_with_the_long_side_of_256_pixels() {
     for (sheet, expected) in [((1192, 1684), (181, 256)), ((600, 400), (256, 171))] {
         assert_eq!(saved_thumbnail(sheet).dimensions(), expected, "{sheet:?}");
-    }
-}
-
-// 何も置いていない台紙の`thumbnail.jpg`は、端まで、台紙の色である。
-#[test]
-fn thumbnail_of_a_plain_sheet_has_the_color_of_the_sheet_up_to_its_edges() {
-    for sheet in [(1192, 1684), (600, 400)] {
-        let thumbnail = saved_thumbnail(sheet);
-
-        let off = thumbnail
-            .enumerate_pixels()
-            .find(|(_, _, pixel)| pixel.0.iter().any(|channel| *channel < 245));
-        assert_eq!(off, None, "{sheet:?}");
     }
 }
 
@@ -122,4 +111,41 @@ fn thumbnail_is_drawn_again_at_each_save() {
 #[test]
 fn thumbnail_of_a_very_thin_sheet_is_one_pixel_wide() {
     assert_eq!(saved_thumbnail((1, 600)).dimensions(), (1, 256));
+}
+
+const SHEET_COLOR: [u8; 3] = [48, 96, 160];
+
+fn saved_thumbnail_of_a_colored_sheet(sheet: (u32, u32)) -> RgbImage {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("sample.zine");
+    let [red, green, blue] = SHEET_COLOR;
+    fs::write(
+        dir.path().join("settings.json"),
+        format!(
+            r##"{{"sheet_width": {}, "sheet_height": {}, "background": "#{red:02x}{green:02x}{blue:02x}"}}"##,
+            sheet.0, sheet.1
+        ),
+    )
+    .unwrap();
+    let dialog = FakeDialog::answering(path.clone());
+    let mut runner = start_new_sheet(dir.path(), WINDOW, 1., dialog.dialogs());
+    let create = label_area(&runner, |label| label == "作成").expect("missing the create button");
+    runner.click_cursor((f64::from(create.center().0), f64::from(create.center().1)));
+    runner.sync_and_update();
+    runner.sync_and_update();
+    press_save(&mut runner);
+    thumbnail(&path)
+}
+
+// 何も置いていない台紙の`thumbnail.jpg`は、端まで、台紙の色である。
+#[test]
+fn thumbnail_of_a_plain_sheet_has_the_color_of_the_sheet_up_to_its_edges() {
+    for sheet in [(1192, 1684), (600, 400)] {
+        let thumbnail = saved_thumbnail_of_a_colored_sheet(sheet);
+
+        let off = thumbnail
+            .enumerate_pixels()
+            .find(|(_, _, pixel)| !is_near(**pixel, SHEET_COLOR));
+        assert_eq!(off, None, "{sheet:?}");
+    }
 }
