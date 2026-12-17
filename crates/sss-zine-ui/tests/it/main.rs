@@ -49,6 +49,7 @@ mod opening;
 mod overwriting;
 mod reordering;
 mod resizing;
+mod rotate_handle;
 mod rotated_objects;
 mod rotated_resizing;
 mod rotated_selection;
