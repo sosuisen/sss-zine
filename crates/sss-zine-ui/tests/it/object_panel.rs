@@ -119,7 +119,7 @@ fn sheet_row_shows_the_width_and_the_height_in_two_lines() {
     assert!(h.bottom() <= scale.top, "{h:?} {scale:?}");
 }
 
-// いちばん大きい横長の台紙（16384px×400px）でも、台紙の幅と高さの文字は、パネルの中に収まる。
+// 幅がいちばん大きい台紙（16384px×400px）でも、台紙の幅と高さの文字は、パネルの中に収まる。
 #[test]
 fn widest_sheet_keeps_its_width_and_height_in_the_panel() {
     let dir = TempDir::new().unwrap();
