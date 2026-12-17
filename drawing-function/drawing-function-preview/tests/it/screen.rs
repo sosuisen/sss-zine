@@ -853,6 +853,18 @@ fn a_color_picked_in_the_preview_enters_the_history_of_the_panel() {
     assert_eq!(entry(&runner, "色").text, "00ff00");
 }
 
+// プレビューの色を選ぶパネルには、スポイトのボタンがない。HEXの欄はある。
+#[test]
+fn the_color_panel_of_the_preview_has_no_eyedropper_button() {
+    let mut runner = show();
+    let button = picker_button(&runner);
+
+    click(&mut runner, button);
+
+    assert!(panel_part(&runner, "HEX").is_some());
+    assert!(named_area(&runner, AccessibilityRole::Button, "スポイト").is_none());
+}
+
 // 色の履歴は、プレビューの窓の中だけにある。新しく開いたプレビューの履歴は、空である。
 #[test]
 fn a_new_preview_starts_with_an_empty_history() {
