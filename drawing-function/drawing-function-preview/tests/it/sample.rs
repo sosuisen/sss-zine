@@ -57,7 +57,7 @@ impl Arguments for Sample {
                 "fill",
                 "色",
                 FieldType::Color {
-                    default: "ff0000ff".to_string(),
+                    default: "ff0000".to_string(),
                 },
             ),
             field("seed", "ゆらぎ", FieldType::Seed { default: None }),
@@ -134,7 +134,7 @@ impl Draw for Sample {
              <rect x=\"75\" width=\"0.0833333333\" height=\"50\" fill=\"#0000ff\"/>\
              <!-- {} {} {} --></svg>",
             self.count * 10,
-            &self.fill.hex()[..6],
+            self.fill.hex(),
             self.scale,
             self.line,
             self.seed.0

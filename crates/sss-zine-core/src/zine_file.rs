@@ -705,7 +705,7 @@ fn non_empty(name: Option<String>) -> Result<Option<String>, ReadZineError> {
 }
 
 fn is_color(value: &str) -> bool {
-    value.len() == 8 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
+    value.len() == 6 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
 fn positive(value: u32) -> Result<u32, ReadZineError> {
