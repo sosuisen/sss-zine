@@ -44,7 +44,7 @@ fn color_on_sheet(runner: &mut TestingRunner, point: (f32, f32)) -> [u8; 3] {
     )
 }
 
-// 角度の欄は、不透明度の欄と同じ行の、「%」の右にある。欄の右には「°」があり、「°」まで、オブジェクトパネルの中に収まる。行は、最初の項目より上にある。
+// 角度の欄は、合成方法のメニューと不透明度の欄と同じ行の、「%」の右にある。欄の右には「°」があり、「°」まで、オブジェクトパネルの中に収まる。行は、最初の項目より上にある。
 #[test]
 fn angle_field_is_right_of_the_percent_sign_in_the_row_of_the_opacity_field() {
     let dir = TempDir::new().unwrap();

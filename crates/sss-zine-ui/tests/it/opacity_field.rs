@@ -233,3 +233,50 @@ fn enter_leaves_the_opacity_field() {
     assert_eq!(input(&runner, OPACITY).text, "4");
     assert_eq!(line_texts(&runner, 0)[0], "4% 通常");
 }
+
+// オブジェクトパネルの文字は13pxで、パネルの外の16pxの文字（書式のダイアログの「px」）の16分の13の高さである。「オブジェクト」、「%」、「°」、「台紙」、台紙のサイズ、倍率、「－」、「＋」のどれも同じである。
+#[test]
+fn text_of_the_object_panel_is_thirteen_px() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened_with(&dir, Kind::Text, 100);
+    click_item(&mut runner, 0);
+    let panel = panel_area(&runner);
+    let outside = label_areas(&runner, "px")
+        .into_iter()
+        .find(|area| !panel.contains(area.center()))
+        .expect("missing a label outside the panel");
+
+    for text in [TITLE, "%", "°", "台紙", "600px × 400px", "100%", "－", "＋"] {
+        let inside: Vec<Area> = label_areas(&runner, text)
+            .into_iter()
+            .filter(|area| panel.contains(area.center()))
+            .collect();
+        assert!(!inside.is_empty(), "{text}");
+        for area in inside {
+            assert!(
+                (area.height - outside.height * 13. / 16.).abs() <= 1.5,
+                "{text}: {area:?} {outside:?}"
+            );
+        }
+    }
+}
+
+// 項目の1行目（不透明度と合成方法）の文字は10pxで、2行目（名前）の13pxの文字の13分の10の高さである。
+#[test]
+fn look_line_of_an_item_is_ten_px() {
+    let dir = TempDir::new().unwrap();
+    let runner = opened_with(&dir, Kind::Image, 35);
+
+    let [look, name] = &item_lines(&runner, 1)[..] else {
+        panic!("two lines");
+    };
+
+    assert_eq!(look.text, "100% 通常");
+    assert!(
+        (look.area.height - name.area.height * 10. / 13.).abs() <= 1.,
+        "{:?} {:?}",
+        look.area,
+        name.area
+    );
+    assert!(look.area.height < name.area.height - 2.);
+}
