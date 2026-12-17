@@ -1,6 +1,6 @@
 use std::{fs, path::Path};
 
-use freya::prelude::Platform;
+use freya::prelude::{NavigationMode, Platform};
 use freya_testing::prelude::*;
 use sss_zine_core::Model;
 use tempfile::TempDir;
@@ -10,7 +10,9 @@ use super::color_panel::{button_area, panel_area, type_in_panel};
 use super::format_dialog::press_escape;
 use super::format_shadow::input;
 use super::sheet_size_dialog::group_area;
-use super::sheet_view::{Area, area_of, cancelled_dialogs, label_area, start_new_sheet};
+use super::sheet_view::{
+    Area, area_of, cancelled_dialogs, label_area, painted_color, start_new_sheet,
+};
 use super::text::{add_sample_text, click};
 use super::waiting::{click_into_field, settle, wait_until};
 
@@ -312,4 +314,31 @@ fn sixteen_history_colors_are_in_two_rows_and_the_panel_fits_in_the_smallest_win
         );
         assert!(area.bottom() <= panel.bottom(), "{area:?} {panel:?}");
     }
+}
+
+// 履歴の色の縁は、薄い灰色である。キーボードで操作しているときにTabで移ると、その色の縁は、暗い色になる。
+#[test]
+fn history_color_focused_with_the_keyboard_has_a_dark_edge() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_history(&dir, &["#804020"]);
+    press_button(&mut runner, TEXT_COLOR);
+    let (_, color) = history_colors(&runner).remove(0);
+    let edge = (color.left + 0.5, color.center().1);
+    assert_eq!(painted_color(&mut runner, edge), [200, 200, 200]);
+    let hex = input(&runner, HEX).area;
+    click_into_field(&mut runner, hex.center());
+    runner.run_in(|| {
+        let mut mode = Platform::get().current_window().navigation_mode;
+        mode.set(NavigationMode::Keyboard);
+    });
+
+    runner.press_key(Key::Named(NamedKey::Tab));
+    wait_until(&mut runner, "the focus on the history color", |runner| {
+        focused_name(runner).as_deref() == Some("履歴の色 #804020")
+    });
+    settle(&mut runner);
+
+    assert_eq!(painted_color(&mut runner, edge), [60, 60, 60]);
+    let inside = (color.left + 1.5, color.center().1);
+    assert_eq!(painted_color(&mut runner, inside), [60, 60, 60]);
 }
