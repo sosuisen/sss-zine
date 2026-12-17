@@ -1,5 +1,5 @@
-error: a color is 8 hex digits: red, green, blue and opacity
+error: a color is 6 hex digits: red, green and blue
  --> tests/compile_fail/color_default_not_hex.rs:6:36
   |
-6 |     #[field(label = "色", default = "ggcc00ff")]
-  |                                     ^^^^^^^^^^
+6 |     #[field(label = "色", default = "ggcc00")]
+  |                                     ^^^^^^^^

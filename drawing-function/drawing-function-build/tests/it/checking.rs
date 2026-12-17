@@ -88,7 +88,7 @@ fn the_text_of_a_failure_names_the_check_and_the_arguments() {
     assert!(text.contains("mode = loop"), "{text}");
     assert!(text.contains("points = 5"), "{text}");
     assert!(text.contains("ratio = 0.4"), "{text}");
-    assert!(text.contains("fill = FFD700FF"), "{text}");
+    assert!(text.contains("fill = FFD700\n"), "{text}");
     assert!(text.contains("seed = 0"), "{text}");
 }
 
