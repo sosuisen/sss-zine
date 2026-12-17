@@ -8,7 +8,10 @@ use std::{
 /// Returns the file to open at start-up, or [`None`] when the command line names no file.
 pub fn file_to_open(
     command_line: impl IntoIterator<Item = OsString>,
-    _working_dir: &Path,
+    working_dir: &Path,
 ) -> Option<PathBuf> {
-    command_line.into_iter().nth(1).map(PathBuf::from)
+    command_line
+        .into_iter()
+        .nth(1)
+        .map(|arg| working_dir.join(arg))
 }
