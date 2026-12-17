@@ -2,7 +2,7 @@ use freya::prelude::*;
 use sss_zine_core::{RgbColor, RgbColorError};
 
 use crate::{
-    sample_width::{hidden_label, widest_sample_space},
+    sample_width::{FIELD_SIDE_PADDING, hidden_label, widest_sample_space},
     text_editor::is_field_key,
 };
 
@@ -43,7 +43,11 @@ pub(crate) fn color_code_field_when(
     rect()
         .a11y_role(AccessibilityRole::Group)
         .a11y_alt(name)
-        .child(widest_sample_space(width, sample_codes()))
+        .child(widest_sample_space(
+            width,
+            FIELD_SIDE_PADDING,
+            sample_codes(),
+        ))
         .child(
             Input::new(setter)
                 .a11y_id(focus)

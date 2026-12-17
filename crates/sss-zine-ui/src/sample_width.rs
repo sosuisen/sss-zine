@@ -1,9 +1,10 @@
 use freya::prelude::*;
 
-const FIELD_SIDE_PADDING: f32 = 6.;
+pub(crate) const FIELD_SIDE_PADDING: f32 = 6.;
 
 pub(crate) fn widest_sample_space(
     mut width: State<f32>,
+    side_padding: f32,
     samples: impl IntoIterator<Item = Element>,
 ) -> Rect {
     rect()
@@ -12,7 +13,7 @@ pub(crate) fn widest_sample_space(
             width.set_if_modified(event.area.width().ceil());
         })
         .overflow(Overflow::Clip)
-        .padding((0., FIELD_SIDE_PADDING))
+        .padding((0., side_padding))
         .children(
             samples
                 .into_iter()
