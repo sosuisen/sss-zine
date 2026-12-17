@@ -9,6 +9,7 @@ use crate::{
 };
 
 const SIDE_PADDING: f32 = 10.;
+const MENU_PADDING: f32 = 4.;
 const ENABLED_BACKGROUND: (u8, u8, u8) = (90, 90, 90);
 const DISABLED_BACKGROUND: (u8, u8, u8) = (70, 70, 70);
 const DISABLED_COLOR: (u8, u8, u8) = (130, 130, 130);
@@ -99,9 +100,7 @@ fn menu_button(
         .a11y_role(AccessibilityRole::ComboBox)
         .a11y_alt(shown)
         .width(Size::px(width))
-        .height(Size::px(ROW_HEIGHT))
-        .padding((0., SIDE_PADDING))
-        .main_align(Alignment::Center)
+        .padding((MENU_PADDING, SIDE_PADDING))
         .background(if is_enabled {
             ENABLED_BACKGROUND
         } else {
