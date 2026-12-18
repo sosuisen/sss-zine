@@ -1,3 +1,4 @@
+use color_picker::ColorHistory;
 use drawing_function_api::{ChoiceItem, Field, FrameSize, SvgProblem, UsageProblem, limits};
 use freya::prelude::*;
 
@@ -29,6 +30,7 @@ const STRETCH: &str = "Stretch to the window";
 #[must_use]
 pub fn screen(plugin: &Plugin, exporter: Option<&Exporter>) -> impl IntoElement + use<> {
     let texts = use_state(|| plugin.texts());
+    ColorHistory::use_in_memory().provide();
     let size = use_state(|| (0., 0.));
     let keeps_ratio = use_state(|| true);
     let drawn = use_memo({

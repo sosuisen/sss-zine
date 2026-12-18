@@ -1,3 +1,4 @@
+use color_picker::{is_field_key, use_shown_text};
 use freya::prelude::*;
 use sss_zine_core::{ObjectId, RgbColor, ShadowBlur, ShadowOffset, TextSelectedEvent, TextShadow};
 use sss_zine_dispatcher::{Dispatcher, Store};
@@ -5,8 +6,6 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 use crate::{
     color_code::color_code_field_when,
     color_swatch::{color_picker, color_swatch},
-    shown_text::use_shown_text,
-    text_editor::is_field_key,
     text_target::TextTarget,
 };
 

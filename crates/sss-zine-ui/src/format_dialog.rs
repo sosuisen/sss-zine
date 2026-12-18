@@ -1,3 +1,4 @@
+use color_picker::ColorFocuses;
 use freya::prelude::*;
 use sss_zine_core::{
     LetterSpacing, LineHeight, ObjectId, RgbColor, TextAlign as CoreAlign, TextObject,
@@ -5,7 +6,6 @@ use sss_zine_core::{
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::color_panel::ColorFocuses;
 use crate::{
     FontFamilies, PressedInside,
     floating_dialog::{DialogPlace, floating_dialog},

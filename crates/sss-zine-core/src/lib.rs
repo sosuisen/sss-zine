@@ -12,7 +12,6 @@ mod effect;
 mod event;
 mod extension;
 mod font_size;
-mod hsv;
 mod hundredths;
 mod image_object;
 mod letter_spacing;
@@ -49,7 +48,6 @@ pub use event::{
 };
 pub use extension::PNG_EXTENSION;
 pub use font_size::{FontSize, FontSizeError};
-pub use hsv::Hsv;
 pub use image_object::{ImageObject, ObjectId};
 pub use letter_spacing::{LetterSpacing, LetterSpacingError};
 pub use line_height::{LineHeight, LineHeightError};

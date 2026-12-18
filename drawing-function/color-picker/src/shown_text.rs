@@ -1,6 +1,9 @@
 use freya::prelude::*;
 
-pub(crate) fn use_shown_text(value: String, focus: AccessibilityId) -> State<String> {
+/// Returns the text of a field that shows `value` while the field with `focus` is not focused.
+///
+/// While the field is focused, the text is what the user typed.
+pub fn use_shown_text(value: String, focus: AccessibilityId) -> State<String> {
     let mut text = use_state({
         let value = value.clone();
         move || value
