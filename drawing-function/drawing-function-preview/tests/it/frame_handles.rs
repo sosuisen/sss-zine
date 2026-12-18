@@ -221,3 +221,19 @@ fn the_band_under_the_stretched_frame_is_scaled_at_a_display_scale_of_two() {
         (WINDOW.1 - MARGIN - SIZE_BAND) * 2.,
     );
 }
+
+// 画面の倍率が2倍でも、枠は、カーソルが動いた分だけ変わる。左上へ越えてドラッグすると、枠は論理の1px、画面の画素の2pxで止まる。
+#[test]
+fn the_dragged_frame_follows_the_cursor_and_keeps_one_logical_pixel_at_a_display_scale_of_two() {
+    let mut runner = show_scaled::<Framed>((WINDOW.0 * 2., WINDOW.1 * 2.), 2., None);
+    stretch(&mut runner);
+    let filled = frame_area(&runner);
+
+    drag_handle(&mut runner, BOTTOM_RIGHT, (-200., -100.));
+    let dragged = frame_area(&runner);
+    drag_handle(&mut runner, BOTTOM_RIGHT, (-2000., -2000.));
+
+    assert_resized(dragged, filled, (-200., -100.));
+    let smallest = frame_area(&runner);
+    assert_eq!((smallest.width, smallest.height), (2., 2.));
+}
