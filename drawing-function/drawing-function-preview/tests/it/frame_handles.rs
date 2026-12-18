@@ -5,8 +5,8 @@ use freya_testing::prelude::*;
 use crate::{
     sample::Framed,
     screen::{
-        Area, WINDOW, area_of, assert_near, frame_colors_of_the_picture, halves_colors,
-        picture_area, resize, show_in, show_resizable, stretch,
+        Area, WINDOW, area_of, assert_near, click, frame_colors_of_the_picture, halves_colors,
+        label_area, picture_area, resize, show_in, show_resizable, stretch,
     },
 };
 
@@ -166,4 +166,19 @@ fn resizing_the_window_changes_the_frame_only_to_fit_it_into_the_place() {
     assert_resized(enlarged, filled, (0., 0.));
     assert_resized(fitted, filled, (-100., -50.));
     assert_resized(frame_area(&runner), fitted, (0., 0.));
+}
+
+// 「Keep the ratio」から「Stretch to the window」に戻すと、枠は、前にドラッグした大きさではなく、また場所いっぱいで始まる。
+#[test]
+fn stretching_again_starts_with_a_frame_that_fills_the_place() {
+    let mut runner = show_in::<Framed>(WINDOW);
+    stretch(&mut runner);
+    let filled = frame_area(&runner);
+    drag_handle(&mut runner, BOTTOM_RIGHT, (-150., -90.));
+
+    let keep = label_area(&runner, "Keep the ratio").center();
+    click(&mut runner, keep);
+    stretch(&mut runner);
+
+    assert_resized(frame_area(&runner), filled, (0., 0.));
 }
