@@ -499,13 +499,13 @@ fn pressing_free_size_fills_the_place_with_the_frame_and_pressing_keep_brings_th
     );
 }
 
-// 比を保たないとき、窓の形が違うと、枠も、その形に伸びる。
+// 「Free size」を選ぶと、枠は、縦長の窓でも、その形の場所いっぱいで始まり、絵は比を保たずに描かれる。
 #[test]
-fn the_free_size_frame_takes_the_shape_of_the_window() {
+fn the_free_size_frame_starts_with_the_shape_of_a_tall_place() {
     let mut runner = show_in::<Sample>((440., 700.));
 
-    let free_size = label_area(&runner, "Free size").center();
-    click(&mut runner, free_size);
+    let at = label_area(&runner, "Free size").center();
+    click(&mut runner, at);
 
     let frame = picture_area(&runner).expect("missing the picture");
     assert_near(frame.width, 176.);
@@ -590,9 +590,9 @@ fn the_free_size_view_passes_the_width_and_the_height_of_the_picture_as_the_fram
     );
 }
 
-// 「Free size」では、絵の場所の大きさが変わると、新しい幅と高さで描き直される。
+// 「Free size」では、絵の場所が枠より小さくなると、縮んだ幅と高さで描き直される。
 #[test]
-fn the_free_size_view_draws_again_in_the_new_size_when_its_place_is_resized() {
+fn the_free_size_view_draws_again_in_the_smaller_size_when_its_place_shrinks() {
     let (mut runner, place) = show_resizable::<Framed>(WINDOW);
     choose_free_size(&mut runner);
     let before = halves_colors(&mut runner);
@@ -612,7 +612,7 @@ fn the_free_size_view_draws_again_in_the_new_size_when_its_place_is_resized() {
 
 // 「Free size」で渡る枠の大きさは、整数に丸めない。画面の倍率を2倍にし、画面の画素で奇数の幅と高さの絵にすると、論理の幅と高さの0.5が、そのまま渡る。
 #[test]
-fn the_free_size_frame_size_keeps_a_half_pixel() {
+fn the_frame_size_of_free_size_keeps_a_half_pixel() {
     let mut runner = show_scaled::<Framed>((WINDOW.0 * 2. + 1., WINDOW.1 * 2. + 1.), 2., None);
     choose_free_size(&mut runner);
 
@@ -627,7 +627,7 @@ fn the_free_size_frame_size_keeps_a_half_pixel() {
 
 // 画面の倍率が2倍でも、「Free size」で渡る枠の大きさは、画面の画素ではなく、論理の幅と高さである。
 #[test]
-fn the_free_size_frame_size_is_in_logical_pixels_at_a_display_scale_of_two() {
+fn the_frame_size_of_free_size_is_in_logical_pixels_at_a_display_scale_of_two() {
     let mut runner = show_scaled::<Framed>((WINDOW.0 * 2., WINDOW.1 * 2.), 2., None);
     choose_free_size(&mut runner);
 
