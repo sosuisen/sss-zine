@@ -214,8 +214,6 @@ fn frame_choice(mut keeps_ratio: State<bool>, mut place: Place) -> impl IntoElem
         }))
 }
 
-// The states of the place of the picture: its size, the size of the free size frame, and
-// the drag of a handle of that frame.
 #[derive(Clone, Copy)]
 struct Place {
     size: State<(f32, f32)>,
