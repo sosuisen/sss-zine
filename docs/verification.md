@@ -70,7 +70,7 @@ UIは、画面に関わるエフェクトを実行する。
   1. 描き手が「保存」を押す。UIが`Event::SavePressed`を渡す。
   2. コアが`ScreenEffect::AskSavePath`を返す。ディスパッチャーが、それをUIに返す。
   3. UIが、`FileDialogs`でOSの「名前を付けて保存」のダイアログを出す。場所が選ばれたら`Event::SavePathChosen`を、取り消されたら`Event::SaveCancelled`を渡す。
-  4. コアが、`Event::SavePathChosen`に対して、保存のファイルの中身を作り、`FileEffect::WriteSaveFile`を返す。`Event::SaveCancelled`では、何も変えない。
+  4. コアが、`Event::SavePathChosen`に対して、`ScreenEffect::DrawThumbnail`を返す。UIは、台紙を、長い辺が256pxのPNGに描き、`Event::ThumbnailDrawn`で返す。コアは、保存のファイルの中身を作り、`FileEffect::WriteSaveFile`を返す。`Event::SaveCancelled`では、何も変えない。
   5. インフラが、ファイルに書き、成功でも失敗でも`Event::SaveFileWritten`を返す。ディスパッチャーが、それをコアに渡す。
   6. コアは、失敗を状態に持つ（`Model::has_save_failed`）。UIは、それを読んで、ツールバーに「保存できませんでした」と出す。
 - 保存のファイルの中身を作る処理と、読み解く処理（`read_zine`）は、コアにある。どちらも、ファイルには触れない。
@@ -155,7 +155,7 @@ UIは、読んだ`Model`を複製して、複製に`Model::handle`を呼ぶこ�
 事前条件は次の3つである。
 
 - 台紙がすでにあるときに`Event::SheetSizeChosen`が届かない。
-- 台紙が作られる前に`Event::FilesDropped`、`Event::FileRead`、`Event::AddTextPressed`、`Event::ObjectClicked`、`Event::ObjectReordered`、`Event::ViewResized`、`Event::Zoomed`、`Event::SavePressed`、`Event::SavePathChosen`、`Event::SaveCancelled`、`Event::SaveFileWritten`、`Event::ExportPressed`、`Event::ExportPathChosen`、`Event::ExportCancelled`、`Event::SheetPngDrawn`、`Event::PngFileWritten`が届かない。
+- 台紙が作られる前に`Event::FilesDropped`、`Event::FileRead`、`Event::AddTextPressed`、`Event::ObjectClicked`、`Event::ObjectReordered`、`Event::ViewResized`、`Event::Zoomed`、`Event::SavePressed`、`Event::SavePathChosen`、`Event::SaveCancelled`、`Event::ThumbnailDrawn`、`Event::SaveFileWritten`、`Event::ExportPressed`、`Event::ExportPathChosen`、`Event::ExportCancelled`、`Event::SheetPngDrawn`、`Event::PngFileWritten`が届かない。
 - `Event::ObjectClicked`と`Event::ObjectReordered`が台紙の上にあるオブジェクトのIDを持つ。
 
 違反1つにつき`#[should_panic]`のテストを1つ書く。

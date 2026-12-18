@@ -289,7 +289,8 @@ fn chosen_save_path_gets_the_save_file() {
     drop_file(&mut store, &dispatcher, png(dir.path(), "sample.png"));
     let path = dir.path().join("sample.zine");
 
-    let effects = dispatcher.dispatch(&mut store, Event::SavePathChosen(path.clone()));
+    let effects =
+        dispatch_drawing_no_thumbnail(&mut store, &dispatcher, Event::SavePathChosen(path.clone()));
 
     assert_eq!(effects, []);
     let read = read_zine(&fs::read(&path).unwrap(), MAX_SAVE_FILE_SIZE).unwrap();
@@ -308,7 +309,8 @@ fn failed_write_of_the_save_file_goes_back_to_the_model() {
     let (mut store, dispatcher) = start_with_sheet(dir.path());
     let path = dir.path().join("missing").join("sample.zine");
 
-    let effects = dispatcher.dispatch(&mut store, Event::SavePathChosen(path.clone()));
+    let effects =
+        dispatch_drawing_no_thumbnail(&mut store, &dispatcher, Event::SavePathChosen(path.clone()));
 
     assert_eq!(effects, []);
     assert!(!path.exists());
@@ -413,12 +415,30 @@ fn file_names(dir: &Path) -> Vec<String> {
     names
 }
 
+fn dispatch_drawing_no_thumbnail(
+    store: &mut Store,
+    dispatcher: &Dispatcher,
+    event: Event,
+) -> Vec<ScreenEffect> {
+    let mut effects = dispatcher.dispatch(store, event);
+    while let Some(index) = effects
+        .iter()
+        .position(|effect| matches!(effect, ScreenEffect::DrawThumbnail { .. }))
+    {
+        let ScreenEffect::DrawThumbnail { path, .. } = effects.remove(index) else {
+            unreachable!();
+        };
+        effects.extend(dispatcher.dispatch(store, Event::ThumbnailDrawn { path, png: None }));
+    }
+    effects
+}
+
 fn saved_file(dir: &Path) -> PathBuf {
     let settings = TempDir::new().unwrap();
     let (mut store, dispatcher) = start_with_sheet(settings.path());
     drop_file(&mut store, &dispatcher, png(dir, "sample.png"));
     let path = dir.join("sample.zine");
-    dispatcher.dispatch(&mut store, Event::SavePathChosen(path.clone()));
+    dispatch_drawing_no_thumbnail(&mut store, &dispatcher, Event::SavePathChosen(path.clone()));
     path
 }
 
@@ -608,7 +628,7 @@ fn saving_before_quitting_writes_the_file_and_returns_the_exit() {
     let dir = TempDir::new().unwrap();
     let (mut store, dispatcher) = start_with_sheet(dir.path());
     let path = dir.path().join("sample.zine");
-    dispatcher.dispatch(&mut store, Event::SavePathChosen(path.clone()));
+    dispatch_drawing_no_thumbnail(&mut store, &dispatcher, Event::SavePathChosen(path.clone()));
     dispatcher.dispatch(&mut store, Event::AddTextPressed);
     assert_eq!(
         dispatcher.dispatch(&mut store, Event::LeaveRequested(Leave::Quit)),
@@ -616,7 +636,7 @@ fn saving_before_quitting_writes_the_file_and_returns_the_exit() {
     );
     assert_eq!(store.model().confirming_leave(), Some(Leave::Quit));
 
-    let effects = dispatcher.dispatch(&mut store, Event::LeaveSavePressed);
+    let effects = dispatch_drawing_no_thumbnail(&mut store, &dispatcher, Event::LeaveSavePressed);
 
     assert_eq!(effects, [ScreenEffect::Exit]);
     let read = read_zine(&fs::read(&path).unwrap(), MAX_SAVE_FILE_SIZE).unwrap();
@@ -631,15 +651,16 @@ fn failed_save_before_quitting_returns_no_exit() {
     let (mut store, dispatcher) = start_with_sheet(dir.path());
     let folder = dir.path().join("folder");
     fs::create_dir(&folder).unwrap();
-    dispatcher.dispatch(
+    dispatch_drawing_no_thumbnail(
         &mut store,
+        &dispatcher,
         Event::SavePathChosen(folder.join("sample.zine")),
     );
     fs::remove_dir_all(&folder).ok();
     dispatcher.dispatch(&mut store, Event::AddTextPressed);
     dispatcher.dispatch(&mut store, Event::LeaveRequested(Leave::Quit));
 
-    let effects = dispatcher.dispatch(&mut store, Event::LeaveSavePressed);
+    let effects = dispatch_drawing_no_thumbnail(&mut store, &dispatcher, Event::LeaveSavePressed);
 
     assert_eq!(effects, []);
     assert!(store.model().sheet().is_some());
