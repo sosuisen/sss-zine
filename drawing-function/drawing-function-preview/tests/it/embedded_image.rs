@@ -202,7 +202,7 @@ fn in_kept_frame(x: f32, y: f32) -> (f32, f32) {
 }
 
 fn press_free_size(runner: &mut TestingRunner) {
-    let free_size = runner
+    let at = runner
         .find(|node, element| {
             Label::try_downcast(element)
                 .is_some_and(|label| label.text == "Free size")
@@ -212,9 +212,9 @@ fn press_free_size(runner: &mut TestingRunner) {
                 })
         })
         .expect("missing the free size button");
-    runner.press_cursor(free_size);
+    runner.press_cursor(at);
     runner.sync_and_update();
-    runner.release_cursor(free_size);
+    runner.release_cursor(at);
     runner.poll(Duration::from_millis(10), Duration::from_millis(300));
 }
 
