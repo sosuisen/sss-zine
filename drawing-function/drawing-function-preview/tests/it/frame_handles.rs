@@ -59,7 +59,7 @@ fn assert_resized(after: Area, before: Area, by: (f32, f32)) {
     assert_near(after.height, before.height + by.1);
 }
 
-// 「Stretch to the window」では、枠の右下の角と、右と下の辺の中央に、ハンドルが出る。「Keep the ratio」では、出ない。
+// 「Free size」では、枠の右下の角と、右と下の辺の中央に、ハンドルが出る。「Keep the ratio」では、出ない。
 #[test]
 fn the_stretched_frame_has_handles_on_its_bottom_right_corner_and_its_right_and_bottom_edges() {
     let mut runner = show_in::<Framed>(WINDOW);
@@ -128,7 +128,7 @@ fn the_dragged_frame_stays_inside_its_place_and_keeps_one_pixel() {
     );
 }
 
-// 「Stretch to the window」では、枠のすぐ下に、枠の幅と高さがpxで出る。その文字は、絵を置く場所の中に収まり、ドラッグすると新しい大きさに変わる。「Keep the ratio」では出ない。
+// 「Free size」では、枠のすぐ下に、枠の幅と高さがpxで出る。その文字は、絵を置く場所の中に収まり、ドラッグすると新しい大きさに変わる。「Keep the ratio」では出ない。
 #[test]
 fn the_size_of_the_stretched_frame_is_shown_under_it_and_follows_a_drag() {
     let mut runner = show_in::<Framed>(WINDOW);
@@ -169,7 +169,7 @@ fn resizing_the_window_changes_the_frame_only_to_fit_it_into_the_place() {
     assert_resized(frame_area(&runner), fitted, (0., 0.));
 }
 
-// 「Keep the ratio」から「Stretch to the window」に戻すと、枠は、前にドラッグした大きさではなく、また場所いっぱいで始まる。
+// 「Keep the ratio」から「Free size」に戻すと、枠は、前にドラッグした大きさではなく、また場所いっぱいで始まる。
 #[test]
 fn stretching_again_starts_with_a_frame_that_fills_the_place() {
     let mut runner = show_in::<Framed>(WINDOW);
@@ -196,7 +196,7 @@ fn the_stretched_frame_stops_at_the_upper_limit_of_a_frame() {
     assert_eq!(halves_colors(&mut runner).0, length_color(16384.));
 }
 
-// 「Stretch to the window」の項目を、もう一度押しても、ドラッグした枠の大きさは変わらない。
+// 「Free size」の項目を、もう一度押しても、ドラッグした枠の大きさは変わらない。
 #[test]
 fn pressing_stretch_again_keeps_the_dragged_frame() {
     let mut runner = show_in::<Framed>(WINDOW);

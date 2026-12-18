@@ -453,13 +453,13 @@ fn the_frame_that_keeps_its_ratio_fits_the_width_of_a_tall_place() {
     assert_near(frame.top, 262.);
 }
 
-// 「Stretch to the window」を押すと、枠は、余白と、下の大きさの文字の帯を引いた絵の場所いっぱいに伸び、絵は比を保たずに描かれる。「Keep the ratio」を押すと、戻る。
+// 「Free size」を押すと、枠は、余白と、下の大きさの文字の帯を引いた絵の場所いっぱいに伸び、絵は比を保たずに描かれる。「Keep the ratio」を押すと、戻る。
 #[test]
 fn pressing_stretch_fills_the_place_with_the_frame_and_pressing_keep_brings_the_ratio_back() {
     let mut runner = show();
     let (keep, stretch) = (
         label_area(&runner, "Keep the ratio"),
-        label_area(&runner, "Stretch to the window"),
+        label_area(&runner, "Free size"),
     );
     assert!(keep.left >= COLUMN_LEFT && keep.bottom() <= stretch.top);
     assert!(stretch.bottom() <= label_area(&runner, "数").top);
@@ -504,7 +504,7 @@ fn pressing_stretch_fills_the_place_with_the_frame_and_pressing_keep_brings_the_
 fn the_stretched_frame_takes_the_shape_of_the_window() {
     let mut runner = show_in::<Sample>((440., 700.));
 
-    let stretch = label_area(&runner, "Stretch to the window").center();
+    let stretch = label_area(&runner, "Free size").center();
     click(&mut runner, stretch);
 
     let frame = picture_area(&runner).expect("missing the picture");
@@ -538,7 +538,7 @@ pub(super) fn hundredth(length: f64) -> f64 {
 }
 
 pub(super) fn stretch(runner: &mut TestingRunner) {
-    let at = label_area(runner, "Stretch to the window").center();
+    let at = label_area(runner, "Free size").center();
     click(runner, at);
 }
 
@@ -577,7 +577,7 @@ fn the_view_that_keeps_the_ratio_passes_no_frame_size() {
     assert_eq!(halves_colors(&mut runner), (BLUE, BLUE));
 }
 
-// 「Stretch to the window」では、描画関数に、絵を描く範囲の幅と高さが、枠の大きさとして渡る。
+// 「Free size」では、描画関数に、絵を描く範囲の幅と高さが、枠の大きさとして渡る。
 #[test]
 fn the_stretched_view_passes_the_width_and_the_height_of_the_picture_as_the_frame_size() {
     let mut runner = show_in::<Framed>(WINDOW);
@@ -590,7 +590,7 @@ fn the_stretched_view_passes_the_width_and_the_height_of_the_picture_as_the_fram
     );
 }
 
-// 「Stretch to the window」では、絵の場所の大きさが変わると、新しい幅と高さで描き直される。
+// 「Free size」では、絵の場所の大きさが変わると、新しい幅と高さで描き直される。
 #[test]
 fn the_stretched_view_draws_again_in_the_new_size_when_its_place_is_resized() {
     let (mut runner, place) = show_resizable::<Framed>(WINDOW);
@@ -610,7 +610,7 @@ fn the_stretched_view_draws_again_in_the_new_size_when_its_place_is_resized() {
     assert_eq!(after, frame_colors_of_the_picture(&runner));
 }
 
-// 「Stretch to the window」で渡る枠の大きさは、整数に丸めない。画面の倍率を2倍にし、画面の画素で奇数の幅と高さの絵にすると、論理の幅と高さの0.5が、そのまま渡る。
+// 「Free size」で渡る枠の大きさは、整数に丸めない。画面の倍率を2倍にし、画面の画素で奇数の幅と高さの絵にすると、論理の幅と高さの0.5が、そのまま渡る。
 #[test]
 fn the_stretched_frame_size_keeps_a_half_pixel() {
     let mut runner = show_scaled::<Framed>((WINDOW.0 * 2. + 1., WINDOW.1 * 2. + 1.), 2., None);
@@ -625,7 +625,7 @@ fn the_stretched_frame_size_keeps_a_half_pixel() {
     );
 }
 
-// 画面の倍率が2倍でも、「Stretch to the window」で渡る枠の大きさは、画面の画素ではなく、論理の幅と高さである。
+// 画面の倍率が2倍でも、「Free size」で渡る枠の大きさは、画面の画素ではなく、論理の幅と高さである。
 #[test]
 fn the_stretched_frame_size_is_in_logical_pixels_at_a_display_scale_of_two() {
     let mut runner = show_scaled::<Framed>((WINDOW.0 * 2., WINDOW.1 * 2.), 2., None);
