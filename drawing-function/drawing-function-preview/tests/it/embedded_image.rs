@@ -205,7 +205,7 @@ fn press_stretch(runner: &mut TestingRunner) {
     let stretch = runner
         .find(|node, element| {
             Label::try_downcast(element)
-                .is_some_and(|label| label.text == "Stretch to the window")
+                .is_some_and(|label| label.text == "Free size")
                 .then(|| {
                     let area = node.layout().area;
                     (f64::from(area.center().x), f64::from(area.center().y))
@@ -233,7 +233,7 @@ fn an_embedded_png_is_drawn_where_the_svg_places_it_in_the_frame() {
     assert_eq!(painted_color(&mut runner, in_kept_frame(0.75, 0.75)), WHITE);
 }
 
-// 枠を窓に伸ばすと、埋め込んだ画像も、枠と同じに伸びる。SVGの右上に置いた、左半分が赤、右半分が青の画像は、伸びた枠の右上の4分の1を、上から下まで埋める。
+// 「Free size」にすると、埋め込んだ画像も、枠と同じに伸びる。SVGの右上に置いた、左半分が赤、右半分が青の画像は、伸びた枠の右上の4分の1を、上から下まで埋める。
 #[test]
 fn an_embedded_image_stretches_with_the_frame() {
     let mut runner = show::<Embedded<RED_AND_BLUE>>();
