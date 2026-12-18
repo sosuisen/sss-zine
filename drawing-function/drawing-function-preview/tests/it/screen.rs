@@ -23,6 +23,8 @@ const WHITE: [u8; 3] = [255, 255, 255];
 const GROUND: [u8; 3] = [232, 232, 232];
 const FRAME_LINE: [u8; 3] = [120, 120, 120];
 pub(super) const MARGIN: f32 = 12.;
+/// The band under the stretched frame, for the label of its size.
+const SIZE_BAND: f32 = 32.;
 const CURRENT_ROW: [u8; 3] = [210, 230, 255];
 const SHORTCUT_KEY: Modifiers = if cfg!(target_os = "macos") {
     Modifiers::META
@@ -451,7 +453,7 @@ fn the_frame_that_keeps_its_ratio_fits_the_width_of_a_tall_place() {
     assert_near(frame.top, 262.);
 }
 
-// 「Stretch to the window」を押すと、枠は、余白を引いた絵の場所いっぱいに伸び、絵は比を保たずに描かれる。「Keep the ratio」を押すと、戻る。
+// 「Stretch to the window」を押すと、枠は、余白と、下の大きさの文字の帯を引いた絵の場所いっぱいに伸び、絵は比を保たずに描かれる。「Keep the ratio」を押すと、戻る。
 #[test]
 fn pressing_stretch_fills_the_place_with_the_frame_and_pressing_keep_brings_the_ratio_back() {
     let mut runner = show();
@@ -472,11 +474,12 @@ fn pressing_stretch_fills_the_place_with_the_frame_and_pressing_keep_brings_the_
     assert_near(frame.left, MARGIN);
     assert_near(frame.top, MARGIN);
     assert_near(frame.width, 576.);
-    assert_near(frame.height, 616.);
-    assert_eq!(painted_color(&mut runner, (295., MARGIN + 303.)), RED);
-    assert_eq!(painted_color(&mut runner, (295., MARGIN + 313.)), WHITE);
+    assert_near(frame.height, WINDOW.1 - MARGIN - SIZE_BAND);
+    let middle = frame.center().1;
+    assert_eq!(painted_color(&mut runner, (295., middle - 5.)), RED);
+    assert_eq!(painted_color(&mut runner, (295., middle + 5.)), WHITE);
     assert_eq!(
-        painted_color(&mut runner, (500., MARGIN + 616.)),
+        painted_color(&mut runner, (500., frame.bottom())),
         FRAME_LINE
     );
     assert_eq!(
@@ -506,10 +509,11 @@ fn the_stretched_frame_takes_the_shape_of_the_window() {
 
     let frame = picture_area(&runner).expect("missing the picture");
     assert_near(frame.width, 176.);
-    assert_near(frame.height, 676.);
-    assert_eq!(painted_color(&mut runner, (95., 345.)), RED);
-    assert_eq!(painted_color(&mut runner, (105., 345.)), WHITE);
-    assert_eq!(painted_color(&mut runner, (95., 355.)), WHITE);
+    assert_near(frame.height, 700. - MARGIN - SIZE_BAND);
+    let (x, y) = frame.center();
+    assert_eq!(painted_color(&mut runner, (x - 5., y - 5.)), RED);
+    assert_eq!(painted_color(&mut runner, (x + 5., y - 5.)), WHITE);
+    assert_eq!(painted_color(&mut runner, (x - 5., y + 5.)), WHITE);
 }
 
 pub(super) fn halves_colors(runner: &mut TestingRunner) -> ([u8; 3], [u8; 3]) {

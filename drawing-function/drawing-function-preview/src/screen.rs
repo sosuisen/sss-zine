@@ -21,6 +21,10 @@ const FRAME_LINE_COLOR: (u8, u8, u8) = (120, 120, 120);
 const KEEP: &str = "Keep the ratio";
 const STRETCH: &str = "Stretch to the window";
 const HANDLE_SIZE: f32 = 8.;
+const SIZE_GAP: f32 = 6.;
+const SIZE_BAND: f32 = 32.;
+const SIZE_FONT: f32 = 12.;
+const SIZE_COLOR: (u8, u8, u8) = (90, 90, 90);
 const HANDLE_COLOR: (u8, u8, u8) = (255, 255, 255);
 const HANDLE_LINE_COLOR: (u8, u8, u8) = (0, 120, 255);
 
@@ -271,7 +275,11 @@ fn frame(place: (f32, f32), shape: Shape, scale: f32) -> Option<Frame> {
     let pixels = |length: f32| (f64::from(length) * scale).floor();
     let place = (pixels(place.0), pixels(place.1));
     let margin = (f64::from(FRAME_MARGIN) * scale).round();
-    let room = (place.0 - 2. * margin, place.1 - 2. * margin);
+    let bottom = match shape {
+        Shape::Ratio(_) => margin,
+        Shape::Size(_) => (f64::from(SIZE_BAND) * scale).round(),
+    };
+    let room = (place.0 - 2. * margin, place.1 - margin - bottom);
     if room.0 < 1. || room.1 < 1. {
         return None;
     }
@@ -392,7 +400,10 @@ fn picture_place(
                             .maybe(!keeps_ratio, |el| {
                                 el.children(handles((frame.width, frame.height), drag))
                             }),
-                    ),
+                    )
+                    .maybe(!keeps_ratio, |el| {
+                        el.child(size_label((frame.width, frame.height)))
+                    }),
             )
         })
         .children(
@@ -439,6 +450,17 @@ fn handles((width, height): (f32, f32), mut drag: State<Option<Drag>>) -> [Eleme
             )
             .into_element()
     })
+}
+
+fn size_label((width, height): (f32, f32)) -> Rect {
+    let hundredth = |length: f32| (f64::from(length) * 100.).round() / 100.;
+    rect().padding((SIZE_GAP, 0., 0., 0.)).child(
+        label().font_size(SIZE_FONT).color(SIZE_COLOR).text(format!(
+            "{}×{} px",
+            hundredth(width),
+            hundredth(height)
+        )),
+    )
 }
 
 fn problem_label(text: &str) -> Rect {
