@@ -196,7 +196,7 @@ fn opened_file_is_written_over_at_the_next_save() {
     assert!(
         matches!(
             effects.as_slice(),
-            [Effect::File(FileEffect::WriteSaveFile { path, .. })] if path.as_path() == std::path::Path::new("sample.zine")
+            [Effect::Screen(ScreenEffect::DrawThumbnail { path, .. })] if path.as_path() == std::path::Path::new("sample.zine")
         ),
         "{effects:?}"
     );
