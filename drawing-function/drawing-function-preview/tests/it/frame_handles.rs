@@ -83,3 +83,38 @@ fn dragging_the_right_handle_changes_only_the_width_of_the_frame() {
         frame_colors_of_the_picture(&runner)
     );
 }
+
+// 下のハンドルは、枠の高さだけを変える。右下のハンドルは、幅と高さを変える。
+#[test]
+fn the_bottom_handle_changes_the_height_and_the_corner_handle_changes_both() {
+    let mut runner = show_in::<Framed>(WINDOW);
+    stretch(&mut runner);
+    let before = frame_area(&runner);
+
+    drag_handle(&mut runner, BOTTOM, (30., -120.));
+    let after_bottom = frame_area(&runner);
+    drag_handle(&mut runner, BOTTOM_RIGHT, (-50., -60.));
+
+    assert_resized(after_bottom, before, (0., -120.));
+    assert_resized(frame_area(&runner), after_bottom, (-50., -60.));
+}
+
+// 枠は、絵を置く場所の外までドラッグしても、場所の中で止まる。左や上へ越えてドラッグしても、1pxで止まる。
+#[test]
+fn the_dragged_frame_stays_inside_its_place_and_keeps_one_pixel() {
+    let mut runner = show_in::<Framed>(WINDOW);
+    stretch(&mut runner);
+    let filled = frame_area(&runner);
+    drag_handle(&mut runner, BOTTOM_RIGHT, (-200., -200.));
+
+    drag_handle(&mut runner, BOTTOM_RIGHT, (400., 400.));
+    let outward = frame_area(&runner);
+    drag_handle(&mut runner, BOTTOM_RIGHT, (-1000., -1000.));
+
+    assert_resized(outward, filled, (0., 0.));
+    assert_resized(
+        frame_area(&runner),
+        filled,
+        (1. - filled.width, 1. - filled.height),
+    );
+}
