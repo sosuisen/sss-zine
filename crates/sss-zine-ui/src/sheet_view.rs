@@ -500,6 +500,12 @@ impl SheetViewState {
         }
     }
 
+    fn is_click(self, from: (f32, f32), to: (f32, f32)) -> bool {
+        let scale = self.store.peek().model().scale().unwrap_or(1.);
+        let moved = (to.0 - from.0).hypot(to.1 - from.1) * scale;
+        moved <= CLICK_SLOP
+    }
+
     fn place_caret(self, point: (f32, f32)) {
         let store_ref = self.store.peek();
         let model_ref = store_ref.model();
@@ -595,7 +601,7 @@ impl SheetViewState {
             return;
         };
         match drag {
-            Drag::Pressed { at, .. } if at == point => {}
+            Drag::Pressed { at, .. } if self.is_click(at, point) => {}
             Drag::Pressed { offset, .. } => {
                 let mut drag_state = self.drag;
                 drag_state.set(Some(Drag::Move { offset }));
@@ -1049,6 +1055,7 @@ fn sheet_rect(
 }
 
 const GRAB_WIDTH: f32 = 8.;
+const CLICK_SLOP: f32 = 4.;
 
 fn grab_offset(object: &Object, point: (f32, f32)) -> (f32, f32) {
     (point.0 - object.x() as f32, point.1 - object.y() as f32)
