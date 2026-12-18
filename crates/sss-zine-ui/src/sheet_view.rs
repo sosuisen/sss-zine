@@ -507,8 +507,7 @@ impl SheetViewState {
             (model_ref.selected_object(), model_ref.scale())
         {
             self.editing
-                .press(text.id(), text_location(object, point, scale));
-            self.editing.release();
+                .place_caret(text.id(), text_location(object, point, scale));
         }
     }
 
