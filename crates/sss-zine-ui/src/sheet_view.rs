@@ -538,12 +538,27 @@ impl SheetViewState {
     }
 
     fn on_backdrop_down(mut self, event: &Event<PointerEventData>) {
-        if !event.is_primary() || self.menus.is_any_open() {
+        if !event.is_primary() || self.menus.is_any_open() || self.press_selected_frame(event) {
             return;
         }
         if let Some(mut selected) = self.dispatcher.peek().selected(&mut self.store.write()) {
             selected.dispatch(SelectedEvent::DeselectPressed);
         }
+    }
+
+    fn press_selected_frame(self, event: &Event<PointerEventData>) -> bool {
+        let Some(point) = self.pointer_on_sheet(event) else {
+            return false;
+        };
+        let store_ref = self.store.peek();
+        let pressed = store_ref
+            .model()
+            .selected_object()
+            .filter(|object| object.contains(point));
+        if let Some(object) = pressed {
+            self.start_press(object, point, false);
+        }
+        pressed.is_some()
     }
 
     fn start_press(mut self, object: &Object, point: (f32, f32), places_caret: bool) {
