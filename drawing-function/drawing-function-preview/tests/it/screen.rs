@@ -24,7 +24,7 @@ const GROUND: [u8; 3] = [232, 232, 232];
 const FRAME_LINE: [u8; 3] = [120, 120, 120];
 pub(super) const MARGIN: f32 = 12.;
 /// The band under the stretched frame, for the label of its size.
-const SIZE_BAND: f32 = 32.;
+pub(super) const SIZE_BAND: f32 = 32.;
 const CURRENT_ROW: [u8; 3] = [210, 230, 255];
 const SHORTCUT_KEY: Modifiers = if cfg!(target_os = "macos") {
     Modifiers::META
