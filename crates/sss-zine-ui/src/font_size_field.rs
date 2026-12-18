@@ -1,8 +1,8 @@
+use color_picker::is_field_key;
 use freya::prelude::*;
 use sss_zine_core::{FontSize, ObjectId, TextSelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::text_editor::is_field_key;
 use crate::text_target::TextTarget;
 
 const FONT_SIZE: &str = "フォントサイズ";

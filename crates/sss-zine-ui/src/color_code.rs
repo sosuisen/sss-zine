@@ -1,10 +1,8 @@
+use color_picker::is_field_key;
 use freya::prelude::*;
 use sss_zine_core::{RgbColor, RgbColorError};
 
-use crate::{
-    sample_width::{FIELD_SIDE_PADDING, hidden_label, widest_sample_space},
-    text_editor::is_field_key,
-};
+use crate::sample_width::{FIELD_SIDE_PADDING, hidden_label, widest_sample_space};
 
 pub(crate) const COLOR_CODE: &str = "色のコード";
 const COLOR_CODE_REASON: &str = "色のコードは、「#RRGGBB」か「RRGGBB」の形で入力してください。";

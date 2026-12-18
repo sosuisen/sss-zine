@@ -1,5 +1,6 @@
 use std::{cell::RefCell, rc::Rc};
 
+use color_picker::editor_key;
 use freya::{
     prelude::*,
     text_edit::{EditableConfig, EditableEvent, EditorLine, TextEditor, UseEditable, use_editable},
@@ -7,9 +8,7 @@ use freya::{
 use sss_zine_core::{Object, ObjectId, Rotation, TextObject, TextSelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::{is_save_key, object_look::upright_height, objects::text_frame};
-
-const SHORTCUT_LETTERS: [&str; 6] = ["a", "c", "x", "v", "z", "y"];
+use crate::{object_look::upright_height, objects::text_frame};
 
 type LaidOut = Rc<RefCell<Option<(ObjectId, String)>>>;
 
@@ -199,32 +198,6 @@ impl TextEditing {
 
 fn cursor_point(location: (f32, f32)) -> CursorPoint {
     CursorPoint::new(f64::from(location.0), f64::from(location.1))
-}
-
-pub(crate) fn is_field_key(event: Event<KeyboardEventData>) -> bool {
-    match &event.key {
-        Key::Named(NamedKey::Enter | NamedKey::Escape | NamedKey::Shift) => true,
-        Key::Named(NamedKey::Tab) => false,
-        _ if is_save_key(&event) => false,
-        _ => {
-            event.stop_propagation();
-            event.prevent_default();
-            editor_key(&event).is_some()
-        }
-    }
-}
-
-fn editor_key(event: &KeyboardEventData) -> Option<Key> {
-    let has_shortcut_key = event.modifiers.ctrl() || event.modifiers.meta();
-    match &event.key {
-        Key::Character(letter) if has_shortcut_key => {
-            let letter = letter.to_lowercase();
-            (event.modifiers.contains(Modifiers::ctrl_or_meta())
-                && SHORTCUT_LETTERS.contains(&letter.as_str()))
-            .then_some(Key::Character(letter))
-        }
-        key => Some(key.clone()),
-    }
 }
 
 pub(crate) fn selected_text_view(

@@ -148,7 +148,12 @@ fn entry_above(runner: &TestingRunner, label: &str, bottom: f32) -> Entry {
         entry.area.bottom() <= bottom,
         "the entry is below the window"
     );
-    assert!(entries.next().is_none(), "more than one entry");
+    // The open color panel has its own entries. They come after the entry of the field.
+    let is_panel_open = panel_part(runner, PANEL).is_some();
+    assert!(
+        is_panel_open || entries.next().is_none(),
+        "more than one entry"
+    );
     entry
 }
 
@@ -189,14 +194,45 @@ fn painted_color(runner: &mut TestingRunner, at: (f32, f32)) -> [u8; 3] {
     picture.get_pixel(at.0 as u32, at.1 as u32).0
 }
 
-const HUE_BAR: (f32, f32) = (204., 18.);
-const SHADES: (f32, f32) = (204., 140.);
+const PANEL: &str = "色を選ぶパネル";
+const HUE: &str = "色相";
+const SHADES: &str = "彩度と明度";
+const HISTORY: &str = "色の履歴";
+const HISTORY_COLOR: &str = "履歴の色 ";
 
-fn sized_area(runner: &TestingRunner, size: (f32, f32)) -> Option<Area> {
-    runner.find(|node, _| {
-        let area = area_of(&node);
-        ((area.width - size.0).abs() < 0.5 && (area.height - size.1).abs() < 0.5).then_some(area)
+fn panel_part(runner: &TestingRunner, name: &str) -> Option<Area> {
+    named_area(runner, AccessibilityRole::Group, name)
+}
+
+fn history_codes(runner: &TestingRunner) -> Vec<String> {
+    runner.find_many(|_, element| {
+        let accessibility = element.accessibility();
+        let code = accessibility.builder.label()?.strip_prefix(HISTORY_COLOR)?;
+        (accessibility.builder.role() == AccessibilityRole::Button).then(|| code.to_owned())
     })
+}
+
+fn close_the_panel(runner: &mut TestingRunner) {
+    click(runner, (50., 50.));
+    assert!(
+        panel_part(runner, PANEL).is_none(),
+        "the panel is still open"
+    );
+}
+
+fn pick_a_third_of_the_hues(runner: &mut TestingRunner) {
+    pick_hue_at(runner, 1. / 3.);
+}
+
+fn pick_hue_at(runner: &mut TestingRunner, part: f32) {
+    let hue = panel_part(runner, HUE).expect("missing the hue bar");
+    click(runner, (hue.left + hue.width * part, hue.center().1));
+}
+
+fn pick_and_close(runner: &mut TestingRunner, button: (f32, f32), part: f32) {
+    click(runner, button);
+    pick_hue_at(runner, part);
+    close_the_panel(runner);
 }
 
 fn picker_button(runner: &TestingRunner) -> (f32, f32) {
@@ -768,31 +804,31 @@ fn the_button_of_the_color_picker_beside_the_color_entry_shows_the_color_of_the_
     assert_eq!(painted_color(&mut runner, button), GREEN);
 }
 
-// 色を選ぶ部品のボタンを押すと、窓の中に、色を選ぶ面が開く。色相の帯を押すと、欄の色が、その色相の6桁になる。
+// 色を選ぶ部品のボタンを押すと、窓の中に、アプリと同じ色を選ぶパネルが開く。色相の帯を押すと、欄の色が、その色相の6桁になり、パネルは開いたままである。
 #[test]
-fn picking_a_hue_in_the_color_picker_changes_the_entry_to_six_digits_of_that_hue() {
+fn picking_a_hue_in_the_color_panel_changes_the_entry_to_six_digits_of_that_hue() {
     let mut runner = show();
-    assert!(sized_area(&runner, HUE_BAR).is_none());
+    assert!(panel_part(&runner, PANEL).is_none());
 
     let button = picker_button(&runner);
     click(&mut runner, button);
-    let hue = sized_area(&runner, HUE_BAR).expect("missing the hue bar");
-    assert!(hue.left >= 0. && hue.right() <= WINDOW.0 && hue.bottom() <= WINDOW.1);
-    click(&mut runner, (hue.left + hue.width / 3., hue.center().1));
+    let panel = panel_part(&runner, PANEL).expect("missing the panel");
+    assert!(panel.left >= 0. && panel.right() <= WINDOW.0 && panel.bottom() <= WINDOW.1);
+    pick_a_third_of_the_hues(&mut runner);
 
     assert_eq!(entry(&runner, "色").text, "00ff00");
-    assert!(sized_area(&runner, HUE_BAR).is_some());
+    assert!(panel_part(&runner, PANEL).is_some());
 }
 
-// 欄に色を打ち込んだ後に、色を選ぶ面を開くと、打ち込んだ色の色相から始まる。
+// 欄に色を打ち込んだ後に、色を選ぶパネルを開くと、打ち込んだ色の色相から始まる。
 #[test]
-fn the_color_picker_starts_from_the_color_typed_into_the_entry() {
+fn the_color_panel_starts_from_the_color_typed_into_the_entry() {
     let mut runner = show();
     retype(&mut runner, "色", "0000ff");
 
     let button = picker_button(&runner);
     click(&mut runner, button);
-    let shades = sized_area(&runner, SHADES).expect("missing the shades");
+    let shades = panel_part(&runner, SHADES).expect("missing the shades");
     click(&mut runner, (shades.right() - 2., shades.top + 2.));
 
     let text = entry(&runner, "色").text;
@@ -809,12 +845,95 @@ fn picking_a_color_over_a_text_that_is_no_color_gives_six_hex_digits() {
 
     let button = picker_button(&runner);
     click(&mut runner, button);
-    let hue = sized_area(&runner, HUE_BAR).expect("missing the hue bar");
-    click(&mut runner, (hue.left + hue.width / 3., hue.center().1));
+    pick_a_third_of_the_hues(&mut runner);
 
     let text = entry(&runner, "色").text;
     assert_eq!(text.len(), 6, "{text}");
     assert!(text.bytes().all(|byte| byte.is_ascii_hexdigit()), "{text}");
+}
+
+// 色を選んでから、パネルの外を押して閉じると、選んだ色が色の履歴に入る。開き直したパネルで履歴の色を押すと、欄はその色になる。
+#[test]
+fn a_color_picked_in_the_preview_enters_the_history_of_the_panel() {
+    let mut runner = show();
+    let button = picker_button(&runner);
+    click(&mut runner, button);
+    assert!(panel_part(&runner, HISTORY).is_none());
+    pick_a_third_of_the_hues(&mut runner);
+    close_the_panel(&mut runner);
+    retype(&mut runner, "色", "0000ff");
+
+    click(&mut runner, button);
+
+    assert_eq!(history_codes(&runner), ["#00ff00"]);
+    let swatch = named_area(
+        &runner,
+        AccessibilityRole::Button,
+        &format!("{HISTORY_COLOR}#00ff00"),
+    )
+    .expect("missing the swatch");
+    click(&mut runner, swatch.center());
+    assert_eq!(entry(&runner, "色").text, "00ff00");
+}
+
+// 履歴にある色をもう一度選ぶと、その色は履歴に1つだけ残り、先頭に来る。
+#[test]
+fn a_color_picked_again_moves_to_the_front_of_the_history_once() {
+    let mut runner = show();
+    let button = picker_button(&runner);
+    pick_and_close(&mut runner, button, 1. / 3.);
+    pick_and_close(&mut runner, button, 2. / 3.);
+    pick_and_close(&mut runner, button, 1. / 3.);
+
+    click(&mut runner, button);
+
+    assert_eq!(history_codes(&runner), ["#00ff00", "#0000ff"]);
+}
+
+// 色相の帯のまん中は、シアンに塗られる。
+#[test]
+fn the_middle_of_the_hue_bar_is_cyan() {
+    let mut runner = show();
+    let button = picker_button(&runner);
+    click(&mut runner, button);
+    let hue = panel_part(&runner, HUE).expect("missing the hue bar");
+
+    let [red, green, blue] = painted_color(&mut runner, hue.center());
+
+    assert!(
+        red < 40 && green > 215 && blue > 215,
+        "{red} {green} {blue}"
+    );
+}
+
+// プレビューの色を選ぶパネルには、スポイトのボタンがない。HEXの欄はある。
+#[test]
+fn the_color_panel_of_the_preview_has_no_eyedropper_button() {
+    let mut runner = show();
+    let button = picker_button(&runner);
+
+    click(&mut runner, button);
+
+    assert!(panel_part(&runner, "HEX").is_some());
+    assert!(named_area(&runner, AccessibilityRole::Button, "スポイト").is_none());
+}
+
+// 色の履歴は、プレビューの窓の中だけにある。新しく開いたプレビューの履歴は、空である。
+#[test]
+fn a_new_preview_starts_with_an_empty_history() {
+    let mut runner = show();
+    let button = picker_button(&runner);
+    click(&mut runner, button);
+    pick_a_third_of_the_hues(&mut runner);
+    close_the_panel(&mut runner);
+    click(&mut runner, button);
+    assert_eq!(history_codes(&runner), ["#00ff00"]);
+
+    let mut next = show();
+    click(&mut next, button);
+
+    assert!(panel_part(&next, PANEL).is_some());
+    assert!(history_codes(&next).is_empty());
 }
 
 // 選択の一覧では、今の項目だけに、色が付く。
