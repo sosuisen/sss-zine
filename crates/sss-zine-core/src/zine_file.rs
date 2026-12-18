@@ -5,8 +5,11 @@ use std::{
 
 use drawing_function_api::{Argument, Value, check_svg_limits};
 use image::{
-    DynamicImage, ExtendedColorType, ImageDecoder, ImageEncoder, ImageError, Limits,
-    codecs::png::{PngDecoder, PngEncoder},
+    DynamicImage, ExtendedColorType, ImageDecoder, ImageEncoder, ImageError, ImageFormat, Limits,
+    codecs::{
+        jpeg::JpegEncoder,
+        png::{PngDecoder, PngEncoder},
+    },
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Number;
@@ -29,6 +32,8 @@ pub const ZINE_EXTENSION: &str = "zine";
 pub const MAX_SAVE_FILE_SIZE: u64 = 512 * 1024 * 1024;
 const VERSION: u32 = 1;
 const MANIFEST_NAME: &str = "manifest.json";
+const THUMBNAIL_NAME: &str = "thumbnail.jpg";
+const THUMBNAIL_QUALITY: u8 = 85;
 const BACKGROUND_IMAGE_FILE: &str = "images/background.png";
 
 #[derive(Serialize, Deserialize)]
@@ -262,7 +267,7 @@ impl ShadowEntry {
     }
 }
 
-pub(crate) fn write_zine(sheet: &Sheet) -> Vec<u8> {
+pub(crate) fn write_zine(sheet: &Sheet, thumbnail: Option<&[u8]>) -> Vec<u8> {
     let mut images = Vec::new();
     let mut drawings = Vec::new();
     let objects = sheet
@@ -358,6 +363,9 @@ pub(crate) fn write_zine(sheet: &Sheet) -> Vec<u8> {
     for (file, png) in images {
         add_entry(&mut zip, &file, CompressionMethod::Stored, &png);
     }
+    if let Some(jpeg) = thumbnail.and_then(jpeg_of) {
+        add_entry(&mut zip, THUMBNAIL_NAME, CompressionMethod::Stored, &jpeg);
+    }
     zip.finish()
         .expect("a zip file in memory can always be finished")
         .into_inner()
@@ -373,6 +381,17 @@ fn add_entry(
     zip.start_file(name, options)
         .and_then(|()| Ok(zip.write_all(content)?))
         .expect("an entry of a zip file in memory can always be written");
+}
+
+fn jpeg_of(png: &[u8]) -> Option<Vec<u8>> {
+    let picture = image::load_from_memory_with_format(png, ImageFormat::Png)
+        .ok()?
+        .to_rgb8();
+    let mut jpeg = Vec::new();
+    JpegEncoder::new_with_quality(&mut jpeg, THUMBNAIL_QUALITY)
+        .encode_image(&picture)
+        .ok()?;
+    Some(jpeg)
 }
 
 fn png_of(pixels: &[u8], width: u32, height: u32) -> Vec<u8> {
