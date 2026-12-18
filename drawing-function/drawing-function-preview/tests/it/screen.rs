@@ -109,7 +109,7 @@ pub(super) fn label_areas(runner: &TestingRunner, text: &str) -> Vec<Area> {
     })
 }
 
-fn label_area(runner: &TestingRunner, text: &str) -> Area {
+pub(super) fn label_area(runner: &TestingRunner, text: &str) -> Area {
     let areas = label_areas(runner, text);
     assert_eq!(areas.len(), 1, "labels with the text {text:?}");
     areas[0]
@@ -163,7 +163,7 @@ fn entry_above(runner: &TestingRunner, label: &str, bottom: f32) -> Entry {
     entry
 }
 
-fn click(runner: &mut TestingRunner, at: (f32, f32)) {
+pub(super) fn click(runner: &mut TestingRunner, at: (f32, f32)) {
     let at = (f64::from(at.0), f64::from(at.1));
     runner.press_cursor(at);
     runner.sync_and_update();
