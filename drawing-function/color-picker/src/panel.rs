@@ -1,17 +1,17 @@
 use std::{cell::Cell, rc::Rc};
 
 use freya::{prelude::*, torin::prelude::Point2D};
-use sss_zine_core::{COLOR_HISTORY_LIMIT, Hsv, RgbColor};
 
 use crate::{
-    color_history::{ColorHistory, history_rows},
+    Hsv,
     eyedropper::{PanelEyedropper, eyedropper_button},
-    rgb::color_of,
+    hex::{parse_hex, to_hex},
+    history::{ColorHistory, HISTORY_LIMIT, history_rows},
+    keys::is_field_key,
     shown_text::use_shown_text,
-    text_editor::is_field_key,
 };
 
-pub(crate) const PANEL: &str = "色を選ぶパネル";
+const PANEL: &str = "色を選ぶパネル";
 const SQUARE: &str = "彩度と明度";
 const HUE: &str = "色相";
 const HEX: &str = "HEX";
@@ -30,10 +30,14 @@ const FIELD_WIDTH: f32 = 52.;
 const MIXED: usize = 3;
 const HEX_FIELD: usize = 6;
 
+/// The focus places of the fields and the buttons of a color panel.
+///
+/// The panels below the component that provides it share them.
+/// A panel without them has its own.
 #[derive(Clone, Copy, PartialEq)]
-pub(crate) struct ColorFocuses {
+pub struct ColorFocuses {
     fields: [AccessibilityId; 7],
-    history: [AccessibilityId; COLOR_HISTORY_LIMIT],
+    history: [AccessibilityId; HISTORY_LIMIT],
     eyedropper: AccessibilityId,
 }
 
@@ -46,7 +50,9 @@ impl ColorFocuses {
         }
     }
 
-    pub(crate) fn provide() -> Self {
+    /// Returns new focus places, and puts them into the context of the component and of its
+    /// children.
+    pub fn provide() -> Self {
         let focuses = Self::new();
         use_provide_context(move || focuses);
         focuses
@@ -57,7 +63,8 @@ impl ColorFocuses {
         use_try_consume::<Self>().unwrap_or(own)
     }
 
-    pub(crate) fn is_any_focused(self) -> bool {
+    /// Returns whether a field or a button of the panel has the focus.
+    pub fn is_any_focused(self) -> bool {
         self.fields
             .iter()
             .chain(&self.history)
@@ -77,9 +84,9 @@ enum Drag {
 #[derive(Clone)]
 struct Picking {
     hsv: State<Hsv>,
-    known: State<RgbColor>,
-    on_change: EventHandler<RgbColor>,
-    picked: Rc<Cell<Option<RgbColor>>>,
+    known: State<Color>,
+    on_change: EventHandler<Color>,
+    picked: Rc<Cell<Option<Color>>>,
     history: ColorHistory,
 }
 
@@ -90,7 +97,7 @@ impl Picking {
         self.choose(hsv.to_rgb());
     }
 
-    fn choose(&self, color: RgbColor) {
+    fn choose(&self, color: Color) {
         self.show(color);
         self.picked.set(Some(color));
         self.on_change.call(color);
@@ -102,18 +109,18 @@ impl Picking {
         }
     }
 
-    fn mix(&self, color: RgbColor) {
+    fn mix(&self, color: Color) {
         let mut hsv = self.hsv;
         hsv.set(Hsv::of(color));
         self.choose(color);
     }
 
-    fn show(&self, color: RgbColor) {
+    fn show(&self, color: Color) {
         let mut known = self.known;
         known.set(color);
     }
 
-    fn follow(&self, color: RgbColor) {
+    fn follow(&self, color: Color) {
         if *self.known.peek() != color {
             let mut hsv = self.hsv;
             hsv.set(Hsv::of(color));
@@ -122,19 +129,36 @@ impl Picking {
     }
 }
 
+/// A swatch of a color. Pressing it opens and closes the panel that picks a color.
+///
+/// The panel opens to the right of the swatch, inside the window. Pressing outside the panel
+/// and the swatch closes it. When the panel closes after a pick, the last picked color goes
+/// into the [`ColorHistory`] of the context.
 #[derive(PartialEq)]
-pub(crate) struct ColorPanel {
-    value: RgbColor,
-    on_change: EventHandler<RgbColor>,
+pub struct ColorPanel {
+    value: Color,
+    on_change: EventHandler<Color>,
+    shows_eyedropper: bool,
     key: DiffKey,
 }
 
 impl ColorPanel {
-    pub(crate) fn new(value: RgbColor, on_change: impl Into<EventHandler<RgbColor>>) -> Self {
+    /// Returns the swatch of `value`. The panel calls `on_change` with each picked color.
+    pub fn new(value: Color, on_change: impl Into<EventHandler<Color>>) -> Self {
         Self {
             value,
             on_change: on_change.into(),
+            shows_eyedropper: true,
             key: DiffKey::None,
+        }
+    }
+
+    /// Returns the swatch whose panel has no eyedropper button.
+    #[must_use]
+    pub fn without_eyedropper(self) -> Self {
+        Self {
+            shows_eyedropper: false,
+            ..self
         }
     }
 }
@@ -184,7 +208,7 @@ impl Component for ColorPanel {
                     .width(Size::px(SWATCH.0))
                     .height(Size::px(SWATCH.1))
                     .corner_radius(4.)
-                    .background(color_of(dropper.shown(value)))
+                    .background(dropper.shown(value))
                     .on_sized(move |event: Event<SizedEventData>| {
                         preview.set_if_modified(Some(event.area));
                     })
@@ -198,7 +222,7 @@ impl Component for ColorPanel {
                 popup(
                     picking,
                     areas,
-                    (focuses, dropper),
+                    (focuses, dropper, self.shows_eyedropper),
                     (open, size),
                     (preview(), place),
                 )
@@ -229,7 +253,7 @@ struct Areas {
 fn popup(
     picking: Picking,
     Areas { drag, square, hue }: Areas,
-    (focuses, dropper): (ColorFocuses, PanelEyedropper),
+    (focuses, dropper, shows_eyedropper): (ColorFocuses, PanelEyedropper, bool),
     (mut open, mut size): (State<bool>, State<Option<Size2D>>),
     (preview, place): (Option<Area>, Option<Area>),
 ) -> Rect {
@@ -314,13 +338,14 @@ fn popup(
                         focus: focuses.fields[HEX_FIELD],
                         on_typed: EventHandler::new(move |color| picking.mix(color)),
                     },
-                    eyedropper_button(dropper, focuses.eyedropper, on_dropper_press),
+                    shows_eyedropper
+                        .then(|| eyedropper_button(dropper, focuses.eyedropper, on_dropper_press)),
                 ))
                 .maybe_child(history),
         )
 }
 
-fn hex_row(field: HexField, eyedropper: impl IntoElement) -> Rect {
+fn hex_row(field: HexField, eyedropper: Option<impl IntoElement>) -> Rect {
     rect()
         .horizontal()
         .width(Size::fill())
@@ -328,7 +353,7 @@ fn hex_row(field: HexField, eyedropper: impl IntoElement) -> Rect {
         .cross_align(Alignment::Center)
         .spacing(8.)
         .child(rect().width(Size::flex(1.)).child(field))
-        .child(eyedropper)
+        .maybe_child(eyedropper)
 }
 
 fn pick_square(picking: &Picking, area: Area, at: CursorPoint) {
@@ -365,7 +390,7 @@ fn start_drag(
 fn square_area(picking: Picking, drag: State<Drag>, mut area: State<Area>) -> Rect {
     let hsv = *picking.hsv.read();
     let size = area.read().size;
-    let pure = color_of(Hsv::new(hsv.hue(), 1., 1.).to_rgb());
+    let pure = Hsv::new(hsv.hue(), 1., 1.).to_rgb();
     rect()
         .a11y_role(AccessibilityRole::Group)
         .a11y_alt(SQUARE)
@@ -404,7 +429,7 @@ fn hue_bar(picking: Picking, drag: State<Drag>, mut area: State<Area>) -> Rect {
     let width = area.read().width();
     let gradient = (0_u8..=6).fold(LinearGradient::new().angle(-90.), |gradient, step| {
         let step = f32::from(step);
-        let color = color_of(Hsv::new(step * 60., 1., 1.).to_rgb());
+        let color = Hsv::new(step * 60., 1., 1.).to_rgb();
         gradient.stop((color, step * 100. / 6.))
     });
     rect()
@@ -484,30 +509,28 @@ impl Channel {
         }
     }
 
-    fn of(self, rgb: RgbColor, hsv: Hsv) -> u32 {
+    fn of(self, rgb: Color, hsv: Hsv) -> u32 {
         let percent = |part: f32| (part * 100.).round() as u32;
         match self {
-            Self::Red => u32::from(rgb.red()),
-            Self::Green => u32::from(rgb.green()),
-            Self::Blue => u32::from(rgb.blue()),
+            Self::Red => u32::from(rgb.r()),
+            Self::Green => u32::from(rgb.g()),
+            Self::Blue => u32::from(rgb.b()),
             Self::Hue => hsv.hue().round() as u32,
             Self::Saturation => percent(hsv.saturation()),
             Self::Value => percent(hsv.value()),
         }
     }
 
-    fn colors(self, rgb: RgbColor) -> Vec<Color> {
-        [self.with_rgb(rgb, 0), self.with_rgb(rgb, u8::MAX)]
-            .map(color_of)
-            .to_vec()
+    fn colors(self, rgb: Color) -> Vec<Color> {
+        vec![self.with_rgb(rgb, 0), self.with_rgb(rgb, u8::MAX)]
     }
 
-    fn with_rgb(self, rgb: RgbColor, part: u8) -> RgbColor {
-        let (red, green, blue) = (rgb.red(), rgb.green(), rgb.blue());
+    fn with_rgb(self, rgb: Color, part: u8) -> Color {
+        let (red, green, blue) = (rgb.r(), rgb.g(), rgb.b());
         match self {
-            Self::Red => RgbColor::new(part, green, blue),
-            Self::Green => RgbColor::new(red, part, blue),
-            _ => RgbColor::new(red, green, part),
+            Self::Red => Color::from_rgb(part, green, blue),
+            Self::Green => Color::from_rgb(red, part, blue),
+            _ => Color::from_rgb(red, green, part),
         }
     }
 
@@ -684,21 +707,21 @@ impl Component for ChannelRow {
 
 #[derive(PartialEq)]
 struct HexField {
-    color: RgbColor,
+    color: Color,
     focus: AccessibilityId,
-    on_typed: EventHandler<RgbColor>,
+    on_typed: EventHandler<Color>,
 }
 
 impl Component for HexField {
     fn render(&self) -> impl IntoElement {
         let focus = self.focus;
-        let mut text = use_shown_text(self.color.to_hex(), focus);
+        let mut text = use_shown_text(to_hex(self.color), focus);
         let on_typed = self.on_typed.clone();
         let setter = WritableSetter::new(text, move |entered: String| {
             if *text.peek() == entered {
                 return;
             }
-            if let Ok(color) = RgbColor::parse(&entered) {
+            if let Some(color) = parse_hex(&entered) {
                 on_typed.call(color);
             }
             text.set(entered);

@@ -1,9 +1,9 @@
+use color_picker::{is_field_key, use_shown_text};
 use freya::prelude::*;
 use sss_zine_core::{LetterSpacing, LineHeight, ObjectId, TextSelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::text_editor::is_field_key;
-use crate::{shown_text::use_shown_text, text_target::TextTarget};
+use crate::text_target::TextTarget;
 
 pub(crate) const LETTER_SPACING: &str = "文字の間隔";
 pub(crate) const LINE_HEIGHT: &str = "行の高さ";
