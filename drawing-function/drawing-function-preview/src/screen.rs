@@ -404,18 +404,19 @@ fn picture_place(
 
 fn handles((width, height): (f32, f32), mut drag: State<Option<Drag>>) -> [Element; 3] {
     [
-        ("Bottom-right handle", (1., 1.), CursorIcon::NwseResize),
-        ("Right handle", (1., 0.5), CursorIcon::EwResize),
-        ("Bottom handle", (0.5, 1.), CursorIcon::NsResize),
+        ("Bottom-right handle", (true, true), CursorIcon::NwseResize),
+        ("Right handle", (true, false), CursorIcon::EwResize),
+        ("Bottom handle", (false, true), CursorIcon::NsResize),
     ]
-    .map(|(name, (across, down), cursor)| {
+    .map(|(name, sides, cursor)| {
+        let at_side = |moves: bool, length: f32| if moves { length } else { length / 2. };
         rect()
             .a11y_alt(name)
             .on_pointer_down(move |event: Event<PointerEventData>| {
                 if event.is_primary() {
                     let at = event.global_location();
                     drag.set(Some(Drag {
-                        sides: (across == 1., down == 1.),
+                        sides,
                         from: (at.x, at.y),
                         size: (width, height),
                     }));
@@ -423,8 +424,8 @@ fn handles((width, height): (f32, f32), mut drag: State<Option<Drag>>) -> [Eleme
             })
             .position(
                 Position::new_absolute()
-                    .left(width * across - HANDLE_SIZE / 2.)
-                    .top(height * down - HANDLE_SIZE / 2.),
+                    .left(at_side(sides.0, width) - HANDLE_SIZE / 2.)
+                    .top(at_side(sides.1, height) - HANDLE_SIZE / 2.),
             )
             .width(Size::px(HANDLE_SIZE))
             .height(Size::px(HANDLE_SIZE))
