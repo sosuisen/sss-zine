@@ -5,8 +5,9 @@ use freya_testing::prelude::*;
 use crate::{
     sample::{Framed, length_color},
     screen::{
-        Area, WINDOW, area_of, assert_near, click, frame_colors_of_the_picture, halves_colors,
-        label_area, picture_area, resize, show_in, show_resizable, show_scaled, stretch,
+        Area, MARGIN, SIZE_BAND, WINDOW, area_of, assert_near, click, frame_colors_of_the_picture,
+        halves_colors, label_area, picture_area, resize, show_in, show_resizable, show_scaled,
+        stretch,
     },
 };
 
@@ -193,4 +194,30 @@ fn the_stretched_frame_stops_at_the_upper_limit_of_a_frame() {
     let frame = frame_area(&runner);
     assert_near(frame.width, 16384. * 0.5);
     assert_eq!(halves_colors(&mut runner).0, length_color(16384.));
+}
+
+// 「Stretch to the window」の項目を、もう一度押しても、ドラッグした枠の大きさは変わらない。
+#[test]
+fn pressing_stretch_again_keeps_the_dragged_frame() {
+    let mut runner = show_in::<Framed>(WINDOW);
+    stretch(&mut runner);
+    let filled = frame_area(&runner);
+    drag_handle(&mut runner, BOTTOM_RIGHT, (-150., -90.));
+
+    stretch(&mut runner);
+
+    assert_resized(frame_area(&runner), filled, (-150., -90.));
+}
+
+// 画面の倍率が2倍でも、場所いっぱいの枠の下には、論理の大きさで同じ帯が残る。画面の画素では、余白と帯の2倍になる。
+#[test]
+fn the_band_under_the_stretched_frame_is_scaled_at_a_display_scale_of_two() {
+    let mut runner = show_scaled::<Framed>((WINDOW.0 * 2., WINDOW.1 * 2.), 2., None);
+
+    stretch(&mut runner);
+
+    assert_near(
+        frame_area(&runner).height,
+        (WINDOW.1 - MARGIN - SIZE_BAND) * 2.,
+    );
 }
