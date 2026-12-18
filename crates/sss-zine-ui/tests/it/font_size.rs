@@ -19,8 +19,8 @@ use super::saving::{FakeDialog, press_save, says_that_the_save_failed, show};
 use super::selection::{click_item, frame_areas};
 use super::sheet_size_dialog::group_area;
 use super::sheet_view::{
-    Area, area_of, drop_files, label_area, plain_png, sheet_area, show_sheet,
-    show_sheet_with_dialogs, toolbar_area,
+    Area, area_of, drop_files, label_area, plain_png, show_sheet, show_sheet_with_dialogs,
+    toolbar_area,
 };
 use super::text::{add_sample_text, click, items, press_add_text};
 use super::text_color_field::{click_events, send_up_with_a_key};
@@ -298,15 +298,15 @@ fn field_shows_the_real_size_again_when_it_loses_the_focus() {
     assert_eq!(shown_font_sizes(&runner), [48.]);
 }
 
-// Enterを押すか、Escを押すか、入力欄の外の台紙をクリックすると、フォーカスは、選択されているテキストオブジェクトに戻る。その後に打った文字は、テキストオブジェクトの文字に足される。
+// Enterを押すか、Escを押すか、テキストオブジェクトの文字の右をクリックすると、フォーカスは、選択されているテキストオブジェクトに戻る。その後に打った文字は、テキストオブジェクトの文字に足される。
 #[test]
 fn focus_returns_to_the_text_object_when_the_field_is_left() {
     let leave: [(&str, Leave); 3] = [
         ("enter", |runner| leave_field_by(runner, NamedKey::Enter)),
         ("escape", |runner| leave_field_by(runner, NamedKey::Escape)),
         ("click", |runner| {
-            let sheet = sheet_area(runner);
-            click(runner, (sheet.left + 5., sheet.top + 5.));
+            let frame = frame_areas(runner)[0];
+            click(runner, (frame.right() - frame.width / 4., frame.top + 15.));
         }),
     ];
     for (name, leave) in leave {

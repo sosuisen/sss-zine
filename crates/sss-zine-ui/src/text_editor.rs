@@ -19,6 +19,7 @@ pub(crate) struct TextEditing {
     edited: State<Option<ObjectId>>,
     laid_out: State<LaidOut>,
     shown_height: State<Option<(ObjectId, f32)>>,
+    waiting_caret: State<Option<(ObjectId, (f32, f32))>>,
     store: State<Store>,
     dispatcher: State<Dispatcher>,
 }
@@ -30,6 +31,7 @@ pub(crate) fn use_text_editing(store: State<Store>, dispatcher: State<Dispatcher
         edited: use_state(|| None),
         laid_out: use_state(|| Rc::new(RefCell::new(None))),
         shown_height: use_state(|| None),
+        waiting_caret: use_state(|| None),
         store,
         dispatcher,
     };
@@ -107,6 +109,24 @@ impl TextEditing {
         let mut shown_height = self.shown_height;
         let height = upright_height(upright.0, upright.1, event.area.size);
         shown_height.set_if_modified(Some((id, height)));
+        let mut waiting_caret = self.waiting_caret;
+        let waiting = *waiting_caret.peek();
+        if let Some((waiting, location)) = waiting
+            && waiting == id
+        {
+            waiting_caret.set(None);
+            self.place_caret(id, location);
+        }
+    }
+
+    pub(crate) fn place_caret(&self, id: ObjectId, location: (f32, f32)) {
+        if self.follows(id) && !self.is_laid_out(id) {
+            let mut waiting_caret = self.waiting_caret;
+            waiting_caret.set(Some((id, location)));
+            return;
+        }
+        self.press(id, location);
+        self.release();
     }
 
     pub(crate) fn shown_height(&self, id: ObjectId) -> Option<f32> {

@@ -4,7 +4,7 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
     CONTROL_BORDER_COLOR, FontFamilies, PressedInside, sample_width::line_sample_space,
-    text_target::TextTarget,
+    text_target::TextTarget, use_open_menu,
 };
 
 const FONT: &str = "フォント";
@@ -39,6 +39,7 @@ impl Component for FontFamilyMenu {
             }
         });
         let is_open = is_focused && !is_modal;
+        use_open_menu(is_open);
         let inside = use_hook(PressedInside::default);
         let list_offset = use_state(|| (0., 0.));
         let mut button_span = use_state(|| None::<(f32, f32)>);

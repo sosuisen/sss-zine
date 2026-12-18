@@ -261,11 +261,12 @@ fn moves_when_dragged_from(kind: Kind, display_scale: f32, along: f32, across: f
     let from = Turned::of(&runner, 45).at(along, across);
     let before = frame_areas(&runner)[0];
     drag(&mut runner, from, (from.0 + 20., from.1 + 30.));
+    click_item(&mut runner, 0);
     let after = frame_areas(&runner)[0];
     (after.left - before.left).abs() > 1. || (after.top - before.top).abs() > 1.
 }
 
-// 画面の倍率が1でなくても、回した画像と描画オブジェクトは、回ったモデルの枠の内側を押してドラッグすると動く。枠の外側からドラッグしても動かない。
+// 画面の倍率が1でなくても、回した画像と描画オブジェクトは、回ったモデルの枠の内側を押してドラッグすると動く。枠の外側からドラッグしても動かない。動いたかは、パネルで選び直した枠で確かめる。
 #[test]
 fn turned_picture_is_dragged_inside_its_turned_frame_at_other_display_scales() {
     for display_scale in DISPLAY_SCALES {
