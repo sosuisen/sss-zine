@@ -345,7 +345,10 @@ fn picture_place(
         .height(Size::fill())
         .background(GROUND_COLOR)
         .on_sized(move |event: Event<SizedEventData>| {
-            size.set_if_modified((event.area.width(), event.area.height()));
+            let new_size = (event.area.width(), event.area.height());
+            size.set_if_modified(new_size);
+            let wanted = *stretched.peek();
+            stretched.set_if_modified(fitted(wanted, new_size, scale()));
         })
         .on_global_pointer_move(move |event: Event<PointerEventData>| {
             if let Some(Drag {
