@@ -20,6 +20,13 @@ const GROUND_COLOR: (u8, u8, u8) = (232, 232, 232);
 const FRAME_LINE_COLOR: (u8, u8, u8) = (120, 120, 120);
 const KEEP: &str = "Keep the ratio";
 const STRETCH: &str = "Stretch to the window";
+const HANDLE_SIZE: f32 = 8.;
+const SIZE_LABEL_GAP: f32 = 6.;
+const SIZE_LABEL_BAND: f32 = 32.;
+const SIZE_LABEL_FONT: f32 = 12.;
+const SIZE_LABEL_COLOR: (u8, u8, u8) = (90, 90, 90);
+const HANDLE_COLOR: (u8, u8, u8) = (255, 255, 255);
+const HANDLE_LINE_COLOR: (u8, u8, u8) = (0, 120, 255);
 
 /// Returns the screen of the preview of `plugin`.
 ///
@@ -31,12 +38,17 @@ const STRETCH: &str = "Stretch to the window";
 pub fn screen(plugin: &Plugin, exporter: Option<&Exporter>) -> impl IntoElement + use<> {
     let texts = use_state(|| plugin.texts());
     ColorHistory::use_in_memory().provide();
-    let size = use_state(|| (0., 0.));
+    let place = Place {
+        size: use_state(|| (0., 0.)),
+        stretched_size: use_state(|| FILL),
+        drag: use_state(|| None),
+    };
     let keeps_ratio = use_state(|| true);
     let drawn = use_memo({
         let plugin = plugin.clone();
         move || {
-            let frame = (!keeps_ratio()).then(|| stretched_frame_size(size(), scale()));
+            let frame = (!keeps_ratio())
+                .then(|| stretched_frame_size((place.size)(), (place.stretched_size)(), scale()));
             plugin.draw(&texts.read(), frame)
         }
     });
@@ -49,8 +61,20 @@ pub fn screen(plugin: &Plugin, exporter: Option<&Exporter>) -> impl IntoElement 
         .height(Size::fill())
         .background(Color::WHITE)
         .color(Color::BLACK)
-        .child(picture_place(&outcome, &plugin.fields, size, keeps_ratio()))
-        .child(column(plugin, exporter, texts, keeps_ratio, &outcome))
+        .child(picture_place(
+            &outcome,
+            &plugin.fields,
+            place,
+            keeps_ratio(),
+        ))
+        .child(column(
+            plugin,
+            exporter,
+            texts,
+            keeps_ratio,
+            place,
+            &outcome,
+        ))
 }
 
 fn column(
@@ -58,6 +82,7 @@ fn column(
     exporter: Option<&Exporter>,
     texts: State<Vec<String>>,
     keeps_ratio: State<bool>,
+    place: Place,
     outcome: &Outcome,
 ) -> impl IntoElement {
     let message = |name: &str| match outcome {
@@ -93,7 +118,7 @@ fn column(
                         .font_weight(FontWeight::BOLD),
                 )
                 .child(label().text(plugin.description))
-                .child(frame_choice(keeps_ratio))
+                .child(frame_choice(keeps_ratio, place))
                 .map(plugin.problem, |el, problem| {
                     el.child(label().color(ERROR_COLOR).text(format!(
                         "The app refuses these fields: {}",
@@ -169,7 +194,7 @@ fn problems(outcome: &Outcome, fields: &[Field]) -> Vec<String> {
     }
 }
 
-fn frame_choice(mut keeps_ratio: State<bool>) -> impl IntoElement {
+fn frame_choice(mut keeps_ratio: State<bool>, mut place: Place) -> impl IntoElement {
     let labels = [(true, KEEP), (false, STRETCH)].map(|(keeps, text)| ChoiceItem {
         value: keeps.to_string(),
         label: text.to_owned(),
@@ -179,8 +204,54 @@ fn frame_choice(mut keeps_ratio: State<bool>) -> impl IntoElement {
         .a11y_role(AccessibilityRole::Group)
         .a11y_alt("Frame")
         .child(choice(&labels, &keeps_ratio().to_string(), move |value| {
-            keeps_ratio.set_if_modified(value == true.to_string());
+            let keeps = value == true.to_string();
+            if !keeps && keeps_ratio() {
+                place
+                    .stretched_size
+                    .set(fitted(FILL, *place.size.peek(), scale()));
+            }
+            keeps_ratio.set_if_modified(keeps);
         }))
+}
+
+// The states of the place of the picture: its size, the size of the stretched frame, and
+// the drag of a handle of that frame.
+#[derive(Clone, Copy)]
+struct Place {
+    size: State<(f32, f32)>,
+    stretched_size: State<(f32, f32)>,
+    drag: State<Option<Drag>>,
+}
+
+// A drag of a handle: whether it resizes the width and the height, where the cursor
+// started, and the size of the frame then.
+#[derive(Clone, Copy, PartialEq)]
+struct Drag {
+    resizes: (bool, bool),
+    from: (f64, f64),
+    size: (f32, f32),
+}
+
+impl Drag {
+    // The size that the frame takes with the cursor at `at`.
+    fn size_at(self, at: CursorPoint) -> (f32, f32) {
+        let side = |resizes: bool, start: f32, by: f64| {
+            if resizes { start + by as f32 } else { start }
+        };
+        (
+            side(self.resizes.0, self.size.0, at.x - self.from.0),
+            side(self.resizes.1, self.size.1, at.y - self.from.1),
+        )
+    }
+}
+
+// The size that fills the place.
+const FILL: (f32, f32) = (f32::INFINITY, f32::INFINITY);
+
+#[derive(Clone, Copy)]
+enum Shape {
+    Ratio(f64),
+    Size((f32, f32)),
 }
 
 struct Frame {
@@ -195,38 +266,64 @@ fn scale() -> f32 {
     *Platform::get().current_window().scale_factor.read() as f32
 }
 
-fn stretched_frame_size(place: (f32, f32), scale: f32) -> FrameSize {
+// The size `wanted`, made to fit the frame in `place`.
+fn fitted(wanted: (f32, f32), place: (f32, f32), scale: f32) -> (f32, f32) {
+    frame(place, Shape::Size(wanted), scale).map_or(wanted, |frame| (frame.width, frame.height))
+}
+
+fn stretched_frame_size(place: (f32, f32), wanted: (f32, f32), scale: f32) -> FrameSize {
     let side = |length: f32| {
         ((f64::from(length) * 100.).round() / 100.)
             .clamp(limits::FRAME_SIZE_MIN, limits::FRAME_SIZE_MAX)
     };
-    let (width, height) =
-        frame(place, None, scale).map_or((1., 1.), |frame| (frame.width, frame.height));
+    let (width, height) = frame(place, Shape::Size(wanted), scale)
+        .map_or((1., 1.), |frame| (frame.width, frame.height));
     FrameSize::new(side(width), side(height)).expect("a side within the limits of a frame")
 }
 
-/// Returns the frame of the picture in `place`: with the `ratio` of the SVG, or filling the
-/// place without one.
-fn frame(place: (f32, f32), ratio: Option<f64>, scale: f32) -> Option<Frame> {
+// The frame of the picture in `place`: in the middle with the ratio of the SVG, or at the top
+// left with a size.
+fn frame(place: (f32, f32), shape: Shape, scale: f32) -> Option<Frame> {
     let scale = f64::from(scale);
     let pixels = |length: f32| (f64::from(length) * scale).floor();
     let place = (pixels(place.0), pixels(place.1));
     let margin = (f64::from(FRAME_MARGIN) * scale).round();
-    let room = (place.0 - 2. * margin, place.1 - 2. * margin);
+    let bottom = match shape {
+        Shape::Ratio(_) => margin,
+        Shape::Size(_) => (f64::from(SIZE_LABEL_BAND) * scale).round(),
+    };
+    let room = (place.0 - 2. * margin, place.1 - margin - bottom);
     if room.0 < 1. || room.1 < 1. {
         return None;
     }
-    let (width, height) = match ratio {
-        None => room,
-        Some(ratio) if ratio >= room.0 / room.1 => {
+    let (width, height) = match shape {
+        Shape::Size(wanted) => {
+            let smallest = (limits::FRAME_SIZE_MIN * scale).ceil();
+            let largest = (limits::FRAME_SIZE_MAX * scale).floor();
+            let side = |length: f32, room: f64| {
+                (f64::from(length) * scale)
+                    .round()
+                    .max(smallest)
+                    .min(room.min(largest))
+            };
+            (side(wanted.0, room.0), side(wanted.1, room.1))
+        }
+        Shape::Ratio(ratio) if ratio >= room.0 / room.1 => {
             (room.0, (room.0 / ratio).round().clamp(1., room.1))
         }
-        Some(ratio) => ((room.1 * ratio).round().clamp(1., room.0), room.1),
+        Shape::Ratio(ratio) => ((room.1 * ratio).round().clamp(1., room.0), room.1),
+    };
+    let (left, top) = match shape {
+        Shape::Size(_) => (margin, margin),
+        Shape::Ratio(_) => (
+            ((place.0 - width) / 2.).floor(),
+            ((place.1 - height) / 2.).floor(),
+        ),
     };
     let logical = |length: f64| (length / scale) as f32;
     Some(Frame {
-        left: logical(((place.0 - width) / 2.).floor()),
-        top: logical(((place.1 - height) / 2.).floor()),
+        left: logical(left),
+        top: logical(top),
         width: logical(width),
         height: logical(height),
         pixels: (width as u32, height as u32),
@@ -236,16 +333,25 @@ fn frame(place: (f32, f32), ratio: Option<f64>, scale: f32) -> Option<Frame> {
 fn picture_place(
     outcome: &Outcome,
     fields: &[Field],
-    mut size: State<(f32, f32)>,
+    place: Place,
     keeps_ratio: bool,
 ) -> impl IntoElement {
+    let Place {
+        mut size,
+        mut stretched_size,
+        mut drag,
+    } = place;
     let framed = match outcome {
         Outcome::Picture {
             svg,
             size: svg_size,
         } => frame(
             size(),
-            keeps_ratio.then(|| svg_size.width / svg_size.height),
+            if keeps_ratio {
+                Shape::Ratio(svg_size.width / svg_size.height)
+            } else {
+                Shape::Size(stretched_size())
+            },
             scale(),
         )
         .map(|frame| {
@@ -259,8 +365,18 @@ fn picture_place(
         .height(Size::fill())
         .background(GROUND_COLOR)
         .on_sized(move |event: Event<SizedEventData>| {
-            size.set_if_modified((event.area.width(), event.area.height()));
+            let new_size = (event.area.width(), event.area.height());
+            size.set_if_modified(new_size);
+            let wanted = *stretched_size.peek();
+            stretched_size.set_if_modified(fitted(wanted, new_size, scale()));
         })
+        .on_global_pointer_move(move |event: Event<PointerEventData>| {
+            if let Some(drag) = *drag.peek() {
+                let wanted = drag.size_at(event.global_location());
+                stretched_size.set_if_modified(fitted(wanted, *size.peek(), scale()));
+            }
+        })
+        .on_global_pointer_up(move |_| drag.set_if_modified(None))
         .map(framed, |el, (frame, picture)| {
             let cannot_draw = picture.is_none();
             el.child(
@@ -291,8 +407,14 @@ fn picture_place(
                             })
                             .maybe(cannot_draw, |el| {
                                 el.child(problem_label("The app cannot draw this SVG."))
+                            })
+                            .maybe(!keeps_ratio, |el| {
+                                el.children(handles((frame.width, frame.height), drag))
                             }),
-                    ),
+                    )
+                    .maybe(!keeps_ratio, |el| {
+                        el.child(size_label((frame.width, frame.height)))
+                    }),
             )
         })
         .children(
@@ -300,6 +422,55 @@ fn picture_place(
                 .into_iter()
                 .map(|problem| problem_label(&problem).into_element()),
         )
+}
+
+fn handles((width, height): (f32, f32), mut drag: State<Option<Drag>>) -> [Element; 3] {
+    [
+        ("Right handle", (true, false), CursorIcon::EwResize),
+        ("Bottom handle", (false, true), CursorIcon::NsResize),
+        ("Bottom-right handle", (true, true), CursorIcon::NwseResize),
+    ]
+    .map(|(name, resizes, cursor)| {
+        let at_side = |resizes: bool, length: f32| if resizes { length } else { length / 2. };
+        rect()
+            .a11y_alt(name)
+            .on_pointer_down(move |event: Event<PointerEventData>| {
+                if event.is_primary() {
+                    let at = event.global_location();
+                    drag.set(Some(Drag {
+                        resizes,
+                        from: (at.x, at.y),
+                        size: (width, height),
+                    }));
+                }
+            })
+            .position(
+                Position::new_absolute()
+                    .left(at_side(resizes.0, width) - HANDLE_SIZE / 2.)
+                    .top(at_side(resizes.1, height) - HANDLE_SIZE / 2.),
+            )
+            .width(Size::px(HANDLE_SIZE))
+            .height(Size::px(HANDLE_SIZE))
+            .cursor(cursor)
+            .background(HANDLE_COLOR)
+            .border(
+                Border::new()
+                    .fill(HANDLE_LINE_COLOR)
+                    .width(1.)
+                    .alignment(BorderAlignment::Inner),
+            )
+            .into_element()
+    })
+}
+
+fn size_label((width, height): (f32, f32)) -> Rect {
+    let hundredth = |length: f32| (f64::from(length) * 100.).round() / 100.;
+    rect().padding((SIZE_LABEL_GAP, 0., 0., 0.)).child(
+        label()
+            .font_size(SIZE_LABEL_FONT)
+            .color(SIZE_LABEL_COLOR)
+            .text(format!("{}×{} px", hundredth(width), hundredth(height))),
+    )
 }
 
 fn problem_label(text: &str) -> Rect {
