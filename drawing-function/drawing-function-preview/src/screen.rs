@@ -20,6 +20,9 @@ const GROUND_COLOR: (u8, u8, u8) = (232, 232, 232);
 const FRAME_LINE_COLOR: (u8, u8, u8) = (120, 120, 120);
 const KEEP: &str = "Keep the ratio";
 const STRETCH: &str = "Stretch to the window";
+const HANDLE_SIZE: f32 = 8.;
+const HANDLE_COLOR: (u8, u8, u8) = (255, 255, 255);
+const HANDLE_LINE_COLOR: (u8, u8, u8) = (0, 120, 255);
 
 /// Returns the screen of the preview of `plugin`.
 ///
@@ -291,6 +294,9 @@ fn picture_place(
                             })
                             .maybe(cannot_draw, |el| {
                                 el.child(problem_label("The app cannot draw this SVG."))
+                            })
+                            .maybe(!keeps_ratio, |el| {
+                                el.children(handles((frame.width, frame.height)))
                             }),
                     ),
             )
@@ -300,6 +306,34 @@ fn picture_place(
                 .into_iter()
                 .map(|problem| problem_label(&problem).into_element()),
         )
+}
+
+fn handles((width, height): (f32, f32)) -> [Element; 3] {
+    [
+        ("Bottom-right handle", (1., 1.), CursorIcon::NwseResize),
+        ("Right handle", (1., 0.5), CursorIcon::EwResize),
+        ("Bottom handle", (0.5, 1.), CursorIcon::NsResize),
+    ]
+    .map(|(name, (across, down), cursor)| {
+        rect()
+            .a11y_alt(name)
+            .position(
+                Position::new_absolute()
+                    .left(width * across - HANDLE_SIZE / 2.)
+                    .top(height * down - HANDLE_SIZE / 2.),
+            )
+            .width(Size::px(HANDLE_SIZE))
+            .height(Size::px(HANDLE_SIZE))
+            .cursor(cursor)
+            .background(HANDLE_COLOR)
+            .border(
+                Border::new()
+                    .fill(HANDLE_LINE_COLOR)
+                    .width(1.)
+                    .alignment(BorderAlignment::Inner),
+            )
+            .into_element()
+    })
 }
 
 fn problem_label(text: &str) -> Rect {

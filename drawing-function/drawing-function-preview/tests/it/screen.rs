@@ -76,7 +76,11 @@ where
     show_scaled::<T>(window, 1., None)
 }
 
-pub(super) fn show_scaled<T>(window: (f32, f32), scale: f64, exporter: Option<Exporter>) -> TestingRunner
+pub(super) fn show_scaled<T>(
+    window: (f32, f32),
+    scale: f64,
+    exporter: Option<Exporter>,
+) -> TestingRunner
 where
     T: drawing_function_sdk::Arguments + drawing_function_sdk::Draw + 'static,
 {
