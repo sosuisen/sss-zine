@@ -541,6 +541,9 @@ impl SheetViewState {
         if !event.is_primary() || self.menus.is_any_open() || self.press_selected_frame(event) {
             return;
         }
+        if self.store.peek().model().selection() == Selection::NoSelection {
+            return;
+        }
         if let Some(mut selected) = self.dispatcher.peek().selected(&mut self.store.write()) {
             selected.dispatch(SelectedEvent::DeselectPressed);
         }
