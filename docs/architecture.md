@@ -48,7 +48,7 @@ sss-zineのアプリのクレートは`crates/`に、描画関数のAPIに関わ
 | `drawing-function/drawing-function-sdk` | 描画関数のSDK | 描画関数のプラグインの作者が使う、トレイトと型を持つ（ADR 013）。プラグインのファイルにするときだけ、WITとつなぐ部分を作る。 | `drawing-function-api`、`drawing-function-sdk-macros` |
 | `drawing-function/drawing-function-sdk-macros` | SDKの手続きマクロ | 引数の構造体と選択の列挙型の`derive`。属性がAPIの決まりに合わないとき、コンパイルを止める（ADR 013）。作者は、SDKを通して使う。 | `drawing-function-api` |
 | `drawing-function/drawing-function-build` | 描画関数のビルド | 描画関数のプラグインをビルドし、できたファイルを描画関数のホストで確かめてから書き出す（ADR 013）。 | `drawing-function-api`、`drawing-function-host` |
-| `drawing-function/drawing-function-preview` | 描画関数のプレビュー | 描画関数を、wasmにせずRustの関数として呼び、入力欄と絵を窓に出す（ADR 013）。画面はFreyaで作る。`sss-zine-ui`には依存しない。色の欄は、色を選ぶパネル（`color-picker`）を開く。色の履歴は、窓を閉じると消える。「Stretch to the window」では、枠の右と下と右下のハンドルで、枠の大きさを変えられる。 | `drawing-function-api`、`drawing-function-sdk`、`color-picker` |
+| `drawing-function/drawing-function-preview` | 描画関数のプレビュー | 描画関数を、wasmにせずRustの関数として呼び、入力欄と絵を窓に出す（ADR 013）。画面はFreyaで作る。`sss-zine-ui`には依存しない。色の欄は、色を選ぶパネル（`color-picker`）を開く。色の履歴は、窓を閉じると消える。「Free size」では、枠の右と下と右下のハンドルで、枠の大きさを変えられる。 | `drawing-function-api`、`drawing-function-sdk`、`color-picker` |
 | `drawing-function/color-picker` | 色を選ぶパネル | 色の見本と、それを押すと開く色を選ぶパネルを持つ。アプリとプレビューの両方が使う。プレビューが頼れるように、`drawing-function/`に置く。色の履歴の置き場所は、使う側が文脈で渡す。 | なし |
 | `crates/sss-zine-core` | コア | 状態の型と、状態を変えるロジックを定義する。イベントを受け取り、エフェクトを返す。描画関数の値の型と確かめは、描画関数のAPIのものを使う（ADR 012）。 | `drawing-function-api` |
 | `crates/sss-zine-infra` | インフラ | ファイルを読み書きする。コアが返したファイルのエフェクトを実行する。描画関数のフォルダーを読み、プラグインを`drawing-function-host`で呼ぶ。コンパイルしたプラグインを、アプリが終わるまで持つ（ADR 012）。 | `sss-zine-core`、`drawing-function-host` |

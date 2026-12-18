@@ -23,7 +23,7 @@ const WHITE: [u8; 3] = [255, 255, 255];
 const GROUND: [u8; 3] = [232, 232, 232];
 const FRAME_LINE: [u8; 3] = [120, 120, 120];
 pub(super) const MARGIN: f32 = 12.;
-// The band under the stretched frame, for the label of its size.
+// The band under the free size frame, for the label of its size.
 pub(super) const SIZE_BAND: f32 = 32.;
 const CURRENT_ROW: [u8; 3] = [210, 230, 255];
 const SHORTCUT_KEY: Modifiers = if cfg!(target_os = "macos") {
@@ -453,22 +453,22 @@ fn the_frame_that_keeps_its_ratio_fits_the_width_of_a_tall_place() {
     assert_near(frame.top, 262.);
 }
 
-// 「Stretch to the window」を押すと、枠は、余白と、下の大きさの文字の帯を引いた絵の場所いっぱいに伸び、絵は比を保たずに描かれる。「Keep the ratio」を押すと、戻る。
+// 「Free size」を押すと、枠は、余白と、下の大きさの文字の帯を引いた絵の場所いっぱいに伸び、絵は比を保たずに描かれる。「Keep the ratio」を押すと、戻る。
 #[test]
-fn pressing_stretch_fills_the_place_with_the_frame_and_pressing_keep_brings_the_ratio_back() {
+fn pressing_free_size_fills_the_place_with_the_frame_and_pressing_keep_brings_the_ratio_back() {
     let mut runner = show();
-    let (keep, stretch) = (
+    let (keep, free_size) = (
         label_area(&runner, "Keep the ratio"),
-        label_area(&runner, "Stretch to the window"),
+        label_area(&runner, "Free size"),
     );
-    assert!(keep.left >= COLUMN_LEFT && keep.bottom() <= stretch.top);
-    assert!(stretch.bottom() <= label_area(&runner, "数").top);
+    assert!(keep.left >= COLUMN_LEFT && keep.bottom() <= free_size.top);
+    assert!(free_size.bottom() <= label_area(&runner, "数").top);
     assert_eq!(
         painted_color(&mut runner, (keep.left - 4., keep.center().1)),
         CURRENT_ROW
     );
 
-    click(&mut runner, stretch.center());
+    click(&mut runner, free_size.center());
 
     let frame = picture_area(&runner).expect("missing the picture");
     assert_near(frame.left, MARGIN);
@@ -483,7 +483,7 @@ fn pressing_stretch_fills_the_place_with_the_frame_and_pressing_keep_brings_the_
         FRAME_LINE
     );
     assert_eq!(
-        painted_color(&mut runner, (stretch.left - 4., stretch.center().1)),
+        painted_color(&mut runner, (free_size.left - 4., free_size.center().1)),
         CURRENT_ROW
     );
     assert_ne!(
@@ -499,13 +499,13 @@ fn pressing_stretch_fills_the_place_with_the_frame_and_pressing_keep_brings_the_
     );
 }
 
-// 比を保たないとき、窓の形が違うと、枠も、その形に伸びる。
+// 「Free size」を選ぶと、枠は、縦長の窓でも、その形の場所いっぱいで始まり、絵は比を保たずに描かれる。
 #[test]
-fn the_stretched_frame_takes_the_shape_of_the_window() {
+fn the_free_size_frame_starts_with_the_shape_of_a_tall_place() {
     let mut runner = show_in::<Sample>((440., 700.));
 
-    let stretch = label_area(&runner, "Stretch to the window").center();
-    click(&mut runner, stretch);
+    let at = label_area(&runner, "Free size").center();
+    click(&mut runner, at);
 
     let frame = picture_area(&runner).expect("missing the picture");
     assert_near(frame.width, 176.);
@@ -537,8 +537,8 @@ pub(super) fn hundredth(length: f64) -> f64 {
     (length * 100.).round() / 100.
 }
 
-pub(super) fn stretch(runner: &mut TestingRunner) {
-    let at = label_area(runner, "Stretch to the window").center();
+pub(super) fn choose_free_size(runner: &mut TestingRunner) {
+    let at = label_area(runner, "Free size").center();
     click(runner, at);
 }
 
@@ -577,12 +577,12 @@ fn the_view_that_keeps_the_ratio_passes_no_frame_size() {
     assert_eq!(halves_colors(&mut runner), (BLUE, BLUE));
 }
 
-// 「Stretch to the window」では、描画関数に、絵を描く範囲の幅と高さが、枠の大きさとして渡る。
+// 「Free size」では、描画関数に、絵を描く範囲の幅と高さが、枠の大きさとして渡る。
 #[test]
-fn the_stretched_view_passes_the_width_and_the_height_of_the_picture_as_the_frame_size() {
+fn the_free_size_view_passes_the_width_and_the_height_of_the_picture_as_the_frame_size() {
     let mut runner = show_in::<Framed>(WINDOW);
 
-    stretch(&mut runner);
+    choose_free_size(&mut runner);
 
     assert_eq!(
         halves_colors(&mut runner),
@@ -590,11 +590,11 @@ fn the_stretched_view_passes_the_width_and_the_height_of_the_picture_as_the_fram
     );
 }
 
-// 「Stretch to the window」では、絵の場所の大きさが変わると、新しい幅と高さで描き直される。
+// 「Free size」では、絵の場所が枠より小さくなると、縮んだ幅と高さで描き直される。
 #[test]
-fn the_stretched_view_draws_again_in_the_new_size_when_its_place_is_resized() {
+fn the_free_size_view_draws_again_in_the_smaller_size_when_its_place_shrinks() {
     let (mut runner, place) = show_resizable::<Framed>(WINDOW);
-    stretch(&mut runner);
+    choose_free_size(&mut runner);
     let before = halves_colors(&mut runner);
     let area_before = picture_area(&runner).expect("missing the picture");
 
@@ -610,11 +610,11 @@ fn the_stretched_view_draws_again_in_the_new_size_when_its_place_is_resized() {
     assert_eq!(after, frame_colors_of_the_picture(&runner));
 }
 
-// 「Stretch to the window」で渡る枠の大きさは、整数に丸めない。画面の倍率を2倍にし、画面の画素で奇数の幅と高さの絵にすると、論理の幅と高さの0.5が、そのまま渡る。
+// 「Free size」で渡る枠の大きさは、整数に丸めない。画面の倍率を2倍にし、画面の画素で奇数の幅と高さの絵にすると、論理の幅と高さの0.5が、そのまま渡る。
 #[test]
-fn the_stretched_frame_size_keeps_a_half_pixel() {
+fn the_frame_size_of_free_size_keeps_a_half_pixel() {
     let mut runner = show_scaled::<Framed>((WINDOW.0 * 2. + 1., WINDOW.1 * 2. + 1.), 2., None);
-    stretch(&mut runner);
+    choose_free_size(&mut runner);
 
     let picture = picture_area(&runner).expect("missing the picture");
     assert_eq!((picture.width % 2., picture.height % 2.), (1., 1.));
@@ -625,11 +625,11 @@ fn the_stretched_frame_size_keeps_a_half_pixel() {
     );
 }
 
-// 画面の倍率が2倍でも、「Stretch to the window」で渡る枠の大きさは、画面の画素ではなく、論理の幅と高さである。
+// 画面の倍率が2倍でも、「Free size」で渡る枠の大きさは、画面の画素ではなく、論理の幅と高さである。
 #[test]
-fn the_stretched_frame_size_is_in_logical_pixels_at_a_display_scale_of_two() {
+fn the_frame_size_of_free_size_is_in_logical_pixels_at_a_display_scale_of_two() {
     let mut runner = show_scaled::<Framed>((WINDOW.0 * 2., WINDOW.1 * 2.), 2., None);
-    stretch(&mut runner);
+    choose_free_size(&mut runner);
 
     let picture = picture_area(&runner).expect("missing the picture");
     let logical = |length: f32| length_color(hundredth(f64::from(length / 2.)));
@@ -643,7 +643,7 @@ fn the_stretched_frame_size_is_in_logical_pixels_at_a_display_scale_of_two() {
 #[test]
 fn pressing_keep_draws_again_without_a_frame_size() {
     let mut runner = show_in::<Framed>(WINDOW);
-    stretch(&mut runner);
+    choose_free_size(&mut runner);
 
     let keep = label_area(&runner, "Keep the ratio").center();
     click(&mut runner, keep);

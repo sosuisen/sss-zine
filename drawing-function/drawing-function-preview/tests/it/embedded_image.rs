@@ -18,8 +18,8 @@ const FRAME_LEFT: f32 = 12.;
 const FRAME_WIDTH: f32 = 576.;
 const KEPT_FRAME_TOP: f32 = 176.;
 const KEPT_FRAME_HEIGHT: f32 = 288.;
-const STRETCHED_FRAME_TOP: f32 = 12.;
-const STRETCHED_FRAME_HEIGHT: f32 = 616.;
+const FREE_SIZE_FRAME_TOP: f32 = 12.;
+const FREE_SIZE_FRAME_HEIGHT: f32 = 616.;
 
 const RED_AND_BLUE: u8 = 0;
 const OVER_THE_LIMIT: u8 = 1;
@@ -201,20 +201,20 @@ fn in_kept_frame(x: f32, y: f32) -> (f32, f32) {
     )
 }
 
-fn press_stretch(runner: &mut TestingRunner) {
-    let stretch = runner
+fn press_free_size(runner: &mut TestingRunner) {
+    let at = runner
         .find(|node, element| {
             Label::try_downcast(element)
-                .is_some_and(|label| label.text == "Stretch to the window")
+                .is_some_and(|label| label.text == "Free size")
                 .then(|| {
                     let area = node.layout().area;
                     (f64::from(area.center().x), f64::from(area.center().y))
                 })
         })
-        .expect("missing the stretch button");
-    runner.press_cursor(stretch);
+        .expect("missing the free size button");
+    runner.press_cursor(at);
     runner.sync_and_update();
-    runner.release_cursor(stretch);
+    runner.release_cursor(at);
     runner.poll(Duration::from_millis(10), Duration::from_millis(300));
 }
 
@@ -233,17 +233,17 @@ fn an_embedded_png_is_drawn_where_the_svg_places_it_in_the_frame() {
     assert_eq!(painted_color(&mut runner, in_kept_frame(0.75, 0.75)), WHITE);
 }
 
-// 枠を窓に伸ばすと、埋め込んだ画像も、枠と同じに伸びる。SVGの右上に置いた、左半分が赤、右半分が青の画像は、伸びた枠の右上の4分の1を、上から下まで埋める。
+// 「Free size」にすると、埋め込んだ画像も、枠と同じに伸びる。SVGの右上に置いた、左半分が赤、右半分が青の画像は、伸びた枠の右上の4分の1を、上から下まで埋める。
 #[test]
 fn an_embedded_image_stretches_with_the_frame() {
     let mut runner = show::<Embedded<RED_AND_BLUE>>();
 
-    press_stretch(&mut runner);
+    press_free_size(&mut runner);
 
     let at = |x: f32, y: f32| {
         (
             FRAME_LEFT + FRAME_WIDTH * x,
-            STRETCHED_FRAME_TOP + STRETCHED_FRAME_HEIGHT * y,
+            FREE_SIZE_FRAME_TOP + FREE_SIZE_FRAME_HEIGHT * y,
         )
     };
     for y in [0.03, 0.47] {
