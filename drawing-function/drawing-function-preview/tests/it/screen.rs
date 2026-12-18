@@ -13,7 +13,7 @@ use freya_testing::prelude::*;
 
 use crate::sample::{Broken, Framed, Sample, Thin, WIDE_LABEL, Wide, length_color};
 
-const WINDOW: (f32, f32) = (840., 640.);
+pub(super) const WINDOW: (f32, f32) = (840., 640.);
 const COLUMN_WIDTH: f32 = 240.;
 const COLUMN_LEFT: f32 = WINDOW.0 - COLUMN_WIDTH;
 const RED: [u8; 3] = [255, 0, 0];
@@ -22,7 +22,7 @@ const BLUE: [u8; 3] = [0, 0, 255];
 const WHITE: [u8; 3] = [255, 255, 255];
 const GROUND: [u8; 3] = [232, 232, 232];
 const FRAME_LINE: [u8; 3] = [120, 120, 120];
-const MARGIN: f32 = 12.;
+pub(super) const MARGIN: f32 = 12.;
 const CURRENT_ROW: [u8; 3] = [210, 230, 255];
 const SHORTCUT_KEY: Modifiers = if cfg!(target_os = "macos") {
     Modifiers::META
@@ -31,23 +31,23 @@ const SHORTCUT_KEY: Modifiers = if cfg!(target_os = "macos") {
 };
 
 #[derive(Debug, Clone, Copy)]
-struct Area {
-    left: f32,
-    top: f32,
-    width: f32,
-    height: f32,
+pub(super) struct Area {
+    pub(super) left: f32,
+    pub(super) top: f32,
+    pub(super) width: f32,
+    pub(super) height: f32,
 }
 
 impl Area {
-    fn right(&self) -> f32 {
+    pub(super) fn right(&self) -> f32 {
         self.left + self.width
     }
 
-    fn bottom(&self) -> f32 {
+    pub(super) fn bottom(&self) -> f32 {
         self.top + self.height
     }
 
-    fn center(&self) -> (f32, f32) {
+    pub(super) fn center(&self) -> (f32, f32) {
         (self.left + self.width / 2., self.top + self.height / 2.)
     }
 
@@ -59,7 +59,7 @@ impl Area {
     }
 }
 
-fn area_of(node: &freya_testing::TestingNode) -> Area {
+pub(super) fn area_of(node: &freya_testing::TestingNode) -> Area {
     let area = node.layout().area;
     Area {
         left: area.min_x(),
@@ -69,14 +69,14 @@ fn area_of(node: &freya_testing::TestingNode) -> Area {
     }
 }
 
-fn show_in<T>(window: (f32, f32)) -> TestingRunner
+pub(super) fn show_in<T>(window: (f32, f32)) -> TestingRunner
 where
     T: drawing_function_sdk::Arguments + drawing_function_sdk::Draw + 'static,
 {
     show_scaled::<T>(window, 1., None)
 }
 
-fn show_scaled<T>(window: (f32, f32), scale: f64, exporter: Option<Exporter>) -> TestingRunner
+pub(super) fn show_scaled<T>(window: (f32, f32), scale: f64, exporter: Option<Exporter>) -> TestingRunner
 where
     T: drawing_function_sdk::Arguments + drawing_function_sdk::Draw + 'static,
 {
@@ -95,7 +95,7 @@ fn show() -> TestingRunner {
     show_in::<Sample>(WINDOW)
 }
 
-fn label_areas(runner: &TestingRunner, text: &str) -> Vec<Area> {
+pub(super) fn label_areas(runner: &TestingRunner, text: &str) -> Vec<Area> {
     runner.find_many(|node, element| {
         Label::try_downcast(element)
             .is_some_and(|label| label.text == text)
@@ -183,7 +183,7 @@ fn retype(runner: &mut TestingRunner, label: &str, text: &str) {
     runner.poll(Duration::from_millis(10), Duration::from_millis(300));
 }
 
-fn picture_area(runner: &TestingRunner) -> Option<Area> {
+pub(super) fn picture_area(runner: &TestingRunner) -> Option<Area> {
     named_area(runner, AccessibilityRole::Image, "Picture")
 }
 
@@ -240,7 +240,7 @@ fn picker_button(runner: &TestingRunner) -> (f32, f32) {
     (entry_area.right() + 16., entry_area.center().1)
 }
 
-fn assert_near(left: f32, right: f32) {
+pub(super) fn assert_near(left: f32, right: f32) {
     assert!((left - right).abs() <= 1., "{left} is not near {right}");
 }
 
@@ -508,7 +508,7 @@ fn the_stretched_frame_takes_the_shape_of_the_window() {
     assert_eq!(painted_color(&mut runner, (95., 355.)), WHITE);
 }
 
-fn halves_colors(runner: &mut TestingRunner) -> ([u8; 3], [u8; 3]) {
+pub(super) fn halves_colors(runner: &mut TestingRunner) -> ([u8; 3], [u8; 3]) {
     let picture = picture_area(runner).expect("missing the picture");
     let middle = picture.top + picture.height / 2.;
     (
@@ -517,7 +517,7 @@ fn halves_colors(runner: &mut TestingRunner) -> ([u8; 3], [u8; 3]) {
     )
 }
 
-fn frame_colors_of_the_picture(runner: &TestingRunner) -> ([u8; 3], [u8; 3]) {
+pub(super) fn frame_colors_of_the_picture(runner: &TestingRunner) -> ([u8; 3], [u8; 3]) {
     let picture = picture_area(runner).expect("missing the picture");
     (
         length_color(hundredth(f64::from(picture.width))),
@@ -525,16 +525,16 @@ fn frame_colors_of_the_picture(runner: &TestingRunner) -> ([u8; 3], [u8; 3]) {
     )
 }
 
-fn hundredth(length: f64) -> f64 {
+pub(super) fn hundredth(length: f64) -> f64 {
     (length * 100.).round() / 100.
 }
 
-fn stretch(runner: &mut TestingRunner) {
+pub(super) fn stretch(runner: &mut TestingRunner) {
     let at = label_area(runner, "Stretch to the window").center();
     click(runner, at);
 }
 
-fn show_resizable<T>(window: (f32, f32)) -> (TestingRunner, State<(f32, f32)>)
+pub(super) fn show_resizable<T>(window: (f32, f32)) -> (TestingRunner, State<(f32, f32)>)
 where
     T: drawing_function_sdk::Arguments + drawing_function_sdk::Draw + 'static,
 {
@@ -556,7 +556,7 @@ where
     (runner, place)
 }
 
-fn resize(runner: &mut TestingRunner, mut place: State<(f32, f32)>, size: (f32, f32)) {
+pub(super) fn resize(runner: &mut TestingRunner, mut place: State<(f32, f32)>, size: (f32, f32)) {
     runner.run_in(|| place.set(size));
     runner.poll(Duration::from_millis(10), Duration::from_millis(300));
 }
