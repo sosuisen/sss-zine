@@ -550,7 +550,7 @@ fn use_open_menu(is_open: bool) {
         let shown = Rc::new(Cell::new(false));
         let menus = menus.peek();
         let mut menus = menus.borrow_mut();
-        menus.retain(|menu| menu.strong_count() > 0);
+        menus.retain(|menu| menu.upgrade().is_some());
         menus.push(Rc::downgrade(&shown));
         shown
     });
