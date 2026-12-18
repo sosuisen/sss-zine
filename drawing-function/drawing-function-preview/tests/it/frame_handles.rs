@@ -5,9 +5,9 @@ use freya_testing::prelude::*;
 use crate::{
     sample::{Framed, length_color},
     screen::{
-        Area, MARGIN, SIZE_BAND, WINDOW, area_of, assert_near, click, frame_colors_of_the_picture,
-        halves_colors, label_area, picture_area, resize, show_in, show_resizable, show_scaled,
-        stretch,
+        Area, MARGIN, SIZE_BAND, WINDOW, area_of, assert_near, choose_free_size, click,
+        frame_colors_of_the_picture, halves_colors, label_area, picture_area, resize, show_in,
+        show_resizable, show_scaled,
     },
 };
 
@@ -59,15 +59,15 @@ fn assert_resized(after: Area, before: Area, by: (f32, f32)) {
     assert_near(after.height, before.height + by.1);
 }
 
-// 「Stretch to the window」では、枠の右下の角と、右と下の辺の中央に、ハンドルが出る。「Keep the ratio」では、出ない。
+// 「Free size」では、枠の右下の角と、右と下の辺の中央に、ハンドルが出る。「Keep the ratio」では、出ない。
 #[test]
-fn the_stretched_frame_has_handles_on_its_bottom_right_corner_and_its_right_and_bottom_edges() {
+fn the_free_size_frame_has_handles_on_its_bottom_right_corner_and_its_right_and_bottom_edges() {
     let mut runner = show_in::<Framed>(WINDOW);
     for (name, _) in HANDLES {
         assert!(handle_area(&runner, name).is_none(), "{name}");
     }
 
-    stretch(&mut runner);
+    choose_free_size(&mut runner);
 
     let frame = frame_area(&runner);
     for (name, (across, down)) in HANDLES {
@@ -81,7 +81,7 @@ fn the_stretched_frame_has_handles_on_its_bottom_right_corner_and_its_right_and_
 #[test]
 fn dragging_the_right_handle_changes_only_the_width_of_the_frame() {
     let mut runner = show_in::<Framed>(WINDOW);
-    stretch(&mut runner);
+    choose_free_size(&mut runner);
     let before = frame_area(&runner);
 
     drag_handle(&mut runner, RIGHT, (-100., 40.));
@@ -97,7 +97,7 @@ fn dragging_the_right_handle_changes_only_the_width_of_the_frame() {
 #[test]
 fn the_bottom_handle_changes_the_height_and_the_corner_handle_changes_both() {
     let mut runner = show_in::<Framed>(WINDOW);
-    stretch(&mut runner);
+    choose_free_size(&mut runner);
     let before = frame_area(&runner);
 
     drag_handle(&mut runner, BOTTOM, (30., -120.));
@@ -112,7 +112,7 @@ fn the_bottom_handle_changes_the_height_and_the_corner_handle_changes_both() {
 #[test]
 fn the_dragged_frame_stays_inside_its_place_and_keeps_one_pixel() {
     let mut runner = show_in::<Framed>(WINDOW);
-    stretch(&mut runner);
+    choose_free_size(&mut runner);
     let filled = frame_area(&runner);
     drag_handle(&mut runner, BOTTOM_RIGHT, (-200., -200.));
 
@@ -128,12 +128,12 @@ fn the_dragged_frame_stays_inside_its_place_and_keeps_one_pixel() {
     );
 }
 
-// 「Stretch to the window」では、枠のすぐ下に、枠の幅と高さがpxで出る。その文字は、絵を置く場所の中に収まり、ドラッグすると新しい大きさに変わる。「Keep the ratio」では出ない。
+// 「Free size」では、枠のすぐ下に、枠の幅と高さがpxで出る。その文字は、絵を置く場所の中に収まり、ドラッグすると新しい大きさに変わる。「Keep the ratio」では出ない。
 #[test]
-fn the_size_of_the_stretched_frame_is_shown_under_it_and_follows_a_drag() {
+fn the_size_of_the_free_size_frame_is_shown_under_it_and_follows_a_drag() {
     let mut runner = show_in::<Framed>(WINDOW);
     assert!(size_labels(&runner).is_empty());
-    stretch(&mut runner);
+    choose_free_size(&mut runner);
     let assert_shown = |runner: &TestingRunner| {
         let frame = frame_area(runner);
         let labels = size_labels(runner);
@@ -155,7 +155,7 @@ fn the_size_of_the_stretched_frame_is_shown_under_it_and_follows_a_drag() {
 #[test]
 fn resizing_the_window_changes_the_frame_only_to_fit_it_into_the_place() {
     let (mut runner, place) = show_resizable::<Framed>(WINDOW);
-    stretch(&mut runner);
+    choose_free_size(&mut runner);
     let filled = frame_area(&runner);
 
     resize(&mut runner, place, (WINDOW.0 + 200., WINDOW.1 + 100.));
@@ -169,52 +169,52 @@ fn resizing_the_window_changes_the_frame_only_to_fit_it_into_the_place() {
     assert_resized(frame_area(&runner), fitted, (0., 0.));
 }
 
-// 「Keep the ratio」から「Stretch to the window」に戻すと、枠は、前にドラッグした大きさではなく、また場所いっぱいで始まる。
+// 「Keep the ratio」から「Free size」に戻すと、枠は、前にドラッグした大きさではなく、また場所いっぱいで始まる。
 #[test]
-fn stretching_again_starts_with_a_frame_that_fills_the_place() {
+fn choosing_free_size_again_starts_with_a_frame_that_fills_the_place() {
     let mut runner = show_in::<Framed>(WINDOW);
-    stretch(&mut runner);
+    choose_free_size(&mut runner);
     let filled = frame_area(&runner);
     drag_handle(&mut runner, BOTTOM_RIGHT, (-150., -90.));
 
     let keep = label_area(&runner, "Keep the ratio").center();
     click(&mut runner, keep);
-    stretch(&mut runner);
+    choose_free_size(&mut runner);
 
     assert_resized(frame_area(&runner), filled, (0., 0.));
 }
 
 // 場所が、枠の上限（16384px）より広くても、枠は上限で止まり、描画関数にも上限の幅が渡る。画面の倍率を0.5にして、広い場所を作る。
 #[test]
-fn the_stretched_frame_stops_at_the_upper_limit_of_a_frame() {
+fn the_free_size_frame_stops_at_the_upper_limit_of_a_frame() {
     let mut runner = show_scaled::<Framed>((9000., 640.), 0.5, None);
 
-    stretch(&mut runner);
+    choose_free_size(&mut runner);
 
     let frame = frame_area(&runner);
     assert_near(frame.width, 16384. * 0.5);
     assert_eq!(halves_colors(&mut runner).0, length_color(16384.));
 }
 
-// 「Stretch to the window」の項目を、もう一度押しても、ドラッグした枠の大きさは変わらない。
+// 「Free size」の項目を、もう一度押しても、ドラッグした枠の大きさは変わらない。
 #[test]
-fn pressing_stretch_again_keeps_the_dragged_frame() {
+fn pressing_free_size_again_keeps_the_dragged_frame() {
     let mut runner = show_in::<Framed>(WINDOW);
-    stretch(&mut runner);
+    choose_free_size(&mut runner);
     let filled = frame_area(&runner);
     drag_handle(&mut runner, BOTTOM_RIGHT, (-150., -90.));
 
-    stretch(&mut runner);
+    choose_free_size(&mut runner);
 
     assert_resized(frame_area(&runner), filled, (-150., -90.));
 }
 
 // 画面の倍率が2倍でも、場所いっぱいの枠の下には、論理の大きさで同じ帯が残る。画面の画素では、余白と帯の2倍になる。
 #[test]
-fn the_band_under_the_stretched_frame_is_scaled_at_a_display_scale_of_two() {
+fn the_band_under_the_free_size_frame_is_scaled_at_a_display_scale_of_two() {
     let mut runner = show_scaled::<Framed>((WINDOW.0 * 2., WINDOW.1 * 2.), 2., None);
 
-    stretch(&mut runner);
+    choose_free_size(&mut runner);
 
     assert_near(
         frame_area(&runner).height,
@@ -226,7 +226,7 @@ fn the_band_under_the_stretched_frame_is_scaled_at_a_display_scale_of_two() {
 #[test]
 fn the_dragged_frame_follows_the_cursor_and_keeps_one_logical_pixel_at_a_display_scale_of_two() {
     let mut runner = show_scaled::<Framed>((WINDOW.0 * 2., WINDOW.1 * 2.), 2., None);
-    stretch(&mut runner);
+    choose_free_size(&mut runner);
     let filled = frame_area(&runner);
 
     drag_handle(&mut runner, BOTTOM_RIGHT, (-200., -100.));
@@ -242,7 +242,7 @@ fn the_dragged_frame_follows_the_cursor_and_keeps_one_logical_pixel_at_a_display
 #[test]
 fn the_corner_handle_is_on_top_of_the_others_on_the_smallest_frame() {
     let mut runner = show_in::<Framed>(WINDOW);
-    stretch(&mut runner);
+    choose_free_size(&mut runner);
     drag_handle(&mut runner, BOTTOM_RIGHT, (-1000., -1000.));
     let smallest = frame_area(&runner);
 
