@@ -134,7 +134,7 @@ fn save_path_chosen_after_a_new_sheet_writes_the_new_sheet() {
 
     let effects = model.handle(Event::SavePathChosen(PathBuf::from("other.zine")));
 
-    let [Effect::File(FileEffect::WriteSaveFile { path, .. })] = &effects[..] else {
+    let [Effect::Screen(ScreenEffect::DrawThumbnail { path, .. })] = &effects[..] else {
         panic!("{effects:?}");
     };
     model.handle(Event::SaveFileWritten {

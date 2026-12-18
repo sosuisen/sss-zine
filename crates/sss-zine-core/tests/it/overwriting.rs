@@ -231,7 +231,7 @@ fn operation_that_keeps_the_sheet_makes_no_unsaved_changes() {
     }
 }
 
-// 開いているファイルがあるときに「保存」が押されると、モデルは、ダイアログを出さずに、そのファイルに今の台紙を書くエフェクトを返す。
+// 開いているファイルがあるときに「保存」が押されると、モデルは、ダイアログを出さずに、そのファイルに今の台紙を書く。
 #[test]
 fn pressing_save_with_an_open_file_writes_over_it() {
     let mut model = saved_model();
@@ -239,6 +239,13 @@ fn pressing_save_with_an_open_file_writes_over_it() {
     let bytes = saved(&mut model.clone());
 
     let effects = model.handle(Event::SavePressed);
+    let [Effect::Screen(ScreenEffect::DrawThumbnail { path, .. })] = &effects[..] else {
+        panic!("missing the effect that draws the thumbnail: {effects:?}");
+    };
+    let effects = model.handle(Event::ThumbnailDrawn {
+        path: path.clone(),
+        png: None,
+    });
 
     assert_eq!(
         effects,
