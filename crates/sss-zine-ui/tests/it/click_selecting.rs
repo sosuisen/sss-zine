@@ -302,3 +302,54 @@ fn clicking_the_sheet_while_a_menu_is_open_only_closes_the_menu() {
     assert!(role_areas(&runner, AccessibilityRole::Menu).is_empty());
     assert_selected(&runner, selected);
 }
+
+fn press_move_release(runner: &mut TestingRunner, from: (f32, f32), by: (f32, f32)) {
+    let to = (from.0 + by.0, from.1 + by.1);
+    runner.press_cursor(point(from));
+    runner.move_cursor(point(to));
+    runner.release_cursor(point(to));
+    settle(runner);
+}
+
+// 画像を押して、画面で4px以内だけ動かして離すと、クリックと同じで、画像は動かない。選ばれていない画像は選ばれ、選ばれている画像は選ばれたままである。
+#[test]
+fn moving_an_image_by_four_pixels_or_less_does_not_drag_it() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_two_images(&dir);
+    let before = image_areas(&runner);
+
+    press_move_release(&mut runner, before[0].center(), (3., 2.));
+    press_move_release(&mut runner, before[0].center(), (0., 4.));
+
+    let after = image_areas(&runner);
+    assert_moved(after[0], before[0], (0., 0.));
+    assert_moved(after[1], before[1], (0., 0.));
+    assert_selected(&runner, after[0]);
+}
+
+// 画像を押して、画面で4pxを超えて動かすと、ドラッグになり、押した所から動いた分だけ動く。
+#[test]
+fn moving_an_image_by_more_than_four_pixels_drags_it_by_the_whole_movement() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_two_images(&dir);
+    let before = image_areas(&runner)[1];
+
+    press_move_release(&mut runner, before.center(), (5., 0.));
+
+    assert_moved(image_areas(&runner)[1], before, (5., 0.));
+}
+
+// 選ばれていないテキストオブジェクトを押して、画面で4px以内だけ動かして離すと、クリックと同じで、枠は動かず、押した所にカーソルが置かれる。
+#[test]
+fn small_movement_on_an_unselected_text_still_puts_the_caret() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_unselected_text(&dir);
+    let area = shown_texts(&runner)[0].area;
+
+    press_move_release(&mut runner, (area.left + 1., area.center().1), (3., 2.));
+    type_characters(&mut runner, "a");
+
+    let text = &shown_texts(&runner)[0];
+    assert_eq!(text.characters, "aテキスト");
+    assert_moved(text.area, area, (0., 0.));
+}
