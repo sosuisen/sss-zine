@@ -24,7 +24,14 @@ pub(super) fn models_in_every_selection_state() -> [Model; 3] {
 }
 
 pub(super) fn save_to(model: &mut Model, path: &str) -> (PathBuf, Vec<u8>) {
-    let mut effects = model.handle(Event::SavePathChosen(PathBuf::from(path)));
+    let effects = model.handle(Event::SavePathChosen(PathBuf::from(path)));
+    let [Effect::Screen(ScreenEffect::DrawThumbnail { path, .. })] = &effects[..] else {
+        panic!("missing the effect that draws the thumbnail: {effects:?}");
+    };
+    let mut effects = model.handle(Event::ThumbnailDrawn {
+        path: path.clone(),
+        png: None,
+    });
     let Some(Effect::File(FileEffect::WriteSaveFile { path, bytes })) = effects.pop() else {
         panic!("missing the effect that writes the file");
     };

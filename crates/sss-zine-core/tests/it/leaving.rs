@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use sss_zine_core::{Effect, Event, FileEffect, Leave, Model, ScreenEffect, SheetSize};
+use sss_zine_core::{Effect, Event, Leave, Model, ScreenEffect, SheetSize};
 
 use super::images::model_with_sheet;
 use super::overwriting::saved_model;
@@ -209,8 +209,8 @@ fn discarding_after_cancelling_is_ignored() {
 
 fn written_path(effects: &[Effect]) -> PathBuf {
     match effects {
-        [Effect::File(FileEffect::WriteSaveFile { path, .. })] => path.clone(),
-        _ => panic!("missing the effect that writes the file: {effects:?}"),
+        [Effect::Screen(ScreenEffect::DrawThumbnail { path, .. })] => path.clone(),
+        _ => panic!("missing the effect that draws the thumbnail: {effects:?}"),
     }
 }
 

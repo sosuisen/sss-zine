@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use sss_zine_core::{Effect, Event, FileEffect, Model, ScreenEffect};
+use sss_zine_core::{Effect, Event, Model, ScreenEffect};
 
 use super::overwriting::{saved_as, saved_model};
 use super::saving::{model_with_image_and_selected_text, written};
@@ -50,7 +50,7 @@ fn file_saved_as_becomes_the_open_file() {
     let mut model = saved_model();
     model.handle(Event::SaveAsPressed);
     let effects = model.handle(Event::SavePathChosen(PathBuf::from("other")));
-    let [Effect::File(FileEffect::WriteSaveFile { path, .. })] = &effects[..] else {
+    let [Effect::Screen(ScreenEffect::DrawThumbnail { path, .. })] = &effects[..] else {
         panic!("{effects:?}");
     };
     model.handle(Event::SaveFileWritten {
@@ -63,7 +63,7 @@ fn file_saved_as_becomes_the_open_file() {
 
     assert_eq!(model.file_path(), Some(Path::new("other.zine")));
     assert!(
-        matches!(&effects[..], [Effect::File(FileEffect::WriteSaveFile { path, .. })] if path.as_path() == Path::new("other.zine")),
+        matches!(&effects[..], [Effect::Screen(ScreenEffect::DrawThumbnail { path, .. })] if path.as_path() == Path::new("other.zine")),
         "{effects:?}"
     );
 }
