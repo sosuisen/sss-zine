@@ -4,6 +4,7 @@ use tempfile::TempDir;
 
 use super::deselecting::button;
 use super::dragging::{drag, point};
+use super::drawing_menu::{open_menu, role_areas};
 use super::object_opacity::opened;
 use super::rotated_objects::text_file;
 use super::saving::FakeDialog;
@@ -284,4 +285,20 @@ fn dragging_where_another_object_covers_the_selected_one_moves_the_selected_one(
     assert_moved(image_areas(&runner)[0], lower, (30., 20.));
     assert_moved(image_areas(&runner)[1], upper, (0., 0.));
     assert_selected(&runner, image_areas(&runner)[0]);
+}
+
+// 「図形を追加」のメニューが開いているときに、台紙のオブジェクトのない所をクリックすると、メニューが閉じるだけで、選択は変わらない。
+#[test]
+fn clicking_the_sheet_while_a_menu_is_open_only_closes_the_menu() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_two_images(&dir);
+    let selected = image_areas(&runner)[1];
+    open_menu(&mut runner);
+    assert!(!role_areas(&runner, AccessibilityRole::Menu).is_empty());
+    let sheet = sheet_area(&runner);
+
+    click(&mut runner, (sheet.left + 200., sheet.bottom() - 20.));
+
+    assert!(role_areas(&runner, AccessibilityRole::Menu).is_empty());
+    assert_selected(&runner, selected);
 }
