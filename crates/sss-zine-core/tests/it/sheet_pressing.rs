@@ -102,7 +102,7 @@ fn pressing_a_text_selects_it() {
     assert_eq!(model.selection(), Selection::TextSelected(text));
 }
 
-// 描画オブジェクトを押すと、パネルで選んだときと同じく選択され、そのプラグインバージョンで`usage`を呼ぶエフェクトが返る。
+// 描画オブジェクトを押すと、パネルで選んだときと同じく選択され、`usage`を呼ぶエフェクトが返る。
 #[test]
 fn pressing_a_drawing_selects_it_and_calls_usage() {
     let mut model = model_with_functions();
