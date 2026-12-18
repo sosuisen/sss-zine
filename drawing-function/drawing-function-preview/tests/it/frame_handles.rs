@@ -6,7 +6,7 @@ use crate::{
     sample::Framed,
     screen::{
         Area, WINDOW, area_of, assert_near, frame_colors_of_the_picture, halves_colors,
-        picture_area, show_in, stretch,
+        picture_area, resize, show_in, show_resizable, stretch,
     },
 };
 
@@ -148,4 +148,22 @@ fn the_size_of_the_stretched_frame_is_shown_under_it_and_follows_a_drag() {
     drag_handle(&mut runner, BOTTOM_RIGHT, (-150., -90.));
 
     assert_shown(&runner);
+}
+
+// 窓を大きくしても、枠の大きさは変わらない。場所が枠より小さくなると、枠は場所に収まり、窓を大きく戻しても、収まった大きさのままである。
+#[test]
+fn resizing_the_window_changes_the_frame_only_to_fit_it_into_the_place() {
+    let (mut runner, place) = show_resizable::<Framed>(WINDOW);
+    stretch(&mut runner);
+    let filled = frame_area(&runner);
+
+    resize(&mut runner, place, (WINDOW.0 + 200., WINDOW.1 + 100.));
+    let enlarged = frame_area(&runner);
+    resize(&mut runner, place, (WINDOW.0 - 100., WINDOW.1 - 50.));
+    let fitted = frame_area(&runner);
+    resize(&mut runner, place, WINDOW);
+
+    assert_resized(enlarged, filled, (0., 0.));
+    assert_resized(fitted, filled, (-100., -50.));
+    assert_resized(frame_area(&runner), fitted, (0., 0.));
 }
