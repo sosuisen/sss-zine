@@ -25,6 +25,14 @@ fn handle_area(runner: &TestingRunner, name: &str) -> Option<Area> {
     })
 }
 
+fn size_labels(runner: &TestingRunner) -> Vec<(String, Area)> {
+    runner.find_many(|node, element| {
+        Label::try_downcast(element)
+            .filter(|label| label.text.ends_with(" px"))
+            .map(|label| (label.text.to_string(), area_of(&node)))
+    })
+}
+
 fn frame_area(runner: &TestingRunner) -> Area {
     picture_area(runner).expect("missing the picture")
 }
@@ -117,4 +125,27 @@ fn the_dragged_frame_stays_inside_its_place_and_keeps_one_pixel() {
         filled,
         (1. - filled.width, 1. - filled.height),
     );
+}
+
+// 「Stretch to the window」では、枠のすぐ下に、枠の幅と高さがpxで出る。その文字は、絵を置く場所の中に収まり、ドラッグすると新しい大きさに変わる。「Keep the ratio」では出ない。
+#[test]
+fn the_size_of_the_stretched_frame_is_shown_under_it_and_follows_a_drag() {
+    let mut runner = show_in::<Framed>(WINDOW);
+    assert!(size_labels(&runner).is_empty());
+    stretch(&mut runner);
+    let assert_shown = |runner: &TestingRunner| {
+        let frame = frame_area(runner);
+        let labels = size_labels(runner);
+        assert_eq!(labels.len(), 1);
+        let (text, area) = &labels[0];
+        assert_eq!(*text, format!("{}×{} px", frame.width, frame.height));
+        assert_near(area.left, frame.left);
+        assert!(frame.bottom() <= area.top && area.top <= frame.bottom() + 8.);
+        assert!(area.bottom() <= WINDOW.1);
+    };
+    assert_shown(&runner);
+
+    drag_handle(&mut runner, BOTTOM_RIGHT, (-150., -90.));
+
+    assert_shown(&runner);
 }
