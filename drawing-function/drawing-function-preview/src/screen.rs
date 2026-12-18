@@ -425,9 +425,9 @@ fn picture_place(
 
 fn handles((width, height): (f32, f32), mut drag: State<Option<Drag>>) -> [Element; 3] {
     [
-        ("Bottom-right handle", (true, true), CursorIcon::NwseResize),
         ("Right handle", (true, false), CursorIcon::EwResize),
         ("Bottom handle", (false, true), CursorIcon::NsResize),
+        ("Bottom-right handle", (true, true), CursorIcon::NwseResize),
     ]
     .map(|(name, sides, cursor)| {
         let at_side = |moves: bool, length: f32| if moves { length } else { length / 2. };
