@@ -351,6 +351,7 @@ enum Drag {
     Pressed {
         offset: (f32, f32),
         at: (f32, f32),
+        places_caret: bool,
     },
     Move {
         offset: (f32, f32),
@@ -476,7 +477,7 @@ impl SheetViewState {
         view.intersection(&sheet)
     }
 
-    fn on_pointer_down(mut self, event: &Event<PointerEventData>) {
+    fn on_pointer_down(self, event: &Event<PointerEventData>) {
         if !event.is_primary() || self.menus.is_any_open() {
             return;
         }
@@ -493,10 +494,7 @@ impl SheetViewState {
         });
         let store_ref = self.store.peek();
         if let Some(object) = store_ref.model().selected_object() {
-            self.drag.set(Some(Drag::Pressed {
-                offset: grab_offset(object, point),
-                at: point,
-            }));
+            self.start_press(object, point, true);
         }
     }
 
@@ -548,9 +546,11 @@ impl SheetViewState {
         }
     }
 
-    fn start_move(mut self, object: &Object, point: (f32, f32)) {
-        self.drag.set(Some(Drag::Move {
+    fn start_press(mut self, object: &Object, point: (f32, f32), places_caret: bool) {
+        self.drag.set(Some(Drag::Pressed {
             offset: grab_offset(object, point),
+            at: point,
+            places_caret,
         }));
     }
 
@@ -566,7 +566,7 @@ impl SheetViewState {
             return;
         };
         event.stop_propagation();
-        self.start_move(object, point);
+        self.start_press(object, point, false);
     }
 
     fn on_pan_down(mut self, event: &Event<PointerEventData>) {
@@ -762,7 +762,11 @@ impl SheetViewState {
             self.moves.pan_from.set_if_modified(None);
             match *self.drag.peek() {
                 Some(Drag::Select) => self.editing.release(),
-                Some(Drag::Pressed { at, .. }) => self.place_caret(at),
+                Some(Drag::Pressed {
+                    at,
+                    places_caret: true,
+                    ..
+                }) => self.place_caret(at),
                 _ => {}
             }
             if let Some(Drag::Resize { ratio, .. }) = *self.drag.peek()
