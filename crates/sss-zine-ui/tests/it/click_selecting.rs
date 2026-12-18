@@ -4,6 +4,9 @@ use tempfile::TempDir;
 
 use super::deselecting::button;
 use super::dragging::{drag, point};
+use super::object_opacity::opened;
+use super::rotated_objects::text_file;
+use super::saving::FakeDialog;
 use super::selection::click_item;
 use super::selection::frame_areas;
 use super::sheet_view::{
@@ -185,6 +188,30 @@ fn clicking_an_unselected_text_selects_it_and_puts_the_caret_where_clicked() {
     let text = &shown_texts(&runner)[0];
     assert_eq!(text.characters, "aテキスト");
     assert_eq!(text.cursor, Some(1));
+}
+
+// 開いたファイルの、まだ一度も選ばれていないテキストオブジェクトを、押してすぐ離すクリックでも、押した所にカーソルが置かれる。押すと離すが、画面の描き直しの前に、続けて届く場合である。
+#[test]
+fn quick_click_on_a_text_never_selected_puts_the_caret_where_clicked() {
+    let dir = TempDir::new().unwrap();
+    let file = text_file(&dir, (40, 40, 400, 80), "");
+    let mut runner = opened(&dir, file, &FakeDialog::default());
+    assert!(frame_areas(&runner).is_empty());
+    let area = shown_texts(&runner)[0].area;
+
+    let at = point((area.left + 1., area.center().1));
+    for name in [MouseEventName::MouseDown, MouseEventName::MouseUp] {
+        runner.send_event(PlatformEvent::Mouse {
+            name,
+            cursor: at.into(),
+            button: Some(MouseButton::Left),
+        });
+    }
+    runner.sync_and_update();
+    settle(&mut runner);
+    type_characters(&mut runner, "a");
+
+    assert_eq!(shown_texts(&runner)[0].characters, "aHHHH");
 }
 
 // 選ばれていないテキストオブジェクトを押したあと、カーソルが同じ所で動いたと伝えられても、離せばクリックと同じく、押した所にカーソルが置かれる。
