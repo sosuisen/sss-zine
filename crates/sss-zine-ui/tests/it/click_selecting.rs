@@ -353,3 +353,22 @@ fn small_movement_on_an_unselected_text_still_puts_the_caret() {
     assert_eq!(text.characters, "aテキスト");
     assert_moved(text.area, area, (0., 0.));
 }
+
+// 選ばれているテキストオブジェクトの枠の縁のつかむ所を押して、画面で4px以内だけ動かして離しても、枠は動かず、カーソルも動かない。
+#[test]
+fn small_movement_on_the_grab_area_of_a_text_moves_nothing() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text_without_its_dialog(&mut runner);
+    let frame = frame_areas(&runner)[0];
+    let cursor = shown_texts(&runner)[0].cursor;
+
+    press_move_release(
+        &mut runner,
+        (frame.left + frame.width / 4., frame.top - 4.),
+        (3., 2.),
+    );
+
+    assert_moved(frame_areas(&runner)[0], frame, (0., 0.));
+    assert_eq!(shown_texts(&runner)[0].cursor, cursor);
+}
