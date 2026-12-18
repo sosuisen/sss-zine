@@ -23,7 +23,7 @@ const WHITE: [u8; 3] = [255, 255, 255];
 const GROUND: [u8; 3] = [232, 232, 232];
 const FRAME_LINE: [u8; 3] = [120, 120, 120];
 pub(super) const MARGIN: f32 = 12.;
-/// The band under the stretched frame, for the label of its size.
+// The band under the stretched frame, for the label of its size.
 pub(super) const SIZE_BAND: f32 = 32.;
 const CURRENT_ROW: [u8; 3] = [210, 230, 255];
 const SHORTCUT_KEY: Modifiers = if cfg!(target_os = "macos") {
@@ -473,7 +473,7 @@ fn pressing_stretch_fills_the_place_with_the_frame_and_pressing_keep_brings_the_
     let frame = picture_area(&runner).expect("missing the picture");
     assert_near(frame.left, MARGIN);
     assert_near(frame.top, MARGIN);
-    assert_near(frame.width, 576.);
+    assert_near(frame.width, COLUMN_LEFT - 2. * MARGIN);
     assert_near(frame.height, WINDOW.1 - MARGIN - SIZE_BAND);
     let middle = frame.center().1;
     assert_eq!(painted_color(&mut runner, (295., middle - 5.)), RED);
