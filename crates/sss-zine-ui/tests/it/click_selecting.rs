@@ -3,7 +3,7 @@ use freya_testing::prelude::*;
 use tempfile::TempDir;
 
 use super::deselecting::button;
-use super::dragging::{drag, point};
+use super::dragging::{drag, point, send_right_button};
 use super::drawing_menu::{open_menu, role_areas};
 use super::object_opacity::opened;
 use super::rotated_objects::text_file;
@@ -327,7 +327,7 @@ fn moving_an_image_by_four_pixels_or_less_does_not_drag_it() {
     assert_selected(&runner, after[0]);
 }
 
-// 画像を押して、画面で4pxを超えて動かすと、ドラッグになり、押した所から動いた分だけ動く。
+// 画像を押して、画面で4pxを超えて動かすと、ドラッグになり、押した所から動いた分だけ動く。横に動かしても、縦に動かしても、同じである。
 #[test]
 fn moving_an_image_by_more_than_four_pixels_drags_it_by_the_whole_movement() {
     let dir = TempDir::new().unwrap();
@@ -335,8 +335,10 @@ fn moving_an_image_by_more_than_four_pixels_drags_it_by_the_whole_movement() {
     let before = image_areas(&runner)[1];
 
     press_move_release(&mut runner, before.center(), (5., 0.));
+    let moved = image_areas(&runner)[1].center();
+    press_move_release(&mut runner, moved, (0., 5.));
 
-    assert_moved(image_areas(&runner)[1], before, (5., 0.));
+    assert_moved(image_areas(&runner)[1], before, (5., 5.));
 }
 
 // 選ばれていないテキストオブジェクトを押して、画面で4px以内だけ動かして離すと、クリックと同じで、枠は動かず、押した所にカーソルが置かれる。
@@ -409,4 +411,36 @@ fn clicking_an_unselected_image_outside_the_sheet_clears_the_selection() {
     click(&mut runner, outside);
 
     assert!(frame_areas(&runner).is_empty());
+}
+
+// 縮めて表示された台紙でも、クリックとみなす4pxは、画面の上の距離である。台紙の上では4pxより長く動いても、画面で4px以内なら、画像は動かない。
+#[test]
+fn click_slop_is_measured_on_the_screen_on_a_shrunk_sheet() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (2400, 1600));
+    let sheet = sheet_area(&runner);
+    let file = plain_png(dir.path(), "red.png", 200, RED);
+    drop_files(&mut runner, &[file], sheet.center());
+    let before = image_areas(&runner)[0];
+    assert!(before.width < 150., "{before:?}");
+
+    press_move_release(&mut runner, before.center(), (3., 2.));
+
+    assert_moved(image_areas(&runner)[0], before, (0., 0.));
+}
+
+// 台紙のまわりの表示の範囲を、右のボタンで押しても、選択は外れない。
+#[test]
+fn right_button_around_the_sheet_keeps_the_selection() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_two_images(&dir);
+    let selected = image_areas(&runner)[1];
+    let sheet = sheet_area(&runner);
+    let around = (sheet.left / 2., sheet.center().1);
+
+    send_right_button(&mut runner, MouseEventName::MouseDown, around);
+    send_right_button(&mut runner, MouseEventName::MouseUp, around);
+    settle(&mut runner);
+
+    assert_selected(&runner, selected);
 }
