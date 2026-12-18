@@ -32,4 +32,4 @@ linker = "rust-lld.exe"
 #
 # `[/\\]` in the pattern: the paths have backslashes on Windows.
 [alias]
-cov = 'llvm-cov --no-rustc-wrapper --no-cfg-coverage -p drawing-function-api -p drawing-function-host -p drawing-function-sdk -p drawing-function-build -p drawing-function-sdk-macros -p drawing-function-preview -p sss-zine-core -p sss-zine-infra -p sss-zine-dispatcher -p sss-zine-ui -p sss-zine --ignore-filename-regex sss-zine[/\\]src[/\\]main\.rs$|sss-zine[/\\]src[/\\]mac_menu\.rs$|sss-zine-ui[/\\]src[/\\]os_dialog\.rs$|sss-zine-infra[/\\]src[/\\]file_manager\.rs$ --fail-under-lines 90'
+cov = 'llvm-cov --no-rustc-wrapper --no-cfg-coverage -p drawing-function-api -p drawing-function-host -p drawing-function-sdk -p drawing-function-build -p drawing-function-sdk-macros -p drawing-function-preview -p color-picker -p sss-zine-core -p sss-zine-infra -p sss-zine-dispatcher -p sss-zine-ui -p sss-zine --ignore-filename-regex sss-zine[/\\]src[/\\]main\.rs$|sss-zine[/\\]src[/\\]mac_menu\.rs$|sss-zine-ui[/\\]src[/\\]os_dialog\.rs$|sss-zine-infra[/\\]src[/\\]file_manager\.rs$ --fail-under-lines 90'

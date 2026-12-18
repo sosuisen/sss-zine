@@ -7,6 +7,8 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+# The color panel of the color fields, the same as in the app.
+color-picker = { path = "../color-picker" }
 drawing-function-api = { path = "../drawing-function-api" }
 drawing-function-sdk = { path = "../drawing-function-sdk" }
 freya = { version = "0.5.4", features = ["engine"] }

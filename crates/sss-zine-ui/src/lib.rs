@@ -11,8 +11,6 @@ mod background_image_dialog;
 mod blend_menu;
 mod clock;
 mod color_code;
-mod color_history;
-mod color_panel;
 mod color_swatch;
 mod confirm_leave_dialog;
 mod drawing_menu;
@@ -29,7 +27,6 @@ mod format_dialog;
 mod icon_button;
 mod look_field;
 mod menu_bar;
-mod mouse_focus;
 mod object_look;
 mod object_options;
 mod object_panel;
@@ -43,7 +40,6 @@ mod sheet_png;
 mod sheet_settings;
 mod sheet_size_dialog;
 mod sheet_view;
-mod shown_text;
 mod spacing_fields;
 mod startup_dialog;
 mod text_color_field;
@@ -52,6 +48,7 @@ mod text_target;
 mod toolbar;
 mod window_frame;
 
+use color_picker::{ColorHistory, is_save_key};
 use freya::prelude::*;
 use std::{
     cell::{Cell, RefCell},
@@ -66,7 +63,6 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 pub use app_exit::AppExit;
 use app_settings_dialog::AppSettingsDialog;
 pub use clock::Clock;
-use color_history::ColorHistory;
 use drawing_options::DrawingOptionsPlace;
 #[cfg(feature = "testing")]
 pub use drawing_picture::{bitmap_draws, direct_paints, svg_reads};
@@ -140,7 +136,7 @@ pub fn root(
         asking_path,
         app_settings: is_app_settings,
     });
-    ColorHistory::provide(store, dispatcher);
+    provide_color_history(store, dispatcher);
     OpenMenus::provide();
     window_frame::use_kept_window_size(store, dispatcher);
     use_hook(|| close_guard.guard_close(move || close_requested(store, dispatcher)));
@@ -291,10 +287,30 @@ fn close_requested(mut store: State<Store>, dispatcher: State<Dispatcher>) -> Cl
     CloseDecision::KeepOpen
 }
 
-pub(crate) fn is_save_key(event: &KeyboardEventData) -> bool {
-    event.modifiers.contains(Modifiers::ctrl_or_meta())
-        && !event.modifiers.shift()
-        && matches!(&event.key, Key::Character(letter) if letter.eq_ignore_ascii_case("s"))
+// The panel has a place for each color of the history that the model keeps.
+const _: () = assert!(color_picker::HISTORY_LIMIT == sss_zine_core::COLOR_HISTORY_LIMIT);
+
+fn provide_color_history(store: State<Store>, dispatcher: State<Dispatcher>) {
+    use_hook(|| {
+        ColorHistory::new(
+            move || {
+                let model = store.read();
+                model
+                    .model()
+                    .color_history()
+                    .iter()
+                    .map(|&color| rgb::color_of(color))
+                    .collect()
+            },
+            move |color| {
+                let mut store = store;
+                let used = ModelEvent::ColorUsed(rgb::rgb_of(color));
+                let effects = dispatcher.peek().dispatch(&mut store.write(), used);
+                debug_assert!(effects.is_empty());
+            },
+        )
+    })
+    .provide();
 }
 
 fn press_menu_item(
