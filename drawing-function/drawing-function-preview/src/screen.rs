@@ -19,7 +19,7 @@ const FRAME_MARGIN: f32 = 12.;
 const GROUND_COLOR: (u8, u8, u8) = (232, 232, 232);
 const FRAME_LINE_COLOR: (u8, u8, u8) = (120, 120, 120);
 const KEEP: &str = "Keep the ratio";
-const STRETCH: &str = "Free size";
+const FREE_SIZE: &str = "Free size";
 const HANDLE_SIZE: f32 = 8.;
 const SIZE_LABEL_GAP: f32 = 6.;
 const SIZE_LABEL_BAND: f32 = 32.;
@@ -40,7 +40,7 @@ pub fn screen(plugin: &Plugin, exporter: Option<&Exporter>) -> impl IntoElement 
     ColorHistory::use_in_memory().provide();
     let place = Place {
         size: use_state(|| (0., 0.)),
-        stretched_size: use_state(|| FILL),
+        free_size: use_state(|| FILL),
         drag: use_state(|| None),
     };
     let keeps_ratio = use_state(|| true);
@@ -48,7 +48,7 @@ pub fn screen(plugin: &Plugin, exporter: Option<&Exporter>) -> impl IntoElement 
         let plugin = plugin.clone();
         move || {
             let frame = (!keeps_ratio())
-                .then(|| stretched_frame_size((place.size)(), (place.stretched_size)(), scale()));
+                .then(|| free_frame_size((place.size)(), (place.free_size)(), scale()));
             plugin.draw(&texts.read(), frame)
         }
     });
@@ -195,7 +195,7 @@ fn problems(outcome: &Outcome, fields: &[Field]) -> Vec<String> {
 }
 
 fn frame_choice(mut keeps_ratio: State<bool>, mut place: Place) -> impl IntoElement {
-    let labels = [(true, KEEP), (false, STRETCH)].map(|(keeps, text)| ChoiceItem {
+    let labels = [(true, KEEP), (false, FREE_SIZE)].map(|(keeps, text)| ChoiceItem {
         value: keeps.to_string(),
         label: text.to_owned(),
     });
@@ -207,19 +207,19 @@ fn frame_choice(mut keeps_ratio: State<bool>, mut place: Place) -> impl IntoElem
             let keeps = value == true.to_string();
             if !keeps && keeps_ratio() {
                 place
-                    .stretched_size
+                    .free_size
                     .set(fitted(FILL, *place.size.peek(), scale()));
             }
             keeps_ratio.set_if_modified(keeps);
         }))
 }
 
-// The states of the place of the picture: its size, the size of the stretched frame, and
+// The states of the place of the picture: its size, the size of the free size frame, and
 // the drag of a handle of that frame.
 #[derive(Clone, Copy)]
 struct Place {
     size: State<(f32, f32)>,
-    stretched_size: State<(f32, f32)>,
+    free_size: State<(f32, f32)>,
     drag: State<Option<Drag>>,
 }
 
@@ -271,7 +271,7 @@ fn fitted(wanted: (f32, f32), place: (f32, f32), scale: f32) -> (f32, f32) {
     frame(place, Shape::Size(wanted), scale).map_or(wanted, |frame| (frame.width, frame.height))
 }
 
-fn stretched_frame_size(place: (f32, f32), wanted: (f32, f32), scale: f32) -> FrameSize {
+fn free_frame_size(place: (f32, f32), wanted: (f32, f32), scale: f32) -> FrameSize {
     let side = |length: f32| {
         ((f64::from(length) * 100.).round() / 100.)
             .clamp(limits::FRAME_SIZE_MIN, limits::FRAME_SIZE_MAX)
@@ -338,7 +338,7 @@ fn picture_place(
 ) -> impl IntoElement {
     let Place {
         mut size,
-        mut stretched_size,
+        mut free_size,
         mut drag,
     } = place;
     let framed = match outcome {
@@ -350,7 +350,7 @@ fn picture_place(
             if keeps_ratio {
                 Shape::Ratio(svg_size.width / svg_size.height)
             } else {
-                Shape::Size(stretched_size())
+                Shape::Size(free_size())
             },
             scale(),
         )
@@ -367,13 +367,13 @@ fn picture_place(
         .on_sized(move |event: Event<SizedEventData>| {
             let new_size = (event.area.width(), event.area.height());
             size.set_if_modified(new_size);
-            let wanted = *stretched_size.peek();
-            stretched_size.set_if_modified(fitted(wanted, new_size, scale()));
+            let wanted = *free_size.peek();
+            free_size.set_if_modified(fitted(wanted, new_size, scale()));
         })
         .on_global_pointer_move(move |event: Event<PointerEventData>| {
             if let Some(drag) = *drag.peek() {
                 let wanted = drag.size_at(event.global_location());
-                stretched_size.set_if_modified(fitted(wanted, *size.peek(), scale()));
+                free_size.set_if_modified(fitted(wanted, *size.peek(), scale()));
             }
         })
         .on_global_pointer_up(move |_| drag.set_if_modified(None))

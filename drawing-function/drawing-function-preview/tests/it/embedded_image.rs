@@ -18,8 +18,8 @@ const FRAME_LEFT: f32 = 12.;
 const FRAME_WIDTH: f32 = 576.;
 const KEPT_FRAME_TOP: f32 = 176.;
 const KEPT_FRAME_HEIGHT: f32 = 288.;
-const STRETCHED_FRAME_TOP: f32 = 12.;
-const STRETCHED_FRAME_HEIGHT: f32 = 616.;
+const FREE_SIZE_FRAME_TOP: f32 = 12.;
+const FREE_SIZE_FRAME_HEIGHT: f32 = 616.;
 
 const RED_AND_BLUE: u8 = 0;
 const OVER_THE_LIMIT: u8 = 1;
@@ -201,8 +201,8 @@ fn in_kept_frame(x: f32, y: f32) -> (f32, f32) {
     )
 }
 
-fn press_stretch(runner: &mut TestingRunner) {
-    let stretch = runner
+fn press_free_size(runner: &mut TestingRunner) {
+    let free_size = runner
         .find(|node, element| {
             Label::try_downcast(element)
                 .is_some_and(|label| label.text == "Free size")
@@ -211,10 +211,10 @@ fn press_stretch(runner: &mut TestingRunner) {
                     (f64::from(area.center().x), f64::from(area.center().y))
                 })
         })
-        .expect("missing the stretch button");
-    runner.press_cursor(stretch);
+        .expect("missing the free size button");
+    runner.press_cursor(free_size);
     runner.sync_and_update();
-    runner.release_cursor(stretch);
+    runner.release_cursor(free_size);
     runner.poll(Duration::from_millis(10), Duration::from_millis(300));
 }
 
@@ -238,12 +238,12 @@ fn an_embedded_png_is_drawn_where_the_svg_places_it_in_the_frame() {
 fn an_embedded_image_stretches_with_the_frame() {
     let mut runner = show::<Embedded<RED_AND_BLUE>>();
 
-    press_stretch(&mut runner);
+    press_free_size(&mut runner);
 
     let at = |x: f32, y: f32| {
         (
             FRAME_LEFT + FRAME_WIDTH * x,
-            STRETCHED_FRAME_TOP + STRETCHED_FRAME_HEIGHT * y,
+            FREE_SIZE_FRAME_TOP + FREE_SIZE_FRAME_HEIGHT * y,
         )
     };
     for y in [0.03, 0.47] {
