@@ -266,7 +266,7 @@ fn scale() -> f32 {
     *Platform::get().current_window().scale_factor.read() as f32
 }
 
-// `wanted`, made to fit the frame in `place`.
+// The size `wanted`, made to fit the frame in `place`.
 fn fitted(wanted: (f32, f32), place: (f32, f32), scale: f32) -> (f32, f32) {
     frame(place, Shape::Size(wanted), scale).map_or(wanted, |frame| (frame.width, frame.height))
 }
