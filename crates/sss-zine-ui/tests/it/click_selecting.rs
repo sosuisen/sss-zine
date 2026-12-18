@@ -372,3 +372,41 @@ fn small_movement_on_the_grab_area_of_a_text_moves_nothing() {
     assert_moved(frame_areas(&runner)[0], frame, (0., 0.));
     assert_eq!(shown_texts(&runner)[0].cursor, cursor);
 }
+
+fn hanging_off_point(runner: &mut TestingRunner, image: usize) -> (f32, f32) {
+    let sheet = sheet_area(runner);
+    let from = image_areas(runner)[image].center();
+    drag(runner, from, (sheet.left, from.1));
+    let area = image_areas(runner)[image];
+    assert!(area.left + 10. < sheet.left, "{area:?} {sheet:?}");
+    (area.left + 5., area.center().1)
+}
+
+// 選んでいる画像の、台紙からはみ出した所をクリックしても、選択は外れない。そこを押してドラッグすると、画像が動く。
+#[test]
+fn pressing_the_selected_image_outside_the_sheet_keeps_and_drags_it() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_two_images(&dir);
+    let outside = hanging_off_point(&mut runner, 1);
+
+    click(&mut runner, outside);
+    let before = image_areas(&runner)[1];
+    assert_selected(&runner, before);
+    drag(&mut runner, outside, (outside.0 + 30., outside.1 + 20.));
+
+    assert_moved(image_areas(&runner)[1], before, (30., 20.));
+}
+
+// 選ばれていない画像の、台紙からはみ出した所をクリックすると、その画像は選ばれず、選択が外れる。
+#[test]
+fn clicking_an_unselected_image_outside_the_sheet_clears_the_selection() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_two_images(&dir);
+    let outside = hanging_off_point(&mut runner, 1);
+    click_item(&mut runner, 1);
+    assert_selected(&runner, image_areas(&runner)[0]);
+
+    click(&mut runner, outside);
+
+    assert!(frame_areas(&runner).is_empty());
+}
