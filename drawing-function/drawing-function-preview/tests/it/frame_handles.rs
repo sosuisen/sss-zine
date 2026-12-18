@@ -3,10 +3,10 @@ use std::time::Duration;
 use freya_testing::prelude::*;
 
 use crate::{
-    sample::Framed,
+    sample::{Framed, length_color},
     screen::{
         Area, WINDOW, area_of, assert_near, click, frame_colors_of_the_picture, halves_colors,
-        label_area, picture_area, resize, show_in, show_resizable, stretch,
+        label_area, picture_area, resize, show_in, show_resizable, show_scaled, stretch,
     },
 };
 
@@ -181,4 +181,16 @@ fn stretching_again_starts_with_a_frame_that_fills_the_place() {
     stretch(&mut runner);
 
     assert_resized(frame_area(&runner), filled, (0., 0.));
+}
+
+// 場所が、枠の上限（16384px）より広くても、枠は上限で止まり、描画関数にも上限の幅が渡る。画面の倍率を0.5にして、広い場所を作る。
+#[test]
+fn the_stretched_frame_stops_at_the_upper_limit_of_a_frame() {
+    let mut runner = show_scaled::<Framed>((9000., 640.), 0.5, None);
+
+    stretch(&mut runner);
+
+    let frame = frame_area(&runner);
+    assert_near(frame.width, 16384. * 0.5);
+    assert_eq!(halves_colors(&mut runner).0, length_color(16384.));
 }
