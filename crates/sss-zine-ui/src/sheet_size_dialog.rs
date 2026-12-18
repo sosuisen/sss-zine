@@ -1,3 +1,4 @@
+use color_picker::is_field_key;
 use freya::prelude::*;
 use sss_zine_core::{
     Event as ModelEvent, RgbColor, SHEET_SIZE_PRESETS, SheetSize, SheetSizePreset,
@@ -13,7 +14,6 @@ use crate::{
     dialog_frame, dismiss_button, is_dialog_escape, message, overlay,
     rgb::{color_of, rgb_of},
     send,
-    text_editor::is_field_key,
 };
 
 const NO_PRESET: &str = "ユーザー指定値";

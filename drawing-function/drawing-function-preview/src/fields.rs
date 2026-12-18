@@ -1,5 +1,6 @@
 use std::hash::{BuildHasher, RandomState};
 
+use color_picker::ColorPanel;
 use drawing_function_api::{ChoiceItem, Field, FieldType};
 use drawing_function_sdk::Color as PluginColor;
 use freya::prelude::*;
@@ -34,13 +35,7 @@ impl Component for FieldView {
                 texts.write()[index] = text;
             }
         };
-        let mut typed = use_state(|| 0_u32);
-        let entry = Input::new(WritableSetter::new(shown, move |text: String| {
-            if *shown.peek() != text {
-                *typed.write() += 1;
-            }
-            put(text);
-        }));
+        let entry = Input::new(WritableSetter::new(shown, put));
         let control = match &self.field.field_type {
             FieldType::Integer { .. } | FieldType::Float { .. } => {
                 entry.width(Size::fill()).into_element()
@@ -48,7 +43,7 @@ impl Component for FieldView {
             FieldType::Choice { items, .. } => choice(items, &shown.read(), put),
             FieldType::Color { .. } => line(
                 entry.width(Size::px(COLOR_ENTRY_WIDTH)),
-                picker(&shown.read(), typed(), put),
+                picker(&shown.read(), put),
             ),
             FieldType::Seed { .. } => line(
                 entry.width(Size::px(SEED_ENTRY_WIDTH)),
@@ -93,7 +88,7 @@ fn line(entry: Input, beside: impl IntoElement) -> Element {
         .into_element()
 }
 
-fn picker(text: &str, typed: u32, mut put: impl FnMut(String) + 'static) -> Rect {
+fn picker(text: &str, mut put: impl FnMut(String) + 'static) -> Rect {
     let shown = PluginColor::parse(text).map_or(Color::TRANSPARENT, |color| {
         Color::from_rgb(color.red, color.green, color.blue)
     });
@@ -101,7 +96,7 @@ fn picker(text: &str, typed: u32, mut put: impl FnMut(String) + 'static) -> Rect
         .border(Border::new().fill(BORDER_COLOR).width(1.))
         .corner_radius(4.)
         .child(
-            ColorPicker::new(move |picked: Color| {
+            ColorPanel::new(shown, move |picked: Color| {
                 put(format!(
                     "{:02x}{:02x}{:02x}",
                     picked.r(),
@@ -109,8 +104,7 @@ fn picker(text: &str, typed: u32, mut put: impl FnMut(String) + 'static) -> Rect
                     picked.b()
                 ));
             })
-            .value(shown)
-            .key(typed),
+            .without_eyedropper(),
         )
 }
 

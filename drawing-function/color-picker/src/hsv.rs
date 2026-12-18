@@ -1,4 +1,4 @@
-use crate::RgbColor;
+use freya::prelude::Color;
 
 /// A color of hue, saturation and value.
 ///
@@ -25,9 +25,11 @@ impl Hsv {
     /// Returns the hue, saturation and value of the given color.
     ///
     /// A grey has the hue 0.
-    pub fn of(rgb: RgbColor) -> Self {
+    ///
+    /// The alpha of the color is ignored.
+    pub fn of(rgb: Color) -> Self {
         let [red, green, blue] =
-            [rgb.red(), rgb.green(), rgb.blue()].map(|channel| f32::from(channel) / 255.);
+            [rgb.r(), rgb.g(), rgb.b()].map(|channel| f32::from(channel) / 255.);
         let max = red.max(green).max(blue);
         let min = red.min(green).min(blue);
         let range = max - min;
@@ -59,8 +61,8 @@ impl Hsv {
         self.value
     }
 
-    /// Returns the color of red, green and blue.
-    pub fn to_rgb(self) -> RgbColor {
+    /// Returns the opaque color of red, green and blue.
+    pub fn to_rgb(self) -> Color {
         let chroma = self.value * self.saturation;
         let sector = self.hue / 60.;
         let second = chroma * (1. - (sector.rem_euclid(2.) - 1.).abs());
@@ -75,6 +77,6 @@ impl Hsv {
         let lift = self.value - chroma;
         let [red, green, blue] =
             [red, green, blue].map(|channel| ((channel + lift) * 255.).round() as u8);
-        RgbColor::new(red, green, blue)
+        Color::from_rgb(red, green, blue)
     }
 }

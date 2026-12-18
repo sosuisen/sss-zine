@@ -1,64 +1,41 @@
 use std::{cell::RefCell, rc::Rc};
 
+use color_picker::Eyedropper as SharedEyedropper;
 use freya::prelude::*;
 use skia_safe::{AlphaType, Canvas, ColorType, ImageInfo};
-use sss_zine_core::RgbColor;
 
-use crate::{
-    floating_dialog::LAYER as DIALOG_LAYER,
-    format_dialog::{DISABLED_TEXT_COLOR, IDLE_COLOR, SELECTED_COLOR},
-    icon_button::{Icon, icon},
-    location_of,
-    mouse_focus::let_go_after_a_mouse_press,
-};
+use crate::{floating_dialog::LAYER as DIALOG_LAYER, location_of};
 
-const EYEDROPPER: &str = "スポイト";
-const ICON_SIZE: f32 = 16.;
-const EDGE: (u8, u8, u8) = (190, 190, 190);
 const PICK_LAYER: i16 = DIALOG_LAYER - 1;
-
-struct Session {
-    user: usize,
-    on_take: EventHandler<RgbColor>,
-}
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct Eyedropper {
-    session: State<Option<Session>>,
-    hovered: State<Option<RgbColor>>,
+    shared: SharedEyedropper,
     sight: State<Sight>,
 }
 
 impl Eyedropper {
     pub(crate) fn new() -> Self {
         Self {
-            session: use_state(|| None),
-            hovered: use_state(|| None),
+            shared: SharedEyedropper::use_new(),
             sight: use_state(Sight::default),
         }
     }
 
     pub(crate) fn provide(self) -> Self {
+        let _ = self.shared.provide();
         use_provide_context(move || self)
     }
 
     pub(crate) fn is_picking(self) -> bool {
-        self.session.read().is_some()
-    }
-
-    fn take(mut self, color: RgbColor) {
-        let session = self.session.write().take();
-        self.hovered.set_if_modified(None);
-        if let Some(session) = session {
-            session.on_take.call(color);
-        }
+        self.shared.is_picking()
     }
 
     pub(crate) fn pick_layer(self, sheet: Option<Area>) -> Option<Rect> {
         let sight = self.sight.peek().clone();
         sight.forget();
         let (watcher, hoverer, taker) = (sight.clone(), sight.clone(), sight);
-        let mut hovered = self.hovered;
+        let shared = self.shared;
         self.is_picking().then(|| {
             rect()
                 .layer(PICK_LAYER)
@@ -70,9 +47,9 @@ impl Eyedropper {
                     watcher.look(context, sheet);
                 }))
                 .on_pointer_move(move |event: Event<PointerEventData>| {
-                    hovered.set_if_modified(hoverer.color_at(location_of(&event)));
+                    shared.hover(hoverer.color_at(location_of(&event)));
                 })
-                .on_pointer_leave(move |_| hovered.set_if_modified(None))
+                .on_pointer_leave(move |_| shared.hover(None))
                 .on_pointer_down(move |event: Event<PointerEventData>| {
                     event.stop_propagation();
                     event.prevent_default();
@@ -80,67 +57,10 @@ impl Eyedropper {
                         return;
                     }
                     if let Some(color) = taker.color_at(location_of(&event)) {
-                        self.take(color);
+                        shared.take(color);
                     }
                 })
         })
-    }
-}
-
-#[derive(Clone, Copy)]
-pub(crate) struct PanelEyedropper {
-    shared: Option<Eyedropper>,
-    user: usize,
-}
-
-impl PanelEyedropper {
-    pub(crate) fn use_for_panel() -> Self {
-        Self {
-            shared: use_try_consume::<Eyedropper>(),
-            user: use_id::<Eyedropper>(),
-        }
-    }
-
-    fn uses(self, session: &Option<Session>) -> bool {
-        session
-            .as_ref()
-            .is_some_and(|session| session.user == self.user)
-    }
-
-    fn state(self) -> Option<bool> {
-        self.shared.map(|shared| self.uses(&shared.session.read()))
-    }
-
-    fn is_on(self) -> bool {
-        self.state() == Some(true)
-    }
-
-    pub(crate) fn shown(self, value: RgbColor) -> RgbColor {
-        self.shared
-            .filter(|_| self.is_on())
-            .and_then(|shared| *shared.hovered.read())
-            .unwrap_or(value)
-    }
-
-    pub(crate) fn toggle(self, on_take: EventHandler<RgbColor>) {
-        if let Some(mut shared) = self.shared {
-            let is_on = self.uses(&shared.session.peek());
-            shared.session.set((!is_on).then_some(Session {
-                user: self.user,
-                on_take,
-            }));
-            shared.hovered.set_if_modified(None);
-        }
-    }
-
-    pub(crate) fn stop(self) {
-        let user = self
-            .shared
-            .filter(|shared| self.uses(&shared.session.peek()));
-        if let Some(mut shared) = user {
-            shared.session.set(None);
-            shared.hovered.set_if_modified(None);
-        }
     }
 }
 
@@ -163,7 +83,7 @@ impl Sight {
         }
     }
 
-    fn color_at(&self, at: (f32, f32)) -> Option<RgbColor> {
+    fn color_at(&self, at: (f32, f32)) -> Option<Color> {
         self.0.borrow().as_ref()?.color_at(at)
     }
 }
@@ -203,7 +123,7 @@ impl Seen {
             })
     }
 
-    fn color_at(&self, at: (f32, f32)) -> Option<RgbColor> {
+    fn color_at(&self, at: (f32, f32)) -> Option<Color> {
         let x = (at.0 * self.scale).floor() as i32 - self.left;
         let y = (at.1 * self.scale).floor() as i32 - self.top;
         if !(0..self.width).contains(&x) || !(0..self.height).contains(&y) {
@@ -211,52 +131,8 @@ impl Seen {
         }
         let start = usize::try_from((y * self.width + x) * 4).ok()?;
         let pixel = self.pixels.get(start..start + 3)?;
-        Some(RgbColor::new(pixel[0], pixel[1], pixel[2]))
+        Some(Color::from_rgb(pixel[0], pixel[1], pixel[2]))
     }
-}
-
-pub(crate) fn eyedropper_button(
-    dropper: PanelEyedropper,
-    focus: AccessibilityId,
-    on_press: impl Fn() + 'static,
-) -> TooltipContainer {
-    let state = dropper.state();
-    let is_enabled = state.is_some();
-    let is_on = state == Some(true);
-    let (background, color) = match state {
-        None => (IDLE_COLOR, DISABLED_TEXT_COLOR),
-        Some(true) => (SELECTED_COLOR, (255, 255, 255)),
-        Some(false) => (IDLE_COLOR, (0, 0, 0)),
-    };
-    TooltipContainer::new(Tooltip::new_text(EYEDROPPER)).child(
-        rect()
-            .a11y_id(focus)
-            .a11y_role(AccessibilityRole::Button)
-            .a11y_alt(EYEDROPPER)
-            .a11y_enabled(is_enabled)
-            .a11y_focusable(is_enabled)
-            .a11y_builder(move |node| node.set_toggled(is_on.into()))
-            .padding(4.)
-            .corner_radius(4.)
-            .background(background)
-            .border(
-                Border::new()
-                    .fill(if focus.is_focused() {
-                        SELECTED_COLOR
-                    } else {
-                        EDGE
-                    })
-                    .width(1.)
-                    .alignment(BorderAlignment::Inner),
-            )
-            .maybe(is_enabled, |el| {
-                el.on_press(move |event: Event<PressEventData>| {
-                    let_go_after_a_mouse_press(&event);
-                    on_press();
-                })
-            })
-            .child(icon(Icon::Eyedropper, ICON_SIZE).color(color)),
-    )
 }
 
 #[cfg(feature = "testing")]
