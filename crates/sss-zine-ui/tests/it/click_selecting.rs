@@ -187,6 +187,27 @@ fn clicking_an_unselected_text_selects_it_and_puts_the_caret_where_clicked() {
     assert_eq!(text.cursor, Some(1));
 }
 
+// 選ばれていないテキストオブジェクトを押したあと、カーソルが同じ所で動いたと伝えられても、離せばクリックと同じく、押した所にカーソルが置かれる。
+#[test]
+fn moving_to_the_pressed_point_still_puts_the_caret_on_release() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_unselected_text(&dir);
+    let area = shown_texts(&runner)[0].area;
+    let at = (area.left + 1., area.center().1);
+
+    runner.press_cursor(point(at));
+    runner.sync_and_update();
+    runner.move_cursor(point(at));
+    runner.sync_and_update();
+    runner.release_cursor(point(at));
+    runner.sync_and_update();
+    type_characters(&mut runner, "a");
+
+    let text = &shown_texts(&runner)[0];
+    assert_eq!(text.characters, "aテキスト");
+    assert_moved(text.area, area, (0., 0.));
+}
+
 // 選ばれていないテキストオブジェクトを押して、そのままドラッグすると、文字は選ばれずに、テキストオブジェクトが選ばれて、ドラッグした分だけ動く。
 #[test]
 fn dragging_an_unselected_text_moves_its_frame_without_selecting_characters() {
