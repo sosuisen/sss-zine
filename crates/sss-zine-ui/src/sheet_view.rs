@@ -7,7 +7,7 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::color_panel::ColorFocuses;
 use crate::{
-    Clock, FileDialogs, FontFamilies, NewSheet,
+    Clock, FileDialogs, FontFamilies, NewSheet, OpenMenus,
     background_image_dialog::BackgroundImageDialog,
     confirm_leave_dialog::ConfirmLeaveDialog,
     drawing_menu::use_shape_menu_state,
@@ -69,9 +69,7 @@ impl Component for SheetView {
     }
 
     fn render(&self) -> impl IntoElement {
-        let store = self.store;
-        let dispatcher = self.dispatcher;
-        let dialogs = self.dialogs;
+        let (store, dispatcher, dialogs) = (self.store, self.dispatcher, self.dialogs);
         let sheet_origin = use_state(|| None::<(f32, f32)>);
         let is_file_over = use_state(|| false);
         let handles = use_hook(ImageHandles::default);
@@ -112,6 +110,7 @@ impl Component for SheetView {
             display_scale,
             editing,
             eyedropper: self.eyedropper.provide(),
+            menus: use_consume::<OpenMenus>(),
         };
 
         rect()
@@ -401,6 +400,7 @@ struct SheetViewState {
     display_scale: State<f64>,
     editing: TextEditing,
     eyedropper: Eyedropper,
+    menus: OpenMenus,
 }
 
 #[derive(Clone, Copy)]
@@ -477,7 +477,7 @@ impl SheetViewState {
     }
 
     fn on_pointer_down(mut self, event: &Event<PointerEventData>) {
-        if !event.is_primary() {
+        if !event.is_primary() || self.menus.is_any_open() {
             return;
         }
         let Some(point) = self.pointer_on_sheet(event) else {
@@ -534,7 +534,7 @@ impl SheetViewState {
     }
 
     fn on_backdrop_down(mut self, event: &Event<PointerEventData>) {
-        if !event.is_primary() {
+        if !event.is_primary() || self.menus.is_any_open() {
             return;
         }
         if let Some(mut selected) = self.dispatcher.peek().selected(&mut self.store.write()) {

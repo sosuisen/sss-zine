@@ -1,7 +1,7 @@
 use freya::prelude::*;
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::{FileDialogs, MenuCommand, NewSheet, PressedInside, press_menu_item};
+use crate::{FileDialogs, MenuCommand, NewSheet, PressedInside, press_menu_item, use_open_menu};
 
 const FILE: &str = "ファイル";
 const BAR_TEXT: (u8, u8, u8) = (255, 255, 255);
@@ -30,6 +30,7 @@ pub(crate) struct FileMenu {
 impl Component for FileMenu {
     fn render(&self) -> impl IntoElement {
         let mut is_open = self.is_open;
+        use_open_menu(*is_open.read());
         let inside = use_hook(PressedInside::default);
         let has_unsaved_changes = self.store.read().model().has_unsaved_changes();
         let actions = Actions {
