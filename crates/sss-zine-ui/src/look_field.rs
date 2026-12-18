@@ -1,12 +1,9 @@
+use color_picker::{is_field_key, use_shown_text};
 use freya::prelude::*;
 use sss_zine_core::{Object, ObjectId, Opacity, Rotation, SelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::{
-    sample_width::{FIELD_SIDE_PADDING, hidden_label, widest_sample_space},
-    shown_text::use_shown_text,
-    text_editor::is_field_key,
-};
+use crate::sample_width::{FIELD_SIDE_PADDING, hidden_label, widest_sample_space};
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum LookValue {

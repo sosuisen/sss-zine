@@ -1,3 +1,4 @@
+use color_picker::{ColorPanel, is_field_key, use_shown_text};
 use drawing_function_api::{ChoiceItem, Field, FieldType, Value};
 use freya::prelude::*;
 use sss_zine_core::{
@@ -8,14 +9,13 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
     FileDialogs,
-    color_panel::ColorPanel,
     drawing_menu::{drawing_name, function_of},
     floating_dialog::{DialogPlace, floating_dialog},
     object_options::ObjectOptions,
     objects::SELECTION_COLOR,
-    random_number, send_to_drawing,
-    shown_text::use_shown_text,
-    text_editor::is_field_key,
+    random_number,
+    rgb::{color_of, rgb_of},
+    send_to_drawing,
 };
 
 const TITLE: &str = "描画オプション";
@@ -325,7 +325,8 @@ fn color(key: (ObjectId, bool), name: &str, value: &Value, sender: ValueSender) 
         .a11y_role(AccessibilityRole::Button)
         .a11y_alt(name.to_owned())
         .child(
-            ColorPanel::new(shown, move |picked: RgbColor| {
+            ColorPanel::new(color_of(shown), move |picked: Color| {
+                let picked = rgb_of(picked);
                 sender.send(Value::Color(picked.to_hex()[1..].to_uppercase()));
             })
             .key(key),

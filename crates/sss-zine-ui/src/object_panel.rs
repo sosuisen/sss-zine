@@ -1,5 +1,6 @@
 use std::time::{Duration, Instant};
 
+use color_picker::let_go_after_a_mouse_press;
 use freya::{
     elements::image::{Image, ImageHandle},
     prelude::*,
@@ -10,7 +11,6 @@ use sss_zine_core::{
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::mouse_focus::let_go_after_a_mouse_press;
 use crate::{
     Clock, FileDialogs,
     background::sheet_row,

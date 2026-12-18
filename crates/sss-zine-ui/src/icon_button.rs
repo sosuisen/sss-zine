@@ -1,6 +1,5 @@
+use color_picker::let_go_after_a_mouse_press;
 use freya::prelude::*;
-
-use crate::mouse_focus::let_go_after_a_mouse_press;
 
 const ICON_SIZE: f32 = 20.;
 const BUTTON_PADDING: f32 = 6.;
@@ -23,7 +22,6 @@ pub(crate) enum Icon {
     Submenu,
     Close,
     Options,
-    Eyedropper,
 }
 
 impl Icon {
@@ -43,7 +41,6 @@ impl Icon {
             Self::Submenu => include_bytes!("../assets/icons/triangle-right.svg"),
             Self::Close => include_bytes!("../assets/icons/x.svg"),
             Self::Options => include_bytes!("../assets/icons/sliders-horizontal.svg"),
-            Self::Eyedropper => include_bytes!("../assets/icons/pipette.svg"),
         }
     }
 }

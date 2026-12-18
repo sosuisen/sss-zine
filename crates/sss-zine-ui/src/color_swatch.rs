@@ -1,9 +1,10 @@
 use std::hash::Hash;
 
+use color_picker::ColorPanel;
 use freya::prelude::*;
 use sss_zine_core::RgbColor;
 
-use crate::color_panel::ColorPanel;
+use crate::rgb::{color_of, rgb_of};
 
 const SIZE: (f32, f32) = (40., 24.);
 
@@ -25,7 +26,8 @@ pub(crate) fn color_picker(
     mut code: State<String>,
     on_pick: impl Fn(RgbColor) + 'static,
 ) -> ColorPanel {
-    ColorPanel::new(color, move |picked: RgbColor| {
+    ColorPanel::new(color_of(color), move |picked: Color| {
+        let picked = rgb_of(picked);
         code.set(picked.to_hex());
         on_pick(picked);
     })
