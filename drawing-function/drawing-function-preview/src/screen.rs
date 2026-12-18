@@ -285,7 +285,12 @@ fn frame(place: (f32, f32), shape: Shape, scale: f32) -> Option<Frame> {
     }
     let (width, height) = match shape {
         Shape::Size(wanted) => {
-            let side = |length: f32, room: f64| (f64::from(length) * scale).round().clamp(1., room);
+            let largest = (limits::FRAME_SIZE_MAX * scale).floor();
+            let side = |length: f32, room: f64| {
+                (f64::from(length) * scale)
+                    .round()
+                    .clamp(1., room.min(largest))
+            };
             (side(wanted.0, room.0), side(wanted.1, room.1))
         }
         Shape::Ratio(ratio) if ratio >= room.0 / room.1 => {
