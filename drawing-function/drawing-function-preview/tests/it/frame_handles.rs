@@ -237,3 +237,16 @@ fn the_dragged_frame_follows_the_cursor_and_keeps_one_logical_pixel_at_a_display
     let smallest = frame_area(&runner);
     assert_eq!((smallest.width, smallest.height), (2., 2.));
 }
+
+// 枠が1pxになって3つのハンドルが重なっても、右下のハンドルが上にあり、幅と高さを一緒に伸ばせる。
+#[test]
+fn the_corner_handle_is_on_top_of_the_others_on_the_smallest_frame() {
+    let mut runner = show_in::<Framed>(WINDOW);
+    stretch(&mut runner);
+    drag_handle(&mut runner, BOTTOM_RIGHT, (-1000., -1000.));
+    let smallest = frame_area(&runner);
+
+    drag_handle(&mut runner, BOTTOM_RIGHT, (100., 50.));
+
+    assert_resized(frame_area(&runner), smallest, (100., 50.));
+}
