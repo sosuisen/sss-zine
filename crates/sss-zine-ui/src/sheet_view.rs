@@ -483,7 +483,7 @@ impl SheetViewState {
         let Some(point) = self.pointer_on_sheet(event) else {
             return;
         };
-        if self.press_selected(point) {
+        if self.press_selected_text(point) {
             return;
         }
         self.send(ModelEvent::SheetPressed {
@@ -512,7 +512,7 @@ impl SheetViewState {
         }
     }
 
-    fn press_selected(mut self, point: (f32, f32)) -> bool {
+    fn press_selected_text(mut self, point: (f32, f32)) -> bool {
         let store_ref = self.store.peek();
         let model_ref = store_ref.model();
         let Some(object) = model_ref.selected_object() else {
@@ -529,10 +529,6 @@ impl SheetViewState {
                     self.drag.set(Some(Drag::Select));
                 }
                 is_inside
-            }
-            _ if object.contains(point) => {
-                self.start_move(object, point);
-                true
             }
             _ => false,
         }
