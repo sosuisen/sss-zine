@@ -6,6 +6,7 @@ use crate::{
     CONTROL_BORDER_COLOR, PressedInside,
     font_family_menu::{CURRENT_ROW_COLOR, ListRoom, ROW_HEIGHT},
     sample_width::{hidden_label, line_sample_space, widest_sample_space},
+    use_open_menu,
 };
 
 const SIDE_PADDING: f32 = 10.;
@@ -34,6 +35,7 @@ impl Component for BlendMenu {
     fn render(&self) -> impl IntoElement {
         let (focus, selected) = (self.focus, self.selected);
         let is_focused = use_focus(focus)().is_focused();
+        use_open_menu(is_focused);
         let inside = use_hook(PressedInside::default);
         let mut button_span = use_state(|| None::<(f32, f32)>);
         let width = use_state(|| 0.);

@@ -35,6 +35,7 @@ mod save_as;
 mod saving;
 mod scrolling;
 mod selection;
+mod sheet_pressing;
 mod sheet_resizing;
 mod sheet_size;
 mod text;

@@ -214,7 +214,7 @@ fn failed_second_draw_of_an_add_adds_the_drawing_with_the_first_svg() {
     assert_eq!(added.svg(), Some(svg(200, 100).as_str()));
 }
 
-fn add_drawing(model: &mut Model, drawn: Drawing) -> DrawingObject {
+pub(super) fn add_drawing(model: &mut Model, drawn: Drawing) -> DrawingObject {
     model.handle(Event::DrawingFunctionChosen {
         plugin: STAR.to_owned(),
         random: 7,

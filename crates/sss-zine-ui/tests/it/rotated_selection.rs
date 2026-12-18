@@ -63,10 +63,11 @@ fn dragged_frame(runner: &mut TestingRunner, from: (f32, f32), by: (f32, f32)) -
         from,
         (from.0 + by.0 * screen.scale, from.1 + by.1 * screen.scale),
     );
+    click_item(runner, 0);
     (before, frame_areas(runner)[0])
 }
 
-// 90度回した画像と描画オブジェクトは、回った形の中を押してドラッグすると、ドラッグした分だけ動く。回す前の枠にだけある所を押しても、動かない。
+// 90度回した画像と描画オブジェクトは、回った形の中を押してドラッグすると、ドラッグした分だけ動く。回す前の枠にだけある所を押しても、動かない。動いたかは、パネルで選び直した枠で確かめる。
 #[test]
 fn turned_picture_moves_when_dragged_inside_its_turned_shape() {
     for kind in [Kind::Image, Kind::Drawing] {

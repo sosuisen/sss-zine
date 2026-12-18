@@ -358,7 +358,7 @@ fn assert_uncovered_by_the_panel(runner: &TestingRunner, at: (f32, f32)) {
     assert!(!panel.contains(at), "{at:?} is under {panel:?}");
 }
 
-// 色を取る間にEscを押すと、色を取らずに状態が終わる。ボタンは押された状態でなくなり、見本は元の色に戻り、選択の枠が戻る。パネルと書式のダイアログは開いたままである。そのあと台紙の赤い画像を押しても、文字の色は変わらない。
+// 色を取る間にEscを押すと、色を取らずに状態が終わる。ボタンは押された状態でなくなり、見本は元の色に戻り、選択の枠が戻る。パネルと書式のダイアログは開いたままである。そのあと台紙の赤い画像を押すと、色は取らずに、その画像を選ぶ。
 #[test]
 fn escape_ends_the_picking_without_a_color_and_keeps_the_panel_and_the_dialog() {
     let dir = TempDir::new().unwrap();
@@ -371,11 +371,18 @@ fn escape_ends_the_picking_without_a_color_and_keeps_the_panel_and_the_dialog() 
     assert!(panel_area(&runner).is_some());
     assert!(is_dialog_shown(&runner));
     assert_picking_ended_without_a_color(&mut runner);
-    click(&mut runner, red);
     assert_eq!(input(&runner, TEXT_COLOR_CODE).text, "#000000");
+    click(&mut runner, red);
+    assert_selects(&runner, red);
 }
 
-// 色を取る間にスポイトのボタンをもう一度押すと、色を取らずに状態が終わる。パネルは開いたままである。そのあと台紙の赤い画像を押しても、文字の色は変わらない。
+fn assert_selects(runner: &TestingRunner, at: (f32, f32)) {
+    let frames = frame_areas(runner);
+    assert_eq!(frames.len(), 1, "{frames:?}");
+    assert!(frames[0].contains(at), "{frames:?} {at:?}");
+}
+
+// 色を取る間にスポイトのボタンをもう一度押すと、色を取らずに状態が終わる。パネルは開いたままである。そのあと台紙の赤い画像を押すと、色は取らずに、その画像を選ぶ。
 #[test]
 fn pressing_the_eyedropper_button_again_ends_the_picking_without_a_color() {
     let dir = TempDir::new().unwrap();
@@ -387,8 +394,9 @@ fn pressing_the_eyedropper_button_again_ends_the_picking_without_a_color() {
     assert!(!shown_eyedropper(&runner).is_on);
     assert!(panel_area(&runner).is_some());
     assert_picking_ended_without_a_color(&mut runner);
-    click(&mut runner, red);
     assert_eq!(input(&runner, TEXT_COLOR_CODE).text, "#000000");
+    click(&mut runner, red);
+    assert_selects(&runner, red);
 }
 
 // 色を取る間に台紙の外を押しても、色は取れず、状態は続き、パネルは開いたままである。そのあと台紙の赤い画像を押すと、赤が取れる。

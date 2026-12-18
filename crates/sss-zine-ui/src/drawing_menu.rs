@@ -8,7 +8,7 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 use crate::{
     FileDialogs, PressedInside, dialog_frame,
     icon_button::{Icon, IconButton, icon},
-    random_number, send, top_overlay,
+    random_number, send, top_overlay, use_open_menu,
 };
 
 const NO_FUNCTIONS: &str = "描画関数がありません";
@@ -57,6 +57,7 @@ impl Component for AddShapeMenu {
             mut is_open,
             chosen,
         } = self.state;
+        use_open_menu(*is_open.read());
         let inside = use_hook(PressedInside::default);
         let entries = entries(self.store.read().model().drawing_functions());
         let actions = Actions {

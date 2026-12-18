@@ -51,10 +51,10 @@ mod window_frame;
 use color_picker::{ColorHistory, is_save_key};
 use freya::prelude::*;
 use std::{
-    cell::Cell,
+    cell::{Cell, RefCell},
     hash::{BuildHasher, Hasher, RandomState},
     path::PathBuf,
-    rc::Rc,
+    rc::{Rc, Weak},
 };
 
 use sss_zine_core::{DrawingSelectedEvent, Event as ModelEvent, Leave, OpenFailure, ScreenEffect};
@@ -137,6 +137,7 @@ pub fn root(
         app_settings: is_app_settings,
     });
     provide_color_history(store, dispatcher);
+    OpenMenus::provide();
     window_frame::use_kept_window_size(store, dispatcher);
     use_hook(|| close_guard.guard_close(move || close_requested(store, dispatcher)));
     let screen = Screen {
@@ -546,6 +547,40 @@ fn message(text: impl Into<String>) -> Label {
         .color((200, 0, 0))
         .text_align(TextAlign::Center)
         .text(text.into())
+}
+
+type MenuFlags = Rc<RefCell<Vec<Weak<Cell<bool>>>>>;
+
+#[derive(Clone, Copy, PartialEq)]
+struct OpenMenus(State<MenuFlags>);
+
+impl OpenMenus {
+    fn provide() {
+        let menus = use_state(Rc::default);
+        use_provide_context(move || Self(menus));
+    }
+
+    fn is_any_open(self) -> bool {
+        self.0
+            .peek()
+            .borrow()
+            .iter()
+            .filter_map(Weak::upgrade)
+            .any(|is_open| is_open.get())
+    }
+}
+
+fn use_open_menu(is_open: bool) {
+    let OpenMenus(menus) = use_consume::<OpenMenus>();
+    let shown = use_hook(|| {
+        let shown = Rc::new(Cell::new(false));
+        let menus = menus.peek();
+        let mut menus = menus.borrow_mut();
+        menus.retain(|menu| menu.upgrade().is_some());
+        menus.push(Rc::downgrade(&shown));
+        shown
+    });
+    shown.set(is_open);
 }
 
 #[derive(Clone, Default)]

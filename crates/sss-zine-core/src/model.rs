@@ -476,6 +476,7 @@ impl Model {
             Event::UsageReturned(result) => return self.usage_returned(result),
             Event::DrawReturned(result) => return self.draw_returned(result),
             Event::ObjectClicked(id) => self.click_object(id),
+            Event::SheetPressed { x, y, random } => return self.press_sheet((x, y), random),
             Event::DrawingClicked { id, random } => return self.click_drawing(id, random),
             Event::ObjectReordered { id, to } => self.reorder_object(id, to),
             Event::ObjectDeleted(id) => self.delete_object(id),
@@ -1080,6 +1081,39 @@ impl Model {
             position: Some((position.0 - dx, position.1 - dy)),
             ..chosen
         });
+    }
+
+    fn press_sheet(&mut self, point: (f32, f32), random: u32) -> Vec<Effect> {
+        let sheet = self
+            .sheet
+            .as_ref()
+            .expect("contract: SheetPressed must not arrive before the sheet is made");
+        if self
+            .selected_object()
+            .is_some_and(|object| object.contains(point))
+        {
+            return Vec::new();
+        }
+        let pressed = sheet
+            .objects
+            .iter()
+            .rev()
+            .find(|object| object.contains(point))
+            .map(|object| (object.id(), matches!(object, Object::Drawing(_))));
+        match pressed {
+            Some((id, true)) => self.click_drawing(id, random),
+            Some((id, false)) => {
+                self.click_object(id);
+                Vec::new()
+            }
+            None => {
+                if self.selection != Selection::NoSelection {
+                    self.select(Selection::NoSelection);
+                    self.artist_acted();
+                }
+                Vec::new()
+            }
+        }
     }
 
     fn click_object(&mut self, id: ObjectId) {
