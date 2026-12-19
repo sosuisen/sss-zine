@@ -1,5 +1,7 @@
 use crate::ObjectId;
-use drawing_function_api::{Argument, Field, SvgSize, ValidationError, Value};
+use drawing_function_api::{
+    Argument, Field, Localized, SvgSize, ValidationError, Value, localized_text,
+};
 
 /// A plugin that was in the folder of the drawing functions when the app started.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -13,26 +15,38 @@ pub struct DrawingFunction {
 /// The metadata of a plugin, for the person.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DrawingFunctionMetadata {
-    /// The name of the drawing function.
-    pub name: String,
-    /// The description of the drawing function. It can be empty.
-    pub description: String,
+    /// The name of the drawing function in each language. It is not empty.
+    pub name: Vec<Localized>,
+    /// The description of the drawing function in each language. It can be empty.
+    pub description: Vec<Localized>,
 }
 
 impl DrawingFunction {
-    /// Returns the name in the menu.
+    /// Returns the name in the menu, in the language `language`.
     ///
-    /// It is the name in the metadata. Without metadata, it is the file name of the plugin
-    /// without the extension `.wasm`, as [`without_plugin_extension`] gives it.
+    /// It is the name in the metadata, picked by [`localized_text`]. Without metadata, it is
+    /// the file name of the plugin without the extension `.wasm`, as
+    /// [`without_plugin_extension`] gives it.
     #[must_use]
-    pub fn menu_name(&self) -> &str {
+    pub fn menu_name(&self, language: &str) -> &str {
         match &self.metadata {
-            Some(metadata) => &metadata.name,
+            Some(metadata) => localized_text(&metadata.name, language).unwrap_or_default(),
             None => {
                 let file_name = self.plugin.rsplit('/').next().unwrap_or(&self.plugin);
                 without_plugin_extension(file_name)
             }
         }
+    }
+
+    /// Returns the description in the language `language`, picked by [`localized_text`].
+    ///
+    /// It is empty when the plugin has no description or no metadata.
+    #[must_use]
+    pub fn description(&self, language: &str) -> &str {
+        self.metadata
+            .as_ref()
+            .and_then(|metadata| localized_text(&metadata.description, language))
+            .unwrap_or_default()
     }
 }
 
