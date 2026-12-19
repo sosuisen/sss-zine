@@ -18,8 +18,14 @@ fn put(settings: &Path, location: &str, bytes: &[u8]) {
 
 fn probe_metadata() -> Option<DrawingFunctionMetadata> {
     Some(DrawingFunctionMetadata {
-        name: "Probe".to_owned(),
-        description: "Does what the test asks for.".to_owned(),
+        name: vec![
+            Localized::new("en", "Probe"),
+            Localized::new("ja", "プローブ"),
+        ],
+        description: vec![
+            Localized::new("en", "Does what the test asks for."),
+            Localized::new("ja", "テストが求めることをします。"),
+        ],
     })
 }
 
@@ -30,7 +36,7 @@ fn read(infra: &Infra) -> Vec<DrawingFunction> {
     }
 }
 
-// フォルダーを読むと、`drawing-functions`の中の`.wasm`のファイルが、サブフォルダーの中のものも含めて、場所の順に並ぶ。場所は、`/`で区切った相対パスである。各項目は、メタデータの名前と説明を持つ。
+// フォルダーを読むと、`drawing-functions`の中の`.wasm`のファイルが、サブフォルダーの中のものも含めて、場所の順に並ぶ。場所は、`/`で区切った相対パスである。各項目は、メタデータのすべての言語の名前と説明を持つ。
 #[test]
 fn reading_lists_the_plugins_in_the_folder_and_its_subfolders() {
     let dir = TempDir::new().unwrap();

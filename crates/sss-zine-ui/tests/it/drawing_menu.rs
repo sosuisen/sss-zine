@@ -4,6 +4,7 @@ use freya::prelude::{AccessibilityRole, Key, NamedKey};
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
+use super::drawing_options::choose_language;
 use super::format_spacing::dialog_area;
 use super::sheet_view::{
     Area, area_of, label_area, named_areas, painted_color, sheet_area, show_sheet,
@@ -16,7 +17,11 @@ const ADD_TEXT: &str = "テキストを追加";
 pub(super) const PANEL: &str = "オブジェクトパネル";
 
 fn add_shape_button(runner: &TestingRunner) -> Area {
-    label_area(runner, |text| text == ADD_SHAPE).expect("missing the add shape button")
+    add_shape_button_named(runner, ADD_SHAPE)
+}
+
+fn add_shape_button_named(runner: &TestingRunner, name: &str) -> Area {
+    label_area(runner, |text| text == name).expect("missing the add shape button")
 }
 
 const TOOLBAR: &str = "ツールバー";
@@ -151,7 +156,8 @@ fn menu_and_submenu_open_below_the_add_shape_button_inside_the_window() {
 
 pub(super) const PROBE: &[u8] =
     include_bytes!("../../../../drawing-function/drawing-function-host/tests/plugins/probe.wasm");
-pub(super) const PROBE_NAME: &str = "Probe";
+pub(super) const PROBE_NAME: &str = "プローブ";
+pub(super) const ENGLISH_PROBE_NAME: &str = "Probe";
 
 pub(super) fn put(settings_dir: &Path, location: &str, bytes: &[u8]) {
     let path = settings_dir.join("drawing-functions").join(location);
@@ -181,6 +187,36 @@ fn menu_lists_the_drawing_functions_by_their_names() {
     let broken = shown(&runner, "broken").expect("missing the file name");
     let probe = shown(&runner, PROBE_NAME).expect("missing the name in the metadata");
     assert!(broken.bottom() <= probe.top);
+}
+
+// アプリの設定で言語を英語に変えると、その場で、メニューの描画関数の名前が英語の表示名になる。並びは場所の順のままである。日本語に戻すと、日本語の表示名に戻る。
+#[test]
+fn changing_the_language_changes_the_names_in_the_menu_at_once() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "a.wasm", PROBE);
+    put(dir.path(), "broken.wasm", b"sample");
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+
+    choose_language(
+        &mut runner,
+        ["ファイル", "アプリの設定..."],
+        "English",
+        "Close",
+    );
+    let button = add_shape_button_named(&runner, "Add a shape");
+    click(&mut runner, button.center());
+
+    let probe = shown(&runner, ENGLISH_PROBE_NAME).expect("missing the English name");
+    let broken = shown(&runner, "broken").expect("missing the file name");
+    assert!(probe.bottom() <= broken.top);
+    assert!(shown(&runner, PROBE_NAME).is_none());
+
+    press_escape(&mut runner);
+    choose_language(&mut runner, ["File", "App settings..."], "日本語", "閉じる");
+    open_menu(&mut runner);
+
+    assert!(shown(&runner, PROBE_NAME).is_some());
+    assert!(shown(&runner, ENGLISH_PROBE_NAME).is_none());
 }
 
 pub(super) fn press(runner: &mut TestingRunner, text: &str) {

@@ -251,13 +251,16 @@ pub(super) fn star_function() -> DrawingFunction {
     DrawingFunction {
         plugin: STAR.to_owned(),
         metadata: Some(DrawingFunctionMetadata {
-            name: "星".to_owned(),
-            description: "星を描きます。".to_owned(),
+            name: vec![Localized::new("en", "Star"), Localized::new("ja", "星")],
+            description: vec![
+                Localized::new("en", "Draws a star."),
+                Localized::new("ja", "星を描きます。"),
+            ],
         }),
     }
 }
 
-// 読んだ描画関数の一覧を、コアが持つ。メニューの名前は、メタデータの表示名で、メタデータのないプラグインは拡張子を外したファイルの名前である。
+// 読んだ描画関数の一覧を、メタデータのすべての言語の文字とともに、コアが持つ。メニューの名前は、メタデータの表示名で、メタデータのないプラグインは拡張子を外したファイルの名前である。
 #[test]
 fn read_drawing_functions_are_kept_with_their_menu_names() {
     let mut model = Model::new(None);
@@ -277,9 +280,48 @@ fn read_drawing_functions_are_kept_with_their_menu_names() {
     let names: Vec<_> = model
         .drawing_functions()
         .iter()
-        .map(DrawingFunction::menu_name)
+        .map(|function| function.menu_name("ja"))
         .collect();
     assert_eq!(names, ["星", "broken"]);
+}
+
+// メニューの名前と説明は、指定した言語の文字である。その言語の文字がなければ、英語の文字である。
+#[test]
+fn menu_name_and_description_are_the_texts_in_the_given_language() {
+    let star = star_function();
+
+    let texts =
+        ["ja", "en", "fr"].map(|language| (star.menu_name(language), star.description(language)));
+
+    assert_eq!(
+        texts,
+        [
+            ("星", "星を描きます。"),
+            ("Star", "Draws a star."),
+            ("Star", "Draws a star."),
+        ]
+    );
+}
+
+// 説明のないメタデータと、メタデータのない描画関数の説明は、空である。
+#[test]
+fn description_without_texts_or_without_metadata_is_empty() {
+    let silent = DrawingFunction {
+        plugin: STAR.to_owned(),
+        metadata: Some(DrawingFunctionMetadata {
+            name: vec![Localized::new("en", "Star")],
+            description: Vec::new(),
+        }),
+    };
+    let broken = DrawingFunction {
+        plugin: STAR.to_owned(),
+        metadata: None,
+    };
+
+    assert_eq!(
+        (silent.description("ja"), broken.description("ja")),
+        ("", "")
+    );
 }
 
 // メタデータのない描画関数のメニューの名前は、拡張子`.wasm`を外したファイルの名前である。フォルダーの名前は付かない。
@@ -290,7 +332,7 @@ fn menu_name_of_a_function_without_metadata_is_the_file_name_without_the_extensi
             plugin: plugin.to_owned(),
             metadata: None,
         }
-        .menu_name()
+        .menu_name("ja")
         .to_owned()
     });
 
