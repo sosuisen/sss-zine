@@ -180,3 +180,16 @@ fn only_the_current_language_has_the_chosen_mark() {
     assert!(is_chosen(&runner, "English"));
     assert!(!is_chosen(&runner, "日本語"));
 }
+
+// 設定の言語が英語なら、台紙サイズのダイアログの横と縦の欄の名前は「Width」と「Height」である。
+#[test]
+fn size_fields_are_named_in_english_when_the_language_is_english() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = start_in_english(dir.path());
+
+    press_label(&mut runner, "New");
+
+    assert!(has_label(&runner, "Width"));
+    assert!(has_label(&runner, "Height"));
+    assert!(!has_label(&runner, "横"));
+}
