@@ -21,6 +21,7 @@ pub struct TextObject {
     pub(crate) opacity: Opacity,
     pub(crate) blend: BlendMode,
     pub(crate) rotation: Rotation,
+    pub(crate) visible: bool,
 }
 
 impl TextObject {

@@ -182,6 +182,8 @@ struct LookEntry {
     blend: Option<String>,
     #[serde(default)]
     rotation: Option<Number>,
+    #[serde(default)]
+    visible: Option<bool>,
 }
 
 impl LookEntry {
@@ -190,6 +192,7 @@ impl LookEntry {
             opacity: Some(object.opacity().get()),
             blend: Some(object.blend().name().to_owned()),
             rotation: Some(degrees_of(object.rotation())),
+            visible: Some(object.is_visible()),
         }
     }
 
@@ -203,6 +206,10 @@ impl LookEntry {
                     .and_then(Rotation::from_degrees)
             })
             .map_err(|_| ReadZineError::Invalid)
+    }
+
+    fn visible(&self) -> bool {
+        self.visible.unwrap_or(true)
     }
 
     fn opacity(&self) -> Result<Opacity, ReadZineError> {
@@ -553,6 +560,7 @@ fn object_of(
                 opacity: look.opacity()?,
                 rotation: look.rotation()?,
                 blend: look.blend()?,
+                visible: look.visible(),
             }))
         }
         ObjectEntry::Image {
@@ -579,6 +587,7 @@ fn object_of(
                 opacity: look.opacity()?,
                 rotation: look.rotation()?,
                 blend: look.blend()?,
+                visible: look.visible(),
             }))
         }
         ObjectEntry::Text {
@@ -611,6 +620,7 @@ fn object_of(
             opacity: look.opacity()?,
             rotation: look.rotation()?,
             blend: look.blend()?,
+            visible: look.visible(),
         })),
     }
 }

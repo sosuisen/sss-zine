@@ -190,7 +190,7 @@ fn choosing_the_save_path_returns_the_effect_that_writes_the_file() {
     );
 }
 
-// 保存の中身には、オブジェクトが、台紙の重ね順のまま、下から並ぶ。画像は、位置、大きさ、zipの中のPNGの名前、ファイル名を持つ。テキストは、位置、枠の大きさ、フォントサイズ、フォント、文字を持つ。どのオブジェクトも、不透明度を持つ。既定のフォントは、nullである。PNGの名前の番号は、画像だけを下から数えた順で、1から始まる。ファイル名に、フォルダーは入らない。
+// 保存の中身には、オブジェクトが、台紙の重ね順のまま、下から並ぶ。画像は、位置、大きさ、zipの中のPNGの名前、ファイル名を持つ。テキストは、位置、枠の大きさ、フォントサイズ、フォント、文字を持つ。どのオブジェクトも、不透明度と、表示するかを持つ。既定のフォントは、nullである。PNGの名前の番号は、画像だけを下から数えた順で、1から始まる。ファイル名に、フォルダーは入らない。
 #[test]
 fn saved_manifest_lists_the_objects_from_the_bottom() {
     let mut model = model_with_image_text_image();
@@ -207,7 +207,8 @@ fn saved_manifest_lists_the_objects_from_the_bottom() {
                 "name": "first.png",
                 "opacity": 100,
                 "blend": "normal",
-                "rotation": 0
+                "rotation": 0,
+                "visible": true
             },
             {
                 "type": "text",
@@ -228,7 +229,8 @@ fn saved_manifest_lists_the_objects_from_the_bottom() {
                 "text": "こんにちは\nsample",
                 "opacity": 100,
                 "blend": "normal",
-                "rotation": 0
+                "rotation": 0,
+                "visible": true
             },
             {
                 "type": "image",
@@ -237,7 +239,8 @@ fn saved_manifest_lists_the_objects_from_the_bottom() {
                 "name": "second.png",
                 "opacity": 100,
                 "blend": "normal",
-                "rotation": 0
+                "rotation": 0,
+                "visible": true
             }
         ])
     );
@@ -568,10 +571,14 @@ pub(super) fn operations_of_the_artist() -> Vec<(&'static str, Operation)> {
         ("duplicate", |model| {
             model.handle(Event::DuplicatePressed { random: 5 });
         }),
+        ("hide an object", |model| {
+            let id = object_id(model, 0);
+            model.handle(Event::VisibilityChanged { id, visible: false });
+        }),
     ]
 }
 
-// 保存の失敗は、描き手の次の操作で消える。操作とは、「開く」を押す、「保存」を押す、「書き出す」を押す、テキストを追加する、背景色を変える、台紙のサイズを変える、画像のファイルを1つドロップして画像が追加される、パネルで別のオブジェクトをクリックする、重ね順を変える、オブジェクトをドラッグで動かす、選択解除ボタンを押す、テキストオブジェクトをハンドルでリサイズする、フォントサイズを変える、フォントを変える、テキストオブジェクトの文字を変える、オブジェクトの不透明度を変える、オブジェクトの合成方法を変える、オブジェクトを複製する、である。
+// 保存の失敗は、描き手の次の操作で消える。操作とは、「開く」を押す、「保存」を押す、「書き出す」を押す、テキストを追加する、背景色を変える、台紙のサイズを変える、画像のファイルを1つドロップして画像が追加される、パネルで別のオブジェクトをクリックする、重ね順を変える、オブジェクトをドラッグで動かす、選択解除ボタンを押す、テキストオブジェクトをハンドルでリサイズする、フォントサイズを変える、フォントを変える、テキストオブジェクトの文字を変える、オブジェクトの不透明度を変える、オブジェクトの合成方法を変える、オブジェクトを複製する、オブジェクトを非表示にする、である。
 #[test]
 fn failed_save_is_forgotten_at_the_next_operation_of_the_artist() {
     for (name, operate) in operations_of_the_artist() {
