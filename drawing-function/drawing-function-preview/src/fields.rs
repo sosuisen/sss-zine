@@ -16,7 +16,6 @@ const ROW_HEIGHT: f32 = 28.;
 const SHOWN_ROWS: usize = 6;
 const CURRENT_ROW_COLOR: (u8, u8, u8) = (210, 230, 255);
 const BORDER_COLOR: (u8, u8, u8) = (150, 150, 150);
-const LANGUAGE: &str = "en";
 
 /// Returns the text of `texts` in `language`, or an empty text when there is none.
 pub(crate) fn text_in(texts: &[Localized], language: &str) -> String {
@@ -31,6 +30,7 @@ pub(crate) struct FieldView {
     pub(crate) index: usize,
     pub(crate) texts: State<Vec<String>>,
     pub(crate) message: Option<String>,
+    pub(crate) language: &'static str,
 }
 
 impl Component for FieldView {
@@ -51,7 +51,7 @@ impl Component for FieldView {
             FieldType::Choice { items, .. } => {
                 let rows: Vec<(String, String)> = items
                     .iter()
-                    .map(|item| (item.value.clone(), text_in(&item.label, LANGUAGE)))
+                    .map(|item| (item.value.clone(), text_in(&item.label, self.language)))
                     .collect();
                 choice(&rows, &shown.read(), put)
             }
@@ -71,7 +71,7 @@ impl Component for FieldView {
             .width(Size::fill())
             .spacing(SPACING)
             .a11y_role(AccessibilityRole::Group)
-            .a11y_alt(text_in(&self.field.label, LANGUAGE))
+            .a11y_alt(text_in(&self.field.label, self.language))
             .child(
                 rect()
                     .horizontal()
@@ -82,7 +82,7 @@ impl Component for FieldView {
                     .child(
                         label()
                             .width(Size::flex(1.))
-                            .text(text_in(&self.field.label, LANGUAGE)),
+                            .text(text_in(&self.field.label, self.language)),
                     )
                     .map(self.field.field_type.range_text(), |el, range| {
                         el.child(label().color(RANGE_COLOR).font_size(RANGE_SIZE).text(range))
