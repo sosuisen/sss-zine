@@ -242,7 +242,7 @@ fn frame_size_is_rounded_and_kept_between_1_and_16384() {
 fn start_reads_the_folder_of_the_drawing_functions() {
     let mut model = Model::new(None);
 
-    let effects = model.handle(Event::Started);
+    let effects = model.handle(Event::Started { os_language: None });
 
     assert_eq!(effects, [Effect::File(FileEffect::ReadDrawingFunctions)]);
 }
@@ -261,7 +261,7 @@ pub(super) fn star_function() -> DrawingFunction {
 #[test]
 fn read_drawing_functions_are_kept_with_their_menu_names() {
     let mut model = Model::new(None);
-    model.handle(Event::Started);
+    model.handle(Event::Started { os_language: None });
     let broken = DrawingFunction {
         plugin: "shapes/broken.wasm".to_owned(),
         metadata: None,
