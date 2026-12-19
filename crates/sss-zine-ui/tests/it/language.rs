@@ -3,6 +3,7 @@ use std::{cell::Cell, path::Path};
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
+use super::format_dialog::choice;
 use super::saving::FakeDialog;
 use super::sheet_size_dialog::group_area;
 use super::sheet_view::{label_area, show_sheet, start, start_with_dialogs};
@@ -157,4 +158,25 @@ fn chosen_language_changes_the_color_picker_text() {
     assert!(group_area(&runner, "Color picker").is_some());
     assert!(group_area(&runner, "Saturation and value").is_some());
     assert!(group_area(&runner, "色を選ぶパネル").is_none());
+}
+
+// アプリの設定の言語の欄では、今の言語の選択肢だけが、選ばれた印を持つ。言語を選ぶと、印もその言語に移る。
+#[test]
+fn only_the_current_language_has_the_chosen_mark() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
+    press_label(&mut runner, "ファイル");
+    press_label(&mut runner, "アプリの設定...");
+    let is_chosen = |runner: &TestingRunner, name| {
+        choice(runner, name)
+            .expect("missing the language choice")
+            .is_selected
+    };
+    assert!(!is_chosen(&runner, "English"));
+    assert!(is_chosen(&runner, "日本語"));
+
+    press_label(&mut runner, "English");
+
+    assert!(is_chosen(&runner, "English"));
+    assert!(!is_chosen(&runner, "日本語"));
 }
