@@ -1213,6 +1213,7 @@ impl Model {
         let sheet = self.sheet.as_mut().expect("a sheet");
         if let Some(object) = sheet.objects.iter_mut().find(|object| object.id() == id) {
             object.set_visible(visible);
+            self.artist_acted();
         }
     }
 }
