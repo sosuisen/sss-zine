@@ -30,7 +30,7 @@ const SETTINGS_DIR_NAME: &str = ".sss-zine";
 
 fn main() {
     let infra = Infra::new(settings_dir());
-    let dispatcher = Dispatcher::new(infra);
+    let dispatcher = Dispatcher::new(infra).with_os_language(sys_locale::get_locale());
     let working_dir = std::env::current_dir().unwrap_or_default();
     let store = dispatcher.start_with(sss_zine::file_to_open(std::env::args_os(), &working_dir));
     let kept_size = store.model().window_size();
