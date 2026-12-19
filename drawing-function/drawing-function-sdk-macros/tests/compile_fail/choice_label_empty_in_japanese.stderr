@@ -1,0 +1,5 @@
+error: a label is not empty
+ --> tests/compile_fail/choice_label_empty_in_japanese.rs:5:32
+  |
+5 |     #[label(en = "Solid", ja = "")]
+  |                                ^^

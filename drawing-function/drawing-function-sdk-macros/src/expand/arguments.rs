@@ -68,18 +68,26 @@ struct Entry {
     value: Expr,
 }
 
-fn entries(attribute: &Attribute) -> Result<Vec<Entry>> {
+// The entries of an attribute, and the label when it is given as `label(en = "...", ...)`.
+// Such a label is also an entry, with an empty value.
+fn entries(attribute: &Attribute) -> Result<(Vec<Entry>, Option<Label>)> {
     let mut entries: Vec<Entry> = Vec::new();
+    let mut label = None;
     attribute.parse_nested_meta(|meta| {
         let key = meta.path.require_ident()?.clone();
         if entries.iter().any(|entry| entry.key == key) {
             return Err(meta.error(format!("`{key}` is given twice")));
         }
-        let value = meta.value()?.parse()?;
+        let value = if key == "label" && meta.input.peek(syn::token::Paren) {
+            label = Some(Label::of_nested(&meta)?);
+            Expr::Verbatim(TokenStream::new())
+        } else {
+            meta.value()?.parse()?
+        };
         entries.push(Entry { key, value });
         Ok(())
     })?;
-    Ok(entries)
+    Ok((entries, label))
 }
 
 fn find<'a>(entries: &'a [Entry], key: &str) -> Option<&'a Expr> {
@@ -116,7 +124,7 @@ fn function(input: &DeriveInput) -> Result<Function> {
         "the struct needs `#[drawing_function(name = \"...\", plugin_version = 1)]`",
     );
     let attribute = single(&input.attrs, "drawing_function", missing)?;
-    let entries = entries(attribute)?;
+    let (entries, _) = entries(attribute)?;
     if let Some(entry) = entries
         .iter()
         .find(|entry| !["name", "description", "plugin_version"].contains(&&*entry.key.to_string()))
@@ -237,9 +245,9 @@ fn declared(field: &syn::Field) -> Result<Declared<'_>> {
     let ident = field.ident.as_ref().expect("the fields have names");
     let missing = Error::new(
         ident.span(),
-        "a field needs `#[field(label = \"...\", ...)]`",
+        "a field needs `#[field(label(en = \"...\", ja = \"...\"), ...)]`",
     );
-    let entries = entries(single(&field.attrs, "field", missing)?)?;
+    let (entries, label) = entries(single(&field.attrs, "field", missing)?)?;
     let kind = Kind::of(&field.ty);
     if let Some(entry) = entries
         .iter()
@@ -268,9 +276,12 @@ fn declared(field: &syn::Field) -> Result<Declared<'_>> {
         Some(name) => literal::string(name)?.value(),
         None => ident.unraw().to_string(),
     };
-    let label = Label::english(literal::string(
-        find(&entries, "label").expect("the label is required"),
-    )?);
+    let label = match label {
+        Some(label) => label,
+        None => Label::english(literal::string(
+            find(&entries, "label").expect("the label is required"),
+        )?),
+    };
     let api = Field {
         name,
         label: label.api(),
@@ -292,10 +303,12 @@ fn field_error(problem: UsageProblem, field: &Declared) -> Error {
             "name",
             format!("a field name has at most {} bytes", limits::TEXT_BYTES),
         ),
-        UsageProblem::Limit => (
-            "label",
-            format!("a label has at most {} bytes", limits::TEXT_BYTES),
-        ),
+        UsageProblem::Limit => {
+            return Error::new(
+                field.label.span(),
+                format!("a label has at most {} bytes", limits::TEXT_BYTES),
+            );
+        }
         UsageProblem::FieldName if field.api.name.is_empty() => {
             ("name", "a field name is not empty".to_string())
         }
@@ -303,7 +316,9 @@ fn field_error(problem: UsageProblem, field: &Declared) -> Error {
             "name",
             format!("another field already has the name `{}`", field.api.name),
         ),
-        UsageProblem::FieldLabel => ("label", "a label is not empty".to_string()),
+        UsageProblem::FieldLabel => {
+            return Error::new(field.label.span(), "a label is not empty");
+        }
         UsageProblem::Range => ("min", "`min` is above `max`".to_string()),
         UsageProblem::NotFinite => (
             field.not_finite(),
