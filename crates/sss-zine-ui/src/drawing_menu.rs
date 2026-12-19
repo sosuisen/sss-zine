@@ -67,7 +67,8 @@ impl Component for AddShapeMenu {
         let failure_dialog = chosen.read().clone().and_then(|name| {
             let model = self.store.read();
             let failure = model.model().add_drawing_failure()?;
-            Some(failure_dialog(&name, failure, chosen))
+            let language = model.model().language().tag();
+            Some(failure_dialog(&name, failure, language, chosen))
         });
         rect()
             .on_global_pointer_down({
@@ -263,21 +264,21 @@ fn items(entries: Vec<Entry>, actions: Actions, inside: &PressedInside) -> Rect 
 fn failure_dialog(
     name: &str,
     failure: &AddDrawingFailure,
+    language: &str,
     mut chosen: State<Option<String>>,
 ) -> Rect {
-    let messages: Vec<String> = match failure {
-        AddDrawingFailure::Unusable => vec![t!("plugin-unusable")],
-        AddDrawingFailure::Draw(DrawFailure::Failed) => vec![t!("shape-not-drawn")],
-        AddDrawingFailure::Draw(DrawFailure::Invalid(errors)) => {
-            std::iter::once(t!("shape-not-drawn"))
-                .chain(
-                    errors
-                        .iter()
-                        .map(|error| format!("{}: {}", error.name, text_in(&error.message, "en"))),
-                )
-                .collect()
-        }
-    };
+    let messages: Vec<String> =
+        match failure {
+            AddDrawingFailure::Unusable => vec![t!("plugin-unusable")],
+            AddDrawingFailure::Draw(DrawFailure::Failed) => vec![t!("shape-not-drawn")],
+            AddDrawingFailure::Draw(DrawFailure::Invalid(errors)) => {
+                std::iter::once(t!("shape-not-drawn"))
+                    .chain(errors.iter().map(|error| {
+                        format!("{}: {}", error.name, text_in(&error.message, language))
+                    }))
+                    .collect()
+            }
+        };
     top_overlay(
         dialog_frame()
             .child(label().font_weight(FontWeight::BOLD).text(name.to_owned()))
