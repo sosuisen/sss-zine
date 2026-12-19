@@ -379,3 +379,26 @@ fn item_dropped_on_the_sheet_row_keeps_the_order() {
 
     assert_eq!(names(&runner), ["blue.png", "green.png", "red.png"]);
 }
+
+// 項目の間のセパレーターの上は、そのすぐ下の項目の上と同じに扱う。ドロップの位置の線が出て、離すと、すぐ下の項目の位置に入る。いちばん下の赤の項目を、青と緑の間のセパレーターまでドラッグする。
+#[test]
+fn item_dropped_on_a_separator_takes_the_place_of_the_item_below_it() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = show_three_images(&dir);
+    let from = item_center(&runner, 2);
+    let separator = labelled_areas(&runner, "区切り")
+        .into_iter()
+        .min_by(|a, b| a.top.total_cmp(&b.top))
+        .unwrap();
+    let on_separator = (from.0, separator.top + separator.height / 2.);
+
+    let over_green = item_center(&runner, 1);
+
+    press(&mut runner, from);
+    move_to(&mut runner, over_green);
+    move_to(&mut runner, on_separator);
+
+    assert_eq!(drop_lines(&runner).len(), 1);
+    release(&mut runner, on_separator);
+    assert_eq!(names(&runner), ["blue.png", "red.png", "green.png"]);
+}
