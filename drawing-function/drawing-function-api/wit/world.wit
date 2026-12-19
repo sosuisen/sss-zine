@@ -1,9 +1,10 @@
 package sosuisha:drawing-function@1.0.0;
 
 world drawing-function {
+    record localized    { language: string, text: string }
     record integer-spec { min: s32, max: s32, default: s32 }
     record float-spec   { min: f64, max: f64, default: f64 }
-    record choice-item  { value: string, label: string }
+    record choice-item  { value: string, label: list<localized> }
     record choice-spec  { items: list<choice-item>, default: string }
     record color-spec   { default: string }
     record seed-spec    { default: option<u32> }
@@ -18,7 +19,7 @@ world drawing-function {
 
     record field {
         name: string,
-        label: string,
+        label: list<localized>,
         %type: field-type,
     }
 
@@ -31,7 +32,7 @@ world drawing-function {
     }
 
     record argument { name: string, value: value }
-    record validation-error { name: string, message: string }
+    record validation-error { name: string, message: list<localized> }
     record frame-size { width: f64, height: f64 }
 
     record usage-info {

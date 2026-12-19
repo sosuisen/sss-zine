@@ -1,7 +1,7 @@
 use std::hash::{BuildHasher, RandomState};
 
 use color_picker::{ColorPanel, ColorPickerTexts};
-use drawing_function_api::{ChoiceItem, Field, FieldType};
+use drawing_function_api::{Field, FieldType, Localized, localized_text};
 use drawing_function_sdk::Color as PluginColor;
 use freya::prelude::*;
 
@@ -17,12 +17,20 @@ const SHOWN_ROWS: usize = 6;
 const CURRENT_ROW_COLOR: (u8, u8, u8) = (210, 230, 255);
 const BORDER_COLOR: (u8, u8, u8) = (150, 150, 150);
 
+/// Returns the text of `texts` in `language`, or an empty text when there is none.
+pub(crate) fn text_in(texts: &[Localized], language: &str) -> String {
+    localized_text(texts, language)
+        .unwrap_or_default()
+        .to_owned()
+}
+
 #[derive(PartialEq)]
 pub(crate) struct FieldView {
     pub(crate) field: Field,
     pub(crate) index: usize,
     pub(crate) texts: State<Vec<String>>,
     pub(crate) message: Option<String>,
+    pub(crate) language: &'static str,
 }
 
 impl Component for FieldView {
@@ -40,7 +48,13 @@ impl Component for FieldView {
             FieldType::Integer { .. } | FieldType::Float { .. } => {
                 entry.width(Size::fill()).into_element()
             }
-            FieldType::Choice { items, .. } => choice(items, &shown.read(), put),
+            FieldType::Choice { items, .. } => {
+                let rows: Vec<(String, String)> = items
+                    .iter()
+                    .map(|item| (item.value.clone(), text_in(&item.label, self.language)))
+                    .collect();
+                choice(&rows, &shown.read(), put)
+            }
             FieldType::Color { .. } => line(
                 entry.width(Size::px(COLOR_ENTRY_WIDTH)),
                 picker(&shown.read(), put),
@@ -57,7 +71,7 @@ impl Component for FieldView {
             .width(Size::fill())
             .spacing(SPACING)
             .a11y_role(AccessibilityRole::Group)
-            .a11y_alt(self.field.label.clone())
+            .a11y_alt(text_in(&self.field.label, self.language))
             .child(
                 rect()
                     .horizontal()
@@ -65,7 +79,11 @@ impl Component for FieldView {
                     .content(Content::Flex)
                     .cross_align(Alignment::Center)
                     .spacing(RANGE_SPACING)
-                    .child(label().width(Size::flex(1.)).text(self.field.label.clone()))
+                    .child(
+                        label()
+                            .width(Size::flex(1.))
+                            .text(text_in(&self.field.label, self.language)),
+                    )
                     .map(self.field.field_type.range_text(), |el, range| {
                         el.child(label().color(RANGE_COLOR).font_size(RANGE_SIZE).text(range))
                     }),
@@ -120,28 +138,32 @@ fn color_picker_texts() -> ColorPickerTexts {
     }
 }
 
+/// Returns the list of `rows`: the value and the label of each row.
 pub(crate) fn choice(
-    items: &[ChoiceItem],
+    rows: &[(String, String)],
     current: &str,
     put: impl FnMut(String) + Copy + 'static,
 ) -> Element {
-    let rows = items.iter().map(|item| {
-        let value = item.value.clone();
+    let count = rows.len();
+    let rows = rows.iter().map(|(value, text)| {
+        let key = value.clone();
+        let is_current = value == current;
+        let value = value.clone();
         let mut put = put;
         rect()
-            .key(item.value.clone())
+            .key(key)
             .width(Size::fill())
             .height(Size::px(ROW_HEIGHT))
             .padding((0., 8.))
             .main_align(Alignment::Center)
-            .maybe(item.value == current, |el| el.background(CURRENT_ROW_COLOR))
+            .maybe(is_current, |el| el.background(CURRENT_ROW_COLOR))
             .on_press(move |_| put(value.clone()))
-            .child(label().text(item.label.clone()))
+            .child(label().text(text.clone()))
             .into_element()
     });
     ScrollView::new()
         .width(Size::fill())
-        .height(Size::px(ROW_HEIGHT * items.len().min(SHOWN_ROWS) as f32))
+        .height(Size::px(ROW_HEIGHT * count.min(SHOWN_ROWS) as f32))
         .children(rows)
         .into_element()
 }

@@ -20,7 +20,9 @@ impl Language {
         }
     }
 
-    pub(crate) fn tag(self) -> &'static str {
+    /// Returns the language tag: `en` or `ja`.
+    #[must_use]
+    pub fn tag(self) -> &'static str {
         match self {
             Self::English => "en",
             Self::Japanese => "ja",

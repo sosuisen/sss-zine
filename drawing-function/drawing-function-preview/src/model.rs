@@ -151,16 +151,22 @@ pub fn value_of(field_type: &FieldType, text: &str) -> Option<Value> {
 
 /// Returns whether the host takes these validation errors.
 ///
-/// The host refuses an empty list, more errors than [`limits::FIELDS`], and a name or a
-/// message longer than [`limits::TEXT_BYTES`].
+/// The host refuses an empty list, more errors than [`limits::FIELDS`], a message in more
+/// languages than [`limits::TEXTS`], and a name, a language tag or a text longer than
+/// [`limits::TEXT_BYTES`].
 #[must_use]
 pub fn host_takes(errors: &[ValidationError]) -> bool {
     let fits = |text: &str| text.len() <= limits::TEXT_BYTES;
     !errors.is_empty()
         && errors.len() <= limits::FIELDS
-        && errors
-            .iter()
-            .all(|error| fits(&error.name) && fits(&error.message))
+        && errors.iter().all(|error| {
+            fits(&error.name)
+                && error.message.len() <= limits::TEXTS
+                && error
+                    .message
+                    .iter()
+                    .all(|text| fits(&text.language) && fits(&text.text))
+        })
 }
 
 /// Returns whether `subfolder` can be the export destination.

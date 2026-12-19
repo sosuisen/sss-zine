@@ -2,6 +2,13 @@ use drawing_function_api as api;
 
 wasmtime::component::bindgen!({ world: "drawing-function", path: "../drawing-function-api/wit" });
 
+fn localized(texts: Vec<Localized>) -> Vec<api::Localized> {
+    texts
+        .into_iter()
+        .map(|Localized { language, text }| api::Localized { language, text })
+        .collect()
+}
+
 impl From<FieldType> for api::FieldType {
     fn from(field_type: FieldType) -> Self {
         match field_type {
@@ -12,7 +19,10 @@ impl From<FieldType> for api::FieldType {
             FieldType::Choice(ChoiceSpec { items, default }) => Self::Choice {
                 items: items
                     .into_iter()
-                    .map(|ChoiceItem { value, label }| api::ChoiceItem { value, label })
+                    .map(|ChoiceItem { value, label }| api::ChoiceItem {
+                        value,
+                        label: localized(label),
+                    })
                     .collect(),
                 default,
             },
@@ -31,7 +41,7 @@ impl From<UsageInfo> for api::UsageInfo {
                 .into_iter()
                 .map(|Field { name, label, type_ }| api::Field {
                     name,
-                    label,
+                    label: localized(label),
                     field_type: type_.into(),
                 })
                 .collect(),
@@ -59,7 +69,7 @@ impl From<ValidationError> for api::ValidationError {
     fn from(error: ValidationError) -> Self {
         Self {
             name: error.name,
-            message: error.message,
+            message: localized(error.message),
         }
     }
 }

@@ -1,11 +1,11 @@
 use color_picker::ColorHistory;
-use drawing_function_api::{ChoiceItem, Field, FrameSize, SvgProblem, UsageProblem, limits};
+use drawing_function_api::{Field, FrameSize, SvgProblem, UsageProblem, limits};
 use freya::prelude::*;
 
 use crate::{
     export::Exporter,
     export_row::ExportRow,
-    fields::{ERROR_COLOR, FieldView, choice},
+    fields::{ERROR_COLOR, FieldView, choice, text_in},
     model::{Outcome, Plugin},
     picture::draw_svg,
 };
@@ -20,6 +20,8 @@ const GROUND_COLOR: (u8, u8, u8) = (232, 232, 232);
 const FRAME_LINE_COLOR: (u8, u8, u8) = (120, 120, 120);
 const KEEP: &str = "Keep the ratio";
 const FREE_SIZE: &str = "Free size";
+// The languages of the texts of the plugin: the tag and the name of each.
+const LANGUAGES: [(&str, &str); 2] = [("en", "English"), ("ja", "Japanese")];
 const HANDLE_SIZE: f32 = 8.;
 const SIZE_LABEL_GAP: f32 = 6.;
 const SIZE_LABEL_BAND: f32 = 32.;
@@ -34,6 +36,10 @@ const HANDLE_LINE_COLOR: (u8, u8, u8) = (0, 120, 255);
 /// `plugin` and the same `exporter` each time the window is rendered.
 ///
 /// With an `exporter`, the screen has the export row above the name of the plugin.
+///
+/// The screen has a choice of the language of the texts of the plugin: English or Japanese.
+/// It starts in English, and the window forgets the choice when it closes. The texts of the
+/// screen itself stay in English.
 #[must_use]
 pub fn screen(plugin: &Plugin, exporter: Option<&Exporter>) -> impl IntoElement + use<> {
     let texts = use_state(|| plugin.texts());
@@ -44,6 +50,7 @@ pub fn screen(plugin: &Plugin, exporter: Option<&Exporter>) -> impl IntoElement 
         drag: use_state(|| None),
     };
     let keeps_ratio = use_state(|| true);
+    let language = use_state(|| LANGUAGES[0].0);
     let drawn = use_memo({
         let plugin = plugin.clone();
         move || {
@@ -62,7 +69,7 @@ pub fn screen(plugin: &Plugin, exporter: Option<&Exporter>) -> impl IntoElement 
         .background(Color::WHITE)
         .color(Color::BLACK)
         .child(picture_place(
-            &outcome,
+            (&outcome, language()),
             &plugin.fields,
             place,
             keeps_ratio(),
@@ -71,7 +78,7 @@ pub fn screen(plugin: &Plugin, exporter: Option<&Exporter>) -> impl IntoElement 
             plugin,
             exporter,
             texts,
-            keeps_ratio,
+            (keeps_ratio, language),
             place,
             &outcome,
         ))
@@ -81,20 +88,21 @@ fn column(
     plugin: &Plugin,
     exporter: Option<&Exporter>,
     texts: State<Vec<String>>,
-    keeps_ratio: State<bool>,
+    (keeps_ratio, language): (State<bool>, State<&'static str>),
     place: Place,
     outcome: &Outcome,
 ) -> impl IntoElement {
+    let shown = language();
     let message = |name: &str| match outcome {
         Outcome::Unread(names) => names
             .iter()
             .any(|unread| unread == name)
             .then(|| UNREAD.to_owned()),
         Outcome::Invalid(errors) => {
-            let messages: Vec<&str> = errors
+            let messages: Vec<String> = errors
                 .iter()
                 .filter(|error| error.name == name)
-                .map(|error| &*error.message)
+                .map(|error| text_in(&error.message, shown))
                 .collect();
             (!messages.is_empty()).then(|| messages.join("\n"))
         }
@@ -119,6 +127,7 @@ fn column(
                 )
                 .child(label().text(plugin.description))
                 .child(frame_choice(keeps_ratio, place))
+                .child(language_choice(language))
                 .map(plugin.problem, |el, problem| {
                     el.child(label().color(ERROR_COLOR).text(format!(
                         "The app refuses these fields: {}",
@@ -131,6 +140,7 @@ fn column(
                         index,
                         texts,
                         message: message(&field.name),
+                        language: shown,
                     }
                     .into_element()
                 })),
@@ -141,28 +151,42 @@ fn usage_text(problem: UsageProblem) -> &'static str {
     match problem {
         UsageProblem::PluginVersion => "the plugin version is 0.",
         UsageProblem::FieldName => "a field name is empty, or two fields have the same name.",
-        UsageProblem::FieldLabel => "a field label is empty.",
+        UsageProblem::FieldLabel => "a field label has no text, or one of its texts is empty.",
         UsageProblem::Range => "a minimum is above its maximum.",
         UsageProblem::NotFinite => "a limit or a default of a float field is not finite.",
         UsageProblem::ChoiceItems => {
-            "a choice has no item, or an item has an empty or repeated value, or an empty label."
+            "a choice has no item, or an item has an empty or repeated value, or a label with no text or an empty text."
         }
         UsageProblem::Default => "a default value does not fit its own field.",
         UsageProblem::Limit => "there are too many fields or items, or a text is too long.",
     }
 }
 
-fn problems(outcome: &Outcome, fields: &[Field]) -> Vec<String> {
+fn language_choice(mut language: State<&'static str>) -> impl IntoElement {
+    let rows = LANGUAGES.map(|(tag, name)| (tag.to_owned(), name.to_owned()));
+    rect()
+        .width(Size::fill())
+        .a11y_role(AccessibilityRole::Group)
+        .a11y_alt("Language")
+        .child(choice(&rows, language(), move |chosen| {
+            if let Some((tag, _)) = LANGUAGES.iter().find(|(tag, _)| *tag == chosen) {
+                language.set_if_modified(tag);
+            }
+        }))
+}
+
+fn problems(outcome: &Outcome, fields: &[Field], language: &str) -> Vec<String> {
     match outcome {
         Outcome::Picture { .. } | Outcome::Unread(_) => Vec::new(),
         Outcome::Invalid(errors) => errors
             .iter()
             .filter(|error| fields.iter().all(|field| field.name != error.name))
             .map(|error| {
+                let message = text_in(&error.message, language);
                 if error.name.is_empty() {
-                    error.message.clone()
+                    message
                 } else {
-                    format!("{}: {}", error.name, error.message)
+                    format!("{}: {message}", error.name)
                 }
             })
             .collect(),
@@ -195,10 +219,8 @@ fn problems(outcome: &Outcome, fields: &[Field]) -> Vec<String> {
 }
 
 fn frame_choice(mut keeps_ratio: State<bool>, mut place: Place) -> impl IntoElement {
-    let labels = [(true, KEEP), (false, FREE_SIZE)].map(|(keeps, text)| ChoiceItem {
-        value: keeps.to_string(),
-        label: text.to_owned(),
-    });
+    let labels = [(true, KEEP), (false, FREE_SIZE)]
+        .map(|(keeps, text)| (keeps.to_string(), text.to_owned()));
     rect()
         .width(Size::fill())
         .a11y_role(AccessibilityRole::Group)
@@ -329,7 +351,7 @@ fn frame(place: (f32, f32), shape: Shape, scale: f32) -> Option<Frame> {
 }
 
 fn picture_place(
-    outcome: &Outcome,
+    (outcome, language): (&Outcome, &str),
     fields: &[Field],
     place: Place,
     keeps_ratio: bool,
@@ -416,7 +438,7 @@ fn picture_place(
             )
         })
         .children(
-            problems(outcome, fields)
+            problems(outcome, fields, language)
                 .into_iter()
                 .map(|problem| problem_label(&problem).into_element()),
         )

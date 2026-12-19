@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use drawing_function_api::{ChoiceItem, FieldType, UsageInfo, Value as Input};
+use drawing_function_api::{ChoiceItem, FieldType, Localized, UsageInfo, Value as Input};
 use serde_json::{Value, json};
 use sss_zine_core::{
     DrawingFields, DrawingObject, DrawingPanel, Event, MAX_SAVE_FILE_SIZE, Model, ReadZineError,
@@ -38,7 +38,7 @@ fn every_type_usage() -> UsageInfo {
                 FieldType::Choice {
                     items: vec![ChoiceItem {
                         value: "sharp".to_owned(),
-                        label: "とがる".to_owned(),
+                        label: vec![Localized::new("ja", "とがる")],
                     }],
                     default: "sharp".to_owned(),
                 },

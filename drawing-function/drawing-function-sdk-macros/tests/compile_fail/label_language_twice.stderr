@@ -1,0 +1,5 @@
+error: `en` is given twice
+ --> tests/compile_fail/label_language_twice.rs:5:27
+  |
+5 |     #[label(en = "Solid", en = "Plain")]
+  |                           ^^

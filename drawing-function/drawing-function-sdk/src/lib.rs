@@ -24,10 +24,10 @@ pub use choice::Choice;
 pub use color::Color;
 pub use drawing_function_api::FrameSize as Frame;
 pub use drawing_function_api::{
-    Argument, ChoiceItem, Field, FieldType, UsageInfo, ValidationError, Value,
+    Argument, ChoiceItem, Field, FieldType, Localized, UsageInfo, ValidationError, Value,
 };
 pub use drawing_function_sdk_macros::{Arguments, Choice};
-pub use invalid::{FieldName, Invalid};
+pub use invalid::{FieldName, Invalid, Message};
 
 /// A drawing function: it draws an SVG from its arguments.
 pub trait Draw {

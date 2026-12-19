@@ -46,10 +46,33 @@ const MODES: [&str; 17] = [
     "unknown-invalid",
 ];
 
+fn en(text: &str) -> Vec<Localized> {
+    texts(&[("en", text)])
+}
+
+fn texts(pairs: &[(&str, &str)]) -> Vec<Localized> {
+    pairs
+        .iter()
+        .map(|(language, text)| Localized {
+            language: language.to_string(),
+            text: text.to_string(),
+        })
+        .collect()
+}
+
+// The label of a mode. Only `unnamed-invalid` has a Japanese label too.
+fn mode_label(mode: &str) -> Vec<Localized> {
+    if mode == "unnamed-invalid" {
+        texts(&[("en", "UNNAMED-INVALID"), ("ja-JP", "名前のないエラー")])
+    } else {
+        en(&mode.to_uppercase())
+    }
+}
+
 fn integer(name: &str, min: i32, max: i32, default: i32) -> Field {
     Field {
         name: name.to_string(),
-        label: name.to_uppercase(),
+        label: en(&name.to_uppercase()),
         type_: FieldType::Integer(IntegerSpec { min, max, default }),
     }
 }
@@ -57,7 +80,7 @@ fn integer(name: &str, min: i32, max: i32, default: i32) -> Field {
 fn points() -> Field {
     if cfg!(feature = "wide") {
         Field {
-            label: "NUMBER OF THE CORNERS AROUND THE MIDDLE OF THE STAR".to_string(),
+            label: en("NUMBER OF THE CORNERS AROUND THE MIDDLE OF THE STAR"),
             ..integer("points", i32::MIN, i32::MAX, 5)
         }
     } else {
@@ -70,12 +93,12 @@ fn fields() -> Vec<Field> {
         .iter()
         .map(|mode| ChoiceItem {
             value: mode.to_string(),
-            label: mode.to_uppercase(),
+            label: mode_label(mode),
         })
         .collect();
     let mode = Field {
         name: "mode".to_string(),
-        label: "Mode".to_string(),
+        label: texts(&[("ja", "モード"), ("en", "Mode")]),
         type_: FieldType::Choice(ChoiceSpec {
             items,
             default: DEFAULT_MODE.to_string(),
@@ -89,7 +112,7 @@ fn fields() -> Vec<Field> {
         points(),
         Field {
             name: "ratio".to_string(),
-            label: "Ratio".to_string(),
+            label: en("Ratio"),
             type_: FieldType::Float(FloatSpec {
                 min: 0.1,
                 max: 1.0,
@@ -98,14 +121,14 @@ fn fields() -> Vec<Field> {
         },
         Field {
             name: "fill".to_string(),
-            label: "Fill".to_string(),
+            label: en("Fill"),
             type_: FieldType::Color(ColorSpec {
                 default: "FFD700".to_string(),
             }),
         },
         Field {
             name: "seed".to_string(),
-            label: "Seed".to_string(),
+            label: en("Seed"),
             type_: FieldType::Seed(SeedSpec { default: None }),
         },
     ]
@@ -151,16 +174,13 @@ fn star(points: i32, ratio: f64, fill: &str) -> String {
         let (x, y) = (100.0 + radius * angle.sin(), 100.0 - radius * angle.cos());
         path.push_str(&format!("{command}{x:.3},{y:.3} "));
     }
-    svg(
-        200,
-        &format!(r##"<path d="{path}Z" fill="#{}"/>"##, fill),
-    )
+    svg(200, &format!(r##"<path d="{path}Z" fill="#{}"/>"##, fill))
 }
 
-fn invalid(message: String) -> Result<String, DrawError> {
+fn invalid(message: &str) -> Result<String, DrawError> {
     Err(DrawError::Invalid(vec![ValidationError {
         name: "points".to_string(),
-        message,
+        message: en(message),
     }]))
 }
 
@@ -218,17 +238,20 @@ impl Guest for Probe {
                     blocks.push(vec![1_u8; 1024 * 1024]);
                 }
             }
-            "invalid" => invalid("round corners need 12 points or fewer".to_string()),
+            "invalid" => invalid("round corners need 12 points or fewer"),
             "empty-invalid" => Err(DrawError::Invalid(vec![])),
             "unknown-invalid" => Err(DrawError::Invalid(vec![ValidationError {
                 name: "corners".to_string(),
-                message: "no field has this name".to_string(),
+                message: en("no field has this name"),
             }])),
             "unnamed-invalid" => Err(DrawError::Invalid(vec![ValidationError {
                 name: String::new(),
-                message: "the star needs more room".to_string(),
+                message: texts(&[
+                    ("en", "the star needs more room"),
+                    ("ja", "星を描く場所が足りません"),
+                ]),
             }])),
-            "long-message" => invalid("m".repeat(1025)),
+            "long-message" => invalid(&"m".repeat(1025)),
             "no-size" => {
                 Ok(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2 2"/>"#.to_string())
             }
@@ -241,13 +264,13 @@ impl Guest for Probe {
             "calls" => Ok(svg(CALLS.fetch_add(1, Ordering::Relaxed) + 1, "")),
             "long-name" => Err(DrawError::Invalid(vec![ValidationError {
                 name: "n".repeat(1025),
-                message: "m".to_string(),
+                message: en("m"),
             }])),
             "many-errors" => Err(DrawError::Invalid(
                 (0..65)
                     .map(|_| ValidationError {
                         name: String::new(),
-                        message: "m".to_string(),
+                        message: en("m"),
                     })
                     .collect(),
             )),

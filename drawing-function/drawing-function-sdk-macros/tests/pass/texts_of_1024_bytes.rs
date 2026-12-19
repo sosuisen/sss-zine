@@ -32,7 +32,7 @@ fn main() {
     assert_eq!(Star::NAME.len(), 1024);
     assert_eq!(Star::DESCRIPTION.len(), 1024);
     let field = &Star::fields()[0];
-    assert_eq!((field.name.len(), field.label.len()), (1024, 1024));
-    assert_eq!(Line::items()[0].label.len(), 1024);
+    assert_eq!((field.name.len(), field.label[0].text.len()), (1024, 1024));
+    assert_eq!(Line::items()[0].label[0].text.len(), 1024);
     assert_eq!(Line::Solid.value().len(), 1024);
 }

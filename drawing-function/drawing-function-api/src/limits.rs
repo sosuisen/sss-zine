@@ -12,8 +12,11 @@ pub const SVG_DEPTH: usize = 100;
 pub const FIELDS: usize = 64;
 /// The number of the items of one choice field.
 pub const CHOICE_ITEMS: usize = 256;
-/// The bytes of a name, a label, a choice value or a message.
+/// The bytes of a name, a choice value, a language tag, or the text of a label or a message
+/// in one language.
 pub const TEXT_BYTES: usize = 1024;
+/// The number of the texts of one label or one message, one for each language.
+pub const TEXTS: usize = 16;
 /// The drawing amount of the SVG that `draw` returns: an estimate of the time to draw it, in
 /// plain elements.
 pub const SVG_DRAWING: u32 = 100_000;

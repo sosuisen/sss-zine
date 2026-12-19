@@ -1,0 +1,5 @@
+error: a label is not empty
+ --> tests/compile_fail/label_empty_in_japanese.rs:6:39
+  |
+6 |     #[field(label(en = "Points", ja = ""), min = 1, max = 3, default = 2)]
+  |                                       ^^

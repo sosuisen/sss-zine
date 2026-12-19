@@ -1,10 +1,10 @@
-use drawing_function_api::{Argument, ChoiceItem, Field, FieldType, Value};
+use drawing_function_api::{Argument, ChoiceItem, Field, FieldType, Localized, Value};
 use drawing_function_build::{argument_sets, frame_sizes};
 
 fn field(name: &str, field_type: FieldType) -> Field {
     Field {
         name: name.to_string(),
-        label: name.to_string(),
+        label: vec![Localized::new("en", name)],
         field_type,
     }
 }
@@ -12,7 +12,7 @@ fn field(name: &str, field_type: FieldType) -> Field {
 fn item(value: &str) -> ChoiceItem {
     ChoiceItem {
         value: value.to_string(),
-        label: value.to_string(),
+        label: vec![Localized::new("en", value)],
     }
 }
 

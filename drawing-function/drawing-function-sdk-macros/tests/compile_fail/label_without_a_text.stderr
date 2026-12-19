@@ -1,0 +1,5 @@
+error: a label needs a text: `en = "..."` or `ja = "..."`
+ --> tests/compile_fail/label_without_a_text.rs:5:5
+  |
+5 |     #[label()]
+  |     ^^^^^^^^^^
