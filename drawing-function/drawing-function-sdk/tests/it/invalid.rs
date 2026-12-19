@@ -71,8 +71,9 @@ fn a_plain_text_is_english_and_an_empty_message_has_no_text() {
 #[test]
 fn built_strings_are_english_messages() {
     let count = 3;
-    let owned = Invalid::general(format!("At most {count}."));
-    let borrowed = Invalid::field("count", &format!("At most {count}."));
+    let text = format!("At most {count}.");
+    let borrowed = Invalid::field(Sample::FIELD.points, &text);
+    let owned = Invalid::general(text);
 
     for invalid in [owned, borrowed] {
         assert_eq!(
