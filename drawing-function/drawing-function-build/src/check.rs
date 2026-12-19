@@ -1,4 +1,4 @@
-use drawing_function_api::{Argument, Field, FieldType, FrameSize, Value, limits};
+use drawing_function_api::{Argument, Field, FieldType, FrameSize, Value, limits, localized_text};
 use drawing_function_host::{DrawFailure, Host};
 
 use crate::Failure;
@@ -8,7 +8,7 @@ const LOCATION: &str = "plugin.wasm";
 /// What the checks of a plugin found.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Checked {
-    /// The name of the drawing function, from the metadata.
+    /// The English name of the drawing function, from the metadata.
     pub name: String,
     /// The number of argument sets that `draw` was called with.
     pub sets: usize,
@@ -102,7 +102,9 @@ pub fn check(plugin: &[u8]) -> Result<Checked, Failure> {
         frames += 1;
     }
     Ok(Checked {
-        name: metadata.name[0].text.clone(),
+        name: localized_text(&metadata.name, "en")
+            .unwrap_or_default()
+            .to_owned(),
         sets: sets.len(),
         refused,
         frames,

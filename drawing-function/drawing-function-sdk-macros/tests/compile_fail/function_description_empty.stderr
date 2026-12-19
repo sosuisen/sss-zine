@@ -1,0 +1,5 @@
+error: the description of a drawing function is not empty
+ --> tests/compile_fail/function_description_empty.rs:4:49
+  |
+4 | #[drawing_function(name = "Star", description = "", plugin_version = 1)]
+  |                                                 ^^

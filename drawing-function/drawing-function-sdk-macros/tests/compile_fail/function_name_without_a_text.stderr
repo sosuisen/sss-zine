@@ -1,0 +1,5 @@
+error: a name needs a text: `en = "..."` or `ja = "..."`
+ --> tests/compile_fail/function_name_without_a_text.rs:4:20
+  |
+4 | #[drawing_function(name(), plugin_version = 1)]
+  |                    ^^^^
