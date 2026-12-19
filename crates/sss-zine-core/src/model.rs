@@ -112,7 +112,6 @@ struct ChosenView {
 const SHEET_MARGIN: f32 = 16.;
 const DUPLICATE_OFFSET: Hundredths = Hundredths::from_pixels(16);
 const VISIBLE_SHEET_EDGE: f32 = 50.;
-const DEFAULT_EXPORT_NAME: &str = "無題.png";
 const NEW_TEXT_FONT_SIZE: u32 = 32;
 const NEW_TEXT_WIDTH: u32 = 400;
 const NEW_TEXT_HEIGHT: u32 = 100;
@@ -789,9 +788,7 @@ impl Model {
             "contract: ExportPressed must not arrive before the sheet is made"
         );
         self.artist_acted();
-        vec![Effect::Screen(ScreenEffect::AskExportPath {
-            default_name: DEFAULT_EXPORT_NAME.to_owned(),
-        })]
+        vec![Effect::Screen(ScreenEffect::AskExportPath)]
     }
 
     fn draw_to(&self, path: PathBuf) -> Vec<Effect> {

@@ -289,6 +289,7 @@ fn close_requested(mut store: State<Store>, dispatcher: State<Dispatcher>) -> Cl
 
 // The panel has a place for each color of the history that the model keeps.
 const UNTITLED_SAVE: &str = "無題.zine";
+const UNTITLED_EXPORT: &str = "無題.png";
 const _: () = assert!(color_picker::HISTORY_LIMIT == sss_zine_core::COLOR_HISTORY_LIMIT);
 
 fn provide_color_history(store: State<Store>, dispatcher: State<Dispatcher>) {
@@ -409,12 +410,12 @@ fn run_screen_effects(
             ),
             ScreenEffect::AskNewSheetSize => shell.creating.set(true),
             ScreenEffect::Exit => shell.exit.peek().exit(),
-            ScreenEffect::AskExportPath { default_name } => send_answer(
+            ScreenEffect::AskExportPath => send_answer(
                 shell,
                 store,
                 dispatcher,
                 dialogs,
-                dialogs.peek().ask_export_path(default_name),
+                dialogs.peek().ask_export_path(UNTITLED_EXPORT.to_owned()),
                 ModelEvent::ExportPathChosen,
                 ModelEvent::ExportCancelled,
             ),
