@@ -15,6 +15,7 @@ use super::scrolling::send_space;
 use super::selection::{click_item, frame_areas};
 use super::sheet_view::{assert_near, sheet_area};
 use super::text::{click, items, labelled_areas};
+use super::typing::shown_texts;
 
 fn color_over_lower(runner: &mut TestingRunner) -> Option<[u8; 3]> {
     let sheet = sheet_area(runner);
@@ -120,9 +121,29 @@ fn space_key_turns_the_cursor_into_a_hand_while_a_hidden_text_is_selected() {
     let file = file_with_look(dir.path(), Kind::Text, r#""visible": false"#);
     let mut runner = opened(&dir, file, &FakeDialog::default());
     click_item(&mut runner, 0);
-    runner.move_cursor(point(sheet_area(&runner).center()));
+    let at = point(sheet_area(&runner).center());
+    runner.move_cursor(at);
 
     send_space(&mut runner, KeyboardEventName::KeyDown);
+    runner.move_cursor(at);
 
     assert_eq!(runner.cursor_icon(), CursorIcon::Grab);
+}
+
+// 選択されている非表示のテキストオブジェクトの枠の中を押しても、カーソルの位置は変わらない。表示に戻すと、カーソルは選んだときのまま、文字の末尾にある。
+#[test]
+fn click_inside_the_selected_hidden_text_leaves_its_cursor_alone() {
+    let dir = TempDir::new().unwrap();
+    let file = file_with_look(dir.path(), Kind::Text, r#""visible": false"#);
+    let mut runner = opened(&dir, file, &FakeDialog::default());
+    click_item(&mut runner, 0);
+    let center = frame_areas(&runner)[0].center();
+
+    click(&mut runner, center);
+    let eye = labelled_areas(&runner, SHOW)[0];
+    click(&mut runner, eye.center());
+
+    let texts = shown_texts(&runner);
+    assert_eq!(texts[0].characters, "HHHH");
+    assert_eq!(texts[0].cursor, Some(4));
 }
