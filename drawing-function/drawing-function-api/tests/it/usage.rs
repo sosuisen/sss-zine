@@ -1,11 +1,15 @@
 use drawing_function_api::{
-    ChoiceItem, Field, FieldType, UsageInfo, UsageProblem, check_usage, limits,
+    ChoiceItem, Field, FieldType, Localized, UsageInfo, UsageProblem, check_usage, limits,
 };
+
+fn en(text: &str) -> Vec<Localized> {
+    vec![Localized::new("en", text)]
+}
 
 fn field(name: &str, field_type: FieldType) -> Field {
     Field {
         name: name.to_string(),
-        label: "Label".to_string(),
+        label: en("Label"),
         field_type,
     }
 }
@@ -28,7 +32,7 @@ fn float(min: f64, max: f64, default: f64) -> FieldType {
 fn item(value: &str, label: &str) -> ChoiceItem {
     ChoiceItem {
         value: value.to_string(),
-        label: label.to_string(),
+        label: en(label),
     }
 }
 
@@ -116,13 +120,35 @@ fn rejects_two_fields_with_the_same_name() {
     assert_eq!(problem(fields), Err(UsageProblem::FieldName));
 }
 
-// ラベルが空のフィールドは通らない。
+// ラベルのリストが空のフィールドは通らない。
 #[test]
-fn rejects_an_empty_label() {
+fn rejects_an_empty_label_list() {
     let mut no_label = field("size", integer(0, 1, 0));
-    no_label.label = String::new();
+    no_label.label = Vec::new();
 
     assert_eq!(problem(vec![no_label]), Err(UsageProblem::FieldLabel));
+}
+
+// ラベルの文字が、どれかの言語で空のフィールドは通らない。
+#[test]
+fn rejects_a_label_with_an_empty_text_in_one_language() {
+    let mut half = field("size", integer(0, 1, 0));
+    half.label = vec![Localized::new("en", "Size"), Localized::new("ja", "")];
+
+    assert_eq!(problem(vec![half]), Err(UsageProblem::FieldLabel));
+}
+
+// 英語と日本語のラベルを持つフィールドと項目は通る。
+#[test]
+fn accepts_labels_in_two_languages() {
+    let both = vec![Localized::new("en", "Size"), Localized::new("ja", "大きさ")];
+    let mut sized = field("size", choice(vec![item("a", "A")], "a"));
+    sized.label = both.clone();
+    if let FieldType::Choice { items, .. } = &mut sized.field_type {
+        items[0].label = both;
+    }
+
+    assert_eq!(problem(vec![sized]), Ok(()));
 }
 
 // 最小値が最大値より大きい整数と小数は通らない。最小値と最大値が同じなら通る。
@@ -219,13 +245,18 @@ fn rejects_an_empty_or_repeated_item_value() {
     );
 }
 
-// 項目のラベルが空の列挙は通らない。
+// 項目のラベルのリストが空か、ラベルの文字が空の列挙は通らない。
 #[test]
 fn rejects_an_empty_item_label() {
-    let no_label = choice(vec![item("a", "")], "a");
+    let mut no_label = item("a", "A");
+    no_label.label = Vec::new();
 
     assert_eq!(
-        problem(vec![field("a", no_label)]),
+        problem(vec![field("a", choice(vec![no_label], "a"))]),
+        Err(UsageProblem::ChoiceItems)
+    );
+    assert_eq!(
+        problem(vec![field("a", choice(vec![item("a", "")], "a"))]),
         Err(UsageProblem::ChoiceItems)
     );
 }
@@ -303,7 +334,7 @@ fn rejects_a_text_longer_than_the_limit() {
     let long = "a".repeat(limits::TEXT_BYTES + 1);
     let labelled = |label: &str| {
         let mut labelled = field("a", integer(0, 1, 0));
-        labelled.label = label.to_string();
+        labelled.label = en(label);
         labelled
     };
 
@@ -324,6 +355,39 @@ fn rejects_a_text_longer_than_the_limit() {
     );
     assert_eq!(
         problem(vec![field("a", choice(vec![item("v", &long)], "v"))]),
+        Err(UsageProblem::Limit)
+    );
+}
+
+// ラベルの言語のタグが長さの上限を超えるか、ラベルの言語の数が上限を超えるusageは通らない。上限ちょうどは通る。
+#[test]
+fn rejects_a_label_with_a_long_tag_or_too_many_languages() {
+    let labelled = |label: Vec<Localized>| {
+        let mut labelled = field("a", integer(0, 1, 0));
+        labelled.label = label;
+        labelled
+    };
+    let texts = |count: usize| {
+        (0..count)
+            .map(|i| Localized::new(&format!("x{i}"), "L"))
+            .collect::<Vec<_>>()
+    };
+    let tag = |length: usize| vec![Localized::new(&"a".repeat(length), "L")];
+
+    assert_eq!(problem(vec![labelled(texts(limits::TEXTS))]), Ok(()));
+    assert_eq!(problem(vec![labelled(tag(limits::TEXT_BYTES))]), Ok(()));
+    assert_eq!(
+        problem(vec![labelled(texts(limits::TEXTS + 1))]),
+        Err(UsageProblem::Limit)
+    );
+    assert_eq!(
+        problem(vec![labelled(tag(limits::TEXT_BYTES + 1))]),
+        Err(UsageProblem::Limit)
+    );
+    let mut item = item("v", "L");
+    item.label = texts(limits::TEXTS + 1);
+    assert_eq!(
+        problem(vec![field("a", choice(vec![item], "v"))]),
         Err(UsageProblem::Limit)
     );
 }
