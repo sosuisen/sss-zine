@@ -4,7 +4,7 @@ use drawing_function_api::{
 use sss_zine_core::{
     AddDrawingFailure, DrawFailure, Drawing, DrawingFields, DrawingFunction,
     DrawingFunctionMetadata, DrawingObject, DrawingPanel, DrawingSelectedEvent, Effect, Event,
-    FileEffect, Model, Object, ObjectId, SelectedEvent, Selection, UsageFailure,
+    FileEffect, Language, Model, Object, ObjectId, SelectedEvent, Selection, UsageFailure,
     without_plugin_extension,
 };
 
@@ -776,4 +776,35 @@ fn click_on_a_deleted_drawing_does_nothing() {
     assert_eq!(effects, []);
     assert_eq!(model.selection(), Selection::NoSelection);
     assert_eq!(model.drawing_panel(), None);
+}
+
+// 描画オプションのパネルが出ているときに言語を変えても、`usage`も`draw`も呼ばず、設定を書くだけである。パネルは、すべての言語の文を持ったまま残る。
+#[test]
+fn changing_the_language_calls_neither_usage_nor_draw_and_keeps_every_language() {
+    let mut model = model_with_functions();
+    add_drawing(&mut model, drawing(200., 100.));
+    change_value(&mut model, "points", Value::Integer(8));
+    model.handle(Event::DrawReturned(Err(DrawFailure::Invalid(vec![
+        ValidationError {
+            name: "points".to_owned(),
+            message: vec![
+                Localized::new("en", "Too many"),
+                Localized::new("ja", "多すぎます"),
+            ],
+        },
+    ]))));
+    let panel = model.drawing_panel().cloned();
+
+    for language in [Language::Japanese, Language::English] {
+        let effects = model.handle(Event::LanguageChosen(language));
+
+        assert!(
+            matches!(
+                effects.as_slice(),
+                [Effect::File(FileEffect::WriteSettings(_))]
+            ),
+            "{effects:?}"
+        );
+        assert_eq!(model.drawing_panel().cloned(), panel);
+    }
 }

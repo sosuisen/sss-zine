@@ -47,10 +47,26 @@ const MODES: [&str; 17] = [
 ];
 
 fn en(text: &str) -> Vec<Localized> {
-    vec![Localized {
-        language: "en".to_string(),
-        text: text.to_string(),
-    }]
+    texts(&[("en", text)])
+}
+
+fn texts(pairs: &[(&str, &str)]) -> Vec<Localized> {
+    pairs
+        .iter()
+        .map(|(language, text)| Localized {
+            language: language.to_string(),
+            text: text.to_string(),
+        })
+        .collect()
+}
+
+// The label of a mode. Only `unnamed-invalid` has a Japanese label too.
+fn mode_label(mode: &str) -> Vec<Localized> {
+    if mode == "unnamed-invalid" {
+        texts(&[("en", "UNNAMED-INVALID"), ("ja-JP", "名前のないエラー")])
+    } else {
+        en(&mode.to_uppercase())
+    }
 }
 
 fn integer(name: &str, min: i32, max: i32, default: i32) -> Field {
@@ -77,12 +93,12 @@ fn fields() -> Vec<Field> {
         .iter()
         .map(|mode| ChoiceItem {
             value: mode.to_string(),
-            label: en(&mode.to_uppercase()),
+            label: mode_label(mode),
         })
         .collect();
     let mode = Field {
         name: "mode".to_string(),
-        label: en("Mode"),
+        label: texts(&[("ja", "モード"), ("en", "Mode")]),
         type_: FieldType::Choice(ChoiceSpec {
             items,
             default: DEFAULT_MODE.to_string(),
@@ -230,7 +246,10 @@ impl Guest for Probe {
             }])),
             "unnamed-invalid" => Err(DrawError::Invalid(vec![ValidationError {
                 name: String::new(),
-                message: en("the star needs more room"),
+                message: texts(&[
+                    ("en", "the star needs more room"),
+                    ("ja", "星を描く場所が足りません"),
+                ]),
             }])),
             "long-message" => invalid(&"m".repeat(1025)),
             "no-size" => {
