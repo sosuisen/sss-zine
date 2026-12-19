@@ -10,8 +10,10 @@ mod expand;
 /// Writes `Arguments` for a struct: each field of the struct is one field of the API.
 ///
 /// The struct has the attribute
-/// `#[drawing_function(name = "...", description = "...", plugin_version = 1)]`.
-/// `description` may be left out; it is then empty.
+/// `#[drawing_function(name(en = "...", ja = "..."), description(en = "...", ja = "..."), plugin_version = 1)]`.
+/// `name` and `description` take texts in English and Japanese, in the same way as `label`
+/// below. `name = "..."` and `description = "..."` without a tag are English.
+/// `description` may be left out; it then has no text. No text may be empty.
 ///
 /// Each field has the attribute `#[field(...)]`, and its Rust type gives the type of the field:
 ///
