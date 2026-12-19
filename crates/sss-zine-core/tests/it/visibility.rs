@@ -1,4 +1,4 @@
-use sss_zine_core::{Model, Object};
+use sss_zine_core::{Event, Model, Object};
 
 use super::opacity::model_with_three_kinds;
 
@@ -18,4 +18,18 @@ fn added_objects_of_every_kind_are_visible() {
     let model = model_with_three_kinds();
 
     assert_eq!(visibilities(&model), [true, true, true]);
+}
+
+// 目のボタンで非表示にすると、そのオブジェクトだけが非表示になり、選択は変わらない。3つのうち、選択されていない真ん中を非表示にする。
+#[test]
+fn hiding_an_object_hides_only_it_and_keeps_the_selection() {
+    let mut model = model_with_three_kinds();
+    let selection = model.selection();
+    let id = model.sheet().unwrap().objects()[1].id();
+
+    let effects = model.handle(Event::VisibilityChanged { id, visible: false });
+
+    assert_eq!(effects, []);
+    assert_eq!(visibilities(&model), [true, false, true]);
+    assert_eq!(model.selection(), selection);
 }
