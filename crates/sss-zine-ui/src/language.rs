@@ -3,10 +3,12 @@ use freya::{i18n::*, prelude::*};
 use sss_zine_core::Language;
 use sss_zine_dispatcher::Store;
 
+use crate::MenuBar;
+
 const ENGLISH: &str = include_str!("../i18n/en.ftl");
 const JAPANESE: &str = include_str!("../i18n/ja.ftl");
 
-pub(crate) fn use_language(store: State<Store>) {
+pub(crate) fn use_language(store: State<Store>, menu_bar: Option<MenuBar>) {
     let mut i18n = use_init_i18n(|| {
         I18nConfig::new(language_id(store.peek().model().language()))
             .with_locale(Locale::new_static(language_id(Language::English), ENGLISH))
@@ -17,7 +19,13 @@ pub(crate) fn use_language(store: State<Store>) {
             .with_fallback(language_id(Language::English))
     });
     let language = use_memo(move || store.read().model().language());
-    use_side_effect(move || i18n.set_language(language_id(*language.read())));
+    use_side_effect(move || {
+        let language = *language.read();
+        i18n.set_language(language_id(language));
+        if let Some(menu_bar) = &menu_bar {
+            menu_bar.tell_language(language);
+        }
+    });
 }
 
 /// Returns `text` without the marks that Fluent puts around each variable.
@@ -42,7 +50,14 @@ pub(crate) fn color_picker_texts() -> ColorPickerTexts {
     }
 }
 
-fn language_id(language: Language) -> LanguageIdentifier {
+pub(crate) fn translations_of(language: Language) -> &'static str {
+    match language {
+        Language::English => ENGLISH,
+        Language::Japanese => JAPANESE,
+    }
+}
+
+pub(crate) fn language_id(language: Language) -> LanguageIdentifier {
     match language {
         Language::English => langid!("en"),
         Language::Japanese => langid!("ja"),

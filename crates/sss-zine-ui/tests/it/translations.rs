@@ -14,16 +14,19 @@ fn keys_of(file: &str) -> BTreeSet<String> {
 }
 
 fn keys_in_the_code() -> BTreeSet<String> {
-    const MACRO: &str = "t!(\"";
     let mut keys = BTreeSet::new();
     for entry in fs::read_dir(crate_dir().join("src")).unwrap() {
         let code = fs::read_to_string(entry.unwrap().path()).unwrap();
-        for (start, _) in code.match_indices(MACRO) {
-            let before = code[..start].chars().next_back();
+        for (start, call) in ["t!(\"", "translate(\""]
+            .into_iter()
+            .flat_map(|call| code.match_indices(call))
+        {
+            let start = start + call.len();
+            let before = code[..start - call.len()].chars().next_back();
             if before.is_some_and(|c| c.is_alphanumeric() || c == '_') {
                 continue;
             }
-            let rest = &code[start + MACRO.len()..];
+            let rest = &code[start..];
             if let Some((key, _)) = rest.split_once('"') {
                 keys.insert(key.to_owned());
             }
