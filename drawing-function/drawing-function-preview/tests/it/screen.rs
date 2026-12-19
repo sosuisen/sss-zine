@@ -1268,7 +1268,7 @@ fn two_presses_before_the_screen_is_drawn_again_start_one_export() {
     assert_no_call(&mut runner, &fake);
 }
 
-// 言語の欄は、始めは英語で、プラグインの欄の名前と確かめのメッセージは英語の文字である。「Japanese」を押すと、その場で日本語の文字になる。日本語の文字のない欄は、リストの最初の文字のままである。
+// 言語の欄は、始めは英語で、プラグインの欄の名前と確かめのメッセージは英語の文字である。英語の文字のない欄（「数」）は、リストの最初の文字で出る。「Japanese」を押すと、その場で日本語の文字になる。
 #[test]
 fn the_language_choice_starts_in_english_and_switches_the_texts_of_the_plugin() {
     let mut runner = show();
@@ -1277,6 +1277,7 @@ fn the_language_choice_starts_in_english_and_switches_the_texts_of_the_plugin() 
     assert_eq!(label_areas(&runner, "Line").len(), 1);
     assert_eq!(label_areas(&runner, "The scale cannot be 0.").len(), 1);
     assert!(label_areas(&runner, "線").is_empty());
+    assert_eq!(label_areas(&runner, "数").len(), 1);
 
     let japanese = label_area(&runner, "Japanese").center();
     click(&mut runner, japanese);
@@ -1285,7 +1286,6 @@ fn the_language_choice_starts_in_english_and_switches_the_texts_of_the_plugin() 
     assert_eq!(label_areas(&runner, "倍率が0では描けません。").len(), 1);
     assert!(label_areas(&runner, "Line").is_empty());
     assert!(label_areas(&runner, "The scale cannot be 0.").is_empty());
-    assert_eq!(label_areas(&runner, "数").len(), 1);
 
     let english = label_area(&runner, "English").center();
     click(&mut runner, english);
