@@ -1,4 +1,4 @@
-error: a field needs `#[field(label = "...", ...)]`
+error: a field needs `#[field(label(en = "...", ja = "..."), ...)]`
  --> tests/compile_fail/field_without_its_attribute.rs:6:5
   |
 6 |     points: i32,

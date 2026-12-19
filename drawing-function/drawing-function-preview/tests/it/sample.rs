@@ -1,6 +1,6 @@
 use drawing_function_sdk::{
     Argument, Arguments, ChoiceItem, Color, Draw, Field, FieldName, FieldType, Frame, Invalid,
-    Seed, arguments,
+    Localized, Message, Seed, arguments,
 };
 
 pub struct Sample {
@@ -19,12 +19,12 @@ impl Arguments for Sample {
     fn fields() -> Vec<Field> {
         let field = |name: &str, label: &str, field_type| Field {
             name: name.to_string(),
-            label: label.to_string(),
+            label: vec![Localized::new("ja", label)],
             field_type,
         };
         let item = |value: &str, label: &str| ChoiceItem {
             value: value.to_string(),
-            label: label.to_string(),
+            label: vec![Localized::new("ja", label)],
         };
         vec![
             field(
@@ -45,14 +45,17 @@ impl Arguments for Sample {
                     default: 1.5,
                 },
             ),
-            field(
-                "line",
-                "線",
-                FieldType::Choice {
-                    items: vec![item("solid", "実線"), item("dashed", "破線")],
-                    default: "solid".to_string(),
-                },
-            ),
+            Field {
+                label: vec![Localized::new("ja", "線"), Localized::new("en-US", "Line")],
+                ..field(
+                    "line",
+                    "線",
+                    FieldType::Choice {
+                        items: vec![item("solid", "実線"), item("dashed", "破線")],
+                        default: "solid".to_string(),
+                    },
+                )
+            },
             field(
                 "fill",
                 "色",
@@ -88,7 +91,11 @@ impl Draw for Sample {
             ));
         }
         if self.scale == 0.0 {
-            return Err(Invalid::general("倍率が0では描けません。"));
+            return Err(Invalid::general(
+                Message::new()
+                    .en("The scale cannot be 0.")
+                    .ja("倍率が0では描けません。"),
+            ));
         }
         if self.line == "dashed" && self.count > 10 {
             return Err(Invalid::field(
@@ -152,7 +159,7 @@ impl Arguments for Broken {
     fn fields() -> Vec<Field> {
         vec![Field {
             name: "count".to_string(),
-            label: "数".to_string(),
+            label: vec![Localized::new("ja", "数")],
             field_type: FieldType::Integer {
                 min: 9,
                 max: 1,
@@ -210,7 +217,7 @@ impl Arguments for Wide {
     fn fields() -> Vec<Field> {
         vec![Field {
             name: "count".to_string(),
-            label: WIDE_LABEL.to_string(),
+            label: vec![Localized::new("ja", WIDE_LABEL)],
             field_type: FieldType::Integer {
                 min: i32::MIN,
                 max: i32::MAX,

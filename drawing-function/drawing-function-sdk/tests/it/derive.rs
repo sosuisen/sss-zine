@@ -1,8 +1,8 @@
 use drawing_function_api::check_usage;
 use drawing_function_sdk::call;
 use drawing_function_sdk::{
-    Arguments, Choice, ChoiceItem, Color, Draw, Field, FieldType, Invalid, Seed, UsageInfo,
-    ValidationError, Value, export,
+    Arguments, Choice, ChoiceItem, Color, Draw, Field, FieldType, Invalid, Localized, Seed,
+    UsageInfo, ValidationError, Value, export,
 };
 
 use crate::argument;
@@ -53,7 +53,7 @@ export!(Star);
 fn field(name: &str, label: &str, field_type: FieldType) -> Field {
     Field {
         name: name.to_string(),
-        label: label.to_string(),
+        label: vec![Localized::new("en", label)],
         field_type,
     }
 }
@@ -63,7 +63,7 @@ fn items(pairs: &[(&str, &str)]) -> Vec<ChoiceItem> {
         .iter()
         .map(|(value, label)| ChoiceItem {
             value: value.to_string(),
-            label: label.to_string(),
+            label: vec![Localized::new("en", label)],
         })
         .collect()
 }
@@ -148,51 +148,78 @@ fn an_error_named_by_the_typed_name_holds_the_name_of_the_field() {
         call::draw::<Star>(1, &values, None),
         Err(call::Refusal::Invalid(vec![ValidationError {
             name: "points".to_string(),
-            message: "破線では10までです。".to_string(),
+            message: vec![Localized::new("en", "破線では10までです。")],
         }]))
     );
 }
 
-// 見本のフィールドは、属性で指定した名前と値を使う。指定のない列挙子は、名前の大文字と小文字を変えずに値にする。
+fn both(english: &str, japanese: &str) -> Vec<Localized> {
+    vec![
+        Localized::new("en", english),
+        Localized::new("ja", japanese),
+    ]
+}
+
+fn translated(name: &str, label: Vec<Localized>, field_type: FieldType) -> Field {
+    Field {
+        name: name.to_string(),
+        label,
+        field_type,
+    }
+}
+
+// 見本のフィールドは、属性で指定した名前と値を使う。指定のない列挙子は、名前の大文字と小文字を変えずに値にする。ラベルは、英語と日本語の文字を持つ。
 #[test]
 fn the_sample_uses_the_given_names_and_values_and_keeps_the_case_of_the_others() {
+    let item = |value: &str, english: &str, japanese: &str| ChoiceItem {
+        value: value.to_string(),
+        label: both(english, japanese),
+    };
     assert_eq!(
         Sample::fields(),
         [
-            field(
+            translated(
                 "count",
-                "数",
+                both("Count", "数"),
                 FieldType::Integer {
                     min: 1,
                     max: 20,
                     default: 5
                 }
             ),
-            field(
+            translated(
                 "scale",
-                "倍率",
+                both("Scale", "倍率"),
                 FieldType::Float {
                     min: 0.0,
                     max: 4.0,
                     default: 1.5
                 }
             ),
-            field(
+            translated(
                 "line",
-                "線",
+                both("Line", "線"),
                 FieldType::Choice {
-                    items: items(&[("solid", "実線"), ("dashed", "破線"), ("Dotted", "点線")]),
+                    items: vec![
+                        item("solid", "Solid", "実線"),
+                        item("dashed", "Dashed", "破線"),
+                        item("Dotted", "Dotted", "点線"),
+                    ],
                     default: "solid".to_string(),
                 }
             ),
-            field(
+            translated(
                 "fill",
-                "色",
+                both("Fill", "色"),
                 FieldType::Color {
                     default: "ffcc00".to_string()
                 }
             ),
-            field("seed", "ゆらぎ", FieldType::Seed { default: Some(7) }),
+            translated(
+                "seed",
+                both("Seed", "ゆらぎ"),
+                FieldType::Seed { default: Some(7) }
+            ),
         ]
     );
 }

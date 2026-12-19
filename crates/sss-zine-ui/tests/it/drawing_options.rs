@@ -250,7 +250,9 @@ const COULD_NOT_DRAW: &str = "描けませんでした";
 const MISSING: &str = "プラグインが見つかりません";
 const UNUSABLE: &str = "使えないプラグインです";
 const INCOMPATIBLE: &str = "互換性がありません";
-const LABELS: [&str; 5] = ["Mode", "POINTS", "Ratio", "Fill", "Seed"];
+const LABELS: [&str; 5] = ["モード", "POINTS", "Ratio", "Fill", "Seed"];
+const UNNAMED_INVALID: &str = "名前のないエラー";
+const MORE_ROOM: &str = "星を描く場所が足りません";
 
 // 入力欄は、フィールドの定義の順に、上から下へ縦に並ぶ。表示名、解説、ラベルと入力欄の順で、どれもダイアログの幅に収まる。
 #[test]
@@ -522,10 +524,9 @@ fn error_for_no_field_is_shown_above_the_fields() {
     let dir = TempDir::new().unwrap();
     let (mut runner, _) = with_saved_drawing_in_a_tall_window(&dir);
 
-    choose(&mut runner, "UNNAMED-INVALID");
+    choose(&mut runner, UNNAMED_INVALID);
 
-    let message =
-        label_area(&runner, |text| text == "the star needs more room").expect("missing the error");
+    let message = label_area(&runner, |text| text == MORE_ROOM).expect("missing the error");
     let description = label_area(&runner, |text| text == DESCRIPTION).unwrap();
     let first = group_area(&runner, LABELS[0]).unwrap();
     let options = options_dialog(&runner).unwrap();
@@ -1009,4 +1010,60 @@ fn eight_hex_digits_entered_at_once_leave_the_drawing_color() {
         value_of(&arguments, "fill"),
         Value::Color("112233".to_owned())
     );
+}
+
+fn choose_language(runner: &mut TestingRunner, menus: [&str; 2], language: &str, close: &str) {
+    for text in menus {
+        press(runner, text);
+    }
+    press(runner, language);
+    press(runner, close);
+}
+
+fn shows_mode_texts(runner: &TestingRunner, (mode, item, message): (&str, &str, &str)) -> bool {
+    group_area(runner, mode).is_some()
+        && rows(runner).iter().any(|row| row.label == item)
+        && label_area(runner, |text| text == message).is_some()
+}
+
+const JAPANESE_TEXTS: (&str, &str, &str) = ("モード", UNNAMED_INVALID, MORE_ROOM);
+const ENGLISH_TEXTS: (&str, &str, &str) = ("Mode", "UNNAMED-INVALID", "the star needs more room");
+
+// 日本語の画面では、描画オプションの欄の名前、選択肢、確かめのメッセージは、プラグインが返した日本語の文字である。日本語の文字のない欄と選択肢は、英語の文字である。
+#[test]
+fn drawing_options_show_the_japanese_texts_of_the_plugin_in_japanese() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = with_saved_drawing_in_a_tall_window(&dir);
+
+    choose(&mut runner, UNNAMED_INVALID);
+
+    assert!(shows_mode_texts(&runner, JAPANESE_TEXTS));
+    assert!(!shows_mode_texts(&runner, ENGLISH_TEXTS));
+    assert!(group_area(&runner, "POINTS").is_some());
+    assert_eq!(rows(&runner)[0].label, "STAR");
+}
+
+// アプリの設定で言語を英語に変えると、その場で、描画オプションの欄の名前、選択肢、確かめのメッセージが英語の文字になる。日本語に戻すと、日本語の文字に戻る。描画オブジェクトの引数とSVGは変わらない。
+#[test]
+fn changing_the_language_changes_the_texts_of_the_plugin_at_once() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, path) = with_saved_drawing_in_a_tall_window(&dir);
+    choose(&mut runner, UNNAMED_INVALID);
+    let before = saved_drawing(&mut runner, &path);
+
+    choose_language(
+        &mut runner,
+        ["ファイル", "アプリの設定..."],
+        "English",
+        "Close",
+    );
+
+    assert!(shows_mode_texts(&runner, ENGLISH_TEXTS));
+    assert!(!shows_mode_texts(&runner, JAPANESE_TEXTS));
+    assert_eq!(selected_rows(&runner), ["UNNAMED-INVALID"]);
+
+    choose_language(&mut runner, ["File", "App settings..."], "日本語", "閉じる");
+
+    assert!(shows_mode_texts(&runner, JAPANESE_TEXTS));
+    assert_eq!(saved_drawing(&mut runner, &path), before);
 }

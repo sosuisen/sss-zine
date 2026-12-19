@@ -1,10 +1,10 @@
 use drawing_function_api::{
-    Argument, Field, FieldType, FrameSize, SvgSize, UsageInfo, ValidationError, Value,
+    Argument, Field, FieldType, FrameSize, Localized, SvgSize, UsageInfo, ValidationError, Value,
 };
 use sss_zine_core::{
     AddDrawingFailure, DrawFailure, Drawing, DrawingFields, DrawingFunction,
     DrawingFunctionMetadata, DrawingObject, DrawingPanel, DrawingSelectedEvent, Effect, Event,
-    FileEffect, Model, Object, ObjectId, SelectedEvent, Selection, UsageFailure,
+    FileEffect, Language, Model, Object, ObjectId, SelectedEvent, Selection, UsageFailure,
     without_plugin_extension,
 };
 
@@ -40,7 +40,7 @@ fn choosing_a_drawing_function_calls_usage_without_a_plugin_version() {
 pub(super) fn field(name: &str, field_type: FieldType) -> Field {
     Field {
         name: name.to_owned(),
-        label: format!("{name}のラベル"),
+        label: vec![Localized::new("ja", &format!("{name}のラベル"))],
         field_type,
     }
 }
@@ -374,7 +374,7 @@ fn failed_draw_adds_nothing_and_leaves_the_draw_failure() {
     model.handle(Event::UsageReturned(Ok(star_usage())));
     let failure = DrawFailure::Invalid(vec![ValidationError {
         name: "points".to_owned(),
-        message: "多すぎます".to_owned(),
+        message: vec![Localized::new("ja", "多すぎます")],
     }]);
 
     let effects = model.handle(Event::DrawReturned(Err(failure.clone())));
@@ -776,4 +776,35 @@ fn click_on_a_deleted_drawing_does_nothing() {
     assert_eq!(effects, []);
     assert_eq!(model.selection(), Selection::NoSelection);
     assert_eq!(model.drawing_panel(), None);
+}
+
+// 描画オプションのパネルが出ているときに言語を変えても、`usage`も`draw`も呼ばず、設定を書くだけである。パネルは、すべての言語の文を持ったまま残る。
+#[test]
+fn changing_the_language_calls_neither_usage_nor_draw_and_keeps_every_language() {
+    let mut model = model_with_functions();
+    add_drawing(&mut model, drawing(200., 100.));
+    change_value(&mut model, "points", Value::Integer(8));
+    model.handle(Event::DrawReturned(Err(DrawFailure::Invalid(vec![
+        ValidationError {
+            name: "points".to_owned(),
+            message: vec![
+                Localized::new("en", "Too many"),
+                Localized::new("ja", "多すぎます"),
+            ],
+        },
+    ]))));
+    let panel = model.drawing_panel().cloned();
+
+    for language in [Language::Japanese, Language::English] {
+        let effects = model.handle(Event::LanguageChosen(language));
+
+        assert!(
+            matches!(
+                effects.as_slice(),
+                [Effect::File(FileEffect::WriteSettings(_))]
+            ),
+            "{effects:?}"
+        );
+        assert_eq!(model.drawing_panel().cloned(), panel);
+    }
 }

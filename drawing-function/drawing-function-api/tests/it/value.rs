@@ -1,4 +1,4 @@
-use drawing_function_api::{ChoiceItem, FieldType, Value};
+use drawing_function_api::{ChoiceItem, FieldType, Localized, Value};
 
 fn each_type() -> Vec<FieldType> {
     vec![
@@ -15,7 +15,7 @@ fn each_type() -> Vec<FieldType> {
         FieldType::Choice {
             items: vec![ChoiceItem {
                 value: "round".to_string(),
-                label: "Round".to_string(),
+                label: vec![Localized::new("en", "Round")],
             }],
             default: "round".to_string(),
         },

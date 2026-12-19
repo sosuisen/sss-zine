@@ -1,6 +1,6 @@
 use std::{fs, path::Path};
 
-use drawing_function_api::{Argument, FrameSize, SvgSize, ValidationError, Value};
+use drawing_function_api::{Argument, FrameSize, Localized, SvgSize, ValidationError, Value};
 use sss_zine_core::{
     DrawFailure, DrawingFunction, DrawingFunctionMetadata, Event, FileEffect, UsageFailure,
 };
@@ -214,7 +214,10 @@ fn draw_tells_validation_errors_apart_from_other_failures() {
         invalid,
         Event::DrawReturned(Err(DrawFailure::Invalid(vec![ValidationError {
             name: "points".to_owned(),
-            message: "round corners need 12 points or fewer".to_owned(),
+            message: vec![Localized::new(
+                "en",
+                "round corners need 12 points or fewer"
+            )],
         }])))
     );
     assert_eq!(incompatible, Event::DrawReturned(Err(DrawFailure::Failed)));

@@ -23,6 +23,11 @@ mod expand;
 /// | `Color` | color | `default`, 6 hex digits: red, green and blue |
 /// | `Seed` | seed | `default` may be left out; the host then puts a random value |
 ///
+/// `label` gives the text that the host shows next to the input, in English and Japanese:
+/// `label(en = "Points", ja = "頂点の数")`. Each language may be left out, but not both.
+/// `label = "..."` without a tag is English. The host shows the text in the language of the
+/// person, else the English text, else the first text.
+///
 /// The derive knows a type by the last name of its path: `sdk::Color` is a color field.
 /// Every type that is not `i32`, `f64`, `Color` or `Seed` is a choice field.
 ///
@@ -50,8 +55,10 @@ pub fn derive_arguments(input: TokenStream) -> TokenStream {
 
 /// Writes `Choice` for an enum without data: each variant is one item of a choice field.
 ///
-/// Each variant has the attribute `#[label("...")]`. The `value` of the item is the name of
-/// the variant, without `r#`; `#[value("...")]` gives another one.
+/// Each variant has the attribute `#[label(en = "...", ja = "...")]`, the text of the item in
+/// English and Japanese. Each language may be left out, but not both. `#[label("...")]`
+/// without a tag is English. The `value` of the item is the name of the variant, without
+/// `r#`; `#[value("...")]` gives another one.
 ///
 /// Take care: the derive checks the items when the code compiles. If you write `Choice` by
 /// hand, nothing checks the items until the host does, in `cargo wasm`.
