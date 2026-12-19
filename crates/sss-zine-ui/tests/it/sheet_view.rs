@@ -115,7 +115,7 @@ fn start_with_infra(
     exit: AppExit,
     menu_bar: Option<MenuBar>,
 ) -> TestingRunner {
-    let dispatcher = Dispatcher::new(infra);
+    let dispatcher = Dispatcher::new(infra).with_os_language(Some("ja-JP".to_owned()));
     let store = dispatcher.start_with(file);
     let (mut runner, _) = TestingRunner::new(
         move || {
