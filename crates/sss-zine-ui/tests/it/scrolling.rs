@@ -305,7 +305,7 @@ fn image_follows_the_cursor_after_the_view_moves() {
     assert_near(after.top, before.top + 20.);
 }
 
-fn send_space(runner: &mut TestingRunner, name: KeyboardEventName) {
+pub(super) fn send_space(runner: &mut TestingRunner, name: KeyboardEventName) {
     runner.send_event(PlatformEvent::Keyboard {
         name,
         key: Key::Character(" ".to_owned()),
