@@ -176,8 +176,8 @@ pub enum Event {
     /// of the sheet. The point may be outside the sheet.
     ///
     /// When the selected object contains the point, nothing changes. Otherwise the top
-    /// object whose frame (turned by its angle) contains the point is selected, as
-    /// [`Event::ObjectClicked`] or [`Event::DrawingClicked`] selects it. When no object
+    /// visible object whose frame (turned by its angle) contains the point is selected, as
+    /// [`Event::ObjectClicked`] or [`Event::DrawingClicked`] selects it. When no visible object
     /// contains the point, the selection is cleared. This event must not arrive before the
     /// sheet is made.
     SheetPressed {

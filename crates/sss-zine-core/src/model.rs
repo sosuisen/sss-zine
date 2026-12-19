@@ -1101,7 +1101,7 @@ impl Model {
             .objects
             .iter()
             .rev()
-            .find(|object| object.contains(point))
+            .find(|object| object.is_visible() && object.contains(point))
             .map(|object| (object.id(), matches!(object, Object::Drawing(_))));
         match pressed {
             Some((id, true)) => self.click_drawing(id, random),
