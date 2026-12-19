@@ -1,3 +1,4 @@
+use drawing_function_api::Localized;
 use drawing_function_host::{Host, PluginProblem};
 
 use crate::{METADATA, PROBE, plugin};
@@ -11,7 +12,7 @@ fn loads_a_plugin_and_returns_its_metadata() {
 
     let metadata = host.load("shapes/probe.wasm", PROBE).unwrap();
 
-    assert_eq!(metadata.name, "Probe");
+    assert_eq!(metadata.name[0], Localized::new("en", "Probe"));
     assert!(host.is_loaded("shapes/probe.wasm"));
     assert!(!host.is_loaded("probe.wasm"));
 }
@@ -32,7 +33,7 @@ fn does_not_load_a_plugin_without_metadata() {
 #[test]
 fn does_not_load_a_plugin_of_an_unknown_api_version() {
     let next = plugin(
-        r#"{"api_version":2,"name":"Next","description":""}"#,
+        r#"{"api_version":2,"name":[{"language":"en","text":"Next"}],"description":[]}"#,
         EXPORTS,
     );
 
@@ -84,7 +85,7 @@ fn keeps_the_first_plugin_of_a_location() {
     let second = host.load("a.wasm", b"not wasm");
 
     assert_eq!(
-        second.map(|metadata| metadata.name),
+        second.map(|metadata| metadata.name[0].text.clone()),
         Ok("Probe".to_string())
     );
     assert!(host.usage("a.wasm", None).is_ok());

@@ -1,6 +1,6 @@
 use drawing_function_sdk::{
     Argument, Arguments, ChoiceItem, Color, Draw, Field, FieldName, FieldType, Frame, Invalid,
-    Localized, Message, Seed, arguments,
+    Localized, Message, Seed, Text, arguments,
 };
 
 pub struct Sample {
@@ -12,8 +12,8 @@ pub struct Sample {
 }
 
 impl Arguments for Sample {
-    const NAME: &'static str = "見本";
-    const DESCRIPTION: &'static str = "テストのための描画関数です。";
+    const NAME: &'static [Text] = &[Text::new("en", "見本")];
+    const DESCRIPTION: &'static [Text] = &[Text::new("en", "テストのための描画関数です。")];
     const PLUGIN_VERSION: u32 = 1;
 
     fn fields() -> Vec<Field> {
@@ -152,8 +152,8 @@ impl Draw for Sample {
 pub struct Broken;
 
 impl Arguments for Broken {
-    const NAME: &'static str = "broken";
-    const DESCRIPTION: &'static str = "こわれた描画関数です。";
+    const NAME: &'static [Text] = &[Text::new("en", "broken")];
+    const DESCRIPTION: &'static [Text] = &[Text::new("en", "こわれた描画関数です。")];
     const PLUGIN_VERSION: u32 = 1;
 
     fn fields() -> Vec<Field> {
@@ -182,8 +182,8 @@ impl Draw for Broken {
 pub struct Thin;
 
 impl Arguments for Thin {
-    const NAME: &'static str = "thin";
-    const DESCRIPTION: &'static str = "とても横長の絵を返す描画関数です。";
+    const NAME: &'static [Text] = &[Text::new("en", "thin")];
+    const DESCRIPTION: &'static [Text] = &[Text::new("en", "とても横長の絵を返す描画関数です。")];
     const PLUGIN_VERSION: u32 = 1;
 
     fn fields() -> Vec<Field> {
@@ -210,8 +210,8 @@ pub struct Wide;
 pub const WIDE_LABEL: &str = "とても長い名前を持つ、整数のフィールドのラベルです";
 
 impl Arguments for Wide {
-    const NAME: &'static str = "wide";
-    const DESCRIPTION: &'static str = "ラベルと範囲が長い描画関数です。";
+    const NAME: &'static [Text] = &[Text::new("en", "wide")];
+    const DESCRIPTION: &'static [Text] = &[Text::new("en", "ラベルと範囲が長い描画関数です。")];
     const PLUGIN_VERSION: u32 = 1;
 
     fn fields() -> Vec<Field> {
@@ -251,8 +251,11 @@ pub fn length_color(length: f64) -> [u8; 3] {
 }
 
 impl Arguments for Framed {
-    const NAME: &'static str = "framed";
-    const DESCRIPTION: &'static str = "受け取った枠の幅と高さを、色で描く描画関数です。";
+    const NAME: &'static [Text] = &[Text::new("en", "framed")];
+    const DESCRIPTION: &'static [Text] = &[Text::new(
+        "en",
+        "受け取った枠の幅と高さを、色で描く描画関数です。",
+    )];
     const PLUGIN_VERSION: u32 = 1;
 
     fn fields() -> Vec<Field> {

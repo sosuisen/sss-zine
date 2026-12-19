@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use drawing_function_api::Localized;
 use drawing_function_build::{Failure, argument_sets, build, check, component, run};
 use drawing_function_host::Host;
 
@@ -40,7 +41,7 @@ fn the_sample_of_the_sdk_is_built_checked_and_written_under_the_package_name() {
     let metadata = Host::new()
         .load("sample.wasm", &std::fs::read(built.path).unwrap())
         .unwrap();
-    assert_eq!(metadata.name, "見本 \"Sample\"");
+    assert_eq!(metadata.name, [Localized::new("en", "見本 \"Sample\"")]);
 }
 
 // 見本の確かめは、既定値でない組のバリデーションエラーを、失敗にしない。
