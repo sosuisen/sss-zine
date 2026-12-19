@@ -206,6 +206,17 @@ pub enum Event {
     ///
     /// The object leaves the sheet. The other objects keep their stacking order.
     ObjectDeleted(ObjectId),
+    /// The artist pressed the eye button of an object in the object panel.
+    ///
+    /// The object is shown or hidden. A hidden object is not drawn on the sheet, in the
+    /// exported PNG or in the thumbnail, and a press on the sheet does not select it. The
+    /// selection does not change.
+    VisibilityChanged {
+        /// The object.
+        id: ObjectId,
+        /// Whether the object is shown.
+        visible: bool,
+    },
     /// The artist pressed the duplicate button of the object panel.
     ///
     /// A copy of the selected object goes one above it in the stacking order, moved right and

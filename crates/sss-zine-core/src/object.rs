@@ -83,6 +83,14 @@ impl Object {
         }
     }
 
+    pub(crate) fn set_visible(&mut self, visible: bool) {
+        match self {
+            Self::Image(image) => image.visible = visible,
+            Self::Text(text) => text.visible = visible,
+            Self::Drawing(drawing) => drawing.visible = visible,
+        }
+    }
+
     /// Returns the angle of the object.
     pub fn rotation(&self) -> Rotation {
         match self {
