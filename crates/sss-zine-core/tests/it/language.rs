@@ -99,3 +99,21 @@ fn chosen_language_is_written_to_the_settings() {
         Language::Japanese
     );
 }
+
+// OSの言語のタグは、「-」か「_」より前の部分で比べる。`ja`、`ja-JP`、`ja_JP.UTF-8`は日本語で、`jam`（ジャマイカ・クレオール語）は英語になる。
+#[test]
+fn os_language_is_compared_before_the_region() {
+    for (os_language, language) in [
+        ("ja", Language::Japanese),
+        ("ja-JP", Language::Japanese),
+        ("ja_JP.UTF-8", Language::Japanese),
+        ("jam", Language::English),
+        ("jam-JM", Language::English),
+    ] {
+        assert_eq!(
+            started(None, Some(os_language)).language(),
+            language,
+            "{os_language}"
+        );
+    }
+}
