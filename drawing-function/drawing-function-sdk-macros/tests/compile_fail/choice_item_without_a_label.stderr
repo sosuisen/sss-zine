@@ -1,4 +1,4 @@
-error: an item of a choice needs `#[label("...")]`
+error: an item of a choice needs `#[label(en = "...", ja = "...")]`
  --> tests/compile_fail/choice_item_without_a_label.rs:5:5
   |
 5 |     Solid,

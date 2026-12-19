@@ -36,10 +36,14 @@ impl Item<'_> {
     }
 }
 
-fn only_one(attributes: &[&Attribute], name: &str) -> Result<Option<LitStr>> {
+fn only_one<T>(
+    attributes: &[&Attribute],
+    name: &str,
+    parse: fn(&Attribute) -> Result<T>,
+) -> Result<Option<T>> {
     match attributes {
         [] => Ok(None),
-        [attribute] => attribute.parse_args::<LitStr>().map(Some),
+        [attribute] => parse(attribute).map(Some),
         [_, again, ..] => Err(Error::new_spanned(
             again,
             format!("an item has one `#[{name}(...)]`"),
@@ -61,15 +65,13 @@ fn item(variant: &Variant) -> Result<Item<'_>> {
             .filter(|attribute| attribute.path().is_ident(name))
             .collect()
     };
-    let label = only_one(&named("label"), "label")?
-        .map(Label::english)
-        .ok_or_else(|| {
-            Error::new(
-                variant.ident.span(),
-                "an item of a choice needs `#[label(\"...\")]`",
-            )
-        })?;
-    let value = only_one(&named("value"), "value")?;
+    let label = only_one(&named("label"), "label", Label::of_attribute)?.ok_or_else(|| {
+        Error::new(
+            variant.ident.span(),
+            "an item of a choice needs `#[label(en = \"...\", ja = \"...\")]`",
+        )
+    })?;
+    let value = only_one(&named("value"), "value", Attribute::parse_args::<LitStr>)?;
     Ok(Item {
         variant,
         label,
