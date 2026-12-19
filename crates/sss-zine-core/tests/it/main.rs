@@ -48,5 +48,6 @@ mod turned_resizing;
 mod turning;
 mod typing;
 mod view;
+mod visibility;
 mod window_size;
 mod zooming;

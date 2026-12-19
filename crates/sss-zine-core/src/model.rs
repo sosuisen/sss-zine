@@ -480,6 +480,7 @@ impl Model {
             Event::DrawingClicked { id, random } => return self.click_drawing(id, random),
             Event::ObjectReordered { id, to } => self.reorder_object(id, to),
             Event::ObjectDeleted(id) => self.delete_object(id),
+            Event::VisibilityChanged { id, visible } => self.change_visibility(id, visible),
             Event::DuplicatePressed { random } => return self.duplicate(random),
             Event::SavePressed => return self.ask_save_path(),
             Event::NewSheetSizeChosen(size) => return self.replace_sheet(size),
@@ -988,6 +989,7 @@ impl Model {
             opacity: Opacity::FULL,
             rotation: Rotation::ZERO,
             blend: BlendMode::Normal,
+            visible: true,
         }));
         self.select(Selection::ImageSelected(id));
         self.artist_acted();
@@ -1018,6 +1020,7 @@ impl Model {
             opacity: Opacity::FULL,
             rotation: Rotation::ZERO,
             blend: BlendMode::Normal,
+            visible: true,
         }));
         self.select(Selection::TextSelected(id));
         self.artist_acted();
@@ -1098,7 +1101,7 @@ impl Model {
             .objects
             .iter()
             .rev()
-            .find(|object| object.contains(point))
+            .find(|object| object.is_visible() && object.contains(point))
             .map(|object| (object.id(), matches!(object, Object::Drawing(_))));
         match pressed {
             Some((id, true)) => self.click_drawing(id, random),
@@ -1204,6 +1207,17 @@ impl Model {
             self.select(Selection::NoSelection);
         }
         self.artist_acted();
+    }
+
+    fn change_visibility(&mut self, id: ObjectId, visible: bool) {
+        let sheet = self
+            .sheet
+            .as_mut()
+            .expect("contract: VisibilityChanged must not arrive before the sheet is made");
+        if let Some(object) = sheet.objects.iter_mut().find(|object| object.id() == id) {
+            object.set_visible(visible);
+            self.artist_acted();
+        }
     }
 }
 

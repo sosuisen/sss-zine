@@ -74,6 +74,23 @@ impl Object {
         }
     }
 
+    /// Returns whether the object is drawn on the sheet and in the pictures of the sheet.
+    pub fn is_visible(&self) -> bool {
+        match self {
+            Self::Image(image) => image.visible,
+            Self::Text(text) => text.visible,
+            Self::Drawing(drawing) => drawing.visible,
+        }
+    }
+
+    pub(crate) fn set_visible(&mut self, visible: bool) {
+        match self {
+            Self::Image(image) => image.visible = visible,
+            Self::Text(text) => text.visible = visible,
+            Self::Drawing(drawing) => drawing.visible = visible,
+        }
+    }
+
     /// Returns the angle of the object.
     pub fn rotation(&self) -> Rotation {
         match self {

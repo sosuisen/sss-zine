@@ -219,40 +219,55 @@ pub(crate) fn object_panel(
     } else {
         column = column.child(item_list(
             panel.list_fit,
-            objects.iter().rev().map(|object| {
-                let id = object.id();
-                let delete = delete_button(id, panel, (store, dispatcher, dialogs));
-                let lines = ((object.opacity(), object.blend()), delete);
-                let size = thumbnail_size(object);
-                let (name, content) = match object {
-                    Object::Image(image) => (
-                        image.file_name(),
-                        image_item(image, (handles.of(image), size), lines),
-                    ),
-                    Object::Text(text) => (text.text().to_owned(), text_item(text, lines)),
-                    Object::Drawing(drawing) => {
-                        let name = drawing_name(model, drawing);
-                        let painter =
-                            handles.painter_of(drawing, Place::Thumbnail, BitmapLimit::on_screen());
-                        (name.clone(), drawing_item(name, (painter, size), lines))
-                    }
-                };
-                let side = drop_side(sheet, drag, id);
-                panel_item(
-                    id,
-                    object.as_drawing().is_some(),
-                    selected == Some(id),
-                    panel.drag,
-                    store,
-                    dispatcher,
-                    dialogs,
-                )
-                .a11y_alt(name)
-                .child(drop_line(side == Some(DropSide::Above)))
-                .child(content)
-                .child(drop_line(side == Some(DropSide::Below)))
-                .into_element()
-            }),
+            with_separators(
+                panel.drag,
+                objects.iter().rev().map(|object| {
+                    let id = object.id();
+                    let delete = delete_button(id, panel, (store, dispatcher, dialogs));
+                    let lines = ((object.opacity(), object.blend()), delete);
+                    let size = thumbnail_size(object);
+                    let (name, content) = match object {
+                        Object::Image(image) => (
+                            image.file_name(),
+                            image_item(image, (handles.of(image), size), lines),
+                        ),
+                        Object::Text(text) => (text.text().to_owned(), text_item(text, lines)),
+                        Object::Drawing(drawing) => {
+                            let name = drawing_name(model, drawing);
+                            let painter = handles.painter_of(
+                                drawing,
+                                Place::Thumbnail,
+                                BitmapLimit::on_screen(),
+                            );
+                            (name.clone(), drawing_item(name, (painter, size), lines))
+                        }
+                    };
+                    let side = drop_side(sheet, drag, id);
+                    let item = panel_item(
+                        id,
+                        object.as_drawing().is_some(),
+                        selected == Some(id),
+                        panel.drag,
+                        store,
+                        dispatcher,
+                        dialogs,
+                    )
+                    .a11y_alt(name)
+                    .child(drop_line(side == Some(DropSide::Above)))
+                    .child(
+                        rect()
+                            .horizontal()
+                            .content(Content::Flex)
+                            .cross_align(Alignment::Center)
+                            .padding((0., 0., 0., ITEM_CONTENT_PADDING.1))
+                            .child(eye_button(object, (store, dispatcher, dialogs)))
+                            .child(rect().width(Size::flex(1.)).child(content)),
+                    )
+                    .child(drop_line(side == Some(DropSide::Below)))
+                    .into_element();
+                    (id, item)
+                }),
+            ),
         ));
     }
     column
@@ -417,15 +432,7 @@ fn panel_item(
                 }));
             }
         })
-        .on_pointer_move(move |_| {
-            let drag = *panel_drag.peek();
-            if let Some(drag) = drag.filter(|drag| drag.is_moving) {
-                panel_drag.set_if_modified(Some(PanelDrag {
-                    over: Some(id),
-                    ..drag
-                }));
-            }
-        })
+        .on_pointer_move(move |_| drag_over(panel_drag, id))
         .on_press(move |_| {
             let is_dragged = panel_drag.peek().is_some_and(|drag| drag.is_moving);
             if !is_dragged {
@@ -443,6 +450,42 @@ const ITEM_CONTENT_PADDING: (f32, f32) = (6., 8.);
 
 const DROP_LINE_WIDTH: f32 = 2.;
 
+const SEPARATOR_WIDTH: f32 = 1.;
+
+fn drag_over(mut panel_drag: State<Option<PanelDrag>>, id: ObjectId) {
+    let drag = *panel_drag.peek();
+    if let Some(drag) = drag.filter(|drag| drag.is_moving) {
+        panel_drag.set_if_modified(Some(PanelDrag {
+            over: Some(id),
+            ..drag
+        }));
+    }
+}
+
+fn with_separators(
+    panel_drag: State<Option<PanelDrag>>,
+    items: impl Iterator<Item = (ObjectId, Element)>,
+) -> Vec<Element> {
+    let mut listed = Vec::new();
+    for (index, (id, item)) in items.enumerate() {
+        if index > 0 {
+            listed.push(separator(id, panel_drag).into_element());
+        }
+        listed.push(item);
+    }
+    listed
+}
+
+fn separator(below: ObjectId, panel_drag: State<Option<PanelDrag>>) -> Rect {
+    rect()
+        .key((SEPARATOR, below))
+        .on_pointer_move(move |_| drag_over(panel_drag, below))
+        .a11y_alt(SEPARATOR)
+        .width(Size::fill())
+        .height(Size::px(SEPARATOR_WIDTH))
+        .background((70, 70, 70))
+}
+
 fn drop_line(is_shown: bool) -> Rect {
     let line = rect().width(Size::fill()).height(Size::px(DROP_LINE_WIDTH));
     if is_shown {
@@ -454,6 +497,9 @@ fn drop_line(is_shown: bool) -> Rect {
 
 const DELETE: &str = "削除";
 const OPTIONS: &str = "オプション";
+const HIDE: &str = "非表示にする";
+const SEPARATOR: &str = "区切り";
+const SHOW: &str = "表示する";
 
 const ITEM_ICON_SIZE: f32 = 14.;
 
@@ -507,6 +553,35 @@ fn delete_button(
             if panel.allows_delete() {
                 send(store, dispatcher, dialogs, ModelEvent::ObjectDeleted(id));
             }
+        }),
+    }
+    .into_element()
+}
+
+fn eye_button(
+    object: &Object,
+    (store, dispatcher, dialogs): (State<Store>, State<Dispatcher>, State<FileDialogs>),
+) -> Element {
+    let id = object.id();
+    let visible = object.is_visible();
+    let (icon, name) = if visible {
+        (Icon::Visible, HIDE)
+    } else {
+        (Icon::Hidden, SHOW)
+    };
+    ItemButton {
+        icon,
+        name,
+        on_press: EventHandler::new(move |()| {
+            send(
+                store,
+                dispatcher,
+                dialogs,
+                ModelEvent::VisibilityChanged {
+                    id,
+                    visible: !visible,
+                },
+            );
         }),
     }
     .into_element()

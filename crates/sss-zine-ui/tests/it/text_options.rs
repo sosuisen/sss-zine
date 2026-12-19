@@ -143,9 +143,9 @@ pub(super) fn buttons_in(runner: &TestingRunner, item: Area) -> Vec<String> {
     })
 }
 
-// テキストオブジェクトの項目のボタンは、「削除」だけである。「オプション」のボタンは、項目にない。
+// テキストオブジェクトの項目のボタンは、目のボタンと「削除」だけである。「オプション」のボタンは、項目にない。
 #[test]
-fn text_item_has_only_a_delete_button() {
+fn text_item_has_only_an_eye_button_and_a_delete_button() {
     let dir = TempDir::new().unwrap();
     let mut runner = show(&dir, &FakeDialog::default());
     add_sample_text(&mut runner);
@@ -153,7 +153,7 @@ fn text_item_has_only_a_delete_button() {
 
     let buttons = buttons_in(&runner, text_item);
 
-    assert_eq!(buttons, [DELETE]);
+    assert_eq!(buttons, ["非表示にする", DELETE]);
 }
 
 pub(super) fn top_options(runner: &TestingRunner) -> ButtonState {

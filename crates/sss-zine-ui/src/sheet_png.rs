@@ -55,17 +55,27 @@ fn draw_scaled(sheet: Sheet, scale: f32) -> Option<Vec<u8>> {
 fn sheet_picture(sheet: &Sheet, handles: &ImageHandles, scale: f32) -> Rect {
     sheet_paper(sheet, scale)
         .maybe_child(background_image_view(sheet, handles, scale))
-        .children(sheet.objects().iter().enumerate().map(|(index, object)| {
-            let layer = object_layer(index);
-            let element = match object {
-                Object::Image(image) => image_view(image, handles.of(image), scale, layer),
-                Object::Text(text) => text_paragraph(text, scale, layer).into_element(),
-                Object::Drawing(drawing) => {
-                    let painter =
-                        handles.painter_of(drawing, Place::Sheet, BitmapLimit::in_png(sheet));
-                    drawing_view(drawing, painter, scale, layer)
-                }
-            };
-            with_look(element, Look::of(object, sheet.size(), scale))
-        }))
+        .children(
+            sheet
+                .objects()
+                .iter()
+                .enumerate()
+                .filter(|(_, object)| object.is_visible())
+                .map(|(index, object)| {
+                    let layer = object_layer(index);
+                    let element = match object {
+                        Object::Image(image) => image_view(image, handles.of(image), scale, layer),
+                        Object::Text(text) => text_paragraph(text, scale, layer).into_element(),
+                        Object::Drawing(drawing) => {
+                            let painter = handles.painter_of(
+                                drawing,
+                                Place::Sheet,
+                                BitmapLimit::in_png(sheet),
+                            );
+                            drawing_view(drawing, painter, scale, layer)
+                        }
+                    };
+                    with_look(element, Look::of(object, sheet.size(), scale))
+                }),
+        )
 }

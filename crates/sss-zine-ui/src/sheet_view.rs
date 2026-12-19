@@ -494,7 +494,7 @@ impl SheetViewState {
         });
         let store_ref = self.store.peek();
         if let Some(object) = store_ref.model().selected_object() {
-            self.start_press(object, point, true);
+            self.start_press(object, point, object.is_visible());
         }
     }
 
@@ -522,7 +522,7 @@ impl SheetViewState {
             return false;
         };
         match (object, model_ref.scale()) {
-            (Object::Text(text), Some(scale)) => {
+            (Object::Text(text), Some(scale)) if object.is_visible() => {
                 let location = text_location(object, point, scale);
                 let height = text_area_height(object, self.editing.shown_height(text.id()), scale);
                 let is_inside = (0. ..object.width() as f32 * scale).contains(&location.0)
@@ -828,7 +828,7 @@ impl SheetViewState {
         if event.code == Code::Space {
             self.moves
                 .is_space_held
-                .set_if_modified(!self.is_text_selected());
+                .set_if_modified(!self.is_shown_text_selected());
         }
         if self.moves.is_modal || !is_held {
             return;
@@ -845,11 +845,12 @@ impl SheetViewState {
         )
     }
 
-    fn is_text_selected(self) -> bool {
-        matches!(
-            self.store.peek().model().selection(),
-            Selection::TextSelected(_)
-        )
+    fn is_shown_text_selected(self) -> bool {
+        self.store
+            .peek()
+            .model()
+            .selected_object()
+            .is_some_and(|object| object.is_visible() && object.as_text().is_some())
     }
 
     fn on_key_up(mut self, event: &KeyboardEventData) {
@@ -1018,46 +1019,53 @@ fn sheet_rect(
         .on_pointer_down(move |event: Event<PointerEventData>| view.on_pointer_down(&event))
         .on_sized(move |event: Event<SizedEventData>| view.on_sheet_sized(&event))
         .maybe_child(background_image_view(sheet, handles, scale))
-        .children(sheet.objects().iter().enumerate().map(|(index, object)| {
-            let layer = object_layer(index);
-            let look = Look::of(object, sheet.size(), scale);
-            match object {
-                Object::Image(image) => {
-                    with_look(image_view(image, handles.of(image), scale, layer), look)
-                }
-                Object::Text(text) => {
-                    let focus = text_focuses.of(text.id());
-                    if selected == Some(text.id()) {
-                        let view = selected_text_view(
-                            text,
-                            object.rotation(),
-                            &view.editing,
-                            scale,
-                            layer,
-                            focus,
-                        );
-                        with_look(view, look)
-                    } else {
-                        with_look(text_view(text, scale, layer, focus).into_element(), look)
+        .children(
+            sheet
+                .objects()
+                .iter()
+                .enumerate()
+                .filter(|(_, object)| object.is_visible())
+                .map(|(index, object)| {
+                    let layer = object_layer(index);
+                    let look = Look::of(object, sheet.size(), scale);
+                    match object {
+                        Object::Image(image) => {
+                            with_look(image_view(image, handles.of(image), scale, layer), look)
+                        }
+                        Object::Text(text) => {
+                            let focus = text_focuses.of(text.id());
+                            if selected == Some(text.id()) {
+                                let view = selected_text_view(
+                                    text,
+                                    object.rotation(),
+                                    &view.editing,
+                                    scale,
+                                    layer,
+                                    focus,
+                                );
+                                with_look(view, look)
+                            } else {
+                                with_look(text_view(text, scale, layer, focus).into_element(), look)
+                            }
+                        }
+                        Object::Drawing(drawing) => {
+                            let painter =
+                                handles.painter_of(drawing, Place::Sheet, BitmapLimit::on_screen());
+                            with_look(drawing_view(drawing, painter, scale, layer), look)
+                        }
                     }
-                }
-                Object::Drawing(drawing) => {
-                    let painter =
-                        handles.painter_of(drawing, Place::Sheet, BitmapLimit::on_screen());
-                    with_look(drawing_view(drawing, painter, scale, layer), look)
-                }
-            }
-        }))
+                }),
+        )
         .maybe_child(view.framed_object(model).map(|object| {
             let frame = selection_frame(object, scale, object_layer(sheet.objects().len()));
             let frame = match object {
-                Object::Text(text) => {
+                Object::Text(text) if object.is_visible() => {
                     let focus = text_focuses.of(text.id());
                     frame
                         .cursor(CursorIcon::Text)
                         .on_pointer_down(move |_| focus.request_focus())
                 }
-                Object::Image(_) | Object::Drawing(_) => frame,
+                _ => frame,
             };
             with_look(
                 frame.into_element(),

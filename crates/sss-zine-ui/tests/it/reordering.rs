@@ -329,7 +329,7 @@ fn right_button_does_not_start_a_drag_in_the_panel() {
     assert_eq!(names(&runner), ["blue.png", "green.png", "red.png"]);
 }
 
-// 項目の中身の左右には、8pxの余白がある。サムネイルの60pxの枠は、左の余白のすぐ右にある。線が表示されても、項目の位置と大きさは変わらない。
+// 項目の左右には、8pxの余白がある。目のボタンは、左の余白のすぐ右にあり、サムネイルの60pxの枠は、目のボタンの8px右にある。線が表示されても、項目の位置と大きさは変わらない。
 #[test]
 fn item_keeps_its_side_margins_of_8px_and_its_area_while_the_drop_line_is_shown() {
     let dir = TempDir::new().unwrap();
@@ -343,7 +343,12 @@ fn item_keeps_its_side_margins_of_8px_and_its_area_while_the_drop_line_is_shown(
         .into_iter()
         .min_by(|a, b| a.top.total_cmp(&b.top))
         .unwrap();
-    assert_near(thumbnail.center().0 - before.left, 8. + 30.);
+    let eye = labelled_areas(&runner, "非表示にする")
+        .into_iter()
+        .min_by(|a, b| a.top.total_cmp(&b.top))
+        .unwrap();
+    assert_near(eye.left - before.left, 8.);
+    assert_near(thumbnail.center().0 - eye.right(), 8. + 30.);
     assert_near(before.right() - delete.right(), 8.);
     let from = item_center(&runner, 2);
     let to = item_center(&runner, 0);
@@ -373,4 +378,27 @@ fn item_dropped_on_the_sheet_row_keeps_the_order() {
     release(&mut runner, to);
 
     assert_eq!(names(&runner), ["blue.png", "green.png", "red.png"]);
+}
+
+// 項目の間のセパレーターの上は、そのすぐ下の項目の上と同じに扱う。ドロップの位置の線が出て、離すと、すぐ下の項目の位置に入る。いちばん下の赤の項目を、青と緑の間のセパレーターまでドラッグする。
+#[test]
+fn item_dropped_on_a_separator_takes_the_place_of_the_item_below_it() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = show_three_images(&dir);
+    let from = item_center(&runner, 2);
+    let separator = labelled_areas(&runner, "区切り")
+        .into_iter()
+        .min_by(|a, b| a.top.total_cmp(&b.top))
+        .unwrap();
+    let on_separator = (from.0, separator.top + separator.height / 2.);
+
+    let over_green = item_center(&runner, 1);
+
+    press(&mut runner, from);
+    move_to(&mut runner, over_green);
+    move_to(&mut runner, on_separator);
+
+    assert_eq!(drop_lines(&runner).len(), 1);
+    release(&mut runner, on_separator);
+    assert_eq!(names(&runner), ["blue.png", "red.png", "green.png"]);
 }

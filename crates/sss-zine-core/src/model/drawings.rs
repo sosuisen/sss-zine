@@ -183,6 +183,7 @@ impl Model {
             opacity: Opacity::FULL,
             rotation: Rotation::ZERO,
             blend: BlendMode::Normal,
+            visible: true,
         }));
         self.select(Selection::DrawingSelected(id));
         self.drawing_panel = Some(DrawingPanel::Fields(DrawingFields {
