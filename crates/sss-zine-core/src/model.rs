@@ -80,6 +80,7 @@ pub struct Model {
     color_history: Vec<RgbColor>,
     window_size: Option<WindowSize>,
     language: Language,
+    language_is_kept: bool,
     sheet: Option<Sheet>,
     selection: Selection,
     view_size: Option<(f32, f32)>,
@@ -139,6 +140,7 @@ impl Model {
             color_history: settings.color_history,
             window_size: settings.window_size,
             language: settings.language.unwrap_or_default(),
+            language_is_kept: settings.language.is_some(),
             sheet: None,
             selection: Selection::NoSelection,
             view_size: None,
@@ -462,7 +464,7 @@ impl Model {
     /// Panics when the event breaks its contract.
     pub fn handle(&mut self, event: Event) -> Vec<Effect> {
         match event {
-            Event::Started { .. } => return vec![Effect::File(FileEffect::ReadDrawingFunctions)],
+            Event::Started { os_language } => return self.start(os_language.as_deref()),
             Event::DrawingFunctionsRead(functions) => self.drawing_functions = functions,
             Event::SheetSizeChosen(size) => return self.create_sheet(size),
             Event::BackgroundColorChosen(color) => return self.choose_background(color),
@@ -870,7 +872,18 @@ impl Model {
             shift_keeps_ratio: self.shift_keeps_ratio,
             color_history: &self.color_history,
             window_size: self.window_size,
+            language: self.language,
         })))
+    }
+
+    fn start(&mut self, os_language: Option<&str>) -> Vec<Effect> {
+        let mut effects = vec![Effect::File(FileEffect::ReadDrawingFunctions)];
+        if !self.language_is_kept {
+            self.language = Language::of_os(os_language);
+            self.language_is_kept = true;
+            effects.push(self.settings_effect());
+        }
+        effects
     }
 
     fn resize_window(&mut self, size: WindowSize) -> Vec<Effect> {

@@ -11,6 +11,21 @@ pub enum Language {
 }
 
 impl Language {
+    pub(crate) fn of_os(os_language: Option<&str>) -> Self {
+        if os_language.is_some_and(|tag| tag.starts_with("ja")) {
+            Self::Japanese
+        } else {
+            Self::English
+        }
+    }
+
+    pub(crate) fn tag(self) -> &'static str {
+        match self {
+            Self::English => "en",
+            Self::Japanese => "ja",
+        }
+    }
+
     pub(crate) fn from_tag(tag: &str) -> Option<Self> {
         match tag {
             "en" => Some(Self::English),

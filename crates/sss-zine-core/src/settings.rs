@@ -31,6 +31,7 @@ struct SettingsFile<'a> {
     window_width: Option<f32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     window_height: Option<f32>,
+    language: &'static str,
 }
 
 /// The largest number of colors that the color history keeps.
@@ -62,6 +63,7 @@ pub(crate) struct Kept<'a> {
     pub(crate) shift_keeps_ratio: bool,
     pub(crate) color_history: &'a [RgbColor],
     pub(crate) window_size: Option<WindowSize>,
+    pub(crate) language: Language,
 }
 
 pub(crate) fn read_settings(settings: &str) -> Settings {
@@ -201,6 +203,7 @@ pub(crate) fn settings_of(kept: &Kept) -> String {
             .collect(),
         window_width: kept.window_size.map(WindowSize::width),
         window_height: kept.window_size.map(WindowSize::height),
+        language: kept.language.tag(),
     };
     serde_json::to_string_pretty(&file)
         .expect("numbers, a font name and colors always turn into JSON")
