@@ -43,3 +43,19 @@ fn visibility_changed_event_panics_before_the_sheet_is_made() {
 
     model.handle(Event::VisibilityChanged { id, visible: false });
 }
+
+// 台紙の上にないオブジェクトの表示を切り替えるイベントは、何もしない。画面の描き直しが遅れると、削除したオブジェクトの目のボタンが押されることがある。台紙も保存の失敗も変わらない。
+#[test]
+fn changing_the_visibility_of_an_object_that_is_not_on_the_sheet_does_nothing() {
+    let mut model = model_with_three_kinds();
+    let id = model.sheet().unwrap().objects()[0].id();
+    model.handle(Event::ObjectDeleted(id));
+    super::saving::written(&mut model, false);
+    let sheet = model.sheet().unwrap().clone();
+
+    let effects = model.handle(Event::VisibilityChanged { id, visible: false });
+
+    assert_eq!(effects, []);
+    assert_eq!(model.sheet().unwrap(), &sheet);
+    assert!(model.has_save_failed());
+}
