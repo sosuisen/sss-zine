@@ -39,6 +39,7 @@ fn the_plugin_has_the_name_the_description_and_the_fields_in_the_order_of_the_de
     assert_eq!(plugin.name, "見本");
     assert_eq!(plugin.description, "テストのための描画関数です。");
     assert_eq!(labels, ["数", "倍率", "線", "色", "ゆらぎ"]);
+    assert_eq!(plugin.fields[2].label[1], Localized::new("en-US", "Line"));
     assert_eq!(plugin.problem, None);
 }
 
@@ -122,7 +123,10 @@ fn the_validation_errors_of_the_drawing_function_are_given() {
     assert_eq!(general[0].name, "");
     assert_eq!(
         general[0].message,
-        [Localized::new("en", "倍率が0では描けません。")]
+        [
+            Localized::new("en", "The scale cannot be 0."),
+            Localized::new("ja", "倍率が0では描けません。")
+        ]
     );
     assert_eq!(of_field.len(), 1);
     assert_eq!(of_field[0].name, "count");

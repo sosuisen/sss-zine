@@ -1,6 +1,6 @@
 use drawing_function_sdk::{
     Argument, Arguments, ChoiceItem, Color, Draw, Field, FieldName, FieldType, Frame, Invalid,
-    Localized, Seed, arguments,
+    Localized, Message, Seed, arguments,
 };
 
 pub struct Sample {
@@ -45,14 +45,17 @@ impl Arguments for Sample {
                     default: 1.5,
                 },
             ),
-            field(
-                "line",
-                "線",
-                FieldType::Choice {
-                    items: vec![item("solid", "実線"), item("dashed", "破線")],
-                    default: "solid".to_string(),
-                },
-            ),
+            Field {
+                label: vec![Localized::new("ja", "線"), Localized::new("en-US", "Line")],
+                ..field(
+                    "line",
+                    "線",
+                    FieldType::Choice {
+                        items: vec![item("solid", "実線"), item("dashed", "破線")],
+                        default: "solid".to_string(),
+                    },
+                )
+            },
             field(
                 "fill",
                 "色",
@@ -88,7 +91,11 @@ impl Draw for Sample {
             ));
         }
         if self.scale == 0.0 {
-            return Err(Invalid::general("倍率が0では描けません。"));
+            return Err(Invalid::general(
+                Message::new()
+                    .en("The scale cannot be 0.")
+                    .ja("倍率が0では描けません。"),
+            ));
         }
         if self.line == "dashed" && self.count > 10 {
             return Err(Invalid::field(
