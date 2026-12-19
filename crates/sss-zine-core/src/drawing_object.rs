@@ -19,6 +19,7 @@ pub struct DrawingObject {
     pub(crate) opacity: Opacity,
     pub(crate) blend: BlendMode,
     pub(crate) rotation: Rotation,
+    pub(crate) visible: bool,
 }
 
 impl DrawingObject {

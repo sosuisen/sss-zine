@@ -988,6 +988,7 @@ impl Model {
             opacity: Opacity::FULL,
             rotation: Rotation::ZERO,
             blend: BlendMode::Normal,
+            visible: true,
         }));
         self.select(Selection::ImageSelected(id));
         self.artist_acted();
@@ -1018,6 +1019,7 @@ impl Model {
             opacity: Opacity::FULL,
             rotation: Rotation::ZERO,
             blend: BlendMode::Normal,
+            visible: true,
         }));
         self.select(Selection::TextSelected(id));
         self.artist_acted();
