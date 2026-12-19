@@ -12,7 +12,8 @@ pub enum Language {
 
 impl Language {
     pub(crate) fn of_os(os_language: Option<&str>) -> Self {
-        if os_language.is_some_and(|tag| tag.starts_with("ja")) {
+        let primary = |tag: &str| tag.split(['-', '_']).next() == Some("ja");
+        if os_language.is_some_and(primary) {
             Self::Japanese
         } else {
             Self::English
