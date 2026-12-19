@@ -7,6 +7,7 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
     FileDialogs, PressedInside, dialog_frame,
+    drawing_options::text_in,
     icon_button::{Icon, IconButton, icon},
     random_number, send, top_overlay, use_open_menu,
 };
@@ -272,7 +273,7 @@ fn failure_dialog(
                 .chain(
                     errors
                         .iter()
-                        .map(|error| format!("{}: {}", error.name, error.message)),
+                        .map(|error| format!("{}: {}", error.name, text_in(&error.message, "en"))),
                 )
                 .collect()
         }

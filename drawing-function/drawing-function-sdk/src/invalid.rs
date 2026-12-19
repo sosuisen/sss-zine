@@ -1,4 +1,4 @@
-use drawing_function_api::ValidationError;
+use drawing_function_api::{Localized, ValidationError};
 
 /// The name of a field of a drawing function.
 ///
@@ -26,7 +26,7 @@ impl Invalid {
     fn of(name: &str, message: &str) -> Self {
         Self(vec![ValidationError {
             name: name.to_string(),
-            message: message.to_string(),
+            message: vec![Localized::new("en", message)],
         }])
     }
 

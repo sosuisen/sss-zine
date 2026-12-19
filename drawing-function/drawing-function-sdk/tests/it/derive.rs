@@ -1,8 +1,8 @@
 use drawing_function_api::check_usage;
 use drawing_function_sdk::call;
 use drawing_function_sdk::{
-    Arguments, Choice, ChoiceItem, Color, Draw, Field, FieldType, Invalid, Seed, UsageInfo,
-    ValidationError, Value, export,
+    Arguments, Choice, ChoiceItem, Color, Draw, Field, FieldType, Invalid, Localized, Seed,
+    UsageInfo, ValidationError, Value, export,
 };
 
 use crate::argument;
@@ -53,7 +53,7 @@ export!(Star);
 fn field(name: &str, label: &str, field_type: FieldType) -> Field {
     Field {
         name: name.to_string(),
-        label: label.to_string(),
+        label: vec![Localized::new("en", label)],
         field_type,
     }
 }
@@ -63,7 +63,7 @@ fn items(pairs: &[(&str, &str)]) -> Vec<ChoiceItem> {
         .iter()
         .map(|(value, label)| ChoiceItem {
             value: value.to_string(),
-            label: label.to_string(),
+            label: vec![Localized::new("en", label)],
         })
         .collect()
 }
@@ -148,7 +148,7 @@ fn an_error_named_by_the_typed_name_holds_the_name_of_the_field() {
         call::draw::<Star>(1, &values, None),
         Err(call::Refusal::Invalid(vec![ValidationError {
             name: "points".to_string(),
-            message: "破線では10までです。".to_string(),
+            message: vec![Localized::new("en", "破線では10までです。")],
         }]))
     );
 }

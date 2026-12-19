@@ -1,6 +1,6 @@
 use std::fmt;
 
-use drawing_function_api::{Argument, FrameSize, SvgProblem, Value};
+use drawing_function_api::{Argument, FrameSize, SvgProblem, Value, localized_text};
 use drawing_function_host::{DrawFailure, PluginProblem, UsageFailure};
 
 /// Why the build command wrote no plugin file.
@@ -109,7 +109,8 @@ fn draw(
                 "the drawing function did not accept its own defaults:"
             )?;
             for error in errors {
-                write!(formatter, "\n  {}: {}", error.name, error.message)?;
+                let message = localized_text(&error.message, "en").unwrap_or_default();
+                write!(formatter, "\n  {}: {message}", error.name)?;
             }
             Ok(())
         }

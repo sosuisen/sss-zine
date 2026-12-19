@@ -1,6 +1,6 @@
 use drawing_function_sdk::{
     Argument, Arguments, ChoiceItem, Color, Draw, Field, FieldName, FieldType, Frame, Invalid,
-    Seed, arguments,
+    Localized, Seed, arguments,
 };
 
 pub struct Sample {
@@ -19,12 +19,12 @@ impl Arguments for Sample {
     fn fields() -> Vec<Field> {
         let field = |name: &str, label: &str, field_type| Field {
             name: name.to_string(),
-            label: label.to_string(),
+            label: vec![Localized::new("ja", label)],
             field_type,
         };
         let item = |value: &str, label: &str| ChoiceItem {
             value: value.to_string(),
-            label: label.to_string(),
+            label: vec![Localized::new("ja", label)],
         };
         vec![
             field(
@@ -152,7 +152,7 @@ impl Arguments for Broken {
     fn fields() -> Vec<Field> {
         vec![Field {
             name: "count".to_string(),
-            label: "数".to_string(),
+            label: vec![Localized::new("ja", "数")],
             field_type: FieldType::Integer {
                 min: 9,
                 max: 1,
@@ -210,7 +210,7 @@ impl Arguments for Wide {
     fn fields() -> Vec<Field> {
         vec![Field {
             name: "count".to_string(),
-            label: WIDE_LABEL.to_string(),
+            label: vec![Localized::new("ja", WIDE_LABEL)],
             field_type: FieldType::Integer {
                 min: i32::MIN,
                 max: i32::MAX,

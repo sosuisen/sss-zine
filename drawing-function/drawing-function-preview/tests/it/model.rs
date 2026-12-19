@@ -1,4 +1,4 @@
-use drawing_function_api::{FrameSize, SvgProblem, SvgSize, UsageProblem};
+use drawing_function_api::{FrameSize, Localized, SvgProblem, SvgSize, UsageProblem};
 use std::path::Path;
 
 use drawing_function_preview::model::{
@@ -31,7 +31,11 @@ fn svg(changes: &[(usize, &str)]) -> String {
 fn the_plugin_has_the_name_the_description_and_the_fields_in_the_order_of_the_definition() {
     let plugin = Plugin::of::<Sample>();
 
-    let labels: Vec<&str> = plugin.fields.iter().map(|field| &*field.label).collect();
+    let labels: Vec<&str> = plugin
+        .fields
+        .iter()
+        .map(|field| &*field.label[0].text)
+        .collect();
     assert_eq!(plugin.name, "見本");
     assert_eq!(plugin.description, "テストのための描画関数です。");
     assert_eq!(labels, ["数", "倍率", "線", "色", "ゆらぎ"]);
@@ -116,10 +120,16 @@ fn the_validation_errors_of_the_drawing_function_are_given() {
 
     assert_eq!(general.len(), 1);
     assert_eq!(general[0].name, "");
-    assert_eq!(general[0].message, "倍率が0では描けません。");
+    assert_eq!(
+        general[0].message,
+        [Localized::new("en", "倍率が0では描けません。")]
+    );
     assert_eq!(of_field.len(), 1);
     assert_eq!(of_field[0].name, "count");
-    assert_eq!(of_field[0].message, "破線は10個までです。");
+    assert_eq!(
+        of_field[0].message,
+        [Localized::new("en", "破線は10個までです。")]
+    );
 }
 
 // 描画関数がpanicすると、プレビューは終わらず、panicのメッセージが返る。その後も描ける。
@@ -163,7 +173,7 @@ fn validation_errors_within_the_limits_of_the_host_are_given_and_a_long_text_is_
     use drawing_function_preview::model::host_takes;
     let error = |name: &str, message: &str| ValidationError {
         name: name.to_string(),
-        message: message.to_string(),
+        message: vec![Localized::new("en", message)],
     };
     let long = "a".repeat(1025);
 
@@ -173,6 +183,29 @@ fn validation_errors_within_the_limits_of_the_host_are_given_and_a_long_text_is_
     assert!(host_takes(&[error(&long[..1024], &long[..1024])]));
     assert!(!host_takes(&[error(&long, "x")]));
     assert!(!host_takes(&[error("x", &long)]));
+}
+
+// ホストは、文のリストが空のエラーを受け取る。言語の数が16を超える文と、1024バイトを超える言語のタグは、断られる。
+#[test]
+fn the_host_takes_an_empty_message_and_refuses_too_many_languages_or_a_long_tag() {
+    use drawing_function_api::ValidationError;
+    use drawing_function_preview::model::host_takes;
+    let error = |message: Vec<Localized>| ValidationError {
+        name: String::new(),
+        message,
+    };
+    let languages = |count: usize| {
+        (0..count)
+            .map(|i| Localized::new(&format!("x{i}"), "m"))
+            .collect()
+    };
+    let tag = |length: usize| vec![Localized::new(&"a".repeat(length), "m")];
+
+    assert!(host_takes(&[error(Vec::new())]));
+    assert!(host_takes(&[error(languages(16))]));
+    assert!(!host_takes(&[error(languages(17))]));
+    assert!(host_takes(&[error(tag(1024))]));
+    assert!(!host_takes(&[error(tag(1025))]));
 }
 
 // ホストが断るSVG（長すぎる、入れ子が深すぎる、描く量が多すぎる）は、その問題が返る。

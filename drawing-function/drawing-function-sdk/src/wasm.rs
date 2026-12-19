@@ -20,6 +20,16 @@ pub mod __rt {
     pub use std::vec::Vec;
 }
 
+fn localized(texts: Vec<drawing_function_api::Localized>) -> Vec<Localized> {
+    texts
+        .into_iter()
+        .map(|text| Localized {
+            language: text.language,
+            text: text.text,
+        })
+        .collect()
+}
+
 fn field_type(field_type: drawing_function_api::FieldType) -> FieldType {
     use drawing_function_api::FieldType as Api;
     match field_type {
@@ -30,7 +40,7 @@ fn field_type(field_type: drawing_function_api::FieldType) -> FieldType {
                 .into_iter()
                 .map(|item| ChoiceItem {
                     value: item.value,
-                    label: item.label,
+                    label: localized(item.label),
                 })
                 .collect(),
             default,
@@ -61,7 +71,7 @@ pub fn usage<T: Arguments>(plugin_version: Option<u32>) -> Result<UsageInfo, Usa
             .into_iter()
             .map(|field| Field {
                 name: field.name,
-                label: field.label,
+                label: localized(field.label),
                 type_: field_type(field.field_type),
             })
             .collect(),
@@ -86,7 +96,10 @@ pub fn draw<T: Arguments + Draw>(
             Some(crate::Frame::new(width, height).ok_or_else(|| {
                 DrawError::Invalid(vec![ValidationError {
                     name: String::new(),
-                    message: "The size of the frame is outside the range of the API.".to_string(),
+                    message: vec![Localized {
+                        language: "en".to_string(),
+                        text: "The size of the frame is outside the range of the API.".to_string(),
+                    }],
                 }])
             })?)
         }
@@ -99,7 +112,7 @@ pub fn draw<T: Arguments + Draw>(
                 .into_iter()
                 .map(|error| ValidationError {
                     name: error.name,
-                    message: error.message,
+                    message: localized(error.message),
                 })
                 .collect(),
         ),

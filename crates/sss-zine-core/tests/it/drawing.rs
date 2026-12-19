@@ -1,5 +1,5 @@
 use drawing_function_api::{
-    Argument, Field, FieldType, FrameSize, SvgSize, UsageInfo, ValidationError, Value,
+    Argument, Field, FieldType, FrameSize, Localized, SvgSize, UsageInfo, ValidationError, Value,
 };
 use sss_zine_core::{
     AddDrawingFailure, DrawFailure, Drawing, DrawingFields, DrawingFunction,
@@ -40,7 +40,7 @@ fn choosing_a_drawing_function_calls_usage_without_a_plugin_version() {
 pub(super) fn field(name: &str, field_type: FieldType) -> Field {
     Field {
         name: name.to_owned(),
-        label: format!("{name}のラベル"),
+        label: vec![Localized::new("ja", &format!("{name}のラベル"))],
         field_type,
     }
 }
@@ -374,7 +374,7 @@ fn failed_draw_adds_nothing_and_leaves_the_draw_failure() {
     model.handle(Event::UsageReturned(Ok(star_usage())));
     let failure = DrawFailure::Invalid(vec![ValidationError {
         name: "points".to_owned(),
-        message: "多すぎます".to_owned(),
+        message: vec![Localized::new("ja", "多すぎます")],
     }]);
 
     let effects = model.handle(Event::DrawReturned(Err(failure.clone())));

@@ -1,10 +1,12 @@
+use crate::Localized;
+
 /// One item of a choice field.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChoiceItem {
     /// The string that the host passes to `draw`.
     pub value: String,
-    /// The text that the host shows to the person.
-    pub label: String,
+    /// The text that the host shows to the person, in each language.
+    pub label: Vec<Localized>,
 }
 
 /// The type of a field, with its limits and its default value.
@@ -52,8 +54,8 @@ pub enum FieldType {
 pub struct Field {
     /// The key of the argument.
     pub name: String,
-    /// The text that the host shows next to the input.
-    pub label: String,
+    /// The text that the host shows next to the input, in each language.
+    pub label: Vec<Localized>,
     /// The type of the argument.
     pub field_type: FieldType,
 }
@@ -87,8 +89,8 @@ pub struct Argument {
 pub struct ValidationError {
     /// The name of the field. It is empty when the error belongs to no field.
     pub name: String,
-    /// The text for the person.
-    pub message: String,
+    /// The text for the person, in each language.
+    pub message: Vec<Localized>,
 }
 
 /// What `usage` returned.

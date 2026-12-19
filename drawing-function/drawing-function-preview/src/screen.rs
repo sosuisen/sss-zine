@@ -1,11 +1,11 @@
 use color_picker::ColorHistory;
-use drawing_function_api::{ChoiceItem, Field, FrameSize, SvgProblem, UsageProblem, limits};
+use drawing_function_api::{Field, FrameSize, SvgProblem, UsageProblem, limits};
 use freya::prelude::*;
 
 use crate::{
     export::Exporter,
     export_row::ExportRow,
-    fields::{ERROR_COLOR, FieldView, choice},
+    fields::{ERROR_COLOR, FieldView, choice, text_in},
     model::{Outcome, Plugin},
     picture::draw_svg,
 };
@@ -91,10 +91,10 @@ fn column(
             .any(|unread| unread == name)
             .then(|| UNREAD.to_owned()),
         Outcome::Invalid(errors) => {
-            let messages: Vec<&str> = errors
+            let messages: Vec<String> = errors
                 .iter()
                 .filter(|error| error.name == name)
-                .map(|error| &*error.message)
+                .map(|error| text_in(&error.message, "en"))
                 .collect();
             (!messages.is_empty()).then(|| messages.join("\n"))
         }
@@ -159,10 +159,11 @@ fn problems(outcome: &Outcome, fields: &[Field]) -> Vec<String> {
             .iter()
             .filter(|error| fields.iter().all(|field| field.name != error.name))
             .map(|error| {
+                let message = text_in(&error.message, "en");
                 if error.name.is_empty() {
-                    error.message.clone()
+                    message
                 } else {
-                    format!("{}: {}", error.name, error.message)
+                    format!("{}: {message}", error.name)
                 }
             })
             .collect(),
@@ -195,10 +196,8 @@ fn problems(outcome: &Outcome, fields: &[Field]) -> Vec<String> {
 }
 
 fn frame_choice(mut keeps_ratio: State<bool>, mut place: Place) -> impl IntoElement {
-    let labels = [(true, KEEP), (false, FREE_SIZE)].map(|(keeps, text)| ChoiceItem {
-        value: keeps.to_string(),
-        label: text.to_owned(),
-    });
+    let labels = [(true, KEEP), (false, FREE_SIZE)]
+        .map(|(keeps, text)| (keeps.to_string(), text.to_owned()));
     rect()
         .width(Size::fill())
         .a11y_role(AccessibilityRole::Group)

@@ -1,4 +1,4 @@
-use drawing_function_api::{FieldType, UsageProblem};
+use drawing_function_api::{FieldType, Localized, UsageProblem};
 use drawing_function_host::{Host, UsageFailure};
 
 use crate::host_with_probe;
@@ -15,7 +15,7 @@ fn usage_without_a_version_returns_the_current_version_and_the_fields() {
         .collect();
     assert_eq!(usage.plugin_version, 1);
     assert_eq!(names, ["mode", "points", "ratio", "fill", "seed"]);
-    assert_eq!(usage.fields[1].label, "POINTS");
+    assert_eq!(usage.fields[1].label, [Localized::new("en", "POINTS")]);
     assert_eq!(
         usage.fields[1].field_type,
         FieldType::Integer {
@@ -44,7 +44,7 @@ fn usage_without_a_version_returns_the_current_version_and_the_fields() {
     );
     assert!(
         matches!(&usage.fields[0].field_type, FieldType::Choice { items, default }
-        if default == "star" && items[1].value == "loop" && items[1].label == "LOOP")
+        if default == "star" && items[1].value == "loop" && items[1].label == [Localized::new("en", "LOOP")])
     );
 }
 

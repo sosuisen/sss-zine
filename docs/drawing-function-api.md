@@ -38,9 +38,10 @@ APIバージョンは、WITのパッケージの版（`@1.0.0`）とは別の、
 package sosuisha:drawing-function@1.0.0;
 
 world drawing-function {
+    record localized    { language: string, text: string }
     record integer-spec { min: s32, max: s32, default: s32 }
     record float-spec   { min: f64, max: f64, default: f64 }
-    record choice-item  { value: string, label: string }
+    record choice-item  { value: string, label: list<localized> }
     record choice-spec  { items: list<choice-item>, default: string }
     record color-spec   { default: string }
     record seed-spec    { default: option<u32> }
@@ -55,7 +56,7 @@ world drawing-function {
 
     record field {
         name: string,
-        label: string,
+        label: list<localized>,
         %type: field-type,
     }
 
@@ -68,7 +69,7 @@ world drawing-function {
     }
 
     record argument { name: string, value: value }
-    record validation-error { name: string, message: string }
+    record validation-error { name: string, message: list<localized> }
     record frame-size { width: f64, height: f64 }
 
     record usage-info {
@@ -162,6 +163,11 @@ Rustの`#[link_section]`で書いたデータは、ここに入る。ホスト�
 - `fields`の順が、入力欄の順である。
 - `name`は、引数を見分けるキーである。1つの描画関数の中で、重ならない。
 - `label`は、入力欄に添えて、人に見せる文字である。
+- `label`と`message`は、言語のタグと文字の組（`localized`）のリストである。プラグインは、すべての言語の文字を一度に返す（ADR 021）。
+  - `language`は、`en`や`ja-JP`のような言語のタグである。
+  - ホストは、リストから、人が選んでいる言語の文字を出す。その言語の文字がなければ英語の文字を、英語もなければリストの最初の文字を出す。
+  - タグは、`-`より前の部分で比べる。`en-US`は`en`と、`ja-JP`は`ja`と同じに扱う。同じ言語の組が2つ以上あるときは、リストの前のほうを使う。
+  - ホストは、言語を変えても、`usage`も`draw`も呼び直さない。
 - `default`は、その型の値の決まりに合う。
 - `seed-spec`の`default`が`none`のときは、ホストが、初期値の代わりにランダムな値を入れる。
 - 引数のない描画関数は、空の`fields`を返す。
@@ -171,12 +177,12 @@ Rustの`#[link_section]`で書いたデータは、ここに入る。ホスト�
 
 - `plugin-version`が、1以上である。`some`で呼んだときは、渡した値と同じである。
 - `name`が空でなく、重なっていない。
-- `label`が、空でない。
+- `label`のリストが空でなく、どの言語の文字も空でない。
 - `integer`と`float`の`min`が、`max`以下である。
 - `float`の`min`、`max`、`default`が、有限の値である。
 - `choice`の`items`が、空でない。
 - `choice`の`items`の`value`が、空でなく、重なっていない。
-- `choice`の`items`の`label`が、空でない。
+- `choice`の`items`の`label`のリストが空でなく、どの言語の文字も空でない。
 - `default`が、上の表の値の決まりに合う。
 - 数と長さが、「上限」の節の値を超えない。
 
@@ -185,7 +191,7 @@ Rustの`#[link_section]`で書いたデータは、ここに入る。ホスト�
 - ホストは、同じプラグインバージョンの`usage`が返したすべてのフィールドを、ちょうど1回ずつ、`usage`と同じ順で渡す。
 - 値を見分けるキーは、`name`である。
 - 成功したときは、SVGの文字列を返す。
-- 引数が合わないときは、`invalid`で、1件以上の`validation-error`の並びを返す。ホストは、空の並びも、失敗として扱う。`name`は、`field`の`name`である。フィールドに結びつかないエラーは、`name`を空の文字列にする。`message`は、人に見せる文である。言語は、作者が決める。
+- 引数が合わないときは、`invalid`で、1件以上の`validation-error`の並びを返す。ホストは、空の並びも、失敗として扱う。`name`は、`field`の`name`である。フィールドに結びつかないエラーは、`name`を空の文字列にする。`message`は、人に見せる文で、言語ごとの文字のリストである。リストが空のときは、ホストは文を出さない。
 - ホストは値の決まりに合う値だけを渡すので、ホストとの間で`invalid`を返すのは、`usage`の制約で表せない条件に合わないときである。たとえば、2つの引数の組み合わせに条件があるときである。
 - 同じプラグインバージョン、同じ引数、同じ`frame`（`frame`がないことを含む）からは、いつも同じSVGを返す。乱数は、seedの引数から作る。
 - `frame`は、枠の大きさである（[ADR 018](adr/adr-018-frame-size-for-drawing-functions.md)）。枠は、ホストが返ったSVGを描く長方形で、`width`と`height`は、その幅と高さである。どちらも、「上限」の節の範囲の数で、小数を持てる（ADR 019）。
@@ -268,7 +274,8 @@ SVGの文字列だけから決まり、`drawing-function-api`のクレートが�
 | `fields`の数 | 64 | そのプラグインを使わない |
 | `choice`の`items`の数 | 256 | そのプラグインを使わない |
 | `draw`が返すバリデーションエラーの数 | 64 | `draw`の失敗 |
-| `name`、`label`、`value`、`message`、メタデータの`name`と`description`の長さ（UTF-8のバイト数） | 1024 | そのプラグインを使わない。`message`は、`draw`の失敗 |
+| `name`、`value`、`label`と`message`の言語のタグと文字、メタデータの`name`と`description`の長さ（UTF-8のバイト数） | 1024 | そのプラグインを使わない。`message`は、`draw`の失敗 |
+| 1つの`label`か`message`の、言語の数（リストの長さ） | 16 | そのプラグインを使わない。`message`は、`draw`の失敗 |
 | `draw`に渡す`frame`の`width`と`height` | 1から16384（小数を持てる） | ホストは、範囲の外の値と、数でない値（無限大、NaN）を渡さない |
 
 - fuelは、wasmtimeが数える、実行した命令の量である。数え方がwasmtimeのものなので、ホストは、`drawing-function-host`のクレートでプラグインを実行する。これは、このAPIと一緒に配る、wasmtimeでプラグインを実行するRustのクレートである。
@@ -277,6 +284,7 @@ SVGの文字列だけから決まり、`drawing-function-api`のクレートが�
 - 描く量の上限と重みは、APIバージョン1のまま加えた（ADR 014、ADR 016）。
 - `draw`の`frame`と、その範囲は、APIバージョン1のまま加えた（ADR 018）。`frame`の`width`と`height`を整数から小数を持てる数に変えたときも、APIバージョン1のままにした（ADR 019）。アプリをまだリリースしておらず、古い形のプラグインを受け取った人がいないためである。古い形でビルドしたプラグインは、`draw`の型が合わないので、ホストが読み込まない。
 - `color`の値を8桁から6桁に変えたときも、APIバージョン1のままにした（ADR 020）。理由は同じである。8桁の初期値を持つプラグインは、定義が誤りなので、ホストが読み込まない。
+- `label`と`message`を、文字から言語ごとの文字のリストに変えたときも、APIバージョン1と、WITのパッケージの版（`@1.0.0`）のままにした（ADR 021）。理由は同じである。古い形でビルドしたプラグインは、型が合わないので、ホストが読み込まない。
 
 ## 例
 
@@ -290,11 +298,19 @@ SVGの文字列だけから決まり、`drawing-function-api`のクレートが�
 ok({
   plugin-version: 2,
   fields: [
-    { name: "points", label: "頂点の数",   type: integer({ min: 3, max: 20, default: 5 }) },
-    { name: "inner",  label: "内側の比率", type: float({ min: 0.1, max: 0.9, default: 0.4 }) },
-    { name: "fill",   label: "塗りの色",   type: color({ default: "FFD700" }) },
-    { name: "corner", label: "角の形",     type: choice({ items: [{ value: "sharp", label: "とがる" }, { value: "round", label: "丸い" }], default: "sharp" }) },
-    { name: "seed",   label: "ゆらぎ",     type: seed({ default: some(12345) }) },
+    { name: "points", label: [{ language: "en", text: "Points" }, { language: "ja", text: "頂点の数" }],
+      type: integer({ min: 3, max: 20, default: 5 }) },
+    { name: "inner",  label: [{ language: "en", text: "Inner ratio" }, { language: "ja", text: "内側の比率" }],
+      type: float({ min: 0.1, max: 0.9, default: 0.4 }) },
+    { name: "fill",   label: [{ language: "en", text: "Fill" }, { language: "ja", text: "塗りの色" }],
+      type: color({ default: "FFD700" }) },
+    { name: "corner", label: [{ language: "en", text: "Corners" }, { language: "ja", text: "角の形" }],
+      type: choice({ items: [
+        { value: "sharp", label: [{ language: "en", text: "Sharp" }, { language: "ja", text: "とがる" }] },
+        { value: "round", label: [{ language: "en", text: "Round" }, { language: "ja", text: "丸い" }] },
+      ], default: "sharp" }) },
+    { name: "seed",   label: [{ language: "en", text: "Seed" }, { language: "ja", text: "ゆらぎ" }],
+      type: seed({ default: some(12345) }) },
   ],
 })
 ```
@@ -316,7 +332,10 @@ ok("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"200\" viewB
 引数の組み合わせが合わないときの戻り値:
 
 ```
-err(invalid([ { name: "corner", message: "round corners need 12 points or fewer" } ]))
+err(invalid([ { name: "corner", message: [
+  { language: "en", text: "Round corners need 12 points or fewer." },
+  { language: "ja", text: "丸い角は、頂点が12個までです。" },
+] } ]))
 ```
 
 互換性のないプラグインバージョンで呼ばれたときの戻り値（`usage(some(9))`、`draw(9, ...)`）:

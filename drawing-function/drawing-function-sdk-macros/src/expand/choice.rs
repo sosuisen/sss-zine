@@ -1,5 +1,5 @@
 use drawing_function_api::{
-    ChoiceItem, Field, FieldType, UsageInfo, UsageProblem, check_usage, limits,
+    ChoiceItem, Field, FieldType, Localized, UsageInfo, UsageProblem, check_usage, limits,
 };
 use proc_macro2::{Span, TokenStream};
 use quote::quote;
@@ -7,9 +7,11 @@ use syn::ext::IdentExt;
 use syn::spanned::Spanned;
 use syn::{Attribute, Data, DeriveInput, Error, Fields, LitStr, Result, Variant};
 
+use super::label::Label;
+
 struct Item<'a> {
     variant: &'a Variant,
-    label: LitStr,
+    label: Label,
     value: Option<LitStr>,
 }
 
@@ -23,7 +25,7 @@ impl Item<'_> {
     fn api(&self) -> ChoiceItem {
         ChoiceItem {
             value: self.value(),
-            label: self.label.value(),
+            label: self.label.api(),
         }
     }
 
@@ -59,12 +61,14 @@ fn item(variant: &Variant) -> Result<Item<'_>> {
             .filter(|attribute| attribute.path().is_ident(name))
             .collect()
     };
-    let label = only_one(&named("label"), "label")?.ok_or_else(|| {
-        Error::new(
-            variant.ident.span(),
-            "an item of a choice needs `#[label(\"...\")]`",
-        )
-    })?;
+    let label = only_one(&named("label"), "label")?
+        .map(Label::english)
+        .ok_or_else(|| {
+            Error::new(
+                variant.ident.span(),
+                "an item of a choice needs `#[label(\"...\")]`",
+            )
+        })?;
     let value = only_one(&named("value"), "value")?;
     Ok(Item {
         variant,
@@ -79,7 +83,7 @@ fn usage(items: &[Item]) -> UsageInfo {
         plugin_version: 1,
         fields: vec![Field {
             name: "choice".to_string(),
-            label: "choice".to_string(),
+            label: vec![Localized::new("en", "choice")],
             field_type: FieldType::Choice {
                 default: items
                     .first()
@@ -104,7 +108,7 @@ fn item_error(problem: UsageProblem, item: &Item) -> Error {
         UsageProblem::ChoiceItems if item.value().is_empty() => {
             (item.value_span(), "a value is not empty".to_string())
         }
-        UsageProblem::ChoiceItems if item.label.value().is_empty() => {
+        UsageProblem::ChoiceItems if item.label.is_empty() => {
             (item.label.span(), "a label is not empty".to_string())
         }
         _ => (
@@ -155,14 +159,14 @@ pub fn expand(input: &DeriveInput) -> Result<TokenStream> {
     let ident = &input.ident;
     let variants: Vec<_> = items.iter().map(|item| &item.variant.ident).collect();
     let values: Vec<_> = items.iter().map(Item::value).collect();
-    let labels: Vec<_> = items.iter().map(|item| item.label.value()).collect();
     let sdk = quote!(::drawing_function_sdk);
+    let labels: Vec<_> = items.iter().map(|item| item.label.tokens(&sdk)).collect();
     Ok(quote! {
         impl #sdk::Choice for #ident {
             fn items() -> ::std::vec::Vec<#sdk::ChoiceItem> {
                 ::std::vec![#(#sdk::ChoiceItem {
                     value: ::std::string::ToString::to_string(#values),
-                    label: ::std::string::ToString::to_string(#labels),
+                    label: #labels,
                 }),*]
             }
 

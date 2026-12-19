@@ -9,6 +9,7 @@ mod field;
 mod frame;
 mod image;
 pub mod limits;
+mod localized;
 mod svg;
 mod usage;
 
@@ -17,5 +18,6 @@ pub const API_VERSION: u32 = 1;
 
 pub use field::{Argument, ChoiceItem, Field, FieldType, UsageInfo, ValidationError, Value};
 pub use frame::FrameSize;
+pub use localized::{Localized, localized_text};
 pub use svg::{CheckedSvg, SvgProblem, SvgSize, check_svg, check_svg_limits};
 pub use usage::{UsageProblem, check_usage};
