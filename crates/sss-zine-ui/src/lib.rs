@@ -25,6 +25,7 @@ mod font_family_menu;
 mod font_size_field;
 mod format_dialog;
 mod icon_button;
+mod language;
 mod look_field;
 mod menu_bar;
 mod object_look;
@@ -118,6 +119,7 @@ pub fn root(
     let exit = use_state(move || exit);
     let dispatcher = use_state(move || dispatcher);
     let store = use_state(move || store);
+    language::use_language(store);
     let dialogs = use_state(move || dialogs);
     let families = use_state(move || families);
     let clock = use_state(move || clock);
