@@ -33,3 +33,13 @@ fn hiding_an_object_hides_only_it_and_keeps_the_selection() {
     assert_eq!(visibilities(&model), [true, false, true]);
     assert_eq!(model.selection(), selection);
 }
+
+// 台紙が作られる前に表示を切り替えるイベントが届くと、panicする。
+#[test]
+#[should_panic(expected = "VisibilityChanged must not arrive before the sheet is made")]
+fn visibility_changed_event_panics_before_the_sheet_is_made() {
+    let id = model_with_three_kinds().sheet().unwrap().objects()[0].id();
+    let mut model = Model::new(None);
+
+    model.handle(Event::VisibilityChanged { id, visible: false });
+}
