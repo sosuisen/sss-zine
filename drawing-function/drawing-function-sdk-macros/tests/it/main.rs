@@ -204,3 +204,21 @@ fn what_is_just_at_the_limits_and_values_that_differ_only_in_case_compile() {
 fn types_by_other_paths_and_a_field_named_values_are_defined_and_read() {
     pass(&["paths_and_names"]);
 }
+
+// ラベルは、言語のタグを付けた`en`と`ja`で書ける。ほかの言語、同じ言語の2回、文字のないラベル、どれかの言語で空の文字は、コンパイルを止める。
+#[test]
+fn a_label_takes_texts_in_english_and_japanese_once_each_and_not_empty() {
+    fail(&[
+        "label_in_an_unknown_language",
+        "label_language_twice",
+        "label_without_a_text",
+        "label_empty_in_japanese",
+        "choice_label_empty_in_japanese",
+    ]);
+}
+
+// タグを付けたラベルは、書いた順の言語の文字になる。タグのないラベルは、英語の文字になる。
+#[test]
+fn tagged_labels_keep_their_order_and_an_untagged_label_is_english() {
+    pass(&["labels_in_two_languages"]);
+}
