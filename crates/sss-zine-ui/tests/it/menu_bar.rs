@@ -1,6 +1,7 @@
 use std::{
-    cell::{Cell, RefCell},
+    cell::Cell,
     rc::Rc,
+    sync::{Arc, Mutex},
 };
 
 use freya_testing::prelude::*;
@@ -330,17 +331,17 @@ fn chosen_language_is_told_to_the_menu_bar() {
     let dir = TempDir::new().unwrap();
     let dialog = FakeDialog::default();
     let menu_bar = MenuBar::new();
-    let told = Rc::new(RefCell::new(Vec::new()));
+    let told = Arc::new(Mutex::new(Vec::new()));
     menu_bar.on_language({
         let told = told.clone();
-        move |language| told.borrow_mut().push(language)
+        move |language| told.lock().unwrap().push(language)
     });
     let mut runner = start(&dir, &dialog, &menu_bar);
-    told.borrow_mut().clear();
+    told.lock().unwrap().clear();
 
     press(&mut runner, &menu_bar, MenuCommand::AppSettings);
     let english = label_area(&runner, |label| label == "English").unwrap();
     click(&mut runner, english.center());
 
-    assert_eq!(*told.borrow(), [Language::English]);
+    assert_eq!(*told.lock().unwrap(), [Language::English]);
 }

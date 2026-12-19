@@ -1,8 +1,9 @@
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use freya::{i18n::t, prelude::*};
 use futures_channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
 use futures_util::StreamExt;
+use sss_zine_core::Language;
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{FileDialogs, press_menu_item};
@@ -25,18 +26,6 @@ pub enum MenuCommand {
 }
 
 impl MenuCommand {
-    /// Returns the text of the item, the same in the menu bar and in the file menu of the window.
-    pub fn text(self) -> &'static str {
-        match self {
-            Self::New => "新規...",
-            Self::Open => "開く...",
-            Self::Save => "保存",
-            Self::SaveAs => "別名で保存...",
-            Self::AppSettings => "アプリの設定...",
-            Self::Quit => "終了",
-        }
-    }
-
     /// Returns the text of the item in the language of the screen.
     pub(crate) fn translated(self) -> String {
         match self {
@@ -59,7 +48,10 @@ impl MenuCommand {
 pub struct MenuBar {
     sender: UnboundedSender<MenuCommand>,
     receiver: Arc<Mutex<Option<UnboundedReceiver<MenuCommand>>>>,
+    language_listener: Arc<Mutex<Option<LanguageListener>>>,
 }
+
+type LanguageListener = Box<dyn Fn(Language) + Send>;
 
 impl MenuBar {
     /// Returns the menu bar.
@@ -68,12 +60,34 @@ impl MenuBar {
         Self {
             sender,
             receiver: Arc::new(Mutex::new(Some(receiver))),
+            language_listener: Arc::new(Mutex::new(None)),
         }
     }
 
     /// Tells the screen that the artist chose `command` in the menu bar.
     pub fn press(&self, command: MenuCommand) {
         let _ = self.sender.unbounded_send(command);
+    }
+
+    /// Calls `listener` with the language of the screen, at the start and each time it changes.
+    ///
+    /// The screen calls `listener` on its own thread.
+    pub fn on_language(&self, listener: impl Fn(Language) + Send + 'static) {
+        *self
+            .language_listener
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(Box::new(listener));
+    }
+
+    pub(crate) fn tell_language(&self, language: Language) {
+        if let Some(listener) = self
+            .language_listener
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+        {
+            listener(language);
+        }
     }
 
     pub(crate) fn take_commands(&self) -> Option<UnboundedReceiver<MenuCommand>> {

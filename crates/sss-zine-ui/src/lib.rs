@@ -28,6 +28,7 @@ mod icon_button;
 mod language;
 mod look_field;
 mod menu_bar;
+mod menu_texts;
 mod object_look;
 mod object_options;
 mod object_panel;
@@ -77,6 +78,7 @@ use format_dialog::FormatPlace;
 use icon_button::{Icon, IconButton};
 pub use menu_bar::{MenuBar, MenuCommand};
 use menu_bar::{Screen, use_menu_bar};
+pub use menu_texts::{MenuTexts, menu_texts};
 #[cfg(feature = "testing")]
 pub use object_look::paragraph_of;
 use object_options::ObjectOptions;
@@ -119,7 +121,7 @@ pub fn root(
     let exit = use_state(move || exit);
     let dispatcher = use_state(move || dispatcher);
     let store = use_state(move || store);
-    language::use_language(store);
+    language::use_language(store, menu_bar.clone());
     let dialogs = use_state(move || dialogs);
     let families = use_state(move || families);
     let clock = use_state(move || clock);
