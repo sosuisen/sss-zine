@@ -99,17 +99,30 @@ impl Default for SheetSize {
     }
 }
 
-/// A sheet size with a name, offered in the dialog at launch.
+/// The kind of a sheet size preset. The screen names it in the language of the screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SheetSizePresetKind {
+    /// A4 at 144dpi.
+    A4,
+    /// A postcard at 288dpi.
+    Postcard,
+    /// The ratio of 3 to 4.
+    ThreeToFour,
+    /// A square.
+    Square,
+}
+
+/// A sheet size of a known kind, offered in the dialog at launch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SheetSizePreset {
-    name: &'static str,
+    kind: SheetSizePresetKind,
     size: SheetSize,
 }
 
 impl SheetSizePreset {
-    /// Returns the name shown to the artist.
-    pub fn name(&self) -> &'static str {
-        self.name
+    /// Returns the kind of the preset.
+    pub fn kind(&self) -> SheetSizePresetKind {
+        self.kind
     }
 
     /// Returns the size of the preset.
@@ -125,15 +138,15 @@ impl SheetSizePreset {
 
 /// The presets, in the order of the menu.
 pub static SHEET_SIZE_PRESETS: [SheetSizePreset; 4] = [
-    preset("A4(144dpi)", 1192, 1684),
-    preset("はがき(288dpi)", 1134, 1678),
-    preset("3:4", 1200, 1600),
-    preset("1:1", 1000, 1000),
+    preset(SheetSizePresetKind::A4, 1192, 1684),
+    preset(SheetSizePresetKind::Postcard, 1134, 1678),
+    preset(SheetSizePresetKind::ThreeToFour, 1200, 1600),
+    preset(SheetSizePresetKind::Square, 1000, 1000),
 ];
 
-const fn preset(name: &'static str, width: u32, height: u32) -> SheetSizePreset {
+const fn preset(kind: SheetSizePresetKind, width: u32, height: u32) -> SheetSizePreset {
     SheetSizePreset {
-        name,
+        kind,
         size: SheetSize { width, height },
     }
 }
