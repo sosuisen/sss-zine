@@ -329,7 +329,7 @@ fn right_button_does_not_start_a_drag_in_the_panel() {
     assert_eq!(names(&runner), ["blue.png", "green.png", "red.png"]);
 }
 
-// 項目の中身の左右には、8pxの余白がある。サムネイルの60pxの枠は、左の余白のすぐ右にある。線が表示されても、項目の位置と大きさは変わらない。
+// 項目の左右には、8pxの余白がある。目のボタンは、左の余白のすぐ右にあり、サムネイルの60pxの枠は、目のボタンの8px右にある。線が表示されても、項目の位置と大きさは変わらない。
 #[test]
 fn item_keeps_its_side_margins_of_8px_and_its_area_while_the_drop_line_is_shown() {
     let dir = TempDir::new().unwrap();
@@ -343,7 +343,12 @@ fn item_keeps_its_side_margins_of_8px_and_its_area_while_the_drop_line_is_shown(
         .into_iter()
         .min_by(|a, b| a.top.total_cmp(&b.top))
         .unwrap();
-    assert_near(thumbnail.center().0 - before.left, 8. + 30.);
+    let eye = labelled_areas(&runner, "非表示にする")
+        .into_iter()
+        .min_by(|a, b| a.top.total_cmp(&b.top))
+        .unwrap();
+    assert_near(eye.left - before.left, 8.);
+    assert_near(thumbnail.center().0 - eye.right(), 8. + 30.);
     assert_near(before.right() - delete.right(), 8.);
     let from = item_center(&runner, 2);
     let to = item_center(&runner, 0);

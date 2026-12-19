@@ -249,7 +249,15 @@ pub(crate) fn object_panel(
                 )
                 .a11y_alt(name)
                 .child(drop_line(side == Some(DropSide::Above)))
-                .child(content)
+                .child(
+                    rect()
+                        .horizontal()
+                        .content(Content::Flex)
+                        .cross_align(Alignment::Center)
+                        .padding((0., 0., 0., ITEM_CONTENT_PADDING.1))
+                        .child(eye_button(object, (store, dispatcher, dialogs)))
+                        .child(rect().width(Size::flex(1.)).child(content)),
+                )
                 .child(drop_line(side == Some(DropSide::Below)))
                 .into_element()
             }),
@@ -454,6 +462,8 @@ fn drop_line(is_shown: bool) -> Rect {
 
 const DELETE: &str = "削除";
 const OPTIONS: &str = "オプション";
+const HIDE: &str = "非表示にする";
+const SHOW: &str = "表示する";
 
 const ITEM_ICON_SIZE: f32 = 14.;
 
@@ -507,6 +517,35 @@ fn delete_button(
             if panel.allows_delete() {
                 send(store, dispatcher, dialogs, ModelEvent::ObjectDeleted(id));
             }
+        }),
+    }
+    .into_element()
+}
+
+fn eye_button(
+    object: &Object,
+    (store, dispatcher, dialogs): (State<Store>, State<Dispatcher>, State<FileDialogs>),
+) -> Element {
+    let id = object.id();
+    let visible = object.is_visible();
+    let (icon, name) = if visible {
+        (Icon::Visible, HIDE)
+    } else {
+        (Icon::Hidden, SHOW)
+    };
+    ItemButton {
+        icon,
+        name,
+        on_press: EventHandler::new(move |()| {
+            send(
+                store,
+                dispatcher,
+                dialogs,
+                ModelEvent::VisibilityChanged {
+                    id,
+                    visible: !visible,
+                },
+            );
         }),
     }
     .into_element()

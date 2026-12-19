@@ -181,16 +181,16 @@ fn shrinking_the_window_brings_the_title_bar_back_inside() {
     assert!(title.left >= 0. && title.top >= 0., "{title:?}");
 }
 
-// 描画オブジェクトの項目のボタンは、「削除」だけである。「オプション」のボタンは、項目にない。
+// 描画オブジェクトの項目のボタンは、目のボタンと「削除」だけである。「オプション」のボタンは、項目にない。
 #[test]
-fn drawing_item_has_only_a_delete_button() {
+fn drawing_item_has_only_an_eye_button_and_a_delete_button() {
     let dir = TempDir::new().unwrap();
     let runner = with_drawing(&dir);
     let item = items(&runner)[0].area;
 
     let buttons = buttons_in(&runner, item);
 
-    assert_eq!(buttons, ["削除"]);
+    assert_eq!(buttons, ["非表示にする", "削除"]);
 }
 
 // 描画オブジェクトの選択を外すと、いちばん上の「オプション」は、押せない形になる。押しても、描画オブジェクトは選択されず、ダイアログも出ない。
