@@ -151,11 +151,11 @@ fn usage_text(problem: UsageProblem) -> &'static str {
     match problem {
         UsageProblem::PluginVersion => "the plugin version is 0.",
         UsageProblem::FieldName => "a field name is empty, or two fields have the same name.",
-        UsageProblem::FieldLabel => "a field label is empty.",
+        UsageProblem::FieldLabel => "a field label has no text, or one of its texts is empty.",
         UsageProblem::Range => "a minimum is above its maximum.",
         UsageProblem::NotFinite => "a limit or a default of a float field is not finite.",
         UsageProblem::ChoiceItems => {
-            "a choice has no item, or an item has an empty or repeated value, or an empty label."
+            "a choice has no item, or an item has an empty or repeated value, or a label with no text or an empty text."
         }
         UsageProblem::Default => "a default value does not fit its own field.",
         UsageProblem::Limit => "there are too many fields or items, or a text is too long.",
