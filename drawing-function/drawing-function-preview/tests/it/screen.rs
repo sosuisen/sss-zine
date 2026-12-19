@@ -260,7 +260,7 @@ fn name_description_and_field_labels_are_stacked_in_the_right_column_in_this_ord
         "テストのための描画関数です。",
         "数",
         "倍率",
-        "線",
+        "Line",
         "色",
         "ゆらぎ",
     ];
@@ -667,7 +667,7 @@ fn changing_an_entry_draws_the_picture_again() {
 fn pressing_an_item_of_a_choice_draws_with_its_value() {
     let mut runner = show();
     retype(&mut runner, "数", "11");
-    let field = field_area(&runner, "線");
+    let field = field_area(&runner, "Line");
     let (solid, dashed) = (label_area(&runner, "実線"), label_area(&runner, "破線"));
     assert!(field.holds(&solid) && field.holds(&dashed));
     assert!(solid.bottom() <= dashed.top);
@@ -704,7 +704,7 @@ fn a_validation_error_of_no_field_is_shown_in_the_place_of_the_picture() {
 
     retype(&mut runner, "倍率", "0");
 
-    let message = label_area(&runner, "倍率が0では描けません。");
+    let message = label_area(&runner, "The scale cannot be 0.");
     assert!(message.left >= 0. && message.right() <= COLUMN_LEFT);
     assert!(picture_area(&runner).is_none());
 }
@@ -1266,4 +1266,29 @@ fn two_presses_before_the_screen_is_drawn_again_start_one_export() {
 
     assert_eq!(fake.calls.recv_timeout(WAIT).unwrap(), "");
     assert_no_call(&mut runner, &fake);
+}
+
+// 言語の欄は、始めは英語で、プラグインの欄の名前と確かめのメッセージは英語の文字である。「Japanese」を押すと、その場で日本語の文字になる。日本語の文字のない欄は、リストの最初の文字のままである。
+#[test]
+fn the_language_choice_starts_in_english_and_switches_the_texts_of_the_plugin() {
+    let mut runner = show();
+    retype(&mut runner, "倍率", "0");
+    assert!(named_area(&runner, AccessibilityRole::Group, "Language").is_some());
+    assert_eq!(label_areas(&runner, "Line").len(), 1);
+    assert_eq!(label_areas(&runner, "The scale cannot be 0.").len(), 1);
+    assert!(label_areas(&runner, "線").is_empty());
+
+    let japanese = label_area(&runner, "Japanese").center();
+    click(&mut runner, japanese);
+
+    assert_eq!(label_areas(&runner, "線").len(), 1);
+    assert_eq!(label_areas(&runner, "倍率が0では描けません。").len(), 1);
+    assert!(label_areas(&runner, "Line").is_empty());
+    assert!(label_areas(&runner, "The scale cannot be 0.").is_empty());
+    assert_eq!(label_areas(&runner, "数").len(), 1);
+
+    let english = label_area(&runner, "English").center();
+    click(&mut runner, english);
+
+    assert_eq!(label_areas(&runner, "Line").len(), 1);
 }
