@@ -237,7 +237,7 @@ fn check_that_the_ranges_stay_on_one_line() {
     let (_dir, runner) = with_dialog();
 
     for (name, range) in [
-        (tr(LETTER_SPACING, "Letter spacing"), "(-50%-200%)"),
+        (tr(LETTER_SPACING, "Spacing"), "(-50%-200%)"),
         (tr(LINE_HEIGHT, "Line height"), "(50%-500%)"),
     ] {
         let name_area = label_area(&runner, |text| text == name).expect("missing the name");
