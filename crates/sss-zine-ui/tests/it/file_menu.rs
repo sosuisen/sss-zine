@@ -7,6 +7,7 @@ use sss_zine_ui::{AppExit, Clock};
 use tempfile::TempDir;
 
 use super::background_image::is_disabled;
+use super::language::{in_each_language, tr};
 use super::leaving::press_discard;
 use super::saving::{FakeDialog, press_save, show};
 use super::sheet_size_dialog::{fields, mouse_at, press_down, send_in_one_batch};
@@ -634,14 +635,27 @@ fn file_menu_text_stays_light_on_a_dark_background_under_the_cursor() {
     assert!(background_at(&picture, area) <= 100);
 }
 
-// 開いたメニューの項目は、どれも1行で表示される。どの項目の高さも、いちばん低い項目の1.5倍より低い。2行に折り返すと、高さはほぼ2倍になる。日本語と英字が混ざる行は、フォントによって数px高くなるので、高さが等しいことまでは求めない。
+// 開いたメニューの項目は、どれも1行で表示される。どの項目の高さも、いちばん低い項目の1.5倍より低い。2行に折り返すと、高さはほぼ2倍になる。日本語と英字が混ざる行は、フォントによって数px高くなるので、高さが等しいことまでは求めない。日本語でも英語でも同じである。
 #[test]
-fn every_file_menu_item_fits_on_one_line() {
+fn every_file_menu_item_fits_on_one_line_in_each_language() {
+    in_each_language(check_that_every_file_menu_item_fits_on_one_line);
+}
+
+fn check_that_every_file_menu_item_fits_on_one_line() {
     let dir = TempDir::new().unwrap();
     let mut runner = show(&dir, &FakeDialog::default());
-    open_menu(&mut runner);
+    press_label(&mut runner, tr(FILE, "File"));
+    let english = [
+        "New...",
+        "Open...",
+        "Save",
+        "Save as...",
+        "App settings...",
+        "Quit",
+    ];
 
-    let heights = ITEMS.map(|item| menu_item(&runner, item).height);
+    let heights: [f32; 6] =
+        std::array::from_fn(|index| menu_item(&runner, tr(ITEMS[index], english[index])).height);
 
     let lowest = heights.iter().copied().fold(f32::INFINITY, f32::min);
     assert!(

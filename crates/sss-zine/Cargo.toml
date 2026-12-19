@@ -12,6 +12,7 @@ sss-zine-core = { path = "../sss-zine-core" }
 sss-zine-dispatcher = { path = "../sss-zine-dispatcher" }
 sss-zine-infra = { path = "../sss-zine-infra" }
 sss-zine-ui = { path = "../sss-zine-ui" }
+sys-locale = "0.3.2"
 
 # The menu bar of macOS. Without default features, it leaves out GTK, which only Linux uses.
 [target.'cfg(target_os = "macos")'.dependencies]

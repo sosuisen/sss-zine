@@ -1,5 +1,5 @@
 use color_picker::{is_field_key, use_shown_text};
-use freya::prelude::*;
+use freya::{i18n::t, prelude::*};
 use sss_zine_core::{Object, ObjectId, Opacity, Rotation, SelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
@@ -12,10 +12,10 @@ pub(crate) enum LookValue {
 }
 
 impl LookValue {
-    fn name(self) -> &'static str {
+    fn name(self) -> String {
         match self {
-            Self::Opacity => "不透明度",
-            Self::Angle => "角度",
+            Self::Opacity => t!("opacity"),
+            Self::Angle => t!("angle"),
         }
     }
 

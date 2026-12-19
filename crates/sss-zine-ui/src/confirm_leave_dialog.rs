@@ -1,10 +1,8 @@
-use freya::prelude::*;
+use freya::{i18n::t, prelude::*};
 use sss_zine_core::Event as ModelEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{FileDialogs, dialog_frame, dismiss_button, send, top_overlay};
-
-const QUESTION: &str = "保存していない変更があります。保存しますか？";
 
 #[derive(PartialEq)]
 pub(crate) struct ConfirmLeaveDialog {
@@ -24,23 +22,23 @@ impl Component for ConfirmLeaveDialog {
                 Button::new()
                     .filled()
                     .on_press(move |_| answer(ModelEvent::LeaveSavePressed))
-                    .child("保存"),
+                    .child(t!("save")),
             )
             .child(
                 Button::new()
                     .on_press(move |_| answer(ModelEvent::LeaveDiscardPressed))
-                    .child("保存しない"),
+                    .child(t!("do-not-save")),
             )
             .child(
                 dismiss_button()
                     .on_press(move |_| answer(ModelEvent::LeaveCancelPressed))
-                    .child("キャンセル"),
+                    .child(t!("cancel")),
             );
         top_overlay(
             dialog_frame().width(Size::auto()).child(
                 rect()
                     .spacing(12.)
-                    .child(label().max_lines(1).text(QUESTION))
+                    .child(label().max_lines(1).text(t!("unsaved-question")))
                     .child(buttons),
             ),
         )

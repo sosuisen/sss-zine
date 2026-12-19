@@ -3,9 +3,9 @@ use std::path::PathBuf;
 use drawing_function_api::{UsageInfo, Value};
 
 use crate::{
-    BackgroundImageChoice, BlendMode, DrawFailure, Drawing, DrawingFunction, FontSize, Leave,
-    LetterSpacing, LineHeight, ObjectId, Opacity, ResizeHandle, RgbColor, Rotation, ShadowBlur,
-    ShadowOffset, SheetSize, TextAlign, UsageFailure, WindowSize, Zoom,
+    BackgroundImageChoice, BlendMode, DrawFailure, Drawing, DrawingFunction, FontSize, Language,
+    Leave, LetterSpacing, LineHeight, ObjectId, Opacity, ResizeHandle, RgbColor, Rotation,
+    ShadowBlur, ShadowOffset, SheetSize, TextAlign, UsageFailure, WindowSize, Zoom,
 };
 
 /// What the outside tells the model: what the artist did, and the answers to the effects.
@@ -16,7 +16,13 @@ pub enum Event {
     /// The model asks for the drawing functions with
     /// [`FileEffect::ReadDrawingFunctions`](crate::FileEffect::ReadDrawingFunctions).
     /// It is sent once at the start, before the sheet is made.
-    Started,
+    ///
+    /// `os_language` is the language of the OS, such as `ja-JP`, or [`None`] when it cannot be
+    /// read.
+    Started {
+        /// The language of the OS.
+        os_language: Option<String>,
+    },
     /// The folder that
     /// [`FileEffect::ReadDrawingFunctions`](crate::FileEffect::ReadDrawingFunctions) named was
     /// read.
@@ -385,6 +391,11 @@ pub enum Event {
     /// The choice goes to the settings file. It can be sent with or without a sheet.
     /// It does not change the sheet.
     ShiftKeepsRatioChosen(bool),
+    /// The artist chose the language of the text on the screen.
+    ///
+    /// The choice goes to the settings file. It can be sent with or without a sheet.
+    /// It does not change the sheet.
+    LanguageChosen(Language),
     /// The window of the app took a new size.
     ///
     /// The size goes to the settings file, and the next launch opens the window with it.

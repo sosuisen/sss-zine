@@ -16,7 +16,10 @@ testing = []
 color-picker = { path = "../../drawing-function/color-picker" }
 # The fields and values of the drawing options panel (ADR 012).
 drawing-function-api = { path = "../../drawing-function/drawing-function-api" }
-freya = { version = "0.5.4", features = ["engine"] }
+freya = { version = "0.5.4", features = ["engine", "i18n"] }
+# Reads the translations for the menu bar of macOS, outside of the screen (ADR 021).
+# The same version as freya-i18n uses.
+fluent = "0.17.0"
 freya-skia-safe = { version = "0.104.0", default-features = false, features = ["ganesh", "svg"] }
 # Draws the sheet as a PNG image without a window (ADR 001).
 # The tests use it too.

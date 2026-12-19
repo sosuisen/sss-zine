@@ -19,7 +19,7 @@ use freya::{
     winit::{dpi::LogicalSize, event_loop::ActiveEventLoop, window::WindowAttributes},
 };
 
-use sss_zine_core::WindowSize;
+use sss_zine_core::{Language, WindowSize};
 use sss_zine_dispatcher::Dispatcher;
 use sss_zine_infra::Infra;
 use sss_zine_ui::{AppExit, Clock, FileDialogs, FontFamilies, MIN_WINDOW_SIZE, WindowFrame};
@@ -30,14 +30,14 @@ const SETTINGS_DIR_NAME: &str = ".sss-zine";
 
 fn main() {
     let infra = Infra::new(settings_dir());
-    let dispatcher = Dispatcher::new(infra);
+    let dispatcher = Dispatcher::new(infra).with_os_language(sys_locale::get_locale());
     let working_dir = std::env::current_dir().unwrap_or_default();
     let store = dispatcher.start_with(sss_zine::file_to_open(std::env::args_os(), &working_dir));
     let kept_size = store.model().window_size();
     let families = FontFamilies::new(FontMgr::default().family_names());
     let exit = AppExit::platform();
     let close_guard = exit.clone();
-    let (config, menu_bar, _menu) = with_menu_bar(LaunchConfig::new());
+    let (config, menu_bar, _menu) = with_menu_bar(LaunchConfig::new(), store.model().language());
     launch(
         config.with_window(
             WindowConfig::new(move || {
@@ -97,14 +97,20 @@ fn window_frame() -> WindowFrame {
 }
 
 #[cfg(target_os = "macos")]
-fn with_menu_bar(config: LaunchConfig) -> (LaunchConfig, Option<sss_zine_ui::MenuBar>, muda::Menu) {
+fn with_menu_bar(
+    config: LaunchConfig,
+    language: Language,
+) -> (LaunchConfig, Option<sss_zine_ui::MenuBar>, muda::Menu) {
     let menu_bar = sss_zine_ui::MenuBar::new();
-    let (config, menu) = mac_menu::with_menu_bar(config, menu_bar.clone());
+    let (config, menu) = mac_menu::with_menu_bar(config, menu_bar.clone(), language);
     (config, Some(menu_bar), menu)
 }
 
 #[cfg(not(target_os = "macos"))]
-fn with_menu_bar(config: LaunchConfig) -> (LaunchConfig, Option<sss_zine_ui::MenuBar>, ()) {
+fn with_menu_bar(
+    config: LaunchConfig,
+    _language: Language,
+) -> (LaunchConfig, Option<sss_zine_ui::MenuBar>, ()) {
     (config, None, ())
 }
 

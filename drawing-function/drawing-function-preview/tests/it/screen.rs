@@ -200,11 +200,11 @@ fn painted_color(runner: &mut TestingRunner, at: (f32, f32)) -> [u8; 3] {
     picture.get_pixel(at.0 as u32, at.1 as u32).0
 }
 
-const PANEL: &str = "色を選ぶパネル";
-const HUE: &str = "色相";
-const SHADES: &str = "彩度と明度";
-const HISTORY: &str = "色の履歴";
-const HISTORY_COLOR: &str = "履歴の色 ";
+const PANEL: &str = "Color picker";
+const HUE: &str = "Hue";
+const SHADES: &str = "Saturation and value";
+const HISTORY: &str = "Color history";
+const HISTORY_COLOR: &str = "History color ";
 
 fn panel_part(runner: &TestingRunner, name: &str) -> Option<Area> {
     named_area(runner, AccessibilityRole::Group, name)
@@ -923,7 +923,7 @@ fn the_color_panel_of_the_preview_has_no_eyedropper_button() {
     click(&mut runner, button);
 
     assert!(panel_part(&runner, "HEX").is_some());
-    assert!(named_area(&runner, AccessibilityRole::Button, "スポイト").is_none());
+    assert!(named_area(&runner, AccessibilityRole::Button, "Eyedropper").is_none());
 }
 
 // 色の履歴は、プレビューの窓の中だけにある。新しく開いたプレビューの履歴は、空である。

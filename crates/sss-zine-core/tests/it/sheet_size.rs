@@ -1,4 +1,4 @@
-use sss_zine_core::{SHEET_SIZE_PRESETS, SheetSize, SheetSizePreset};
+use sss_zine_core::{SHEET_SIZE_PRESETS, SheetSize, SheetSizePreset, SheetSizePresetKind};
 
 // 台紙サイズは、横と縦のpxの文字列から作られる。
 #[test]
@@ -50,21 +50,21 @@ fn one_pixel_is_the_smallest_side() {
     assert!(SheetSize::parse("1", "1").is_ok());
 }
 
-// 規定値は、A4(144dpi)、はがき(288dpi)、3:4、1:1の4つで、この順に並ぶ。
+// 規定値は、A4(144dpi)、はがき(288dpi)、3:4、1:1の4つで、この順に並ぶ。コアは名前を持たず、種類を持つ。
 #[test]
 fn presets_are_a4_then_postcard_then_three_to_four_then_square() {
     let presets: Vec<_> = SHEET_SIZE_PRESETS
         .iter()
-        .map(|preset| (preset.name(), preset.size().width(), preset.size().height()))
+        .map(|preset| (preset.kind(), preset.size().width(), preset.size().height()))
         .collect();
 
     assert_eq!(
         presets,
         [
-            ("A4(144dpi)", 1192, 1684),
-            ("はがき(288dpi)", 1134, 1678),
-            ("3:4", 1200, 1600),
-            ("1:1", 1000, 1000),
+            (SheetSizePresetKind::A4, 1192, 1684),
+            (SheetSizePresetKind::Postcard, 1134, 1678),
+            (SheetSizePresetKind::ThreeToFour, 1200, 1600),
+            (SheetSizePresetKind::Square, 1000, 1000),
         ]
     );
 }

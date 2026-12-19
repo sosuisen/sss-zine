@@ -24,8 +24,9 @@ pub enum ScreenEffect {
     /// The screen answers with [`Event::SavePathChosen`](crate::Event::SavePathChosen) or
     /// [`Event::SaveCancelled`](crate::Event::SaveCancelled).
     AskSavePath {
-        /// The file name that the dialog shows at first.
-        default_name: String,
+        /// The file name that the dialog shows at first, or [`None`] when no file is open.
+        /// Then the screen makes the name in the language of the screen.
+        default_name: Option<String>,
     },
     /// Ask the artist which save file to open, with the "open" dialog of the OS.
     ///
@@ -43,10 +44,10 @@ pub enum ScreenEffect {
     ///
     /// The screen answers with [`Event::ExportPathChosen`](crate::Event::ExportPathChosen)
     /// or [`Event::ExportCancelled`](crate::Event::ExportCancelled).
-    AskExportPath {
-        /// The file name that the dialog shows at first.
-        default_name: String,
-    },
+    ///
+    /// The screen makes the file name that the dialog shows at first, in the language of the
+    /// screen.
+    AskExportPath,
     /// Ask the artist which image to use as the background image of the sheet, with the
     /// "open" dialog of the OS.
     ///

@@ -3,6 +3,7 @@ use freya_testing::prelude::*;
 use tempfile::TempDir;
 
 use super::format_dialog::close_dialog;
+use super::language::tr;
 use super::selection::frame_areas;
 use super::sheet_view::{
     Area, area_of, assert_near, drop_files, label_area, named_areas, plain_png, png, sheet_area,
@@ -46,7 +47,8 @@ pub(super) fn click(runner: &mut TestingRunner, at: (f32, f32)) {
 }
 
 pub(super) fn press_add_text(runner: &mut TestingRunner) {
-    let button = label_area(runner, |text| text == ADD_TEXT).expect("missing the add button");
+    let button = label_area(runner, |text| text == tr(ADD_TEXT, "Add text"))
+        .expect("missing the add button");
     click(runner, button.center());
 }
 

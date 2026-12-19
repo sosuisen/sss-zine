@@ -1,5 +1,5 @@
 use color_picker::ColorFocuses;
-use freya::prelude::*;
+use freya::{i18n::t, prelude::*};
 use sss_zine_core::{
     LetterSpacing, LineHeight, ObjectId, RgbColor, TextAlign as CoreAlign, TextObject,
     TextSelectedEvent, TextShadow,
@@ -13,15 +13,11 @@ use crate::{
     font_size_field::FontSizeField,
     object_options::ObjectOptions,
     shadow_fields::ShadowFields,
-    spacing_fields::{LETTER_SPACING, LINE_HEIGHT, SpacingField, SpacingKind, SpacingValue},
+    spacing_fields::{SpacingField, SpacingKind, SpacingValue},
     text_color_field::TextColorField,
     text_target::TextTarget,
 };
 
-const TITLE: &str = "文字の書式";
-const BOLD: &str = "太字";
-const ITALIC: &str = "斜体";
-const SHADOW: &str = "影";
 const WIDTH: f32 = 320.;
 pub(crate) const SELECTED_COLOR: (u8, u8, u8) = (0, 120, 255);
 pub(crate) const IDLE_COLOR: (u8, u8, u8) = (235, 235, 235);
@@ -191,7 +187,7 @@ impl Component for FormatDialog {
         );
 
         floating_dialog(
-            TITLE,
+            t!("text-format"),
             place,
             options,
             body(selected, focuses, send, (text, spacing, shadow_fields)),
@@ -225,13 +221,13 @@ fn body(
                 .horizontal()
                 .spacing(6.)
                 .child(choice(
-                    BOLD,
+                    t!("bold"),
                     (AccessibilityRole::CheckBox, focuses.bold),
                     selected.map(|_| is_bold),
                     move || send(TextSelectedEvent::BoldChanged(!is_bold)),
                 ))
                 .child(choice(
-                    ITALIC,
+                    t!("italic"),
                     (AccessibilityRole::CheckBox, focuses.italic),
                     selected.map(|_| is_italic),
                     move || send(TextSelectedEvent::ItalicChanged(!is_italic)),
@@ -287,7 +283,7 @@ fn shadow_choice(
 ) -> Rect {
     let is_on = selected.is_some_and(|selected| selected.shadow.is_on());
     rect().horizontal().child(choice(
-        SHADOW,
+        t!("shadow"),
         (AccessibilityRole::CheckBox, focuses.shadow),
         selected.map(|_| is_on),
         move || send(TextSelectedEvent::ShadowChanged(!is_on)),
@@ -302,7 +298,7 @@ fn spacing_rows(
     rect()
         .spacing(10.)
         .child(SpacingField {
-            name: LETTER_SPACING,
+            name: t!("letter-spacing"),
             kind: SpacingKind::LetterSpacing,
             selected: selected.map(|selected| {
                 (
@@ -315,7 +311,7 @@ fn spacing_rows(
             dispatcher,
         })
         .child(SpacingField {
-            name: LINE_HEIGHT,
+            name: t!("line-height"),
             kind: SpacingKind::LineHeight,
             selected: selected
                 .map(|selected| (selected.id, SpacingValue::LineHeight(selected.line_height))),
@@ -331,10 +327,10 @@ fn align_row(
     send: impl Fn(TextSelectedEvent) + Copy + 'static,
 ) -> Rect {
     let aligns = [
-        ("左", CoreAlign::Left),
-        ("中央", CoreAlign::Center),
-        ("右", CoreAlign::Right),
-        ("両端揃え", CoreAlign::Justify),
+        (t!("align-left"), CoreAlign::Left),
+        (t!("align-center"), CoreAlign::Center),
+        (t!("align-right"), CoreAlign::Right),
+        (t!("align-justify"), CoreAlign::Justify),
     ];
     rect()
         .horizontal()
@@ -356,11 +352,12 @@ fn align_row(
 }
 
 pub(crate) fn choice(
-    name: &'static str,
+    name: impl Into<String>,
     (role, focus): (AccessibilityRole, AccessibilityId),
     state: Option<bool>,
     on_press: impl Fn() + 'static,
 ) -> Rect {
+    let name: String = name.into();
     let is_enabled = state.is_some();
     let is_chosen = state == Some(true);
     let (background, color) = match (is_enabled, is_chosen) {
@@ -371,7 +368,7 @@ pub(crate) fn choice(
     rect()
         .a11y_id(focus)
         .a11y_role(role)
-        .a11y_alt(name)
+        .a11y_alt(name.clone())
         .a11y_enabled(is_enabled)
         .a11y_focusable(is_enabled)
         .a11y_builder(move |node| node.set_toggled(is_chosen.into()))

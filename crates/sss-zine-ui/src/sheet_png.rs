@@ -64,7 +64,9 @@ fn sheet_picture(sheet: &Sheet, handles: &ImageHandles, scale: f32) -> Rect {
                 .map(|(index, object)| {
                     let layer = object_layer(index);
                     let element = match object {
-                        Object::Image(image) => image_view(image, handles.of(image), scale, layer),
+                        Object::Image(image) => {
+                            image_view(image, handles.of(image), scale, layer).into_element()
+                        }
                         Object::Text(text) => text_paragraph(text, scale, layer).into_element(),
                         Object::Drawing(drawing) => {
                             let painter = handles.painter_of(
@@ -72,7 +74,7 @@ fn sheet_picture(sheet: &Sheet, handles: &ImageHandles, scale: f32) -> Rect {
                                 Place::Sheet,
                                 BitmapLimit::in_png(sheet),
                             );
-                            drawing_view(drawing, painter, scale, layer)
+                            drawing_view(drawing, painter, scale, layer).into_element()
                         }
                     };
                     with_look(element, Look::of(object, sheet.size(), scale))
