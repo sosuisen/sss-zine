@@ -219,7 +219,7 @@ pub(crate) fn object_panel(
     } else {
         column = column.child(item_list(
             panel.list_fit,
-            objects.iter().rev().map(|object| {
+            with_separators(objects.iter().rev().map(|object| {
                 let id = object.id();
                 let delete = delete_button(id, panel, (store, dispatcher, dialogs));
                 let lines = ((object.opacity(), object.blend()), delete);
@@ -260,7 +260,7 @@ pub(crate) fn object_panel(
                 )
                 .child(drop_line(side == Some(DropSide::Below)))
                 .into_element()
-            }),
+            })),
         ));
     }
     column
@@ -451,6 +451,28 @@ const ITEM_CONTENT_PADDING: (f32, f32) = (6., 8.);
 
 const DROP_LINE_WIDTH: f32 = 2.;
 
+const SEPARATOR_WIDTH: f32 = 1.;
+
+fn with_separators(items: impl Iterator<Item = Element>) -> Vec<Element> {
+    let mut listed = Vec::new();
+    for (index, item) in items.enumerate() {
+        if index > 0 {
+            listed.push(separator(index).into_element());
+        }
+        listed.push(item);
+    }
+    listed
+}
+
+fn separator(index: usize) -> Rect {
+    rect()
+        .key((SEPARATOR, index))
+        .a11y_alt(SEPARATOR)
+        .width(Size::fill())
+        .height(Size::px(SEPARATOR_WIDTH))
+        .background((70, 70, 70))
+}
+
 fn drop_line(is_shown: bool) -> Rect {
     let line = rect().width(Size::fill()).height(Size::px(DROP_LINE_WIDTH));
     if is_shown {
@@ -463,6 +485,7 @@ fn drop_line(is_shown: bool) -> Rect {
 const DELETE: &str = "削除";
 const OPTIONS: &str = "オプション";
 const HIDE: &str = "非表示にする";
+const SEPARATOR: &str = "区切り";
 const SHOW: &str = "表示する";
 
 const ITEM_ICON_SIZE: f32 = 14.;
