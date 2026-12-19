@@ -313,7 +313,7 @@ fn check_the_order_of_the_app_settings() {
         &runner,
         tr(
             KEEPS_WITHOUT_SHIFT,
-            "The corner handles of an image do not keep the ratio only while Shift is held.",
+            "The corner handles of an image keep its ratio. While Shift is held, they do not.",
         ),
     );
     let button = area_of_label(
