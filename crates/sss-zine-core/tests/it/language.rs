@@ -84,3 +84,18 @@ fn unknown_language_in_the_settings_is_read_as_none() {
         );
     }
 }
+
+// 言語を選ぶと、言語が変わり、設定のファイルに書く。次の起動でも、選んだ言語である。
+#[test]
+fn chosen_language_is_written_to_the_settings() {
+    let mut model = started(None, Some("en-US"));
+
+    let effects = model.handle(Event::LanguageChosen(Language::Japanese));
+
+    assert_eq!(model.language(), Language::Japanese);
+    let settings = written_settings(&effects);
+    assert_eq!(
+        started(Some(&settings), Some("en-US")).language(),
+        Language::Japanese
+    );
+}
