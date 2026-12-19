@@ -13,6 +13,7 @@ use tempfile::TempDir;
 
 use super::drawing_resizing::show_drawing_of_a_missing_plugin;
 use super::format_dialog::{choice, press_choice, press_escape, settings_text};
+use super::language::{in_each_language, tr};
 use super::leaving::has_label;
 use super::resizing::{assert_changed, drag_handle, show_image};
 use super::selection::frame_areas;
@@ -48,8 +49,8 @@ fn press_label(runner: &mut TestingRunner, text: &str) {
 }
 
 fn open_app_settings(runner: &mut TestingRunner) {
-    press_label(runner, FILE);
-    press_label(runner, APP_SETTINGS_ITEM);
+    press_label(runner, tr(FILE, "File"));
+    press_label(runner, tr(APP_SETTINGS_ITEM, "App settings..."));
 }
 
 fn dialog_area(runner: &TestingRunner) -> Area {
@@ -292,21 +293,43 @@ fn app_settings_dialog_keeps_the_drag_from_the_handle_of_the_image() {
     assert_changed(frame_areas(&runner)[0], before, (0., 0., 0., 0.), CORNER);
 }
 
-// アプリの設定のダイアログは、項目ごとに、操作する部品の下にその説明を置く。項目は、上から「Shiftで縦横の比を保つ」のスイッチと説明、「描画関数フォルダーを開く」のボタンと「追加した描画関数を反映させるには、アプリの再起動が必要です。」の順に並ぶ。どれもダイアログの中にある。
+// アプリの設定のダイアログは、項目ごとに、操作する部品の下にその説明を置く。項目は、上から「Shiftで縦横の比を保つ」のスイッチと説明、「描画関数フォルダーを開く」のボタンと「追加した描画関数を反映させるには、アプリの再起動が必要です。」の順に並ぶ。どれもダイアログの中にある。日本語でも英語でも同じである。
 #[test]
-fn app_settings_dialog_puts_each_description_under_its_control() {
+fn app_settings_dialog_puts_each_description_under_its_control_in_each_language() {
+    in_each_language(check_the_order_of_the_app_settings);
+}
+
+fn check_the_order_of_the_app_settings() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
 
     open_app_settings(&mut runner);
 
     let dialog = dialog_area(&runner);
-    let switch = choice(&runner, SHIFT_KEEPS_RATIO)
+    let switch = choice(&runner, tr(SHIFT_KEEPS_RATIO, "Keep the ratio with Shift"))
         .expect("missing the check box")
         .area;
-    let shift_note = area_of_label(&runner, KEEPS_WITHOUT_SHIFT);
-    let button = area_of_label(&runner, DRAWING_FUNCTIONS_FOLDER);
-    let restart_note = area_of_label(&runner, RESTART_NOTE);
+    let shift_note = area_of_label(
+        &runner,
+        tr(
+            KEEPS_WITHOUT_SHIFT,
+            "The corner handles of an image do not keep the ratio only while Shift is held.",
+        ),
+    );
+    let button = area_of_label(
+        &runner,
+        tr(
+            DRAWING_FUNCTIONS_FOLDER,
+            "Open the drawing functions folder",
+        ),
+    );
+    let restart_note = area_of_label(
+        &runner,
+        tr(
+            RESTART_NOTE,
+            "Restart the app to use the drawing functions that you added.",
+        ),
+    );
     let order = [switch, shift_note, button, restart_note];
     for pair in order.windows(2) {
         assert!(pair[0].bottom() <= pair[1].top, "{pair:?}");

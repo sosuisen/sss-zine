@@ -19,6 +19,7 @@ use super::format_dialog::{
     options_button, press_deselect, press_escape, settings_text, show_choosing_an_image,
     show_with_text, updates_after,
 };
+use super::language::{in_each_language, tr};
 use super::leaving::{press_discard, press_open};
 use super::saving::{FakeDialog, press_save, show};
 use super::selection::click_item;
@@ -220,18 +221,25 @@ pub(super) fn dialog_area(runner: &TestingRunner) -> Area {
         .find(|node, element| {
             let accessibility = element.accessibility();
             (accessibility.builder.role() == AccessibilityRole::Dialog
-                && accessibility.builder.label() == Some("文字の書式"))
+                && accessibility.builder.label() == Some(tr("文字の書式", "Text format")))
             .then(|| area_of(&node))
         })
         .expect("missing the format dialog")
 }
 
-// 欄の右の範囲は、どちらの欄でも折り返さず、欄の名前と同じ1行の高さで出る。
+// 欄の右の範囲は、どちらの欄でも折り返さず、欄の名前と同じ1行の高さで出る。日本語でも英語でも同じである。
 #[test]
-fn ranges_of_the_fields_stay_on_one_line() {
+fn ranges_of_the_fields_stay_on_one_line_in_each_language() {
+    in_each_language(check_that_the_ranges_stay_on_one_line);
+}
+
+fn check_that_the_ranges_stay_on_one_line() {
     let (_dir, runner) = with_dialog();
 
-    for (name, range) in [(LETTER_SPACING, "(-50%-200%)"), (LINE_HEIGHT, "(50%-500%)")] {
+    for (name, range) in [
+        (tr(LETTER_SPACING, "Letter spacing"), "(-50%-200%)"),
+        (tr(LINE_HEIGHT, "Line height"), "(50%-500%)"),
+    ] {
         let name_area = label_area(&runner, |text| text == name).expect("missing the name");
         let range_area = label_area(&runner, |text| text == range).expect("missing the range");
 

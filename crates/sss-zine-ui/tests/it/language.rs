@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::{cell::Cell, path::Path};
 
 use freya_testing::prelude::*;
 use tempfile::TempDir;
@@ -9,6 +9,27 @@ use super::sheet_view::{label_area, show_sheet, start, start_with_dialogs};
 use super::text::click;
 
 const WINDOW: (f32, f32) = (1024., 768.);
+
+thread_local! {
+    static IS_ENGLISH: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Returns `japanese` or `english`, the text in the language that the test runs in.
+pub(super) fn tr(japanese: &'static str, english: &'static str) -> &'static str {
+    if IS_ENGLISH.get() { english } else { japanese }
+}
+
+/// Runs `check` once with a Japanese OS, and once with an English OS.
+///
+/// The width of a text differs between the languages. A text that fits in one language may not
+/// fit in the other.
+pub(super) fn in_each_language(check: impl Fn()) {
+    for is_english in [false, true] {
+        IS_ENGLISH.set(is_english);
+        check();
+    }
+    IS_ENGLISH.set(false);
+}
 
 pub(super) fn start_in_english(settings_dir: &Path) -> TestingRunner {
     std::fs::write(settings_dir.join("settings.json"), r#"{"language": "en"}"#).unwrap();
