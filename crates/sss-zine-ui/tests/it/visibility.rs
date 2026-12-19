@@ -5,10 +5,12 @@ use tempfile::TempDir;
 
 use super::exporting::export;
 use super::object_opacity::{
-    KINDS, LOWER, OVER_LOWER, file_with_look, opened, rendered, top_color,
+    KINDS, Kind, LOWER, OVER_LOWER, UPPER, assert_near_color, file_with_look, opened, rendered,
+    top_color,
 };
 use super::saving::FakeDialog;
 use super::sheet_view::sheet_area;
+use super::text::{click, items, labelled_areas};
 
 fn color_over_lower(runner: &mut TestingRunner) -> Option<[u8; 3]> {
     let sheet = sheet_area(runner);
@@ -46,4 +48,32 @@ fn hidden_object_is_not_drawn_in_the_exported_png() {
             "{kind:?}"
         );
     }
+}
+
+const HIDE: &str = "非表示にする";
+const SHOW: &str = "表示する";
+
+// パネルの項目ごとに、目のボタンがある。上の項目のボタンを押すと、上のオブジェクトが台紙から消え、ボタンは「表示する」に変わる。もう一度押すと、元に戻る。
+#[test]
+fn eye_button_of_an_item_hides_and_shows_the_object() {
+    let dir = TempDir::new().unwrap();
+    let file = file_with_look(dir.path(), Kind::Image, r#""opacity": 100"#);
+    let mut runner = opened(&dir, file, &FakeDialog::default());
+    assert_eq!(labelled_areas(&runner, HIDE).len(), 2);
+    let upper_item = items(&runner)[0].area;
+    let eye = labelled_areas(&runner, HIDE)
+        .into_iter()
+        .find(|button| upper_item.contains(button.center()))
+        .expect("missing the eye button of the upper item");
+
+    click(&mut runner, eye.center());
+
+    assert_eq!(color_over_lower(&mut runner), None);
+    assert_eq!(labelled_areas(&runner, SHOW).len(), 1);
+    assert_eq!(labelled_areas(&runner, HIDE).len(), 1);
+
+    click(&mut runner, eye.center());
+
+    let shown = color_over_lower(&mut runner).expect("the upper object is not drawn");
+    assert_near_color(shown, UPPER, "shown again");
 }
