@@ -44,10 +44,10 @@ pub enum ScreenEffect {
     ///
     /// The screen answers with [`Event::ExportPathChosen`](crate::Event::ExportPathChosen)
     /// or [`Event::ExportCancelled`](crate::Event::ExportCancelled).
-    AskExportPath {
-        /// The file name that the dialog shows at first.
-        default_name: String,
-    },
+    ///
+    /// The screen makes the file name that the dialog shows at first, in the language of the
+    /// screen.
+    AskExportPath,
     /// Ask the artist which image to use as the background image of the sheet, with the
     /// "open" dialog of the OS.
     ///
