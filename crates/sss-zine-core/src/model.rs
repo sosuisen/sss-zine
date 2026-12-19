@@ -1210,7 +1210,10 @@ impl Model {
     }
 
     fn change_visibility(&mut self, id: ObjectId, visible: bool) {
-        let sheet = self.sheet.as_mut().expect("a sheet");
+        let sheet = self
+            .sheet
+            .as_mut()
+            .expect("contract: VisibilityChanged must not arrive before the sheet is made");
         if let Some(object) = sheet.objects.iter_mut().find(|object| object.id() == id) {
             object.set_visible(visible);
             self.artist_acted();
