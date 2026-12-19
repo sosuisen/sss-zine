@@ -31,7 +31,7 @@ fn written(model: &mut Model, succeeded: bool) -> Vec<Effect> {
     })
 }
 
-// 「書き出す」が押されると、モデルは、PNGを書き出す場所を尋ねるエフェクトを返す。既定のファイル名は「無題.png」である。選択なし、画像を選択中、テキストオブジェクトを選択中のどの状態でも同じで、台紙も選択も変わらない。
+// 「書き出す」が押されると、モデルは、PNGを書き出す場所を尋ねるエフェクトを返す。既定のファイル名は決めず、画面が言語に合わせて作る。選択なし、画像を選択中、テキストオブジェクトを選択中のどの状態でも同じで、台紙も選択も変わらない。
 #[test]
 fn pressing_export_returns_the_effect_that_asks_where_to_export() {
     for mut model in models_in_every_selection_state() {
@@ -42,9 +42,7 @@ fn pressing_export_returns_the_effect_that_asks_where_to_export() {
 
         assert_eq!(
             effects,
-            [Effect::Screen(ScreenEffect::AskExportPath {
-                default_name: "無題.png".to_owned()
-            })],
+            [Effect::Screen(ScreenEffect::AskExportPath)],
             "{selection:?}"
         );
         assert_eq!(model.sheet().cloned(), sheet);
