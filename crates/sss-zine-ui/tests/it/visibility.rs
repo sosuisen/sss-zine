@@ -3,13 +3,15 @@ use image::DynamicImage;
 
 use tempfile::TempDir;
 
+use super::dragging::drag;
 use super::exporting::export;
 use super::object_opacity::{
     KINDS, Kind, LOWER, OVER_LOWER, UPPER, assert_near_color, file_with_look, opened, rendered,
     top_color,
 };
 use super::saving::FakeDialog;
-use super::sheet_view::sheet_area;
+use super::selection::{click_item, frame_areas};
+use super::sheet_view::{assert_near, sheet_area};
 use super::text::{click, items, labelled_areas};
 
 fn color_over_lower(runner: &mut TestingRunner) -> Option<[u8; 3]> {
@@ -76,4 +78,21 @@ fn eye_button_of_an_item_hides_and_shows_the_object() {
 
     let shown = color_over_lower(&mut runner).expect("the upper object is not drawn");
     assert_near_color(shown, UPPER, "shown again");
+}
+
+// 選択されている非表示のテキストオブジェクトは、枠の中をドラッグすると動く。見えない文字を編集したり選んだりはしない。
+#[test]
+fn dragging_inside_the_selected_hidden_text_moves_it() {
+    let dir = TempDir::new().unwrap();
+    let file = file_with_look(dir.path(), Kind::Text, r#""visible": false"#);
+    let mut runner = opened(&dir, file, &FakeDialog::default());
+    click_item(&mut runner, 0);
+    let before = frame_areas(&runner)[0];
+    let from = before.center();
+
+    drag(&mut runner, from, (from.0 + 40., from.1 + 30.));
+
+    let after = frame_areas(&runner)[0];
+    assert_near(after.left, before.left + 40.);
+    assert_near(after.top, before.top + 30.);
 }
