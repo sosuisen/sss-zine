@@ -553,6 +553,7 @@ fn object_of(
                 opacity: look.opacity()?,
                 rotation: look.rotation()?,
                 blend: look.blend()?,
+                visible: true,
             }))
         }
         ObjectEntry::Image {
@@ -579,6 +580,7 @@ fn object_of(
                 opacity: look.opacity()?,
                 rotation: look.rotation()?,
                 blend: look.blend()?,
+                visible: true,
             }))
         }
         ObjectEntry::Text {
@@ -611,6 +613,7 @@ fn object_of(
             opacity: look.opacity()?,
             rotation: look.rotation()?,
             blend: look.blend()?,
+            visible: true,
         })),
     }
 }
