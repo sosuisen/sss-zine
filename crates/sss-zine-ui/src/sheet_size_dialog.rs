@@ -2,6 +2,7 @@ use color_picker::is_field_key;
 use freya::prelude::*;
 use sss_zine_core::{
     Event as ModelEvent, RgbColor, SHEET_SIZE_PRESETS, SheetSize, SheetSizePreset,
+    SheetSizePresetKind,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 
@@ -193,7 +194,21 @@ pub(crate) fn preset_menu(
 
 fn preset_text(preset: &SheetSizePreset) -> String {
     let size = preset.size();
-    format!("{} - {}x{}", preset.name(), size.width(), size.height())
+    format!(
+        "{} - {}x{}",
+        preset_name(preset.kind()),
+        size.width(),
+        size.height()
+    )
+}
+
+fn preset_name(kind: SheetSizePresetKind) -> &'static str {
+    match kind {
+        SheetSizePresetKind::A4 => "A4(144dpi)",
+        SheetSizePresetKind::Postcard => "はがき(288dpi)",
+        SheetSizePresetKind::ThreeToFour => "3:4",
+        SheetSizePresetKind::Square => "1:1",
+    }
 }
 
 pub(crate) fn side_input(mut value: State<String>) -> Input {
