@@ -1,6 +1,6 @@
 use std::sync::{Arc, Mutex};
 
-use freya::prelude::*;
+use freya::{i18n::t, prelude::*};
 use futures_channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
 use futures_util::StreamExt;
 use sss_zine_dispatcher::{Dispatcher, Store};
@@ -34,6 +34,18 @@ impl MenuCommand {
             Self::SaveAs => "別名で保存...",
             Self::AppSettings => "アプリの設定...",
             Self::Quit => "終了",
+        }
+    }
+
+    /// Returns the text of the item in the language of the screen.
+    pub(crate) fn translated(self) -> String {
+        match self {
+            Self::New => t!("menu-new"),
+            Self::Open => t!("menu-open"),
+            Self::Save => t!("save"),
+            Self::SaveAs => t!("menu-save-as"),
+            Self::AppSettings => t!("menu-app-settings"),
+            Self::Quit => t!("menu-quit"),
         }
     }
 }

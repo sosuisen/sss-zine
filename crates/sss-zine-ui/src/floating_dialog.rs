@@ -1,4 +1,4 @@
-use freya::prelude::*;
+use freya::{i18n::t, prelude::*};
 
 use crate::{
     icon_button::{Icon, icon},
@@ -6,7 +6,6 @@ use crate::{
     object_options::ObjectOptions,
 };
 
-const CLOSE: &str = "閉じる";
 const CLOSE_ICON_SIZE: f32 = 16.;
 pub(crate) const LAYER: i16 = 1000;
 const REACH: f32 = 40.;
@@ -56,7 +55,7 @@ fn window_size() -> (f32, f32) {
 }
 
 pub(crate) fn floating_dialog(
-    title: &'static str,
+    title: String,
     place: DialogPlace,
     options: ObjectOptions,
     body: impl IntoElement,
@@ -74,7 +73,7 @@ pub(crate) fn floating_dialog(
     let gutter = if height > room { SCROLLBAR_WIDTH } else { 0. };
     rect()
         .a11y_role(AccessibilityRole::Dialog)
-        .a11y_alt(title)
+        .a11y_alt(title.clone())
         .position(Position::new_global().top(top).left(left))
         .layer(Layer::Relative(LAYER))
         .width(Size::px(place.width))
@@ -115,7 +114,7 @@ pub(crate) fn floating_dialog(
 }
 
 fn title_bar(
-    title: &'static str,
+    title: String,
     (left, top): (f32, f32),
     mut grab: State<Option<(f32, f32)>>,
     options: ObjectOptions,
@@ -150,6 +149,7 @@ impl Component for CloseButton {
     fn render(&self) -> impl IntoElement {
         let mut is_hovered = use_state(|| false);
         let options = self.options;
+        let close = t!("close");
         let background = if *is_hovered.read() {
             (110, 110, 110)
         } else {
@@ -170,9 +170,12 @@ impl Component for CloseButton {
             })
             .child(
                 icon(Icon::Close, CLOSE_ICON_SIZE)
-                    .a11y_alt(CLOSE)
-                    .a11y_builder(|node| node.set_value(CLOSE)),
+                    .a11y_alt(close.clone())
+                    .a11y_builder({
+                        let close = close.clone();
+                        move |node| node.set_value(close)
+                    }),
             );
-        TooltipContainer::new(Tooltip::new_text(CLOSE)).child(button)
+        TooltipContainer::new(Tooltip::new_text(close)).child(button)
     }
 }

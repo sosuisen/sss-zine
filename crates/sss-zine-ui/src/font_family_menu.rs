@@ -1,4 +1,4 @@
-use freya::prelude::*;
+use freya::{i18n::t, prelude::*};
 use sss_zine_core::{ObjectId, TextSelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
@@ -7,8 +7,6 @@ use crate::{
     text_target::TextTarget, use_open_menu,
 };
 
-const FONT: &str = "フォント";
-const DEFAULT_FONT: &str = "既定のフォント";
 const MENU_WIDTH: f32 = 200.;
 const MENU_PADDING: f32 = 4.;
 const LIST_WIDTH: f32 = 280.;
@@ -57,7 +55,7 @@ impl Component for FontFamilyMenu {
             .horizontal()
             .cross_align(Alignment::Center)
             .spacing(8.)
-            .child(label().text(FONT))
+            .child(label().text(t!("font")))
             .child(
                 rect()
                     .on_sized(move |event: Event<SizedEventData>| {
@@ -105,7 +103,7 @@ fn menu_button(
     (focus, line): (AccessibilityId, f32),
     inside: PressedInside,
 ) -> Rect {
-    let shown = family.unwrap_or(DEFAULT_FONT).to_owned();
+    let shown = family.map_or_else(|| t!("default-font"), str::to_owned);
     rect()
         .a11y_id(focus)
         .a11y_focusable(true)
@@ -234,7 +232,7 @@ fn font_list(
 }
 
 fn font_row(index: usize, family: Option<String>, is_current: bool, menu: MenuState) -> Element {
-    let name = family.clone().unwrap_or_else(|| DEFAULT_FONT.to_owned());
+    let name = family.clone().unwrap_or_else(|| t!("default-font"));
     rect()
         .key(index)
         .width(Size::fill())

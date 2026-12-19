@@ -1,4 +1,4 @@
-use freya::prelude::*;
+use freya::{i18n::t, prelude::*};
 use sss_zine_core::{
     AddDrawingFailure, DrawFailure, DrawingFunction, DrawingObject, Event as ModelEvent, Model,
     without_plugin_extension,
@@ -11,11 +11,7 @@ use crate::{
     random_number, send, top_overlay, use_open_menu,
 };
 
-const NO_FUNCTIONS: &str = "描画関数がありません";
-const UNUSABLE: &str = "このプラグインは使えません。";
-const NOT_DRAWN: &str = "図形を描けませんでした。";
 const DISABLED_COLOR: (u8, u8, u8) = (160, 160, 160);
-const OPENS_A_SUBMENU: &str = "サブメニューを開く";
 const MARK_SIZE: f32 = 12.;
 const MARK_ROOM: f32 = 24.;
 
@@ -87,7 +83,7 @@ impl Component for AddShapeMenu {
             })
             .child(IconButton::new(
                 Icon::AddShape,
-                "図形を追加",
+                t!("add-shape"),
                 move |_| {
                     is_open.toggle();
                 },
@@ -203,7 +199,7 @@ fn folder_mark(name: &str) -> Rect {
         .child(
             icon(Icon::Submenu, MARK_SIZE)
                 .theme_color()
-                .a11y_alt(OPENS_A_SUBMENU),
+                .a11y_alt(t!("opens-a-submenu")),
         )
 }
 
@@ -244,7 +240,7 @@ fn no_functions() -> Rect {
     rect()
         .padding((8., 14.))
         .color(DISABLED_COLOR)
-        .child(NO_FUNCTIONS)
+        .child(t!("no-functions"))
 }
 
 fn items(entries: Vec<Entry>, actions: Actions, inside: &PressedInside) -> Rect {
@@ -269,10 +265,10 @@ fn failure_dialog(
     mut chosen: State<Option<String>>,
 ) -> Rect {
     let messages: Vec<String> = match failure {
-        AddDrawingFailure::Unusable => vec![UNUSABLE.to_owned()],
-        AddDrawingFailure::Draw(DrawFailure::Failed) => vec![NOT_DRAWN.to_owned()],
+        AddDrawingFailure::Unusable => vec![t!("plugin-unusable")],
+        AddDrawingFailure::Draw(DrawFailure::Failed) => vec![t!("shape-not-drawn")],
         AddDrawingFailure::Draw(DrawFailure::Invalid(errors)) => {
-            std::iter::once(NOT_DRAWN.to_owned())
+            std::iter::once(t!("shape-not-drawn"))
                 .chain(
                     errors
                         .iter()
@@ -293,7 +289,7 @@ fn failure_dialog(
                 Button::new()
                     .filled()
                     .on_press(move |_| chosen.set(None))
-                    .child("OK"),
+                    .child(t!("ok")),
             ),
     )
     .on_global_key_down(move |event: Event<KeyboardEventData>| {

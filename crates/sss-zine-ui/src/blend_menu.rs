@@ -1,4 +1,4 @@
-use freya::prelude::*;
+use freya::{i18n::t, prelude::*};
 use sss_zine_core::{BlendMode, SelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
@@ -15,11 +15,11 @@ const ENABLED_BACKGROUND: (u8, u8, u8) = (90, 90, 90);
 const DISABLED_BACKGROUND: (u8, u8, u8) = (70, 70, 70);
 const DISABLED_COLOR: (u8, u8, u8) = (130, 130, 130);
 
-pub(crate) fn blend_name(blend: BlendMode) -> &'static str {
+pub(crate) fn blend_name(blend: BlendMode) -> String {
     match blend {
-        BlendMode::Normal => "通常",
-        BlendMode::Multiply => "乗算",
-        BlendMode::Screen => "スクリーン",
+        BlendMode::Normal => t!("blend-normal"),
+        BlendMode::Multiply => t!("blend-multiply"),
+        BlendMode::Screen => t!("blend-screen"),
     }
 }
 
@@ -102,7 +102,7 @@ fn menu_button(
         .a11y_focusable(is_enabled)
         .a11y_enabled(is_enabled)
         .a11y_role(AccessibilityRole::ComboBox)
-        .a11y_alt(shown)
+        .a11y_alt(shown.clone())
         .width(Size::px(width))
         .padding((MENU_PADDING, SIDE_PADDING))
         .height(Size::px(line + 2. * MENU_PADDING))

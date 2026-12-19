@@ -1,5 +1,5 @@
 use color_picker::ColorPanel;
-use freya::prelude::*;
+use freya::{i18n::t, prelude::*};
 use sss_zine_core::{Event as ModelEvent, Model, Sheet};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
@@ -11,8 +11,6 @@ use crate::{
     send,
 };
 
-const PICKER: &str = "背景色の選択";
-
 pub(crate) fn background_picker(
     value: Color,
     is_asking: bool,
@@ -20,7 +18,7 @@ pub(crate) fn background_picker(
 ) -> Rect {
     rect()
         .a11y_role(AccessibilityRole::Group)
-        .a11y_alt(PICKER)
+        .a11y_alt(t!("background-picker"))
         .corner_radius(4.)
         .border(
             Border::new()
@@ -45,10 +43,8 @@ pub(crate) fn choose_background(
     );
 }
 
-const BACKGROUND_IMAGE_FAILED: &str = "背景画像のファイルを読めませんでした。";
-
-pub(crate) fn background_image_failed_text() -> &'static str {
-    BACKGROUND_IMAGE_FAILED
+pub(crate) fn background_image_failed_text() -> String {
+    t!("background-image-failed")
 }
 
 pub(crate) fn background_image_row(
@@ -67,18 +63,18 @@ pub(crate) fn background_image_row(
         .horizontal()
         .cross_align(Alignment::Center)
         .spacing(8.)
-        .child(label().text("背景画像"))
+        .child(label().text(t!("background-image")))
         .child(
             Button::new()
                 .enabled(!is_busy)
                 .on_press(move |_| select_background_image(store, dispatcher, dialogs))
-                .child("選択"),
+                .child(t!("choose")),
         )
         .child(
             Button::new()
                 .enabled(has_image)
                 .on_press(move |_| remove_background_image(store, dispatcher, dialogs))
-                .child("外す"),
+                .child(t!("remove")),
         )
 }
 
@@ -137,8 +133,8 @@ pub(crate) fn sheet_row(
         .cross_align(Alignment::Center)
         .background((60, 60, 60))
         .child(sheet_thumbnail(sheet, handles))
-        .child(label().text("台紙"))
-        .child(IconButton::new(Icon::Settings, "設定", move |_| {
+        .child(label().text(t!("sheet")))
+        .child(IconButton::new(Icon::Settings, t!("settings"), move |_| {
             is_settings.set(true);
         }))
         .child(sheet_size(sheet))
@@ -167,7 +163,7 @@ fn sheet_thumbnail(sheet: &Sheet, handles: &ImageHandles) -> Rect {
         .center()
         .child(
             sheet_paper(sheet, scale)
-                .a11y_alt("台紙のサムネイル")
+                .a11y_alt(t!("sheet-thumbnail"))
                 .maybe_child(background_image_view(sheet, handles, scale)),
         )
 }

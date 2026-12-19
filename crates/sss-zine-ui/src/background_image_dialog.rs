@@ -1,14 +1,8 @@
-use freya::prelude::*;
+use freya::{i18n::t, prelude::*};
 use sss_zine_core::{BackgroundImageChoice, Event as ModelEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{FileDialogs, dialog_frame, dismiss_button, send, top_overlay};
-
-const TITLE: &str = "背景画像の置き方";
-const ACTUAL: &str = "等倍で置く";
-const FIT: &str = "フィット";
-const SHEET_TO_IMAGE: &str = "台紙を画像に合わせる";
-const CANCEL: &str = "キャンセル";
 
 #[derive(PartialEq)]
 pub(crate) struct BackgroundImageDialog {
@@ -34,28 +28,28 @@ impl Component for BackgroundImageDialog {
         let choose = move |choice| move |_| choose_placement(store, dispatcher, dialogs, choice);
         top_overlay(
             dialog_frame()
-                .child(label().font_size(20.).text(TITLE))
+                .child(label().font_size(20.).text(t!("background-image-title")))
                 .child(label().max_lines(1).text(file_name))
                 .child(
                     Button::new()
                         .on_press(choose(BackgroundImageChoice::Actual))
-                        .child(ACTUAL),
+                        .child(t!("place-actual-size")),
                 )
                 .child(
                     Button::new()
                         .on_press(choose(BackgroundImageChoice::Fit))
-                        .child(FIT),
+                        .child(t!("fit")),
                 )
                 .child(
                     Button::new()
                         .enabled(can_resize_sheet)
                         .on_press(choose(BackgroundImageChoice::SheetToImage))
-                        .child(SHEET_TO_IMAGE),
+                        .child(t!("sheet-to-image")),
                 )
                 .child(
                     dismiss_button()
                         .on_press(move |_| cancel_choice(store, dispatcher, dialogs))
-                        .child(CANCEL),
+                        .child(t!("cancel")),
                 ),
         )
     }
