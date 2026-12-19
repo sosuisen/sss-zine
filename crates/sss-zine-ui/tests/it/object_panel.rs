@@ -324,3 +324,27 @@ fn image_dropped_on_the_object_panel_is_placed_at_the_center_of_the_sheet() {
     assert_near(images[0].center().0, sheet.center().0);
     assert_near(images[0].center().1, sheet.center().1);
 }
+
+const SEPARATOR: &str = "区切り";
+
+// となり合う項目の間には、1pxのセパレーターがある。3つの項目では、間の2本だけで、最初の項目の上と最後の項目の下にはない。
+#[test]
+fn separators_lie_only_between_neighbouring_items() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    let point = sheet_area(&runner).center();
+    for name in ["first.png", "second.png", "third.png"] {
+        drop_files(&mut runner, &[png(dir.path(), name, 200, 100)], point);
+    }
+
+    let items = items(&runner);
+    let mut separators = labelled_areas(&runner, SEPARATOR);
+    separators.sort_by(|a, b| a.top.total_cmp(&b.top));
+
+    assert_eq!(separators.len(), 2);
+    for (index, separator) in separators.iter().enumerate() {
+        assert_near(separator.height, 1.);
+        assert_near(separator.top, items[index].1.bottom());
+        assert_near(separator.bottom(), items[index + 1].1.top);
+    }
+}
