@@ -134,9 +134,9 @@ fn preset_name_is_in_english_when_the_language_is_english() {
     let mut runner = start_in_english(dir.path());
     press_label(&mut runner, "New");
 
-    press_label(&mut runner, "A4(144dpi) - 1192x1684");
+    press_label(&mut runner, "A4 (144dpi) - 1192x1684");
 
-    assert!(has_label(&runner, "Postcard(288dpi) - 1134x1678"));
+    assert!(has_label(&runner, "Postcard (288dpi) - 1134x1678"));
     assert!(!has_label(&runner, "はがき(288dpi) - 1134x1678"));
 }
 
