@@ -3,7 +3,9 @@ use std::path::Path;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
-use super::sheet_view::{label_area, show_sheet, start};
+use super::saving::FakeDialog;
+use super::sheet_size_dialog::group_area;
+use super::sheet_view::{label_area, show_sheet, start, start_with_dialogs};
 use super::text::click;
 
 const WINDOW: (f32, f32) = (1024., 768.);
@@ -12,6 +14,19 @@ pub(super) fn start_in_english(settings_dir: &Path) -> TestingRunner {
     std::fs::write(settings_dir.join("settings.json"), r#"{"language": "en"}"#).unwrap();
     let mut runner = start(settings_dir, WINDOW, 1.);
     runner.sync_and_update();
+    runner
+}
+
+fn show_sheet_in_english(settings_dir: &Path, dialog: &FakeDialog) -> TestingRunner {
+    std::fs::write(
+        settings_dir.join("settings.json"),
+        r#"{"language": "en", "sheet_width": 600, "sheet_height": 400}"#,
+    )
+    .unwrap();
+    let mut runner = start_with_dialogs(settings_dir, WINDOW, 1., dialog.dialogs());
+    runner.sync_and_update();
+    press_label(&mut runner, "New");
+    press_label(&mut runner, "Create");
     runner
 }
 
@@ -53,4 +68,72 @@ fn chosen_language_changes_the_text_at_once() {
     press_label(&mut runner, "日本語");
 
     assert!(has_label(&runner, "アプリの設定"));
+}
+
+// 設定の言語が英語なら、ファイルのメニューとその項目は英語である。
+#[test]
+fn file_menu_is_in_english_when_the_language_is_english() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet_in_english(dir.path(), &FakeDialog::default());
+
+    press_label(&mut runner, "File");
+
+    assert!(has_label(&runner, "Save as..."));
+    assert!(has_label(&runner, "App settings..."));
+    assert!(!has_label(&runner, "別名で保存..."));
+}
+
+// 設定の言語が英語なら、オブジェクトがないときのオブジェクトパネルの文は英語である。
+#[test]
+fn object_panel_is_in_english_when_the_language_is_english() {
+    let dir = TempDir::new().unwrap();
+
+    let runner = show_sheet_in_english(dir.path(), &FakeDialog::default());
+
+    assert!(has_label(&runner, "No objects"));
+    assert!(!has_label(&runner, "オブジェクトはありません"));
+}
+
+// 設定の言語が英語なら、保存する場所を尋ねるダイアログの既定のファイル名は「Untitled.zine」である。
+#[test]
+fn untitled_save_name_is_in_english_when_the_language_is_english() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::default();
+    let mut runner = show_sheet_in_english(dir.path(), &dialog);
+
+    press_label(&mut runner, "Save");
+
+    assert_eq!(dialog.asked(), ["Untitled.zine"]);
+}
+
+// 設定の言語が英語なら、台紙サイズのメニューのはがきの規定値は英語の名前である。
+#[test]
+fn preset_name_is_in_english_when_the_language_is_english() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = start_in_english(dir.path());
+    press_label(&mut runner, "New");
+
+    press_label(&mut runner, "A4(144dpi) - 1192x1684");
+
+    assert!(has_label(&runner, "Postcard(288dpi) - 1134x1678"));
+    assert!(!has_label(&runner, "はがき(288dpi) - 1134x1678"));
+}
+
+// アプリの設定のダイアログで「English」を押すと、色を選ぶパネルの名前も英語になる。
+#[test]
+fn chosen_language_changes_the_color_picker_text() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
+    press_label(&mut runner, "ファイル");
+    press_label(&mut runner, "アプリの設定...");
+    press_label(&mut runner, "English");
+    press_label(&mut runner, "Close");
+
+    press_label(&mut runner, "Settings");
+    let picker = group_area(&runner, "Background color picker").expect("missing the color picker");
+    click(&mut runner, picker.center());
+
+    assert!(group_area(&runner, "Color picker").is_some());
+    assert!(group_area(&runner, "Saturation and value").is_some());
+    assert!(group_area(&runner, "色を選ぶパネル").is_none());
 }
