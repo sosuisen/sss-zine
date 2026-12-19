@@ -1,8 +1,11 @@
 use serde_json::{Value, json};
-use sss_zine_core::{Event, Model, Object, ObjectId, SelectedEvent, Selection};
+use sss_zine_core::{
+    Event, MAX_SAVE_FILE_SIZE, Model, Object, ObjectId, ReadZineError, SelectedEvent, Selection,
+    read_zine,
+};
 
 use super::images::{drop_at, images_of, model_with_sheet, png};
-use super::opacity::model_with_three_kinds;
+use super::opacity::{file_with_looks, model_with_three_kinds};
 use super::saving::{manifest, saved};
 
 fn visibilities(model: &Model) -> Vec<bool> {
@@ -144,4 +147,45 @@ fn visibility_is_saved_in_the_manifest() {
         .map(|object| object["visible"].clone())
         .collect();
     assert_eq!(saved, [json!(true), json!(false), json!(true)]);
+}
+
+fn visibilities_read(file: &[u8]) -> Vec<bool> {
+    read_zine(file, MAX_SAVE_FILE_SIZE)
+        .unwrap()
+        .objects()
+        .iter()
+        .map(Object::is_visible)
+        .collect()
+}
+
+// 保存した表示と非表示は、読み解いても同じである。
+#[test]
+fn saved_visibility_is_read_back_as_it_was() {
+    let mut model = model_with_three_kinds();
+    let id = model.sheet().unwrap().objects()[2].id();
+    model.handle(Event::VisibilityChanged { id, visible: false });
+
+    assert_eq!(visibilities_read(&saved(&mut model)), [true, true, false]);
+}
+
+// `visible`を省いたときと`null`のときは、表示として読む。
+#[test]
+fn omitted_or_null_visibility_is_read_as_visible() {
+    let file = file_with_looks("visible", [None, Some(Value::Null), Some(json!(false))]);
+
+    assert_eq!(visibilities_read(&file), [true, true, false]);
+}
+
+// `visible`が真偽値でないファイルは、読み解けない。
+#[test]
+fn file_with_a_visibility_that_is_not_a_boolean_is_refused() {
+    for visible in [json!(0), json!("false")] {
+        let file = file_with_looks("visible", [Some(visible.clone()), None, None]);
+
+        assert_eq!(
+            read_zine(&file, MAX_SAVE_FILE_SIZE).unwrap_err(),
+            ReadZineError::Invalid,
+            "{visible}"
+        );
+    }
 }

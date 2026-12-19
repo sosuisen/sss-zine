@@ -64,7 +64,7 @@ pub(super) fn model_with_a_drawing() -> (Model, DrawingObject) {
     (model, added)
 }
 
-// 保存の中身には、描画オブジェクトが、位置、枠の大きさ、プラグインの場所、プラグインバージョン、引数の並び、zipの中のSVGの名前、不透明度を持って並ぶ。引数は、名前と型と値を持つ。SVGは、`drawings/`の下に、描画オブジェクトだけを下から数えた番号で入る。
+// 保存の中身には、描画オブジェクトが、位置、枠の大きさ、プラグインの場所、プラグインバージョン、引数の並び、zipの中のSVGの名前、不透明度、表示するかを持って並ぶ。引数は、名前と型と値を持つ。SVGは、`drawings/`の下に、描画オブジェクトだけを下から数えた番号で入る。
 #[test]
 fn saved_manifest_has_the_drawing_and_its_svg() {
     let (mut model, _) = model_with_a_drawing();
@@ -88,7 +88,8 @@ fn saved_manifest_has_the_drawing_and_its_svg() {
             "file": "drawings/1.svg",
             "opacity": 100,
             "blend": "normal",
-            "rotation": 0
+            "rotation": 0,
+            "visible": true
         }])
     );
     assert_eq!(entry(&bytes, "drawings/1.svg"), svg(200, 100).into_bytes());
