@@ -2,7 +2,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::{
-    LetterSpacing, LineHeight, RgbColor, SheetSize, TextAlign,
+    Language, LetterSpacing, LineHeight, RgbColor, SheetSize, TextAlign,
     text_format::TextFormat,
     text_shadow::{ShadowBlur, ShadowOffset, TextShadow},
     window_size::WindowSize,
@@ -49,6 +49,7 @@ pub(crate) struct Settings {
     pub(crate) shift_keeps_ratio: bool,
     pub(crate) color_history: Vec<RgbColor>,
     pub(crate) window_size: Option<WindowSize>,
+    pub(crate) language: Option<Language>,
 }
 
 pub(crate) struct Kept<'a> {
@@ -114,6 +115,10 @@ pub(crate) fn read_settings(settings: &str) -> Settings {
         shift_keeps_ratio: flag(&file, "shift_keeps_ratio"),
         color_history: read_color_history(&file),
         window_size: read_window_size(&file),
+        language: file
+            .get("language")
+            .and_then(Value::as_str)
+            .and_then(Language::from_tag),
     }
 }
 

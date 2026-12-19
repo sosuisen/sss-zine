@@ -55,7 +55,7 @@ impl Dispatcher {
     /// Returns the store of the app that starts: it has the settings and the drawing functions.
     pub fn start(&self) -> Store {
         let mut store = Store::new(&self.infra);
-        self.dispatch(&mut store, Event::Started);
+        self.dispatch(&mut store, Event::Started { os_language: None });
         store
     }
 

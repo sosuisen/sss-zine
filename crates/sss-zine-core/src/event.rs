@@ -16,7 +16,13 @@ pub enum Event {
     /// The model asks for the drawing functions with
     /// [`FileEffect::ReadDrawingFunctions`](crate::FileEffect::ReadDrawingFunctions).
     /// It is sent once at the start, before the sheet is made.
-    Started,
+    ///
+    /// `os_language` is the language of the OS, such as `ja-JP`, or [`None`] when it cannot be
+    /// read.
+    Started {
+        /// The language of the OS.
+        os_language: Option<String>,
+    },
     /// The folder that
     /// [`FileEffect::ReadDrawingFunctions`](crate::FileEffect::ReadDrawingFunctions) named was
     /// read.
