@@ -25,7 +25,6 @@ const SHOWN_ROWS: usize = 6;
 const RANGE_SPACING: f32 = 8.;
 const RANGE_SIZE: f32 = 13.;
 const RANGE_COLOR: (u8, u8, u8) = (110, 110, 110);
-const LANGUAGE: &str = "en";
 
 /// Returns the text of `texts` in `language`, or an empty text when there is none.
 pub(crate) fn text_in(texts: &[Localized], language: &str) -> String {
@@ -89,6 +88,7 @@ impl Component for DrawingOptionsDialog {
 
 fn content(model: &Model, target: DrawingTarget, is_modal: bool) -> Option<Rect> {
     let panel = model.drawing_panel()?;
+    let language = model.language().tag();
     let drawing = model.selected_object()?.as_drawing()?;
     let (name, description) = title(model, drawing);
     Some(
@@ -99,8 +99,8 @@ fn content(model: &Model, target: DrawingTarget, is_modal: bool) -> Option<Rect>
             .child(label().font_weight(FontWeight::BOLD).text(name))
             .maybe_child((!description.is_empty()).then(|| label().text(description)))
             .maybe_child(reason(panel).map(|reason| label().text(reason)))
-            .children(panel_errors(panel))
-            .children(inputs(drawing.id(), panel, target, is_modal)),
+            .children(panel_errors(panel, language))
+            .children(inputs(drawing.id(), panel, target, (language, is_modal))),
     )
 }
 
@@ -116,7 +116,7 @@ fn inputs(
     id: ObjectId,
     panel: &DrawingPanel,
     target: DrawingTarget,
-    is_modal: bool,
+    (language, is_modal): (&'static str, bool),
 ) -> Vec<Element> {
     let DrawingPanel::Fields(fields) = panel else {
         return Vec::new();
@@ -130,8 +130,9 @@ fn inputs(
                 id,
                 field: field.clone(),
                 value: value.clone(),
-                errors: errors_of(fields.failure.as_ref(), &field.name),
+                errors: errors_of(fields.failure.as_ref(), &field.name, language),
                 target,
+                language,
                 is_modal,
             }
             .into_element()
@@ -146,6 +147,7 @@ struct FieldInput {
     value: Value,
     errors: Vec<String>,
     target: DrawingTarget,
+    language: &'static str,
     is_modal: bool,
 }
 
@@ -166,15 +168,14 @@ impl Component for FieldInput {
             text.set(typed);
         });
         let is_seed = matches!(self.field.field_type, FieldType::Seed { .. });
+        let name = text_in(&self.field.label, self.language);
         let input: Element = match &self.field.field_type {
-            FieldType::Choice { items, .. } => choice(items, &self.value, &sender).into_element(),
-            FieldType::Color { .. } => color(
-                (self.id, self.is_modal),
-                &text_in(&self.field.label, LANGUAGE),
-                &self.value,
-                sender.clone(),
-            )
-            .into_element(),
+            FieldType::Choice { items, .. } => {
+                choice(items, &self.value, &sender, self.language).into_element()
+            }
+            FieldType::Color { .. } => {
+                color((self.id, self.is_modal), &name, &self.value, sender.clone()).into_element()
+            }
             _ => Input::new(setter)
                 .a11y_id(focus)
                 .on_pre_key_down(is_field_key)
@@ -184,28 +185,24 @@ impl Component for FieldInput {
         };
         rect()
             .a11y_role(AccessibilityRole::Group)
-            .a11y_alt(text_in(&self.field.label, LANGUAGE))
+            .a11y_alt(name.clone())
             .width(Size::fill())
             .spacing(4.)
-            .child(label_row(&self.field))
+            .child(label_row(&self.field, name))
             .child(input)
             .maybe_child(is_seed.then(|| random_button(sender)))
             .children(self.errors.iter().map(|message| error_label(message)))
     }
 }
 
-fn label_row(field: &Field) -> Rect {
+fn label_row(field: &Field, name: String) -> Rect {
     rect()
         .horizontal()
         .width(Size::fill())
         .content(Content::Flex)
         .cross_align(Alignment::Center)
         .spacing(RANGE_SPACING)
-        .child(
-            label()
-                .width(Size::flex(1.))
-                .text(text_in(&field.label, LANGUAGE)),
-        )
+        .child(label().width(Size::flex(1.)).text(name))
         .maybe_child(
             field
                 .field_type
@@ -243,7 +240,7 @@ impl ValueSender {
     }
 }
 
-fn choice(items: &[ChoiceItem], value: &Value, sender: &ValueSender) -> ScrollView {
+fn choice(items: &[ChoiceItem], value: &Value, sender: &ValueSender, language: &str) -> ScrollView {
     let current = match value {
         Value::Choice(current) => current.as_str(),
         _ => "",
@@ -252,10 +249,11 @@ fn choice(items: &[ChoiceItem], value: &Value, sender: &ValueSender) -> ScrollVi
         let sender = sender.clone();
         let value = item.value.clone();
         let is_current = item.value == current;
+        let text = text_in(&item.label, language);
         rect()
             .key(item.value.clone())
             .a11y_role(AccessibilityRole::ListBoxOption)
-            .a11y_alt(text_in(&item.label, LANGUAGE))
+            .a11y_alt(text.clone())
             .a11y_focusable(true)
             .a11y_builder(move |node| node.set_selected(is_current))
             .width(Size::fill())
@@ -264,7 +262,7 @@ fn choice(items: &[ChoiceItem], value: &Value, sender: &ValueSender) -> ScrollVi
             .main_align(Alignment::Center)
             .maybe(is_current, |row| row.background(SELECTION_COLOR))
             .on_press(move |_| sender.send(Value::Choice(value.clone())))
-            .child(label().text(text_in(&item.label, LANGUAGE)))
+            .child(label().text(text))
             .into_element()
     });
     ScrollView::new()
@@ -282,7 +280,7 @@ fn reason(panel: &DrawingPanel) -> Option<String> {
     }
 }
 
-fn panel_errors(panel: &DrawingPanel) -> Vec<Element> {
+fn panel_errors(panel: &DrawingPanel, language: &str) -> Vec<Element> {
     let DrawingPanel::Fields(fields) = panel else {
         return Vec::new();
     };
@@ -290,21 +288,21 @@ fn panel_errors(panel: &DrawingPanel) -> Vec<Element> {
         Some(DrawFailure::Invalid(errors)) => errors
             .iter()
             .filter(|error| !fields.fields.iter().any(|field| field.name == error.name))
-            .map(|error| error_label(&text_in(&error.message, LANGUAGE)))
+            .map(|error| error_label(&text_in(&error.message, language)))
             .collect(),
         Some(DrawFailure::Failed) => vec![error_label(&t!("could-not-draw"))],
         None => Vec::new(),
     }
 }
 
-fn errors_of(failure: Option<&DrawFailure>, name: &str) -> Vec<String> {
+fn errors_of(failure: Option<&DrawFailure>, name: &str, language: &str) -> Vec<String> {
     let Some(DrawFailure::Invalid(errors)) = failure else {
         return Vec::new();
     };
     errors
         .iter()
         .filter(|error| error.name == name)
-        .map(|error| text_in(&error.message, LANGUAGE))
+        .map(|error| text_in(&error.message, language))
         .collect()
 }
 
