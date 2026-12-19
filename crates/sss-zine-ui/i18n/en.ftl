@@ -1,2 +1,13 @@
 new-sheet = New
 open-saved = Open a saved file
+app-settings-title = App settings
+shift-keeps-ratio = Keep the ratio with Shift
+keeps-with-shift = The corner handles of an image keep the ratio only while Shift is held.
+keeps-without-shift = The corner handles of an image do not keep the ratio only while Shift is held.
+drawing-functions-folder = Open the drawing functions folder
+restart-note = Restart the app to use the drawing functions that you added.
+folder-failed = The drawing functions folder could not be opened.
+language-english = English
+language-japanese = 日本語
+language-note = The language of the screen.
+close = Close

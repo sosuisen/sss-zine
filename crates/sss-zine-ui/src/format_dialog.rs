@@ -356,11 +356,12 @@ fn align_row(
 }
 
 pub(crate) fn choice(
-    name: &'static str,
+    name: impl Into<String>,
     (role, focus): (AccessibilityRole, AccessibilityId),
     state: Option<bool>,
     on_press: impl Fn() + 'static,
 ) -> Rect {
+    let name: String = name.into();
     let is_enabled = state.is_some();
     let is_chosen = state == Some(true);
     let (background, color) = match (is_enabled, is_chosen) {
@@ -371,7 +372,7 @@ pub(crate) fn choice(
     rect()
         .a11y_id(focus)
         .a11y_role(role)
-        .a11y_alt(name)
+        .a11y_alt(name.clone())
         .a11y_enabled(is_enabled)
         .a11y_focusable(is_enabled)
         .a11y_builder(move |node| node.set_toggled(is_chosen.into()))
