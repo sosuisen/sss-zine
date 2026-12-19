@@ -40,21 +40,6 @@ impl Component for AppSettingsDialog {
             t!("keeps-without-shift")
         };
         let title = t!("app-settings-title");
-        let language_choice = move |name: String, choice_language: Language, focus| {
-            choice(
-                name,
-                (AccessibilityRole::RadioButton, focus),
-                Some(language == choice_language),
-                move || {
-                    send(
-                        store,
-                        dispatcher,
-                        dialogs,
-                        ModelEvent::LanguageChosen(choice_language),
-                    );
-                },
-            )
-        };
 
         overlay(
             dialog_frame()
@@ -90,21 +75,10 @@ impl Component for AppSettingsDialog {
                         .child(t!("drawing-functions-folder")),
                     t!("restart-note"),
                 ))
-                .child(setting(
-                    rect()
-                        .horizontal()
-                        .spacing(6.)
-                        .child(language_choice(
-                            t!("language-english"),
-                            Language::English,
-                            english_focus,
-                        ))
-                        .child(language_choice(
-                            t!("language-japanese"),
-                            Language::Japanese,
-                            japanese_focus,
-                        )),
-                    t!("language-note"),
+                .child(language_setting(
+                    language,
+                    (english_focus, japanese_focus),
+                    (store, dispatcher, dialogs),
                 ))
                 .maybe_child(folder_failed.then(|| {
                     label()
@@ -124,6 +98,44 @@ impl Component for AppSettingsDialog {
             }
         })
     }
+}
+
+fn language_setting(
+    language: Language,
+    (english_focus, japanese_focus): (AccessibilityId, AccessibilityId),
+    (store, dispatcher, dialogs): (State<Store>, State<Dispatcher>, State<FileDialogs>),
+) -> Rect {
+    let language_choice = move |name: String, choice_language: Language, focus| {
+        choice(
+            name,
+            (AccessibilityRole::RadioButton, focus),
+            Some(language == choice_language),
+            move || {
+                send(
+                    store,
+                    dispatcher,
+                    dialogs,
+                    ModelEvent::LanguageChosen(choice_language),
+                );
+            },
+        )
+    };
+    setting(
+        rect()
+            .horizontal()
+            .spacing(6.)
+            .child(language_choice(
+                t!("language-english"),
+                Language::English,
+                english_focus,
+            ))
+            .child(language_choice(
+                t!("language-japanese"),
+                Language::Japanese,
+                japanese_focus,
+            )),
+        t!("language-note"),
+    )
 }
 
 fn setting(control: impl IntoElement, note: String) -> Rect {
