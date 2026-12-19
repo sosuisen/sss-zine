@@ -1,0 +1,5 @@
+error: `en` is given twice
+ --> tests/compile_fail/function_name_language_twice.rs:4:38
+  |
+4 | #[drawing_function(name(en = "Star", en = "Star"), plugin_version = 1)]
+  |                                      ^^

@@ -3,7 +3,7 @@ use std::sync::LazyLock;
 
 use drawing_function_host::{DrawFailure, Host, UsageFailure};
 use drawing_function_sdk::call::{self, Refusal};
-use drawing_function_sdk::{Arguments, Frame, Localized, ValidationError};
+use drawing_function_sdk::{Frame, Localized, ValidationError};
 
 use crate::sample::Sample;
 use crate::values;
