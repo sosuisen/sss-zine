@@ -1,5 +1,5 @@
 use color_picker::{is_field_key, use_shown_text};
-use freya::prelude::*;
+use freya::{i18n::t, prelude::*};
 use sss_zine_core::{ObjectId, RgbColor, ShadowBlur, ShadowOffset, TextSelectedEvent, TextShadow};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
@@ -9,11 +9,6 @@ use crate::{
     text_target::TextTarget,
 };
 
-const X: (&str, &str) = ("影の横のずれ", "横のずれ");
-const Y: (&str, &str) = ("影の縦のずれ", "縦のずれ");
-const BLUR: (&str, &str) = ("影のぼかし", "ぼかし");
-const COLOR: &str = "影の色のコード";
-const SHADOW_COLOR: &str = "影の色";
 const NAME_WIDTH: f32 = 72.;
 const FIELD_WIDTH: f32 = 60.;
 
@@ -75,21 +70,21 @@ impl Component for ShadowFields {
         rect()
             .spacing(6.)
             .child(percent_field(
-                X,
+                (t!("shadow-x"), t!("x-offset")),
                 x,
                 (x_focus, enabled),
                 (|text| ShadowOffset::parse(text).ok(), offset_range()),
                 move |x| send(TextSelectedEvent::ShadowXChanged(x)),
             ))
             .child(percent_field(
-                Y,
+                (t!("shadow-y"), t!("y-offset")),
                 y,
                 (y_focus, enabled),
                 (|text| ShadowOffset::parse(text).ok(), offset_range()),
                 move |y| send(TextSelectedEvent::ShadowYChanged(y)),
             ))
             .child(percent_field(
-                BLUR,
+                (t!("shadow-blur"), t!("blur")),
                 blur,
                 (blur_focus, enabled),
                 (|text| ShadowBlur::parse(text).ok(), blur_range()),
@@ -100,10 +95,10 @@ impl Component for ShadowFields {
                     .horizontal()
                     .cross_align(Alignment::Center)
                     .spacing(8.)
-                    .child(label().width(Size::px(NAME_WIDTH - 8.)).text("色"))
-                    .child(color_swatch(SHADOW_COLOR, picker))
+                    .child(label().width(Size::px(NAME_WIDTH - 8.)).text(t!("color")))
+                    .child(color_swatch(t!("shadow-color"), picker))
                     .child(color_code_field_when(
-                        COLOR,
+                        t!("shadow-color-code"),
                         color,
                         (color_focus, shown, enabled),
                         move |color: RgbColor| send(TextSelectedEvent::ShadowColorChanged(color)),
@@ -114,7 +109,7 @@ impl Component for ShadowFields {
 }
 
 fn percent_field<T: 'static>(
-    (name, shown_name): (&'static str, &'static str),
+    (name, shown_name): (String, String),
     mut text: State<String>,
     (focus, enabled): (AccessibilityId, bool),
     (parse, range): (fn(&str) -> Option<T>, String),

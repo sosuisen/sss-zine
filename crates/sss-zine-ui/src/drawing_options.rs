@@ -11,6 +11,7 @@ use crate::{
     FileDialogs,
     drawing_menu::{drawing_name, function_of},
     floating_dialog::{DialogPlace, floating_dialog},
+    language::color_picker_texts,
     object_options::ObjectOptions,
     objects::SELECTION_COLOR,
     random_number,
@@ -319,10 +320,14 @@ fn color(key: (ObjectId, bool), name: &str, value: &Value, sender: ValueSender) 
         .a11y_role(AccessibilityRole::Button)
         .a11y_alt(name.to_owned())
         .child(
-            ColorPanel::new(color_of(shown), move |picked: Color| {
-                let picked = rgb_of(picked);
-                sender.send(Value::Color(picked.to_hex()[1..].to_uppercase()));
-            })
+            ColorPanel::new(
+                color_of(shown),
+                color_picker_texts(),
+                move |picked: Color| {
+                    let picked = rgb_of(picked);
+                    sender.send(Value::Color(picked.to_hex()[1..].to_uppercase()));
+                },
+            )
             .key(key),
         )
 }

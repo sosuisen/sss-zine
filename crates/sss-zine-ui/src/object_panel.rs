@@ -3,6 +3,7 @@ use std::time::{Duration, Instant};
 use color_picker::let_go_after_a_mouse_press;
 use freya::{
     elements::image::{Image, ImageHandle},
+    i18n::t,
     prelude::*,
 };
 use sss_zine_core::{
@@ -195,7 +196,7 @@ pub(crate) fn object_panel(
     let drag = *panel.drag.read();
     let mut column = rect()
         .a11y_role(AccessibilityRole::List)
-        .a11y_alt("オブジェクトパネル")
+        .a11y_alt(t!("object-panel"))
         .width(Size::px(OBJECT_PANEL_WIDTH))
         .height(Size::fill())
         .content(Content::Flex)
@@ -214,7 +215,7 @@ pub(crate) fn object_panel(
                 .width(Size::fill())
                 .height(Size::flex(1.))
                 .padding(8.)
-                .child(panel_label().text("オブジェクトはありません")),
+                .child(panel_label().text(t!("no-objects"))),
         );
     } else {
         column = column.child(item_list(
@@ -326,7 +327,7 @@ fn zoom_buttons(
         .child(button("＋", Zoom::In))
         .child(button("100%", Zoom::Actual))
         .child(
-            IconButton::new(Icon::Fit, "ウィンドウに合わせる", zoom_by(Zoom::Fit))
+            IconButton::new(Icon::Fit, t!("fit-to-window"), zoom_by(Zoom::Fit))
                 .name_side(AttachedPosition::Left),
         )
 }
@@ -374,13 +375,13 @@ fn top_row(
         .padding(8.)
         .spacing(8.)
         .cross_align(Alignment::Center)
-        .child(panel_label().text("オブジェクト"))
+        .child(panel_label().text(t!("objects")))
         .child(
-            IconButton::new(Icon::Options, OPTIONS, move |_| options.open())
+            IconButton::new(Icon::Options, t!("options"), move |_| options.open())
                 .enabled(!options.is_open()),
         )
         .child(
-            IconButton::new(Icon::Duplicate, "複製", move |_| {
+            IconButton::new(Icon::Duplicate, t!("duplicate"), move |_| {
                 send(
                     store,
                     dispatcher,
@@ -393,7 +394,7 @@ fn top_row(
             .enabled(is_selected),
         )
         .child(
-            IconButton::new(Icon::Deselect, "選択解除", move |_| {
+            IconButton::new(Icon::Deselect, t!("deselect"), move |_| {
                 if let Some(mut selected) = dispatcher.peek().selected(&mut store.write()) {
                     selected.dispatch(SelectedEvent::DeselectPressed);
                 }
@@ -478,9 +479,9 @@ fn with_separators(
 
 fn separator(below: ObjectId, panel_drag: State<Option<PanelDrag>>) -> Rect {
     rect()
-        .key((SEPARATOR, below))
+        .key(("separator", below))
         .on_pointer_move(move |_| drag_over(panel_drag, below))
-        .a11y_alt(SEPARATOR)
+        .a11y_alt(t!("separator"))
         .width(Size::fill())
         .height(Size::px(SEPARATOR_WIDTH))
         .background((70, 70, 70))
@@ -489,24 +490,18 @@ fn separator(below: ObjectId, panel_drag: State<Option<PanelDrag>>) -> Rect {
 fn drop_line(is_shown: bool) -> Rect {
     let line = rect().width(Size::fill()).height(Size::px(DROP_LINE_WIDTH));
     if is_shown {
-        line.a11y_alt("ドロップの位置").background((255, 255, 255))
+        line.a11y_alt(t!("drop-place")).background((255, 255, 255))
     } else {
         line
     }
 }
-
-const DELETE: &str = "削除";
-const OPTIONS: &str = "オプション";
-const HIDE: &str = "非表示にする";
-const SEPARATOR: &str = "区切り";
-const SHOW: &str = "表示する";
 
 const ITEM_ICON_SIZE: f32 = 14.;
 
 #[derive(PartialEq)]
 struct ItemButton {
     icon: Icon,
-    name: &'static str,
+    name: String,
     on_press: EventHandler<()>,
 }
 
@@ -521,7 +516,7 @@ impl Component for ItemButton {
         };
         let button = rect()
             .a11y_role(AccessibilityRole::Button)
-            .a11y_alt(self.name)
+            .a11y_alt(self.name.clone())
             .padding((2., 4.))
             .corner_radius(4.)
             .background(background)
@@ -535,7 +530,7 @@ impl Component for ItemButton {
                 on_press.call(());
             })
             .child(icon(self.icon, ITEM_ICON_SIZE));
-        TooltipContainer::new(Tooltip::new_text(self.name))
+        TooltipContainer::new(Tooltip::new_text(self.name.clone()))
             .position(AttachedPosition::Left)
             .child(button)
     }
@@ -548,7 +543,7 @@ fn delete_button(
 ) -> Element {
     ItemButton {
         icon: Icon::Delete,
-        name: DELETE,
+        name: t!("delete"),
         on_press: EventHandler::new(move |()| {
             if panel.allows_delete() {
                 send(store, dispatcher, dialogs, ModelEvent::ObjectDeleted(id));
@@ -565,9 +560,9 @@ fn eye_button(
     let id = object.id();
     let visible = object.is_visible();
     let (icon, name) = if visible {
-        (Icon::Visible, HIDE)
+        (Icon::Visible, t!("hide"))
     } else {
-        (Icon::Hidden, SHOW)
+        (Icon::Hidden, t!("show"))
     };
     ItemButton {
         icon,
@@ -646,7 +641,7 @@ fn thumbnail_size(object: &Object) -> (f32, f32) {
 
 fn thumbnail(handle: ImageHandle, (width, height): (f32, f32)) -> Image {
     image(handle)
-        .a11y_alt("サムネイル")
+        .a11y_alt(t!("thumbnail"))
         .aspect_ratio(AspectRatio::None)
         .width(Size::px(width))
         .height(Size::px(height))
@@ -654,7 +649,7 @@ fn thumbnail(handle: ImageHandle, (width, height): (f32, f32)) -> Image {
 
 fn drawing_thumbnail(painter: RenderCallback, (width, height): (f32, f32)) -> Rect {
     rect()
-        .a11y_alt("サムネイル")
+        .a11y_alt(t!("thumbnail"))
         .width(Size::px(width))
         .height(Size::px(height))
         .background(painter)

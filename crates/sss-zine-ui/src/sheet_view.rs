@@ -1,5 +1,5 @@
 use color_picker::ColorFocuses;
-use freya::prelude::*;
+use freya::{i18n::t, prelude::*};
 use sss_zine_core::{
     DrawingObject, DrawingSelectedEvent, Event as ModelEvent, ImageSelectedEvent, Model, Object,
     ObjectId, ResizeHandle, SelectedEvent, Selection, Sheet, SheetSize, TextSelectedEvent, Zoom,
@@ -994,7 +994,7 @@ fn sheet_area(
                     } else {
                         CursorIcon::Grab
                     })
-                    .a11y_alt("表示を動かす手")
+                    .a11y_alt(t!("pan-hand"))
                     .on_pointer_down(move |event: Event<PointerEventData>| view.on_pan_down(&event))
             }),
         )
@@ -1015,10 +1015,13 @@ fn sheet_rect(
     let selected = selected_object.map(Object::id);
     let sheet_rect = sheet_paper(sheet, scale)
         .a11y_role(AccessibilityRole::Canvas)
-        .a11y_alt("台紙")
+        .a11y_alt(t!("sheet"))
         .on_pointer_down(move |event: Event<PointerEventData>| view.on_pointer_down(&event))
         .on_sized(move |event: Event<SizedEventData>| view.on_sheet_sized(&event))
-        .maybe_child(background_image_view(sheet, handles, scale))
+        .maybe_child(
+            background_image_view(sheet, handles, scale)
+                .map(|view| view.a11y_alt(t!("background-image"))),
+        )
         .children(
             sheet
                 .objects()
@@ -1029,9 +1032,12 @@ fn sheet_rect(
                     let layer = object_layer(index);
                     let look = Look::of(object, sheet.size(), scale);
                     match object {
-                        Object::Image(image) => {
-                            with_look(image_view(image, handles.of(image), scale, layer), look)
-                        }
+                        Object::Image(image) => with_look(
+                            image_view(image, handles.of(image), scale, layer)
+                                .a11y_alt(t!("image"))
+                                .into_element(),
+                            look,
+                        ),
                         Object::Text(text) => {
                             let focus = text_focuses.of(text.id());
                             if selected == Some(text.id()) {
@@ -1051,7 +1057,12 @@ fn sheet_rect(
                         Object::Drawing(drawing) => {
                             let painter =
                                 handles.painter_of(drawing, Place::Sheet, BitmapLimit::on_screen());
-                            with_look(drawing_view(drawing, painter, scale, layer), look)
+                            with_look(
+                                drawing_view(drawing, painter, scale, layer)
+                                    .a11y_alt(t!("drawing-object"))
+                                    .into_element(),
+                                look,
+                            )
                         }
                     }
                 }),

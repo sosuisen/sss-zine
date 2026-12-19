@@ -2,6 +2,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use color_picker::editor_key;
 use freya::{
+    i18n::t,
     prelude::*,
     text_edit::{EditableConfig, EditableEvent, EditorLine, TextEditor, UseEditable, use_editable},
 };
@@ -216,6 +217,7 @@ pub(crate) fn selected_text_view(
     let editing = *editing;
     *editing.laid_out.peek().borrow_mut() = Some((id, editor.to_string()));
     text_frame(object, scale, layer)
+        .a11y_alt(t!("text-object"))
         .a11y_id(focus)
         .holder(editing.holder.read().clone())
         .span(before)

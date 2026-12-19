@@ -18,6 +18,7 @@ mod keys;
 mod mouse_focus;
 mod panel;
 mod shown_text;
+mod texts;
 
 pub use eyedropper::Eyedropper;
 pub use history::{ColorHistory, HISTORY_LIMIT};
@@ -26,3 +27,4 @@ pub use keys::{editor_key, is_field_key, is_save_key};
 pub use mouse_focus::let_go_after_a_mouse_press;
 pub use panel::{ColorFocuses, ColorPanel};
 pub use shown_text::use_shown_text;
+pub use texts::ColorPickerTexts;

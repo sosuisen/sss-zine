@@ -1,4 +1,4 @@
-use freya::prelude::*;
+use freya::{i18n::t, prelude::*};
 use sss_zine_core::{ObjectId, RgbColor, TextSelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
@@ -7,10 +7,6 @@ use crate::{
     color_swatch::{color_picker, color_swatch},
     text_target::TextTarget,
 };
-
-const TEXT_COLOR: &str = "文字の色";
-const SHOWN_NAME: &str = "色";
-const TEXT_COLOR_CODE: &str = "文字の色のコード";
 
 #[derive(PartialEq)]
 pub(crate) struct TextColorField {
@@ -44,9 +40,9 @@ impl Component for TextColorField {
             .horizontal()
             .cross_align(Alignment::Center)
             .spacing(8.)
-            .child(label().text(SHOWN_NAME))
+            .child(label().text(t!("color")))
             .child(color_swatch(
-                TEXT_COLOR,
+                t!("text-color"),
                 Some(color_picker(
                     color,
                     (self.id, self.is_modal),
@@ -57,7 +53,7 @@ impl Component for TextColorField {
                 )),
             ))
             .child(color_code_field(
-                TEXT_COLOR_CODE,
+                t!("text-color-code"),
                 code,
                 focus,
                 shown,

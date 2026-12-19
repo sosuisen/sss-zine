@@ -6,6 +6,7 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 use crate::{
     CONTROL_BORDER_COLOR, FileDialogs,
     icon_button::{Icon, IconButton},
+    language::color_picker_texts,
     objects::{ImageHandles, background_image_view, sheet_paper},
     rgb::rgb_of,
     send,
@@ -26,7 +27,7 @@ pub(crate) fn background_picker(
                 .width(1.)
                 .alignment(BorderAlignment::Outer),
         )
-        .child(ColorPanel::new(value, on_change).key(is_asking))
+        .child(ColorPanel::new(value, color_picker_texts(), on_change).key(is_asking))
 }
 
 pub(crate) fn choose_background(
@@ -164,6 +165,9 @@ fn sheet_thumbnail(sheet: &Sheet, handles: &ImageHandles) -> Rect {
         .child(
             sheet_paper(sheet, scale)
                 .a11y_alt(t!("sheet-thumbnail"))
-                .maybe_child(background_image_view(sheet, handles, scale)),
+                .maybe_child(
+                    background_image_view(sheet, handles, scale)
+                        .map(|view| view.a11y_alt(t!("background-image"))),
+                ),
         )
 }
