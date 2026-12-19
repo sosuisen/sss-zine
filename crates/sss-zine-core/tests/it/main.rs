@@ -19,6 +19,7 @@ mod font_size;
 mod frame_values;
 mod image_resizing;
 mod images;
+mod language;
 mod leaving;
 mod model;
 mod moving;
