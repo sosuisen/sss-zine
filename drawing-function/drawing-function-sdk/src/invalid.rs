@@ -62,6 +62,18 @@ impl From<&str> for Message {
     }
 }
 
+impl From<String> for Message {
+    fn from(text: String) -> Self {
+        Self::new().en(&text)
+    }
+}
+
+impl From<&String> for Message {
+    fn from(text: &String) -> Self {
+        Self::new().en(text)
+    }
+}
+
 /// One or more validation errors of a drawing function.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Invalid(Vec<ValidationError>);

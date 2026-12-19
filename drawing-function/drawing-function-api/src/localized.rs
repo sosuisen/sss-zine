@@ -21,7 +21,7 @@ impl Localized {
 /// Returns the text of `texts` to show in the language `language`.
 ///
 /// It is the text in `language`, else the text in English, else the first text.
-/// A tag is compared by its part before `-`: `ja-JP` is `ja`.
+/// A tag is compared by its part before `-`, without case: `ja-JP` and `JA` are `ja`.
 /// When a language has two or more texts, the earlier one is taken.
 /// Returns `None` when `texts` is empty.
 #[must_use]
@@ -29,7 +29,7 @@ pub fn localized_text<'a>(texts: &'a [Localized], language: &str) -> Option<&'a 
     let in_language = |wanted: &str| {
         texts
             .iter()
-            .find(|text| primary(&text.language) == primary(wanted))
+            .find(|text| primary(&text.language).eq_ignore_ascii_case(primary(wanted)))
     };
     in_language(language)
         .or_else(|| in_language("en"))
