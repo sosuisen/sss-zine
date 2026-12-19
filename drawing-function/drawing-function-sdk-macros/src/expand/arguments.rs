@@ -483,19 +483,16 @@ pub fn expand(input: &DeriveInput) -> Result<TokenStream> {
 
     let sdk = quote!(::drawing_function_sdk);
     let ident = &input.ident;
-    let name = function.name.value();
-    let description = function
-        .description
-        .map(|text| text.value())
-        .unwrap_or_default();
+    let name = &function.name;
+    let description = function.description.iter();
     let plugin_version = function.plugin_version;
     let definitions = fields.iter().map(|field| definition(field, &sdk));
     let readings = fields.iter().map(|field| reading(field, &sdk));
     let names = names(input, &fields, &sdk);
     Ok(quote! {
         impl #sdk::Arguments for #ident {
-            const NAME: &'static str = #name;
-            const DESCRIPTION: &'static str = #description;
+            const NAME: &'static [#sdk::Text] = &[#sdk::Text::new("en", #name)];
+            const DESCRIPTION: &'static [#sdk::Text] = &[#(#sdk::Text::new("en", #description)),*];
             const PLUGIN_VERSION: u32 = #plugin_version;
 
             fn fields() -> ::std::vec::Vec<#sdk::Field> {

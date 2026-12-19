@@ -4,6 +4,7 @@
 
 use std::path::Path;
 
+use drawing_function_api::localized_text;
 use drawing_function_sdk::{Arguments, Draw};
 use export::Exporter;
 use freya::prelude::*;
@@ -50,10 +51,15 @@ pub fn run_in<T: Arguments + Draw>(manifest_dir: &str, package: &str) {
 
 fn open<T: Arguments + Draw>(exporter: Option<Exporter>) {
     let plugin = model::Plugin::of::<T>();
+    let title = String::leak(
+        localized_text(&plugin.name, "en")
+            .unwrap_or_default()
+            .to_owned(),
+    );
     launch(
         LaunchConfig::new().with_window(
             WindowConfig::new(move || screen(&plugin, exporter.as_ref()))
-                .with_title(T::NAME)
+                .with_title(title)
                 .with_size(WINDOW_SIZE.0, WINDOW_SIZE.1),
         ),
     );

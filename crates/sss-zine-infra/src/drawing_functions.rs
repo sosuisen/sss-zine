@@ -3,7 +3,7 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
-use drawing_function_api::{Argument, FrameSize, UsageInfo};
+use drawing_function_api::{Argument, FrameSize, UsageInfo, localized_text};
 use drawing_function_host::{
     DrawFailure as HostDrawFailure, Host, UsageFailure as HostUsageFailure, read_metadata,
 };
@@ -47,8 +47,10 @@ fn add_folder(folder: &Path, prefix: &str, functions: &mut Vec<DrawingFunction>)
 fn metadata(path: &Path) -> Option<DrawingFunctionMetadata> {
     let metadata = read_metadata(&fs::read(path).ok()?).ok()?;
     Some(DrawingFunctionMetadata {
-        name: metadata.name,
-        description: metadata.description,
+        name: localized_text(&metadata.name, "en")?.to_owned(),
+        description: localized_text(&metadata.description, "en")
+            .unwrap_or_default()
+            .to_owned(),
     })
 }
 
