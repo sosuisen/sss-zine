@@ -80,17 +80,19 @@ impl Component for SheetSizeDialog {
         };
 
         let is_asking = store.read().model().confirming_leave().is_some();
+        let code_name = color_code_name();
         let mut dialog = dialog_frame()
             .child(label().font_size(20.).text(t!("sheet-size")))
             .child(preset_menu(size.ok(), width, height, |_| {}))
-            .child(side_field(
-                ("width", t!("width")),
-                side_input(width).a11y_id(width_focus),
-            ))
-            .child(side_field(
-                ("height", t!("height")),
-                side_input(height).a11y_id(height_focus),
-            ))
+            .children(
+                [
+                    (Side::Width, width, width_focus),
+                    (Side::Height, height, height_focus),
+                ]
+                .map(|(side, value, focus)| {
+                    side_field(side, side_input(value).a11y_id(focus)).into_element()
+                }),
+            )
             .child(background_row(
                 *background.read(),
                 is_asking,
@@ -98,14 +100,7 @@ impl Component for SheetSizeDialog {
                     background.set(color);
                     code.set(rgb_of(color).to_hex());
                 },
-                color_code_field(
-                    color_code_name(),
-                    code,
-                    code_focus,
-                    shown,
-                    apply_typed,
-                    apply_code,
-                ),
+                color_code_field(code_name, code, code_focus, shown, apply_typed, apply_code),
             ));
         if parsed_code.is_err() {
             dialog = dialog.child(message(invalid_color_code_text()));
@@ -238,9 +233,33 @@ pub(crate) fn side_input(mut value: State<String>) -> Input {
         .width(Size::px(120.))
 }
 
-pub(crate) fn side_field((key, name): (&'static str, String), input: Input) -> impl IntoElement {
+/// A side of the sheet, with the field of its length.
+#[derive(Clone, Copy)]
+pub(crate) enum Side {
+    Width,
+    Height,
+}
+
+impl Side {
+    fn key(self) -> &'static str {
+        match self {
+            Self::Width => "width",
+            Self::Height => "height",
+        }
+    }
+
+    fn name(self) -> String {
+        match self {
+            Self::Width => t!("width"),
+            Self::Height => t!("height"),
+        }
+    }
+}
+
+pub(crate) fn side_field(side: Side, input: Input) -> impl IntoElement {
+    let name = side.name();
     rect()
-        .key(key)
+        .key(side.key())
         .horizontal()
         .cross_align(Alignment::Center)
         .spacing(8.)
