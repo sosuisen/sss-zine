@@ -72,7 +72,7 @@ impl Label {
         self.texts.iter().any(|(_, text)| text.value().is_empty())
     }
 
-    /// Returns the place of the first empty text, else of the first text that is too long.
+    /// Returns the place of the first text that is too long, else of the first empty text.
     pub fn span(&self) -> Span {
         let first = |wrong: fn(&str) -> bool| {
             self.texts
@@ -80,8 +80,8 @@ impl Label {
                 .find(|(_, text)| wrong(&text.value()))
                 .map(|(_, text)| text.span())
         };
-        first(str::is_empty)
-            .or_else(|| first(|text| text.len() > limits::TEXT_BYTES))
+        first(|text| text.len() > limits::TEXT_BYTES)
+            .or_else(|| first(str::is_empty))
             .or_else(|| self.texts.first().map(|(_, text)| text.span()))
             .unwrap_or_else(Span::call_site)
     }
