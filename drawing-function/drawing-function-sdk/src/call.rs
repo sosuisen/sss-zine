@@ -4,7 +4,23 @@
 
 use drawing_function_api::{Argument, Field, Localized, UsageInfo, ValidationError};
 
-use crate::{Arguments, Draw, Frame, Invalid};
+const UNFIT: [(&str, &str); 2] = [
+    ("en", "The value does not fit the field."),
+    ("ja", "値が欄に合いません。"),
+];
+const NO_FIELD: [(&str, &str); 2] = [
+    ("en", "An argument belongs to no field."),
+    ("ja", "どの欄のものでもない引数があります。"),
+];
+
+fn texts(pairs: [(&str, &str); 2]) -> Vec<Localized> {
+    pairs
+        .iter()
+        .map(|(language, text)| Localized::new(language, text))
+        .collect()
+}
+
+use crate::{Arguments, Draw, Frame, Invalid, Message};
 
 /// Why `draw` gave no SVG.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -40,11 +56,11 @@ fn unfit(fields: &[Field], values: &[Argument]) -> Vec<ValidationError> {
     fields_in_error
         .map(|field| ValidationError {
             name: field.name.clone(),
-            message: vec![Localized::new("en", "The value does not fit the field.")],
+            message: texts(UNFIT),
         })
         .chain(unknown.then(|| ValidationError {
             name: String::new(),
-            message: vec![Localized::new("en", "An argument belongs to no field.")],
+            message: texts(NO_FIELD),
         }))
         .collect()
 }
@@ -72,7 +88,13 @@ pub fn draw<T: Arguments + Draw>(
         return Err(Refusal::Invalid(errors));
     }
     T::read(values)
-        .ok_or_else(|| Invalid::general("The arguments cannot be read."))
+        .ok_or_else(|| {
+            Invalid::general(
+                Message::new()
+                    .en("The arguments cannot be read.")
+                    .ja("引数を読めません。"),
+            )
+        })
         .and_then(|arguments| match frame {
             Some(frame) => arguments.draw_in_frame(frame),
             None => arguments.draw(),
