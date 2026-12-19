@@ -107,20 +107,28 @@ Rustの`#[link_section]`で書いたデータは、ここに入る。ホスト�
 ホストは、プラグインを実行せずに、これを読める。
 
 ```json
-{ "api_version": 1, "name": "星", "description": "頂点の数を選べる星を描きます。" }
+{ "api_version": 1,
+  "name": [{ "language": "en", "text": "Star" }, { "language": "ja", "text": "星" }],
+  "description": [{ "language": "en", "text": "Draws a star." }, { "language": "ja", "text": "星を描きます。" }] }
 ```
 
 | 項目 | 値 | 意味 |
 | --- | --- | --- |
 | `api_version` | 整数 | APIバージョン。 |
-| `name` | 空でない文字列 | 人に見せる、描画関数の名前。 |
-| `description` | 文字列。空でもよい | 描画関数の解説。 |
+| `name` | 言語ごとの文字のリスト。空でない | 人に見せる、描画関数の名前。 |
+| `description` | 言語ごとの文字のリスト。空でもよい | 描画関数の解説。空なら、アプリは解説を出さない。 |
+
+言語ごとの文字は、`language`（言語のタグ）と`text`（文字）を持つオブジェクトである。`label`と`message`の`localized`と同じ形である。
+アプリは、`label`と同じ規則で、出す文字を選ぶ。今の言語の文字、英語の文字、リストの最初の文字の順である。
+`name`と`description`の`text`は、どの言語でも空でない。
 
 ホストは、次のどれかに当たるプラグインを、実行しない。
 
 - この名前のカスタムセクションがない。または、2つ以上ある。
 - 中身を、JSONのオブジェクトとして読めない。
 - 項目が、上の表に合わない。
+- `name`のリストが空である。または、`name`か`description`のどれかの言語の`text`が空である。
+- `name`か`description`が、上限の表の言語の数か長さを超える。
 - `api_version`が、ホストの知らない値である。
 
 ホストは、上の表にない項目を、無視する。
@@ -274,8 +282,8 @@ SVGの文字列だけから決まり、`drawing-function-api`のクレートが�
 | `fields`の数 | 64 | そのプラグインを使わない |
 | `choice`の`items`の数 | 256 | そのプラグインを使わない |
 | `draw`が返すバリデーションエラーの数 | 64 | `draw`の失敗 |
-| `name`、`value`、`label`と`message`の言語のタグと文字、メタデータの`name`と`description`の長さ（UTF-8のバイト数） | 1024 | そのプラグインを使わない。`message`は、`draw`の失敗 |
-| 1つの`label`か`message`の、言語の数（リストの長さ） | 16 | そのプラグインを使わない。`message`は、`draw`の失敗 |
+| `name`、`value`、`label`と`message`と、メタデータの`name`と`description`の、言語のタグと文字の長さ（UTF-8のバイト数） | 1024 | そのプラグインを使わない。`message`は、`draw`の失敗 |
+| 1つの`label`か`message`か、メタデータの`name`か`description`の、言語の数（リストの長さ） | 16 | そのプラグインを使わない。`message`は、`draw`の失敗 |
 | `draw`に渡す`frame`の`width`と`height` | 1から16384（小数を持てる） | ホストは、範囲の外の値と、数でない値（無限大、NaN）を渡さない |
 
 - fuelは、wasmtimeが数える、実行した命令の量である。数え方がwasmtimeのものなので、ホストは、`drawing-function-host`のクレートでプラグインを実行する。これは、このAPIと一緒に配る、wasmtimeでプラグインを実行するRustのクレートである。
