@@ -285,7 +285,7 @@ fn read_drawing_functions_are_kept_with_their_menu_names() {
     assert_eq!(names, ["星", "broken"]);
 }
 
-// メニューの名前と説明は、指定した言語の文字である。その言語の文字がなければ、英語の文字である。
+// メニューの名前と解説は、指定した言語の文字である。その言語の文字がなければ、英語の文字である。
 #[test]
 fn menu_name_and_description_are_the_texts_in_the_given_language() {
     let star = star_function();
@@ -303,7 +303,7 @@ fn menu_name_and_description_are_the_texts_in_the_given_language() {
     );
 }
 
-// 説明のないメタデータと、メタデータのない描画関数の説明は、空である。
+// 解説のないメタデータと、メタデータのない描画関数の解説は、空である。
 #[test]
 fn description_without_texts_or_without_metadata_is_empty() {
     let silent = DrawingFunction {
