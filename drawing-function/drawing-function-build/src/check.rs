@@ -102,7 +102,7 @@ pub fn check(plugin: &[u8]) -> Result<Checked, Failure> {
         frames += 1;
     }
     Ok(Checked {
-        name: metadata.name,
+        name: metadata.name[0].text.clone(),
         sets: sets.len(),
         refused,
         frames,
