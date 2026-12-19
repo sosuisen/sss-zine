@@ -42,3 +42,45 @@ fn japanese_os_gives_japanese_and_it_is_written_to_the_settings() {
         Language::Japanese
     );
 }
+
+// 設定の`language`が`"en"`なら、OSの言語が日本語でも、言語は英語である。設定のファイルは書かない。
+#[test]
+fn english_in_the_settings_wins_over_a_japanese_os() {
+    let mut model = Model::new(Some(r#"{"language": "en"}"#));
+
+    let effects = model.handle(Event::Started {
+        os_language: Some("ja-JP".to_owned()),
+    });
+
+    assert_eq!(model.language(), Language::English);
+    assert_eq!(effects, [Effect::File(FileEffect::ReadDrawingFunctions)]);
+}
+
+// 設定に`language`がなく、OSの言語が日本語でないか、読めないなら、言語は英語になる。
+#[test]
+fn other_or_unknown_os_language_gives_english() {
+    for os_language in [Some("en-US"), Some("fr-FR"), Some("j"), None] {
+        assert_eq!(
+            started(None, os_language).language(),
+            Language::English,
+            "{os_language:?}"
+        );
+    }
+}
+
+// 設定の`language`が`"en"`と`"ja"`のどちらでもないときは、ないものとして、OSの言語で決める。
+#[test]
+fn unknown_language_in_the_settings_is_read_as_none() {
+    for settings in [
+        r#"{"language": "fr"}"#,
+        r#"{"language": "JA"}"#,
+        r#"{"language": 1}"#,
+        r#"{"language": null}"#,
+    ] {
+        assert_eq!(
+            started(Some(settings), Some("ja-JP")).language(),
+            Language::Japanese,
+            "{settings}"
+        );
+    }
+}
