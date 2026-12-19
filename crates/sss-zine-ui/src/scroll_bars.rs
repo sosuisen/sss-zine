@@ -1,4 +1,4 @@
-use freya::prelude::*;
+use freya::{i18n::t, prelude::*};
 use sss_zine_core::{Event as ModelEvent, Model, ScrollAxis, ScrollBar};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
@@ -149,15 +149,15 @@ fn bar_view(
     let inset = (BAR_WIDTH - THUMB_WIDTH) / 2.;
     let (name, thumb_name, size, thumb_at, thumb_size) = match axis {
         ScrollAxis::Horizontal => (
-            "横のスクロールバー",
-            "横のスクロールバーのつまみ",
+            t!("horizontal-scroll-bar"),
+            t!("horizontal-scroll-thumb"),
             (track, BAR_WIDTH),
             (start, inset),
             (length, THUMB_WIDTH),
         ),
         ScrollAxis::Vertical => (
-            "縦のスクロールバー",
-            "縦のスクロールバーのつまみ",
+            t!("vertical-scroll-bar"),
+            t!("vertical-scroll-thumb"),
             (BAR_WIDTH, track),
             (inset, start),
             (THUMB_WIDTH, length),

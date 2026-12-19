@@ -2,7 +2,6 @@ use freya::prelude::*;
 
 use crate::mouse_focus::let_go_after_a_mouse_press;
 
-const EYEDROPPER: &str = "スポイト";
 const ICON: &[u8] = include_bytes!("../assets/icons/pipette.svg");
 const ICON_SIZE: f32 = 16.;
 const EDGE: (u8, u8, u8) = (190, 190, 190);
@@ -121,7 +120,7 @@ impl PanelEyedropper {
 
 pub(crate) fn eyedropper_button(
     dropper: PanelEyedropper,
-    focus: AccessibilityId,
+    (focus, name): (AccessibilityId, String),
     on_press: impl Fn() + 'static,
 ) -> TooltipContainer {
     let state = dropper.state();
@@ -132,11 +131,11 @@ pub(crate) fn eyedropper_button(
         Some(true) => (SELECTED_COLOR, (255, 255, 255)),
         Some(false) => (IDLE_COLOR, (0, 0, 0)),
     };
-    TooltipContainer::new(Tooltip::new_text(EYEDROPPER)).child(
+    TooltipContainer::new(Tooltip::new_text(name.clone())).child(
         rect()
             .a11y_id(focus)
             .a11y_role(AccessibilityRole::Button)
-            .a11y_alt(EYEDROPPER)
+            .a11y_alt(name)
             .a11y_enabled(is_enabled)
             .a11y_focusable(is_enabled)
             .a11y_builder(move |node| node.set_toggled(is_on.into()))

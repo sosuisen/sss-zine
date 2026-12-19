@@ -6,8 +6,6 @@ use crate::{hex::to_hex, mouse_focus::let_go_after_a_mouse_press};
 
 /// The most colors that a color history keeps.
 pub const HISTORY_LIMIT: usize = 16;
-const HISTORY: &str = "色の履歴";
-const HISTORY_COLOR: &str = "履歴の色";
 const IN_A_ROW: usize = 8;
 const SIZE: f32 = 26.;
 const GAP: f32 = 5.;
@@ -74,12 +72,14 @@ pub(crate) fn history_rows(
     colors: &[Color],
     focuses: &[AccessibilityId],
     on_press: &EventHandler<Color>,
+    (history, history_color): (&str, &str),
 ) -> Option<Rect> {
     let swatches: Vec<HistorySwatch> = colors
         .iter()
         .zip(focuses)
         .map(|(&color, &focus)| HistorySwatch {
             color,
+            name: history_color.to_owned(),
             focus,
             on_press: on_press.clone(),
         })
@@ -94,7 +94,7 @@ pub(crate) fn history_rows(
     (!swatches.is_empty()).then(|| {
         rect()
             .a11y_role(AccessibilityRole::Group)
-            .a11y_alt(HISTORY)
+            .a11y_alt(history.to_owned())
             .spacing(GAP)
             .children(rows)
     })
@@ -103,6 +103,7 @@ pub(crate) fn history_rows(
 #[derive(PartialEq, Clone)]
 struct HistorySwatch {
     color: Color,
+    name: String,
     focus: AccessibilityId,
     on_press: EventHandler<Color>,
 }
@@ -121,7 +122,7 @@ impl Component for HistorySwatch {
             .a11y_id(self.focus)
             .a11y_focusable(true)
             .a11y_role(AccessibilityRole::Button)
-            .a11y_alt(format!("{HISTORY_COLOR} {}", to_hex(color)))
+            .a11y_alt(format!("{} {}", self.name, to_hex(color)))
             .width(Size::px(SIZE))
             .height(Size::px(SIZE))
             .corner_radius(4.)

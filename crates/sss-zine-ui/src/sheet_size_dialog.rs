@@ -1,5 +1,5 @@
 use color_picker::is_field_key;
-use freya::prelude::*;
+use freya::{i18n::t, prelude::*};
 use sss_zine_core::{
     Event as ModelEvent, RgbColor, SHEET_SIZE_PRESETS, SheetSize, SheetSizePreset,
     SheetSizePresetKind,
@@ -12,12 +12,12 @@ use crate::{
     color_code::{
         color_code_field, color_code_name, invalid_color_code_text, parse_code, use_apply_on_blur,
     },
-    dialog_frame, dismiss_button, is_dialog_escape, message, overlay,
+    dialog_frame, dismiss_button, is_dialog_escape,
+    language::without_isolation,
+    message, overlay,
     rgb::{color_of, rgb_of},
     send,
 };
-
-const NO_PRESET: &str = "ユーザー指定値";
 
 #[derive(PartialEq)]
 pub(crate) struct SheetSizeDialog {
@@ -81,10 +81,16 @@ impl Component for SheetSizeDialog {
 
         let is_asking = store.read().model().confirming_leave().is_some();
         let mut dialog = dialog_frame()
-            .child(label().font_size(20.).text("台紙サイズ"))
+            .child(label().font_size(20.).text(t!("sheet-size")))
             .child(preset_menu(size.ok(), width, height, |_| {}))
-            .child(side_field("横", side_input(width).a11y_id(width_focus)))
-            .child(side_field("縦", side_input(height).a11y_id(height_focus)))
+            .child(side_field(
+                ("width", t!("width")),
+                side_input(width).a11y_id(width_focus),
+            ))
+            .child(side_field(
+                ("height", t!("height")),
+                side_input(height).a11y_id(height_focus),
+            ))
             .child(background_row(
                 *background.read(),
                 is_asking,
@@ -113,12 +119,12 @@ impl Component for SheetSizeDialog {
                     .filled()
                     .enabled(size.is_ok() && parsed_code.is_ok())
                     .on_press(on_confirm)
-                    .child("作成"),
+                    .child(t!("create")),
             )
             .child(
                 dismiss_button()
                     .on_press(move |_| shown.set(false))
-                    .child("キャンセル"),
+                    .child(t!("cancel")),
             );
         let frame = if store.read().model().sheet().is_some() {
             overlay(dialog)
@@ -160,16 +166,13 @@ pub(crate) fn background_row(
         .horizontal()
         .cross_align(Alignment::Center)
         .spacing(8.)
-        .child(label().text("背景色"))
+        .child(label().text(t!("background-color")))
         .child(background_picker(value, is_asking, on_change))
         .child(code)
 }
 
 pub(crate) fn invalid_size_text() -> String {
-    format!(
-        "横と縦は、1pxから{}pxまでの整数で入力してください。",
-        SheetSize::MAX_SIDE
-    )
+    without_isolation(t!("invalid-size", max: SheetSize::MAX_SIDE.to_string()))
 }
 
 pub(crate) fn preset_menu(
@@ -179,7 +182,7 @@ pub(crate) fn preset_menu(
     on_choose: impl Fn(SheetSize) + Clone + 'static,
 ) -> impl IntoElement {
     let selected = size.and_then(SheetSizePreset::matching);
-    let selected_text = selected.map_or(NO_PRESET.to_string(), preset_text);
+    let selected_text = selected.map_or_else(|| t!("no-preset"), preset_text);
 
     Select::new()
         .selected_item(label().text(selected_text))
@@ -209,12 +212,12 @@ fn preset_text(preset: &SheetSizePreset) -> String {
     )
 }
 
-fn preset_name(kind: SheetSizePresetKind) -> &'static str {
+fn preset_name(kind: SheetSizePresetKind) -> String {
     match kind {
-        SheetSizePresetKind::A4 => "A4(144dpi)",
-        SheetSizePresetKind::Postcard => "はがき(288dpi)",
-        SheetSizePresetKind::ThreeToFour => "3:4",
-        SheetSizePresetKind::Square => "1:1",
+        SheetSizePresetKind::A4 => t!("preset-a4"),
+        SheetSizePresetKind::Postcard => t!("preset-postcard"),
+        SheetSizePresetKind::ThreeToFour => t!("preset-three-to-four"),
+        SheetSizePresetKind::Square => t!("preset-square"),
     }
 }
 
@@ -235,9 +238,9 @@ pub(crate) fn side_input(mut value: State<String>) -> Input {
         .width(Size::px(120.))
 }
 
-pub(crate) fn side_field(name: &'static str, input: Input) -> impl IntoElement {
+pub(crate) fn side_field((key, name): (&'static str, String), input: Input) -> impl IntoElement {
     rect()
-        .key(name)
+        .key(key)
         .horizontal()
         .cross_align(Alignment::Center)
         .spacing(8.)

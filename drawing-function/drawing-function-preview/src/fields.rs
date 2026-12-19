@@ -1,6 +1,6 @@
 use std::hash::{BuildHasher, RandomState};
 
-use color_picker::ColorPanel;
+use color_picker::{ColorPanel, ColorPickerTexts};
 use drawing_function_api::{ChoiceItem, Field, FieldType};
 use drawing_function_sdk::Color as PluginColor;
 use freya::prelude::*;
@@ -96,7 +96,7 @@ fn picker(text: &str, mut put: impl FnMut(String) + 'static) -> Rect {
         .border(Border::new().fill(BORDER_COLOR).width(1.))
         .corner_radius(4.)
         .child(
-            ColorPanel::new(shown, move |picked: Color| {
+            ColorPanel::new(shown, color_picker_texts(), move |picked: Color| {
                 put(format!(
                     "{:02x}{:02x}{:02x}",
                     picked.r(),
@@ -106,6 +106,18 @@ fn picker(text: &str, mut put: impl FnMut(String) + 'static) -> Rect {
             })
             .without_eyedropper(),
         )
+}
+
+fn color_picker_texts() -> ColorPickerTexts {
+    ColorPickerTexts {
+        panel: "Color picker".to_owned(),
+        saturation_and_value: "Saturation and value".to_owned(),
+        hue: "Hue".to_owned(),
+        sliders: ["R", "G", "B"].map(|channel| format!("{channel} slider")),
+        eyedropper: "Eyedropper".to_owned(),
+        history: "Color history".to_owned(),
+        history_color: "History color".to_owned(),
+    }
 }
 
 pub(crate) fn choice(

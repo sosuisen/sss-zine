@@ -50,7 +50,7 @@ mod toolbar;
 mod window_frame;
 
 use color_picker::{ColorHistory, is_save_key};
-use freya::prelude::*;
+use freya::{i18n::t, prelude::*};
 use std::{
     cell::{Cell, RefCell},
     hash::{BuildHasher, Hasher, RandomState},
@@ -290,8 +290,6 @@ fn close_requested(mut store: State<Store>, dispatcher: State<Dispatcher>) -> Cl
 }
 
 // The panel has a place for each color of the history that the model keeps.
-const UNTITLED_SAVE: &str = "無題.zine";
-const UNTITLED_EXPORT: &str = "無題.png";
 const _: () = assert!(color_picker::HISTORY_LIMIT == sss_zine_core::COLOR_HISTORY_LIMIT);
 
 fn provide_color_history(store: State<Store>, dispatcher: State<Dispatcher>) {
@@ -388,7 +386,7 @@ fn run_screen_effects(
                 dialogs,
                 dialogs
                     .peek()
-                    .ask_save_path(default_name.unwrap_or_else(|| UNTITLED_SAVE.to_owned())),
+                    .ask_save_path(default_name.unwrap_or_else(|| t!("untitled-save"))),
                 ModelEvent::SavePathChosen,
                 ModelEvent::SaveCancelled,
             ),
@@ -417,7 +415,7 @@ fn run_screen_effects(
                 store,
                 dispatcher,
                 dialogs,
-                dialogs.peek().ask_export_path(UNTITLED_EXPORT.to_owned()),
+                dialogs.peek().ask_export_path(t!("untitled-export")),
                 ModelEvent::ExportPathChosen,
                 ModelEvent::ExportCancelled,
             ),
@@ -462,17 +460,10 @@ fn send_answer(
     });
 }
 
-const OPEN: &str = "開く";
-
-const OPEN_FAILED: &str = "ファイルを開けませんでした。";
-
-const OPEN_FAILED_NEWER_VERSION: &str =
-    "新しい版のsss-zineで保存されたファイルです。sss-zineを新しくしてください。";
-
-fn open_failure_text(failure: OpenFailure) -> &'static str {
+fn open_failure_text(failure: OpenFailure) -> String {
     match failure {
-        OpenFailure::NewerVersion => OPEN_FAILED_NEWER_VERSION,
-        OpenFailure::Unreadable => OPEN_FAILED,
+        OpenFailure::NewerVersion => t!("open-failed-newer-version"),
+        OpenFailure::Unreadable => t!("open-failed"),
     }
 }
 
@@ -481,7 +472,7 @@ fn open_button(
     dispatcher: State<Dispatcher>,
     dialogs: State<FileDialogs>,
 ) -> IconButton {
-    IconButton::new(Icon::Open, OPEN, move |_| {
+    IconButton::new(Icon::Open, t!("open"), move |_| {
         send(
             store,
             dispatcher,

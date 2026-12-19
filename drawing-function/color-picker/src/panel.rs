@@ -9,11 +9,9 @@ use crate::{
     history::{ColorHistory, HISTORY_LIMIT, history_rows},
     keys::is_field_key,
     shown_text::use_shown_text,
+    texts::ColorPickerTexts,
 };
 
-const PANEL: &str = "色を選ぶパネル";
-const SQUARE: &str = "彩度と明度";
-const HUE: &str = "色相";
 const HEX: &str = "HEX";
 const HUE_END: f32 = 359.99;
 const WIDTH: f32 = 260.;
@@ -137,16 +135,23 @@ impl Picking {
 #[derive(PartialEq)]
 pub struct ColorPanel {
     value: Color,
+    texts: ColorPickerTexts,
     on_change: EventHandler<Color>,
     shows_eyedropper: bool,
     key: DiffKey,
 }
 
 impl ColorPanel {
-    /// Returns the swatch of `value`. The panel calls `on_change` with each picked color.
-    pub fn new(value: Color, on_change: impl Into<EventHandler<Color>>) -> Self {
+    /// Returns the swatch of `value`. The panel shows `texts`, and calls `on_change` with each
+    /// picked color.
+    pub fn new(
+        value: Color,
+        texts: ColorPickerTexts,
+        on_change: impl Into<EventHandler<Color>>,
+    ) -> Self {
         Self {
             value,
+            texts,
             on_change: on_change.into(),
             shows_eyedropper: true,
             key: DiffKey::None,
@@ -221,6 +226,7 @@ impl Component for ColorPanel {
             .maybe_child(open().then(|| {
                 popup(
                     picking,
+                    &self.texts,
                     areas,
                     (focuses, dropper, self.shows_eyedropper),
                     (open, size),
@@ -252,6 +258,7 @@ struct Areas {
 
 fn popup(
     picking: Picking,
+    texts: &ColorPickerTexts,
     Areas { drag, square, hue }: Areas,
     (focuses, dropper, shows_eyedropper): (ColorFocuses, PanelEyedropper, bool),
     (mut open, mut size): (State<bool>, State<Option<Size2D>>),
@@ -274,7 +281,9 @@ fn popup(
         &picking.history.colors(),
         &focuses.history,
         &on_history_press,
+        (&texts.history, &texts.history_color),
     );
+    let eyedropper_name = texts.eyedropper.clone();
     rect()
         .layer(Layer::Overlay)
         .width(Size::px(0.))
@@ -285,7 +294,7 @@ fn popup(
         .child(
             rect()
                 .a11y_role(AccessibilityRole::Group)
-                .a11y_alt(PANEL)
+                .a11y_alt(texts.panel.clone())
                 .width(Size::px(WIDTH))
                 .padding(8.)
                 .spacing(8.)
@@ -329,17 +338,26 @@ fn popup(
                         dropper.stop();
                     }
                 })
-                .child(square_area(picking.clone(), drag, square))
-                .child(hue_bar(picking.clone(), drag, hue))
-                .children(channel_rows(&picking, focuses))
+                .child(square_area(
+                    picking.clone(),
+                    texts.saturation_and_value.clone(),
+                    (drag, square),
+                ))
+                .child(hue_bar(picking.clone(), texts.hue.clone(), (drag, hue)))
+                .children(channel_rows(&picking, focuses, &texts.sliders))
                 .child(hex_row(
                     HexField {
                         color: shown,
                         focus: focuses.fields[HEX_FIELD],
                         on_typed: EventHandler::new(move |color| picking.mix(color)),
                     },
-                    shows_eyedropper
-                        .then(|| eyedropper_button(dropper, focuses.eyedropper, on_dropper_press)),
+                    shows_eyedropper.then(|| {
+                        eyedropper_button(
+                            dropper,
+                            (focuses.eyedropper, eyedropper_name),
+                            on_dropper_press,
+                        )
+                    }),
                 ))
                 .maybe_child(history),
         )
@@ -387,13 +405,17 @@ fn start_drag(
     }
 }
 
-fn square_area(picking: Picking, drag: State<Drag>, mut area: State<Area>) -> Rect {
+fn square_area(
+    picking: Picking,
+    name: String,
+    (drag, mut area): (State<Drag>, State<Area>),
+) -> Rect {
     let hsv = *picking.hsv.read();
     let size = area.read().size;
     let pure = Hsv::new(hsv.hue(), 1., 1.).to_rgb();
     rect()
         .a11y_role(AccessibilityRole::Group)
-        .a11y_alt(SQUARE)
+        .a11y_alt(name)
         .width(Size::fill())
         .height(Size::px(SQUARE_HEIGHT))
         .corner_radius(4.)
@@ -424,7 +446,7 @@ fn square_area(picking: Picking, drag: State<Drag>, mut area: State<Area>) -> Re
         )
 }
 
-fn hue_bar(picking: Picking, drag: State<Drag>, mut area: State<Area>) -> Rect {
+fn hue_bar(picking: Picking, name: String, (drag, mut area): (State<Drag>, State<Area>)) -> Rect {
     let hue = picking.hsv.read().hue();
     let width = area.read().width();
     let gradient = (0_u8..=6).fold(LinearGradient::new().angle(-90.), |gradient, step| {
@@ -434,7 +456,7 @@ fn hue_bar(picking: Picking, drag: State<Drag>, mut area: State<Area>) -> Rect {
     });
     rect()
         .a11y_role(AccessibilityRole::Group)
-        .a11y_alt(HUE)
+        .a11y_alt(name)
         .width(Size::fill())
         .height(Size::px(BAR_HEIGHT))
         .corner_radius(4.)
@@ -553,7 +575,7 @@ impl Channel {
     }
 }
 
-fn channel_rows(picking: &Picking, focuses: ColorFocuses) -> Vec<Element> {
+fn channel_rows(picking: &Picking, focuses: ColorFocuses, sliders: &[String; 3]) -> Vec<Element> {
     let hsv = *picking.hsv.read();
     let rgb = *picking.known.read();
     let field = |channel: Channel, focus: AccessibilityId| {
@@ -567,13 +589,18 @@ fn channel_rows(picking: &Picking, focuses: ColorFocuses) -> Vec<Element> {
         }
     };
     let fields = Channel::ALL.into_iter().zip(focuses.fields);
-    let mixed = fields.clone().take(MIXED).map(|(channel, focus)| {
-        ChannelRow {
-            field: field(channel, focus),
-            colors: channel.colors(rgb),
-        }
-        .into_element()
-    });
+    let mixed = fields
+        .clone()
+        .take(MIXED)
+        .zip(sliders)
+        .map(|((channel, focus), slider)| {
+            ChannelRow {
+                field: field(channel, focus),
+                slider: slider.clone(),
+                colors: channel.colors(rgb),
+            }
+            .into_element()
+        });
     let toned = fields.skip(MIXED).map(|(channel, focus)| {
         rect()
             .horizontal()
@@ -635,6 +662,7 @@ impl Component for ChannelField {
 #[derive(PartialEq)]
 struct ChannelRow {
     field: ChannelField,
+    slider: String,
     colors: Vec<Color>,
 }
 
@@ -666,7 +694,7 @@ impl Component for ChannelRow {
             .child(
                 rect()
                     .a11y_role(AccessibilityRole::Slider)
-                    .a11y_alt(format!("{name}のスライダー"))
+                    .a11y_alt(self.slider.clone())
                     .width(Size::flex(1.))
                     .height(Size::px(BAR_HEIGHT))
                     .on_sized(move |event: Event<SizedEventData>| area.set_if_modified(event.area))

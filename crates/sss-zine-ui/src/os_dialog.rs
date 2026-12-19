@@ -1,13 +1,10 @@
 use std::path::PathBuf;
 
-use freya::prelude::*;
+use freya::{i18n::t, prelude::*};
 use sss_zine_core::{PNG_EXTENSION, ZINE_EXTENSION};
 
 use crate::FileDialogs;
 
-const ZINE_FILTER_NAME: &str = "sss-zineのファイル";
-const PNG_FILTER_NAME: &str = "PNGの画像";
-const IMAGE_FILTER_NAME: &str = "PNGとJPEGの画像";
 const IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg"];
 
 impl FileDialogs {
@@ -23,14 +20,14 @@ impl FileDialogs {
 }
 
 fn ask_save_path(default_name: String) -> impl Future<Output = Option<PathBuf>> {
-    ask(ZINE_FILTER_NAME, &[ZINE_EXTENSION], move |dialog| {
+    ask(t!("zine-filter"), &[ZINE_EXTENSION], move |dialog| {
         dialog.set_file_name(default_name).save_file()
     })
 }
 
 fn ask_open_path() -> impl Future<Output = Option<PathBuf>> {
     ask(
-        ZINE_FILTER_NAME,
+        t!("zine-filter"),
         &[ZINE_EXTENSION],
         rfd::AsyncFileDialog::pick_file,
     )
@@ -38,20 +35,20 @@ fn ask_open_path() -> impl Future<Output = Option<PathBuf>> {
 
 fn ask_background_image_path() -> impl Future<Output = Option<PathBuf>> {
     ask(
-        IMAGE_FILTER_NAME,
+        t!("image-filter"),
         IMAGE_EXTENSIONS,
         rfd::AsyncFileDialog::pick_file,
     )
 }
 
 fn ask_export_path(default_name: String) -> impl Future<Output = Option<PathBuf>> {
-    ask(PNG_FILTER_NAME, &[PNG_EXTENSION], move |dialog| {
+    ask(t!("png-filter"), &[PNG_EXTENSION], move |dialog| {
         dialog.set_file_name(default_name).save_file()
     })
 }
 
 fn ask<F>(
-    filter_name: &'static str,
+    filter_name: String,
     extensions: &'static [&'static str],
     show: impl FnOnce(rfd::AsyncFileDialog) -> F + 'static,
 ) -> impl Future<Output = Option<PathBuf>>

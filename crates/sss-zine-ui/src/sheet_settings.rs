@@ -1,4 +1,4 @@
-use freya::prelude::*;
+use freya::{i18n::t, prelude::*};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
@@ -80,7 +80,7 @@ impl Component for SheetSettingsDialog {
         use_apply_on_blur([width_focus, height_focus], apply_size);
 
         let mut dialog = dialog_frame()
-            .child(label().font_size(20.).text("台紙の設定"))
+            .child(label().font_size(20.).text(t!("sheet-settings")))
             .child(background_row(
                 *background.read(),
                 was_confirming,
@@ -104,8 +104,18 @@ impl Component for SheetSettingsDialog {
         dialog = dialog
             .child(background_image_row(store, dispatcher, dialogs))
             .child(preset_menu(parsed.ok(), width, height, send_size))
-            .child(size_field("横", width, width_focus, apply_size))
-            .child(size_field("縦", height, height_focus, apply_size));
+            .child(size_field(
+                ("width", t!("width")),
+                width,
+                width_focus,
+                apply_size,
+            ))
+            .child(size_field(
+                ("height", t!("height")),
+                height,
+                height_focus,
+                apply_size,
+            ));
         if has_failed {
             dialog = dialog.child(message(background_image_failed_text()));
         }
@@ -123,7 +133,7 @@ impl Component for SheetSettingsDialog {
                 dismiss_button()
                     .enabled(!is_asking)
                     .on_press(move |_| close())
-                    .child("閉じる"),
+                    .child(t!("close")),
             ),
         )
         .maybe(was_picking, |el| el.background(Color::TRANSPARENT))
@@ -137,7 +147,7 @@ impl Component for SheetSettingsDialog {
 }
 
 fn size_field(
-    name: &'static str,
+    name: (&'static str, String),
     value: State<String>,
     focus: AccessibilityId,
     apply: impl Fn() + 'static,
