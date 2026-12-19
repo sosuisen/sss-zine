@@ -12,7 +12,9 @@ use crate::{
     is_dialog_escape, message, overlay,
     rgb::{color_of, rgb_of},
     send,
-    sheet_size_dialog::{background_row, invalid_size_text, preset_menu, side_field, side_input},
+    sheet_size_dialog::{
+        Side, background_row, invalid_size_text, preset_menu, side_field, side_input,
+    },
 };
 use sss_zine_core::{Event as ModelEvent, RgbColor, SheetSize};
 
@@ -79,6 +81,11 @@ impl Component for SheetSettingsDialog {
         let height_focus = use_a11y();
         use_apply_on_blur([width_focus, height_focus], apply_size);
 
+        let code_name = color_code_name();
+        let sides = [
+            (Side::Width, width, width_focus),
+            (Side::Height, height, height_focus),
+        ];
         let mut dialog = dialog_frame()
             .child(label().font_size(20.).text(t!("sheet-settings")))
             .child(background_row(
@@ -89,33 +96,14 @@ impl Component for SheetSettingsDialog {
                     code.set(rgb_of(color).to_hex());
                     choose_background(store, dispatcher, dialogs, color);
                 },
-                color_code_field(
-                    color_code_name(),
-                    code,
-                    code_focus,
-                    shown,
-                    apply_typed,
-                    apply_code,
-                ),
+                color_code_field(code_name, code, code_focus, shown, apply_typed, apply_code),
             ));
         if parsed_code.is_err() {
             dialog = dialog.child(message(invalid_color_code_text()));
         }
         dialog = dialog
             .child(background_image_row(store, dispatcher, dialogs))
-            .child(preset_menu(parsed.ok(), width, height, send_size))
-            .child(size_field(
-                ("width", t!("width")),
-                width,
-                width_focus,
-                apply_size,
-            ))
-            .child(size_field(
-                ("height", t!("height")),
-                height,
-                height_focus,
-                apply_size,
-            ));
+            .children(size_rows(parsed.ok(), sides, send_size, apply_size));
         if has_failed {
             dialog = dialog.child(message(background_image_failed_text()));
         }
@@ -146,14 +134,25 @@ impl Component for SheetSettingsDialog {
     }
 }
 
+fn size_rows(
+    size: Option<SheetSize>,
+    [width, height]: [(Side, State<String>, AccessibilityId); 2],
+    send_size: impl Fn(SheetSize) + Clone + 'static,
+    apply: impl Fn() + Copy + 'static,
+) -> [Element; 3] {
+    [
+        preset_menu(size, width.1, height.1, send_size).into_element(),
+        size_field(width, apply).into_element(),
+        size_field(height, apply).into_element(),
+    ]
+}
+
 fn size_field(
-    name: (&'static str, String),
-    value: State<String>,
-    focus: AccessibilityId,
+    (side, value, focus): (Side, State<String>, AccessibilityId),
     apply: impl Fn() + 'static,
 ) -> impl IntoElement {
     side_field(
-        name,
+        side,
         side_input(value).a11y_id(focus).on_submit(move |_| apply()),
     )
 }
