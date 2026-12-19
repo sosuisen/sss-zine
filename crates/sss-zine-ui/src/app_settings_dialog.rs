@@ -1,22 +1,11 @@
-use freya::prelude::*;
-use sss_zine_core::Event as ModelEvent;
+use freya::{i18n::t, prelude::*};
+use sss_zine_core::{Event as ModelEvent, Language};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
     FileDialogs, dialog_frame, dismiss_button, format_dialog::choice, is_dialog_escape, overlay,
     send,
 };
-
-const TITLE: &str = "アプリの設定";
-const SHIFT_KEEPS_RATIO: &str = "Shiftで縦横の比を保つ";
-const KEEPS_WITH_SHIFT: &str =
-    "画像の四隅のハンドルは、Shiftを押している間だけ、縦横の比を保ちます。";
-const KEEPS_WITHOUT_SHIFT: &str =
-    "画像の四隅のハンドルは、Shiftを押している間だけ、縦横の比を保ちません。";
-const DRAWING_FUNCTIONS_FOLDER: &str = "描画関数フォルダーを開く";
-const RESTART_NOTE: &str = "追加した描画関数を反映させるには、アプリの再起動が必要です。";
-const FOLDER_FAILED: &str = "描画関数フォルダーを開けませんでした。";
-const CLOSE: &str = "閉じる";
 
 #[derive(PartialEq)]
 pub(crate) struct AppSettingsDialog {
@@ -32,30 +21,49 @@ impl Component for AppSettingsDialog {
         let dispatcher = self.dispatcher;
         let dialogs = self.dialogs;
         let mut shown = self.shown;
-        let (keeps_ratio, was_confirming, folder_failed) = {
+        let (keeps_ratio, was_confirming, folder_failed, language) = {
             let store_ref = store.read();
             let model = store_ref.model();
             (
                 model.shift_keeps_ratio(),
                 model.confirming_leave().is_some(),
                 model.has_drawing_functions_folder_failed(),
+                model.language(),
             )
         };
         let focus = use_a11y();
+        let english_focus = use_a11y();
+        let japanese_focus = use_a11y();
         let note = if keeps_ratio {
-            KEEPS_WITH_SHIFT
+            t!("keeps-with-shift")
         } else {
-            KEEPS_WITHOUT_SHIFT
+            t!("keeps-without-shift")
+        };
+        let title = t!("app-settings-title");
+        let language_choice = move |name: String, choice_language: Language, focus| {
+            choice(
+                name,
+                (AccessibilityRole::RadioButton, focus),
+                Some(language == choice_language),
+                move || {
+                    send(
+                        store,
+                        dispatcher,
+                        dialogs,
+                        ModelEvent::LanguageChosen(choice_language),
+                    );
+                },
+            )
         };
 
         overlay(
             dialog_frame()
                 .a11y_role(AccessibilityRole::Dialog)
-                .a11y_alt(TITLE)
-                .child(label().font_size(20.).text(TITLE))
+                .a11y_alt(title.clone())
+                .child(label().font_size(20.).text(title))
                 .child(setting(
                     choice(
-                        SHIFT_KEEPS_RATIO,
+                        t!("shift-keeps-ratio"),
                         (AccessibilityRole::CheckBox, focus),
                         Some(keeps_ratio),
                         move || {
@@ -79,19 +87,35 @@ impl Component for AppSettingsDialog {
                                 ModelEvent::DrawingFunctionsFolderPressed,
                             );
                         })
-                        .child(DRAWING_FUNCTIONS_FOLDER),
-                    RESTART_NOTE,
+                        .child(t!("drawing-functions-folder")),
+                    t!("restart-note"),
+                ))
+                .child(setting(
+                    rect()
+                        .horizontal()
+                        .spacing(6.)
+                        .child(language_choice(
+                            t!("language-english"),
+                            Language::English,
+                            english_focus,
+                        ))
+                        .child(language_choice(
+                            t!("language-japanese"),
+                            Language::Japanese,
+                            japanese_focus,
+                        )),
+                    t!("language-note"),
                 ))
                 .maybe_child(folder_failed.then(|| {
                     label()
                         .text_align(TextAlign::Center)
                         .color((200, 0, 0))
-                        .text(FOLDER_FAILED)
+                        .text(t!("folder-failed"))
                 }))
                 .child(
                     dismiss_button()
                         .on_press(move |_| shown.set_if_modified(false))
-                        .child(CLOSE),
+                        .child(t!("close")),
                 ),
         )
         .on_global_key_down(move |event: Event<KeyboardEventData>| {
@@ -102,7 +126,7 @@ impl Component for AppSettingsDialog {
     }
 }
 
-fn setting(control: impl IntoElement, note: &'static str) -> Rect {
+fn setting(control: impl IntoElement, note: String) -> Rect {
     rect()
         .width(Size::fill())
         .spacing(6.)
