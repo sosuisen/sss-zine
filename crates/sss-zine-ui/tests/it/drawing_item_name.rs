@@ -123,8 +123,8 @@ fn opened_with_drawings(dir: &TempDir, plugins: &[&str]) -> TestingRunner {
 
 fn probe_named(name: &str) -> Vec<u8> {
     assert_eq!(name.len(), PROBE_NAME.len());
-    let from = format!(r#""name":"{PROBE_NAME}""#).into_bytes();
-    let to = format!(r#""name":"{name}""#).into_bytes();
+    let from = format!(r#""text":"{PROBE_NAME}""#).into_bytes();
+    let to = format!(r#""text":"{name}""#).into_bytes();
     let mut bytes = PROBE.to_vec();
     let mut count = 0;
     for start in 0..=bytes.len() - from.len() {
@@ -203,7 +203,7 @@ fn item_of_a_drawing_whose_plugin_is_not_in_the_folder_shows_its_place_without_t
 #[test]
 fn items_of_two_functions_show_the_names_of_their_own_functions() {
     let dir = TempDir::new().unwrap();
-    put(dir.path(), "other.wasm", &probe_named("Other"));
+    put(dir.path(), "other.wasm", &probe_named("別の関数"));
     put(dir.path(), "star.wasm", PROBE);
     let mut runner = opened_with_drawings(&dir, &["star.wasm", "other.wasm"]);
     open_menu(&mut runner);
@@ -213,7 +213,7 @@ fn items_of_two_functions_show_the_names_of_their_own_functions() {
     let [other, star] = &in_menu[..] else {
         panic!("two entries: {in_menu:?}");
     };
-    assert_eq!(other, "Other");
+    assert_eq!(other, "別の関数");
     assert_eq!(star, PROBE_NAME);
     assert_item_is_named(&runner, 0, other);
     assert_item_is_named(&runner, 1, star);
