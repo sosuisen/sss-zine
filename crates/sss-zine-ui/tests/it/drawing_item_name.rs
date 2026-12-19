@@ -9,7 +9,10 @@ use freya_testing::prelude::*;
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
-use super::drawing_menu::{PROBE, PROBE_NAME, open_menu, press, put, role_areas};
+use super::drawing_menu::{
+    ENGLISH_PROBE_NAME, PROBE, PROBE_NAME, open_menu, press, put, role_areas,
+};
+use super::drawing_options::choose_language;
 use super::drawing_options::options_dialog;
 use super::opening::press_open;
 use super::saving::{FakeDialog, show};
@@ -252,4 +255,24 @@ fn long_name_stays_on_one_line_below_the_delete_button() {
     assert!(item.left <= name.left, "{name:?} {item:?}");
     assert!(name.right() <= item.right(), "{name:?} {item:?}");
     assert!(delete.bottom() <= name.top, "{delete:?} {name:?}");
+}
+
+// アプリの設定で言語を英語に変えると、その場で、描画オブジェクトの項目の2行目と項目の名前が英語の表示名になる。
+#[test]
+fn changing_the_language_changes_the_name_of_the_item_of_a_drawing_at_once() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    open_menu(&mut runner);
+    press(&mut runner, PROBE_NAME);
+    assert_item_is_named(&runner, 0, PROBE_NAME);
+
+    choose_language(
+        &mut runner,
+        ["ファイル", "アプリの設定..."],
+        "English",
+        "Close",
+    );
+
+    assert_item_is_named(&runner, 0, ENGLISH_PROBE_NAME);
 }
