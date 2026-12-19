@@ -96,10 +96,17 @@ pub fn draw<T: Arguments + Draw>(
             Some(crate::Frame::new(width, height).ok_or_else(|| {
                 DrawError::Invalid(vec![ValidationError {
                     name: String::new(),
-                    message: vec![Localized {
-                        language: "en".to_string(),
-                        text: "The size of the frame is outside the range of the API.".to_string(),
-                    }],
+                    message: vec![
+                        Localized {
+                            language: "en".to_string(),
+                            text: "The size of the frame is outside the range of the API."
+                                .to_string(),
+                        },
+                        Localized {
+                            language: "ja".to_string(),
+                            text: "枠の大きさが、APIの範囲の外です。".to_string(),
+                        },
+                    ],
                 }])
             })?)
         }
