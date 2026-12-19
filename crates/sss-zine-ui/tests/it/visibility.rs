@@ -81,9 +81,11 @@ fn eye_button_of_an_item_hides_and_shows_the_object() {
 
     let shown = color_over_lower(&mut runner).expect("the upper object is not drawn");
     assert_near_color(shown, UPPER, "shown again");
+    assert_eq!(labelled_areas(&runner, HIDE).len(), 2);
+    assert!(labelled_areas(&runner, SHOW).is_empty());
 }
 
-// 選択されている非表示のテキストオブジェクトは、枠の中をドラッグすると動く。見えない文字を編集したり選んだりはしない。
+// 選択されている非表示のテキストオブジェクトは、枠の中をドラッグすると、文字を選ぶ代わりに、枠ごと動く。
 #[test]
 fn dragging_inside_the_selected_hidden_text_moves_it() {
     let dir = TempDir::new().unwrap();

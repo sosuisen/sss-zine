@@ -189,3 +189,15 @@ fn file_with_a_visibility_that_is_not_a_boolean_is_refused() {
         );
     }
 }
+
+// 表示を切り替えると、保存していない変更になる。
+#[test]
+fn changed_visibility_is_an_unsaved_change() {
+    let mut model = model_with_three_kinds();
+    super::saving::written(&mut model, true);
+    let id = model.sheet().unwrap().objects()[0].id();
+
+    model.handle(Event::VisibilityChanged { id, visible: false });
+
+    assert!(model.has_unsaved_changes());
+}
