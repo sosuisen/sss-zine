@@ -105,7 +105,10 @@ fn an_error_of_no_field_reaches_the_host() {
         host().draw("sample.wasm", 2, &values(3, 0.0, "solid"), None),
         Err(DrawFailure::Invalid(vec![ValidationError {
             name: String::new(),
-            message: vec![Localized::new("en", "倍率が0では描けません。")],
+            message: vec![
+                Localized::new("en", "The scale cannot be 0."),
+                Localized::new("ja", "倍率が0では描けません。"),
+            ],
         }]))
     );
 }
