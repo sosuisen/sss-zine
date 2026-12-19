@@ -253,12 +253,7 @@ fn screen_effect_goes_back_to_the_caller() {
 
     let effects = dispatcher.dispatch(&mut store, Event::SavePressed);
 
-    assert_eq!(
-        effects,
-        [ScreenEffect::AskSavePath {
-            default_name: "無題.zine".to_owned()
-        }]
-    );
+    assert_eq!(effects, [ScreenEffect::AskSavePath { default_name: None }]);
     let files: Vec<_> = fs::read_dir(dir.path())
         .unwrap()
         .map(|entry| entry.unwrap().file_name())

@@ -112,7 +112,6 @@ struct ChosenView {
 const SHEET_MARGIN: f32 = 16.;
 const DUPLICATE_OFFSET: Hundredths = Hundredths::from_pixels(16);
 const VISIBLE_SHEET_EDGE: f32 = 50.;
-const DEFAULT_SAVE_NAME: &str = "無題.zine";
 const DEFAULT_EXPORT_NAME: &str = "無題.png";
 const NEW_TEXT_FONT_SIZE: u32 = 32;
 const NEW_TEXT_WIDTH: u32 = 400;
@@ -780,10 +779,7 @@ impl Model {
             .file_path
             .as_deref()
             .and_then(Path::file_name)
-            .map_or_else(
-                || DEFAULT_SAVE_NAME.to_owned(),
-                |name| name.to_string_lossy().into_owned(),
-            );
+            .map(|name| name.to_string_lossy().into_owned());
         vec![Effect::Screen(ScreenEffect::AskSavePath { default_name })]
     }
 
