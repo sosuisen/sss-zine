@@ -5,7 +5,7 @@ use crate::{
     FileDialogs,
     background::{background_image_failed_text, background_image_row, choose_background},
     color_code::{
-        COLOR_CODE, color_code_field, invalid_color_code_text, parse_code, use_apply_on_blur,
+        color_code_field, color_code_name, invalid_color_code_text, parse_code, use_apply_on_blur,
     },
     dialog_frame, dismiss_button,
     eyedropper::Eyedropper,
@@ -89,7 +89,14 @@ impl Component for SheetSettingsDialog {
                     code.set(rgb_of(color).to_hex());
                     choose_background(store, dispatcher, dialogs, color);
                 },
-                color_code_field(COLOR_CODE, code, code_focus, shown, apply_typed, apply_code),
+                color_code_field(
+                    color_code_name(),
+                    code,
+                    code_focus,
+                    shown,
+                    apply_typed,
+                    apply_code,
+                ),
             ));
         if parsed_code.is_err() {
             dialog = dialog.child(message(invalid_color_code_text()));

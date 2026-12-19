@@ -1,18 +1,15 @@
 use color_picker::{is_field_key, use_shown_text};
-use freya::prelude::*;
+use freya::{i18n::t, prelude::*};
 use sss_zine_core::{LetterSpacing, LineHeight, ObjectId, TextSelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::text_target::TextTarget;
 
-pub(crate) const LETTER_SPACING: &str = "文字の間隔";
-pub(crate) const LINE_HEIGHT: &str = "行の高さ";
-const AUTO: &str = "自動";
 const FIELD_WIDTH: f32 = 52.;
 
 #[derive(PartialEq)]
 pub(crate) struct SpacingField {
-    pub(crate) name: &'static str,
+    pub(crate) name: String,
     pub(crate) kind: SpacingKind,
     pub(crate) selected: Option<(ObjectId, SpacingValue)>,
     pub(crate) focus: AccessibilityId,
@@ -94,14 +91,16 @@ impl Component for SpacingField {
             .cross_align(Alignment::Center)
             .spacing(8.)
             .a11y_role(AccessibilityRole::Group)
-            .a11y_alt(self.name)
-            .child(label().text(self.name))
+            .a11y_alt(self.name.clone())
+            .child(label().text(self.name.clone()))
             .child(
                 Input::new(setter)
                     .a11y_id(focus)
                     .on_pre_key_down(is_field_key)
                     .enabled(target.is_some())
-                    .maybe(kind == SpacingKind::LineHeight, |el| el.placeholder(AUTO))
+                    .maybe(kind == SpacingKind::LineHeight, |el| {
+                        el.placeholder(t!("auto"))
+                    })
                     .on_submit(move |_| focus.request_unfocus())
                     .width(Size::px(FIELD_WIDTH)),
             )

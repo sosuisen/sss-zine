@@ -1,12 +1,10 @@
 use color_picker::is_field_key;
-use freya::prelude::*;
+use freya::{i18n::t, prelude::*};
 use sss_zine_core::{FontSize, ObjectId, TextSelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::text_target::TextTarget;
 
-const FONT_SIZE: &str = "フォントサイズ";
-const SHOWN_NAME: &str = "サイズ";
 const FIELD_WIDTH: f32 = 44.;
 
 #[derive(PartialEq)]
@@ -49,8 +47,8 @@ impl Component for FontSizeField {
             .cross_align(Alignment::Center)
             .spacing(8.)
             .a11y_role(AccessibilityRole::Group)
-            .a11y_alt(FONT_SIZE)
-            .child(label().text(SHOWN_NAME))
+            .a11y_alt(t!("font-size"))
+            .child(label().text(t!("size")))
             .child(
                 Input::new(setter)
                     .a11y_id(focus)

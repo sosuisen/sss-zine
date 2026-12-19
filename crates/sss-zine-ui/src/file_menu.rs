@@ -1,9 +1,8 @@
-use freya::prelude::*;
+use freya::{i18n::t, prelude::*};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{FileDialogs, MenuCommand, NewSheet, PressedInside, press_menu_item, use_open_menu};
 
-const FILE: &str = "ファイル";
 const BAR_TEXT: (u8, u8, u8) = (255, 255, 255);
 const BAR_HOVER: (u8, u8, u8) = (70, 70, 70);
 const DISABLED_COLOR: (u8, u8, u8) = (160, 160, 160);
@@ -70,7 +69,7 @@ impl Component for FileMenu {
                                     .hover_background(BAR_HOVER),
                             )
                             .on_press(move |_| is_open.toggle())
-                            .child(FILE),
+                            .child(t!("file")),
                     )
                     .maybe_child(
                         (*is_open.read()).then(|| items(actions, has_unsaved_changes, inside)),
@@ -141,7 +140,10 @@ fn item_text(item: MenuCommand) -> Rect {
     rect()
         .horizontal()
         .spacing(24.)
-        .a11y_builder(move |node| node.set_value(item.text()))
-        .child(item.text())
+        .a11y_builder({
+            let text = item.translated();
+            move |node| node.set_value(text)
+        })
+        .child(item.translated())
         .maybe_child(shortcut)
 }
