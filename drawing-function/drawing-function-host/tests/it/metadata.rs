@@ -1,4 +1,4 @@
-use drawing_function_api::limits;
+use drawing_function_api::{Localized, limits};
 use drawing_function_host::{Metadata, PluginProblem, read_metadata};
 
 use crate::{METADATA, PROBE, plugin};
@@ -7,30 +7,71 @@ fn text(metadata: &str) -> Result<Metadata, PluginProblem> {
     read_metadata(&plugin(metadata, ""))
 }
 
-// コンポーネントの中のコアモジュールのカスタムセクションから、メタデータが読める。
+fn json(name: &str, description: &str) -> String {
+    format!(r#"{{"api_version":1,"name":{name},"description":{description}}}"#)
+}
+
+fn texts(pairs: &[(&str, &str)]) -> String {
+    let texts: Vec<String> = pairs
+        .iter()
+        .map(|(language, text)| format!(r#"{{"language":"{language}","text":"{text}"}}"#))
+        .collect();
+    format!("[{}]", texts.join(","))
+}
+
+// コンポーネントの中のコアモジュールのカスタムセクションから、メタデータが読める。表示名と解説は、英語と日本語の文字のリストである。
 #[test]
 fn reads_the_metadata_of_a_plugin() {
     assert_eq!(
         read_metadata(PROBE),
         Ok(Metadata {
             api_version: 1,
-            name: "Probe".to_string(),
-            description: "Does what the test asks for.".to_string(),
+            name: vec![
+                Localized::new("en", "Probe"),
+                Localized::new("ja", "プローブ"),
+            ],
+            description: vec![
+                Localized::new("en", "Does what the test asks for."),
+                Localized::new("ja", "テストが求めることをします。"),
+            ],
         })
     );
 }
 
-// 表にない項目は無視される。解説は空でもよい。
+// 表示名と解説は、言語のタグと文字の組のリストとして、書かれた順に読まれる。
 #[test]
-fn ignores_the_keys_that_the_api_does_not_name() {
-    let metadata = text(r#"{"api_version":1,"name":"星","description":"","author":"x"}"#);
+fn reads_the_name_and_the_description_as_lists_of_texts_in_each_language() {
+    let metadata = text(&json(
+        &texts(&[("en", "Star"), ("ja", "星")]),
+        &texts(&[("ja-JP", "星を描きます。"), ("EN", "Draws a star.")]),
+    ));
 
     assert_eq!(
         metadata,
         Ok(Metadata {
             api_version: 1,
-            name: "星".to_string(),
-            description: String::new()
+            name: vec![Localized::new("en", "Star"), Localized::new("ja", "星")],
+            description: vec![
+                Localized::new("ja-JP", "星を描きます。"),
+                Localized::new("EN", "Draws a star."),
+            ],
+        })
+    );
+}
+
+// 表にない項目は、メタデータでも文字の組でも無視される。解説のリストは空でもよい。
+#[test]
+fn ignores_the_keys_that_the_api_does_not_name() {
+    let metadata = text(
+        r#"{"api_version":1,"name":[{"language":"ja","text":"星","x":1}],"description":[],"author":"x"}"#,
+    );
+
+    assert_eq!(
+        metadata,
+        Ok(Metadata {
+            api_version: 1,
+            name: vec![Localized::new("ja", "星")],
+            description: Vec::new(),
         })
     );
 }
@@ -38,9 +79,12 @@ fn ignores_the_keys_that_the_api_does_not_name() {
 // 知らないAPIバージョンでも、メタデータは読める。メニューに表示名を出すためである。
 #[test]
 fn reads_the_metadata_of_an_unknown_api_version() {
-    let metadata = text(r#"{"api_version":2,"name":"Next","description":"d"}"#).unwrap();
+    let metadata =
+        text(r#"{"api_version":2,"name":[{"language":"en","text":"Next"}],"description":[]}"#)
+            .unwrap();
 
-    assert_eq!((metadata.api_version, metadata.name.as_str()), (2, "Next"));
+    assert_eq!(metadata.api_version, 2);
+    assert_eq!(metadata.name, [Localized::new("en", "Next")]);
 }
 
 // カスタムセクションのないプラグインは、メタデータを読めない。
@@ -62,37 +106,79 @@ fn rejects_a_plugin_with_two_sections() {
     assert_eq!(read_metadata(&twice), Err(PluginProblem::Metadata));
 }
 
-// JSONのオブジェクトでない中身、項目の足りない中身、型の違う中身は読めない。
+// JSONのオブジェクトでない中身、項目の足りない中身、型の違う中身は読めない。表示名や解説が文字列のものも読めない。
 #[test]
 fn rejects_metadata_that_does_not_fit_the_table() {
+    let name = texts(&[("en", "N")]);
     for bad in [
-        "",
-        "star",
-        "[1]",
-        r#"{"api_version":1,"name":"N"}"#,
-        r#"{"api_version":1,"description":""}"#,
-        r#"{"name":"N","description":""}"#,
-        r#"{"api_version":"1","name":"N","description":""}"#,
-        r#"{"api_version":-1,"name":"N","description":""}"#,
-        r#"{"api_version":1,"name":7,"description":""}"#,
-        r#"{"api_version":1,"name":"","description":""}"#,
+        String::new(),
+        "star".to_string(),
+        "[1]".to_string(),
+        format!(r#"{{"api_version":1,"name":{name}}}"#),
+        r#"{"api_version":1,"description":[]}"#.to_string(),
+        format!(r#"{{"name":{name},"description":[]}}"#),
+        format!(r#"{{"api_version":"1","name":{name},"description":[]}}"#),
+        format!(r#"{{"api_version":-1,"name":{name},"description":[]}}"#),
+        json("7", "[]"),
+        json(r#""N""#, "[]"),
+        json(&name, r#""""#),
+        json(r#"[{"language":"en"}]"#, "[]"),
+        json(r#"[{"text":"N"}]"#, "[]"),
+        json(r#"[{"language":"en","text":7}]"#, "[]"),
     ] {
-        assert_eq!(text(bad), Err(PluginProblem::Metadata), "{bad}");
+        assert_eq!(text(&bad), Err(PluginProblem::Metadata), "{bad}");
     }
 }
 
-// 表示名か解説が長さの上限を超えるメタデータは読めない。上限ちょうどは読める。
+// 表示名のリストが空のメタデータと、表示名か解説のどれかの言語の文字が空のメタデータは読めない。
+#[test]
+fn rejects_metadata_with_no_name_or_with_an_empty_text() {
+    for bad in [
+        json("[]", "[]"),
+        json(&texts(&[("en", "")]), "[]"),
+        json(&texts(&[("en", "Star"), ("ja", "")]), "[]"),
+        json(&texts(&[("en", "Star")]), &texts(&[("en", "")])),
+        json(
+            &texts(&[("en", "Star")]),
+            &texts(&[("en", "Draws a star."), ("ja", "")]),
+        ),
+    ] {
+        assert_eq!(text(&bad), Err(PluginProblem::Metadata), "{bad}");
+    }
+}
+
+// 表示名か解説の言語の数が16を超えるメタデータは読めない。16ちょうどは読める。
+#[test]
+fn rejects_metadata_with_more_texts_than_the_limit() {
+    let many = |count: usize| {
+        let languages: Vec<String> = (0..count).map(|index| format!("l{index}")).collect();
+        let pairs: Vec<(&str, &str)> = languages.iter().map(|tag| (tag.as_str(), "t")).collect();
+        texts(&pairs)
+    };
+    let fits = many(limits::TEXTS);
+    let over = many(limits::TEXTS + 1);
+
+    assert!(text(&json(&fits, &fits)).is_ok());
+    assert_eq!(text(&json(&over, "[]")), Err(PluginProblem::Metadata));
+    assert_eq!(text(&json(&fits, &over)), Err(PluginProblem::Metadata));
+}
+
+// 表示名か解説の、言語のタグか文字が1024バイトを超えるメタデータは読めない。上限ちょうどは読める。
 #[test]
 fn rejects_metadata_longer_than_the_limit() {
     let fits = "n".repeat(limits::TEXT_BYTES);
     let long = "n".repeat(limits::TEXT_BYTES + 1);
-    let json = |name: &str, description: &str| {
-        format!(r#"{{"api_version":1,"name":"{name}","description":"{description}"}}"#)
-    };
+    let one = |language: &str, text: &str| texts(&[(language, text)]);
 
-    assert!(text(&json(&fits, &fits)).is_ok());
-    assert_eq!(text(&json(&long, "")), Err(PluginProblem::Metadata));
-    assert_eq!(text(&json("N", &long)), Err(PluginProblem::Metadata));
+    assert!(text(&json(&one(&fits, &fits), &one(&fits, &fits))).is_ok());
+    for bad in [
+        json(&one("en", &long), "[]"),
+        json(&one(&long, "N"), "[]"),
+        json(&one("en", "N"), &one("en", &long)),
+        json(&one("en", "N"), &one(&long, "d")),
+    ] {
+        assert_eq!(text(&bad), Err(PluginProblem::Metadata));
+    }
 }
 
 // wasmでないバイト列は、メタデータを読めない。
@@ -128,7 +214,7 @@ fn reads_only_the_section_of_a_core_module_of_the_component() {
 #[test]
 fn rejects_metadata_that_is_not_utf8() {
     let broken = wat::parse_str(
-        r#"(component (core module (@custom "sosuisha:drawing-function" "{\"api_version\":1,\"name\":\"\ff\",\"description\":\"\"}")))"#,
+        r#"(component (core module (@custom "sosuisha:drawing-function" "{\"api_version\":1,\"name\":[{\"language\":\"en\",\"text\":\"\ff\"}],\"description\":[]}")))"#,
     )
     .unwrap();
 

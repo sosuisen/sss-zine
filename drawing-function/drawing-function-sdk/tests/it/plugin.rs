@@ -3,7 +3,7 @@ use std::sync::LazyLock;
 
 use drawing_function_host::{DrawFailure, Host, UsageFailure};
 use drawing_function_sdk::call::{self, Refusal};
-use drawing_function_sdk::{Arguments, Frame, Localized, ValidationError};
+use drawing_function_sdk::{Arguments, Frame, Localized, Text, ValidationError};
 
 use crate::sample::Sample;
 use crate::values;
@@ -17,6 +17,13 @@ static PLUGIN: LazyLock<Vec<u8>> = LazyLock::new(|| {
     })
 });
 
+fn localized(texts: &[Text]) -> Vec<Localized> {
+    texts
+        .iter()
+        .map(|text| Localized::new(text.language, text.text))
+        .collect()
+}
+
 fn host() -> Host {
     let mut host = Host::new();
     host.load("sample.wasm", &PLUGIN).unwrap();
@@ -28,8 +35,8 @@ fn host() -> Host {
 fn the_host_loads_a_plugin_made_with_the_sdk_and_reads_its_name_and_description() {
     let metadata = Host::new().load("sample.wasm", &PLUGIN).unwrap();
 
-    assert_eq!(metadata.name, Sample::NAME);
-    assert_eq!(metadata.description, Sample::DESCRIPTION);
+    assert_eq!(metadata.name, localized(Sample::NAME));
+    assert_eq!(metadata.description, localized(Sample::DESCRIPTION));
 }
 
 // ホストのusageは、定義したフィールドと、今のプラグインバージョンを返す。
