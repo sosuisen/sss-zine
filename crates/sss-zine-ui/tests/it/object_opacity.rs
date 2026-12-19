@@ -14,6 +14,7 @@ use freya_testing::prelude::*;
 
 use super::dragging::drag;
 use super::exporting::export;
+use super::language::tr;
 use super::leaving::press_discard;
 use super::saving::{FakeDialog, show};
 use super::selection::{click_item, frame_areas};
@@ -152,7 +153,8 @@ pub(super) fn file_with_look(dir: &Path, kind: Kind, look: &str) -> PathBuf {
 pub(super) fn opened(dir: &TempDir, file: PathBuf, dialog: &FakeDialog) -> TestingRunner {
     dialog.open(Some(file));
     let mut runner = show(dir, dialog);
-    let open = label_area(&runner, |text| text == OPEN).expect("missing the open button");
+    let open =
+        label_area(&runner, |text| text == tr(OPEN, "Open")).expect("missing the open button");
     click(&mut runner, open.center());
     press_discard(&mut runner);
     runner.sync_and_update();

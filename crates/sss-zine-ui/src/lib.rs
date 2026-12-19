@@ -25,8 +25,10 @@ mod font_family_menu;
 mod font_size_field;
 mod format_dialog;
 mod icon_button;
+mod language;
 mod look_field;
 mod menu_bar;
+mod menu_texts;
 mod object_look;
 mod object_options;
 mod object_panel;
@@ -49,7 +51,7 @@ mod toolbar;
 mod window_frame;
 
 use color_picker::{ColorHistory, is_save_key};
-use freya::prelude::*;
+use freya::{i18n::t, prelude::*};
 use std::{
     cell::{Cell, RefCell},
     hash::{BuildHasher, Hasher, RandomState},
@@ -76,6 +78,7 @@ use format_dialog::FormatPlace;
 use icon_button::{Icon, IconButton};
 pub use menu_bar::{MenuBar, MenuCommand};
 use menu_bar::{Screen, use_menu_bar};
+pub use menu_texts::{MenuTexts, menu_texts};
 #[cfg(feature = "testing")]
 pub use object_look::paragraph_of;
 use object_options::ObjectOptions;
@@ -118,6 +121,7 @@ pub fn root(
     let exit = use_state(move || exit);
     let dispatcher = use_state(move || dispatcher);
     let store = use_state(move || store);
+    language::use_language(store, menu_bar.clone());
     let dialogs = use_state(move || dialogs);
     let families = use_state(move || families);
     let clock = use_state(move || clock);
@@ -382,7 +386,9 @@ fn run_screen_effects(
                 store,
                 dispatcher,
                 dialogs,
-                dialogs.peek().ask_save_path(default_name),
+                dialogs
+                    .peek()
+                    .ask_save_path(default_name.unwrap_or_else(|| t!("untitled-save"))),
                 ModelEvent::SavePathChosen,
                 ModelEvent::SaveCancelled,
             ),
@@ -406,12 +412,12 @@ fn run_screen_effects(
             ),
             ScreenEffect::AskNewSheetSize => shell.creating.set(true),
             ScreenEffect::Exit => shell.exit.peek().exit(),
-            ScreenEffect::AskExportPath { default_name } => send_answer(
+            ScreenEffect::AskExportPath => send_answer(
                 shell,
                 store,
                 dispatcher,
                 dialogs,
-                dialogs.peek().ask_export_path(default_name),
+                dialogs.peek().ask_export_path(t!("untitled-export")),
                 ModelEvent::ExportPathChosen,
                 ModelEvent::ExportCancelled,
             ),
@@ -456,17 +462,10 @@ fn send_answer(
     });
 }
 
-const OPEN: &str = "開く";
-
-const OPEN_FAILED: &str = "ファイルを開けませんでした。";
-
-const OPEN_FAILED_NEWER_VERSION: &str =
-    "新しい版のsss-zineで保存されたファイルです。sss-zineを新しくしてください。";
-
-fn open_failure_text(failure: OpenFailure) -> &'static str {
+fn open_failure_text(failure: OpenFailure) -> String {
     match failure {
-        OpenFailure::NewerVersion => OPEN_FAILED_NEWER_VERSION,
-        OpenFailure::Unreadable => OPEN_FAILED,
+        OpenFailure::NewerVersion => t!("open-failed-newer-version"),
+        OpenFailure::Unreadable => t!("open-failed"),
     }
 }
 
@@ -475,7 +474,7 @@ fn open_button(
     dispatcher: State<Dispatcher>,
     dialogs: State<FileDialogs>,
 ) -> IconButton {
-    IconButton::new(Icon::Open, OPEN, move |_| {
+    IconButton::new(Icon::Open, t!("open"), move |_| {
         send(
             store,
             dispatcher,

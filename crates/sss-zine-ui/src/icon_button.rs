@@ -58,7 +58,7 @@ pub(crate) fn icon(icon: Icon, size: f32) -> SvgViewer {
 #[derive(PartialEq)]
 pub(crate) struct IconButton {
     icon: Icon,
-    name: &'static str,
+    name: String,
     enabled: bool,
     name_side: AttachedPosition,
     on_press: EventHandler<Event<PressEventData>>,
@@ -67,12 +67,12 @@ pub(crate) struct IconButton {
 impl IconButton {
     pub(crate) fn new(
         icon: Icon,
-        name: &'static str,
+        name: impl Into<String>,
         on_press: impl Into<EventHandler<Event<PressEventData>>>,
     ) -> Self {
         Self {
             icon,
-            name,
+            name: name.into(),
             enabled: true,
             name_side: AttachedPosition::Bottom,
             on_press: on_press.into(),
@@ -95,9 +95,9 @@ impl IconButton {
 
 impl Component for IconButton {
     fn render(&self) -> impl IntoElement {
-        let name = self.name;
+        let name = self.name.clone();
         let color = (!self.enabled).then_some(Color::from(DISABLED_COLOR));
-        TooltipContainer::new(Tooltip::new_text(name))
+        TooltipContainer::new(Tooltip::new_text(name.clone()))
             .position(self.name_side)
             .child(
                 Button::new()
@@ -112,7 +112,7 @@ impl Component for IconButton {
                     })
                     .child(
                         icon(self.icon, ICON_SIZE)
-                            .a11y_alt(name)
+                            .a11y_alt(name.clone())
                             .a11y_builder(move |node| node.set_value(name))
                             .map(color, |el, color| el.color(color)),
                     ),

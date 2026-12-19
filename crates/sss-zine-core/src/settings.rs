@@ -2,7 +2,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::{
-    LetterSpacing, LineHeight, RgbColor, SheetSize, TextAlign,
+    Language, LetterSpacing, LineHeight, RgbColor, SheetSize, TextAlign,
     text_format::TextFormat,
     text_shadow::{ShadowBlur, ShadowOffset, TextShadow},
     window_size::WindowSize,
@@ -31,6 +31,7 @@ struct SettingsFile<'a> {
     window_width: Option<f32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     window_height: Option<f32>,
+    language: &'static str,
 }
 
 /// The largest number of colors that the color history keeps.
@@ -49,6 +50,7 @@ pub(crate) struct Settings {
     pub(crate) shift_keeps_ratio: bool,
     pub(crate) color_history: Vec<RgbColor>,
     pub(crate) window_size: Option<WindowSize>,
+    pub(crate) language: Option<Language>,
 }
 
 pub(crate) struct Kept<'a> {
@@ -61,6 +63,7 @@ pub(crate) struct Kept<'a> {
     pub(crate) shift_keeps_ratio: bool,
     pub(crate) color_history: &'a [RgbColor],
     pub(crate) window_size: Option<WindowSize>,
+    pub(crate) language: Language,
 }
 
 pub(crate) fn read_settings(settings: &str) -> Settings {
@@ -114,6 +117,10 @@ pub(crate) fn read_settings(settings: &str) -> Settings {
         shift_keeps_ratio: flag(&file, "shift_keeps_ratio"),
         color_history: read_color_history(&file),
         window_size: read_window_size(&file),
+        language: file
+            .get("language")
+            .and_then(Value::as_str)
+            .and_then(Language::from_tag),
     }
 }
 
@@ -196,6 +203,7 @@ pub(crate) fn settings_of(kept: &Kept) -> String {
             .collect(),
         window_width: kept.window_size.map(WindowSize::width),
         window_height: kept.window_size.map(WindowSize::height),
+        language: kept.language.tag(),
     };
     serde_json::to_string_pretty(&file)
         .expect("numbers, a font name and colors always turn into JSON")

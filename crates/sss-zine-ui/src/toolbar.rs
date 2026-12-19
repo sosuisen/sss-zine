@@ -1,4 +1,4 @@
-use freya::prelude::*;
+use freya::{i18n::t, prelude::*};
 use sss_zine_core::{Event as ModelEvent, Model};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
@@ -8,9 +8,6 @@ use crate::{
     icon_button::{Icon, IconButton},
     open_button, open_failure_text, press_save, send,
 };
-
-const SAVE_FAILED: &str = "保存できませんでした";
-const EXPORT_FAILED: &str = "書き出せませんでした。";
 
 const FAILED_COLOR: (u8, u8, u8) = (255, 140, 140);
 const CALLOUT_LAYER: i16 = 900;
@@ -28,7 +25,7 @@ pub(crate) fn toolbar(
 ) -> Rect {
     let toolbar = rect()
         .a11y_role(AccessibilityRole::Toolbar)
-        .a11y_alt("ツールバー")
+        .a11y_alt(t!("toolbar"))
         .width(Size::fill())
         .height(Size::px(TOOLBAR_HEIGHT))
         .horizontal()
@@ -38,29 +35,25 @@ pub(crate) fn toolbar(
         .background(TOOLBAR_COLOR)
         .color((255, 255, 255))
         .child(
-            IconButton::new(Icon::NewSheet, "新規作成", move |_| {
+            IconButton::new(Icon::NewSheet, t!("new-sheet"), move |_| {
                 new_sheet.open();
             })
             .name_side(AttachedPosition::Right),
         )
         .child(open_button(store, dispatcher, dialogs))
         .child(
-            IconButton::new(Icon::Save, "保存", move |_| {
+            IconButton::new(Icon::Save, t!("save"), move |_| {
                 press_save(store, dispatcher, dialogs);
             })
             .enabled(model.has_unsaved_changes()),
         )
-        .child(IconButton::new(Icon::Export, "書き出す", move |_| {
+        .child(IconButton::new(Icon::Export, t!("export"), move |_| {
             send(store, dispatcher, dialogs, ModelEvent::ExportPressed);
         }))
         .child(divider())
-        .child(IconButton::new(
-            Icon::AddText,
-            "テキストを追加",
-            move |_| {
-                send(store, dispatcher, dialogs, ModelEvent::AddTextPressed);
-            },
-        ))
+        .child(IconButton::new(Icon::AddText, t!("add-text"), move |_| {
+            send(store, dispatcher, dialogs, ModelEvent::AddTextPressed);
+        }))
         .child(AddShapeMenu {
             store,
             dispatcher,
@@ -76,7 +69,7 @@ pub(crate) fn toolbar(
 fn divider() -> Rect {
     rect()
         .a11y_role(AccessibilityRole::Splitter)
-        .a11y_alt("仕切り")
+        .a11y_alt(t!("divider"))
         .width(Size::px(1.))
         .height(Size::px(DIVIDER_HEIGHT))
         .background(DIVIDER_COLOR)
@@ -85,10 +78,10 @@ fn divider() -> Rect {
 fn failure_callouts(model: &Model) -> Rect {
     let mut callouts = rect().width(Size::fill()).height(Size::px(0.));
     if model.has_save_failed() {
-        callouts = callouts.child(failure_callout(SAVE_FAILED));
+        callouts = callouts.child(failure_callout(t!("save-failed")));
     }
     if model.has_export_failed() {
-        callouts = callouts.child(failure_callout(EXPORT_FAILED));
+        callouts = callouts.child(failure_callout(t!("export-failed")));
     }
     if let Some(failure) = model.open_failure() {
         callouts = callouts.child(failure_callout(open_failure_text(failure)));
@@ -96,7 +89,7 @@ fn failure_callouts(model: &Model) -> Rect {
     callouts
 }
 
-fn failure_callout(text: &'static str) -> Rect {
+fn failure_callout(text: String) -> Rect {
     rect()
         .layer(Layer::Relative(CALLOUT_LAYER))
         .margin(8.)

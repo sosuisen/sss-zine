@@ -7,8 +7,8 @@ pub use drawings::SelectedDrawing;
 use crate::{
     AddDrawingFailure, BackgroundImage, BackgroundImageChoice, BackgroundPlacement, BlendMode,
     DrawingFunction, DrawingPanel, Effect, Event, FileEffect, ImageObject, ImageSelectedEvent,
-    Object, ObjectId, Opacity, RgbColor, Rotation, ScreenEffect, SelectedEvent, Sheet, SheetSize,
-    TextObject, TextSelectedEvent, WindowSize,
+    Language, Object, ObjectId, Opacity, RgbColor, Rotation, ScreenEffect, SelectedEvent, Sheet,
+    SheetSize, TextObject, TextSelectedEvent, WindowSize,
     drawing::PendingCall,
     extension::{PNG_EXTENSION, with_extension},
     hundredths::Hundredths,
@@ -79,6 +79,8 @@ pub struct Model {
     shift_keeps_ratio: bool,
     color_history: Vec<RgbColor>,
     window_size: Option<WindowSize>,
+    language: Language,
+    language_is_kept: bool,
     sheet: Option<Sheet>,
     selection: Selection,
     view_size: Option<(f32, f32)>,
@@ -110,8 +112,6 @@ struct ChosenView {
 const SHEET_MARGIN: f32 = 16.;
 const DUPLICATE_OFFSET: Hundredths = Hundredths::from_pixels(16);
 const VISIBLE_SHEET_EDGE: f32 = 50.;
-const DEFAULT_SAVE_NAME: &str = "無題.zine";
-const DEFAULT_EXPORT_NAME: &str = "無題.png";
 const NEW_TEXT_FONT_SIZE: u32 = 32;
 const NEW_TEXT_WIDTH: u32 = 400;
 const NEW_TEXT_HEIGHT: u32 = 100;
@@ -137,6 +137,8 @@ impl Model {
             shift_keeps_ratio: settings.shift_keeps_ratio,
             color_history: settings.color_history,
             window_size: settings.window_size,
+            language: settings.language.unwrap_or_default(),
+            language_is_kept: settings.language.is_some(),
             sheet: None,
             selection: Selection::NoSelection,
             view_size: None,
@@ -171,6 +173,11 @@ impl Model {
     /// A new sheet starts with this color.
     pub fn last_background(&self) -> RgbColor {
         self.last_background
+    }
+
+    /// Returns the language of the text on the screen.
+    pub fn language(&self) -> Language {
+        self.language
     }
 
     /// Returns whether a drag of a corner handle of an image keeps the ratio while Shift is held.
@@ -455,7 +462,7 @@ impl Model {
     /// Panics when the event breaks its contract.
     pub fn handle(&mut self, event: Event) -> Vec<Effect> {
         match event {
-            Event::Started => return vec![Effect::File(FileEffect::ReadDrawingFunctions)],
+            Event::Started { os_language } => return self.start(os_language.as_deref()),
             Event::DrawingFunctionsRead(functions) => self.drawing_functions = functions,
             Event::SheetSizeChosen(size) => return self.create_sheet(size),
             Event::BackgroundColorChosen(color) => return self.choose_background(color),
@@ -485,6 +492,10 @@ impl Model {
             Event::SavePressed => return self.ask_save_path(),
             Event::NewSheetSizeChosen(size) => return self.replace_sheet(size),
             Event::SaveAsPressed => return self.ask_save_as_path(),
+            Event::LanguageChosen(language) => {
+                self.language = language;
+                return vec![self.settings_effect()];
+            }
             Event::ShiftKeepsRatioChosen(keeps) => {
                 self.shift_keeps_ratio = keeps;
                 return vec![self.settings_effect()];
@@ -767,10 +778,7 @@ impl Model {
             .file_path
             .as_deref()
             .and_then(Path::file_name)
-            .map_or_else(
-                || DEFAULT_SAVE_NAME.to_owned(),
-                |name| name.to_string_lossy().into_owned(),
-            );
+            .map(|name| name.to_string_lossy().into_owned());
         vec![Effect::Screen(ScreenEffect::AskSavePath { default_name })]
     }
 
@@ -780,9 +788,7 @@ impl Model {
             "contract: ExportPressed must not arrive before the sheet is made"
         );
         self.artist_acted();
-        vec![Effect::Screen(ScreenEffect::AskExportPath {
-            default_name: DEFAULT_EXPORT_NAME.to_owned(),
-        })]
+        vec![Effect::Screen(ScreenEffect::AskExportPath)]
     }
 
     fn draw_to(&self, path: PathBuf) -> Vec<Effect> {
@@ -863,7 +869,18 @@ impl Model {
             shift_keeps_ratio: self.shift_keeps_ratio,
             color_history: &self.color_history,
             window_size: self.window_size,
+            language: self.language,
         })))
+    }
+
+    fn start(&mut self, os_language: Option<&str>) -> Vec<Effect> {
+        let mut effects = vec![Effect::File(FileEffect::ReadDrawingFunctions)];
+        if !self.language_is_kept {
+            self.language = Language::of_os(os_language);
+            self.language_is_kept = true;
+            effects.push(self.settings_effect());
+        }
+        effects
     }
 
     fn resize_window(&mut self, size: WindowSize) -> Vec<Effect> {

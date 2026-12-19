@@ -1,6 +1,11 @@
 use std::{cell::RefCell, collections::HashMap, mem, rc::Rc, sync::Arc};
 
-use freya::{elements::image::ImageHandle, engine::prelude::AlphaType, prelude::*};
+use freya::{
+    elements::image::{Image, ImageHandle},
+    engine::prelude::AlphaType,
+    i18n::t,
+    prelude::*,
+};
 use sss_zine_core::{
     BackgroundImage, DrawingObject, ImageObject, Object, ObjectId, ResizeHandle, Rotation, Sheet,
     TextAlign as CoreAlign, TextObject, TextShadow as CoreShadow,
@@ -27,6 +32,7 @@ pub(crate) fn text_view(
     focus: AccessibilityId,
 ) -> Paragraph {
     text_paragraph(object, scale, layer)
+        .a11y_alt(t!("text-object"))
         .a11y_id(focus)
         .a11y_focusable(false)
 }
@@ -39,7 +45,6 @@ pub(crate) fn text_frame(object: &TextObject, scale: f32, layer: i16) -> Paragra
     paragraph()
         .key(object.id())
         .layer(layer)
-        .a11y_alt("テキストのオブジェクト")
         .position(
             Position::new_absolute()
                 .left(object.x() as f32 * scale)
@@ -100,7 +105,7 @@ pub(crate) fn object_layer(index: usize) -> i16 {
 pub(crate) const SELECTION_COLOR: (u8, u8, u8) = (0, 120, 255);
 
 pub(crate) fn selection_frame(object: &Object, scale: f32, layer: i16) -> Rect {
-    frame_box(object, scale, layer).a11y_alt("選択の枠")
+    frame_box(object, scale, layer).a11y_alt(t!("selection-frame"))
 }
 
 pub(crate) fn selection_line(object: &Object, scale: f32, layer: i16) -> Rect {
@@ -180,7 +185,7 @@ pub(crate) fn rotate_handle(object: &Object, scale: f32, layer: i16) -> Rect {
         y * scale - ROTATE_HANDLE_DISTANCE * cos,
     );
     rect()
-        .a11y_alt("回転のハンドル")
+        .a11y_alt(t!("rotate-handle"))
         .layer(layer)
         .position(
             Position::new_absolute()
@@ -223,16 +228,16 @@ fn pulled_degrees(handle: ResizeHandle) -> f64 {
     }
 }
 
-fn handle_name(handle: ResizeHandle) -> &'static str {
+fn handle_name(handle: ResizeHandle) -> String {
     match handle {
-        ResizeHandle::TopLeft => "左上のハンドル",
-        ResizeHandle::Top => "上のハンドル",
-        ResizeHandle::TopRight => "右上のハンドル",
-        ResizeHandle::Right => "右のハンドル",
-        ResizeHandle::BottomRight => "右下のハンドル",
-        ResizeHandle::Bottom => "下のハンドル",
-        ResizeHandle::BottomLeft => "左下のハンドル",
-        ResizeHandle::Left => "左のハンドル",
+        ResizeHandle::TopLeft => t!("handle-top-left"),
+        ResizeHandle::Top => t!("handle-top"),
+        ResizeHandle::TopRight => t!("handle-top-right"),
+        ResizeHandle::Right => t!("handle-right"),
+        ResizeHandle::BottomRight => t!("handle-bottom-right"),
+        ResizeHandle::Bottom => t!("handle-bottom"),
+        ResizeHandle::BottomLeft => t!("handle-bottom-left"),
+        ResizeHandle::Left => t!("handle-left"),
     }
 }
 
@@ -241,11 +246,10 @@ pub(crate) fn image_view(
     handle: ImageHandle,
     scale: f32,
     layer: i16,
-) -> Element {
+) -> Image {
     image(handle)
         .key(object.id())
         .layer(layer)
-        .a11y_alt("画像")
         .position(
             Position::new_absolute()
                 .left(object.x() as f32 * scale)
@@ -254,7 +258,6 @@ pub(crate) fn image_view(
         .width(Size::px(object.width() as f32 * scale))
         .height(Size::px(object.height() as f32 * scale))
         .aspect_ratio(AspectRatio::None)
-        .into_element()
 }
 
 pub(crate) fn drawing_view(
@@ -262,11 +265,10 @@ pub(crate) fn drawing_view(
     painter: Option<RenderCallback>,
     scale: f32,
     layer: i16,
-) -> Element {
+) -> Rect {
     rect()
         .key(object.id())
         .layer(layer)
-        .a11y_alt("描画オブジェクト")
         .position(
             Position::new_absolute()
                 .left(object.x() as f32 * scale)
@@ -275,7 +277,6 @@ pub(crate) fn drawing_view(
         .width(Size::px(object.width() as f32 * scale))
         .height(Size::px(object.height() as f32 * scale))
         .map(painter, |el, painter| el.background(painter))
-        .into_element()
 }
 
 #[derive(Clone, Default)]
@@ -295,12 +296,11 @@ pub(crate) fn background_image_view(
     sheet: &Sheet,
     handles: &ImageHandles,
     scale: f32,
-) -> Option<Element> {
+) -> Option<Image> {
     let image = sheet.background_image()?;
     let frame = image.frame(sheet.size());
     Some(
         self::image(handles.of_background(image))
-            .a11y_alt("背景画像")
             .layer(0)
             .position(
                 Position::new_absolute()
@@ -309,8 +309,7 @@ pub(crate) fn background_image_view(
             )
             .width(Size::px(frame.width as f32 * scale))
             .height(Size::px(frame.height as f32 * scale))
-            .aspect_ratio(AspectRatio::None)
-            .into_element(),
+            .aspect_ratio(AspectRatio::None),
     )
 }
 

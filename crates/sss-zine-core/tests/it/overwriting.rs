@@ -281,7 +281,7 @@ fn pressing_save_without_a_file_asks_where_to_save() {
     assert_eq!(
         effects,
         [Effect::Screen(ScreenEffect::AskSavePath {
-            default_name: "無題.zine".to_owned()
+            default_name: None
         })]
     );
 }

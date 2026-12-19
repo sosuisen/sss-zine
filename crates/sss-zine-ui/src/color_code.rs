@@ -1,16 +1,14 @@
 use color_picker::is_field_key;
-use freya::prelude::*;
+use freya::{i18n::t, prelude::*};
 use sss_zine_core::{RgbColor, RgbColorError};
 
 use crate::sample_width::{FIELD_SIDE_PADDING, hidden_label, widest_sample_space};
 
-pub(crate) const COLOR_CODE: &str = "色のコード";
-const COLOR_CODE_REASON: &str = "色のコードは、「#RRGGBB」か「RRGGBB」の形で入力してください。";
 const MAX_LENGTH: usize = 7;
 const HEX_DIGITS: &str = "0123456789ABCDEFabcdef";
 
 pub(crate) fn color_code_field(
-    name: &'static str,
+    name: impl Into<String>,
     value: State<String>,
     focus: AccessibilityId,
     shown: State<bool>,
@@ -21,7 +19,7 @@ pub(crate) fn color_code_field(
 }
 
 pub(crate) fn color_code_field_when(
-    name: &'static str,
+    name: impl Into<String>,
     mut value: State<String>,
     (focus, shown, enabled): (AccessibilityId, State<bool>, bool),
     on_valid: impl Fn(RgbColor) + 'static,
@@ -40,7 +38,7 @@ pub(crate) fn color_code_field_when(
     });
     rect()
         .a11y_role(AccessibilityRole::Group)
-        .a11y_alt(name)
+        .a11y_alt(name.into())
         .child(widest_sample_space(
             width,
             FIELD_SIDE_PADDING,
@@ -70,8 +68,12 @@ fn sample_codes() -> impl Iterator<Item = Element> {
     })
 }
 
-pub(crate) fn invalid_color_code_text() -> &'static str {
-    COLOR_CODE_REASON
+pub(crate) fn color_code_name() -> String {
+    t!("color-code")
+}
+
+pub(crate) fn invalid_color_code_text() -> String {
+    t!("color-code-reason")
 }
 
 pub(crate) fn use_apply_on_blur<const N: usize>(

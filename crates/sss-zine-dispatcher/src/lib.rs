@@ -44,18 +44,37 @@ impl Store {
 #[derive(Debug, Clone)]
 pub struct Dispatcher {
     infra: Infra,
+    os_language: Option<String>,
 }
 
 impl Dispatcher {
     /// Returns the dispatcher that hands the effects to `infra`.
     pub fn new(infra: Infra) -> Self {
-        Self { infra }
+        Self {
+            infra,
+            os_language: None,
+        }
+    }
+
+    /// Returns the dispatcher that tells the model the language of the OS at the start, such
+    /// as `ja-JP`. Without it, the model starts as if the language of the OS cannot be read.
+    #[must_use]
+    pub fn with_os_language(self, os_language: Option<String>) -> Self {
+        Self {
+            os_language,
+            ..self
+        }
     }
 
     /// Returns the store of the app that starts: it has the settings and the drawing functions.
     pub fn start(&self) -> Store {
         let mut store = Store::new(&self.infra);
-        self.dispatch(&mut store, Event::Started);
+        self.dispatch(
+            &mut store,
+            Event::Started {
+                os_language: self.os_language.clone(),
+            },
+        );
         store
     }
 

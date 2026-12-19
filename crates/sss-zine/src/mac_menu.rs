@@ -3,7 +3,7 @@
 //! The menu bar takes the place of the file menu of the window. The items of the file menu
 //! go to the screen through [`MenuBar`].
 
-use std::sync::Arc;
+use std::{cell::RefCell, sync::Arc};
 
 use freya::{
     prelude::*,
@@ -12,13 +12,12 @@ use freya::{
 use muda::{
     AboutMetadata, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu, accelerator::Accelerator,
 };
-use sss_zine_ui::{MenuBar, MenuCommand};
+use sss_zine_core::Language;
+use sss_zine_ui::{MenuBar, MenuCommand, MenuTexts, menu_texts};
 
 const APP_NAME: &str = "sss-zine";
-const FILE: &str = "ファイル";
 const QUIT_KEY: &str = "CmdOrCtrl+Q";
 const SAVE_KEY: &str = "CmdOrCtrl+S";
-const SETTINGS: &str = "設定...";
 const SETTINGS_KEY: &str = "CmdOrCtrl+Comma";
 const FILE_ITEMS: [MenuCommand; 4] = [
     MenuCommand::New,
@@ -27,16 +26,62 @@ const FILE_ITEMS: [MenuCommand; 4] = [
     MenuCommand::SaveAs,
 ];
 
-/// Returns `config` with the menu bar of macOS, and the menu that must live while the app runs.
+thread_local! {
+    static ITEMS: RefCell<Option<Items>> = const { RefCell::new(None) };
+}
+
+struct Items {
+    file: Submenu,
+    about: PredefinedMenuItem,
+    settings: MenuItem,
+    services: PredefinedMenuItem,
+    hide: PredefinedMenuItem,
+    hide_others: PredefinedMenuItem,
+    show_all: PredefinedMenuItem,
+    quit: MenuItem,
+    file_items: Vec<(MenuCommand, MenuItem)>,
+}
+
+impl Items {
+    fn show(&self, texts: &MenuTexts) {
+        self.file.set_text(&texts.file);
+        self.about.set_text(&texts.about);
+        self.settings.set_text(&texts.settings);
+        self.services.set_text(&texts.services);
+        self.hide.set_text(&texts.hide);
+        self.hide_others.set_text(&texts.hide_others);
+        self.show_all.set_text(&texts.show_all);
+        self.quit.set_text(&texts.quit);
+        for (command, item) in &self.file_items {
+            item.set_text(texts.command(*command));
+        }
+    }
+}
+
+/// Returns `config` with the menu bar of macOS in `language`, and the menu that must live
+/// while the app runs.
 ///
 /// The default menu of winit is turned off. Its quit item ends the app without asking about
-/// unsaved changes.
-pub(crate) fn with_menu_bar(config: LaunchConfig, menu_bar: MenuBar) -> (LaunchConfig, Menu) {
+/// unsaved changes. When the screen changes its language, the menu bar follows it.
+pub(crate) fn with_menu_bar(
+    config: LaunchConfig,
+    menu_bar: MenuBar,
+    language: Language,
+) -> (LaunchConfig, Menu) {
     let event_loop = EventLoop::<NativeEvent>::with_user_event()
         .with_default_menu(false)
         .build()
         .expect("the event loop of the window is made once, at the start");
-    let menu = menu();
+    let (menu, items) = menu(&menu_texts(language));
+    ITEMS.with_borrow_mut(|kept| *kept = Some(items));
+    menu_bar.on_language(|language| {
+        let texts = menu_texts(language);
+        ITEMS.with_borrow(|items| {
+            if let Some(items) = items {
+                items.show(&texts);
+            }
+        });
+    });
     menu.init_for_nsapp();
     MenuEvent::set_event_handler(Some(Arc::new(move |event: MenuEvent| {
         if let Some(command) = command_of(event.id.as_ref()) {
@@ -46,43 +91,62 @@ pub(crate) fn with_menu_bar(config: LaunchConfig, menu_bar: MenuBar) -> (LaunchC
     (config.with_event_loop(event_loop), menu)
 }
 
-fn menu() -> Menu {
+fn menu(texts: &MenuTexts) -> (Menu, Items) {
     let separator = PredefinedMenuItem::separator();
-    let quit = item(
-        MenuCommand::Quit,
-        &format!("{APP_NAME}を終了"),
-        Some(QUIT_KEY),
+    let quit = item(MenuCommand::Quit, &texts.quit, Some(QUIT_KEY));
+    let settings = item(
+        MenuCommand::AppSettings,
+        &texts.settings,
+        Some(SETTINGS_KEY),
     );
-    let settings = item(MenuCommand::AppSettings, SETTINGS, Some(SETTINGS_KEY));
+    let about = PredefinedMenuItem::about(Some(&texts.about), Some(AboutMetadata::default()));
+    let services = PredefinedMenuItem::services(Some(&texts.services));
+    let hide = PredefinedMenuItem::hide(Some(&texts.hide));
+    let hide_others = PredefinedMenuItem::hide_others(Some(&texts.hide_others));
+    let show_all = PredefinedMenuItem::show_all(Some(&texts.show_all));
     let app = Submenu::with_items(
         APP_NAME,
         true,
         &[
-            &PredefinedMenuItem::about(
-                Some(&format!("{APP_NAME}について")),
-                Some(AboutMetadata::default()),
-            ),
+            &about,
             &separator,
             &settings,
             &separator,
-            &PredefinedMenuItem::services(Some("サービス")),
+            &services,
             &separator,
-            &PredefinedMenuItem::hide(Some(&format!("{APP_NAME}を隠す"))),
-            &PredefinedMenuItem::hide_others(Some("ほかを隠す")),
-            &PredefinedMenuItem::show_all(Some("すべてを表示")),
+            &hide,
+            &hide_others,
+            &show_all,
             &separator,
             &quit,
         ],
     )
     .expect("the app menu is made from fixed items");
-    let file_items = FILE_ITEMS.map(|command| item(command, command.text(), key_of(command)));
-    let file_items: Vec<&dyn muda::IsMenuItem> = file_items
+    let file_items = FILE_ITEMS.map(|command| {
+        (
+            command,
+            item(command, texts.command(command), key_of(command)),
+        )
+    });
+    let file_entries: Vec<&dyn muda::IsMenuItem> = file_items
         .iter()
-        .map(|item| item as &dyn muda::IsMenuItem)
+        .map(|(_, item)| item as &dyn muda::IsMenuItem)
         .collect();
-    let file = Submenu::with_items(FILE, true, &file_items)
+    let file = Submenu::with_items(&texts.file, true, &file_entries)
         .expect("the file menu is made from fixed items");
-    Menu::with_items(&[&app, &file]).expect("the menu bar is made from fixed menus")
+    let menu = Menu::with_items(&[&app, &file]).expect("the menu bar is made from fixed menus");
+    let items = Items {
+        file,
+        about,
+        settings,
+        services,
+        hide,
+        hide_others,
+        show_all,
+        quit,
+        file_items: file_items.into(),
+    };
+    (menu, items)
 }
 
 fn key_of(command: MenuCommand) -> Option<&'static str> {

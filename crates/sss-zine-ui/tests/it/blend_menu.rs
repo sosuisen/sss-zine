@@ -4,6 +4,7 @@ use tempfile::TempDir;
 
 use super::format_dialog::drag;
 use super::format_spacing::input;
+use super::language::{in_each_language, tr};
 use super::object_opacity::{
     BACK, Kind, LOWER, UPPER, assert_near_color, file_with_look, opened, sheet_colors,
 };
@@ -18,6 +19,7 @@ use super::waiting::settle;
 
 const OPACITY: &str = "不透明度";
 const NAMES: [&str; 3] = ["通常", "乗算", "スクリーン"];
+const ENGLISH_NAMES: [&str; 3] = ["Normal", "Multiply", "Screen"];
 const CURRENT_ROW_COLOR: [u8; 3] = [210, 230, 255];
 
 struct Menu {
@@ -33,7 +35,8 @@ fn blend_menu(runner: &TestingRunner) -> Menu {
             let builder = &element.accessibility().builder;
             let area = area_of(&node);
             let shown = builder.label().unwrap_or_default();
-            let is_blend = shown.is_empty() || NAMES.contains(&shown);
+            let is_blend =
+                shown.is_empty() || NAMES.contains(&shown) || ENGLISH_NAMES.contains(&shown);
             (builder.role() == AccessibilityRole::ComboBox
                 && is_blend
                 && panel.contains(area.center()))
@@ -131,22 +134,25 @@ fn blend_menu_is_as_tall_as_the_opacity_field() {
     );
 }
 
-// メニューの幅は、いちばん幅の広い名前の「スクリーン」の文字の幅に、左右の余白の10pxずつを足して、小数を切り上げた幅である。「スクリーン」は、左右の余白を残して、切れずにメニューに収まる。
+// メニューの幅は、いちばん幅の広い名前（日本語では「スクリーン」、英語では「Multiply」）の文字の幅に、左右の余白の10pxずつを足して、小数を切り上げた幅である。その名前は、どちらの言語でも、左右の余白を残して、切れずにメニューに収まる。
 #[test]
-fn blend_menu_is_just_wide_enough_for_the_widest_name() {
+fn blend_menu_is_just_wide_enough_for_the_widest_name_in_each_language() {
+    in_each_language(check_that_the_blend_menu_fits_the_widest_name);
+}
+
+fn check_that_the_blend_menu_fits_the_widest_name() {
     let dir = TempDir::new().unwrap();
-    let mut runner = opened_with(&dir, Kind::Image, "screen");
+    let mut runner = opened_with(&dir, Kind::Image, tr("screen", "multiply"));
     click_item(&mut runner, 0);
+    let widest = tr("スクリーン", "Multiply");
 
     let menu = blend_menu(&runner);
 
-    assert_eq!(menu.shown, "スクリーン");
+    assert_eq!(menu.shown, widest);
     let name = runner
         .find_many(|node, element| {
             Label::try_downcast(element)
-                .filter(|label| {
-                    label.text == "スクリーン" && !label.accessibility.builder.is_hidden()
-                })
+                .filter(|label| label.text == widest && !label.accessibility.builder.is_hidden())
                 .map(|_| area_of(&node))
         })
         .into_iter()

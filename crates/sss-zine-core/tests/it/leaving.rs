@@ -228,7 +228,7 @@ fn asking_for_the_destination(leave: Leave) -> Model {
     assert_eq!(
         effects,
         [Effect::Screen(ScreenEffect::AskSavePath {
-            default_name: "無題.zine".to_owned()
+            default_name: None
         })]
     );
     model

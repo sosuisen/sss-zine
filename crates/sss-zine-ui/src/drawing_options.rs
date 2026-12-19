@@ -1,6 +1,6 @@
 use color_picker::{ColorPanel, is_field_key, use_shown_text};
 use drawing_function_api::{ChoiceItem, Field, FieldType, Value};
-use freya::prelude::*;
+use freya::{i18n::t, prelude::*};
 use sss_zine_core::{
     DrawFailure, DrawingObject, DrawingPanel, DrawingSelectedEvent, Model, ObjectId, RgbColor,
     Selection,
@@ -11,6 +11,7 @@ use crate::{
     FileDialogs,
     drawing_menu::{drawing_name, function_of},
     floating_dialog::{DialogPlace, floating_dialog},
+    language::color_picker_texts,
     object_options::ObjectOptions,
     objects::SELECTION_COLOR,
     random_number,
@@ -18,18 +19,12 @@ use crate::{
     send_to_drawing,
 };
 
-const TITLE: &str = "描画オプション";
 const WIDTH: f32 = 300.;
-const RANDOM: &str = "ランダム";
 const ROW_HEIGHT: f32 = 28.;
 const SHOWN_ROWS: usize = 6;
 const RANGE_SPACING: f32 = 8.;
 const RANGE_SIZE: f32 = 13.;
 const RANGE_COLOR: (u8, u8, u8) = (110, 110, 110);
-const COULD_NOT_DRAW: &str = "描けませんでした";
-const MISSING: &str = "プラグインが見つかりません";
-const UNUSABLE: &str = "使えないプラグインです";
-const INCOMPATIBLE: &str = "互換性がありません";
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct DrawingTarget {
@@ -76,7 +71,7 @@ impl Component for DrawingOptionsDialog {
         let store_ref = target.store.read();
         let model = store_ref.model();
         floating_dialog(
-            TITLE,
+            t!("drawing-options"),
             place,
             self.options,
             rect().maybe_child(content(model, target, self.is_modal)),
@@ -266,11 +261,11 @@ fn choice(items: &[ChoiceItem], value: &Value, sender: &ValueSender) -> ScrollVi
         .children(rows)
 }
 
-fn reason(panel: &DrawingPanel) -> Option<&'static str> {
+fn reason(panel: &DrawingPanel) -> Option<String> {
     match panel {
-        DrawingPanel::Missing => Some(MISSING),
-        DrawingPanel::Unusable => Some(UNUSABLE),
-        DrawingPanel::Incompatible => Some(INCOMPATIBLE),
+        DrawingPanel::Missing => Some(t!("plugin-missing")),
+        DrawingPanel::Unusable => Some(t!("plugin-unusable-short")),
+        DrawingPanel::Incompatible => Some(t!("plugin-incompatible")),
         DrawingPanel::Fields(_) => None,
     }
 }
@@ -285,7 +280,7 @@ fn panel_errors(panel: &DrawingPanel) -> Vec<Element> {
             .filter(|error| !fields.fields.iter().any(|field| field.name == error.name))
             .map(|error| error_label(&error.message))
             .collect(),
-        Some(DrawFailure::Failed) => vec![error_label(COULD_NOT_DRAW)],
+        Some(DrawFailure::Failed) => vec![error_label(&t!("could-not-draw"))],
         None => Vec::new(),
     }
 }
@@ -312,7 +307,7 @@ fn error_label(message: &str) -> Element {
 fn random_button(sender: ValueSender) -> Button {
     Button::new()
         .on_press(move |_| sender.send(Value::Seed(random_number())))
-        .child(RANDOM)
+        .child(t!("random"))
 }
 
 fn color(key: (ObjectId, bool), name: &str, value: &Value, sender: ValueSender) -> Rect {
@@ -325,10 +320,14 @@ fn color(key: (ObjectId, bool), name: &str, value: &Value, sender: ValueSender) 
         .a11y_role(AccessibilityRole::Button)
         .a11y_alt(name.to_owned())
         .child(
-            ColorPanel::new(color_of(shown), move |picked: Color| {
-                let picked = rgb_of(picked);
-                sender.send(Value::Color(picked.to_hex()[1..].to_uppercase()));
-            })
+            ColorPanel::new(
+                color_of(shown),
+                color_picker_texts(),
+                move |picked: Color| {
+                    let picked = rgb_of(picked);
+                    sender.send(Value::Color(picked.to_hex()[1..].to_uppercase()));
+                },
+            )
             .key(key),
         )
 }

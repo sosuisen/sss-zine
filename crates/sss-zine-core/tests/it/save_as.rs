@@ -5,21 +5,21 @@ use sss_zine_core::{Effect, Event, Model, ScreenEffect};
 use super::overwriting::{saved_as, saved_model};
 use super::saving::{model_with_image_and_selected_text, written};
 
-fn asked_name(effects: &[Effect]) -> String {
+fn asked_name(effects: &[Effect]) -> Option<String> {
     let [Effect::Screen(ScreenEffect::AskSavePath { default_name })] = effects else {
         panic!("{effects:?}");
     };
     default_name.clone()
 }
 
-// 開いているファイルがないときに「別名で保存...」を押すと、既定の名前で保存先を尋ねる。
+// 開いているファイルがないときに「別名で保存...」を押すと、名前を決めずに保存先を尋ねる。既定の名前は、画面が言語に合わせて作る。
 #[test]
-fn save_as_without_a_file_asks_with_the_default_name() {
+fn save_as_without_a_file_asks_without_a_name() {
     let mut model = model_with_image_and_selected_text();
 
     let effects = model.handle(Event::SaveAsPressed);
 
-    assert_eq!(asked_name(&effects), "無題.zine");
+    assert_eq!(asked_name(&effects), None);
 }
 
 // 開いているファイルがあるときに「別名で保存...」を押すと、上書きせず、そのファイルの名前で保存先を尋ねる。
@@ -31,7 +31,7 @@ fn save_as_with_an_open_file_asks_with_its_name() {
 
     let effects = model.handle(Event::SaveAsPressed);
 
-    assert_eq!(asked_name(&effects), "sample.zine");
+    assert_eq!(asked_name(&effects).as_deref(), Some("sample.zine"));
 }
 
 // 保存していない変更がなくても、「別名で保存...」は保存先を尋ねる。
@@ -41,7 +41,7 @@ fn save_as_without_unsaved_changes_asks_where_to_save() {
 
     let effects = model.handle(Event::SaveAsPressed);
 
-    assert_eq!(asked_name(&effects), "sample.zine");
+    assert_eq!(asked_name(&effects).as_deref(), Some("sample.zine"));
 }
 
 // 「別名で保存...」で書けたファイルが、開いているファイルになり、次の「保存」はそのファイルに上書きする。

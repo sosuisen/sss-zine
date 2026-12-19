@@ -266,7 +266,7 @@ fn typed_width_becomes_the_width_of_the_sheet() {
     assert!(has_sheet_size(&runner, 11920, 1684));
 }
 
-// 入力が台紙サイズとして正しくないとき、その理由が表示され、「作成」を押しても台紙は作られない。1192の後ろに00を打つと、横は上限を超える。
+// 入力が台紙サイズとして正しくないとき、その理由が表示され、「作成」を押しても台紙は作られず、その大きさは設定に書かれない。1192の後ろに00を打つと、横は上限を超える。
 #[test]
 fn create_button_does_nothing_while_the_input_is_not_a_sheet_size() {
     let dir = TempDir::new().unwrap();
@@ -277,7 +277,8 @@ fn create_button_does_nothing_while_the_input_is_not_a_sheet_size() {
     click_label(&mut runner, CREATE);
 
     assert!(has_label(&runner, DIALOG_TITLE));
-    assert!(!dir.path().join("settings.json").exists());
+    let settings = std::fs::read_to_string(dir.path().join("settings.json")).unwrap_or_default();
+    assert!(!settings.contains("119200"), "{settings}");
 }
 
 // 入力が正しい間は、正しくない理由は表示されない。

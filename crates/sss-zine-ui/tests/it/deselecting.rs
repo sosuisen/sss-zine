@@ -2,6 +2,7 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
+use super::language::{in_each_language, tr};
 use super::selection::frame_areas;
 use super::sheet_view::{Area, area_of, drop_files, label_area, plain_png, show_sheet};
 use super::text::{add_sample_text, labelled_areas};
@@ -76,19 +77,27 @@ fn shown_texts(runner: &TestingRunner) -> Vec<ShownText> {
     })
 }
 
-// オブジェクトパネルのいちばん上の行では、左から、「オブジェクト」のラベル、「オプション」、「複製」、「選択解除」のボタンが、同じ行に並ぶ。4つは重ならず、最小の窓（800×600）でも、パネルの中に収まる。
+// オブジェクトパネルのいちばん上の行では、左から、「オブジェクト」のラベル、「オプション」、「複製」、「選択解除」のボタンが、同じ行に並ぶ。4つは重ならず、最小の窓（800×600）でも、パネルの中に収まる。日本語でも英語でも同じである。
 #[test]
-fn top_row_of_the_panel_holds_the_label_and_the_options_duplicate_and_deselect_buttons() {
+fn top_row_of_the_panel_holds_the_label_and_the_three_buttons_in_each_language() {
+    in_each_language(check_the_top_row_of_the_panel);
+}
+
+fn check_the_top_row_of_the_panel() {
     let dir = TempDir::new().unwrap();
 
     let runner = show_sheet(dir.path(), (800., 600.), (600, 400));
 
-    let panel = labelled_areas(&runner, PANEL)[0];
-    let title = label_area(&runner, |text| text == OBJECTS).expect("missing the label");
-    let options = button(&runner, OPTIONS).area;
-    let duplicate = button(&runner, DUPLICATE).area;
-    let deselect = button(&runner, DESELECT).area;
-    let empty = label_area(&runner, |text| text == "オブジェクトはありません").unwrap();
+    let panel = labelled_areas(&runner, tr(PANEL, "Object panel"))[0];
+    let title =
+        label_area(&runner, |text| text == tr(OBJECTS, "Objects")).expect("missing the label");
+    let options = button(&runner, tr(OPTIONS, "Options")).area;
+    let duplicate = button(&runner, tr(DUPLICATE, "Duplicate")).area;
+    let deselect = button(&runner, tr(DESELECT, "Deselect")).area;
+    let empty = label_area(&runner, |text| {
+        text == tr("オブジェクトはありません", "No objects")
+    })
+    .unwrap();
     assert!(panel.left <= title.left, "{title:?} {panel:?}");
     assert!(
         title.left - panel.left < deselect.width,

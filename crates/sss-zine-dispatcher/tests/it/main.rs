@@ -253,12 +253,7 @@ fn screen_effect_goes_back_to_the_caller() {
 
     let effects = dispatcher.dispatch(&mut store, Event::SavePressed);
 
-    assert_eq!(
-        effects,
-        [ScreenEffect::AskSavePath {
-            default_name: "無題.zine".to_owned()
-        }]
-    );
+    assert_eq!(effects, [ScreenEffect::AskSavePath { default_name: None }]);
     let files: Vec<_> = fs::read_dir(dir.path())
         .unwrap()
         .map(|entry| entry.unwrap().file_name())
@@ -343,12 +338,7 @@ fn export_effects_of_the_screen_go_back_to_the_caller() {
     let asked = dispatcher.dispatch(&mut store, Event::ExportPressed);
     let drawn = dispatcher.dispatch(&mut store, Event::ExportPathChosen(path.clone()));
 
-    assert_eq!(
-        asked,
-        [ScreenEffect::AskExportPath {
-            default_name: "無題.png".to_owned()
-        }]
-    );
+    assert_eq!(asked, [ScreenEffect::AskExportPath]);
     let sheet = store.model().sheet().unwrap().clone();
     assert_eq!(drawn, [ScreenEffect::DrawSheetPng { sheet, path }]);
     assert_eq!(file_names(dir.path()), ["settings.json"]);
@@ -665,4 +655,16 @@ fn failed_save_before_quitting_returns_no_exit() {
     assert_eq!(effects, []);
     assert!(store.model().sheet().is_some());
     assert!(store.model().has_save_failed());
+}
+
+// OSの言語を渡して起動すると、コアは、その言語で始まる。設定に言語がないときである。
+#[test]
+fn os_language_reaches_the_model_at_the_start() {
+    let dir = TempDir::new().unwrap();
+
+    let store = Dispatcher::new(Infra::new(dir.path()))
+        .with_os_language(Some("ja-JP".to_owned()))
+        .start();
+
+    assert_eq!(store.model().language(), sss_zine_core::Language::Japanese);
 }

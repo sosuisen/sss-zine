@@ -14,6 +14,7 @@ mod extension;
 mod font_size;
 mod hundredths;
 mod image_object;
+mod language;
 mod letter_spacing;
 mod line_height;
 mod model;
@@ -49,6 +50,7 @@ pub use event::{
 pub use extension::PNG_EXTENSION;
 pub use font_size::{FontSize, FontSizeError};
 pub use image_object::{ImageObject, ObjectId};
+pub use language::Language;
 pub use letter_spacing::{LetterSpacing, LetterSpacingError};
 pub use line_height::{LineHeight, LineHeightError};
 pub use model::{
@@ -63,7 +65,9 @@ pub use rotation::{Rotation, RotationError};
 pub use scroll::{ScrollAxis, ScrollBar};
 pub use settings::COLOR_HISTORY_LIMIT;
 pub use sheet::{DropSide, Sheet};
-pub use sheet_size::{SHEET_SIZE_PRESETS, SheetSize, SheetSizeError, SheetSizePreset};
+pub use sheet_size::{
+    SHEET_SIZE_PRESETS, SheetSize, SheetSizeError, SheetSizePreset, SheetSizePresetKind,
+};
 pub use text_format::TextAlign;
 pub use text_object::TextObject;
 pub use text_shadow::{ShadowBlur, ShadowBlurError, ShadowOffset, ShadowOffsetError, TextShadow};
