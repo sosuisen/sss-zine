@@ -1,9 +1,10 @@
+use freya::prelude::CursorIcon;
 use freya_testing::prelude::*;
 use image::DynamicImage;
 
 use tempfile::TempDir;
 
-use super::dragging::drag;
+use super::dragging::{drag, point};
 use super::exporting::export;
 use super::object_opacity::{
     KINDS, Kind, LOWER, OVER_LOWER, UPPER, assert_near_color, file_with_look, opened, rendered,
@@ -95,4 +96,18 @@ fn dragging_inside_the_selected_hidden_text_moves_it() {
     let after = frame_areas(&runner)[0];
     assert_near(after.left, before.left + 40.);
     assert_near(after.top, before.top + 30.);
+}
+
+// 選択されている非表示のテキストオブジェクトの枠の中では、カーソルは文字を打つ形にならない。
+#[test]
+fn cursor_inside_the_selected_hidden_text_is_not_for_typing() {
+    let dir = TempDir::new().unwrap();
+    let file = file_with_look(dir.path(), Kind::Text, r#""visible": false"#);
+    let mut runner = opened(&dir, file, &FakeDialog::default());
+    click_item(&mut runner, 0);
+    let center = frame_areas(&runner)[0].center();
+
+    runner.move_cursor(point(center));
+
+    assert_ne!(runner.cursor_icon(), CursorIcon::Text);
 }
