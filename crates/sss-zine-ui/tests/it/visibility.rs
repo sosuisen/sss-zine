@@ -11,6 +11,7 @@ use super::object_opacity::{
     top_color,
 };
 use super::saving::FakeDialog;
+use super::scrolling::send_space;
 use super::selection::{click_item, frame_areas};
 use super::sheet_view::{assert_near, sheet_area};
 use super::text::{click, items, labelled_areas};
@@ -110,4 +111,18 @@ fn cursor_inside_the_selected_hidden_text_is_not_for_typing() {
     runner.move_cursor(point(center));
 
     assert_ne!(runner.cursor_icon(), CursorIcon::Text);
+}
+
+// 非表示のテキストオブジェクトを選んでいても、スペースキーを押している間は、台紙の上のカーソルが手の形になる。見えない文字には、スペースを打てないためである。
+#[test]
+fn space_key_turns_the_cursor_into_a_hand_while_a_hidden_text_is_selected() {
+    let dir = TempDir::new().unwrap();
+    let file = file_with_look(dir.path(), Kind::Text, r#""visible": false"#);
+    let mut runner = opened(&dir, file, &FakeDialog::default());
+    click_item(&mut runner, 0);
+    runner.move_cursor(point(sheet_area(&runner).center()));
+
+    send_space(&mut runner, KeyboardEventName::KeyDown);
+
+    assert_eq!(runner.cursor_icon(), CursorIcon::Grab);
 }
