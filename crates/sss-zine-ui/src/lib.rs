@@ -288,6 +288,7 @@ fn close_requested(mut store: State<Store>, dispatcher: State<Dispatcher>) -> Cl
 }
 
 // The panel has a place for each color of the history that the model keeps.
+const UNTITLED_SAVE: &str = "無題.zine";
 const _: () = assert!(color_picker::HISTORY_LIMIT == sss_zine_core::COLOR_HISTORY_LIMIT);
 
 fn provide_color_history(store: State<Store>, dispatcher: State<Dispatcher>) {
@@ -382,7 +383,9 @@ fn run_screen_effects(
                 store,
                 dispatcher,
                 dialogs,
-                dialogs.peek().ask_save_path(default_name),
+                dialogs
+                    .peek()
+                    .ask_save_path(default_name.unwrap_or_else(|| UNTITLED_SAVE.to_owned())),
                 ModelEvent::SavePathChosen,
                 ModelEvent::SaveCancelled,
             ),
