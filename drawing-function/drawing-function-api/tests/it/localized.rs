@@ -65,3 +65,16 @@ fn picks_the_earlier_text_of_a_repeated_language() {
     assert_eq!(localized_text(&label, "ja"), Some("大きさ"));
     assert_eq!(localized_text(&label, "fr"), Some("Size"));
 }
+
+// タグは大文字と小文字を区別せずに比べる。`JA`と`Ja-JP`は`ja`と、`EN`は`en`と同じに扱う。
+#[test]
+fn compares_tags_without_case() {
+    let list = texts(&[("Ja-JP", "日本語"), ("EN", "English")]);
+
+    assert_eq!(localized_text(&list, "ja"), Some("日本語"));
+    assert_eq!(localized_text(&list, "fr"), Some("English"));
+    assert_eq!(
+        localized_text(&texts(&[("JA", "日本語")]), "ja-jp"),
+        Some("日本語")
+    );
+}

@@ -66,3 +66,18 @@ fn a_plain_text_is_english_and_an_empty_message_has_no_text() {
     );
     assert_eq!(Invalid::general(Message::new()).errors()[0].message, []);
 }
+
+// 組み立てた文字列（`String`と`&String`）も、英語の文として受け取る。
+#[test]
+fn built_strings_are_english_messages() {
+    let count = 3;
+    let owned = Invalid::general(format!("At most {count}."));
+    let borrowed = Invalid::field("count", &format!("At most {count}."));
+
+    for invalid in [owned, borrowed] {
+        assert_eq!(
+            invalid.errors()[0].message,
+            [Localized::new("en", "At most 3.")]
+        );
+    }
+}
