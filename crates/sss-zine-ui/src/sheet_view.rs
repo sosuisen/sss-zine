@@ -522,7 +522,7 @@ impl SheetViewState {
             return false;
         };
         match (object, model_ref.scale()) {
-            (Object::Text(text), Some(scale)) => {
+            (Object::Text(text), Some(scale)) if object.is_visible() => {
                 let location = text_location(object, point, scale);
                 let height = text_area_height(object, self.editing.shown_height(text.id()), scale);
                 let is_inside = (0. ..object.width() as f32 * scale).contains(&location.0)
@@ -1058,13 +1058,13 @@ fn sheet_rect(
         .maybe_child(view.framed_object(model).map(|object| {
             let frame = selection_frame(object, scale, object_layer(sheet.objects().len()));
             let frame = match object {
-                Object::Text(text) => {
+                Object::Text(text) if object.is_visible() => {
                     let focus = text_focuses.of(text.id());
                     frame
                         .cursor(CursorIcon::Text)
                         .on_pointer_down(move |_| focus.request_focus())
                 }
-                Object::Image(_) | Object::Drawing(_) => frame,
+                _ => frame,
             };
             with_look(
                 frame.into_element(),
