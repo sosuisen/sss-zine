@@ -1,7 +1,11 @@
-use std::{cell::Cell, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
 
 use freya_testing::prelude::*;
-use sss_zine_ui::{AppExit, MenuBar, MenuCommand};
+use sss_zine_core::Language;
+use sss_zine_ui::{AppExit, MenuBar, MenuCommand, menu_texts};
 use tempfile::TempDir;
 
 use super::color_panel::panel_area;
@@ -300,4 +304,43 @@ fn background_color_panel_closes_when_quit_asks_over_the_settings_dialog() {
 
     assert!(has_question(&runner));
     assert!(panel_area(&runner).is_none());
+}
+
+// メニューバーの文字は、言語ごとに、同じ訳のファイルから作られる。
+#[test]
+fn menu_bar_texts_follow_the_language() {
+    let english = menu_texts(Language::English);
+    let japanese = menu_texts(Language::Japanese);
+
+    assert_eq!(english.file, "File");
+    assert_eq!(english.about, "About sss-zine");
+    assert_eq!(english.settings, "Settings...");
+    assert_eq!(english.quit, "Quit sss-zine");
+    assert_eq!(english.command(MenuCommand::SaveAs), "Save as...");
+    assert_eq!(japanese.file, "ファイル");
+    assert_eq!(japanese.about, "sss-zineについて");
+    assert_eq!(japanese.settings, "設定...");
+    assert_eq!(japanese.quit, "sss-zineを終了");
+    assert_eq!(japanese.command(MenuCommand::SaveAs), "別名で保存...");
+}
+
+// アプリの設定で言語を選ぶと、メニューバーに、その言語が知らされる。
+#[test]
+fn chosen_language_is_told_to_the_menu_bar() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::default();
+    let menu_bar = MenuBar::new();
+    let told = Rc::new(RefCell::new(Vec::new()));
+    menu_bar.on_language({
+        let told = told.clone();
+        move |language| told.borrow_mut().push(language)
+    });
+    let mut runner = start(&dir, &dialog, &menu_bar);
+    told.borrow_mut().clear();
+
+    press(&mut runner, &menu_bar, MenuCommand::AppSettings);
+    let english = label_area(&runner, |label| label == "English").unwrap();
+    click(&mut runner, english.center());
+
+    assert_eq!(*told.borrow(), [Language::English]);
 }
