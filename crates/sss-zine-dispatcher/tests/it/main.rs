@@ -656,3 +656,15 @@ fn failed_save_before_quitting_returns_no_exit() {
     assert!(store.model().sheet().is_some());
     assert!(store.model().has_save_failed());
 }
+
+// OSの言語を渡して起動すると、コアは、その言語で始まる。設定に言語がないときである。
+#[test]
+fn os_language_reaches_the_model_at_the_start() {
+    let dir = TempDir::new().unwrap();
+
+    let store = Dispatcher::new(Infra::new(dir.path()))
+        .with_os_language(Some("ja-JP".to_owned()))
+        .start();
+
+    assert_eq!(store.model().language(), sss_zine_core::Language::Japanese);
+}
