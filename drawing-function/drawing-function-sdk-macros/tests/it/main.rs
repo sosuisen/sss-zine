@@ -223,6 +223,36 @@ fn a_label_that_is_too_long_points_at_the_text_that_is_too_long() {
     fail(&["label_too_long_in_japanese", "label_empty_and_too_long"]);
 }
 
+// 描画関数の名前と解説は、言語のタグを付けた`en`と`ja`で書ける。ほかの言語、同じ言語の2回、文字のない名前と解説、どれかの言語で空の文字は、コンパイルを止め、誤りの文字を指す。
+#[test]
+fn a_name_and_a_description_take_texts_in_english_and_japanese_once_each_and_not_empty() {
+    fail(&[
+        "function_name_in_an_unknown_language",
+        "function_name_language_twice",
+        "function_name_without_a_text",
+        "function_name_empty_in_japanese",
+        "function_description_in_an_unknown_language",
+        "function_description_without_a_text",
+        "function_description_empty",
+        "function_description_empty_in_japanese",
+    ]);
+}
+
+// 長すぎる名前と解説のエラーは、長すぎる言語の文字を指す。空の文字と長すぎる文字が両方あれば、長すぎる文字を指す。
+#[test]
+fn a_name_or_a_description_that_is_too_long_points_at_the_text_that_is_too_long() {
+    fail(&[
+        "function_name_too_long_in_japanese",
+        "function_description_too_long_in_japanese",
+    ]);
+}
+
+// タグを付けた名前と解説は、書いた順の言語の文字になる。タグのない名前と解説は、英語の文字になる。
+#[test]
+fn tagged_names_and_descriptions_keep_their_order_and_untagged_ones_are_english() {
+    pass(&["names_in_two_languages"]);
+}
+
 // タグを付けたラベルは、書いた順の言語の文字になる。タグのないラベルは、英語の文字になる。
 #[test]
 fn tagged_labels_keep_their_order_and_an_untagged_label_is_english() {
