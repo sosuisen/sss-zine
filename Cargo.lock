@@ -4412,6 +4412,7 @@ dependencies = [
  "color-picker",
  "drawing-function-api",
  "flate2",
+ "fluent",
  "freya",
  "freya-core",
  "freya-skia-safe",
