@@ -92,6 +92,16 @@ record field { name: string, label: list<localized>, %type: field-type }
 record validation-error { name: string, message: list<localized> }
 ```
 
+描画関数の名前と説明も、同じ形にする。
+名前と説明は、WITではなく、プラグインのメタデータ（wasmのカスタムセクションのJSON）にある。
+その`name`と`description`を、文字列から、`language`と`text`を持つオブジェクトの配列に変える。
+
+```json
+{ "api_version": 1,
+  "name": [{ "language": "en", "text": "Star" }, { "language": "ja", "text": "星" }],
+  "description": [{ "language": "en", "text": "Draws a star." }, { "language": "ja", "text": "星を描きます。" }] }
+```
+
 アプリは、リストから、描き手が選んでいる言語の文字を選んで出す。
 その言語の文字がなければ英語の文字を、英語もなければリストの最初の文字を出す。
 タグは、`-`より前の部分で、大文字と小文字を区別せずに比べる。`en-US`は`en`と、`ja-JP`と`JA`は`ja`と同じに扱う。BCP 47の言語のタグは、大文字と小文字を区別しないためである。
@@ -99,6 +109,7 @@ record validation-error { name: string, message: list<localized> }
 
 アプリは、`usage`の結果を確かめるときに、`label`のリストが空のプラグインを拒む。
 コミット`4e579c46`の時点で、`label`が空の文字列のプラグインを拒んでいるのと同じである。
+`name`のリストが空のプラグインも拒む。`description`のリストは空でよく、空なら説明を出さない。
 `message`のリストが空のときは、メッセージを出さない。
 コミット`4e579c46`の時点で、空の文字列のメッセージを出さないのと同じである。
 
@@ -107,7 +118,8 @@ record validation-error { name: string, message: list<localized> }
 そのため、言語を変えても、アプリは`usage`も`draw`も呼び直さない。
 
 SDKの属性は、欄の名前を`#[field(label(en = "...", ja = "..."))]`、選択肢の名前を`#[label(en = "...", ja = "...")]`の形にする。
-言語のタグを付けない`#[field(label = "...")]`と`#[label("...")]`は、英語の文字として読む。
+名前と説明は、`#[drawing_function(name(en = "...", ja = "..."), description(en = "...", ja = "..."))]`の形にする。
+言語のタグを付けない`#[field(label = "...")]`、`#[label("...")]`、`name = "..."`、`description = "..."`は、英語の文字として読む。
 
 WITのパッケージの版（`@1.0.0`）と、描画関数のAPIのバージョンは、1のまま変えない。
 最初のリリースの前で、古い形のプラグインを配った相手がいないためである。
