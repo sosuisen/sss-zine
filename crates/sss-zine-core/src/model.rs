@@ -494,6 +494,10 @@ impl Model {
             Event::SavePressed => return self.ask_save_path(),
             Event::NewSheetSizeChosen(size) => return self.replace_sheet(size),
             Event::SaveAsPressed => return self.ask_save_as_path(),
+            Event::LanguageChosen(language) => {
+                self.language = language;
+                return vec![self.settings_effect()];
+            }
             Event::ShiftKeepsRatioChosen(keeps) => {
                 self.shift_keeps_ratio = keeps;
                 return vec![self.settings_effect()];
