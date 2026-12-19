@@ -1018,36 +1018,43 @@ fn sheet_rect(
         .on_pointer_down(move |event: Event<PointerEventData>| view.on_pointer_down(&event))
         .on_sized(move |event: Event<SizedEventData>| view.on_sheet_sized(&event))
         .maybe_child(background_image_view(sheet, handles, scale))
-        .children(sheet.objects().iter().enumerate().map(|(index, object)| {
-            let layer = object_layer(index);
-            let look = Look::of(object, sheet.size(), scale);
-            match object {
-                Object::Image(image) => {
-                    with_look(image_view(image, handles.of(image), scale, layer), look)
-                }
-                Object::Text(text) => {
-                    let focus = text_focuses.of(text.id());
-                    if selected == Some(text.id()) {
-                        let view = selected_text_view(
-                            text,
-                            object.rotation(),
-                            &view.editing,
-                            scale,
-                            layer,
-                            focus,
-                        );
-                        with_look(view, look)
-                    } else {
-                        with_look(text_view(text, scale, layer, focus).into_element(), look)
+        .children(
+            sheet
+                .objects()
+                .iter()
+                .enumerate()
+                .filter(|(_, object)| object.is_visible())
+                .map(|(index, object)| {
+                    let layer = object_layer(index);
+                    let look = Look::of(object, sheet.size(), scale);
+                    match object {
+                        Object::Image(image) => {
+                            with_look(image_view(image, handles.of(image), scale, layer), look)
+                        }
+                        Object::Text(text) => {
+                            let focus = text_focuses.of(text.id());
+                            if selected == Some(text.id()) {
+                                let view = selected_text_view(
+                                    text,
+                                    object.rotation(),
+                                    &view.editing,
+                                    scale,
+                                    layer,
+                                    focus,
+                                );
+                                with_look(view, look)
+                            } else {
+                                with_look(text_view(text, scale, layer, focus).into_element(), look)
+                            }
+                        }
+                        Object::Drawing(drawing) => {
+                            let painter =
+                                handles.painter_of(drawing, Place::Sheet, BitmapLimit::on_screen());
+                            with_look(drawing_view(drawing, painter, scale, layer), look)
+                        }
                     }
-                }
-                Object::Drawing(drawing) => {
-                    let painter =
-                        handles.painter_of(drawing, Place::Sheet, BitmapLimit::on_screen());
-                    with_look(drawing_view(drawing, painter, scale, layer), look)
-                }
-            }
-        }))
+                }),
+        )
         .maybe_child(view.framed_object(model).map(|object| {
             let frame = selection_frame(object, scale, object_layer(sheet.objects().len()));
             let frame = match object {
