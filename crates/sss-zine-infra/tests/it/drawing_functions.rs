@@ -36,7 +36,7 @@ fn read(infra: &Infra) -> Vec<DrawingFunction> {
     }
 }
 
-// フォルダーを読むと、`drawing-functions`の中の`.wasm`のファイルが、サブフォルダーの中のものも含めて、場所の順に並ぶ。場所は、`/`で区切った相対パスである。各項目は、メタデータのすべての言語の名前と説明を持つ。
+// フォルダーを読むと、`drawing-functions`の中の`.wasm`のファイルが、サブフォルダーの中のものも含めて、場所の順に並ぶ。場所は、`/`で区切った相対パスである。各項目は、メタデータのすべての言語の名前と解説を持つ。
 #[test]
 fn reading_lists_the_plugins_in_the_folder_and_its_subfolders() {
     let dir = TempDir::new().unwrap();
