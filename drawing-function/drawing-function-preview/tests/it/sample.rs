@@ -12,8 +12,11 @@ pub struct Sample {
 }
 
 impl Arguments for Sample {
-    const NAME: &'static [Text] = &[Text::new("en", "見本")];
-    const DESCRIPTION: &'static [Text] = &[Text::new("en", "テストのための描画関数です。")];
+    const NAME: &'static [Text] = &[Text::new("ja", "見本"), Text::new("en", "Sample")];
+    const DESCRIPTION: &'static [Text] = &[
+        Text::new("ja", "テストのための描画関数です。"),
+        Text::new("en", "A drawing function for the tests."),
+    ];
     const PLUGIN_VERSION: u32 = 1;
 
     fn fields() -> Vec<Field> {
