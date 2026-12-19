@@ -3,7 +3,7 @@ use std::sync::LazyLock;
 
 use drawing_function_host::{DrawFailure, Host, UsageFailure};
 use drawing_function_sdk::call::{self, Refusal};
-use drawing_function_sdk::{Arguments, Frame, Localized, Text, ValidationError};
+use drawing_function_sdk::{Arguments, Frame, Localized, ValidationError};
 
 use crate::sample::Sample;
 use crate::values;
@@ -17,26 +17,31 @@ static PLUGIN: LazyLock<Vec<u8>> = LazyLock::new(|| {
     })
 });
 
-fn localized(texts: &[Text]) -> Vec<Localized> {
-    texts
-        .iter()
-        .map(|text| Localized::new(text.language, text.text))
-        .collect()
-}
-
 fn host() -> Host {
     let mut host = Host::new();
     host.load("sample.wasm", &PLUGIN).unwrap();
     host
 }
 
-// SDKで作ったプラグインを、ホストが読み込める。メタデータは、定義した表示名と解説である。
+// SDKで作ったプラグインを、ホストが読み込める。メタデータは、定義した英語と日本語の表示名と解説である。
 #[test]
 fn the_host_loads_a_plugin_made_with_the_sdk_and_reads_its_name_and_description() {
     let metadata = Host::new().load("sample.wasm", &PLUGIN).unwrap();
 
-    assert_eq!(metadata.name, localized(Sample::NAME));
-    assert_eq!(metadata.description, localized(Sample::DESCRIPTION));
+    assert_eq!(
+        metadata.name,
+        [
+            Localized::new("ja", "見本 \"Sample\""),
+            Localized::new("en", "Sample \"見本\""),
+        ]
+    );
+    assert_eq!(
+        metadata.description,
+        [
+            Localized::new("en", "A sample for the tests."),
+            Localized::new("ja", "テスト用の\\見本です。"),
+        ]
+    );
 }
 
 // ホストのusageは、定義したフィールドと、今のプラグインバージョンを返す。
