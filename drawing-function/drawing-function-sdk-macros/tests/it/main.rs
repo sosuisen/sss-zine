@@ -217,6 +217,12 @@ fn a_label_takes_texts_in_english_and_japanese_once_each_and_not_empty() {
     ]);
 }
 
+// 長すぎるラベルのエラーは、長すぎる言語の文字を指す。空の文字と長すぎる文字が両方あれば、長すぎる文字を指す。
+#[test]
+fn a_label_that_is_too_long_points_at_the_text_that_is_too_long() {
+    fail(&["label_too_long_in_japanese", "label_empty_and_too_long"]);
+}
+
 // タグを付けたラベルは、書いた順の言語の文字になる。タグのないラベルは、英語の文字になる。
 #[test]
 fn tagged_labels_keep_their_order_and_an_untagged_label_is_english() {
