@@ -11,27 +11,33 @@ use drawing_function_sdk::{Arguments, Choice, Color, Draw, Frame, Invalid, Seed,
     plugin_version = 2
 )]
 pub struct Sample {
-    #[field(name = "count", label = "数", min = 1, max = 20, default = 5)]
+    #[field(
+        name = "count",
+        label(en = "Count", ja = "数"),
+        min = 1,
+        max = 20,
+        default = 5
+    )]
     pub points: i32,
-    #[field(label = "倍率", min = 0.0, max = 4.0, default = 1.5)]
+    #[field(label(en = "Scale", ja = "倍率"), min = 0.0, max = 4.0, default = 1.5)]
     pub scale: f64,
-    #[field(label = "線", default = Line::Solid)]
+    #[field(label(en = "Line", ja = "線"), default = Line::Solid)]
     pub line: Line,
-    #[field(label = "色", default = "ffcc00")]
+    #[field(label(en = "Fill", ja = "色"), default = "ffcc00")]
     pub fill: Color,
-    #[field(label = "ゆらぎ", default = 7)]
+    #[field(label(en = "Seed", ja = "ゆらぎ"), default = 7)]
     pub seed: Seed,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Choice)]
 pub enum Line {
-    #[label("実線")]
+    #[label(en = "Solid", ja = "実線")]
     #[value("solid")]
     Solid,
-    #[label("破線")]
+    #[label(en = "Dashed", ja = "破線")]
     #[value("dashed")]
     Dashed,
-    #[label("点線")]
+    #[label(en = "Dotted", ja = "点線")]
     Dotted,
 }
 
