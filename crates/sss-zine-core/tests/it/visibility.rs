@@ -1,5 +1,6 @@
-use sss_zine_core::{Event, Model, Object};
+use sss_zine_core::{Event, Model, Object, ObjectId, SelectedEvent, Selection};
 
+use super::images::{drop_at, images_of, model_with_sheet, png};
 use super::opacity::model_with_three_kinds;
 
 fn visibilities(model: &Model) -> Vec<bool> {
@@ -58,4 +59,36 @@ fn changing_the_visibility_of_an_object_that_is_not_on_the_sheet_does_nothing() 
     assert_eq!(effects, []);
     assert_eq!(model.sheet().unwrap(), &sheet);
     assert!(model.has_save_failed());
+}
+
+fn model_with_two_images_on_one_place() -> (Model, Vec<ObjectId>) {
+    let mut model = model_with_sheet();
+    let file = png("sample.png", 20, 10);
+    drop_at(&mut model, &file, 100., 100.);
+    drop_at(&mut model, &file, 100., 100.);
+    let ids = images_of(&model).iter().map(|image| image.id()).collect();
+    (model, ids)
+}
+
+// 非表示のオブジェクトは、台紙の上で押しても選ばれない。その下の表示されているオブジェクトが選ばれる。同じ場所の2枚のうち、上の1枚を非表示にし、選択を外してから押す。
+#[test]
+fn pressing_a_hidden_object_selects_the_visible_object_under_it() {
+    let (mut model, ids) = model_with_two_images_on_one_place();
+    model.handle(Event::VisibilityChanged {
+        id: ids[1],
+        visible: false,
+    });
+    model.handle(Event::ObjectClicked(ids[0]));
+    model
+        .selected_mut()
+        .unwrap()
+        .handle(SelectedEvent::DeselectPressed);
+
+    model.handle(Event::SheetPressed {
+        x: 100.,
+        y: 100.,
+        random: 9,
+    });
+
+    assert_eq!(model.selection(), Selection::ImageSelected(ids[0]));
 }
