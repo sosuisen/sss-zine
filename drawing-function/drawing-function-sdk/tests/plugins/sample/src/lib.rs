@@ -2,7 +2,7 @@
 //!
 //! The tests read this file twice: as a module of the tests, and as a plugin file.
 
-use drawing_function_sdk::{Arguments, Choice, Color, Draw, Frame, Invalid, Seed, export};
+use drawing_function_sdk::{Arguments, Choice, Color, Draw, Frame, Invalid, Message, Seed, export};
 
 #[derive(Arguments)]
 #[drawing_function(
@@ -44,15 +44,21 @@ pub enum Line {
 impl Sample {
     fn check(&self) -> Result<(), Invalid> {
         if self.scale == 0.0 {
-            return Err(Invalid::general("倍率が0では描けません。"));
+            return Err(Invalid::general(
+                Message::new()
+                    .en("The scale cannot be 0.")
+                    .ja("倍率が0では描けません。"),
+            ));
         }
         if self.line == Line::Dashed && self.points > 10 {
-            return Err(
-                Invalid::field(Self::FIELD.points, "破線では10までです。").and(Invalid::field(
-                    Self::FIELD.line,
-                    "数が10を超えるときは実線にします。",
-                )),
-            );
+            let points = Message::new()
+                .en("A dashed line takes 10 at most.")
+                .ja("破線では10までです。");
+            let line = Message::new()
+                .en("Use a solid line above 10.")
+                .ja("数が10を超えるときは実線にします。");
+            return Err(Invalid::field(Self::FIELD.points, points)
+                .and(Invalid::field(Self::FIELD.line, line)));
         }
         Ok(())
     }
