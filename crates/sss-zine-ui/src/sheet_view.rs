@@ -828,7 +828,7 @@ impl SheetViewState {
         if event.code == Code::Space {
             self.moves
                 .is_space_held
-                .set_if_modified(!self.is_text_selected());
+                .set_if_modified(!self.is_shown_text_selected());
         }
         if self.moves.is_modal || !is_held {
             return;
@@ -845,11 +845,12 @@ impl SheetViewState {
         )
     }
 
-    fn is_text_selected(self) -> bool {
-        matches!(
-            self.store.peek().model().selection(),
-            Selection::TextSelected(_)
-        )
+    fn is_shown_text_selected(self) -> bool {
+        self.store
+            .peek()
+            .model()
+            .selected_object()
+            .is_some_and(|object| object.is_visible() && object.as_text().is_some())
     }
 
     fn on_key_up(mut self, event: &KeyboardEventData) {
