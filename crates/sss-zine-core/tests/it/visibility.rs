@@ -92,3 +92,36 @@ fn pressing_a_hidden_object_selects_the_visible_object_under_it() {
 
     assert_eq!(model.selection(), Selection::ImageSelected(ids[0]));
 }
+
+// 選択されている非表示のオブジェクトは、台紙の上で押しても選択が保たれる。選択の枠が出ているので、そのまま動かせる。
+#[test]
+fn pressing_the_selected_hidden_object_keeps_the_selection() {
+    let (mut model, ids) = model_with_two_images_on_one_place();
+    model.handle(Event::VisibilityChanged {
+        id: ids[1],
+        visible: false,
+    });
+    assert_eq!(model.selection(), Selection::ImageSelected(ids[1]));
+
+    model.handle(Event::SheetPressed {
+        x: 100.,
+        y: 100.,
+        random: 9,
+    });
+
+    assert_eq!(model.selection(), Selection::ImageSelected(ids[1]));
+}
+
+// 非表示のオブジェクトを複製すると、複製も非表示である。
+#[test]
+fn copy_of_a_hidden_object_is_hidden() {
+    let (mut model, ids) = model_with_two_images_on_one_place();
+    model.handle(Event::VisibilityChanged {
+        id: ids[1],
+        visible: false,
+    });
+
+    model.handle(Event::DuplicatePressed { random: 5 });
+
+    assert_eq!(visibilities(&model), [true, false, false]);
+}
