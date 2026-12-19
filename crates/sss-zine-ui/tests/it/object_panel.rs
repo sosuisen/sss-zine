@@ -2,6 +2,7 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
+use super::language::tr;
 use super::sheet_view::{
     Area, area_of, assert_near, drop_files, image_areas, label_area, painted_color, png,
     scale_label, sheet_area, show_sheet, wait_for_color,
@@ -20,7 +21,7 @@ fn labelled_areas(runner: &TestingRunner, label: &str) -> Vec<Area> {
 }
 
 pub(super) fn panel_area(runner: &TestingRunner) -> Area {
-    labelled_areas(runner, PANEL)
+    labelled_areas(runner, tr(PANEL, "Object panel"))
         .into_iter()
         .next()
         .expect("missing the object panel")

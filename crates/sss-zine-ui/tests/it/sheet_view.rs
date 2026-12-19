@@ -10,6 +10,7 @@ use sss_zine_infra::Infra;
 use sss_zine_ui::{AppExit, Clock, FileDialogs, FontFamilies, MenuBar, WindowFrame};
 use tempfile::TempDir;
 
+use super::language::tr;
 use super::text::labelled_areas;
 use super::waiting::wait_until;
 
@@ -115,7 +116,7 @@ fn start_with_infra(
     exit: AppExit,
     menu_bar: Option<MenuBar>,
 ) -> TestingRunner {
-    let dispatcher = Dispatcher::new(infra).with_os_language(Some("ja-JP".to_owned()));
+    let dispatcher = Dispatcher::new(infra).with_os_language(Some(tr("ja-JP", "en-US").to_owned()));
     let store = dispatcher.start_with(file);
     let (mut runner, _) = TestingRunner::new(
         move || {
@@ -211,7 +212,7 @@ pub(super) fn show_sheet_with_dialogs(
 ) -> TestingRunner {
     write_settings(settings_dir, sheet);
     let mut runner = start_new_sheet(settings_dir, window, display_scale, dialogs);
-    press_label(&mut runner, CREATE);
+    press_label(&mut runner, tr(CREATE, "Create"));
     runner
 }
 
@@ -228,8 +229,8 @@ pub(super) fn show_sheet_with_infra(settings_dir: &Path, infra: Infra) -> Testin
         None,
     );
     runner.sync_and_update();
-    press_label(&mut runner, NEW_SHEET);
-    press_label(&mut runner, CREATE);
+    press_label(&mut runner, tr(NEW_SHEET, "New"));
+    press_label(&mut runner, tr(CREATE, "Create"));
     runner
 }
 
@@ -267,8 +268,8 @@ fn show_sheet_with_fonts_and_clock(
         None,
     );
     runner.sync_and_update();
-    press_label(&mut runner, NEW_SHEET);
-    press_label(&mut runner, CREATE);
+    press_label(&mut runner, tr(NEW_SHEET, "New"));
+    press_label(&mut runner, tr(CREATE, "Create"));
     runner
 }
 
@@ -289,8 +290,8 @@ pub(super) fn show_sheet_with_exit(
         None,
     );
     runner.sync_and_update();
-    press_label(&mut runner, NEW_SHEET);
-    press_label(&mut runner, CREATE);
+    press_label(&mut runner, tr(NEW_SHEET, "New"));
+    press_label(&mut runner, tr(CREATE, "Create"));
     runner
 }
 
@@ -322,8 +323,8 @@ pub(super) fn show_sheet_with_menu_bar(
     menu_bar: MenuBar,
 ) -> TestingRunner {
     let mut runner = start_with_menu_bar(settings_dir, dialogs, exit, menu_bar);
-    press_label(&mut runner, NEW_SHEET);
-    press_label(&mut runner, CREATE);
+    press_label(&mut runner, tr(NEW_SHEET, "New"));
+    press_label(&mut runner, tr(CREATE, "Create"));
     runner
 }
 
@@ -346,7 +347,7 @@ pub(super) fn start_new_sheet(
 ) -> TestingRunner {
     let mut runner = start_with_dialogs(settings_dir, window, display_scale, dialogs);
     runner.sync_and_update();
-    press_label(&mut runner, NEW_SHEET);
+    press_label(&mut runner, tr(NEW_SHEET, "New"));
     runner
 }
 

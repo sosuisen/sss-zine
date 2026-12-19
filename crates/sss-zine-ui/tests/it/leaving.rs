@@ -6,6 +6,7 @@ use sss_zine_core::{MAX_SAVE_FILE_SIZE, read_zine};
 use sss_zine_ui::AppExit;
 use tempfile::TempDir;
 
+use super::language::{in_each_language, tr};
 use super::saving::{FakeDialog, file_names, press_save, says_that_the_save_failed};
 use super::sheet_size_dialog::send_in_one_batch;
 use super::sheet_view::{Area, area_of, label_area, show_sheet_with_exit};
@@ -56,7 +57,11 @@ pub(super) fn has_label(runner: &TestingRunner, text: &str) -> bool {
 }
 
 pub(super) fn has_question(runner: &TestingRunner) -> bool {
-    has_label(runner, QUESTION)
+    has_label(runner, question())
+}
+
+fn question() -> &'static str {
+    tr(QUESTION, "You have unsaved changes. Save them?")
 }
 
 fn lowest_label(runner: &TestingRunner, text: &str) -> Area {
@@ -68,7 +73,7 @@ fn lowest_label(runner: &TestingRunner, text: &str) -> Area {
 
 pub(super) fn press_discard(runner: &mut TestingRunner) {
     assert!(has_question(runner), "missing the question");
-    press_answer(runner, DISCARD);
+    press_answer(runner, tr(DISCARD, "Don't save"));
 }
 
 pub(super) fn press_answer(runner: &mut TestingRunner, text: &str) {
@@ -89,7 +94,7 @@ fn press_menu_item(runner: &mut TestingRunner, text: &str) {
 }
 
 pub(super) fn press_new_sheet(runner: &mut TestingRunner) {
-    press_toolbar(runner, NEW_SHEET);
+    press_toolbar(runner, tr(NEW_SHEET, "New"));
 }
 
 pub(super) fn press_open(runner: &mut TestingRunner) {
@@ -159,7 +164,7 @@ fn answer_button(runner: &TestingRunner, text: &str) -> Area {
 }
 
 fn question_frame(runner: &TestingRunner) -> Area {
-    let center = lowest_label(runner, QUESTION).center();
+    let center = lowest_label(runner, question()).center();
     runner
         .find_many(|node, element| {
             Rect::try_downcast(element)
@@ -179,18 +184,27 @@ fn holds(outer: &Area, inner: &Area) -> bool {
         && inner.bottom() <= outer.bottom()
 }
 
-// 「保存」「保存しない」「キャンセル」のボタンは、文言の下に、左からこの順で、重ならずに横1行に並ぶ。行は文言の左端から始まり、どのボタンもダイアログの枠の中にある。
+// 「保存」「保存しない」「キャンセル」のボタンは、文言の下に、左からこの順で、重ならずに横1行に並ぶ。行は文言の左端から始まり、どのボタンもダイアログの枠の中にある。日本語でも英語でも同じである。
 #[test]
-fn the_three_buttons_are_in_one_row_under_the_question() {
+fn the_three_buttons_are_in_one_row_under_the_question_in_each_language() {
+    in_each_language(check_that_the_three_buttons_are_in_one_row);
+}
+
+fn check_that_the_three_buttons_are_in_one_row() {
     let dir = TempDir::new().unwrap();
     let mut launched = launch(&dir, &FakeDialog::default());
 
     press_new_sheet(&mut launched.runner);
 
     let runner = &launched.runner;
-    let question = lowest_label(runner, QUESTION);
+    let question = lowest_label(runner, question());
     let frame = question_frame(runner);
-    let buttons = [SAVE, DISCARD, CANCEL].map(|text| answer_button(runner, text));
+    let buttons = [
+        tr(SAVE, "Save"),
+        tr(DISCARD, "Don't save"),
+        tr(CANCEL, "Cancel"),
+    ]
+    .map(|text| answer_button(runner, text));
     for button in &buttons {
         assert!((button.top - buttons[0].top).abs() <= 1., "{buttons:?}");
         assert!(question.bottom() <= button.top, "{question:?} {button:?}");
@@ -205,17 +219,21 @@ fn the_three_buttons_are_in_one_row_under_the_question() {
     );
 }
 
-// 文言は、1行で出る。枠の幅は文言に合い、文言の左と右の余白は、上の余白と同じである。
+// 文言は、1行で出る。枠の幅は文言に合い、文言の左と右の余白は、上の余白と同じである。日本語でも英語でも同じである。
 #[test]
-fn the_question_is_on_one_line_inside_the_frame() {
+fn the_question_is_on_one_line_inside_the_frame_in_each_language() {
+    in_each_language(check_that_the_question_is_on_one_line);
+}
+
+fn check_that_the_question_is_on_one_line() {
     let dir = TempDir::new().unwrap();
     let mut launched = launch(&dir, &FakeDialog::default());
 
     press_new_sheet(&mut launched.runner);
 
     let runner = &launched.runner;
-    let question = lowest_label(runner, QUESTION);
-    let one_line = lowest_label(runner, SAVE);
+    let question = lowest_label(runner, question());
+    let one_line = lowest_label(runner, tr(SAVE, "Save"));
     let frame = question_frame(runner);
     assert!(
         question.height < one_line.height * 1.5,

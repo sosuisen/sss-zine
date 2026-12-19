@@ -17,6 +17,7 @@ use super::format_dialog::{
     press_escape, send_up_with_click_on, show_with_text, updates_after,
 };
 use super::format_spacing::dialog_area;
+use super::language::{in_each_language, tr};
 use super::leaving::{has_question, label_areas, press_discard, press_new_sheet, press_open};
 use super::saving::{FakeDialog, press_save, show};
 use super::selection::click_item;
@@ -559,17 +560,21 @@ fn the_shadow_controls_list_no_child_twice() {
     }
 }
 
-// ずれとぼかしの欄の右に、受け入れる範囲が、欄と同じ行に、ダイアログの中に収まって、1行で出る。ずれは「(-100%-100%)」、ぼかしは「(0%-100%)」である。
+// ずれとぼかしの欄の右に、受け入れる範囲が、欄と同じ行に、ダイアログの中に収まって、1行で出る。ずれは「(-100%-100%)」、ぼかしは「(0%-100%)」である。日本語でも英語でも同じである。
 #[test]
-fn offset_and_blur_fields_show_their_ranges_on_their_right() {
+fn offset_and_blur_fields_show_their_ranges_on_their_right_in_each_language() {
+    in_each_language(check_the_ranges_of_the_shadow_fields);
+}
+
+fn check_the_ranges_of_the_shadow_fields() {
     let dir = TempDir::new().unwrap();
     let (runner, _) = show_one(&dir);
     let dialog = dialog_area(&runner);
 
     for (name, text) in [
-        (X, "(-100%-100%)"),
-        (Y, "(-100%-100%)"),
-        (BLUR, "(0%-100%)"),
+        (tr(X, "Shadow X offset"), "(-100%-100%)"),
+        (tr(Y, "Shadow Y offset"), "(-100%-100%)"),
+        (tr(BLUR, "Shadow blur"), "(0%-100%)"),
     ] {
         let field = input(&runner, name).area;
         let range = label_areas(&runner, text)
