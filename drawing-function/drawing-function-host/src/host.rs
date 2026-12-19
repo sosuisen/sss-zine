@@ -238,7 +238,11 @@ fn refusal(error: bindings::DrawError) -> DrawFailure {
                 && errors.len() <= limits::FIELDS
                 && errors.iter().all(|error| {
                     error.name.len() <= limits::TEXT_BYTES
-                        && error.message.len() <= limits::TEXT_BYTES
+                        && error.message.len() <= limits::TEXTS
+                        && error.message.iter().all(|text| {
+                            text.language.len() <= limits::TEXT_BYTES
+                                && text.text.len() <= limits::TEXT_BYTES
+                        })
                 });
             if fits {
                 DrawFailure::Invalid(errors.into_iter().map(Into::into).collect())

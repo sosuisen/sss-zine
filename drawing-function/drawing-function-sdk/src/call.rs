@@ -2,7 +2,7 @@
 //!
 //! A plugin file answers the host with them. A preview calls them directly.
 
-use drawing_function_api::{Argument, Field, UsageInfo, ValidationError};
+use drawing_function_api::{Argument, Field, Localized, UsageInfo, ValidationError};
 
 use crate::{Arguments, Draw, Frame, Invalid};
 
@@ -40,11 +40,11 @@ fn unfit(fields: &[Field], values: &[Argument]) -> Vec<ValidationError> {
     fields_in_error
         .map(|field| ValidationError {
             name: field.name.clone(),
-            message: "The value does not fit the field.".to_string(),
+            message: vec![Localized::new("en", "The value does not fit the field.")],
         })
         .chain(unknown.then(|| ValidationError {
             name: String::new(),
-            message: "An argument belongs to no field.".to_string(),
+            message: vec![Localized::new("en", "An argument belongs to no field.")],
         }))
         .collect()
 }

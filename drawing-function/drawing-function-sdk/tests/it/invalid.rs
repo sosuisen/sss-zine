@@ -1,11 +1,11 @@
-use drawing_function_sdk::{Invalid, ValidationError};
+use drawing_function_sdk::{Invalid, Localized, ValidationError};
 
 use crate::sample::Sample;
 
 fn error(name: &str, message: &str) -> ValidationError {
     ValidationError {
         name: name.to_string(),
-        message: message.to_string(),
+        message: vec![Localized::new("en", message)],
     }
 }
 

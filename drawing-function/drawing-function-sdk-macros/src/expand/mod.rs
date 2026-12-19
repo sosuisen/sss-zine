@@ -1,5 +1,6 @@
 mod arguments;
 mod choice;
+mod label;
 mod literal;
 
 use proc_macro2::TokenStream;

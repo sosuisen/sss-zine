@@ -1,4 +1,6 @@
-use drawing_function_api::{Argument, FrameSize, SvgProblem, SvgSize, ValidationError, Value};
+use drawing_function_api::{
+    Argument, FrameSize, Localized, SvgProblem, SvgSize, ValidationError, Value,
+};
 use drawing_function_host::{DrawFailure, Drawing, Host};
 
 use crate::host_with_probe;
@@ -92,7 +94,10 @@ fn draw_tells_an_incompatible_version() {
 fn draw_returns_the_validation_errors_of_the_plugin() {
     let errors = vec![ValidationError {
         name: "points".to_string(),
-        message: "round corners need 12 points or fewer".to_string(),
+        message: vec![Localized::new(
+            "en",
+            "round corners need 12 points or fewer",
+        )],
     }];
 
     assert_eq!(draw("invalid"), Err(DrawFailure::Invalid(errors)));

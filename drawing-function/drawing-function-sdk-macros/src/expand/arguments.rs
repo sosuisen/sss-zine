@@ -1,5 +1,5 @@
 use drawing_function_api::{
-    ChoiceItem, Field, FieldType, UsageInfo, UsageProblem, check_usage, limits,
+    ChoiceItem, Field, FieldType, Localized, UsageInfo, UsageProblem, check_usage, limits,
 };
 use proc_macro2::{Span, TokenStream};
 use quote::{format_ident, quote, quote_spanned};
@@ -7,6 +7,7 @@ use syn::ext::IdentExt;
 use syn::spanned::Spanned;
 use syn::{Attribute, Data, DeriveInput, Error, Expr, Fields, Ident, LitStr, Result, Type};
 
+use super::label::Label;
 use super::literal;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -173,6 +174,7 @@ struct Declared<'a> {
     ty: &'a Type,
     kind: Kind,
     entries: Vec<Entry>,
+    label: Label,
     api: Field,
 }
 
@@ -216,7 +218,7 @@ fn field_type(kind: Kind, entries: &[Entry]) -> Result<FieldType> {
         Kind::Choice => FieldType::Choice {
             items: vec![ChoiceItem {
                 value: "item".to_string(),
-                label: "item".to_string(),
+                label: vec![Localized::new("en", "item")],
             }],
             default: "item".to_string(),
         },
@@ -266,9 +268,12 @@ fn declared(field: &syn::Field) -> Result<Declared<'_>> {
         Some(name) => literal::string(name)?.value(),
         None => ident.unraw().to_string(),
     };
+    let label = Label::english(literal::string(
+        find(&entries, "label").expect("the label is required"),
+    )?);
     let api = Field {
         name,
-        label: literal::string(find(&entries, "label").expect("the label is required"))?.value(),
+        label: label.api(),
         field_type: field_type(kind, &entries)?,
     };
     Ok(Declared {
@@ -276,6 +281,7 @@ fn declared(field: &syn::Field) -> Result<Declared<'_>> {
         ty: &field.ty,
         kind,
         entries,
+        label,
         api,
     })
 }
@@ -364,11 +370,12 @@ fn definition(field: &Declared, sdk: &TokenStream) -> TokenStream {
             quote!(#sdk::FieldType::Seed { default: ::std::option::Option::None })
         }
     };
-    let Field { name, label, .. } = &field.api;
+    let name = &field.api.name;
+    let label = field.label.tokens(sdk);
     quote! {
         #sdk::Field {
             name: ::std::string::ToString::to_string(#name),
-            label: ::std::string::ToString::to_string(#label),
+            label: #label,
             field_type: #field_type,
         }
     }

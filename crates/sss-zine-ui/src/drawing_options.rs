@@ -1,5 +1,5 @@
 use color_picker::{ColorPanel, is_field_key, use_shown_text};
-use drawing_function_api::{ChoiceItem, Field, FieldType, Value};
+use drawing_function_api::{ChoiceItem, Field, FieldType, Localized, Value, localized_text};
 use freya::{i18n::t, prelude::*};
 use sss_zine_core::{
     DrawFailure, DrawingObject, DrawingPanel, DrawingSelectedEvent, Model, ObjectId, RgbColor,
@@ -25,6 +25,14 @@ const SHOWN_ROWS: usize = 6;
 const RANGE_SPACING: f32 = 8.;
 const RANGE_SIZE: f32 = 13.;
 const RANGE_COLOR: (u8, u8, u8) = (110, 110, 110);
+const LANGUAGE: &str = "en";
+
+/// Returns the text of `texts` in `language`, or an empty text when there is none.
+pub(crate) fn text_in(texts: &[Localized], language: &str) -> String {
+    localized_text(texts, language)
+        .unwrap_or_default()
+        .to_owned()
+}
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct DrawingTarget {
@@ -162,7 +170,7 @@ impl Component for FieldInput {
             FieldType::Choice { items, .. } => choice(items, &self.value, &sender).into_element(),
             FieldType::Color { .. } => color(
                 (self.id, self.is_modal),
-                &self.field.label,
+                &text_in(&self.field.label, LANGUAGE),
                 &self.value,
                 sender.clone(),
             )
@@ -176,7 +184,7 @@ impl Component for FieldInput {
         };
         rect()
             .a11y_role(AccessibilityRole::Group)
-            .a11y_alt(self.field.label.clone())
+            .a11y_alt(text_in(&self.field.label, LANGUAGE))
             .width(Size::fill())
             .spacing(4.)
             .child(label_row(&self.field))
@@ -193,7 +201,11 @@ fn label_row(field: &Field) -> Rect {
         .content(Content::Flex)
         .cross_align(Alignment::Center)
         .spacing(RANGE_SPACING)
-        .child(label().width(Size::flex(1.)).text(field.label.clone()))
+        .child(
+            label()
+                .width(Size::flex(1.))
+                .text(text_in(&field.label, LANGUAGE)),
+        )
         .maybe_child(
             field
                 .field_type
@@ -243,7 +255,7 @@ fn choice(items: &[ChoiceItem], value: &Value, sender: &ValueSender) -> ScrollVi
         rect()
             .key(item.value.clone())
             .a11y_role(AccessibilityRole::ListBoxOption)
-            .a11y_alt(item.label.clone())
+            .a11y_alt(text_in(&item.label, LANGUAGE))
             .a11y_focusable(true)
             .a11y_builder(move |node| node.set_selected(is_current))
             .width(Size::fill())
@@ -252,7 +264,7 @@ fn choice(items: &[ChoiceItem], value: &Value, sender: &ValueSender) -> ScrollVi
             .main_align(Alignment::Center)
             .maybe(is_current, |row| row.background(SELECTION_COLOR))
             .on_press(move |_| sender.send(Value::Choice(value.clone())))
-            .child(label().text(item.label.clone()))
+            .child(label().text(text_in(&item.label, LANGUAGE)))
             .into_element()
     });
     ScrollView::new()
@@ -278,7 +290,7 @@ fn panel_errors(panel: &DrawingPanel) -> Vec<Element> {
         Some(DrawFailure::Invalid(errors)) => errors
             .iter()
             .filter(|error| !fields.fields.iter().any(|field| field.name == error.name))
-            .map(|error| error_label(&error.message))
+            .map(|error| error_label(&text_in(&error.message, LANGUAGE)))
             .collect(),
         Some(DrawFailure::Failed) => vec![error_label(&t!("could-not-draw"))],
         None => Vec::new(),
@@ -292,7 +304,7 @@ fn errors_of(failure: Option<&DrawFailure>, name: &str) -> Vec<String> {
     errors
         .iter()
         .filter(|error| error.name == name)
-        .map(|error| error.message.clone())
+        .map(|error| text_in(&error.message, LANGUAGE))
         .collect()
 }
 

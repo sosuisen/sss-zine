@@ -1,6 +1,6 @@
 use drawing_function_sdk::call::{self, Refusal};
 use drawing_function_sdk::{
-    Argument, Arguments, Draw, Field, Frame, Invalid, UsageInfo, ValidationError, Value,
+    Argument, Arguments, Draw, Field, Frame, Invalid, Localized, UsageInfo, ValidationError, Value,
 };
 
 use crate::sample::Sample;
@@ -63,11 +63,11 @@ fn draw_gives_the_validation_errors_of_the_drawing_function_as_they_are() {
         Err(Refusal::Invalid(vec![
             ValidationError {
                 name: "count".to_string(),
-                message: "破線では10までです。".to_string(),
+                message: vec![Localized::new("en", "破線では10までです。")],
             },
             ValidationError {
                 name: "line".to_string(),
-                message: "数が10を超えるときは実線にします。".to_string(),
+                message: vec![Localized::new("en", "数が10を超えるときは実線にします。")],
             },
         ]))
     );
