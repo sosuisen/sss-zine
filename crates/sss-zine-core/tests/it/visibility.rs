@@ -1,7 +1,9 @@
+use serde_json::{Value, json};
 use sss_zine_core::{Event, Model, Object, ObjectId, SelectedEvent, Selection};
 
 use super::images::{drop_at, images_of, model_with_sheet, png};
 use super::opacity::model_with_three_kinds;
+use super::saving::{manifest, saved};
 
 fn visibilities(model: &Model) -> Vec<bool> {
     model
@@ -124,4 +126,22 @@ fn copy_of_a_hidden_object_is_hidden() {
     model.handle(Event::DuplicatePressed { random: 5 });
 
     assert_eq!(visibilities(&model), [true, false, false]);
+}
+
+// 表示と非表示は、どの種類のオブジェクトの項目にも、`visible`として保存される。
+#[test]
+fn visibility_is_saved_in_the_manifest() {
+    let mut model = model_with_three_kinds();
+    let id = model.sheet().unwrap().objects()[1].id();
+    model.handle(Event::VisibilityChanged { id, visible: false });
+
+    let manifest = manifest(&saved(&mut model));
+
+    let saved: Vec<Value> = manifest["objects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|object| object["visible"].clone())
+        .collect();
+    assert_eq!(saved, [json!(true), json!(false), json!(true)]);
 }
