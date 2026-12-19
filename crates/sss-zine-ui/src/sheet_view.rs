@@ -494,7 +494,7 @@ impl SheetViewState {
         });
         let store_ref = self.store.peek();
         if let Some(object) = store_ref.model().selected_object() {
-            self.start_press(object, point, true);
+            self.start_press(object, point, object.is_visible());
         }
     }
 
