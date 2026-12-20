@@ -147,7 +147,7 @@ fn letter_spacing_splits_a_ligature_and_puts_half_of_it_before_the_line() {
     assert_boxes(&boxes, &[(1., 0., 11.44, 30.), (13.44, 0., 19.58, 30.)]);
 }
 
-// 行に入りきらない長い単語は、次の行に送られたあと、単語の中で、行に入るだけの字ごとに折り返す。
+// 1行より長い単語は、前の行に1字しか入らないときは、次の行に送られたあと、単語の中で、行に入るだけの字ごとに折り返す。
 #[test]
 fn word_longer_than_a_line_wraps_inside_the_word() {
     let lines = lines_of(&text_in(49, "ab abcdefghij kl"));
@@ -221,4 +221,12 @@ fn line_has_a_top_a_baseline_and_a_bottom() {
 
     assert_eq!(geometry.line_edges(0), (0., 22., 30.));
     assert_eq!(geometry.line_edges(1), (30., 52., 60.));
+}
+
+// 1行より長い単語は、前の行に2字以上入るときは、次の行に送られず、その行の残りを埋めてから、単語の中で折り返す。
+#[test]
+fn word_longer_than_a_line_fills_the_rest_of_the_line_before_it_wraps() {
+    let lines = lines_of(&text_in(60, "ab abcdefghij"));
+
+    assert_eq!(lines[0], (0, 5));
 }
