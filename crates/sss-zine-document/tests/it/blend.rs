@@ -1,5 +1,5 @@
 use serde_json::{Value, json};
-use sss_zine_document::{BlendMode, MAX_SAVE_FILE_SIZE, read_zine};
+use sss_zine_document::{BlendMode, MAX_SAVE_FILE_SIZE, ReadZineError, read_zine};
 
 use super::opacity::file_with_looks;
 
@@ -37,4 +37,22 @@ fn file_without_blend_mode_is_read_as_normal() {
         blends_read(&null),
         [BlendMode::Normal, BlendMode::Screen, BlendMode::Normal]
     );
+}
+
+// 合成方法が"normal"、"multiply"、"screen"のどれでもないファイルは、読み解けない。知らない名前、大文字、数、空の文字列で確かめる。画像、テキスト、描画のどのオブジェクトの項目でも同じである。
+#[test]
+fn file_with_an_unknown_blend_mode_is_refused() {
+    for blend in [json!("overlay"), json!("Multiply"), json!(1), json!("")] {
+        for kind in 0..3 {
+            let mut blends = [None, None, None];
+            blends[kind] = Some(blend.clone());
+            let file = file_with_looks("blend", blends);
+
+            assert_eq!(
+                read_zine(&file, MAX_SAVE_FILE_SIZE).unwrap_err(),
+                ReadZineError::Invalid,
+                "{blend} at {kind}"
+            );
+        }
+    }
 }
