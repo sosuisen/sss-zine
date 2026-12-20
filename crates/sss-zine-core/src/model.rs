@@ -95,6 +95,8 @@ pub struct Model {
     pending_leave: Option<PendingLeave>,
     has_export_failed: bool,
     open_failure: Option<OpenFailure>,
+    font_families: Option<Vec<String>>,
+    missing_fonts: Vec<String>,
     is_asking_background_image: bool,
     pending_background_image: Option<BackgroundImage>,
     has_background_image_failed: bool,
@@ -153,6 +155,8 @@ impl Model {
             pending_leave: None,
             has_export_failed: false,
             open_failure: None,
+            font_families: None,
+            missing_fonts: Vec::new(),
             is_asking_background_image: false,
             pending_background_image: None,
             has_background_image_failed: false,
@@ -434,6 +438,15 @@ impl Model {
         self.open_failure
     }
 
+    /// Returns the names of the font families of the text objects in the opened save file
+    /// that the machine does not have, each once, in the order of the objects.
+    ///
+    /// The fonts are checked against the names of
+    /// [`Event::FontFamiliesFound`](crate::Event::FontFamiliesFound).
+    pub fn missing_fonts(&self) -> &[String] {
+        &self.missing_fonts
+    }
+
     /// Returns whether the model waits for the artist to choose a background image, or for
     /// its file to be read.
     ///
@@ -469,6 +482,7 @@ impl Model {
         match event {
             Event::Started { os_language } => return self.start(os_language.as_deref()),
             Event::DrawingFunctionsRead(functions) => self.drawing_functions = functions,
+            Event::FontFamiliesFound(families) => self.font_families = Some(families),
             Event::SheetSizeChosen(size) => return self.create_sheet(size),
             Event::BackgroundColorChosen(color) => return self.choose_background(color),
             Event::SheetSizeChanged(size) => return self.change_sheet_size(size),
@@ -702,6 +716,25 @@ impl Model {
         vec![Effect::Screen(ScreenEffect::AskOpenPath)]
     }
 
+    fn missing_fonts_of(&self, sheet: &Sheet) -> Vec<String> {
+        let Some(families) = &self.font_families else {
+            return Vec::new();
+        };
+        let mut missing: Vec<String> = Vec::new();
+        for family in sheet
+            .objects()
+            .iter()
+            .filter_map(|object| object.as_text()?.font_family())
+        {
+            if !families.iter().any(|known| known == family)
+                && !missing.iter().any(|told| told == family)
+            {
+                missing.push(family.to_owned());
+            }
+        }
+        missing
+    }
+
     fn open_sheet(&mut self, path: PathBuf, bytes: Option<Vec<u8>>) {
         let first_id = self.next_object_id;
         let read = bytes
@@ -710,6 +743,7 @@ impl Model {
         match read {
             Ok(sheet) => {
                 self.next_object_id += sheet.objects().len() as u64;
+                self.missing_fonts = self.missing_fonts_of(&sheet);
                 self.file_path = Some(path);
                 self.saved_sheet = Some(sheet.clone());
                 self.pending_save = None;
