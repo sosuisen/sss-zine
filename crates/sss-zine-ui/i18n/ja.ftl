@@ -1,7 +1,7 @@
 new-sheet = 新規作成
 open-saved = 保存したファイルを開く
 app-settings-title = アプリの設定
-shift-keeps-ratio = Shiftで縦横の比を保つ
+shift-keeps-ratio = Shiftキーで縦横の比を保つ
 keeps-with-shift = 画像の四隅のハンドルは、Shiftを押している間だけ、縦横の比を保ちます。
 keeps-without-shift = 画像の四隅のハンドルは、Shiftを押している間だけ、縦横の比を保ちません。
 drawing-functions-folder = 描画関数フォルダーを開く
