@@ -727,9 +727,8 @@ impl Model {
             .iter()
             .filter_map(|object| object.as_text()?.font_family())
         {
-            if !families.iter().any(|known| known == family)
-                && !missing.iter().any(|told| told == family)
-            {
+            let is_same = |name: &String| name.to_lowercase() == family.to_lowercase();
+            if !families.iter().any(is_same) && !missing.iter().any(is_same) {
                 missing.push(family.to_owned());
             }
         }
