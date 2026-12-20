@@ -2,6 +2,7 @@
 
 mod background_image_file;
 mod blend;
+mod drawing_svg_limits;
 mod flipping;
 mod font_size;
 mod opacity;
