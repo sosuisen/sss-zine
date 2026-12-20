@@ -3,13 +3,15 @@
 use std::ops::Range;
 
 use skia_safe::{
-    Font, FontHinting, Point, TextBlob, TextBlobBuilder,
+    Font, FontHinting, Point, Rect, TextBlob, TextBlobBuilder,
     textlayout::{FontCollection, TextStyle},
 };
 use sss_zine_document::TextAlign;
 
 use crate::{
-    line_break::{Unit, break_lines, breaks_between, is_ideograph},
+    line_break::{
+        Blank, Unit, blank_side, break_lines, breaks_between, is_ideograph, is_kept_together,
+    },
     shaping::{LineCursor, Shaped, shape_line, utf16_len},
     text::TextSpec,
 };
@@ -168,18 +170,40 @@ fn pieces_of(line: &str, runs: &[Shaped], trailing: &[(usize, f32)]) -> Vec<Piec
     pieces
 }
 
-fn unit_of(piece: &Piece, line: &str, spacing: f32) -> Unit {
+fn blank_of(piece: &Piece, line: &str, runs: &[Shaped]) -> Option<(Blank, f32)> {
+    let mut characters = line[piece.text.clone()].chars();
+    let side = blank_side(characters.next()?)?;
+    let run = &runs[piece.run?];
+    if characters.next().is_some() || piece.glyphs.len() != 1 {
+        return None;
+    }
+    let mut bounds = [Rect::default()];
+    run.font
+        .get_bounds(&run.glyphs[piece.glyphs.clone()], &mut bounds, None);
+    let room = match side {
+        Blank::Trailing => piece.advance - bounds[0].right,
+    };
+    Some((side, room.clamp(0., run.font.size() / 2.)))
+}
+
+fn unit_of(piece: &Piece, line: &str, runs: &[Shaped], spacing: f32) -> Unit {
     let mut earlier = line[..piece.text.start].chars().rev();
     let previous = earlier.next();
     let before = earlier.next();
     let next = line[piece.text.start..].chars().next();
+    let neighbors = previous.zip(next);
+    let breaks_before =
+        neighbors.is_some_and(|(previous, next)| breaks_between(before, previous, next));
     Unit {
         extent: piece.advance + spacing,
         step: piece.advance + spacing,
         is_space: piece.is_space,
-        breaks_before: previous
-            .zip(next)
-            .is_some_and(|(previous, next)| breaks_between(before, previous, next)),
+        breaks_before,
+        sticks_before: !breaks_before
+            && neighbors.is_some_and(|(previous, next)| {
+                !next.is_whitespace() && is_kept_together(previous, next)
+            }),
+        blank: blank_of(piece, line, runs),
     }
 }
 
@@ -266,10 +290,12 @@ impl Builder<'_> {
             .collect();
         let units: Vec<Unit> = pieces
             .iter()
-            .map(|piece| unit_of(piece, cursor.line, spacing))
+            .map(|piece| unit_of(piece, cursor.line, shaped, spacing))
             .collect();
-        for range in break_lines(&units, self.limit) {
+        let broken = break_lines(&units, self.limit);
+        for range in broken.ranges {
             let is_wrapped = range.end < pieces.len();
+            let squeezes = &broken.squeezes[range.clone()];
             let pieces = &pieces[range];
             let extent = pieces
                 .iter()
@@ -281,15 +307,15 @@ impl Builder<'_> {
                 .first()
                 .map_or(cursor.line.len(), |piece| piece.text.start);
             let last = pieces.last().map_or(first, |piece| piece.text.end);
-            let lefts = self.lefts_of(pieces, is_wrapped);
+            let lefts = self.lefts_of(pieces, squeezes, is_wrapped);
             let line = self.geometry.lines.len();
-            for (piece, left) in pieces.iter().zip(&lefts) {
+            for ((piece, left), squeeze) in pieces.iter().zip(&lefts).zip(squeezes) {
                 self.geometry.cells.push(Cell {
                     start: cursor.index_of(piece.text.start),
                     end: cursor.index_of(piece.text.end),
                     line,
                     left: *left,
-                    right: left + piece.advance,
+                    right: left + piece.advance - squeeze,
                 });
             }
             self.add_blobs(shaped, pieces, &lefts, self.top + extent.baseline());
@@ -304,7 +330,7 @@ impl Builder<'_> {
         }
     }
 
-    fn lefts_of(&self, pieces: &[Piece], is_wrapped: bool) -> Vec<f32> {
+    fn lefts_of(&self, pieces: &[Piece], squeezes: &[f32], is_wrapped: bool) -> Vec<f32> {
         let spacing = self.spec.letter_spacing;
         let Some(origin) = pieces.first().map(|piece| piece.x) else {
             return Vec::new();
@@ -315,7 +341,8 @@ impl Builder<'_> {
             .map_or(0, |last| last + 1);
         let width: f32 = pieces[..shown]
             .iter()
-            .map(|piece| piece.advance + spacing)
+            .zip(squeezes)
+            .map(|(piece, squeeze)| piece.advance + spacing - squeeze)
             .sum();
         let room = (self.limit - width).max(0.);
         let gaps = gap_starts(&pieces[..shown]);
@@ -329,12 +356,15 @@ impl Builder<'_> {
         let mut widened = 0.;
         pieces
             .iter()
+            .zip(squeezes)
             .enumerate()
-            .map(|(index, piece)| {
+            .map(|(index, (piece, squeeze))| {
                 if gaps.contains(&index) {
                     widened += widening;
                 }
-                piece.x + widened - origin + shift + index as f32 * spacing
+                let left = piece.x + widened - origin + shift + index as f32 * spacing;
+                widened -= squeeze;
+                left
             })
             .collect()
     }

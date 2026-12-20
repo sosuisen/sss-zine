@@ -6,23 +6,70 @@ pub(crate) struct Unit {
     pub(crate) step: f32,
     pub(crate) is_space: bool,
     pub(crate) breaks_before: bool,
+    pub(crate) sticks_before: bool,
+    pub(crate) blank: Option<(Blank, f32)>,
 }
 
-pub(crate) fn break_lines(units: &[Unit], limit: f32) -> Vec<Range<usize>> {
-    let mut lines = Vec::new();
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Blank {
+    Trailing,
+}
+
+pub(crate) struct Lines {
+    pub(crate) ranges: Vec<Range<usize>>,
+    pub(crate) squeezes: Vec<f32>,
+}
+
+pub(crate) fn break_lines(units: &[Unit], limit: f32) -> Lines {
+    let mut ranges = Vec::new();
+    let mut squeezes = vec![0.; units.len()];
     let mut start = 0;
     while start < units.len() {
-        let end = line_end(units, start, limit);
-        lines.push(start..end);
+        let end = line_end(units, start, limit, &mut squeezes);
+        ranges.push(start..end);
         start = end;
     }
-    if lines.is_empty() {
-        lines.push(0..0);
+    if ranges.is_empty() {
+        ranges.push(0..0);
     }
-    lines
+    Lines { ranges, squeezes }
 }
 
-fn line_end(units: &[Unit], start: usize, limit: f32) -> usize {
+fn squeezed_end(
+    units: &[Unit],
+    (start, overflowing): (usize, usize),
+    limit: f32,
+    squeezes: &mut [f32],
+) -> Option<usize> {
+    if !units[overflowing].sticks_before {
+        return None;
+    }
+    let shown = units[overflowing..]
+        .iter()
+        .position(|unit| !unit.sticks_before)
+        .map_or(units.len(), |length| overflowing + length);
+    let end = units[shown..]
+        .iter()
+        .position(|unit| !unit.is_space)
+        .map_or(units.len(), |length| shown + length);
+    if units.get(end).is_some_and(|unit| !unit.breaks_before) {
+        return None;
+    }
+    let (last, earlier) = units[start..shown].split_last()?;
+    let width = earlier.iter().map(|unit| unit.step).sum::<f32>() + last.extent;
+    let needed = width - limit;
+    let given = match last.blank {
+        Some((Blank::Trailing, give)) => give,
+        None => 0.,
+    };
+    if given < needed {
+        return None;
+    }
+    squeezes[shown - 1] = needed;
+    Some(end)
+}
+
+fn line_end(units: &[Unit], start: usize, limit: f32, squeezes: &mut [f32]) -> usize {
     let mut used = 0.;
     let mut last_break = None;
     for (index, unit) in units.iter().enumerate().skip(start) {
@@ -30,6 +77,9 @@ fn line_end(units: &[Unit], start: usize, limit: f32) -> usize {
             last_break = Some(index);
         }
         if index > start && !unit.is_space && used + unit.extent > limit {
+            if let Some(end) = squeezed_end(units, (start, index), limit, squeezes) {
+                return end;
+            }
             return last_break
                 .filter(|word| index - word < 2 || word_extent(units, *word) <= limit)
                 .unwrap_or(index);
@@ -73,6 +123,14 @@ fn is_kept_off_line_start(character: char) -> bool {
 
 fn is_kept_off_line_end(character: char) -> bool {
     OPENING_MARKS.contains(character) || PLAIN_QUOTES.contains(character)
+}
+
+const MARKS_WITH_A_BLANK_AFTER: &str = "、。，．〉》」』】〕〗〙〛〞〟）］｝｠";
+
+pub(crate) fn blank_side(character: char) -> Option<Blank> {
+    MARKS_WITH_A_BLANK_AFTER
+        .contains(character)
+        .then_some(Blank::Trailing)
 }
 
 pub(crate) fn is_kept_together(previous: char, next: char) -> bool {
