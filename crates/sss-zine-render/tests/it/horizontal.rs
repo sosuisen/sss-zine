@@ -283,3 +283,11 @@ fn word_with_a_slash_wraps_after_the_slash() {
 
     assert_eq!(lines, [(0, 3), (3, 6), (6, 8)]);
 }
+
+// 句読点は、行の頭に来ない。行の頭に来るはずの「。」は、前の字と一緒に次の行へ送られる。
+#[test]
+fn full_stop_does_not_start_a_line_and_takes_the_character_before_it_along() {
+    let lines = lines_of(&text_in(60, "あいう。えお"));
+
+    assert_eq!(lines, [(0, 2), (2, 5), (5, 6)]);
+}
