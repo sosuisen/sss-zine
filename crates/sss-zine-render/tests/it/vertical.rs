@@ -25,3 +25,17 @@ fn full_stop_does_not_start_a_column_and_takes_the_character_before_it_along() {
 
     assert_eq!(columns, [(0, 1), (1, 3), (3, 4)]);
 }
+
+// 縦書きでも、開きかっこは列の末尾に残らず、閉じかっこと句点の並びと小さい「っ」は列の頭に来ない。
+#[test]
+fn brackets_and_small_kana_follow_the_same_rule_in_a_column() {
+    assert_eq!(columns_of(50, "あ「ああ"), [(0, 1), (1, 3), (3, 4)]);
+    assert_eq!(columns_of(70, "ああ」。あ"), [(0, 1), (1, 4), (4, 5)]);
+    assert_eq!(columns_of(50, "ああっあ"), [(0, 1), (1, 3), (3, 4)]);
+}
+
+// 禁則に当たる字がなければ、縦書きの字は、列に入るだけ並んでから次の列へ送られる。英字の単語の途中でも折り返す。
+#[test]
+fn column_without_marks_wraps_after_as_many_characters_as_fit() {
+    assert_eq!(columns_of(50, "あああああ"), [(0, 2), (2, 4), (4, 5)]);
+}
