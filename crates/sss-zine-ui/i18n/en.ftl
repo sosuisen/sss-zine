@@ -1,9 +1,6 @@
 new-sheet = New
 open-saved = Open a saved file
 app-settings-title = App settings
-shift-keeps-ratio = Keep the ratio with Shift
-keeps-with-shift = The corner handles of an image keep its ratio only while Shift is held.
-keeps-without-shift = The corner handles of an image keep its ratio. While Shift is held, they do not.
 drawing-functions-folder = Open the drawing functions folder
 restart-note = Restart the app to use the drawing functions that you added.
 folder-failed = The drawing functions folder could not be opened.
@@ -120,6 +117,7 @@ drawing-object = Drawing object
 opacity = Opacity
 object-width = Width
 object-height = Height
+keep-ratio = Keep ratio
 angle-label = Rotate:
 angle = Angle
 horizontal-scroll-bar = Horizontal scroll bar

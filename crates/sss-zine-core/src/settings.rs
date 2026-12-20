@@ -25,7 +25,7 @@ struct SettingsFile<'a> {
     text_shadow_color: String,
     text_letter_spacing: i32,
     text_line_height: Option<u32>,
-    shift_keeps_ratio: bool,
+    keeps_ratio: bool,
     color_history: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     window_width: Option<f32>,
@@ -39,7 +39,6 @@ struct SettingsFile<'a> {
 /// See [`Model::color_history`](crate::Model::color_history).
 pub const COLOR_HISTORY_LIMIT: usize = 16;
 
-#[derive(Default)]
 pub(crate) struct Settings {
     pub(crate) last_sheet_size: Option<SheetSize>,
     pub(crate) last_font_family: Option<String>,
@@ -47,7 +46,7 @@ pub(crate) struct Settings {
     pub(crate) last_text_color: Option<RgbColor>,
     pub(crate) last_text_format: TextFormat,
     pub(crate) last_text_shadow: TextShadow,
-    pub(crate) shift_keeps_ratio: bool,
+    pub(crate) keeps_ratio: bool,
     pub(crate) color_history: Vec<RgbColor>,
     pub(crate) window_size: Option<WindowSize>,
     pub(crate) language: Option<Language>,
@@ -60,10 +59,27 @@ pub(crate) struct Kept<'a> {
     pub(crate) text_color: RgbColor,
     pub(crate) text_format: TextFormat,
     pub(crate) text_shadow: TextShadow,
-    pub(crate) shift_keeps_ratio: bool,
+    pub(crate) keeps_ratio: bool,
     pub(crate) color_history: &'a [RgbColor],
     pub(crate) window_size: Option<WindowSize>,
     pub(crate) language: Language,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            last_sheet_size: None,
+            last_font_family: None,
+            last_background: None,
+            last_text_color: None,
+            last_text_format: TextFormat::default(),
+            last_text_shadow: TextShadow::default(),
+            keeps_ratio: true,
+            color_history: Vec::new(),
+            window_size: None,
+            language: None,
+        }
+    }
 }
 
 pub(crate) fn read_settings(settings: &str) -> Settings {
@@ -114,7 +130,10 @@ pub(crate) fn read_settings(settings: &str) -> Settings {
                 .unwrap_or_default(),
         },
         last_text_shadow: read_shadow(&file),
-        shift_keeps_ratio: flag(&file, "shift_keeps_ratio"),
+        keeps_ratio: file
+            .get("keeps_ratio")
+            .and_then(Value::as_bool)
+            .unwrap_or(true),
         color_history: read_color_history(&file),
         window_size: read_window_size(&file),
         language: file
@@ -195,7 +214,7 @@ pub(crate) fn settings_of(kept: &Kept) -> String {
         text_shadow_color: kept.text_shadow.color.to_hex(),
         text_letter_spacing: kept.text_format.letter_spacing.get(),
         text_line_height: kept.text_format.line_height.get(),
-        shift_keeps_ratio: kept.shift_keeps_ratio,
+        keeps_ratio: kept.keeps_ratio,
         color_history: kept
             .color_history
             .iter()

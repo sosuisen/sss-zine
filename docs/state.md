@@ -173,8 +173,8 @@ stateDiagram-v2
 
 | イベント | 名前 | すること |
 | --- | --- | --- |
-| ハンドルをドラッグする | `ImageSelectedEvent::Resized` | 辺のハンドルは、その辺を、届いた点へ動かす。角のハンドルは、イベントが運ぶ比を保って、幅と高さを変える。どちらも、反対側の辺や角は、動かさない。点は、台紙のピクセルで届き、整数に丸める。辺のハンドルは、幅も高さも、10pxより小さくしない。 |
-| Shiftを押しながらハンドルをドラッグする | `ImageSelectedEvent::ResizedFreely` | つかんだ辺や角を、届いた点へ動かす。比は保たない。反対側の辺や角は、動かさない。点は、台紙のピクセルで届き、整数に丸める。幅も高さも、10pxより小さくしない。 |
+| 比を保ってハンドルをドラッグする | `ImageSelectedEvent::Resized` | 辺のハンドルは、その辺を、届いた点へ動かす。角のハンドルは、イベントが運ぶ比を保って、幅と高さを変える。どちらも、反対側の辺や角は、動かさない。点は、台紙のピクセルで届き、整数に丸める。辺のハンドルは、幅も高さも、10pxより小さくしない。 |
+| 比を保たずにハンドルをドラッグする | `ImageSelectedEvent::ResizedFreely` | つかんだ辺や角を、届いた点へ動かす。比は保たない。反対側の辺や角は、動かさない。点は、台紙のピクセルで届き、整数に丸める。幅も高さも、10pxより小さくしない。 |
 
 角のハンドルは、次のように幅と高さを決める。
 
@@ -291,13 +291,13 @@ stateDiagram-v2
 
 | イベント | 名前 | すること |
 | --- | --- | --- |
-| Shiftを押したリサイズが比を保つかが選ばれる | `ShiftKeepsRatioChosen` | 値を覚え、設定のファイルに書くファイルのエフェクト（`WriteSettings`）を返す。台紙も、選択も、保存や書き出しの失敗も変えない。 |
+| 縦横比固定が選ばれる | `KeepsRatioChosen` | 値を覚え、設定のファイルに書くファイルのエフェクト（`WriteSettings`）を返す。台紙も、選択も、保存や書き出しの失敗も変えない。 |
 | アプリのウィンドウの大きさが変わる | `WindowResized` | 大きさを覚え（`Model::window_size`）、設定のファイルに書くファイルのエフェクト（`WriteSettings`）を返す。次の起動では、その大きさでウィンドウを開く。覚えている大きさと同じときは、何も返さない。台紙がなくても届く。台紙も、選択も、保存や書き出しの失敗も変えない。 |
 | 「描画関数フォルダーを開く」が押される | `DrawingFunctionsFolderPressed` | 描き手の操作として、保存や書き出しなどの失敗を消し、描画関数のフォルダーを開くファイルのエフェクト（`OpenDrawingFunctionsFolder`）を返す。インフラは、フォルダーがなければ作り、OSのファイル管理のアプリで開く。 |
 | 描画関数のフォルダーが開けた、または開けなかった | `DrawingFunctionsFolderOpened` | 開けなかったことを覚える（`Model::has_drawing_functions_folder_failed`）。開けたら、忘れる。開けなかったことは、描き手の次の操作でも忘れる。 |
 
 3つとも、台紙が作られる前でも、どの選択の状態でも送ってよい。
-`sss-zine-ui`は、画像の角のハンドルのドラッグで、この値とShiftから、`ImageSelectedEvent::Resized`と`ImageSelectedEvent::ResizedFreely`のどちらを送るかを決める。
+`sss-zine-ui`は、画像と描画オブジェクトのハンドルのドラッグで、この値（`Model::keeps_ratio`）とShiftから、送るイベントを決める。値が`true`でShiftを押していないとき、または値が`false`でShiftを押しているときは、`ImageSelectedEvent::Resized`か`DrawingSelectedEvent::Resized`を送る。ほかのときは、`ImageSelectedEvent::ResizedFreely`か`DrawingSelectedEvent::ResizedFreely`を送る。テキストオブジェクトには、どちらでも`TextSelectedEvent::Resized`を送る。
 
 「台紙の背景色を指定する」のイベントは、次の1つである。
 

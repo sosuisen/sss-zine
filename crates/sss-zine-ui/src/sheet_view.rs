@@ -186,6 +186,7 @@ fn use_panel_state(
         angle_focus: use_a11y(),
         width_focus: use_a11y(),
         height_focus: use_a11y(),
+        keep_ratio_focus: use_a11y(),
         blend_focus: use_a11y(),
     }
 }
@@ -322,6 +323,7 @@ fn use_selected_text_focus(
         || panel.angle_focus.is_focused()
         || panel.width_focus.is_focused()
         || panel.height_focus.is_focused()
+        || panel.keep_ratio_focus.is_focused()
         || panel.blend_focus.is_focused();
     use_side_effect_with_deps(
         &(
@@ -678,7 +680,7 @@ impl SheetViewState {
         fixed: (f64, f64),
     ) {
         let keeps_ratio =
-            *self.moves.is_shift_held.peek() == self.store.peek().model().shift_keeps_ratio();
+            *self.moves.is_shift_held.peek() != self.store.peek().model().keeps_ratio();
         if self.is_drawing_selected() {
             let event = if keeps_ratio {
                 DrawingSelectedEvent::Resized {
