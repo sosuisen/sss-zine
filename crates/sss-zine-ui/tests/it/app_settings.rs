@@ -293,7 +293,7 @@ fn app_settings_dialog_keeps_the_drag_from_the_handle_of_the_image() {
     assert_changed(frame_areas(&runner)[0], before, (0., 0., 0., 0.), CORNER);
 }
 
-// アプリの設定のダイアログは、項目ごとに、操作する部品の下にその説明を置く。項目は、上から「Shiftで縦横の比を保つ」のスイッチと説明、「描画関数フォルダーを開く」のボタンと「追加した描画関数を反映させるには、アプリの再起動が必要です。」、「English」と「日本語」の言語の選択と「画面の言語です。」の順に並ぶ。どれもダイアログの中にある。日本語でも英語でも同じである。
+// アプリの設定のダイアログは、項目ごとに、操作する部品の下にその説明を置く。項目は、上から「Shiftで縦横の比を保つ」のスイッチと説明、「描画関数フォルダーを開く」のボタンと「追加した描画関数を反映させるには、アプリの再起動が必要です。」、「English」と「日本語」の言語の選択と「画面の言語を選んでください。」の順に並ぶ。どれもダイアログの中にある。日本語でも英語でも同じである。
 #[test]
 fn app_settings_dialog_puts_each_description_under_its_control_in_each_language() {
     in_each_language(check_the_order_of_the_app_settings);
@@ -333,7 +333,13 @@ fn check_the_order_of_the_app_settings() {
     let english = choice(&runner, "English")
         .expect("missing the language choice")
         .area;
-    let language_note = area_of_label(&runner, tr("画面の言語です。", "The language of the app."));
+    let language_note = area_of_label(
+        &runner,
+        tr(
+            "画面の言語を選んでください。",
+            "Choose the language of the app.",
+        ),
+    );
     let order = [
         switch,
         shift_note,
