@@ -114,15 +114,20 @@ pub struct TextLayout {
 impl TextLayout {
     pub(crate) fn new(
         spec: TextSpec,
+        font_family: Option<&str>,
         fonts: &FontCollection,
         fallback_families: &[String],
     ) -> Self {
+        let drawn = TextSpec {
+            font_family: font_family.map(str::to_owned),
+            ..spec.clone()
+        };
         let laid = match spec.mode {
             WritingMode::HorizontalTb => {
-                Laid::Horizontal(horizontal_paragraph(&spec, fonts, fallback_families))
+                Laid::Horizontal(horizontal_paragraph(&drawn, fonts, fallback_families))
             }
             WritingMode::VerticalRl => {
-                let (blobs, geometry) = vertical_shaping::lay_out(&spec, fonts, fallback_families);
+                let (blobs, geometry) = vertical_shaping::lay_out(&drawn, fonts, fallback_families);
                 Laid::Vertical { blobs, geometry }
             }
         };
