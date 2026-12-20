@@ -19,7 +19,7 @@ use crate::object::Flip;
 use crate::{
     BackgroundImage, BackgroundPlacement, BlendMode, DrawingObject, ImageObject, LetterSpacing,
     LineHeight, Object, ObjectId, Opacity, RgbColor, Rotation, RotationError, Sheet, SheetSize,
-    TextAlign, TextObject,
+    TextAlign, TextObject, WritingMode,
     hundredths::Hundredths,
     image_object::DecodedImage,
     resize::{Frame, MAX_PLACE, MAX_SIZE, MIN_PLACE},
@@ -638,6 +638,7 @@ fn object_of(
             blend: look.blend()?,
             visible: look.visible(),
             flip: look.flip(),
+            writing_mode: WritingMode::HorizontalTb,
         })),
     }
 }
