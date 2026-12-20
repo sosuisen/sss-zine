@@ -76,7 +76,7 @@ pub struct Model {
     last_text_color: RgbColor,
     last_text_format: TextFormat,
     last_text_shadow: TextShadow,
-    shift_keeps_ratio: bool,
+    keeps_ratio: bool,
     color_history: Vec<RgbColor>,
     window_size: Option<WindowSize>,
     language: Language,
@@ -134,7 +134,7 @@ impl Model {
             last_text_color: settings.last_text_color.unwrap_or(RgbColor::BLACK),
             last_text_format: settings.last_text_format,
             last_text_shadow: settings.last_text_shadow,
-            shift_keeps_ratio: settings.shift_keeps_ratio,
+            keeps_ratio: settings.keeps_ratio,
             color_history: settings.color_history,
             window_size: settings.window_size,
             language: settings.language.unwrap_or_default(),
@@ -180,11 +180,13 @@ impl Model {
         self.language
     }
 
-    /// Returns whether a drag of a corner handle of an image keeps the ratio while Shift is held.
+    /// Returns whether the size of an image or a drawing object keeps its ratio.
     ///
-    /// When it is `false`, the drag keeps the ratio while Shift is not held.
-    pub fn shift_keeps_ratio(&self) -> bool {
-        self.shift_keeps_ratio
+    /// When it is `true`, a drag of a corner handle keeps the ratio while Shift is not held,
+    /// and a typed width or height changes the other side by the ratio. When it is `false`,
+    /// a drag of a corner handle keeps the ratio only while Shift is held.
+    pub fn keeps_ratio(&self) -> bool {
+        self.keeps_ratio
     }
 
     /// Returns the size of the window that the settings file keeps, or [`None`] when it keeps
@@ -496,8 +498,8 @@ impl Model {
                 self.language = language;
                 return vec![self.settings_effect()];
             }
-            Event::ShiftKeepsRatioChosen(keeps) => {
-                self.shift_keeps_ratio = keeps;
+            Event::KeepsRatioChosen(keeps) => {
+                self.keeps_ratio = keeps;
                 return vec![self.settings_effect()];
             }
             Event::WindowResized(size) => return self.resize_window(size),
@@ -866,7 +868,7 @@ impl Model {
             text_color: self.last_text_color,
             text_format: self.last_text_format,
             text_shadow: self.last_text_shadow,
-            shift_keeps_ratio: self.shift_keeps_ratio,
+            keeps_ratio: self.keeps_ratio,
             color_history: &self.color_history,
             window_size: self.window_size,
             language: self.language,

@@ -383,14 +383,12 @@ pub enum Event {
         /// Whether the file was written.
         succeeded: bool,
     },
-    /// The artist chose whether a drag of a corner handle of an image keeps the ratio while
-    /// Shift is held.
+    /// The artist chose whether the size of an image or a drawing object keeps its ratio.
     ///
-    /// With `true`, the drag keeps the ratio while Shift is held, and does not keep it while
-    /// Shift is not held. With `false`, it is the other way around.
+    /// See [`Model::keeps_ratio`](crate::Model::keeps_ratio).
     /// The choice goes to the settings file. It can be sent with or without a sheet.
     /// It does not change the sheet.
-    ShiftKeepsRatioChosen(bool),
+    KeepsRatioChosen(bool),
     /// The artist chose the language of the text on the screen.
     ///
     /// The choice goes to the settings file. It can be sent with or without a sheet.

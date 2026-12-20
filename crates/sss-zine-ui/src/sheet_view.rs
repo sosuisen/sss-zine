@@ -678,7 +678,7 @@ impl SheetViewState {
         fixed: (f64, f64),
     ) {
         let keeps_ratio =
-            *self.moves.is_shift_held.peek() == self.store.peek().model().shift_keeps_ratio();
+            *self.moves.is_shift_held.peek() != self.store.peek().model().keeps_ratio();
         if self.is_drawing_selected() {
             let event = if keeps_ratio {
                 DrawingSelectedEvent::Resized {
