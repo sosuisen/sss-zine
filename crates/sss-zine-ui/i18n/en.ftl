@@ -77,6 +77,7 @@ preset-square = 1:1
 toolbar = Toolbar
 export = Export
 add-text = Add text
+add-vertical-text = Add text (vertical)
 divider = Divider
 save-failed = Could not save
 export-failed = Could not export.

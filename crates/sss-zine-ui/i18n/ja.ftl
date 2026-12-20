@@ -77,6 +77,7 @@ preset-square = 1:1
 toolbar = ツールバー
 export = 書き出す
 add-text = テキストを追加
+add-vertical-text = テキストを追加（縦書き）
 divider = 仕切り
 save-failed = 保存できませんでした
 export-failed = 書き出せませんでした。

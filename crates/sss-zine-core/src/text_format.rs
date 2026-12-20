@@ -31,6 +31,32 @@ impl TextAlign {
     }
 }
 
+/// How the characters of a text object run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum WritingMode {
+    /// The characters run from left to right, and the lines run from top to bottom.
+    /// This is the default.
+    #[default]
+    HorizontalTb,
+    /// The characters run from top to bottom, and the columns run from right to left.
+    VerticalRl,
+}
+
+impl WritingMode {
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::HorizontalTb => "horizontal-tb",
+            Self::VerticalRl => "vertical-rl",
+        }
+    }
+
+    pub(crate) fn from_name(name: &str) -> Option<Self> {
+        [Self::HorizontalTb, Self::VerticalRl]
+            .into_iter()
+            .find(|mode| mode.name() == name)
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) struct TextFormat {
     pub(crate) bold: bool,

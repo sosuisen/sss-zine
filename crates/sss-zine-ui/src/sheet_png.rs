@@ -8,7 +8,7 @@ use crate::drawing_picture::{BitmapLimit, Place};
 use crate::object_look::{Look, with_look};
 use crate::objects::{
     ImageHandles, background_image_view, drawing_view, image_view, object_layer, sheet_paper,
-    text_paragraph,
+    text_picture,
 };
 use crate::rgb::color_of;
 
@@ -67,7 +67,7 @@ fn sheet_picture(sheet: &Sheet, handles: &ImageHandles, scale: f32) -> Rect {
                         Object::Image(image) => {
                             image_view(image, handles.of(image), scale, layer).into_element()
                         }
-                        Object::Text(text) => text_paragraph(text, scale, layer).into_element(),
+                        Object::Text(text) => text_picture(text, scale, layer),
                         Object::Drawing(drawing) => {
                             let painter = handles.painter_of(
                                 drawing,

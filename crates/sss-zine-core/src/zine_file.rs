@@ -19,7 +19,7 @@ use crate::object::Flip;
 use crate::{
     BackgroundImage, BackgroundPlacement, BlendMode, DrawingObject, ImageObject, LetterSpacing,
     LineHeight, Object, ObjectId, Opacity, RgbColor, Rotation, RotationError, Sheet, SheetSize,
-    TextAlign, TextObject,
+    TextAlign, TextObject, WritingMode,
     hundredths::Hundredths,
     image_object::DecodedImage,
     resize::{Frame, MAX_PLACE, MAX_SIZE, MIN_PLACE},
@@ -107,6 +107,8 @@ enum ObjectEntry {
         letter_spacing: Option<i32>,
         #[serde(default)]
         line_height: Option<u32>,
+        #[serde(default)]
+        writing_mode: Option<String>,
         text: String,
         #[serde(flatten)]
         look: LookEntry,
@@ -326,23 +328,7 @@ pub(crate) fn write_zine(sheet: &Sheet, thumbnail: Option<&[u8]>) -> Vec<u8> {
                     look: LookEntry::of(object),
                 }
             }
-            Object::Text(text) => ObjectEntry::Text {
-                x: FrameNumber(text.frame.x),
-                y: FrameNumber(text.frame.y),
-                width: FrameNumber(text.frame.width),
-                height: FrameNumber(text.frame.height),
-                font_size: text.font_size(),
-                font_family: text.font_family().map(str::to_owned),
-                color: Some(text.color().to_hex()),
-                bold: Some(text.is_bold()),
-                italic: Some(text.is_italic()),
-                align: Some(text.align().name().to_owned()),
-                shadow: ShadowEntry::of(text.shadow()),
-                letter_spacing: Some(text.letter_spacing().get()),
-                line_height: text.line_height().get(),
-                text: text.text().to_owned(),
-                look: LookEntry::of(object),
-            },
+            Object::Text(text) => text_entry(text, object),
         })
         .collect();
     let background_image = sheet.background_image().map(|image| {
@@ -390,6 +376,27 @@ pub(crate) fn write_zine(sheet: &Sheet, thumbnail: Option<&[u8]>) -> Vec<u8> {
     zip.finish()
         .expect("a zip file in memory can always be finished")
         .into_inner()
+}
+
+fn text_entry(text: &TextObject, object: &Object) -> ObjectEntry {
+    ObjectEntry::Text {
+        x: FrameNumber(text.frame.x),
+        y: FrameNumber(text.frame.y),
+        width: FrameNumber(text.frame.width),
+        height: FrameNumber(text.frame.height),
+        font_size: text.font_size(),
+        font_family: text.font_family().map(str::to_owned),
+        color: Some(text.color().to_hex()),
+        bold: Some(text.is_bold()),
+        italic: Some(text.is_italic()),
+        align: Some(text.align().name().to_owned()),
+        shadow: ShadowEntry::of(text.shadow()),
+        letter_spacing: Some(text.letter_spacing().get()),
+        line_height: text.line_height().get(),
+        writing_mode: Some(text.writing_mode().name().to_owned()),
+        text: text.text().to_owned(),
+        look: LookEntry::of(object),
+    }
 }
 
 fn add_entry(
@@ -620,6 +627,7 @@ fn object_of(
             shadow,
             letter_spacing,
             line_height,
+            writing_mode,
             text,
             look,
         } => Ok(Object::Text(TextObject {
@@ -638,6 +646,11 @@ fn object_of(
             blend: look.blend()?,
             visible: look.visible(),
             flip: look.flip(),
+            writing_mode: writing_mode
+                .map_or(Some(WritingMode::default()), |name| {
+                    WritingMode::from_name(&name)
+                })
+                .ok_or(ReadZineError::Invalid)?,
         })),
     }
 }

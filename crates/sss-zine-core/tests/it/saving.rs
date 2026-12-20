@@ -228,6 +228,7 @@ fn saved_manifest_lists_the_objects_from_the_bottom() {
                 "shadow_color": "#999999",
                 "letter_spacing": 0,
                 "line_height": null,
+                "writing_mode": "horizontal-tb",
                 "text": "こんにちは\nsample",
                 "opacity": 100,
                 "blend": "normal",

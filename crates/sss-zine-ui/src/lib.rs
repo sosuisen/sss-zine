@@ -50,6 +50,9 @@ mod text_color_field;
 mod text_editor;
 mod text_target;
 mod toolbar;
+mod vertical_editor;
+mod vertical_layout;
+mod vertical_text;
 mod window_frame;
 
 use color_picker::{ColorHistory, is_save_key};
