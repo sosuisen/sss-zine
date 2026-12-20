@@ -17,7 +17,9 @@ use crate::{object::draw_sheet, resources::Resources};
 pub const MAX_PNG_SIDE: u32 = SheetSize::MAX_SIDE;
 
 /// A sheet drawn as a PNG.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// Its [`Debug`](fmt::Debug) text shows the number of bytes of the PNG, not the bytes.
+#[derive(Clone, PartialEq, Eq)]
 pub struct Rendered {
     png: Vec<u8>,
     width: u32,
@@ -46,17 +48,31 @@ impl Rendered {
         self.height
     }
 
-    /// Returns the font families of the text objects that this machine does not have.
+    /// Returns the font families that this machine does not have, of the text objects that
+    /// were drawn.
     ///
-    /// Such a text is drawn with the default font. Each name is there once, and the names
-    /// are sorted.
+    /// Such a text is drawn with the default font. The font of a hidden text object is not
+    /// in the list. Each name is there once, and the names are sorted.
     pub fn missing_fonts(&self) -> &[String] {
         &self.missing_fonts
     }
 }
 
+impl fmt::Debug for Rendered {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("Rendered")
+            .field("png", &format_args!("{} bytes", self.png.len()))
+            .field("width", &self.width)
+            .field("height", &self.height)
+            .field("missing_fonts", &self.missing_fonts)
+            .finish()
+    }
+}
+
 /// A sheet could not be drawn as a PNG.
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum RenderError {
     /// The file could not be read.
     Read(io::Error),
@@ -65,7 +81,7 @@ pub enum RenderError {
     /// The scale is not a finite number above 0.
     InvalidScale,
     /// The width or the height of the PNG would be larger than [`MAX_PNG_SIDE`].
-    TooLarge,
+    PngTooLarge,
     /// Skia could not make the bitmap, or could not turn it into a PNG.
     DrawingFailed,
 }
@@ -84,7 +100,7 @@ impl fmt::Display for RenderError {
                 formatter.write_str("the contents of the zine file are too large")
             }
             Self::InvalidScale => formatter.write_str("the scale is not a finite number above 0"),
-            Self::TooLarge => write!(
+            Self::PngTooLarge => write!(
                 formatter,
                 "a side of the PNG would be longer than {MAX_PNG_SIDE} pixels"
             ),
@@ -146,12 +162,10 @@ fn read_within(path: &Path, max_size: u64) -> Result<Vec<u8>, RenderError> {
 
 /// Returns the PNG of a sheet, as [`render_png`] makes it from a save file.
 ///
-/// The app exports its PNG and makes the thumbnail of a save file with it.
-///
 /// # Errors
 ///
 /// Returns [`RenderError::InvalidScale`] when `scale` is not a finite number above 0.
-/// Returns [`RenderError::TooLarge`] when the width or the height of the PNG would be larger
+/// Returns [`RenderError::PngTooLarge`] when the width or the height of the PNG would be larger
 /// than [`MAX_PNG_SIDE`].
 /// Returns [`RenderError::DrawingFailed`] when Skia cannot make the PNG.
 pub fn render_sheet_png(sheet: &Sheet, scale: f32) -> Result<Rendered, RenderError> {
@@ -197,7 +211,7 @@ fn draw(
 fn side(length: u32, scale: f32) -> Result<u32, RenderError> {
     let side = (length as f32 * scale).round().max(1.);
     if side > MAX_PNG_SIDE as f32 {
-        return Err(RenderError::TooLarge);
+        return Err(RenderError::PngTooLarge);
     }
     Ok(side as u32)
 }
