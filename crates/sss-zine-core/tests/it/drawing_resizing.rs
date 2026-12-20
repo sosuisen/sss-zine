@@ -64,7 +64,7 @@ fn corner_handle_of_a_drawing_keeps_the_ratio_and_follows_the_larger_change() {
     assert_eq!(frames(&model), [(300., 300., 300., 150.)]);
 }
 
-// 比を保つリサイズで、描画オブジェクトも、画像と同じく、辺のハンドルでも角のハンドルでも、短いほうの辺が10pxになった所で止まる。右のハンドルでは、左の辺の真ん中が動かない。
+// 比を保つリサイズで、描画オブジェクトも、画像と同じく、辺のハンドルでも角のハンドルでも、短いほうの辺が10pxになった所で止まる。右のハンドルでは左の辺の真ん中が、右下のハンドルでは左上の角が動かない。どちらも、左が400、上が350の200px×100pxの枠から縮める。
 #[test]
 fn resized_drawing_stops_at_10_pixels() {
     let (mut model, _) = model_with_a_drawing();
@@ -72,13 +72,14 @@ fn resized_drawing_stops_at_10_pixels() {
     resize(&mut model, ResizeHandle::Right, (0., 0.), (200., 100.));
     assert_eq!(frames(&model), [(400., 395., 20., 10.)]);
 
+    let (mut model, _) = model_with_a_drawing();
     resize(
         &mut model,
         ResizeHandle::BottomRight,
         (0., 0.),
         (200., 100.),
     );
-    assert_eq!(frames(&model), [(400., 395., 20., 10.)]);
+    assert_eq!(frames(&model), [(400., 350., 20., 10.)]);
 }
 
 // 比の幅か高さが0のリサイズのイベントは、契約の違反である。画面は、ドラッグを始めたときの枠の大きさを送るので、0は送らない。
