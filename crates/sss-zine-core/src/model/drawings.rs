@@ -5,6 +5,7 @@ use crate::{
     AddDrawingFailure, BlendMode, DrawFailure, Drawing, DrawingFields, DrawingObject, DrawingPanel,
     DrawingSelectedEvent, Effect, FileEffect, Object, ObjectId, Opacity, Rotation, UsageFailure,
     drawing::{AddCall, PendingCall, arguments_of, input_values},
+    object::Flip,
     resize::Frame,
 };
 
@@ -184,6 +185,7 @@ impl Model {
             rotation: Rotation::ZERO,
             blend: BlendMode::Normal,
             visible: true,
+            flip: Flip::default(),
         }));
         self.select(Selection::DrawingSelected(id));
         self.drawing_panel = Some(DrawingPanel::Fields(DrawingFields {

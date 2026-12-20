@@ -1,12 +1,13 @@
 use freya::{i18n::t, prelude::*};
-use sss_zine_core::{Event as ModelEvent, Model};
+use sss_zine_core::{Event as ModelEvent, Model, Object, SelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
     FileDialogs, NewSheet,
     check_box::{CheckBox, check_box},
     drawing_menu::AddShapeMenu,
-    icon_button::{Icon, IconButton},
+    format_dialog::SELECTED_COLOR,
+    icon_button::{Icon, IconButton, icon as icon_of},
     look_field::{LookField, LookValue},
     object_panel::PanelState,
     open_button, open_failure_text, press_save, send,
@@ -16,6 +17,10 @@ use crate::{
 const FAILED_COLOR: (u8, u8, u8) = (255, 140, 140);
 const CALLOUT_LAYER: i16 = 900;
 const TOOLBAR_COLOR: (u8, u8, u8) = (60, 60, 60);
+
+const TOGGLE_SIZE: f32 = 18.;
+const TOGGLE_ICON_SIZE: f32 = 14.;
+const TOGGLE_DISABLED_COLOR: (u8, u8, u8) = (140, 140, 140);
 
 const TOOLBAR_HEIGHT: f32 = 56.;
 const DIVIDER_HEIGHT: f32 = 24.;
@@ -97,38 +102,97 @@ fn size_block(
             panel.angle_focus,
             (store, dispatcher),
         ));
+    let rows = rect().spacing(2.).child(first_row).child(
+        rect()
+            .horizontal()
+            .spacing(4.)
+            .cross_align(Alignment::Center)
+            .child(SizeField::new(
+                Side::Height,
+                selected,
+                panel.height_focus,
+                states,
+            ))
+            .child(check_box(
+                CheckBox {
+                    name: t!("keep-ratio"),
+                    focus: panel.keep_ratio_focus,
+                    is_on: keeps_ratio,
+                    is_enabled: selected.is_some_and(can_keep_ratio),
+                },
+                move || {
+                    send(
+                        store,
+                        dispatcher,
+                        dialogs,
+                        ModelEvent::KeepsRatioChosen(!keeps_ratio),
+                    );
+                },
+            )),
+    );
     rect()
+        .horizontal()
+        .cross_align(Alignment::Center)
+        .spacing(8.)
         .font_size(SMALL_FONT_SIZE)
+        .child(rows)
+        .child(flip_toggles(selected, (store, dispatcher)))
+}
+
+fn flip_toggles(
+    selected: Option<&Object>,
+    (store, dispatcher): (State<Store>, State<Dispatcher>),
+) -> Rect {
+    let press = move |event: SelectedEvent| {
+        move || {
+            let mut store = store;
+            if let Some(mut selected) = dispatcher.peek().selected(&mut store.write()) {
+                selected.dispatch(event.clone());
+            }
+        }
+    };
+    rect()
         .spacing(2.)
-        .child(first_row)
-        .child(
-            rect()
-                .horizontal()
-                .spacing(4.)
-                .cross_align(Alignment::Center)
-                .child(SizeField::new(
-                    Side::Height,
-                    selected,
-                    panel.height_focus,
-                    states,
-                ))
-                .child(check_box(
-                    CheckBox {
-                        name: t!("keep-ratio"),
-                        focus: panel.keep_ratio_focus,
-                        is_on: keeps_ratio,
-                        is_enabled: selected.is_some_and(can_keep_ratio),
-                    },
-                    move || {
-                        send(
-                            store,
-                            dispatcher,
-                            dialogs,
-                            ModelEvent::KeepsRatioChosen(!keeps_ratio),
-                        );
-                    },
-                )),
-        )
+        .child(toggle(
+            (Icon::FlipHorizontally, t!("flip-horizontally")),
+            selected.map(Object::is_flipped_horizontally),
+            press(SelectedEvent::FlipHorizontallyPressed),
+        ))
+        .child(toggle(
+            (Icon::FlipVertically, t!("flip-vertically")),
+            selected.map(Object::is_flipped_vertically),
+            press(SelectedEvent::FlipVerticallyPressed),
+        ))
+}
+
+fn toggle(
+    (icon, name): (Icon, String),
+    state: Option<bool>,
+    on_press: impl Fn() + 'static,
+) -> TooltipContainer {
+    let is_enabled = state.is_some();
+    let is_on = state == Some(true);
+    let (background, color) = match (is_enabled, is_on) {
+        (false, _) => (Color::TRANSPARENT, Color::from(TOGGLE_DISABLED_COLOR)),
+        (true, true) => (Color::from(SELECTED_COLOR), Color::WHITE),
+        (true, false) => (Color::TRANSPARENT, Color::WHITE),
+    };
+    let button = rect()
+        .a11y_role(AccessibilityRole::Button)
+        .a11y_alt(name.clone())
+        .a11y_enabled(is_enabled)
+        .a11y_focusable(is_enabled)
+        .a11y_builder(move |node| node.set_toggled(is_on.into()))
+        .width(Size::px(TOGGLE_SIZE))
+        .height(Size::px(TOGGLE_SIZE))
+        .center()
+        .corner_radius(3.)
+        .background(background)
+        .maybe(is_enabled, |el| el.on_press(move |_| on_press()))
+        .child(icon_of(icon, TOGGLE_ICON_SIZE).color(color));
+    TooltipContainer::new(Tooltip::new_text(name))
+        .position(AttachedPosition::Bottom)
+        .child(button)
 }
 
 fn divider() -> Rect {

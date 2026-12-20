@@ -1,3 +1,4 @@
+use crate::object::Flip;
 use crate::{
     BlendMode, LetterSpacing, LineHeight, ObjectId, Opacity, RgbColor, Rotation, TextAlign,
     resize::Frame, text_format::TextFormat, text_shadow::TextShadow,
@@ -22,6 +23,7 @@ pub struct TextObject {
     pub(crate) blend: BlendMode,
     pub(crate) rotation: Rotation,
     pub(crate) visible: bool,
+    pub(crate) flip: Flip,
 }
 
 impl TextObject {

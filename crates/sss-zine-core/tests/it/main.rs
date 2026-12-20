@@ -14,6 +14,7 @@ mod drawing_resizing;
 mod drawing_svg_limits;
 mod duplicating;
 mod exporting;
+mod flipping;
 mod font_family;
 mod font_size;
 mod frame_values;

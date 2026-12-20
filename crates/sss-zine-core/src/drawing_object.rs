@@ -1,3 +1,4 @@
+use crate::object::Flip;
 use drawing_function_api::Argument;
 
 use crate::{BlendMode, ObjectId, Opacity, Rotation, resize::Frame};
@@ -20,6 +21,7 @@ pub struct DrawingObject {
     pub(crate) blend: BlendMode,
     pub(crate) rotation: Rotation,
     pub(crate) visible: bool,
+    pub(crate) flip: Flip,
 }
 
 impl DrawingObject {
