@@ -16,3 +16,15 @@ fn pressing_the_add_vertical_text_button_adds_a_selected_vertical_text() {
     assert_eq!(texts[0].writing_mode(), WritingMode::VerticalRl);
     assert_eq!(model.selection(), Selection::TextSelected(texts[0].id()));
 }
+
+// 足された縦書きのテキストは、幅100px、高さ400pxの枠を持ち、枠の中心が台紙の中心に来る。
+#[test]
+fn added_vertical_text_has_a_frame_of_100_by_400_at_the_center_of_the_sheet() {
+    let mut model = model_with_sheet();
+
+    model.handle(Event::AddVerticalTextPressed);
+
+    let text = &texts_of(&model)[0];
+    assert_eq!((text.width(), text.height()), (100., 400.));
+    assert_eq!((text.x(), text.y()), (450., 200.));
+}
