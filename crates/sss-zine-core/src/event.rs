@@ -579,6 +579,14 @@ pub enum ImageSelectedEvent {
         /// started.
         fixed: (f64, f64),
     },
+    /// The artist pressed the button that sets the image back to its original size.
+    ///
+    /// The width and the height become [`crate::ImageObject::pixel_width`] and
+    /// [`crate::ImageObject::pixel_height`], like [`crate::SelectedEvent::SizeChanged`] with them.
+    /// The top left corner of the frame, turned by the angle of the image, stays where it is on
+    /// the sheet. The angle and the flip stay as they are.
+    /// When the image already has that size, nothing changes.
+    OriginalSizePressed,
 }
 
 /// What the screen tells the selected text.
