@@ -490,6 +490,7 @@ pub enum SelectedEvent {
     /// The width and the height are rounded to hundredths of a pixel, and they stop at 10
     /// pixels. The top left corner of the frame, turned by the angle of the object, stays where
     /// it is on the sheet. The angle stays as it is.
+    /// When the rounded width and height are the same as now, nothing changes.
     SizeChanged {
         /// The width in pixels of the sheet.
         width: f64,

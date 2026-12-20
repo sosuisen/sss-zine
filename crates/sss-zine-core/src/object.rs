@@ -233,10 +233,16 @@ impl Object {
         self.change_frame(self.frame().dragged_to(x, y));
     }
 
-    pub(crate) fn resize_to(&mut self, width: f64, height: f64) {
+    pub(crate) fn resize_to(&mut self, width: f64, height: f64) -> bool {
         let fixed = self.fixed_point(ResizeHandle::BottomRight);
         let degrees = self.rotation().degrees();
-        self.change_frame(Frame::sized(width, height, fixed, degrees));
+        let frame = Frame::sized(width, height, fixed, degrees);
+        let current = self.frame();
+        if (frame.width, frame.height) == (current.width, current.height) {
+            return false;
+        }
+        self.change_frame(frame);
+        true
     }
 
     fn change_frame(&mut self, frame: Frame) {

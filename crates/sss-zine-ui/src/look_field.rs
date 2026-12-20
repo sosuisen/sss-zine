@@ -1,11 +1,11 @@
-use color_picker::{is_field_key, use_shown_text};
+use color_picker::use_shown_text;
 use freya::{i18n::t, prelude::*};
 use sss_zine_core::{Object, ObjectId, Opacity, Rotation, SelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
     sample_width::{FIELD_SIDE_PADDING, hidden_label, widest_sample_space},
-    size_field::small_input_layout,
+    size_field::{Typed, field_key_cancelling_on_escape, small_input_layout, take_typed},
 };
 
 #[derive(Clone, Copy, PartialEq)]
@@ -96,11 +96,12 @@ impl Component for LookField {
         let is_selected = self.selected.is_some();
         let (mut store, dispatcher) = (self.store, self.dispatcher);
         let (value, focus) = (self.value, self.focus);
-        let mut typed = use_state(|| None::<String>);
+        let mut typed: Typed = use_state(|| None);
+        let id = self.selected.as_ref().map(|(id, _)| *id);
         let is_focused = use_focus(focus)().is_focused();
         use_side_effect_with_deps(&is_focused, move |is_focused| {
             if !*is_focused
-                && let Some(event) = typed.write().take().and_then(|text| value.event(&text))
+                && let Some(event) = take_typed(typed, store).and_then(|text| value.event(&text))
                 && let Some(mut selected) = dispatcher.peek().selected(&mut store.write())
             {
                 selected.dispatch(event);
@@ -116,7 +117,7 @@ impl Component for LookField {
                 return;
             }
             if value.is_in_toolbar() {
-                typed.set(Some(text.clone()));
+                typed.set(id.map(|id| (id, text.clone())));
             } else if let Some(event) = value.event(&text)
                 && let Some(mut selected) = dispatcher.peek().selected(&mut store.write())
             {
@@ -126,7 +127,7 @@ impl Component for LookField {
         });
         let mut input = Input::new(setter)
             .a11y_id(focus)
-            .on_pre_key_down(is_field_key)
+            .on_pre_key_down(field_key_cancelling_on_escape(typed, focus))
             .enabled(is_selected)
             .on_submit(move |_| focus.request_unfocus())
             .width(Size::px(*width.read()));
