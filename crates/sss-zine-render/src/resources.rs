@@ -85,8 +85,12 @@ impl Resources {
         if let Some(layout) = texts.get(&text.id()).filter(|layout| layout.is_of(&spec)) {
             return layout.clone();
         }
-        self.note_missing_font(text);
-        let layout = Rc::new(TextLayout::new(spec, &self.fonts, &self.fallback_families));
+        let layout = Rc::new(TextLayout::new(
+            spec,
+            self.font_family_to_draw(text),
+            &self.fonts,
+            &self.fallback_families,
+        ));
         texts.insert(text.id(), layout.clone());
         layout
     }
@@ -124,12 +128,13 @@ impl Resources {
             .draw_thumbnail(canvas, drawing, size, pixel_scale);
     }
 
-    fn note_missing_font(&self, text: &TextObject) {
-        if let Some(family) = text.font_family()
-            && self.font_manager.match_family(family).count() == 0
-        {
+    fn font_family_to_draw<'a>(&self, text: &'a TextObject) -> Option<&'a str> {
+        let family = text.font_family()?;
+        if self.font_manager.match_family(family).count() == 0 {
             self.missing_fonts.borrow_mut().insert(family.to_owned());
+            return None;
         }
+        Some(family)
     }
 }
 
