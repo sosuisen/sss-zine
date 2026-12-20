@@ -29,11 +29,22 @@ fn line_end(units: &[Unit], start: usize, limit: f32) -> usize {
             last_break = Some(index);
         }
         if index > start && !unit.is_space && used + unit.extent > limit {
-            return last_break.unwrap_or(index);
+            return last_break
+                .filter(|word| index - word < 2 || word_extent(units, *word) <= limit)
+                .unwrap_or(index);
         }
         used += unit.extent;
     }
     units.len()
+}
+
+fn word_extent(units: &[Unit], word: usize) -> f32 {
+    units[word..]
+        .iter()
+        .enumerate()
+        .take_while(|(offset, unit)| *offset == 0 || !(unit.breaks_before || unit.is_space))
+        .map(|(_, unit)| unit.extent)
+        .sum()
 }
 
 pub(crate) fn breaks_between(before: Option<char>, previous: char, next: char) -> bool {
