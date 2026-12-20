@@ -171,7 +171,7 @@ fn file_effect_of_the_selected_text_is_run_by_the_infra() {
     );
 }
 
-// 選択されている画像へのイベントは、その画像に届く。右の辺のハンドルを動かすと、画像の幅が変わる。画像は40px×30pxで、台紙の中央に置かれる。
+// 選択されている画像へのイベントは、その画像に届く。比を保たずに右の辺のハンドルを動かすと、画像の幅だけが変わる。画像は40px×30pxで、台紙の中央に置かれる。
 #[test]
 fn event_for_the_selected_image_reaches_it() {
     let dir = TempDir::new().unwrap();
@@ -186,11 +186,10 @@ fn event_for_the_selected_image_reaches_it() {
     dispatcher
         .selected_image(&mut store)
         .unwrap()
-        .dispatch(ImageSelectedEvent::Resized {
+        .dispatch(ImageSelectedEvent::ResizedFreely {
             handle: ResizeHandle::Right,
             x: 500.,
             y: 0.,
-            ratio: (40., 30.),
             fixed,
         });
 
