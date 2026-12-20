@@ -180,6 +180,14 @@ pub(super) fn show_image(dir: &TempDir) -> TestingRunner {
     runner
 }
 
+pub(super) fn show_image_off_center(dir: &TempDir) -> TestingRunner {
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    let file = plain_png(dir.path(), "sample.png", 100, RED);
+    let center = sheet_area(&runner).center();
+    drop_files(&mut runner, &[file], (center.0 - 150., center.1 - 80.));
+    runner
+}
+
 // 画像の角のハンドルをドラッグすると、縦横の比を保って大きさが変わり、反対の角は動かない。横と縦のうち、大きく動いたほうに合わせる。辺のハンドルは、その向きだけ伸び縮みする。画像は、100px×100pxである。
 #[test]
 fn dragged_handle_of_an_image_keeps_the_ratio_only_at_the_corners() {

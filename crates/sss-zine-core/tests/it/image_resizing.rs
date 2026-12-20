@@ -153,7 +153,7 @@ fn corner_handle_of_a_thin_image_does_not_jump_when_grabbed() {
 fn resized_image_is_saved_at_its_new_size_with_the_original_pixels() {
     let mut model = model_with_image();
     let pixels = images_of(&model)[0].pixels().clone();
-    resize(&mut model, ResizeHandle::Right, (700., 0.), (200., 100.));
+    resize_freely(&mut model, ResizeHandle::Right, (700., 0.));
 
     let bytes = saved(&mut model);
 
@@ -231,7 +231,7 @@ fn only_the_selected_image_is_resized() {
     let before = model.sheet().unwrap().objects()[..2].to_vec();
     let selection = model.selection();
 
-    resize(&mut model, ResizeHandle::Right, (700., 0.), (200., 100.));
+    resize_freely(&mut model, ResizeHandle::Right, (700., 0.));
 
     assert_eq!(model.sheet().unwrap().objects()[..2], before);
     assert_eq!(frames(&model)[1], (400., 350., 300., 100.));
