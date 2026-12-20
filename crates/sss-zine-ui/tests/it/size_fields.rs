@@ -9,7 +9,7 @@ use super::object_opacity::{KINDS, Kind, file_with_look, opened};
 use super::object_panel::panel_area;
 use super::saving::FakeDialog;
 use super::selection::click_item;
-use super::sheet_view::{Area, toolbar_area};
+use super::sheet_view::{Area, label_area, toolbar_area};
 use super::text::labelled_areas;
 use super::waiting::settle;
 
@@ -124,7 +124,8 @@ fn check_the_size_block() {
     click_item(&mut runner, 0);
 
     let toolbar = toolbar_area(&runner);
-    let add_shape = toolbar_label(&runner, tr("図形を追加", "Add a shape"));
+    let add_shape = label_area(&runner, |text| text == tr("図形を追加", "Add a shape"))
+        .expect("missing the add shape button");
     let divider = labelled_areas(&runner, tr("仕切り", "Divider"))[1];
     let width = input(&runner, width_name()).area;
     let height = input(&runner, height_name()).area;
