@@ -108,3 +108,27 @@ fn word_with_a_hyphen_wraps_after_the_hyphen() {
 
     assert_eq!(lines, [(0, 3), (3, 6), (6, 8)]);
 }
+
+// 両端揃えでは、折り返した行の単語の間の空白が広がり、行の最後の字が、折り返しの幅の右の端で終わる。段落の最後の行は、広がらない。
+#[test]
+fn justified_line_widens_its_spaces_but_the_last_line_does_not() {
+    let text = with_format(text_in(110, "ああ いい うう"), |format| {
+        format.align = TextAlign::Justify;
+    });
+
+    let boxes = boxes_of(&text);
+
+    assert_boxes(
+        &boxes,
+        &[
+            (0., 0., 20., 30.),
+            (20., 0., 40., 30.),
+            (65.2, 0., 71., 30.),
+            (71., 0., 91., 30.),
+            (91., 0., 111., 30.),
+            (111., 0., 116.8, 30.),
+            (0., 30., 20., 60.),
+            (20., 30., 40., 60.),
+        ],
+    );
+}
