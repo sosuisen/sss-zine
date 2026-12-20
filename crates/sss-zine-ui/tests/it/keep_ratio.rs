@@ -264,3 +264,34 @@ fn keep_ratio_is_disabled_on_a_sheet_without_objects() {
     assert!(is_on(&runner));
     assert!(!is_enabled(&runner));
 }
+
+// 縦横比固定がオンのとき、打った大きさで短いほうの辺が10pxより小さくなるなら、短いほうの辺は10pxで止まり、長いほうの辺は比を保つ。300px×120pxで幅を10にしても、高さを5にしても、25px×10pxになる。
+#[test]
+fn typed_side_stops_the_short_side_at_10px_and_keeps_the_ratio() {
+    for (name, typed) in [(width_name(), "10"), (height_name(), "5")] {
+        let dir = TempDir::new().unwrap();
+        let mut runner = opened_with(&dir, Kind::Image);
+        click_item(&mut runner, 0);
+
+        type_and_leave(&mut runner, name, typed);
+
+        assert_eq!(sizes(&runner), ("25".into(), "10".into()), "{name}");
+    }
+}
+
+// 縦横比固定がオフのとき、幅を打っても高さは変わらず、高さを打っても幅は変わらない。
+#[test]
+fn typed_side_keeps_the_other_side_while_keep_ratio_is_off() {
+    for kind in [Kind::Image, Kind::Drawing] {
+        let dir = TempDir::new().unwrap();
+        let mut runner = opened_with(&dir, kind);
+        click_item(&mut runner, 0);
+        press_keep_ratio(&mut runner);
+
+        type_and_leave(&mut runner, width_name(), "150");
+        assert_eq!(sizes(&runner), ("150".into(), "120".into()), "{kind:?}");
+
+        type_and_leave(&mut runner, height_name(), "30");
+        assert_eq!(sizes(&runner), ("150".into(), "30".into()), "{kind:?}");
+    }
+}
