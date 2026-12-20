@@ -3,10 +3,10 @@ use drawing_function_api::{
 };
 use sss_zine_core::{
     AddDrawingFailure, DrawFailure, Drawing, DrawingFields, DrawingFunction,
-    DrawingFunctionMetadata, DrawingObject, DrawingPanel, DrawingSelectedEvent, Effect, Event,
-    FileEffect, Language, Model, Object, ObjectId, SelectedEvent, Selection, UsageFailure,
-    without_plugin_extension,
+    DrawingFunctionMetadata, DrawingPanel, DrawingSelectedEvent, Effect, Event, FileEffect,
+    Language, Model, SelectedEvent, Selection, UsageFailure, without_plugin_extension,
 };
+use sss_zine_document::{DrawingObject, Object, ObjectId};
 
 use super::images::model_with_sheet;
 

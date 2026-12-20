@@ -1,4 +1,4 @@
-use crate::hundredths::Hundredths;
+use sss_zine_document::{Frame, Hundredths};
 
 /// A handle on the frame of the selected object.
 ///
@@ -24,9 +24,9 @@ pub enum ResizeHandle {
 }
 
 const MIN_SIZE: Hundredths = Hundredths::from_pixels(10);
-pub(crate) const MAX_SIZE: Hundredths = Hundredths::from_pixels(u32::MAX as i64);
-pub(crate) const MIN_PLACE: Hundredths = Hundredths::from_pixels(i32::MIN as i64);
-pub(crate) const MAX_PLACE: Hundredths = Hundredths::from_pixels(i32::MAX as i64);
+const MAX_SIZE: Hundredths = Frame::MAX_SIZE;
+const MIN_PLACE: Hundredths = Frame::MIN_PLACE;
+const MAX_PLACE: Hundredths = Frame::MAX_PLACE;
 
 #[derive(Clone, Copy)]
 enum Side {
@@ -88,25 +88,32 @@ impl ResizeHandle {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Frame {
-    pub(crate) x: Hundredths,
-    pub(crate) y: Hundredths,
-    pub(crate) width: Hundredths,
-    pub(crate) height: Hundredths,
+pub(crate) trait ResizeFrame: Sized {
+    fn resized(self, handle: ResizeHandle, to: (f32, f32), fixed: (f64, f64), degrees: f64)
+    -> Self;
+
+    fn resized_keeping_ratio(
+        self,
+        handle: ResizeHandle,
+        to: (f32, f32),
+        fixed: (f64, f64),
+        degrees: f64,
+        ratio: (f64, f64),
+    ) -> Self;
+
+    fn sized(width: f64, height: f64, top_left: (f64, f64), degrees: f64) -> Self;
+
+    fn handle_point(self, handle: ResizeHandle) -> (f32, f32);
+
+    fn point_of(self, handle: ResizeHandle) -> (f64, f64);
+
+    fn dragged_to(self, x: f32, y: f32) -> Self;
+
+    fn moved_to(self, x: Hundredths, y: Hundredths) -> Self;
 }
 
-impl Frame {
-    pub(crate) fn whole(x: i64, y: i64, width: i64, height: i64) -> Self {
-        Self {
-            x: Hundredths::from_pixels(x),
-            y: Hundredths::from_pixels(y),
-            width: Hundredths::from_pixels(width),
-            height: Hundredths::from_pixels(height),
-        }
-    }
-
-    pub(crate) fn resized(
+impl ResizeFrame for Frame {
+    fn resized(
         self,
         handle: ResizeHandle,
         to: (f32, f32),
@@ -119,7 +126,7 @@ impl Frame {
         placed(handle, fixed, degrees, (width, height))
     }
 
-    pub(crate) fn resized_keeping_ratio(
+    fn resized_keeping_ratio(
         self,
         handle: ResizeHandle,
         to: (f32, f32),
@@ -139,7 +146,7 @@ impl Frame {
         placed(handle, fixed, degrees, size)
     }
 
-    pub(crate) fn sized(width: f64, height: f64, top_left: (f64, f64), degrees: f64) -> Self {
+    fn sized(width: f64, height: f64, top_left: (f64, f64), degrees: f64) -> Self {
         let size = (
             Hundredths::rounded(width).clamp(MIN_SIZE, MAX_SIZE),
             Hundredths::rounded(height).clamp(MIN_SIZE, MAX_SIZE),
@@ -147,23 +154,23 @@ impl Frame {
         placed(ResizeHandle::BottomRight, top_left, degrees, size)
     }
 
-    pub(crate) fn handle_point(self, handle: ResizeHandle) -> (f32, f32) {
+    fn handle_point(self, handle: ResizeHandle) -> (f32, f32) {
         let (x, y) = self.point_of(handle);
         (x as f32, y as f32)
     }
 
-    pub(crate) fn point_of(self, handle: ResizeHandle) -> (f64, f64) {
+    fn point_of(self, handle: ResizeHandle) -> (f64, f64) {
         (
             along(self.x, self.width, handle.horizontal()),
             along(self.y, self.height, handle.vertical()),
         )
     }
 
-    pub(crate) fn dragged_to(self, x: f32, y: f32) -> Self {
+    fn dragged_to(self, x: f32, y: f32) -> Self {
         self.moved_to(step(self.x, x), step(self.y, y))
     }
 
-    pub(crate) fn moved_to(self, x: Hundredths, y: Hundredths) -> Self {
+    fn moved_to(self, x: Hundredths, y: Hundredths) -> Self {
         Self {
             x: place(x.0),
             y: place(y.0),

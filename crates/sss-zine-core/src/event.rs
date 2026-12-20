@@ -3,9 +3,12 @@ use std::path::PathBuf;
 use drawing_function_api::{UsageInfo, Value};
 
 use crate::{
-    BackgroundImageChoice, BlendMode, DrawFailure, Drawing, DrawingFunction, FontSize, Language,
-    Leave, LetterSpacing, LineHeight, ObjectId, Opacity, ResizeHandle, RgbColor, Rotation,
-    ShadowBlur, ShadowOffset, SheetSize, TextAlign, UsageFailure, WindowSize, Zoom,
+    BackgroundImageChoice, DrawFailure, Drawing, DrawingFunction, Language, Leave, ResizeHandle,
+    UsageFailure, WindowSize, Zoom,
+};
+use sss_zine_document::{
+    BlendMode, FontSize, LetterSpacing, LineHeight, ObjectId, Opacity, RgbColor, Rotation,
+    ShadowBlur, ShadowOffset, SheetSize, TextAlign,
 };
 
 /// What the outside tells the model: what the artist did, and the answers to the effects.
@@ -514,7 +517,8 @@ pub enum SelectedEvent {
     /// The artist dragged the rotation handle of the selected object.
     ///
     /// The angle becomes the direction from the center of the frame to the point, as
-    /// [`crate::Object::direction_of`] gives it, less `offset`, rounded to a tenth of a degree.
+    /// [`crate::ObjectGeometry::direction_of`] gives it, less `offset`, rounded to a tenth of a
+    /// degree.
     TurnedToward {
         /// Where the pointer is across the sheet.
         x: f32,
@@ -558,8 +562,8 @@ pub enum ImageSelectedEvent {
         /// The screen sends the size of the image when the drag started.
         /// Both of them must be 1 or larger.
         ratio: (f64, f64),
-        /// The point that stays where it is, as [`crate::Object::fixed_point`] gave it when
-        /// the drag started.
+        /// The point that stays where it is, as [`crate::ObjectGeometry::fixed_point`] gave it
+        /// when the drag started.
         fixed: (f64, f64),
     },
     /// The artist dragged a handle of the image without keeping the ratio.
@@ -577,14 +581,15 @@ pub enum ImageSelectedEvent {
         x: f32,
         /// Where the artist dragged the handle down the sheet.
         y: f32,
-        /// The point that stays where it is, as [`crate::Object::fixed_point`] gave it when the drag
-        /// started.
+        /// The point that stays where it is, as [`crate::ObjectGeometry::fixed_point`] gave it
+        /// when the drag started.
         fixed: (f64, f64),
     },
     /// The artist pressed the button that sets the image back to its original size.
     ///
-    /// The width and the height become [`crate::ImageObject::pixel_width`] and
-    /// [`crate::ImageObject::pixel_height`], like [`crate::SelectedEvent::SizeChanged`] with them.
+    /// The width and the height become [`sss_zine_document::ImageObject::pixel_width`] and
+    /// [`sss_zine_document::ImageObject::pixel_height`], like
+    /// [`crate::SelectedEvent::SizeChanged`] with them.
     /// The top left corner of the frame, turned by the angle of the image, stays where it is on
     /// the sheet. The angle and the flip stay as they are.
     /// When the image already has that size, nothing changes.
@@ -613,8 +618,8 @@ pub enum TextSelectedEvent {
         x: f32,
         /// Where the artist dragged the handle down the sheet.
         y: f32,
-        /// The point that stays where it is, as [`crate::Object::fixed_point`] gave it when
-        /// the drag started.
+        /// The point that stays where it is, as [`crate::ObjectGeometry::fixed_point`] gave it
+        /// when the drag started.
         fixed: (f64, f64),
     },
     /// The artist gave a font size in the font size field.
@@ -710,8 +715,8 @@ pub enum DrawingSelectedEvent {
         /// The screen sends the size of the frame when the drag started.
         /// Both of them must be 1 or larger.
         ratio: (f64, f64),
-        /// The point that stays where it is, as [`crate::Object::fixed_point`] gave it when
-        /// the drag started.
+        /// The point that stays where it is, as [`crate::ObjectGeometry::fixed_point`] gave it
+        /// when the drag started.
         fixed: (f64, f64),
     },
     /// The artist dragged a handle of the drawing without keeping the ratio.
@@ -726,8 +731,8 @@ pub enum DrawingSelectedEvent {
         x: f32,
         /// Where the artist dragged the handle down the sheet.
         y: f32,
-        /// The point that stays where it is, as [`crate::Object::fixed_point`] gave it when
-        /// the drag started.
+        /// The point that stays where it is, as [`crate::ObjectGeometry::fixed_point`] gave it
+        /// when the drag started.
         fixed: (f64, f64),
     },
     /// The artist released the handle that [`DrawingSelectedEvent::Resized`] or

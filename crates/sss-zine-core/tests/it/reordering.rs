@@ -1,6 +1,7 @@
 use std::cmp::Ordering;
 
-use sss_zine_core::{DropSide, Event, Model, Object, ObjectId, Selection};
+use sss_zine_core::{DropSide, Event, Model, Selection, SheetOrder};
+use sss_zine_document::{Object, ObjectId};
 
 use super::selection::model_with_images;
 use super::text::add_text;

@@ -28,7 +28,8 @@ cargo run -p sss-zine
 The repository has two Cargo workspaces.
 
 - The root workspace holds the app and the crates of the drawing function API.
-  - `crates/sss-zine-core` is the model. It does not depend on the GUI library, and it does not touch files.
+  - `crates/sss-zine-document` has the base sheet, the objects, and the content of a save file. It does not depend on the GUI library, and it does not touch files.
+  - `crates/sss-zine-core` is the model. It holds the sheet of `sss-zine-document`. It does not depend on the GUI library, and it does not touch files.
   - `crates/sss-zine-infra` reads and writes files for the model.
   - `crates/sss-zine-dispatcher` hands the events to the model. It hands the file effects of the model to `sss-zine-infra`. It gives the screen effects back to the GUI.
   - `crates/sss-zine-ui` is the GUI. It uses [Freya](https://freyaui.dev/).

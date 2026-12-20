@@ -1,7 +1,8 @@
 use std::path::PathBuf;
 
 use freya::{i18n::t, prelude::*};
-use sss_zine_core::{PNG_EXTENSION, ZINE_EXTENSION};
+use sss_zine_core::PNG_EXTENSION;
+use sss_zine_document::ZINE_EXTENSION;
 
 use crate::FileDialogs;
 

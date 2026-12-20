@@ -1,4 +1,4 @@
-use sss_zine_core::{Model, SelectedEvent};
+use sss_zine_core::{Model, ObjectGeometry, SelectedEvent};
 
 use super::moving::{first_object, turned_image};
 use super::saving::written;

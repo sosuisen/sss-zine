@@ -1,7 +1,7 @@
 use std::{fs, path::Path};
 
 use freya_testing::prelude::*;
-use sss_zine_core::RgbColor;
+use sss_zine_document::RgbColor;
 use sss_zine_ui::FileDialogs;
 use tempfile::TempDir;
 

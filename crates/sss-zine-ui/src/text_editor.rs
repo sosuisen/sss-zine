@@ -6,8 +6,9 @@ use freya::{
     prelude::*,
     text_edit::{EditableConfig, EditableEvent, EditorLine, TextEditor, UseEditable, use_editable},
 };
-use sss_zine_core::{Object, ObjectId, Rotation, TextObject, TextSelectedEvent, WritingMode};
+use sss_zine_core::TextSelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
+use sss_zine_document::{Object, ObjectId, Rotation, TextObject, WritingMode};
 
 use crate::{
     object_look::upright_height,

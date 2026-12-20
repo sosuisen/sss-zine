@@ -1,7 +1,7 @@
-use crate::ObjectId;
 use drawing_function_api::{
     Argument, Field, Localized, SvgSize, ValidationError, Value, localized_text,
 };
+use sss_zine_document::ObjectId;
 
 /// A plugin that was in the folder of the drawing functions when the app started.
 #[derive(Debug, Clone, PartialEq, Eq)]

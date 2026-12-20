@@ -1,7 +1,8 @@
 use color_picker::{is_field_key, use_shown_text};
 use freya::{i18n::t, prelude::*};
-use sss_zine_core::{LetterSpacing, LineHeight, ObjectId, TextSelectedEvent};
+use sss_zine_core::TextSelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
+use sss_zine_document::{LetterSpacing, LineHeight, ObjectId};
 
 use crate::text_target::TextTarget;
 

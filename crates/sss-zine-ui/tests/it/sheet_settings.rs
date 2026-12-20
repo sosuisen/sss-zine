@@ -1,7 +1,7 @@
 use std::fs;
 
 use freya_testing::prelude::*;
-use sss_zine_core::RgbColor;
+use sss_zine_document::RgbColor;
 use tempfile::TempDir;
 
 use super::exporting::{export, show_exporting};

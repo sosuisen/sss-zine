@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
-use sss_zine_core::{Effect, Event, FileEffect, Model, ScreenEffect, Sheet};
+use sss_zine_core::{Effect, Event, FileEffect, Model, ScreenEffect};
+use sss_zine_document::Sheet;
 
 use super::images::model_with_sheet;
 use super::saving::{

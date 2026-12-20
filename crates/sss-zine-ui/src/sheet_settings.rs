@@ -16,7 +16,8 @@ use crate::{
         Side, background_row, invalid_size_text, preset_menu, side_field, side_input,
     },
 };
-use sss_zine_core::{Event as ModelEvent, RgbColor, SheetSize};
+use sss_zine_core::Event as ModelEvent;
+use sss_zine_document::{RgbColor, SheetSize};
 
 #[derive(PartialEq)]
 pub(crate) struct SheetSettingsDialog {

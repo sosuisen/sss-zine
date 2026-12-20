@@ -1,8 +1,8 @@
 use std::{collections::HashSet, path::PathBuf};
 
-use sss_zine_core::{
-    Effect, Event, FileEffect, MAX_SAVE_FILE_SIZE, Model, Object, ObjectId, OpenFailure,
-    ReadZineError, ScreenEffect, Selection, SheetSize, read_zine,
+use sss_zine_core::{Effect, Event, FileEffect, Model, OpenFailure, ScreenEffect, Selection};
+use sss_zine_document::{
+    MAX_SAVE_FILE_SIZE, Object, ObjectId, ReadZineError, SheetSize, read_zine,
 };
 
 use super::images::{drop_at, model_with_sheet, png};

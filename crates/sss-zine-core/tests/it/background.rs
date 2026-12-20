@@ -1,9 +1,7 @@
 use std::path::PathBuf;
 
-use sss_zine_core::{
-    Effect, Event, FileEffect, MAX_SAVE_FILE_SIZE, Model, OpenFailure, ReadZineError, RgbColor,
-    SheetSize, read_zine,
-};
+use sss_zine_core::{Effect, Event, FileEffect, Model, OpenFailure};
+use sss_zine_document::{MAX_SAVE_FILE_SIZE, ReadZineError, RgbColor, SheetSize, read_zine};
 
 use super::images::model_with_sheet;
 use super::reading::zip_of;
@@ -212,11 +210,4 @@ fn background_color_chosen_panics_before_the_sheet_is_made() {
     let mut model = Model::new(None);
 
     choose(&mut model, NAVY);
-}
-
-// 色は、赤、緑、青の3つの値を持つ。不透明度は持たない。
-#[test]
-fn color_has_red_green_and_blue() {
-    assert_eq!((PINK.red(), PINK.green(), PINK.blue()), (255, 192, 203));
-    assert_eq!(RgbColor::WHITE, RgbColor::new(255, 255, 255));
 }

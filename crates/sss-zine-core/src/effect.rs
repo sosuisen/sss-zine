@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use drawing_function_api::{Argument, FrameSize};
 
-use crate::Sheet;
+use sss_zine_document::Sheet;
 
 /// What the model asks the outside to do.
 ///

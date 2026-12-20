@@ -1,7 +1,7 @@
 use crate::object::Flip;
 use image::RgbaImage;
 
-use crate::{BlendMode, Opacity, Rotation, resize::Frame};
+use crate::{BlendMode, Opacity, Rotation, frame::Frame};
 use std::{
     path::{Path, PathBuf},
     sync::Arc,
@@ -11,9 +11,18 @@ use std::{
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ObjectId(pub(crate) u64);
 
+impl ObjectId {
+    /// Makes the identity of the given number.
+    ///
+    /// Two objects on a sheet must not have the same number.
+    pub fn new(number: u64) -> Self {
+        Self(number)
+    }
+}
+
 /// An image on the sheet.
 ///
-/// It is made by [`Event::FilesDropped`](crate::Event::FilesDropped).
+/// The app makes it when the artist adds an image file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ImageObject {
     pub(crate) id: ObjectId,
@@ -30,6 +39,25 @@ pub struct ImageObject {
 }
 
 impl ImageObject {
+    /// Makes an image that covers what is under it fully, is not turned and is not mirrored.
+    ///
+    /// `path` is the file that the image was read from.
+    pub fn new(id: ObjectId, path: PathBuf, frame: Frame, image: DecodedImage) -> Self {
+        Self {
+            id,
+            path,
+            frame,
+            pixel_width: image.width,
+            pixel_height: image.height,
+            pixels: image.pixels,
+            opacity: Opacity::FULL,
+            blend: BlendMode::Normal,
+            rotation: Rotation::ZERO,
+            visible: true,
+            flip: Flip::default(),
+        }
+    }
+
     /// Returns the identity of the image.
     pub fn id(&self) -> ObjectId {
         self.id
@@ -96,28 +124,53 @@ impl ImageObject {
         &self.pixels
     }
 
-    pub(crate) fn frame(&self) -> Frame {
+    /// Returns the angle of the image.
+    pub fn rotation(&self) -> Rotation {
+        self.rotation
+    }
+
+    /// Returns the frame of the image.
+    pub fn frame(&self) -> Frame {
         self.frame
     }
 
-    pub(crate) fn set_frame(&mut self, frame: Frame) {
+    /// Sets the frame of the image.
+    pub fn set_frame(&mut self, frame: Frame) {
         self.frame = frame;
     }
 }
 
-pub(crate) struct DecodedImage {
+/// The pixels of an image file.
+///
+/// The pixels go row by row from the top left.
+/// Each pixel takes 4 bytes: red, green, blue and alpha.
+/// The colors are not multiplied by the alpha.
+pub struct DecodedImage {
     pub(crate) width: u32,
     pub(crate) height: u32,
     pub(crate) pixels: Arc<Vec<u8>>,
 }
 
-pub(crate) fn decode(bytes: &[u8]) -> Option<DecodedImage> {
-    let image = image::load_from_memory(bytes).ok()?.into_rgba8();
-    Some(DecodedImage::from(image))
-}
+impl DecodedImage {
+    /// Returns the pixels that the bytes of a PNG or JPEG file hold.
+    ///
+    /// Returns [`None`] when the bytes are not such a file.
+    pub fn decode(bytes: &[u8]) -> Option<Self> {
+        let image = image::load_from_memory(bytes).ok()?.into_rgba8();
+        Some(Self::from_rgba(image))
+    }
 
-impl From<RgbaImage> for DecodedImage {
-    fn from(image: RgbaImage) -> Self {
+    /// Returns the number of pixels in a row.
+    pub fn width(&self) -> u32 {
+        self.width
+    }
+
+    /// Returns the number of rows of pixels.
+    pub fn height(&self) -> u32 {
+        self.height
+    }
+
+    pub(crate) fn from_rgba(image: RgbaImage) -> Self {
         Self {
             width: image.width(),
             height: image.height(),

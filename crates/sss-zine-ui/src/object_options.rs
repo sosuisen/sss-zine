@@ -1,5 +1,5 @@
 use freya::prelude::*;
-use sss_zine_core::ObjectId;
+use sss_zine_document::ObjectId;
 
 pub(crate) const FIRST_PLACE_GAP: f32 = 8.;
 

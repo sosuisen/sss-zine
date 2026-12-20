@@ -20,9 +20,9 @@ use crate::{
     BackgroundImage, BackgroundPlacement, BlendMode, DrawingObject, ImageObject, LetterSpacing,
     LineHeight, Object, ObjectId, Opacity, RgbColor, Rotation, RotationError, Sheet, SheetSize,
     TextAlign, TextObject, WritingMode,
+    frame::Frame,
     hundredths::Hundredths,
     image_object::DecodedImage,
-    resize::{Frame, MAX_PLACE, MAX_SIZE, MIN_PLACE},
     text_format::TextFormat,
     text_shadow::{ShadowBlur, ShadowOffset, TextShadow},
 };
@@ -290,7 +290,15 @@ impl ShadowEntry {
     }
 }
 
-pub(crate) fn write_zine(sheet: &Sheet, thumbnail: Option<&[u8]>) -> Vec<u8> {
+/// Returns the bytes of the save file of a sheet.
+///
+/// `thumbnail` is a PNG of the sheet. It goes into the file as a JPEG.
+/// The file has no thumbnail when `thumbnail` is [`None`] or is not a PNG.
+///
+/// # Panics
+///
+/// Panics when the sheet cannot be written. The types of the sheet do not let this happen.
+pub fn write_zine(sheet: &Sheet, thumbnail: Option<&[u8]>) -> Vec<u8> {
     let mut images = Vec::new();
     let mut drawings = Vec::new();
     let objects = sheet
@@ -460,11 +468,14 @@ pub fn read_zine(bytes: &[u8], max_size: u64) -> Result<Sheet, ReadZineError> {
     read_zine_from(bytes, max_size, 0)
 }
 
-pub(crate) fn read_zine_from(
-    bytes: &[u8],
-    max_size: u64,
-    first_id: u64,
-) -> Result<Sheet, ReadZineError> {
+/// Returns the sheet that the bytes of a save file hold, as [`read_zine`] does.
+///
+/// The identities of the objects count from `first_id` at the bottom.
+///
+/// # Errors
+///
+/// Returns the errors of [`read_zine`].
+pub fn read_zine_from(bytes: &[u8], max_size: u64, first_id: u64) -> Result<Sheet, ReadZineError> {
     let mut zip = ZipArchive::new(Cursor::new(bytes)).map_err(|_| ReadZineError::Invalid)?;
     let mut budget = max_size;
     let manifest = entry_of(&mut zip, MANIFEST_NAME, &mut budget)?;
@@ -670,13 +681,13 @@ fn frame_of(
     height: FrameNumber,
 ) -> Result<Frame, ReadZineError> {
     let place = |value: FrameNumber| {
-        (MIN_PLACE..=MAX_PLACE)
+        (Frame::MIN_PLACE..=Frame::MAX_PLACE)
             .contains(&value.0)
             .then_some(value.0)
             .ok_or(ReadZineError::Invalid)
     };
     let size = |value: FrameNumber| {
-        (Hundredths::from_pixels(1)..=MAX_SIZE)
+        (Hundredths::from_pixels(1)..=Frame::MAX_SIZE)
             .contains(&value.0)
             .then_some(value.0)
             .ok_or(ReadZineError::Invalid)
@@ -751,7 +762,7 @@ fn decode_png(bytes: &[u8], budget: &mut u64) -> Result<DecodedImage, ReadZineEr
         .checked_sub(decoder.total_bytes())
         .ok_or(ReadZineError::TooLarge)?;
     match DynamicImage::from_decoder(decoder) {
-        Ok(DynamicImage::ImageRgba8(image)) => Ok(DecodedImage::from(image)),
+        Ok(DynamicImage::ImageRgba8(image)) => Ok(DecodedImage::from_rgba(image)),
         _ => Err(ReadZineError::Invalid),
     }
 }

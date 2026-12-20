@@ -1,4 +1,5 @@
-use sss_zine_core::{Effect, Event, FileEffect, Model, Object, ObjectId, Selection};
+use sss_zine_core::{Effect, Event, FileEffect, Model, Selection};
+use sss_zine_document::{Object, ObjectId};
 
 use super::drawing::{add_drawing, drawing, model_with_functions};
 use super::images::{drop_at, images_of, model_with_sheet, png};

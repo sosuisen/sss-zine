@@ -1,4 +1,5 @@
-use sss_zine_core::{Effect, Event, FileEffect, Model, Object, RgbColor, SheetSize};
+use sss_zine_core::{Effect, Event, FileEffect, Model};
+use sss_zine_document::{Object, RgbColor, SheetSize};
 
 use super::images::model_with_sheet;
 use super::saving::{model_with_image_and_selected_text, model_with_image_text_image, written};

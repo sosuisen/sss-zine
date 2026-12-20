@@ -4379,6 +4379,7 @@ dependencies = [
  "image",
  "serde",
  "serde_json",
+ "sss-zine-document",
  "zip",
 ]
 
@@ -4389,8 +4390,20 @@ dependencies = [
  "drawing-function-api",
  "image",
  "sss-zine-core",
+ "sss-zine-document",
  "sss-zine-infra",
  "tempfile",
+]
+
+[[package]]
+name = "sss-zine-document"
+version = "0.0.0"
+dependencies = [
+ "drawing-function-api",
+ "image",
+ "serde",
+ "serde_json",
+ "zip",
 ]
 
 [[package]]
@@ -4423,6 +4436,7 @@ dependencies = [
  "rfd",
  "sss-zine-core",
  "sss-zine-dispatcher",
+ "sss-zine-document",
  "sss-zine-infra",
  "sss-zine-ui",
  "tempfile",

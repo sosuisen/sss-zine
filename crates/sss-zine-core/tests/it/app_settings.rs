@@ -65,9 +65,9 @@ fn other_settings_writes_keep_the_chosen_keep_ratio() {
     let mut model = model_with_sheet();
     model.handle(Event::KeepsRatioChosen(false));
 
-    let effects = model.handle(Event::BackgroundColorChosen(sss_zine_core::RgbColor::new(
-        0, 0, 128,
-    )));
+    let effects = model.handle(Event::BackgroundColorChosen(
+        sss_zine_document::RgbColor::new(0, 0, 128),
+    ));
 
     assert!(!Model::new(Some(&written_settings(&effects))).keeps_ratio());
 }

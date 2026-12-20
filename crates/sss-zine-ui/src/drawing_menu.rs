@@ -1,9 +1,10 @@
 use freya::{i18n::t, prelude::*};
 use sss_zine_core::{
-    AddDrawingFailure, DrawFailure, DrawingFunction, DrawingObject, Event as ModelEvent, Model,
+    AddDrawingFailure, DrawFailure, DrawingFunction, Event as ModelEvent, Model,
     without_plugin_extension,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
+use sss_zine_document::DrawingObject;
 
 use crate::{
     FileDialogs, PressedInside, dialog_frame,

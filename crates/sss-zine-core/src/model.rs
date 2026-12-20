@@ -1,26 +1,27 @@
 mod drawings;
 
+use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
 pub use drawings::SelectedDrawing;
 
 use crate::{
-    AddDrawingFailure, BackgroundImage, BackgroundImageChoice, BackgroundPlacement, BlendMode,
-    DrawingFunction, DrawingPanel, Effect, Event, FileEffect, ImageObject, ImageSelectedEvent,
-    Language, Object, ObjectId, Opacity, RgbColor, Rotation, ScreenEffect, SelectedEvent, Sheet,
-    SheetSize, TextObject, TextSelectedEvent, WindowSize, WritingMode,
+    AddDrawingFailure, BackgroundImageChoice, DrawingFunction, DrawingPanel, Effect, Event,
+    FileEffect, ImageSelectedEvent, Language, ScreenEffect, SelectedEvent, TextSelectedEvent,
+    WindowSize,
     drawing::PendingCall,
     extension::{PNG_EXTENSION, with_extension},
-    hundredths::Hundredths,
-    image_object::{DecodedImage, decode},
-    object::Flip,
-    resize::Frame,
+    object_geometry::{ObjectActions, ObjectGeometry, nearest_rotation},
+    resize::ResizeFrame,
     scroll::{ScrollAxis, ScrollBar},
     settings::{self, COLOR_HISTORY_LIMIT, Kept},
-    text_format::TextFormat,
-    text_shadow::TextShadow,
-    zine_file::{self, MAX_SAVE_FILE_SIZE, ReadZineError, ZINE_EXTENSION},
-    zoom::{Zoom, step_above, step_below},
+    sheet_actions::SheetPlaces,
+    zoom::{Zoom, fit_scale, step_above, step_below},
+};
+use sss_zine_document::{
+    BackgroundImage, BackgroundPlacement, DecodedImage, Frame, Hundredths, ImageObject,
+    MAX_SAVE_FILE_SIZE, Object, ObjectId, ReadZineError, RgbColor, Sheet, SheetSize, TextFormat,
+    TextObject, TextShadow, WritingMode, ZINE_EXTENSION, read_zine_from, write_zine,
 };
 
 /// What is selected on the sheet (ADR 003).
@@ -113,7 +114,7 @@ struct ChosenView {
 const SHEET_MARGIN: f32 = 16.;
 const DUPLICATE_OFFSET: Hundredths = Hundredths::from_pixels(16);
 const VISIBLE_SHEET_EDGE: f32 = 50.;
-const NEW_TEXT_FONT_SIZE: u32 = 32;
+const NEW_TEXT_FONT_SIZE: NonZeroU32 = NonZeroU32::new(32).unwrap();
 const NEW_TEXT_WIDTH: u32 = 400;
 const NEW_TEXT_HEIGHT: u32 = 100;
 
@@ -251,10 +252,10 @@ impl Model {
     /// each side. That fitted scale is 1 at most, and 0 when the view has no room.
     /// It is [`None`] until the sheet is made and the screen tells the size of the view.
     pub fn scale(&self) -> Option<f32> {
-        let size = self.sheet.as_ref()?.size;
+        let size = self.sheet.as_ref()?.size();
         let (width, height) = self.view_size?;
         Some(self.chosen_view.map_or_else(
-            || size.fit_scale(width - 2. * SHEET_MARGIN, height - 2. * SHEET_MARGIN),
+            || fit_scale(size, width - 2. * SHEET_MARGIN, height - 2. * SHEET_MARGIN),
             |chosen| chosen.scale,
         ))
     }
@@ -275,7 +276,7 @@ impl Model {
 
     fn shown_size(&self) -> Option<(f32, f32)> {
         let scale = self.scale()?;
-        let size = self.sheet.as_ref()?.size;
+        let size = self.sheet.as_ref()?.size();
         Some((size.width() as f32 * scale, size.height() as f32 * scale))
     }
 
@@ -323,7 +324,7 @@ impl Model {
             | Selection::DrawingSelected(id) => self
                 .sheet
                 .as_ref()?
-                .objects
+                .objects()
                 .iter()
                 .find(|object| object.id() == id),
         }
@@ -587,7 +588,7 @@ impl Model {
         self.is_asking_background_image = false;
         self.pending_background_image = bytes
             .as_deref()
-            .and_then(decode)
+            .and_then(DecodedImage::decode)
             .map(|image| BackgroundImage::new(path, image));
         self.has_background_image_failed = self.pending_background_image.is_none();
     }
@@ -601,20 +602,20 @@ impl Model {
             .sheet
             .as_mut()
             .expect("contract: BackgroundImagePlaced must not arrive before the sheet is made");
-        image.placement = match choice {
+        image.set_placement(match choice {
             BackgroundImageChoice::Actual | BackgroundImageChoice::SheetToImage => {
                 BackgroundPlacement::Actual
             }
             BackgroundImageChoice::Fit => BackgroundPlacement::Fit,
-        };
+        });
         let size = (choice == BackgroundImageChoice::SheetToImage).then(|| {
             image.sheet_size().expect(
                 "contract: SheetToImage must not be chosen for an image larger than a sheet",
             )
         });
-        sheet.background_image = Some(image);
+        sheet.set_background_image(Some(image));
         if let Some(size) = size {
-            sheet.size = size;
+            sheet.set_size(size);
             self.last_sheet_size = size;
         }
         self.artist_acted();
@@ -634,9 +635,10 @@ impl Model {
             .as_mut()
             .expect("contract: BackgroundImageRemoved must not arrive before the sheet is made");
         assert!(
-            sheet.background_image.take().is_some(),
+            sheet.background_image().is_some(),
             "contract: BackgroundImageRemoved must arrive while the sheet has a background image"
         );
+        sheet.set_background_image(None);
         self.artist_acted();
     }
 
@@ -704,10 +706,10 @@ impl Model {
         let first_id = self.next_object_id;
         let read = bytes
             .ok_or(ReadZineError::Invalid)
-            .and_then(|bytes| zine_file::read_zine_from(&bytes, MAX_SAVE_FILE_SIZE, first_id));
+            .and_then(|bytes| read_zine_from(&bytes, MAX_SAVE_FILE_SIZE, first_id));
         match read {
             Ok(sheet) => {
-                self.next_object_id += sheet.objects.len() as u64;
+                self.next_object_id += sheet.objects().len() as u64;
                 self.file_path = Some(path);
                 self.saved_sheet = Some(sheet.clone());
                 self.pending_save = None;
@@ -908,8 +910,8 @@ impl Model {
             .sheet
             .as_mut()
             .expect("contract: SheetSizeChanged must not arrive before the sheet is made");
-        if sheet.size != size {
-            sheet.size = size;
+        if sheet.size() != size {
+            sheet.set_size(size);
             self.artist_acted();
         }
         self.last_sheet_size = size;
@@ -921,8 +923,8 @@ impl Model {
             .sheet
             .as_mut()
             .expect("contract: BackgroundColorChosen must not arrive before the sheet is made");
-        if sheet.background != color {
-            sheet.background = color;
+        if sheet.background() != color {
+            sheet.set_background(color);
             self.artist_acted();
         }
         self.last_background = color;
@@ -969,7 +971,7 @@ impl Model {
         else {
             return Vec::new();
         };
-        let bytes = zine_file::write_zine(sheet, png.as_deref());
+        let bytes = write_zine(sheet, png.as_deref());
         vec![Effect::File(FileEffect::WriteSaveFile {
             path: path.clone(),
             bytes,
@@ -981,39 +983,26 @@ impl Model {
             .sheet
             .as_mut()
             .expect("contract: FileRead must not arrive before the sheet is made");
-        let Some(DecodedImage {
-            width,
-            height,
-            pixels,
-        }) = bytes.as_deref().and_then(decode)
-        else {
+        let Some(image) = bytes.as_deref().and_then(DecodedImage::decode) else {
             return;
         };
+        let (width, height) = (image.width(), image.height());
 
         let center = at
             .filter(|point| sheet.contains(*point))
             .unwrap_or_else(|| sheet.center());
-        let (shown_width, shown_height) = fitted(width, height, sheet.size);
-        let id = ObjectId(self.next_object_id);
+        let (shown_width, shown_height) = fitted(width, height, sheet.size());
+        let id = ObjectId::new(self.next_object_id);
         self.next_object_id += 1;
-        sheet.objects.push(Object::Image(ImageObject {
-            id,
-            path,
-            frame: Frame::whole(
-                (center.0 - shown_width as f32 / 2.).round() as i64,
-                (center.1 - shown_height as f32 / 2.).round() as i64,
-                i64::from(shown_width),
-                i64::from(shown_height),
-            ),
-            pixel_width: width,
-            pixel_height: height,
-            pixels,
-            opacity: Opacity::FULL,
-            rotation: Rotation::ZERO,
-            blend: BlendMode::Normal,
-            visible: true,
-            flip: Flip::default(),
-        }));
+        let frame = Frame::whole(
+            (center.0 - shown_width as f32 / 2.).round() as i64,
+            (center.1 - shown_height as f32 / 2.).round() as i64,
+            i64::from(shown_width),
+            i64::from(shown_height),
+        );
+        sheet
+            .objects_mut()
+            .push(Object::Image(ImageObject::new(id, path, frame, image)));
         self.select(Selection::ImageSelected(id));
         self.artist_acted();
     }
@@ -1028,29 +1017,20 @@ impl Model {
             WritingMode::HorizontalTb => (NEW_TEXT_WIDTH, NEW_TEXT_HEIGHT),
             WritingMode::VerticalRl => (NEW_TEXT_HEIGHT, NEW_TEXT_WIDTH),
         };
-        let id = ObjectId(self.next_object_id);
+        let id = ObjectId::new(self.next_object_id);
         self.next_object_id += 1;
-        sheet.objects.push(Object::Text(TextObject {
-            id,
-            text: String::new(),
-            font_size: NEW_TEXT_FONT_SIZE,
-            font_family: self.last_font_family.clone(),
-            color: self.last_text_color,
-            format: self.last_text_format,
-            shadow: self.last_text_shadow,
-            frame: Frame::whole(
-                (center.0 - width as f32 / 2.).round() as i64,
-                (center.1 - height as f32 / 2.).round() as i64,
-                i64::from(width),
-                i64::from(height),
-            ),
-            opacity: Opacity::FULL,
-            rotation: Rotation::ZERO,
-            blend: BlendMode::Normal,
-            visible: true,
-            flip: Flip::default(),
-            writing_mode,
-        }));
+        let frame = Frame::whole(
+            (center.0 - width as f32 / 2.).round() as i64,
+            (center.1 - height as f32 / 2.).round() as i64,
+            i64::from(width),
+            i64::from(height),
+        );
+        let mut text = TextObject::new(id, frame, NEW_TEXT_FONT_SIZE, writing_mode);
+        text.set_font_family(self.last_font_family.clone());
+        text.set_color(self.last_text_color);
+        text.set_format(self.last_text_format);
+        text.set_shadow(self.last_text_shadow);
+        sheet.objects_mut().push(Object::Text(text));
         self.select(Selection::TextSelected(id));
         self.artist_acted();
     }
@@ -1127,7 +1107,7 @@ impl Model {
             return Vec::new();
         }
         let pressed = sheet
-            .objects
+            .objects()
             .iter()
             .rev()
             .find(|object| object.is_visible() && object.contains(point))
@@ -1153,7 +1133,7 @@ impl Model {
             .sheet
             .as_ref()
             .expect("contract: ObjectClicked must not arrive before the sheet is made");
-        let Some(object) = sheet.objects.iter().find(|object| object.id() == id) else {
+        let Some(object) = sheet.objects().iter().find(|object| object.id() == id) else {
             return;
         };
         let selection = match object {
@@ -1178,8 +1158,8 @@ impl Model {
         let to = sheet
             .index_of(to)
             .expect("contract: ObjectReordered must name a place on the sheet");
-        let object = sheet.objects.remove(from);
-        sheet.objects.insert(to, object);
+        let object = sheet.objects_mut().remove(from);
+        sheet.objects_mut().insert(to, object);
         if from != to {
             self.artist_acted();
         }
@@ -1189,7 +1169,7 @@ impl Model {
         let Some(id) = self.selected_object().map(Object::id) else {
             return Vec::new();
         };
-        let copy_id = ObjectId(self.next_object_id);
+        let copy_id = ObjectId::new(self.next_object_id);
         self.next_object_id += 1;
         let sheet = self
             .sheet
@@ -1198,7 +1178,7 @@ impl Model {
         let index = sheet
             .index_of(id)
             .expect("contract: the selected object is on the sheet");
-        let mut copy = sheet.objects[index].clone();
+        let mut copy = sheet.objects()[index].clone();
         copy.set_id(copy_id);
         let frame = copy.frame();
         copy.move_to(
@@ -1210,7 +1190,7 @@ impl Model {
             Object::Text(_) => Some(Selection::TextSelected(copy_id)),
             Object::Drawing(_) => None,
         };
-        sheet.objects.insert(index + 1, copy);
+        sheet.objects_mut().insert(index + 1, copy);
         let Some(selection) = selection else {
             return self.click_drawing(copy_id, random);
         };
@@ -1227,7 +1207,7 @@ impl Model {
         let Some(index) = sheet.index_of(id) else {
             return;
         };
-        sheet.objects.remove(index);
+        sheet.objects_mut().remove(index);
         if let Selection::ImageSelected(selected)
         | Selection::TextSelected(selected)
         | Selection::DrawingSelected(selected) = self.selection
@@ -1243,7 +1223,11 @@ impl Model {
             .sheet
             .as_mut()
             .expect("contract: VisibilityChanged must not arrive before the sheet is made");
-        if let Some(object) = sheet.objects.iter_mut().find(|object| object.id() == id) {
+        if let Some(object) = sheet
+            .objects_mut()
+            .iter_mut()
+            .find(|object| object.id() == id)
+        {
             object.set_visible(visible);
             self.artist_acted();
         }
@@ -1310,13 +1294,13 @@ impl SelectedObject<'_> {
                 self.model.artist_acted();
             }
             SelectedEvent::FlipHorizontallyPressed => {
-                let flip = self.object_mut().flip_mut();
-                flip.horizontal = !flip.horizontal;
+                let object = self.object_mut();
+                object.set_flipped_horizontally(!object.is_flipped_horizontally());
                 self.model.artist_acted();
             }
             SelectedEvent::FlipVerticallyPressed => {
-                let flip = self.object_mut().flip_mut();
-                flip.vertical = !flip.vertical;
+                let object = self.object_mut();
+                object.set_flipped_vertically(!object.is_flipped_vertically());
                 self.model.artist_acted();
             }
             SelectedEvent::SizeChanged { width, height } => {
@@ -1335,7 +1319,7 @@ impl SelectedObject<'_> {
                     return;
                 };
                 let step = if by_15 { 150 } else { 1 };
-                object.set_rotation(Rotation::nearest(direction - offset, step));
+                object.set_rotation(nearest_rotation(direction - offset, step));
                 self.model.artist_acted();
             }
         }
@@ -1346,7 +1330,12 @@ impl SelectedObject<'_> {
         self.model
             .sheet
             .as_mut()
-            .and_then(|sheet| sheet.objects.iter_mut().find(|object| object.id() == id))
+            .and_then(|sheet| {
+                sheet
+                    .objects_mut()
+                    .iter_mut()
+                    .find(|object| object.id() == id)
+            })
             .expect("contract: the selected object is on the sheet")
     }
 }
@@ -1382,7 +1371,7 @@ impl SelectedImage<'_> {
                     "contract: the ratio of a resize has no zero"
                 );
                 let image = self.image_mut();
-                let degrees = image.rotation.degrees();
+                let degrees = image.rotation().degrees();
                 let frame =
                     image
                         .frame()
@@ -1396,15 +1385,15 @@ impl SelectedImage<'_> {
                 fixed,
             } => {
                 let image = self.image_mut();
-                let degrees = image.rotation.degrees();
+                let degrees = image.rotation().degrees();
                 let frame = image.frame().resized(handle, (x, y), fixed, degrees);
                 image.set_frame(frame);
             }
             ImageSelectedEvent::OriginalSizePressed => {
                 let image = self.image_mut();
                 let size = SelectedEvent::SizeChanged {
-                    width: f64::from(image.pixel_width),
-                    height: f64::from(image.pixel_height),
+                    width: f64::from(image.pixel_width()),
+                    height: f64::from(image.pixel_height()),
                 };
                 let id = self.id;
                 SelectedObject {
@@ -1424,10 +1413,13 @@ impl SelectedImage<'_> {
             .sheet
             .as_mut()
             .and_then(|sheet| {
-                sheet.objects.iter_mut().find_map(|object| match object {
-                    Object::Image(image) if image.id == id => Some(image),
-                    _ => None,
-                })
+                sheet
+                    .objects_mut()
+                    .iter_mut()
+                    .find_map(|object| match object {
+                        Object::Image(image) if image.id() == id => Some(image),
+                        _ => None,
+                    })
             })
             .expect("contract: the selected image is on the sheet")
     }
@@ -1452,8 +1444,8 @@ impl SelectedText<'_> {
     pub fn handle(&mut self, event: TextSelectedEvent) -> Vec<Effect> {
         match event {
             TextSelectedEvent::TextChanged(text) => {
-                if self.text_mut().text != text {
-                    self.text_mut().text = text;
+                if self.text_mut().text() != text {
+                    self.text_mut().set_text(text);
                     self.model.artist_acted();
                 }
             }
@@ -1464,18 +1456,18 @@ impl SelectedText<'_> {
                 fixed,
             } => {
                 let text = self.text_mut();
-                let degrees = text.rotation.degrees();
+                let degrees = text.rotation().degrees();
                 let frame = text.frame().resized(handle, (x, y), fixed, degrees);
                 text.set_frame(frame);
                 self.model.artist_acted();
             }
             TextSelectedEvent::FontSizeChanged(size) => {
-                self.text_mut().font_size = size.get();
+                self.text_mut().set_font_size(size);
                 self.model.artist_acted();
             }
             TextSelectedEvent::ColorChanged(color) => {
-                if self.text_mut().color != color {
-                    self.text_mut().color = color;
+                if self.text_mut().color() != color {
+                    self.text_mut().set_color(color);
                     self.model.artist_acted();
                 }
                 self.model.last_text_color = color;
@@ -1491,19 +1483,19 @@ impl SelectedText<'_> {
                 return self.change_format(|format| format.align = align);
             }
             TextSelectedEvent::ShadowChanged(on) => {
-                return self.change_shadow(|shadow| shadow.on = on);
+                return self.change_shadow(|shadow| shadow.set_on(on));
             }
             TextSelectedEvent::ShadowXChanged(x) => {
-                return self.change_shadow(|shadow| shadow.x = x);
+                return self.change_shadow(|shadow| shadow.set_x(x));
             }
             TextSelectedEvent::ShadowYChanged(y) => {
-                return self.change_shadow(|shadow| shadow.y = y);
+                return self.change_shadow(|shadow| shadow.set_y(y));
             }
             TextSelectedEvent::ShadowBlurChanged(blur) => {
-                return self.change_shadow(|shadow| shadow.blur = blur);
+                return self.change_shadow(|shadow| shadow.set_blur(blur));
             }
             TextSelectedEvent::ShadowColorChanged(color) => {
-                return self.change_shadow(|shadow| shadow.color = color);
+                return self.change_shadow(|shadow| shadow.set_color(color));
             }
             TextSelectedEvent::LetterSpacingChanged(spacing) => {
                 return self.change_format(|format| format.letter_spacing = spacing);
@@ -1512,8 +1504,8 @@ impl SelectedText<'_> {
                 return self.change_format(|format| format.line_height = height);
             }
             TextSelectedEvent::FontFamilyChanged(family) => {
-                if self.text_mut().font_family != family {
-                    self.text_mut().font_family.clone_from(&family);
+                if self.text_mut().font_family() != family.as_deref() {
+                    self.text_mut().set_font_family(family.clone());
                     self.model.artist_acted();
                 }
                 self.model.last_font_family = family;
@@ -1524,10 +1516,10 @@ impl SelectedText<'_> {
     }
 
     fn change_format(&mut self, change: impl Fn(&mut TextFormat)) -> Vec<Effect> {
-        let mut format = self.text_mut().format;
+        let mut format = self.text_mut().format();
         change(&mut format);
-        if self.text_mut().format != format {
-            self.text_mut().format = format;
+        if self.text_mut().format() != format {
+            self.text_mut().set_format(format);
             self.model.artist_acted();
         }
         change(&mut self.model.last_text_format);
@@ -1535,10 +1527,10 @@ impl SelectedText<'_> {
     }
 
     fn change_shadow(&mut self, change: impl Fn(&mut TextShadow)) -> Vec<Effect> {
-        let mut shadow = self.text_mut().shadow;
+        let mut shadow = self.text_mut().shadow();
         change(&mut shadow);
-        if self.text_mut().shadow != shadow {
-            self.text_mut().shadow = shadow;
+        if self.text_mut().shadow() != shadow {
+            self.text_mut().set_shadow(shadow);
             self.model.artist_acted();
         }
         change(&mut self.model.last_text_shadow);
@@ -1551,10 +1543,13 @@ impl SelectedText<'_> {
             .sheet
             .as_mut()
             .and_then(|sheet| {
-                sheet.objects.iter_mut().find_map(|object| match object {
-                    Object::Text(text) if text.id == id => Some(text),
-                    _ => None,
-                })
+                sheet
+                    .objects_mut()
+                    .iter_mut()
+                    .find_map(|object| match object {
+                        Object::Text(text) if text.id() == id => Some(text),
+                        _ => None,
+                    })
             })
             .expect("contract: the selected text is on the sheet")
     }
