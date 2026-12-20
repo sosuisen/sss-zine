@@ -1399,6 +1399,20 @@ impl SelectedImage<'_> {
                 let frame = image.frame().resized(handle, (x, y), fixed, degrees);
                 image.set_frame(frame);
             }
+            ImageSelectedEvent::OriginalSizePressed => {
+                let image = self.image_mut();
+                let size = SelectedEvent::SizeChanged {
+                    width: f64::from(image.pixel_width),
+                    height: f64::from(image.pixel_height),
+                };
+                let id = self.id;
+                SelectedObject {
+                    model: self.model,
+                    id,
+                }
+                .handle(size);
+                return;
+            }
         }
         self.model.artist_acted();
     }

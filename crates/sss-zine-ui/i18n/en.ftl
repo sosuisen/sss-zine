@@ -119,6 +119,7 @@ opacity = Opacity
 object-width = Width
 object-height = Height
 keep-ratio = Keep ratio
+original-size = Original size
 angle-label = Rotate:
 flip-horizontally = Flip horizontally
 flip-vertically = Flip vertically

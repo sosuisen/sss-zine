@@ -27,6 +27,7 @@ mod moving;
 mod new_sheet;
 mod opacity;
 mod opening;
+mod original_size;
 mod overwriting;
 mod reading;
 mod reordering;
