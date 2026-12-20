@@ -594,3 +594,47 @@ fn combining_mark_on_a_sideways_letter_is_drawn_beside_it() {
     assert!(marked.left >= plain.left - reach && marked.right <= plain.right + reach);
     assert!(marked.top >= plain.top - reach && marked.bottom <= plain.bottom + reach);
 }
+
+#[test]
+fn temporary_bold_ink_report() {
+    let picture_of = |object: String| {
+        let dir = TempDir::new().unwrap();
+        let file = zine(dir.path(), "", &[object], &[]);
+        super::rotated_objects::Picture::of_sheet(&dir, file)
+    };
+    let object = |text: &str, look: &str| {
+        format!(
+            r#"{{"type": "text", "x": 380, "y": 40, "width": 120, "height": 320, "font_size": 48{look}, "text": "{text}"}}"#
+        )
+    };
+    let cases = [
+        ("horizontal bold", object("一", r#", "bold": true"#)),
+        ("horizontal regular", object("一", "")),
+        (
+            "vertical bold",
+            object("一", r#", "bold": true, "writing_mode": "vertical-rl""#),
+        ),
+        (
+            "vertical regular",
+            object("一", r#", "writing_mode": "vertical-rl""#),
+        ),
+        (
+            "vertical bold two",
+            object("二", r#", "bold": true, "writing_mode": "vertical-rl""#),
+        ),
+        (
+            "vertical bold one two",
+            object("一二", r#", "bold": true, "writing_mode": "vertical-rl""#),
+        ),
+    ];
+    let report: Vec<String> = cases
+        .into_iter()
+        .map(|(name, object)| {
+            let picture = picture_of(object);
+            format!("{name}: {:?}", ink_in(&picture, (0., 0., 600., 400.)))
+        })
+        .collect();
+    if cfg!(target_os = "macos") {
+        panic!("{}", report.join(" | "));
+    }
+}
