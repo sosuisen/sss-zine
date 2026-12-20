@@ -47,6 +47,8 @@ fn word_extent(units: &[Unit], word: usize) -> f32 {
         .sum()
 }
 
+const BREAK_AFTER_IN_A_WORD: &str = "-\u{2010}\u{2013}/";
+
 pub(crate) fn breaks_between(before: Option<char>, previous: char, next: char) -> bool {
     if next.is_whitespace() {
         return false;
@@ -54,7 +56,10 @@ pub(crate) fn breaks_between(before: Option<char>, previous: char, next: char) -
     if previous.is_whitespace() || breaks_anywhere(previous) || breaks_anywhere(next) {
         return true;
     }
-    previous == '-' && before.is_some_and(|before| !before.is_whitespace()) && !next.is_numeric()
+    BREAK_AFTER_IN_A_WORD.contains(previous)
+        && !BREAK_AFTER_IN_A_WORD.contains(next)
+        && before.is_some_and(|before| !before.is_whitespace())
+        && !next.is_numeric()
 }
 
 fn breaks_anywhere(character: char) -> bool {
