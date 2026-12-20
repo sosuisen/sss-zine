@@ -82,11 +82,14 @@ fn show_sheet_opening_folders(
 }
 
 fn has_check_box(runner: &TestingRunner) -> bool {
+    let dialog = dialog_area(runner);
     runner
-        .find(|_, element| {
-            (element.accessibility().builder.role() == AccessibilityRole::CheckBox).then_some(())
+        .find_many(|node, element| {
+            (element.accessibility().builder.role() == AccessibilityRole::CheckBox)
+                .then(|| area_of(&node))
         })
-        .is_some()
+        .into_iter()
+        .any(|area| inside(dialog, area))
 }
 
 fn item_names(runner: &TestingRunner) -> Vec<String> {
