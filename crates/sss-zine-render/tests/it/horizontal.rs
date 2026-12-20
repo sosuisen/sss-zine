@@ -210,3 +210,15 @@ fn mixed_text_wraps_between_japanese_characters_and_before_english_words() {
 
     assert_eq!(lines, [(0, 2), (2, 7), (7, 9)]);
 }
+
+// 行は、上の端、ベースライン、下の端を持つ。20pxの字の1行目では、0px、22px、30pxである。2行目では、30pxずつ下がる。
+#[test]
+fn line_has_a_top_a_baseline_and_a_bottom() {
+    let resources = test_font_resources();
+
+    let layout = resources.text_layout(&text_in(100, "あ\nい"), 1.);
+    let geometry = layout.horizontal().unwrap();
+
+    assert_eq!(geometry.line_edges(0), (0., 22., 30.));
+    assert_eq!(geometry.line_edges(1), (30., 52., 60.));
+}
