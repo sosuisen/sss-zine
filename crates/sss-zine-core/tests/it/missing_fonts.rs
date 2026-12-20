@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use sss_zine_core::{Event, Model};
-use sss_zine_document::SheetSize;
+use sss_zine_document::{MAX_SAVE_FILE_SIZE, SheetSize, read_zine};
 
 use super::font_family::change_font_family;
 use super::images::model_with_sheet;
@@ -95,4 +95,27 @@ fn opening_another_file_tells_only_its_missing_fonts() {
     open(&mut model, file_with_fonts(&[Some("Sample Sans"), None]));
 
     assert!(model.missing_fonts().is_empty());
+}
+
+// フォントの名前の大文字と小文字は、同じに数える。機械に`Sample Sans`があれば、`sample sans`のフォントは、ないと知らせない。
+#[test]
+fn font_differing_only_in_case_is_not_missing() {
+    let mut model = model_knowing(&["Sample Sans"]);
+
+    open(&mut model, file_with_fonts(&[Some("sample SANS")]));
+
+    assert!(model.missing_fonts().is_empty());
+}
+
+// ないフォントの名前は、開いて保存しても、保存のファイルに残る。
+#[test]
+fn missing_font_stays_in_the_file_saved_again() {
+    let mut model = model_knowing(&["Sample Sans"]);
+    open(&mut model, file_with_fonts(&[Some("No Such Font Sample")]));
+    model.handle(Event::MissingFontsClosed);
+
+    let read = read_zine(&saved(&mut model), MAX_SAVE_FILE_SIZE).unwrap();
+
+    let text = read.objects()[0].as_text().unwrap();
+    assert_eq!(text.font_family(), Some("No Such Font Sample"));
 }
