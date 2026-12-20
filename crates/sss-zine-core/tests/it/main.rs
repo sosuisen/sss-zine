@@ -13,6 +13,7 @@ mod drawing_file;
 mod drawing_resizing;
 mod drawing_svg_limits;
 mod duplicating;
+mod flipping;
 mod exporting;
 mod font_family;
 mod font_size;
