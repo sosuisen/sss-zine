@@ -63,6 +63,18 @@ pub(crate) fn toolbar(
         .child(IconButton::new(Icon::AddText, t!("add-text"), move |_| {
             send(store, dispatcher, dialogs, ModelEvent::AddTextPressed);
         }))
+        .child(IconButton::new(
+            Icon::AddVerticalText,
+            t!("add-vertical-text"),
+            move |_| {
+                send(
+                    store,
+                    dispatcher,
+                    dialogs,
+                    ModelEvent::AddVerticalTextPressed,
+                );
+            },
+        ))
         .child(AddShapeMenu {
             store,
             dispatcher,
