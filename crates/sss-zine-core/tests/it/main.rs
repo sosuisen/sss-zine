@@ -39,6 +39,7 @@ mod selection;
 mod sheet_pressing;
 mod sheet_resizing;
 mod sheet_size;
+mod sizing;
 mod text;
 mod text_color;
 mod text_format;

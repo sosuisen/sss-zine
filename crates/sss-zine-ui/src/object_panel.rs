@@ -41,6 +41,8 @@ pub(crate) struct PanelState {
     pub(crate) list_fit: ListFit,
     pub(crate) opacity_focus: AccessibilityId,
     pub(crate) angle_focus: AccessibilityId,
+    pub(crate) width_focus: AccessibilityId,
+    pub(crate) height_focus: AccessibilityId,
     pub(crate) blend_focus: AccessibilityId,
 }
 
@@ -354,12 +356,6 @@ fn look_row(
             LookValue::Opacity,
             selected,
             panel.opacity_focus,
-            (store, dispatcher),
-        ))
-        .child(LookField::new(
-            LookValue::Angle,
-            selected,
-            panel.angle_focus,
             (store, dispatcher),
         ))
 }

@@ -5,14 +5,11 @@ use tempfile::TempDir;
 use super::background_image::is_disabled;
 use super::color_code::shown_code_width;
 use super::format_spacing::{input, replace};
-use super::leaving::label_areas;
 use super::object_opacity::{KINDS, Kind, LOWER, UPPER, assert_near_color, file_with_look, opened};
-use super::object_panel::panel_area;
 use super::opacity_field::line_texts;
 use super::saving::FakeDialog;
 use super::selection::click_item;
 use super::sheet_view::{area_of, assert_near, painted_color, sheet_area};
-use super::text::items;
 use super::waiting::settle;
 
 const ANGLE: &str = "角度";
@@ -42,37 +39,6 @@ fn color_on_sheet(runner: &mut TestingRunner, point: (f32, f32)) -> [u8; 3] {
         runner,
         (sheet.left + point.0 * scale, sheet.top + point.1 * scale),
     )
-}
-
-// 角度の欄は、合成方法のメニューと不透明度の欄と同じ行の、「%」の右にある。欄の右には「°」があり、「°」まで、オブジェクトパネルの中に収まる。行は、最初の項目より上にある。
-#[test]
-fn angle_field_is_right_of_the_percent_sign_in_the_row_of_the_opacity_field() {
-    let dir = TempDir::new().unwrap();
-    let runner = opened_with(&dir, Kind::Image, "0");
-
-    let field = input(&runner, ANGLE).area;
-
-    let panel = panel_area(&runner);
-    let opacity = input(&runner, OPACITY).area;
-    let first = items(&runner)[0].area;
-    let sign_in_panel = |text: &str| {
-        label_areas(&runner, text)
-            .into_iter()
-            .find(|area| panel.contains(area.center()))
-            .unwrap_or_else(|| panic!("missing the sign: {text}"))
-    };
-    let (percent, degree) = (sign_in_panel("%"), sign_in_panel("°"));
-    assert_eq!(
-        field.center().1,
-        opacity.center().1,
-        "{opacity:?} {field:?}"
-    );
-    assert!(opacity.right() <= percent.left, "{opacity:?} {percent:?}");
-    assert!(percent.right() <= field.left, "{percent:?} {field:?}");
-    assert!(field.right() <= degree.left, "{field:?} {degree:?}");
-    assert!(field.top <= degree.center().1 && degree.center().1 <= field.bottom());
-    assert!(degree.right() <= panel.right(), "{degree:?} {panel:?}");
-    assert!(field.bottom() <= first.top, "{field:?} {first:?}");
 }
 
 fn widest_sample(runner: &TestingRunner, is_sample: impl Fn(&str) -> bool) -> f32 {
@@ -167,9 +133,9 @@ fn angle_field_shows_the_angle_of_the_selected_object() {
     }
 }
 
-// 角度の欄に90を打つと、選択している画像と描画オブジェクトは、その場で、90度回って台紙に描かれる。
+// 角度の欄に90を打っただけでは、選択している画像と描画オブジェクトは回らない。Enterで欄を離れると、90度回って台紙に描かれる。
 #[test]
-fn typed_angle_turns_the_selected_picture_at_once() {
+fn typed_angle_turns_the_selected_picture_when_the_field_is_left() {
     for kind in [Kind::Image, Kind::Drawing] {
         let dir = TempDir::new().unwrap();
         let mut runner = opened_with(&dir, kind, "0");
@@ -178,6 +144,8 @@ fn typed_angle_turns_the_selected_picture_at_once() {
         assert_near_color(color_on_sheet(&mut runner, ONLY_IN_FRAME), UPPER, &case);
 
         replace(&mut runner, ANGLE, "90");
+        assert_near_color(color_on_sheet(&mut runner, ONLY_IN_FRAME), UPPER, &case);
+        leave_by_enter(&mut runner);
 
         assert_near_color(color_on_sheet(&mut runner, ONLY_IN_TURNED), UPPER, &case);
         assert_near_color(color_on_sheet(&mut runner, ONLY_IN_FRAME), LOWER, &case);
@@ -201,6 +169,41 @@ fn typed_angle_is_given_to_the_selected_object_only() {
         assert_eq!(lower, "0", "{kind:?}");
         assert_eq!(input(&runner, ANGLE).text, "-45.5", "{kind:?}");
     }
+}
+
+// 角度の欄に打ったあと、Enterを押さずに別のオブジェクトを選択しても、打った角度はどちらのオブジェクトにも入らない。
+#[test]
+fn typed_angle_is_not_given_to_another_object_selected_before_confirming() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened_with(&dir, Kind::Image, "0");
+    click_item(&mut runner, 0);
+
+    replace(&mut runner, ANGLE, "45");
+    click_item(&mut runner, 1);
+    settle(&mut runner);
+    let lower = input(&runner, ANGLE).text;
+    click_item(&mut runner, 0);
+
+    assert_eq!(lower, "0");
+    assert_eq!(input(&runner, ANGLE).text, "0");
+}
+
+// 角度の欄でEscを押すと、打った角度は取り消され、欄はオブジェクトの今の角度に戻る。
+#[test]
+fn escape_cancels_the_typed_angle() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened_with(&dir, Kind::Image, "30");
+    click_item(&mut runner, 0);
+
+    replace(&mut runner, ANGLE, "45");
+    runner.press_key(Key::Named(NamedKey::Escape));
+    settle(&mut runner);
+    let shown = input(&runner, ANGLE).text;
+    click_item(&mut runner, 1);
+    click_item(&mut runner, 0);
+
+    assert_eq!(shown, "30");
+    assert_eq!(input(&runner, ANGLE).text, "30");
 }
 
 // 範囲の外の数、小数が2桁以上ある数、数でない文字、点で終わる数、空の欄は、オブジェクトに反映しない。欄からフォーカスが外れると、欄は、オブジェクトの今の角度の表示に戻る。
@@ -253,7 +256,7 @@ fn typing_in_the_angle_field_does_not_change_the_selected_text() {
     assert_eq!(line_texts(&runner, 0), ["100% 通常", "HHHH"]);
 }
 
-// 開いた直後の台紙で、角度の欄から角度を変えると、保存していない変更になり、「保存」を押せるようになる。
+// 開いた直後の台紙で、角度の欄に打っただけでは「保存」は押せないままで、Enterで欄を離れると、保存していない変更になり、「保存」を押せるようになる。
 #[test]
 fn changed_angle_makes_the_save_button_pressable() {
     let dir = TempDir::new().unwrap();
@@ -262,6 +265,8 @@ fn changed_angle_makes_the_save_button_pressable() {
     assert!(is_disabled(&runner, SAVE));
 
     replace(&mut runner, ANGLE, "40");
+    assert!(is_disabled(&runner, SAVE));
+    leave_by_enter(&mut runner);
 
     assert!(!is_disabled(&runner, SAVE));
 }

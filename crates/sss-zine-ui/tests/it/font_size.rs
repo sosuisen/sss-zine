@@ -14,7 +14,7 @@ use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 use super::SHORTCUT_KEY;
 use super::exporting::{dark_pixels, export, show_exporting};
 use super::format_spacing::dialog_area;
-use super::leaving::press_discard;
+use super::leaving::{label_areas, press_discard};
 use super::saving::{FakeDialog, press_save, says_that_the_save_failed, show};
 use super::selection::{click_item, frame_areas};
 use super::sheet_size_dialog::group_area;
@@ -149,7 +149,10 @@ fn dialog_puts_the_font_label_left_of_the_menu_and_the_unit_right_of_the_size_fi
         })
         .expect("missing the font menu");
     let field = &font_size_fields(&runner)[0].area;
-    let unit = label_area(&runner, |text| text == "px").expect("missing the unit label");
+    let unit = label_areas(&runner, "px")
+        .into_iter()
+        .find(|area| dialog.contains(area.center()))
+        .expect("missing the unit label");
     assert!(font.right() <= menu.left, "{font:?} {menu:?}");
     assert!(menu.top < font.center().1 && font.center().1 < menu.bottom());
     assert!(menu.bottom() <= field.top, "{menu:?} {field:?}");

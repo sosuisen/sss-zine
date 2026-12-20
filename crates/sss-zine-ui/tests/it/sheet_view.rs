@@ -388,7 +388,7 @@ pub(super) fn sheet_area(runner: &TestingRunner) -> Area {
 }
 
 pub(super) fn toolbar_area(runner: &TestingRunner) -> Area {
-    labelled_areas(runner, "ツールバー")[0]
+    labelled_areas(runner, tr("ツールバー", "Toolbar"))[0]
 }
 
 fn toolbar_bottom(runner: &TestingRunner) -> f32 {
