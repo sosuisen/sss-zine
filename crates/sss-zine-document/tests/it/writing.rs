@@ -1,6 +1,6 @@
 use serde_json::json;
 use sss_zine_document::{
-    BlendMode, MAX_SAVE_FILE_SIZE, Object, Sheet, WritingMode, read_zine, write_zine,
+    BlendMode, MAX_SAVE_FILE_SIZE, Object, RgbColor, Sheet, WritingMode, read_zine, write_zine,
 };
 
 use super::support::{pixels_png, svg, zip_of};
@@ -57,7 +57,7 @@ fn rich_file() -> Vec<u8> {
     ])
 }
 
-fn looks_of(sheet: &Sheet) -> Vec<(f64, bool, bool, u32, BlendMode)> {
+fn looks_of(sheet: &Sheet) -> Vec<(f64, bool, bool, u32, BlendMode, bool)> {
     sheet
         .objects()
         .iter()
@@ -68,6 +68,7 @@ fn looks_of(sheet: &Sheet) -> Vec<(f64, bool, bool, u32, BlendMode)> {
                 object.is_flipped_vertically(),
                 object.opacity().get(),
                 object.blend(),
+                object.is_visible(),
             )
         })
         .collect()
@@ -80,12 +81,13 @@ fn written_sheet_is_read_back_as_it_was() {
     assert_eq!(
         looks_of(&sheet),
         [
-            (30., true, false, 40, BlendMode::Multiply),
-            (-45., false, true, 100, BlendMode::Screen),
-            (0., false, false, 100, BlendMode::Normal),
-            (90., true, true, 75, BlendMode::Normal),
+            (30., true, false, 40, BlendMode::Multiply, true),
+            (-45., false, true, 100, BlendMode::Screen, true),
+            (0., false, false, 100, BlendMode::Normal, false),
+            (90., true, true, 75, BlendMode::Normal, true),
         ]
     );
+    assert_eq!(sheet.background(), RgbColor::new(255, 228, 225));
     assert!(sheet.background_image().is_some());
     let writing_modes: Vec<_> = sheet
         .objects()
