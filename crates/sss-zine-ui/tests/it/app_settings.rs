@@ -393,15 +393,15 @@ fn failure_to_open_the_drawing_functions_folder_is_told_in_the_dialog() {
     assert!(inside(dialog, message), "{dialog:?} {message:?}");
 }
 
-// アプリの設定のダイアログでは、設定の説明の文が、どれもダイアログの横の真ん中にある。日本語でも英語でも同じである。
+// アプリの設定のダイアログでは、設定の説明の文の欄が、どれもダイアログの左右の余白の間いっぱいに広がる。文は、その欄の真ん中にそろうので、ダイアログの真ん中に来る。日本語でも英語でも同じである。
 #[test]
-fn notes_of_the_app_settings_are_in_the_middle_of_the_dialog_in_each_language() {
+fn notes_of_the_app_settings_span_the_dialog_between_its_margins_in_each_language() {
     in_each_language(|| {
         let dir = TempDir::new().unwrap();
         let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
         open_app_settings(&mut runner);
 
-        let middle = dialog_area(&runner).center().0;
+        let dialog = dialog_area(&runner);
         let notes = [
             tr(
                 KEEPS_WITHOUT_SHIFT,
@@ -417,8 +417,13 @@ fn notes_of_the_app_settings_are_in_the_middle_of_the_dialog_in_each_language() 
             ),
         ];
         for note in notes {
-            let center = area_of_label(&runner, note).center().0;
-            assert!((center - middle).abs() < 1., "{note}: {center} {middle}");
+            let area = area_of_label(&runner, note);
+            let left_margin = area.left - dialog.left;
+            let right_margin = dialog.right() - area.right();
+            assert!(
+                (left_margin - right_margin).abs() < 1. && left_margin < 40.,
+                "{note}: {area:?} {dialog:?}"
+            );
         }
     });
 }
