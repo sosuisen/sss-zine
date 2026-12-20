@@ -78,9 +78,9 @@ fn resized_image_file(dir: &TempDir) -> PathBuf {
     )
 }
 
-// ツールバーの下の段では、「縦横比固定」の右に「元画像へ戻す」のボタンがあり、その右に「上下反転」のトグルがある。ボタンは1行でツールバーに収まり、段の高さを超えない。日本語と英語で確かめる。
+// ツールバーの下の段では、「縦横比固定」の右に「元画像へ戻す」のボタンがある。ボタンの左の端は、上の段の「左右反転」の左の端とそろい、反転のトグルはボタンより上にある。ボタンは1行でツールバーに収まり、段の高さを超えない。日本語と英語で確かめる。
 #[test]
-fn original_size_button_sits_between_keep_ratio_and_the_vertical_flip() {
+fn original_size_button_sits_right_of_keep_ratio_under_the_flip_toggles() {
     in_each_language(|| {
         let dir = TempDir::new().unwrap();
         let mut runner = opened_with(&dir, Kind::Image);
@@ -92,6 +92,7 @@ fn original_size_button_sits_between_keep_ratio_and_the_vertical_flip() {
         let keep_ratio = choice(&runner, tr("縦横比固定", "Keep ratio"))
             .expect("missing the keep ratio check box")
             .area;
+        let horizontal = button(&runner, flip_horizontally_name()).area;
         let vertical = button(&runner, flip_vertically_name()).area;
         let height = input(&runner, height_name()).area;
 
@@ -99,10 +100,16 @@ fn original_size_button_sits_between_keep_ratio_and_the_vertical_flip() {
             keep_ratio.right() <= original.left,
             "{keep_ratio:?} {original:?}"
         );
-        assert!(
-            original.right() <= vertical.left,
-            "{original:?} {vertical:?}"
+        assert_eq!(
+            horizontal.left, original.left,
+            "{horizontal:?} {original:?}"
         );
+        for toggle in [horizontal, vertical] {
+            assert!(
+                toggle.bottom() <= original.top + 1.,
+                "{toggle:?} {original:?}"
+            );
+        }
         let (_, middle) = original.center();
         assert!(
             height.top <= middle && middle <= height.bottom(),
