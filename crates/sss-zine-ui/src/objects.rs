@@ -11,12 +11,9 @@ use sss_zine_document::{
     BackgroundImage, DrawingObject, ImageObject, Object, ObjectId, Rotation, Sheet,
     TextAlign as CoreAlign, TextObject, TextShadow as CoreShadow, WritingMode,
 };
+use sss_zine_render::Resources;
 
-use crate::{
-    drawing_picture::{BitmapLimit, DrawingPictures, Place},
-    rgb::color_of,
-    vertical_text::with_vertical_text,
-};
+use crate::{object_look::ObjectPicture, rgb::color_of};
 
 pub(crate) fn sheet_paper(sheet: &Sheet, scale: f32) -> Rect {
     let size = sheet.size();
@@ -32,25 +29,28 @@ pub(crate) fn text_view(
     scale: f32,
     layer: i16,
     focus: AccessibilityId,
-) -> Element {
-    match object.writing_mode() {
-        WritingMode::HorizontalTb => text_paragraph(object, scale, layer)
-            .a11y_alt(t!("text-object"))
-            .a11y_id(focus)
-            .a11y_focusable(false)
-            .into_element(),
-        WritingMode::VerticalRl => with_vertical_text(
-            vertical_frame(object, scale, layer)
-                .a11y_alt(t!("text-object"))
-                .a11y_id(focus)
-                .a11y_focusable(false),
-            object,
-            scale,
-        ),
-    }
+) -> Rect {
+    let frame = match object.writing_mode() {
+        WritingMode::HorizontalTb => rect()
+            .key(object.id())
+            .layer(layer)
+            .position(
+                Position::new_absolute()
+                    .left(object.x() as f32 * scale)
+                    .top(object.y() as f32 * scale),
+            )
+            .width(Size::px(object.width() as f32 * scale))
+            .a11y_role(AccessibilityRole::Paragraph),
+        WritingMode::VerticalRl => vertical_frame(object, scale, layer),
+    };
+    frame
+        .a11y_alt(t!("text-object"))
+        .a11y_id(focus)
+        .a11y_focusable(false)
 }
 
-fn text_paragraph(object: &TextObject, scale: f32, layer: i16) -> Paragraph {
+#[cfg(feature = "testing")]
+pub(crate) fn text_paragraph(object: &TextObject, scale: f32, layer: i16) -> Paragraph {
     text_frame(object, scale, layer).span(object.text().to_owned())
 }
 
@@ -267,42 +267,8 @@ fn handle_name(handle: ResizeHandle) -> String {
     }
 }
 
-pub(crate) fn image_view(
-    object: &ImageObject,
-    handle: ImageHandle,
-    scale: f32,
-    layer: i16,
-) -> Image {
-    image(handle)
-        .key(object.id())
-        .layer(layer)
-        .position(
-            Position::new_absolute()
-                .left(object.x() as f32 * scale)
-                .top(object.y() as f32 * scale),
-        )
-        .width(Size::px(object.width() as f32 * scale))
-        .height(Size::px(object.height() as f32 * scale))
-        .aspect_ratio(AspectRatio::None)
-}
-
-pub(crate) fn drawing_view(
-    object: &DrawingObject,
-    painter: Option<RenderCallback>,
-    scale: f32,
-    layer: i16,
-) -> Rect {
-    rect()
-        .key(object.id())
-        .layer(layer)
-        .position(
-            Position::new_absolute()
-                .left(object.x() as f32 * scale)
-                .top(object.y() as f32 * scale),
-        )
-        .width(Size::px(object.width() as f32 * scale))
-        .height(Size::px(object.height() as f32 * scale))
-        .map(painter, |el, painter| el.background(painter))
+pub(crate) fn object_frame(object: &Object, scale: f32, layer: i16) -> Rect {
+    frame_box(object, scale, layer).key(object.id())
 }
 
 #[derive(Clone, Default)]
@@ -341,17 +307,29 @@ pub(crate) fn background_image_view(
 
 type BackgroundHandle = Option<(Arc<Vec<u8>>, ImageHandle)>;
 
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub(crate) struct ImageHandles {
     objects: Rc<RefCell<HashMap<ObjectId, ImageHandle>>>,
     background: Rc<RefCell<BackgroundHandle>>,
-    drawings: DrawingPictures,
+    shown: Rc<RefCell<HashMap<ObjectId, Rc<Object>>>>,
+    resources: Rc<Resources>,
 }
 
 impl ImageHandles {
+    pub(crate) fn new() -> Self {
+        Self {
+            objects: Rc::default(),
+            background: Rc::default(),
+            shown: Rc::default(),
+            resources: Rc::new(Resources::with_system_fonts()),
+        }
+    }
+
     pub(crate) fn show(&self, sheet: &Sheet, resized: Option<ObjectId>) {
-        self.drawings.show(sheet, resized);
+        self.resources.prepare(sheet);
+        self.resources.hold_bitmap_of(resized);
         self.show_background(sheet.background_image());
+        self.show_objects(sheet);
         let mut handles = self.objects.borrow_mut();
         let mut old = mem::take(&mut *handles);
         *handles = sheet
@@ -376,17 +354,56 @@ impl ImageHandles {
             .clone()
     }
 
-    pub(crate) fn painter_of(
-        &self,
-        drawing: &DrawingObject,
-        place: Place,
-        limit: BitmapLimit,
-    ) -> Option<RenderCallback> {
-        self.drawings.painter(drawing, place, limit)
+    pub(crate) fn resources(&self) -> &Rc<Resources> {
+        &self.resources
+    }
+
+    pub(crate) fn picture_of(&self, object: &Object, scale: f32) -> ObjectPicture {
+        let object = self
+            .shown
+            .borrow()
+            .get(&object.id())
+            .expect("contract: the handles are made for the sheet before an object is drawn")
+            .clone();
+        ObjectPicture {
+            object,
+            scale,
+            resources: self.resources.clone(),
+        }
+    }
+
+    pub(crate) fn thumbnail_painter(&self, drawing: &DrawingObject) -> Option<RenderCallback> {
+        if !self.resources.has_picture(drawing) {
+            return None;
+        }
+        let object = self.shown.borrow().get(&drawing.id())?.clone();
+        let resources = self.resources.clone();
+        Some(RenderCallback::new(move |context| {
+            let (RenderTarget::Background { canvas, .. }, Some(drawing)) =
+                (&context.target, object.as_drawing())
+            else {
+                return;
+            };
+            let size = (context.size.width, context.size.height);
+            resources.draw_drawing_thumbnail(canvas, drawing, size, context.scale_factor as f32);
+        }))
     }
 }
 
 impl ImageHandles {
+    fn show_objects(&self, sheet: &Sheet) {
+        let mut shown = self.shown.borrow_mut();
+        let mut old = mem::take(&mut *shown);
+        *shown = sheet
+            .objects()
+            .iter()
+            .map(|object| {
+                let kept = old.remove(&object.id()).filter(|kept| **kept == *object);
+                (object.id(), kept.unwrap_or_else(|| Rc::new(object.clone())))
+            })
+            .collect();
+    }
+
     fn show_background(&self, image: Option<&BackgroundImage>) {
         let mut background = self.background.borrow_mut();
         let Some(image) = image else {

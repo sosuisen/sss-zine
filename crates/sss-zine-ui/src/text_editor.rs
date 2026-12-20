@@ -9,12 +9,12 @@ use freya::{
 use sss_zine_core::TextSelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_document::{Object, ObjectId, Rotation, TextObject, WritingMode};
+use sss_zine_render::{Resources, vertical::Caret};
 
 use crate::{
     object_look::upright_height,
     objects::{text_frame, vertical_frame},
     vertical_editor::{self, VerticalPress},
-    vertical_layout::Caret,
     vertical_text::{Marks, VerticalHolder, VerticalLaidOut, with_vertical_editor},
 };
 
@@ -314,13 +314,13 @@ fn cursor_point(location: (f32, f32)) -> CursorPoint {
 pub(crate) fn selected_text_view(
     object: &TextObject,
     rotation: Rotation,
-    editing: &TextEditing,
+    (editing, resources): (&TextEditing, &Rc<Resources>),
     scale: f32,
     layer: i16,
     focus: AccessibilityId,
 ) -> Element {
     if object.writing_mode() == WritingMode::VerticalRl {
-        return selected_vertical_view(object, editing, (scale, layer), focus);
+        return selected_vertical_view(object, (editing, resources), (scale, layer), focus);
     }
     let id = object.id();
     let upright = (rotation, object.width() as f32 * scale);
@@ -363,7 +363,7 @@ fn ime_anchor(editing: &TextEditing, caret: Caret) -> (f32, f32, f32) {
             Some((
                 left / factor - 1.,
                 geometry.caret_y(caret) / factor,
-                geometry.em / factor,
+                geometry.em() / factor,
             ))
         })
         .unwrap_or((0., 0., 1.))
@@ -371,7 +371,7 @@ fn ime_anchor(editing: &TextEditing, caret: Caret) -> (f32, f32, f32) {
 
 fn selected_vertical_view(
     object: &TextObject,
-    editing: &TextEditing,
+    (editing, resources): (&TextEditing, &Rc<Resources>),
     (scale, layer): (f32, i16),
     focus: AccessibilityId,
 ) -> Element {
@@ -416,7 +416,7 @@ fn selected_vertical_view(
     with_vertical_editor(
         frame,
         (object, editor.to_string()),
-        (marks, (editing.vertical.peek().clone(), id)),
-        scale,
+        (marks, editing.vertical.peek().clone()),
+        (scale, resources.clone()),
     )
 }
