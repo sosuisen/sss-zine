@@ -5,23 +5,17 @@ use std::{
     rc::Rc,
 };
 
-use drawing_function_api::check_svg_limits;
-use freya::{
-    engine::prelude::{
-        raster_n32_premul,
-        svg::{
-            Dom, PreserveAspectRatio,
-            preserve_aspect_ratio::{Align, Scale},
-        },
-    },
-    prelude::{FillRenderContext, RenderCallback, RenderTarget},
-};
 use skia_safe::{
-    Canvas, Codec, Data, FilterMode, FontMgr, ISize, Image, ImageInfo, MipmapMode, Paint, Picture,
-    PictureRecorder, Rect, SamplingOptions, Size, Typeface,
+    Canvas, ClipOp, Codec, Data, FilterMode, FontMgr, ISize, Image, ImageInfo, MipmapMode, Paint,
+    Picture, PictureRecorder, Rect, SamplingOptions, Size, Typeface,
     resources::{
         ImageAsset, ResourceProvider,
         helpers::{ResourceKind, identify_resource_kind},
+    },
+    surfaces,
+    svg::{
+        Dom, PreserveAspectRatio,
+        preserve_aspect_ratio::{Align, Scale},
     },
 };
 use sss_zine_document::{DrawingObject, Object, ObjectId, Sheet};
@@ -34,11 +28,11 @@ const LIGHT_TOTAL: u64 = 2500;
 pub(crate) struct BitmapLimit(f32);
 
 impl BitmapLimit {
-    pub(crate) fn on_screen() -> Self {
+    pub(crate) fn of_one_object() -> Self {
         Self(SCREEN_MAX_PIXELS)
     }
 
-    pub(crate) fn in_png(sheet: &Sheet) -> Self {
+    pub(crate) fn of_sheet(sheet: &Sheet) -> Self {
         let size = sheet.size();
         Self(size.width() as f32 * size.height() as f32)
     }
@@ -57,7 +51,7 @@ struct BitmapSize {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
-pub(crate) enum Place {
+enum Place {
     Sheet,
     Thumbnail,
 }
@@ -75,15 +69,14 @@ struct Painting {
     bitmaps: RefCell<HashMap<Place, Image>>,
 }
 
-#[derive(Clone, Default)]
-pub(crate) struct DrawingPictures {
-    drawn: Rc<RefCell<HashMap<ObjectId, Drawn>>>,
-    resized: Rc<Cell<Option<ObjectId>>>,
+#[derive(Default)]
+pub(crate) struct Drawings {
+    drawn: RefCell<HashMap<ObjectId, Drawn>>,
+    resized: Cell<Option<ObjectId>>,
 }
 
-impl DrawingPictures {
-    pub(crate) fn show(&self, sheet: &Sheet, resized: Option<ObjectId>) {
-        self.resized.set(resized);
+impl Drawings {
+    pub(crate) fn keep_only(&self, sheet: &Sheet) {
         let mut pictures = self.drawn.borrow_mut();
         let mut old = mem::take(&mut *pictures);
         *pictures = sheet
@@ -95,10 +88,7 @@ impl DrawingPictures {
                 let drawn = old
                     .remove(&drawing.id())
                     .filter(|drawn| drawn.svg == svg)
-                    .unwrap_or_else(|| Drawn {
-                        svg: svg.to_owned(),
-                        painting: read_svg(svg).map(Rc::new),
-                    });
+                    .unwrap_or_else(|| Drawn::read(drawing, svg));
                 Some((drawing.id(), drawn))
             })
             .collect();
@@ -109,21 +99,80 @@ impl DrawingPictures {
         );
     }
 
-    pub(crate) fn painter(
+    pub(crate) fn hold_bitmap_of(&self, resized: Option<ObjectId>) {
+        self.resized.set(resized);
+    }
+
+    pub(crate) fn draw(
         &self,
+        canvas: &Canvas,
         drawing: &DrawingObject,
-        place: Place,
+        frame: Rect,
         limit: BitmapLimit,
-    ) -> Option<RenderCallback> {
-        let painting = self.drawn.borrow().get(&drawing.id())?.painting.clone()?;
-        let frame = (drawing.width() as f32, drawing.height() as f32);
-        let size = BitmapSize {
+    ) {
+        let Some(painting) = self.painting_of(drawing) else {
+            return;
+        };
+        canvas.save();
+        canvas.clip_rect(frame, ClipOp::Intersect, true);
+        canvas.translate((frame.left, frame.top));
+        let area = (frame.width(), frame.height());
+        painting.paint(
+            canvas,
+            Place::Sheet,
+            (area, area),
+            self.size_for(drawing, limit),
+        );
+        canvas.restore();
+    }
+
+    pub(crate) fn draw_thumbnail(
+        &self,
+        canvas: &Canvas,
+        drawing: &DrawingObject,
+        size: (f32, f32),
+        pixel_scale: f32,
+    ) {
+        let Some(painting) = self.painting_of(drawing) else {
+            return;
+        };
+        let area = fitted((drawing.width() as f32, drawing.height() as f32), size);
+        let pixels = (area.0 * pixel_scale, area.1 * pixel_scale);
+        let size = self.size_for(drawing, BitmapLimit::of_one_object());
+        painting.paint(canvas, Place::Thumbnail, (area, pixels), size);
+    }
+
+    pub(crate) fn has_picture(&self, drawing: &DrawingObject) -> bool {
+        self.painting_of(drawing).is_some()
+    }
+
+    fn size_for(&self, drawing: &DrawingObject, limit: BitmapLimit) -> BitmapSize {
+        BitmapSize {
             limit,
             is_kept: self.resized.get() == Some(drawing.id()),
-        };
-        Some(RenderCallback::new(move |context| {
-            painting.paint(context, place, frame, size);
-        }))
+        }
+    }
+
+    fn painting_of(&self, drawing: &DrawingObject) -> Option<Rc<Painting>> {
+        let svg = drawing.svg()?;
+        let mut drawn = self.drawn.borrow_mut();
+        let known = drawn.get(&drawing.id()).filter(|drawn| drawn.svg == svg);
+        if let Some(known) = known {
+            return known.painting.clone();
+        }
+        let read = Drawn::read(drawing, svg);
+        let painting = read.painting.clone();
+        drawn.insert(drawing.id(), read);
+        painting
+    }
+}
+
+impl Drawn {
+    fn read(drawing: &DrawingObject, svg: &str) -> Self {
+        Self {
+            svg: svg.to_owned(),
+            painting: read_svg(drawing, svg).map(Rc::new),
+        }
     }
 }
 
@@ -145,20 +194,11 @@ fn mark_light<'a>(paintings: impl Iterator<Item = &'a Painting> + Clone) {
 impl Painting {
     fn paint(
         &self,
-        context: &mut FillRenderContext,
+        canvas: &Canvas,
         place: Place,
-        frame: (f32, f32),
+        (area, pixels): ((f32, f32), (f32, f32)),
         size: BitmapSize,
     ) {
-        let RenderTarget::Background { canvas, .. } = &context.target else {
-            return;
-        };
-        let area = match place {
-            Place::Sheet => (context.size.width, context.size.height),
-            Place::Thumbnail => fitted(frame, (context.size.width, context.size.height)),
-        };
-        let scale = context.scale_factor as f32;
-        let pixels = (area.0 * scale, area.1 * scale);
         if pixels.0 < 1. || pixels.1 < 1. {
             return;
         }
@@ -222,7 +262,7 @@ impl Painting {
         let info = ImageInfo::new_n32_premul((width, height), None);
         let mut surface = canvas
             .new_surface(&info, None)
-            .or_else(|| raster_n32_premul((width, height)))?;
+            .or_else(|| surfaces::raster_n32_premul((width, height)))?;
         let bitmap_canvas = surface.canvas();
         bitmap_canvas.scale((
             width as f32 / self.size.width,
@@ -235,11 +275,17 @@ impl Painting {
     }
 }
 
+#[cfg(feature = "gpu")]
 fn is_usable_on(bitmap: &Image, canvas: &Canvas) -> bool {
     match canvas.recording_context() {
         Some(mut context) => bitmap.is_valid(Some(context.as_recorder())),
         None => !bitmap.is_texture_backed(),
     }
+}
+
+#[cfg(not(feature = "gpu"))]
+fn is_usable_on(_bitmap: &Image, _canvas: &Canvas) -> bool {
+    true
 }
 
 fn fitted((width, height): (f32, f32), (area_width, area_height): (f32, f32)) -> (f32, f32) {
@@ -257,18 +303,17 @@ mod counts {
         pub(super) static DIRECT_PAINTS: Cell<usize> = const { Cell::new(0) };
     }
 
-    /// Returns how many times the screens on this thread have drawn the bitmap of a drawing object.
+    /// Returns how many times this thread has drawn the bitmap of a drawing object.
     pub fn bitmap_draws() -> usize {
         BITMAP_DRAWS.get()
     }
 
-    /// Returns how many times the screens on this thread have painted a drawing object straight
-    /// onto the canvas of the window.
+    /// Returns how many times this thread has painted a drawing object straight onto a canvas.
     pub fn direct_paints() -> usize {
         DIRECT_PAINTS.get()
     }
 
-    /// Returns how many times the screens on this thread have read the SVG of a drawing object.
+    /// Returns how many times this thread has read the SVG of a drawing object.
     pub fn svg_reads() -> usize {
         SVG_READS.get()
     }
@@ -277,10 +322,10 @@ mod counts {
 #[cfg(feature = "testing")]
 pub use counts::{bitmap_draws, direct_paints, svg_reads};
 
-fn read_svg(svg: &str) -> Option<Painting> {
+fn read_svg(drawing: &DrawingObject, svg: &str) -> Option<Painting> {
     #[cfg(feature = "testing")]
     counts::SVG_READS.set(counts::SVG_READS.get() + 1);
-    let amount = check_svg_limits(svg).ok()?;
+    let amount = drawing.svg_amount()?;
     let dom = Dom::from_str(svg, EmbeddedImages).ok()?;
     let mut root = dom.root();
     let size = Some(root.intrinsic_size()).filter(|size| !size.is_empty())?;

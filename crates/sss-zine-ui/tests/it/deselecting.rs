@@ -6,7 +6,8 @@ use super::language::{in_each_language, tr};
 use super::leaving::label_areas;
 use super::selection::frame_areas;
 use super::sheet_view::{
-    Area, area_of, drop_files, label_area, plain_png, show_sheet, toolbar_area,
+    Area, area_of, drop_files, label_area, plain_png, show_sheet, show_sheet_at_display_scale,
+    toolbar_area,
 };
 use super::text::{add_sample_text, labelled_areas};
 use super::typing::compose;
@@ -191,4 +192,44 @@ fn pressing_deselect_twice_before_a_redraw_does_not_panic() {
     settle(&mut runner);
 
     assert!(frame_areas(&runner).is_empty());
+}
+
+fn text_values(runner: &TestingRunner) -> Vec<Option<String>> {
+    runner.find_many(|_, element| {
+        let accessibility = element.accessibility();
+        (accessibility.builder.label() == Some(TEXT_OBJECT)).then(|| {
+            let mut builder = accessibility.builder.clone();
+            element.finish_accessibility(&mut builder);
+            builder.value().map(str::to_owned)
+        })
+    })
+}
+
+// 選択を外した横書きのテキストは、読み上げに、その文字を値として伝える。
+#[test]
+fn deselected_text_tells_its_characters_to_a_screen_reader() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+
+    press_deselect(&mut runner);
+
+    assert_eq!(text_values(&runner), [Some("テキスト".to_owned())]);
+}
+
+// 画面の倍率が2でも、選択を外した横書きのテキストの高さは、選択していたときの高さと同じである。
+#[test]
+fn deselected_text_keeps_its_height_on_a_scaled_display() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet_at_display_scale(dir.path(), (2048., 1536.), (600, 400), 2.);
+    add_sample_text(&mut runner);
+    let selected = labelled_areas(&runner, TEXT_OBJECT)[0].height;
+
+    press_deselect(&mut runner);
+
+    let deselected = labelled_areas(&runner, TEXT_OBJECT)[0].height;
+    assert!(
+        (deselected - selected).abs() <= selected * 0.1,
+        "{deselected} {selected}"
+    );
 }

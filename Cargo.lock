@@ -4418,6 +4418,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "sss-zine-render"
+version = "0.0.0"
+dependencies = [
+ "freya-skia-safe",
+ "image",
+ "sss-zine-document",
+]
+
+[[package]]
 name = "sss-zine-ui"
 version = "0.0.0"
 dependencies = [
@@ -4438,6 +4447,7 @@ dependencies = [
  "sss-zine-dispatcher",
  "sss-zine-document",
  "sss-zine-infra",
+ "sss-zine-render",
  "sss-zine-ui",
  "tempfile",
  "zip",

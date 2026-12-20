@@ -13,7 +13,6 @@ use crate::{
     confirm_leave_dialog::ConfirmLeaveDialog,
     drawing_menu::use_shape_menu_state,
     drawing_options::{DrawingOptionsDialog, DrawingOptionsPlace, DrawingTarget},
-    drawing_picture::{BitmapLimit, Place},
     eyedropper::Eyedropper,
     file_menu::FileMenu,
     format_dialog::{
@@ -21,13 +20,13 @@ use crate::{
     },
     location_of,
     missing_fonts_dialog::MissingFontsDialog,
-    object_look::{Look, with_look},
+    object_look::{Look, with_look, with_picture},
     object_options::ObjectOptions,
     object_panel::{
         PanelDrag, PanelState, end_panel_drag, move_panel_drag, object_panel, use_list_fit,
     },
     objects::{
-        ImageHandles, TextFocuses, background_image_view, drawing_view, image_view, object_layer,
+        ImageHandles, TextFocuses, background_image_view, object_frame, object_layer,
         resize_cursor, resize_handle, rotate_handle, selection_frame, selection_line, sheet_paper,
         shown_handles, text_view,
     },
@@ -74,7 +73,7 @@ impl Component for SheetView {
         let (store, dispatcher, dialogs) = (self.store, self.dispatcher, self.dialogs);
         let sheet_origin = use_state(|| None::<(f32, f32)>);
         let is_file_over = use_state(|| false);
-        let handles = use_hook(ImageHandles::default);
+        let handles = use_hook(ImageHandles::new);
         let drag = use_state(|| None::<Drag>);
         let panel_drag = use_state(|| None::<PanelDrag>);
         let is_settings = self.is_settings;
@@ -141,7 +140,7 @@ impl Component for SheetView {
             }))
             .child(work_area(
                 toolbar(model, (store, dispatcher, dialogs), self.new_sheet, panel),
-                sheet_area(view, model, sheet, &handles, &text_focuses),
+                sheet_area(view, model, sheet, (&handles, self.families), &text_focuses),
                 object_panel(model, &handles, panel, store, dispatcher, dialogs),
                 self.options,
             ))
@@ -955,7 +954,7 @@ fn sheet_area(
     view: SheetViewState,
     model: &Model,
     sheet: &Sheet,
-    handles: &ImageHandles,
+    (handles, families): (&ImageHandles, State<FontFamilies>),
     text_focuses: &TextFocuses,
 ) -> Rect {
     rect()
@@ -981,7 +980,14 @@ fn sheet_area(
                         .position(Position::new_absolute().left(left).top(top))
                         .width(Size::px(size.width() as f32 * scale))
                         .height(Size::px(size.height() as f32 * scale))
-                        .child(sheet_rect(view, model, sheet, handles, text_focuses, scale))
+                        .child(sheet_rect(
+                            view,
+                            model,
+                            sheet,
+                            (handles, families),
+                            text_focuses,
+                            scale,
+                        ))
                         .children(grab_strips(
                             view,
                             model,
@@ -1016,7 +1022,7 @@ fn sheet_rect(
     view: SheetViewState,
     model: &Model,
     sheet: &Sheet,
-    handles: &ImageHandles,
+    (handles, families): (&ImageHandles, State<FontFamilies>),
     text_focuses: &TextFocuses,
     scale: f32,
 ) -> Rect {
@@ -1039,41 +1045,33 @@ fn sheet_rect(
                 .filter(|(_, object)| object.is_visible())
                 .map(|(index, object)| {
                     let layer = object_layer(index);
-                    let look = Look::of(object, sheet.size(), scale);
-                    match object {
-                        Object::Image(image) => with_look(
-                            image_view(image, handles.of(image), scale, layer)
-                                .a11y_alt(t!("image"))
-                                .into_element(),
-                            look,
-                        ),
+                    let frame = match object {
+                        Object::Image(_) => object_frame(object, scale, layer)
+                            .a11y_role(AccessibilityRole::Image)
+                            .a11y_alt(t!("image")),
+                        Object::Text(text) if selected == Some(text.id()) => {
+                            let view = selected_text_view(
+                                text,
+                                object.rotation(),
+                                (&view.editing, handles.resources(), &families.read()),
+                                scale,
+                                layer,
+                                text_focuses.of(text.id()),
+                            );
+                            return with_look(view, Look::of(object, sheet.size(), scale));
+                        }
                         Object::Text(text) => {
-                            let focus = text_focuses.of(text.id());
-                            if selected == Some(text.id()) {
-                                let view = selected_text_view(
-                                    text,
-                                    object.rotation(),
-                                    &view.editing,
-                                    scale,
-                                    layer,
-                                    focus,
-                                );
-                                with_look(view, look)
-                            } else {
-                                with_look(text_view(text, scale, layer, focus), look)
-                            }
+                            text_view(text, scale, layer, text_focuses.of(text.id()))
                         }
-                        Object::Drawing(drawing) => {
-                            let painter =
-                                handles.painter_of(drawing, Place::Sheet, BitmapLimit::on_screen());
-                            with_look(
-                                drawing_view(drawing, painter, scale, layer)
-                                    .a11y_alt(t!("drawing-object"))
-                                    .into_element(),
-                                look,
-                            )
+                        Object::Drawing(_) => {
+                            object_frame(object, scale, layer).a11y_alt(t!("drawing-object"))
                         }
-                    }
+                    };
+                    with_picture(
+                        frame.into_element(),
+                        sheet.size(),
+                        handles.picture_of(object, scale),
+                    )
                 }),
         )
         .maybe_child(view.framed_object(model).map(|object| {

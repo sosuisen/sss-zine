@@ -16,7 +16,6 @@ mod color_swatch;
 mod confirm_leave_dialog;
 mod drawing_menu;
 mod drawing_options;
-mod drawing_picture;
 mod eyedropper;
 mod file_dialogs;
 mod file_menu;
@@ -52,7 +51,6 @@ mod text_editor;
 mod text_target;
 mod toolbar;
 mod vertical_editor;
-mod vertical_layout;
 mod vertical_text;
 mod window_frame;
 
@@ -72,8 +70,6 @@ pub use app_exit::AppExit;
 use app_settings_dialog::AppSettingsDialog;
 pub use clock::Clock;
 use drawing_options::DrawingOptionsPlace;
-#[cfg(feature = "testing")]
-pub use drawing_picture::{bitmap_draws, direct_paints, svg_reads};
 use eyedropper::Eyedropper;
 #[cfg(feature = "testing")]
 pub use eyedropper::sheet_reads;
@@ -92,6 +88,8 @@ pub use objects::shown_handles;
 use sheet_png::{draw_sheet_png, draw_thumbnail};
 use sheet_size_dialog::SheetSizeDialog;
 use sheet_view::SheetView;
+#[cfg(feature = "testing")]
+pub use sss_zine_render::{bitmap_draws, direct_paints, svg_reads};
 use startup_dialog::StartupDialog;
 pub use window_frame::WindowFrame;
 
@@ -428,7 +426,7 @@ fn run_screen_effects(
                 ModelEvent::ExportCancelled,
             ),
             ScreenEffect::DrawThumbnail { sheet, path } => {
-                let png = draw_thumbnail(sheet);
+                let png = draw_thumbnail(&sheet);
                 dispatch_event(
                     shell,
                     store,
@@ -438,7 +436,7 @@ fn run_screen_effects(
                 );
             }
             ScreenEffect::DrawSheetPng { sheet, path } => {
-                let bytes = draw_sheet_png(sheet);
+                let bytes = draw_sheet_png(&sheet);
                 dispatch_event(
                     shell,
                     store,

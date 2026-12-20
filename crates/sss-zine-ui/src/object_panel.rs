@@ -15,7 +15,6 @@ use crate::{
     background::sheet_row,
     blend_menu::{BlendMenu, blend_name},
     drawing_menu::{ShapeMenuState, drawing_name},
-    drawing_picture::{BitmapLimit, Place},
     icon_button::{BUTTON_SIZE, Icon, IconButton, icon},
     location_of,
     look_field::{LookField, LookValue},
@@ -236,11 +235,7 @@ pub(crate) fn object_panel(
                         Object::Text(text) => (text.text().to_owned(), text_item(text, lines)),
                         Object::Drawing(drawing) => {
                             let name = drawing_name(model, drawing);
-                            let painter = handles.painter_of(
-                                drawing,
-                                Place::Thumbnail,
-                                BitmapLimit::on_screen(),
-                            );
+                            let painter = handles.thumbnail_painter(drawing);
                             (name.clone(), drawing_item(name, (painter, size), lines))
                         }
                     };

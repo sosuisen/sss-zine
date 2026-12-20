@@ -388,7 +388,7 @@ fn file_with_a_font(dir: &Path, family: &str) -> PathBuf {
     path
 }
 
-// この機械にないフォントのテキストオブジェクトを開くと、メニューには、そのフォントの名前が出る。文字は、その名前のフォントを指定して描く。フォントがないので、Freyaは既定のフォントで描く。テキストオブジェクトを足して上書きで保存しても、名前は残る。
+// この機械にないフォントのテキストオブジェクトを開くと、メニューには、そのフォントの名前が出る。選んだテキストの文字は、フォントを指定しないテキストと同じく、既定のフォントで描く。テキストオブジェクトを足して上書きで保存しても、名前は残る。
 #[test]
 fn font_missing_from_the_computer_keeps_its_name() {
     let dir = TempDir::new().unwrap();
@@ -404,7 +404,7 @@ fn font_missing_from_the_computer_keeps_its_name() {
     click_item(&mut runner, 0);
 
     assert_eq!(menu(&runner).shown, MISSING_FONT);
-    assert_eq!(shown_font_families(&runner), [[MISSING_FONT]]);
+    assert_eq!(shown_font_families(&runner), [Vec::<String>::new()]);
     press_add_text(&mut runner);
     press_save(&mut runner);
     let read = read_zine(&fs::read(saved).unwrap(), MAX_SAVE_FILE_SIZE).unwrap();
@@ -412,6 +412,24 @@ fn font_missing_from_the_computer_keeps_its_name() {
         read.objects()[0].as_text().unwrap().font_family(),
         Some(MISSING_FONT)
     );
+}
+
+// この機械にあるフォントと、大文字と小文字だけが違う名前を持つテキストオブジェクトを開いて選ぶと、文字は、その名前のフォントで描かれる。
+#[test]
+fn font_named_in_another_case_is_drawn_with_that_font() {
+    let dir = TempDir::new().unwrap();
+    let saved = file_with_a_font(dir.path(), "sample serif");
+    let dialog = FakeDialog::default();
+    dialog.open(Some(saved));
+    let mut runner = show(&dir, &dialog);
+
+    let open = label_area(&runner, |text| text == OPEN).expect("missing the open button");
+    click(&mut runner, open.center());
+    press_discard(&mut runner);
+    runner.sync_and_update();
+    click_item(&mut runner, 0);
+
+    assert_eq!(shown_font_families(&runner), [["sample serif"]]);
 }
 
 fn many_fonts(dir: &Path) -> TestingRunner {

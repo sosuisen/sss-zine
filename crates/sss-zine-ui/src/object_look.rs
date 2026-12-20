@@ -16,7 +16,8 @@ use freya_core::{
     tree::DiffModifies,
 };
 use sss_zine_core::ObjectGeometry;
-use sss_zine_document::{BlendMode, Object, Opacity, Rotation, SheetSize};
+use sss_zine_document::{BlendMode, Object, Opacity, Rotation, SheetSize, TextObject, WritingMode};
+use sss_zine_render::{Resources, draw_object};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) struct Look {
@@ -221,12 +222,37 @@ impl Look {
     }
 }
 
+#[derive(Clone)]
+pub(crate) struct ObjectPicture {
+    pub(crate) object: Rc<Object>,
+    pub(crate) scale: f32,
+    pub(crate) resources: Rc<Resources>,
+}
+
+impl PartialEq for ObjectPicture {
+    fn eq(&self, other: &Self) -> bool {
+        (Rc::ptr_eq(&self.object, &other.object) || self.object == other.object)
+            && self.scale == other.scale
+            && Rc::ptr_eq(&self.resources, &other.resources)
+    }
+}
+
 struct Looked {
     inner: Rc<dyn ElementExt>,
     look: Look,
+    picture: Option<ObjectPicture>,
 }
 
 pub(crate) fn with_look(element: Element, look: Look) -> Element {
+    wrap(element, look, None)
+}
+
+pub(crate) fn with_picture(element: Element, sheet: SheetSize, picture: ObjectPicture) -> Element {
+    let look = Look::of(&picture.object, sheet, picture.scale);
+    wrap(element, look, Some(picture))
+}
+
+fn wrap(element: Element, look: Look, picture: Option<ObjectPicture>) -> Element {
     match element {
         Element::Element {
             key,
@@ -237,6 +263,7 @@ pub(crate) fn with_look(element: Element, look: Look) -> Element {
             element: Rc::new(Looked {
                 inner: element,
                 look,
+                picture,
             }),
             elements,
         },
@@ -258,13 +285,23 @@ fn upright_from(degrees: f32, width: f32, cover: Size2D) -> f32 {
 
 /// Returns the paragraph of `element`, looking inside the element that draws an object with
 /// its opacity.
+///
+/// A horizontal text that is not edited is drawn without a paragraph element. For it, this
+/// returns the paragraph that would show the same text object at the same scale while it is
+/// edited.
 #[cfg(feature = "testing")]
 pub fn paragraph_of(
     element: &dyn ElementExt,
 ) -> Option<freya::elements::paragraph::ParagraphElement> {
-    match (element as &dyn Any).downcast_ref::<Looked>() {
-        Some(looked) => Paragraph::try_downcast(looked.inner.as_ref()),
-        None => Paragraph::try_downcast(element),
+    let Some(looked) = (element as &dyn Any).downcast_ref::<Looked>() else {
+        return Paragraph::try_downcast(element);
+    };
+    let Some((text, picture)) = looked.horizontal_text() else {
+        return Paragraph::try_downcast(looked.inner.as_ref());
+    };
+    match crate::objects::text_paragraph(text, picture.scale, 0).into_element() {
+        Element::Element { element, .. } => Paragraph::try_downcast(element.as_ref()),
+        Element::Component { .. } => None,
     }
 }
 
@@ -272,12 +309,34 @@ impl Looked {
     fn of(other: &Rc<dyn ElementExt>) -> Option<&Self> {
         (other.as_ref() as &dyn Any).downcast_ref::<Self>()
     }
+
+    fn text(&self) -> Option<(&TextObject, &ObjectPicture)> {
+        let picture = self.picture.as_ref()?;
+        Some((picture.object.as_text()?, picture))
+    }
+
+    fn horizontal_text(&self) -> Option<(&TextObject, &ObjectPicture)> {
+        self.text()
+            .filter(|(text, _)| text.writing_mode() == WritingMode::HorizontalTb)
+    }
+
+    fn measure_inner(&self, context: LayoutContext) -> Option<(Size2D, Rc<dyn Any>)> {
+        let Some((text, picture)) = self.text() else {
+            return self.inner.measure(context);
+        };
+        let scale = picture.scale * context.scale_factor as f32;
+        let height = picture.resources.text_layout(text, scale).height();
+        Some((Size2D::new(context.area_size.width, height), Rc::new(())))
+    }
 }
 
 impl ElementExt for Looked {
     fn changed(&self, other: &Rc<dyn ElementExt>) -> bool {
-        Self::of(other)
-            .is_none_or(|other| self.look != other.look || self.inner.changed(&other.inner))
+        Self::of(other).is_none_or(|other| {
+            self.look != other.look
+                || self.picture != other.picture
+                || self.inner.changed(&other.inner)
+        })
     }
 
     fn diff(&self, other: &Rc<dyn ElementExt>) -> DiffModifies {
@@ -285,7 +344,7 @@ impl ElementExt for Looked {
             return DiffModifies::all();
         };
         let mut diff = self.inner.diff(&other.inner);
-        if self.look != other.look {
+        if self.look != other.look || self.picture != other.picture {
             diff.insert(DiffModifies::STYLE);
         }
         diff
@@ -334,11 +393,11 @@ impl ElementExt for Looked {
 
     fn measure(&self, context: LayoutContext) -> Option<(Size2D, Rc<dyn Any>)> {
         let Some(turn) = self.look.turn else {
-            return self.inner.measure(context);
+            return self.measure_inner(context);
         };
         let turn = turn.scaled(context.scale_factor);
         let frame = Size2D::new(turn.frame.0, turn.frame.1);
-        let (size, data) = self.inner.measure(LayoutContext {
+        let (size, data) = self.measure_inner(LayoutContext {
             area_size: &frame,
             ..context
         })?;
@@ -350,8 +409,17 @@ impl ElementExt for Looked {
         Some((turn.cover(height), data))
     }
 
+    fn is_transparent(&self) -> bool {
+        let is_drawn = self
+            .picture
+            .as_ref()
+            .and_then(|picture| picture.object.as_drawing())
+            .is_some_and(|drawing| drawing.svg().is_some());
+        !is_drawn && self.style().background == Fill::Color(Color::TRANSPARENT)
+    }
+
     fn should_hook_measurement(&self) -> bool {
-        self.inner.should_hook_measurement()
+        self.text().is_some() || self.inner.should_hook_measurement()
     }
 
     fn should_measure_inner_children(&self) -> bool {
@@ -380,6 +448,10 @@ impl ElementExt for Looked {
     }
 
     fn render(&self, context: RenderContext) {
+        if let Some(picture) = &self.picture {
+            self.render_picture(picture, &context);
+            return;
+        }
         let Some(turn) = self.look.turn else {
             self.render_mirrored(context);
             return;
@@ -408,11 +480,36 @@ impl ElementExt for Looked {
     }
 
     fn finish_accessibility(&self, builder: &mut accesskit::Node) {
+        if let Some((text, _)) = self.horizontal_text() {
+            builder.set_value(text.text());
+        }
         self.inner.finish_accessibility(builder);
     }
 }
 
 impl Looked {
+    fn render_picture(&self, picture: &ObjectPicture, context: &RenderContext) {
+        let area = context.layout_node.visible_area();
+        let origin = match self.look.turn {
+            None => (area.min_x(), area.min_y()),
+            Some(turn) => {
+                let turn = turn.scaled(context.scale_factor);
+                let (x, y) = turn.center_in(area);
+                (x - turn.frame.0 / 2., y - turn.frame.1 / 2.)
+            }
+        };
+        let scale = picture.scale * context.scale_factor as f32;
+        let object = picture.object.as_ref();
+        let canvas = context.canvas;
+        let count = canvas.save();
+        canvas.translate((
+            origin.0 - object.x() as f32 * scale,
+            origin.1 - object.y() as f32 * scale,
+        ));
+        draw_object(canvas, object, scale, &picture.resources);
+        canvas.restore_to_count(count);
+    }
+
     fn render_mirrored(&self, context: RenderContext) {
         let Some(mirror) = self.look.mirror else {
             self.render_looked(context);

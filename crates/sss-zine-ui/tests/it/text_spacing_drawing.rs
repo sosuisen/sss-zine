@@ -306,3 +306,78 @@ fn clicking_a_text_object_with_a_high_line_height_puts_the_caret_in_the_drawn_li
     assert!(plain >= 14, "{plain}");
     assert!(high < 14, "{high}");
 }
+
+fn red_file(dir: &Path, spacing: &Spacing) -> PathBuf {
+    let line_height = spacing
+        .line_height
+        .map_or("null".to_owned(), |percent| percent.to_string());
+    let manifest = format!(
+        r##"{{"version": 1, "sheet": {{"width": 600, "height": 500}}, "objects": [{{"type": "text", "x": 100, "y": 100, "width": 400, "height": 300, "font_size": 48, "color": "#ff0000", "letter_spacing": {}, "line_height": {line_height}, "text": "{}"}}]}}"##,
+        spacing.letter_spacing, spacing.text
+    );
+    let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+    zip.start_file("manifest.json", options).unwrap();
+    zip.write_all(manifest.as_bytes()).unwrap();
+    let path = dir.join("red.zine");
+    fs::write(&path, zip.finish().unwrap().into_inner()).unwrap();
+    path
+}
+
+fn red_bounds(picture: &RgbaImage, area: Area) -> [i64; 4] {
+    let bottom = ((area.top + area.height) as u32).min(picture.height());
+    let right = ((area.left + area.width) as u32).min(picture.width());
+    let red: Vec<(u32, u32)> = (area.top.max(0.) as u32..bottom)
+        .flat_map(|y| (area.left.max(0.) as u32..right).map(move |x| (x, y)))
+        .filter(|(x, y)| {
+            let [red, green, blue, _] = picture.get_pixel(*x, *y).0;
+            red > 150 && green < 80 && blue < 80
+        })
+        .collect();
+    let xs = red.iter().map(|(x, _)| i64::from(*x));
+    let ys = red.iter().map(|(_, y)| i64::from(*y));
+    [
+        xs.clone().min().expect("no ink"),
+        ys.clone().min().expect("no ink"),
+        xs.max().expect("no ink"),
+        ys.max().expect("no ink"),
+    ]
+}
+
+// 選択して編集に入っても、横書きの文字のインクの位置は、選択していないときと1px以内で同じである。折り返し、文字の間隔、行の高さがあるときも、同じである。文字は赤で描き、黒いキャレットを数えない。
+#[test]
+fn ink_of_a_horizontal_text_stays_in_place_when_the_text_is_selected() {
+    let spaced = Spacing {
+        text: WRAPPED,
+        letter_spacing: 20,
+        line_height: Some(150),
+    };
+    let wrapped = Spacing {
+        text: WRAPPED,
+        ..PLAIN
+    };
+    for spacing in [PLAIN, wrapped, spaced] {
+        let dir = TempDir::new().unwrap();
+        let dialog = FakeDialog::default();
+        dialog.open(Some(red_file(dir.path(), &spacing)));
+        let mut runner = show(&dir, &dialog);
+        let open = label_area(&runner, |text| text == OPEN).expect("missing the open button");
+        click(&mut runner, open.center());
+        press_discard(&mut runner);
+        runner.sync_and_update();
+        let area = text_areas(&runner)[0];
+        let unselected = red_bounds(&screen(&mut runner), area);
+
+        click_item(&mut runner, 0);
+        close_dialog(&mut runner);
+        let selected = red_bounds(&screen(&mut runner), area);
+
+        for (side, (selected, unselected)) in selected.iter().zip(unselected).enumerate() {
+            assert!(
+                (selected - unselected).abs() <= 1,
+                "side {side} of {:?}: {selected} {unselected}",
+                spacing.text
+            );
+        }
+    }
+}
