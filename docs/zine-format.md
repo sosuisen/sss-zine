@@ -101,6 +101,7 @@ images/
 | `shadow_color` | `#`と16進数の6桁の文字列か`null`。省いてもよい | 影の色。書き方は`color`と同じである。省いたときと`null`のときは、`#999999`として読む。ほかの値のファイルは、読み解けない。形式の番号は1のままである。 |
 | `letter_spacing` | -50から200までの整数か`null`。省いてもよい | テキストオブジェクトの文字の間隔。フォントサイズに対する割合（%）である。省いたときと`null`のときは、`0`として読む。範囲の外の値と、整数でない値のファイルは、読み解けない。形式の番号は1のままである。 |
 | `line_height` | 50から500までの整数か`null`。省いてもよい | テキストオブジェクトの行の高さ。フォントサイズに対する割合（%）である。`null`は「自動」で、フォントが持つ、ふつうの行の高さを表す。省いたときも「自動」として読む。範囲の外の値と、整数でない値のファイルは、読み解けない。形式の番号は1のままである。 |
+| `writing_mode` | `"horizontal-tb"`、`"vertical-rl"`か`null`。省いてもよい | テキストオブジェクトの書く向き。値は、CSSの`writing-mode`と同じである。`"horizontal-tb"`は横書きで、字は左から右へ、行は上から下へ並ぶ。`"vertical-rl"`は縦書きで、字は上から下へ、列は右から左へ並ぶ。省いたときと`null`のときは、`"horizontal-tb"`として読む。ほかの値のファイルは、読み解けない。形式の番号は1のままである。 |
 | `text` | 文字列。空でもよい | テキストオブジェクトの文字。改行も、この文字列の中に入れる。 |
 | `plugin` | 空でない文字列 | 描画オブジェクトのプラグインの場所。`drawing-functions`のフォルダーからの相対パスである（例: `shapes/star.wasm`）。 |
 | `plugin_version` | 1以上の整数 | 描画オブジェクトを描いたときの、プラグインバージョン。 |
@@ -109,7 +110,7 @@ images/
 | `arguments`の`type` | `integer`、`float`、`choice`、`color`、`seed` | 引数の型。 |
 | `arguments`の`value` | 型で決まる | 引数の値。`integer`は32ビットの符号つき整数、`float`は数、`choice`は文字列、`color`は16進数の6桁の文字列（赤、緑、青の順に2桁ずつ。[ADR 020](adr/adr-020-color-without-opacity.md)）、`seed`は32ビットの符号なし整数である。 |
 
-- 表の項目は、`sheet`の`background`と`background_image`、オブジェクトの`opacity`と`blend`と`rotation`と`visible`と`flip_horizontal`と`flip_vertical`、テキストオブジェクトの`font_family`、`color`、`bold`、`italic`、`align`、`letter_spacing`、`line_height`、`shadow`、`shadow_x`、`shadow_y`、`shadow_blur`、`shadow_color`を除いて、すべて必須である。`background_image`の`file`、`name`、`placement`は、`background_image`があるときは、すべて必須である。`file`と`name`は、画像だけが持つ。`font_size`、`font_family`、`color`、`bold`、`italic`、`align`、`letter_spacing`、`line_height`、`shadow`、`shadow_x`、`shadow_y`、`shadow_blur`、`shadow_color`、`text`は、テキストオブジェクトだけが持つ。
+- 表の項目は、`sheet`の`background`と`background_image`、オブジェクトの`opacity`と`blend`と`rotation`と`visible`と`flip_horizontal`と`flip_vertical`、テキストオブジェクトの`font_family`、`color`、`bold`、`italic`、`align`、`letter_spacing`、`line_height`、`writing_mode`、`shadow`、`shadow_x`、`shadow_y`、`shadow_blur`、`shadow_color`を除いて、すべて必須である。`background_image`の`file`、`name`、`placement`は、`background_image`があるときは、すべて必須である。`file`と`name`は、画像だけが持つ。`font_size`、`font_family`、`color`、`bold`、`italic`、`align`、`letter_spacing`、`line_height`、`writing_mode`、`shadow`、`shadow_x`、`shadow_y`、`shadow_blur`、`shadow_color`、`text`は、テキストオブジェクトだけが持つ。
 - `plugin`、`plugin_version`、`arguments`は、描画オブジェクトだけが持つ。`file`は、画像と描画オブジェクトが持つ。描画オブジェクトは、`name`を持たない。
 - 描画オブジェクトの`file`は、`draw`が返したSVGのファイルの、zipの中での名前である。
 - 描画オブジェクトの`width`と`height`は、枠の大きさである。SVGの大きさと違ってよい。
@@ -129,6 +130,7 @@ images/
 - `bold`、`italic`、`align`は、いつも書く。既定のときも、`false`、`false`、`left`を書く。
 - `shadow`、`shadow_x`、`shadow_y`、`shadow_blur`、`shadow_color`は、いつも書く。既定のときも、`false`、`5`、`5`、`5`、`#999999`を書く。
 - `letter_spacing`と`line_height`も、いつも書く。既定のときは、`0`と`null`を書く。
+- `writing_mode`も、いつも書く。横書きのときも、`"horizontal-tb"`を書く。
 - `opacity`は、どのオブジェクトにも、いつも書く。100%のときも、`100`を書く。
 - `blend`は、どのオブジェクトにも、いつも書く。通常のときも、`"normal"`を書く。
 - `rotation`は、どのオブジェクトにも、いつも書く。回っていないときも、`0`を書く。小数の部分が0の角度は`-90`のように整数の形で、そうでなければ`12.5`のように小数1桁で書く。`180`は、`-180`ではなく`180`と書く。
