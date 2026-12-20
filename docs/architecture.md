@@ -51,7 +51,7 @@ sss-zineのアプリのクレートは`crates/`に、描画関数のAPIに関わ
 | `drawing-function/drawing-function-build` | 描画関数のビルド | 描画関数のプラグインをビルドし、できたファイルを描画関数のホストで確かめてから書き出す（ADR 013）。 | `drawing-function-api`、`drawing-function-host` |
 | `drawing-function/drawing-function-preview` | 描画関数のプレビュー | 描画関数を、wasmにせずRustの関数として呼び、入力欄と絵を窓に出す（ADR 013）。画面はFreyaで作る。`sss-zine-ui`には依存しない。色の欄は、色を選ぶパネル（`color-picker`）を開く。色の履歴は、窓を閉じると消える。「Free size」では、枠の右と下と右下のハンドルで、枠の大きさを変えられる。 | `drawing-function-api`、`drawing-function-sdk`、`color-picker` |
 | `drawing-function/color-picker` | 色を選ぶパネル | 色の見本と、それを押すと開く色を選ぶパネルを持つ。アプリとプレビューの両方が使う。プレビューが頼れるように、`drawing-function/`に置く。色の履歴の置き場所は、使う側が文脈で渡す。 | なし |
-| `crates/sss-zine-document` | ドキュメント | 台紙とオブジェクトの値の型を定義する。`.zine`のファイルの中身を読み書きする（ADR 022）。値の型のメソッドは、PNGを描くのに要るものと、ファイルの読み書きに要るものだけを持つ。 | `drawing-function-api` |
+| `crates/sss-zine-document` | ドキュメント | 台紙とオブジェクトの値の型を定義する。`.zine`のファイルの中身を読み書きする（ADR 022）。値の型のメソッドは、PNGを描くのに要るものと、ファイルの読み書きに要るものを持つ。型の決まりを守って値を作る関数（入力欄の文字列からの`parse`、台紙の大きさのプリセットなど）と、値を入れるだけのセッターも、型と一緒にここに置く。 | `drawing-function-api` |
 | `crates/sss-zine-core` | コア | アプリの状態の型と、状態を変えるロジックを定義する。イベントを受け取り、エフェクトを返す。台紙とオブジェクトの値は、ドキュメントのものを持つ。リサイズや移動など、描き手の操作のためだけのロジックも、ここに置く。描画関数の値の型と確かめは、描画関数のAPIのものを使う（ADR 012）。 | `sss-zine-document`、`drawing-function-api` |
 | `crates/sss-zine-infra` | インフラ | ファイルを読み書きする。コアが返したファイルのエフェクトを実行する。描画関数のフォルダーを読み、プラグインを`drawing-function-host`で呼ぶ。コンパイルしたプラグインを、アプリが終わるまで持つ（ADR 012）。 | `sss-zine-core`、`drawing-function-host` |
 | `crates/sss-zine-dispatcher` | ディスパッチャー | イベントをコアに渡す。コアが返したファイルのエフェクトをインフラに渡し、画面のエフェクトをUIに返す。状態の値を所有する`Store`を持つ。 | `sss-zine-infra`、`sss-zine-core` |
