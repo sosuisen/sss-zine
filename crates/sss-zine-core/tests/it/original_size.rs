@@ -1,4 +1,4 @@
-use sss_zine_core::{ImageSelectedEvent, Model, ResizeHandle, Rotation, SelectedEvent};
+use sss_zine_core::{Event, ImageSelectedEvent, Model, ResizeHandle, Rotation, SelectedEvent};
 
 use super::images::{drop_at, model_with_sheet, png};
 use super::moving::{first_object, turned_image};
@@ -87,4 +87,19 @@ fn original_size_of_an_image_fitted_to_the_sheet_is_its_pixel_size() {
     press_original_size(&mut model);
 
     assert_eq!(size(&model), (2000., 400.));
+}
+
+// 幅と高さが10pxより小さい画像は、大きさを変えたあとに元画像へ戻すを押すと、10px×10pxで止まる。縦横比固定がオフでもオンでも同じである。
+#[test]
+fn original_size_of_an_image_under_10_pixels_stops_at_10_pixels_with_either_keep_ratio() {
+    for keeps_ratio in [false, true] {
+        let mut model = model_with_sheet();
+        model.handle(Event::KeepsRatioChosen(keeps_ratio));
+        drop_at(&mut model, &png("tiny.png", 5, 5), 300., 200.);
+        change_size(&mut model, 200., 50.);
+
+        press_original_size(&mut model);
+
+        assert_eq!(size(&model), (10., 10.), "{keeps_ratio}");
+    }
 }
