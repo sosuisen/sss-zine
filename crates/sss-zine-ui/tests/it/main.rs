@@ -69,6 +69,7 @@ mod sheet_settings;
 mod sheet_size_dialog;
 mod sheet_thumbnail;
 mod sheet_view;
+mod size_fields;
 mod startup_dialog;
 mod text;
 mod text_color;
