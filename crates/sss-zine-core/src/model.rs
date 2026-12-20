@@ -1023,6 +1023,10 @@ impl Model {
             .as_mut()
             .expect("contract: AddTextPressed must not arrive before the sheet is made");
         let center = sheet.center();
+        let (width, height) = match writing_mode {
+            WritingMode::HorizontalTb => (NEW_TEXT_WIDTH, NEW_TEXT_HEIGHT),
+            WritingMode::VerticalRl => (NEW_TEXT_HEIGHT, NEW_TEXT_WIDTH),
+        };
         let id = ObjectId(self.next_object_id);
         self.next_object_id += 1;
         sheet.objects.push(Object::Text(TextObject {
@@ -1034,10 +1038,10 @@ impl Model {
             format: self.last_text_format,
             shadow: self.last_text_shadow,
             frame: Frame::whole(
-                (center.0 - NEW_TEXT_WIDTH as f32 / 2.).round() as i64,
-                (center.1 - NEW_TEXT_HEIGHT as f32 / 2.).round() as i64,
-                i64::from(NEW_TEXT_WIDTH),
-                i64::from(NEW_TEXT_HEIGHT),
+                (center.0 - width as f32 / 2.).round() as i64,
+                (center.1 - height as f32 / 2.).round() as i64,
+                i64::from(width),
+                i64::from(height),
             ),
             opacity: Opacity::FULL,
             rotation: Rotation::ZERO,
