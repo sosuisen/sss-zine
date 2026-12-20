@@ -3,9 +3,14 @@ use sss_zine_core::{Event as ModelEvent, Language};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
-    FileDialogs, dialog_frame, dismiss_button, format_dialog::choice, is_dialog_escape, overlay,
-    send,
+    FileDialogs, dialog_frame, dismiss_button,
+    format_dialog::{SELECTED_COLOR, choice},
+    icon_button::{Icon, icon},
+    is_dialog_escape, overlay, send,
 };
+
+const BOX_SIZE: f32 = 18.;
+const MARK_SIZE: f32 = 14.;
 
 #[derive(PartialEq)]
 pub(crate) struct AppSettingsDialog {
@@ -47,19 +52,14 @@ impl Component for AppSettingsDialog {
                 .a11y_alt(title.clone())
                 .child(label().font_size(20.).text(title))
                 .child(setting(
-                    choice(
-                        t!("shift-keeps-ratio"),
-                        (AccessibilityRole::CheckBox, focus),
-                        Some(keeps_ratio),
-                        move || {
-                            send(
-                                store,
-                                dispatcher,
-                                dialogs,
-                                ModelEvent::ShiftKeepsRatioChosen(!keeps_ratio),
-                            );
-                        },
-                    ),
+                    check_box(t!("shift-keeps-ratio"), focus, keeps_ratio, move || {
+                        send(
+                            store,
+                            dispatcher,
+                            dialogs,
+                            ModelEvent::ShiftKeepsRatioChosen(!keeps_ratio),
+                        );
+                    }),
                     note,
                 ))
                 .child(setting(
@@ -136,6 +136,62 @@ fn language_setting(
             )),
         t!("language-note"),
     )
+}
+
+fn check_box(
+    name: String,
+    focus: AccessibilityId,
+    is_on: bool,
+    on_press: impl Fn() + 'static,
+) -> Rect {
+    let mark_box = rect()
+        .width(Size::px(BOX_SIZE))
+        .height(Size::px(BOX_SIZE))
+        .corner_radius(3.)
+        .center()
+        .background(if is_on {
+            SELECTED_COLOR
+        } else {
+            (255, 255, 255)
+        })
+        .border(
+            Border::new()
+                .fill(if is_on {
+                    SELECTED_COLOR
+                } else {
+                    (120, 120, 120)
+                })
+                .width(1.)
+                .alignment(BorderAlignment::Inner),
+        )
+        .maybe_child(is_on.then(|| icon(Icon::Check, MARK_SIZE).color((255, 255, 255))));
+    rect()
+        .a11y_id(focus)
+        .a11y_role(AccessibilityRole::CheckBox)
+        .a11y_alt(name.clone())
+        .a11y_focusable(true)
+        .a11y_builder(move |node| node.set_toggled(is_on.into()))
+        .horizontal()
+        .cross_align(Alignment::Center)
+        .spacing(8.)
+        .padding((4., 6.))
+        .corner_radius(4.)
+        .border(
+            Border::new()
+                .fill(if focus.is_focused() {
+                    SELECTED_COLOR
+                } else {
+                    (255, 255, 255)
+                })
+                .width(1.)
+                .alignment(BorderAlignment::Inner),
+        )
+        .on_press(move |_| {
+            focus.request_focus();
+            on_press();
+        })
+        .child(mark_box)
+        .child(label().text(name))
 }
 
 fn setting(control: impl IntoElement, note: String) -> Rect {
