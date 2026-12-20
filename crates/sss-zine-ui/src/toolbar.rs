@@ -169,7 +169,7 @@ fn toggle(
     (icon, name): (Icon, String),
     state: Option<bool>,
     on_press: impl Fn() + 'static,
-) -> Rect {
+) -> TooltipContainer {
     let is_enabled = state.is_some();
     let is_on = state == Some(true);
     let (background, color) = match (is_enabled, is_on) {
@@ -177,9 +177,9 @@ fn toggle(
         (true, true) => (Color::from(SELECTED_COLOR), Color::WHITE),
         (true, false) => (Color::TRANSPARENT, Color::WHITE),
     };
-    rect()
+    let button = rect()
         .a11y_role(AccessibilityRole::Button)
-        .a11y_alt(name)
+        .a11y_alt(name.clone())
         .a11y_enabled(is_enabled)
         .a11y_focusable(is_enabled)
         .a11y_builder(move |node| node.set_toggled(is_on.into()))
@@ -189,7 +189,10 @@ fn toggle(
         .corner_radius(3.)
         .background(background)
         .maybe(is_enabled, |el| el.on_press(move |_| on_press()))
-        .child(icon_of(icon, TOGGLE_ICON_SIZE).color(color))
+        .child(icon_of(icon, TOGGLE_ICON_SIZE).color(color));
+    TooltipContainer::new(Tooltip::new_text(name))
+        .position(AttachedPosition::Bottom)
+        .child(button)
 }
 
 fn divider() -> Rect {
