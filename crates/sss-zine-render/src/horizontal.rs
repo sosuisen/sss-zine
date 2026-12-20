@@ -319,13 +319,12 @@ impl Builder<'_> {
         let room = (self.limit - width).max(0.);
         let gaps = gap_starts(&pieces[..shown]);
         let (shift, widening) = match self.spec.align {
-            TextAlign::Center if room > 0. => (room / 2., 0.),
-            TextAlign::Right if room > 0. => (room, 0.),
-            TextAlign::Justify if is_wrapped && !gaps.is_empty() => {
-                (spacing / 2., room / gaps.len() as f32)
-            }
-            _ => (spacing / 2., 0.),
+            TextAlign::Center => (room / 2., 0.),
+            TextAlign::Right => (room, 0.),
+            TextAlign::Justify if is_wrapped && !gaps.is_empty() => (0., room / gaps.len() as f32),
+            _ => (0., 0.),
         };
+        let shift = shift + spacing / 2.;
         let mut widened = 0.;
         pieces
             .iter()
