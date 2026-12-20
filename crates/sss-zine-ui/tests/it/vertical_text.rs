@@ -7,6 +7,7 @@ use super::language::{in_each_language, tr};
 use super::object_opacity::zine;
 use super::rotated_objects::Picture;
 use super::sheet_view::{Area, label_area, show_sheet, toolbar_area};
+use super::text::labelled_areas;
 
 const WINDOW: (f32, f32) = (1024., 768.);
 
@@ -26,7 +27,7 @@ fn add_vertical_text_button_sits_right_of_the_add_text_button_in_each_language()
         let horizontal = named(&runner, "テキストを追加", "Add text");
         let vertical = named(&runner, "縦書きテキストを追加", "Add vertical text");
         let shape = named(&runner, "図形を追加", "Add a shape");
-        let last = named(&runner, "上下反転", "Flip vertically");
+        let last = labelled_areas(&runner, tr("上下反転", "Flip vertically"))[0];
 
         assert!(
             horizontal.right() < vertical.left,
