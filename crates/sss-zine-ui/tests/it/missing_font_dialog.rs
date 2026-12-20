@@ -112,3 +112,26 @@ fn opened_file_with_missing_fonts_shows_their_names_until_ok_is_pressed() {
         assert_eq!(shown(&runner, MISSING), 0);
     });
 }
+
+// ないフォントのダイアログは、Escapeでも閉じる。
+#[test]
+fn escape_closes_the_missing_fonts_dialog() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = started_with(dir.path(), file_with_fonts(dir.path(), &[MISSING]));
+
+    runner.press_key(Key::Named(NamedKey::Escape));
+    runner.sync_and_update();
+
+    assert!(!notice(&runner));
+}
+
+// すべてのフォントが機械にあるファイルを開いても、ダイアログは出ない。
+#[test]
+fn file_whose_fonts_the_machine_has_shows_no_dialog() {
+    let dir = TempDir::new().unwrap();
+    let file = file_with_fonts(dir.path(), &[FONT_FAMILIES[0], FONT_FAMILIES[2]]);
+
+    let runner = started_with(dir.path(), file);
+
+    assert!(!notice(&runner));
+}
