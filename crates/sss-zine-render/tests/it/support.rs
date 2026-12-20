@@ -169,7 +169,12 @@ pub(super) fn text_object(
     mode: WritingMode,
     text: &str,
 ) -> TextObject {
-    let mut object = TextObject::new(ObjectId::new(id), frame, font_size, mode);
+    let mut object = TextObject::new(
+        ObjectId::new(id),
+        frame,
+        std::num::NonZeroU32::new(font_size).expect("font size is not 0"),
+        mode,
+    );
     object.set_text(text.to_owned());
     object
 }

@@ -6,7 +6,7 @@
 
 ステートマシンは、台紙が作られた後の操作を扱う。
 表には、まだ実装していない操作のイベントも入っている。`docs/storymap.md`のWalking SkeletonとReleaseのスライスの操作を、先に決めてあるためである。
-コアとは`sss-zine-core`と`sss-zine-document`、UIとは`sss-zine-ui`である（[ADR 002](adr/adr-002-crates-and-workspaces.md)）。
+コアとは`sss-zine-core`と`sss-zine-document`、UIとは`sss-zine-ui`である（[ADR 002](adr/adr-002-crates-and-workspaces.md)、ADR 022）。
 
 ## 状態
 

@@ -1,3 +1,5 @@
+use std::num::NonZeroU32;
+
 use crate::object::Flip;
 use crate::{
     BlendMode, FontSize, LetterSpacing, LineHeight, ObjectId, Opacity, RgbColor, Rotation,
@@ -31,12 +33,17 @@ impl TextObject {
     /// Makes a text without characters, in the default font and in black.
     ///
     /// It has the default format and the default shadow. It covers what is under it fully,
-    /// is not turned and is not mirrored. `font_size` is in pixels of the sheet and is not 0.
-    pub fn new(id: ObjectId, frame: Frame, font_size: u32, writing_mode: WritingMode) -> Self {
+    /// is not turned and is not mirrored. `font_size` is in pixels of the sheet.
+    pub fn new(
+        id: ObjectId,
+        frame: Frame,
+        font_size: NonZeroU32,
+        writing_mode: WritingMode,
+    ) -> Self {
         Self {
             id,
             text: String::new(),
-            font_size,
+            font_size: font_size.get(),
             font_family: None,
             color: RgbColor::BLACK,
             format: TextFormat::default(),
