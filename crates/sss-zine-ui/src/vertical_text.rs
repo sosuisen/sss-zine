@@ -85,18 +85,24 @@ struct Placer {
 }
 
 impl Placer {
-    fn place(&mut self, width: f32) -> RSXform {
-        if self.down > 0. && self.down + self.em > self.height {
+    fn place(&mut self, width: f32, is_sideways: bool) -> RSXform {
+        let advance = if is_sideways { width } else { self.em };
+        if self.down > 0. && self.down + advance > self.height {
             self.right -= self.pitch;
             self.down = 0.;
         }
         let center = self.right - self.pitch / 2.;
-        let place = RSXform::new(
-            1.,
-            0.,
-            (center - width / 2., self.down + self.em * BASELINE_FROM_TOP),
-        );
-        self.down += self.em;
+        let place = if is_sideways {
+            let baseline = center - self.em * (BASELINE_FROM_TOP - 0.5);
+            RSXform::new(0., 1., (baseline, self.down))
+        } else {
+            RSXform::new(
+                1.,
+                0.,
+                (center - width / 2., self.down + self.em * BASELINE_FROM_TOP),
+            )
+        };
+        self.down += advance;
         place
     }
 
@@ -106,6 +112,50 @@ impl Placer {
     }
 }
 
+fn is_sideways(character: char) -> bool {
+    character < '\u{1100}'
+}
+
+struct Shaped {
+    font: Font,
+    glyphs: Vec<GlyphId>,
+    starts: Vec<u32>,
+}
+
+fn shape_line(
+    line: &str,
+    (upright, sideways): (&TextStyle, &TextStyle),
+    collection: &FontCollection,
+) -> (f32, Vec<Shaped>) {
+    let mut paragraph_style = ParagraphStyle::new();
+    paragraph_style.set_text_style(upright);
+    let mut builder = ParagraphBuilder::new(&paragraph_style, collection.clone());
+    let mut rest = line;
+    while let Some(first) = rest.chars().next() {
+        let kind = is_sideways(first);
+        let end = rest
+            .find(|character| is_sideways(character) != kind)
+            .unwrap_or(rest.len());
+        builder.push_style(if kind { sideways } else { upright });
+        builder.add_text(&rest[..end]);
+        builder.pop();
+        rest = &rest[end..];
+    }
+    let mut paragraph = builder.build();
+    paragraph.layout(f32::MAX);
+    let mut shaped = Vec::new();
+    paragraph.visit(|_, info| {
+        if let Some(info) = info {
+            shaped.push(Shaped {
+                font: info.font().clone(),
+                glyphs: info.glyphs().to_vec(),
+                starts: info.utf8_starts().to_vec(),
+            });
+        }
+    });
+    (paragraph.height(), shaped)
+}
+
 fn lay_out(
     style: &VerticalStyle,
     collection: &FontCollection,
@@ -113,8 +163,9 @@ fn lay_out(
     (scale_factor, frame): (f32, Size2D),
 ) -> Vec<PlacedRun> {
     let em = style.font_size * scale_factor;
-    let mut text_style = style.text_style(families, em);
-    text_style.add_font_feature("vert", 1);
+    let sideways = style.text_style(families, em);
+    let mut upright = sideways.clone();
+    upright.add_font_feature("vert", 1);
     let mut placer = Placer {
         em,
         height: frame.height,
@@ -124,27 +175,24 @@ fn lay_out(
     };
     let mut runs = Vec::new();
     for line in style.text.split('\n') {
-        let mut paragraph_style = ParagraphStyle::new();
-        paragraph_style.set_text_style(&text_style);
-        let mut builder = ParagraphBuilder::new(&paragraph_style, collection.clone());
-        builder.push_style(&text_style);
-        builder.add_text(line);
-        let mut paragraph = builder.build();
-        paragraph.layout(f32::MAX);
-        placer.pitch = paragraph.height();
-        let mut shaped = Vec::new();
-        paragraph.visit(|_, info| {
-            if let Some(info) = info {
-                shaped.push((info.font().clone(), info.glyphs().to_vec()));
-            }
-        });
-        for (font, glyphs) in shaped {
-            let mut widths = vec![0.; glyphs.len()];
-            font.get_widths(&glyphs, &mut widths);
-            let places = widths.iter().map(|width| placer.place(*width)).collect();
+        let (pitch, shaped) = shape_line(line, (&upright, &sideways), collection);
+        placer.pitch = pitch;
+        for run in shaped {
+            let mut widths = vec![0.; run.glyphs.len()];
+            run.font.get_widths(&run.glyphs, &mut widths);
+            let places = widths
+                .iter()
+                .zip(&run.starts)
+                .map(|(width, start)| {
+                    let character = line
+                        .get(*start as usize..)
+                        .and_then(|rest| rest.chars().next());
+                    placer.place(*width, character.is_some_and(is_sideways))
+                })
+                .collect();
             runs.push(PlacedRun {
-                font,
-                glyphs,
+                font: run.font,
+                glyphs: run.glyphs,
                 places,
             });
         }
