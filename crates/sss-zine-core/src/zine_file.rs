@@ -627,7 +627,7 @@ fn object_of(
             shadow,
             letter_spacing,
             line_height,
-            writing_mode: _,
+            writing_mode,
             text,
             look,
         } => Ok(Object::Text(TextObject {
@@ -646,7 +646,11 @@ fn object_of(
             blend: look.blend()?,
             visible: look.visible(),
             flip: look.flip(),
-            writing_mode: WritingMode::HorizontalTb,
+            writing_mode: writing_mode
+                .map_or(Some(WritingMode::default()), |name| {
+                    WritingMode::from_name(&name)
+                })
+                .ok_or(ReadZineError::Invalid)?,
         })),
     }
 }
