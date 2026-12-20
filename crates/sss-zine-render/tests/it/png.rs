@@ -304,3 +304,42 @@ fn side_that_rounds_to_the_limit_passes_and_one_that_rounds_above_it_is_an_error
     assert_eq!(at_the_limit.width(), MAX_PNG_SIDE);
     assert!(matches!(error, RenderError::PngTooLarge), "{error:?}");
 }
+
+fn heavy_drawing_with_an_edge_in_the_middle() -> Object {
+    let rects: String = (0..600)
+        .map(|index| format!(r#"<rect x="{}" width="1" height="80"/>"#, index % 10))
+        .collect();
+    drawing_object(
+        1,
+        Frame::whole(0, 0, 100, 80),
+        &format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="100" height="80" viewBox="0 0 100 80">{rects}<rect width="50" height="80"/></svg>"#
+        ),
+    )
+}
+
+fn blurred_pixels_in_the_middle_row(rendered: &Rendered) -> usize {
+    let picture = decoded(rendered);
+    (0..picture.width())
+        .map(|x| picture.get_pixel(x, picture.height() / 2).0)
+        .filter(|[red, green, blue, _]| {
+            let color = [*red, *green, *blue];
+            !is_near(color, [0, 0, 0]) && !is_near(color, WHITE)
+        })
+        .count()
+}
+
+// 図形の多い重い描画オブジェクトも、倍率を上げたPNGで、縁がぼやけない。
+#[test]
+fn heavy_drawing_object_is_as_sharp_in_a_png_at_scale_3_as_at_scale_1() {
+    let sheet = sheet_of(100, 80, vec![heavy_drawing_with_an_edge_in_the_middle()]);
+
+    let at_scale_1 = rendered(&sheet, 1.).unwrap();
+    let at_scale_3 = rendered(&sheet, 3.).unwrap();
+
+    assert_eq!(blurred_pixels_in_the_middle_row(&at_scale_1), 0);
+    assert_eq!(blurred_pixels_in_the_middle_row(&at_scale_3), 0);
+    let picture = decoded(&at_scale_3);
+    assert_pixel(&picture, (149, 120), [0, 0, 0]);
+    assert_pixel(&picture, (150, 120), WHITE);
+}
