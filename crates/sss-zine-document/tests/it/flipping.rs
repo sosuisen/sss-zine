@@ -1,23 +1,8 @@
 use serde_json::{Value, json};
-use sss_zine_document::{MAX_SAVE_FILE_SIZE, Object, ReadZineError, read_zine};
+use sss_zine_document::{MAX_SAVE_FILE_SIZE, ReadZineError, read_zine};
 
 use super::opacity::file_with_looks;
-
-fn flips_of(objects: &[Object]) -> Vec<(bool, bool)> {
-    objects
-        .iter()
-        .map(|object| {
-            (
-                object.is_flipped_horizontally(),
-                object.is_flipped_vertically(),
-            )
-        })
-        .collect()
-}
-
-fn flips_read(file: &[u8]) -> Vec<(bool, bool)> {
-    flips_of(read_zine(file, MAX_SAVE_FILE_SIZE).unwrap().objects())
-}
+use super::support::flips_read;
 
 // 反転の項目がない古いファイルと、反転がnullの項目は、反転していないものとして読み解ける。
 #[test]

@@ -1,8 +1,10 @@
-use std::{io::Cursor, path::PathBuf};
+use std::path::PathBuf;
 
-use image::{DynamicImage, ImageFormat, RgbImage, RgbaImage};
+use image::{ImageFormat, RgbImage, RgbaImage};
 use sss_zine_core::{Effect, Event, FileEffect, Model, Selection};
 use sss_zine_document::{ImageObject, Object, SheetSize};
+
+use super::support::encoded;
 
 pub(super) struct ImageFile {
     pub(super) path: PathBuf,
@@ -20,12 +22,6 @@ pub(super) fn file(name: &str, bytes: &[u8]) -> ImageFile {
         path: PathBuf::from(name),
         bytes: bytes.to_vec(),
     }
-}
-
-pub(super) fn encoded(image: impl Into<DynamicImage>, format: ImageFormat) -> Vec<u8> {
-    let mut bytes = Cursor::new(Vec::new());
-    image.into().write_to(&mut bytes, format).unwrap();
-    bytes.into_inner()
 }
 
 fn image_file(name: &str, format: ImageFormat, width: u32, height: u32) -> ImageFile {

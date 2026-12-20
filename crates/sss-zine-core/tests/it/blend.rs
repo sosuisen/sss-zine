@@ -1,22 +1,16 @@
 use serde_json::{Value, json};
 use sss_zine_core::{Model, SelectedEvent};
-use sss_zine_document::{BlendMode, MAX_SAVE_FILE_SIZE, read_zine};
+use sss_zine_document::BlendMode;
 
 use super::opacity::{model_with_three_kinds, select};
 use super::saving::{manifest, saved, written};
+use super::support::{blends_of, blends_read};
 
 fn set_blend(model: &mut Model, blend: BlendMode) {
     model
         .selected_mut()
         .expect("an object is selected")
         .handle(SelectedEvent::BlendChanged(blend));
-}
-
-fn blends_of(objects: &[sss_zine_document::Object]) -> Vec<BlendMode> {
-    objects
-        .iter()
-        .map(sss_zine_document::Object::blend)
-        .collect()
 }
 
 fn blends(model: &Model) -> Vec<BlendMode> {
@@ -86,10 +80,6 @@ fn blend_mode_is_saved_in_the_manifest() {
         .map(|object| object["blend"].clone())
         .collect();
     assert_eq!(saved, [json!("multiply"), json!("screen"), json!("normal")]);
-}
-
-fn blends_read(file: &[u8]) -> Vec<BlendMode> {
-    blends_of(read_zine(file, MAX_SAVE_FILE_SIZE).unwrap().objects())
 }
 
 // 保存した合成方法は、読み解いても同じである。

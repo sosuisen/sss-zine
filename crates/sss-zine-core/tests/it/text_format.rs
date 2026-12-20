@@ -6,8 +6,8 @@ use sss_zine_document::{MAX_SAVE_FILE_SIZE, RgbColor, SheetSize, TextAlign, read
 
 use super::font_family::change_font_family;
 use super::images::{drop_at, images_of, model_with_sheet, png};
-use super::reading::file_of;
 use super::saving::{manifest, saved, written};
+use super::support::file_of;
 use super::text::{add_text, texts_of};
 
 pub(super) fn handle(model: &mut Model, event: TextSelectedEvent) -> Vec<Effect> {

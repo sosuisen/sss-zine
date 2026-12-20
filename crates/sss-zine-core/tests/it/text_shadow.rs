@@ -388,7 +388,7 @@ fn shadow_is_read_as_the_default_when_it_is_missing_or_null() {
     for name in NAMES {
         manifest["objects"][0].as_object_mut().unwrap().remove(name);
     }
-    let read = read_zine(&super::reading::file_of(&manifest), MAX_SAVE_FILE_SIZE).unwrap();
+    let read = read_zine(&super::support::file_of(&manifest), MAX_SAVE_FILE_SIZE).unwrap();
     let shadow = read.objects()[0].as_text().unwrap().shadow();
     assert_eq!(shadow_of(shadow), DEFAULT);
 
