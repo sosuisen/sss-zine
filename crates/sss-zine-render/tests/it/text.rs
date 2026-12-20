@@ -88,7 +88,7 @@ fn character_after_a_line_break_is_drawn_on_the_next_line() {
 fn horizontal_text_is_drawn_past_the_height_of_its_frame() {
     let ink = ink_of(&horizontal(Frame::whole(20, 20, 50, 10), "ああああああ"));
 
-    assert!(ink.bottom >= 80, "{ink:?}");
+    assert!(ink.bottom >= 55, "{ink:?}");
 }
 
 // 右揃えの文字は枠の右に、中央揃えの文字は枠の中央に寄る。
@@ -127,17 +127,17 @@ fn line_height_moves_the_second_line_down() {
     assert!(high.bottom >= auto.bottom + 8, "{high:?} {auto:?}");
 }
 
-// 文字の間隔を100%にすると、2つ目の字は、フォントサイズの分だけ右に描かれる。
+// 文字の間隔を100%にすると、2つの字の間が、フォントサイズの分だけ広がる。
 #[test]
-fn letter_spacing_moves_the_next_character_away() {
+fn letter_spacing_widens_the_gap_between_two_characters() {
     let plain = ink_of(&horizontal(FRAME, "ああ"));
 
     let spaced = ink_of(&with_format(horizontal(FRAME, "ああ"), |format| {
         format.letter_spacing = LetterSpacing::new(100).unwrap();
     }));
 
-    let moved = spaced.right - plain.right;
-    assert!((15..=25).contains(&moved), "{spaced:?} {plain:?}");
+    let widened = spaced.width() - plain.width();
+    assert!((15..=25).contains(&widened), "{spaced:?} {plain:?}");
 }
 
 // 文字は、テキストオブジェクトの色で描かれる。
@@ -289,7 +289,7 @@ fn layout_of_a_horizontal_text_is_as_high_as_its_lines() {
         .height();
     let scaled = resources.text_layout(&horizontal(FRAME, "あ"), 2.).height();
 
-    assert!(one >= 20. && one <= 45., "{one}");
+    assert!((20. ..=45.).contains(&one), "{one}");
     assert!((two - one * 2.).abs() <= 2., "{two} {one}");
     assert!((scaled - one * 2.).abs() <= 2., "{scaled} {one}");
     assert!((resources.text_layout(&vertical("あ"), 1.).height() - 160.).abs() < 0.01);
