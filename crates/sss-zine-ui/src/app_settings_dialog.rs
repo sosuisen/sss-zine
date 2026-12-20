@@ -30,7 +30,7 @@ impl Component for AppSettingsDialog {
             let store_ref = store.read();
             let model = store_ref.model();
             (
-                model.shift_keeps_ratio(),
+                !model.keeps_ratio(),
                 model.confirming_leave().is_some(),
                 model.has_drawing_functions_folder_failed(),
                 model.language(),
@@ -57,7 +57,7 @@ impl Component for AppSettingsDialog {
                             store,
                             dispatcher,
                             dialogs,
-                            ModelEvent::ShiftKeepsRatioChosen(!keeps_ratio),
+                            ModelEvent::KeepsRatioChosen(keeps_ratio),
                         );
                     }),
                     note,
