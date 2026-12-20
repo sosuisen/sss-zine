@@ -69,9 +69,7 @@ impl Images {
             AlphaType::Unpremul,
             None,
         );
-        // SAFETY: the image is held together with the `Arc` of the pixels that it reads,
-        // and the pixels behind an `Arc` do not move or change.
-        let data = unsafe { Data::new_bytes(pixels) };
+        let data = Data::new_copy(pixels);
         let image = images::raster_from_data(&info, data, row_bytes)?;
         held.insert(
             key_of(pixels),
