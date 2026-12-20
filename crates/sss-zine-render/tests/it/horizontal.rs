@@ -57,3 +57,20 @@ fn japanese_characters_wrap_one_by_one_and_have_boxes_of_their_advance() {
         ],
     );
 }
+
+fn lines_of(object: &TextObject) -> Vec<(usize, usize)> {
+    let resources = test_font_resources();
+    let layout = resources.text_layout(object, 1.);
+    let geometry = layout.horizontal().unwrap();
+    (0..geometry.line_count())
+        .map(|line| geometry.line_ends(line))
+        .collect()
+}
+
+// 英語の文字は、単語の間で折り返す。行に入りきらない単語は、丸ごと次の行に送られ、単語の前の空白は、前の行の末尾に残る。
+#[test]
+fn english_text_wraps_between_words() {
+    let lines = lines_of(&text_in(60, "aa bb cc dd"));
+
+    assert_eq!(lines, [(0, 6), (6, 11)]);
+}
