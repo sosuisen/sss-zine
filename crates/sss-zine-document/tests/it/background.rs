@@ -1,6 +1,6 @@
 use sss_zine_document::{MAX_SAVE_FILE_SIZE, ReadZineError, RgbColor, read_zine};
 
-use super::reading::zip_of;
+use super::support::zip_of;
 
 const PINK: RgbColor = RgbColor::new(255, 192, 203);
 

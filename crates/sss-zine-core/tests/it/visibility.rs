@@ -1,10 +1,11 @@
 use serde_json::{Value, json};
 use sss_zine_core::{Event, Model, SelectedEvent, Selection};
-use sss_zine_document::{MAX_SAVE_FILE_SIZE, Object, ObjectId, read_zine};
+use sss_zine_document::{Object, ObjectId};
 
 use super::images::{drop_at, images_of, model_with_sheet, png};
 use super::opacity::model_with_three_kinds;
 use super::saving::{manifest, saved};
+use super::support::visibilities_read;
 
 fn visibilities(model: &Model) -> Vec<bool> {
     model
@@ -145,15 +146,6 @@ fn visibility_is_saved_in_the_manifest() {
         .map(|object| object["visible"].clone())
         .collect();
     assert_eq!(saved, [json!(true), json!(false), json!(true)]);
-}
-
-fn visibilities_read(file: &[u8]) -> Vec<bool> {
-    read_zine(file, MAX_SAVE_FILE_SIZE)
-        .unwrap()
-        .objects()
-        .iter()
-        .map(Object::is_visible)
-        .collect()
 }
 
 // 保存した表示と非表示は、読み解いても同じである。

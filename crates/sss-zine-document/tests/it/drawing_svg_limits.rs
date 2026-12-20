@@ -1,5 +1,6 @@
-use drawing_function_api::limits;
 use sss_zine_document::{DrawingObject, Frame, Hundredths, ObjectId};
+
+use super::support::long_svg;
 
 fn frame() -> Frame {
     Frame {
@@ -12,13 +13,6 @@ fn frame() -> Frame {
 
 fn small_svg() -> String {
     r#"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"><rect width="20" height="10"/></svg>"#.to_owned()
-}
-
-fn long_svg() -> String {
-    format!(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10">{}</svg>"#,
-        " ".repeat(limits::SVG_BYTES)
-    )
 }
 
 fn drawing_with(svg: String) -> DrawingObject {

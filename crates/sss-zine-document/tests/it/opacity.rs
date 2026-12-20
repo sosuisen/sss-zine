@@ -1,8 +1,7 @@
 use serde_json::{Value, json};
 use sss_zine_document::{MAX_SAVE_FILE_SIZE, Opacity, ReadZineError, read_zine};
 
-use super::reading::{rgba_png, zip_of};
-use super::support::svg;
+use super::support::{rgba_png, svg, zip_of};
 
 // 不透明度は、入力欄の文字列から作られる。0と100も、不透明度になる。全角の数字も読む。
 #[test]

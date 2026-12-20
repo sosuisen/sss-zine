@@ -1,15 +1,15 @@
 use std::path::PathBuf;
 
 use drawing_function_api::{ChoiceItem, FieldType, Localized, UsageInfo, Value as Input};
-use serde_json::{Value, json};
+use serde_json::json;
 use sss_zine_core::{DrawingFields, DrawingPanel, Event, Model, Selection};
 use sss_zine_document::DrawingObject;
 
 use super::drawing::{
-    choose_star, click_drawing, drawing, drawings_of, field, model_with_functions, svg,
+    choose_star, click_drawing, drawing, drawings_of, field, model_with_functions,
 };
-use super::reading::zip_of;
 use super::saving::{entry, manifest, saved};
+use super::support::{drawing_entry_with, drawing_manifest, svg};
 
 fn every_type_usage() -> UsageInfo {
     UsageInfo {
@@ -139,36 +139,6 @@ fn opening_a_saved_drawing_restores_it_without_calling_the_plugin() {
     );
 }
 
-fn drawing_manifest(drawing: Value) -> Vec<u8> {
-    let manifest = json!({
-        "version": 1,
-        "sheet": { "width": 1200, "height": 1600 },
-        "objects": [drawing]
-    });
-    zip_of(&[
-        ("manifest.json", manifest.to_string().into_bytes()),
-        ("drawings/1.svg", svg(20, 10).into_bytes()),
-        ("drawings/bad.svg", vec![0xff, 0xfe]),
-    ])
-}
-
-fn drawing_entry() -> Value {
-    json!({
-        "type": "drawing",
-        "x": 1, "y": 2, "width": 20, "height": 10,
-        "plugin": "shapes/star.wasm",
-        "plugin_version": 1,
-        "arguments": [{ "name": "fill", "type": "color", "value": "ffd700" }],
-        "file": "drawings/1.svg"
-    })
-}
-
-fn with(key: &str, value: Value) -> Value {
-    let mut entry = drawing_entry();
-    entry[key] = value;
-    entry
-}
-
 // 起動のときの一覧にないプラグインの描画オブジェクトを選択すると、`usage`を呼ばず、パネルはプラグインがないことを示す。
 #[test]
 fn clicking_a_drawing_of_a_missing_plugin_calls_nothing() {
@@ -256,7 +226,7 @@ fn panel_values_match_the_arguments_by_name_and_type() {
 #[test]
 fn float_argument_is_read_back_exactly() {
     let value = 39.430_133_835_633_676;
-    let entry = with(
+    let entry = drawing_entry_with(
         "arguments",
         json!([{ "name": "a", "type": "float", "value": value }]),
     );
