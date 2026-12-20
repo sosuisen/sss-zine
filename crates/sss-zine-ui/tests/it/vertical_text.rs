@@ -517,8 +517,12 @@ pub(super) fn second_column() -> f32 {
 }
 
 pub(super) fn editing_at(text: &str, point: (f32, f32)) -> (TempDir, TestingRunner) {
+    editing_with(text, "", point)
+}
+
+pub(super) fn editing_with(text: &str, extra: &str, point: (f32, f32)) -> (TempDir, TestingRunner) {
     let dir = TempDir::new().unwrap();
-    let file = vertical_file(&dir, text, "");
+    let file = vertical_file(&dir, text, extra);
     let mut runner = opened(&dir, file, &FakeDialog::default());
     let at = on_screen(&runner, point);
     click(&mut runner, at);
