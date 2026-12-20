@@ -174,3 +174,27 @@ fn empty_line_and_an_empty_range_have_no_selection_box() {
     );
     assert_edges(&selection_of(&text, (4, 4)), &[]);
 }
+
+// 変換中の字の下線は、横書きでは、字の左から右まで、ベースラインの少し下に引く。縦書きでは、字の右の辺に沿って、字の上から下まで引く。どちらも、太さのない線として返す。
+#[test]
+fn underline_of_a_character_runs_below_its_baseline_or_along_its_right_edge() {
+    let resources = test_font_resources();
+    let horizontal = resources.text_layout(&text_in(60, "あい"), 1.);
+    let upright = text_object(
+        2,
+        Frame::whole(0, 0, 200, 60),
+        20,
+        WritingMode::VerticalRl,
+        "あい",
+    );
+    let vertical = resources.text_layout(&upright, 1.);
+
+    assert_edges(
+        &horizontal.geometry().underlines((0, 2)),
+        &[(0., 24., 20., 24.), (20., 24., 40., 24.)],
+    );
+    assert_edges(
+        &vertical.geometry().underlines((1, 2)),
+        &[(195., 20., 195., 40.)],
+    );
+}
