@@ -182,6 +182,18 @@ fn shape_line(
         .max()
         .unwrap_or(0);
     let trailing = trailing_widths(line, covered, &paragraph);
+    eprintln!(
+        "DEBUG line={line:?} covered={covered} trailing={trailing:?} runs={:?}",
+        runs.iter()
+            .map(|run| (
+                run.font.typeface().family_name(),
+                run.glyphs.clone(),
+                run.starts.clone(),
+                run.xs.clone(),
+                run.advances.clone()
+            ))
+            .collect::<Vec<_>>()
+    );
     ShapedLine {
         pitch: paragraph.height(),
         runs,
@@ -277,6 +289,7 @@ fn lay_out(
         style.letter_spacing * scale_factor,
         (frame.width, frame.height),
     );
+    eprintln!("DEBUG families={families:?} style={:?}", style.font_family);
     let mut runs = Vec::new();
     let mut line_start = 0;
     for line in style.text.split('\n') {
