@@ -192,3 +192,118 @@ fn middle_dot_is_squeezed_on_both_sides() {
         &[(0., 20.), (20., 36.), (36., 56.), (56., 76.), (76., 86.)],
     );
 }
+
+fn column_in(height: i64, text: &str) -> TextObject {
+    text_object(
+        1,
+        Frame::whole(0, 0, 200, height),
+        20,
+        WritingMode::VerticalRl,
+        text,
+    )
+}
+
+fn columns_and_boxes(object: &TextObject) -> (Vec<Ends>, Vec<Span>) {
+    let resources = test_font_resources();
+    let layout = resources.text_layout(object, 1.);
+    let geometry = layout.vertical().unwrap();
+    let columns = (0..geometry.column_count())
+        .map(|column| geometry.column_ends(column))
+        .collect();
+    let end = object.text().encode_utf16().count();
+    let boxes = geometry.cell_boxes((0, end));
+    (
+        columns,
+        boxes.iter().map(|edges| (edges.1, edges.2)).collect(),
+    )
+}
+
+// 縦書きでも、列の頭に来るはずの「。」は、下の空きを落とし、足りない分は列の中の「、」の下の空きを詰めて、列の末尾に残る。高さ86pxの枠では、「。」が10px、「、」が4px詰まる。高さ90pxでは、「。」の空きだけが落ちる。
+#[test]
+fn full_stop_stays_at_the_end_of_a_column_by_squeezing() {
+    let (columns, spans) = columns_and_boxes(&column_in(86, "あ、ああ。あ"));
+    let (_, dropped) = columns_and_boxes(&column_in(90, "あ、ああ。あ"));
+
+    assert_eq!(columns, [(0, 5), (5, 6)]);
+    assert_spans(
+        &spans,
+        &[
+            (0., 20.),
+            (20., 36.),
+            (36., 56.),
+            (56., 76.),
+            (76., 86.),
+            (0., 20.),
+        ],
+    );
+    assert_spans(
+        &dropped,
+        &[
+            (0., 20.),
+            (20., 40.),
+            (40., 60.),
+            (60., 80.),
+            (80., 90.),
+            (0., 20.),
+        ],
+    );
+}
+
+// 縦書きでも、列の末尾に残るはずの開きかっこは、列の中の約物の空きを詰めて、次の字と一緒に列に残る。高さ86pxの枠では、「、」の下と「「」の上が7pxずつ詰まる。
+#[test]
+fn opening_bracket_keeps_its_next_character_in_the_column_by_squeezing() {
+    let (columns, spans) = columns_and_boxes(&column_in(86, "ああ、「あああ"));
+
+    assert_eq!(columns, [(0, 5), (5, 7)]);
+    assert_spans(
+        &spans,
+        &[
+            (0., 20.),
+            (20., 40.),
+            (40., 53.),
+            (53., 66.),
+            (66., 86.),
+            (0., 20.),
+            (20., 40.),
+        ],
+    );
+}
+
+// 縦書きで上の空きを詰めた開きかっこは、詰めた分だけ上に描かれ、次の字に重ならない。高さ46pxの枠の「、「あ」では、かっこの枠は13pxから26pxまでで、26pxの横の線の上にインクがない。
+#[test]
+fn squeezed_opening_bracket_of_a_column_is_drawn_inside_its_box() {
+    let text = column_in(46, "、「あ");
+    let (columns, spans) = columns_and_boxes(&text);
+    let mut picture = Picture::new(200, 60);
+
+    picture.draw_object(&Object::Text(text), 1., &test_font_resources());
+
+    assert_eq!(columns, [(0, 3)]);
+    assert_spans(&spans, &[(0., 13.), (13., 26.), (26., 46.)]);
+    for x in 150..200 {
+        let color = picture.color_at(x, 26);
+        assert!(is_near(color, WHITE), "({x}, 26): {color:?}");
+    }
+}
+
+// 縦書きでも、詰められる約物が列にないときは、小さい「っ」は、前の字と一緒に次の列へ送られる。閉じかっこと句点が続くときは、両方が列に入るように詰める。
+#[test]
+fn column_pushes_out_what_cannot_be_squeezed_and_keeps_a_run_of_marks() {
+    let (pushed, _) = columns_and_boxes(&column_in(86, "ああああっあ"));
+    let (kept, spans) = columns_and_boxes(&column_in(100, "あ、ああ」。あ"));
+
+    assert_eq!(pushed, [(0, 3), (3, 6)]);
+    assert_eq!(kept, [(0, 6), (6, 7)]);
+    assert_spans(
+        &spans,
+        &[
+            (0., 20.),
+            (20., 35.),
+            (35., 55.),
+            (55., 75.),
+            (75., 90.),
+            (90., 100.),
+            (0., 20.),
+        ],
+    );
+}
