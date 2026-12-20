@@ -1,6 +1,7 @@
 use sss_zine_core::{Event, Model, Selection, WritingMode};
 
 use super::images::model_with_sheet;
+use super::saving::{manifest, saved};
 use super::text::texts_of;
 
 // 縦書きテキストを追加するボタンが押されると、文字のない縦書きのテキストオブジェクトが足され、選択される。
@@ -46,4 +47,17 @@ fn add_vertical_text_pressed_event_panics_before_the_sheet_is_made() {
     let mut model = Model::new(None);
 
     model.handle(Event::AddVerticalTextPressed);
+}
+
+// 保存したファイルのテキストオブジェクトには、`writing_mode`がいつも書かれる。横書きは`horizontal-tb`、縦書きは`vertical-rl`である。
+#[test]
+fn saved_texts_always_have_their_writing_mode() {
+    let mut model = model_with_sheet();
+    model.handle(Event::AddTextPressed);
+    model.handle(Event::AddVerticalTextPressed);
+
+    let manifest = manifest(&saved(&mut model));
+
+    assert_eq!(manifest["objects"][0]["writing_mode"], "horizontal-tb");
+    assert_eq!(manifest["objects"][1]["writing_mode"], "vertical-rl");
 }
