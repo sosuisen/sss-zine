@@ -232,10 +232,10 @@ fn png_with_a_side_above_the_limit_is_an_error() {
             (at_the_limit.width(), at_the_limit.height()),
             (width, height)
         );
-        assert!(matches!(error, RenderError::TooLarge), "{error:?}");
+        assert!(matches!(error, RenderError::PngTooLarge), "{error:?}");
     }
     let error = rendered(&sheet_of(100, 80, Vec::new()), f32::MAX).unwrap_err();
-    assert!(matches!(error, RenderError::TooLarge), "{error:?}");
+    assert!(matches!(error, RenderError::PngTooLarge), "{error:?}");
 }
 
 // どのエラーにも、ほかと違う文がある。読めなかったエラーは、元の入出力のエラーを原因として持つ。
@@ -249,7 +249,7 @@ fn each_error_has_its_own_message_and_a_read_error_has_the_io_error_as_its_sourc
         Box::new(RenderError::InvalidZine(ReadZineError::NewerVersion)),
         Box::new(RenderError::InvalidZine(ReadZineError::TooLarge)),
         Box::new(RenderError::InvalidScale),
-        Box::new(RenderError::TooLarge),
+        Box::new(RenderError::PngTooLarge),
         Box::new(RenderError::DrawingFailed),
     ];
 
@@ -269,4 +269,38 @@ fn folder_is_a_read_error() {
     let error = render_png(folder.path(), 1.).unwrap_err();
 
     assert!(matches!(error, RenderError::Read(_)), "{error:?}");
+}
+
+// デバッグの表示は、PNGの幅と高さ、バイト数、ないフォントの名前を示す。PNGのバイト列は、並べない。
+#[test]
+fn debug_text_shows_the_sizes_and_the_missing_fonts_but_not_the_bytes_of_the_png() {
+    let sheet = sheet_of(
+        100,
+        80,
+        vec![text_with_font(1, Some("No Such Font 4d1f A"))],
+    );
+    let rendered = rendered(&sheet, 1.).unwrap();
+
+    let text = format!("{rendered:?}");
+
+    assert_eq!(
+        text,
+        format!(
+            "Rendered {{ png: {} bytes, width: 100, height: 80, missing_fonts: [\"No Such Font 4d1f A\"] }}",
+            rendered.png().len()
+        )
+    );
+}
+
+// 四捨五入して上限ちょうどになる辺は通り、上限を1px超える辺は、大きすぎるというエラーになる。
+#[test]
+fn side_that_rounds_to_the_limit_passes_and_one_that_rounds_above_it_is_an_error() {
+    let sheet = sheet_of(MAX_PNG_SIDE, 1, Vec::new());
+    let scale_to = |side: f32| side / MAX_PNG_SIDE as f32;
+
+    let at_the_limit = rendered(&sheet, scale_to(MAX_PNG_SIDE as f32 + 0.4)).unwrap();
+    let error = rendered(&sheet, scale_to(MAX_PNG_SIDE as f32 + 0.6)).unwrap_err();
+
+    assert_eq!(at_the_limit.width(), MAX_PNG_SIDE);
+    assert!(matches!(error, RenderError::PngTooLarge), "{error:?}");
 }
