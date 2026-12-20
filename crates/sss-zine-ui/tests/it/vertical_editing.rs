@@ -15,9 +15,10 @@ use super::sheet_view::{area_of, assert_near, sheet_area, show_sheet_with_dialog
 use super::text::click;
 use super::typing::{compose, press, type_characters};
 use super::vertical_text::{
-    FONT_SIZE, FRAME, Ink, WINDOW, cell_rows, column_end, editing_at, first_column, frame_right,
-    frame_top, ink_in, is_highlight, on_screen, press_with_shift, screen_box, screen_ink,
-    second_column, sheet_picture, text_of, upper_part_of_cell, vertical_file,
+    FONT_SIZE, FRAME, Ink, PITCH, WINDOW, cell_rows, column_end, editing_at, first_column,
+    frame_right, frame_top, ink_in, inked, is_highlight, on_screen, press_with_shift, screen_box,
+    screen_ink, screen_inked, second_column, sheet_picture, text_of, upper_part_of_cell,
+    vertical_file,
 };
 use super::waiting::settle;
 use super::zooming::press_with_shortcut_key;
@@ -106,20 +107,13 @@ fn caret_of_a_vertical_text_is_a_thin_bar_on_a_scaled_display() {
     let (_dir, mut runner) = scaled_editing(EIGHT, upper_part_of_cell(second_column(), 3.));
     let end = frame_top() + FONT_SIZE * 2.;
 
-    let caret = screen_ink(
-        &mut runner,
-        (
-            second_column_box().0,
-            end - 3.,
-            second_column_box().1,
-            end + 8.,
-        ),
-    )
-    .expect("no caret");
+    let (left, right) = second_column_box();
 
-    assert!(caret.width() > FONT_SIZE * 0.7, "{caret:?}");
-    assert!(caret.height() <= 3.5, "{caret:?}");
-    assert!((caret.top - end).abs() <= 2.5, "{caret:?}");
+    let caret = screen_ink(&mut runner, (left, end - 0.5, right, end + 1.)).expect("no caret");
+    let below = screen_ink(&mut runner, (left, end + 2.5, right, end + FONT_SIZE / 4.));
+
+    assert!(caret.width() > FONT_SIZE * 0.9, "{caret:?}");
+    assert!(below.is_none(), "{below:?}");
 }
 
 // 画面の倍率が1.5で、台紙を75%で表示していても、2つの列にまたがる選択は、選んだ字のところに、列ごとの四角で描かれる。
@@ -133,7 +127,7 @@ fn selection_of_a_vertical_text_is_drawn_in_place_on_a_scaled_display() {
 
     let first = screen_box(
         &mut runner,
-        column((frame_right() - FONT_SIZE + 2., frame_right() - 2.)),
+        column((frame_right() - PITCH + 2., frame_right() - 2.)),
         is_highlight,
     )
     .expect("no box in the first column");
@@ -152,7 +146,7 @@ fn selection_of_a_vertical_text_is_drawn_in_place_on_a_scaled_display() {
 }
 
 fn second_column_box() -> (f32, f32) {
-    (FRAME.0 as f32 + 2., frame_right() - FONT_SIZE * 1.4)
+    (frame_right() - PITCH * 2. + 2., frame_right() - PITCH - 2.)
 }
 
 // 画面の倍率が1.5で、台紙を75%で表示していても、IMEの位置になる入力の部品は、カーソルのある列の左の端のすぐ外に、カーソルの高さで置かれる。
@@ -187,8 +181,7 @@ fn input_part_for_the_ime_sits_left_of_the_caret_column_on_a_scaled_display() {
 fn caret_of_a_vertical_text_is_three_pixels_thick_on_a_scaled_display() {
     let (_dir, mut runner) = scaled_editing(EIGHT, upper_part_of_cell(second_column(), 3.));
     let end = frame_top() + FONT_SIZE * 2.;
-    let x = frame_right() - FONT_SIZE * 2.;
-    let from = on_screen(&runner, (x, end - 4.));
+    let from = on_screen(&runner, (second_column(), end - 3.));
 
     let picture = rendered(&mut runner);
     let paper = paper_red(&runner, &picture);
@@ -206,19 +199,14 @@ fn composing_line_sits_right_of_its_cell_on_a_scaled_display() {
     let picture = rendered(&mut runner);
     let paper = paper_red(&runner, &picture);
     let cell_top = frame_top() + FONT_SIZE;
-    let stroke = on_screen(
-        &runner,
-        (first_column() - 30., frame_top() + FONT_SIZE / 2.),
-    );
-    let center = weighted_center(&picture, paper, stroke, (1, 0), 66).1;
-    let from = on_screen(&runner, (first_column() - 2., cell_top + 6.));
-    let em = on_screen(&runner, (FONT_SIZE, 0.)).0 - on_screen(&runner, (0., 0.)).0;
+    let from = on_screen(&runner, (first_column() + 10., cell_top + 6.));
+    let to = on_screen(&runner, (frame_right() - 2., cell_top + 6.));
+    let edge = on_screen(&runner, (first_column() + FONT_SIZE / 2., 0.)).0;
 
-    let line = weighted_center(&picture, paper, from, (1, 0), 26);
+    let line = weighted_center(&picture, paper, from, (1, 0), (to.0 - from.0) as u32);
 
     assert!((line.0 - 3.).abs() <= 0.25, "{line:?}");
-    assert!(line.1 > center + em / 2. - 2., "{line:?} {center} {em}");
-    assert!(line.1 < center + em / 2. + 4., "{line:?} {center} {em}");
+    assert!((line.1 - (edge + 1.5)).abs() <= 1., "{line:?} {edge}");
 }
 
 fn paper_red(runner: &TestingRunner, picture: &RgbImage) -> f32 {
@@ -304,12 +292,12 @@ fn letter_spacing_of_a_vertical_text_keeps_its_length_on_a_scaled_display() {
     let (_dir, mut runner) = scaled("一一", r#", "letter_spacing": 50"#);
     let column = (frame_right() - FONT_SIZE * 2., frame_right());
 
-    let first = screen_ink(
+    let first = screen_inked(
         &mut runner,
         (column.0, frame_top(), column.1, frame_top() + FONT_SIZE),
-    )
-    .expect("no first character");
-    let second = screen_ink(
+        "no first character",
+    );
+    let second = screen_inked(
         &mut runner,
         (
             column.0,
@@ -317,8 +305,8 @@ fn letter_spacing_of_a_vertical_text_keeps_its_length_on_a_scaled_display() {
             column.1,
             frame_top() + FONT_SIZE * 2.5,
         ),
-    )
-    .expect("no second character");
+        "no second character",
+    );
 
     assert!(
         (second.top - first.top - FONT_SIZE * 1.5).abs() <= 1.5,
@@ -478,9 +466,7 @@ fn ink_right_in_cell(runner: &mut TestingRunner, index: f32) -> f32 {
         frame_right(),
         frame_top() + FONT_SIZE * (index + 1.) - 4.,
     );
-    screen_ink(runner, region)
-        .expect("no ink in the cell")
-        .right
+    screen_inked(runner, region, "no ink in the cell").right
 }
 
 // 字の間で変換している字にだけ、右に線が引かれる。前と後ろの字には引かれない。
@@ -545,11 +531,15 @@ fn wrapped_column_sits_where_a_column_after_a_line_break_sits() {
     let region = (
         0.,
         frame_top(),
-        frame_right() - FONT_SIZE * 1.3,
+        frame_right() - PITCH,
         frame_top() + FONT_SIZE - 4.,
     );
-    let wrapped = ink_in(&framed_picture(FRAME.3, "一二三四五六七"), region).expect("no ink");
-    let broken = ink_in(&framed_picture(FRAME.3, "一二三四五六\\n七"), region).expect("no ink");
+    let wrapped = inked(&framed_picture(FRAME.3, "一二三四五六七"), region, "no ink");
+    let broken = inked(
+        &framed_picture(FRAME.3, "一二三四五六\\n七"),
+        region,
+        "no ink",
+    );
 
     assert!(
         (wrapped.left - broken.left).abs() <= 1.,
@@ -564,11 +554,11 @@ fn wrapped_column_sits_where_a_column_after_a_line_break_sits() {
 // 寝かせた英字は、縦に置いた和字と同じ列の中央に描かれる。
 #[test]
 fn sideways_letter_is_centered_in_the_column_like_an_upright_character() {
-    let upright = ink_in(&sheet_picture("口", ""), cell_rows(0.)).expect("no upright ink");
-    let sideways = ink_in(&sheet_picture("H", ""), cell_rows(0.)).expect("no sideways ink");
+    let upright = inked(&sheet_picture("口", ""), cell_rows(0.), "no upright ink");
+    let sideways = inked(&sheet_picture("H", ""), cell_rows(0.), "no sideways ink");
 
     let gap = (upright.center().0 - sideways.center().0).abs();
-    assert!(gap <= 4., "{upright:?} {sideways:?}");
+    assert!(gap <= FONT_SIZE / 6., "{upright:?} {sideways:?}");
 }
 
 // 和字のあとの1字だけの英字も、自分の枠を取って、和字の下に描かれる。
@@ -588,8 +578,12 @@ fn first_three_cells() -> (f32, f32, f32, f32) {
 // 寝かせた英字に付けた結合文字は、その英字のそばに描かれる。
 #[test]
 fn combining_mark_on_a_sideways_letter_is_drawn_beside_it() {
-    let plain = ink_in(&sheet_picture("aq", ""), first_three_cells()).expect("no ink");
-    let marked = ink_in(&sheet_picture("aq\u{0301}", ""), first_three_cells()).expect("no ink");
+    let plain = inked(&sheet_picture("aq", ""), first_three_cells(), "no ink");
+    let marked = inked(
+        &sheet_picture("aq\u{0301}", ""),
+        first_three_cells(),
+        "no ink",
+    );
 
     let changed = (marked.left - plain.left).abs()
         + (marked.right - plain.right).abs()
