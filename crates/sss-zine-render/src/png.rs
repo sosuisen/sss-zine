@@ -6,7 +6,7 @@ use std::{
     path::Path,
 };
 
-use skia_safe::{Color, EncodedImageFormat, surfaces};
+use skia_safe::{Color, EncodedImageFormat, Image, surfaces};
 use sss_zine_document::{MAX_SAVE_FILE_SIZE, ReadZineError, Sheet, SheetSize, read_zine};
 
 use crate::{object::draw_sheet, resources::Resources};
@@ -112,8 +112,8 @@ impl Error for RenderError {
 /// file, so no plugin is needed. A text in a font that this machine does not have is drawn
 /// with the default font, and [`Rendered::missing_fonts`] names the font. This is not an error.
 ///
-/// It can be called on any thread. It makes its own [`Resources`], and drops it after the PNG
-/// is made.
+/// It can be called on any thread. It makes its own [`Resources`], and drops it after the
+/// drawing is finished.
 ///
 /// # Errors
 ///
@@ -160,6 +160,23 @@ pub fn render_sheet_png(sheet: &Sheet, scale: f32) -> Result<Rendered, RenderErr
     }
     let size = sheet.size();
     let (width, height) = (side(size.width(), scale)?, side(size.height(), scale)?);
+    let (image, missing_fonts) = draw(sheet, scale, (width, height))?;
+    let png = image
+        .encode(None, EncodedImageFormat::PNG, None)
+        .ok_or(RenderError::DrawingFailed)?;
+    Ok(Rendered {
+        png: png.as_bytes().to_vec(),
+        width,
+        height,
+        missing_fonts,
+    })
+}
+
+fn draw(
+    sheet: &Sheet,
+    scale: f32,
+    (width, height): (u32, u32),
+) -> Result<(Image, Vec<String>), RenderError> {
     let mut surface = surfaces::raster_n32_premul((width as i32, height as i32))
         .ok_or(RenderError::DrawingFailed)?;
     let background = sheet.background();
@@ -170,16 +187,11 @@ pub fn render_sheet_png(sheet: &Sheet, scale: f32) -> Result<Rendered, RenderErr
     ));
     let resources = Resources::with_system_fonts();
     draw_sheet(surface.canvas(), sheet, scale, &resources);
-    let png = surface
-        .image_snapshot()
-        .encode(None, EncodedImageFormat::PNG, None)
-        .ok_or(RenderError::DrawingFailed)?;
-    Ok(Rendered {
-        png: png.as_bytes().to_vec(),
-        width,
-        height,
-        missing_fonts: resources.missing_fonts(),
-    })
+    let image = surface.image_snapshot();
+    drop(surface);
+    let missing_fonts = resources.missing_fonts();
+    drop(resources);
+    Ok((image, missing_fonts))
 }
 
 fn side(length: u32, scale: f32) -> Result<u32, RenderError> {
