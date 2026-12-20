@@ -46,7 +46,6 @@ fn add_vertical_text_button_sits_right_of_the_add_text_button_in_each_language()
     });
 }
 
-// The frame is off the center of the 600x400 sheet: x 380..500, y 40..360.
 const FRAME: (i32, i32, u32, u32) = (380, 40, 120, 320);
 const FONT_SIZE: f32 = 48.;
 
@@ -113,8 +112,6 @@ fn is_dark(color: [u8; 3]) -> bool {
     color.iter().all(|channel| *channel < 128)
 }
 
-/// Returns the box around the dark pixels in the region of the sheet, from `left` and `top`
-/// to `right` and `bottom`.
 fn ink_in(picture: &Picture, (left, top, right, bottom): (f32, f32, f32, f32)) -> Option<Ink> {
     let points: Vec<(f32, f32)> = (top.max(0.) as u32..bottom.min(400.) as u32)
         .flat_map(|y| {
@@ -376,7 +373,9 @@ fn pressing_the_add_vertical_text_button_adds_a_tall_text_at_the_center() {
     let texts = text_areas(&runner);
     assert_eq!(texts.len(), 1);
     assert_near(texts[0].left, sheet.left + 250.);
+    assert_near(texts[0].top, sheet.top);
     assert_near(texts[0].width, 100.);
+    assert_near(texts[0].height, 400.);
 }
 
 // 縦書きのテキストに文字を打ってから選択を外すと、打った文字が縦書きで描かれる。足したテキストの字の大きさは32pxである。
@@ -653,4 +652,298 @@ fn input_part_for_the_ime_sits_at_the_left_of_the_caret_column() {
     assert!(input.left < caret.0 - FONT_SIZE * 0.9 * scale, "{input:?}");
     assert!(input.left > caret.0 - FONT_SIZE * 2. * scale, "{input:?}");
     assert_near(input.top, caret.1);
+}
+
+const FOURTEEN: &str = "一二三四五六七八九十百千万億";
+
+fn caret_band(runner: &mut TestingRunner, y: f32) -> Option<Ink> {
+    screen_ink(
+        runner,
+        (frame_right() - FONT_SIZE * 4., y, frame_right(), y + 2.),
+    )
+}
+
+fn column_end() -> f32 {
+    frame_top() + FONT_SIZE * 6.
+}
+
+// 字数で折り返した列でEndを押すと、カーソルは、次の列の先頭ではなく、その列の末尾に描かれる。
+#[test]
+fn end_in_a_wrapped_column_draws_the_caret_at_the_end_of_that_column() {
+    let (_dir, mut runner) = editing_at(FOURTEEN, upper_part_of_cell(first_column(), 1.));
+
+    press(&mut runner, NamedKey::End);
+
+    let caret = caret_band(&mut runner, column_end()).expect("no caret at the column end");
+    assert!(caret.left > frame_right() - FONT_SIZE * 1.5, "{caret:?}");
+}
+
+// 折り返した列の末尾からHomeを押すと、カーソルは同じ列の先頭へ動く。
+#[test]
+fn home_from_the_end_of_a_wrapped_column_goes_to_the_head_of_that_column() {
+    let (_dir, mut runner) = editing_at(FOURTEEN, upper_part_of_cell(first_column(), 1.));
+
+    press(&mut runner, NamedKey::End);
+    press(&mut runner, NamedKey::Home);
+    type_characters(&mut runner, "〇");
+
+    assert_eq!(text_of(&runner), format!("〇{FOURTEEN}"));
+}
+
+// 折り返した列の末尾から左のキーを押すと、カーソルは、すぐ左の列の同じ高さへ動く。
+#[test]
+fn left_from_the_end_of_a_wrapped_column_goes_to_the_next_column() {
+    let (_dir, mut runner) = editing_at(FOURTEEN, upper_part_of_cell(first_column(), 1.));
+
+    press(&mut runner, NamedKey::End);
+    press(&mut runner, NamedKey::ArrowLeft);
+
+    let caret = caret_band(&mut runner, column_end()).expect("no caret at the column end");
+    assert!(caret.right < frame_right() - FONT_SIZE, "{caret:?}");
+}
+
+// 折り返した列の最後の字より下をクリックすると、カーソルはその列の末尾に描かれる。
+#[test]
+fn clicking_below_the_last_character_of_a_wrapped_column_puts_the_caret_there() {
+    let (_dir, mut runner) = editing_at(FOURTEEN, upper_part_of_cell(first_column(), 1.));
+    let below = on_screen(&runner, (first_column(), column_end() + 12.));
+
+    click(&mut runner, below);
+
+    let caret = caret_band(&mut runner, column_end()).expect("no caret at the column end");
+    assert!(caret.left > frame_right() - FONT_SIZE * 1.5, "{caret:?}");
+}
+
+// 字を選んでいても、HomeとEndはカーソルを動かす。
+#[test]
+fn home_and_end_move_the_caret_even_with_a_selection() {
+    let (_dir, mut runner) = editing_at("一二三\n四五六", upper_part_of_cell(first_column(), 1.));
+
+    press_with_shift(&mut runner, NamedKey::ArrowDown);
+    press(&mut runner, NamedKey::End);
+    type_characters(&mut runner, "〇");
+    press_with_shift(&mut runner, NamedKey::ArrowUp);
+    press(&mut runner, NamedKey::Home);
+    type_characters(&mut runner, "＊");
+
+    assert_eq!(
+        text_of(&runner),
+        "＊一二三〇〇\n四五六".replacen("〇〇", "〇", 1)
+    );
+}
+
+// 結合する濁点は、前の字と同じ枠に入る。次の字は、2つ目の枠に描かれる。
+#[test]
+fn combining_mark_shares_the_cell_of_the_character_before_it() {
+    let picture = sheet_picture("か\u{3099}口", "");
+
+    let second = ink_in(&picture, cell_rows(1.));
+    let third = ink_in(&picture, cell_rows(2.));
+
+    assert!(second.is_some());
+    assert!(third.is_none(), "{third:?}");
+}
+
+// 行の末尾に全角の空白を打つと、カーソルは1字分下へ動く。
+#[test]
+fn ideographic_space_at_the_end_of_a_line_moves_the_caret_down() {
+    let (_dir, mut runner) = editing_at("一", upper_part_of_cell(first_column(), 2.));
+
+    type_characters(&mut runner, "\u{3000}");
+
+    let caret = caret_band(&mut runner, frame_top() + FONT_SIZE * 2.).expect("no caret");
+    assert!(caret.width() > FONT_SIZE * 0.8, "{caret:?}");
+}
+
+// 行の末尾に半角の空白を打つと、カーソルは下へ動く。
+#[test]
+fn space_at_the_end_of_a_line_moves_the_caret_down() {
+    let (_dir, mut runner) = editing_at("一", upper_part_of_cell(first_column(), 2.));
+    let column = (frame_right() - FONT_SIZE * 2., frame_right());
+
+    type_characters(&mut runner, " ");
+
+    let below = (
+        column.0,
+        frame_top() + FONT_SIZE + 2.,
+        column.1,
+        frame_top() + FONT_SIZE * 2.,
+    );
+    let caret = screen_ink(&mut runner, below).expect("no caret below the first cell");
+    assert!(caret.width() > FONT_SIZE * 0.8, "{caret:?}");
+}
+
+// 同じ文字の縦書きのテキストを選んでから、大きさの違うもう1つをクリックすると、クリックした方の配置でカーソルが置かれる。
+#[test]
+fn clicking_another_vertical_text_with_the_same_characters_uses_its_own_layout() {
+    let dir = TempDir::new().unwrap();
+    let object = |x: i32, height: u32| {
+        format!(
+            r#"{{"type": "text", "x": {x}, "y": 40, "width": 120, "height": {height}, "font_size": {FONT_SIZE}, "writing_mode": "vertical-rl", "text": "一二三"}}"#
+        )
+    };
+    let file = zine(
+        dir.path(),
+        "",
+        &[object(FRAME.0, 320), object(200, 100)],
+        &[],
+    );
+    let mut runner = opened(&dir, file, &FakeDialog::default());
+    let first = on_screen(&runner, upper_part_of_cell(first_column(), 0.));
+    click(&mut runner, first);
+    close_dialog(&mut runner);
+    let other = on_screen(&runner, (320. - FONT_SIZE * 1.6, frame_top() + 8.));
+
+    click(&mut runner, other);
+    type_characters(&mut runner, "〇");
+
+    let names: Vec<String> = items(&runner).into_iter().map(|item| item.name).collect();
+    assert!(names.contains(&"一二〇三".to_owned()), "{names:?}");
+}
+
+// 最初の列で右のキーを押すと、カーソルはテキストの先頭へ動く。
+#[test]
+fn right_key_in_the_first_column_moves_the_caret_to_the_start() {
+    let (_dir, mut runner) = editing_at("一二三", upper_part_of_cell(first_column(), 2.));
+
+    press(&mut runner, NamedKey::ArrowRight);
+    type_characters(&mut runner, "〇");
+
+    assert_eq!(text_of(&runner), "〇一二三");
+}
+
+fn click_times(runner: &mut TestingRunner, at: (f32, f32), times: usize) {
+    for _ in 0..times {
+        click(runner, at);
+    }
+}
+
+// 選択した縦書きのテキストをトリプルクリックすると、行が選ばれる。4回クリックすると、全体が選ばれる。
+#[test]
+fn triple_click_selects_a_line_and_four_clicks_select_everything() {
+    let (_dir, mut runner) = editing_at("一二三\n四五六", upper_part_of_cell(first_column(), 0.));
+    let at = on_screen(&runner, upper_part_of_cell(first_column(), 1.));
+
+    click_times(&mut runner, at, 3);
+    type_characters(&mut runner, "〇");
+    assert_eq!(text_of(&runner), "〇四五六");
+
+    let at = on_screen(&runner, upper_part_of_cell(first_column(), 2.));
+    click_times(&mut runner, at, 4);
+    type_characters(&mut runner, "＊");
+    assert_eq!(text_of(&runner), "＊");
+}
+
+fn drag_after_clicks(runner: &mut TestingRunner, from: (f32, f32), to: (f32, f32), clicks: usize) {
+    click_times(runner, from, clicks - 1);
+    runner.press_cursor((f64::from(from.0), f64::from(from.1)));
+    runner.move_cursor((f64::from(to.0), f64::from(to.1)));
+    runner.sync_and_update();
+    runner.release_cursor((f64::from(to.0), f64::from(to.1)));
+    runner.sync_and_update();
+}
+
+// ダブルクリックのあとのドラッグは、語の単位で、前へも後ろへも選択を広げる。
+#[test]
+fn dragging_after_a_double_click_extends_the_selection_by_words() {
+    let (_dir, mut runner) = editing_at("一アイウ一エオ", upper_part_of_cell(first_column(), 0.));
+    let word = on_screen(&runner, upper_part_of_cell(first_column(), 5.));
+    let earlier = on_screen(&runner, upper_part_of_cell(first_column(), 2.));
+
+    drag_after_clicks(&mut runner, word, earlier, 2);
+    type_characters(&mut runner, "〇");
+    assert_eq!(text_of(&runner), "一〇");
+
+    let first = on_screen(&runner, upper_part_of_cell(first_column(), 0.));
+    let later = on_screen(&runner, upper_part_of_cell(first_column(), 1.));
+    drag_after_clicks(&mut runner, (first.0 + 1., first.1), later, 2);
+    type_characters(&mut runner, "＊");
+    assert_eq!(text_of(&runner), "＊");
+}
+
+// トリプルクリックのあとのドラッグは、行の単位で選択を広げる。
+#[test]
+fn dragging_after_a_triple_click_extends_the_selection_by_lines() {
+    let (_dir, mut runner) = editing_at(
+        "一二三\n四五六\n七八九",
+        upper_part_of_cell(first_column(), 0.),
+    );
+    let line = on_screen(&runner, upper_part_of_cell(first_column(), 1.));
+    let next_line = on_screen(&runner, upper_part_of_cell(second_column(), 1.));
+
+    drag_after_clicks(&mut runner, line, next_line, 3);
+    type_characters(&mut runner, "〇");
+
+    assert_eq!(text_of(&runner), "〇七八九");
+}
+
+fn ink_right_of_first_two_cells(runner: &mut TestingRunner) -> Ink {
+    let region = (
+        frame_right() - FONT_SIZE * 2.,
+        frame_top() + 2.,
+        frame_right(),
+        frame_top() + FONT_SIZE * 2. - 4.,
+    );
+    screen_ink(runner, region).expect("no ink in the first two cells")
+}
+
+// 変換中の字は、縦書きで描かれ、字の右に線が引かれる。
+#[test]
+fn composing_characters_are_drawn_vertically_with_a_line_on_their_right() {
+    let (_dir, mut committed) = editing_at("", upper_part_of_cell(first_column(), 0.));
+    type_characters(&mut committed, "かな");
+    let (_dir2, mut composing) = editing_at("", upper_part_of_cell(first_column(), 0.));
+
+    super::typing::compose(&mut composing, "かな");
+
+    let plain = ink_right_of_first_two_cells(&mut committed);
+    let marked = ink_right_of_first_two_cells(&mut composing);
+    assert!(marked.right > plain.right + 1., "{plain:?} {marked:?}");
+    assert!(marked.height() > FONT_SIZE * 1.8, "{marked:?}");
+}
+
+// 斜体の縦書きのテキストは、字が傾いて、幅が広がる。
+#[test]
+fn italic_vertical_text_is_slanted() {
+    let upright = ink_in(&sheet_picture("口", ""), whole_sheet()).expect("no ink");
+    let italic =
+        ink_in(&sheet_picture("口", r#", "italic": true"#), whole_sheet()).expect("no ink");
+
+    assert!(
+        italic.width() > upright.width() + 4.,
+        "{upright:?} {italic:?}"
+    );
+}
+
+fn bluish_box(picture: &Picture) -> Option<Ink> {
+    let points: Vec<(f32, f32)> = (0..400u32)
+        .flat_map(|y| (0..600u32).map(move |x| (x as f32, y as f32)))
+        .filter(|point| {
+            let [red, green, blue] = picture.at(*point);
+            blue > red.saturating_add(40) && blue > green.saturating_add(40)
+        })
+        .collect();
+    (!points.is_empty()).then(|| Ink {
+        left: points.iter().map(|point| point.0).fold(f32::MAX, f32::min),
+        top: points.iter().map(|point| point.1).fold(f32::MAX, f32::min),
+        right: points.iter().map(|point| point.0).fold(f32::MIN, f32::max),
+        bottom: points.iter().map(|point| point.1).fold(f32::MIN, f32::max),
+    })
+}
+
+// 縦書きのテキストの影のぼかしは、影を広げる。
+#[test]
+fn shadow_blur_spreads_the_shadow_of_a_vertical_text() {
+    let shadow = |blur: u32| {
+        format!(
+            r##", "shadow": true, "shadow_x": 20, "shadow_y": 20, "shadow_blur": {blur}, "shadow_color": "#0000ff""##
+        )
+    };
+    let sharp = bluish_box(&sheet_picture("口", &shadow(0))).expect("no sharp shadow");
+    let blurred = bluish_box(&sheet_picture("口", &shadow(20))).expect("no blurred shadow");
+
+    assert!(
+        blurred.width() > sharp.width() + 4.,
+        "{sharp:?} {blurred:?}"
+    );
 }
