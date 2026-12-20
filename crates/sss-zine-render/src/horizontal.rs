@@ -9,7 +9,7 @@ use skia_safe::{
 use sss_zine_document::TextAlign;
 
 use crate::{
-    line_break::{Unit, break_lines, breaks_between},
+    line_break::{Unit, break_lines, breaks_between, is_ideograph},
     shaping::{LineCursor, Shaped, shape_line, utf16_len},
     text::TextSpec,
 };
@@ -99,6 +99,7 @@ struct Piece {
     run: Option<usize>,
     glyphs: Range<usize>,
     is_space: bool,
+    is_ideograph: bool,
 }
 
 fn glyph_pieces(runs: &[Shaped]) -> Vec<Piece> {
@@ -118,6 +119,7 @@ fn glyph_pieces(runs: &[Shaped]) -> Vec<Piece> {
                 run: Some(index),
                 glyphs: first..first + count,
                 is_space: false,
+                is_ideograph: false,
             });
             first += count;
         }
@@ -145,6 +147,7 @@ fn pieces_of(line: &str, runs: &[Shaped], trailing: &[(usize, f32)]) -> Vec<Piec
             run: None,
             glyphs: 0..0,
             is_space: false,
+            is_ideograph: false,
         });
         right += width;
     }
@@ -160,6 +163,7 @@ fn pieces_of(line: &str, runs: &[Shaped], trailing: &[(usize, f32)]) -> Vec<Piec
             .unwrap_or(line.len());
         let text = &line[piece.text.clone()];
         piece.is_space = !text.is_empty() && text.chars().all(char::is_whitespace);
+        piece.is_ideograph = text.chars().next().is_some_and(is_ideograph);
     }
     pieces
 }
@@ -180,7 +184,14 @@ fn unit_of(piece: &Piece, line: &str, spacing: f32) -> Unit {
 
 fn gap_starts(pieces: &[Piece]) -> Vec<usize> {
     (1..pieces.len())
-        .filter(|index| pieces[*index].is_space && !pieces[index - 1].is_space)
+        .filter(|index| {
+            let (previous, next) = (&pieces[index - 1], &pieces[*index]);
+            match (previous.is_space, next.is_space) {
+                (false, true) => true,
+                (false, false) => previous.is_ideograph || next.is_ideograph,
+                _ => false,
+            }
+        })
         .collect()
 }
 
@@ -315,12 +326,15 @@ impl Builder<'_> {
             }
             _ => (spacing / 2., 0.),
         };
+        let mut widened = 0.;
         pieces
             .iter()
             .enumerate()
             .map(|(index, piece)| {
-                let widened = gaps.iter().filter(|gap| **gap <= index).count() as f32;
-                shift + piece.x - origin + index as f32 * spacing + widened * widening
+                if gaps.contains(&index) {
+                    widened += widening;
+                }
+                piece.x + widened - origin + shift + index as f32 * spacing
             })
             .collect()
     }

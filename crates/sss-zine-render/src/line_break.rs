@@ -71,3 +71,14 @@ fn breaks_anywhere(character: char) -> bool {
             | '\u{20000}'..='\u{3FFFD}'
     )
 }
+
+pub(crate) fn is_ideograph(character: char) -> bool {
+    matches!(
+        character,
+        '\u{3007}'
+            | '\u{3400}'..='\u{4DBF}'
+            | '\u{4E00}'..='\u{9FFF}'
+            | '\u{F900}'..='\u{FAFF}'
+            | '\u{20000}'..='\u{3FFFD}'
+    )
+}
