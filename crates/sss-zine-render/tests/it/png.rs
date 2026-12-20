@@ -55,6 +55,7 @@ fn png_at_scale_1_has_the_size_of_the_sheet_and_shows_its_background_and_objects
     for at in [(0, 0), (99, 79), (5, 35), (65, 35), (35, 65)] {
         assert_pixel(&picture, at, SKY);
     }
+    assert_eq!(rendered.png().to_vec(), rendered.into_png());
 }
 
 // 倍率2では、PNGは台紙の2倍の大きさになり、オブジェクトも2倍の位置と大きさに描かれる。
