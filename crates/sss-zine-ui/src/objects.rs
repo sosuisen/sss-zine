@@ -8,12 +8,13 @@ use freya::{
 };
 use sss_zine_core::{
     BackgroundImage, DrawingObject, ImageObject, Object, ObjectId, ResizeHandle, Rotation, Sheet,
-    TextAlign as CoreAlign, TextObject, TextShadow as CoreShadow,
+    TextAlign as CoreAlign, TextObject, TextShadow as CoreShadow, WritingMode,
 };
 
 use crate::{
     drawing_picture::{BitmapLimit, DrawingPictures, Place},
     rgb::color_of,
+    vertical_text::with_vertical_text,
 };
 
 pub(crate) fn sheet_paper(sheet: &Sheet, scale: f32) -> Rect {
@@ -30,15 +31,48 @@ pub(crate) fn text_view(
     scale: f32,
     layer: i16,
     focus: AccessibilityId,
-) -> Paragraph {
-    text_paragraph(object, scale, layer)
-        .a11y_alt(t!("text-object"))
-        .a11y_id(focus)
-        .a11y_focusable(false)
+) -> Element {
+    match object.writing_mode() {
+        WritingMode::HorizontalTb => text_paragraph(object, scale, layer)
+            .a11y_alt(t!("text-object"))
+            .a11y_id(focus)
+            .a11y_focusable(false)
+            .into_element(),
+        WritingMode::VerticalRl => with_vertical_text(
+            vertical_frame(object, scale, layer)
+                .a11y_alt(t!("text-object"))
+                .a11y_id(focus)
+                .a11y_focusable(false),
+            object,
+            scale,
+        ),
+    }
 }
 
-pub(crate) fn text_paragraph(object: &TextObject, scale: f32, layer: i16) -> Paragraph {
+pub(crate) fn text_picture(object: &TextObject, scale: f32, layer: i16) -> Element {
+    match object.writing_mode() {
+        WritingMode::HorizontalTb => text_paragraph(object, scale, layer).into_element(),
+        WritingMode::VerticalRl => {
+            with_vertical_text(vertical_frame(object, scale, layer), object, scale)
+        }
+    }
+}
+
+fn text_paragraph(object: &TextObject, scale: f32, layer: i16) -> Paragraph {
     text_frame(object, scale, layer).span(object.text().to_owned())
+}
+
+pub(crate) fn vertical_frame(object: &TextObject, scale: f32, layer: i16) -> Rect {
+    rect()
+        .key(object.id())
+        .layer(layer)
+        .position(
+            Position::new_absolute()
+                .left(object.x() as f32 * scale)
+                .top(object.y() as f32 * scale),
+        )
+        .width(Size::px(object.width() as f32 * scale))
+        .height(Size::px(object.height() as f32 * scale))
 }
 
 pub(crate) fn text_frame(object: &TextObject, scale: f32, layer: i16) -> Paragraph {
@@ -89,7 +123,7 @@ pub(crate) fn text_frame(object: &TextObject, scale: f32, layer: i16) -> Paragra
         })
 }
 
-fn shadow_of(shadow: CoreShadow, font_size: f32) -> TextShadow {
+pub(crate) fn shadow_of(shadow: CoreShadow, font_size: f32) -> TextShadow {
     let percent = |value: i32| value as f32 * font_size / 100.;
     TextShadow::new(
         color_of(shadow.color()),

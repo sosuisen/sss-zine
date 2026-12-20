@@ -137,6 +137,12 @@ pub enum Event {
     /// objects.
     /// The text is selected.
     AddTextPressed,
+    /// The artist pressed the button that adds a vertical text, in the toolbar.
+    ///
+    /// A vertical text without characters is added at the center of the sheet, on top of the
+    /// other objects.
+    /// The text is selected.
+    AddVerticalTextPressed,
     /// The artist chose a drawing function in the menu of the button that adds a drawing.
     ///
     /// The model asks for the fields of the current plugin version with

@@ -68,7 +68,7 @@ pub use sheet::{DropSide, Sheet};
 pub use sheet_size::{
     SHEET_SIZE_PRESETS, SheetSize, SheetSizeError, SheetSizePreset, SheetSizePresetKind,
 };
-pub use text_format::TextAlign;
+pub use text_format::{TextAlign, WritingMode};
 pub use text_object::TextObject;
 pub use text_shadow::{ShadowBlur, ShadowBlurError, ShadowOffset, ShadowOffsetError, TextShadow};
 pub use window_size::{WindowSize, WindowSizeError};

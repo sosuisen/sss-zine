@@ -1052,7 +1052,7 @@ fn sheet_rect(
                                 );
                                 with_look(view, look)
                             } else {
-                                with_look(text_view(text, scale, layer, focus).into_element(), look)
+                                with_look(text_view(text, scale, layer, focus), look)
                             }
                         }
                         Object::Drawing(drawing) => {

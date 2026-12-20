@@ -8,7 +8,7 @@ use crate::{
     AddDrawingFailure, BackgroundImage, BackgroundImageChoice, BackgroundPlacement, BlendMode,
     DrawingFunction, DrawingPanel, Effect, Event, FileEffect, ImageObject, ImageSelectedEvent,
     Language, Object, ObjectId, Opacity, RgbColor, Rotation, ScreenEffect, SelectedEvent, Sheet,
-    SheetSize, TextObject, TextSelectedEvent, WindowSize,
+    SheetSize, TextObject, TextSelectedEvent, WindowSize, WritingMode,
     drawing::PendingCall,
     extension::{PNG_EXTENSION, with_extension},
     hundredths::Hundredths,
@@ -480,7 +480,8 @@ impl Model {
             Event::BackgroundImageRemoved => self.remove_background_image(),
             Event::FilesDropped { paths, at } => return self.drop_files(paths, at),
             Event::FileRead { path, at, bytes } => self.add_image(path, at, bytes),
-            Event::AddTextPressed => self.add_text(),
+            Event::AddTextPressed => self.add_text(WritingMode::HorizontalTb),
+            Event::AddVerticalTextPressed => self.add_text(WritingMode::VerticalRl),
             Event::DrawingFunctionChosen { plugin, random } => {
                 return self.choose_drawing_function(plugin, random);
             }
@@ -1017,12 +1018,16 @@ impl Model {
         self.artist_acted();
     }
 
-    fn add_text(&mut self) {
+    fn add_text(&mut self, writing_mode: WritingMode) {
         let sheet = self
             .sheet
             .as_mut()
             .expect("contract: AddTextPressed must not arrive before the sheet is made");
         let center = sheet.center();
+        let (width, height) = match writing_mode {
+            WritingMode::HorizontalTb => (NEW_TEXT_WIDTH, NEW_TEXT_HEIGHT),
+            WritingMode::VerticalRl => (NEW_TEXT_HEIGHT, NEW_TEXT_WIDTH),
+        };
         let id = ObjectId(self.next_object_id);
         self.next_object_id += 1;
         sheet.objects.push(Object::Text(TextObject {
@@ -1034,16 +1039,17 @@ impl Model {
             format: self.last_text_format,
             shadow: self.last_text_shadow,
             frame: Frame::whole(
-                (center.0 - NEW_TEXT_WIDTH as f32 / 2.).round() as i64,
-                (center.1 - NEW_TEXT_HEIGHT as f32 / 2.).round() as i64,
-                i64::from(NEW_TEXT_WIDTH),
-                i64::from(NEW_TEXT_HEIGHT),
+                (center.0 - width as f32 / 2.).round() as i64,
+                (center.1 - height as f32 / 2.).round() as i64,
+                i64::from(width),
+                i64::from(height),
             ),
             opacity: Opacity::FULL,
             rotation: Rotation::ZERO,
             blend: BlendMode::Normal,
             visible: true,
             flip: Flip::default(),
+            writing_mode,
         }));
         self.select(Selection::TextSelected(id));
         self.artist_acted();
