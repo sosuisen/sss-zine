@@ -529,15 +529,17 @@ pub enum SelectedEvent {
 pub enum ImageSelectedEvent {
     /// The artist dragged a handle of the image.
     ///
+    /// Every handle keeps `ratio`.
     /// A handle on a side moves the side to the point, in pixels of the sheet, along the
-    /// angle of the image.
-    /// A handle on a corner keeps `ratio`. It follows the point across or down the image,
-    /// the one that makes the image larger.
+    /// angle of the image. The other length follows `ratio`. It grows or shrinks by the
+    /// same amount on both sides of the center line of the frame.
+    /// A handle on a corner follows the point across or down the image, the one that makes
+    /// the image larger.
     /// `fixed`, the point opposite to the handle, stays where it is on the sheet.
     /// The new width and height are rounded to hundredths of a pixel first, and then the
     /// place is worked out from `fixed` and rounded to hundredths of a pixel.
-    /// A side stops at 10 pixels. A corner stops when the shorter side reaches 10 pixels.
-    /// If the image was smaller when the drag started, a corner stops at the size in `ratio`.
+    /// A handle stops when the shorter side reaches 10 pixels.
+    /// If the image was smaller when the drag started, a handle stops at the size in `ratio`.
     Resized {
         /// The handle that the artist dragged.
         handle: ResizeHandle,
@@ -545,7 +547,7 @@ pub enum ImageSelectedEvent {
         x: f32,
         /// Where the artist dragged the handle down the sheet.
         y: f32,
-        /// The width and the height whose ratio a handle on a corner keeps.
+        /// The width and the height whose ratio the handle keeps.
         ///
         /// The screen sends the size of the image when the drag started.
         /// Both of them must be 1 or larger.
@@ -697,7 +699,7 @@ pub enum DrawingSelectedEvent {
         x: f32,
         /// Where the artist dragged the handle down the sheet.
         y: f32,
-        /// The width and the height whose ratio a handle on a corner keeps.
+        /// The width and the height whose ratio the handle keeps.
         ///
         /// The screen sends the size of the frame when the drag started.
         /// Both of them must be 1 or larger.

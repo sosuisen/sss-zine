@@ -128,9 +128,6 @@ impl Frame {
         ratio: (f64, f64),
     ) -> Self {
         let (horizontal, vertical) = (handle.horizontal(), handle.vertical());
-        if matches!(horizontal, Side::Middle) || matches!(vertical, Side::Middle) {
-            return self.resized(handle, to, fixed, degrees);
-        }
         let (across, down) = reach_along(to, fixed, degrees);
         let (ratio_x, ratio_y) = ratio;
         let min_size = MIN_SIZE.pixels();
