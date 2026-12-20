@@ -59,3 +59,22 @@ fn full_stop_stays_at_the_end_of_the_line_when_dropping_its_blank_makes_it_fit()
         ],
     );
 }
+
+// 行の末尾の「。」の空きを落としても足りないときは、行の中の「、」の後ろの空きも詰める。幅85pxの枠（折り返しの幅は86px）では、「。」が10px、「、」が4px詰まり、「。」は行に残る。
+#[test]
+fn comma_inside_the_line_is_squeezed_when_the_blank_of_the_last_mark_is_not_enough() {
+    let (lines, spans) = lines_and_boxes(&text_in(85, "あ、ああ。あ"));
+
+    assert_eq!(lines, [(0, 5), (5, 6)]);
+    assert_spans(
+        &spans,
+        &[
+            (0., 20.),
+            (20., 36.),
+            (36., 56.),
+            (56., 76.),
+            (76., 86.),
+            (0., 20.),
+        ],
+    );
+}
