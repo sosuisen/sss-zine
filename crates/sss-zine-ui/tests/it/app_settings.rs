@@ -28,10 +28,10 @@ use super::waiting::settle;
 const FILE: &str = "ファイル";
 const APP_SETTINGS_ITEM: &str = "アプリの設定...";
 const TITLE: &str = "アプリの設定";
-const SHIFT_KEEPS_RATIO: &str = "Shiftで縦横の比を保つ";
+const SHIFT_KEEPS_RATIO: &str = "Shiftキーで縦横の比を保つ";
 const CLOSE: &str = "閉じる";
 const KEEPS_WITHOUT_SHIFT: &str =
-    "画像の四隅のハンドルは、Shiftを押している間だけ、縦横の比を保ちません。";
+    "画像の四隅のハンドルは、Shiftキーを押している間だけ、縦横の比を保ちません。";
 const DRAWING_FUNCTIONS_FOLDER: &str = "描画関数フォルダーを開く";
 const RESTART_NOTE: &str = "追加した描画関数を反映させるには、アプリの再起動が必要です。";
 const FOLDER_FAILED: &str = "描画関数フォルダーを開けませんでした。";
@@ -101,7 +101,7 @@ fn press_in_menu_bar(runner: &mut TestingRunner, menu_bar: &MenuBar, command: Me
     settle(runner);
 }
 
-// ファイルメニューの「アプリの設定...」を押すと、アプリの設定のダイアログが出る。「Shiftで縦横の比を保つ」のチェックボックスがあり、既定ではオフである。「閉じる」を押すと、ダイアログが閉じる。Escでも閉じる。
+// ファイルメニューの「アプリの設定...」を押すと、アプリの設定のダイアログが出る。「Shiftキーで縦横の比を保つ」のチェックボックスがあり、既定ではオフである。「閉じる」を押すと、ダイアログが閉じる。Escでも閉じる。
 #[test]
 fn app_settings_item_shows_the_dialog_and_close_or_escape_closes_it() {
     let dir = TempDir::new().unwrap();
@@ -121,7 +121,7 @@ fn app_settings_item_shows_the_dialog_and_close_or_escape_closes_it() {
     assert!(!has_label(&runner, TITLE));
 }
 
-// 「Shiftで縦横の比を保つ」をオンにすると、画像の角のハンドルは、Shiftを押さないときに比を保たず、Shiftを押している間は比を保つ。100px×100pxの画像の右下のハンドルを、右へ40px、下へ10px動かすと、140px×110pxになる。次に、Shiftを押して右へ14px動かすと、比を保って154px×121pxになる。
+// 「Shiftキーで縦横の比を保つ」をオンにすると、画像の角のハンドルは、Shiftを押さないときに比を保たず、Shiftを押している間は比を保つ。100px×100pxの画像の右下のハンドルを、右へ40px、下へ10px動かすと、140px×110pxになる。次に、Shiftを押して右へ14px動かすと、比を保って154px×121pxになる。
 #[test]
 fn turned_on_setting_swaps_what_shift_does_to_a_corner_handle() {
     let dir = TempDir::new().unwrap();
@@ -142,7 +142,7 @@ fn turned_on_setting_swaps_what_shift_does_to_a_corner_handle() {
     assert_changed(frame_areas(&runner)[0], free, (0., 0., 14., 11.), CORNER);
 }
 
-// 「Shiftで縦横の比を保つ」をオンにすると、描画オブジェクトの角のハンドルも、画像と同じく、Shiftを押さないときに比を保たず、Shiftを押している間は比を保つ。100px×60pxの枠の右下のハンドルを、右へ40px、下へ10px動かすと、140px×70pxになる。次に、Shiftを押して右へ14px動かすと、比を保って154px×77pxになる。
+// 「Shiftキーで縦横の比を保つ」をオンにすると、描画オブジェクトの角のハンドルも、画像と同じく、Shiftを押さないときに比を保たず、Shiftを押している間は比を保つ。100px×60pxの枠の右下のハンドルを、右へ40px、下へ10px動かすと、140px×70pxになる。次に、Shiftを押して右へ14px動かすと、比を保って154px×77pxになる。
 #[test]
 fn turned_on_setting_swaps_what_shift_does_to_a_corner_handle_of_a_drawing() {
     let dir = TempDir::new().unwrap();
@@ -258,7 +258,7 @@ fn app_settings_item_of_the_menu_bar_is_dropped_while_the_sheet_settings_are_sho
     assert!(!has_label(&runner, TITLE));
 }
 
-// 「Shiftで縦横の比を保つ」をオンにしても、テキストオブジェクトの角のハンドルは、Shiftを押していても押していなくても、比を保たない。右下のハンドルを、右へ40px、下へ10px動かすと、幅が40px、高さが10px増える。
+// 「Shiftキーで縦横の比を保つ」をオンにしても、テキストオブジェクトの角のハンドルは、Shiftを押していても押していなくても、比を保たない。右下のハンドルを、右へ40px、下へ10px動かすと、幅が40px、高さが10px増える。
 #[test]
 fn turned_on_setting_does_not_change_the_corner_handle_of_a_text_object() {
     let dir = TempDir::new().unwrap();
@@ -293,7 +293,7 @@ fn app_settings_dialog_keeps_the_drag_from_the_handle_of_the_image() {
     assert_changed(frame_areas(&runner)[0], before, (0., 0., 0., 0.), CORNER);
 }
 
-// アプリの設定のダイアログは、項目ごとに、操作する部品の下にその説明を置く。項目は、上から「Shiftで縦横の比を保つ」のスイッチと説明、「描画関数フォルダーを開く」のボタンと「追加した描画関数を反映させるには、アプリの再起動が必要です。」、「English」と「日本語」の言語の選択と「画面の言語を選んでください。」の順に並ぶ。どれもダイアログの中にある。日本語でも英語でも同じである。
+// アプリの設定のダイアログは、項目ごとに、操作する部品の下にその説明を置く。項目は、上から「Shiftキーで縦横の比を保つ」のスイッチと説明、「描画関数フォルダーを開く」のボタンと「追加した描画関数を反映させるには、アプリの再起動が必要です。」、「English」と「日本語」の言語の選択と「画面の言語を選んでください。」の順に並ぶ。どれもダイアログの中にある。日本語でも英語でも同じである。
 #[test]
 fn app_settings_dialog_puts_each_description_under_its_control_in_each_language() {
     in_each_language(check_the_order_of_the_app_settings);
@@ -439,7 +439,7 @@ fn svg_areas_inside(runner: &TestingRunner, outer: Area) -> Vec<Area> {
         .collect()
 }
 
-// 「Shiftで縦横の比を保つ」は、チェックボックスである。文字の左に四角い枠があり、オンのときだけ、枠の中にチェックの印が出る。日本語でも英語でも同じである。
+// 「Shiftキーで縦横の比を保つ」は、チェックボックスである。文字の左に四角い枠があり、オンのときだけ、枠の中にチェックの印が出る。日本語でも英語でも同じである。
 #[test]
 fn shift_setting_is_a_box_before_its_text_with_a_mark_only_when_on_in_each_language() {
     in_each_language(|| {
