@@ -438,11 +438,13 @@ impl Model {
         self.open_failure
     }
 
-    /// Returns the names of the font families of the text objects in the opened save file
+    /// Returns the names of the font families of the text objects in the last opened save file
     /// that the machine does not have, each once, in the order of the objects.
     ///
     /// The fonts are checked against the names of
-    /// [`Event::FontFamiliesFound`](crate::Event::FontFamiliesFound).
+    /// [`Event::FontFamiliesFound`](crate::Event::FontFamiliesFound), with no regard to case.
+    /// The names stay until [`Event::MissingFontsClosed`](crate::Event::MissingFontsClosed)
+    /// arrives, a new sheet is made, or another save file is opened.
     pub fn missing_fonts(&self) -> &[String] {
         &self.missing_fonts
     }
