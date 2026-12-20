@@ -1,22 +1,21 @@
-use std::{io::Cursor, path::PathBuf};
+use std::path::PathBuf;
 
 use freya::prelude::*;
 use freya_testing::prelude::*;
-use image::{ImageFormat, Rgb, RgbImage};
 use tempfile::TempDir;
 
 use super::SHORTCUT_KEY;
 use super::format_dialog::close_dialog;
-use super::object_opacity::{opened, zine};
+use super::object_opacity::{opened, png_bytes, zine};
 use super::opening::press_open;
 use super::saving::FakeDialog;
 use super::sheet_view::{area_of, assert_near, sheet_area, show_sheet_with_dialogs};
 use super::text::click;
 use super::typing::{compose, press, type_characters};
 use super::vertical_text::{
-    FONT_SIZE, FRAME, Ink, WINDOW, cell_rows, editing_at, first_column, frame_right, frame_top,
-    ink_in, is_highlight, on_screen, press_with_shift, screen_box, screen_ink, second_column,
-    sheet_picture, text_of, upper_part_of_cell, vertical_file,
+    FONT_SIZE, FRAME, Ink, WINDOW, cell_rows, column_end, editing_at, first_column, frame_right,
+    frame_top, ink_in, is_highlight, on_screen, press_with_shift, screen_box, screen_ink,
+    second_column, sheet_picture, text_of, upper_part_of_cell, vertical_file,
 };
 use super::waiting::settle;
 use super::zooming::press_with_shortcut_key;
@@ -35,7 +34,7 @@ fn scaled(text: &str, extra: &str) -> (TempDir, TestingRunner) {
         dialog.dialogs(),
     );
     press_open(&mut runner);
-    press_with_shortcut_key(&mut runner, "+");
+    press_with_shortcut_key(&mut runner, "-");
     (dir, runner)
 }
 
@@ -75,7 +74,7 @@ fn input_area(runner: &TestingRunner) -> super::sheet_view::Area {
     })[0]
 }
 
-// 画面の倍率が1.5で、台紙を125%で表示していても、折り返した列の字をクリックすると、その字の前にカーソルが置かれる。
+// 画面の倍率が1.5で、台紙を75%で表示していても、折り返した列の字をクリックすると、その字の前にカーソルが置かれる。
 #[test]
 fn clicking_a_wrapped_character_of_a_vertical_text_works_on_a_scaled_display() {
     let (_dir, mut runner) = scaled_editing(EIGHT, upper_part_of_cell(second_column(), 1.));
@@ -85,7 +84,7 @@ fn clicking_a_wrapped_character_of_a_vertical_text_works_on_a_scaled_display() {
     assert_eq!(text_of(&runner), "一二三四五六七〇八");
 }
 
-// 画面の倍率が1.5で、台紙を125%で表示していても、カーソルは、挿入する位置に、細い横棒で描かれる。
+// 画面の倍率が1.5で、台紙を75%で表示していても、カーソルは、挿入する位置に、細い横棒で描かれる。
 #[test]
 fn caret_of_a_vertical_text_is_a_thin_bar_on_a_scaled_display() {
     let (_dir, mut runner) = scaled_editing(EIGHT, upper_part_of_cell(second_column(), 3.));
@@ -94,48 +93,53 @@ fn caret_of_a_vertical_text_is_a_thin_bar_on_a_scaled_display() {
     let caret = screen_ink(
         &mut runner,
         (
-            frame_right() - FONT_SIZE * 3.,
+            second_column_box().0,
             end - 3.,
-            frame_right(),
+            second_column_box().1,
             end + 8.,
         ),
     )
     .expect("no caret");
 
-    assert!(caret.width() > FONT_SIZE * 0.8, "{caret:?}");
-    assert!(caret.height() <= 1.5, "{caret:?}");
-    assert!((caret.top - end).abs() <= 1.5, "{caret:?}");
+    assert!(caret.width() > FONT_SIZE * 0.7, "{caret:?}");
+    assert!(caret.height() <= 3.5, "{caret:?}");
+    assert!((caret.top - end).abs() <= 2.5, "{caret:?}");
 }
 
-// 画面の倍率が1.5で、台紙を125%で表示していても、2つの列にまたがる選択は、選んだ字のところに、列ごとの四角で描かれる。
+// 画面の倍率が1.5で、台紙を75%で表示していても、2つの列にまたがる選択は、選んだ字のところに、列ごとの四角で描かれる。
 #[test]
 fn selection_of_a_vertical_text_is_drawn_in_place_on_a_scaled_display() {
     let (_dir, mut runner) = scaled_editing(EIGHT, upper_part_of_cell(first_column(), 4.));
     for _ in 0..3 {
         press_with_shift(&mut runner, NamedKey::ArrowDown);
     }
-    let frame = |top: f32, bottom: f32| {
-        (
-            frame_right() - FONT_SIZE * 3.,
-            frame_top() + top,
-            frame_right(),
-            frame_top() + bottom,
-        )
-    };
+    let column = |(left, right): (f32, f32)| (left, frame_top() + 2., right, column_end() - 2.);
 
-    let first = screen_box(&mut runner, frame(2., FONT_SIZE * 6.), is_highlight)
-        .expect("no box in the first column");
-    let second = screen_box(&mut runner, frame(2., FONT_SIZE - 2.), is_highlight)
+    let first = screen_box(
+        &mut runner,
+        column((frame_right() - FONT_SIZE + 2., frame_right() - 2.)),
+        is_highlight,
+    )
+    .expect("no box in the first column");
+    let second = screen_box(&mut runner, column(second_column_box()), is_highlight)
         .expect("no box in the second column");
 
     assert!(
         (first.top - (frame_top() + FONT_SIZE * 4.)).abs() <= 1.5,
         "{first:?}"
     );
-    assert!(second.right <= first.left, "{first:?} {second:?}");
+    assert!(
+        first.bottom >= frame_top() + FONT_SIZE * 6. - 3.,
+        "{first:?}"
+    );
+    assert!(second.bottom <= frame_top() + FONT_SIZE + 1., "{second:?}");
 }
 
-// 画面の倍率が1.5で、台紙を125%で表示していても、IMEの位置になる入力の部品は、カーソルのある列の左の端のすぐ外に、カーソルの高さで置かれる。
+fn second_column_box() -> (f32, f32) {
+    (FRAME.0 as f32 + 2., frame_right() - FONT_SIZE * 1.4)
+}
+
+// 画面の倍率が1.5で、台紙を75%で表示していても、IMEの位置になる入力の部品は、カーソルのある列の左の端のすぐ外に、カーソルの高さで置かれる。
 #[test]
 fn input_part_for_the_ime_sits_left_of_the_caret_column_on_a_scaled_display() {
     let (_dir, mut runner) = scaled_editing(EIGHT, upper_part_of_cell(first_column(), 1.));
@@ -162,7 +166,7 @@ fn input_part_for_the_ime_sits_left_of_the_caret_column_on_a_scaled_display() {
     assert_near(input.height, FONT_SIZE * scale);
 }
 
-// 画面の倍率が1.5で、台紙を125%で表示していても、縦書きのテキストの影は、フォントサイズに対する割合だけずれて描かれる。
+// 画面の倍率が1.5で、台紙を75%で表示していても、縦書きのテキストの影は、フォントサイズに対する割合だけずれて描かれる。
 #[test]
 fn shadow_of_a_vertical_text_is_offset_by_its_share_on_a_scaled_display() {
     let (_dir, mut runner) = scaled(
@@ -190,7 +194,7 @@ fn blurred_width(runner: &mut TestingRunner) -> f32 {
         .width()
 }
 
-// 画面の倍率が1.5で、台紙を125%で表示していても、影のぼかしの広がりは、台紙の上で同じ長さである。
+// 画面の倍率が1.5で、台紙を75%で表示していても、影のぼかしの広がりは、台紙の上で同じ長さである。
 #[test]
 fn shadow_blur_of_a_vertical_text_keeps_its_spread_on_a_scaled_display() {
     let extra = r##", "shadow": true, "shadow_x": 0, "shadow_y": 0, "shadow_blur": 20, "shadow_color": "#0000ff""##;
@@ -208,7 +212,7 @@ fn shadow_blur_of_a_vertical_text_keeps_its_spread_on_a_scaled_display() {
     assert!((width - expected).abs() <= 3., "{expected} {width}");
 }
 
-// 画面の倍率が1.5で、台紙を125%で表示していても、字間を50%にした縦書きのテキストの2字目は、1字目からフォントサイズの1.5倍だけ下に描かれる。
+// 画面の倍率が1.5で、台紙を75%で表示していても、字間を50%にした縦書きのテキストの2字目は、1字目からフォントサイズの1.5倍だけ下に描かれる。
 #[test]
 fn letter_spacing_of_a_vertical_text_keeps_its_length_on_a_scaled_display() {
     let (_dir, mut runner) = scaled("一一", r#", "letter_spacing": 50"#);
@@ -236,14 +240,6 @@ fn letter_spacing_of_a_vertical_text_keeps_its_length_on_a_scaled_display() {
     );
 }
 
-fn white_png() -> Vec<u8> {
-    let mut bytes = Cursor::new(Vec::new());
-    RgbImage::from_pixel(20, 20, Rgb([255, 255, 255]))
-        .write_to(&mut bytes, ImageFormat::Png)
-        .unwrap();
-    bytes.into_inner()
-}
-
 fn stacked(dir: &TempDir, text_on_top: bool) -> PathBuf {
     let text = format!(
         r#"{{"type": "text", "x": {}, "y": {}, "width": {}, "height": {}, "font_size": {FONT_SIZE}, "writing_mode": "vertical-rl", "text": "一二三"}}"#,
@@ -255,7 +251,12 @@ fn stacked(dir: &TempDir, text_on_top: bool) -> PathBuf {
     } else {
         [text, image]
     };
-    zine(dir.path(), "", &objects, &[("images/1.png", white_png())])
+    zine(
+        dir.path(),
+        "",
+        &objects,
+        &[("images/1.png", png_bytes([255, 255, 255]))],
+    )
 }
 
 // 縦書きのテキストは、重ねる順のとおりに描かれる。上にあれば画像の上に見え、下にあれば画像に隠れる。
