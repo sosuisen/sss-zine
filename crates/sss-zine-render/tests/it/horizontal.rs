@@ -252,3 +252,26 @@ fn justified_line_widens_also_before_and_after_a_kanji() {
         ],
     );
 }
+
+fn spaced(align: TextAlign, text: &str) -> TextObject {
+    with_format(text_in(100, text), |format| {
+        format.align = align;
+        format.letter_spacing = LetterSpacing::new(10).unwrap();
+    })
+}
+
+// 字間は、どの揃えでも、字の左と右に半分ずつ付く。字間が2pxの中央揃えの行は、左右に同じだけ空きができる。
+#[test]
+fn centered_line_with_letter_spacing_has_the_same_room_on_both_sides() {
+    let boxes = boxes_of(&spaced(TextAlign::Center, "あい"));
+
+    assert_boxes(&boxes, &[(29.5, 0., 49.5, 30.), (51.5, 0., 71.5, 30.)]);
+}
+
+// 字間が2pxの右揃えの行は、最後の字のあとに字間の半分の1pxを空けて、折り返しの幅の右の端で終わる。
+#[test]
+fn right_aligned_line_with_letter_spacing_keeps_half_of_it_after_its_last_character() {
+    let boxes = boxes_of(&spaced(TextAlign::Right, "あい"));
+
+    assert_boxes(&boxes, &[(58., 0., 78., 30.), (80., 0., 100., 30.)]);
+}
