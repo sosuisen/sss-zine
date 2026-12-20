@@ -29,6 +29,7 @@ The repository has two Cargo workspaces.
 
 - The root workspace holds the app and the crates of the drawing function API.
   - `crates/sss-zine-document` has the base sheet, the objects, and the content of a save file. It does not depend on the GUI library, and it does not touch files.
+  - `crates/sss-zine-render` draws the base sheet and the objects on a Skia canvas. The screen and the PNG export use it. It depends on Skia, but not on the GUI library.
   - `crates/sss-zine-core` is the model. It holds the sheet of `sss-zine-document`. It does not depend on the GUI library, and it does not touch files.
   - `crates/sss-zine-infra` reads and writes files for the model.
   - `crates/sss-zine-dispatcher` hands the events to the model. It hands the file effects of the model to `sss-zine-infra`. It gives the screen effects back to the GUI.
@@ -106,7 +107,7 @@ cargo test --workspace --no-fail-fast
 ```
 
 The tests of `crates/sss-zine-ui` count how many times the screens read the SVG of a drawing object and draws its bitmap.
-The counts are behind the `testing` feature of `sss-zine-ui`.
+The counts are in `sss-zine-render`, behind its `testing` feature. The `testing` feature of `sss-zine-ui` turns it on.
 `sss-zine-ui` names itself as a dev-dependency with this feature, so `cargo test` and `cargo cov` turn it on without an argument.
 A build of the app, such as `cargo build -p sss-zine` or `cargo build --workspace`, does not turn it on.
 A command that builds the tests, such as `cargo clippy --workspace --all-targets`, turns it on.
