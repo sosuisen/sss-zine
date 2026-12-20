@@ -126,6 +126,9 @@ impl Component for SizeField {
             }
         });
         let width = use_state(|| 0.);
+        let label_width = use_state(|| 0.);
+        let label_samples =
+            [Side::Width, Side::Height].map(|sample| hidden_label(sample.label()).into_element());
         let samples = ["99999.99".to_owned()]
             .into_iter()
             .map(|sample| hidden_label(sample).into_element());
@@ -143,7 +146,15 @@ impl Component for SizeField {
             .cross_align(Alignment::Center)
             .a11y_role(AccessibilityRole::Group)
             .a11y_alt(side.name())
-            .child(label().text(side.label()))
+            .child(
+                rect()
+                    .child(widest_sample_space(label_width, 0., label_samples))
+                    .child(
+                        rect()
+                            .width(Size::px(*label_width.read()))
+                            .child(label().text(side.label())),
+                    ),
+            )
             .child(
                 rect()
                     .child(widest_sample_space(width, FIELD_SIDE_PADDING, samples))

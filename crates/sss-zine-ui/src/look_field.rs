@@ -96,6 +96,16 @@ impl Component for LookField {
         let is_selected = self.selected.is_some();
         let (mut store, dispatcher) = (self.store, self.dispatcher);
         let (value, focus) = (self.value, self.focus);
+        let mut typed = use_state(|| None::<String>);
+        let is_focused = use_focus(focus)().is_focused();
+        use_side_effect_with_deps(&is_focused, move |is_focused| {
+            if !*is_focused
+                && let Some(event) = typed.write().take().and_then(|text| value.event(&text))
+                && let Some(mut selected) = dispatcher.peek().selected(&mut store.write())
+            {
+                selected.dispatch(event);
+            }
+        });
         let width = use_state(|| 0.);
         let samples = value
             .widest_samples()
@@ -105,7 +115,9 @@ impl Component for LookField {
             if *field.peek() == text {
                 return;
             }
-            if let Some(event) = value.event(&text)
+            if value.is_in_toolbar() {
+                typed.set(Some(text.clone()));
+            } else if let Some(event) = value.event(&text)
                 && let Some(mut selected) = dispatcher.peek().selected(&mut store.write())
             {
                 selected.dispatch(event);
