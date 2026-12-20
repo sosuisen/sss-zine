@@ -13,6 +13,7 @@ use crate::{
     extension::{PNG_EXTENSION, with_extension},
     hundredths::Hundredths,
     image_object::{DecodedImage, decode},
+    object::Flip,
     resize::Frame,
     scroll::{ScrollAxis, ScrollBar},
     settings::{self, COLOR_HISTORY_LIMIT, Kept},
@@ -1009,6 +1010,7 @@ impl Model {
             rotation: Rotation::ZERO,
             blend: BlendMode::Normal,
             visible: true,
+            flip: Flip::default(),
         }));
         self.select(Selection::ImageSelected(id));
         self.artist_acted();
@@ -1040,6 +1042,7 @@ impl Model {
             rotation: Rotation::ZERO,
             blend: BlendMode::Normal,
             visible: true,
+            flip: Flip::default(),
         }));
         self.select(Selection::TextSelected(id));
         self.artist_acted();
@@ -1297,6 +1300,16 @@ impl SelectedObject<'_> {
             }
             SelectedEvent::RotationChanged(rotation) => {
                 self.object_mut().set_rotation(rotation);
+                self.model.artist_acted();
+            }
+            SelectedEvent::FlipHorizontallyPressed => {
+                let flip = self.object_mut().flip_mut();
+                flip.horizontal = !flip.horizontal;
+                self.model.artist_acted();
+            }
+            SelectedEvent::FlipVerticallyPressed => {
+                let flip = self.object_mut().flip_mut();
+                flip.vertical = !flip.vertical;
                 self.model.artist_acted();
             }
             SelectedEvent::SizeChanged { width, height } => {

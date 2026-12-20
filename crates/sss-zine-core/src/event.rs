@@ -483,6 +483,16 @@ pub enum SelectedEvent {
     ///
     /// The selected object turns to the angle. Its place and size stay as they are.
     RotationChanged(Rotation),
+    /// The artist pressed the toggle that flips the selected object from left to right.
+    ///
+    /// The picture of the object is mirrored in its frame, or turned back when it was mirrored.
+    /// The place, the size and the angle stay as they are.
+    FlipHorizontallyPressed,
+    /// The artist pressed the toggle that flips the selected object from top to bottom.
+    ///
+    /// The picture of the object is mirrored in its frame, or turned back when it was mirrored.
+    /// The place, the size and the angle stay as they are.
+    FlipVerticallyPressed,
     /// The artist typed a width and a height for the selected object.
     ///
     /// The width and the height are rounded to hundredths of a pixel, and they stop at 10
