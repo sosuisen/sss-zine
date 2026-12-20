@@ -78,6 +78,27 @@ struct Ink {
     bottom: f32,
 }
 
+impl Ink {
+    fn width(self) -> f32 {
+        self.right - self.left
+    }
+
+    fn center(self) -> (f32, f32) {
+        ((self.left + self.right) / 2., (self.top + self.bottom) / 2.)
+    }
+}
+
+fn rows(top: f32, bottom: f32) -> (f32, f32, f32, f32) {
+    (0., top, 600., bottom)
+}
+
+fn cell_rows(index: f32) -> (f32, f32, f32, f32) {
+    rows(
+        frame_top() + FONT_SIZE * index,
+        frame_top() + FONT_SIZE * (index + 1.),
+    )
+}
+
 fn is_dark(color: [u8; 3]) -> bool {
     color.iter().all(|channel| *channel < 128)
 }
@@ -130,4 +151,26 @@ fn second_character_of_a_vertical_text_is_drawn_below_the_first() {
     assert!(second.top > first.bottom, "{first:?} {second:?}");
     assert!(whole.left > frame_right() - FONT_SIZE * 1.7, "{whole:?}");
     assert!(whole.right <= frame_right(), "{whole:?}");
+}
+
+// 改行のあとの字は、1字目の左の列の一番上に描かれる。
+#[test]
+fn character_after_a_line_break_is_drawn_at_the_top_of_the_column_on_the_left() {
+    let picture = sheet_picture("一\n一", "");
+
+    let top_row = ink_in(&picture, cell_rows(0.)).expect("no ink in the top row");
+    assert!(ink_in(&picture, cell_rows(1.)).is_none());
+    assert!(top_row.width() > FONT_SIZE * 1.5, "{top_row:?}");
+    assert!(top_row.right <= frame_right(), "{top_row:?}");
+}
+
+// 枠の高さに入りきらない字は、左の列の一番上へ折り返して描かれる。高さ320pxの枠に48pxの字は6字まで入る。
+#[test]
+fn characters_beyond_the_frame_height_wrap_to_the_column_on_the_left() {
+    let picture = sheet_picture("一一一一一一一一", "");
+
+    let top_row = ink_in(&picture, cell_rows(0.)).expect("no ink in the top row");
+    assert!(top_row.width() > FONT_SIZE * 1.5, "{top_row:?}");
+    assert!(ink_in(&picture, cell_rows(5.)).is_some());
+    assert!(ink_in(&picture, rows(frame_top() + FONT_SIZE * 6., 400.)).is_none());
 }
