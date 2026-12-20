@@ -55,18 +55,54 @@ fn squeezed_end(
     if units.get(end).is_some_and(|unit| !unit.breaks_before) {
         return None;
     }
-    let (last, earlier) = units[start..shown].split_last()?;
+    let line = &units[start..shown];
+    let (last, earlier) = line.split_last()?;
     let width = earlier.iter().map(|unit| unit.step).sum::<f32>() + last.extent;
-    let needed = width - limit;
-    let given = match last.blank {
-        Some((Blank::Trailing, give)) => give,
-        None => 0.,
-    };
-    if given < needed {
+    let shares = shares_of(line, width - limit)?;
+    squeezes[start..shown].copy_from_slice(&shares);
+    Some(end)
+}
+
+const SHARE_SLACK: f32 = 0.001;
+
+fn shares_of(line: &[Unit], needed: f32) -> Option<Vec<f32>> {
+    let mut gives: Vec<f32> = line
+        .iter()
+        .map(|unit| unit.blank.map_or(0., |(_, give)| give))
+        .collect();
+    let mut shares = vec![0.; line.len()];
+    let mut rest = needed;
+    if let Some((unit, give)) = line.last().zip(gives.last_mut())
+        && matches!(unit.blank, Some((Blank::Trailing, _)))
+    {
+        let last = shares.len() - 1;
+        shares[last] = give.min(needed);
+        rest -= shares[last];
+        *give = 0.;
+    }
+    if gives.iter().sum::<f32>() + SHARE_SLACK < rest {
         return None;
     }
-    squeezes[shown - 1] = needed;
-    Some(end)
+    let mut open: Vec<usize> = (0..gives.len())
+        .filter(|index| gives[*index] > 0.)
+        .collect();
+    while rest > 0. && !open.is_empty() {
+        let each = rest / open.len() as f32;
+        let (full, partial): (Vec<usize>, Vec<usize>) =
+            open.iter().partition(|index| gives[**index] <= each);
+        if full.is_empty() {
+            for index in &partial {
+                shares[*index] = each;
+            }
+            break;
+        }
+        for index in full {
+            shares[index] = gives[index];
+            rest -= gives[index];
+        }
+        open = partial;
+    }
+    Some(shares)
 }
 
 fn line_end(units: &[Unit], start: usize, limit: f32, squeezes: &mut [f32]) -> usize {
