@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Superseded by [ADR 022](adr-022-own-text-layout-and-direct-skia-drawing.md)
 
 ## Context
 
