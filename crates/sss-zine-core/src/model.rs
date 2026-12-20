@@ -1,5 +1,6 @@
 mod drawings;
 
+use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
 pub use drawings::SelectedDrawing;
@@ -113,7 +114,7 @@ struct ChosenView {
 const SHEET_MARGIN: f32 = 16.;
 const DUPLICATE_OFFSET: Hundredths = Hundredths::from_pixels(16);
 const VISIBLE_SHEET_EDGE: f32 = 50.;
-const NEW_TEXT_FONT_SIZE: u32 = 32;
+const NEW_TEXT_FONT_SIZE: NonZeroU32 = NonZeroU32::new(32).unwrap();
 const NEW_TEXT_WIDTH: u32 = 400;
 const NEW_TEXT_HEIGHT: u32 = 100;
 
