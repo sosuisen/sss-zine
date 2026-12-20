@@ -50,6 +50,7 @@ mod thumbnail_file;
 mod turned_resizing;
 mod turning;
 mod typing;
+mod vertical_text;
 mod view;
 mod visibility;
 mod window_size;
