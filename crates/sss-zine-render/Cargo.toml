@@ -25,6 +25,8 @@ sss-zine-document = { path = "../sss-zine-document" }
 [dev-dependencies]
 # The tests make the PNG files of their images with it.
 image = { version = "0.25.10", default-features = false, features = ["png"] }
+# The tests write their save files into a folder that is removed at the end.
+tempfile = "3.27.0"
 
 [lints]
 workspace = true
