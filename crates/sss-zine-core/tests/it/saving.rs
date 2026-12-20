@@ -208,7 +208,9 @@ fn saved_manifest_lists_the_objects_from_the_bottom() {
                 "opacity": 100,
                 "blend": "normal",
                 "rotation": 0,
-                "visible": true
+                "visible": true,
+                "flip_horizontal": false,
+                "flip_vertical": false
             },
             {
                 "type": "text",
@@ -230,7 +232,9 @@ fn saved_manifest_lists_the_objects_from_the_bottom() {
                 "opacity": 100,
                 "blend": "normal",
                 "rotation": 0,
-                "visible": true
+                "visible": true,
+                "flip_horizontal": false,
+                "flip_vertical": false
             },
             {
                 "type": "image",
@@ -240,7 +244,9 @@ fn saved_manifest_lists_the_objects_from_the_bottom() {
                 "opacity": 100,
                 "blend": "normal",
                 "rotation": 0,
-                "visible": true
+                "visible": true,
+                "flip_horizontal": false,
+                "flip_vertical": false
             }
         ])
     );

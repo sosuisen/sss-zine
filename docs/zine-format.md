@@ -85,6 +85,8 @@ images/
 | `blend` | `"normal"`、`"multiply"`、`"screen"`のどれかか`null`。省いてもよい | オブジェクトの合成方法。`"normal"`は通常（下の絵を覆う）、`"multiply"`は乗算、`"screen"`はスクリーンである。どの種類のオブジェクトも持つ。省いたときと`null`のときは、`"normal"`として読む。ほかの値のファイルは、読み解けない。形式の番号は1のままである（[ADR 017](adr/adr-017-opacity-and-blend-mode.md)）。 |
 | `rotation` | -180から180までの、小数1桁までの数か`null`。省いてもよい | オブジェクトの角度。単位は度で、時計回りが正である。どの種類のオブジェクトも持つ。省いたときと`null`のときは、`0`として読む。`-180`は、`180`として読む。範囲の外の値、小数2桁以上の値、数でない値のファイルは、読み解けない。形式の番号は1のままである（[ADR 019](adr/adr-019-rotation-and-frames-in-hundredths-of-a-pixel.md)）。 |
 | `visible` | `true`か`false`か`null`。省いてもよい | オブジェクトを表示するか。`false`のオブジェクトは、台紙にも、書き出したPNGにも、サムネイルにも描かない。どの種類のオブジェクトも持つ。省いたときと`null`のときは、`true`として読む。真偽値でない値のファイルは、読み解けない。形式の番号は1のままである。 |
+| `flip_horizontal` | `true`か`false`か`null`。省いてもよい | オブジェクトを左右に反転するか。`true`のオブジェクトは、枠の中心で左右を鏡に映して描く。反転は、回す前に効く。どの種類のオブジェクトも持つ。省いたときと`null`のときは、`false`として読む。真偽値でない値のファイルは、読み解けない。形式の番号は1のままである。 |
+| `flip_vertical` | `true`か`false`か`null`。省いてもよい | オブジェクトを上下に反転するか。`true`のオブジェクトは、枠の中心で上下を鏡に映して描く。ほかは`flip_horizontal`と同じである。 |
 | `file` | 文字列 | 画像の画素を入れたPNGのファイルの、zipの中での名前。PNGは、ドロップしたときの画素のままである。 |
 | `name` | 文字列。空でもよい | 画像のファイル名。ドロップされたファイルの場所から、フォルダーを除いたものである。 |
 | `font_size` | 1以上の整数 | テキストオブジェクトの文字の大きさ。単位は、台紙のピクセルである。 |
@@ -107,7 +109,7 @@ images/
 | `arguments`の`type` | `integer`、`float`、`choice`、`color`、`seed` | 引数の型。 |
 | `arguments`の`value` | 型で決まる | 引数の値。`integer`は32ビットの符号つき整数、`float`は数、`choice`は文字列、`color`は16進数の6桁の文字列（赤、緑、青の順に2桁ずつ。[ADR 020](adr/adr-020-color-without-opacity.md)）、`seed`は32ビットの符号なし整数である。 |
 
-- 表の項目は、`sheet`の`background`と`background_image`、オブジェクトの`opacity`と`blend`と`rotation`と`visible`、テキストオブジェクトの`font_family`、`color`、`bold`、`italic`、`align`、`letter_spacing`、`line_height`、`shadow`、`shadow_x`、`shadow_y`、`shadow_blur`、`shadow_color`を除いて、すべて必須である。`background_image`の`file`、`name`、`placement`は、`background_image`があるときは、すべて必須である。`file`と`name`は、画像だけが持つ。`font_size`、`font_family`、`color`、`bold`、`italic`、`align`、`letter_spacing`、`line_height`、`shadow`、`shadow_x`、`shadow_y`、`shadow_blur`、`shadow_color`、`text`は、テキストオブジェクトだけが持つ。
+- 表の項目は、`sheet`の`background`と`background_image`、オブジェクトの`opacity`と`blend`と`rotation`と`visible`と`flip_horizontal`と`flip_vertical`、テキストオブジェクトの`font_family`、`color`、`bold`、`italic`、`align`、`letter_spacing`、`line_height`、`shadow`、`shadow_x`、`shadow_y`、`shadow_blur`、`shadow_color`を除いて、すべて必須である。`background_image`の`file`、`name`、`placement`は、`background_image`があるときは、すべて必須である。`file`と`name`は、画像だけが持つ。`font_size`、`font_family`、`color`、`bold`、`italic`、`align`、`letter_spacing`、`line_height`、`shadow`、`shadow_x`、`shadow_y`、`shadow_blur`、`shadow_color`、`text`は、テキストオブジェクトだけが持つ。
 - `plugin`、`plugin_version`、`arguments`は、描画オブジェクトだけが持つ。`file`は、画像と描画オブジェクトが持つ。描画オブジェクトは、`name`を持たない。
 - 描画オブジェクトの`file`は、`draw`が返したSVGのファイルの、zipの中での名前である。
 - 描画オブジェクトの`width`と`height`は、枠の大きさである。SVGの大きさと違ってよい。
@@ -131,6 +133,7 @@ images/
 - `blend`は、どのオブジェクトにも、いつも書く。通常のときも、`"normal"`を書く。
 - `rotation`は、どのオブジェクトにも、いつも書く。回っていないときも、`0`を書く。小数の部分が0の角度は`-90`のように整数の形で、そうでなければ`12.5`のように小数1桁で書く。`180`は、`-180`ではなく`180`と書く。
 - `visible`は、どのオブジェクトにも、いつも書く。表示しているときも、`true`を書く。
+- `flip_horizontal`と`flip_vertical`は、どのオブジェクトにも、いつも書く。反転していないときも、`false`を書く。
 - オブジェクトの`x`、`y`、`width`、`height`は、小数の部分が0なら、`100`のように整数の形で書く。そうでなければ、`87.27`や`-0.5`のように、小数2桁までの形で書く（[ADR 019](adr/adr-019-rotation-and-frames-in-hundredths-of-a-pixel.md)）。形式の番号は1のままで、整数だけのファイルも、今までどおり開ける。
 
 ## 保存しないもの

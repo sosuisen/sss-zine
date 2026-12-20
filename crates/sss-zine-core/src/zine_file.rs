@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Number;
 use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
+use crate::object::Flip;
 use crate::{
     BackgroundImage, BackgroundPlacement, BlendMode, DrawingObject, ImageObject, LetterSpacing,
     LineHeight, Object, ObjectId, Opacity, RgbColor, Rotation, RotationError, Sheet, SheetSize,
@@ -184,6 +185,10 @@ struct LookEntry {
     rotation: Option<Number>,
     #[serde(default)]
     visible: Option<bool>,
+    #[serde(default)]
+    flip_horizontal: Option<bool>,
+    #[serde(default)]
+    flip_vertical: Option<bool>,
 }
 
 impl LookEntry {
@@ -193,6 +198,8 @@ impl LookEntry {
             blend: Some(object.blend().name().to_owned()),
             rotation: Some(degrees_of(object.rotation())),
             visible: Some(object.is_visible()),
+            flip_horizontal: Some(object.is_flipped_horizontally()),
+            flip_vertical: Some(object.is_flipped_vertically()),
         }
     }
 
@@ -206,6 +213,13 @@ impl LookEntry {
                     .and_then(Rotation::from_degrees)
             })
             .map_err(|_| ReadZineError::Invalid)
+    }
+
+    fn flip(&self) -> Flip {
+        Flip {
+            horizontal: self.flip_horizontal.unwrap_or(false),
+            vertical: self.flip_vertical.unwrap_or(false),
+        }
     }
 
     fn visible(&self) -> bool {
@@ -561,6 +575,7 @@ fn object_of(
                 rotation: look.rotation()?,
                 blend: look.blend()?,
                 visible: look.visible(),
+                flip: look.flip(),
             }))
         }
         ObjectEntry::Image {
@@ -588,6 +603,7 @@ fn object_of(
                 rotation: look.rotation()?,
                 blend: look.blend()?,
                 visible: look.visible(),
+                flip: look.flip(),
             }))
         }
         ObjectEntry::Text {
@@ -621,6 +637,7 @@ fn object_of(
             rotation: look.rotation()?,
             blend: look.blend()?,
             visible: look.visible(),
+            flip: look.flip(),
         })),
     }
 }
