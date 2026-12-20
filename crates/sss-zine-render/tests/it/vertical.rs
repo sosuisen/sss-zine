@@ -18,19 +18,19 @@ fn columns_of(height: i64, text: &str) -> Vec<(usize, usize)> {
         .collect()
 }
 
-// 縦書きでも、句読点は列の頭に来ない。列の頭に来るはずの「。」は、前の字と一緒に次の列へ送られる。
+// 縦書きでも、句読点は列の頭に来ない。空きを詰めても列に入らない「。」は、前の字と一緒に次の列へ送られる。
 #[test]
 fn full_stop_does_not_start_a_column_and_takes_the_character_before_it_along() {
-    let columns = columns_of(50, "ああ。あ");
+    let columns = columns_of(45, "ああ。あ");
 
     assert_eq!(columns, [(0, 1), (1, 3), (3, 4)]);
 }
 
-// 縦書きでも、開きかっこは列の末尾に残らず、閉じかっこと句点の並びと小さい「っ」は列の頭に来ない。
+// 縦書きでも、開きかっこは列の末尾に残らず、閉じかっこと句点の並びと小さい「っ」は列の頭に来ない。空きを詰めても列に入らないときは、次の列へ送られる。
 #[test]
 fn brackets_and_small_kana_follow_the_same_rule_in_a_column() {
-    assert_eq!(columns_of(50, "あ「ああ"), [(0, 1), (1, 3), (3, 4)]);
-    assert_eq!(columns_of(70, "ああ」。あ"), [(0, 1), (1, 4), (4, 5)]);
+    assert_eq!(columns_of(45, "あ「ああ"), [(0, 1), (1, 3), (3, 4)]);
+    assert_eq!(columns_of(55, "ああ」。あ"), [(0, 1), (1, 4), (4, 5)]);
     assert_eq!(columns_of(50, "ああっあ"), [(0, 1), (1, 3), (3, 4)]);
 }
 

@@ -1,13 +1,13 @@
 use skia_safe::{
-    RSXform, TextBlob,
+    RSXform, Rect, TextBlob,
     textlayout::{FontCollection, TextStyle},
 };
 
 use crate::{
-    line_break::{Unit, break_lines, is_kept_together},
+    line_break::{Blank, Unit, blank_side, break_lines, is_kept_together},
     shaping::{LineCursor, Shaped, shape_line, utf16_len},
     text::TextSpec,
-    vertical::{Geometry, Placer},
+    vertical::{BASELINE_FROM_TOP, Geometry, Placer, Step},
 };
 
 fn is_sideways(character: char) -> bool {
@@ -52,6 +52,7 @@ struct Cell {
     start: usize,
     width: f32,
     is_sideways: bool,
+    blank: Option<(Blank, f32)>,
 }
 
 impl Cell {
@@ -60,8 +61,25 @@ impl Cell {
             start,
             width,
             is_sideways: line[start..].chars().next().is_some_and(is_sideways),
+            blank: None,
         }
     }
+}
+
+fn blank_of(run: &Shaped, glyph: usize, character: Option<char>) -> Option<(Blank, f32)> {
+    let side = blank_side(character?)?;
+    let em = run.font.size();
+    let mut bounds = [Rect::default()];
+    run.font
+        .get_bounds(&run.glyphs[glyph..=glyph], &mut bounds, None);
+    let baseline = em * BASELINE_FROM_TOP;
+    let (before, after) = (baseline + bounds[0].top, em - baseline - bounds[0].bottom);
+    let room = match side {
+        Blank::Leading => before,
+        Blank::Trailing => after,
+        Blank::BothSides => before.min(after) * 2.,
+    };
+    Some((side, room.clamp(0., em / 2.)))
 }
 
 fn cells_of(run: &Shaped, line: &str, has_base: &mut bool) -> Vec<Option<Cell>> {
@@ -77,12 +95,18 @@ fn cells_of(run: &Shaped, line: &str, has_base: &mut bool) -> Vec<Option<Cell>> 
                 return None;
             }
             *has_base = true;
-            Some(Cell::of(line, start, widths[glyph]))
+            let cell = Cell::of(line, start, widths[glyph]);
+            Some(Cell {
+                blank: (!cell.is_sideways)
+                    .then(|| blank_of(run, glyph, character))
+                    .flatten(),
+                ..cell
+            })
         })
         .collect()
 }
 
-fn column_starts(cells: &[&Cell], line: &str, spec: &TextSpec) -> Vec<bool> {
+fn steps_of(cells: &[&Cell], line: &str, spec: &TextSpec) -> Vec<Step> {
     let units: Vec<Unit> = cells
         .iter()
         .map(|cell| {
@@ -93,23 +117,35 @@ fn column_starts(cells: &[&Cell], line: &str, spec: &TextSpec) -> Vec<bool> {
             };
             let previous = line[..cell.start].chars().next_back();
             let next = line[cell.start..].chars().next();
+            let sticks_before = previous
+                .zip(next)
+                .is_some_and(|(previous, next)| is_kept_together(previous, next));
             Unit {
                 extent,
                 step: extent + spec.letter_spacing,
                 is_space: false,
-                breaks_before: !previous
-                    .zip(next)
-                    .is_some_and(|(previous, next)| is_kept_together(previous, next)),
-                sticks_before: false,
-                blank: None,
+                breaks_before: !sticks_before,
+                sticks_before,
+                blank: cell.blank,
             }
         })
         .collect();
-    let mut starts = vec![false; cells.len()];
-    for column in break_lines(&units, spec.frame.1).ranges.iter().skip(1) {
-        starts[column.start] = true;
+    let broken = break_lines(&units, spec.frame.1);
+    let mut steps: Vec<Step> = units
+        .iter()
+        .zip(&broken.squeezes)
+        .map(|(unit, squeeze)| Step {
+            starts_column: false,
+            squeeze: *squeeze,
+            pulled_back: unit
+                .blank
+                .map_or(0., |(blank, _)| blank.pulled_back(*squeeze)),
+        })
+        .collect();
+    for column in broken.ranges.iter().skip(1) {
+        steps[column.start].starts_column = true;
     }
-    starts
+    steps
 }
 
 fn place_run(
@@ -118,7 +154,7 @@ fn place_run(
     placer: &mut Placer,
     cursor: &LineCursor,
     base: &mut Option<Attached>,
-    starts: &mut impl Iterator<Item = bool>,
+    steps: &mut impl Iterator<Item = Step>,
 ) -> Option<TextBlob> {
     let places: Vec<RSXform> = cells
         .iter()
@@ -132,7 +168,7 @@ fn place_run(
                 cell.width,
                 cell.is_sideways,
                 cursor.index_of(cell.start),
-                starts.next().unwrap_or(false),
+                steps.next().unwrap_or_default(),
             );
             *base = Some(Attached { place, x });
             Some(place)
@@ -182,7 +218,7 @@ pub(crate) fn lay_out(
             .flatten()
             .chain(&trailing)
             .collect();
-        let mut starts = column_starts(&cells, line, spec).into_iter();
+        let mut steps = steps_of(&cells, line, spec).into_iter();
         let mut base = None;
         for (run, cells) in shaped.runs.iter().zip(&run_cells) {
             blobs.extend(place_run(
@@ -191,7 +227,7 @@ pub(crate) fn lay_out(
                 &mut placer,
                 &cursor,
                 &mut base,
-                &mut starts,
+                &mut steps,
             ));
         }
         for cell in &trailing {
@@ -199,7 +235,7 @@ pub(crate) fn lay_out(
                 cell.width,
                 cell.is_sideways,
                 cursor.index_of(cell.start),
-                starts.next().unwrap_or(false),
+                steps.next().unwrap_or_default(),
             );
         }
         line_start += utf16_len(line);

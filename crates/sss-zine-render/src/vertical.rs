@@ -2,7 +2,7 @@
 
 use skia_safe::RSXform;
 
-const BASELINE_FROM_TOP: f32 = 0.88;
+pub(crate) const BASELINE_FROM_TOP: f32 = 0.88;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Cell {
@@ -202,6 +202,13 @@ impl Geometry {
     }
 }
 
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Step {
+    pub(crate) starts_column: bool,
+    pub(crate) squeeze: f32,
+    pub(crate) pulled_back: f32,
+}
+
 pub(crate) struct Placer {
     pub(crate) geometry: Geometry,
     spacing: f32,
@@ -247,25 +254,22 @@ impl Placer {
         width: f32,
         is_sideways: bool,
         start: usize,
-        starts_column: bool,
+        step: Step,
     ) -> RSXform {
         let em = self.geometry.em;
-        let advance = if is_sideways { width } else { em };
-        if starts_column {
+        let advance = if is_sideways { width } else { em } - step.squeeze;
+        if step.starts_column {
             self.right -= self.pitch;
             self.down = 0.;
             self.push_column(start);
         }
         let center = self.right - self.pitch / 2.;
+        let top = self.down - step.pulled_back;
         let place = if is_sideways {
             let baseline = center - em * (BASELINE_FROM_TOP - 0.5);
-            RSXform::new(0., 1., (baseline, self.down))
+            RSXform::new(0., 1., (baseline, top))
         } else {
-            RSXform::new(
-                1.,
-                0.,
-                (center - width / 2., self.down + em * BASELINE_FROM_TOP),
-            )
+            RSXform::new(1., 0., (center - width / 2., top + em * BASELINE_FROM_TOP))
         };
         self.geometry.cells.push(Cell {
             start,
