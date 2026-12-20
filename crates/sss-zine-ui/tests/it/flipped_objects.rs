@@ -8,26 +8,35 @@ use tempfile::TempDir;
 
 use super::format_dialog::choice;
 use super::format_spacing::input;
+use super::language::has_label;
 use super::language::{in_each_language, tr};
 use super::object_opacity::{Color, Kind, near, opened, rendered, zine};
-use super::rotated_objects::{
-    FRAME, FRAME_LEFT, FRAME_RIGHT, INK, LEFT, Picture, RIGHT, TURNED_BOTTOM, TURNED_TOP, hex,
-    text_file, two_color_file,
-};
+use super::opening::press_open;
+use super::rotated_objects::{FRAME, INK, LEFT, Picture, RIGHT, hex, text_file, two_color_file};
 use super::saving::FakeDialog;
 use super::selection::click_item;
+use super::sheet_view::show_sheet_with_dialogs;
 use super::sheet_view::{Area, area_of, sheet_area, toolbar_area};
 use super::size_fields::{ROW_HEIGHT, height_name, is_inside, toolbar_label, width_name};
 use super::text::click;
 use super::waiting::{settle, shown_label_area, wait_until};
+use super::zooming::press_with_shortcut_key;
 
 const TOP_LEFT: Color = [230, 40, 40];
 const TOP_RIGHT: Color = [40, 40, 230];
 const BOTTOM_LEFT: Color = [40, 200, 40];
 const BOTTOM_RIGHT: Color = [230, 200, 40];
-// The frame is FRAME, 200x40 at (200, 150). These points are in its four quarters.
-const QUARTERS: [(f32, f32); 4] = [(250., 160.), (350., 160.), (250., 180.), (350., 180.)];
-const TEXT_FRAME: (i32, i32, u32, u32) = (100, 100, 400, 200);
+// The frame is 200x40 at (60, 80), so its center (160, 100) is off the center of the 600x400
+// sheet. These points are 10px and 5px inside the corners, in its four quarters.
+const OFF_FRAME: (i32, i32, u32, u32) = (60, 80, 200, 40);
+const QUARTERS: [(f32, f32); 4] = [(70., 85.), (250., 85.), (70., 115.), (250., 115.)];
+// Turned by 90 degrees, OFF_FRAME covers x 140..180 and y 0..200. Its left half comes to the top.
+const OFF_TURNED_TOP: (f32, f32) = (160., 30.);
+const OFF_TURNED_BOTTOM: (f32, f32) = (160., 170.);
+// The text frame is 300x160 with its center at (190, 140).
+const TEXT_FRAME: (i32, i32, u32, u32) = (40, 60, 300, 160);
+const TEXT_CENTER: (f32, f32) = (190., 140.);
+const DISPLAY_SCALE: f32 = 1.5;
 
 fn flip_horizontally_name() -> &'static str {
     tr("左右反転", "Flip horizontally")
@@ -91,9 +100,9 @@ fn quarter_svg() -> Vec<u8> {
     .into_bytes()
 }
 
-fn quarter_file(dir: &TempDir, kind: Kind) -> PathBuf {
-    let (x, y, width, height) = FRAME;
-    let place = format!(r#""x": {x}, "y": {y}, "width": {width}, "height": {height}"#);
+fn quarter_file(dir: &TempDir, kind: Kind, extra: &str) -> PathBuf {
+    let (x, y, width, height) = OFF_FRAME;
+    let place = format!(r#""x": {x}, "y": {y}, "width": {width}, "height": {height}{extra}"#);
     let (object, file) = match kind {
         Kind::Image => (
             format!(
@@ -129,6 +138,47 @@ fn quarter_colors(runner: &mut TestingRunner) -> Vec<Color> {
         .collect()
 }
 
+fn png_quarter_colors(picture: &Picture) -> Vec<Color> {
+    QUARTERS.iter().map(|point| picture.at(*point)).collect()
+}
+
+fn mirrored(plain: (f32, f32, f32, f32), horizontal: bool, vertical: bool) -> (f32, f32, f32, f32) {
+    let (left, top, right, bottom) = plain;
+    let (left, right) = if horizontal {
+        (2. * TEXT_CENTER.0 - right, 2. * TEXT_CENTER.0 - left)
+    } else {
+        (left, right)
+    };
+    let (top, bottom) = if vertical {
+        (2. * TEXT_CENTER.1 - bottom, 2. * TEXT_CENTER.1 - top)
+    } else {
+        (top, bottom)
+    };
+    (left, top, right, bottom)
+}
+
+fn assert_box_close(actual: (f32, f32, f32, f32), expected: (f32, f32, f32, f32), case: &str) {
+    let close = [
+        (actual.0, expected.0),
+        (actual.1, expected.1),
+        (actual.2, expected.2),
+        (actual.3, expected.3),
+    ]
+    .iter()
+    .all(|(a, e)| (a - e).abs() < 3.);
+    assert!(close, "{case}: {actual:?} is not {expected:?}");
+}
+
+fn press_flip_and_check(runner: &mut TestingRunner, case: &str) {
+    click_item(runner, 0);
+    press_toggle(runner, flip_horizontally_name());
+    let mirrored = [TOP_RIGHT, TOP_LEFT, BOTTOM_RIGHT, BOTTOM_LEFT];
+    assert_colors(&quarter_colors(runner), mirrored, case);
+    press_toggle(runner, flip_vertically_name());
+    let both = [BOTTOM_RIGHT, BOTTOM_LEFT, TOP_RIGHT, TOP_LEFT];
+    assert_colors(&quarter_colors(runner), both, case);
+}
+
 fn assert_colors(actual: &[Color], expected: [Color; 4], case: &str) {
     let close = actual
         .iter()
@@ -146,7 +196,7 @@ fn ink_box(picture: &Picture) -> (f32, f32, f32, f32) {
 fn flip_toggles_sit_at_the_right_end_of_the_size_block_in_two_rows() {
     in_each_language(|| {
         let dir = TempDir::new().unwrap();
-        let file = quarter_file(&dir, Kind::Image);
+        let file = quarter_file(&dir, Kind::Image, "");
         let mut runner = opened(&dir, file, &FakeDialog::default());
         click_item(&mut runner, 0);
 
@@ -218,7 +268,7 @@ fn pressing_the_flip_toggles_mirrors_the_picture_on_the_sheet() {
     for kind in [Kind::Image, Kind::Drawing] {
         let case = format!("{kind:?}");
         let dir = TempDir::new().unwrap();
-        let file = quarter_file(&dir, kind);
+        let file = quarter_file(&dir, kind, "");
         let mut runner = opened(&dir, file, &FakeDialog::default());
         click_item(&mut runner, 0);
         let plain = [TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT];
@@ -242,7 +292,7 @@ fn pressing_the_flip_toggles_mirrors_the_picture_on_the_sheet() {
     }
 }
 
-// 反転したテキストは、枠の中で鏡に映したように描かれる。左上にある文字は、左右反転で右の端へ、上下反転で下の端へ移る。
+// 反転したテキストは、枠の中心で鏡に映したように描かれる。枠の中心は台紙の中心から外れている。文字の範囲は、左右反転で左右が、上下反転で上下が、枠の中心について入れ替わる。
 #[test]
 fn flipped_text_is_drawn_mirrored_in_its_frame() {
     let ink_of = |extra: &str| {
@@ -254,60 +304,84 @@ fn flipped_text_is_drawn_mirrored_in_its_frame() {
     let vertical = ink_of(r#", "flip_vertical": true"#);
 
     assert!(
-        plain.0 < 120. && plain.2 < 300. && plain.1 < 130.,
+        plain.0 < 60. && plain.1 < 90. && plain.3 < 140.,
         "{plain:?}"
     );
-    assert!(
-        (horizontal.0 - (600. - plain.2)).abs() < 3.,
-        "{horizontal:?} {plain:?}"
-    );
-    assert!(
-        (horizontal.2 - (600. - plain.0)).abs() < 3.,
-        "{horizontal:?} {plain:?}"
-    );
-    assert!(
-        (vertical.1 - (400. - plain.3)).abs() < 3.,
-        "{vertical:?} {plain:?}"
-    );
-    assert!(
-        (vertical.3 - (400. - plain.1)).abs() < 3.,
-        "{vertical:?} {plain:?}"
-    );
+    assert_box_close(horizontal, mirrored(plain, true, false), "horizontal");
+    assert_box_close(vertical, mirrored(plain, false, true), "vertical");
 }
 
-// 左右反転して90度回した画像と描画オブジェクトは、先に鏡に映してから回して描かれる。絵の右の半分が上に来る。
+// 左右反転して90度回した画像と描画オブジェクトは、先に枠の中心で鏡に映してから回して描かれる。枠の中心は台紙の中心から外れている。絵の右の半分が上に来る。
 #[test]
 fn flipped_and_turned_picture_is_mirrored_before_it_turns() {
     for kind in [Kind::Image, Kind::Drawing] {
         let dir = TempDir::new().unwrap();
         let extra = r#", "rotation": 90, "flip_horizontal": true"#;
-        let file = two_color_file(&dir, kind, FRAME, extra);
+        let file = two_color_file(&dir, kind, OFF_FRAME, extra);
 
         let picture = Picture::of_sheet(&dir, file);
 
         let case = format!("{kind:?}");
-        picture.assert_at(TURNED_TOP, RIGHT, &case);
-        picture.assert_at(TURNED_BOTTOM, LEFT, &case);
+        picture.assert_at(OFF_TURNED_TOP, RIGHT, &case);
+        picture.assert_at(OFF_TURNED_BOTTOM, LEFT, &case);
     }
 }
 
-// 書き出したPNGでも、反転したオブジェクトは鏡に映して描かれる。画像、描画オブジェクト、テキストのどれも同じである。
+// 書き出したPNGでも、反転したオブジェクトは枠の中心で鏡に映して描かれる。左右と上下の両方に反転した画像と描画オブジェクトは、4つの区画が対角に入れ替わる。テキストの文字の範囲も、枠の中心について入れ替わる。
 #[test]
 fn flipped_objects_are_mirrored_in_the_exported_png() {
     for kind in [Kind::Image, Kind::Drawing] {
         let dir = TempDir::new().unwrap();
-        let file = two_color_file(&dir, kind, FRAME, r#", "flip_horizontal": true"#);
+        let extra = r#", "flip_horizontal": true, "flip_vertical": true"#;
+        let file = quarter_file(&dir, kind, extra);
 
         let picture = Picture::of_png(&dir, file);
 
-        let case = format!("{kind:?}");
-        picture.assert_at(FRAME_LEFT, RIGHT, &case);
-        picture.assert_at(FRAME_RIGHT, LEFT, &case);
+        let both = [BOTTOM_RIGHT, BOTTOM_LEFT, TOP_RIGHT, TOP_LEFT];
+        assert_colors(&png_quarter_colors(&picture), both, &format!("{kind:?}"));
     }
-    let dir = TempDir::new().unwrap();
-    let file = text_file(&dir, TEXT_FRAME, r#", "flip_vertical": true"#);
-    let text = ink_box(&Picture::of_png(&dir, file));
-    assert!(text.1 > 200. && text.3 > 280., "{text:?}");
+    let ink_of = |extra: &str| {
+        let dir = TempDir::new().unwrap();
+        ink_box(&Picture::of_png(&dir, text_file(&dir, TEXT_FRAME, extra)))
+    };
+    let plain = ink_of("");
+    let horizontal = ink_of(r#", "flip_horizontal": true"#);
+    let vertical = ink_of(r#", "flip_vertical": true"#);
+    assert_box_close(horizontal, mirrored(plain, true, false), "horizontal");
+    assert_box_close(vertical, mirrored(plain, false, true), "vertical");
+}
+
+// 台紙を125%で表示していても、反転のトグルを押した画像と描画オブジェクトは、枠の中で鏡に映して描かれる。枠の角の近くの色で確かめる。
+#[test]
+fn flipped_picture_is_mirrored_in_its_frame_at_another_zoom() {
+    for kind in [Kind::Image, Kind::Drawing] {
+        let dir = TempDir::new().unwrap();
+        let file = quarter_file(&dir, kind, "");
+        let mut runner = opened(&dir, file, &FakeDialog::default());
+        press_with_shortcut_key(&mut runner, "+");
+        assert!(has_label(&runner, "125%"));
+
+        press_flip_and_check(&mut runner, &format!("{kind:?}"));
+    }
+}
+
+// 画面の倍率が1.5でも、反転のトグルを押した画像と描画オブジェクトは、枠の中で鏡に映して描かれる。枠の角の近くの色で確かめる。
+#[test]
+fn flipped_picture_is_mirrored_in_its_frame_on_a_scaled_display() {
+    for kind in [Kind::Image, Kind::Drawing] {
+        let dir = TempDir::new().unwrap();
+        let dialog = FakeDialog::opening(quarter_file(&dir, kind, ""));
+        let mut runner = show_sheet_with_dialogs(
+            dir.path(),
+            (1024. * DISPLAY_SCALE, 768. * DISPLAY_SCALE),
+            (600, 400),
+            f64::from(DISPLAY_SCALE),
+            dialog.dialogs(),
+        );
+        press_open(&mut runner);
+
+        press_flip_and_check(&mut runner, &format!("{kind:?}"));
+    }
 }
 
 // 反転のトグルにマウスを乗せると、トグルの名前が出る。名前はウィンドウの中に収まる。日本語と英語で確かめる。
@@ -316,7 +390,7 @@ fn hovering_a_flip_toggle_shows_its_name_inside_the_window() {
     in_each_language(|| {
         for name in [flip_horizontally_name(), flip_vertically_name()] {
             let dir = TempDir::new().unwrap();
-            let file = quarter_file(&dir, Kind::Image);
+            let file = quarter_file(&dir, Kind::Image, "");
             let mut runner = opened(&dir, file, &FakeDialog::default());
             click_item(&mut runner, 0);
             let window = toolbar_area(&runner);

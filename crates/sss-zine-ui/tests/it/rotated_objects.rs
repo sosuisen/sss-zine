@@ -17,10 +17,10 @@ pub(super) const RIGHT: Color = [40, 40, 230];
 // The frame is 200x40 with its center at (300, 170). Turned by 90 degrees, it covers x 280..320
 // and y 70..270, and its left half comes to the top.
 pub(super) const FRAME: (i32, i32, u32, u32) = (200, 150, 200, 40);
-pub(super) const TURNED_TOP: (f32, f32) = (300., 100.);
-pub(super) const TURNED_BOTTOM: (f32, f32) = (300., 240.);
-pub(super) const FRAME_LEFT: (f32, f32) = (220., 170.);
-pub(super) const FRAME_RIGHT: (f32, f32) = (380., 170.);
+const TURNED_TOP: (f32, f32) = (300., 100.);
+const TURNED_BOTTOM: (f32, f32) = (300., 240.);
+const FRAME_LEFT: (f32, f32) = (220., 170.);
+const FRAME_RIGHT: (f32, f32) = (380., 170.);
 const SHEET: (u32, u32) = (600, 400);
 pub(super) const INK: Color = [0, 0, 0];
 const SHADOW: Color = [0, 0, 255];
@@ -225,7 +225,7 @@ impl Picture {
         })
     }
 
-    fn at(&self, (x, y): (f32, f32)) -> Color {
+    pub(super) fn at(&self, (x, y): (f32, f32)) -> Color {
         self.pixels
             .get_pixel(
                 (x * self.scale + self.origin.0) as u32,
