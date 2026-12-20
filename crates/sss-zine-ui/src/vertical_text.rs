@@ -1,30 +1,26 @@
 use std::{any::Any, borrow::Cow, cell::RefCell, rc::Rc};
 
-use freya::{
-    prelude::*,
-    torin::prelude::{PostMeasure, Size2D},
-};
+use freya::{prelude::*, torin::prelude::Size2D};
 use freya_core::{
     data::{AccessibilityData, EffectData, LayoutData, StyleState, TextStyleData},
-    element::{
-        ClipContext, ElementExt, EventHandlers, EventMeasurementContext, LayoutContext,
-        PostMeasureContext, RenderContext,
-    },
+    element::{ElementExt, EventHandlers, EventMeasurementContext, LayoutContext, RenderContext},
     layers::Layer,
-    node_id::NodeId,
     tree::DiffModifies,
 };
 use skia_safe::{
     BlurStyle, Color as SkColor, Font, FontStyle, GlyphId, MaskFilter, Paint, Point, RSXform,
     font_style::{Slant, Weight, Width},
-    textlayout::{FontCollection, ParagraphBuilder, ParagraphStyle, TextStyle},
+    textlayout::{
+        FontCollection, ParagraphBuilder, ParagraphStyle, RectHeightStyle, RectWidthStyle,
+        TextStyle, paragraph::VisitorInfo,
+    },
 };
-use sss_zine_core::TextObject;
+use sss_zine_core::{ObjectId, TextObject};
 
 use crate::{
     objects::shadow_of,
     rgb::color_of,
-    vertical_layout::{Geometry, Placer},
+    vertical_layout::{Caret, Geometry, Placer},
 };
 
 const HIGHLIGHT: SkColor = SkColor::from_argb(128, 87, 108, 188);
@@ -104,13 +100,49 @@ struct Shaped {
     font: Font,
     glyphs: Vec<GlyphId>,
     starts: Vec<u32>,
+    xs: Vec<f32>,
+    advances: Vec<f32>,
+}
+
+struct ShapedLine {
+    pitch: f32,
+    runs: Vec<Shaped>,
+    trailing: Vec<(usize, f32)>,
+}
+
+fn advances_of(info: &VisitorInfo) -> (Vec<f32>, Vec<f32>) {
+    let xs: Vec<f32> = info.positions().iter().map(|point| point.x).collect();
+    let first = xs.first().copied().unwrap_or(0.);
+    let ends = xs.iter().skip(1).copied().chain([first + info.advance_x()]);
+    let advances = xs.iter().zip(ends).map(|(x, end)| end - x).collect();
+    (xs, advances)
+}
+
+fn trailing_widths(
+    line: &str,
+    covered: usize,
+    paragraph: &skia_safe::textlayout::Paragraph,
+) -> Vec<(usize, f32)> {
+    line.char_indices()
+        .filter(|(start, _)| *start >= covered)
+        .map(|(start, character)| {
+            let from = utf16_len(&line[..start]);
+            let to = from + character.len_utf16();
+            let width = paragraph
+                .get_rects_for_range(from..to, RectHeightStyle::Tight, RectWidthStyle::Tight)
+                .iter()
+                .map(|text_box| text_box.rect.width())
+                .sum();
+            (start, width)
+        })
+        .collect()
 }
 
 fn shape_line(
     line: &str,
     (upright, sideways): (&TextStyle, &TextStyle),
     collection: &FontCollection,
-) -> (f32, Vec<Shaped>) {
+) -> ShapedLine {
     let mut paragraph_style = ParagraphStyle::new();
     paragraph_style.set_text_style(upright);
     let mut builder = ParagraphBuilder::new(&paragraph_style, collection.clone());
@@ -127,17 +159,101 @@ fn shape_line(
     }
     let mut paragraph = builder.build();
     paragraph.layout(f32::MAX);
-    let mut shaped = Vec::new();
+    let mut runs = Vec::new();
     paragraph.visit(|_, info| {
         if let Some(info) = info {
-            shaped.push(Shaped {
+            let (xs, advances) = advances_of(info);
+            runs.push(Shaped {
                 font: info.font().clone(),
                 glyphs: info.glyphs().to_vec(),
                 starts: info.utf8_starts().to_vec(),
+                xs,
+                advances,
             });
         }
     });
-    (paragraph.height(), shaped)
+    let covered = runs
+        .iter()
+        .flat_map(|run| run.starts.iter().take(run.glyphs.len()))
+        .map(|start| {
+            let start = *start as usize;
+            start + line[start..].chars().next().map_or(0, char::len_utf8)
+        })
+        .max()
+        .unwrap_or(0);
+    let trailing = trailing_widths(line, covered, &paragraph);
+    ShapedLine {
+        pitch: paragraph.height(),
+        runs,
+        trailing,
+    }
+}
+
+struct Attached {
+    place: RSXform,
+    x: f32,
+}
+
+fn shifted(base: &Attached, x: f32) -> RSXform {
+    let offset = x - base.x;
+    RSXform::new(
+        base.place.scos,
+        base.place.ssin,
+        (
+            base.place.tx + offset * base.place.scos,
+            base.place.ty + offset * base.place.ssin,
+        ),
+    )
+}
+
+struct LineCursor<'a> {
+    line: &'a str,
+    line_start: usize,
+    byte: usize,
+    utf16: usize,
+}
+
+impl LineCursor<'_> {
+    fn index_of(&mut self, start: usize) -> usize {
+        if start >= self.byte {
+            self.utf16 += utf16_len(&self.line[self.byte..start]);
+        } else {
+            self.utf16 = utf16_len(&self.line[..start]);
+        }
+        self.byte = start;
+        self.line_start + self.utf16
+    }
+}
+
+fn place_run(
+    run: Shaped,
+    placer: &mut Placer,
+    cursor: &mut LineCursor,
+    base: &mut Option<Attached>,
+) -> PlacedRun {
+    let mut widths = vec![0.; run.glyphs.len()];
+    run.font.get_widths(&run.glyphs, &mut widths);
+    let places = (0..run.glyphs.len())
+        .map(|glyph| {
+            let start = (run.starts[glyph] as usize).min(cursor.line.len());
+            let x = run.xs[glyph];
+            let character = cursor.line[start..].chars().next();
+            let is_zero_width =
+                run.advances[glyph].abs() < 0.01 && !character.is_some_and(char::is_whitespace);
+            if let Some(attached) = base.as_ref().filter(|_| is_zero_width) {
+                return shifted(attached, x);
+            }
+            let index = cursor.index_of(start);
+            let place = placer.place(widths[glyph], character.is_some_and(is_sideways), index);
+            *base = Some(Attached { place, x });
+            place
+        })
+        .collect();
+    PlacedRun {
+        font: run.font,
+        glyphs: run.glyphs,
+        places,
+    }
 }
 
 fn lay_out(
@@ -158,29 +274,25 @@ fn lay_out(
     let mut runs = Vec::new();
     let mut line_start = 0;
     for line in style.text.split('\n') {
-        let (pitch, shaped) = shape_line(line, (&upright, &sideways), collection);
+        let shaped = shape_line(line, (&upright, &sideways), collection);
         placer.start_line(
             line_start,
-            style.line_height.map_or(pitch, |height| em * height),
+            style.line_height.map_or(shaped.pitch, |height| em * height),
         );
-        for run in shaped {
-            let mut widths = vec![0.; run.glyphs.len()];
-            run.font.get_widths(&run.glyphs, &mut widths);
-            let places = widths
-                .iter()
-                .zip(&run.starts)
-                .map(|(width, start)| {
-                    let start = (*start as usize).min(line.len());
-                    let character = line.get(start..).and_then(|rest| rest.chars().next());
-                    let index = line_start + utf16_len(line.get(..start).unwrap_or(line));
-                    placer.place(*width, character.is_some_and(is_sideways), index)
-                })
-                .collect();
-            runs.push(PlacedRun {
-                font: run.font,
-                glyphs: run.glyphs,
-                places,
-            });
+        let mut cursor = LineCursor {
+            line,
+            line_start,
+            byte: 0,
+            utf16: 0,
+        };
+        let mut base = None;
+        for run in shaped.runs {
+            runs.push(place_run(run, &mut placer, &mut cursor, &mut base));
+        }
+        for (start, width) in shaped.trailing {
+            let character = line[start..].chars().next();
+            let index = cursor.index_of(start);
+            placer.place(width, character.is_some_and(is_sideways), index);
         }
         line_start += utf16_len(line);
         placer.end_line(line_start);
@@ -212,12 +324,13 @@ fn shadow_paint(shadow: &TextShadow, scale_factor: f32) -> Paint {
 
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub(crate) struct Marks {
-    pub(crate) caret: Option<usize>,
+    pub(crate) caret: Option<Caret>,
     pub(crate) selection: Option<(usize, usize)>,
     pub(crate) composing: Option<(usize, usize)>,
 }
 
 pub(crate) struct VerticalLaidOut {
+    pub(crate) id: ObjectId,
     pub(crate) text: String,
     pub(crate) geometry: Geometry,
     pub(crate) scale_factor: f32,
@@ -225,12 +338,17 @@ pub(crate) struct VerticalLaidOut {
 
 pub(crate) type VerticalHolder = Rc<RefCell<Option<VerticalLaidOut>>>;
 
+struct LaidOut {
+    runs: Vec<PlacedRun>,
+    geometry: Geometry,
+}
+
 struct VerticalText {
     inner: Rc<dyn ElementExt>,
     style: VerticalStyle,
     marks: Marks,
-    holder: Option<VerticalHolder>,
-    laid_out: RefCell<(Vec<PlacedRun>, Geometry)>,
+    holder: Option<(VerticalHolder, ObjectId)>,
+    laid_out: RefCell<Rc<LaidOut>>,
 }
 
 pub(crate) fn with_vertical_text(frame: Rect, object: &TextObject, scale: f32) -> Element {
@@ -245,7 +363,7 @@ pub(crate) fn with_vertical_text(frame: Rect, object: &TextObject, scale: f32) -
 pub(crate) fn with_vertical_editor(
     frame: Rect,
     (object, text): (&TextObject, String),
-    (marks, holder): (Marks, VerticalHolder),
+    (marks, holder): (Marks, (VerticalHolder, ObjectId)),
     scale: f32,
 ) -> Element {
     let style = VerticalStyle {
@@ -259,7 +377,7 @@ fn wrap(
     frame: Rect,
     style: VerticalStyle,
     marks: Marks,
-    holder: Option<VerticalHolder>,
+    holder: Option<(VerticalHolder, ObjectId)>,
 ) -> Element {
     match frame.into_element() {
         Element::Element {
@@ -273,7 +391,10 @@ fn wrap(
                 style,
                 marks,
                 holder,
-                laid_out: RefCell::default(),
+                laid_out: RefCell::new(Rc::new(LaidOut {
+                    runs: Vec::new(),
+                    geometry: Geometry::default(),
+                })),
             }),
             elements,
         },
@@ -322,7 +443,16 @@ impl ElementExt for VerticalText {
         let Some(other) = Self::of(other) else {
             return DiffModifies::all();
         };
-        self.inner.diff(&other.inner) | DiffModifies::LAYOUT | DiffModifies::STYLE
+        let inner = self.inner.diff(&other.inner);
+        if self.style != other.style {
+            return inner | DiffModifies::LAYOUT | DiffModifies::STYLE;
+        }
+        *self.laid_out.borrow_mut() = other.laid_out.borrow().clone();
+        if self.marks == other.marks {
+            inner
+        } else {
+            inner | DiffModifies::STYLE
+        }
     }
 
     fn layout(&'_ self) -> Cow<'_, LayoutData> {
@@ -364,14 +494,15 @@ impl ElementExt for VerticalText {
             &families,
             (scale_factor, frame),
         );
-        if let Some(holder) = &self.holder {
+        if let Some((holder, id)) = &self.holder {
             *holder.borrow_mut() = Some(VerticalLaidOut {
+                id: *id,
                 text: self.style.text.clone(),
                 geometry: geometry.clone(),
                 scale_factor,
             });
         }
-        *self.laid_out.borrow_mut() = (runs, geometry);
+        *self.laid_out.borrow_mut() = Rc::new(LaidOut { runs, geometry });
         Some((frame, Rc::new(())))
     }
 
@@ -383,27 +514,15 @@ impl ElementExt for VerticalText {
         self.inner.should_measure_inner_children()
     }
 
-    fn needs_post_measure(&self) -> bool {
-        self.inner.needs_post_measure()
-    }
-
-    fn post_measure(&self, context: PostMeasureContext) -> PostMeasure<NodeId> {
-        self.inner.post_measure(context)
-    }
-
     fn is_point_inside(&self, context: EventMeasurementContext) -> bool {
         self.inner.is_point_inside(context)
-    }
-
-    fn clip(&self, context: ClipContext) {
-        self.inner.clip(context);
     }
 
     fn render(&self, context: RenderContext) {
         let area = context.layout_node.visible_area();
         let origin = Point::new(area.min_x(), area.min_y());
-        let laid_out = self.laid_out.borrow();
-        let (runs, geometry) = (&laid_out.0, &laid_out.1);
+        let laid_out = self.laid_out.borrow().clone();
+        let (runs, geometry) = (&laid_out.runs, &laid_out.geometry);
         let scale_factor = context.scale_factor as f32;
         if let Some(selection) = self.marks.selection {
             let boxes = geometry.selection_boxes(selection);

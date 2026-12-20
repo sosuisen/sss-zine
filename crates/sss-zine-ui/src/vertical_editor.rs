@@ -3,7 +3,7 @@ use freya::{
     text_edit::{TextEditor, TextSelection},
 };
 
-use crate::vertical_layout::Geometry;
+use crate::vertical_layout::{Caret, Geometry};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) struct VerticalPress {
@@ -19,52 +19,47 @@ pub(crate) fn reading_order_key(key: &Key) -> Option<Key> {
     }
 }
 
-fn target(
-    editor: &impl TextEditor,
-    key: &Key,
-    modifiers: Modifiers,
-    geometry: &Geometry,
-) -> Option<usize> {
-    let position = editor.cursor_pos();
-    let column = geometry.column_of(position);
+fn target(key: &Key, modifiers: Modifiers, geometry: &Geometry, caret: Caret) -> Option<Caret> {
+    let column = geometry.column_of(caret);
     let last = geometry.columns.len().checked_sub(1)?;
-    let y = geometry.caret_y(position);
+    let y = geometry.caret_y(caret);
+    let is_whole_text = modifiers.contains(Modifiers::ctrl_or_meta());
     match key {
         Key::Named(NamedKey::ArrowLeft) if column < last => Some(geometry.index_in(column + 1, y)),
-        Key::Named(NamedKey::ArrowLeft) => Some(editor.len_utf16_cu()),
+        Key::Named(NamedKey::ArrowLeft) => Some(Caret::at(geometry.columns[last].last)),
         Key::Named(NamedKey::ArrowRight) if column > 0 => Some(geometry.index_in(column - 1, y)),
-        Key::Named(NamedKey::ArrowRight) => Some(0),
-        Key::Named(NamedKey::Home) if !modifiers.contains(Modifiers::ctrl_or_meta()) => {
-            Some(geometry.columns[column].first)
+        Key::Named(NamedKey::ArrowRight) => Some(Caret::at(0)),
+        Key::Named(NamedKey::Home) if !is_whole_text => {
+            Some(Caret::at(geometry.columns[column].first))
         }
-        Key::Named(NamedKey::End) if !modifiers.contains(Modifiers::ctrl_or_meta()) => {
-            Some(geometry.columns[column].last)
-        }
+        Key::Named(NamedKey::End) if !is_whole_text => Some(Caret {
+            index: geometry.columns[column].last,
+            is_upstream: true,
+        }),
         _ => None,
     }
 }
 
 pub(crate) fn move_across(
     editor: &mut impl TextEditor,
-    key: &Key,
-    modifiers: Modifiers,
+    (key, modifiers): (&Key, Modifiers),
     geometry: &Geometry,
-) -> bool {
-    let Some(position) = target(editor, key, modifiers, geometry) else {
-        return false;
-    };
+    caret: Caret,
+) -> Option<Caret> {
+    let moved = target(key, modifiers, geometry, caret)?;
     let is_extending = modifiers.contains(Modifiers::SHIFT);
-    let had_selection = editor.get_selection().is_some();
+    let is_arrow = matches!(key, Key::Named(NamedKey::ArrowLeft | NamedKey::ArrowRight));
+    let keeps_place = !is_extending && is_arrow && editor.get_selection().is_some();
     if is_extending {
         editor.selection_mut().set_as_range();
     } else {
         editor.selection_mut().set_as_cursor();
     }
-    if is_extending || !had_selection {
-        let position = position.min(editor.len_utf16_cu());
-        editor.selection_mut().move_to(position);
+    if keeps_place {
+        return Some(Caret::at(editor.cursor_pos()));
     }
-    true
+    editor.selection_mut().move_to(moved.index);
+    Some(moved)
 }
 
 pub(crate) fn press(
@@ -95,9 +90,8 @@ pub(crate) fn drag(
 ) {
     EventsCombos::<()>::moved(location);
     let (start, end) = press.anchor;
-    let selection = match press.kind {
+    *editor.selection_mut() = match press.kind {
         PressEventType::Single => TextSelection::new_range((start, index)),
-        PressEventType::Quadruple => TextSelection::new_range(press.anchor),
         _ if (start..=end).contains(&index) => TextSelection::new_range(press.anchor),
         kind => {
             let (word_start, word_end) = if kind == PressEventType::Double {
@@ -112,7 +106,4 @@ pub(crate) fn drag(
             }
         }
     };
-    if *editor.selection() != selection {
-        *editor.selection_mut() = selection;
-    }
 }
