@@ -42,6 +42,15 @@ pub enum WritingMode {
     VerticalRl,
 }
 
+impl WritingMode {
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::HorizontalTb => "horizontal-tb",
+            Self::VerticalRl => "vertical-rl",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) struct TextFormat {
     pub(crate) bold: bool,
