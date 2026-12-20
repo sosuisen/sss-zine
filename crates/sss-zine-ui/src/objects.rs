@@ -123,7 +123,7 @@ pub(crate) fn text_frame(object: &TextObject, scale: f32, layer: i16) -> Paragra
         })
 }
 
-fn shadow_of(shadow: CoreShadow, font_size: f32) -> TextShadow {
+pub(crate) fn shadow_of(shadow: CoreShadow, font_size: f32) -> TextShadow {
     let percent = |value: i32| value as f32 * font_size / 100.;
     TextShadow::new(
         color_of(shadow.color()),

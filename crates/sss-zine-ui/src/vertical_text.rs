@@ -15,13 +15,13 @@ use freya_core::{
     tree::DiffModifies,
 };
 use skia_safe::{
-    Color as SkColor, Font, FontStyle, GlyphId, Paint, Point, RSXform,
+    BlurStyle, Color as SkColor, Font, FontStyle, GlyphId, MaskFilter, Paint, Point, RSXform,
     font_style::{Slant, Weight, Width},
     textlayout::{FontCollection, ParagraphBuilder, ParagraphStyle, TextStyle},
 };
 use sss_zine_core::TextObject;
 
-use crate::rgb::color_of;
+use crate::{objects::shadow_of, rgb::color_of};
 
 const BASELINE_FROM_TOP: f32 = 0.88;
 
@@ -35,6 +35,7 @@ struct VerticalStyle {
     is_italic: bool,
     letter_spacing: f32,
     line_height: Option<f32>,
+    shadow: Option<TextShadow>,
 }
 
 impl VerticalStyle {
@@ -54,6 +55,10 @@ impl VerticalStyle {
                 .line_height()
                 .get()
                 .map(|percent| percent as f32 / 100.),
+            shadow: object
+                .shadow()
+                .is_on()
+                .then(|| shadow_of(object.shadow(), object.font_size() as f32 * scale)),
         }
     }
 
@@ -213,19 +218,21 @@ fn lay_out(
     runs
 }
 
-fn paint_runs(canvas: &skia_safe::Canvas, runs: &[PlacedRun], origin: Point, color: SkColor) {
+fn paint_runs(canvas: &skia_safe::Canvas, runs: &[PlacedRun], origin: Point, paint: &Paint) {
+    for run in runs {
+        canvas.draw_glyphs_at(&run.glyphs, run.places.as_slice(), origin, &run.font, paint);
+    }
+}
+
+fn shadow_paint(shadow: &TextShadow, scale_factor: f32) -> Paint {
     let mut paint = Paint::default();
     paint.set_anti_alias(true);
-    paint.set_color(color);
-    for run in runs {
-        canvas.draw_glyphs_at(
-            &run.glyphs,
-            run.places.as_slice(),
-            origin,
-            &run.font,
-            &paint,
-        );
+    paint.set_color(SkColor::from(shadow.color));
+    let sigma = shadow.blur_sigma as f32 * scale_factor;
+    if sigma > 0. {
+        paint.set_mask_filter(MaskFilter::blur(BlurStyle::Normal, sigma, false));
     }
+    paint
 }
 
 struct VerticalText {
@@ -339,12 +346,21 @@ impl ElementExt for VerticalText {
 
     fn render(&self, context: RenderContext) {
         let area = context.layout_node.visible_area();
-        paint_runs(
-            context.canvas,
-            &self.laid_out.borrow(),
-            Point::new(area.min_x(), area.min_y()),
-            self.style.color,
-        );
+        let origin = Point::new(area.min_x(), area.min_y());
+        let runs = self.laid_out.borrow();
+        let scale_factor = context.scale_factor as f32;
+        if let Some(shadow) = &self.style.shadow {
+            let offset = Point::new(
+                shadow.offset.0 * scale_factor,
+                shadow.offset.1 * scale_factor,
+            );
+            let paint = shadow_paint(shadow, scale_factor);
+            paint_runs(context.canvas, &runs, origin + offset, &paint);
+        }
+        let mut paint = Paint::default();
+        paint.set_anti_alias(true);
+        paint.set_color(self.style.color);
+        paint_runs(context.canvas, &runs, origin, &paint);
     }
 
     fn finish_accessibility(&self, builder: &mut accesskit::Node) {
