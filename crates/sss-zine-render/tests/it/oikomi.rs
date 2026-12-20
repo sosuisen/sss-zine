@@ -19,7 +19,7 @@ fn text_in(width: i64, text: &str) -> TextObject {
 fn lines_and_boxes(object: &TextObject) -> (Vec<Ends>, Vec<Span>) {
     let resources = test_font_resources();
     let layout = resources.text_layout(object, 1.);
-    let geometry = layout.horizontal().unwrap();
+    let geometry = layout.geometry();
     let lines = (0..geometry.line_count())
         .map(|line| geometry.line_ends(line))
         .collect();
@@ -206,15 +206,15 @@ fn column_in(height: i64, text: &str) -> TextObject {
 fn columns_and_boxes(object: &TextObject) -> (Vec<Ends>, Vec<Span>) {
     let resources = test_font_resources();
     let layout = resources.text_layout(object, 1.);
-    let geometry = layout.vertical().unwrap();
-    let columns = (0..geometry.column_count())
-        .map(|column| geometry.column_ends(column))
+    let geometry = layout.geometry();
+    let columns = (0..geometry.line_count())
+        .map(|column| geometry.line_ends(column))
         .collect();
     let end = object.text().encode_utf16().count();
     let boxes = geometry.cell_boxes((0, end));
     (
         columns,
-        boxes.iter().map(|edges| (edges.1, edges.2)).collect(),
+        boxes.iter().map(|edges| (edges.1, edges.3)).collect(),
     )
 }
 

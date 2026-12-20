@@ -470,9 +470,7 @@ fn skia_places(sample: &Sample) -> HashMap<usize, Placed> {
 fn own_places(sample: &Sample) -> HashMap<usize, Placed> {
     let resources = Resources::with_system_fonts();
     let layout = resources.text_layout(&sample.text_object(), sample.scale);
-    let geometry = layout
-        .horizontal()
-        .expect("the measured sample is horizontal");
+    let geometry = layout.geometry();
     let mut places = HashMap::new();
     for line in 0..geometry.line_count() {
         let (first, last) = geometry.line_ends(line);

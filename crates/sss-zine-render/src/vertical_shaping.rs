@@ -4,10 +4,11 @@ use skia_safe::{
 };
 
 use crate::{
+    geometry::Geometry,
     line_break::{Blank, Unit, blank_side, break_lines, is_kept_together},
     shaping::{LineCursor, Shaped, shape_line, utf16_len},
     text::TextSpec,
-    vertical::{BASELINE_FROM_TOP, Geometry, Placer, Step},
+    vertical::{BASELINE_FROM_TOP, Placer, Step},
 };
 
 fn is_sideways(character: char) -> bool {

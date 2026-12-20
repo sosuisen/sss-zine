@@ -38,7 +38,7 @@ fn boxes_of(object: &TextObject) -> Vec<CellBox> {
     let resources = test_font_resources();
     let layout = resources.text_layout(object, 1.);
     let end = object.text().encode_utf16().count();
-    layout.horizontal().unwrap().cell_boxes((0, end))
+    layout.geometry().cell_boxes((0, end))
 }
 
 fn assert_boxes(actual: &[CellBox], expected: &[CellBox]) {
@@ -70,7 +70,7 @@ fn japanese_characters_wrap_one_by_one_and_have_boxes_of_their_advance() {
 fn lines_of(object: &TextObject) -> Vec<(usize, usize)> {
     let resources = test_font_resources();
     let layout = resources.text_layout(object, 1.);
-    let geometry = layout.horizontal().unwrap();
+    let geometry = layout.geometry();
     (0..geometry.line_count())
         .map(|line| geometry.line_ends(line))
         .collect()
@@ -198,7 +198,7 @@ fn layout_at_a_scale_rounds_the_line_height_after_scaling() {
     let resources = test_font_resources();
 
     let layout = resources.text_layout(&text_in(100, "あい"), 2.);
-    let boxes = layout.horizontal().unwrap().cell_boxes((0, 2));
+    let boxes = layout.geometry().cell_boxes((0, 2));
 
     assert_boxes(&boxes, &[(0., 0., 40., 59.), (40., 0., 80., 59.)]);
 }
@@ -217,7 +217,7 @@ fn line_has_a_top_a_baseline_and_a_bottom() {
     let resources = test_font_resources();
 
     let layout = resources.text_layout(&text_in(100, "あ\nい"), 1.);
-    let geometry = layout.horizontal().unwrap();
+    let geometry = layout.geometry();
 
     assert_eq!(geometry.line_edges(0), (0., 22., 30.));
     assert_eq!(geometry.line_edges(1), (30., 52., 60.));

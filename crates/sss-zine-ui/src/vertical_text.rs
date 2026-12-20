@@ -9,10 +9,7 @@ use freya_core::{
 };
 use skia_safe::{Color as SkColor, Paint, Point};
 use sss_zine_document::{ObjectId, TextObject};
-use sss_zine_render::{
-    Resources, TextLayout,
-    vertical::{Caret, Geometry},
-};
+use sss_zine_render::{Caret, Geometry, Resources, TextLayout};
 
 const HIGHLIGHT: SkColor = SkColor::from_argb(128, 87, 108, 188);
 const MARK_THICKNESS: f32 = 2.;
@@ -153,14 +150,12 @@ impl ElementExt for VerticalEditor {
         let layout = self
             .resources
             .text_layout(&self.text, self.scale * scale_factor);
-        if let Some(geometry) = layout.vertical() {
-            *self.holder.borrow_mut() = Some(VerticalLaidOut {
-                id: self.text.id(),
-                text: self.text.text().to_owned(),
-                geometry: geometry.clone(),
-                scale_factor,
-            });
-        }
+        *self.holder.borrow_mut() = Some(VerticalLaidOut {
+            id: self.text.id(),
+            text: self.text.text().to_owned(),
+            geometry: layout.geometry().clone(),
+            scale_factor,
+        });
         *self.laid_out.borrow_mut() = Some(layout);
         Some((*context.area_size, Rc::new(())))
     }
@@ -173,9 +168,7 @@ impl ElementExt for VerticalEditor {
         let Some(layout) = self.laid_out.borrow().clone() else {
             return;
         };
-        let Some(geometry) = layout.vertical() else {
-            return;
-        };
+        let geometry = layout.geometry();
         let area = context.layout_node.visible_area();
         let origin = Point::new(area.min_x(), area.min_y());
         if let Some(selection) = self.marks.selection {
@@ -189,12 +182,13 @@ impl ElementExt for VerticalEditor {
             let boxes: Vec<_> = geometry
                 .cell_boxes(composing)
                 .into_iter()
-                .map(|(x, top, bottom)| (x, top, x + thickness, bottom))
+                .map(|(_, top, right, bottom)| (right, top, right + thickness, bottom))
                 .collect();
             let color = SkColor::from_rgb(color.red(), color.green(), color.blue());
             paint_boxes(context.canvas, origin, &boxes, color);
         }
-        if let Some((left, right, y)) = self.marks.caret.and_then(|caret| geometry.caret_bar(caret))
+        if let Some((left, y, right, _)) =
+            self.marks.caret.and_then(|caret| geometry.caret_bar(caret))
         {
             paint_boxes(
                 context.canvas,

@@ -1,5 +1,3 @@
-//! The places of the characters of a horizontal text.
-
 use std::ops::Range;
 
 use skia_safe::{
@@ -9,6 +7,7 @@ use skia_safe::{
 use sss_zine_document::TextAlign;
 
 use crate::{
+    geometry::{Cell, Geometry, Line},
     line_break::{
         Blank, Unit, blank_side, break_lines, breaks_between, is_ideograph, is_kept_together,
     },
@@ -17,82 +16,6 @@ use crate::{
 };
 
 const WRAP_SLACK: f32 = 1.;
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Cell {
-    start: usize,
-    end: usize,
-    line: usize,
-    left: f32,
-    right: f32,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Line {
-    top: f32,
-    baseline: f32,
-    bottom: f32,
-    first: usize,
-    last: usize,
-}
-
-/// The boxes of the characters and of the lines of a laid out horizontal text.
-///
-/// The lengths are in pixels of the canvas, from the top left corner of the frame of the text.
-/// The places in the text are counted in UTF-16 code units. The lines go from the top.
-#[derive(Clone, Default, Debug)]
-pub struct Geometry {
-    cells: Vec<Cell>,
-    lines: Vec<Line>,
-}
-
-impl Geometry {
-    /// Returns the number of the lines.
-    pub fn line_count(&self) -> usize {
-        self.lines.len()
-    }
-
-    /// Returns the first and the last place of the caret in a line.
-    ///
-    /// # Panics
-    ///
-    /// Panics when the text has no such line.
-    pub fn line_ends(&self, line: usize) -> (usize, usize) {
-        let line = self.lines[line];
-        (line.first, line.last)
-    }
-
-    /// Returns the top, the baseline and the bottom of a line.
-    ///
-    /// # Panics
-    ///
-    /// Panics when the text has no such line.
-    pub fn line_edges(&self, line: usize) -> (f32, f32, f32) {
-        let line = self.lines[line];
-        (line.top, line.baseline, line.bottom)
-    }
-
-    /// Returns the left, top, right and bottom edges of each character between two places.
-    ///
-    /// The left and the right edges are where the character starts and where its advance
-    /// ends, without the space between the characters. The top and the bottom edges are
-    /// those of the line.
-    pub fn cell_boxes(&self, ends: (usize, usize)) -> Vec<(f32, f32, f32, f32)> {
-        let (from, to) = (ends.0.min(ends.1), ends.0.max(ends.1));
-        self.cells
-            .iter()
-            .filter(|cell| cell.start >= from && cell.end <= to && cell.start < cell.end)
-            .filter_map(|cell| {
-                let line = self.lines.get(cell.line)?;
-                Some((cell.left, line.top, cell.right, line.bottom))
-            })
-            .collect()
-    }
-
-    pub(crate) fn height(&self) -> f32 {
-        self.lines.last().map_or(0., |line| line.bottom)
-    }
-}
 
 struct Piece {
     text: Range<usize>,
@@ -317,8 +240,8 @@ impl Builder<'_> {
                     start: cursor.index_of(piece.text.start),
                     end: cursor.index_of(piece.text.end),
                     line,
-                    left: *left,
-                    right: left + piece.advance - squeeze,
+                    from: *left,
+                    to: left + piece.advance - squeeze,
                 });
             }
             let inks: Vec<f32> = lefts
@@ -332,14 +255,25 @@ impl Builder<'_> {
                 })
                 .collect();
             self.add_blobs(shaped, pieces, &inks, self.top + extent.baseline());
+            let bottom = self.top + extent.height();
             self.geometry.lines.push(Line {
-                top: self.top,
+                near: self.top,
+                far: bottom,
                 baseline: self.top + extent.baseline(),
-                bottom: self.top + extent.height(),
+                bar: (self.top, bottom),
+                origin: self.empty_line_origin(),
                 first: cursor.index_of(first),
                 last: cursor.index_of(last),
             });
             self.top += extent.height();
+        }
+    }
+
+    fn empty_line_origin(&self) -> f32 {
+        match self.spec.align {
+            TextAlign::Center => self.limit / 2.,
+            TextAlign::Right => self.limit,
+            TextAlign::Left | TextAlign::Justify => 0.,
         }
     }
 
@@ -419,7 +353,10 @@ pub(crate) fn lay_out(
         empty: Extent::of(&default_font(spec, &style, collection), spec.line_height),
         top: 0.,
         blobs: Vec::new(),
-        geometry: Geometry::default(),
+        geometry: Geometry {
+            em: spec.font_size,
+            ..Geometry::default()
+        },
     };
     let mut line_start = 0;
     for line in spec.text.split('\n') {

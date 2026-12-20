@@ -12,9 +12,9 @@ fn columns_of(height: i64, text: &str) -> Vec<(usize, usize)> {
     );
     let resources = test_font_resources();
     let layout = resources.text_layout(&object, 1.);
-    let geometry = layout.vertical().unwrap();
-    (0..geometry.column_count())
-        .map(|column| geometry.column_ends(column))
+    let geometry = layout.geometry();
+    (0..geometry.line_count())
+        .map(|column| geometry.line_ends(column))
         .collect()
 }
 

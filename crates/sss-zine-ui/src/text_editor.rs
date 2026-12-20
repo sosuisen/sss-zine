@@ -9,7 +9,7 @@ use freya::{
 use sss_zine_core::TextSelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_document::{Object, ObjectId, Rotation, TextObject, WritingMode};
-use sss_zine_render::{Resources, vertical::Caret};
+use sss_zine_render::{Caret, Resources};
 
 use crate::{
     FontFamilies,
@@ -365,10 +365,10 @@ fn ime_anchor(editing: &TextEditing, caret: Caret) -> (f32, f32, f32) {
         .with_layout(|laid_out| {
             let factor = laid_out.scale_factor;
             let geometry = &laid_out.geometry;
-            let left = geometry.caret_column_left(caret)?;
+            let (left, ..) = geometry.caret_bar(caret)?;
             Some((
                 left / factor - 1.,
-                geometry.caret_y(caret) / factor,
+                geometry.caret_offset(caret) / factor,
                 geometry.em() / factor,
             ))
         })

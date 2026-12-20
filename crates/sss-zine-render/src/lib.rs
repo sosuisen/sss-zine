@@ -28,7 +28,8 @@
 //! This crate depends on Skia, but not on the GUI library.
 
 mod drawings;
-pub mod horizontal;
+mod geometry;
+mod horizontal;
 mod images;
 mod line_break;
 mod object;
@@ -36,11 +37,12 @@ mod png;
 mod resources;
 mod shaping;
 mod text;
-pub mod vertical;
+mod vertical;
 mod vertical_shaping;
 
 #[cfg(feature = "testing")]
 pub use drawings::{bitmap_draws, direct_paints, svg_reads};
+pub use geometry::{Caret, Geometry};
 pub use object::{draw_object, draw_sheet};
 pub use png::{MAX_PNG_SIDE, RenderError, Rendered, render_png, render_sheet_png};
 pub use resources::Resources;
