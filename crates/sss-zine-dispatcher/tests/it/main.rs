@@ -528,6 +528,29 @@ fn starting_with_a_file_opens_it_as_an_unchanged_sheet_saved_to_that_file() {
     assert_eq!(store.model().open_failure(), None);
 }
 
+// 機械のフォントを渡して始めると、起動のときに渡したファイルの、機械にないフォントの名前を、モデルが持つ。
+#[test]
+fn starting_with_a_file_tells_its_fonts_that_the_machine_does_not_have() {
+    let dir = TempDir::new().unwrap();
+    let settings = TempDir::new().unwrap();
+    let (mut store, dispatcher) = start_with_sheet(settings.path());
+    dispatcher.dispatch(&mut store, Event::AddTextPressed);
+    dispatcher
+        .selected_text(&mut store)
+        .unwrap()
+        .dispatch(TextSelectedEvent::FontFamilyChanged(Some(
+            "No Such Font Sample".to_owned(),
+        )));
+    let path = dir.path().join("sample.zine");
+    dispatch_drawing_no_thumbnail(&mut store, &dispatcher, Event::SavePathChosen(path.clone()));
+
+    let store = Dispatcher::new(Infra::new(settings.path()))
+        .with_font_families(vec!["Sample Sans".to_owned()])
+        .start_with(Some(path));
+
+    assert_eq!(store.model().missing_fonts(), ["No Such Font Sample"]);
+}
+
 // 起動のときに開けないファイルを渡して始めると、台紙はなく、モデルは開けなかったことを覚えている。
 #[test]
 fn starting_with_a_file_that_cannot_be_opened_leaves_no_sheet() {
