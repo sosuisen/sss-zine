@@ -33,6 +33,7 @@ struct VerticalStyle {
     color: SkColor,
     is_bold: bool,
     is_italic: bool,
+    letter_spacing: f32,
 }
 
 impl VerticalStyle {
@@ -44,6 +45,10 @@ impl VerticalStyle {
             color: color_of(object.color()).into(),
             is_bold: object.is_bold(),
             is_italic: object.is_italic(),
+            letter_spacing: object.font_size() as f32
+                * scale
+                * object.letter_spacing().get() as f32
+                / 100.,
         }
     }
 
@@ -78,6 +83,7 @@ struct PlacedRun {
 
 struct Placer {
     em: f32,
+    spacing: f32,
     height: f32,
     right: f32,
     pitch: f32,
@@ -102,7 +108,7 @@ impl Placer {
                 (center - width / 2., self.down + self.em * BASELINE_FROM_TOP),
             )
         };
-        self.down += advance;
+        self.down += advance + self.spacing;
         place
     }
 
@@ -168,6 +174,7 @@ fn lay_out(
     upright.add_font_feature("vert", 1);
     let mut placer = Placer {
         em,
+        spacing: style.letter_spacing * scale_factor,
         height: frame.height,
         right: frame.width,
         pitch: 0.,
