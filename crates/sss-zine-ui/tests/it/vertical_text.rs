@@ -5,7 +5,7 @@ use tempfile::TempDir;
 
 use super::format_dialog::{close_dialog, press_deselect};
 use super::language::{in_each_language, tr};
-use super::object_opacity::{Color, opened, rendered, zine};
+use super::object_opacity::{BACK, Color, opened, rendered, zine};
 use super::rotated_objects::Picture;
 use super::saving::FakeDialog;
 use super::selection::{click_item, frame_areas};
@@ -48,6 +48,8 @@ fn add_vertical_text_button_sits_right_of_the_add_text_button_in_each_language()
 
 pub(super) const FRAME: (i32, i32, u32, u32) = (380, 40, 120, 320);
 pub(super) const FONT_SIZE: f32 = 48.;
+pub(super) const LINE_HEIGHT: u32 = 125;
+pub(super) const PITCH: f32 = FONT_SIZE * LINE_HEIGHT as f32 / 100.;
 
 pub(super) fn frame_right() -> f32 {
     (FRAME.0 + FRAME.2 as i32) as f32
@@ -59,8 +61,13 @@ pub(super) fn frame_top() -> f32 {
 
 pub(super) fn vertical_file(dir: &TempDir, text: &str, extra: &str) -> PathBuf {
     let (x, y, width, height) = FRAME;
+    let line_height = if extra.contains("line_height") {
+        String::new()
+    } else {
+        format!(r#", "line_height": {LINE_HEIGHT}"#)
+    };
     let object = format!(
-        r##"{{"type": "text", "x": {x}, "y": {y}, "width": {width}, "height": {height}, "font_size": {FONT_SIZE}, "bold": true, "writing_mode": "vertical-rl", "text": {}{extra}}}"##,
+        r##"{{"type": "text", "x": {x}, "y": {y}, "width": {width}, "height": {height}, "font_size": {FONT_SIZE}, "bold": true, "writing_mode": "vertical-rl", "text": {}{line_height}{extra}}}"##,
         json_string(text)
     );
     zine(dir.path(), "", &[object], &[])
@@ -130,6 +137,46 @@ pub(super) fn ink_in(
     })
 }
 
+pub(super) fn inked(picture: &Picture, region: (f32, f32, f32, f32), what: &str) -> Ink {
+    ink_in(picture, region)
+        .unwrap_or_else(|| panic!("{what}; marks: {:?}", marks_in(picture, region)))
+}
+
+fn marks_in(picture: &Picture, (left, top, right, bottom): (f32, f32, f32, f32)) -> Option<Ink> {
+    let points: Vec<(f32, f32)> = (top.max(0.) as u32..bottom.min(400.) as u32)
+        .flat_map(|y| {
+            (left.max(0.) as u32..right.min(600.) as u32).map(move |x| (x as f32, y as f32))
+        })
+        .filter(|point| is_not_paper(picture.at(*point)))
+        .collect();
+    (!points.is_empty()).then(|| Ink {
+        left: points.iter().map(|point| point.0).fold(f32::MAX, f32::min),
+        top: points.iter().map(|point| point.1).fold(f32::MAX, f32::min),
+        right: points.iter().map(|point| point.0).fold(f32::MIN, f32::max),
+        bottom: points.iter().map(|point| point.1).fold(f32::MIN, f32::max),
+    })
+}
+
+pub(super) fn is_not_paper(color: [u8; 3]) -> bool {
+    color
+        .iter()
+        .zip(BACK)
+        .any(|(channel, paper)| channel.abs_diff(paper) > 40)
+}
+
+pub(super) fn screen_inked(
+    runner: &mut TestingRunner,
+    region: (f32, f32, f32, f32),
+    what: &str,
+) -> Ink {
+    screen_ink(runner, region).unwrap_or_else(|| {
+        panic!(
+            "{what}; marks: {:?}",
+            screen_box(runner, region, is_not_paper)
+        )
+    })
+}
+
 pub(super) fn whole_sheet() -> (f32, f32, f32, f32) {
     (0., 0., 600., 400.)
 }
@@ -145,9 +192,12 @@ pub(super) fn sheet_picture(text: &str, extra: &str) -> Picture {
 fn second_character_of_a_vertical_text_is_drawn_below_the_first() {
     let picture = sheet_picture("一二", "");
 
-    let first = ink_in(&picture, (0., 0., 600., frame_top() + FONT_SIZE))
-        .expect("no ink in the first cell");
-    let second = ink_in(
+    let first = inked(
+        &picture,
+        (0., 0., 600., frame_top() + FONT_SIZE),
+        "no ink in the first cell",
+    );
+    let second = inked(
         &picture,
         (
             0.,
@@ -155,8 +205,8 @@ fn second_character_of_a_vertical_text_is_drawn_below_the_first() {
             600.,
             frame_top() + FONT_SIZE * 2.,
         ),
-    )
-    .expect("no ink in the second cell");
+        "no ink in the second cell",
+    );
     let whole = ink_in(&picture, whole_sheet()).unwrap();
     assert!(second.top > first.bottom, "{first:?} {second:?}");
     assert!(whole.left > frame_right() - FONT_SIZE * 1.7, "{whole:?}");
@@ -168,7 +218,7 @@ fn second_character_of_a_vertical_text_is_drawn_below_the_first() {
 fn character_after_a_line_break_is_drawn_at_the_top_of_the_column_on_the_left() {
     let picture = sheet_picture("一\n一", "");
 
-    let top_row = ink_in(&picture, cell_rows(0.)).expect("no ink in the top row");
+    let top_row = inked(&picture, cell_rows(0.), "no ink in the top row");
     assert!(ink_in(&picture, cell_rows(1.)).is_none());
     assert!(top_row.width() > FONT_SIZE * 1.5, "{top_row:?}");
     assert!(top_row.right <= frame_right(), "{top_row:?}");
@@ -179,7 +229,7 @@ fn character_after_a_line_break_is_drawn_at_the_top_of_the_column_on_the_left() 
 fn characters_beyond_the_frame_height_wrap_to_the_column_on_the_left() {
     let picture = sheet_picture("一一一一一一一一", "");
 
-    let top_row = ink_in(&picture, cell_rows(0.)).expect("no ink in the top row");
+    let top_row = inked(&picture, cell_rows(0.), "no ink in the top row");
     assert!(top_row.width() > FONT_SIZE * 1.5, "{top_row:?}");
     assert!(ink_in(&picture, cell_rows(5.)).is_some());
     assert!(ink_in(&picture, rows(frame_top() + FONT_SIZE * 6., 400.)).is_none());
@@ -190,8 +240,8 @@ fn characters_beyond_the_frame_height_wrap_to_the_column_on_the_left() {
 fn comma_is_drawn_in_the_upper_right_of_its_cell() {
     let picture = sheet_picture("口、", "");
 
-    let box_character = ink_in(&picture, cell_rows(0.)).expect("no ink in the first cell");
-    let comma = ink_in(&picture, cell_rows(1.)).expect("no ink in the second cell");
+    let box_character = inked(&picture, cell_rows(0.), "no ink in the first cell");
+    let comma = inked(&picture, cell_rows(1.), "no ink in the second cell");
     assert!(
         comma.left > box_character.center().0,
         "{box_character:?} {comma:?}"
@@ -205,8 +255,8 @@ fn comma_is_drawn_in_the_upper_right_of_its_cell() {
 // 英数字の並びは、時計回りに90度寝かせて描かれる。「I」は横に長く描かれ、「HHHH」は1字ごとにem幅ではなく字の幅だけ下へ進む。
 #[test]
 fn latin_letters_are_laid_on_their_side() {
-    let letter = ink_in(&sheet_picture("I", ""), whole_sheet()).expect("no ink");
-    let letters = ink_in(&sheet_picture("HHHH", ""), whole_sheet()).expect("no ink");
+    let letter = inked(&sheet_picture("I", ""), whole_sheet(), "no ink");
+    let letters = inked(&sheet_picture("HHHH", ""), whole_sheet(), "no ink");
 
     assert!(letter.width() > letter.height() * 2., "{letter:?}");
     assert!(letter.right <= frame_right(), "{letter:?}");
@@ -217,12 +267,12 @@ fn latin_letters_are_laid_on_their_side() {
 // 字間を50%にすると、字の間が縦に広がる。2字目は、字間0のときよりフォントサイズの半分だけ下に描かれる。
 #[test]
 fn letter_spacing_widens_the_gap_down_the_column() {
-    let plain = ink_in(&sheet_picture("一一", ""), whole_sheet()).expect("no ink");
-    let spaced = ink_in(
+    let plain = inked(&sheet_picture("一一", ""), whole_sheet(), "no ink");
+    let spaced = inked(
         &sheet_picture("一一", r#", "letter_spacing": 50"#),
         whole_sheet(),
-    )
-    .expect("no ink");
+        "no ink",
+    );
 
     let widened = spaced.height() - plain.height();
     assert!(
@@ -234,12 +284,12 @@ fn letter_spacing_widens_the_gap_down_the_column() {
 // 行の高さを200%にすると、列の間は、フォントサイズの2倍になる。
 #[test]
 fn line_height_sets_the_distance_between_the_columns() {
-    let single = ink_in(&sheet_picture("一", ""), whole_sheet()).expect("no ink");
-    let columns = ink_in(
+    let single = inked(&sheet_picture("一", ""), whole_sheet(), "no ink");
+    let columns = inked(
         &sheet_picture("一\n一", r#", "line_height": 200"#),
         whole_sheet(),
-    )
-    .expect("no ink");
+        "no ink",
+    );
 
     let distance = columns.width() - single.width();
     assert!(
@@ -273,8 +323,8 @@ fn vertical_text_is_drawn_down_a_column_in_the_exported_png() {
 
     let picture = Picture::of_png(&dir, file);
 
-    let first = ink_in(&picture, cell_rows(0.)).expect("no ink in the first cell");
-    let second = ink_in(&picture, cell_rows(1.)).expect("no ink in the second cell");
+    let first = inked(&picture, cell_rows(0.), "no ink in the first cell");
+    let second = inked(&picture, cell_rows(1.), "no ink in the second cell");
     assert!(second.top > first.bottom, "{first:?} {second:?}");
     assert!(first.right <= frame_right(), "{first:?}");
 }
@@ -284,8 +334,12 @@ fn vertical_text_is_drawn_down_a_column_in_the_exported_png() {
 fn vertical_text_turned_by_90_degrees_is_drawn_turned_with_its_frame() {
     let picture = sheet_picture("一二", r#", "rotation": 90"#);
 
-    let first = ink_in(&picture, (552., 140., 600., 260.)).expect("no ink at the right end");
-    let second = ink_in(&picture, (504., 140., 552., 260.)).expect("no ink left of it");
+    let first = inked(
+        &picture,
+        (552., 140., 600., 260.),
+        "no ink at the right end",
+    );
+    let second = inked(&picture, (504., 140., 552., 260.), "no ink left of it");
     assert!(ink_in(&picture, rows(0., 130.)).is_none());
     assert!(second.right < first.left, "{first:?} {second:?}");
 }
@@ -295,8 +349,8 @@ fn vertical_text_turned_by_90_degrees_is_drawn_turned_with_its_frame() {
 fn vertical_text_flipped_horizontally_is_drawn_mirrored() {
     let picture = sheet_picture("口、", r#", "flip_horizontal": true"#);
 
-    let box_character = ink_in(&picture, cell_rows(0.)).expect("no ink in the first cell");
-    let comma = ink_in(&picture, cell_rows(1.)).expect("no ink in the second cell");
+    let box_character = inked(&picture, cell_rows(0.), "no ink in the first cell");
+    let comma = inked(&picture, cell_rows(1.), "no ink in the second cell");
     assert!(box_character.left >= FRAME.0 as f32, "{box_character:?}");
     assert!(
         box_character.right < FRAME.0 as f32 + FONT_SIZE * 1.7,
@@ -396,9 +450,16 @@ fn typed_characters_are_drawn_vertically_after_the_text_is_deselected() {
 
     press_deselect(&mut runner);
 
-    let first = screen_ink(&mut runner, (250., 0., 350., 32.)).expect("no ink in the first cell");
-    let second =
-        screen_ink(&mut runner, (250., 32., 350., 64.)).expect("no ink in the second cell");
+    let first = screen_inked(
+        &mut runner,
+        (250., 0., 350., 32.),
+        "no ink in the first cell",
+    );
+    let second = screen_inked(
+        &mut runner,
+        (250., 32., 350., 64.),
+        "no ink in the second cell",
+    );
     assert!(second.top > first.bottom, "{first:?} {second:?}");
 }
 
@@ -424,8 +485,8 @@ fn sheet_cell(index: f32) -> (f32, f32, f32, f32) {
 fn selected_vertical_text_is_drawn_vertically() {
     let (_dir, mut runner) = selected("一二", "");
 
-    let first = screen_ink(&mut runner, sheet_cell(0.)).expect("no ink in the first cell");
-    let second = screen_ink(&mut runner, sheet_cell(1.)).expect("no ink in the second cell");
+    let first = screen_inked(&mut runner, sheet_cell(0.), "no ink in the first cell");
+    let second = screen_inked(&mut runner, sheet_cell(1.), "no ink in the second cell");
     assert!(second.top > first.bottom, "{first:?} {second:?}");
 }
 
@@ -440,11 +501,11 @@ pub(super) fn upper_part_of_cell(column_x: f32, index: f32) -> (f32, f32) {
 }
 
 pub(super) fn first_column() -> f32 {
-    frame_right() - FONT_SIZE / 2.
+    frame_right() - PITCH / 2.
 }
 
 pub(super) fn second_column() -> f32 {
-    frame_right() - FONT_SIZE * 1.6
+    frame_right() - PITCH * 1.5
 }
 
 pub(super) fn editing_at(text: &str, point: (f32, f32)) -> (TempDir, TestingRunner) {
@@ -635,7 +696,7 @@ fn character_typed_after_enter_is_drawn_at_the_top_of_the_left_column() {
     let left = (
         frame_right() - FONT_SIZE * 3.,
         frame_top(),
-        frame_right() - FONT_SIZE * 1.3,
+        frame_right() - PITCH,
         frame_top() + FONT_SIZE - 4.,
     );
     assert!(screen_ink(&mut runner, left).is_some());
@@ -890,7 +951,7 @@ fn ink_right_of_first_two_cells(runner: &mut TestingRunner) -> Ink {
         frame_right(),
         frame_top() + FONT_SIZE * 2. - 4.,
     );
-    screen_ink(runner, region).expect("no ink in the first two cells")
+    screen_inked(runner, region, "no ink in the first two cells")
 }
 
 // 変換中の字は、縦書きで描かれ、字の右に線が引かれる。
@@ -911,9 +972,12 @@ fn composing_characters_are_drawn_vertically_with_a_line_on_their_right() {
 // 斜体の縦書きのテキストは、字が傾いて、幅が広がる。
 #[test]
 fn italic_vertical_text_is_slanted() {
-    let upright = ink_in(&sheet_picture("口", ""), whole_sheet()).expect("no ink");
-    let italic =
-        ink_in(&sheet_picture("口", r#", "italic": true"#), whole_sheet()).expect("no ink");
+    let upright = inked(&sheet_picture("口", ""), whole_sheet(), "no ink");
+    let italic = inked(
+        &sheet_picture("口", r#", "italic": true"#),
+        whole_sheet(),
+        "no ink",
+    );
 
     assert!(
         italic.width() > upright.width() + 4.,
