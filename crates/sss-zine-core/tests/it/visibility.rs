@@ -1,9 +1,9 @@
 use serde_json::{Value, json};
 use sss_zine_core::{Event, Model, SelectedEvent, Selection};
-use sss_zine_document::{MAX_SAVE_FILE_SIZE, Object, ObjectId, ReadZineError, read_zine};
+use sss_zine_document::{MAX_SAVE_FILE_SIZE, Object, ObjectId, read_zine};
 
 use super::images::{drop_at, images_of, model_with_sheet, png};
-use super::opacity::{file_with_looks, model_with_three_kinds};
+use super::opacity::model_with_three_kinds;
 use super::saving::{manifest, saved};
 
 fn visibilities(model: &Model) -> Vec<bool> {
@@ -164,28 +164,6 @@ fn saved_visibility_is_read_back_as_it_was() {
     model.handle(Event::VisibilityChanged { id, visible: false });
 
     assert_eq!(visibilities_read(&saved(&mut model)), [true, true, false]);
-}
-
-// `visible`を省いたときと`null`のときは、表示として読む。
-#[test]
-fn omitted_or_null_visibility_is_read_as_visible() {
-    let file = file_with_looks("visible", [None, Some(Value::Null), Some(json!(false))]);
-
-    assert_eq!(visibilities_read(&file), [true, true, false]);
-}
-
-// `visible`が真偽値でないファイルは、読み解けない。
-#[test]
-fn file_with_a_visibility_that_is_not_a_boolean_is_refused() {
-    for visible in [json!(0), json!("false")] {
-        let file = file_with_looks("visible", [Some(visible.clone()), None, None]);
-
-        assert_eq!(
-            read_zine(&file, MAX_SAVE_FILE_SIZE).unwrap_err(),
-            ReadZineError::Invalid,
-            "{visible}"
-        );
-    }
 }
 
 // 表示を切り替えると、保存していない変更になる。

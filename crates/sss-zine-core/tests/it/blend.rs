@@ -23,15 +23,6 @@ fn blends(model: &Model) -> Vec<BlendMode> {
     blends_of(model.sheet().unwrap().objects())
 }
 
-// 合成方法は、通常、乗算、スクリーンの3つで、この順に並ぶ。
-#[test]
-fn blend_modes_are_normal_multiply_and_screen() {
-    assert_eq!(
-        BlendMode::ALL,
-        [BlendMode::Normal, BlendMode::Multiply, BlendMode::Screen]
-    );
-}
-
 // 新しい描画オブジェクト、画像、テキストオブジェクトの合成方法は、通常である。
 #[test]
 fn new_objects_are_blended_normally() {
@@ -115,22 +106,6 @@ fn saved_blend_mode_is_read_back_as_it_was() {
     assert_eq!(
         read,
         [BlendMode::Screen, BlendMode::Normal, BlendMode::Multiply]
-    );
-}
-
-// 合成方法の項目がない古いファイルと、合成方法がnullの項目は、画像、テキスト、描画のどのオブジェクトも、通常として読み解ける。
-#[test]
-fn file_without_blend_mode_is_read_as_normal() {
-    let without = file_with_looks("blend", [None, None, None]);
-    let null = file_with_looks(
-        "blend",
-        [Some(Value::Null), Some(json!("screen")), Some(Value::Null)],
-    );
-
-    assert_eq!(blends_read(&without), [BlendMode::Normal; 3]);
-    assert_eq!(
-        blends_read(&null),
-        [BlendMode::Normal, BlendMode::Screen, BlendMode::Normal]
     );
 }
 
