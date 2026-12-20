@@ -18,6 +18,13 @@ pub trait ObjectGeometry {
     /// It turns `point` back around the center of the frame.
     fn unturned(&self, point: (f32, f32)) -> (f32, f32);
 
+    /// Returns the point of the frame that is drawn at `point` on the sheet, in pixels of the
+    /// sheet.
+    ///
+    /// It turns `point` back around the center of the frame, and then mirrors it across the
+    /// center for each flip of the object.
+    fn frame_point_at(&self, point: (f32, f32)) -> (f32, f32);
+
     /// Returns the direction from the center of the frame to `point`, in degrees, or `None`
     /// when `point` is just on the center.
     ///
@@ -51,6 +58,25 @@ impl ObjectGeometry for Object {
 
     fn unturned(&self, point: (f32, f32)) -> (f32, f32) {
         turned_by(self, point, -self.rotation().degrees())
+    }
+
+    fn frame_point_at(&self, point: (f32, f32)) -> (f32, f32) {
+        let (x, y) = self.unturned(point);
+        let center = (
+            (self.x() + self.width() / 2.) as f32,
+            (self.y() + self.height() / 2.) as f32,
+        );
+        let mirrored = |value: f32, middle: f32, is_flipped: bool| {
+            if is_flipped {
+                2. * middle - value
+            } else {
+                value
+            }
+        };
+        (
+            mirrored(x, center.0, self.is_flipped_horizontally()),
+            mirrored(y, center.1, self.is_flipped_vertically()),
+        )
     }
 
     fn direction_of(&self, point: (f32, f32)) -> Option<f64> {
