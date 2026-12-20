@@ -2,6 +2,7 @@
 
 mod background_image_file;
 mod blend;
+mod drawing_amount;
 mod flipping;
 mod font_size;
 mod opacity;
