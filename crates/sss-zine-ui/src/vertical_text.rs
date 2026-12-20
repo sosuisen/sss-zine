@@ -113,7 +113,8 @@ fn lay_out(
     (scale_factor, frame): (f32, Size2D),
 ) -> Vec<PlacedRun> {
     let em = style.font_size * scale_factor;
-    let text_style = style.text_style(families, em);
+    let mut text_style = style.text_style(families, em);
+    text_style.add_font_feature("vert", 1);
     let mut placer = Placer {
         em,
         height: frame.height,
