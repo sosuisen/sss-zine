@@ -3,8 +3,8 @@ use sss_zine_core::{Effect, Event, FileEffect, Model, Selection, TextSelectedEve
 use sss_zine_document::{LetterSpacing, LineHeight, MAX_SAVE_FILE_SIZE, SheetSize, read_zine};
 
 use super::images::{drop_at, images_of, model_with_sheet, png};
-use super::reading::file_of;
 use super::saving::{manifest, saved, written};
+use super::support::file_of;
 use super::text::{add_text, texts_of};
 
 fn handle(model: &mut Model, event: TextSelectedEvent) -> Vec<Effect> {

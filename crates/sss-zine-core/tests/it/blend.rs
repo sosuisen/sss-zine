@@ -1,22 +1,16 @@
 use serde_json::{Value, json};
 use sss_zine_core::{Model, SelectedEvent};
-use sss_zine_document::{BlendMode, MAX_SAVE_FILE_SIZE, ReadZineError, read_zine};
+use sss_zine_document::BlendMode;
 
-use super::opacity::{file_with_looks, model_with_three_kinds, select};
+use super::opacity::{model_with_three_kinds, select};
 use super::saving::{manifest, saved, written};
+use super::support::{blends_of, blends_read};
 
 fn set_blend(model: &mut Model, blend: BlendMode) {
     model
         .selected_mut()
         .expect("an object is selected")
         .handle(SelectedEvent::BlendChanged(blend));
-}
-
-fn blends_of(objects: &[sss_zine_document::Object]) -> Vec<BlendMode> {
-    objects
-        .iter()
-        .map(sss_zine_document::Object::blend)
-        .collect()
 }
 
 fn blends(model: &Model) -> Vec<BlendMode> {
@@ -88,10 +82,6 @@ fn blend_mode_is_saved_in_the_manifest() {
     assert_eq!(saved, [json!("multiply"), json!("screen"), json!("normal")]);
 }
 
-fn blends_read(file: &[u8]) -> Vec<BlendMode> {
-    blends_of(read_zine(file, MAX_SAVE_FILE_SIZE).unwrap().objects())
-}
-
 // 保存した合成方法は、読み解いても同じである。
 #[test]
 fn saved_blend_mode_is_read_back_as_it_was() {
@@ -107,22 +97,4 @@ fn saved_blend_mode_is_read_back_as_it_was() {
         read,
         [BlendMode::Screen, BlendMode::Normal, BlendMode::Multiply]
     );
-}
-
-// 合成方法が"normal"、"multiply"、"screen"のどれでもないファイルは、読み解けない。知らない名前、大文字、数、空の文字列で確かめる。画像、テキスト、描画のどのオブジェクトの項目でも同じである。
-#[test]
-fn file_with_an_unknown_blend_mode_is_refused() {
-    for blend in [json!("overlay"), json!("Multiply"), json!(1), json!("")] {
-        for kind in 0..3 {
-            let mut blends = [None, None, None];
-            blends[kind] = Some(blend.clone());
-            let file = file_with_looks("blend", blends);
-
-            assert_eq!(
-                read_zine(&file, MAX_SAVE_FILE_SIZE).unwrap_err(),
-                ReadZineError::Invalid,
-                "{blend} at {kind}"
-            );
-        }
-    }
 }

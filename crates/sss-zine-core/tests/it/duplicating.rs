@@ -5,12 +5,12 @@ use serde_json::{Value, json};
 use sss_zine_core::{DrawingPanel, Effect, Event, FileEffect, Model, Selection};
 use sss_zine_document::{MAX_SAVE_FILE_SIZE, ObjectId, read_zine};
 
-use super::drawing::{STAR, field, model_with_functions, svg};
+use super::drawing::{STAR, field, model_with_functions};
 use super::drawing_file::open;
 use super::images::model_with_sheet;
 use super::opacity::select;
-use super::reading::{rgba_png, zip_of};
 use super::saving::{entry, manifest, saved, written};
+use super::support::{rgba_png, svg, zip_of};
 
 const IMAGE: usize = 0;
 const TEXT: usize = 1;

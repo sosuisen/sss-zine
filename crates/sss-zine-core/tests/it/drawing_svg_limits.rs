@@ -3,11 +3,11 @@ use serde_json::json;
 use sss_zine_core::{Event, Model};
 
 use super::drawing::{
-    argument, change_value, click_drawing, drawing, drawings_of, field, model_with_functions, svg,
+    argument, change_value, click_drawing, drawing, drawings_of, field, model_with_functions,
 };
 use super::drawing_file::open;
-use super::reading::zip_of;
 use super::saving::{entry, saved};
+use super::support::{long_svg, svg, zip_of};
 
 fn file_with_svg(svg: &str) -> Vec<u8> {
     let manifest = json!({
@@ -26,13 +26,6 @@ fn file_with_svg(svg: &str) -> Vec<u8> {
         ("manifest.json", manifest.to_string().into_bytes()),
         ("drawings/1.svg", svg.as_bytes().to_vec()),
     ])
-}
-
-fn long_svg() -> String {
-    format!(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10">{}</svg>"#,
-        " ".repeat(limits::SVG_BYTES)
-    )
 }
 
 // 保存のファイルのSVGが長さの上限を超えると、開いた描画オブジェクトは絵を持たない。枠、プラグイン、プラグインバージョン、引数は戻る。
