@@ -948,3 +948,15 @@ fn shadow_blur_spreads_the_shadow_of_a_vertical_text() {
         "{sharp:?} {blurred:?}"
     );
 }
+
+// 字を選んでいるときに、Shiftなしで左のキーを押すと、選択が外れて、カーソルは選択の終わりに残る。
+#[test]
+fn left_key_with_a_selection_drops_it_at_its_end() {
+    let (_dir, mut runner) = editing_at("一二三\n四五六", upper_part_of_cell(first_column(), 1.));
+
+    press_with_shift(&mut runner, NamedKey::ArrowDown);
+    press(&mut runner, NamedKey::ArrowLeft);
+    type_characters(&mut runner, "〇");
+
+    assert_eq!(text_of(&runner), "一二〇三\n四五六");
+}
