@@ -15,6 +15,7 @@ mod color;
 mod invalid;
 #[doc(hidden)]
 pub mod metadata;
+mod text;
 #[cfg(target_arch = "wasm32")]
 #[doc(hidden)]
 pub mod wasm;
@@ -28,6 +29,7 @@ pub use drawing_function_api::{
 };
 pub use drawing_function_sdk_macros::{Arguments, Choice};
 pub use invalid::{FieldName, Invalid, Message};
+pub use text::Text;
 
 /// A drawing function: it draws an SVG from its arguments.
 pub trait Draw {

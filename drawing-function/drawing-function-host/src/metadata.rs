@@ -1,5 +1,5 @@
 pub use drawing_function_api::API_VERSION;
-use drawing_function_api::limits;
+use drawing_function_api::{Localized, limits};
 use serde::Deserialize;
 use wasmparser::{Encoding, Parser, Payload};
 
@@ -8,14 +8,45 @@ use crate::host::PluginProblem;
 const SECTION: &str = "sosuisha:drawing-function";
 
 /// What a plugin says about itself in its custom section.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Metadata {
     /// The API version of the plugin.
     pub api_version: u32,
-    /// The name of the drawing function, for the person.
-    pub name: String,
-    /// The description of the drawing function. It may be empty.
-    pub description: String,
+    /// The name of the drawing function, for the person, in each language. It is not empty.
+    pub name: Vec<Localized>,
+    /// The description of the drawing function in each language. It may be empty.
+    pub description: Vec<Localized>,
+}
+
+#[derive(Deserialize)]
+struct Section {
+    api_version: u32,
+    name: Vec<Text>,
+    description: Vec<Text>,
+}
+
+#[derive(Deserialize)]
+struct Text {
+    language: String,
+    text: String,
+}
+
+impl From<Text> for Localized {
+    fn from(text: Text) -> Self {
+        Self {
+            language: text.language,
+            text: text.text,
+        }
+    }
+}
+
+fn fits(texts: &[Text]) -> bool {
+    texts.len() <= limits::TEXTS
+        && texts.iter().all(|text| {
+            !text.text.is_empty()
+                && text.language.len() <= limits::TEXT_BYTES
+                && text.text.len() <= limits::TEXT_BYTES
+        })
 }
 
 /// Reads the metadata of a plugin without running the plugin.
@@ -45,14 +76,13 @@ pub fn read_metadata(plugin: &[u8]) -> Result<Metadata, PluginProblem> {
     let [section] = sections[..] else {
         return Err(PluginProblem::Metadata);
     };
-    let metadata: Metadata =
-        serde_json::from_slice(section).map_err(|_| PluginProblem::Metadata)?;
-    let fits = !metadata.name.is_empty()
-        && metadata.name.len() <= limits::TEXT_BYTES
-        && metadata.description.len() <= limits::TEXT_BYTES;
-    if fits {
-        Ok(metadata)
-    } else {
-        Err(PluginProblem::Metadata)
+    let section: Section = serde_json::from_slice(section).map_err(|_| PluginProblem::Metadata)?;
+    if section.name.is_empty() || !fits(&section.name) || !fits(&section.description) {
+        return Err(PluginProblem::Metadata);
     }
+    Ok(Metadata {
+        api_version: section.api_version,
+        name: section.name.into_iter().map(Into::into).collect(),
+        description: section.description.into_iter().map(Into::into).collect(),
+    })
 }

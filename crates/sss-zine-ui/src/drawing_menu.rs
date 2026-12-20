@@ -24,10 +24,10 @@ pub(crate) struct ShapeMenuState {
 
 impl ShapeMenuState {
     pub(crate) fn is_shown(self, model: &Model) -> bool {
-        *self.is_open.read() || self.failure_name(model).is_some()
+        *self.is_open.read() || self.failed_plugin(model).is_some()
     }
 
-    fn failure_name(self, model: &Model) -> Option<String> {
+    fn failed_plugin(self, model: &Model) -> Option<String> {
         model.add_drawing_failure()?;
         self.chosen.read().clone()
     }
@@ -56,7 +56,11 @@ impl Component for AddShapeMenu {
         } = self.state;
         use_open_menu(*is_open.read());
         let inside = use_hook(PressedInside::default);
-        let entries = entries(self.store.read().model().drawing_functions());
+        let entries = {
+            let store = self.store.read();
+            let model = store.model();
+            entries(model.drawing_functions(), model.language().tag())
+        };
         let actions = Actions {
             store: self.store,
             dispatcher: self.dispatcher,
@@ -64,10 +68,11 @@ impl Component for AddShapeMenu {
             is_open,
             chosen,
         };
-        let failure_dialog = chosen.read().clone().and_then(|name| {
+        let failure_dialog = chosen.read().clone().and_then(|plugin| {
             let model = self.store.read();
             let failure = model.model().add_drawing_failure()?;
             let language = model.model().language().tag();
+            let name = plugin_name(model.model(), &plugin);
             Some(failure_dialog(&name, failure, language, chosen))
         });
         rect()
@@ -106,10 +111,18 @@ pub(crate) fn function_of<'a>(
 }
 
 pub(crate) fn drawing_name(model: &Model, drawing: &DrawingObject) -> String {
-    function_of(model, drawing)
+    plugin_name(model, drawing.plugin())
+}
+
+fn plugin_name(model: &Model, plugin: &str) -> String {
+    let language = model.language().tag();
+    model
+        .drawing_functions()
+        .iter()
+        .find(|function| function.plugin == plugin)
         .map_or_else(
-            || without_plugin_extension(drawing.plugin()),
-            DrawingFunction::menu_name,
+            || without_plugin_extension(plugin),
+            |function| function.menu_name(language),
         )
         .to_owned()
 }
@@ -119,7 +132,7 @@ enum Entry {
     Folder(String, Vec<Entry>),
 }
 
-fn entries(functions: &[DrawingFunction]) -> Vec<Entry> {
+fn entries(functions: &[DrawingFunction], language: &str) -> Vec<Entry> {
     let mut entries = Vec::new();
     for function in functions {
         let mut level = &mut entries;
@@ -140,7 +153,7 @@ fn entries(functions: &[DrawingFunction]) -> Vec<Entry> {
         }
         level.push(Entry::Function {
             plugin: function.plugin.clone(),
-            name: function.menu_name().to_owned(),
+            name: function.menu_name(language).to_owned(),
         });
     }
     entries
@@ -156,9 +169,9 @@ struct Actions {
 }
 
 impl Actions {
-    fn choose(mut self, plugin: String, name: String) {
+    fn choose(mut self, plugin: String) {
         self.is_open.set(false);
-        self.chosen.set(Some(name));
+        self.chosen.set(Some(plugin.clone()));
         send(
             self.store,
             self.dispatcher,
@@ -212,10 +225,7 @@ fn entry_element(entry: Entry, actions: Actions, inside: &PressedInside) -> Elem
     };
     let item = match entry {
         Entry::Function { plugin, name } => MenuItem::new()
-            .on_press({
-                let name = name.clone();
-                move |_| actions.choose(plugin.clone(), name.clone())
-            })
+            .on_press(move |_| actions.choose(plugin.clone()))
             .child(name)
             .into_element(),
         Entry::Folder(name, entries) => SubMenu::new()

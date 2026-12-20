@@ -256,8 +256,8 @@ fn name_description_and_field_labels_are_stacked_in_the_right_column_in_this_ord
     let runner = show();
 
     let texts = [
-        "見本",
-        "テストのための描画関数です。",
+        "Sample",
+        "A drawing function for the tests.",
         "数",
         "倍率",
         "Line",
@@ -1111,7 +1111,7 @@ fn the_export_row_is_above_the_name_inside_the_column_with_the_button_right_of_t
     let entry = entry(&runner, "Export");
     let button = label_area(&runner, "Export");
     assert!(in_column(&row), "{row:?}");
-    assert!(row.bottom() <= label_area(&runner, "見本").top, "{row:?}");
+    assert!(row.bottom() <= label_area(&runner, "Sample").top, "{row:?}");
     assert_eq!(entry.text, "Subfolder");
     assert!(
         in_column(&entry.area) && row.holds(&entry.area),
@@ -1177,7 +1177,7 @@ fn a_refused_destination_shows_an_error_and_its_button_does_not_call_the_exporte
         entry(&runner, "Export").area.bottom() <= error.top,
         "{error:?}"
     );
-    assert!(export_area(&runner).bottom() <= label_area(&runner, "見本").top);
+    assert!(export_area(&runner).bottom() <= label_area(&runner, "Sample").top);
     press_export(&mut runner);
     assert_no_call(&mut runner, &fake);
     assert!(label_areas(&runner, BUILDING).is_empty());
@@ -1216,7 +1216,7 @@ fn pressing_export_calls_the_exporter_once_and_shows_building_and_then_the_copie
         "{done:?}"
     );
     assert!(label_areas(&runner, BUILDING).is_empty());
-    assert!(export_area(&runner).bottom() <= label_area(&runner, "見本").top);
+    assert!(export_area(&runner).bottom() <= label_area(&runner, "Sample").top);
     assert_no_call(&mut runner, &fake);
     press_export(&mut runner);
     assert_eq!(fake.calls.recv_timeout(WAIT).unwrap(), "shapes/stars");
@@ -1246,7 +1246,7 @@ fn a_failed_export_shows_its_reason_wrapped_inside_the_column() {
         "{failed:?} {building:?}"
     );
     assert!(label_areas(&runner, BUILDING).is_empty());
-    assert!(export_area(&runner).bottom() <= label_area(&runner, "見本").top);
+    assert!(export_area(&runner).bottom() <= label_area(&runner, "Sample").top);
     press_export(&mut runner);
     assert_eq!(fake.calls.recv_timeout(WAIT).unwrap(), "");
 }
@@ -1291,4 +1291,33 @@ fn the_language_choice_starts_in_english_and_switches_the_texts_of_the_plugin() 
     click(&mut runner, english);
 
     assert_eq!(label_areas(&runner, "Line").len(), 1);
+}
+
+// 言語の欄で「Japanese」を押すと、その場で、描画関数の表示名と解説が日本語の文字になる。「English」を押すと、英語の文字に戻る。
+#[test]
+fn the_language_choice_switches_the_name_and_the_description_of_the_plugin() {
+    let mut runner = show();
+    assert_eq!(label_areas(&runner, "Sample").len(), 1);
+    assert_eq!(
+        label_areas(&runner, "A drawing function for the tests.").len(),
+        1
+    );
+    assert!(label_areas(&runner, "見本").is_empty());
+
+    let japanese = label_area(&runner, "Japanese").center();
+    click(&mut runner, japanese);
+
+    assert_eq!(label_areas(&runner, "見本").len(), 1);
+    assert_eq!(
+        label_areas(&runner, "テストのための描画関数です。").len(),
+        1
+    );
+    assert!(label_areas(&runner, "Sample").is_empty());
+    assert!(label_areas(&runner, "A drawing function for the tests.").is_empty());
+
+    let english = label_area(&runner, "English").center();
+    click(&mut runner, english);
+
+    assert_eq!(label_areas(&runner, "Sample").len(), 1);
+    assert!(label_areas(&runner, "見本").is_empty());
 }

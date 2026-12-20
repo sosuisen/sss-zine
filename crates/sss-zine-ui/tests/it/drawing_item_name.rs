@@ -9,7 +9,10 @@ use freya_testing::prelude::*;
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
-use super::drawing_menu::{PROBE, PROBE_NAME, open_menu, press, put, role_areas};
+use super::drawing_menu::{
+    ENGLISH_PROBE_NAME, PROBE, PROBE_NAME, open_menu, press, put, role_areas,
+};
+use super::drawing_options::choose_language;
 use super::drawing_options::options_dialog;
 use super::opening::press_open;
 use super::saving::{FakeDialog, show};
@@ -120,8 +123,8 @@ fn opened_with_drawings(dir: &TempDir, plugins: &[&str]) -> TestingRunner {
 
 fn probe_named(name: &str) -> Vec<u8> {
     assert_eq!(name.len(), PROBE_NAME.len());
-    let from = format!(r#""name":"{PROBE_NAME}""#).into_bytes();
-    let to = format!(r#""name":"{name}""#).into_bytes();
+    let from = format!(r#""text":"{PROBE_NAME}""#).into_bytes();
+    let to = format!(r#""text":"{name}""#).into_bytes();
     let mut bytes = PROBE.to_vec();
     let mut count = 0;
     for start in 0..=bytes.len() - from.len() {
@@ -200,7 +203,7 @@ fn item_of_a_drawing_whose_plugin_is_not_in_the_folder_shows_its_place_without_t
 #[test]
 fn items_of_two_functions_show_the_names_of_their_own_functions() {
     let dir = TempDir::new().unwrap();
-    put(dir.path(), "other.wasm", &probe_named("Other"));
+    put(dir.path(), "other.wasm", &probe_named("別の関数"));
     put(dir.path(), "star.wasm", PROBE);
     let mut runner = opened_with_drawings(&dir, &["star.wasm", "other.wasm"]);
     open_menu(&mut runner);
@@ -210,7 +213,7 @@ fn items_of_two_functions_show_the_names_of_their_own_functions() {
     let [other, star] = &in_menu[..] else {
         panic!("two entries: {in_menu:?}");
     };
-    assert_eq!(other, "Other");
+    assert_eq!(other, "別の関数");
     assert_eq!(star, PROBE_NAME);
     assert_item_is_named(&runner, 0, other);
     assert_item_is_named(&runner, 1, star);
@@ -252,4 +255,24 @@ fn long_name_stays_on_one_line_below_the_delete_button() {
     assert!(item.left <= name.left, "{name:?} {item:?}");
     assert!(name.right() <= item.right(), "{name:?} {item:?}");
     assert!(delete.bottom() <= name.top, "{delete:?} {name:?}");
+}
+
+// アプリの設定で言語を英語に変えると、その場で、描画オブジェクトの項目の2行目と項目の名前が英語の表示名になる。
+#[test]
+fn changing_the_language_changes_the_name_of_the_item_of_a_drawing_at_once() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    open_menu(&mut runner);
+    press(&mut runner, PROBE_NAME);
+    assert_item_is_named(&runner, 0, PROBE_NAME);
+
+    choose_language(
+        &mut runner,
+        ["ファイル", "アプリの設定..."],
+        "English",
+        "Close",
+    );
+
+    assert_item_is_named(&runner, 0, ENGLISH_PROBE_NAME);
 }

@@ -121,11 +121,15 @@ fn column(
                 })
                 .child(
                     label()
-                        .text(plugin.name)
+                        .text(text_in(&plugin.name, shown))
                         .font_size(NAME_SIZE)
                         .font_weight(FontWeight::BOLD),
                 )
-                .child(label().text(plugin.description))
+                .maybe_child(
+                    Some(text_in(&plugin.description, shown))
+                        .filter(|description| !description.is_empty())
+                        .map(|description| label().text(description)),
+                )
                 .child(frame_choice(keeps_ratio, place))
                 .child(language_choice(language))
                 .map(plugin.problem, |el, problem| {

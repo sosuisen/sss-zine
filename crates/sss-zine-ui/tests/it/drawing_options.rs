@@ -14,7 +14,7 @@ use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use super::color_history::saved_history;
 use super::color_panel::{panel_area, slider, type_in_panel};
-use super::drawing_menu::{PANEL, PROBE, PROBE_NAME, open_menu, press, put};
+use super::drawing_menu::{ENGLISH_PROBE_NAME, PANEL, PROBE, PROBE_NAME, open_menu, press, put};
 use super::format_dialog::{close_dialog, drag, press_deselect, press_escape};
 use super::format_spacing::dialog_area as format_dialog_area;
 use super::format_spacing::{input, replace};
@@ -31,7 +31,8 @@ use super::text_options::{buttons_in, press_top_options, top_options};
 use super::waiting::wait_until;
 
 const DIALOG: &str = "描画オプション";
-const DESCRIPTION: &str = "Does what the test asks for.";
+const DESCRIPTION: &str = "テストが求めることをします。";
+const ENGLISH_DESCRIPTION: &str = "Does what the test asks for.";
 
 pub(super) fn with_drawing(dir: &TempDir) -> TestingRunner {
     with_drawing_in(dir, (1024., 768.))
@@ -1012,7 +1013,12 @@ fn eight_hex_digits_entered_at_once_leave_the_drawing_color() {
     );
 }
 
-fn choose_language(runner: &mut TestingRunner, menus: [&str; 2], language: &str, close: &str) {
+pub(super) fn choose_language(
+    runner: &mut TestingRunner,
+    menus: [&str; 2],
+    language: &str,
+    close: &str,
+) {
     for text in menus {
         press(runner, text);
     }
@@ -1066,4 +1072,36 @@ fn changing_the_language_changes_the_texts_of_the_plugin_at_once() {
 
     assert!(shows_mode_texts(&runner, JAPANESE_TEXTS));
     assert_eq!(saved_drawing(&mut runner, &path), before);
+}
+
+fn shows_title(runner: &TestingRunner, (name, description): (&str, &str)) -> bool {
+    label_area(runner, |text| text == name).is_some()
+        && label_area(runner, |text| text == description).is_some()
+}
+
+// アプリの設定で言語を英語に変えると、その場で、描画オプションの表示名と解説が英語の文字になる。日本語に戻すと、日本語の文字に戻る。
+#[test]
+fn changing_the_language_changes_the_name_and_the_description_in_the_options_at_once() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_drawing(&dir);
+    assert!(shows_title(&runner, (PROBE_NAME, DESCRIPTION)));
+
+    choose_language(
+        &mut runner,
+        ["ファイル", "アプリの設定..."],
+        "English",
+        "Close",
+    );
+
+    assert!(shows_title(
+        &runner,
+        (ENGLISH_PROBE_NAME, ENGLISH_DESCRIPTION)
+    ));
+    assert!(label_area(&runner, |text| text == PROBE_NAME).is_none());
+    assert!(label_area(&runner, |text| text == DESCRIPTION).is_none());
+
+    choose_language(&mut runner, ["File", "App settings..."], "日本語", "閉じる");
+
+    assert!(shows_title(&runner, (PROBE_NAME, DESCRIPTION)));
+    assert!(label_area(&runner, |text| text == ENGLISH_DESCRIPTION).is_none());
 }

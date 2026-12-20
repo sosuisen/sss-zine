@@ -1,0 +1,5 @@
+error: `fr` is not a language of a name: use `en` or `ja`
+ --> tests/compile_fail/function_name_in_an_unknown_language.rs:4:38
+  |
+4 | #[drawing_function(name(en = "Star", fr = "Étoile"), plugin_version = 1)]
+  |                                      ^^

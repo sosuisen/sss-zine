@@ -5,7 +5,7 @@ use std::{
 };
 
 use drawing_function_preview::{model::Plugin, screen};
-use drawing_function_sdk::{Argument, Arguments, Draw, Field, Invalid};
+use drawing_function_sdk::{Argument, Arguments, Draw, Field, Invalid, Text};
 use freya::prelude::*;
 use freya_testing::prelude::*;
 
@@ -32,8 +32,9 @@ const TEXT: u8 = 6;
 struct Embedded<const CASE: u8>;
 
 impl<const CASE: u8> Arguments for Embedded<CASE> {
-    const NAME: &'static str = "embedded";
-    const DESCRIPTION: &'static str = "画像を埋め込んだ絵を返す描画関数です。";
+    const NAME: &'static [Text] = &[Text::new("en", "embedded")];
+    const DESCRIPTION: &'static [Text] =
+        &[Text::new("en", "画像を埋め込んだ絵を返す描画関数です。")];
     const PLUGIN_VERSION: u32 = 1;
 
     fn fields() -> Vec<Field> {

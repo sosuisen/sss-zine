@@ -1,6 +1,7 @@
 use drawing_function_sdk::call::{self, Refusal};
 use drawing_function_sdk::{
-    Argument, Arguments, Draw, Field, Frame, Invalid, Localized, UsageInfo, ValidationError, Value,
+    Argument, Arguments, Draw, Field, Frame, Invalid, Localized, Text, UsageInfo, ValidationError,
+    Value,
 };
 
 use crate::sample::Sample;
@@ -165,8 +166,8 @@ fn the_error_of_no_field_comes_after_the_errors_of_the_fields() {
 struct Disagreeing;
 
 impl Arguments for Disagreeing {
-    const NAME: &'static str = "";
-    const DESCRIPTION: &'static str = "";
+    const NAME: &'static [Text] = &[];
+    const DESCRIPTION: &'static [Text] = &[];
     const PLUGIN_VERSION: u32 = 1;
 
     fn fields() -> Vec<Field> {
@@ -208,8 +209,8 @@ fn the_fixed_name_drawing_function_is_the_exported_type() {
 struct NoFields;
 
 impl Arguments for NoFields {
-    const NAME: &'static str = "";
-    const DESCRIPTION: &'static str = "";
+    const NAME: &'static [Text] = &[];
+    const DESCRIPTION: &'static [Text] = &[];
     const PLUGIN_VERSION: u32 = 1;
 
     fn fields() -> Vec<Field> {
@@ -236,8 +237,8 @@ fn a_drawing_function_without_fields_draws_from_no_arguments() {
 struct Framed;
 
 impl Arguments for Framed {
-    const NAME: &'static str = "";
-    const DESCRIPTION: &'static str = "";
+    const NAME: &'static [Text] = &[];
+    const DESCRIPTION: &'static [Text] = &[];
     const PLUGIN_VERSION: u32 = 1;
 
     fn fields() -> Vec<Field> {

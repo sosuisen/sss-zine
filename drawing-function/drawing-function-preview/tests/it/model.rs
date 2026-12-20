@@ -36,8 +36,17 @@ fn the_plugin_has_the_name_the_description_and_the_fields_in_the_order_of_the_de
         .iter()
         .map(|field| &*field.label[0].text)
         .collect();
-    assert_eq!(plugin.name, "見本");
-    assert_eq!(plugin.description, "テストのための描画関数です。");
+    assert_eq!(
+        plugin.name,
+        [Localized::new("ja", "見本"), Localized::new("en", "Sample")]
+    );
+    assert_eq!(
+        plugin.description,
+        [
+            Localized::new("ja", "テストのための描画関数です。"),
+            Localized::new("en", "A drawing function for the tests."),
+        ]
+    );
     assert_eq!(labels, ["数", "倍率", "線", "色", "ゆらぎ"]);
     assert_eq!(plugin.fields[2].label[1], Localized::new("en-US", "Line"));
     assert_eq!(plugin.problem, None);

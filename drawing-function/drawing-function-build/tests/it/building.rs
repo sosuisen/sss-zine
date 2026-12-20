@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use drawing_function_api::Localized;
 use drawing_function_build::{Failure, argument_sets, build, check, component, run};
 use drawing_function_host::Host;
 
@@ -40,7 +41,15 @@ fn the_sample_of_the_sdk_is_built_checked_and_written_under_the_package_name() {
     let metadata = Host::new()
         .load("sample.wasm", &std::fs::read(built.path).unwrap())
         .unwrap();
-    assert_eq!(metadata.name, "見本 \"Sample\"");
+    assert_eq!(metadata.name[1], Localized::new("en", "Sample \"見本\""));
+}
+
+// 確かめの結果の名前は、英語の名前である。見本は、日本語の名前を英語の名前より先に書いている。
+#[test]
+fn the_check_gives_the_english_name_even_when_the_japanese_name_comes_first() {
+    let checked = check(sample_component()).unwrap();
+
+    assert_eq!(checked.name, "Sample \"見本\"");
 }
 
 // 見本の確かめは、既定値でない組のバリデーションエラーを、失敗にしない。
@@ -48,7 +57,6 @@ fn the_sample_of_the_sdk_is_built_checked_and_written_under_the_package_name() {
 fn the_check_of_the_sample_does_not_fail_for_a_refusal_of_a_set_that_is_not_the_defaults() {
     let checked = check(sample_component()).unwrap();
 
-    assert_eq!(checked.name, "見本 \"Sample\"");
     assert_eq!(checked.sets, 8);
     assert_eq!(checked.refused, 1);
 }
@@ -181,7 +189,7 @@ fn the_file_of_the_package_itself_is_chosen_when_a_dependency_is_a_cdylib_too() 
     let built = build(&folder, "outer-plugin", &folder.join("dist")).unwrap();
 
     assert_eq!(built.path, folder.join("dist/outer-plugin.wasm"));
-    assert_eq!(built.checked.name, "見本 \"Sample\"");
+    assert_eq!(built.checked.name, "Sample \"見本\"");
 }
 
 // すべて既定値の組は、引数の組の最初の組である。

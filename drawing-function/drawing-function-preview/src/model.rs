@@ -6,7 +6,7 @@ use std::{
 };
 
 use drawing_function_api::{
-    Argument, Field, FieldType, FrameSize, SvgProblem, SvgSize, UsageInfo, UsageProblem,
+    Argument, Field, FieldType, FrameSize, Localized, SvgProblem, SvgSize, UsageInfo, UsageProblem,
     ValidationError, Value, check_svg, check_usage, limits,
 };
 use drawing_function_sdk::{
@@ -61,10 +61,10 @@ impl From<Result<PathBuf, String>> for Export {
 /// A drawing function, as the preview sees it.
 #[derive(Debug, Clone)]
 pub struct Plugin {
-    /// The display name.
-    pub name: &'static str,
-    /// The description.
-    pub description: &'static str,
+    /// The display name in each language.
+    pub name: Vec<Localized>,
+    /// The description in each language. It may be empty.
+    pub description: Vec<Localized>,
     /// The fields, in the order of the definition.
     pub fields: Vec<Field>,
     /// The rule of the API that the fields break, if any.
@@ -81,8 +81,8 @@ impl Plugin {
             fields: T::fields(),
         };
         Self {
-            name: T::NAME,
-            description: T::DESCRIPTION,
+            name: T::NAME.iter().copied().map(Into::into).collect(),
+            description: T::DESCRIPTION.iter().copied().map(Into::into).collect(),
             problem: check_usage(&usage, None).err(),
             fields: usage.fields,
             draw: draw::<T>,
