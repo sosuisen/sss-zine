@@ -439,3 +439,13 @@ fn line_height_sets_the_distance_between_the_columns_of_a_vertical_text() {
     let second = geometry.caret_column_left(Caret::at(2)).unwrap();
     assert!((first - second - 40.).abs() < 0.01, "{first} {second}");
 }
+
+// 機械にないフォントの縦書きの文字は、フォントを選んでいない縦書きの文字と、同じ所に同じ大きさで描かれる。
+#[test]
+fn vertical_text_of_a_missing_font_is_drawn_as_without_a_font() {
+    let plain = vertical("あい");
+    let mut named = plain.clone();
+    named.set_font_family(Some("No Such Font 4d1f".to_owned()));
+
+    assert_eq!(ink_of(&named), ink_of(&plain));
+}

@@ -12,6 +12,7 @@ use sss_zine_document::{Object, ObjectId, Rotation, TextObject, WritingMode};
 use sss_zine_render::{Resources, vertical::Caret};
 
 use crate::{
+    FontFamilies,
     object_look::upright_height,
     objects::{text_frame, vertical_frame},
     vertical_editor::{self, VerticalPress},
@@ -314,7 +315,7 @@ fn cursor_point(location: (f32, f32)) -> CursorPoint {
 pub(crate) fn selected_text_view(
     object: &TextObject,
     rotation: Rotation,
-    (editing, resources): (&TextEditing, &Rc<Resources>),
+    (editing, resources, families): (&TextEditing, &Rc<Resources>, &FontFamilies),
     scale: f32,
     layer: i16,
     focus: AccessibilityId,
@@ -329,29 +330,34 @@ pub(crate) fn selected_text_view(
     let selection = editor.get_visible_selection(EditorLine::SingleParagraph);
     let editing = *editing;
     *editing.laid_out.peek().borrow_mut() = Some((id, editor.to_string()));
-    text_frame(object, scale, layer)
-        .a11y_alt(t!("text-object"))
-        .a11y_id(focus)
-        .holder(editing.holder.read().clone())
-        .span(before)
-        .maybe(editor.has_preedit(), |el| {
-            el.span(Span::new(composing).text_decoration(TextDecoration::Underline))
-                .span(after)
-        })
-        .cursor_index(editor.cursor_pos())
-        .cursor_color((0, 0, 0))
-        .highlights(selection.map(|range| vec![range]))
-        .a11y_focusable(true)
-        .a11y_role(AccessibilityRole::MultilineTextInput)
-        .cursor(CursorIcon::Text)
-        .on_pointer_down(move |_| focus.request_focus())
-        .on_key_down(move |event: Event<KeyboardEventData>| editing.on_key_down(id, &event))
-        .on_global_key_up(move |event: Event<KeyboardEventData>| editing.on_key_up(&event))
-        .on_sized(move |event: Event<SizedEventData>| editing.on_sized(id, upright, &event))
-        .on_ime_preedit(move |event: Event<ImePreeditEventData>| {
-            editing.on_ime_preedit(&event);
-        })
-        .into_element()
+    text_frame(
+        object,
+        object.font_family().filter(|family| families.has(family)),
+        scale,
+        layer,
+    )
+    .a11y_alt(t!("text-object"))
+    .a11y_id(focus)
+    .holder(editing.holder.read().clone())
+    .span(before)
+    .maybe(editor.has_preedit(), |el| {
+        el.span(Span::new(composing).text_decoration(TextDecoration::Underline))
+            .span(after)
+    })
+    .cursor_index(editor.cursor_pos())
+    .cursor_color((0, 0, 0))
+    .highlights(selection.map(|range| vec![range]))
+    .a11y_focusable(true)
+    .a11y_role(AccessibilityRole::MultilineTextInput)
+    .cursor(CursorIcon::Text)
+    .on_pointer_down(move |_| focus.request_focus())
+    .on_key_down(move |event: Event<KeyboardEventData>| editing.on_key_down(id, &event))
+    .on_global_key_up(move |event: Event<KeyboardEventData>| editing.on_key_up(&event))
+    .on_sized(move |event: Event<SizedEventData>| editing.on_sized(id, upright, &event))
+    .on_ime_preedit(move |event: Event<ImePreeditEventData>| {
+        editing.on_ime_preedit(&event);
+    })
+    .into_element()
 }
 
 fn ime_anchor(editing: &TextEditing, caret: Caret) -> (f32, f32, f32) {

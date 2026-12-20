@@ -138,7 +138,7 @@ impl Component for SheetView {
             }))
             .child(work_area(
                 toolbar(model, (store, dispatcher, dialogs), self.new_sheet, panel),
-                sheet_area(view, model, sheet, &handles, &text_focuses),
+                sheet_area(view, model, sheet, (&handles, self.families), &text_focuses),
                 object_panel(model, &handles, panel, store, dispatcher, dialogs),
                 self.options,
             ))
@@ -947,7 +947,7 @@ fn sheet_area(
     view: SheetViewState,
     model: &Model,
     sheet: &Sheet,
-    handles: &ImageHandles,
+    (handles, families): (&ImageHandles, State<FontFamilies>),
     text_focuses: &TextFocuses,
 ) -> Rect {
     rect()
@@ -973,7 +973,14 @@ fn sheet_area(
                         .position(Position::new_absolute().left(left).top(top))
                         .width(Size::px(size.width() as f32 * scale))
                         .height(Size::px(size.height() as f32 * scale))
-                        .child(sheet_rect(view, model, sheet, handles, text_focuses, scale))
+                        .child(sheet_rect(
+                            view,
+                            model,
+                            sheet,
+                            (handles, families),
+                            text_focuses,
+                            scale,
+                        ))
                         .children(grab_strips(
                             view,
                             model,
@@ -1008,7 +1015,7 @@ fn sheet_rect(
     view: SheetViewState,
     model: &Model,
     sheet: &Sheet,
-    handles: &ImageHandles,
+    (handles, families): (&ImageHandles, State<FontFamilies>),
     text_focuses: &TextFocuses,
     scale: f32,
 ) -> Rect {
@@ -1039,7 +1046,7 @@ fn sheet_rect(
                             let view = selected_text_view(
                                 text,
                                 object.rotation(),
-                                (&view.editing, handles.resources()),
+                                (&view.editing, handles.resources(), &families.read()),
                                 scale,
                                 layer,
                                 text_focuses.of(text.id()),
