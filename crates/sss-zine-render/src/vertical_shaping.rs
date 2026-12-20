@@ -100,11 +100,13 @@ fn column_starts(cells: &[&Cell], line: &str, spec: &TextSpec) -> Vec<bool> {
                 breaks_before: !previous
                     .zip(next)
                     .is_some_and(|(previous, next)| is_kept_together(previous, next)),
+                sticks_before: false,
+                blank: None,
             }
         })
         .collect();
     let mut starts = vec![false; cells.len()];
-    for column in break_lines(&units, spec.frame.1).iter().skip(1) {
+    for column in break_lines(&units, spec.frame.1).ranges.iter().skip(1) {
         starts[column.start] = true;
     }
     starts

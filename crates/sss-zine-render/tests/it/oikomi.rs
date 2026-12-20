@@ -3,6 +3,8 @@ use sss_zine_document::{Frame, TextObject, WritingMode};
 use super::support::{test_font_resources, text_object};
 
 type CellBox = (f32, f32, f32, f32);
+type Ends = (usize, usize);
+type Span = (f32, f32);
 
 fn text_in(width: i64, text: &str) -> TextObject {
     text_object(
@@ -14,7 +16,7 @@ fn text_in(width: i64, text: &str) -> TextObject {
     )
 }
 
-fn lines_and_boxes(object: &TextObject) -> (Vec<(usize, usize)>, Vec<(f32, f32)>) {
+fn lines_and_boxes(object: &TextObject) -> (Vec<Ends>, Vec<Span>) {
     let resources = test_font_resources();
     let layout = resources.text_layout(object, 1.);
     let geometry = layout.horizontal().unwrap();
@@ -29,7 +31,7 @@ fn lines_and_boxes(object: &TextObject) -> (Vec<(usize, usize)>, Vec<(f32, f32)>
     )
 }
 
-fn assert_spans(actual: &[(f32, f32)], expected: &[(f32, f32)]) {
+fn assert_spans(actual: &[Span], expected: &[Span]) {
     let is_near = |a: f32, b: f32| (a - b).abs() < 0.01;
     let is_same = actual.len() == expected.len()
         && actual
