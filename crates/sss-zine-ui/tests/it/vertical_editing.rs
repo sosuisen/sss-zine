@@ -1,12 +1,14 @@
 use std::path::PathBuf;
 
+use image::RgbImage;
+
 use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
 use super::SHORTCUT_KEY;
 use super::format_dialog::close_dialog;
-use super::object_opacity::{opened, png_bytes, zine};
+use super::object_opacity::{opened, png_bytes, rendered, zine};
 use super::opening::press_open;
 use super::saving::FakeDialog;
 use super::sheet_view::{area_of, assert_near, sheet_area, show_sheet_with_dialogs};
@@ -82,6 +84,20 @@ fn clicking_a_wrapped_character_of_a_vertical_text_works_on_a_scaled_display() {
     type_characters(&mut runner, "〇");
 
     assert_eq!(text_of(&runner), "一二三四五六七〇八");
+}
+
+// 画面の倍率が1.5で、台紙を75%で表示していても、最初の列の左の端の近くをクリックすると、その列の字の前にカーソルが置かれる。
+#[test]
+fn clicking_near_the_left_edge_of_the_first_column_works_on_a_scaled_display() {
+    let point = (
+        FRAME.0 as f32 + 76.,
+        upper_part_of_cell(first_column(), 1.).1,
+    );
+    let (_dir, mut runner) = scaled_editing(EIGHT, point);
+
+    type_characters(&mut runner, "〇");
+
+    assert_eq!(text_of(&runner), "一〇二三四五六七八");
 }
 
 // 画面の倍率が1.5で、台紙を75%で表示していても、カーソルは、挿入する位置に、細い横棒で描かれる。
@@ -164,6 +180,76 @@ fn input_part_for_the_ime_sits_left_of_the_caret_column_on_a_scaled_display() {
     assert!(input.right() >= caret_left - 2.5, "{input:?} {caret_left}");
     assert_near(input.top, sheet.top + boundary * scale);
     assert_near(input.height, FONT_SIZE * scale);
+}
+
+// 画面の倍率が1.5で、台紙を75%で表示していても、カーソルの横棒の太さは、画面の3pxになる。
+#[test]
+fn caret_of_a_vertical_text_is_three_pixels_thick_on_a_scaled_display() {
+    let (_dir, mut runner) = scaled_editing(EIGHT, upper_part_of_cell(second_column(), 3.));
+    let end = frame_top() + FONT_SIZE * 2.;
+    let x = frame_right() - FONT_SIZE * 2.;
+    let from = on_screen(&runner, (x, end - 4.));
+
+    let picture = rendered(&mut runner);
+    let paper = paper_red(&runner, &picture);
+
+    let thickness = weighted_center(&picture, paper, from, (0, 1), 12).0;
+
+    assert!((thickness - 3.).abs() <= 0.25, "{thickness}");
+}
+
+// 画面の倍率が1.5で、台紙を75%で表示していても、変換中の字の線は、列の中心から半字ぶん右に、画面の3pxの太さで引かれる。
+#[test]
+fn composing_line_sits_right_of_its_cell_on_a_scaled_display() {
+    let (_dir, mut runner) = scaled_editing(EIGHT, upper_part_of_cell(first_column(), 1.));
+    compose(&mut runner, "・");
+    let picture = rendered(&mut runner);
+    let paper = paper_red(&runner, &picture);
+    let cell_top = frame_top() + FONT_SIZE;
+    let stroke = on_screen(
+        &runner,
+        (first_column() - 30., frame_top() + FONT_SIZE / 2.),
+    );
+    let center = weighted_center(&picture, paper, stroke, (1, 0), 66).1;
+    let from = on_screen(&runner, (first_column() - 2., cell_top + 6.));
+    let em = on_screen(&runner, (FONT_SIZE, 0.)).0 - on_screen(&runner, (0., 0.)).0;
+
+    let line = weighted_center(&picture, paper, from, (1, 0), 26);
+
+    assert!((line.0 - 3.).abs() <= 0.25, "{line:?}");
+    assert!(line.1 > center + em / 2. - 2., "{line:?} {center} {em}");
+    assert!(line.1 < center + em / 2. + 4., "{line:?} {center} {em}");
+}
+
+fn paper_red(runner: &TestingRunner, picture: &RgbImage) -> f32 {
+    let at = on_screen(runner, (50., 50.));
+    f32::from(picture.get_pixel(at.0 as u32, at.1 as u32).0[0])
+}
+
+fn weighted_center(
+    picture: &RgbImage,
+    background: f32,
+    from: (f32, f32),
+    step: (i32, i32),
+    count: u32,
+) -> (f32, f32) {
+    let (total, weighted) = (1..=count)
+        .map(|n| {
+            let at = (
+                from.0 + (step.0 * n as i32) as f32,
+                from.1 + (step.1 * n as i32) as f32,
+            );
+            let red = picture.get_pixel(at.0 as u32, at.1 as u32).0[0] as f32;
+            let place = if step.0 == 0 { at.1 } else { at.0 };
+            (
+                ((background - red) / background).max(0.),
+                place.floor() + 0.5,
+            )
+        })
+        .fold((0., 0.), |(total, weighted), (dark, place)| {
+            (total + dark, weighted + dark * place)
+        });
+    (total, weighted / total)
 }
 
 // 画面の倍率が1.5で、台紙を75%で表示していても、縦書きのテキストの影は、フォントサイズに対する割合だけずれて描かれる。
@@ -324,6 +410,17 @@ fn press_with_shortcut(runner: &mut TestingRunner, key: NamedKey) {
         modifiers: SHORTCUT_KEY,
     });
     runner.sync_and_update();
+}
+
+// 字数で折り返した列でHomeを押すと、カーソルは、テキストの先頭ではなく、その列の先頭へ動く。
+#[test]
+fn home_key_moves_the_caret_to_the_top_of_a_wrapped_column() {
+    let (_dir, mut runner) = editing_at(EIGHT, upper_part_of_cell(second_column(), 1.));
+
+    press(&mut runner, NamedKey::Home);
+    type_characters(&mut runner, "〇");
+
+    assert_eq!(text_of(&runner), "一二三四五六〇七八");
 }
 
 // ショートカットのキーと一緒にEndを押すと、カーソルは列の末尾ではなくテキストの末尾へ、Homeを押すとテキストの先頭へ動く。
