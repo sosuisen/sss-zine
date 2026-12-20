@@ -4424,6 +4424,7 @@ dependencies = [
  "freya-skia-safe",
  "image",
  "sss-zine-document",
+ "sss-zine-render",
  "tempfile",
 ]
 
