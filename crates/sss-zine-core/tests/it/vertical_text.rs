@@ -128,3 +128,16 @@ fn file_with_an_unknown_writing_mode_is_refused() {
         );
     }
 }
+
+// 縦書きのテキストを複製すると、複製も縦書きである。
+#[test]
+fn duplicate_of_a_vertical_text_is_vertical() {
+    let mut model = model_with_sheet();
+    model.handle(Event::AddVerticalTextPressed);
+
+    model.handle(Event::DuplicatePressed { random: 5 });
+
+    let texts = texts_of(&model);
+    assert_eq!(texts.len(), 2);
+    assert_eq!(texts[1].writing_mode(), WritingMode::VerticalRl);
+}
