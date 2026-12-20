@@ -103,23 +103,38 @@ impl SizeField {
     }
 }
 
+pub(crate) fn can_keep_ratio(object: &Object) -> bool {
+    object.as_text().is_none()
+}
+
+fn sized(side: Side, length: f64, from: (f64, f64), keeps_ratio: bool) -> (f64, f64) {
+    match (side, keeps_ratio) {
+        (Side::Width, false) => (length, from.1),
+        (Side::Height, false) => (from.0, length),
+        (Side::Width, true) => (length, length * from.1 / from.0),
+        (Side::Height, true) => (length * from.0 / from.1, length),
+    }
+}
+
 fn give_size(
     side: Side,
     length: f64,
     (mut store, dispatcher, dialogs): (State<Store>, State<Dispatcher>, State<FileDialogs>),
 ) {
-    let Some((from, is_drawing)) = store.peek().model().selected_object().map(|object| {
-        (
-            (object.width(), object.height()),
-            object.as_drawing().is_some(),
-        )
+    let Some((from, is_drawing, keeps_ratio)) = ({
+        let store = store.peek();
+        let model = store.model();
+        model.selected_object().map(|object| {
+            (
+                (object.width(), object.height()),
+                object.as_drawing().is_some(),
+                model.keeps_ratio() && can_keep_ratio(object),
+            )
+        })
     }) else {
         return;
     };
-    let (width, height) = match side {
-        Side::Width => (length, from.1),
-        Side::Height => (from.0, length),
-    };
+    let (width, height) = sized(side, length, from, keeps_ratio);
     if let Some(mut selected) = dispatcher.peek().selected(&mut store.write()) {
         selected.dispatch(SelectedEvent::SizeChanged { width, height });
     }
