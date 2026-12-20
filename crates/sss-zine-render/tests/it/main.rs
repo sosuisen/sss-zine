@@ -8,3 +8,4 @@ mod png;
 mod sheet;
 mod support;
 mod text;
+mod vertical;

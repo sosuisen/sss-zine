@@ -1,0 +1,27 @@
+use sss_zine_document::{Frame, WritingMode};
+
+use super::support::{test_font_resources, text_object};
+
+fn columns_of(height: i64, text: &str) -> Vec<(usize, usize)> {
+    let object = text_object(
+        1,
+        Frame::whole(0, 0, 200, height),
+        20,
+        WritingMode::VerticalRl,
+        text,
+    );
+    let resources = test_font_resources();
+    let layout = resources.text_layout(&object, 1.);
+    let geometry = layout.vertical().unwrap();
+    (0..geometry.column_count())
+        .map(|column| geometry.column_ends(column))
+        .collect()
+}
+
+// 縦書きでも、句読点は列の頭に来ない。列の頭に来るはずの「。」は、前の字と一緒に次の列へ送られる。
+#[test]
+fn full_stop_does_not_start_a_column_and_takes_the_character_before_it_along() {
+    let columns = columns_of(50, "ああ。あ");
+
+    assert_eq!(columns, [(0, 1), (1, 3), (3, 4)]);
+}
