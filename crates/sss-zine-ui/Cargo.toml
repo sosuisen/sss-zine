@@ -9,7 +9,7 @@ repository.workspace = true
 [features]
 # Counts how many times the screens read the SVG of a drawing object and draw its bitmap,
 # and gives the counts to the tests. The app is built without it.
-testing = []
+testing = ["sss-zine-render/testing"]
 
 [dependencies]
 # The color panel of the color fields. The preview of drawing functions uses it too.
@@ -21,9 +21,6 @@ freya = { version = "0.5.4", features = ["engine", "i18n"] }
 # The same version as freya-i18n uses.
 fluent = "0.17.0"
 freya-skia-safe = { version = "0.104.0", default-features = false, features = ["ganesh", "svg"] }
-# Draws the sheet as a PNG image without a window (ADR 001).
-# The tests use it too.
-freya-testing = "0.5.4"
 # The element that draws an object with its opacity (ADR 017).
 freya-core = "0.5.4"
 accesskit = "0.25.2"
@@ -34,11 +31,16 @@ rfd = { version = "0.17.2", default-features = false }
 sss-zine-core = { path = "../sss-zine-core" }
 sss-zine-document = { path = "../sss-zine-document" }
 sss-zine-dispatcher = { path = "../sss-zine-dispatcher" }
+# Draws the objects on the screen, and the sheet as a PNG image (ADR 022).
+# `gpu` lets it keep the bitmap of a heavy drawing object on the GPU of the window.
+sss-zine-render = { path = "../sss-zine-render", features = ["gpu"] }
 
 [dev-dependencies]
 # The tests turn on the counts of the drawing objects.
 sss-zine-ui = { path = ".", features = ["testing"] }
 flate2 = "1.1.11"
+# The tests show the screen without a window.
+freya-testing = "0.5.4"
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp"] }
 # The tests open the folder of the drawing functions with their own function.
 sss-zine-infra = { path = "../sss-zine-infra", features = ["testing"] }
