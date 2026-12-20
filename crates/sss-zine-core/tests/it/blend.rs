@@ -1,7 +1,6 @@
 use serde_json::{Value, json};
-use sss_zine_core::{
-    BlendMode, MAX_SAVE_FILE_SIZE, Model, ReadZineError, SelectedEvent, read_zine,
-};
+use sss_zine_core::{Model, SelectedEvent};
+use sss_zine_document::{BlendMode, MAX_SAVE_FILE_SIZE, ReadZineError, read_zine};
 
 use super::opacity::{file_with_looks, model_with_three_kinds, select};
 use super::saving::{manifest, saved, written};
@@ -13,8 +12,11 @@ fn set_blend(model: &mut Model, blend: BlendMode) {
         .handle(SelectedEvent::BlendChanged(blend));
 }
 
-fn blends_of(objects: &[sss_zine_core::Object]) -> Vec<BlendMode> {
-    objects.iter().map(sss_zine_core::Object::blend).collect()
+fn blends_of(objects: &[sss_zine_document::Object]) -> Vec<BlendMode> {
+    objects
+        .iter()
+        .map(sss_zine_document::Object::blend)
+        .collect()
 }
 
 fn blends(model: &Model) -> Vec<BlendMode> {
@@ -58,7 +60,7 @@ fn blend_mode_changes_only_on_the_selected_object() {
         blends(&model),
         [BlendMode::Screen, BlendMode::Multiply, BlendMode::Multiply]
     );
-    let selected = model.selected_object().map(sss_zine_core::Object::id);
+    let selected = model.selected_object().map(sss_zine_document::Object::id);
     assert_eq!(selected, Some(model.sheet().unwrap().objects()[2].id()));
 }
 

@@ -1,7 +1,8 @@
 use color_picker::ColorPanel;
 use freya::{i18n::t, prelude::*};
-use sss_zine_core::{Event as ModelEvent, Model, Sheet};
+use sss_zine_core::{Event as ModelEvent, Model};
 use sss_zine_dispatcher::{Dispatcher, Store};
+use sss_zine_document::Sheet;
 
 use crate::{
     CONTROL_BORDER_COLOR, FileDialogs,

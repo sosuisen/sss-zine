@@ -5,24 +5,22 @@ use std::path::{Path, PathBuf};
 pub use drawings::SelectedDrawing;
 
 use crate::{
-    AddDrawingFailure, BackgroundImage, BackgroundImageChoice, BackgroundPlacement,
-    DrawingFunction, DrawingPanel, Effect, Event, FileEffect, ImageObject, ImageSelectedEvent,
-    Language, Object, ObjectId, RgbColor, ScreenEffect, SelectedEvent, Sheet, SheetSize,
-    TextObject, TextSelectedEvent, WindowSize, WritingMode,
+    AddDrawingFailure, BackgroundImageChoice, DrawingFunction, DrawingPanel, Effect, Event,
+    FileEffect, ImageSelectedEvent, Language, ScreenEffect, SelectedEvent, TextSelectedEvent,
+    WindowSize,
     drawing::PendingCall,
     extension::{PNG_EXTENSION, with_extension},
-    frame::Frame,
-    hundredths::Hundredths,
-    image_object::DecodedImage,
     object_geometry::{ObjectActions, ObjectGeometry, nearest_rotation},
     resize::ResizeFrame,
     scroll::{ScrollAxis, ScrollBar},
     settings::{self, COLOR_HISTORY_LIMIT, Kept},
     sheet_actions::SheetPlaces,
-    text_format::TextFormat,
-    text_shadow::TextShadow,
-    zine_file::{self, MAX_SAVE_FILE_SIZE, ReadZineError, ZINE_EXTENSION},
     zoom::{Zoom, fit_scale, step_above, step_below},
+};
+use sss_zine_document::{
+    BackgroundImage, BackgroundPlacement, DecodedImage, Frame, Hundredths, ImageObject,
+    MAX_SAVE_FILE_SIZE, Object, ObjectId, ReadZineError, RgbColor, Sheet, SheetSize, TextFormat,
+    TextObject, TextShadow, WritingMode, ZINE_EXTENSION, read_zine_from, write_zine,
 };
 
 /// What is selected on the sheet (ADR 003).
@@ -253,7 +251,7 @@ impl Model {
     /// each side. That fitted scale is 1 at most, and 0 when the view has no room.
     /// It is [`None`] until the sheet is made and the screen tells the size of the view.
     pub fn scale(&self) -> Option<f32> {
-        let size = self.sheet.as_ref()?.size;
+        let size = self.sheet.as_ref()?.size();
         let (width, height) = self.view_size?;
         Some(self.chosen_view.map_or_else(
             || fit_scale(size, width - 2. * SHEET_MARGIN, height - 2. * SHEET_MARGIN),
@@ -277,7 +275,7 @@ impl Model {
 
     fn shown_size(&self) -> Option<(f32, f32)> {
         let scale = self.scale()?;
-        let size = self.sheet.as_ref()?.size;
+        let size = self.sheet.as_ref()?.size();
         Some((size.width() as f32 * scale, size.height() as f32 * scale))
     }
 
@@ -325,7 +323,7 @@ impl Model {
             | Selection::DrawingSelected(id) => self
                 .sheet
                 .as_ref()?
-                .objects
+                .objects()
                 .iter()
                 .find(|object| object.id() == id),
         }
@@ -707,7 +705,7 @@ impl Model {
         let first_id = self.next_object_id;
         let read = bytes
             .ok_or(ReadZineError::Invalid)
-            .and_then(|bytes| zine_file::read_zine_from(&bytes, MAX_SAVE_FILE_SIZE, first_id));
+            .and_then(|bytes| read_zine_from(&bytes, MAX_SAVE_FILE_SIZE, first_id));
         match read {
             Ok(sheet) => {
                 self.next_object_id += sheet.objects().len() as u64;
@@ -972,7 +970,7 @@ impl Model {
         else {
             return Vec::new();
         };
-        let bytes = zine_file::write_zine(sheet, png.as_deref());
+        let bytes = write_zine(sheet, png.as_deref());
         vec![Effect::File(FileEffect::WriteSaveFile {
             path: path.clone(),
             bytes,
@@ -1108,7 +1106,7 @@ impl Model {
             return Vec::new();
         }
         let pressed = sheet
-            .objects
+            .objects()
             .iter()
             .rev()
             .find(|object| object.is_visible() && object.contains(point))
@@ -1134,7 +1132,7 @@ impl Model {
             .sheet
             .as_ref()
             .expect("contract: ObjectClicked must not arrive before the sheet is made");
-        let Some(object) = sheet.objects.iter().find(|object| object.id() == id) else {
+        let Some(object) = sheet.objects().iter().find(|object| object.id() == id) else {
             return;
         };
         let selection = match object {

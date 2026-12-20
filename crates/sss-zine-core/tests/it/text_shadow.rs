@@ -1,9 +1,9 @@
 use std::path::PathBuf;
 
 use serde_json::{Value, json};
-use sss_zine_core::{
-    Effect, Event, MAX_SAVE_FILE_SIZE, Model, RgbColor, Selection, ShadowBlur, ShadowOffset,
-    SheetSize, TextSelectedEvent, TextShadow, read_zine,
+use sss_zine_core::{Effect, Event, Model, Selection, TextSelectedEvent};
+use sss_zine_document::{
+    MAX_SAVE_FILE_SIZE, RgbColor, ShadowBlur, ShadowOffset, SheetSize, TextShadow, read_zine,
 };
 
 use super::font_family::change_font_family;

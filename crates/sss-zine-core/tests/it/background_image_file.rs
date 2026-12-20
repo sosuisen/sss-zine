@@ -2,10 +2,8 @@ use std::{io::Cursor, path::PathBuf};
 
 use image::{ImageFormat, Rgba, RgbaImage};
 use serde_json::{Value, json};
-use sss_zine_core::{
-    BackgroundImageChoice, BackgroundPlacement, Event, MAX_SAVE_FILE_SIZE, Model, ReadZineError,
-    Sheet, read_zine,
-};
+use sss_zine_core::{BackgroundImageChoice, Event, Model};
+use sss_zine_document::{BackgroundPlacement, MAX_SAVE_FILE_SIZE, ReadZineError, Sheet, read_zine};
 use zip::ZipArchive;
 
 use super::images::{encoded, model_with_sheet};

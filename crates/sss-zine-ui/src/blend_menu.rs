@@ -1,6 +1,7 @@
 use freya::{i18n::t, prelude::*};
-use sss_zine_core::{BlendMode, SelectedEvent};
+use sss_zine_core::SelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
+use sss_zine_document::BlendMode;
 
 use crate::{
     CONTROL_BORDER_COLOR, PressedInside,

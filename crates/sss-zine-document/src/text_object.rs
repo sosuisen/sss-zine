@@ -8,8 +8,7 @@ use crate::{
 ///
 /// It is a frame with a width and a height. The characters wrap at the width of the frame,
 /// and all of them are shown. The height of the frame does not change how they are shown.
-/// It is made by [`Event::AddTextPressed`](crate::Event::AddTextPressed) and
-/// [`Event::AddVerticalTextPressed`](crate::Event::AddVerticalTextPressed).
+/// The app makes it when the artist adds a horizontal text or a vertical text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TextObject {
     pub(crate) id: ObjectId,

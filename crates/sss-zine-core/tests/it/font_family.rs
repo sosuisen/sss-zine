@@ -1,9 +1,7 @@
 use std::path::PathBuf;
 
-use sss_zine_core::{
-    Effect, Event, FileEffect, MAX_SAVE_FILE_SIZE, Model, Selection, SheetSize, TextSelectedEvent,
-    read_zine,
-};
+use sss_zine_core::{Effect, Event, FileEffect, Model, Selection, TextSelectedEvent};
+use sss_zine_document::{MAX_SAVE_FILE_SIZE, SheetSize, read_zine};
 
 use super::images::{drop_at, images_of, model_with_sheet, png};
 use super::saving::{manifest, saved};

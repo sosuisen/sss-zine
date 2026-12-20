@@ -1,9 +1,10 @@
 use std::path::{Path, PathBuf};
 
 use sss_zine_core::{
-    Effect, Event, FileEffect, FontSize, Model, ObjectGeometry, ResizeHandle, RgbColor,
-    ScreenEffect, SelectedEvent, SheetSize, TextSelectedEvent,
+    Effect, Event, FileEffect, Model, ObjectGeometry, ResizeHandle, ScreenEffect, SelectedEvent,
+    TextSelectedEvent,
 };
+use sss_zine_document::{FontSize, RgbColor, SheetSize};
 
 use super::images::{drop_at, model_with_sheet, png};
 use super::saving::{model_with_image_and_selected_text, save_to, saved, type_text};
@@ -36,9 +37,9 @@ fn to_text(model: &mut Model, event: TextSelectedEvent) {
     model.selected_text_mut().unwrap().handle(event);
 }
 
-fn object_ids(model: &Model) -> Vec<sss_zine_core::ObjectId> {
+fn object_ids(model: &Model) -> Vec<sss_zine_document::ObjectId> {
     let objects = model.sheet().unwrap().objects();
-    objects.iter().map(sss_zine_core::Object::id).collect()
+    objects.iter().map(sss_zine_document::Object::id).collect()
 }
 
 type Operation = fn(&mut Model);

@@ -1,4 +1,5 @@
-use sss_zine_core::{Event, Model, Object, ObjectGeometry, Rotation, SelectedEvent, Selection};
+use sss_zine_core::{Event, Model, ObjectGeometry, SelectedEvent, Selection};
+use sss_zine_document::{Object, Rotation};
 
 use super::images::{drop_at, images_of, model_with_sheet, png};
 use super::selection::model_with_images;

@@ -1,6 +1,5 @@
-use sss_zine_core::{
-    SHEET_SIZE_PRESETS, SheetSize, SheetSizePreset, SheetSizePresetKind, fit_scale,
-};
+use sss_zine_core::fit_scale;
+use sss_zine_document::{SHEET_SIZE_PRESETS, SheetSize, SheetSizePreset, SheetSizePresetKind};
 
 // 台紙サイズは、横と縦のpxの文字列から作られる。
 #[test]

@@ -1,10 +1,10 @@
 use color_picker::is_field_key;
 use freya::{i18n::t, prelude::*};
-use sss_zine_core::{
-    Event as ModelEvent, RgbColor, SHEET_SIZE_PRESETS, SheetSize, SheetSizePreset,
-    SheetSizePresetKind,
-};
+use sss_zine_core::Event as ModelEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
+use sss_zine_document::{
+    RgbColor, SHEET_SIZE_PRESETS, SheetSize, SheetSizePreset, SheetSizePresetKind,
+};
 
 use crate::{
     FileDialogs, backdrop,

@@ -1,4 +1,4 @@
-use sss_zine_core::{RgbColor, RgbColorError};
+use sss_zine_document::{RgbColor, RgbColorError};
 
 const NAVY: RgbColor = RgbColor::new(0, 0, 128);
 

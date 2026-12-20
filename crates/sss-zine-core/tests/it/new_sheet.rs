@@ -1,9 +1,9 @@
 use std::path::PathBuf;
 
 use sss_zine_core::{
-    BackgroundImageChoice, Effect, Event, FileEffect, Model, RgbColor, ScreenEffect, Selection,
-    SheetSize,
+    BackgroundImageChoice, Effect, Event, FileEffect, Model, ScreenEffect, Selection,
 };
+use sss_zine_document::{RgbColor, SheetSize};
 
 use super::images::{model_with_sheet, png};
 use super::overwriting::saved_model;

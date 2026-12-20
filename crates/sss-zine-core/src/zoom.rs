@@ -1,4 +1,4 @@
-use crate::SheetSize;
+use sss_zine_document::SheetSize;
 
 /// How the artist changes the scale of the sheet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -5,7 +5,7 @@ use crate::{BlendMode, ObjectId, Opacity, Rotation, frame::Frame};
 
 /// A drawing on the sheet: the SVG that a drawing function returned (ADR 012).
 ///
-/// It is made by [`Event::DrawingFunctionChosen`](crate::Event::DrawingFunctionChosen).
+/// The app makes it when the artist chooses a drawing function.
 /// The plugin and the plugin version never change. The arguments and the SVG change together,
 /// each time that `draw` succeeds.
 #[derive(Debug, Clone, PartialEq)]

@@ -2,7 +2,7 @@ use std::thread;
 
 use freya::prelude::*;
 use freya_testing::TestingRunner;
-use sss_zine_core::{Object, Sheet};
+use sss_zine_document::{Object, Sheet};
 
 use crate::drawing_picture::{BitmapLimit, Place};
 use crate::object_look::{Look, with_look};

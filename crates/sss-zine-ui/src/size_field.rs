@@ -1,7 +1,8 @@
 use color_picker::{is_field_key, use_shown_text};
 use freya::{i18n::t, prelude::*};
-use sss_zine_core::{DrawingSelectedEvent, Object, ObjectId, SelectedEvent};
+use sss_zine_core::{DrawingSelectedEvent, SelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
+use sss_zine_document::{Object, ObjectId};
 
 use crate::{
     FileDialogs,

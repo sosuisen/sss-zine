@@ -5,7 +5,7 @@ use std::{
 
 use freya_testing::prelude::*;
 use image::{Rgb, RgbImage};
-use sss_zine_core::{MAX_SAVE_FILE_SIZE, read_zine};
+use sss_zine_document::{MAX_SAVE_FILE_SIZE, read_zine};
 use tempfile::TempDir;
 
 use super::exporting::{export, show_exporting};

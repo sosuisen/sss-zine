@@ -1,6 +1,5 @@
-use crate::{
-    Object, ResizeHandle, Rotation, frame::Frame, hundredths::Hundredths, resize::ResizeFrame,
-};
+use crate::{ResizeHandle, resize::ResizeFrame};
+use sss_zine_document::{Frame, Hundredths, Object, Rotation};
 
 /// What the screen asks about the place of an object while the artist works on it.
 pub trait ObjectGeometry {
