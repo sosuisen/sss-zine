@@ -260,3 +260,13 @@ fn each_error_has_its_own_message_and_a_read_error_has_the_io_error_as_its_sourc
     assert!(errors[0].source().unwrap().is::<std::io::Error>());
     assert!(errors[1..].iter().all(|error| error.source().is_none()));
 }
+
+// フォルダーを渡すと、読めなかったというエラーになる。
+#[test]
+fn folder_is_a_read_error() {
+    let folder = tempfile::tempdir().unwrap();
+
+    let error = render_png(folder.path(), 1.).unwrap_err();
+
+    assert!(matches!(error, RenderError::Read(_)), "{error:?}");
+}

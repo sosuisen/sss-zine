@@ -166,3 +166,25 @@ fn side(length: u32, scale: f32) -> Result<u32, RenderError> {
     }
     Ok(side as u32)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // 上限ちょうどの大きさのファイルは読まれる。上限を1バイトでも超えるファイルは、大きすぎるというエラーになる。
+    #[test]
+    fn file_is_read_up_to_the_limit_and_a_larger_file_is_too_large() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("sample.zine");
+        fs::write(&file, b"sample").unwrap();
+
+        let at_the_limit = read_within(&file, 6);
+        let above_the_limit = read_within(&file, 5);
+
+        assert_eq!(at_the_limit.unwrap(), b"sample");
+        assert!(matches!(
+            above_the_limit,
+            Err(RenderError::InvalidZine(ReadZineError::TooLarge))
+        ));
+    }
+}
