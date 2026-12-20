@@ -136,3 +136,30 @@ fn point_of_the_frame_turns_around_the_center_of_the_frame() {
         assert_point_near(image.unturned(turned), (100., 50.));
     }
 }
+
+fn flipped(mut model: Model, horizontally: bool, vertically: bool) -> Model {
+    let mut selected = model.selected_mut().expect("an object is selected");
+    if horizontally {
+        selected.handle(SelectedEvent::FlipHorizontallyPressed);
+    }
+    if vertically {
+        selected.handle(SelectedEvent::FlipVerticallyPressed);
+    }
+    model
+}
+
+// 台紙の点から、回転と反転を戻すと、その点に描かれる枠の点になる。中心が(110, 55)で幅20px、高さ10pxの画像の左上の角(100, 50)は、左右反転で(120, 50)に、上下反転で(100, 60)に、両方で(120, 60)に描かれる。左右反転して90度回すと、(115, 65)に描かれる。
+#[test]
+fn point_on_the_sheet_maps_back_to_the_frame_through_the_turn_and_the_flips() {
+    for (tenths, horizontally, vertically, shown) in [
+        (0, true, false, (120., 50.)),
+        (0, false, true, (100., 60.)),
+        (0, true, true, (120., 60.)),
+        (900, true, false, (115., 65.)),
+    ] {
+        let model = flipped(turned_image(tenths), horizontally, vertically);
+        let image = first_object(&model);
+
+        assert_point_near(image.frame_point_at(shown), (100., 50.));
+    }
+}

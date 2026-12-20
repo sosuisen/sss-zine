@@ -4,6 +4,7 @@ use freya_testing::prelude::*;
 use tempfile::TempDir;
 
 use super::dragging::{drag, point};
+use super::format_dialog::close_dialog;
 use super::object_opacity::{BACK, Color, Kind, near, opened, rendered};
 use super::rotated_objects::{lines_file, text_file, two_color_file};
 use super::saving::FakeDialog;
@@ -537,4 +538,58 @@ fn drag_on_a_turned_text_selects_the_characters_it_passes() {
     );
 
     assert_eq!(shown_texts(&runner)[0].highlights, expected);
+}
+
+fn selected_text_with(dir: &TempDir, file: PathBuf) -> TestingRunner {
+    let mut runner = selected(dir, file);
+    wait_for_the_text_focus(&mut runner);
+    close_dialog(&mut runner);
+    runner
+}
+
+// 左右反転したテキストオブジェクトを押すと、カーソルが、押した所に描かれた文字の所に動く。鏡に映った先頭の文字がある、枠の右の端の近くを押すと先頭に、枠の左の端の近くを押すと末尾に動く。
+#[test]
+fn click_on_a_text_flipped_horizontally_places_the_caret_where_it_is_pressed() {
+    let dir = TempDir::new().unwrap();
+    let file = text_file(&dir, TEXT_FRAME, r#", "flip_horizontal": true"#);
+    let mut runner = selected_text_with(&dir, file);
+    press(&mut runner, NamedKey::End);
+
+    click_on_sheet(&mut runner, (440., 200.));
+    assert_eq!(shown_texts(&runner)[0].cursor, Some(0));
+
+    click_on_sheet(&mut runner, (160., 200.));
+    assert_eq!(shown_texts(&runner)[0].cursor, Some(4));
+}
+
+// 上下反転したテキストオブジェクトを押すと、カーソルが、押した所に描かれた行に動く。3行のテキストで、鏡に映った1行目がある、枠の下の端の近くを押すと先頭に、枠の上の端の近くを押すと3行目の頭に動く。
+#[test]
+fn click_on_a_text_flipped_vertically_places_the_caret_in_the_line_pressed() {
+    let dir = TempDir::new().unwrap();
+    let file = lines_file(&dir, (150, 100, 300, 200), r#", "flip_vertical": true"#);
+    let mut runner = selected_text_with(&dir, file);
+    press(&mut runner, NamedKey::End);
+
+    click_on_sheet(&mut runner, (160., 290.));
+    assert_eq!(shown_texts(&runner)[0].cursor, Some(0));
+
+    click_on_sheet(&mut runner, (160., 135.));
+    assert_eq!(shown_texts(&runner)[0].cursor, Some(4));
+}
+
+// 左右反転したテキストオブジェクトの文字をドラッグすると、ドラッグした所に描かれた文字が選ばれる。鏡に映った先頭の文字がある枠の右の端の近くから、少し左までドラッグすると、先頭からの文字が選ばれる。末尾までは選ばれない。
+#[test]
+fn drag_on_a_text_flipped_horizontally_selects_the_characters_it_passes() {
+    let dir = TempDir::new().unwrap();
+    let file = text_file(&dir, TEXT_FRAME, r#", "flip_horizontal": true"#);
+    let mut runner = selected_text_with(&dir, file);
+    press(&mut runner, NamedKey::End);
+
+    drag_on_sheet(&mut runner, (440., 200.), (400., 200.));
+
+    let highlights = shown_texts(&runner)[0].highlights.clone();
+    assert!(
+        matches!(highlights.as_slice(), [(0, end)] if (1..4).contains(end)),
+        "{highlights:?}"
+    );
 }

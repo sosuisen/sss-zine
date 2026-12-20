@@ -1105,7 +1105,7 @@ fn grab_offset(object: &Object, point: (f32, f32)) -> (f32, f32) {
 }
 
 fn text_location(object: &Object, point: (f32, f32), scale: f32) -> (f32, f32) {
-    let point = object.unturned(point);
+    let point = object.frame_point_at(point);
     (
         (point.0 - object.x() as f32) * scale,
         (point.1 - object.y() as f32) * scale,
