@@ -1,6 +1,5 @@
-use skia_safe::{Color, EncodedImageFormat, surfaces};
 use sss_zine_document::Sheet;
-use sss_zine_render::{Resources, draw_sheet};
+use sss_zine_render::{Rendered, render_sheet_png};
 
 const PNG_SCALE: f32 = 1.;
 const THUMBNAIL_SIDE: f32 = 256.;
@@ -16,23 +15,5 @@ pub(crate) fn draw_thumbnail(sheet: &Sheet) -> Option<Vec<u8>> {
 }
 
 fn draw_scaled(sheet: &Sheet, scale: f32) -> Option<Vec<u8>> {
-    let size = sheet.size();
-    let side = |length: u32| (length as f32 * scale).round().max(1.) as i32;
-    let mut surface = surfaces::raster_n32_premul((side(size.width()), side(size.height())))?;
-    let background = sheet.background();
-    surface.canvas().clear(Color::from_rgb(
-        background.red(),
-        background.green(),
-        background.blue(),
-    ));
-    draw_sheet(
-        surface.canvas(),
-        sheet,
-        scale,
-        &Resources::with_system_fonts(),
-    );
-    let png = surface
-        .image_snapshot()
-        .encode(None, EncodedImageFormat::PNG, None)?;
-    Some(png.as_bytes().to_vec())
+    render_sheet_png(sheet, scale).ok().map(Rendered::into_png)
 }

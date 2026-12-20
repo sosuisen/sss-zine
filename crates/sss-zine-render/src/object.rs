@@ -43,6 +43,22 @@ pub fn draw_object(canvas: &Canvas, object: &Object, scale: f32, resources: &Res
 /// The canvas must finish drawing before `resources` is dropped, because the images borrow the
 /// pixels that `resources` holds. Play back a recording canvas, and flush a GPU canvas, first.
 pub fn draw_sheet(canvas: &Canvas, sheet: &Sheet, scale: f32, resources: &Resources) {
+    draw_sheet_limited(
+        canvas,
+        sheet,
+        scale,
+        resources,
+        BitmapLimit::of_sheet(sheet),
+    );
+}
+
+pub(crate) fn draw_sheet_limited(
+    canvas: &Canvas,
+    sheet: &Sheet,
+    scale: f32,
+    resources: &Resources,
+    limit: BitmapLimit,
+) {
     resources.prepare(sheet);
     let size = sheet.size();
     let paper = Rect::from_wh(size.width() as f32 * scale, size.height() as f32 * scale);
@@ -71,7 +87,6 @@ pub fn draw_sheet(canvas: &Canvas, sheet: &Sheet, scale: f32, resources: &Resour
             ),
         );
     }
-    let limit = BitmapLimit::of_sheet(sheet);
     for object in sheet.objects().iter().filter(|object| object.is_visible()) {
         draw_limited(canvas, object, scale, resources, limit);
     }
