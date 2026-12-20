@@ -1,6 +1,7 @@
 //! The integration tests of the drawing on a Skia canvas.
 
 mod drawings;
+mod horizontal;
 mod images;
 mod look;
 mod png;
