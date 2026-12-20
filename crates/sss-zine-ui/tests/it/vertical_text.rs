@@ -9,8 +9,11 @@ use super::object_opacity::{Color, opened, rendered, zine};
 use super::rotated_objects::Picture;
 use super::saving::FakeDialog;
 use super::selection::{click_item, frame_areas};
-use super::sheet_view::{Area, assert_near, label_area, sheet_area, show_sheet, toolbar_area};
-use super::text::{click, labelled_areas, text_areas};
+use super::sheet_view::{
+    Area, area_of, assert_near, label_area, sheet_area, show_sheet, toolbar_area,
+};
+use super::text::{click, items, labelled_areas, text_areas};
+use super::typing::{press, type_characters};
 
 const WINDOW: (f32, f32) = (1024., 768.);
 
@@ -330,6 +333,14 @@ fn clicking_a_vertical_text_selects_it() {
 }
 
 fn screen_ink(runner: &mut TestingRunner, region: (f32, f32, f32, f32)) -> Option<Ink> {
+    screen_box(runner, region, is_dark)
+}
+
+fn screen_box(
+    runner: &mut TestingRunner,
+    region: (f32, f32, f32, f32),
+    is_wanted: fn([u8; 3]) -> bool,
+) -> Option<Ink> {
     let sheet = sheet_area(runner);
     let scale = sheet.width / 600.;
     let picture = rendered(runner);
@@ -341,7 +352,7 @@ fn screen_ink(runner: &mut TestingRunner, region: (f32, f32, f32, f32)) -> Optio
                 (sheet.left + x * scale) as u32,
                 (sheet.top + y * scale) as u32,
             );
-            is_dark(pixel.0)
+            is_wanted(pixel.0)
         })
         .collect();
     (!points.is_empty()).then(|| Ink {
@@ -412,4 +423,233 @@ fn selected_vertical_text_is_drawn_vertically() {
     let first = screen_ink(&mut runner, sheet_cell(0.)).expect("no ink in the first cell");
     let second = screen_ink(&mut runner, sheet_cell(1.)).expect("no ink in the second cell");
     assert!(second.top > first.bottom, "{first:?} {second:?}");
+}
+
+fn on_screen(runner: &TestingRunner, (x, y): (f32, f32)) -> (f32, f32) {
+    let sheet = sheet_area(runner);
+    let scale = sheet.width / 600.;
+    (sheet.left + x * scale, sheet.top + y * scale)
+}
+
+fn upper_part_of_cell(column_x: f32, index: f32) -> (f32, f32) {
+    (column_x, frame_top() + FONT_SIZE * index + 8.)
+}
+
+fn first_column() -> f32 {
+    frame_right() - FONT_SIZE / 2.
+}
+
+fn second_column() -> f32 {
+    frame_right() - FONT_SIZE * 1.6
+}
+
+fn editing_at(text: &str, point: (f32, f32)) -> (TempDir, TestingRunner) {
+    let dir = TempDir::new().unwrap();
+    let file = vertical_file(&dir, text, "");
+    let mut runner = opened(&dir, file, &FakeDialog::default());
+    let at = on_screen(&runner, point);
+    click(&mut runner, at);
+    (dir, runner)
+}
+
+fn text_of(runner: &TestingRunner) -> String {
+    items(runner)[0].name.clone()
+}
+
+fn press_with_shift(runner: &mut TestingRunner, key: NamedKey) {
+    runner.send_event(PlatformEvent::Keyboard {
+        name: KeyboardEventName::KeyDown,
+        key: Key::Named(key),
+        code: Code::Unidentified,
+        modifiers: Modifiers::SHIFT,
+    });
+    runner.sync_and_update();
+}
+
+fn is_highlight([red, green, blue]: [u8; 3]) -> bool {
+    blue > 200 && blue > red.saturating_add(20) && green < 230
+}
+
+// 縦書きのテキストの字の上の方をクリックすると、その字の前にカーソルが置かれる。打った字は、そこに入る。
+#[test]
+fn clicking_a_character_of_a_vertical_text_places_the_caret_before_it() {
+    let (_dir, mut runner) = editing_at("一二三", upper_part_of_cell(first_column(), 2.));
+
+    type_characters(&mut runner, "〇");
+
+    assert_eq!(text_of(&runner), "一二〇三");
+}
+
+// 縦書きのテキストのカーソルは、列を横切る横棒で、挿入する位置に描かれる。
+#[test]
+fn caret_of_a_vertical_text_is_a_bar_across_the_column() {
+    let (_dir, mut runner) = editing_at("川川", upper_part_of_cell(first_column(), 2.));
+    let boundary = frame_top() + FONT_SIZE * 2.;
+    let column = (frame_right() - FONT_SIZE * 2., frame_right());
+
+    let caret = screen_ink(&mut runner, (column.0, boundary, column.1, boundary + 2.))
+        .expect("no caret at the end");
+
+    assert!(caret.width() > FONT_SIZE * 0.8, "{caret:?}");
+    assert!(caret.left > frame_right() - FONT_SIZE * 2., "{caret:?}");
+}
+
+// 上と下のキーは、読む順で、前と次の字へカーソルを動かす。
+#[test]
+fn up_and_down_keys_move_the_caret_in_reading_order() {
+    let (_dir, mut runner) = editing_at("一二三", upper_part_of_cell(first_column(), 1.));
+
+    press(&mut runner, NamedKey::ArrowDown);
+    type_characters(&mut runner, "〇");
+    press(&mut runner, NamedKey::ArrowUp);
+    press(&mut runner, NamedKey::ArrowUp);
+    press(&mut runner, NamedKey::ArrowUp);
+    type_characters(&mut runner, "＊");
+
+    assert_eq!(text_of(&runner), "＊一二〇三");
+}
+
+// 左のキーは次の列の同じ高さへ、右のキーは前の列の同じ高さへ、カーソルを動かす。
+#[test]
+fn left_and_right_keys_move_the_caret_to_the_next_and_previous_columns() {
+    let (_dir, mut runner) = editing_at("一二三\n四五六", upper_part_of_cell(first_column(), 1.));
+
+    press(&mut runner, NamedKey::ArrowLeft);
+    type_characters(&mut runner, "〇");
+    press(&mut runner, NamedKey::ArrowRight);
+    type_characters(&mut runner, "＊");
+
+    assert_eq!(text_of(&runner), "一二＊三\n四〇五六");
+}
+
+// 次の列のない列で左のキーを押すと、カーソルはテキストの末尾へ動く。
+#[test]
+fn left_key_in_the_last_column_moves_the_caret_to_the_end() {
+    let (_dir, mut runner) = editing_at("一二三\n四五六", upper_part_of_cell(second_column(), 1.));
+
+    press(&mut runner, NamedKey::ArrowLeft);
+    type_characters(&mut runner, "〇");
+
+    assert_eq!(text_of(&runner), "一二三\n四五六〇");
+}
+
+// HomeとEndは、カーソルを列の先頭と末尾へ動かす。
+#[test]
+fn home_and_end_move_the_caret_to_the_ends_of_the_column() {
+    let (_dir, mut runner) = editing_at("一二三\n四五六", upper_part_of_cell(second_column(), 1.));
+
+    press(&mut runner, NamedKey::End);
+    type_characters(&mut runner, "〇");
+    press(&mut runner, NamedKey::Home);
+    type_characters(&mut runner, "＊");
+
+    assert_eq!(text_of(&runner), "一二三\n＊四五六〇");
+}
+
+// Shiftを押しながらカーソルを動かすと、選択が広がる。打った字は、選んだ字と入れ替わる。
+#[test]
+fn moving_with_shift_extends_the_selection() {
+    let (_dir, mut runner) = editing_at("一二三\n四五六", upper_part_of_cell(first_column(), 1.));
+
+    press_with_shift(&mut runner, NamedKey::ArrowDown);
+    press_with_shift(&mut runner, NamedKey::ArrowLeft);
+    type_characters(&mut runner, "〇");
+
+    assert_eq!(text_of(&runner), "一〇六");
+}
+
+// 2つの列にまたがる選択は、列ごとの四角で描かれる。選んでいない字のところには描かれない。
+#[test]
+fn selection_across_two_columns_is_drawn_as_one_box_per_column() {
+    let (_dir, mut runner) = editing_at("一二三四五六七八", upper_part_of_cell(first_column(), 4.));
+
+    for _ in 0..3 {
+        press_with_shift(&mut runner, NamedKey::ArrowDown);
+    }
+
+    let frame = |top: f32, bottom: f32| {
+        (
+            frame_right() - FONT_SIZE * 3.,
+            frame_top() + top,
+            frame_right(),
+            frame_top() + bottom,
+        )
+    };
+    let first = screen_box(
+        &mut runner,
+        frame(FONT_SIZE * 4., FONT_SIZE * 6.),
+        is_highlight,
+    )
+    .expect("no box in the first column");
+    let second = screen_box(&mut runner, frame(2., FONT_SIZE - 2.), is_highlight)
+        .expect("no box in the second column");
+    let unselected = screen_box(
+        &mut runner,
+        frame(FONT_SIZE + 2., FONT_SIZE * 4. - 2.),
+        is_highlight,
+    );
+    assert!(second.right <= first.left, "{first:?} {second:?}");
+    assert!(unselected.is_none(), "{unselected:?}");
+}
+
+// 選択した縦書きのテキストの上でドラッグすると、字の範囲が選ばれる。
+#[test]
+fn dragging_over_a_selected_vertical_text_selects_the_characters() {
+    let (_dir, mut runner) = editing_at("一二三四", upper_part_of_cell(first_column(), 0.));
+    let from = on_screen(&runner, upper_part_of_cell(first_column(), 1.));
+    let to = on_screen(&runner, upper_part_of_cell(first_column(), 3.));
+
+    super::dragging::drag(&mut runner, from, to);
+    type_characters(&mut runner, "〇");
+
+    assert_eq!(text_of(&runner), "一〇四");
+}
+
+// 選択した縦書きのテキストの字をダブルクリックすると、語が選ばれる。
+#[test]
+fn double_clicking_a_selected_vertical_text_selects_a_word() {
+    let (_dir, mut runner) = editing_at("abc def", (first_column(), frame_top() + 2.));
+    let word = on_screen(&runner, (first_column(), frame_top() + FONT_SIZE * 0.7));
+
+    click(&mut runner, word);
+    click(&mut runner, word);
+    type_characters(&mut runner, "〇");
+
+    assert_eq!(text_of(&runner), "〇 def");
+}
+
+// 編集中にEnterを押すと、次に打った字は、左の列の先頭に描かれる。
+#[test]
+fn character_typed_after_enter_is_drawn_at_the_top_of_the_left_column() {
+    let (_dir, mut runner) = editing_at("一二", upper_part_of_cell(first_column(), 3.));
+
+    press(&mut runner, NamedKey::Enter);
+    type_characters(&mut runner, "三");
+
+    assert_eq!(text_of(&runner), "一二\n三");
+    let left = (
+        frame_right() - FONT_SIZE * 3.,
+        frame_top(),
+        frame_right() - FONT_SIZE * 1.3,
+        frame_top() + FONT_SIZE - 4.,
+    );
+    assert!(screen_ink(&mut runner, left).is_some());
+}
+
+// IMEの候補の位置になる入力の部品は、カーソルのある列の左の端に、カーソルの高さで置かれる。
+#[test]
+fn input_part_for_the_ime_sits_at_the_left_of_the_caret_column() {
+    let (_dir, runner) = editing_at("一二三", upper_part_of_cell(first_column(), 1.));
+    let sheet = sheet_area(&runner);
+    let scale = sheet.width / 600.;
+
+    let input = runner.find_many(|node, element| {
+        (element.accessibility().builder.role() == AccessibilityRole::MultilineTextInput)
+            .then(|| area_of(&node))
+    })[0];
+
+    let caret = on_screen(&runner, (frame_right(), frame_top() + FONT_SIZE));
+    assert!(input.left < caret.0 - FONT_SIZE * 0.9 * scale, "{input:?}");
+    assert!(input.left > caret.0 - FONT_SIZE * 2. * scale, "{input:?}");
+    assert_near(input.top, caret.1);
 }
