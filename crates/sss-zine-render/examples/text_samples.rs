@@ -138,7 +138,7 @@ impl Sample {
     }
 }
 
-fn samples() -> Vec<Sample> {
+fn plain_samples() -> Vec<Sample> {
     let spacing = |percent| LetterSpacing::new(percent).expect("the spacing is in the range");
     let height = |percent| LineHeight::new(percent).expect("the line height is in the range");
     vec![
@@ -186,6 +186,18 @@ fn samples() -> Vec<Sample> {
             "right_to_left",
             "English مرحبا بالعالم and שלום עולם together in one line.",
         ),
+    ]
+}
+
+fn samples() -> Vec<Sample> {
+    let mut samples = plain_samples();
+    samples.extend(samples_of_marks_and_spacing());
+    samples
+}
+
+fn samples_of_marks_and_spacing() -> Vec<Sample> {
+    let spacing = |percent| LetterSpacing::new(percent).expect("the spacing is in the range");
+    vec![
         Sample::new(
             "line_start_marks",
             "一二三四五六七八九十一二三四五六七八。九十一二三四五六七八九十一二三四五「六」七八九十、一二三四五六七八九十一二三四五六七ー八っ九",
