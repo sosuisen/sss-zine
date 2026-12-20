@@ -12,7 +12,19 @@ pub(crate) struct Unit {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Blank {
+    Leading,
     Trailing,
+    BothSides,
+}
+
+impl Blank {
+    pub(crate) fn pulled_back(self, squeeze: f32) -> f32 {
+        match self {
+            Self::Leading => squeeze,
+            Self::Trailing => 0.,
+            Self::BothSides => squeeze / 2.,
+        }
+    }
 }
 
 pub(crate) struct Lines {
@@ -68,7 +80,12 @@ const SHARE_SLACK: f32 = 0.001;
 fn shares_of(line: &[Unit], needed: f32) -> Option<Vec<f32>> {
     let mut gives: Vec<f32> = line
         .iter()
-        .map(|unit| unit.blank.map_or(0., |(_, give)| give))
+        .enumerate()
+        .map(|(index, unit)| match unit.blank {
+            Some((Blank::Leading, _)) if index == 0 => 0.,
+            Some((_, give)) => give,
+            None => 0.,
+        })
         .collect();
     let mut shares = vec![0.; line.len()];
     let mut rest = needed;
@@ -161,12 +178,18 @@ fn is_kept_off_line_end(character: char) -> bool {
     OPENING_MARKS.contains(character) || PLAIN_QUOTES.contains(character)
 }
 
+const MARKS_WITH_A_BLANK_BEFORE: &str = "〈《「『【〔〖〘〚〝（［｛｟";
 const MARKS_WITH_A_BLANK_AFTER: &str = "、。，．〉》」』】〕〗〙〛〞〟）］｝｠";
+const MARK_WITH_A_BLANK_ON_BOTH_SIDES: char = '・';
 
 pub(crate) fn blank_side(character: char) -> Option<Blank> {
-    MARKS_WITH_A_BLANK_AFTER
-        .contains(character)
-        .then_some(Blank::Trailing)
+    if MARKS_WITH_A_BLANK_BEFORE.contains(character) {
+        Some(Blank::Leading)
+    } else if MARKS_WITH_A_BLANK_AFTER.contains(character) {
+        Some(Blank::Trailing)
+    } else {
+        (character == MARK_WITH_A_BLANK_ON_BOTH_SIDES).then_some(Blank::BothSides)
+    }
 }
 
 pub(crate) fn is_kept_together(previous: char, next: char) -> bool {

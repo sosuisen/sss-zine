@@ -180,8 +180,11 @@ fn blank_of(piece: &Piece, line: &str, runs: &[Shaped]) -> Option<(Blank, f32)> 
     let mut bounds = [Rect::default()];
     run.font
         .get_bounds(&run.glyphs[piece.glyphs.clone()], &mut bounds, None);
+    let (before, after) = (bounds[0].left, piece.advance - bounds[0].right);
     let room = match side {
-        Blank::Trailing => piece.advance - bounds[0].right,
+        Blank::Leading => before,
+        Blank::Trailing => after,
+        Blank::BothSides => before.min(after) * 2.,
     };
     Some((side, room.clamp(0., run.font.size() / 2.)))
 }
@@ -296,7 +299,7 @@ impl Builder<'_> {
         for range in broken.ranges {
             let is_wrapped = range.end < pieces.len();
             let squeezes = &broken.squeezes[range.clone()];
-            let pieces = &pieces[range];
+            let pieces = &pieces[range.clone()];
             let extent = pieces
                 .iter()
                 .filter_map(|piece| piece.run)
@@ -318,7 +321,17 @@ impl Builder<'_> {
                     right: left + piece.advance - squeeze,
                 });
             }
-            self.add_blobs(shaped, pieces, &lefts, self.top + extent.baseline());
+            let inks: Vec<f32> = lefts
+                .iter()
+                .zip(&units[range.clone()])
+                .zip(squeezes)
+                .map(|((left, unit), squeeze)| {
+                    left - unit
+                        .blank
+                        .map_or(0., |(blank, _)| blank.pulled_back(*squeeze))
+                })
+                .collect();
+            self.add_blobs(shaped, pieces, &inks, self.top + extent.baseline());
             self.geometry.lines.push(Line {
                 top: self.top,
                 baseline: self.top + extent.baseline(),
