@@ -224,3 +224,20 @@ fn letter_spacing_widens_the_gap_down_the_column() {
         "{plain:?} {spaced:?}"
     );
 }
+
+// 行の高さを200%にすると、列の間は、フォントサイズの2倍になる。
+#[test]
+fn line_height_sets_the_distance_between_the_columns() {
+    let single = ink_in(&sheet_picture("一", ""), whole_sheet()).expect("no ink");
+    let columns = ink_in(
+        &sheet_picture("一\n一", r#", "line_height": 200"#),
+        whole_sheet(),
+    )
+    .expect("no ink");
+
+    let distance = columns.width() - single.width();
+    assert!(
+        (distance - FONT_SIZE * 2.).abs() < 3.,
+        "{single:?} {columns:?}"
+    );
+}
