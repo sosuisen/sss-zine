@@ -9,7 +9,7 @@ use skia_safe::{
 use sss_zine_document::TextAlign;
 
 use crate::{
-    line_break::{Unit, break_lines},
+    line_break::{Unit, break_lines, breaks_between},
     shaping::{LineCursor, Shaped, shape_line, utf16_len},
     text::TextSpec,
 };
@@ -145,6 +145,23 @@ fn pieces_of(line: &str, runs: &[Shaped], trailing: &[(usize, f32)]) -> Vec<Piec
     pieces
 }
 
+fn unit_of(piece: &Piece, line: &str, spacing: f32) -> Unit {
+    let previous = line[..piece.text.start].chars().next_back();
+    let next = line[piece.text.start..].chars().next();
+    Unit {
+        extent: piece.advance + spacing,
+        is_space: is_space(piece, line),
+        breaks_before: previous
+            .zip(next)
+            .is_some_and(|(previous, next)| breaks_between(previous, next)),
+    }
+}
+
+fn is_space(piece: &Piece, line: &str) -> bool {
+    let text = &line[piece.text.clone()];
+    !text.is_empty() && text.chars().all(char::is_whitespace)
+}
+
 #[derive(Clone, Copy)]
 struct Extent {
     ascent: f32,
@@ -215,9 +232,7 @@ impl Builder<'_> {
             .collect();
         let units: Vec<Unit> = pieces
             .iter()
-            .map(|piece| Unit {
-                extent: piece.advance + spacing,
-            })
+            .map(|piece| unit_of(piece, cursor.line, spacing))
             .collect();
         for range in break_lines(&units, self.limit) {
             let pieces = &pieces[range];
