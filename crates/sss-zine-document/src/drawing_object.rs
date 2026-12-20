@@ -78,8 +78,8 @@ impl DrawingObject {
 
     /// Returns the SVG that the last `draw` that succeeded returned.
     ///
-    /// Returns `None` when the SVG is over the limits of its length or of the depth of its
-    /// elements. Then only the frame of the drawing is shown.
+    /// Returns `None` when the SVG is over the limits of its length, of the depth of its elements
+    /// or of the amount to draw. Then only the frame of the drawing is shown.
     pub fn svg(&self) -> Option<&str> {
         (!self.is_svg_over_limit).then_some(self.svg.as_str())
     }
