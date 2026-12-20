@@ -90,7 +90,8 @@ impl Geometry {
         self.index_in(column, y)
     }
 
-    pub(crate) fn selection_boxes(&self, (from, to): (usize, usize)) -> Vec<(f32, f32, f32, f32)> {
+    pub(crate) fn selection_boxes(&self, ends: (usize, usize)) -> Vec<(f32, f32, f32, f32)> {
+        let (from, to) = (ends.0.min(ends.1), ends.0.max(ends.1));
         self.columns
             .iter()
             .enumerate()
@@ -106,7 +107,8 @@ impl Geometry {
             .collect()
     }
 
-    pub(crate) fn cell_boxes(&self, (from, to): (usize, usize)) -> Vec<(f32, f32, f32)> {
+    pub(crate) fn cell_boxes(&self, ends: (usize, usize)) -> Vec<(f32, f32, f32)> {
+        let (from, to) = (ends.0.min(ends.1), ends.0.max(ends.1));
         self.cells
             .iter()
             .filter(|cell| cell.start >= from && cell.end <= to && cell.start < cell.end)
