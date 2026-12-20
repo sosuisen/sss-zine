@@ -2,6 +2,7 @@
 
 mod drawings;
 mod horizontal;
+mod horizontal_editing;
 mod images;
 mod look;
 mod oikomi;
