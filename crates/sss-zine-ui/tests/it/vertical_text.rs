@@ -19,7 +19,7 @@ fn named(runner: &TestingRunner, japanese: &'static str, english: &'static str) 
     label_area(runner, |text| text == name).unwrap_or_else(|| panic!("missing {name}"))
 }
 
-// ツールバーの「テキストを追加」の右に「縦書きテキストを追加」のボタンがあり、その右に「図形を追加」がある。日本語でも英語でも、ツールバーの右端の「上下反転」までが、ツールバーの中に収まる。
+// ツールバーの「テキストを追加」の右に「テキストを追加（縦書き）」のボタンがあり、その右に「図形を追加」がある。日本語でも英語でも、ツールバーの右端の「上下反転」までが、ツールバーの中に収まる。
 #[test]
 fn add_vertical_text_button_sits_right_of_the_add_text_button_in_each_language() {
     in_each_language(|| {
@@ -28,7 +28,7 @@ fn add_vertical_text_button_sits_right_of_the_add_text_button_in_each_language()
 
         let toolbar = toolbar_area(&runner);
         let horizontal = named(&runner, "テキストを追加", "Add text");
-        let vertical = named(&runner, "縦書きテキストを追加", "Add vertical text");
+        let vertical = named(&runner, "テキストを追加（縦書き）", "Add text (vertical)");
         let shape = named(&runner, "図形を追加", "Add a shape");
         let last = labelled_areas(&runner, tr("上下反転", "Flip vertically"))[0];
 
@@ -352,12 +352,12 @@ fn screen_ink(runner: &mut TestingRunner, region: (f32, f32, f32, f32)) -> Optio
     })
 }
 
-// 「縦書きテキストを追加」を押すと、幅100px、高さ400pxの枠のテキストが、台紙の中央に足される。
+// 「テキストを追加（縦書き）」を押すと、幅100px、高さ400pxの枠のテキストが、台紙の中央に足される。
 #[test]
 fn pressing_the_add_vertical_text_button_adds_a_tall_text_at_the_center() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
-    let button = named(&runner, "縦書きテキストを追加", "Add vertical text");
+    let button = named(&runner, "テキストを追加（縦書き）", "Add text (vertical)");
 
     click(&mut runner, button.center());
 
@@ -373,7 +373,7 @@ fn pressing_the_add_vertical_text_button_adds_a_tall_text_at_the_center() {
 fn typed_characters_are_drawn_vertically_after_the_text_is_deselected() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
-    let button = named(&runner, "縦書きテキストを追加", "Add vertical text");
+    let button = named(&runner, "テキストを追加（縦書き）", "Add text (vertical)");
     click(&mut runner, button.center());
     runner.write_text("一二");
     runner.sync_and_update();
