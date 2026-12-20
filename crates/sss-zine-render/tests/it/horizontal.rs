@@ -1,4 +1,4 @@
-use sss_zine_document::{Frame, TextAlign, TextFormat, TextObject, WritingMode};
+use sss_zine_document::{Frame, LetterSpacing, TextAlign, TextFormat, TextObject, WritingMode};
 
 use super::support::{test_font_resources, text_object};
 
@@ -131,4 +131,16 @@ fn justified_line_widens_its_spaces_but_the_last_line_does_not() {
             (20., 30., 40., 60.),
         ],
     );
+}
+
+// 字間を広げると、「fi」は合字にならず、2つの字として並ぶ。字は、字間の半分だけ右から始まり、字と字の間が、字間の分だけ空く。
+#[test]
+fn letter_spacing_splits_a_ligature_and_puts_half_of_it_before_the_line() {
+    let text = with_format(text_in(100, "fi"), |format| {
+        format.letter_spacing = LetterSpacing::new(10).unwrap();
+    });
+
+    let boxes = boxes_of(&text);
+
+    assert_boxes(&boxes, &[(1., 0., 11.44, 30.), (13.44, 0., 19.58, 30.)]);
 }
