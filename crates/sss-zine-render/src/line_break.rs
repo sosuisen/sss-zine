@@ -47,13 +47,45 @@ fn word_extent(units: &[Unit], word: usize) -> f32 {
         .sum()
 }
 
+const CLOSING_MARKS: &str = ")]}»’”〉》」』】〕〗〙〛〞〟）］｝｠｣";
+const PUNCTUATION_MARKS: &str = "!,.:;?、。，．：；？！｡､";
+const DOTS_AND_LEADERS: &str = "・･‥…";
+const SOUND_AND_REPEAT_MARKS: &str = "ー〜々〻ゝゞヽヾ゛゜";
+const SMALL_KANA: &str = "ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶ";
+const MARKS_AFTER_A_WORD: &str = "%％-\u{2010}\u{2013}/";
+const PLAIN_QUOTES: &str = "\"'";
+
+fn is_kept_off_line_start(character: char) -> bool {
+    [
+        CLOSING_MARKS,
+        PUNCTUATION_MARKS,
+        DOTS_AND_LEADERS,
+        SOUND_AND_REPEAT_MARKS,
+        SMALL_KANA,
+        MARKS_AFTER_A_WORD,
+        PLAIN_QUOTES,
+    ]
+    .iter()
+    .any(|class| class.contains(character))
+}
+
+pub(crate) fn is_kept_together(_previous: char, next: char) -> bool {
+    is_kept_off_line_start(next)
+}
+
 const BREAK_AFTER_IN_A_WORD: &str = "-\u{2010}\u{2013}/";
 
 pub(crate) fn breaks_between(before: Option<char>, previous: char, next: char) -> bool {
     if next.is_whitespace() {
         return false;
     }
-    if previous.is_whitespace() || breaks_anywhere(previous) || breaks_anywhere(next) {
+    if previous.is_whitespace() {
+        return true;
+    }
+    if is_kept_together(previous, next) {
+        return false;
+    }
+    if breaks_anywhere(previous) || breaks_anywhere(next) {
         return true;
     }
     BREAK_AFTER_IN_A_WORD.contains(previous)
