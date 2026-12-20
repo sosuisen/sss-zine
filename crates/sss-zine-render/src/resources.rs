@@ -92,6 +92,11 @@ impl Resources {
         self.missing_fonts.borrow().iter().cloned().collect()
     }
 
+    /// Returns whether the SVG of a drawing object can be read and drawn.
+    pub fn has_picture(&self, drawing: &DrawingObject) -> bool {
+        self.drawings.has_picture(drawing)
+    }
+
     /// Draws the picture of a drawing object for a list, at the top left corner of the canvas.
     ///
     /// The picture is as large as fits in `size`, and keeps the ratio of the frame of the

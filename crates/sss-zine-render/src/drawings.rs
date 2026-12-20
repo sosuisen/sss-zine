@@ -142,6 +142,10 @@ impl Drawings {
         painting.paint(canvas, Place::Thumbnail, (area, pixels), size);
     }
 
+    pub(crate) fn has_picture(&self, drawing: &DrawingObject) -> bool {
+        self.painting_of(drawing).is_some()
+    }
+
     fn size_for(&self, drawing: &DrawingObject, limit: BitmapLimit) -> BitmapSize {
         BitmapSize {
             limit,
