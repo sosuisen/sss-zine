@@ -164,6 +164,12 @@ fn unit_of(piece: &Piece, line: &str, spacing: f32) -> Unit {
     }
 }
 
+fn gap_starts(pieces: &[Piece]) -> Vec<usize> {
+    (1..pieces.len())
+        .filter(|index| pieces[*index].is_space && !pieces[index - 1].is_space)
+        .collect()
+}
+
 #[derive(Clone, Copy)]
 struct Extent {
     ascent: f32,
@@ -237,6 +243,7 @@ impl Builder<'_> {
             .map(|piece| unit_of(piece, cursor.line, spacing))
             .collect();
         for range in break_lines(&units, self.limit) {
+            let is_wrapped = range.end < pieces.len();
             let pieces = &pieces[range];
             let extent = pieces
                 .iter()
@@ -248,7 +255,7 @@ impl Builder<'_> {
                 .first()
                 .map_or(cursor.line.len(), |piece| piece.text.start);
             let last = pieces.last().map_or(first, |piece| piece.text.end);
-            let lefts = self.lefts_of(pieces);
+            let lefts = self.lefts_of(pieces, is_wrapped);
             let line = self.geometry.lines.len();
             for (piece, left) in pieces.iter().zip(&lefts) {
                 self.geometry.cells.push(Cell {
@@ -270,7 +277,7 @@ impl Builder<'_> {
         }
     }
 
-    fn lefts_of(&self, pieces: &[Piece]) -> Vec<f32> {
+    fn lefts_of(&self, pieces: &[Piece], is_wrapped: bool) -> Vec<f32> {
         let spacing = self.spec.letter_spacing;
         let Some(origin) = pieces.first().map(|piece| piece.x) else {
             return Vec::new();
@@ -283,16 +290,23 @@ impl Builder<'_> {
             .iter()
             .map(|piece| piece.advance + spacing)
             .sum();
-        let room = self.limit - width;
-        let shift = match self.spec.align {
-            TextAlign::Center if room > 0. => room / 2.,
-            TextAlign::Right if room > 0. => room,
-            _ => spacing / 2.,
+        let room = (self.limit - width).max(0.);
+        let gaps = gap_starts(&pieces[..shown]);
+        let (shift, widening) = match self.spec.align {
+            TextAlign::Center if room > 0. => (room / 2., 0.),
+            TextAlign::Right if room > 0. => (room, 0.),
+            TextAlign::Justify if is_wrapped && !gaps.is_empty() => {
+                (spacing / 2., room / gaps.len() as f32)
+            }
+            _ => (spacing / 2., 0.),
         };
         pieces
             .iter()
             .enumerate()
-            .map(|(index, piece)| shift + piece.x - origin + index as f32 * spacing)
+            .map(|(index, piece)| {
+                let widened = gaps.iter().filter(|gap| **gap <= index).count() as f32;
+                shift + piece.x - origin + index as f32 * spacing + widened * widening
+            })
             .collect()
     }
 
