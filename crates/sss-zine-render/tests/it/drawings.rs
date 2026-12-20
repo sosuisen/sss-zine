@@ -1,4 +1,4 @@
-use sss_zine_document::{Frame, Object};
+use sss_zine_document::{DrawingObject, Frame, Object};
 use sss_zine_render::Resources;
 
 use super::support::{BLUE, GREEN, Picture, RED, WHITE, assert_color, drawing_object, sheet_of};
@@ -7,6 +7,13 @@ fn svg(width: u32, height: u32, body: &str) -> String {
     format!(
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">{body}</svg>"#
     )
+}
+
+fn drawing(frame: Frame, svg: &str) -> DrawingObject {
+    let Object::Drawing(drawing) = drawing_object(1, frame, svg) else {
+        unreachable!()
+    };
+    drawing
 }
 
 fn two_colors() -> String {
@@ -134,10 +141,7 @@ fn drawing_object_follows_its_svg_when_the_sheet_is_drawn_again() {
 // 描画オブジェクトのサムネイルは、渡した大きさの中に、枠の縦横比を保って、左上から描かれる。
 #[test]
 fn thumbnail_of_a_drawing_object_keeps_the_ratio_of_the_frame() {
-    let Object::Drawing(drawing) = drawing_object(1, Frame::whole(0, 0, 200, 100), &two_colors())
-    else {
-        unreachable!()
-    };
+    let drawing = drawing(Frame::whole(0, 0, 200, 100), &two_colors());
     let resources = Resources::with_system_fonts();
     let mut picture = Picture::new(60, 60);
 
@@ -148,4 +152,66 @@ fn thumbnail_of_a_drawing_object_keeps_the_ratio_of_the_frame() {
     assert_color(&mut picture, (10, 18), RED);
     assert_color(&mut picture, (10, 23), WHITE);
     assert_color(&mut picture, (43, 10), WHITE);
+}
+
+// サムネイルは、1単位あたりの画素の数に合わせた細かさで描かれる。1単位が4画素のキャンバスでは、色の境目が、1画素の幅でくっきり分かれる。
+#[test]
+fn thumbnail_is_as_fine_as_the_pixels_of_the_canvas() {
+    let corner = svg(
+        20,
+        20,
+        r#"<rect width="20" height="20" fill="blue"/><rect width="10" height="5" fill="red"/>"#,
+    );
+    let drawing = drawing(Frame::whole(0, 0, 200, 100), &corner);
+    let resources = Resources::with_system_fonts();
+    let mut picture = Picture::new(200, 200);
+    picture.canvas().scale((4., 4.));
+
+    resources.draw_drawing_thumbnail(picture.canvas(), &drawing, (40., 40.), 4.);
+
+    assert_color(&mut picture, (79, 10), RED);
+    assert_color(&mut picture, (80, 10), BLUE);
+    assert_color(&mut picture, (40, 19), RED);
+    assert_color(&mut picture, (40, 20), BLUE);
+}
+
+// リソースは、描画オブジェクトのSVGが読めて描けるかどうかを答える。
+#[test]
+fn resources_tell_whether_the_svg_of_a_drawing_object_can_be_drawn() {
+    let resources = Resources::with_system_fonts();
+    let frame = Frame::whole(0, 0, 40, 40);
+
+    assert!(resources.has_picture(&drawing(frame, &two_colors())));
+    assert!(!resources.has_picture(&drawing(frame, "<svg")));
+}
+
+// 台紙を通さずに描くときも、同じリソースで、SVGを変えた描画オブジェクトは新しい絵になる。
+#[test]
+fn drawing_object_drawn_alone_follows_its_svg() {
+    let resources = Resources::with_system_fonts();
+    let mut picture = Picture::new(200, 40);
+    let frame = Frame::whole(10, 10, 160, 20);
+    picture.draw_object(&drawing_object(1, frame, &two_colors()), 1., &resources);
+    assert_color(&mut picture, (50, 20), RED);
+    let green = svg(20, 20, r#"<rect width="20" height="20" fill="green"/>"#);
+
+    picture.draw_object(&drawing_object(1, frame, &green), 1., &resources);
+
+    assert_color(&mut picture, (50, 20), GREEN);
+    assert_color(&mut picture, (130, 20), GREEN);
+}
+
+// 幅か高さがちょうど1画素の描画オブジェクトは、描かれる。1画素に満たないものは、描かれない。
+#[test]
+fn drawing_object_is_drawn_when_its_frame_is_at_least_one_pixel() {
+    let red = svg(20, 20, r#"<rect width="20" height="20" fill="red"/>"#);
+    let narrow = drawing_object(1, Frame::whole(20, 10, 1, 20), &red);
+    let low = drawing_object(1, Frame::whole(20, 10, 20, 1), &red);
+
+    assert_color(&mut Picture::of_object(&narrow, 1.), (20, 20), RED);
+    assert_color(&mut Picture::of_object(&low, 1.), (30, 10), RED);
+    for thin in [narrow, low] {
+        let mut picture = Picture::of_object(&thin, 0.4);
+        assert!(picture.ink(|color| color != WHITE).is_none());
+    }
 }

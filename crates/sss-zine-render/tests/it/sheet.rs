@@ -106,6 +106,24 @@ fn sheet_is_drawn_at_the_given_scale() {
     assert_color(&mut picture, (25, 2), BLUE);
     assert_color(&mut picture, (17, 20), WHITE);
     assert_color(&mut picture, (33, 20), WHITE);
+    assert_color(&mut picture, (21, 12), WHITE);
+    assert_color(&mut picture, (21, 28), WHITE);
+}
+
+// 倍率を渡すと、台紙の背景色は、その倍率の大きさに塗られる。その外には、塗られない。
+#[test]
+fn background_color_is_filled_at_the_given_scale() {
+    let sheet = sheet_of(50, 40, Vec::new());
+    let mut picture = Picture::new(140, 120);
+    picture
+        .canvas()
+        .clear(skia_safe::Color::from_rgb(0, 0, 255));
+
+    picture.draw_sheet(&sheet, 2., &Resources::with_system_fonts());
+
+    assert_color(&mut picture, (95, 75), WHITE);
+    assert_color(&mut picture, (105, 40), BLUE);
+    assert_color(&mut picture, (50, 85), BLUE);
 }
 
 // 台紙からはみ出したオブジェクトは、台紙の外には描かれない。

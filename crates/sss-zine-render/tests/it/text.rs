@@ -2,7 +2,9 @@ use sss_zine_document::{
     Frame, LetterSpacing, LineHeight, Object, RgbColor, ShadowBlur, ShadowOffset, TextAlign,
     TextFormat, TextObject, TextShadow, WritingMode,
 };
-use sss_zine_render::Resources;
+use sss_zine_render::{Resources, vertical::Caret};
+
+use std::rc::Rc;
 
 use super::support::{Ink, Picture, text_object};
 
@@ -312,4 +314,128 @@ fn missing_font_is_drawn_with_the_default_font_and_its_name_is_reported() {
 
     assert_eq!(resources.missing_fonts(), ["No Such Font 4d1f"]);
     assert_eq!(picture.dark_ink().unwrap(), default_ink);
+}
+
+fn ink_at_double_scale(text: TextObject) -> Ink {
+    let mut picture = Picture::new(400, 400);
+    picture.draw_object(&Object::Text(text), 2., &Resources::with_system_fonts());
+    picture.dark_ink().unwrap()
+}
+
+// 倍率を2にしても、横書きの文字は、枠の幅で折り返す。幅が90pxの枠に、20pxの字を8つ入れると、2行のままである。
+#[test]
+fn horizontal_text_wraps_at_the_width_of_its_frame_at_a_scale() {
+    let text = horizontal(Frame::whole(10, 10, 90, 160), "ああああああああ");
+
+    let ink = ink_at_double_scale(text);
+
+    assert!(ink.width() >= 130 && ink.right <= 204, "{ink:?}");
+    assert!(ink.height() <= 130, "{ink:?}");
+}
+
+// 倍率を2にしても、縦書きの文字は、枠の高さで折り返す。高さが50pxの枠に、20pxの字を4つ入れると、1列に2つずつ並ぶ。
+#[test]
+fn vertical_text_wraps_at_the_height_of_its_frame_at_a_scale() {
+    let text = text_object(
+        1,
+        Frame::whole(10, 10, 160, 50),
+        20,
+        WritingMode::VerticalRl,
+        "ああああ",
+    );
+
+    let ink = ink_at_double_scale(text);
+
+    assert!((85..=124).contains(&ink.bottom), "{ink:?}");
+}
+
+// 影のぼかしを50%にすると、影は、文字のまわりに、フォントサイズの半分ほど広がる。
+#[test]
+fn blur_spreads_the_shadow_around_the_text() {
+    for mode in [WritingMode::HorizontalTb, WritingMode::VerticalRl] {
+        let mut text = text_object(1, Frame::whole(80, 80, 100, 100), 20, mode, "■");
+        text.set_shadow(TextShadow::new(
+            true,
+            ShadowOffset::new(0).unwrap(),
+            ShadowOffset::new(0).unwrap(),
+            ShadowBlur::new(50).unwrap(),
+            RgbColor::new(255, 0, 0),
+        ));
+        let mut picture = Picture::of_object(&Object::Text(text), 1.);
+
+        let letter = picture.dark_ink().unwrap();
+        let shadow = picture
+            .ink(|color| i32::from(color[0]) - i32::from(color[1]) > 5)
+            .unwrap();
+
+        assert!(
+            (4..=20).contains(&(letter.left - shadow.left)),
+            "{mode:?} {shadow:?} {letter:?}"
+        );
+        assert!(
+            (4..=20).contains(&(shadow.bottom - letter.bottom)),
+            "{mode:?} {shadow:?} {letter:?}"
+        );
+    }
+}
+
+// テキストオブジェクトのレイアウトは、テキストオブジェクトが変わるまで、同じものが返る。
+#[test]
+fn layout_is_kept_until_the_text_object_changes() {
+    let resources = Resources::with_system_fonts();
+    let mut text = horizontal(FRAME, "あ");
+    let first = resources.text_layout(&text, 1.);
+
+    assert!(Rc::ptr_eq(&first, &resources.text_layout(&text, 1.)));
+    text.set_text("ああ".to_owned());
+    assert!(!Rc::ptr_eq(&first, &resources.text_layout(&text, 1.)));
+}
+
+// 縦書きのキャレットの高さは、その列の中で、前にある字の数だけ下がる。次の列の先頭では、0に戻る。
+#[test]
+fn caret_of_a_vertical_text_goes_down_by_one_character_in_its_column() {
+    let resources = Resources::with_system_fonts();
+
+    let layout = resources.text_layout(&vertical("ああ\nああ"), 1.);
+    let geometry = layout.vertical().unwrap();
+
+    let heights = [0, 1, 3, 4, 5].map(|index| geometry.caret_y(Caret::at(index)));
+    for (height, expected) in heights.into_iter().zip([0., 20., 0., 20., 40.]) {
+        assert!((height - expected).abs() < 0.01, "{heights:?}");
+    }
+}
+
+// 縦書きの中の半角の英字は、横に寝かせて置かれ、字の幅の分だけ下へ進む。全角の字は、フォントサイズの分だけ進む。
+#[test]
+fn latin_letter_in_a_vertical_text_takes_its_own_width() {
+    let resources = Resources::with_system_fonts();
+
+    let layout = resources.text_layout(&vertical("あi"), 1.);
+    let end = layout.vertical().unwrap().caret_y(Caret::at(2));
+
+    assert!((20.5..35.).contains(&end), "{end}");
+}
+
+// 縦書きの漢字の「一」は、寝かせずに、横の線のまま描かれる。
+#[test]
+fn kanji_in_a_vertical_text_is_drawn_upright() {
+    let ink = ink_of(&vertical("一"));
+
+    assert!(ink.width() > ink.height() * 2, "{ink:?}");
+}
+
+// 縦書きで行の高さを200%にすると、列の間隔は、フォントサイズの2倍になる。
+#[test]
+fn line_height_sets_the_distance_between_the_columns_of_a_vertical_text() {
+    let resources = Resources::with_system_fonts();
+    let text = with_format(vertical("あ\nあ"), |format| {
+        format.line_height = LineHeight::new(200).unwrap();
+    });
+
+    let layout = resources.text_layout(&text, 1.);
+    let geometry = layout.vertical().unwrap();
+
+    let first = geometry.caret_column_left(Caret::at(0)).unwrap();
+    let second = geometry.caret_column_left(Caret::at(2)).unwrap();
+    assert!((first - second - 40.).abs() < 0.01, "{first} {second}");
 }
