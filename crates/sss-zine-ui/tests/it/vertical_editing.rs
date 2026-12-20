@@ -594,3 +594,38 @@ fn combining_mark_on_a_sideways_letter_is_drawn_beside_it() {
     assert!(marked.left >= plain.left - reach && marked.right <= plain.right + reach);
     assert!(marked.top >= plain.top - reach && marked.bottom <= plain.bottom + reach);
 }
+
+fn editing_flipped(text: &str, flip: &str, point: (f32, f32)) -> (TempDir, TestingRunner) {
+    let dir = TempDir::new().unwrap();
+    let file = vertical_file(&dir, text, &format!(r#", "{flip}": true"#));
+    let mut runner = opened(&dir, file, &FakeDialog::default());
+    let at = on_screen(&runner, point);
+    click(&mut runner, at);
+    close_dialog(&mut runner);
+    (dir, runner)
+}
+
+// 左右反転した縦書きのテキストを押すと、押した所に描かれた列にカーソルが置かれる。2列のテキストで、鏡に映った1列目がある左の列の一番上を押して打つと、1列目の先頭に入る。
+#[test]
+fn click_on_a_vertical_text_flipped_horizontally_places_the_caret_in_the_column_pressed() {
+    let (_dir, mut runner) = editing_flipped(
+        "一\n二",
+        "flip_horizontal",
+        upper_part_of_cell(second_column(), 0.),
+    );
+
+    type_characters(&mut runner, "〇");
+
+    assert_eq!(text_of(&runner), "〇一\n二");
+}
+
+// 上下反転した縦書きのテキストを押すと、押した所に描かれた字の前にカーソルが置かれる。鏡に映った2字目の下の端の近くは、2字目の上の端の近くが描かれる所である。そこを押して打つと、2字目の前に入る。
+#[test]
+fn click_on_a_vertical_text_flipped_vertically_places_the_caret_before_the_character_pressed() {
+    let mirrored = 2. * (frame_top() + FRAME.3 as f32 / 2.) - upper_part_of_cell(0., 1.).1;
+    let (_dir, mut runner) = editing_flipped("一二三", "flip_vertical", (first_column(), mirrored));
+
+    type_characters(&mut runner, "〇");
+
+    assert_eq!(text_of(&runner), "一〇二三");
+}
