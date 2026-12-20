@@ -58,7 +58,10 @@ fn flip_toggles_only_on_the_selected_object() {
     press(&mut model, SelectedEvent::FlipHorizontallyPressed);
     press(&mut model, SelectedEvent::FlipVerticallyPressed);
 
-    assert_eq!(flips(&model), [(true, false), (false, true), (false, false)]);
+    assert_eq!(
+        flips(&model),
+        [(true, false), (false, true), (false, false)]
+    );
     let selected = model.selected_object().map(Object::id);
     assert_eq!(selected, Some(model.sheet().unwrap().objects()[2].id()));
 }

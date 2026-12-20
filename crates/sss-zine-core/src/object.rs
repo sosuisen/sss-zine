@@ -3,6 +3,12 @@ use crate::{
     hundredths::Hundredths, resize::Frame,
 };
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct Flip {
+    pub(crate) horizontal: bool,
+    pub(crate) vertical: bool,
+}
+
 /// An object on the sheet.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Object {
@@ -105,6 +111,32 @@ impl Object {
             Self::Image(image) => image.rotation = rotation,
             Self::Text(text) => text.rotation = rotation,
             Self::Drawing(drawing) => drawing.rotation = rotation,
+        }
+    }
+
+    /// Returns whether the picture of the object is mirrored from left to right in its frame.
+    pub fn is_flipped_horizontally(&self) -> bool {
+        self.flip().horizontal
+    }
+
+    /// Returns whether the picture of the object is mirrored from top to bottom in its frame.
+    pub fn is_flipped_vertically(&self) -> bool {
+        self.flip().vertical
+    }
+
+    fn flip(&self) -> Flip {
+        match self {
+            Self::Image(image) => image.flip,
+            Self::Text(text) => text.flip,
+            Self::Drawing(drawing) => drawing.flip,
+        }
+    }
+
+    pub(crate) fn flip_mut(&mut self) -> &mut Flip {
+        match self {
+            Self::Image(image) => &mut image.flip,
+            Self::Text(text) => &mut text.flip,
+            Self::Drawing(drawing) => &mut drawing.flip,
         }
     }
 

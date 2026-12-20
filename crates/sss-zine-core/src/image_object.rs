@@ -1,3 +1,4 @@
+use crate::object::Flip;
 use image::RgbaImage;
 
 use crate::{BlendMode, Opacity, Rotation, resize::Frame};
@@ -25,6 +26,7 @@ pub struct ImageObject {
     pub(crate) blend: BlendMode,
     pub(crate) rotation: Rotation,
     pub(crate) visible: bool,
+    pub(crate) flip: Flip,
 }
 
 impl ImageObject {
