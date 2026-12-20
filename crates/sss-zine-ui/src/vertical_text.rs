@@ -9,6 +9,7 @@ use freya_core::{
 };
 use skia_safe::{
     BlurStyle, Color as SkColor, Font, FontStyle, GlyphId, MaskFilter, Paint, Point, RSXform,
+    TextBlob,
     font_style::{Slant, Weight, Width},
     textlayout::{
         FontCollection, ParagraphBuilder, ParagraphStyle, RectHeightStyle, RectWidthStyle,
@@ -84,12 +85,6 @@ impl VerticalStyle {
         ));
         style
     }
-}
-
-struct PlacedRun {
-    font: Font,
-    glyphs: Vec<GlyphId>,
-    places: Vec<RSXform>,
 }
 
 fn is_sideways(character: char) -> bool {
@@ -236,10 +231,10 @@ fn place_run(
     placer: &mut Placer,
     cursor: &LineCursor,
     base: &mut Option<Attached>,
-) -> PlacedRun {
+) -> Option<TextBlob> {
     let mut widths = vec![0.; run.glyphs.len()];
     run.font.get_widths(&run.glyphs, &mut widths);
-    let places = (0..run.glyphs.len())
+    let places: Vec<RSXform> = (0..run.glyphs.len())
         .map(|glyph| {
             let start = (run.starts[glyph] as usize).min(cursor.line.len());
             let x = run.xs[glyph];
@@ -255,11 +250,7 @@ fn place_run(
             place
         })
         .collect();
-    PlacedRun {
-        font: run.font,
-        glyphs: run.glyphs,
-        places,
-    }
+    TextBlob::from_rsxform(run.glyphs.as_slice(), places.as_slice(), &run.font)
 }
 
 fn lay_out(
@@ -267,7 +258,7 @@ fn lay_out(
     collection: &FontCollection,
     families: &[Cow<'static, str>],
     (scale_factor, frame): (f32, Size2D),
-) -> (Vec<PlacedRun>, Geometry) {
+) -> (Vec<TextBlob>, Geometry) {
     let em = style.font_size * scale_factor;
     let sideways = style.text_style(families, em);
     let mut upright = sideways.clone();
@@ -288,7 +279,7 @@ fn lay_out(
         let cursor = LineCursor::new(line, line_start);
         let mut base = None;
         for run in shaped.runs {
-            runs.push(place_run(run, &mut placer, &cursor, &mut base));
+            runs.extend(place_run(run, &mut placer, &cursor, &mut base));
         }
         for (start, width) in shaped.trailing {
             let character = line[start..].chars().next();
@@ -306,9 +297,9 @@ fn utf16_len(text: &str) -> usize {
     text.encode_utf16().count()
 }
 
-fn paint_runs(canvas: &skia_safe::Canvas, runs: &[PlacedRun], origin: Point, paint: &Paint) {
+fn paint_runs(canvas: &skia_safe::Canvas, runs: &[TextBlob], origin: Point, paint: &Paint) {
     for run in runs {
-        canvas.draw_glyphs_at(&run.glyphs, run.places.as_slice(), origin, &run.font, paint);
+        canvas.draw_text_blob(run, origin, paint);
     }
 }
 
@@ -340,7 +331,7 @@ pub(crate) struct VerticalLaidOut {
 pub(crate) type VerticalHolder = Rc<RefCell<Option<VerticalLaidOut>>>;
 
 struct LaidOut {
-    runs: Vec<PlacedRun>,
+    runs: Vec<TextBlob>,
     geometry: Geometry,
 }
 
