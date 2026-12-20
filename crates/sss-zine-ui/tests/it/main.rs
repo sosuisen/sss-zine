@@ -33,6 +33,7 @@ mod escape;
 mod exporting;
 mod eyedropper;
 mod file_menu;
+mod flipped_objects;
 mod font_family;
 mod font_size;
 mod format_dialog;

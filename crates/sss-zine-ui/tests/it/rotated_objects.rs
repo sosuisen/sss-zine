@@ -12,23 +12,23 @@ use super::sheet_view::{Area, sheet_area};
 use super::text::labelled_areas;
 use super::waiting::wait_until;
 
-const LEFT: Color = [230, 40, 40];
-const RIGHT: Color = [40, 40, 230];
+pub(super) const LEFT: Color = [230, 40, 40];
+pub(super) const RIGHT: Color = [40, 40, 230];
 // The frame is 200x40 with its center at (300, 170). Turned by 90 degrees, it covers x 280..320
 // and y 70..270, and its left half comes to the top.
-const FRAME: (i32, i32, u32, u32) = (200, 150, 200, 40);
-const TURNED_TOP: (f32, f32) = (300., 100.);
-const TURNED_BOTTOM: (f32, f32) = (300., 240.);
-const FRAME_LEFT: (f32, f32) = (220., 170.);
-const FRAME_RIGHT: (f32, f32) = (380., 170.);
+pub(super) const FRAME: (i32, i32, u32, u32) = (200, 150, 200, 40);
+pub(super) const TURNED_TOP: (f32, f32) = (300., 100.);
+pub(super) const TURNED_BOTTOM: (f32, f32) = (300., 240.);
+pub(super) const FRAME_LEFT: (f32, f32) = (220., 170.);
+pub(super) const FRAME_RIGHT: (f32, f32) = (380., 170.);
 const SHEET: (u32, u32) = (600, 400);
-const INK: Color = [0, 0, 0];
+pub(super) const INK: Color = [0, 0, 0];
 const SHADOW: Color = [0, 0, 255];
 // The text frame is 400x60 with its center at (300, 220). Turned by 90 degrees, it covers x 270..330
 // and y 20..420.
 const TEXT_FRAME: (i32, i32, u32, u32) = (100, 190, 400, 60);
 
-fn hex(color: Color) -> String {
+pub(super) fn hex(color: Color) -> String {
     format!("#{:02x}{:02x}{:02x}", color[0], color[1], color[2])
 }
 
@@ -180,14 +180,14 @@ pub(super) fn assert_box_near(
     assert!(close, "{case}: {actual:?} is not {expected:?}");
 }
 
-struct Picture {
+pub(super) struct Picture {
     pixels: RgbImage,
     origin: (f32, f32),
     scale: f32,
 }
 
 impl Picture {
-    fn of_sheet(dir: &TempDir, file: PathBuf) -> Self {
+    pub(super) fn of_sheet(dir: &TempDir, file: PathBuf) -> Self {
         let mut runner = opened(dir, file, &FakeDialog::default());
         let sheet = sheet_area(&runner);
         Self {
@@ -197,7 +197,7 @@ impl Picture {
         }
     }
 
-    fn of_png(dir: &TempDir, file: PathBuf) -> Self {
+    pub(super) fn of_png(dir: &TempDir, file: PathBuf) -> Self {
         let dialog = FakeDialog::default();
         dialog.export(Some(dir.path().join("sample.png")));
         let mut runner = opened(dir, file, &dialog);
@@ -208,7 +208,7 @@ impl Picture {
         }
     }
 
-    fn box_of(&self, color: Color) -> Option<(f32, f32, f32, f32)> {
+    pub(super) fn box_of(&self, color: Color) -> Option<(f32, f32, f32, f32)> {
         let points: Vec<(f32, f32)> = (0..SHEET.1)
             .flat_map(|y| (0..SHEET.0).map(move |x| (x as f32, y as f32)))
             .filter(|point| near(self.at(*point), color))
@@ -234,7 +234,7 @@ impl Picture {
             .0
     }
 
-    fn assert_at(&self, point: (f32, f32), expected: Color, case: &str) {
+    pub(super) fn assert_at(&self, point: (f32, f32), expected: Color, case: &str) {
         let actual = self.at(point);
         assert!(
             near(actual, expected),
