@@ -25,6 +25,8 @@ pub(crate) enum Icon {
     Visible,
     Hidden,
     Check,
+    FlipHorizontally,
+    FlipVertically,
 }
 
 impl Icon {
@@ -47,6 +49,8 @@ impl Icon {
             Self::Visible => include_bytes!("../assets/icons/eye.svg"),
             Self::Hidden => include_bytes!("../assets/icons/eye-off.svg"),
             Self::Check => include_bytes!("../assets/icons/check.svg"),
+            Self::FlipHorizontally => include_bytes!("../assets/icons/flip-vertical-2.svg"),
+            Self::FlipVertically => include_bytes!("../assets/icons/flip-horizontal-2.svg"),
         }
     }
 }

@@ -1,7 +1,7 @@
 use std::{any::Any, borrow::Cow, rc::Rc};
 
 use freya::{
-    engine::prelude::{BlendMode as SkBlendMode, Paint, SaveLayerRec, SkPoint, SkRect},
+    engine::prelude::{BlendMode as SkBlendMode, Canvas, Paint, SaveLayerRec, SkPoint, SkRect},
     prelude::*,
     torin::prelude::{Area, Position, PostMeasure, Size, Size2D},
 };
@@ -23,6 +23,38 @@ pub(crate) struct Look {
     blend: BlendMode,
     is_bounded: bool,
     turn: Option<Turn>,
+    mirror: Option<Mirror>,
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+struct Mirror {
+    horizontal: bool,
+    vertical: bool,
+    frame: (f32, f32),
+}
+
+impl Mirror {
+    fn of(object: &Object, scale: f32) -> Option<Self> {
+        let (horizontal, vertical) = (
+            object.is_flipped_horizontally(),
+            object.is_flipped_vertically(),
+        );
+        (horizontal || vertical).then(|| Self {
+            horizontal,
+            vertical,
+            frame: (
+                object.width() as f32 * scale,
+                object.height() as f32 * scale,
+            ),
+        })
+    }
+
+    fn apply(self, canvas: &Canvas, center: (f32, f32)) {
+        let sign = |is_flipped: bool| if is_flipped { -1. } else { 1. };
+        canvas.translate(center);
+        canvas.scale((sign(self.horizontal), sign(self.vertical)));
+        canvas.translate((-center.0, -center.1));
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -136,6 +168,7 @@ impl Look {
             blend: object.blend(),
             is_bounded: object.as_text().is_none(),
             turn: Turn::of(object, sheet, scale),
+            mirror: Mirror::of(object, scale),
         }
     }
 
@@ -145,6 +178,7 @@ impl Look {
             blend: BlendMode::Normal,
             is_bounded: true,
             turn: Turn::of(object, sheet, scale),
+            mirror: None,
         }
     }
 
@@ -346,7 +380,7 @@ impl ElementExt for Looked {
 
     fn render(&self, context: RenderContext) {
         let Some(turn) = self.look.turn else {
-            self.render_looked(context);
+            self.render_mirrored(context);
             return;
         };
         let turn = turn.scaled(context.scale_factor);
@@ -365,6 +399,9 @@ impl ElementExt for Looked {
         let canvas = context.canvas;
         let count = canvas.save();
         canvas.rotate(turn.degrees, Some(SkPoint::new(x, y)));
+        if let Some(mirror) = self.look.mirror {
+            mirror.apply(canvas, (x, y));
+        }
         self.render_looked(context);
         canvas.restore_to_count(count);
     }
@@ -375,6 +412,24 @@ impl ElementExt for Looked {
 }
 
 impl Looked {
+    fn render_mirrored(&self, context: RenderContext) {
+        let Some(mirror) = self.look.mirror else {
+            self.render_looked(context);
+            return;
+        };
+        let factor = context.scale_factor as f32;
+        let area = context.layout_node.visible_area();
+        let center = (
+            area.min_x() + mirror.frame.0 * factor / 2.,
+            area.min_y() + mirror.frame.1 * factor / 2.,
+        );
+        let canvas = context.canvas;
+        let count = canvas.save();
+        mirror.apply(canvas, center);
+        self.render_looked(context);
+        canvas.restore_to_count(count);
+    }
+
     fn render_looked(&self, context: RenderContext) {
         let look = self.look;
         if look.is_plain() {
