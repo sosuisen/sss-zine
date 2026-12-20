@@ -230,3 +230,25 @@ fn word_longer_than_a_line_fills_the_rest_of_the_line_before_it_wraps() {
 
     assert_eq!(lines[0], (0, 5));
 }
+
+// 両端揃えでは、折り返した行の漢字の前とあとも広がる。かなとかなの間は、広がらない。
+#[test]
+fn justified_line_widens_also_before_and_after_a_kanji() {
+    let text = with_format(text_in(110, "山ああ川あ山"), |format| {
+        format.align = TextAlign::Justify;
+    });
+
+    let boxes = boxes_of(&text);
+
+    assert_boxes(
+        &boxes,
+        &[
+            (0., 0., 20., 30.),
+            (23.667, 0., 43.667, 30.),
+            (43.667, 0., 63.667, 30.),
+            (67.333, 0., 87.333, 30.),
+            (91., 0., 111., 30.),
+            (0., 30., 20., 60.),
+        ],
+    );
+}
