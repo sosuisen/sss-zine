@@ -9,7 +9,7 @@ use super::format_dialog::{choice, press_choice, settings_text};
 use super::format_spacing::input;
 use super::language::{in_each_language, tr};
 use super::object_opacity::{KINDS, Kind};
-use super::resizing::{assert_changed, drag_handle, show_image};
+use super::resizing::{assert_changed, drag_handle, show_image, show_image_off_center};
 use super::selection::{click_item, frame_areas};
 use super::sheet_view::{
     Area, area_of, cancelled_dialogs, label_area, send_shift, show_sheet, start_new_sheet,
@@ -175,6 +175,26 @@ fn shift_frees_the_corner_handle_while_keep_ratio_is_on() {
     assert_changed(frame_areas(&runner)[0], before, (0., 0., 40., 10.), CORNER);
 }
 
+// 縦横比固定がオンのとき、Shiftを押しながら画像の辺のハンドルを引くと、比を保たず、その向きだけ伸び縮みする。台紙の中央から外れた100px×100pxの画像の右のハンドルを右へ30px、下へ20px動かすと130px×100pxに、下のハンドルを同じだけ動かすと100px×120pxになる。
+#[test]
+fn shift_frees_the_side_handle_while_keep_ratio_is_on() {
+    let cases = [
+        ("右のハンドル", (0., 0., 30., 0.)),
+        ("下のハンドル", (0., 0., 0., 20.)),
+    ];
+
+    for (name, change) in cases {
+        let dir = TempDir::new().unwrap();
+        let mut runner = show_image_off_center(&dir);
+        let before = frame_areas(&runner)[0];
+
+        send_shift(&mut runner, KeyboardEventName::KeyDown, Modifiers::SHIFT);
+        drag_handle(&mut runner, name, (30., 20.));
+
+        assert_changed(frame_areas(&runner)[0], before, change, name);
+    }
+}
+
 // 縦横比固定がオフのとき、画像の角のハンドルは、Shiftを押さないと比を保たず、Shiftを押している間は比を保つ。100px×100pxの画像を右へ40px、下へ10px動かすと140px×110pxになり、Shiftを押して右へ14px動かすと154px×121pxになる。
 #[test]
 fn shift_keeps_the_ratio_of_an_image_while_keep_ratio_is_off() {
@@ -190,6 +210,25 @@ fn shift_keeps_the_ratio_of_an_image_while_keep_ratio_is_off() {
     send_shift(&mut runner, KeyboardEventName::KeyDown, Modifiers::SHIFT);
     drag_handle(&mut runner, CORNER, (14., 0.));
     assert_changed(frame_areas(&runner)[0], free, (0., 0., 14., 11.), CORNER);
+}
+
+// 縦横比固定がオフのとき、Shiftを押しながら画像の辺のハンドルを引くと、比を保ち、もう一方の向きは枠の中心の線の両側へ同じだけ伸びる。台紙の中央から外れた100px×100pxの画像の右のハンドルを右へ30px、下へ20px動かすと、上下に15pxずつ伸びて130px×130pxになる。
+#[test]
+fn shift_and_a_side_handle_keep_the_ratio_while_keep_ratio_is_off() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_image_off_center(&dir);
+    press_keep_ratio(&mut runner);
+    let before = frame_areas(&runner)[0];
+
+    send_shift(&mut runner, KeyboardEventName::KeyDown, Modifiers::SHIFT);
+    drag_handle(&mut runner, "右のハンドル", (30., 20.));
+
+    assert_changed(
+        frame_areas(&runner)[0],
+        before,
+        (0., -15., 30., 30.),
+        "右のハンドル",
+    );
 }
 
 // 縦横比固定がオフのとき、描画オブジェクトの角のハンドルも、Shiftを押さないと比を保たず、Shiftを押している間は比を保つ。100px×60pxの枠を右へ40px、下へ10px動かすと140px×70pxになり、Shiftを押して右へ14px動かすと154px×77pxになる。
