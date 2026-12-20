@@ -140,7 +140,7 @@ fn original_size_button_is_enabled_only_for_a_selected_image() {
     }
 }
 
-// 回して反転した画像を選択して「元画像へ戻す」を押すと、幅と高さの欄は画像のピクセル数になり、角度の欄と反転のトグルは変わらない。枠は台紙の中心から外れている。
+// 台紙の中心から外れた位置にある、回して反転した画像を選択して「元画像へ戻す」を押すと、幅と高さの欄は画像のピクセル数になり、角度の欄と反転のトグルは変わらない。
 #[test]
 fn pressing_original_size_shows_the_pixel_size_and_keeps_the_angle_and_flip() {
     let dir = TempDir::new().unwrap();
