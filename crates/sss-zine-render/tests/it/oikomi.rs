@@ -117,3 +117,78 @@ fn squeezed_opening_bracket_is_drawn_inside_its_box() {
         }
     }
 }
+
+// 詰められる約物が行にないときは、行の頭に来るはずの小さい「っ」は、前の字と一緒に次の行へ送られる（追い出し）。行に「、」があり、その空きで足りるときは、「っ」は行に残る。
+#[test]
+fn small_kana_is_pushed_to_the_next_line_unless_a_mark_of_the_line_can_be_squeezed() {
+    let (pushed, _) = lines_and_boxes(&text_in(85, "ああああっあ"));
+    let (kept, spans) = lines_and_boxes(&text_in(90, "あ、ああっあ"));
+
+    assert_eq!(pushed, [(0, 3), (3, 6)]);
+    assert_eq!(kept, [(0, 5), (5, 6)]);
+    assert_spans(
+        &spans,
+        &[
+            (0., 20.),
+            (20., 31.),
+            (31., 51.),
+            (51., 71.),
+            (71., 91.),
+            (0., 20.),
+        ],
+    );
+}
+
+// 閉じかっこと句点が続くときは、両方が行に入るように詰める。幅100pxの枠では、末尾の「。」が10px、「、」と「」」が4.5pxずつ詰まる。詰めても足りないときは、前の字と一緒に次の行へ送られる。
+#[test]
+fn run_of_a_closing_bracket_and_a_full_stop_is_kept_on_the_line_by_equal_shares() {
+    let (lines, spans) = lines_and_boxes(&text_in(100, "あ、ああ」。あ"));
+    let (pushed, _) = lines_and_boxes(&text_in(85, "ああああ」。"));
+
+    assert_eq!(lines, [(0, 6), (6, 7)]);
+    assert_spans(
+        &spans,
+        &[
+            (0., 20.),
+            (20., 35.5),
+            (35.5, 55.5),
+            (55.5, 75.5),
+            (75.5, 91.),
+            (91., 101.),
+            (0., 20.),
+        ],
+    );
+    assert_eq!(pushed, [(0, 3), (3, 6)]);
+}
+
+// 行の頭の開きかっこは、詰めない。ほかに詰められる約物がなければ、行の頭に来るはずの「。」は、前の字と一緒に次の行へ送られる。
+#[test]
+fn opening_bracket_at_the_start_of_a_line_is_not_squeezed() {
+    let (lines, _) = lines_and_boxes(&text_in(85, "「あああ。"));
+
+    assert_eq!(lines, [(0, 3), (3, 5)]);
+}
+
+// 禁則に当たらない所で折り返す行は、約物があっても詰めない。
+#[test]
+fn line_that_wraps_without_kinsoku_is_not_squeezed() {
+    let (lines, spans) = lines_and_boxes(&text_in(85, "あ、あああ"));
+
+    assert_eq!(lines, [(0, 4), (4, 5)]);
+    assert_spans(
+        &spans,
+        &[(0., 20.), (20., 40.), (40., 60.), (60., 80.), (0., 20.)],
+    );
+}
+
+// 中黒は、前と後ろの空きを合わせて詰める。幅85pxの枠では、末尾の「。」が10px、「・」が4px詰まる。
+#[test]
+fn middle_dot_is_squeezed_on_both_sides() {
+    let (lines, spans) = lines_and_boxes(&text_in(85, "あ・ああ。"));
+
+    assert_eq!(lines, [(0, 5)]);
+    assert_spans(
+        &spans,
+        &[(0., 20.), (20., 36.), (36., 56.), (56., 76.), (76., 86.)],
+    );
+}
