@@ -144,5 +144,10 @@ fn setting(control: impl IntoElement, note: String) -> Rect {
         .spacing(6.)
         .cross_align(Alignment::Center)
         .child(control)
-        .child(label().text_align(TextAlign::Center).text(note))
+        .child(
+            label()
+                .width(Size::fill())
+                .text_align(TextAlign::Center)
+                .text(note),
+        )
 }
