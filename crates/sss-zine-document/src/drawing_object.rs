@@ -1,5 +1,5 @@
 use crate::object::Flip;
-use drawing_function_api::Argument;
+use drawing_function_api::{Argument, check_svg_limits};
 
 use crate::{BlendMode, ObjectId, Opacity, Rotation, frame::Frame};
 
@@ -43,8 +43,8 @@ impl DrawingObject {
             plugin,
             plugin_version,
             arguments,
+            is_svg_over_limit: check_svg_limits(&svg).is_err(),
             svg,
-            is_svg_over_limit: false,
             frame,
             opacity: Opacity::FULL,
             blend: BlendMode::Normal,
@@ -78,8 +78,8 @@ impl DrawingObject {
 
     /// Returns the SVG that the last `draw` that succeeded returned.
     ///
-    /// Returns `None` when the SVG came from a save file and is over the limits of its length or
-    /// of the depth of its elements. Then only the frame of the drawing is shown.
+    /// Returns `None` when the SVG is over the limits of its length or of the depth of its
+    /// elements. Then only the frame of the drawing is shown.
     pub fn svg(&self) -> Option<&str> {
         (!self.is_svg_over_limit).then_some(self.svg.as_str())
     }
@@ -87,8 +87,8 @@ impl DrawingObject {
     /// Sets the arguments and the SVG of a `draw` that succeeded.
     pub fn set_drawn(&mut self, arguments: Vec<Argument>, svg: String) {
         self.arguments = arguments;
+        self.is_svg_over_limit = check_svg_limits(&svg).is_err();
         self.svg = svg;
-        self.is_svg_over_limit = false;
     }
 
     /// Returns the width in pixels of the sheet.
