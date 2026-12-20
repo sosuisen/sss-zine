@@ -18,6 +18,6 @@ mod vertical_shaping;
 #[cfg(feature = "testing")]
 pub use drawings::{bitmap_draws, direct_paints, svg_reads};
 pub use object::{draw_object, draw_sheet};
-pub use png::{MAX_PNG_SIDE, RenderError, Rendered, render_png};
+pub use png::{MAX_PNG_SIDE, RenderError, Rendered, render_png, render_sheet_png};
 pub use resources::Resources;
 pub use text::TextLayout;
