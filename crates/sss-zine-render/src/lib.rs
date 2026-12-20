@@ -9,6 +9,7 @@
 mod drawings;
 mod images;
 mod object;
+mod png;
 mod resources;
 mod text;
 pub mod vertical;
@@ -17,5 +18,6 @@ mod vertical_shaping;
 #[cfg(feature = "testing")]
 pub use drawings::{bitmap_draws, direct_paints, svg_reads};
 pub use object::{draw_object, draw_sheet};
+pub use png::{RenderError, Rendered, render_png};
 pub use resources::Resources;
 pub use text::TextLayout;
