@@ -896,6 +896,7 @@ impl Model {
         self.pending_leave = None;
         self.pending_background_image = None;
         self.chosen_view = None;
+        self.missing_fonts.clear();
         self.select(Selection::NoSelection);
         self.create_sheet(size)
     }
