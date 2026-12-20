@@ -1,0 +1,5 @@
+error: the name of a drawing function is not empty
+ --> tests/compile_fail/function_name_empty_in_japanese.rs:4:43
+  |
+4 | #[drawing_function(name(en = "Star", ja = ""), plugin_version = 1)]
+  |                                           ^^

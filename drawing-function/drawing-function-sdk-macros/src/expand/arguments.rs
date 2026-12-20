@@ -5,7 +5,7 @@ use proc_macro2::{Span, TokenStream};
 use quote::{format_ident, quote, quote_spanned};
 use syn::ext::IdentExt;
 use syn::spanned::Spanned;
-use syn::{Attribute, Data, DeriveInput, Error, Expr, Fields, Ident, LitStr, Result, Type};
+use syn::{Attribute, Data, DeriveInput, Error, Expr, Fields, Ident, Result, Type};
 
 use super::label::Label;
 use super::literal;
@@ -63,31 +63,47 @@ impl Kind {
     }
 }
 
+type Nested = (Ident, Label);
+
 struct Entry {
     key: Ident,
     value: Expr,
 }
 
-// The entries of an attribute, and the label when it is given as `label(en = "...", ...)`.
-// Such a label is also an entry, with an empty value.
-fn entries(attribute: &Attribute) -> Result<(Vec<Entry>, Option<Label>)> {
+// The entries of an attribute, and the texts given as `key(en = "...", ...)` for the keys of
+// `nested`, each with what it is in the errors. Such texts are also an entry, with an empty value.
+fn entries(attribute: &Attribute, nested: &[(&str, &str)]) -> Result<(Vec<Entry>, Vec<Nested>)> {
     let mut entries: Vec<Entry> = Vec::new();
-    let mut label = None;
+    let mut labels = Vec::new();
     attribute.parse_nested_meta(|meta| {
         let key = meta.path.require_ident()?.clone();
         if entries.iter().any(|entry| entry.key == key) {
             return Err(meta.error(format!("`{key}` is given twice")));
         }
-        let value = if key == "label" && meta.input.peek(syn::token::Paren) {
-            label = Some(Label::of_nested(&meta)?);
-            Expr::Verbatim(TokenStream::new())
-        } else {
-            meta.value()?.parse()?
+        let kind = nested
+            .iter()
+            .find(|(nested_key, _)| key == nested_key)
+            .map(|(_, kind)| *kind);
+        let value = match kind {
+            Some(kind) if meta.input.peek(syn::token::Paren) => {
+                labels.push((key.clone(), Label::of_nested(&meta, kind)?));
+                Expr::Verbatim(TokenStream::new())
+            }
+            _ => meta.value()?.parse()?,
         };
         entries.push(Entry { key, value });
         Ok(())
     })?;
-    Ok((entries, label))
+    Ok((entries, labels))
+}
+
+fn label_of(labels: Vec<Nested>, entries: &[Entry], key: &str) -> Result<Option<Label>> {
+    if let Some((_, label)) = labels.into_iter().find(|(ident, _)| ident == key) {
+        return Ok(Some(label));
+    }
+    find(entries, key)
+        .map(|value| literal::string(value).map(Label::english))
+        .transpose()
 }
 
 fn find<'a>(entries: &'a [Entry], key: &str) -> Option<&'a Expr> {
@@ -112,8 +128,8 @@ fn single<'a>(attributes: &'a [Attribute], name: &str, missing: Error) -> Result
 }
 
 struct Function {
-    name: LitStr,
-    description: Option<LitStr>,
+    name: Label,
+    description: Option<Label>,
     plugin_version: u32,
     version_span: Span,
 }
@@ -124,7 +140,10 @@ fn function(input: &DeriveInput) -> Result<Function> {
         "the struct needs `#[drawing_function(name = \"...\", plugin_version = 1)]`",
     );
     let attribute = single(&input.attrs, "drawing_function", missing)?;
-    let (entries, _) = entries(attribute)?;
+    let (entries, labels) = entries(
+        attribute,
+        &[("name", "a name"), ("description", "a description")],
+    )?;
     if let Some(entry) = entries
         .iter()
         .find(|entry| !["name", "description", "plugin_version"].contains(&&*entry.key.to_string()))
@@ -140,34 +159,43 @@ fn function(input: &DeriveInput) -> Result<Function> {
         })
     };
     let version = required("plugin_version")?;
+    required("name")?;
+    let (name, description): (Vec<_>, Vec<_>) =
+        labels.into_iter().partition(|(key, _)| key == "name");
     Ok(Function {
-        name: literal::string(required("name")?)?,
-        description: find(&entries, "description")
-            .map(literal::string)
-            .transpose()?,
+        name: label_of(name, &entries, "name")?.expect("the name is required"),
+        description: label_of(description, &entries, "description")?,
         plugin_version: literal::unsigned(version)?,
         version_span: version.span(),
     })
 }
 
-fn check_function(function: &Function) -> Result<()> {
-    let too_long = format!(
-        "a name or a description has at most {} bytes",
-        limits::TEXT_BYTES
-    );
-    if function.name.value().is_empty() {
+fn check_texts(label: &Label, empty: &str) -> Result<()> {
+    if label.is_too_long() {
         return Err(Error::new(
-            function.name.span(),
-            "the name of a drawing function is not empty",
+            label.span(),
+            format!(
+                "a name or a description has at most {} bytes",
+                limits::TEXT_BYTES
+            ),
         ));
     }
-    if function.name.value().len() > limits::TEXT_BYTES {
-        return Err(Error::new(function.name.span(), too_long));
+    if label.is_empty() {
+        return Err(Error::new(label.span(), empty));
     }
-    if let Some(description) = &function.description
-        && description.value().len() > limits::TEXT_BYTES
-    {
-        return Err(Error::new(description.span(), too_long));
+    Ok(())
+}
+
+fn check_function(function: &Function) -> Result<()> {
+    check_texts(
+        &function.name,
+        "the name of a drawing function is not empty",
+    )?;
+    if let Some(description) = &function.description {
+        check_texts(
+            description,
+            "the description of a drawing function is not empty",
+        )?;
     }
     let usage = UsageInfo {
         plugin_version: function.plugin_version,
@@ -247,7 +275,10 @@ fn declared(field: &syn::Field) -> Result<Declared<'_>> {
         ident.span(),
         "a field needs `#[field(label(en = \"...\", ja = \"...\"), ...)]`",
     );
-    let (entries, label) = entries(single(&field.attrs, "field", missing)?)?;
+    let (entries, labels) = entries(
+        single(&field.attrs, "field", missing)?,
+        &[("label", "a label")],
+    )?;
     let kind = Kind::of(&field.ty);
     if let Some(entry) = entries
         .iter()
@@ -276,12 +307,7 @@ fn declared(field: &syn::Field) -> Result<Declared<'_>> {
         Some(name) => literal::string(name)?.value(),
         None => ident.unraw().to_string(),
     };
-    let label = match label {
-        Some(label) => label,
-        None => Label::english(literal::string(
-            find(&entries, "label").expect("the label is required"),
-        )?),
-    };
+    let label = label_of(labels, &entries, "label")?.expect("the label is required");
     let api = Field {
         name,
         label: label.api(),
@@ -483,19 +509,18 @@ pub fn expand(input: &DeriveInput) -> Result<TokenStream> {
 
     let sdk = quote!(::drawing_function_sdk);
     let ident = &input.ident;
-    let name = function.name.value();
+    let name = function.name.constant(&sdk);
     let description = function
         .description
-        .map(|text| text.value())
-        .unwrap_or_default();
+        .map_or_else(|| quote!(&[]), |description| description.constant(&sdk));
     let plugin_version = function.plugin_version;
     let definitions = fields.iter().map(|field| definition(field, &sdk));
     let readings = fields.iter().map(|field| reading(field, &sdk));
     let names = names(input, &fields, &sdk);
     Ok(quote! {
         impl #sdk::Arguments for #ident {
-            const NAME: &'static str = #name;
-            const DESCRIPTION: &'static str = #description;
+            const NAME: &'static [#sdk::Text] = #name;
+            const DESCRIPTION: &'static [#sdk::Text] = #description;
             const PLUGIN_VERSION: u32 = #plugin_version;
 
             fn fields() -> ::std::vec::Vec<#sdk::Field> {

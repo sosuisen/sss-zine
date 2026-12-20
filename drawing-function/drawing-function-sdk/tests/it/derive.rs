@@ -1,7 +1,7 @@
 use drawing_function_api::check_usage;
 use drawing_function_sdk::call;
 use drawing_function_sdk::{
-    Arguments, Choice, ChoiceItem, Color, Draw, Field, FieldType, Invalid, Localized, Seed,
+    Arguments, Choice, ChoiceItem, Color, Draw, Field, FieldType, Invalid, Localized, Seed, Text,
     UsageInfo, ValidationError, Value, export,
 };
 
@@ -103,7 +103,11 @@ fn the_example_of_the_adr_has_its_attributes_and_the_fields_in_the_order_of_the_
     );
     assert_eq!(
         (Star::NAME, Star::DESCRIPTION, Star::PLUGIN_VERSION),
-        ("星", "頂点の数を選べる星を描きます。", 1)
+        (
+            &[Text::new("en", "星")][..],
+            &[Text::new("en", "頂点の数を選べる星を描きます。")][..],
+            1
+        )
     );
 }
 
@@ -265,7 +269,7 @@ fn a_raw_identifier_gives_the_name_without_its_prefix() {
 // 解説を省くと、解説は空である。
 #[test]
 fn a_description_left_out_is_empty() {
-    assert_eq!(Raw::DESCRIPTION, "");
+    assert!(Raw::DESCRIPTION.is_empty());
 }
 
 // 範囲と既定値には、負の数を書け、小数のフィールドには整数も書ける。

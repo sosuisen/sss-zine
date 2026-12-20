@@ -5,9 +5,13 @@ use syn::meta::ParseNestedMeta;
 use syn::{Attribute, Error, LitStr, Result};
 
 const LANGUAGES: [&str; 2] = ["en", "ja"];
-const MISSING: &str = "a label needs a text: `en = \"...\"` or `ja = \"...\"`";
 
-/// The texts of a label, each with its language tag, in the order of the attribute.
+fn missing(kind: &str) -> String {
+    format!("{kind} needs a text: `en = \"...\"` or `ja = \"...\"`")
+}
+
+/// The texts of a label, a name or a description, each with its language tag, in the order
+/// of the attribute.
 pub struct Label {
     texts: Vec<(String, LitStr)>,
 }
@@ -25,24 +29,31 @@ impl Label {
         if let Ok(text) = attribute.parse_args::<LitStr>() {
             return Ok(Self::english(text));
         }
+        let kind = "a label";
         let mut label = Self { texts: Vec::new() };
-        attribute.parse_nested_meta(|meta| label.add(&meta))?;
-        label.or_missing(Error::new_spanned(attribute, MISSING))
+        attribute.parse_nested_meta(|meta| label.add(&meta, kind))?;
+        label.or_missing(Error::new_spanned(attribute, missing(kind)))
     }
 
-    /// Reads `label(en = "...", ja = "...")` inside another attribute.
-    pub fn of_nested(meta: &ParseNestedMeta) -> Result<Self> {
+    /// Reads `label(en = "...", ja = "...")` inside another attribute, or the same form of a
+    /// name or a description. `kind` names what it is in the errors, such as `a label`.
+    pub fn of_nested(meta: &ParseNestedMeta, kind: &str) -> Result<Self> {
+        let inside;
+        syn::parenthesized!(inside in meta.input.fork());
+        if inside.is_empty() {
+            return Err(meta.error(missing(kind)));
+        }
         let mut label = Self { texts: Vec::new() };
-        meta.parse_nested_meta(|inner| label.add(&inner))?;
-        label.or_missing(meta.error(MISSING))
+        meta.parse_nested_meta(|inner| label.add(&inner, kind))?;
+        label.or_missing(meta.error(missing(kind)))
     }
 
-    fn add(&mut self, meta: &ParseNestedMeta) -> Result<()> {
+    fn add(&mut self, meta: &ParseNestedMeta, kind: &str) -> Result<()> {
         let key = meta.path.require_ident()?;
         let language = key.to_string();
         if !LANGUAGES.contains(&language.as_str()) {
             return Err(meta.error(format!(
-                "`{language}` is not a language of a label: use `en` or `ja`"
+                "`{language}` is not a language of {kind}: use `en` or `ja`"
             )));
         }
         if self.texts.iter().any(|(given, _)| *given == language) {
@@ -66,6 +77,12 @@ impl Label {
             .iter()
             .map(|(language, text)| Localized::new(language, &text.value()))
             .collect()
+    }
+
+    pub fn is_too_long(&self) -> bool {
+        self.texts
+            .iter()
+            .any(|(_, text)| text.value().len() > limits::TEXT_BYTES)
     }
 
     pub fn is_empty(&self) -> bool {
@@ -94,5 +111,14 @@ impl Label {
             })
         });
         quote!(::std::vec![#(#texts),*])
+    }
+
+    /// Returns the texts as a slice of `Text` of the SDK, for a constant.
+    pub fn constant(&self, sdk: &TokenStream) -> TokenStream {
+        let texts = self
+            .texts
+            .iter()
+            .map(|(language, text)| quote!(#sdk::Text::new(#language, #text)));
+        quote!(&[#(#texts),*])
     }
 }

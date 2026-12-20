@@ -2,7 +2,7 @@
 
 use drawing_function_api::{Argument, Field, Value};
 
-use crate::Color;
+use crate::{Color, Text};
 
 /// The value of a seed field: the start of the random numbers of a drawing function.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -10,10 +10,10 @@ pub struct Seed(pub u32);
 
 /// The arguments of a drawing function, and what the app shows about the function.
 pub trait Arguments: Sized {
-    /// The name of the drawing function, for the person. It is not empty.
-    const NAME: &'static str;
-    /// The description of the drawing function. It may be empty.
-    const DESCRIPTION: &'static str;
+    /// The name of the drawing function, for the person, in each language. It is not empty.
+    const NAME: &'static [Text];
+    /// The description of the drawing function in each language. It may be empty.
+    const DESCRIPTION: &'static [Text];
     /// The plugin version: 1 or more.
     ///
     /// Raise it when the same arguments would give another drawing, and when the fields or

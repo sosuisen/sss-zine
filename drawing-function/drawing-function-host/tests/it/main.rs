@@ -22,7 +22,8 @@ fn plugin(metadata: &str, rest: &str) -> Vec<u8> {
     wat::parse_str(text).unwrap()
 }
 
-const METADATA: &str = r#"{"api_version":1,"name":"Text","description":""}"#;
+const METADATA: &str =
+    r#"{"api_version":1,"name":[{"language":"en","text":"Text"}],"description":[]}"#;
 
 fn host_with_probe() -> Host {
     let mut host = Host::new();

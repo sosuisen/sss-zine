@@ -1,0 +1,5 @@
+error: the description of a drawing function is not empty
+ --> tests/compile_fail/function_description_empty_in_japanese.rs:6:44
+  |
+6 |     description(en = "Draws a star.", ja = ""),
+  |                                            ^^

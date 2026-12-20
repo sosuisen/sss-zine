@@ -2,6 +2,8 @@
 
 use drawing_function_api::{API_VERSION, limits};
 
+use crate::Text;
+
 const VERSION: [u8; 1] = {
     assert!(API_VERSION < 10);
     [b'0' + API_VERSION as u8]
@@ -64,19 +66,56 @@ const fn put_escaped<const N: usize>(
 }
 
 const START: &[u8] = br#"{"api_version":"#;
-const NAME: &[u8] = br#","name":""#;
-const DESCRIPTION: &[u8] = br#"","description":""#;
-const END: &[u8] = br#""}"#;
+const NAME: &[u8] = br#","name":"#;
+const DESCRIPTION: &[u8] = br#","description":"#;
+const END: &[u8] = b"}";
+const LANGUAGE: &[u8] = br#"{"language":""#;
+const TEXT: &[u8] = br#"","text":""#;
+const TEXT_END: &[u8] = br#""}"#;
+
+const fn list_length(texts: &[Text]) -> usize {
+    let mut length = 2;
+    let mut at = 0;
+    while at < texts.len() {
+        if at > 0 {
+            length += 1;
+        }
+        length += LANGUAGE.len()
+            + escaped_length(texts[at].language)
+            + TEXT.len()
+            + escaped_length(texts[at].text)
+            + TEXT_END.len();
+        at += 1;
+    }
+    length
+}
+
+const fn put_list<const N: usize>(out: [u8; N], to: usize, texts: &[Text]) -> ([u8; N], usize) {
+    let (mut out, mut to) = put(out, to, b"[");
+    let mut at = 0;
+    while at < texts.len() {
+        if at > 0 {
+            (out, to) = put(out, to, b",");
+        }
+        (out, to) = put(out, to, LANGUAGE);
+        (out, to) = put_escaped(out, to, texts[at].language);
+        (out, to) = put(out, to, TEXT);
+        (out, to) = put_escaped(out, to, texts[at].text);
+        (out, to) = put(out, to, TEXT_END);
+        at += 1;
+    }
+    put(out, to, b"]")
+}
 
 /// Returns the length of the metadata in bytes.
 #[must_use]
-pub const fn length(name: &str, description: &str) -> usize {
+pub const fn length(name: &[Text], description: &[Text]) -> usize {
     START.len()
         + VERSION.len()
         + NAME.len()
-        + escaped_length(name)
+        + list_length(name)
         + DESCRIPTION.len()
-        + escaped_length(description)
+        + list_length(description)
         + END.len()
 }
 
@@ -86,34 +125,49 @@ pub const fn length(name: &str, description: &str) -> usize {
 ///
 /// Panics when `N` is smaller than [`length`] of the same name and description.
 #[must_use]
-pub const fn bytes<const N: usize>(name: &str, description: &str) -> [u8; N] {
+pub const fn bytes<const N: usize>(name: &[Text], description: &[Text]) -> [u8; N] {
     let (out, to) = put([0; N], 0, START);
     let (out, to) = put(out, to, &VERSION);
     let (out, to) = put(out, to, NAME);
-    let (out, to) = put_escaped(out, to, name);
+    let (out, to) = put_list(out, to, name);
     let (out, to) = put(out, to, DESCRIPTION);
-    let (out, to) = put_escaped(out, to, description);
+    let (out, to) = put_list(out, to, description);
     put(out, to, END).0
+}
+
+const fn texts_fit(texts: &[Text]) -> bool {
+    if texts.len() > limits::TEXTS {
+        return false;
+    }
+    let mut at = 0;
+    while at < texts.len() {
+        let text = texts[at];
+        if text.text.is_empty()
+            || text.language.len() > limits::TEXT_BYTES
+            || text.text.len() > limits::TEXT_BYTES
+        {
+            return false;
+        }
+        at += 1;
+    }
+    true
 }
 
 /// Stops when the name, the description or the plugin version breaks a rule of the API.
 ///
 /// # Panics
 ///
-/// Panics when the name is empty, when the name or the description is longer than the limit
-/// of the API, or when the plugin version is 0.
-pub const fn check(name: &str, description: &str, plugin_version: u32) {
+/// Panics when the name has no text, when a text of the name or the description is empty,
+/// when the name or the description has more texts than the limit of the API, when a tag or
+/// a text is longer than the limit of the API, or when the plugin version is 0.
+pub const fn check(name: &[Text], description: &[Text], plugin_version: u32) {
     assert!(
-        !name.is_empty(),
-        "the name of a drawing function is not empty"
+        !name.is_empty() && texts_fit(name),
+        "the name of a drawing function has 1 to 16 texts, each not empty, of at most 1024 bytes"
     );
     assert!(
-        name.len() <= limits::TEXT_BYTES,
-        "the name of a drawing function has at most 1024 bytes"
-    );
-    assert!(
-        description.len() <= limits::TEXT_BYTES,
-        "the description of a drawing function has at most 1024 bytes"
+        texts_fit(description),
+        "the description of a drawing function has at most 16 texts, each not empty, of at most 1024 bytes"
     );
     assert!(plugin_version >= 1, "the plugin version is 1 or more");
 }

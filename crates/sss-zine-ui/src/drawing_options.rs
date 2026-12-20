@@ -106,8 +106,7 @@ fn content(model: &Model, target: DrawingTarget, is_modal: bool) -> Option<Rect>
 
 fn title(model: &Model, drawing: &DrawingObject) -> (String, String) {
     let description = function_of(model, drawing)
-        .and_then(|function| function.metadata.as_ref())
-        .map(|metadata| metadata.description.clone())
+        .map(|function| function.description(model.language().tag()).to_owned())
         .unwrap_or_default();
     (drawing_name(model, drawing), description)
 }

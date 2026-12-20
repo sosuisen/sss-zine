@@ -1,0 +1,5 @@
+error: `de` is not a language of a description: use `en` or `ja`
+ --> tests/compile_fail/function_description_in_an_unknown_language.rs:4:47
+  |
+4 | #[drawing_function(name = "Star", description(de = "Stern"), plugin_version = 1)]
+  |                                               ^^
