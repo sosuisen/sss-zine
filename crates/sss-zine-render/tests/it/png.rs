@@ -1,8 +1,10 @@
 use image::RgbaImage;
-use sss_zine_document::{Frame, RgbColor, Sheet, SheetSize, write_zine};
+use sss_zine_document::{Frame, Object, RgbColor, Sheet, SheetSize, WritingMode, write_zine};
 use sss_zine_render::{RenderError, Rendered, render_png};
 
-use super::support::{GREEN, RED, WHITE, drawing_object, is_near, plain_image, sheet_of};
+use super::support::{
+    GREEN, RED, WHITE, drawing_object, is_dark, is_near, plain_image, sheet_of, text_object,
+};
 
 const SKY: [u8; 3] = [10, 120, 230];
 
@@ -114,4 +116,61 @@ fn drawing_object_is_drawn_from_the_svg_in_the_file() {
     for at in [(17, 25), (63, 25), (40, 43)] {
         assert_pixel(&picture, at, WHITE);
     }
+}
+
+fn text_with_font(id: u64, family: Option<&str>) -> Object {
+    let mut text = text_object(
+        id,
+        Frame::whole(10, 10, 80, 30),
+        20,
+        WritingMode::HorizontalTb,
+        "あ",
+    );
+    text.set_font_family(family.map(str::to_owned));
+    Object::Text(text)
+}
+
+// 機械にないフォントの名前は、名前の順に、1つずつ知らされる。そのフォントの文字は、既定のフォントで描かれる。
+#[test]
+fn fonts_that_the_machine_does_not_have_are_reported_once_each_in_sorted_order() {
+    let sheet = sheet_of(
+        100,
+        80,
+        vec![
+            text_with_font(1, Some("No Such Font 4d1f B")),
+            text_with_font(2, Some("No Such Font 4d1f A")),
+            text_with_font(3, Some("No Such Font 4d1f B")),
+            text_with_font(4, None),
+        ],
+    );
+
+    let with_missing_fonts = rendered(&sheet, 1.).unwrap();
+
+    assert_eq!(
+        with_missing_fonts.missing_fonts(),
+        ["No Such Font 4d1f A", "No Such Font 4d1f B"]
+    );
+    let with_default_font = rendered(
+        &sheet_of(
+            100,
+            80,
+            (1..=4).map(|id| text_with_font(id, None)).collect(),
+        ),
+        1.,
+    )
+    .unwrap();
+    assert_eq!(with_missing_fonts.png(), with_default_font.png());
+}
+
+// フォントを選んでいない文字だけの台紙では、ないフォントは知らされない。
+#[test]
+fn text_without_a_font_family_reports_no_missing_font() {
+    let rendered = rendered(&sheet_of(100, 80, vec![text_with_font(1, None)]), 1.).unwrap();
+
+    assert_eq!(rendered.missing_fonts(), [""; 0]);
+    assert!(
+        decoded(&rendered)
+            .pixels()
+            .any(|pixel| is_dark([pixel.0[0], pixel.0[1], pixel.0[2]]))
+    );
 }
