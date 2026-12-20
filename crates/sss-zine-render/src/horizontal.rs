@@ -28,6 +28,7 @@ struct Cell {
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Line {
     top: f32,
+    baseline: f32,
     bottom: f32,
     first: usize,
     last: usize,
@@ -57,6 +58,16 @@ impl Geometry {
     pub fn line_ends(&self, line: usize) -> (usize, usize) {
         let line = self.lines[line];
         (line.first, line.last)
+    }
+
+    /// Returns the top, the baseline and the bottom of a line.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the text has no such line.
+    pub fn line_edges(&self, line: usize) -> (f32, f32, f32) {
+        let line = self.lines[line];
+        (line.top, line.baseline, line.bottom)
     }
 
     /// Returns the left, top, right and bottom edges of each character between two places.
@@ -269,6 +280,7 @@ impl Builder<'_> {
             self.add_blobs(shaped, pieces, &lefts, self.top + extent.baseline());
             self.geometry.lines.push(Line {
                 top: self.top,
+                baseline: self.top + extent.baseline(),
                 bottom: self.top + extent.height(),
                 first: cursor.index_of(first),
                 last: cursor.index_of(last),
