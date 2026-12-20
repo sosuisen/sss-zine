@@ -193,6 +193,10 @@ impl TextEditing {
         let mut shown_height = self.shown_height;
         let height = upright_height(upright.0, upright.1, event.area.size);
         shown_height.set_if_modified(Some((id, height)));
+        self.place_waiting_caret(id);
+    }
+
+    fn place_waiting_caret(&self, id: ObjectId) {
         let mut waiting_caret = self.waiting_caret;
         let waiting = *waiting_caret.peek();
         if let Some((waiting, location)) = waiting
@@ -315,7 +319,7 @@ pub(crate) fn selected_text_view(
     focus: AccessibilityId,
 ) -> Element {
     if object.writing_mode() == WritingMode::VerticalRl {
-        return selected_vertical_view(object, rotation, editing, (scale, layer), focus);
+        return selected_vertical_view(object, editing, (scale, layer), focus);
     }
     let id = object.id();
     let upright = (rotation, object.width() as f32 * scale);
@@ -366,13 +370,11 @@ fn ime_anchor(editing: &TextEditing, caret: Caret) -> (f32, f32, f32) {
 
 fn selected_vertical_view(
     object: &TextObject,
-    rotation: Rotation,
     editing: &TextEditing,
     (scale, layer): (f32, i16),
     focus: AccessibilityId,
 ) -> Element {
     let id = object.id();
-    let upright = (rotation, object.width() as f32 * scale);
     let editor = editing.editable.editor().read();
     let (before, composing, _) = editor.preedit_text_segments();
     let composing_start = before.encode_utf16().count();
@@ -408,7 +410,7 @@ fn selected_vertical_view(
     let frame = vertical_frame(object, scale, layer)
         .a11y_alt(t!("text-object"))
         .cursor(CursorIcon::Text)
-        .on_sized(move |event: Event<SizedEventData>| editing.on_sized(id, upright, &event))
+        .on_sized(move |_: Event<SizedEventData>| editing.place_waiting_caret(id))
         .child(anchor);
     with_vertical_editor(
         frame,

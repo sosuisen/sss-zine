@@ -3,7 +3,7 @@ use std::{any::Any, borrow::Cow, cell::RefCell, rc::Rc};
 use freya::{prelude::*, torin::prelude::Size2D};
 use freya_core::{
     data::{AccessibilityData, EffectData, LayoutData, StyleState, TextStyleData},
-    element::{ElementExt, EventHandlers, EventMeasurementContext, LayoutContext, RenderContext},
+    element::{ElementExt, EventHandlers, LayoutContext, RenderContext},
     layers::Layer,
     tree::DiffModifies,
 };
@@ -93,7 +93,7 @@ struct PlacedRun {
 }
 
 fn is_sideways(character: char) -> bool {
-    character < '\u{1100}'
+    matches!(character, '\0'..='\u{10FF}')
 }
 
 struct Shaped {
@@ -209,26 +209,32 @@ fn shifted(base: &Attached, x: f32) -> RSXform {
 struct LineCursor<'a> {
     line: &'a str,
     line_start: usize,
-    byte: usize,
-    utf16: usize,
+    utf16_at: Vec<usize>,
 }
 
-impl LineCursor<'_> {
-    fn index_of(&mut self, start: usize) -> usize {
-        if start >= self.byte {
-            self.utf16 += utf16_len(&self.line[self.byte..start]);
-        } else {
-            self.utf16 = utf16_len(&self.line[..start]);
+impl<'a> LineCursor<'a> {
+    fn new(line: &'a str, line_start: usize) -> Self {
+        let mut utf16_at = vec![0; line.len() + 1];
+        for (start, character) in line.char_indices() {
+            let end = start + character.len_utf8();
+            utf16_at[end] = utf16_at[start] + character.len_utf16();
         }
-        self.byte = start;
-        self.line_start + self.utf16
+        Self {
+            line,
+            line_start,
+            utf16_at,
+        }
+    }
+
+    fn index_of(&self, start: usize) -> usize {
+        self.line_start + self.utf16_at[start]
     }
 }
 
 fn place_run(
     run: Shaped,
     placer: &mut Placer,
-    cursor: &mut LineCursor,
+    cursor: &LineCursor,
     base: &mut Option<Attached>,
 ) -> PlacedRun {
     let mut widths = vec![0.; run.glyphs.len()];
@@ -279,15 +285,10 @@ fn lay_out(
             line_start,
             style.line_height.map_or(shaped.pitch, |height| em * height),
         );
-        let mut cursor = LineCursor {
-            line,
-            line_start,
-            byte: 0,
-            utf16: 0,
-        };
+        let cursor = LineCursor::new(line, line_start);
         let mut base = None;
         for run in shaped.runs {
-            runs.push(place_run(run, &mut placer, &mut cursor, &mut base));
+            runs.push(place_run(run, &mut placer, &cursor, &mut base));
         }
         for (start, width) in shaped.trailing {
             let character = line[start..].chars().next();
@@ -443,16 +444,11 @@ impl ElementExt for VerticalText {
         let Some(other) = Self::of(other) else {
             return DiffModifies::all();
         };
-        let inner = self.inner.diff(&other.inner);
         if self.style != other.style {
-            return inner | DiffModifies::LAYOUT | DiffModifies::STYLE;
+            return DiffModifies::all();
         }
         *self.laid_out.borrow_mut() = other.laid_out.borrow().clone();
-        if self.marks == other.marks {
-            inner
-        } else {
-            inner | DiffModifies::STYLE
-        }
+        self.inner.diff(&other.inner).union(DiffModifies::STYLE)
     }
 
     fn layout(&'_ self) -> Cow<'_, LayoutData> {
@@ -510,14 +506,6 @@ impl ElementExt for VerticalText {
         true
     }
 
-    fn should_measure_inner_children(&self) -> bool {
-        self.inner.should_measure_inner_children()
-    }
-
-    fn is_point_inside(&self, context: EventMeasurementContext) -> bool {
-        self.inner.is_point_inside(context)
-    }
-
     fn render(&self, context: RenderContext) {
         let area = context.layout_node.visible_area();
         let origin = Point::new(area.min_x(), area.min_y());
@@ -555,9 +543,5 @@ impl ElementExt for VerticalText {
                 SkColor::BLACK,
             );
         }
-    }
-
-    fn finish_accessibility(&self, builder: &mut accesskit::Node) {
-        self.inner.finish_accessibility(builder);
     }
 }
