@@ -1,7 +1,7 @@
 use crate::object::Flip;
 use drawing_function_api::Argument;
 
-use crate::{BlendMode, ObjectId, Opacity, Rotation, resize::Frame};
+use crate::{BlendMode, ObjectId, Opacity, Rotation, frame::Frame};
 
 /// A drawing on the sheet: the SVG that a drawing function returned (ADR 012).
 ///
@@ -25,6 +25,35 @@ pub struct DrawingObject {
 }
 
 impl DrawingObject {
+    /// Makes a drawing from what a `draw` that succeeded returned.
+    ///
+    /// It covers what is under it fully, is not turned and is not mirrored.
+    /// `plugin` is the place of the plugin, relative to the folder of the drawing functions,
+    /// with `/`.
+    pub fn new(
+        id: ObjectId,
+        plugin: String,
+        plugin_version: u32,
+        arguments: Vec<Argument>,
+        svg: String,
+        frame: Frame,
+    ) -> Self {
+        Self {
+            id,
+            plugin,
+            plugin_version,
+            arguments,
+            svg,
+            is_svg_over_limit: false,
+            frame,
+            opacity: Opacity::FULL,
+            blend: BlendMode::Normal,
+            rotation: Rotation::ZERO,
+            visible: true,
+            flip: Flip::default(),
+        }
+    }
+
     /// Returns the identity of the drawing.
     pub fn id(&self) -> ObjectId {
         self.id
@@ -55,6 +84,13 @@ impl DrawingObject {
         (!self.is_svg_over_limit).then_some(self.svg.as_str())
     }
 
+    /// Sets the arguments and the SVG of a `draw` that succeeded.
+    pub fn set_drawn(&mut self, arguments: Vec<Argument>, svg: String) {
+        self.arguments = arguments;
+        self.svg = svg;
+        self.is_svg_over_limit = false;
+    }
+
     /// Returns the width in pixels of the sheet.
     pub fn width(&self) -> f64 {
         self.frame.width.pixels()
@@ -79,11 +115,18 @@ impl DrawingObject {
         self.frame.y.pixels()
     }
 
-    pub(crate) fn frame(&self) -> Frame {
+    /// Returns the angle of the drawing.
+    pub fn rotation(&self) -> Rotation {
+        self.rotation
+    }
+
+    /// Returns the frame of the drawing.
+    pub fn frame(&self) -> Frame {
         self.frame
     }
 
-    pub(crate) fn set_frame(&mut self, frame: Frame) {
+    /// Sets the frame of the drawing.
+    pub fn set_frame(&mut self, frame: Frame) {
         self.frame = frame;
     }
 }

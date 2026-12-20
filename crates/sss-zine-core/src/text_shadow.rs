@@ -29,6 +29,48 @@ impl Default for TextShadow {
 }
 
 impl TextShadow {
+    /// Makes a shadow from its parts.
+    pub fn new(
+        on: bool,
+        x: ShadowOffset,
+        y: ShadowOffset,
+        blur: ShadowBlur,
+        color: RgbColor,
+    ) -> Self {
+        Self {
+            on,
+            x,
+            y,
+            blur,
+            color,
+        }
+    }
+
+    /// Sets whether the shadow is drawn.
+    pub fn set_on(&mut self, on: bool) {
+        self.on = on;
+    }
+
+    /// Sets how far the shadow moves to the right.
+    pub fn set_x(&mut self, x: ShadowOffset) {
+        self.x = x;
+    }
+
+    /// Sets how far the shadow moves down.
+    pub fn set_y(&mut self, y: ShadowOffset) {
+        self.y = y;
+    }
+
+    /// Sets how much the shadow is blurred.
+    pub fn set_blur(&mut self, blur: ShadowBlur) {
+        self.blur = blur;
+    }
+
+    /// Sets the color of the shadow.
+    pub fn set_color(&mut self, color: RgbColor) {
+        self.color = color;
+    }
+
     /// Returns whether the shadow is drawn.
     pub fn is_on(&self) -> bool {
         self.on

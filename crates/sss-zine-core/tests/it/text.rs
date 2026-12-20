@@ -1,6 +1,6 @@
 use sss_zine_core::{
-    Event, Model, Object, ObjectId, SelectedEvent, Selection, SheetSize, TextObject,
-    TextSelectedEvent,
+    Event, Model, Object, ObjectGeometry, ObjectId, SelectedEvent, Selection, SheetSize,
+    TextObject, TextSelectedEvent,
 };
 
 use super::images::{drop_at, model_with_sheet, png};

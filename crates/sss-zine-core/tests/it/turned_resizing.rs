@@ -1,7 +1,7 @@
 use drawing_function_api::FrameSize;
 use sss_zine_core::{
-    DrawingSelectedEvent, ImageSelectedEvent, Model, ResizeHandle, Rotation, SelectedEvent,
-    TextSelectedEvent,
+    DrawingSelectedEvent, ImageSelectedEvent, Model, ObjectGeometry, ResizeHandle, Rotation,
+    SelectedEvent, TextSelectedEvent,
 };
 
 use super::drawing_file::model_with_a_drawing;

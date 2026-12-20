@@ -1,4 +1,6 @@
-use sss_zine_core::{Event, ImageSelectedEvent, Model, ResizeHandle, Rotation, SelectedEvent};
+use sss_zine_core::{
+    Event, ImageSelectedEvent, Model, ObjectGeometry, ResizeHandle, Rotation, SelectedEvent,
+};
 
 use super::images::{drop_at, model_with_sheet, png};
 use super::moving::{first_object, turned_image};
