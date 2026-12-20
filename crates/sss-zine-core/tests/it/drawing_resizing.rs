@@ -1,7 +1,7 @@
 use drawing_function_api::{FrameSize, Value};
 use sss_zine_core::{
     DrawFailure, DrawingPanel, DrawingSelectedEvent, Effect, Event, FileEffect, Model,
-    ResizeHandle, UsageFailure,
+    ResizeHandle, SelectedEvent, UsageFailure,
 };
 
 use super::drawing::{
@@ -33,15 +33,19 @@ fn frames(model: &Model) -> Vec<(f64, f64, f64, f64)> {
         .collect()
 }
 
-// 描画オブジェクトの辺のハンドルは、画像と同じく、その向きだけ伸び縮みする。反対側の辺は動かない。プラグインは呼ばず、SVGも変わらない。最初の枠は、左が400、上が350、右が600、下が450である。
+// 比を保つリサイズで、描画オブジェクトの辺のハンドルは、画像と同じく、つかんだ辺をポインターに合わせ、もう一方の向きを比で変えて、枠の中心の線の両側へ同じだけ伸び縮みさせる。向かいの辺は動かない。プラグインは呼ばず、SVGも変わらない。枠は、台紙の中央から外れた、左が100、上が50、右が300、下が150の所へ動かしてから引く。
 #[test]
-fn side_handle_of_a_drawing_stretches_only_its_own_direction() {
+fn side_handle_of_a_drawing_keeps_the_ratio_around_the_center_line() {
     let (mut model, added) = model_with_a_drawing();
-    assert_eq!(frames(&model), [(400., 350., 200., 100.)]);
+    model
+        .selected_mut()
+        .expect("a drawing is selected")
+        .handle(SelectedEvent::Dragged { x: 100., y: 50. });
+    assert_eq!(frames(&model), [(100., 50., 200., 100.)]);
 
-    resize(&mut model, ResizeHandle::Right, (640.4, 999.), (200., 100.));
+    resize(&mut model, ResizeHandle::Right, (340., 999.), (200., 100.));
 
-    assert_eq!(frames(&model), [(400., 350., 240.4, 100.)]);
+    assert_eq!(frames(&model), [(100., 40., 240., 120.)]);
     assert_eq!(drawings_of(&model)[0].svg(), added.svg());
 }
 
@@ -60,14 +64,15 @@ fn corner_handle_of_a_drawing_keeps_the_ratio_and_follows_the_larger_change() {
     assert_eq!(frames(&model), [(300., 300., 300., 150.)]);
 }
 
-// 描画オブジェクトも、画像と同じく、辺は10pxで止まり、角は短いほうの辺が10pxになった所で止まる。
+// 比を保つリサイズで、描画オブジェクトも、画像と同じく、辺のハンドルでも角のハンドルでも、短いほうの辺が10pxになった所で止まる。右のハンドルでは左の辺の真ん中が、右下のハンドルでは左上の角が動かない。どちらも、左が400、上が350の200px×100pxの枠から縮める。
 #[test]
 fn resized_drawing_stops_at_10_pixels() {
     let (mut model, _) = model_with_a_drawing();
 
     resize(&mut model, ResizeHandle::Right, (0., 0.), (200., 100.));
-    assert_eq!(frames(&model), [(400., 350., 10., 100.)]);
+    assert_eq!(frames(&model), [(400., 395., 20., 10.)]);
 
+    let (mut model, _) = model_with_a_drawing();
     resize(
         &mut model,
         ResizeHandle::BottomRight,
@@ -116,7 +121,7 @@ fn opened_without_the_plugin() -> Model {
 fn drawing_of_a_missing_plugin_is_resized() {
     let mut model = opened_without_the_plugin();
 
-    resize(&mut model, ResizeHandle::Bottom, (0., 480.), (200., 100.));
+    resize_freely(&mut model, ResizeHandle::Bottom, (0., 480.));
 
     assert_eq!(frames(&model), [(400., 350., 200., 130.)]);
     assert_eq!(model.drawing_panel(), Some(&DrawingPanel::Missing));
@@ -128,7 +133,7 @@ fn draw_that_returns_after_a_resize_keeps_the_resized_frame() {
     let (mut model, _) = model_with_a_drawing();
     change_value(&mut model, "points", Value::Integer(8));
 
-    resize(&mut model, ResizeHandle::Right, (640., 0.), (200., 100.));
+    resize_freely(&mut model, ResizeHandle::Right, (640., 0.));
     let effects = model.handle(Event::DrawReturned(Ok(drawing(50., 60.))));
 
     assert_eq!(effects, []);
@@ -140,7 +145,7 @@ fn draw_that_returns_after_a_resize_keeps_the_resized_frame() {
 #[test]
 fn resized_frame_of_a_drawing_comes_back_from_the_saved_file() {
     let (mut model, _) = model_with_a_drawing();
-    resize(&mut model, ResizeHandle::Bottom, (0., 480.), (200., 100.));
+    resize_freely(&mut model, ResizeHandle::Bottom, (0., 480.));
 
     let bytes = saved(&mut model);
     let mut opened = super::images::model_with_sheet();
@@ -214,7 +219,7 @@ fn resizing_a_drawing_freely_forgets_a_failed_save() {
 #[test]
 fn draw_of_a_changed_value_after_a_resize_carries_the_resized_frame() {
     let (mut model, _) = model_with_a_drawing();
-    resize(&mut model, ResizeHandle::Right, (640., 0.), (200., 100.));
+    resize_freely(&mut model, ResizeHandle::Right, (640., 0.));
 
     let effects = change_value(&mut model, "points", Value::Integer(8));
 
@@ -225,7 +230,7 @@ fn draw_of_a_changed_value_after_a_resize_carries_the_resized_frame() {
 #[test]
 fn draw_of_a_frame_larger_than_16384_carries_the_frame_shrunk_to_16384_with_its_ratio() {
     let (mut model, _) = model_with_a_drawing();
-    resize(&mut model, ResizeHandle::Right, (40_400., 0.), (200., 100.));
+    resize_freely(&mut model, ResizeHandle::Right, (40_400., 0.));
     assert_eq!(frames(&model), [(400., 350., 40_000., 100.)]);
 
     let effects = change_value(&mut model, "points", Value::Integer(8));
@@ -237,12 +242,7 @@ fn draw_of_a_frame_larger_than_16384_carries_the_frame_shrunk_to_16384_with_its_
 #[test]
 fn draw_of_a_tall_frame_larger_than_16384_carries_the_frame_shrunk_to_16384_with_its_ratio() {
     let (mut model, _) = model_with_a_drawing();
-    resize(
-        &mut model,
-        ResizeHandle::Bottom,
-        (0., 40_350.),
-        (200., 100.),
-    );
+    resize_freely(&mut model, ResizeHandle::Bottom, (0., 40_350.));
     assert_eq!(frames(&model), [(400., 350., 200., 40_000.)]);
 
     let effects = change_value(&mut model, "points", Value::Integer(8));
@@ -261,7 +261,7 @@ fn release(model: &mut Model, from: (f64, f64)) -> Vec<Effect> {
 #[test]
 fn release_of_a_handle_after_a_size_change_calls_draw_with_the_current_frame_size() {
     let (mut model, added) = model_with_a_drawing();
-    resize(&mut model, ResizeHandle::Right, (640., 0.), (200., 100.));
+    resize_freely(&mut model, ResizeHandle::Right, (640., 0.));
 
     let effects = release(&mut model, (200., 100.));
 
@@ -280,7 +280,7 @@ fn release_of_a_handle_after_a_size_change_calls_draw_with_the_current_frame_siz
 #[test]
 fn release_after_a_change_of_a_hundredth_calls_draw_with_the_unrounded_frame_size() {
     let (mut model, _) = model_with_a_drawing();
-    resize(&mut model, ResizeHandle::Right, (600.01, 0.), (200., 100.));
+    resize_freely(&mut model, ResizeHandle::Right, (600.01, 0.));
 
     let effects = release(&mut model, (200., 100.));
 
@@ -338,7 +338,7 @@ fn opened_with_a_failed_usage(failure: UsageFailure) -> Model {
 #[test]
 fn successful_draw_at_the_release_replaces_the_svg_but_not_the_frame() {
     let (mut model, added) = model_with_a_drawing();
-    resize(&mut model, ResizeHandle::Right, (640., 0.), (200., 100.));
+    resize_freely(&mut model, ResizeHandle::Right, (640., 0.));
     release(&mut model, (200., 100.));
 
     let effects = model.handle(Event::DrawReturned(Ok(drawing(50., 60.))));
@@ -356,7 +356,7 @@ fn successful_draw_at_the_release_replaces_the_svg_but_not_the_frame() {
 #[test]
 fn failed_draw_at_the_release_shows_the_failure_and_keeps_the_svg_and_the_frame() {
     let (mut model, added) = model_with_a_drawing();
-    resize(&mut model, ResizeHandle::Right, (640., 0.), (200., 100.));
+    resize_freely(&mut model, ResizeHandle::Right, (640., 0.));
     release(&mut model, (200., 100.));
 
     model.handle(Event::DrawReturned(Err(DrawFailure::Failed)));
@@ -377,7 +377,7 @@ fn failed_draw_at_the_release_shows_the_failure_and_keeps_the_svg_and_the_frame(
 #[test]
 fn release_of_a_frame_larger_than_16384_carries_the_frame_shrunk_to_16384() {
     let (mut model, _) = model_with_a_drawing();
-    resize(&mut model, ResizeHandle::Right, (40_400., 0.), (200., 100.));
+    resize_freely(&mut model, ResizeHandle::Right, (40_400., 0.));
 
     let effects = release(&mut model, (200., 100.));
 
@@ -416,7 +416,7 @@ pub(super) fn frames_of_draws(effects: &[Effect]) -> Vec<Option<FrameSize>> {
 #[test]
 fn shrunk_side_of_a_frame_larger_than_16384_is_rounded_to_a_hundredth_of_a_pixel() {
     let (mut model, _) = model_with_a_drawing();
-    resize(&mut model, ResizeHandle::Right, (30_400., 0.), (200., 100.));
+    resize_freely(&mut model, ResizeHandle::Right, (30_400., 0.));
     assert_eq!(frames(&model), [(400., 350., 30_000., 100.)]);
 
     let effects = change_value(&mut model, "points", Value::Integer(8));
@@ -428,13 +428,8 @@ fn shrunk_side_of_a_frame_larger_than_16384_is_rounded_to_a_hundredth_of_a_pixel
 #[test]
 fn draw_of_a_very_long_frame_carries_a_short_side_of_1() {
     let (mut model, _) = model_with_a_drawing();
-    resize(
-        &mut model,
-        ResizeHandle::Right,
-        (400_400., 0.),
-        (200., 100.),
-    );
-    resize(&mut model, ResizeHandle::Bottom, (0., 0.), (200., 100.));
+    resize_freely(&mut model, ResizeHandle::Right, (400_400., 0.));
+    resize_freely(&mut model, ResizeHandle::Bottom, (0., 0.));
     assert_eq!(frames(&model), [(400., 350., 400_000., 10.)]);
 
     let effects = change_value(&mut model, "points", Value::Integer(8));

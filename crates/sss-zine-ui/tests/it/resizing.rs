@@ -180,14 +180,20 @@ pub(super) fn show_image(dir: &TempDir) -> TestingRunner {
     runner
 }
 
-// 画像の角のハンドルをドラッグすると、縦横の比を保って大きさが変わり、反対の角は動かない。横と縦のうち、大きく動いたほうに合わせる。辺のハンドルは、その向きだけ伸び縮みする。画像は、100px×100pxである。
+pub(super) fn show_image_off_center(dir: &TempDir) -> TestingRunner {
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    let file = plain_png(dir.path(), "sample.png", 100, RED);
+    let center = sheet_area(&runner).center();
+    drop_files(&mut runner, &[file], (center.0 - 150., center.1 - 80.));
+    runner
+}
+
+// 画像の角のハンドルをドラッグすると、縦横の比を保って大きさが変わり、反対の角は動かない。横と縦のうち、大きく動いたほうに合わせる。画像は、100px×100pxである。
 #[test]
-fn dragged_handle_of_an_image_keeps_the_ratio_only_at_the_corners() {
+fn dragged_corner_handle_of_an_image_keeps_the_ratio() {
     let cases = [
         ("右下のハンドル", (40., 10.), (0., 0., 40., 40.)),
         ("左上のハンドル", (-10., -30.), (-30., -30., 30., 30.)),
-        ("右のハンドル", (30., 20.), (0., 0., 30., 0.)),
-        ("下のハンドル", (30., 20.), (0., 0., 0., 20.)),
     ];
 
     for (name, by, change) in cases {
@@ -196,6 +202,27 @@ fn dragged_handle_of_an_image_keeps_the_ratio_only_at_the_corners() {
         let before = frame_areas(&runner)[0];
 
         drag_handle(&mut runner, name, by);
+
+        assert_changed(frame_areas(&runner)[0], before, change, name);
+    }
+}
+
+// 縦横比固定がオンのとき、画像の辺のハンドルをドラッグすると、つかんだ辺はカーソルに付いて動き、もう一方の向きは比を保って、枠の中心の線の両側へ同じだけ伸び縮みする。向かいの辺は動かない。画像は、台紙の中央から外れた100px×100pxで、どのハンドルも右へ30px、下へ20pxドラッグする。
+#[test]
+fn dragged_side_handle_of_an_image_keeps_the_ratio_around_the_center_line() {
+    let cases = [
+        ("上のハンドル", (10., 20., -20., -20.)),
+        ("右のハンドル", (0., -15., 30., 30.)),
+        ("下のハンドル", (-10., 0., 20., 20.)),
+        ("左のハンドル", (30., 15., -30., -30.)),
+    ];
+
+    for (name, change) in cases {
+        let dir = TempDir::new().unwrap();
+        let mut runner = show_image_off_center(&dir);
+        let before = frame_areas(&runner)[0];
+
+        drag_handle(&mut runner, name, (30., 20.));
 
         assert_changed(frame_areas(&runner)[0], before, change, name);
     }

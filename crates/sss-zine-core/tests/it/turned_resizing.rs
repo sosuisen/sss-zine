@@ -141,6 +141,35 @@ fn ratio_kept_resize_of_a_turned_image_follows_its_angle() {
     assert!(moved <= 0.0071, "{moved}");
 }
 
+// 30度回した画像の辺のハンドルで比を保つリサイズをすると、画像の向きに沿って、つかんだ辺はポインターに合い、もう一方の向きは比で変わる。向かいの辺の真ん中は動かず、枠の中心は、向かいの辺の真ん中から、つかんだ向きへ伸びる線の上にある。20x10の画像の右のハンドルを向きに沿って右へ41の所に引くと41x20.5に、上のハンドルを上へ15の所に引くと30x15になる。
+#[test]
+fn side_handle_of_a_turned_image_keeps_the_ratio_around_its_center_line() {
+    let cases = [
+        (ResizeHandle::Right, (41., 7.), (41., 20.5), (20.5, 0.)),
+        (ResizeHandle::Top, (5., -15.), (30., 15.), (0., -7.5)),
+    ];
+
+    for (handle, reach, size, to_center) in cases {
+        let mut model = turned_image(300);
+        let fixed = first_object(&model).fixed_point(handle);
+
+        let to = along_the_turn(fixed, 30., reach.0, reach.1);
+        resize_keeping_ratio(&mut model, handle, to, fixed, (20., 10.));
+
+        let image = first_object(&model);
+        assert_eq!((image.width(), image.height()), size, "{handle:?}");
+        let moved = distance(image.fixed_point(handle), fixed);
+        assert!(moved <= 0.0071, "{handle:?} {moved}");
+        let center = (
+            image.x() + image.width() / 2.,
+            image.y() + image.height() / 2.,
+        );
+        let expected = along_the_turn(fixed, 30., to_center.0, to_center.1);
+        let off = distance(center, expected);
+        assert!(off <= 0.0071, "{handle:?} {off}");
+    }
+}
+
 fn turned_text(tenths: i32) -> Model {
     let mut model = model_with_sheet();
     add_text(&mut model);
