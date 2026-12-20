@@ -1,6 +1,8 @@
 use image::RgbaImage;
-use sss_zine_document::{Frame, Object, RgbColor, Sheet, SheetSize, WritingMode, write_zine};
-use sss_zine_render::{RenderError, Rendered, render_png};
+use sss_zine_document::{
+    Frame, Object, ReadZineError, RgbColor, Sheet, SheetSize, WritingMode, write_zine,
+};
+use sss_zine_render::{MAX_PNG_SIDE, RenderError, Rendered, render_png};
 
 use super::support::{
     GREEN, RED, WHITE, drawing_object, is_dark, is_near, plain_image, sheet_of, text_object,
@@ -173,4 +175,63 @@ fn text_without_a_font_family_reports_no_missing_font() {
             .pixels()
             .any(|pixel| is_dark([pixel.0[0], pixel.0[1], pixel.0[2]]))
     );
+}
+
+// ないファイルを渡すと、読めなかったというエラーになる。
+#[test]
+fn missing_file_is_a_read_error() {
+    let folder = tempfile::tempdir().unwrap();
+
+    let error = render_png(&folder.path().join("sample.zine"), 1.).unwrap_err();
+
+    assert!(matches!(error, RenderError::Read(_)), "{error:?}");
+}
+
+// .zineのファイルでないものを渡すと、ドキュメントのクレートのエラーを持つエラーになる。
+#[test]
+fn file_that_is_not_a_zine_is_an_invalid_zine_error() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("sample.zine");
+    std::fs::write(&file, "sample").unwrap();
+
+    let error = render_png(&file, 1.).unwrap_err();
+
+    assert!(
+        matches!(error, RenderError::InvalidZine(ReadZineError::Invalid)),
+        "{error:?}"
+    );
+}
+
+// 倍率が0、負の数、数でない値、無限大のときは、倍率のエラーになる。
+#[test]
+fn scale_that_is_not_a_finite_number_above_0_is_an_error() {
+    for scale in [0., -0., -1., f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+        let error = rendered(&sheet_of(100, 80, Vec::new()), scale).unwrap_err();
+
+        assert!(
+            matches!(error, RenderError::InvalidScale),
+            "{scale}: {error:?}"
+        );
+    }
+}
+
+// PNGの幅か高さが上限を超える倍率は、大きすぎるというエラーになる。上限は、台紙の辺の上限と同じである。
+#[test]
+fn png_with_a_side_above_the_limit_is_an_error() {
+    assert_eq!(MAX_PNG_SIDE, SheetSize::MAX_SIDE);
+    let above = (MAX_PNG_SIDE + 1) as f32 / MAX_PNG_SIDE as f32;
+    for (width, height) in [(MAX_PNG_SIDE, 1), (1, MAX_PNG_SIDE)] {
+        let sheet = sheet_of(width, height, Vec::new());
+
+        let at_the_limit = rendered(&sheet, 1.).unwrap();
+        let error = rendered(&sheet, above).unwrap_err();
+
+        assert_eq!(
+            (at_the_limit.width(), at_the_limit.height()),
+            (width, height)
+        );
+        assert!(matches!(error, RenderError::TooLarge), "{error:?}");
+    }
+    let error = rendered(&sheet_of(100, 80, Vec::new()), f32::MAX).unwrap_err();
+    assert!(matches!(error, RenderError::TooLarge), "{error:?}");
 }
