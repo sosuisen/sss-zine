@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use sss_zine_core::{Event, Model};
+use sss_zine_document::SheetSize;
 
 use super::font_family::change_font_family;
 use super::images::model_with_sheet;
@@ -72,4 +73,26 @@ fn closing_the_notice_forgets_the_missing_fonts() {
     assert!(model.missing_fonts().is_empty());
     let text = model.sheet().unwrap().objects()[0].as_text().unwrap();
     assert_eq!(text.font_family(), Some("No Such Font Sample"));
+}
+
+// 新しい台紙を作ると、前のファイルのないフォントの知らせは消える。
+#[test]
+fn new_sheet_forgets_the_missing_fonts() {
+    let mut model = model_knowing(&["Sample Sans"]);
+    open(&mut model, file_with_fonts(&[Some("No Such Font Sample")]));
+
+    model.handle(Event::NewSheetSizeChosen(SheetSize::new(640, 480).unwrap()));
+
+    assert!(model.missing_fonts().is_empty());
+}
+
+// 別のファイルを開くと、ないフォントの名前は、そのファイルのものに替わる。すべてのフォントがあれば、何も知らせない。
+#[test]
+fn opening_another_file_tells_only_its_missing_fonts() {
+    let mut model = model_knowing(&["Sample Sans"]);
+    open(&mut model, file_with_fonts(&[Some("No Such Font Sample")]));
+
+    open(&mut model, file_with_fonts(&[Some("Sample Sans"), None]));
+
+    assert!(model.missing_fonts().is_empty());
 }
