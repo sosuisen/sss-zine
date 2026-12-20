@@ -4,6 +4,7 @@ mod drawings;
 mod horizontal;
 mod images;
 mod look;
+mod oikomi;
 mod png;
 mod sheet;
 mod support;
