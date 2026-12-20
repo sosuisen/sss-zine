@@ -414,6 +414,24 @@ fn font_missing_from_the_computer_keeps_its_name() {
     );
 }
 
+// この機械にあるフォントと、大文字と小文字だけが違う名前を持つテキストオブジェクトを開いて選ぶと、文字は、その名前のフォントで描かれる。
+#[test]
+fn font_named_in_another_case_is_drawn_with_that_font() {
+    let dir = TempDir::new().unwrap();
+    let saved = file_with_a_font(dir.path(), "sample serif");
+    let dialog = FakeDialog::default();
+    dialog.open(Some(saved));
+    let mut runner = show(&dir, &dialog);
+
+    let open = label_area(&runner, |text| text == OPEN).expect("missing the open button");
+    click(&mut runner, open.center());
+    press_discard(&mut runner);
+    runner.sync_and_update();
+    click_item(&mut runner, 0);
+
+    assert_eq!(shown_font_families(&runner), [["sample serif"]]);
+}
+
 fn many_fonts(dir: &Path) -> TestingRunner {
     let families = FontFamilies::new((1..=30).map(|number| format!("Sample {number:02}")));
     let mut runner = show_sheet_with_fonts(dir, families);
