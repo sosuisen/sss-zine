@@ -98,21 +98,40 @@ impl Error for RenderError {
 
 /// Returns the PNG of the sheet that the save file at `zine` holds.
 ///
+/// `scale` is the number of pixels of the PNG for one pixel of the sheet. The width and the
+/// height of the PNG are those of the sheet times `scale`, rounded to the nearest pixel, and
+/// at least 1 pixel.
+///
+/// The sheet is drawn as [`draw_sheet`] draws it. A drawing object is drawn from the SVG in the
+/// file, so no plugin is needed. A text in a font that this machine does not have is drawn
+/// with the default font, and [`Rendered::missing_fonts`] names the font. This is not an error.
+///
+/// It can be called on any thread. It makes its own [`Resources`], and drops it after the PNG
+/// is made.
+///
 /// # Errors
 ///
 /// Returns [`RenderError::Read`] when the file cannot be read.
-/// Returns [`RenderError::InvalidZine`] when the file is not a save file.
-/// Returns [`RenderError::InvalidScale`] when `scale` is not a finite number above 0.
-/// Returns [`RenderError::TooLarge`] when the width or the height of the PNG would be larger
-/// than [`MAX_PNG_SIDE`].
-/// Returns [`RenderError::DrawingFailed`] when Skia cannot make the PNG.
+/// Returns [`RenderError::InvalidZine`] when the file is not a save file that
+/// [`read_zine`] can read.
+/// Returns the errors of [`render_sheet_png`].
 pub fn render_png(zine: &Path, scale: f32) -> Result<Rendered, RenderError> {
     let bytes = fs::read(zine).map_err(RenderError::Read)?;
     let sheet = read_zine(&bytes, MAX_SAVE_FILE_SIZE).map_err(RenderError::InvalidZine)?;
     render_sheet_png(&sheet, scale)
 }
 
-fn render_sheet_png(sheet: &Sheet, scale: f32) -> Result<Rendered, RenderError> {
+/// Returns the PNG of a sheet, as [`render_png`] makes it from a save file.
+///
+/// The app exports its PNG and makes the thumbnail of a save file with it.
+///
+/// # Errors
+///
+/// Returns [`RenderError::InvalidScale`] when `scale` is not a finite number above 0.
+/// Returns [`RenderError::TooLarge`] when the width or the height of the PNG would be larger
+/// than [`MAX_PNG_SIDE`].
+/// Returns [`RenderError::DrawingFailed`] when Skia cannot make the PNG.
+pub fn render_sheet_png(sheet: &Sheet, scale: f32) -> Result<Rendered, RenderError> {
     if !(scale.is_finite() && scale > 0.) {
         return Err(RenderError::InvalidScale);
     }
