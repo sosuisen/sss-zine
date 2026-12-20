@@ -3,11 +3,14 @@ use std::path::PathBuf;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
+use super::format_dialog::{close_dialog, press_deselect};
 use super::language::{in_each_language, tr};
-use super::object_opacity::{Color, zine};
+use super::object_opacity::{Color, opened, rendered, zine};
 use super::rotated_objects::Picture;
-use super::sheet_view::{Area, label_area, show_sheet, toolbar_area};
-use super::text::labelled_areas;
+use super::saving::FakeDialog;
+use super::selection::frame_areas;
+use super::sheet_view::{Area, assert_near, label_area, sheet_area, show_sheet, toolbar_area};
+use super::text::{click, labelled_areas, text_areas};
 
 const WINDOW: (f32, f32) = (1024., 768.);
 
@@ -257,4 +260,129 @@ fn color_and_shadow_of_a_vertical_text_are_drawn() {
     let shadow = picture.box_of(BLUE).expect("no blue shadow");
     assert!(shadow.0 > letter.0 + 5., "{letter:?} {shadow:?}");
     assert!(shadow.1 > letter.1 + 5., "{letter:?} {shadow:?}");
+}
+
+// 書き出したPNGでも、縦書きのテキストの2字目は、1字目の下に描かれる。
+#[test]
+fn vertical_text_is_drawn_down_a_column_in_the_exported_png() {
+    let dir = TempDir::new().unwrap();
+    let file = vertical_file(&dir, "一二", "");
+
+    let picture = Picture::of_png(&dir, file);
+
+    let first = ink_in(&picture, cell_rows(0.)).expect("no ink in the first cell");
+    let second = ink_in(&picture, cell_rows(1.)).expect("no ink in the second cell");
+    assert!(second.top > first.bottom, "{first:?} {second:?}");
+    assert!(first.right <= frame_right(), "{first:?}");
+}
+
+// 90度回した縦書きのテキストは、枠と一緒に回って描かれる。枠の中心は(440, 200)で、1字目は右の端に、2字目はその左に来る。
+#[test]
+fn vertical_text_turned_by_90_degrees_is_drawn_turned_with_its_frame() {
+    let picture = sheet_picture("一二", r#", "rotation": 90"#);
+
+    let first = ink_in(&picture, (552., 140., 600., 260.)).expect("no ink at the right end");
+    let second = ink_in(&picture, (504., 140., 552., 260.)).expect("no ink left of it");
+    assert!(ink_in(&picture, rows(0., 130.)).is_none());
+    assert!(second.right < first.left, "{first:?} {second:?}");
+}
+
+// 左右反転した縦書きのテキストは、枠の左の端に沿って描かれ、読点は字の枠の左上に来る。
+#[test]
+fn vertical_text_flipped_horizontally_is_drawn_mirrored() {
+    let picture = sheet_picture("口、", r#", "flip_horizontal": true"#);
+
+    let box_character = ink_in(&picture, cell_rows(0.)).expect("no ink in the first cell");
+    let comma = ink_in(&picture, cell_rows(1.)).expect("no ink in the second cell");
+    assert!(box_character.left >= FRAME.0 as f32, "{box_character:?}");
+    assert!(
+        box_character.right < FRAME.0 as f32 + FONT_SIZE * 1.7,
+        "{box_character:?}"
+    );
+    assert!(
+        comma.right < box_character.center().0,
+        "{box_character:?} {comma:?}"
+    );
+}
+
+// 縦書きのテキストの字をクリックすると、そのテキストが選択される。
+#[test]
+fn clicking_a_vertical_text_selects_it() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened(
+        &dir,
+        vertical_file(&dir, "一二", ""),
+        &FakeDialog::default(),
+    );
+    assert!(frame_areas(&runner).is_empty());
+    let sheet = sheet_area(&runner);
+    let scale = sheet.width / 600.;
+
+    click(
+        &mut runner,
+        (
+            sheet.left + (frame_right() - 30.) * scale,
+            sheet.top + (frame_top() + 30.) * scale,
+        ),
+    );
+
+    assert_eq!(frame_areas(&runner).len(), 1);
+}
+
+fn screen_ink(runner: &mut TestingRunner, region: (f32, f32, f32, f32)) -> Option<Ink> {
+    let sheet = sheet_area(runner);
+    let scale = sheet.width / 600.;
+    let picture = rendered(runner);
+    let (left, top, right, bottom) = region;
+    let points: Vec<(f32, f32)> = (top as u32..bottom as u32)
+        .flat_map(|y| (left as u32..right as u32).map(move |x| (x as f32, y as f32)))
+        .filter(|(x, y)| {
+            let pixel = picture.get_pixel(
+                (sheet.left + x * scale) as u32,
+                (sheet.top + y * scale) as u32,
+            );
+            is_dark(pixel.0)
+        })
+        .collect();
+    (!points.is_empty()).then(|| Ink {
+        left: points.iter().map(|point| point.0).fold(f32::MAX, f32::min),
+        top: points.iter().map(|point| point.1).fold(f32::MAX, f32::min),
+        right: points.iter().map(|point| point.0).fold(f32::MIN, f32::max),
+        bottom: points.iter().map(|point| point.1).fold(f32::MIN, f32::max),
+    })
+}
+
+// 「縦書きテキストを追加」を押すと、幅100px、高さ400pxの枠のテキストが、台紙の中央に足される。
+#[test]
+fn pressing_the_add_vertical_text_button_adds_a_tall_text_at_the_center() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
+    let button = named(&runner, "縦書きテキストを追加", "Add vertical text");
+
+    click(&mut runner, button.center());
+
+    let sheet = sheet_area(&runner);
+    let texts = text_areas(&runner);
+    assert_eq!(texts.len(), 1);
+    assert_near(texts[0].left, sheet.left + 250.);
+    assert_near(texts[0].width, 100.);
+}
+
+// 縦書きのテキストに文字を打ってから選択を外すと、打った文字が縦書きで描かれる。足したテキストの字の大きさは32pxである。
+#[test]
+fn typed_characters_are_drawn_vertically_after_the_text_is_deselected() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
+    let button = named(&runner, "縦書きテキストを追加", "Add vertical text");
+    click(&mut runner, button.center());
+    runner.write_text("一二");
+    runner.sync_and_update();
+    close_dialog(&mut runner);
+
+    press_deselect(&mut runner);
+
+    let first = screen_ink(&mut runner, (250., 0., 350., 32.)).expect("no ink in the first cell");
+    let second =
+        screen_ink(&mut runner, (250., 32., 350., 64.)).expect("no ink in the second cell");
+    assert!(second.top > first.bottom, "{first:?} {second:?}");
 }
