@@ -34,6 +34,7 @@ struct VerticalStyle {
     is_bold: bool,
     is_italic: bool,
     letter_spacing: f32,
+    line_height: Option<f32>,
 }
 
 impl VerticalStyle {
@@ -49,6 +50,10 @@ impl VerticalStyle {
                 * scale
                 * object.letter_spacing().get() as f32
                 / 100.,
+            line_height: object
+                .line_height()
+                .get()
+                .map(|percent| percent as f32 / 100.),
         }
     }
 
@@ -183,7 +188,7 @@ fn lay_out(
     let mut runs = Vec::new();
     for line in style.text.split('\n') {
         let (pitch, shaped) = shape_line(line, (&upright, &sideways), collection);
-        placer.pitch = pitch;
+        placer.pitch = style.line_height.map_or(pitch, |height| em * height);
         for run in shaped {
             let mut widths = vec![0.; run.glyphs.len()];
             run.font.get_widths(&run.glyphs, &mut widths);
