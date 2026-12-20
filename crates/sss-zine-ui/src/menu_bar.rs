@@ -127,6 +127,7 @@ impl Screen {
         let model = store.model();
         let needs_sheet = matches!(command, MenuCommand::Save | MenuCommand::SaveAs);
         let is_asking = model.confirming_leave().is_some()
+            || !model.missing_fonts().is_empty()
             || *self.creating.peek()
             || *self.is_settings.peek()
             || *self.is_app_settings.peek()

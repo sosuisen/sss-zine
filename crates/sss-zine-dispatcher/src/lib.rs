@@ -45,6 +45,7 @@ impl Store {
 pub struct Dispatcher {
     infra: Infra,
     os_language: Option<String>,
+    font_families: Option<Vec<String>>,
 }
 
 impl Dispatcher {
@@ -53,6 +54,7 @@ impl Dispatcher {
         Self {
             infra,
             os_language: None,
+            font_families: None,
         }
     }
 
@@ -66,6 +68,16 @@ impl Dispatcher {
         }
     }
 
+    /// Returns the dispatcher that tells the model the names of the font families of the
+    /// machine at the start. Without it, the model tells no font as missing.
+    #[must_use]
+    pub fn with_font_families(self, font_families: Vec<String>) -> Self {
+        Self {
+            font_families: Some(font_families),
+            ..self
+        }
+    }
+
     /// Returns the store of the app that starts: it has the settings and the drawing functions.
     pub fn start(&self) -> Store {
         let mut store = Store::new(&self.infra);
@@ -75,6 +87,9 @@ impl Dispatcher {
                 os_language: self.os_language.clone(),
             },
         );
+        if let Some(families) = &self.font_families {
+            self.dispatch(&mut store, Event::FontFamiliesFound(families.clone()));
+        }
         store
     }
 
