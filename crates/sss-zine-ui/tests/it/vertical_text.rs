@@ -15,7 +15,7 @@ use super::sheet_view::{
 use super::text::{click, items, labelled_areas, text_areas};
 use super::typing::{press, type_characters};
 
-const WINDOW: (f32, f32) = (1024., 768.);
+pub(super) const WINDOW: (f32, f32) = (1024., 768.);
 
 fn named(runner: &TestingRunner, japanese: &'static str, english: &'static str) -> Area {
     let name = tr(japanese, english);
@@ -46,18 +46,18 @@ fn add_vertical_text_button_sits_right_of_the_add_text_button_in_each_language()
     });
 }
 
-const FRAME: (i32, i32, u32, u32) = (380, 40, 120, 320);
-const FONT_SIZE: f32 = 48.;
+pub(super) const FRAME: (i32, i32, u32, u32) = (380, 40, 120, 320);
+pub(super) const FONT_SIZE: f32 = 48.;
 
-fn frame_right() -> f32 {
+pub(super) fn frame_right() -> f32 {
     (FRAME.0 + FRAME.2 as i32) as f32
 }
 
-fn frame_top() -> f32 {
+pub(super) fn frame_top() -> f32 {
     FRAME.1 as f32
 }
 
-fn vertical_file(dir: &TempDir, text: &str, extra: &str) -> PathBuf {
+pub(super) fn vertical_file(dir: &TempDir, text: &str, extra: &str) -> PathBuf {
     let (x, y, width, height) = FRAME;
     let object = format!(
         r##"{{"type": "text", "x": {x}, "y": {y}, "width": {width}, "height": {height}, "font_size": {FONT_SIZE}, "bold": true, "writing_mode": "vertical-rl", "text": {}{extra}}}"##,
@@ -76,23 +76,23 @@ fn json_string(text: &str) -> String {
 }
 
 #[derive(Debug, Clone, Copy)]
-struct Ink {
-    left: f32,
-    top: f32,
-    right: f32,
-    bottom: f32,
+pub(super) struct Ink {
+    pub(super) left: f32,
+    pub(super) top: f32,
+    pub(super) right: f32,
+    pub(super) bottom: f32,
 }
 
 impl Ink {
-    fn width(self) -> f32 {
+    pub(super) fn width(self) -> f32 {
         self.right - self.left
     }
 
-    fn height(self) -> f32 {
+    pub(super) fn height(self) -> f32 {
         self.bottom - self.top
     }
 
-    fn center(self) -> (f32, f32) {
+    pub(super) fn center(self) -> (f32, f32) {
         ((self.left + self.right) / 2., (self.top + self.bottom) / 2.)
     }
 }
@@ -101,18 +101,21 @@ fn rows(top: f32, bottom: f32) -> (f32, f32, f32, f32) {
     (0., top, 600., bottom)
 }
 
-fn cell_rows(index: f32) -> (f32, f32, f32, f32) {
+pub(super) fn cell_rows(index: f32) -> (f32, f32, f32, f32) {
     rows(
         frame_top() + FONT_SIZE * index,
         frame_top() + FONT_SIZE * (index + 1.),
     )
 }
 
-fn is_dark(color: [u8; 3]) -> bool {
+pub(super) fn is_dark(color: [u8; 3]) -> bool {
     color.iter().all(|channel| *channel < 128)
 }
 
-fn ink_in(picture: &Picture, (left, top, right, bottom): (f32, f32, f32, f32)) -> Option<Ink> {
+pub(super) fn ink_in(
+    picture: &Picture,
+    (left, top, right, bottom): (f32, f32, f32, f32),
+) -> Option<Ink> {
     let points: Vec<(f32, f32)> = (top.max(0.) as u32..bottom.min(400.) as u32)
         .flat_map(|y| {
             (left.max(0.) as u32..right.min(600.) as u32).map(move |x| (x as f32, y as f32))
@@ -127,11 +130,11 @@ fn ink_in(picture: &Picture, (left, top, right, bottom): (f32, f32, f32, f32)) -
     })
 }
 
-fn whole_sheet() -> (f32, f32, f32, f32) {
+pub(super) fn whole_sheet() -> (f32, f32, f32, f32) {
     (0., 0., 600., 400.)
 }
 
-fn sheet_picture(text: &str, extra: &str) -> Picture {
+pub(super) fn sheet_picture(text: &str, extra: &str) -> Picture {
     let dir = TempDir::new().unwrap();
     let file = vertical_file(&dir, text, extra);
     Picture::of_sheet(&dir, file)
@@ -329,11 +332,11 @@ fn clicking_a_vertical_text_selects_it() {
     assert_eq!(frame_areas(&runner).len(), 1);
 }
 
-fn screen_ink(runner: &mut TestingRunner, region: (f32, f32, f32, f32)) -> Option<Ink> {
+pub(super) fn screen_ink(runner: &mut TestingRunner, region: (f32, f32, f32, f32)) -> Option<Ink> {
     screen_box(runner, region, is_dark)
 }
 
-fn screen_box(
+pub(super) fn screen_box(
     runner: &mut TestingRunner,
     region: (f32, f32, f32, f32),
     is_wanted: fn([u8; 3]) -> bool,
@@ -341,13 +344,14 @@ fn screen_box(
     let sheet = sheet_area(runner);
     let scale = sheet.width / 600.;
     let picture = rendered(runner);
+    let display = picture.width() as f32 / WINDOW.0;
     let (left, top, right, bottom) = region;
     let points: Vec<(f32, f32)> = (top as u32..bottom as u32)
         .flat_map(|y| (left as u32..right as u32).map(move |x| (x as f32, y as f32)))
         .filter(|(x, y)| {
             let pixel = picture.get_pixel(
-                (sheet.left + x * scale) as u32,
-                (sheet.top + y * scale) as u32,
+                ((sheet.left + x * scale) * display) as u32,
+                ((sheet.top + y * scale) * display) as u32,
             );
             is_wanted(pixel.0)
         })
@@ -424,25 +428,25 @@ fn selected_vertical_text_is_drawn_vertically() {
     assert!(second.top > first.bottom, "{first:?} {second:?}");
 }
 
-fn on_screen(runner: &TestingRunner, (x, y): (f32, f32)) -> (f32, f32) {
+pub(super) fn on_screen(runner: &TestingRunner, (x, y): (f32, f32)) -> (f32, f32) {
     let sheet = sheet_area(runner);
     let scale = sheet.width / 600.;
     (sheet.left + x * scale, sheet.top + y * scale)
 }
 
-fn upper_part_of_cell(column_x: f32, index: f32) -> (f32, f32) {
+pub(super) fn upper_part_of_cell(column_x: f32, index: f32) -> (f32, f32) {
     (column_x, frame_top() + FONT_SIZE * index + 8.)
 }
 
-fn first_column() -> f32 {
+pub(super) fn first_column() -> f32 {
     frame_right() - FONT_SIZE / 2.
 }
 
-fn second_column() -> f32 {
+pub(super) fn second_column() -> f32 {
     frame_right() - FONT_SIZE * 1.6
 }
 
-fn editing_at(text: &str, point: (f32, f32)) -> (TempDir, TestingRunner) {
+pub(super) fn editing_at(text: &str, point: (f32, f32)) -> (TempDir, TestingRunner) {
     let dir = TempDir::new().unwrap();
     let file = vertical_file(&dir, text, "");
     let mut runner = opened(&dir, file, &FakeDialog::default());
@@ -452,11 +456,11 @@ fn editing_at(text: &str, point: (f32, f32)) -> (TempDir, TestingRunner) {
     (dir, runner)
 }
 
-fn text_of(runner: &TestingRunner) -> String {
+pub(super) fn text_of(runner: &TestingRunner) -> String {
     items(runner)[0].name.clone()
 }
 
-fn press_with_shift(runner: &mut TestingRunner, key: NamedKey) {
+pub(super) fn press_with_shift(runner: &mut TestingRunner, key: NamedKey) {
     runner.send_event(PlatformEvent::Keyboard {
         name: KeyboardEventName::KeyDown,
         key: Key::Named(key),
@@ -466,7 +470,7 @@ fn press_with_shift(runner: &mut TestingRunner, key: NamedKey) {
     runner.sync_and_update();
 }
 
-fn is_highlight([red, green, blue]: [u8; 3]) -> bool {
+pub(super) fn is_highlight([red, green, blue]: [u8; 3]) -> bool {
     (130..160).contains(&red) && (90..120).contains(&green) && (105..135).contains(&blue)
 }
 
@@ -656,14 +660,14 @@ fn input_part_for_the_ime_sits_at_the_left_of_the_caret_column() {
 
 const FOURTEEN: &str = "一二三四五六七八九十百千万億";
 
-fn caret_band(runner: &mut TestingRunner, y: f32) -> Option<Ink> {
+pub(super) fn caret_band(runner: &mut TestingRunner, y: f32) -> Option<Ink> {
     screen_ink(
         runner,
         (frame_right() - FONT_SIZE * 4., y, frame_right(), y + 2.),
     )
 }
 
-fn column_end() -> f32 {
+pub(super) fn column_end() -> f32 {
     frame_top() + FONT_SIZE * 6.
 }
 
