@@ -22,3 +22,38 @@ fn line_of_the_test_font_is_30px_high_at_20px() {
 
     assert_eq!((one, two), (30., 60.));
 }
+
+type CellBox = (f32, f32, f32, f32);
+
+fn boxes_of(object: &TextObject) -> Vec<CellBox> {
+    let resources = test_font_resources();
+    let layout = resources.text_layout(object, 1.);
+    let end = object.text().encode_utf16().count();
+    layout.horizontal().unwrap().cell_boxes((0, end))
+}
+
+fn assert_boxes(actual: &[CellBox], expected: &[CellBox]) {
+    let is_near = |a: f32, b: f32| (a - b).abs() < 0.01;
+    let is_same = actual.len() == expected.len()
+        && actual.iter().zip(expected).all(|(a, b)| {
+            is_near(a.0, b.0) && is_near(a.1, b.1) && is_near(a.2, b.2) && is_near(a.3, b.3)
+        });
+    assert!(is_same, "{actual:?}, expected {expected:?}");
+}
+
+// 日本語の字は、字ごとに折り返す。幅60pxの枠に20pxの字を5つ入れると、3字と2字の2行になり、字の枠は、左から20pxずつ、行ごとに30pxずつ並ぶ。
+#[test]
+fn japanese_characters_wrap_one_by_one_and_have_boxes_of_their_advance() {
+    let boxes = boxes_of(&text_in(60, "あいうえお"));
+
+    assert_boxes(
+        &boxes,
+        &[
+            (0., 0., 20., 30.),
+            (20., 0., 40., 30.),
+            (40., 0., 60., 30.),
+            (0., 30., 20., 60.),
+            (20., 30., 40., 60.),
+        ],
+    );
+}
