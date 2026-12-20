@@ -18,12 +18,6 @@ I think sss-zine is a small part of that tradition.
 I made it mainly to make the pages of a zine, a small booklet that a person makes on their own.
 I think it is also useful for layout work in general.
 
-## Features: done and planned
-
-![Story map of sss-zine](docs/sss-zine.png)
-
-The features with a check mark are done.
-
 ## What sss-zine does not do
 
 - It does not export PDF files.
