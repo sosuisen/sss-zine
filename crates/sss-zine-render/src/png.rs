@@ -1,4 +1,10 @@
-use std::{error::Error, fmt, fs, io, path::Path};
+use std::{
+    error::Error,
+    fmt,
+    fs::File,
+    io::{self, Read},
+    path::Path,
+};
 
 use skia_safe::{Color, EncodedImageFormat, surfaces};
 use sss_zine_document::{MAX_SAVE_FILE_SIZE, ReadZineError, Sheet, SheetSize, read_zine};
@@ -113,12 +119,29 @@ impl Error for RenderError {
 ///
 /// Returns [`RenderError::Read`] when the file cannot be read.
 /// Returns [`RenderError::InvalidZine`] when the file is not a save file that
-/// [`read_zine`] can read.
+/// [`read_zine`] can read. A file of more than [`MAX_SAVE_FILE_SIZE`] bytes is not read to
+/// its end, and is [`ReadZineError::TooLarge`].
 /// Returns the errors of [`render_sheet_png`].
 pub fn render_png(zine: &Path, scale: f32) -> Result<Rendered, RenderError> {
-    let bytes = fs::read(zine).map_err(RenderError::Read)?;
-    let sheet = read_zine(&bytes, MAX_SAVE_FILE_SIZE).map_err(RenderError::InvalidZine)?;
-    render_sheet_png(&sheet, scale)
+    render_sheet_png(&read_sheet(zine)?, scale)
+}
+
+fn read_sheet(zine: &Path) -> Result<Sheet, RenderError> {
+    let bytes = read_within(zine, MAX_SAVE_FILE_SIZE)?;
+    read_zine(&bytes, MAX_SAVE_FILE_SIZE).map_err(RenderError::InvalidZine)
+}
+
+fn read_within(path: &Path, max_size: u64) -> Result<Vec<u8>, RenderError> {
+    let mut bytes = Vec::new();
+    File::open(path)
+        .map_err(RenderError::Read)?
+        .take(max_size.saturating_add(1))
+        .read_to_end(&mut bytes)
+        .map_err(RenderError::Read)?;
+    if bytes.len() as u64 > max_size {
+        return Err(RenderError::InvalidZine(ReadZineError::TooLarge));
+    }
+    Ok(bytes)
 }
 
 /// Returns the PNG of a sheet, as [`render_png`] makes it from a save file.
@@ -176,7 +199,7 @@ mod tests {
     fn file_is_read_up_to_the_limit_and_a_larger_file_is_too_large() {
         let folder = tempfile::tempdir().unwrap();
         let file = folder.path().join("sample.zine");
-        fs::write(&file, b"sample").unwrap();
+        std::fs::write(&file, b"sample").unwrap();
 
         let at_the_limit = read_within(&file, 6);
         let above_the_limit = read_within(&file, 5);
