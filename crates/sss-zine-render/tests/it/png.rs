@@ -2,7 +2,7 @@ use image::RgbaImage;
 use sss_zine_document::{Frame, RgbColor, Sheet, SheetSize, write_zine};
 use sss_zine_render::{RenderError, Rendered, render_png};
 
-use super::support::{RED, is_near, plain_image};
+use super::support::{GREEN, RED, WHITE, drawing_object, is_near, plain_image, sheet_of};
 
 const SKY: [u8; 3] = [10, 120, 230];
 
@@ -48,5 +48,70 @@ fn png_at_scale_1_has_the_size_of_the_sheet_and_shows_its_background_and_objects
     }
     for at in [(0, 0), (99, 79), (5, 35), (65, 35), (35, 65)] {
         assert_pixel(&picture, at, SKY);
+    }
+}
+
+// 倍率2では、PNGは台紙の2倍の大きさになり、オブジェクトも2倍の位置と大きさに描かれる。
+#[test]
+fn png_at_scale_2_is_twice_as_large_as_the_sheet() {
+    let rendered = rendered(&sky_sheet_with_a_red_square(), 2.).unwrap();
+
+    assert_eq!((rendered.width(), rendered.height()), (200, 160));
+    let picture = decoded(&rendered);
+    assert_eq!(picture.dimensions(), (200, 160));
+    for at in [(22, 22), (118, 118)] {
+        assert_pixel(&picture, at, RED);
+    }
+    for at in [(17, 70), (123, 70), (70, 123), (199, 159)] {
+        assert_pixel(&picture, at, SKY);
+    }
+}
+
+// 端数の出る倍率では、PNGの幅と高さは、台紙の大きさに倍率を掛けて四捨五入した値になる。
+#[test]
+fn png_size_at_a_fractional_scale_is_rounded_to_the_nearest_pixel() {
+    let rendered = rendered(&sheet_of(101, 82, Vec::new()), 0.3).unwrap();
+
+    assert_eq!((rendered.width(), rendered.height()), (30, 25));
+    assert_eq!(decoded(&rendered).dimensions(), (30, 25));
+}
+
+// 四捨五入すると0pxになる倍率では、PNGの辺は1pxになる。
+#[test]
+fn png_side_is_at_least_1_pixel() {
+    let rendered = rendered(&sheet_of(100, 80, Vec::new()), 0.001).unwrap();
+
+    assert_eq!((rendered.width(), rendered.height()), (1, 1));
+    assert_eq!(decoded(&rendered).dimensions(), (1, 1));
+}
+
+// 非表示のオブジェクトは、PNGに描かれない。
+#[test]
+fn hidden_object_is_not_in_the_png() {
+    let mut hidden = plain_image(1, Frame::whole(10, 10, 50, 50), RED);
+    hidden.set_visible(false);
+
+    let rendered = rendered(&sheet_of(100, 80, vec![hidden]), 1.).unwrap();
+
+    assert_pixel(&decoded(&rendered), (35, 35), WHITE);
+}
+
+// 描画オブジェクトは、ファイルに保存したSVGで描かれる。描画関数のプラグインは、要らない。
+#[test]
+fn drawing_object_is_drawn_from_the_svg_in_the_file() {
+    let drawing = drawing_object(
+        1,
+        Frame::whole(20, 10, 40, 30),
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20"><rect width="20" height="20" fill="green"/></svg>"#,
+    );
+
+    let rendered = rendered(&sheet_of(100, 80, vec![drawing]), 1.).unwrap();
+
+    let picture = decoded(&rendered);
+    for at in [(22, 12), (57, 37), (40, 25)] {
+        assert_pixel(&picture, at, GREEN);
+    }
+    for at in [(17, 25), (63, 25), (40, 43)] {
+        assert_pixel(&picture, at, WHITE);
     }
 }
