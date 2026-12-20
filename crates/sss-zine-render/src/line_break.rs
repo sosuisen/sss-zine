@@ -36,9 +36,14 @@ fn line_end(units: &[Unit], start: usize, limit: f32) -> usize {
     units.len()
 }
 
-pub(crate) fn breaks_between(previous: char, next: char) -> bool {
-    !next.is_whitespace()
-        && (previous.is_whitespace() || breaks_anywhere(previous) || breaks_anywhere(next))
+pub(crate) fn breaks_between(before: Option<char>, previous: char, next: char) -> bool {
+    if next.is_whitespace() {
+        return false;
+    }
+    if previous.is_whitespace() || breaks_anywhere(previous) || breaks_anywhere(next) {
+        return true;
+    }
+    previous == '-' && before.is_some_and(|before| !before.is_whitespace()) && !next.is_numeric()
 }
 
 fn breaks_anywhere(character: char) -> bool {
