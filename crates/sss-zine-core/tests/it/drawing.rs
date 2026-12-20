@@ -9,6 +9,7 @@ use sss_zine_core::{
 use sss_zine_document::{DrawingObject, Object, ObjectId};
 
 use super::images::model_with_sheet;
+use super::support::svg;
 
 pub(super) const STAR: &str = "shapes/star.wasm";
 
@@ -92,12 +93,6 @@ fn returned_usage_calls_draw_with_the_default_values_and_no_frame_size() {
             frame: None,
         })]
     );
-}
-
-pub(super) fn svg(width: u32, height: u32) -> String {
-    format!(
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{width}\" height=\"{height}\" viewBox=\"0 0 {width} {height}\"/>"
-    )
 }
 
 pub(super) fn drawing(width: f64, height: f64) -> Drawing {

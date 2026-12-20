@@ -30,7 +30,6 @@ mod opacity;
 mod opening;
 mod original_size;
 mod overwriting;
-mod reading;
 mod reordering;
 mod resizing;
 mod rotation;
@@ -41,6 +40,8 @@ mod selection;
 mod sheet_pressing;
 mod sheet_resizing;
 mod sizing;
+#[path = "../../../sss-zine-document/tests/it/support.rs"]
+mod support;
 mod text;
 mod text_color;
 mod text_format;

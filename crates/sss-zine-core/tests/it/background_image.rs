@@ -6,8 +6,9 @@ use sss_zine_core::{
 };
 use sss_zine_document::{BackgroundFrame, BackgroundPlacement, SheetSize};
 
-use super::images::{ImageFile, encoded, file, model_with_sheet, png};
+use super::images::{ImageFile, file, model_with_sheet, png};
 use super::saving::written;
+use super::support::encoded;
 
 fn frame(x: i32, y: i32, width: u32, height: u32) -> BackgroundFrame {
     BackgroundFrame {
