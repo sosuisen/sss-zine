@@ -16,6 +16,9 @@ use crate::{drawings::BitmapLimit, resources::Resources};
 /// A heavy drawing object is drawn through a bitmap (ADR 015). The bitmap has the ratio of the
 /// frame, and at most as many pixels as a square of 2048×2048 pixels. A frame with more pixels
 /// on the canvas shows the bitmap enlarged.
+///
+/// The canvas must finish drawing before `resources` is dropped, because the images borrow the
+/// pixels that `resources` holds. Play back a recording canvas, and flush a GPU canvas, first.
 pub fn draw_object(canvas: &Canvas, object: &Object, scale: f32, resources: &Resources) {
     draw_limited(
         canvas,
@@ -36,6 +39,9 @@ pub fn draw_object(canvas: &Canvas, object: &Object, scale: f32, resources: &Res
 /// A heavy drawing object is drawn through a bitmap. The bitmap has the ratio of the frame, and
 /// at most as many pixels as the sheet has at a scale of 1. A frame with more pixels on the
 /// canvas shows the bitmap enlarged.
+///
+/// The canvas must finish drawing before `resources` is dropped, because the images borrow the
+/// pixels that `resources` holds. Play back a recording canvas, and flush a GPU canvas, first.
 pub fn draw_sheet(canvas: &Canvas, sheet: &Sheet, scale: f32, resources: &Resources) {
     resources.prepare(sheet);
     let size = sheet.size();
