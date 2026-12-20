@@ -174,3 +174,20 @@ fn characters_beyond_the_frame_height_wrap_to_the_column_on_the_left() {
     assert!(ink_in(&picture, cell_rows(5.)).is_some());
     assert!(ink_in(&picture, rows(frame_top() + FONT_SIZE * 6., 400.)).is_none());
 }
+
+// 読点は、縦書き用の字形で、字の枠の右上に描かれる。
+#[test]
+fn comma_is_drawn_in_the_upper_right_of_its_cell() {
+    let picture = sheet_picture("口、", "");
+
+    let box_character = ink_in(&picture, cell_rows(0.)).expect("no ink in the first cell");
+    let comma = ink_in(&picture, cell_rows(1.)).expect("no ink in the second cell");
+    assert!(
+        comma.left > box_character.center().0,
+        "{box_character:?} {comma:?}"
+    );
+    assert!(
+        comma.center().1 < frame_top() + FONT_SIZE * 1.5,
+        "{comma:?}"
+    );
+}
