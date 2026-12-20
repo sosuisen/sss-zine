@@ -50,15 +50,6 @@ pub(crate) fn text_view(
     }
 }
 
-pub(crate) fn text_picture(object: &TextObject, scale: f32, layer: i16) -> Element {
-    match object.writing_mode() {
-        WritingMode::HorizontalTb => text_paragraph(object, scale, layer).into_element(),
-        WritingMode::VerticalRl => {
-            with_vertical_text(vertical_frame(object, scale, layer), object, scale)
-        }
-    }
-}
-
 fn text_paragraph(object: &TextObject, scale: f32, layer: i16) -> Paragraph {
     text_frame(object, scale, layer).span(object.text().to_owned())
 }

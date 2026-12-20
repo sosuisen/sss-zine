@@ -4447,6 +4447,7 @@ dependencies = [
  "sss-zine-dispatcher",
  "sss-zine-document",
  "sss-zine-infra",
+ "sss-zine-render",
  "sss-zine-ui",
  "tempfile",
  "zip",

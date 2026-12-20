@@ -1,16 +1,8 @@
 use std::thread;
 
-use freya::prelude::*;
-use freya_testing::TestingRunner;
-use sss_zine_document::{Object, Sheet};
-
-use crate::drawing_picture::{BitmapLimit, Place};
-use crate::object_look::{Look, with_look};
-use crate::objects::{
-    ImageHandles, background_image_view, drawing_view, image_view, object_layer, sheet_paper,
-    text_picture,
-};
-use crate::rgb::color_of;
+use skia_safe::{Color, EncodedImageFormat, surfaces};
+use sss_zine_document::Sheet;
+use sss_zine_render::{Resources, draw_sheet};
 
 const PNG_SCALE: f32 = 1.;
 const THUMBNAIL_SIDE: f32 = 256.;
@@ -26,58 +18,30 @@ pub(crate) fn draw_thumbnail(sheet: Sheet) -> Option<Vec<u8>> {
 }
 
 fn draw_scaled(sheet: Sheet, scale: f32) -> Option<Vec<u8>> {
-    thread::spawn(move || {
-        let size = sheet.size();
-        let handles = ImageHandles::default();
-        handles.show(&sheet, None);
-        let (mut runner, ()) = TestingRunner::new(
-            move || {
-                rect()
-                    .width(Size::fill())
-                    .height(Size::fill())
-                    .background(color_of(sheet.background()))
-                    .child(sheet_picture(&sheet, &handles, scale))
-            },
-            (
-                (size.width() as f32 * scale).round().max(1.),
-                (size.height() as f32 * scale).round().max(1.),
-            )
-                .into(),
-            |_| (),
-            1.,
-        );
-        runner.render().as_bytes().to_vec()
-    })
-    .join()
-    .ok()
+    thread::spawn(move || png_of(&sheet, scale))
+        .join()
+        .ok()
+        .flatten()
 }
 
-fn sheet_picture(sheet: &Sheet, handles: &ImageHandles, scale: f32) -> Rect {
-    sheet_paper(sheet, scale)
-        .maybe_child(background_image_view(sheet, handles, scale))
-        .children(
-            sheet
-                .objects()
-                .iter()
-                .enumerate()
-                .filter(|(_, object)| object.is_visible())
-                .map(|(index, object)| {
-                    let layer = object_layer(index);
-                    let element = match object {
-                        Object::Image(image) => {
-                            image_view(image, handles.of(image), scale, layer).into_element()
-                        }
-                        Object::Text(text) => text_picture(text, scale, layer),
-                        Object::Drawing(drawing) => {
-                            let painter = handles.painter_of(
-                                drawing,
-                                Place::Sheet,
-                                BitmapLimit::in_png(sheet),
-                            );
-                            drawing_view(drawing, painter, scale, layer).into_element()
-                        }
-                    };
-                    with_look(element, Look::of(object, sheet.size(), scale))
-                }),
-        )
+fn png_of(sheet: &Sheet, scale: f32) -> Option<Vec<u8>> {
+    let size = sheet.size();
+    let side = |length: u32| (length as f32 * scale).round().max(1.) as i32;
+    let mut surface = surfaces::raster_n32_premul((side(size.width()), side(size.height())))?;
+    let background = sheet.background();
+    surface.canvas().clear(Color::from_rgb(
+        background.red(),
+        background.green(),
+        background.blue(),
+    ));
+    draw_sheet(
+        surface.canvas(),
+        sheet,
+        scale,
+        &Resources::with_system_fonts(),
+    );
+    let png = surface
+        .image_snapshot()
+        .encode(None, EncodedImageFormat::PNG, None)?;
+    Some(png.as_bytes().to_vec())
 }
