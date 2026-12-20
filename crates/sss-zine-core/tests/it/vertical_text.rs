@@ -1,4 +1,4 @@
-use sss_zine_core::{Event, Model, Selection, WritingMode};
+use sss_zine_core::{Event, MAX_SAVE_FILE_SIZE, Model, Selection, WritingMode, read_zine};
 
 use super::images::model_with_sheet;
 use super::saving::{manifest, saved};
@@ -63,4 +63,16 @@ fn saved_texts_always_have_their_writing_mode() {
 
     assert_eq!(manifest["objects"][0]["writing_mode"], "horizontal-tb");
     assert_eq!(manifest["objects"][1]["writing_mode"], "vertical-rl");
+}
+
+// 縦書きのテキストオブジェクトは、保存して読み直しても縦書きである。
+#[test]
+fn vertical_text_stays_vertical_when_saved_and_read() {
+    let mut model = model_with_sheet();
+    model.handle(Event::AddVerticalTextPressed);
+
+    let sheet = read_zine(&saved(&mut model), MAX_SAVE_FILE_SIZE).unwrap();
+
+    let text = sheet.objects()[0].as_text().unwrap();
+    assert_eq!(text.writing_mode(), WritingMode::VerticalRl);
 }
