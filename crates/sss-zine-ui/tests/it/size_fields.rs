@@ -132,7 +132,7 @@ fn check_the_size_block() {
     let angle = input(&runner, angle_name()).area;
     let w = toolbar_label(&runner, "W:");
     let h = toolbar_label(&runner, "H:");
-    let turn = toolbar_label(&runner, tr("回転:", "Angle:"));
+    let turn = toolbar_label(&runner, tr("回転:", "Rotate:"));
     let degree = toolbar_label(&runner, "°");
     let first_row = [w, width, turn, angle, degree];
     let second_row = [h, height];
