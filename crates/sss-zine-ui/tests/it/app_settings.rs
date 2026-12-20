@@ -392,3 +392,33 @@ fn failure_to_open_the_drawing_functions_folder_is_told_in_the_dialog() {
     let dialog = dialog_area(&runner);
     assert!(inside(dialog, message), "{dialog:?} {message:?}");
 }
+
+// アプリの設定のダイアログでは、設定の説明の文が、どれもダイアログの横の真ん中にある。日本語でも英語でも同じである。
+#[test]
+fn notes_of_the_app_settings_are_in_the_middle_of_the_dialog_in_each_language() {
+    in_each_language(|| {
+        let dir = TempDir::new().unwrap();
+        let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
+        open_app_settings(&mut runner);
+
+        let middle = dialog_area(&runner).center().0;
+        let notes = [
+            tr(
+                KEEPS_WITHOUT_SHIFT,
+                "The corner handles of an image keep its ratio. While Shift is held, they do not.",
+            ),
+            tr(
+                RESTART_NOTE,
+                "Restart the app to use the drawing functions that you added.",
+            ),
+            tr(
+                "画面の言語を選んでください。",
+                "Choose the language of the app.",
+            ),
+        ];
+        for note in notes {
+            let center = area_of_label(&runner, note).center().0;
+            assert!((center - middle).abs() < 1., "{note}: {center} {middle}");
+        }
+    });
+}
