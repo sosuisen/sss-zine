@@ -86,6 +86,7 @@ struct Piece {
     x: f32,
     advance: f32,
     glyphs: Option<(usize, Range<usize>)>,
+    is_space: bool,
 }
 
 fn glyph_pieces(runs: &[Shaped]) -> Vec<Piece> {
@@ -103,6 +104,7 @@ fn glyph_pieces(runs: &[Shaped]) -> Vec<Piece> {
                 x: run.left + run.xs[first],
                 advance: 0.,
                 glyphs: Some((index, first..first + count)),
+                is_space: false,
             });
             first += count;
         }
@@ -128,6 +130,7 @@ fn pieces_of(line: &str, runs: &[Shaped], trailing: &[(usize, f32)]) -> Vec<Piec
             x: right,
             advance: *width,
             glyphs: None,
+            is_space: false,
         });
         right += width;
     }
@@ -141,6 +144,8 @@ fn pieces_of(line: &str, runs: &[Shaped], trailing: &[(usize, f32)]) -> Vec<Piec
             .copied()
             .find(|other| *other > start)
             .unwrap_or(line.len());
+        let text = &line[piece.text.clone()];
+        piece.is_space = !text.is_empty() && text.chars().all(char::is_whitespace);
     }
     pieces
 }
@@ -150,16 +155,11 @@ fn unit_of(piece: &Piece, line: &str, spacing: f32) -> Unit {
     let next = line[piece.text.start..].chars().next();
     Unit {
         extent: piece.advance + spacing,
-        is_space: is_space(piece, line),
+        is_space: piece.is_space,
         breaks_before: previous
             .zip(next)
             .is_some_and(|(previous, next)| breaks_between(previous, next)),
     }
-}
-
-fn is_space(piece: &Piece, line: &str) -> bool {
-    let text = &line[piece.text.clone()];
-    !text.is_empty() && text.chars().all(char::is_whitespace)
 }
 
 #[derive(Clone, Copy)]
@@ -273,7 +273,14 @@ impl Builder<'_> {
         let Some(origin) = pieces.first().map(|piece| piece.x) else {
             return Vec::new();
         };
-        let width: f32 = pieces.iter().map(|piece| piece.advance + spacing).sum();
+        let shown = pieces
+            .iter()
+            .rposition(|piece| !piece.is_space)
+            .map_or(0, |last| last + 1);
+        let width: f32 = pieces[..shown]
+            .iter()
+            .map(|piece| piece.advance + spacing)
+            .sum();
         let room = self.limit - width;
         let shift = match self.spec.align {
             TextAlign::Center if room > 0. => room / 2.,
