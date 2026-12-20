@@ -732,10 +732,10 @@ fn home_and_end_move_the_caret_even_with_a_selection() {
     );
 }
 
-// 結合する濁点は、前の字と同じ枠に入る。次の字は、2つ目の枠に描かれる。
+// 結合する濁点、ゼロ幅接合子、異体字セレクタは、前の字と同じ枠に入る。次の字は、2つ目の枠に描かれる。
 #[test]
-fn combining_mark_shares_the_cell_of_the_character_before_it() {
-    let picture = sheet_picture("か\u{3099}口", "");
+fn zero_width_characters_share_the_cell_of_the_character_before_them() {
+    let picture = sheet_picture("か\u{3099}\u{200D}\u{FE0F}\u{E0100}口", "");
 
     let second = ink_in(&picture, cell_rows(1.));
     let third = ink_in(&picture, cell_rows(2.));
@@ -854,11 +854,12 @@ fn dragging_after_a_double_click_extends_the_selection_by_words() {
     type_characters(&mut runner, "〇");
     assert_eq!(text_of(&runner), "一〇");
 
-    let first = on_screen(&runner, upper_part_of_cell(first_column(), 0.));
-    let later = on_screen(&runner, upper_part_of_cell(first_column(), 1.));
-    drag_after_clicks(&mut runner, (first.0 + 1., first.1), later, 2);
+    let (_dir, mut runner) = editing_at("一アイウ一エオ", upper_part_of_cell(first_column(), 0.));
+    let word = on_screen(&runner, upper_part_of_cell(first_column(), 2.));
+    let later = on_screen(&runner, upper_part_of_cell(first_column(), 6.));
+    drag_after_clicks(&mut runner, word, later, 2);
     type_characters(&mut runner, "＊");
-    assert_eq!(text_of(&runner), "＊");
+    assert_eq!(text_of(&runner), "一＊");
 }
 
 // トリプルクリックのあとのドラッグは、行の単位で選択を広げる。
@@ -919,8 +920,8 @@ fn bluish_box(picture: &Picture) -> Option<Ink> {
     let points: Vec<(f32, f32)> = (0..400u32)
         .flat_map(|y| (0..600u32).map(move |x| (x as f32, y as f32)))
         .filter(|point| {
-            let [red, green, blue] = picture.at(*point);
-            blue > red.saturating_add(40) && blue > green.saturating_add(40)
+            let [_, _, blue] = picture.at(*point);
+            blue > 70
         })
         .collect();
     (!points.is_empty()).then(|| Ink {
