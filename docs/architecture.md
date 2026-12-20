@@ -36,6 +36,7 @@ GUIは、Freyaで作る（ADR 001）。
 
 設計は、Functional Core, Imperative Shellである（ADR 002）。
 コアは純粋な関数で、外の世界に触れない。
+コアは、`sss-zine-document`と`sss-zine-core`の2つのクレートである（ADR 022）。
 コアの外の全部を、シェルと呼ぶ。
 
 sss-zineのアプリのクレートは`crates/`に、描画関数のAPIに関わるクレートは`drawing-function/`に置く（ADR 013）。
@@ -50,21 +51,24 @@ sss-zineのアプリのクレートは`crates/`に、描画関数のAPIに関わ
 | `drawing-function/drawing-function-build` | 描画関数のビルド | 描画関数のプラグインをビルドし、できたファイルを描画関数のホストで確かめてから書き出す（ADR 013）。 | `drawing-function-api`、`drawing-function-host` |
 | `drawing-function/drawing-function-preview` | 描画関数のプレビュー | 描画関数を、wasmにせずRustの関数として呼び、入力欄と絵を窓に出す（ADR 013）。画面はFreyaで作る。`sss-zine-ui`には依存しない。色の欄は、色を選ぶパネル（`color-picker`）を開く。色の履歴は、窓を閉じると消える。「Free size」では、枠の右と下と右下のハンドルで、枠の大きさを変えられる。 | `drawing-function-api`、`drawing-function-sdk`、`color-picker` |
 | `drawing-function/color-picker` | 色を選ぶパネル | 色の見本と、それを押すと開く色を選ぶパネルを持つ。アプリとプレビューの両方が使う。プレビューが頼れるように、`drawing-function/`に置く。色の履歴の置き場所は、使う側が文脈で渡す。 | なし |
-| `crates/sss-zine-core` | コア | 状態の型と、状態を変えるロジックを定義する。イベントを受け取り、エフェクトを返す。描画関数の値の型と確かめは、描画関数のAPIのものを使う（ADR 012）。 | `drawing-function-api` |
+| `crates/sss-zine-document` | ドキュメント | 台紙とオブジェクトの値の型を定義する。`.zine`のファイルの中身を読み書きする（ADR 022）。値の型のメソッドは、PNGを描くのに要るものと、ファイルの読み書きに要るものだけを持つ。 | `drawing-function-api` |
+| `crates/sss-zine-core` | コア | アプリの状態の型と、状態を変えるロジックを定義する。イベントを受け取り、エフェクトを返す。台紙とオブジェクトの値は、ドキュメントのものを持つ。リサイズや移動など、描き手の操作のためだけのロジックも、ここに置く。描画関数の値の型と確かめは、描画関数のAPIのものを使う（ADR 012）。 | `sss-zine-document`、`drawing-function-api` |
 | `crates/sss-zine-infra` | インフラ | ファイルを読み書きする。コアが返したファイルのエフェクトを実行する。描画関数のフォルダーを読み、プラグインを`drawing-function-host`で呼ぶ。コンパイルしたプラグインを、アプリが終わるまで持つ（ADR 012）。 | `sss-zine-core`、`drawing-function-host` |
 | `crates/sss-zine-dispatcher` | ディスパッチャー | イベントをコアに渡す。コアが返したファイルのエフェクトをインフラに渡し、画面のエフェクトをUIに返す。状態の値を所有する`Store`を持つ。 | `sss-zine-infra`、`sss-zine-core` |
-| `crates/sss-zine-ui` | UI | 描き手の操作をイベントにして、ディスパッチャーに渡す。コアの状態を描く。画面のエフェクトを実行し、結果をイベントで返す。 | `sss-zine-dispatcher`、`sss-zine-core`、`color-picker` |
+| `crates/sss-zine-ui` | UI | 描き手の操作をイベントにして、ディスパッチャーに渡す。コアの状態を描く。画面のエフェクトを実行し、結果をイベントで返す。 | `sss-zine-dispatcher`、`sss-zine-core`、`sss-zine-document`、`color-picker` |
 | `crates/sss-zine` | エントリーポイント | アプリを組み立てて、ウィンドウを開く。コマンドラインから、開くファイルを読む（`lib.rs`の`file_to_open`）。設定が覚えた大きさを、画面に収めて、窓を開く（`lib.rs`の`window_size`）。macOSでは、OSのメニューバーを作る（`mac_menu.rs`、muda）。 | `sss-zine-ui`、`sss-zine-dispatcher`、`sss-zine-infra`、`sss-zine-core` |
 
 クレートは、次の図で自分より右にあるクレートにだけ依存する。
 
 ```
-sss-zine ──→ sss-zine-ui ──→ sss-zine-dispatcher ──→ sss-zine-infra ──→ sss-zine-core ──→ drawing-function-api
+sss-zine ──→ sss-zine-ui ──→ sss-zine-dispatcher ──→ sss-zine-infra ──→ sss-zine-core ──→ sss-zine-document ──→ drawing-function-api
                                                            └──→ drawing-function-host ──→ drawing-function-api
 ```
 
 `sss-zine-ui`は、`sss-zine-infra`に依存しない。
-`sss-zine-core`は、`drawing-function-api`のほかのどのクレートにも、Freyaにも依存しない。`drawing-function-host`（wasmtime）にも依存しない。
+`sss-zine-document`は、`drawing-function-api`のほかのどのクレートにも、FreyaにもSkiaにも依存しない。`sss-zine-core`にも依存しない。
+`sss-zine-core`は、`sss-zine-document`と`drawing-function-api`のほかのどのクレートにも、Freyaにも依存しない。`drawing-function-host`（wasmtime）にも依存しない。
+台紙とオブジェクトの型を使うクレートは、`sss-zine-document`から直接読み込む。`sss-zine-core`は、これらの型を公開し直さない。
 アプリのクレートで、Freyaに依存するのは、`sss-zine-ui`と`sss-zine`だけである。
 表の「依存するクレート」は、テスト用の依存を除く。
 
@@ -182,7 +186,7 @@ UIを直すときに、知っておく。
 | --- | --- |
 | アプリができること | [機能](features.md) |
 | どの状態で、どのイベントを送ってよいか | [状態とイベント](state.md) |
-| 状態と、イベントの型 | 状態は`crates/sss-zine-core/src/model.rs`と`sheet.rs`、イベントは`crates/sss-zine-core/src/event.rs` |
+| 状態と、イベントの型 | 状態は`crates/sss-zine-core/src/model.rs`と`crates/sss-zine-document/src/sheet.rs`、イベントは`crates/sss-zine-core/src/event.rs` |
 | イベントごとの動き | `crates/sss-zine-core/tests/it/`のテスト |
 | 画面の組み立て | `crates/sss-zine-ui/src/lib.rs`の`root` |
 | ボタンのアイコン | `crates/sss-zine-ui/src/icon_button.rs`。`IconButton`が、`Button`の中にアイコン（`SvgViewer`）を描き、名前を`TooltipContainer`に出す。名前は、アイコンの`a11y_alt`と、アイコンのノードの値に入れる。Freyaは、ボタンの下の子の値を、ボタンの名前にするためである。SVGは`crates/sss-zine-ui/assets/icons/`にあり、`include_bytes!`で埋め込む。 |
