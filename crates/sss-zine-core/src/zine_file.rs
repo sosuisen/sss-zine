@@ -328,24 +328,7 @@ pub(crate) fn write_zine(sheet: &Sheet, thumbnail: Option<&[u8]>) -> Vec<u8> {
                     look: LookEntry::of(object),
                 }
             }
-            Object::Text(text) => ObjectEntry::Text {
-                x: FrameNumber(text.frame.x),
-                y: FrameNumber(text.frame.y),
-                width: FrameNumber(text.frame.width),
-                height: FrameNumber(text.frame.height),
-                font_size: text.font_size(),
-                font_family: text.font_family().map(str::to_owned),
-                color: Some(text.color().to_hex()),
-                bold: Some(text.is_bold()),
-                italic: Some(text.is_italic()),
-                align: Some(text.align().name().to_owned()),
-                shadow: ShadowEntry::of(text.shadow()),
-                letter_spacing: Some(text.letter_spacing().get()),
-                line_height: text.line_height().get(),
-                writing_mode: Some(text.writing_mode().name().to_owned()),
-                text: text.text().to_owned(),
-                look: LookEntry::of(object),
-            },
+            Object::Text(text) => text_entry(text, object),
         })
         .collect();
     let background_image = sheet.background_image().map(|image| {
@@ -393,6 +376,27 @@ pub(crate) fn write_zine(sheet: &Sheet, thumbnail: Option<&[u8]>) -> Vec<u8> {
     zip.finish()
         .expect("a zip file in memory can always be finished")
         .into_inner()
+}
+
+fn text_entry(text: &TextObject, object: &Object) -> ObjectEntry {
+    ObjectEntry::Text {
+        x: FrameNumber(text.frame.x),
+        y: FrameNumber(text.frame.y),
+        width: FrameNumber(text.frame.width),
+        height: FrameNumber(text.frame.height),
+        font_size: text.font_size(),
+        font_family: text.font_family().map(str::to_owned),
+        color: Some(text.color().to_hex()),
+        bold: Some(text.is_bold()),
+        italic: Some(text.is_italic()),
+        align: Some(text.align().name().to_owned()),
+        shadow: ShadowEntry::of(text.shadow()),
+        letter_spacing: Some(text.letter_spacing().get()),
+        line_height: text.line_height().get(),
+        writing_mode: Some(text.writing_mode().name().to_owned()),
+        text: text.text().to_owned(),
+        look: LookEntry::of(object),
+    }
 }
 
 fn add_entry(
