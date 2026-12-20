@@ -4,12 +4,13 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
     FileDialogs, NewSheet,
+    check_box::{CheckBox, check_box},
     drawing_menu::AddShapeMenu,
     icon_button::{Icon, IconButton},
     look_field::{LookField, LookValue},
     object_panel::PanelState,
     open_button, open_failure_text, press_save, send,
-    size_field::{SMALL_FONT_SIZE, Side, SizeField},
+    size_field::{SMALL_FONT_SIZE, Side, SizeField, can_keep_ratio},
 };
 
 const FAILED_COLOR: (u8, u8, u8) = (255, 140, 140);
@@ -77,7 +78,8 @@ fn size_block(
     states: (State<Store>, State<Dispatcher>, State<FileDialogs>),
 ) -> Rect {
     let selected = model.selected_object();
-    let (store, dispatcher, _) = states;
+    let keeps_ratio = model.keeps_ratio();
+    let (store, dispatcher, dialogs) = states;
     let first_row = rect()
         .horizontal()
         .spacing(4.)
@@ -99,12 +101,34 @@ fn size_block(
         .font_size(SMALL_FONT_SIZE)
         .spacing(2.)
         .child(first_row)
-        .child(SizeField::new(
-            Side::Height,
-            selected,
-            panel.height_focus,
-            states,
-        ))
+        .child(
+            rect()
+                .horizontal()
+                .spacing(4.)
+                .cross_align(Alignment::Center)
+                .child(SizeField::new(
+                    Side::Height,
+                    selected,
+                    panel.height_focus,
+                    states,
+                ))
+                .child(check_box(
+                    CheckBox {
+                        name: t!("keep-ratio"),
+                        focus: panel.keep_ratio_focus,
+                        is_on: keeps_ratio,
+                        is_enabled: selected.is_some_and(can_keep_ratio),
+                    },
+                    move || {
+                        send(
+                            store,
+                            dispatcher,
+                            dialogs,
+                            ModelEvent::KeepsRatioChosen(!keeps_ratio),
+                        );
+                    },
+                )),
+        )
 }
 
 fn divider() -> Rect {

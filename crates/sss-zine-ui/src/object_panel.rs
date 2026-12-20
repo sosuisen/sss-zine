@@ -43,6 +43,7 @@ pub(crate) struct PanelState {
     pub(crate) angle_focus: AccessibilityId,
     pub(crate) width_focus: AccessibilityId,
     pub(crate) height_focus: AccessibilityId,
+    pub(crate) keep_ratio_focus: AccessibilityId,
     pub(crate) blend_focus: AccessibilityId,
 }
 
