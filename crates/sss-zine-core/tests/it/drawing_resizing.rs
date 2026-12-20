@@ -1,7 +1,7 @@
 use drawing_function_api::{FrameSize, Value};
 use sss_zine_core::{
     DrawFailure, DrawingPanel, DrawingSelectedEvent, Effect, Event, FileEffect, Model,
-    ResizeHandle, UsageFailure,
+    ResizeHandle, SelectedEvent, UsageFailure,
 };
 
 use super::drawing::{
@@ -33,15 +33,19 @@ fn frames(model: &Model) -> Vec<(f64, f64, f64, f64)> {
         .collect()
 }
 
-// 描画オブジェクトの辺のハンドルは、画像と同じく、その向きだけ伸び縮みする。反対側の辺は動かない。プラグインは呼ばず、SVGも変わらない。最初の枠は、左が400、上が350、右が600、下が450である。
+// 比を保つリサイズで、描画オブジェクトの辺のハンドルは、画像と同じく、つかんだ辺をポインターに合わせ、もう一方の向きを比で変えて、枠の中心の線の両側へ同じだけ伸び縮みさせる。向かいの辺は動かない。プラグインは呼ばず、SVGも変わらない。枠は、台紙の中央から外れた、左が100、上が50、右が300、下が150の所へ動かしてから引く。
 #[test]
-fn side_handle_of_a_drawing_stretches_only_its_own_direction() {
+fn side_handle_of_a_drawing_keeps_the_ratio_around_the_center_line() {
     let (mut model, added) = model_with_a_drawing();
-    assert_eq!(frames(&model), [(400., 350., 200., 100.)]);
+    model
+        .selected_mut()
+        .expect("a drawing is selected")
+        .handle(SelectedEvent::Dragged { x: 100., y: 50. });
+    assert_eq!(frames(&model), [(100., 50., 200., 100.)]);
 
-    resize(&mut model, ResizeHandle::Right, (640.4, 999.), (200., 100.));
+    resize(&mut model, ResizeHandle::Right, (340., 999.), (200., 100.));
 
-    assert_eq!(frames(&model), [(400., 350., 240.4, 100.)]);
+    assert_eq!(frames(&model), [(100., 40., 240., 120.)]);
     assert_eq!(drawings_of(&model)[0].svg(), added.svg());
 }
 
@@ -60,13 +64,13 @@ fn corner_handle_of_a_drawing_keeps_the_ratio_and_follows_the_larger_change() {
     assert_eq!(frames(&model), [(300., 300., 300., 150.)]);
 }
 
-// 描画オブジェクトも、画像と同じく、辺は10pxで止まり、角は短いほうの辺が10pxになった所で止まる。
+// 比を保つリサイズで、描画オブジェクトも、画像と同じく、辺のハンドルでも角のハンドルでも、短いほうの辺が10pxになった所で止まる。右のハンドルでは、左の辺の真ん中が動かない。
 #[test]
 fn resized_drawing_stops_at_10_pixels() {
     let (mut model, _) = model_with_a_drawing();
 
     resize(&mut model, ResizeHandle::Right, (0., 0.), (200., 100.));
-    assert_eq!(frames(&model), [(400., 350., 10., 100.)]);
+    assert_eq!(frames(&model), [(400., 395., 20., 10.)]);
 
     resize(
         &mut model,
@@ -74,7 +78,7 @@ fn resized_drawing_stops_at_10_pixels() {
         (0., 0.),
         (200., 100.),
     );
-    assert_eq!(frames(&model), [(400., 350., 20., 10.)]);
+    assert_eq!(frames(&model), [(400., 395., 20., 10.)]);
 }
 
 // 比の幅か高さが0のリサイズのイベントは、契約の違反である。画面は、ドラッグを始めたときの枠の大きさを送るので、0は送らない。

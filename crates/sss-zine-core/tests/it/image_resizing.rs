@@ -32,23 +32,69 @@ fn frames(model: &Model) -> Vec<(f64, f64, f64, f64)> {
         .collect()
 }
 
-// 画像の辺のハンドルは、その向きだけ伸び縮みする。縦横の比は保たない。反対側の辺は動かない。最初の画像は、左が400、上が350、右が600、下が450である。
+fn model_with_image_off_center() -> Model {
+    let mut model = model_with_sheet();
+    drop_at(&mut model, &png("sample.png", 200, 100), 300., 200.);
+    model
+}
+
+// 比を保つリサイズで、画像の辺のハンドルは、つかんだ辺をポインターに合わせ、もう一方の向きを比で変えて、枠の中心の線の両側へ同じだけ伸び縮みさせる。向かいの辺は動かない。最初の画像は、台紙の中央から外れた、左が200、上が150、右が400、下が250の画像で、比は2対1である。
 #[test]
-fn side_handle_of_an_image_stretches_only_its_own_direction() {
+fn side_handle_of_an_image_keeps_the_ratio_around_the_center_line() {
     let cases = [
-        (ResizeHandle::Top, (999., 330.), (400., 330., 200., 120.)),
-        (ResizeHandle::Right, (640., 999.), (400., 350., 240., 100.)),
-        (ResizeHandle::Bottom, (999., 480.), (400., 350., 200., 130.)),
-        (ResizeHandle::Left, (380., 999.), (380., 350., 220., 100.)),
+        (ResizeHandle::Top, (999., 130.), (180., 130., 240., 120.)),
+        (ResizeHandle::Right, (440., 999.), (200., 140., 240., 120.)),
+        (ResizeHandle::Bottom, (999., 270.), (180., 150., 240., 120.)),
+        (ResizeHandle::Left, (160., 999.), (160., 140., 240., 120.)),
+        (ResizeHandle::Right, (300., 0.), (200., 175., 100., 50.)),
     ];
 
     for (handle, to, expected) in cases {
-        let mut model = model_with_image();
-        assert_eq!(frames(&model), [(400., 350., 200., 100.)]);
+        let mut model = model_with_image_off_center();
+        assert_eq!(frames(&model), [(200., 150., 200., 100.)]);
 
         resize(&mut model, handle, to, (200., 100.));
 
-        assert_eq!(frames(&model), [expected], "{handle:?}");
+        assert_eq!(frames(&model), [expected], "{handle:?} to {to:?}");
+    }
+}
+
+// 比を保つリサイズで、辺のハンドルで縮めるとき、短いほうの辺が10pxで止まり、長いほうの辺は比を保つ。向かいの辺は動かず、枠の中心の線も動かない。比が2対1なら20px×10px、1対3なら10px×30pxで止まる。最初の画像は、左が200、上が150、右が400、下が250である。
+#[test]
+fn side_handle_stops_when_the_shorter_side_reaches_10_pixels() {
+    let cases = [
+        (
+            ResizeHandle::Right,
+            (0., 0.),
+            (200., 100.),
+            (200., 195., 20., 10.),
+        ),
+        (
+            ResizeHandle::Top,
+            (0., 900.),
+            (200., 100.),
+            (290., 240., 20., 10.),
+        ),
+        (
+            ResizeHandle::Left,
+            (999., 0.),
+            (100., 300.),
+            (390., 185., 10., 30.),
+        ),
+        (
+            ResizeHandle::Bottom,
+            (0., 0.),
+            (100., 300.),
+            (295., 150., 10., 30.),
+        ),
+    ];
+
+    for (handle, to, ratio, expected) in cases {
+        let mut model = model_with_image_off_center();
+
+        resize(&mut model, handle, to, ratio);
+
+        assert_eq!(frames(&model), [expected], "{handle:?} with {ratio:?}");
     }
 }
 
