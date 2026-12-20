@@ -299,3 +299,26 @@ fn opening_bracket_does_not_end_a_line() {
 
     assert_eq!(lines, [(0, 2), (2, 5)]);
 }
+
+// 行の頭に来られない字が続くときは、まとめて前の字と一緒に次の行へ送られる。
+#[test]
+fn run_of_marks_that_do_not_start_a_line_stays_together() {
+    let lines = lines_of(&text_in(60, "あいう」。え"));
+
+    assert_eq!(lines, [(0, 2), (2, 5), (5, 6)]);
+}
+
+// 小さい「っ」と長音の「ー」は、行の頭に来ない。
+#[test]
+fn small_kana_and_the_long_vowel_mark_do_not_start_a_line() {
+    assert_eq!(lines_of(&text_in(60, "あいうっえ")), [(0, 2), (2, 5)]);
+    assert_eq!(lines_of(&text_in(60, "あいうーえ")), [(0, 2), (2, 5)]);
+}
+
+// 1字しか入らない狭い枠では、句読点も行の頭に来る。行は空にならず、字は消えない。
+#[test]
+fn mark_starts_a_line_when_the_frame_holds_only_one_character() {
+    let lines = lines_of(&text_in(20, "あ。い"));
+
+    assert_eq!(lines, [(0, 1), (1, 2), (2, 3)]);
+}
