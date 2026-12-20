@@ -20,6 +20,7 @@ use crate::{
         FormatDialog, FormatFocuses, FormatPlace, SelectedFormat, SelectedText, TextTools,
     },
     location_of,
+    missing_fonts_dialog::MissingFontsDialog,
     object_look::{Look, with_look},
     object_options::ObjectOptions,
     object_panel::{
@@ -83,7 +84,8 @@ impl Component for SheetView {
         let has_pending_image = store.read().model().pending_background_image().is_some();
         let is_menu_open = use_state(|| false);
         let is_confirming_leave = store.read().model().confirming_leave().is_some();
-        let is_modal = self.is_modal(has_pending_image || is_confirming_leave);
+        let is_telling_fonts = !store.read().model().missing_fonts().is_empty();
+        let is_modal = self.is_modal(has_pending_image || is_confirming_leave || is_telling_fonts);
         let moves = use_view_moves(is_modal, (store, dispatcher, dialogs));
         let is_dialog_shown =
             is_modal || *is_menu_open.read() || panel.shape_menu.is_shown(store.read().model());
@@ -155,6 +157,11 @@ impl Component for SheetView {
                 shown: is_settings,
             }))
             .maybe_child(is_confirming_leave.then_some(ConfirmLeaveDialog {
+                store,
+                dispatcher,
+                dialogs,
+            }))
+            .maybe_child(is_telling_fonts.then_some(MissingFontsDialog {
                 store,
                 dispatcher,
                 dialogs,
