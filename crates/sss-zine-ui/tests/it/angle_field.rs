@@ -171,6 +171,41 @@ fn typed_angle_is_given_to_the_selected_object_only() {
     }
 }
 
+// 角度の欄に打ったあと、Enterを押さずに別のオブジェクトを選択しても、打った角度はどちらのオブジェクトにも入らない。
+#[test]
+fn typed_angle_is_not_given_to_another_object_selected_before_confirming() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened_with(&dir, Kind::Image, "0");
+    click_item(&mut runner, 0);
+
+    replace(&mut runner, ANGLE, "45");
+    click_item(&mut runner, 1);
+    settle(&mut runner);
+    let lower = input(&runner, ANGLE).text;
+    click_item(&mut runner, 0);
+
+    assert_eq!(lower, "0");
+    assert_eq!(input(&runner, ANGLE).text, "0");
+}
+
+// 角度の欄でEscを押すと、打った角度は取り消され、欄はオブジェクトの今の角度に戻る。
+#[test]
+fn escape_cancels_the_typed_angle() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened_with(&dir, Kind::Image, "30");
+    click_item(&mut runner, 0);
+
+    replace(&mut runner, ANGLE, "45");
+    runner.press_key(Key::Named(NamedKey::Escape));
+    settle(&mut runner);
+    let shown = input(&runner, ANGLE).text;
+    click_item(&mut runner, 1);
+    click_item(&mut runner, 0);
+
+    assert_eq!(shown, "30");
+    assert_eq!(input(&runner, ANGLE).text, "30");
+}
+
 // 範囲の外の数、小数が2桁以上ある数、数でない文字、点で終わる数、空の欄は、オブジェクトに反映しない。欄からフォーカスが外れると、欄は、オブジェクトの今の角度の表示に戻る。
 #[test]
 fn text_that_is_not_an_angle_is_not_given_to_the_object() {

@@ -3,6 +3,7 @@ use sss_zine_core::{Model, ResizeHandle, Rotation, SelectedEvent};
 use super::drawing_file::model_with_a_drawing;
 use super::images::model_with_sheet;
 use super::moving::{first_object, turned_image};
+use super::saving::written;
 use super::text::add_text;
 
 fn change_size(model: &mut Model, width: f64, height: f64) {
@@ -46,6 +47,19 @@ fn size_change_keeps_the_top_left_corner_of_a_turned_object() {
     let distance = (moved.0 - corner.0).hypot(moved.1 - corner.1);
     assert!(distance <= 0.0071, "{distance}");
     assert_eq!(image.rotation(), Rotation::new(300).unwrap());
+}
+
+// 今と同じ幅と高さを入れても、保存していない変更にならない。回したオブジェクトでも、位置は変わらない。
+#[test]
+fn same_size_change_is_not_an_unsaved_change() {
+    let mut model = turned_image(300);
+    written(&mut model, true);
+    let before = last_frame(&model);
+
+    change_size(&mut model, 20., 10.);
+
+    assert!(!model.has_unsaved_changes());
+    assert_eq!(last_frame(&model), before);
 }
 
 // 幅と高さは10pxより小さくならず、0.01pxに丸められる。
