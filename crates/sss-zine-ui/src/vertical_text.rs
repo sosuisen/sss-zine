@@ -9,6 +9,7 @@ use freya_core::{
 };
 use skia_safe::{
     BlurStyle, Color as SkColor, Font, FontStyle, GlyphId, MaskFilter, Paint, Point, RSXform,
+    TextBlob,
     font_style::{Slant, Weight, Width},
     textlayout::{
         FontCollection, ParagraphBuilder, ParagraphStyle, RectHeightStyle, RectWidthStyle,
@@ -308,7 +309,11 @@ fn utf16_len(text: &str) -> usize {
 
 fn paint_runs(canvas: &skia_safe::Canvas, runs: &[PlacedRun], origin: Point, paint: &Paint) {
     for run in runs {
-        canvas.draw_glyphs_at(&run.glyphs, run.places.as_slice(), origin, &run.font, paint);
+        if let Some(blob) =
+            TextBlob::from_rsxform(run.glyphs.as_slice(), run.places.as_slice(), &run.font)
+        {
+            canvas.draw_text_blob(&blob, origin, paint);
+        }
     }
 }
 
