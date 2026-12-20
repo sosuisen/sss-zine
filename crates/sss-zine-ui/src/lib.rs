@@ -30,6 +30,7 @@ mod language;
 mod look_field;
 mod menu_bar;
 mod menu_texts;
+mod missing_fonts_dialog;
 mod object_look;
 mod object_options;
 mod object_panel;
