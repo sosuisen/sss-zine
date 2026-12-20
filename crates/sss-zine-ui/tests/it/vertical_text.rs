@@ -1,7 +1,11 @@
+use std::path::PathBuf;
+
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
 use super::language::{in_each_language, tr};
+use super::object_opacity::zine;
+use super::rotated_objects::Picture;
 use super::sheet_view::{Area, label_area, show_sheet, toolbar_area};
 
 const WINDOW: (f32, f32) = (1024., 768.);
@@ -33,4 +37,96 @@ fn add_vertical_text_button_sits_right_of_the_add_text_button_in_each_language()
         assert!(toolbar.top <= vertical.top && vertical.bottom() <= toolbar.bottom());
         assert!(last.right() <= toolbar.right(), "{last:?} {toolbar:?}");
     });
+}
+
+// The frame is off the center of the 600x400 sheet: x 380..500, y 40..360.
+const FRAME: (i32, i32, u32, u32) = (380, 40, 120, 320);
+const FONT_SIZE: f32 = 48.;
+
+fn frame_right() -> f32 {
+    (FRAME.0 + FRAME.2 as i32) as f32
+}
+
+fn frame_top() -> f32 {
+    FRAME.1 as f32
+}
+
+fn vertical_file(dir: &TempDir, text: &str, extra: &str) -> PathBuf {
+    let (x, y, width, height) = FRAME;
+    let object = format!(
+        r##"{{"type": "text", "x": {x}, "y": {y}, "width": {width}, "height": {height}, "font_size": {FONT_SIZE}, "bold": true, "color": "#000000", "writing_mode": "vertical-rl", "text": {}{extra}}}"##,
+        json_string(text)
+    );
+    zine(dir.path(), "", &[object], &[])
+}
+
+fn json_string(text: &str) -> String {
+    format!(
+        "\"{}\"",
+        text.replace('\\', "\\\\")
+            .replace('"', "\\\"")
+            .replace('\n', "\\n")
+    )
+}
+
+#[derive(Debug, Clone, Copy)]
+struct Ink {
+    left: f32,
+    top: f32,
+    right: f32,
+    bottom: f32,
+}
+
+fn is_dark(color: [u8; 3]) -> bool {
+    color.iter().all(|channel| *channel < 128)
+}
+
+/// Returns the box around the dark pixels in the region of the sheet, from `left` and `top`
+/// to `right` and `bottom`.
+fn ink_in(picture: &Picture, (left, top, right, bottom): (f32, f32, f32, f32)) -> Option<Ink> {
+    let points: Vec<(f32, f32)> = (top.max(0.) as u32..bottom.min(400.) as u32)
+        .flat_map(|y| {
+            (left.max(0.) as u32..right.min(600.) as u32).map(move |x| (x as f32, y as f32))
+        })
+        .filter(|point| is_dark(picture.at(*point)))
+        .collect();
+    (!points.is_empty()).then(|| Ink {
+        left: points.iter().map(|point| point.0).fold(f32::MAX, f32::min),
+        top: points.iter().map(|point| point.1).fold(f32::MAX, f32::min),
+        right: points.iter().map(|point| point.0).fold(f32::MIN, f32::max),
+        bottom: points.iter().map(|point| point.1).fold(f32::MIN, f32::max),
+    })
+}
+
+fn whole_sheet() -> (f32, f32, f32, f32) {
+    (0., 0., 600., 400.)
+}
+
+fn sheet_picture(text: &str, extra: &str) -> Picture {
+    let dir = TempDir::new().unwrap();
+    let file = vertical_file(&dir, text, extra);
+    Picture::of_sheet(&dir, file)
+}
+
+// 縦書きのテキストの2字目は、1字目の下に描かれる。2字とも、枠の右の端に沿った1つの列に入る。
+#[test]
+fn second_character_of_a_vertical_text_is_drawn_below_the_first() {
+    let picture = sheet_picture("一二", "");
+
+    let first = ink_in(&picture, (0., 0., 600., frame_top() + FONT_SIZE))
+        .expect("no ink in the first cell");
+    let second = ink_in(
+        &picture,
+        (
+            0.,
+            frame_top() + FONT_SIZE,
+            600.,
+            frame_top() + FONT_SIZE * 2.,
+        ),
+    )
+    .expect("no ink in the second cell");
+    let whole = ink_in(&picture, whole_sheet()).unwrap();
+    assert!(second.top > first.bottom, "{first:?} {second:?}");
+    assert!(whole.left > frame_right() - FONT_SIZE * 1.7, "{whole:?}");
+    assert!(whole.right <= frame_right(), "{whole:?}");
 }
