@@ -153,6 +153,21 @@ fn check_the_size_block() {
     }
 }
 
+// 幅の欄と高さの欄の左の端は、そろっている。日本語と英語で確かめる。
+#[test]
+fn width_and_height_fields_start_at_the_same_x() {
+    in_each_language(|| {
+        let dir = TempDir::new().unwrap();
+        let mut runner = opened_with(&dir, Kind::Image);
+        click_item(&mut runner, 0);
+
+        let width = input(&runner, width_name()).area;
+        let height = input(&runner, height_name()).area;
+
+        assert_eq!(width.left, height.left, "{width:?} {height:?}");
+    });
+}
+
 // 角度の欄は、ツールバーにあり、オブジェクトパネルにはない。
 #[test]
 fn angle_field_is_in_the_toolbar_and_not_in_the_object_panel() {

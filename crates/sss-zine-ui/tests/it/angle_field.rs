@@ -133,9 +133,9 @@ fn angle_field_shows_the_angle_of_the_selected_object() {
     }
 }
 
-// 角度の欄に90を打つと、選択している画像と描画オブジェクトは、その場で、90度回って台紙に描かれる。
+// 角度の欄に90を打っただけでは、選択している画像と描画オブジェクトは回らない。Enterで欄を離れると、90度回って台紙に描かれる。
 #[test]
-fn typed_angle_turns_the_selected_picture_at_once() {
+fn typed_angle_turns_the_selected_picture_when_the_field_is_left() {
     for kind in [Kind::Image, Kind::Drawing] {
         let dir = TempDir::new().unwrap();
         let mut runner = opened_with(&dir, kind, "0");
@@ -144,6 +144,8 @@ fn typed_angle_turns_the_selected_picture_at_once() {
         assert_near_color(color_on_sheet(&mut runner, ONLY_IN_FRAME), UPPER, &case);
 
         replace(&mut runner, ANGLE, "90");
+        assert_near_color(color_on_sheet(&mut runner, ONLY_IN_FRAME), UPPER, &case);
+        leave_by_enter(&mut runner);
 
         assert_near_color(color_on_sheet(&mut runner, ONLY_IN_TURNED), UPPER, &case);
         assert_near_color(color_on_sheet(&mut runner, ONLY_IN_FRAME), LOWER, &case);
@@ -219,7 +221,7 @@ fn typing_in_the_angle_field_does_not_change_the_selected_text() {
     assert_eq!(line_texts(&runner, 0), ["100% 通常", "HHHH"]);
 }
 
-// 開いた直後の台紙で、角度の欄から角度を変えると、保存していない変更になり、「保存」を押せるようになる。
+// 開いた直後の台紙で、角度の欄に打っただけでは「保存」は押せないままで、Enterで欄を離れると、保存していない変更になり、「保存」を押せるようになる。
 #[test]
 fn changed_angle_makes_the_save_button_pressable() {
     let dir = TempDir::new().unwrap();
@@ -228,6 +230,8 @@ fn changed_angle_makes_the_save_button_pressable() {
     assert!(is_disabled(&runner, SAVE));
 
     replace(&mut runner, ANGLE, "40");
+    assert!(is_disabled(&runner, SAVE));
+    leave_by_enter(&mut runner);
 
     assert!(!is_disabled(&runner, SAVE));
 }
