@@ -47,6 +47,7 @@ fn word_extent(units: &[Unit], word: usize) -> f32 {
         .sum()
 }
 
+const OPENING_MARKS: &str = "([{«‘“〈《「『【〔〖〘〚〝（［｛｟｢";
 const CLOSING_MARKS: &str = ")]}»’”〉》」』】〕〗〙〛〞〟）］｝｠｣";
 const PUNCTUATION_MARKS: &str = "!,.:;?、。，．：；？！｡､";
 const DOTS_AND_LEADERS: &str = "・･‥…";
@@ -69,8 +70,12 @@ fn is_kept_off_line_start(character: char) -> bool {
     .any(|class| class.contains(character))
 }
 
-pub(crate) fn is_kept_together(_previous: char, next: char) -> bool {
-    is_kept_off_line_start(next)
+fn is_kept_off_line_end(character: char) -> bool {
+    OPENING_MARKS.contains(character) || PLAIN_QUOTES.contains(character)
+}
+
+pub(crate) fn is_kept_together(previous: char, next: char) -> bool {
+    is_kept_off_line_end(previous) || is_kept_off_line_start(next)
 }
 
 const BREAK_AFTER_IN_A_WORD: &str = "-\u{2010}\u{2013}/";
