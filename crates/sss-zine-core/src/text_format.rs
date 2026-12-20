@@ -49,6 +49,12 @@ impl WritingMode {
             Self::VerticalRl => "vertical-rl",
         }
     }
+
+    pub(crate) fn from_name(name: &str) -> Option<Self> {
+        [Self::HorizontalTb, Self::VerticalRl]
+            .into_iter()
+            .find(|mode| mode.name() == name)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
