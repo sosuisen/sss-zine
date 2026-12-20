@@ -1,8 +1,9 @@
 triangle-right.svg was made for sss-zine. It is not a Lucide icon, and the license below does not cover it.
 The other icons are Lucide icons.
+type-vertical.svg is the Lucide icon type.svg, turned 90 degrees clockwise.
 
 Lucide icons, lucide-static v1.91.0 and v1.94.0
-flip-horizontal-2.svg, flip-vertical-2.svg and type-outline.svg come from v1.94.0. The other Lucide icons come from v1.91.0.
+flip-horizontal-2.svg and flip-vertical-2.svg come from v1.94.0. The other Lucide icons come from v1.91.0.
 The license text is the same in both versions.
 https://unpkg.com/lucide-static@1.91.0/LICENSE
 https://unpkg.com/lucide-static@1.94.0/LICENSE
