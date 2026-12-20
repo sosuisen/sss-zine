@@ -485,6 +485,17 @@ pub enum SelectedEvent {
     ///
     /// The selected object turns to the angle. Its place and size stay as they are.
     RotationChanged(Rotation),
+    /// The artist typed a width and a height for the selected object.
+    ///
+    /// The width and the height are rounded to hundredths of a pixel, and they stop at 10
+    /// pixels. The top left corner of the frame, turned by the angle of the object, stays where
+    /// it is on the sheet. The angle stays as it is.
+    SizeChanged {
+        /// The width in pixels of the sheet.
+        width: f64,
+        /// The height in pixels of the sheet.
+        height: f64,
+    },
     /// The artist dragged the rotation handle of the selected object.
     ///
     /// The angle becomes the direction from the center of the frame to the point, as

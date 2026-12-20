@@ -142,6 +142,14 @@ impl Frame {
         placed(handle, fixed, degrees, size)
     }
 
+    pub(crate) fn sized(width: f64, height: f64, top_left: (f64, f64), degrees: f64) -> Self {
+        let size = (
+            Hundredths::rounded(width).clamp(MIN_SIZE, MAX_SIZE),
+            Hundredths::rounded(height).clamp(MIN_SIZE, MAX_SIZE),
+        );
+        placed(ResizeHandle::BottomRight, top_left, degrees, size)
+    }
+
     pub(crate) fn handle_point(self, handle: ResizeHandle) -> (f32, f32) {
         let (x, y) = self.point_of(handle);
         (x as f32, y as f32)
