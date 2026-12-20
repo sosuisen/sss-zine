@@ -168,6 +168,43 @@ fn width_and_height_fields_start_at_the_same_x() {
     });
 }
 
+// 幅の欄に打ったあと、Enterを押さずに別のオブジェクトを選択しても、打った値はどちらのオブジェクトにも入らない。
+#[test]
+fn typed_width_is_not_given_to_another_object_selected_before_confirming() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened_with(&dir, Kind::Image);
+    click_item(&mut runner, 0);
+
+    replace(&mut runner, width_name(), "50");
+    click_item(&mut runner, 1);
+    settle(&mut runner);
+    let lower = sizes(&runner);
+    click_item(&mut runner, 0);
+
+    assert_eq!(lower, ("200".into(), "250".into()));
+    assert_eq!(sizes(&runner), ("300".into(), "120".into()));
+}
+
+// 幅と高さの欄でEscを押すと、打った値は取り消され、欄はオブジェクトの今の大きさに戻る。
+#[test]
+fn escape_cancels_the_typed_size() {
+    for name in [width_name(), height_name()] {
+        let dir = TempDir::new().unwrap();
+        let mut runner = opened_with(&dir, Kind::Image);
+        click_item(&mut runner, 0);
+
+        replace(&mut runner, name, "50");
+        runner.press_key(Key::Named(NamedKey::Escape));
+        settle(&mut runner);
+        let shown = sizes(&runner);
+        click_item(&mut runner, 1);
+        click_item(&mut runner, 0);
+
+        assert_eq!(shown, ("300".into(), "120".into()), "{name}");
+        assert_eq!(sizes(&runner), ("300".into(), "120".into()), "{name}");
+    }
+}
+
 // 角度の欄は、ツールバーにあり、オブジェクトパネルにはない。
 #[test]
 fn angle_field_is_in_the_toolbar_and_not_in_the_object_panel() {
