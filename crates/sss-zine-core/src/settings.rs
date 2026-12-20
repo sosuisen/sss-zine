@@ -1,11 +1,10 @@
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::{
-    Language, LetterSpacing, LineHeight, RgbColor, SheetSize, TextAlign,
-    text_format::TextFormat,
-    text_shadow::{ShadowBlur, ShadowOffset, TextShadow},
-    window_size::WindowSize,
+use crate::{Language, window_size::WindowSize};
+use sss_zine_document::{
+    LetterSpacing, LineHeight, RgbColor, ShadowBlur, ShadowOffset, SheetSize, TextAlign,
+    TextFormat, TextShadow,
 };
 
 #[derive(Serialize)]

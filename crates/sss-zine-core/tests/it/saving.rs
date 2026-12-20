@@ -6,9 +6,12 @@ use std::{
 use image::{ColorType, ImageFormat, Rgb, RgbImage, RgbaImage};
 use serde_json::{Value, json};
 use sss_zine_core::{
-    BlendMode, Effect, Event, FileEffect, FontSize, MAX_SAVE_FILE_SIZE, Model, Object,
-    ObjectGeometry, ObjectId, Opacity, ResizeHandle, RgbColor, ScreenEffect, SelectedEvent, Sheet,
-    SheetSize, TextSelectedEvent, Zoom, read_zine,
+    Effect, Event, FileEffect, Model, ObjectGeometry, ResizeHandle, ScreenEffect, SelectedEvent,
+    TextSelectedEvent, Zoom,
+};
+use sss_zine_document::{
+    BlendMode, FontSize, MAX_SAVE_FILE_SIZE, Object, ObjectId, Opacity, RgbColor, Sheet, SheetSize,
+    read_zine,
 };
 use zip::{CompressionMethod, ZipArchive};
 

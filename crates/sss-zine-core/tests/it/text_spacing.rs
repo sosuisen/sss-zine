@@ -1,8 +1,6 @@
 use serde_json::{Value, json};
-use sss_zine_core::{
-    Effect, Event, FileEffect, LetterSpacing, LineHeight, MAX_SAVE_FILE_SIZE, Model, Selection,
-    SheetSize, TextSelectedEvent, read_zine,
-};
+use sss_zine_core::{Effect, Event, FileEffect, Model, Selection, TextSelectedEvent};
+use sss_zine_document::{LetterSpacing, LineHeight, MAX_SAVE_FILE_SIZE, SheetSize, read_zine};
 
 use super::images::{drop_at, images_of, model_with_sheet, png};
 use super::reading::file_of;

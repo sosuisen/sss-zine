@@ -1,7 +1,6 @@
 use serde_json::{Value, json};
-use sss_zine_core::{
-    Event, MAX_SAVE_FILE_SIZE, Model, Opacity, ReadZineError, SelectedEvent, read_zine,
-};
+use sss_zine_core::{Event, Model, SelectedEvent};
+use sss_zine_document::{MAX_SAVE_FILE_SIZE, Opacity, ReadZineError, read_zine};
 
 use super::drawing::click_drawing;
 use super::drawing::svg;
@@ -94,7 +93,7 @@ fn opacity_changes_only_on_the_selected_object() {
     set_opacity(&mut model, "75");
 
     assert_eq!(opacities(&model), [0, 40, 75]);
-    let selected = model.selected_object().map(sss_zine_core::Object::id);
+    let selected = model.selected_object().map(sss_zine_document::Object::id);
     assert_eq!(selected, Some(model.sheet().unwrap().objects()[2].id()));
 }
 

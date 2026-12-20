@@ -1,7 +1,8 @@
 use color_picker::use_shown_text;
 use freya::{i18n::t, prelude::*};
-use sss_zine_core::{Object, ObjectId, Opacity, Rotation, SelectedEvent};
+use sss_zine_core::SelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
+use sss_zine_document::{Object, ObjectId, Opacity, Rotation};
 
 use crate::{
     sample_width::{FIELD_SIDE_PADDING, hidden_label, widest_sample_space},

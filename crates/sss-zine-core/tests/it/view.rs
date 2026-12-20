@@ -1,4 +1,5 @@
-use sss_zine_core::{Event, Model, SheetSize};
+use sss_zine_core::{Event, Model};
+use sss_zine_document::SheetSize;
 
 fn model_with_sheet_of(width: u32, height: u32) -> Model {
     let mut model = Model::new(None);

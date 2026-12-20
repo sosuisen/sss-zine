@@ -1,4 +1,5 @@
-use sss_zine_core::{Effect, Event, FileEffect, Model, SheetSize};
+use sss_zine_core::{Effect, Event, FileEffect, Model};
+use sss_zine_document::SheetSize;
 
 fn size(width: u32, height: u32) -> SheetSize {
     SheetSize::parse(&width.to_string(), &height.to_string()).unwrap()

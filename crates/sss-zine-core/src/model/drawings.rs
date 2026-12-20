@@ -2,13 +2,13 @@ use drawing_function_api::{Argument, FrameSize, UsageInfo, Value, limits};
 
 use super::{Model, Selection};
 use crate::{
-    AddDrawingFailure, DrawFailure, Drawing, DrawingFields, DrawingObject, DrawingPanel,
-    DrawingSelectedEvent, Effect, FileEffect, Object, ObjectId, UsageFailure,
+    AddDrawingFailure, DrawFailure, Drawing, DrawingFields, DrawingPanel, DrawingSelectedEvent,
+    Effect, FileEffect, UsageFailure,
     drawing::{AddCall, PendingCall, arguments_of, input_values},
-    frame::Frame,
     resize::ResizeFrame,
     sheet_actions::SheetPlaces,
 };
+use sss_zine_document::{DrawingObject, Frame, Object, ObjectId};
 
 impl Model {
     pub(super) fn choose_drawing_function(&mut self, plugin: String, random: u32) -> Vec<Effect> {
@@ -194,7 +194,7 @@ impl Model {
             .as_ref()
             .and_then(|sheet| {
                 sheet
-                    .objects
+                    .objects()
                     .iter()
                     .find_map(|object| object.as_drawing().filter(|drawing| drawing.id() == id))
             })
@@ -224,7 +224,7 @@ impl Model {
             .sheet
             .as_ref()
             .expect("contract: DrawingClicked must not arrive before the sheet is made")
-            .objects
+            .objects()
             .iter()
             .find_map(|object| object.as_drawing().filter(|drawing| drawing.id() == id))
         else {
@@ -315,13 +315,13 @@ impl SelectedDrawing<'_> {
         }
         let effect = Effect::File(FileEffect::CallDraw {
             plugin: drawing.plugin().to_owned(),
-            plugin_version: drawing.plugin_version,
-            arguments: drawing.arguments.clone(),
+            plugin_version: drawing.plugin_version(),
+            arguments: drawing.arguments().to_vec(),
             frame: frame_size(drawing.width(), drawing.height()),
         });
         self.model.pending_call = Some(PendingCall::PanelDraw {
             id: self.id,
-            arguments: drawing.arguments.clone(),
+            arguments: drawing.arguments().to_vec(),
         });
         vec![effect]
     }
@@ -344,7 +344,7 @@ impl SelectedDrawing<'_> {
         let drawing = self.model.drawing(self.id);
         let effect = Effect::File(FileEffect::CallDraw {
             plugin: drawing.plugin().to_owned(),
-            plugin_version: drawing.plugin_version,
+            plugin_version: drawing.plugin_version(),
             arguments: arguments.clone(),
             frame: frame_size(drawing.width(), drawing.height()),
         });

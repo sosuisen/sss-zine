@@ -1,6 +1,6 @@
 use color_picker::is_field_key;
 use freya::{i18n::t, prelude::*};
-use sss_zine_core::{RgbColor, RgbColorError};
+use sss_zine_document::{RgbColor, RgbColorError};
 
 use crate::sample_width::{FIELD_SIDE_PADDING, hidden_label, widest_sample_space};
 

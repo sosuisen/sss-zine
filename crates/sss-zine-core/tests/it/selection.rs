@@ -1,4 +1,5 @@
-use sss_zine_core::{Event, Model, Object, ObjectId, Selection};
+use sss_zine_core::{Event, Model, Selection};
+use sss_zine_document::{Object, ObjectId};
 
 use super::images::{drop_at, images_of, model_with_sheet, png};
 

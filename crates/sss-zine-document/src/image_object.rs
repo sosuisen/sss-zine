@@ -22,7 +22,7 @@ impl ObjectId {
 
 /// An image on the sheet.
 ///
-/// It is made by [`Event::FilesDropped`](crate::Event::FilesDropped).
+/// The app makes it when the artist adds an image file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ImageObject {
     pub(crate) id: ObjectId,

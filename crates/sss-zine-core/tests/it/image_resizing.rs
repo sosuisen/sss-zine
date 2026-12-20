@@ -1,6 +1,5 @@
-use sss_zine_core::{
-    Event, ImageSelectedEvent, MAX_SAVE_FILE_SIZE, Model, ObjectGeometry, ResizeHandle, read_zine,
-};
+use sss_zine_core::{Event, ImageSelectedEvent, Model, ObjectGeometry, ResizeHandle};
+use sss_zine_document::{MAX_SAVE_FILE_SIZE, read_zine};
 
 use super::images::{drop_at, images_of, model_with_sheet, png};
 use super::saving::{entry, saved};

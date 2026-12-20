@@ -1,9 +1,7 @@
 use std::path::PathBuf;
 
-use sss_zine_core::{
-    Effect, Event, FileEffect, MAX_SAVE_FILE_SIZE, Model, OpenFailure, ReadZineError, RgbColor,
-    SheetSize, read_zine,
-};
+use sss_zine_core::{Effect, Event, FileEffect, Model, OpenFailure};
+use sss_zine_document::{MAX_SAVE_FILE_SIZE, ReadZineError, RgbColor, SheetSize, read_zine};
 
 use super::images::model_with_sheet;
 use super::reading::zip_of;

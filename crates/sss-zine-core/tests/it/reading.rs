@@ -5,7 +5,7 @@ use std::{
 
 use image::{ImageBuffer, ImageFormat, RgbImage, Rgba, RgbaImage};
 use serde_json::{Value, json};
-use sss_zine_core::{MAX_SAVE_FILE_SIZE, ReadZineError, RgbColor, read_zine};
+use sss_zine_document::{MAX_SAVE_FILE_SIZE, ReadZineError, RgbColor, read_zine};
 use zip::{ZipWriter, write::SimpleFileOptions};
 
 use super::images::encoded;

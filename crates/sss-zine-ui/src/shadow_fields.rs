@@ -1,7 +1,8 @@
 use color_picker::{is_field_key, use_shown_text};
 use freya::{i18n::t, prelude::*};
-use sss_zine_core::{ObjectId, RgbColor, ShadowBlur, ShadowOffset, TextSelectedEvent, TextShadow};
+use sss_zine_core::TextSelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
+use sss_zine_document::{ObjectId, RgbColor, ShadowBlur, ShadowOffset, TextShadow};
 
 use crate::{
     color_code::color_code_field_when,

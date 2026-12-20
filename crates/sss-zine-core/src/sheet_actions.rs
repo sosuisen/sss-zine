@@ -1,6 +1,6 @@
 use std::cmp::Ordering;
 
-use crate::{ObjectId, Sheet};
+use sss_zine_document::{ObjectId, Sheet};
 
 /// What the screen asks about the stacking order of a sheet while the artist changes it.
 pub trait SheetOrder {

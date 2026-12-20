@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
-use sss_zine_core::{Event, Model, ScrollAxis, SheetSize, Zoom};
+use sss_zine_core::{Event, Model, ScrollAxis, Zoom};
+use sss_zine_document::SheetSize;
 
 use super::saving::saved;
 

@@ -2,7 +2,7 @@ use std::{cell::Cell, fs, path::Path, rc::Rc, time::Instant};
 
 use freya::prelude::*;
 use freya_testing::{TestingNode, prelude::*};
-use sss_zine_core::{MAX_SAVE_FILE_SIZE, read_zine};
+use sss_zine_document::{MAX_SAVE_FILE_SIZE, read_zine};
 use sss_zine_ui::{AppExit, Clock};
 use tempfile::TempDir;
 

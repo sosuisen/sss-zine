@@ -1,7 +1,6 @@
 use serde_json::{Value, json};
-use sss_zine_core::{
-    Event, MAX_SAVE_FILE_SIZE, Model, ReadZineError, Selection, WritingMode, read_zine,
-};
+use sss_zine_core::{Event, Model, Selection};
+use sss_zine_document::{MAX_SAVE_FILE_SIZE, ReadZineError, WritingMode, read_zine};
 
 use super::images::model_with_sheet;
 use super::reading::zip_of;

@@ -1,4 +1,5 @@
-use sss_zine_core::{FontSize, MAX_SAVE_FILE_SIZE, Model, Selection, TextSelectedEvent, read_zine};
+use sss_zine_core::{Model, Selection, TextSelectedEvent};
+use sss_zine_document::{FontSize, MAX_SAVE_FILE_SIZE, read_zine};
 
 use super::images::{drop_at, images_of, model_with_sheet, png};
 use super::saving::saved;

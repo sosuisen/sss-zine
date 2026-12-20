@@ -1,4 +1,4 @@
-use crate::{frame::Frame, hundredths::Hundredths};
+use sss_zine_document::{Frame, Hundredths};
 
 /// A handle on the frame of the selected object.
 ///

@@ -32,6 +32,7 @@ futures-channel = "0.3.34"
 futures-util = { version = "0.3.34", default-features = false }
 rfd = { version = "0.17.2", default-features = false }
 sss-zine-core = { path = "../sss-zine-core" }
+sss-zine-document = { path = "../sss-zine-document" }
 sss-zine-dispatcher = { path = "../sss-zine-dispatcher" }
 
 [dev-dependencies]

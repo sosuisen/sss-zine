@@ -2,9 +2,9 @@ use std::path::PathBuf;
 
 use image::{ImageFormat, RgbImage};
 use sss_zine_core::{
-    BackgroundFrame, BackgroundImageChoice, BackgroundPlacement, Effect, Event, FileEffect, Model,
-    ScreenEffect, Selection, SheetSize,
+    BackgroundImageChoice, Effect, Event, FileEffect, Model, ScreenEffect, Selection,
 };
+use sss_zine_document::{BackgroundFrame, BackgroundPlacement, SheetSize};
 
 use super::images::{ImageFile, encoded, file, model_with_sheet, png};
 use super::saving::written;

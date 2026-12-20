@@ -6,7 +6,7 @@ use std::{
 
 use freya::prelude::*;
 use freya_testing::prelude::*;
-use sss_zine_core::{MAX_SAVE_FILE_SIZE, read_zine};
+use sss_zine_document::{MAX_SAVE_FILE_SIZE, read_zine};
 use sss_zine_ui::{AppExit, FontFamilies, MenuBar, MenuCommand};
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
