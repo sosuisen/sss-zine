@@ -1,6 +1,6 @@
 use color_picker::{is_field_key, use_shown_text};
 use freya::{i18n::t, prelude::*};
-use sss_zine_core::{DrawingSelectedEvent, Object, SelectedEvent};
+use sss_zine_core::{DrawingSelectedEvent, Object, ObjectId, SelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
@@ -46,6 +46,28 @@ pub(crate) fn small_input_layout() -> InputLayoutThemePartial {
     InputLayoutThemePartial::default().padding(Gaps::new(vertical, side, vertical, side))
 }
 
+pub(crate) type Typed = State<Option<(ObjectId, String)>>;
+
+pub(crate) fn take_typed(mut typed: Typed, store: State<Store>) -> Option<String> {
+    let (id, text) = typed.write().take()?;
+    let selected = store.peek().model().selected_object().map(Object::id);
+    (selected == Some(id)).then_some(text)
+}
+
+pub(crate) fn field_key_cancelling_on_escape(
+    typed: Typed,
+    focus: AccessibilityId,
+) -> impl Fn(Event<KeyboardEventData>) -> bool {
+    move |event| {
+        if event.key == Key::Named(NamedKey::Escape) {
+            let mut typed = typed;
+            typed.set(None);
+            focus.request_unfocus();
+        }
+        is_field_key(event)
+    }
+}
+
 fn parsed_length(text: &str) -> Option<f64> {
     text.trim()
         .parse::<f64>()
@@ -56,7 +78,7 @@ fn parsed_length(text: &str) -> Option<f64> {
 #[derive(PartialEq)]
 pub(crate) struct SizeField {
     pub(crate) side: Side,
-    pub(crate) shown: Option<String>,
+    pub(crate) shown: Option<(ObjectId, String)>,
     pub(crate) focus: AccessibilityId,
     pub(crate) store: State<Store>,
     pub(crate) dispatcher: State<Dispatcher>,
@@ -72,7 +94,7 @@ impl SizeField {
     ) -> Self {
         Self {
             side,
-            shown: selected.map(|object| side.of(object).to_string()),
+            shown: selected.map(|object| (object.id(), side.of(object).to_string())),
             focus,
             store,
             dispatcher,
@@ -113,14 +135,17 @@ fn give_size(
 
 impl Component for SizeField {
     fn render(&self) -> impl IntoElement {
-        let mut field = use_shown_text(self.shown.clone().unwrap_or_default(), self.focus);
-        let mut typed = use_state(|| None::<String>);
+        let shown = self.shown.as_ref().map(|(_, text)| text.clone());
+        let mut field = use_shown_text(shown.unwrap_or_default(), self.focus);
+        let mut typed: Typed = use_state(|| None);
+        let id = self.shown.as_ref().map(|(id, _)| *id);
+        let store = self.store;
         let (side, focus) = (self.side, self.focus);
         let states = (self.store, self.dispatcher, self.dialogs);
         let is_focused = use_focus(focus)().is_focused();
         use_side_effect_with_deps(&is_focused, move |is_focused| {
             if !*is_focused
-                && let Some(length) = typed.write().take().as_deref().and_then(parsed_length)
+                && let Some(length) = take_typed(typed, store).as_deref().and_then(parsed_length)
             {
                 give_size(side, length, states);
             }
@@ -136,7 +161,7 @@ impl Component for SizeField {
             if *field.peek() == text {
                 return;
             }
-            typed.set(Some(text.clone()));
+            typed.set(id.map(|id| (id, text.clone())));
             field.set(text);
         });
 
@@ -161,7 +186,7 @@ impl Component for SizeField {
                     .child(
                         Input::new(setter)
                             .a11y_id(focus)
-                            .on_pre_key_down(is_field_key)
+                            .on_pre_key_down(field_key_cancelling_on_escape(typed, focus))
                             .enabled(self.shown.is_some())
                             .theme_layout(small_input_layout())
                             .on_submit(move |_| focus.request_unfocus())

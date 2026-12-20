@@ -1298,8 +1298,9 @@ impl SelectedObject<'_> {
                 self.model.artist_acted();
             }
             SelectedEvent::SizeChanged { width, height } => {
-                self.object_mut().resize_to(width, height);
-                self.model.artist_acted();
+                if self.object_mut().resize_to(width, height) {
+                    self.model.artist_acted();
+                }
             }
             SelectedEvent::TurnedToward {
                 x,
