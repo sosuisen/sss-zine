@@ -37,7 +37,10 @@ fn text_added_by_the_add_text_button_is_horizontal() {
 
     model.handle(Event::AddTextPressed);
 
-    assert_eq!(texts_of(&model)[0].writing_mode(), WritingMode::HorizontalTb);
+    assert_eq!(
+        texts_of(&model)[0].writing_mode(),
+        WritingMode::HorizontalTb
+    );
 }
 
 // 台紙が作られる前に、縦書きテキストを追加するボタンが押されたイベントが届くと、panicする。

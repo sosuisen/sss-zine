@@ -107,6 +107,8 @@ enum ObjectEntry {
         letter_spacing: Option<i32>,
         #[serde(default)]
         line_height: Option<u32>,
+        #[serde(default)]
+        writing_mode: Option<String>,
         text: String,
         #[serde(flatten)]
         look: LookEntry,
@@ -340,6 +342,7 @@ pub(crate) fn write_zine(sheet: &Sheet, thumbnail: Option<&[u8]>) -> Vec<u8> {
                 shadow: ShadowEntry::of(text.shadow()),
                 letter_spacing: Some(text.letter_spacing().get()),
                 line_height: text.line_height().get(),
+                writing_mode: Some(text.writing_mode().name().to_owned()),
                 text: text.text().to_owned(),
                 look: LookEntry::of(object),
             },
@@ -620,6 +623,7 @@ fn object_of(
             shadow,
             letter_spacing,
             line_height,
+            writing_mode: _,
             text,
             look,
         } => Ok(Object::Text(TextObject {
