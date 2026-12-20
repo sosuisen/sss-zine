@@ -5,7 +5,7 @@ use skia_safe::{
 };
 use sss_zine_document::{TextAlign, TextObject, WritingMode};
 
-use crate::{horizontal, shaping, vertical, vertical_shaping};
+use crate::{geometry::Geometry, horizontal, shaping, vertical_shaping};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) struct Shadow {
@@ -90,11 +90,6 @@ fn shadow_of(object: &TextObject, font_size: f32) -> Option<Shadow> {
     })
 }
 
-enum Geometry {
-    Horizontal(horizontal::Geometry),
-    Vertical(vertical::Geometry),
-}
-
 /// The characters of a text object, placed in its frame and ready to be drawn.
 ///
 /// [`Resources::text_layout`](crate::Resources::text_layout) makes it.
@@ -116,14 +111,8 @@ impl TextLayout {
             ..spec.clone()
         };
         let (blobs, geometry) = match spec.mode {
-            WritingMode::HorizontalTb => {
-                let (blobs, geometry) = horizontal::lay_out(&drawn, fonts, fallback_families);
-                (blobs, Geometry::Horizontal(geometry))
-            }
-            WritingMode::VerticalRl => {
-                let (blobs, geometry) = vertical_shaping::lay_out(&drawn, fonts, fallback_families);
-                (blobs, Geometry::Vertical(geometry))
-            }
+            WritingMode::HorizontalTb => horizontal::lay_out(&drawn, fonts, fallback_families),
+            WritingMode::VerticalRl => vertical_shaping::lay_out(&drawn, fonts, fallback_families),
         };
         Self {
             spec,
@@ -141,30 +130,15 @@ impl TextLayout {
     /// For a horizontal text, it is the height of all the lines. It can be larger or smaller
     /// than the height of the frame. For a vertical text, it is the height of the frame.
     pub fn height(&self) -> f32 {
-        match &self.geometry {
-            Geometry::Horizontal(geometry) => geometry.height(),
-            Geometry::Vertical(_) => self.spec.frame.1,
+        match self.spec.mode {
+            WritingMode::HorizontalTb => self.geometry.extent(),
+            WritingMode::VerticalRl => self.spec.frame.1,
         }
     }
 
-    /// Returns the boxes of the characters and of the lines of a horizontal text.
-    ///
-    /// Returns [`None`] for a vertical text.
-    pub fn horizontal(&self) -> Option<&horizontal::Geometry> {
-        match &self.geometry {
-            Geometry::Horizontal(geometry) => Some(geometry),
-            Geometry::Vertical(_) => None,
-        }
-    }
-
-    /// Returns the boxes of the characters and of the columns of a vertical text.
-    ///
-    /// Returns [`None`] for a horizontal text.
-    pub fn vertical(&self) -> Option<&vertical::Geometry> {
-        match &self.geometry {
-            Geometry::Horizontal(_) => None,
-            Geometry::Vertical(geometry) => Some(geometry),
-        }
+    /// Returns the boxes of the characters and of the lines of the text.
+    pub fn geometry(&self) -> &Geometry {
+        &self.geometry
     }
 
     /// Draws the characters and their shadow, with the top left corner of the frame at `origin`.

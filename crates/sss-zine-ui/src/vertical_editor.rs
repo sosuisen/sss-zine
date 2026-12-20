@@ -3,7 +3,7 @@ use freya::{
     text_edit::{TextEditor, TextSelection},
 };
 
-use sss_zine_render::vertical::{Caret, Geometry};
+use sss_zine_render::{Caret, Geometry};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) struct VerticalPress {
@@ -20,20 +20,20 @@ pub(crate) fn reading_order_key(key: &Key) -> Option<Key> {
 }
 
 fn target(key: &Key, modifiers: Modifiers, geometry: &Geometry, caret: Caret) -> Option<Caret> {
-    let column = geometry.column_of(caret);
-    let last = geometry.column_count().checked_sub(1)?;
-    let y = geometry.caret_y(caret);
+    let column = geometry.line_of(caret);
+    let last = geometry.line_count().checked_sub(1)?;
+    let y = geometry.caret_offset(caret);
     let is_whole_text = modifiers.contains(Modifiers::ctrl_or_meta());
     match key {
         Key::Named(NamedKey::ArrowLeft) if column < last => Some(geometry.index_in(column + 1, y)),
-        Key::Named(NamedKey::ArrowLeft) => Some(Caret::at(geometry.column_ends(last).1)),
+        Key::Named(NamedKey::ArrowLeft) => Some(Caret::at(geometry.line_ends(last).1)),
         Key::Named(NamedKey::ArrowRight) if column > 0 => Some(geometry.index_in(column - 1, y)),
         Key::Named(NamedKey::ArrowRight) => Some(Caret::at(0)),
         Key::Named(NamedKey::Home) if !is_whole_text => {
-            Some(Caret::at(geometry.column_ends(column).0))
+            Some(Caret::at(geometry.line_ends(column).0))
         }
         Key::Named(NamedKey::End) if !is_whole_text => Some(Caret {
-            index: geometry.column_ends(column).1,
+            index: geometry.line_ends(column).1,
             is_upstream: true,
         }),
         _ => None,
