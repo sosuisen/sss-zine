@@ -86,9 +86,23 @@ fn new_sheet_forgets_the_missing_fonts() {
     assert!(model.missing_fonts().is_empty());
 }
 
-// 別のファイルを開くと、ないフォントの名前は、そのファイルのものに替わる。すべてのフォントがあれば、何も知らせない。
+// 別のファイルを開くと、ないフォントの名前は、そのファイルのものに替わる。
 #[test]
 fn opening_another_file_tells_only_its_missing_fonts() {
+    let mut model = model_knowing(&["Sample Sans"]);
+    open(&mut model, file_with_fonts(&[Some("No Such Font Sample")]));
+
+    open(
+        &mut model,
+        file_with_fonts(&[Some("Another Missing Sample")]),
+    );
+
+    assert_eq!(model.missing_fonts(), ["Another Missing Sample"]);
+}
+
+// 別のファイルのフォントがすべて機械にあれば、前のファイルのないフォントは知らせない。
+#[test]
+fn opening_a_file_with_all_its_fonts_forgets_the_missing_fonts() {
     let mut model = model_knowing(&["Sample Sans"]);
     open(&mut model, file_with_fonts(&[Some("No Such Font Sample")]));
 

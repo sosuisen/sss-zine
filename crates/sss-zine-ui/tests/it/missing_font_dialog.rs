@@ -8,11 +8,12 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use sss_zine_dispatcher::Dispatcher;
 use sss_zine_infra::Infra;
-use sss_zine_ui::{AppExit, Clock, FontFamilies, MenuBar, MenuCommand};
+use sss_zine_ui::{AppExit, Clock, FileDialogs, FontFamilies, MenuBar, MenuCommand};
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use super::language::{in_each_language, tr};
+use super::saving::FakeDialog;
 use super::sheet_view::{FONT_FAMILIES, cancelled_dialogs, label_area};
 use super::text::click;
 use super::waiting::settle;
@@ -22,6 +23,10 @@ const OTHER_MISSING: &str = "Another Missing Sample";
 const SHEET_SIZE: &str = "台紙サイズ";
 
 fn file_with_fonts(dir: &Path, fonts: &[&str]) -> PathBuf {
+    named_file_with_fonts(dir, "fonts.zine", fonts)
+}
+
+fn named_file_with_fonts(dir: &Path, name: &str, fonts: &[&str]) -> PathBuf {
     let objects: Vec<String> = fonts
         .iter()
         .map(|family| {
@@ -38,18 +43,23 @@ fn file_with_fonts(dir: &Path, fonts: &[&str]) -> PathBuf {
     let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
     zip.start_file("manifest.json", options).unwrap();
     zip.write_all(manifest.as_bytes()).unwrap();
-    let path = dir.join("fonts.zine");
+    let path = dir.join(name);
     fs::write(&path, zip.finish().unwrap().into_inner()).unwrap();
     path
 }
 
 fn started_with(settings_dir: &Path, file: PathBuf) -> TestingRunner {
-    started_with_menu_bar(settings_dir, file, None)
+    launched(settings_dir, file, cancelled_dialogs(), None)
 }
 
-fn started_with_menu_bar(
+fn started_with_menu_bar(settings_dir: &Path, file: PathBuf, menu_bar: MenuBar) -> TestingRunner {
+    launched(settings_dir, file, cancelled_dialogs(), Some(menu_bar))
+}
+
+fn launched(
     settings_dir: &Path,
     file: PathBuf,
+    dialogs: FileDialogs,
     menu_bar: Option<MenuBar>,
 ) -> TestingRunner {
     let dispatcher = Dispatcher::new(Infra::new(settings_dir))
@@ -62,7 +72,7 @@ fn started_with_menu_bar(
             sss_zine_ui::root(
                 store.clone(),
                 dispatcher.clone(),
-                cancelled_dialogs(),
+                dialogs.clone(),
                 families.clone(),
                 Clock::system(),
                 AppExit::platform(),
@@ -153,7 +163,7 @@ fn new_item_of_the_menu_bar_is_dropped_while_the_missing_fonts_are_told() {
     let dir = TempDir::new().unwrap();
     let menu_bar = MenuBar::new();
     let file = file_with_fonts(dir.path(), &[MISSING]);
-    let mut runner = started_with_menu_bar(dir.path(), file, Some(menu_bar.clone()));
+    let mut runner = started_with_menu_bar(dir.path(), file, menu_bar.clone());
     assert!(notice(&runner));
 
     menu_bar.press(MenuCommand::New);
@@ -165,4 +175,22 @@ fn new_item_of_the_menu_bar_is_dropped_while_the_missing_fonts_are_told() {
     menu_bar.press(MenuCommand::New);
     settle(&mut runner);
     assert!(label_area(&runner, |text| text == SHEET_SIZE).is_some());
+}
+
+// ツールバーの「開く」で、機械にないフォントのあるファイルを開いたときも、ダイアログが出る。
+#[test]
+fn file_opened_from_the_toolbar_tells_its_missing_fonts() {
+    let dir = TempDir::new().unwrap();
+    let first = named_file_with_fonts(dir.path(), "first.zine", &[FONT_FAMILIES[0]]);
+    let second = named_file_with_fonts(dir.path(), "second.zine", &[MISSING]);
+    let dialog = FakeDialog::opening(second);
+    let mut runner = launched(dir.path(), first, dialog.dialogs(), None);
+    assert!(!notice(&runner));
+
+    let open = label_area(&runner, |text| text == "開く").expect("missing the open button");
+    click(&mut runner, open.center());
+    settle(&mut runner);
+
+    assert!(notice(&runner));
+    assert_eq!(shown(&runner, MISSING), 1);
 }
