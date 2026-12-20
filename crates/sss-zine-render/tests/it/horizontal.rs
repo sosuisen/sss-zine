@@ -1,4 +1,6 @@
-use sss_zine_document::{Frame, LetterSpacing, TextAlign, TextFormat, TextObject, WritingMode};
+use sss_zine_document::{
+    Frame, LetterSpacing, LineHeight, TextAlign, TextFormat, TextObject, WritingMode,
+};
 
 use super::support::{test_font_resources, text_object};
 
@@ -143,4 +145,68 @@ fn letter_spacing_splits_a_ligature_and_puts_half_of_it_before_the_line() {
     let boxes = boxes_of(&text);
 
     assert_boxes(&boxes, &[(1., 0., 11.44, 30.), (13.44, 0., 19.58, 30.)]);
+}
+
+// 行に入りきらない長い単語は、次の行に送られたあと、単語の中で、行に入るだけの字ごとに折り返す。
+#[test]
+fn word_longer_than_a_line_wraps_inside_the_word() {
+    let lines = lines_of(&text_in(49, "ab abcdefghij kl"));
+
+    assert_eq!(lines, [(0, 3), (3, 7), (7, 12), (12, 16)]);
+}
+
+// 改行の文字で行が変わる。空の行も、最後の改行のあとの行も、1行として数えられ、1行分の高さを持つ。
+#[test]
+fn line_break_characters_start_new_lines_and_empty_lines_are_as_high_as_a_line() {
+    let text = text_in(100, "あ\n\nい\n");
+
+    let lines = lines_of(&text);
+    let height = test_font_resources().text_layout(&text, 1.).height();
+
+    assert_eq!(lines, [(0, 1), (2, 2), (3, 4), (5, 5)]);
+    assert_eq!(height, 120.);
+}
+
+// 行の高さを200%にすると、20pxの字の行は40pxずつ、80%にすると16pxずつ進む。
+#[test]
+fn line_height_sets_the_distance_between_the_lines() {
+    let boxes_at = |percent| {
+        boxes_of(&with_format(text_in(100, "あ\nあ"), |format| {
+            format.line_height = LineHeight::new(percent).unwrap();
+        }))
+    };
+
+    assert_boxes(&boxes_at(200), &[(0., 0., 20., 40.), (0., 40., 20., 80.)]);
+    assert_boxes(&boxes_at(80), &[(0., 0., 20., 16.), (0., 16., 20., 32.)]);
+}
+
+// 中央揃えの行は、折り返しの幅（枠の幅より1px広い）の中央に寄る。
+#[test]
+fn centered_line_sits_in_the_middle_of_the_wrap_width() {
+    let text = with_format(text_in(100, "あい"), |format| {
+        format.align = TextAlign::Center;
+    });
+
+    let boxes = boxes_of(&text);
+
+    assert_boxes(&boxes, &[(30.5, 0., 50.5, 30.), (50.5, 0., 70.5, 30.)]);
+}
+
+// 倍率を2にすると、字の幅は2倍になる。行の高さは、倍率をかけたあとで整数に丸めるので、59pxになる。
+#[test]
+fn layout_at_a_scale_rounds_the_line_height_after_scaling() {
+    let resources = test_font_resources();
+
+    let layout = resources.text_layout(&text_in(100, "あい"), 2.);
+    let boxes = layout.horizontal().unwrap().cell_boxes((0, 2));
+
+    assert_boxes(&boxes, &[(0., 0., 40., 59.), (40., 0., 80., 59.)]);
+}
+
+// 空白を含む日本語と英語の混ざった行では、日本語の字の間でも、英語の単語の前でも折り返す。
+#[test]
+fn mixed_text_wraps_between_japanese_characters_and_before_english_words() {
+    let lines = lines_of(&text_in(60, "あいabc うえお"));
+
+    assert_eq!(lines, [(0, 2), (2, 7), (7, 9)]);
 }
