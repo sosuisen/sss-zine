@@ -37,6 +37,11 @@ impl BitmapLimit {
         Self(size.width() as f32 * size.height() as f32)
     }
 
+    pub(crate) fn of_png(sheet: &Sheet, scale: f32) -> Self {
+        let enlarged = scale.max(1.);
+        Self(Self::of_sheet(sheet).0 * enlarged * enlarged)
+    }
+
     fn bitmap_size(self, (width, height): (f32, f32)) -> (i32, i32) {
         let shrink = (self.0 / (width * height)).sqrt().min(1.);
         let side = |length: f32| (length * shrink).ceil().max(1.) as i32;

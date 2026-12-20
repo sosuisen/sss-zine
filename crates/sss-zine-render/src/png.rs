@@ -9,7 +9,7 @@ use std::{
 use skia_safe::{Color, EncodedImageFormat, Image, surfaces};
 use sss_zine_document::{MAX_SAVE_FILE_SIZE, ReadZineError, Sheet, SheetSize, read_zine};
 
-use crate::{object::draw_sheet, resources::Resources};
+use crate::{drawings::BitmapLimit, object::draw_sheet_limited, resources::Resources};
 
 /// The largest width and the largest height of a PNG in pixels.
 ///
@@ -124,8 +124,9 @@ impl Error for RenderError {
 /// height of the PNG are those of the sheet times `scale`, rounded to the nearest pixel, and
 /// at least 1 pixel.
 ///
-/// The sheet is drawn as [`draw_sheet`] draws it. A drawing object is drawn from the SVG in the
-/// file, so no plugin is needed. A text in a font that this machine does not have is drawn
+/// The sheet is drawn as [`draw_sheet`](crate::draw_sheet) draws it, but the bitmap of a heavy
+/// drawing object may have as many pixels as the PNG has, so it stays sharp above a scale
+/// of 1. A drawing object is drawn from the SVG in the file, so no plugin is needed. A text in a font that this machine does not have is drawn
 /// with the default font, and [`Rendered::missing_fonts`] names the font. This is not an error.
 ///
 /// It can be called on any thread. It makes its own [`Resources`], and drops it after the
@@ -200,7 +201,13 @@ fn draw(
         background.blue(),
     ));
     let resources = Resources::with_system_fonts();
-    draw_sheet(surface.canvas(), sheet, scale, &resources);
+    draw_sheet_limited(
+        surface.canvas(),
+        sheet,
+        scale,
+        &resources,
+        BitmapLimit::of_png(sheet, scale),
+    );
     let image = surface.image_snapshot();
     drop(surface);
     let missing_fonts = resources.missing_fonts();
