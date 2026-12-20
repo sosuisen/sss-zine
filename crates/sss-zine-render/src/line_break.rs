@@ -3,6 +3,8 @@ use std::ops::Range;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Unit {
     pub(crate) extent: f32,
+    pub(crate) is_space: bool,
+    pub(crate) breaks_before: bool,
 }
 
 pub(crate) fn break_lines(units: &[Unit], limit: f32) -> Vec<Range<usize>> {
@@ -21,11 +23,35 @@ pub(crate) fn break_lines(units: &[Unit], limit: f32) -> Vec<Range<usize>> {
 
 fn line_end(units: &[Unit], start: usize, limit: f32) -> usize {
     let mut used = 0.;
+    let mut last_break = None;
     for (index, unit) in units.iter().enumerate().skip(start) {
-        if index > start && used + unit.extent > limit {
-            return index;
+        if index > start && unit.breaks_before {
+            last_break = Some(index);
+        }
+        if index > start && !unit.is_space && used + unit.extent > limit {
+            return last_break.unwrap_or(index);
         }
         used += unit.extent;
     }
     units.len()
+}
+
+pub(crate) fn breaks_between(previous: char, next: char) -> bool {
+    !next.is_whitespace()
+        && (previous.is_whitespace() || breaks_anywhere(previous) || breaks_anywhere(next))
+}
+
+fn breaks_anywhere(character: char) -> bool {
+    matches!(
+        character,
+        '\u{1100}'..='\u{11FF}'
+            | '\u{2E80}'..='\u{A4CF}'
+            | '\u{AC00}'..='\u{D7A3}'
+            | '\u{F900}'..='\u{FAFF}'
+            | '\u{FE30}'..='\u{FE4F}'
+            | '\u{FF00}'..='\u{FF60}'
+            | '\u{FFE0}'..='\u{FFE6}'
+            | '\u{1F000}'..='\u{1FAFF}'
+            | '\u{20000}'..='\u{3FFFD}'
+    )
 }
