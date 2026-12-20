@@ -187,3 +187,7 @@ pub(super) fn sheet_of(width: u32, height: u32, objects: Vec<Object>) -> Sheet {
         None,
     )
 }
+
+pub(super) fn test_font_resources() -> Resources {
+    Resources::with_only_font(include_bytes!("../fonts/SSSZineTest-Regular.ttf"))
+}
