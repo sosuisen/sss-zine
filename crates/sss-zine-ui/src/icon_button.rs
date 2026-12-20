@@ -24,6 +24,7 @@ pub(crate) enum Icon {
     Options,
     Visible,
     Hidden,
+    Check,
 }
 
 impl Icon {
@@ -45,6 +46,7 @@ impl Icon {
             Self::Options => include_bytes!("../assets/icons/sliders-horizontal.svg"),
             Self::Visible => include_bytes!("../assets/icons/eye.svg"),
             Self::Hidden => include_bytes!("../assets/icons/eye-off.svg"),
+            Self::Check => include_bytes!("../assets/icons/check.svg"),
         }
     }
 }
