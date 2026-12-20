@@ -83,6 +83,7 @@ mod text_spacing_drawing;
 mod translations;
 mod turned_on_scaled_display;
 mod typing;
+mod vertical_text;
 mod visibility;
 mod waiting;
 mod window_size;
