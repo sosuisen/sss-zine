@@ -52,10 +52,11 @@ sss-zineのアプリのクレートは`crates/`に、描画関数のAPIに関わ
 | `drawing-function/drawing-function-preview` | 描画関数のプレビュー | 描画関数を、wasmにせずRustの関数として呼び、入力欄と絵を窓に出す（ADR 013）。画面はFreyaで作る。`sss-zine-ui`には依存しない。色の欄は、色を選ぶパネル（`color-picker`）を開く。色の履歴は、窓を閉じると消える。「Free size」では、枠の右と下と右下のハンドルで、枠の大きさを変えられる。 | `drawing-function-api`、`drawing-function-sdk`、`color-picker` |
 | `drawing-function/color-picker` | 色を選ぶパネル | 色の見本と、それを押すと開く色を選ぶパネルを持つ。アプリとプレビューの両方が使う。プレビューが頼れるように、`drawing-function/`に置く。色の履歴の置き場所は、使う側が文脈で渡す。 | なし |
 | `crates/sss-zine-document` | ドキュメント | 台紙とオブジェクトの値の型を定義する。`.zine`のファイルの中身を読み書きする（ADR 022）。値の型のメソッドは、PNGを描くのに要るものと、ファイルの読み書きに要るものを持つ。型の決まりを守って値を作る関数（入力欄の文字列からの`parse`、台紙の大きさのプリセットなど）と、値を入れるだけのセッターも、型と一緒にここに置く。 | `drawing-function-api` |
+| `crates/sss-zine-render` | 描画 | 台紙とオブジェクトを、Skiaのキャンバスに描く（ADR 022）。オブジェクトを1つ描く関数と、台紙を丸ごと描く関数を持つ。画面とPNGは、同じ関数で描く。縦書きの文字の配置も、ここで行う。Skia（`freya-skia-safe`）に依存し、Freyaのほかのクレートには依存しない。 | `sss-zine-document` |
 | `crates/sss-zine-core` | コア | アプリの状態の型と、状態を変えるロジックを定義する。イベントを受け取り、エフェクトを返す。台紙とオブジェクトの値は、ドキュメントのものを持つ。リサイズや移動など、描き手の操作のためだけのロジックも、ここに置く。描画関数の値の型と確かめは、描画関数のAPIのものを使う（ADR 012）。 | `sss-zine-document`、`drawing-function-api` |
 | `crates/sss-zine-infra` | インフラ | ファイルを読み書きする。コアが返したファイルのエフェクトを実行する。描画関数のフォルダーを読み、プラグインを`drawing-function-host`で呼ぶ。コンパイルしたプラグインを、アプリが終わるまで持つ（ADR 012）。 | `sss-zine-core`、`drawing-function-host` |
 | `crates/sss-zine-dispatcher` | ディスパッチャー | イベントをコアに渡す。コアが返したファイルのエフェクトをインフラに渡し、画面のエフェクトをUIに返す。状態の値を所有する`Store`を持つ。 | `sss-zine-infra`、`sss-zine-core` |
-| `crates/sss-zine-ui` | UI | 描き手の操作をイベントにして、ディスパッチャーに渡す。コアの状態を描く。画面のエフェクトを実行し、結果をイベントで返す。 | `sss-zine-dispatcher`、`sss-zine-core`、`sss-zine-document`、`color-picker` |
+| `crates/sss-zine-ui` | UI | 描き手の操作をイベントにして、ディスパッチャーに渡す。コアの状態を描く。画面のエフェクトを実行し、結果をイベントで返す。 | `sss-zine-dispatcher`、`sss-zine-core`、`sss-zine-document`、`sss-zine-render`、`color-picker` |
 | `crates/sss-zine` | エントリーポイント | アプリを組み立てて、ウィンドウを開く。コマンドラインから、開くファイルを読む（`lib.rs`の`file_to_open`）。設定が覚えた大きさを、画面に収めて、窓を開く（`lib.rs`の`window_size`）。macOSでは、OSのメニューバーを作る（`mac_menu.rs`、muda）。 | `sss-zine-ui`、`sss-zine-dispatcher`、`sss-zine-infra`、`sss-zine-core` |
 
 クレートは、次の図で自分より右にあるクレートにだけ依存する。
@@ -63,13 +64,15 @@ sss-zineのアプリのクレートは`crates/`に、描画関数のAPIに関わ
 ```
 sss-zine ──→ sss-zine-ui ──→ sss-zine-dispatcher ──→ sss-zine-infra ──→ sss-zine-core ──→ sss-zine-document ──→ drawing-function-api
                                                            └──→ drawing-function-host ──→ drawing-function-api
+                 └──→ sss-zine-render ──→ sss-zine-document
 ```
 
 `sss-zine-ui`は、`sss-zine-infra`に依存しない。
 `sss-zine-document`は、`drawing-function-api`のほかのどのクレートにも、FreyaにもSkiaにも依存しない。`sss-zine-core`にも依存しない。
+`sss-zine-render`は、`sss-zine-document`とSkia（`freya-skia-safe`）のほかのどのクレートにも依存しない。`sss-zine-core`にも、Freyaのほかのクレートにも依存しない。
 `sss-zine-core`は、`sss-zine-document`と`drawing-function-api`のほかのどのクレートにも、Freyaにも依存しない。`drawing-function-host`（wasmtime）にも依存しない。
 台紙とオブジェクトの型を使うクレートは、`sss-zine-document`から直接読み込む。`sss-zine-core`は、これらの型を公開し直さない。
-アプリのクレートで、Freyaに依存するのは、`sss-zine-ui`と`sss-zine`だけである。
+アプリのクレートで、Freyaに依存するのは、`sss-zine-ui`と`sss-zine`だけである。Skiaに依存するのは、この2つと`sss-zine-render`である。
 表の「依存するクレート」は、テスト用の依存を除く。
 
 `tools/`は、別のワークスペースである。
@@ -82,7 +85,7 @@ sss-zine ──→ sss-zine-ui ──→ sss-zine-dispatcher ──→ sss-zine-
 | 決まり | ADR |
 | --- | --- |
 | 状態の型と、状態を変えるロジックは、コアだけが定義する。状態の値は、`Store`が所有する。UIとディスパッチャーは、借りるだけである。 | 002 |
-| 外の世界に触れる処理は、コアに書かない。コアは、頼みたいことをエフェクトで返す。ファイルのエフェクトはインフラが、画面のエフェクト（OSのファイルのダイアログと、PNGの描画）はUIが実行する。 | 002 |
+| 外の世界に触れる処理は、コアに書かない。コアは、頼みたいことをエフェクトで返す。ファイルのエフェクトはインフラが、画面のエフェクト（OSのファイルのダイアログと、PNGの描画）はUIが実行する。PNGは、UIが`sss-zine-render`の台紙を描く関数を呼んで描く。 | 002 |
 | UIは、すべてのイベントをディスパッチャーに渡す。コアを直接は書き換えない。 | 002 |
 | UIが描画のためだけに持つ値（ViewModel）は、UIの中に置く。ドメインの判断は、コアに聞く。 | 002 |
 | 選択の状態は、コアのステートマシンである。イベントの型は、送ってよい状態ごとに分ける。契約に違反するイベントは、panicする。 | 003 |
@@ -176,7 +179,6 @@ UIを直すときに、知っておく。
 - つかめる所は、台紙の要素の外に置く。台紙は、はみ出した部分を切る（`Overflow::Clip`）ので、中に置くと、台紙の外では押せないためである。台紙と同じ大きさの要素で台紙を包み、その中に、台紙と同じ座標で置く。
 - `freya-edit`は、Ctrlを押しながらの文字のうち、A、C、X、V、Z、Y以外を、文字として入れる。そのため、`sss-zine-ui`は、ほかの文字を、エディターに渡す前に捨てる。
 - 同じレイヤーの番号の要素どうしを描く順は、決まっていない（ADR 004）。そのため、背景画像は0番、オブジェクトは1番から、台紙の選択の枠とハンドルはその上に並べる。
-- `freya-testing`の`TestingRunner`は、作るときに、そのスレッドの`Platform`を入れ替える。そのため、台紙をPNGに描く`TestingRunner`は、画面とは別のスレッドで作る（`crates/sss-zine-ui/src/sheet_png.rs`）。
 - `spawn`で始めた処理は、その部品が画面から消えると、止まる。OSのダイアログの答えを待つ処理は、台紙の設定のダイアログのように、答えを待つ間に消える部品から始めることがある。そのため、`spawn_in_window`で始める。止まると、コアは「尋ねている間」のまま戻らない。
 - OSのダイアログは、止まらない版（`rfd::AsyncFileDialog`）で出す。Freyaのイベントの処理の中で、止まるダイアログを出さないためである。
 

@@ -1,24 +1,32 @@
+//! The places of the characters of a vertical text.
+
 use skia_safe::RSXform;
 
 const BASELINE_FROM_TOP: f32 = 0.88;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct Cell {
-    pub(crate) start: usize,
-    pub(crate) end: usize,
-    pub(crate) column: usize,
-    pub(crate) top: f32,
-    pub(crate) bottom: f32,
+struct Cell {
+    start: usize,
+    end: usize,
+    column: usize,
+    top: f32,
+    bottom: f32,
 }
 
+/// A place between two characters of a vertical text, where the caret can be.
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
-pub(crate) struct Caret {
-    pub(crate) index: usize,
-    pub(crate) is_upstream: bool,
+pub struct Caret {
+    /// The place in the text, counted in UTF-16 code units.
+    pub index: usize,
+    /// Whether the caret is at the end of a column, and not at the top of the next column.
+    ///
+    /// It matters only where a line wraps into a new column.
+    pub is_upstream: bool,
 }
 
 impl Caret {
-    pub(crate) fn at(index: usize) -> Self {
+    /// Makes a caret at `index` that is at the top of a column where a line wraps.
+    pub fn at(index: usize) -> Self {
         Self {
             index,
             is_upstream: false,
@@ -27,11 +35,11 @@ impl Caret {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct Column {
-    pub(crate) left: f32,
-    pub(crate) right: f32,
-    pub(crate) first: usize,
-    pub(crate) last: usize,
+struct Column {
+    left: f32,
+    right: f32,
+    first: usize,
+    last: usize,
 }
 
 impl Column {
@@ -40,19 +48,40 @@ impl Column {
     }
 }
 
+/// The boxes of the characters and of the columns of a laid out vertical text.
+///
+/// The lengths are in pixels of the canvas, from the top left corner of the frame of the text.
+/// The places in the text are counted in UTF-16 code units. The columns go from the right.
 #[derive(Clone, Default, Debug)]
-pub(crate) struct Geometry {
-    pub(crate) em: f32,
-    pub(crate) cells: Vec<Cell>,
-    pub(crate) columns: Vec<Column>,
+pub struct Geometry {
+    em: f32,
+    cells: Vec<Cell>,
+    columns: Vec<Column>,
 }
 
 impl Geometry {
-    fn cells_of(&self, column: usize) -> impl Iterator<Item = &Cell> {
-        self.cells.iter().filter(move |cell| cell.column == column)
+    /// Returns the font size that the text was laid out with.
+    pub fn em(&self) -> f32 {
+        self.em
     }
 
-    pub(crate) fn column_of(&self, caret: Caret) -> usize {
+    /// Returns the number of the columns.
+    pub fn column_count(&self) -> usize {
+        self.columns.len()
+    }
+
+    /// Returns the first and the last place of the caret in a column.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the text has no such column.
+    pub fn column_ends(&self, column: usize) -> (usize, usize) {
+        let column = self.columns[column];
+        (column.first, column.last)
+    }
+
+    /// Returns the column that the caret is in.
+    pub fn column_of(&self, caret: Caret) -> usize {
         let mut holding = self
             .columns
             .iter()
@@ -67,7 +96,8 @@ impl Geometry {
         found.unwrap_or(0)
     }
 
-    pub(crate) fn caret_y(&self, caret: Caret) -> f32 {
+    /// Returns the distance of the caret from the top of the frame.
+    pub fn caret_y(&self, caret: Caret) -> f32 {
         let column = self.column_of(caret);
         let mut cells = self.cells_of(column);
         if let Some(cell) = cells.find(|cell| cell.start == caret.index) {
@@ -79,7 +109,10 @@ impl Geometry {
             .fold(0., f32::max)
     }
 
-    pub(crate) fn caret_bar(&self, caret: Caret) -> Option<(f32, f32, f32)> {
+    /// Returns the left end, the right end and the height of the bar of the caret.
+    ///
+    /// Returns [`None`] when the text has no column.
+    pub fn caret_bar(&self, caret: Caret) -> Option<(f32, f32, f32)> {
         let column = self.columns.get(self.column_of(caret))?;
         let center = column.center();
         Some((
@@ -89,13 +122,21 @@ impl Geometry {
         ))
     }
 
-    pub(crate) fn caret_column_left(&self, caret: Caret) -> Option<f32> {
+    /// Returns the left edge of the characters of the column that the caret is in.
+    ///
+    /// Returns [`None`] when the text has no column.
+    pub fn caret_column_left(&self, caret: Caret) -> Option<f32> {
         self.columns
             .get(self.column_of(caret))
             .map(|column| column.center() - self.em / 2.)
     }
 
-    pub(crate) fn index_in(&self, column: usize, y: f32) -> Caret {
+    /// Returns the place of the caret in a column that is nearest to the height `y`.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the text has no such column.
+    pub fn index_in(&self, column: usize, y: f32) -> Caret {
         self.cells_of(column)
             .find(|cell| y < (cell.top + cell.bottom) / 2.)
             .map_or(
@@ -107,7 +148,12 @@ impl Geometry {
             )
     }
 
-    pub(crate) fn index_at(&self, (x, y): (f32, f32)) -> Caret {
+    /// Returns the place of the caret that is nearest to a point.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the text has no column.
+    pub fn index_at(&self, (x, y): (f32, f32)) -> Caret {
         let column = self
             .columns
             .iter()
@@ -116,7 +162,10 @@ impl Geometry {
         self.index_in(column, y)
     }
 
-    pub(crate) fn selection_boxes(&self, ends: (usize, usize)) -> Vec<(f32, f32, f32, f32)> {
+    /// Returns the boxes that cover the characters between two places, one box for each column.
+    ///
+    /// A box is its left, top, right and bottom edges.
+    pub fn selection_boxes(&self, ends: (usize, usize)) -> Vec<(f32, f32, f32, f32)> {
         let (from, to) = (ends.0.min(ends.1), ends.0.max(ends.1));
         self.columns
             .iter()
@@ -133,7 +182,8 @@ impl Geometry {
             .collect()
     }
 
-    pub(crate) fn cell_boxes(&self, ends: (usize, usize)) -> Vec<(f32, f32, f32)> {
+    /// Returns the right edge, the top and the bottom of each character between two places.
+    pub fn cell_boxes(&self, ends: (usize, usize)) -> Vec<(f32, f32, f32)> {
         let (from, to) = (ends.0.min(ends.1), ends.0.max(ends.1));
         self.cells
             .iter()
@@ -143,6 +193,12 @@ impl Geometry {
                 Some((column.center() + self.em / 2., cell.top, cell.bottom))
             })
             .collect()
+    }
+}
+
+impl Geometry {
+    fn cells_of(&self, column: usize) -> impl Iterator<Item = &Cell> {
+        self.cells.iter().filter(move |cell| cell.column == column)
     }
 }
 

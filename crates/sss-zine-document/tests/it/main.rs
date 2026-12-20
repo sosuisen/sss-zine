@@ -3,6 +3,7 @@
 mod background;
 mod background_image_file;
 mod blend;
+mod drawing_amount;
 mod drawing_file;
 mod drawing_svg_limits;
 mod flipping;

@@ -84,6 +84,13 @@ impl DrawingObject {
         (!self.is_svg_over_limit).then_some(self.svg.as_str())
     }
 
+    /// Returns the drawing amount of the SVG (ADR 014).
+    ///
+    /// Returns `None` when the SVG is over a limit.
+    pub fn svg_amount(&self) -> Option<u32> {
+        check_svg_limits(&self.svg).ok()
+    }
+
     /// Sets the arguments and the SVG of a `draw` that succeeded.
     pub fn set_drawn(&mut self, arguments: Vec<Argument>, svg: String) {
         self.arguments = arguments;
