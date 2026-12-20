@@ -51,7 +51,7 @@ fn added_drawing_shows_the_picture_drawn_in_the_frame_made_from_the_first_svg() 
     assert_eq!(painted_color(&mut runner, center), [200, 100, 255]);
 }
 
-// 描画オブジェクトのハンドルをドラッグしている間は、描き直さない。ボタンを離すと、新しい枠の大きさを渡して描き直した絵になる。右のハンドルを右へ30px動かすので、高さの色（100）は変わらず、幅の色が、画面の上の枠の幅の比から求めた新しい幅の色になる。
+// 描画オブジェクトのハンドルをドラッグしている間は、描き直さない。ボタンを離すと、新しい枠の大きさを渡して描き直した絵になる。Shiftを押しながら右のハンドルを右へ30px動かすので、比を保たず、高さの色（100）は変わらず、幅の色が、画面の上の枠の幅の比から求めた新しい幅の色になる。
 #[test]
 fn released_handle_of_a_drawing_draws_the_picture_again_in_the_new_frame_size() {
     let dir = TempDir::new().unwrap();
@@ -59,6 +59,7 @@ fn released_handle_of_a_drawing_draws_the_picture_again_in_the_new_frame_size() 
     let before = frame_areas(&runner)[0];
     let from = labelled_areas(&runner, "右のハンドル")[0].center();
     let to = (from.0 + 30., from.1);
+    send_shift(&mut runner, KeyboardEventName::KeyDown, Modifiers::SHIFT);
 
     runner.press_cursor(point(from));
     runner.move_cursor(point(to));
@@ -109,9 +110,9 @@ fn selected_drawing_shows_eight_handles_on_its_frame() {
     }
 }
 
-// 描画オプションパネルが入力欄を出している描画オブジェクトの、辺のハンドルをドラッグすると、その向きだけ伸び縮みする。描画オブジェクトの絵の枠も、選択の枠に付いて変わる。どのハンドルも、右へ30px、下へ20pxドラッグする。
+// 描画オプションパネルが入力欄を出している描画オブジェクトの、辺のハンドルをShiftを押しながらドラッグすると、比を保たず、その向きだけ伸び縮みする。描画オブジェクトの絵の枠も、選択の枠に付いて変わる。どのハンドルも、右へ30px、下へ20pxドラッグする。
 #[test]
-fn dragged_side_handle_of_a_drawing_stretches_only_its_own_direction() {
+fn shift_and_a_side_handle_stretch_a_drawing_only_in_its_own_direction() {
     let cases = [
         ("上のハンドル", (0., 20., 0., -20.)),
         ("右のハンドル", (0., 0., 30., 0.)),
@@ -123,6 +124,7 @@ fn dragged_side_handle_of_a_drawing_stretches_only_its_own_direction() {
         let dir = TempDir::new().unwrap();
         let mut runner = show_added_drawing(&dir);
         let before = frame_areas(&runner)[0];
+        send_shift(&mut runner, KeyboardEventName::KeyDown, Modifiers::SHIFT);
 
         drag_handle(&mut runner, name, (30., 20.));
 
@@ -176,7 +178,7 @@ fn shift_and_a_corner_handle_resize_a_drawing_without_keeping_the_ratio() {
     }
 }
 
-// 重い描画オブジェクトのハンドルをドラッグしている間は、絵を描き直さず、今あるビットマップを新しい枠いっぱいに引き伸ばす。ボタンを離すと、新しい大きさのビットマップに描き直し、枠は新しい大きさのままである。その後は、窓を描き直しても、描き直さない。赤い四角の絵の、右のハンドルを右へ60px動かし、元の枠の右の端から50px右の点で確かめる。
+// 重い描画オブジェクトのハンドルをドラッグしている間は、絵を描き直さず、今あるビットマップを新しい枠いっぱいに引き伸ばす。ボタンを離すと、新しい大きさのビットマップに描き直し、枠は新しい大きさのままである。その後は、窓を描き直しても、描き直さない。赤い四角の絵の、右のハンドルを、Shiftを押しながら右へ60px動かし、元の枠の右の端から50px右の点で確かめる。
 #[test]
 fn picture_of_a_drawing_is_stretched_during_the_drag_and_drawn_again_at_the_release() {
     let dir = TempDir::new().unwrap();
@@ -187,6 +189,7 @@ fn picture_of_a_drawing_is_stretched_during_the_drag_and_drawn_again_at_the_rele
     let added = (before.right() + 50., from.1);
     assert_ne!(painted_color(&mut runner, added), RED.0[..3]);
     let draws = bitmap_draws();
+    send_shift(&mut runner, KeyboardEventName::KeyDown, Modifiers::SHIFT);
 
     runner.press_cursor(point(from));
     runner.move_cursor(point(to));
@@ -211,7 +214,7 @@ fn picture_of_a_drawing_is_stretched_during_the_drag_and_drawn_again_at_the_rele
     assert_eq!(bitmap_draws(), drawn_again);
 }
 
-// 軽い描画オブジェクトのハンドルをドラッグしている間は、窓を描くたびに、絵を新しい枠いっぱいに、窓に直接描く。台紙のビットマップは、ドラッグの間も、ボタンを離した後も、作らない。サムネイルのビットマップは、ドラッグの間は作り直さず、ボタンを離すと、新しい枠の縦横の比で1度だけ作り直す。赤い四角の絵の、右のハンドルを右へ60px動かし、元の枠の右の端から50px右の点で確かめる。
+// 軽い描画オブジェクトのハンドルをドラッグしている間は、窓を描くたびに、絵を新しい枠いっぱいに、窓に直接描く。台紙のビットマップは、ドラッグの間も、ボタンを離した後も、作らない。サムネイルのビットマップは、ドラッグの間は作り直さず、ボタンを離すと、新しい枠の縦横の比で1度だけ作り直す。赤い四角の絵の、右のハンドルを、Shiftを押しながら右へ60px動かし、元の枠の右の端から50px右の点で確かめる。
 #[test]
 fn picture_of_a_light_drawing_is_painted_directly_at_the_new_frame_during_the_drag() {
     let dir = TempDir::new().unwrap();
@@ -223,6 +226,7 @@ fn picture_of_a_light_drawing_is_painted_directly_at_the_new_frame_during_the_dr
     let added = (before.right() + 50., from.1);
     assert_ne!(painted_color(&mut runner, added), RED.0[..3]);
     assert_eq!(bitmap_draws(), bitmaps + 1);
+    send_shift(&mut runner, KeyboardEventName::KeyDown, Modifiers::SHIFT);
 
     runner.press_cursor(point(from));
     runner.move_cursor(point(to));
