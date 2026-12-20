@@ -183,9 +183,10 @@ impl Model {
 
     /// Returns whether the size of an image or a drawing object keeps its ratio.
     ///
-    /// When it is `true`, a drag of a corner handle keeps the ratio while Shift is not held,
-    /// and a typed width or height changes the other side by the ratio. When it is `false`,
-    /// a drag of a corner handle keeps the ratio only while Shift is held.
+    /// When it is `true`, a drag of a corner handle or a side handle keeps the ratio while
+    /// Shift is not held, and a typed width or height changes the other side by the ratio.
+    /// When it is `false`, a drag of a corner handle or a side handle keeps the ratio only
+    /// while Shift is held.
     pub fn keeps_ratio(&self) -> bool {
         self.keeps_ratio
     }
