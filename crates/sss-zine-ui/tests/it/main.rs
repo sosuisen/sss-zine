@@ -49,6 +49,7 @@ mod language;
 mod leaving;
 mod menu_bar;
 mod menu_corners;
+mod missing_font_dialog;
 mod mouse;
 mod object_blend;
 mod object_opacity;
