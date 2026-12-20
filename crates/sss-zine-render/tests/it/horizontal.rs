@@ -1,4 +1,4 @@
-use sss_zine_document::{Frame, TextObject, WritingMode};
+use sss_zine_document::{Frame, TextAlign, TextFormat, TextObject, WritingMode};
 
 use super::support::{test_font_resources, text_object};
 
@@ -10,6 +10,13 @@ fn text_in(width: i64, text: &str) -> TextObject {
         WritingMode::HorizontalTb,
         text,
     )
+}
+
+fn with_format(mut text: TextObject, change: impl FnOnce(&mut TextFormat)) -> TextObject {
+    let mut format = text.format();
+    change(&mut format);
+    text.set_format(format);
+    text
 }
 
 // テスト用のフォントだけを持つリソースでは、20pxの字の1行の高さは、どの機械でも30pxである。2行では60pxである。
@@ -73,4 +80,23 @@ fn english_text_wraps_between_words() {
     let lines = lines_of(&text_in(60, "aa bb cc dd"));
 
     assert_eq!(lines, [(0, 6), (6, 11)]);
+}
+
+// 右揃えの行は、行の末尾の空白を数えずに、右に寄る。字は、折り返しの幅（枠の幅より1px広い）の右の端で終わり、空白は、その外に出る。
+#[test]
+fn right_aligned_line_ends_at_its_last_character_and_not_at_its_last_space() {
+    let text = with_format(text_in(100, "あい "), |format| {
+        format.align = TextAlign::Right;
+    });
+
+    let boxes = boxes_of(&text);
+
+    assert_boxes(
+        &boxes,
+        &[
+            (61., 0., 81., 30.),
+            (81., 0., 101., 30.),
+            (101., 0., 106.8, 30.),
+        ],
+    );
 }
