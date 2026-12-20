@@ -192,7 +192,64 @@ fn plain_samples() -> Vec<Sample> {
 fn samples() -> Vec<Sample> {
     let mut samples = plain_samples();
     samples.extend(samples_of_marks_and_spacing());
+    samples.extend(samples_of_squeezed_marks());
     samples
+}
+
+fn samples_of_squeezed_marks() -> Vec<Sample> {
+    vec![
+        Sample::new(
+            "oikomi_drop_blank",
+            "一二三四五六七八九十一二三四五六七。八九十一二三四五六七八九十",
+        )
+        .size(25),
+        Sample::new(
+            "oikomi_comma_and_full_stop",
+            "一二三四五、七八九十一二三四五六七八。九十一二三四五六七八九十",
+        ),
+        Sample::new(
+            "oikomi_run_of_marks",
+            "一二三四五、七八九十一二三四五六七」。八九十一二三四五六七八九十",
+        ),
+        Sample::new(
+            "oikomi_small_kana",
+            "一二、四五六、八九十一二三四五六七八っ九十一二三四五六七八九十",
+        ),
+        Sample::new(
+            "oikomi_end_bracket",
+            "一二、四五六、八九十一二三四五六七「八九十」一二三四五六七八九十",
+        ),
+        Sample::new(
+            "oidashi_end_bracket",
+            "一二三四五六七八九十一二三四五六七「八九十」一二三四五六七八九十",
+        ),
+        Sample::new(
+            "vertical_oikomi_drop_blank",
+            "あいうえお。かきくけこさしすせそ",
+        )
+        .size(21)
+        .vertical(),
+        Sample::new(
+            "vertical_oikomi_full_stop",
+            "あ、う、お。かきく、こ。さしすせそ",
+        )
+        .vertical(),
+        Sample::new(
+            "vertical_oikomi_run_of_marks",
+            "あ、う、」。かきくけこさしすせそ",
+        )
+        .vertical(),
+        Sample::new(
+            "vertical_oikomi_end_bracket",
+            "あ、う、「おか」きくけこさしすせそ",
+        )
+        .vertical(),
+        Sample::new(
+            "vertical_oidashi_small_kana",
+            "あいうえおっかきくけこさしすせそ",
+        )
+        .vertical(),
+    ]
 }
 
 fn samples_of_marks_and_spacing() -> Vec<Sample> {
