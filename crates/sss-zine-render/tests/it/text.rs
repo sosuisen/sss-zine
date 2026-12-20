@@ -1,0 +1,315 @@
+use sss_zine_document::{
+    Frame, LetterSpacing, LineHeight, Object, RgbColor, ShadowBlur, ShadowOffset, TextAlign,
+    TextFormat, TextObject, TextShadow, WritingMode,
+};
+use sss_zine_render::Resources;
+
+use super::support::{Ink, Picture, text_object};
+
+const FRAME: Frame = Frame {
+    x: sss_zine_document::Hundredths::from_pixels(20),
+    y: sss_zine_document::Hundredths::from_pixels(20),
+    width: sss_zine_document::Hundredths::from_pixels(160),
+    height: sss_zine_document::Hundredths::from_pixels(160),
+};
+
+fn horizontal(frame: Frame, text: &str) -> TextObject {
+    text_object(1, frame, 20, WritingMode::HorizontalTb, text)
+}
+
+fn vertical(text: &str) -> TextObject {
+    text_object(1, FRAME, 20, WritingMode::VerticalRl, text)
+}
+
+fn ink_of(text: &TextObject) -> Ink {
+    Picture::of_object(&Object::Text(text.clone()), 1.)
+        .dark_ink()
+        .unwrap_or_else(|| panic!("no ink: {text:?}"))
+}
+
+fn with_format(mut text: TextObject, change: impl FnOnce(&mut TextFormat)) -> TextObject {
+    let mut format = text.format();
+    change(&mut format);
+    text.set_format(format);
+    text
+}
+
+// 横書きの文字は、枠の左上から、右へ並ぶ。枠に収まる文字は、1行に描かれる。
+#[test]
+fn horizontal_text_starts_at_the_top_left_of_its_frame() {
+    let ink = ink_of(&horizontal(FRAME, "あああ"));
+
+    assert!((18..=30).contains(&ink.left), "{ink:?}");
+    assert!((18..=40).contains(&ink.top), "{ink:?}");
+    assert!((60..=85).contains(&ink.right), "{ink:?}");
+    assert!(ink.bottom <= 55, "{ink:?}");
+}
+
+// 横書きの文字は、枠の幅で折り返す。幅が90pxの枠に、20pxの字を8つ入れると、2行になり、字は枠の右にはみ出さない。
+#[test]
+fn horizontal_text_wraps_at_the_width_of_its_frame() {
+    let one_line = ink_of(&horizontal(FRAME, "ああああ"));
+
+    let wrapped = ink_of(&horizontal(
+        Frame::whole(20, 20, 90, 160),
+        "ああああああああ",
+    ));
+
+    assert!(wrapped.right <= 112, "{wrapped:?}");
+    assert!(
+        wrapped.height() >= one_line.height() + 15,
+        "{wrapped:?} {one_line:?}"
+    );
+    assert!(
+        wrapped.height() <= one_line.height() * 2 + 30,
+        "{wrapped:?} {one_line:?}"
+    );
+}
+
+// 改行の文字のあとの字は、次の行に描かれる。
+#[test]
+fn character_after_a_line_break_is_drawn_on_the_next_line() {
+    let one_line = ink_of(&horizontal(FRAME, "ああ"));
+
+    let two_lines = ink_of(&horizontal(FRAME, "あ\nあ"));
+
+    assert!(
+        two_lines.width() < one_line.width(),
+        "{two_lines:?} {one_line:?}"
+    );
+    assert!(
+        two_lines.height() >= one_line.height() + 15,
+        "{two_lines:?} {one_line:?}"
+    );
+}
+
+// 横書きの文字は、枠の高さを超えても、すべて描かれる（ADR 007）。
+#[test]
+fn horizontal_text_is_drawn_past_the_height_of_its_frame() {
+    let ink = ink_of(&horizontal(Frame::whole(20, 20, 50, 10), "ああああああ"));
+
+    assert!(ink.bottom >= 80, "{ink:?}");
+}
+
+// 右揃えの文字は枠の右に、中央揃えの文字は枠の中央に寄る。
+#[test]
+fn alignment_moves_the_line_inside_the_frame() {
+    let aligned = |align| {
+        ink_of(&with_format(horizontal(FRAME, "ああ"), |format| {
+            format.align = align
+        }))
+    };
+
+    let left = aligned(TextAlign::Left);
+    let center = aligned(TextAlign::Center);
+    let right = aligned(TextAlign::Right);
+
+    assert!(left.right <= 70, "{left:?}");
+    assert!(
+        (70..=90).contains(&center.left) && (110..=130).contains(&center.right),
+        "{center:?}"
+    );
+    assert!(
+        right.left >= 130 && (170..=184).contains(&right.right),
+        "{right:?}"
+    );
+}
+
+// 行の高さを200%にすると、2行目は、自動のときより下に描かれる。
+#[test]
+fn line_height_moves_the_second_line_down() {
+    let auto = ink_of(&horizontal(FRAME, "あ\nあ"));
+
+    let high = ink_of(&with_format(horizontal(FRAME, "あ\nあ"), |format| {
+        format.line_height = LineHeight::new(200).unwrap();
+    }));
+
+    assert!(high.bottom >= auto.bottom + 8, "{high:?} {auto:?}");
+}
+
+// 文字の間隔を100%にすると、2つ目の字は、フォントサイズの分だけ右に描かれる。
+#[test]
+fn letter_spacing_moves_the_next_character_away() {
+    let plain = ink_of(&horizontal(FRAME, "ああ"));
+
+    let spaced = ink_of(&with_format(horizontal(FRAME, "ああ"), |format| {
+        format.letter_spacing = LetterSpacing::new(100).unwrap();
+    }));
+
+    let moved = spaced.right - plain.right;
+    assert!((15..=25).contains(&moved), "{spaced:?} {plain:?}");
+}
+
+// 文字は、テキストオブジェクトの色で描かれる。
+#[test]
+fn text_is_drawn_in_its_color() {
+    let mut text = horizontal(FRAME, "■");
+    text.set_color(RgbColor::new(200, 30, 60));
+
+    let mut picture = Picture::of_object(&Object::Text(text), 1.);
+
+    let colored = picture.ink(|color| {
+        color[0].abs_diff(200) <= 3 && color[1].abs_diff(30) <= 3 && color[2].abs_diff(60) <= 3
+    });
+    assert!(colored.is_some());
+    assert!(picture.dark_ink().is_none());
+}
+
+// 影を付けると、文字の右下に、影の色で文字の形が描かれる。
+#[test]
+fn shadow_is_drawn_in_its_color_to_the_lower_right_of_the_text() {
+    for mode in [WritingMode::HorizontalTb, WritingMode::VerticalRl] {
+        let mut text = text_object(1, FRAME, 20, mode, "■");
+        text.set_shadow(TextShadow::new(
+            true,
+            ShadowOffset::new(100).unwrap(),
+            ShadowOffset::new(100).unwrap(),
+            ShadowBlur::new(0).unwrap(),
+            RgbColor::new(255, 0, 0),
+        ));
+        let mut picture = Picture::of_object(&Object::Text(text), 1.);
+
+        let letter = picture.dark_ink().unwrap();
+        let shadow = picture
+            .ink(|color| color[0] > 200 && color[1] < 60 && color[2] < 60)
+            .unwrap();
+
+        assert!(
+            (15..=25).contains(&(shadow.right - letter.right)),
+            "{mode:?} {shadow:?} {letter:?}"
+        );
+        assert!(
+            (15..=25).contains(&(shadow.bottom - letter.bottom)),
+            "{mode:?} {shadow:?} {letter:?}"
+        );
+    }
+}
+
+// 倍率を2にすると、文字は、位置も大きさも2倍に描かれる。
+#[test]
+fn text_is_drawn_at_the_given_scale() {
+    let text = horizontal(Frame::whole(20, 20, 70, 70), "ああ");
+    let small = ink_of(&text);
+
+    let large = Picture::of_object(&Object::Text(text), 2.)
+        .dark_ink()
+        .unwrap();
+
+    assert!(
+        (large.left - small.left * 2).abs() <= 4,
+        "{large:?} {small:?}"
+    );
+    assert!(
+        (large.top - small.top * 2).abs() <= 4,
+        "{large:?} {small:?}"
+    );
+    assert!(
+        (large.width() - small.width() * 2).abs() <= 4,
+        "{large:?} {small:?}"
+    );
+    assert!(
+        (large.height() - small.height() * 2).abs() <= 4,
+        "{large:?} {small:?}"
+    );
+}
+
+// 縦書きの文字は、枠の右上から、下へ並ぶ。
+#[test]
+fn vertical_text_starts_at_the_top_right_of_its_frame() {
+    let one = ink_of(&vertical("あ"));
+
+    let two = ink_of(&vertical("ああ"));
+
+    assert!(one.left >= 140 && one.right <= 182, "{one:?}");
+    assert!((18..=30).contains(&one.top) && one.bottom <= 45, "{one:?}");
+    assert!((two.left - one.left).abs() <= 1, "{two:?} {one:?}");
+    assert!(
+        (15..=25).contains(&(two.bottom - one.bottom)),
+        "{two:?} {one:?}"
+    );
+}
+
+// 縦書きで、改行の文字のあとの字は、左の列の一番上に描かれる。
+#[test]
+fn vertical_character_after_a_line_break_is_drawn_at_the_top_of_the_column_on_the_left() {
+    let one = ink_of(&vertical("あ"));
+
+    let two = ink_of(&vertical("あ\nあ"));
+
+    assert!(two.left <= one.left - 15, "{two:?} {one:?}");
+    assert!((two.bottom - one.bottom).abs() <= 1, "{two:?} {one:?}");
+    assert_eq!(two.right, one.right);
+}
+
+// 縦書きの文字は、枠の高さで、左の列に折り返す。高さが50pxの枠に、20pxの字を4つ入れると、2列になる。
+#[test]
+fn vertical_text_wraps_into_the_column_on_the_left_at_the_height_of_its_frame() {
+    let text = text_object(
+        1,
+        Frame::whole(20, 20, 160, 50),
+        20,
+        WritingMode::VerticalRl,
+        "ああああ",
+    );
+
+    let ink = ink_of(&text);
+
+    assert!(ink.bottom <= 72, "{ink:?}");
+    assert!(ink.width() >= 35, "{ink:?}");
+}
+
+// 縦書きのレイアウトは、列の数と、字の位置を返す。横書きのレイアウトは、返さない。
+#[test]
+fn layout_of_a_vertical_text_tells_its_columns() {
+    let resources = Resources::with_system_fonts();
+
+    let layout = resources.text_layout(&vertical("ああ\nあ"), 1.);
+    let geometry = layout.vertical().unwrap();
+
+    assert_eq!(geometry.column_count(), 2);
+    assert_eq!(geometry.column_ends(0), (0, 2));
+    assert_eq!(geometry.column_ends(1), (3, 4));
+    assert!((geometry.em() - 20.).abs() < 0.01);
+    assert!(
+        resources
+            .text_layout(&horizontal(FRAME, "ああ"), 1.)
+            .vertical()
+            .is_none()
+    );
+}
+
+// 横書きのレイアウトの高さは、行が増えると増える。縦書きのレイアウトの高さは、枠の高さである。
+#[test]
+fn layout_of_a_horizontal_text_is_as_high_as_its_lines() {
+    let resources = Resources::with_system_fonts();
+
+    let one = resources.text_layout(&horizontal(FRAME, "あ"), 1.).height();
+    let two = resources
+        .text_layout(&horizontal(FRAME, "あ\nあ"), 1.)
+        .height();
+    let scaled = resources.text_layout(&horizontal(FRAME, "あ"), 2.).height();
+
+    assert!(one >= 20. && one <= 45., "{one}");
+    assert!((two - one * 2.).abs() <= 2., "{two} {one}");
+    assert!((scaled - one * 2.).abs() <= 2., "{scaled} {one}");
+    assert!((resources.text_layout(&vertical("あ"), 1.).height() - 160.).abs() < 0.01);
+}
+
+// 機械にないフォントの文字は、既定のフォントで描かれ、リソースは、そのフォントの名前を覚える。フォントを選んでいない文字では、何も覚えない。
+#[test]
+fn missing_font_is_drawn_with_the_default_font_and_its_name_is_reported() {
+    let resources = Resources::with_system_fonts();
+    let plain = horizontal(FRAME, "あ");
+    let mut named = plain.clone();
+    named.set_font_family(Some("No Such Font 4d1f".to_owned()));
+    let mut picture = Picture::new(200, 200);
+
+    picture.draw_object(&Object::Text(plain.clone()), 1., &resources);
+    assert_eq!(resources.missing_fonts(), [""; 0]);
+    let default_ink = picture.dark_ink().unwrap();
+    let mut picture = Picture::new(200, 200);
+    picture.draw_object(&Object::Text(named), 1., &resources);
+
+    assert_eq!(resources.missing_fonts(), ["No Such Font 4d1f"]);
+    assert_eq!(picture.dark_ink().unwrap(), default_ink);
+}

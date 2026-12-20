@@ -1,0 +1,30 @@
+[package]
+name = "sss-zine-render"
+description = "Draws the base sheet and the objects of sss-zine on a Skia canvas"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+# Lets the bitmap of a heavy drawing object live on the GPU of the canvas (ADR 015).
+# An app that hands a GPU canvas to this crate turns it on. sss-zine-ui does.
+# Do not test this crate alone with it. Freya has no prebuilt Skia with only this feature.
+gpu = ["freya-skia-safe/ganesh"]
+# Counts how many times the SVG of a drawing object is read and its bitmap is drawn,
+# and gives the counts to the tests of the screen. The app is built without it.
+testing = []
+
+[dependencies]
+# The same Skia as Freya uses, so that an app has only one Skia (ADR 022).
+# `webp` is not used here. With it, the features are those of a prebuilt Skia of Freya
+# without a GPU, and this crate builds alone without compiling Skia.
+freya-skia-safe = { version = "0.104.0", features = ["textlayout", "svg", "webp"] }
+sss-zine-document = { path = "../sss-zine-document" }
+
+[dev-dependencies]
+# The tests make the PNG files of their images with it.
+image = { version = "0.25.10", default-features = false, features = ["png"] }
+
+[lints]
+workspace = true
