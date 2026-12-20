@@ -17,7 +17,7 @@ use super::saving::FakeDialog;
 use super::selection::click_item;
 use super::sheet_view::show_sheet_with_dialogs;
 use super::sheet_view::{Area, area_of, sheet_area, toolbar_area};
-use super::size_fields::{ROW_HEIGHT, height_name, is_inside, toolbar_label, width_name};
+use super::size_fields::{ROW_HEIGHT, is_inside, toolbar_label, width_name};
 use super::text::click;
 use super::waiting::{settle, shown_label_area, wait_until};
 use super::zooming::press_with_shortcut_key;
@@ -191,9 +191,9 @@ fn ink_box(picture: &Picture) -> (f32, f32, f32, f32) {
     picture.box_of(INK).expect("missing the ink of the text")
 }
 
-// ツールバーの大きさの欄の右の端に、反転のトグルが2段で並ぶ。上の段の「左右反転」は「°」より右に、下の段の「上下反転」は「縦横比固定」より右にある。2つの左の端はそろい、ツールバーに収まる。日本語と英語で確かめる。
+// 反転のトグルは、ツールバーの大きさの欄の上の段で、「°」より右に、「左右反転」「上下反転」の順に横に並ぶ。2つの上の端はそろい、下の段の「縦横比固定」より上にあり、ツールバーに収まる。日本語と英語で確かめる。
 #[test]
-fn flip_toggles_sit_at_the_right_end_of_the_size_block_in_two_rows() {
+fn flip_toggles_sit_side_by_side_in_the_first_row() {
     in_each_language(|| {
         let dir = TempDir::new().unwrap();
         let file = quarter_file(&dir, Kind::Image, "");
@@ -208,35 +208,26 @@ fn flip_toggles_sit_at_the_right_end_of_the_size_block_in_two_rows() {
             .expect("missing the keep ratio check box")
             .area;
         let width = input(&runner, width_name()).area;
-        let height = input(&runner, height_name()).area;
 
         assert!(
             degree.right() <= horizontal.left,
             "{degree:?} {horizontal:?}"
         );
         assert!(
-            keep_ratio.right() <= vertical.left,
-            "{keep_ratio:?} {vertical:?}"
-        );
-        assert_eq!(
-            horizontal.left, vertical.left,
+            horizontal.right() <= vertical.left,
             "{horizontal:?} {vertical:?}"
         );
-        assert!(
-            horizontal.bottom() <= vertical.top + 1.,
-            "{horizontal:?} {vertical:?}"
-        );
-        let (_, middle) = horizontal.center();
-        assert!(
-            width.top <= middle && middle <= width.bottom(),
-            "{width:?} {horizontal:?}"
-        );
-        let (_, middle) = vertical.center();
-        assert!(
-            height.top <= middle && middle <= height.bottom(),
-            "{height:?} {vertical:?}"
-        );
+        assert_eq!(horizontal.top, vertical.top, "{horizontal:?} {vertical:?}");
         for area in [horizontal, vertical] {
+            let (_, middle) = area.center();
+            assert!(
+                width.top <= middle && middle <= width.bottom(),
+                "{width:?} {area:?}"
+            );
+            assert!(
+                area.bottom() <= keep_ratio.top + 1.,
+                "{area:?} {keep_ratio:?}"
+            );
             assert!(is_inside(toolbar, area), "{toolbar:?} {area:?}");
             assert!(area.height <= ROW_HEIGHT, "{area:?}");
         }
