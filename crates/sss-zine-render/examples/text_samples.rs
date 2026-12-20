@@ -73,6 +73,13 @@ impl Sample {
         Self { scale, ..self }
     }
 
+    fn vertical(self) -> Self {
+        Self {
+            mode: WritingMode::VerticalRl,
+            ..self
+        }
+    }
+
     fn font(self, family: &'static str) -> Self {
         Self {
             font_family: Some(family),
@@ -187,8 +194,51 @@ fn samples() -> Vec<Sample> {
             "url_and_numbers",
             "See https://example.com/path/to/a-long/file-name.html (about 1,000,000 files, 3.14% of them) and [more] e-mail@example.com.",
         ),
+        Sample::new(
+            "line_start_small_kana",
+            "一二三四五六七八九十一二三四五六七八っ九十一二三四五六七八九十一二三四五六ー七八九十一二三四五六七八九十一二三四ゃ五",
+        ),
+        Sample::new(
+            "line_start_run_of_marks",
+            "一二三四五六七八九十一二三四五六七八」。九十一二三四五六七八九十一二三四五六！？七八九十一二三四五六七八九十一二…」八",
+        ),
+        Sample::new("spacing_center", MIXED)
+            .align(TextAlign::Center)
+            .format(|format| format.letter_spacing = spacing(20)),
+        Sample::new("spacing_right", MIXED)
+            .align(TextAlign::Right)
+            .format(|format| format.letter_spacing = spacing(20)),
+        Sample::new("spacing_justify", MIXED)
+            .align(TextAlign::Justify)
+            .format(|format| format.letter_spacing = spacing(20)),
+        Sample::new("spacing_narrow_right", MIXED)
+            .align(TextAlign::Right)
+            .format(|format| format.letter_spacing = spacing(-10)),
         Sample::new("scale_double", MIXED).size(12).scale(2.),
         Sample::new("scale_half", MIXED).size(48).scale(0.5),
+        Sample::new(
+            "vertical_start_full_stop",
+            "あいうえお。かきくけこ、さしすせそ",
+        )
+        .vertical(),
+        Sample::new(
+            "vertical_start_bracket",
+            "あいう「え」かきくけ（こ）さしすせそ",
+        )
+        .vertical(),
+        Sample::new(
+            "vertical_start_small_kana",
+            "あいうえおっかきくけこーさしすせそ",
+        )
+        .vertical(),
+        Sample::new(
+            "vertical_end_bracket",
+            "あいうえ「お」かきく『け』こさしすせそ",
+        )
+        .vertical(),
+        Sample::new("vertical_paragraph", JAPANESE)
+            .size(16)
+            .vertical(),
         Sample {
             mode: WritingMode::VerticalRl,
             ..Sample::new(
