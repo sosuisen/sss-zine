@@ -8,7 +8,7 @@ use super::language::{in_each_language, tr};
 use super::object_opacity::{Color, opened, rendered, zine};
 use super::rotated_objects::Picture;
 use super::saving::FakeDialog;
-use super::selection::frame_areas;
+use super::selection::{click_item, frame_areas};
 use super::sheet_view::{Area, assert_near, label_area, sheet_area, show_sheet, toolbar_area};
 use super::text::{click, labelled_areas, text_areas};
 
@@ -384,5 +384,32 @@ fn typed_characters_are_drawn_vertically_after_the_text_is_deselected() {
     let first = screen_ink(&mut runner, (250., 0., 350., 32.)).expect("no ink in the first cell");
     let second =
         screen_ink(&mut runner, (250., 32., 350., 64.)).expect("no ink in the second cell");
+    assert!(second.top > first.bottom, "{first:?} {second:?}");
+}
+
+fn selected(text: &str, extra: &str) -> (TempDir, TestingRunner) {
+    let dir = TempDir::new().unwrap();
+    let file = vertical_file(&dir, text, extra);
+    let mut runner = opened(&dir, file, &FakeDialog::default());
+    click_item(&mut runner, 0);
+    (dir, runner)
+}
+
+fn sheet_cell(index: f32) -> (f32, f32, f32, f32) {
+    (
+        frame_right() - FONT_SIZE * 2.,
+        frame_top() + FONT_SIZE * index,
+        frame_right(),
+        frame_top() + FONT_SIZE * (index + 1.),
+    )
+}
+
+// 選択した縦書きのテキストも、縦書きで描かれる。2字目は1字目の下に来る。
+#[test]
+fn selected_vertical_text_is_drawn_vertically() {
+    let (_dir, mut runner) = selected("一二", "");
+
+    let first = screen_ink(&mut runner, sheet_cell(0.)).expect("no ink in the first cell");
+    let second = screen_ink(&mut runner, sheet_cell(1.)).expect("no ink in the second cell");
     assert!(second.top > first.bottom, "{first:?} {second:?}");
 }
