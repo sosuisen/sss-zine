@@ -344,16 +344,17 @@ pub(super) fn screen_box(
     let sheet = sheet_area(runner);
     let scale = sheet.width / 600.;
     let picture = rendered(runner);
-    let display = picture.width() as f32 / WINDOW.0;
     let (left, top, right, bottom) = region;
     let points: Vec<(f32, f32)> = (top as u32..bottom as u32)
         .flat_map(|y| (left as u32..right as u32).map(move |x| (x as f32, y as f32)))
         .filter(|(x, y)| {
-            let pixel = picture.get_pixel(
-                ((sheet.left + x * scale) * display) as u32,
-                ((sheet.top + y * scale) * display) as u32,
+            let at = (
+                (sheet.left + x * scale) as u32,
+                (sheet.top + y * scale) as u32,
             );
-            is_wanted(pixel.0)
+            picture
+                .get_pixel_checked(at.0, at.1)
+                .is_some_and(|pixel| is_wanted(pixel.0))
         })
         .collect();
     (!points.is_empty()).then(|| Ink {
