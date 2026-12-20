@@ -1,15 +1,16 @@
+use std::num::NonZeroU32;
+
 use crate::object::Flip;
 use crate::{
-    BlendMode, LetterSpacing, LineHeight, ObjectId, Opacity, RgbColor, Rotation, TextAlign,
-    WritingMode, resize::Frame, text_format::TextFormat, text_shadow::TextShadow,
+    BlendMode, FontSize, LetterSpacing, LineHeight, ObjectId, Opacity, RgbColor, Rotation,
+    TextAlign, WritingMode, frame::Frame, text_format::TextFormat, text_shadow::TextShadow,
 };
 
 /// A text on the sheet.
 ///
 /// It is a frame with a width and a height. The characters wrap at the width of the frame,
 /// and all of them are shown. The height of the frame does not change how they are shown.
-/// It is made by [`Event::AddTextPressed`](crate::Event::AddTextPressed) and
-/// [`Event::AddVerticalTextPressed`](crate::Event::AddVerticalTextPressed).
+/// The app makes it when the artist adds a horizontal text or a vertical text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TextObject {
     pub(crate) id: ObjectId,
@@ -29,6 +30,34 @@ pub struct TextObject {
 }
 
 impl TextObject {
+    /// Makes a text without characters, in the default font and in black.
+    ///
+    /// It has the default format and the default shadow. It covers what is under it fully,
+    /// is not turned and is not mirrored. `font_size` is in pixels of the sheet.
+    pub fn new(
+        id: ObjectId,
+        frame: Frame,
+        font_size: NonZeroU32,
+        writing_mode: WritingMode,
+    ) -> Self {
+        Self {
+            id,
+            text: String::new(),
+            font_size: font_size.get(),
+            font_family: None,
+            color: RgbColor::BLACK,
+            format: TextFormat::default(),
+            shadow: TextShadow::default(),
+            frame,
+            opacity: Opacity::FULL,
+            blend: BlendMode::Normal,
+            rotation: Rotation::ZERO,
+            visible: true,
+            flip: Flip::default(),
+            writing_mode,
+        }
+    }
+
     /// Returns the identity of the text.
     pub fn id(&self) -> ObjectId {
         self.id
@@ -39,9 +68,19 @@ impl TextObject {
         &self.text
     }
 
+    /// Sets the characters of the text.
+    pub fn set_text(&mut self, text: String) {
+        self.text = text;
+    }
+
     /// Returns the size of the font in pixels of the sheet.
     pub fn font_size(&self) -> u32 {
         self.font_size
+    }
+
+    /// Sets the size of the font.
+    pub fn set_font_size(&mut self, size: FontSize) {
+        self.font_size = size.get();
     }
 
     /// Returns the name of the font family, or [`None`] for the default font.
@@ -51,9 +90,29 @@ impl TextObject {
         self.font_family.as_deref()
     }
 
+    /// Sets the name of the font family. [`None`] is the default font.
+    pub fn set_font_family(&mut self, family: Option<String>) {
+        self.font_family = family;
+    }
+
     /// Returns the color of the characters.
     pub fn color(&self) -> RgbColor {
         self.color
+    }
+
+    /// Sets the color of the characters.
+    pub fn set_color(&mut self, color: RgbColor) {
+        self.color = color;
+    }
+
+    /// Returns the format of the characters.
+    pub fn format(&self) -> TextFormat {
+        self.format
+    }
+
+    /// Sets the format of the characters.
+    pub fn set_format(&mut self, format: TextFormat) {
+        self.format = format;
     }
 
     /// Returns whether the characters are bold.
@@ -79,6 +138,11 @@ impl TextObject {
     /// Returns the shadow under the characters.
     pub fn shadow(&self) -> TextShadow {
         self.shadow
+    }
+
+    /// Sets the shadow under the characters.
+    pub fn set_shadow(&mut self, shadow: TextShadow) {
+        self.shadow = shadow;
     }
 
     /// Returns the space between the characters.
@@ -115,11 +179,18 @@ impl TextObject {
         self.frame.y.pixels()
     }
 
-    pub(crate) fn frame(&self) -> Frame {
+    /// Returns the angle of the text.
+    pub fn rotation(&self) -> Rotation {
+        self.rotation
+    }
+
+    /// Returns the frame of the text.
+    pub fn frame(&self) -> Frame {
         self.frame
     }
 
-    pub(crate) fn set_frame(&mut self, frame: Frame) {
+    /// Sets the frame of the text.
+    pub fn set_frame(&mut self, frame: Frame) {
         self.frame = frame;
     }
 }

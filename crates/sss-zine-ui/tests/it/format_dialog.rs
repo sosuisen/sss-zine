@@ -7,7 +7,7 @@ use std::{
 use accesskit::{Action, ActionRequest, NodeId, Toggled, TreeId, TreeUpdate};
 use freya_testing::prelude::*;
 use image::{Rgb, RgbImage};
-use sss_zine_core::{MAX_SAVE_FILE_SIZE, TextAlign, read_zine};
+use sss_zine_document::{MAX_SAVE_FILE_SIZE, TextAlign, read_zine};
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 

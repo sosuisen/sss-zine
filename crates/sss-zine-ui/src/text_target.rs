@@ -1,6 +1,7 @@
 use freya::prelude::*;
-use sss_zine_core::{ObjectId, Selection, TextSelectedEvent};
+use sss_zine_core::{Selection, TextSelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
+use sss_zine_document::ObjectId;
 
 #[derive(Clone, Copy)]
 pub(crate) struct TextTarget {

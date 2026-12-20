@@ -7,7 +7,7 @@ use std::{
 use drawing_function_api::{Argument, Value};
 use freya::prelude::{AccessibilityRole, Platform};
 use freya_testing::prelude::*;
-use sss_zine_core::{MAX_SAVE_FILE_SIZE, read_zine};
+use sss_zine_document::{MAX_SAVE_FILE_SIZE, read_zine};
 use sss_zine_ui::{AppExit, MenuBar, MenuCommand};
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};

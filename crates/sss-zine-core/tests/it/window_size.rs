@@ -1,4 +1,5 @@
-use sss_zine_core::{Effect, Event, FileEffect, Model, RgbColor, WindowSize, WindowSizeError};
+use sss_zine_core::{Effect, Event, FileEffect, Model, WindowSize, WindowSizeError};
+use sss_zine_document::RgbColor;
 
 use super::images::model_with_sheet;
 use super::saving::written;

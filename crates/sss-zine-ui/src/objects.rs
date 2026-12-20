@@ -6,8 +6,9 @@ use freya::{
     i18n::t,
     prelude::*,
 };
-use sss_zine_core::{
-    BackgroundImage, DrawingObject, ImageObject, Object, ObjectId, ResizeHandle, Rotation, Sheet,
+use sss_zine_core::{ObjectGeometry, ResizeHandle};
+use sss_zine_document::{
+    BackgroundImage, DrawingObject, ImageObject, Object, ObjectId, Rotation, Sheet,
     TextAlign as CoreAlign, TextObject, TextShadow as CoreShadow, WritingMode,
 };
 

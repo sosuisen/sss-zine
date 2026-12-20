@@ -24,7 +24,7 @@ use skia_safe::{
         helpers::{ResourceKind, identify_resource_kind},
     },
 };
-use sss_zine_core::{DrawingObject, Object, ObjectId, Sheet};
+use sss_zine_document::{DrawingObject, Object, ObjectId, Sheet};
 
 const SCREEN_MAX_PIXELS: f32 = 2048. * 2048.;
 const LIGHT_AMOUNT: u32 = 500;

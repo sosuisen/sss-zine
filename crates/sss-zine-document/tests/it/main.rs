@@ -1,0 +1,16 @@
+//! The integration tests of the document.
+
+mod background_image_file;
+mod blend;
+mod flipping;
+mod font_size;
+mod opacity;
+mod reading;
+mod rgb_color;
+mod rotation;
+mod sheet_size;
+mod support;
+mod text_shadow;
+mod text_spacing;
+mod vertical_text;
+mod visibility;

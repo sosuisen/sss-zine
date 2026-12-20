@@ -1,6 +1,7 @@
 use freya::{i18n::t, prelude::*};
-use sss_zine_core::{Event as ModelEvent, ImageSelectedEvent, Model, Object, SelectedEvent};
+use sss_zine_core::{Event as ModelEvent, ImageSelectedEvent, Model, SelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
+use sss_zine_document::Object;
 
 use crate::{
     FileDialogs, NewSheet,

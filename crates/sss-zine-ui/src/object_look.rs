@@ -15,7 +15,8 @@ use freya_core::{
     node_id::NodeId,
     tree::DiffModifies,
 };
-use sss_zine_core::{BlendMode, Object, Opacity, Rotation, SheetSize};
+use sss_zine_core::ObjectGeometry;
+use sss_zine_document::{BlendMode, Object, Opacity, Rotation, SheetSize};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) struct Look {

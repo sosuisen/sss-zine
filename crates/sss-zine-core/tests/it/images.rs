@@ -1,7 +1,8 @@
 use std::{io::Cursor, path::PathBuf};
 
 use image::{DynamicImage, ImageFormat, RgbImage, RgbaImage};
-use sss_zine_core::{Effect, Event, FileEffect, ImageObject, Model, Object, Selection, SheetSize};
+use sss_zine_core::{Effect, Event, FileEffect, Model, Selection};
+use sss_zine_document::{ImageObject, Object, SheetSize};
 
 pub(super) struct ImageFile {
     pub(super) path: PathBuf,

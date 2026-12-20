@@ -15,7 +15,8 @@ pub enum TextAlign {
 }
 
 impl TextAlign {
-    pub(crate) fn name(self) -> &'static str {
+    /// Returns the name of the alignment in the files: `left`, `center`, `right` or `justify`.
+    pub fn name(self) -> &'static str {
         match self {
             Self::Left => "left",
             Self::Center => "center",
@@ -24,7 +25,10 @@ impl TextAlign {
         }
     }
 
-    pub(crate) fn from_name(name: &str) -> Option<Self> {
+    /// Returns the alignment that has the name, as [`TextAlign::name`] gives it.
+    ///
+    /// Returns [`None`] when no alignment has the name.
+    pub fn from_name(name: &str) -> Option<Self> {
         [Self::Left, Self::Center, Self::Right, Self::Justify]
             .into_iter()
             .find(|align| align.name() == name)
@@ -57,11 +61,17 @@ impl WritingMode {
     }
 }
 
+/// The look of the characters of a text object, except for the font and the color.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub(crate) struct TextFormat {
-    pub(crate) bold: bool,
-    pub(crate) italic: bool,
-    pub(crate) align: TextAlign,
-    pub(crate) letter_spacing: LetterSpacing,
-    pub(crate) line_height: LineHeight,
+pub struct TextFormat {
+    /// Whether the characters are bold.
+    pub bold: bool,
+    /// Whether the characters are italic.
+    pub italic: bool,
+    /// How the lines sit between the left and the right sides of the frame.
+    pub align: TextAlign,
+    /// The space between the characters.
+    pub letter_spacing: LetterSpacing,
+    /// The height of the lines.
+    pub line_height: LineHeight,
 }

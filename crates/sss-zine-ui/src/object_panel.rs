@@ -6,11 +6,9 @@ use freya::{
     i18n::t,
     prelude::*,
 };
-use sss_zine_core::{
-    BlendMode, DropSide, Event as ModelEvent, ImageObject, Model, Object, ObjectId, Opacity,
-    SelectedEvent, Sheet, TextObject, Zoom,
-};
+use sss_zine_core::{DropSide, Event as ModelEvent, Model, SelectedEvent, SheetOrder, Zoom};
 use sss_zine_dispatcher::{Dispatcher, Store};
+use sss_zine_document::{BlendMode, ImageObject, Object, ObjectId, Opacity, Sheet, TextObject};
 
 use crate::{
     Clock, FileDialogs,

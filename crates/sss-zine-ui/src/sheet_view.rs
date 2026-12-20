@@ -1,10 +1,11 @@
 use color_picker::ColorFocuses;
 use freya::{i18n::t, prelude::*};
 use sss_zine_core::{
-    DrawingObject, DrawingSelectedEvent, Event as ModelEvent, ImageSelectedEvent, Model, Object,
-    ObjectId, ResizeHandle, SelectedEvent, Selection, Sheet, SheetSize, TextSelectedEvent, Zoom,
+    DrawingSelectedEvent, Event as ModelEvent, ImageSelectedEvent, Model, ObjectGeometry,
+    ResizeHandle, SelectedEvent, Selection, TextSelectedEvent, Zoom,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
+use sss_zine_document::{DrawingObject, Object, ObjectId, Sheet, SheetSize};
 
 use crate::{
     Clock, FileDialogs, FontFamilies, NewSheet, OpenMenus,

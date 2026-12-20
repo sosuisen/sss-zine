@@ -53,7 +53,10 @@ impl RgbColor {
         Self::from_hex(&format!("#{digits}")).ok_or(RgbColorError)
     }
 
-    pub(crate) fn from_hex(text: &str) -> Option<Self> {
+    /// Makes a color from a code as [`RgbColor::to_hex`] gives it: a hash and six hex digits.
+    ///
+    /// Letters can be in any case. Returns [`None`] for any other text.
+    pub fn from_hex(text: &str) -> Option<Self> {
         let digits = text.strip_prefix('#')?;
         if digits.len() != 6 || !digits.bytes().all(|byte| byte.is_ascii_hexdigit()) {
             return None;

@@ -1,4 +1,5 @@
-use sss_zine_core::{Model, ResizeHandle, Rotation, SelectedEvent};
+use sss_zine_core::{Model, ObjectGeometry, ResizeHandle, SelectedEvent};
+use sss_zine_document::Rotation;
 
 use super::drawing_file::model_with_a_drawing;
 use super::images::model_with_sheet;

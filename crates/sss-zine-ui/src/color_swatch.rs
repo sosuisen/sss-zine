@@ -2,7 +2,7 @@ use std::hash::Hash;
 
 use color_picker::ColorPanel;
 use freya::prelude::*;
-use sss_zine_core::RgbColor;
+use sss_zine_document::RgbColor;
 
 use crate::{
     language::color_picker_texts,

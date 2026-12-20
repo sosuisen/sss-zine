@@ -1,8 +1,9 @@
 use drawing_function_api::FrameSize;
 use sss_zine_core::{
-    DrawingSelectedEvent, ImageSelectedEvent, Model, ResizeHandle, Rotation, SelectedEvent,
+    DrawingSelectedEvent, ImageSelectedEvent, Model, ObjectGeometry, ResizeHandle, SelectedEvent,
     TextSelectedEvent,
 };
+use sss_zine_document::Rotation;
 
 use super::drawing_file::model_with_a_drawing;
 use super::drawing_resizing::frames_of_draws;

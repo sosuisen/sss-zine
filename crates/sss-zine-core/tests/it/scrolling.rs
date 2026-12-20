@@ -1,4 +1,5 @@
-use sss_zine_core::{Event, Model, ScrollAxis, ScrollBar, SheetSize, Zoom};
+use sss_zine_core::{Event, Model, ScrollAxis, ScrollBar, Zoom};
+use sss_zine_document::SheetSize;
 
 fn zoomed_model(view: (f32, f32)) -> Model {
     let mut model = Model::new(None);

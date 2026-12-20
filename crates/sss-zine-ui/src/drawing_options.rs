@@ -1,11 +1,9 @@
 use color_picker::{ColorPanel, is_field_key, use_shown_text};
 use drawing_function_api::{ChoiceItem, Field, FieldType, Localized, Value, localized_text};
 use freya::{i18n::t, prelude::*};
-use sss_zine_core::{
-    DrawFailure, DrawingObject, DrawingPanel, DrawingSelectedEvent, Model, ObjectId, RgbColor,
-    Selection,
-};
+use sss_zine_core::{DrawFailure, DrawingPanel, DrawingSelectedEvent, Model, Selection};
 use sss_zine_dispatcher::{Dispatcher, Store};
+use sss_zine_document::{DrawingObject, ObjectId, RgbColor};
 
 use crate::{
     FileDialogs,

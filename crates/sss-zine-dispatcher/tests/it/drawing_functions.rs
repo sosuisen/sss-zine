@@ -1,8 +1,9 @@
 use std::fs;
 
 use drawing_function_api::{Argument, Value};
-use sss_zine_core::{DrawingSelectedEvent, Event, Object, SheetSize};
+use sss_zine_core::{DrawingSelectedEvent, Event};
 use sss_zine_dispatcher::Dispatcher;
+use sss_zine_document::{Object, SheetSize};
 use sss_zine_infra::Infra;
 use tempfile::TempDir;
 

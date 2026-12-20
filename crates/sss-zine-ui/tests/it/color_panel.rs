@@ -1,6 +1,6 @@
 use freya::prelude::Platform;
 use freya_testing::prelude::*;
-use sss_zine_core::RgbColor;
+use sss_zine_document::RgbColor;
 use tempfile::TempDir;
 
 use super::format_dialog::{drag, show_with_text};

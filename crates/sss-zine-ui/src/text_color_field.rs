@@ -1,6 +1,7 @@
 use freya::{i18n::t, prelude::*};
-use sss_zine_core::{ObjectId, RgbColor, TextSelectedEvent};
+use sss_zine_core::TextSelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
+use sss_zine_document::{ObjectId, RgbColor};
 
 use crate::{
     color_code::color_code_field,

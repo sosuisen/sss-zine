@@ -1,6 +1,6 @@
 [package]
 name = "sss-zine-core"
-description = "The model of sss-zine: base sheets, objects, and the file format"
+description = "The model of sss-zine: the state of the app, events, effects, and settings"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,11 +8,13 @@ repository.workspace = true
 
 [dependencies]
 drawing-function-api = { path = "../../drawing-function/drawing-function-api" }
-# Only PNG and JPEG are read. Other formats are refused.
-image = { version = "0.25.10", default-features = false, features = ["png", "jpeg"] }
 serde = { version = "1.0.230", features = ["derive"] }
-# The float arguments of drawings are read back exactly.
-serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
+serde_json = "1.0.157"
+sss-zine-document = { path = "../sss-zine-document" }
+
+[dev-dependencies]
+# The tests make image files and save files with them. sss-zine-document uses the same versions.
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg"] }
 zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [lints]

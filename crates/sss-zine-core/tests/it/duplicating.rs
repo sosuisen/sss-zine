@@ -2,10 +2,8 @@ use std::collections::HashSet;
 
 use drawing_function_api::{FieldType, UsageInfo};
 use serde_json::{Value, json};
-use sss_zine_core::{
-    DrawingPanel, Effect, Event, FileEffect, MAX_SAVE_FILE_SIZE, Model, ObjectId, Selection,
-    read_zine,
-};
+use sss_zine_core::{DrawingPanel, Effect, Event, FileEffect, Model, Selection};
+use sss_zine_document::{MAX_SAVE_FILE_SIZE, ObjectId, read_zine};
 
 use super::drawing::{STAR, field, model_with_functions, svg};
 use super::drawing_file::open;
@@ -77,7 +75,7 @@ fn ids(model: &Model) -> Vec<ObjectId> {
         .unwrap()
         .objects()
         .iter()
-        .map(sss_zine_core::Object::id)
+        .map(sss_zine_document::Object::id)
         .collect()
 }
 

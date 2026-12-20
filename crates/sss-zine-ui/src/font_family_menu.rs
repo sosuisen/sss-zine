@@ -1,6 +1,7 @@
 use freya::{i18n::t, prelude::*};
-use sss_zine_core::{ObjectId, TextSelectedEvent};
+use sss_zine_core::TextSelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
+use sss_zine_document::ObjectId;
 
 use crate::{
     CONTROL_BORDER_COLOR, FontFamilies, PressedInside, sample_width::line_sample_space,

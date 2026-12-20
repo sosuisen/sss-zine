@@ -1,7 +1,6 @@
 use serde_json::{Value, json};
-use sss_zine_core::{
-    Event, MAX_SAVE_FILE_SIZE, Model, Opacity, ReadZineError, SelectedEvent, read_zine,
-};
+use sss_zine_core::{Event, Model, SelectedEvent};
+use sss_zine_document::{MAX_SAVE_FILE_SIZE, Opacity, ReadZineError, read_zine};
 
 use super::drawing::click_drawing;
 use super::drawing::svg;
@@ -45,33 +44,6 @@ fn opacities(model: &Model) -> Vec<u32> {
         .collect()
 }
 
-// 不透明度は、入力欄の文字列から作られる。0と100も、不透明度になる。全角の数字も読む。
-#[test]
-fn opacity_is_parsed_from_the_text_of_the_field() {
-    for (text, opacity) in [("50", 50), ("0", 0), ("100", 100), ("４０", 40)] {
-        assert_eq!(Opacity::parse(text).unwrap().get(), opacity, "{text:?}");
-    }
-}
-
-// 0から100までの整数でない文字列は、不透明度にならない。
-#[test]
-fn text_that_is_not_a_whole_number_from_0_to_100_is_not_an_opacity() {
-    for text in [
-        "",
-        " ",
-        "101",
-        "-1",
-        "1.5",
-        "50%",
-        " 5",
-        "5 ",
-        "abc",
-        "4294967296",
-    ] {
-        assert!(Opacity::parse(text).is_err(), "{text:?}");
-    }
-}
-
 // 新しい描画オブジェクト、画像、テキストオブジェクトの不透明度は、100%である。
 #[test]
 fn new_objects_are_fully_opaque() {
@@ -94,7 +66,7 @@ fn opacity_changes_only_on_the_selected_object() {
     set_opacity(&mut model, "75");
 
     assert_eq!(opacities(&model), [0, 40, 75]);
-    let selected = model.selected_object().map(sss_zine_core::Object::id);
+    let selected = model.selected_object().map(sss_zine_document::Object::id);
     assert_eq!(selected, Some(model.sheet().unwrap().objects()[2].id()));
 }
 

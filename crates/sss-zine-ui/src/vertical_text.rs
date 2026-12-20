@@ -16,7 +16,7 @@ use skia_safe::{
         TextStyle, paragraph::VisitorInfo,
     },
 };
-use sss_zine_core::{ObjectId, TextObject};
+use sss_zine_document::{ObjectId, TextObject};
 
 use crate::{
     objects::shadow_of,

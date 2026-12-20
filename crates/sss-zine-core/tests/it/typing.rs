@@ -1,4 +1,5 @@
-use sss_zine_core::{Event, Model, ObjectId, Selection, TextSelectedEvent};
+use sss_zine_core::{Event, Model, Selection, TextSelectedEvent};
+use sss_zine_document::ObjectId;
 
 use super::images::{drop_at, model_with_sheet, png};
 use super::saving::written;
