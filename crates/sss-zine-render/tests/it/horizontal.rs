@@ -291,3 +291,11 @@ fn full_stop_does_not_start_a_line_and_takes_the_character_before_it_along() {
 
     assert_eq!(lines, [(0, 2), (2, 5), (5, 6)]);
 }
+
+// 開きかっこは、行の末尾に残らない。行の末尾に来るはずの「「」は、次の行へ送られる。
+#[test]
+fn opening_bracket_does_not_end_a_line() {
+    let lines = lines_of(&text_in(60, "あい「うえ"));
+
+    assert_eq!(lines, [(0, 2), (2, 5)]);
+}
