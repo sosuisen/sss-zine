@@ -24,6 +24,8 @@ const TOGGLE_DISABLED_COLOR: (u8, u8, u8) = (140, 140, 140);
 const TEXT_BUTTON_BORDER_COLOR: (u8, u8, u8) = (150, 150, 150);
 
 const TOOLBAR_HEIGHT: f32 = 56.;
+const SIZE_ROW_HEIGHT: f32 = 19.;
+const SIZE_ROW_SPACING: f32 = 2.;
 const DIVIDER_HEIGHT: f32 = 24.;
 const DIVIDER_COLOR: (u8, u8, u8) = (120, 120, 120);
 
@@ -86,10 +88,7 @@ fn size_block(
     let selected = model.selected_object();
     let keeps_ratio = model.keeps_ratio();
     let (store, dispatcher, dialogs) = states;
-    let first_row = rect()
-        .horizontal()
-        .spacing(4.)
-        .cross_align(Alignment::Center)
+    let first_row = size_row()
         .child(SizeField::new(
             Side::Width,
             selected,
@@ -103,42 +102,53 @@ fn size_block(
             panel.angle_focus,
             (store, dispatcher),
         ));
-    let rows = rect().spacing(2.).child(first_row).child(
-        rect()
-            .horizontal()
-            .spacing(4.)
-            .cross_align(Alignment::Center)
-            .child(SizeField::new(
-                Side::Height,
-                selected,
-                panel.height_focus,
-                states,
-            ))
-            .child(check_box(
-                CheckBox {
-                    name: t!("keep-ratio"),
-                    focus: panel.keep_ratio_focus,
-                    is_on: keeps_ratio,
-                    is_enabled: selected.is_some_and(can_keep_ratio),
-                },
-                move || {
-                    send(
-                        store,
-                        dispatcher,
-                        dialogs,
-                        ModelEvent::KeepsRatioChosen(!keeps_ratio),
-                    );
-                },
-            ))
-            .child(original_size_button(selected, (store, dispatcher))),
-    );
+    let second_row = size_row()
+        .child(SizeField::new(
+            Side::Height,
+            selected,
+            panel.height_focus,
+            states,
+        ))
+        .child(check_box(
+            CheckBox {
+                name: t!("keep-ratio"),
+                focus: panel.keep_ratio_focus,
+                is_on: keeps_ratio,
+                is_enabled: selected.is_some_and(can_keep_ratio),
+            },
+            move || {
+                send(
+                    store,
+                    dispatcher,
+                    dialogs,
+                    ModelEvent::KeepsRatioChosen(!keeps_ratio),
+                );
+            },
+        ));
+    let buttons = rect()
+        .spacing(SIZE_ROW_SPACING)
+        .child(size_row().child(flip_toggles(selected, (store, dispatcher))))
+        .child(size_row().child(original_size_button(selected, (store, dispatcher))));
     rect()
         .horizontal()
         .cross_align(Alignment::Center)
-        .spacing(8.)
+        .spacing(4.)
         .font_size(SMALL_FONT_SIZE)
-        .child(rows)
-        .child(flip_toggles(selected, (store, dispatcher)))
+        .child(
+            rect()
+                .spacing(SIZE_ROW_SPACING)
+                .child(first_row)
+                .child(second_row),
+        )
+        .child(buttons)
+}
+
+fn size_row() -> Rect {
+    rect()
+        .horizontal()
+        .height(Size::px(SIZE_ROW_HEIGHT))
+        .spacing(4.)
+        .cross_align(Alignment::Center)
 }
 
 fn original_size_button(
@@ -193,6 +203,7 @@ fn flip_toggles(
         }
     };
     rect()
+        .horizontal()
         .spacing(2.)
         .child(toggle(
             (Icon::FlipHorizontally, t!("flip-horizontally")),
