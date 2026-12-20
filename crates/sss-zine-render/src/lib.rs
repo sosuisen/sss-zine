@@ -1,8 +1,29 @@
-//! Draws the base sheet and the objects of sss-zine on a Skia canvas (ADR 022).
+//! Draws the base sheet and the objects of sss-zine with Skia (ADR 022).
 //!
-//! [`draw_object`] draws one object, and [`draw_sheet`] draws a sheet with all its objects.
-//! Both take the values of `sss-zine-document` and a [`Resources`] value.
-//! The screen and the PNG export draw with the same functions, so they look the same.
+//! # For another app
+//!
+//! [`render_png`] is the entry point. Give it the path of a `.zine` file and a scale, and it
+//! returns a [`Rendered`] value: the bytes of the PNG, its width and height in pixels, and
+//! the names of the fonts that this machine does not have. A scale of 1 gives the pixel size
+//! of the sheet. For example, `render_png(Path::new("sample.zine"), 2.0)` returns a PNG that
+//! is twice as wide and twice as high as the sheet. It fails with a [`RenderError`].
+//!
+//! [`render_sheet_png`] does the same for a sheet that is already in memory.
+//!
+//! Both functions are safe to call on any thread. They need no plugin, because a drawing
+//! object is drawn from the SVG in the file. Depend on this crate and on `sss-zine-document`
+//! by path. An app that also uses Freya must use the same version of Freya as sss-zine,
+//! so that it has only one Skia.
+//!
+//! # For the screen of sss-zine
+//!
+//! [`draw_object`] draws one object on a Skia canvas, and [`draw_sheet`] draws a sheet with
+//! all its objects. Both take the values of `sss-zine-document` and a [`Resources`] value.
+//! The screen and the PNG draw with the same functions, so they look the same.
+//!
+//! These functions have a rule that the compiler does not check: the canvas must finish
+//! drawing before the [`Resources`] value is dropped. Another app should call [`render_png`],
+//! which keeps this rule by itself.
 //!
 //! This crate depends on Skia, but not on the GUI library.
 
