@@ -213,6 +213,14 @@ fn second_character_of_a_vertical_text_is_drawn_below_the_first() {
     assert!(whole.right <= frame_right(), "{whole:?}");
 }
 
+// 「一」だけの縦書きのテキストも、macOSの英語の環境の代わりのフォント（.PingFang UI SC）で描かれる。
+#[test]
+fn lone_vertical_one_is_drawn_in_the_fallback_font_of_macos() {
+    let picture = sheet_picture("一", r#", "font_family": ".PingFang UI SC""#);
+
+    inked(&picture, cell_rows(0.), "no ink in the first cell");
+}
+
 // 改行のあとの字は、1字目の左の列の一番上に描かれる。
 #[test]
 fn character_after_a_line_break_is_drawn_at_the_top_of_the_column_on_the_left() {
