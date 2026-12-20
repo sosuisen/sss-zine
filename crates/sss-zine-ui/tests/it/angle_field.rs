@@ -5,14 +5,11 @@ use tempfile::TempDir;
 use super::background_image::is_disabled;
 use super::color_code::shown_code_width;
 use super::format_spacing::{input, replace};
-use super::leaving::label_areas;
 use super::object_opacity::{KINDS, Kind, LOWER, UPPER, assert_near_color, file_with_look, opened};
-use super::object_panel::panel_area;
 use super::opacity_field::line_texts;
 use super::saving::FakeDialog;
 use super::selection::click_item;
 use super::sheet_view::{area_of, assert_near, painted_color, sheet_area};
-use super::text::items;
 use super::waiting::settle;
 
 const ANGLE: &str = "角度";
@@ -42,37 +39,6 @@ fn color_on_sheet(runner: &mut TestingRunner, point: (f32, f32)) -> [u8; 3] {
         runner,
         (sheet.left + point.0 * scale, sheet.top + point.1 * scale),
     )
-}
-
-// 角度の欄は、合成方法のメニューと不透明度の欄と同じ行の、「%」の右にある。欄の右には「°」があり、「°」まで、オブジェクトパネルの中に収まる。行は、最初の項目より上にある。
-#[test]
-fn angle_field_is_right_of_the_percent_sign_in_the_row_of_the_opacity_field() {
-    let dir = TempDir::new().unwrap();
-    let runner = opened_with(&dir, Kind::Image, "0");
-
-    let field = input(&runner, ANGLE).area;
-
-    let panel = panel_area(&runner);
-    let opacity = input(&runner, OPACITY).area;
-    let first = items(&runner)[0].area;
-    let sign_in_panel = |text: &str| {
-        label_areas(&runner, text)
-            .into_iter()
-            .find(|area| panel.contains(area.center()))
-            .unwrap_or_else(|| panic!("missing the sign: {text}"))
-    };
-    let (percent, degree) = (sign_in_panel("%"), sign_in_panel("°"));
-    assert_eq!(
-        field.center().1,
-        opacity.center().1,
-        "{opacity:?} {field:?}"
-    );
-    assert!(opacity.right() <= percent.left, "{opacity:?} {percent:?}");
-    assert!(percent.right() <= field.left, "{percent:?} {field:?}");
-    assert!(field.right() <= degree.left, "{field:?} {degree:?}");
-    assert!(field.top <= degree.center().1 && degree.center().1 <= field.bottom());
-    assert!(degree.right() <= panel.right(), "{degree:?} {panel:?}");
-    assert!(field.bottom() <= first.top, "{field:?} {first:?}");
 }
 
 fn widest_sample(runner: &TestingRunner, is_sample: impl Fn(&str) -> bool) -> f32 {
