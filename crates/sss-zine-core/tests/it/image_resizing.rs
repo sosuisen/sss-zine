@@ -194,6 +194,34 @@ fn corner_handle_of_a_thin_image_does_not_jump_when_grabbed() {
     assert_eq!(frames(&model), [(x, y, 100., 5.)]);
 }
 
+// 短いほうの辺が10pxより短い画像は、比を保つリサイズで辺のハンドルをつかんだまま動かさなければ、大きさが変わらない。縮める向きに引いても、ドラッグを始めたときの大きさより大きくならない。台紙の中央から外れた100px×5pxの画像の、右と下のハンドルで確かめる。
+#[test]
+fn side_handle_of_a_thin_image_does_not_jump_when_grabbed() {
+    let mut model = model_with_sheet();
+    drop_at(&mut model, &png("sample.png", 100, 5), 300., 200.);
+    let [frame @ (x, y, width, height)] = frames(&model)[..] else {
+        panic!("one image is on the sheet");
+    };
+    let cases = [
+        (
+            ResizeHandle::Right,
+            ((x + width) as f32, (y + height / 2.) as f32),
+        ),
+        (
+            ResizeHandle::Bottom,
+            ((x + width / 2.) as f32, (y + height) as f32),
+        ),
+    ];
+
+    for (handle, grabbed) in cases {
+        resize(&mut model, handle, grabbed, (100., 5.));
+        assert_eq!(frames(&model), [frame], "{handle:?} grabbed");
+
+        resize(&mut model, handle, (0., 0.), (100., 5.));
+        assert_eq!(frames(&model), [frame], "{handle:?} pulled in");
+    }
+}
+
 // リサイズした画像は、新しい位置と大きさで保存される。保存するPNGの画素は、元の200px×100pxのままである。読み解いた画像も、元の画素を持つ。
 #[test]
 fn resized_image_is_saved_at_its_new_size_with_the_original_pixels() {
