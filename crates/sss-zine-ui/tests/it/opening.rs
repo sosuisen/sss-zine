@@ -8,7 +8,8 @@ use freya_testing::prelude::*;
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
-use super::leaving::press_discard;
+use super::font_size::file_with_objects;
+use super::leaving::{has_question, press_discard};
 use super::saving::{FakeDialog, press_save, says_that_the_save_failed, show};
 use super::selection::{click_item, frame_areas};
 use super::sheet_view::has_sheet_size;
@@ -17,6 +18,7 @@ use super::sheet_view::{
     show_sheet_with_dialogs, start_opening, start_with_dialogs, toolbar_area, wait_for_color,
 };
 use super::text::{add_sample_text, click, items, press_add_text, text_areas};
+use super::waiting::{settle, wait_until};
 
 const OPEN: &str = "開く";
 const OPEN_SAVED: &str = "保存したファイルを開く";
@@ -560,4 +562,48 @@ fn drawing_of_the_opened_file_is_listed_and_can_be_selected() {
     assert_eq!(item.name, "shapes/star");
     assert!(item.is_selected);
     assert!(has_sheet_size(&runner, 300, 200));
+}
+
+fn file_with_a_text(dir: &Path, text: &str) -> PathBuf {
+    file_with_objects(
+        dir,
+        &format!(
+            r#"{{"type": "text", "x": 0, "y": 0, "width": 400, "height": 100, "font_size": 32, "text": "{text}"}}"#
+        ),
+    )
+}
+
+fn open_text(runner: &mut TestingRunner, first: char) {
+    press(runner, OPEN);
+    if has_question(runner) {
+        press_discard(runner);
+    }
+    wait_until(runner, "the text of the opened sheet", |runner| {
+        items(runner)
+            .iter()
+            .any(|item| item.name.starts_with(first))
+    });
+    settle(runner);
+}
+
+// 開いた台紙のテキストは、前の台紙の同じ位置に行数の違うテキストがあっても、自分の行数の高さになる。1行のテキストの台紙で、3行のテキストのファイルを開いて確かめる。
+#[test]
+fn text_of_the_opened_sheet_is_as_high_as_its_own_lines() {
+    let dir = TempDir::new().unwrap();
+    let (short_dir, long_dir) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let short = file_with_a_text(short_dir.path(), "短");
+    let long = file_with_a_text(long_dir.path(), r"長\n長\n長");
+    let other = TempDir::new().unwrap();
+    let expected = text_areas(&start_opening(other.path(), WINDOW, long.clone()))[0].height;
+    let dialog = FakeDialog::opening(short);
+    let mut runner = show_sheet_with_dialogs(dir.path(), WINDOW, (600, 400), 1., dialog.dialogs());
+    open_text(&mut runner, '短');
+    let one_line = text_areas(&runner)[0].height;
+    dialog.open(Some(long));
+
+    open_text(&mut runner, '長');
+
+    let height = text_areas(&runner)[0].height;
+    assert!(expected >= one_line * 2.5, "{expected} {one_line}");
+    assert!((height - expected).abs() <= 1., "{height} {expected}");
 }
