@@ -137,12 +137,7 @@ impl Component for SheetView {
                 is_open: is_menu_open,
             }))
             .child(work_area(
-                toolbar(
-                    model,
-                    (store, dispatcher, dialogs),
-                    self.new_sheet,
-                    panel.shape_menu,
-                ),
+                toolbar(model, (store, dispatcher, dialogs), self.new_sheet, panel),
                 sheet_area(view, model, sheet, &handles, &text_focuses),
                 object_panel(model, &handles, panel, store, dispatcher, dialogs),
                 self.options,
@@ -189,6 +184,8 @@ fn use_panel_state(
         list_fit: use_list_fit(),
         opacity_focus: use_a11y(),
         angle_focus: use_a11y(),
+        width_focus: use_a11y(),
+        height_focus: use_a11y(),
         blend_focus: use_a11y(),
     }
 }
@@ -323,6 +320,8 @@ fn use_selected_text_focus(
         || text_tools.color_focuses.is_any_focused()
         || panel.opacity_focus.is_focused()
         || panel.angle_focus.is_focused()
+        || panel.width_focus.is_focused()
+        || panel.height_focus.is_focused()
         || panel.blend_focus.is_focused();
     use_side_effect_with_deps(
         &(

@@ -3,7 +3,10 @@ use freya::{i18n::t, prelude::*};
 use sss_zine_core::{Object, ObjectId, Opacity, Rotation, SelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::sample_width::{FIELD_SIDE_PADDING, hidden_label, widest_sample_space};
+use crate::{
+    sample_width::{FIELD_SIDE_PADDING, hidden_label, widest_sample_space},
+    size_field::small_input_layout,
+};
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum LookValue {
@@ -24,6 +27,10 @@ impl LookValue {
             Self::Opacity => "%",
             Self::Angle => "°",
         }
+    }
+
+    fn is_in_toolbar(self) -> bool {
+        matches!(self, Self::Angle)
     }
 
     fn widest_samples(self) -> Vec<String> {
@@ -105,24 +112,29 @@ impl Component for LookField {
             }
             field.set(text);
         });
+        let mut input = Input::new(setter)
+            .a11y_id(focus)
+            .on_pre_key_down(is_field_key)
+            .enabled(is_selected)
+            .on_submit(move |_| focus.request_unfocus())
+            .width(Size::px(*width.read()));
+        let spacing = if value.is_in_toolbar() {
+            input = input.theme_layout(small_input_layout());
+            4.
+        } else {
+            8.
+        };
 
         rect()
             .horizontal()
-            .spacing(8.)
+            .spacing(spacing)
             .cross_align(Alignment::Center)
             .a11y_role(AccessibilityRole::Group)
             .a11y_alt(value.name())
             .child(
                 rect()
                     .child(widest_sample_space(width, FIELD_SIDE_PADDING, samples))
-                    .child(
-                        Input::new(setter)
-                            .a11y_id(focus)
-                            .on_pre_key_down(is_field_key)
-                            .enabled(is_selected)
-                            .on_submit(move |_| focus.request_unfocus())
-                            .width(Size::px(*width.read())),
-                    ),
+                    .child(input),
             )
             .child(label().text(value.unit()))
     }
