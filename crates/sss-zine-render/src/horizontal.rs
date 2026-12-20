@@ -363,7 +363,10 @@ pub(crate) fn lay_out(
     collection: &FontCollection,
     fallback_families: &[String],
 ) -> (Vec<TextBlob>, Geometry) {
-    let style = spec.text_style(fallback_families);
+    let mut style = spec.text_style(fallback_families);
+    if spec.letter_spacing > 0. {
+        style.add_font_feature("liga", 0);
+    }
     let mut builder = Builder {
         spec,
         limit: spec.frame.0 + WRAP_SLACK,
