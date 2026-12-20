@@ -205,7 +205,6 @@ impl Geometry {
 pub(crate) struct Placer {
     pub(crate) geometry: Geometry,
     spacing: f32,
-    height: f32,
     right: f32,
     pitch: f32,
     down: f32,
@@ -213,14 +212,13 @@ pub(crate) struct Placer {
 }
 
 impl Placer {
-    pub(crate) fn new(em: f32, spacing: f32, (width, height): (f32, f32)) -> Self {
+    pub(crate) fn new(em: f32, spacing: f32, width: f32) -> Self {
         Self {
             geometry: Geometry {
                 em,
                 ..Geometry::default()
             },
             spacing,
-            height,
             right: width,
             pitch: 0.,
             down: 0.,
@@ -244,10 +242,16 @@ impl Placer {
         });
     }
 
-    pub(crate) fn place(&mut self, width: f32, is_sideways: bool, start: usize) -> RSXform {
+    pub(crate) fn place(
+        &mut self,
+        width: f32,
+        is_sideways: bool,
+        start: usize,
+        starts_column: bool,
+    ) -> RSXform {
         let em = self.geometry.em;
         let advance = if is_sideways { width } else { em };
-        if self.down > 0. && self.down + advance > self.height {
+        if starts_column {
             self.right -= self.pitch;
             self.down = 0.;
             self.push_column(start);

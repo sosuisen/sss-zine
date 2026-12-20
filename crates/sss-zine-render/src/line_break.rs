@@ -3,6 +3,7 @@ use std::ops::Range;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Unit {
     pub(crate) extent: f32,
+    pub(crate) step: f32,
     pub(crate) is_space: bool,
     pub(crate) breaks_before: bool,
 }
@@ -33,7 +34,7 @@ fn line_end(units: &[Unit], start: usize, limit: f32) -> usize {
                 .filter(|word| index - word < 2 || word_extent(units, *word) <= limit)
                 .unwrap_or(index);
         }
-        used += unit.extent;
+        used += unit.step;
     }
     units.len()
 }
@@ -43,7 +44,7 @@ fn word_extent(units: &[Unit], word: usize) -> f32 {
         .iter()
         .enumerate()
         .take_while(|(offset, unit)| *offset == 0 || !(unit.breaks_before || unit.is_space))
-        .map(|(_, unit)| unit.extent)
+        .map(|(_, unit)| unit.step)
         .sum()
 }
 
@@ -94,7 +95,6 @@ pub(crate) fn breaks_between(before: Option<char>, previous: char, next: char) -
         return true;
     }
     BREAK_AFTER_IN_A_WORD.contains(previous)
-        && !BREAK_AFTER_IN_A_WORD.contains(next)
         && before.is_some_and(|before| !before.is_whitespace())
         && !next.is_numeric()
 }
