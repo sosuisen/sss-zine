@@ -1,16 +1,11 @@
 use skia_safe::{
     Canvas, Color, FontStyle, Point, TextBlob,
     font_style::{Slant, Weight, Width},
-    textlayout::{
-        FontCollection, Paragraph, ParagraphBuilder, ParagraphStyle, TextAlign as SkTextAlign,
-        TextShadow as SkTextShadow, TextStyle,
-    },
+    textlayout::{FontCollection, TextStyle},
 };
 use sss_zine_document::{TextAlign, TextObject, WritingMode};
 
-use crate::{vertical::Geometry, vertical_shaping};
-
-const WRAP_SLACK: f32 = 1.;
+use crate::{horizontal, shaping, vertical, vertical_shaping};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) struct Shadow {
@@ -31,7 +26,7 @@ pub(crate) struct TextSpec {
     pub(crate) line_height: Option<f32>,
     pub(crate) shadow: Option<Shadow>,
     pub(crate) frame: (f32, f32),
-    align: TextAlign,
+    pub(crate) align: TextAlign,
     mode: WritingMode,
 }
 
@@ -95,12 +90,9 @@ fn shadow_of(object: &TextObject, font_size: f32) -> Option<Shadow> {
     })
 }
 
-enum Laid {
-    Horizontal(Paragraph),
-    Vertical {
-        blobs: Vec<TextBlob>,
-        geometry: Geometry,
-    },
+enum Geometry {
+    Horizontal(horizontal::Geometry),
+    Vertical(vertical::Geometry),
 }
 
 /// The characters of a text object, placed in its frame and ready to be drawn.
@@ -108,7 +100,8 @@ enum Laid {
 /// [`Resources::text_layout`](crate::Resources::text_layout) makes it.
 pub struct TextLayout {
     spec: TextSpec,
-    laid: Laid,
+    blobs: Vec<TextBlob>,
+    geometry: Geometry,
 }
 
 impl TextLayout {
@@ -122,16 +115,21 @@ impl TextLayout {
             font_family: font_family.map(str::to_owned),
             ..spec.clone()
         };
-        let laid = match spec.mode {
+        let (blobs, geometry) = match spec.mode {
             WritingMode::HorizontalTb => {
-                Laid::Horizontal(horizontal_paragraph(&drawn, fonts, fallback_families))
+                let (blobs, geometry) = horizontal::lay_out(&drawn, fonts, fallback_families);
+                (blobs, Geometry::Horizontal(geometry))
             }
             WritingMode::VerticalRl => {
                 let (blobs, geometry) = vertical_shaping::lay_out(&drawn, fonts, fallback_families);
-                Laid::Vertical { blobs, geometry }
+                (blobs, Geometry::Vertical(geometry))
             }
         };
-        Self { spec, laid }
+        Self {
+            spec,
+            blobs,
+            geometry,
+        }
     }
 
     pub(crate) fn is_of(&self, spec: &TextSpec) -> bool {
@@ -143,19 +141,29 @@ impl TextLayout {
     /// For a horizontal text, it is the height of all the lines. It can be larger or smaller
     /// than the height of the frame. For a vertical text, it is the height of the frame.
     pub fn height(&self) -> f32 {
-        match &self.laid {
-            Laid::Horizontal(paragraph) => paragraph.height(),
-            Laid::Vertical { .. } => self.spec.frame.1,
+        match &self.geometry {
+            Geometry::Horizontal(geometry) => geometry.height(),
+            Geometry::Vertical(_) => self.spec.frame.1,
+        }
+    }
+
+    /// Returns the boxes of the characters and of the lines of a horizontal text.
+    ///
+    /// Returns [`None`] for a vertical text.
+    pub fn horizontal(&self) -> Option<&horizontal::Geometry> {
+        match &self.geometry {
+            Geometry::Horizontal(geometry) => Some(geometry),
+            Geometry::Vertical(_) => None,
         }
     }
 
     /// Returns the boxes of the characters and of the columns of a vertical text.
     ///
     /// Returns [`None`] for a horizontal text.
-    pub fn vertical(&self) -> Option<&Geometry> {
-        match &self.laid {
-            Laid::Horizontal(_) => None,
-            Laid::Vertical { geometry, .. } => Some(geometry),
+    pub fn vertical(&self) -> Option<&vertical::Geometry> {
+        match &self.geometry {
+            Geometry::Horizontal(_) => None,
+            Geometry::Vertical(geometry) => Some(geometry),
         }
     }
 
@@ -164,51 +172,6 @@ impl TextLayout {
     /// It does not turn or mirror the characters, and it draws them fully opaque.
     /// [`draw_object`](crate::draw_object) does the rest.
     pub fn draw(&self, canvas: &Canvas, origin: (f32, f32)) {
-        match &self.laid {
-            Laid::Horizontal(paragraph) => {
-                let count = canvas.save();
-                canvas.translate(origin);
-                paragraph.paint(canvas, (0., 0.));
-                canvas.restore_to_count(count);
-            }
-            Laid::Vertical { blobs, .. } => {
-                vertical_shaping::paint(canvas, blobs, Point::from(origin), &self.spec);
-            }
-        }
+        shaping::paint(canvas, &self.blobs, Point::from(origin), &self.spec);
     }
-}
-
-fn horizontal_paragraph(
-    spec: &TextSpec,
-    fonts: &FontCollection,
-    fallback_families: &[String],
-) -> Paragraph {
-    let mut style = spec.text_style(fallback_families);
-    style.set_color(spec.color);
-    style.set_letter_spacing(spec.letter_spacing);
-    if let Some(line_height) = spec.line_height {
-        style.set_height_override(true);
-        style.set_height(line_height);
-    }
-    if let Some(shadow) = spec.shadow {
-        style.add_shadow(SkTextShadow::new(
-            shadow.color,
-            Point::from(shadow.offset),
-            f64::from(shadow.blur_sigma),
-        ));
-    }
-    let mut paragraph_style = ParagraphStyle::default();
-    paragraph_style.set_text_style(&style);
-    paragraph_style.set_text_align(match spec.align {
-        TextAlign::Left => SkTextAlign::Left,
-        TextAlign::Center => SkTextAlign::Center,
-        TextAlign::Right => SkTextAlign::Right,
-        TextAlign::Justify => SkTextAlign::Justify,
-    });
-    let mut builder = ParagraphBuilder::new(&paragraph_style, fonts.clone());
-    builder.push_style(&style);
-    builder.add_text(&spec.text);
-    let mut paragraph = builder.build();
-    paragraph.layout(spec.frame.0 + WRAP_SLACK);
-    paragraph
 }
