@@ -1,4 +1,4 @@
-use std::{fs, io, path::Path};
+use std::{error::Error, fmt, fs, io, path::Path};
 
 use skia_safe::{Color, EncodedImageFormat, surfaces};
 use sss_zine_document::{MAX_SAVE_FILE_SIZE, ReadZineError, Sheet, SheetSize, read_zine};
@@ -62,6 +62,38 @@ pub enum RenderError {
     TooLarge,
     /// Skia could not make the bitmap, or could not turn it into a PNG.
     DrawingFailed,
+}
+
+impl fmt::Display for RenderError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Read(error) => write!(formatter, "the file could not be read: {error}"),
+            Self::InvalidZine(ReadZineError::Invalid) => {
+                formatter.write_str("the file is not a zine file, or it is broken")
+            }
+            Self::InvalidZine(ReadZineError::NewerVersion) => {
+                formatter.write_str("a newer version of the app made the zine file")
+            }
+            Self::InvalidZine(ReadZineError::TooLarge) => {
+                formatter.write_str("the contents of the zine file are too large")
+            }
+            Self::InvalidScale => formatter.write_str("the scale is not a finite number above 0"),
+            Self::TooLarge => write!(
+                formatter,
+                "a side of the PNG would be longer than {MAX_PNG_SIDE} pixels"
+            ),
+            Self::DrawingFailed => formatter.write_str("the PNG could not be made"),
+        }
+    }
+}
+
+impl Error for RenderError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::Read(error) => Some(error),
+            _ => None,
+        }
+    }
 }
 
 /// Returns the PNG of the sheet that the save file at `zine` holds.
