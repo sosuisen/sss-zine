@@ -38,7 +38,7 @@ impl Icon {
             Self::Save => include_bytes!("../assets/icons/save.svg"),
             Self::Export => include_bytes!("../assets/icons/image-down.svg"),
             Self::AddText => include_bytes!("../assets/icons/type.svg"),
-            Self::AddVerticalText => include_bytes!("../assets/icons/type-outline.svg"),
+            Self::AddVerticalText => include_bytes!("../assets/icons/type-vertical.svg"),
             Self::AddShape => include_bytes!("../assets/icons/shapes.svg"),
             Self::Deselect => include_bytes!("../assets/icons/square-dashed-x-corner.svg"),
             Self::Duplicate => include_bytes!("../assets/icons/copy.svg"),
