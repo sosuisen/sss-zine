@@ -9,6 +9,7 @@ use crate::{
     send_to_drawing,
 };
 
+const MIN_SIDE: f64 = 10.;
 pub(crate) const SMALL_FONT_SIZE: f32 = 12.;
 const SMALL_FIELD_PADDING: (f32, f32) = (1., FIELD_SIDE_PADDING);
 
@@ -108,12 +109,18 @@ pub(crate) fn can_keep_ratio(object: &Object) -> bool {
 }
 
 fn sized(side: Side, length: f64, from: (f64, f64), keeps_ratio: bool) -> (f64, f64) {
-    match (side, keeps_ratio) {
-        (Side::Width, false) => (length, from.1),
-        (Side::Height, false) => (from.0, length),
-        (Side::Width, true) => (length, length * from.1 / from.0),
-        (Side::Height, true) => (length * from.0 / from.1, length),
+    if !keeps_ratio {
+        return match side {
+            Side::Width => (length, from.1),
+            Side::Height => (from.0, length),
+        };
     }
+    let scale = match side {
+        Side::Width => length / from.0,
+        Side::Height => length / from.1,
+    };
+    let scale = scale.max(MIN_SIDE / from.0.min(from.1));
+    (from.0 * scale, from.1 * scale)
 }
 
 fn give_size(
