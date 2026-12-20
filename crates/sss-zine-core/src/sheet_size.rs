@@ -54,20 +54,6 @@ impl SheetSize {
         half_width_digits(text)
     }
 
-    /// Returns the largest scale at which the whole sheet fits the given area.
-    ///
-    /// The width and the height of the area are in pixels.
-    /// The scale is 1 at most: a sheet smaller than the area is not enlarged.
-    /// The scale is 0 when the area has no room. The sheet cannot be shown then.
-    pub fn fit_scale(&self, area_width: f32, area_height: f32) -> f32 {
-        if area_width <= 0. || area_height <= 0. {
-            return 0.;
-        }
-        let by_width = area_width / self.width as f32;
-        let by_height = area_height / self.height as f32;
-        by_width.min(by_height).min(1.)
-    }
-
     /// Returns the width in pixels.
     pub fn width(&self) -> u32 {
         self.width

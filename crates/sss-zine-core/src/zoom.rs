@@ -1,3 +1,5 @@
+use crate::SheetSize;
+
 /// How the artist changes the scale of the sheet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Zoom {
@@ -9,6 +11,20 @@ pub enum Zoom {
     Actual,
     /// Shows the whole sheet in the view, and follows the size of the view again.
     Fit,
+}
+
+/// Returns the largest scale at which the whole sheet fits the given area.
+///
+/// The width and the height of the area are in pixels.
+/// The scale is 1 at most: a sheet smaller than the area is not enlarged.
+/// The scale is 0 when the area has no room. The sheet cannot be shown then.
+pub fn fit_scale(size: SheetSize, area_width: f32, area_height: f32) -> f32 {
+    if area_width <= 0. || area_height <= 0. {
+        return 0.;
+    }
+    let by_width = area_width / size.width() as f32;
+    let by_height = area_height / size.height() as f32;
+    by_width.min(by_height).min(1.)
 }
 
 const STEPS: [f32; 13] = [

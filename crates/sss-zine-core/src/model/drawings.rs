@@ -2,11 +2,12 @@ use drawing_function_api::{Argument, FrameSize, UsageInfo, Value, limits};
 
 use super::{Model, Selection};
 use crate::{
-    AddDrawingFailure, BlendMode, DrawFailure, Drawing, DrawingFields, DrawingObject, DrawingPanel,
-    DrawingSelectedEvent, Effect, FileEffect, Object, ObjectId, Opacity, Rotation, UsageFailure,
+    AddDrawingFailure, DrawFailure, Drawing, DrawingFields, DrawingObject, DrawingPanel,
+    DrawingSelectedEvent, Effect, FileEffect, Object, ObjectId, UsageFailure,
     drawing::{AddCall, PendingCall, arguments_of, input_values},
-    object::Flip,
-    resize::Frame,
+    frame::Frame,
+    resize::ResizeFrame,
+    sheet_actions::SheetPlaces,
 };
 
 impl Model {
@@ -108,15 +109,12 @@ impl Model {
     ) {
         match result {
             Ok(Drawing { svg, .. }) => {
-                let drawing = self.drawing_mut(id);
-                drawing.svg = svg;
-                drawing.is_svg_over_limit = false;
                 if let Some(DrawingPanel::Fields(inputs)) = &mut self.drawing_panel
                     && arguments_of(&inputs.fields, &inputs.values) == arguments
                 {
                     inputs.failure = None;
                 }
-                self.drawing_mut(id).arguments = arguments;
+                self.drawing_mut(id).set_drawn(arguments, svg);
                 self.artist_acted();
             }
             Err(failure) => {
@@ -162,31 +160,26 @@ impl Model {
             .as_mut()
             .expect("contract: a drawing is added only after the sheet is made");
         let center = sheet.center();
-        let id = ObjectId(self.next_object_id);
+        let id = ObjectId::new(self.next_object_id);
         self.next_object_id += 1;
         let values = arguments
             .iter()
             .map(|argument| argument.value.clone())
             .collect();
-        sheet.objects.push(Object::Drawing(DrawingObject {
+        let frame = Frame::whole(
+            (center.0 - width as f32 / 2.).round() as i64,
+            (center.1 - height as f32 / 2.).round() as i64,
+            i64::from(width),
+            i64::from(height),
+        );
+        sheet.objects_mut().push(Object::Drawing(DrawingObject::new(
             id,
             plugin,
             plugin_version,
             arguments,
             svg,
-            is_svg_over_limit: false,
-            frame: Frame::whole(
-                (center.0 - width as f32 / 2.).round() as i64,
-                (center.1 - height as f32 / 2.).round() as i64,
-                i64::from(width),
-                i64::from(height),
-            ),
-            opacity: Opacity::FULL,
-            rotation: Rotation::ZERO,
-            blend: BlendMode::Normal,
-            visible: true,
-            flip: Flip::default(),
-        }));
+            frame,
+        )));
         self.select(Selection::DrawingSelected(id));
         self.drawing_panel = Some(DrawingPanel::Fields(DrawingFields {
             fields,
@@ -203,7 +196,7 @@ impl Model {
                 sheet
                     .objects
                     .iter()
-                    .find_map(|object| object.as_drawing().filter(|drawing| drawing.id == id))
+                    .find_map(|object| object.as_drawing().filter(|drawing| drawing.id() == id))
             })
             .expect("contract: the drawing is on the sheet")
     }
@@ -212,10 +205,13 @@ impl Model {
         self.sheet
             .as_mut()
             .and_then(|sheet| {
-                sheet.objects.iter_mut().find_map(|object| match object {
-                    Object::Drawing(drawing) if drawing.id == id => Some(drawing),
-                    _ => None,
-                })
+                sheet
+                    .objects_mut()
+                    .iter_mut()
+                    .find_map(|object| match object {
+                        Object::Drawing(drawing) if drawing.id() == id => Some(drawing),
+                        _ => None,
+                    })
             })
             .expect("contract: the drawing is on the sheet")
     }
@@ -230,17 +226,17 @@ impl Model {
             .expect("contract: DrawingClicked must not arrive before the sheet is made")
             .objects
             .iter()
-            .find_map(|object| object.as_drawing().filter(|drawing| drawing.id == id))
+            .find_map(|object| object.as_drawing().filter(|drawing| drawing.id() == id))
         else {
             return Vec::new();
         };
         let is_listed = self
             .drawing_functions
             .iter()
-            .any(|function| function.plugin == drawing.plugin);
+            .any(|function| function.plugin == drawing.plugin());
         let effect = Effect::File(FileEffect::CallUsage {
-            plugin: drawing.plugin.clone(),
-            plugin_version: Some(drawing.plugin_version),
+            plugin: drawing.plugin().to_owned(),
+            plugin_version: Some(drawing.plugin_version()),
         });
         self.select(Selection::DrawingSelected(id));
         self.artist_acted();
@@ -285,7 +281,7 @@ impl SelectedDrawing<'_> {
                     "contract: the ratio of a resize has no zero"
                 );
                 let drawing = self.model.drawing_mut(self.id);
-                let degrees = drawing.rotation.degrees();
+                let degrees = drawing.rotation().degrees();
                 let frame =
                     drawing
                         .frame()
@@ -301,7 +297,7 @@ impl SelectedDrawing<'_> {
                 fixed,
             } => {
                 let drawing = self.model.drawing_mut(self.id);
-                let degrees = drawing.rotation.degrees();
+                let degrees = drawing.rotation().degrees();
                 let frame = drawing.frame().resized(handle, (x, y), fixed, degrees);
                 drawing.set_frame(frame);
                 self.model.artist_acted();
@@ -318,7 +314,7 @@ impl SelectedDrawing<'_> {
             return Vec::new();
         }
         let effect = Effect::File(FileEffect::CallDraw {
-            plugin: drawing.plugin.clone(),
+            plugin: drawing.plugin().to_owned(),
             plugin_version: drawing.plugin_version,
             arguments: drawing.arguments.clone(),
             frame: frame_size(drawing.width(), drawing.height()),
@@ -347,7 +343,7 @@ impl SelectedDrawing<'_> {
         let arguments = arguments_of(&inputs.fields, &inputs.values);
         let drawing = self.model.drawing(self.id);
         let effect = Effect::File(FileEffect::CallDraw {
-            plugin: drawing.plugin.clone(),
+            plugin: drawing.plugin().to_owned(),
             plugin_version: drawing.plugin_version,
             arguments: arguments.clone(),
             frame: frame_size(drawing.width(), drawing.height()),

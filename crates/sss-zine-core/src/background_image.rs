@@ -18,17 +18,6 @@ pub enum BackgroundPlacement {
     Fit,
 }
 
-/// What the artist chooses for a background image that was read.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum BackgroundImageChoice {
-    /// Place the image at its pixel size, in the center of the sheet.
-    Actual,
-    /// Fit the image to the sheet.
-    Fit,
-    /// Make the sheet the pixel size of the image, and place the image at its pixel size.
-    SheetToImage,
-}
-
 /// Where the background image is on the sheet, in pixels of the sheet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BackgroundFrame {
@@ -55,7 +44,8 @@ pub struct BackgroundImage {
 }
 
 impl BackgroundImage {
-    pub(crate) fn new(path: PathBuf, image: DecodedImage) -> Self {
+    /// Makes a background image at its pixel size. `path` is the file that it was read from.
+    pub fn new(path: PathBuf, image: DecodedImage) -> Self {
         Self {
             path,
             placement: BackgroundPlacement::Actual,
@@ -83,6 +73,11 @@ impl BackgroundImage {
     /// It is [`BackgroundPlacement::Actual`] until the artist chooses.
     pub fn placement(&self) -> BackgroundPlacement {
         self.placement
+    }
+
+    /// Sets how the image is placed.
+    pub fn set_placement(&mut self, placement: BackgroundPlacement) {
+        self.placement = placement;
     }
 
     /// Returns the number of pixels in a row of the image.

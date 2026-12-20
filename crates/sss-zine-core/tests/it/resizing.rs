@@ -1,5 +1,6 @@
 use sss_zine_core::{
-    MAX_SAVE_FILE_SIZE, Model, ResizeHandle, SelectedEvent, Selection, TextSelectedEvent, read_zine,
+    MAX_SAVE_FILE_SIZE, Model, ObjectGeometry, ResizeHandle, SelectedEvent, Selection,
+    TextSelectedEvent, read_zine,
 };
 
 use super::image_resizing::fixed_of;

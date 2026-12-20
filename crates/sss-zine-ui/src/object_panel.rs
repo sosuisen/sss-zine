@@ -8,7 +8,7 @@ use freya::{
 };
 use sss_zine_core::{
     BlendMode, DropSide, Event as ModelEvent, ImageObject, Model, Object, ObjectId, Opacity,
-    SelectedEvent, Sheet, TextObject, Zoom,
+    SelectedEvent, Sheet, SheetOrder, TextObject, Zoom,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 

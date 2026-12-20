@@ -179,22 +179,20 @@ fn read_shadow(file: &Value) -> TextShadow {
             .and_then(|percent| ShadowOffset::new(percent).ok())
             .unwrap_or_default()
     };
-    TextShadow {
-        on: flag(file, "text_shadow"),
-        x: offset("text_shadow_x"),
-        y: offset("text_shadow_y"),
-        blur: file
-            .get("text_shadow_blur")
+    TextShadow::new(
+        flag(file, "text_shadow"),
+        offset("text_shadow_x"),
+        offset("text_shadow_y"),
+        file.get("text_shadow_blur")
             .and_then(Value::as_u64)
             .and_then(|percent| u32::try_from(percent).ok())
             .and_then(|percent| ShadowBlur::new(percent).ok())
             .unwrap_or_default(),
-        color: file
-            .get("text_shadow_color")
+        file.get("text_shadow_color")
             .and_then(Value::as_str)
             .and_then(RgbColor::from_hex)
-            .unwrap_or(default.color),
-    }
+            .unwrap_or(default.color()),
+    )
 }
 
 pub(crate) fn settings_of(kept: &Kept) -> String {
@@ -207,11 +205,11 @@ pub(crate) fn settings_of(kept: &Kept) -> String {
         text_bold: kept.text_format.bold,
         text_italic: kept.text_format.italic,
         text_align: kept.text_format.align.name(),
-        text_shadow: kept.text_shadow.on,
-        text_shadow_x: kept.text_shadow.x.get(),
-        text_shadow_y: kept.text_shadow.y.get(),
-        text_shadow_blur: kept.text_shadow.blur.get(),
-        text_shadow_color: kept.text_shadow.color.to_hex(),
+        text_shadow: kept.text_shadow.is_on(),
+        text_shadow_x: kept.text_shadow.x().get(),
+        text_shadow_y: kept.text_shadow.y().get(),
+        text_shadow_blur: kept.text_shadow.blur().get(),
+        text_shadow_color: kept.text_shadow.color().to_hex(),
         text_letter_spacing: kept.text_format.letter_spacing.get(),
         text_line_height: kept.text_format.line_height.get(),
         keeps_ratio: kept.keeps_ratio,

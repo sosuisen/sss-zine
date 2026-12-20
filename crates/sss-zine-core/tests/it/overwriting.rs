@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use sss_zine_core::{
-    Effect, Event, FileEffect, FontSize, Model, ResizeHandle, RgbColor, ScreenEffect,
-    SelectedEvent, SheetSize, TextSelectedEvent,
+    Effect, Event, FileEffect, FontSize, Model, ObjectGeometry, ResizeHandle, RgbColor,
+    ScreenEffect, SelectedEvent, SheetSize, TextSelectedEvent,
 };
 
 use super::images::{drop_at, model_with_sheet, png};

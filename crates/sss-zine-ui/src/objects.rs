@@ -7,8 +7,8 @@ use freya::{
     prelude::*,
 };
 use sss_zine_core::{
-    BackgroundImage, DrawingObject, ImageObject, Object, ObjectId, ResizeHandle, Rotation, Sheet,
-    TextAlign as CoreAlign, TextObject, TextShadow as CoreShadow, WritingMode,
+    BackgroundImage, DrawingObject, ImageObject, Object, ObjectGeometry, ObjectId, ResizeHandle,
+    Rotation, Sheet, TextAlign as CoreAlign, TextObject, TextShadow as CoreShadow, WritingMode,
 };
 
 use crate::{

@@ -2,7 +2,8 @@ use color_picker::ColorFocuses;
 use freya::{i18n::t, prelude::*};
 use sss_zine_core::{
     DrawingObject, DrawingSelectedEvent, Event as ModelEvent, ImageSelectedEvent, Model, Object,
-    ObjectId, ResizeHandle, SelectedEvent, Selection, Sheet, SheetSize, TextSelectedEvent, Zoom,
+    ObjectGeometry, ObjectId, ResizeHandle, SelectedEvent, Selection, Sheet, SheetSize,
+    TextSelectedEvent, Zoom,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 

@@ -1,4 +1,6 @@
-use sss_zine_core::{SHEET_SIZE_PRESETS, SheetSize, SheetSizePreset, SheetSizePresetKind};
+use sss_zine_core::{
+    SHEET_SIZE_PRESETS, SheetSize, SheetSizePreset, SheetSizePresetKind, fit_scale,
+};
 
 // 台紙サイズは、横と縦のpxの文字列から作られる。
 #[test]
@@ -120,7 +122,7 @@ fn side_input_rejects_text_with_a_character_that_is_not_a_digit() {
 fn fit_scale_of_a_tall_sheet_is_set_by_the_height() {
     let size = SheetSize::new(1192, 1684).unwrap();
 
-    assert_eq!(size.fit_scale(1000., 842.), 0.5);
+    assert_eq!(fit_scale(size, 1000., 842.), 0.5);
 }
 
 // 横長の台紙は、横が表示の領域にちょうど収まる倍率になる。2000px×1000pxの台紙は、500px×900pxの領域では25%である。
@@ -128,7 +130,7 @@ fn fit_scale_of_a_tall_sheet_is_set_by_the_height() {
 fn fit_scale_of_a_wide_sheet_is_set_by_the_width() {
     let size = SheetSize::new(2000, 1000).unwrap();
 
-    assert_eq!(size.fit_scale(500., 900.), 0.25);
+    assert_eq!(fit_scale(size, 500., 900.), 0.25);
 }
 
 // 表示の領域より小さい台紙は、拡大されない。倍率は100%である。
@@ -136,7 +138,7 @@ fn fit_scale_of_a_wide_sheet_is_set_by_the_width() {
 fn fit_scale_does_not_enlarge_a_sheet_smaller_than_the_area() {
     let size = SheetSize::new(100, 200).unwrap();
 
-    assert_eq!(size.fit_scale(1000., 800.), 1.);
+    assert_eq!(fit_scale(size, 1000., 800.), 1.);
 }
 
 // 台紙が表示の領域とちょうど同じ大きさのとき、倍率は100%である。
@@ -144,7 +146,7 @@ fn fit_scale_does_not_enlarge_a_sheet_smaller_than_the_area() {
 fn fit_scale_of_a_sheet_as_large_as_the_area_is_one() {
     let size = SheetSize::new(1000, 800).unwrap();
 
-    assert_eq!(size.fit_scale(1000., 800.), 1.);
+    assert_eq!(fit_scale(size, 1000., 800.), 1.);
 }
 
 // 表示の領域に広さがないとき、倍率は0である。ウィンドウをごく小さくしたときに起きる。
@@ -153,6 +155,6 @@ fn fit_scale_is_zero_when_the_area_has_no_room() {
     let size = SheetSize::new(100, 100).unwrap();
 
     for (width, height) in [(0., 500.), (500., 0.), (-10., 500.), (500., -10.)] {
-        assert_eq!(size.fit_scale(width, height), 0., "{width} x {height}");
+        assert_eq!(fit_scale(size, width, height), 0., "{width} x {height}");
     }
 }
