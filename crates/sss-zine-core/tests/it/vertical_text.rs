@@ -1,4 +1,4 @@
-use sss_zine_core::{Event, Selection, WritingMode};
+use sss_zine_core::{Event, Model, Selection, WritingMode};
 
 use super::images::model_with_sheet;
 use super::text::texts_of;
@@ -27,4 +27,23 @@ fn added_vertical_text_has_a_frame_of_100_by_400_at_the_center_of_the_sheet() {
     let text = &texts_of(&model)[0];
     assert_eq!((text.width(), text.height()), (100., 400.));
     assert_eq!((text.x(), text.y()), (450., 200.));
+}
+
+// 「テキストを追加」で足されたテキストは、横書きである。
+#[test]
+fn text_added_by_the_add_text_button_is_horizontal() {
+    let mut model = model_with_sheet();
+
+    model.handle(Event::AddTextPressed);
+
+    assert_eq!(texts_of(&model)[0].writing_mode(), WritingMode::HorizontalTb);
+}
+
+// 台紙が作られる前に、縦書きテキストを追加するボタンが押されたイベントが届くと、panicする。
+#[test]
+#[should_panic]
+fn add_vertical_text_pressed_event_panics_before_the_sheet_is_made() {
+    let mut model = Model::new(None);
+
+    model.handle(Event::AddVerticalTextPressed);
 }
