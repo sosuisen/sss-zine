@@ -21,6 +21,10 @@ use crate::{
 /// draw with a new value or with the value of the screen.
 ///
 /// It is not [`Send`] and not [`Sync`]. Make it, use it and drop it on one thread.
+///
+/// Drop it only after every canvas that it drew on has finished drawing. The images on the
+/// canvas borrow the pixels that this value holds. A recording canvas must be played back
+/// first, and a GPU canvas must be flushed first.
 pub struct Resources {
     fonts: FontCollection,
     font_manager: FontMgr,
