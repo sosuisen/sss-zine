@@ -173,8 +173,8 @@ stateDiagram-v2
 
 | イベント | 名前 | すること |
 | --- | --- | --- |
-| ハンドルをドラッグする | `ImageSelectedEvent::Resized` | 辺のハンドルは、その辺を、届いた点へ動かす。角のハンドルは、イベントが運ぶ比を保って、幅と高さを変える。どちらも、反対側の辺や角は、動かさない。点は、台紙のピクセルで届き、整数に丸める。辺のハンドルは、幅も高さも、10pxより小さくしない。 |
-| Shiftを押しながらハンドルをドラッグする | `ImageSelectedEvent::ResizedFreely` | つかんだ辺や角を、届いた点へ動かす。比は保たない。反対側の辺や角は、動かさない。点は、台紙のピクセルで届き、整数に丸める。幅も高さも、10pxより小さくしない。 |
+| 比を保ってハンドルをドラッグする | `ImageSelectedEvent::Resized` | 辺のハンドルは、その辺を、届いた点へ動かす。角のハンドルは、イベントが運ぶ比を保って、幅と高さを変える。どちらも、反対側の辺や角は、動かさない。点は、台紙のピクセルで届き、整数に丸める。辺のハンドルは、幅も高さも、10pxより小さくしない。 |
+| 比を保たずにハンドルをドラッグする | `ImageSelectedEvent::ResizedFreely` | つかんだ辺や角を、届いた点へ動かす。比は保たない。反対側の辺や角は、動かさない。点は、台紙のピクセルで届き、整数に丸める。幅も高さも、10pxより小さくしない。 |
 
 角のハンドルは、次のように幅と高さを決める。
 
@@ -297,7 +297,7 @@ stateDiagram-v2
 | 描画関数のフォルダーが開けた、または開けなかった | `DrawingFunctionsFolderOpened` | 開けなかったことを覚える（`Model::has_drawing_functions_folder_failed`）。開けたら、忘れる。開けなかったことは、描き手の次の操作でも忘れる。 |
 
 3つとも、台紙が作られる前でも、どの選択の状態でも送ってよい。
-`sss-zine-ui`は、画像の角のハンドルのドラッグで、この値とShiftから、`ImageSelectedEvent::Resized`と`ImageSelectedEvent::ResizedFreely`のどちらを送るかを決める。
+`sss-zine-ui`は、画像と描画オブジェクトのハンドルのドラッグで、この値（`Model::keeps_ratio`）とShiftから、送るイベントを決める。値が`true`でShiftを押していないとき、または値が`false`でShiftを押しているときは、`ImageSelectedEvent::Resized`か`DrawingSelectedEvent::Resized`を送る。ほかのときは、`ImageSelectedEvent::ResizedFreely`か`DrawingSelectedEvent::ResizedFreely`を送る。テキストオブジェクトには、どちらでも`TextSelectedEvent::Resized`を送る。
 
 「台紙の背景色を指定する」のイベントは、次の1つである。
 
