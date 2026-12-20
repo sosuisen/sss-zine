@@ -19,7 +19,7 @@ use super::selection::click_item;
 use super::sheet_view::{Area, area_of, sheet_area, toolbar_area};
 use super::size_fields::{ROW_HEIGHT, height_name, is_inside, toolbar_label, width_name};
 use super::text::click;
-use super::waiting::settle;
+use super::waiting::{settle, shown_label_area, wait_until};
 
 const TOP_LEFT: Color = [230, 40, 40];
 const TOP_RIGHT: Color = [40, 40, 230];
@@ -308,4 +308,30 @@ fn flipped_objects_are_mirrored_in_the_exported_png() {
     let file = text_file(&dir, TEXT_FRAME, r#", "flip_vertical": true"#);
     let text = ink_box(&Picture::of_png(&dir, file));
     assert!(text.1 > 200. && text.3 > 280., "{text:?}");
+}
+
+// 反転のトグルにマウスを乗せると、トグルの名前が出る。名前はウィンドウの中に収まる。日本語と英語で確かめる。
+#[test]
+fn hovering_a_flip_toggle_shows_its_name_inside_the_window() {
+    in_each_language(|| {
+        for name in [flip_horizontally_name(), flip_vertically_name()] {
+            let dir = TempDir::new().unwrap();
+            let file = quarter_file(&dir, Kind::Image);
+            let mut runner = opened(&dir, file, &FakeDialog::default());
+            click_item(&mut runner, 0);
+            let window = toolbar_area(&runner);
+            let (x, y) = toggle(&runner, name).area.center();
+
+            runner.move_cursor((f64::from(x), f64::from(y)));
+            wait_until(&mut runner, &format!("shown: {name}"), |runner| {
+                shown_label_area(runner, name).is_some()
+            });
+
+            let shown = shown_label_area(&runner, name).expect("missing the name");
+            assert!(
+                window.left <= shown.left && shown.right() <= window.right(),
+                "{name}: {window:?} {shown:?}"
+            );
+        }
+    });
 }
