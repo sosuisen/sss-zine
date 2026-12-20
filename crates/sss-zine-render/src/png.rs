@@ -11,6 +11,7 @@ pub struct Rendered {
     png: Vec<u8>,
     width: u32,
     height: u32,
+    missing_fonts: Vec<String>,
 }
 
 impl Rendered {
@@ -32,6 +33,14 @@ impl Rendered {
     /// Returns the height of the PNG in pixels.
     pub fn height(&self) -> u32 {
         self.height
+    }
+
+    /// Returns the font families of the text objects that this machine does not have.
+    ///
+    /// Such a text is drawn with the default font. Each name is there once, and the names
+    /// are sorted.
+    pub fn missing_fonts(&self) -> &[String] {
+        &self.missing_fonts
     }
 }
 
@@ -81,5 +90,6 @@ fn render_sheet_png(sheet: &Sheet, scale: f32) -> Result<Rendered, RenderError> 
         png: png.as_bytes().to_vec(),
         width,
         height,
+        missing_fonts: resources.missing_fonts(),
     })
 }
