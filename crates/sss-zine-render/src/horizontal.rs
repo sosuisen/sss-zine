@@ -175,6 +175,7 @@ fn unit_of(piece: &Piece, line: &str, spacing: f32) -> Unit {
     let next = line[piece.text.start..].chars().next();
     Unit {
         extent: piece.advance + spacing,
+        step: piece.advance + spacing,
         is_space: piece.is_space,
         breaks_before: previous
             .zip(next)

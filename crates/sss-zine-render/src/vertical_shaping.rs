@@ -4,6 +4,7 @@ use skia_safe::{
 };
 
 use crate::{
+    line_break::{Unit, break_lines, is_kept_together},
     shaping::{LineCursor, Shaped, shape_line, utf16_len},
     text::TextSpec,
     vertical::{Geometry, Placer},
@@ -47,28 +48,92 @@ fn shifted(base: &Attached, x: f32) -> RSXform {
     )
 }
 
+struct Cell {
+    start: usize,
+    width: f32,
+    is_sideways: bool,
+}
+
+impl Cell {
+    fn of(line: &str, start: usize, width: f32) -> Self {
+        Self {
+            start,
+            width,
+            is_sideways: line[start..].chars().next().is_some_and(is_sideways),
+        }
+    }
+}
+
+fn cells_of(run: &Shaped, line: &str, has_base: &mut bool) -> Vec<Option<Cell>> {
+    let mut widths = vec![0.; run.glyphs.len()];
+    run.font.get_widths(&run.glyphs, &mut widths);
+    (0..run.glyphs.len())
+        .map(|glyph| {
+            let start = (run.starts[glyph] as usize).min(line.len());
+            let character = line[start..].chars().next();
+            let is_zero_width =
+                run.advances[glyph].abs() < 0.01 && !character.is_some_and(char::is_whitespace);
+            if *has_base && is_zero_width {
+                return None;
+            }
+            *has_base = true;
+            Some(Cell::of(line, start, widths[glyph]))
+        })
+        .collect()
+}
+
+fn column_starts(cells: &[&Cell], line: &str, spec: &TextSpec) -> Vec<bool> {
+    let units: Vec<Unit> = cells
+        .iter()
+        .map(|cell| {
+            let extent = if cell.is_sideways {
+                cell.width
+            } else {
+                spec.font_size
+            };
+            let previous = line[..cell.start].chars().next_back();
+            let next = line[cell.start..].chars().next();
+            Unit {
+                extent,
+                step: extent + spec.letter_spacing,
+                is_space: false,
+                breaks_before: !previous
+                    .zip(next)
+                    .is_some_and(|(previous, next)| is_kept_together(previous, next)),
+            }
+        })
+        .collect();
+    let mut starts = vec![false; cells.len()];
+    for column in break_lines(&units, spec.frame.1).iter().skip(1) {
+        starts[column.start] = true;
+    }
+    starts
+}
+
 fn place_run(
     run: &Shaped,
+    cells: &[Option<Cell>],
     placer: &mut Placer,
     cursor: &LineCursor,
     base: &mut Option<Attached>,
+    starts: &mut impl Iterator<Item = bool>,
 ) -> Option<TextBlob> {
-    let mut widths = vec![0.; run.glyphs.len()];
-    run.font.get_widths(&run.glyphs, &mut widths);
-    let places: Vec<RSXform> = (0..run.glyphs.len())
-        .map(|glyph| {
-            let start = (run.starts[glyph] as usize).min(cursor.line.len());
+    let places: Vec<RSXform> = cells
+        .iter()
+        .enumerate()
+        .filter_map(|(glyph, cell)| {
             let x = run.xs[glyph];
-            let character = cursor.line[start..].chars().next();
-            let is_zero_width =
-                run.advances[glyph].abs() < 0.01 && !character.is_some_and(char::is_whitespace);
-            if let Some(attached) = base.as_ref().filter(|_| is_zero_width) {
-                return shifted(attached, x);
-            }
-            let index = cursor.index_of(start);
-            let place = placer.place(widths[glyph], character.is_some_and(is_sideways), index);
+            let Some(cell) = cell else {
+                return base.as_ref().map(|attached| shifted(attached, x));
+            };
+            let place = placer.place(
+                cell.width,
+                cell.is_sideways,
+                cursor.index_of(cell.start),
+                starts.next().unwrap_or(false),
+            );
             *base = Some(Attached { place, x });
-            place
+            Some(place)
         })
         .collect();
     TextBlob::from_rsxform(run.glyphs.as_slice(), places.as_slice(), &run.font)
@@ -83,7 +148,7 @@ pub(crate) fn lay_out(
     let sideways = spec.text_style(fallback_families);
     let mut upright = sideways.clone();
     upright.add_font_feature("vert", 1);
-    let mut placer = Placer::new(em, spec.letter_spacing, spec.frame);
+    let mut placer = Placer::new(em, spec.letter_spacing, spec.frame.0);
     let mut blobs = Vec::new();
     let mut line_start = 0;
     for line in spec.text.split('\n') {
@@ -98,14 +163,42 @@ pub(crate) fn lay_out(
             spec.line_height.map_or(shaped.pitch, |height| em * height),
         );
         let cursor = LineCursor::new(line, line_start);
+        let mut has_base = false;
+        let run_cells: Vec<Vec<Option<Cell>>> = shaped
+            .runs
+            .iter()
+            .map(|run| cells_of(run, line, &mut has_base))
+            .collect();
+        let trailing: Vec<Cell> = shaped
+            .trailing
+            .iter()
+            .map(|(start, width)| Cell::of(line, *start, *width))
+            .collect();
+        let cells: Vec<&Cell> = run_cells
+            .iter()
+            .flatten()
+            .flatten()
+            .chain(&trailing)
+            .collect();
+        let mut starts = column_starts(&cells, line, spec).into_iter();
         let mut base = None;
-        for run in &shaped.runs {
-            blobs.extend(place_run(run, &mut placer, &cursor, &mut base));
+        for (run, cells) in shaped.runs.iter().zip(&run_cells) {
+            blobs.extend(place_run(
+                run,
+                cells,
+                &mut placer,
+                &cursor,
+                &mut base,
+                &mut starts,
+            ));
         }
-        for (start, width) in shaped.trailing {
-            let character = line[start..].chars().next();
-            let index = cursor.index_of(start);
-            placer.place(width, character.is_some_and(is_sideways), index);
+        for cell in &trailing {
+            placer.place(
+                cell.width,
+                cell.is_sideways,
+                cursor.index_of(cell.start),
+                starts.next().unwrap_or(false),
+            );
         }
         line_start += utf16_len(line);
         placer.end_line(line_start);
