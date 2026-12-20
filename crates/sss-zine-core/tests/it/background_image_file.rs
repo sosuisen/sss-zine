@@ -1,23 +1,15 @@
 use std::{io::Cursor, path::PathBuf};
 
-use image::{ImageFormat, Rgba, RgbaImage};
 use serde_json::json;
 use sss_zine_core::{BackgroundImageChoice, Event, Model};
 use sss_zine_document::{BackgroundPlacement, MAX_SAVE_FILE_SIZE, read_zine};
 use zip::ZipArchive;
 
-use super::images::{encoded, model_with_sheet};
+use super::images::model_with_sheet;
 use super::saving::{entry, manifest, saved};
+use super::support::pixels_png;
 
 const BACKGROUND_FILE: &str = "images/background.png";
-
-fn pixels_png(width: u32, height: u32) -> Vec<u8> {
-    let mut image = RgbaImage::new(width, height);
-    for (x, y, pixel) in image.enumerate_pixels_mut() {
-        *pixel = Rgba([x as u8, y as u8, 7, 200]);
-    }
-    encoded(image, ImageFormat::Png)
-}
 
 fn model_with_background(choice: BackgroundImageChoice) -> Model {
     let mut model = model_with_sheet();

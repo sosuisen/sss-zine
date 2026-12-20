@@ -4,12 +4,11 @@ use sss_zine_core::{
     ResizeHandle, SelectedEvent, UsageFailure,
 };
 
-use super::drawing::{
-    change_value, click_drawing, drawing, drawings_of, model_with_functions, svg,
-};
+use super::drawing::{change_value, click_drawing, drawing, drawings_of, model_with_functions};
 use super::drawing_file::{model_with_a_drawing, open};
 use super::image_resizing::fixed_of;
 use super::saving::{saved, written};
+use super::support::svg;
 
 fn resize(model: &mut Model, handle: ResizeHandle, to: (f32, f32), ratio: (f64, f64)) {
     let fixed = fixed_of(model, handle);

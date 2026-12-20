@@ -6,12 +6,12 @@ use sss_zine_document::{
 };
 
 use super::images::{drop_at, model_with_sheet, png};
-use super::reading::{file_with_png_declaring, zip_of};
 use super::saving::{
     Saved, model_with_image_and_selected_text, model_with_image_text_image,
     models_in_every_selection_state, operations_of_the_artist, operations_that_do_nothing, saved,
     saved_values, type_text, written,
 };
+use super::support::{file_with_png_declaring, zip_of};
 
 fn models_before_and_after_the_sheet_is_made() -> Vec<Model> {
     let mut models = vec![Model::new(None)];
