@@ -83,6 +83,10 @@ impl Ink {
         self.right - self.left
     }
 
+    fn height(self) -> f32 {
+        self.bottom - self.top
+    }
+
     fn center(self) -> (f32, f32) {
         ((self.left + self.right) / 2., (self.top + self.bottom) / 2.)
     }
@@ -190,4 +194,14 @@ fn comma_is_drawn_in_the_upper_right_of_its_cell() {
         comma.center().1 < frame_top() + FONT_SIZE * 1.5,
         "{comma:?}"
     );
+}
+
+// 英数字の並びは、時計回りに90度寝かせて描かれる。4字の「HHHH」は、幅より高さがずっと大きい。
+#[test]
+fn latin_letters_are_laid_on_their_side() {
+    let picture = sheet_picture("HHHH", "");
+
+    let letters = ink_in(&picture, whole_sheet()).expect("no ink");
+    assert!(letters.height() > letters.width() * 2., "{letters:?}");
+    assert!(letters.right <= frame_right(), "{letters:?}");
 }
