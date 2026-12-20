@@ -228,13 +228,11 @@ fn fill_paint(color: skia_safe::Color) -> Paint {
 pub(crate) fn paint(canvas: &Canvas, blobs: &[TextBlob], origin: Point, spec: &TextSpec) {
     if let Some(shadow) = spec.shadow {
         let mut paint = fill_paint(shadow.color);
-        if shadow.blur_sigma > 0. {
-            paint.set_mask_filter(MaskFilter::blur(
-                BlurStyle::Normal,
-                shadow.blur_sigma,
-                false,
-            ));
-        }
+        paint.set_mask_filter(MaskFilter::blur(
+            BlurStyle::Normal,
+            shadow.blur_sigma,
+            false,
+        ));
         paint_blobs(canvas, blobs, origin + Point::from(shadow.offset), &paint);
     }
     paint_blobs(canvas, blobs, origin, &fill_paint(spec.color));
