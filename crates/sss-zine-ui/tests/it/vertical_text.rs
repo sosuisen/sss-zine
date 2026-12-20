@@ -4,7 +4,7 @@ use freya_testing::prelude::*;
 use tempfile::TempDir;
 
 use super::language::{in_each_language, tr};
-use super::object_opacity::zine;
+use super::object_opacity::{Color, zine};
 use super::rotated_objects::Picture;
 use super::sheet_view::{Area, label_area, show_sheet, toolbar_area};
 use super::text::labelled_areas;
@@ -55,7 +55,7 @@ fn frame_top() -> f32 {
 fn vertical_file(dir: &TempDir, text: &str, extra: &str) -> PathBuf {
     let (x, y, width, height) = FRAME;
     let object = format!(
-        r##"{{"type": "text", "x": {x}, "y": {y}, "width": {width}, "height": {height}, "font_size": {FONT_SIZE}, "bold": true, "color": "#000000", "writing_mode": "vertical-rl", "text": {}{extra}}}"##,
+        r##"{{"type": "text", "x": {x}, "y": {y}, "width": {width}, "height": {height}, "font_size": {FONT_SIZE}, "bold": true, "writing_mode": "vertical-rl", "text": {}{extra}}}"##,
         json_string(text)
     );
     zine(dir.path(), "", &[object], &[])
@@ -240,4 +240,21 @@ fn line_height_sets_the_distance_between_the_columns() {
         (distance - FONT_SIZE * 2.).abs() < 3.,
         "{single:?} {columns:?}"
     );
+}
+
+const RED: Color = [255, 0, 0];
+const BLUE: Color = [0, 0, 255];
+
+// 文字の色が描かれ、影は、文字から右下へずれた所に、影の色で描かれる。
+#[test]
+fn color_and_shadow_of_a_vertical_text_are_drawn() {
+    let picture = sheet_picture(
+        "口",
+        r##", "color": "#ff0000", "shadow": true, "shadow_x": 20, "shadow_y": 20, "shadow_blur": 0, "shadow_color": "#0000ff""##,
+    );
+
+    let letter = picture.box_of(RED).expect("no red letter");
+    let shadow = picture.box_of(BLUE).expect("no blue shadow");
+    assert!(shadow.0 > letter.0 + 5., "{letter:?} {shadow:?}");
+    assert!(shadow.1 > letter.1 + 5., "{letter:?} {shadow:?}");
 }
