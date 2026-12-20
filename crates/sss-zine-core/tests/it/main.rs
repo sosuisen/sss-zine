@@ -23,6 +23,7 @@ mod image_resizing;
 mod images;
 mod language;
 mod leaving;
+mod missing_fonts;
 mod model;
 mod moving;
 mod new_sheet;
