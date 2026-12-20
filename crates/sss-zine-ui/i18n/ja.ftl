@@ -1,9 +1,6 @@
 new-sheet = 新規作成
 open-saved = 保存したファイルを開く
 app-settings-title = アプリの設定
-shift-keeps-ratio = Shiftキーで縦横の比を保つ
-keeps-with-shift = 画像の四隅のハンドルは、Shiftキーを押している間だけ、縦横の比を保ちます。
-keeps-without-shift = 画像の四隅のハンドルは、Shiftキーを押している間だけ、縦横の比を保ちません。
 drawing-functions-folder = 描画関数フォルダーを開く
 restart-note = 追加した描画関数を反映させるには、アプリの再起動が必要です。
 folder-failed = 描画関数フォルダーを開けませんでした。
@@ -120,6 +117,7 @@ drawing-object = 描画オブジェクト
 opacity = 不透明度
 object-width = 幅
 object-height = 高さ
+keep-ratio = 縦横比固定
 angle-label = 回転:
 angle = 角度
 horizontal-scroll-bar = 横のスクロールバー

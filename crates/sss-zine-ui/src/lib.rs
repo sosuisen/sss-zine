@@ -9,6 +9,7 @@ mod app_settings_dialog;
 mod background;
 mod background_image_dialog;
 mod blend_menu;
+mod check_box;
 mod clock;
 mod color_code;
 mod color_swatch;

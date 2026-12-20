@@ -2,6 +2,7 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
+use super::format_dialog::press_choice;
 use super::format_spacing::{input, replace};
 use super::language::{in_each_language, tr};
 use super::leaving::label_areas;
@@ -13,13 +14,13 @@ use super::sheet_view::{Area, label_area, toolbar_area};
 use super::text::labelled_areas;
 use super::waiting::settle;
 
-const ROW_HEIGHT: f32 = 20.;
+pub(super) const ROW_HEIGHT: f32 = 20.;
 
-fn width_name() -> &'static str {
+pub(super) fn width_name() -> &'static str {
     tr("幅", "Width")
 }
 
-fn height_name() -> &'static str {
+pub(super) fn height_name() -> &'static str {
     tr("高さ", "Height")
 }
 
@@ -27,25 +28,25 @@ fn angle_name() -> &'static str {
     tr("角度", "Angle")
 }
 
-fn opened_with(dir: &TempDir, kind: Kind) -> TestingRunner {
+pub(super) fn opened_with(dir: &TempDir, kind: Kind) -> TestingRunner {
     let file = file_with_look(dir.path(), kind, r#""rotation": 0"#);
     opened(dir, file, &FakeDialog::default())
 }
 
-fn sizes(runner: &TestingRunner) -> (String, String) {
+pub(super) fn sizes(runner: &TestingRunner) -> (String, String) {
     (
         input(runner, width_name()).text,
         input(runner, height_name()).text,
     )
 }
 
-fn type_and_leave(runner: &mut TestingRunner, name: &str, text: &str) {
+pub(super) fn type_and_leave(runner: &mut TestingRunner, name: &str, text: &str) {
     replace(runner, name, text);
     runner.press_key(Key::Named(NamedKey::Enter));
     settle(runner);
 }
 
-fn toolbar_label(runner: &TestingRunner, text: &str) -> Area {
+pub(super) fn toolbar_label(runner: &TestingRunner, text: &str) -> Area {
     let toolbar = toolbar_area(runner);
     label_areas(runner, text)
         .into_iter()
@@ -53,7 +54,7 @@ fn toolbar_label(runner: &TestingRunner, text: &str) -> Area {
         .unwrap_or_else(|| panic!("missing the label in the toolbar: {text}"))
 }
 
-fn is_inside(outer: Area, inner: Area) -> bool {
+pub(super) fn is_inside(outer: Area, inner: Area) -> bool {
     outer.left <= inner.left
         && inner.right() <= outer.right()
         && outer.top <= inner.top
@@ -79,13 +80,16 @@ fn size_fields_show_the_size_of_the_selected_object() {
     }
 }
 
-// 幅と高さの欄に打った数は、Enterで欄を離れると、選択しているオブジェクトの幅と高さになる。ほかのオブジェクトを選択して戻っても、欄はその大きさを表示する。
+// 縦横比固定がオフのとき、幅と高さの欄に打った数は、Enterで欄を離れると、選択しているオブジェクトの幅と高さになる。ほかのオブジェクトを選択して戻っても、欄はその大きさを表示する。
 #[test]
 fn typed_width_and_height_resize_the_object_when_the_field_is_left() {
     for kind in KINDS {
         let dir = TempDir::new().unwrap();
         let mut runner = opened_with(&dir, kind);
         click_item(&mut runner, 0);
+        if !matches!(kind, Kind::Text) {
+            press_choice(&mut runner, tr("縦横比固定", "Keep ratio"));
+        }
 
         type_and_leave(&mut runner, width_name(), "200");
         type_and_leave(&mut runner, height_name(), "80.5");

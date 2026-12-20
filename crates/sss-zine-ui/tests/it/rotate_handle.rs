@@ -91,16 +91,14 @@ fn dragging_the_rotate_handle_turns_the_object_around_its_center() {
     assert_turned_to(&runner, 75.);
 }
 
-// Shiftを押しながら回転のハンドルを引くと、角度は15度の倍数に丸められる。リサイズで比を保つのをShiftにする設定には、左右されない。30度の画像を37度引くと、67度に近い60度になる。
+// Shiftを押しながら回転のハンドルを引くと、角度は15度の倍数に丸められる。縦横比固定の設定には、左右されない。30度の画像を37度引くと、67度に近い60度になる。
 #[test]
 fn shift_turns_by_multiples_of_15_degrees_whatever_the_ratio_setting() {
     for keeps_ratio in [false, true] {
         let dir = TempDir::new().unwrap();
         fs::write(
             dir.path().join("settings.json"),
-            format!(
-                r#"{{"sheet_width": 600, "sheet_height": 400, "shift_keeps_ratio": {keeps_ratio}}}"#
-            ),
+            format!(r#"{{"sheet_width": 600, "sheet_height": 400, "keeps_ratio": {keeps_ratio}}}"#),
         )
         .unwrap();
         let mut runner = turned_object(&dir, Kind::Image, 30);
