@@ -293,7 +293,7 @@ fn app_settings_dialog_keeps_the_drag_from_the_handle_of_the_image() {
     assert_changed(frame_areas(&runner)[0], before, (0., 0., 0., 0.), CORNER);
 }
 
-// アプリの設定のダイアログは、項目ごとに、操作する部品の下にその説明を置く。項目は、上から「Shiftキーで縦横の比を保つ」のスイッチと説明、「描画関数フォルダーを開く」のボタンと「追加した描画関数を反映させるには、アプリの再起動が必要です。」、「English」と「日本語」の言語の選択と「画面の言語を選んでください。」の順に並ぶ。どれもダイアログの中にある。日本語でも英語でも同じである。
+// アプリの設定のダイアログは、項目ごとに、操作する部品の下にその説明を置く。項目は、上から「Shiftキーで縦横の比を保つ」のチェックボックスと説明、「描画関数フォルダーを開く」のボタンと「追加した描画関数を反映させるには、アプリの再起動が必要です。」、「English」と「日本語」の言語の選択と「画面の言語を選んでください。」の順に並ぶ。どれもダイアログの中にある。日本語でも英語でも同じである。
 #[test]
 fn app_settings_dialog_puts_each_description_under_its_control_in_each_language() {
     in_each_language(check_the_order_of_the_app_settings);
@@ -306,7 +306,7 @@ fn check_the_order_of_the_app_settings() {
     open_app_settings(&mut runner);
 
     let dialog = dialog_area(&runner);
-    let switch = choice(&runner, tr(SHIFT_KEEPS_RATIO, "Keep the ratio with Shift"))
+    let check_box = choice(&runner, tr(SHIFT_KEEPS_RATIO, "Keep the ratio with Shift"))
         .expect("missing the check box")
         .area;
     let shift_note = area_of_label(
@@ -341,7 +341,7 @@ fn check_the_order_of_the_app_settings() {
         ),
     );
     let order = [
-        switch,
+        check_box,
         shift_note,
         button,
         restart_note,
@@ -393,7 +393,7 @@ fn failure_to_open_the_drawing_functions_folder_is_told_in_the_dialog() {
     assert!(inside(dialog, message), "{dialog:?} {message:?}");
 }
 
-// アプリの設定のダイアログでは、設定の説明の文の欄が、どれもダイアログの左右の余白の間いっぱいに広がる。文は、その欄の真ん中にそろうので、ダイアログの真ん中に来る。日本語でも英語でも同じである。
+// アプリの設定のダイアログでは、設定の説明の文の欄が、どれもダイアログの左右の余白の間いっぱいに広がる。欄が文の幅のままだと、文は右へずれる。日本語でも英語でも同じである。
 #[test]
 fn notes_of_the_app_settings_span_the_dialog_between_its_margins_in_each_language() {
     in_each_language(|| {
@@ -466,5 +466,10 @@ fn shift_setting_is_a_box_before_its_text_with_a_mark_only_when_on_in_each_langu
         press_choice(&mut runner, name);
 
         assert_eq!(svg_areas_inside(&runner, boxes[0]).len(), 1);
+        assert!(
+            choice(&runner, name)
+                .expect("missing the check box")
+                .is_selected
+        );
     });
 }
