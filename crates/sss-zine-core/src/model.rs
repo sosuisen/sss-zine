@@ -483,6 +483,7 @@ impl Model {
             Event::Started { os_language } => return self.start(os_language.as_deref()),
             Event::DrawingFunctionsRead(functions) => self.drawing_functions = functions,
             Event::FontFamiliesFound(families) => self.font_families = Some(families),
+            Event::MissingFontsClosed => self.missing_fonts.clear(),
             Event::SheetSizeChosen(size) => return self.create_sheet(size),
             Event::BackgroundColorChosen(color) => return self.choose_background(color),
             Event::SheetSizeChanged(size) => return self.change_sheet_size(size),
