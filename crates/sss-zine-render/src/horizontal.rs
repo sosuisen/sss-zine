@@ -96,7 +96,8 @@ struct Piece {
     text: Range<usize>,
     x: f32,
     advance: f32,
-    glyphs: Option<(usize, Range<usize>)>,
+    run: Option<usize>,
+    glyphs: Range<usize>,
     is_space: bool,
 }
 
@@ -114,7 +115,8 @@ fn glyph_pieces(runs: &[Shaped]) -> Vec<Piece> {
                 text: start as usize..start as usize,
                 x: run.left + run.xs[first],
                 advance: 0.,
-                glyphs: Some((index, first..first + count)),
+                run: Some(index),
+                glyphs: first..first + count,
                 is_space: false,
             });
             first += count;
@@ -140,7 +142,8 @@ fn pieces_of(line: &str, runs: &[Shaped], trailing: &[(usize, f32)]) -> Vec<Piec
             text: *start..*start,
             x: right,
             advance: *width,
-            glyphs: None,
+            run: None,
+            glyphs: 0..0,
             is_space: false,
         });
         right += width;
@@ -258,8 +261,8 @@ impl Builder<'_> {
             let pieces = &pieces[range];
             let extent = pieces
                 .iter()
-                .filter_map(|piece| piece.glyphs.as_ref())
-                .map(|(run, _)| extents[*run])
+                .filter_map(|piece| piece.run)
+                .map(|run| extents[run])
                 .reduce(Extent::max)
                 .unwrap_or(self.empty);
             let first = pieces
@@ -324,47 +327,21 @@ impl Builder<'_> {
 
     fn add_blobs(&mut self, shaped: &[Shaped], pieces: &[Piece], lefts: &[f32], baseline: f32) {
         let mut builder = TextBlobBuilder::new();
-        let mut rest: Vec<(&Piece, f32)> = pieces
-            .iter()
-            .zip(lefts.iter().copied())
-            .filter(|(piece, _)| piece.glyphs.is_some())
-            .collect();
-        while let Some(((run, _), _)) = rest
-            .first()
-            .map(|(piece, left)| (piece.glyphs.clone().unwrap_or_default(), left))
-        {
-            let count = rest
-                .iter()
-                .take_while(|(piece, _)| {
-                    piece
-                        .glyphs
-                        .as_ref()
-                        .is_some_and(|(other, _)| *other == run)
-                })
-                .count();
-            let shaped = &shaped[run];
-            let placed: Vec<(usize, Point)> = rest[..count]
-                .iter()
-                .flat_map(|(piece, left)| {
-                    let glyphs = piece
-                        .glyphs
-                        .clone()
-                        .map(|(_, glyphs)| glyphs)
-                        .unwrap_or_default();
-                    let first = shaped.xs[glyphs.start];
-                    let left = *left;
-                    glyphs.map(move |glyph| {
-                        let x = left + shaped.xs[glyph] - first;
-                        (glyph, Point::new(x, baseline + shaped.ys[glyph]))
-                    })
-                })
-                .collect();
-            let (glyphs, points) = builder.alloc_run_pos(&shaped.font, placed.len(), None);
-            for (index, (glyph, point)) in placed.into_iter().enumerate() {
-                glyphs[index] = shaped.glyphs[glyph];
-                points[index] = point;
+        let placed: Vec<(&Piece, f32)> = pieces.iter().zip(lefts.iter().copied()).collect();
+        for group in placed.chunk_by(|one, other| one.0.run == other.0.run) {
+            let Some(run) = group[0].0.run.map(|run| &shaped[run]) else {
+                continue;
+            };
+            let count = group.iter().map(|(piece, _)| piece.glyphs.len()).sum();
+            let (glyphs, points) = builder.alloc_run_pos(&run.font, count, None);
+            let sources = group.iter().flat_map(|(piece, left)| {
+                let shift = left - run.xs[piece.glyphs.start];
+                piece.glyphs.clone().map(move |glyph| (glyph, shift))
+            });
+            for (index, (glyph, shift)) in sources.enumerate() {
+                glyphs[index] = run.glyphs[glyph];
+                points[index] = Point::new(run.xs[glyph] + shift, baseline + run.ys[glyph]);
             }
-            rest.drain(..count);
         }
         self.blobs.extend(builder.make());
     }
