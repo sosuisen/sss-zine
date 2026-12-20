@@ -62,7 +62,7 @@ fn text_paragraph(object: &TextObject, scale: f32, layer: i16) -> Paragraph {
     text_frame(object, scale, layer).span(object.text().to_owned())
 }
 
-fn vertical_frame(object: &TextObject, scale: f32, layer: i16) -> Rect {
+pub(crate) fn vertical_frame(object: &TextObject, scale: f32, layer: i16) -> Rect {
     rect()
         .key(object.id())
         .layer(layer)

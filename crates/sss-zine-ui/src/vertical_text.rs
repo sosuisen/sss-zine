@@ -21,9 +21,14 @@ use skia_safe::{
 };
 use sss_zine_core::TextObject;
 
-use crate::{objects::shadow_of, rgb::color_of};
+use crate::{
+    objects::shadow_of,
+    rgb::color_of,
+    vertical_layout::{Geometry, Placer},
+};
 
-const BASELINE_FROM_TOP: f32 = 0.88;
+const HIGHLIGHT: SkColor = SkColor::from_argb(128, 87, 108, 188);
+const MARK_THICKNESS: f32 = 2.;
 
 #[derive(Clone, PartialEq, Debug)]
 struct VerticalStyle {
@@ -91,43 +96,6 @@ struct PlacedRun {
     places: Vec<RSXform>,
 }
 
-struct Placer {
-    em: f32,
-    spacing: f32,
-    height: f32,
-    right: f32,
-    pitch: f32,
-    down: f32,
-}
-
-impl Placer {
-    fn place(&mut self, width: f32, is_sideways: bool) -> RSXform {
-        let advance = if is_sideways { width } else { self.em };
-        if self.down > 0. && self.down + advance > self.height {
-            self.right -= self.pitch;
-            self.down = 0.;
-        }
-        let center = self.right - self.pitch / 2.;
-        let place = if is_sideways {
-            let baseline = center - self.em * (BASELINE_FROM_TOP - 0.5);
-            RSXform::new(0., 1., (baseline, self.down))
-        } else {
-            RSXform::new(
-                1.,
-                0.,
-                (center - width / 2., self.down + self.em * BASELINE_FROM_TOP),
-            )
-        };
-        self.down += advance + self.spacing;
-        place
-    }
-
-    fn next_column(&mut self) {
-        self.right -= self.pitch;
-        self.down = 0.;
-    }
-}
-
 fn is_sideways(character: char) -> bool {
     character < '\u{1100}'
 }
@@ -177,23 +145,24 @@ fn lay_out(
     collection: &FontCollection,
     families: &[Cow<'static, str>],
     (scale_factor, frame): (f32, Size2D),
-) -> Vec<PlacedRun> {
+) -> (Vec<PlacedRun>, Geometry) {
     let em = style.font_size * scale_factor;
     let sideways = style.text_style(families, em);
     let mut upright = sideways.clone();
     upright.add_font_feature("vert", 1);
-    let mut placer = Placer {
+    let mut placer = Placer::new(
         em,
-        spacing: style.letter_spacing * scale_factor,
-        height: frame.height,
-        right: frame.width,
-        pitch: 0.,
-        down: 0.,
-    };
+        style.letter_spacing * scale_factor,
+        (frame.width, frame.height),
+    );
     let mut runs = Vec::new();
+    let mut line_start = 0;
     for line in style.text.split('\n') {
         let (pitch, shaped) = shape_line(line, (&upright, &sideways), collection);
-        placer.pitch = style.line_height.map_or(pitch, |height| em * height);
+        placer.start_line(
+            line_start,
+            style.line_height.map_or(pitch, |height| em * height),
+        );
         for run in shaped {
             let mut widths = vec![0.; run.glyphs.len()];
             run.font.get_widths(&run.glyphs, &mut widths);
@@ -201,10 +170,10 @@ fn lay_out(
                 .iter()
                 .zip(&run.starts)
                 .map(|(width, start)| {
-                    let character = line
-                        .get(*start as usize..)
-                        .and_then(|rest| rest.chars().next());
-                    placer.place(*width, character.is_some_and(is_sideways))
+                    let start = (*start as usize).min(line.len());
+                    let character = line.get(start..).and_then(|rest| rest.chars().next());
+                    let index = line_start + utf16_len(line.get(..start).unwrap_or(line));
+                    placer.place(*width, character.is_some_and(is_sideways), index)
                 })
                 .collect();
             runs.push(PlacedRun {
@@ -213,9 +182,15 @@ fn lay_out(
                 places,
             });
         }
-        placer.next_column();
+        line_start += utf16_len(line);
+        placer.end_line(line_start);
+        line_start += 1;
     }
-    runs
+    (runs, placer.geometry)
+}
+
+fn utf16_len(text: &str) -> usize {
+    text.encode_utf16().count()
 }
 
 fn paint_runs(canvas: &skia_safe::Canvas, runs: &[PlacedRun], origin: Point, paint: &Paint) {
@@ -235,13 +210,57 @@ fn shadow_paint(shadow: &TextShadow, scale_factor: f32) -> Paint {
     paint
 }
 
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub(crate) struct Marks {
+    pub(crate) caret: Option<usize>,
+    pub(crate) selection: Option<(usize, usize)>,
+    pub(crate) composing: Option<(usize, usize)>,
+}
+
+pub(crate) struct VerticalLaidOut {
+    pub(crate) text: String,
+    pub(crate) geometry: Geometry,
+    pub(crate) scale_factor: f32,
+}
+
+pub(crate) type VerticalHolder = Rc<RefCell<Option<VerticalLaidOut>>>;
+
 struct VerticalText {
     inner: Rc<dyn ElementExt>,
     style: VerticalStyle,
-    laid_out: RefCell<Vec<PlacedRun>>,
+    marks: Marks,
+    holder: Option<VerticalHolder>,
+    laid_out: RefCell<(Vec<PlacedRun>, Geometry)>,
 }
 
 pub(crate) fn with_vertical_text(frame: Rect, object: &TextObject, scale: f32) -> Element {
+    wrap(
+        frame,
+        VerticalStyle::of(object, scale),
+        Marks::default(),
+        None,
+    )
+}
+
+pub(crate) fn with_vertical_editor(
+    frame: Rect,
+    (object, text): (&TextObject, String),
+    (marks, holder): (Marks, VerticalHolder),
+    scale: f32,
+) -> Element {
+    let style = VerticalStyle {
+        text,
+        ..VerticalStyle::of(object, scale)
+    };
+    wrap(frame, style, marks, Some(holder))
+}
+
+fn wrap(
+    frame: Rect,
+    style: VerticalStyle,
+    marks: Marks,
+    holder: Option<VerticalHolder>,
+) -> Element {
     match frame.into_element() {
         Element::Element {
             key,
@@ -251,12 +270,36 @@ pub(crate) fn with_vertical_text(frame: Rect, object: &TextObject, scale: f32) -
             key,
             element: Rc::new(VerticalText {
                 inner: element,
-                style: VerticalStyle::of(object, scale),
+                style,
+                marks,
+                holder,
                 laid_out: RefCell::default(),
             }),
             elements,
         },
         component @ Element::Component { .. } => component,
+    }
+}
+
+fn fill_paint(color: SkColor) -> Paint {
+    let mut paint = Paint::default();
+    paint.set_anti_alias(true);
+    paint.set_color(color);
+    paint
+}
+
+fn paint_boxes(
+    canvas: &skia_safe::Canvas,
+    origin: Point,
+    boxes: &[(f32, f32, f32, f32)],
+    color: SkColor,
+) {
+    let paint = fill_paint(color);
+    for &(left, top, right, bottom) in boxes {
+        canvas.draw_rect(
+            skia_safe::Rect::new(left, top, right, bottom).with_offset(origin),
+            &paint,
+        );
     }
 }
 
@@ -268,8 +311,11 @@ impl VerticalText {
 
 impl ElementExt for VerticalText {
     fn changed(&self, other: &Rc<dyn ElementExt>) -> bool {
-        Self::of(other)
-            .is_none_or(|other| self.style != other.style || self.inner.changed(&other.inner))
+        Self::of(other).is_none_or(|other| {
+            self.style != other.style
+                || self.marks != other.marks
+                || self.inner.changed(&other.inner)
+        })
     }
 
     fn diff(&self, other: &Rc<dyn ElementExt>) -> DiffModifies {
@@ -311,12 +357,21 @@ impl ElementExt for VerticalText {
         let mut families = context.text_style_state.font_families.clone();
         families.extend_from_slice(context.fallback_fonts);
         let frame = *context.area_size;
-        *self.laid_out.borrow_mut() = lay_out(
+        let scale_factor = context.scale_factor as f32;
+        let (runs, geometry) = lay_out(
             &self.style,
             context.font_collection,
             &families,
-            (context.scale_factor as f32, frame),
+            (scale_factor, frame),
         );
+        if let Some(holder) = &self.holder {
+            *holder.borrow_mut() = Some(VerticalLaidOut {
+                text: self.style.text.clone(),
+                geometry: geometry.clone(),
+                scale_factor,
+            });
+        }
+        *self.laid_out.borrow_mut() = (runs, geometry);
         Some((frame, Rc::new(())))
     }
 
@@ -347,20 +402,40 @@ impl ElementExt for VerticalText {
     fn render(&self, context: RenderContext) {
         let area = context.layout_node.visible_area();
         let origin = Point::new(area.min_x(), area.min_y());
-        let runs = self.laid_out.borrow();
+        let laid_out = self.laid_out.borrow();
+        let (runs, geometry) = (&laid_out.0, &laid_out.1);
         let scale_factor = context.scale_factor as f32;
+        if let Some(selection) = self.marks.selection {
+            let boxes = geometry.selection_boxes(selection);
+            paint_boxes(context.canvas, origin, &boxes, HIGHLIGHT);
+        }
         if let Some(shadow) = &self.style.shadow {
             let offset = Point::new(
                 shadow.offset.0 * scale_factor,
                 shadow.offset.1 * scale_factor,
             );
             let paint = shadow_paint(shadow, scale_factor);
-            paint_runs(context.canvas, &runs, origin + offset, &paint);
+            paint_runs(context.canvas, runs, origin + offset, &paint);
         }
-        let mut paint = Paint::default();
-        paint.set_anti_alias(true);
-        paint.set_color(self.style.color);
-        paint_runs(context.canvas, &runs, origin, &paint);
+        paint_runs(context.canvas, runs, origin, &fill_paint(self.style.color));
+        let thickness = MARK_THICKNESS * scale_factor;
+        if let Some(composing) = self.marks.composing {
+            let boxes: Vec<_> = geometry
+                .cell_boxes(composing)
+                .into_iter()
+                .map(|(x, top, bottom)| (x, top, x + thickness, bottom))
+                .collect();
+            paint_boxes(context.canvas, origin, &boxes, self.style.color);
+        }
+        if let Some((left, right, y)) = self.marks.caret.and_then(|caret| geometry.caret_bar(caret))
+        {
+            paint_boxes(
+                context.canvas,
+                origin,
+                &[(left, y - thickness / 2., right, y + thickness / 2.)],
+                SkColor::BLACK,
+            );
+        }
     }
 
     fn finish_accessibility(&self, builder: &mut accesskit::Node) {
