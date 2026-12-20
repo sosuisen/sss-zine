@@ -11,12 +11,15 @@ use super::language::{in_each_language, tr};
 use super::object_opacity::{KINDS, Kind};
 use super::resizing::{assert_changed, drag_handle, show_image};
 use super::selection::{click_item, frame_areas};
-use super::sheet_view::{Area, area_of, send_shift, show_sheet, toolbar_area};
+use super::sheet_view::{
+    Area, area_of, cancelled_dialogs, label_area, send_shift, show_sheet, start_new_sheet,
+    toolbar_area,
+};
 use super::size_fields::{
     ROW_HEIGHT, height_name, is_inside, opened_with, sizes, toolbar_label, type_and_leave,
     width_name,
 };
-use super::text::add_sample_text_without_its_dialog;
+use super::text::{add_sample_text_without_its_dialog, click};
 
 const CORNER: &str = "右下のハンドル";
 
@@ -138,7 +141,9 @@ fn keep_ratio_turned_off_in_the_settings_file_is_off_after_the_launch() {
     )
     .unwrap();
 
-    let runner = show_image(&dir);
+    let mut runner = start_new_sheet(dir.path(), (1024., 768.), 1., cancelled_dialogs());
+    let create = label_area(&runner, |text| text == "作成").expect("missing the create button");
+    click(&mut runner, create.center());
 
     assert!(!is_on(&runner));
 }
