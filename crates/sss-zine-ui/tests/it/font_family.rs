@@ -388,7 +388,7 @@ fn file_with_a_font(dir: &Path, family: &str) -> PathBuf {
     path
 }
 
-// この機械にないフォントのテキストオブジェクトを開くと、メニューには、そのフォントの名前が出る。文字は、その名前のフォントを指定して描く。フォントがないので、Freyaは既定のフォントで描く。テキストオブジェクトを足して上書きで保存しても、名前は残る。
+// この機械にないフォントのテキストオブジェクトを開くと、メニューには、そのフォントの名前が出る。選んだテキストの文字は、フォントを指定しないテキストと同じく、既定のフォントで描く。テキストオブジェクトを足して上書きで保存しても、名前は残る。
 #[test]
 fn font_missing_from_the_computer_keeps_its_name() {
     let dir = TempDir::new().unwrap();
@@ -404,7 +404,7 @@ fn font_missing_from_the_computer_keeps_its_name() {
     click_item(&mut runner, 0);
 
     assert_eq!(menu(&runner).shown, MISSING_FONT);
-    assert_eq!(shown_font_families(&runner), [[MISSING_FONT]]);
+    assert_eq!(shown_font_families(&runner), [Vec::<String>::new()]);
     press_add_text(&mut runner);
     press_save(&mut runner);
     let read = read_zine(&fs::read(saved).unwrap(), MAX_SAVE_FILE_SIZE).unwrap();

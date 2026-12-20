@@ -51,7 +51,7 @@ pub(crate) fn text_view(
 
 #[cfg(feature = "testing")]
 pub(crate) fn text_paragraph(object: &TextObject, scale: f32, layer: i16) -> Paragraph {
-    text_frame(object, scale, layer).span(object.text().to_owned())
+    text_frame(object, object.font_family(), scale, layer).span(object.text().to_owned())
 }
 
 pub(crate) fn vertical_frame(object: &TextObject, scale: f32, layer: i16) -> Rect {
@@ -67,7 +67,12 @@ pub(crate) fn vertical_frame(object: &TextObject, scale: f32, layer: i16) -> Rec
         .height(Size::px(object.height() as f32 * scale))
 }
 
-pub(crate) fn text_frame(object: &TextObject, scale: f32, layer: i16) -> Paragraph {
+pub(crate) fn text_frame(
+    object: &TextObject,
+    font_family: Option<&str>,
+    scale: f32,
+    layer: i16,
+) -> Paragraph {
     paragraph()
         .key(object.id())
         .layer(layer)
@@ -104,9 +109,7 @@ pub(crate) fn text_frame(object: &TextObject, scale: f32, layer: i16) -> Paragra
                 .get()
                 .map(|percent| percent as f32 / 100.),
         )
-        .map(object.font_family(), |el, family| {
-            el.font_family(family.to_owned())
-        })
+        .map(font_family, |el, family| el.font_family(family.to_owned()))
         .maybe(object.shadow().is_on(), |el| {
             el.text_shadow(shadow_of(
                 object.shadow(),
