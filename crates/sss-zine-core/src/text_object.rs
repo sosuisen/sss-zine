@@ -1,14 +1,15 @@
 use crate::object::Flip;
 use crate::{
     BlendMode, LetterSpacing, LineHeight, ObjectId, Opacity, RgbColor, Rotation, TextAlign,
-    resize::Frame, text_format::TextFormat, text_shadow::TextShadow,
+    WritingMode, resize::Frame, text_format::TextFormat, text_shadow::TextShadow,
 };
 
 /// A text on the sheet.
 ///
 /// It is a frame with a width and a height. The characters wrap at the width of the frame,
 /// and all of them are shown. The height of the frame does not change how they are shown.
-/// It is made by [`Event::AddTextPressed`](crate::Event::AddTextPressed).
+/// It is made by [`Event::AddTextPressed`](crate::Event::AddTextPressed) and
+/// [`Event::AddVerticalTextPressed`](crate::Event::AddVerticalTextPressed).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TextObject {
     pub(crate) id: ObjectId,
@@ -24,6 +25,7 @@ pub struct TextObject {
     pub(crate) rotation: Rotation,
     pub(crate) visible: bool,
     pub(crate) flip: Flip,
+    pub(crate) writing_mode: WritingMode,
 }
 
 impl TextObject {
@@ -67,6 +69,11 @@ impl TextObject {
     /// Returns how the lines sit between the left and the right sides of the frame.
     pub fn align(&self) -> TextAlign {
         self.format.align
+    }
+
+    /// Returns how the characters run.
+    pub fn writing_mode(&self) -> WritingMode {
+        self.writing_mode
     }
 
     /// Returns the shadow under the characters.

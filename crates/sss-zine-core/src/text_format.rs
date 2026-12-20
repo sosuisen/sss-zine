@@ -31,6 +31,17 @@ impl TextAlign {
     }
 }
 
+/// How the characters of a text object run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum WritingMode {
+    /// The characters run from left to right, and the lines run from top to bottom.
+    /// This is the default.
+    #[default]
+    HorizontalTb,
+    /// The characters run from top to bottom, and the columns run from right to left.
+    VerticalRl,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) struct TextFormat {
     pub(crate) bold: bool,
