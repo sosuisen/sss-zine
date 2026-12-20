@@ -50,3 +50,26 @@ fn opened_file_gives_the_fonts_that_the_machine_does_not_have() {
         ["No Such Font Sample", "Another Missing Sample"]
     );
 }
+
+// 機械のフォントの一覧を知らないときは、ないフォントを知らせない。
+#[test]
+fn no_font_is_missing_without_the_fonts_of_the_machine() {
+    let mut model = Model::new(None);
+
+    open(&mut model, file_with_fonts(&[Some("No Such Font Sample")]));
+
+    assert!(model.missing_fonts().is_empty());
+}
+
+// 知らせを閉じると、ないフォントの名前は消える。台紙のフォントの名前は、そのままである。
+#[test]
+fn closing_the_notice_forgets_the_missing_fonts() {
+    let mut model = model_knowing(&["Sample Sans"]);
+    open(&mut model, file_with_fonts(&[Some("No Such Font Sample")]));
+
+    model.handle(Event::MissingFontsClosed);
+
+    assert!(model.missing_fonts().is_empty());
+    let text = model.sheet().unwrap().objects()[0].as_text().unwrap();
+    assert_eq!(text.font_family(), Some("No Such Font Sample"));
+}
