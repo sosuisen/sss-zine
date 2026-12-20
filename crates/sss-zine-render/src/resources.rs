@@ -19,6 +19,8 @@ use crate::{
 /// and the layout of each text object. Drawing the same sheet again with the same value does
 /// not make them again. The screen keeps one value while a sheet is shown. A PNG export can
 /// draw with a new value or with the value of the screen.
+///
+/// It is not [`Send`] and not [`Sync`]. Make it, use it and drop it on one thread.
 pub struct Resources {
     fonts: FontCollection,
     font_manager: FontMgr,
@@ -88,6 +90,11 @@ impl Resources {
     /// Returns the font families of the laid out text objects that this machine does not have.
     ///
     /// Such a text is drawn with the fallback font families. The names are sorted.
+    ///
+    /// A name is added when [`text_layout`](Self::text_layout) makes a new layout for a text
+    /// object with that font family. It does not add a name when it returns a kept layout.
+    /// A name is never removed. [`prepare`](Self::prepare) does not remove it either, also
+    /// after the text object is gone.
     pub fn missing_fonts(&self) -> Vec<String> {
         self.missing_fonts.borrow().iter().cloned().collect()
     }

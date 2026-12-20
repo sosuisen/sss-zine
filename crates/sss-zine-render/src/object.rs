@@ -13,7 +13,9 @@ use crate::{drawings::BitmapLimit, resources::Resources};
 /// mode. A hidden object is drawn too. An image and a drawing object are not drawn outside
 /// their frame. A text is drawn also past the height of its frame (ADR 007).
 ///
-/// A heavy drawing object is drawn through a bitmap of at most 2048×2048 pixels (ADR 015).
+/// A heavy drawing object is drawn through a bitmap (ADR 015). The bitmap has the ratio of the
+/// frame, and at most as many pixels as a square of 2048×2048 pixels. A frame with more pixels
+/// on the canvas shows the bitmap enlarged.
 pub fn draw_object(canvas: &Canvas, object: &Object, scale: f32, resources: &Resources) {
     draw_limited(
         canvas,
@@ -31,8 +33,9 @@ pub fn draw_object(canvas: &Canvas, object: &Object, scale: f32, resources: &Res
 /// stacking order from the bottom, as [`draw_object`] draws them. Nothing is drawn outside
 /// the sheet.
 ///
-/// A heavy drawing object is drawn through a bitmap that has at most as many pixels as the
-/// sheet.
+/// A heavy drawing object is drawn through a bitmap. The bitmap has the ratio of the frame, and
+/// at most as many pixels as the sheet has at a scale of 1. A frame with more pixels on the
+/// canvas shows the bitmap enlarged.
 pub fn draw_sheet(canvas: &Canvas, sheet: &Sheet, scale: f32, resources: &Resources) {
     resources.prepare(sheet);
     let size = sheet.size();
