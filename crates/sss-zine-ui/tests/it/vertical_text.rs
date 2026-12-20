@@ -207,3 +207,20 @@ fn latin_letters_are_laid_on_their_side() {
     assert!(letters.height() < FONT_SIZE * 3.5, "{letters:?}");
     assert!(letters.height() > letters.width() * 2., "{letters:?}");
 }
+
+// 字間を50%にすると、字の間が縦に広がる。2字目は、字間0のときよりフォントサイズの半分だけ下に描かれる。
+#[test]
+fn letter_spacing_widens_the_gap_down_the_column() {
+    let plain = ink_in(&sheet_picture("一一", ""), whole_sheet()).expect("no ink");
+    let spaced = ink_in(
+        &sheet_picture("一一", r#", "letter_spacing": 50"#),
+        whole_sheet(),
+    )
+    .expect("no ink");
+
+    let widened = spaced.height() - plain.height();
+    assert!(
+        (widened - FONT_SIZE / 2.).abs() < 3.,
+        "{plain:?} {spaced:?}"
+    );
+}
