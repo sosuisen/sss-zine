@@ -23,6 +23,7 @@ impl FontFamilies {
     }
 
     pub(crate) fn has(&self, name: &str) -> bool {
-        self.0.iter().any(|family| family == name)
+        let name = name.to_lowercase();
+        self.0.iter().any(|family| family.to_lowercase() == name)
     }
 }

@@ -1,9 +1,10 @@
 use serde_json::{Value, json};
 use sss_zine_core::{Event, Model, SelectedEvent};
-use sss_zine_document::{MAX_SAVE_FILE_SIZE, Object, Rotation, read_zine};
+use sss_zine_document::{Object, Rotation};
 
 use super::opacity::{model_with_three_kinds, select};
 use super::saving::{manifest, saved, written};
+use super::support::{flips_of, flips_read};
 
 fn press(model: &mut Model, event: SelectedEvent) {
     model
@@ -12,24 +13,8 @@ fn press(model: &mut Model, event: SelectedEvent) {
         .handle(event);
 }
 
-fn flips_of(objects: &[Object]) -> Vec<(bool, bool)> {
-    objects
-        .iter()
-        .map(|object| {
-            (
-                object.is_flipped_horizontally(),
-                object.is_flipped_vertically(),
-            )
-        })
-        .collect()
-}
-
 fn flips(model: &Model) -> Vec<(bool, bool)> {
     flips_of(model.sheet().unwrap().objects())
-}
-
-fn flips_read(file: &[u8]) -> Vec<(bool, bool)> {
-    flips_of(read_zine(file, MAX_SAVE_FILE_SIZE).unwrap().objects())
 }
 
 // 新しい描画オブジェクト、画像、テキストオブジェクトは、反転していない。

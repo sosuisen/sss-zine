@@ -11,11 +11,13 @@ use sss_zine_ui::{bitmap_draws, direct_paints, svg_reads};
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
+use super::dragging::drag;
 use super::drawing_menu::{PROBE, PROBE_NAME, open_menu, press, put};
 use super::exporting::export;
 use super::leaving::press_open as press_open_without_changes;
 use super::opening::press_open;
 use super::saving::{FakeDialog, show};
+use super::selection::{click_item, frame_areas};
 use super::sheet_view::{
     assert_near, painted_color, plain_png, sheet_area, show_sheet_with_dialogs,
 };
@@ -1540,4 +1542,24 @@ fn thumbnail_looks_the_same_for_a_light_and_a_heavy_drawing_of_the_same_picture(
     for color in [Rgb(RED.0[..3].try_into().unwrap()), GREEN, BLUE] {
         assert!(light.pixels().any(|pixel| *pixel == color), "{color:?}");
     }
+}
+
+// 選択されている描画オブジェクトは、上に別の描画オブジェクトが重なった所をつかんでも動く。同じ位置にある2つを開き、下のものを選択して、中央をドラッグする。
+#[test]
+fn selected_drawing_under_another_drawing_moves_when_dragged() {
+    let dir = TempDir::new().unwrap();
+    let drawings = [(FRAME, LEFT_HALF_RED), (FRAME, LEFT_HALF_RED)];
+    let dialog = FakeDialog::opening(file_with_drawings(dir.path(), SHEET, &drawings));
+    let mut runner = show(&dir, &dialog);
+    press_open(&mut runner);
+    assert_eq!(items(&runner).len(), 2);
+    click_item(&mut runner, 1);
+    let before = frame_areas(&runner)[0];
+    let grip = before.center();
+
+    drag(&mut runner, grip, (grip.0 + 40., grip.1 + 25.));
+
+    let after = frame_areas(&runner)[0];
+    assert_near(after.left, before.left + 40.);
+    assert_near(after.top, before.top + 25.);
 }
