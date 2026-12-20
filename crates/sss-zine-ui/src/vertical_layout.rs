@@ -11,6 +11,21 @@ pub(crate) struct Cell {
     pub(crate) bottom: f32,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
+pub(crate) struct Caret {
+    pub(crate) index: usize,
+    pub(crate) is_upstream: bool,
+}
+
+impl Caret {
+    pub(crate) fn at(index: usize) -> Self {
+        Self {
+            index,
+            is_upstream: false,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Column {
     pub(crate) left: f32,
@@ -37,51 +52,62 @@ impl Geometry {
         self.cells.iter().filter(move |cell| cell.column == column)
     }
 
-    pub(crate) fn column_of(&self, index: usize) -> usize {
-        self.columns
+    pub(crate) fn column_of(&self, caret: Caret) -> usize {
+        let mut holding = self
+            .columns
             .iter()
-            .rposition(|column| column.first <= index && index <= column.last)
-            .unwrap_or(0)
+            .enumerate()
+            .filter(|(_, column)| column.first <= caret.index && caret.index <= column.last)
+            .map(|(index, _)| index);
+        let found = if caret.is_upstream {
+            holding.next()
+        } else {
+            holding.next_back()
+        };
+        found.unwrap_or(0)
     }
 
-    pub(crate) fn caret_y(&self, index: usize) -> f32 {
-        let column = self.column_of(index);
+    pub(crate) fn caret_y(&self, caret: Caret) -> f32 {
+        let column = self.column_of(caret);
         let mut cells = self.cells_of(column);
-        if let Some(cell) = cells.find(|cell| cell.start == index) {
+        if let Some(cell) = cells.find(|cell| cell.start == caret.index) {
             return cell.top;
         }
         self.cells_of(column)
-            .filter(|cell| cell.end <= index)
+            .filter(|cell| cell.end <= caret.index)
             .map(|cell| cell.bottom)
             .fold(0., f32::max)
     }
 
-    pub(crate) fn caret_bar(&self, index: usize) -> Option<(f32, f32, f32)> {
-        let column = self.columns.get(self.column_of(index))?;
+    pub(crate) fn caret_bar(&self, caret: Caret) -> Option<(f32, f32, f32)> {
+        let column = self.columns.get(self.column_of(caret))?;
         let center = column.center();
         Some((
             center - self.em / 2.,
             center + self.em / 2.,
-            self.caret_y(index),
+            self.caret_y(caret),
         ))
     }
 
-    pub(crate) fn caret_column_left(&self, index: usize) -> Option<f32> {
+    pub(crate) fn caret_column_left(&self, caret: Caret) -> Option<f32> {
         self.columns
-            .get(self.column_of(index))
+            .get(self.column_of(caret))
             .map(|column| column.center() - self.em / 2.)
     }
 
-    pub(crate) fn index_in(&self, column: usize, y: f32) -> usize {
-        let Some(found) = self.columns.get(column) else {
-            return 0;
-        };
+    pub(crate) fn index_in(&self, column: usize, y: f32) -> Caret {
         self.cells_of(column)
             .find(|cell| y < (cell.top + cell.bottom) / 2.)
-            .map_or(found.last, |cell| cell.start)
+            .map_or(
+                Caret {
+                    index: self.columns[column].last,
+                    is_upstream: true,
+                },
+                |cell| Caret::at(cell.start),
+            )
     }
 
-    pub(crate) fn index_at(&self, (x, y): (f32, f32)) -> usize {
+    pub(crate) fn index_at(&self, (x, y): (f32, f32)) -> Caret {
         let column = self
             .columns
             .iter()
@@ -197,17 +223,15 @@ impl Placer {
         let mut next = end;
         for cell in cells.iter_mut().rev() {
             cell.end = next.max(cell.start);
-            if cell.start < next {
-                next = cell.start;
-            }
+            next = next.min(cell.start);
         }
         for cell in cells.iter() {
             let column = &mut self.geometry.columns[cell.column];
             column.last = column.last.max(cell.end);
         }
-        if let Some(column) = self.geometry.columns.last_mut() {
-            column.last = column.last.max(end);
-        }
+        let last = self.geometry.columns.len() - 1;
+        let column = &mut self.geometry.columns[last];
+        column.last = column.last.max(end);
         self.right -= self.pitch;
         self.down = 0.;
     }
