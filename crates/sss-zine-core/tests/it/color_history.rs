@@ -88,13 +88,13 @@ fn using_a_color_is_not_an_unsaved_change() {
     assert!(!model.has_unsaved_changes());
 }
 
-// ほかの設定を書くときも、履歴は残る。Shiftのリサイズを切り替えたときに書かれる設定で確かめる。
+// ほかの設定を書くときも、履歴は残る。縦横比固定を切り替えたときに書かれる設定で確かめる。
 #[test]
 fn other_settings_writes_keep_the_color_history() {
     let mut model = Model::new(None);
     model.handle(Event::ColorUsed(gray(7)));
 
-    let effects = model.handle(Event::ShiftKeepsRatioChosen(true));
+    let effects = model.handle(Event::KeepsRatioChosen(false));
 
     let next = Model::new(Some(&written_settings(&effects)));
     assert_eq!(hex_codes(&next), ["#070707"]);
