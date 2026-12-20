@@ -10,78 +10,76 @@ fn written_settings(effects: &[Effect]) -> String {
     content.clone()
 }
 
-// 設定のファイルがないとき、Shiftを押したリサイズは、比を保たない。
+// 設定のファイルがないとき、縦横比固定はオンである。
 #[test]
-fn shift_does_not_keep_the_ratio_without_a_settings_file() {
-    assert!(!Model::new(None).shift_keeps_ratio());
+fn ratio_is_kept_without_a_settings_file() {
+    assert!(Model::new(None).keeps_ratio());
 }
 
-// Shiftを押したリサイズが比を保つかを切り替えると、値が変わり、設定のファイルに書かれる。書かれた設定で起動すると、値が残る。元に戻しても、同じである。
+// 縦横比固定を切り替えると、値が変わり、設定のファイルに書かれる。書かれた設定で起動すると、値が残る。元に戻しても、同じである。
 #[test]
-fn chosen_shift_resize_is_written_to_the_settings_and_read_at_the_next_launch() {
+fn chosen_keep_ratio_is_written_to_the_settings_and_read_at_the_next_launch() {
     let mut model = Model::new(None);
 
-    let effects = model.handle(Event::ShiftKeepsRatioChosen(true));
+    let effects = model.handle(Event::KeepsRatioChosen(false));
 
-    assert!(model.shift_keeps_ratio());
+    assert!(!model.keeps_ratio());
     let mut next = Model::new(Some(&written_settings(&effects)));
-    assert!(next.shift_keeps_ratio());
+    assert!(!next.keeps_ratio());
 
-    let effects = next.handle(Event::ShiftKeepsRatioChosen(false));
+    let effects = next.handle(Event::KeepsRatioChosen(true));
 
-    assert!(!next.shift_keeps_ratio());
-    assert!(!Model::new(Some(&written_settings(&effects))).shift_keeps_ratio());
+    assert!(next.keeps_ratio());
+    assert!(Model::new(Some(&written_settings(&effects))).keeps_ratio());
 }
 
-// 設定の値が真偽値でないときと、項目がないときは、比を保たないとして読む。
+// 縦横比固定の値が真偽値でないとき、項目がないとき、古いShiftの項目しかないときは、オンとして読む。
 #[test]
-fn shift_resize_that_is_not_a_boolean_is_read_as_not_keeping_the_ratio() {
+fn keep_ratio_that_is_not_a_boolean_is_read_as_on() {
     for settings in [
-        r#"{"shift_keeps_ratio": "true"}"#,
-        r#"{"shift_keeps_ratio": 1}"#,
-        r#"{"shift_keeps_ratio": null}"#,
+        r#"{"keeps_ratio": "false"}"#,
+        r#"{"keeps_ratio": 0}"#,
+        r#"{"keeps_ratio": null}"#,
+        r#"{"shift_keeps_ratio": true}"#,
         "{}",
     ] {
-        assert!(
-            !Model::new(Some(settings)).shift_keeps_ratio(),
-            "{settings}"
-        );
+        assert!(Model::new(Some(settings)).keeps_ratio(), "{settings}");
     }
 }
 
-// 切り替えは、台紙の変更ではない。保存していない変更にならない。保存が書けた後の台紙で確かめる。
+// 縦横比固定の切り替えは、台紙の変更ではない。保存していない変更にならない。保存が書けた後の台紙で確かめる。
 #[test]
-fn choosing_the_shift_resize_is_not_an_unsaved_change() {
+fn choosing_the_keep_ratio_is_not_an_unsaved_change() {
     let mut model = model_with_sheet();
     written(&mut model, true);
     assert!(!model.has_unsaved_changes());
 
-    model.handle(Event::ShiftKeepsRatioChosen(true));
+    model.handle(Event::KeepsRatioChosen(false));
 
     assert!(!model.has_unsaved_changes());
 }
 
-// ほかの設定を書くときも、切り替えた値は残る。背景色を選んだときに書かれる設定で確かめる。
+// ほかの設定を書くときも、切り替えた縦横比固定の値は残る。背景色を選んだときに書かれる設定で確かめる。
 #[test]
-fn other_settings_writes_keep_the_chosen_shift_resize() {
+fn other_settings_writes_keep_the_chosen_keep_ratio() {
     let mut model = model_with_sheet();
-    model.handle(Event::ShiftKeepsRatioChosen(true));
+    model.handle(Event::KeepsRatioChosen(false));
 
     let effects = model.handle(Event::BackgroundColorChosen(sss_zine_core::RgbColor::new(
         0, 0, 128,
     )));
 
-    assert!(Model::new(Some(&written_settings(&effects))).shift_keeps_ratio());
+    assert!(!Model::new(Some(&written_settings(&effects))).keeps_ratio());
 }
 
-// 切り替えは、描き手の操作ではない。保存の失敗の表示は消えない。
+// 縦横比固定の切り替えは、描き手の操作ではない。保存の失敗の表示は消えない。
 #[test]
-fn choosing_the_shift_resize_keeps_a_failed_save() {
+fn choosing_the_keep_ratio_keeps_a_failed_save() {
     let mut model = model_with_sheet();
     written(&mut model, false);
     assert!(model.has_save_failed());
 
-    model.handle(Event::ShiftKeepsRatioChosen(true));
+    model.handle(Event::KeepsRatioChosen(false));
 
     assert!(model.has_save_failed());
 }
