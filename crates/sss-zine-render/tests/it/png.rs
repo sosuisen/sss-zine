@@ -1,3 +1,5 @@
+use std::{collections::BTreeSet, error::Error};
+
 use image::RgbaImage;
 use sss_zine_document::{
     Frame, Object, ReadZineError, RgbColor, Sheet, SheetSize, WritingMode, write_zine,
@@ -234,4 +236,27 @@ fn png_with_a_side_above_the_limit_is_an_error() {
     }
     let error = rendered(&sheet_of(100, 80, Vec::new()), f32::MAX).unwrap_err();
     assert!(matches!(error, RenderError::TooLarge), "{error:?}");
+}
+
+// どのエラーにも、ほかと違う文がある。読めなかったエラーは、元の入出力のエラーを原因として持つ。
+#[test]
+fn each_error_has_its_own_message_and_a_read_error_has_the_io_error_as_its_source() {
+    let folder = tempfile::tempdir().unwrap();
+    let read = render_png(&folder.path().join("sample.zine"), 1.).unwrap_err();
+    let errors: [Box<dyn Error>; 7] = [
+        Box::new(read),
+        Box::new(RenderError::InvalidZine(ReadZineError::Invalid)),
+        Box::new(RenderError::InvalidZine(ReadZineError::NewerVersion)),
+        Box::new(RenderError::InvalidZine(ReadZineError::TooLarge)),
+        Box::new(RenderError::InvalidScale),
+        Box::new(RenderError::TooLarge),
+        Box::new(RenderError::DrawingFailed),
+    ];
+
+    let messages: BTreeSet<String> = errors.iter().map(ToString::to_string).collect();
+
+    assert_eq!(messages.len(), errors.len());
+    assert!(messages.iter().all(|message| message.len() > 10));
+    assert!(errors[0].source().unwrap().is::<std::io::Error>());
+    assert!(errors[1..].iter().all(|error| error.source().is_none()));
 }
