@@ -8,16 +8,18 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use sss_zine_dispatcher::Dispatcher;
 use sss_zine_infra::Infra;
-use sss_zine_ui::{AppExit, Clock, FontFamilies};
+use sss_zine_ui::{AppExit, Clock, FontFamilies, MenuBar, MenuCommand};
 use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use super::language::{in_each_language, tr};
 use super::sheet_view::{FONT_FAMILIES, cancelled_dialogs, label_area};
 use super::text::click;
+use super::waiting::settle;
 
 const MISSING: &str = "No Such Font Sample";
 const OTHER_MISSING: &str = "Another Missing Sample";
+const SHEET_SIZE: &str = "台紙サイズ";
 
 fn file_with_fonts(dir: &Path, fonts: &[&str]) -> PathBuf {
     let objects: Vec<String> = fonts
@@ -42,6 +44,14 @@ fn file_with_fonts(dir: &Path, fonts: &[&str]) -> PathBuf {
 }
 
 fn started_with(settings_dir: &Path, file: PathBuf) -> TestingRunner {
+    started_with_menu_bar(settings_dir, file, None)
+}
+
+fn started_with_menu_bar(
+    settings_dir: &Path,
+    file: PathBuf,
+    menu_bar: Option<MenuBar>,
+) -> TestingRunner {
     let dispatcher = Dispatcher::new(Infra::new(settings_dir))
         .with_os_language(Some(tr("ja-JP", "en-US").to_owned()))
         .with_font_families(FONT_FAMILIES.map(str::to_owned).to_vec());
@@ -56,7 +66,7 @@ fn started_with(settings_dir: &Path, file: PathBuf) -> TestingRunner {
                 families.clone(),
                 Clock::system(),
                 AppExit::platform(),
-                None,
+                menu_bar.clone(),
             )
         },
         (1024., 768.).into(),
@@ -118,6 +128,7 @@ fn opened_file_with_missing_fonts_shows_their_names_until_ok_is_pressed() {
 fn escape_closes_the_missing_fonts_dialog() {
     let dir = TempDir::new().unwrap();
     let mut runner = started_with(dir.path(), file_with_fonts(dir.path(), &[MISSING]));
+    assert!(notice(&runner));
 
     runner.press_key(Key::Named(NamedKey::Escape));
     runner.sync_and_update();
@@ -134,4 +145,24 @@ fn file_whose_fonts_the_machine_has_shows_no_dialog() {
     let runner = started_with(dir.path(), file);
 
     assert!(!notice(&runner));
+}
+
+// ないフォントのダイアログが出ている間、メニューバーの「新規作成」は捨てられる。閉じたあとは、台紙のサイズを尋ねる。
+#[test]
+fn new_item_of_the_menu_bar_is_dropped_while_the_missing_fonts_are_told() {
+    let dir = TempDir::new().unwrap();
+    let menu_bar = MenuBar::new();
+    let file = file_with_fonts(dir.path(), &[MISSING]);
+    let mut runner = started_with_menu_bar(dir.path(), file, Some(menu_bar.clone()));
+    assert!(notice(&runner));
+
+    menu_bar.press(MenuCommand::New);
+    settle(&mut runner);
+
+    assert!(label_area(&runner, |text| text == SHEET_SIZE).is_none());
+    let ok = label_area(&runner, |text| text == "OK").expect("missing the OK button");
+    click(&mut runner, ok.center());
+    menu_bar.press(MenuCommand::New);
+    settle(&mut runner);
+    assert!(label_area(&runner, |text| text == SHEET_SIZE).is_some());
 }
