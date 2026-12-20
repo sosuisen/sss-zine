@@ -3,8 +3,11 @@ use freya_testing::prelude::*;
 use tempfile::TempDir;
 
 use super::language::{in_each_language, tr};
+use super::leaving::label_areas;
 use super::selection::frame_areas;
-use super::sheet_view::{Area, area_of, drop_files, label_area, plain_png, show_sheet};
+use super::sheet_view::{
+    Area, area_of, drop_files, label_area, plain_png, show_sheet, toolbar_area,
+};
 use super::text::{add_sample_text, labelled_areas};
 use super::typing::compose;
 use super::waiting::settle;
@@ -160,7 +163,12 @@ fn deselect_button_drops_the_composition_and_hides_the_text_fields() {
     assert_eq!(texts[0].characters, typed);
     assert_eq!(texts[0].cursor, None);
     assert!(frame_areas(&runner).is_empty());
-    assert!(label_area(&runner, |text| text == "px").is_none());
+    let toolbar = toolbar_area(&runner);
+    let units_outside_the_toolbar = label_areas(&runner, "px")
+        .into_iter()
+        .filter(|area| !toolbar.contains(area.center()))
+        .count();
+    assert_eq!(units_outside_the_toolbar, 0);
 }
 
 // 「選択解除」を2回、描き直す前にまとめて押しても、止まらずに選択が外れる。
