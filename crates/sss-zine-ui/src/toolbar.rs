@@ -1,5 +1,5 @@
 use freya::{i18n::t, prelude::*};
-use sss_zine_core::{Event as ModelEvent, Model, Object, SelectedEvent};
+use sss_zine_core::{Event as ModelEvent, ImageSelectedEvent, Model, Object, SelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
@@ -21,6 +21,7 @@ const TOOLBAR_COLOR: (u8, u8, u8) = (60, 60, 60);
 const TOGGLE_SIZE: f32 = 18.;
 const TOGGLE_ICON_SIZE: f32 = 14.;
 const TOGGLE_DISABLED_COLOR: (u8, u8, u8) = (140, 140, 140);
+const TEXT_BUTTON_BORDER_COLOR: (u8, u8, u8) = (150, 150, 150);
 
 const TOOLBAR_HEIGHT: f32 = 56.;
 const DIVIDER_HEIGHT: f32 = 24.;
@@ -128,7 +129,8 @@ fn size_block(
                         ModelEvent::KeepsRatioChosen(!keeps_ratio),
                     );
                 },
-            )),
+            ))
+            .child(original_size_button(selected, (store, dispatcher))),
     );
     rect()
         .horizontal()
@@ -137,6 +139,45 @@ fn size_block(
         .font_size(SMALL_FONT_SIZE)
         .child(rows)
         .child(flip_toggles(selected, (store, dispatcher)))
+}
+
+fn original_size_button(
+    selected: Option<&Object>,
+    (store, dispatcher): (State<Store>, State<Dispatcher>),
+) -> Rect {
+    let is_enabled = selected.is_some_and(|object| object.as_image().is_some());
+    let color = if is_enabled {
+        Color::WHITE
+    } else {
+        Color::from(TOGGLE_DISABLED_COLOR)
+    };
+    let name = t!("original-size");
+    rect()
+        .a11y_role(AccessibilityRole::Button)
+        .a11y_alt(name.clone())
+        .a11y_enabled(is_enabled)
+        .a11y_focusable(is_enabled)
+        .padding((1., 6.))
+        .corner_radius(3.)
+        .border(
+            Border::new()
+                .fill(if is_enabled {
+                    Color::from(TEXT_BUTTON_BORDER_COLOR)
+                } else {
+                    Color::from(TOGGLE_DISABLED_COLOR)
+                })
+                .width(1.)
+                .alignment(BorderAlignment::Inner),
+        )
+        .maybe(is_enabled, |el| {
+            el.on_press(move |_| {
+                let mut store = store;
+                if let Some(mut image) = dispatcher.peek().selected_image(&mut store.write()) {
+                    image.dispatch(ImageSelectedEvent::OriginalSizePressed);
+                }
+            })
+        })
+        .child(label().max_lines(1).color(color).text(name))
 }
 
 fn flip_toggles(
