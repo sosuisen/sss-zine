@@ -8,7 +8,8 @@ use sss_zine_core::{Effect, Event, FileEffect, Model, ScreenEffect};
 use sss_zine_document::{MAX_SAVE_FILE_SIZE, read_zine};
 use zip::{ZipArchive, ZipWriter, write::SimpleFileOptions};
 
-use super::images::{encoded, model_with_sheet};
+use super::images::model_with_sheet;
+use super::support::encoded;
 
 fn entry(bytes: &[u8], name: &str) -> Option<Vec<u8>> {
     let mut zip = ZipArchive::new(Cursor::new(bytes)).unwrap();

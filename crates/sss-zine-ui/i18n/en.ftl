@@ -35,6 +35,7 @@ no-functions = No drawing functions
 plugin-unusable = This plugin cannot be used.
 shape-not-drawn = The shape could not be drawn.
 ok = OK
+missing-fonts = This computer does not have these fonts of the file. Their text is shown in the default font.
 drawing-options = Drawing options
 plugin-missing = The plugin is missing
 plugin-unusable-short = The plugin cannot be used

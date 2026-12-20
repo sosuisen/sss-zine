@@ -1,16 +1,8 @@
 use serde_json::{Value, json};
-use sss_zine_document::{MAX_SAVE_FILE_SIZE, Object, ReadZineError, read_zine};
+use sss_zine_document::{MAX_SAVE_FILE_SIZE, ReadZineError, read_zine};
 
 use super::opacity::file_with_looks;
-
-fn visibilities_read(file: &[u8]) -> Vec<bool> {
-    read_zine(file, MAX_SAVE_FILE_SIZE)
-        .unwrap()
-        .objects()
-        .iter()
-        .map(Object::is_visible)
-        .collect()
-}
+use super::support::visibilities_read;
 
 // `visible`を省いたときと`null`のときは、表示として読む。
 #[test]

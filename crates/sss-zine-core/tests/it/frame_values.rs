@@ -4,8 +4,8 @@ use sss_zine_core::{Event, ImageSelectedEvent, Model, ResizeHandle, SelectedEven
 use super::drawing_file::open;
 use super::image_resizing::fixed_of;
 use super::images::model_with_sheet;
-use super::reading::file_of;
 use super::saving::{manifest, saved};
+use super::support::file_of;
 
 fn file_with(image: (Value, Value, Value, Value)) -> Vec<u8> {
     file_of(&json!({

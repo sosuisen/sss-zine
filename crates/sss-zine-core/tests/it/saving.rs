@@ -15,7 +15,8 @@ use sss_zine_document::{
 };
 use zip::{CompressionMethod, ZipArchive};
 
-use super::images::{drop_at, encoded, file, model_with_sheet, png};
+use super::images::{drop_at, file, model_with_sheet, png};
+use super::support::encoded;
 
 pub(super) fn models_in_every_selection_state() -> [Model; 3] {
     let nothing = model_with_sheet();

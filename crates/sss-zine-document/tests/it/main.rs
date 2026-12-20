@@ -1,8 +1,11 @@
 //! The integration tests of the document.
 
+mod background;
 mod background_image_file;
 mod blend;
 mod drawing_amount;
+mod drawing_file;
+mod drawing_svg_limits;
 mod flipping;
 mod font_size;
 mod opacity;
@@ -15,3 +18,4 @@ mod text_shadow;
 mod text_spacing;
 mod vertical_text;
 mod visibility;
+mod writing;

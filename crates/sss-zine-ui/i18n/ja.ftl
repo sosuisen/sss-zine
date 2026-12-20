@@ -35,6 +35,7 @@ no-functions = 描画関数がありません
 plugin-unusable = このプラグインは使えません。
 shape-not-drawn = 図形を描けませんでした。
 ok = OK
+missing-fonts = このファイルの次のフォントは、このパソコンにありません。文字は、既定のフォントで表示します。
 drawing-options = 描画オプション
 plugin-missing = プラグインが見つかりません
 plugin-unusable-short = 使えないプラグインです

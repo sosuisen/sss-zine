@@ -1,34 +1,12 @@
-use std::{
-    io::{Cursor, Write},
-    path::PathBuf,
-};
+use std::path::PathBuf;
 
-use image::{ImageBuffer, ImageFormat, RgbImage, Rgba, RgbaImage};
+use image::{ImageBuffer, ImageFormat, RgbImage, Rgba};
 use serde_json::{Value, json};
 use sss_zine_document::{MAX_SAVE_FILE_SIZE, ReadZineError, RgbColor, read_zine};
-use zip::{ZipWriter, write::SimpleFileOptions};
 
-use super::support::encoded;
-
-pub(super) fn zip_of(entries: &[(&str, Vec<u8>)]) -> Vec<u8> {
-    let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
-    for (name, content) in entries {
-        zip.start_file(*name, SimpleFileOptions::default()).unwrap();
-        zip.write_all(content).unwrap();
-    }
-    zip.finish().unwrap().into_inner()
-}
-
-pub(super) fn rgba_png(width: u32, height: u32) -> Vec<u8> {
-    encoded(RgbaImage::new(width, height), ImageFormat::Png)
-}
-
-pub(super) fn file_of(manifest: &Value) -> Vec<u8> {
-    zip_of(&[
-        ("manifest.json", manifest.to_string().into_bytes()),
-        ("images/1.png", rgba_png(4, 3)),
-    ])
-}
+use super::support::{
+    encoded, file_of, file_with_png_declaring, images_manifest, rgba_png, zip_of,
+};
 
 fn file_with_image(image: Vec<u8>) -> Vec<u8> {
     zip_of(&[
@@ -456,20 +434,6 @@ fn contents_are_read_up_to_the_limit_and_refused_one_byte_over_it() {
     }
 }
 
-fn images_manifest(width: u32, height: u32, count: usize) -> Value {
-    let image = json!({
-        "type": "image",
-        "x": 0, "y": 0, "width": width, "height": height,
-        "file": "images/1.png",
-        "name": "sample.png"
-    });
-    json!({
-        "version": 1,
-        "sheet": { "width": 1200, "height": 1600 },
-        "objects": vec![image; count]
-    })
-}
-
 // いくつかの画像が同じPNGを指しているときは、そのPNGと、その画素の大きさを、画像の数だけ数える。画像ごとに、PNGを展開し、デコードするからである。5つの画像で確かめる。合計がちょうど上限なら読み解け、1バイトでも超えると、大きすぎるという誤りになる。
 #[test]
 fn png_that_several_images_name_counts_once_for_each_image() {
@@ -514,36 +478,6 @@ fn pixels_are_counted_from_the_png_and_not_from_the_manifest() {
         ReadZineError::TooLarge
     );
     assert!(read_zine(&file, packed + 200 * 200 * 4).is_ok());
-}
-
-fn crc32(bytes: &[u8]) -> u32 {
-    let mut crc = u32::MAX;
-    for byte in bytes {
-        crc ^= u32::from(*byte);
-        for _ in 0..8 {
-            let low_bit = crc & 1;
-            crc >>= 1;
-            if low_bit == 1 {
-                crc ^= 0xEDB8_8320;
-            }
-        }
-    }
-    !crc
-}
-
-pub(super) fn file_with_png_declaring(width: u32, height: u32) -> Vec<u8> {
-    let mut png = rgba_png(4, 3);
-    png[16..20].copy_from_slice(&width.to_be_bytes());
-    png[20..24].copy_from_slice(&height.to_be_bytes());
-    let crc = crc32(&png[12..29]);
-    png[29..33].copy_from_slice(&crc.to_be_bytes());
-    zip_of(&[
-        (
-            "manifest.json",
-            images_manifest(width, height, 1).to_string().into_bytes(),
-        ),
-        ("images/1.png", png),
-    ])
 }
 
 // PNGの見出しが16384px×16384pxと書いている画像は、画素が512MBを超えるので、512MBの上限では、大きすぎるという誤りになる。画素をデコードする前に分かるので、テストは大きいデータを作らない。見出しが4px×3pxのままなら、読み解ける。

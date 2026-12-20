@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 use sss_zine_document::{MAX_SAVE_FILE_SIZE, ReadZineError, WritingMode, read_zine};
 
-use super::reading::zip_of;
+use super::support::zip_of;
 
 fn file_with_writing_mode(writing_mode: Option<Value>) -> Vec<u8> {
     let mut text = json!({
