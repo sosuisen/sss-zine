@@ -449,6 +449,7 @@ fn editing_at(text: &str, point: (f32, f32)) -> (TempDir, TestingRunner) {
     let mut runner = opened(&dir, file, &FakeDialog::default());
     let at = on_screen(&runner, point);
     click(&mut runner, at);
+    close_dialog(&mut runner);
     (dir, runner)
 }
 
@@ -467,7 +468,7 @@ fn press_with_shift(runner: &mut TestingRunner, key: NamedKey) {
 }
 
 fn is_highlight([red, green, blue]: [u8; 3]) -> bool {
-    blue > 200 && blue > red.saturating_add(20) && green < 230
+    (130..160).contains(&red) && (90..120).contains(&green) && (105..135).contains(&blue)
 }
 
 // 縦書きのテキストの字の上の方をクリックすると、その字の前にカーソルが置かれる。打った字は、そこに入る。
