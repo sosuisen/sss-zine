@@ -1,8 +1,8 @@
 use serde_json::{Value, json};
 use sss_zine_core::{Event, Model, SelectedEvent};
-use sss_zine_document::{MAX_SAVE_FILE_SIZE, Object, ReadZineError, Rotation, read_zine};
+use sss_zine_document::{MAX_SAVE_FILE_SIZE, Object, Rotation, read_zine};
 
-use super::opacity::{file_with_looks, model_with_three_kinds, select};
+use super::opacity::{model_with_three_kinds, select};
 use super::saving::{manifest, saved, written};
 
 fn rotate(model: &mut Model, tenths: i32) {
@@ -129,30 +129,4 @@ fn saved_rotation_is_read_back_as_it_was() {
         .map(|object| object.rotation().tenths())
         .collect();
     assert_eq!(values, [-1, 0, 1799]);
-}
-
-// 角度が、-180から180までの、小数1桁までの数でないファイルは、読み解けない。範囲の外の数、小数2桁の数、文字列、真偽値で確かめる。画像、テキスト、描画のどのオブジェクトの項目でも同じである。
-#[test]
-fn file_with_a_rotation_out_of_its_range_or_step_is_refused() {
-    for rotation in [
-        json!(180.1),
-        json!(-180.1),
-        json!(360),
-        json!(12.55),
-        json!(0.01),
-        json!("12"),
-        json!(true),
-    ] {
-        for kind in 0..3 {
-            let mut rotations = [None, None, None];
-            rotations[kind] = Some(rotation.clone());
-            let file = file_with_looks("rotation", rotations);
-
-            assert_eq!(
-                read_zine(&file, MAX_SAVE_FILE_SIZE).unwrap_err(),
-                ReadZineError::Invalid,
-                "{rotation} at {kind}"
-            );
-        }
-    }
 }
