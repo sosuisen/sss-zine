@@ -1,6 +1,6 @@
-use sss_zine_document::{Frame, TextObject, WritingMode};
+use sss_zine_document::{Frame, Object, TextObject, WritingMode};
 
-use super::support::{test_font_resources, text_object};
+use super::support::{Picture, WHITE, is_near, test_font_resources, text_object};
 
 type CellBox = (f32, f32, f32, f32);
 type Ends = (usize, usize);
@@ -77,4 +77,43 @@ fn comma_inside_the_line_is_squeezed_when_the_blank_of_the_last_mark_is_not_enou
             (0., 20.),
         ],
     );
+}
+
+// 行の末尾に残るはずの開きかっこは、行の中の約物の空きを詰めれば次の字が入るときは、次の字と一緒に行に残る。幅85pxの枠では、「、」の後ろと「「」の前が7pxずつ詰まる。
+#[test]
+fn opening_bracket_keeps_its_next_character_on_the_line_by_squeezing() {
+    let (lines, spans) = lines_and_boxes(&text_in(85, "ああ、「あああ"));
+
+    assert_eq!(lines, [(0, 5), (5, 7)]);
+    assert_spans(
+        &spans,
+        &[
+            (0., 20.),
+            (20., 40.),
+            (40., 53.),
+            (53., 66.),
+            (66., 86.),
+            (0., 20.),
+            (20., 40.),
+        ],
+    );
+}
+
+// 前の空きを詰めた開きかっこは、詰めた分だけ左に描かれ、次の字に重ならない。幅45pxの枠の「、「あ」では、かっこの枠は13pxから26pxまでで、25pxと26pxの縦の線の上にインクがない。
+#[test]
+fn squeezed_opening_bracket_is_drawn_inside_its_box() {
+    let text = text_in(45, "、「あ");
+    let (lines, spans) = lines_and_boxes(&text);
+    let mut picture = Picture::new(60, 40);
+
+    picture.draw_object(&Object::Text(text), 1., &test_font_resources());
+
+    assert_eq!(lines, [(0, 3)]);
+    assert_spans(&spans, &[(0., 13.), (13., 26.), (26., 46.)]);
+    for x in [25, 26] {
+        for y in 0..30 {
+            let color = picture.color_at(x, y);
+            assert!(is_near(color, WHITE), "({x}, {y}): {color:?}");
+        }
+    }
 }
