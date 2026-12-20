@@ -15,10 +15,10 @@ use super::sheet_view::{area_of, assert_near, sheet_area, show_sheet_with_dialog
 use super::text::click;
 use super::typing::{compose, press, type_characters};
 use super::vertical_text::{
-    FONT_SIZE, FRAME, Ink, PITCH, WINDOW, cell_rows, column_end, editing_at, first_column,
-    frame_right, frame_top, ink_in, inked, is_highlight, on_screen, press_with_shift, screen_box,
-    screen_ink, screen_inked, second_column, sheet_picture, text_of, upper_part_of_cell,
-    vertical_file,
+    FONT_SIZE, FRAME, Ink, PITCH, WINDOW, cell_rows, column_end, editing_at, editing_with,
+    first_column, frame_right, frame_top, ink_in, inked, is_highlight, on_screen, press_with_shift,
+    screen_box, screen_ink, screen_inked, second_column, sheet_picture, text_of,
+    upper_part_of_cell, vertical_file,
 };
 use super::waiting::settle;
 use super::zooming::press_with_shortcut_key;
@@ -596,13 +596,7 @@ fn combining_mark_on_a_sideways_letter_is_drawn_beside_it() {
 }
 
 fn editing_flipped(text: &str, flip: &str, point: (f32, f32)) -> (TempDir, TestingRunner) {
-    let dir = TempDir::new().unwrap();
-    let file = vertical_file(&dir, text, &format!(r#", "{flip}": true"#));
-    let mut runner = opened(&dir, file, &FakeDialog::default());
-    let at = on_screen(&runner, point);
-    click(&mut runner, at);
-    close_dialog(&mut runner);
-    (dir, runner)
+    editing_with(text, &format!(r#", "{flip}": true"#), point)
 }
 
 // 左右反転した縦書きのテキストを押すと、押した所に描かれた列にカーソルが置かれる。2列のテキストで、鏡に映った1列目がある左の列の一番上を押して打つと、1列目の先頭に入る。
