@@ -21,4 +21,8 @@ impl FontFamilies {
     pub(crate) fn names(&self) -> &[String] {
         &self.0
     }
+
+    pub(crate) fn has(&self, name: &str) -> bool {
+        self.0.iter().any(|family| family == name)
+    }
 }
