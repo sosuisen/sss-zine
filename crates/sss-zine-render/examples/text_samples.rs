@@ -179,6 +179,14 @@ fn samples() -> Vec<Sample> {
             "right_to_left",
             "English مرحبا بالعالم and שלום עולם together in one line.",
         ),
+        Sample::new(
+            "line_start_marks",
+            "一二三四五六七八九十一二三四五六七八。九十一二三四五六七八九十一二三四五「六」七八九十、一二三四五六七八九十一二三四五六七ー八っ九",
+        ),
+        Sample::new(
+            "url_and_numbers",
+            "See https://example.com/path/to/a-long/file-name.html (about 1,000,000 files, 3.14% of them) and [more] e-mail@example.com.",
+        ),
         Sample::new("scale_double", MIXED).size(12).scale(2.),
         Sample::new("scale_half", MIXED).size(48).scale(0.5),
         Sample {
