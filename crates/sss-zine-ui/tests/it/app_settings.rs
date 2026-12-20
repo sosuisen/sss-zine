@@ -427,3 +427,44 @@ fn notes_of_the_app_settings_span_the_dialog_between_its_margins_in_each_languag
         }
     });
 }
+
+fn svg_areas_inside(runner: &TestingRunner, outer: Area) -> Vec<Area> {
+    runner
+        .find_many(|node, element| {
+            (element.accessibility().builder.role() == AccessibilityRole::SvgRoot)
+                .then(|| area_of(&node))
+        })
+        .into_iter()
+        .filter(|area| inside(outer, *area))
+        .collect()
+}
+
+// 「Shiftで縦横の比を保つ」は、チェックボックスである。文字の左に四角い枠があり、オンのときだけ、枠の中にチェックの印が出る。日本語でも英語でも同じである。
+#[test]
+fn shift_setting_is_a_box_before_its_text_with_a_mark_only_when_on_in_each_language() {
+    in_each_language(|| {
+        let dir = TempDir::new().unwrap();
+        let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
+        open_app_settings(&mut runner);
+        let name = tr(SHIFT_KEEPS_RATIO, "Keep the ratio with Shift");
+
+        let control = choice(&runner, name).expect("missing the check box").area;
+        let text = area_of_label(&runner, name);
+        let boxes: Vec<Area> = runner
+            .find_many(|node, element| Rect::try_downcast(element).map(|_| area_of(&node)))
+            .into_iter()
+            .filter(|area| {
+                inside(control, *area)
+                    && area.width == area.height
+                    && area.width >= 12.
+                    && area.right() <= text.left
+            })
+            .collect();
+        assert_eq!(boxes.len(), 1, "{boxes:?}");
+        assert!(svg_areas_inside(&runner, boxes[0]).is_empty());
+
+        press_choice(&mut runner, name);
+
+        assert_eq!(svg_areas_inside(&runner, boxes[0]).len(), 1);
+    });
+}
