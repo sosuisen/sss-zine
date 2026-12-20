@@ -14,6 +14,7 @@ use super::rotated_selection::handle_area;
 use super::saving::FakeDialog;
 use super::selection::{click_item, frame_areas};
 use super::sheet_view::{sheet_area, show_sheet_with_dialogs};
+use super::waiting::settle;
 
 const WINDOW: (f32, f32) = (1024., 768.);
 const SELECTION: Color = [0, 120, 255];
@@ -362,7 +363,7 @@ fn selection_line_follows_the_frame_while_the_rotate_handle_is_dragged_at_a_scal
     }
 }
 
-// 画面の倍率が1でなくても、角度の欄に打った角度で回したオブジェクトの選択の線は、回ったモデルの枠に沿って描かれる。
+// 画面の倍率が1でなくても、角度の欄に打ってEnterで確定した角度で回したオブジェクトの選択の線は、回ったモデルの枠に沿って描かれる。
 #[test]
 fn selection_line_follows_the_frame_turned_with_the_angle_field_at_a_scaled_display() {
     for kind in KINDS {
@@ -371,6 +372,8 @@ fn selection_line_follows_the_frame_turned_with_the_angle_field_at_a_scaled_disp
         let mut runner = selected_at_display_scale(&dir, file, 1.75);
 
         replace(&mut runner, "角度", "45");
+        runner.press_key(Key::Named(NamedKey::Enter));
+        settle(&mut runner);
 
         assert_line_on_the_top(&mut runner, 45, 1.75, &format!("{kind:?}"));
     }

@@ -1297,6 +1297,11 @@ impl SelectedObject<'_> {
                 self.object_mut().set_rotation(rotation);
                 self.model.artist_acted();
             }
+            SelectedEvent::SizeChanged { width, height } => {
+                if self.object_mut().resize_to(width, height) {
+                    self.model.artist_acted();
+                }
+            }
             SelectedEvent::TurnedToward {
                 x,
                 y,

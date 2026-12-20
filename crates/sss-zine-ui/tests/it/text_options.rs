@@ -10,6 +10,7 @@ use super::saving::{FakeDialog, show};
 use super::selection::click_item;
 use super::sheet_size_dialog::group_area;
 use super::sheet_view::{Area, area_of, drop_files, label_area, png, sheet_area, toolbar_area};
+use super::text::labelled_areas;
 use super::text::{add_sample_text, click, items};
 
 const TITLE: &str = "文字の書式";
@@ -324,20 +325,23 @@ fn font_size_row_and_text_color_row_start_with_a_visible_name() {
     }
 }
 
-// テキストオブジェクトを選択していても、ツールバーの「図形を追加」のボタンの右には、何もない。「書式」のボタンも、ない。
+// テキストオブジェクトを選択していても、ツールバーの「図形を追加」のボタンと、その右の仕切りの間には、何もない。「書式」のボタンも、ない。
 #[test]
-fn toolbar_has_nothing_right_of_the_add_shape_button_while_a_text_object_is_selected() {
+fn toolbar_has_nothing_between_the_add_shape_button_and_the_divider_while_a_text_object_is_selected()
+ {
     let dir = TempDir::new().unwrap();
     let mut runner = show(&dir, &FakeDialog::default());
     add_sample_text(&mut runner);
     let toolbar = toolbar_area(&runner);
     let add_shape = label_area(&runner, |text| text == "図形を追加").expect("missing the button");
+    let divider = labelled_areas(&runner, "仕切り")[1];
 
     let right_of_add_shape: Vec<Area> = runner.find_many(|node, _| {
         let area = area_of(&node);
         (area.width > 0.
             && area.height > 0.
             && area.left >= add_shape.right()
+            && area.right() <= divider.left
             && is_inside(area, toolbar))
         .then_some(area)
     });

@@ -3,6 +3,7 @@ use freya_testing::prelude::*;
 use tempfile::TempDir;
 
 use super::language::tr;
+use super::leaving::label_areas;
 use super::sheet_view::{
     Area, area_of, assert_near, drop_files, image_areas, label_area, painted_color, png,
     scale_label, sheet_area, show_sheet, wait_for_color,
@@ -88,7 +89,7 @@ fn toolbar_is_left_of_the_object_panel() {
     assert_near(toolbar.right(), panel.left);
 }
 
-// 「台紙」の行には、左から、「台紙」、設定のボタン、台紙の幅と高さが並ぶ。幅は上の段に「W:」と「3000px」、高さは下の段に「H:」と「1000px」で、2つの数の左の端はそろう。表示倍率は、その行の下にある。どれもツールバーには出ない。
+// 「台紙」の行には、左から、「台紙」、設定のボタン、台紙の幅と高さが並ぶ。幅は上の段に「W:」と「3000px」、高さは下の段に「H:」と「1000px」で、2つの数の左の端はそろう。表示倍率は、その行の下にある。どれもツールバーの外にある。
 #[test]
 fn sheet_row_shows_the_width_and_the_height_in_two_lines() {
     let dir = TempDir::new().unwrap();
@@ -97,7 +98,12 @@ fn sheet_row_shows_the_width_and_the_height_in_two_lines() {
 
     let panel = panel_area(&runner);
     let toolbar = labelled_areas(&runner, TOOLBAR)[0];
-    let area = |text: &str| label_area(&runner, |label| label == text).expect(text);
+    let area = |text: &str| {
+        label_areas(&runner, text)
+            .into_iter()
+            .find(|area| !toolbar.contains(area.center()))
+            .expect(text)
+    };
     let row = area("台紙");
     let settings = labelled_areas(&runner, "設定")[0];
     let (w, width, h, height) = (area("W:"), area("3000px"), area("H:"), area("1000px"));

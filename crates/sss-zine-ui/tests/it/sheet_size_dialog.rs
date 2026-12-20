@@ -13,6 +13,8 @@ use super::waiting::settle;
 
 const OPACITY: &str = "不透明度";
 const ANGLE: &str = "角度";
+const OBJECT_WIDTH: &str = "幅";
+const OBJECT_HEIGHT: &str = "高さ";
 const DIALOG_TITLE: &str = "台紙サイズ";
 const CREATE: &str = "作成";
 const PRIMARY: [u8; 3] = [103, 80, 164];
@@ -101,6 +103,8 @@ pub(super) fn fields(runner: &TestingRunner) -> Vec<Field> {
         color_code_area(runner),
         group_area(runner, OPACITY),
         group_area(runner, ANGLE),
+        group_area(runner, OBJECT_WIDTH),
+        group_area(runner, OBJECT_HEIGHT),
     ];
     text_inputs(runner)
         .into_iter()
