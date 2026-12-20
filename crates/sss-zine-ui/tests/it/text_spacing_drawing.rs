@@ -306,3 +306,51 @@ fn clicking_a_text_object_with_a_high_line_height_puts_the_caret_in_the_drawn_li
     assert!(plain >= 14, "{plain}");
     assert!(high < 14, "{high}");
 }
+
+fn ink_bounds(picture: &RgbaImage, area: Area) -> [i64; 4] {
+    let bottom = ((area.top + area.height) as u32).min(picture.height());
+    let right = ((area.left + area.width) as u32).min(picture.width());
+    let dark: Vec<(u32, u32)> = (area.top.max(0.) as u32..bottom)
+        .flat_map(|y| (area.left.max(0.) as u32..right).map(move |x| (x, y)))
+        .filter(|(x, y)| is_dark(*picture.get_pixel(*x, *y)))
+        .collect();
+    let xs = dark.iter().map(|(x, _)| i64::from(*x));
+    let ys = dark.iter().map(|(_, y)| i64::from(*y));
+    [
+        xs.clone().min().expect("no ink"),
+        ys.clone().min().expect("no ink"),
+        xs.max().expect("no ink"),
+        ys.max().expect("no ink"),
+    ]
+}
+
+// 選択して編集に入っても、横書きの文字のインクの位置は、選択していないときと1px以内で同じである。折り返し、文字の間隔、行の高さがあるときも、同じである。
+#[test]
+fn ink_of_a_horizontal_text_stays_in_place_when_the_text_is_selected() {
+    let spaced = Spacing {
+        text: WRAPPED,
+        letter_spacing: 20,
+        line_height: Some(150),
+    };
+    let wrapped = Spacing {
+        text: WRAPPED,
+        ..PLAIN
+    };
+    for spacing in [PLAIN, wrapped, spaced] {
+        let dir = TempDir::new().unwrap();
+        let mut runner = opened(&dir, &spacing, &FakeDialog::default());
+        let unselected = ink_bounds(&screen(&mut runner), text_areas(&runner)[0]);
+
+        click_item(&mut runner, 0);
+        close_dialog(&mut runner);
+        let selected = ink_bounds(&screen(&mut runner), text_areas(&runner)[0]);
+
+        for (side, (selected, unselected)) in selected.iter().zip(unselected).enumerate() {
+            assert!(
+                (selected - unselected).abs() <= 1,
+                "side {side} of {:?}: {selected} {unselected}",
+                spacing.text
+            );
+        }
+    }
+}
