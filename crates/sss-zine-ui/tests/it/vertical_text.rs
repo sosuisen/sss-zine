@@ -196,12 +196,14 @@ fn comma_is_drawn_in_the_upper_right_of_its_cell() {
     );
 }
 
-// 英数字の並びは、時計回りに90度寝かせて描かれる。4字の「HHHH」は、幅より高さがずっと大きい。
+// 英数字の並びは、時計回りに90度寝かせて描かれる。「I」は横に長く描かれ、「HHHH」は1字ごとにem幅ではなく字の幅だけ下へ進む。
 #[test]
 fn latin_letters_are_laid_on_their_side() {
-    let picture = sheet_picture("HHHH", "");
+    let letter = ink_in(&sheet_picture("I", ""), whole_sheet()).expect("no ink");
+    let letters = ink_in(&sheet_picture("HHHH", ""), whole_sheet()).expect("no ink");
 
-    let letters = ink_in(&picture, whole_sheet()).expect("no ink");
+    assert!(letter.width() > letter.height() * 2., "{letter:?}");
+    assert!(letter.right <= frame_right(), "{letter:?}");
+    assert!(letters.height() < FONT_SIZE * 3.5, "{letters:?}");
     assert!(letters.height() > letters.width() * 2., "{letters:?}");
-    assert!(letters.right <= frame_right(), "{letters:?}");
 }
