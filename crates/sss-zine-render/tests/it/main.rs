@@ -3,6 +3,7 @@
 mod drawings;
 mod images;
 mod look;
+mod png;
 mod sheet;
 mod support;
 mod text;
