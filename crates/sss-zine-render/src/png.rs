@@ -1,9 +1,14 @@
 use std::{fs, io, path::Path};
 
 use skia_safe::{Color, EncodedImageFormat, surfaces};
-use sss_zine_document::{MAX_SAVE_FILE_SIZE, ReadZineError, Sheet, read_zine};
+use sss_zine_document::{MAX_SAVE_FILE_SIZE, ReadZineError, Sheet, SheetSize, read_zine};
 
 use crate::{object::draw_sheet, resources::Resources};
+
+/// The largest width and the largest height of a PNG in pixels.
+///
+/// It is the largest side of a sheet, so every sheet can be drawn at a scale of 1.
+pub const MAX_PNG_SIDE: u32 = SheetSize::MAX_SIDE;
 
 /// A sheet drawn as a PNG.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -51,6 +56,10 @@ pub enum RenderError {
     Read(io::Error),
     /// The file is not a save file that this crate can read.
     InvalidZine(ReadZineError),
+    /// The scale is not a finite number above 0.
+    InvalidScale,
+    /// The width or the height of the PNG would be larger than [`MAX_PNG_SIDE`].
+    TooLarge,
     /// Skia could not make the bitmap, or could not turn it into a PNG.
     DrawingFailed,
 }
@@ -61,6 +70,9 @@ pub enum RenderError {
 ///
 /// Returns [`RenderError::Read`] when the file cannot be read.
 /// Returns [`RenderError::InvalidZine`] when the file is not a save file.
+/// Returns [`RenderError::InvalidScale`] when `scale` is not a finite number above 0.
+/// Returns [`RenderError::TooLarge`] when the width or the height of the PNG would be larger
+/// than [`MAX_PNG_SIDE`].
 /// Returns [`RenderError::DrawingFailed`] when Skia cannot make the PNG.
 pub fn render_png(zine: &Path, scale: f32) -> Result<Rendered, RenderError> {
     let bytes = fs::read(zine).map_err(RenderError::Read)?;
@@ -69,9 +81,11 @@ pub fn render_png(zine: &Path, scale: f32) -> Result<Rendered, RenderError> {
 }
 
 fn render_sheet_png(sheet: &Sheet, scale: f32) -> Result<Rendered, RenderError> {
+    if !(scale.is_finite() && scale > 0.) {
+        return Err(RenderError::InvalidScale);
+    }
     let size = sheet.size();
-    let side = |length: u32| (length as f32 * scale).round().max(1.) as u32;
-    let (width, height) = (side(size.width()), side(size.height()));
+    let (width, height) = (side(size.width(), scale)?, side(size.height(), scale)?);
     let mut surface = surfaces::raster_n32_premul((width as i32, height as i32))
         .ok_or(RenderError::DrawingFailed)?;
     let background = sheet.background();
@@ -92,4 +106,12 @@ fn render_sheet_png(sheet: &Sheet, scale: f32) -> Result<Rendered, RenderError> 
         height,
         missing_fonts: resources.missing_fonts(),
     })
+}
+
+fn side(length: u32, scale: f32) -> Result<u32, RenderError> {
+    let side = (length as f32 * scale).round().max(1.);
+    if side > MAX_PNG_SIDE as f32 {
+        return Err(RenderError::TooLarge);
+    }
+    Ok(side as u32)
 }
