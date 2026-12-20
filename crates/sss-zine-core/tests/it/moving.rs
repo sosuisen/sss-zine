@@ -138,7 +138,7 @@ fn point_of_the_frame_turns_around_the_center_of_the_frame() {
 }
 
 fn flipped(mut model: Model, horizontally: bool, vertically: bool) -> Model {
-    let selected = model.selected_mut().expect("an object is selected");
+    let mut selected = model.selected_mut().expect("an object is selected");
     if horizontally {
         selected.handle(SelectedEvent::FlipHorizontallyPressed);
     }
