@@ -118,6 +118,7 @@ opacity = 不透明度
 object-width = 幅
 object-height = 高さ
 keep-ratio = 縦横比固定
+original-size = 元画像へ戻す
 angle-label = 回転:
 flip-horizontally = 左右反転
 flip-vertically = 上下反転
