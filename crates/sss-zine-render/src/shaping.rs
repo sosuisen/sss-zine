@@ -1,0 +1,156 @@
+use skia_safe::{
+    BlurStyle, Canvas, Color, Font, GlyphId, MaskFilter, Paint, Point, TextBlob,
+    textlayout::{
+        FontCollection, Paragraph, ParagraphBuilder, ParagraphStyle, RectHeightStyle,
+        RectWidthStyle, TextStyle, paragraph::VisitorInfo,
+    },
+};
+
+use crate::text::TextSpec;
+
+pub(crate) struct Shaped {
+    pub(crate) font: Font,
+    pub(crate) glyphs: Vec<GlyphId>,
+    pub(crate) starts: Vec<u32>,
+    pub(crate) xs: Vec<f32>,
+    pub(crate) ys: Vec<f32>,
+    pub(crate) advances: Vec<f32>,
+    pub(crate) left: f32,
+    pub(crate) right: f32,
+}
+
+pub(crate) struct ShapedLine {
+    pub(crate) pitch: f32,
+    pub(crate) runs: Vec<Shaped>,
+    pub(crate) trailing: Vec<(usize, f32)>,
+}
+
+fn advances_of(info: &VisitorInfo) -> (Vec<f32>, Vec<f32>) {
+    let xs: Vec<f32> = info.positions().iter().map(|point| point.x).collect();
+    let first = xs.first().copied().unwrap_or(0.);
+    let ends = xs.iter().skip(1).copied().chain([first + info.advance_x()]);
+    let advances = xs.iter().zip(ends).map(|(x, end)| end - x).collect();
+    (xs, advances)
+}
+
+fn trailing_widths(line: &str, covered: usize, paragraph: &Paragraph) -> Vec<(usize, f32)> {
+    line.char_indices()
+        .filter(|(start, _)| *start >= covered)
+        .map(|(start, character)| {
+            let from = utf16_len(&line[..start]);
+            let to = from + character.len_utf16();
+            let width = paragraph
+                .get_rects_for_range(from..to, RectHeightStyle::Tight, RectWidthStyle::Tight)
+                .iter()
+                .map(|text_box| text_box.rect.width())
+                .sum();
+            (start, width)
+        })
+        .collect()
+}
+
+pub(crate) fn shape_line(
+    line: &str,
+    spans: &[(usize, &TextStyle)],
+    default: &TextStyle,
+    collection: &FontCollection,
+) -> ShapedLine {
+    let mut paragraph_style = ParagraphStyle::new();
+    paragraph_style.set_text_style(default);
+    let mut builder = ParagraphBuilder::new(&paragraph_style, collection.clone());
+    let mut start = 0;
+    for (end, style) in spans {
+        builder.push_style(style);
+        builder.add_text(&line[start..*end]);
+        builder.pop();
+        start = *end;
+    }
+    let mut paragraph = builder.build();
+    paragraph.layout(f32::MAX);
+    let mut runs = Vec::new();
+    paragraph.visit(|_, info| {
+        if let Some(info) = info {
+            let (xs, advances) = advances_of(info);
+            runs.push(Shaped {
+                font: info.font().clone(),
+                glyphs: info.glyphs().to_vec(),
+                starts: info.utf8_starts().to_vec(),
+                xs,
+                ys: info.positions().iter().map(|point| point.y).collect(),
+                advances,
+                left: info.origin().x,
+                right: info.advance_x(),
+            });
+        }
+    });
+    let covered = runs
+        .iter()
+        .flat_map(|run| run.starts.iter().take(run.glyphs.len()))
+        .map(|start| {
+            let start = *start as usize;
+            start + line[start..].chars().next().map_or(0, char::len_utf8)
+        })
+        .max()
+        .unwrap_or(0);
+    let trailing = trailing_widths(line, covered, &paragraph);
+    ShapedLine {
+        pitch: paragraph.height(),
+        runs,
+        trailing,
+    }
+}
+
+pub(crate) struct LineCursor<'a> {
+    pub(crate) line: &'a str,
+    line_start: usize,
+    utf16_at: Vec<usize>,
+}
+
+impl<'a> LineCursor<'a> {
+    pub(crate) fn new(line: &'a str, line_start: usize) -> Self {
+        let mut utf16_at = vec![0; line.len() + 1];
+        for (start, character) in line.char_indices() {
+            let end = start + character.len_utf8();
+            utf16_at[end] = utf16_at[start] + character.len_utf16();
+        }
+        Self {
+            line,
+            line_start,
+            utf16_at,
+        }
+    }
+
+    pub(crate) fn index_of(&self, start: usize) -> usize {
+        self.line_start + self.utf16_at[start]
+    }
+}
+
+pub(crate) fn utf16_len(text: &str) -> usize {
+    text.encode_utf16().count()
+}
+
+fn paint_blobs(canvas: &Canvas, blobs: &[TextBlob], origin: Point, paint: &Paint) {
+    for blob in blobs {
+        canvas.draw_text_blob(blob, origin, paint);
+    }
+}
+
+fn fill_paint(color: Color) -> Paint {
+    let mut paint = Paint::default();
+    paint.set_anti_alias(true);
+    paint.set_color(color);
+    paint
+}
+
+pub(crate) fn paint(canvas: &Canvas, blobs: &[TextBlob], origin: Point, spec: &TextSpec) {
+    if let Some(shadow) = spec.shadow {
+        let mut paint = fill_paint(shadow.color);
+        paint.set_mask_filter(MaskFilter::blur(
+            BlurStyle::Normal,
+            shadow.blur_sigma,
+            false,
+        ));
+        paint_blobs(canvas, blobs, origin + Point::from(shadow.offset), &paint);
+    }
+    paint_blobs(canvas, blobs, origin, &fill_paint(spec.color));
+}

@@ -28,10 +28,13 @@
 //! This crate depends on Skia, but not on the GUI library.
 
 mod drawings;
+pub mod horizontal;
 mod images;
+mod line_break;
 mod object;
 mod png;
 mod resources;
+mod shaping;
 mod text;
 pub mod vertical;
 mod vertical_shaping;
