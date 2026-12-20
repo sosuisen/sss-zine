@@ -1,5 +1,5 @@
 use crate::object::Flip;
-use drawing_function_api::Argument;
+use drawing_function_api::{Argument, check_svg_limits};
 
 use crate::{BlendMode, ObjectId, Opacity, Rotation, frame::Frame};
 
@@ -82,6 +82,13 @@ impl DrawingObject {
     /// of the depth of its elements. Then only the frame of the drawing is shown.
     pub fn svg(&self) -> Option<&str> {
         (!self.is_svg_over_limit).then_some(self.svg.as_str())
+    }
+
+    /// Returns the drawing amount of the SVG (ADR 014).
+    ///
+    /// Returns `None` when the SVG is over a limit.
+    pub fn svg_amount(&self) -> Option<u32> {
+        check_svg_limits(&self.svg).ok()
     }
 
     /// Sets the arguments and the SVG of a `draw` that succeeded.
