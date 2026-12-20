@@ -275,3 +275,11 @@ fn right_aligned_line_with_letter_spacing_keeps_half_of_it_after_its_last_charac
 
     assert_boxes(&boxes, &[(58., 0., 78., 30.), (80., 0., 100., 30.)]);
 }
+
+// URLのような、「/」でつないだ単語は、「/」のあとで折り返す。
+#[test]
+fn word_with_a_slash_wraps_after_the_slash() {
+    let lines = lines_of(&text_in(45, "aa/bb cc"));
+
+    assert_eq!(lines, [(0, 3), (3, 6), (6, 8)]);
+}
