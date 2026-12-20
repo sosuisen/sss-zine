@@ -202,23 +202,28 @@ fn samples_of_squeezed_marks() -> Vec<Sample> {
             "oikomi_drop_blank",
             "一二三四五六七八九十一二三四五六七。八九十一二三四五六七八九十",
         )
-        .size(25),
+        .size(25)
+        .font("Yu Mincho"),
         Sample::new(
             "oikomi_comma_and_full_stop",
             "一二三四五、七八九十一二三四五六七八。九十一二三四五六七八九十",
-        ),
+        )
+        .font("Yu Mincho"),
         Sample::new(
             "oikomi_run_of_marks",
             "一二三四五、七八九十一二三四五六七」。八九十一二三四五六七八九十",
-        ),
+        )
+        .font("Yu Mincho"),
         Sample::new(
             "oikomi_small_kana",
             "一二、四五六、八九十一二三四五六七八っ九十一二三四五六七八九十",
-        ),
+        )
+        .font("Yu Mincho"),
         Sample::new(
             "oikomi_end_bracket",
             "一二、四五六、八九十一二三四五六七「八九十」一二三四五六七八九十",
-        ),
+        )
+        .font("Yu Mincho"),
         Sample::new(
             "oidashi_end_bracket",
             "一二三四五六七八九十一二三四五六七「八九十」一二三四五六七八九十",
