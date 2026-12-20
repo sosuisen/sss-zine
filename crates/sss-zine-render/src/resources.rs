@@ -5,6 +5,8 @@ use std::{
 };
 
 use skia_safe::{Canvas, FontMgr, textlayout::FontCollection};
+#[cfg(feature = "testing")]
+use skia_safe::{Data, textlayout::TypefaceFontProvider};
 use sss_zine_document::{DrawingObject, Object, ObjectId, Sheet, TextObject};
 
 use crate::{
@@ -45,10 +47,43 @@ impl Resources {
         let mut fonts = FontCollection::new();
         fonts.set_default_font_manager(FontMgr::default(), None);
         fonts.paragraph_cache_mut().turn_on(false);
+        Self::with_fonts(fonts, FontMgr::default(), system_fallback_families())
+    }
+
+    /// Makes resources that have only one font, for the tests.
+    ///
+    /// `font` is the bytes of a font file. Every text is laid out and drawn with this font,
+    /// also a text object with another font family, and the fonts of this machine are not
+    /// used. So a layout has the same boxes on every machine.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `font` is not a font file that Skia can read.
+    #[cfg(feature = "testing")]
+    pub fn with_only_font(font: &[u8]) -> Self {
+        let typeface = FontMgr::default()
+            .new_from_data(Data::new_copy(font), None)
+            .expect("the bytes are a font file");
+        let family = typeface.family_name();
+        let mut provider = TypefaceFontProvider::new();
+        provider.register_typeface(typeface, Some(family.as_str()));
+        let manager: FontMgr = provider.into();
+        let mut fonts = FontCollection::new();
+        fonts.set_asset_font_manager(Some(manager.clone()));
+        fonts.disable_font_fallback();
+        fonts.paragraph_cache_mut().turn_on(false);
+        Self::with_fonts(fonts, manager, vec![family])
+    }
+
+    fn with_fonts(
+        fonts: FontCollection,
+        font_manager: FontMgr,
+        fallback_families: Vec<String>,
+    ) -> Self {
         Self {
             fonts,
-            font_manager: FontMgr::default(),
-            fallback_families: system_fallback_families(),
+            font_manager,
+            fallback_families,
             images: Images::default(),
             drawings: Drawings::default(),
             texts: RefCell::default(),
