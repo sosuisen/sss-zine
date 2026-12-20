@@ -33,6 +33,12 @@ pub enum Event {
     /// The model keeps the plugins until the app ends. It calls only these plugins.
     /// See [`Model::drawing_functions`](crate::Model::drawing_functions).
     DrawingFunctionsRead(Vec<DrawingFunction>),
+    /// The names of the font families that the machine has were found.
+    ///
+    /// The model keeps them until the app ends. A save file that is opened after this has
+    /// its fonts checked against them; see [`Model::missing_fonts`](crate::Model::missing_fonts).
+    /// Without this event, no font is told as missing.
+    FontFamiliesFound(Vec<String>),
     /// The artist chose the size in the dialog at launch.
     SheetSizeChosen(SheetSize),
     /// The artist chose the size of a new sheet, in the dialog that the file menu shows over the
