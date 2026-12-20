@@ -100,3 +100,11 @@ fn right_aligned_line_ends_at_its_last_character_and_not_at_its_last_space() {
         ],
     );
 }
+
+// ハイフンでつないだ単語は、ハイフンのあとで折り返す。
+#[test]
+fn word_with_a_hyphen_wraps_after_the_hyphen() {
+    let lines = lines_of(&text_in(45, "aa-bb cc"));
+
+    assert_eq!(lines, [(0, 3), (3, 6), (6, 8)]);
+}
