@@ -113,6 +113,7 @@ fn ok_closes_the_about_dialog() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
     open_about(&mut runner);
+    assert!(has_label(&runner, COPYRIGHT));
 
     press_label(&mut runner, OK);
 
@@ -125,6 +126,7 @@ fn escape_closes_the_about_dialog() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
     open_about(&mut runner);
+    assert!(has_label(&runner, COPYRIGHT));
 
     press_escape(&mut runner);
 
@@ -208,7 +210,7 @@ fn about_dialog_puts_the_texts_right_of_the_icon_and_ok_below_inside_it_in_each_
     });
 }
 
-// 「このアプリについて」のダイアログが出ている間、メニューバーの「新規...」は捨てられる。
+// 「このアプリについて」のダイアログが出ている間、メニューバーの「新規...」は捨てられる。「OK」で閉じたあとは、「新規...」で台紙サイズのダイアログが出る。
 #[test]
 fn new_item_of_the_menu_bar_is_dropped_while_the_about_dialog_is_shown() {
     let dir = TempDir::new().unwrap();
@@ -221,11 +223,17 @@ fn new_item_of_the_menu_bar_is_dropped_while_the_about_dialog_is_shown() {
     );
     menu_bar.press(MenuCommand::About);
     settle(&mut runner);
+    assert!(has_label(&runner, COPYRIGHT));
 
     menu_bar.press(MenuCommand::New);
     settle(&mut runner);
 
     assert!(!has_label(&runner, SHEET_SIZE));
+    press_label(&mut runner, OK);
+    assert!(!has_label(&runner, COPYRIGHT));
+    menu_bar.press(MenuCommand::New);
+    settle(&mut runner);
+    assert!(has_label(&runner, SHEET_SIZE));
 }
 
 fn item_names(runner: &TestingRunner) -> Vec<String> {
@@ -240,6 +248,7 @@ fn about_dialog_keeps_the_typing_from_the_selected_text_object() {
     add_sample_text(&mut runner);
     let before = item_names(&runner);
     open_about(&mut runner);
+    assert!(has_label(&runner, COPYRIGHT));
 
     type_characters(&mut runner, "x");
 
