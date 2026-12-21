@@ -46,7 +46,11 @@ fn file_of(dir: &TempDir, kind: Kind, degrees: i32) -> PathBuf {
     }
 }
 
-fn opened_at_display_scale(dir: &TempDir, file: PathBuf, display_scale: f32) -> TestingRunner {
+pub(super) fn opened_at_display_scale(
+    dir: &TempDir,
+    file: PathBuf,
+    display_scale: f32,
+) -> TestingRunner {
     let dialog = FakeDialog::opening(file);
     let mut runner = show_sheet_with_dialogs(
         dir.path(),
