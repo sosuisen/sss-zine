@@ -598,7 +598,7 @@ impl Model {
             "contract: BackgroundImageDropped must not arrive before the sheet is made"
         );
         assert!(
-            !self.is_asking_background_image,
+            !self.is_asking_background_image && self.pending_background_image.is_none(),
             "contract: BackgroundImageDropped must not arrive while an image is being chosen"
         );
         let Ok([path]) = <[PathBuf; 1]>::try_from(paths) else {
