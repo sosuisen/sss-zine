@@ -117,7 +117,7 @@ fn justified_line_that_ends_with_a_line_break_is_not_widened() {
     assert_spans(&spans[..2], &[(0., 20.), (20., 40.)]);
 }
 
-// 広げるときも、行の頭に置かない字はその前の字から離れず、行の末尾に置かない字はその次の字から離れない。幅105pxの枠の「あ「かーあっあ」では、1行目の空きの25pxは、すべて「あ」と「「」の間に入る。
+// 広げるときも、開くかっこはその次の字から離れない。長音の前は開く。幅105pxの枠の「あ「かーあっあ」では、1行目の空きの25pxは、「あ」と「「」の間と、「か」と「ー」の間に、12.5pxずつ入る。
 #[test]
 fn widening_keeps_the_marks_next_to_their_characters() {
     let (lines, spans) = lines_and_spans(&justified(text_in(105, "あ「かーあっあ")));
@@ -125,20 +125,30 @@ fn widening_keeps_the_marks_next_to_their_characters() {
     assert_eq!(lines, [(0, 4), (4, 7)]);
     assert_spans(
         &spans[..4],
-        &[(0., 20.), (45., 65.), (65., 85.), (85., 105.)],
+        &[(0., 20.), (32.5, 52.5), (52.5, 72.5), (85., 105.)],
     );
 }
 
-// 小さいかなの前は開かないが、小さいかなのあとは開く。幅90pxの枠の「あっあああ」では、1行目の空きの10pxは、「っ」と「あ」の間と、「あ」と「あ」の間に、5pxずつ入る。
+// 小さいかな、長音、繰り返しの記号の前は、広げるときに開く。句読点と閉じるかっこの前は、開かない。幅90pxの枠の「あっあああ」では、1行目の空きの10pxは、3つの字の間に同じだけ入る。「あ。あああ」では、「。」のあとの2つの間に5pxずつ入る。
 #[test]
-fn gap_after_a_small_kana_opens_but_the_gap_before_it_does_not() {
-    let (lines, spans) = lines_and_spans(&justified(text_in(90, "あっあああ")));
+fn gap_before_a_small_kana_or_a_sound_mark_opens_but_the_gap_before_punctuation_does_not() {
+    for text in ["あっあああ", "あーあああ", "あ々あああ"] {
+        let (lines, spans) = lines_and_spans(&justified(text_in(90, text)));
 
-    assert_eq!(lines, [(0, 4), (4, 5)]);
-    assert_spans(
-        &spans[..4],
-        &[(0., 20.), (20., 40.), (45., 65.), (70., 90.)],
-    );
+        assert_eq!(lines, [(0, 4), (4, 5)], "{text}");
+        assert_spans(
+            &spans[..4],
+            &[(0., 20.), (23.33, 43.33), (46.67, 66.67), (70., 90.)],
+        );
+    }
+    for text in ["あ。あああ", "あ」あああ", "あ゛あああ"] {
+        let (_, spans) = lines_and_spans(&justified(text_in(90, text)));
+
+        assert_spans(
+            &spans[..4],
+            &[(0., 20.), (20., 40.), (45., 65.), (70., 90.)],
+        );
+    }
 }
 
 // 英語の単語のある行は、先に単語の間の空白を、1つにつきフォントサイズの半分まで広げる。残りは、字の間に分ける。単語の中は、広げない。幅125pxの枠の「aa bb あああっあ」では、2つの空白が10pxずつ広がり、残りの8.36pxが「あ」と「あ」の間に入る。
@@ -265,22 +275,34 @@ fn column_shortened_by_pushing_out_stays_short_unless_the_text_is_justified() {
     );
 }
 
-// 縦書きの両端揃えでも、禁則の字は離れない。英字の単語の中は広がらず、ほかに広げる所がなければ、単語の間の空白が残りをすべて取る。高さ100pxの枠の「bb aaaaaaっあ」では、空白の前が16.28px空き、1列目は枠の下の端で終わる。
+// 縦書きの両端揃えでも、開くかっこは次の字から離れず、長音の前は開く。英字の単語の中は広がらず、単語の間の空白が先に広がる。ほかに広げる所がなければ、空白が残りをすべて取る。
 #[test]
 fn justified_column_keeps_marks_and_words_together() {
     let (_, marks) = lines_and_spans(&justified(column_in(105, "あ「かーあっあ")));
-    let (columns, spans) = lines_and_spans(&justified(column_in(100, "bb aaaaaaっあ")));
+    let (columns, spans) = lines_and_spans(&justified(column_in(125, "aa bb あああっあ")));
+    let (words, spaces) = lines_and_spans(&justified(column_in(70, "aa bb cc dd")));
 
     assert_spans(
         &marks[..4],
-        &[(0., 20.), (45., 65.), (65., 85.), (85., 105.)],
+        &[(0., 20.), (32.5, 52.5), (52.5, 72.5), (85., 105.)],
     );
     assert_eq!(columns, [(0, 8), (8, 11)]);
     assert_spans(
-        &spans[..4],
-        &[(0., 11.56), (11.56, 23.12), (39.4, 45.2), (45.2, 56.16)],
+        &spans[2..8],
+        &[
+            (31.92, 37.72),
+            (37.72, 49.28),
+            (49.28, 60.84),
+            (70.84, 76.64),
+            (76.64, 96.64),
+            (105., 125.),
+        ],
     );
-    assert!((spans[7].1 - 100.).abs() < 0.01, "{spans:?}");
+    assert_eq!(words, [(0, 6), (6, 11)]);
+    assert_spans(
+        &spaces[1..5],
+        &[(10.96, 21.92), (41.08, 46.88), (46.88, 58.44), (58.44, 70.)],
+    );
 }
 
 // 縦書きのキャレット、選択の四角、クリックの位置は、揃えた字の位置に合う。高さ100pxの枠の3字の列では、最初の字の前のキャレットは、中央揃えで上から20px、右揃えで40pxの所に描かれる。上から45pxの所を押すと、中央揃えでは2字目の前に、左揃えでは3字目の前に置かれる。

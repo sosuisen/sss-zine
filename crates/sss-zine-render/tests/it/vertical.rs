@@ -1,21 +1,57 @@
-use sss_zine_document::{Frame, WritingMode};
+use sss_zine_document::{Frame, LetterSpacing, TextAlign, TextObject, WritingMode};
+use sss_zine_render::Caret;
 
 use super::support::{test_font_resources, text_object};
 
-fn columns_of(height: i64, text: &str) -> Vec<(usize, usize)> {
-    let object = text_object(
+type Ends = (usize, usize);
+type Span = (f32, f32);
+
+fn column_in(height: i64, text: &str) -> TextObject {
+    text_object(
         1,
         Frame::whole(0, 0, 200, height),
         20,
         WritingMode::VerticalRl,
         text,
-    );
+    )
+}
+
+fn formatted(mut text: TextObject, align: TextAlign, spacing: i32) -> TextObject {
+    let mut format = text.format();
+    format.align = align;
+    format.letter_spacing = LetterSpacing::new(spacing).unwrap();
+    text.set_format(format);
+    text
+}
+
+fn columns_and_spans(object: &TextObject) -> (Vec<Ends>, Vec<Span>) {
     let resources = test_font_resources();
-    let layout = resources.text_layout(&object, 1.);
+    let layout = resources.text_layout(object, 1.);
     let geometry = layout.geometry();
-    (0..geometry.line_count())
-        .map(|column| geometry.line_ends(column))
-        .collect()
+    let end = object.text().encode_utf16().count();
+    (
+        (0..geometry.line_count())
+            .map(|column| geometry.line_ends(column))
+            .collect(),
+        geometry
+            .cell_boxes((0, end))
+            .iter()
+            .map(|edges| (edges.1, edges.3))
+            .collect(),
+    )
+}
+
+fn columns_of(height: i64, text: &str) -> Vec<Ends> {
+    columns_and_spans(&column_in(height, text)).0
+}
+
+fn assert_spans(actual: &[Span], expected: &[Span]) {
+    let is_same = actual.len() == expected.len()
+        && actual
+            .iter()
+            .zip(expected)
+            .all(|(a, b)| (a.0 - b.0).abs() < 0.01 && (a.1 - b.1).abs() < 0.01);
+    assert!(is_same, "{actual:?}, expected {expected:?}");
 }
 
 // 縦書きでも、句読点は列の頭に来ない。空きを詰めても列に入らない「。」は、前の字と一緒に次の列へ送られる。
@@ -34,9 +70,109 @@ fn brackets_and_small_kana_follow_the_same_rule_in_a_column() {
     assert_eq!(columns_of(50, "ああっあ"), [(0, 1), (1, 3), (3, 4)]);
 }
 
-// 禁則に当たる字がなければ、縦書きの字は、列に入るだけ並んでから次の列へ送られる。英字の単語の途中でも折り返す。
+// 禁則に当たる字がなければ、縦書きの字は、列に入るだけ並んでから次の列へ送られる。列より長い英字の単語は、単語の途中で折り返す。
 #[test]
 fn column_without_marks_wraps_after_as_many_characters_as_fit() {
     assert_eq!(columns_of(50, "あああああ"), [(0, 2), (2, 4), (4, 5)]);
     assert_eq!(columns_of(50, "aaaaaaaa"), [(0, 4), (4, 8)]);
+}
+
+// 縦書きでも、英字の単語は途中で切らずに、次の列へ送る。単語が列より長いときだけ、単語の途中で折り返す。
+#[test]
+fn latin_word_in_a_column_moves_to_the_next_column_as_a_whole() {
+    assert_eq!(columns_of(50, "あAbcい"), [(0, 1), (1, 4), (4, 5)]);
+    assert_eq!(columns_of(30, "Abc"), [(0, 2), (2, 3)]);
+}
+
+// 縦書きでも、列より長い単語は、前の列に1字しか入らないときは、次の列に送られたあと、単語の中で、列に入るだけの字ごとに折り返す。
+#[test]
+fn word_longer_than_a_column_wraps_inside_the_word() {
+    assert_eq!(
+        columns_of(50, "ab abcdefghij kl"),
+        [(0, 3), (3, 7), (7, 12), (12, 16)]
+    );
+}
+
+// 縦書きでも、「-」や「/」でつないだ単語は、その記号のあとで折り返す。
+#[test]
+fn word_with_a_hyphen_or_a_slash_in_a_column_wraps_after_the_mark() {
+    assert_eq!(columns_of(46, "aa-bb cc"), [(0, 3), (3, 6), (6, 8)]);
+    assert_eq!(columns_of(46, "aa/bb cc"), [(0, 3), (3, 6), (6, 8)]);
+}
+
+// 縦書きでも、列の末尾の空白は、枠より長く続いても、次の列へ送らない。枠の外へ出る空白の箱は、枠の下の端からフォントサイズ1つ分だけ下の所で止まる。キャレットも、そこより下へは行かない。
+#[test]
+fn trailing_spaces_longer_than_the_column_stay_on_it_and_stop_at_the_edge() {
+    let text = column_in(60, &format!("あ{}い", " ".repeat(20)));
+    let resources = test_font_resources();
+    let layout = resources.text_layout(&text, 1.);
+    let geometry = layout.geometry();
+
+    let (columns, spans) = columns_and_spans(&text);
+    let end_of_first = Caret {
+        index: 21,
+        is_upstream: true,
+    };
+
+    assert_eq!(columns, [(0, 21), (21, 22)]);
+    assert!((geometry.caret_offset(end_of_first) - 80.).abs() < 0.01);
+    assert!(spans.iter().all(|span| span.1 <= 80.01), "{spans:?}");
+}
+
+// 縦書きの文字の間隔は、横書きと同じに、字の上と下に半分ずつ足される。10%なら、列の最初の字は1px下から始まり、字と字の間が2px空く。中央揃えと下揃えでも、列の最後の字のあとに、半分の1pxが残る。-10%なら、字の箱は1pxずつ上下にはみ出して重なる。
+#[test]
+fn letter_spacing_of_a_column_is_half_before_and_half_after_each_character() {
+    let spans =
+        |align, spacing| columns_and_spans(&formatted(column_in(100, "あいう"), align, spacing)).1;
+
+    assert_spans(
+        &spans(TextAlign::Left, 10),
+        &[(1., 21.), (23., 43.), (45., 65.)],
+    );
+    assert_spans(
+        &spans(TextAlign::Center, 10),
+        &[(18., 38.), (40., 60.), (62., 82.)],
+    );
+    assert_spans(
+        &spans(TextAlign::Right, 10),
+        &[(35., 55.), (57., 77.), (79., 99.)],
+    );
+    assert_spans(
+        &spans(TextAlign::Left, -10),
+        &[(-1., 19.), (17., 37.), (35., 55.)],
+    );
+}
+
+// 縦書きでも、字間を広げると、「fi」は合字にならず、2つの字として並ぶ。
+#[test]
+fn letter_spacing_splits_a_ligature_in_a_column() {
+    let (_, spans) = columns_and_spans(&formatted(column_in(100, "fi"), TextAlign::Left, 10));
+
+    assert_spans(&spans, &[(1., 11.44), (13.44, 19.58)]);
+}
+
+// 縦書きの列に入るかどうかは、字の上と下の間隔を含めた長さで決まる。高さ65pxの枠では、間隔が10%の20pxの字は、3つで66pxになるので、2つで折り返す。
+#[test]
+fn column_with_letter_spacing_wraps_by_the_length_with_the_spacing() {
+    let text = formatted(column_in(65, "あいうえ"), TextAlign::Left, 10);
+
+    assert_eq!(columns_and_spans(&text).0, [(0, 2), (2, 4)]);
+}
+
+// 縦書きのキャレットと選択の四角は、間隔を含まない字の箱に合う。間隔が10%なら、2字目の前のキャレットは23pxに立ち、3字の選択の四角は、1pxから65pxまでである。
+#[test]
+fn caret_and_selection_of_a_column_follow_the_letter_spacing() {
+    let resources = test_font_resources();
+    let layout = resources.text_layout(
+        &formatted(column_in(100, "あいう"), TextAlign::Left, 10),
+        1.,
+    );
+    let geometry = layout.geometry();
+
+    let boxes = geometry.selection_boxes((0, 3));
+
+    assert!((geometry.caret_offset(Caret::at(1)) - 23.).abs() < 0.01);
+    assert_eq!(boxes.len(), 1);
+    assert!((boxes[0].1 - 1.).abs() < 0.01, "{boxes:?}");
+    assert!((boxes[0].3 - 65.).abs() < 0.01, "{boxes:?}");
 }
