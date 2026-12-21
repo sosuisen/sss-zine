@@ -7,7 +7,7 @@ use tempfile::TempDir;
 
 use super::background::create;
 use super::color_panel::{button_area, panel_area, type_in_panel};
-use super::format_dialog::press_escape;
+use super::format_dialog::{press_choice, press_escape};
 use super::format_shadow::input;
 use super::sheet_size_dialog::group_area;
 use super::sheet_view::{
@@ -21,6 +21,7 @@ const HEX: &str = "HEX";
 const EYEDROPPER: &str = "スポイト";
 const TEXT_COLOR: &str = "文字の色";
 const TEXT_COLOR_CODE: &str = "文字の色のコード";
+const SHADOW: &str = "影";
 const SHADOW_COLOR: &str = "影の色";
 const BACKGROUND_PICKER: &str = "背景色の選択";
 const SHEET_SETTINGS: &str = "設定";
@@ -242,11 +243,12 @@ fn panel_closed_without_a_change_leaves_the_history() {
     assert_eq!(history_codes(&runner), ["#804020"]);
 }
 
-// 影の色のパネルで選んだ色は、閉じると履歴に入り、文字の色のパネルの履歴にも出る。
+// 影をオンにして影の色のパネルで選んだ色は、閉じると履歴に入り、文字の色のパネルの履歴にも出る。
 #[test]
 fn picked_shadow_color_is_in_the_history_of_the_text_color_panel() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_history(&dir, &[]);
+    press_choice(&mut runner, SHADOW);
     press_button(&mut runner, SHADOW_COLOR);
     type_in_panel(&mut runner, HEX, "c81e28");
 
