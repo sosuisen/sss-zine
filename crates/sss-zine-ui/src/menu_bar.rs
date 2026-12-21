@@ -21,6 +21,8 @@ pub enum MenuCommand {
     SaveAs,
     /// Shows the settings of the app.
     AppSettings,
+    /// Shows the name, the version, and the web page of the app.
+    About,
     /// Ends the app.
     Quit,
 }
@@ -34,6 +36,7 @@ impl MenuCommand {
             Self::Save => t!("save"),
             Self::SaveAs => t!("menu-save-as"),
             Self::AppSettings => t!("menu-app-settings"),
+            Self::About => t!("menu-about"),
             Self::Quit => t!("menu-quit"),
         }
     }
