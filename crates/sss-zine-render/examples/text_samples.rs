@@ -39,6 +39,7 @@ const VERTICAL_MIXED: &str =
     "縦書きの文字は、上から下へ並ぶ。English 123 も入る。\n2列目「かっこ」ー";
 const KANA: &str = "むかしむかしあるところにおじいさんとおばあさんがすんでいました。おじいさんはやまへしばかりに、おばあさんはかわへせんたくにいきました。ちょっとまって、とおばあさんがいいました。";
 const PUSHED_OUT: &str = "一二三四五六七八九十一二三四五六七八っ九十一二三四五六七八九十一二三四五六ー七八九十一二三四五六七八九十一二三四ゃ五";
+const PUSHED_OUT_COLUMN: &str = "あいうえおっかきくけこさしすせそ";
 const MIXED: &str = "sss-zineは、台紙の上にオブジェクトを置き、1枚のPNGの画像として書き出すアプリである。Text objects wrap at the width of the frame, 横書きでも縦書きでも。";
 
 const FRAME: Frame = Frame {
@@ -153,7 +154,6 @@ fn plain_samples() -> Vec<Sample> {
         Sample::new("japanese", JAPANESE),
         Sample::new("english", ENGLISH),
         Sample::new("mixed", MIXED),
-        Sample::new("align_left", MIXED).align(TextAlign::Left),
         Sample::new("align_center", MIXED).align(TextAlign::Center),
         Sample::new("align_right", MIXED).align(TextAlign::Right),
         Sample::new("align_justify", MIXED).align(TextAlign::Justify),
@@ -287,11 +287,7 @@ fn samples_of_squeezed_marks() -> Vec<Sample> {
             "あ、う、「おか」きくけこさしすせそ",
         )
         .vertical(),
-        Sample::new(
-            "vertical_oidashi_small_kana",
-            "あいうえおっかきくけこさしすせそ",
-        )
-        .vertical(),
+        Sample::new("vertical_oidashi_small_kana", PUSHED_OUT_COLUMN).vertical(),
     ]
 }
 
@@ -306,10 +302,7 @@ fn samples_of_marks_and_spacing() -> Vec<Sample> {
             "url_and_numbers",
             "See https://example.com/path/to/a-long/file-name.html (about 1,000,000 files, 3.14% of them) and [more] e-mail@example.com.",
         ),
-        Sample::new(
-            "line_start_small_kana",
-            "一二三四五六七八九十一二三四五六七八っ九十一二三四五六七八九十一二三四五六ー七八九十一二三四五六七八九十一二三四ゃ五",
-        ),
+        Sample::new("line_start_small_kana", PUSHED_OUT),
         Sample::new(
             "line_start_run_of_marks",
             "一二三四五六七八九十一二三四五六七八」。九十一二三四五六七八九十一二三四五六！？七八九十一二三四五六七八九十一二…」八",
@@ -351,10 +344,7 @@ fn samples_of_marks_and_spacing() -> Vec<Sample> {
         Sample::new("vertical_paragraph", JAPANESE)
             .size(16)
             .vertical(),
-        Sample {
-            mode: WritingMode::VerticalRl,
-            ..Sample::new("vertical", VERTICAL_MIXED)
-        },
+        Sample::new("vertical", VERTICAL_MIXED).vertical(),
         Sample::new("justify_kana", KANA).align(TextAlign::Justify),
         Sample::new("justify_oidashi", PUSHED_OUT).align(TextAlign::Justify),
         Sample::new("vertical_paragraph_center", JAPANESE)
@@ -378,12 +368,9 @@ fn samples_of_marks_and_spacing() -> Vec<Sample> {
         Sample::new("vertical_justify", VERTICAL_MIXED)
             .vertical()
             .align(TextAlign::Justify),
-        Sample::new(
-            "vertical_justify_oidashi",
-            "あいうえおっかきくけこさしすせそ",
-        )
-        .vertical()
-        .align(TextAlign::Justify),
+        Sample::new("vertical_justify_oidashi", PUSHED_OUT_COLUMN)
+            .vertical()
+            .align(TextAlign::Justify),
     ]
 }
 
