@@ -123,6 +123,16 @@ pub enum FileEffect {
         /// The whole content of the file.
         bytes: Vec<u8>,
     },
+    /// Read the head of the file that the artist dropped as the background image, and answer
+    /// with [`Event::BackgroundImageHeadRead`](crate::Event::BackgroundImageHeadRead).
+    ///
+    /// A file shorter than `size` is read whole.
+    ReadBackgroundImageHead {
+        /// The file to read.
+        path: PathBuf,
+        /// The most bytes to read from the start of the file.
+        size: u64,
+    },
     /// Read the image that the artist chose or dropped as the background image, and answer with
     /// [`Event::BackgroundImageRead`](crate::Event::BackgroundImageRead).
     ReadBackgroundImage {

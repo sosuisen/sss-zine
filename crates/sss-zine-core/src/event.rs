@@ -77,9 +77,9 @@ pub enum Event {
     BackgroundImagePathChosen(PathBuf),
     /// The artist dropped files on the row of the sheet, in the object panel.
     ///
-    /// The model asks for the content of one file with
-    /// [`FileEffect::ReadBackgroundImage`](crate::FileEffect::ReadBackgroundImage), and waits
-    /// for it. See
+    /// The model asks for the head of one file with
+    /// [`FileEffect::ReadBackgroundImageHead`](crate::FileEffect::ReadBackgroundImageHead), and
+    /// waits for it. See
     /// [`Model::is_asking_background_image`](crate::Model::is_asking_background_image).
     /// Several files do nothing.
     /// The screen sends it only while the model is not asking for an image and no image waits
@@ -89,6 +89,18 @@ pub enum Event {
     ///
     /// Nothing changes.
     BackgroundImageCancelled,
+    /// The head of the file that
+    /// [`FileEffect::ReadBackgroundImageHead`](crate::FileEffect::ReadBackgroundImageHead)
+    /// named was read, or could not be read.
+    ///
+    /// The model asks for the whole file with
+    /// [`FileEffect::ReadBackgroundImage`](crate::FileEffect::ReadBackgroundImage).
+    BackgroundImageHeadRead {
+        /// The file.
+        path: PathBuf,
+        /// The head of the file. [`None`] when the file could not be read.
+        bytes: Option<Vec<u8>>,
+    },
     /// The file that
     /// [`FileEffect::ReadBackgroundImage`](crate::FileEffect::ReadBackgroundImage) named was
     /// read, or could not be read.

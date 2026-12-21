@@ -7,6 +7,10 @@ use super::saving::written;
 
 fn drop_on_the_row(model: &mut Model, file: &ImageFile) {
     model.handle(Event::BackgroundImageDropped(vec![file.path.clone()]));
+    model.handle(Event::BackgroundImageHeadRead {
+        path: file.path.clone(),
+        bytes: Some(file.bytes[..file.bytes.len().min(64)].to_vec()),
+    });
     model.handle(Event::BackgroundImageRead {
         path: file.path.clone(),
         bytes: Some(file.bytes.clone()),

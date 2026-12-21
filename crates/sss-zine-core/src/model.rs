@@ -501,6 +501,9 @@ impl Model {
             Event::BackgroundImagePressed => return self.ask_background_image(),
             Event::BackgroundImagePathChosen(path) => return self.read_background_image(path),
             Event::BackgroundImageDropped(paths) => return self.drop_background_image(paths),
+            Event::BackgroundImageHeadRead { path, .. } => {
+                return vec![Effect::File(FileEffect::ReadBackgroundImage { path })];
+            }
             Event::BackgroundImageCancelled => self.cancel_background_image(),
             Event::BackgroundImageRead { path, bytes } => self.background_image_read(path, bytes),
             Event::BackgroundImagePlaced(choice) => return self.place_background_image(choice),
@@ -619,7 +622,10 @@ impl Model {
             return Vec::new();
         };
         self.awaited_background_image = Some(BackgroundImageSource::Drop);
-        vec![Effect::File(FileEffect::ReadBackgroundImage { path })]
+        vec![Effect::File(FileEffect::ReadBackgroundImageHead {
+            path,
+            size: IMAGE_HEAD_SIZE,
+        })]
     }
 
     fn cancel_background_image(&mut self) {

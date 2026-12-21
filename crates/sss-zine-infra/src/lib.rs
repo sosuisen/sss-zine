@@ -92,6 +92,10 @@ impl Infra {
                 let bytes = fs::read(&path).ok();
                 Some(Event::FileRead { path, at, bytes })
             }
+            FileEffect::ReadBackgroundImageHead { path, size } => {
+                let bytes = read_head(&path, size);
+                Some(Event::BackgroundImageHeadRead { path, bytes })
+            }
             FileEffect::ReadBackgroundImage { path } => {
                 let bytes = fs::read(&path).ok();
                 Some(Event::BackgroundImageRead { path, bytes })
