@@ -105,7 +105,7 @@ impl Drawings {
                 let svg = drawing.shared_svg()?;
                 let drawn = old
                     .remove(&drawing.id())
-                    .filter(|drawn| drawn.svg == *svg)
+                    .filter(|drawn| is_same(&drawn.svg, svg))
                     .unwrap_or_else(|| Drawn::read(drawing, svg));
                 Some((drawing.id(), drawn))
             })
@@ -174,7 +174,9 @@ impl Drawings {
     fn painting_of(&self, drawing: &DrawingObject) -> Option<Rc<Painting>> {
         let svg = drawing.shared_svg()?;
         let mut drawn = self.drawn.borrow_mut();
-        let known = drawn.get(&drawing.id()).filter(|drawn| drawn.svg == *svg);
+        let known = drawn
+            .get(&drawing.id())
+            .filter(|drawn| is_same(&drawn.svg, svg));
         if let Some(known) = known {
             return known.painting.clone();
         }
@@ -192,6 +194,10 @@ impl Drawn {
             painting: read_svg(drawing, svg).map(Rc::new),
         }
     }
+}
+
+fn is_same(known: &Arc<str>, svg: &Arc<str>) -> bool {
+    Arc::ptr_eq(known, svg) || known == svg
 }
 
 fn mark_light<'a>(paintings: impl Iterator<Item = &'a Painting> + Clone) {
