@@ -62,10 +62,18 @@ pub(super) fn press(runner: &mut TestingRunner, key: NamedKey) {
 }
 
 pub(super) fn compose(runner: &mut TestingRunner, characters: &str) {
+    compose_with_focus(runner, characters, None);
+}
+
+pub(super) fn compose_with_focus(
+    runner: &mut TestingRunner,
+    characters: &str,
+    focus: Option<(usize, usize)>,
+) {
     runner.send_event(PlatformEvent::ImePreedit {
         name: ImeEventName::Preedit,
         text: characters.to_owned(),
-        cursor: None,
+        cursor: focus,
     });
     runner.sync_and_update();
     runner.sync_and_update();
