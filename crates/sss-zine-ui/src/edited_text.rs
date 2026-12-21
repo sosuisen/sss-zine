@@ -9,10 +9,9 @@ use freya_core::{
 };
 use skia_safe::{Color as SkColor, Paint, Point};
 use sss_zine_document::{ObjectId, TextObject};
-use sss_zine_render::{
-    Resources, TextLayout,
-    vertical::{Caret, Geometry},
-};
+use sss_zine_render::{Caret, Resources, TextLayout};
+
+type Edges = (f32, f32, f32, f32);
 
 const HIGHLIGHT: SkColor = SkColor::from_argb(128, 87, 108, 188);
 const MARK_THICKNESS: f32 = 2.;
@@ -24,29 +23,29 @@ pub(crate) struct Marks {
     pub(crate) composing: Option<(usize, usize)>,
 }
 
-pub(crate) struct VerticalLaidOut {
+pub(crate) struct LaidOut {
     pub(crate) id: ObjectId,
     pub(crate) text: String,
-    pub(crate) geometry: Geometry,
+    pub(crate) layout: Rc<TextLayout>,
     pub(crate) scale_factor: f32,
 }
 
-pub(crate) type VerticalHolder = Rc<RefCell<Option<VerticalLaidOut>>>;
+pub(crate) type LayoutHolder = Rc<RefCell<Option<LaidOut>>>;
 
-struct VerticalEditor {
+pub(crate) struct EditedText {
     inner: Rc<dyn ElementExt>,
     text: TextObject,
     scale: f32,
     resources: Rc<Resources>,
     marks: Marks,
-    holder: VerticalHolder,
+    holder: LayoutHolder,
     laid_out: RefCell<Option<Rc<TextLayout>>>,
 }
 
-pub(crate) fn with_vertical_editor(
+pub(crate) fn with_edited_text(
     frame: Rect,
     (object, text): (&TextObject, String),
-    (marks, holder): (Marks, VerticalHolder),
+    (marks, holder): (Marks, LayoutHolder),
     (scale, resources): (f32, Rc<Resources>),
 ) -> Element {
     let mut edited = object.clone();
@@ -58,7 +57,7 @@ pub(crate) fn with_vertical_editor(
             elements,
         } => Element::Element {
             key,
-            element: Rc::new(VerticalEditor {
+            element: Rc::new(EditedText {
                 inner: element,
                 text: edited,
                 scale,
@@ -73,12 +72,15 @@ pub(crate) fn with_vertical_editor(
     }
 }
 
-fn paint_boxes(
-    canvas: &skia_safe::Canvas,
-    origin: Point,
-    boxes: &[(f32, f32, f32, f32)],
-    color: SkColor,
-) {
+fn thick((left, top, right, bottom): Edges, thickness: f32) -> Edges {
+    if left == right {
+        (left, top, left + thickness, bottom)
+    } else {
+        (left, top, right, top + thickness)
+    }
+}
+
+fn paint_boxes(canvas: &skia_safe::Canvas, origin: Point, boxes: &[Edges], color: SkColor) {
     let mut paint = Paint::default();
     paint.set_anti_alias(true);
     paint.set_color(color);
@@ -90,7 +92,12 @@ fn paint_boxes(
     }
 }
 
-impl VerticalEditor {
+impl EditedText {
+    #[cfg(feature = "testing")]
+    pub(crate) fn shown(&self) -> (&TextObject, f32, Marks, &Rc<Resources>) {
+        (&self.text, self.scale, self.marks, &self.resources)
+    }
+
     fn of(other: &Rc<dyn ElementExt>) -> Option<&Self> {
         (other.as_ref() as &dyn Any).downcast_ref::<Self>()
     }
@@ -100,7 +107,7 @@ impl VerticalEditor {
     }
 }
 
-impl ElementExt for VerticalEditor {
+impl ElementExt for EditedText {
     fn changed(&self, other: &Rc<dyn ElementExt>) -> bool {
         Self::of(other).is_none_or(|other| {
             !self.is_laid_out_like(other)
@@ -153,16 +160,15 @@ impl ElementExt for VerticalEditor {
         let layout = self
             .resources
             .text_layout(&self.text, self.scale * scale_factor);
-        if let Some(geometry) = layout.vertical() {
-            *self.holder.borrow_mut() = Some(VerticalLaidOut {
-                id: self.text.id(),
-                text: self.text.text().to_owned(),
-                geometry: geometry.clone(),
-                scale_factor,
-            });
-        }
+        *self.holder.borrow_mut() = Some(LaidOut {
+            id: self.text.id(),
+            text: self.text.text().to_owned(),
+            layout: layout.clone(),
+            scale_factor,
+        });
+        let size = Size2D::new(context.area_size.width, layout.height());
         *self.laid_out.borrow_mut() = Some(layout);
-        Some((*context.area_size, Rc::new(())))
+        Some((size, Rc::new(())))
     }
 
     fn should_hook_measurement(&self) -> bool {
@@ -173,9 +179,7 @@ impl ElementExt for VerticalEditor {
         let Some(layout) = self.laid_out.borrow().clone() else {
             return;
         };
-        let Some(geometry) = layout.vertical() else {
-            return;
-        };
+        let geometry = layout.geometry();
         let area = context.layout_node.visible_area();
         let origin = Point::new(area.min_x(), area.min_y());
         if let Some(selection) = self.marks.selection {
@@ -187,19 +191,29 @@ impl ElementExt for VerticalEditor {
         let color = self.text.color();
         if let Some(composing) = self.marks.composing {
             let boxes: Vec<_> = geometry
-                .cell_boxes(composing)
+                .underlines(composing)
                 .into_iter()
-                .map(|(x, top, bottom)| (x, top, x + thickness, bottom))
+                .map(|line| thick(line, thickness))
                 .collect();
             let color = SkColor::from_rgb(color.red(), color.green(), color.blue());
             paint_boxes(context.canvas, origin, &boxes, color);
         }
-        if let Some((left, right, y)) = self.marks.caret.and_then(|caret| geometry.caret_bar(caret))
-        {
+        let is_selecting = self
+            .marks
+            .selection
+            .is_some_and(|(start, end)| start != end);
+        let caret = self.marks.caret.filter(|_| !is_selecting);
+        if let Some(bar) = caret.and_then(|caret| geometry.caret_bar(caret)) {
+            let bar = if geometry.is_vertical() {
+                let top = bar.1 - thickness / 2.;
+                (bar.0, top, bar.2, top)
+            } else {
+                bar
+            };
             paint_boxes(
                 context.canvas,
                 origin,
-                &[(left, y - thickness / 2., right, y + thickness / 2.)],
+                &[thick(bar, thickness)],
                 SkColor::BLACK,
             );
         }

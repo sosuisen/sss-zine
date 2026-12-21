@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
-use super::format_dialog::{close_dialog, press_deselect};
+use super::format_dialog::{choice, close_dialog, press_choice, press_deselect};
 use super::language::{in_each_language, tr};
 use super::object_opacity::{BACK, Color, opened, rendered, zine};
 use super::rotated_objects::Picture;
@@ -1030,14 +1030,115 @@ fn shadow_blur_spreads_the_shadow_of_a_vertical_text() {
     );
 }
 
-// 字を選んでいるときに、Shiftなしで左のキーを押すと、選択が外れて、カーソルは選択の終わりに残る。
+// 字を選んでいるときに、Shiftなしで左のキーを押すと、選択が外れて、カーソルは、選択の動く側の端から次の列へ動く。そのあとShiftと右のキーを押すと、新しいカーソルの位置から選択が広がる。
 #[test]
-fn left_key_with_a_selection_drops_it_at_its_end() {
+fn left_key_with_a_selection_drops_it_and_moves_from_its_moving_end() {
     let (_dir, mut runner) = editing_at("一二三\n四五六", upper_part_of_cell(first_column(), 1.));
 
     press_with_shift(&mut runner, NamedKey::ArrowDown);
     press(&mut runner, NamedKey::ArrowLeft);
     type_characters(&mut runner, "〇");
+    assert_eq!(text_of(&runner), "一二三\n四五〇六");
 
-    assert_eq!(text_of(&runner), "一二〇三\n四五六");
+    press_with_shift(&mut runner, NamedKey::ArrowRight);
+    type_characters(&mut runner, "＊");
+    assert_eq!(text_of(&runner), "一二三＊六");
+}
+
+// 字を選んでいるときに、Shiftなしで上のキーを押すと、カーソルは選択の始まりへ動き、下のキーを押すと、選択の終わりへ動く。どちらも、選択は外れる。
+#[test]
+fn up_and_down_keys_with_a_selection_go_to_its_ends() {
+    let (_dir, mut runner) = editing_at("一二三四", upper_part_of_cell(first_column(), 1.));
+
+    press_with_shift(&mut runner, NamedKey::ArrowDown);
+    press_with_shift(&mut runner, NamedKey::ArrowDown);
+    press(&mut runner, NamedKey::ArrowUp);
+    type_characters(&mut runner, "〇");
+    assert_eq!(text_of(&runner), "一〇二三四");
+
+    press_with_shift(&mut runner, NamedKey::ArrowDown);
+    press_with_shift(&mut runner, NamedKey::ArrowDown);
+    press_with_shift(&mut runner, NamedKey::ArrowUp);
+    press(&mut runner, NamedKey::ArrowDown);
+    type_characters(&mut runner, "＊");
+    assert_eq!(text_of(&runner), "一〇二＊三四");
+}
+
+// 左と右のキーは、列に沿った位置を覚える。短い列を通って長い列へ移ると、カーソルは元の高さに戻る。
+#[test]
+fn column_keys_remember_the_place_along_the_column() {
+    let (_dir, mut runner) = editing_at(
+        "一二三四\n五\n六七八九",
+        upper_part_of_cell(first_column(), 3.),
+    );
+
+    press(&mut runner, NamedKey::ArrowLeft);
+    press(&mut runner, NamedKey::ArrowLeft);
+    type_characters(&mut runner, "〇");
+
+    assert_eq!(text_of(&runner), "一二三四\n五\n六七八〇九");
+}
+
+fn has_a_caret_bar(runner: &mut TestingRunner, cells_down: f32) -> bool {
+    caret_band(runner, frame_top() + FONT_SIZE * cells_down)
+        .is_some_and(|ink| ink.width() > FONT_SIZE * 0.8)
+}
+
+// 縦書きでも、字を選んでいる間は、カーソルの棒を描かない。選択が外れると、また描く。
+#[test]
+fn caret_bar_of_a_vertical_text_is_hidden_while_characters_are_selected() {
+    let (_dir, mut runner) = editing_at("一二三四", upper_part_of_cell(first_column(), 1.));
+    assert!(has_a_caret_bar(&mut runner, 1.));
+
+    press_with_shift(&mut runner, NamedKey::ArrowDown);
+    assert!(!has_a_caret_bar(&mut runner, 1.));
+    assert!(!has_a_caret_bar(&mut runner, 2.));
+
+    press(&mut runner, NamedKey::ArrowDown);
+    assert!(has_a_caret_bar(&mut runner, 2.));
+}
+
+fn selected_vertical_text(text: &str) -> (TempDir, TestingRunner) {
+    let dir = TempDir::new().unwrap();
+    let file = vertical_file(&dir, text, "");
+    let mut runner = opened(&dir, file, &FakeDialog::default());
+    let at = on_screen(&runner, upper_part_of_cell(first_column(), 1.));
+    click(&mut runner, at);
+    (dir, runner)
+}
+
+// 縦書きのテキストを選ぶと、書式のダイアログの揃えの欄の名前は、列の向きに合わせて、「上」「中央」「下」「両端揃え」になる。「左」と「右」の欄は出ない。
+#[test]
+fn alignment_controls_of_a_vertical_text_are_named_along_the_column() {
+    let (_dir, runner) = selected_vertical_text("一二三");
+
+    for name in ["上", "中央", "下", "両端揃え"] {
+        assert!(choice(&runner, name).is_some(), "{name}");
+    }
+    for name in ["左", "右"] {
+        assert!(choice(&runner, name).is_none(), "{name}");
+    }
+}
+
+fn top_of_first_character(runner: &TestingRunner) -> f32 {
+    let shown = runner.find_many(|_, element| sss_zine_ui::shown_text_of(element));
+    let layout = shown[0].layout();
+    layout.geometry().cell_boxes((0, 1))[0].1 / shown[0].scale
+}
+
+// 縦書きのテキストの揃えの欄を押すと、列の字が動く。「下」では、3字の列が枠の下の端で終わる所まで下がり、「中央」では、その半分だけ下がる。「上」で、元に戻る。
+#[test]
+fn choosing_an_alignment_moves_the_characters_of_a_vertical_text() {
+    let (_dir, mut runner) = selected_vertical_text("一二三");
+    let room = FRAME.3 as f32 - FONT_SIZE * 3.;
+    assert!(top_of_first_character(&runner).abs() < 0.5);
+
+    press_choice(&mut runner, "下");
+    assert!((top_of_first_character(&runner) - room).abs() < 0.5);
+
+    press_choice(&mut runner, "中央");
+    assert!((top_of_first_character(&runner) - room / 2.).abs() < 0.5);
+
+    press_choice(&mut runner, "上");
+    assert!(top_of_first_character(&runner).abs() < 0.5);
 }

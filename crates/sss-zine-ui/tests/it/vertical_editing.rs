@@ -11,8 +11,8 @@ use super::format_dialog::close_dialog;
 use super::object_opacity::{opened, png_bytes, rendered, zine};
 use super::opening::press_open;
 use super::saving::FakeDialog;
-use super::sheet_view::{area_of, assert_near, sheet_area, show_sheet_with_dialogs};
-use super::text::click;
+use super::sheet_view::{area_of, assert_near, send_shift, sheet_area, show_sheet_with_dialogs};
+use super::text::{click, text_areas};
 use super::typing::{compose, press, type_characters};
 use super::vertical_text::{
     FONT_SIZE, FRAME, Ink, PITCH, WINDOW, cell_rows, column_end, editing_at, editing_with,
@@ -26,17 +26,22 @@ use super::zooming::press_with_shortcut_key;
 const DISPLAY: f32 = 1.5;
 const EIGHT: &str = "一二三四五六七八";
 
-fn scaled(text: &str, extra: &str) -> (TempDir, TestingRunner) {
+fn opened_on_display(text: &str, extra: &str, display: f32) -> (TempDir, TestingRunner) {
     let dir = TempDir::new().unwrap();
     let dialog = FakeDialog::opening(vertical_file(&dir, text, extra));
     let mut runner = show_sheet_with_dialogs(
         dir.path(),
-        (WINDOW.0 * DISPLAY, WINDOW.1 * DISPLAY),
+        (WINDOW.0 * display, WINDOW.1 * display),
         (600, 400),
-        f64::from(DISPLAY),
+        f64::from(display),
         dialog.dialogs(),
     );
     press_open(&mut runner);
+    (dir, runner)
+}
+
+fn scaled(text: &str, extra: &str) -> (TempDir, TestingRunner) {
+    let (dir, mut runner) = opened_on_display(text, extra, DISPLAY);
     press_with_shortcut_key(&mut runner, "-");
     (dir, runner)
 }
@@ -99,6 +104,42 @@ fn clicking_near_the_left_edge_of_the_first_column_works_on_a_scaled_display() {
     type_characters(&mut runner, "〇");
 
     assert_eq!(text_of(&runner), "一〇二三四五六七八");
+}
+
+// 画面の倍率が1.5で、台紙を75%で表示していても、縦書きのテキストの枠は、同じ倍率で縮んで、台紙の上の同じ所に置かれる。
+#[test]
+fn frame_of_a_vertical_text_shrinks_with_the_sheet_on_a_scaled_display() {
+    let (_dir, runner) = scaled(EIGHT, "");
+    let sheet = sheet_area(&runner);
+    let scale = sheet.width / 600.;
+
+    let frame = text_areas(&runner)[0];
+
+    assert_near(scale, DISPLAY * 0.75);
+    assert_near(frame.left, sheet.left + FRAME.0 as f32 * scale);
+    assert_near(frame.top, sheet.top + FRAME.1 as f32 * scale);
+    assert_near(frame.width, FRAME.2 as f32 * scale);
+    assert_near(frame.height, FRAME.3 as f32 * scale);
+}
+
+// 画面の倍率が2のとき、カーソルの横棒は、字の境目を中心に、上と下へ同じ太さで描かれる。
+#[test]
+fn caret_of_a_vertical_text_is_centered_on_the_boundary_of_characters() {
+    let (_dir, mut runner) = opened_on_display(EIGHT, "", 2.);
+    let at = on_screen(&runner, upper_part_of_cell(second_column(), 3.));
+    click(&mut runner, at);
+    close_dialog(&mut runner);
+    let end = frame_top() + FONT_SIZE * 2.;
+    let boundary = on_screen(&runner, (second_column(), end)).1;
+    let from = on_screen(&runner, (second_column(), end - 4.));
+
+    let picture = rendered(&mut runner);
+    let paper = paper_red(&runner, &picture);
+
+    let (thickness, center) = weighted_center(&picture, paper, from, (0, 1), 16);
+
+    assert!((thickness - 4.).abs() <= 0.25, "{thickness}");
+    assert!((center - boundary).abs() <= 0.5, "{center} {boundary}");
 }
 
 // 画面の倍率が1.5で、台紙を75%で表示していても、カーソルは、挿入する位置に、細い横棒で描かれる。
@@ -622,4 +663,18 @@ fn click_on_a_vertical_text_flipped_vertically_places_the_caret_before_the_chara
     type_characters(&mut runner, "〇");
 
     assert_eq!(text_of(&runner), "一〇二三");
+}
+
+// 縦書きでも、Shiftを押しながらクリックすると、カーソルから、クリックした所までが選ばれる。打った字は、選んだ字と入れ替わる。
+#[test]
+fn shift_click_extends_the_selection_of_a_vertical_text() {
+    let (_dir, mut runner) = editing_at("一二三四五", upper_part_of_cell(first_column(), 1.));
+
+    send_shift(&mut runner, KeyboardEventName::KeyDown, Modifiers::SHIFT);
+    let at = on_screen(&runner, upper_part_of_cell(first_column(), 3.));
+    click(&mut runner, at);
+    send_shift(&mut runner, KeyboardEventName::KeyUp, Modifiers::empty());
+    type_characters(&mut runner, "〇");
+
+    assert_eq!(text_of(&runner), "一〇四五");
 }

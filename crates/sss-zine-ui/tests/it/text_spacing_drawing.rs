@@ -17,10 +17,9 @@ use super::selection::click_item;
 use super::sheet_view::{Area, label_area};
 use super::text::{click, text_areas};
 use super::text_color::{is_dark, screen};
-use super::typing::shown_texts;
+use super::typing::{shown_text_objects, shown_texts};
 
 const OPEN: &str = "開く";
-const TEXT_OBJECT: &str = "テキストのオブジェクト";
 const SHEET_AREA: Area = Area {
     left: 100.,
     top: 100.,
@@ -227,24 +226,29 @@ fn line_height_is_drawn_in_the_exported_png() {
     );
 }
 
-fn paragraph_styles(runner: &TestingRunner) -> Vec<(f32, f32, Option<f32>)> {
-    runner.find_many(|_, element| {
-        if element.accessibility().builder.label() != Some(TEXT_OBJECT) {
-            return None;
+type Edges = (f32, f32, f32, f32);
+
+struct Boxes {
+    font_size: f32,
+    characters: Vec<Edges>,
+    height: f32,
+    line_height: Option<u32>,
+}
+
+fn drawn_boxes(runner: &TestingRunner) -> Vec<Boxes> {
+    shown_text_objects(runner, |shown| {
+        let layout = shown.layout();
+        let end = shown.text.text().encode_utf16().count();
+        Boxes {
+            font_size: layout.geometry().em(),
+            characters: layout.geometry().cell_boxes((0, end)),
+            height: layout.height(),
+            line_height: shown.text.line_height().get(),
         }
-        let paragraph = sss_zine_ui::paragraph_of(element)?;
-        Some((
-            paragraph.text_style_data.font_size.map(f32::from)?,
-            paragraph
-                .text_style_data
-                .letter_spacing
-                .map_or(0., f32::from),
-            paragraph.line_height,
-        ))
     })
 }
 
-// 文字の間隔と行の高さは、フォントサイズに対する割合で描かれる。文字の間隔はフォントサイズの25%、行の高さは150%という倍率である。台紙を縮めて見せるときも、割合は同じである。
+// 文字の間隔と行の高さは、フォントサイズに対する割合で描かれる。文字の間隔が25%なら、字の箱は、フォントサイズの12.5%だけ右に寄る。行の高さが150%なら、字の箱の高さは、フォントサイズの1.5倍を整数のpxに丸めた値である。台紙を縮めて見せるときも、割合は同じである。
 #[test]
 fn spacing_follows_the_font_size_also_when_the_sheet_is_scaled_down() {
     let spacing = Spacing {
@@ -256,26 +260,37 @@ fn spacing_follows_the_font_size_also_when_the_sheet_is_scaled_down() {
         let dir = TempDir::new().unwrap();
         let runner = opened_on(&dir, &spacing, sheet, &FakeDialog::default());
 
-        let (font_size, letter_spacing, line_height) = paragraph_styles(&runner)[0];
+        let boxes = &drawn_boxes(&runner)[0];
+        let (left, top, _, bottom) = boxes.characters[0];
 
         assert!(
-            (letter_spacing - font_size * 0.25).abs() < 0.05,
-            "{sheet:?} {font_size} {letter_spacing}"
+            (left - boxes.font_size * 0.125).abs() < 0.05,
+            "{sheet:?} {} {left}",
+            boxes.font_size
         );
-        assert_eq!(line_height, Some(1.5), "{sheet:?}");
+        assert!(
+            (bottom - top - (boxes.font_size * 1.5).round()).abs() < 0.05,
+            "{sheet:?} {} {top} {bottom}",
+            boxes.font_size
+        );
     }
 }
 
-// 文字の間隔が0%で、行の高さが「自動」のテキストオブジェクトは、間隔を足さず、行の高さを指定せずに描かれる。
+// 文字の間隔が0%で、行の高さが「自動」のテキストオブジェクトは、間隔を足さず、フォントが決める行の高さで描かれる。字の箱は、枠の左の端から、すき間なく並ぶ。
 #[test]
 fn default_spacing_adds_nothing_to_the_drawing() {
     let dir = TempDir::new().unwrap();
     let runner = opened(&dir, &PLAIN, &FakeDialog::default());
 
-    let (_, letter_spacing, line_height) = paragraph_styles(&runner)[0];
+    let boxes = &drawn_boxes(&runner)[0];
 
-    assert_eq!(letter_spacing, 0.);
-    assert_eq!(line_height, None);
+    assert_eq!(boxes.characters.len(), 4);
+    assert_eq!(boxes.characters[0].0, 0.);
+    for pair in boxes.characters.windows(2) {
+        assert!((pair[0].2 - pair[1].0).abs() < 0.01, "{pair:?}");
+    }
+    assert_eq!(boxes.line_height, None);
+    assert!((boxes.characters[0].3 - boxes.height).abs() < 0.01);
 }
 
 fn caret_after_click(spacing: &Spacing, offset: (f32, f32)) -> usize {

@@ -1,8 +1,9 @@
+use skia_safe::FontMgr;
 use sss_zine_document::{
     Frame, LetterSpacing, LineHeight, Object, RgbColor, ShadowBlur, ShadowOffset, TextAlign,
     TextFormat, TextObject, TextShadow, WritingMode,
 };
-use sss_zine_render::{Resources, vertical::Caret};
+use sss_zine_render::{Caret, Resources};
 
 use std::rc::Rc;
 
@@ -260,23 +261,24 @@ fn vertical_text_wraps_into_the_column_on_the_left_at_the_height_of_its_frame() 
     assert!(ink.width() >= 35, "{ink:?}");
 }
 
-// 縦書きのレイアウトは、列の数と、字の位置を返す。横書きのレイアウトは、返さない。
+// 縦書きのレイアウトは、縦書きであることと、列の数と、字の位置を返す。横書きのレイアウトは、縦書きではないと返す。
 #[test]
 fn layout_of_a_vertical_text_tells_its_columns() {
     let resources = Resources::with_system_fonts();
 
     let layout = resources.text_layout(&vertical("ああ\nあ"), 1.);
-    let geometry = layout.vertical().unwrap();
+    let geometry = layout.geometry();
 
-    assert_eq!(geometry.column_count(), 2);
-    assert_eq!(geometry.column_ends(0), (0, 2));
-    assert_eq!(geometry.column_ends(1), (3, 4));
+    assert_eq!(geometry.line_count(), 2);
+    assert_eq!(geometry.line_ends(0), (0, 2));
+    assert_eq!(geometry.line_ends(1), (3, 4));
     assert!((geometry.em() - 20.).abs() < 0.01);
+    assert!(geometry.is_vertical());
     assert!(
-        resources
+        !resources
             .text_layout(&horizontal(FRAME, "ああ"), 1.)
-            .vertical()
-            .is_none()
+            .geometry()
+            .is_vertical()
     );
 }
 
@@ -397,9 +399,9 @@ fn caret_of_a_vertical_text_goes_down_by_one_character_in_its_column() {
     let resources = Resources::with_system_fonts();
 
     let layout = resources.text_layout(&vertical("ああ\nああ"), 1.);
-    let geometry = layout.vertical().unwrap();
+    let geometry = layout.geometry();
 
-    let heights = [0, 1, 3, 4, 5].map(|index| geometry.caret_y(Caret::at(index)));
+    let heights = [0, 1, 3, 4, 5].map(|index| geometry.caret_offset(Caret::at(index)));
     for (height, expected) in heights.into_iter().zip([0., 20., 0., 20., 40.]) {
         assert!((height - expected).abs() < 0.01, "{heights:?}");
     }
@@ -411,7 +413,7 @@ fn latin_letter_in_a_vertical_text_takes_its_own_width() {
     let resources = Resources::with_system_fonts();
 
     let layout = resources.text_layout(&vertical("あi"), 1.);
-    let end = layout.vertical().unwrap().caret_y(Caret::at(2));
+    let end = layout.geometry().caret_offset(Caret::at(2));
 
     assert!((20.5..35.).contains(&end), "{end}");
 }
@@ -433,10 +435,10 @@ fn line_height_sets_the_distance_between_the_columns_of_a_vertical_text() {
     });
 
     let layout = resources.text_layout(&text, 1.);
-    let geometry = layout.vertical().unwrap();
+    let geometry = layout.geometry();
 
-    let first = geometry.caret_column_left(Caret::at(0)).unwrap();
-    let second = geometry.caret_column_left(Caret::at(2)).unwrap();
+    let first = geometry.caret_bar(Caret::at(0)).unwrap().0;
+    let second = geometry.caret_bar(Caret::at(2)).unwrap().0;
     assert!((first - second - 40.).abs() < 0.01, "{first} {second}");
 }
 
@@ -448,4 +450,32 @@ fn vertical_text_of_a_missing_font_is_drawn_as_without_a_font() {
     named.set_font_family(Some("No Such Font 4d1f".to_owned()));
 
     assert_eq!(ink_of(&named), ink_of(&plain));
+}
+
+fn sample_boxes(resources: &Resources, family: Option<String>) -> Vec<(f32, f32, f32, f32)> {
+    let mut text = horizontal(FRAME, "Sample");
+    text.set_font_family(family);
+    resources
+        .text_layout(&text, 1.)
+        .geometry()
+        .cell_boxes((0, 6))
+}
+
+// この機械にあるフォントの名前を、大文字と小文字だけ変えて指定しても、文字は、そのフォントで描かれる。ないフォントとしては覚えない。確かめるフォントには、既定のフォントと字の幅が違うものを選ぶ。そういうフォントが1つもない機械では、確かめられないので、失敗にする。
+#[test]
+fn font_named_in_another_case_is_drawn_with_that_font() {
+    let resources = Resources::with_system_fonts();
+    let plain = sample_boxes(&resources, None);
+    let family = FontMgr::default()
+        .family_names()
+        .filter(|name| !name.starts_with('.') && name.is_ascii())
+        .filter(|name| name.to_lowercase() != *name)
+        .find(|name| sample_boxes(&resources, Some(name.clone())) != plain)
+        .expect("the machine has a font that is not as wide as the default font");
+
+    let expected = sample_boxes(&resources, Some(family.clone()));
+    let boxes = sample_boxes(&resources, Some(family.to_lowercase()));
+
+    assert_eq!(boxes, expected, "{family}");
+    assert_eq!(resources.missing_fonts(), [""; 0], "{family}");
 }

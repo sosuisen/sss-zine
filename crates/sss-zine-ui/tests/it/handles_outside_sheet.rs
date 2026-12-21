@@ -139,6 +139,26 @@ fn selection_frame_outside_the_sheet_is_drawn() {
     }
 }
 
+// 縮めて表示した台紙でも、150度回した画像の選択の枠の線は、回った上の辺のすぐ外側（画面で1px）に描かれる。
+#[test]
+fn selection_frame_of_an_image_turned_upside_down_is_drawn_in_place_on_a_zoomed_sheet() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = selected_over_the_top_left(&dir, 150, 2);
+    let screen = Screen::of(&runner);
+    let (x, y, width, height) = OVER_THE_TOP_LEFT;
+    let center = (x as f32 + width as f32 / 2., y as f32 + height as f32 / 2.);
+    let on_the_line = (x as f32 + 20., y as f32 - 1. / screen.scale);
+    let at = screen.at(turned(on_the_line, center, 150.));
+
+    let color = painted_color(&mut runner, at);
+
+    assert!(screen.scale < 0.7, "{}", screen.scale);
+    assert!(
+        color[2] > 200 && color[1] > 80 && color[0] < 80,
+        "{color:?} is not the color of the frame"
+    );
+}
+
 // 選択の枠の線は台紙の外に描かれても、オブジェクトの絵は、今までどおり台紙の端で切られる。台紙の左上からはみ出した画像の、台紙の外にある所は、選択していても、画像から離れた台紙の左の外と同じ色である。0度で縮めて表示した台紙と、30度でもっと縮めて表示した台紙で確かめる。
 #[test]
 fn picture_of_a_selected_object_is_cut_at_the_edge_of_the_sheet() {

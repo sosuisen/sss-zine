@@ -41,6 +41,7 @@ mod format_place;
 mod format_shadow;
 mod format_spacing;
 mod handles_outside_sheet;
+mod horizontal_editing;
 mod icon_buttons;
 mod input_fields;
 mod item_buttons;

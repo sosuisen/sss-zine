@@ -27,12 +27,12 @@ use super::sheet_size_dialog::group_area;
 use super::sheet_view::{Area, area_of, label_area};
 use super::text::{click, items, press_add_text};
 use super::text_color_field::{click_events, delete_events, press_events, send_up_with_a_key};
+use super::typing::shown_text_objects;
 use super::waiting::settle;
 
 const LETTER_SPACING: &str = "文字の間隔";
 const LINE_HEIGHT: &str = "行の高さ";
 const AUTO: &str = "自動";
-const TEXT_OBJECT: &str = "テキストのオブジェクト";
 const SETTINGS: &str = "設定";
 
 type Values = (i32, Option<u32>);
@@ -101,22 +101,11 @@ fn leave_by(runner: &mut TestingRunner, key: NamedKey) {
 }
 
 fn drawn_values(runner: &TestingRunner) -> Vec<Values> {
-    runner.find_many(|_, element| {
-        if element.accessibility().builder.label() != Some(TEXT_OBJECT) {
-            return None;
-        }
-        let paragraph = sss_zine_ui::paragraph_of(element)?;
-        let font_size = f32::from(paragraph.text_style_data.font_size?);
-        let spacing = paragraph
-            .text_style_data
-            .letter_spacing
-            .map_or(0., f32::from);
-        Some((
-            (spacing / font_size * 100.).round() as i32,
-            paragraph
-                .line_height
-                .map(|height| (height * 100.).round() as u32),
-        ))
+    shown_text_objects(runner, |shown| {
+        (
+            shown.text.letter_spacing().get(),
+            shown.text.line_height().get(),
+        )
     })
 }
 
@@ -286,7 +275,7 @@ fn line_height_field_shows_its_range_on_its_right() {
     );
 }
 
-// 文字の間隔の欄に-50から200までの整数が入るたびに、Enterを押さなくても、選んでいるテキストオブジェクトの文字の間隔が変わり、画面の文字も変わる。打った数字は、テキストオブジェクトの文字には入らない。
+// 文字の間隔の欄に-50から200までの整数が入るたびに、Enterを押さなくても、選んでいるテキストオブジェクトの文字の間隔が変わり、画面の文字を描く要素にも、その値のテキストオブジェクトが渡る。打った数字は、テキストオブジェクトの文字には入らない。
 #[test]
 fn typed_letter_spacing_applies_at_once() {
     let (_dir, mut runner) = with_dialog();

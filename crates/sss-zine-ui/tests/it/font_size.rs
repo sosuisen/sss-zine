@@ -24,12 +24,11 @@ use super::sheet_view::{
 };
 use super::text::{add_sample_text, click, items, press_add_text};
 use super::text_color_field::{click_events, send_up_with_a_key};
-use super::typing::{compose, type_characters};
+use super::typing::{compose, shown_text_objects, type_characters};
 use super::waiting::settle;
 
 const FONT_SIZE: &str = "フォントサイズ";
 const OPEN: &str = "開く";
-const TEXT_OBJECT: &str = "テキストのオブジェクト";
 const RED: [u8; 3] = [255, 0, 0];
 
 type Leave = fn(&mut TestingRunner);
@@ -76,23 +75,11 @@ pub(super) fn field_text(runner: &TestingRunner) -> String {
 }
 
 fn shown_font_sizes(runner: &TestingRunner) -> Vec<f32> {
-    runner.find_many(|_, element| {
-        if element.accessibility().builder.label() != Some(TEXT_OBJECT) {
-            return None;
-        }
-        let paragraph = sss_zine_ui::paragraph_of(element)?;
-        paragraph.text_style_data.font_size.map(f32::from)
-    })
+    shown_text_objects(runner, |shown| shown.layout().geometry().em())
 }
 
 fn shown_characters(runner: &TestingRunner) -> Vec<String> {
-    runner.find_many(|_, element| {
-        if element.accessibility().builder.label() != Some(TEXT_OBJECT) {
-            return None;
-        }
-        let paragraph = sss_zine_ui::paragraph_of(element)?;
-        Some(paragraph.spans.iter().map(|span| &*span.text).collect())
-    })
+    shown_text_objects(runner, |shown| shown.text.text().to_owned())
 }
 
 fn press(runner: &mut TestingRunner, key: NamedKey) {
