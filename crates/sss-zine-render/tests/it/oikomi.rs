@@ -269,26 +269,26 @@ fn squeezed_middle_dot_is_drawn_at_the_middle_of_its_box() {
     assert!(!has_ink(&mut picture, 29..30, 0..30));
 }
 
-// 詰められるのは、字形の後ろの空きの分までである。テスト用のフォントの「》」の後ろの空きは8pxなので、幅72pxの枠では8px詰まって行に残り、幅70pxの枠では前の字と一緒に次の行へ送られる。
+// 詰められるのは、字形の後ろの空きの分までである。テスト用のフォントの「》」の後ろの空きは7.96pxなので、7px詰めれば入る幅73pxの枠では行に残り、10px要る幅70pxの枠では前の字と一緒に次の行へ送られる。
 #[test]
 fn mark_is_squeezed_only_by_the_blank_after_its_glyph() {
-    let (kept, spans) = lines_and_spans(&text_in(72, "あああ》あ"));
+    let (kept, spans) = lines_and_spans(&text_in(73, "あああ》あ"));
     let (pushed, _) = lines_and_spans(&text_in(70, "あああ》あ"));
 
     assert_eq!(kept, [(0, 4), (4, 5)]);
     assert_spans(
         &spans[..4],
-        &[(0., 20.), (20., 40.), (40., 60.), (60., 72.)],
+        &[(0., 20.), (20., 40.), (40., 60.), (60., 73.)],
     );
     assert_eq!(pushed, [(0, 2), (2, 5)]);
 }
 
-// 縦書きでは、約物の空きは字形の上と下で測る。テスト用のフォントの縦の「《」の上の空きは7.6px、「》」の下の空きは7.4pxなので、7px詰めれば入る高さ73pxの枠では列に残り、8px要る高さ72pxの枠では次の列へ送られる。
+// 縦書きでは、約物の空きは字形の上と下で測る。テスト用のフォントの縦の「《」の上の空きは8.36px、「》」の下の空きは7.56pxなので、7px詰めれば入る高さ73pxの枠ではどちらも列に残る。「《」は9px要る高さ71pxの枠で、「》」は8px要る高さ72pxの枠で、次の列へ送られる。
 #[test]
 fn mark_of_a_column_is_squeezed_only_by_the_blank_above_or_below_its_glyph() {
     let (opened, opening) = lines_and_spans(&column_in(73, "ああ《あ"));
     let (closed, closing) = lines_and_spans(&column_in(73, "あああ》あ"));
-    let (opening_pushed, _) = lines_and_spans(&column_in(72, "ああ《あ"));
+    let (opening_pushed, _) = lines_and_spans(&column_in(71, "ああ《あ"));
     let (closing_pushed, _) = lines_and_spans(&column_in(72, "あああ》あ"));
 
     assert_eq!(opened, [(0, 4)]);
