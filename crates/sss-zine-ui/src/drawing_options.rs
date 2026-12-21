@@ -23,6 +23,7 @@ const WIDTH: f32 = 264.;
 const ROW_HEIGHT: f32 = 20.;
 const FIELD_WIDTH: f32 = 82.;
 const SHOWN_ROWS: usize = 6;
+const SCROLL_SLACK: f32 = 0.5;
 const RANGE_SPACING: f32 = 8.;
 const RANGE_GAP: &str = "   ";
 const SMALL_BUTTON_PADDING: (f32, f32) = (1., 6.);
@@ -293,9 +294,9 @@ fn choice(items: &[ChoiceItem], value: &Value, sender: &ValueSender, language: &
     }
     ScrollView::new()
         .width(Size::fill())
-        .height(Size::Inner)
-        .max_height(Size::px(ROW_HEIGHT * SHOWN_ROWS as f32))
+        .height(Size::px(ROW_HEIGHT * SHOWN_ROWS as f32))
         .children(rows)
+        .child(rect().height(Size::px(SCROLL_SLACK)))
         .into_element()
 }
 
