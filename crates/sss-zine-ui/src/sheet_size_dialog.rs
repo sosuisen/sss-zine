@@ -226,8 +226,6 @@ fn preset_button(text: String, focus: AccessibilityId, inside: PressedInside) ->
         .on_key_down(move |event: Event<KeyboardEventData>| {
             if event.is_press_event() {
                 toggle(focus);
-            } else if event.key == Key::Named(NamedKey::Escape) {
-                focus.request_unfocus();
             }
         })
         .on_mouse_down({
