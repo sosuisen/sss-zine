@@ -28,3 +28,27 @@ fn heads_of_other_files_are_not_heads_of_images() {
         assert!(!DecodedImage::is_head_of_image(head), "{head:?}");
     }
 }
+
+// PNG、JPEG、BMP、GIF、WebPのファイルは、デコードされて、その大きさの画素になる。
+#[test]
+fn placeable_image_files_are_decoded() {
+    for format in [
+        ImageFormat::Png,
+        ImageFormat::Jpeg,
+        ImageFormat::Bmp,
+        ImageFormat::Gif,
+        ImageFormat::WebP,
+    ] {
+        let image = DecodedImage::decode(&encoded(RgbImage::new(4, 3), format)).expect("decoded");
+
+        assert_eq!((image.width(), image.height()), (4, 3), "{format:?}");
+    }
+}
+
+// imageのクレートが読めても、置ける形式でないTIFFのファイルは、デコードされない。
+#[test]
+fn tiff_file_is_not_decoded() {
+    let bytes = encoded(RgbImage::new(4, 3), ImageFormat::Tiff);
+
+    assert!(DecodedImage::decode(&bytes).is_none());
+}

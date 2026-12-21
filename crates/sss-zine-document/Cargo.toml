@@ -18,3 +18,7 @@ zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+# `tiff` makes a file that the image crate reads but the sheet refuses.
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "bmp", "gif", "webp", "tiff"] }
