@@ -9,9 +9,7 @@ use freya::{
     prelude::*,
     winit::{event_loop::EventLoop, platform::macos::EventLoopBuilderExtMacOS},
 };
-use muda::{
-    AboutMetadata, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu, accelerator::Accelerator,
-};
+use muda::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu, accelerator::Accelerator};
 use sss_zine_core::Language;
 use sss_zine_ui::{MenuBar, MenuCommand, MenuTexts, menu_texts};
 
@@ -32,7 +30,7 @@ thread_local! {
 
 struct Items {
     file: Submenu,
-    about: PredefinedMenuItem,
+    about: MenuItem,
     settings: MenuItem,
     services: PredefinedMenuItem,
     hide: PredefinedMenuItem,
@@ -99,7 +97,7 @@ fn menu(texts: &MenuTexts) -> (Menu, Items) {
         &texts.settings,
         Some(SETTINGS_KEY),
     );
-    let about = PredefinedMenuItem::about(Some(&texts.about), Some(AboutMetadata::default()));
+    let about = item(MenuCommand::About, &texts.about, None);
     let services = PredefinedMenuItem::services(Some(&texts.services));
     let hide = PredefinedMenuItem::hide(Some(&texts.hide));
     let hide_others = PredefinedMenuItem::hide_others(Some(&texts.hide_others));
@@ -176,7 +174,11 @@ fn id_of(command: MenuCommand) -> &'static str {
 fn command_of(id: &str) -> Option<MenuCommand> {
     [
         FILE_ITEMS.as_slice(),
-        &[MenuCommand::AppSettings, MenuCommand::Quit],
+        &[
+            MenuCommand::About,
+            MenuCommand::AppSettings,
+            MenuCommand::Quit,
+        ],
     ]
     .concat()
     .into_iter()
