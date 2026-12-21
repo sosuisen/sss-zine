@@ -43,11 +43,14 @@ pub(crate) fn colors() -> ColorsSheet {
 
 pub(crate) fn input_colors(is_enabled: bool) -> InputColorsThemePartial {
     let colors = colors();
-    InputColorsThemePartial::default().color(if is_enabled {
-        colors.text_primary
+    let partial = InputColorsThemePartial::default();
+    if is_enabled {
+        partial.color(colors.text_primary)
     } else {
-        colors.text_placeholder
-    })
+        partial
+            .color(colors.text_placeholder)
+            .placeholder_color(colors.text_placeholder)
+    }
 }
 
 fn change<T: Clone + 'static>(theme: &mut Theme, key: &'static str, change: impl FnOnce(T) -> T) {
