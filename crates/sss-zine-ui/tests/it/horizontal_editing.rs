@@ -353,3 +353,31 @@ fn underline_of_the_focused_clause_is_thick_and_the_rest_is_thin() {
     let lines = line_thicknesses(&mut runner, &[(3, 4), (4, 5), (5, 6)]);
     assert_thicknesses(&lines, &[1., 2., 1.]);
 }
+
+// IMEが、注目している文節の代わりに、両端が同じカーソルの位置だけを送るときは、変換中の字の全体に、1pxの細い下線が引かれる。前の文節の太い下線は残らない。
+#[test]
+fn underline_is_thin_when_the_ime_sends_only_a_caret() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = editing(&dir, "あ");
+    compose_with_focus(&mut runner, "・・・", Some((3, 6)));
+
+    compose_with_focus(&mut runner, "・・・", Some((3, 3)));
+
+    let lines = line_thicknesses(&mut runner, &[(1, 2), (2, 3), (3, 4)]);
+    assert_thicknesses(&lines, &[1., 1., 1.]);
+}
+
+// IMEが送った文節の端が、変換中の字の外か、字の途中にあるときは、文節がないものとして、全体に1pxの細い下線が引かれる。
+#[test]
+fn underline_is_thin_when_an_end_of_the_focused_clause_is_not_a_place_between_characters() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = editing(&dir, "あ");
+
+    for focus in [(3, 100), (100, 200), (3, 7), (1, 6)] {
+        compose_with_focus(&mut runner, "・・・", Some((3, 6)));
+        compose_with_focus(&mut runner, "・・・", Some(focus));
+
+        let lines = line_thicknesses(&mut runner, &[(1, 2), (2, 3), (3, 4)]);
+        assert_thicknesses(&lines, &[1., 1., 1.]);
+    }
+}
