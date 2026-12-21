@@ -1,5 +1,5 @@
 use crate::object::Flip;
-use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, RgbaImage};
+use image::{ImageDecoder, ImageFormat, ImageReader, RgbaImage, metadata::Orientation};
 
 use crate::{BlendMode, Opacity, Rotation, frame::Frame};
 use std::{
@@ -161,12 +161,8 @@ impl DecodedImage {
     /// Returns [`None`] when the bytes are not such a file.
     pub fn decode(bytes: &[u8]) -> Option<Self> {
         let format = placeable_format(bytes)?;
-        let mut decoder = ImageReader::with_format(Cursor::new(bytes), format)
-            .into_decoder()
-            .ok()?;
-        let orientation = decoder.orientation().ok()?;
-        let mut image = DynamicImage::from_decoder(decoder).ok()?;
-        image.apply_orientation(orientation);
+        let mut image = image::load_from_memory_with_format(bytes, format).ok()?;
+        image.apply_orientation(orientation_of(bytes, format));
         Some(Self::from_rgba(image.into_rgba8()))
     }
 
@@ -192,6 +188,13 @@ impl DecodedImage {
             pixels: Arc::new(image.into_raw()),
         }
     }
+}
+
+fn orientation_of(bytes: &[u8], format: ImageFormat) -> Orientation {
+    ImageReader::with_format(Cursor::new(bytes), format)
+        .into_decoder()
+        .and_then(|mut decoder| decoder.orientation())
+        .unwrap_or(Orientation::NoTransforms)
 }
 
 fn placeable_format(bytes: &[u8]) -> Option<ImageFormat> {
