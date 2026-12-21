@@ -96,7 +96,7 @@ pub use window_frame::WindowFrame;
 /// The smallest size of the window, in logical pixels: the width, then the height.
 ///
 /// Every button of the toolbar fits in a window of this size.
-pub const MIN_WINDOW_SIZE: (f32, f32) = (800., 600.);
+pub const MIN_WINDOW_SIZE: (f32, f32) = (840., 600.);
 
 /// Returns the root of the screen.
 ///
