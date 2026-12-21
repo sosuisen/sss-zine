@@ -10,7 +10,6 @@ use crate::{
     color_swatch::SWATCH_SIZE,
     drawing_menu::{drawing_name, function_of},
     floating_dialog::{DialogPlace, floating_dialog},
-    format_dialog::IDLE_COLOR,
     language::color_picker_texts,
     object_options::ObjectOptions,
     objects::SELECTION_COLOR,
@@ -26,6 +25,7 @@ const FIELD_WIDTH: f32 = 82.;
 const SHOWN_ROWS: usize = 6;
 const RANGE_SPACING: f32 = 8.;
 const RANGE_GAP: &str = "   ";
+const SMALL_BUTTON_PADDING: (f32, f32) = (1., 6.);
 const RANGE_SIZE: f32 = 11.;
 const RANGE_COLOR: (u8, u8, u8) = (110, 110, 110);
 
@@ -337,23 +337,14 @@ fn error_label(message: &str) -> Element {
         .into_element()
 }
 
-fn random_button(sender: ValueSender) -> Rect {
-    let name = t!("random");
-    rect()
-        .a11y_role(AccessibilityRole::Button)
-        .a11y_alt(name.clone())
-        .a11y_focusable(true)
-        .padding((1., 6.))
-        .corner_radius(3.)
-        .background(IDLE_COLOR)
-        .border(
-            Border::new()
-                .fill((190, 190, 190))
-                .width(1.)
-                .alignment(BorderAlignment::Inner),
+fn random_button(sender: ValueSender) -> Button {
+    let (vertical, side) = SMALL_BUTTON_PADDING;
+    Button::new()
+        .theme_layout(
+            ButtonLayoutThemePartial::default().padding(Gaps::new(vertical, side, vertical, side)),
         )
         .on_press(move |_| sender.send(Value::Seed(random_number())))
-        .child(label().max_lines(1).text(name))
+        .child(t!("random"))
 }
 
 fn color(key: (ObjectId, bool), name: &str, value: &Value, sender: ValueSender) -> Rect {
