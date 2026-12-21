@@ -246,3 +246,11 @@ fn word_length_stops_at_the_space_after_it() {
 
     assert_eq!(lines, [(0, 1), (1, 7), (7, 9)]);
 }
+
+// 行より長い単語で折り返すときに、それより前の、空白を挟んで離せない所へは戻らない。「あ 。いLooooooooo」の「。」は、行の頭に来ない。
+#[test]
+fn long_word_does_not_send_the_break_back_before_a_held_mark() {
+    let (lines, _) = lines_and_spans(&text_in(100, "あ 。いLooooooooo"));
+
+    assert_eq!(lines.first(), Some(&(0, 7)));
+}
