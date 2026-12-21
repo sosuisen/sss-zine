@@ -107,3 +107,11 @@ fn right_aligned_line_a_little_narrower_than_the_frame_ends_at_the_right_edge() 
 
     assert_spans(&spans, &[(0.14, 14.)]);
 }
+
+// 空白のあとの「。」も、行の頭に置かない。詰めても入らないときは、前の字を連れて次の行へ送る。
+#[test]
+fn full_stop_after_a_space_does_not_start_a_line() {
+    let (lines, _) = lines_and_spans(&text_in(90, "ああああ 。"));
+
+    assert_eq!(lines, [(0, 3), (3, 6)]);
+}
