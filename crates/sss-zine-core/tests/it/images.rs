@@ -573,3 +573,22 @@ fn file_head_read_event_panics_before_the_sheet_is_made() {
         bytes: Some(png("sample.png", 20, 10).bytes),
     });
 }
+
+// BMP、GIF、WebPのファイルも、PNGと同じように、ピクセルの大きさで追加される。
+#[test]
+fn dropped_bmp_gif_and_webp_files_are_added_at_their_pixel_size() {
+    for format in [ImageFormat::Bmp, ImageFormat::Gif, ImageFormat::WebP] {
+        let mut model = model_with_sheet();
+        let file = image_file("sample.dat", format, 64, 48);
+
+        drop_at(&mut model, &file, 500., 400.);
+
+        let images = images_of(&model);
+        assert_eq!(images.len(), 1, "{format:?}");
+        assert_eq!(
+            (images[0].width(), images[0].height()),
+            (64., 48.),
+            "{format:?}"
+        );
+    }
+}
