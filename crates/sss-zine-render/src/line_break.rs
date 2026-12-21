@@ -53,12 +53,7 @@ impl Unit {
             breaks_before,
             sticks_before: !breaks_before
                 && neighbors.is_some_and(|(previous, next)| {
-                    !next.is_whitespace()
-                        && if previous.is_whitespace() {
-                            is_held_across_a_space(last_shown, next)
-                        } else {
-                            is_kept_together(previous, next)
-                        }
+                    !next.is_whitespace() && is_held(last_shown, previous, next)
                 }),
             blank,
             stretch: Stretch::between(previous, next),
@@ -457,11 +452,11 @@ fn breaks_between(
     if next.is_whitespace() {
         return false;
     }
-    if previous.is_whitespace() {
-        return !is_held_across_a_space(last_shown, next);
-    }
-    if is_kept_together(previous, next) {
+    if is_held(last_shown, previous, next) {
         return false;
+    }
+    if previous.is_whitespace() {
+        return true;
     }
     if breaks_anywhere(previous) || breaks_anywhere(next) {
         return true;
@@ -469,6 +464,14 @@ fn breaks_between(
     BREAK_AFTER_IN_A_WORD.contains(previous)
         && before.is_some_and(|before| !before.is_whitespace())
         && !next.is_numeric()
+}
+
+fn is_held(last_shown: Option<char>, previous: char, next: char) -> bool {
+    if previous.is_whitespace() {
+        is_held_across_a_space(last_shown, next)
+    } else {
+        is_kept_together(previous, next)
+    }
 }
 
 fn is_held_across_a_space(last_shown: Option<char>, next: char) -> bool {
