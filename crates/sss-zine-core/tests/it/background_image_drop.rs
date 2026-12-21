@@ -7,6 +7,10 @@ use super::saving::written;
 
 fn drop_on_the_row(model: &mut Model, file: &ImageFile) {
     model.handle(Event::BackgroundImageDropped(vec![file.path.clone()]));
+    model.handle(Event::BackgroundImageHeadRead {
+        path: file.path.clone(),
+        bytes: Some(file.bytes[..file.bytes.len().min(64)].to_vec()),
+    });
     model.handle(Event::BackgroundImageRead {
         path: file.path.clone(),
         bytes: Some(file.bytes.clone()),
@@ -18,20 +22,22 @@ fn background_file_name(model: &Model) -> Option<String> {
     Some(image.file_name())
 }
 
-// 台紙の行にファイルを1つドロップすると、モデルは、そのファイルを背景画像として読むファイルのエフェクトを返し、中身が届くのを待つ。
+// 台紙の行にファイルを1つドロップすると、モデルは、そのファイルの先頭の64バイト以下だけを読むエフェクトを返し、中身が届くのを待つ。
 #[test]
-fn dropping_one_file_returns_the_effect_that_reads_the_background_image() {
+fn dropping_one_file_returns_the_effect_that_reads_the_head_of_the_background_image() {
     let mut model = model_with_sheet();
 
     let effects = model.handle(Event::BackgroundImageDropped(vec![PathBuf::from(
         "sample.png",
     )]));
 
-    assert_eq!(
-        effects,
-        [Effect::File(FileEffect::ReadBackgroundImage {
-            path: PathBuf::from("sample.png")
-        })]
+    assert!(
+        matches!(
+            effects.as_slice(),
+            [Effect::File(FileEffect::ReadBackgroundImageHead { path, size })]
+                if path == &PathBuf::from("sample.png") && (1..=64).contains(size)
+        ),
+        "{effects:?}"
     );
     assert!(model.is_asking_background_image());
 }
@@ -159,4 +165,39 @@ fn dropped_image_clears_the_save_failure() {
     drop_on_the_row(&mut model, &png("sample.png", 30, 20));
 
     assert!(!model.has_save_failed());
+}
+
+// 台紙の行にドロップしたファイルの先頭がPNGでもJPEGでもないときは、全体を読まない。エフェクトは返らず、モデルは待つのをやめ、失敗も残らない。テキスト、空のファイル、読めなかったファイルで確かめる。
+#[test]
+fn dropped_file_whose_head_is_not_png_or_jpeg_is_not_read_whole() {
+    let heads: [Option<&[u8]>; 3] = [Some(b"sample"), Some(b""), None];
+
+    for head in heads {
+        let mut model = model_with_sheet();
+        model.handle(Event::BackgroundImageDropped(vec![PathBuf::from(
+            "sample.dat",
+        )]));
+
+        let effects = model.handle(Event::BackgroundImageHeadRead {
+            path: PathBuf::from("sample.dat"),
+            bytes: head.map(<[u8]>::to_vec),
+        });
+
+        assert_eq!(effects, [], "{head:?}");
+        assert!(!model.is_asking_background_image(), "{head:?}");
+        assert!(!model.has_background_image_failed(), "{head:?}");
+        assert!(model.pending_background_image().is_none(), "{head:?}");
+    }
+}
+
+// 背景画像を待っていないときに、背景画像のファイルの先頭が届くと、panicする。
+#[test]
+#[should_panic]
+fn background_image_head_panics_when_no_image_is_awaited() {
+    let mut model = model_with_sheet();
+
+    model.handle(Event::BackgroundImageHeadRead {
+        path: PathBuf::from("sample.png"),
+        bytes: Some(png("sample.png", 30, 20).bytes),
+    });
 }

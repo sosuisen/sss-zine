@@ -125,6 +125,7 @@ const VISIBLE_SHEET_EDGE: f32 = 50.;
 const NEW_TEXT_FONT_SIZE: NonZeroU32 = NonZeroU32::new(32).unwrap();
 const NEW_TEXT_WIDTH: u32 = 400;
 const NEW_TEXT_HEIGHT: u32 = 100;
+const IMAGE_HEAD_SIZE: u64 = 16;
 
 impl Model {
     /// Starts the model without a sheet.
@@ -460,7 +461,7 @@ impl Model {
     ///
     /// It is true from [`Event::BackgroundImagePressed`], and from one file of
     /// [`Event::BackgroundImageDropped`], until the file is read or the artist cancels the
-    /// dialog.
+    /// dialog. For a dropped file, it also ends when the head of the file is not PNG or JPEG.
     pub fn is_asking_background_image(&self) -> bool {
         self.awaited_background_image.is_some()
     }
@@ -500,12 +501,18 @@ impl Model {
             Event::BackgroundImagePressed => return self.ask_background_image(),
             Event::BackgroundImagePathChosen(path) => return self.read_background_image(path),
             Event::BackgroundImageDropped(paths) => return self.drop_background_image(paths),
+            Event::BackgroundImageHeadRead { path, bytes } => {
+                return self.background_image_head_read(path, bytes.as_deref());
+            }
             Event::BackgroundImageCancelled => self.cancel_background_image(),
             Event::BackgroundImageRead { path, bytes } => self.background_image_read(path, bytes),
             Event::BackgroundImagePlaced(choice) => return self.place_background_image(choice),
             Event::BackgroundImageChoiceCancelled => self.cancel_background_image_choice(),
             Event::BackgroundImageRemoved => self.remove_background_image(),
             Event::FilesDropped { paths, at } => return self.drop_files(paths, at),
+            Event::FileHeadRead { path, at, bytes } => {
+                return self.file_head_read(path, at, bytes.as_deref());
+            }
             Event::FileRead { path, at, bytes } => self.add_image(path, at, bytes),
             Event::AddTextPressed => self.add_text(WritingMode::HorizontalTb),
             Event::AddVerticalTextPressed => self.add_text(WritingMode::VerticalRl),
@@ -615,7 +622,23 @@ impl Model {
             return Vec::new();
         };
         self.awaited_background_image = Some(BackgroundImageSource::Drop);
-        vec![Effect::File(FileEffect::ReadBackgroundImage { path })]
+        vec![Effect::File(FileEffect::ReadBackgroundImageHead {
+            path,
+            size: IMAGE_HEAD_SIZE,
+        })]
+    }
+
+    fn background_image_head_read(&mut self, path: PathBuf, head: Option<&[u8]>) -> Vec<Effect> {
+        assert!(
+            self.awaited_background_image.is_some(),
+            "contract: BackgroundImageHeadRead must arrive while a background image is awaited"
+        );
+        if head.is_some_and(DecodedImage::is_head_of_image) {
+            vec![Effect::File(FileEffect::ReadBackgroundImage { path })]
+        } else {
+            self.awaited_background_image = None;
+            Vec::new()
+        }
     }
 
     fn cancel_background_image(&mut self) {
@@ -1004,8 +1027,29 @@ impl Model {
             "contract: FilesDropped must not arrive before the sheet is made"
         );
         match <[PathBuf; 1]>::try_from(paths) {
-            Ok([path]) => vec![Effect::File(FileEffect::ReadFile { path, at })],
+            Ok([path]) => vec![Effect::File(FileEffect::ReadFileHead {
+                path,
+                at,
+                size: IMAGE_HEAD_SIZE,
+            })],
             Err(_) => Vec::new(),
+        }
+    }
+
+    fn file_head_read(
+        &self,
+        path: PathBuf,
+        at: Option<(f32, f32)>,
+        head: Option<&[u8]>,
+    ) -> Vec<Effect> {
+        assert!(
+            self.sheet.is_some(),
+            "contract: FileHeadRead must not arrive before the sheet is made"
+        );
+        if head.is_some_and(DecodedImage::is_head_of_image) {
+            vec![Effect::File(FileEffect::ReadFile { path, at })]
+        } else {
+            Vec::new()
         }
     }
 
