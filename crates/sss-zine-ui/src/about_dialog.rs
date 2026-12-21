@@ -21,6 +21,8 @@ impl Component for AboutDialog {
         let was_confirming = store.read().model().confirming_leave().is_some();
         overlay(
             dialog_frame()
+                .a11y_role(AccessibilityRole::Dialog)
+                .a11y_alt(t!("menu-about"))
                 .child(label().text(format!("sss-zine ver.{}", env!("CARGO_PKG_VERSION"))))
                 .child(link(APP_URL, browser))
                 .child(label().text(COPYRIGHT))
