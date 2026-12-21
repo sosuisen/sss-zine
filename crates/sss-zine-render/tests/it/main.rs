@@ -7,6 +7,7 @@ mod horizontal;
 mod horizontal_editing;
 mod images;
 mod look;
+mod oidashi;
 mod oikomi;
 mod png;
 mod sheet;
