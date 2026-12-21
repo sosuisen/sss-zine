@@ -8,6 +8,7 @@ pub(crate) struct Unit {
     is_space: bool,
     breaks_before: bool,
     sticks_before: bool,
+    is_held_after_a_space: bool,
     blank: Option<(Blank, f32)>,
     stretch: Stretch,
     is_joined: bool,
@@ -51,6 +52,10 @@ impl Unit {
             extent,
             is_space,
             breaks_before,
+            is_held_after_a_space: !breaks_before
+                && neighbors.is_some_and(|(previous, next)| {
+                    previous.is_whitespace() && !next.is_whitespace()
+                }),
             sticks_before: !breaks_before
                 && neighbors.is_some_and(|(previous, next)| {
                     !next.is_whitespace() && is_held(last_shown, previous, next)
@@ -365,9 +370,13 @@ fn line_end(units: &[Unit], start: usize, room: Room, squeezes: &mut [f32]) -> u
     let limit = room.wrap;
     let mut used = 0.;
     let mut last_break = None;
+    let mut last_held_break = None;
     for (index, unit) in units.iter().enumerate().skip(start) {
         if index > start && unit.breaks_before {
             last_break = Some(index);
+        }
+        if index > start && unit.is_held_after_a_space {
+            last_held_break = Some(index);
         }
         if index > start && !unit.is_space && used + unit.extent > limit {
             if let Some(end) = squeezed_end(units, (start, index), room, squeezes) {
@@ -375,6 +384,7 @@ fn line_end(units: &[Unit], start: usize, room: Room, squeezes: &mut [f32]) -> u
             }
             return last_break
                 .filter(|word| index - word < 2 || word_extent(units, *word) <= limit)
+                .or(last_held_break)
                 .unwrap_or_else(|| whole_end(units, start, index));
         }
         used += unit.extent;
@@ -392,12 +402,22 @@ fn whole_end(units: &[Unit], start: usize, overflowing: usize) -> usize {
 }
 
 fn word_extent(units: &[Unit], word: usize) -> f32 {
-    units[word..]
-        .iter()
-        .enumerate()
-        .take_while(|(offset, unit)| *offset == 0 || !(unit.breaks_before || unit.is_space))
-        .map(|(_, unit)| unit.extent)
-        .sum()
+    let mut end = word + 1;
+    loop {
+        end = units[end..]
+            .iter()
+            .position(|unit| unit.breaks_before || unit.is_space)
+            .map_or(units.len(), |length| end + length);
+        let after = units[end..]
+            .iter()
+            .position(|unit| !unit.is_space)
+            .map_or(units.len(), |length| end + length);
+        if after == end || !units.get(after).is_some_and(|unit| unit.sticks_before) {
+            break;
+        }
+        end = after + 1;
+    }
+    units[word..end].iter().map(|unit| unit.extent).sum()
 }
 
 const OPENING_MARKS: &str = "([{«‘“〈《「『【〔〖〘〚〝（［｛｟｢";
