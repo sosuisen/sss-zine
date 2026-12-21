@@ -5,6 +5,8 @@ use crate::{Browser, dialog_frame, is_dialog_escape, overlay};
 
 const APP_URL: &str = "https://github.com/sosuisen/sss-zine/";
 const COPYRIGHT: &str = "(c) Hidekazu Kubota";
+const ICON_PNG: &[u8] = include_bytes!("../../../images/icon.png");
+const ICON_SIZE: f32 = 48.;
 const LINK_COLOR: (u8, u8, u8) = (0, 102, 204);
 
 #[derive(PartialEq)]
@@ -23,9 +25,29 @@ impl Component for AboutDialog {
             dialog_frame()
                 .a11y_role(AccessibilityRole::Dialog)
                 .a11y_alt(t!("menu-about"))
-                .child(label().text(format!("sss-zine ver.{}", env!("CARGO_PKG_VERSION"))))
-                .child(link(APP_URL, browser))
-                .child(label().text(COPYRIGHT))
+                .child(
+                    rect()
+                        .horizontal()
+                        .spacing(16.)
+                        .cross_align(Alignment::Center)
+                        .child(
+                            ImageViewer::new(("app-icon", ICON_PNG))
+                                .width(Size::px(ICON_SIZE))
+                                .height(Size::px(ICON_SIZE)),
+                        )
+                        .child(
+                            rect()
+                                .spacing(6.)
+                                .child(
+                                    label().font_size(16.).text(format!(
+                                        "sss-zine ver.{}",
+                                        env!("CARGO_PKG_VERSION")
+                                    )),
+                                )
+                                .child(link(APP_URL, browser))
+                                .child(label().text(COPYRIGHT)),
+                        ),
+                )
                 .child(
                     Button::new()
                         .filled()
