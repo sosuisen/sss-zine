@@ -285,7 +285,7 @@ impl TextEditing {
     fn on_ime_preedit(&self, event: &ImePreeditEventData) {
         self.forget_line_place();
         let mut focused_clause = self.focused_clause;
-        focused_clause.set_if_modified(event.cursor.map(|ends| utf16_ends(&event.text, ends)));
+        focused_clause.set_if_modified(event.cursor.and_then(|ends| utf16_ends(&event.text, ends)));
         let mut editable = self.editable;
         let mut editor = editable.editor_mut().write();
         if event.text.is_empty() {
@@ -308,9 +308,9 @@ impl TextEditing {
     }
 }
 
-fn utf16_ends(text: &str, (from, to): (usize, usize)) -> (usize, usize) {
-    let place = |byte: usize| text[..byte].encode_utf16().count();
-    (place(from), place(to))
+fn utf16_ends(text: &str, (from, to): (usize, usize)) -> Option<(usize, usize)> {
+    let place = |byte: usize| Some(text.get(..byte)?.encode_utf16().count());
+    Some((place(from)?, place(to)?))
 }
 
 fn cursor_point(location: (f32, f32)) -> CursorPoint {
