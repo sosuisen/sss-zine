@@ -155,6 +155,9 @@ pub struct DecodedImage {
 impl DecodedImage {
     /// Returns the pixels that the bytes of a PNG, JPEG, BMP, GIF or WebP file hold.
     ///
+    /// The pixels are turned and flipped by the EXIF orientation of the file, if it has one.
+    /// The width and the height are those after the turn.
+    ///
     /// Returns [`None`] when the bytes are not such a file.
     pub fn decode(bytes: &[u8]) -> Option<Self> {
         let format = placeable_format(bytes)?;
