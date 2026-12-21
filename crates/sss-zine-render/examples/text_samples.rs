@@ -9,7 +9,8 @@
 //!
 //! `cargo run -p sss-zine-render --example text_samples -- measure` prints, for each
 //! horizontal sample, how far the characters of our own layout are from those that the
-//! paragraph of Skia gives. The view of a text that is edited still uses that paragraph.
+//! paragraph of Skia gives. The app does not draw with that paragraph any more. The old
+//! view of an edited text did.
 
 use std::{collections::HashMap, env, fs, num::NonZeroU32, path::Path};
 
@@ -387,27 +388,13 @@ fn compare(before: &Path, after: &Path, out: &Path) {
     }
 }
 
-fn fallback_families() -> Vec<&'static str> {
-    let of_os: &[&str] = if cfg!(target_os = "windows") {
-        &["Segoe UI", "Segoe UI Emoji"]
-    } else if cfg!(target_os = "macos") {
-        &[".AppleSystemUIFont"]
-    } else {
-        &["Ubuntu", "Adwaita Sans"]
-    };
-    of_os
-        .iter()
-        .chain(&["Noto Sans", "Arial"])
-        .copied()
-        .collect()
-}
-
 fn skia_paragraph(sample: &Sample) -> Paragraph {
     let size = sample.font_size as f32 * sample.scale;
     let mut fonts = FontCollection::new();
     fonts.set_default_font_manager(FontMgr::default(), None);
+    let resources = Resources::with_system_fonts();
     let mut names: Vec<&str> = sample.font_family.into_iter().collect();
-    names.extend(fallback_families());
+    names.extend(resources.fallback_families().iter().map(String::as_str));
     let mut style = TextStyle::new();
     style.set_font_families(&names);
     style.set_font_size(size);
