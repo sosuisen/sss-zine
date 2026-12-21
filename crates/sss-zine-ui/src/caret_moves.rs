@@ -52,24 +52,40 @@ fn target(key: &Key, modifiers: Modifiers, geometry: &Geometry, caret: Caret) ->
     }
 }
 
+fn selection_end(
+    editor: &impl TextEditor,
+    (key, modifiers): (&Key, Modifiers),
+    geometry: &Geometry,
+) -> Option<usize> {
+    let (start, end) = editor.get_selection().filter(|(start, end)| start != end)?;
+    let (backward, forward) = if geometry.is_vertical() {
+        (NamedKey::ArrowUp, NamedKey::ArrowDown)
+    } else {
+        (NamedKey::ArrowLeft, NamedKey::ArrowRight)
+    };
+    match key {
+        _ if !modifiers.is_empty() => None,
+        Key::Named(key) if *key == backward => Some(start.min(end)),
+        Key::Named(key) if *key == forward => Some(start.max(end)),
+        _ => None,
+    }
+}
+
 pub(crate) fn move_across(
     editor: &mut impl TextEditor,
     (key, modifiers): (&Key, Modifiers),
     geometry: &Geometry,
     caret: Caret,
 ) -> Option<Caret> {
+    if let Some(end) = selection_end(editor, (key, modifiers), geometry) {
+        *editor.selection_mut() = TextSelection::new_cursor(end);
+        return Some(Caret::at(end));
+    }
     let moved = target(key, modifiers, geometry, caret)?;
-    let is_extending = modifiers.contains(Modifiers::SHIFT);
-    let (next, previous) = line_keys(geometry);
-    let is_arrow = matches!(key, Key::Named(key) if *key == next || *key == previous);
-    let keeps_place = !is_extending && is_arrow && editor.get_selection().is_some();
-    if is_extending {
+    if modifiers.contains(Modifiers::SHIFT) {
         editor.selection_mut().set_as_range();
     } else {
         editor.selection_mut().set_as_cursor();
-    }
-    if keeps_place {
-        return Some(Caret::at(editor.cursor_pos()));
     }
     editor.selection_mut().move_to(moved.index);
     Some(moved)
