@@ -307,9 +307,7 @@ fn joined(cells: Vec<Cell>) -> Vec<Cell> {
     let mut joined: Vec<Cell> = Vec::with_capacity(cells.len());
     for cell in cells {
         match joined.last_mut() {
-            Some(last)
-                if last.start == last.end && last.start == cell.start && last.line == cell.line =>
-            {
+            Some(last) if last.start == cell.start && last.line == cell.line => {
                 last.end = cell.end;
                 last.from = last.from.min(cell.from);
                 last.to = last.to.max(cell.to);
