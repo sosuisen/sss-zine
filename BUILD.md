@@ -89,6 +89,97 @@ The bundle has `Contents/MacOS/sss-zine`, `Contents/Resources/icon.icns`, and `C
 `Info.plist` points to the icon, so Finder and the Dock show it in the rounded frame of macOS.
 The version in `Info.plist` comes from the version of the crate `sss-zine`.
 The bundle is not signed.
+`scripts/package-macos.sh` makes the package of a release from this bundle. See "Packages" below.
+
+## Packages
+
+A release gives one package for each OS to the artists.
+Each package has a script that makes it. Run the script on its own OS.
+
+| OS | Script | Package |
+|---|---|---|
+| Windows | `scripts\package-windows.ps1` | `target\release\sss-zine-<version>-windows-x64.msi`, an installer |
+| macOS | `scripts/package-macos.sh` | `target/release/sss-zine-<version>-macos-arm64.zip`, a zip file that holds `sss-zine.app` |
+| Linux | `scripts/package-linux.sh` | `target/debian/sss-zine_<version>-1_amd64.deb`, a package for Debian and Ubuntu |
+
+Each script builds the app in release mode first.
+The version in the names comes from the version of the crate `sss-zine`.
+On a Mac with an Intel CPU, the name of the zip file ends with `x86_64`.
+The packages are not signed with a certificate.
+
+### Windows
+
+The script needs the [WiX Toolset 3](https://github.com/wixtoolset/wix3/releases).
+Put the folder of `candle.exe` and `light.exe` on the `PATH`.
+`packaging/windows/sss-zine.wxs` tells what the installer does.
+The installer puts `sss-zine.exe` and the license into `C:\Program Files\sss-zine`, and it adds sss-zine to the Start menu.
+It asks for the rights of an administrator.
+A newer installer replaces an older sss-zine.
+
+Caution: never change `UpgradeCode` in `sss-zine.wxs`.
+Windows uses it to find the older sss-zine.
+
+The script builds the app with the C runtime inside the exe file (`crt-static`).
+So the app starts on a PC that has no Visual C++ Redistributable.
+A normal build needs the DLLs of that runtime.
+The script fails if the exe file still asks for them.
+
+### macOS
+
+The script makes the app bundle with `scripts/bundle-macos.sh`.
+Then it gives the bundle an ad-hoc signature and puts it into a zip file.
+An ad-hoc signature is not a certificate, and Apple has not notarized the app.
+So macOS warns the artist the first time the app is opened.
+
+### Linux
+
+The script needs [cargo-deb](https://github.com/kornelski/cargo-deb):
+
+```
+cargo install cargo-deb --locked
+```
+
+The table `[package.metadata.deb]` in `crates/sss-zine/Cargo.toml` tells what goes into the package.
+The package puts the app into `/usr/bin/sss-zine`.
+It also puts `packaging/linux/sss-zine.desktop` and `images/icon.png` into the system, so the desktop shows sss-zine in its list of apps.
+cargo-deb finds the libraries that the app needs and writes them into the package.
+So the package needs the Ubuntu version that built it, or a newer one.
+
+## Release
+
+The version of a release comes only from its Git tag.
+`Cargo.toml` keeps the placeholder version `0.0.0`. Do not change it for a release.
+
+To make a release, put a tag on a commit of `main` and push the tag:
+
+```
+git switch main
+git pull
+git tag v1.2.3
+git push origin v1.2.3
+```
+
+The push starts the workflow `.github/workflows/release.yml`. It does these steps:
+
+1. It reads the version from the tag and writes it into `Cargo.toml` on the runner (`scripts/set-version.sh`).
+2. It runs the tests again on Windows, macOS and Linux, at the commit of the tag.
+3. It builds the three packages with the scripts above.
+4. It checks each package. It installs the MSI file and the deb file on the runner, and it unpacks the zip file.
+5. It makes a GitHub Release with the name of the tag and adds the three packages to it.
+
+When a step fails, the workflow makes no Release.
+Fix the problem on `main`, and push a tag with a new version.
+
+The tag must have the form `v1.2.3`: a `v` and three numbers.
+The first two numbers are at most 255, and the third is at most 65535. An MSI file cannot keep larger numbers.
+A tag with a suffix, such as `v1.2.3-rc.1`, is refused.
+
+The runner for Linux is `ubuntu-latest`, so the deb file needs that Ubuntu version or a newer one.
+The runner for macOS has an Apple CPU, so the zip file is for a Mac with an Apple CPU.
+
+A pull request that changes the workflow, a file in `scripts/` or `packaging/`, or `crates/sss-zine/Cargo.toml` also starts the workflow.
+This is a trial: it builds and checks the packages with the version `0.0.1`, and makes no Release.
+The packages of a trial are in the artifacts of the run.
 
 ## Story map image
 
