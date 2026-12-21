@@ -1,0 +1,141 @@
+use sss_zine_document::{Frame, TextObject, WritingMode};
+use sss_zine_render::Caret;
+
+use super::support::{test_font_resources, text_object};
+
+type Edges = (f32, f32, f32, f32);
+
+fn row(text: &str) -> TextObject {
+    text_object(
+        1,
+        Frame::whole(0, 0, 200, 100),
+        20,
+        WritingMode::HorizontalTb,
+        text,
+    )
+}
+
+fn column(text: &str) -> TextObject {
+    text_object(
+        1,
+        Frame::whole(0, 0, 200, 100),
+        20,
+        WritingMode::VerticalRl,
+        text,
+    )
+}
+
+fn boxes_of(object: &TextObject) -> Vec<Edges> {
+    let end = object.text().encode_utf16().count();
+    test_font_resources()
+        .text_layout(object, 1.)
+        .geometry()
+        .cell_boxes((0, end))
+}
+
+fn offsets_of(object: &TextObject, indices: &[usize]) -> Vec<f32> {
+    let resources = test_font_resources();
+    let layout = resources.text_layout(object, 1.);
+    indices
+        .iter()
+        .map(|index| layout.geometry().caret_offset(Caret::at(*index)))
+        .collect()
+}
+
+fn carets_at(object: &TextObject, points: &[(f32, f32)]) -> Vec<Caret> {
+    let resources = test_font_resources();
+    let layout = resources.text_layout(object, 1.);
+    points
+        .iter()
+        .map(|point| layout.geometry().index_at(*point))
+        .collect()
+}
+
+fn assert_near(actual: &[f32], expected: &[f32]) {
+    let is_same = actual.len() == expected.len()
+        && actual
+            .iter()
+            .zip(expected)
+            .all(|(a, b)| (a - b).abs() < 0.01);
+    assert!(is_same, "{actual:?}, expected {expected:?}");
+}
+
+const LIGATURE: f32 = 18.62;
+
+// 合字の「ffi」は1つの字形で描くが、キャレットは1字ずつ止まる。字形の幅を3等分した所が、字の境目になる。字の一部を選ぶと、その分の四角が出る。クリックした点も、3等分した箱で字の番号に直す。
+#[test]
+fn ligature_is_split_equally_among_its_characters() {
+    let text = row("ffi");
+    let third = LIGATURE / 3.;
+
+    assert_near(
+        &offsets_of(&text, &[0, 1, 2, 3]),
+        &[0., third, third * 2., LIGATURE],
+    );
+    let layout = test_font_resources().text_layout(&text, 1.);
+    let chosen = layout.geometry().selection_boxes((1, 2));
+    assert_eq!(chosen.len(), 1);
+    assert_near(&[chosen[0].0, chosen[0].2], &[third, third * 2.]);
+    assert_eq!(
+        carets_at(&text, &[(8., 10.), (11., 10.)]),
+        [Caret::at(1), Caret::at(2)]
+    );
+}
+
+// 縦書きで寝かせて描く合字も、列に沿った長さを等分して、1字ずつの箱にする。
+#[test]
+fn ligature_in_a_column_is_split_equally_among_its_characters() {
+    let third = LIGATURE / 3.;
+
+    assert_near(
+        &offsets_of(&column("ffi"), &[0, 1, 2, 3]),
+        &[0., third, third * 2., LIGATURE],
+    );
+}
+
+// 1つの字として数える並びは、符号の数がいくつでも、1つの箱になる。濁点の結合文字、サロゲートペアの絵文字、ゼロ幅接合子でつないだ絵文字、異体字セレクタのどれでも同じである。箱の右半分をクリックすると、キャレットは、その字の後ろ（UTF-16で数えた位置）に置かれる。
+#[test]
+fn one_character_of_several_code_units_is_one_cell() {
+    let samples = [
+        ("あ\u{3099}い", 2),
+        ("か\u{3099}い", 2),
+        ("😀い", 2),
+        ("👨\u{200d}👩い", 5),
+        ("あ\u{fe0f}い", 2),
+    ];
+    for (text, after_first) in samples {
+        for object in [row(text), column(text)] {
+            let boxes = boxes_of(&object);
+            assert_eq!(boxes.len(), 2, "{text:?} {boxes:?}");
+            let (left, top, right, bottom) = boxes[0];
+            let inside = if object.writing_mode() == WritingMode::VerticalRl {
+                (f32::midpoint(left, right), bottom - 0.5)
+            } else {
+                (right - 0.5, f32::midpoint(top, bottom))
+            };
+            assert_eq!(
+                carets_at(&object, &[inside]),
+                [Caret::at(after_first)],
+                "{text:?}"
+            );
+        }
+    }
+}
+
+// 英字のあとに、濁点の結合文字が付いたかなが来ても、かなと濁点は1つの箱に入る。英字の箱とかなの箱は、すき間なく並ぶ。横書きでも縦書きでも同じである。
+#[test]
+fn kana_with_a_combining_mark_after_a_latin_letter_is_one_cell() {
+    let across = boxes_of(&row("Aか\u{3099}"));
+    let down = boxes_of(&column("Aか\u{3099}"));
+
+    assert_eq!(across.len(), 2, "{across:?}");
+    assert_near(
+        &[across[0].0, across[0].2, across[1].0, across[1].2],
+        &[0., 13.86, 13.86, 33.86],
+    );
+    assert_eq!(down.len(), 2, "{down:?}");
+    assert_near(
+        &[down[0].1, down[0].3, down[1].1, down[1].3],
+        &[0., 13.86, 13.86, 33.86],
+    );
+}
