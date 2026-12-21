@@ -25,6 +25,7 @@ const ROW_HEIGHT: f32 = 20.;
 const FIELD_WIDTH: f32 = 82.;
 const SHOWN_ROWS: usize = 6;
 const RANGE_SPACING: f32 = 8.;
+const RANGE_GAP: &str = "   ";
 const RANGE_SIZE: f32 = 11.;
 const RANGE_COLOR: (u8, u8, u8) = (110, 110, 110);
 
@@ -212,20 +213,25 @@ impl Component for FieldInput {
 }
 
 fn label_row(field: &Field, name: String) -> Rect {
+    let shown = match field.field_type.range_text() {
+        Some(range) => paragraph()
+            .width(Size::flex(1.))
+            .span(Span::new(name))
+            .span(
+                Span::new(format!("{RANGE_GAP}{range}"))
+                    .color(RANGE_COLOR)
+                    .font_size(RANGE_SIZE),
+            )
+            .into_element(),
+        None => label().width(Size::flex(1.)).text(name).into_element(),
+    };
     rect()
         .horizontal()
         .width(Size::fill())
         .content(Content::Flex)
         .cross_align(Alignment::Center)
         .spacing(RANGE_SPACING)
-        .child(label().text(name))
-        .child(
-            label()
-                .width(Size::flex(1.))
-                .color(RANGE_COLOR)
-                .font_size(RANGE_SIZE)
-                .text(field.field_type.range_text().unwrap_or_default()),
-        )
+        .child(shown)
 }
 
 impl FieldInput {
