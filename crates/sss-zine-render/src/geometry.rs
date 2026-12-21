@@ -211,7 +211,7 @@ impl Geometry {
             .filter_map(|(index, line)| {
                 let chosen: Vec<&Cell> = self
                     .cells_of(index)
-                    .filter(|cell| cell.start >= from && cell.end <= to && cell.start < cell.end)
+                    .filter(|cell| cell.start >= from && cell.end <= to)
                     .collect();
                 let start = chosen.iter().map(|cell| cell.from).reduce(f32::min)?;
                 let end = chosen.iter().map(|cell| cell.to).reduce(f32::max)?;
@@ -231,7 +231,7 @@ impl Geometry {
         let (from, to) = (ends.0.min(ends.1), ends.0.max(ends.1));
         self.cells
             .iter()
-            .filter(|cell| cell.start >= from && cell.end <= to && cell.start < cell.end)
+            .filter(|cell| cell.start >= from && cell.end <= to)
             .filter_map(|cell| {
                 let line = self.lines.get(cell.line)?;
                 Some(self.edges((cell.from, cell.to), line.bar))
@@ -248,7 +248,7 @@ impl Geometry {
         let (from, to) = (ends.0.min(ends.1), ends.0.max(ends.1));
         self.cells
             .iter()
-            .filter(|cell| cell.start >= from && cell.end <= to && cell.start < cell.end)
+            .filter(|cell| cell.start >= from && cell.end <= to)
             .filter_map(|cell| {
                 let line = self.lines.get(cell.line)?;
                 let across = match self.axes {
@@ -329,7 +329,7 @@ pub(crate) fn split_by_characters(cells: &mut Vec<Cell>, first: usize, starts: &
             .last_mut()
             .filter(|previous| previous.line == cell.line);
         match previous {
-            Some(previous) if !holds_a_start && cell.start < cell.end => {
+            Some(previous) if !holds_a_start => {
                 previous.end = previous.end.max(cell.end);
                 previous.from = previous.from.min(cell.from);
                 previous.to = previous.to.max(cell.to);
