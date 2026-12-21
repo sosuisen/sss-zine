@@ -123,3 +123,13 @@ fn opening_bracket_before_a_space_does_not_end_a_line() {
 
     assert_eq!(lines, [(0, 2), (2, 5)]);
 }
+
+// 向きのない引用符は、空白を挟むと禁則の字にならない。空白のあとの引用符の前でも、空白の前の引用符のあとでも、折り返す。
+#[test]
+fn plain_quote_next_to_a_space_does_not_hold_the_line() {
+    let (opening, _) = lines_and_spans(&text_in(60, "ああ \"ああ"));
+    let (closing, _) = lines_and_spans(&text_in(60, "ああ\" ああ"));
+
+    assert_eq!(opening, [(0, 3), (3, 6)]);
+    assert_eq!(closing, [(0, 4), (4, 6)]);
+}
