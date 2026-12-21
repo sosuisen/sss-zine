@@ -272,7 +272,12 @@ pub(crate) fn object_panel(
             rect()
                 .width(Size::fill())
                 .background((60, 60, 60))
-                .child(sheet_row(panel.is_settings, sheet, handles))
+                .child(sheet_row(
+                    panel.is_settings,
+                    (store, dispatcher, dialogs),
+                    sheet,
+                    handles,
+                ))
                 .child(zoom_buttons(model.scale(), store, dispatcher, dialogs)),
         )
         .into_element()

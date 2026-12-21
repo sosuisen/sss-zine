@@ -124,6 +124,7 @@ const SHEET_THUMBNAIL_BOX: f32 = 60.;
 
 pub(crate) fn sheet_row(
     mut is_settings: State<bool>,
+    (store, dispatcher, dialogs): (State<Store>, State<Dispatcher>, State<FileDialogs>),
     sheet: &Sheet,
     handles: &ImageHandles,
 ) -> Rect {
@@ -134,6 +135,14 @@ pub(crate) fn sheet_row(
         .spacing(8.)
         .cross_align(Alignment::Center)
         .background((60, 60, 60))
+        .on_file_drop(move |event: Event<FileEventData>| {
+            send(
+                store,
+                dispatcher,
+                dialogs,
+                ModelEvent::BackgroundImageDropped(event.file_paths.clone()),
+            );
+        })
         .child(sheet_thumbnail(sheet, handles))
         .child(label().text(t!("sheet")))
         .child(IconButton::new(Icon::Settings, t!("settings"), move |_| {
