@@ -7,7 +7,7 @@ use super::color_panel::{button_area, panel_area};
 use super::drawing_menu::role_areas;
 use super::drawing_options::{options_dialog, with_drawing};
 use super::exporting::{export, show_exporting};
-use super::format_dialog::{open_settings, press_choice};
+use super::format_dialog::{choice, open_settings, press_choice};
 use super::format_shadow::{input, show_one};
 use super::format_spacing::{dialog_area, input as spacing_input};
 use super::object_panel::panel_area as object_panel_area;
@@ -32,6 +32,9 @@ const SHADOW_FIELDS: [&str; 4] = [
     "影の色のコード",
 ];
 const DRAWING_COLOR: &str = "Fill";
+const BOLD: &str = "太字";
+const LEFT_ALIGN: &str = "左";
+const CENTER_ALIGN: &str = "中央";
 const LINE_HEIGHT: &str = "行の高さ";
 const AUTO: &str = "自動";
 const FONT_SIZE: f32 = 32.;
@@ -118,6 +121,35 @@ fn assert_edge_brighter_than_the_dialog(picture: &RgbaImage, swatch: Area, dialo
             .all(|(edge, dialog)| u32::from(*edge) >= u32::from(dialog) + 25),
         "{edge:?} {dialog:?}"
     );
+}
+
+fn choice_button(runner: &TestingRunner, name: &str, is_chosen: bool) -> Area {
+    let found = choice(runner, name).unwrap_or_else(|| panic!("missing the choice: {name}"));
+    assert_eq!(found.is_selected, is_chosen, "{name}");
+    found.area
+}
+
+fn inside_of(picture: &RgbaImage, button: Area) -> [u8; 3] {
+    color_at(picture, (button.left + 2.5, button.center().1))
+}
+
+fn top_edge_of(picture: &RgbaImage, button: Area) -> [u8; 3] {
+    color_at(picture, (button.center().0, button.top + 0.5))
+}
+
+fn is_blue([red, green, blue]: [u8; 3]) -> bool {
+    u32::from(blue) >= u32::from(red) + 100 && u32::from(blue) >= u32::from(green) + 100
+}
+
+fn is_grey(color: [u8; 3]) -> bool {
+    color.iter().max().unwrap() - color.iter().min().unwrap() < 16
+}
+
+fn differs(color: [u8; 3], from: [u8; 3]) -> bool {
+    color
+        .iter()
+        .zip(from)
+        .any(|(channel, other)| channel.abs_diff(other) >= 20)
 }
 
 fn left_of(label: Area) -> (f32, f32) {
@@ -448,6 +480,49 @@ fn swatch_in_the_drawing_options_has_an_edge_brighter_than_the_dialog() {
 
     let dialog_color = color_at(&picture, left_edge_inside(dialog));
     assert_edge_brighter_than_the_dialog(&picture, swatch, dialog_color);
+}
+
+// 「文字の書式」のダイアログの、選ばれている揃えの「左」のボタンは、青い背景で描かれる。選ばれていない揃えの「中央」と「太字」のボタンは、ダイアログの背景より明るい背景で描かれる。どのボタンのアイコンも、明るい色で描かれる。
+#[test]
+fn chosen_choice_button_is_blue_and_the_others_are_brighter_than_the_dialog() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, dialog) = with_format_dialog(&dir);
+    let chosen = choice_button(&runner, LEFT_ALIGN, true);
+    let others = [CENTER_ALIGN, BOLD].map(|name| choice_button(&runner, name, false));
+
+    let picture = screen(&mut runner);
+
+    let dialog_color = color_at(&picture, left_edge_inside(dialog));
+    let blue = inside_of(&picture, chosen);
+    assert!(is_blue(blue), "{blue:?}");
+    assert!(has_light_characters(&picture, chosen));
+    for button in others {
+        assert_brighter(inside_of(&picture, button), dialog_color);
+        assert!(has_light_characters(&picture, button), "{button:?}");
+    }
+}
+
+// 「文字の書式」のダイアログの、揃えの「左」と「中央」、「太字」のボタンには、灰色の枠がある。枠の色は、ボタンの中の色とも、ダイアログの背景とも違う。選ばれているボタンでも、選ばれていないボタンでも、同じである。
+#[test]
+fn choice_buttons_have_a_grey_edge_that_differs_from_their_inside_and_from_the_dialog() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, dialog) = with_format_dialog(&dir);
+    let buttons = [
+        choice_button(&runner, LEFT_ALIGN, true),
+        choice_button(&runner, CENTER_ALIGN, false),
+        choice_button(&runner, BOLD, false),
+    ];
+
+    let picture = screen(&mut runner);
+
+    let dialog_color = color_at(&picture, left_edge_inside(dialog));
+    for button in buttons {
+        let edge = top_edge_of(&picture, button);
+        let inside = inside_of(&picture, button);
+        assert!(is_grey(edge), "{edge:?}");
+        assert!(differs(edge, inside), "{edge:?} {inside:?}");
+        assert!(differs(edge, dialog_color), "{edge:?} {dialog_color:?}");
+    }
 }
 
 // 「文字の書式」のダイアログを開いたまま書き出したPNGに、テーマの色は入らない。文字は黒で、テキストオブジェクトの枠の中だけに描かれ、枠の外は、すべて台紙の白である。
