@@ -20,6 +20,7 @@ use super::size_fields::{
     width_name,
 };
 use super::text::{add_sample_text_without_its_dialog, click};
+use super::text_color::{pixels_in, screen};
 
 const CORNER: &str = "右下のハンドル";
 
@@ -41,6 +42,16 @@ fn is_enabled(runner: &TestingRunner) -> bool {
 
 fn press_keep_ratio(runner: &mut TestingRunner) {
     press_choice(runner, keep_ratio_name());
+}
+
+fn lightest_of_the_name(runner: &mut TestingRunner) -> u32 {
+    let name = toolbar_label(runner, keep_ratio_name());
+    pixels_in(&screen(runner), name)
+        .into_iter()
+        .filter_map(|pixel| pixel.0[..3].iter().copied().min())
+        .max()
+        .map(u32::from)
+        .expect("an empty label")
 }
 
 fn svg_areas_inside(runner: &TestingRunner, outer: Area) -> Vec<Area> {
@@ -160,6 +171,21 @@ fn keep_ratio_is_enabled_only_for_an_image_or_a_drawing() {
 
         assert_eq!(is_enabled(&runner), !matches!(kind, Kind::Text), "{kind:?}");
     }
+}
+
+// 縦横比固定の名前の文字は、押せない間は、押せるときより暗い色で描かれる。画像を開いて何も選択していないときと、その画像を選択したときの、画面の色を比べる。
+#[test]
+fn name_of_keep_ratio_is_dimmer_while_it_cannot_be_pressed() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened_with(&dir, Kind::Image);
+    assert!(!is_enabled(&runner));
+    let disabled = lightest_of_the_name(&mut runner);
+
+    click_item(&mut runner, 0);
+
+    assert!(is_enabled(&runner));
+    let enabled = lightest_of_the_name(&mut runner);
+    assert!(disabled + 60 < enabled, "{disabled} {enabled}");
 }
 
 // 縦横比固定がオンのとき、Shiftを押しながら画像の角のハンドルを引くと、比を保たない。100px×100pxの画像の右下のハンドルを、右へ40px、下へ10px動かすと、140px×110pxになる。
