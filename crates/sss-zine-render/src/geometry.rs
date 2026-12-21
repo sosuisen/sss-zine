@@ -303,8 +303,25 @@ fn parts_of(cell: Cell, starts: &[usize]) -> Vec<Cell> {
         .collect()
 }
 
+fn joined(cells: Vec<Cell>) -> Vec<Cell> {
+    let mut joined: Vec<Cell> = Vec::with_capacity(cells.len());
+    for cell in cells {
+        match joined.last_mut() {
+            Some(last)
+                if last.start == last.end && last.start == cell.start && last.line == cell.line =>
+            {
+                last.end = cell.end;
+                last.from = last.from.min(cell.from);
+                last.to = last.to.max(cell.to);
+            }
+            _ => joined.push(cell),
+        }
+    }
+    joined
+}
+
 pub(crate) fn split_by_characters(cells: &mut Vec<Cell>, first: usize, starts: &[usize]) {
-    let tail = cells.split_off(first);
+    let tail = joined(cells.split_off(first));
     for cell in tail {
         let holds_a_start = starts.partition_point(|start| *start < cell.start)
             < starts.partition_point(|start| *start < cell.end);
