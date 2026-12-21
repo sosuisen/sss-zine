@@ -71,7 +71,7 @@ fn caret_where_a_line_wraps_is_at_the_start_of_the_next_line_unless_it_is_upstre
     assert_edges(&bars, &[(0., 30., 0., 60.), (60., 0., 60., 30.)]);
 }
 
-// 字のない行のキャレットは、揃えに従う。幅100pxの枠（折り返しの幅は101px）では、左揃えで左の端、中央揃えで中央、右揃えで右の端に立つ。字のないテキストでも、1行分の高さを持つ。
+// 字のない行のキャレットは、揃えに従う。幅100pxの枠では、左揃えで左の端、中央揃えで中央、右揃えで右の端に立つ。字のないテキストでも、1行分の高さを持つ。
 #[test]
 fn caret_of_an_empty_line_follows_the_alignment() {
     let bar_at = |align| caret_bars(&aligned(text_in(100, ""), align), &[Caret::at(0)])[0];
@@ -85,8 +85,8 @@ fn caret_of_an_empty_line_follows_the_alignment() {
         ],
         &[
             (0., 0., 0., 30.),
-            (50.5, 0., 50.5, 30.),
-            (101., 0., 101., 30.),
+            (50., 0., 50., 30.),
+            (100., 0., 100., 30.),
             (0., 0., 0., 30.),
         ],
     );
