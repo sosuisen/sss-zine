@@ -1,9 +1,7 @@
 use sss_zine_document::{Frame, TextObject, WritingMode};
 use sss_zine_render::Caret;
 
-use super::support::{test_font_resources, text_object};
-
-type Edges = (f32, f32, f32, f32);
+use super::support::{boxes_of, carets_at, column_in, lines_of, test_font_resources, text_object};
 
 fn row(text: &str) -> TextObject {
     text_object(
@@ -25,29 +23,12 @@ fn column(text: &str) -> TextObject {
     )
 }
 
-fn boxes_of(object: &TextObject) -> Vec<Edges> {
-    let end = object.text().encode_utf16().count();
-    test_font_resources()
-        .text_layout(object, 1.)
-        .geometry()
-        .cell_boxes((0, end))
-}
-
 fn offsets_of(object: &TextObject, indices: &[usize]) -> Vec<f32> {
     let resources = test_font_resources();
     let layout = resources.text_layout(object, 1.);
     indices
         .iter()
         .map(|index| layout.geometry().caret_offset(Caret::at(*index)))
-        .collect()
-}
-
-fn carets_at(object: &TextObject, points: &[(f32, f32)]) -> Vec<Caret> {
-    let resources = test_font_resources();
-    let layout = resources.text_layout(object, 1.);
-    points
-        .iter()
-        .map(|point| layout.geometry().index_at(*point))
         .collect()
 }
 
@@ -164,33 +145,14 @@ fn cell_after_a_change_of_font_is_as_wide_as_the_character_alone() {
     assert_near(&[twice[1], twice[3]], &[alone[0], alone[0]]);
 }
 
-fn columns_of(object: &TextObject) -> Vec<(usize, usize)> {
-    let resources = test_font_resources();
-    let layout = resources.text_layout(object, 1.);
-    let geometry = layout.geometry();
-    (0..geometry.line_count())
-        .map(|line| geometry.line_ends(line))
-        .collect()
-}
-
-fn narrow_column(height: i64, text: &str) -> TextObject {
-    text_object(
-        1,
-        Frame::whole(0, 0, 200, height),
-        20,
-        WritingMode::VerticalRl,
-        text,
-    )
-}
-
 // フォントが1つの字形にまとめない書記素でも、その中では折り返さない。テスト用のフォントには絵文字の字形がないので、肌の色を付けた絵文字（U+1F44DとU+1F3FD）は、2つの字形になる。縦書きの列に2つ目の字形だけが入らないときは、1つ目も一緒に次の列へ送る。
 #[test]
 fn column_does_not_wrap_inside_a_grapheme_that_the_font_does_not_join() {
     let text = "ああ\u{1F44D}\u{1F3FD}あ";
-    let apart = boxes_of(&narrow_column(200, text));
+    let apart = boxes_of(&column_in(200, text));
     let joined_end = apart[2].3;
 
-    let columns = columns_of(&narrow_column((joined_end - 4.) as i64, text));
+    let columns = lines_of(&column_in((joined_end - 4.) as i64, text));
 
     assert!(joined_end - apart[2].1 > 30., "{apart:?}");
     assert_eq!(columns, [(0, 2), (2, 7)]);
@@ -200,8 +162,8 @@ fn column_does_not_wrap_inside_a_grapheme_that_the_font_does_not_join() {
 #[test]
 fn justified_column_opens_no_gap_inside_a_grapheme_that_the_font_does_not_join() {
     let sample = "あ\u{1F44D}\u{1F3FD}あああああ";
-    let plain = boxes_of(&narrow_column(200, sample));
-    let mut text = narrow_column(110, sample);
+    let plain = boxes_of(&column_in(200, sample));
+    let mut text = column_in(110, sample);
     let mut format = text.format();
     format.align = sss_zine_document::TextAlign::Justify;
     text.set_format(format);

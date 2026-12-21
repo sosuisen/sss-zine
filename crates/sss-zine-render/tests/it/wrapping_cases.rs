@@ -1,54 +1,7 @@
-use sss_zine_document::{Frame, LetterSpacing, TextAlign, TextObject, WritingMode};
+use sss_zine_document::TextAlign;
 use sss_zine_render::Caret;
 
-use super::support::{test_font_resources, text_object};
-
-type Ends = (usize, usize);
-type Span = (f32, f32);
-
-fn text_in(width: i64, text: &str) -> TextObject {
-    text_object(
-        1,
-        Frame::whole(0, 0, width, 100),
-        20,
-        WritingMode::HorizontalTb,
-        text,
-    )
-}
-
-fn formatted(mut text: TextObject, align: TextAlign, spacing: i32) -> TextObject {
-    let mut format = text.format();
-    format.align = align;
-    format.letter_spacing = LetterSpacing::new(spacing).unwrap();
-    text.set_format(format);
-    text
-}
-
-fn lines_and_spans(object: &TextObject) -> (Vec<Ends>, Vec<Span>) {
-    let resources = test_font_resources();
-    let layout = resources.text_layout(object, 1.);
-    let geometry = layout.geometry();
-    let end = object.text().encode_utf16().count();
-    (
-        (0..geometry.line_count())
-            .map(|line| geometry.line_ends(line))
-            .collect(),
-        geometry
-            .cell_boxes((0, end))
-            .iter()
-            .map(|edges| (edges.0, edges.2))
-            .collect(),
-    )
-}
-
-fn assert_spans(actual: &[Span], expected: &[Span]) {
-    let is_same = actual.len() == expected.len()
-        && actual
-            .iter()
-            .zip(expected)
-            .all(|(a, b)| (a.0 - b.0).abs() < 0.01 && (a.1 - b.1).abs() < 0.01);
-    assert!(is_same, "{actual:?}, expected {expected:?}");
-}
+use super::support::{assert_spans, formatted, lines_and_spans, test_font_resources, text_in};
 
 // 狭い枠で、かなと英字の単語が混ざると、単語は途中で切らずに、次の行へ送る。単語が枠より広いときだけ、単語の途中で折り返す。
 #[test]
