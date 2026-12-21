@@ -40,9 +40,23 @@ fn sheet_picture(runner: &mut TestingRunner) -> RgbaImage {
         .to_rgba8()
 }
 
+const HANDLE_REACH: u32 = 6;
+const FRAME: (u32, u32, u32, u32) = (150, 40, 450, 340);
+
+fn is_under_a_handle(x: u32, y: u32) -> bool {
+    let (left, top, right, bottom) = FRAME;
+    [left, right]
+        .iter()
+        .any(|edge| x.abs_diff(*edge) <= HANDLE_REACH)
+        || [top, bottom]
+            .iter()
+            .any(|edge| y.abs_diff(*edge) <= HANDLE_REACH)
+}
+
 fn dark_pixels(picture: &RgbaImage) -> Vec<(u32, u32)> {
     picture
         .enumerate_pixels()
+        .filter(|(x, y, _)| !is_under_a_handle(*x, *y))
         .filter(|(_, _, pixel)| pixel.0[..3].iter().all(|&channel| channel < 100))
         .map(|(x, y, _)| (x, y))
         .collect()
@@ -69,7 +83,7 @@ fn assert_only_a_caret_is_added(extra: &str) {
     assert!(right - left <= 2, "{extra}: {left} {right}");
 }
 
-// 横書きのテキストを選んでも、字は1つも動かない。画面に増えるのは、キャレットだけである。小さいかなや句読点が行の頭に来る文でも、文字の間隔を空けた中央揃えでも、両端揃えでも同じである。
+// 横書きのテキストを選んでも、字は1つも動かない。画面に増えるのは、キャレットだけである。枠のハンドルが重なる所は、比べない。小さいかなや句読点が行の頭に来る文でも、文字の間隔を空けた中央揃えでも、両端揃えでも同じである。
 #[test]
 fn selecting_a_horizontal_text_moves_no_character() {
     assert_only_a_caret_is_added("");
