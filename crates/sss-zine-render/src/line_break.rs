@@ -374,6 +374,7 @@ fn line_end(units: &[Unit], start: usize, room: Room, squeezes: &mut [f32]) -> u
     for (index, unit) in units.iter().enumerate().skip(start) {
         if index > start && unit.breaks_before {
             last_break = Some(index);
+            last_held_break = None;
         }
         if index > start && unit.is_held_after_a_space {
             last_held_break = Some(index);
