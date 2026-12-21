@@ -23,6 +23,7 @@ const QUIT: &str = "終了";
 const URL: &str = "https://github.com/sosuisen/sss-zine/";
 const COPYRIGHT: &str = "(c) Hidekazu Kubota";
 const OK: &str = "OK";
+const SHEET_SIZE: &str = "台紙サイズ";
 const ITEMS_ABOVE: [&str; 5] = [
     "新規...",
     "開く...",
@@ -204,4 +205,24 @@ fn about_dialog_puts_the_texts_right_of_the_icon_and_ok_below_inside_it_in_each_
             assert!(is_inside(dialog, area), "{dialog:?} {area:?}");
         }
     });
+}
+
+// 「このアプリについて」のダイアログが出ている間、メニューバーの「新規...」は捨てられる。
+#[test]
+fn new_item_of_the_menu_bar_is_dropped_while_the_about_dialog_is_shown() {
+    let dir = TempDir::new().unwrap();
+    let menu_bar = MenuBar::new();
+    let mut runner = start_with_menu_bar(
+        dir.path(),
+        cancelled_dialogs(),
+        AppExit::new(|| ()),
+        menu_bar.clone(),
+    );
+    menu_bar.press(MenuCommand::About);
+    settle(&mut runner);
+
+    menu_bar.press(MenuCommand::New);
+    settle(&mut runner);
+
+    assert!(!has_label(&runner, SHEET_SIZE));
 }
