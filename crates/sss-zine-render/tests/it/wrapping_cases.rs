@@ -160,3 +160,13 @@ fn held_run_with_a_space_inside_is_squeezed_in_first() {
 
     assert_eq!(lines, [(0, 7), (7, 8)]);
 }
+
+// 空白を挟んで離せない並びが1行に入りきらないときは、禁則を守らずに、空白のあとで折り返す。「ああ」と20個の空白と「。」は、幅60pxの枠では、「。」の前で折り返す2行になる。
+#[test]
+fn held_run_across_spaces_longer_than_a_line_breaks_after_the_spaces() {
+    let text = format!("ああ{}。", " ".repeat(20));
+
+    let (lines, _) = lines_and_spans(&text_in(60, &text));
+
+    assert_eq!(lines, [(0, 22), (22, 23)]);
+}
