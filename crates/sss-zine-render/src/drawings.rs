@@ -383,3 +383,65 @@ impl ResourceProvider for EmbeddedImages {
         FontMgr::empty()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use skia_safe::{Rect, surfaces};
+    use sss_zine_document::{DrawingObject, Frame, Object, ObjectId, RgbColor, Sheet, SheetSize};
+
+    use super::{BitmapLimit, Drawings};
+
+    fn heavy_drawing() -> DrawingObject {
+        let rects: String = (0..600)
+            .map(|index| {
+                format!(
+                    r#"<rect x="{}" width="1" height="10" fill="red"/>"#,
+                    index % 10
+                )
+            })
+            .collect();
+        DrawingObject::new(
+            ObjectId::new(1),
+            "sample/shape.wasm".to_owned(),
+            1,
+            Vec::new(),
+            format!(
+                r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 10 10">{rects}</svg>"#
+            ),
+            Frame::whole(0, 0, 100, 100),
+        )
+    }
+
+    fn held_bitmaps(limit: impl Fn(&Sheet) -> BitmapLimit) -> usize {
+        let drawing = heavy_drawing();
+        let sheet = Sheet::new(
+            SheetSize::new(100, 100).unwrap(),
+            vec![Object::Drawing(drawing.clone())],
+            RgbColor::WHITE,
+            None,
+        );
+        let drawings = Drawings::default();
+        drawings.keep_only(&sheet);
+        let mut surface = surfaces::raster_n32_premul((100, 100)).unwrap();
+        drawings.draw(
+            surface.canvas(),
+            &drawing,
+            Rect::from_wh(100., 100.),
+            limit(&sheet),
+        );
+        drawings
+            .drawn
+            .borrow()
+            .values()
+            .filter_map(|drawn| drawn.painting.as_ref())
+            .map(|painting| painting.bitmaps.borrow().len())
+            .sum()
+    }
+
+    // PNGの書き出しでは、重い描画オブジェクトのビットマップは、台紙に重ねたあと持ち続けない。画面のために台紙を描くときは、描き直さずに済むように持つ。
+    #[test]
+    fn png_export_does_not_keep_the_bitmap_of_a_drawing() {
+        assert_eq!(held_bitmaps(|sheet| BitmapLimit::of_png(sheet, 1.)), 0);
+        assert_eq!(held_bitmaps(BitmapLimit::of_sheet), 1);
+    }
+}
