@@ -134,14 +134,27 @@ pub enum Event {
     SheetSizeChanged(SheetSize),
     /// The artist dropped files on the window.
     ///
-    /// The model asks for the content of one file with
-    /// [`FileEffect::ReadFile`](crate::FileEffect::ReadFile).
+    /// The model asks for the head of one file with
+    /// [`FileEffect::ReadFileHead`](crate::FileEffect::ReadFileHead).
     /// Several files do nothing.
     FilesDropped {
         /// The dropped files.
         paths: Vec<PathBuf>,
         /// The drop point in pixels of the sheet. [`None`] when the sheet is not shown.
         at: Option<(f32, f32)>,
+    },
+    /// The head of the file that
+    /// [`FileEffect::ReadFileHead`](crate::FileEffect::ReadFileHead) named was read.
+    ///
+    /// The model asks for the whole file with
+    /// [`FileEffect::ReadFile`](crate::FileEffect::ReadFile).
+    FileHeadRead {
+        /// The file.
+        path: PathBuf,
+        /// The drop point in pixels of the sheet, as [`Event::FilesDropped`] had it.
+        at: Option<(f32, f32)>,
+        /// The head of the file. [`None`] when the file could not be read.
+        bytes: Option<Vec<u8>>,
     },
     /// The file that [`FileEffect::ReadFile`](crate::FileEffect::ReadFile) named was read.
     ///

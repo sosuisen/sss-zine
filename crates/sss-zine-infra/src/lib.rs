@@ -84,6 +84,10 @@ impl Infra {
                 let _ = self.write_settings(&content);
                 None
             }
+            FileEffect::ReadFileHead { path, at, size } => {
+                let bytes = read_head(&path, size);
+                Some(Event::FileHeadRead { path, at, bytes })
+            }
             FileEffect::ReadFile { path, at } => {
                 let bytes = fs::read(&path).ok();
                 Some(Event::FileRead { path, at, bytes })
@@ -150,6 +154,16 @@ impl Infra {
         fs::create_dir_all(&self.settings_dir)?;
         fs::write(self.settings_file(), content)
     }
+}
+
+fn read_head(path: &Path, size: u64) -> Option<Vec<u8>> {
+    let mut bytes = Vec::new();
+    File::open(path)
+        .ok()?
+        .take(size)
+        .read_to_end(&mut bytes)
+        .ok()?;
+    Some(bytes)
 }
 
 fn read_within(path: &Path, max_size: u64) -> Option<Vec<u8>> {

@@ -88,6 +88,18 @@ pub enum FileEffect {
     ///
     /// A failure is not told to the model.
     WriteSettings(String),
+    /// Read the head of a file, and answer with
+    /// [`Event::FileHeadRead`](crate::Event::FileHeadRead).
+    ///
+    /// A file shorter than `size` is read whole.
+    ReadFileHead {
+        /// The file to read.
+        path: PathBuf,
+        /// The drop point of the file. It goes back to the model as it is.
+        at: Option<(f32, f32)>,
+        /// The most bytes to read from the start of the file.
+        size: u64,
+    },
     /// Read a file, and answer with [`Event::FileRead`](crate::Event::FileRead).
     ReadFile {
         /// The file to read.

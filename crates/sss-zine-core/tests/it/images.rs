@@ -41,6 +41,15 @@ fn drop_file(model: &mut Model, file: &ImageFile, at: Option<(f32, f32)>) {
         paths: vec![file.path.clone()],
         at,
     });
+    let [Effect::File(FileEffect::ReadFileHead { size, .. })] = effects.as_slice() else {
+        panic!("{effects:?}");
+    };
+    let head = file.bytes[..file.bytes.len().min(*size as usize)].to_vec();
+    let effects = model.handle(Event::FileHeadRead {
+        path: file.path.clone(),
+        at,
+        bytes: Some(head),
+    });
     assert_eq!(
         effects,
         [Effect::File(FileEffect::ReadFile {
