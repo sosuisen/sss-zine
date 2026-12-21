@@ -215,3 +215,30 @@ fn point_in_the_left_column_is_in_the_second_column_and_a_column_has_its_edges()
     assert_eq!(geometry.line_edges(0), (200., 185., 170.));
     assert_eq!(geometry.line_edges(1), (170., 155., 140.));
 }
+
+// 縦書きで、1つの束に進む字形が2つあるときは、選択の四角と下線が、束の字形のすべてを覆う。テスト用のフォントにタイ語の字形はないので、前に字のない「ำ」は、7.28pxの字形2つが進む1つの束になり、印は列の頭から14.56pxまでである。
+#[test]
+fn selection_and_underline_cover_every_glyph_of_a_cluster_in_a_column() {
+    let resources = test_font_resources();
+    let layout = resources.text_layout(&column_in(200, "\u{0E33}い"), 1.);
+    let geometry = layout.geometry();
+
+    let boxes = geometry.selection_boxes((0, 1));
+    let underlines = geometry.underlines((0, 1));
+
+    assert_eq!(boxes.len(), 1);
+    assert!(boxes[0].1.abs() < 0.01, "{boxes:?}");
+    assert!((boxes[0].3 - 14.56).abs() < 0.01, "{boxes:?}");
+    let top = underlines
+        .iter()
+        .map(|line| line.1)
+        .fold(f32::MAX, f32::min);
+    let bottom = underlines
+        .iter()
+        .map(|line| line.3)
+        .fold(f32::MIN, f32::max);
+    assert!(
+        top.abs() < 0.01 && (bottom - 14.56).abs() < 0.01,
+        "{underlines:?}"
+    );
+}
