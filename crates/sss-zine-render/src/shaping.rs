@@ -6,6 +6,8 @@ use skia_safe::{
     },
 };
 
+use unicode_segmentation::UnicodeSegmentation;
+
 use crate::text::TextSpec;
 
 pub(crate) struct Shaped {
@@ -86,12 +88,15 @@ pub(crate) fn shape_line(
     let covered = runs
         .iter()
         .flat_map(|run| run.starts.iter().take(run.glyphs.len()))
-        .map(|start| {
-            let start = *start as usize;
-            start + line[start..].chars().next().map_or(0, char::len_utf8)
-        })
+        .map(|start| *start as usize)
         .max()
-        .unwrap_or(0);
+        .map_or(0, |start| {
+            line[start..]
+                .char_indices()
+                .skip(1)
+                .find(|(_, character)| character.is_whitespace())
+                .map_or(line.len(), |(length, _)| start + length)
+        });
     let trailing = trailing_widths(line, covered, &paragraph);
     ShapedLine {
         pitch: paragraph.height(),
@@ -104,6 +109,7 @@ pub(crate) struct LineCursor<'a> {
     pub(crate) line: &'a str,
     line_start: usize,
     utf16_at: Vec<usize>,
+    character_starts: Vec<usize>,
 }
 
 impl<'a> LineCursor<'a> {
@@ -113,16 +119,51 @@ impl<'a> LineCursor<'a> {
             let end = start + character.len_utf8();
             utf16_at[end] = utf16_at[start] + character.len_utf16();
         }
+        let character_starts = line
+            .grapheme_indices(true)
+            .map(|(start, _)| line_start + utf16_at[start])
+            .collect();
         Self {
             line,
             line_start,
             utf16_at,
+            character_starts,
         }
+    }
+
+    pub(crate) fn character_starts(&self) -> &[usize] {
+        &self.character_starts
     }
 
     pub(crate) fn index_of(&self, start: usize) -> usize {
         self.line_start + self.utf16_at[start]
     }
+}
+
+fn is_line_break(character: char) -> bool {
+    matches!(
+        character,
+        '\n' | '\r' | '\u{b}' | '\u{c}' | '\u{2028}' | '\u{2029}'
+    )
+}
+
+pub(crate) fn hard_lines(text: &str) -> Vec<(&str, usize)> {
+    let mut lines = Vec::new();
+    let (mut start, mut start_index, mut index) = (0, 0, 0);
+    let mut characters = text.char_indices().peekable();
+    while let Some((at, character)) = characters.next() {
+        index += character.len_utf16();
+        if !is_line_break(character) {
+            continue;
+        }
+        lines.push((&text[start..at], start_index));
+        let follows = character == '\r' && characters.next_if(|next| next.1 == '\n').is_some();
+        index += usize::from(follows);
+        start = at + character.len_utf8() + usize::from(follows);
+        start_index = index;
+    }
+    lines.push((&text[start..], start_index));
+    lines
 }
 
 pub(crate) fn utf16_len(text: &str) -> usize {

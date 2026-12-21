@@ -4,9 +4,9 @@ use skia_safe::{
 };
 
 use crate::{
-    geometry::Geometry,
+    geometry::{Geometry, split_by_characters},
     line_break::{Blank, Unit, blank_side, break_lines, is_kept_together},
-    shaping::{LineCursor, Shaped, shape_line, utf16_len},
+    shaping::{LineCursor, Shaped, hard_lines, shape_line, utf16_len},
     text::TextSpec,
     vertical::{BASELINE_FROM_TOP, Placer, Step},
 };
@@ -75,12 +75,7 @@ fn blank_of(run: &Shaped, glyph: usize, character: Option<char>) -> Option<(Blan
         .get_bounds(&run.glyphs[glyph..=glyph], &mut bounds, None);
     let baseline = em * BASELINE_FROM_TOP;
     let (before, after) = (baseline + bounds[0].top, em - baseline - bounds[0].bottom);
-    let room = match side {
-        Blank::Leading => before,
-        Blank::Trailing => after,
-        Blank::BothSides => before.min(after) * 2.,
-    };
-    Some((side, room.clamp(0., em / 2.)))
+    Some((side, side.room(before, after, em)))
 }
 
 fn cells_of(run: &Shaped, line: &str, has_base: &mut bool) -> Vec<Option<Cell>> {
@@ -189,8 +184,8 @@ pub(crate) fn lay_out(
     upright.add_font_feature("vert", 1);
     let mut placer = Placer::new(em, spec.letter_spacing, spec.frame.0);
     let mut blobs = Vec::new();
-    let mut line_start = 0;
-    for line in spec.text.split('\n') {
+    for (line, line_start) in hard_lines(&spec.text) {
+        let first_cell = placer.geometry.cells.len();
         let shaped = shape_line(
             line,
             &spans_of(line, (&upright, &sideways)),
@@ -239,9 +234,12 @@ pub(crate) fn lay_out(
                 steps.next().unwrap_or_default(),
             );
         }
-        line_start += utf16_len(line);
-        placer.end_line(line_start);
-        line_start += 1;
+        placer.end_line(line_start + utf16_len(line));
+        split_by_characters(
+            &mut placer.geometry.cells,
+            first_cell,
+            cursor.character_starts(),
+        );
     }
     (blobs, placer.geometry)
 }

@@ -93,7 +93,8 @@ impl Geometry {
         (line.first, line.last)
     }
 
-    /// Returns the edge where a line starts, its baseline, and the edge where it ends.
+    /// Returns the edge where a line starts, its baseline, and the edge where it ends, for the
+    /// tests.
     ///
     /// For a horizontal text, they are the top, the baseline and the bottom of the line. For a
     /// vertical text, they are the right edge, the center and the left edge of the column.
@@ -101,6 +102,7 @@ impl Geometry {
     /// # Panics
     ///
     /// Panics when the text has no such line.
+    #[cfg(feature = "testing")]
     pub fn line_edges(&self, line: usize) -> (f32, f32, f32) {
         let line = self.lines[line];
         let sign = match self.axes {
@@ -123,7 +125,12 @@ impl Geometry {
         } else {
             holding.next_back()
         };
-        found.unwrap_or(0)
+        found.unwrap_or_else(|| {
+            self.lines
+                .iter()
+                .rposition(|line| line.first <= caret.index)
+                .unwrap_or(0)
+        })
     }
 
     /// Returns how far the caret is along its line.
@@ -214,12 +221,13 @@ impl Geometry {
             .collect()
     }
 
-    /// Returns the box of each character between two places.
+    /// Returns the box of each character between two places, for the tests.
     ///
     /// Along the line, a box goes from where the character starts to where its advance ends,
     /// without the space between the characters. Across the line, a box of a horizontal text
     /// goes from the top to the bottom of the line, and a box of a vertical text is as wide as
     /// the font size.
+    #[cfg(feature = "testing")]
     pub fn cell_boxes(&self, ends: (usize, usize)) -> Vec<Edges> {
         let (from, to) = (ends.0.min(ends.1), ends.0.max(ends.1));
         self.cells
@@ -260,13 +268,57 @@ impl Geometry {
 
 impl Geometry {
     fn cells_of(&self, line: usize) -> impl Iterator<Item = &Cell> {
-        self.cells.iter().filter(move |cell| cell.line == line)
+        let start = self.cells.partition_point(|cell| cell.line < line);
+        let end = self.cells.partition_point(|cell| cell.line <= line);
+        self.cells[start..end].iter()
     }
 
     fn edges(&self, along: (f32, f32), across: (f32, f32)) -> Edges {
         match self.axes {
             Axes::Horizontal => (along.0, across.0, along.1, across.1),
             Axes::Vertical => (-across.1, along.0, -across.0, along.1),
+        }
+    }
+}
+
+fn parts_of(cell: Cell, starts: &[usize]) -> Vec<Cell> {
+    let first = starts.partition_point(|start| *start <= cell.start);
+    let inside = &starts[first..starts.partition_point(|start| *start < cell.end)];
+    let count = inside.len() + 1;
+    let step = (cell.to - cell.from) / count as f32;
+    let bounds: Vec<usize> = [cell.start]
+        .into_iter()
+        .chain(inside.iter().copied())
+        .chain([cell.end])
+        .collect();
+    bounds
+        .windows(2)
+        .enumerate()
+        .map(|(index, ends)| Cell {
+            start: ends[0],
+            end: ends[1],
+            from: cell.from + step * index as f32,
+            to: cell.from + step * (index + 1) as f32,
+            ..cell
+        })
+        .collect()
+}
+
+pub(crate) fn split_by_characters(cells: &mut Vec<Cell>, first: usize, starts: &[usize]) {
+    let tail = cells.split_off(first);
+    for cell in tail {
+        let holds_a_start = starts.partition_point(|start| *start < cell.start)
+            < starts.partition_point(|start| *start < cell.end);
+        let previous = cells[first..]
+            .last_mut()
+            .filter(|previous| previous.line == cell.line);
+        match previous {
+            Some(previous) if !holds_a_start && cell.start < cell.end => {
+                previous.end = previous.end.max(cell.end);
+                previous.from = previous.from.min(cell.from);
+                previous.to = previous.to.max(cell.to);
+            }
+            _ => cells.extend(parts_of(cell, starts)),
         }
     }
 }

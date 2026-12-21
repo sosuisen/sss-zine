@@ -163,6 +163,13 @@ impl Resources {
             .draw_thumbnail(canvas, drawing, size, pixel_scale);
     }
 
+    /// Returns the font families that draw the characters that the font of a text object does
+    /// not have, for the tests.
+    #[cfg(feature = "testing")]
+    pub fn fallback_families(&self) -> &[String] {
+        &self.fallback_families
+    }
+
     fn font_family_to_draw<'a>(&self, text: &'a TextObject) -> Option<&'a str> {
         let family = text.font_family()?;
         if self.font_manager.match_family(family).count() == 0 {
