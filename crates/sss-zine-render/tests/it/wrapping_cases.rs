@@ -178,3 +178,21 @@ fn percent_sign_after_a_space_does_not_start_a_line() {
 
     assert_eq!(lines, [(0, 1), (1, 4)]);
 }
+
+// 空白が続いても、全角の空白でも、空白のあとの「。」は行の頭に置かない。
+#[test]
+fn full_stop_after_several_spaces_or_an_ideographic_space_does_not_start_a_line() {
+    let (several, _) = lines_and_spans(&text_in(90, "ああああ   。"));
+    let (ideographic, _) = lines_and_spans(&text_in(90, "ああああ\u{3000}。"));
+
+    assert_eq!(several, [(0, 3), (3, 8)]);
+    assert_eq!(ideographic, [(0, 3), (3, 6)]);
+}
+
+// 開くかっこと空白のあとの単語が、かっこと一緒では行に入らないときは、単語の途中で切らずに、空白のあとで折り返す。
+#[test]
+fn word_after_an_opening_bracket_and_a_space_moves_whole_when_both_do_not_fit() {
+    let (lines, _) = lines_and_spans(&text_in(70, "「 Looooo"));
+
+    assert_eq!(lines, [(0, 2), (2, 8)]);
+}
