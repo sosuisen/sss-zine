@@ -25,6 +25,11 @@ impl Unit {
         }
     }
 
+    fn pulled_back(&self, squeeze: f32) -> f32 {
+        self.blank
+            .map_or(0., |(blank, _)| blank.pulled_back(squeeze))
+    }
+
     pub(crate) fn new(
         earlier: &str,
         next: Option<char>,
@@ -94,7 +99,7 @@ impl Blank {
         room.clamp(0., em / 2.)
     }
 
-    pub(crate) fn pulled_back(self, squeeze: f32) -> f32 {
+    fn pulled_back(self, squeeze: f32) -> f32 {
         match self {
             Self::Leading => squeeze,
             Self::Trailing => 0.,
@@ -105,9 +110,46 @@ impl Blank {
 
 pub(crate) struct Lines {
     pub(crate) ranges: Vec<Range<usize>>,
-    pub(crate) squeezes: Vec<f32>,
-    pub(crate) widenings: Vec<f32>,
-    pub(crate) space_widenings: Vec<f32>,
+    squeezes: Vec<f32>,
+    widenings: Vec<f32>,
+    space_widenings: Vec<f32>,
+}
+
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Place {
+    pub(crate) ink: f32,
+    pub(crate) from: f32,
+    pub(crate) to: f32,
+}
+
+impl Lines {
+    pub(crate) fn places_of(&self, units: &[Unit], line: Range<usize>, room: Room) -> Vec<Place> {
+        let shown = shown_count(&units[line.clone()]);
+        let extent = extent_of(&units[line.clone()], &self.squeezes[line.clone()]);
+        let free = Some(room.edge - extent)
+            .filter(|free| *free >= room.edge - room.wrap)
+            .unwrap_or(0.);
+        let mut at = free * room.align + room.spacing / 2.;
+        let mut places: Vec<Place> = line
+            .map(|index| {
+                let squeeze = self.squeezes[index];
+                at += self.widenings[index];
+                let from = at;
+                at += units[index].extent - squeeze + self.space_widenings[index];
+                Place {
+                    ink: from - units[index].pulled_back(squeeze),
+                    from,
+                    to: at - room.spacing,
+                }
+            })
+            .collect();
+        let shown_end = places[..shown].last().map_or(0., |place| place.to);
+        let edge = shown_end.max(room.wrap) + room.em;
+        for place in &mut places[shown..] {
+            (place.from, place.to) = (place.from.min(edge), place.to.min(edge));
+        }
+        places
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -116,6 +158,8 @@ pub(crate) struct Room {
     pub(crate) edge: f32,
     pub(crate) em: f32,
     pub(crate) is_justified: bool,
+    pub(crate) align: f32,
+    pub(crate) spacing: f32,
 }
 
 fn spread(room: f32, (spaces, limit): (&[usize], f32), gaps: &[usize], count: usize) -> Vec<f32> {
@@ -145,7 +189,7 @@ fn shown_count(line: &[Unit]) -> usize {
         .map_or(0, |last| last + 1)
 }
 
-pub(crate) fn extent_of(line: &[Unit], squeezes: &[f32]) -> f32 {
+fn extent_of(line: &[Unit], squeezes: &[f32]) -> f32 {
     let shown = shown_count(line);
     let squeezed: f32 = squeezes[..shown].iter().sum();
     line[..shown].iter().map(|unit| unit.extent).sum::<f32>() - squeezed

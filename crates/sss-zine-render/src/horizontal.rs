@@ -8,7 +8,7 @@ use sss_zine_document::TextAlign;
 
 use crate::{
     geometry::{Cell, Geometry, Line, split_by_characters},
-    line_break::{Blank, Room, Unit, blank_side, break_lines},
+    line_break::{Blank, Place, Room, Unit, blank_side, break_lines},
     shaping::{LineCursor, Shaped, hard_lines, shape_line},
     text::TextSpec,
 };
@@ -111,13 +111,6 @@ fn unit_of(piece: &Piece, cursor: &LineCursor, runs: &[Shaped], spacing: f32) ->
     .joined_if(!cursor.is_character_start(piece.text.start))
 }
 
-fn shown_count(pieces: &[Piece]) -> usize {
-    pieces
-        .iter()
-        .rposition(|piece| !piece.is_space)
-        .map_or(0, |last| last + 1)
-}
-
 #[derive(Clone, Copy)]
 struct Extent {
     ascent: f32,
@@ -191,8 +184,8 @@ impl Builder<'_> {
             .map(|piece| unit_of(piece, cursor, shaped, spacing))
             .collect();
         let broken = break_lines(&units, self.room);
-        for range in broken.ranges {
-            let squeezes = &broken.squeezes[range.clone()];
+        for range in &broken.ranges {
+            let places = broken.places_of(&units, range.clone(), self.room);
             let pieces = &pieces[range.clone()];
             let extent = pieces
                 .iter()
@@ -204,54 +197,24 @@ impl Builder<'_> {
                 .first()
                 .map_or(cursor.line.len(), |piece| piece.text.start);
             let last = pieces.last().map_or(first, |piece| piece.text.end);
-            let widenings = &broken.widenings[range.clone()];
-            let space_widenings = &broken.space_widenings[range.clone()];
-            let lefts = self.lefts_of(pieces, squeezes, (widenings, space_widenings));
             let line = self.geometry.lines.len();
-            let shown = shown_count(pieces);
-            let rights: Vec<f32> = pieces
-                .iter()
-                .zip(&lefts)
-                .zip(squeezes)
-                .zip(space_widenings)
-                .map(|(((piece, left), squeeze), widening)| {
-                    left + piece.advance - squeeze + widening
-                })
-                .collect();
-            let shown_right = rights[..shown].last().copied().unwrap_or(0.);
-            let edge = shown_right.max(self.room.wrap) + self.spec.font_size;
-            for (index, piece) in pieces.iter().enumerate() {
-                let (from, to) = if index < shown {
-                    (lefts[index], rights[index])
-                } else {
-                    (lefts[index].min(edge), rights[index].min(edge))
-                };
+            for (piece, place) in pieces.iter().zip(&places) {
                 self.geometry.cells.push(Cell {
                     start: cursor.index_of(piece.text.start),
                     end: cursor.index_of(piece.text.end),
                     line,
-                    from,
-                    to,
+                    from: place.from,
+                    to: place.to,
                 });
             }
-            let inks: Vec<f32> = lefts
-                .iter()
-                .zip(&units[range.clone()])
-                .zip(squeezes)
-                .map(|((left, unit), squeeze)| {
-                    left - unit
-                        .blank
-                        .map_or(0., |(blank, _)| blank.pulled_back(*squeeze))
-                })
-                .collect();
-            self.add_blobs(shaped, pieces, &inks, self.top + extent.baseline());
+            self.add_blobs(shaped, pieces, &places, self.top + extent.baseline());
             let bottom = self.top + extent.height();
             self.geometry.lines.push(Line {
                 near: self.top,
                 far: bottom,
                 baseline: self.top + extent.baseline(),
                 bar: (self.top, bottom),
-                origin: self.empty_line_origin(),
+                origin: self.room.edge * self.room.align,
                 first: cursor.index_of(first),
                 last: cursor.index_of(last),
             });
@@ -259,57 +222,12 @@ impl Builder<'_> {
         }
     }
 
-    fn empty_line_origin(&self) -> f32 {
-        match self.spec.align {
-            TextAlign::Center => self.room.edge / 2.,
-            TextAlign::Right => self.room.edge,
-            TextAlign::Left | TextAlign::Justify => 0.,
-        }
-    }
-
-    fn lefts_of(
-        &self,
-        pieces: &[Piece],
-        squeezes: &[f32],
-        (widenings, space_widenings): (&[f32], &[f32]),
-    ) -> Vec<f32> {
-        let spacing = self.spec.letter_spacing;
-        let Some(origin) = pieces.first().map(|piece| piece.x) else {
-            return Vec::new();
-        };
-        let shown = shown_count(pieces);
-        let width: f32 = pieces[..shown]
-            .iter()
-            .zip(squeezes)
-            .map(|(piece, squeeze)| piece.advance + spacing - squeeze)
-            .sum();
-        let justified: f32 = widenings.iter().chain(space_widenings).sum();
-        let room = Some(self.room.edge - width - justified)
-            .filter(|room| *room >= self.room.edge - self.room.wrap)
-            .unwrap_or(0.);
-        let shift = match self.spec.align {
-            TextAlign::Center => room / 2.,
-            TextAlign::Right => room,
-            TextAlign::Left | TextAlign::Justify => 0.,
-        };
-        let shift = shift + spacing / 2.;
-        let mut widened = 0.;
-        pieces
-            .iter()
-            .zip(squeezes)
-            .enumerate()
-            .map(|(index, (piece, squeeze))| {
-                widened += widenings[index];
-                let left = piece.x + widened - origin + shift + index as f32 * spacing;
-                widened += space_widenings[index] - squeeze;
-                left
-            })
-            .collect()
-    }
-
-    fn add_blobs(&mut self, shaped: &[Shaped], pieces: &[Piece], lefts: &[f32], baseline: f32) {
+    fn add_blobs(&mut self, shaped: &[Shaped], pieces: &[Piece], places: &[Place], baseline: f32) {
         let mut builder = TextBlobBuilder::new();
-        let placed: Vec<(&Piece, f32)> = pieces.iter().zip(lefts.iter().copied()).collect();
+        let placed: Vec<(&Piece, f32)> = pieces
+            .iter()
+            .zip(places.iter().map(|place| place.ink))
+            .collect();
         for group in placed.chunk_by(|one, other| one.0.run == other.0.run) {
             let Some(run) = group[0].0.run.map(|run| &shaped[run]) else {
                 continue;
@@ -342,6 +260,8 @@ pub(crate) fn lay_out(
             edge: spec.frame.0,
             em: spec.font_size,
             is_justified: spec.align == TextAlign::Justify,
+            align: spec.align_share(),
+            spacing: spec.letter_spacing,
         },
         empty: Extent::of(&default_font(spec, &style, collection), spec.line_height),
         top: 0.,
