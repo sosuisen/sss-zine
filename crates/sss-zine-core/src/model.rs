@@ -597,6 +597,10 @@ impl Model {
             self.sheet.is_some(),
             "contract: BackgroundImageDropped must not arrive before the sheet is made"
         );
+        assert!(
+            !self.is_asking_background_image,
+            "contract: BackgroundImageDropped must not arrive while an image is being chosen"
+        );
         let Ok([path]) = <[PathBuf; 1]>::try_from(paths) else {
             return Vec::new();
         };
