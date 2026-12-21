@@ -37,12 +37,16 @@ impl Unit {
         (extent, is_space): (f32, bool),
         blank: Option<(Blank, f32)>,
     ) -> Self {
+        let last_shown = earlier
+            .chars()
+            .rev()
+            .find(|character| !character.is_whitespace());
         let mut earlier = earlier.chars().rev();
         let previous = earlier.next();
         let before = earlier.next();
         let neighbors = previous.zip(next);
-        let breaks_before =
-            neighbors.is_some_and(|(previous, next)| breaks_between(before, previous, next));
+        let breaks_before = neighbors
+            .is_some_and(|(previous, next)| breaks_between(before, last_shown, previous, next));
         Self {
             extent,
             is_space,
@@ -439,12 +443,17 @@ fn is_attached(previous: char, next: char) -> bool {
 
 const BREAK_AFTER_IN_A_WORD: &str = "-\u{2010}\u{2013}/";
 
-fn breaks_between(before: Option<char>, previous: char, next: char) -> bool {
+fn breaks_between(
+    before: Option<char>,
+    last_shown: Option<char>,
+    previous: char,
+    next: char,
+) -> bool {
     if next.is_whitespace() {
         return false;
     }
     if previous.is_whitespace() {
-        return !is_kept_off_line_start(next);
+        return !is_kept_off_line_start(next) && !last_shown.is_some_and(is_kept_off_line_end);
     }
     if is_kept_together(previous, next) {
         return false;
