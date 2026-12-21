@@ -907,7 +907,7 @@ fn check_that_the_alignment_controls_sit_in_one_row() {
         tr(CENTER, "Center"),
         tr(RIGHT, "Right"),
         tr(JUSTIFY, "Justify"),
-        tr(JUSTIFY_ALL, "Justify all"),
+        tr(JUSTIFY_ALL, "Full"),
     ]
     .map(|name| choice(&runner, name).unwrap().area);
 

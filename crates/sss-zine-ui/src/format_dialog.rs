@@ -19,7 +19,7 @@ use crate::{
     text_target::TextTarget,
 };
 
-const WIDTH: f32 = 356.;
+const WIDTH: f32 = 320.;
 pub(crate) const SELECTED_COLOR: (u8, u8, u8) = (0, 120, 255);
 pub(crate) const IDLE_COLOR: (u8, u8, u8) = (235, 235, 235);
 pub(crate) const DISABLED_TEXT_COLOR: (u8, u8, u8) = (170, 170, 170);
@@ -395,7 +395,7 @@ pub(crate) fn choice(
         .a11y_enabled(is_enabled)
         .a11y_focusable(is_enabled)
         .a11y_builder(move |node| node.set_toggled(is_chosen.into()))
-        .padding((6., 10.))
+        .padding((6., 6.))
         .corner_radius(4.)
         .background(background)
         .color(color)
