@@ -1,6 +1,8 @@
 //! The integration tests of the drawing on a Skia canvas.
 
 mod drawings;
+mod graphemes;
+mod hard_breaks;
 mod horizontal;
 mod horizontal_editing;
 mod images;
@@ -11,3 +13,4 @@ mod sheet;
 mod support;
 mod text;
 mod vertical;
+mod wrapping_cases;

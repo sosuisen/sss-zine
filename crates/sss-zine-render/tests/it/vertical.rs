@@ -38,4 +38,5 @@ fn brackets_and_small_kana_follow_the_same_rule_in_a_column() {
 #[test]
 fn column_without_marks_wraps_after_as_many_characters_as_fit() {
     assert_eq!(columns_of(50, "あああああ"), [(0, 2), (2, 4), (4, 5)]);
+    assert_eq!(columns_of(50, "aaaaaaaa"), [(0, 4), (4, 8)]);
 }
