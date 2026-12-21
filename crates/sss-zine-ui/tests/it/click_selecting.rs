@@ -201,14 +201,7 @@ fn quick_click_on_a_text_never_selected_puts_the_caret_where_clicked() {
     assert!(frame_areas(&runner).is_empty());
     let area = shown_texts(&runner)[0].area;
 
-    let at = point((area.left + 1., area.center().1));
-    for name in [MouseEventName::MouseDown, MouseEventName::MouseUp] {
-        runner.send_event(PlatformEvent::Mouse {
-            name,
-            cursor: at.into(),
-            button: Some(MouseButton::Left),
-        });
-    }
+    send_quick_click(&mut runner, (area.left + 1., area.center().1));
     runner.sync_and_update();
     settle(&mut runner);
     type_characters(&mut runner, "a");
