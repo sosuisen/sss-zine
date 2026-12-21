@@ -21,5 +21,18 @@ muda = { version = "0.22.2", default-features = false }
 [build-dependencies]
 winresource = "0.1.34"
 
+# cargo-deb reads this table. scripts/package-linux.sh makes the deb file for Debian and Ubuntu with it.
+[package.metadata.deb]
+maintainer = "sosuisen"
+copyright = "2026 Hidekazu Kubota"
+license-file = ["../../LICENSE", "0"]
+extended-description = "sss-zine is a simple layout tool for people who draw. It puts images, text and shapes on a base sheet, and exports the sheet as one PNG image."
+section = "graphics"
+assets = [
+    ["target/release/sss-zine", "usr/bin/", "755"],
+    ["../../packaging/linux/sss-zine.desktop", "usr/share/applications/", "644"],
+    ["../../images/icon.png", "usr/share/pixmaps/sss-zine.png", "644"],
+]
+
 [lints]
 workspace = true

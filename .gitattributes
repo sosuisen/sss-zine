@@ -1,0 +1,4 @@
+# Shell scripts and the desktop entry need LF line endings on every OS.
+# Git for Windows would write CRLF, and then sh cannot run the scripts.
+*.sh text eol=lf
+*.desktop text eol=lf

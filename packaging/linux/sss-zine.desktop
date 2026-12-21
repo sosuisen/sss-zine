@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=sss-zine
+Comment=A simple layout tool for people who draw
+Comment[ja]=絵を描く人のための、シンプルなレイアウトツール
+Exec=sss-zine %f
+Icon=sss-zine
+Terminal=false
+Categories=Graphics;
