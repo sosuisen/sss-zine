@@ -30,15 +30,19 @@ impl ShapeMenuState {
     }
 
     fn failed_plugin(self, model: &Model) -> Option<String> {
-        model.add_drawing_failure()?;
-        self.chosen.read().clone()
+        failed_plugin(self.chosen, model)
     }
 }
 
-pub(crate) fn use_shape_menu_state() -> ShapeMenuState {
+pub(crate) fn failed_plugin(chosen: State<Option<String>>, model: &Model) -> Option<String> {
+    model.add_drawing_failure()?;
+    chosen.read().clone()
+}
+
+pub(crate) fn use_shape_menu_state(chosen: State<Option<String>>) -> ShapeMenuState {
     ShapeMenuState {
         is_open: use_state(|| false),
-        chosen: use_state(|| None),
+        chosen,
     }
 }
 

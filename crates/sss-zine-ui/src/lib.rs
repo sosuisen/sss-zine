@@ -35,6 +35,7 @@ mod look_field;
 mod menu_bar;
 mod menu_texts;
 mod missing_fonts_dialog;
+mod modal_dialogs;
 mod object_look;
 mod object_options;
 mod object_panel;
@@ -86,6 +87,7 @@ use icon_button::{Icon, IconButton};
 pub use menu_bar::{MenuBar, MenuCommand};
 use menu_bar::{Screen, use_menu_bar};
 pub use menu_texts::{MenuTexts, menu_texts};
+use modal_dialogs::ModalDialogs;
 #[cfg(feature = "testing")]
 pub use object_look::{ShownText, shown_text_of};
 use object_options::ObjectOptions;
@@ -140,6 +142,14 @@ pub fn root(
     let is_settings = use_state(|| false);
     let app_dialogs = AppDialogs::use_new();
     let asking_path = use_state(|| false);
+    let modals = ModalDialogs {
+        store,
+        creating,
+        is_settings,
+        app_dialogs,
+        asking_path,
+        chosen_shape: use_state(|| None),
+    };
     let format = FormatPlace::new();
     let drawing_place = DrawingOptionsPlace::new();
     let options = ObjectOptions::new();
@@ -158,10 +168,7 @@ pub fn root(
         store,
         dispatcher,
         dialogs,
-        creating,
-        is_settings,
-        app_dialogs,
-        asking_path,
+        modals,
     };
     use_menu_bar(menu_bar.as_ref(), screen);
     let size_dialog = (*creating.read()).then_some(SheetSizeDialog {
@@ -194,8 +201,7 @@ pub fn root(
             drawing_place,
             options,
             has_file_menu: menu_bar.is_none(),
-            is_settings,
-            app_dialogs,
+            modals,
             eyedropper,
             new_sheet: NewSheet {
                 creating,
