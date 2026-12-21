@@ -5,6 +5,7 @@ use sss_zine_document::{RgbColor, RgbColorError};
 use crate::{
     sample_width::{FIELD_SIDE_PADDING, hidden_label, widest_sample_space},
     size_field::small_input_layout,
+    theme::input_colors,
 };
 
 const MAX_LENGTH: usize = 7;
@@ -71,6 +72,7 @@ fn field(
                 .on_pre_key_down(is_field_key)
                 .map(layout, |input, layout| input.theme_layout(layout))
                 .enabled(enabled)
+                .theme_colors(input_colors(enabled))
                 .width(Size::px(*width.read()))
                 .on_validate(|validator: InputValidator| {
                     let length = validator.text().chars().count();

@@ -12,6 +12,7 @@ use super::waiting::settle;
 const FILE: &str = "ファイル";
 const A4: &str = "A4(144dpi) - 1192x1684";
 const CREATE: &str = "作成";
+const FOLDER: &str = "shapes";
 
 fn corners_inside(area: &Area) -> [(f32, f32); 4] {
     let (left, top) = (area.left + 1.5, area.top + 1.5);
@@ -92,6 +93,28 @@ fn hovered_item_is_colored_to_the_corners_of_its_row() {
     hover(&mut runner, row.center());
 
     assert_colored_to_its_corners(&mut runner, &row, menu_background);
+}
+
+// メニューの項目に乗ると、その行は、乗っていないほかの行より明るい色になる。「図形を追加」のメニューで、関数の行に乗り、フォルダーの行と比べる。
+#[test]
+fn hovered_item_is_brighter_than_the_other_rows() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_add_shape_menu(&dir);
+    let row = row_with(&runner, PROBE_NAME);
+    let other = row_with(&runner, FOLDER);
+    assert!(other.top >= row.bottom() || row.top >= other.bottom());
+
+    hover(&mut runner, row.center());
+
+    let hovered = painted_color(&mut runner, (row.left + 1.5, row.center().1));
+    let plain = painted_color(&mut runner, (other.left + 1.5, other.center().1));
+    assert!(
+        hovered
+            .iter()
+            .zip(plain)
+            .all(|(hovered, plain)| u32::from(*hovered) >= u32::from(plain) + 15),
+        "{hovered:?} {plain:?}"
+    );
 }
 
 // 「ファイル」のメニューの外枠は、角が丸くない。四隅の内側も、メニューの背景の色である。

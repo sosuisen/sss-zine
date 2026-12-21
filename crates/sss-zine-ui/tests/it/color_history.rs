@@ -330,16 +330,25 @@ fn sixteen_history_colors_are_in_two_rows_and_the_panel_fits_in_the_smallest_win
     }
 }
 
-// 履歴の色の縁は、薄い色である。キーボードで操作しているときにTabで移ると、その色の縁は、暗い色になる。縁の画素は、OSによって隣の色と少し混ざるので、明るさの範囲で確かめる。
+// 履歴の色の縁は、灰色である。履歴の色（#804020）とも、パネルの背景とも違い、パネルの背景より明るい。キーボードで操作しているときにTabで移ると、その色の縁は、もっと明るい色になり、太くなる。縁の画素は、OSによって隣の色と少し混ざるので、明るさの範囲で確かめる。
 #[test]
-fn history_color_focused_with_the_keyboard_has_a_dark_edge() {
+fn history_color_focused_with_the_keyboard_has_a_light_edge() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_history(&dir, &["#804020"]);
     press_button(&mut runner, TEXT_COLOR);
     let (_, color) = history_colors(&runner).remove(0);
     let edge = (color.left + 0.5, color.center().1);
-    let light = painted_color(&mut runner, edge);
-    assert!(light.iter().all(|&channel| channel > 150), "{light:?}");
+    let panel = panel_area(&runner).unwrap();
+    let background = painted_color(&mut runner, (panel.left + 4., panel.center().1));
+    let dim = painted_color(&mut runner, edge);
+    let (darkest, lightest) = (dim.iter().min().unwrap(), dim.iter().max().unwrap());
+    assert!(lightest - darkest < 16, "{dim:?}");
+    assert!(
+        dim.iter()
+            .zip(background)
+            .all(|(edge, panel)| u16::from(*edge) >= u16::from(panel) + 20),
+        "{dim:?} {background:?}"
+    );
     let hex = input(&runner, HEX).area;
     click_into_field(&mut runner, hex.center());
     runner.run_in(|| {
@@ -353,7 +362,13 @@ fn history_color_focused_with_the_keyboard_has_a_dark_edge() {
 
     let inside = (color.left + 1.5, color.center().1);
     for point in [edge, inside] {
-        let dark = painted_color(&mut runner, point);
-        assert!(dark.iter().all(|&channel| channel < 110), "{dark:?}");
+        let light = painted_color(&mut runner, point);
+        assert!(
+            light
+                .iter()
+                .zip(dim)
+                .all(|(light, dim)| u16::from(*light) >= u16::from(dim) + 60),
+            "{light:?} {dim:?}"
+        );
     }
 }

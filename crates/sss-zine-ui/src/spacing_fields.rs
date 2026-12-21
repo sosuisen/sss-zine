@@ -4,7 +4,7 @@ use sss_zine_core::TextSelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_document::{LetterSpacing, LineHeight, ObjectId};
 
-use crate::text_target::TextTarget;
+use crate::{text_target::TextTarget, theme::input_colors};
 
 const FIELD_WIDTH: f32 = 40.;
 
@@ -100,6 +100,7 @@ impl Component for SpacingField {
                     .on_pre_key_down(is_field_key)
                     .theme_layout(crate::size_field::small_input_layout())
                     .enabled(target.is_some())
+                    .theme_colors(input_colors(target.is_some()))
                     .maybe(kind == SpacingKind::LineHeight, |el| {
                         el.placeholder(t!("auto"))
                     })

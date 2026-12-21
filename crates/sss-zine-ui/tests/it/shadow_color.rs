@@ -76,20 +76,29 @@ fn swatch_is_left_of_the_code_field_in_the_shadow_color() {
     assert_eq!(painted_color(&mut runner, swatch.center()), RED);
 }
 
-// 影がオフの間、影の色の見本のボタンは使えず、影の色より薄く描かれる。押しても、色を選ぶ部品は開かない。影をオンにすると、見本は使えるようになる。
+// 影がオフの間、影の色の見本のボタンは使えず、影の色より薄く描かれる。薄い色は、影の色と暗いダイアログの背景の間の色である。押しても、色を選ぶ部品は開かない。影をオンにすると、見本は使えるようになる。
 #[test]
 fn swatch_is_pale_and_opens_no_picker_while_the_shadow_is_off() {
     let dir = TempDir::new().unwrap();
     let (mut runner, _) = show_one(&dir);
     let swatch = swatch(&runner);
     assert!(is_swatch_disabled(&runner));
+    let dialog = dialog_area(&runner);
+    let background = painted_color(&mut runner, (dialog.left + 4., dialog.center().1));
     let painted = painted_color(&mut runner, swatch.center());
     assert!(
         painted
             .iter()
             .zip(GREY)
-            .all(|(pale, full)| *pale > full + 30),
+            .all(|(pale, full)| *pale + 30 < full),
         "{painted:?}"
+    );
+    assert!(
+        painted
+            .iter()
+            .zip(background)
+            .all(|(pale, dialog)| *pale > dialog),
+        "{painted:?} {background:?}"
     );
 
     click(&mut runner, swatch.center());

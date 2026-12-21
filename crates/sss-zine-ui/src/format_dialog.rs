@@ -18,14 +18,12 @@ use crate::{
     spacing_fields::{SpacingField, SpacingKind, SpacingValue},
     text_color_field::TextColorField,
     text_target::TextTarget,
+    theme::colors,
 };
 
 const WIDTH: f32 = 264.;
 const ICON_CHOICE_SIZE: f32 = 22.;
 const ICON_SIZE: f32 = 14.;
-pub(crate) const SELECTED_COLOR: (u8, u8, u8) = (0, 120, 255);
-pub(crate) const IDLE_COLOR: (u8, u8, u8) = (235, 235, 235);
-pub(crate) const DISABLED_TEXT_COLOR: (u8, u8, u8) = (170, 170, 170);
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct SelectedFormat {
@@ -414,6 +412,27 @@ fn align_row(
         )
 }
 
+fn choice_colors(state: Option<bool>) -> (Color, Color) {
+    let colors = colors();
+    match state {
+        None => (colors.surface_tertiary, colors.text_placeholder),
+        Some(true) => (colors.active, colors.text_inverse),
+        Some(false) => (colors.surface_tertiary, colors.text_primary),
+    }
+}
+
+fn choice_border(focus: AccessibilityId) -> Border {
+    let colors = colors();
+    Border::new()
+        .fill(if focus.is_focused() {
+            colors.border_focus
+        } else {
+            colors.border
+        })
+        .width(1.)
+        .alignment(BorderAlignment::Inner)
+}
+
 fn icon_choice(
     (shown, name, tip): (Icon, String, String),
     (role, focus): (AccessibilityRole, AccessibilityId),
@@ -422,11 +441,7 @@ fn icon_choice(
 ) -> TooltipContainer {
     let is_enabled = state.is_some();
     let is_chosen = state == Some(true);
-    let (background, color) = match (is_enabled, is_chosen) {
-        (false, _) => (IDLE_COLOR, DISABLED_TEXT_COLOR),
-        (true, true) => (SELECTED_COLOR, (255, 255, 255)),
-        (true, false) => (IDLE_COLOR, (0, 0, 0)),
-    };
+    let (background, color) = choice_colors(state);
     let control = rect()
         .a11y_id(focus)
         .a11y_role(role)
@@ -439,16 +454,7 @@ fn icon_choice(
         .center()
         .corner_radius(4.)
         .background(background)
-        .border(
-            Border::new()
-                .fill(if focus.is_focused() {
-                    SELECTED_COLOR
-                } else {
-                    (190, 190, 190)
-                })
-                .width(1.)
-                .alignment(BorderAlignment::Inner),
-        )
+        .border(choice_border(focus))
         .maybe(is_enabled, |el| {
             el.on_press(move |_| {
                 focus.request_focus();
@@ -468,11 +474,7 @@ pub(crate) fn choice(
     let name: String = name.into();
     let is_enabled = state.is_some();
     let is_chosen = state == Some(true);
-    let (background, color) = match (is_enabled, is_chosen) {
-        (false, _) => (IDLE_COLOR, DISABLED_TEXT_COLOR),
-        (true, true) => (SELECTED_COLOR, (255, 255, 255)),
-        (true, false) => (IDLE_COLOR, (0, 0, 0)),
-    };
+    let (background, color) = choice_colors(state);
     rect()
         .a11y_id(focus)
         .a11y_role(role)
@@ -484,16 +486,7 @@ pub(crate) fn choice(
         .corner_radius(4.)
         .background(background)
         .color(color)
-        .border(
-            Border::new()
-                .fill(if focus.is_focused() {
-                    SELECTED_COLOR
-                } else {
-                    (190, 190, 190)
-                })
-                .width(1.)
-                .alignment(BorderAlignment::Inner),
-        )
+        .border(choice_border(focus))
         .maybe(is_enabled, |el| {
             el.on_press(move |_| {
                 focus.request_focus();

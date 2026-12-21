@@ -600,9 +600,9 @@ fn list_area(runner: &TestingRunner) -> Area {
         .expect("missing the font list")
 }
 
-// 開いた一覧の下の端のすぐ外の1pxの行に、灰色（128,128,128）の枠の線が描かれる。線の内側の画素は一覧の白い背景で、線の2px下の画素は、線の灰色と違う色である。一覧の下の端は画素の境にあるので、線はぼけずに、その行にちょうど描かれる。
+// 開いた一覧の下の端のすぐ外の1pxの行に、灰色（110,110,110）の枠の線が描かれる。線の内側の画素は一覧の背景の色（70,70,70）で、線の2px下の画素は、線の灰色と違う色である。一覧の下の端は画素の境にあるので、線はぼけずに、その行にちょうど描かれる。
 #[test]
-fn open_list_has_a_grey_border_below_its_white_background() {
+fn open_list_has_a_grey_border_below_its_background() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
     add_sample_text(&mut runner);
@@ -616,9 +616,9 @@ fn open_list_has_a_grey_border_below_its_white_background() {
     let edge = painted_color(&mut runner, (x, bottom));
     let outside = painted_color(&mut runner, (x, bottom + 2.));
 
-    assert_eq!(inside, [255, 255, 255]);
-    assert_eq!(edge, [128, 128, 128]);
-    assert_ne!(outside, [128, 128, 128]);
+    assert_eq!(inside, LIST_COLOR);
+    assert_eq!(edge, BORDER_COLOR);
+    assert_ne!(outside, BORDER_COLOR);
 }
 
 // 表示の倍率が125%でも、開いた一覧の左の端と下の端は、画面の画素の境にある。枠の線はぼけない。計算の誤差として、0.01pxまでのずれは許す。一覧の左の端は、境に寄せても、メニューの左の端から2px以内にある。
@@ -641,13 +641,14 @@ fn is_on_a_pixel_border(position: f32) -> bool {
     (position - position.round()).abs() < 0.01
 }
 
-// 書式のダイアログのフォントのメニューは、濃い灰色のボタンで、フォントの名前を白い文字で描く。白いダイアログの黒い文字の色は、使わない。
+// 書式のダイアログのフォントのメニューは、ダイアログの背景より明るい灰色のボタンで、フォントの名前を白い文字で描く。黒い文字の色は、使わない。
 #[test]
-fn font_menu_draws_its_name_in_white_on_its_dark_button() {
+fn font_menu_is_brighter_than_the_dialog_and_draws_its_name_in_white() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
     add_sample_text(&mut runner);
     let area = menu(&runner).area;
+    let dialog = dialog_area(&runner);
     let picture = image::load_from_memory(runner.render().as_bytes())
         .unwrap()
         .to_rgb8();
@@ -657,7 +658,20 @@ fn font_menu_draws_its_name_in_white_on_its_dark_button() {
         .map(|(x, y)| picture.get_pixel(x, y).0)
         .collect();
 
-    assert!(pixels.contains(&[90, 90, 90]));
+    let dialog_color = picture
+        .get_pixel(dialog.left as u32 + 4, dialog.center().1 as u32)
+        .0;
+    let button_color = picture
+        .get_pixel(area.left as u32 + 3, area.center().1 as u32)
+        .0;
+    assert!(
+        button_color
+            .iter()
+            .zip(dialog_color)
+            .all(|(button, dialog)| *button > dialog),
+        "{button_color:?} {dialog_color:?}"
+    );
+    assert!(pixels.contains(&button_color));
     assert!(
         pixels
             .iter()
@@ -673,7 +687,8 @@ fn font_menu_draws_its_name_in_white_on_its_dark_button() {
 const TITLE: &str = "文字の書式";
 const APP_SETTINGS: &str = "アプリの設定";
 const LAST_FONT: &str = "Sample 30";
-const WHITE: [u8; 3] = [255, 255, 255];
+const LIST_COLOR: [u8; 3] = [70, 70, 70];
+const BORDER_COLOR: [u8; 3] = [110, 110, 110];
 
 fn thirty_fonts() -> FontFamilies {
     FontFamilies::new((1..=30).map(|number| format!("Sample {number:02}")))
@@ -722,13 +737,13 @@ fn open_list_is_shortened_to_end_inside_a_low_window() {
     assert!(list.bottom() > window.1 - 16., "{list:?}");
     assert_eq!(
         painted_color(&mut runner, (list.left + 2., list.bottom() - 2.)),
-        WHITE
+        LIST_COLOR
     );
     choose_the_last_font_by_the_wheel(&mut runner, list);
     assert_eq!(menu(&runner).shown, LAST_FONT);
 }
 
-// ダイアログを下へ動かして、メニューがウィンドウの下の端の近くにあるときは、開いた一覧は、メニューの上に出る。一覧は、ウィンドウの中にあり、ダイアログの上の端より上の部分も、白い背景で描かれる。ホイールで回すと、最後のフォントが一覧の中に出て、選べる。
+// ダイアログを下へ動かして、メニューがウィンドウの下の端の近くにあるときは、開いた一覧は、メニューの上に出る。一覧は、ウィンドウの中にあり、ダイアログの上の端より上の部分も、一覧の背景の色で描かれる。ホイールで回すと、最後のフォントが一覧の中に出て、選べる。
 #[test]
 fn open_list_goes_above_the_menu_near_the_bottom_of_the_window() {
     let dir = TempDir::new().unwrap();
@@ -751,7 +766,7 @@ fn open_list_goes_above_the_menu_near_the_bottom_of_the_window() {
     assert!(list.top < title.top, "{list:?} {title:?}");
     assert_eq!(
         painted_color(&mut runner, (list.left + 2., title.top - 20.)),
-        WHITE
+        LIST_COLOR
     );
     choose_the_last_font_by_the_wheel(&mut runner, list);
     assert_eq!(menu(&runner).shown, LAST_FONT);
@@ -842,7 +857,7 @@ fn list_opened_above_the_dialog_is_drawn_and_pressed_outside_it() {
         f32::midpoint(row.area.right(), list.right()),
         row.area.center().1,
     );
-    assert_eq!(painted_color(&mut runner, at), WHITE);
+    assert_eq!(painted_color(&mut runner, at), LIST_COLOR);
     click(&mut runner, row.area.center());
     runner.sync_and_update();
     assert_eq!(shown_font_families(&runner), [["Mono Sample"]]);

@@ -7,8 +7,8 @@ use sss_zine_document::{ObjectId, RgbColor, ShadowBlur, ShadowOffset, TextShadow
 use crate::{
     color_code::small_color_code_field,
     color_swatch::{color_picker, color_swatch, inactive_swatch},
-    format_dialog::DISABLED_TEXT_COLOR,
     text_target::TextTarget,
+    theme::{colors, input_colors},
 };
 
 const NAME_WIDTH: f32 = 56.;
@@ -73,7 +73,7 @@ impl Component for ShadowFields {
 
         rect()
             .spacing(6.)
-            .maybe(!enabled, |el| el.color(DISABLED_TEXT_COLOR))
+            .maybe(!enabled, |el| el.color(colors().text_placeholder))
             .child(percent_field(
                 (t!("shadow-x"), t!("x-offset")),
                 x,
@@ -145,6 +145,7 @@ fn percent_field<T: 'static>(
             Input::new(setter)
                 .a11y_id(focus)
                 .enabled(enabled)
+                .theme_colors(input_colors(enabled))
                 .on_pre_key_down(is_field_key)
                 .theme_layout(crate::size_field::small_input_layout())
                 .on_submit(move |_| focus.request_unfocus())

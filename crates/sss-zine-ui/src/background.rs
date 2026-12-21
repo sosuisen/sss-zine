@@ -7,7 +7,8 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_document::Sheet;
 
 use crate::{
-    CONTROL_BORDER_COLOR, FileDialogs,
+    FileDialogs,
+    color_swatch::{SWATCH_CORNER_RADIUS, swatch_edge},
     icon_button::{Icon, IconButton},
     language::color_picker_texts,
     object_panel::PanelState,
@@ -24,13 +25,8 @@ pub(crate) fn background_picker(
     rect()
         .a11y_role(AccessibilityRole::Group)
         .a11y_alt(t!("background-picker"))
-        .corner_radius(4.)
-        .border(
-            Border::new()
-                .fill(CONTROL_BORDER_COLOR)
-                .width(1.)
-                .alignment(BorderAlignment::Outer),
-        )
+        .corner_radius(SWATCH_CORNER_RADIUS)
+        .border(swatch_edge())
         .child(ColorPanel::new(value, color_picker_texts(), on_change).key(is_asking))
 }
 

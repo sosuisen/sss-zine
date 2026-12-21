@@ -1,13 +1,12 @@
 use freya::prelude::*;
 
 use crate::{
-    format_dialog::SELECTED_COLOR,
     icon_button::{Icon, icon},
+    theme::colors,
 };
 
 const BOX_SIZE: f32 = 11.;
 const MARK_SIZE: f32 = 9.;
-const DISABLED_COLOR: (u8, u8, u8) = (140, 140, 140);
 
 pub(crate) struct CheckBox {
     pub(crate) name: String,
@@ -23,10 +22,11 @@ pub(crate) fn check_box(check: CheckBox, on_press: impl Fn() + 'static) -> Rect 
         is_on,
         is_enabled,
     } = check;
+    let colors = colors();
     let fill = match (is_enabled, is_on) {
-        (true, true) => SELECTED_COLOR,
-        (false, true) => DISABLED_COLOR,
-        (_, false) => (255, 255, 255),
+        (true, true) => colors.active,
+        (false, true) => colors.text_placeholder,
+        (_, false) => Color::TRANSPARENT,
     };
     let mark_box = rect()
         .width(Size::px(BOX_SIZE))
@@ -36,11 +36,11 @@ pub(crate) fn check_box(check: CheckBox, on_press: impl Fn() + 'static) -> Rect 
         .background(fill)
         .border(
             Border::new()
-                .fill(if is_on { fill } else { DISABLED_COLOR })
+                .fill(if is_on { fill } else { colors.border })
                 .width(1.)
                 .alignment(BorderAlignment::Inner),
         )
-        .maybe_child(is_on.then(|| icon(Icon::Check, MARK_SIZE).color((255, 255, 255))));
+        .maybe_child(is_on.then(|| icon(Icon::Check, MARK_SIZE).color(colors.text_inverse)));
     rect()
         .a11y_id(focus)
         .a11y_role(AccessibilityRole::CheckBox)
@@ -56,7 +56,7 @@ pub(crate) fn check_box(check: CheckBox, on_press: impl Fn() + 'static) -> Rect 
         .border(
             Border::new()
                 .fill(if focus.is_focused() {
-                    Color::from(SELECTED_COLOR)
+                    colors.border_focus
                 } else {
                     Color::TRANSPARENT
                 })
@@ -72,7 +72,7 @@ pub(crate) fn check_box(check: CheckBox, on_press: impl Fn() + 'static) -> Rect 
         .child(mark_box)
         .child(
             label()
-                .maybe(!is_enabled, |el| el.color(DISABLED_COLOR))
+                .maybe(!is_enabled, |el| el.color(colors.text_placeholder))
                 .text(name),
         )
 }

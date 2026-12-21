@@ -316,17 +316,17 @@ fn folders_have_a_mark_at_the_right_end_of_their_rows() {
     assert_mark_at_the_right_end(inner, &runner, "round");
 }
 
-fn wait_for_a_dark_color(runner: &mut TestingRunner, at: (f32, f32)) -> [u8; 3] {
-    let is_dark = |color: [u8; 3]| color.iter().all(|&value| value < 128);
-    wait_until(runner, &format!("a dark color at {at:?}"), |runner| {
-        is_dark(painted_color(runner, at))
+fn wait_for_a_light_color(runner: &mut TestingRunner, at: (f32, f32)) -> [u8; 3] {
+    let is_light = |color: [u8; 3]| color.iter().all(|&value| value > 128);
+    wait_until(runner, &format!("a light color at {at:?}"), |runner| {
+        is_light(painted_color(runner, at))
     });
     painted_color(runner, at)
 }
 
-// フォルダーのアイコンは、メニューの文字と同じ暗い色で描かれ、メニューの明るい背景の上で見える。
+// フォルダーのアイコンは、メニューの文字と同じ明るい色で描かれ、メニューの暗い背景の上で見える。
 #[test]
-fn mark_of_a_folder_is_painted_in_a_dark_color_on_the_light_menu() {
+fn mark_of_a_folder_is_painted_in_a_light_color_on_the_dark_menu() {
     let dir = TempDir::new().unwrap();
     put(dir.path(), "shapes/circle.wasm", b"sample");
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
@@ -334,12 +334,12 @@ fn mark_of_a_folder_is_painted_in_a_dark_color_on_the_light_menu() {
     let mark = labelled_areas(&runner, OPENS_A_SUBMENU)[0];
     let row = row_of(&runner, "shapes");
 
-    let painted = wait_for_a_dark_color(&mut runner, mark.center());
+    let painted = wait_for_a_light_color(&mut runner, mark.center());
 
     let background = painted_color(&mut runner, (row.left + 3., row.center().1));
-    assert!(painted.iter().all(|&value| value < 128), "{painted:?}");
+    assert!(painted.iter().all(|&value| value > 128), "{painted:?}");
     assert!(
-        background.iter().all(|&value| value > 200),
+        background.iter().all(|&value| value < 100),
         "{background:?}"
     );
 }
@@ -387,7 +387,7 @@ fn assert_nothing_is_painted_right_of_the_marks(names: [&str; 2]) {
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
     open_menu(&mut runner);
     let mark = labelled_areas(&runner, OPENS_A_SUBMENU)[0];
-    wait_for_a_dark_color(&mut runner, mark.center());
+    wait_for_a_light_color(&mut runner, mark.center());
 
     for name in names {
         let colors = colors_right_of_the_mark(&mut runner, name);
