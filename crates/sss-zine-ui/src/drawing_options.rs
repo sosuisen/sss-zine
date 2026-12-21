@@ -290,7 +290,8 @@ fn choice(items: &[ChoiceItem], value: &Value, sender: &ValueSender, language: &
     });
     ScrollView::new()
         .width(Size::fill())
-        .height(Size::px(ROW_HEIGHT * items.len().min(SHOWN_ROWS) as f32))
+        .height(Size::Inner)
+        .max_height(Size::px(ROW_HEIGHT * SHOWN_ROWS as f32))
         .children(rows)
 }
 
