@@ -196,3 +196,11 @@ fn word_after_an_opening_bracket_and_a_space_moves_whole_when_both_do_not_fit() 
 
     assert_eq!(lines, [(0, 2), (2, 8)]);
 }
+
+// 空白のあとの「〜」は、行の頭に置いてよい。「タイトル 〜サブタイトル〜」は、空白のあとで折り返す。
+#[test]
+fn wave_dash_after_a_space_starts_a_line() {
+    let (lines, _) = lines_and_spans(&text_in(100, "タイトル 〜サブタイトル〜"));
+
+    assert_eq!(lines, [(0, 5), (5, 10), (10, 13)]);
+}
