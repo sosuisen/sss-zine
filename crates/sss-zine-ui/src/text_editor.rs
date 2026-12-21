@@ -276,6 +276,8 @@ impl TextEditing {
     pub(crate) fn release(&self) {
         let mut pressed = self.pressed;
         pressed.set_if_modified(None);
+        let mut editable = self.editable;
+        editable.process_event(EditableEvent::Release);
     }
 
     fn on_ime_preedit(&self, event: &ImePreeditEventData) {
