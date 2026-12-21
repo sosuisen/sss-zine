@@ -7,7 +7,9 @@ use tempfile::TempDir;
 use super::color_history::{focused_name, saved_history};
 use super::color_panel::{button_area, panel_area};
 use super::drawing_menu::{PROBE, PROBE_NAME, open_menu, press, put};
-use super::format_dialog::{drag, is_dialog_shown, open_size_dialog, press_escape, show_with_text};
+use super::format_dialog::{
+    drag, is_dialog_shown, open_size_dialog, press_choice, press_escape, show_with_text,
+};
 use super::format_shadow::input;
 use super::saving::FakeDialog;
 use super::selection::frame_areas;
@@ -26,6 +28,7 @@ const TEXT_COLOR: &str = "文字の色";
 const TEXT_COLOR_CODE: &str = "文字の色のコード";
 const HANDLE: &str = "ハンドル";
 const FORMAT_TITLE: &str = "文字の書式";
+const SHADOW: &str = "影";
 const SHADOW_COLOR: &str = "影の色";
 const SHADOW_COLOR_CODE: &str = "影の色のコード";
 const DRAWING_COLOR: &str = "Fill";
@@ -336,11 +339,12 @@ fn swatch_shows_the_color_under_the_pointer_while_the_eyedropper_picks() {
     assert_eq!(painted_color(&mut runner, swatch), BLACK);
 }
 
-// 影の色のパネルのスポイトで色を取る間、ポインターを赤い画像の上に動かしても、文字の色の見本は黒のままである。影の色の見本だけが赤く描かれる。
+// 影をオンにして、影の色のパネルのスポイトで色を取る間、ポインターを赤い画像の上に動かしても、文字の色の見本は黒のままである。影の色の見本だけが赤く描かれる。
 #[test]
 fn only_the_swatch_of_the_open_panel_shows_the_color_under_the_pointer() {
     let dir = TempDir::new().unwrap();
     let (mut runner, red) = show_with_a_red_image_and_a_text(&dir);
+    press_choice(&mut runner, SHADOW);
     open_panel(&mut runner, SHADOW_COLOR);
     let other = button_area(&runner, TEXT_COLOR).center();
     assert_uncovered_by_the_panel(&runner, other);
@@ -485,11 +489,12 @@ fn eyedropper_button_is_disabled_before_the_sheet_is_made() {
     assert!(panel_area(&runner).is_some());
 }
 
-// 影の色のパネルのスポイトで台紙の赤い画像を押すと、影の色が赤になる。文字の色は変わらない。
+// 影をオンにして、影の色のパネルのスポイトで台紙の赤い画像を押すと、影の色が赤になる。文字の色は変わらない。
 #[test]
 fn eyedropper_of_the_shadow_color_takes_the_color_for_the_shadow() {
     let dir = TempDir::new().unwrap();
     let (mut runner, red) = show_with_a_red_image_and_a_text(&dir);
+    press_choice(&mut runner, SHADOW);
     open_panel(&mut runner, SHADOW_COLOR);
 
     pick_at(&mut runner, red);
@@ -621,7 +626,7 @@ fn blank_edge_of_the_dialog_over_the_sheet_gives_no_color() {
     let swatch = button_area(&runner, TEXT_COLOR).center();
     let dialog = dialog_areas(&runner)[0];
     let sheet = sheet_area(&runner);
-    let edge = (dialog.left + 3., sheet.center().1);
+    let edge = (dialog.left + 3., dialog.bottom() - 20.);
     assert!(sheet.contains(edge) && dialog.contains(edge), "{edge:?}");
 
     move_to(&mut runner, edge);
