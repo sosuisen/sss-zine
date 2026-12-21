@@ -801,12 +801,28 @@ fn with_plugin_in_a_tall_window(dir: &TempDir, plugin: &[u8]) -> TestingRunner {
     runner
 }
 
-fn ranges(runner: &TestingRunner) -> Vec<String> {
-    runner.find_many(|_, element| {
-        Label::try_downcast(element)
-            .filter(|label| label.text.contains(" – "))
-            .map(|label| label.text.to_string())
+fn named_ranges(runner: &TestingRunner) -> Vec<(String, Area)> {
+    runner.find_many(|node, element| {
+        Paragraph::try_downcast(element)
+            .map(|paragraph| {
+                paragraph
+                    .spans
+                    .iter()
+                    .map(|span| span.text.to_string())
+                    .collect::<String>()
+            })
+            .filter(|text| text.contains(" – "))
+            .map(|text| (text, area_of(&node)))
     })
+}
+
+fn named_range(runner: &TestingRunner, name: &str, range: &str) -> Area {
+    let text = format!("{name}   {range}");
+    named_ranges(runner)
+        .into_iter()
+        .find(|(shown, _)| *shown == text)
+        .unwrap_or_else(|| panic!("missing the text: {text}"))
+        .1
 }
 
 fn shown_label(runner: &TestingRunner, text: &str) -> Area {
@@ -817,21 +833,20 @@ fn overlaps_vertically(one: Area, other: Area) -> bool {
     one.top < other.bottom() && other.top < one.bottom()
 }
 
-// 整数と小数のフィールドは、1行である。ラベル、最小値と最大値の範囲、入力欄が、この順に左から、同じ行に、ダイアログの幅に収まって出る。入力欄の右の端は、どのフィールドでも同じである。
+// 整数と小数のフィールドは、1行である。ラベルのすぐ後ろに最小値と最大値の範囲が続き、入力欄がその右の同じ行に、ダイアログの幅に収まって出る。入力欄の右の端は、どのフィールドでも同じである。
 #[test]
-fn number_field_is_one_row_of_its_label_its_range_and_its_input_inside_the_dialog() {
+fn number_field_is_one_row_of_its_label_with_its_range_and_its_input_inside_the_dialog() {
     let dir = TempDir::new().unwrap();
     let runner = with_plugin_in_a_tall_window(&dir, PROBE);
 
     let options = options_dialog(&runner).unwrap();
     let rights = [("POINTS", "3 – 20"), ("Ratio", "0.1 – 1")].map(|(name, range)| {
-        let (label, shown) = (shown_label(&runner, name), shown_label(&runner, range));
+        let shown = named_range(&runner, name, range);
         let entry = input(&runner, name).area;
-        assert!(options.left <= label.left, "{options:?} {label:?}");
-        assert!(label.right() <= shown.left, "{label:?} {shown:?}");
+        assert!(options.left <= shown.left, "{options:?} {shown:?}");
         assert!(shown.right() <= entry.left, "{shown:?} {entry:?}");
-        assert!(overlaps_vertically(label, shown), "{label:?} {shown:?}");
-        assert!(overlaps_vertically(label, entry), "{label:?} {entry:?}");
+        assert!(shown.height <= entry.height, "{shown:?} {entry:?}");
+        assert!(overlaps_vertically(shown, entry), "{shown:?} {entry:?}");
         assert!(entry.right() <= options.right(), "{options:?} {entry:?}");
         entry.right()
     });
@@ -863,9 +878,12 @@ fn only_number_fields_show_a_range() {
 
     let runner = with_plugin_in_a_tall_window(&dir, PROBE);
 
-    let mut shown = ranges(&runner);
+    let mut shown: Vec<String> = named_ranges(&runner)
+        .into_iter()
+        .map(|(text, _)| text)
+        .collect();
     shown.sort();
-    assert_eq!(shown, ["0.1 – 1", "3 – 20"]);
+    assert_eq!(shown, ["POINTS   3 – 20", "Ratio   0.1 – 1"]);
 }
 
 // colorのフィールドでは、色の見本のボタンが、ラベルの右の同じ行に、ダイアログの幅に収まって出る。
@@ -882,24 +900,21 @@ fn swatch_of_a_color_field_is_right_of_its_label_in_the_same_row() {
     assert!(swatch.right() <= options.right(), "{options:?} {swatch:?}");
 }
 
-// 長いラベルは折り返し、いちばん広い整数の範囲も、ラベルの右に1行で出る。入力欄は、範囲の右の同じ行にあり、ダイアログの幅に収まる。
+// 長いラベルは、いちばん広い整数の範囲と一緒に折り返す。入力欄は、その右の同じ行にあり、ダイアログの幅に収まる。
 #[test]
-fn long_label_wraps_and_leaves_the_widest_range_and_the_input_inside_the_dialog() {
+fn long_label_wraps_with_the_widest_range_and_leaves_the_input_inside_the_dialog() {
     let dir = TempDir::new().unwrap();
 
     let runner = with_plugin_in_a_tall_window(&dir, WIDE);
 
     let options = options_dialog(&runner).unwrap();
-    let (label, shown) = (
-        shown_label(&runner, WIDE_LABEL),
-        shown_label(&runner, WIDEST_RANGE),
-    );
-    assert!(options.left <= label.left, "{options:?} {label:?}");
-    assert!(label.right() <= shown.left, "{label:?} {shown:?}");
-    assert!(label.height > shown.height * 1.5, "{label:?} {shown:?}");
+    let shown = named_range(&runner, WIDE_LABEL, WIDEST_RANGE);
     let entry = input(&runner, WIDE_LABEL).area;
-    assert!(shown.right() <= entry.left, "{entry:?} {shown:?}");
-    assert!(overlaps_vertically(label, entry), "{label:?} {entry:?}");
+    assert!(options.left <= shown.left, "{options:?} {shown:?}");
+    assert!(shown.height > entry.height * 2., "{shown:?} {entry:?}");
+    assert!(shown.height < entry.height * 5., "{shown:?} {entry:?}");
+    assert!(shown.right() <= entry.left, "{shown:?} {entry:?}");
+    assert!(overlaps_vertically(shown, entry), "{shown:?} {entry:?}");
     assert!(
         options.left <= entry.left && entry.right() <= options.right(),
         "{entry:?}"
