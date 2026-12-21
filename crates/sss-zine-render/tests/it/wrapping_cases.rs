@@ -115,3 +115,11 @@ fn full_stop_after_a_space_does_not_start_a_line() {
 
     assert_eq!(lines, [(0, 3), (3, 6)]);
 }
+
+// 空白の前の開くかっこも、行の末尾に置かない。かっこは、空白のあとの字と一緒に次の行へ送る。
+#[test]
+fn opening_bracket_before_a_space_does_not_end_a_line() {
+    let (lines, _) = lines_and_spans(&text_in(70, "ああ「 あ"));
+
+    assert_eq!(lines, [(0, 2), (2, 5)]);
+}
