@@ -449,7 +449,7 @@ fn with_global_keys_and_hover(element: Rect, view: SheetViewState) -> Rect {
     element
         .on_global_key_down(move |event: Event<KeyboardEventData>| view.on_key_down(&event))
         .on_global_key_up(move |event: Event<KeyboardEventData>| view.on_key_up(&event))
-        .on_global_file_hover(move |_| is_file_over.set(true))
+        .on_global_file_hover(move |_| is_file_over.set(!view.moves.is_modal))
         .on_global_file_hover_cancelled(move |_| is_file_over.set(false))
 }
 
