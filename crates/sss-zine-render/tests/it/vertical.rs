@@ -242,3 +242,9 @@ fn selection_and_underline_cover_every_glyph_of_a_cluster_in_a_column() {
         "{underlines:?}"
     );
 }
+
+// 縦書きで、1つの字の2つの字形の間では、列を分けない。単独の「ำ」の2つの字形は7.28pxずつで、高さ10pxの枠では2つ目が入らないが、字をまとめて1つの列に置く。
+#[test]
+fn column_does_not_break_between_the_glyphs_of_one_character() {
+    assert_eq!(columns_of(10, "\u{0E33}"), [(0, 1)]);
+}
