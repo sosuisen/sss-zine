@@ -128,6 +128,15 @@ fn line_that_wraps_without_kinsoku_is_not_widened() {
     assert_spans(&spans[..3], &[(0., 20.), (20., 40.), (40., 60.)]);
 }
 
+// 英語の単語が、あとに付く記号と一緒に次の行へ送られるのは、禁則の追い出しではなく、単語の折り返しである。その行は、広げない。幅91pxの枠の「aa aa bbb-cc」では、1行目の2つ目の単語は動かない。
+#[test]
+fn line_that_wraps_before_an_english_word_with_a_mark_is_not_widened() {
+    let (lines, spans) = lines_and_spans(&text_in(91, "aa aa bbb-cc"));
+
+    assert_eq!(lines[0], (0, 6));
+    assert_spans(&spans[3..5], &[(27.72, 38.68), (38.68, 49.64)]);
+}
+
 // 追い出しで広げた行は、右揃えでも中央揃えでも両端揃えでも、左揃えと同じ位置に並ぶ。
 #[test]
 fn widened_line_fills_the_width_in_every_alignment() {
