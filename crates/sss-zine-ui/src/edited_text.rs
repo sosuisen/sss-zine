@@ -205,7 +205,8 @@ impl ElementExt for EditedText {
         let caret = self.marks.caret.filter(|_| !is_selecting);
         if let Some(bar) = caret.and_then(|caret| geometry.caret_bar(caret)) {
             let bar = if geometry.is_vertical() {
-                (bar.0, bar.1 - thickness / 2., bar.2, bar.3 - thickness / 2.)
+                let top = bar.1 - thickness / 2.;
+                (bar.0, top, bar.2, top)
             } else {
                 bar
             };
