@@ -370,9 +370,9 @@ Enterと、フォーカスが外れることと、「閉じる」が1フレー�
 | --- | --- | --- |
 | 「選択」を押す | `BackgroundImagePressed` | 背景画像のファイルを尋ねる画面のエフェクト（`AskBackgroundImagePath`）を返す。尋ねている間を、`Model::is_asking_background_image`で持つ。描き手の操作に数えるので、背景画像の失敗は消える。 |
 | ファイルが選ばれる | `BackgroundImagePathChosen` | そのファイルを読むファイルのエフェクト（`ReadBackgroundImage`）を返す。 |
-| 「台紙」の行にファイルをドロップする | `BackgroundImageDropped` | ファイルが1つなら、そのファイルを読むファイルのエフェクト（`ReadBackgroundImage`）を返し、中身が届くのを待つ。待っている間は、「選択」を押した後と同じく、`Model::is_asking_background_image`が真になる。画面のエフェクトは返さない。描き手の操作には数えないので、失敗は消えない。 |
+| 「台紙」の行にファイルをドロップする | `BackgroundImageDropped` | ファイルが1つなら、そのファイルを読むファイルのエフェクト（`ReadBackgroundImage`）を返し、中身が届くのを待つ。待っている間は、「選択」を押した後と同じく、`Model::is_asking_background_image`が真になる。画面のエフェクトは返さない。ドロップした時点では、描き手の操作に数えないので、失敗は消えない。 |
 | ファイルを尋ねるダイアログが取り消される | `BackgroundImageCancelled` | 尋ねている間を終える。ほかは何も変えない。 |
-| ファイルの中身が届く | `BackgroundImageRead` | 尋ねている間を終える。PNGかJPEGなら、デコードして、置き方を選ぶのを待つ画像として持つ（`Model::pending_background_image`）。台紙は変えない。読めなかったとき、またはPNGでもJPEGでもないときは、失敗を持つだけである（`Model::has_background_image_failed`）。背景画像は前のままである。ドロップされたファイル（`BackgroundImageDropped`）のときは、失敗も持たない。持っていた失敗も、変えない。 |
+| ファイルの中身が届く | `BackgroundImageRead` | 尋ねている間を終える。PNGかJPEGなら、デコードして、置き方を選ぶのを待つ画像として持つ（`Model::pending_background_image`）。台紙は変えない。読めなかったとき、またはPNGでもJPEGでもないときは、失敗を持つだけである（`Model::has_background_image_failed`）。背景画像は前のままである。ドロップされたファイル（`BackgroundImageDropped`）のときは、失敗も持たない。持っていた失敗も、変えない。ドロップされたファイルがPNGかJPEGなら、描き手の操作に数え、持っていた失敗を消す。 |
 | 置き方が選ばれる | `BackgroundImagePlaced` | 待っている画像を、台紙の背景画像にする。前の背景画像は置き換わる。選びは、等倍、フィット、台紙を画像に合わせる、の3つである。台紙を画像に合わせるときは、台紙のサイズも画像のピクセルの大きさにして、前回のサイズとして設定のファイルに書くファイルのエフェクト（`WriteSettings`）を返す。置き方は、等倍とフィットのどちらかを、背景画像と一緒に持つ（`BackgroundPlacement`）。台紙を画像に合わせたときは、等倍である。描き手の操作に数えるので、「保存できませんでした」などの失敗は消える。 |
 | 置き方の選びが取り消される | `BackgroundImageChoiceCancelled` | 待っている画像を捨てる。背景画像は前のままである。 |
 | 「外す」を押す | `BackgroundImageRemoved` | 台紙の背景画像を取り除く。描き手の操作に数えるので、失敗は消える。 |
