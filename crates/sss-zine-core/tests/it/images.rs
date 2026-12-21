@@ -70,9 +70,9 @@ pub(super) fn drop_at(model: &mut Model, file: &ImageFile, x: f32, y: f32) {
     drop_file(model, file, Some((x, y)));
 }
 
-// ファイルを1つドロップすると、モデルは、そのファイルを読むエフェクトを返す。中身が届くまで、画像は追加されず、選択も変わらない。
+// ファイルを1つドロップすると、モデルは、そのファイルの先頭の64バイト以下だけを読むエフェクトを返す。中身が届くまで、画像は追加されず、選択も変わらない。
 #[test]
-fn dropping_one_file_returns_the_effect_that_reads_it() {
+fn dropping_one_file_returns_the_effect_that_reads_its_head() {
     let mut model = model_with_sheet();
 
     let effects = model.handle(Event::FilesDropped {
@@ -80,12 +80,13 @@ fn dropping_one_file_returns_the_effect_that_reads_it() {
         at: Some((500., 400.)),
     });
 
-    assert_eq!(
-        effects,
-        [Effect::File(FileEffect::ReadFile {
-            path: PathBuf::from("sample.png"),
-            at: Some((500., 400.))
-        })]
+    assert!(
+        matches!(
+            effects.as_slice(),
+            [Effect::File(FileEffect::ReadFileHead { path, at: Some((500., 400.)), size })]
+                if path == &PathBuf::from("sample.png") && (1..=64).contains(size)
+        ),
+        "{effects:?}"
     );
     assert!(images_of(&model).is_empty());
     assert_eq!(model.selection(), Selection::NoSelection);
