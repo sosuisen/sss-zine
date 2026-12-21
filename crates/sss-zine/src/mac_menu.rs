@@ -49,7 +49,7 @@ define_class!(
 
     impl QuitHandler {
         #[unsafe(method(handleQuit:withReply:))]
-        fn handle_quit(&self, _event: &AnyObject, _reply: &AnyObject) {
+        fn handle_quit(&self, _event: Option<&AnyObject>, _reply: Option<&AnyObject>) {
             self.ivars().press(MenuCommand::Quit);
         }
     }
