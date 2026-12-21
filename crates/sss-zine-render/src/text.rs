@@ -56,6 +56,14 @@ impl TextSpec {
         }
     }
 
+    pub(crate) fn align_share(&self) -> f32 {
+        match self.align {
+            TextAlign::Center => 0.5,
+            TextAlign::Right => 1.,
+            TextAlign::Left | TextAlign::Justify => 0.,
+        }
+    }
+
     pub(crate) fn text_style(&self, fallback_families: &[String]) -> TextStyle {
         let mut style = TextStyle::new();
         let mut names: Vec<&str> = self.font_family.iter().map(String::as_str).collect();
