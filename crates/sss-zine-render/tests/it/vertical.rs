@@ -2,7 +2,7 @@ use sss_zine_document::{Frame, Object, TextAlign, WritingMode};
 use sss_zine_render::Caret;
 
 use super::support::{
-    Ends, Ink, Picture, assert_spans, column_in, formatted, is_dark, lines_and_spans,
+    Ends, Ink, Picture, assert_spans, carets_at, column_in, formatted, is_dark, lines_and_spans,
     test_font_resources, text_object,
 };
 
@@ -199,4 +199,19 @@ fn zero_width_character_after_a_latin_letter_makes_no_box_of_its_own_in_a_column
 
         assert_spans(&spans, &[(0., 13.86), (13.86, 33.86), (33.86, 45.82)]);
     }
+}
+
+// 縦書きの点は、その点のある列の、近い方の字の境目になる。左の列の上の点は、2列目に入る。列は、右の端、中央、左の端を持つ。幅200pxの枠の20pxの字の1列目では、200px、185px、170pxで、2列目では、30pxずつ左である。
+#[test]
+fn point_in_the_left_column_is_in_the_second_column_and_a_column_has_its_edges() {
+    let text = column_in(45, "あいうえ");
+    let resources = test_font_resources();
+    let layout = resources.text_layout(&text, 1.);
+    let geometry = layout.geometry();
+
+    let carets = carets_at(&text, &[(185., 25.), (155., 25.), (155., 5.)]);
+
+    assert_eq!(carets, [Caret::at(1), Caret::at(3), Caret::at(2)]);
+    assert_eq!(geometry.line_edges(0), (200., 185., 170.));
+    assert_eq!(geometry.line_edges(1), (170., 155., 140.));
 }
