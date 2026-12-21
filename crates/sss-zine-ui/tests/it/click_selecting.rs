@@ -444,3 +444,23 @@ fn right_button_around_the_sheet_keeps_the_selection() {
 
     assert_selected(&runner, selected);
 }
+
+// 縮めて表示された台紙で、画像を押して画面でちょうど4px動かして離すと、どこを押しても、クリックと同じで画像は動かない。台紙の上の距離に直すときの小数の誤差で、ドラッグにならない。
+#[test]
+fn moving_exactly_four_pixels_on_a_shrunk_sheet_does_not_drag() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (2400, 1600));
+    let sheet = sheet_area(&runner);
+    let file = plain_png(dir.path(), "red.png", 200, RED);
+    drop_files(&mut runner, &[file], sheet.center());
+    let before = image_areas(&runner)[0];
+
+    for step in 0..8u8 {
+        let shift = f32::from(step) * 0.37;
+        let from = (before.left + 20. + shift, before.top + 20. + shift);
+        press_move_release(&mut runner, from, (4., 0.));
+        press_move_release(&mut runner, from, (0., 4.));
+    }
+
+    assert_moved(image_areas(&runner)[0], before, (0., 0.));
+}
