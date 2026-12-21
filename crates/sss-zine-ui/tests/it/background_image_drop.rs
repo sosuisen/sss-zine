@@ -4,6 +4,7 @@ use freya_testing::prelude::*;
 use tempfile::TempDir;
 
 use super::background_image::click_label;
+use super::sheet_size_dialog::send_in_one_batch;
 use super::sheet_view::{
     drop_files, image_areas, label_area, painted_color, plain_png, sheet_area, show_sheet,
 };
@@ -20,6 +21,7 @@ const SHEET_TO_IMAGE: &str = "台紙を画像に合わせる";
 const CANCEL: &str = "キャンセル";
 const WHITE: [u8; 3] = [255, 255, 255];
 const RED: [u8; 3] = [255, 0, 0];
+const GREEN: [u8; 3] = [0, 255, 0];
 
 fn row_point(runner: &TestingRunner) -> (f32, f32) {
     label_area(runner, |label| label == ROW)
@@ -70,4 +72,27 @@ fn image_dropped_on_the_sheet_row_is_not_added_as_an_object() {
     assert_eq!(items(&runner).len(), 0);
     assert!(image_areas(&runner).is_empty());
     assert_eq!(sheet_center_color(&mut runner), WHITE);
+}
+
+// 台紙の行へのドロップが、描き直す前に2回まとめて届いても、止まらない。2回目は捨てられ、置き方のダイアログは、1回目のファイルのものである。
+#[test]
+fn dropping_twice_before_a_redraw_keeps_the_first_file() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, SHEET);
+    let first = plain_png(dir.path(), "first.png", 100, RED);
+    let second = plain_png(dir.path(), "second.png", 100, GREEN);
+    let row = row_point(&runner);
+    let drops = [first, second]
+        .into_iter()
+        .map(|file| PlatformEvent::File {
+            name: FileEventName::FileDrop,
+            cursor: (f64::from(row.0), f64::from(row.1)).into(),
+            file_paths: vec![file],
+        })
+        .collect();
+
+    send_in_one_batch(&mut runner, drops);
+
+    assert!(has_label(&runner, "first.png"));
+    assert!(!has_label(&runner, "second.png"));
 }
