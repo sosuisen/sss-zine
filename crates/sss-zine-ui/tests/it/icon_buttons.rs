@@ -123,7 +123,7 @@ fn leave_until_hidden(runner: &mut TestingRunner, name: &str) {
     });
 }
 
-fn darkest(runner: &mut TestingRunner, name: &str, is_enabled: bool) -> u32 {
+fn lightest(runner: &mut TestingRunner, name: &str, is_enabled: bool) -> u32 {
     wait_until(runner, &format!("{name} enabled: {is_enabled}"), |runner| {
         is_button_enabled(runner, name) == is_enabled
     });
@@ -131,14 +131,14 @@ fn darkest(runner: &mut TestingRunner, name: &str, is_enabled: bool) -> u32 {
     let picture = image::load_from_memory(runner.render().as_bytes())
         .unwrap()
         .to_rgb8();
-    let mut darkest = 255;
+    let mut lightest = 0;
     for y in area.top as u32..area.bottom() as u32 {
         for x in area.left as u32..area.right() as u32 {
             let [red, green, blue] = picture.get_pixel(x, y).0;
-            darkest = darkest.min((u32::from(red) + u32::from(green) + u32::from(blue)) / 3);
+            lightest = lightest.max((u32::from(red) + u32::from(green) + u32::from(blue)) / 3);
         }
     }
-    darkest
+    lightest
 }
 
 fn is_button_enabled(runner: &TestingRunner, name: &str) -> bool {
@@ -340,47 +340,47 @@ fn hovering_buttons_in_and_out_lists_no_child_twice() {
     }
 }
 
-// 押せない「保存」のアイコンは、押せるときより薄く描かれる。押せるときは、ボタンの文字と同じ濃い色である。
+// 押せない「保存」のアイコンは、押せるときより暗く描かれる。押せるときは、ボタンの文字と同じ明るい色である。
 #[test]
-fn disabled_save_icon_is_lighter_than_the_enabled_one() {
+fn disabled_save_icon_is_dimmer_than_the_enabled_one() {
     let dir = TempDir::new().unwrap();
     let dialog = FakeDialog::answering(dir.path().join("sample.zine"));
     let mut runner = show(&dir, &dialog);
-    let enabled = darkest(&mut runner, SAVE, true);
+    let enabled = lightest(&mut runner, SAVE, true);
 
     press_save(&mut runner);
-    let disabled = darkest(&mut runner, SAVE, false);
+    let disabled = lightest(&mut runner, SAVE, false);
 
-    assert!(enabled < 60, "{enabled}");
-    assert!(disabled > enabled + 60, "{disabled} {enabled}");
+    assert!(enabled > 195, "{enabled}");
+    assert!(disabled + 60 < enabled, "{disabled} {enabled}");
 }
 
-// 何も選択していないときの「選択解除」のアイコンは、選択しているときより薄く描かれる。
+// 何も選択していないときの「選択解除」のアイコンは、選択しているときより暗く描かれる。
 #[test]
-fn disabled_deselect_icon_is_lighter_than_the_enabled_one() {
+fn disabled_deselect_icon_is_dimmer_than_the_enabled_one() {
     let dir = TempDir::new().unwrap();
     let mut runner = show(&dir, &FakeDialog::default());
-    let disabled = darkest(&mut runner, "選択解除", false);
+    let disabled = lightest(&mut runner, "選択解除", false);
 
     press_add_text(&mut runner);
-    let enabled = darkest(&mut runner, "選択解除", true);
+    let enabled = lightest(&mut runner, "選択解除", true);
 
-    assert!(enabled < 60, "{enabled}");
-    assert!(disabled > enabled + 60, "{disabled} {enabled}");
+    assert!(enabled > 195, "{enabled}");
+    assert!(disabled + 60 < enabled, "{disabled} {enabled}");
 }
 
-// ダイアログが出ている間の「オプション」のアイコンは、「×」で閉じたあとより薄く描かれる。
+// ダイアログが出ている間の「オプション」のアイコンは、「×」で閉じたあとより暗く描かれる。
 #[test]
-fn disabled_options_icon_is_lighter_than_the_enabled_one() {
+fn disabled_options_icon_is_dimmer_than_the_enabled_one() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir);
-    let disabled = darkest(&mut runner, "オプション", false);
+    let disabled = lightest(&mut runner, "オプション", false);
 
     close_dialog(&mut runner);
-    let enabled = darkest(&mut runner, "オプション", true);
+    let enabled = lightest(&mut runner, "オプション", true);
 
-    assert!(enabled < 60, "{enabled}");
-    assert!(disabled > enabled + 60, "{disabled} {enabled}");
+    assert!(enabled > 195, "{enabled}");
+    assert!(disabled + 60 < enabled, "{disabled} {enabled}");
 }
 
 // 何も選択していない間も、テキストオブジェクトを選択している間も、「テキストを追加」にマウスを乗せるたびに、名前が出る。何も選択していない間は、離すと名前が消える。
