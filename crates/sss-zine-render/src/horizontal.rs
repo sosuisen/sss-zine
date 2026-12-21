@@ -118,9 +118,10 @@ impl Extent {
         let (_, metrics) = font.metrics();
         let ascent = -metrics.ascent + metrics.leading / 2.;
         let descent = metrics.descent + metrics.leading / 2.;
+        let natural = ascent + descent;
         let scale = line_height
-            .filter(|_| ascent + descent > 0.)
-            .map_or(1., |height| height * font.size() / (ascent + descent));
+            .filter(|_| natural > 0.)
+            .map_or(1., |height| height * font.size() / natural);
         Self {
             ascent: ascent * scale,
             descent: descent * scale,
