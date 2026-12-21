@@ -157,10 +157,12 @@ fn steps_of(cells: &[&Cell], cursor: &LineCursor, spec: &TextSpec) -> Vec<Step> 
         .iter()
         .zip(&broken.squeezes)
         .zip(&broken.widenings)
-        .map(|((unit, squeeze), widening)| Step {
+        .zip(&broken.space_widenings)
+        .map(|(((unit, squeeze), widening), space_widening)| Step {
             starts_column: false,
             is_trailing: false,
             widening: *widening,
+            space_widening: *space_widening,
             squeeze: *squeeze,
             pulled_back: unit
                 .blank

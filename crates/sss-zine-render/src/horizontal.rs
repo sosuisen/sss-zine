@@ -205,14 +205,18 @@ impl Builder<'_> {
                 .map_or(cursor.line.len(), |piece| piece.text.start);
             let last = pieces.last().map_or(first, |piece| piece.text.end);
             let widenings = &broken.widenings[range.clone()];
-            let lefts = self.lefts_of(pieces, squeezes, widenings);
+            let space_widenings = &broken.space_widenings[range.clone()];
+            let lefts = self.lefts_of(pieces, squeezes, (widenings, space_widenings));
             let line = self.geometry.lines.len();
             let shown = shown_count(pieces);
             let rights: Vec<f32> = pieces
                 .iter()
                 .zip(&lefts)
                 .zip(squeezes)
-                .map(|((piece, left), squeeze)| left + piece.advance - squeeze)
+                .zip(space_widenings)
+                .map(|(((piece, left), squeeze), widening)| {
+                    left + piece.advance - squeeze + widening
+                })
                 .collect();
             let shown_right = rights[..shown].last().copied().unwrap_or(0.);
             let edge = shown_right.max(self.room.wrap) + self.spec.font_size;
@@ -263,7 +267,12 @@ impl Builder<'_> {
         }
     }
 
-    fn lefts_of(&self, pieces: &[Piece], squeezes: &[f32], widenings: &[f32]) -> Vec<f32> {
+    fn lefts_of(
+        &self,
+        pieces: &[Piece],
+        squeezes: &[f32],
+        (widenings, space_widenings): (&[f32], &[f32]),
+    ) -> Vec<f32> {
         let spacing = self.spec.letter_spacing;
         let Some(origin) = pieces.first().map(|piece| piece.x) else {
             return Vec::new();
@@ -274,7 +283,7 @@ impl Builder<'_> {
             .zip(squeezes)
             .map(|(piece, squeeze)| piece.advance + spacing - squeeze)
             .sum();
-        let justified: f32 = widenings.iter().sum();
+        let justified: f32 = widenings.iter().chain(space_widenings).sum();
         let room = Some(self.room.edge - width - justified)
             .filter(|room| *room >= self.room.edge - self.room.wrap)
             .unwrap_or(0.);
@@ -292,7 +301,7 @@ impl Builder<'_> {
             .map(|(index, (piece, squeeze))| {
                 widened += widenings[index];
                 let left = piece.x + widened - origin + shift + index as f32 * spacing;
-                widened -= squeeze;
+                widened += space_widenings[index] - squeeze;
                 left
             })
             .collect()
