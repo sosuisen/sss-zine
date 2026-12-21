@@ -17,10 +17,14 @@ use super::selection::click_item;
 use super::sheet_view::{Area, label_area};
 use super::text::{click, text_areas};
 use super::text_color::{is_dark, screen};
+use super::turned_on_scaled_display::opened_at_display_scale;
+use super::zooming::press_with_shortcut_key;
 
 const OPEN: &str = "開く";
 const FONT_SIZE: f32 = 48.;
 const TEXT: &str = "HIH";
+const FRAME_WIDTH: f32 = 400.;
+const DISPLAY: f32 = 1.5;
 
 struct Shadow {
     on: bool,
@@ -38,7 +42,7 @@ const SHARP: Shadow = Shadow {
 
 fn file_with_shadow(dir: &Path, shadow: &Shadow) -> PathBuf {
     let manifest = format!(
-        r##"{{"version": 1, "sheet": {{"width": 600, "height": 400}}, "objects": [{{"type": "text", "x": 100, "y": 100, "width": 400, "height": 200, "font_size": {FONT_SIZE}, "shadow": {}, "shadow_x": {}, "shadow_y": {}, "shadow_blur": {}, "shadow_color": "#ff0000", "text": "{TEXT}"}}]}}"##,
+        r##"{{"version": 1, "sheet": {{"width": 600, "height": 400}}, "objects": [{{"type": "text", "x": 100, "y": 100, "width": {FRAME_WIDTH}, "height": 200, "font_size": {FONT_SIZE}, "shadow": {}, "shadow_x": {}, "shadow_y": {}, "shadow_blur": {}, "shadow_color": "#ff0000", "text": "{TEXT}"}}]}}"##,
         shadow.on, shadow.x, shadow.y, shadow.blur
     );
     let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
@@ -274,4 +278,40 @@ fn shadow_on_a_shrunk_sheet_is_shifted_at_the_same_scale() {
     let picture = screen(&mut runner);
 
     assert_shifted_by(shift(&picture, around(text)), 40. * scale);
+}
+
+fn scaled(dir: &TempDir, shadow: &Shadow) -> (TestingRunner, f32) {
+    let file = file_with_shadow(dir.path(), shadow);
+    let mut runner = opened_at_display_scale(dir, file, DISPLAY);
+    press_with_shortcut_key(&mut runner, "-");
+    let scale = text_areas(&runner)[0].width / FRAME_WIDTH;
+    assert!((scale - DISPLAY * 0.75).abs() < 0.01, "{scale}");
+    (runner, scale)
+}
+
+// 画面の倍率が1.5で、台紙を75%で表示していても、横書きのテキストの影は、フォントサイズに対する割合だけずれて描かれる。
+#[test]
+fn shadow_of_a_horizontal_text_is_offset_by_its_share_on_a_scaled_display() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, scale) = scaled(&dir, &SHARP);
+    let area = around(text_areas(&runner)[0]);
+
+    let picture = screen(&mut runner);
+
+    assert_shifted_by(shift(&picture, area), FONT_SIZE * 0.2 * scale);
+}
+
+// 画面の倍率が1.5で、台紙を75%で表示していても、横書きのテキストの影のぼかしの広がりは、台紙の上で同じ長さである。
+#[test]
+fn shadow_blur_of_a_horizontal_text_keeps_its_spread_on_a_scaled_display() {
+    let blurred = Shadow { blur: 20, ..SHARP };
+    let (plain, plain_area) = screen_picture(&blurred, false);
+    let dir = TempDir::new().unwrap();
+    let (mut runner, scale) = scaled(&dir, &blurred);
+    let area = around(text_areas(&runner)[0]);
+
+    let expected = tinted_width(&plain, plain_area);
+    let width = tinted_width(&screen(&mut runner), area) / scale;
+
+    assert!((width - expected).abs() <= 2., "{expected} {width}");
 }
