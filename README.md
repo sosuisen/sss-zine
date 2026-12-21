@@ -20,8 +20,8 @@ I think it is also useful for layout work in general.
 
 ## What sss-zine does not do
 
-- It does not export PDF files.
-- It does not do imposition. It does not manage many pages or their order.
+- It does not export PDF files. It does not do imposition. It does not manage many pages or their order.
+  - Another tool, [sss-fold](https://github.com/sosuisen/sss-fold), can do these.
 - It does not edit images. You cannot draw on images or crop them.
 
 ## Platforms
