@@ -8,12 +8,13 @@ const BAR_HOVER: (u8, u8, u8) = (70, 70, 70);
 const DISABLED_COLOR: (u8, u8, u8) = (160, 160, 160);
 const SAVE_SHORTCUT: &str = "Ctrl+S";
 
-const ITEMS: [MenuCommand; 6] = [
+const ITEMS: [MenuCommand; 7] = [
     MenuCommand::New,
     MenuCommand::Open,
     MenuCommand::Save,
     MenuCommand::SaveAs,
     MenuCommand::AppSettings,
+    MenuCommand::About,
     MenuCommand::Quit,
 ];
 

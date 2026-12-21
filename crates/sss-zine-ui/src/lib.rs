@@ -333,6 +333,7 @@ fn press_menu_item(
         MenuCommand::Save => return press_save(store, dispatcher, dialogs),
         MenuCommand::SaveAs => ModelEvent::SaveAsPressed,
         MenuCommand::AppSettings => return consume_context::<Shell>().app_settings.set(true),
+        MenuCommand::About => return,
         MenuCommand::Quit => ModelEvent::LeaveRequested(Leave::Quit),
     };
     send(store, dispatcher, dialogs, event);

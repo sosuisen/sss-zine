@@ -168,6 +168,7 @@ fn id_of(command: MenuCommand) -> &'static str {
         MenuCommand::Save => "save",
         MenuCommand::SaveAs => "save-as",
         MenuCommand::AppSettings => "app-settings",
+        MenuCommand::About => "about",
         MenuCommand::Quit => "quit",
     }
 }

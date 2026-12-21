@@ -32,6 +32,7 @@ pub struct MenuTexts {
     save: String,
     save_as: String,
     app_settings: String,
+    about_command: String,
     quit_command: String,
 }
 
@@ -44,6 +45,7 @@ impl MenuTexts {
             MenuCommand::Save => &self.save,
             MenuCommand::SaveAs => &self.save_as,
             MenuCommand::AppSettings => &self.app_settings,
+            MenuCommand::About => &self.about_command,
             MenuCommand::Quit => &self.quit_command,
         }
     }
@@ -78,6 +80,7 @@ pub fn menu_texts(language: Language) -> MenuTexts {
         save: translate("save", &bundle),
         save_as: translate("menu-save-as", &bundle),
         app_settings: translate("menu-app-settings", &bundle),
+        about_command: translate("menu-about", &bundle),
         quit_command: translate("menu-quit", &bundle),
     }
 }
