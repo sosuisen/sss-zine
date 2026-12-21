@@ -166,11 +166,7 @@ impl ElementExt for EditedText {
             layout: layout.clone(),
             scale_factor,
         });
-        let size = if layout.geometry().is_vertical() {
-            *context.area_size
-        } else {
-            Size2D::new(context.area_size.width, layout.height())
-        };
+        let size = Size2D::new(context.area_size.width, layout.height());
         *self.laid_out.borrow_mut() = Some(layout);
         Some((size, Rc::new(())))
     }
