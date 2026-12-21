@@ -1,0 +1,201 @@
+# Builds the packages of sss-zine and adds them to a GitHub Release.
+#
+# A push of a tag such as v1.2.3 starts it. The version of the app comes only from the tag.
+# Each of the jobs `windows`, `macos` and `linux` runs the tests again at the commit of the tag.
+# Then it builds its package:
+# - `windows`: an MSI installer
+# - `macos`: a zip file that holds sss-zine.app
+# - `linux`: a deb file
+# Each job also checks its package. It installs the MSI file and the deb file on the runner, and it unpacks the zip file.
+# The job `release` makes the Release only when all three jobs pass.
+#
+# A pull request that changes this workflow, a script, a packaging file or an icon also starts it.
+# This is a trial. The jobs build the packages with the version 0.0.1 and keep them as artifacts of the run.
+# They do not run the tests, because the CI runs them. No Release is made.
+#
+# The jobs keep no build cache. A release is rare, and the caches of the CI need the room.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - scripts/**
+      - packaging/**
+      - crates/sss-zine/Cargo.toml
+      - crates/sss-zine/build.rs
+      - Cargo.toml
+      - images/**
+      - .gitattributes
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # A pull request has no tag. Its trial builds the packages with this tag.
+  TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.0.1' }}
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # rust-toolchain.toml names the version and the components.
+      - name: Install the Rust toolchain
+        run: rustup toolchain install
+
+      - name: Set the version from the tag
+        run: |
+          if ! version=$(scripts/set-version.sh "$TAG"); then
+            echo "::error::The tag $TAG is not a release tag. Use the form v1.2.3."
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Run the tests
+        if: github.ref_type == 'tag'
+        run: cargo test --workspace --no-fail-fast
+
+      # The runner has the WiX Toolset 3 on its PATH.
+      - name: Build the installer
+        shell: pwsh
+        run: scripts\package-windows.ps1
+
+      - name: Install the app with the installer
+        shell: pwsh
+        run: |
+          $msi = (Get-ChildItem "target\release\sss-zine-$env:VERSION-windows-x64.msi").FullName
+          $install = Start-Process msiexec -ArgumentList '/i', "`"$msi`"", '/qn', '/norestart' -Wait -PassThru
+          if ($install.ExitCode -ne 0) {
+              throw "msiexec failed with the exit code $($install.ExitCode)."
+          }
+          $exe = Join-Path $env:ProgramFiles 'sss-zine\sss-zine.exe'
+          if ((Get-Item $exe).VersionInfo.ProductVersion -ne $env:VERSION) {
+              throw "The installed sss-zine.exe does not have the version $env:VERSION."
+          }
+          Get-Item (Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\sss-zine.lnk')
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows
+          path: target/release/*.msi
+          if-no-files-found: error
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install the Rust toolchain
+        run: rustup toolchain install
+
+      - name: Set the version from the tag
+        run: |
+          if ! version=$(scripts/set-version.sh "$TAG"); then
+            echo "::error::The tag $TAG is not a release tag. Use the form v1.2.3."
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Run the tests
+        if: github.ref_type == 'tag'
+        run: cargo test --workspace --no-fail-fast
+
+      - name: Build the zip file of the app
+        run: scripts/package-macos.sh
+
+      - name: Unpack the zip file and check the app
+        run: |
+          ditto -x -k target/release/sss-zine-"$VERSION"-macos-*.zip "$RUNNER_TEMP/unpacked"
+          app=$RUNNER_TEMP/unpacked/sss-zine.app
+          codesign --verify --deep --strict "$app"
+          test -x "$app/Contents/MacOS/sss-zine"
+          test "$(plutil -extract CFBundleShortVersionString raw -o - "$app/Contents/Info.plist")" = "$VERSION"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos
+          path: target/release/*.zip
+          if-no-files-found: error
+
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The prebuilt Skia of Freya links to these libraries.
+      # The tests measure Japanese text, so they need a Japanese font. BUILD.md lists them too.
+      # desktop-file-utils checks the desktop entry of the package.
+      - name: Install the libraries for Skia, a Japanese font and the checker of desktop entries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libfontconfig1-dev libfreetype-dev libegl-dev libgl-dev libgles-dev libwayland-dev \
+            fonts-noto-cjk desktop-file-utils
+
+      - name: Install the Rust toolchain
+        run: rustup toolchain install
+
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-deb@3.8.0
+
+      - name: Set the version from the tag
+        run: |
+          if ! version=$(scripts/set-version.sh "$TAG"); then
+            echo "::error::The tag $TAG is not a release tag. Use the form v1.2.3."
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Run the tests
+        if: github.ref_type == 'tag'
+        run: cargo test --workspace --no-fail-fast
+
+      - name: Build the deb file
+        run: scripts/package-linux.sh
+
+      - name: Install the deb file and check the app
+        run: |
+          sudo apt-get install -y ./target/debian/sss-zine_"$VERSION"-1_*.deb
+          test -x /usr/bin/sss-zine
+          test -f /usr/share/pixmaps/sss-zine.png
+          desktop-file-validate /usr/share/applications/sss-zine.desktop
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux
+          path: target/debian/*.deb
+          if-no-files-found: error
+
+  release:
+    needs: [windows, macos, linux]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: packages
+          merge-multiple: true
+
+      - name: Make the Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$GITHUB_REF_NAME" packages/* --title "$GITHUB_REF_NAME" --generate-notes --verify-tag
