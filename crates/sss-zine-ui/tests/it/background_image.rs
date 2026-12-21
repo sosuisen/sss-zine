@@ -134,16 +134,25 @@ fn select_asks_for_the_background_image_once() {
     assert_eq!(dialog.background_asked(), 1);
 }
 
-// ファイルを選ぶと、3つの置き方と「キャンセル」が出る。ファイルを選んだだけでは、台紙は変わらない。「外す」は押せないままで、ダイアログの横に見える台紙に、画像の色は付かない。
+// ファイルを選ぶと、3つの置き方と「キャンセル」が出る。
 #[test]
 fn chosen_file_shows_the_three_placements_and_cancel() {
     let dir = TempDir::new().unwrap();
 
-    let (_, mut runner) = choose_file(&dir, (100, 50), RED);
+    let (_, runner) = choose_file(&dir, (100, 50), RED);
 
     for text in [ACTUAL, FIT, SHEET_TO_IMAGE, CANCEL, "sample.png"] {
         assert!(has_label(&runner, text), "{text}");
     }
+}
+
+// ファイルを選んだだけでは、台紙は変わらない。「外す」は押せないままで、ダイアログの横に見える台紙に、画像の色は付かない。
+#[test]
+fn choosing_a_file_alone_puts_no_image_on_the_sheet() {
+    let dir = TempDir::new().unwrap();
+
+    let (_, mut runner) = choose_file(&dir, (100, 50), RED);
+
     assert!(is_disabled(&runner, REMOVE));
     let [red, green, blue] = color_at(&mut runner, 20., 200.);
     assert!(red == green && green == blue, "({red}, {green}, {blue})");

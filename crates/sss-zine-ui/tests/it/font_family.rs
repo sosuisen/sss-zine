@@ -643,11 +643,12 @@ fn is_on_a_pixel_border(position: f32) -> bool {
 
 // 書式のダイアログのフォントのメニューは、ダイアログの背景より明るい灰色のボタンで、フォントの名前を白い文字で描く。黒い文字の色は、使わない。
 #[test]
-fn font_menu_draws_its_name_in_white_on_its_dark_button() {
+fn font_menu_is_brighter_than_the_dialog_and_draws_its_name_in_white() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
     add_sample_text(&mut runner);
     let area = menu(&runner).area;
+    let dialog = dialog_area(&runner);
     let picture = image::load_from_memory(runner.render().as_bytes())
         .unwrap()
         .to_rgb8();
@@ -657,7 +658,20 @@ fn font_menu_draws_its_name_in_white_on_its_dark_button() {
         .map(|(x, y)| picture.get_pixel(x, y).0)
         .collect();
 
-    assert!(pixels.contains(&LIST_COLOR));
+    let dialog_color = picture
+        .get_pixel(dialog.left as u32 + 4, dialog.center().1 as u32)
+        .0;
+    let button_color = picture
+        .get_pixel(area.left as u32 + 3, area.center().1 as u32)
+        .0;
+    assert!(
+        button_color
+            .iter()
+            .zip(dialog_color)
+            .all(|(button, dialog)| *button > dialog),
+        "{button_color:?} {dialog_color:?}"
+    );
+    assert!(pixels.contains(&button_color));
     assert!(
         pixels
             .iter()
