@@ -511,7 +511,7 @@ impl Model {
             Event::BackgroundImageRemoved => self.remove_background_image(),
             Event::FilesDropped { paths, at } => return self.drop_files(paths, at),
             Event::FileHeadRead { path, at, bytes } => {
-                return Self::file_head_read(path, at, bytes.as_deref());
+                return self.file_head_read(path, at, bytes.as_deref());
             }
             Event::FileRead { path, at, bytes } => self.add_image(path, at, bytes),
             Event::AddTextPressed => self.add_text(WritingMode::HorizontalTb),
@@ -1036,7 +1036,16 @@ impl Model {
         }
     }
 
-    fn file_head_read(path: PathBuf, at: Option<(f32, f32)>, head: Option<&[u8]>) -> Vec<Effect> {
+    fn file_head_read(
+        &self,
+        path: PathBuf,
+        at: Option<(f32, f32)>,
+        head: Option<&[u8]>,
+    ) -> Vec<Effect> {
+        assert!(
+            self.sheet.is_some(),
+            "contract: FileHeadRead must not arrive before the sheet is made"
+        );
         if head.is_some_and(DecodedImage::is_head_of_image) {
             vec![Effect::File(FileEffect::ReadFile { path, at })]
         } else {
