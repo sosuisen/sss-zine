@@ -151,7 +151,7 @@ fn gap_before_a_small_kana_or_a_sound_mark_opens_but_the_gap_before_punctuation_
     }
 }
 
-// 英語の単語のある行は、先に単語の間の空白を、1つにつきフォントサイズの半分まで広げる。残りは、字の間に分ける。単語の中は、広げない。幅125pxの枠の「aa bb あああっあ」では、2つの空白が10pxずつ広がり、残りの8.36pxが「あ」と「あ」の間に入る。
+// 英語の単語のある行は、先に単語の間の空白を、1つにつきフォントサイズの半分まで広げる。残りは、字の間に分ける。単語の中は、広げない。幅125pxの枠の「aa bb あああっあ」では、2つの空白が10pxずつ広がり、残りの8.36pxが「あ」と「あ」の間に入る。広げた分は、空白の箱に入る。
 #[test]
 fn widening_uses_the_word_spaces_first() {
     let (lines, spans) = lines_and_spans(&justified(text_in(125, "aa bb あああっあ")));
@@ -162,17 +162,17 @@ fn widening_uses_the_word_spaces_first() {
         &[
             (0., 10.96),
             (10.96, 21.92),
-            (31.92, 37.72),
+            (21.92, 37.72),
             (37.72, 49.28),
             (49.28, 60.84),
-            (70.84, 76.64),
+            (60.84, 76.64),
             (76.64, 96.64),
             (105., 125.),
         ],
     );
 }
 
-// 英語の単語だけの行は、広げてよい字の間がないので、単語の間の空白が、フォントサイズの半分を超えて広がり、行は枠の右の端で終わる。幅70pxの枠の「aa bb cc dd」では、1行目の空白が19.16px広がる。
+// 英語の単語だけの行は、広げてよい字の間がないので、単語の間の空白が、フォントサイズの半分を超えて広がり、行は枠の右の端で終わる。幅70pxの枠の「aa bb cc dd」では、1行目の空白が19.16px広がる。空白の箱は、前の単語のすぐあとから、次の単語のすぐ前までである。
 #[test]
 fn word_spaces_take_everything_when_no_other_gap_may_open() {
     let (lines, spans) = lines_and_spans(&justified(text_in(70, "aa bb cc dd")));
@@ -183,7 +183,7 @@ fn word_spaces_take_everything_when_no_other_gap_may_open() {
         &[
             (0., 10.96),
             (10.96, 21.92),
-            (41.08, 46.88),
+            (21.92, 46.88),
             (46.88, 58.44),
             (58.44, 70.),
         ],
@@ -290,10 +290,10 @@ fn justified_column_keeps_marks_and_words_together() {
     assert_spans(
         &spans[2..8],
         &[
-            (31.92, 37.72),
+            (21.92, 37.72),
             (37.72, 49.28),
             (49.28, 60.84),
-            (70.84, 76.64),
+            (60.84, 76.64),
             (76.64, 96.64),
             (105., 125.),
         ],
@@ -301,7 +301,7 @@ fn justified_column_keeps_marks_and_words_together() {
     assert_eq!(words, [(0, 6), (6, 11)]);
     assert_spans(
         &spaces[1..5],
-        &[(10.96, 21.92), (41.08, 46.88), (46.88, 58.44), (58.44, 70.)],
+        &[(10.96, 21.92), (21.92, 46.88), (46.88, 58.44), (58.44, 70.)],
     );
 }
 
@@ -339,4 +339,26 @@ fn caret_of_an_empty_column_follows_the_alignment() {
     assert!(bar_top(TextAlign::Left).abs() < 0.01);
     assert!((bar_top(TextAlign::Center) - 50.).abs() < 0.01);
     assert!((bar_top(TextAlign::Right) - 100.).abs() < 0.01);
+}
+
+// 両端揃えで広げた空白では、単語のあとのキャレットは単語のすぐあとに立ち、空白のあとのキャレットは次の単語のすぐ前に立つ。空白の選択の四角は、広げた空白の全体を覆う。縦書きでも同じである。
+#[test]
+fn caret_stands_right_after_a_word_and_the_selection_covers_the_widened_space() {
+    for text in [text_in(70, "aa bb cc dd"), column_in(70, "aa bb cc dd")] {
+        let resources = test_font_resources();
+        let layout = resources.text_layout(&justified(text), 1.);
+        let geometry = layout.geometry();
+
+        let boxes = geometry.selection_boxes((2, 3));
+        let (from, to) = if geometry.is_vertical() {
+            (boxes[0].1, boxes[0].3)
+        } else {
+            (boxes[0].0, boxes[0].2)
+        };
+
+        assert!((geometry.caret_offset(Caret::at(2)) - 21.92).abs() < 0.01);
+        assert!((geometry.caret_offset(Caret::at(3)) - 46.88).abs() < 0.01);
+        assert_eq!(boxes.len(), 1);
+        assert_spans(&[(from, to)], &[(21.92, 46.88)]);
+    }
 }
