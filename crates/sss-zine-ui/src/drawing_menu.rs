@@ -25,12 +25,8 @@ pub(crate) struct ShapeMenuState {
 }
 
 impl ShapeMenuState {
-    pub(crate) fn is_shown(self, model: &Model) -> bool {
-        *self.is_open.read() || self.failed_plugin(model).is_some()
-    }
-
-    fn failed_plugin(self, model: &Model) -> Option<String> {
-        failed_plugin(self.chosen, model)
+    pub(crate) fn is_open(self) -> bool {
+        *self.is_open.read()
     }
 }
 

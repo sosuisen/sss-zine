@@ -77,8 +77,7 @@ impl Component for SheetView {
         let is_modal = self.modals.is_shown();
         let moves = use_view_moves(is_modal, (store, dispatcher, dialogs));
         use_unfocus_under_dialog(is_modal);
-        let is_dialog_shown =
-            is_modal || *is_menu_open.read() || panel.shape_menu.is_shown(store.read().model());
+        let is_dialog_shown = is_modal || *is_menu_open.read() || panel.shape_menu.is_open();
         use_selected_text_focus(store, &text_focuses, (text_tools, panel), is_dialog_shown);
         let editing = use_text_editing(store, dispatcher);
         let selected = store.read().model().selected_object().map(Object::id);
