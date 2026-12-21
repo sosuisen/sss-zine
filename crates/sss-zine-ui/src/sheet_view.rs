@@ -175,7 +175,7 @@ fn use_panel_state(
         drag,
         last_delete: use_state(|| None),
         clock,
-        is_settings: modals.is_settings,
+        modals,
         is_file_over: use_state(|| false),
         shape_menu: use_shape_menu_state(modals.chosen_shape),
         options,
