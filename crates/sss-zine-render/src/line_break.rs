@@ -10,9 +10,23 @@ pub(crate) struct Unit {
     pub(crate) is_blank: bool,
     pub(crate) blank: Option<(Blank, f32)>,
     pub(crate) stretch: Stretch,
+    is_joined: bool,
 }
 
 impl Unit {
+    pub(crate) fn joined_if(self, is_joined: bool) -> Self {
+        if !is_joined {
+            return self;
+        }
+        Self {
+            breaks_before: false,
+            sticks_before: false,
+            stretch: Stretch::Closed,
+            is_joined,
+            ..self
+        }
+    }
+
     pub(crate) fn new(
         earlier: &str,
         next: Option<char>,
@@ -37,6 +51,7 @@ impl Unit {
             is_blank: is_space,
             blank,
             stretch: Stretch::between(previous, next),
+            is_joined: false,
         }
     }
 }
@@ -270,11 +285,20 @@ fn line_end(units: &[Unit], start: usize, room: Room, squeezes: &mut [f32]) -> u
             }
             return last_break
                 .filter(|word| index - word < 2 || word_extent(units, *word) <= limit)
-                .unwrap_or(index);
+                .unwrap_or_else(|| whole_end(units, start, index));
         }
         used += unit.step;
     }
     units.len()
+}
+
+fn whole_end(units: &[Unit], start: usize, overflowing: usize) -> usize {
+    let is_whole = |index: &usize| !units[*index].is_joined;
+    (start + 1..=overflowing)
+        .rev()
+        .find(is_whole)
+        .or_else(|| (overflowing..units.len()).find(is_whole))
+        .unwrap_or(units.len())
 }
 
 fn word_extent(units: &[Unit], word: usize) -> f32 {
