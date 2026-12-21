@@ -115,6 +115,7 @@ pub(crate) struct Screen {
     pub(crate) creating: State<bool>,
     pub(crate) is_settings: State<bool>,
     pub(crate) is_app_settings: State<bool>,
+    pub(crate) is_about: State<bool>,
     pub(crate) asking_path: State<bool>,
 }
 
@@ -134,6 +135,7 @@ impl Screen {
             || *self.creating.peek()
             || *self.is_settings.peek()
             || *self.is_app_settings.peek()
+            || *self.is_about.peek()
             || *self.asking_path.peek();
         (needs_sheet && model.sheet().is_none()) || (is_asking && command != MenuCommand::Quit)
     }
