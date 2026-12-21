@@ -3,11 +3,9 @@ use std::ops::Range;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Unit {
     pub(crate) extent: f32,
-    pub(crate) step: f32,
     pub(crate) is_space: bool,
     pub(crate) breaks_before: bool,
     pub(crate) sticks_before: bool,
-    pub(crate) is_blank: bool,
     pub(crate) blank: Option<(Blank, f32)>,
     pub(crate) stretch: Stretch,
     is_joined: bool,
@@ -41,14 +39,12 @@ impl Unit {
             neighbors.is_some_and(|(previous, next)| breaks_between(before, previous, next));
         Self {
             extent,
-            step: extent,
             is_space,
             breaks_before,
             sticks_before: !breaks_before
                 && neighbors.is_some_and(|(previous, next)| {
                     !next.is_whitespace() && is_kept_together(previous, next)
                 }),
-            is_blank: is_space,
             blank,
             stretch: Stretch::between(previous, next),
             is_joined: false,
@@ -144,7 +140,7 @@ fn spread(room: f32, (spaces, limit): (&[usize], f32), gaps: &[usize], count: us
 
 fn shown_count(line: &[Unit]) -> usize {
     line.iter()
-        .rposition(|unit| !unit.is_space && !unit.is_blank)
+        .rposition(|unit| !unit.is_space)
         .map_or(0, |last| last + 1)
 }
 
@@ -154,7 +150,7 @@ pub(crate) fn extent_of(line: &[Unit], squeezes: &[f32]) -> f32 {
         return 0.;
     };
     let squeezed: f32 = squeezes[..shown].iter().sum();
-    earlier.iter().map(|unit| unit.step).sum::<f32>() + last.extent - squeezed
+    earlier.iter().map(|unit| unit.extent).sum::<f32>() + last.extent - squeezed
 }
 
 fn widenings_of(line: &[Unit], squeezes: &[f32], room: Room) -> Vec<f32> {
@@ -218,7 +214,7 @@ fn squeezed_end(
     }
     let line = &units[start..shown];
     let (last, earlier) = line.split_last()?;
-    let width = earlier.iter().map(|unit| unit.step).sum::<f32>() + last.extent;
+    let width = earlier.iter().map(|unit| unit.extent).sum::<f32>() + last.extent;
     let shares = shares_of(line, width - room.edge, room.wrap - room.edge)?;
     squeezes[start..shown].copy_from_slice(&shares);
     Some(end)
@@ -287,7 +283,7 @@ fn line_end(units: &[Unit], start: usize, room: Room, squeezes: &mut [f32]) -> u
                 .filter(|word| index - word < 2 || word_extent(units, *word) <= limit)
                 .unwrap_or_else(|| whole_end(units, start, index));
         }
-        used += unit.step;
+        used += unit.extent;
     }
     units.len()
 }
@@ -306,7 +302,7 @@ fn word_extent(units: &[Unit], word: usize) -> f32 {
         .iter()
         .enumerate()
         .take_while(|(offset, unit)| *offset == 0 || !(unit.breaks_before || unit.is_space))
-        .map(|(_, unit)| unit.step)
+        .map(|(_, unit)| unit.extent)
         .sum()
 }
 
