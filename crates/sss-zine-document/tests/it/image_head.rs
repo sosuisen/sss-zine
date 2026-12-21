@@ -106,3 +106,9 @@ fn first_frame_smaller_than_the_canvas_is_placed_at_its_offset() {
     assert_eq!(pixel(0, 0)[3], 0);
     assert_eq!(pixel(3, 2)[3], 0);
 }
+
+// 「BM」で始まるだけのテキストの先頭は、BMPの先頭ではない。BMPの先頭なら、15バイト目と16バイト目が、情報の部分の大きさを持つ。
+#[test]
+fn text_that_starts_with_bm_is_not_the_head_of_a_bmp() {
+    assert!(!DecodedImage::is_head_of_image(b"BMW sample text."));
+}
