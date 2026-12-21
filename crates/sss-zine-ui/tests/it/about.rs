@@ -3,6 +3,7 @@ use sss_zine_ui::{AppExit, MenuBar, MenuCommand};
 use tempfile::TempDir;
 
 use super::file_menu::menu_item;
+use super::format_dialog::press_escape;
 use super::leaving::has_label;
 use super::sheet_view::{cancelled_dialogs, label_area, show_sheet, start_with_menu_bar};
 use super::text::click;
@@ -95,6 +96,18 @@ fn ok_closes_the_about_dialog() {
     open_about(&mut runner);
 
     press_label(&mut runner, OK);
+
+    assert!(!has_label(&runner, COPYRIGHT));
+}
+
+// 「このアプリについて」のダイアログは、Escを押すと閉じる。
+#[test]
+fn escape_closes_the_about_dialog() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
+    open_about(&mut runner);
+
+    press_escape(&mut runner);
 
     assert!(!has_label(&runner, COPYRIGHT));
 }
