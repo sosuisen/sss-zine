@@ -136,6 +136,7 @@ pub(crate) fn sheet_row(
         .cross_align(Alignment::Center)
         .background((60, 60, 60))
         .on_file_drop(move |event: Event<FileEventData>| {
+            event.stop_propagation();
             send(
                 store,
                 dispatcher,
