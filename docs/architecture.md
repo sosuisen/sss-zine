@@ -141,7 +141,7 @@ macOSのメニューバーの項目は、エントリーポイントが`MenuBar`
 | 画像のファイル | 描き手がドロップしたファイルの場所と、背景画像として選んだファイルの場所 | PNGとJPEG。背景画像のファイルは、台紙の設定のダイアログの「選択」で、OSのダイアログから選ぶ。 |
 | 保存のファイル | 描き手がOSのダイアログで選んだ場所 | 拡張子は`.zine`。形式は、[保存の形式](zine-format.md)にある。開くときに読むのは、512MBまでである。 |
 | 書き出したPNGのファイル | 描き手がOSのダイアログで選んだ場所 | PNG。大きさは、台紙のピクセル数と同じである。 |
-| アプリのアイコン | Windowsは`images/icon.ico`、macOSは`images/icon.icns` | Windowsでは、ビルドのときにexeファイルに埋め込む。macOSでは、`.app`の束の`Contents/Resources`に置き、`Info.plist`で指す（`scripts/bundle-macos.sh`）。FinderとDockは、macOSの角の丸い枠に入れて出す。`cargo run`のときは、Dockに汎用のアイコン（Unixの実行ファイルのアイコン）が出る。コードからDockのアイコンを設定すると、角の丸い枠に入らないため、設定しない（#206）。 |
+| アプリのアイコン | Windowsは`images/icon.ico`、macOSは`images/icon.icns`、Linuxは`images/icon.png` | Windowsでは、ビルドのときにexeファイルに埋め込む。macOSでは、`.app`の束の`Contents/Resources`に置き、`Info.plist`で指す（`scripts/bundle-macos.sh`）。FinderとDockは、macOSの角の丸い枠に入れて出す。`cargo run`のときは、Dockに汎用のアイコン（Unixの実行ファイルのアイコン）が出る。コードからDockのアイコンを設定すると、角の丸い枠に入らないため、設定しない（#206）。Linuxでは、`.deb`のパッケージが`/usr/share/pixmaps/sss-zine.png`に置き、`packaging/linux/sss-zine.desktop`が名前で指す。パッケージの作り方は、`BUILD.md`の「Packages」にある。 |
 | OSのフォント | Freyaが使うSkiaのフォントの仕組み（`FontMgr`） | フォントのファミリーの名前の一覧。起動のときに、エントリーポイントが1回だけ読む。 |
 
 ## Freyaの性質
