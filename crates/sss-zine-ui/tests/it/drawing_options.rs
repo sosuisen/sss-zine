@@ -244,7 +244,7 @@ fn top_options_button_shows_the_drawing_dialog_at_the_place_where_it_was_closed(
 }
 
 const TALL: (f32, f32) = (1024., 1200.);
-const SHORT: (f32, f32) = (1024., 480.);
+const SHORT: (f32, f32) = (1024., 300.);
 const SCROLLBAR_WIDTH: f32 = 20.;
 const RANDOM: &str = "ランダム";
 const COULD_NOT_DRAW: &str = "描けませんでした";
@@ -590,7 +590,7 @@ fn dialog_says_only_why_the_arguments_cannot_be_changed() {
     }
 }
 
-// ダイアログは、窓の下端より下に出ない。窓の高さに収まらない入力欄は、ダイアログの上でホイールを回すと、ダイアログの中に出てくる。
+// 高さ300pxの低い窓でも、ダイアログは、窓の下端より下に出ない。窓の高さに収まらない入力欄は、ダイアログの上でホイールを回すと、ダイアログの中に出てくる。
 #[test]
 fn fields_below_the_window_come_into_the_dialog_with_the_wheel() {
     let dir = TempDir::new().unwrap();
@@ -677,7 +677,7 @@ fn error_for_an_unknown_field_is_shown_above_the_fields() {
     assert!(message.bottom() <= first.top, "{message:?} {first:?}");
 }
 
-const ROW_HEIGHT: f32 = 28.;
+const ROW_HEIGHT: f32 = 20.;
 const SHOWN_ROWS: usize = 6;
 const MODES: usize = 17;
 
@@ -744,7 +744,7 @@ fn choose(runner: &mut TestingRunner, label: &str) {
     panic!("the row never came into the list: {label}");
 }
 
-// choiceの欄は、項目のラベルを1行ずつ縦に並べた一覧である。今の値の行だけが選ばれた印を持つ。一覧は、6行の高さで、ダイアログの幅と窓の中に収まる。
+// choiceの欄は、項目のラベルを1行ずつ縦に並べた一覧である。行の高さは20pxである。今の値の行だけが選ばれた印を持つ。一覧は、6行の高さで、ダイアログの幅と窓の中に収まる。
 #[test]
 fn choice_lists_its_items_in_rows_and_marks_only_the_current_one() {
     let dir = TempDir::new().unwrap();
@@ -801,12 +801,28 @@ fn with_plugin_in_a_tall_window(dir: &TempDir, plugin: &[u8]) -> TestingRunner {
     runner
 }
 
-fn ranges(runner: &TestingRunner) -> Vec<String> {
-    runner.find_many(|_, element| {
-        Label::try_downcast(element)
-            .filter(|label| label.text.contains(" – "))
-            .map(|label| label.text.to_string())
+fn named_ranges(runner: &TestingRunner) -> Vec<(String, Area)> {
+    runner.find_many(|node, element| {
+        Paragraph::try_downcast(element)
+            .map(|paragraph| {
+                paragraph
+                    .spans
+                    .iter()
+                    .map(|span| span.text.to_string())
+                    .collect::<String>()
+            })
+            .filter(|text| text.contains(" – "))
+            .map(|text| (text, area_of(&node)))
     })
+}
+
+fn named_range(runner: &TestingRunner, name: &str, range: &str) -> Area {
+    let text = format!("{name}   {range}");
+    named_ranges(runner)
+        .into_iter()
+        .find(|(shown, _)| *shown == text)
+        .unwrap_or_else(|| panic!("missing the text: {text}"))
+        .1
 }
 
 fn shown_label(runner: &TestingRunner, text: &str) -> Area {
@@ -817,22 +833,42 @@ fn overlaps_vertically(one: Area, other: Area) -> bool {
     one.top < other.bottom() && other.top < one.bottom()
 }
 
-// 整数と小数のフィールドでは、ラベルの右の同じ行に、最小値と最大値の範囲が、ダイアログの幅に収まって出る。
+// 整数と小数のフィールドは、1行である。ラベルのすぐ後ろに最小値と最大値の範囲が続き、入力欄がその右の同じ行に、ダイアログの幅に収まって出る。入力欄の右の端は、どのフィールドでも同じである。
 #[test]
-fn range_of_a_number_field_is_shown_right_of_its_label_inside_the_dialog() {
+fn number_field_is_one_row_of_its_label_with_its_range_and_its_input_inside_the_dialog() {
     let dir = TempDir::new().unwrap();
     let runner = with_plugin_in_a_tall_window(&dir, PROBE);
 
     let options = options_dialog(&runner).unwrap();
-    for (name, range) in [("POINTS", "3 – 20"), ("Ratio", "0.1 – 1")] {
-        let (label, shown) = (shown_label(&runner, name), shown_label(&runner, range));
-        assert!(label.right() <= shown.left, "{label:?} {shown:?}");
-        assert!(overlaps_vertically(label, shown), "{label:?} {shown:?}");
+    let rights = [("POINTS", "3 – 20"), ("Ratio", "0.1 – 1")].map(|(name, range)| {
+        let shown = named_range(&runner, name, range);
         let entry = input(&runner, name).area;
-        assert!(shown.right() <= entry.right(), "{entry:?} {shown:?}");
+        assert!(options.left <= shown.left, "{options:?} {shown:?}");
+        assert!(shown.right() <= entry.left, "{shown:?} {entry:?}");
+        assert!(shown.height <= entry.height, "{shown:?} {entry:?}");
+        assert!(overlaps_vertically(shown, entry), "{shown:?} {entry:?}");
         assert!(entry.right() <= options.right(), "{options:?} {entry:?}");
-        assert!(shown.bottom() <= entry.top, "{shown:?}");
-    }
+        entry.right()
+    });
+    assert_eq!(rights[0], rights[1]);
+}
+
+// seedのフィールドも、1行である。ラベル、入力欄、「ランダム」のボタンが、この順に左から、同じ行に、ダイアログの幅に収まって出る。
+#[test]
+fn seed_field_is_one_row_of_its_label_its_input_and_the_random_button_inside_the_dialog() {
+    let dir = TempDir::new().unwrap();
+    let runner = with_plugin_in_a_tall_window(&dir, PROBE);
+
+    let options = options_dialog(&runner).unwrap();
+    let label = shown_label(&runner, "Seed");
+    let entry = input(&runner, "Seed").area;
+    let random = shown_label(&runner, RANDOM);
+    assert!(options.left <= label.left, "{options:?} {label:?}");
+    assert!(label.right() <= entry.left, "{label:?} {entry:?}");
+    assert!(entry.right() <= random.left, "{entry:?} {random:?}");
+    assert!(overlaps_vertically(label, entry), "{label:?} {entry:?}");
+    assert!(overlaps_vertically(entry, random), "{entry:?} {random:?}");
+    assert!(random.right() <= options.right(), "{options:?} {random:?}");
 }
 
 // 選択、色、シードのフィールドには、範囲が出ない。範囲が出るのは、整数と小数のフィールドだけである。
@@ -842,32 +878,43 @@ fn only_number_fields_show_a_range() {
 
     let runner = with_plugin_in_a_tall_window(&dir, PROBE);
 
-    let mut shown = ranges(&runner);
+    let mut shown: Vec<String> = named_ranges(&runner)
+        .into_iter()
+        .map(|(text, _)| text)
+        .collect();
     shown.sort();
-    assert_eq!(shown, ["0.1 – 1", "3 – 20"]);
+    assert_eq!(shown, ["POINTS   3 – 20", "Ratio   0.1 – 1"]);
 }
 
-// 長いラベルは折り返し、いちばん広い整数の範囲も、ラベルの右でダイアログの幅に収まる。入力欄は、その下にある。
+// colorのフィールドでは、色の見本のボタンが、ラベルの右の同じ行に、ダイアログの幅に収まって出る。
 #[test]
-fn long_label_wraps_and_leaves_the_widest_range_inside_the_dialog() {
+fn swatch_of_a_color_field_is_right_of_its_label_in_the_same_row() {
+    let dir = TempDir::new().unwrap();
+    let runner = with_plugin_in_a_tall_window(&dir, PROBE);
+
+    let options = options_dialog(&runner).unwrap();
+    let label = shown_label(&runner, "Fill");
+    let swatch = swatch(&runner, "Fill");
+    assert!(label.right() <= swatch.left, "{label:?} {swatch:?}");
+    assert!(overlaps_vertically(label, swatch), "{label:?} {swatch:?}");
+    assert!(swatch.right() <= options.right(), "{options:?} {swatch:?}");
+}
+
+// 長いラベルは、いちばん広い整数の範囲と一緒に折り返す。入力欄は、その右の同じ行にあり、ダイアログの幅に収まる。
+#[test]
+fn long_label_wraps_with_the_widest_range_and_leaves_the_input_inside_the_dialog() {
     let dir = TempDir::new().unwrap();
 
     let runner = with_plugin_in_a_tall_window(&dir, WIDE);
 
     let options = options_dialog(&runner).unwrap();
-    let (label, shown) = (
-        shown_label(&runner, WIDE_LABEL),
-        shown_label(&runner, WIDEST_RANGE),
-    );
-    assert!(options.left <= label.left, "{options:?} {label:?}");
-    assert!(label.right() <= shown.left, "{label:?} {shown:?}");
-    assert!(label.height > shown.height * 1.5, "{label:?} {shown:?}");
+    let shown = named_range(&runner, WIDE_LABEL, WIDEST_RANGE);
     let entry = input(&runner, WIDE_LABEL).area;
-    assert!(shown.right() <= entry.right(), "{entry:?} {shown:?}");
-    assert!(
-        label.bottom() <= entry.top && shown.bottom() <= entry.top,
-        "{entry:?}"
-    );
+    assert!(options.left <= shown.left, "{options:?} {shown:?}");
+    assert!(shown.height > entry.height * 2., "{shown:?} {entry:?}");
+    assert!(shown.height < entry.height * 5., "{shown:?} {entry:?}");
+    assert!(shown.right() <= entry.left, "{shown:?} {entry:?}");
+    assert!(overlaps_vertically(shown, entry), "{shown:?} {entry:?}");
     assert!(
         options.left <= entry.left && entry.right() <= options.right(),
         "{entry:?}"

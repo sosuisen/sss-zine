@@ -6,7 +6,7 @@ use sss_zine_document::{LetterSpacing, LineHeight, ObjectId};
 
 use crate::text_target::TextTarget;
 
-const FIELD_WIDTH: f32 = 52.;
+const FIELD_WIDTH: f32 = 40.;
 
 #[derive(PartialEq)]
 pub(crate) struct SpacingField {
@@ -98,6 +98,7 @@ impl Component for SpacingField {
                 Input::new(setter)
                     .a11y_id(focus)
                     .on_pre_key_down(is_field_key)
+                    .theme_layout(crate::size_field::small_input_layout())
                     .enabled(target.is_some())
                     .maybe(kind == SpacingKind::LineHeight, |el| {
                         el.placeholder(t!("auto"))

@@ -12,9 +12,11 @@ use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use super::accessibility::duplicate_children;
+use super::color_panel::button_area;
 use super::escape::escape_down;
 use super::format_spacing::dialog_area;
-use super::leaving::{press_answer, press_discard, press_new_sheet, press_open};
+use super::language::{in_each_language, tr};
+use super::leaving::{label_areas, press_answer, press_discard, press_new_sheet, press_open};
 use super::saving::{FakeDialog, press_save, show};
 use super::selection::click_item;
 use super::sheet_size_dialog::{group_area, send_in_one_batch, typed_character};
@@ -22,7 +24,7 @@ use super::sheet_view::{Area, area_of, label_area};
 use super::text::{add_sample_text, click, items};
 use super::text_color_field::{click_events, delete_events, press_events};
 use super::typing::shown_texts;
-use super::waiting::settle;
+use super::waiting::{settle, shown_label_area, wait_until};
 
 const OPTIONS: &str = "オプション";
 const TITLE: &str = "文字の書式";
@@ -35,7 +37,11 @@ const ITALIC: &str = "斜体";
 const LEFT: &str = "左";
 const CENTER: &str = "中央";
 const RIGHT: &str = "右";
-const JUSTIFY: &str = "両端揃え";
+const JUSTIFY: &str = "均等配置";
+const JUSTIFY_ALL: &str = "両端揃え";
+const SHADOW: &str = "影";
+const JUSTIFY_TIP: &str = "均等配置（最終行左／上揃え）";
+const JUSTIFY_ALL_TIP: &str = "両端揃え（全行を均等配置）";
 const NEW_TEXT: &str = "テキスト";
 
 type Format = (bool, bool, TextAlign);
@@ -135,6 +141,7 @@ fn shown_format(runner: &TestingRunner) -> Format {
         (CENTER, TextAlign::Center),
         (RIGHT, TextAlign::Right),
         (JUSTIFY, TextAlign::Justify),
+        (JUSTIFY_ALL, TextAlign::JustifyAll),
     ]
     .into_iter()
     .filter(|(name, _)| is_selected(name))
@@ -183,7 +190,7 @@ pub(super) fn press_deselect(runner: &mut TestingRunner) {
     click(runner, button.center());
 }
 
-// 太字と斜体の欄はチェックボックス、4つの揃えの欄はラジオボタンの役割を持ち、選んでいるかどうかを「切り替えの状態」で伝える。
+// 太字と斜体の欄はチェックボックス、5つの揃えの欄はラジオボタンの役割を持ち、選んでいるかどうかを「切り替えの状態」で伝える。
 #[test]
 fn bold_and_italic_are_check_boxes_and_the_aligns_are_radio_buttons() {
     let dir = TempDir::new().unwrap();
@@ -195,7 +202,7 @@ fn bold_and_italic_are_check_boxes_and_the_aligns_are_radio_buttons() {
             AccessibilityRole::CheckBox
         );
     }
-    for name in [LEFT, CENTER, RIGHT, JUSTIFY] {
+    for name in [LEFT, CENTER, RIGHT, JUSTIFY, JUSTIFY_ALL] {
         assert_eq!(
             choice(&runner, name).unwrap().role,
             AccessibilityRole::RadioButton
@@ -205,14 +212,14 @@ fn bold_and_italic_are_check_boxes_and_the_aligns_are_radio_buttons() {
     assert!(!choice(&runner, BOLD).unwrap().is_selected);
 }
 
-// テキストオブジェクトを選ぶと出る書式のダイアログには、太字、斜体、4つの揃えの欄と「閉じる」がある。欄は、押せる形である。
+// テキストオブジェクトを選ぶと出る書式のダイアログには、太字、斜体、5つの揃えの欄と「閉じる」がある。欄は、押せる形である。
 #[test]
 fn dialog_of_a_selected_text_object_has_its_controls() {
     let dir = TempDir::new().unwrap();
     let runner = show_with_text(&dir, &FakeDialog::default());
 
     assert!(is_dialog_shown(&runner));
-    for name in [BOLD, ITALIC, LEFT, CENTER, RIGHT, JUSTIFY] {
+    for name in [BOLD, ITALIC, LEFT, CENTER, RIGHT, JUSTIFY, JUSTIFY_ALL] {
         assert!(choice(&runner, name).is_some(), "{name}");
     }
     assert!(label_area(&runner, |text| text == CLOSE).is_some());
@@ -884,4 +891,143 @@ fn the_format_and_settings_dialogs_list_no_child_twice_in_either_order() {
         assert_eq!(duplicate_children(update), Vec::<NodeId>::new());
     }
     assert!(is_dialog_shown(&runner));
+}
+
+// 揃えの欄は、左から「左」「中央」「右」「均等配置」「両端揃え」の順に、1行に並び、ダイアログの中に収まる。どの欄も、同じ大きさの正方形のアイコンのボタンである。日本語でも英語でも同じである。
+#[test]
+fn five_alignment_controls_sit_in_one_row_inside_the_dialog() {
+    in_each_language(check_that_the_alignment_controls_sit_in_one_row);
+}
+
+fn check_that_the_alignment_controls_sit_in_one_row() {
+    let dir = TempDir::new().unwrap();
+    let runner = show_with_text(&dir, &FakeDialog::default());
+
+    let dialog = dialog_area(&runner);
+    let areas = [
+        tr(LEFT, "Left"),
+        tr(CENTER, "Center"),
+        tr(RIGHT, "Right"),
+        tr(JUSTIFY, "Justify"),
+        tr(JUSTIFY_ALL, "Justify all"),
+    ]
+    .map(|name| choice(&runner, name).unwrap().area);
+
+    for pair in areas.windows(2) {
+        assert!(pair[0].right() <= pair[1].left, "{pair:?}");
+        assert_eq!(pair[0].top, pair[1].top, "{pair:?}");
+    }
+    for area in areas {
+        assert_eq!(area.width, area.height, "{area:?}");
+        assert_eq!(area.height, areas[0].height, "{areas:?}");
+    }
+    assert!(dialog.left <= areas[0].left, "{dialog:?} {areas:?}");
+    assert!(areas[4].right() <= dialog.right(), "{dialog:?} {areas:?}");
+}
+
+// 太字、斜体、「色」の名前、文字の色の見本のボタン、文字の色のコードの欄は、この順に左から、1行に並び、ダイアログの中に収まる。日本語でも英語でも同じである。
+#[test]
+fn bold_italic_and_the_text_color_sit_in_one_row_inside_the_dialog() {
+    in_each_language(check_that_bold_italic_and_the_text_color_sit_in_one_row);
+}
+
+fn check_that_bold_italic_and_the_text_color_sit_in_one_row() {
+    let dir = TempDir::new().unwrap();
+    let runner = show_with_text(&dir, &FakeDialog::default());
+
+    let dialog = dialog_area(&runner);
+    let bold = choice(&runner, tr(BOLD, "Bold")).unwrap().area;
+    let italic = choice(&runner, tr(ITALIC, "Italic")).unwrap().area;
+    let swatch = button_area(&runner, tr("文字の色", "Text color"));
+    let code = group_area(&runner, tr("文字の色のコード", "Text color code")).unwrap();
+    let name = label_areas(&runner, tr("色", "Color"))
+        .into_iter()
+        .find(|name| italic.right() <= name.left && name.right() <= swatch.left)
+        .expect("missing the name between the italic control and the swatch");
+
+    let row = [bold, italic, name, swatch, code];
+    for pair in row.windows(2) {
+        assert!(pair[0].right() <= pair[1].left, "{pair:?}");
+    }
+    for area in row {
+        assert!(
+            bold.top <= area.center().1 && area.center().1 <= bold.bottom(),
+            "{area:?} {bold:?}"
+        );
+    }
+    assert!(dialog.left <= bold.left, "{dialog:?} {bold:?}");
+    assert!(code.right() <= dialog.right(), "{dialog:?} {code:?}");
+}
+
+// 「両端揃え」の欄を押すと、テキストオブジェクトは、全行を広げる両端揃えになり、その値で保存される。
+#[test]
+fn pressing_the_justify_all_control_sets_and_saves_the_alignment_that_justifies_every_line() {
+    let dir = TempDir::new().unwrap();
+    let saved = dir.path().join("saved.zine");
+    let mut runner = show_with_text(&dir, &FakeDialog::answering(saved.clone()));
+
+    press_choice(&mut runner, JUSTIFY_ALL);
+
+    assert_eq!(shown_format(&runner), (false, false, TextAlign::JustifyAll));
+    press_save(&mut runner);
+    assert_eq!(
+        saved_formats(&saved),
+        [(false, false, TextAlign::JustifyAll)]
+    );
+}
+
+// 太字、斜体、揃え、影の欄にマウスを乗せると、欄の名前が出る。太字は「太字」、斜体は「斜体」、揃えは「左揃え」「中央揃え」「右揃え」、影は「影」と出る。乗せる前は、どの名前も出ていない。
+#[test]
+fn hovering_an_icon_control_shows_its_name() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    let controls = [
+        (BOLD, "太字"),
+        (ITALIC, "斜体"),
+        (LEFT, "左揃え"),
+        (CENTER, "中央揃え"),
+        (RIGHT, "右揃え"),
+        (SHADOW, "影"),
+    ];
+    for (_, tip) in controls {
+        assert!(shown_label_area(&runner, tip).is_none(), "{tip}");
+    }
+
+    for (name, tip) in controls {
+        let center = choice(&runner, name).unwrap().area.center();
+        runner.move_cursor((f64::from(center.0), f64::from(center.1)));
+
+        wait_until(&mut runner, &format!("shown: {tip}"), |runner| {
+            shown_label_area(runner, tip).is_some()
+        });
+    }
+}
+
+// 「均等配置」の欄にマウスを乗せると「均等配置（最終行左／上揃え）」と出て、「両端揃え」の欄にマウスを乗せると「両端揃え（全行を均等配置）」と出る。英語では、「Justify with last line aligned left/top」と「Justify all lines」である。
+#[test]
+fn hovering_a_justify_control_shows_its_full_name() {
+    in_each_language(check_that_hovering_a_justify_control_shows_its_full_name);
+}
+
+fn check_that_hovering_a_justify_control_shows_its_full_name() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+
+    for (name, tip) in [
+        (
+            tr(JUSTIFY, "Justify"),
+            tr(JUSTIFY_TIP, "Justify with last line aligned left/top"),
+        ),
+        (
+            tr(JUSTIFY_ALL, "Justify all"),
+            tr(JUSTIFY_ALL_TIP, "Justify all lines"),
+        ),
+    ] {
+        let center = choice(&runner, name).unwrap().area.center();
+        runner.move_cursor((f64::from(center.0), f64::from(center.1)));
+
+        wait_until(&mut runner, &format!("shown: {tip}"), |runner| {
+            shown_label_area(runner, tip).is_some()
+        });
+    }
 }

@@ -7,6 +7,7 @@ use sss_zine_document::{DrawingObject, ObjectId, RgbColor};
 
 use crate::{
     FileDialogs,
+    color_swatch::SWATCH_SIZE,
     drawing_menu::{drawing_name, function_of},
     floating_dialog::{DialogPlace, floating_dialog},
     language::color_picker_texts,
@@ -15,13 +16,17 @@ use crate::{
     random_number,
     rgb::{color_of, rgb_of},
     send_to_drawing,
+    size_field::{SMALL_FONT_SIZE, small_input_layout},
 };
 
-const WIDTH: f32 = 300.;
-const ROW_HEIGHT: f32 = 28.;
+const WIDTH: f32 = 264.;
+const ROW_HEIGHT: f32 = 20.;
+const FIELD_WIDTH: f32 = 82.;
 const SHOWN_ROWS: usize = 6;
 const RANGE_SPACING: f32 = 8.;
-const RANGE_SIZE: f32 = 13.;
+const RANGE_GAP: &str = "   ";
+const SMALL_BUTTON_PADDING: (f32, f32) = (1., 6.);
+const RANGE_SIZE: f32 = 11.;
 const RANGE_COLOR: (u8, u8, u8) = (110, 110, 110);
 
 /// Returns the text of `texts` in `language`, or an empty text when there is none.
@@ -94,6 +99,7 @@ fn content(model: &Model, target: DrawingTarget, is_modal: bool) -> Option<Rect>
             .width(Size::fill())
             .padding(8.)
             .spacing(6.)
+            .font_size(SMALL_FONT_SIZE)
             .child(label().font_weight(FontWeight::BOLD).text(name))
             .maybe_child((!description.is_empty()).then(|| label().text(description)))
             .maybe_child(reason(panel).map(|reason| label().text(reason)))
@@ -166,46 +172,66 @@ impl Component for FieldInput {
         });
         let is_seed = matches!(self.field.field_type, FieldType::Seed { .. });
         let name = text_in(&self.field.label, self.language);
-        let input: Element = match &self.field.field_type {
-            FieldType::Choice { items, .. } => {
-                choice(items, &self.value, &sender, self.language).into_element()
-            }
-            FieldType::Color { .. } => {
-                color((self.id, self.is_modal), &name, &self.value, sender.clone()).into_element()
-            }
-            _ => Input::new(setter)
-                .a11y_id(focus)
-                .on_pre_key_down(is_field_key)
-                .on_submit(move |_| focus.request_unfocus())
-                .width(Size::fill())
-                .into_element(),
+        let (beside, below): (Option<Element>, Option<Element>) = match &self.field.field_type {
+            FieldType::Choice { items, .. } => (
+                None,
+                Some(choice(items, &self.value, &sender, self.language).into_element()),
+            ),
+            FieldType::Color { .. } => (
+                Some(
+                    color((self.id, self.is_modal), &name, &self.value, sender.clone())
+                        .into_element(),
+                ),
+                None,
+            ),
+            _ => (
+                Some(
+                    Input::new(setter)
+                        .a11y_id(focus)
+                        .on_pre_key_down(is_field_key)
+                        .theme_layout(small_input_layout())
+                        .on_submit(move |_| focus.request_unfocus())
+                        .width(Size::px(FIELD_WIDTH))
+                        .into_element(),
+                ),
+                None,
+            ),
         };
         rect()
             .a11y_role(AccessibilityRole::Group)
             .a11y_alt(name.clone())
             .width(Size::fill())
             .spacing(4.)
-            .child(label_row(&self.field, name))
-            .child(input)
-            .maybe_child(is_seed.then(|| random_button(sender)))
+            .child(
+                label_row(&self.field, name)
+                    .maybe_child(beside)
+                    .maybe_child(is_seed.then(|| random_button(sender))),
+            )
+            .maybe_child(below)
             .children(self.errors.iter().map(|message| error_label(message)))
     }
 }
 
 fn label_row(field: &Field, name: String) -> Rect {
+    let shown = match field.field_type.range_text() {
+        Some(range) => paragraph()
+            .width(Size::flex(1.))
+            .span(Span::new(name))
+            .span(
+                Span::new(format!("{RANGE_GAP}{range}"))
+                    .color(RANGE_COLOR)
+                    .font_size(RANGE_SIZE),
+            )
+            .into_element(),
+        None => label().width(Size::flex(1.)).text(name).into_element(),
+    };
     rect()
         .horizontal()
         .width(Size::fill())
         .content(Content::Flex)
         .cross_align(Alignment::Center)
         .spacing(RANGE_SPACING)
-        .child(label().width(Size::flex(1.)).text(name))
-        .maybe_child(
-            field
-                .field_type
-                .range_text()
-                .map(|range| label().color(RANGE_COLOR).font_size(RANGE_SIZE).text(range)),
-        )
+        .child(shown)
 }
 
 impl FieldInput {
@@ -312,7 +338,11 @@ fn error_label(message: &str) -> Element {
 }
 
 fn random_button(sender: ValueSender) -> Button {
+    let (vertical, side) = SMALL_BUTTON_PADDING;
     Button::new()
+        .theme_layout(
+            ButtonLayoutThemePartial::default().padding(Gaps::new(vertical, side, vertical, side)),
+        )
         .on_press(move |_| sender.send(Value::Seed(random_number())))
         .child(t!("random"))
 }
@@ -335,6 +365,7 @@ fn color(key: (ObjectId, bool), name: &str, value: &Value, sender: ValueSender) 
                     sender.send(Value::Color(picked.to_hex()[1..].to_uppercase()));
                 },
             )
+            .swatch_size(SWATCH_SIZE)
             .key(key),
         )
 }

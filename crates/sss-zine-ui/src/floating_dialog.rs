@@ -6,10 +6,10 @@ use crate::{
     object_options::ObjectOptions,
 };
 
-const CLOSE_ICON_SIZE: f32 = 16.;
+const CLOSE_ICON_SIZE: f32 = 12.;
 pub(crate) const LAYER: i16 = 1000;
 const REACH: f32 = 40.;
-const TITLE_BAR_HEIGHT: f32 = 32.;
+const TITLE_BAR_HEIGHT: f32 = 22.;
 const SCROLLBAR_WIDTH: f32 = 20.;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -126,7 +126,8 @@ fn title_bar(
         .content(Content::Flex)
         .cross_align(Alignment::Center)
         .spacing(8.)
-        .padding((4., 4., 4., 8.))
+        .padding((2., 2., 2., 8.))
+        .font_size(crate::size_field::SMALL_FONT_SIZE)
         .background((70, 70, 70))
         .color((255, 255, 255))
         .cursor(CursorIcon::Move)
@@ -157,7 +158,7 @@ impl Component for CloseButton {
         };
         let button = rect()
             .a11y_role(AccessibilityRole::Button)
-            .padding(4.)
+            .padding(3.)
             .corner_radius(4.)
             .background(background)
             .cursor(CursorIcon::Pointer)

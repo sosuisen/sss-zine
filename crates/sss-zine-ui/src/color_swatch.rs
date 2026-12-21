@@ -9,7 +9,7 @@ use crate::{
     rgb::{color_of, rgb_of},
 };
 
-const SIZE: (f32, f32) = (40., 24.);
+pub(crate) const SWATCH_SIZE: (f32, f32) = (28., 18.);
 
 pub(crate) fn color_swatch(name: String, picker: Option<ColorPanel>) -> TooltipContainer {
     TooltipContainer::new(Tooltip::new_text(name.clone())).child(
@@ -38,13 +38,28 @@ pub(crate) fn color_picker(
             on_pick(picked);
         },
     )
+    .swatch_size(SWATCH_SIZE)
     .key(key)
+}
+
+pub(crate) fn inactive_swatch(name: String, color: RgbColor) -> TooltipContainer {
+    TooltipContainer::new(Tooltip::new_text(name.clone())).child(
+        rect()
+            .a11y_role(AccessibilityRole::Button)
+            .a11y_alt(name)
+            .a11y_enabled(false)
+            .width(Size::px(SWATCH_SIZE.0))
+            .height(Size::px(SWATCH_SIZE.1))
+            .corner_radius(4.)
+            .opacity(0.35)
+            .background(color_of(color)),
+    )
 }
 
 fn empty_swatch() -> Rect {
     rect()
-        .width(Size::px(SIZE.0))
-        .height(Size::px(SIZE.1))
+        .width(Size::px(SWATCH_SIZE.0))
+        .height(Size::px(SWATCH_SIZE.1))
         .corner_radius(4.)
         .border(
             Border::new()

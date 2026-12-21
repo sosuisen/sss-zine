@@ -3,11 +3,9 @@ use skia_safe::{
     textlayout::{FontCollection, TextStyle},
 };
 
-use sss_zine_document::TextAlign;
-
 use crate::{
     geometry::{Geometry, split_by_characters},
-    line_break::{Blank, Room, Unit, blank_side, break_lines},
+    line_break::{Blank, Justify, Room, Unit, blank_side, break_lines},
     shaping::{LineCursor, Shaped, hard_lines, shape_line},
     text::TextSpec,
     vertical::{BASELINE_FROM_TOP, Placer, Step},
@@ -133,7 +131,7 @@ fn steps_of(cells: &[&Cell], cursor: &LineCursor, spec: &TextSpec) -> Vec<Step> 
         wrap: spec.frame.1,
         edge: spec.frame.1,
         em: spec.font_size,
-        is_justified: spec.align == TextAlign::Justify,
+        justify: Justify::of(spec.align),
         align: spec.align_share(),
         spacing: spec.letter_spacing,
     };

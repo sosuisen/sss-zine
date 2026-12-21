@@ -14,6 +14,7 @@ mod rgb_color;
 mod rotation;
 mod sheet_size;
 mod support;
+mod text_align;
 mod text_shadow;
 mod text_spacing;
 mod vertical_text;
