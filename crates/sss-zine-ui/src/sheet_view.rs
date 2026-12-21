@@ -8,7 +8,7 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_document::{DrawingObject, Object, ObjectId, Sheet, SheetSize};
 
 use crate::{
-    Clock, FileDialogs, FontFamilies, NewSheet, OpenMenus,
+    Clock, FileDialogs, FontFamilies, NewSheet, OpenMenus, Shell,
     app_dialogs::AppDialogs,
     background_image_dialog::BackgroundImageDialog,
     confirm_leave_dialog::ConfirmLeaveDialog,
@@ -355,6 +355,19 @@ fn use_selected_text_focus(
     );
 }
 
+fn use_input_block(is_modal: bool) -> bool {
+    let asking_path = use_consume::<Shell>().asking_path;
+    let is_input_blocked = is_modal || *asking_path.read();
+    use_side_effect_with_deps(&is_input_blocked, |&is_input_blocked| {
+        if is_input_blocked {
+            let window = Platform::get().current_window();
+            let focused = *window.focused_accessibility_id.peek();
+            focused.request_unfocus();
+        }
+    });
+    is_input_blocked
+}
+
 #[derive(Clone, Copy, PartialEq)]
 enum Drag {
     Pressed {
@@ -421,6 +434,7 @@ struct ViewMoves {
     is_space_held: State<bool>,
     pan_from: State<Option<(f32, f32)>>,
     is_modal: bool,
+    is_input_blocked: bool,
     scrolling: Scrolling,
 }
 
@@ -435,6 +449,7 @@ fn use_view_moves(
         is_space_held: use_state(|| false),
         pan_from: use_state(|| None),
         is_modal,
+        is_input_blocked: use_input_block(is_modal),
         scrolling: Scrolling {
             store,
             dispatcher,
@@ -813,6 +828,9 @@ impl SheetViewState {
 
     fn on_file_drop(mut self, event: &Event<FileEventData>) {
         self.is_file_over.set(false);
+        if self.moves.is_input_blocked {
+            return;
+        }
         let at = (*self.sheet_origin.peek()).and_then(|origin| {
             let display_scale = *self.display_scale.peek();
             let cursor = (
