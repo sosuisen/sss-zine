@@ -13,6 +13,7 @@ use super::selection::click_item;
 use super::sheet_view::{sheet_area, show_sheet_with_dialogs};
 use super::text::{click, text_areas};
 use super::typing::{press, shown_texts};
+use super::vertical_text::press_with_shift;
 
 const JAPANESE: &str =
     "きょうはがっこうでしゅくだいをだしたよ。ロケットがとんでいったー、とおもったら「おちた」。";
@@ -111,7 +112,7 @@ fn caret_after(runner: &mut TestingRunner, key: NamedKey) -> usize {
     caret(runner)
 }
 
-// 横書きのテキストで上と下のキーを押すと、キャレットは、前の行と次の行の、同じ横の位置へ動く。短い行では、その行の末尾に止まる。最初の行で上を押すとテキストの先頭へ、最後の行で下を押すとテキストの末尾へ動く。
+// 横書きのテキストで上と下のキーを押すと、キャレットは、前の行と次の行の、同じ横の位置へ動く。短い行では、その行の末尾に止まるが、横の位置は覚えていて、次の長い行では元の位置に戻る。最初の行で上を押すとテキストの先頭へ、最後の行で下を押すとテキストの末尾へ動く。
 #[test]
 fn up_and_down_keys_move_the_caret_to_the_same_place_of_the_next_line() {
     let dir = TempDir::new().unwrap();
@@ -125,7 +126,7 @@ fn up_and_down_keys_move_the_caret_to_the_same_place_of_the_next_line() {
         .map(|_| caret_after(&mut runner, NamedKey::ArrowDown))
         .collect();
 
-    assert_eq!(up, [7, 2, 0]);
+    assert_eq!(up, [7, 4, 0]);
     assert_eq!(down, [5, 8, 12]);
 }
 
@@ -149,4 +150,89 @@ fn caret_at_the_end_of_a_wrapped_line_belongs_to_that_line() {
     press(&mut runner, NamedKey::End);
     assert_eq!(caret_after(&mut runner, NamedKey::ArrowUp), end);
     assert_eq!(caret_after(&mut runner, NamedKey::Home), 0);
+}
+
+// 上下のキーが覚えた横の位置は、クリックでキャレットを置くと、その位置に変わる。行の末尾から上を押したあとで、最初の行の頭をクリックして下を2回押すと、キャレットは行の頭を動く。
+#[test]
+fn click_between_the_line_keys_sets_the_remembered_place_again() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = editing(&dir, "aaaa\\naa\\naaaa");
+    assert_eq!(caret_after(&mut runner, NamedKey::ArrowUp), 7);
+    let area = text_areas(&runner)[0];
+
+    click(&mut runner, (area.left + 2., area.top + 5.));
+    assert_eq!(caret(&runner), 0);
+    let moved = [
+        caret_after(&mut runner, NamedKey::ArrowDown),
+        caret_after(&mut runner, NamedKey::ArrowDown),
+    ];
+
+    assert_eq!(moved, [5, 8]);
+}
+
+fn highlights(runner: &TestingRunner) -> Vec<(usize, usize)> {
+    shown_texts(runner)[0].highlights.clone()
+}
+
+// 字を選んでいるときに、Shiftなしで上のキーを押すと、選択が外れ、キャレットは、選択の動く側の端から1行上へ動く。そのあとShiftと上のキーを押すと、新しいキャレットの位置から選択が広がる。
+#[test]
+fn line_key_with_a_selection_drops_it_and_moves_from_its_moving_end() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = editing(&dir, "aaaa\\naaaa\\naaaa");
+    press_with_shift(&mut runner, NamedKey::ArrowLeft);
+    press_with_shift(&mut runner, NamedKey::ArrowLeft);
+    assert_eq!(highlights(&runner), [(12, 14)]);
+
+    assert_eq!(caret_after(&mut runner, NamedKey::ArrowUp), 7);
+    assert_eq!(highlights(&runner), []);
+
+    press_with_shift(&mut runner, NamedKey::ArrowUp);
+    assert_eq!(highlights(&runner), [(2, 7)]);
+}
+
+// 字を選んでいるときに、Shiftなしで右のキーを押すと、キャレットは選択の終わりへ動き、左のキーを押すと、選択の始まりへ動く。どちらも、選択は外れる。
+#[test]
+fn left_and_right_keys_with_a_selection_go_to_its_ends() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = editing(&dir, "aaaa\\naaaa\\naaaa");
+    press_with_shift(&mut runner, NamedKey::ArrowLeft);
+    press_with_shift(&mut runner, NamedKey::ArrowLeft);
+
+    assert_eq!(caret_after(&mut runner, NamedKey::ArrowRight), 14);
+    assert_eq!(highlights(&runner), []);
+
+    press_with_shift(&mut runner, NamedKey::ArrowLeft);
+    press_with_shift(&mut runner, NamedKey::ArrowLeft);
+    press_with_shift(&mut runner, NamedKey::ArrowRight);
+    assert_eq!(highlights(&runner), [(13, 14)]);
+    assert_eq!(caret_after(&mut runner, NamedKey::ArrowLeft), 13);
+    assert_eq!(highlights(&runner), []);
+}
+
+fn has_a_caret_bar(runner: &mut TestingRunner) -> bool {
+    let picture = sheet_picture(runner);
+    let is_dark = |x: u32, y: u32| {
+        !is_under_a_handle(x, y)
+            && picture.get_pixel(x, y).0[..3]
+                .iter()
+                .all(|&channel| channel < 100)
+    };
+    (0..picture.width())
+        .any(|x| (0..picture.height() - 24).any(|top| (top..top + 24).all(|y| is_dark(x, y))))
+}
+
+// 字を選んでいる間は、キャレットの棒を描かない。選択が外れると、また描く。
+#[test]
+fn caret_bar_is_hidden_while_characters_are_selected() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = editing(&dir, "aaaa");
+    assert!(has_a_caret_bar(&mut runner));
+
+    press_with_shift(&mut runner, NamedKey::ArrowLeft);
+    assert_eq!(highlights(&runner), [(3, 4)]);
+    assert!(!has_a_caret_bar(&mut runner));
+
+    press(&mut runner, NamedKey::ArrowLeft);
+    assert_eq!(highlights(&runner), []);
+    assert!(has_a_caret_bar(&mut runner));
 }

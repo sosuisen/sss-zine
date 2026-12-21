@@ -1030,14 +1030,70 @@ fn shadow_blur_spreads_the_shadow_of_a_vertical_text() {
     );
 }
 
-// 字を選んでいるときに、Shiftなしで左のキーを押すと、選択が外れて、カーソルは選択の終わりに残る。
+// 字を選んでいるときに、Shiftなしで左のキーを押すと、選択が外れて、カーソルは、選択の動く側の端から次の列へ動く。そのあとShiftと右のキーを押すと、新しいカーソルの位置から選択が広がる。
 #[test]
-fn left_key_with_a_selection_drops_it_at_its_end() {
+fn left_key_with_a_selection_drops_it_and_moves_from_its_moving_end() {
     let (_dir, mut runner) = editing_at("一二三\n四五六", upper_part_of_cell(first_column(), 1.));
 
     press_with_shift(&mut runner, NamedKey::ArrowDown);
     press(&mut runner, NamedKey::ArrowLeft);
     type_characters(&mut runner, "〇");
+    assert_eq!(text_of(&runner), "一二三\n四五〇六");
 
-    assert_eq!(text_of(&runner), "一二〇三\n四五六");
+    press_with_shift(&mut runner, NamedKey::ArrowRight);
+    type_characters(&mut runner, "＊");
+    assert_eq!(text_of(&runner), "一二三＊六");
+}
+
+// 字を選んでいるときに、Shiftなしで上のキーを押すと、カーソルは選択の始まりへ動き、下のキーを押すと、選択の終わりへ動く。どちらも、選択は外れる。
+#[test]
+fn up_and_down_keys_with_a_selection_go_to_its_ends() {
+    let (_dir, mut runner) = editing_at("一二三四", upper_part_of_cell(first_column(), 1.));
+
+    press_with_shift(&mut runner, NamedKey::ArrowDown);
+    press_with_shift(&mut runner, NamedKey::ArrowDown);
+    press(&mut runner, NamedKey::ArrowUp);
+    type_characters(&mut runner, "〇");
+    assert_eq!(text_of(&runner), "一〇二三四");
+
+    press_with_shift(&mut runner, NamedKey::ArrowDown);
+    press_with_shift(&mut runner, NamedKey::ArrowDown);
+    press_with_shift(&mut runner, NamedKey::ArrowUp);
+    press(&mut runner, NamedKey::ArrowDown);
+    type_characters(&mut runner, "＊");
+    assert_eq!(text_of(&runner), "一〇二＊三四");
+}
+
+// 左と右のキーは、列に沿った位置を覚える。短い列を通って長い列へ移ると、カーソルは元の高さに戻る。
+#[test]
+fn column_keys_remember_the_place_along_the_column() {
+    let (_dir, mut runner) = editing_at(
+        "一二三四\n五\n六七八九",
+        upper_part_of_cell(first_column(), 3.),
+    );
+
+    press(&mut runner, NamedKey::ArrowLeft);
+    press(&mut runner, NamedKey::ArrowLeft);
+    type_characters(&mut runner, "〇");
+
+    assert_eq!(text_of(&runner), "一二三四\n五\n六七八〇九");
+}
+
+fn has_a_caret_bar(runner: &mut TestingRunner, cells_down: f32) -> bool {
+    caret_band(runner, frame_top() + FONT_SIZE * cells_down)
+        .is_some_and(|ink| ink.width() > FONT_SIZE * 0.8)
+}
+
+// 縦書きでも、字を選んでいる間は、カーソルの棒を描かない。選択が外れると、また描く。
+#[test]
+fn caret_bar_of_a_vertical_text_is_hidden_while_characters_are_selected() {
+    let (_dir, mut runner) = editing_at("一二三四", upper_part_of_cell(first_column(), 1.));
+    assert!(has_a_caret_bar(&mut runner, 1.));
+
+    press_with_shift(&mut runner, NamedKey::ArrowDown);
+    assert!(!has_a_caret_bar(&mut runner, 1.));
+    assert!(!has_a_caret_bar(&mut runner, 2.));
+
+    press(&mut runner, NamedKey::ArrowDown);
+    assert!(has_a_caret_bar(&mut runner, 2.));
 }
