@@ -36,7 +36,7 @@ fn row_point(runner: &TestingRunner) -> (f32, f32) {
         .center()
 }
 
-fn drop_on_the_row(runner: &mut TestingRunner, files: &[PathBuf]) {
+pub(super) fn drop_on_the_row(runner: &mut TestingRunner, files: &[PathBuf]) {
     let row = row_point(runner);
     drop_files(runner, files, row);
     settle(runner);

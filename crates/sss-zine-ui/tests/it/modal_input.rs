@@ -2,12 +2,15 @@ use freya_testing::prelude::*;
 use sss_zine_ui::{AppExit, MenuBar, MenuCommand};
 use tempfile::TempDir;
 
+use super::SHORTCUT_KEY;
 use super::background_image::click_label;
-use super::drawing_menu::{PROBE, PROBE_NAME, open_menu, press, put};
+use super::background_image_drop::drop_on_the_row;
+use super::drawing_menu::{PROBE, PROBE_NAME, REFUSING, UNUSABLE, open_menu, press, put};
 use super::drawing_options::reveal;
 use super::format_spacing::{focus, input};
 use super::leaving::{has_label, has_question, press_discard};
-use super::saving::FakeDialog;
+use super::save_key::press_s;
+use super::saving::{FakeDialog, show};
 use super::sheet_view::{drop_files, plain_png, sheet_area, show_sheet_with_menu_bar};
 use super::size_fields::width_name;
 use super::text::{items, press_add_text};
@@ -19,6 +22,7 @@ const APP_SETTINGS: &str = "アプリの設定";
 const SHEET_SETTINGS: &str = "台紙の設定";
 const SHEET_SIZE: &str = "台紙サイズ";
 const ABOUT: &str = "(c) Hidekazu Kubota";
+const PLACEMENTS: &str = "背景画像の置き方";
 const RED: [u8; 3] = [255, 0, 0];
 
 fn with_menu_bar(dir: &TempDir, dialog: &FakeDialog, menu_bar: &MenuBar) -> TestingRunner {
@@ -37,6 +41,19 @@ fn with_drawing(dir: &TempDir, menu_bar: &MenuBar) -> TestingRunner {
     press(&mut runner, PROBE_NAME);
     reveal(&mut runner, POINTS);
     runner
+}
+
+fn show_placements(runner: &mut TestingRunner, dir: &TempDir) {
+    let file = plain_png(dir.path(), "background.png", 100, RED);
+    drop_on_the_row(runner, &[file]);
+    assert!(has_label(runner, PLACEMENTS));
+}
+
+fn show_failure(runner: &mut TestingRunner) {
+    open_menu(runner);
+    press(runner, "shapes");
+    press(runner, PROBE_NAME);
+    assert!(has_label(runner, UNUSABLE));
 }
 
 fn press_menu(runner: &mut TestingRunner, menu_bar: &MenuBar, command: MenuCommand) {
@@ -211,5 +228,73 @@ fn drop_while_the_file_dialog_is_open_adds_nothing() {
 
     drop_on_the_sheet(&mut runner, &dir);
 
+    assert_eq!(items(&runner).len(), 0);
+}
+
+// 背景画像の置き方を選ぶダイアログが出ている間は、Ctrl+Sを押しても保存しない。
+#[test]
+fn save_key_does_nothing_while_the_placements_are_shown() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("sample.zine");
+    let mut runner = show(&dir, &FakeDialog::answering(path.clone()));
+    show_placements(&mut runner, &dir);
+
+    press_s(&mut runner, SHORTCUT_KEY);
+
+    assert!(!path.exists());
+}
+
+// 図形を加えられなかったエラーのダイアログが出ている間は、Ctrl+Sを押しても保存しない。
+#[test]
+fn save_key_does_nothing_while_the_shape_failure_is_shown() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("sample.zine");
+    put(dir.path(), "shapes/sample.wasm", REFUSING);
+    let mut runner = show(&dir, &FakeDialog::answering(path.clone()));
+    show_failure(&mut runner);
+
+    press_s(&mut runner, SHORTCUT_KEY);
+
+    assert!(!path.exists());
+}
+
+// 背景画像の置き方を選ぶダイアログが出ている間は、メニューバーの「新規...」は何もしない。
+#[test]
+fn new_item_of_the_menu_bar_does_nothing_while_the_placements_are_shown() {
+    let dir = TempDir::new().unwrap();
+    let menu_bar = MenuBar::new();
+    let mut runner = with_menu_bar(&dir, &FakeDialog::default(), &menu_bar);
+    show_placements(&mut runner, &dir);
+
+    press_menu(&mut runner, &menu_bar, MenuCommand::New);
+
+    assert!(!has_question(&runner));
+}
+
+// 図形を加えられなかったエラーのダイアログが出ている間は、メニューバーの「新規...」は何もしない。
+#[test]
+fn new_item_of_the_menu_bar_does_nothing_while_the_shape_failure_is_shown() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "shapes/sample.wasm", REFUSING);
+    let menu_bar = MenuBar::new();
+    let mut runner = with_menu_bar(&dir, &FakeDialog::default(), &menu_bar);
+    show_failure(&mut runner);
+
+    press_menu(&mut runner, &menu_bar, MenuCommand::New);
+
+    assert!(!has_question(&runner));
+}
+
+// 図形を加えられなかったエラーのダイアログが出ている間に画像ファイルをドロップしても、台紙には何も足されない。
+#[test]
+fn drop_while_the_shape_failure_is_shown_adds_nothing() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "shapes/sample.wasm", REFUSING);
+    let mut runner = with_menu_bar(&dir, &FakeDialog::default(), &MenuBar::new());
+    show_failure(&mut runner);
+
+    drop_on_the_sheet(&mut runner, &dir);
+
+    assert!(has_label(&runner, UNUSABLE));
     assert_eq!(items(&runner).len(), 0);
 }
