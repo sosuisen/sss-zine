@@ -12,7 +12,7 @@ use super::selection::click_item;
 use super::selection::frame_areas;
 use super::sheet_view::{
     Area, area_of, drop_files, image_areas, label_area, plain_png, scale_label, sheet_area,
-    show_sheet,
+    show_sheet, show_sheet_with_dialogs,
 };
 use super::text::{add_sample_text, add_sample_text_without_its_dialog};
 use super::typing::{shown_texts, type_characters};
@@ -521,4 +521,35 @@ fn quick_click_after_a_zoom_puts_the_caret_where_a_slow_click_does() {
     let cursors = [&quick, &slow].map(|runner| shown_texts(runner)[0].cursor);
     assert!(matches!(cursors[1], Some(1..=3)), "{cursors:?}");
     assert_eq!(cursors[0], cursors[1]);
+}
+
+// 画面の拡大率が125%と150%のとき、画像を押して、ちょうど4px（125%では5物理px、150%では6物理px）横に動かして離すと、クリックと同じで画像は動かない。押す所は、拡大率で割った値の小数の誤差で、差が4より少し大きくなる所である。
+#[test]
+fn moving_exactly_four_pixels_on_a_scaled_display_does_not_drag() {
+    for (display_scale, from_x, physical) in [(1.25, 638., 5.), (1.5, 763., 6.)] {
+        let dir = TempDir::new().unwrap();
+        let mut runner = show_sheet_with_dialogs(
+            dir.path(),
+            (1024. * display_scale, 768. * display_scale),
+            (600, 400),
+            f64::from(display_scale),
+            FakeDialog::default().dialogs(),
+        );
+        let file = plain_png(dir.path(), "red.png", 300, RED);
+        let middle = sheet_area(&runner).center().1;
+        drop_files(&mut runner, &[file], (from_x, middle));
+        let before = image_areas(&runner)[0];
+        assert!(
+            before.left < from_x && from_x + physical < before.right(),
+            "{before:?}"
+        );
+
+        press_move_release(
+            &mut runner,
+            (from_x, before.center().1.round()),
+            (physical, 0.),
+        );
+
+        assert_moved(image_areas(&runner)[0], before, (0., 0.));
+    }
 }
