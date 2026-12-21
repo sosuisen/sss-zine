@@ -12,6 +12,7 @@ use crate::{
 };
 
 const NAME_WIDTH: f32 = 56.;
+const COLOR_NAME_WIDTH: f32 = 48.;
 const FIELD_WIDTH: f32 = 40.;
 
 #[derive(PartialEq)]
@@ -99,7 +100,7 @@ impl Component for ShadowFields {
                     .horizontal()
                     .cross_align(Alignment::Center)
                     .spacing(8.)
-                    .child(label().width(Size::px(NAME_WIDTH - 8.)).text(t!("color")))
+                    .child(label().width(Size::px(COLOR_NAME_WIDTH)).text(t!("color")))
                     .child(match (self.selected, is_on) {
                         (Some((_, shadow)), false) => {
                             inactive_swatch(t!("shadow-color"), shadow.color()).into_element()
