@@ -99,12 +99,13 @@ fn bold_and_italic_can_be_turned_off_again() {
     assert_eq!(formats(&model), [PLAIN]);
 }
 
-// 揃えは、左、中央、右、両端揃えの4つのどれにもできる。
+// 揃えは、左、中央、右、均等配置、両端揃えの5つのどれにもできる。
 #[test]
-fn align_takes_each_of_the_four_values() {
+fn align_takes_each_of_the_five_values() {
     for align in [
         TextAlign::Right,
         TextAlign::Justify,
+        TextAlign::JustifyAll,
         TextAlign::Center,
         TextAlign::Left,
     ] {
@@ -160,7 +161,7 @@ fn choosing_the_current_format_is_not_an_unsaved_change_and_keeps_the_save_failu
     }
 }
 
-// 書式は、テキストオブジェクトの項目に、`bold`、`italic`、`align`として保存される。揃えは、`left`、`center`、`right`、`justify`である。
+// 書式は、テキストオブジェクトの項目に、`bold`、`italic`、`align`として保存される。揃えは、`left`、`center`、`right`、`justify`、`justify-all`である。
 #[test]
 fn changed_format_is_saved_in_the_manifest() {
     let mut model = model_with_sheet();
@@ -169,6 +170,7 @@ fn changed_format_is_saved_in_the_manifest() {
         TextAlign::Center,
         TextAlign::Right,
         TextAlign::Justify,
+        TextAlign::JustifyAll,
     ] {
         add_text(&mut model);
         set_bold(&mut model, align == TextAlign::Center);
@@ -180,7 +182,14 @@ fn changed_format_is_saved_in_the_manifest() {
 
     let objects = &manifest["objects"];
     assert_eq!(
-        [&objects[0], &objects[1], &objects[2], &objects[3]].map(|object| (
+        [
+            &objects[0],
+            &objects[1],
+            &objects[2],
+            &objects[3],
+            &objects[4]
+        ]
+        .map(|object| (
             object["bold"].clone(),
             object["italic"].clone(),
             object["align"].clone()
@@ -190,6 +199,7 @@ fn changed_format_is_saved_in_the_manifest() {
             (json!(true), json!(false), json!("center")),
             (json!(false), json!(true), json!("right")),
             (json!(false), json!(false), json!("justify")),
+            (json!(false), json!(false), json!("justify-all")),
         ]
     );
 }

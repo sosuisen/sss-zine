@@ -355,3 +355,38 @@ fn gap_between_a_kana_and_a_latin_letter_opens() {
         &[(0., 20.), (22.69, 33.65), (36.35, 56.35), (59.04, 70.)],
     );
 }
+
+// 全行を広げる両端揃えでは、段落の最後の行も、字の間を広げて、枠の右の端で終わる。幅70pxの枠の「あああああ」では、2行目の2字の間が30px空く。
+#[test]
+fn line_justified_on_all_lines_widens_the_last_line_too() {
+    let (lines, spans) =
+        lines_and_spans(&aligned(text_in(70, "あああああ"), TextAlign::JustifyAll));
+
+    assert_eq!(lines, [(0, 3), (3, 5)]);
+    assert_spans(
+        &spans,
+        &[(0., 20.), (25., 45.), (50., 70.), (0., 20.), (50., 70.)],
+    );
+}
+
+// 全行を広げる両端揃えでは、1行だけの段落も、改行で終わる行も、枠の右の端まで広げる。1字だけの行は、広げる所がないので、行の頭に置く。
+#[test]
+fn line_justified_on_all_lines_widens_a_single_line_and_a_line_before_a_line_break() {
+    let spans_of = |text| lines_and_spans(&aligned(text_in(70, text), TextAlign::JustifyAll)).1;
+
+    assert_spans(&spans_of("ああ"), &[(0., 20.), (50., 70.)]);
+    assert_spans(&spans_of("ああ\nあああああ")[..2], &[(0., 20.), (50., 70.)]);
+    assert_spans(&spans_of("あ"), &[(0., 20.)]);
+}
+
+// 縦書きでも、全行を広げる両端揃えでは、最後の列も、1列だけの段落も、枠の下の端まで広げる。
+#[test]
+fn column_justified_on_all_lines_widens_the_last_column_too() {
+    let spans_of = |text| lines_and_spans(&aligned(column_in(70, text), TextAlign::JustifyAll)).1;
+
+    assert_spans(
+        &spans_of("あああああ"),
+        &[(0., 20.), (25., 45.), (50., 70.), (0., 20.), (50., 70.)],
+    );
+    assert_spans(&spans_of("ああ"), &[(0., 20.), (50., 70.)]);
+}
