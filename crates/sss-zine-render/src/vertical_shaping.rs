@@ -1,5 +1,5 @@
 use skia_safe::{
-    RSXform, Rect, TextBlob,
+    RSXform, TextBlob,
     textlayout::{FontCollection, TextStyle},
 };
 
@@ -8,7 +8,7 @@ use sss_zine_document::TextAlign;
 use crate::{
     geometry::{Geometry, split_by_characters},
     line_break::{Blank, Room, Unit, blank_side, break_lines},
-    shaping::{LineCursor, Shaped, hard_lines, shape_line, utf16_len},
+    shaping::{LineCursor, Shaped, hard_lines, shape_line},
     text::TextSpec,
     vertical::{BASELINE_FROM_TOP, Placer, Step},
 };
@@ -72,11 +72,9 @@ impl Cell {
 fn blank_of(run: &Shaped, glyph: usize, character: Option<char>) -> Option<(Blank, f32)> {
     let side = blank_side(character?)?;
     let em = run.font.size();
-    let mut bounds = [Rect::default()];
-    run.font
-        .get_bounds(&run.glyphs[glyph..=glyph], &mut bounds, None);
+    let bounds = run.bounds_of(glyph);
     let baseline = em * BASELINE_FROM_TOP;
-    let (before, after) = (baseline + bounds[0].top, em - baseline - bounds[0].bottom);
+    let (before, after) = (baseline + bounds.top, em - baseline - bounds.bottom);
     Some((side, side.room(before, after, em)))
 }
 
@@ -85,7 +83,7 @@ fn cells_of(run: &Shaped, line: &str, has_base: &mut bool) -> Vec<Option<Cell>> 
     run.font.get_widths(&run.glyphs, &mut widths);
     (0..run.glyphs.len())
         .map(|glyph| {
-            let start = (run.starts[glyph] as usize).min(line.len());
+            let start = run.starts[glyph] as usize;
             let character = line[start..].chars().next();
             let is_zero_width =
                 run.advances[glyph].abs() < 0.01 && !character.is_some_and(char::is_whitespace);
@@ -151,6 +149,20 @@ fn steps_of(cells: &[&Cell], cursor: &LineCursor, spec: &TextSpec) -> Vec<Step> 
     steps
 }
 
+fn place_cell(
+    placer: &mut Placer,
+    cell: &Cell,
+    cursor: &LineCursor,
+    steps: &mut impl Iterator<Item = Step>,
+) -> RSXform {
+    placer.place(
+        cell.width,
+        cell.is_sideways,
+        cursor.index_of(cell.start),
+        steps.next().unwrap_or_default(),
+    )
+}
+
 fn place_run(
     run: &Shaped,
     cells: &[Option<Cell>],
@@ -167,12 +179,7 @@ fn place_run(
             let Some(cell) = cell else {
                 return base.as_ref().map(|attached| shifted(attached, x));
             };
-            let place = placer.place(
-                cell.width,
-                cell.is_sideways,
-                cursor.index_of(cell.start),
-                steps.next().unwrap_or_default(),
-            );
+            let place = place_cell(placer, cell, cursor, steps);
             *base = Some(Attached { place, x });
             Some(place)
         })
@@ -234,14 +241,9 @@ pub(crate) fn lay_out(
             ));
         }
         for cell in &trailing {
-            placer.place(
-                cell.width,
-                cell.is_sideways,
-                cursor.index_of(cell.start),
-                steps.next().unwrap_or_default(),
-            );
+            place_cell(&mut placer, cell, &cursor, &mut steps);
         }
-        placer.end_line(line_start + utf16_len(line));
+        placer.end_line(cursor.index_of(line.len()));
         split_by_characters(
             &mut placer.geometry.cells,
             first_cell,

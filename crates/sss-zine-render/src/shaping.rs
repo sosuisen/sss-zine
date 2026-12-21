@@ -1,5 +1,5 @@
 use skia_safe::{
-    BlurStyle, Canvas, Color, Font, GlyphId, MaskFilter, Paint, Point, TextBlob,
+    BlurStyle, Canvas, Color, Font, GlyphId, MaskFilter, Paint, Point, Rect, TextBlob,
     textlayout::{
         FontCollection, Paragraph, ParagraphBuilder, ParagraphStyle, RectHeightStyle,
         RectWidthStyle, TextStyle, paragraph::VisitorInfo,
@@ -19,6 +19,15 @@ pub(crate) struct Shaped {
     pub(crate) advances: Vec<f32>,
     pub(crate) left: f32,
     pub(crate) right: f32,
+}
+
+impl Shaped {
+    pub(crate) fn bounds_of(&self, glyph: usize) -> Rect {
+        let mut bounds = [Rect::default()];
+        self.font
+            .get_bounds(&self.glyphs[glyph..=glyph], &mut bounds, None);
+        bounds[0]
+    }
 }
 
 pub(crate) struct ShapedLine {

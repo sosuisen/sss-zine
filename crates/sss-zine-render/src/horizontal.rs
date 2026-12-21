@@ -1,7 +1,7 @@
 use std::ops::Range;
 
 use skia_safe::{
-    Font, FontHinting, Point, Rect, TextBlob, TextBlobBuilder,
+    Font, FontHinting, Point, TextBlob, TextBlobBuilder,
     textlayout::{FontCollection, TextStyle},
 };
 use sss_zine_document::TextAlign;
@@ -72,7 +72,6 @@ fn pieces_of(line: &str, runs: &[Shaped], trailing: &[(usize, f32)]) -> Vec<Piec
         right += width;
     }
     let mut starts: Vec<usize> = pieces.iter().map(|piece| piece.text.start).collect();
-    starts.push(line.len());
     starts.sort_unstable();
     for piece in &mut pieces {
         let start = piece.text.start;
@@ -93,10 +92,8 @@ fn blank_of(piece: &Piece, line: &str, runs: &[Shaped]) -> Option<(Blank, f32)> 
     if characters.next().is_some() || piece.glyphs.len() != 1 {
         return None;
     }
-    let mut bounds = [Rect::default()];
-    run.font
-        .get_bounds(&run.glyphs[piece.glyphs.clone()], &mut bounds, None);
-    let (before, after) = (bounds[0].left, piece.advance - bounds[0].right);
+    let bounds = run.bounds_of(piece.glyphs.start);
+    let (before, after) = (bounds.left, piece.advance - bounds.right);
     Some((side, side.room(before, after, run.font.size())))
 }
 
