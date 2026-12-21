@@ -8,6 +8,7 @@ use crate::{
     CONTROL_BORDER_COLOR, FileDialogs,
     icon_button::{Icon, IconButton},
     language::color_picker_texts,
+    object_panel::PanelState,
     objects::{ImageHandles, background_image_view, sheet_paper},
     rgb::rgb_of,
     send,
@@ -123,11 +124,13 @@ fn remove_background_image(
 const SHEET_THUMBNAIL_BOX: f32 = 60.;
 
 pub(crate) fn sheet_row(
-    mut is_settings: State<bool>,
+    panel: PanelState,
     (store, dispatcher, dialogs): (State<Store>, State<Dispatcher>, State<FileDialogs>),
     sheet: &Sheet,
     handles: &ImageHandles,
 ) -> Rect {
+    let mut is_settings = panel.is_settings;
+    let mut is_file_over = panel.is_file_over;
     rect()
         .horizontal()
         .width(Size::fill())
@@ -137,6 +140,7 @@ pub(crate) fn sheet_row(
         .background((60, 60, 60))
         .on_file_drop(move |event: Event<FileEventData>| {
             event.stop_propagation();
+            is_file_over.set(false);
             send(
                 store,
                 dispatcher,
