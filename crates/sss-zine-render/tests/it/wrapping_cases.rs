@@ -141,3 +141,14 @@ fn minus_sign_after_a_space_starts_a_line() {
 
     assert_eq!(lines, [(0, 3), (3, 6)]);
 }
+
+// 空白の前の開くかっこのせいで行に入らない字は、先に追い込みを試す。かっこの前の空きを詰めて入れば、1行のまま残る。
+#[test]
+fn character_after_an_opening_bracket_and_a_space_is_squeezed_in_first() {
+    let (_, natural) = lines_and_spans(&text_in(200, "ああ「 あ"));
+    let width = natural[4].1 as i64 - 2;
+
+    let (lines, _) = lines_and_spans(&text_in(width, "ああ「 あ"));
+
+    assert_eq!(lines, [(0, 5)]);
+}
