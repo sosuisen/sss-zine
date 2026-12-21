@@ -131,7 +131,7 @@ fn export(sheet: &Sheet, label: &str) {
     let (png, encoding) = measured(|| image.encode(None, EncodedImageFormat::PNG, None).unwrap());
     let drawing = exporting.time.saturating_sub(encoding.time);
     println!(
-        "| {} | {label} | {:.0} | {} | {} | {:.1} |",
+        "\n| {} | {label} | {:.0} | {} | {} | {:.1} |",
         rendered.width(),
         drawing.as_secs_f64() * 1000.,
         shown(&encoding),
