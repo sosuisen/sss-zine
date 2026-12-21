@@ -3,6 +3,7 @@ use std::{
     collections::HashMap,
     mem,
     rc::Rc,
+    sync::Arc,
 };
 
 use skia_safe::{
@@ -74,7 +75,7 @@ enum Place {
 }
 
 struct Drawn {
-    svg: String,
+    svg: Arc<str>,
     painting: Option<Rc<Painting>>,
 }
 
@@ -101,10 +102,10 @@ impl Drawings {
             .iter()
             .filter_map(Object::as_drawing)
             .filter_map(|drawing| {
-                let svg = drawing.svg()?;
+                let svg = drawing.shared_svg()?;
                 let drawn = old
                     .remove(&drawing.id())
-                    .filter(|drawn| drawn.svg == svg)
+                    .filter(|drawn| drawn.svg == *svg)
                     .unwrap_or_else(|| Drawn::read(drawing, svg));
                 Some((drawing.id(), drawn))
             })
@@ -171,9 +172,9 @@ impl Drawings {
     }
 
     fn painting_of(&self, drawing: &DrawingObject) -> Option<Rc<Painting>> {
-        let svg = drawing.svg()?;
+        let svg = drawing.shared_svg()?;
         let mut drawn = self.drawn.borrow_mut();
-        let known = drawn.get(&drawing.id()).filter(|drawn| drawn.svg == svg);
+        let known = drawn.get(&drawing.id()).filter(|drawn| drawn.svg == *svg);
         if let Some(known) = known {
             return known.painting.clone();
         }
@@ -185,9 +186,9 @@ impl Drawings {
 }
 
 impl Drawn {
-    fn read(drawing: &DrawingObject, svg: &str) -> Self {
+    fn read(drawing: &DrawingObject, svg: &Arc<str>) -> Self {
         Self {
-            svg: svg.to_owned(),
+            svg: Arc::clone(svg),
             painting: read_svg(drawing, svg).map(Rc::new),
         }
     }

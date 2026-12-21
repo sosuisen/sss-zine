@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use crate::object::Flip;
 use drawing_function_api::{Argument, check_svg_limits};
 
@@ -14,7 +16,7 @@ pub struct DrawingObject {
     pub(crate) plugin: String,
     pub(crate) plugin_version: u32,
     pub(crate) arguments: Vec<Argument>,
-    pub(crate) svg: String,
+    pub(crate) svg: Arc<str>,
     pub(crate) is_svg_over_limit: bool,
     pub(crate) frame: Frame,
     pub(crate) opacity: Opacity,
@@ -44,7 +46,7 @@ impl DrawingObject {
             plugin_version,
             arguments,
             is_svg_over_limit: check_svg_limits(&svg).is_err(),
-            svg,
+            svg: svg.into(),
             frame,
             opacity: Opacity::FULL,
             blend: BlendMode::Normal,
@@ -81,7 +83,16 @@ impl DrawingObject {
     /// Returns `None` when the SVG is over the limits of its length, of the depth of its elements
     /// or of the amount to draw. Then only the frame of the drawing is shown.
     pub fn svg(&self) -> Option<&str> {
-        (!self.is_svg_over_limit).then_some(self.svg.as_str())
+        (!self.is_svg_over_limit).then_some(&*self.svg)
+    }
+
+    /// Returns the SVG as [`svg`](Self::svg) does, shared with the copies of this drawing.
+    ///
+    /// Two copies of a drawing whose SVG has not changed since one was copied from the other
+    /// return the same [`Arc`], so [`Arc::ptr_eq`] tells that the SVGs are the same without
+    /// reading them.
+    pub fn shared_svg(&self) -> Option<&Arc<str>> {
+        (!self.is_svg_over_limit).then_some(&self.svg)
     }
 
     /// Returns the drawing amount of the SVG (ADR 014).
@@ -95,7 +106,7 @@ impl DrawingObject {
     pub fn set_drawn(&mut self, arguments: Vec<Argument>, svg: String) {
         self.arguments = arguments;
         self.is_svg_over_limit = check_svg_limits(&svg).is_err();
-        self.svg = svg;
+        self.svg = svg.into();
     }
 
     /// Returns the width in pixels of the sheet.
