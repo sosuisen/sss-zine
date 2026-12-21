@@ -225,6 +225,29 @@ fn eyedropper_button_is_at_the_right_of_the_hex_field_in_the_same_row() {
     assert!(button.height <= field.height, "{button:?} {field:?}");
 }
 
+// 色を選ぶパネルは、書式のダイアログの文字の色から開いても、台紙の設定の背景色から開いても、同じ大きさである。書式のダイアログの小さい文字は、パネルの中には及ばず、HEXの欄の高さも同じである。
+#[test]
+fn panel_opened_from_the_format_dialog_is_as_large_as_the_one_of_the_background_color() {
+    let dir = TempDir::new().unwrap();
+    let (runner, _) = start_picking_the_background(&dir);
+    let expected = (
+        panel_area(&runner).expect("missing the panel"),
+        input(&runner, HEX).area,
+    );
+
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    open_panel(&mut runner, TEXT_COLOR);
+
+    let panel = panel_area(&runner).expect("missing the panel");
+    let field = input(&runner, HEX).area;
+    assert_eq!(
+        (panel.width, panel.height),
+        (expected.0.width, expected.0.height)
+    );
+    assert_eq!(field.height, expected.1.height);
+}
+
 // 文字の色のパネルでスポイトのボタンを押すと、ボタンは押された状態になる。そのあと台紙の上の赤い画像を押すと、文字の色は赤になり、HEXの欄と色のコードの欄は#ff0000になる。パネルは開いたままで、ボタンは押された状態でなくなる。
 #[test]
 fn pressing_the_sheet_with_the_eyedropper_takes_the_color_painted_there() {
