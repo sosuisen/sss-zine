@@ -507,8 +507,8 @@ impl Model {
             Event::BackgroundImageChoiceCancelled => self.cancel_background_image_choice(),
             Event::BackgroundImageRemoved => self.remove_background_image(),
             Event::FilesDropped { paths, at } => return self.drop_files(paths, at),
-            Event::FileHeadRead { path, at, .. } => {
-                return vec![Effect::File(FileEffect::ReadFile { path, at })];
+            Event::FileHeadRead { path, at, bytes } => {
+                return Self::file_head_read(path, at, bytes.as_deref());
             }
             Event::FileRead { path, at, bytes } => self.add_image(path, at, bytes),
             Event::AddTextPressed => self.add_text(WritingMode::HorizontalTb),
@@ -1014,6 +1014,14 @@ impl Model {
                 size: IMAGE_HEAD_SIZE,
             })],
             Err(_) => Vec::new(),
+        }
+    }
+
+    fn file_head_read(path: PathBuf, at: Option<(f32, f32)>, head: Option<&[u8]>) -> Vec<Effect> {
+        if head.is_some_and(DecodedImage::is_head_of_image) {
+            vec![Effect::File(FileEffect::ReadFile { path, at })]
+        } else {
+            Vec::new()
         }
     }
 
