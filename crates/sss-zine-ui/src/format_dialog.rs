@@ -4,6 +4,7 @@ use sss_zine_core::TextSelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_document::{
     LetterSpacing, LineHeight, ObjectId, RgbColor, TextAlign as CoreAlign, TextObject, TextShadow,
+    WritingMode,
 };
 
 use crate::{
@@ -29,6 +30,7 @@ pub(crate) struct SelectedFormat {
     is_bold: bool,
     is_italic: bool,
     align: CoreAlign,
+    is_vertical: bool,
     shadow: TextShadow,
     letter_spacing: LetterSpacing,
     line_height: LineHeight,
@@ -41,6 +43,7 @@ impl SelectedFormat {
             is_bold: text.is_bold(),
             is_italic: text.is_italic(),
             align: text.align(),
+            is_vertical: text.writing_mode() == WritingMode::VerticalRl,
             shadow: text.shadow(),
             letter_spacing: text.letter_spacing(),
             line_height: text.line_height(),
@@ -326,10 +329,16 @@ fn align_row(
     focuses: FormatFocuses,
     send: impl Fn(TextSelectedEvent) + Copy + 'static,
 ) -> Rect {
+    let is_vertical = selected.is_some_and(|selected| selected.is_vertical);
+    let (start, middle, end) = if is_vertical {
+        (t!("align-top"), t!("align-middle"), t!("align-bottom"))
+    } else {
+        (t!("align-left"), t!("align-center"), t!("align-right"))
+    };
     let aligns = [
-        (t!("align-left"), CoreAlign::Left),
-        (t!("align-center"), CoreAlign::Center),
-        (t!("align-right"), CoreAlign::Right),
+        (start, CoreAlign::Left),
+        (middle, CoreAlign::Center),
+        (end, CoreAlign::Right),
         (t!("align-justify"), CoreAlign::Justify),
     ];
     rect()
