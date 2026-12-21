@@ -81,6 +81,9 @@ pub enum Event {
     /// [`FileEffect::ReadBackgroundImage`](crate::FileEffect::ReadBackgroundImage), and waits
     /// for it. See
     /// [`Model::is_asking_background_image`](crate::Model::is_asking_background_image).
+    /// Several files do nothing.
+    /// The screen sends it only while the model is not asking for an image and no image waits
+    /// for the choice of its placement.
     BackgroundImageDropped(Vec<PathBuf>),
     /// The artist closed the dialog of the OS without an image for the background.
     ///
@@ -96,6 +99,7 @@ pub enum Event {
     /// [`Model::pending_background_image`](crate::Model::pending_background_image).
     /// A file that is not PNG or JPEG, and a file that could not be read, change nothing else
     /// but [`Model::has_background_image_failed`](crate::Model::has_background_image_failed).
+    /// Such a file of [`Event::BackgroundImageDropped`] does not change that either.
     BackgroundImageRead {
         /// The file.
         path: PathBuf,

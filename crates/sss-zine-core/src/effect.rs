@@ -111,7 +111,7 @@ pub enum FileEffect {
         /// The whole content of the file.
         bytes: Vec<u8>,
     },
-    /// Read the image that the artist chose as the background image, and answer with
+    /// Read the image that the artist chose or dropped as the background image, and answer with
     /// [`Event::BackgroundImageRead`](crate::Event::BackgroundImageRead).
     ReadBackgroundImage {
         /// The file to read.
