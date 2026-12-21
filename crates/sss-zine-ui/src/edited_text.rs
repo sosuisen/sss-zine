@@ -202,7 +202,12 @@ impl ElementExt for EditedText {
             let color = SkColor::from_rgb(color.red(), color.green(), color.blue());
             paint_boxes(context.canvas, origin, &boxes, color);
         }
-        if let Some(bar) = self.marks.caret.and_then(|caret| geometry.caret_bar(caret)) {
+        let is_selecting = self
+            .marks
+            .selection
+            .is_some_and(|(start, end)| start != end);
+        let caret = self.marks.caret.filter(|_| !is_selecting);
+        if let Some(bar) = caret.and_then(|caret| geometry.caret_bar(caret)) {
             let bar = if geometry.is_vertical() {
                 (bar.0, bar.1 - thickness / 2., bar.2, bar.3 - thickness / 2.)
             } else {
