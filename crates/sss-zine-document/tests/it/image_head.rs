@@ -52,3 +52,19 @@ fn tiff_file_is_not_decoded() {
 
     assert!(DecodedImage::decode(&bytes).is_none());
 }
+
+fn gif_of_a_red_square() -> Vec<u8> {
+    encoded(
+        RgbImage::from_pixel(2, 2, image::Rgb([255, 0, 0])),
+        ImageFormat::Gif,
+    )
+}
+
+// 台紙の大きさが0のGIFは、絵が1つあっても、デコードされない。
+#[test]
+fn gif_whose_canvas_has_no_size_is_not_decoded() {
+    let mut bytes = gif_of_a_red_square();
+    bytes[6..10].copy_from_slice(&[0, 0, 0, 0]);
+
+    assert!(DecodedImage::decode(&bytes).is_none());
+}
