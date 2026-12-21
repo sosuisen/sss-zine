@@ -194,6 +194,7 @@ UIを直すときに、知っておく。
 | 状態と、イベントの型 | 状態は`crates/sss-zine-core/src/model.rs`と`crates/sss-zine-document/src/sheet.rs`、イベントは`crates/sss-zine-core/src/event.rs` |
 | イベントごとの動き | `crates/sss-zine-core/tests/it/`のテスト |
 | 画面の組み立て | `crates/sss-zine-ui/src/lib.rs`の`root` |
+| 画面の色 | `crates/sss-zine-ui/src/theme.rs`。ダイアログ、メニュー、一覧、入力欄の色は、ここだけで決める。Freyaの`dark_theme()`から作った1つの暗いテーマで、`root`が置く。部品は、色をテーマから読む。ツールバー、オブジェクトパネル、台紙のまわりの背景の色は、それぞれの部品が持つ。色を選ぶパネル（`color-picker`）も、使う側のテーマから読む。台紙、オブジェクト、書き出すPNGの色は、作品のものなので、テーマの外にある。 |
 | ボタンのアイコン | `crates/sss-zine-ui/src/icon_button.rs`。`IconButton`が、`Button`の中にアイコン（`SvgViewer`）を描き、名前を`TooltipContainer`に出す。名前は、アイコンの`a11y_alt`と、アイコンのノードの値に入れる。Freyaは、ボタンの下の子の値を、ボタンの名前にするためである。SVGは`crates/sss-zine-ui/assets/icons/`にあり、`include_bytes!`で埋め込む。 |
 | OSのダイアログ | `crates/sss-zine-ui/src/os_dialog.rs`。本物のダイアログを出すのは、ここだけである。テストは、`FileDialogs`を差し替える。 |
 | OSのファイル管理のアプリ | `crates/sss-zine-infra/src/file_manager.rs`。本物のアプリを起こすのは、ここだけである。テストは、`Infra::with_folder_opener`（`testing`のfeature）で、フォルダーを開く関数を差し替える。 |
