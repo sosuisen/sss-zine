@@ -311,7 +311,11 @@ fn sixteen_history_colors_are_in_two_rows_and_the_panel_fits_in_the_smallest_win
 
     let panel = panel_area(&runner).unwrap();
     assert!(panel.left >= 0. && panel.top >= 0., "{panel:?}");
-    assert!(panel.right() <= 800. && panel.bottom() <= 600., "{panel:?}");
+    let (width, height) = sss_zine_ui::MIN_WINDOW_SIZE;
+    assert!(
+        panel.right() <= width && panel.bottom() <= height,
+        "{panel:?}"
+    );
     let colors = history_colors(&runner);
     assert_eq!(colors.len(), 16);
     let mut tops: Vec<i32> = colors.iter().map(|(_, area)| area.top as i32).collect();
