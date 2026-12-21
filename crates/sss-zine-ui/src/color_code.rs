@@ -48,6 +48,7 @@ pub(crate) fn color_code_field_when(
             Input::new(setter)
                 .a11y_id(focus)
                 .on_pre_key_down(is_field_key)
+                .theme_layout(crate::size_field::small_input_layout())
                 .enabled(enabled)
                 .width(Size::px(*width.read()))
                 .on_validate(|validator: InputValidator| {
