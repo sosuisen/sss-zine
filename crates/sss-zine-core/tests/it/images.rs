@@ -41,6 +41,15 @@ fn drop_file(model: &mut Model, file: &ImageFile, at: Option<(f32, f32)>) {
         paths: vec![file.path.clone()],
         at,
     });
+    let [Effect::File(FileEffect::ReadFileHead { size, .. })] = effects.as_slice() else {
+        panic!("{effects:?}");
+    };
+    let head = file.bytes[..file.bytes.len().min(*size as usize)].to_vec();
+    let effects = model.handle(Event::FileHeadRead {
+        path: file.path.clone(),
+        at,
+        bytes: Some(head),
+    });
     assert_eq!(
         effects,
         [Effect::File(FileEffect::ReadFile {
@@ -70,9 +79,9 @@ pub(super) fn drop_at(model: &mut Model, file: &ImageFile, x: f32, y: f32) {
     drop_file(model, file, Some((x, y)));
 }
 
-// ファイルを1つドロップすると、モデルは、そのファイルを読むエフェクトを返す。中身が届くまで、画像は追加されず、選択も変わらない。
+// ファイルを1つドロップすると、モデルは、そのファイルの先頭の64バイト以下だけを読むエフェクトを返す。中身が届くまで、画像は追加されず、選択も変わらない。
 #[test]
-fn dropping_one_file_returns_the_effect_that_reads_it() {
+fn dropping_one_file_returns_the_effect_that_reads_its_head() {
     let mut model = model_with_sheet();
 
     let effects = model.handle(Event::FilesDropped {
@@ -80,12 +89,13 @@ fn dropping_one_file_returns_the_effect_that_reads_it() {
         at: Some((500., 400.)),
     });
 
-    assert_eq!(
-        effects,
-        [Effect::File(FileEffect::ReadFile {
-            path: PathBuf::from("sample.png"),
-            at: Some((500., 400.))
-        })]
+    assert!(
+        matches!(
+            effects.as_slice(),
+            [Effect::File(FileEffect::ReadFileHead { path, at: Some((500., 400.)), size })]
+                if path == &PathBuf::from("sample.png") && (1..=64).contains(size)
+        ),
+        "{effects:?}"
     );
     assert!(images_of(&model).is_empty());
     assert_eq!(model.selection(), Selection::NoSelection);
@@ -524,4 +534,42 @@ fn fraction_of_the_scaled_side_is_rounded_down() {
 
     let image = &images_of(&model)[0];
     assert_eq!((image.width(), image.height()), (1000., 333.));
+}
+
+// 先頭がPNGでもJPEGでもないファイルは、全体を読まない。エフェクトは返らず、何も追加されず、選択も変わらない。GIF、テキスト、空のファイル、読めなかったファイルで確かめる。
+#[test]
+fn file_whose_head_is_not_png_or_jpeg_is_not_read_whole() {
+    let heads: [Option<&[u8]>; 4] = [
+        Some(b"GIF89a\x10\x00\x10\x00"),
+        Some(b"sample"),
+        Some(b""),
+        None,
+    ];
+
+    for head in heads {
+        let mut model = model_with_sheet();
+
+        let effects = model.handle(Event::FileHeadRead {
+            path: PathBuf::from("sample.dat"),
+            at: Some((500., 400.)),
+            bytes: head.map(<[u8]>::to_vec),
+        });
+
+        assert_eq!(effects, [], "{head:?}");
+        assert!(images_of(&model).is_empty(), "{head:?}");
+        assert_eq!(model.selection(), Selection::NoSelection, "{head:?}");
+    }
+}
+
+// 台紙が作られる前にファイルの先頭が届くと、panicする。
+#[test]
+#[should_panic]
+fn file_head_read_event_panics_before_the_sheet_is_made() {
+    let mut model = Model::new(None);
+
+    model.handle(Event::FileHeadRead {
+        path: PathBuf::from("sample.png"),
+        at: Some((0., 0.)),
+        bytes: Some(png("sample.png", 20, 10).bytes),
+    });
 }

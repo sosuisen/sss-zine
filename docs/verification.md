@@ -92,7 +92,7 @@ UIは、画面に関わるエフェクトを実行する。
 | ディスパッチャー | `crates/sss-zine-dispatcher/tests/it/` | イベントを渡し、コアの状態と、一時フォルダーのファイルと、返った画面に関わるエフェクトを見る。コア、ディスパッチャー、インフラのつながりを確かめる。Freyaは要らない。 |
 | UI | `crates/sss-zine-ui/tests/it/` | `freya-testing`で、ウィンドウを開かずに画面を動かす。操作がイベントになること、コアの状態が画面に出ること、画面に関わるエフェクトが実行されることを確かめる。OSのダイアログは、テストが差し替える。書き出したPNGは、テストの中でデコードして、大きさと画素を見る。 |
 
-たとえば、コアのテスト`dropping_one_file_returns_the_effect_that_reads_it`は、`Event::FilesDropped`を渡し、`FileEffect::ReadFile`が返ることを確かめる。
+たとえば、コアのテスト`dropping_one_file_returns_the_effect_that_reads_its_head`は、`Event::FilesDropped`を渡し、`FileEffect::ReadFileHead`が返ることを確かめる。
 インフラのテスト`file_is_read_and_answered_with_its_content`は、`FileEffect::ReadFile`を実行し、ファイルの中身が`Event::FileRead`で返ることを確かめる。
 ディスパッチャーのテスト`answer_of_the_infra_goes_back_to_the_model`は、`Event::FilesDropped`を渡し、インフラが読んだ中身から、画像が台紙に載ることを確かめる。
 ディスパッチャーのテスト`screen_effect_goes_back_to_the_caller`は、`Event::SavePressed`を渡し、`ScreenEffect::AskSavePath`が返り、ファイルが書かれないことを確かめる。
@@ -158,7 +158,7 @@ UIは、読んだ`Model`を複製して、複製に`Model::handle`を呼ぶこ�
 事前条件は次の3つである。
 
 - 台紙がすでにあるときに`Event::SheetSizeChosen`が届かない。
-- 台紙が作られる前に`Event::FilesDropped`、`Event::FileRead`、`Event::AddTextPressed`、`Event::ObjectClicked`、`Event::ObjectReordered`、`Event::ViewResized`、`Event::Zoomed`、`Event::SavePressed`、`Event::SavePathChosen`、`Event::SaveCancelled`、`Event::ThumbnailDrawn`、`Event::SaveFileWritten`、`Event::ExportPressed`、`Event::ExportPathChosen`、`Event::ExportCancelled`、`Event::SheetPngDrawn`、`Event::PngFileWritten`が届かない。
+- 台紙が作られる前に`Event::FilesDropped`、`Event::FileHeadRead`、`Event::FileRead`、`Event::AddTextPressed`、`Event::ObjectClicked`、`Event::ObjectReordered`、`Event::ViewResized`、`Event::Zoomed`、`Event::SavePressed`、`Event::SavePathChosen`、`Event::SaveCancelled`、`Event::ThumbnailDrawn`、`Event::SaveFileWritten`、`Event::ExportPressed`、`Event::ExportPathChosen`、`Event::ExportCancelled`、`Event::SheetPngDrawn`、`Event::PngFileWritten`が届かない。
 - `Event::ObjectClicked`と`Event::ObjectReordered`が台紙の上にあるオブジェクトのIDを持つ。
 
 違反1つにつき`#[should_panic]`のテストを1つ書く。
