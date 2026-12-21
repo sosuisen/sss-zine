@@ -9,7 +9,8 @@ use sss_zine_document::TextAlign;
 use crate::{
     geometry::{Cell, Geometry, Line, split_by_characters},
     line_break::{
-        Blank, Room, Unit, blank_side, break_lines, breaks_between, is_ideograph, is_kept_together,
+        Blank, Room, Stretch, Unit, blank_side, break_lines, breaks_between, is_ideograph,
+        is_kept_together, spread,
     },
     shaping::{LineCursor, Shaped, hard_lines, shape_line},
     text::TextSpec,
@@ -124,6 +125,7 @@ fn unit_of(piece: &Piece, line: &str, runs: &[Shaped], spacing: f32) -> Unit {
                 !next.is_whitespace() && is_kept_together(previous, next)
             }),
         blank: blank_of(piece, line, runs),
+        stretch: Stretch::between(previous, next),
     }
 }
 
@@ -234,7 +236,8 @@ impl Builder<'_> {
                 .first()
                 .map_or(cursor.line.len(), |piece| piece.text.start);
             let last = pieces.last().map_or(first, |piece| piece.text.end);
-            let lefts = self.lefts_of(pieces, squeezes, is_wrapped);
+            let widenings = &broken.widenings[range.clone()];
+            let lefts = self.lefts_of(pieces, (squeezes, widenings), is_wrapped);
             let line = self.geometry.lines.len();
             let shown = shown_count(pieces);
             let rights: Vec<f32> = pieces
@@ -292,7 +295,12 @@ impl Builder<'_> {
         }
     }
 
-    fn lefts_of(&self, pieces: &[Piece], squeezes: &[f32], is_wrapped: bool) -> Vec<f32> {
+    fn lefts_of(
+        &self,
+        pieces: &[Piece],
+        (squeezes, widenings): (&[f32], &[f32]),
+        is_wrapped: bool,
+    ) -> Vec<f32> {
         let spacing = self.spec.letter_spacing;
         let Some(origin) = pieces.first().map(|piece| piece.x) else {
             return Vec::new();
@@ -303,29 +311,29 @@ impl Builder<'_> {
             .zip(squeezes)
             .map(|(piece, squeeze)| piece.advance + spacing - squeeze)
             .sum();
-        let room = Some(self.room.edge - width)
+        let pushed_out: f32 = widenings.iter().sum();
+        let room = Some(self.room.edge - width - pushed_out)
             .filter(|room| *room >= self.room.edge - self.room.wrap)
             .unwrap_or(0.);
-        let gaps = gap_starts(&pieces[..shown]);
-        let (shift, widening) = match self.spec.align {
-            TextAlign::Center => (room / 2., 0.),
-            TextAlign::Right => (room, 0.),
-            TextAlign::Justify if is_wrapped && !gaps.is_empty() => {
-                (0., room.max(0.) / gaps.len() as f32)
-            }
-            _ => (0., 0.),
+        let shift = match self.spec.align {
+            TextAlign::Center => room / 2.,
+            TextAlign::Right => room,
+            TextAlign::Left | TextAlign::Justify => 0.,
+        };
+        let is_justified = self.spec.align == TextAlign::Justify && is_wrapped && pushed_out <= 0.;
+        let justified = if is_justified {
+            spread(room, (&[], 0.), &gap_starts(&pieces[..shown]), pieces.len())
+        } else {
+            vec![0.; pieces.len()]
         };
         let shift = shift + spacing / 2.;
         let mut widened = 0.;
-        let mut gaps = gaps.into_iter().peekable();
         pieces
             .iter()
             .zip(squeezes)
             .enumerate()
             .map(|(index, (piece, squeeze))| {
-                if gaps.next_if_eq(&index).is_some() {
-                    widened += widening;
-                }
+                widened += widenings[index] + justified[index];
                 let left = piece.x + widened - origin + shift + index as f32 * spacing;
                 widened -= squeeze;
                 left
@@ -369,6 +377,7 @@ pub(crate) fn lay_out(
         room: Room {
             wrap: spec.frame.0 + WRAP_SLACK,
             edge: spec.frame.0,
+            em: spec.font_size,
         },
         empty: Extent::of(&default_font(spec, &style, collection), spec.line_height),
         top: 0.,

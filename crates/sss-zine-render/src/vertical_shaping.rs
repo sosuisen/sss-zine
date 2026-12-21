@@ -5,7 +5,7 @@ use skia_safe::{
 
 use crate::{
     geometry::{Geometry, split_by_characters},
-    line_break::{Blank, Room, Unit, blank_side, break_lines, is_kept_together},
+    line_break::{Blank, Room, Stretch, Unit, blank_side, break_lines, is_kept_together},
     shaping::{LineCursor, Shaped, hard_lines, shape_line, utf16_len},
     text::TextSpec,
     vertical::{BASELINE_FROM_TOP, Placer, Step},
@@ -123,19 +123,23 @@ fn steps_of(cells: &[&Cell], line: &str, spec: &TextSpec) -> Vec<Step> {
                 breaks_before: !sticks_before,
                 sticks_before,
                 blank: cell.blank,
+                stretch: Stretch::between(previous, next),
             }
         })
         .collect();
     let room = Room {
         wrap: spec.frame.1,
         edge: spec.frame.1,
+        em: spec.font_size,
     };
     let broken = break_lines(&units, room);
     let mut steps: Vec<Step> = units
         .iter()
         .zip(&broken.squeezes)
-        .map(|(unit, squeeze)| Step {
+        .zip(&broken.widenings)
+        .map(|((unit, squeeze), widening)| Step {
             starts_column: false,
+            widening: *widening,
             squeeze: *squeeze,
             pulled_back: unit
                 .blank

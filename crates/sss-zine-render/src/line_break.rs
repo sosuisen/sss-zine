@@ -8,6 +8,32 @@ pub(crate) struct Unit {
     pub(crate) breaks_before: bool,
     pub(crate) sticks_before: bool,
     pub(crate) blank: Option<(Blank, f32)>,
+    pub(crate) stretch: Stretch,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Stretch {
+    Closed,
+    Open,
+    WordSpace,
+}
+
+impl Stretch {
+    pub(crate) fn between(previous: Option<char>, next: Option<char>) -> Self {
+        match previous.zip(next) {
+            Some((previous, ' ')) if !previous.is_whitespace() => Self::WordSpace,
+            Some((previous, next)) if previous.is_whitespace() || next.is_whitespace() => {
+                Self::Closed
+            }
+            Some((previous, next))
+                if !is_kept_together(previous, next)
+                    && (breaks_anywhere(previous) || breaks_anywhere(next)) =>
+            {
+                Self::Open
+            }
+            _ => Self::Closed,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -39,27 +65,82 @@ impl Blank {
 pub(crate) struct Lines {
     pub(crate) ranges: Vec<Range<usize>>,
     pub(crate) squeezes: Vec<f32>,
+    pub(crate) widenings: Vec<f32>,
 }
 
 #[derive(Clone, Copy)]
 pub(crate) struct Room {
     pub(crate) wrap: f32,
     pub(crate) edge: f32,
+    pub(crate) em: f32,
+}
+
+pub(crate) fn spread(
+    room: f32,
+    (spaces, limit): (&[usize], f32),
+    gaps: &[usize],
+    count: usize,
+) -> Vec<f32> {
+    let mut widenings = vec![0.; count];
+    let mut rest = room.max(0.);
+    if !spaces.is_empty() {
+        let each = (rest / spaces.len() as f32).min(limit);
+        for space in spaces {
+            widenings[*space] = each;
+        }
+        rest -= each * spaces.len() as f32;
+    }
+    if rest > 0. {
+        for gap in gaps {
+            widenings[*gap] = rest / gaps.len() as f32;
+        }
+    }
+    widenings
+}
+
+fn widenings_of(line: &[Unit], room: Room) -> Vec<f32> {
+    let shown = line
+        .iter()
+        .rposition(|unit| !unit.is_space && unit.stretch != Stretch::WordSpace)
+        .map_or(0, |last| last + 1);
+    let Some((last, earlier)) = line[..shown].split_last() else {
+        return vec![0.; line.len()];
+    };
+    let extent = earlier.iter().map(|unit| unit.step).sum::<f32>() + last.extent;
+    let stretched = |stretch: Stretch| -> Vec<usize> {
+        (1..shown)
+            .filter(|index| line[*index].stretch == stretch)
+            .collect()
+    };
+    spread(
+        room.edge - extent,
+        (&stretched(Stretch::WordSpace), room.em / 2.),
+        &stretched(Stretch::Open),
+        line.len(),
+    )
 }
 
 pub(crate) fn break_lines(units: &[Unit], room: Room) -> Lines {
     let mut ranges = Vec::new();
     let mut squeezes = vec![0.; units.len()];
+    let mut widenings = vec![0.; units.len()];
     let mut start = 0;
     while start < units.len() {
-        let end = line_end(units, start, room, &mut squeezes);
+        let (end, is_pushed_out) = line_end(units, start, room, &mut squeezes);
+        if is_pushed_out {
+            widenings[start..end].copy_from_slice(&widenings_of(&units[start..end], room));
+        }
         ranges.push(start..end);
         start = end;
     }
     if ranges.is_empty() {
         ranges.push(0..0);
     }
-    Lines { ranges, squeezes }
+    Lines {
+        ranges,
+        squeezes,
+        widenings,
+    }
 }
 
 fn squeezed_end(
@@ -137,7 +218,7 @@ fn shares_of(line: &[Unit], needed: f32, slack: f32) -> Option<Vec<f32>> {
     Some(shares)
 }
 
-fn line_end(units: &[Unit], start: usize, room: Room, squeezes: &mut [f32]) -> usize {
+fn line_end(units: &[Unit], start: usize, room: Room, squeezes: &mut [f32]) -> (usize, bool) {
     let limit = room.wrap;
     let mut used = 0.;
     let mut last_break = None;
@@ -147,15 +228,16 @@ fn line_end(units: &[Unit], start: usize, room: Room, squeezes: &mut [f32]) -> u
         }
         if index > start && !unit.is_space && used + unit.extent > limit {
             if let Some(end) = squeezed_end(units, (start, index), room, squeezes) {
-                return end;
+                return (end, false);
             }
-            return last_break
+            let end = last_break
                 .filter(|word| index - word < 2 || word_extent(units, *word) <= limit)
                 .unwrap_or(index);
+            return (end, unit.sticks_before && end < index);
         }
         used += unit.step;
     }
-    units.len()
+    (units.len(), false)
 }
 
 fn word_extent(units: &[Unit], word: usize) -> f32 {
