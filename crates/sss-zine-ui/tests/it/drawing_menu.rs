@@ -86,6 +86,22 @@ fn toolbar_buttons_fit_and_work_in_the_smallest_window() {
     assert!(shown(&runner, PROBE_NAME).is_some());
 }
 
+fn painted_divider(runner: &TestingRunner) -> Area {
+    runner
+        .find(|node, element| {
+            (element.accessibility().builder.label() == Some(DIVIDER)).then(|| {
+                let area = node.layout().visible_area();
+                Area {
+                    left: area.min_x(),
+                    top: area.min_y(),
+                    width: area.width(),
+                    height: area.height(),
+                }
+            })
+        })
+        .expect("missing the divider")
+}
+
 // 仕切りは、ツールバーの背景と違う色の、縦に長い線として描かれる。
 #[test]
 fn divider_is_painted_as_a_vertical_line_in_another_color_than_the_toolbar() {
@@ -93,7 +109,7 @@ fn divider_is_painted_as_a_vertical_line_in_another_color_than_the_toolbar() {
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
 
     let export = label_area(&runner, |text| text == EXPORT).unwrap();
-    let divider = labelled_areas(&runner, DIVIDER)[0];
+    let divider = painted_divider(&runner);
     assert!(divider.height > divider.width * 4., "{divider:?}");
     let (x, y) = divider.center();
     let gap = ((export.right() + divider.left) / 2., y);

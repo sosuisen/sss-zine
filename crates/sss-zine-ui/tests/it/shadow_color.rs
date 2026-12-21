@@ -180,11 +180,11 @@ fn is_reddish([red, green, blue]: [u8; 3]) -> bool {
     red > 200 && green < 60 && blue < 60
 }
 
-// 最小の窓（800×600）で、影をオンにして、書式のダイアログを300px下へ動かすと、影の色の見本のボタンはダイアログの下に隠れる。中身をホイールで送り、見本のボタンを押すと、色を選ぶパネルは窓の中に描かれ、押して色を選べる。
+// 最小の窓で、影をオンにして、書式のダイアログを300px下へ動かすと、影の色の見本のボタンはダイアログの下に隠れる。中身をホイールで送り、見本のボタンを押すと、色を選ぶパネルは窓の中に描かれ、押して色を選べる。
 #[test]
 fn shadow_picker_opens_inside_the_smallest_window_and_is_pressed() {
     let dir = TempDir::new().unwrap();
-    let window = (800., 600.);
+    let window = sss_zine_ui::MIN_WINDOW_SIZE;
     let mut runner = show_sheet(dir.path(), window, (600, 400));
     add_sample_text(&mut runner);
     press_choice(&mut runner, SHADOW);

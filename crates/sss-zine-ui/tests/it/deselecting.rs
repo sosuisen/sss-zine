@@ -61,7 +61,7 @@ fn drop_image(runner: &mut TestingRunner, dir: &TempDir) {
     );
 }
 
-// オブジェクトパネルのいちばん上の行では、左から、「オブジェクト」のラベル、「オプション」、「複製」、「選択解除」のボタンが、同じ行に並ぶ。4つは重ならず、最小の窓（800×600）でも、パネルの中に収まる。日本語でも英語でも同じである。
+// オブジェクトパネルのいちばん上の行では、左から、「オブジェクト」のラベル、「オプション」、「複製」、「選択解除」のボタンが、同じ行に並ぶ。4つは重ならず、最小の窓でも、パネルの中に収まる。日本語でも英語でも同じである。
 #[test]
 fn top_row_of_the_panel_holds_the_label_and_the_three_buttons_in_each_language() {
     in_each_language(check_the_top_row_of_the_panel);
@@ -70,7 +70,7 @@ fn top_row_of_the_panel_holds_the_label_and_the_three_buttons_in_each_language()
 fn check_the_top_row_of_the_panel() {
     let dir = TempDir::new().unwrap();
 
-    let runner = show_sheet(dir.path(), (800., 600.), (600, 400));
+    let runner = show_sheet(dir.path(), sss_zine_ui::MIN_WINDOW_SIZE, (600, 400));
 
     let panel = labelled_areas(&runner, tr(PANEL, "Object panel"))[0];
     let title =
