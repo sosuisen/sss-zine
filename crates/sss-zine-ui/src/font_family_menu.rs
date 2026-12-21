@@ -9,7 +9,7 @@ use crate::{
 };
 
 const MENU_WIDTH: f32 = 160.;
-const MENU_PADDING: f32 = 2.;
+const MENU_PADDING: f32 = 1.;
 const LIST_WIDTH: f32 = 280.;
 pub(crate) const ROW_HEIGHT: f32 = 32.;
 const MAX_LIST_HEIGHT: f32 = 400.;
