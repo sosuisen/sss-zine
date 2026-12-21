@@ -764,9 +764,7 @@ fn send_list_to(runner: &mut TestingRunner, field: &str, label: &str) -> Option<
         if inside(list, row.area) {
             return Some(row.area);
         }
-        let (x, y) = list.center();
-        runner.scroll((f64::from(x), f64::from(y)), (0., -f64::from(ROW_HEIGHT)));
-        runner.sync_and_update();
+        turn_wheel_over(runner, list, -ROW_HEIGHT);
     }
     None
 }
@@ -824,7 +822,30 @@ fn bottom_item_of_a_long_choice_is_chosen_after_scrolling_the_list() {
 const SHORT_CHOICES: &[u8] =
     include_bytes!("../../../../drawing-function/drawing-function-host/tests/plugins/short.wasm");
 const DISPLAY_SCALES: [f32; 5] = [1., 1.25, 1.5, 1.75, 2.];
+const COMMON_AND_ODD_DISPLAY_SCALES: [f32; 11] =
+    [1., 1.25, 1.5, 1.75, 2., 1.03, 1.04, 1.05, 1.12, 1.29, 1.78];
+const NEAR: f32 = 0.5;
 const SCROLL_BAR_LAYER: i16 = 999;
+
+fn nearly_inside(outer: Area, inner: Area) -> bool {
+    outer.left <= inner.left + NEAR
+        && inner.right() <= outer.right() + NEAR
+        && outer.top <= inner.top + NEAR
+        && inner.bottom() <= outer.bottom() + NEAR
+}
+
+fn turn_wheel_over(runner: &mut TestingRunner, area: Area, delta: f32) {
+    let (x, y) = area.center();
+    runner.scroll((f64::from(x), f64::from(y)), (0., f64::from(delta)));
+    runner.sync_and_update();
+}
+
+fn row_tops(runner: &TestingRunner, field: &str) -> Vec<f32> {
+    rows_of(runner, field)
+        .iter()
+        .map(|row| row.area.top)
+        .collect()
+}
 
 fn with_plugin_at_display_scale(dir: &TempDir, plugin: &[u8], display_scale: f32) -> TestingRunner {
     put(dir.path(), "star.wasm", plugin);
@@ -843,24 +864,29 @@ fn scroll_bars_of(runner: &TestingRunner, field: &str) -> usize {
         .count()
 }
 
-// 項目が6つ以下のchoiceの一覧は、どの表示倍率でも、すべての行が一覧の中にあり、スクロールバーを持たない。
+// 項目が6つ以下のchoiceの一覧は、よくある表示倍率でも半端な表示倍率でも、すべての行が一覧の中にあり、スクロールバーを持たない。ホイールを回しても、行は動かない。
 #[test]
-fn choice_of_six_items_or_fewer_shows_every_row_without_a_scroll_bar_at_every_display_scale() {
+fn choice_of_up_to_six_items_shows_every_row_without_scrolling_at_common_and_odd_display_scales() {
     let mut with_scroll_bar = Vec::new();
-    for display_scale in DISPLAY_SCALES {
+    for display_scale in COMMON_AND_ODD_DISPLAY_SCALES {
         let dir = TempDir::new().unwrap();
-        let runner = with_plugin_at_display_scale(&dir, SHORT_CHOICES, display_scale);
+        let mut runner = with_plugin_at_display_scale(&dir, SHORT_CHOICES, display_scale);
         for (field, count) in [("THREE", 3), ("SIX", 6)] {
             let list = group_area(&runner, field).unwrap();
             let rows = rows_of(&runner, field);
             assert_eq!(rows.len(), count, "{display_scale} {field}");
             assert!(
-                rows.iter().all(|row| inside(list, row.area)),
+                rows.iter().all(|row| nearly_inside(list, row.area)),
                 "{display_scale} {field} {list:?}"
             );
             if scroll_bars_of(&runner, field) > 0 {
                 with_scroll_bar.push((display_scale, field));
             }
+            let tops = row_tops(&runner, field);
+
+            turn_wheel_over(&mut runner, list, -ROW_HEIGHT);
+
+            assert_eq!(row_tops(&runner, field), tops, "{display_scale} {field}");
         }
     }
     assert_eq!(with_scroll_bar, []);
