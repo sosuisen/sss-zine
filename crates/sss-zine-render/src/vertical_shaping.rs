@@ -113,10 +113,12 @@ fn aligned_start(spec: &TextSpec, extent: f32) -> f32 {
     }
 }
 
-fn steps_of(cells: &[&Cell], line: &str, spec: &TextSpec) -> Vec<Step> {
+fn steps_of(cells: &[&Cell], cursor: &LineCursor, spec: &TextSpec) -> Vec<Step> {
+    let line = cursor.line;
     let units: Vec<Unit> = cells
         .iter()
-        .map(|cell| {
+        .enumerate()
+        .map(|(index, cell)| {
             let extent = if cell.is_sideways {
                 cell.width
             } else {
@@ -131,6 +133,10 @@ fn steps_of(cells: &[&Cell], line: &str, spec: &TextSpec) -> Vec<Step> {
                     next.is_some_and(char::is_whitespace),
                 ),
                 cell.blank,
+            )
+            .joined_if(
+                !cursor.is_character_start(cell.start)
+                    || (index > 0 && cells[index - 1].start == cell.start),
             )
         })
         .collect();
@@ -246,7 +252,7 @@ pub(crate) fn lay_out(
             .flatten()
             .chain(&trailing)
             .collect();
-        let mut steps = steps_of(&cells, line, spec).into_iter();
+        let mut steps = steps_of(&cells, &cursor, spec).into_iter();
         let mut base = None;
         for (run, cells) in shaped.runs.iter().zip(&run_cells) {
             blobs.extend(place_run(

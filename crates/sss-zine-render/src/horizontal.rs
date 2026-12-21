@@ -100,13 +100,15 @@ fn blank_of(piece: &Piece, line: &str, runs: &[Shaped]) -> Option<(Blank, f32)> 
     Some((side, side.room(before, after, run.font.size())))
 }
 
-fn unit_of(piece: &Piece, line: &str, runs: &[Shaped], spacing: f32) -> Unit {
+fn unit_of(piece: &Piece, cursor: &LineCursor, runs: &[Shaped], spacing: f32) -> Unit {
+    let line = cursor.line;
     Unit::new(
         &line[..piece.text.start],
         line[piece.text.start..].chars().next(),
         (piece.advance + spacing, piece.is_space),
         blank_of(piece, line, runs),
     )
+    .joined_if(!cursor.is_character_start(piece.text.start))
 }
 
 fn shown_count(pieces: &[Piece]) -> usize {
@@ -186,7 +188,7 @@ impl Builder<'_> {
             .collect();
         let units: Vec<Unit> = pieces
             .iter()
-            .map(|piece| unit_of(piece, cursor.line, shaped, spacing))
+            .map(|piece| unit_of(piece, cursor, shaped, spacing))
             .collect();
         let broken = break_lines(&units, self.room);
         for range in broken.ranges {

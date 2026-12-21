@@ -135,6 +135,12 @@ impl<'a> LineCursor<'a> {
         &self.character_starts
     }
 
+    pub(crate) fn is_character_start(&self, start: usize) -> bool {
+        self.character_starts
+            .binary_search(&self.index_of(start))
+            .is_ok()
+    }
+
     pub(crate) fn index_of(&self, start: usize) -> usize {
         self.line_start + self.utf16_at[start]
     }
