@@ -9,6 +9,7 @@ use sss_zine_document::{DrawingObject, Object, ObjectId, Sheet, SheetSize};
 
 use crate::{
     Clock, FileDialogs, FontFamilies, NewSheet, OpenMenus,
+    app_dialogs::AppDialogs,
     background_image_dialog::BackgroundImageDialog,
     confirm_leave_dialog::ConfirmLeaveDialog,
     drawing_menu::use_shape_menu_state,
@@ -50,8 +51,7 @@ pub(crate) struct SheetView {
     pub(crate) options: ObjectOptions,
     pub(crate) has_file_menu: bool,
     pub(crate) is_settings: State<bool>,
-    pub(crate) is_app_settings: State<bool>,
-    pub(crate) is_about: State<bool>,
+    pub(crate) app_dialogs: AppDialogs,
     pub(crate) eyedropper: Eyedropper,
     pub(crate) new_sheet: NewSheet,
 }
@@ -60,8 +60,7 @@ impl SheetView {
     fn is_modal(&self, is_asking: bool) -> bool {
         is_asking
             || *self.is_settings.read()
-            || *self.is_app_settings.read()
-            || *self.is_about.read()
+            || self.app_dialogs.is_shown()
             || *self.new_sheet.creating.read()
     }
 }
