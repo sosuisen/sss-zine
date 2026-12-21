@@ -89,7 +89,7 @@ fn latin_word_in_a_column_moves_to_the_next_column_as_a_whole() {
 fn word_longer_than_a_column_wraps_inside_the_word() {
     assert_eq!(
         columns_of(50, "ab abcdefghij kl"),
-        [(0, 3), (3, 7), (7, 12), (12, 16)]
+        [(0, 3), (3, 7), (7, 11), (11, 16)]
     );
 }
 

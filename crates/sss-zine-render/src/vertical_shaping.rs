@@ -7,9 +7,7 @@ use sss_zine_document::TextAlign;
 
 use crate::{
     geometry::{Geometry, split_by_characters},
-    line_break::{
-        Blank, Room, Stretch, Unit, blank_side, break_lines, extent_of, is_kept_together,
-    },
+    line_break::{Blank, Room, Unit, blank_side, break_lines, extent_of},
     shaping::{LineCursor, Shaped, hard_lines, shape_line, utf16_len},
     text::TextSpec,
     vertical::{BASELINE_FROM_TOP, Placer, Step},
@@ -124,21 +122,16 @@ fn steps_of(cells: &[&Cell], line: &str, spec: &TextSpec) -> Vec<Step> {
             } else {
                 spec.font_size
             };
-            let previous = line[..cell.start].chars().next_back();
             let next = line[cell.start..].chars().next();
-            let sticks_before = previous
-                .zip(next)
-                .is_some_and(|(previous, next)| is_kept_together(previous, next));
-            Unit {
-                extent,
-                step: extent + spec.letter_spacing,
-                is_space: false,
-                breaks_before: !sticks_before,
-                sticks_before,
-                is_blank: next.is_some_and(char::is_whitespace),
-                blank: cell.blank,
-                stretch: Stretch::between(previous, next),
-            }
+            Unit::new(
+                &line[..cell.start],
+                next,
+                (
+                    extent + spec.letter_spacing,
+                    next.is_some_and(char::is_whitespace),
+                ),
+                cell.blank,
+            )
         })
         .collect();
     let room = Room {
@@ -151,7 +144,7 @@ fn steps_of(cells: &[&Cell], line: &str, spec: &TextSpec) -> Vec<Step> {
     for column in &broken.ranges {
         let extent = extent_of(&units[column.clone()], &broken.squeezes[column.clone()]);
         if let Some(first) = broken.widenings.get_mut(column.start) {
-            *first += aligned_start(spec, extent);
+            *first += aligned_start(spec, extent) + spec.letter_spacing / 2.;
         }
     }
     let mut steps: Vec<Step> = units
@@ -160,6 +153,7 @@ fn steps_of(cells: &[&Cell], line: &str, spec: &TextSpec) -> Vec<Step> {
         .zip(&broken.widenings)
         .map(|((unit, squeeze), widening)| Step {
             starts_column: false,
+            is_trailing: false,
             widening: *widening,
             squeeze: *squeeze,
             pulled_back: unit
@@ -169,6 +163,15 @@ fn steps_of(cells: &[&Cell], line: &str, spec: &TextSpec) -> Vec<Step> {
         .collect();
     for column in broken.ranges.iter().skip(1) {
         steps[column.start].starts_column = true;
+    }
+    for column in &broken.ranges {
+        let shown = units[column.clone()]
+            .iter()
+            .rposition(|unit| !unit.is_space)
+            .map_or(column.start, |last| column.start + last + 1);
+        for step in &mut steps[shown..column.end] {
+            step.is_trailing = true;
+        }
     }
     steps
 }
@@ -211,11 +214,7 @@ pub(crate) fn lay_out(
     let sideways = spec.text_style(fallback_families);
     let mut upright = sideways.clone();
     upright.add_font_feature("vert", 1);
-    let mut placer = Placer::new(
-        em,
-        spec.letter_spacing,
-        (spec.frame.0, aligned_start(spec, 0.)),
-    );
+    let mut placer = Placer::new(em, spec.letter_spacing, spec.frame, aligned_start(spec, 0.));
     let mut blobs = Vec::new();
     for (line, line_start) in hard_lines(&spec.text) {
         let first_cell = placer.geometry.cells.len();
