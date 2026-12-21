@@ -109,3 +109,41 @@ fn dropping_panics_while_a_choice_is_pending() {
         "other.png",
     )]));
 }
+
+fn model_with_a_failed_choice() -> Model {
+    let mut model = model_with_sheet();
+    model.handle(Event::BackgroundImagePressed);
+    model.handle(Event::BackgroundImageRead {
+        path: PathBuf::from("broken.png"),
+        bytes: None,
+    });
+    assert!(model.has_background_image_failed());
+    model
+}
+
+// 「選択」で選んだファイルを読めなかったあとに、台紙の行に画像のファイルをドロップすると、読めなかったことの表示は消える。
+#[test]
+fn dropped_image_clears_the_failure_of_a_chosen_file() {
+    let mut model = model_with_a_failed_choice();
+
+    drop_on_the_row(&mut model, &png("sample.png", 30, 20));
+
+    assert!(!model.has_background_image_failed());
+    assert!(model.pending_background_image().is_some());
+}
+
+// 「選択」で選んだファイルを読めなかったあとに、台紙の行に画像でないファイルをドロップしても、読めなかったことの表示は残る。
+#[test]
+fn dropped_file_that_is_not_an_image_keeps_the_failure_of_a_chosen_file() {
+    let mut model = model_with_a_failed_choice();
+    model.handle(Event::BackgroundImageDropped(vec![PathBuf::from(
+        "broken.txt",
+    )]));
+
+    model.handle(Event::BackgroundImageRead {
+        path: PathBuf::from("broken.txt"),
+        bytes: Some(b"not an image".to_vec()),
+    });
+
+    assert!(model.has_background_image_failed());
+}
