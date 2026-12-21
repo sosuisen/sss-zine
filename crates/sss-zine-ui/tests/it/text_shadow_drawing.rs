@@ -10,6 +10,7 @@ use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use super::exporting::export;
+use super::format_dialog::close_dialog;
 use super::leaving::press_discard;
 use super::saving::{FakeDialog, show};
 use super::selection::click_item;
@@ -106,6 +107,7 @@ fn screen_picture(shadow: &Shadow, selected: bool) -> (RgbaImage, Area) {
     let mut runner = opened(&dir, shadow, &FakeDialog::default());
     if selected {
         click_item(&mut runner, 0);
+        close_dialog(&mut runner);
     }
     let area = around(text_areas(&runner)[0]);
     (screen(&mut runner), area)
@@ -208,7 +210,7 @@ fn blurred_shadow_spreads_wider_and_paler_than_a_sharp_one() {
     assert_blurred((&sharp, sharp_area), (&blurred, blurred_area));
 }
 
-// 選択して文字を打てる形になったテキストオブジェクトにも、選択していないときと同じ大きさの影が、ほぼ同じ位置（3px以内）に描かれる。
+// 選択して文字を打てる形になったテキストオブジェクトにも、選択していないときと同じ大きさの影が、ほぼ同じ位置（3px以内）に描かれる。書式のダイアログは、影の色の見本が文字に重なるので、閉じて確かめる。
 #[test]
 fn selected_text_object_is_drawn_with_the_same_shadow() {
     let (plain, plain_area) = screen_picture(&SHARP, false);

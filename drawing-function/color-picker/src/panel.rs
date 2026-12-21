@@ -15,6 +15,7 @@ use crate::{
 const HEX: &str = "HEX";
 const HUE_END: f32 = 359.99;
 const WIDTH: f32 = 260.;
+const FONT_SIZE: f32 = 16.;
 const SQUARE_HEIGHT: f32 = 140.;
 const BAR_HEIGHT: f32 = 14.;
 const SWATCH: (f32, f32) = (40., 24.);
@@ -138,6 +139,7 @@ pub struct ColorPanel {
     texts: ColorPickerTexts,
     on_change: EventHandler<Color>,
     shows_eyedropper: bool,
+    swatch: (f32, f32),
     key: DiffKey,
 }
 
@@ -154,8 +156,15 @@ impl ColorPanel {
             texts,
             on_change: on_change.into(),
             shows_eyedropper: true,
+            swatch: SWATCH,
             key: DiffKey::None,
         }
+    }
+
+    /// Returns the swatch with the given width and height in pixels.
+    #[must_use]
+    pub fn swatch_size(self, swatch: (f32, f32)) -> Self {
+        Self { swatch, ..self }
     }
 
     /// Returns the swatch whose panel has no eyedropper button.
@@ -210,8 +219,8 @@ impl Component for ColorPanel {
             .horizontal()
             .child(
                 rect()
-                    .width(Size::px(SWATCH.0))
-                    .height(Size::px(SWATCH.1))
+                    .width(Size::px(self.swatch.0))
+                    .height(Size::px(self.swatch.1))
                     .corner_radius(4.)
                     .background(dropper.shown(value))
                     .on_sized(move |event: Event<SizedEventData>| {
@@ -296,6 +305,7 @@ fn popup(
                 .a11y_role(AccessibilityRole::Group)
                 .a11y_alt(texts.panel.clone())
                 .width(Size::px(WIDTH))
+                .font_size(FONT_SIZE)
                 .padding(8.)
                 .spacing(8.)
                 .corner_radius(6.)

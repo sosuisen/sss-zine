@@ -3,6 +3,7 @@ use freya_testing::prelude::*;
 use tempfile::TempDir;
 
 use super::background_image::is_disabled;
+use super::format_dialog::{close_dialog, open_settings};
 use super::format_spacing::{input, replace};
 use super::leaving::label_areas;
 use super::object_opacity::{
@@ -242,12 +243,14 @@ fn enter_leaves_the_opacity_field() {
     assert_eq!(line_texts(&runner, 0)[0], "4% 通常");
 }
 
-// オブジェクトパネルの文字は13pxで、パネルの外の16pxの文字（書式のダイアログの「px」）の16分の13の高さである。「オブジェクト」、「%」、台紙の幅と高さ、倍率のどれも同じである。
+// オブジェクトパネルの文字は13pxで、パネルの外の16pxの文字（台紙の設定のダイアログの「px」）の16分の13の高さである。「オブジェクト」、「%」、台紙の幅と高さ、倍率のどれも同じである。書式のダイアログの文字は12pxなので、閉じて確かめる。
 #[test]
 fn text_of_the_object_panel_is_thirteen_px() {
     let dir = TempDir::new().unwrap();
     let mut runner = opened_with(&dir, Kind::Text, 100);
     click_item(&mut runner, 0);
+    close_dialog(&mut runner);
+    open_settings(&mut runner);
     let panel = panel_area(&runner);
     let toolbar = toolbar_area(&runner);
     let outside = label_areas(&runner, "px")

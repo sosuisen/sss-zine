@@ -58,7 +58,7 @@ fn trailing_spaces_longer_than_the_line_stay_on_it_and_stop_at_the_edge() {
     assert!(spans.iter().all(|span| span.1 <= 81.01), "{spans:?}");
 }
 
-// 追い込みで詰めた行は、ちょうど枠の幅になる。右揃えでも両端揃えでも、その行の字は、左揃えのときと同じ位置に並ぶ。
+// 追い込みで詰めた行は、ちょうど枠の幅になる。右揃えでも均等配置でも、その行の字は、左揃えのときと同じ位置に並ぶ。
 #[test]
 fn squeezed_line_fills_the_width_in_every_alignment() {
     let (_, left) = lines_and_spans(&text_in(85, "あ、ああ。あ"));

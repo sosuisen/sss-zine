@@ -60,7 +60,7 @@ impl TextSpec {
         match self.align {
             TextAlign::Center => 0.5,
             TextAlign::Right => 1.,
-            TextAlign::Left | TextAlign::Justify => 0.,
+            TextAlign::Left | TextAlign::Justify | TextAlign::JustifyAll => 0.,
         }
     }
 

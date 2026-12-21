@@ -145,6 +145,12 @@ fn plain_samples() -> Vec<Sample> {
         Sample::new("align_right", MIXED).align(TextAlign::Right),
         Sample::new("align_justify", MIXED).align(TextAlign::Justify),
         Sample::new("align_justify_english", ENGLISH).align(TextAlign::Justify),
+        Sample::new("align_justify_all", MIXED).align(TextAlign::JustifyAll),
+        Sample::new("align_justify_all_english", ENGLISH).align(TextAlign::JustifyAll),
+        Sample::new("align_justify_all_one_line", "一行だけ").align(TextAlign::JustifyAll),
+        Sample::new("align_justify_all_vertical", MIXED)
+            .align(TextAlign::JustifyAll)
+            .vertical(),
         Sample::new("letter_spacing_wide", MIXED)
             .format(|format| format.letter_spacing = spacing(20)),
         Sample::new("letter_spacing_narrow", MIXED)

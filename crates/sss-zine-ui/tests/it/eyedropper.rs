@@ -7,7 +7,9 @@ use tempfile::TempDir;
 use super::color_history::{focused_name, saved_history};
 use super::color_panel::{button_area, panel_area};
 use super::drawing_menu::{PROBE, PROBE_NAME, open_menu, press, put};
-use super::format_dialog::{drag, is_dialog_shown, open_size_dialog, press_escape, show_with_text};
+use super::format_dialog::{
+    drag, is_dialog_shown, open_size_dialog, press_choice, press_escape, show_with_text,
+};
 use super::format_shadow::input;
 use super::saving::FakeDialog;
 use super::selection::frame_areas;
@@ -26,6 +28,7 @@ const TEXT_COLOR: &str = "文字の色";
 const TEXT_COLOR_CODE: &str = "文字の色のコード";
 const HANDLE: &str = "ハンドル";
 const FORMAT_TITLE: &str = "文字の書式";
+const SHADOW: &str = "影";
 const SHADOW_COLOR: &str = "影の色";
 const SHADOW_COLOR_CODE: &str = "影の色のコード";
 const DRAWING_COLOR: &str = "Fill";
@@ -222,6 +225,29 @@ fn eyedropper_button_is_at_the_right_of_the_hex_field_in_the_same_row() {
     assert!(button.height <= field.height, "{button:?} {field:?}");
 }
 
+// 色を選ぶパネルは、書式のダイアログの文字の色から開いても、台紙の設定の背景色から開いても、同じ大きさである。書式のダイアログの小さい文字は、パネルの中には及ばず、HEXの欄の高さも同じである。
+#[test]
+fn panel_opened_from_the_format_dialog_is_as_large_as_the_one_of_the_background_color() {
+    let dir = TempDir::new().unwrap();
+    let (runner, _) = start_picking_the_background(&dir);
+    let expected = (
+        panel_area(&runner).expect("missing the panel"),
+        input(&runner, HEX).area,
+    );
+
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    open_panel(&mut runner, TEXT_COLOR);
+
+    let panel = panel_area(&runner).expect("missing the panel");
+    let field = input(&runner, HEX).area;
+    assert_eq!(
+        (panel.width, panel.height),
+        (expected.0.width, expected.0.height)
+    );
+    assert_eq!(field.height, expected.1.height);
+}
+
 // 文字の色のパネルでスポイトのボタンを押すと、ボタンは押された状態になる。そのあと台紙の上の赤い画像を押すと、文字の色は赤になり、HEXの欄と色のコードの欄は#ff0000になる。パネルは開いたままで、ボタンは押された状態でなくなる。
 #[test]
 fn pressing_the_sheet_with_the_eyedropper_takes_the_color_painted_there() {
@@ -336,11 +362,12 @@ fn swatch_shows_the_color_under_the_pointer_while_the_eyedropper_picks() {
     assert_eq!(painted_color(&mut runner, swatch), BLACK);
 }
 
-// 影の色のパネルのスポイトで色を取る間、ポインターを赤い画像の上に動かしても、文字の色の見本は黒のままである。影の色の見本だけが赤く描かれる。
+// 影をオンにして、影の色のパネルのスポイトで色を取る間、ポインターを赤い画像の上に動かしても、文字の色の見本は黒のままである。影の色の見本だけが赤く描かれる。
 #[test]
 fn only_the_swatch_of_the_open_panel_shows_the_color_under_the_pointer() {
     let dir = TempDir::new().unwrap();
     let (mut runner, red) = show_with_a_red_image_and_a_text(&dir);
+    press_choice(&mut runner, SHADOW);
     open_panel(&mut runner, SHADOW_COLOR);
     let other = button_area(&runner, TEXT_COLOR).center();
     assert_uncovered_by_the_panel(&runner, other);
@@ -485,11 +512,12 @@ fn eyedropper_button_is_disabled_before_the_sheet_is_made() {
     assert!(panel_area(&runner).is_some());
 }
 
-// 影の色のパネルのスポイトで台紙の赤い画像を押すと、影の色が赤になる。文字の色は変わらない。
+// 影をオンにして、影の色のパネルのスポイトで台紙の赤い画像を押すと、影の色が赤になる。文字の色は変わらない。
 #[test]
 fn eyedropper_of_the_shadow_color_takes_the_color_for_the_shadow() {
     let dir = TempDir::new().unwrap();
     let (mut runner, red) = show_with_a_red_image_and_a_text(&dir);
+    press_choice(&mut runner, SHADOW);
     open_panel(&mut runner, SHADOW_COLOR);
 
     pick_at(&mut runner, red);
@@ -621,7 +649,7 @@ fn blank_edge_of_the_dialog_over_the_sheet_gives_no_color() {
     let swatch = button_area(&runner, TEXT_COLOR).center();
     let dialog = dialog_areas(&runner)[0];
     let sheet = sheet_area(&runner);
-    let edge = (dialog.left + 3., sheet.center().1);
+    let edge = (dialog.left + 3., dialog.bottom() - 20.);
     assert!(sheet.contains(edge) && dialog.contains(edge), "{edge:?}");
 
     move_to(&mut runner, edge);

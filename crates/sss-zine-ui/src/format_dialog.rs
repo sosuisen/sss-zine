@@ -12,6 +12,7 @@ use crate::{
     floating_dialog::{DialogPlace, floating_dialog},
     font_family_menu::FontFamilyMenu,
     font_size_field::FontSizeField,
+    icon_button::{Icon, icon},
     object_options::ObjectOptions,
     shadow_fields::ShadowFields,
     spacing_fields::{SpacingField, SpacingKind, SpacingValue},
@@ -19,7 +20,9 @@ use crate::{
     text_target::TextTarget,
 };
 
-const WIDTH: f32 = 320.;
+const WIDTH: f32 = 264.;
+const ICON_CHOICE_SIZE: f32 = 22.;
+const ICON_SIZE: f32 = 14.;
 pub(crate) const SELECTED_COLOR: (u8, u8, u8) = (0, 120, 255);
 pub(crate) const IDLE_COLOR: (u8, u8, u8) = (235, 235, 235);
 pub(crate) const DISABLED_TEXT_COLOR: (u8, u8, u8) = (170, 170, 170);
@@ -86,7 +89,7 @@ impl SelectedText {
 pub(crate) struct FormatFocuses {
     bold: AccessibilityId,
     italic: AccessibilityId,
-    aligns: [AccessibilityId; 4],
+    aligns: [AccessibilityId; 5],
     shadow: AccessibilityId,
     shadow_fields: [AccessibilityId; 4],
     letter_spacing: AccessibilityId,
@@ -98,7 +101,7 @@ impl FormatFocuses {
         Self {
             bold: use_a11y(),
             italic: use_a11y(),
-            aligns: [use_a11y(), use_a11y(), use_a11y(), use_a11y()],
+            aligns: [use_a11y(), use_a11y(), use_a11y(), use_a11y(), use_a11y()],
             shadow: use_a11y(),
             shadow_fields: [use_a11y(), use_a11y(), use_a11y(), use_a11y()],
             letter_spacing: use_a11y(),
@@ -211,35 +214,44 @@ fn body(
     selected: Option<SelectedFormat>,
     focuses: FormatFocuses,
     send: impl Fn(TextSelectedEvent) + Copy + 'static,
-    (text, spacing, shadow_fields): (Rect, Rect, ShadowFields),
+    ((text, text_color), spacing, shadow_fields): ((Rect, TextColorField), Rect, ShadowFields),
 ) -> Rect {
     let is_bold = selected.is_some_and(|selected| selected.is_bold);
     let is_italic = selected.is_some_and(|selected| selected.is_italic);
     rect()
-        .padding(12.)
-        .spacing(10.)
+        .padding(8.)
+        .spacing(6.)
+        .font_size(crate::size_field::SMALL_FONT_SIZE)
         .child(text)
         .child(
             rect()
                 .horizontal()
-                .spacing(6.)
-                .child(choice(
-                    t!("bold"),
+                .cross_align(Alignment::Center)
+                .spacing(4.)
+                .child(icon_choice(
+                    (Icon::Bold, t!("bold"), t!("bold")),
                     (AccessibilityRole::CheckBox, focuses.bold),
                     selected.map(|_| is_bold),
                     move || send(TextSelectedEvent::BoldChanged(!is_bold)),
                 ))
-                .child(choice(
-                    t!("italic"),
+                .child(icon_choice(
+                    (Icon::Italic, t!("italic"), t!("italic")),
                     (AccessibilityRole::CheckBox, focuses.italic),
                     selected.map(|_| is_italic),
                     move || send(TextSelectedEvent::ItalicChanged(!is_italic)),
-                )),
+                ))
+                .child(rect().width(Size::px(8.)))
+                .child(text_color),
         )
         .child(align_row(selected, focuses, send))
         .child(spacing)
-        .child(shadow_choice(selected, focuses, send))
-        .child(shadow_fields)
+        .child(
+            rect()
+                .horizontal()
+                .spacing(10.)
+                .child(shadow_choice(selected, focuses, send))
+                .child(shadow_fields),
+        )
 }
 
 fn text_rows(
@@ -250,9 +262,9 @@ fn text_rows(
         bool,
     ),
     (store, dispatcher): (State<Store>, State<Dispatcher>),
-) -> Rect {
-    rect()
-        .spacing(10.)
+) -> (Rect, TextColorField) {
+    let rows = rect()
+        .spacing(6.)
         .child(FontFamilyMenu {
             id: text.id,
             font_family: text.font_family.clone(),
@@ -268,15 +280,16 @@ fn text_rows(
             focus: font_size_focus,
             store,
             dispatcher,
-        })
-        .child(TextColorField {
-            id: text.id,
-            color: text.color,
-            focus: text_color_focus,
-            is_modal,
-            store,
-            dispatcher,
-        })
+        });
+    let color = TextColorField {
+        id: text.id,
+        color: text.color,
+        focus: text_color_focus,
+        is_modal,
+        store,
+        dispatcher,
+    };
+    (rows, color)
 }
 
 fn shadow_choice(
@@ -285,8 +298,8 @@ fn shadow_choice(
     send: impl Fn(TextSelectedEvent) + Copy + 'static,
 ) -> Rect {
     let is_on = selected.is_some_and(|selected| selected.shadow.is_on());
-    rect().horizontal().child(choice(
-        t!("shadow"),
+    rect().horizontal().child(icon_choice(
+        (Icon::Shadow, t!("shadow"), t!("shadow")),
         (AccessibilityRole::CheckBox, focuses.shadow),
         selected.map(|_| is_on),
         move || send(TextSelectedEvent::ShadowChanged(!is_on)),
@@ -299,7 +312,7 @@ fn spacing_rows(
     (store, dispatcher): (State<Store>, State<Dispatcher>),
 ) -> Rect {
     rect()
-        .spacing(10.)
+        .spacing(6.)
         .child(SpacingField {
             name: t!("letter-spacing"),
             kind: SpacingKind::LetterSpacing,
@@ -330,27 +343,68 @@ fn align_row(
     send: impl Fn(TextSelectedEvent) + Copy + 'static,
 ) -> Rect {
     let is_vertical = selected.is_some_and(|selected| selected.is_vertical);
-    let (start, middle, end) = if is_vertical {
-        (t!("align-top"), t!("align-middle"), t!("align-bottom"))
+    let [start, middle, end, justify, justify_all] = if is_vertical {
+        [
+            (Icon::AlignTop, t!("align-top"), t!("align-top-tip")),
+            (
+                Icon::AlignMiddle,
+                t!("align-middle"),
+                t!("align-middle-tip"),
+            ),
+            (
+                Icon::AlignBottom,
+                t!("align-bottom"),
+                t!("align-bottom-tip"),
+            ),
+            (
+                Icon::AlignJustifyVertical,
+                t!("align-justify"),
+                t!("align-justify-tip"),
+            ),
+            (
+                Icon::AlignJustifyAllVertical,
+                t!("align-justify-all"),
+                t!("align-justify-all-tip"),
+            ),
+        ]
     } else {
-        (t!("align-left"), t!("align-center"), t!("align-right"))
+        [
+            (Icon::AlignLeft, t!("align-left"), t!("align-left-tip")),
+            (
+                Icon::AlignCenter,
+                t!("align-center"),
+                t!("align-center-tip"),
+            ),
+            (Icon::AlignRight, t!("align-right"), t!("align-right-tip")),
+            (
+                Icon::AlignJustify,
+                t!("align-justify"),
+                t!("align-justify-tip"),
+            ),
+            (
+                Icon::AlignJustifyAll,
+                t!("align-justify-all"),
+                t!("align-justify-all-tip"),
+            ),
+        ]
     };
     let aligns = [
         (start, CoreAlign::Left),
         (middle, CoreAlign::Center),
         (end, CoreAlign::Right),
-        (t!("align-justify"), CoreAlign::Justify),
+        (justify, CoreAlign::Justify),
+        (justify_all, CoreAlign::JustifyAll),
     ];
     rect()
         .horizontal()
-        .spacing(6.)
+        .spacing(4.)
         .children(
             aligns
                 .into_iter()
                 .zip(focuses.aligns)
-                .map(|((name, align), focus)| {
-                    choice(
-                        name,
+                .map(|((shown, align), focus)| {
+                    icon_choice(
+                        shown,
                         (AccessibilityRole::RadioButton, focus),
                         selected.map(|selected| selected.align == align),
                         move || send(TextSelectedEvent::AlignChanged(align)),
@@ -358,6 +412,51 @@ fn align_row(
                     .into_element()
                 }),
         )
+}
+
+fn icon_choice(
+    (shown, name, tip): (Icon, String, String),
+    (role, focus): (AccessibilityRole, AccessibilityId),
+    state: Option<bool>,
+    on_press: impl Fn() + 'static,
+) -> TooltipContainer {
+    let is_enabled = state.is_some();
+    let is_chosen = state == Some(true);
+    let (background, color) = match (is_enabled, is_chosen) {
+        (false, _) => (IDLE_COLOR, DISABLED_TEXT_COLOR),
+        (true, true) => (SELECTED_COLOR, (255, 255, 255)),
+        (true, false) => (IDLE_COLOR, (0, 0, 0)),
+    };
+    let control = rect()
+        .a11y_id(focus)
+        .a11y_role(role)
+        .a11y_alt(name)
+        .a11y_enabled(is_enabled)
+        .a11y_focusable(is_enabled)
+        .a11y_builder(move |node| node.set_toggled(is_chosen.into()))
+        .width(Size::px(ICON_CHOICE_SIZE))
+        .height(Size::px(ICON_CHOICE_SIZE))
+        .center()
+        .corner_radius(4.)
+        .background(background)
+        .border(
+            Border::new()
+                .fill(if focus.is_focused() {
+                    SELECTED_COLOR
+                } else {
+                    (190, 190, 190)
+                })
+                .width(1.)
+                .alignment(BorderAlignment::Inner),
+        )
+        .maybe(is_enabled, |el| {
+            el.on_press(move |_| {
+                focus.request_focus();
+                on_press();
+            })
+        })
+        .child(icon(shown, ICON_SIZE).color(color));
+    TooltipContainer::new(Tooltip::new_text(tip)).child(control)
 }
 
 pub(crate) fn choice(

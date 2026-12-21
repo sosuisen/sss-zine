@@ -35,6 +35,9 @@ const Y: &str = "影の縦のずれ";
 const BLUR: &str = "影のぼかし";
 const COLOR: &str = "影の色のコード";
 const FIELDS: [&str; 4] = [X, Y, BLUR, COLOR];
+const X_NAME: &str = "横のずれ";
+const Y_NAME: &str = "縦のずれ";
+const BLUR_NAME: &str = "ぼかし";
 const DESELECT: &str = "選択解除";
 const CLOSE: &str = "閉じる";
 const NEW_TEXT: &str = "テキスト";
@@ -44,6 +47,7 @@ type Shadow = (bool, i32, i32, u32, RgbColor);
 const GREY: RgbColor = RgbColor::new(0x99, 0x99, 0x99);
 const RED: RgbColor = RgbColor::new(200, 30, 40);
 const DEFAULT: Shadow = (false, 5, 5, 5, GREY);
+const ON: Shadow = (true, 5, 5, 5, GREY);
 const SHADOWED: Shadow = (true, -20, 30, 40, RED);
 
 fn file_with_two_shadows(dir: &Path) -> PathBuf {
@@ -173,6 +177,12 @@ pub(super) fn show_one(dir: &TempDir) -> (TestingRunner, PathBuf) {
     (runner, saved)
 }
 
+pub(super) fn show_one_with_shadow(dir: &TempDir) -> (TestingRunner, PathBuf) {
+    let (mut runner, saved) = show_one(dir);
+    press_choice(&mut runner, SHADOW);
+    (runner, saved)
+}
+
 pub(super) fn saved_one(runner: &mut TestingRunner, saved: &Path) -> Shadow {
     press_save(runner);
     saved_shadows(saved)[0]
@@ -204,11 +214,11 @@ fn shadow_controls_show_the_shadow_of_the_selected_text_object() {
     );
 }
 
-// 選択を外して選び直すと、影のチェックボックスと欄は、また使える。影は、変わっていない。
+// 影がオンのテキストオブジェクトの選択を外して選び直すと、影のチェックボックスと欄は、また使える。影は、変わっていない。
 #[test]
-fn shadow_controls_are_usable_again_after_selecting_the_text_object_again() {
+fn shadow_controls_are_usable_again_after_selecting_the_shadowed_text_object_again() {
     let dir = TempDir::new().unwrap();
-    let (mut runner, saved) = show_one(&dir);
+    let (mut runner, saved) = show_one_with_shadow(&dir);
 
     press_deselect(&mut runner);
 
@@ -218,7 +228,7 @@ fn shadow_controls_are_usable_again_after_selecting_the_text_object_again() {
     for name in FIELDS {
         assert!(!input(&runner, name).is_disabled, "{name}");
     }
-    assert_eq!(saved_one(&mut runner, &saved), DEFAULT);
+    assert_eq!(saved_one(&mut runner, &saved), ON);
 }
 
 // 影のチェックボックスを押すと、その場で、選んでいるテキストオブジェクトの影がオンになる。もう一度押すと、オフになる。
@@ -230,9 +240,96 @@ fn shadow_check_box_turns_the_shadow_on_and_off_at_once() {
     press_choice(&mut runner, SHADOW);
 
     assert!(choice(&runner, SHADOW).unwrap().is_selected);
-    assert_eq!(saved_one(&mut runner, &saved), (true, 5, 5, 5, GREY));
+    assert_eq!(saved_one(&mut runner, &saved), ON);
     press_choice(&mut runner, SHADOW);
     assert_eq!(saved_one(&mut runner, &saved), DEFAULT);
+}
+
+fn disabled_fields(runner: &TestingRunner) -> [bool; 4] {
+    FIELDS.map(|name| input(runner, name).is_disabled)
+}
+
+fn darkest_in(runner: &mut TestingRunner, area: Area) -> u8 {
+    let picture = image::load_from_memory(runner.render().as_bytes())
+        .unwrap()
+        .to_luma8();
+    (area.top as u32..area.bottom() as u32)
+        .flat_map(|y| (area.left as u32..area.right() as u32).map(move |x| (x, y)))
+        .map(|(x, y)| picture.get_pixel(x, y).0[0])
+        .min()
+        .expect("an empty area")
+}
+
+fn darkest_of_the_x_name(runner: &mut TestingRunner) -> u8 {
+    let name = label_areas(runner, X_NAME)[0];
+    darkest_in(runner, name)
+}
+
+// 影がオフの間、影の横のずれ、縦のずれ、ぼかし、色のコードの欄は使えず、欄の名前は灰色で描かれる。影をオンにすると、欄は使えるようになり、名前は黒で描かれる。オフに戻すと、また使えなくなる。
+#[test]
+fn shadow_fields_are_usable_only_while_the_shadow_is_on() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = show_one(&dir);
+    assert_eq!(disabled_fields(&runner), [true; 4]);
+    let grey = darkest_of_the_x_name(&mut runner);
+    assert!(grey > 120, "{grey}");
+
+    press_choice(&mut runner, SHADOW);
+
+    assert_eq!(disabled_fields(&runner), [false; 4]);
+    let black = darkest_of_the_x_name(&mut runner);
+    assert!(black < 120, "{black}");
+    press_choice(&mut runner, SHADOW);
+    assert_eq!(disabled_fields(&runner), [true; 4]);
+}
+
+// 影がオフの間、影の欄を押して、中の文字を消すキーを押し、正しい値を打っても、欄の文字も影も変わらない。
+#[test]
+fn typing_into_a_shadow_field_changes_nothing_while_the_shadow_is_off() {
+    for (name, typed) in [(X, "1"), (Y, "1"), (BLUR, "1"), (COLOR, "c81e28")] {
+        let dir = TempDir::new().unwrap();
+        let (mut runner, saved) = show_one(&dir);
+        let at = input(&runner, name).center;
+
+        click(&mut runner, at);
+        send_in_one_batch(&mut runner, deletes(12));
+        send_in_one_batch(&mut runner, backspaces(12));
+        runner.write_text(typed);
+        settle(&mut runner);
+
+        assert_eq!(
+            shown_values(&runner),
+            values(false, ["5", "5", "5", "#999999"]),
+            "{name}"
+        );
+        assert_eq!(saved_one(&mut runner, &saved), DEFAULT, "{name}");
+    }
+}
+
+// 影のチェックボックスは、影の4つの欄の左にある。4つの欄は、上から、横のずれ、縦のずれ、ぼかし、色のコードの順に、縦に並ぶ。ずれとぼかしの入力欄の左の端は、そろっている。
+#[test]
+fn shadow_check_box_is_left_of_the_four_shadow_fields_in_a_column() {
+    let dir = TempDir::new().unwrap();
+    let (runner, _) = show_one(&dir);
+
+    let check_box = choice(&runner, SHADOW).unwrap().area;
+    let names = [X_NAME, Y_NAME, BLUR_NAME].map(|name| label_areas(&runner, name)[0]);
+    let fields = FIELDS.map(|name| input(&runner, name).area);
+
+    for name in names {
+        assert!(check_box.right() <= name.left, "{check_box:?} {name:?}");
+    }
+    assert!(
+        check_box.top < fields[0].bottom(),
+        "{check_box:?} {fields:?}"
+    );
+    for pair in fields.windows(2) {
+        assert!(pair[0].bottom() <= pair[1].top, "{pair:?}");
+    }
+    for (name, field) in names.into_iter().zip(fields) {
+        assert!(name.right() <= field.left, "{name:?} {field:?}");
+        assert_eq!(field.left, fields[0].left, "{fields:?}");
+    }
 }
 
 // ずれ、ぼかし、色のコードの欄に正しい値を打つと、Enterを押さなくても、その場で選んでいるテキストオブジェクトの影になる。
@@ -269,31 +366,31 @@ fn shortcut_key_and_zero_type_nothing_into_a_shadow_field() {
 
         assert_eq!(input(&runner, name).text, "5", "{name}");
     }
-    assert_eq!(saved_one(&mut runner, &saved), (true, 5, 5, 5, GREY));
+    assert_eq!(saved_one(&mut runner, &saved), ON);
 }
 
 // ずれとぼかしの欄は、文字の間隔の欄と同じく、全角の数字と全角のマイナスも読む。
 #[test]
 fn fields_read_full_width_digits_and_minus() {
     let dir = TempDir::new().unwrap();
-    let (mut runner, saved) = show_one(&dir);
+    let (mut runner, saved) = show_one_with_shadow(&dir);
 
     type_into(&mut runner, X, "－２０");
     type_into(&mut runner, Y, "３０");
     type_into(&mut runner, BLUR, "４０");
 
-    assert_eq!(saved_one(&mut runner, &saved), (false, -20, 30, 40, GREY));
+    assert_eq!(saved_one(&mut runner, &saved), (true, -20, 30, 40, GREY));
 }
 
 // ずれの欄は-100と100を、ぼかしの欄は0と100を受け取る。
 #[test]
 fn fields_take_the_ends_of_their_ranges() {
     for (typed, expected) in [
-        (["-100", "100", "0"], (false, -100, 100, 0, GREY)),
-        (["100", "-100", "100"], (false, 100, -100, 100, GREY)),
+        (["-100", "100", "0"], (true, -100, 100, 0, GREY)),
+        (["100", "-100", "100"], (true, 100, -100, 100, GREY)),
     ] {
         let dir = TempDir::new().unwrap();
-        let (mut runner, saved) = show_one(&dir);
+        let (mut runner, saved) = show_one_with_shadow(&dir);
 
         for (name, typed) in [X, Y, BLUR].into_iter().zip(typed) {
             type_into(&mut runner, name, typed);
@@ -318,7 +415,7 @@ fn values_outside_the_ranges_change_nothing_and_go_back_when_the_field_is_left()
         (COLOR, "c81e2"),
     ] {
         let dir = TempDir::new().unwrap();
-        let (mut runner, saved) = show_one(&dir);
+        let (mut runner, saved) = show_one_with_shadow(&dir);
 
         type_into(&mut runner, name, typed);
         assert_eq!(
@@ -329,15 +426,15 @@ fn values_outside_the_ranges_change_nothing_and_go_back_when_the_field_is_left()
         let other = if name == X { Y } else { X };
         focus(&mut runner, other);
         wait_until(&mut runner, &format!("{name} goes back"), |runner| {
-            shown_values(runner) == values(false, ["5", "5", "5", "#999999"])
+            shown_values(runner) == values(true, ["5", "5", "5", "#999999"])
         });
 
         assert_eq!(
             shown_values(&runner),
-            values(false, ["5", "5", "5", "#999999"]),
+            values(true, ["5", "5", "5", "#999999"]),
             "{name} {typed}"
         );
-        assert_eq!(saved_one(&mut runner, &saved), DEFAULT, "{name} {typed}");
+        assert_eq!(saved_one(&mut runner, &saved), ON, "{name} {typed}");
     }
 }
 
@@ -369,7 +466,7 @@ fn keys_in_a_shadow_field_stay_there_and_enter_returns_the_focus() {
         (COLOR, "c81e28", "#c81e28"),
     ] {
         let dir = TempDir::new().unwrap();
-        let (mut runner, _) = show_one(&dir);
+        let (mut runner, _) = show_one_with_shadow(&dir);
 
         type_into(&mut runner, name, typed);
         assert_eq!(shown_characters(&runner), [NEW_TEXT], "{name}");
@@ -409,7 +506,7 @@ fn keys_typed_after_pressing_the_shadow_check_box_do_not_reach_the_text_object()
 fn escape_with_a_shadow_field_focused_keeps_the_dialog() {
     for name in FIELDS {
         let dir = TempDir::new().unwrap();
-        let (mut runner, _) = show_one(&dir);
+        let (mut runner, _) = show_one_with_shadow(&dir);
         focus(&mut runner, name);
 
         press_escape(&mut runner);
@@ -425,7 +522,7 @@ fn escape_with_a_shadow_field_focused_keeps_the_dialog() {
 fn shadow_key_in_the_same_batch_as_deselect_is_dropped() {
     for name in [X, COLOR] {
         let dir = TempDir::new().unwrap();
-        let (mut runner, saved) = show_one(&dir);
+        let (mut runner, saved) = show_one_with_shadow(&dir);
         type_into(&mut runner, name, if name == X { "1" } else { "00ff0" });
         let events = press_events(&runner, DESELECT);
 
@@ -435,7 +532,7 @@ fn shadow_key_in_the_same_batch_as_deselect_is_dropped() {
         click_item(&mut runner, 0);
         assert_eq!(
             saved_one(&mut runner, &saved),
-            (false, if name == X { 1 } else { 5 }, 5, 5, GREY),
+            (true, if name == X { 1 } else { 5 }, 5, 5, GREY),
             "{name}"
         );
     }
@@ -445,7 +542,7 @@ fn shadow_key_in_the_same_batch_as_deselect_is_dropped() {
 #[test]
 fn shadow_key_in_the_same_batch_as_delete_is_dropped() {
     let dir = TempDir::new().unwrap();
-    let (mut runner, _) = show_one(&dir);
+    let (mut runner, _) = show_one_with_shadow(&dir);
     type_into(&mut runner, Y, "1");
     let events = delete_events(&runner);
 
@@ -462,6 +559,7 @@ fn shadow_key_in_the_same_batch_as_selecting_another_text_object_changes_no_shad
         let dir = TempDir::new().unwrap();
         let mut runner = opened_with_two(&dir);
         select(&mut runner, "下");
+        press_choice(&mut runner, SHADOW);
         type_into(&mut runner, name, typed);
         let after_typing = saved_after(&mut runner, &dir);
         let other = items(&runner)[item_named(&runner, "上")].area.center();
@@ -492,11 +590,11 @@ fn click_on_the_shadow_check_box_in_the_same_batch_as_selecting_another_text_obj
     );
 }
 
-// 保存を確かめるダイアログが出ている間、影のチェックボックスは補助技術の押下も受けず、欄は使えない。
+// 保存を確かめるダイアログが出ている間、影がオンでも、影のチェックボックスは補助技術の押下も受けず、欄は使えない。
 #[test]
 fn shadow_controls_refuse_an_accessibility_click_while_the_question_is_shown() {
     let dir = TempDir::new().unwrap();
-    let (mut runner, _) = show_one(&dir);
+    let (mut runner, _) = show_one_with_shadow(&dir);
     press_new_sheet(&mut runner);
     assert!(has_question(&runner));
 
@@ -516,11 +614,11 @@ fn close_settings_with_escape(runner: &mut TestingRunner) {
     assert!(is_dialog_shown(runner));
 }
 
-// 台紙の設定のダイアログが出ているとき、影のチェックボックスと欄の位置を押しても、影は変わらない。設定のダイアログを閉じた後に打った文字も、影の欄に入らない。押した位置に設定のダイアログの入力欄があると、最初のEscはその欄のフォーカスを外すだけなので、設定のダイアログが閉じるまでEscを押す。
+// 影がオンのとき、台紙の設定のダイアログが出ている間に、影のチェックボックスと欄の位置を押しても、影は変わらない。設定のダイアログを閉じた後に打った文字も、影の欄に入らない。押した位置に設定のダイアログの入力欄があると、最初のEscはその欄のフォーカスを外すだけなので、設定のダイアログが閉じるまでEscを押す。
 #[test]
 fn pressing_the_shadow_controls_under_the_settings_dialog_changes_nothing() {
     let dir = TempDir::new().unwrap();
-    let (mut runner, saved) = show_one(&dir);
+    let (mut runner, saved) = show_one_with_shadow(&dir);
     let check_box = choice(&runner, SHADOW).unwrap().area.center();
     let x = input(&runner, X).center;
     open_settings(&mut runner);
@@ -532,7 +630,7 @@ fn pressing_the_shadow_controls_under_the_settings_dialog_changes_nothing() {
     runner.sync_and_update();
 
     assert_eq!(input(&runner, X).text, "5");
-    assert_eq!(saved_one(&mut runner, &saved), DEFAULT);
+    assert_eq!(saved_one(&mut runner, &saved), ON);
 }
 
 // 書式のダイアログの影を押し、欄に打ち、選択を外し、また選び、閉じても、1回の更新に同じ子が2回出ない。

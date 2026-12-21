@@ -99,12 +99,13 @@ fn bold_and_italic_can_be_turned_off_again() {
     assert_eq!(formats(&model), [PLAIN]);
 }
 
-// 揃えは、左、中央、右、両端揃えの4つのどれにもできる。
+// 揃えは、左、中央、右、均等配置、両端揃えの5つのどれにもできる。
 #[test]
-fn align_takes_each_of_the_four_values() {
+fn align_takes_each_of_the_five_values() {
     for align in [
         TextAlign::Right,
         TextAlign::Justify,
+        TextAlign::JustifyAll,
         TextAlign::Center,
         TextAlign::Left,
     ] {
@@ -160,7 +161,7 @@ fn choosing_the_current_format_is_not_an_unsaved_change_and_keeps_the_save_failu
     }
 }
 
-// 書式は、テキストオブジェクトの項目に、`bold`、`italic`、`align`として保存される。揃えは、`left`、`center`、`right`、`justify`である。
+// 書式は、テキストオブジェクトの項目に、`bold`、`italic`、`align`として保存される。揃えは、`left`、`center`、`right`、`justify`、`justify-all`である。
 #[test]
 fn changed_format_is_saved_in_the_manifest() {
     let mut model = model_with_sheet();
@@ -169,6 +170,7 @@ fn changed_format_is_saved_in_the_manifest() {
         TextAlign::Center,
         TextAlign::Right,
         TextAlign::Justify,
+        TextAlign::JustifyAll,
     ] {
         add_text(&mut model);
         set_bold(&mut model, align == TextAlign::Center);
@@ -180,7 +182,14 @@ fn changed_format_is_saved_in_the_manifest() {
 
     let objects = &manifest["objects"];
     assert_eq!(
-        [&objects[0], &objects[1], &objects[2], &objects[3]].map(|object| (
+        [
+            &objects[0],
+            &objects[1],
+            &objects[2],
+            &objects[3],
+            &objects[4]
+        ]
+        .map(|object| (
             object["bold"].clone(),
             object["italic"].clone(),
             object["align"].clone()
@@ -190,6 +199,7 @@ fn changed_format_is_saved_in_the_manifest() {
             (json!(true), json!(false), json!("center")),
             (json!(false), json!(true), json!("right")),
             (json!(false), json!(false), json!("justify")),
+            (json!(false), json!(false), json!("justify-all")),
         ]
     );
 }
@@ -325,6 +335,28 @@ fn new_sheet_keeps_the_format_chosen_last() {
     assert_eq!(formats(&model), [(false, false, TextAlign::Justify)]);
 }
 
+// 設定のファイルの揃えは、`left`、`center`、`right`、`justify`、`justify-all`のどれでも読まれ、新しいテキストオブジェクトは、その揃えで始まる。
+#[test]
+fn each_align_in_the_settings_is_read() {
+    for align in [
+        TextAlign::Left,
+        TextAlign::Center,
+        TextAlign::Right,
+        TextAlign::Justify,
+        TextAlign::JustifyAll,
+    ] {
+        let settings = format!(
+            r#"{{"sheet_width": 640, "sheet_height": 480, "text_align": "{}"}}"#,
+            align.name()
+        );
+        let mut model = model_after_launch(&settings);
+
+        add_text(&mut model);
+
+        assert_eq!(formats(&model), [(false, false, align)]);
+    }
+}
+
 // 書式の項目がない前の版の設定のファイルでは、台紙のサイズは読まれ、新しいテキストオブジェクトは既定の書式で始まる。
 #[test]
 fn settings_without_a_format_give_the_default_format() {
@@ -422,6 +454,7 @@ fn format_is_read_from_its_entries() {
         ("center", TextAlign::Center),
         ("right", TextAlign::Right),
         ("justify", TextAlign::Justify),
+        ("justify-all", TextAlign::JustifyAll),
     ] {
         assert_eq!(
             format_read_from(("align", json!(name))),

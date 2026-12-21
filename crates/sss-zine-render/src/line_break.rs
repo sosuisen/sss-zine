@@ -1,5 +1,7 @@
 use std::ops::Range;
 
+use sss_zine_document::TextAlign;
+
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Unit {
     extent: f32,
@@ -151,12 +153,37 @@ impl Lines {
     }
 }
 
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Justify {
+    No,
+    BeforeLastLine,
+    EveryLine,
+}
+
+impl Justify {
+    pub(crate) fn of(align: TextAlign) -> Self {
+        match align {
+            TextAlign::Left | TextAlign::Center | TextAlign::Right => Self::No,
+            TextAlign::Justify => Self::BeforeLastLine,
+            TextAlign::JustifyAll => Self::EveryLine,
+        }
+    }
+
+    fn widens(self, is_last_line: bool) -> bool {
+        match self {
+            Self::No => false,
+            Self::BeforeLastLine => !is_last_line,
+            Self::EveryLine => true,
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(crate) struct Room {
     pub(crate) wrap: f32,
     pub(crate) edge: f32,
     pub(crate) em: f32,
-    pub(crate) is_justified: bool,
+    pub(crate) justify: Justify,
     pub(crate) align: f32,
     pub(crate) spacing: f32,
 }
@@ -216,7 +243,7 @@ pub(crate) fn break_lines(units: &[Unit], room: Room) -> Lines {
     let mut start = 0;
     while start < units.len() {
         let end = line_end(units, start, room, &mut squeezes);
-        if room.is_justified && end < units.len() {
+        if room.justify.widens(end == units.len()) {
             let widened = widenings_of(&units[start..end], &squeezes[start..end], room);
             widenings[start..end].copy_from_slice(&widened);
         }
