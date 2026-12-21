@@ -152,3 +152,11 @@ fn character_after_an_opening_bracket_and_a_space_is_squeezed_in_first() {
 
     assert_eq!(lines, [(0, 5)]);
 }
+
+// 離せない字の並びの中に空白があっても、先に追い込みを試す。「。」があふれるとき、「、」「。」「」」の空きを詰めれば、空白のあとの「」」までが1行に入る。
+#[test]
+fn held_run_with_a_space_inside_is_squeezed_in_first() {
+    let (lines, _) = lines_and_spans(&text_in(98, "あ、、あ。 」い"));
+
+    assert_eq!(lines, [(0, 7), (7, 8)]);
+}
