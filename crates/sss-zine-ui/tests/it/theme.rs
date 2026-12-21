@@ -7,6 +7,8 @@ use super::color_panel::{button_area, panel_area};
 use super::drawing_menu::role_areas;
 use super::drawing_options::{options_dialog, with_drawing};
 use super::exporting::{export, show_exporting};
+use super::format_dialog::press_choice;
+use super::format_shadow::{input, show_one};
 use super::format_spacing::dialog_area;
 use super::object_panel::panel_area as object_panel_area;
 use super::sheet_view::{
@@ -20,9 +22,19 @@ const SHEET: (u32, u32) = (600, 400);
 const SHEET_SIZE: &str = "台紙サイズ";
 const FONT: &str = "フォント";
 const TEXT_COLOR: &str = "文字の色";
+const SHADOW: &str = "影";
+const SHADOW_COLOR: &str = "影の色";
+const SHADOW_FIELDS: [&str; 4] = [
+    "影の横のずれ",
+    "影の縦のずれ",
+    "影のぼかし",
+    "影の色のコード",
+];
+const DRAWING_COLOR: &str = "Fill";
 const FILE: &str = "ファイル";
 const A4: &str = "A4(144dpi) - 1192x1684";
 const WHITE: [u8; 3] = [255, 255, 255];
+const BLACK: [u8; 3] = [0, 0, 0];
 
 fn color_at(picture: &RgbaImage, (x, y): (f32, f32)) -> [u8; 3] {
     rgb(*picture.get_pixel(x as u32, y as u32))
@@ -56,6 +68,42 @@ fn has_light_characters(picture: &RgbaImage, area: Area) -> bool {
     pixels_in(picture, area)
         .into_iter()
         .any(|pixel| is_light(rgb(pixel)))
+}
+
+fn lightest_in(picture: &RgbaImage, area: Area) -> u8 {
+    pixels_in(picture, area)
+        .into_iter()
+        .filter_map(|pixel| rgb(pixel).into_iter().min())
+        .max()
+        .expect("an empty area")
+}
+
+fn lightest_in_the_shadow_fields(runner: &mut TestingRunner, is_disabled: bool) -> [u8; 4] {
+    let picture = screen(runner);
+    SHADOW_FIELDS.map(|name| {
+        let field = input(runner, name);
+        assert_eq!(field.is_disabled, is_disabled, "{name}");
+        lightest_in(&picture, field.area)
+    })
+}
+
+fn edge_left_of(picture: &RgbaImage, swatch: Area) -> [u8; 3] {
+    let y = swatch.center().1;
+    [0.5, 1.5]
+        .map(|outside| color_at(picture, (swatch.left - outside, y)))
+        .into_iter()
+        .max()
+        .expect("two pixels")
+}
+
+fn assert_edge_brighter_than_the_dialog(picture: &RgbaImage, swatch: Area, dialog: [u8; 3]) {
+    let edge = edge_left_of(picture, swatch);
+    assert!(
+        edge.iter()
+            .zip(dialog)
+            .all(|(edge, dialog)| u32::from(*edge) >= u32::from(dialog) + 25),
+        "{edge:?} {dialog:?}"
+    );
 }
 
 fn left_of(label: Area) -> (f32, f32) {
@@ -296,6 +344,55 @@ fn text_object_keeps_its_black_characters_beside_a_dark_dialog() {
         .collect();
     assert!(colors.iter().any(|color| is_black(*color)));
     assert!(colors.contains(&WHITE));
+}
+
+// 影がオフの間の、使えない入力欄の文字は、影をオンにして使えるようになったときより、暗い色で描かれる。影の横のずれ、縦のずれ、ぼかし、色のコードの欄で、同じである。
+#[test]
+fn characters_of_a_disabled_input_are_dimmer_than_those_of_an_enabled_one() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = show_one(&dir);
+    let disabled = lightest_in_the_shadow_fields(&mut runner, true);
+
+    press_choice(&mut runner, SHADOW);
+
+    let enabled = lightest_in_the_shadow_fields(&mut runner, false);
+    for ((name, disabled), enabled) in SHADOW_FIELDS.into_iter().zip(disabled).zip(enabled) {
+        assert!(
+            u32::from(disabled) + 60 < u32::from(enabled),
+            "{name}: {disabled} {enabled}"
+        );
+    }
+}
+
+// 「文字の書式」のダイアログの色の見本のまわりには、ダイアログの背景より明るい枠がある。黒い文字の色の見本も、影がオフの間の薄い影の色の見本も、枠でダイアログと見分けられる。黒い見本の中は、黒のままである。
+#[test]
+fn swatches_in_the_format_dialog_have_an_edge_brighter_than_the_dialog() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, dialog) = with_format_dialog(&dir);
+    let text_color = button_area(&runner, TEXT_COLOR);
+    let shadow_color = button_area(&runner, SHADOW_COLOR);
+
+    let picture = screen(&mut runner);
+
+    let dialog_color = color_at(&picture, left_edge_inside(dialog));
+    assert_eq!(color_at(&picture, text_color.center()), BLACK);
+    for swatch in [text_color, shadow_color] {
+        assert_edge_brighter_than_the_dialog(&picture, swatch, dialog_color);
+    }
+}
+
+// 描画オプションの色の見本のまわりにも、ダイアログの背景より明るい枠がある。
+#[test]
+fn swatch_in_the_drawing_options_has_an_edge_brighter_than_the_dialog() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_drawing(&dir);
+    let dialog = options_dialog(&runner).expect("missing the options dialog");
+    let swatch = button_area(&runner, DRAWING_COLOR);
+
+    let picture = screen(&mut runner);
+
+    let dialog_color = color_at(&picture, left_edge_inside(dialog));
+    assert_edge_brighter_than_the_dialog(&picture, swatch, dialog_color);
 }
 
 // 「文字の書式」のダイアログを開いたまま書き出したPNGに、テーマの色は入らない。文字は黒で、テキストオブジェクトの枠の中だけに描かれ、枠の外は、すべて台紙の白である。
