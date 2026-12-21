@@ -41,12 +41,18 @@ pub(crate) struct Lines {
     pub(crate) squeezes: Vec<f32>,
 }
 
-pub(crate) fn break_lines(units: &[Unit], limit: f32) -> Lines {
+#[derive(Clone, Copy)]
+pub(crate) struct Room {
+    pub(crate) wrap: f32,
+    pub(crate) edge: f32,
+}
+
+pub(crate) fn break_lines(units: &[Unit], room: Room) -> Lines {
     let mut ranges = Vec::new();
     let mut squeezes = vec![0.; units.len()];
     let mut start = 0;
     while start < units.len() {
-        let end = line_end(units, start, limit, &mut squeezes);
+        let end = line_end(units, start, room, &mut squeezes);
         ranges.push(start..end);
         start = end;
     }
@@ -59,7 +65,7 @@ pub(crate) fn break_lines(units: &[Unit], limit: f32) -> Lines {
 fn squeezed_end(
     units: &[Unit],
     (start, overflowing): (usize, usize),
-    limit: f32,
+    room: Room,
     squeezes: &mut [f32],
 ) -> Option<usize> {
     if !units[overflowing].sticks_before {
@@ -79,14 +85,14 @@ fn squeezed_end(
     let line = &units[start..shown];
     let (last, earlier) = line.split_last()?;
     let width = earlier.iter().map(|unit| unit.step).sum::<f32>() + last.extent;
-    let shares = shares_of(line, width - limit)?;
+    let shares = shares_of(line, width - room.edge, room.wrap - room.edge)?;
     squeezes[start..shown].copy_from_slice(&shares);
     Some(end)
 }
 
 const SHARE_SLACK: f32 = 0.001;
 
-fn shares_of(line: &[Unit], needed: f32) -> Option<Vec<f32>> {
+fn shares_of(line: &[Unit], needed: f32, slack: f32) -> Option<Vec<f32>> {
     let mut gives: Vec<f32> = line
         .iter()
         .enumerate()
@@ -106,7 +112,7 @@ fn shares_of(line: &[Unit], needed: f32) -> Option<Vec<f32>> {
         rest -= shares[last];
         *give = 0.;
     }
-    if gives.iter().sum::<f32>() + SHARE_SLACK < rest {
+    if gives.iter().sum::<f32>() + slack + SHARE_SLACK < rest {
         return None;
     }
     let mut open: Vec<usize> = (0..gives.len())
@@ -131,7 +137,8 @@ fn shares_of(line: &[Unit], needed: f32) -> Option<Vec<f32>> {
     Some(shares)
 }
 
-fn line_end(units: &[Unit], start: usize, limit: f32, squeezes: &mut [f32]) -> usize {
+fn line_end(units: &[Unit], start: usize, room: Room, squeezes: &mut [f32]) -> usize {
+    let limit = room.wrap;
     let mut used = 0.;
     let mut last_break = None;
     for (index, unit) in units.iter().enumerate().skip(start) {
@@ -139,7 +146,7 @@ fn line_end(units: &[Unit], start: usize, limit: f32, squeezes: &mut [f32]) -> u
             last_break = Some(index);
         }
         if index > start && !unit.is_space && used + unit.extent > limit {
-            if let Some(end) = squeezed_end(units, (start, index), limit, squeezes) {
+            if let Some(end) = squeezed_end(units, (start, index), room, squeezes) {
                 return end;
             }
             return last_break
