@@ -7,6 +7,8 @@ use std::{
     sync::Arc,
 };
 
+const BMP_INFO_SIZES: [u16; 8] = [12, 16, 40, 52, 56, 64, 108, 124];
+
 /// The identity of an object on the sheet. It does not change while the app runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ObjectId(pub(crate) u64);
@@ -189,14 +191,18 @@ impl DecodedImage {
 }
 
 fn placeable_format(bytes: &[u8]) -> Option<ImageFormat> {
-    image::guess_format(bytes).ok().filter(|format| {
-        matches!(
-            format,
-            ImageFormat::Png
-                | ImageFormat::Jpeg
-                | ImageFormat::Bmp
-                | ImageFormat::Gif
-                | ImageFormat::WebP
-        )
-    })
+    image::guess_format(bytes)
+        .ok()
+        .filter(|format| match format {
+            ImageFormat::Png | ImageFormat::Jpeg | ImageFormat::Gif | ImageFormat::WebP => true,
+            ImageFormat::Bmp => has_bmp_info_size(bytes),
+            _ => false,
+        })
+}
+
+fn has_bmp_info_size(bytes: &[u8]) -> bool {
+    bytes
+        .get(14..16)
+        .map(|size| u16::from_le_bytes([size[0], size[1]]))
+        .is_some_and(|size| BMP_INFO_SIZES.contains(&size))
 }
