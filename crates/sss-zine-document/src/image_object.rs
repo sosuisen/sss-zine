@@ -154,13 +154,14 @@ pub struct DecodedImage {
 impl DecodedImage {
     /// Returns the pixels that the bytes of a PNG, JPEG, BMP, GIF or WebP file hold.
     ///
-    /// Returns [`None`] when the bytes are not such a file.
+    /// Returns [`None`] when the bytes are not such a file, and when the image has no width or
+    /// no height.
     pub fn decode(bytes: &[u8]) -> Option<Self> {
         let format = placeable_format(bytes)?;
         let image = image::load_from_memory_with_format(bytes, format)
             .ok()?
             .into_rgba8();
-        Some(Self::from_rgba(image))
+        (image.width() > 0 && image.height() > 0).then(|| Self::from_rgba(image))
     }
 
     /// Returns whether the head of a file shows a PNG, JPEG, BMP, GIF or WebP file.
