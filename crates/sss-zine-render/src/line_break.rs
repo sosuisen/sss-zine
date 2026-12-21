@@ -21,6 +21,7 @@ impl Unit {
         }
         Self {
             breaks_before: false,
+            is_held_after_a_space: false,
             stretch: Stretch::Closed,
             is_joined,
             ..self
