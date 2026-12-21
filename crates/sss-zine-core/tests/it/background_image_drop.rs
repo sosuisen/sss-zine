@@ -76,3 +76,12 @@ fn dropping_several_files_or_none_does_nothing() {
         assert!(!model.is_asking_background_image(), "{paths:?}");
     }
 }
+
+// 台紙が作られる前に、台紙の行へのドロップが届くと、panicする。
+#[test]
+#[should_panic(expected = "contract")]
+fn dropping_panics_before_the_sheet_is_made() {
+    Model::new(None).handle(Event::BackgroundImageDropped(vec![PathBuf::from(
+        "sample.png",
+    )]));
+}
