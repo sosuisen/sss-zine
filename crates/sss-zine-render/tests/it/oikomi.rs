@@ -283,6 +283,17 @@ fn mark_is_squeezed_only_by_the_blank_after_its_glyph() {
     assert_eq!(pushed, [(0, 2), (2, 5)]);
 }
 
+// 開きかっこは、字形の前の空きの分まで詰められる。幅73pxの枠の「ああ《あ」では、「《」が7px詰まって1行に入り、幅70pxの枠では、「《」は次の字と一緒に次の行へ送られる。
+#[test]
+fn opening_mark_is_squeezed_only_by_the_blank_before_its_glyph() {
+    let (kept, spans) = lines_and_spans(&text_in(73, "ああ《あ"));
+    let (pushed, _) = lines_and_spans(&text_in(70, "ああ《あ"));
+
+    assert_eq!(kept, [(0, 4)]);
+    assert_spans(&spans, &[(0., 20.), (20., 40.), (40., 53.), (53., 73.)]);
+    assert_eq!(pushed, [(0, 2), (2, 4)]);
+}
+
 // 縦書きでは、約物の空きは字形の上と下で測る。テスト用のフォントの縦の「《」の上の空きは8.36px、「》」の下の空きは7.56pxなので、7px詰めれば入る高さ73pxの枠ではどちらも列に残る。「《」は9px要る高さ71pxの枠で、「》」は8px要る高さ72pxの枠で、次の列へ送られる。
 #[test]
 fn mark_of_a_column_is_squeezed_only_by_the_blank_above_or_below_its_glyph() {
