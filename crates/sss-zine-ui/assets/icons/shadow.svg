@@ -1,0 +1,18 @@
+<!-- Drawn for sss-zine in the style of lucide. The letter S with its shadow. -->
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path
+    stroke-opacity="0.35"
+    d="M18 8.5C18 6.5 16 5 13.5 5S9 6.5 9 8.75s2 3.25 4.5 4 4.500 1.75 4.5 4.250-2 4-4.5 4-4.5-1.5-4.5-3.500"
+  />
+  <path d="M15.5 6.500C15.5 4.5 13.5 3 11 3S6.500 4.5 6.500 6.750s2 3.250 4.500 4 4.500 1.750 4.500 4.250-2 4-4.500 4-4.500-1.500-4.500-3.500" />
+</svg>

@@ -6,7 +6,7 @@ use sss_zine_document::{FontSize, ObjectId};
 
 use crate::text_target::TextTarget;
 
-const FIELD_WIDTH: f32 = 44.;
+const FIELD_WIDTH: f32 = 36.;
 
 #[derive(PartialEq)]
 pub(crate) struct FontSizeField {
@@ -54,6 +54,7 @@ impl Component for FontSizeField {
                 Input::new(setter)
                     .a11y_id(focus)
                     .on_pre_key_down(is_field_key)
+                    .theme_layout(crate::size_field::small_input_layout())
                     .on_submit(move |_| focus.request_unfocus())
                     .width(Size::px(FIELD_WIDTH)),
             )
