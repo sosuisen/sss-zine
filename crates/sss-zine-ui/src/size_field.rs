@@ -8,6 +8,7 @@ use crate::{
     FileDialogs,
     sample_width::{FIELD_SIDE_PADDING, hidden_label, widest_sample_space},
     send_to_drawing,
+    theme::input_colors,
 };
 
 const MIN_SIDE: f64 = 10.;
@@ -211,6 +212,7 @@ impl Component for SizeField {
                             .a11y_id(focus)
                             .on_pre_key_down(field_key_cancelling_on_escape(typed, focus))
                             .enabled(self.shown.is_some())
+                            .theme_colors(input_colors(self.shown.is_some()))
                             .theme_layout(small_input_layout())
                             .on_submit(move |_| focus.request_unfocus())
                             .width(Size::px(*width.read())),
