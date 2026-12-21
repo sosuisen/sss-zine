@@ -177,10 +177,10 @@ fn justified_column_opens_no_gap_inside_a_grapheme_that_the_font_does_not_join()
     assert!(widened[1].1 > plain[1].1 + 1., "{widened:?}");
 }
 
-// フォントが1つの字形にまとめない書記素は、枠より広くても、途中で折り返さない。幅25pxの枠では、2つの字形になる絵文字は、1行にまとまってはみ出す。
+// フォントが1つの字形にまとめない書記素は、枠より広くても、途中で折り返さない。テスト用のフォントでは、肌の色を付けた絵文字は7.28pxの字形2つになる。幅10pxの枠では、2つは1行にまとまってはみ出す。
 #[test]
 fn grapheme_that_the_font_does_not_join_stays_whole_on_a_line_narrower_than_itself() {
-    let lines = lines_of(&text_in(25, "あ\u{1F44D}\u{1F3FD}あ"));
+    let lines = lines_of(&text_in(10, "あ\u{1F44D}\u{1F3FD}あ"));
 
     assert_eq!(lines, [(0, 1), (1, 5), (5, 6)]);
 }
