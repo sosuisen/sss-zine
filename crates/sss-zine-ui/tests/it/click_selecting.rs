@@ -17,6 +17,7 @@ use super::sheet_view::{
 use super::text::{add_sample_text, add_sample_text_without_its_dialog};
 use super::typing::{shown_texts, type_characters};
 use super::waiting::settle;
+use super::zooming::{press_with_shortcut_key, release_shortcut_key};
 
 const RED: [u8; 3] = [255, 0, 0];
 const BLUE: [u8; 3] = [0, 0, 255];
@@ -492,4 +493,39 @@ fn caret_waiting_for_a_text_is_dropped_when_the_selection_is_cleared() {
     click_item(&mut runner, 0);
 
     assert_eq!(shown_texts(&runner)[0].cursor, Some(4));
+}
+
+fn zoomed_out_after_selecting_a_text(dir: &TempDir) -> (TestingRunner, (f32, f32)) {
+    let file = text_file(dir, (40, 40, 400, 80), "");
+    let mut runner = opened(dir, file, &FakeDialog::default());
+    let area = shown_texts(&runner)[0].area;
+    click_slowly(&mut runner, (area.left + 1., area.center().1));
+    let sheet = sheet_area(&runner);
+    click(&mut runner, (sheet.left + 5., sheet.bottom() - 5.));
+    assert!(frame_areas(&runner).is_empty());
+    for _ in 0..2 {
+        press_with_shortcut_key(&mut runner, "-");
+        release_shortcut_key(&mut runner);
+    }
+    settle(&mut runner);
+    let area = shown_texts(&runner)[0].area;
+    (runner, (area.left + area.width * 0.25, area.center().1))
+}
+
+// 一度選んだテキストの選択を外し、表示を小さくしてから、そのテキストを押してすぐ離すと、カーソルは、今の表示で押した所に置かれる。同じ所をゆっくりクリックしたときと同じ位置である。
+#[test]
+fn quick_click_after_a_zoom_puts_the_caret_where_a_slow_click_does() {
+    let dirs = [TempDir::new().unwrap(), TempDir::new().unwrap()];
+    let (mut quick, at) = zoomed_out_after_selecting_a_text(&dirs[0]);
+    let (mut slow, _) = zoomed_out_after_selecting_a_text(&dirs[1]);
+
+    send_quick_click(&mut quick, at);
+    quick.sync_and_update();
+    settle(&mut quick);
+    click_slowly(&mut slow, at);
+    settle(&mut slow);
+
+    let cursors = [&quick, &slow].map(|runner| shown_texts(runner)[0].cursor);
+    assert!(matches!(cursors[1], Some(1..=3)), "{cursors:?}");
+    assert_eq!(cursors[0], cursors[1]);
 }
