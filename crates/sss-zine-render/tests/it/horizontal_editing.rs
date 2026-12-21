@@ -163,3 +163,27 @@ fn underline_of_a_character_runs_below_its_baseline_or_along_its_right_edge() {
         &[(195., 20., 195., 40.)],
     );
 }
+
+// 字の箱のちょうど真ん中の点は、その字のあとの境目になる。行のちょうど下の端の点は、次の行に入る。
+#[test]
+fn point_at_the_middle_of_a_character_or_at_the_bottom_of_a_line_goes_to_the_later_side() {
+    let text = text_in(60, "あいうえお");
+
+    let carets = carets_at(&text, &[(10., 10.), (9.9, 10.), (10., 30.), (10., 29.9)]);
+
+    assert_eq!(
+        carets,
+        [Caret::at(1), Caret::at(0), Caret::at(4), Caret::at(1)]
+    );
+}
+
+// 字の箱を範囲で求めると、その範囲の字の箱だけが返る。
+#[test]
+fn boxes_of_a_range_are_only_those_of_its_characters() {
+    let resources = test_font_resources();
+    let layout = resources.text_layout(&text_in(100, "あいう"), 1.);
+
+    let boxes = layout.geometry().cell_boxes((1, 2));
+
+    assert_edges(&boxes, &[(20., 0., 40., 30.)]);
+}
