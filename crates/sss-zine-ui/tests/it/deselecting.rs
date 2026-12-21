@@ -11,7 +11,9 @@ use super::sheet_view::{
 };
 use super::text::{add_sample_text, labelled_areas};
 use super::typing::{compose, shown_texts};
+use super::vertical_text::vertical_file;
 use super::waiting::settle;
+use super::{object_opacity::opened, saving::FakeDialog};
 
 const DESELECT: &str = "選択解除";
 const OPTIONS: &str = "オプション";
@@ -172,18 +174,22 @@ fn pressing_deselect_twice_before_a_redraw_does_not_panic() {
     assert!(frame_areas(&runner).is_empty());
 }
 
-fn text_values(runner: &TestingRunner) -> Vec<Option<String>> {
+fn text_roles_and_values(runner: &TestingRunner) -> Vec<(AccessibilityRole, Option<String>)> {
     runner.find_many(|_, element| {
         let accessibility = element.accessibility();
         (accessibility.builder.label() == Some(TEXT_OBJECT)).then(|| {
             let mut builder = accessibility.builder.clone();
             element.finish_accessibility(&mut builder);
-            builder.value().map(str::to_owned)
+            (builder.role(), builder.value().map(str::to_owned))
         })
     })
 }
 
-// 選択を外した横書きのテキストは、読み上げに、その文字を値として伝える。
+fn paragraph_of(text: &str) -> (AccessibilityRole, Option<String>) {
+    (AccessibilityRole::Paragraph, Some(text.to_owned()))
+}
+
+// 選択を外した横書きのテキストは、読み上げに、段落として、その文字を値として伝える。
 #[test]
 fn deselected_text_tells_its_characters_to_a_screen_reader() {
     let dir = TempDir::new().unwrap();
@@ -192,7 +198,18 @@ fn deselected_text_tells_its_characters_to_a_screen_reader() {
 
     press_deselect(&mut runner);
 
-    assert_eq!(text_values(&runner), [Some("テキスト".to_owned())]);
+    assert_eq!(text_roles_and_values(&runner), [paragraph_of("テキスト")]);
+}
+
+// 選択していない縦書きのテキストも、横書きと同じに、読み上げに、段落として、その文字を値として伝える。
+#[test]
+fn vertical_text_tells_its_characters_to_a_screen_reader_as_a_paragraph() {
+    let dir = TempDir::new().unwrap();
+    let file = vertical_file(&dir, "縦書き", "");
+
+    let runner = opened(&dir, file, &FakeDialog::default());
+
+    assert_eq!(text_roles_and_values(&runner), [paragraph_of("縦書き")]);
 }
 
 // 画面の倍率が2でも、選択を外した横書きのテキストの高さは、選択していたときの高さと同じである。
