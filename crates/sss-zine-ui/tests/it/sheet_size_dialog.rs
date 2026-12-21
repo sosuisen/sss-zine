@@ -693,3 +693,47 @@ fn no_item_is_marked_in_the_opened_menu_while_the_fields_differ_from_every_prese
 
     assert_eq!(marked_presets(&runner), Vec::<String>::new());
 }
+
+fn list_around_the_presets(runner: &TestingRunner) -> Area {
+    let centers: Vec<(f32, f32)> = [A4, POSTCARD, THREE_TO_FOUR, SQUARE]
+        .into_iter()
+        .flat_map(|text| label_areas(runner, text))
+        .map(|area| area.center())
+        .collect();
+    assert_eq!(centers.len(), 4, "the list is not open");
+    let lists: Vec<Area> = runner.find_many(|node, element| {
+        Rect::try_downcast(element)
+            .map(|_| area_of(&node))
+            .filter(|area| centers.iter().all(|center| area.contains(*center)))
+    });
+    lists
+        .into_iter()
+        .min_by(|a, b| (a.width * a.height).total_cmp(&(b.width * b.height)))
+        .expect("missing the list")
+}
+
+// 規定値のプルダウンを開くと、一覧の外枠は角が丸くない。どの規定値とも違う大きさで開き、選ばれた印のない一覧の四隅の内側が、一覧の背景の色であることを確かめる。
+#[test]
+fn opened_preset_list_has_square_corners() {
+    let dir = TempDir::new().unwrap();
+    save_last_size(dir.path(), 640, 480);
+    let mut runner = launch(dir.path());
+
+    open_menu_away_from_the_items(&mut runner, NO_PRESET);
+
+    let list = list_around_the_presets(&runner);
+    let background = painted_color(&mut runner, (list.right() - 4., list.center().1));
+    let inside = [
+        (list.left + 1.5, list.top + 1.5),
+        (list.right() - 2.5, list.top + 1.5),
+        (list.left + 1.5, list.bottom() - 2.5),
+        (list.right() - 2.5, list.bottom() - 2.5),
+    ];
+    for corner in inside {
+        assert_eq!(
+            painted_color(&mut runner, corner),
+            background,
+            "{corner:?} of {list:?}"
+        );
+    }
+}
