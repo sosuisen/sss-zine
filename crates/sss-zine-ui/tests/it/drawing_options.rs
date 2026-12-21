@@ -729,22 +729,52 @@ fn selected_rows(runner: &TestingRunner) -> Vec<String> {
         .collect()
 }
 
-fn choose(runner: &mut TestingRunner, label: &str) {
-    let list = group_area(runner, LABELS[0]).unwrap();
+fn descendants(node: &TestingNode) -> Vec<TestingNode> {
+    node.children()
+        .into_iter()
+        .flat_map(|child| {
+            let below = descendants(&child);
+            std::iter::once(child).chain(below)
+        })
+        .collect()
+}
+
+fn parts_of(runner: &TestingRunner, field: &str) -> Vec<TestingNode> {
+    runner
+        .find(|node, element| {
+            let accessibility = element.accessibility();
+            (accessibility.builder.role() == AccessibilityRole::Group
+                && accessibility.builder.label() == Some(field))
+            .then(|| descendants(&node))
+        })
+        .unwrap_or_else(|| panic!("missing the field: {field}"))
+}
+
+fn rows_of(runner: &TestingRunner, field: &str) -> Vec<Row> {
+    parts_of(runner, field).iter().filter_map(row_of).collect()
+}
+
+fn send_list_to(runner: &mut TestingRunner, field: &str, label: &str) -> Option<Area> {
+    let list = group_area(runner, field).unwrap();
     for _ in 0..MODES {
-        let row = rows(runner)
+        let row = rows_of(runner, field)
             .into_iter()
             .find(|row| row.label == label)
             .unwrap_or_else(|| panic!("missing the row: {label}"));
         if inside(list, row.area) {
-            click(runner, row.area.center());
-            return;
+            return Some(row.area);
         }
         let (x, y) = list.center();
         runner.scroll((f64::from(x), f64::from(y)), (0., -f64::from(ROW_HEIGHT)));
         runner.sync_and_update();
     }
-    panic!("the row never came into the list: {label}");
+    None
+}
+
+fn choose(runner: &mut TestingRunner, label: &str) {
+    let row = send_list_to(runner, LABELS[0], label)
+        .unwrap_or_else(|| panic!("the row never came into the list: {label}"));
+    click(runner, row.center());
 }
 
 // choiceの欄は、項目のラベルを1行ずつ縦に並べた一覧である。行の高さは20pxである。今の値の行だけが選ばれた印を持つ。一覧は、6行の高さで、ダイアログの幅と窓の中に収まる。
@@ -806,31 +836,6 @@ fn with_plugin_at_display_scale(dir: &TempDir, plugin: &[u8], display_scale: f32
     runner
 }
 
-fn descendants(node: &TestingNode) -> Vec<TestingNode> {
-    node.children()
-        .into_iter()
-        .flat_map(|child| {
-            let below = descendants(&child);
-            std::iter::once(child).chain(below)
-        })
-        .collect()
-}
-
-fn parts_of(runner: &TestingRunner, field: &str) -> Vec<TestingNode> {
-    runner
-        .find(|node, element| {
-            let accessibility = element.accessibility();
-            (accessibility.builder.role() == AccessibilityRole::Group
-                && accessibility.builder.label() == Some(field))
-            .then(|| descendants(&node))
-        })
-        .unwrap_or_else(|| panic!("missing the field: {field}"))
-}
-
-fn rows_of(runner: &TestingRunner, field: &str) -> Vec<Row> {
-    parts_of(runner, field).iter().filter_map(row_of).collect()
-}
-
 fn scroll_bars_of(runner: &TestingRunner, field: &str) -> usize {
     parts_of(runner, field)
         .iter()
@@ -859,6 +864,31 @@ fn choice_of_six_items_or_fewer_shows_every_row_without_a_scroll_bar_at_every_di
         }
     }
     assert_eq!(with_scroll_bar, []);
+}
+
+// 項目が6つを超えるchoiceの一覧は、どの表示倍率でも、6行だけを見せ、スクロールバーを1つ持つ。一覧の中を送ると、いちばん下の項目が一覧の中に出る。
+#[test]
+fn choice_of_more_than_six_items_scrolls_with_one_scroll_bar_at_every_display_scale() {
+    for display_scale in DISPLAY_SCALES {
+        for (plugin, field, last) in [
+            (SHORT_CHOICES, "SEVEN", "NO-SIZE"),
+            (PROBE, LABELS[0], "UNKNOWN-INVALID"),
+        ] {
+            let dir = TempDir::new().unwrap();
+            let mut runner = with_plugin_at_display_scale(&dir, plugin, display_scale);
+            let list = group_area(&runner, field).unwrap();
+            let shown = rows_of(&runner, field)
+                .iter()
+                .filter(|row| inside(list, row.area))
+                .count();
+            assert_eq!(shown, SHOWN_ROWS, "{display_scale} {field}");
+            assert_eq!(scroll_bars_of(&runner, field), 1, "{display_scale} {field}");
+
+            let row = send_list_to(&mut runner, field, last);
+
+            assert!(row.is_some(), "{display_scale} {field} {list:?}");
+        }
+    }
 }
 
 const WIDE: &[u8] =
