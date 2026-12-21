@@ -11,7 +11,7 @@ use super::format_dialog::close_dialog;
 use super::object_opacity::{opened, png_bytes, rendered, zine};
 use super::opening::press_open;
 use super::saving::FakeDialog;
-use super::sheet_view::{area_of, assert_near, sheet_area, show_sheet_with_dialogs};
+use super::sheet_view::{area_of, assert_near, send_shift, sheet_area, show_sheet_with_dialogs};
 use super::text::click;
 use super::typing::{compose, press, type_characters};
 use super::vertical_text::{
@@ -622,4 +622,18 @@ fn click_on_a_vertical_text_flipped_vertically_places_the_caret_before_the_chara
     type_characters(&mut runner, "〇");
 
     assert_eq!(text_of(&runner), "一〇二三");
+}
+
+// 縦書きでも、Shiftを押しながらクリックすると、カーソルから、クリックした所までが選ばれる。打った字は、選んだ字と入れ替わる。
+#[test]
+fn shift_click_extends_the_selection_of_a_vertical_text() {
+    let (_dir, mut runner) = editing_at("一二三四五", upper_part_of_cell(first_column(), 1.));
+
+    send_shift(&mut runner, KeyboardEventName::KeyDown, Modifiers::SHIFT);
+    let at = on_screen(&runner, upper_part_of_cell(first_column(), 3.));
+    click(&mut runner, at);
+    send_shift(&mut runner, KeyboardEventName::KeyUp, Modifiers::empty());
+    type_characters(&mut runner, "〇");
+
+    assert_eq!(text_of(&runner), "一〇四五");
 }
