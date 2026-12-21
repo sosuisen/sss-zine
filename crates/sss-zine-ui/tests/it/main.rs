@@ -50,6 +50,7 @@ mod item_buttons;
 mod keep_ratio;
 mod language;
 mod leaving;
+mod measuring;
 mod menu_bar;
 mod menu_corners;
 mod missing_font_dialog;
