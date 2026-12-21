@@ -1,7 +1,9 @@
 use sss_zine_document::{Frame, TextObject, WritingMode};
 use sss_zine_render::Caret;
 
-use super::support::{boxes_of, carets_at, column_in, lines_of, test_font_resources, text_object};
+use super::support::{
+    boxes_of, carets_at, column_in, lines_of, test_font_resources, text_in, text_object,
+};
 
 fn row(text: &str) -> TextObject {
     text_object(
@@ -173,4 +175,12 @@ fn justified_column_opens_no_gap_inside_a_grapheme_that_the_font_does_not_join()
     assert!(plain[1].3 - plain[1].1 > 30., "{plain:?}");
     assert_near(&[widened[1].3 - widened[1].1], &[plain[1].3 - plain[1].1]);
     assert!(widened[1].1 > plain[1].1 + 1., "{widened:?}");
+}
+
+// フォントが1つの字形にまとめない書記素は、枠より広くても、途中で折り返さない。幅25pxの枠では、2つの字形になる絵文字は、1行にまとまってはみ出す。
+#[test]
+fn grapheme_that_the_font_does_not_join_stays_whole_on_a_line_narrower_than_itself() {
+    let lines = lines_of(&text_in(25, "あ\u{1F44D}\u{1F3FD}あ"));
+
+    assert_eq!(lines, [(0, 1), (1, 5), (5, 6)]);
 }

@@ -1,8 +1,17 @@
-use sss_zine_document::Object;
+use std::ops::Range;
+
+use sss_zine_document::{Object, TextAlign};
 
 use super::support::{
-    Picture, WHITE, assert_spans, column_in, is_near, lines_and_spans, test_font_resources, text_in,
+    Picture, WHITE, aligned, assert_spans, column_in, is_dark, is_near, lines_and_spans,
+    test_font_resources, text_in,
 };
+
+fn has_ink(picture: &mut Picture, columns: Range<i32>, rows: Range<i32>) -> bool {
+    columns
+        .flat_map(|x| rows.clone().map(move |y| (x, y)))
+        .any(|(x, y)| is_dark(picture.color_at(x, y)))
+}
 
 // 行の頭に来るはずの「。」は、その後ろ半分の空きを落とせば行に入るときは、行の末尾に残る（追い込み）。幅90pxの枠では、「。」の枠は80pxから90pxまでになり、ほかの字は動かない。
 #[test]
@@ -62,7 +71,7 @@ fn opening_bracket_keeps_its_next_character_on_the_line_by_squeezing() {
     );
 }
 
-// 前の空きを詰めた開きかっこは、詰めた分だけ左に描かれ、次の字に重ならない。幅45pxの枠の「、「あ」では、かっこの枠は12.5pxから25pxまでで、24pxと25pxの縦の線の上にインクがない。
+// 前の空きを詰めた開きかっこは、詰めた分だけ左に描かれ、次の字に重ならない。幅45pxの枠の「、「あ」では、かっこの枠は12.5pxから25pxまでで、かっこのインクはその枠の中にあり、24pxと25pxの縦の線の上にインクがない。
 #[test]
 fn squeezed_opening_bracket_is_drawn_inside_its_box() {
     let text = text_in(45, "、「あ");
@@ -73,6 +82,7 @@ fn squeezed_opening_bracket_is_drawn_inside_its_box() {
 
     assert_eq!(lines, [(0, 3)]);
     assert_spans(&spans, &[(0., 12.5), (12.5, 25.), (25., 45.)]);
+    assert!(has_ink(&mut picture, 14..24, 0..30));
     for x in [24, 25] {
         for y in 0..30 {
             let color = picture.color_at(x, y);
@@ -243,5 +253,132 @@ fn column_pushes_out_what_cannot_be_squeezed_and_keeps_a_run_of_marks() {
             (90., 100.),
             (0., 20.),
         ],
+    );
+}
+
+// 前と後ろの空きを詰めた中黒は、詰めた分の半分だけ左に描かれ、点は枠の真ん中に残る。幅85pxの枠の「あ・ああ。」では、中黒の枠は20pxから35pxまでで、点のインクは27pxの縦の線の上にあり、25pxと29pxの線の上にはない。
+#[test]
+fn squeezed_middle_dot_is_drawn_at_the_middle_of_its_box() {
+    let text = text_in(85, "あ・ああ。");
+    let mut picture = Picture::new(100, 40);
+
+    picture.draw_object(&Object::Text(text), 1., &test_font_resources());
+
+    assert!(has_ink(&mut picture, 27..28, 0..30));
+    assert!(!has_ink(&mut picture, 25..26, 0..30));
+    assert!(!has_ink(&mut picture, 29..30, 0..30));
+}
+
+// 異体字セレクタが付いた「。」は、空きを詰めない。行の頭に来るはずのときは、前の字と一緒に次の行へ送られる。
+#[test]
+fn full_stop_with_a_variation_selector_is_not_squeezed() {
+    let (lines, _) = lines_and_spans(&text_in(90, "あ、ああ。\u{FE00}あ"));
+
+    assert_eq!(lines, [(0, 3), (3, 7)]);
+}
+
+// 詰められるのは、字形の後ろの空きの分までである。テスト用のフォントの「》」の後ろの空きは8pxなので、幅72pxの枠では8px詰まって行に残り、幅70pxの枠では前の字と一緒に次の行へ送られる。
+#[test]
+fn mark_is_squeezed_only_by_the_blank_after_its_glyph() {
+    let (kept, spans) = lines_and_spans(&text_in(72, "あああ》あ"));
+    let (pushed, _) = lines_and_spans(&text_in(70, "あああ》あ"));
+
+    assert_eq!(kept, [(0, 4), (4, 5)]);
+    assert_spans(
+        &spans[..4],
+        &[(0., 20.), (20., 40.), (40., 60.), (60., 72.)],
+    );
+    assert_eq!(pushed, [(0, 2), (2, 5)]);
+}
+
+// 縦書きでは、約物の空きは字形の上と下で測る。テスト用のフォントの縦の「《」の上の空きは7.6px、「》」の下の空きは7.4pxなので、7px詰めれば入る高さ73pxの枠では列に残り、8px要る高さ72pxの枠では次の列へ送られる。
+#[test]
+fn mark_of_a_column_is_squeezed_only_by_the_blank_above_or_below_its_glyph() {
+    let (opened, opening) = lines_and_spans(&column_in(73, "ああ《あ"));
+    let (closed, closing) = lines_and_spans(&column_in(73, "あああ》あ"));
+    let (opening_pushed, _) = lines_and_spans(&column_in(72, "ああ《あ"));
+    let (closing_pushed, _) = lines_and_spans(&column_in(72, "あああ》あ"));
+
+    assert_eq!(opened, [(0, 4)]);
+    assert_spans(&opening, &[(0., 20.), (20., 40.), (40., 53.), (53., 73.)]);
+    assert_eq!(closed, [(0, 4), (4, 5)]);
+    assert_spans(
+        &closing[..4],
+        &[(0., 20.), (20., 40.), (40., 60.), (60., 73.)],
+    );
+    assert_eq!(opening_pushed, [(0, 2), (2, 4)]);
+    assert_eq!(closing_pushed, [(0, 2), (2, 5)]);
+}
+
+// 空きの小さい約物が詰めきったあとの残りは、ほかの約物が引き受ける。幅103pxの枠の「あ》あ、あっ」では17px詰める。「》」は空きの8pxをすべて詰め、「、」が残りの9pxを詰める。
+#[test]
+fn mark_with_a_larger_blank_takes_what_a_mark_with_a_smaller_blank_cannot() {
+    let (lines, spans) = lines_and_spans(&text_in(103, "あ》あ、あっ"));
+
+    assert_eq!(lines, [(0, 6)]);
+    assert_spans(
+        &spans,
+        &[
+            (0., 20.),
+            (20., 32.),
+            (32., 52.),
+            (52., 63.),
+            (63., 83.),
+            (83., 103.),
+        ],
+    );
+}
+
+// 縦書きの中黒は、上と下の空きのうち小さいほうの2倍まで、ただし字の大きさの半分まで詰まる。高さ70pxの枠の「あ・あっ」では、中黒が10px詰まって、4字が1列に入る。
+#[test]
+fn middle_dot_of_a_column_is_squeezed_by_up_to_half_of_the_font_size() {
+    let (columns, spans) = lines_and_spans(&column_in(70, "あ・あっ"));
+
+    assert_eq!(columns, [(0, 4)]);
+    assert_spans(&spans, &[(0., 20.), (20., 30.), (30., 50.), (50., 70.)]);
+}
+
+// 詰めて行に残った「。」のあとの空白は、その行の末尾に残り、次の行の頭には来ない。
+#[test]
+fn space_after_a_squeezed_full_stop_stays_at_the_end_of_its_line() {
+    let (lines, _) = lines_and_spans(&text_in(90, "あ、ああ。 あ"));
+
+    assert_eq!(lines, [(0, 6), (6, 7)]);
+}
+
+// 横書きでは、詰めても1pxまで足りないだけなら、行に残す。幅63pxの枠の「Aああ。あ」の1行目は、「。」を10px詰めても63.86pxである。右揃えでは、この行も枠の右の端で終わる。
+#[test]
+fn squeezed_line_may_stick_out_by_up_to_one_pixel_and_ends_at_the_right_edge_when_right_aligned() {
+    let (lines, spans) = lines_and_spans(&text_in(63, "Aああ。あ"));
+    let (_, at_right) = lines_and_spans(&aligned(text_in(63, "Aああ。あ"), TextAlign::Right));
+
+    assert_eq!(lines, [(0, 4), (4, 5)]);
+    assert_spans(
+        &spans[..4],
+        &[(0., 13.86), (13.86, 33.86), (33.86, 53.86), (53.86, 63.86)],
+    );
+    assert_spans(
+        &at_right[..4],
+        &[(-0.86, 13.), (13., 33.), (33., 53.), (53., 63.)],
+    );
+}
+
+// 縦書きには、この1pxの余裕がない。高さ63pxの枠の「Aああ。あ」では、「。」は前の字と一緒に次の列へ送られる。
+#[test]
+fn column_has_no_slack_for_a_squeezed_line() {
+    let (columns, _) = lines_and_spans(&column_in(63, "Aああ。あ"));
+
+    assert_eq!(columns, [(0, 2), (2, 5)]);
+}
+
+// 約物の空きをすべて詰めてちょうど入る列は、詰めて1列に入れる。高さ70pxの枠の「あ、あ」。」では、3つの約物が10pxずつ詰まる。
+#[test]
+fn column_that_fits_exactly_after_squeezing_every_blank_is_kept() {
+    let (columns, spans) = lines_and_spans(&column_in(70, "あ、あ」。"));
+
+    assert_eq!(columns, [(0, 5)]);
+    assert_spans(
+        &spans,
+        &[(0., 20.), (20., 30.), (30., 50.), (50., 60.), (60., 70.)],
     );
 }

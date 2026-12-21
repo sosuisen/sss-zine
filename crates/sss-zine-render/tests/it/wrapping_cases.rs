@@ -70,3 +70,40 @@ fn squeezed_line_fills_the_width_in_every_alignment() {
         assert_spans(&spans[..5], &left[..5]);
     }
 }
+
+// 行に1字しか入らない枠では、行の頭に置けない字も、1字で1行になる。
+#[test]
+fn character_kept_off_the_line_start_takes_a_line_alone_when_only_one_fits() {
+    let (lines, _) = lines_and_spans(&text_in(30, "ああっ"));
+
+    assert_eq!(lines, [(0, 1), (1, 2), (2, 3)]);
+}
+
+// 1字より狭い枠では、1字ずつ行になり、「。」は詰めない。
+#[test]
+fn full_stop_alone_on_a_line_narrower_than_a_character_is_not_squeezed() {
+    let (lines, spans) = lines_and_spans(&text_in(10, "あ。あ"));
+
+    assert_eq!(lines, [(0, 1), (1, 2), (2, 3)]);
+    assert_spans(&spans, &[(0., 20.), (0., 20.), (0., 20.)]);
+}
+
+// 横書きの行は、枠の幅より1pxまでなら、はみ出しても折り返さない。40pxの「ああ」は、幅39pxの枠では1行で、幅38pxの枠では2行になる。
+#[test]
+fn line_that_is_one_pixel_wider_than_the_frame_does_not_wrap() {
+    let (kept, _) = lines_and_spans(&text_in(39, "ああ"));
+    let (wrapped, _) = lines_and_spans(&text_in(38, "ああ"));
+
+    assert_eq!(kept, [(0, 2)]);
+    assert_eq!(wrapped, [(0, 1), (1, 2)]);
+}
+
+// 右揃えの行は、枠との差が1pxより小さくても、枠の右の端で終わる。幅14pxの枠の「A」は、0.14pxから始まる。
+#[test]
+fn right_aligned_line_a_little_narrower_than_the_frame_ends_at_the_right_edge() {
+    let text = formatted(text_in(14, "A"), TextAlign::Right, 0);
+
+    let (_, spans) = lines_and_spans(&text);
+
+    assert_spans(&spans, &[(0.14, 14.)]);
+}

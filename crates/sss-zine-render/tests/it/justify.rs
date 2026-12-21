@@ -303,3 +303,55 @@ fn caret_stands_right_after_a_word_and_the_selection_covers_the_widened_space() 
         assert_spans(&[(from, to)], &[(21.92, 46.88)]);
     }
 }
+
+// 空白が2つ続くときは、広げる分は1つ目の空白にすべて入り、2つ目の空白は広がらない。幅80pxの枠の「aa  aa aaaa」の1行目では、1つ目の空白が24.56px広がる。
+#[test]
+fn only_the_first_of_two_spaces_in_a_row_is_widened() {
+    let (lines, spans) = lines_and_spans(&justified(text_in(80, "aa  aa aaaa")));
+
+    assert_eq!(lines, [(0, 7), (7, 11)]);
+    assert_spans(
+        &spans[..6],
+        &[
+            (0., 10.96),
+            (10.96, 21.92),
+            (21.92, 52.28),
+            (52.28, 58.08),
+            (58.08, 69.04),
+            (69.04, 80.),
+        ],
+    );
+}
+
+// 行に単語の間の空白が2つあるときは、広げる分を2つに等しく分ける。幅80pxの枠の「aa aa aa aaaa」の1行目では、空きの2.64pxが、1.32pxずつ2つの空白に入る。
+#[test]
+fn two_word_spaces_of_a_line_share_the_room_equally() {
+    let (lines, spans) = lines_and_spans(&justified(text_in(80, "aa aa aa aaaa")));
+
+    assert_eq!(lines, [(0, 9), (9, 13)]);
+    assert_spans(
+        &spans[..8],
+        &[
+            (0., 10.96),
+            (10.96, 21.92),
+            (21.92, 29.04),
+            (29.04, 40.),
+            (40., 50.96),
+            (50.96, 58.08),
+            (58.08, 69.04),
+            (69.04, 80.),
+        ],
+    );
+}
+
+// かなと英字の間も、広げるときに開く。幅70pxの枠の「あaあaああ」の1行目では、空きの8.08pxが、3つの間に同じだけ入る。
+#[test]
+fn gap_between_a_kana_and_a_latin_letter_opens() {
+    let (lines, spans) = lines_and_spans(&justified(text_in(70, "あaあaああ")));
+
+    assert_eq!(lines, [(0, 4), (4, 6)]);
+    assert_spans(
+        &spans[..4],
+        &[(0., 20.), (22.69, 33.65), (36.35, 56.35), (59.04, 70.)],
+    );
+}
