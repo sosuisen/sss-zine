@@ -30,24 +30,54 @@ fn line_keys(geometry: &Geometry) -> (NamedKey, NamedKey) {
     }
 }
 
-fn target(key: &Key, modifiers: Modifiers, geometry: &Geometry, caret: Caret) -> Option<Caret> {
+pub(crate) struct Moved {
+    pub(crate) caret: Caret,
+    pub(crate) remembered: Option<f32>,
+}
+
+impl Moved {
+    fn to(caret: Caret) -> Self {
+        Self {
+            caret,
+            remembered: None,
+        }
+    }
+
+    fn along(geometry: &Geometry, line: usize, offset: f32) -> Self {
+        Self {
+            caret: geometry.index_in(line, offset),
+            remembered: Some(offset),
+        }
+    }
+}
+
+fn target(
+    (key, modifiers): (&Key, Modifiers),
+    geometry: &Geometry,
+    caret: Caret,
+    remembered: Option<f32>,
+) -> Option<Moved> {
     let line = geometry.line_of(caret);
     let last = geometry.line_count().checked_sub(1)?;
-    let offset = geometry.caret_offset(caret);
+    let offset = remembered.unwrap_or_else(|| geometry.caret_offset(caret));
     let is_whole_text = modifiers.contains(Modifiers::ctrl_or_meta());
     let (next, previous) = line_keys(geometry);
     match key {
-        Key::Named(key) if *key == next && line < last => Some(geometry.index_in(line + 1, offset)),
-        Key::Named(key) if *key == next => Some(Caret::at(geometry.line_ends(last).1)),
-        Key::Named(key) if *key == previous && line > 0 => {
-            Some(geometry.index_in(line - 1, offset))
+        Key::Named(key) if *key == next && line < last => {
+            Some(Moved::along(geometry, line + 1, offset))
         }
-        Key::Named(key) if *key == previous => Some(Caret::at(0)),
-        Key::Named(NamedKey::Home) if !is_whole_text => Some(Caret::at(geometry.line_ends(line).0)),
-        Key::Named(NamedKey::End) if !is_whole_text => Some(Caret {
+        Key::Named(key) if *key == next => Some(Moved::to(Caret::at(geometry.line_ends(last).1))),
+        Key::Named(key) if *key == previous && line > 0 => {
+            Some(Moved::along(geometry, line - 1, offset))
+        }
+        Key::Named(key) if *key == previous => Some(Moved::to(Caret::at(0))),
+        Key::Named(NamedKey::Home) if !is_whole_text => {
+            Some(Moved::to(Caret::at(geometry.line_ends(line).0)))
+        }
+        Key::Named(NamedKey::End) if !is_whole_text => Some(Moved::to(Caret {
             index: geometry.line_ends(line).1,
             is_upstream: true,
-        }),
+        })),
         _ => None,
     }
 }
@@ -75,19 +105,19 @@ pub(crate) fn move_across(
     editor: &mut impl TextEditor,
     (key, modifiers): (&Key, Modifiers),
     geometry: &Geometry,
-    caret: Caret,
-) -> Option<Caret> {
+    (caret, remembered): (Caret, Option<f32>),
+) -> Option<Moved> {
     if let Some(end) = selection_end(editor, (key, modifiers), geometry) {
         *editor.selection_mut() = TextSelection::new_cursor(end);
-        return Some(Caret::at(end));
+        return Some(Moved::to(Caret::at(end)));
     }
-    let moved = target(key, modifiers, geometry, caret)?;
+    let moved = target((key, modifiers), geometry, caret, remembered)?;
     if modifiers.contains(Modifiers::SHIFT) {
         editor.selection_mut().set_as_range();
     } else {
         editor.selection_mut().set_as_cursor();
     }
-    editor.selection_mut().move_to(moved.index);
+    editor.selection_mut().move_to(moved.caret.index);
     Some(moved)
 }
 

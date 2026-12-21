@@ -9,7 +9,7 @@ use freya::{
 use sss_zine_core::TextSelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_document::{Object, ObjectId, Rotation, TextObject, WritingMode};
-use sss_zine_render::{Caret, Resources};
+use sss_zine_render::{Caret, Resources, TextLayout};
 
 use crate::{
     caret_moves::{self, Press},
@@ -27,6 +27,7 @@ pub(crate) struct TextEditing {
     layout: State<LayoutHolder>,
     pressed: State<Option<Press>>,
     upstream: State<Option<usize>>,
+    line_place: State<Option<(Rc<TextLayout>, f32)>>,
     is_extending: State<bool>,
     store: State<Store>,
     dispatcher: State<Dispatcher>,
@@ -41,6 +42,7 @@ pub(crate) fn use_text_editing(store: State<Store>, dispatcher: State<Dispatcher
         layout: use_state(LayoutHolder::default),
         pressed: use_state(|| None),
         upstream: use_state(|| None),
+        line_place: use_state(|| None),
         is_extending: use_state(|| false),
         store,
         dispatcher,
@@ -74,6 +76,7 @@ impl TextEditing {
         editor.editor_history_mut().clear();
         editor.move_cursor_to(text.encode_utf16().count());
         editor.clear_selection();
+        self.forget_line_place();
         let mut edited = self.edited;
         edited.set_if_modified(Some(id));
     }
@@ -138,18 +141,34 @@ impl TextEditing {
         upstream.set_if_modified(caret.is_upstream.then_some(caret.index));
     }
 
+    fn forget_line_place(&self) {
+        let mut line_place = self.line_place;
+        line_place.set(None);
+    }
+
     fn move_across(&self, key: &Key, modifiers: Modifiers) -> Option<Caret> {
         let caret = self.caret();
         let mut editable = self.editable;
-        self.with_layout(|laid_out| {
+        let mut line_place = self.line_place;
+        let kept = line_place.peek().clone();
+        let moved = self.with_layout(|laid_out| {
+            let remembered = kept
+                .filter(|(layout, _)| Rc::ptr_eq(layout, &laid_out.layout))
+                .map(|(_, offset)| offset);
             let mut editor = editable.editor_mut().write();
-            caret_moves::move_across(
+            let moved = caret_moves::move_across(
                 &mut *editor,
                 (key, modifiers),
                 laid_out.layout.geometry(),
-                caret,
-            )
-        })
+                (caret, remembered),
+            )?;
+            let place = moved
+                .remembered
+                .map(|offset| (laid_out.layout.clone(), offset));
+            Some((moved.caret, place))
+        });
+        line_place.set(moved.as_ref().and_then(|(_, place)| place.clone()));
+        moved.map(|(caret, _)| caret)
     }
 
     fn index_at(&self, location: (f32, f32)) -> Option<Caret> {
@@ -236,6 +255,7 @@ impl TextEditing {
             let mut pressed = self.pressed;
             pressed.set(Some(press));
             self.set_upstream(caret);
+            self.forget_line_place();
         }
     }
 
@@ -249,6 +269,7 @@ impl TextEditing {
             let mut editor = editable.editor_mut().write();
             caret_moves::drag(&mut *editor, press, caret.index, cursor_point(location));
             self.set_upstream(caret);
+            self.forget_line_place();
         }
     }
 
@@ -260,6 +281,7 @@ impl TextEditing {
     }
 
     fn on_ime_preedit(&self, event: &ImePreeditEventData) {
+        self.forget_line_place();
         let mut editable = self.editable;
         let mut editor = editable.editor_mut().write();
         if event.text.is_empty() {
