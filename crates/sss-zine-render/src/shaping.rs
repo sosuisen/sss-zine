@@ -1,5 +1,5 @@
 use skia_safe::{
-    BlurStyle, Canvas, Color, Font, GlyphId, MaskFilter, Paint, Point, Rect, TextBlob,
+    BlurStyle, Canvas, Color, Font, FontHinting, GlyphId, MaskFilter, Paint, Point, Rect, TextBlob,
     textlayout::{
         FontCollection, Paragraph, ParagraphBuilder, ParagraphStyle, RectHeightStyle,
         RectWidthStyle, TextStyle, paragraph::VisitorInfo,
@@ -23,10 +23,31 @@ pub(crate) struct Shaped {
 
 impl Shaped {
     pub(crate) fn bounds_of(&self, glyph: usize) -> Rect {
-        let mut bounds = [Rect::default()];
-        self.font
-            .get_bounds(&self.glyphs[glyph..=glyph], &mut bounds, None);
-        bounds[0]
+        let size = self.font.size();
+        let units = self
+            .font
+            .typeface()
+            .units_per_em()
+            .and_then(|units| u16::try_from(units).ok())
+            .map_or(size, f32::from);
+        let Some(mut outline_font) = self.font.with_size(units) else {
+            return Rect::default();
+        };
+        outline_font
+            .set_hinting(FontHinting::None)
+            .set_subpixel(true)
+            .set_linear_metrics(true);
+        let Some(path) = outline_font.get_path(self.glyphs[glyph]) else {
+            return Rect::default();
+        };
+        let outline = path.compute_tight_bounds();
+        let scale = if units > 0. { size / units } else { 0. };
+        Rect::new(
+            outline.left * scale,
+            outline.top * scale,
+            outline.right * scale,
+            outline.bottom * scale,
+        )
     }
 }
 
