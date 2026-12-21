@@ -7,6 +7,7 @@ pub(crate) struct Unit {
     pub(crate) is_space: bool,
     pub(crate) breaks_before: bool,
     pub(crate) sticks_before: bool,
+    pub(crate) is_held_by_kinsoku: bool,
     pub(crate) blank: Option<(Blank, f32)>,
     pub(crate) stretch: Stretch,
 }
@@ -233,7 +234,7 @@ fn line_end(units: &[Unit], start: usize, room: Room, squeezes: &mut [f32]) -> (
             let end = last_break
                 .filter(|word| index - word < 2 || word_extent(units, *word) <= limit)
                 .unwrap_or(index);
-            return (end, unit.sticks_before && end < index);
+            return (end, unit.is_held_by_kinsoku && end < index);
         }
         used += unit.step;
     }
@@ -288,6 +289,10 @@ pub(crate) fn blank_side(character: char) -> Option<Blank> {
     } else {
         (character == MARK_WITH_A_BLANK_ON_BOTH_SIDES).then_some(Blank::BothSides)
     }
+}
+
+pub(crate) fn is_held_by_kinsoku(previous: char, next: char) -> bool {
+    is_kept_together(previous, next) && (breaks_anywhere(previous) || breaks_anywhere(next))
 }
 
 pub(crate) fn is_kept_together(previous: char, next: char) -> bool {

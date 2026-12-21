@@ -122,6 +122,7 @@ fn steps_of(cells: &[&Cell], line: &str, spec: &TextSpec) -> Vec<Step> {
                 is_space: false,
                 breaks_before: !sticks_before,
                 sticks_before,
+                is_held_by_kinsoku: sticks_before,
                 blank: cell.blank,
                 stretch: Stretch::between(previous, next),
             }
