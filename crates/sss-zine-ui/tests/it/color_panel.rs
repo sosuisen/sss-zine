@@ -266,7 +266,7 @@ fn hue_of_360_stays_360() {
     assert_eq!(input(&runner, TEXT_COLOR_CODE).text, "#ff0000");
 }
 
-// 書式のダイアログを下へ動かしてからパネルを開くと、パネルの下の端は600pxより下にある。パネルを開いたまま、ウィンドウを最小の800×600に縮めると、パネルはウィンドウの中に戻る。
+// 書式のダイアログを下へ動かしてからパネルを開くと、パネルの下の端は600pxより下にある。パネルを開いたまま、ウィンドウを最小の大きさに縮めると、パネルはウィンドウの中に戻る。
 #[test]
 fn shrinking_the_window_brings_the_open_panel_back_inside() {
     let dir = TempDir::new().unwrap();
@@ -286,14 +286,17 @@ fn shrinking_the_window_brings_the_open_panel_back_inside() {
     runner.run_in(|| {
         let mut root_size = Platform::get().current_window().root_size;
         let mut size = *root_size.peek();
-        size.width = 800.;
-        size.height = 600.;
+        (size.width, size.height) = sss_zine_ui::MIN_WINDOW_SIZE;
         root_size.set(size);
     });
     runner.sync_and_update();
 
     let after = panel_area(&runner).unwrap();
-    assert!(after.right() <= 800. && after.bottom() <= 600., "{after:?}");
+    let (width, height) = sss_zine_ui::MIN_WINDOW_SIZE;
+    assert!(
+        after.right() <= width && after.bottom() <= height,
+        "{after:?}"
+    );
     assert!(after.left >= 0. && after.top >= 0., "{after:?}");
 }
 

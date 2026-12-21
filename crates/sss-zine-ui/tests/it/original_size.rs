@@ -12,7 +12,7 @@ use super::language::{in_each_language, tr};
 use super::object_opacity::{KINDS, Kind, opened, zine};
 use super::saving::FakeDialog;
 use super::selection::click_item;
-use super::sheet_view::{Area, area_of, toolbar_area};
+use super::sheet_view::{Area, area_of, show_sheet, toolbar_area};
 use super::size_fields::{ROW_HEIGHT, height_name, is_inside, opened_with, sizes, toolbar_label};
 use super::text::click;
 use super::waiting::settle;
@@ -119,6 +119,21 @@ fn original_size_button_sits_right_of_keep_ratio_under_the_flip_toggles() {
         assert!(is_inside(original, text), "{original:?} {text:?}");
         assert!(original.height <= ROW_HEIGHT, "{original:?}");
         assert!(text.height <= ROW_HEIGHT, "{text:?}");
+    });
+}
+
+// 最小の大きさのウィンドウでも、ツールバーの右の端にある「上下反転」と「元画像へ戻す」は、ツールバーの中に収まる。日本語と英語で確かめる。
+#[test]
+fn right_end_of_the_toolbar_fits_in_the_smallest_window_in_each_language() {
+    in_each_language(|| {
+        let dir = TempDir::new().unwrap();
+        let runner = show_sheet(dir.path(), sss_zine_ui::MIN_WINDOW_SIZE, (600, 400));
+
+        let toolbar = toolbar_area(&runner);
+        for name in [flip_vertically_name(), original_size_name()] {
+            let area = button(&runner, name).area;
+            assert!(is_inside(toolbar, area), "{name} {toolbar:?} {area:?}");
+        }
     });
 }
 
