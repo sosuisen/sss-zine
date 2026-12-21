@@ -184,3 +184,21 @@ fn chosen_bmp_gif_and_webp_files_wait_as_background_images() {
         assert!(!model.has_background_image_failed(), "{format:?}");
     }
 }
+
+// 「選択」で選んだファイルが、imageのクレートは読めても置ける形式でないTIFFのときは、背景画像を待たず、失敗が残る。
+#[test]
+fn chosen_tiff_file_is_refused_as_a_background_image() {
+    let mut model = model_with_sheet();
+    model.handle(Event::BackgroundImagePressed);
+    model.handle(Event::BackgroundImagePathChosen(PathBuf::from(
+        "sample.png",
+    )));
+
+    model.handle(Event::BackgroundImageRead {
+        path: PathBuf::from("sample.png"),
+        bytes: Some(encoded(RgbImage::new(30, 20), ImageFormat::Tiff)),
+    });
+
+    assert!(model.pending_background_image().is_none());
+    assert!(model.has_background_image_failed());
+}
