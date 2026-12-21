@@ -593,6 +593,10 @@ impl Model {
     }
 
     fn drop_background_image(&mut self, paths: Vec<PathBuf>) -> Vec<Effect> {
+        assert!(
+            self.sheet.is_some(),
+            "contract: BackgroundImageDropped must not arrive before the sheet is made"
+        );
         let Ok([path]) = <[PathBuf; 1]>::try_from(paths) else {
             return Vec::new();
         };
