@@ -53,7 +53,12 @@ impl Unit {
             breaks_before,
             sticks_before: !breaks_before
                 && neighbors.is_some_and(|(previous, next)| {
-                    !next.is_whitespace() && is_kept_together(previous, next)
+                    !next.is_whitespace()
+                        && if previous.is_whitespace() {
+                            is_held_across_a_space(last_shown, next)
+                        } else {
+                            is_kept_together(previous, next)
+                        }
                 }),
             blank,
             stretch: Stretch::between(previous, next),
