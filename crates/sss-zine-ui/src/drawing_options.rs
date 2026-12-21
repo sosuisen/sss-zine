@@ -7,7 +7,7 @@ use sss_zine_document::{DrawingObject, ObjectId, RgbColor};
 
 use crate::{
     FileDialogs,
-    color_swatch::SWATCH_SIZE,
+    color_swatch::{SWATCH_CORNER_RADIUS, SWATCH_SIZE, swatch_edge},
     drawing_menu::{drawing_name, function_of},
     floating_dialog::{DialogPlace, floating_dialog},
     language::color_picker_texts,
@@ -360,6 +360,8 @@ fn color(key: (ObjectId, bool), name: &str, value: &Value, sender: ValueSender) 
     rect()
         .a11y_role(AccessibilityRole::Button)
         .a11y_alt(name.to_owned())
+        .corner_radius(SWATCH_CORNER_RADIUS)
+        .border(swatch_edge())
         .child(
             ColorPanel::new(
                 color_of(shown),
