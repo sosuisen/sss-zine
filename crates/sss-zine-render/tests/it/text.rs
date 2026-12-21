@@ -1,3 +1,4 @@
+use skia_safe::FontMgr;
 use sss_zine_document::{
     Frame, LetterSpacing, LineHeight, Object, RgbColor, ShadowBlur, ShadowOffset, TextAlign,
     TextFormat, TextObject, TextShadow, WritingMode,
@@ -449,4 +450,30 @@ fn vertical_text_of_a_missing_font_is_drawn_as_without_a_font() {
     named.set_font_family(Some("No Such Font 4d1f".to_owned()));
 
     assert_eq!(ink_of(&named), ink_of(&plain));
+}
+
+// この機械にあるフォントの名前を、大文字と小文字だけ変えて指定しても、文字は、そのフォントで描かれる。ないフォントとしては覚えない。
+#[test]
+fn font_named_in_another_case_is_drawn_with_that_font() {
+    let resources = Resources::with_system_fonts();
+    let family = FontMgr::default()
+        .family_names()
+        .find(|name| name.is_ascii() && name.to_lowercase() != *name)
+        .expect("the machine has a font with an upper case letter in its name");
+    let mut exact = horizontal(FRAME, "Sample");
+    exact.set_font_family(Some(family.clone()));
+    let mut lower = exact.clone();
+    lower.set_font_family(Some(family.to_lowercase()));
+
+    let expected = resources
+        .text_layout(&exact, 1.)
+        .geometry()
+        .cell_boxes((0, 6));
+    let boxes = resources
+        .text_layout(&lower, 1.)
+        .geometry()
+        .cell_boxes((0, 6));
+
+    assert_eq!(boxes, expected, "{family}");
+    assert_eq!(resources.missing_fonts(), [""; 0], "{family}");
 }
