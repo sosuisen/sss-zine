@@ -161,6 +161,7 @@ pub fn root(
         creating,
         is_settings,
         is_app_settings,
+        is_about,
         asking_path,
     };
     use_menu_bar(menu_bar.as_ref(), screen);
