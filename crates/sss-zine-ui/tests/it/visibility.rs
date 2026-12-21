@@ -6,6 +6,7 @@ use tempfile::TempDir;
 
 use super::dragging::{drag, point};
 use super::exporting::export;
+use super::font_size::replace_field_text;
 use super::mouse::{assert_frame_moved, cursor_at, open_text_object};
 use super::object_opacity::{
     KINDS, Kind, LOWER, OVER_LOWER, UPPER, assert_near_color, file_with_look, opened, rendered,
@@ -17,6 +18,7 @@ use super::selection::{click_item, frame_areas};
 use super::sheet_view::{assert_near, sheet_area};
 use super::text::{click, items, labelled_areas};
 use super::typing::shown_texts;
+use super::waiting::settle;
 
 fn color_over_lower(runner: &mut TestingRunner) -> Option<[u8; 3]> {
     let sheet = sheet_area(runner);
@@ -178,4 +180,29 @@ fn grab_area_of_a_hidden_text_is_around_its_frame() {
         CursorIcon::Default
     );
     assert_frame_moved(&mut runner, below_frame);
+}
+
+// 非表示の間にフォントサイズを大きくしたテキストオブジェクトは、表示に戻すと、つかめる所が、大きくなった文字の下から8pxまでになる。
+#[test]
+fn grab_area_of_a_text_shown_again_is_under_its_resized_characters() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = open_text_object(&dir, (100, 100, 300, 40), "一\\n二");
+    click_item(&mut runner, 0);
+    let before = shown_texts(&runner)[0].area;
+    let eye = labelled_areas(&runner, HIDE)[0];
+    click(&mut runner, eye.center());
+    replace_field_text(&mut runner, "48");
+    runner.press_key(Key::Named(NamedKey::Enter));
+    settle(&mut runner);
+
+    click(&mut runner, eye.center());
+
+    let text = shown_texts(&runner)[0].area;
+    assert!(text.bottom() > before.bottom() + 20., "{text:?}");
+    let x = frame_areas(&runner)[0].left + 20.;
+    let on_characters = (x, before.bottom() + 4.);
+    let below_characters = (x, text.bottom() + 4.);
+    assert_eq!(cursor_at(&mut runner, on_characters), CursorIcon::Text);
+    assert_eq!(cursor_at(&mut runner, below_characters), CursorIcon::Move);
+    assert_frame_moved(&mut runner, below_characters);
 }
