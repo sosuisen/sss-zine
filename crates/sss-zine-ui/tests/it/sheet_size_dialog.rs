@@ -712,7 +712,7 @@ fn list_around_the_presets(runner: &TestingRunner) -> Area {
         .expect("missing the list")
 }
 
-// 規定値のプルダウンを開くと、一覧の外枠は角が丸くない。どの規定値とも違う大きさで開き、選ばれた印のない一覧の四隅の内側が、一覧の背景の色であることを確かめる。
+// 規定値のプルダウンを開くと、一覧の外枠は角が丸くない。どの規定値とも違う大きさで開き、選ばれた印のない一覧の四隅の内側が一覧の背景の色であることと、一覧の角の丸みが0であることを確かめる。
 #[test]
 fn opened_preset_list_has_square_corners() {
     let dir = TempDir::new().unwrap();
@@ -736,6 +736,12 @@ fn opened_preset_list_has_square_corners() {
             "{corner:?} of {list:?}"
         );
     }
+    let radii: Vec<CornerRadius> = runner.find_many(|_, element| {
+        (element.accessibility().builder.role() == AccessibilityRole::ListBox)
+            .then(|| Rect::try_downcast(element).map(|rect| rect.style.corner_radius))
+            .flatten()
+    });
+    assert_eq!(radii, [CornerRadius::new_all(0.)]);
 }
 
 // 規定値の一覧を開いて、一覧の外のダイアログの見出しを押すと、一覧が閉じ、入力欄の値は変わらない。
