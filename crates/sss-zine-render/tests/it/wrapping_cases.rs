@@ -212,3 +212,37 @@ fn middle_dot_after_a_space_starts_a_line() {
 
     assert_eq!(lines, [(0, 4), (4, 7), (7, 8)]);
 }
+
+// 空白のあとで折り返した行が、入りきらない離せない並びで始まるときは、その行の中で、入るだけの字で折り返す。行は、少なくとも1字を持つ。
+#[test]
+fn line_that_starts_with_a_held_run_wraps_inside_the_run() {
+    let text = format!("ああ{}？？？？", " ".repeat(20));
+
+    let (lines, _) = lines_and_spans(&text_in(60, &text));
+
+    assert_eq!(lines, [(0, 22), (22, 25), (25, 26)]);
+}
+
+// 英語の単語のあとに日本語が続くときも、単語の長さは、次の日本語の字の前までで数える。単語が次の行に入るなら、単語を切らずに送る。
+#[test]
+fn latin_word_followed_by_kana_moves_whole_when_it_fits_the_next_line() {
+    let (lines, _) = lines_and_spans(&text_in(60, "あLooooいいい"));
+
+    assert_eq!(lines, [(0, 1), (1, 6), (6, 9)]);
+}
+
+// 追い込みで詰める量には、離せない並びのあとの空白を数えない。「。」の空きを詰めれば入る行は、空白があっても1行に残る。
+#[test]
+fn squeezing_does_not_count_the_spaces_after_the_held_run() {
+    let (lines, _) = lines_and_spans(&text_in(94, "ああああ。 い"));
+
+    assert_eq!(lines, [(0, 6), (6, 7)]);
+}
+
+// 単語の長さは、空白の前までで数える。「Loooo」だけなら次の行に入るので、空白のあとの単語を足すと入らなくても、単語を切らずに送る。
+#[test]
+fn word_length_stops_at_the_space_after_it() {
+    let (lines, _) = lines_and_spans(&text_in(60, "あLoooo oo"));
+
+    assert_eq!(lines, [(0, 1), (1, 7), (7, 9)]);
+}
