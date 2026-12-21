@@ -1128,7 +1128,10 @@ fn grab_strips(
     else {
         return Vec::new();
     };
-    let shown_height = view.editing.read_shown_height(object.id());
+    let shown_height = view
+        .editing
+        .read_shown_height(object.id())
+        .filter(|_| object.is_visible());
     let (x, y) = (object.x() as f32 * scale, object.y() as f32 * scale);
     let (width, height) = (
         object.width() as f32 * scale,
