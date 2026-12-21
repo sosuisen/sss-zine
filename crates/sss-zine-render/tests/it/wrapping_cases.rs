@@ -204,3 +204,11 @@ fn wave_dash_after_a_space_starts_a_line() {
 
     assert_eq!(lines, [(0, 5), (5, 10), (10, 13)]);
 }
+
+// 空白のあとの中黒も、行の頭に置いてよい。「りんご ・みかん」は、空白のあとで折り返す。
+#[test]
+fn middle_dot_after_a_space_starts_a_line() {
+    let (lines, _) = lines_and_spans(&text_in(70, "りんご ・みかん"));
+
+    assert_eq!(lines, [(0, 4), (4, 7), (7, 8)]);
+}
