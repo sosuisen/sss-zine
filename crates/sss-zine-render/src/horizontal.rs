@@ -9,7 +9,7 @@ use sss_zine_document::TextAlign;
 use crate::{
     geometry::{Cell, Geometry, Line, split_by_characters},
     line_break::{
-        Blank, Unit, blank_side, break_lines, breaks_between, is_ideograph, is_kept_together,
+        Blank, Room, Unit, blank_side, break_lines, breaks_between, is_ideograph, is_kept_together,
     },
     shaping::{LineCursor, Shaped, hard_lines, shape_line},
     text::TextSpec,
@@ -201,7 +201,7 @@ fn default_font(spec: &TextSpec, style: &TextStyle, collection: &FontCollection)
 
 struct Builder<'a> {
     spec: &'a TextSpec,
-    limit: f32,
+    room: Room,
     empty: Extent,
     top: f32,
     blobs: Vec<TextBlob>,
@@ -219,7 +219,7 @@ impl Builder<'_> {
             .iter()
             .map(|piece| unit_of(piece, cursor.line, shaped, spacing))
             .collect();
-        let broken = break_lines(&units, self.limit);
+        let broken = break_lines(&units, self.room);
         for range in broken.ranges {
             let is_wrapped = range.end < pieces.len();
             let squeezes = &broken.squeezes[range.clone()];
@@ -244,7 +244,7 @@ impl Builder<'_> {
                 .map(|((piece, left), squeeze)| left + piece.advance - squeeze)
                 .collect();
             let shown_right = rights[..shown].last().copied().unwrap_or(0.);
-            let edge = shown_right.max(self.limit) + self.spec.font_size;
+            let edge = shown_right.max(self.room.wrap) + self.spec.font_size;
             for (index, piece) in pieces.iter().enumerate() {
                 let (from, to) = if index < shown {
                     (lefts[index], rights[index])
@@ -286,8 +286,8 @@ impl Builder<'_> {
 
     fn empty_line_origin(&self) -> f32 {
         match self.spec.align {
-            TextAlign::Center => self.limit / 2.,
-            TextAlign::Right => self.limit,
+            TextAlign::Center => self.room.edge / 2.,
+            TextAlign::Right => self.room.edge,
             TextAlign::Left | TextAlign::Justify => 0.,
         }
     }
@@ -303,12 +303,16 @@ impl Builder<'_> {
             .zip(squeezes)
             .map(|(piece, squeeze)| piece.advance + spacing - squeeze)
             .sum();
-        let room = (self.limit - width).max(0.);
+        let room = Some(self.room.edge - width)
+            .filter(|room| *room >= self.room.edge - self.room.wrap)
+            .unwrap_or(0.);
         let gaps = gap_starts(&pieces[..shown]);
         let (shift, widening) = match self.spec.align {
             TextAlign::Center => (room / 2., 0.),
             TextAlign::Right => (room, 0.),
-            TextAlign::Justify if is_wrapped && !gaps.is_empty() => (0., room / gaps.len() as f32),
+            TextAlign::Justify if is_wrapped && !gaps.is_empty() => {
+                (0., room.max(0.) / gaps.len() as f32)
+            }
             _ => (0., 0.),
         };
         let shift = shift + spacing / 2.;
@@ -362,7 +366,10 @@ pub(crate) fn lay_out(
     }
     let mut builder = Builder {
         spec,
-        limit: spec.frame.0 + WRAP_SLACK,
+        room: Room {
+            wrap: spec.frame.0 + WRAP_SLACK,
+            edge: spec.frame.0,
+        },
         empty: Extent::of(&default_font(spec, &style, collection), spec.line_height),
         top: 0.,
         blobs: Vec::new(),

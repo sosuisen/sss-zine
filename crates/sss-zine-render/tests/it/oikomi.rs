@@ -60,7 +60,7 @@ fn full_stop_stays_at_the_end_of_the_line_when_dropping_its_blank_makes_it_fit()
     );
 }
 
-// 行の末尾の「。」の空きを落としても足りないときは、行の中の「、」の後ろの空きも詰める。幅85pxの枠（折り返しの幅は86px）では、「。」が10px、「、」が4px詰まり、「。」は行に残る。
+// 行の末尾の「。」の空きを落としても足りないときは、行の中の「、」の後ろの空きも詰める。幅85pxの枠では、「。」が10px、「、」が5px詰まり、「。」は行に残る。
 #[test]
 fn comma_inside_the_line_is_squeezed_when_the_blank_of_the_last_mark_is_not_enough() {
     let (lines, spans) = lines_and_boxes(&text_in(85, "あ、ああ。あ"));
@@ -70,16 +70,16 @@ fn comma_inside_the_line_is_squeezed_when_the_blank_of_the_last_mark_is_not_enou
         &spans,
         &[
             (0., 20.),
-            (20., 36.),
-            (36., 56.),
-            (56., 76.),
-            (76., 86.),
+            (20., 35.),
+            (35., 55.),
+            (55., 75.),
+            (75., 85.),
             (0., 20.),
         ],
     );
 }
 
-// 行の末尾に残るはずの開きかっこは、行の中の約物の空きを詰めれば次の字が入るときは、次の字と一緒に行に残る。幅85pxの枠では、「、」の後ろと「「」の前が7pxずつ詰まる。
+// 行の末尾に残るはずの開きかっこは、行の中の約物の空きを詰めれば次の字が入るときは、次の字と一緒に行に残る。幅85pxの枠では、「、」の後ろと「「」の前が7.5pxずつ詰まる。
 #[test]
 fn opening_bracket_keeps_its_next_character_on_the_line_by_squeezing() {
     let (lines, spans) = lines_and_boxes(&text_in(85, "ああ、「あああ"));
@@ -90,16 +90,16 @@ fn opening_bracket_keeps_its_next_character_on_the_line_by_squeezing() {
         &[
             (0., 20.),
             (20., 40.),
-            (40., 53.),
-            (53., 66.),
-            (66., 86.),
+            (40., 52.5),
+            (52.5, 65.),
+            (65., 85.),
             (0., 20.),
             (20., 40.),
         ],
     );
 }
 
-// 前の空きを詰めた開きかっこは、詰めた分だけ左に描かれ、次の字に重ならない。幅45pxの枠の「、「あ」では、かっこの枠は13pxから26pxまでで、25pxと26pxの縦の線の上にインクがない。
+// 前の空きを詰めた開きかっこは、詰めた分だけ左に描かれ、次の字に重ならない。幅45pxの枠の「、「あ」では、かっこの枠は12.5pxから25pxまでで、24pxと25pxの縦の線の上にインクがない。
 #[test]
 fn squeezed_opening_bracket_is_drawn_inside_its_box() {
     let text = text_in(45, "、「あ");
@@ -109,8 +109,8 @@ fn squeezed_opening_bracket_is_drawn_inside_its_box() {
     picture.draw_object(&Object::Text(text), 1., &test_font_resources());
 
     assert_eq!(lines, [(0, 3)]);
-    assert_spans(&spans, &[(0., 13.), (13., 26.), (26., 46.)]);
-    for x in [25, 26] {
+    assert_spans(&spans, &[(0., 12.5), (12.5, 25.), (25., 45.)]);
+    for x in [24, 25] {
         for y in 0..30 {
             let color = picture.color_at(x, y);
             assert!(is_near(color, WHITE), "({x}, {y}): {color:?}");
@@ -130,16 +130,16 @@ fn small_kana_is_pushed_to_the_next_line_unless_a_mark_of_the_line_can_be_squeez
         &spans,
         &[
             (0., 20.),
-            (20., 31.),
-            (31., 51.),
-            (51., 71.),
-            (71., 91.),
+            (20., 30.),
+            (30., 50.),
+            (50., 70.),
+            (70., 90.),
             (0., 20.),
         ],
     );
 }
 
-// 閉じかっこと句点が続くときは、両方が行に入るように詰める。幅100pxの枠では、末尾の「。」が10px、「、」と「」」が4.5pxずつ詰まる。詰めても足りないときは、前の字と一緒に次の行へ送られる。
+// 閉じかっこと句点が続くときは、両方が行に入るように詰める。幅100pxの枠では、末尾の「。」が10px、「、」と「」」が5pxずつ詰まる。詰めても足りないときは、前の字と一緒に次の行へ送られる。
 #[test]
 fn run_of_a_closing_bracket_and_a_full_stop_is_kept_on_the_line_by_equal_shares() {
     let (lines, spans) = lines_and_boxes(&text_in(100, "あ、ああ」。あ"));
@@ -150,11 +150,11 @@ fn run_of_a_closing_bracket_and_a_full_stop_is_kept_on_the_line_by_equal_shares(
         &spans,
         &[
             (0., 20.),
-            (20., 35.5),
-            (35.5, 55.5),
-            (55.5, 75.5),
-            (75.5, 91.),
-            (91., 101.),
+            (20., 35.),
+            (35., 55.),
+            (55., 75.),
+            (75., 90.),
+            (90., 100.),
             (0., 20.),
         ],
     );
@@ -181,7 +181,7 @@ fn line_that_wraps_without_kinsoku_is_not_squeezed() {
     );
 }
 
-// 中黒は、前と後ろの空きを合わせて詰める。幅85pxの枠では、末尾の「。」が10px、「・」が4px詰まる。
+// 中黒は、前と後ろの空きを合わせて詰める。幅85pxの枠では、末尾の「。」が10px、「・」が5px詰まる。
 #[test]
 fn middle_dot_is_squeezed_on_both_sides() {
     let (lines, spans) = lines_and_boxes(&text_in(85, "あ・ああ。"));
@@ -189,7 +189,7 @@ fn middle_dot_is_squeezed_on_both_sides() {
     assert_eq!(lines, [(0, 5)]);
     assert_spans(
         &spans,
-        &[(0., 20.), (20., 36.), (36., 56.), (56., 76.), (76., 86.)],
+        &[(0., 20.), (20., 35.), (35., 55.), (55., 75.), (75., 85.)],
     );
 }
 
