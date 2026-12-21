@@ -387,7 +387,10 @@ fn compare(before: &Path, after: &Path, out: &Path) {
     fs::create_dir_all(out).expect("the folder of the pictures can be made");
     for sample in samples() {
         let file = format!("{}.png", sample.name);
-        let old_bytes = fs::read(before.join(&file)).expect("the picture before can be read");
+        let Ok(old_bytes) = fs::read(before.join(&file)) else {
+            println!("{}\tno picture before", sample.name);
+            continue;
+        };
         let new_bytes = fs::read(after.join(&file)).expect("the picture after can be read");
         let old = image::load_from_memory(&old_bytes)
             .expect("the picture before is a PNG")
