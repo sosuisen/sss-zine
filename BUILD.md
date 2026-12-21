@@ -129,7 +129,8 @@ The script fails if the exe file still asks for them.
 The script makes the app bundle with `scripts/bundle-macos.sh`.
 Then it gives the bundle an ad-hoc signature and puts it into a zip file.
 An ad-hoc signature is not a certificate, and Apple has not notarized the app.
-So macOS warns the artist the first time the app is opened.
+So macOS does not open the app the first time, and shows a warning.
+The artist then allows the app with "Open Anyway" in System Settings, under Privacy & Security.
 
 ### Linux
 
@@ -177,7 +178,8 @@ A tag with a suffix, such as `v1.2.3-rc.1`, is refused.
 The runner for Linux is `ubuntu-latest`, so the deb file needs that Ubuntu version or a newer one.
 The runner for macOS has an Apple CPU, so the zip file is for a Mac with an Apple CPU.
 
-A pull request that changes the workflow, a file in `scripts/` or `packaging/`, or `crates/sss-zine/Cargo.toml` also starts the workflow.
+A pull request that changes a file of the packages also starts the workflow.
+These files are the workflow, the files in `scripts/`, `packaging/` and `images/`, the two `Cargo.toml` files of the app, and `.gitattributes`.
 This is a trial: it builds and checks the packages with the version `0.0.1`, and makes no Release.
 The packages of a trial are in the artifacts of the run.
 

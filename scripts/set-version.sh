@@ -8,6 +8,8 @@
 # An MSI file keeps its version in three numbers.
 # The first two are at most 255, and the third is at most 65535.
 # So this script refuses a tag with larger numbers, and a tag with a suffix such as v1.2.3-rc.1.
+#
+# Git for Windows can check out Cargo.toml with CRLF line endings. The script accepts both line endings.
 set -eu
 
 tag=${1:?usage: set-version.sh <tag>}
@@ -29,9 +31,10 @@ fi
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 
-sed -i.bak "s/^version = \"0\\.0\\.0\"\$/version = \"$version\"/" Cargo.toml
+cr=$(printf '\r')
+sed -i.bak "s/^version = \"0\\.0\\.0\"\\($cr\\{0,1\\}\\)\$/version = \"$version\"\\1/" Cargo.toml
 rm Cargo.toml.bak
-if [ "$(grep -c "^version = \"$version\"\$" Cargo.toml)" != 1 ]; then
+if [ "$(grep -c "^version = \"$version\"$cr\\{0,1\\}\$" Cargo.toml)" != 1 ]; then
     echo "Cargo.toml does not have the placeholder version 0.0.0" >&2
     exit 1
 fi

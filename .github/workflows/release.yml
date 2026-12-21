@@ -9,7 +9,7 @@
 # Each job also checks its package. It installs the MSI file and the deb file on the runner, and it unpacks the zip file.
 # The job `release` makes the Release only when all three jobs pass.
 #
-# A pull request that changes this workflow, a script or a packaging file also starts it.
+# A pull request that changes this workflow, a script, a packaging file or an icon also starts it.
 # This is a trial. The jobs build the packages with the version 0.0.1 and keep them as artifacts of the run.
 # They do not run the tests, because the CI runs them. No Release is made.
 #
@@ -25,6 +25,10 @@ on:
       - scripts/**
       - packaging/**
       - crates/sss-zine/Cargo.toml
+      - crates/sss-zine/build.rs
+      - Cargo.toml
+      - images/**
+      - .gitattributes
 
 permissions:
   contents: read
@@ -118,7 +122,7 @@ jobs:
           app=$RUNNER_TEMP/unpacked/sss-zine.app
           codesign --verify --deep --strict "$app"
           test -x "$app/Contents/MacOS/sss-zine"
-          test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "$VERSION"
+          test "$(plutil -extract CFBundleShortVersionString raw -o - "$app/Contents/Info.plist")" = "$VERSION"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
