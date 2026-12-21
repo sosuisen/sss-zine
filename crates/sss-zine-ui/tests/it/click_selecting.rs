@@ -2,6 +2,7 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
+use super::SHORTCUT_KEY;
 use super::deselecting::button;
 use super::dragging::{drag, point, send_right_button};
 use super::drawing_menu::{open_menu, role_areas};
@@ -552,4 +553,30 @@ fn moving_exactly_four_pixels_on_a_scaled_display_does_not_drag() {
 
         assert_moved(image_areas(&runner)[0], before, (0., 0.));
     }
+}
+
+// 選んでいるテキストの先頭にカーソルを置き、表示を小さくするキーと、テキストの中のクリックが、画面の描き直しの前に続けて届いても、クリックは捨てられず、新しい配置ができたあとにカーソルが動く。
+#[test]
+fn click_on_the_selected_text_right_after_a_zoom_moves_the_caret() {
+    let dir = TempDir::new().unwrap();
+    let file = text_file(&dir, (40, 40, 400, 80), "");
+    let mut runner = opened(&dir, file, &FakeDialog::default());
+    let area = shown_texts(&runner)[0].area;
+    click_slowly(&mut runner, (area.left + 1., area.center().1));
+    settle(&mut runner);
+    assert_eq!(shown_texts(&runner)[0].cursor, Some(0));
+
+    runner.send_event(PlatformEvent::Keyboard {
+        name: KeyboardEventName::KeyDown,
+        key: Key::Character("-".to_owned()),
+        code: Code::Unidentified,
+        modifiers: SHORTCUT_KEY,
+    });
+    send_quick_click(&mut runner, area.center());
+    runner.sync_and_update();
+    release_shortcut_key(&mut runner);
+    settle(&mut runner);
+
+    assert_eq!(frame_areas(&runner).len(), 1);
+    assert_ne!(shown_texts(&runner)[0].cursor, Some(0));
 }
