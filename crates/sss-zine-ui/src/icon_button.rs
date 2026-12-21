@@ -28,11 +28,41 @@ pub(crate) enum Icon {
     Check,
     FlipHorizontally,
     FlipVertically,
+    Shadow,
+    Bold,
+    Italic,
+    AlignLeft,
+    AlignCenter,
+    AlignRight,
+    AlignJustify,
+    AlignJustifyAll,
+    AlignTop,
+    AlignMiddle,
+    AlignBottom,
+    AlignJustifyVertical,
+    AlignJustifyAllVertical,
 }
 
 impl Icon {
     pub(crate) fn svg(self) -> &'static [u8] {
         match self {
+            Self::Shadow => include_bytes!("../assets/icons/shadow.svg"),
+            Self::Bold => include_bytes!("../assets/icons/bold.svg"),
+            Self::Italic => include_bytes!("../assets/icons/italic.svg"),
+            Self::AlignLeft => include_bytes!("../assets/icons/align-left.svg"),
+            Self::AlignCenter => include_bytes!("../assets/icons/align-center.svg"),
+            Self::AlignRight => include_bytes!("../assets/icons/align-right.svg"),
+            Self::AlignJustify => include_bytes!("../assets/icons/align-justify.svg"),
+            Self::AlignJustifyAll => include_bytes!("../assets/icons/align-justify-all.svg"),
+            Self::AlignTop => include_bytes!("../assets/icons/align-left-vertical.svg"),
+            Self::AlignMiddle => include_bytes!("../assets/icons/align-center-vertical.svg"),
+            Self::AlignBottom => include_bytes!("../assets/icons/align-right-vertical.svg"),
+            Self::AlignJustifyVertical => {
+                include_bytes!("../assets/icons/align-justify-vertical.svg")
+            }
+            Self::AlignJustifyAllVertical => {
+                include_bytes!("../assets/icons/align-justify-all-vertical.svg")
+            }
             Self::NewSheet => include_bytes!("../assets/icons/file-plus.svg"),
             Self::Open => include_bytes!("../assets/icons/folder-open.svg"),
             Self::Save => include_bytes!("../assets/icons/save.svg"),
