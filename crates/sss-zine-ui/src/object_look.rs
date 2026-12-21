@@ -16,7 +16,7 @@ use freya_core::{
     tree::DiffModifies,
 };
 use sss_zine_core::ObjectGeometry;
-use sss_zine_document::{BlendMode, Object, Opacity, Rotation, SheetSize, TextObject, WritingMode};
+use sss_zine_document::{BlendMode, Object, Opacity, Rotation, SheetSize, TextObject};
 use sss_zine_render::{Resources, draw_object};
 
 #[cfg(feature = "testing")]
@@ -350,11 +350,6 @@ impl Looked {
         Some((picture.object.as_text()?, picture))
     }
 
-    fn horizontal_text(&self) -> Option<(&TextObject, &ObjectPicture)> {
-        self.text()
-            .filter(|(text, _)| text.writing_mode() == WritingMode::HorizontalTb)
-    }
-
     fn measure_inner(&self, context: LayoutContext) -> Option<(Size2D, Rc<dyn Any>)> {
         let Some((text, picture)) = self.text() else {
             return self.inner.measure(context);
@@ -515,7 +510,7 @@ impl ElementExt for Looked {
     }
 
     fn finish_accessibility(&self, builder: &mut accesskit::Node) {
-        if let Some((text, _)) = self.horizontal_text() {
+        if let Some((text, _)) = self.text() {
             builder.set_value(text.text());
         }
         self.inner.finish_accessibility(builder);

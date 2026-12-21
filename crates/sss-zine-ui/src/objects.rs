@@ -31,12 +31,11 @@ pub(crate) fn text_view(
     focus: AccessibilityId,
 ) -> Rect {
     let frame = match object.writing_mode() {
-        WritingMode::HorizontalTb => {
-            horizontal_frame(object, scale, layer).a11y_role(AccessibilityRole::Paragraph)
-        }
+        WritingMode::HorizontalTb => horizontal_frame(object, scale, layer),
         WritingMode::VerticalRl => vertical_frame(object, scale, layer),
     };
     frame
+        .a11y_role(AccessibilityRole::Paragraph)
         .a11y_alt(t!("text-object"))
         .a11y_id(focus)
         .a11y_focusable(false)
