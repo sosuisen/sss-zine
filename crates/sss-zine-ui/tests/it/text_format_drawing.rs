@@ -199,7 +199,7 @@ fn right_and_center_aligned_text_objects_are_drawn_there_on_the_screen() {
     }));
 }
 
-// 両端揃えのテキストオブジェクトを開くと、画面の折り返した行は、右の端まで伸ばして描かれる。左揃えでは伸ばさない。
+// 均等配置のテキストオブジェクトを開くと、画面の折り返した行は、右の端まで伸ばして描かれる。左揃えでは伸ばさない。
 #[test]
 fn justified_text_object_is_stretched_to_the_right_side_on_the_screen() {
     let left = Format {
@@ -215,7 +215,7 @@ fn justified_text_object_is_stretched_to_the_right_side_on_the_screen() {
     );
 }
 
-// 空白のない日本語の折り返した行も、両端揃えにすると、字の間が広がって、右の端まで伸ばして描かれる。
+// 空白のない日本語の折り返した行も、均等配置にすると、字の間が広がって、右の端まで伸ばして描かれる。
 #[test]
 fn justified_japanese_text_without_spaces_is_stretched_too() {
     let left = Format {
@@ -295,7 +295,7 @@ fn right_and_center_aligned_text_objects_are_drawn_there_in_the_exported_png() {
     }));
 }
 
-// 書き出したPNGでも、両端揃えのテキストオブジェクトの折り返した行は、右の端まで伸ばして描かれる。
+// 書き出したPNGでも、均等配置のテキストオブジェクトの折り返した行は、右の端まで伸ばして描かれる。
 #[test]
 fn justified_text_object_is_stretched_to_the_right_side_in_the_exported_png() {
     let left = Format {
