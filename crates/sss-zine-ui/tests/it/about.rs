@@ -13,7 +13,8 @@ use super::sheet_view::{
     Area, area_of, cancelled_dialogs, label_area, show_sheet, show_sheet_with_browser,
     start_with_menu_bar,
 };
-use super::text::click;
+use super::text::{add_sample_text, click, items};
+use super::typing::type_characters;
 use super::waiting::{settle, wait_until};
 
 const WINDOW: (f32, f32) = (1024., 768.);
@@ -225,4 +226,22 @@ fn new_item_of_the_menu_bar_is_dropped_while_the_about_dialog_is_shown() {
     settle(&mut runner);
 
     assert!(!has_label(&runner, SHEET_SIZE));
+}
+
+fn item_names(runner: &TestingRunner) -> Vec<String> {
+    items(runner).into_iter().map(|item| item.name).collect()
+}
+
+// テキストオブジェクトを選んだまま「このアプリについて」のダイアログを出し、文字を打っても、テキストオブジェクトの文字は変わらない。
+#[test]
+fn about_dialog_keeps_the_typing_from_the_selected_text_object() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
+    add_sample_text(&mut runner);
+    let before = item_names(&runner);
+    open_about(&mut runner);
+
+    type_characters(&mut runner, "x");
+
+    assert_eq!(item_names(&runner), before);
 }
