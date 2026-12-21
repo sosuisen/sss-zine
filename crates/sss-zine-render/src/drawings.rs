@@ -275,7 +275,7 @@ impl Painting {
             return Some(bitmap.clone());
         }
         #[cfg(feature = "testing")]
-        counts::BITMAP_DRAWS.set(counts::BITMAP_DRAWS.get() + 1);
+        counts::count_bitmap((width, height));
         let info = ImageInfo::new_n32_premul((width, height), None);
         let mut surface = canvas
             .new_surface(&info, None)
@@ -320,6 +320,18 @@ mod counts {
         pub(super) static SVG_READS: Cell<usize> = const { Cell::new(0) };
         pub(super) static BITMAP_DRAWS: Cell<usize> = const { Cell::new(0) };
         pub(super) static DIRECT_PAINTS: Cell<usize> = const { Cell::new(0) };
+        pub(super) static BITMAP_PIXELS: Cell<u64> = const { Cell::new(0) };
+    }
+
+    pub(super) fn count_bitmap((width, height): (i32, i32)) {
+        BITMAP_DRAWS.set(BITMAP_DRAWS.get() + 1);
+        BITMAP_PIXELS.set(BITMAP_PIXELS.get() + (width as u64) * (height as u64));
+    }
+
+    /// Returns the number of pixels of all the bitmaps of drawing objects that this thread has
+    /// drawn.
+    pub fn bitmap_pixels() -> u64 {
+        BITMAP_PIXELS.get()
     }
 
     /// Returns how many times this thread has drawn the bitmap of a drawing object.
@@ -339,7 +351,7 @@ mod counts {
 }
 
 #[cfg(feature = "testing")]
-pub use counts::{bitmap_draws, direct_paints, svg_reads};
+pub use counts::{bitmap_draws, bitmap_pixels, direct_paints, svg_reads};
 
 fn read_svg(drawing: &DrawingObject, svg: &str) -> Option<Painting> {
     #[cfg(feature = "testing")]

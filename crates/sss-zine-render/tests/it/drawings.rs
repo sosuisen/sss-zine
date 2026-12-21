@@ -1,5 +1,5 @@
 use sss_zine_document::{DrawingObject, Frame, Object};
-use sss_zine_render::Resources;
+use sss_zine_render::{Resources, bitmap_pixels, render_sheet_png};
 
 use super::support::{BLUE, GREEN, Picture, RED, WHITE, assert_color, drawing_object, sheet_of};
 
@@ -214,4 +214,19 @@ fn drawing_object_is_drawn_when_its_frame_is_at_least_one_pixel() {
         let mut picture = Picture::of_object(&thin, 0.4);
         assert!(picture.ink(|color| color != WHITE).is_none());
     }
+}
+
+// PNGの書き出しでは、台紙の外にはみ出した描画オブジェクトの、台紙の外の部分は、ビットマップに描かない。左に半分はみ出した100px四方の重い絵は、50px×100pxのビットマップに描かれ、台紙の上の右半分の絵は、そのまま書き出される。
+#[test]
+fn png_export_draws_only_the_part_of_a_drawing_on_the_sheet() {
+    let drawing = drawing_object(1, Frame::whole(-50, 0, 100, 100), &many_rects());
+    let sheet = sheet_of(100, 100, vec![drawing]);
+    let before = bitmap_pixels();
+
+    let rendered = render_sheet_png(&sheet, 1.).unwrap();
+
+    assert_eq!(bitmap_pixels() - before, 50 * 100);
+    let png = image::load_from_memory(rendered.png()).unwrap().to_rgb8();
+    assert_eq!(png.get_pixel(25, 50).0, BLUE);
+    assert_eq!(png.get_pixel(75, 50).0, WHITE);
 }
