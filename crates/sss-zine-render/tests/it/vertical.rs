@@ -1,7 +1,7 @@
-use sss_zine_document::{Frame, LetterSpacing, TextAlign, TextObject, WritingMode};
+use sss_zine_document::{Frame, LetterSpacing, Object, TextAlign, TextObject, WritingMode};
 use sss_zine_render::Caret;
 
-use super::support::{test_font_resources, text_object};
+use super::support::{Ink, Picture, is_dark, test_font_resources, text_object};
 
 type Ends = (usize, usize);
 type Span = (f32, f32);
@@ -175,4 +175,62 @@ fn caret_and_selection_of_a_column_follow_the_letter_spacing() {
     assert_eq!(boxes.len(), 1);
     assert!((boxes[0].1 - 1.).abs() < 0.01, "{boxes:?}");
     assert!((boxes[0].3 - 65.).abs() < 0.01, "{boxes:?}");
+}
+
+fn ink_sizes(mode: WritingMode, text: &str) -> Vec<(i32, i32)> {
+    let object = text_object(1, Frame::whole(0, 0, 200, 200), 40, mode, text);
+    let resources = test_font_resources();
+    let end = text.encode_utf16().count();
+    let boxes = resources
+        .text_layout(&object, 1.)
+        .geometry()
+        .cell_boxes((0, end));
+    let mut picture = Picture::new(200, 200);
+    picture.draw_object(&Object::Text(object), 1., &resources);
+    boxes
+        .iter()
+        .map(|edges| {
+            let (left, top) = (edges.0.round() as i32, edges.1.round() as i32);
+            let (right, bottom) = (edges.2.round() as i32, edges.3.round() as i32);
+            let mut ink: Option<Ink> = None;
+            for y in top.max(0)..bottom.min(200) {
+                for x in left.max(0)..right.min(200) {
+                    if !is_dark(picture.color_at(x, y)) {
+                        continue;
+                    }
+                    let ink = ink.get_or_insert(Ink {
+                        left: x,
+                        top: y,
+                        right: x + 1,
+                        bottom: y + 1,
+                    });
+                    ink.left = ink.left.min(x);
+                    ink.right = ink.right.max(x + 1);
+                    ink.bottom = ink.bottom.max(y + 1);
+                }
+            }
+            ink.map_or((0, 0), |ink| (ink.width(), ink.height()))
+        })
+        .collect()
+}
+
+fn assert_same_size(actual: (i32, i32), expected: (i32, i32)) {
+    assert!(
+        (actual.0 - expected.0).abs() <= 1 && (actual.1 - expected.1).abs() <= 1,
+        "{actual:?}, expected {expected:?}"
+    );
+}
+
+// 縦書きでは、英字は右に90度回って横に寝るが、英字の単語のあとの日本語の字は、立ったままである。「L」の絵は、横書きの幅と高さが入れ替わり、単語のあとの「一」の絵は、横書きと同じ幅と高さである。
+#[test]
+fn japanese_character_after_a_latin_word_stays_upright_while_the_letters_lie_sideways() {
+    let flat = ink_sizes(WritingMode::HorizontalTb, "L一");
+    let column = ink_sizes(WritingMode::VerticalRl, "L L一");
+
+    let (letter, bar) = (flat[0], flat[1]);
+    assert!(letter.1 >= letter.0 + 4, "{letter:?}");
+    assert!(bar.0 >= bar.1 + 4, "{bar:?}");
+    assert_same_size(column[0], (letter.1, letter.0));
+    assert_same_size(column[2], (letter.1, letter.0));
+    assert_same_size(column[3], bar);
 }
