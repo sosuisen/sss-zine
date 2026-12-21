@@ -35,6 +35,10 @@ use sss_zine_render::{Resources, render_sheet_png};
 
 const JAPANESE: &str = "吾輩は猫である。名前はまだ無い。どこで生れたかとんと見当がつかぬ。何でも薄暗いじめじめした所で、ニャーニャー泣いていた事だけは記憶している。「吾輩」はここで始めて人間というものを見た。";
 const ENGLISH: &str = "The quick brown fox jumps over the lazy dog. Pack my box with five dozen liquor jugs, and wait for the well-known answer. How vexingly quick daft zebras jump!";
+const VERTICAL_MIXED: &str =
+    "縦書きの文字は、上から下へ並ぶ。English 123 も入る。\n2列目「かっこ」ー";
+const KANA: &str = "むかしむかしあるところにおじいさんとおばあさんがすんでいました。おじいさんはやまへしばかりに、おばあさんはかわへせんたくにいきました。ちょっとまって、とおばあさんがいいました。";
+const PUSHED_OUT: &str = "一二三四五六七八九十一二三四五六七八っ九十一二三四五六七八九十一二三四五六ー七八九十一二三四五六七八九十一二三四ゃ五";
 const MIXED: &str = "sss-zineは、台紙の上にオブジェクトを置き、1枚のPNGの画像として書き出すアプリである。Text objects wrap at the width of the frame, 横書きでも縦書きでも。";
 
 const FRAME: Frame = Frame {
@@ -319,11 +323,37 @@ fn samples_of_marks_and_spacing() -> Vec<Sample> {
             .vertical(),
         Sample {
             mode: WritingMode::VerticalRl,
-            ..Sample::new(
-                "vertical",
-                "縦書きの文字は、上から下へ並ぶ。English 123 も入る。\n2列目「かっこ」ー",
-            )
+            ..Sample::new("vertical", VERTICAL_MIXED)
         },
+        Sample::new("justify_kana", KANA).align(TextAlign::Justify),
+        Sample::new("justify_oidashi", PUSHED_OUT).align(TextAlign::Justify),
+        Sample::new("vertical_paragraph_center", JAPANESE)
+            .size(16)
+            .vertical()
+            .align(TextAlign::Center),
+        Sample::new("vertical_paragraph_bottom", JAPANESE)
+            .size(16)
+            .vertical()
+            .align(TextAlign::Right),
+        Sample::new("vertical_paragraph_justify", JAPANESE)
+            .size(16)
+            .vertical()
+            .align(TextAlign::Justify),
+        Sample::new("vertical_center", VERTICAL_MIXED)
+            .vertical()
+            .align(TextAlign::Center),
+        Sample::new("vertical_bottom", VERTICAL_MIXED)
+            .vertical()
+            .align(TextAlign::Right),
+        Sample::new("vertical_justify", VERTICAL_MIXED)
+            .vertical()
+            .align(TextAlign::Justify),
+        Sample::new(
+            "vertical_justify_oidashi",
+            "あいうえおっかきくけこさしすせそ",
+        )
+        .vertical()
+        .align(TextAlign::Justify),
     ]
 }
 
