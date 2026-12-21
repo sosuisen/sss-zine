@@ -279,9 +279,9 @@ fn font_menu_area(runner: &TestingRunner) -> Area {
         .expect("missing the font menu")
 }
 
-// ダイアログの上の部分に、上から、フォントのメニュー、フォントサイズの入力欄、文字の色の欄の順に並ぶ。どれもダイアログの中にあり、太字の欄より上にある。文字の色の見本のボタンは、色のコードの欄の左の、同じ行にある。
+// ダイアログの上の部分に、上から、フォントのメニュー、フォントサイズの入力欄、太字の欄の行の順に並ぶ。文字の色の見本のボタンと色のコードの欄は、太字の欄と同じ行にあり、見本のボタンは色のコードの欄の左にある。どれもダイアログの中にある。
 #[test]
-fn dialog_has_the_font_the_font_size_and_the_text_color_above_the_bold_control() {
+fn dialog_has_the_font_and_the_font_size_above_the_row_of_the_bold_control_and_the_text_color() {
     let dir = TempDir::new().unwrap();
     let mut runner = show(&dir, &FakeDialog::default());
     add_sample_text(&mut runner);
@@ -299,15 +299,19 @@ fn dialog_has_the_font_the_font_size_and_the_text_color_above_the_bold_control()
         assert!(is_inside(area, dialog), "{area:?} {dialog:?}");
     }
     assert!(menu.bottom() <= size.top, "{menu:?} {size:?}");
-    assert!(size.bottom() <= code.top, "{size:?} {code:?}");
-    assert!(code.bottom() <= bold.top, "{code:?} {bold:?}");
+    assert!(size.bottom() <= bold.top, "{size:?} {bold:?}");
+    for area in [swatch, code] {
+        assert!(
+            bold.top < area.center().1 && area.center().1 < bold.bottom(),
+            "{area:?} {bold:?}"
+        );
+    }
     assert!(swatch.right() <= code.left, "{swatch:?} {code:?}");
-    assert!(code.top < swatch.center().1 && swatch.center().1 < code.bottom());
 }
 
-// フォントサイズの行は「サイズ」、文字の色の行は「色」という見える名前で始まる。名前は、同じ行の欄の左にあり、左の端は「フォント」の名前の左の端と同じである。
+// フォントサイズの行は「サイズ」という見える名前で始まり、その左の端は「フォント」の名前の左の端と同じである。文字の色の見本のボタンのすぐ左には、同じ行に「色」という見える名前がある。
 #[test]
-fn font_size_row_and_text_color_row_start_with_a_visible_name() {
+fn font_size_row_starts_with_a_visible_name_and_the_text_color_swatch_has_one_at_its_left() {
     let dir = TempDir::new().unwrap();
     let mut runner = show(&dir, &FakeDialog::default());
     add_sample_text(&mut runner);
@@ -315,14 +319,19 @@ fn font_size_row_and_text_color_row_start_with_a_visible_name() {
     let size = input(&runner, "フォントサイズ").area;
     let swatch = buttons_named(&runner, "文字の色")[0];
 
-    for (name, field) in [("サイズ", size), ("色", swatch)] {
-        let label = label_areas(&runner, name)
+    let name_left_of = |name: &str, field: Area| {
+        label_areas(&runner, name)
             .into_iter()
-            .find(|label| field.top < label.center().1 && label.center().1 < field.bottom())
-            .unwrap_or_else(|| panic!("missing the name in the row: {name}"));
-        assert!(label.right() <= field.left, "{name} {label:?} {field:?}");
-        assert_eq!(label.left, font.left, "{name}");
-    }
+            .find(|label| {
+                field.top < label.center().1
+                    && label.center().1 < field.bottom()
+                    && label.right() <= field.left
+            })
+            .unwrap_or_else(|| panic!("missing the name in the row: {name}"))
+    };
+    assert_eq!(name_left_of("サイズ", size).left, font.left);
+    let color = name_left_of("色", swatch);
+    assert!(swatch.left - color.right() <= 16., "{color:?} {swatch:?}");
 }
 
 // テキストオブジェクトを選択していても、ツールバーの「図形を追加」のボタンと、その右の仕切りの間には、何もない。「書式」のボタンも、ない。

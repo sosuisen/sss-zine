@@ -14,6 +14,7 @@ use super::sheet_view::{
 };
 use super::text::{click, items, labelled_areas, text_areas};
 use super::typing::{press, type_characters};
+use super::waiting::{shown_label_area, wait_until};
 
 pub(super) const WINDOW: (f32, f32) = (1024., 768.);
 
@@ -488,10 +489,11 @@ fn sheet_cell(index: f32) -> (f32, f32, f32, f32) {
     )
 }
 
-// 選択した縦書きのテキストも、縦書きで描かれる。2字目は1字目の下に来る。
+// 選択した縦書きのテキストも、縦書きで描かれる。2字目は1字目の下に来る。書式のダイアログは、文字に重なるので、閉じて確かめる。
 #[test]
 fn selected_vertical_text_is_drawn_vertically() {
     let (_dir, mut runner) = selected("一二", "");
+    close_dialog(&mut runner);
 
     let first = screen_inked(&mut runner, sheet_cell(0.), "no ink in the first cell");
     let second = screen_inked(&mut runner, sheet_cell(1.), "no ink in the second cell");
@@ -1117,6 +1119,25 @@ fn alignment_controls_of_a_vertical_text_are_named_along_the_column() {
     }
     for name in ["左", "右"] {
         assert!(choice(&runner, name).is_none(), "{name}");
+    }
+}
+
+// 縦書きのテキストを選ぶと、揃えの欄にマウスを乗せたときに出る名前は、列の向きに合わせて、「上揃え」「中央揃え」「下揃え」になる。乗せる前は、どの名前も出ていない。
+#[test]
+fn hovering_an_alignment_control_of_a_vertical_text_shows_its_name_along_the_column() {
+    let (_dir, mut runner) = selected_vertical_text("一二三");
+    let controls = [("上", "上揃え"), ("中央", "中央揃え"), ("下", "下揃え")];
+    for (_, tip) in controls {
+        assert!(shown_label_area(&runner, tip).is_none(), "{tip}");
+    }
+
+    for (name, tip) in controls {
+        let center = choice(&runner, name).unwrap().area.center();
+        runner.move_cursor((f64::from(center.0), f64::from(center.1)));
+
+        wait_until(&mut runner, &format!("shown: {tip}"), |runner| {
+            shown_label_area(runner, tip).is_some()
+        });
     }
 }
 
