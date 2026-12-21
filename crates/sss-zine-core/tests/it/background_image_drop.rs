@@ -1,0 +1,162 @@
+use std::path::PathBuf;
+
+use sss_zine_core::{BackgroundImageChoice, Effect, Event, FileEffect, Model};
+
+use super::images::{ImageFile, model_with_sheet, png};
+use super::saving::written;
+
+fn drop_on_the_row(model: &mut Model, file: &ImageFile) {
+    model.handle(Event::BackgroundImageDropped(vec![file.path.clone()]));
+    model.handle(Event::BackgroundImageRead {
+        path: file.path.clone(),
+        bytes: Some(file.bytes.clone()),
+    });
+}
+
+fn background_file_name(model: &Model) -> Option<String> {
+    let image = model.sheet().unwrap().background_image()?;
+    Some(image.file_name())
+}
+
+// 台紙の行にファイルを1つドロップすると、モデルは、そのファイルを背景画像として読むファイルのエフェクトを返し、中身が届くのを待つ。
+#[test]
+fn dropping_one_file_returns_the_effect_that_reads_the_background_image() {
+    let mut model = model_with_sheet();
+
+    let effects = model.handle(Event::BackgroundImageDropped(vec![PathBuf::from(
+        "sample.png",
+    )]));
+
+    assert_eq!(
+        effects,
+        [Effect::File(FileEffect::ReadBackgroundImage {
+            path: PathBuf::from("sample.png")
+        })]
+    );
+    assert!(model.is_asking_background_image());
+}
+
+// ドロップされたファイルを読めなかったとき、または中身がPNGでもJPEGでもないときは、何も起きない。背景画像は前のままで、置き方の選びも待たず、失敗も残らない。
+#[test]
+fn dropped_file_that_cannot_be_used_changes_nothing() {
+    for bytes in [None, Some(b"not an image".to_vec())] {
+        let mut model = model_with_sheet();
+        drop_on_the_row(&mut model, &png("sample.png", 30, 20));
+        model.handle(Event::BackgroundImagePlaced(BackgroundImageChoice::Actual));
+        model.handle(Event::BackgroundImageDropped(vec![PathBuf::from(
+            "broken.png",
+        )]));
+
+        let effects = model.handle(Event::BackgroundImageRead {
+            path: PathBuf::from("broken.png"),
+            bytes: bytes.clone(),
+        });
+
+        assert_eq!(effects, [], "{bytes:?}");
+        assert!(!model.has_background_image_failed(), "{bytes:?}");
+        assert!(!model.is_asking_background_image(), "{bytes:?}");
+        assert!(model.pending_background_image().is_none(), "{bytes:?}");
+        assert_eq!(
+            background_file_name(&model).as_deref(),
+            Some("sample.png"),
+            "{bytes:?}"
+        );
+    }
+}
+
+// 複数のファイルを一度にドロップしても、ファイルが1つもなくても、何も起きない。エフェクトは返らず、モデルは中身を待たない。
+#[test]
+fn dropping_several_files_or_none_does_nothing() {
+    let several = vec![PathBuf::from("first.png"), PathBuf::from("second.png")];
+    for paths in [several, Vec::new()] {
+        let mut model = model_with_sheet();
+
+        let effects = model.handle(Event::BackgroundImageDropped(paths.clone()));
+
+        assert_eq!(effects, [], "{paths:?}");
+        assert!(!model.is_asking_background_image(), "{paths:?}");
+    }
+}
+
+// 台紙が作られる前に、台紙の行へのドロップが届くと、panicする。
+#[test]
+#[should_panic(expected = "contract")]
+fn dropping_panics_before_the_sheet_is_made() {
+    Model::new(None).handle(Event::BackgroundImageDropped(vec![PathBuf::from(
+        "sample.png",
+    )]));
+}
+
+// 背景画像のファイルを尋ねている間に、台紙の行へのドロップが届くと、panicする。
+#[test]
+#[should_panic(expected = "contract")]
+fn dropping_panics_while_asking() {
+    let mut model = model_with_sheet();
+    model.handle(Event::BackgroundImagePressed);
+
+    model.handle(Event::BackgroundImageDropped(vec![PathBuf::from(
+        "sample.png",
+    )]));
+}
+
+// 置き方の選びを待っている間に、台紙の行へのドロップが届くと、panicする。
+#[test]
+#[should_panic(expected = "contract")]
+fn dropping_panics_while_a_choice_is_pending() {
+    let mut model = model_with_sheet();
+    drop_on_the_row(&mut model, &png("sample.png", 30, 20));
+
+    model.handle(Event::BackgroundImageDropped(vec![PathBuf::from(
+        "other.png",
+    )]));
+}
+
+fn model_with_a_failed_choice() -> Model {
+    let mut model = model_with_sheet();
+    model.handle(Event::BackgroundImagePressed);
+    model.handle(Event::BackgroundImageRead {
+        path: PathBuf::from("broken.png"),
+        bytes: None,
+    });
+    assert!(model.has_background_image_failed());
+    model
+}
+
+// 「選択」で選んだファイルを読めなかったあとに、台紙の行に画像のファイルをドロップすると、読めなかったことの表示は消える。
+#[test]
+fn dropped_image_clears_the_failure_of_a_chosen_file() {
+    let mut model = model_with_a_failed_choice();
+
+    drop_on_the_row(&mut model, &png("sample.png", 30, 20));
+
+    assert!(!model.has_background_image_failed());
+    assert!(model.pending_background_image().is_some());
+}
+
+// 「選択」で選んだファイルを読めなかったあとに、台紙の行に画像でないファイルをドロップしても、読めなかったことの表示は残る。
+#[test]
+fn dropped_file_that_is_not_an_image_keeps_the_failure_of_a_chosen_file() {
+    let mut model = model_with_a_failed_choice();
+    model.handle(Event::BackgroundImageDropped(vec![PathBuf::from(
+        "broken.txt",
+    )]));
+
+    model.handle(Event::BackgroundImageRead {
+        path: PathBuf::from("broken.txt"),
+        bytes: Some(b"not an image".to_vec()),
+    });
+
+    assert!(model.has_background_image_failed());
+}
+
+// 台紙の行に画像のファイルをドロップすると、描き手の操作に数えるので、保存の失敗は消える。
+#[test]
+fn dropped_image_clears_the_save_failure() {
+    let mut model = model_with_sheet();
+    written(&mut model, false);
+    assert!(model.has_save_failed());
+
+    drop_on_the_row(&mut model, &png("sample.png", 30, 20));
+
+    assert!(!model.has_save_failed());
+}

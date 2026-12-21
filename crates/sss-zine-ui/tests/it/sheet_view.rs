@@ -828,6 +828,28 @@ fn highlight_ends_when_the_file_is_dropped() {
     assert!(!sheet_is_highlighted(&runner));
 }
 
+// オブジェクトパネルの台紙の行にファイルをドロップしても、台紙の枠の強調は消える。
+#[test]
+fn highlight_ends_when_the_file_is_dropped_on_the_sheet_row() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    let file = png(dir.path(), "sample.png", 200, 100);
+    let row = label_area(&runner, |label| label == SHEET)
+        .expect("missing the row of the sheet")
+        .center();
+    send_files(
+        &mut runner,
+        FileEventName::FileHover,
+        std::slice::from_ref(&file),
+        row,
+    );
+    assert!(sheet_is_highlighted(&runner));
+
+    drop_files(&mut runner, &[file], row);
+
+    assert!(!sheet_is_highlighted(&runner));
+}
+
 pub(super) fn has_sheet_size(runner: &TestingRunner, width: u32, height: u32) -> bool {
     [("W:", width), ("H:", height)]
         .into_iter()
