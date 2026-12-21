@@ -506,7 +506,7 @@ fn is_held(last_shown: Option<char>, previous: char, next: char) -> bool {
 }
 
 fn is_held_across_a_space(last_shown: Option<char>, next: char) -> bool {
-    let starts_a_word = PLAIN_QUOTES.contains(next) || MARKS_AFTER_A_WORD.contains(next);
+    let starts_a_word = PLAIN_QUOTES.contains(next) || BREAK_AFTER_IN_A_WORD.contains(next);
     (is_kept_off_line_start(next) && !starts_a_word)
         || last_shown.is_some_and(|character| OPENING_MARKS.contains(character))
 }
