@@ -170,3 +170,11 @@ fn held_run_across_spaces_longer_than_a_line_breaks_after_the_spaces() {
 
     assert_eq!(lines, [(0, 22), (22, 23)]);
 }
+
+// 空白のあとの「%」は、行の頭に置かない。「50 %」のように、数と記号の間に空白を置く書き方があるためである。
+#[test]
+fn percent_sign_after_a_space_does_not_start_a_line() {
+    let (lines, _) = lines_and_spans(&text_in(50, "ああ %"));
+
+    assert_eq!(lines, [(0, 1), (1, 4)]);
+}
