@@ -18,7 +18,6 @@ impl Unit {
         }
         Self {
             breaks_before: false,
-            sticks_before: false,
             stretch: Stretch::Closed,
             is_joined,
             ..self
@@ -301,7 +300,7 @@ fn shares_of(line: &[Unit], needed: f32, slack: f32) -> Option<Vec<f32>> {
     let mut open: Vec<usize> = (0..gives.len())
         .filter(|index| gives[*index] > 0.)
         .collect();
-    while rest > 0. && !open.is_empty() {
+    while !open.is_empty() {
         let each = rest / open.len() as f32;
         let (full, partial): (Vec<usize>, Vec<usize>) =
             open.iter().partition(|index| gives[**index] <= each);
@@ -346,7 +345,7 @@ fn whole_end(units: &[Unit], start: usize, overflowing: usize) -> usize {
     (start + 1..=overflowing)
         .rev()
         .find(is_whole)
-        .or_else(|| (overflowing + 1..units.len()).find(is_whole))
+        .or_else(|| (overflowing..units.len()).find(is_whole))
         .unwrap_or(units.len())
 }
 
