@@ -1,0 +1,282 @@
+use std::ops::Range;
+
+use skia_safe::{
+    Font, Point, TextBlob, TextBlobBuilder,
+    textlayout::{FontCollection, TextStyle},
+};
+use sss_zine_document::TextAlign;
+
+use crate::{
+    geometry::{Cell, Geometry, Line, split_by_characters},
+    line_break::{Blank, Place, Room, Unit, blank_side, break_lines},
+    shaping::{LineCursor, Shaped, hard_lines, shape_line},
+    text::TextSpec,
+};
+
+const WRAP_SLACK: f32 = 1.;
+
+struct Piece {
+    text: Range<usize>,
+    x: f32,
+    advance: f32,
+    run: Option<usize>,
+    glyphs: Range<usize>,
+    is_space: bool,
+}
+
+fn glyph_pieces(runs: &[Shaped]) -> Vec<Piece> {
+    let mut pieces = Vec::new();
+    for (index, run) in runs.iter().enumerate() {
+        let mut first = 0;
+        while first < run.glyphs.len() {
+            let start = run.starts[first];
+            let count = run.starts[first..run.glyphs.len()]
+                .iter()
+                .take_while(|other| **other == start)
+                .count();
+            pieces.push(Piece {
+                text: start as usize..start as usize,
+                x: run.left + run.xs[first],
+                advance: 0.,
+                run: Some(index),
+                glyphs: first..first + count,
+                is_space: false,
+            });
+            first += count;
+        }
+    }
+    pieces
+}
+
+fn pieces_of(line: &str, runs: &[Shaped], trailing: &[(usize, f32)]) -> Vec<Piece> {
+    let mut pieces = glyph_pieces(runs);
+    let right = runs.iter().map(|run| run.right).fold(0., f32::max);
+    let ends: Vec<f32> = pieces
+        .iter()
+        .skip(1)
+        .map(|piece| piece.x)
+        .chain([right])
+        .collect();
+    for (piece, end) in pieces.iter_mut().zip(ends) {
+        piece.advance = end - piece.x;
+    }
+    for (start, width) in trailing {
+        pieces.push(Piece {
+            text: *start..*start,
+            x: right,
+            advance: *width,
+            run: None,
+            glyphs: 0..0,
+            is_space: false,
+        });
+    }
+    let mut starts: Vec<usize> = pieces.iter().map(|piece| piece.text.start).collect();
+    starts.sort_unstable();
+    for piece in &mut pieces {
+        let start = piece.text.start;
+        piece.text.end = starts
+            .get(starts.partition_point(|other| *other <= start))
+            .copied()
+            .unwrap_or(line.len());
+        let text = &line[piece.text.clone()];
+        piece.is_space = !text.is_empty() && text.chars().all(char::is_whitespace);
+    }
+    pieces
+}
+
+fn blank_of(piece: &Piece, line: &str, runs: &[Shaped]) -> Option<(Blank, f32)> {
+    let mut characters = line[piece.text.clone()].chars();
+    let side = blank_side(characters.next()?)?;
+    let run = &runs[piece.run?];
+    if characters.next().is_some() || piece.glyphs.len() != 1 {
+        return None;
+    }
+    let bounds = run.bounds_of(piece.glyphs.start);
+    let (before, after) = (bounds.left, piece.advance - bounds.right);
+    Some((side, side.room(before, after, run.font.size())))
+}
+
+fn unit_of(piece: &Piece, cursor: &LineCursor, runs: &[Shaped], spacing: f32) -> Unit {
+    let line = cursor.line;
+    Unit::new(
+        &line[..piece.text.start],
+        line[piece.text.start..].chars().next(),
+        (piece.advance + spacing, piece.is_space),
+        blank_of(piece, line, runs),
+    )
+    .joined_if(!cursor.is_character_start(piece.text.start))
+}
+
+#[derive(Clone, Copy)]
+struct Extent {
+    ascent: f32,
+    descent: f32,
+}
+
+impl Extent {
+    fn of(font: &Font, line_height: Option<f32>) -> Self {
+        let (_, metrics) = font.metrics();
+        let ascent = -metrics.ascent + metrics.leading / 2.;
+        let descent = metrics.descent + metrics.leading / 2.;
+        let natural = ascent + descent;
+        let scale = line_height
+            .filter(|_| natural > 0.)
+            .map_or(1., |height| height * font.size() / natural);
+        Self {
+            ascent: ascent * scale,
+            descent: descent * scale,
+        }
+    }
+
+    fn max(self, other: Self) -> Self {
+        Self {
+            ascent: self.ascent.max(other.ascent),
+            descent: self.descent.max(other.descent),
+        }
+    }
+
+    fn height(self) -> f32 {
+        (self.ascent + self.descent).round()
+    }
+
+    fn baseline(self) -> f32 {
+        (self.ascent + 0.5).floor()
+    }
+}
+
+fn default_font(spec: &TextSpec, style: &TextStyle, collection: &FontCollection) -> Font {
+    let typeface = collection
+        .clone()
+        .find_typefaces(
+            style.font_families().iter().collect::<Vec<_>>().as_slice(),
+            style.font_style(),
+        )
+        .into_iter()
+        .next();
+    let mut font = typeface.map_or_else(Font::default, |typeface| Font::new(typeface, None));
+    font.set_size(spec.font_size);
+    font
+}
+
+struct Builder<'a> {
+    spec: &'a TextSpec,
+    room: Room,
+    empty: Extent,
+    top: f32,
+    blobs: Vec<TextBlob>,
+    geometry: Geometry,
+}
+
+impl Builder<'_> {
+    fn add_paragraph(&mut self, shaped: &[Shaped], pieces: &[Piece], cursor: &LineCursor) {
+        let spacing = self.spec.letter_spacing;
+        let extents: Vec<Extent> = shaped
+            .iter()
+            .map(|run| Extent::of(&run.font, self.spec.line_height))
+            .collect();
+        let units: Vec<Unit> = pieces
+            .iter()
+            .map(|piece| unit_of(piece, cursor, shaped, spacing))
+            .collect();
+        let broken = break_lines(&units, self.room);
+        for range in &broken.ranges {
+            let places = broken.places_of(&units, range.clone(), self.room);
+            let pieces = &pieces[range.clone()];
+            let extent = pieces
+                .iter()
+                .filter_map(|piece| piece.run)
+                .map(|run| extents[run])
+                .reduce(Extent::max)
+                .unwrap_or(self.empty);
+            let first = pieces
+                .first()
+                .map_or(cursor.line.len(), |piece| piece.text.start);
+            let last = pieces.last().map_or(first, |piece| piece.text.end);
+            let line = self.geometry.lines.len();
+            for (piece, place) in pieces.iter().zip(&places) {
+                self.geometry.cells.push(Cell {
+                    start: cursor.index_of(piece.text.start),
+                    end: cursor.index_of(piece.text.end),
+                    line,
+                    from: place.from,
+                    to: place.to,
+                });
+            }
+            self.add_blobs(shaped, pieces, &places, self.top + extent.baseline());
+            let bottom = self.top + extent.height();
+            self.geometry.lines.push(Line {
+                near: self.top,
+                far: bottom,
+                baseline: self.top + extent.baseline(),
+                bar: (self.top, bottom),
+                origin: self.room.edge * self.room.align,
+                first: cursor.index_of(first),
+                last: cursor.index_of(last),
+            });
+            self.top += extent.height();
+        }
+    }
+
+    fn add_blobs(&mut self, shaped: &[Shaped], pieces: &[Piece], places: &[Place], baseline: f32) {
+        let mut builder = TextBlobBuilder::new();
+        let placed: Vec<(&Piece, f32)> = pieces
+            .iter()
+            .zip(places.iter().map(|place| place.ink))
+            .collect();
+        for group in placed.chunk_by(|one, other| one.0.run == other.0.run) {
+            let Some(run) = group[0].0.run.map(|run| &shaped[run]) else {
+                continue;
+            };
+            let count = group.iter().map(|(piece, _)| piece.glyphs.len()).sum();
+            let (glyphs, points) = builder.alloc_run_pos(&run.font, count, None);
+            let sources = group.iter().flat_map(|(piece, left)| {
+                let shift = left - run.xs[piece.glyphs.start];
+                piece.glyphs.clone().map(move |glyph| (glyph, shift))
+            });
+            for (index, (glyph, shift)) in sources.enumerate() {
+                glyphs[index] = run.glyphs[glyph];
+                points[index] = Point::new(run.xs[glyph] + shift, baseline + run.ys[glyph]);
+            }
+        }
+        self.blobs.extend(builder.make());
+    }
+}
+
+pub(crate) fn lay_out(
+    spec: &TextSpec,
+    collection: &FontCollection,
+    fallback_families: &[String],
+) -> (Vec<TextBlob>, Geometry) {
+    let style = spec.text_style(fallback_families);
+    let mut builder = Builder {
+        spec,
+        room: Room {
+            wrap: spec.frame.0 + WRAP_SLACK,
+            edge: spec.frame.0,
+            em: spec.font_size,
+            is_justified: spec.align == TextAlign::Justify,
+            align: spec.align_share(),
+            spacing: spec.letter_spacing,
+        },
+        empty: Extent::of(&default_font(spec, &style, collection), spec.line_height),
+        top: 0.,
+        blobs: Vec::new(),
+        geometry: Geometry {
+            em: spec.font_size,
+            ..Geometry::default()
+        },
+    };
+    for (line, line_start) in hard_lines(&spec.text) {
+        let shaped = shape_line(line, &[(line.len(), &style)], &style, collection);
+        let pieces = pieces_of(line, &shaped.runs, &shaped.trailing);
+        let cursor = LineCursor::new(line, line_start);
+        let first_cell = builder.geometry.cells.len();
+        builder.add_paragraph(&shaped.runs, &pieces, &cursor);
+        split_by_characters(
+            &mut builder.geometry.cells,
+            first_cell,
+            cursor.character_starts(),
+        );
+    }
+    (builder.blobs, builder.geometry)
+}

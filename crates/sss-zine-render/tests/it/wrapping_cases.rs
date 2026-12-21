@@ -1,0 +1,109 @@
+use sss_zine_document::TextAlign;
+use sss_zine_render::Caret;
+
+use super::support::{assert_spans, formatted, lines_and_spans, test_font_resources, text_in};
+
+// 狭い枠で、かなと英字の単語が混ざると、単語は途中で切らずに、次の行へ送る。単語が枠より広いときだけ、単語の途中で折り返す。
+#[test]
+fn latin_word_between_kana_moves_to_the_next_line_as_a_whole() {
+    let (lines, _) = lines_and_spans(&text_in(50, "あAbcい"));
+    let (narrow, _) = lines_and_spans(&text_in(30, "Abc"));
+
+    assert_eq!(lines, [(0, 1), (1, 4), (4, 5)]);
+    assert_eq!(narrow, [(0, 2), (2, 3)]);
+}
+
+// 文字の間隔が負のときも、間隔は字の左と右に半分ずつ足される。-10%なら、字の箱は1pxずつ左右にはみ出して重なる。
+#[test]
+fn negative_letter_spacing_overlaps_the_cells_by_half_on_each_side() {
+    let text = formatted(text_in(100, "あいう"), TextAlign::Left, -10);
+
+    let (lines, spans) = lines_and_spans(&text);
+
+    assert_eq!(lines, [(0, 3)]);
+    assert_spans(&spans, &[(-1., 19.), (17., 37.), (35., 55.)]);
+}
+
+// 行の頭に置けない字が、1行に入りきらないほど続くときは、入るだけ並べて折り返す。どの字も、どれかの行に入る。
+#[test]
+fn run_of_marks_longer_than_a_line_wraps_inside_the_run() {
+    let (lines, _) = lines_and_spans(&text_in(60, "あ。。。。。。。"));
+
+    assert_eq!(lines.first().map(|line| line.0), Some(0));
+    assert_eq!(lines.last().map(|line| line.1), Some(8));
+    assert!(
+        lines.windows(2).all(|pair| pair[0].1 == pair[1].0),
+        "{lines:?}"
+    );
+    assert!(lines.iter().all(|line| line.0 < line.1), "{lines:?}");
+    assert!(lines.len() >= 2, "{lines:?}");
+}
+
+// 行の末尾の空白は、枠より長く続いても、次の行へ送らない。枠の外へ出る空白の箱は、折り返しの幅からフォントサイズ1つ分だけ右の所で止まる。キャレットも、そこより右へは行かない。
+#[test]
+fn trailing_spaces_longer_than_the_line_stay_on_it_and_stop_at_the_edge() {
+    let text = text_in(60, &format!("あ{}い", " ".repeat(20)));
+    let resources = test_font_resources();
+    let layout = resources.text_layout(&text, 1.);
+    let geometry = layout.geometry();
+
+    let (lines, spans) = lines_and_spans(&text);
+    let end_of_first = Caret {
+        index: 21,
+        is_upstream: true,
+    };
+
+    assert_eq!(lines, [(0, 21), (21, 22)]);
+    assert!((geometry.caret_offset(end_of_first) - 81.).abs() < 0.01);
+    assert!(spans.iter().all(|span| span.1 <= 81.01), "{spans:?}");
+}
+
+// 追い込みで詰めた行は、ちょうど枠の幅になる。右揃えでも両端揃えでも、その行の字は、左揃えのときと同じ位置に並ぶ。
+#[test]
+fn squeezed_line_fills_the_width_in_every_alignment() {
+    let (_, left) = lines_and_spans(&text_in(85, "あ、ああ。あ"));
+
+    for align in [TextAlign::Right, TextAlign::Justify, TextAlign::Center] {
+        let (lines, spans) = lines_and_spans(&formatted(text_in(85, "あ、ああ。あ"), align, 0));
+
+        assert_eq!(lines, [(0, 5), (5, 6)], "{align:?}");
+        assert_spans(&spans[..5], &left[..5]);
+    }
+}
+
+// 行に1字しか入らない枠では、行の頭に置けない字も、1字で1行になる。
+#[test]
+fn character_kept_off_the_line_start_takes_a_line_alone_when_only_one_fits() {
+    let (lines, _) = lines_and_spans(&text_in(30, "ああっ"));
+
+    assert_eq!(lines, [(0, 1), (1, 2), (2, 3)]);
+}
+
+// 1字より狭い枠では、1字ずつ行になり、「。」は詰めない。
+#[test]
+fn full_stop_alone_on_a_line_narrower_than_a_character_is_not_squeezed() {
+    let (lines, spans) = lines_and_spans(&text_in(10, "あ。あ"));
+
+    assert_eq!(lines, [(0, 1), (1, 2), (2, 3)]);
+    assert_spans(&spans, &[(0., 20.), (0., 20.), (0., 20.)]);
+}
+
+// 横書きの行は、枠の幅より1pxまでなら、はみ出しても折り返さない。40pxの「ああ」は、幅39pxの枠では1行で、幅38pxの枠では2行になる。
+#[test]
+fn line_that_is_one_pixel_wider_than_the_frame_does_not_wrap() {
+    let (kept, _) = lines_and_spans(&text_in(39, "ああ"));
+    let (wrapped, _) = lines_and_spans(&text_in(38, "ああ"));
+
+    assert_eq!(kept, [(0, 2)]);
+    assert_eq!(wrapped, [(0, 1), (1, 2)]);
+}
+
+// 右揃えの行は、枠との差が1pxより小さくても、枠の右の端で終わる。幅14pxの枠の「A」は、0.14pxから始まる。
+#[test]
+fn right_aligned_line_a_little_narrower_than_the_frame_ends_at_the_right_edge() {
+    let text = formatted(text_in(14, "A"), TextAlign::Right, 0);
+
+    let (_, spans) = lines_and_spans(&text);
+
+    assert_spans(&spans, &[(0.14, 14.)]);
+}

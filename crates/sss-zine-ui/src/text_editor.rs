@@ -1,4 +1,4 @@
-use std::{cell::RefCell, rc::Rc};
+use std::rc::Rc;
 
 use color_picker::editor_key;
 use freya::{
@@ -9,29 +9,26 @@ use freya::{
 use sss_zine_core::TextSelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_document::{Object, ObjectId, Rotation, TextObject, WritingMode};
-use sss_zine_render::{Resources, vertical::Caret};
+use sss_zine_render::{Caret, Resources, TextLayout};
 
 use crate::{
-    FontFamilies,
+    caret_moves::{self, Press},
+    edited_text::{LaidOut, LayoutHolder, Marks, with_edited_text},
     object_look::upright_height,
-    objects::{text_frame, vertical_frame},
-    vertical_editor::{self, VerticalPress},
-    vertical_text::{Marks, VerticalHolder, VerticalLaidOut, with_vertical_editor},
+    objects::{horizontal_frame, vertical_frame},
 };
-
-type LaidOut = Rc<RefCell<Option<(ObjectId, String)>>>;
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct TextEditing {
     editable: UseEditable,
-    holder: State<ParagraphHolder>,
     edited: State<Option<ObjectId>>,
-    laid_out: State<LaidOut>,
     shown_height: State<Option<(ObjectId, f32)>>,
     waiting_caret: State<Option<(ObjectId, (f32, f32))>>,
-    vertical: State<VerticalHolder>,
-    vertical_press: State<Option<VerticalPress>>,
-    vertical_upstream: State<Option<usize>>,
+    layout: State<LayoutHolder>,
+    pressed: State<Option<Press>>,
+    upstream: State<Option<usize>>,
+    line_place: State<Option<(Rc<TextLayout>, f32)>>,
+    is_extending: State<bool>,
     store: State<Store>,
     dispatcher: State<Dispatcher>,
 }
@@ -39,14 +36,14 @@ pub(crate) struct TextEditing {
 pub(crate) fn use_text_editing(store: State<Store>, dispatcher: State<Dispatcher>) -> TextEditing {
     let editing = TextEditing {
         editable: use_editable(String::new, EditableConfig::new),
-        holder: use_state(ParagraphHolder::default),
         edited: use_state(|| None),
-        laid_out: use_state(|| Rc::new(RefCell::new(None))),
         shown_height: use_state(|| None),
         waiting_caret: use_state(|| None),
-        vertical: use_state(VerticalHolder::default),
-        vertical_press: use_state(|| None),
-        vertical_upstream: use_state(|| None),
+        layout: use_state(LayoutHolder::default),
+        pressed: use_state(|| None),
+        upstream: use_state(|| None),
+        line_place: use_state(|| None),
+        is_extending: use_state(|| false),
         store,
         dispatcher,
     };
@@ -59,14 +56,6 @@ pub(crate) fn use_text_editing(store: State<Store>, dispatcher: State<Dispatcher
         }
     }
     editing
-}
-
-fn is_vertical(store: &Store) -> bool {
-    store
-        .model()
-        .selected_object()
-        .and_then(Object::as_text)
-        .is_some_and(|text| text.writing_mode() == WritingMode::VerticalRl)
 }
 
 fn selected_text(store: &Store) -> Option<(ObjectId, String)> {
@@ -87,6 +76,7 @@ impl TextEditing {
         editor.editor_history_mut().clear();
         editor.move_cursor_to(text.encode_utf16().count());
         editor.clear_selection();
+        self.forget_line_place();
         let mut edited = self.edited;
         edited.set_if_modified(Some(id));
     }
@@ -102,6 +92,10 @@ impl TextEditing {
     }
 
     fn on_key_down(&self, id: ObjectId, event: &KeyboardEventData) {
+        if event.key == Key::Named(NamedKey::Shift) {
+            let mut is_extending = self.is_extending;
+            is_extending.set_if_modified(true);
+        }
         let Some(key) = editor_key(event) else {
             return;
         };
@@ -109,66 +103,81 @@ impl TextEditing {
             return;
         }
         let mut editable = self.editable;
-        if is_vertical(&self.store.peek()) {
-            if let Some(caret) = self.move_across(&key, event.modifiers) {
-                self.set_upstream(caret);
-                return;
-            }
-            self.set_upstream(Caret::default());
-            let key = vertical_editor::reading_order_key(&key).unwrap_or(key);
-            editable.process_event(EditableEvent::KeyDown {
-                key: &key,
-                modifiers: event.modifiers,
-                editor_line: Some(EditorLine::SingleParagraph),
-                holder: None,
-            });
-            self.send(editable.editor().peek().committed_text());
+        if let Some(caret) = self.move_across(&key, event.modifiers) {
+            self.set_upstream(caret);
             return;
         }
+        self.set_upstream(Caret::default());
+        let key = self
+            .with_layout(|laid_out| {
+                caret_moves::reading_order_key(&key, laid_out.layout.geometry())
+            })
+            .unwrap_or(key);
         editable.process_event(EditableEvent::KeyDown {
             key: &key,
             modifiers: event.modifiers,
             editor_line: Some(EditorLine::SingleParagraph),
-            holder: Some(&self.holder.peek()),
+            holder: None,
         });
-        let text = editable.editor().peek().committed_text();
-        self.send(text);
+        self.send(editable.editor().peek().committed_text());
     }
 
-    fn with_layout<R>(&self, read: impl FnOnce(&VerticalLaidOut) -> Option<R>) -> Option<R> {
-        let holder = self.vertical.peek().clone();
+    fn with_layout<R>(&self, read: impl FnOnce(&LaidOut) -> Option<R>) -> Option<R> {
+        let holder = self.layout.peek().clone();
         let laid_out = holder.borrow();
         laid_out.as_ref().and_then(read)
     }
 
-    fn vertical_caret(&self) -> Caret {
+    fn caret(&self) -> Caret {
         let index = self.editable.editor().peek().cursor_pos();
         Caret {
             index,
-            is_upstream: *self.vertical_upstream.peek() == Some(index),
+            is_upstream: *self.upstream.peek() == Some(index),
         }
     }
 
     fn set_upstream(&self, caret: Caret) {
-        let mut upstream = self.vertical_upstream;
+        let mut upstream = self.upstream;
         upstream.set_if_modified(caret.is_upstream.then_some(caret.index));
     }
 
-    fn move_across(&self, key: &Key, modifiers: Modifiers) -> Option<Caret> {
-        let caret = self.vertical_caret();
-        let mut editable = self.editable;
-        self.with_layout(|laid_out| {
-            let mut editor = editable.editor_mut().write();
-            vertical_editor::move_across(&mut *editor, (key, modifiers), &laid_out.geometry, caret)
-        })
+    fn forget_line_place(&self) {
+        let mut line_place = self.line_place;
+        line_place.set(None);
     }
 
-    fn vertical_index(&self, location: (f32, f32)) -> Option<Caret> {
+    fn move_across(&self, key: &Key, modifiers: Modifiers) -> Option<Caret> {
+        let caret = self.caret();
+        let mut editable = self.editable;
+        let mut line_place = self.line_place;
+        let kept = line_place.peek().clone();
+        let moved = self.with_layout(|laid_out| {
+            let remembered = kept
+                .filter(|(layout, _)| Rc::ptr_eq(layout, &laid_out.layout))
+                .map(|(_, offset)| offset);
+            let mut editor = editable.editor_mut().write();
+            let moved = caret_moves::move_across(
+                &mut *editor,
+                (key, modifiers),
+                laid_out.layout.geometry(),
+                (caret, remembered),
+            )?;
+            let place = moved
+                .remembered
+                .map(|offset| (laid_out.layout.clone(), offset));
+            Some((moved.caret, place))
+        });
+        line_place.set(moved.as_ref().and_then(|(_, place)| place.clone()));
+        moved.map(|(caret, _)| caret)
+    }
+
+    fn index_at(&self, location: (f32, f32)) -> Option<Caret> {
         self.with_layout(|laid_out| {
             let factor = laid_out.scale_factor;
             Some(
                 laid_out
-                    .geometry
+                    .layout
+                    .geometry()
                     .index_at((location.0 * factor, location.1 * factor)),
             )
         })
@@ -176,19 +185,11 @@ impl TextEditing {
 
     fn is_laid_out(&self, id: ObjectId) -> bool {
         let shown = self.editable.editor().peek().to_string();
-        if is_vertical(&self.store.peek()) {
-            return self
-                .vertical
-                .peek()
-                .borrow()
-                .as_ref()
-                .is_some_and(|laid_out| laid_out.id == id && laid_out.text == shown);
-        }
-        self.laid_out
+        self.layout
             .peek()
             .borrow()
             .as_ref()
-            .is_some_and(|(laid_out, text)| *laid_out == id && *text == shown)
+            .is_some_and(|laid_out| laid_out.id == id && laid_out.text == shown)
     }
 
     fn on_sized(&self, id: ObjectId, upright: (Rotation, f32), event: &SizedEventData) {
@@ -230,6 +231,10 @@ impl TextEditing {
     }
 
     fn on_key_up(&self, event: &KeyboardEventData) {
+        if event.key == Key::Named(NamedKey::Shift) {
+            let mut is_extending = self.is_extending;
+            is_extending.set_if_modified(false);
+        }
         let mut editable = self.editable;
         editable.process_event(EditableEvent::KeyUp { key: &event.key });
     }
@@ -239,22 +244,19 @@ impl TextEditing {
             return;
         }
         let mut editable = self.editable;
-        if is_vertical(&self.store.peek()) {
-            if let Some(caret) = self.vertical_index(location) {
-                let mut editor = editable.editor_mut().write();
-                let press =
-                    vertical_editor::press(&mut *editor, caret.index, cursor_point(location));
-                let mut vertical_press = self.vertical_press;
-                vertical_press.set(Some(press));
-                self.set_upstream(caret);
-            }
-            return;
+        if let Some(caret) = self.index_at(location) {
+            let mut editor = editable.editor_mut().write();
+            let press = caret_moves::press(
+                &mut *editor,
+                caret.index,
+                cursor_point(location),
+                *self.is_extending.peek(),
+            );
+            let mut pressed = self.pressed;
+            pressed.set(Some(press));
+            self.set_upstream(caret);
+            self.forget_line_place();
         }
-        editable.process_event(EditableEvent::Down {
-            location: cursor_point(location),
-            editor_line: EditorLine::SingleParagraph,
-            holder: &self.holder.peek(),
-        });
     }
 
     pub(crate) fn drag_to(&self, id: ObjectId, location: (f32, f32)) {
@@ -262,30 +264,24 @@ impl TextEditing {
             return;
         }
         let mut editable = self.editable;
-        if is_vertical(&self.store.peek()) {
-            let press = *self.vertical_press.peek();
-            if let (Some(press), Some(caret)) = (press, self.vertical_index(location)) {
-                let mut editor = editable.editor_mut().write();
-                vertical_editor::drag(&mut *editor, press, caret.index, cursor_point(location));
-                self.set_upstream(caret);
-            }
-            return;
+        let press = *self.pressed.peek();
+        if let (Some(press), Some(caret)) = (press, self.index_at(location)) {
+            let mut editor = editable.editor_mut().write();
+            caret_moves::drag(&mut *editor, press, caret.index, cursor_point(location));
+            self.set_upstream(caret);
+            self.forget_line_place();
         }
-        editable.process_event(EditableEvent::Move {
-            location: cursor_point(location),
-            editor_line: EditorLine::SingleParagraph,
-            holder: &self.holder.peek(),
-        });
     }
 
     pub(crate) fn release(&self) {
-        let mut vertical_press = self.vertical_press;
-        vertical_press.set_if_modified(None);
+        let mut pressed = self.pressed;
+        pressed.set_if_modified(None);
         let mut editable = self.editable;
         editable.process_event(EditableEvent::Release);
     }
 
     fn on_ime_preedit(&self, event: &ImePreeditEventData) {
+        self.forget_line_place();
         let mut editable = self.editable;
         let mut editor = editable.editor_mut().write();
         if event.text.is_empty() {
@@ -315,77 +311,16 @@ fn cursor_point(location: (f32, f32)) -> CursorPoint {
 pub(crate) fn selected_text_view(
     object: &TextObject,
     rotation: Rotation,
-    (editing, resources, families): (&TextEditing, &Rc<Resources>, &FontFamilies),
-    scale: f32,
-    layer: i16,
-    focus: AccessibilityId,
-) -> Element {
-    if object.writing_mode() == WritingMode::VerticalRl {
-        return selected_vertical_view(object, (editing, resources), (scale, layer), focus);
-    }
-    let id = object.id();
-    let upright = (rotation, object.width() as f32 * scale);
-    let editor = editing.editable.editor().read();
-    let (before, composing, after) = editor.preedit_text_segments();
-    let selection = editor.get_visible_selection(EditorLine::SingleParagraph);
-    let editing = *editing;
-    *editing.laid_out.peek().borrow_mut() = Some((id, editor.to_string()));
-    text_frame(
-        object,
-        object.font_family().filter(|family| families.has(family)),
-        scale,
-        layer,
-    )
-    .a11y_alt(t!("text-object"))
-    .a11y_id(focus)
-    .holder(editing.holder.read().clone())
-    .span(before)
-    .maybe(editor.has_preedit(), |el| {
-        el.span(Span::new(composing).text_decoration(TextDecoration::Underline))
-            .span(after)
-    })
-    .cursor_index(editor.cursor_pos())
-    .cursor_color((0, 0, 0))
-    .highlights(selection.map(|range| vec![range]))
-    .a11y_focusable(true)
-    .a11y_role(AccessibilityRole::MultilineTextInput)
-    .cursor(CursorIcon::Text)
-    .on_pointer_down(move |_| focus.request_focus())
-    .on_key_down(move |event: Event<KeyboardEventData>| editing.on_key_down(id, &event))
-    .on_global_key_up(move |event: Event<KeyboardEventData>| editing.on_key_up(&event))
-    .on_sized(move |event: Event<SizedEventData>| editing.on_sized(id, upright, &event))
-    .on_ime_preedit(move |event: Event<ImePreeditEventData>| {
-        editing.on_ime_preedit(&event);
-    })
-    .into_element()
-}
-
-fn ime_anchor(editing: &TextEditing, caret: Caret) -> (f32, f32, f32) {
-    editing
-        .with_layout(|laid_out| {
-            let factor = laid_out.scale_factor;
-            let geometry = &laid_out.geometry;
-            let left = geometry.caret_column_left(caret)?;
-            Some((
-                left / factor - 1.,
-                geometry.caret_y(caret) / factor,
-                geometry.em() / factor,
-            ))
-        })
-        .unwrap_or((0., 0., 1.))
-}
-
-fn selected_vertical_view(
-    object: &TextObject,
     (editing, resources): (&TextEditing, &Rc<Resources>),
     (scale, layer): (f32, i16),
     focus: AccessibilityId,
 ) -> Element {
     let id = object.id();
+    let upright = (rotation, object.width() as f32 * scale);
     let editor = editing.editable.editor().read();
     let (before, composing, _) = editor.preedit_text_segments();
     let composing_start = before.encode_utf16().count();
-    let caret = editing.vertical_caret();
+    let caret = editing.caret();
     let marks = Marks {
         caret: Some(caret),
         selection: editor.get_visible_selection(EditorLine::SingleParagraph),
@@ -411,18 +346,40 @@ fn selected_vertical_view(
         .a11y_focusable(true)
         .a11y_role(AccessibilityRole::MultilineTextInput)
         .on_key_down(move |event: Event<KeyboardEventData>| editing.on_key_down(id, &event))
+        .on_global_key_up(move |event: Event<KeyboardEventData>| editing.on_key_up(&event))
         .on_ime_preedit(move |event: Event<ImePreeditEventData>| {
             editing.on_ime_preedit(&event);
         });
-    let frame = vertical_frame(object, scale, layer)
+    let frame = match object.writing_mode() {
+        WritingMode::VerticalRl => vertical_frame(object, scale, layer)
+            .on_sized(move |_: Event<SizedEventData>| editing.place_waiting_caret(id)),
+        WritingMode::HorizontalTb => horizontal_frame(object, scale, layer)
+            .on_pointer_down(move |_| focus.request_focus())
+            .on_sized(move |event: Event<SizedEventData>| editing.on_sized(id, upright, &event)),
+    };
+    let frame = frame
         .a11y_alt(t!("text-object"))
         .cursor(CursorIcon::Text)
-        .on_sized(move |_: Event<SizedEventData>| editing.place_waiting_caret(id))
         .child(anchor);
-    with_vertical_editor(
+    with_edited_text(
         frame,
         (object, editor.to_string()),
-        (marks, editing.vertical.peek().clone()),
+        (marks, editing.layout.peek().clone()),
         (scale, resources.clone()),
     )
+}
+
+fn ime_anchor(editing: &TextEditing, caret: Caret) -> (f32, f32, f32) {
+    editing
+        .with_layout(|laid_out| {
+            let factor = laid_out.scale_factor;
+            let geometry = laid_out.layout.geometry();
+            let (left, top, _, bottom) = geometry.caret_bar(caret)?;
+            Some(if geometry.is_vertical() {
+                (left / factor - 1., top / factor, geometry.em() / factor)
+            } else {
+                (left / factor, top / factor, (bottom - top) / factor)
+            })
+        })
+        .unwrap_or((0., 0., 1.))
 }

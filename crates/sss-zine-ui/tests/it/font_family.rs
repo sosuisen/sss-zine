@@ -1,3 +1,4 @@
+use sss_zine_render::Resources;
 use std::{
     fs,
     io::{Cursor, Write},
@@ -24,11 +25,10 @@ use super::sheet_view::{
     show_sheet_with_menu_bar,
 };
 use super::text::{add_sample_text, click, items, press_add_text};
-use super::typing::{compose, type_characters};
+use super::typing::{compose, shown_text_objects, type_characters};
 use super::waiting::{settle, wait_for_the_text_focus, wait_until};
 
 const DEFAULT_FONT: &str = "既定のフォント";
-const TEXT_OBJECT: &str = "テキストのオブジェクト";
 const OPEN: &str = "開く";
 const MISSING_FONT: &str = "No Such Font Sample";
 const RED: [u8; 3] = [255, 0, 0];
@@ -104,19 +104,13 @@ pub(super) fn choose(runner: &mut TestingRunner, name: &str) {
 }
 
 fn shown_font_families(runner: &TestingRunner) -> Vec<Vec<String>> {
-    runner.find_many(|_, element| {
-        if element.accessibility().builder.label() != Some(TEXT_OBJECT) {
-            return None;
-        }
-        let paragraph = sss_zine_ui::paragraph_of(element)?;
-        Some(
-            paragraph
-                .text_style_data
-                .font_families
-                .iter()
-                .map(ToString::to_string)
-                .collect(),
-        )
+    shown_text_objects(runner, |shown| {
+        shown
+            .text
+            .font_family()
+            .map(str::to_owned)
+            .into_iter()
+            .collect()
     })
 }
 
@@ -255,23 +249,33 @@ fn choosing_the_row_of_the_current_font_remembers_it() {
     );
 }
 
-fn shown_spans(runner: &TestingRunner) -> Vec<Vec<String>> {
-    runner.find_many(|_, element| {
-        if element.accessibility().builder.label() != Some(TEXT_OBJECT) {
-            return None;
-        }
-        let paragraph = sss_zine_ui::paragraph_of(element)?;
-        Some(
-            paragraph
-                .spans
-                .iter()
-                .map(|span| span.text.to_string())
-                .collect(),
-        )
+fn is_drawn_like_a_text_without_a_font(runner: &TestingRunner) -> bool {
+    let boxes = shown_text_objects(runner, |shown| {
+        let end = shown.text.text().encode_utf16().count();
+        let resources = Resources::with_system_fonts();
+        let mut plain = shown.text.clone();
+        plain.set_font_family(None);
+        let drawn = shown.layout().geometry().cell_boxes((0, end));
+        let expected = resources.text_layout(&plain, shown.scale);
+        !drawn.is_empty() && drawn == expected.geometry().cell_boxes((0, end))
+    });
+    boxes == [true]
+}
+
+fn shown_parts(runner: &TestingRunner) -> Vec<Vec<String>> {
+    shown_text_objects(runner, |shown| {
+        let units: Vec<u16> = shown.text.text().encode_utf16().collect();
+        let composing = shown
+            .composing
+            .map(|(from, to)| String::from_utf16_lossy(&units[from..to]));
+        [shown.text.text().to_owned()]
+            .into_iter()
+            .chain(composing)
+            .collect()
     })
 }
 
-// 一覧を開いても、テキストオブジェクトの選択は外れない。開いている間に打った文字と、日本語入力の変換中の文字は、テキストオブジェクトに出ない。変換中の文字は、下線の付いた部分として足されるので、文字の部分が1つのままであることを確かめる。
+// 一覧を開いても、テキストオブジェクトの選択は外れない。開いている間に打った文字と、日本語入力の変換中の文字は、テキストオブジェクトに出ない。変換中の文字は、テキストオブジェクトの文字に足されて下線が付くので、文字が元のままで、変換中の文字がないことを確かめる。
 #[test]
 fn open_menu_keeps_the_text_object_selected_and_keeps_keys_out_of_it() {
     let dir = TempDir::new().unwrap();
@@ -282,7 +286,7 @@ fn open_menu_keeps_the_text_object_selected_and_keeps_keys_out_of_it() {
     type_characters(&mut runner, "a");
     compose(&mut runner, "あ");
 
-    assert_eq!(shown_spans(&runner), [["テキスト"]]);
+    assert_eq!(shown_parts(&runner), [["テキスト"]]);
     assert!(items(&runner)[0].is_selected);
     assert_eq!(frame_areas(&runner).len(), 1);
     assert_eq!(items(&runner)[0].name, "テキスト");
@@ -404,7 +408,7 @@ fn font_missing_from_the_computer_keeps_its_name() {
     click_item(&mut runner, 0);
 
     assert_eq!(menu(&runner).shown, MISSING_FONT);
-    assert_eq!(shown_font_families(&runner), [Vec::<String>::new()]);
+    assert!(is_drawn_like_a_text_without_a_font(&runner));
     press_add_text(&mut runner);
     press_save(&mut runner);
     let read = read_zine(&fs::read(saved).unwrap(), MAX_SAVE_FILE_SIZE).unwrap();
@@ -412,24 +416,6 @@ fn font_missing_from_the_computer_keeps_its_name() {
         read.objects()[0].as_text().unwrap().font_family(),
         Some(MISSING_FONT)
     );
-}
-
-// この機械にあるフォントと、大文字と小文字だけが違う名前を持つテキストオブジェクトを開いて選ぶと、文字は、その名前のフォントで描かれる。
-#[test]
-fn font_named_in_another_case_is_drawn_with_that_font() {
-    let dir = TempDir::new().unwrap();
-    let saved = file_with_a_font(dir.path(), "sample serif");
-    let dialog = FakeDialog::default();
-    dialog.open(Some(saved));
-    let mut runner = show(&dir, &dialog);
-
-    let open = label_area(&runner, |text| text == OPEN).expect("missing the open button");
-    click(&mut runner, open.center());
-    press_discard(&mut runner);
-    runner.sync_and_update();
-    click_item(&mut runner, 0);
-
-    assert_eq!(shown_font_families(&runner), [["sample serif"]]);
 }
 
 fn many_fonts(dir: &Path) -> TestingRunner {

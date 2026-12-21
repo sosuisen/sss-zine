@@ -1,107 +1,37 @@
 use skia_safe::{
-    BlurStyle, Canvas, Font, GlyphId, MaskFilter, Paint, Point, RSXform, TextBlob,
-    textlayout::{
-        FontCollection, Paragraph, ParagraphBuilder, ParagraphStyle, RectHeightStyle,
-        RectWidthStyle, TextStyle, paragraph::VisitorInfo,
-    },
+    RSXform, TextBlob,
+    textlayout::{FontCollection, TextStyle},
 };
 
+use sss_zine_document::TextAlign;
+
 use crate::{
+    geometry::{Geometry, split_by_characters},
+    line_break::{Blank, Room, Unit, blank_side, break_lines},
+    shaping::{LineCursor, Shaped, hard_lines, shape_line},
     text::TextSpec,
-    vertical::{Geometry, Placer},
+    vertical::{BASELINE_FROM_TOP, Placer, Step},
 };
 
 fn is_sideways(character: char) -> bool {
     matches!(character, '\0'..='\u{10FF}')
 }
 
-struct Shaped {
-    font: Font,
-    glyphs: Vec<GlyphId>,
-    starts: Vec<u32>,
-    xs: Vec<f32>,
-    advances: Vec<f32>,
-}
-
-struct ShapedLine {
-    pitch: f32,
-    runs: Vec<Shaped>,
-    trailing: Vec<(usize, f32)>,
-}
-
-fn advances_of(info: &VisitorInfo) -> (Vec<f32>, Vec<f32>) {
-    let xs: Vec<f32> = info.positions().iter().map(|point| point.x).collect();
-    let first = xs.first().copied().unwrap_or(0.);
-    let ends = xs.iter().skip(1).copied().chain([first + info.advance_x()]);
-    let advances = xs.iter().zip(ends).map(|(x, end)| end - x).collect();
-    (xs, advances)
-}
-
-fn trailing_widths(line: &str, covered: usize, paragraph: &Paragraph) -> Vec<(usize, f32)> {
-    line.char_indices()
-        .filter(|(start, _)| *start >= covered)
-        .map(|(start, character)| {
-            let from = utf16_len(&line[..start]);
-            let to = from + character.len_utf16();
-            let width = paragraph
-                .get_rects_for_range(from..to, RectHeightStyle::Tight, RectWidthStyle::Tight)
-                .iter()
-                .map(|text_box| text_box.rect.width())
-                .sum();
-            (start, width)
-        })
-        .collect()
-}
-
-fn shape_line(
+fn spans_of<'a>(
     line: &str,
-    (upright, sideways): (&TextStyle, &TextStyle),
-    collection: &FontCollection,
-) -> ShapedLine {
-    let mut paragraph_style = ParagraphStyle::new();
-    paragraph_style.set_text_style(upright);
-    let mut builder = ParagraphBuilder::new(&paragraph_style, collection.clone());
-    let mut rest = line;
-    while let Some(first) = rest.chars().next() {
+    (upright, sideways): (&'a TextStyle, &'a TextStyle),
+) -> Vec<(usize, &'a TextStyle)> {
+    let mut spans = Vec::new();
+    let mut start = 0;
+    while let Some(first) = line[start..].chars().next() {
         let kind = is_sideways(first);
-        let end = rest
+        let end = line[start..]
             .find(|character| is_sideways(character) != kind)
-            .unwrap_or(rest.len());
-        builder.push_style(if kind { sideways } else { upright });
-        builder.add_text(&rest[..end]);
-        builder.pop();
-        rest = &rest[end..];
+            .map_or(line.len(), |length| start + length);
+        spans.push((end, if kind { sideways } else { upright }));
+        start = end;
     }
-    let mut paragraph = builder.build();
-    paragraph.layout(f32::MAX);
-    let mut runs = Vec::new();
-    paragraph.visit(|_, info| {
-        if let Some(info) = info {
-            let (xs, advances) = advances_of(info);
-            runs.push(Shaped {
-                font: info.font().clone(),
-                glyphs: info.glyphs().to_vec(),
-                starts: info.utf8_starts().to_vec(),
-                xs,
-                advances,
-            });
-        }
-    });
-    let covered = runs
-        .iter()
-        .flat_map(|run| run.starts.iter().take(run.glyphs.len()))
-        .map(|start| {
-            let start = *start as usize;
-            start + line[start..].chars().next().map_or(0, char::len_utf8)
-        })
-        .max()
-        .unwrap_or(0);
-    let trailing = trailing_widths(line, covered, &paragraph);
-    ShapedLine {
-        pitch: paragraph.height(),
-        runs,
-        trailing,
-    }
+    spans
 }
 
 struct Attached {
@@ -121,53 +51,137 @@ fn shifted(base: &Attached, x: f32) -> RSXform {
     )
 }
 
-struct LineCursor<'a> {
-    line: &'a str,
-    line_start: usize,
-    utf16_at: Vec<usize>,
+struct Cell {
+    start: usize,
+    width: f32,
+    is_sideways: bool,
+    blank: Option<(Blank, f32)>,
 }
 
-impl<'a> LineCursor<'a> {
-    fn new(line: &'a str, line_start: usize) -> Self {
-        let mut utf16_at = vec![0; line.len() + 1];
-        for (start, character) in line.char_indices() {
-            let end = start + character.len_utf8();
-            utf16_at[end] = utf16_at[start] + character.len_utf16();
-        }
+impl Cell {
+    fn of(line: &str, start: usize, width: f32) -> Self {
         Self {
-            line,
-            line_start,
-            utf16_at,
+            start,
+            width,
+            is_sideways: line[start..].chars().next().is_some_and(is_sideways),
+            blank: None,
         }
     }
+}
 
-    fn index_of(&self, start: usize) -> usize {
-        self.line_start + self.utf16_at[start]
+fn blank_of(run: &Shaped, glyph: usize, character: Option<char>) -> Option<(Blank, f32)> {
+    let side = blank_side(character?)?;
+    let em = run.font.size();
+    let bounds = run.bounds_of(glyph);
+    let baseline = em * BASELINE_FROM_TOP;
+    let (before, after) = (baseline + bounds.top, em - baseline - bounds.bottom);
+    Some((side, side.room(before, after, em)))
+}
+
+fn cells_of(run: &Shaped, line: &str, has_base: &mut bool) -> Vec<Option<Cell>> {
+    let mut widths = vec![0.; run.glyphs.len()];
+    run.font.get_widths(&run.glyphs, &mut widths);
+    (0..run.glyphs.len())
+        .map(|glyph| {
+            let start = run.starts[glyph] as usize;
+            let character = line[start..].chars().next();
+            let is_zero_width =
+                run.advances[glyph].abs() < 0.01 && !character.is_some_and(char::is_whitespace);
+            if *has_base && is_zero_width {
+                return None;
+            }
+            *has_base = true;
+            let cell = Cell::of(line, start, widths[glyph]);
+            Some(Cell {
+                blank: (!cell.is_sideways)
+                    .then(|| blank_of(run, glyph, character))
+                    .flatten(),
+                ..cell
+            })
+        })
+        .collect()
+}
+
+fn steps_of(cells: &[&Cell], cursor: &LineCursor, spec: &TextSpec) -> Vec<Step> {
+    let line = cursor.line;
+    let units: Vec<Unit> = cells
+        .iter()
+        .enumerate()
+        .map(|(index, cell)| {
+            let extent = if cell.is_sideways {
+                cell.width
+            } else {
+                spec.font_size
+            };
+            let next = line[cell.start..].chars().next();
+            Unit::new(
+                &line[..cell.start],
+                next,
+                (
+                    extent + spec.letter_spacing,
+                    next.is_some_and(char::is_whitespace),
+                ),
+                cell.blank,
+            )
+            .joined_if(
+                !cursor.is_character_start(cell.start)
+                    || (index > 0 && cells[index - 1].start == cell.start),
+            )
+        })
+        .collect();
+    let room = Room {
+        wrap: spec.frame.1,
+        edge: spec.frame.1,
+        em: spec.font_size,
+        is_justified: spec.align == TextAlign::Justify,
+        align: spec.align_share(),
+        spacing: spec.letter_spacing,
+    };
+    let broken = break_lines(&units, room);
+    let mut steps = Vec::new();
+    for (index, column) in broken.ranges.iter().enumerate() {
+        let places = broken.places_of(&units, column.clone(), room);
+        steps.extend(places.into_iter().enumerate().map(|(offset, place)| Step {
+            starts_column: index > 0 && offset == 0,
+            place,
+        }));
     }
+    steps
+}
+
+fn place_cell(
+    placer: &mut Placer,
+    cell: &Cell,
+    cursor: &LineCursor,
+    steps: &mut impl Iterator<Item = Step>,
+) -> RSXform {
+    placer.place(
+        cell.width,
+        cell.is_sideways,
+        cursor.index_of(cell.start),
+        steps.next().unwrap_or_default(),
+    )
 }
 
 fn place_run(
     run: &Shaped,
+    cells: &[Option<Cell>],
     placer: &mut Placer,
     cursor: &LineCursor,
     base: &mut Option<Attached>,
+    steps: &mut impl Iterator<Item = Step>,
 ) -> Option<TextBlob> {
-    let mut widths = vec![0.; run.glyphs.len()];
-    run.font.get_widths(&run.glyphs, &mut widths);
-    let places: Vec<RSXform> = (0..run.glyphs.len())
-        .map(|glyph| {
-            let start = (run.starts[glyph] as usize).min(cursor.line.len());
+    let places: Vec<RSXform> = cells
+        .iter()
+        .enumerate()
+        .filter_map(|(glyph, cell)| {
             let x = run.xs[glyph];
-            let character = cursor.line[start..].chars().next();
-            let is_zero_width =
-                run.advances[glyph].abs() < 0.01 && !character.is_some_and(char::is_whitespace);
-            if let Some(attached) = base.as_ref().filter(|_| is_zero_width) {
-                return shifted(attached, x);
-            }
-            let index = cursor.index_of(start);
-            let place = placer.place(widths[glyph], character.is_some_and(is_sideways), index);
+            let Some(cell) = cell else {
+                return base.as_ref().map(|attached| shifted(attached, x));
+            };
+            let place = place_cell(placer, cell, cursor, steps);
             *base = Some(Attached { place, x });
-            place
+            Some(place)
         })
         .collect();
     TextBlob::from_rsxform(run.glyphs.as_slice(), places.as_slice(), &run.font)
@@ -182,58 +196,59 @@ pub(crate) fn lay_out(
     let sideways = spec.text_style(fallback_families);
     let mut upright = sideways.clone();
     upright.add_font_feature("vert", 1);
-    let mut placer = Placer::new(em, spec.letter_spacing, spec.frame);
+    let mut placer = Placer::new(em, spec.frame.0, spec.frame.1 * spec.align_share());
     let mut blobs = Vec::new();
-    let mut line_start = 0;
-    for line in spec.text.split('\n') {
-        let shaped = shape_line(line, (&upright, &sideways), collection);
+    for (line, line_start) in hard_lines(&spec.text) {
+        let first_cell = placer.geometry.cells.len();
+        let shaped = shape_line(
+            line,
+            &spans_of(line, (&upright, &sideways)),
+            &upright,
+            collection,
+        );
         placer.start_line(
             line_start,
             spec.line_height.map_or(shaped.pitch, |height| em * height),
         );
         let cursor = LineCursor::new(line, line_start);
+        let mut has_base = false;
+        let run_cells: Vec<Vec<Option<Cell>>> = shaped
+            .runs
+            .iter()
+            .map(|run| cells_of(run, line, &mut has_base))
+            .collect();
+        let trailing: Vec<Cell> = shaped
+            .trailing
+            .iter()
+            .map(|(start, width)| Cell::of(line, *start, *width))
+            .collect();
+        let cells: Vec<&Cell> = run_cells
+            .iter()
+            .flatten()
+            .flatten()
+            .chain(&trailing)
+            .collect();
+        let mut steps = steps_of(&cells, &cursor, spec).into_iter();
         let mut base = None;
-        for run in &shaped.runs {
-            blobs.extend(place_run(run, &mut placer, &cursor, &mut base));
+        for (run, cells) in shaped.runs.iter().zip(&run_cells) {
+            blobs.extend(place_run(
+                run,
+                cells,
+                &mut placer,
+                &cursor,
+                &mut base,
+                &mut steps,
+            ));
         }
-        for (start, width) in shaped.trailing {
-            let character = line[start..].chars().next();
-            let index = cursor.index_of(start);
-            placer.place(width, character.is_some_and(is_sideways), index);
+        for cell in &trailing {
+            place_cell(&mut placer, cell, &cursor, &mut steps);
         }
-        line_start += utf16_len(line);
-        placer.end_line(line_start);
-        line_start += 1;
+        placer.end_line(cursor.index_of(line.len()));
+        split_by_characters(
+            &mut placer.geometry.cells,
+            first_cell,
+            cursor.character_starts(),
+        );
     }
     (blobs, placer.geometry)
-}
-
-fn utf16_len(text: &str) -> usize {
-    text.encode_utf16().count()
-}
-
-fn paint_blobs(canvas: &Canvas, blobs: &[TextBlob], origin: Point, paint: &Paint) {
-    for blob in blobs {
-        canvas.draw_text_blob(blob, origin, paint);
-    }
-}
-
-fn fill_paint(color: skia_safe::Color) -> Paint {
-    let mut paint = Paint::default();
-    paint.set_anti_alias(true);
-    paint.set_color(color);
-    paint
-}
-
-pub(crate) fn paint(canvas: &Canvas, blobs: &[TextBlob], origin: Point, spec: &TextSpec) {
-    if let Some(shadow) = spec.shadow {
-        let mut paint = fill_paint(shadow.color);
-        paint.set_mask_filter(MaskFilter::blur(
-            BlurStyle::Normal,
-            shadow.blur_sigma,
-            false,
-        ));
-        paint_blobs(canvas, blobs, origin + Point::from(shadow.offset), &paint);
-    }
-    paint_blobs(canvas, blobs, origin, &fill_paint(spec.color));
 }

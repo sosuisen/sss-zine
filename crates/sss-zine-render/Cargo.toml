@@ -12,7 +12,8 @@ repository.workspace = true
 # Do not test this crate alone with it. Freya has no prebuilt Skia with only this feature.
 gpu = ["freya-skia-safe/ganesh"]
 # Counts how many times the SVG of a drawing object is read and its bitmap is drawn,
-# and gives the counts to the tests of the screen. The app is built without it.
+# and gives the counts to the tests of the screen. It also lets a test lay out a text with
+# only the font that the test gives. The app is built without it.
 testing = []
 
 [dependencies]
@@ -21,8 +22,12 @@ testing = []
 # without a GPU, and this crate builds alone without compiling Skia.
 freya-skia-safe = { version = "0.104.0", features = ["textlayout", "svg", "webp"] }
 sss-zine-document = { path = "../sss-zine-document" }
+# Finds where one character ends for the caret, as the text editor of Freya does.
+unicode-segmentation = "1.12.0"
 
 [dev-dependencies]
+# The tests lay out their texts with the font in tests/fonts (ADR 022).
+sss-zine-render = { path = ".", features = ["testing"] }
 # The tests make the PNG files of their images with it.
 image = { version = "0.25.10", default-features = false, features = ["png"] }
 # The tests write their save files into a folder that is removed at the end.

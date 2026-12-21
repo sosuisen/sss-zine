@@ -3,10 +3,14 @@ use std::{io::Cursor, path::PathBuf};
 use image::{ImageFormat, Rgba, RgbaImage};
 use skia_safe::{Color, Surface, surfaces};
 use sss_zine_document::{
-    DecodedImage, DrawingObject, Frame, ImageObject, Object, ObjectId, RgbColor, Sheet, SheetSize,
-    TextObject, WritingMode,
+    DecodedImage, DrawingObject, Frame, ImageObject, LetterSpacing, Object, ObjectId, RgbColor,
+    Sheet, SheetSize, TextAlign, TextObject, WritingMode,
 };
-use sss_zine_render::{Resources, draw_object, draw_sheet};
+use sss_zine_render::{Caret, Resources, draw_object, draw_sheet};
+
+pub(super) type Edges = (f32, f32, f32, f32);
+pub(super) type Ends = (usize, usize);
+pub(super) type Span = (f32, f32);
 
 pub(super) const WHITE: [u8; 3] = [255, 255, 255];
 pub(super) const RED: [u8; 3] = [255, 0, 0];
@@ -186,4 +190,102 @@ pub(super) fn sheet_of(width: u32, height: u32, objects: Vec<Object>) -> Sheet {
         RgbColor::WHITE,
         None,
     )
+}
+
+pub(super) fn test_font_resources() -> Resources {
+    Resources::with_only_font(include_bytes!("../fonts/SSSZineTest-Regular.ttf"))
+}
+
+pub(super) fn text_in(width: i64, text: &str) -> TextObject {
+    text_object(
+        1,
+        Frame::whole(0, 0, width, 100),
+        20,
+        WritingMode::HorizontalTb,
+        text,
+    )
+}
+
+pub(super) fn column_in(height: i64, text: &str) -> TextObject {
+    text_object(
+        1,
+        Frame::whole(0, 0, 200, height),
+        20,
+        WritingMode::VerticalRl,
+        text,
+    )
+}
+
+pub(super) fn formatted(mut text: TextObject, align: TextAlign, spacing: i32) -> TextObject {
+    let mut format = text.format();
+    format.align = align;
+    format.letter_spacing = LetterSpacing::new(spacing).unwrap();
+    text.set_format(format);
+    text
+}
+
+pub(super) fn aligned(text: TextObject, align: TextAlign) -> TextObject {
+    formatted(text, align, 0)
+}
+
+pub(super) fn boxes_of(object: &TextObject) -> Vec<Edges> {
+    let end = object.text().encode_utf16().count();
+    test_font_resources()
+        .text_layout(object, 1.)
+        .geometry()
+        .cell_boxes((0, end))
+}
+
+pub(super) fn lines_of(object: &TextObject) -> Vec<Ends> {
+    let resources = test_font_resources();
+    let layout = resources.text_layout(object, 1.);
+    let geometry = layout.geometry();
+    (0..geometry.line_count())
+        .map(|line| geometry.line_ends(line))
+        .collect()
+}
+
+pub(super) fn lines_and_spans(object: &TextObject) -> (Vec<Ends>, Vec<Span>) {
+    let is_vertical = object.writing_mode() == WritingMode::VerticalRl;
+    let spans = boxes_of(object)
+        .iter()
+        .map(|edges| {
+            if is_vertical {
+                (edges.1, edges.3)
+            } else {
+                (edges.0, edges.2)
+            }
+        })
+        .collect();
+    (lines_of(object), spans)
+}
+
+pub(super) fn carets_at(object: &TextObject, points: &[(f32, f32)]) -> Vec<Caret> {
+    let resources = test_font_resources();
+    let layout = resources.text_layout(object, 1.);
+    points
+        .iter()
+        .map(|point| layout.geometry().index_at(*point))
+        .collect()
+}
+
+fn is_close(actual: f32, expected: f32) -> bool {
+    (actual - expected).abs() < 0.01
+}
+
+pub(super) fn assert_spans(actual: &[Span], expected: &[Span]) {
+    let is_same = actual.len() == expected.len()
+        && actual
+            .iter()
+            .zip(expected)
+            .all(|(a, b)| is_close(a.0, b.0) && is_close(a.1, b.1));
+    assert!(is_same, "{actual:?}, expected {expected:?}");
+}
+
+pub(super) fn assert_edges(actual: &[Edges], expected: &[Edges]) {
+    let is_same = actual.len() == expected.len()
+        && actual.iter().zip(expected).all(|(a, b)| {
+            is_close(a.0, b.0) && is_close(a.1, b.1) && is_close(a.2, b.2) && is_close(a.3, b.3)
+        });
+    assert!(is_same, "{actual:?}, expected {expected:?}");
 }
