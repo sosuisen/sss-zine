@@ -254,7 +254,12 @@ impl TextEditing {
     }
 
     pub(crate) fn press(&self, id: ObjectId, location: (f32, f32)) {
-        if !self.follows(id) || !self.is_laid_out(id) {
+        if !self.follows(id) {
+            return;
+        }
+        if !self.is_laid_out(id) {
+            let mut waiting_caret = self.waiting_caret;
+            waiting_caret.set(Some((id, location)));
             return;
         }
         let mut editable = self.editable;
