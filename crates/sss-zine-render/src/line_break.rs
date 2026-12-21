@@ -415,7 +415,7 @@ fn word_extent(units: &[Unit], word: usize) -> f32 {
         if after == end || !units.get(after).is_some_and(|unit| unit.sticks_before) {
             break;
         }
-        end = after + 1;
+        end = after;
     }
     units[word..end].iter().map(|unit| unit.extent).sum()
 }
