@@ -40,9 +40,9 @@ pub struct Resources {
 impl Resources {
     /// Makes resources that find the fonts of this machine.
     ///
-    /// The fallback font families are those that Freya uses on this OS, so a text looks the
-    /// same as in a text field of Freya. They are used for the characters that the font of a
-    /// text object does not have, and for a text object without a font.
+    /// The fallback font families are those that Freya uses on this OS, so a text object
+    /// without a font looks like the texts of the panels. They are used for the characters
+    /// that the font of a text object does not have, and for a text object without a font.
     pub fn with_system_fonts() -> Self {
         let mut fonts = FontCollection::new();
         fonts.set_default_font_manager(FontMgr::default(), None);
