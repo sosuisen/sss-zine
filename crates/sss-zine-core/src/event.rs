@@ -75,6 +75,13 @@ pub enum Event {
     /// The model asks for the content of the file with
     /// [`FileEffect::ReadBackgroundImage`](crate::FileEffect::ReadBackgroundImage).
     BackgroundImagePathChosen(PathBuf),
+    /// The artist dropped files on the row of the sheet, in the object panel.
+    ///
+    /// The model asks for the content of one file with
+    /// [`FileEffect::ReadBackgroundImage`](crate::FileEffect::ReadBackgroundImage), and waits
+    /// for it. See
+    /// [`Model::is_asking_background_image`](crate::Model::is_asking_background_image).
+    BackgroundImageDropped(Vec<PathBuf>),
     /// The artist closed the dialog of the OS without an image for the background.
     ///
     /// Nothing changes.
