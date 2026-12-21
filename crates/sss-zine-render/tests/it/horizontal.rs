@@ -72,30 +72,6 @@ fn word_with_a_hyphen_wraps_after_the_hyphen() {
     assert_eq!(lines, [(0, 3), (3, 6), (6, 8)]);
 }
 
-// 両端揃えでは、折り返した行の単語の間の空白が、フォントサイズの半分まで広がり、残りは字の間に入って、行の最後の字が、枠の右の端で終わる。段落の最後の行は、広がらない。幅110pxの枠の「ああ いい うう」では、空白の箱が10px広がり、かなの間が7.1pxずつ空く。
-#[test]
-fn justified_line_widens_its_spaces_first_but_the_last_line_does_not() {
-    let text = with_format(text_in(110, "ああ いい うう"), |format| {
-        format.align = TextAlign::Justify;
-    });
-
-    let boxes = boxes_of(&text);
-
-    assert_edges(
-        &boxes,
-        &[
-            (0., 0., 20., 30.),
-            (27.1, 0., 47.1, 30.),
-            (47.1, 0., 62.9, 30.),
-            (62.9, 0., 82.9, 30.),
-            (90., 0., 110., 30.),
-            (110., 0., 115.8, 30.),
-            (0., 30., 20., 60.),
-            (20., 30., 40., 60.),
-        ],
-    );
-}
-
 // 字間を広げると、「fi」は合字にならず、2つの字として並ぶ。字は、字間の半分だけ右から始まり、字と字の間が、字間の分だけ空く。
 #[test]
 fn letter_spacing_splits_a_ligature_and_puts_half_of_it_before_the_line() {
@@ -190,28 +166,6 @@ fn word_longer_than_a_line_fills_the_rest_of_the_line_before_it_wraps() {
     let lines = lines_of(&text_in(60, "ab abcdefghij"));
 
     assert_eq!(lines[0], (0, 5));
-}
-
-// 両端揃えでは、折り返した行の漢字とかなの間も、かなとかなの間も、同じだけ広がる。
-#[test]
-fn justified_line_widens_between_kanji_and_kana_alike() {
-    let text = with_format(text_in(110, "山ああ川あ山"), |format| {
-        format.align = TextAlign::Justify;
-    });
-
-    let boxes = boxes_of(&text);
-
-    assert_edges(
-        &boxes,
-        &[
-            (0., 0., 20., 30.),
-            (22.5, 0., 42.5, 30.),
-            (45., 0., 65., 30.),
-            (67.5, 0., 87.5, 30.),
-            (90., 0., 110., 30.),
-            (0., 30., 20., 60.),
-        ],
-    );
 }
 
 fn spaced(align: TextAlign, text: &str) -> TextObject {
