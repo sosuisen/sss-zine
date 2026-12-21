@@ -85,3 +85,15 @@ fn dropping_panics_before_the_sheet_is_made() {
         "sample.png",
     )]));
 }
+
+// 背景画像のファイルを尋ねている間に、台紙の行へのドロップが届くと、panicする。
+#[test]
+#[should_panic(expected = "contract")]
+fn dropping_panics_while_asking() {
+    let mut model = model_with_sheet();
+    model.handle(Event::BackgroundImagePressed);
+
+    model.handle(Event::BackgroundImageDropped(vec![PathBuf::from(
+        "sample.png",
+    )]));
+}
