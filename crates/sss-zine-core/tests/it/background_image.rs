@@ -95,7 +95,7 @@ fn cancelled_file_dialog_changes_nothing() {
     model.handle(Event::BackgroundImagePressed);
 }
 
-// PNGとJPEGのファイルの中身が届くと、背景画像はまだ台紙に入らず、置き方を選ぶのを待つ。
+// PNGとJPEGのファイルの中身が届くと、背景画像はまだ台紙に入らず、置き方を選ぶのを待つ。BMP、GIF、WebPは、image_formats.rsで確かめる。
 #[test]
 fn read_file_waits_for_the_choice_of_the_placement() {
     for (format, name) in [
@@ -122,7 +122,7 @@ fn read_file_waits_for_the_choice_of_the_placement() {
     }
 }
 
-// 読めなかったファイルと、PNGでもJPEGでもないファイルが届くと、背景画像は前のままで、失敗が残る。
+// 読めなかったファイルと、置ける形式（PNG、JPEG、BMP、GIF、WebP）でないファイルが届くと、背景画像は前のままで、失敗が残る。
 #[test]
 fn unreadable_file_keeps_the_background_image_and_leaves_a_failure() {
     for bytes in [None, Some(b"not an image".to_vec())] {

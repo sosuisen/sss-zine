@@ -3,10 +3,16 @@ use sss_zine_document::DecodedImage;
 
 use super::support::encoded;
 
-// PNGとJPEGのファイルの先頭は、画像の先頭である。先頭の16バイトで確かめる。
+// PNG、JPEG、BMP、GIF、WebPのファイルの先頭は、置ける画像の先頭である。先頭の16バイトで確かめる。
 #[test]
-fn heads_of_png_and_jpeg_files_are_heads_of_images() {
-    for format in [ImageFormat::Png, ImageFormat::Jpeg] {
+fn heads_of_placeable_image_files_are_heads_of_images() {
+    for format in [
+        ImageFormat::Png,
+        ImageFormat::Jpeg,
+        ImageFormat::Bmp,
+        ImageFormat::Gif,
+        ImageFormat::WebP,
+    ] {
         let bytes = encoded(RgbImage::new(4, 3), format);
 
         assert!(DecodedImage::is_head_of_image(&bytes[..16]), "{format:?}");
