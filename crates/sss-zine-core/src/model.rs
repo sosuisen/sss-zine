@@ -97,7 +97,7 @@ pub struct Model {
     open_failure: Option<OpenFailure>,
     font_families: Option<Vec<String>>,
     missing_fonts: Vec<String>,
-    is_asking_background_image: bool,
+    awaited_background_image: Option<BackgroundImageSource>,
     pending_background_image: Option<BackgroundImage>,
     has_background_image_failed: bool,
     pending_call: Option<PendingCall>,
@@ -105,6 +105,12 @@ pub struct Model {
     add_drawing_failure: Option<AddDrawingFailure>,
     drawing_panel: Option<DrawingPanel>,
     has_drawing_functions_folder_failed: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum BackgroundImageSource {
+    Dialog,
+    Drop,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -157,7 +163,7 @@ impl Model {
             open_failure: None,
             font_families: None,
             missing_fonts: Vec::new(),
-            is_asking_background_image: false,
+            awaited_background_image: None,
             pending_background_image: None,
             has_background_image_failed: false,
             pending_call: None,
@@ -452,10 +458,11 @@ impl Model {
     /// Returns whether the model waits for the artist to choose a background image, or for
     /// its file to be read.
     ///
-    /// It is true from [`Event::BackgroundImagePressed`] until the file is read or the
-    /// artist cancels the dialog.
+    /// It is true from [`Event::BackgroundImagePressed`], and from one file of
+    /// [`Event::BackgroundImageDropped`], until the file is read or the artist cancels the
+    /// dialog.
     pub fn is_asking_background_image(&self) -> bool {
-        self.is_asking_background_image
+        self.awaited_background_image.is_some()
     }
 
     /// Returns the background image that waits for the choice of its placement.
@@ -467,10 +474,11 @@ impl Model {
         self.pending_background_image.as_ref()
     }
 
-    /// Returns whether the last file for the background image could not be used.
+    /// Returns whether the last file chosen for the background image could not be used.
     ///
     /// It is true from a file that could not be read, or is not PNG or JPEG, until the
-    /// next thing that the artist does.
+    /// next thing that the artist does. A file of [`Event::BackgroundImageDropped`] never
+    /// makes it true. Such a file makes it false when it is a PNG or JPEG file.
     pub fn has_background_image_failed(&self) -> bool {
         self.has_background_image_failed
     }
@@ -491,6 +499,7 @@ impl Model {
             Event::SheetSizeChanged(size) => return self.change_sheet_size(size),
             Event::BackgroundImagePressed => return self.ask_background_image(),
             Event::BackgroundImagePathChosen(path) => return self.read_background_image(path),
+            Event::BackgroundImageDropped(paths) => return self.drop_background_image(paths),
             Event::BackgroundImageCancelled => self.cancel_background_image(),
             Event::BackgroundImageRead { path, bytes } => self.background_image_read(path, bytes),
             Event::BackgroundImagePlaced(choice) => return self.place_background_image(choice),
@@ -567,47 +576,68 @@ impl Model {
         self.has_drawing_functions_folder_failed = false;
     }
 
+    fn is_choosing_background_image(&self) -> bool {
+        self.awaited_background_image.is_some() || self.pending_background_image.is_some()
+    }
+
     fn ask_background_image(&mut self) -> Vec<Effect> {
         assert!(
             self.sheet.is_some(),
             "contract: BackgroundImagePressed must not arrive before the sheet is made"
         );
         assert!(
-            !self.is_asking_background_image && self.pending_background_image.is_none(),
+            !self.is_choosing_background_image(),
             "contract: BackgroundImagePressed must not arrive while an image is being chosen"
         );
         self.artist_acted();
-        self.is_asking_background_image = true;
+        self.awaited_background_image = Some(BackgroundImageSource::Dialog);
         vec![Effect::Screen(ScreenEffect::AskBackgroundImagePath)]
     }
 
     fn read_background_image(&self, path: PathBuf) -> Vec<Effect> {
         assert!(
-            self.is_asking_background_image,
+            self.awaited_background_image.is_some(),
             "contract: BackgroundImagePathChosen must arrive after BackgroundImagePressed"
         );
         vec![Effect::File(FileEffect::ReadBackgroundImage { path })]
     }
 
+    fn drop_background_image(&mut self, paths: Vec<PathBuf>) -> Vec<Effect> {
+        assert!(
+            self.sheet.is_some(),
+            "contract: BackgroundImageDropped must not arrive before the sheet is made"
+        );
+        assert!(
+            !self.is_choosing_background_image(),
+            "contract: BackgroundImageDropped must not arrive while an image is being chosen"
+        );
+        let Ok([path]) = <[PathBuf; 1]>::try_from(paths) else {
+            return Vec::new();
+        };
+        self.awaited_background_image = Some(BackgroundImageSource::Drop);
+        vec![Effect::File(FileEffect::ReadBackgroundImage { path })]
+    }
+
     fn cancel_background_image(&mut self) {
         assert!(
-            self.is_asking_background_image,
+            self.awaited_background_image.take().is_some(),
             "contract: BackgroundImageCancelled must arrive after BackgroundImagePressed"
         );
-        self.is_asking_background_image = false;
     }
 
     fn background_image_read(&mut self, path: PathBuf, bytes: Option<Vec<u8>>) {
-        assert!(
-            self.is_asking_background_image,
-            "contract: BackgroundImageRead must arrive after BackgroundImagePressed"
+        let source = self.awaited_background_image.take().expect(
+            "contract: BackgroundImageRead must arrive while a background image is awaited",
         );
-        self.is_asking_background_image = false;
         self.pending_background_image = bytes
             .as_deref()
             .and_then(DecodedImage::decode)
             .map(|image| BackgroundImage::new(path, image));
-        self.has_background_image_failed = self.pending_background_image.is_none();
+        match (source, self.pending_background_image.is_some()) {
+            (BackgroundImageSource::Dialog, is_read) => self.has_background_image_failed = !is_read,
+            (BackgroundImageSource::Drop, true) => self.artist_acted(),
+            (BackgroundImageSource::Drop, false) => {}
+        }
     }
 
     fn place_background_image(&mut self, choice: BackgroundImageChoice) -> Vec<Effect> {

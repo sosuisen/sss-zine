@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use color_picker::ColorPanel;
 use freya::{i18n::t, prelude::*};
 use sss_zine_core::{Event as ModelEvent, Model};
@@ -8,6 +10,7 @@ use crate::{
     CONTROL_BORDER_COLOR, FileDialogs,
     icon_button::{Icon, IconButton},
     language::color_picker_texts,
+    object_panel::PanelState,
     objects::{ImageHandles, background_image_view, sheet_paper},
     rgb::rgb_of,
     send,
@@ -123,10 +126,13 @@ fn remove_background_image(
 const SHEET_THUMBNAIL_BOX: f32 = 60.;
 
 pub(crate) fn sheet_row(
-    mut is_settings: State<bool>,
+    panel: PanelState,
+    (store, dispatcher, dialogs): (State<Store>, State<Dispatcher>, State<FileDialogs>),
     sheet: &Sheet,
     handles: &ImageHandles,
 ) -> Rect {
+    let mut is_settings = panel.is_settings;
+    let is_file_over = panel.is_file_over;
     rect()
         .horizontal()
         .width(Size::fill())
@@ -134,12 +140,37 @@ pub(crate) fn sheet_row(
         .spacing(8.)
         .cross_align(Alignment::Center)
         .background((60, 60, 60))
+        .on_file_drop(move |event: Event<FileEventData>| {
+            event.stop_propagation();
+            drop_background_image(
+                is_file_over,
+                (store, dispatcher, dialogs),
+                event.file_paths.clone(),
+            );
+        })
         .child(sheet_thumbnail(sheet, handles))
         .child(label().text(t!("sheet")))
         .child(IconButton::new(Icon::Settings, t!("settings"), move |_| {
             is_settings.set(true);
         }))
         .child(sheet_size(sheet))
+}
+
+fn drop_background_image(
+    mut is_file_over: State<bool>,
+    (store, dispatcher, dialogs): (State<Store>, State<Dispatcher>, State<FileDialogs>),
+    paths: Vec<PathBuf>,
+) {
+    is_file_over.set(false);
+    let is_busy = is_choosing_background_image(store.peek().model());
+    if !is_busy {
+        send(
+            store,
+            dispatcher,
+            dialogs,
+            ModelEvent::BackgroundImageDropped(paths),
+        );
+    }
 }
 
 fn sheet_size(sheet: &Sheet) -> Rect {

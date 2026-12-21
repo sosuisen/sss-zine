@@ -33,6 +33,7 @@ pub(crate) struct PanelState {
     pub(crate) last_delete: State<Option<Instant>>,
     pub(crate) clock: State<Clock>,
     pub(crate) is_settings: State<bool>,
+    pub(crate) is_file_over: State<bool>,
     pub(crate) shape_menu: ShapeMenuState,
     pub(crate) options: ObjectOptions,
     pub(crate) list_fit: ListFit,
@@ -272,7 +273,12 @@ pub(crate) fn object_panel(
             rect()
                 .width(Size::fill())
                 .background((60, 60, 60))
-                .child(sheet_row(panel.is_settings, sheet, handles))
+                .child(sheet_row(
+                    panel,
+                    (store, dispatcher, dialogs),
+                    sheet,
+                    handles,
+                ))
                 .child(zoom_buttons(model.scale(), store, dispatcher, dialogs)),
         )
         .into_element()
