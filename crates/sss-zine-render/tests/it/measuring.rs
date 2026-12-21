@@ -22,7 +22,7 @@ use std::{
 
 use image::{Rgba, RgbaImage};
 use skia_safe::{Data, EncodedImageFormat, Image};
-use sss_zine_document::{Frame, Object, Sheet, WritingMode};
+use sss_zine_document::{DrawingObject, Frame, Object, Sheet, WritingMode};
 use sss_zine_render::{Resources, render_sheet_png};
 
 use super::support::{drawing_object, image_object, sheet_of, text_object};
@@ -155,7 +155,7 @@ fn export_cases(side: u32, counts: &[u64]) {
     for &count in counts.iter().filter(|count| **count > 0) {
         export(
             &sheet_of(side, side, drawings(count, side, Frames::HalfOutside)),
-            &format!("{count} drawings, half outside"),
+            &format!("{count} drawings, half of each side outside"),
         );
     }
     let count = counts
@@ -222,12 +222,38 @@ fn svg_of_length(length: usize, variant: usize) -> String {
     format!("{head}{padding}{tail}")
 }
 
-// 描画オブジェクトのSVGを比べて、描き直すかを決める処理（`Resources::prepare`）の時間を測る。SVGは最大1MiBで、描画オブジェクトは1、10、50個である。
+fn remade(object: &Object) -> Object {
+    let Object::Drawing(drawing) = object else {
+        unreachable!()
+    };
+    Object::Drawing(DrawingObject::new(
+        drawing.id(),
+        drawing.plugin().to_owned(),
+        drawing.plugin_version(),
+        Vec::new(),
+        drawing.svg().unwrap().to_owned(),
+        drawing.frame(),
+    ))
+}
+
+fn prepare_time(first: &Sheet, next: &Sheet) -> Duration {
+    let resources = Resources::with_system_fonts();
+    resources.prepare(first);
+    let start = Instant::now();
+    for _ in 0..100 {
+        resources.prepare(black_box(next));
+    }
+    start.elapsed() / 100
+}
+
+// 描画オブジェクトのSVGを比べて、描き直すかを決める処理（`Resources::prepare`）の時間を測る。SVGは最大1MiBで、描画オブジェクトは1、10、50個である。台紙を複製したときと、同じSVGの文字列から作り直したときを測る。
 #[test]
 #[ignore = "measures the comparison, and prints the numbers"]
 fn measure_svg_comparison() {
-    println!("| drawings | SVG KiB | prepare µs (mean of 100) |");
-    println!("|---|---|---|");
+    println!(
+        "| drawings | SVG KiB | prepare µs, copy of the sheet | prepare µs, sheet made again |"
+    );
+    println!("|---|---|---|---|");
     for count in [1_u64, 10, 50] {
         for kib in [1_usize, 64, 1023] {
             let objects: Vec<Object> = (1..=count)
@@ -239,18 +265,13 @@ fn measure_svg_comparison() {
                     )
                 })
                 .collect();
-            let sheet = sheet_of(1000, 1000, objects);
+            let sheet = sheet_of(1000, 1000, objects.clone());
             let copy = sheet.clone();
-            let resources = Resources::with_system_fonts();
-            resources.prepare(&sheet);
-            let start = Instant::now();
-            for _ in 0..100 {
-                resources.prepare(black_box(&copy));
-            }
-            let mean = start.elapsed() / 100;
+            let again = sheet_of(1000, 1000, objects.iter().map(remade).collect());
             println!(
-                "| {count} | {kib} | {:.1} |",
-                mean.as_secs_f64() * 1_000_000.
+                "| {count} | {kib} | {:.1} | {:.1} |",
+                prepare_time(&sheet, &copy).as_secs_f64() * 1_000_000.,
+                prepare_time(&sheet, &again).as_secs_f64() * 1_000_000.,
             );
         }
     }
