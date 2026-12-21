@@ -86,3 +86,15 @@ fn about_item_of_the_menu_bar_shows_the_name_and_version_before_the_sheet() {
 
     assert!(has_label(&runner, &name_and_version()));
 }
+
+// 「このアプリについて」のダイアログは、「OK」を押すと閉じる。
+#[test]
+fn ok_closes_the_about_dialog() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
+    open_about(&mut runner);
+
+    press_label(&mut runner, OK);
+
+    assert!(!has_label(&runner, COPYRIGHT));
+}
