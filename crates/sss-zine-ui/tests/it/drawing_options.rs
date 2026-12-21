@@ -821,7 +821,6 @@ fn bottom_item_of_a_long_choice_is_chosen_after_scrolling_the_list() {
 
 const SHORT_CHOICES: &[u8] =
     include_bytes!("../../../../drawing-function/drawing-function-host/tests/plugins/short.wasm");
-const DISPLAY_SCALES: [f32; 5] = [1., 1.25, 1.5, 1.75, 2.];
 const COMMON_AND_ODD_DISPLAY_SCALES: [f32; 11] =
     [1., 1.25, 1.5, 1.75, 2., 1.03, 1.04, 1.05, 1.12, 1.29, 1.78];
 const NEAR: f32 = 0.5;
@@ -892,29 +891,32 @@ fn choice_of_up_to_six_items_shows_every_row_without_scrolling_at_common_and_odd
     assert_eq!(with_scroll_bar, []);
 }
 
-// 項目が6つを超えるchoiceの一覧は、どの表示倍率でも、6行だけを見せ、スクロールバーを1つ持つ。一覧の中を送ると、いちばん下の項目が一覧の中に出る。
+// 項目が6つを超えるchoiceの一覧は、よくある表示倍率でも半端な表示倍率でも、6行だけを見せ、スクロールバーを1つ持つ。一覧の中をホイールで送りきると、いちばん下の行の下の端が、一覧の下の端に来る。
 #[test]
-fn choice_of_more_than_six_items_scrolls_with_one_scroll_bar_at_every_display_scale() {
-    for display_scale in DISPLAY_SCALES {
-        for (plugin, field, last) in [
-            (SHORT_CHOICES, "SEVEN", "NO-SIZE"),
-            (PROBE, LABELS[0], "UNKNOWN-INVALID"),
-        ] {
+fn choice_of_over_six_items_scrolls_to_the_end_of_its_last_row_at_common_and_odd_display_scales() {
+    let mut off_the_bottom = Vec::new();
+    for display_scale in COMMON_AND_ODD_DISPLAY_SCALES {
+        for (plugin, field) in [(SHORT_CHOICES, "SEVEN"), (PROBE, LABELS[0])] {
             let dir = TempDir::new().unwrap();
             let mut runner = with_plugin_at_display_scale(&dir, plugin, display_scale);
             let list = group_area(&runner, field).unwrap();
             let shown = rows_of(&runner, field)
                 .iter()
-                .filter(|row| inside(list, row.area))
+                .filter(|row| nearly_inside(list, row.area))
                 .count();
             assert_eq!(shown, SHOWN_ROWS, "{display_scale} {field}");
             assert_eq!(scroll_bars_of(&runner, field), 1, "{display_scale} {field}");
 
-            let row = send_list_to(&mut runner, field, last);
+            turn_wheel_over(&mut runner, list, -ROW_HEIGHT * MODES as f32);
 
-            assert!(row.is_some(), "{display_scale} {field} {list:?}");
+            let last = rows_of(&runner, field).last().unwrap().area;
+            let gap = last.bottom() - list.bottom();
+            if gap.abs() >= NEAR {
+                off_the_bottom.push((display_scale, field, gap));
+            }
         }
     }
+    assert_eq!(off_the_bottom, []);
 }
 
 const WIDE: &[u8] =
