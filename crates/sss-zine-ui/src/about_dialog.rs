@@ -1,10 +1,11 @@
 use freya::{i18n::t, prelude::*};
 use sss_zine_dispatcher::Store;
 
-use crate::{dialog_frame, is_dialog_escape, overlay};
+use crate::{Browser, dialog_frame, is_dialog_escape, overlay};
 
 const APP_URL: &str = "https://github.com/sosuisen/sss-zine/";
 const COPYRIGHT: &str = "(c) Hidekazu Kubota";
+const LINK_COLOR: (u8, u8, u8) = (0, 102, 204);
 
 #[derive(PartialEq)]
 pub(crate) struct AboutDialog {
@@ -16,11 +17,12 @@ impl Component for AboutDialog {
     fn render(&self) -> impl IntoElement {
         let store = self.store;
         let mut shown = self.shown;
+        let browser = use_hook(Browser::provided);
         let was_confirming = store.read().model().confirming_leave().is_some();
         overlay(
             dialog_frame()
                 .child(label().text(format!("sss-zine ver.{}", env!("CARGO_PKG_VERSION"))))
-                .child(label().text(APP_URL))
+                .child(link(APP_URL, browser))
                 .child(label().text(COPYRIGHT))
                 .child(
                     Button::new()
@@ -35,4 +37,16 @@ impl Component for AboutDialog {
             }
         })
     }
+}
+
+fn link(url: &'static str, browser: Browser) -> Rect {
+    rect()
+        .cursor(CursorIcon::Pointer)
+        .on_press(move |_| browser.open(url))
+        .child(
+            label()
+                .text(url)
+                .color(LINK_COLOR)
+                .text_decoration(TextDecoration::Underline),
+        )
 }
