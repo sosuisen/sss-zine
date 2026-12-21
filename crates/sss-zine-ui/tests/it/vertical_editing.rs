@@ -232,9 +232,9 @@ fn caret_of_a_vertical_text_is_three_pixels_thick_on_a_scaled_display() {
     assert!((thickness - 3.).abs() <= 0.25, "{thickness}");
 }
 
-// 画面の倍率が1.5で、台紙を75%で表示していても、変換中の字の線は、列の中心から半字ぶん右に、画面の3pxの太さで引かれる。
+// 画面の倍率が1.5で、台紙を75%で表示していても、変換中の字の線は、列の中心から半字ぶん右に、画面の1.5pxの太さで引かれる。
 #[test]
-fn composing_line_sits_right_of_its_cell_on_a_scaled_display() {
+fn composing_line_is_thin_and_sits_right_of_its_cell_on_a_scaled_display() {
     let (_dir, mut runner) = scaled_editing(EIGHT, upper_part_of_cell(first_column(), 1.));
     compose(&mut runner, "・");
     let picture = rendered(&mut runner);
@@ -246,8 +246,8 @@ fn composing_line_sits_right_of_its_cell_on_a_scaled_display() {
 
     let line = weighted_center(&picture, paper, from, (1, 0), (to.0 - from.0) as u32);
 
-    assert!((line.0 - 3.).abs() <= 0.25, "{line:?}");
-    assert!((line.1 - (edge + 1.5)).abs() <= 1., "{line:?} {edge}");
+    assert!((line.0 - 1.5).abs() <= 0.25, "{line:?}");
+    assert!((line.1 - (edge + 0.75)).abs() <= 1., "{line:?} {edge}");
 }
 
 fn paper_red(runner: &TestingRunner, picture: &RgbImage) -> f32 {
