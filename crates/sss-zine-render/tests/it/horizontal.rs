@@ -84,7 +84,7 @@ fn english_text_wraps_between_words() {
     assert_eq!(lines, [(0, 6), (6, 11)]);
 }
 
-// 右揃えの行は、行の末尾の空白を数えずに、右に寄る。字は、折り返しの幅（枠の幅より1px広い）の右の端で終わり、空白は、その外に出る。
+// 右揃えの行は、行の末尾の空白を数えずに、右に寄る。字は、枠の右の端で終わり、空白は、その外に出る。折り返すかどうかを決める幅は枠より1px広いが、揃えには使わない。
 #[test]
 fn right_aligned_line_ends_at_its_last_character_and_not_at_its_last_space() {
     let text = with_format(text_in(100, "あい "), |format| {
@@ -96,9 +96,9 @@ fn right_aligned_line_ends_at_its_last_character_and_not_at_its_last_space() {
     assert_boxes(
         &boxes,
         &[
-            (61., 0., 81., 30.),
-            (81., 0., 101., 30.),
-            (101., 0., 106.8, 30.),
+            (60., 0., 80., 30.),
+            (80., 0., 100., 30.),
+            (100., 0., 105.8, 30.),
         ],
     );
 }
@@ -111,7 +111,7 @@ fn word_with_a_hyphen_wraps_after_the_hyphen() {
     assert_eq!(lines, [(0, 3), (3, 6), (6, 8)]);
 }
 
-// 両端揃えでは、折り返した行の単語の間の空白が広がり、行の最後の字が、折り返しの幅の右の端で終わる。段落の最後の行は、広がらない。
+// 両端揃えでは、折り返した行の単語の間の空白が広がり、行の最後の字が、枠の右の端で終わる。段落の最後の行は、広がらない。
 #[test]
 fn justified_line_widens_its_spaces_but_the_last_line_does_not() {
     let text = with_format(text_in(110, "ああ いい うう"), |format| {
@@ -125,10 +125,10 @@ fn justified_line_widens_its_spaces_but_the_last_line_does_not() {
         &[
             (0., 0., 20., 30.),
             (20., 0., 40., 30.),
-            (65.2, 0., 71., 30.),
-            (71., 0., 91., 30.),
-            (91., 0., 111., 30.),
-            (111., 0., 116.8, 30.),
+            (64.2, 0., 70., 30.),
+            (70., 0., 90., 30.),
+            (90., 0., 110., 30.),
+            (110., 0., 115.8, 30.),
             (0., 30., 20., 60.),
             (20., 30., 40., 60.),
         ],
@@ -180,16 +180,16 @@ fn line_height_sets_the_distance_between_the_lines() {
     assert_boxes(&boxes_at(80), &[(0., 0., 20., 16.), (0., 16., 20., 32.)]);
 }
 
-// 中央揃えの行は、折り返しの幅（枠の幅より1px広い）の中央に寄る。
+// 中央揃えの行は、枠の幅の中央に寄る。
 #[test]
-fn centered_line_sits_in_the_middle_of_the_wrap_width() {
+fn centered_line_sits_in_the_middle_of_the_frame() {
     let text = with_format(text_in(100, "あい"), |format| {
         format.align = TextAlign::Center;
     });
 
     let boxes = boxes_of(&text);
 
-    assert_boxes(&boxes, &[(30.5, 0., 50.5, 30.), (50.5, 0., 70.5, 30.)]);
+    assert_boxes(&boxes, &[(30., 0., 50., 30.), (50., 0., 70., 30.)]);
 }
 
 // 倍率を2にすると、字の幅は2倍になる。行の高さは、倍率をかけたあとで整数に丸めるので、59pxになる。
@@ -244,10 +244,10 @@ fn justified_line_widens_also_before_and_after_a_kanji() {
         &boxes,
         &[
             (0., 0., 20., 30.),
-            (23.667, 0., 43.667, 30.),
-            (43.667, 0., 63.667, 30.),
-            (67.333, 0., 87.333, 30.),
-            (91., 0., 111., 30.),
+            (23.333, 0., 43.333, 30.),
+            (43.333, 0., 63.333, 30.),
+            (66.667, 0., 86.667, 30.),
+            (90., 0., 110., 30.),
             (0., 30., 20., 60.),
         ],
     );
@@ -265,15 +265,15 @@ fn spaced(align: TextAlign, text: &str) -> TextObject {
 fn centered_line_with_letter_spacing_has_the_same_room_on_both_sides() {
     let boxes = boxes_of(&spaced(TextAlign::Center, "あい"));
 
-    assert_boxes(&boxes, &[(29.5, 0., 49.5, 30.), (51.5, 0., 71.5, 30.)]);
+    assert_boxes(&boxes, &[(29., 0., 49., 30.), (51., 0., 71., 30.)]);
 }
 
-// 字間が2pxの右揃えの行は、最後の字のあとに字間の半分の1pxを空けて、折り返しの幅の右の端で終わる。
+// 字間が2pxの右揃えの行は、最後の字のあとに字間の半分の1pxを空けて、枠の右の端で終わる。
 #[test]
 fn right_aligned_line_with_letter_spacing_keeps_half_of_it_after_its_last_character() {
     let boxes = boxes_of(&spaced(TextAlign::Right, "あい"));
 
-    assert_boxes(&boxes, &[(58., 0., 78., 30.), (80., 0., 100., 30.)]);
+    assert_boxes(&boxes, &[(57., 0., 77., 30.), (79., 0., 99., 30.)]);
 }
 
 // URLのような、「/」でつないだ単語は、「/」のあとで折り返す。

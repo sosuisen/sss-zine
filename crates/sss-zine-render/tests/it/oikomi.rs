@@ -41,7 +41,7 @@ fn assert_spans(actual: &[Span], expected: &[Span]) {
     assert!(is_same, "{actual:?}, expected {expected:?}");
 }
 
-// 行の頭に来るはずの「。」は、その後ろ半分の空きを落とせば行に入るときは、行の末尾に残る（追い込み）。幅90pxの枠（折り返しの幅は91px）では、「。」の枠は80pxから91pxまでになり、ほかの字は動かない。
+// 行の頭に来るはずの「。」は、その後ろ半分の空きを落とせば行に入るときは、行の末尾に残る（追い込み）。幅90pxの枠では、「。」の枠は80pxから90pxまでになり、ほかの字は動かない。
 #[test]
 fn full_stop_stays_at_the_end_of_the_line_when_dropping_its_blank_makes_it_fit() {
     let (lines, spans) = lines_and_boxes(&text_in(90, "あ、ああ。あ"));
@@ -54,7 +54,7 @@ fn full_stop_stays_at_the_end_of_the_line_when_dropping_its_blank_makes_it_fit()
             (20., 40.),
             (40., 60.),
             (60., 80.),
-            (80., 91.),
+            (80., 90.),
             (0., 20.),
         ],
     );
