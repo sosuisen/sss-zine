@@ -9,7 +9,7 @@ fn justified(text: TextObject) -> TextObject {
     aligned(text, TextAlign::Justify)
 }
 
-// 追い出しで短くなった行は、左揃え、中央揃え、右揃えでは広げない。短いまま、ほかの行と同じに揃える。両端揃えでは、字の間を同じだけ広げて、行の最後の字が枠の右の端で終わる。幅85pxの枠の「ああああっあ」の1行目は、60pxである。
+// 追い出しで短くなった行は、左揃え、中央揃え、右揃えでは広げない。短いまま、ほかの行と同じに揃える。均等配置では、字の間を同じだけ広げて、行の最後の字が枠の右の端で終わる。幅85pxの枠の「ああああっあ」の1行目は、60pxである。
 #[test]
 fn line_shortened_by_pushing_out_stays_short_unless_the_text_is_justified() {
     let first_line = |align| {
@@ -36,7 +36,7 @@ fn line_shortened_by_pushing_out_stays_short_unless_the_text_is_justified() {
     );
 }
 
-// 両端揃えでは、禁則に当たらない所で折り返した行も、かなとかなの間を広げて、枠の右の端で終わる。段落の最後の行は、広げない。幅70pxの枠の「あああああ」では、1行目の3字の間が5pxずつ空く。
+// 均等配置では、禁則に当たらない所で折り返した行も、かなとかなの間を広げて、枠の右の端で終わる。段落の最後の行は、広げない。幅70pxの枠の「あああああ」では、1行目の3字の間が5pxずつ空く。
 #[test]
 fn justified_line_widens_between_kana_but_the_last_line_does_not() {
     let (lines, spans) = lines_and_spans(&justified(text_in(70, "あああああ")));
@@ -48,7 +48,7 @@ fn justified_line_widens_between_kana_but_the_last_line_does_not() {
     );
 }
 
-// 両端揃えでも、改行で終わる行は、広げない。
+// 均等配置でも、改行で終わる行は、広げない。
 #[test]
 fn justified_line_that_ends_with_a_line_break_is_not_widened() {
     let (lines, spans) = lines_and_spans(&justified(text_in(70, "ああ\nあああああ")));
@@ -131,7 +131,7 @@ fn word_spaces_take_everything_when_no_other_gap_may_open() {
     );
 }
 
-// 広げられる所のない行は、両端揃えでも短いままである。幅100pxの枠の「bb aaaaaaっあ」では、1行目の「bb」は動かない。
+// 広げられる所のない行は、均等配置でも短いままである。幅100pxの枠の「bb aaaaaaっあ」では、1行目の「bb」は動かない。
 #[test]
 fn line_of_one_word_stays_short() {
     let (lines, spans) = lines_and_spans(&justified(text_in(100, "bb aaaaaaっあ")));
@@ -156,7 +156,7 @@ fn caret_and_selection_follow_the_widened_characters() {
     assert!((boxes[0].2 - 85.).abs() < 0.01, "{boxes:?}");
 }
 
-// 縦書きの揃えは、列の向きに効く。高さ100pxの枠の3字の列は、左揃えで上から、中央揃えで枠の高さの中央に、右揃えで下の端に並ぶ。両端揃えの最後の列は、上から並ぶ。
+// 縦書きの揃えは、列の向きに効く。高さ100pxの枠の3字の列は、左揃えで上から、中央揃えで枠の高さの中央に、右揃えで下の端に並ぶ。均等配置の最後の列は、上から並ぶ。
 #[test]
 fn alignment_of_a_vertical_text_works_along_the_column() {
     let column = |align| lines_and_spans(&aligned(column_in(100, "あああ"), align)).1;
@@ -179,7 +179,7 @@ fn alignment_of_a_vertical_text_works_along_the_column() {
     );
 }
 
-// 縦書きの両端揃えでは、折り返した列の字の間を広げて、列の最後の字が枠の下の端で終わる。最後の列と、改行で終わる列は、広げない。
+// 縦書きの均等配置では、折り返した列の字の間を広げて、列の最後の字が枠の下の端で終わる。最後の列と、改行で終わる列は、広げない。
 #[test]
 fn justified_column_is_widened_but_the_last_column_and_a_column_before_a_line_break_are_not() {
     let (columns, spans) = lines_and_spans(&justified(column_in(70, "あああああ")));
@@ -193,7 +193,7 @@ fn justified_column_is_widened_but_the_last_column_and_a_column_before_a_line_br
     assert_spans(&broken[..2], &[(0., 20.), (20., 40.)]);
 }
 
-// 縦書きでも、追い出しで短くなった列は、両端揃えのときだけ広げる。高さ85pxの枠の「ああああっあ」の1列目は、左揃えで上から60pxまで、右揃えで下の端まで、両端揃えで上から下までに並ぶ。
+// 縦書きでも、追い出しで短くなった列は、均等配置のときだけ広げる。高さ85pxの枠の「ああああっあ」の1列目は、左揃えで上から60pxまで、右揃えで下の端まで、均等配置で上から下までに並ぶ。
 #[test]
 fn column_shortened_by_pushing_out_stays_short_unless_the_text_is_justified() {
     let first_column = |align| {
@@ -216,7 +216,7 @@ fn column_shortened_by_pushing_out_stays_short_unless_the_text_is_justified() {
     );
 }
 
-// 縦書きの両端揃えでも、開くかっこは次の字から離れず、長音の前は開く。英字の単語の中は広がらず、単語の間の空白が先に広がる。ほかに広げる所がなければ、空白が残りをすべて取る。
+// 縦書きの均等配置でも、開くかっこは次の字から離れず、長音の前は開く。英字の単語の中は広がらず、単語の間の空白が先に広がる。ほかに広げる所がなければ、空白が残りをすべて取る。
 #[test]
 fn justified_column_keeps_marks_and_words_together() {
     let (_, marks) = lines_and_spans(&justified(column_in(105, "あ「かーあっあ")));
@@ -282,7 +282,7 @@ fn caret_of_an_empty_column_follows_the_alignment() {
     assert!((bar_top(TextAlign::Right) - 100.).abs() < 0.01);
 }
 
-// 両端揃えで広げた空白では、単語のあとのキャレットは単語のすぐあとに立ち、空白のあとのキャレットは次の単語のすぐ前に立つ。空白の選択の四角は、広げた空白の全体を覆う。縦書きでも同じである。
+// 均等配置で広げた空白では、単語のあとのキャレットは単語のすぐあとに立ち、空白のあとのキャレットは次の単語のすぐ前に立つ。空白の選択の四角は、広げた空白の全体を覆う。縦書きでも同じである。
 #[test]
 fn caret_stands_right_after_a_word_and_the_selection_covers_the_widened_space() {
     for text in [text_in(70, "aa bb cc dd"), column_in(70, "aa bb cc dd")] {
@@ -389,4 +389,22 @@ fn column_justified_on_all_lines_widens_the_last_column_too() {
         &[(0., 20.), (25., 45.), (50., 70.), (0., 20.), (50., 70.)],
     );
     assert_spans(&spans_of("ああ"), &[(0., 20.), (50., 70.)]);
+}
+
+// 全行を広げる両端揃えでは、英語の単語だけの最後の行も、単語の間の空白を広げて、枠の右の端で終わる。幅70pxの枠の「aa bb」では、空白が41.36px広がり、「bb」は枠の右の端で終わる。
+#[test]
+fn last_line_of_words_justified_on_all_lines_ends_at_the_right_edge() {
+    let (lines, spans) = lines_and_spans(&aligned(text_in(70, "aa bb"), TextAlign::JustifyAll));
+
+    assert_eq!(lines, [(0, 5)]);
+    assert_spans(
+        &spans,
+        &[
+            (0., 10.96),
+            (10.96, 21.92),
+            (21.92, 46.88),
+            (46.88, 58.44),
+            (58.44, 70.),
+        ],
+    );
 }

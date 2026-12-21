@@ -160,7 +160,7 @@ fn column_does_not_wrap_inside_a_grapheme_that_the_font_does_not_join() {
     assert_eq!(columns, [(0, 2), (2, 7)]);
 }
 
-// 両端揃えで広げるときも、フォントが1つの字形にまとめない書記素の中は、開けない。絵文字の箱は、広げない列のときと同じ長さである。
+// 均等配置で広げるときも、フォントが1つの字形にまとめない書記素の中は、開けない。絵文字の箱は、広げない列のときと同じ長さである。
 #[test]
 fn justified_column_opens_no_gap_inside_a_grapheme_that_the_font_does_not_join() {
     let sample = "あ\u{1F44D}\u{1F3FD}あああああ";

@@ -335,6 +335,28 @@ fn new_sheet_keeps_the_format_chosen_last() {
     assert_eq!(formats(&model), [(false, false, TextAlign::Justify)]);
 }
 
+// 設定のファイルの揃えは、`left`、`center`、`right`、`justify`、`justify-all`のどれでも読まれ、新しいテキストオブジェクトは、その揃えで始まる。
+#[test]
+fn each_align_in_the_settings_is_read() {
+    for align in [
+        TextAlign::Left,
+        TextAlign::Center,
+        TextAlign::Right,
+        TextAlign::Justify,
+        TextAlign::JustifyAll,
+    ] {
+        let settings = format!(
+            r#"{{"sheet_width": 640, "sheet_height": 480, "text_align": "{}"}}"#,
+            align.name()
+        );
+        let mut model = model_after_launch(&settings);
+
+        add_text(&mut model);
+
+        assert_eq!(formats(&model), [(false, false, align)]);
+    }
+}
+
 // 書式の項目がない前の版の設定のファイルでは、台紙のサイズは読まれ、新しいテキストオブジェクトは既定の書式で始まる。
 #[test]
 fn settings_without_a_format_give_the_default_format() {
@@ -432,6 +454,7 @@ fn format_is_read_from_its_entries() {
         ("center", TextAlign::Center),
         ("right", TextAlign::Right),
         ("justify", TextAlign::Justify),
+        ("justify-all", TextAlign::JustifyAll),
     ] {
         assert_eq!(
             format_read_from(("align", json!(name))),

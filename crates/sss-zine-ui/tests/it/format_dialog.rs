@@ -14,6 +14,7 @@ use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 use super::accessibility::duplicate_children;
 use super::escape::escape_down;
 use super::format_spacing::dialog_area;
+use super::language::{in_each_language, tr};
 use super::leaving::{press_answer, press_discard, press_new_sheet, press_open};
 use super::saving::{FakeDialog, press_save, show};
 use super::selection::click_item;
@@ -890,15 +891,25 @@ fn the_format_and_settings_dialogs_list_no_child_twice_in_either_order() {
     assert!(is_dialog_shown(&runner));
 }
 
-// 揃えの欄は、左から「左」「中央」「右」「均等配置」「両端揃え」の順に、1行に並び、ダイアログの中に収まる。どの欄の名前も折り返さず、欄の高さは同じである。
+// 揃えの欄は、左から「左」「中央」「右」「均等配置」「両端揃え」の順に、1行に並び、ダイアログの中に収まる。どの欄の名前も折り返さず、欄の高さは同じである。日本語でも英語でも同じである。
 #[test]
 fn five_alignment_controls_sit_in_one_row_inside_the_dialog() {
+    in_each_language(check_that_the_alignment_controls_sit_in_one_row);
+}
+
+fn check_that_the_alignment_controls_sit_in_one_row() {
     let dir = TempDir::new().unwrap();
     let runner = show_with_text(&dir, &FakeDialog::default());
 
     let dialog = dialog_area(&runner);
-    let areas =
-        [LEFT, CENTER, RIGHT, JUSTIFY, JUSTIFY_ALL].map(|name| choice(&runner, name).unwrap().area);
+    let areas = [
+        tr(LEFT, "Left"),
+        tr(CENTER, "Center"),
+        tr(RIGHT, "Right"),
+        tr(JUSTIFY, "Justify"),
+        tr(JUSTIFY_ALL, "Justify all"),
+    ]
+    .map(|name| choice(&runner, name).unwrap().area);
 
     for pair in areas.windows(2) {
         assert!(pair[0].right() <= pair[1].left, "{pair:?}");
