@@ -9,7 +9,7 @@ use freya_core::{
 };
 use skia_safe::{Color as SkColor, Paint, Point};
 use sss_zine_document::{ObjectId, TextObject};
-use sss_zine_render::{Caret, Geometry, Resources, TextLayout};
+use sss_zine_render::{Caret, Resources, TextLayout};
 
 type Edges = (f32, f32, f32, f32);
 
@@ -26,7 +26,7 @@ pub(crate) struct Marks {
 pub(crate) struct LaidOut {
     pub(crate) id: ObjectId,
     pub(crate) text: String,
-    pub(crate) geometry: Geometry,
+    pub(crate) layout: Rc<TextLayout>,
     pub(crate) scale_factor: f32,
 }
 
@@ -163,7 +163,7 @@ impl ElementExt for EditedText {
         *self.holder.borrow_mut() = Some(LaidOut {
             id: self.text.id(),
             text: self.text.text().to_owned(),
-            geometry: layout.geometry().clone(),
+            layout: layout.clone(),
             scale_factor,
         });
         let size = if layout.geometry().is_vertical() {
