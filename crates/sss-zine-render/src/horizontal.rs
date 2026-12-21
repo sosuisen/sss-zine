@@ -8,9 +8,7 @@ use sss_zine_document::TextAlign;
 
 use crate::{
     geometry::{Cell, Geometry, Line, split_by_characters},
-    line_break::{
-        Blank, Room, Stretch, Unit, blank_side, break_lines, breaks_between, is_kept_together,
-    },
+    line_break::{Blank, Room, Unit, blank_side, break_lines},
     shaping::{LineCursor, Shaped, hard_lines, shape_line},
     text::TextSpec,
 };
@@ -103,26 +101,12 @@ fn blank_of(piece: &Piece, line: &str, runs: &[Shaped]) -> Option<(Blank, f32)> 
 }
 
 fn unit_of(piece: &Piece, line: &str, runs: &[Shaped], spacing: f32) -> Unit {
-    let mut earlier = line[..piece.text.start].chars().rev();
-    let previous = earlier.next();
-    let before = earlier.next();
-    let next = line[piece.text.start..].chars().next();
-    let neighbors = previous.zip(next);
-    let breaks_before =
-        neighbors.is_some_and(|(previous, next)| breaks_between(before, previous, next));
-    Unit {
-        extent: piece.advance + spacing,
-        step: piece.advance + spacing,
-        is_space: piece.is_space,
-        breaks_before,
-        sticks_before: !breaks_before
-            && neighbors.is_some_and(|(previous, next)| {
-                !next.is_whitespace() && is_kept_together(previous, next)
-            }),
-        is_blank: piece.is_space,
-        blank: blank_of(piece, line, runs),
-        stretch: Stretch::between(previous, next),
-    }
+    Unit::new(
+        &line[..piece.text.start],
+        line[piece.text.start..].chars().next(),
+        (piece.advance + spacing, piece.is_space),
+        blank_of(piece, line, runs),
+    )
 }
 
 fn shown_count(pieces: &[Piece]) -> usize {
@@ -339,10 +323,7 @@ pub(crate) fn lay_out(
     collection: &FontCollection,
     fallback_families: &[String],
 ) -> (Vec<TextBlob>, Geometry) {
-    let mut style = spec.text_style(fallback_families);
-    if spec.letter_spacing > 0. {
-        style.add_font_feature("liga", 0);
-    }
+    let style = spec.text_style(fallback_families);
     let mut builder = Builder {
         spec,
         room: Room {

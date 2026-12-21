@@ -12,6 +12,35 @@ pub(crate) struct Unit {
     pub(crate) stretch: Stretch,
 }
 
+impl Unit {
+    pub(crate) fn new(
+        earlier: &str,
+        next: Option<char>,
+        (extent, is_space): (f32, bool),
+        blank: Option<(Blank, f32)>,
+    ) -> Self {
+        let mut earlier = earlier.chars().rev();
+        let previous = earlier.next();
+        let before = earlier.next();
+        let neighbors = previous.zip(next);
+        let breaks_before =
+            neighbors.is_some_and(|(previous, next)| breaks_between(before, previous, next));
+        Self {
+            extent,
+            step: extent,
+            is_space,
+            breaks_before,
+            sticks_before: !breaks_before
+                && neighbors.is_some_and(|(previous, next)| {
+                    !next.is_whitespace() && is_kept_together(previous, next)
+                }),
+            is_blank: is_space,
+            blank,
+            stretch: Stretch::between(previous, next),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Stretch {
     Closed,
@@ -20,14 +49,14 @@ pub(crate) enum Stretch {
 }
 
 impl Stretch {
-    pub(crate) fn between(previous: Option<char>, next: Option<char>) -> Self {
+    fn between(previous: Option<char>, next: Option<char>) -> Self {
         match previous.zip(next) {
             Some((previous, ' ')) if !previous.is_whitespace() => Self::WordSpace,
             Some((previous, next)) if previous.is_whitespace() || next.is_whitespace() => {
                 Self::Closed
             }
             Some((previous, next))
-                if !is_kept_together(previous, next)
+                if !is_attached(previous, next)
                     && (breaks_anywhere(previous) || breaks_anywhere(next)) =>
             {
                 Self::Open
@@ -261,7 +290,8 @@ const OPENING_MARKS: &str = "([{«‘“〈《「『【〔〖〘〚〝（［｛�
 const CLOSING_MARKS: &str = ")]}»’”〉》」』】〕〗〙〛〞〟）］｝｠｣";
 const PUNCTUATION_MARKS: &str = "!,.:;?、。，．：；？！｡､";
 const DOTS_AND_LEADERS: &str = "・･‥…";
-const SOUND_AND_REPEAT_MARKS: &str = "ー〜々〻ゝゞヽヾ゛゜";
+const SOUND_AND_REPEAT_MARKS: &str = "ー〜々〻ゝゞヽヾ";
+const VOICING_MARKS: &str = "゛゜";
 const SMALL_KANA: &str = "ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶ";
 const MARKS_AFTER_A_WORD: &str = "%％-\u{2010}\u{2013}/";
 const PLAIN_QUOTES: &str = "\"'";
@@ -272,6 +302,7 @@ fn is_kept_off_line_start(character: char) -> bool {
         PUNCTUATION_MARKS,
         DOTS_AND_LEADERS,
         SOUND_AND_REPEAT_MARKS,
+        VOICING_MARKS,
         SMALL_KANA,
         MARKS_AFTER_A_WORD,
         PLAIN_QUOTES,
@@ -298,13 +329,18 @@ pub(crate) fn blank_side(character: char) -> Option<Blank> {
     }
 }
 
-pub(crate) fn is_kept_together(previous: char, next: char) -> bool {
+fn is_kept_together(previous: char, next: char) -> bool {
     is_kept_off_line_end(previous) || is_kept_off_line_start(next)
+}
+
+fn is_attached(previous: char, next: char) -> bool {
+    let is_loose = SMALL_KANA.contains(next) || SOUND_AND_REPEAT_MARKS.contains(next);
+    is_kept_off_line_end(previous) || (is_kept_off_line_start(next) && !is_loose)
 }
 
 const BREAK_AFTER_IN_A_WORD: &str = "-\u{2010}\u{2013}/";
 
-pub(crate) fn breaks_between(before: Option<char>, previous: char, next: char) -> bool {
+fn breaks_between(before: Option<char>, previous: char, next: char) -> bool {
     if next.is_whitespace() {
         return false;
     }
