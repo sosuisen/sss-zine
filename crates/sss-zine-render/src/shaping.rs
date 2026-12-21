@@ -29,8 +29,8 @@ pub(crate) struct ShapedLine {
 
 fn advances_of(info: &VisitorInfo) -> (Vec<f32>, Vec<f32>) {
     let xs: Vec<f32> = info.positions().iter().map(|point| point.x).collect();
-    let first = xs.first().copied().unwrap_or(0.);
-    let ends = xs.iter().skip(1).copied().chain([first + info.advance_x()]);
+    let end = info.advance_x() - info.origin().x;
+    let ends = xs.iter().skip(1).copied().chain([end]);
     let advances = xs.iter().zip(ends).map(|(x, end)| end - x).collect();
     (xs, advances)
 }
