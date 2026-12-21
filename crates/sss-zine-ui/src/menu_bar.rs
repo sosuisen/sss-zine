@@ -6,7 +6,7 @@ use futures_util::StreamExt;
 use sss_zine_core::Language;
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::{FileDialogs, press_menu_item};
+use crate::{FileDialogs, app_dialogs::AppDialogs, press_menu_item};
 
 /// An item of the file menu, in the menu bar of the OS or in the window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -114,8 +114,7 @@ pub(crate) struct Screen {
     pub(crate) dialogs: State<FileDialogs>,
     pub(crate) creating: State<bool>,
     pub(crate) is_settings: State<bool>,
-    pub(crate) is_app_settings: State<bool>,
-    pub(crate) is_about: State<bool>,
+    pub(crate) app_dialogs: AppDialogs,
     pub(crate) asking_path: State<bool>,
 }
 
@@ -134,8 +133,7 @@ impl Screen {
             || !model.missing_fonts().is_empty()
             || *self.creating.peek()
             || *self.is_settings.peek()
-            || *self.is_app_settings.peek()
-            || *self.is_about.peek()
+            || self.app_dialogs.is_shown_now()
             || *self.asking_path.peek();
         (needs_sheet && model.sheet().is_none()) || (is_asking && command != MenuCommand::Quit)
     }
