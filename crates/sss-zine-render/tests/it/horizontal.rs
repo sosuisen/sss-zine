@@ -1,18 +1,6 @@
-use sss_zine_document::{
-    Frame, LetterSpacing, LineHeight, TextAlign, TextFormat, TextObject, WritingMode,
-};
+use sss_zine_document::{LetterSpacing, LineHeight, TextAlign, TextFormat, TextObject};
 
-use super::support::{test_font_resources, text_object};
-
-fn text_in(width: i64, text: &str) -> TextObject {
-    text_object(
-        1,
-        Frame::whole(0, 0, width, 100),
-        20,
-        WritingMode::HorizontalTb,
-        text,
-    )
-}
+use super::support::{assert_edges, boxes_of, lines_of, test_font_resources, text_in};
 
 fn with_format(mut text: TextObject, change: impl FnOnce(&mut TextFormat)) -> TextObject {
     let mut format = text.format();
@@ -32,30 +20,12 @@ fn line_of_the_test_font_is_30px_high_at_20px() {
     assert_eq!((one, two), (30., 60.));
 }
 
-type CellBox = (f32, f32, f32, f32);
-
-fn boxes_of(object: &TextObject) -> Vec<CellBox> {
-    let resources = test_font_resources();
-    let layout = resources.text_layout(object, 1.);
-    let end = object.text().encode_utf16().count();
-    layout.geometry().cell_boxes((0, end))
-}
-
-fn assert_boxes(actual: &[CellBox], expected: &[CellBox]) {
-    let is_near = |a: f32, b: f32| (a - b).abs() < 0.01;
-    let is_same = actual.len() == expected.len()
-        && actual.iter().zip(expected).all(|(a, b)| {
-            is_near(a.0, b.0) && is_near(a.1, b.1) && is_near(a.2, b.2) && is_near(a.3, b.3)
-        });
-    assert!(is_same, "{actual:?}, expected {expected:?}");
-}
-
 // 日本語の字は、字ごとに折り返す。幅60pxの枠に20pxの字を5つ入れると、3字と2字の2行になり、字の枠は、左から20pxずつ、行ごとに30pxずつ並ぶ。
 #[test]
 fn japanese_characters_wrap_one_by_one_and_have_boxes_of_their_advance() {
     let boxes = boxes_of(&text_in(60, "あいうえお"));
 
-    assert_boxes(
+    assert_edges(
         &boxes,
         &[
             (0., 0., 20., 30.),
@@ -65,15 +35,6 @@ fn japanese_characters_wrap_one_by_one_and_have_boxes_of_their_advance() {
             (20., 30., 40., 60.),
         ],
     );
-}
-
-fn lines_of(object: &TextObject) -> Vec<(usize, usize)> {
-    let resources = test_font_resources();
-    let layout = resources.text_layout(object, 1.);
-    let geometry = layout.geometry();
-    (0..geometry.line_count())
-        .map(|line| geometry.line_ends(line))
-        .collect()
 }
 
 // 英語の文字は、単語の間で折り返す。行に入りきらない単語は、丸ごと次の行に送られ、単語の前の空白は、前の行の末尾に残る。
@@ -93,7 +54,7 @@ fn right_aligned_line_ends_at_its_last_character_and_not_at_its_last_space() {
 
     let boxes = boxes_of(&text);
 
-    assert_boxes(
+    assert_edges(
         &boxes,
         &[
             (60., 0., 80., 30.),
@@ -120,7 +81,7 @@ fn justified_line_widens_its_spaces_first_but_the_last_line_does_not() {
 
     let boxes = boxes_of(&text);
 
-    assert_boxes(
+    assert_edges(
         &boxes,
         &[
             (0., 0., 20., 30.),
@@ -144,7 +105,7 @@ fn letter_spacing_splits_a_ligature_and_puts_half_of_it_before_the_line() {
 
     let boxes = boxes_of(&text);
 
-    assert_boxes(&boxes, &[(1., 0., 11.44, 30.), (13.44, 0., 19.58, 30.)]);
+    assert_edges(&boxes, &[(1., 0., 11.44, 30.), (13.44, 0., 19.58, 30.)]);
 }
 
 // 1行より長い単語は、前の行に1字しか入らないときは、次の行に送られたあと、単語の中で、行に入るだけの字ごとに折り返す。
@@ -176,8 +137,8 @@ fn line_height_sets_the_distance_between_the_lines() {
         }))
     };
 
-    assert_boxes(&boxes_at(200), &[(0., 0., 20., 40.), (0., 40., 20., 80.)]);
-    assert_boxes(&boxes_at(80), &[(0., 0., 20., 16.), (0., 16., 20., 32.)]);
+    assert_edges(&boxes_at(200), &[(0., 0., 20., 40.), (0., 40., 20., 80.)]);
+    assert_edges(&boxes_at(80), &[(0., 0., 20., 16.), (0., 16., 20., 32.)]);
 }
 
 // 中央揃えの行は、枠の幅の中央に寄る。
@@ -189,7 +150,7 @@ fn centered_line_sits_in_the_middle_of_the_frame() {
 
     let boxes = boxes_of(&text);
 
-    assert_boxes(&boxes, &[(30., 0., 50., 30.), (50., 0., 70., 30.)]);
+    assert_edges(&boxes, &[(30., 0., 50., 30.), (50., 0., 70., 30.)]);
 }
 
 // 倍率を2にすると、字の幅は2倍になる。行の高さは、倍率をかけたあとで整数に丸めるので、59pxになる。
@@ -200,7 +161,7 @@ fn layout_at_a_scale_rounds_the_line_height_after_scaling() {
     let layout = resources.text_layout(&text_in(100, "あい"), 2.);
     let boxes = layout.geometry().cell_boxes((0, 2));
 
-    assert_boxes(&boxes, &[(0., 0., 40., 59.), (40., 0., 80., 59.)]);
+    assert_edges(&boxes, &[(0., 0., 40., 59.), (40., 0., 80., 59.)]);
 }
 
 // 空白を含む日本語と英語の混ざった行では、日本語の字の間でも、英語の単語の前でも折り返す。
@@ -240,7 +201,7 @@ fn justified_line_widens_between_kanji_and_kana_alike() {
 
     let boxes = boxes_of(&text);
 
-    assert_boxes(
+    assert_edges(
         &boxes,
         &[
             (0., 0., 20., 30.),
@@ -265,7 +226,7 @@ fn spaced(align: TextAlign, text: &str) -> TextObject {
 fn centered_line_with_letter_spacing_has_the_same_room_on_both_sides() {
     let boxes = boxes_of(&spaced(TextAlign::Center, "あい"));
 
-    assert_boxes(&boxes, &[(29., 0., 49., 30.), (51., 0., 71., 30.)]);
+    assert_edges(&boxes, &[(29., 0., 49., 30.), (51., 0., 71., 30.)]);
 }
 
 // 字間が2pxの右揃えの行は、最後の字のあとに字間の半分の1pxを空けて、枠の右の端で終わる。
@@ -273,7 +234,7 @@ fn centered_line_with_letter_spacing_has_the_same_room_on_both_sides() {
 fn right_aligned_line_with_letter_spacing_keeps_half_of_it_after_its_last_character() {
     let boxes = boxes_of(&spaced(TextAlign::Right, "あい"));
 
-    assert_boxes(&boxes, &[(57., 0., 77., 30.), (79., 0., 99., 30.)]);
+    assert_edges(&boxes, &[(57., 0., 77., 30.), (79., 0., 99., 30.)]);
 }
 
 // URLのような、「/」でつないだ単語は、「/」のあとで折り返す。

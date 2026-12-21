@@ -1,72 +1,12 @@
-use sss_zine_document::{Frame, TextAlign, TextObject, WritingMode};
+use sss_zine_document::{TextAlign, TextObject};
 use sss_zine_render::Caret;
 
-use super::support::{test_font_resources, text_object};
-
-type Ends = (usize, usize);
-type Span = (f32, f32);
-
-fn text_in(width: i64, text: &str) -> TextObject {
-    text_object(
-        1,
-        Frame::whole(0, 0, width, 100),
-        20,
-        WritingMode::HorizontalTb,
-        text,
-    )
-}
-
-fn column_in(height: i64, text: &str) -> TextObject {
-    text_object(
-        1,
-        Frame::whole(0, 0, 200, height),
-        20,
-        WritingMode::VerticalRl,
-        text,
-    )
-}
-
-fn aligned(mut text: TextObject, align: TextAlign) -> TextObject {
-    let mut format = text.format();
-    format.align = align;
-    text.set_format(format);
-    text
-}
+use super::support::{
+    aligned, assert_spans, column_in, lines_and_spans, test_font_resources, text_in,
+};
 
 fn justified(text: TextObject) -> TextObject {
     aligned(text, TextAlign::Justify)
-}
-
-fn lines_and_spans(object: &TextObject) -> (Vec<Ends>, Vec<Span>) {
-    let resources = test_font_resources();
-    let layout = resources.text_layout(object, 1.);
-    let geometry = layout.geometry();
-    let lines = (0..geometry.line_count())
-        .map(|line| geometry.line_ends(line))
-        .collect();
-    let end = object.text().encode_utf16().count();
-    let spans = geometry
-        .cell_boxes((0, end))
-        .iter()
-        .map(|edges| {
-            if geometry.is_vertical() {
-                (edges.1, edges.3)
-            } else {
-                (edges.0, edges.2)
-            }
-        })
-        .collect();
-    (lines, spans)
-}
-
-fn assert_spans(actual: &[Span], expected: &[Span]) {
-    let is_near = |a: f32, b: f32| (a - b).abs() < 0.01;
-    let is_same = actual.len() == expected.len()
-        && actual
-            .iter()
-            .zip(expected)
-            .all(|(a, b)| is_near(a.0, b.0) && is_near(a.1, b.1));
-    assert!(is_same, "{actual:?}, expected {expected:?}");
 }
 
 // 追い出しで短くなった行は、左揃え、中央揃え、右揃えでは広げない。短いまま、ほかの行と同じに揃える。両端揃えでは、字の間を同じだけ広げて、行の最後の字が枠の右の端で終わる。幅85pxの枠の「ああああっあ」の1行目は、60pxである。

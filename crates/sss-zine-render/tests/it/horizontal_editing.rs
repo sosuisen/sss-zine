@@ -1,26 +1,9 @@
 use sss_zine_document::{Frame, TextAlign, TextObject, WritingMode};
 use sss_zine_render::Caret;
 
-use super::support::{test_font_resources, text_object};
-
-type Edges = (f32, f32, f32, f32);
-
-fn text_in(width: i64, text: &str) -> TextObject {
-    text_object(
-        1,
-        Frame::whole(0, 0, width, 100),
-        20,
-        WritingMode::HorizontalTb,
-        text,
-    )
-}
-
-fn aligned(mut text: TextObject, align: TextAlign) -> TextObject {
-    let mut format = text.format();
-    format.align = align;
-    text.set_format(format);
-    text
-}
+use super::support::{
+    Edges, aligned, assert_edges, carets_at, test_font_resources, text_in, text_object,
+};
 
 fn caret_bars(object: &TextObject, carets: &[Caret]) -> Vec<Edges> {
     let resources = test_font_resources();
@@ -30,15 +13,6 @@ fn caret_bars(object: &TextObject, carets: &[Caret]) -> Vec<Edges> {
         .iter()
         .map(|caret| geometry.caret_bar(*caret).unwrap())
         .collect()
-}
-
-fn assert_edges(actual: &[Edges], expected: &[Edges]) {
-    let is_near = |a: f32, b: f32| (a - b).abs() < 0.01;
-    let is_same = actual.len() == expected.len()
-        && actual.iter().zip(expected).all(|(a, b)| {
-            is_near(a.0, b.0) && is_near(a.1, b.1) && is_near(a.2, b.2) && is_near(a.3, b.3)
-        });
-    assert!(is_same, "{actual:?}, expected {expected:?}");
 }
 
 // 横書きのキャレットは、字の左の端に立ち、行の上の端から下の端までの高さを持つ。行の最後の字のあとでは、その字の右の端に立つ。改行のあとでは、次の行の左の端に立つ。
@@ -90,15 +64,6 @@ fn caret_of_an_empty_line_follows_the_alignment() {
             (0., 0., 0., 30.),
         ],
     );
-}
-
-fn carets_at(object: &TextObject, points: &[(f32, f32)]) -> Vec<Caret> {
-    let resources = test_font_resources();
-    let layout = resources.text_layout(object, 1.);
-    points
-        .iter()
-        .map(|point| layout.geometry().index_at(*point))
-        .collect()
 }
 
 fn upstream(index: usize) -> Caret {
