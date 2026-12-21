@@ -66,9 +66,11 @@ fn dark_pixels(picture: &RgbaImage) -> Vec<(u32, u32)> {
         .collect()
 }
 
-fn assert_only_a_caret_is_added(extra: &str) {
+const PUSHED_OUT: &str = "あいうえおかきくけっこさしすせそ";
+
+fn assert_only_a_caret_is_added(text: &str, extra: &str) {
     let dir = TempDir::new().unwrap();
-    let mut runner = opened(&dir, JAPANESE, extra);
+    let mut runner = opened(&dir, text, extra);
     let before = dark_pixels(&sheet_picture(&mut runner));
 
     click_item(&mut runner, 0);
@@ -88,12 +90,14 @@ fn assert_only_a_caret_is_added(extra: &str) {
     assert!(right - left <= 2, "{extra}: {left} {right}");
 }
 
-// 横書きのテキストを選んでも、字は1つも動かない。画面に増えるのは、キャレットだけである。枠のハンドルが重なる所は、比べない。キャレットが描かれないときも、失敗である。小さいかなや句読点が行の頭に来る文でも、文字の間隔を空けた中央揃えでも、両端揃えでも同じである。句読点の空きを詰めた行は、画面のテストではフォントを決められないので、描画のクレートのテストが、字の箱で確かめる。
+// 横書きのテキストを選んでも、字は1つも動かない。画面に増えるのは、キャレットだけである。枠のハンドルが重なる所は、比べない。キャレットが描かれないときも、失敗である。小さいかなや句読点が行の頭に来る文でも、文字の間隔を空けた中央揃えでも、両端揃えでも同じである。追い出しで短くなって、字の間を広げた行でも同じである。句読点の空きを詰めた行は、画面のテストではフォントを決められないので、描画のクレートのテストが、字の箱で確かめる。
 #[test]
 fn selecting_a_horizontal_text_moves_no_character() {
-    assert_only_a_caret_is_added("");
-    assert_only_a_caret_is_added(r#", "letter_spacing": 10, "align": "center""#);
-    assert_only_a_caret_is_added(r#", "align": "justify""#);
+    assert_only_a_caret_is_added(JAPANESE, "");
+    assert_only_a_caret_is_added(JAPANESE, r#", "letter_spacing": 10, "align": "center""#);
+    assert_only_a_caret_is_added(JAPANESE, r#", "align": "justify""#);
+    assert_only_a_caret_is_added(PUSHED_OUT, "");
+    assert_only_a_caret_is_added(PUSHED_OUT, r#", "align": "center""#);
 }
 
 fn editing(dir: &TempDir, text: &str) -> TestingRunner {
