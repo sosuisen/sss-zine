@@ -627,7 +627,7 @@ fn open_menu_away_from_the_items(runner: &mut TestingRunner, shown: &str) {
 
 fn marked_presets(runner: &TestingRunner) -> Vec<String> {
     let items: Vec<(Area, Fill)> = runner.find_many(|node, element| {
-        (element.accessibility().builder.role() == AccessibilityRole::MenuItem)
+        (element.accessibility().builder.role() == AccessibilityRole::ListBoxOption)
             .then(|| {
                 Rect::try_downcast(element).map(|rect| (area_of(&node), rect.style.background))
             })

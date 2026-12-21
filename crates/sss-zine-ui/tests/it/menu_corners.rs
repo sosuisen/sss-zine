@@ -129,7 +129,7 @@ fn file_menu_has_square_corners() {
     assert_square_menus(&mut runner, 1);
 }
 
-// 台紙サイズの規定値のプルダウンで、選ばれている項目の色は、角が丸くなく、行の左端と右端の隅まで付く。一覧の外枠の丸い角の内側には、その色は付かない。
+// 台紙サイズの規定値のプルダウンで、選ばれている項目の色は、角が丸くなく、行の左端と右端の隅まで付く。
 #[test]
 fn selected_preset_is_colored_to_the_corners_of_its_row() {
     let dir = TempDir::new().unwrap();
@@ -137,44 +137,24 @@ fn selected_preset_is_colored_to_the_corners_of_its_row() {
     let shown = label_area(&runner, |label| label == A4).expect("missing the preset menu");
     click(&mut runner, shown.center());
     hover(&mut runner, (1., 1.));
-    let rows: Vec<Area> = runner.find_many(|node, element| {
-        (element.accessibility().builder.role() == AccessibilityRole::MenuItem)
-            .then(|| area_of(&node))
-    });
-    let row = rows
+    let rows = role_areas(&runner, AccessibilityRole::ListBoxOption);
+    let lowest = rows
         .iter()
         .copied()
         .max_by(|a, b| a.top.total_cmp(&b.top))
-        .expect("the menu is not open");
-    let list_background = painted_color(&mut runner, (row.center().0, row.bottom() + 2.));
-    let selected = row_with(&runner, A4);
+        .expect("the list is not open");
+    let list_background = painted_color(&mut runner, (lowest.right() - 4., lowest.center().1));
+    let names: Vec<Area> = runner.find_many(|node, element| {
+        Label::try_downcast(element)
+            .filter(|label| label.text == A4)
+            .map(|_| area_of(&node))
+    });
+    let selected = rows
+        .into_iter()
+        .find(|row| names.iter().any(|name| row.contains(name.center())))
+        .expect("missing the row of A4");
 
     assert_colored_to_its_corners(&mut runner, &selected, list_background);
-    let selected_color = painted_color(&mut runner, (selected.left + 1.5, selected.center().1));
-    let list = rounded_list_around(&runner, &selected);
-    for corner in corners_inside(&list) {
-        assert_ne!(
-            painted_color(&mut runner, corner),
-            selected_color,
-            "{corner:?} of {list:?}"
-        );
-    }
-}
-
-fn rounded_list_around(runner: &TestingRunner, row: &Area) -> Area {
-    let lists: Vec<Area> = runner.find_many(|node, element| {
-        Rect::try_downcast(element)
-            .filter(|rect| rect.style.corner_radius != CornerRadius::default())
-            .map(|_| area_of(&node))
-            .filter(|area| {
-                area.contains((row.left, row.top))
-                    && area.contains((row.right() - 1., row.bottom() - 1.))
-            })
-    });
-    lists
-        .into_iter()
-        .min_by(|a, b| (a.width * a.height).total_cmp(&(b.width * b.height)))
-        .expect("missing the list around the row")
 }
 
 fn corner_radii(runner: &TestingRunner, role: AccessibilityRole) -> Vec<CornerRadius> {

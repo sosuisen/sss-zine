@@ -7,7 +7,7 @@ use sss_zine_document::{
 };
 
 use crate::{
-    FileDialogs, backdrop,
+    FileDialogs, PressedInside, backdrop,
     background::{background_picker, choose_background},
     color_code::{
         color_code_field, color_code_name, invalid_color_code_text, parse_code, use_apply_on_blur,
@@ -17,7 +17,12 @@ use crate::{
     message, overlay,
     rgb::{color_of, rgb_of},
     send,
+    theme::colors,
+    use_open_menu,
 };
+
+const PRESET_MENU_WIDTH: f32 = 240.;
+const PRESET_ROW_HEIGHT: f32 = 32.;
 
 #[derive(PartialEq)]
 pub(crate) struct SheetSizeDialog {
@@ -83,7 +88,7 @@ impl Component for SheetSizeDialog {
         let code_name = color_code_name();
         let mut dialog = dialog_frame()
             .child(label().font_size(20.).text(t!("sheet-size")))
-            .child(preset_menu(size.ok(), width, height, |_| {}))
+            .child(preset_menu(size.ok(), (width, height), |_| {}))
             .children(
                 [
                     (Side::Width, width, width_focus),
@@ -172,29 +177,110 @@ pub(crate) fn invalid_size_text() -> String {
 
 pub(crate) fn preset_menu(
     size: Option<SheetSize>,
-    mut width: State<String>,
-    mut height: State<String>,
+    (width, height): (State<String>, State<String>),
     on_choose: impl Fn(SheetSize) + Clone + 'static,
 ) -> impl IntoElement {
+    let focus = use_a11y();
+    let is_open = use_focus(focus)().is_focused();
+    use_open_menu(is_open);
+    let inside = use_hook(PressedInside::default);
     let selected = size.and_then(SheetSizePreset::matching);
     let selected_text = selected.map_or_else(|| t!("no-preset"), preset_text);
+    let rows = SHEET_SIZE_PRESETS.iter().map(|preset| {
+        let on_choose = on_choose.clone();
+        preset_row(preset, selected == Some(preset), move || {
+            let (mut width, mut height) = (width, height);
+            width.set(preset.size().width().to_string());
+            height.set(preset.size().height().to_string());
+            on_choose(preset.size());
+            focus.request_unfocus();
+        })
+    });
+    rect()
+        .child(preset_button(selected_text, focus, inside.clone()))
+        .maybe(is_open, |el| el.child(preset_list(rows, inside)))
+}
 
-    Select::new()
-        .selected_item(label().text(selected_text))
-        .children(SHEET_SIZE_PRESETS.iter().map(|preset| {
-            MenuItem::new()
-                .selected(selected == Some(preset))
-                .on_press({
-                    let on_choose = on_choose.clone();
-                    move |_| {
-                        width.set(preset.size().width().to_string());
-                        height.set(preset.size().height().to_string());
-                        on_choose(preset.size());
-                    }
-                })
-                .child(preset_text(preset))
-                .into_element()
-        }))
+fn preset_button(text: String, focus: AccessibilityId, inside: PressedInside) -> Rect {
+    let colors = colors();
+    rect()
+        .a11y_id(focus)
+        .a11y_focusable(true)
+        .a11y_role(AccessibilityRole::ComboBox)
+        .a11y_alt(text.clone())
+        .width(Size::px(PRESET_MENU_WIDTH))
+        .padding((8., 10.))
+        .corner_radius(4.)
+        .background(colors.surface_tertiary)
+        .border(
+            Border::new()
+                .fill(colors.border)
+                .width(1.)
+                .alignment(BorderAlignment::Inner),
+        )
+        .on_press(move |event: Event<PressEventData>| {
+            toggle(focus);
+            event.prevent_default();
+            event.stop_propagation();
+        })
+        .on_key_down(move |event: Event<KeyboardEventData>| {
+            if event.is_press_event() {
+                toggle(focus);
+            } else if event.key == Key::Named(NamedKey::Escape) {
+                focus.request_unfocus();
+            }
+        })
+        .on_mouse_down({
+            let inside = inside.clone();
+            move |_| inside.mark()
+        })
+        .on_global_pointer_down(move |_| {
+            if !inside.take() {
+                focus.request_unfocus();
+            }
+        })
+        .child(label().max_lines(1).text(text))
+}
+
+fn toggle(focus: AccessibilityId) {
+    if focus.is_focused() {
+        focus.request_unfocus();
+    } else {
+        focus.request_focus();
+    }
+}
+
+fn preset_list(rows: impl Iterator<Item = Element>, inside: PressedInside) -> Rect {
+    let colors = colors();
+    rect().width(Size::px(0.)).height(Size::px(0.)).child(
+        rect()
+            .a11y_role(AccessibilityRole::ListBox)
+            .layer(Layer::Overlay)
+            .on_mouse_down(move |_| inside.mark())
+            .width(Size::px(PRESET_MENU_WIDTH))
+            .border(
+                Border::new()
+                    .fill(colors.border)
+                    .width(1.)
+                    .alignment(BorderAlignment::Outer),
+            )
+            .background(colors.surface_tertiary)
+            .color(colors.text_primary)
+            .children(rows),
+    )
+}
+
+fn preset_row(preset: &SheetSizePreset, is_selected: bool, choose: impl Fn() + 'static) -> Element {
+    rect()
+        .a11y_role(AccessibilityRole::ListBoxOption)
+        .width(Size::fill())
+        .height(Size::px(PRESET_ROW_HEIGHT))
+        .padding((0., 10.))
+        .main_align(Alignment::Center)
+        .maybe(is_selected, |el| el.background(colors().surface_primary))
+        .on_press(move |_| choose())
+        .child(label().max_lines(1).text(preset_text(preset)))
+        .into_element()
 }
 
 fn preset_text(preset: &SheetSizePreset) -> String {

@@ -142,7 +142,7 @@ fn size_rows(
     apply: impl Fn() + Copy + 'static,
 ) -> [Element; 3] {
     [
-        preset_menu(size, width.1, height.1, send_size).into_element(),
+        preset_menu(size, (width.1, height.1), send_size).into_element(),
         size_field(width, apply).into_element(),
         size_field(height, apply).into_element(),
     ]
