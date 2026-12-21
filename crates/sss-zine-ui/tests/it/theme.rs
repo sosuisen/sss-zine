@@ -31,6 +31,7 @@ const SHADOW_FIELDS: [&str; 4] = [
     "影の色のコード",
 ];
 const DRAWING_COLOR: &str = "Fill";
+const FONT_SIZE: f32 = 32.;
 const FILE: &str = "ファイル";
 const A4: &str = "A4(144dpi) - 1192x1684";
 const WHITE: [u8; 3] = [255, 255, 255];
@@ -324,21 +325,21 @@ fn sheet_keeps_its_white_background_beside_a_dark_dialog() {
     assert_eq!(color_at(&picture, corner), WHITE);
 }
 
-// 暗いダイアログが出ていても、テキストオブジェクトの文字は、そのオブジェクトの文字の色で描かれる。既定の色は、黒である。
+// 暗いダイアログが出ていても、テキストオブジェクトの文字は、そのオブジェクトの文字の色で描かれる。既定の色は、黒である。黒いカーソルは文字の末尾にあるので、1文字目の幅だけを見る。
 #[test]
 fn text_object_keeps_its_black_characters_beside_a_dark_dialog() {
     let dir = TempDir::new().unwrap();
     let (mut runner, dialog) = with_format_dialog(&dir);
     let text = text_areas(&runner)[0];
-    let left_half = Area {
-        width: text.width / 2.,
+    let first_character = Area {
+        width: FONT_SIZE,
         ..text
     };
-    assert!(left_half.right() < dialog.left, "{left_half:?} {dialog:?}");
 
     let picture = screen(&mut runner);
 
-    let colors: Vec<[u8; 3]> = pixels_in(&picture, left_half)
+    assert!(is_dark(color_at(&picture, left_edge_inside(dialog))));
+    let colors: Vec<[u8; 3]> = pixels_in(&picture, first_character)
         .into_iter()
         .map(rgb)
         .collect();
