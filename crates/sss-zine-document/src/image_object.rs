@@ -8,6 +8,8 @@ use std::{
     sync::Arc,
 };
 
+const BMP_INFO_SIZES: [u16; 8] = [12, 16, 40, 52, 56, 64, 108, 124];
+
 /// The identity of an object on the sheet. It does not change while the app runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ObjectId(pub(crate) u64);
@@ -158,12 +160,14 @@ impl DecodedImage {
     /// The pixels are turned and flipped by the EXIF orientation of the file, if it has one.
     /// The width and the height are those after the turn.
     ///
-    /// Returns [`None`] when the bytes are not such a file.
+    /// Returns [`None`] when the bytes are not such a file, and when the image has no width or
+    /// no height.
     pub fn decode(bytes: &[u8]) -> Option<Self> {
         let format = placeable_format(bytes)?;
         let mut image = image::load_from_memory_with_format(bytes, format).ok()?;
         image.apply_orientation(orientation_of(bytes, format));
-        Some(Self::from_rgba(image.into_rgba8()))
+        let image = image.into_rgba8();
+        (image.width() > 0 && image.height() > 0).then(|| Self::from_rgba(image))
     }
 
     /// Returns whether the head of a file shows a PNG, JPEG, BMP, GIF or WebP file.
@@ -198,14 +202,18 @@ fn orientation_of(bytes: &[u8], format: ImageFormat) -> Orientation {
 }
 
 fn placeable_format(bytes: &[u8]) -> Option<ImageFormat> {
-    image::guess_format(bytes).ok().filter(|format| {
-        matches!(
-            format,
-            ImageFormat::Png
-                | ImageFormat::Jpeg
-                | ImageFormat::Bmp
-                | ImageFormat::Gif
-                | ImageFormat::WebP
-        )
-    })
+    image::guess_format(bytes)
+        .ok()
+        .filter(|format| match format {
+            ImageFormat::Png | ImageFormat::Jpeg | ImageFormat::Gif | ImageFormat::WebP => true,
+            ImageFormat::Bmp => has_bmp_info_size(bytes),
+            _ => false,
+        })
+}
+
+fn has_bmp_info_size(bytes: &[u8]) -> bool {
+    bytes
+        .get(14..16)
+        .map(|size| u16::from_le_bytes([size[0], size[1]]))
+        .is_some_and(|size| BMP_INFO_SIZES.contains(&size))
 }
