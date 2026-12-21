@@ -1,0 +1,321 @@
+use freya::prelude::*;
+use freya_testing::prelude::*;
+use image::{Rgba, RgbaImage};
+use tempfile::TempDir;
+
+use super::color_panel::{button_area, panel_area};
+use super::drawing_menu::role_areas;
+use super::drawing_options::{options_dialog, with_drawing};
+use super::exporting::{export, show_exporting};
+use super::format_spacing::dialog_area;
+use super::object_panel::panel_area as object_panel_area;
+use super::sheet_view::{
+    Area, cancelled_dialogs, label_area, sheet_area, show_sheet, start_new_sheet,
+};
+use super::text::{add_sample_text, click, text_areas};
+use super::text_color::{pixels_in, screen};
+
+const WINDOW: (f32, f32) = (1024., 768.);
+const SHEET: (u32, u32) = (600, 400);
+const SHEET_SIZE: &str = "台紙サイズ";
+const FONT: &str = "フォント";
+const TEXT_COLOR: &str = "文字の色";
+const FILE: &str = "ファイル";
+const A4: &str = "A4(144dpi) - 1192x1684";
+const WHITE: [u8; 3] = [255, 255, 255];
+
+fn color_at(picture: &RgbaImage, (x, y): (f32, f32)) -> [u8; 3] {
+    rgb(*picture.get_pixel(x as u32, y as u32))
+}
+
+fn rgb(pixel: Rgba<u8>) -> [u8; 3] {
+    let [red, green, blue, _] = pixel.0;
+    [red, green, blue]
+}
+
+fn is_dark(color: [u8; 3]) -> bool {
+    color.iter().all(|channel| *channel < 128)
+}
+
+fn is_light(color: [u8; 3]) -> bool {
+    color.iter().all(|channel| *channel > 200)
+}
+
+fn is_black(color: [u8; 3]) -> bool {
+    color.iter().all(|channel| *channel < 20)
+}
+
+fn is_brighter(color: [u8; 3], than: [u8; 3]) -> bool {
+    color
+        .iter()
+        .zip(than)
+        .all(|(channel, other)| *channel > other)
+}
+
+fn has_light_characters(picture: &RgbaImage, area: Area) -> bool {
+    pixels_in(picture, area)
+        .into_iter()
+        .any(|pixel| is_light(rgb(pixel)))
+}
+
+fn left_of(label: Area) -> (f32, f32) {
+    (label.left - 8., label.center().1)
+}
+
+fn left_edge_inside(area: Area) -> (f32, f32) {
+    (area.left + 4., area.center().1)
+}
+
+fn label_named(runner: &TestingRunner, name: &str) -> Area {
+    label_area(runner, |text| text == name).unwrap_or_else(|| panic!("missing label: {name}"))
+}
+
+fn with_format_dialog(dir: &TempDir) -> (TestingRunner, Area) {
+    let mut runner = show_sheet(dir.path(), WINDOW, SHEET);
+    add_sample_text(&mut runner);
+    let dialog = dialog_area(&runner);
+    (runner, dialog)
+}
+
+fn with_size_dialog(dir: &TempDir) -> (TestingRunner, Area) {
+    let runner = start_new_sheet(dir.path(), WINDOW, 1., cancelled_dialogs());
+    let title = label_named(&runner, SHEET_SIZE);
+    (runner, title)
+}
+
+fn part_inside(runner: &TestingRunner, role: AccessibilityRole, outer: Area) -> Area {
+    role_areas(runner, role)
+        .into_iter()
+        .find(|area| outer.contains(area.center()))
+        .unwrap_or_else(|| panic!("missing a part of the role {role:?} inside {outer:?}"))
+}
+
+fn opened_list(runner: &mut TestingRunner, menu: Area) -> Area {
+    click(runner, menu.center());
+    runner.sync_and_update();
+    role_areas(runner, AccessibilityRole::ListBox)
+        .into_iter()
+        .next()
+        .expect("missing the opened list")
+}
+
+fn assert_dark_with_light_characters(picture: &RgbaImage, background: (f32, f32), label: Area) {
+    let color = color_at(picture, background);
+    assert!(is_dark(color), "{color:?}");
+    assert!(has_light_characters(picture, label), "{label:?}");
+}
+
+fn assert_dark_well_with_light_characters(picture: &RgbaImage, dialog: [u8; 3], field: Area) {
+    let well = color_at(picture, left_edge_inside(field));
+    assert!(is_dark(well), "{well:?}");
+    assert!(is_brighter(dialog, well), "{dialog:?} {well:?}");
+    assert!(has_light_characters(picture, field), "{field:?}");
+}
+
+fn assert_brighter(inside: [u8; 3], dialog: [u8; 3]) {
+    assert!(is_brighter(inside, dialog), "{inside:?} {dialog:?}");
+}
+
+// 台紙サイズのダイアログは、暗い背景で塗られ、文字は明るい色で描かれる。
+#[test]
+fn modal_dialog_is_dark_and_its_characters_are_light() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, title) = with_size_dialog(&dir);
+
+    let picture = screen(&mut runner);
+
+    assert_dark_with_light_characters(&picture, left_of(title), title);
+}
+
+// 「文字の書式」のダイアログは、暗い背景で塗られ、文字は明るい色で描かれる。
+#[test]
+fn movable_dialog_is_dark_and_its_characters_are_light() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, dialog) = with_format_dialog(&dir);
+    let font = label_named(&runner, FONT);
+
+    let picture = screen(&mut runner);
+
+    assert_dark_with_light_characters(&picture, left_edge_inside(dialog), font);
+}
+
+// 台紙サイズのダイアログの入力欄は、ダイアログの背景より暗い色で塗られ、文字は明るい色で描かれる。
+#[test]
+fn input_in_a_modal_dialog_is_darker_than_the_dialog_and_its_characters_are_light() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, title) = with_size_dialog(&dir);
+    let field = role_areas(&runner, AccessibilityRole::TextInput)[0];
+
+    let picture = screen(&mut runner);
+
+    let dialog = color_at(&picture, left_of(title));
+    assert_dark_well_with_light_characters(&picture, dialog, field);
+}
+
+// 「文字の書式」のダイアログの入力欄は、ダイアログの背景より暗い色で塗られ、文字は明るい色で描かれる。
+#[test]
+fn input_in_a_movable_dialog_is_darker_than_the_dialog_and_its_characters_are_light() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, dialog) = with_format_dialog(&dir);
+    let field = part_inside(&runner, AccessibilityRole::TextInput, dialog);
+
+    let picture = screen(&mut runner);
+
+    let dialog = color_at(&picture, left_edge_inside(dialog));
+    assert_dark_well_with_light_characters(&picture, dialog, field);
+}
+
+// フォントの一覧の中は、ダイアログの背景より明るい色で塗られる。
+#[test]
+fn font_list_is_brighter_than_the_dialog() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, dialog) = with_format_dialog(&dir);
+    let dialog_color = color_at(&screen(&mut runner), left_edge_inside(dialog));
+    let menu = part_inside(&runner, AccessibilityRole::ComboBox, dialog);
+
+    let list = opened_list(&mut runner, menu);
+
+    let inside = (list.left + 2., list.bottom() - 2.);
+    assert_brighter(color_at(&screen(&mut runner), inside), dialog_color);
+}
+
+// 合成方法の一覧の中は、ダイアログの背景より明るい色で塗られる。
+#[test]
+fn blend_list_is_brighter_than_the_dialog() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, dialog) = with_format_dialog(&dir);
+    let dialog_color = color_at(&screen(&mut runner), left_edge_inside(dialog));
+    let panel = object_panel_area(&runner);
+    let menu = part_inside(&runner, AccessibilityRole::ComboBox, panel);
+
+    let list = opened_list(&mut runner, menu);
+
+    let inside = (list.left + 4., list.bottom() - 4.);
+    assert_brighter(color_at(&screen(&mut runner), inside), dialog_color);
+}
+
+// 台紙サイズの規定値の一覧の中は、ダイアログの背景より明るい色で塗られる。
+#[test]
+fn preset_list_is_brighter_than_the_dialog() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, title) = with_size_dialog(&dir);
+    let dialog_color = color_at(&screen(&mut runner), left_of(title));
+    let shown = label_named(&runner, A4);
+
+    click(&mut runner, shown.center());
+    runner.move_cursor((1., 1.));
+    runner.sync_and_update();
+
+    let lowest = role_areas(&runner, AccessibilityRole::MenuItem)
+        .into_iter()
+        .max_by(|a, b| a.top.total_cmp(&b.top))
+        .expect("the list is not open");
+    let under_the_rows = (lowest.center().0, lowest.bottom() + 2.);
+    assert_brighter(color_at(&screen(&mut runner), under_the_rows), dialog_color);
+}
+
+// 「ファイル」のメニューの中は、ダイアログの背景より明るい色で塗られる。
+#[test]
+fn file_menu_is_brighter_than_the_dialog() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, dialog) = with_format_dialog(&dir);
+    let dialog_color = color_at(&screen(&mut runner), left_edge_inside(dialog));
+    let file = label_named(&runner, FILE);
+
+    click(&mut runner, file.center());
+
+    let menu = role_areas(&runner, AccessibilityRole::Menu)
+        .into_iter()
+        .next()
+        .expect("the menu is not open");
+    let inside = (menu.center().0, menu.top + 1.5);
+    assert_brighter(color_at(&screen(&mut runner), inside), dialog_color);
+}
+
+// 描画オプションの選択肢の一覧の中は、ダイアログの背景より明るい色で塗られる。
+#[test]
+fn choice_list_is_brighter_than_the_dialog() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_drawing(&dir);
+    let dialog = options_dialog(&runner).expect("missing the options dialog");
+    let row = role_areas(&runner, AccessibilityRole::ListBoxOption)[1];
+
+    let picture = screen(&mut runner);
+
+    let dialog_color = color_at(&picture, left_edge_inside(dialog));
+    let inside = (row.left + 2., row.center().1);
+    assert_brighter(color_at(&picture, inside), dialog_color);
+}
+
+// 色を選ぶパネルの中は、ダイアログの背景より明るい色で塗られる。
+#[test]
+fn color_panel_is_brighter_than_the_dialog() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, dialog) = with_format_dialog(&dir);
+    let dialog_color = color_at(&screen(&mut runner), left_edge_inside(dialog));
+    let swatch = button_area(&runner, TEXT_COLOR);
+
+    click(&mut runner, swatch.center());
+
+    let panel = panel_area(&runner).expect("the panel is not open");
+    let inside = left_edge_inside(panel);
+    assert_brighter(color_at(&screen(&mut runner), inside), dialog_color);
+}
+
+// 暗いダイアログが出ていても、台紙は、台紙の背景色で塗られる。既定の背景色は、白である。
+#[test]
+fn sheet_keeps_its_white_background_beside_a_dark_dialog() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, dialog) = with_format_dialog(&dir);
+    let sheet = sheet_area(&runner);
+
+    let picture = screen(&mut runner);
+
+    assert!(is_dark(color_at(&picture, left_edge_inside(dialog))));
+    let corner = (sheet.left + 4., sheet.bottom() - 4.);
+    assert_eq!(color_at(&picture, corner), WHITE);
+}
+
+// 暗いダイアログが出ていても、テキストオブジェクトの文字は、そのオブジェクトの文字の色で描かれる。既定の色は、黒である。
+#[test]
+fn text_object_keeps_its_black_characters_beside_a_dark_dialog() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, dialog) = with_format_dialog(&dir);
+    let text = text_areas(&runner)[0];
+    let left_half = Area {
+        width: text.width / 2.,
+        ..text
+    };
+    assert!(left_half.right() < dialog.left, "{left_half:?} {dialog:?}");
+
+    let picture = screen(&mut runner);
+
+    let colors: Vec<[u8; 3]> = pixels_in(&picture, left_half)
+        .into_iter()
+        .map(rgb)
+        .collect();
+    assert!(colors.iter().any(|color| is_black(*color)));
+    assert!(colors.contains(&WHITE));
+}
+
+// 「文字の書式」のダイアログを開いたまま書き出したPNGに、テーマの色は入らない。文字は黒で、テキストオブジェクトの枠の中だけに描かれ、枠の外は、すべて台紙の白である。
+#[test]
+fn exported_png_has_no_color_of_the_theme() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_exporting(&dir, SHEET, 1.);
+    add_sample_text(&mut runner);
+    let dialog = dialog_area(&runner);
+    let dialog_color = color_at(&screen(&mut runner), left_edge_inside(dialog));
+    assert!(is_dark(dialog_color), "{dialog_color:?}");
+
+    let picture = export(&mut runner, &dir);
+
+    for (x, y, pixel) in picture.enumerate_pixels() {
+        let is_in_the_text_object = (100..500).contains(&x) && (150..250).contains(&y);
+        assert!(
+            is_in_the_text_object || rgb(*pixel) == WHITE,
+            "({x}, {y}) {pixel:?}"
+        );
+    }
+    assert!(picture.pixels().any(|pixel| is_black(rgb(*pixel))));
+}
