@@ -12,7 +12,7 @@ use super::sheet_view::{
     show_sheet_with_menu_bar,
 };
 use super::text::{add_sample_text, click};
-use super::waiting::{settle, wait_until};
+use super::waiting::{settle, shown_label_area, wait_until};
 
 const SHADOW: &str = "影";
 const SHADOW_COLOR: &str = "影の色";
@@ -97,6 +97,24 @@ fn swatch_is_pale_and_opens_no_picker_while_the_shadow_is_off() {
     assert!(picker(&runner).is_none());
     press_choice(&mut runner, SHADOW);
     assert!(!is_swatch_disabled(&runner));
+}
+
+// 影がオフの間も、影の色の見本にマウスを乗せると、「影の色」の名前が出る。乗せる前は、出ていない。
+#[test]
+fn hovering_the_swatch_shows_its_name_while_the_shadow_is_off() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = show_one(&dir);
+    assert!(is_swatch_disabled(&runner));
+    assert!(shown_label_area(&runner, SHADOW_COLOR).is_none());
+
+    let center = swatch(&runner).center();
+    runner.move_cursor((f64::from(center.0), f64::from(center.1)));
+
+    wait_until(
+        &mut runner,
+        "shown: the name of the shadow color",
+        |runner| shown_label_area(runner, SHADOW_COLOR).is_some(),
+    );
 }
 
 // 影の色の見本のボタンを押すと、色を選ぶ部品が開く。色を選ぶと、その場で影の色になり、色のコードの欄も、その色のコードになる。部品の外を押すと、閉じる。

@@ -961,7 +961,7 @@ fn check_that_bold_italic_and_the_text_color_sit_in_one_row() {
 
 // 「両端揃え」の欄を押すと、テキストオブジェクトは、全行を広げる両端揃えになり、その値で保存される。
 #[test]
-fn pressing_the_justify_all_control_justifies_every_line() {
+fn pressing_the_justify_all_control_sets_and_saves_the_alignment_that_justifies_every_line() {
     let dir = TempDir::new().unwrap();
     let saved = dir.path().join("saved.zine");
     let mut runner = show_with_text(&dir, &FakeDialog::answering(saved.clone()));
@@ -1003,13 +1003,26 @@ fn hovering_an_icon_control_shows_its_name() {
     }
 }
 
-// 「均等配置」の欄にマウスを乗せると「均等配置（最終行左／上揃え）」と出て、「両端揃え」の欄にマウスを乗せると「両端揃え（全行を均等配置）」と出る。
+// 「均等配置」の欄にマウスを乗せると「均等配置（最終行左／上揃え）」と出て、「両端揃え」の欄にマウスを乗せると「両端揃え（全行を均等配置）」と出る。英語では、「Justify with last line aligned left/top」と「Justify all lines」である。
 #[test]
 fn hovering_a_justify_control_shows_its_full_name() {
+    in_each_language(check_that_hovering_a_justify_control_shows_its_full_name);
+}
+
+fn check_that_hovering_a_justify_control_shows_its_full_name() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir, &FakeDialog::default());
 
-    for (name, tip) in [(JUSTIFY, JUSTIFY_TIP), (JUSTIFY_ALL, JUSTIFY_ALL_TIP)] {
+    for (name, tip) in [
+        (
+            tr(JUSTIFY, "Justify"),
+            tr(JUSTIFY_TIP, "Justify with last line aligned left/top"),
+        ),
+        (
+            tr(JUSTIFY_ALL, "Justify all"),
+            tr(JUSTIFY_ALL_TIP, "Justify all lines"),
+        ),
+    ] {
         let center = choice(&runner, name).unwrap().area.center();
         runner.move_cursor((f64::from(center.0), f64::from(center.1)));
 

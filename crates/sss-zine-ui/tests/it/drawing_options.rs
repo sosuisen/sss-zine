@@ -13,7 +13,7 @@ use tempfile::TempDir;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use super::color_history::saved_history;
-use super::color_panel::{button_area, panel_area, slider, type_in_panel};
+use super::color_panel::{panel_area, slider, type_in_panel};
 use super::drawing_menu::{ENGLISH_PROBE_NAME, PANEL, PROBE, PROBE_NAME, open_menu, press, put};
 use super::format_dialog::{close_dialog, drag, press_deselect, press_escape};
 use super::format_spacing::dialog_area as format_dialog_area;
@@ -862,7 +862,7 @@ fn seed_field_is_one_row_of_its_label_its_input_and_the_random_button_inside_the
     let options = options_dialog(&runner).unwrap();
     let label = shown_label(&runner, "Seed");
     let entry = input(&runner, "Seed").area;
-    let random = button_area(&runner, RANDOM);
+    let random = shown_label(&runner, RANDOM);
     assert!(options.left <= label.left, "{options:?} {label:?}");
     assert!(label.right() <= entry.left, "{label:?} {entry:?}");
     assert!(entry.right() <= random.left, "{entry:?} {random:?}");

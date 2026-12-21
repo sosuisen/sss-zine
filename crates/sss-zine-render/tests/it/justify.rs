@@ -391,7 +391,7 @@ fn column_justified_on_all_lines_widens_the_last_column_too() {
     assert_spans(&spans_of("ああ"), &[(0., 20.), (50., 70.)]);
 }
 
-// 全行を広げる両端揃えでは、英語の単語だけの最後の行も、単語の間の空白を広げて、枠の右の端で終わる。幅70pxの枠の「aa bb」では、空白が41.36px広がり、「bb」は枠の右の端で終わる。
+// 全行を広げる両端揃えでは、英語の単語だけの最後の行も、単語の間の空白を広げて、枠の右の端で終わる。幅70pxの枠の「aa bb」では、空白が19.16px広がり、「bb」は枠の右の端で終わる。
 #[test]
 fn last_line_of_words_justified_on_all_lines_ends_at_the_right_edge() {
     let (lines, spans) = lines_and_spans(&aligned(text_in(70, "aa bb"), TextAlign::JustifyAll));
