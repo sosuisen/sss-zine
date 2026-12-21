@@ -383,9 +383,10 @@ fn line_end(units: &[Unit], start: usize, room: Room, squeezes: &mut [f32]) -> u
             if let Some(end) = squeezed_end(units, (start, index), room, squeezes) {
                 return end;
             }
+            let fits = |word: &usize| index - word < 2 || word_extent(units, *word) <= limit;
             return last_break
-                .filter(|word| index - word < 2 || word_extent(units, *word) <= limit)
-                .or(last_held_break)
+                .filter(fits)
+                .or(last_held_break.filter(fits))
                 .unwrap_or_else(|| whole_end(units, start, index));
         }
         used += unit.extent;
