@@ -15,15 +15,22 @@ pub(crate) struct ModalDialogs {
 
 impl ModalDialogs {
     pub(crate) fn is_shown(self) -> bool {
+        self.shown().contains(&true)
+    }
+
+    pub(crate) fn shown(self) -> [bool; 9] {
         let store = self.store.read();
         let model = store.model();
-        model.confirming_leave().is_some()
-            || !model.missing_fonts().is_empty()
-            || model.pending_background_image().is_some()
-            || failed_plugin(self.chosen_shape, model).is_some()
-            || *self.creating.read()
-            || *self.is_settings.read()
-            || self.app_dialogs.is_shown()
-            || *self.asking_path.read()
+        [
+            model.confirming_leave().is_some(),
+            !model.missing_fonts().is_empty(),
+            model.pending_background_image().is_some(),
+            failed_plugin(self.chosen_shape, model).is_some(),
+            *self.creating.read(),
+            *self.is_settings.read(),
+            *self.app_dialogs.settings.read(),
+            *self.app_dialogs.about.read(),
+            *self.asking_path.read(),
+        ]
     }
 }
