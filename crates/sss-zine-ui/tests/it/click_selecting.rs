@@ -506,22 +506,31 @@ fn zoomed_out_after_selecting_a_text(dir: &TempDir) -> (TestingRunner, (f32, f32
     (runner, (area.left + area.width * 0.25, area.center().1))
 }
 
-// 一度選んだテキストの選択を外し、表示を小さくしてから、そのテキストを押してすぐ離すと、カーソルは、今の表示で押した所に置かれる。同じ所をゆっくりクリックしたときと同じ位置である。
+// 一度選んだテキストの選択を外し、表示を小さくしてから、そのテキストを押してすぐ離すと、カーソルは、今の表示で押した所に置かれ、続けて打った文字はそこに入る。同じ所をゆっくりクリックしたときと同じ位置である。
 #[test]
 fn quick_click_after_a_zoom_puts_the_caret_where_a_slow_click_does() {
-    let dirs = [TempDir::new().unwrap(), TempDir::new().unwrap()];
-    let (mut quick, at) = zoomed_out_after_selecting_a_text(&dirs[0]);
-    let (mut slow, _) = zoomed_out_after_selecting_a_text(&dirs[1]);
-
-    send_quick_click(&mut quick, at);
-    quick.sync_and_update();
-    settle(&mut quick);
+    let slow_dir = TempDir::new().unwrap();
+    let (mut slow, at) = zoomed_out_after_selecting_a_text(&slow_dir);
     click_slowly(&mut slow, at);
     settle(&mut slow);
+    let expected = shown_texts(&slow)[0].cursor;
+    drop(slow);
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = zoomed_out_after_selecting_a_text(&dir);
 
-    let cursors = [&quick, &slow].map(|runner| shown_texts(runner)[0].cursor);
-    assert!(matches!(cursors[1], Some(1..=3)), "{cursors:?}");
-    assert_eq!(cursors[0], cursors[1]);
+    send_quick_click(&mut runner, at);
+    runner.sync_and_update();
+    settle(&mut runner);
+    let cursor = shown_texts(&runner)[0].cursor;
+    type_characters(&mut runner, "a");
+
+    let Some(index @ 1..=3) = expected else {
+        panic!("{expected:?}");
+    };
+    assert_eq!(cursor, expected);
+    let mut typed = "HHHH".to_owned();
+    typed.insert(index, 'a');
+    assert_eq!(shown_texts(&runner)[0].characters, typed);
 }
 
 // 画面の拡大率が125%と150%のとき、画像を押して、ちょうど4px（125%では5物理px、150%では6物理px）横に動かして離すと、クリックと同じで画像は動かない。押す所は、拡大率で割った値の小数の誤差で、差が4より少し大きくなる所である。
