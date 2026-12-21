@@ -18,6 +18,15 @@ pub(crate) enum Blank {
 }
 
 impl Blank {
+    pub(crate) fn room(self, before: f32, after: f32, em: f32) -> f32 {
+        let room = match self {
+            Self::Leading => before,
+            Self::Trailing => after,
+            Self::BothSides => before.min(after) * 2.,
+        };
+        room.clamp(0., em / 2.)
+    }
+
     pub(crate) fn pulled_back(self, squeeze: f32) -> f32 {
         match self {
             Self::Leading => squeeze,

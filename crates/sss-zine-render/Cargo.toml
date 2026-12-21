@@ -22,6 +22,8 @@ testing = []
 # without a GPU, and this crate builds alone without compiling Skia.
 freya-skia-safe = { version = "0.104.0", features = ["textlayout", "svg", "webp"] }
 sss-zine-document = { path = "../sss-zine-document" }
+# Finds where one character ends for the caret, as the text editor of Freya does.
+unicode-segmentation = "1.12.0"
 
 [dev-dependencies]
 # The tests lay out their texts with the font in tests/fonts (ADR 022).

@@ -7,11 +7,11 @@ use skia_safe::{
 use sss_zine_document::TextAlign;
 
 use crate::{
-    geometry::{Cell, Geometry, Line},
+    geometry::{Cell, Geometry, Line, split_by_characters},
     line_break::{
         Blank, Unit, blank_side, break_lines, breaks_between, is_ideograph, is_kept_together,
     },
-    shaping::{LineCursor, Shaped, shape_line, utf16_len},
+    shaping::{LineCursor, Shaped, hard_lines, shape_line},
     text::TextSpec,
 };
 
@@ -82,9 +82,8 @@ fn pieces_of(line: &str, runs: &[Shaped], trailing: &[(usize, f32)]) -> Vec<Piec
     for piece in &mut pieces {
         let start = piece.text.start;
         piece.text.end = starts
-            .iter()
+            .get(starts.partition_point(|other| *other <= start))
             .copied()
-            .find(|other| *other > start)
             .unwrap_or(line.len());
         let text = &line[piece.text.clone()];
         piece.is_space = !text.is_empty() && text.chars().all(char::is_whitespace);
@@ -104,12 +103,7 @@ fn blank_of(piece: &Piece, line: &str, runs: &[Shaped]) -> Option<(Blank, f32)> 
     run.font
         .get_bounds(&run.glyphs[piece.glyphs.clone()], &mut bounds, None);
     let (before, after) = (bounds[0].left, piece.advance - bounds[0].right);
-    let room = match side {
-        Blank::Leading => before,
-        Blank::Trailing => after,
-        Blank::BothSides => before.min(after) * 2.,
-    };
-    Some((side, room.clamp(0., run.font.size() / 2.)))
+    Some((side, side.room(before, after, run.font.size())))
 }
 
 fn unit_of(piece: &Piece, line: &str, runs: &[Shaped], spacing: f32) -> Unit {
@@ -144,6 +138,13 @@ fn gap_starts(pieces: &[Piece]) -> Vec<usize> {
             }
         })
         .collect()
+}
+
+fn shown_count(pieces: &[Piece]) -> usize {
+    pieces
+        .iter()
+        .rposition(|piece| !piece.is_space)
+        .map_or(0, |last| last + 1)
 }
 
 #[derive(Clone, Copy)]
@@ -235,13 +236,27 @@ impl Builder<'_> {
             let last = pieces.last().map_or(first, |piece| piece.text.end);
             let lefts = self.lefts_of(pieces, squeezes, is_wrapped);
             let line = self.geometry.lines.len();
-            for ((piece, left), squeeze) in pieces.iter().zip(&lefts).zip(squeezes) {
+            let shown = shown_count(pieces);
+            let rights: Vec<f32> = pieces
+                .iter()
+                .zip(&lefts)
+                .zip(squeezes)
+                .map(|((piece, left), squeeze)| left + piece.advance - squeeze)
+                .collect();
+            let shown_right = rights[..shown].last().copied().unwrap_or(0.);
+            let edge = shown_right.max(self.limit) + self.spec.font_size;
+            for (index, piece) in pieces.iter().enumerate() {
+                let (from, to) = if index < shown {
+                    (lefts[index], rights[index])
+                } else {
+                    (lefts[index].min(edge), rights[index].min(edge))
+                };
                 self.geometry.cells.push(Cell {
                     start: cursor.index_of(piece.text.start),
                     end: cursor.index_of(piece.text.end),
                     line,
-                    from: *left,
-                    to: left + piece.advance - squeeze,
+                    from,
+                    to,
                 });
             }
             let inks: Vec<f32> = lefts
@@ -282,10 +297,7 @@ impl Builder<'_> {
         let Some(origin) = pieces.first().map(|piece| piece.x) else {
             return Vec::new();
         };
-        let shown = pieces
-            .iter()
-            .rposition(|piece| !piece.is_space)
-            .map_or(0, |last| last + 1);
+        let shown = shown_count(pieces);
         let width: f32 = pieces[..shown]
             .iter()
             .zip(squeezes)
@@ -301,12 +313,13 @@ impl Builder<'_> {
         };
         let shift = shift + spacing / 2.;
         let mut widened = 0.;
+        let mut gaps = gaps.into_iter().peekable();
         pieces
             .iter()
             .zip(squeezes)
             .enumerate()
             .map(|(index, (piece, squeeze))| {
-                if gaps.contains(&index) {
+                if gaps.next_if_eq(&index).is_some() {
                     widened += widening;
                 }
                 let left = piece.x + widened - origin + shift + index as f32 * spacing;
@@ -358,12 +371,17 @@ pub(crate) fn lay_out(
             ..Geometry::default()
         },
     };
-    let mut line_start = 0;
-    for line in spec.text.split('\n') {
+    for (line, line_start) in hard_lines(&spec.text) {
         let shaped = shape_line(line, &[(line.len(), &style)], &style, collection);
         let pieces = pieces_of(line, &shaped.runs, &shaped.trailing);
-        builder.add_paragraph(&shaped.runs, &pieces, &LineCursor::new(line, line_start));
-        line_start += utf16_len(line) + 1;
+        let cursor = LineCursor::new(line, line_start);
+        let first_cell = builder.geometry.cells.len();
+        builder.add_paragraph(&shaped.runs, &pieces, &cursor);
+        split_by_characters(
+            &mut builder.geometry.cells,
+            first_cell,
+            cursor.character_starts(),
+        );
     }
     (builder.blobs, builder.geometry)
 }
