@@ -7,7 +7,7 @@ pub(crate) struct Unit {
     pub(crate) is_space: bool,
     pub(crate) breaks_before: bool,
     pub(crate) sticks_before: bool,
-    pub(crate) is_held_by_kinsoku: bool,
+    pub(crate) is_blank: bool,
     pub(crate) blank: Option<(Blank, f32)>,
     pub(crate) stretch: Stretch,
 }
@@ -74,47 +74,54 @@ pub(crate) struct Room {
     pub(crate) wrap: f32,
     pub(crate) edge: f32,
     pub(crate) em: f32,
+    pub(crate) is_justified: bool,
 }
 
-pub(crate) fn spread(
-    room: f32,
-    (spaces, limit): (&[usize], f32),
-    gaps: &[usize],
-    count: usize,
-) -> Vec<f32> {
+fn spread(room: f32, (spaces, limit): (&[usize], f32), gaps: &[usize], count: usize) -> Vec<f32> {
     let mut widenings = vec![0.; count];
     let mut rest = room.max(0.);
     if !spaces.is_empty() {
-        let each = (rest / spaces.len() as f32).min(limit);
+        let each = rest / spaces.len() as f32;
+        let each = if gaps.is_empty() {
+            each
+        } else {
+            each.min(limit)
+        };
         for space in spaces {
             widenings[*space] = each;
         }
         rest -= each * spaces.len() as f32;
     }
-    if rest > 0. {
-        for gap in gaps {
-            widenings[*gap] = rest / gaps.len() as f32;
-        }
+    for gap in gaps {
+        widenings[*gap] = rest / gaps.len() as f32;
     }
     widenings
 }
 
-fn widenings_of(line: &[Unit], room: Room) -> Vec<f32> {
-    let shown = line
-        .iter()
-        .rposition(|unit| !unit.is_space && unit.stretch != Stretch::WordSpace)
-        .map_or(0, |last| last + 1);
+fn shown_count(line: &[Unit]) -> usize {
+    line.iter()
+        .rposition(|unit| !unit.is_space && !unit.is_blank)
+        .map_or(0, |last| last + 1)
+}
+
+pub(crate) fn extent_of(line: &[Unit], squeezes: &[f32]) -> f32 {
+    let shown = shown_count(line);
     let Some((last, earlier)) = line[..shown].split_last() else {
-        return vec![0.; line.len()];
+        return 0.;
     };
-    let extent = earlier.iter().map(|unit| unit.step).sum::<f32>() + last.extent;
+    let squeezed: f32 = squeezes[..shown].iter().sum();
+    earlier.iter().map(|unit| unit.step).sum::<f32>() + last.extent - squeezed
+}
+
+fn widenings_of(line: &[Unit], squeezes: &[f32], room: Room) -> Vec<f32> {
+    let shown = shown_count(line);
     let stretched = |stretch: Stretch| -> Vec<usize> {
         (1..shown)
             .filter(|index| line[*index].stretch == stretch)
             .collect()
     };
     spread(
-        room.edge - extent,
+        room.edge - extent_of(line, squeezes),
         (&stretched(Stretch::WordSpace), room.em / 2.),
         &stretched(Stretch::Open),
         line.len(),
@@ -127,9 +134,10 @@ pub(crate) fn break_lines(units: &[Unit], room: Room) -> Lines {
     let mut widenings = vec![0.; units.len()];
     let mut start = 0;
     while start < units.len() {
-        let (end, is_pushed_out) = line_end(units, start, room, &mut squeezes);
-        if is_pushed_out {
-            widenings[start..end].copy_from_slice(&widenings_of(&units[start..end], room));
+        let end = line_end(units, start, room, &mut squeezes);
+        if room.is_justified && end < units.len() {
+            let widened = widenings_of(&units[start..end], &squeezes[start..end], room);
+            widenings[start..end].copy_from_slice(&widened);
         }
         ranges.push(start..end);
         start = end;
@@ -219,7 +227,7 @@ fn shares_of(line: &[Unit], needed: f32, slack: f32) -> Option<Vec<f32>> {
     Some(shares)
 }
 
-fn line_end(units: &[Unit], start: usize, room: Room, squeezes: &mut [f32]) -> (usize, bool) {
+fn line_end(units: &[Unit], start: usize, room: Room, squeezes: &mut [f32]) -> usize {
     let limit = room.wrap;
     let mut used = 0.;
     let mut last_break = None;
@@ -229,16 +237,15 @@ fn line_end(units: &[Unit], start: usize, room: Room, squeezes: &mut [f32]) -> (
         }
         if index > start && !unit.is_space && used + unit.extent > limit {
             if let Some(end) = squeezed_end(units, (start, index), room, squeezes) {
-                return (end, false);
+                return end;
             }
-            let end = last_break
+            return last_break
                 .filter(|word| index - word < 2 || word_extent(units, *word) <= limit)
                 .unwrap_or(index);
-            return (end, unit.is_held_by_kinsoku && end < index);
         }
         used += unit.step;
     }
-    (units.len(), false)
+    units.len()
 }
 
 fn word_extent(units: &[Unit], word: usize) -> f32 {
@@ -291,10 +298,6 @@ pub(crate) fn blank_side(character: char) -> Option<Blank> {
     }
 }
 
-pub(crate) fn is_held_by_kinsoku(previous: char, next: char) -> bool {
-    is_kept_together(previous, next) && (breaks_anywhere(previous) || breaks_anywhere(next))
-}
-
 pub(crate) fn is_kept_together(previous: char, next: char) -> bool {
     is_kept_off_line_end(previous) || is_kept_off_line_start(next)
 }
@@ -330,17 +333,6 @@ fn breaks_anywhere(character: char) -> bool {
             | '\u{FF00}'..='\u{FF60}'
             | '\u{FFE0}'..='\u{FFE6}'
             | '\u{1F000}'..='\u{1FAFF}'
-            | '\u{20000}'..='\u{3FFFD}'
-    )
-}
-
-pub(crate) fn is_ideograph(character: char) -> bool {
-    matches!(
-        character,
-        '\u{3007}'
-            | '\u{3400}'..='\u{4DBF}'
-            | '\u{4E00}'..='\u{9FFF}'
-            | '\u{F900}'..='\u{FAFF}'
             | '\u{20000}'..='\u{3FFFD}'
     )
 }
