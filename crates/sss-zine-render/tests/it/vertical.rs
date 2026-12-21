@@ -234,3 +234,13 @@ fn japanese_character_after_a_latin_word_stays_upright_while_the_letters_lie_sid
     assert_same_size(column[2], (letter.1, letter.0));
     assert_same_size(column[3], bar);
 }
+
+// 縦書きで、英字のあとの字に付く幅のない字（異体字セレクターのU+FE0F、ゼロ幅接合子のU+200D）は、自分の箱を持たない。書記素の箱はフォントサイズ1つ分で、次の字はそのすぐ下に来る。
+#[test]
+fn zero_width_character_after_a_latin_letter_makes_no_box_of_its_own_in_a_column() {
+    for text in ["A\u{2764}\u{FE0F}B", "Aあ\u{200D}B"] {
+        let (_, spans) = columns_and_spans(&column_in(200, text));
+
+        assert_spans(&spans, &[(0., 13.86), (13.86, 33.86), (33.86, 45.82)]);
+    }
+}
