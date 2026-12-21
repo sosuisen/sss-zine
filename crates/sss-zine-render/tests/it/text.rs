@@ -452,27 +452,29 @@ fn vertical_text_of_a_missing_font_is_drawn_as_without_a_font() {
     assert_eq!(ink_of(&named), ink_of(&plain));
 }
 
-// この機械にあるフォントの名前を、大文字と小文字だけ変えて指定しても、文字は、そのフォントで描かれる。ないフォントとしては覚えない。
+fn sample_boxes(resources: &Resources, family: Option<String>) -> Vec<(f32, f32, f32, f32)> {
+    let mut text = horizontal(FRAME, "Sample");
+    text.set_font_family(family);
+    resources
+        .text_layout(&text, 1.)
+        .geometry()
+        .cell_boxes((0, 6))
+}
+
+// この機械にあるフォントの名前を、大文字と小文字だけ変えて指定しても、文字は、そのフォントで描かれる。ないフォントとしては覚えない。確かめるフォントには、既定のフォントと字の幅が違うものを選ぶ。そういうフォントが1つもない機械では、確かめられないので、失敗にする。
 #[test]
 fn font_named_in_another_case_is_drawn_with_that_font() {
     let resources = Resources::with_system_fonts();
+    let plain = sample_boxes(&resources, None);
     let family = FontMgr::default()
         .family_names()
-        .find(|name| name.is_ascii() && name.to_lowercase() != *name)
-        .expect("the machine has a font with an upper case letter in its name");
-    let mut exact = horizontal(FRAME, "Sample");
-    exact.set_font_family(Some(family.clone()));
-    let mut lower = exact.clone();
-    lower.set_font_family(Some(family.to_lowercase()));
+        .filter(|name| !name.starts_with('.') && name.is_ascii())
+        .filter(|name| name.to_lowercase() != *name)
+        .find(|name| sample_boxes(&resources, Some(name.clone())) != plain)
+        .expect("the machine has a font that is not as wide as the default font");
 
-    let expected = resources
-        .text_layout(&exact, 1.)
-        .geometry()
-        .cell_boxes((0, 6));
-    let boxes = resources
-        .text_layout(&lower, 1.)
-        .geometry()
-        .cell_boxes((0, 6));
+    let expected = sample_boxes(&resources, Some(family.clone()));
+    let boxes = sample_boxes(&resources, Some(family.to_lowercase()));
 
     assert_eq!(boxes, expected, "{family}");
     assert_eq!(resources.missing_fonts(), [""; 0], "{family}");
