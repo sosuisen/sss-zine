@@ -1098,9 +1098,10 @@ fn sheet_rect(
 
 const GRAB_WIDTH: f32 = 8.;
 const CLICK_SLOP: f32 = 4.;
+const CLICK_SLOP_ROUNDING: f32 = 0.001;
 
 fn is_click(from: (f32, f32), to: (f32, f32)) -> bool {
-    (to.0 - from.0).hypot(to.1 - from.1) <= CLICK_SLOP
+    (to.0 - from.0).hypot(to.1 - from.1) <= CLICK_SLOP + CLICK_SLOP_ROUNDING
 }
 
 fn grab_offset(object: &Object, point: (f32, f32)) -> (f32, f32) {
