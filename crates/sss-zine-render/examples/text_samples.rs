@@ -201,7 +201,37 @@ fn samples() -> Vec<Sample> {
     let mut samples = plain_samples();
     samples.extend(samples_of_marks_and_spacing());
     samples.extend(samples_of_squeezed_marks());
+    samples.extend(samples_of_columns_like_lines());
     samples
+}
+
+const SMALL_KANA: &str = "きょうはがっこうでしゅくだいをだしたよ。ロケットがびゅーんととんでいったー、とおもったら、ちょっとしてからおっこちちゃった。";
+const LATIN_WORDS: &str = "Vertical text wraps between English words now, and Pneumonoultramicroscopicsilicovolcanoconiosis is one long word. 日本語 with a half-width space も混ざる。";
+
+fn samples_of_columns_like_lines() -> Vec<Sample> {
+    let spaced = |name, align| {
+        Sample::new(name, JAPANESE)
+            .size(16)
+            .vertical()
+            .align(align)
+            .format(|format| {
+                format.letter_spacing =
+                    LetterSpacing::new(20).expect("the spacing is in the range");
+            })
+    };
+    vec![
+        spaced("vertical_spacing_top", TextAlign::Left),
+        spaced("vertical_spacing_center", TextAlign::Center),
+        spaced("vertical_spacing_bottom", TextAlign::Right),
+        Sample::new("vertical_latin_words", LATIN_WORDS)
+            .size(16)
+            .vertical(),
+        Sample::new("justify_small_kana", SMALL_KANA).align(TextAlign::Justify),
+        Sample::new("vertical_justify_small_kana", SMALL_KANA)
+            .size(16)
+            .vertical()
+            .align(TextAlign::Justify),
+    ]
 }
 
 fn samples_of_squeezed_marks() -> Vec<Sample> {
