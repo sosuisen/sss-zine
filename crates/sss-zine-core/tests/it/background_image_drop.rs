@@ -62,3 +62,17 @@ fn dropped_file_that_is_not_an_image_changes_nothing() {
         );
     }
 }
+
+// 複数のファイルを一度にドロップしても、ファイルが1つもなくても、何も起きない。エフェクトは返らず、モデルは中身を待たない。
+#[test]
+fn dropping_several_files_or_none_does_nothing() {
+    let several = vec![PathBuf::from("first.png"), PathBuf::from("second.png")];
+    for paths in [several, Vec::new()] {
+        let mut model = model_with_sheet();
+
+        let effects = model.handle(Event::BackgroundImageDropped(paths.clone()));
+
+        assert_eq!(effects, [], "{paths:?}");
+        assert!(!model.is_asking_background_image(), "{paths:?}");
+    }
+}
