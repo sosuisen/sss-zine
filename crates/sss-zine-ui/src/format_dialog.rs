@@ -86,7 +86,7 @@ impl SelectedText {
 pub(crate) struct FormatFocuses {
     bold: AccessibilityId,
     italic: AccessibilityId,
-    aligns: [AccessibilityId; 4],
+    aligns: [AccessibilityId; 5],
     shadow: AccessibilityId,
     shadow_fields: [AccessibilityId; 4],
     letter_spacing: AccessibilityId,
@@ -98,7 +98,7 @@ impl FormatFocuses {
         Self {
             bold: use_a11y(),
             italic: use_a11y(),
-            aligns: [use_a11y(), use_a11y(), use_a11y(), use_a11y()],
+            aligns: [use_a11y(), use_a11y(), use_a11y(), use_a11y(), use_a11y()],
             shadow: use_a11y(),
             shadow_fields: [use_a11y(), use_a11y(), use_a11y(), use_a11y()],
             letter_spacing: use_a11y(),
@@ -336,10 +336,19 @@ fn align_row(
         (t!("align-left"), t!("align-center"), t!("align-right"))
     };
     let aligns = [
-        (start, CoreAlign::Left),
-        (middle, CoreAlign::Center),
-        (end, CoreAlign::Right),
-        (t!("align-justify"), CoreAlign::Justify),
+        (start, None, CoreAlign::Left),
+        (middle, None, CoreAlign::Center),
+        (end, None, CoreAlign::Right),
+        (
+            t!("align-justify"),
+            Some(t!("align-justify-tip")),
+            CoreAlign::Justify,
+        ),
+        (
+            t!("align-justify-all"),
+            Some(t!("align-justify-all-tip")),
+            CoreAlign::JustifyAll,
+        ),
     ];
     rect()
         .horizontal()
@@ -348,14 +357,19 @@ fn align_row(
             aligns
                 .into_iter()
                 .zip(focuses.aligns)
-                .map(|((name, align), focus)| {
-                    choice(
+                .map(|((name, tip, align), focus)| {
+                    let control = choice(
                         name,
                         (AccessibilityRole::RadioButton, focus),
                         selected.map(|selected| selected.align == align),
                         move || send(TextSelectedEvent::AlignChanged(align)),
-                    )
-                    .into_element()
+                    );
+                    match tip {
+                        Some(tip) => TooltipContainer::new(Tooltip::new_text(tip))
+                            .child(control)
+                            .into_element(),
+                        None => control.into_element(),
+                    }
                 }),
         )
 }

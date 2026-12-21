@@ -4,11 +4,10 @@ use skia_safe::{
     Font, Point, TextBlob, TextBlobBuilder,
     textlayout::{FontCollection, TextStyle},
 };
-use sss_zine_document::TextAlign;
 
 use crate::{
     geometry::{Cell, Geometry, Line, split_by_characters},
-    line_break::{Blank, Place, Room, Unit, blank_side, break_lines},
+    line_break::{Blank, Justify, Place, Room, Unit, blank_side, break_lines},
     shaping::{LineCursor, Shaped, hard_lines, shape_line},
     text::TextSpec,
 };
@@ -254,7 +253,7 @@ pub(crate) fn lay_out(
             wrap: spec.frame.0 + WRAP_SLACK,
             edge: spec.frame.0,
             em: spec.font_size,
-            is_justified: spec.align == TextAlign::Justify,
+            justify: Justify::of(spec.align),
             align: spec.align_share(),
             spacing: spec.letter_spacing,
         },
