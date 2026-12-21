@@ -478,7 +478,7 @@ impl Model {
     ///
     /// It is true from a file that could not be read, or is not PNG or JPEG, until the
     /// next thing that the artist does. A file of [`Event::BackgroundImageDropped`] never
-    /// makes it true.
+    /// makes it true. Such a file makes it false when it is a PNG or JPEG file.
     pub fn has_background_image_failed(&self) -> bool {
         self.has_background_image_failed
     }
@@ -633,8 +633,10 @@ impl Model {
             .as_deref()
             .and_then(DecodedImage::decode)
             .map(|image| BackgroundImage::new(path, image));
-        if source == BackgroundImageSource::Dialog {
-            self.has_background_image_failed = self.pending_background_image.is_none();
+        match (source, self.pending_background_image.is_some()) {
+            (BackgroundImageSource::Dialog, is_read) => self.has_background_image_failed = !is_read,
+            (BackgroundImageSource::Drop, true) => self.artist_acted(),
+            (BackgroundImageSource::Drop, false) => {}
         }
     }
 

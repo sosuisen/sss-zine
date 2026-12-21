@@ -100,6 +100,8 @@ pub enum Event {
     /// A file that is not PNG or JPEG, and a file that could not be read, change nothing else
     /// but [`Model::has_background_image_failed`](crate::Model::has_background_image_failed).
     /// Such a file of [`Event::BackgroundImageDropped`] does not change that either.
+    /// A PNG or JPEG file of [`Event::BackgroundImageDropped`] counts as an action of the
+    /// artist, so the failures that the model keeps end.
     BackgroundImageRead {
         /// The file.
         path: PathBuf,
