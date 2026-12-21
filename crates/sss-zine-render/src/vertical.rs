@@ -19,10 +19,11 @@ pub(crate) struct Placer {
     pitch: f32,
     down: f32,
     line_cells: usize,
+    empty_start: f32,
 }
 
 impl Placer {
-    pub(crate) fn new(em: f32, spacing: f32, width: f32) -> Self {
+    pub(crate) fn new(em: f32, spacing: f32, (width, empty_start): (f32, f32)) -> Self {
         Self {
             geometry: Geometry {
                 axes: Axes::Vertical,
@@ -34,6 +35,7 @@ impl Placer {
             pitch: 0.,
             down: 0.,
             line_cells: 0,
+            empty_start,
         }
     }
 
@@ -52,7 +54,7 @@ impl Placer {
             far: self.pitch - self.right,
             baseline: -center,
             bar: (-center - half, half - center),
-            origin: 0.,
+            origin: self.empty_start,
             first,
             last: first,
         });

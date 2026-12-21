@@ -9,8 +9,7 @@ use sss_zine_document::TextAlign;
 use crate::{
     geometry::{Cell, Geometry, Line, split_by_characters},
     line_break::{
-        Blank, Room, Stretch, Unit, blank_side, break_lines, breaks_between, is_held_by_kinsoku,
-        is_ideograph, is_kept_together, spread,
+        Blank, Room, Stretch, Unit, blank_side, break_lines, breaks_between, is_kept_together,
     },
     shaping::{LineCursor, Shaped, hard_lines, shape_line},
     text::TextSpec,
@@ -25,7 +24,6 @@ struct Piece {
     run: Option<usize>,
     glyphs: Range<usize>,
     is_space: bool,
-    is_ideograph: bool,
 }
 
 fn glyph_pieces(runs: &[Shaped]) -> Vec<Piece> {
@@ -45,7 +43,6 @@ fn glyph_pieces(runs: &[Shaped]) -> Vec<Piece> {
                 run: Some(index),
                 glyphs: first..first + count,
                 is_space: false,
-                is_ideograph: false,
             });
             first += count;
         }
@@ -73,7 +70,6 @@ fn pieces_of(line: &str, runs: &[Shaped], trailing: &[(usize, f32)]) -> Vec<Piec
             run: None,
             glyphs: 0..0,
             is_space: false,
-            is_ideograph: false,
         });
         right += width;
     }
@@ -88,7 +84,6 @@ fn pieces_of(line: &str, runs: &[Shaped], trailing: &[(usize, f32)]) -> Vec<Piec
             .unwrap_or(line.len());
         let text = &line[piece.text.clone()];
         piece.is_space = !text.is_empty() && text.chars().all(char::is_whitespace);
-        piece.is_ideograph = text.chars().next().is_some_and(is_ideograph);
     }
     pieces
 }
@@ -124,24 +119,10 @@ fn unit_of(piece: &Piece, line: &str, runs: &[Shaped], spacing: f32) -> Unit {
             && neighbors.is_some_and(|(previous, next)| {
                 !next.is_whitespace() && is_kept_together(previous, next)
             }),
-        is_held_by_kinsoku: neighbors
-            .is_some_and(|(previous, next)| is_held_by_kinsoku(previous, next)),
+        is_blank: piece.is_space,
         blank: blank_of(piece, line, runs),
         stretch: Stretch::between(previous, next),
     }
-}
-
-fn gap_starts(pieces: &[Piece]) -> Vec<usize> {
-    (1..pieces.len())
-        .filter(|index| {
-            let (previous, next) = (&pieces[index - 1], &pieces[*index]);
-            match (previous.is_space, next.is_space) {
-                (false, true) => true,
-                (false, false) => previous.is_ideograph || next.is_ideograph,
-                _ => false,
-            }
-        })
-        .collect()
 }
 
 fn shown_count(pieces: &[Piece]) -> usize {
@@ -225,7 +206,6 @@ impl Builder<'_> {
             .collect();
         let broken = break_lines(&units, self.room);
         for range in broken.ranges {
-            let is_wrapped = range.end < pieces.len();
             let squeezes = &broken.squeezes[range.clone()];
             let pieces = &pieces[range.clone()];
             let extent = pieces
@@ -239,7 +219,7 @@ impl Builder<'_> {
                 .map_or(cursor.line.len(), |piece| piece.text.start);
             let last = pieces.last().map_or(first, |piece| piece.text.end);
             let widenings = &broken.widenings[range.clone()];
-            let lefts = self.lefts_of(pieces, (squeezes, widenings), is_wrapped);
+            let lefts = self.lefts_of(pieces, squeezes, widenings);
             let line = self.geometry.lines.len();
             let shown = shown_count(pieces);
             let rights: Vec<f32> = pieces
@@ -297,12 +277,7 @@ impl Builder<'_> {
         }
     }
 
-    fn lefts_of(
-        &self,
-        pieces: &[Piece],
-        (squeezes, widenings): (&[f32], &[f32]),
-        is_wrapped: bool,
-    ) -> Vec<f32> {
+    fn lefts_of(&self, pieces: &[Piece], squeezes: &[f32], widenings: &[f32]) -> Vec<f32> {
         let spacing = self.spec.letter_spacing;
         let Some(origin) = pieces.first().map(|piece| piece.x) else {
             return Vec::new();
@@ -313,20 +288,14 @@ impl Builder<'_> {
             .zip(squeezes)
             .map(|(piece, squeeze)| piece.advance + spacing - squeeze)
             .sum();
-        let pushed_out: f32 = widenings.iter().sum();
-        let room = Some(self.room.edge - width - pushed_out)
+        let justified: f32 = widenings.iter().sum();
+        let room = Some(self.room.edge - width - justified)
             .filter(|room| *room >= self.room.edge - self.room.wrap)
             .unwrap_or(0.);
         let shift = match self.spec.align {
             TextAlign::Center => room / 2.,
             TextAlign::Right => room,
             TextAlign::Left | TextAlign::Justify => 0.,
-        };
-        let is_justified = self.spec.align == TextAlign::Justify && is_wrapped && pushed_out <= 0.;
-        let justified = if is_justified {
-            spread(room, (&[], 0.), &gap_starts(&pieces[..shown]), pieces.len())
-        } else {
-            vec![0.; pieces.len()]
         };
         let shift = shift + spacing / 2.;
         let mut widened = 0.;
@@ -335,7 +304,7 @@ impl Builder<'_> {
             .zip(squeezes)
             .enumerate()
             .map(|(index, (piece, squeeze))| {
-                widened += widenings[index] + justified[index];
+                widened += widenings[index];
                 let left = piece.x + widened - origin + shift + index as f32 * spacing;
                 widened -= squeeze;
                 left
@@ -380,6 +349,7 @@ pub(crate) fn lay_out(
             wrap: spec.frame.0 + WRAP_SLACK,
             edge: spec.frame.0,
             em: spec.font_size,
+            is_justified: spec.align == TextAlign::Justify,
         },
         empty: Extent::of(&default_font(spec, &style, collection), spec.line_height),
         top: 0.,

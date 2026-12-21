@@ -3,9 +3,13 @@ use skia_safe::{
     textlayout::{FontCollection, TextStyle},
 };
 
+use sss_zine_document::TextAlign;
+
 use crate::{
     geometry::{Geometry, split_by_characters},
-    line_break::{Blank, Room, Stretch, Unit, blank_side, break_lines, is_kept_together},
+    line_break::{
+        Blank, Room, Stretch, Unit, blank_side, break_lines, extent_of, is_kept_together,
+    },
     shaping::{LineCursor, Shaped, hard_lines, shape_line, utf16_len},
     text::TextSpec,
     vertical::{BASELINE_FROM_TOP, Placer, Step},
@@ -102,6 +106,15 @@ fn cells_of(run: &Shaped, line: &str, has_base: &mut bool) -> Vec<Option<Cell>> 
         .collect()
 }
 
+fn aligned_start(spec: &TextSpec, extent: f32) -> f32 {
+    let room = (spec.frame.1 - extent).max(0.);
+    match spec.align {
+        TextAlign::Center => room / 2.,
+        TextAlign::Right => room,
+        TextAlign::Left | TextAlign::Justify => 0.,
+    }
+}
+
 fn steps_of(cells: &[&Cell], line: &str, spec: &TextSpec) -> Vec<Step> {
     let units: Vec<Unit> = cells
         .iter()
@@ -122,7 +135,7 @@ fn steps_of(cells: &[&Cell], line: &str, spec: &TextSpec) -> Vec<Step> {
                 is_space: false,
                 breaks_before: !sticks_before,
                 sticks_before,
-                is_held_by_kinsoku: sticks_before,
+                is_blank: next.is_some_and(char::is_whitespace),
                 blank: cell.blank,
                 stretch: Stretch::between(previous, next),
             }
@@ -132,8 +145,15 @@ fn steps_of(cells: &[&Cell], line: &str, spec: &TextSpec) -> Vec<Step> {
         wrap: spec.frame.1,
         edge: spec.frame.1,
         em: spec.font_size,
+        is_justified: spec.align == TextAlign::Justify,
     };
-    let broken = break_lines(&units, room);
+    let mut broken = break_lines(&units, room);
+    for column in &broken.ranges {
+        let extent = extent_of(&units[column.clone()], &broken.squeezes[column.clone()]);
+        if let Some(first) = broken.widenings.get_mut(column.start) {
+            *first += aligned_start(spec, extent);
+        }
+    }
     let mut steps: Vec<Step> = units
         .iter()
         .zip(&broken.squeezes)
@@ -191,7 +211,11 @@ pub(crate) fn lay_out(
     let sideways = spec.text_style(fallback_families);
     let mut upright = sideways.clone();
     upright.add_font_feature("vert", 1);
-    let mut placer = Placer::new(em, spec.letter_spacing, spec.frame.0);
+    let mut placer = Placer::new(
+        em,
+        spec.letter_spacing,
+        (spec.frame.0, aligned_start(spec, 0.)),
+    );
     let mut blobs = Vec::new();
     for (line, line_start) in hard_lines(&spec.text) {
         let first_cell = placer.geometry.cells.len();
