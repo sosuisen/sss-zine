@@ -230,3 +230,35 @@ fn png_export_draws_only_the_part_of_a_drawing_on_the_sheet() {
     assert_eq!(png.get_pixel(25, 50).0, BLUE);
     assert_eq!(png.get_pixel(75, 50).0, WHITE);
 }
+
+fn heavy_stripes() -> String {
+    let rects: String = (0..40)
+        .map(|index| {
+            let color = if index % 2 == 0 { "red" } else { "blue" };
+            format!(r#"<rect x="{index}" width="1" height="40" fill="{color}"/>"#)
+        })
+        .collect();
+    svg(40, 40, &format!("{rects}{}", "<g/>".repeat(500)))
+}
+
+// 台紙よりずっと大きな描画オブジェクトのPNGの絵は、台紙の上の部分だけを描いても、絵全体を描いて重ねたときと同じになる。台紙の端の画素も同じである。台紙の4倍の幅の枠では、ビットマップは縮めて描かれ、引き伸ばして重ねられる。
+#[test]
+fn png_of_a_drawing_much_larger_than_the_sheet_is_the_same_as_the_whole_picture() {
+    for frame in [
+        Frame::whole(-200, -200, 400, 400),
+        Frame::whole(-130, -170, 400, 400),
+    ] {
+        let sheet = sheet_of(100, 100, vec![drawing_object(1, frame, &heavy_stripes())]);
+        let mut whole = Picture::of_sheet(&sheet, 1.);
+
+        let rendered = render_sheet_png(&sheet, 1.).unwrap();
+
+        let png = image::load_from_memory(rendered.png()).unwrap().to_rgb8();
+        let differing: Vec<(u32, u32)> = png
+            .enumerate_pixels()
+            .filter(|(x, y, pixel)| pixel.0 != whole.color_at(*x as i32, *y as i32))
+            .map(|(x, y, _)| (x, y))
+            .collect();
+        assert_eq!(differing, [], "{frame:?}");
+    }
+}
