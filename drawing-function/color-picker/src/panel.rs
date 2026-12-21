@@ -317,7 +317,7 @@ fn popup(
                         .width(1.)
                         .alignment(BorderAlignment::Inner),
                 )
-                .shadow(Shadow::new().x(0.).y(2.).blur(8.).color(colors.shadow))
+                .shadow(Shadow::new().x(0.).y(2.).blur(8.).color((0, 0, 0, 0.1)))
                 .on_sized(move |event: Event<SizedEventData>| {
                     size.set_if_modified(Some(event.area.size));
                 })
