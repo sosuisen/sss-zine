@@ -20,7 +20,7 @@ use super::waiting::settle;
 const OPACITY: &str = "不透明度";
 const NAMES: [&str; 3] = ["通常", "乗算", "スクリーン"];
 const ENGLISH_NAMES: [&str; 3] = ["Normal", "Multiply", "Screen"];
-const CURRENT_ROW_COLOR: [u8; 3] = [210, 230, 255];
+const CURRENT_ROW_COLOR: [u8; 3] = [45, 95, 165];
 
 struct Menu {
     shown: String,

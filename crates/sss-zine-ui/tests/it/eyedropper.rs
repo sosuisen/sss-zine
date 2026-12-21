@@ -528,7 +528,7 @@ fn eyedropper_of_the_shadow_color_takes_the_color_for_the_shadow() {
     assert_eq!(painted_color(&mut runner, swatch), RED);
 }
 
-// 描画オプションの色のパネルのスポイトで台紙の赤い画像を押すと、描画オブジェクトの色の引数が赤になり、色の見本は赤く描かれる。
+// 描画オプションの色のパネルのスポイトで台紙の赤い画像を押すと、描画オブジェクトの色の引数が赤になり、色の見本は赤く描かれる。見本の色は、すぐ右に開いたパネルの影が届かない、見本の左の端の近くで確かめる。
 #[test]
 fn eyedropper_of_a_drawing_color_takes_the_color_for_the_argument() {
     let dir = TempDir::new().unwrap();
@@ -537,7 +537,8 @@ fn eyedropper_of_a_drawing_color_takes_the_color_for_the_argument() {
     open_menu(&mut runner);
     press(&mut runner, PROBE_NAME);
     open_panel(&mut runner, DRAWING_COLOR);
-    let swatch = button_area(&runner, DRAWING_COLOR).center();
+    let button = button_area(&runner, DRAWING_COLOR);
+    let swatch = (button.left + 4., button.center().1);
     assert_ne!(painted_color(&mut runner, swatch), RED);
 
     pick_at(&mut runner, red);

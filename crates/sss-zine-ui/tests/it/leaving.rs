@@ -168,7 +168,7 @@ fn question_frame(runner: &TestingRunner) -> Area {
     runner
         .find_many(|node, element| {
             Rect::try_downcast(element)
-                .filter(|rect| rect.style.background == Fill::from(Color::WHITE))
+                .filter(|rect| !rect.style.borders.is_empty())
                 .map(|_| area_of(&node))
         })
         .into_iter()

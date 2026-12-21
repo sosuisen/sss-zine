@@ -3,11 +3,13 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use freya::prelude::AccessibilityRole;
 use freya_testing::prelude::*;
 use image::{Rgb, RgbImage};
 use sss_zine_document::{MAX_SAVE_FILE_SIZE, read_zine};
 use tempfile::TempDir;
 
+use super::drawing_menu::role_areas;
 use super::exporting::{export, show_exporting};
 use super::saving::{FakeDialog, press_save, show};
 use super::selection::frame_areas;
@@ -132,7 +134,7 @@ fn select_asks_for_the_background_image_once() {
     assert_eq!(dialog.background_asked(), 1);
 }
 
-// ファイルを選ぶと、3つの置き方と「キャンセル」が出る。ファイルを選んだだけでは、台紙は変わらない。
+// ファイルを選ぶと、3つの置き方と「キャンセル」が出る。ファイルを選んだだけでは、台紙は変わらない。「外す」は押せないままで、ダイアログの横に見える台紙に、画像の色は付かない。
 #[test]
 fn chosen_file_shows_the_three_placements_and_cancel() {
     let dir = TempDir::new().unwrap();
@@ -142,31 +144,41 @@ fn chosen_file_shows_the_three_placements_and_cancel() {
     for text in [ACTUAL, FIT, SHEET_TO_IMAGE, CANCEL, "sample.png"] {
         assert!(has_label(&runner, text), "{text}");
     }
-    assert_eq!(color_at(&mut runner, 300., 200.), WHITE);
+    assert!(is_disabled(&runner, REMOVE));
+    let [red, green, blue] = color_at(&mut runner, 20., 200.);
+    assert!(red == green && green == blue, "({red}, {green}, {blue})");
 }
 
-// 「キャンセル」の背景は塗られず、ダイアログの背景が見える。
+fn assert_background_is_not_drawn(runner: &mut TestingRunner, text: &str) {
+    let label = label_area(runner, |label| label == text).unwrap();
+    let button = role_areas(runner, AccessibilityRole::Button)
+        .into_iter()
+        .find(|button| button.contains(label.center()))
+        .unwrap_or_else(|| panic!("missing the button: {text}"));
+
+    let inside = painted_color(runner, (label.left - 4., label.center().1));
+    let outside = painted_color(runner, (button.left - 4., button.center().1));
+
+    assert!(button.left < label.left - 4., "{button:?} {label:?}");
+    assert_eq!(inside, outside);
+}
+
+// 「キャンセル」の背景は塗られず、ダイアログの背景が見える。ボタンの中の色は、ボタンのすぐ外のダイアログの色と同じである。
 #[test]
 fn cancel_background_is_not_drawn() {
     let dir = TempDir::new().unwrap();
     let (_, mut runner) = choose_file(&dir, (100, 50), RED);
-    let label = label_area(&runner, |label| label == CANCEL).unwrap();
 
-    let color = painted_color(&mut runner, (label.left - 4., label.center().1));
-
-    assert_eq!(color, WHITE);
+    assert_background_is_not_drawn(&mut runner, CANCEL);
 }
 
-// 台紙の設定のダイアログの「閉じる」の背景は塗られず、ダイアログの背景が見える。
+// 台紙の設定のダイアログの「閉じる」の背景は塗られず、ダイアログの背景が見える。ボタンの中の色は、ボタンのすぐ外のダイアログの色と同じである。
 #[test]
 fn close_background_is_not_drawn() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_settings(&dir, &FakeDialog::choosing_background(PathBuf::new()));
-    let label = label_area(&runner, |label| label == CLOSE).unwrap();
 
-    let color = painted_color(&mut runner, (label.left - 4., label.center().1));
-
-    assert_eq!(color, WHITE);
+    assert_background_is_not_drawn(&mut runner, CLOSE);
 }
 
 // ファイルのダイアログが取り消されると、置き方のダイアログは出ない。

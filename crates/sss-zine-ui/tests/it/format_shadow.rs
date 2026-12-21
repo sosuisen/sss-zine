@@ -249,36 +249,36 @@ fn disabled_fields(runner: &TestingRunner) -> [bool; 4] {
     FIELDS.map(|name| input(runner, name).is_disabled)
 }
 
-fn darkest_in(runner: &mut TestingRunner, area: Area) -> u8 {
+fn lightest_in(runner: &mut TestingRunner, area: Area) -> u8 {
     let picture = image::load_from_memory(runner.render().as_bytes())
         .unwrap()
         .to_luma8();
     (area.top as u32..area.bottom() as u32)
         .flat_map(|y| (area.left as u32..area.right() as u32).map(move |x| (x, y)))
         .map(|(x, y)| picture.get_pixel(x, y).0[0])
-        .min()
+        .max()
         .expect("an empty area")
 }
 
-fn darkest_of_the_x_name(runner: &mut TestingRunner) -> u8 {
+fn lightest_of_the_x_name(runner: &mut TestingRunner) -> u8 {
     let name = label_areas(runner, X_NAME)[0];
-    darkest_in(runner, name)
+    lightest_in(runner, name)
 }
 
-// 影がオフの間、影の横のずれ、縦のずれ、ぼかし、色のコードの欄は使えず、欄の名前は灰色で描かれる。影をオンにすると、欄は使えるようになり、名前は黒で描かれる。オフに戻すと、また使えなくなる。
+// 影がオフの間、影の横のずれ、縦のずれ、ぼかし、色のコードの欄は使えず、欄の名前は暗い灰色で描かれる。影をオンにすると、欄は使えるようになり、名前は明るい色で描かれる。オフに戻すと、また使えなくなる。
 #[test]
 fn shadow_fields_are_usable_only_while_the_shadow_is_on() {
     let dir = TempDir::new().unwrap();
     let (mut runner, _) = show_one(&dir);
     assert_eq!(disabled_fields(&runner), [true; 4]);
-    let grey = darkest_of_the_x_name(&mut runner);
-    assert!(grey > 120, "{grey}");
+    let grey = lightest_of_the_x_name(&mut runner);
+    assert!(grey < 180, "{grey}");
 
     press_choice(&mut runner, SHADOW);
 
     assert_eq!(disabled_fields(&runner), [false; 4]);
-    let black = darkest_of_the_x_name(&mut runner);
-    assert!(black < 120, "{black}");
+    let light = lightest_of_the_x_name(&mut runner);
+    assert!(light > 180, "{light}");
     press_choice(&mut runner, SHADOW);
     assert_eq!(disabled_fields(&runner), [true; 4]);
 }
