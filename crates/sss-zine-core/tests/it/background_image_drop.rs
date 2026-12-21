@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use sss_zine_core::{BackgroundImageChoice, Effect, Event, FileEffect, Model};
 
 use super::images::{ImageFile, model_with_sheet, png};
+use super::saving::written;
 
 fn drop_on_the_row(model: &mut Model, file: &ImageFile) {
     model.handle(Event::BackgroundImageDropped(vec![file.path.clone()]));
@@ -37,7 +38,7 @@ fn dropping_one_file_returns_the_effect_that_reads_the_background_image() {
 
 // ドロップされたファイルを読めなかったとき、または中身がPNGでもJPEGでもないときは、何も起きない。背景画像は前のままで、置き方の選びも待たず、失敗も残らない。
 #[test]
-fn dropped_file_that_is_not_an_image_changes_nothing() {
+fn dropped_file_that_cannot_be_used_changes_nothing() {
     for bytes in [None, Some(b"not an image".to_vec())] {
         let mut model = model_with_sheet();
         drop_on_the_row(&mut model, &png("sample.png", 30, 20));
@@ -146,4 +147,16 @@ fn dropped_file_that_is_not_an_image_keeps_the_failure_of_a_chosen_file() {
     });
 
     assert!(model.has_background_image_failed());
+}
+
+// 台紙の行に画像のファイルをドロップすると、描き手の操作に数えるので、保存の失敗は消える。
+#[test]
+fn dropped_image_clears_the_save_failure() {
+    let mut model = model_with_sheet();
+    written(&mut model, false);
+    assert!(model.has_save_failed());
+
+    drop_on_the_row(&mut model, &png("sample.png", 30, 20));
+
+    assert!(!model.has_save_failed());
 }
