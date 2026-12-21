@@ -72,7 +72,6 @@ impl Component for SheetView {
     fn render(&self) -> impl IntoElement {
         let (store, dispatcher, dialogs) = (self.store, self.dispatcher, self.dialogs);
         let sheet_origin = use_state(|| None::<(f32, f32)>);
-        let is_file_over = use_state(|| false);
         let handles = use_hook(ImageHandles::new);
         let drag = use_state(|| None::<Drag>);
         let panel_drag = use_state(|| None::<PanelDrag>);
@@ -106,7 +105,7 @@ impl Component for SheetView {
             dialogs,
             sheet_origin,
             moves,
-            is_file_over,
+            is_file_over: panel.is_file_over,
             drag,
             panel_drag,
             display_scale,
@@ -186,6 +185,7 @@ fn use_panel_state(
         last_delete: use_state(|| None),
         clock,
         is_settings,
+        is_file_over: use_state(|| false),
         shape_menu: use_shape_menu_state(),
         options,
         list_fit: use_list_fit(),
