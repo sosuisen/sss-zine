@@ -135,9 +135,9 @@ fn font_menu_shows_the_font_of_the_selected_text_object_only() {
     assert!(menus(&runner).is_empty());
 }
 
-// フォントのメニューの高さは、書式のダイアログのフォントサイズの欄の高さより低くなく、差は2px以内である。
+// フォントのメニューの高さは、書式のダイアログのフォントサイズの欄の高さと同じである。メニューの上下の余白は、コンパクトな欄と同じに小さい。
 #[test]
-fn font_menu_is_at_most_two_px_taller_than_the_font_size_field() {
+fn font_menu_is_as_tall_as_the_font_size_field() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
     add_sample_text(&mut runner);
@@ -146,7 +146,7 @@ fn font_menu_is_at_most_two_px_taller_than_the_font_size_field() {
 
     let field = font_size_fields(&runner).remove(0).area;
     assert!(
-        (0. ..=2.).contains(&(menu.height - field.height)),
+        (menu.height - field.height).abs() <= 1.,
         "{menu:?} {field:?}"
     );
 }
