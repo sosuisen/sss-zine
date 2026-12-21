@@ -11,6 +11,9 @@
 //! horizontal sample, how far the characters of our own layout are from those that the
 //! paragraph of Skia gives. The app does not draw with that paragraph any more. The old
 //! view of an edited text did.
+//!
+//! `cargo run -p sss-zine-render --example text_samples -- gaps` prints, for each line of
+//! each sample, where its last cell ends and how wide the gaps between its cells are.
 
 use std::{collections::HashMap, env, fs, num::NonZeroU32, path::Path};
 
@@ -506,6 +509,39 @@ fn measure() {
     }
 }
 
+fn gaps() {
+    println!("sample\tline\tcells\tend\tgaps between the cells");
+    for sample in samples() {
+        let resources = Resources::with_system_fonts();
+        let layout = resources.text_layout(&sample.text_object(), sample.scale);
+        let geometry = layout.geometry();
+        for line in 0..geometry.line_count() {
+            let spans: Vec<(f32, f32)> = geometry
+                .cell_boxes(geometry.line_ends(line))
+                .iter()
+                .map(|edges| {
+                    if geometry.is_vertical() {
+                        (edges.1, edges.3)
+                    } else {
+                        (edges.0, edges.2)
+                    }
+                })
+                .collect();
+            let gaps: Vec<String> = spans
+                .windows(2)
+                .map(|pair| format!("{:.2}", pair[1].0 - pair[0].1))
+                .collect();
+            let end = spans.last().map_or(0., |span| span.1);
+            println!(
+                "{}\t{line}\t{}\t{end:.2}\t{}",
+                sample.name,
+                spans.len(),
+                gaps.join(" ")
+            );
+        }
+    }
+}
+
 fn main() {
     let arguments: Vec<String> = env::args().skip(1).collect();
     let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
@@ -515,8 +551,9 @@ fn main() {
             compare(Path::new(before), Path::new(after), Path::new(out));
         }
         ["measure"] => measure(),
+        ["gaps"] => gaps(),
         _ => eprintln!(
-            "usage: text_samples render <folder> | compare <before> <after> <out> | measure"
+            "usage: text_samples render <folder> | compare <before> <after> <out> | measure | gaps"
         ),
     }
 }
