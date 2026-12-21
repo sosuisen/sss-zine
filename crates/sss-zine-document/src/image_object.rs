@@ -1,8 +1,9 @@
 use crate::object::Flip;
-use image::{ImageFormat, RgbaImage};
+use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, RgbaImage};
 
 use crate::{BlendMode, Opacity, Rotation, frame::Frame};
 use std::{
+    io::Cursor,
     path::{Path, PathBuf},
     sync::Arc,
 };
@@ -157,10 +158,13 @@ impl DecodedImage {
     /// Returns [`None`] when the bytes are not such a file.
     pub fn decode(bytes: &[u8]) -> Option<Self> {
         let format = placeable_format(bytes)?;
-        let image = image::load_from_memory_with_format(bytes, format)
-            .ok()?
-            .into_rgba8();
-        Some(Self::from_rgba(image))
+        let mut decoder = ImageReader::with_format(Cursor::new(bytes), format)
+            .into_decoder()
+            .ok()?;
+        let orientation = decoder.orientation().ok()?;
+        let mut image = DynamicImage::from_decoder(decoder).ok()?;
+        image.apply_orientation(orientation);
+        Some(Self::from_rgba(image.into_rgba8()))
     }
 
     /// Returns whether the head of a file shows a PNG, JPEG, BMP, GIF or WebP file.
