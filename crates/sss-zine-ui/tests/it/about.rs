@@ -1,11 +1,15 @@
+use std::{cell::RefCell, rc::Rc};
+
 use freya_testing::prelude::*;
-use sss_zine_ui::{AppExit, MenuBar, MenuCommand};
+use sss_zine_ui::{AppExit, Browser, MenuBar, MenuCommand};
 use tempfile::TempDir;
 
 use super::file_menu::menu_item;
 use super::format_dialog::press_escape;
 use super::leaving::has_label;
-use super::sheet_view::{cancelled_dialogs, label_area, show_sheet, start_with_menu_bar};
+use super::sheet_view::{
+    cancelled_dialogs, label_area, show_sheet, show_sheet_with_browser, start_with_menu_bar,
+};
 use super::text::click;
 use super::waiting::settle;
 
@@ -110,4 +114,21 @@ fn escape_closes_the_about_dialog() {
     press_escape(&mut runner);
 
     assert!(!has_label(&runner, COPYRIGHT));
+}
+
+// ダイアログのURLを押すと、そのURLを既定のブラウザーで開くように、1度だけ頼む。
+#[test]
+fn pressing_the_url_asks_to_open_it_in_the_browser_once() {
+    let dir = TempDir::new().unwrap();
+    let opened = Rc::new(RefCell::new(Vec::new()));
+    let browser = Browser::new({
+        let opened = opened.clone();
+        move |url| opened.borrow_mut().push(url.to_owned())
+    });
+    let mut runner = show_sheet_with_browser(dir.path(), browser);
+    open_about(&mut runner);
+
+    press_label(&mut runner, URL);
+
+    assert_eq!(*opened.borrow(), [URL]);
 }
