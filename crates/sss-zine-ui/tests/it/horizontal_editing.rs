@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::{collections::HashSet, path::PathBuf};
 
 use freya::prelude::*;
 use freya_testing::prelude::*;
@@ -6,11 +6,11 @@ use image::RgbaImage;
 use tempfile::TempDir;
 
 use super::format_dialog::close_dialog;
-use super::object_opacity::zine;
+use super::object_opacity::{rendered, zine};
 use super::opening::press_open;
 use super::saving::FakeDialog;
 use super::selection::click_item;
-use super::sheet_view::{sheet_area, show_sheet_with_dialogs};
+use super::sheet_view::{Area, area_of, sheet_area, show_sheet_with_dialogs};
 use super::text::{click, text_areas};
 use super::typing::{press, shown_texts};
 use super::vertical_text::press_with_shift;
@@ -19,13 +19,22 @@ const JAPANESE: &str =
     "きょうはがっこうでしゅくだいをだしたよ。ロケットがとんでいったー、とおもったら「おちた」。";
 
 fn opened(dir: &TempDir, text: &str, extra: &str) -> TestingRunner {
+    opened_on_display(dir, text, extra, 1.)
+}
+
+fn opened_on_display(dir: &TempDir, text: &str, extra: &str, display: f32) -> TestingRunner {
     let object = format!(
         r##"{{"type": "text", "x": 150, "y": 40, "width": 300, "height": 300, "font_size": 32, "text": "{text}"{extra}}}"##
     );
     let file: PathBuf = zine(dir.path(), "", &[object], &[]);
     let dialog = FakeDialog::opening(file);
-    let mut runner =
-        show_sheet_with_dialogs(dir.path(), (1024., 768.), (600, 400), 1., dialog.dialogs());
+    let mut runner = show_sheet_with_dialogs(
+        dir.path(),
+        (1024. * display, 768. * display),
+        (600, 400),
+        f64::from(display),
+        dialog.dialogs(),
+    );
     press_open(&mut runner);
     runner.sync_and_update();
     runner
@@ -118,7 +127,11 @@ fn selecting_a_vertical_text_moves_no_character() {
 }
 
 fn editing(dir: &TempDir, text: &str) -> TestingRunner {
-    let mut runner = opened(dir, text, "");
+    editing_on_display(dir, text, 1.)
+}
+
+fn editing_on_display(dir: &TempDir, text: &str, display: f32) -> TestingRunner {
+    let mut runner = opened_on_display(dir, text, "", display);
     click_item(&mut runner, 0);
     close_dialog(&mut runner);
     runner
@@ -256,4 +269,46 @@ fn caret_bar_is_hidden_while_characters_are_selected() {
     press(&mut runner, NamedKey::ArrowLeft);
     assert_eq!(highlights(&runner), []);
     assert!(has_a_caret_bar(&mut runner));
+}
+
+fn dark_points(runner: &mut TestingRunner) -> HashSet<(u32, u32)> {
+    rendered(runner)
+        .enumerate_pixels()
+        .filter(|(_, _, pixel)| pixel.0.iter().all(|&channel| channel < 100))
+        .map(|(x, y, _)| (x, y))
+        .collect()
+}
+
+fn input_area(runner: &TestingRunner) -> Area {
+    runner.find_many(|node, element| {
+        (element.accessibility().builder.role() == AccessibilityRole::MultilineTextInput)
+            .then(|| area_of(&node))
+    })[0]
+}
+
+// 画面の倍率が1.5でも、IMEの候補の位置になる入力の部品は、キャレットの棒の位置に、棒の高さで置かれる。キャレットが3行目の末尾にあるときに確かめる。
+#[test]
+fn input_part_for_the_ime_sits_on_the_caret_bar_on_a_scaled_display() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = editing_on_display(&dir, "aaaa\\naa\\naaaa", 1.5);
+    assert_eq!(caret(&runner), 12);
+    let text = text_areas(&runner)[0];
+    let input = input_area(&runner);
+    let with_the_bar = dark_points(&mut runner);
+
+    press(&mut runner, NamedKey::Home);
+    let without_the_bar = dark_points(&mut runner);
+
+    let bar: Vec<&(u32, u32)> = with_the_bar.difference(&without_the_bar).collect();
+    let left = bar.iter().map(|at| at.0).min().expect("no caret bar") as f32;
+    let top = bar.iter().map(|at| at.1).min().expect("no caret bar") as f32;
+    let bottom = bar.iter().map(|at| at.1).max().expect("no caret bar") as f32 + 1.;
+    assert!(left > text.left + 50., "{left} {text:?}");
+    assert!(top > text.top + 50., "{top} {text:?}");
+    assert!((input.left - left).abs() <= 2., "{input:?} {left}");
+    assert!((input.top - top).abs() <= 2., "{input:?} {top}");
+    assert!(
+        (input.height - (bottom - top)).abs() <= 2.,
+        "{input:?} {top} {bottom}"
+    );
 }
