@@ -44,6 +44,18 @@ pub(super) fn shown_texts(runner: &TestingRunner) -> Vec<ShownText> {
     })
 }
 
+pub(super) fn shown_text_objects<T>(
+    runner: &TestingRunner,
+    read: impl Fn(&sss_zine_ui::ShownText) -> T,
+) -> Vec<T> {
+    runner.find_many(|_, element| {
+        if element.accessibility().builder.label() != Some(TEXT_OBJECT) {
+            return None;
+        }
+        Some(read(&sss_zine_ui::shown_text_of(element)?))
+    })
+}
+
 pub(super) fn press(runner: &mut TestingRunner, key: NamedKey) {
     runner.press_key(Key::Named(key));
     runner.sync_and_update();

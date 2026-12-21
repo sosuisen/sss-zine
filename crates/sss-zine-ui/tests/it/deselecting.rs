@@ -10,7 +10,7 @@ use super::sheet_view::{
     toolbar_area,
 };
 use super::text::{add_sample_text, labelled_areas};
-use super::typing::compose;
+use super::typing::{compose, shown_texts};
 use super::waiting::settle;
 
 const DESELECT: &str = "選択解除";
@@ -57,24 +57,6 @@ fn drop_image(runner: &mut TestingRunner, dir: &TempDir) {
         &[plain_png(dir.path(), "sample.png", 20, RED)],
         (100., 100.),
     );
-}
-
-struct ShownText {
-    characters: String,
-    cursor: Option<usize>,
-}
-
-fn shown_texts(runner: &TestingRunner) -> Vec<ShownText> {
-    runner.find_many(|_, element| {
-        if element.accessibility().builder.label() != Some(TEXT_OBJECT) {
-            return None;
-        }
-        let shown = sss_zine_ui::shown_text_of(element)?;
-        Some(ShownText {
-            characters: shown.text.text().to_owned(),
-            cursor: shown.caret,
-        })
-    })
 }
 
 // オブジェクトパネルのいちばん上の行では、左から、「オブジェクト」のラベル、「オプション」、「複製」、「選択解除」のボタンが、同じ行に並ぶ。4つは重ならず、最小の窓（800×600）でも、パネルの中に収まる。日本語でも英語でも同じである。
