@@ -171,12 +171,12 @@ fn held_run_across_spaces_longer_than_a_line_breaks_after_the_spaces() {
     assert_eq!(lines, [(0, 22), (22, 23)]);
 }
 
-// 空白のあとの「%」は、行の頭に置かない。「50 %」のように、数と記号の間に空白を置く書き方があるためである。
+// 空白を挟んで禁則が効くのは、句読点とかっこだけである。空白のあとの「%」は、行の頭に置いてよい。
 #[test]
-fn percent_sign_after_a_space_does_not_start_a_line() {
+fn percent_sign_after_a_space_starts_a_line() {
     let (lines, _) = lines_and_spans(&text_in(50, "ああ %"));
 
-    assert_eq!(lines, [(0, 1), (1, 4)]);
+    assert_eq!(lines, [(0, 3), (3, 4)]);
 }
 
 // 空白が続いても、全角の空白でも、空白のあとの「。」は行の頭に置かない。
