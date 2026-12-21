@@ -266,10 +266,10 @@ impl Painting {
         };
         let (bitmap_width, bitmap_height) = limit.bitmap_size(pixels);
         let ratio = (bitmap_width as f32 / width, bitmap_height as f32 / height);
-        let left = (shown.left * ratio.0).floor().max(0.) as i32;
-        let top = (shown.top * ratio.1).floor().max(0.) as i32;
-        let right = ((shown.right * ratio.0).ceil() as i32).min(bitmap_width);
-        let bottom = ((shown.bottom * ratio.1).ceil() as i32).min(bitmap_height);
+        let left = ((shown.left * ratio.0).floor() as i32 - 1).max(0);
+        let top = ((shown.top * ratio.1).floor() as i32 - 1).max(0);
+        let right = ((shown.right * ratio.0).ceil() as i32 + 1).min(bitmap_width);
+        let bottom = ((shown.bottom * ratio.1).ceil() as i32 + 1).min(bitmap_height);
         if right <= left || bottom <= top {
             return;
         }
