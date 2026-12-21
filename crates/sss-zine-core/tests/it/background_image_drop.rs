@@ -97,3 +97,15 @@ fn dropping_panics_while_asking() {
         "sample.png",
     )]));
 }
+
+// 置き方の選びを待っている間に、台紙の行へのドロップが届くと、panicする。
+#[test]
+#[should_panic(expected = "contract")]
+fn dropping_panics_while_a_choice_is_pending() {
+    let mut model = model_with_sheet();
+    drop_on_the_row(&mut model, &png("sample.png", 30, 20));
+
+    model.handle(Event::BackgroundImageDropped(vec![PathBuf::from(
+        "other.png",
+    )]));
+}
