@@ -215,9 +215,9 @@ fn justified_text_object_is_stretched_to_the_right_side_on_the_screen() {
     );
 }
 
-// 空白のない日本語の折り返した行は、両端揃えにしても、左揃えと同じ位置で終わる。伸ばされない。
+// 空白のない日本語の折り返した行も、両端揃えにすると、字の間が広がって、右の端まで伸ばして描かれる。
 #[test]
-fn justified_japanese_text_without_spaces_is_not_stretched() {
+fn justified_japanese_text_without_spaces_is_stretched_too() {
     let left = Format {
         text: "あいうえおかきくけこさしすせそたちつてと",
         ..PLAIN
@@ -229,10 +229,7 @@ fn justified_japanese_text_without_spaces_is_not_stretched() {
         ..left
     });
 
-    assert!(
-        (justified.right - plain.right).abs() < 2.,
-        "{plain:?} {justified:?}"
-    );
+    assert_justified(&plain, &justified);
 }
 
 // 選択して文字を打てる形になったテキストオブジェクトも、太字で描かれる。
