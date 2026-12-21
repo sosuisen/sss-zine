@@ -10,18 +10,22 @@ pub enum TextAlign {
     Center,
     /// The lines end at the right side.
     Right,
-    /// Every line but the last one is stretched to fill the width.
+    /// Every line but the last one of a paragraph is stretched to fill the width.
     Justify,
+    /// Every line is stretched to fill the width.
+    JustifyAll,
 }
 
 impl TextAlign {
-    /// Returns the name of the alignment in the files: `left`, `center`, `right` or `justify`.
+    /// Returns the name of the alignment in the files: `left`, `center`, `right`, `justify`
+    /// or `justify-all`.
     pub fn name(self) -> &'static str {
         match self {
             Self::Left => "left",
             Self::Center => "center",
             Self::Right => "right",
             Self::Justify => "justify",
+            Self::JustifyAll => "justify-all",
         }
     }
 
@@ -29,9 +33,15 @@ impl TextAlign {
     ///
     /// Returns [`None`] when no alignment has the name.
     pub fn from_name(name: &str) -> Option<Self> {
-        [Self::Left, Self::Center, Self::Right, Self::Justify]
-            .into_iter()
-            .find(|align| align.name() == name)
+        [
+            Self::Left,
+            Self::Center,
+            Self::Right,
+            Self::Justify,
+            Self::JustifyAll,
+        ]
+        .into_iter()
+        .find(|align| align.name() == name)
     }
 }
 

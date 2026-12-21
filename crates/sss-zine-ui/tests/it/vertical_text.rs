@@ -1107,12 +1107,12 @@ fn selected_vertical_text(text: &str) -> (TempDir, TestingRunner) {
     (dir, runner)
 }
 
-// 縦書きのテキストを選ぶと、書式のダイアログの揃えの欄の名前は、列の向きに合わせて、「上」「中央」「下」「両端揃え」になる。「左」と「右」の欄は出ない。
+// 縦書きのテキストを選ぶと、書式のダイアログの揃えの欄の名前は、列の向きに合わせて、「上」「中央」「下」「均等配置」「両端揃え」になる。「左」と「右」の欄は出ない。
 #[test]
 fn alignment_controls_of_a_vertical_text_are_named_along_the_column() {
     let (_dir, runner) = selected_vertical_text("一二三");
 
-    for name in ["上", "中央", "下", "両端揃え"] {
+    for name in ["上", "中央", "下", "均等配置", "両端揃え"] {
         assert!(choice(&runner, name).is_some(), "{name}");
     }
     for name in ["左", "右"] {
