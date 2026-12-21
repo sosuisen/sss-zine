@@ -6,7 +6,7 @@ use tempfile::TempDir;
 
 use super::dragging::{drag, point};
 use super::exporting::export;
-use super::font_size::replace_field_text;
+use super::font_size::{field_text, replace_field_text};
 use super::mouse::{assert_frame_moved, cursor_at, open_text_object};
 use super::object_opacity::{
     KINDS, Kind, LOWER, OVER_LOWER, UPPER, assert_near_color, file_with_look, opened, rendered,
@@ -15,7 +15,7 @@ use super::object_opacity::{
 use super::saving::FakeDialog;
 use super::scrolling::send_space;
 use super::selection::{click_item, frame_areas};
-use super::sheet_view::{assert_near, sheet_area};
+use super::sheet_view::{Area, assert_near, sheet_area};
 use super::text::{click, items, labelled_areas};
 use super::typing::shown_texts;
 use super::waiting::settle;
@@ -153,7 +153,7 @@ fn click_inside_the_selected_hidden_text_leaves_its_cursor_alone() {
     assert_eq!(texts[0].cursor, Some(4));
 }
 
-// 選択されているテキストオブジェクトの文字が枠の下にはみ出していても、非表示にすると、つかめる所は枠の縁から8pxまでになる。はみ出していた文字の横と下は、つかめない。
+// 選択されているテキストオブジェクトの文字が枠の下にはみ出していても、非表示にすると、つかめる所は、はみ出していた文字の横と下ではなく、枠の縁から8pxまでになる。
 #[test]
 fn grab_area_of_a_hidden_text_is_around_its_frame() {
     let dir = TempDir::new().unwrap();
@@ -182,18 +182,37 @@ fn grab_area_of_a_hidden_text_is_around_its_frame() {
     assert_frame_moved(&mut runner, below_frame);
 }
 
-// 非表示の間にフォントサイズを大きくしたテキストオブジェクトは、表示に戻すと、つかめる所が、大きくなった文字の下から8pxまでになる。
-#[test]
-fn grab_area_of_a_text_shown_again_is_under_its_resized_characters() {
-    let dir = TempDir::new().unwrap();
-    let mut runner = open_text_object(&dir, (100, 100, 300, 40), "一\\n二");
+fn hidden_text_with_a_larger_font(dir: &TempDir) -> (TestingRunner, Area) {
+    let mut runner = open_text_object(dir, (100, 100, 300, 40), "一\\n二");
     click_item(&mut runner, 0);
-    let before = shown_texts(&runner)[0].area;
+    let shown = shown_texts(&runner)[0].area;
     let eye = labelled_areas(&runner, HIDE)[0];
     click(&mut runner, eye.center());
     replace_field_text(&mut runner, "48");
     runner.press_key(Key::Named(NamedKey::Enter));
     settle(&mut runner);
+    (runner, shown)
+}
+
+// 非表示の間にフォントサイズを大きくしても、テキストオブジェクトのつかめる所は、枠の縁から8pxまでのままである。
+#[test]
+fn grab_area_of_a_hidden_text_stays_around_its_frame_after_a_resize_of_the_font() {
+    let dir = TempDir::new().unwrap();
+
+    let (mut runner, _) = hidden_text_with_a_larger_font(&dir);
+
+    assert_eq!(field_text(&runner), "48");
+    let frame = frame_areas(&runner)[0];
+    let below_frame = (frame.left + 20., frame.bottom() + 4.);
+    assert_eq!(cursor_at(&mut runner, below_frame), CursorIcon::Move);
+}
+
+// 非表示の間にフォントサイズを大きくしたテキストオブジェクトは、表示に戻すと、つかめる所が、大きくなった文字の下から8pxまでになる。
+#[test]
+fn grab_area_of_a_text_shown_again_is_under_its_resized_characters() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, before) = hidden_text_with_a_larger_font(&dir);
+    let eye = labelled_areas(&runner, SHOW)[0];
 
     click(&mut runner, eye.center());
 
