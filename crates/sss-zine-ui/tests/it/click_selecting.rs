@@ -464,3 +464,32 @@ fn moving_exactly_four_pixels_on_a_shrunk_sheet_does_not_drag() {
 
     assert_moved(image_areas(&runner)[0], before, (0., 0.));
 }
+
+fn send_quick_click(runner: &mut TestingRunner, at: (f32, f32)) {
+    for name in [MouseEventName::MouseDown, MouseEventName::MouseUp] {
+        runner.send_event(PlatformEvent::Mouse {
+            name,
+            cursor: point(at).into(),
+            button: Some(MouseButton::Left),
+        });
+    }
+}
+
+// まだ一度も選ばれていないテキストを押してすぐ離し、画面が描き直される前に台紙の何もない所をクリックして選択を外すと、あとでそのテキストをパネルで選んだとき、カーソルは前に押した所ではなく、文字の終わりにある。
+#[test]
+fn caret_waiting_for_a_text_is_dropped_when_the_selection_is_cleared() {
+    let dir = TempDir::new().unwrap();
+    let file = text_file(&dir, (40, 40, 400, 80), "");
+    let mut runner = opened(&dir, file, &FakeDialog::default());
+    let area = shown_texts(&runner)[0].area;
+    let sheet = sheet_area(&runner);
+
+    send_quick_click(&mut runner, (area.left + 1., area.center().1));
+    send_quick_click(&mut runner, (sheet.left + 5., sheet.bottom() - 5.));
+    runner.sync_and_update();
+    settle(&mut runner);
+    assert!(frame_areas(&runner).is_empty());
+    click_item(&mut runner, 0);
+
+    assert_eq!(shown_texts(&runner)[0].cursor, Some(4));
+}
