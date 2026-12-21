@@ -1,14 +1,17 @@
 use std::{cell::RefCell, rc::Rc};
 
+use freya::prelude::*;
 use freya_testing::prelude::*;
 use sss_zine_ui::{AppExit, Browser, MenuBar, MenuCommand};
 use tempfile::TempDir;
 
 use super::file_menu::menu_item;
 use super::format_dialog::press_escape;
+use super::language::{in_each_language, tr};
 use super::leaving::has_label;
 use super::sheet_view::{
-    cancelled_dialogs, label_area, show_sheet, show_sheet_with_browser, start_with_menu_bar,
+    Area, area_of, cancelled_dialogs, label_area, show_sheet, show_sheet_with_browser,
+    start_with_menu_bar,
 };
 use super::text::click;
 use super::waiting::settle;
@@ -56,9 +59,19 @@ fn file_menu_shows_the_about_item_just_above_quit() {
 }
 
 fn open_about(runner: &mut TestingRunner) {
-    press_label(runner, FILE);
-    let item = menu_item(runner, ABOUT);
+    press_label(runner, tr(FILE, "File"));
+    let item = menu_item(runner, tr(ABOUT, "About sss-zine"));
     click(runner, item.center());
+}
+
+fn dialog(runner: &TestingRunner) -> Option<(String, Area)> {
+    runner.find(|node, element| {
+        let accessibility = element.accessibility();
+        (accessibility.builder.role() == AccessibilityRole::Dialog).then(|| {
+            let name = accessibility.builder.label().unwrap_or_default();
+            (name.to_owned(), area_of(&node))
+        })
+    })
 }
 
 // 「このアプリについて」を選ぶと、アプリの名前とバージョン、リポジトリのURL、著作権と「OK」のボタンのダイアログが出る。
@@ -131,4 +144,18 @@ fn pressing_the_url_asks_to_open_it_in_the_browser_once() {
     press_label(&mut runner, URL);
 
     assert_eq!(*opened.borrow(), [URL]);
+}
+
+// 「このアプリについて」の項目と、そのダイアログの名前は、画面の言語で書かれる。英語では「About sss-zine」である。
+#[test]
+fn about_item_and_its_dialog_are_named_in_the_language_of_the_screen() {
+    in_each_language(|| {
+        let dir = TempDir::new().unwrap();
+        let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
+
+        open_about(&mut runner);
+
+        let name = dialog(&runner).map(|(name, _)| name);
+        assert_eq!(name.as_deref(), Some(tr(ABOUT, "About sss-zine")));
+    });
 }
