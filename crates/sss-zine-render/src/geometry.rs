@@ -105,11 +105,10 @@ impl Geometry {
     #[cfg(feature = "testing")]
     pub fn line_edges(&self, line: usize) -> (f32, f32, f32) {
         let line = self.lines[line];
-        let sign = match self.axes {
-            Axes::Horizontal => 1.,
-            Axes::Vertical => -1.,
-        };
-        (line.near * sign, line.baseline * sign, line.far * sign)
+        match self.axes {
+            Axes::Horizontal => (line.near, line.baseline, line.far),
+            Axes::Vertical => (-line.near, -line.baseline, -line.far),
+        }
     }
 
     /// Returns the line that the caret is in.
