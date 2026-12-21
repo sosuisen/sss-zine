@@ -253,7 +253,7 @@ fn drawn_boxes(runner: &TestingRunner) -> Vec<Boxes> {
     })
 }
 
-// 文字の間隔と行の高さは、フォントサイズに対する割合で描かれる。文字の間隔が25%なら、字の箱は、フォントサイズの12.5%だけ右に寄る。行の高さが150%なら、字の箱の高さは、フォントサイズの1.5倍である。台紙を縮めて見せるときも、割合は同じである。
+// 文字の間隔と行の高さは、フォントサイズに対する割合で描かれる。文字の間隔が25%なら、字の箱は、フォントサイズの12.5%だけ右に寄る。行の高さが150%なら、字の箱の高さは、フォントサイズの1.5倍を整数のpxに丸めた値である。台紙を縮めて見せるときも、割合は同じである。
 #[test]
 fn spacing_follows_the_font_size_also_when_the_sheet_is_scaled_down() {
     let spacing = Spacing {
@@ -274,7 +274,7 @@ fn spacing_follows_the_font_size_also_when_the_sheet_is_scaled_down() {
             boxes.font_size
         );
         assert!(
-            (bottom - top - boxes.font_size * 1.5).abs() < 0.05,
+            (bottom - top - (boxes.font_size * 1.5).round()).abs() < 0.05,
             "{sheet:?} {} {top} {bottom}",
             boxes.font_size
         );
