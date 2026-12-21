@@ -50,7 +50,7 @@ fn glyph_pieces(runs: &[Shaped]) -> Vec<Piece> {
 
 fn pieces_of(line: &str, runs: &[Shaped], trailing: &[(usize, f32)]) -> Vec<Piece> {
     let mut pieces = glyph_pieces(runs);
-    let mut right = runs.iter().map(|run| run.right).fold(0., f32::max);
+    let right = runs.iter().map(|run| run.right).fold(0., f32::max);
     let ends: Vec<f32> = pieces
         .iter()
         .skip(1)
@@ -69,7 +69,6 @@ fn pieces_of(line: &str, runs: &[Shaped], trailing: &[(usize, f32)]) -> Vec<Piec
             glyphs: 0..0,
             is_space: false,
         });
-        right += width;
     }
     let mut starts: Vec<usize> = pieces.iter().map(|piece| piece.text.start).collect();
     starts.sort_unstable();
