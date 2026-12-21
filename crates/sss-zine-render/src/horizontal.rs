@@ -1,7 +1,7 @@
 use std::ops::Range;
 
 use skia_safe::{
-    Font, FontHinting, Point, TextBlob, TextBlobBuilder,
+    Font, Point, TextBlob, TextBlobBuilder,
     textlayout::{FontCollection, TextStyle},
 };
 use sss_zine_document::TextAlign;
@@ -155,8 +155,6 @@ fn default_font(spec: &TextSpec, style: &TextStyle, collection: &FontCollection)
         .next();
     let mut font = typeface.map_or_else(Font::default, |typeface| Font::new(typeface, None));
     font.set_size(spec.font_size);
-    font.set_subpixel(true);
-    font.set_hinting(FontHinting::Slight);
     font
 }
 
