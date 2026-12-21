@@ -13,10 +13,10 @@ fn heads_of_png_and_jpeg_files_are_heads_of_images() {
     }
 }
 
-// GIF、テキスト、空のファイルの先頭は、画像の先頭ではない。
+// TIFF、テキスト、空のファイルの先頭は、置ける画像の先頭ではない。
 #[test]
 fn heads_of_other_files_are_not_heads_of_images() {
-    let heads: [&[u8]; 3] = [b"GIF89a\x10\x00\x10\x00", b"sample", b""];
+    let heads: [&[u8]; 3] = [b"II*\x00\x08\x00\x00\x00", b"sample", b""];
 
     for head in heads {
         assert!(!DecodedImage::is_head_of_image(head), "{head:?}");

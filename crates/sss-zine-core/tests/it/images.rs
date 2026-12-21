@@ -345,14 +345,14 @@ fn dropping_several_files_at_once_does_nothing() {
     assert_eq!(model.selection(), selection);
 }
 
-// PNGでもJPEGでもないファイルの中身が届いても、何も追加されず、選択も変わらない。エフェクトも返らない。GIF、テキスト、空のファイルで確かめる。
+// 置ける形式（PNG、JPEG、BMP、GIF、WebP）でないファイルの中身が届いても、何も追加されず、選択も変わらない。エフェクトも返らない。TIFF、テキスト、空のファイルで確かめる。
 #[test]
-fn file_content_that_is_not_png_or_jpeg_does_nothing() {
-    let gif = file("sample.gif", b"GIF89a\x10\x00\x10\x00\x00\x00\x00;");
+fn file_content_that_is_not_a_placeable_image_does_nothing() {
+    let tiff = file("sample.tif", b"II*\x00\x08\x00\x00\x00\x00\x00");
     let text = file("sample.txt", b"sample");
     let empty = file("empty.png", b"");
 
-    for file in [gif, text, empty] {
+    for file in [tiff, text, empty] {
         let mut model = model_with_sheet();
 
         let effects = file_read(&mut model, &file, Some((500., 400.)));
@@ -536,11 +536,11 @@ fn fraction_of_the_scaled_side_is_rounded_down() {
     assert_eq!((image.width(), image.height()), (1000., 333.));
 }
 
-// 先頭がPNGでもJPEGでもないファイルは、全体を読まない。エフェクトは返らず、何も追加されず、選択も変わらない。GIF、テキスト、空のファイル、読めなかったファイルで確かめる。
+// 先頭が置ける形式（PNG、JPEG、BMP、GIF、WebP）でないファイルは、全体を読まない。エフェクトは返らず、何も追加されず、選択も変わらない。TIFF、テキスト、空のファイル、読めなかったファイルで確かめる。
 #[test]
-fn file_whose_head_is_not_png_or_jpeg_is_not_read_whole() {
+fn file_whose_head_is_not_a_placeable_image_is_not_read_whole() {
     let heads: [Option<&[u8]>; 4] = [
-        Some(b"GIF89a\x10\x00\x10\x00"),
+        Some(b"II*\x00\x08\x00\x00\x00"),
         Some(b"sample"),
         Some(b""),
         None,

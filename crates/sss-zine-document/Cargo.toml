@@ -9,7 +9,7 @@ repository.workspace = true
 [dependencies]
 drawing-function-api = { path = "../../drawing-function/drawing-function-api" }
 # Only PNG and JPEG are read. Other formats are refused.
-image = { version = "0.25.10", default-features = false, features = ["png", "jpeg"] }
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "bmp", "gif", "webp"] }
 serde = { version = "1.0.230", features = ["derive"] }
 # The float arguments of drawings are read back exactly.
 serde_json = { version = "1.0.157", features = ["float_roundtrip"] }

@@ -160,11 +160,15 @@ impl DecodedImage {
         Some(Self::from_rgba(image))
     }
 
-    /// Returns whether the head of a file shows a PNG or JPEG file.
+    /// Returns whether the head of a file shows a PNG, JPEG, BMP, GIF or WebP file.
     pub fn is_head_of_image(head: &[u8]) -> bool {
         matches!(
             image::guess_format(head),
-            Ok(ImageFormat::Png | ImageFormat::Jpeg)
+            Ok(ImageFormat::Png
+                | ImageFormat::Jpeg
+                | ImageFormat::Bmp
+                | ImageFormat::Gif
+                | ImageFormat::WebP)
         )
     }
 
