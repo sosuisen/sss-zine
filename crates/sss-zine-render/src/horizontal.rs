@@ -9,8 +9,8 @@ use sss_zine_document::TextAlign;
 use crate::{
     geometry::{Cell, Geometry, Line, split_by_characters},
     line_break::{
-        Blank, Room, Stretch, Unit, blank_side, break_lines, breaks_between, is_ideograph,
-        is_kept_together, spread,
+        Blank, Room, Stretch, Unit, blank_side, break_lines, breaks_between, is_held_by_kinsoku,
+        is_ideograph, is_kept_together, spread,
     },
     shaping::{LineCursor, Shaped, hard_lines, shape_line},
     text::TextSpec,
@@ -124,6 +124,8 @@ fn unit_of(piece: &Piece, line: &str, runs: &[Shaped], spacing: f32) -> Unit {
             && neighbors.is_some_and(|(previous, next)| {
                 !next.is_whitespace() && is_kept_together(previous, next)
             }),
+        is_held_by_kinsoku: neighbors
+            .is_some_and(|(previous, next)| is_held_by_kinsoku(previous, next)),
         blank: blank_of(piece, line, runs),
         stretch: Stretch::between(previous, next),
     }
