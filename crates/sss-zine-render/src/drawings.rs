@@ -244,6 +244,10 @@ impl Painting {
         pixels: (f32, f32),
         size: BitmapSize,
     ) {
+        if !size.limit.is_kept {
+            self.paint_part_on_the_canvas(canvas, (width, height), pixels, size.limit);
+            return;
+        }
         let Some(bitmap) = self.bitmap(canvas, place, pixels, size) else {
             return;
         };
@@ -253,6 +257,56 @@ impl Painting {
             &bitmap,
             None,
             Rect::from_wh(width, height),
+            SamplingOptions::new(FilterMode::Linear, MipmapMode::Linear),
+            &paint,
+        );
+    }
+
+    fn paint_part_on_the_canvas(
+        &self,
+        canvas: &Canvas,
+        (width, height): (f32, f32),
+        pixels: (f32, f32),
+        limit: BitmapLimit,
+    ) {
+        let Some(shown) = shown_part(canvas) else {
+            return;
+        };
+        let (bitmap_width, bitmap_height) = limit.bitmap_size(pixels);
+        let ratio = (bitmap_width as f32 / width, bitmap_height as f32 / height);
+        let left = (shown.left * ratio.0).floor().max(0.) as i32;
+        let top = (shown.top * ratio.1).floor().max(0.) as i32;
+        let right = ((shown.right * ratio.0).ceil() as i32).min(bitmap_width);
+        let bottom = ((shown.bottom * ratio.1).ceil() as i32).min(bitmap_height);
+        if right <= left || bottom <= top {
+            return;
+        }
+        let part = (right - left, bottom - top);
+        #[cfg(feature = "testing")]
+        counts::count_bitmap(part);
+        let Some(mut surface) = surfaces::raster_n32_premul(part) else {
+            return;
+        };
+        let bitmap_canvas = surface.canvas();
+        bitmap_canvas.translate((-left as f32, -top as f32));
+        bitmap_canvas.scale((
+            bitmap_width as f32 / self.size.width,
+            bitmap_height as f32 / self.size.height,
+        ));
+        bitmap_canvas.draw_picture(&self.picture, None, None);
+        let bitmap = surface.image_snapshot();
+        drop(surface);
+        let mut paint = Paint::default();
+        paint.set_anti_alias(true);
+        canvas.draw_image_rect_with_sampling_options(
+            &bitmap,
+            None,
+            Rect::from_ltrb(
+                left as f32 / ratio.0,
+                top as f32 / ratio.1,
+                right as f32 / ratio.0,
+                bottom as f32 / ratio.1,
+            ),
             SamplingOptions::new(FilterMode::Linear, MipmapMode::Linear),
             &paint,
         );
@@ -292,6 +346,12 @@ impl Painting {
         }
         Some(bitmap)
     }
+}
+
+fn shown_part(canvas: &Canvas) -> Option<Rect> {
+    let device = canvas.device_clip_bounds()?;
+    let to_local = canvas.local_to_device_as_3x3().invert()?;
+    Some(to_local.map_rect(Rect::from(device)).0)
 }
 
 #[cfg(feature = "gpu")]
