@@ -175,7 +175,7 @@ impl Component for FieldInput {
         let (beside, below): (Option<Element>, Option<Element>) = match &self.field.field_type {
             FieldType::Choice { items, .. } => (
                 None,
-                Some(choice(items, &self.value, &sender, self.language).into_element()),
+                Some(choice(items, &self.value, &sender, self.language)),
             ),
             FieldType::Color { .. } => (
                 Some(
@@ -263,7 +263,7 @@ impl ValueSender {
     }
 }
 
-fn choice(items: &[ChoiceItem], value: &Value, sender: &ValueSender, language: &str) -> ScrollView {
+fn choice(items: &[ChoiceItem], value: &Value, sender: &ValueSender, language: &str) -> Element {
     let current = match value {
         Value::Choice(current) => current.as_str(),
         _ => "",
@@ -288,11 +288,15 @@ fn choice(items: &[ChoiceItem], value: &Value, sender: &ValueSender, language: &
             .child(label().text(text))
             .into_element()
     });
+    if items.len() <= SHOWN_ROWS {
+        return rect().width(Size::fill()).children(rows).into_element();
+    }
     ScrollView::new()
         .width(Size::fill())
         .height(Size::Inner)
         .max_height(Size::px(ROW_HEIGHT * SHOWN_ROWS as f32))
         .children(rows)
+        .into_element()
 }
 
 fn reason(panel: &DrawingPanel) -> Option<String> {
