@@ -17,10 +17,9 @@ use super::selection::click_item;
 use super::sheet_view::{Area, label_area};
 use super::text::{click, text_areas};
 use super::text_color::{is_dark, screen};
-use super::typing::shown_texts;
+use super::typing::{shown_text_objects, shown_texts};
 
 const OPEN: &str = "開く";
-const TEXT_OBJECT: &str = "テキストのオブジェクト";
 const SHEET_AREA: Area = Area {
     left: 100.,
     top: 100.,
@@ -237,19 +236,15 @@ struct Boxes {
 }
 
 fn drawn_boxes(runner: &TestingRunner) -> Vec<Boxes> {
-    runner.find_many(|_, element| {
-        if element.accessibility().builder.label() != Some(TEXT_OBJECT) {
-            return None;
-        }
-        let shown = sss_zine_ui::shown_text_of(element)?;
+    shown_text_objects(runner, |shown| {
         let layout = shown.layout();
         let end = shown.text.text().encode_utf16().count();
-        Some(Boxes {
+        Boxes {
             font_size: layout.geometry().em(),
             characters: layout.geometry().cell_boxes((0, end)),
             height: layout.height(),
             line_height: shown.text.line_height().get(),
-        })
+        }
     })
 }
 
@@ -281,7 +276,7 @@ fn spacing_follows_the_font_size_also_when_the_sheet_is_scaled_down() {
     }
 }
 
-// 文字の間隔が0%で、行の高さが「自動」のテキストオブジェクトは、間隔を足さず、行の高さを指定せずに描かれる。字の箱は、枠の左の端から、すき間なく並ぶ。
+// 文字の間隔が0%で、行の高さが「自動」のテキストオブジェクトは、間隔を足さず、フォントが決める行の高さで描かれる。字の箱は、枠の左の端から、すき間なく並ぶ。
 #[test]
 fn default_spacing_adds_nothing_to_the_drawing() {
     let dir = TempDir::new().unwrap();

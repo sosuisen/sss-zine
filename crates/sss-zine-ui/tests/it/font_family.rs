@@ -25,11 +25,10 @@ use super::sheet_view::{
     show_sheet_with_menu_bar,
 };
 use super::text::{add_sample_text, click, items, press_add_text};
-use super::typing::{compose, type_characters};
+use super::typing::{compose, shown_text_objects, type_characters};
 use super::waiting::{settle, wait_for_the_text_focus, wait_until};
 
 const DEFAULT_FONT: &str = "既定のフォント";
-const TEXT_OBJECT: &str = "テキストのオブジェクト";
 const OPEN: &str = "開く";
 const MISSING_FONT: &str = "No Such Font Sample";
 const RED: [u8; 3] = [255, 0, 0];
@@ -105,19 +104,13 @@ pub(super) fn choose(runner: &mut TestingRunner, name: &str) {
 }
 
 fn shown_font_families(runner: &TestingRunner) -> Vec<Vec<String>> {
-    runner.find_many(|_, element| {
-        if element.accessibility().builder.label() != Some(TEXT_OBJECT) {
-            return None;
-        }
-        let shown = sss_zine_ui::shown_text_of(element)?;
-        Some(
-            shown
-                .text
-                .font_family()
-                .map(str::to_owned)
-                .into_iter()
-                .collect(),
-        )
+    shown_text_objects(runner, |shown| {
+        shown
+            .text
+            .font_family()
+            .map(str::to_owned)
+            .into_iter()
+            .collect()
     })
 }
 
@@ -257,42 +250,32 @@ fn choosing_the_row_of_the_current_font_remembers_it() {
 }
 
 fn is_drawn_like_a_text_without_a_font(runner: &TestingRunner) -> bool {
-    let boxes: Vec<bool> = runner.find_many(|_, element| {
-        if element.accessibility().builder.label() != Some(TEXT_OBJECT) {
-            return None;
-        }
-        let shown = sss_zine_ui::shown_text_of(element)?;
+    let boxes = shown_text_objects(runner, |shown| {
         let end = shown.text.text().encode_utf16().count();
         let resources = Resources::with_system_fonts();
         let mut plain = shown.text.clone();
         plain.set_font_family(None);
         let drawn = shown.layout().geometry().cell_boxes((0, end));
         let expected = resources.text_layout(&plain, shown.scale);
-        Some(!drawn.is_empty() && drawn == expected.geometry().cell_boxes((0, end)))
+        !drawn.is_empty() && drawn == expected.geometry().cell_boxes((0, end))
     });
     boxes == [true]
 }
 
-fn shown_spans(runner: &TestingRunner) -> Vec<Vec<String>> {
-    runner.find_many(|_, element| {
-        if element.accessibility().builder.label() != Some(TEXT_OBJECT) {
-            return None;
-        }
-        let shown = sss_zine_ui::shown_text_of(element)?;
+fn shown_parts(runner: &TestingRunner) -> Vec<Vec<String>> {
+    shown_text_objects(runner, |shown| {
         let units: Vec<u16> = shown.text.text().encode_utf16().collect();
         let composing = shown
             .composing
             .map(|(from, to)| String::from_utf16_lossy(&units[from..to]));
-        Some(
-            [shown.text.text().to_owned()]
-                .into_iter()
-                .chain(composing)
-                .collect(),
-        )
+        [shown.text.text().to_owned()]
+            .into_iter()
+            .chain(composing)
+            .collect()
     })
 }
 
-// 一覧を開いても、テキストオブジェクトの選択は外れない。開いている間に打った文字と、日本語入力の変換中の文字は、テキストオブジェクトに出ない。変換中の文字は、下線の付いた部分として足されるので、文字の部分が1つのままであることを確かめる。
+// 一覧を開いても、テキストオブジェクトの選択は外れない。開いている間に打った文字と、日本語入力の変換中の文字は、テキストオブジェクトに出ない。変換中の文字は、テキストオブジェクトの文字に足されて下線が付くので、文字が元のままで、変換中の文字がないことを確かめる。
 #[test]
 fn open_menu_keeps_the_text_object_selected_and_keeps_keys_out_of_it() {
     let dir = TempDir::new().unwrap();
@@ -303,7 +286,7 @@ fn open_menu_keeps_the_text_object_selected_and_keeps_keys_out_of_it() {
     type_characters(&mut runner, "a");
     compose(&mut runner, "あ");
 
-    assert_eq!(shown_spans(&runner), [["テキスト"]]);
+    assert_eq!(shown_parts(&runner), [["テキスト"]]);
     assert!(items(&runner)[0].is_selected);
     assert_eq!(frame_areas(&runner).len(), 1);
     assert_eq!(items(&runner)[0].name, "テキスト");

@@ -27,12 +27,12 @@ use super::sheet_size_dialog::group_area;
 use super::sheet_view::{Area, area_of, label_area};
 use super::text::{click, items, press_add_text};
 use super::text_color_field::{click_events, delete_events, press_events, send_up_with_a_key};
+use super::typing::shown_text_objects;
 use super::waiting::settle;
 
 const LETTER_SPACING: &str = "文字の間隔";
 const LINE_HEIGHT: &str = "行の高さ";
 const AUTO: &str = "自動";
-const TEXT_OBJECT: &str = "テキストのオブジェクト";
 const SETTINGS: &str = "設定";
 
 type Values = (i32, Option<u32>);
@@ -101,15 +101,11 @@ fn leave_by(runner: &mut TestingRunner, key: NamedKey) {
 }
 
 fn drawn_values(runner: &TestingRunner) -> Vec<Values> {
-    runner.find_many(|_, element| {
-        if element.accessibility().builder.label() != Some(TEXT_OBJECT) {
-            return None;
-        }
-        let shown = sss_zine_ui::shown_text_of(element)?;
-        Some((
+    shown_text_objects(runner, |shown| {
+        (
             shown.text.letter_spacing().get(),
             shown.text.line_height().get(),
-        ))
+        )
     })
 }
 
