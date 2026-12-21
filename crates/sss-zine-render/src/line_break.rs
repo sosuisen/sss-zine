@@ -285,14 +285,7 @@ fn squeezed_end(
     if !units[overflowing].sticks_before {
         return None;
     }
-    let shown = units[overflowing..]
-        .iter()
-        .position(|unit| !unit.sticks_before)
-        .map_or(units.len(), |length| overflowing + length);
-    let end = units[shown..]
-        .iter()
-        .position(|unit| !unit.is_space)
-        .map_or(units.len(), |length| shown + length);
+    let (shown, end) = held_run_end(units, overflowing);
     if units.get(end).is_some_and(|unit| !unit.breaks_before) {
         return None;
     }
@@ -301,6 +294,24 @@ fn squeezed_end(
     let shares = shares_of(line, width - room.edge, room.wrap - room.edge)?;
     squeezes[start..shown].copy_from_slice(&shares);
     Some(end)
+}
+
+fn held_run_end(units: &[Unit], from: usize) -> (usize, usize) {
+    let mut shown = from;
+    loop {
+        shown = units[shown..]
+            .iter()
+            .position(|unit| !unit.sticks_before)
+            .map_or(units.len(), |length| shown + length);
+        let end = units[shown..]
+            .iter()
+            .position(|unit| !unit.is_space)
+            .map_or(units.len(), |length| shown + length);
+        if end == shown || !units.get(end).is_some_and(|unit| unit.sticks_before) {
+            return (shown, end);
+        }
+        shown = end;
+    }
 }
 
 const SHARE_SLACK: f32 = 0.001;
