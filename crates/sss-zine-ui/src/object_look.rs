@@ -19,6 +19,9 @@ use sss_zine_core::ObjectGeometry;
 use sss_zine_document::{BlendMode, Object, Opacity, Rotation, SheetSize, TextObject, WritingMode};
 use sss_zine_render::{Resources, draw_object};
 
+#[cfg(feature = "testing")]
+use crate::edited_text::EditedText;
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) struct Look {
     opacity: Opacity,
@@ -283,26 +286,58 @@ fn upright_from(degrees: f32, width: f32, cover: Size2D) -> f32 {
     (cover.width + cover.height) / (sin.abs() + cos.abs()) - width
 }
 
-/// Returns the paragraph of `element`, looking inside the element that draws an object with
-/// its opacity.
-///
-/// A horizontal text that is not edited is drawn without a paragraph element. For it, this
-/// returns the paragraph that would show the same text object at the same scale while it is
-/// edited.
+/// A text object as an element of the screen shows it, for the tests.
 #[cfg(feature = "testing")]
-pub fn paragraph_of(
-    element: &dyn ElementExt,
-) -> Option<freya::elements::paragraph::ParagraphElement> {
-    let Some(looked) = (element as &dyn Any).downcast_ref::<Looked>() else {
-        return Paragraph::try_downcast(element);
-    };
-    let Some((text, picture)) = looked.horizontal_text() else {
-        return Paragraph::try_downcast(looked.inner.as_ref());
-    };
-    match crate::objects::text_paragraph(text, picture.scale, 0).into_element() {
-        Element::Element { element, .. } => Paragraph::try_downcast(element.as_ref()),
-        Element::Component { .. } => None,
+pub struct ShownText {
+    /// The text object that is drawn. While it is edited, its text holds the characters that
+    /// are being composed, too.
+    pub text: TextObject,
+    /// The number of logical pixels of the screen for one pixel of the sheet.
+    pub scale: f32,
+    /// The place of the caret, when the text is edited.
+    pub caret: Option<usize>,
+    /// The two ends of the chosen characters.
+    pub selection: Option<(usize, usize)>,
+    /// The two ends of the characters that are being composed.
+    pub composing: Option<(usize, usize)>,
+    resources: Rc<Resources>,
+}
+
+#[cfg(feature = "testing")]
+impl ShownText {
+    /// Returns the layout that draws the text at a display scale of 1.
+    pub fn layout(&self) -> Rc<sss_zine_render::TextLayout> {
+        self.resources.text_layout(&self.text, self.scale)
     }
+}
+
+/// Returns the text object that `element` shows, looking inside the element that draws an
+/// object with its opacity.
+///
+/// Returns [`None`] when `element` does not show a text object.
+#[cfg(feature = "testing")]
+pub fn shown_text_of(element: &dyn ElementExt) -> Option<ShownText> {
+    let looked = (element as &dyn Any).downcast_ref::<Looked>()?;
+    if let Some((text, picture)) = looked.text() {
+        return Some(ShownText {
+            text: text.clone(),
+            scale: picture.scale,
+            caret: None,
+            selection: None,
+            composing: None,
+            resources: picture.resources.clone(),
+        });
+    }
+    let edited = (looked.inner.as_ref() as &dyn Any).downcast_ref::<EditedText>()?;
+    let (text, scale, marks, resources) = edited.shown();
+    Some(ShownText {
+        text: text.clone(),
+        scale,
+        caret: marks.caret.map(|caret| caret.index),
+        selection: marks.selection,
+        composing: marks.composing,
+        resources: resources.clone(),
+    })
 }
 
 impl Looked {

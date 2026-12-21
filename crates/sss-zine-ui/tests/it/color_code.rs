@@ -49,7 +49,7 @@ fn input_that_would_pass_seven_characters_at_once_is_not_taken_at_all() {
 pub(super) fn shown_code_width(runner: &TestingRunner, code: &str) -> f32 {
     runner
         .find_many(|node, element| {
-            sss_zine_ui::paragraph_of(element)
+            Paragraph::try_downcast(element)
                 .filter(|paragraph| {
                     paragraph
                         .spans

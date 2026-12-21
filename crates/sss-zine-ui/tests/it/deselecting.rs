@@ -69,14 +69,10 @@ fn shown_texts(runner: &TestingRunner) -> Vec<ShownText> {
         if element.accessibility().builder.label() != Some(TEXT_OBJECT) {
             return None;
         }
-        let paragraph = sss_zine_ui::paragraph_of(element)?;
+        let shown = sss_zine_ui::shown_text_of(element)?;
         Some(ShownText {
-            characters: paragraph
-                .spans
-                .iter()
-                .map(|span| span.text.to_string())
-                .collect(),
-            cursor: paragraph.cursor_index,
+            characters: shown.text.text().to_owned(),
+            cursor: shown.caret,
         })
     })
 }
