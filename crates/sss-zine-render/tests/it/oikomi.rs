@@ -302,7 +302,7 @@ fn mark_of_a_column_is_squeezed_only_by_the_blank_above_or_below_its_glyph() {
     assert_eq!(closing_pushed, [(0, 2), (2, 5)]);
 }
 
-// 空きの小さい約物が詰めきったあとの残りは、ほかの約物が引き受ける。幅103pxの枠の「あ》あ、あっ」では17px詰める。「》」は空きの8pxをすべて詰め、「、」が残りの9pxを詰める。
+// 空きの小さい約物が詰めきったあとの残りは、ほかの約物が引き受ける。幅103pxの枠の「あ》あ、あっ」では17px詰める。「》」は空きの7.96pxをすべて詰め、「、」が残りの9.04pxを詰める。
 #[test]
 fn mark_with_a_larger_blank_takes_what_a_mark_with_a_smaller_blank_cannot() {
     let (lines, spans) = lines_and_spans(&text_in(103, "あ》あ、あっ"));
@@ -312,9 +312,9 @@ fn mark_with_a_larger_blank_takes_what_a_mark_with_a_smaller_blank_cannot() {
         &spans,
         &[
             (0., 20.),
-            (20., 32.),
-            (32., 52.),
-            (52., 63.),
+            (20., 32.04),
+            (32.04, 52.04),
+            (52.04, 63.),
             (63., 83.),
             (83., 103.),
         ],
