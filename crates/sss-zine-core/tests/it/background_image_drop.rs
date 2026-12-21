@@ -189,3 +189,15 @@ fn dropped_file_whose_head_is_not_png_or_jpeg_is_not_read_whole() {
         assert!(model.pending_background_image().is_none(), "{head:?}");
     }
 }
+
+// 背景画像を待っていないときに、背景画像のファイルの先頭が届くと、panicする。
+#[test]
+#[should_panic]
+fn background_image_head_panics_when_no_image_is_awaited() {
+    let mut model = model_with_sheet();
+
+    model.handle(Event::BackgroundImageHeadRead {
+        path: PathBuf::from("sample.png"),
+        bytes: Some(png("sample.png", 30, 20).bytes),
+    });
+}

@@ -470,3 +470,35 @@ fn head_of_a_file_that_cannot_be_read_is_answered_without_content() {
 
     assert_eq!(read_file_head(&path, 3), file_head_read(&path, None));
 }
+
+// 背景画像のファイルの先頭を読むエフェクトを実行すると、先頭から指定の大きさまでの中身が、同じパスと一緒に、イベントで返る。読めないファイルには、中身のないイベントが返る。
+#[test]
+fn head_of_a_background_image_is_read_up_to_the_size() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("sample.dat");
+    fs::write(&path, [1, 2, 3, 4, 5]).unwrap();
+    let missing = dir.path().join("missing.dat");
+    let infra = Infra::new(dir.path());
+
+    let read = |path: &Path| {
+        infra.run(FileEffect::ReadBackgroundImageHead {
+            path: path.to_path_buf(),
+            size: 3,
+        })
+    };
+
+    assert_eq!(
+        read(&path),
+        Some(Event::BackgroundImageHeadRead {
+            path: path.clone(),
+            bytes: Some(vec![1, 2, 3]),
+        })
+    );
+    assert_eq!(
+        read(&missing),
+        Some(Event::BackgroundImageHeadRead {
+            path: missing.clone(),
+            bytes: None,
+        })
+    );
+}
