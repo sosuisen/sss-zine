@@ -1,9 +1,12 @@
 use freya_testing::prelude::*;
+use sss_zine_ui::{AppExit, MenuBar, MenuCommand};
 use tempfile::TempDir;
 
 use super::file_menu::menu_item;
-use super::sheet_view::{label_area, show_sheet};
+use super::leaving::has_label;
+use super::sheet_view::{cancelled_dialogs, label_area, show_sheet, start_with_menu_bar};
 use super::text::click;
+use super::waiting::settle;
 
 const WINDOW: (f32, f32) = (1024., 768.);
 const FILE: &str = "ファイル";
@@ -16,6 +19,10 @@ const ITEMS_ABOVE: [&str; 5] = [
     "別名で保存...",
     "アプリの設定...",
 ];
+
+fn name_and_version() -> String {
+    format!("sss-zine ver.{}", env!("CARGO_PKG_VERSION"))
+}
 
 fn press_label(runner: &mut TestingRunner, text: &str) {
     let area = label_area(runner, |label| label == text)
@@ -38,4 +45,22 @@ fn file_menu_shows_the_about_item_just_above_quit() {
         let top = menu_item(&runner, item).top;
         assert!(top < about, "{item}: {top} {about}");
     }
+}
+
+// macOSのメニューバーの「sss-zineについて」の項目で、台紙を作る前でも、アプリの名前とバージョンのダイアログが出る。
+#[test]
+fn about_item_of_the_menu_bar_shows_the_name_and_version_before_the_sheet() {
+    let dir = TempDir::new().unwrap();
+    let menu_bar = MenuBar::new();
+    let mut runner = start_with_menu_bar(
+        dir.path(),
+        cancelled_dialogs(),
+        AppExit::new(|| ()),
+        menu_bar.clone(),
+    );
+
+    menu_bar.press(MenuCommand::About);
+    settle(&mut runner);
+
+    assert!(has_label(&runner, &name_and_version()));
 }
