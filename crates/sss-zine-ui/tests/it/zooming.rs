@@ -142,7 +142,7 @@ fn shortcut_key() -> Key {
     }
 }
 
-fn hold_shortcut_key(runner: &mut TestingRunner) {
+pub(super) fn hold_shortcut_key(runner: &mut TestingRunner) {
     key_down(runner, shortcut_key(), SHORTCUT_KEY);
 }
 
@@ -156,7 +156,7 @@ pub(super) fn release_shortcut_key(runner: &mut TestingRunner) {
     runner.sync_and_update();
 }
 
-fn turn_wheel(runner: &mut TestingRunner, at: (f32, f32), delta_y: f64) {
+pub(super) fn turn_wheel(runner: &mut TestingRunner, at: (f32, f32), delta_y: f64) {
     runner.scroll((f64::from(at.0), f64::from(at.1)), (0., delta_y));
     runner.sync_and_update();
 }
