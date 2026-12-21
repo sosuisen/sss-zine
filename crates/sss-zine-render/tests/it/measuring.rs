@@ -7,6 +7,9 @@
 //! cargo test -p sss-zine-render --release --test it measuring:: -- --ignored --nocapture --test-threads=1
 //! ```
 //!
+//! The export is measured as `render_sheet_png` does it. The time of drawing is the time of
+//! `render_sheet_png` less the time of encoding the same pixels as a PNG again.
+//!
 //! The memory is the peak of the resident memory of the test process above the memory it had
 //! before the step. It is read from `/proc/self/status`, after the peak is reset through
 //! `/proc/self/clear_refs`, so it is only measured on Linux.
@@ -18,9 +21,9 @@ use std::{
 };
 
 use image::{Rgba, RgbaImage};
-use skia_safe::{Color, EncodedImageFormat, surfaces};
+use skia_safe::{Data, EncodedImageFormat, Image};
 use sss_zine_document::{Frame, Object, Sheet, WritingMode};
-use sss_zine_render::{Resources, draw_sheet, render_sheet_png};
+use sss_zine_render::{Resources, render_sheet_png};
 
 use super::support::{drawing_object, image_object, sheet_of, text_object};
 
@@ -122,36 +125,27 @@ fn with_image_and_text(mut objects: Vec<Object>, side: u32) -> Vec<Object> {
 }
 
 fn export(sheet: &Sheet, label: &str) {
-    let size = sheet.size();
-    let (width, height) = (size.width() as i32, size.height() as i32);
-    let (image, drawing) = measured(|| {
-        let mut surface = surfaces::raster_n32_premul((width, height)).unwrap();
-        surface.canvas().clear(Color::WHITE);
-        let resources = Resources::with_system_fonts();
-        draw_sheet(surface.canvas(), sheet, 1., &resources);
-        let image = surface.image_snapshot();
-        drop(surface);
-        drop(resources);
-        image
-    });
+    let (rendered, exporting) = measured(|| render_sheet_png(sheet, 1.).unwrap());
+    let image = Image::from_encoded(Data::new_copy(rendered.png())).unwrap();
+    let image = image.make_raster_image(None, None).unwrap();
     let (png, encoding) = measured(|| image.encode(None, EncodedImageFormat::PNG, None).unwrap());
-    drop(image);
-    let (whole, exporting) = measured(|| render_sheet_png(sheet, 1.).unwrap());
+    let drawing = exporting.time.saturating_sub(encoding.time);
     println!(
-        "| {width} | {label} | {} | {} | {} | {:.1} |",
-        shown(&drawing),
+        "| {} | {label} | {:.0} | {} | {} | {:.1} |",
+        rendered.width(),
+        drawing.as_secs_f64() * 1000.,
         shown(&encoding),
         shown(&exporting),
         png.size() as f64 / MIB,
     );
-    black_box(whole);
+    black_box(rendered);
 }
 
 fn export_cases(side: u32, counts: &[u64]) {
     println!(
-        "| side | objects | draw ms | draw MiB | encode ms | encode MiB | render_sheet_png ms | render_sheet_png MiB | PNG MiB |"
+        "| side | objects | draw ms | encode ms | encode MiB | render_sheet_png ms | render_sheet_png MiB | PNG MiB |"
     );
-    println!("|---|---|---|---|---|---|---|---|---|");
+    println!("|---|---|---|---|---|---|---|---|");
     for &count in counts {
         export(
             &sheet_of(side, side, drawings(count, side, Frames::Sheet)),
