@@ -156,20 +156,16 @@ impl DecodedImage {
     ///
     /// Returns [`None`] when the bytes are not such a file.
     pub fn decode(bytes: &[u8]) -> Option<Self> {
-        let image = image::load_from_memory(bytes).ok()?.into_rgba8();
+        let format = placeable_format(bytes)?;
+        let image = image::load_from_memory_with_format(bytes, format)
+            .ok()?
+            .into_rgba8();
         Some(Self::from_rgba(image))
     }
 
     /// Returns whether the head of a file shows a PNG, JPEG, BMP, GIF or WebP file.
     pub fn is_head_of_image(head: &[u8]) -> bool {
-        matches!(
-            image::guess_format(head),
-            Ok(ImageFormat::Png
-                | ImageFormat::Jpeg
-                | ImageFormat::Bmp
-                | ImageFormat::Gif
-                | ImageFormat::WebP)
-        )
+        placeable_format(head).is_some()
     }
 
     /// Returns the number of pixels in a row.
@@ -189,4 +185,17 @@ impl DecodedImage {
             pixels: Arc::new(image.into_raw()),
         }
     }
+}
+
+fn placeable_format(bytes: &[u8]) -> Option<ImageFormat> {
+    image::guess_format(bytes).ok().filter(|format| {
+        matches!(
+            format,
+            ImageFormat::Png
+                | ImageFormat::Jpeg
+                | ImageFormat::Bmp
+                | ImageFormat::Gif
+                | ImageFormat::WebP
+        )
+    })
 }
