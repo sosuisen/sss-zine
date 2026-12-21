@@ -7,7 +7,7 @@ use std::{
 
 use skia_safe::{
     Canvas, ClipOp, Codec, Data, FilterMode, FontMgr, ISize, Image, ImageInfo, MipmapMode, Paint,
-    Picture, PictureRecorder, Rect, SamplingOptions, Size, Typeface,
+    Picture, PictureRecorder, Rect, SamplingOptions, Size, Surface, Typeface,
     resources::{
         ImageAsset, ResourceProvider,
         helpers::{ResourceKind, identify_resource_kind},
@@ -248,18 +248,9 @@ impl Painting {
             self.paint_part_on_the_canvas(canvas, (width, height), pixels, size.limit);
             return;
         }
-        let Some(bitmap) = self.bitmap(canvas, place, pixels, size) else {
-            return;
-        };
-        let mut paint = Paint::default();
-        paint.set_anti_alias(true);
-        canvas.draw_image_rect_with_sampling_options(
-            &bitmap,
-            None,
-            Rect::from_wh(width, height),
-            SamplingOptions::new(FilterMode::Linear, MipmapMode::Linear),
-            &paint,
-        );
+        if let Some(bitmap) = self.bitmap(canvas, place, pixels, size) {
+            paste(canvas, &bitmap, Rect::from_wh(width, height));
+        }
     }
 
     fn paint_part_on_the_canvas(
@@ -287,29 +278,34 @@ impl Painting {
         let Some(mut surface) = surfaces::raster_n32_premul(part) else {
             return;
         };
-        let bitmap_canvas = surface.canvas();
-        bitmap_canvas.translate((-left as f32, -top as f32));
-        bitmap_canvas.scale((
-            bitmap_width as f32 / self.size.width,
-            bitmap_height as f32 / self.size.height,
-        ));
-        bitmap_canvas.draw_picture(&self.picture, None, None);
-        let bitmap = surface.image_snapshot();
+        let bitmap = self.drawn_on(&mut surface, (bitmap_width, bitmap_height), (left, top));
         drop(surface);
-        let mut paint = Paint::default();
-        paint.set_anti_alias(true);
-        canvas.draw_image_rect_with_sampling_options(
+        paste(
+            canvas,
             &bitmap,
-            None,
             Rect::from_ltrb(
                 left as f32 / ratio.0,
                 top as f32 / ratio.1,
                 right as f32 / ratio.0,
                 bottom as f32 / ratio.1,
             ),
-            SamplingOptions::new(FilterMode::Linear, MipmapMode::Linear),
-            &paint,
         );
+    }
+
+    fn drawn_on(
+        &self,
+        surface: &mut Surface,
+        (width, height): (i32, i32),
+        (left, top): (i32, i32),
+    ) -> Image {
+        let canvas = surface.canvas();
+        canvas.translate((-left as f32, -top as f32));
+        canvas.scale((
+            width as f32 / self.size.width,
+            height as f32 / self.size.height,
+        ));
+        canvas.draw_picture(&self.picture, None, None);
+        surface.image_snapshot()
     }
 
     fn bitmap(
@@ -334,18 +330,22 @@ impl Painting {
         let mut surface = canvas
             .new_surface(&info, None)
             .or_else(|| surfaces::raster_n32_premul((width, height)))?;
-        let bitmap_canvas = surface.canvas();
-        bitmap_canvas.scale((
-            width as f32 / self.size.width,
-            height as f32 / self.size.height,
-        ));
-        bitmap_canvas.draw_picture(&self.picture, None, None);
-        let bitmap = surface.image_snapshot();
-        if size.limit.is_kept {
-            bitmaps.insert(place, bitmap.clone());
-        }
+        let bitmap = self.drawn_on(&mut surface, (width, height), (0, 0));
+        bitmaps.insert(place, bitmap.clone());
         Some(bitmap)
     }
+}
+
+fn paste(canvas: &Canvas, bitmap: &Image, place: Rect) {
+    let mut paint = Paint::default();
+    paint.set_anti_alias(true);
+    canvas.draw_image_rect_with_sampling_options(
+        bitmap,
+        None,
+        place,
+        SamplingOptions::new(FilterMode::Linear, MipmapMode::Linear),
+        &paint,
+    );
 }
 
 fn shown_part(canvas: &Canvas) -> Option<Rect> {
