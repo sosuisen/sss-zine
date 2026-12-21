@@ -208,6 +208,7 @@ pub fn root(
             has_file_menu: menu_bar.is_none(),
             is_settings,
             is_app_settings,
+            is_about,
             eyedropper,
             new_sheet: NewSheet {
                 creating,

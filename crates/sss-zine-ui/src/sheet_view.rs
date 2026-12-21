@@ -51,6 +51,7 @@ pub(crate) struct SheetView {
     pub(crate) has_file_menu: bool,
     pub(crate) is_settings: State<bool>,
     pub(crate) is_app_settings: State<bool>,
+    pub(crate) is_about: State<bool>,
     pub(crate) eyedropper: Eyedropper,
     pub(crate) new_sheet: NewSheet,
 }
@@ -60,6 +61,7 @@ impl SheetView {
         is_asking
             || *self.is_settings.read()
             || *self.is_app_settings.read()
+            || *self.is_about.read()
             || *self.new_sheet.creating.read()
     }
 }
