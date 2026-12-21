@@ -415,7 +415,7 @@ fn placeholder_of_a_disabled_input_is_as_dim_as_the_characters_of_a_disabled_inp
     );
 }
 
-// 「文字の書式」のダイアログの色の見本のまわりには、ダイアログの背景より明るい枠がある。黒い文字の色の見本も、影がオフの間の薄い影の色の見本も、枠でダイアログと見分けられる。黒い見本の中は、黒のままである。
+// 「文字の書式」のダイアログの色の見本のまわりには、ダイアログの背景より明るい枠がある。黒い文字の色の見本も、影がオフの間の薄い影の色の見本も、枠でダイアログと見分けられる。黒い見本の中は、枠のすぐ内側まで、黒のままである。
 #[test]
 fn swatches_in_the_format_dialog_have_an_edge_brighter_than_the_dialog() {
     let dir = TempDir::new().unwrap();
@@ -427,6 +427,10 @@ fn swatches_in_the_format_dialog_have_an_edge_brighter_than_the_dialog() {
 
     let dialog_color = color_at(&picture, left_edge_inside(dialog));
     assert_eq!(color_at(&picture, text_color.center()), BLACK);
+    assert_eq!(
+        color_at(&picture, (text_color.left + 1.5, text_color.center().1)),
+        BLACK
+    );
     for swatch in [text_color, shadow_color] {
         assert_edge_brighter_than_the_dialog(&picture, swatch, dialog_color);
     }
