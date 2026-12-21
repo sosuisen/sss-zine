@@ -491,6 +491,7 @@ impl Model {
             Event::SheetSizeChanged(size) => return self.change_sheet_size(size),
             Event::BackgroundImagePressed => return self.ask_background_image(),
             Event::BackgroundImagePathChosen(path) => return self.read_background_image(path),
+            Event::BackgroundImageDropped(paths) => return self.drop_background_image(paths),
             Event::BackgroundImageCancelled => self.cancel_background_image(),
             Event::BackgroundImageRead { path, bytes } => self.background_image_read(path, bytes),
             Event::BackgroundImagePlaced(choice) => return self.place_background_image(choice),
@@ -587,6 +588,14 @@ impl Model {
             "contract: BackgroundImagePathChosen must arrive after BackgroundImagePressed"
         );
         vec![Effect::File(FileEffect::ReadBackgroundImage { path })]
+    }
+
+    fn drop_background_image(&mut self, paths: Vec<PathBuf>) -> Vec<Effect> {
+        self.is_asking_background_image = true;
+        paths
+            .into_iter()
+            .map(|path| Effect::File(FileEffect::ReadBackgroundImage { path }))
+            .collect()
     }
 
     fn cancel_background_image(&mut self) {
