@@ -535,3 +535,28 @@ fn fraction_of_the_scaled_side_is_rounded_down() {
     let image = &images_of(&model)[0];
     assert_eq!((image.width(), image.height()), (1000., 333.));
 }
+
+// 先頭がPNGでもJPEGでもないファイルは、全体を読まない。エフェクトは返らず、何も追加されず、選択も変わらない。GIF、テキスト、空のファイル、読めなかったファイルで確かめる。
+#[test]
+fn file_whose_head_is_not_png_or_jpeg_is_not_read_whole() {
+    let heads: [Option<&[u8]>; 4] = [
+        Some(b"GIF89a\x10\x00\x10\x00"),
+        Some(b"sample"),
+        Some(b""),
+        None,
+    ];
+
+    for head in heads {
+        let mut model = model_with_sheet();
+
+        let effects = model.handle(Event::FileHeadRead {
+            path: PathBuf::from("sample.dat"),
+            at: Some((500., 400.)),
+            bytes: head.map(<[u8]>::to_vec),
+        });
+
+        assert_eq!(effects, [], "{head:?}");
+        assert!(images_of(&model).is_empty(), "{head:?}");
+        assert_eq!(model.selection(), Selection::NoSelection, "{head:?}");
+    }
+}
