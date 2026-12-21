@@ -12,11 +12,11 @@ use crate::{
     floating_dialog::{DialogPlace, floating_dialog},
     language::color_picker_texts,
     object_options::ObjectOptions,
-    objects::SELECTION_COLOR,
     random_number,
     rgb::{color_of, rgb_of},
     send_to_drawing,
     size_field::{SMALL_FONT_SIZE, small_input_layout},
+    theme::colors,
 };
 
 const WIDTH: f32 = 264.;
@@ -27,7 +27,6 @@ const RANGE_SPACING: f32 = 8.;
 const RANGE_GAP: &str = "   ";
 const SMALL_BUTTON_PADDING: (f32, f32) = (1., 6.);
 const RANGE_SIZE: f32 = 11.;
-const RANGE_COLOR: (u8, u8, u8) = (110, 110, 110);
 
 /// Returns the text of `texts` in `language`, or an empty text when there is none.
 pub(crate) fn text_in(texts: &[Localized], language: &str) -> String {
@@ -219,7 +218,7 @@ fn label_row(field: &Field, name: String) -> Rect {
             .span(Span::new(name))
             .span(
                 Span::new(format!("{RANGE_GAP}{range}"))
-                    .color(RANGE_COLOR)
+                    .color(colors().text_secondary)
                     .font_size(RANGE_SIZE),
             )
             .into_element(),
@@ -263,7 +262,7 @@ impl ValueSender {
     }
 }
 
-fn choice(items: &[ChoiceItem], value: &Value, sender: &ValueSender, language: &str) -> ScrollView {
+fn choice(items: &[ChoiceItem], value: &Value, sender: &ValueSender, language: &str) -> Rect {
     let current = match value {
         Value::Choice(current) => current.as_str(),
         _ => "",
@@ -283,15 +282,20 @@ fn choice(items: &[ChoiceItem], value: &Value, sender: &ValueSender, language: &
             .height(Size::px(ROW_HEIGHT))
             .padding((0., 8.))
             .main_align(Alignment::Center)
-            .maybe(is_current, |row| row.background(SELECTION_COLOR))
+            .maybe(is_current, |row| row.background(colors().surface_primary))
             .on_press(move |_| sender.send(Value::Choice(value.clone())))
             .child(label().text(text))
             .into_element()
     });
-    ScrollView::new()
+    rect()
         .width(Size::fill())
-        .height(Size::px(ROW_HEIGHT * items.len().min(SHOWN_ROWS) as f32))
-        .children(rows)
+        .background(colors().surface_tertiary)
+        .child(
+            ScrollView::new()
+                .width(Size::fill())
+                .height(Size::px(ROW_HEIGHT * items.len().min(SHOWN_ROWS) as f32))
+                .children(rows),
+        )
 }
 
 fn reason(panel: &DrawingPanel) -> Option<String> {
@@ -331,7 +335,7 @@ fn errors_of(failure: Option<&DrawFailure>, name: &str, language: &str) -> Vec<S
 
 fn error_label(message: &str) -> Element {
     label()
-        .color((200, 0, 0))
+        .color(colors().error)
         .width(Size::fill())
         .text(message.to_owned())
         .into_element()

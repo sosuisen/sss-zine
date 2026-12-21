@@ -7,12 +7,12 @@ use crate::{
     FileDialogs, NewSheet,
     check_box::{CheckBox, check_box},
     drawing_menu::AddShapeMenu,
-    format_dialog::SELECTED_COLOR,
     icon_button::{Icon, IconButton, icon as icon_of},
     look_field::{LookField, LookValue},
     object_panel::PanelState,
     open_button, open_failure_text, press_save, send,
     size_field::{SMALL_FONT_SIZE, Side, SizeField, can_keep_ratio},
+    theme::colors,
 };
 
 const FAILED_COLOR: (u8, u8, u8) = (255, 140, 140);
@@ -239,7 +239,7 @@ fn toggle(
     let is_on = state == Some(true);
     let (background, color) = match (is_enabled, is_on) {
         (false, _) => (Color::TRANSPARENT, Color::from(TOGGLE_DISABLED_COLOR)),
-        (true, true) => (Color::from(SELECTED_COLOR), Color::WHITE),
+        (true, true) => (colors().active, Color::WHITE),
         (true, false) => (Color::TRANSPARENT, Color::WHITE),
     };
     let button = rect()

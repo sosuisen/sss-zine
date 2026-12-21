@@ -4,9 +4,10 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_document::BlendMode;
 
 use crate::{
-    CONTROL_BORDER_COLOR, PressedInside,
-    font_family_menu::{CURRENT_ROW_COLOR, ListRoom, ROW_HEIGHT},
+    PressedInside,
+    font_family_menu::{ListRoom, ROW_HEIGHT},
     sample_width::{hidden_label, line_sample_space, widest_sample_space},
+    theme::colors,
     use_open_menu,
 };
 
@@ -159,6 +160,7 @@ fn blend_list(
     room: ListRoom,
 ) -> Rect {
     let (height, shift) = room.place(BlendMode::ALL.len() as f32 * ROW_HEIGHT);
+    let colors = colors();
     rect()
         .width(Size::px(0.))
         .height(Size::px(0.))
@@ -172,12 +174,12 @@ fn blend_list(
                 .height(Size::px(height))
                 .border(
                     Border::new()
-                        .fill(CONTROL_BORDER_COLOR)
+                        .fill(colors.border)
                         .width(1.)
                         .alignment(BorderAlignment::Outer),
                 )
-                .background((255, 255, 255))
-                .color((0, 0, 0))
+                .background(colors.surface_tertiary)
+                .color(colors.text_primary)
                 .children(BlendMode::ALL.map(|blend| blend_row(blend, blend == current, chooser))),
         )
 }
@@ -188,7 +190,7 @@ fn blend_row(blend: BlendMode, is_current: bool, chooser: Chooser) -> Element {
         .height(Size::px(ROW_HEIGHT))
         .padding((0., SIDE_PADDING))
         .main_align(Alignment::Center)
-        .maybe(is_current, |el| el.background(CURRENT_ROW_COLOR))
+        .maybe(is_current, |el| el.background(colors().surface_primary))
         .on_press(move |_| chooser.choose(blend))
         .child(
             label()

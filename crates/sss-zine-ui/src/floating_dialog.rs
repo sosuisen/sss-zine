@@ -4,6 +4,7 @@ use crate::{
     icon_button::{Icon, icon},
     location_of,
     object_options::ObjectOptions,
+    theme::colors,
 };
 
 const CLOSE_ICON_SIZE: f32 = 12.;
@@ -79,11 +80,11 @@ pub(crate) fn floating_dialog(
         .width(Size::px(place.width))
         .overflow(Overflow::Clip)
         .corner_radius(8.)
-        .background((255, 255, 255))
-        .color((0, 0, 0))
+        .theme_background()
+        .theme_color()
         .border(
             Border::new()
-                .fill((150, 150, 150))
+                .fill(colors().border)
                 .width(1.)
                 .alignment(BorderAlignment::Inner),
         )
@@ -128,8 +129,7 @@ fn title_bar(
         .spacing(8.)
         .padding((2., 2., 2., 8.))
         .font_size(crate::size_field::SMALL_FONT_SIZE)
-        .background((70, 70, 70))
-        .color((255, 255, 255))
+        .background(colors().surface_tertiary)
         .cursor(CursorIcon::Move)
         .on_pointer_down(move |event: Event<PointerEventData>| {
             if event.is_primary() {
@@ -151,10 +151,11 @@ impl Component for CloseButton {
         let mut is_hovered = use_state(|| false);
         let options = self.options;
         let close = t!("close");
+        let colors = colors();
         let background = if *is_hovered.read() {
-            (110, 110, 110)
+            colors.surface_secondary
         } else {
-            (70, 70, 70)
+            colors.surface_tertiary
         };
         let button = rect()
             .a11y_role(AccessibilityRole::Button)

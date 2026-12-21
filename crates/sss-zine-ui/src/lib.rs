@@ -51,6 +51,7 @@ mod startup_dialog;
 mod text_color_field;
 mod text_editor;
 mod text_target;
+mod theme;
 mod toolbar;
 mod window_frame;
 
@@ -91,6 +92,7 @@ use sheet_view::SheetView;
 #[cfg(feature = "testing")]
 pub use sss_zine_render::{bitmap_draws, direct_paints, svg_reads};
 use startup_dialog::StartupDialog;
+use theme::{app_theme, colors};
 pub use window_frame::WindowFrame;
 
 /// The smallest size of the window, in logical pixels: the width, then the height.
@@ -249,39 +251,6 @@ struct Shell {
     exit: State<AppExit>,
     asking_path: State<bool>,
     app_settings: State<bool>,
-}
-
-fn app_theme() -> Theme {
-    let mut theme = light_theme();
-    let compact = theme
-        .get::<InputLayoutThemePreference>("compact_input_layout")
-        .cloned()
-        .expect("the light theme has a compact input layout");
-    theme.set("input_layout", compact);
-    let square = Preference::Specific(CornerRadius::new_all(0.));
-    let container = theme
-        .get::<MenuContainerThemePreference>("menu_container")
-        .cloned()
-        .expect("the light theme has a menu container");
-    theme.set(
-        "menu_container",
-        MenuContainerThemePreference {
-            corner_radius: square.clone(),
-            ..container
-        },
-    );
-    let item = theme
-        .get::<MenuItemThemePreference>("menu_item")
-        .cloned()
-        .expect("the light theme has a menu item");
-    theme.set(
-        "menu_item",
-        MenuItemThemePreference {
-            corner_radius: square,
-            ..item
-        },
-    );
-    theme
 }
 
 fn close_requested(mut store: State<Store>, dispatcher: State<Dispatcher>) -> CloseDecision {
@@ -489,7 +458,6 @@ fn open_button(
 }
 
 const DIALOG_WIDTH: f32 = 360.;
-pub(crate) const CONTROL_BORDER_COLOR: (u8, u8, u8) = (128, 128, 128);
 
 fn dialog_frame() -> Rect {
     rect()
@@ -498,8 +466,14 @@ fn dialog_frame() -> Rect {
         .spacing(12.)
         .cross_align(Alignment::Center)
         .corner_radius(8.)
-        .background((255, 255, 255))
-        .color((0, 0, 0))
+        .theme_background()
+        .theme_color()
+        .border(
+            Border::new()
+                .fill(colors().border)
+                .width(1.)
+                .alignment(BorderAlignment::Inner),
+        )
 }
 
 fn dismiss_button() -> Button {
@@ -523,7 +497,7 @@ fn overlay(dialog: Rect) -> Rect {
         .height(Size::window_percent(100.))
         .layer(Layer::Overlay)
         .center()
-        .background((0, 0, 0, 0.4))
+        .background(colors().overlay)
         .child(dialog)
 }
 
@@ -547,7 +521,7 @@ fn is_dialog_escape(
 
 fn message(text: impl Into<String>) -> Label {
     label()
-        .color((200, 0, 0))
+        .color(colors().error)
         .text_align(TextAlign::Center)
         .text(text.into())
 }

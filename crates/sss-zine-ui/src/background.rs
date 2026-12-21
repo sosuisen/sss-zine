@@ -5,12 +5,13 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_document::Sheet;
 
 use crate::{
-    CONTROL_BORDER_COLOR, FileDialogs,
+    FileDialogs,
     icon_button::{Icon, IconButton},
     language::color_picker_texts,
     objects::{ImageHandles, background_image_view, sheet_paper},
     rgb::rgb_of,
     send,
+    theme::colors,
 };
 
 pub(crate) fn background_picker(
@@ -24,7 +25,7 @@ pub(crate) fn background_picker(
         .corner_radius(4.)
         .border(
             Border::new()
-                .fill(CONTROL_BORDER_COLOR)
+                .fill(colors().border)
                 .width(1.)
                 .alignment(BorderAlignment::Outer),
         )

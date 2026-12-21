@@ -3,8 +3,8 @@ use sss_zine_core::{Event as ModelEvent, Language};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
-    FileDialogs, dialog_frame, dismiss_button, format_dialog::choice, is_dialog_escape, overlay,
-    send,
+    FileDialogs, dialog_frame, dismiss_button, format_dialog::choice, is_dialog_escape, message,
+    overlay, send,
 };
 
 #[derive(PartialEq)]
@@ -57,12 +57,7 @@ impl Component for AppSettingsDialog {
                     (english_focus, japanese_focus),
                     (store, dispatcher, dialogs),
                 ))
-                .maybe_child(folder_failed.then(|| {
-                    label()
-                        .text_align(TextAlign::Center)
-                        .color((200, 0, 0))
-                        .text(t!("folder-failed"))
-                }))
+                .maybe_child(folder_failed.then(|| message(t!("folder-failed"))))
                 .child(
                     dismiss_button()
                         .on_press(move |_| shown.set_if_modified(false))

@@ -4,8 +4,8 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_document::ObjectId;
 
 use crate::{
-    CONTROL_BORDER_COLOR, FontFamilies, PressedInside, sample_width::line_sample_space,
-    text_target::TextTarget, use_open_menu,
+    FontFamilies, PressedInside, sample_width::line_sample_space, text_target::TextTarget,
+    theme::colors, use_open_menu,
 };
 
 const MENU_WIDTH: f32 = 160.;
@@ -15,7 +15,6 @@ pub(crate) const ROW_HEIGHT: f32 = 32.;
 const MAX_LIST_HEIGHT: f32 = 400.;
 const WINDOW_EDGE_GAP: f32 = 4.;
 const LIST_ABOVE_GAP: f32 = 2.;
-pub(crate) const CURRENT_ROW_COLOR: (u8, u8, u8) = (210, 230, 255);
 
 #[derive(PartialEq)]
 pub(crate) struct FontFamilyMenu {
@@ -105,6 +104,7 @@ fn menu_button(
     inside: PressedInside,
 ) -> Rect {
     let shown = family.map_or_else(|| t!("default-font"), str::to_owned);
+    let colors = colors();
     rect()
         .a11y_id(focus)
         .a11y_focusable(true)
@@ -115,8 +115,13 @@ fn menu_button(
         .height(Size::px(line + 2. * MENU_PADDING))
         .main_align(Alignment::Center)
         .corner_radius(4.)
-        .background((90, 90, 90))
-        .color((255, 255, 255))
+        .background(colors.surface_tertiary)
+        .border(
+            Border::new()
+                .fill(colors.border)
+                .width(1.)
+                .alignment(BorderAlignment::Inner),
+        )
         .on_press(move |event: Event<PressEventData>| {
             toggle(focus);
             event.prevent_default();
@@ -188,6 +193,7 @@ fn font_list(
     let (height, shift) = room.place((length as f32 * ROW_HEIGHT).min(MAX_LIST_HEIGHT));
     let (offset_x, offset_y) = *offset.read();
     let display_scale = Platform::get().current_window().scale_factor;
+    let colors = colors();
     let anchor = rect()
         .width(Size::px(0.))
         .height(Size::px(0.))
@@ -210,12 +216,12 @@ fn font_list(
             .height(Size::px(height))
             .border(
                 Border::new()
-                    .fill(CONTROL_BORDER_COLOR)
+                    .fill(colors.border)
                     .width(1.)
                     .alignment(BorderAlignment::Outer),
             )
-            .background((255, 255, 255))
-            .color((0, 0, 0))
+            .background(colors.surface_tertiary)
+            .color(colors.text_primary)
             .child(
                 VirtualScrollView::new_with_data((families, current), move |item, data| {
                     let (families, current) = data;
@@ -240,7 +246,7 @@ fn font_row(index: usize, family: Option<String>, is_current: bool, menu: MenuSt
         .height(Size::px(ROW_HEIGHT))
         .padding((0., 10.))
         .main_align(Alignment::Center)
-        .maybe(is_current, |el| el.background(CURRENT_ROW_COLOR))
+        .maybe(is_current, |el| el.background(colors().surface_primary))
         .on_press({
             let family = family.clone();
             move |_| menu.choose(family.clone())
