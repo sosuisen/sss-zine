@@ -12,6 +12,9 @@ const WINDOW: (f32, f32) = (1024., 768.);
 const FILE: &str = "ファイル";
 const ABOUT: &str = "このアプリについて";
 const QUIT: &str = "終了";
+const URL: &str = "https://github.com/sosuisen/sss-zine/";
+const COPYRIGHT: &str = "(c) Hidekazu Kubota";
+const OK: &str = "OK";
 const ITEMS_ABOVE: [&str; 5] = [
     "新規...",
     "開く...",
@@ -44,6 +47,25 @@ fn file_menu_shows_the_about_item_just_above_quit() {
     for item in ITEMS_ABOVE {
         let top = menu_item(&runner, item).top;
         assert!(top < about, "{item}: {top} {about}");
+    }
+}
+
+fn open_about(runner: &mut TestingRunner) {
+    press_label(runner, FILE);
+    let item = menu_item(runner, ABOUT);
+    click(runner, item.center());
+}
+
+// 「このアプリについて」を選ぶと、アプリの名前とバージョン、リポジトリのURL、著作権と「OK」のボタンのダイアログが出る。
+#[test]
+fn about_item_shows_the_name_version_url_and_copyright() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
+
+    open_about(&mut runner);
+
+    for text in [name_and_version().as_str(), URL, COPYRIGHT, OK] {
+        assert!(has_label(&runner, text), "{text}");
     }
 }
 
