@@ -1,10 +1,11 @@
 use color_picker::let_go_after_a_mouse_press;
 use freya::prelude::*;
 
+use crate::theme::colors;
+
 const ICON_SIZE: f32 = 20.;
 const BUTTON_PADDING: f32 = 6.;
 pub(crate) const BUTTON_SIZE: f32 = ICON_SIZE + BUTTON_PADDING * 2.;
-const DISABLED_COLOR: (u8, u8, u8) = (160, 160, 160);
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum Icon {
@@ -134,7 +135,7 @@ impl IconButton {
 impl Component for IconButton {
     fn render(&self) -> impl IntoElement {
         let name = self.name.clone();
-        let color = (!self.enabled).then_some(Color::from(DISABLED_COLOR));
+        let color = (!self.enabled).then(|| colors().text_placeholder);
         TooltipContainer::new(Tooltip::new_text(name.clone()))
             .position(self.name_side)
             .child(

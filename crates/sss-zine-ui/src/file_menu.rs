@@ -1,11 +1,13 @@
 use freya::{i18n::t, prelude::*};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::{FileDialogs, MenuCommand, NewSheet, PressedInside, press_menu_item, use_open_menu};
+use crate::{
+    FileDialogs, MenuCommand, NewSheet, PressedInside, press_menu_item, theme::colors,
+    use_open_menu,
+};
 
 const BAR_TEXT: (u8, u8, u8) = (255, 255, 255);
 const BAR_HOVER: (u8, u8, u8) = (70, 70, 70);
-const DISABLED_COLOR: (u8, u8, u8) = (160, 160, 160);
 const SAVE_SHORTCUT: &str = "Ctrl+S";
 
 const ITEMS: [MenuCommand; 6] = [
@@ -130,7 +132,7 @@ fn disabled_item(item: MenuCommand) -> Element {
         .min_width(Size::px(105.))
         .width(Size::fill_minimum())
         .padding((8., 14.))
-        .color(DISABLED_COLOR)
+        .color(colors().text_placeholder)
         .child(item_text(item))
         .into_element()
 }

@@ -10,10 +10,11 @@ use crate::{
     FileDialogs, PressedInside, dialog_frame,
     drawing_options::text_in,
     icon_button::{Icon, IconButton, icon},
-    random_number, send, top_overlay, use_open_menu,
+    random_number, send,
+    theme::colors,
+    top_overlay, use_open_menu,
 };
 
-const DISABLED_COLOR: (u8, u8, u8) = (160, 160, 160);
 const MARK_SIZE: f32 = 12.;
 const MARK_ROOM: f32 = 24.;
 
@@ -252,7 +253,7 @@ fn entry_element(entry: Entry, actions: Actions, inside: &PressedInside) -> Elem
 fn no_functions() -> Rect {
     rect()
         .padding((8., 14.))
-        .color(DISABLED_COLOR)
+        .color(colors().text_placeholder)
         .child(t!("no-functions"))
 }
 

@@ -7,6 +7,7 @@ use sss_zine_document::RgbColor;
 use crate::{
     language::color_picker_texts,
     rgb::{color_of, rgb_of},
+    theme::colors,
 };
 
 pub(crate) const SWATCH_SIZE: (f32, f32) = (28., 18.);
@@ -63,7 +64,7 @@ fn empty_swatch() -> Rect {
         .corner_radius(4.)
         .border(
             Border::new()
-                .fill((200, 200, 200))
+                .fill(colors().border)
                 .width(1.)
                 .alignment(BorderAlignment::Inner),
         )
