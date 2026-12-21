@@ -23,6 +23,7 @@ const WIDTH: f32 = 264.;
 const ROW_HEIGHT: f32 = 20.;
 const FIELD_WIDTH: f32 = 82.;
 const SHOWN_ROWS: usize = 6;
+const SCROLL_SLACK: f32 = 0.5;
 const RANGE_SPACING: f32 = 8.;
 const RANGE_GAP: &str = "   ";
 const SMALL_BUTTON_PADDING: (f32, f32) = (1., 6.);
@@ -174,7 +175,7 @@ impl Component for FieldInput {
         let (beside, below): (Option<Element>, Option<Element>) = match &self.field.field_type {
             FieldType::Choice { items, .. } => (
                 None,
-                Some(choice(items, &self.value, &sender, self.language).into_element()),
+                Some(choice(items, &self.value, &sender, self.language)),
             ),
             FieldType::Color { .. } => (
                 Some(
@@ -262,7 +263,7 @@ impl ValueSender {
     }
 }
 
-fn choice(items: &[ChoiceItem], value: &Value, sender: &ValueSender, language: &str) -> Rect {
+fn choice(items: &[ChoiceItem], value: &Value, sender: &ValueSender, language: &str) -> Element {
     let current = match value {
         Value::Choice(current) => current.as_str(),
         _ => "",
@@ -287,15 +288,21 @@ fn choice(items: &[ChoiceItem], value: &Value, sender: &ValueSender, language: &
             .child(label().text(text))
             .into_element()
     });
+    let list = if items.len() <= SHOWN_ROWS {
+        rect().width(Size::fill()).children(rows).into_element()
+    } else {
+        ScrollView::new()
+            .width(Size::fill())
+            .height(Size::px(ROW_HEIGHT * SHOWN_ROWS as f32))
+            .children(rows)
+            .child(rect().height(Size::px(SCROLL_SLACK)))
+            .into_element()
+    };
     rect()
         .width(Size::fill())
         .background(colors().surface_tertiary)
-        .child(
-            ScrollView::new()
-                .width(Size::fill())
-                .height(Size::px(ROW_HEIGHT * items.len().min(SHOWN_ROWS) as f32))
-                .children(rows),
-        )
+        .child(list)
+        .into_element()
 }
 
 fn reason(panel: &DrawingPanel) -> Option<String> {

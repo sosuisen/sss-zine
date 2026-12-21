@@ -292,7 +292,7 @@ fn picked_background_color_enters_the_history_when_escape_closes_the_dialog() {
     assert_eq!(saved_history(dir.path()), ["#804020"]);
 }
 
-// 履歴が16個のとき、色は8個ずつの2行に並ぶ。最小のウィンドウ（800×600）に縮めても、パネルはウィンドウの中に収まり、履歴の色はどれもパネルの中にある。
+// 履歴が16個のとき、色は8個ずつの2行に並ぶ。最小のウィンドウに縮めても、パネルはウィンドウの中に収まり、履歴の色はどれもパネルの中にある。
 #[test]
 fn sixteen_history_colors_are_in_two_rows_and_the_panel_fits_in_the_smallest_window() {
     let dir = TempDir::new().unwrap();
@@ -304,15 +304,18 @@ fn sixteen_history_colors_are_in_two_rows_and_the_panel_fits_in_the_smallest_win
     runner.run_in(|| {
         let mut root_size = Platform::get().current_window().root_size;
         let mut size = *root_size.peek();
-        size.width = 800.;
-        size.height = 600.;
+        (size.width, size.height) = sss_zine_ui::MIN_WINDOW_SIZE;
         root_size.set(size);
     });
     settle(&mut runner);
 
     let panel = panel_area(&runner).unwrap();
     assert!(panel.left >= 0. && panel.top >= 0., "{panel:?}");
-    assert!(panel.right() <= 800. && panel.bottom() <= 600., "{panel:?}");
+    let (width, height) = sss_zine_ui::MIN_WINDOW_SIZE;
+    assert!(
+        panel.right() <= width && panel.bottom() <= height,
+        "{panel:?}"
+    );
     let colors = history_colors(&runner);
     assert_eq!(colors.len(), 16);
     let mut tops: Vec<i32> = colors.iter().map(|(_, area)| area.top as i32).collect();
