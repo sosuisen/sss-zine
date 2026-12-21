@@ -439,7 +439,7 @@ fn right_button_around_the_sheet_keeps_the_selection() {
     assert_selected(&runner, selected);
 }
 
-// 縮めて表示された台紙で、画像を押して画面でちょうど4px動かして離すと、どこを押しても、クリックと同じで画像は動かない。台紙の上の距離に直すときの小数の誤差で、ドラッグにならない。
+// 縮めて表示された台紙で、画像の8か所を押して、それぞれ画面でちょうど4px横と縦に動かして離しても、クリックと同じで画像は動かない。台紙の上の距離に直すときの小数の誤差で、ドラッグにならない。
 #[test]
 fn moving_exactly_four_pixels_on_a_shrunk_sheet_does_not_drag() {
     let dir = TempDir::new().unwrap();
