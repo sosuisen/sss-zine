@@ -560,3 +560,16 @@ fn file_whose_head_is_not_png_or_jpeg_is_not_read_whole() {
         assert_eq!(model.selection(), Selection::NoSelection, "{head:?}");
     }
 }
+
+// 台紙が作られる前にファイルの先頭が届くと、panicする。
+#[test]
+#[should_panic]
+fn file_head_read_event_panics_before_the_sheet_is_made() {
+    let mut model = Model::new(None);
+
+    model.handle(Event::FileHeadRead {
+        path: PathBuf::from("sample.png"),
+        at: Some((0., 0.)),
+        bytes: Some(png("sample.png", 20, 10).bytes),
+    });
+}
