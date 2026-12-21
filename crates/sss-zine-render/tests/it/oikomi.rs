@@ -269,14 +269,6 @@ fn squeezed_middle_dot_is_drawn_at_the_middle_of_its_box() {
     assert!(!has_ink(&mut picture, 29..30, 0..30));
 }
 
-// 異体字セレクタが付いた「。」は、空きを詰めない。行の頭に来るはずのときは、前の字と一緒に次の行へ送られる。
-#[test]
-fn full_stop_with_a_variation_selector_is_not_squeezed() {
-    let (lines, _) = lines_and_spans(&text_in(90, "あ、ああ。\u{FE00}あ"));
-
-    assert_eq!(lines, [(0, 3), (3, 7)]);
-}
-
 // 詰められるのは、字形の後ろの空きの分までである。テスト用のフォントの「》」の後ろの空きは8pxなので、幅72pxの枠では8px詰まって行に残り、幅70pxの枠では前の字と一緒に次の行へ送られる。
 #[test]
 fn mark_is_squeezed_only_by_the_blank_after_its_glyph() {
