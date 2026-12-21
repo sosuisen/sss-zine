@@ -7,6 +7,7 @@ const APP_URL: &str = "https://github.com/sosuisen/sss-zine/";
 const COPYRIGHT: &str = "(c) Hidekazu Kubota";
 const ICON_PNG: &[u8] = include_bytes!("../../../images/icon.png");
 const ICON_SIZE: f32 = 48.;
+const DIALOG_WIDTH: f32 = 420.;
 const LINK_COLOR: (u8, u8, u8) = (0, 102, 204);
 
 #[derive(PartialEq)]
@@ -23,6 +24,7 @@ impl Component for AboutDialog {
         let was_confirming = store.read().model().confirming_leave().is_some();
         overlay(
             dialog_frame()
+                .width(Size::px(DIALOG_WIDTH))
                 .a11y_role(AccessibilityRole::Dialog)
                 .a11y_alt(t!("menu-about"))
                 .child(
