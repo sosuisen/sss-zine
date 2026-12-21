@@ -6,12 +6,13 @@ use sss_zine_document::{ObjectId, RgbColor, ShadowBlur, ShadowOffset, TextShadow
 
 use crate::{
     color_code::color_code_field_when,
-    color_swatch::{color_picker, color_swatch},
+    color_swatch::{color_picker, color_swatch, inactive_swatch},
+    format_dialog::DISABLED_TEXT_COLOR,
     text_target::TextTarget,
 };
 
-const NAME_WIDTH: f32 = 72.;
-const FIELD_WIDTH: f32 = 60.;
+const NAME_WIDTH: f32 = 56.;
+const FIELD_WIDTH: f32 = 40.;
 
 #[derive(PartialEq)]
 pub(crate) struct ShadowFields {
@@ -61,8 +62,9 @@ impl Component for ShadowFields {
                 target.send(event);
             }
         };
-        let enabled = target.is_some();
-        let picker = self.selected.map(|(id, shadow)| {
+        let is_on = self.selected.is_some_and(|(_, shadow)| shadow.is_on());
+        let enabled = target.is_some() && is_on;
+        let picker = self.selected.filter(|_| is_on).map(|(id, shadow)| {
             color_picker(shadow.color(), id, color, move |picked| {
                 send(TextSelectedEvent::ShadowColorChanged(picked));
             })
@@ -70,6 +72,7 @@ impl Component for ShadowFields {
 
         rect()
             .spacing(6.)
+            .maybe(!enabled, |el| el.color(DISABLED_TEXT_COLOR))
             .child(percent_field(
                 (t!("shadow-x"), t!("x-offset")),
                 x,
@@ -97,7 +100,12 @@ impl Component for ShadowFields {
                     .cross_align(Alignment::Center)
                     .spacing(8.)
                     .child(label().width(Size::px(NAME_WIDTH - 8.)).text(t!("color")))
-                    .child(color_swatch(t!("shadow-color"), picker))
+                    .child(match (self.selected, is_on) {
+                        (Some((_, shadow)), false) => {
+                            inactive_swatch(t!("shadow-color"), shadow.color()).into_element()
+                        }
+                        _ => color_swatch(t!("shadow-color"), picker).into_element(),
+                    })
                     .child(color_code_field_when(
                         t!("shadow-color-code"),
                         color,
@@ -137,6 +145,7 @@ fn percent_field<T: 'static>(
                 .a11y_id(focus)
                 .enabled(enabled)
                 .on_pre_key_down(is_field_key)
+                .theme_layout(crate::size_field::small_input_layout())
                 .on_submit(move |_| focus.request_unfocus())
                 .width(Size::px(FIELD_WIDTH)),
         )

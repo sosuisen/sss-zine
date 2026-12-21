@@ -8,8 +8,8 @@ use crate::{
     text_target::TextTarget, use_open_menu,
 };
 
-const MENU_WIDTH: f32 = 200.;
-const MENU_PADDING: f32 = 4.;
+const MENU_WIDTH: f32 = 160.;
+const MENU_PADDING: f32 = 2.;
 const LIST_WIDTH: f32 = 280.;
 pub(crate) const ROW_HEIGHT: f32 = 32.;
 const MAX_LIST_HEIGHT: f32 = 400.;
