@@ -1,5 +1,7 @@
 type Edges = (f32, f32, f32, f32);
 
+const UNDERLINE_BELOW_BASELINE: f32 = 0.1;
+
 /// A place between two characters of a text, where the caret can be.
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct Caret {
@@ -226,6 +228,27 @@ impl Geometry {
             .filter_map(|cell| {
                 let line = self.lines.get(cell.line)?;
                 Some(self.edges((cell.from, cell.to), line.bar))
+            })
+            .collect()
+    }
+
+    /// Returns the line under each character between two places, as a box without a thickness.
+    ///
+    /// The line of a horizontal text runs a little below the baseline, from the left to the
+    /// right of the character. The line of a vertical text runs along the right edge of the
+    /// character, from its top to its bottom.
+    pub fn underlines(&self, ends: (usize, usize)) -> Vec<Edges> {
+        let (from, to) = (ends.0.min(ends.1), ends.0.max(ends.1));
+        self.cells
+            .iter()
+            .filter(|cell| cell.start >= from && cell.end <= to && cell.start < cell.end)
+            .filter_map(|cell| {
+                let line = self.lines.get(cell.line)?;
+                let across = match self.axes {
+                    Axes::Horizontal => line.baseline + self.em * UNDERLINE_BELOW_BASELINE,
+                    Axes::Vertical => line.bar.0,
+                };
+                Some(self.edges((cell.from, cell.to), (across, across)))
             })
             .collect()
     }
