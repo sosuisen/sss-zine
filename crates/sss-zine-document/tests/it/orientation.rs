@@ -158,3 +158,17 @@ fn jpeg_without_a_turn_is_decoded_as_it_is() {
         assert!(is_near(pixel(&image, 13, 4), BLUE));
     }
 }
+
+// WebPのEXIFの塊が、ファイルの終わりより先まで続くと書いてあって読めなくても、絵が読めれば、向きを当てずにデコードされる。
+#[test]
+fn webp_with_a_broken_exif_is_decoded_as_it_is() {
+    let mut bytes = webp_with_orientation(6);
+    let exif = bytes.len() - 26;
+    bytes[exif - 4..exif].copy_from_slice(&100_u32.to_le_bytes());
+    let riff = u32::try_from(bytes.len() - 8).unwrap();
+    bytes[4..8].copy_from_slice(&riff.to_le_bytes());
+
+    let image = decoded(&bytes);
+
+    assert_eq!((image.pixel_width(), image.pixel_height()), (16, 8));
+}
