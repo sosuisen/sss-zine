@@ -147,11 +147,8 @@ fn shown_count(line: &[Unit]) -> usize {
 
 pub(crate) fn extent_of(line: &[Unit], squeezes: &[f32]) -> f32 {
     let shown = shown_count(line);
-    let Some((last, earlier)) = line[..shown].split_last() else {
-        return 0.;
-    };
     let squeezed: f32 = squeezes[..shown].iter().sum();
-    earlier.iter().map(|unit| unit.extent).sum::<f32>() + last.extent - squeezed
+    line[..shown].iter().map(|unit| unit.extent).sum::<f32>() - squeezed
 }
 
 fn widenings_of(line: &[Unit], squeezes: &[f32], room: Room) -> Vec<f32> {
@@ -226,8 +223,7 @@ fn squeezed_end(
         return None;
     }
     let line = &units[start..shown];
-    let (last, earlier) = line.split_last()?;
-    let width = earlier.iter().map(|unit| unit.extent).sum::<f32>() + last.extent;
+    let width: f32 = line.iter().map(|unit| unit.extent).sum();
     let shares = shares_of(line, width - room.edge, room.wrap - room.edge)?;
     squeezes[start..shown].copy_from_slice(&shares);
     Some(end)
