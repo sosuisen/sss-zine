@@ -453,7 +453,8 @@ fn breaks_between(
         return false;
     }
     if previous.is_whitespace() {
-        return !is_kept_off_line_start(next) && !last_shown.is_some_and(is_kept_off_line_end);
+        return !(is_kept_off_line_start(next) && !PLAIN_QUOTES.contains(next))
+            && !last_shown.is_some_and(|character| OPENING_MARKS.contains(character));
     }
     if is_kept_together(previous, next) {
         return false;
