@@ -262,3 +262,11 @@ fn opening_bracket_is_not_left_alone_before_a_word_longer_than_a_line() {
 
     assert_eq!(lines.first(), Some(&(0, 5)));
 }
+
+// 空白のあとの離せない字で始まる行に、次の字が入らないときは、その字だけで1行になる。どの行も、少なくとも1字を持ち、行の分け方は終わる。
+#[test]
+fn line_that_starts_with_a_held_mark_in_a_narrow_frame_holds_one_character() {
+    let (lines, _) = lines_and_spans(&text_in(30, "ああ ？？"));
+
+    assert_eq!(lines, [(0, 1), (1, 3), (3, 4), (4, 5)]);
+}
