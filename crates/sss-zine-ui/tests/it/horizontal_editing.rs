@@ -79,14 +79,16 @@ fn assert_only_a_caret_is_added(extra: &str) {
         .filter(|at| !before.contains(at))
         .map(|at| at.0)
         .collect();
-    let (left, right) = (added.iter().min().unwrap(), added.iter().max().unwrap());
+    let left = added.iter().min().copied().unwrap_or(0);
+    let right = added.iter().max().copied().unwrap_or(0);
     assert!(right - left <= 2, "{extra}: {left} {right}");
 }
 
-// 横書きのテキストを選んでも、字は1つも動かない。画面に増えるのは、キャレットだけである。枠のハンドルが重なる所は、比べない。小さいかなや句読点が行の頭に来る文でも、文字の間隔を空けた中央揃えでも、両端揃えでも同じである。
+// 横書きのテキストを選んでも、字は1つも動かない。画面に増えるのは、キャレットだけである。枠のハンドルが重なる所は、比べない。キャレットがそこに入るときは、何も増えない。小さいかなや句読点が行の頭に来る文でも、文字の間隔を空けた中央揃えでも、両端揃えでも、句読点の空きを詰める全角のフォントでも同じである。
 #[test]
 fn selecting_a_horizontal_text_moves_no_character() {
     assert_only_a_caret_is_added("");
     assert_only_a_caret_is_added(r#", "letter_spacing": 10, "align": "center""#);
     assert_only_a_caret_is_added(r#", "align": "justify""#);
+    assert_only_a_caret_is_added(r#", "font_family": "Yu Mincho""#);
 }
