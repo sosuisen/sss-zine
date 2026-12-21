@@ -9,6 +9,7 @@ pub(crate) struct Step {
     pub(crate) starts_column: bool,
     pub(crate) is_trailing: bool,
     pub(crate) widening: f32,
+    pub(crate) space_widening: f32,
     pub(crate) squeeze: f32,
     pub(crate) pulled_back: f32,
 }
@@ -79,7 +80,7 @@ impl Placer {
         step: Step,
     ) -> RSXform {
         let em = self.geometry.em;
-        let advance = if is_sideways { width } else { em } - step.squeeze;
+        let advance = if is_sideways { width } else { em } - step.squeeze + step.space_widening;
         if step.starts_column {
             self.right -= self.pitch;
             self.down = 0.;

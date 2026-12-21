@@ -107,6 +107,7 @@ pub(crate) struct Lines {
     pub(crate) ranges: Vec<Range<usize>>,
     pub(crate) squeezes: Vec<f32>,
     pub(crate) widenings: Vec<f32>,
+    pub(crate) space_widenings: Vec<f32>,
 }
 
 #[derive(Clone, Copy)]
@@ -185,10 +186,22 @@ pub(crate) fn break_lines(units: &[Unit], room: Room) -> Lines {
     if ranges.is_empty() {
         ranges.push(0..0);
     }
+    let space_widenings = units
+        .iter()
+        .zip(&mut widenings)
+        .map(|(unit, widening)| {
+            if unit.is_space {
+                std::mem::take(widening)
+            } else {
+                0.
+            }
+        })
+        .collect();
     Lines {
         ranges,
         squeezes,
         widenings,
+        space_widenings,
     }
 }
 
