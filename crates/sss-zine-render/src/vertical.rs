@@ -7,6 +7,7 @@ pub(crate) const BASELINE_FROM_TOP: f32 = 0.88;
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Step {
     pub(crate) starts_column: bool,
+    pub(crate) widening: f32,
     pub(crate) squeeze: f32,
     pub(crate) pulled_back: f32,
 }
@@ -71,6 +72,7 @@ impl Placer {
             self.down = 0.;
             self.push_column(start);
         }
+        self.down += step.widening;
         let center = self.right - self.pitch / 2.;
         let top = self.down - step.pulled_back;
         let place = if is_sideways {
