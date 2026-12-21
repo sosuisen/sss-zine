@@ -5,8 +5,8 @@ use std::{
 };
 
 use drawing_function_api::{Argument, Value};
-use freya::prelude::{AccessibilityRole, Platform};
-use freya_testing::prelude::*;
+use freya::prelude::{AccessibilityRole, Layer, Platform};
+use freya_testing::{TestingNode, prelude::*};
 use sss_zine_document::{MAX_SAVE_FILE_SIZE, read_zine};
 use sss_zine_ui::{AppExit, MenuBar, MenuCommand};
 use tempfile::TempDir;
@@ -24,7 +24,7 @@ use super::selection::click_item;
 use super::sheet_size_dialog::group_area;
 use super::sheet_view::{
     Area, area_of, cancelled_dialogs, label_area, painted_color, show_sheet,
-    show_sheet_with_dialogs, show_sheet_with_menu_bar,
+    show_sheet_at_display_scale, show_sheet_with_dialogs, show_sheet_with_menu_bar,
 };
 use super::text::{click, items, labelled_areas, press_add_text};
 use super::text_options::{buttons_in, press_top_options, top_options};
@@ -687,15 +687,18 @@ struct Row {
     is_selected: bool,
 }
 
-fn rows(runner: &TestingRunner) -> Vec<Row> {
-    runner.find_many(|node, element| {
-        let accessibility = element.accessibility();
-        (accessibility.builder.role() == AccessibilityRole::ListBoxOption).then(|| Row {
-            label: accessibility.builder.label().unwrap_or_default().to_owned(),
-            area: area_of(&node),
-            is_selected: accessibility.builder.is_selected() == Some(true),
-        })
+fn row_of(node: &TestingNode) -> Option<Row> {
+    let element = node.element();
+    let accessibility = element.accessibility();
+    (accessibility.builder.role() == AccessibilityRole::ListBoxOption).then(|| Row {
+        label: accessibility.builder.label().unwrap_or_default().to_owned(),
+        area: area_of(node),
+        is_selected: accessibility.builder.is_selected() == Some(true),
     })
+}
+
+fn rows(runner: &TestingRunner) -> Vec<Row> {
+    runner.find_many(|node, _| row_of(&node))
 }
 
 fn turn_wheel_over_the_dialog(runner: &mut TestingRunner, delta: f64) {
@@ -726,22 +729,50 @@ fn selected_rows(runner: &TestingRunner) -> Vec<String> {
         .collect()
 }
 
-fn choose(runner: &mut TestingRunner, label: &str) {
-    let list = group_area(runner, LABELS[0]).unwrap();
+fn descendants(node: &TestingNode) -> Vec<TestingNode> {
+    node.children()
+        .into_iter()
+        .flat_map(|child| {
+            let below = descendants(&child);
+            std::iter::once(child).chain(below)
+        })
+        .collect()
+}
+
+fn parts_of(runner: &TestingRunner, field: &str) -> Vec<TestingNode> {
+    runner
+        .find(|node, element| {
+            let accessibility = element.accessibility();
+            (accessibility.builder.role() == AccessibilityRole::Group
+                && accessibility.builder.label() == Some(field))
+            .then(|| descendants(&node))
+        })
+        .unwrap_or_else(|| panic!("missing the field: {field}"))
+}
+
+fn rows_of(runner: &TestingRunner, field: &str) -> Vec<Row> {
+    parts_of(runner, field).iter().filter_map(row_of).collect()
+}
+
+fn send_list_to(runner: &mut TestingRunner, field: &str, label: &str) -> Option<Area> {
+    let list = group_area(runner, field).unwrap();
     for _ in 0..MODES {
-        let row = rows(runner)
+        let row = rows_of(runner, field)
             .into_iter()
             .find(|row| row.label == label)
             .unwrap_or_else(|| panic!("missing the row: {label}"));
         if inside(list, row.area) {
-            click(runner, row.area.center());
-            return;
+            return Some(row.area);
         }
-        let (x, y) = list.center();
-        runner.scroll((f64::from(x), f64::from(y)), (0., -f64::from(ROW_HEIGHT)));
-        runner.sync_and_update();
+        turn_wheel_over(runner, list, -ROW_HEIGHT);
     }
-    panic!("the row never came into the list: {label}");
+    None
+}
+
+fn choose(runner: &mut TestingRunner, label: &str) {
+    let row = send_list_to(runner, LABELS[0], label)
+        .unwrap_or_else(|| panic!("the row never came into the list: {label}"));
+    click(runner, row.center());
 }
 
 // choiceの欄は、項目のラベルを1行ずつ縦に並べた一覧である。行の高さは20pxである。今の値の行だけが選ばれた印を持つ。一覧は、6行の高さで、ダイアログの幅と窓の中に収まる。
@@ -788,17 +819,113 @@ fn bottom_item_of_a_long_choice_is_chosen_after_scrolling_the_list() {
     assert_eq!(selected_rows(&runner), ["UNKNOWN-INVALID"]);
 }
 
+const SHORT_CHOICES: &[u8] =
+    include_bytes!("../../../../drawing-function/drawing-function-host/tests/plugins/short.wasm");
+const COMMON_AND_ODD_DISPLAY_SCALES: [f32; 11] =
+    [1., 1.25, 1.5, 1.75, 2., 1.03, 1.04, 1.05, 1.12, 1.29, 1.78];
+const NEAR: f32 = 0.5;
+const SCROLL_BAR_LAYER: i16 = 999;
+
+fn nearly_inside(outer: Area, inner: Area) -> bool {
+    outer.left <= inner.left + NEAR
+        && inner.right() <= outer.right() + NEAR
+        && outer.top <= inner.top + NEAR
+        && inner.bottom() <= outer.bottom() + NEAR
+}
+
+fn turn_wheel_over(runner: &mut TestingRunner, area: Area, delta: f32) {
+    let (x, y) = area.center();
+    runner.scroll((f64::from(x), f64::from(y)), (0., f64::from(delta)));
+    runner.sync_and_update();
+}
+
+fn row_tops(runner: &TestingRunner, field: &str) -> Vec<f32> {
+    rows_of(runner, field)
+        .iter()
+        .map(|row| row.area.top)
+        .collect()
+}
+
+fn with_plugin_at_display_scale(dir: &TempDir, plugin: &[u8], display_scale: f32) -> TestingRunner {
+    put(dir.path(), "star.wasm", plugin);
+    let window = (TALL.0 * display_scale, TALL.1 * display_scale);
+    let mut runner =
+        show_sheet_at_display_scale(dir.path(), window, (600, 400), f64::from(display_scale));
+    open_menu(&mut runner);
+    press(&mut runner, PROBE_NAME);
+    runner
+}
+
+fn scroll_bars_of(runner: &TestingRunner, field: &str) -> usize {
+    parts_of(runner, field)
+        .iter()
+        .filter(|node| node.element().layer() == Layer::Relative(SCROLL_BAR_LAYER))
+        .count()
+}
+
+// 項目が6つ以下のchoiceの一覧は、よくある表示倍率でも半端な表示倍率でも、すべての行がその欄の中に見え、スクロールバーを持たない。ホイールを回しても、行は動かない。
+#[test]
+fn choice_of_up_to_six_items_shows_every_row_without_scrolling_at_common_and_odd_display_scales() {
+    let mut with_scroll_bar = Vec::new();
+    for display_scale in COMMON_AND_ODD_DISPLAY_SCALES {
+        let dir = TempDir::new().unwrap();
+        let mut runner = with_plugin_at_display_scale(&dir, SHORT_CHOICES, display_scale);
+        for (field, count) in [("THREE", 3), ("SIX", 6)] {
+            let group = group_area(&runner, field).unwrap();
+            let rows = rows_of(&runner, field);
+            assert_eq!(rows.len(), count, "{display_scale} {field}");
+            assert!(
+                rows.iter().all(|row| nearly_inside(group, row.area)),
+                "{display_scale} {field} {group:?}"
+            );
+            if scroll_bars_of(&runner, field) > 0 {
+                with_scroll_bar.push((display_scale, field));
+            }
+            let tops = row_tops(&runner, field);
+
+            turn_wheel_over(&mut runner, group, -ROW_HEIGHT);
+
+            assert_eq!(row_tops(&runner, field), tops, "{display_scale} {field}");
+        }
+    }
+    assert_eq!(with_scroll_bar, []);
+}
+
+// 項目が6つを超えるchoiceの一覧は、よくある表示倍率でも半端な表示倍率でも、6行だけを見せ、スクロールバーを1つ持つ。一覧の中をホイールで送りきると、いちばん下の行の下の端が、欄の下の端に来る。一覧は欄のいちばん下にある。
+#[test]
+fn choice_of_over_six_items_scrolls_to_the_end_of_its_last_row_at_common_and_odd_display_scales() {
+    let mut off_the_bottom = Vec::new();
+    for display_scale in COMMON_AND_ODD_DISPLAY_SCALES {
+        for (plugin, field) in [(SHORT_CHOICES, "SEVEN"), (PROBE, LABELS[0])] {
+            let dir = TempDir::new().unwrap();
+            let mut runner = with_plugin_at_display_scale(&dir, plugin, display_scale);
+            let group = group_area(&runner, field).unwrap();
+            let shown = rows_of(&runner, field)
+                .iter()
+                .filter(|row| nearly_inside(group, row.area))
+                .count();
+            assert_eq!(shown, SHOWN_ROWS, "{display_scale} {field}");
+            assert_eq!(scroll_bars_of(&runner, field), 1, "{display_scale} {field}");
+
+            turn_wheel_over(&mut runner, group, -ROW_HEIGHT * MODES as f32);
+
+            let last = rows_of(&runner, field).last().unwrap().area;
+            let gap = last.bottom() - group.bottom();
+            if gap.abs() >= NEAR {
+                off_the_bottom.push((display_scale, field, gap));
+            }
+        }
+    }
+    assert_eq!(off_the_bottom, []);
+}
+
 const WIDE: &[u8] =
     include_bytes!("../../../../drawing-function/drawing-function-host/tests/plugins/wide.wasm");
 const WIDE_LABEL: &str = "NUMBER OF THE CORNERS AROUND THE MIDDLE OF THE STAR";
 const WIDEST_RANGE: &str = "-2147483648 – 2147483647";
 
 fn with_plugin_in_a_tall_window(dir: &TempDir, plugin: &[u8]) -> TestingRunner {
-    put(dir.path(), "star.wasm", plugin);
-    let mut runner = show_sheet(dir.path(), TALL, (600, 400));
-    open_menu(&mut runner);
-    press(&mut runner, PROBE_NAME);
-    runner
+    with_plugin_at_display_scale(dir, plugin, 1.)
 }
 
 fn named_ranges(runner: &TestingRunner) -> Vec<(String, Area)> {
