@@ -9,8 +9,6 @@ pub const HISTORY_LIMIT: usize = 16;
 const IN_A_ROW: usize = 8;
 const SIZE: f32 = 26.;
 const GAP: f32 = 5.;
-const EDGE: (u8, u8, u8) = (200, 200, 200);
-const FOCUSED_EDGE: (u8, u8, u8) = (60, 60, 60);
 
 /// The colors that the panels have picked, the newest first.
 ///
@@ -113,10 +111,11 @@ impl Component for HistorySwatch {
         let color = self.color;
         let on_press = self.on_press.clone();
         let is_shown_focused = use_focus(self.focus)() == Focus::Keyboard;
+        let colors = get_theme_or_default().read().colors.clone();
         let (edge, edge_width) = if is_shown_focused {
-            (FOCUSED_EDGE, 2.)
+            (colors.text_primary, 2.)
         } else {
-            (EDGE, 1.)
+            (colors.border, 1.)
         };
         rect()
             .a11y_id(self.focus)

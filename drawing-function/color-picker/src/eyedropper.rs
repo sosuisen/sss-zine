@@ -4,10 +4,6 @@ use crate::mouse_focus::let_go_after_a_mouse_press;
 
 const ICON: &[u8] = include_bytes!("../assets/icons/pipette.svg");
 const ICON_SIZE: f32 = 16.;
-const EDGE: (u8, u8, u8) = (190, 190, 190);
-const SELECTED_COLOR: (u8, u8, u8) = (0, 120, 255);
-const IDLE_COLOR: (u8, u8, u8) = (235, 235, 235);
-const DISABLED_TEXT_COLOR: (u8, u8, u8) = (170, 170, 170);
 
 struct Session {
     user: usize,
@@ -126,10 +122,11 @@ pub(crate) fn eyedropper_button(
     let state = dropper.state();
     let is_enabled = state.is_some();
     let is_on = state == Some(true);
+    let colors = get_theme_or_default().read().colors.clone();
     let (background, color) = match state {
-        None => (IDLE_COLOR, DISABLED_TEXT_COLOR),
-        Some(true) => (SELECTED_COLOR, (255, 255, 255)),
-        Some(false) => (IDLE_COLOR, (0, 0, 0)),
+        None => (colors.surface_tertiary, colors.text_placeholder),
+        Some(true) => (colors.active, colors.text_inverse),
+        Some(false) => (colors.surface_tertiary, colors.text_primary),
     };
     TooltipContainer::new(Tooltip::new_text(name.clone())).child(
         rect()
@@ -145,9 +142,9 @@ pub(crate) fn eyedropper_button(
             .border(
                 Border::new()
                     .fill(if focus.is_focused() {
-                        SELECTED_COLOR
+                        colors.border_focus
                     } else {
-                        EDGE
+                        colors.border
                     })
                     .width(1.)
                     .alignment(BorderAlignment::Inner),

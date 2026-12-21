@@ -22,7 +22,6 @@ const SWATCH: (f32, f32) = (40., 24.);
 const THUMB: f32 = 12.;
 const THUMB_EDGE: (u8, u8, u8) = (60, 60, 60);
 const FIELD_NAME_GAP: f32 = 4.;
-const BORDER: (u8, u8, u8) = (200, 200, 200);
 const LABEL_WIDTH: f32 = 32.;
 const FIELD_WIDTH: f32 = 52.;
 
@@ -293,6 +292,7 @@ fn popup(
         (&texts.history, &texts.history_color),
     );
     let eyedropper_name = texts.eyedropper.clone();
+    let colors = get_theme_or_default().read().colors.clone();
     rect()
         .layer(Layer::Overlay)
         .width(Size::px(0.))
@@ -309,14 +309,15 @@ fn popup(
                 .padding(8.)
                 .spacing(8.)
                 .corner_radius(6.)
-                .background((255, 255, 255))
+                .background(colors.surface_tertiary)
+                .color(colors.text_primary)
                 .border(
                     Border::new()
-                        .fill(BORDER)
+                        .fill(colors.border)
                         .width(1.)
                         .alignment(BorderAlignment::Inner),
                 )
-                .shadow(Shadow::new().x(0.).y(2.).blur(8.).color((0, 0, 0, 0.1)))
+                .shadow(Shadow::new().x(0.).y(2.).blur(8.).color(colors.shadow))
                 .on_sized(move |event: Event<SizedEventData>| {
                     size.set_if_modified(Some(event.area.size));
                 })
