@@ -133,3 +133,11 @@ fn plain_quote_next_to_a_space_does_not_hold_the_line() {
     assert_eq!(opening, [(0, 3), (3, 6)]);
     assert_eq!(closing, [(0, 4), (4, 6)]);
 }
+
+// 単語のあとに付く記号は、空白のあとでは禁則の字にならない。「 -12」のような負の数の前で折り返す。
+#[test]
+fn minus_sign_after_a_space_starts_a_line() {
+    let (lines, _) = lines_and_spans(&text_in(50, "ああ -12"));
+
+    assert_eq!(lines, [(0, 3), (3, 6)]);
+}
