@@ -22,6 +22,7 @@ use crate::{
 
 const WIDTH: f32 = 264.;
 const ICON_CHOICE_SIZE: f32 = 22.;
+const ICON_SIZE: f32 = 14.;
 pub(crate) const SELECTED_COLOR: (u8, u8, u8) = (0, 120, 255);
 pub(crate) const IDLE_COLOR: (u8, u8, u8) = (235, 235, 235);
 pub(crate) const DISABLED_TEXT_COLOR: (u8, u8, u8) = (170, 170, 170);
@@ -454,7 +455,7 @@ fn icon_choice(
                 on_press();
             })
         })
-        .child(icon(shown, ICON_CHOICE_SIZE - 8.).color(color));
+        .child(icon(shown, ICON_SIZE).color(color));
     TooltipContainer::new(Tooltip::new_text(tip)).child(control)
 }
 
