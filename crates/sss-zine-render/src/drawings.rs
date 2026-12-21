@@ -25,25 +25,37 @@ const LIGHT_AMOUNT: u32 = 500;
 const LIGHT_TOTAL: u64 = 2500;
 
 #[derive(Clone, Copy)]
-pub(crate) struct BitmapLimit(f32);
+pub(crate) struct BitmapLimit {
+    pixels: f32,
+    is_kept: bool,
+}
 
 impl BitmapLimit {
     pub(crate) fn of_one_object() -> Self {
-        Self(SCREEN_MAX_PIXELS)
+        Self {
+            pixels: SCREEN_MAX_PIXELS,
+            is_kept: true,
+        }
     }
 
     pub(crate) fn of_sheet(sheet: &Sheet) -> Self {
         let size = sheet.size();
-        Self(size.width() as f32 * size.height() as f32)
+        Self {
+            pixels: size.width() as f32 * size.height() as f32,
+            is_kept: true,
+        }
     }
 
     pub(crate) fn of_png(sheet: &Sheet, scale: f32) -> Self {
         let enlarged = scale.max(1.);
-        Self(Self::of_sheet(sheet).0 * enlarged * enlarged)
+        Self {
+            pixels: Self::of_sheet(sheet).pixels * enlarged * enlarged,
+            is_kept: false,
+        }
     }
 
     fn bitmap_size(self, (width, height): (f32, f32)) -> (i32, i32) {
-        let shrink = (self.0 / (width * height)).sqrt().min(1.);
+        let shrink = (self.pixels / (width * height)).sqrt().min(1.);
         let side = |length: f32| (length * shrink).ceil().max(1.) as i32;
         (side(width), side(height))
     }
@@ -275,7 +287,9 @@ impl Painting {
         ));
         bitmap_canvas.draw_picture(&self.picture, None, None);
         let bitmap = surface.image_snapshot();
-        bitmaps.insert(place, bitmap.clone());
+        if size.limit.is_kept {
+            bitmaps.insert(place, bitmap.clone());
+        }
         Some(bitmap)
     }
 }
