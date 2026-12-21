@@ -466,7 +466,7 @@ fn check_that_the_wheel_changes_nothing(
     runner: &mut TestingRunner,
     show_dialog: impl FnOnce(&mut TestingRunner),
 ) {
-    for _ in 0..6 {
+    for _ in 0..4 {
         press_with_shortcut_key(runner, "+");
     }
     release_shortcut_key(runner);
@@ -520,4 +520,46 @@ fn sheet_is_not_highlighted_while_a_file_is_dragged_over_a_dialog() {
     send_files(&mut runner, FileEventName::FileHover, &[file], (5., 5.));
 
     assert!(!sheet_is_highlighted(&runner));
+}
+
+// 画像ファイルをウィンドウの上にドラッグしている間にダイアログが出ると、台紙の枠の強調は消える。
+#[test]
+fn highlight_ends_when_a_dialog_opens_during_the_drag() {
+    let dir = TempDir::new().unwrap();
+    let menu_bar = MenuBar::new();
+    let mut runner = with_menu_bar(&dir, &FakeDialog::default(), &menu_bar);
+    let file = plain_png(dir.path(), "dragged.png", 100, RED);
+    send_files(&mut runner, FileEventName::FileHover, &[file], (5., 5.));
+    assert!(sheet_is_highlighted(&runner));
+
+    press_menu(&mut runner, &menu_bar, MenuCommand::AppSettings);
+
+    assert!(!sheet_is_highlighted(&runner));
+}
+
+// 台紙の設定のダイアログの横の欄に打っている間に、OSのファイルのダイアログが取り消されても、欄のフォーカスは外れない。打ちかけの値は台紙に入らず、続けて打てる。
+#[test]
+fn cancelled_file_dialog_keeps_the_focus_of_the_settings_dialog() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::default();
+    dialog.hold_background(true);
+    let mut runner = with_menu_bar(&dir, &dialog, &MenuBar::new());
+    click_label(&mut runner, "設定");
+    let before = dialog_field_texts(&runner);
+    let [width, height] = [&before[0], &before[1]].map(|text| text.parse().unwrap());
+    click_label(&mut runner, "選択");
+    assert_eq!(dialog.background_asked(), 1);
+    click_the_dialog_width(&mut runner);
+    runner.press_key(Key::Named(NamedKey::Backspace));
+    settle(&mut runner);
+
+    dialog.hold_background(false);
+    settle(&mut runner);
+
+    assert!(has_sheet_size(&runner, width, height));
+    type_digits(&mut runner);
+    let typed = &before[0][..before[0].len() - 1];
+    assert_eq!(dialog_field_texts(&runner)[0], format!("{typed}9"));
+    click_label(&mut runner, "閉じる");
+    assert!(!has_label(&runner, SHEET_SETTINGS));
 }
