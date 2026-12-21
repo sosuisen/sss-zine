@@ -444,7 +444,7 @@ fn breaks_between(before: Option<char>, previous: char, next: char) -> bool {
         return false;
     }
     if previous.is_whitespace() {
-        return true;
+        return !is_kept_off_line_start(next);
     }
     if is_kept_together(previous, next) {
         return false;
