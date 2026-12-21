@@ -165,12 +165,12 @@ fn drawing_of_a_missing_plugin_is_duplicated() {
     assert!(label_area(&runner, |text| text == MISSING).is_some());
 }
 
-// 最小の窓（800×600）でも、パネルのいちばん上の行の「複製」は、「選択解除」と同じ大きさで、同じ高さに並ぶ。
+// 最小の窓でも、パネルのいちばん上の行の「複製」は、「選択解除」と同じ大きさで、同じ高さに並ぶ。
 #[test]
 fn duplicate_button_fits_the_top_row_of_the_smallest_window() {
     let dir = TempDir::new().unwrap();
 
-    let runner = show_sheet(dir.path(), (800., 600.), (600, 400));
+    let runner = show_sheet(dir.path(), sss_zine_ui::MIN_WINDOW_SIZE, (600, 400));
 
     let duplicate = button(&runner, DUPLICATE).area;
     let deselect = button(&runner, "選択解除").area;
