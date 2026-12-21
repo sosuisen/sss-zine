@@ -8,6 +8,7 @@ mod drawing_file;
 mod drawing_svg_limits;
 mod flipping;
 mod font_size;
+mod image_head;
 mod opacity;
 mod reading;
 mod rgb_color;
