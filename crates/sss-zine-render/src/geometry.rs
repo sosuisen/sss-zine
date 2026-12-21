@@ -23,7 +23,7 @@ impl Caret {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug)]
 pub(crate) struct Cell {
     pub(crate) start: usize,
     pub(crate) end: usize,
@@ -32,7 +32,7 @@ pub(crate) struct Cell {
     pub(crate) to: f32,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug)]
 pub(crate) struct Line {
     pub(crate) near: f32,
     pub(crate) far: f32,

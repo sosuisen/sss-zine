@@ -1,13 +1,13 @@
 use std::ops::Range;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug)]
 pub(crate) struct Unit {
-    pub(crate) extent: f32,
-    pub(crate) is_space: bool,
-    pub(crate) breaks_before: bool,
-    pub(crate) sticks_before: bool,
-    pub(crate) blank: Option<(Blank, f32)>,
-    pub(crate) stretch: Stretch,
+    extent: f32,
+    is_space: bool,
+    breaks_before: bool,
+    sticks_before: bool,
+    blank: Option<(Blank, f32)>,
+    stretch: Stretch,
     is_joined: bool,
 }
 
@@ -58,7 +58,7 @@ impl Unit {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) enum Stretch {
+enum Stretch {
     Closed,
     Open,
     WordSpace,
@@ -346,7 +346,7 @@ fn whole_end(units: &[Unit], start: usize, overflowing: usize) -> usize {
     (start + 1..=overflowing)
         .rev()
         .find(is_whole)
-        .or_else(|| (overflowing..units.len()).find(is_whole))
+        .or_else(|| (overflowing + 1..units.len()).find(is_whole))
         .unwrap_or(units.len())
 }
 

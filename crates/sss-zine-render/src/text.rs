@@ -17,11 +17,11 @@ pub(crate) struct Shadow {
 #[derive(Clone, PartialEq, Debug)]
 pub(crate) struct TextSpec {
     pub(crate) text: String,
-    pub(crate) font_family: Option<String>,
+    font_family: Option<String>,
     pub(crate) font_size: f32,
     pub(crate) color: Color,
-    pub(crate) is_bold: bool,
-    pub(crate) is_italic: bool,
+    is_bold: bool,
+    is_italic: bool,
     pub(crate) letter_spacing: f32,
     pub(crate) line_height: Option<f32>,
     pub(crate) shadow: Option<Shadow>,
