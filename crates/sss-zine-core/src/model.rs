@@ -593,12 +593,12 @@ impl Model {
     }
 
     fn drop_background_image(&mut self, paths: Vec<PathBuf>) -> Vec<Effect> {
+        let Ok([path]) = <[PathBuf; 1]>::try_from(paths) else {
+            return Vec::new();
+        };
         self.is_asking_background_image = true;
         self.is_background_image_dropped = true;
-        paths
-            .into_iter()
-            .map(|path| Effect::File(FileEffect::ReadBackgroundImage { path }))
-            .collect()
+        vec![Effect::File(FileEffect::ReadBackgroundImage { path })]
     }
 
     fn cancel_background_image(&mut self) {
