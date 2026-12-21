@@ -3,7 +3,7 @@ use tempfile::TempDir;
 
 use super::leaving::{Launched, launch, press_answer, press_new_sheet};
 use super::saving::FakeDialog;
-use super::sheet_settings::show_settings;
+use super::sheet_settings::{click_label, show_settings};
 use super::sheet_size_dialog::{
     color_code_field, fields, focus_width, mouse_at, press_down, send_in_one_batch,
 };
@@ -67,6 +67,20 @@ fn escape_closes_the_settings_dialog() {
 
     press_escape(&mut runner);
 
+    assert!(!has_label(&runner, SETTINGS_TITLE));
+}
+
+// 台紙の設定のダイアログで、規定値の一覧を開いたままEscを押すと、一覧が閉じ、ダイアログも閉じる。
+#[test]
+fn escape_with_the_preset_list_open_closes_the_list_and_the_settings_dialog() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_settings(&dir);
+    click_label(&mut runner, "ユーザー指定値");
+    assert!(has_label(&runner, "1:1 - 1000x1000"));
+
+    press_escape(&mut runner);
+
+    assert!(!has_label(&runner, "1:1 - 1000x1000"));
     assert!(!has_label(&runner, SETTINGS_TITLE));
 }
 

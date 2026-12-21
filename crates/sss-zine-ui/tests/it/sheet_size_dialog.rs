@@ -737,3 +737,17 @@ fn opened_preset_list_has_square_corners() {
         );
     }
 }
+
+// 規定値の一覧を開いて、一覧の外のダイアログの見出しを押すと、一覧が閉じ、入力欄の値は変わらない。
+#[test]
+fn pressing_outside_the_preset_list_closes_it_without_choosing() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+    click_label(&mut runner, A4);
+    assert!(has_label(&runner, SQUARE));
+
+    click_label(&mut runner, DIALOG_TITLE);
+
+    assert!(!has_label(&runner, SQUARE));
+    assert_eq!(field_texts(&runner), ("1192".into(), "1684".into()));
+}
