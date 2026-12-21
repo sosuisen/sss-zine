@@ -7,9 +7,9 @@ use super::color_panel::{button_area, panel_area};
 use super::drawing_menu::role_areas;
 use super::drawing_options::{options_dialog, with_drawing};
 use super::exporting::{export, show_exporting};
-use super::format_dialog::press_choice;
+use super::format_dialog::{open_settings, press_choice};
 use super::format_shadow::{input, show_one};
-use super::format_spacing::dialog_area;
+use super::format_spacing::{dialog_area, input as spacing_input};
 use super::object_panel::panel_area as object_panel_area;
 use super::sheet_view::{
     Area, cancelled_dialogs, label_area, sheet_area, show_sheet, start_new_sheet,
@@ -18,6 +18,7 @@ use super::text::{add_sample_text, click, text_areas};
 use super::text_color::{pixels_in, screen};
 
 const WINDOW: (f32, f32) = (1024., 768.);
+const WIDE_WINDOW: (f32, f32) = (1600., 768.);
 const SHEET: (u32, u32) = (600, 400);
 const SHEET_SIZE: &str = "台紙サイズ";
 const FONT: &str = "フォント";
@@ -31,6 +32,8 @@ const SHADOW_FIELDS: [&str; 4] = [
     "影の色のコード",
 ];
 const DRAWING_COLOR: &str = "Fill";
+const LINE_HEIGHT: &str = "行の高さ";
+const AUTO: &str = "自動";
 const FONT_SIZE: f32 = 32.;
 const FILE: &str = "ファイル";
 const A4: &str = "A4(144dpi) - 1192x1684";
@@ -86,6 +89,16 @@ fn lightest_in_the_shadow_fields(runner: &mut TestingRunner, is_disabled: bool) 
         assert_eq!(field.is_disabled, is_disabled, "{name}");
         lightest_in(&picture, field.area)
     })
+}
+
+fn lightest_away_from_the_border(picture: &RgbaImage, field: Area) -> u8 {
+    let inside = Area {
+        left: field.left + 3.,
+        top: field.top + 3.,
+        width: field.width - 6.,
+        height: field.height - 6.,
+    };
+    lightest_in(picture, inside)
 }
 
 fn edge_left_of(picture: &RgbaImage, swatch: Area) -> [u8; 3] {
@@ -363,6 +376,43 @@ fn characters_of_a_disabled_input_are_dimmer_than_those_of_an_enabled_one() {
             "{name}: {disabled} {enabled}"
         );
     }
+}
+
+// 台紙の設定のダイアログが出ている間の、使えない「行の高さ」の欄の「自動」の文字は、使えない欄の文字と同じ暗さで描かれる。使えるときの「自動」の文字より、暗い。その間、書式のダイアログには暗い幕が掛かる。幕が暗くする割合は、「行の高さ」の名前の、幕の前とあとの明るさから求める。影がオフの間の「影の横のずれ」の欄の文字と、使えるときの「自動」の文字に、この割合を掛けて比べる。広いウィンドウでは、台紙の設定のダイアログは、欄に重ならない。
+#[test]
+fn placeholder_of_a_disabled_input_is_as_dim_as_the_characters_of_a_disabled_input() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), WIDE_WINDOW, SHEET);
+    add_sample_text(&mut runner);
+    let field = spacing_input(&runner, LINE_HEIGHT);
+    let shadow_x = input(&runner, SHADOW_FIELDS[0]);
+    let name = label_named(&runner, LINE_HEIGHT);
+    assert!(!field.is_disabled);
+    assert!(shadow_x.is_disabled);
+    assert_eq!(field.text, AUTO);
+    let before = screen(&mut runner);
+    let enabled = u32::from(lightest_away_from_the_border(&before, field.area));
+    let disabled_characters = u32::from(lightest_away_from_the_border(&before, shadow_x.area));
+    let name_before = u32::from(lightest_in(&before, name));
+
+    open_settings(&mut runner);
+
+    let field = spacing_input(&runner, LINE_HEIGHT);
+    assert!(field.is_disabled);
+    assert_eq!(field.text, AUTO);
+    let after = screen(&mut runner);
+    let placeholder = u32::from(lightest_away_from_the_border(&after, field.area));
+    let name_after = u32::from(lightest_in(&after, name));
+    assert!(name_after + 40 < name_before, "{name_after} {name_before}");
+    let under_the_overlay = |color: u32| color * name_after / name_before;
+    assert!(
+        placeholder.abs_diff(under_the_overlay(disabled_characters)) <= 8,
+        "{placeholder} {disabled_characters} {name_after} {name_before}"
+    );
+    assert!(
+        placeholder + 15 < under_the_overlay(enabled),
+        "{placeholder} {enabled} {name_after} {name_before}"
+    );
 }
 
 // 「文字の書式」のダイアログの色の見本のまわりには、ダイアログの背景より明るい枠がある。黒い文字の色の見本も、影がオフの間の薄い影の色の見本も、枠でダイアログと見分けられる。黒い見本の中は、黒のままである。
