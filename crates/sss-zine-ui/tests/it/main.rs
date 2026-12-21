@@ -13,6 +13,7 @@ mod angle_field;
 mod app_settings;
 mod background;
 mod background_image;
+mod background_image_drop;
 mod blend_menu;
 mod caret;
 mod click_selecting;
