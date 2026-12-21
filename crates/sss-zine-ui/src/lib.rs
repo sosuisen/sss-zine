@@ -4,11 +4,14 @@
 //! draws the state of the model.
 //! Every event goes to the model through the dispatcher (`sss-zine-dispatcher`).
 
+mod about_dialog;
+mod app_dialogs;
 mod app_exit;
 mod app_settings_dialog;
 mod background;
 mod background_image_dialog;
 mod blend_menu;
+mod browser;
 mod caret_moves;
 mod check_box;
 mod clock;
@@ -67,8 +70,9 @@ use std::{
 use sss_zine_core::{DrawingSelectedEvent, Event as ModelEvent, Leave, OpenFailure, ScreenEffect};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
+use app_dialogs::AppDialogs;
 pub use app_exit::AppExit;
-use app_settings_dialog::AppSettingsDialog;
+pub use browser::Browser;
 pub use clock::Clock;
 use drawing_options::DrawingOptionsPlace;
 use eyedropper::Eyedropper;
@@ -134,7 +138,7 @@ pub fn root(
     let creating = use_state(|| false);
     let sheets = use_state(|| 0_u64);
     let is_settings = use_state(|| false);
-    let is_app_settings = use_state(|| false);
+    let app_dialogs = AppDialogs::use_new();
     let asking_path = use_state(|| false);
     let format = FormatPlace::new();
     let drawing_place = DrawingOptionsPlace::new();
@@ -144,7 +148,7 @@ pub fn root(
         creating,
         exit,
         asking_path,
-        app_settings: is_app_settings,
+        app_dialogs,
     });
     provide_color_history(store, dispatcher);
     OpenMenus::provide();
@@ -156,7 +160,7 @@ pub fn root(
         dialogs,
         creating,
         is_settings,
-        is_app_settings,
+        app_dialogs,
         asking_path,
     };
     use_menu_bar(menu_bar.as_ref(), screen);
@@ -166,13 +170,6 @@ pub fn root(
         dialogs,
         shown: creating,
         sheets,
-    });
-
-    let app_settings_dialog = (*is_app_settings.read()).then_some(AppSettingsDialog {
-        store,
-        dispatcher,
-        dialogs,
-        shown: is_app_settings,
     });
 
     let has_sheet = store.read().model().sheet().is_some();
@@ -185,7 +182,7 @@ pub fn root(
             }
         })
         .child(ContextMenuViewer::new())
-        .maybe_child(app_settings_dialog);
+        .children(app_dialogs.shown(store, dispatcher, dialogs));
     if has_sheet {
         root.child(SheetView {
             store,
@@ -198,7 +195,7 @@ pub fn root(
             options,
             has_file_menu: menu_bar.is_none(),
             is_settings,
-            is_app_settings,
+            app_dialogs,
             eyedropper,
             new_sheet: NewSheet {
                 creating,
@@ -250,7 +247,7 @@ struct Shell {
     creating: State<bool>,
     exit: State<AppExit>,
     asking_path: State<bool>,
-    app_settings: State<bool>,
+    app_dialogs: AppDialogs,
 }
 
 fn close_requested(mut store: State<Store>, dispatcher: State<Dispatcher>) -> CloseDecision {
@@ -301,7 +298,10 @@ fn press_menu_item(
         MenuCommand::Open => ModelEvent::LeaveRequested(Leave::Open),
         MenuCommand::Save => return press_save(store, dispatcher, dialogs),
         MenuCommand::SaveAs => ModelEvent::SaveAsPressed,
-        MenuCommand::AppSettings => return consume_context::<Shell>().app_settings.set(true),
+        MenuCommand::AppSettings => {
+            return consume_context::<Shell>().app_dialogs.settings.set(true);
+        }
+        MenuCommand::About => return consume_context::<Shell>().app_dialogs.about.set(true),
         MenuCommand::Quit => ModelEvent::LeaveRequested(Leave::Quit),
     };
     send(store, dispatcher, dialogs, event);

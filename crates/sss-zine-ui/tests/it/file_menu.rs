@@ -39,7 +39,7 @@ fn label_areas(runner: &TestingRunner, text: &str) -> Vec<Area> {
     })
 }
 
-fn menu_item(runner: &TestingRunner, text: &str) -> Area {
+pub(super) fn menu_item(runner: &TestingRunner, text: &str) -> Area {
     label_areas(runner, text)
         .into_iter()
         .max_by(|first, second| first.top.total_cmp(&second.top))
