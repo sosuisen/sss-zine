@@ -7,8 +7,7 @@ wit_bindgen::generate!({ world: "drawing-function", path: "../../../../drawing-f
 
 #[unsafe(link_section = "sosuisha:drawing-function")]
 #[used]
-pub static METADATA: [u8; METADATA_TEXT.len()] =
-    *METADATA_TEXT.as_bytes().first_chunk().unwrap();
+pub static METADATA: [u8; METADATA_TEXT.len()] = *METADATA_TEXT.as_bytes().first_chunk().unwrap();
 
 const METADATA_TEXT: &str = concat!(
     r#"{"api_version":1,"#,
@@ -95,24 +94,38 @@ fn points() -> Field {
     }
 }
 
-fn fields() -> Vec<Field> {
-    let items = MODES
+fn choice(name: &str, label: Vec<Localized>, modes: &[&str], default: &str) -> Field {
+    let items = modes
         .iter()
         .map(|mode| ChoiceItem {
             value: mode.to_string(),
             label: mode_label(mode),
         })
         .collect();
-    let mode = Field {
-        name: "mode".to_string(),
-        label: texts(&[("ja", "モード"), ("en", "Mode")]),
+    Field {
+        name: name.to_string(),
+        label,
         type_: FieldType::Choice(ChoiceSpec {
             items,
-            default: DEFAULT_MODE.to_string(),
+            default: default.to_string(),
         }),
-    };
+    }
+}
+
+fn fields() -> Vec<Field> {
+    let mode = choice(
+        "mode",
+        texts(&[("ja", "モード"), ("en", "Mode")]),
+        &MODES,
+        DEFAULT_MODE,
+    );
     if cfg!(any(feature = "framed", feature = "colored")) {
         return vec![points()];
+    }
+    if cfg!(feature = "short") {
+        return [("three", 3), ("six", 6), ("seven", 7)]
+            .map(|(name, count)| choice(name, en(&name.to_uppercase()), &MODES[..count], MODES[0]))
+            .into();
     }
     vec![
         mode,
