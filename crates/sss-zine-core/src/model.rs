@@ -461,7 +461,7 @@ impl Model {
     ///
     /// It is true from [`Event::BackgroundImagePressed`], and from one file of
     /// [`Event::BackgroundImageDropped`], until the file is read or the artist cancels the
-    /// dialog.
+    /// dialog. For a dropped file, it also ends when the head of the file is not PNG or JPEG.
     pub fn is_asking_background_image(&self) -> bool {
         self.awaited_background_image.is_some()
     }
