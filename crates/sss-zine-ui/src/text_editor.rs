@@ -48,6 +48,7 @@ pub(crate) fn use_text_editing(store: State<Store>, dispatcher: State<Dispatcher
         dispatcher,
     };
     let selected = selected_text(&store.read());
+    editing.drop_waiting_caret_unless(selected.as_ref().map(|(id, _)| *id));
     match selected {
         Some((id, text)) => editing.follow(id, &text),
         None => {
@@ -197,6 +198,16 @@ impl TextEditing {
         let height = upright_height(upright.0, upright.1, event.area.size);
         shown_height.set_if_modified(Some((id, height)));
         self.place_waiting_caret(id);
+    }
+
+    fn drop_waiting_caret_unless(&self, selected: Option<ObjectId>) {
+        let mut waiting_caret = self.waiting_caret;
+        let is_other = waiting_caret
+            .peek()
+            .is_some_and(|(waiting, _)| Some(waiting) != selected);
+        if is_other {
+            waiting_caret.set(None);
+        }
     }
 
     fn place_waiting_caret(&self, id: ObjectId) {
