@@ -346,8 +346,11 @@ fn use_selected_text_focus(
 }
 
 fn use_unfocus_under_dialog(modals: ModalDialogs) {
-    use_side_effect_with_deps(&modals.shown(), |shown| {
-        if shown.contains(&true) {
+    let mut were_shown = [false; 9];
+    use_side_effect_with_deps(&modals.shown(), move |&shown| {
+        let has_opened = were_shown.iter().zip(shown).any(|(was, is)| !was && is);
+        were_shown = shown;
+        if has_opened {
             let window = Platform::get().current_window();
             let focused = *window.focused_accessibility_id.peek();
             focused.request_unfocus();
