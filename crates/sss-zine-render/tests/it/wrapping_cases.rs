@@ -254,3 +254,11 @@ fn long_word_does_not_send_the_break_back_before_a_held_mark() {
 
     assert_eq!(lines.first(), Some(&(0, 7)));
 }
+
+// 開くかっこと空白のあとの単語が、1行より長いときは、かっこだけを行に残さない。単語の字が2つ以上入るので、その場で単語を切る。
+#[test]
+fn opening_bracket_is_not_left_alone_before_a_word_longer_than_a_line() {
+    let (lines, _) = lines_and_spans(&text_in(60, "「 Loooooooo"));
+
+    assert_eq!(lines.first(), Some(&(0, 5)));
+}
