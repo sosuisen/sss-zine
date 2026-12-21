@@ -7,6 +7,7 @@ use sss_zine_document::{Object, ObjectId, Opacity, Rotation};
 use crate::{
     sample_width::{FIELD_SIDE_PADDING, hidden_label, widest_sample_space},
     size_field::{Typed, field_key_cancelling_on_escape, small_input_layout, take_typed},
+    theme::input_colors,
 };
 
 #[derive(Clone, Copy, PartialEq)]
@@ -130,6 +131,7 @@ impl Component for LookField {
             .a11y_id(focus)
             .on_pre_key_down(field_key_cancelling_on_escape(typed, focus))
             .enabled(is_selected)
+            .theme_colors(input_colors(is_selected))
             .on_submit(move |_| focus.request_unfocus())
             .width(Size::px(*width.read()));
         let spacing = if value.is_in_toolbar() {
