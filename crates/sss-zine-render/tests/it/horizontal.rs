@@ -111,9 +111,9 @@ fn word_with_a_hyphen_wraps_after_the_hyphen() {
     assert_eq!(lines, [(0, 3), (3, 6), (6, 8)]);
 }
 
-// 両端揃えでは、折り返した行の単語の間の空白が広がり、行の最後の字が、枠の右の端で終わる。段落の最後の行は、広がらない。
+// 両端揃えでは、折り返した行の単語の間の空白が、フォントサイズの半分まで広がり、残りは字の間に入って、行の最後の字が、枠の右の端で終わる。段落の最後の行は、広がらない。幅110pxの枠の「ああ いい うう」では、空白の前が10px、かなの間が7.1pxずつ空く。
 #[test]
-fn justified_line_widens_its_spaces_but_the_last_line_does_not() {
+fn justified_line_widens_its_spaces_first_but_the_last_line_does_not() {
     let text = with_format(text_in(110, "ああ いい うう"), |format| {
         format.align = TextAlign::Justify;
     });
@@ -124,9 +124,9 @@ fn justified_line_widens_its_spaces_but_the_last_line_does_not() {
         &boxes,
         &[
             (0., 0., 20., 30.),
-            (20., 0., 40., 30.),
-            (64.2, 0., 70., 30.),
-            (70., 0., 90., 30.),
+            (27.1, 0., 47.1, 30.),
+            (57.1, 0., 62.9, 30.),
+            (62.9, 0., 82.9, 30.),
             (90., 0., 110., 30.),
             (110., 0., 115.8, 30.),
             (0., 30., 20., 60.),
@@ -231,9 +231,9 @@ fn word_longer_than_a_line_fills_the_rest_of_the_line_before_it_wraps() {
     assert_eq!(lines[0], (0, 5));
 }
 
-// 両端揃えでは、折り返した行の漢字の前とあとも広がる。かなとかなの間は、広がらない。
+// 両端揃えでは、折り返した行の漢字とかなの間も、かなとかなの間も、同じだけ広がる。
 #[test]
-fn justified_line_widens_also_before_and_after_a_kanji() {
+fn justified_line_widens_between_kanji_and_kana_alike() {
     let text = with_format(text_in(110, "山ああ川あ山"), |format| {
         format.align = TextAlign::Justify;
     });
@@ -244,9 +244,9 @@ fn justified_line_widens_also_before_and_after_a_kanji() {
         &boxes,
         &[
             (0., 0., 20., 30.),
-            (23.333, 0., 43.333, 30.),
-            (43.333, 0., 63.333, 30.),
-            (66.667, 0., 86.667, 30.),
+            (22.5, 0., 42.5, 30.),
+            (45., 0., 65., 30.),
+            (67.5, 0., 87.5, 30.),
             (90., 0., 110., 30.),
             (0., 30., 20., 60.),
         ],
