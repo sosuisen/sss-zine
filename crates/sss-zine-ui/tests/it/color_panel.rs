@@ -275,7 +275,7 @@ fn shrinking_the_window_brings_the_open_panel_back_inside() {
     drag(
         &mut runner,
         (dialog.left + 40., dialog.top + 16.),
-        (0., 60.),
+        (0., 160.),
         true,
     );
     let swatch = button_area(&runner, TEXT_COLOR);

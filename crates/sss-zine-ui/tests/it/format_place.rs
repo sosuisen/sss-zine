@@ -18,6 +18,7 @@ const CREATE: &str = "作成";
 const BOLD: &str = "太字";
 const LEFT_HANDLE: &str = "左のハンドル";
 const SHADOW: &str = "影";
+const LOW_WINDOW: f32 = 260.;
 
 fn show_default_sheet(dir: &TempDir, window: (f32, f32)) -> TestingRunner {
     let mut runner = start_new_sheet(dir.path(), window, 1., cancelled_dialogs());
@@ -147,14 +148,14 @@ fn inside(outer: Area, inner: Area) -> bool {
     outer.top <= inner.top && inner.bottom() <= outer.bottom()
 }
 
-// 低い窓では、書式のダイアログは窓の下端より下に出ない。ダイアログの上でホイールを回すと、窓の外にあった影の欄がダイアログの中に出てきて、押せる。
+// 高さ260pxの低い窓では、書式のダイアログは窓の下端より下に出ない。ダイアログの上でホイールを回すと、窓の外にあった影の欄がダイアログの中に出てきて、押せる。
 #[test]
 fn shadow_comes_into_a_low_window_with_the_wheel_and_is_pressed() {
     let dir = TempDir::new().unwrap();
-    let mut runner = show_sheet(dir.path(), (1024., 400.), (600, 400));
+    let mut runner = show_sheet(dir.path(), (1024., LOW_WINDOW), (600, 400));
     add_sample_text(&mut runner);
     let dialog = dialog_area(&runner);
-    assert!(dialog.bottom() <= 400., "{dialog:?}");
+    assert!(dialog.bottom() <= LOW_WINDOW, "{dialog:?}");
     assert!(!inside(dialog, choice(&runner, SHADOW).unwrap().area));
 
     for _ in 0..20 {
