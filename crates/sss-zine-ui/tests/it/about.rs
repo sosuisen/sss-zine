@@ -245,3 +245,17 @@ fn about_dialog_keeps_the_typing_from_the_selected_text_object() {
 
     assert_eq!(item_names(&runner), before);
 }
+
+// 「このアプリについて」のダイアログのURLは、折り返さずに1行に収まる。日本語でも英語でも同じである。
+#[test]
+fn url_of_the_about_dialog_fits_in_one_line_in_each_language() {
+    in_each_language(|| {
+        let dir = TempDir::new().unwrap();
+        let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
+        open_about(&mut runner);
+
+        let url = label_of(&runner, URL);
+        let copyright = label_of(&runner, COPYRIGHT);
+        assert!(url.height <= copyright.height, "{url:?} {copyright:?}");
+    });
+}
