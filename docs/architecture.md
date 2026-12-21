@@ -204,6 +204,7 @@ UIを直すときに、知っておく。
 
 ## 関連する文書
 
+- [組版の決まり](typesetting.md)
 - [ADR 001: Freya for GUI](adr/adr-001-freya-for-gui.md)
 - [ADR 002: Crates and Workspaces](adr/adr-002-crates-and-workspaces.md)
 - [ADR 003: Selection State Machine](adr/adr-003-selection-state-machine.md)
