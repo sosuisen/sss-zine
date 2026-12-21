@@ -106,7 +106,9 @@ impl TextEditing {
         }
         self.set_upstream(Caret::default());
         let key = self
-            .with_layout(|laid_out| caret_moves::reading_order_key(&key, &laid_out.geometry))
+            .with_layout(|laid_out| {
+                caret_moves::reading_order_key(&key, laid_out.layout.geometry())
+            })
             .unwrap_or(key);
         editable.process_event(EditableEvent::KeyDown {
             key: &key,
@@ -141,7 +143,12 @@ impl TextEditing {
         let mut editable = self.editable;
         self.with_layout(|laid_out| {
             let mut editor = editable.editor_mut().write();
-            caret_moves::move_across(&mut *editor, (key, modifiers), &laid_out.geometry, caret)
+            caret_moves::move_across(
+                &mut *editor,
+                (key, modifiers),
+                laid_out.layout.geometry(),
+                caret,
+            )
         })
     }
 
@@ -150,7 +157,8 @@ impl TextEditing {
             let factor = laid_out.scale_factor;
             Some(
                 laid_out
-                    .geometry
+                    .layout
+                    .geometry()
                     .index_at((location.0 * factor, location.1 * factor)),
             )
         })
@@ -343,7 +351,7 @@ fn ime_anchor(editing: &TextEditing, caret: Caret) -> (f32, f32, f32) {
     editing
         .with_layout(|laid_out| {
             let factor = laid_out.scale_factor;
-            let geometry = &laid_out.geometry;
+            let geometry = laid_out.layout.geometry();
             let (left, top, _, bottom) = geometry.caret_bar(caret)?;
             Some(if geometry.is_vertical() {
                 (left / factor - 1., top / factor, geometry.em() / factor)
