@@ -28,6 +28,8 @@ framed = []
 # The only field is the points. The default mode fills the SVG with one color: red without a
 # frame, and #WWHHff in a frame, where WW and HH are the width and the height modulo 256.
 colored = []
+# The fields are three choices, `three`, `six` and `seven`, of that many modes.
+short = []
 
 [profile.release]
 opt-level = "s"
