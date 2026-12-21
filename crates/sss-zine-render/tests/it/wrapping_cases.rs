@@ -89,18 +89,18 @@ fn run_of_marks_longer_than_a_line_wraps_inside_the_run() {
 // 行の末尾の空白は、枠より長く続いても、次の行へ送らない。枠の外へ出る空白の箱は、折り返しの幅からフォントサイズ1つ分だけ右の所で止まる。キャレットも、そこより右へは行かない。
 #[test]
 fn trailing_spaces_longer_than_the_line_stay_on_it_and_stop_at_the_edge() {
-    let text = text_in(60, "あ          い");
+    let text = text_in(60, &format!("あ{}い", " ".repeat(20)));
     let resources = test_font_resources();
     let layout = resources.text_layout(&text, 1.);
     let geometry = layout.geometry();
 
     let (lines, spans) = lines_and_spans(&text);
     let end_of_first = Caret {
-        index: 11,
+        index: 21,
         is_upstream: true,
     };
 
-    assert_eq!(lines, [(0, 11), (11, 12)]);
+    assert_eq!(lines, [(0, 21), (21, 22)]);
     assert!((geometry.caret_offset(end_of_first) - 81.).abs() < 0.01);
     assert!(spans.iter().all(|span| span.1 <= 81.01), "{spans:?}");
 }

@@ -139,3 +139,27 @@ fn kana_with_a_combining_mark_after_a_latin_letter_is_one_cell() {
         &[0., 13.86, 13.86, 33.86],
     );
 }
+
+// 行の中でフォントが変わっても、字の箱の幅は、その字だけの行のときと同じである。英字と日本語を、この機械のフォントで並べて確かめる。
+#[test]
+fn cell_after_a_change_of_font_is_as_wide_as_the_character_alone() {
+    let resources = sss_zine_render::Resources::with_system_fonts();
+    let widths = |text: &str| -> Vec<f32> {
+        let end = text.encode_utf16().count();
+        resources
+            .text_layout(&row(text), 1.)
+            .geometry()
+            .cell_boxes((0, end))
+            .iter()
+            .map(|edges| edges.2 - edges.0)
+            .collect()
+    };
+
+    let alone = widths("あ");
+    let mixed = widths("Aあ");
+    let twice = widths("AあAあ");
+
+    assert!(alone[0] > 5., "{alone:?}");
+    assert_near(&[mixed[1]], &alone);
+    assert_near(&[twice[1], twice[3]], &[alone[0], alone[0]]);
+}
