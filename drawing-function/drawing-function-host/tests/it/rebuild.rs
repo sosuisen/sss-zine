@@ -38,5 +38,6 @@ fn rebuilds_the_test_plugins() {
     build(&["--features", "wide"], "", "wide.wasm");
     build(&["--features", "framed"], "", "framed.wasm");
     build(&["--features", "colored"], "", "colored.wasm");
+    build(&["--features", "short"], "", "short.wasm");
     build(&[], "", "probe.wasm");
 }
