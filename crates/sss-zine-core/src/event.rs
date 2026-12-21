@@ -93,8 +93,9 @@ pub enum Event {
     /// [`FileEffect::ReadBackgroundImageHead`](crate::FileEffect::ReadBackgroundImageHead)
     /// named was read, or could not be read.
     ///
-    /// The model asks for the whole file with
+    /// When the head shows a PNG or JPEG file, the model asks for the whole file with
     /// [`FileEffect::ReadBackgroundImage`](crate::FileEffect::ReadBackgroundImage).
+    /// Otherwise, the model stops asking for an image, and nothing else changes.
     BackgroundImageHeadRead {
         /// The file.
         path: PathBuf,
@@ -158,8 +159,8 @@ pub enum Event {
     /// The head of the file that
     /// [`FileEffect::ReadFileHead`](crate::FileEffect::ReadFileHead) named was read.
     ///
-    /// The model asks for the whole file with
-    /// [`FileEffect::ReadFile`](crate::FileEffect::ReadFile).
+    /// When the head shows a PNG or JPEG file, the model asks for the whole file with
+    /// [`FileEffect::ReadFile`](crate::FileEffect::ReadFile). Otherwise, nothing happens.
     FileHeadRead {
         /// The file.
         path: PathBuf,

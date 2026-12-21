@@ -501,8 +501,8 @@ impl Model {
             Event::BackgroundImagePressed => return self.ask_background_image(),
             Event::BackgroundImagePathChosen(path) => return self.read_background_image(path),
             Event::BackgroundImageDropped(paths) => return self.drop_background_image(paths),
-            Event::BackgroundImageHeadRead { path, .. } => {
-                return vec![Effect::File(FileEffect::ReadBackgroundImage { path })];
+            Event::BackgroundImageHeadRead { path, bytes } => {
+                return self.background_image_head_read(path, bytes.as_deref());
             }
             Event::BackgroundImageCancelled => self.cancel_background_image(),
             Event::BackgroundImageRead { path, bytes } => self.background_image_read(path, bytes),
@@ -626,6 +626,19 @@ impl Model {
             path,
             size: IMAGE_HEAD_SIZE,
         })]
+    }
+
+    fn background_image_head_read(&mut self, path: PathBuf, head: Option<&[u8]>) -> Vec<Effect> {
+        assert!(
+            self.awaited_background_image.is_some(),
+            "contract: BackgroundImageHeadRead must arrive while a background image is awaited"
+        );
+        if head.is_some_and(DecodedImage::is_head_of_image) {
+            vec![Effect::File(FileEffect::ReadBackgroundImage { path })]
+        } else {
+            self.awaited_background_image = None;
+            Vec::new()
+        }
     }
 
     fn cancel_background_image(&mut self) {
