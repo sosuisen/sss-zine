@@ -221,3 +221,9 @@ fn point_in_the_left_column_is_in_the_second_column_and_a_column_has_its_edges()
 fn full_stop_after_a_space_does_not_start_a_column() {
     assert_eq!(columns_of(90, "ああああ 。"), [(0, 3), (3, 6)]);
 }
+
+// 縦書きで、字の高さの和が枠の高さとちょうど同じ列は、折り返さない。高さ40pxの枠に、20pxの字が2つ入る。
+#[test]
+fn column_exactly_as_long_as_the_frame_does_not_wrap() {
+    assert_eq!(columns_of(40, "ああ"), [(0, 2)]);
+}
