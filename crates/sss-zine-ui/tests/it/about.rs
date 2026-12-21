@@ -14,7 +14,7 @@ use super::sheet_view::{
     start_with_menu_bar,
 };
 use super::text::click;
-use super::waiting::settle;
+use super::waiting::{settle, wait_until};
 
 const WINDOW: (f32, f32) = (1024., 768.);
 const FILE: &str = "ファイル";
@@ -157,5 +157,51 @@ fn about_item_and_its_dialog_are_named_in_the_language_of_the_screen() {
 
         let name = dialog(&runner).map(|(name, _)| name);
         assert_eq!(name.as_deref(), Some(tr(ABOUT, "About sss-zine")));
+    });
+}
+
+fn icon_area(runner: &TestingRunner) -> Option<Area> {
+    runner.find(|node, element| {
+        (element.accessibility().builder.role() == AccessibilityRole::Image).then(|| area_of(&node))
+    })
+}
+
+fn label_of(runner: &TestingRunner, text: &str) -> Area {
+    label_area(runner, |label| label == text).unwrap_or_else(|| panic!("missing label: {text}"))
+}
+
+fn is_inside(outer: Area, inner: Area) -> bool {
+    outer.left <= inner.left
+        && inner.right() <= outer.right()
+        && outer.top <= inner.top
+        && inner.bottom() <= outer.bottom()
+}
+
+// 「このアプリについて」のダイアログでは、アイコンの右に、名前とバージョン、URL、著作権が上から並び、その下に「OK」がある。どれもダイアログの中に収まる。日本語でも英語でも同じである。
+#[test]
+fn about_dialog_puts_the_texts_right_of_the_icon_and_ok_below_inside_it_in_each_language() {
+    in_each_language(|| {
+        let dir = TempDir::new().unwrap();
+        let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
+        open_about(&mut runner);
+        wait_until(&mut runner, "the icon", |runner| {
+            icon_area(runner).is_some()
+        });
+
+        let (_, dialog) = dialog(&runner).expect("missing the dialog");
+        let icon = icon_area(&runner).expect("missing the icon");
+        let texts =
+            [name_and_version().as_str(), URL, COPYRIGHT].map(|text| label_of(&runner, text));
+        let ok = label_of(&runner, OK);
+        for pair in texts.windows(2) {
+            assert!(pair[0].bottom() <= pair[1].top, "{pair:?}");
+        }
+        for text in texts {
+            assert!(icon.right() <= text.left, "{icon:?} {text:?}");
+            assert!(text.bottom() <= ok.top, "{text:?} {ok:?}");
+        }
+        for area in texts.into_iter().chain([icon, ok]) {
+            assert!(is_inside(dialog, area), "{dialog:?} {area:?}");
+        }
     });
 }
