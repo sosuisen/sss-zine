@@ -186,11 +186,14 @@ impl TextEditing {
 
     fn is_laid_out(&self, id: ObjectId) -> bool {
         let shown = self.editable.editor().peek().to_string();
+        let scale = self.store.peek().model().scale();
         self.layout
             .peek()
             .borrow()
             .as_ref()
-            .is_some_and(|laid_out| laid_out.id == id && laid_out.text == shown)
+            .is_some_and(|laid_out| {
+                laid_out.id == id && laid_out.text == shown && Some(laid_out.scale) == scale
+            })
     }
 
     fn on_sized(&self, id: ObjectId, upright: (Rotation, f32), event: &SizedEventData) {
