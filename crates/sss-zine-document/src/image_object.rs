@@ -152,7 +152,7 @@ pub struct DecodedImage {
 }
 
 impl DecodedImage {
-    /// Returns the pixels that the bytes of a PNG or JPEG file hold.
+    /// Returns the pixels that the bytes of a PNG, JPEG, BMP, GIF or WebP file hold.
     ///
     /// Returns [`None`] when the bytes are not such a file.
     pub fn decode(bytes: &[u8]) -> Option<Self> {

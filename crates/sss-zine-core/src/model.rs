@@ -461,7 +461,7 @@ impl Model {
     ///
     /// It is true from [`Event::BackgroundImagePressed`], and from one file of
     /// [`Event::BackgroundImageDropped`], until the file is read or the artist cancels the
-    /// dialog. For a dropped file, it also ends when the head of the file is not PNG or JPEG.
+    /// dialog. For a dropped file, it also ends when the head of the file is not PNG, JPEG, BMP, GIF or WebP.
     pub fn is_asking_background_image(&self) -> bool {
         self.awaited_background_image.is_some()
     }
@@ -477,9 +477,9 @@ impl Model {
 
     /// Returns whether the last file chosen for the background image could not be used.
     ///
-    /// It is true from a file that could not be read, or is not PNG or JPEG, until the
+    /// It is true from a file that could not be read, or is not PNG, JPEG, BMP, GIF or WebP, until the
     /// next thing that the artist does. A file of [`Event::BackgroundImageDropped`] never
-    /// makes it true. Such a file makes it false when it is a PNG or JPEG file.
+    /// makes it true. Such a file makes it false when it is a PNG, JPEG, BMP, GIF or WebP file.
     pub fn has_background_image_failed(&self) -> bool {
         self.has_background_image_failed
     }
