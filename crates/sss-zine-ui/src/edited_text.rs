@@ -15,6 +15,7 @@ type Edges = (f32, f32, f32, f32);
 
 const HIGHLIGHT: SkColor = SkColor::from_argb(128, 87, 108, 188);
 const MARK_THICKNESS: f32 = 2.;
+const THIN_LINE_THICKNESS: f32 = 1.;
 
 #[derive(Clone, Copy, PartialEq, Default, Debug)]
 pub(crate) struct Marks {
@@ -190,6 +191,7 @@ impl ElementExt for EditedText {
         let thickness = MARK_THICKNESS * context.scale_factor as f32;
         let color = self.text.color();
         if let Some(composing) = self.marks.composing {
+            let thickness = THIN_LINE_THICKNESS * context.scale_factor as f32;
             let boxes: Vec<_> = geometry
                 .underlines(composing)
                 .into_iter()
