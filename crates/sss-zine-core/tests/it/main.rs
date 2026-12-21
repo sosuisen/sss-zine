@@ -3,6 +3,7 @@
 mod app_settings;
 mod background;
 mod background_image;
+mod background_image_drop;
 mod background_image_file;
 mod blend;
 mod color_history;
