@@ -166,3 +166,26 @@ fn dropped_image_clears_the_save_failure() {
 
     assert!(!model.has_save_failed());
 }
+
+// 台紙の行にドロップしたファイルの先頭がPNGでもJPEGでもないときは、全体を読まない。エフェクトは返らず、モデルは待つのをやめ、失敗も残らない。テキスト、空のファイル、読めなかったファイルで確かめる。
+#[test]
+fn dropped_file_whose_head_is_not_png_or_jpeg_is_not_read_whole() {
+    let heads: [Option<&[u8]>; 3] = [Some(b"sample"), Some(b""), None];
+
+    for head in heads {
+        let mut model = model_with_sheet();
+        model.handle(Event::BackgroundImageDropped(vec![PathBuf::from(
+            "sample.dat",
+        )]));
+
+        let effects = model.handle(Event::BackgroundImageHeadRead {
+            path: PathBuf::from("sample.dat"),
+            bytes: head.map(<[u8]>::to_vec),
+        });
+
+        assert_eq!(effects, [], "{head:?}");
+        assert!(!model.is_asking_background_image(), "{head:?}");
+        assert!(!model.has_background_image_failed(), "{head:?}");
+        assert!(model.pending_background_image().is_none(), "{head:?}");
+    }
+}
