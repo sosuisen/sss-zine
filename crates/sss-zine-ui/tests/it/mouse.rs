@@ -276,7 +276,11 @@ fn grab_area_is_8px_around_the_frame_on_a_shrunk_sheet() {
 
 const OPEN: &str = "開く";
 
-fn open_text_object(dir: &TempDir, frame: (u32, u32, u32, u32), text: &str) -> TestingRunner {
+pub(super) fn open_text_object(
+    dir: &TempDir,
+    frame: (u32, u32, u32, u32),
+    text: &str,
+) -> TestingRunner {
     let (x, y, width, height) = frame;
     let object = format!(
         r#"{{"type": "text", "x": {x}, "y": {y}, "width": {width}, "height": {height}, "font_size": 32, "text": "{text}"}}"#
@@ -312,12 +316,12 @@ fn queue_mouse(runner: &mut TestingRunner, name: MouseEventName, at: (f32, f32))
     });
 }
 
-fn cursor_at(runner: &mut TestingRunner, at: (f32, f32)) -> CursorIcon {
+pub(super) fn cursor_at(runner: &mut TestingRunner, at: (f32, f32)) -> CursorIcon {
     runner.move_cursor(point(at));
     runner.cursor_icon()
 }
 
-fn assert_frame_moved(runner: &mut TestingRunner, from: (f32, f32)) {
+pub(super) fn assert_frame_moved(runner: &mut TestingRunner, from: (f32, f32)) {
     let before = frame_areas(runner)[0];
     drag(runner, from, (from.0 + 20., from.1 + 30.));
     let after = frame_areas(runner)[0];

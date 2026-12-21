@@ -6,6 +6,7 @@ use tempfile::TempDir;
 
 use super::dragging::{drag, point};
 use super::exporting::export;
+use super::mouse::{assert_frame_moved, cursor_at, open_text_object};
 use super::object_opacity::{
     KINDS, Kind, LOWER, OVER_LOWER, UPPER, assert_near_color, file_with_look, opened, rendered,
     top_color,
@@ -148,4 +149,33 @@ fn click_inside_the_selected_hidden_text_leaves_its_cursor_alone() {
     let texts = shown_texts(&runner);
     assert_eq!(texts[0].characters, "HHHH");
     assert_eq!(texts[0].cursor, Some(4));
+}
+
+// 選択されているテキストオブジェクトの文字が枠の下にはみ出していても、非表示にすると、つかめる所は枠の縁から8pxまでになる。はみ出していた文字の横と下は、つかめない。
+#[test]
+fn grab_area_of_a_hidden_text_is_around_its_frame() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = open_text_object(&dir, (100, 100, 300, 40), "一\\n二\\n三");
+    click_item(&mut runner, 0);
+    let text = shown_texts(&runner)[0].area;
+    let eye = labelled_areas(&runner, HIDE)[0];
+
+    click(&mut runner, eye.center());
+
+    let frame = frame_areas(&runner)[0];
+    assert!(text.bottom() > frame.bottom() + 40., "{text:?}");
+    let x = frame.left + 20.;
+    let below_frame = (x, frame.bottom() + 4.);
+    let beside_characters = (frame.left - 4., text.bottom() - 4.);
+    let below_characters = (x, text.bottom() + 4.);
+    assert_eq!(cursor_at(&mut runner, below_frame), CursorIcon::Move);
+    assert_eq!(
+        cursor_at(&mut runner, beside_characters),
+        CursorIcon::Default
+    );
+    assert_eq!(
+        cursor_at(&mut runner, below_characters),
+        CursorIcon::Default
+    );
+    assert_frame_moved(&mut runner, below_frame);
 }
