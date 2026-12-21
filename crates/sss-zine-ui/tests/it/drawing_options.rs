@@ -863,7 +863,7 @@ fn scroll_bars_of(runner: &TestingRunner, field: &str) -> usize {
         .count()
 }
 
-// 項目が6つ以下のchoiceの一覧は、よくある表示倍率でも半端な表示倍率でも、すべての行が一覧の中にあり、スクロールバーを持たない。ホイールを回しても、行は動かない。
+// 項目が6つ以下のchoiceの一覧は、よくある表示倍率でも半端な表示倍率でも、すべての行がその欄の中に見え、スクロールバーを持たない。ホイールを回しても、行は動かない。
 #[test]
 fn choice_of_up_to_six_items_shows_every_row_without_scrolling_at_common_and_odd_display_scales() {
     let mut with_scroll_bar = Vec::new();
@@ -871,19 +871,19 @@ fn choice_of_up_to_six_items_shows_every_row_without_scrolling_at_common_and_odd
         let dir = TempDir::new().unwrap();
         let mut runner = with_plugin_at_display_scale(&dir, SHORT_CHOICES, display_scale);
         for (field, count) in [("THREE", 3), ("SIX", 6)] {
-            let list = group_area(&runner, field).unwrap();
+            let group = group_area(&runner, field).unwrap();
             let rows = rows_of(&runner, field);
             assert_eq!(rows.len(), count, "{display_scale} {field}");
             assert!(
-                rows.iter().all(|row| nearly_inside(list, row.area)),
-                "{display_scale} {field} {list:?}"
+                rows.iter().all(|row| nearly_inside(group, row.area)),
+                "{display_scale} {field} {group:?}"
             );
             if scroll_bars_of(&runner, field) > 0 {
                 with_scroll_bar.push((display_scale, field));
             }
             let tops = row_tops(&runner, field);
 
-            turn_wheel_over(&mut runner, list, -ROW_HEIGHT);
+            turn_wheel_over(&mut runner, group, -ROW_HEIGHT);
 
             assert_eq!(row_tops(&runner, field), tops, "{display_scale} {field}");
         }
@@ -891,7 +891,7 @@ fn choice_of_up_to_six_items_shows_every_row_without_scrolling_at_common_and_odd
     assert_eq!(with_scroll_bar, []);
 }
 
-// 項目が6つを超えるchoiceの一覧は、よくある表示倍率でも半端な表示倍率でも、6行だけを見せ、スクロールバーを1つ持つ。一覧の中をホイールで送りきると、いちばん下の行の下の端が、一覧の下の端に来る。
+// 項目が6つを超えるchoiceの一覧は、よくある表示倍率でも半端な表示倍率でも、6行だけを見せ、スクロールバーを1つ持つ。一覧の中をホイールで送りきると、いちばん下の行の下の端が、欄の下の端に来る。一覧は欄のいちばん下にある。
 #[test]
 fn choice_of_over_six_items_scrolls_to_the_end_of_its_last_row_at_common_and_odd_display_scales() {
     let mut off_the_bottom = Vec::new();
@@ -899,18 +899,18 @@ fn choice_of_over_six_items_scrolls_to_the_end_of_its_last_row_at_common_and_odd
         for (plugin, field) in [(SHORT_CHOICES, "SEVEN"), (PROBE, LABELS[0])] {
             let dir = TempDir::new().unwrap();
             let mut runner = with_plugin_at_display_scale(&dir, plugin, display_scale);
-            let list = group_area(&runner, field).unwrap();
+            let group = group_area(&runner, field).unwrap();
             let shown = rows_of(&runner, field)
                 .iter()
-                .filter(|row| nearly_inside(list, row.area))
+                .filter(|row| nearly_inside(group, row.area))
                 .count();
             assert_eq!(shown, SHOWN_ROWS, "{display_scale} {field}");
             assert_eq!(scroll_bars_of(&runner, field), 1, "{display_scale} {field}");
 
-            turn_wheel_over(&mut runner, list, -ROW_HEIGHT * MODES as f32);
+            turn_wheel_over(&mut runner, group, -ROW_HEIGHT * MODES as f32);
 
             let last = rows_of(&runner, field).last().unwrap().area;
-            let gap = last.bottom() - list.bottom();
+            let gap = last.bottom() - group.bottom();
             if gap.abs() >= NEAR {
                 off_the_bottom.push((display_scale, field, gap));
             }
