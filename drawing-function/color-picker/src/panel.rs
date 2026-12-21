@@ -15,6 +15,7 @@ use crate::{
 const HEX: &str = "HEX";
 const HUE_END: f32 = 359.99;
 const WIDTH: f32 = 260.;
+const FONT_SIZE: f32 = 16.;
 const SQUARE_HEIGHT: f32 = 140.;
 const BAR_HEIGHT: f32 = 14.;
 const SWATCH: (f32, f32) = (40., 24.);
@@ -304,6 +305,7 @@ fn popup(
                 .a11y_role(AccessibilityRole::Group)
                 .a11y_alt(texts.panel.clone())
                 .width(Size::px(WIDTH))
+                .font_size(FONT_SIZE)
                 .padding(8.)
                 .spacing(8.)
                 .corner_radius(6.)
