@@ -98,6 +98,7 @@ pub struct Model {
     font_families: Option<Vec<String>>,
     missing_fonts: Vec<String>,
     is_asking_background_image: bool,
+    is_background_image_dropped: bool,
     pending_background_image: Option<BackgroundImage>,
     has_background_image_failed: bool,
     pending_call: Option<PendingCall>,
@@ -158,6 +159,7 @@ impl Model {
             font_families: None,
             missing_fonts: Vec::new(),
             is_asking_background_image: false,
+            is_background_image_dropped: false,
             pending_background_image: None,
             has_background_image_failed: false,
             pending_call: None,
@@ -592,6 +594,7 @@ impl Model {
 
     fn drop_background_image(&mut self, paths: Vec<PathBuf>) -> Vec<Effect> {
         self.is_asking_background_image = true;
+        self.is_background_image_dropped = true;
         paths
             .into_iter()
             .map(|path| Effect::File(FileEffect::ReadBackgroundImage { path }))
@@ -616,7 +619,9 @@ impl Model {
             .as_deref()
             .and_then(DecodedImage::decode)
             .map(|image| BackgroundImage::new(path, image));
-        self.has_background_image_failed = self.pending_background_image.is_none();
+        if !std::mem::take(&mut self.is_background_image_dropped) {
+            self.has_background_image_failed = self.pending_background_image.is_none();
+        }
     }
 
     fn place_background_image(&mut self, choice: BackgroundImageChoice) -> Vec<Effect> {
