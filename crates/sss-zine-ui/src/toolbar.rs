@@ -43,7 +43,7 @@ pub(crate) fn toolbar(
         .height(Size::px(TOOLBAR_HEIGHT))
         .horizontal()
         .cross_align(Alignment::Center)
-        .spacing(4.)
+        .spacing(6.)
         .padding(8.)
         .background(TOOLBAR_COLOR)
         .color((255, 255, 255))
@@ -266,6 +266,7 @@ fn divider() -> Rect {
         .a11y_alt(t!("divider"))
         .width(Size::px(1.))
         .height(Size::px(DIVIDER_HEIGHT))
+        .margin((0., 4.))
         .background(DIVIDER_COLOR)
 }
 
