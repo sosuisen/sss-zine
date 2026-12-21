@@ -1,8 +1,21 @@
 use std::path::PathBuf;
 
-use sss_zine_core::{Effect, Event, FileEffect};
+use sss_zine_core::{BackgroundImageChoice, Effect, Event, FileEffect, Model};
 
-use super::images::model_with_sheet;
+use super::images::{ImageFile, model_with_sheet, png};
+
+fn drop_on_the_row(model: &mut Model, file: &ImageFile) {
+    model.handle(Event::BackgroundImageDropped(vec![file.path.clone()]));
+    model.handle(Event::BackgroundImageRead {
+        path: file.path.clone(),
+        bytes: Some(file.bytes.clone()),
+    });
+}
+
+fn background_file_name(model: &Model) -> Option<String> {
+    let image = model.sheet().unwrap().background_image()?;
+    Some(image.file_name())
+}
 
 // 台紙の行にファイルを1つドロップすると、モデルは、そのファイルを背景画像として読むファイルのエフェクトを返し、中身が届くのを待つ。
 #[test]
@@ -20,4 +33,32 @@ fn dropping_one_file_returns_the_effect_that_reads_the_background_image() {
         })]
     );
     assert!(model.is_asking_background_image());
+}
+
+// ドロップされたファイルを読めなかったとき、または中身がPNGでもJPEGでもないときは、何も起きない。背景画像は前のままで、置き方の選びも待たず、失敗も残らない。
+#[test]
+fn dropped_file_that_is_not_an_image_changes_nothing() {
+    for bytes in [None, Some(b"not an image".to_vec())] {
+        let mut model = model_with_sheet();
+        drop_on_the_row(&mut model, &png("sample.png", 30, 20));
+        model.handle(Event::BackgroundImagePlaced(BackgroundImageChoice::Actual));
+        model.handle(Event::BackgroundImageDropped(vec![PathBuf::from(
+            "broken.png",
+        )]));
+
+        let effects = model.handle(Event::BackgroundImageRead {
+            path: PathBuf::from("broken.png"),
+            bytes: bytes.clone(),
+        });
+
+        assert_eq!(effects, [], "{bytes:?}");
+        assert!(!model.has_background_image_failed(), "{bytes:?}");
+        assert!(!model.is_asking_background_image(), "{bytes:?}");
+        assert!(model.pending_background_image().is_none(), "{bytes:?}");
+        assert_eq!(
+            background_file_name(&model).as_deref(),
+            Some("sample.png"),
+            "{bytes:?}"
+        );
+    }
 }
