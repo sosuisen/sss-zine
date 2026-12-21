@@ -165,9 +165,9 @@ fn files_that_are_not_accepted_on_the_sheet_row_do_nothing() {
     assert!(!has_label(&runner, FAILED));
 }
 
-// 台紙の設定のダイアログが出ている間は、台紙の行はダイアログの下にあり、ドロップは行に届かない。その位置に画像ファイルをドロップすると、置き方のダイアログは出ず、台紙の外へのドロップと同じく、画像オブジェクトが1つ追加される。
+// 台紙の設定のダイアログが出ている間は、台紙の行はダイアログの下にあり、ドロップは行に届かない。その位置に画像ファイルをドロップしても、置き方のダイアログは出ず、画像オブジェクトも増えない。
 #[test]
-fn drop_at_the_sheet_row_under_the_settings_dialog_is_a_drop_outside_the_sheet() {
+fn drop_at_the_sheet_row_under_the_settings_dialog_does_nothing() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_sheet(dir.path(), WINDOW, SHEET);
     let file = plain_png(dir.path(), "sample.png", 100, RED);
@@ -177,10 +177,10 @@ fn drop_at_the_sheet_row_under_the_settings_dialog_is_a_drop_outside_the_sheet()
 
     assert!(has_label(&runner, SETTINGS_TITLE));
     assert!(!has_label(&runner, TITLE));
-    assert_eq!(items(&runner).len(), 1);
+    assert_eq!(items(&runner).len(), 0);
 }
 
-// 置き方のダイアログが出ている間は、台紙の行はダイアログの下にあり、ドロップは行に届かない。その位置に別の画像ファイルをドロップしても、止まらず、ダイアログは前のファイルのままである。
+// 置き方のダイアログが出ている間は、台紙の行はダイアログの下にあり、ドロップは行に届かない。その位置に別の画像ファイルをドロップしても、止まらず、ダイアログは前のファイルのままで、画像オブジェクトも増えない。
 #[test]
 fn drop_at_the_sheet_row_under_the_placement_dialog_keeps_the_waiting_file() {
     let dir = TempDir::new().unwrap();
@@ -193,6 +193,7 @@ fn drop_at_the_sheet_row_under_the_placement_dialog_keeps_the_waiting_file() {
 
     assert!(has_label(&runner, TITLE));
     assert!(has_label(&runner, "first.png"));
+    assert_eq!(items(&runner).len(), 0);
 }
 
 // 「選択」のファイルのダイアログの答えを待つ間は、台紙の行は台紙の設定のダイアログの下にあり、ドロップは行に届かない。その位置に画像ファイルをドロップしても、止まらず、置き方のダイアログは出ない。答えが届くと、選んだファイルの置き方のダイアログが出る。
