@@ -19,7 +19,7 @@ use crate::{
     text_target::TextTarget,
 };
 
-const WIDTH: f32 = 320.;
+const WIDTH: f32 = 356.;
 pub(crate) const SELECTED_COLOR: (u8, u8, u8) = (0, 120, 255);
 pub(crate) const IDLE_COLOR: (u8, u8, u8) = (235, 235, 235);
 pub(crate) const DISABLED_TEXT_COLOR: (u8, u8, u8) = (170, 170, 170);

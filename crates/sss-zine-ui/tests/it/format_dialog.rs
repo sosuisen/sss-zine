@@ -890,7 +890,7 @@ fn the_format_and_settings_dialogs_list_no_child_twice_in_either_order() {
     assert!(is_dialog_shown(&runner));
 }
 
-// 揃えの欄は、左から「左」「中央」「右」「均等配置」「両端揃え」の順に、1行に並び、ダイアログの中に収まる。
+// 揃えの欄は、左から「左」「中央」「右」「均等配置」「両端揃え」の順に、1行に並び、ダイアログの中に収まる。どの欄の名前も折り返さず、欄の高さは同じである。
 #[test]
 fn five_alignment_controls_sit_in_one_row_inside_the_dialog() {
     let dir = TempDir::new().unwrap();
@@ -903,6 +903,7 @@ fn five_alignment_controls_sit_in_one_row_inside_the_dialog() {
     for pair in areas.windows(2) {
         assert!(pair[0].right() <= pair[1].left, "{pair:?}");
         assert_eq!(pair[0].top, pair[1].top, "{pair:?}");
+        assert_eq!(pair[0].height, pair[1].height, "{pair:?}");
     }
     assert!(dialog.left <= areas[0].left, "{dialog:?} {areas:?}");
     assert!(areas[4].right() <= dialog.right(), "{dialog:?} {areas:?}");
