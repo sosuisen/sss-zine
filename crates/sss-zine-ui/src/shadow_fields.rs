@@ -5,7 +5,7 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_document::{ObjectId, RgbColor, ShadowBlur, ShadowOffset, TextShadow};
 
 use crate::{
-    color_code::color_code_field_when,
+    color_code::small_color_code_field,
     color_swatch::{color_picker, color_swatch, inactive_swatch},
     format_dialog::DISABLED_TEXT_COLOR,
     text_target::TextTarget,
@@ -106,7 +106,7 @@ impl Component for ShadowFields {
                         }
                         _ => color_swatch(t!("shadow-color"), picker).into_element(),
                     })
-                    .child(color_code_field_when(
+                    .child(small_color_code_field(
                         t!("shadow-color-code"),
                         color,
                         (color_focus, shown, enabled),

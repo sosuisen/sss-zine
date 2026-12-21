@@ -2,7 +2,10 @@ use color_picker::is_field_key;
 use freya::{i18n::t, prelude::*};
 use sss_zine_document::{RgbColor, RgbColorError};
 
-use crate::sample_width::{FIELD_SIDE_PADDING, hidden_label, widest_sample_space};
+use crate::{
+    sample_width::{FIELD_SIDE_PADDING, hidden_label, widest_sample_space},
+    size_field::small_input_layout,
+};
 
 const MAX_LENGTH: usize = 7;
 const HEX_DIGITS: &str = "0123456789ABCDEFabcdef";
@@ -15,13 +18,31 @@ pub(crate) fn color_code_field(
     on_valid: impl Fn(RgbColor) + 'static,
     on_submit: impl Fn() + 'static,
 ) -> Rect {
-    color_code_field_when(name, value, (focus, shown, true), on_valid, on_submit)
+    field(name, value, (focus, shown, true), None, on_valid, on_submit)
 }
 
-pub(crate) fn color_code_field_when(
+pub(crate) fn small_color_code_field(
+    name: impl Into<String>,
+    value: State<String>,
+    state: (AccessibilityId, State<bool>, bool),
+    on_valid: impl Fn(RgbColor) + 'static,
+    on_submit: impl Fn() + 'static,
+) -> Rect {
+    field(
+        name,
+        value,
+        state,
+        Some(small_input_layout()),
+        on_valid,
+        on_submit,
+    )
+}
+
+fn field(
     name: impl Into<String>,
     mut value: State<String>,
     (focus, shown, enabled): (AccessibilityId, State<bool>, bool),
+    layout: Option<InputLayoutThemePartial>,
     on_valid: impl Fn(RgbColor) + 'static,
     on_submit: impl Fn() + 'static,
 ) -> Rect {
@@ -48,7 +69,7 @@ pub(crate) fn color_code_field_when(
             Input::new(setter)
                 .a11y_id(focus)
                 .on_pre_key_down(is_field_key)
-                .theme_layout(crate::size_field::small_input_layout())
+                .map(layout, |input, layout| input.theme_layout(layout))
                 .enabled(enabled)
                 .width(Size::px(*width.read()))
                 .on_validate(|validator: InputValidator| {

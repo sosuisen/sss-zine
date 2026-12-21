@@ -4,7 +4,7 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_document::{ObjectId, RgbColor};
 
 use crate::{
-    color_code::color_code_field,
+    color_code::small_color_code_field,
     color_swatch::{color_picker, color_swatch},
     text_target::TextTarget,
 };
@@ -53,11 +53,10 @@ impl Component for TextColorField {
                     },
                 )),
             ))
-            .child(color_code_field(
+            .child(small_color_code_field(
                 t!("text-color-code"),
                 code,
-                focus,
-                shown,
+                (focus, shown, true),
                 move |valid| target.send(TextSelectedEvent::ColorChanged(valid)),
                 move || focus.request_unfocus(),
             ))
