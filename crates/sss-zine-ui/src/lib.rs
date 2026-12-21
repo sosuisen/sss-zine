@@ -188,7 +188,7 @@ pub fn root(
         })
         .child(ContextMenuViewer::new())
         .maybe_child(app_settings_dialog)
-        .maybe_child((*is_about.read()).then_some(AboutDialog));
+        .maybe_child((*is_about.read()).then_some(AboutDialog { shown: is_about }));
     if has_sheet {
         root.child(SheetView {
             store,
