@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use color_picker::ColorPanel;
 use freya::{i18n::t, prelude::*};
 use sss_zine_core::{Event as ModelEvent, Model};
@@ -130,7 +132,7 @@ pub(crate) fn sheet_row(
     handles: &ImageHandles,
 ) -> Rect {
     let mut is_settings = panel.is_settings;
-    let mut is_file_over = panel.is_file_over;
+    let is_file_over = panel.is_file_over;
     rect()
         .horizontal()
         .width(Size::fill())
@@ -140,12 +142,10 @@ pub(crate) fn sheet_row(
         .background((60, 60, 60))
         .on_file_drop(move |event: Event<FileEventData>| {
             event.stop_propagation();
-            is_file_over.set(false);
-            send(
-                store,
-                dispatcher,
-                dialogs,
-                ModelEvent::BackgroundImageDropped(event.file_paths.clone()),
+            drop_background_image(
+                is_file_over,
+                (store, dispatcher, dialogs),
+                event.file_paths.clone(),
             );
         })
         .child(sheet_thumbnail(sheet, handles))
@@ -154,6 +154,23 @@ pub(crate) fn sheet_row(
             is_settings.set(true);
         }))
         .child(sheet_size(sheet))
+}
+
+fn drop_background_image(
+    mut is_file_over: State<bool>,
+    (store, dispatcher, dialogs): (State<Store>, State<Dispatcher>, State<FileDialogs>),
+    paths: Vec<PathBuf>,
+) {
+    is_file_over.set(false);
+    let is_busy = is_choosing_background_image(store.peek().model());
+    if !is_busy {
+        send(
+            store,
+            dispatcher,
+            dialogs,
+            ModelEvent::BackgroundImageDropped(paths),
+        );
+    }
 }
 
 fn sheet_size(sheet: &Sheet) -> Rect {
