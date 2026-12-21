@@ -8,8 +8,8 @@ use freya::{
 };
 use sss_zine_core::{ObjectGeometry, ResizeHandle};
 use sss_zine_document::{
-    BackgroundImage, DrawingObject, ImageObject, Object, ObjectId, Rotation, Sheet,
-    TextAlign as CoreAlign, TextObject, TextShadow as CoreShadow, WritingMode,
+    BackgroundImage, DrawingObject, ImageObject, Object, ObjectId, Rotation, Sheet, TextObject,
+    WritingMode,
 };
 use sss_zine_render::Resources;
 
@@ -31,16 +31,9 @@ pub(crate) fn text_view(
     focus: AccessibilityId,
 ) -> Rect {
     let frame = match object.writing_mode() {
-        WritingMode::HorizontalTb => rect()
-            .key(object.id())
-            .layer(layer)
-            .position(
-                Position::new_absolute()
-                    .left(object.x() as f32 * scale)
-                    .top(object.y() as f32 * scale),
-            )
-            .width(Size::px(object.width() as f32 * scale))
-            .a11y_role(AccessibilityRole::Paragraph),
+        WritingMode::HorizontalTb => {
+            horizontal_frame(object, scale, layer).a11y_role(AccessibilityRole::Paragraph)
+        }
         WritingMode::VerticalRl => vertical_frame(object, scale, layer),
     };
     frame
@@ -49,9 +42,16 @@ pub(crate) fn text_view(
         .a11y_focusable(false)
 }
 
-#[cfg(feature = "testing")]
-pub(crate) fn text_paragraph(object: &TextObject, scale: f32, layer: i16) -> Paragraph {
-    text_frame(object, object.font_family(), scale, layer).span(object.text().to_owned())
+pub(crate) fn horizontal_frame(object: &TextObject, scale: f32, layer: i16) -> Rect {
+    rect()
+        .key(object.id())
+        .layer(layer)
+        .position(
+            Position::new_absolute()
+                .left(object.x() as f32 * scale)
+                .top(object.y() as f32 * scale),
+        )
+        .width(Size::px(object.width() as f32 * scale))
 }
 
 pub(crate) fn vertical_frame(object: &TextObject, scale: f32, layer: i16) -> Rect {
@@ -65,66 +65,6 @@ pub(crate) fn vertical_frame(object: &TextObject, scale: f32, layer: i16) -> Rec
         )
         .width(Size::px(object.width() as f32 * scale))
         .height(Size::px(object.height() as f32 * scale))
-}
-
-pub(crate) fn text_frame(
-    object: &TextObject,
-    font_family: Option<&str>,
-    scale: f32,
-    layer: i16,
-) -> Paragraph {
-    paragraph()
-        .key(object.id())
-        .layer(layer)
-        .position(
-            Position::new_absolute()
-                .left(object.x() as f32 * scale)
-                .top(object.y() as f32 * scale),
-        )
-        .width(Size::px(object.width() as f32 * scale))
-        .color(color_of(object.color()))
-        .font_size(object.font_size() as f32 * scale)
-        .font_weight(if object.is_bold() {
-            FontWeight::BOLD
-        } else {
-            FontWeight::NORMAL
-        })
-        .font_slant(if object.is_italic() {
-            FontSlant::Italic
-        } else {
-            FontSlant::Upright
-        })
-        .text_align(match object.align() {
-            CoreAlign::Left => TextAlign::Left,
-            CoreAlign::Center => TextAlign::Center,
-            CoreAlign::Right => TextAlign::Right,
-            CoreAlign::Justify => TextAlign::Justify,
-        })
-        .letter_spacing(
-            object.font_size() as f32 * scale * object.letter_spacing().get() as f32 / 100.,
-        )
-        .line_height(
-            object
-                .line_height()
-                .get()
-                .map(|percent| percent as f32 / 100.),
-        )
-        .map(font_family, |el, family| el.font_family(family.to_owned()))
-        .maybe(object.shadow().is_on(), |el| {
-            el.text_shadow(shadow_of(
-                object.shadow(),
-                object.font_size() as f32 * scale,
-            ))
-        })
-}
-
-pub(crate) fn shadow_of(shadow: CoreShadow, font_size: f32) -> TextShadow {
-    let percent = |value: i32| value as f32 * font_size / 100.;
-    TextShadow::new(
-        color_of(shadow.color()),
-        (percent(shadow.x().get()), percent(shadow.y().get())),
-        f64::from(shadow.blur().get() as f32 * font_size / 100. / 2.),
-    )
 }
 
 pub(crate) fn object_layer(index: usize) -> i16 {

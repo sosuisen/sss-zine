@@ -6,12 +6,15 @@ use freya::{
 use sss_zine_render::{Caret, Geometry};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub(crate) struct VerticalPress {
+pub(crate) struct Press {
     kind: PressEventType,
     anchor: (usize, usize),
 }
 
-pub(crate) fn reading_order_key(key: &Key) -> Option<Key> {
+pub(crate) fn reading_order_key(key: &Key, geometry: &Geometry) -> Option<Key> {
+    if !geometry.is_vertical() {
+        return None;
+    }
     match key {
         Key::Named(NamedKey::ArrowUp) => Some(Key::Named(NamedKey::ArrowLeft)),
         Key::Named(NamedKey::ArrowDown) => Some(Key::Named(NamedKey::ArrowRight)),
@@ -19,21 +22,30 @@ pub(crate) fn reading_order_key(key: &Key) -> Option<Key> {
     }
 }
 
+fn line_keys(geometry: &Geometry) -> (NamedKey, NamedKey) {
+    if geometry.is_vertical() {
+        (NamedKey::ArrowLeft, NamedKey::ArrowRight)
+    } else {
+        (NamedKey::ArrowDown, NamedKey::ArrowUp)
+    }
+}
+
 fn target(key: &Key, modifiers: Modifiers, geometry: &Geometry, caret: Caret) -> Option<Caret> {
-    let column = geometry.line_of(caret);
+    let line = geometry.line_of(caret);
     let last = geometry.line_count().checked_sub(1)?;
-    let y = geometry.caret_offset(caret);
+    let offset = geometry.caret_offset(caret);
     let is_whole_text = modifiers.contains(Modifiers::ctrl_or_meta());
+    let (next, previous) = line_keys(geometry);
     match key {
-        Key::Named(NamedKey::ArrowLeft) if column < last => Some(geometry.index_in(column + 1, y)),
-        Key::Named(NamedKey::ArrowLeft) => Some(Caret::at(geometry.line_ends(last).1)),
-        Key::Named(NamedKey::ArrowRight) if column > 0 => Some(geometry.index_in(column - 1, y)),
-        Key::Named(NamedKey::ArrowRight) => Some(Caret::at(0)),
-        Key::Named(NamedKey::Home) if !is_whole_text => {
-            Some(Caret::at(geometry.line_ends(column).0))
+        Key::Named(key) if *key == next && line < last => Some(geometry.index_in(line + 1, offset)),
+        Key::Named(key) if *key == next => Some(Caret::at(geometry.line_ends(last).1)),
+        Key::Named(key) if *key == previous && line > 0 => {
+            Some(geometry.index_in(line - 1, offset))
         }
+        Key::Named(key) if *key == previous => Some(Caret::at(0)),
+        Key::Named(NamedKey::Home) if !is_whole_text => Some(Caret::at(geometry.line_ends(line).0)),
         Key::Named(NamedKey::End) if !is_whole_text => Some(Caret {
-            index: geometry.line_ends(column).1,
+            index: geometry.line_ends(line).1,
             is_upstream: true,
         }),
         _ => None,
@@ -48,7 +60,8 @@ pub(crate) fn move_across(
 ) -> Option<Caret> {
     let moved = target(key, modifiers, geometry, caret)?;
     let is_extending = modifiers.contains(Modifiers::SHIFT);
-    let is_arrow = matches!(key, Key::Named(NamedKey::ArrowLeft | NamedKey::ArrowRight));
+    let (next, previous) = line_keys(geometry);
+    let is_arrow = matches!(key, Key::Named(key) if *key == next || *key == previous);
     let keeps_place = !is_extending && is_arrow && editor.get_selection().is_some();
     if is_extending {
         editor.selection_mut().set_as_range();
@@ -66,8 +79,19 @@ pub(crate) fn press(
     editor: &mut impl TextEditor,
     index: usize,
     location: CursorPoint,
-) -> VerticalPress {
+    is_extending: bool,
+) -> Press {
     let kind = EventsCombos::<()>::pressed(location);
+    if is_extending && kind.is_single() {
+        let start = editor
+            .get_selection()
+            .map_or(editor.cursor_pos(), |(start, _)| start);
+        *editor.selection_mut() = TextSelection::new_range((start, index));
+        return Press {
+            kind,
+            anchor: (start, start),
+        };
+    }
     let anchor = match kind {
         PressEventType::Single => (index, index),
         PressEventType::Double => editor.find_word_boundaries(index),
@@ -79,12 +103,12 @@ pub(crate) fn press(
     } else {
         TextSelection::new_range(anchor)
     };
-    VerticalPress { kind, anchor }
+    Press { kind, anchor }
 }
 
 pub(crate) fn drag(
     editor: &mut impl TextEditor,
-    press: VerticalPress,
+    press: Press,
     index: usize,
     location: CursorPoint,
 ) {

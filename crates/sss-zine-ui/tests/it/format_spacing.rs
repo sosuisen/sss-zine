@@ -105,17 +105,10 @@ fn drawn_values(runner: &TestingRunner) -> Vec<Values> {
         if element.accessibility().builder.label() != Some(TEXT_OBJECT) {
             return None;
         }
-        let paragraph = sss_zine_ui::paragraph_of(element)?;
-        let font_size = f32::from(paragraph.text_style_data.font_size?);
-        let spacing = paragraph
-            .text_style_data
-            .letter_spacing
-            .map_or(0., f32::from);
+        let shown = sss_zine_ui::shown_text_of(element)?;
         Some((
-            (spacing / font_size * 100.).round() as i32,
-            paragraph
-                .line_height
-                .map(|height| (height * 100.).round() as u32),
+            shown.text.letter_spacing().get(),
+            shown.text.line_height().get(),
         ))
     })
 }

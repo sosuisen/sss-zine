@@ -80,8 +80,8 @@ fn shown_font_sizes(runner: &TestingRunner) -> Vec<f32> {
         if element.accessibility().builder.label() != Some(TEXT_OBJECT) {
             return None;
         }
-        let paragraph = sss_zine_ui::paragraph_of(element)?;
-        paragraph.text_style_data.font_size.map(f32::from)
+        let shown = sss_zine_ui::shown_text_of(element)?;
+        Some(shown.layout().geometry().em())
     })
 }
 
@@ -90,8 +90,7 @@ fn shown_characters(runner: &TestingRunner) -> Vec<String> {
         if element.accessibility().builder.label() != Some(TEXT_OBJECT) {
             return None;
         }
-        let paragraph = sss_zine_ui::paragraph_of(element)?;
-        Some(paragraph.spans.iter().map(|span| &*span.text).collect())
+        Some(sss_zine_ui::shown_text_of(element)?.text.text().to_owned())
     })
 }
 

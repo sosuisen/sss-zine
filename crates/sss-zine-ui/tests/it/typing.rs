@@ -15,7 +15,6 @@ pub(super) struct ShownText {
     pub(super) underlined: String,
     pub(super) cursor: Option<usize>,
     pub(super) highlights: Vec<(usize, usize)>,
-    role: AccessibilityRole,
     pub(super) area: Area,
 }
 
@@ -25,24 +24,21 @@ pub(super) fn shown_texts(runner: &TestingRunner) -> Vec<ShownText> {
         if accessibility.builder.label() != Some(TEXT_OBJECT) {
             return None;
         }
-        let paragraph = sss_zine_ui::paragraph_of(element)?;
-        let characters = paragraph.spans.iter().map(|span| &*span.text).collect();
-        let underlined = paragraph
-            .spans
-            .iter()
-            .filter(|span| span.text_style_data.text_decoration == Some(TextDecoration::Underline))
-            .map(|span| &*span.text)
-            .collect();
+        let shown = sss_zine_ui::shown_text_of(element)?;
+        let units: Vec<u16> = shown.text.text().encode_utf16().collect();
+        let underlined = shown
+            .composing
+            .map(|(from, to)| String::from_utf16_lossy(&units[from..to]))
+            .unwrap_or_default();
         Some(ShownText {
-            characters,
+            characters: shown.text.text().to_owned(),
             underlined,
-            cursor: paragraph.cursor_index,
-            highlights: paragraph
-                .highlights
+            cursor: shown.caret,
+            highlights: shown
+                .selection
                 .iter()
                 .map(|&(from, to)| (from.min(to), from.max(to)))
                 .collect(),
-            role: accessibility.builder.role(),
             area: area_of(&node),
         })
     })
@@ -161,7 +157,7 @@ fn caret_is_shown_at_the_end_of_the_selected_text_only() {
     assert_eq!(texts[1].cursor, Some(6));
 }
 
-// 日本語入力が働くように、選択されているテキストだけが、文字の入力欄の役割を持つ。
+// 日本語入力が働くように、文字の入力欄の役割を持つ要素は、選択されているテキストの中に1つだけある。
 #[test]
 fn only_the_selected_text_has_the_role_of_a_text_input() {
     let dir = TempDir::new().unwrap();
@@ -169,9 +165,16 @@ fn only_the_selected_text_has_the_role_of_a_text_input() {
     add_sample_text(&mut runner);
     add_sample_text(&mut runner);
 
+    let inputs = runner.find_many(|node, element| {
+        (element.accessibility().builder.role() == AccessibilityRole::MultilineTextInput)
+            .then(|| area_of(&node))
+    });
     let texts = shown_texts(&runner);
-    assert_ne!(texts[0].role, AccessibilityRole::MultilineTextInput);
-    assert_eq!(texts[1].role, AccessibilityRole::MultilineTextInput);
+    assert_eq!(inputs.len(), 1);
+    assert_eq!(texts[0].cursor, None);
+    assert!(texts[1].cursor.is_some());
+    assert!(inputs[0].left >= texts[1].area.left - 1.);
+    assert!(inputs[0].top >= texts[1].area.top - 1.);
 }
 
 // 日本語入力の変換中の文字は、テキストの末尾に、下線つきで出る。カーソルは、その後ろに出る。パネルの項目には、出ない。
