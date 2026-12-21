@@ -80,14 +80,15 @@ fn assert_only_a_caret_is_added(text: &str, extra: &str) {
     assert!(before.len() > 500, "{extra}: {}", before.len());
     let moved = before.iter().filter(|at| !after.contains(at)).count();
     assert_eq!(moved, 0, "{extra}: the ink of {moved} pixels moved");
+    let is_vertical = extra.contains("vertical-rl");
     let added: Vec<u32> = after
         .iter()
         .filter(|at| !before.contains(at))
-        .map(|at| at.0)
+        .map(|at| if is_vertical { at.1 } else { at.0 })
         .collect();
-    let left = added.iter().min().expect("the caret is drawn");
-    let right = added.iter().max().expect("the caret is drawn");
-    assert!(right - left <= 2, "{extra}: {left} {right}");
+    let near = added.iter().min().expect("the caret is drawn");
+    let far = added.iter().max().expect("the caret is drawn");
+    assert!(far - near <= 2, "{extra}: {near} {far}");
 }
 
 // 横書きのテキストを選んでも、字は1つも動かない。画面に増えるのは、キャレットだけである。枠のハンドルが重なる所は、比べない。キャレットが描かれないときも、失敗である。小さいかなや句読点が行の頭に来る文でも、文字の間隔を空けた中央揃えでも、両端揃えでも同じである。追い出しで短くなった行のある文でも、その行を両端揃えで広げたときでも同じである。句読点の空きを詰めた行は、画面のテストではフォントを決められないので、描画のクレートのテストが、字の箱で確かめる。
@@ -98,6 +99,22 @@ fn selecting_a_horizontal_text_moves_no_character() {
     assert_only_a_caret_is_added(JAPANESE, r#", "align": "justify""#);
     assert_only_a_caret_is_added(PUSHED_OUT, "");
     assert_only_a_caret_is_added(PUSHED_OUT, r#", "align": "justify""#);
+}
+
+// 縦書きのテキストを選んでも、字は1つも動かない。画面に増えるのは、列を横切るキャレットの棒だけである。両端揃えでも、文字の間隔を空けた中央揃えでも、追い出しで短くなった列のある文でも同じである。キャレットが枠の下のハンドルに重ならないように、文の最後に、1字だけの列を足す。
+#[test]
+fn selecting_a_vertical_text_moves_no_character() {
+    let vertical = |extra: &str| format!(r#", "writing_mode": "vertical-rl"{extra}"#);
+    let japanese = format!("{JAPANESE}\\nあ");
+    let pushed_out = format!("{PUSHED_OUT}\\nあ");
+
+    assert_only_a_caret_is_added(&japanese, &vertical(""));
+    assert_only_a_caret_is_added(&japanese, &vertical(r#", "align": "justify""#));
+    assert_only_a_caret_is_added(
+        &japanese,
+        &vertical(r#", "letter_spacing": 20, "align": "center""#),
+    );
+    assert_only_a_caret_is_added(&pushed_out, &vertical(r#", "align": "justify""#));
 }
 
 fn editing(dir: &TempDir, text: &str) -> TestingRunner {
