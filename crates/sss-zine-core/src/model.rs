@@ -86,6 +86,7 @@ pub struct Model {
     shows_start_screen: bool,
     sheet: Option<Sheet>,
     selection: Selection,
+    is_text_caret_hidden: bool,
     view_size: Option<(f32, f32)>,
     chosen_view: Option<ChosenView>,
     next_object_id: u64,
@@ -157,6 +158,7 @@ impl Model {
             shows_start_screen: settings.shows_start_screen,
             sheet: None,
             selection: Selection::NoSelection,
+            is_text_caret_hidden: false,
             view_size: None,
             chosen_view: None,
             next_object_id: 0,
@@ -262,6 +264,15 @@ impl Model {
     /// Returns what is selected on the sheet.
     pub fn selection(&self) -> Selection {
         self.selection
+    }
+
+    /// Returns whether the caret of the selected text shows.
+    ///
+    /// While it shows, the keys go to the characters of the text. It does not show when no text
+    /// is selected, when the text is hidden, and after a click on the text in the object panel.
+    /// [`TextSelectedEvent::Pressed`] shows it again.
+    pub fn shows_text_caret(&self) -> bool {
+        !self.is_text_caret_hidden && matches!(self.selected_object(), Some(Object::Text(_)))
     }
 
     /// Returns the size of the area where the screen shows the sheet, in logical pixels.
@@ -557,7 +568,7 @@ impl Model {
             }
             Event::UsageReturned(result) => return self.usage_returned(result),
             Event::DrawReturned(result) => return self.draw_returned(result),
-            Event::ObjectClicked(id) => self.click_object(id),
+            Event::ObjectClicked(id) => self.click_in_panel(id),
             Event::SheetPressed { x, y, random } => return self.press_sheet((x, y), random),
             Event::DrawingClicked { id, random } => return self.click_drawing(id, random),
             Event::ObjectReordered { id, to } => self.reorder_object(id, to),
@@ -1204,6 +1215,7 @@ impl Model {
 
     fn select(&mut self, selection: Selection) {
         self.selection = selection;
+        self.is_text_caret_hidden = false;
         self.drawing_panel = None;
     }
 
@@ -1295,6 +1307,13 @@ impl Model {
         }
     }
 
+    fn click_in_panel(&mut self, id: ObjectId) {
+        self.click_object(id);
+        if self.selection == Selection::TextSelected(id) {
+            self.is_text_caret_hidden = true;
+        }
+    }
+
     fn click_object(&mut self, id: ObjectId) {
         let sheet = self
             .sheet
@@ -1367,6 +1386,9 @@ impl Model {
     }
 
     fn delete_selected(&mut self) {
+        if self.shows_text_caret() {
+            return;
+        }
         if let Some(id) = self.selected_object().map(Object::id) {
             self.delete_object(id);
         }
@@ -1629,6 +1651,7 @@ impl SelectedText<'_> {
     /// The model does not let this happen.
     pub fn handle(&mut self, event: TextSelectedEvent) -> Vec<Effect> {
         match event {
+            TextSelectedEvent::Pressed => self.model.is_text_caret_hidden = false,
             TextSelectedEvent::TextChanged(text) => {
                 if self.text_mut().text() != text {
                     self.text_mut().set_text(text);

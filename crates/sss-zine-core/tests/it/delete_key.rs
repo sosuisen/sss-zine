@@ -147,17 +147,21 @@ fn pressed_text_shows_the_caret_again_and_stays_at_the_delete_key() {
     assert_eq!(model.sheet().unwrap(), &before);
 }
 
-// 台紙の上にないオブジェクトがパネルでクリックされても、選択されているテキストのキャレットは隠れない。
+// 台紙の上にないオブジェクトがパネルでクリックされても、選択されているテキストのキャレットは変わらない。出ていれば出たまま、隠れていれば隠れたままである。
 #[test]
-fn clicking_an_object_that_is_not_on_the_sheet_keeps_the_caret() {
+fn clicking_an_object_that_is_not_on_the_sheet_keeps_the_caret_as_it_was() {
     let mut model = model_with_sheet();
     let deleted = add_text(&mut model);
     add_text(&mut model);
+    let text = ids(&model)[1];
     model.handle(Event::ObjectDeleted(deleted));
 
     model.handle(Event::ObjectClicked(deleted));
-
     assert!(model.shows_text_caret());
+
+    model.handle(Event::ObjectClicked(text));
+    model.handle(Event::ObjectClicked(deleted));
+    assert!(!model.shows_text_caret());
 }
 
 // 画像が選択されているときと、何も選択されていないときは、テキストのキャレットは出ていない。
