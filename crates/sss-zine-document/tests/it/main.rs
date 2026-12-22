@@ -10,6 +10,7 @@ mod flipping;
 mod font_size;
 mod image_head;
 mod opacity;
+mod orientation;
 mod reading;
 mod rgb_color;
 mod rotation;

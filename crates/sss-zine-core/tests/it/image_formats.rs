@@ -202,3 +202,25 @@ fn chosen_tiff_file_is_refused_as_a_background_image() {
     assert!(model.pending_background_image().is_none());
     assert!(model.has_background_image_failed());
 }
+
+fn jpeg_turned_clockwise(width: u32, height: u32) -> Vec<u8> {
+    let jpeg = encoded(RgbImage::new(width, height), ImageFormat::Jpeg);
+    let mut payload = b"Exif\x00\x00MM\x00\x2a\x00\x00\x00\x08\x00\x01\x01\x12\x00\x03".to_vec();
+    payload.extend_from_slice(&[0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0]);
+    let length = u16::try_from(payload.len() + 2).unwrap();
+    let mut bytes = jpeg[..2].to_vec();
+    bytes.extend_from_slice(&[0xff, 0xe1]);
+    bytes.extend_from_slice(&length.to_be_bytes());
+    bytes.extend(payload);
+    bytes.extend_from_slice(&jpeg[2..]);
+    bytes
+}
+
+// EXIFの向きが「時計回りに90度回す」のJPEGを置くと、回した画像が追加され、幅と高さも回した後の値になる。
+#[test]
+fn dropped_jpeg_is_added_turned_by_its_exif_orientation() {
+    let model = dropped(&file("sample.jpg", &jpeg_turned_clockwise(64, 48)));
+
+    let images = images_of(&model);
+    assert_eq!((images[0].width(), images[0].height()), (48., 64.));
+}

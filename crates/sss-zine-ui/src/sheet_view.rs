@@ -8,7 +8,7 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_document::{DrawingObject, Object, ObjectId, Sheet, SheetSize};
 
 use crate::{
-    Clock, FileDialogs, FontFamilies, NewSheet, OpenMenus,
+    Clock, FileDialogs, FontFamilies, NewSheet, OpenMenus, RotateCursor,
     background_image_dialog::BackgroundImageDialog,
     confirm_leave_dialog::ConfirmLeaveDialog,
     drawing_menu::use_shape_menu_state,
@@ -27,9 +27,9 @@ use crate::{
         PanelDrag, PanelState, end_panel_drag, move_panel_drag, object_panel, use_list_fit,
     },
     objects::{
-        ImageHandles, TextFocuses, background_image_view, object_frame, object_layer,
-        resize_cursor, resize_handle, rotate_handle, selection_frame, selection_line, sheet_paper,
-        shown_handles, text_view,
+        ImageHandles, ROTATE_HANDLE_CURSOR, TextFocuses, background_image_view, object_frame,
+        object_layer, resize_cursor, resize_handle, rotate_handle, selection_frame, selection_line,
+        sheet_paper, shown_handles, text_view,
     },
     random_number,
     scroll_bars::{BAR_LAYER, Scrolling, scroll_bars},
@@ -98,6 +98,7 @@ impl Component for SheetView {
             moves,
             is_file_over: panel.is_file_over,
             drag,
+            rotate_cursor: use_state(RotateCursor::provided),
             panel_drag,
             display_scale,
             editing,
@@ -410,6 +411,7 @@ struct SheetViewState {
     moves: ViewMoves,
     is_file_over: State<bool>,
     drag: State<Option<Drag>>,
+    rotate_cursor: State<Option<RotateCursor>>,
     panel_drag: State<Option<PanelDrag>>,
     display_scale: State<f64>,
     editing: TextEditing,
@@ -1017,6 +1019,15 @@ fn sheet_area(
                     .on_pointer_down(move |event: Event<PointerEventData>| view.on_pan_down(&event))
             }),
         )
+        .maybe_child(
+            matches!(*view.drag.read(), Some(Drag::Rotate { .. })).then(|| {
+                rect()
+                    .layer(PAN_LAYER)
+                    .position(Position::new_absolute())
+                    .expanded()
+                    .cursor(ROTATE_HANDLE_CURSOR)
+            }),
+        )
         .maybe(!view.eyedropper.is_picking(), |el| {
             el.children(scroll_bars(model, view.moves.scrolling))
         })
@@ -1190,6 +1201,14 @@ fn selection_marks(view: SheetViewState, model: &Model, sheet: &Sheet, scale: f3
         object_layer(bottom + ResizeHandle::ALL.len()),
     )
     .on_pointer_down(move |event: Event<PointerEventData>| view.on_rotate_down(&event))
+    .on_pointer_enter(move |_: Event<PointerEventData>| {
+        let is_panning = *view.moves.is_space_held.peek() || view.moves.pan_from.peek().is_some();
+        if let Some(rotate_cursor) = view.rotate_cursor.peek().as_ref()
+            && !is_panning
+        {
+            rotate_cursor.show();
+        }
+    })
     .into_element();
     std::iter::once(line)
         .chain(resize_handles(view, object, scale, bottom + 1))

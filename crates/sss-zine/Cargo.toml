@@ -15,6 +15,7 @@ freya-winit = { version = "0.5.4", default-features = false }
 sss-zine-core = { path = "../sss-zine-core" }
 sss-zine-dispatcher = { path = "../sss-zine-dispatcher" }
 sss-zine-infra = { path = "../sss-zine-infra" }
+sss-zine-render = { path = "../sss-zine-render" }
 sss-zine-ui = { path = "../sss-zine-ui" }
 sys-locale = "0.3.2"
 

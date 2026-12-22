@@ -4370,6 +4370,7 @@ dependencies = [
  "sss-zine-core",
  "sss-zine-dispatcher",
  "sss-zine-infra",
+ "sss-zine-render",
  "sss-zine-ui",
  "sys-locale",
  "winresource",
