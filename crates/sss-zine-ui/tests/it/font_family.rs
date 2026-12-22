@@ -185,6 +185,26 @@ fn opened_menu_lists_the_default_font_and_the_families_by_name() {
     );
 }
 
+// 開いた一覧では、フォントの1つの行が、画面の読み上げに1つの選択肢として見え、その名前はフォントの名前である。
+#[test]
+fn each_font_row_is_one_option_for_the_screen_reader() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+
+    open_menu(&mut runner);
+
+    let options: Vec<String> = runner.find_many(|_, element| {
+        let accessibility = element.accessibility();
+        (accessibility.builder.role() == AccessibilityRole::ListBoxOption)
+            .then(|| accessibility.builder.label().unwrap_or_default().to_owned())
+    });
+    assert_eq!(
+        options,
+        [DEFAULT_FONT, "another Sans", "Mono Sample", "Sample Serif"]
+    );
+}
+
 // 一覧の行を押すと、選択されているテキストオブジェクトの文字が、そのフォントで描かれる。メニューには、そのフォントの名前が出る。一覧は閉じる。
 #[test]
 fn chosen_row_changes_the_font_of_the_selected_text_object() {
