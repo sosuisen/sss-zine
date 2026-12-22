@@ -8,6 +8,7 @@ use crate::{
     hex::{parse_hex, to_hex},
     history::{ColorHistory, HISTORY_LIMIT, history_rows},
     keys::is_field_key,
+    open_panels::OpenColorPanels,
     shown_text::use_shown_text,
     texts::ColorPickerTexts,
 };
@@ -186,6 +187,7 @@ impl Component for ColorPanel {
     fn render(&self) -> impl IntoElement {
         let value = self.value;
         let mut open = use_state(|| false);
+        OpenColorPanels::use_for_panel(open);
         let picking = Picking {
             hsv: use_state(|| Hsv::of(value)),
             known: use_state(|| value),
