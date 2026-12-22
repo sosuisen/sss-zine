@@ -381,3 +381,14 @@ fn underline_is_thin_when_an_end_of_the_focused_clause_is_not_a_place_between_ch
         assert_thicknesses(&lines, &[1., 1., 1.]);
     }
 }
+
+// 次行（NEL、U+0085）も、改行と同じに行を分ける。末尾から上のキーで前の行へ動き、そこでのEndは、NELの前で止まる。
+#[test]
+fn next_line_character_breaks_a_line_for_the_caret() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = editing(&dir, "aaaa\\u0085aa");
+
+    assert_eq!(caret_after(&mut runner, NamedKey::ArrowUp), 2);
+    assert_eq!(caret_after(&mut runner, NamedKey::End), 4);
+    assert_eq!(caret_after(&mut runner, NamedKey::ArrowDown), 7);
+}
