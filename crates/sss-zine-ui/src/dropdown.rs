@@ -235,13 +235,7 @@ impl Dropdown {
         if !self.hand_off.has_focus(self.button) {
             self.open_on_the_chosen_row(by);
         } else if *self.open.peek() {
-            if self.release == Release::Unfocus {
-                let mut open = self.open;
-                open.set(false);
-                self.unfocus();
-            } else {
-                self.close(by);
-            }
+            self.close(by);
         } else {
             self.open_on_the_chosen_row(by);
         }
