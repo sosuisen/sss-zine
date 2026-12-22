@@ -122,6 +122,7 @@ struct ChosenView {
     position: Option<(f32, f32)>,
 }
 
+const APP_NAME: &str = "sss-zine";
 const SHEET_MARGIN: f32 = 16.;
 const DUPLICATE_OFFSET: Hundredths = Hundredths::from_pixels(16);
 const VISIBLE_SHEET_EDGE: f32 = 50.;
@@ -415,6 +416,18 @@ impl Model {
     /// saved.
     pub fn file_path(&self) -> Option<&Path> {
         self.file_path.as_deref()
+    }
+
+    /// Returns the title of the window.
+    ///
+    /// It is the name of the open file without its folder, and the name of the app, such as
+    /// `sample.zine - sss-zine`. While no file is open, it is the name of the app only.
+    /// See [`Model::file_path`].
+    pub fn window_title(&self) -> String {
+        self.open_file_name().map_or_else(
+            || APP_NAME.to_owned(),
+            |name| format!("{name} - {APP_NAME}"),
+        )
     }
 
     /// Returns whether the sheet has changes that are not in the open save file.
@@ -897,12 +910,15 @@ impl Model {
         self.save_path_question()
     }
 
-    fn save_path_question(&self) -> Vec<Effect> {
-        let default_name = self
-            .file_path
-            .as_deref()
+    fn open_file_name(&self) -> Option<String> {
+        self.file_path()
             .and_then(Path::file_name)
             .map(|name| name.to_string_lossy().into_owned())
+    }
+
+    fn save_path_question(&self) -> Vec<Effect> {
+        let default_name = self
+            .open_file_name()
             .or_else(|| self.default_save_name.clone());
         vec![Effect::Screen(ScreenEffect::AskSavePath { default_name })]
     }
