@@ -7,32 +7,11 @@ use skia_safe::{
 use crate::{
     geometry::{Geometry, split_by_characters},
     line_break::{Blank, Justify, Room, Unit, blank_side, break_lines},
-    orientation::orientation_of,
+    orientation::Orientations,
     shaping::{LineCursor, Shaped, hard_lines, shape_line},
     text::TextSpec,
     vertical::{BASELINE_FROM_TOP, Placer, Step},
 };
-
-fn is_sideways(character: char) -> bool {
-    orientation_of(character) == VerticalOrientation::Rotated
-}
-
-fn spans_of<'a>(
-    line: &str,
-    (upright, sideways): (&'a TextStyle, &'a TextStyle),
-) -> Vec<(usize, &'a TextStyle)> {
-    let mut spans = Vec::new();
-    let mut start = 0;
-    while let Some(first) = line[start..].chars().next() {
-        let kind = is_sideways(first);
-        let end = line[start..]
-            .find(|character| is_sideways(character) != kind)
-            .map_or(line.len(), |length| start + length);
-        spans.push((end, if kind { sideways } else { upright }));
-        start = end;
-    }
-    spans
-}
 
 struct Attached {
     place: RSXform,
@@ -58,15 +37,8 @@ struct Cell {
     blank: Option<(Blank, f32)>,
 }
 
-impl Cell {
-    fn of(line: &str, start: usize, width: f32) -> Self {
-        Self {
-            start,
-            width,
-            is_sideways: line[start..].chars().next().is_some_and(is_sideways),
-            blank: None,
-        }
-    }
+fn lies_sideways(orientations: &Orientations, start: usize) -> bool {
+    orientations.grapheme_at(start).orientation == VerticalOrientation::Rotated
 }
 
 fn blank_of(run: &Shaped, glyph: usize, character: Option<char>) -> Option<(Blank, f32)> {
@@ -78,7 +50,12 @@ fn blank_of(run: &Shaped, glyph: usize, character: Option<char>) -> Option<(Blan
     Some((side, side.room(before, after, em)))
 }
 
-fn cells_of(run: &Shaped, line: &str, has_base: &mut bool) -> Vec<Option<Cell>> {
+fn cells_of(
+    run: &Shaped,
+    line: &str,
+    orientations: &Orientations,
+    has_base: &mut bool,
+) -> Vec<Option<Cell>> {
     let mut widths = vec![0.; run.glyphs.len()];
     run.font.get_widths(&run.glyphs, &mut widths);
     (0..run.glyphs.len())
@@ -91,12 +68,14 @@ fn cells_of(run: &Shaped, line: &str, has_base: &mut bool) -> Vec<Option<Cell>> 
                 return None;
             }
             *has_base = true;
-            let cell = Cell::of(line, start, widths[glyph]);
+            let is_sideways = lies_sideways(orientations, start);
             Some(Cell {
-                blank: (!cell.is_sideways)
+                start,
+                width: widths[glyph],
+                is_sideways,
+                blank: (!is_sideways)
                     .then(|| blank_of(run, glyph, character))
                     .flatten(),
-                ..cell
             })
         })
         .collect()
@@ -200,12 +179,13 @@ pub(crate) fn lay_out(
     let mut blobs = Vec::new();
     for (line, line_start) in hard_lines(&spec.text) {
         let first_cell = placer.geometry.cells.len();
-        let shaped = shape_line(
-            line,
-            &spans_of(line, (&upright, &sideways)),
-            &upright,
-            collection,
-        );
+        let orientations = Orientations::of(line);
+        let spans: Vec<(usize, &TextStyle)> = orientations
+            .spans()
+            .into_iter()
+            .map(|(end, is_rotated)| (end, if is_rotated { &sideways } else { &upright }))
+            .collect();
+        let shaped = shape_line(line, &spans, &upright, collection);
         placer.start_line(
             line_start,
             spec.line_height.map_or(shaped.pitch, |height| em * height),
@@ -215,12 +195,17 @@ pub(crate) fn lay_out(
         let run_cells: Vec<Vec<Option<Cell>>> = shaped
             .runs
             .iter()
-            .map(|run| cells_of(run, line, &mut has_base))
+            .map(|run| cells_of(run, line, &orientations, &mut has_base))
             .collect();
         let trailing: Vec<Cell> = shaped
             .trailing
             .iter()
-            .map(|(start, width)| Cell::of(line, *start, *width))
+            .map(|(start, width)| Cell {
+                start: *start,
+                width: *width,
+                is_sideways: lies_sideways(&orientations, *start),
+                blank: None,
+            })
             .collect();
         let cells: Vec<&Cell> = run_cells
             .iter()
