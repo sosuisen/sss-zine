@@ -363,6 +363,7 @@ enum Drag {
     Pressed {
         offset: (f32, f32),
         at: (f32, f32),
+        on_screen: (f32, f32),
         places_caret: bool,
     },
     Move {
@@ -506,14 +507,8 @@ impl SheetViewState {
         });
         let store_ref = self.store.peek();
         if let Some(object) = store_ref.model().selected_object() {
-            self.start_press(object, point, object.is_visible());
+            self.start_press(object, (point, location_of(event)), object.is_visible());
         }
-    }
-
-    fn is_click(self, from: (f32, f32), to: (f32, f32)) -> bool {
-        let scale = self.store.peek().model().scale().unwrap_or(1.);
-        let moved = (to.0 - from.0).hypot(to.1 - from.1) * scale;
-        moved <= CLICK_SLOP
     }
 
     fn place_caret(self, point: (f32, f32)) {
@@ -571,15 +566,21 @@ impl SheetViewState {
             .selected_object()
             .filter(|object| object.contains(point));
         if let Some(object) = pressed {
-            self.start_press(object, point, false);
+            self.start_press(object, (point, location_of(event)), false);
         }
         pressed.is_some()
     }
 
-    fn start_press(mut self, object: &Object, point: (f32, f32), places_caret: bool) {
+    fn start_press(
+        mut self,
+        object: &Object,
+        (point, on_screen): ((f32, f32), (f32, f32)),
+        places_caret: bool,
+    ) {
         self.drag.set(Some(Drag::Pressed {
             offset: grab_offset(object, point),
             at: point,
+            on_screen,
             places_caret,
         }));
     }
@@ -596,7 +597,7 @@ impl SheetViewState {
             return;
         };
         event.stop_propagation();
-        self.start_press(object, point, false);
+        self.start_press(object, (point, location_of(event)), false);
     }
 
     fn on_pan_down(mut self, event: &Event<PointerEventData>) {
@@ -631,7 +632,7 @@ impl SheetViewState {
             return;
         };
         match drag {
-            Drag::Pressed { at, .. } if self.is_click(at, point) => {}
+            Drag::Pressed { on_screen, .. } if is_click(on_screen, location_of(event)) => {}
             Drag::Pressed { offset, .. } => {
                 let mut drag_state = self.drag;
                 drag_state.set(Some(Drag::Move { offset }));
@@ -1106,6 +1107,11 @@ fn sheet_rect(
 
 const GRAB_WIDTH: f32 = 8.;
 const CLICK_SLOP: f32 = 4.;
+const CLICK_SLOP_ROUNDING: f32 = 0.001;
+
+fn is_click(from: (f32, f32), to: (f32, f32)) -> bool {
+    (to.0 - from.0).hypot(to.1 - from.1) <= CLICK_SLOP + CLICK_SLOP_ROUNDING
+}
 
 fn grab_offset(object: &Object, point: (f32, f32)) -> (f32, f32) {
     (point.0 - object.x() as f32, point.1 - object.y() as f32)
