@@ -426,7 +426,7 @@ fn field_pressed_after_control_tab_keeps_the_focus() {
     assert_eq!(focused(&mut runner), field);
 }
 
-fn focus_like_a_window(runner: &TestingRunner) {
+pub(super) fn focus_like_a_window(runner: &TestingRunner) {
     runner.run_in(|| {
         let mut window = Platform::get().current_window();
         let (inner, focused) = (window.sender.clone(), window.focused_accessibility_id);

@@ -6,6 +6,7 @@ use tempfile::TempDir;
 
 use super::exporting::{export, show_exporting};
 use super::keyboard;
+use super::modal_focus::focus_like_a_window;
 use super::selection::frame_areas;
 use super::sheet_size_dialog::{
     Field, backspaces, color_code_area, color_code_field, fields, focus_width, mouse_at,
@@ -750,8 +751,12 @@ fn valid_key_after_close_in_the_same_batch_changes_nothing() {
     assert_eq!(sheet_color(&mut runner), RED);
 }
 
-fn preset_row_focused_by_keys(dir: &TempDir) -> (TestingRunner, Option<String>) {
+fn preset_row_focused_by_keys(
+    dir: &TempDir,
+    prepare: fn(&TestingRunner),
+) -> (TestingRunner, Option<String>) {
     let mut runner = show_settings(dir);
+    prepare(&runner);
     keyboard::navigate_with_the_keyboard(&runner);
     for _ in 0..20 {
         if keyboard::focused_role(&mut runner) == Some(AccessibilityRole::ComboBox) {
@@ -777,7 +782,7 @@ fn preset_row_focused_by_keys(dir: &TempDir) -> (TestingRunner, Option<String>) 
 #[test]
 fn tab_on_a_preset_row_over_a_sheet_focuses_the_preset_button() {
     let dir = TempDir::new().unwrap();
-    let (mut runner, button) = preset_row_focused_by_keys(&dir);
+    let (mut runner, button) = preset_row_focused_by_keys(&dir, |_| {});
 
     keyboard::press(&mut runner, Key::Named(NamedKey::Tab));
 
@@ -792,7 +797,39 @@ fn tab_on_a_preset_row_over_a_sheet_focuses_the_preset_button() {
 #[test]
 fn shift_tab_on_a_preset_row_over_a_sheet_focuses_the_preset_button() {
     let dir = TempDir::new().unwrap();
-    let (mut runner, button) = preset_row_focused_by_keys(&dir);
+    let (mut runner, button) = preset_row_focused_by_keys(&dir, |_| {});
+
+    keyboard::shift_tab(&mut runner);
+
+    assert_eq!(
+        keyboard::focused_role(&mut runner),
+        Some(AccessibilityRole::ComboBox)
+    );
+    assert_eq!(keyboard::focused_name(&mut runner), button);
+}
+
+// 実際の窓のように、フォーカスの頼みですぐにフォーカスのidが変わっても、台紙の上の設定のダイアログで規定値の一覧の行でTabを押すと、フォーカスは規定値のボタンに戻る。
+#[test]
+fn tab_on_a_preset_row_over_a_sheet_focuses_the_preset_button_when_the_window_takes_the_focus_at_once()
+ {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, button) = preset_row_focused_by_keys(&dir, focus_like_a_window);
+
+    keyboard::press(&mut runner, Key::Named(NamedKey::Tab));
+
+    assert_eq!(
+        keyboard::focused_role(&mut runner),
+        Some(AccessibilityRole::ComboBox)
+    );
+    assert_eq!(keyboard::focused_name(&mut runner), button);
+}
+
+// 実際の窓のように、フォーカスの頼みですぐにフォーカスのidが変わっても、台紙の上の設定のダイアログで規定値の一覧の行でShift+Tabを押すと、フォーカスは規定値のボタンに戻る。
+#[test]
+fn shift_tab_on_a_preset_row_over_a_sheet_focuses_the_preset_button_when_the_window_takes_the_focus_at_once()
+ {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, button) = preset_row_focused_by_keys(&dir, focus_like_a_window);
 
     keyboard::shift_tab(&mut runner);
 
