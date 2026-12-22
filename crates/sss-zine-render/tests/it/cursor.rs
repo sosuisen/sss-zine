@@ -90,7 +90,7 @@ fn rotate_cursor_covers_each_row_as_much_on_the_left_as_on_the_right() {
     }
 }
 
-// 回転のカーソルの絵は、上下の真ん中に描かれ、上下に絵の半分ほどの幅を持つ。カーソルの指す所は、絵の真ん中である。
+// 回転のカーソルの絵は、上下の真ん中に描かれ、上下に絵の半分ほどの幅を持つ。
 #[test]
 fn rotate_cursor_is_drawn_around_the_middle_row() {
     let (top, bottom) = covered_rows(&rotate_cursor_pixels(32), 32);
