@@ -12,6 +12,8 @@ use super::modal_input::{
     wait_for_the_file_dialog, with_menu_bar,
 };
 use super::saving::FakeDialog;
+use super::sheet_size_dialog::fields;
+use super::sheet_view::{cancelled_dialogs, start_new_sheet};
 use super::waiting::settle;
 
 const TABS: usize = 12;
@@ -363,4 +365,42 @@ fn tab_without_a_dialog_follows_the_order_of_the_screen() {
     let visits = visited(&mut runner, tab);
 
     assert_eq!(visits, order[..TABS]);
+}
+
+fn new_ids(runner: &TestingRunner, under: &[AccessibilityId]) -> Vec<AccessibilityId> {
+    focusable_ids(runner)
+        .into_iter()
+        .filter(|id| !under.contains(id))
+        .collect()
+}
+
+// 保存を確かめるダイアログが出たあとの最初のTabで、フォーカスは、ダイアログの最初のボタンに移る。
+#[test]
+fn first_tab_focuses_the_first_button_of_the_save_question() {
+    let dir = TempDir::new().unwrap();
+    let menu_bar = MenuBar::new();
+    let (mut runner, under) = with_the_save_question(&dir, &menu_bar);
+    let ids = new_ids(&runner, &under);
+
+    tab(&mut runner);
+
+    assert_eq!(focused(&mut runner), ids[1]);
+}
+
+// 台紙がないときの台紙サイズのダイアログで、欄のフォーカスをEscで外したあとのTabは、ダイアログの最初のボタンや欄に移る。
+#[test]
+fn tab_after_escape_in_a_field_goes_to_the_first_element_of_the_size_dialog() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = start_new_sheet(dir.path(), (1024., 768.), 1., cancelled_dialogs());
+    navigate_with_the_keyboard(&runner);
+    let ids = focusable_ids(&runner);
+    runner.click_cursor(fields(&runner)[0].center);
+    settle(&mut runner);
+    runner.press_key(Key::Named(NamedKey::Escape));
+    settle(&mut runner);
+    assert!(!ids.contains(&focused(&mut runner)));
+
+    tab(&mut runner);
+
+    assert_eq!(focused(&mut runner), ids[1]);
 }
