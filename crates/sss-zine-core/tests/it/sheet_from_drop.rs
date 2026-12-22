@@ -1,11 +1,15 @@
 use std::{io::Cursor, path::PathBuf};
 
 use image::{ImageFormat, RgbaImage};
-use sss_zine_core::{Effect, Event, FileEffect, Leave, Model, OpenFailure, Selection};
+use sss_zine_core::{
+    BackgroundImageChoice, Effect, Event, FileEffect, Leave, Model, OpenFailure, Selection,
+};
 use sss_zine_document::{BackgroundPlacement, RgbColor, SheetSize};
 
+use super::background_image::place;
 use super::image_formats::jpeg_turned_clockwise;
 use super::images::{ImageFile, file, model_with_sheet, png};
+use super::overwriting::saved_as;
 use super::save_as::asked_name;
 
 const NAVY_SETTINGS: &str =
@@ -13,7 +17,7 @@ const NAVY_SETTINGS: &str =
 
 type Operation = (&'static str, fn(&mut Model));
 
-fn drop_files(model: &mut Model, files: &[ImageFile]) -> Vec<Effect> {
+pub(super) fn drop_files(model: &mut Model, files: &[ImageFile]) -> Vec<Effect> {
     let bytes_of = |path: &PathBuf| {
         let file = files.iter().find(|file| &file.path == path).unwrap();
         file.bytes.clone()
@@ -319,6 +323,58 @@ fn new_sheet_forgets_the_name_of_the_dropped_image() {
     let mut model = Model::new(None);
     drop_files(&mut model, &[png("sample.png", 30, 20)]);
     model.handle(Event::NewSheetSizeChosen(SheetSize::new(30, 20).unwrap()));
+
+    let effects = model.handle(Event::SavePressed);
+
+    assert_eq!(asked_name(&effects), None);
+}
+
+// 複数のファイルを一度にドロップしてできた台紙の保存の既定の名前は、台紙になった1つ目の画像の名前である。
+#[test]
+fn first_of_several_dropped_files_names_the_save_file() {
+    let mut model = Model::new(None);
+    drop_files(
+        &mut model,
+        &[png("first.png", 30, 20), png("second.png", 50, 40)],
+    );
+
+    let effects = model.handle(Event::SavePressed);
+
+    assert_eq!(asked_name(&effects).as_deref(), Some("first.zine"));
+}
+
+// ドロップした画像からできた台紙を別の名前で保存した後は、「別名で保存...」の既定の名前は、保存したファイルの名前である。
+#[test]
+fn saved_file_name_takes_the_place_of_the_name_of_the_dropped_image() {
+    let mut model = Model::new(None);
+    drop_files(&mut model, &[png("sample.png", 30, 20)]);
+    saved_as(&mut model, "folder/other.zine");
+
+    let effects = model.handle(Event::SaveAsPressed);
+
+    assert_eq!(asked_name(&effects).as_deref(), Some("other.zine"));
+}
+
+// 台紙の設定で背景画像を選んでも、保存の既定の名前は変わらない。画像のドロップでできた台紙では、ドロップした画像の名前のままである。ほかの台紙では、名前を決めない。
+#[test]
+fn background_image_chosen_later_does_not_name_the_save_file() {
+    let mut dropped = Model::new(None);
+    drop_files(&mut dropped, &[png("sample.png", 30, 20)]);
+    for (mut model, name) in [(dropped, Some("sample.zine")), (model_with_sheet(), None)] {
+        let image = png("later.png", 30, 20);
+        place(&mut model, &image, BackgroundImageChoice::Actual);
+
+        let effects = model.handle(Event::SavePressed);
+
+        assert_eq!(asked_name(&effects).as_deref(), name);
+    }
+}
+
+// 台紙に画像オブジェクトとしてドロップした画像は、保存の既定の名前を変えない。
+#[test]
+fn image_dropped_on_a_sheet_does_not_name_the_save_file() {
+    let mut model = model_with_sheet();
+    drop_files(&mut model, &[png("sample.png", 30, 20)]);
 
     let effects = model.handle(Event::SavePressed);
 
