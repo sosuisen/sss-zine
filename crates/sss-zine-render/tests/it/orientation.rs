@@ -150,3 +150,62 @@ fn mark_without_a_vertical_form_in_the_font_lies_sideways() {
     let marked = "゠\u{301}";
     assert!((length_in_a_column(marked) - width_in_a_row(marked)).abs() < 0.01);
 }
+
+fn lengths_in_a_column(height: i64, text: &str) -> Vec<f32> {
+    let (_, spans) = lines_and_spans(&column_in(height, text));
+    spans.iter().map(|span| span.1 - span.0).collect()
+}
+
+fn assert_second_stands(text: &str) {
+    let length = lengths_in_a_column(200, text)[1];
+    assert!((length - EM).abs() < 0.01, "{text:?} {length}");
+}
+
+// 縦書きで、数字か英字にじかにはさまれた「×」「÷」「±」は、値がUでも寝て、横書きと同じ間隔で続けて並ぶ。続けて並ぶ式でも、ギリシャ文字とキリル文字でも、同じである。
+#[test]
+fn math_sign_between_letters_or_digits_lies_sideways_with_them() {
+    for text in ["3×4÷2±1", "a×b÷c", "α×Я"] {
+        let (_, column) = lines_and_spans(&column_in(200, text));
+        let (_, row) = lines_and_spans(&text_in(200, text));
+        assert_spans(&column, &row);
+    }
+    let flat = ink_sizes(WritingMode::HorizontalTb, "4±2")[1];
+    let column = ink_sizes(WritingMode::VerticalRl, "4±2")[1];
+    assert!((flat.0 - flat.1).abs() >= 2, "{flat:?}");
+    assert_same_size(column, (flat.1, flat.0));
+}
+
+// 縦書きで、数学の記号は、前か後ろが、寝る数字か英字でなければ、立つ。日本語の字、全角の数字、空白、ほかの記号のとなりと、段落の頭と終わりが、これに当たる。
+#[test]
+fn math_sign_stands_unless_a_letter_or_a_digit_is_on_both_sides() {
+    for text in [
+        "差±1", "○×ク", "３×４", " × ", "3× 4", " ×4", "a×−b", ")×b", "3×", "3×\n4",
+    ] {
+        assert_second_stands(text);
+    }
+    let first = lengths_in_a_column(200, "±1")[0];
+    assert!((first - EM).abs() < 0.01, "{first}");
+}
+
+// 縦書きで、数学の記号ではない、値がUの字は、英字にはさまれても立つ。
+#[test]
+fn other_upright_character_stands_between_letters() {
+    for text in ["I❤NY", "A漢B", "A§B"] {
+        assert_second_stands(text);
+    }
+}
+
+// 縦書きの数学の記号の向きは、文字の並びだけで決まる。枠が低くなって、記号の前と後ろで列が分かれても、変わらない。
+#[test]
+fn column_break_beside_a_math_sign_does_not_turn_it() {
+    let text = "3×4";
+    let (columns, _) = lines_and_spans(&column_in(15, text));
+
+    assert_eq!(columns, [(0, 1), (1, 2), (2, 3)]);
+    let (short, long) = (
+        lengths_in_a_column(15, text)[1],
+        lengths_in_a_column(200, text)[1],
+    );
+    assert!((short - long).abs() < 0.01, "{short} {long}");
+    assert!((short - width_in_a_row("×")).abs() < 0.01, "{short}");
+}
