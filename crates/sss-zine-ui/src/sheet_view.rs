@@ -1184,7 +1184,10 @@ fn selection_marks(view: SheetViewState, model: &Model, sheet: &Sheet, scale: f3
     )
     .on_pointer_down(move |event: Event<PointerEventData>| view.on_rotate_down(&event))
     .on_pointer_enter(move |_: Event<PointerEventData>| {
-        if let Some(rotate_cursor) = view.rotate_cursor.peek().as_ref() {
+        let is_panning = *view.moves.is_space_held.peek() || view.moves.pan_from.peek().is_some();
+        if let Some(rotate_cursor) = view.rotate_cursor.peek().as_ref()
+            && !is_panning
+        {
             rotate_cursor.show();
         }
     })
