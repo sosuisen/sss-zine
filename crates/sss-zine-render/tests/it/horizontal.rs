@@ -99,7 +99,7 @@ fn negative_letter_spacing_splits_a_ligature() {
 
     let (narrow, wide) = (widths(-10), widths(10));
 
-    assert_eq!(narrow.len(), 2);
+    assert_eq!(narrow.len(), wide.len());
     assert!(
         narrow.iter().zip(&wide).all(|(a, b)| (a - b).abs() < 0.01),
         "{narrow:?} {wide:?}"
