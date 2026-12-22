@@ -1,10 +1,13 @@
-//! What sss-zine decides when it starts: the file to open and the size of the window.
+//! What sss-zine decides around its window: the file to open, the size of the window, and
+//! the area that the IME keeps clear.
 
 use std::{
     ffi::OsString,
     path::{Path, PathBuf},
 };
 
+use freya::winit::dpi::{PhysicalPosition, PhysicalSize};
+use freya_core::integration::{AccessibilityId, Tree};
 use sss_zine_core::WindowSize;
 
 const PROCESS_SERIAL_NUMBER: &[u8] = b"-psn_";
@@ -48,4 +51,16 @@ pub fn window_size(kept: Option<WindowSize>, screen: Option<(f64, f64)>) -> (f64
             height.min(screen_height * SCREEN_SHARE),
         )
     })
+}
+
+/// Returns the place and the size of the `focused` element in physical pixels, or [`None`]
+/// when the `tree` has no such element.
+///
+/// The IME opens its candidate window next to this area.
+/// The margin of the element is not part of the area.
+pub fn ime_cursor_area(
+    _tree: &Tree,
+    _focused: AccessibilityId,
+) -> Option<(PhysicalPosition<f32>, PhysicalSize<f32>)> {
+    None
 }

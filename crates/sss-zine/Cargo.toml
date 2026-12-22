@@ -8,6 +8,10 @@ repository.workspace = true
 
 [dependencies]
 freya = { version = "0.5.4", features = ["engine"] }
+# The tree of the elements, which tells where the element with the focus is.
+freya-core = "0.5.4"
+# The plugin trait, which `freya` does not export again.
+freya-winit = { version = "0.5.4", default-features = false }
 sss-zine-core = { path = "../sss-zine-core" }
 sss-zine-dispatcher = { path = "../sss-zine-dispatcher" }
 sss-zine-infra = { path = "../sss-zine-infra" }
@@ -17,6 +21,10 @@ sys-locale = "0.3.2"
 # The menu bar of macOS. Without default features, it leaves out GTK, which only Linux uses.
 [target.'cfg(target_os = "macos")'.dependencies]
 muda = { version = "0.22.2", default-features = false }
+
+[dev-dependencies]
+# The tests lay out a tree of elements without a window.
+futures-channel = "0.3.34"
 
 [build-dependencies]
 winresource = "0.1.34"

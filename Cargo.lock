@@ -4362,6 +4362,9 @@ name = "sss-zine"
 version = "0.0.0"
 dependencies = [
  "freya",
+ "freya-core",
+ "freya-winit",
+ "futures-channel",
  "muda",
  "sss-zine-core",
  "sss-zine-dispatcher",
