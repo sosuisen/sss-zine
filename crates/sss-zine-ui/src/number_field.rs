@@ -15,6 +15,39 @@ const GAP_BELOW_FIELD: f32 = 3.;
 const TRACK_HEIGHT: f32 = 4.;
 const THUMB: f32 = 10.;
 const INSET: f32 = 10.;
+const BOX_BORDERS: f32 = 2.;
+const WINDOW_EDGE_GAP: f32 = 4.;
+
+#[derive(Clone, Copy, PartialEq)]
+struct Row {
+    left: f32,
+    top: f32,
+    right: f32,
+    bottom: f32,
+}
+
+impl Row {
+    fn box_offset(self, window: (f32, f32)) -> (f32, f32) {
+        let width = self.box_width();
+        let past_right = window.0 - WINDOW_EDGE_GAP - (self.left + width);
+        let x = past_right
+            .min(0.)
+            .max(WINDOW_EDGE_GAP.min(self.left) - self.left);
+        let height = SLIDER_HEIGHT + BOX_BORDERS;
+        let fits_below = self.bottom + GAP_BELOW_FIELD + height <= window.1 - WINDOW_EDGE_GAP;
+        let fits_above = self.top - GAP_BELOW_FIELD - height >= WINDOW_EDGE_GAP;
+        let y = if fits_below || !fits_above {
+            GAP_BELOW_FIELD
+        } else {
+            -(self.bottom - self.top + GAP_BELOW_FIELD + height)
+        };
+        (x, y)
+    }
+
+    fn box_width(self) -> f32 {
+        (self.right - self.left).max(MIN_SLIDER_WIDTH)
+    }
+}
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct SliderRange {
@@ -72,7 +105,14 @@ impl Component for NumberField {
     fn render(&self) -> impl IntoElement {
         let button = use_a11y();
         let dropdown = use_dropdown(button, 1, self.release, self.is_blocked || !self.enabled);
-        let mut width = use_state(|| 0.);
+        let mut row = use_state(|| Row {
+            left: 0.,
+            top: 0.,
+            right: 0.,
+            bottom: 0.,
+        });
+        let window = *Platform::get().current_window().root_size.read();
+        let (offset_x, offset_y) = row.read().box_offset((window.width, window.height));
         let colors = colors();
         let button_name = without_isolation(t!("slider-of", name: self.name.clone()));
         rect()
@@ -81,7 +121,13 @@ impl Component for NumberField {
                     .horizontal()
                     .cross_align(Alignment::Center)
                     .on_sized(move |event: Event<SizedEventData>| {
-                        width.set_if_modified(event.area.width());
+                        let area = event.area;
+                        row.set_if_modified(Row {
+                            left: area.min_x(),
+                            top: area.min_y(),
+                            right: area.max_x(),
+                            bottom: area.max_y(),
+                        });
                     })
                     .child(self.input.clone())
                     .child(
@@ -108,19 +154,18 @@ impl Component for NumberField {
                     rect()
                         .width(Size::px(0.))
                         .height(Size::px(0.))
-                        .offset_y(GAP_BELOW_FIELD)
+                        .offset_x(offset_x)
+                        .offset_y(offset_y)
                         .child(
-                            dropdown.list(
-                                rect()
-                                    .width(Size::px(width.read().max(MIN_SLIDER_WIDTH)))
-                                    .child(SliderStrip {
-                                        dropdown: dropdown.clone(),
-                                        name: self.name.clone(),
-                                        range: self.range,
-                                        value: self.value,
-                                        on_slide: self.on_slide.clone(),
-                                    }),
-                            ),
+                            dropdown.list(rect().width(Size::px(row.read().box_width())).child(
+                                SliderStrip {
+                                    dropdown: dropdown.clone(),
+                                    name: self.name.clone(),
+                                    range: self.range,
+                                    value: self.value,
+                                    on_slide: self.on_slide.clone(),
+                                },
+                            )),
                         ),
                 )
             })
