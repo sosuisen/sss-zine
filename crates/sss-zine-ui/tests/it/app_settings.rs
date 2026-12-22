@@ -29,7 +29,8 @@ const APP_SETTINGS_ITEM: &str = "アプリの設定...";
 const TITLE: &str = "アプリの設定";
 const CLOSE: &str = "閉じる";
 const DRAWING_FUNCTIONS_FOLDER: &str = "描画関数フォルダーを開く";
-const RESTART_NOTE: &str = "追加した描画関数を反映させるには、アプリの再起動が必要です。";
+const RESTART_NOTE: &str = "フォルダーに置いた後、アプリを再起動してください。";
+const LANGUAGE_NOTE: &str = "画面の言語を選んでください。";
 const FOLDER_FAILED: &str = "描画関数フォルダーを開けませんでした。";
 const START_SCREEN: &str = "起動時に開始画面を開く";
 const SHEET_SETTINGS: &str = "設定";
@@ -182,9 +183,9 @@ fn app_settings_dialog_keeps_the_drag_from_the_handle_of_the_image() {
     assert_changed(frame_areas(&runner)[0], before, (0., 0., 0., 0.), CORNER);
 }
 
-// アプリの設定のダイアログは、項目ごとに、操作する部品の下にその説明を置く。項目は、上から「描画関数フォルダーを開く」のボタンと「追加した描画関数を反映させるには、アプリの再起動が必要です。」、「English」と「日本語」の言語の選択と「画面の言語を選んでください。」、「起動時に開始画面を開く」のチェックボックスの順に並ぶ。どれもダイアログの中にある。日本語でも英語でも同じである。
+// アプリの設定のダイアログは、3つのセクションに分かれ、それぞれ見出しの下に中身がある。上から、「表示言語」の下に「画面の言語を選んでください。」と「English」と「日本語」の言語の選択、「描画関数」の下に「フォルダーに置いた後、アプリを再起動してください。」と「描画関数フォルダーを開く」のボタン、「起動時」の下に「起動時に開始画面を開く」のチェックボックスの順に並ぶ。どれもダイアログの中にある。日本語でも英語でも同じである。
 #[test]
-fn app_settings_dialog_puts_each_description_under_its_control_in_each_language() {
+fn app_settings_dialog_lists_its_sections_from_the_top_in_each_language() {
     in_each_language(check_the_order_of_the_app_settings);
 }
 
@@ -206,7 +207,7 @@ fn check_the_order_of_the_app_settings() {
         &runner,
         tr(
             RESTART_NOTE,
-            "Restart the app to use the drawing functions that you added.",
+            "Put a function in the folder, then restart the app.",
         ),
     );
     let english = choice(&runner, "English")
@@ -214,10 +215,7 @@ fn check_the_order_of_the_app_settings() {
         .area;
     let language_note = area_of_label(
         &runner,
-        tr(
-            "画面の言語を選んでください。",
-            "Choose the language of the app.",
-        ),
+        tr(LANGUAGE_NOTE, "Choose the language of the screen."),
     );
     let start_screen = choice(
         &runner,
@@ -225,7 +223,17 @@ fn check_the_order_of_the_app_settings() {
     )
     .expect("missing the start screen check box")
     .area;
-    let order = [button, restart_note, english, language_note, start_screen];
+    let heading = |japanese, english| area_of_label(&runner, tr(japanese, english));
+    let order = [
+        heading("表示言語", "Language"),
+        language_note,
+        english,
+        heading("描画関数", "Drawing functions"),
+        restart_note,
+        button,
+        heading("起動時", "Startup"),
+        start_screen,
+    ];
     for pair in order.windows(2) {
         assert!(pair[0].bottom() <= pair[1].top, "{pair:?}");
     }
@@ -271,34 +279,33 @@ fn failure_to_open_the_drawing_functions_folder_is_told_in_the_dialog() {
     assert!(inside(dialog, message), "{dialog:?} {message:?}");
 }
 
-// アプリの設定のダイアログでは、設定の説明の文の欄が、どれもダイアログの左右の余白の間いっぱいに広がる。欄が文の幅のままだと、文は右へずれる。日本語でも英語でも同じである。
+// アプリの設定のダイアログでは、3つのセクションの見出しの左端がそろう。説明の文の左端もそろい、見出しより右にある。日本語でも英語でも同じである。
 #[test]
-fn notes_of_the_app_settings_span_the_dialog_between_its_margins_in_each_language() {
+fn headings_and_notes_of_the_app_settings_line_up_on_the_left_in_each_language() {
     in_each_language(|| {
         let dir = TempDir::new().unwrap();
         let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
         open_app_settings(&mut runner);
 
-        let dialog = dialog_area(&runner);
+        let left_of = |japanese, english| area_of_label(&runner, tr(japanese, english)).left;
+        let headings = [
+            left_of("表示言語", "Language"),
+            left_of("描画関数", "Drawing functions"),
+            left_of("起動時", "Startup"),
+        ];
         let notes = [
-            tr(
+            left_of(LANGUAGE_NOTE, "Choose the language of the screen."),
+            left_of(
                 RESTART_NOTE,
-                "Restart the app to use the drawing functions that you added.",
-            ),
-            tr(
-                "画面の言語を選んでください。",
-                "Choose the language of the app.",
+                "Put a function in the folder, then restart the app.",
             ),
         ];
-        for note in notes {
-            let area = area_of_label(&runner, note);
-            let left_margin = area.left - dialog.left;
-            let right_margin = dialog.right() - area.right();
-            assert!(
-                (left_margin - right_margin).abs() < 1. && left_margin < 40.,
-                "{note}: {area:?} {dialog:?}"
-            );
-        }
+
+        assert!(
+            headings.iter().all(|left| *left == headings[0]),
+            "{headings:?}"
+        );
+        assert!(notes[0] == notes[1] && headings[0] < notes[0], "{notes:?}");
     });
 }
 
