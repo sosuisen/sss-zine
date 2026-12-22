@@ -59,8 +59,16 @@ pub fn window_size(kept: Option<WindowSize>, screen: Option<(f64, f64)>) -> (f64
 /// The IME opens its candidate window next to this area.
 /// The margin of the element is not part of the area.
 pub fn ime_cursor_area(
-    _tree: &Tree,
-    _focused: AccessibilityId,
+    tree: &Tree,
+    focused: AccessibilityId,
 ) -> Option<(PhysicalPosition<f32>, PhysicalSize<f32>)> {
-    None
+    let (node_id, _) = tree
+        .accessibility_state
+        .iter()
+        .find(|(_, state)| state.a11y_id == focused)?;
+    let area = tree.layout.get(node_id)?.visible_area();
+    Some((
+        PhysicalPosition::new(area.min_x(), area.min_y()),
+        PhysicalSize::new(area.width(), area.height()),
+    ))
 }

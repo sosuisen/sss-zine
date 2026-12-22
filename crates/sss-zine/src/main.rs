@@ -4,7 +4,7 @@
 //! The store opens the file that the command line names.
 //! It hands the store, the dispatcher, and the dialogs of the OS to the screen, and opens
 //! the window with the size that the settings keep. On macOS, it puts the file menu in the
-//! menu bar of the OS.
+//! menu bar of the OS. It tells the IME the place of the focus in physical pixels.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -18,6 +18,7 @@ use freya::{
     prelude::*,
     winit::{dpi::LogicalSize, event_loop::ActiveEventLoop, window::WindowAttributes},
 };
+use freya_winit::plugins::{FreyaPlugin, PluginEvent, PluginHandle};
 
 use sss_zine_core::{Language, WindowSize};
 use sss_zine_dispatcher::Dispatcher;
@@ -42,7 +43,7 @@ fn main() {
     let close_guard = exit.clone();
     let (config, menu_bar, _menu) = with_menu_bar(LaunchConfig::new(), store.model().language());
     launch(
-        config.with_window(
+        config.with_plugin(ImeCursorArea).with_window(
             WindowConfig::new(move || {
                 sss_zine_ui::root(
                     store.clone(),
@@ -97,6 +98,27 @@ fn window_frame() -> WindowFrame {
         });
         async move { answer.await.ok().flatten() }
     })
+}
+
+struct ImeCursorArea;
+
+impl FreyaPlugin for ImeCursorArea {
+    fn plugin_id(&self) -> &'static str {
+        "sss-zine-ime-cursor-area"
+    }
+
+    fn on_event(&mut self, event: &mut PluginEvent, _handle: PluginHandle) {
+        let PluginEvent::AfterAccessibility { window, tree, .. } = event else {
+            return;
+        };
+        let area = Platform::get()
+            .try_window(window.id())
+            .and_then(|platform| platform.focused_accessibility_id.try_peek().map(|id| *id))
+            .and_then(|focused| sss_zine::ime_cursor_area(tree, focused));
+        if let Some((position, size)) = area {
+            window.set_ime_cursor_area(position, size);
+        }
+    }
 }
 
 #[cfg(target_os = "macos")]
