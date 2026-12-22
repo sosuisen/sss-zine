@@ -1345,3 +1345,34 @@ fn dragging_the_scrollbar_after_going_back_to_the_menu_keeps_the_list_open() {
 
     assert!(!rows(&runner).is_empty());
 }
+
+// キーで開いたフォントの一覧の行でマウスのボタンを押したまま、Enterで行を選んで一覧を閉じ、そのあとボタンを離しても、フォーカスはメニューにあり、次にキーで開いた一覧でも↓で行を移れる。
+#[test]
+fn closing_the_list_by_keys_while_the_mouse_is_held_keeps_the_keys_working() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = sample_text_with_the_menu_focused_by_keys(dir.path());
+    open_the_list_with_enter(&mut runner);
+    let row = row_area(&runner, "Mono Sample").center();
+    let at = (f64::from(row.0), f64::from(row.1));
+    runner.move_cursor(at);
+    runner.press_cursor(at);
+    settle(&mut runner);
+
+    keyboard::press(&mut runner, Key::Named(NamedKey::Enter));
+    runner.release_cursor(at);
+    settle(&mut runner);
+
+    assert!(rows(&runner).is_empty());
+    assert!(keyboard::is_focused_on(
+        &mut runner,
+        AccessibilityRole::ComboBox,
+        DEFAULT_FONT
+    ));
+    open_the_list_with_enter(&mut runner);
+    press_down(&mut runner, 1);
+    assert!(keyboard::is_focused_on(
+        &mut runner,
+        AccessibilityRole::ListBoxOption,
+        "another Sans"
+    ));
+}
