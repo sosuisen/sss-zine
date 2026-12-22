@@ -22,7 +22,6 @@ impl Unit {
         }
         Self {
             breaks_before: false,
-            sticks_before: true,
             is_held_after_a_space: false,
             stretch: Stretch::Closed,
             is_joined,
@@ -311,7 +310,7 @@ fn held_run_end(units: &[Unit], from: usize) -> (usize, usize) {
     loop {
         shown = units[shown..]
             .iter()
-            .position(|unit| !unit.sticks_before)
+            .position(|unit| !unit.sticks_before && !unit.is_joined)
             .map_or(units.len(), |length| shown + length);
         let end = units[shown..]
             .iter()
