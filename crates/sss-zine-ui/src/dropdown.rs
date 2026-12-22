@@ -5,9 +5,8 @@ use std::{
 };
 
 use freya::prelude::*;
-use freya_core::accessibility::tree::ACCESSIBILITY_ROOT_ID;
 
-use crate::{PressedInside, theme::colors, use_open_menu};
+use crate::{PressedInside, focus_trap::NO_FOCUS, theme::colors, use_open_menu};
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum Release {
@@ -183,7 +182,7 @@ pub(crate) fn use_dropdown(
             .current_window()
             .focused_accessibility_id
             .peek();
-        if focused == ACCESSIBILITY_ROOT_ID {
+        if focused == NO_FOCUS {
             let mut wanted = wanted;
             wanted.set(Some(button));
             is_handed_back = true;
