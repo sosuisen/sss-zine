@@ -1,5 +1,6 @@
 use std::{cell::RefCell, rc::Rc};
 
+use freya::prelude::*;
 use sss_zine_ui::WindowTitle;
 use tempfile::TempDir;
 
@@ -18,7 +19,10 @@ type Shown = Rc<RefCell<Vec<String>>>;
 fn recorded() -> (WindowTitle, Shown) {
     let shown = Shown::default();
     let titles = shown.clone();
-    let title = WindowTitle::new(move |title| titles.borrow_mut().push(title));
+    let title = WindowTitle::new(move |title| {
+        let _window = Platform::get().current_window();
+        titles.borrow_mut().push(title);
+    });
     (title, shown)
 }
 
