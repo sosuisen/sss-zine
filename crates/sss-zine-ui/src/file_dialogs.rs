@@ -22,7 +22,7 @@ impl FileDialogs {
     /// `ask_open_path` asks which save file to open.
     /// `ask_export_path` asks where to write the PNG file of the sheet.
     /// It takes the file name that the dialog shows at first.
-    /// `ask_background_image_path` asks which PNG or JPEG file to use as the background image.
+    /// `ask_background_image_path` asks which PNG, JPEG, BMP, GIF or WebP file to use as the background image.
     /// The answer of each function is the chosen file, or [`None`] when the artist
     /// cancelled the dialog.
     pub fn new<S, O, E, B>(

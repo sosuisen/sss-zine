@@ -13,7 +13,7 @@ use super::opening::press_open;
 use super::saving::FakeDialog;
 use super::sheet_view::{area_of, assert_near, send_shift, sheet_area, show_sheet_with_dialogs};
 use super::text::{click, text_areas};
-use super::typing::{compose, press, type_characters};
+use super::typing::{compose, compose_with_focus, press, type_characters};
 use super::vertical_text::{
     FONT_SIZE, FRAME, Ink, PITCH, WINDOW, cell_rows, column_end, editing_at, editing_with,
     first_column, frame_right, frame_top, ink_in, inked, is_highlight, on_screen, press_with_shift,
@@ -232,30 +232,51 @@ fn caret_of_a_vertical_text_is_three_pixels_thick_on_a_scaled_display() {
     assert!((thickness - 3.).abs() <= 0.25, "{thickness}");
 }
 
-// 画面の倍率が1.5で、台紙を75%で表示していても、変換中の字の線は、列の中心から半字ぶん右に、画面の3pxの太さで引かれる。
+// 画面の倍率が1.5で、台紙を75%で表示していても、変換中の字の線は、列の中心から半字ぶん右に、画面の1.5pxの太さで引かれる。
 #[test]
-fn composing_line_sits_right_of_its_cell_on_a_scaled_display() {
+fn composing_line_is_thin_and_sits_right_of_its_cell_on_a_scaled_display() {
     let (_dir, mut runner) = scaled_editing(EIGHT, upper_part_of_cell(first_column(), 1.));
     compose(&mut runner, "・");
-    let picture = rendered(&mut runner);
-    let paper = paper_red(&runner, &picture);
-    let cell_top = frame_top() + FONT_SIZE;
-    let from = on_screen(&runner, (first_column() + 10., cell_top + 6.));
-    let to = on_screen(&runner, (frame_right() - 2., cell_top + 6.));
     let edge = on_screen(&runner, (first_column() + FONT_SIZE / 2., 0.)).0;
 
-    let line = weighted_center(&picture, paper, from, (1, 0), (to.0 - from.0) as u32);
+    let line = line_right_of_cell(&mut runner, 1.);
 
-    assert!((line.0 - 3.).abs() <= 0.25, "{line:?}");
-    assert!((line.1 - (edge + 1.5)).abs() <= 1., "{line:?} {edge}");
+    assert!((line.0 - 1.5).abs() <= 0.25, "{line:?}");
+    assert!((line.1 - (edge + 0.75)).abs() <= 1., "{line:?} {edge}");
 }
 
-fn paper_red(runner: &TestingRunner, picture: &RgbImage) -> f32 {
+// 画面の倍率が1.5で、台紙を75%で表示していても、変換中の字のうち、注目している文節の線は画面の3px、残りの線は1.5pxの太さで、字の右に引かれる。
+#[test]
+fn line_of_the_focused_clause_is_thick_in_a_vertical_text_on_a_scaled_display() {
+    let (_dir, mut runner) = scaled_editing(EIGHT, upper_part_of_cell(first_column(), 1.));
+    let edge = on_screen(&runner, (first_column() + FONT_SIZE / 2., 0.)).0;
+
+    compose_with_focus(&mut runner, "・・・", Some((3, 6)));
+
+    let before = line_right_of_cell(&mut runner, 1.);
+    let focused = line_right_of_cell(&mut runner, 2.);
+    let after = line_right_of_cell(&mut runner, 3.);
+    assert!((before.0 - 1.5).abs() <= 0.25, "{before:?}");
+    assert!((focused.0 - 3.).abs() <= 0.25, "{focused:?}");
+    assert!((focused.1 - (edge + 1.5)).abs() <= 1., "{focused:?} {edge}");
+    assert!((after.0 - 1.5).abs() <= 0.25, "{after:?}");
+}
+
+fn line_right_of_cell(runner: &mut TestingRunner, index: f32) -> (f32, f32) {
+    let picture = rendered(runner);
+    let paper = paper_red(runner, &picture);
+    let y = frame_top() + FONT_SIZE * index + 6.;
+    let from = on_screen(runner, (first_column() + 10., y));
+    let to = on_screen(runner, (frame_right() - 2., y));
+    weighted_center(&picture, paper, from, (1, 0), (to.0 - from.0) as u32)
+}
+
+pub(super) fn paper_red(runner: &TestingRunner, picture: &RgbImage) -> f32 {
     let at = on_screen(runner, (50., 50.));
     f32::from(picture.get_pixel(at.0 as u32, at.1 as u32).0[0])
 }
 
-fn weighted_center(
+pub(super) fn weighted_center(
     picture: &RgbImage,
     background: f32,
     from: (f32, f32),
