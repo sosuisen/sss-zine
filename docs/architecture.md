@@ -14,7 +14,7 @@ sss-zineは、描き手がzineのページを作るためのデスクトップ�
 対応するOSは、Windows、macOS、Linuxである。
 GUIは、Freyaで作る（ADR 001）。
 
-画面は、次の9つである。
+画面は、次の12個である。
 
 | 画面 | 表示されるとき |
 | --- | --- |
@@ -27,6 +27,8 @@ GUIは、Freyaで作る（ADR 001）。
 | 「このアプリについて」のダイアログ | ファイルメニューの「このアプリについて」か、macOSのメニューバーの「sss-zineについて」が押されてから、「OK」かEscが押されるまで。台紙を作る前の画面にも、台紙の画面にも重ねて出す。出しているかは、アプリのルートが持つ。アイコン、名前とバージョン、リポジトリのURL、著作権を出す。URLを押すと、`Browser`で既定のブラウザーに開かせる。 |
 | 背景画像の置き方のダイアログ | 背景画像のファイルが読めて、置き方が選ばれるまで。台紙の画面の上に、台紙の設定のダイアログより上に重ねて出す。台紙の設定のダイアログを閉じても、出たままになる。出しているかは、コアの状態（`Model::pending_background_image`）で決まる。 |
 | 保存を確かめるダイアログ | 保存していない変更があるときに、「開く」「新規作成」「終了」か、ウィンドウの×ボタンが押されてから、答えるまで。台紙の画面の上に重ねて出す。出しているかは、コアの状態（`Model::confirming_leave`）で決まる。 |
+| フォントがないことを知らせるダイアログ | 開いた保存のファイルに、機械にないフォントのテキストオブジェクトがあるときに、閉じるまで。台紙の画面の上に重ねて出す。出しているかは、コアの状態（`Model::missing_fonts`）で決まる。 |
+| 描画オブジェクトを加えられなかったエラーのダイアログ | 選んだ描画関数で描画オブジェクトを加えられなかったときに、閉じるまで。台紙の画面の上に重ねて出す。 |
 | 台紙の画面 | 台紙が作られた後と、保存のファイルが開かれた後。左に台紙、右にオブジェクトパネルがある。 |
 
 スタートアップダイアログと台紙サイズのダイアログの、どちらを出しているかは、UIが持つ。コアの状態は、どちらでも「台紙がない」である。台紙の画面で台紙の設定のダイアログを出しているかも、UIが持つ。
@@ -55,10 +57,10 @@ sss-zineのアプリのクレートは`crates/`に、描画関数のAPIに関わ
 | `crates/sss-zine-document` | ドキュメント | 台紙とオブジェクトの値の型を定義する。`.zine`のファイルの中身を読み書きする（ADR 022）。値の型のメソッドは、PNGを描くのに要るものと、ファイルの読み書きに要るものを持つ。型の決まりを守って値を作る関数（入力欄の文字列からの`parse`、台紙の大きさのプリセットなど）と、値を入れるだけのセッターも、型と一緒にここに置く。 | `drawing-function-api` |
 | `crates/sss-zine-render` | 描画 | 台紙とオブジェクトを、Skiaのキャンバスに描く（ADR 022）。オブジェクトを1つ描く関数と、台紙を丸ごと描く関数を持つ。画面とPNGは、同じ関数で描く。横書きと縦書きの文字の配置（折り返し、行の高さ、揃え、字間）も、ここで行う。シェーピングだけを、Skiaの段落の部品に任せる。字の箱、キャレットの位置、選択の四角、点から字の番号への変換も、横書きと縦書きで1つの型（`Geometry`）が返す。UIは、編集中の文字も、このレイアウトで描く。`.zine`のファイルを読んでPNGを返す関数（`render_png`）も持つ。ほかのアプリは、この関数を呼ぶ（#458）。Skia（`freya-skia-safe`）に依存し、Freyaのほかのクレートには依存しない。 | `sss-zine-document` |
 | `crates/sss-zine-core` | コア | アプリの状態の型と、状態を変えるロジックを定義する。イベントを受け取り、エフェクトを返す。台紙とオブジェクトの値は、ドキュメントのものを持つ。リサイズや移動など、描き手の操作のためだけのロジックも、ここに置く。描画関数の値の型と確かめは、描画関数のAPIのものを使う（ADR 012）。 | `sss-zine-document`、`drawing-function-api` |
-| `crates/sss-zine-infra` | インフラ | ファイルを読み書きする。コアが返したファイルのエフェクトを実行する。描画関数のフォルダーを読み、プラグインを`drawing-function-host`で呼ぶ。コンパイルしたプラグインを、アプリが終わるまで持つ（ADR 012）。 | `sss-zine-core`、`drawing-function-host` |
+| `crates/sss-zine-infra` | インフラ | ファイルを読み書きする。コアが返したファイルのエフェクトを実行する。描画関数のフォルダーを読み、プラグインを`drawing-function-host`で呼ぶ。コンパイルしたプラグインを、アプリが終わるまで持つ（ADR 012）。 | `sss-zine-core`、`drawing-function-api`、`drawing-function-host` |
 | `crates/sss-zine-dispatcher` | ディスパッチャー | イベントをコアに渡す。コアが返したファイルのエフェクトをインフラに渡し、画面のエフェクトをUIに返す。状態の値を所有する`Store`を持つ。 | `sss-zine-infra`、`sss-zine-core` |
-| `crates/sss-zine-ui` | UI | 描き手の操作をイベントにして、ディスパッチャーに渡す。コアの状態を描く。画面のエフェクトを実行し、結果をイベントで返す。 | `sss-zine-dispatcher`、`sss-zine-core`、`sss-zine-document`、`sss-zine-render`、`color-picker` |
-| `crates/sss-zine` | エントリーポイント | アプリを組み立てて、ウィンドウを開く。コマンドラインから、開くファイルを読む（`lib.rs`の`file_to_open`）。設定が覚えた大きさを、画面に収めて、窓を開く（`lib.rs`の`window_size`）。IMEに伝える、フォーカスのある要素の四角を求める（`lib.rs`の`ime_cursor_area`）。macOSでは、OSのメニューバーを作る（`mac_menu.rs`、muda）。 | `sss-zine-ui`、`sss-zine-dispatcher`、`sss-zine-infra`、`sss-zine-core` |
+| `crates/sss-zine-ui` | UI | 描き手の操作をイベントにして、ディスパッチャーに渡す。コアの状態を描く。画面のエフェクトを実行し、結果をイベントで返す。 | `sss-zine-dispatcher`、`sss-zine-core`、`sss-zine-document`、`sss-zine-render`、`drawing-function-api`、`color-picker` |
+| `crates/sss-zine` | エントリーポイント | アプリを組み立てて、ウィンドウを開く。コマンドラインから、開くファイルを読む（`lib.rs`の`file_to_open`）。設定が覚えた大きさを、画面に収めて、窓を開く（`lib.rs`の`window_size`）。IMEに伝える、フォーカスのある要素の四角を求める（`lib.rs`の`ime_cursor_area`）。macOSでは、OSのメニューバーを作る（`mac_menu.rs`、muda）。 | `sss-zine-ui`、`sss-zine-dispatcher`、`sss-zine-infra`、`sss-zine-render`、`sss-zine-core` |
 
 クレートは、次の図で自分より右にあるクレートにだけ依存する。
 
@@ -225,6 +227,14 @@ UIを直すときに、知っておく。
 - [ADR 011: Drawing Function API](adr/adr-011-drawing-function-api.md)
 - [ADR 012: Drawing Objects](adr/adr-012-drawing-objects.md)
 - [ADR 013: Drawing Function Template](adr/adr-013-drawing-function-template.md)
+- [ADR 014: SVG Drawing Amount Limit](adr/adr-014-svg-drawing-amount.md)
+- [ADR 015: Drawing the SVG of a Drawing Object on Screen](adr/adr-015-drawing-on-screen.md)
+- [ADR 016: Drawing Amount of an Embedded Image](adr/adr-016-image-drawing-amount.md)
 - [ADR 017: Opacity and Blend Mode of an Object](adr/adr-017-opacity-and-blend-mode.md)
+- [ADR 018: Frame Size for Drawing Functions](adr/adr-018-frame-size-for-drawing-functions.md)
+- [ADR 019: Rotation of an Object and Frames in Hundredths of a Pixel](adr/adr-019-rotation-and-frames-in-hundredths-of-a-pixel.md)
+- [ADR 020: Color Without Opacity](adr/adr-020-color-without-opacity.md)
+- [ADR 021: English and Japanese User Interface](adr/adr-021-english-and-japanese.md)
+- [ADR 022: Own Text Layout and Direct Skia Drawing](adr/adr-022-own-text-layout-and-direct-skia-drawing.md)
 - [状態とイベント](state.md)
 - [ストーリーマップ](storymap.md)
