@@ -212,15 +212,19 @@ impl Dropdown {
         if is_keyed || self.release == Release::KeepFocus {
             self.close_onto_button();
         } else {
-            let mut open = self.open;
-            open.set_if_modified(false);
+            self.shut();
             self.unfocus();
         }
     }
 
-    fn close_onto_button(&self) {
-        let mut open = self.open;
+    fn shut(&self) {
+        let (mut open, mut held) = (self.open, self.held);
         open.set_if_modified(false);
+        held.set_if_modified(false);
+    }
+
+    fn close_onto_button(&self) {
+        self.shut();
         self.focus(self.button);
     }
 
@@ -276,8 +280,7 @@ impl Dropdown {
 
     fn escape(&self) -> bool {
         if self.release == Release::Unfocus {
-            let mut open = self.open;
-            open.set_if_modified(false);
+            self.shut();
             self.unfocus();
             true
         } else {
@@ -330,8 +333,7 @@ impl Dropdown {
             .on_mouse_down(move |_| inside.mark())
             .on_global_pointer_down(move |_| {
                 if !outside.inside.take() && *outside.open.peek() {
-                    let mut open = outside.open;
-                    open.set(false);
+                    outside.shut();
                     if outside.hand_off.has_focus(outside.button) {
                         match outside.release {
                             Release::Unfocus => outside.unfocus(),
