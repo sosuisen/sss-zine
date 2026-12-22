@@ -2,7 +2,9 @@ use sss_zine_render::rotate_cursor_pixels;
 
 fn pixel(pixels: &[u8], side: u16, (x, y): (u16, u16)) -> [u8; 4] {
     let at = (usize::from(y) * usize::from(side) + usize::from(x)) * 4;
-    pixels[at..at + 4].try_into().expect("a pixel has four bytes")
+    pixels[at..at + 4]
+        .try_into()
+        .expect("a pixel has four bytes")
 }
 
 fn count(pixels: &[u8], wanted: fn([u8; 4]) -> bool) -> usize {
@@ -10,6 +12,10 @@ fn count(pixels: &[u8], wanted: fn([u8; 4]) -> bool) -> usize {
         .chunks_exact(4)
         .filter(|rgba| wanted([rgba[0], rgba[1], rgba[2], rgba[3]]))
         .count()
+}
+
+fn covered_area(pixels: &[u8]) -> f64 {
+    pixels.chunks_exact(4).map(|rgba| f64::from(rgba[3]) / 255.).sum()
 }
 
 fn is_opaque_black(rgba: [u8; 4]) -> bool {
@@ -45,7 +51,7 @@ fn rotate_cursor_of_twice_the_side_draws_the_same_shape_twice_as_large() {
     let small = rotate_cursor_pixels(32);
     let large = rotate_cursor_pixels(64);
 
-    let ratio = count(&large, is_opaque_black) as f64 / count(&small, is_opaque_black) as f64;
+    let ratio = covered_area(&large) / covered_area(&small);
     assert!((3.5..4.5).contains(&ratio), "{ratio}");
     for y in 0..32 {
         for x in 0..32 {
