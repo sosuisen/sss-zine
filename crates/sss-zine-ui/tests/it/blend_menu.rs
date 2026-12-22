@@ -226,6 +226,23 @@ fn opened_menu_lists_normal_multiply_and_screen() {
     assert_eq!(marks, [false, true, false]);
 }
 
+// 開いた一覧では、合成方法の1つの行が、画面の読み上げに1つの選択肢として見え、その名前は合成方法の名前である。
+#[test]
+fn each_blend_row_is_one_option_for_the_screen_reader() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened_with(&dir, Kind::Image, "multiply");
+    click_item(&mut runner, 0);
+
+    open_menu(&mut runner);
+
+    let options: Vec<String> = runner.find_many(|_, element| {
+        let accessibility = element.accessibility();
+        (accessibility.builder.role() == AccessibilityRole::ListBoxOption)
+            .then(|| accessibility.builder.label().unwrap_or_default().to_owned())
+    });
+    assert_eq!(options, NAMES);
+}
+
 // テキストオブジェクトを選択したまま一覧を開いても、一覧は開いたままで、打った文字はテキストオブジェクトに入らない。
 #[test]
 fn open_list_keeps_open_and_keeps_keys_out_of_the_selected_text() {
