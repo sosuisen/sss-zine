@@ -173,7 +173,8 @@ impl Component for SliderStrip {
             .width(Size::px(THUMB))
             .height(Size::px(THUMB))
             .corner_radius(THUMB / 2.)
-            .background(colors.text_primary);
+            .background(colors.text_primary)
+            .layer(Layer::Relative(1));
         self.dropdown.control(
             rect()
                 .a11y_role(AccessibilityRole::Slider)
