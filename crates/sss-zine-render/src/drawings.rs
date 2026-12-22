@@ -276,15 +276,12 @@ impl Painting {
         let top = ((shown.top * ratio.1).floor() as i32 - 1).max(0);
         let right = ((shown.right * ratio.0).ceil() as i32 + 1).min(bitmap_width);
         let bottom = ((shown.bottom * ratio.1).ceil() as i32 + 1).min(bitmap_height);
-        if right <= left || bottom <= top {
-            return;
-        }
         let part = (right - left, bottom - top);
-        #[cfg(feature = "testing")]
-        counts::count_bitmap(part);
         let Some(mut surface) = surfaces::raster_n32_premul(part) else {
             return;
         };
+        #[cfg(feature = "testing")]
+        counts::count_bitmap(part);
         let bitmap = self.drawn_on(&mut surface, (bitmap_width, bitmap_height), (left, top));
         drop(surface);
         paste(
