@@ -2,19 +2,21 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
-use super::color_panel::button_area;
+use super::color_panel::{button_area, panel_area as color_panel_area, square_at};
 use super::dragging::{drag, point};
 use super::drawing_menu::role_areas;
+use super::format_dialog::TITLE;
 use super::format_spacing::input;
 use super::modal_focus::focus_like_a_window;
 use super::mouse::assert_frame_moved;
 use super::object_opacity::{KINDS, Kind, file_with_look, opened};
 use super::object_panel::panel_area;
 use super::saving::FakeDialog;
+use super::scrolling::{VERTICAL_THUMB, send_space, show_large_sheet};
 use super::selection::{click_item, frame_areas, show_caret};
 use super::sheet_settings::click_label;
 use super::sheet_size_dialog::{send_in_one_batch, typed_character};
-use super::sheet_view::{assert_near, drop_files, plain_png, sheet_area, show_sheet};
+use super::sheet_view::{assert_near, drop_files, label_area, plain_png, sheet_area, show_sheet};
 use super::size_fields::width_name;
 use super::text::{
     add_sample_text, add_sample_text_without_its_dialog, click, items, labelled_areas, text_areas,
@@ -427,6 +429,121 @@ fn delete_key_does_nothing_while_an_item_is_dragged_in_the_panel() {
     settle(&mut runner);
 
     assert!(items(&runner)[1].is_selected);
+}
+
+fn text_with_the_format_dialog(dir: &TempDir) -> TestingRunner {
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    click_item(&mut runner, 0);
+    runner
+}
+
+fn open_text_color_panel(runner: &mut TestingRunner) {
+    let swatch = button_area(runner, "文字の色").center();
+    click(runner, swatch);
+    settle(runner);
+}
+
+fn large_sheet_with_an_image(dir: &TempDir) -> TestingRunner {
+    let mut runner = show_large_sheet(dir);
+    let file = plain_png(dir.path(), "red.png", 40, [255, 0, 0]);
+    drop_files(&mut runner, &[file], (512., 384.));
+    click_item(&mut runner, 0);
+    runner
+}
+
+fn hold(runner: &mut TestingRunner, at: (f32, f32)) {
+    runner.press_cursor(point(at));
+    settle(runner);
+}
+
+fn release(runner: &mut TestingRunner, at: (f32, f32)) {
+    runner.release_cursor(point(at));
+    settle(runner);
+}
+
+// 色を選ぶパネルが開いている間は、何も押していなくても、Deleteは何もしない。見本をもう一度押してパネルを閉じると、また消せる。
+#[test]
+fn delete_key_does_nothing_while_a_color_panel_is_open() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = text_with_the_format_dialog(&dir);
+    open_text_color_panel(&mut runner);
+
+    press_delete(&mut runner);
+    assert_eq!(items(&runner).len(), 1);
+    assert!(color_panel_area(&runner).is_some());
+
+    open_text_color_panel(&mut runner);
+    assert!(color_panel_area(&runner).is_none());
+    press_delete(&mut runner);
+    assert!(items(&runner).is_empty());
+}
+
+// 色を選ぶパネルの四角形を押している間は、Deleteは何もしない。
+#[test]
+fn delete_key_does_nothing_while_the_color_square_is_held() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = text_with_the_format_dialog(&dir);
+    open_text_color_panel(&mut runner);
+    let at = square_at(&runner, (0.5, 0.5));
+    hold(&mut runner, at);
+
+    press_delete(&mut runner);
+
+    assert_eq!(items(&runner).len(), 1);
+}
+
+// スクロールバーのつまみを押している間は、Deleteは何もしない。ボタンを離すと、また消せる。
+#[test]
+fn delete_key_does_nothing_while_a_scroll_thumb_is_held() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = large_sheet_with_an_image(&dir);
+    let thumb = labelled_areas(&runner, VERTICAL_THUMB)[0].center();
+    hold(&mut runner, thumb);
+
+    press_delete(&mut runner);
+    assert_eq!(items(&runner).len(), 1);
+
+    release(&mut runner, thumb);
+    press_delete(&mut runner);
+    assert!(items(&runner).is_empty());
+}
+
+// スペースキーを押して台紙を動かしている間は、Deleteは何もしない。ボタンを離すと、また消せる。
+#[test]
+fn delete_key_does_nothing_while_the_view_is_moved_with_the_space_key() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = large_sheet_with_an_image(&dir);
+    let before = sheet_area(&runner);
+    send_space(&mut runner, KeyboardEventName::KeyDown);
+    hold(&mut runner, (400., 300.));
+    runner.move_cursor(point((380., 290.)));
+    settle(&mut runner);
+    assert_near(sheet_area(&runner).left, before.left - 20.);
+
+    press_delete(&mut runner);
+    assert_eq!(items(&runner).len(), 1);
+
+    release(&mut runner, (380., 290.));
+    send_space(&mut runner, KeyboardEventName::KeyUp);
+    press_delete(&mut runner);
+    assert!(items(&runner).is_empty());
+}
+
+// 書式のダイアログのタイトルバーを押している間は、Deleteは何もしない。ボタンを離すと、また消せる。
+#[test]
+fn delete_key_does_nothing_while_a_title_bar_is_held() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = text_with_the_format_dialog(&dir);
+    let title = label_area(&runner, |text| text == TITLE).unwrap().center();
+    hold(&mut runner, title);
+
+    press_delete(&mut runner);
+    assert_eq!(items(&runner).len(), 1);
+
+    release(&mut runner, title);
+    press_delete(&mut runner);
+    assert!(items(&runner).is_empty());
 }
 
 // スポイトで色を取る間は、Deleteは何もしない。テキストの項目をクリックしてから、文字の色のスポイトを押して確かめる。

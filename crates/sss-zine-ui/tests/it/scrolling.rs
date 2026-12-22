@@ -43,7 +43,7 @@ fn turn_wheel(runner: &mut TestingRunner, at: (f32, f32), delta: (f64, f64)) {
     runner.sync_and_update();
 }
 
-fn show_large_sheet(dir: &TempDir) -> TestingRunner {
+pub(super) fn show_large_sheet(dir: &TempDir) -> TestingRunner {
     let mut runner = show_sheet(dir.path(), WINDOW, (3000, 2000));
     press_with_shortcut_key(&mut runner, "0");
     release_shortcut_key(&mut runner);
@@ -152,7 +152,7 @@ fn wheel_moves_nothing_while_a_modal_dialog_is_shown() {
     assert_near(after.left, before.left);
 }
 
-const VERTICAL_THUMB: &str = "縦のスクロールバーのつまみ";
+pub(super) const VERTICAL_THUMB: &str = "縦のスクロールバーのつまみ";
 
 // 縦のスクロールバーのつまみを下へ30pxドラッグすると、つまみはポインターについて動き、台紙は上へ動く。バーの端を越えてドラッグすると、台紙の下の縁は、表示の領域の上の縁から50pxの所で止まる。
 #[test]

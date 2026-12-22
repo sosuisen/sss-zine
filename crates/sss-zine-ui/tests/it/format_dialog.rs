@@ -27,7 +27,7 @@ use super::typing::shown_texts;
 use super::waiting::{settle, shown_label_area, wait_until};
 
 const OPTIONS: &str = "オプション";
-const TITLE: &str = "文字の書式";
+pub(super) const TITLE: &str = "文字の書式";
 const CLOSE: &str = "閉じる";
 const DESELECT: &str = "選択解除";
 const SETTINGS: &str = "設定";
