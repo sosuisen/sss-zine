@@ -38,6 +38,11 @@ impl Component for FontSizeField {
             dispatcher: self.dispatcher,
         };
         let focus = self.focus;
+        let on_slide = move |size: i64| {
+            if let Ok(size) = FontSize::parse(&size.to_string()) {
+                target.send(TextSelectedEvent::FontSizeChanged(size));
+            }
+        };
         let setter = WritableSetter::new(field, move |text: String| {
             if *field.peek() == text {
                 return;
@@ -65,6 +70,7 @@ impl Component for FontSizeField {
                 name: t!("font-size"),
                 range: SLIDER_RANGE,
                 value: i64::from(font_size),
+                on_slide: EventHandler::new(on_slide),
                 release: Release::Unfocus,
                 is_blocked: false,
             })

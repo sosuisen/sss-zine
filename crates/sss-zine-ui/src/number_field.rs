@@ -30,6 +30,10 @@ impl SliderRange {
     fn share(self, value: i64) -> f32 {
         (self.clamp(value) - self.min) as f32 / (self.max - self.min) as f32
     }
+
+    fn at(self, share: f32) -> i64 {
+        self.min + (share.clamp(0., 1.) * (self.max - self.min) as f32).round() as i64
+    }
 }
 
 #[derive(PartialEq)]
@@ -38,6 +42,7 @@ pub(crate) struct NumberField {
     pub(crate) name: String,
     pub(crate) range: SliderRange,
     pub(crate) value: i64,
+    pub(crate) on_slide: EventHandler<i64>,
     pub(crate) release: Release,
     pub(crate) is_blocked: bool,
 }
@@ -91,6 +96,7 @@ impl Component for NumberField {
                                         name: self.name.clone(),
                                         range: self.range,
                                         value: self.value,
+                                        on_slide: self.on_slide.clone(),
                                     }),
                             ),
                         ),
@@ -105,11 +111,13 @@ struct SliderStrip {
     name: String,
     range: SliderRange,
     value: i64,
+    on_slide: EventHandler<i64>,
 }
 
 impl Component for SliderStrip {
     fn render(&self) -> impl IntoElement {
         let mut area = use_state(Area::default);
+        let mut dragging = use_state(|| false);
         let colors = colors();
         let (range, value) = (self.range, self.value);
         let length = (area.read().width() - 2. * INSET).max(0.);
@@ -131,6 +139,14 @@ impl Component for SliderStrip {
                     .corner_radius(TRACK_HEIGHT / 2.)
                     .background(colors.active),
             );
+        let on_slide = self.on_slide.clone();
+        let slide_to = move |x: f64| {
+            let area = *area.peek();
+            let length = area.width() - 2. * INSET;
+            if length > 0. {
+                on_slide.call(range.at((x as f32 - area.min_x() - INSET) / length));
+            }
+        };
         let thumb = rect()
             .position(
                 Position::new_absolute()
@@ -154,6 +170,22 @@ impl Component for SliderStrip {
                 .width(Size::fill())
                 .height(Size::px(SLIDER_HEIGHT))
                 .on_sized(move |event: Event<SizedEventData>| area.set_if_modified(event.area))
+                .on_pointer_down({
+                    let slide_to = slide_to.clone();
+                    move |event: Event<PointerEventData>| {
+                        if !event.data().is_primary() {
+                            return;
+                        }
+                        dragging.set(true);
+                        slide_to(event.global_location().x);
+                    }
+                })
+                .on_global_pointer_move(move |event: Event<PointerEventData>| {
+                    if *dragging.peek() {
+                        slide_to(event.global_location().x);
+                    }
+                })
+                .on_global_pointer_up(move |_| dragging.set_if_modified(false))
                 .child(track)
                 .child(thumb),
             |_| false,
