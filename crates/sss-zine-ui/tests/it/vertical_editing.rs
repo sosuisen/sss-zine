@@ -699,3 +699,22 @@ fn shift_click_extends_the_selection_of_a_vertical_text() {
 
     assert_eq!(text_of(&runner), "一〇四五");
 }
+
+// 縦書きのテキストの頭に、右から左へ書くヘブライ語を打ち込んでも、アプリは落ちない。打ち込んだあと、矢印のキーでカーソルを動かし、Shiftを押しながら1字を選んで消すことができる。
+#[test]
+fn hebrew_typed_into_a_vertical_text_can_be_edited() {
+    let (_dir, mut runner) = editing_at("一二三", upper_part_of_cell(first_column(), 0.));
+
+    type_characters(&mut runner, "שלום");
+    settle(&mut runner);
+    for _ in 0..4 {
+        press(&mut runner, NamedKey::ArrowUp);
+    }
+    press(&mut runner, NamedKey::ArrowDown);
+    press_with_shift(&mut runner, NamedKey::ArrowDown);
+    settle(&mut runner);
+    press(&mut runner, NamedKey::Backspace);
+    settle(&mut runner);
+
+    assert_eq!(text_of(&runner), "שום一二三");
+}
