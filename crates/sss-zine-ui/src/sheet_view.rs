@@ -387,6 +387,9 @@ fn resized_handle(drag: Option<Drag>) -> Option<ResizeHandle> {
 }
 
 fn dragged_cursor(drag: Option<Drag>, store: &Store) -> Option<CursorIcon> {
+    if matches!(drag, Some(Drag::Rotate { .. })) {
+        return Some(CursorIcon::AllScroll);
+    }
     let rotation = store.model().selected_object()?.rotation();
     Some(resize_cursor(resized_handle(drag)?, rotation))
 }
