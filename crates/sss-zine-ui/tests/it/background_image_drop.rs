@@ -141,7 +141,7 @@ fn placement_chosen_after_a_drop_on_the_sheet_row_sets_the_background_image() {
     assert_eq!(items(&runner).len(), 0);
 }
 
-// PNGでもJPEGでもないファイル、読めないファイル、複数のファイルは、台紙の行にドロップしても何も起きない。置き方のダイアログは出ず、画像オブジェクトも増えず、背景は前のままである。後で台紙の設定のダイアログを開いても、ファイルを読めなかったという表示は出ない。
+// 置ける形式（PNG、JPEG、BMP、GIF、WebP）でないファイル、読めないファイル、複数のファイルは、台紙の行にドロップしても何も起きない。置き方のダイアログは出ず、画像オブジェクトも増えず、背景は前のままである。後で台紙の設定のダイアログを開いても、ファイルを読めなかったという表示は出ない。
 #[test]
 fn files_that_are_not_accepted_on_the_sheet_row_do_nothing() {
     let dir = TempDir::new().unwrap();

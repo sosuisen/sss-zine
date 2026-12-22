@@ -420,3 +420,40 @@ fn export_after_a_failed_export_clears_the_message() {
     assert!(!says_that_the_export_failed(&runner));
     assert!(path.exists());
 }
+
+fn animated_gif(dir: &Path, name: &str) -> std::path::PathBuf {
+    let path = dir.join(name);
+    let mut bytes = Vec::new();
+    {
+        let mut encoder = image::codecs::gif::GifEncoder::new(&mut bytes);
+        let frames = [RED, Rgba([0, 0, 255, 255])].map(|color| {
+            image::Frame::from_parts(
+                RgbaImage::from_pixel(100, 100, color),
+                0,
+                0,
+                image::Delay::from_numer_denom_ms(100, 1),
+            )
+        });
+        encoder.encode_frames(frames).unwrap();
+    }
+    std::fs::write(&path, bytes).unwrap();
+    path
+}
+
+// 動くGIFを置いて書き出すと、PNGには、1枚目の絵が描かれる。1枚目は赤く、2枚目は青い。
+#[test]
+fn animated_gif_is_exported_as_its_first_frame() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_exporting(&dir, (600, 400), 1.);
+    let file = animated_gif(dir.path(), "animated.gif");
+    drop_files(&mut runner, &[file], OUTSIDE_THE_SHEET);
+
+    let picture = export(&mut runner, &dir);
+
+    let [red, green, blue, _] = picture.get_pixel(300, 200).0;
+    assert!(
+        red > 200 && green < 50 && blue < 50,
+        "{:?}",
+        (red, green, blue)
+    );
+}

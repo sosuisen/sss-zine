@@ -93,7 +93,7 @@ pub enum Event {
     /// [`FileEffect::ReadBackgroundImageHead`](crate::FileEffect::ReadBackgroundImageHead)
     /// named was read, or could not be read.
     ///
-    /// When the head shows a PNG or JPEG file, the model asks for the whole file with
+    /// When the head shows a PNG, JPEG, BMP, GIF or WebP file, the model asks for the whole file with
     /// [`FileEffect::ReadBackgroundImage`](crate::FileEffect::ReadBackgroundImage).
     /// Otherwise, the model stops asking for an image, and nothing else changes.
     BackgroundImageHeadRead {
@@ -108,12 +108,12 @@ pub enum Event {
     ///
     /// The model stops asking for an image in every case. See
     /// [`Model::is_asking_background_image`](crate::Model::is_asking_background_image).
-    /// A PNG or JPEG file waits for the choice of its placement. See
+    /// A PNG, JPEG, BMP, GIF or WebP file waits for the choice of its placement. See
     /// [`Model::pending_background_image`](crate::Model::pending_background_image).
-    /// A file that is not PNG or JPEG, and a file that could not be read, change nothing else
+    /// A file that is not PNG, JPEG, BMP, GIF or WebP, and a file that could not be read, change nothing else
     /// but [`Model::has_background_image_failed`](crate::Model::has_background_image_failed).
     /// Such a file of [`Event::BackgroundImageDropped`] does not change that either.
-    /// A PNG or JPEG file of [`Event::BackgroundImageDropped`] counts as an action of the
+    /// A PNG, JPEG, BMP, GIF or WebP file of [`Event::BackgroundImageDropped`] counts as an action of the
     /// artist, so the failures that the model keeps end.
     BackgroundImageRead {
         /// The file.
@@ -159,7 +159,7 @@ pub enum Event {
     /// The head of the file that
     /// [`FileEffect::ReadFileHead`](crate::FileEffect::ReadFileHead) named was read.
     ///
-    /// When the head shows a PNG or JPEG file, the model asks for the whole file with
+    /// When the head shows a PNG, JPEG, BMP, GIF or WebP file, the model asks for the whole file with
     /// [`FileEffect::ReadFile`](crate::FileEffect::ReadFile). Otherwise, nothing happens.
     FileHeadRead {
         /// The file.
@@ -171,8 +171,8 @@ pub enum Event {
     },
     /// The file that [`FileEffect::ReadFile`](crate::FileEffect::ReadFile) named was read.
     ///
-    /// A PNG or JPEG file is added to the sheet as an image, and the image is selected.
-    /// A file that is not PNG or JPEG, and a file that could not be read, do nothing.
+    /// A PNG, JPEG, BMP, GIF or WebP file is added to the sheet as an image, and the image is selected.
+    /// A file that is not PNG, JPEG, BMP, GIF or WebP, and a file that could not be read, do nothing.
     FileRead {
         /// The file.
         path: PathBuf,

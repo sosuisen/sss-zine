@@ -7,6 +7,8 @@ use std::{
     sync::Arc,
 };
 
+const BMP_INFO_SIZES: [u16; 8] = [12, 16, 40, 52, 56, 64, 108, 124];
+
 /// The identity of an object on the sheet. It does not change while the app runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ObjectId(pub(crate) u64);
@@ -152,20 +154,21 @@ pub struct DecodedImage {
 }
 
 impl DecodedImage {
-    /// Returns the pixels that the bytes of a PNG or JPEG file hold.
+    /// Returns the pixels that the bytes of a PNG, JPEG, BMP, GIF or WebP file hold.
     ///
-    /// Returns [`None`] when the bytes are not such a file.
+    /// Returns [`None`] when the bytes are not such a file, and when the image has no width or
+    /// no height.
     pub fn decode(bytes: &[u8]) -> Option<Self> {
-        let image = image::load_from_memory(bytes).ok()?.into_rgba8();
-        Some(Self::from_rgba(image))
+        let format = placeable_format(bytes)?;
+        let image = image::load_from_memory_with_format(bytes, format)
+            .ok()?
+            .into_rgba8();
+        (image.width() > 0 && image.height() > 0).then(|| Self::from_rgba(image))
     }
 
-    /// Returns whether the head of a file shows a PNG or JPEG file.
+    /// Returns whether the head of a file shows a PNG, JPEG, BMP, GIF or WebP file.
     pub fn is_head_of_image(head: &[u8]) -> bool {
-        matches!(
-            image::guess_format(head),
-            Ok(ImageFormat::Png | ImageFormat::Jpeg)
-        )
+        placeable_format(head).is_some()
     }
 
     /// Returns the number of pixels in a row.
@@ -185,4 +188,21 @@ impl DecodedImage {
             pixels: Arc::new(image.into_raw()),
         }
     }
+}
+
+fn placeable_format(bytes: &[u8]) -> Option<ImageFormat> {
+    image::guess_format(bytes)
+        .ok()
+        .filter(|format| match format {
+            ImageFormat::Png | ImageFormat::Jpeg | ImageFormat::Gif | ImageFormat::WebP => true,
+            ImageFormat::Bmp => has_bmp_info_size(bytes),
+            _ => false,
+        })
+}
+
+fn has_bmp_info_size(bytes: &[u8]) -> bool {
+    bytes
+        .get(14..16)
+        .map(|size| u16::from_le_bytes([size[0], size[1]]))
+        .is_some_and(|size| BMP_INFO_SIZES.contains(&size))
 }

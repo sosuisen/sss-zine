@@ -782,7 +782,7 @@ fn two_dropped_images_are_both_shown() {
     assert_near(images[1].width, 30.);
 }
 
-// PNGでもJPEGでもないファイルと、複数のファイルは、ドロップしても何も表示されない。
+// 置ける形式（PNG、JPEG、BMP、GIF、WebP）でないファイルと、複数のファイルは、ドロップしても何も表示されない。
 #[test]
 fn files_that_are_not_accepted_show_nothing() {
     let dir = TempDir::new().unwrap();

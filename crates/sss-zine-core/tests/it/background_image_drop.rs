@@ -42,7 +42,7 @@ fn dropping_one_file_returns_the_effect_that_reads_the_head_of_the_background_im
     assert!(model.is_asking_background_image());
 }
 
-// ドロップされたファイルを読めなかったとき、または中身がPNGでもJPEGでもないときは、何も起きない。背景画像は前のままで、置き方の選びも待たず、失敗も残らない。
+// ドロップされたファイルを読めなかったとき、または中身が置ける形式（PNG、JPEG、BMP、GIF、WebP）でないときは、何も起きない。背景画像は前のままで、置き方の選びも待たず、失敗も残らない。
 #[test]
 fn dropped_file_that_cannot_be_used_changes_nothing() {
     for bytes in [None, Some(b"not an image".to_vec())] {
@@ -167,9 +167,9 @@ fn dropped_image_clears_the_save_failure() {
     assert!(!model.has_save_failed());
 }
 
-// 台紙の行にドロップしたファイルの先頭がPNGでもJPEGでもないときは、全体を読まない。エフェクトは返らず、モデルは待つのをやめ、失敗も残らない。テキスト、空のファイル、読めなかったファイルで確かめる。
+// 台紙の行にドロップしたファイルの先頭が置ける形式（PNG、JPEG、BMP、GIF、WebP）でないときは、全体を読まない。エフェクトは返らず、モデルは待つのをやめ、失敗も残らない。テキスト、空のファイル、読めなかったファイルで確かめる。
 #[test]
-fn dropped_file_whose_head_is_not_png_or_jpeg_is_not_read_whole() {
+fn dropped_file_whose_head_is_not_a_placeable_image_is_not_read_whole() {
     let heads: [Option<&[u8]>; 3] = [Some(b"sample"), Some(b""), None];
 
     for head in heads {
