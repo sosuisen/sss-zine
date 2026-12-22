@@ -155,14 +155,11 @@ UIは、読んだ`Model`を複製して、複製に`Model::handle`を呼ぶこ�
 ### 実行のときに確かめる入力
 
 型で防いでいない契約の違反はコアが事前条件として確かめて、違反ならpanicする。
-事前条件は次の3つである。
-
-- 台紙がすでにあるときに`Event::SheetSizeChosen`が届かない。
-- 台紙が作られる前に`Event::AddTextPressed`、`Event::ObjectClicked`、`Event::ObjectReordered`、`Event::ViewResized`、`Event::Zoomed`、`Event::SavePressed`、`Event::SavePathChosen`、`Event::SaveCancelled`、`Event::ThumbnailDrawn`、`Event::SaveFileWritten`、`Event::ExportPressed`、`Event::ExportPathChosen`、`Event::ExportCancelled`、`Event::SheetPngDrawn`、`Event::PngFileWritten`が届かない。
-- `Event::ObjectClicked`と`Event::ObjectReordered`が台紙の上にあるオブジェクトのIDを持つ。
+どのイベントが、いつ届くと違反になるかは、[状態とイベントの「届いてはいけない場合」](state.md#届いてはいけない場合)にある。
+契約の違反でない入力には、panicしない。たとえば、台紙の上にないオブジェクトのIDを持つ`Event::ObjectClicked`は、何もしない。
 
 違反1つにつき`#[should_panic]`のテストを1つ書く。
-たとえば、`sheet_size_chosen_event_panics_when_a_sheet_exists`と、`object_clicked_event_panics_for_an_object_that_is_not_on_the_sheet`である。
+たとえば、`object_reordered_event_panics_for_an_object_that_is_not_on_the_sheet`である。
 
 ### 遷移のテスト
 
