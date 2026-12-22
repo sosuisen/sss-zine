@@ -2,7 +2,8 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
-use super::format_dialog::show_with_text;
+use super::format_dialog::{press_choice, show_with_text};
+use super::format_shadow::input as shadow_input;
 use super::format_spacing::input;
 use super::saving::FakeDialog;
 use super::sheet_view::{Area, area_of};
@@ -83,4 +84,28 @@ fn line_height_slider_runs_from_50_to_300_and_shows_auto_at_100() {
     press_slider_end(&mut runner, LINE_HEIGHT, true);
 
     assert_eq!(input(&runner, LINE_HEIGHT).text, "300");
+}
+
+// 影をつけると、横のずれと縦のずれの欄の▼で開くスライダーは-100%から100%まで、ぼかしの欄のスライダーは0%から100%までで、つまみは今の5%にある。スライダーの右の端を押すと、その値は100%になる。
+#[test]
+fn shadow_sliders_run_over_the_ranges_of_their_fields() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    press_choice(&mut runner, "影");
+
+    for (name, min) in [
+        ("影の横のずれ", -100.),
+        ("影の縦のずれ", -100.),
+        ("影のぼかし", 0.),
+    ] {
+        open_slider(&mut runner, name);
+        assert_eq!(
+            slider_values(&runner, name),
+            Some((5., min, 100.)),
+            "{name}"
+        );
+        press_slider_end(&mut runner, name, true);
+        assert_eq!(shadow_input(&runner, name).text, "100", "{name}");
+        open_slider(&mut runner, name);
+    }
 }
