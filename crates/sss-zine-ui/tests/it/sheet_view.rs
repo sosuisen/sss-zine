@@ -485,7 +485,7 @@ pub(super) fn image_areas(runner: &TestingRunner) -> Vec<Area> {
     })
 }
 
-fn sheet_is_highlighted(runner: &TestingRunner) -> bool {
+pub(super) fn sheet_is_highlighted(runner: &TestingRunner) -> bool {
     runner
         .find(|_, element| {
             (element.accessibility().builder.label() == Some(SHEET))

@@ -43,7 +43,7 @@ mod vertical_shaping;
 
 pub use cursor::rotate_cursor_pixels;
 #[cfg(feature = "testing")]
-pub use drawings::{bitmap_draws, direct_paints, svg_reads};
+pub use drawings::{bitmap_draws, bitmap_pixels, direct_paints, svg_reads};
 pub use geometry::{Caret, Geometry};
 pub use object::{draw_object, draw_sheet};
 pub use png::{MAX_PNG_SIDE, RenderError, Rendered, render_png, render_sheet_png};
