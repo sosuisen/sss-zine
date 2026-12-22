@@ -170,3 +170,19 @@ fn no_text_caret_is_shown_unless_a_text_is_selected() {
     assert!(!model_with_images(1).0.shows_text_caret());
     assert!(!model_with_sheet().shows_text_caret());
 }
+
+// 選択されているテキストが非表示になると、キャレットは出ていない。その間の削除のキーは、テキストのオブジェクトを消す。表示に戻すと、キャレットがまた出る。
+#[test]
+fn text_hidden_by_its_eye_button_shows_no_caret_and_is_removed_by_the_delete_key() {
+    let mut model = model_with_sheet();
+    let id = add_text(&mut model);
+    model.handle(Event::VisibilityChanged { id, visible: false });
+    assert!(!model.shows_text_caret());
+    model.handle(Event::VisibilityChanged { id, visible: true });
+    assert!(model.shows_text_caret());
+    model.handle(Event::VisibilityChanged { id, visible: false });
+
+    model.handle(Event::DeletePressed);
+
+    assert_eq!(ids(&model), []);
+}
