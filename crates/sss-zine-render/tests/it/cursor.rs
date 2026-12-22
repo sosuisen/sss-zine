@@ -113,3 +113,14 @@ fn rotate_cursor_arcs_up_over_a_clear_middle() {
         assert_eq!(pixel(&pixels, 32, (15, y))[3], 0, "at (15, {y})");
     }
 }
+
+// 回転のカーソルの弧は、切れ目なく、左右の矢じりにつながる。
+#[test]
+fn rotate_cursor_arc_meets_both_arrow_heads() {
+    let pixels = rotate_cursor_pixels(32);
+
+    for at in [(8, 15), (23, 15)] {
+        let [red, _, _, alpha] = pixel(&pixels, 32, at);
+        assert!(red < 60 && alpha > 200, "at {at:?}");
+    }
+}
