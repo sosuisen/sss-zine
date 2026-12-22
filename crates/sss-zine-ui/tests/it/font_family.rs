@@ -1255,7 +1255,7 @@ fn row_area(runner: &TestingRunner, name: &str) -> Area {
         .area
 }
 
-// 30個のフォントの一覧をキーで開き、↓で一覧の下の端より先へ進んだあと、↑で一覧の中に見えている行へ戻っても、一覧はスクロールしない。↑で一覧の上の端より先の行へ進むと、一覧がスクロールし、その行は一覧の中に見える。
+// 30個のフォントの一覧をキーで開き、↓で一覧の下の端より先へ進むと、一覧は、フォーカスのある行の下の端が一覧の下の端に来るまでだけスクロールする。↑で一覧の中に見えている行へ戻っても、一覧はスクロールしない。最後のフォントから↑で一覧の上の端より先へ進むと、フォーカスのある行の上の端が一覧の上の端に来るまでだけスクロールする。
 #[test]
 fn font_list_scrolls_only_when_the_focused_row_leaves_it() {
     let dir = TempDir::new().unwrap();
@@ -1263,23 +1263,33 @@ fn font_list_scrolls_only_when_the_focused_row_leaves_it() {
     add_sample_text(&mut runner);
     focus_the_menu_with_keys(&mut runner);
     keyboard::press(&mut runner, Key::Named(NamedKey::Enter));
-    press_down(&mut runner, 19);
-    let bottom = row_area(&runner, "Sample 19");
+    let list = box_area(&runner);
 
+    press_down(&mut runner, 19);
+    let focused = keyboard::focused_area(&mut runner).unwrap();
+    assert!(
+        (focused.bottom() - list.bottom()).abs() < 1.,
+        "{focused:?} {list:?}"
+    );
+    let bottom = row_area(&runner, "Sample 19");
     keyboard::press(&mut runner, Key::Named(NamedKey::ArrowUp));
     assert_eq!(row_area(&runner, "Sample 19"), bottom);
-    for _ in 0..15 {
+    keyboard::press(&mut runner, Key::Named(NamedKey::Escape));
+    focus_the_menu_with_keys(&mut runner);
+    keyboard::press(&mut runner, Key::Named(NamedKey::Enter));
+    keyboard::press(&mut runner, Key::Named(NamedKey::ArrowUp));
+    keyboard::press(&mut runner, Key::Named(NamedKey::ArrowUp));
+    for _ in 0..14 {
         keyboard::press(&mut runner, Key::Named(NamedKey::ArrowUp));
     }
 
     assert!(keyboard::is_focused_on(
         &mut runner,
         AccessibilityRole::ListBoxOption,
-        "Sample 03"
+        "Sample 16"
     ));
-    let list = box_area(&runner);
     let row = keyboard::focused_area(&mut runner).unwrap();
-    assert!(contains(list, row), "{row:?} {list:?}");
+    assert!((row.top - list.top).abs() < 1., "{row:?} {list:?}");
 }
 
 // マウスで開いたフォントの一覧の外で、書式のダイアログの「フォント」の文字を押すと、一覧が閉じ、フォーカスは選択されているテキストオブジェクトに戻る。その後に打った文字は、テキストオブジェクトの文字に足される。
