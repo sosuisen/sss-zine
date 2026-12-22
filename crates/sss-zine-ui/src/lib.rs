@@ -62,6 +62,7 @@ mod text_target;
 mod theme;
 mod toolbar;
 mod window_frame;
+mod window_title;
 
 use color_picker::{ColorHistory, is_save_key};
 use freya::{i18n::t, prelude::*};
@@ -107,6 +108,7 @@ pub use sss_zine_render::{bitmap_draws, direct_paints, svg_reads};
 use startup_dialog::StartupDialog;
 use theme::{BACKDROP, app_theme, colors};
 pub use window_frame::WindowFrame;
+pub use window_title::WindowTitle;
 
 /// The smallest size of the window, in logical pixels: the width, then the height.
 ///
@@ -174,6 +176,7 @@ pub fn root(
     provide_color_history(store, dispatcher);
     provide_focus_keepers();
     window_frame::use_kept_window_size(store, dispatcher);
+    window_title::use_window_title(store);
     use_hook(|| close_guard.guard_close(move || close_requested(store, dispatcher)));
     let screen = Screen {
         store,
