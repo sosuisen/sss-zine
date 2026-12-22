@@ -1,5 +1,5 @@
 use sss_zine_document::{DrawingObject, Frame, Object};
-use sss_zine_render::{Resources, bitmap_pixels, render_sheet_png};
+use sss_zine_render::{Resources, bitmap_pixels, render_sheet_png, svg_reads};
 
 use super::support::{BLUE, GREEN, Picture, RED, WHITE, assert_color, drawing_object, sheet_of};
 
@@ -231,27 +231,31 @@ fn png_export_draws_only_the_part_of_a_drawing_on_the_sheet() {
     assert_eq!(png.get_pixel(75, 50).0, WHITE);
 }
 
-fn heavy_stripes() -> String {
-    let rects: String = (0..40)
+fn heavy_checks() -> String {
+    let rects: String = (0..400)
         .map(|index| {
-            let color = if index % 2 == 0 { "red" } else { "blue" };
-            format!(r#"<rect x="{index}" width="1" height="40" fill="{color}"/>"#)
+            let (x, y) = (index % 20, index / 20);
+            let color = if (x + y) % 2 == 0 { "red" } else { "blue" };
+            format!(r#"<rect x="{x}" y="{y}" width="1" height="1" fill="{color}"/>"#)
         })
         .collect();
-    svg(40, 40, &format!("{rects}{}", "<g/>".repeat(500)))
+    svg(20, 20, &format!("{rects}{}", "<g/>".repeat(500)))
 }
 
-// 台紙よりずっと大きな描画オブジェクトのPNGの絵は、台紙の上の部分だけを描いても、絵全体を描いて重ねたときと同じになる。台紙の端の画素も同じである。台紙の4倍の幅の枠では、ビットマップは縮めて描かれ、引き伸ばして重ねられる。
+// 台紙よりずっと大きな描画オブジェクトのPNGの絵は、台紙の上の部分だけを描いても、絵全体を描いて重ねたときと同じになる。台紙の端の画素も同じである。台紙の4倍の幅の枠では、ビットマップは4分の1に縮めて描かれ、台紙の上の25px四方の部分に、端をなめらかにつなぐための1pxずつを足した大きさになる。
 #[test]
 fn png_of_a_drawing_much_larger_than_the_sheet_is_the_same_as_the_whole_picture() {
-    for frame in [
-        Frame::whole(-200, -200, 400, 400),
-        Frame::whole(-130, -170, 400, 400),
+    for (frame, part) in [
+        (Frame::whole(-200, -200, 400, 400), 27 * 27),
+        (Frame::whole(-130, -170, 400, 400), 28 * 28),
     ] {
-        let sheet = sheet_of(100, 100, vec![drawing_object(1, frame, &heavy_stripes())]);
+        let sheet = sheet_of(100, 100, vec![drawing_object(1, frame, &heavy_checks())]);
         let mut whole = Picture::of_sheet(&sheet, 1.);
+        let before = bitmap_pixels();
 
         let rendered = render_sheet_png(&sheet, 1.).unwrap();
+
+        assert_eq!(bitmap_pixels() - before, part, "{frame:?}");
 
         let png = image::load_from_memory(rendered.png()).unwrap().to_rgb8();
         let differing: Vec<(u32, u32)> = png
@@ -261,4 +265,25 @@ fn png_of_a_drawing_much_larger_than_the_sheet_is_the_same_as_the_whole_picture(
             .collect();
         assert_eq!(differing, [], "{frame:?}");
     }
+}
+
+// 同じSVGの文字列から作り直した描画オブジェクトは、SVGを読み直さない。保存したファイルを開き直したときのように、SVGの文字列を共有していなくても、中身が同じなら、前に読んだ絵を使う。
+#[test]
+fn drawing_made_again_from_the_same_svg_is_not_read_again() {
+    let resources = Resources::with_system_fonts();
+    let frame = Frame::whole(0, 0, 40, 40);
+    resources.prepare(&sheet_of(
+        40,
+        40,
+        vec![drawing_object(1, frame, &two_colors())],
+    ));
+    let reads = svg_reads();
+
+    resources.prepare(&sheet_of(
+        40,
+        40,
+        vec![drawing_object(1, frame, &two_colors())],
+    ));
+
+    assert_eq!(svg_reads(), reads);
 }
