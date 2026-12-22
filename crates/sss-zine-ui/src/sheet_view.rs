@@ -8,7 +8,7 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_document::{DrawingObject, Object, ObjectId, Sheet, SheetSize};
 
 use crate::{
-    Clock, FileDialogs, FontFamilies, NewSheet, OpenMenus,
+    Clock, FileDialogs, FontFamilies, NewSheet, OpenMenus, RotateCursor,
     app_dialogs::AppDialogs,
     background_image_dialog::BackgroundImageDialog,
     confirm_leave_dialog::ConfirmLeaveDialog,
@@ -75,6 +75,7 @@ impl Component for SheetView {
         let sheet_origin = use_state(|| None::<(f32, f32)>);
         let handles = use_hook(ImageHandles::new);
         let drag = use_state(|| None::<Drag>);
+        let rotate_cursor = use_state(RotateCursor::provided);
         let panel_drag = use_state(|| None::<PanelDrag>);
         let is_settings = self.is_settings;
         let panel = use_panel_state(panel_drag, self.clock, is_settings, self.options);
@@ -108,6 +109,7 @@ impl Component for SheetView {
             moves,
             is_file_over: panel.is_file_over,
             drag,
+            rotate_cursor,
             panel_drag,
             display_scale,
             editing,
@@ -406,6 +408,7 @@ struct SheetViewState {
     moves: ViewMoves,
     is_file_over: State<bool>,
     drag: State<Option<Drag>>,
+    rotate_cursor: State<Option<RotateCursor>>,
     panel_drag: State<Option<PanelDrag>>,
     display_scale: State<f64>,
     editing: TextEditing,
@@ -1172,6 +1175,11 @@ fn selection_marks(view: SheetViewState, model: &Model, sheet: &Sheet, scale: f3
         object_layer(bottom + ResizeHandle::ALL.len()),
     )
     .on_pointer_down(move |event: Event<PointerEventData>| view.on_rotate_down(&event))
+    .on_pointer_enter(move |_: Event<PointerEventData>| {
+        if let Some(rotate_cursor) = view.rotate_cursor.peek().as_ref() {
+            rotate_cursor.show();
+        }
+    })
     .into_element();
     std::iter::once(line)
         .chain(resize_handles(view, object, scale, bottom + 1))
