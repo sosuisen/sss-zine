@@ -1,5 +1,6 @@
 //! The integration tests of the drawing on a Skia canvas.
 
+mod cursor;
 mod drawings;
 mod graphemes;
 mod hard_breaks;
