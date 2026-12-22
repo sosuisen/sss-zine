@@ -1,11 +1,15 @@
 use freya::prelude::*;
 use freya_testing::prelude::*;
+use sss_zine_ui::{AppExit, MenuBar, MenuCommand};
+use std::path::{Path, PathBuf};
 use tempfile::TempDir;
 
 use super::format_dialog::drag;
 use super::format_spacing::input;
 use super::keyboard;
 use super::language::{in_each_language, tr};
+use super::leaving::press_discard;
+use super::modal_focus::focus_like_a_window;
 use super::object_opacity::{
     BACK, Kind, LOWER, UPPER, assert_near_color, file_with_look, opened, sheet_colors,
 };
@@ -13,10 +17,11 @@ use super::object_panel::panel_area;
 use super::opacity_field::line_texts;
 use super::saving::FakeDialog;
 use super::selection::click_item;
+use super::sheet_view::show_sheet_with_menu_bar;
 use super::sheet_view::{Area, area_of, assert_near, label_area, painted_color};
 use super::text::click;
 use super::typing::{shown_texts, type_characters};
-use super::waiting::settle;
+use super::waiting::{focused_role, settle};
 
 const OPACITY: &str = "不透明度";
 const NAMES: [&str; 3] = ["通常", "乗算", "スクリーン"];
@@ -637,5 +642,67 @@ fn blend_list_left_from_the_menu_by_tab_stays_closed_after_coming_back() {
     keyboard::press(&mut runner, Key::Named(NamedKey::Tab));
     keyboard::shift_tab_to(&mut runner, AccessibilityRole::ComboBox, "通常");
 
+    assert!(rows(&runner).is_empty());
+}
+
+struct WithMenuBar {
+    runner: TestingRunner,
+    menu_bar: MenuBar,
+    dialog: FakeDialog,
+    file: PathBuf,
+}
+
+fn image_opened_by_the_menu_bar(dir: &TempDir) -> WithMenuBar {
+    let file = file_with_look(dir.path(), Kind::Image, r#""blend": "multiply""#);
+    let dialog = FakeDialog::default();
+    let menu_bar = MenuBar::new();
+    let mut runner = show_sheet_with_menu_bar(
+        dir.path(),
+        dialog.dialogs(),
+        AppExit::new(|| ()),
+        menu_bar.clone(),
+    );
+    open_by_the_menu_bar(&mut runner, (&menu_bar, &dialog), &file);
+    press_discard(&mut runner);
+    settle(&mut runner);
+    click_item(&mut runner, 0);
+    WithMenuBar {
+        runner,
+        menu_bar,
+        dialog,
+        file,
+    }
+}
+
+fn open_by_the_menu_bar(
+    runner: &mut TestingRunner,
+    (menu_bar, dialog): (&MenuBar, &FakeDialog),
+    file: &Path,
+) {
+    dialog.open(Some(file.to_path_buf()));
+    menu_bar.press(MenuCommand::Open);
+    settle(runner);
+}
+
+// 合成方法の一覧を開いている間に、メニューバーの「開く...」でファイルを開き直して、選択が外れると、一覧は閉じる。オブジェクトを選択し直しても、フォーカスは合成方法のメニューへ移らず、一覧は閉じたままである。
+#[test]
+fn blend_list_closes_for_good_when_the_selection_goes_away_without_a_press() {
+    let dir = TempDir::new().unwrap();
+    let WithMenuBar {
+        mut runner,
+        menu_bar,
+        dialog,
+        file,
+    } = image_opened_by_the_menu_bar(&dir);
+    focus_like_a_window(&runner);
+    open_menu(&mut runner);
+    assert_eq!(rows(&runner).len(), 3);
+
+    open_by_the_menu_bar(&mut runner, (&menu_bar, &dialog), &file);
+    assert!(rows(&runner).is_empty());
+    click_item(&mut runner, 0);
+    settle(&mut runner);
+
+    assert_ne!(focused_role(&mut runner), Some(AccessibilityRole::ComboBox));
     assert!(rows(&runner).is_empty());
 }
