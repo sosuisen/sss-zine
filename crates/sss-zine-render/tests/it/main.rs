@@ -8,6 +8,7 @@ mod horizontal_editing;
 mod images;
 mod justify;
 mod look;
+mod measuring;
 mod oikomi;
 mod png;
 mod sheet;

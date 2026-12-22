@@ -40,11 +40,11 @@ const FRAME: Frame = Frame {
 const LEFT_HALF_RED: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 10 10" preserveAspectRatio="xMidYMid meet"><rect width="5" height="10" fill="#ff0000"/></svg>"##;
 
 #[derive(Clone, Copy)]
-struct Frame {
-    x: u32,
-    y: u32,
-    width: u32,
-    height: u32,
+pub(super) struct Frame {
+    pub(super) x: u32,
+    pub(super) y: u32,
+    pub(super) width: u32,
+    pub(super) height: u32,
 }
 
 impl Frame {
@@ -64,7 +64,7 @@ fn file_with_a_drawing(dir: &Path, sheet: (u32, u32), frame: Frame, svg: &str) -
     file_with_drawings(dir, sheet, &[(frame, svg)])
 }
 
-fn file_with_drawings(
+pub(super) fn file_with_drawings(
     dir: &Path,
     (sheet_width, sheet_height): (u32, u32),
     drawings: &[(Frame, &str)],
