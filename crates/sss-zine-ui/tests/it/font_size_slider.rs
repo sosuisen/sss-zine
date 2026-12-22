@@ -358,3 +358,29 @@ fn slider_thumb_is_a_filled_circle_drawn_over_the_bar() {
 
     assert_eq!(color, [240, 240, 240]);
 }
+
+fn slider_box(runner: &TestingRunner) -> Option<Area> {
+    runner.find(|node, element| {
+        (element.accessibility().builder.role() == AccessibilityRole::ListBox)
+            .then(|| area_of(&node))
+    })
+}
+
+// 開いたスライダーの枠は、枠線を含めて20pxの高さで、入力欄の2px下にある。つまみは10pxの丸で、真ん中から上へ6px離れた所には、つまみの色がない。
+#[test]
+fn open_slider_is_a_compact_box_with_a_small_thumb() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = sample_text(&dir);
+    replace_field_text(&mut runner, "50");
+    let field = font_size_fields(&runner)[0].area;
+    press_slider_button(&mut runner);
+    let inner = slider_box(&runner).expect("missing the box of the slider");
+    let strip = slider(&runner).expect("missing the font size slider");
+
+    assert!((inner.height + 2. - 20.).abs() < 0.5, "{inner:?}");
+    let gap = inner.top - 1. - field.bottom();
+    assert!((gap - 2.).abs() < 0.5, "{gap} {field:?} {inner:?}");
+    let x = strip.left + 10. + 49. / 99. * (strip.width - 20.);
+    let above = painted_color(&mut runner, (x, strip.center().1 - 6.));
+    assert_ne!(above, [240, 240, 240]);
+}
