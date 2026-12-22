@@ -1674,9 +1674,9 @@ fn fitted(width: u32, height: u32, sheet: SheetSize) -> (u32, u32) {
     let (width, height) = (u64::from(width), u64::from(height));
     let (limit_width, limit_height) = (u64::from(limit_width), u64::from(limit_height));
     let (fitted_width, fitted_height) = if width * limit_height >= height * limit_width {
-        (limit_width, height * limit_width / width)
+        (limit_width, (height * limit_width + width / 2) / width)
     } else {
-        (width * limit_height / height, limit_height)
+        ((width * limit_height + height / 2) / height, limit_height)
     };
     (fitted_width.max(1) as u32, fitted_height.max(1) as u32)
 }
