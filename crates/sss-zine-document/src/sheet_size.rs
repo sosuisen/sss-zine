@@ -63,6 +63,31 @@ impl SheetSize {
     pub fn height(&self) -> u32 {
         self.height
     }
+
+    /// Returns the largest width and height that keep the ratio of an image and fit inside the
+    /// sheet.
+    ///
+    /// `width` and `height` are the size of the image in pixels. A small image is enlarged.
+    /// A side that is not a whole number is rounded to the nearest whole number, and a half is
+    /// rounded up. A side is at least 1px.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `width` or `height` is 0.
+    pub fn fitted(&self, width: u32, height: u32) -> (u32, u32) {
+        let (width, height) = (u64::from(width), u64::from(height));
+        let (sheet_width, sheet_height) = (u64::from(self.width), u64::from(self.height));
+        let (fitted_width, fitted_height) = if width * sheet_height >= height * sheet_width {
+            (sheet_width, divided(height * sheet_width, width))
+        } else {
+            (divided(width * sheet_height, height), sheet_height)
+        };
+        (fitted_width.max(1) as u32, fitted_height.max(1) as u32)
+    }
+}
+
+fn divided(numerator: u64, denominator: u64) -> u64 {
+    (numerator + denominator / 2) / denominator
 }
 
 fn parse_side(text: &str) -> Result<u32, SheetSizeError> {

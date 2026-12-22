@@ -524,16 +524,24 @@ fn scaled_down_image_dropped_outside_the_sheet_is_placed_at_the_center() {
     assert_eq!((image.x(), image.y()), (400., 0.));
 }
 
-// 縮小した辺の小数は、切り捨てられる。3000px×1001pxの画像は、333.67pxではなく、1000px×333pxになる。
+// 縮小した辺の小数は、四捨五入される。1000px×800pxの台紙で、333.67pxは334pxに、ちょうど半分の400.5pxは401pxになり、半分に少し足りない500.4998pxは500pxになる。幅に合わせた画像の高さも、高さに合わせた画像の幅も、同じである。
 #[test]
-fn fraction_of_the_scaled_side_is_rounded_down() {
-    let mut model = model_with_sheet();
-    let file = png("odd.png", 3000, 1001);
+fn fraction_of_the_scaled_side_is_rounded_to_the_nearest_integer() {
+    for (size, expected) in [
+        ((3000, 1001), (1000., 334.)),
+        ((2000, 801), (1000., 401.)),
+        ((3001, 1502), (1000., 500.)),
+        ((801, 1600), (401., 800.)),
+        ((1502, 2001), (600., 800.)),
+    ] {
+        let mut model = model_with_sheet();
+        let file = png("odd.png", size.0, size.1);
 
-    drop_at(&mut model, &file, 500., 400.);
+        drop_at(&mut model, &file, 500., 400.);
 
-    let image = &images_of(&model)[0];
-    assert_eq!((image.width(), image.height()), (1000., 333.));
+        let image = &images_of(&model)[0];
+        assert_eq!((image.width(), image.height()), expected, "{size:?}");
+    }
 }
 
 // 先頭が置ける形式（PNG、JPEG、BMP、GIF、WebP）でないファイルは、全体を読まない。エフェクトは返らず、何も追加されず、選択も変わらない。TIFF、テキスト、空のファイル、読めなかったファイルで確かめる。

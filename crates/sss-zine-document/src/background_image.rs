@@ -112,7 +112,7 @@ impl BackgroundImage {
     pub fn frame(&self, sheet: SheetSize) -> BackgroundFrame {
         let (width, height) = match self.placement {
             BackgroundPlacement::Actual => (self.pixel_width, self.pixel_height),
-            BackgroundPlacement::Fit => self.fitted(sheet),
+            BackgroundPlacement::Fit => sheet.fitted(self.pixel_width, self.pixel_height),
         };
         BackgroundFrame {
             x: centered(sheet.width(), width),
@@ -121,21 +121,6 @@ impl BackgroundImage {
             height,
         }
     }
-
-    fn fitted(&self, sheet: SheetSize) -> (u32, u32) {
-        let (width, height) = (u64::from(self.pixel_width), u64::from(self.pixel_height));
-        let (sheet_width, sheet_height) = (u64::from(sheet.width()), u64::from(sheet.height()));
-        let (fitted_width, fitted_height) = if width * sheet_height >= height * sheet_width {
-            (sheet_width, divided(height * sheet_width, width))
-        } else {
-            (divided(width * sheet_height, height), sheet_height)
-        };
-        (fitted_width.max(1) as u32, fitted_height.max(1) as u32)
-    }
-}
-
-fn divided(numerator: u64, denominator: u64) -> u64 {
-    (numerator + denominator / 2) / denominator
 }
 
 fn centered(sheet: u32, image: u32) -> i32 {
