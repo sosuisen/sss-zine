@@ -20,7 +20,7 @@ fn buttons_named(runner: &TestingRunner, name: &str) -> Vec<Area> {
     buttons
 }
 
-fn item_list(runner: &TestingRunner) -> Area {
+pub(super) fn item_list(runner: &TestingRunner) -> Area {
     let panel = panel_area(runner);
     runner
         .find_many(|node, element| {
@@ -46,7 +46,7 @@ fn show_texts_in(dir: &TempDir, window_height: f32, count: usize) -> TestingRunn
     runner
 }
 
-fn show_overflowing_list(dir: &TempDir) -> TestingRunner {
+pub(super) fn show_overflowing_list(dir: &TempDir) -> TestingRunner {
     let runner = show_texts(dir, 20);
     let list = item_list(&runner);
     let last = items(&runner).last().unwrap().area;

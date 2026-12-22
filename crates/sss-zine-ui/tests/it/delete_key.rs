@@ -8,6 +8,7 @@ use super::drawing_menu::role_areas;
 use super::drawing_options::{reveal, with_drawing};
 use super::format_dialog::TITLE;
 use super::format_spacing::input;
+use super::item_buttons::{item_list, show_overflowing_list};
 use super::modal_focus::focus_like_a_window;
 use super::mouse::assert_frame_moved;
 use super::object_opacity::{KINDS, Kind, file_with_look, opened};
@@ -523,9 +524,9 @@ fn delete_key_does_nothing_while_a_color_panel_is_open() {
     assert!(items(&runner).is_empty());
 }
 
-// 色を選ぶパネルの四角形を押している間は、Deleteは何もしない。
+// 色を選ぶパネルが開いている間は、パネルの四角形を押していても、Deleteは何もしない。
 #[test]
-fn delete_key_does_nothing_while_the_color_square_is_held() {
+fn delete_key_does_nothing_while_the_square_of_an_open_color_panel_is_held() {
     let dir = TempDir::new().unwrap();
     let mut runner = text_with_the_format_dialog(&dir);
     open_text_color_panel(&mut runner);
@@ -551,6 +552,30 @@ fn delete_key_does_nothing_while_a_scroll_thumb_is_held() {
     release(&mut runner, thumb);
     press_delete(&mut runner);
     assert!(items(&runner).is_empty());
+}
+
+// 一覧があふれているオブジェクトパネルで、一覧のスクロールバーのつまみをドラッグして離したあとも、Deleteでオブジェクトを消せる。
+#[test]
+fn delete_key_removes_the_object_after_the_thumb_of_the_list_is_dragged() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_overflowing_list(&dir);
+    drop_red_image(&mut runner, &dir);
+    let count = items(&runner).len();
+    let list = item_list(&runner);
+    let first = items(&runner)[0].area.top;
+    let from = (list.right() - 4., list.top + 6.);
+    let to = (from.0, list.center().1);
+    runner.move_cursor(point(from));
+    runner.sync_and_update();
+    hold(&mut runner, from);
+    runner.move_cursor(point(to));
+    settle(&mut runner);
+    release(&mut runner, to);
+    assert!(items(&runner)[0].area.top < first);
+
+    press_delete(&mut runner);
+
+    assert_eq!(items(&runner).len(), count - 1);
 }
 
 // スペースキーを押して台紙を動かしている間は、Deleteは何もしない。ボタンを離すと、また消せる。
