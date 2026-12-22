@@ -263,9 +263,6 @@ impl Dropdown {
         let (mut open, mut opened_by) = (self.open, self.opened_by);
         opened_by.set(by);
         open.set(true);
-        if let Some(Scroll { mut controller, .. }) = self.scroll {
-            controller.stop();
-        }
         self.move_to(Some(self.chosen.unwrap_or(0)));
     }
 
@@ -301,6 +298,7 @@ impl Dropdown {
             viewport,
         }) = self.scroll
         {
+            controller.stop();
             let top = index as f32 * row_height;
             let shown = -controller.position().y;
             if top < shown {
