@@ -139,23 +139,18 @@ impl Component for SliderStrip {
         let (range, value) = (self.range, self.value);
         let length = (area.read().width() - 2. * INSET).max(0.);
         let at = range.share(value) * length;
-        let track = rect()
-            .position(
-                Position::new_absolute()
-                    .left(INSET)
-                    .top((SLIDER_HEIGHT - TRACK_HEIGHT) / 2.),
-            )
-            .width(Size::px(length))
-            .height(Size::px(TRACK_HEIGHT))
-            .corner_radius(TRACK_HEIGHT / 2.)
-            .background(colors.border)
-            .child(
-                rect()
-                    .width(Size::px(at))
-                    .height(Size::fill())
-                    .corner_radius(TRACK_HEIGHT / 2.)
-                    .background(colors.active),
-            );
+        let bar = |width: f32, color: Color| {
+            rect()
+                .position(
+                    Position::new_absolute()
+                        .left(INSET)
+                        .top((SLIDER_HEIGHT - TRACK_HEIGHT) / 2.),
+                )
+                .width(Size::px(width))
+                .height(Size::px(TRACK_HEIGHT))
+                .corner_radius(TRACK_HEIGHT / 2.)
+                .background(color)
+        };
         let keyed = self.on_slide.clone();
         let on_slide = self.on_slide.clone();
         let slide_to = move |x: f64| {
@@ -205,7 +200,8 @@ impl Component for SliderStrip {
                     }
                 })
                 .on_global_pointer_up(move |_| dragging.set_if_modified(false))
-                .child(track)
+                .child(bar(length, colors.border))
+                .child(bar(at, colors.active))
                 .child(thumb),
             move |key: &Key| {
                 let Some(moved) = range.moved(value, key) else {

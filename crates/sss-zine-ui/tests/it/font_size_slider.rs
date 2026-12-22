@@ -343,7 +343,7 @@ fn open_slider_closes_when_a_modal_dialog_is_shown() {
     assert!(slider(&runner).is_none());
 }
 
-// スライダーのつまみは、白い塗りの丸で、バーの上に描かれる。つまみの真ん中には、バーの色が透けない。
+// スライダーのつまみは、白い塗りの丸で、バーの上に描かれる。つまみの真ん中と、その左右3pxには、バーの色が透けない。
 #[test]
 fn slider_thumb_is_a_filled_circle_drawn_over_the_bar() {
     let dir = TempDir::new().unwrap();
@@ -354,9 +354,9 @@ fn slider_thumb_is_a_filled_circle_drawn_over_the_bar() {
 
     let share = 49. / 99.;
     let x = strip.left + 10. + share * (strip.width - 20.);
-    let color = painted_color(&mut runner, (x, strip.center().1));
+    let colors = [-3., 0., 3.].map(|dx| painted_color(&mut runner, (x + dx, strip.center().1)));
 
-    assert_eq!(color, [240, 240, 240]);
+    assert_eq!(colors, [[240, 240, 240]; 3]);
 }
 
 fn slider_box(runner: &TestingRunner) -> Option<Area> {
