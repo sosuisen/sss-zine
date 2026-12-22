@@ -10,6 +10,8 @@ use super::images::{ImageFile, file, model_with_sheet, png};
 const NAVY_SETTINGS: &str =
     r##"{"sheet_width": 300, "sheet_height": 200, "background": "#000080"}"##;
 
+type Operation = (&'static str, fn(&mut Model));
+
 fn drop_files(model: &mut Model, files: &[ImageFile]) -> Vec<Effect> {
     let bytes_of = |path: &PathBuf| {
         let file = files.iter().find(|file| &file.path == path).unwrap();
@@ -214,7 +216,7 @@ fn only_a_dropped_image_larger_than_a_sheet_is_told_as_too_large() {
 // 大きすぎて台紙にできなかったことは、「開く」を押すと忘れられる。台紙ができたときも忘れられる。台紙は、サイズを選んでも、画像をドロップしてもできる。
 #[test]
 fn too_large_dropped_image_is_forgotten_at_the_next_operation() {
-    let operations: [(&str, fn(&mut Model)); 3] = [
+    let operations: [Operation; 3] = [
         ("open", |model| {
             model.handle(Event::OpenPressed);
         }),

@@ -176,7 +176,8 @@ pub enum Event {
     /// A PNG, JPEG, BMP, GIF or WebP file is added to the sheet as an image, and the image is selected.
     /// Without a sheet, the image becomes the background image of a new white sheet of its pixel
     /// size. The size and the color for the next new sheet stay as they were. An image larger
-    /// than a sheet does nothing.
+    /// than a sheet makes no sheet, and
+    /// [`Model::is_dropped_image_too_large`](crate::Model::is_dropped_image_too_large) tells it.
     /// A file that is not PNG, JPEG, BMP, GIF or WebP, and a file that could not be read, do nothing.
     FileRead {
         /// The file.

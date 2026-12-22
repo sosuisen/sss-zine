@@ -102,6 +102,7 @@ save-failed = Could not save
 export-failed = Could not export.
 untitled-save = Untitled.zine
 untitled-export = Untitled.png
+dropped-image-too-large = The image is too large to be a sheet. Each side can be { $max }px at most.
 open-failed = The file could not be opened.
 open-failed-newer-version = A newer version of sss-zine saved this file. Update sss-zine.
 open = Open

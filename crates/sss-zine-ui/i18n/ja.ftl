@@ -102,6 +102,7 @@ save-failed = 保存できませんでした
 export-failed = 書き出せませんでした。
 untitled-save = 無題.zine
 untitled-export = 無題.png
+dropped-image-too-large = 画像が大きすぎるため、台紙にできません（一辺は{ $max }pxまで）。
 open-failed = ファイルを開けませんでした。
 open-failed-newer-version = 新しい版のsss-zineで保存されたファイルです。sss-zineを新しくしてください。
 open = 開く

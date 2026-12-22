@@ -96,6 +96,7 @@ pub struct Model {
     pending_leave: Option<PendingLeave>,
     has_export_failed: bool,
     open_failure: Option<OpenFailure>,
+    is_dropped_image_too_large: bool,
     font_families: Option<Vec<String>>,
     missing_fonts: Vec<String>,
     awaited_background_image: Option<BackgroundImageSource>,
@@ -164,6 +165,7 @@ impl Model {
             pending_leave: None,
             has_export_failed: false,
             open_failure: None,
+            is_dropped_image_too_large: false,
             font_families: None,
             missing_fonts: Vec::new(),
             awaited_background_image: None,
@@ -461,7 +463,7 @@ impl Model {
     /// It is `true` from an image with a side over [`SheetSize::MAX_SIDE`] until the next thing
     /// that the artist does.
     pub fn is_dropped_image_too_large(&self) -> bool {
-        false
+        self.is_dropped_image_too_large
     }
 
     /// Returns the names of the font families of the text objects in the last opened save file
@@ -601,6 +603,7 @@ impl Model {
         self.has_save_failed = false;
         self.has_export_failed = false;
         self.open_failure = None;
+        self.is_dropped_image_too_large = false;
         self.has_background_image_failed = false;
         self.add_drawing_failure = None;
         self.has_drawing_functions_folder_failed = false;
@@ -1063,6 +1066,11 @@ impl Model {
     }
 
     fn use_dropped_file(&mut self, path: PathBuf, at: Option<(f32, f32)>, bytes: Option<Vec<u8>>) {
+        if self.sheet.is_none() && bytes.as_deref().is_some_and(is_larger_than_a_sheet) {
+            self.artist_acted();
+            self.is_dropped_image_too_large = true;
+            return;
+        }
         let Some(image) = bytes.as_deref().and_then(DecodedImage::decode) else {
             return;
         };
@@ -1074,9 +1082,9 @@ impl Model {
     }
 
     fn create_sheet_from(&mut self, image: BackgroundImage) {
-        let Some(size) = image.sheet_size() else {
-            return;
-        };
+        let size = image
+            .sheet_size()
+            .expect("contract: an image larger than a sheet does not come here");
         self.sheet = Some(Sheet::new(size, Vec::new(), RgbColor::WHITE, Some(image)));
         self.artist_acted();
     }
@@ -1382,6 +1390,11 @@ fn place(view: f32, shown: f32, requested: Option<f32>) -> f32 {
     requested
         .unwrap_or(centered)
         .clamp(VISIBLE_SHEET_EDGE - shown, view - VISIBLE_SHEET_EDGE)
+}
+
+fn is_larger_than_a_sheet(bytes: &[u8]) -> bool {
+    DecodedImage::stored_size(bytes)
+        .is_some_and(|(width, height)| width.max(height) > SheetSize::MAX_SIDE)
 }
 
 fn file_head_read(path: PathBuf, at: Option<(f32, f32)>, head: Option<&[u8]>) -> Vec<Effect> {
