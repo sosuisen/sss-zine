@@ -1,6 +1,7 @@
 use std::ops::Range;
 
 use sss_zine_document::TextAlign;
+use unicode_segmentation::UnicodeSegmentation;
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Unit {
@@ -39,13 +40,15 @@ impl Unit {
         (extent, is_space): (f32, bool),
         blank: Option<(Blank, f32)>,
     ) -> Self {
-        let last_shown = earlier
-            .chars()
+        let mut characters = earlier
+            .graphemes(true)
             .rev()
+            .filter_map(|character| character.chars().next());
+        let last_shown = characters
+            .clone()
             .find(|character| !character.is_whitespace());
-        let mut earlier = earlier.chars().rev();
-        let previous = earlier.next();
-        let before = earlier.next();
+        let previous = characters.next();
+        let before = characters.next();
         let neighbors = previous.zip(next);
         let breaks_before = neighbors
             .is_some_and(|(previous, next)| breaks_between(before, last_shown, previous, next));
@@ -307,7 +310,7 @@ fn held_run_end(units: &[Unit], from: usize) -> (usize, usize) {
     loop {
         shown = units[shown..]
             .iter()
-            .position(|unit| !unit.sticks_before)
+            .position(|unit| !unit.sticks_before && !unit.is_joined)
             .map_or(units.len(), |length| shown + length);
         let end = units[shown..]
             .iter()

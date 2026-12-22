@@ -83,7 +83,7 @@ impl TextSpec {
                 Slant::Upright
             },
         ));
-        if self.letter_spacing > 0. {
+        if self.letter_spacing != 0. {
             style.add_font_feature("liga", 0);
         }
         style

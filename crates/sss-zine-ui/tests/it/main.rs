@@ -55,6 +55,7 @@ mod measuring;
 mod menu_bar;
 mod menu_corners;
 mod missing_font_dialog;
+mod modal_focus;
 mod modal_input;
 mod mouse;
 mod object_blend;

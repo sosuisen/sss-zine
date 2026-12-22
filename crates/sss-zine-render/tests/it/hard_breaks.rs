@@ -23,14 +23,14 @@ fn lines_and_boxes(object: &TextObject) -> (Vec<Ends>, Vec<Edges>) {
     )
 }
 
-// 行区切り（U+2028）、段落区切り（U+2029）、垂直タブ、改ページ、復帰（CR）は、改行（LF）と同じに、行を分ける。次の行の字は、行の頭から並び、前の行の字に重ならない。区切りの字は、箱を持たない。
+// 行区切り（U+2028）、段落区切り（U+2029）、垂直タブ、改ページ、復帰（CR）、次行（NEL、U+0085）は、改行（LF）と同じに、行を分ける。次の行の字は、行の頭から並び、前の行の字に重ならない。区切りの字は、箱を持たない。
 #[test]
 fn every_line_break_character_starts_a_new_line() {
     let (expected_lines, expected_boxes) =
         lines_and_boxes(&text_of(WritingMode::HorizontalTb, "あ\nい"));
     assert_eq!(expected_lines, [(0, 1), (2, 3)]);
 
-    for separator in ['\u{2028}', '\u{2029}', '\u{b}', '\u{c}', '\r'] {
+    for separator in ['\u{2028}', '\u{2029}', '\u{b}', '\u{c}', '\r', '\u{85}'] {
         let text = format!("あ{separator}い");
         let (lines, boxes) = lines_and_boxes(&text_of(WritingMode::HorizontalTb, &text));
 
@@ -46,7 +46,7 @@ fn every_line_break_character_starts_a_new_column() {
         lines_and_boxes(&text_of(WritingMode::VerticalRl, "あ\nい"));
     assert_eq!(expected_lines, [(0, 1), (2, 3)]);
 
-    for separator in ['\u{2028}', '\u{2029}', '\u{b}', '\u{c}', '\r'] {
+    for separator in ['\u{2028}', '\u{2029}', '\u{b}', '\u{c}', '\r', '\u{85}'] {
         let text = format!("あ{separator}い");
         let (lines, boxes) = lines_and_boxes(&text_of(WritingMode::VerticalRl, &text));
 
