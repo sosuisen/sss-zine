@@ -563,3 +563,22 @@ fn cancelled_file_dialog_keeps_the_focus_of_the_settings_dialog() {
     click_label(&mut runner, "閉じる");
     assert!(!has_label(&runner, SHEET_SETTINGS));
 }
+
+// 台紙サイズのダイアログで規定値の一覧を開いたまま、その上に保存を確かめるダイアログが出ると、一覧は閉じ、台紙サイズのダイアログは残る。
+#[test]
+fn preset_list_closes_when_the_save_question_appears_over_the_size_dialog() {
+    let dir = TempDir::new().unwrap();
+    let menu_bar = MenuBar::new();
+    let mut runner = with_menu_bar(&dir, &FakeDialog::default(), &menu_bar);
+    press_menu(&mut runner, &menu_bar, MenuCommand::New);
+    press_discard(&mut runner);
+    settle(&mut runner);
+    click_label(&mut runner, "ユーザー指定値");
+    assert!(has_label(&runner, "1:1 - 1000x1000"));
+
+    press_menu(&mut runner, &menu_bar, MenuCommand::Quit);
+
+    assert!(has_question(&runner));
+    assert!(!has_label(&runner, "1:1 - 1000x1000"));
+    assert!(has_label(&runner, SHEET_SIZE));
+}
