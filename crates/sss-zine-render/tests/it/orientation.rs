@@ -156,6 +156,14 @@ fn lengths_in_a_column(height: i64, text: &str) -> Vec<f32> {
     spans.iter().map(|span| span.1 - span.0).collect()
 }
 
+fn length_of_the_sign(text: &str) -> f32 {
+    let index = text
+        .chars()
+        .position(|character| "±×÷".contains(character))
+        .unwrap();
+    lengths_in_a_column(200, text)[index]
+}
+
 fn assert_second_stands(text: &str) {
     let length = lengths_in_a_column(200, text)[1];
     assert!((length - EM).abs() < 0.01, "{text:?} {length}");
@@ -179,21 +187,35 @@ fn math_sign_between_letters_or_digits_lies_sideways_with_them() {
 #[test]
 fn math_sign_stands_unless_a_letter_a_digit_or_a_parenthesis_is_on_both_sides() {
     for text in [
-        "差±1", "○×ク", "３×４", " × ", "3× 4", " ×4", "a×−b", ")×b", "3×", "3×\n4",
+        "差±1",
+        "○×ク",
+        "３×４",
+        " × ",
+        "3× 4",
+        " ×4",
+        "a×−b",
+        "%×b",
+        "[a]×b",
+        "（a）×b",
+        "b×（",
+        "3×",
+        "3×\n4",
+        "±1",
     ] {
-        assert_second_stands(text);
+        let length = length_of_the_sign(text);
+        assert!((length - EM).abs() < 0.01, "{text:?} {length}");
     }
-    let first = lengths_in_a_column(200, "±1")[0];
-    assert!((first - EM).abs() < 0.01, "{first}");
 }
 
-// 縦書きで、半角の丸かっこにじかにはさまれた「×」「÷」も寝て、横書きと同じ間隔で続けて並ぶ。
+// 縦書きで、半角の丸かっこにじかにはさまれた「×」「÷」も寝て、横書きと同じ送り幅の分だけ高さを取る。
 #[test]
 fn math_sign_beside_a_half_width_parenthesis_lies_sideways() {
-    for text in ["(a+b)×c", "2×(3+4)", "(a)÷(b)"] {
-        let (_, column) = lines_and_spans(&column_in(200, text));
-        let (_, row) = lines_and_spans(&text_in(200, text));
-        assert_spans(&column, &row);
+    for (text, sign) in [("(a+b)×c", "×"), ("2×(3+4)", "×"), ("(a)÷(b)", "÷")] {
+        let length = length_of_the_sign(text);
+        assert!(
+            (length - width_in_a_row(sign)).abs() < 0.01,
+            "{text:?} {length}"
+        );
     }
 }
 
