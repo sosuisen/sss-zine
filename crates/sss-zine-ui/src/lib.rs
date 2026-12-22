@@ -194,11 +194,11 @@ pub fn root(
             }
         })
         .child(ContextMenuViewer::new())
-        .children(app_dialogs.shown(store, dispatcher, dialogs))
-        .maybe_child((*asking_path.read()).then(|| FocusTrap {
-            dialog: rect().into_element(),
-        }));
-    if has_sheet {
+        .children(app_dialogs.shown(store, dispatcher, dialogs));
+    let file_dialog = (*asking_path.read()).then(|| FocusTrap {
+        dialog: rect().into_element(),
+    });
+    let screen = if has_sheet {
         root.child(SheetView {
             store,
             dispatcher,
@@ -230,7 +230,8 @@ pub fn root(
             dialogs,
             creating,
         })
-    }
+    };
+    screen.maybe_child(file_dialog)
 }
 
 #[derive(Clone, Copy, PartialEq)]
