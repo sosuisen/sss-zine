@@ -757,3 +757,132 @@ fn pressing_outside_the_preset_list_closes_it_without_choosing() {
     assert!(!has_label(&runner, SQUARE));
     assert_eq!(field_texts(&runner), ("1192".into(), "1684".into()));
 }
+
+const FOCUS_RING: [u8; 3] = [0, 120, 255];
+
+fn press(runner: &mut TestingRunner, key: Key) {
+    runner.press_key(key);
+    settle(runner);
+}
+
+fn space() -> Key {
+    Key::Character(" ".into())
+}
+
+fn focused_role(runner: &mut TestingRunner) -> Option<AccessibilityRole> {
+    let focus = runner.sync_and_update().focus;
+    runner.find(|_, element| {
+        let accessibility = element.accessibility();
+        (accessibility.a11y_id == Some(focus)).then(|| accessibility.builder.role())
+    })
+}
+
+fn focused_name(runner: &mut TestingRunner) -> Option<String> {
+    let focus = runner.sync_and_update().focus;
+    runner.find(|_, element| {
+        let accessibility = element.accessibility();
+        (accessibility.a11y_id == Some(focus))
+            .then(|| accessibility.builder.label().map(str::to_owned))
+            .flatten()
+    })
+}
+
+fn has_focus_ring(runner: &mut TestingRunner) -> bool {
+    let ring = Border::new()
+        .fill(Color::from_rgb(FOCUS_RING[0], FOCUS_RING[1], FOCUS_RING[2]))
+        .width(2.)
+        .alignment(BorderAlignment::Inner);
+    let focus = runner.sync_and_update().focus;
+    runner
+        .find(|_, element| {
+            (element.accessibility().a11y_id == Some(focus))
+                .then(|| Rect::try_downcast(element).map(|rect| rect.style.borders.contains(&ring)))
+                .flatten()
+        })
+        .unwrap_or(false)
+}
+
+fn open_rows(runner: &TestingRunner) -> usize {
+    runner
+        .find_many(|_, element| {
+            (element.accessibility().builder.role() == AccessibilityRole::ListBoxOption)
+                .then_some(())
+        })
+        .len()
+}
+
+fn tab_to_the_presets(runner: &mut TestingRunner) {
+    for _ in 0..20 {
+        if focused_role(runner) == Some(AccessibilityRole::ComboBox) {
+            return;
+        }
+        press(runner, Key::Named(NamedKey::Tab));
+    }
+    panic!("Tab does not reach the preset button");
+}
+
+// Tabで規定値のボタンにフォーカスが来ても、一覧は開かず、ボタンにフォーカスの枠が出る。
+#[test]
+fn tab_to_the_preset_button_shows_the_focus_ring_without_opening_the_list() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+
+    tab_to_the_presets(&mut runner);
+
+    assert_eq!(open_rows(&runner), 0);
+    assert!(has_focus_ring(&mut runner));
+}
+
+// Tabでフォーカスを移した規定値のボタンでEnterかスペースを押すと、一覧が開く。
+#[test]
+fn enter_or_space_on_the_preset_button_opens_the_list() {
+    for key in [Key::Named(NamedKey::Enter), space()] {
+        let dir = TempDir::new().unwrap();
+        let mut runner = launch(dir.path());
+        tab_to_the_presets(&mut runner);
+
+        press(&mut runner, key);
+
+        assert_eq!(open_rows(&runner), 4);
+    }
+}
+
+// 規定値の一覧を開き、↓で行にフォーカスを移すと、その行にフォーカスの枠が出る。
+#[test]
+fn arrow_down_moves_the_focus_to_a_row_with_the_focus_ring() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+    tab_to_the_presets(&mut runner);
+    press(&mut runner, Key::Named(NamedKey::Enter));
+
+    press(&mut runner, Key::Named(NamedKey::ArrowDown));
+
+    assert_eq!(
+        focused_role(&mut runner),
+        Some(AccessibilityRole::ListBoxOption)
+    );
+    assert_eq!(focused_name(&mut runner).as_deref(), Some(A4));
+    assert!(has_focus_ring(&mut runner));
+}
+
+// 規定値の一覧の行に↑と↓でフォーカスを移し、Enterかスペースを押すと、その規定値が横と縦の欄に入り、一覧が閉じ、フォーカスはボタンに戻る。
+#[test]
+fn keys_choose_a_preset_and_bring_the_focus_back_to_the_button() {
+    for key in [Key::Named(NamedKey::Enter), space()] {
+        let dir = TempDir::new().unwrap();
+        let mut runner = launch(dir.path());
+        tab_to_the_presets(&mut runner);
+        press(&mut runner, Key::Named(NamedKey::Enter));
+        for _ in 0..5 {
+            press(&mut runner, Key::Named(NamedKey::ArrowDown));
+        }
+        press(&mut runner, Key::Named(NamedKey::ArrowUp));
+        assert_eq!(focused_name(&mut runner).as_deref(), Some(SQUARE));
+
+        press(&mut runner, key);
+
+        assert_eq!(field_texts(&runner), ("1000".into(), "1000".into()));
+        assert_eq!(open_rows(&runner), 0);
+        assert_eq!(focused_role(&mut runner), Some(AccessibilityRole::ComboBox));
+    }
+}
