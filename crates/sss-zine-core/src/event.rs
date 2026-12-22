@@ -277,6 +277,11 @@ pub enum Event {
     ///
     /// The object leaves the sheet. The other objects keep their stacking order.
     ObjectDeleted(ObjectId),
+    /// The artist pressed the delete key while no field took it.
+    ///
+    /// The selected object leaves the sheet, as at [`Event::ObjectDeleted`].
+    /// Without a selection, nothing happens.
+    DeletePressed,
     /// The artist pressed the eye button of an object in the object panel.
     ///
     /// The object is shown or hidden. A hidden object is not drawn on the sheet, in the

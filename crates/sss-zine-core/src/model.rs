@@ -562,6 +562,7 @@ impl Model {
             Event::DrawingClicked { id, random } => return self.click_drawing(id, random),
             Event::ObjectReordered { id, to } => self.reorder_object(id, to),
             Event::ObjectDeleted(id) => self.delete_object(id),
+            Event::DeletePressed => self.delete_selected(),
             Event::VisibilityChanged { id, visible } => self.change_visibility(id, visible),
             Event::DuplicatePressed { random } => return self.duplicate(random),
             Event::SavePressed => return self.ask_save_path(),
@@ -1363,6 +1364,12 @@ impl Model {
         self.select(selection);
         self.artist_acted();
         Vec::new()
+    }
+
+    fn delete_selected(&mut self) {
+        if let Some(id) = self.selected_object().map(Object::id) {
+            self.delete_object(id);
+        }
     }
 
     fn delete_object(&mut self, id: ObjectId) {
