@@ -853,5 +853,6 @@ fn color_code_field_pressed_while_the_preset_list_is_open_takes_the_focus_when_t
     type_color_code(&mut runner, "#123456");
     settle(&mut runner);
 
+    assert!(super::drawing_menu::role_areas(&runner, AccessibilityRole::ListBoxOption).is_empty());
     assert_eq!(color_code_field(&runner).text, "#123456");
 }
