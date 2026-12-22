@@ -172,3 +172,14 @@ proptest! {
         lay_out_everything(&text_object(1, frame, 20, mode, &text));
     }
 }
+
+// 縦書きで、左から右の字の間にある右から左の並びが、列を折り返しても、どの字も選べ、どの位置のキャレットも、そのバーを押すと置ける。
+#[test]
+fn mixed_text_that_wraps_inside_hebrew_keeps_every_caret_reachable() {
+    for height in [20, 30, 40] {
+        assert_every_character_is_selectable_and_every_caret_is_reachable(&column_in(
+            height,
+            "aשלוםb",
+        ));
+    }
+}
