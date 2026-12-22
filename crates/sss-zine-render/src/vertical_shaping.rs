@@ -1,36 +1,18 @@
+use std::collections::HashMap;
+
 use skia_safe::{
-    RSXform, TextBlob,
+    GlyphId, RSXform, TextBlob,
     textlayout::{FontCollection, TextStyle},
 };
 
 use crate::{
     geometry::{Geometry, split_by_characters},
     line_break::{Blank, Justify, Room, Unit, blank_side, break_lines},
+    orientation::{Orientations, is_rotated_mark},
     shaping::{LineCursor, Shaped, hard_lines, shape_line},
     text::TextSpec,
     vertical::{BASELINE_FROM_TOP, Placer, Step},
 };
-
-fn is_sideways(character: char) -> bool {
-    matches!(character, '\0'..='\u{10FF}')
-}
-
-fn spans_of<'a>(
-    line: &str,
-    (upright, sideways): (&'a TextStyle, &'a TextStyle),
-) -> Vec<(usize, &'a TextStyle)> {
-    let mut spans = Vec::new();
-    let mut start = 0;
-    while let Some(first) = line[start..].chars().next() {
-        let kind = is_sideways(first);
-        let end = line[start..]
-            .find(|character| is_sideways(character) != kind)
-            .map_or(line.len(), |length| start + length);
-        spans.push((end, if kind { sideways } else { upright }));
-        start = end;
-    }
-    spans
-}
 
 struct Attached {
     place: RSXform,
@@ -56,14 +38,28 @@ struct Cell {
     blank: Option<(Blank, f32)>,
 }
 
-impl Cell {
-    fn of(line: &str, start: usize, width: f32) -> Self {
-        Self {
-            start,
-            width,
-            is_sideways: line[start..].chars().next().is_some_and(is_sideways),
-            blank: None,
+struct VerticalForms<'a> {
+    upright: &'a TextStyle,
+    sideways: &'a TextStyle,
+    collection: &'a FontCollection,
+    known: HashMap<String, bool>,
+}
+
+impl VerticalForms<'_> {
+    fn has(&mut self, grapheme: &str) -> bool {
+        if let Some(known) = self.known.get(grapheme) {
+            return *known;
         }
+        let has_form =
+            self.first_glyph(grapheme, self.upright) != self.first_glyph(grapheme, self.sideways);
+        self.known.insert(grapheme.to_owned(), has_form);
+        has_form
+    }
+
+    fn first_glyph(&self, grapheme: &str, style: &TextStyle) -> Option<GlyphId> {
+        let spans = [(grapheme.len(), style)];
+        let shaped = shape_line(grapheme, &spans, style, self.collection);
+        shaped.runs.first()?.glyphs.first().copied()
     }
 }
 
@@ -76,7 +72,12 @@ fn blank_of(run: &Shaped, glyph: usize, character: Option<char>) -> Option<(Blan
     Some((side, side.room(before, after, em)))
 }
 
-fn cells_of(run: &Shaped, line: &str, has_base: &mut bool) -> Vec<Option<Cell>> {
+fn cells_of(
+    run: &Shaped,
+    line: &str,
+    orientations: &Orientations,
+    has_base: &mut bool,
+) -> Vec<Option<Cell>> {
     let mut widths = vec![0.; run.glyphs.len()];
     run.font.get_widths(&run.glyphs, &mut widths);
     (0..run.glyphs.len())
@@ -89,12 +90,17 @@ fn cells_of(run: &Shaped, line: &str, has_base: &mut bool) -> Vec<Option<Cell>> 
                 return None;
             }
             *has_base = true;
-            let cell = Cell::of(line, start, widths[glyph]);
+            let grapheme = orientations.grapheme_at(start);
+            let is_attached_mark =
+                start != grapheme.start && character.is_some_and(is_rotated_mark);
+            let is_sideways = is_attached_mark || grapheme.is_sideways;
             Some(Cell {
-                blank: (!cell.is_sideways)
+                start,
+                width: widths[glyph],
+                is_sideways,
+                blank: (!is_sideways)
                     .then(|| blank_of(run, glyph, character))
                     .flatten(),
-                ..cell
             })
         })
         .collect()
@@ -194,16 +200,23 @@ pub(crate) fn lay_out(
     let sideways = spec.text_style(fallback_families);
     let mut upright = sideways.clone();
     upright.add_font_feature("vert", 1);
+    let mut vertical_forms = VerticalForms {
+        upright: &upright,
+        sideways: &sideways,
+        collection,
+        known: HashMap::new(),
+    };
     let mut placer = Placer::new(em, spec.frame.0, spec.frame.1 * spec.align_share());
     let mut blobs = Vec::new();
     for (line, line_start) in hard_lines(&spec.text) {
         let first_cell = placer.geometry.cells.len();
-        let shaped = shape_line(
-            line,
-            &spans_of(line, (&upright, &sideways)),
-            &upright,
-            collection,
-        );
+        let orientations = Orientations::of(line, |grapheme| vertical_forms.has(grapheme));
+        let spans: Vec<(usize, &TextStyle)> = orientations
+            .spans()
+            .into_iter()
+            .map(|(end, is_sideways)| (end, if is_sideways { &sideways } else { &upright }))
+            .collect();
+        let shaped = shape_line(line, &spans, &upright, collection);
         placer.start_line(
             line_start,
             spec.line_height.map_or(shaped.pitch, |height| em * height),
@@ -213,12 +226,17 @@ pub(crate) fn lay_out(
         let run_cells: Vec<Vec<Option<Cell>>> = shaped
             .runs
             .iter()
-            .map(|run| cells_of(run, line, &mut has_base))
+            .map(|run| cells_of(run, line, &orientations, &mut has_base))
             .collect();
         let trailing: Vec<Cell> = shaped
             .trailing
             .iter()
-            .map(|(start, width)| Cell::of(line, *start, *width))
+            .map(|(start, width)| Cell {
+                start: *start,
+                width: *width,
+                is_sideways: orientations.grapheme_at(*start).is_sideways,
+                blank: None,
+            })
             .collect();
         let cells: Vec<&Cell> = run_cells
             .iter()

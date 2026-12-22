@@ -2,7 +2,7 @@ use sss_zine_document::{Frame, TextObject, WritingMode};
 use sss_zine_render::Caret;
 
 use super::support::{
-    boxes_of, carets_at, column_in, lines_of, test_font_resources, text_in, text_object,
+    Edges, boxes_of, carets_at, column_in, lines_of, test_font_resources, text_in, text_object,
 };
 
 fn row(text: &str) -> TextObject {
@@ -183,4 +183,151 @@ fn grapheme_that_the_font_does_not_join_stays_whole_on_a_line_narrower_than_itse
     let lines = lines_of(&text_in(10, "あ\u{1F44D}\u{1F3FD}あ"));
 
     assert_eq!(lines, [(0, 1), (1, 5), (5, 6)]);
+}
+
+const SPREAD_SEQUENCES: [&str; 5] = [
+    "q\u{301}",
+    "あ\u{3099}",
+    "👨\u{200d}👩\u{200d}👧",
+    "🇯🇵",
+    "\u{1100}\u{1161}\u{11a8}",
+];
+
+const SELECTED: &str = "葛\u{e0100}";
+
+fn sequences() -> impl Iterator<Item = &'static str> {
+    SPREAD_SEQUENCES.into_iter().chain([SELECTED])
+}
+
+fn grapheme_starts(text: &str) -> Vec<usize> {
+    use unicode_segmentation::UnicodeSegmentation;
+    text.grapheme_indices(true)
+        .map(|(start, _)| text[..start].encode_utf16().count())
+        .chain([text.encode_utf16().count()])
+        .collect()
+}
+
+fn every_size_of(text: &str) -> impl Iterator<Item = TextObject> + '_ {
+    (1..=160).flat_map(move |size| [text_in(size, text), column_in(size, text)])
+}
+
+fn where_wrapped(object: &TextObject) -> String {
+    format!("{:?} {:?}", object.text(), object.writing_mode())
+}
+
+fn along((left, top, right, bottom): Edges, object: &TextObject) -> (f32, f32) {
+    if object.writing_mode() == WritingMode::VerticalRl {
+        (top, bottom)
+    } else {
+        (left, right)
+    }
+}
+
+// テスト用のフォントは、結合文字、つないだ絵文字、国旗、ハングルの字母の並びを1つの字形にまとめない。並びの長さは、最初の字だけの長さより長い。横書きでも縦書きでも同じである。
+#[test]
+fn test_font_draws_each_sequence_with_several_glyphs() {
+    for sequence in SPREAD_SEQUENCES {
+        let first: String = sequence.chars().take(1).collect();
+        for (whole, alone) in [
+            (text_in(200, sequence), text_in(200, &first)),
+            (column_in(200, sequence), column_in(200, &first)),
+        ] {
+            let length = |object: &TextObject| {
+                let (from, to) = along(boxes_of(object)[0], object);
+                to - from
+            };
+
+            assert!(
+                length(&whole) > length(&alone) + 5.,
+                "{}",
+                where_wrapped(&whole)
+            );
+        }
+    }
+}
+
+// 1つの字として数える並び（結合文字、ゼロ幅接合子でつないだ絵文字、国旗、ハングルの字母、異体字セレクタ）は、横書きの枠の幅や縦書きの枠の高さを1pxずつ変えても、行の境目にならない。どの大きさでも、並びの1つずつが1つの箱である。
+#[test]
+fn no_frame_size_wraps_a_line_inside_one_character() {
+    let resources = test_font_resources();
+    for sequence in sequences() {
+        let text = format!("ああ{sequence}あ{sequence}{sequence}あ");
+        let starts = grapheme_starts(&text);
+        for object in every_size_of(&text) {
+            let layout = resources.text_layout(&object, 1.);
+            let geometry = layout.geometry();
+            let ends: Vec<_> = (0..geometry.line_count())
+                .map(|line| geometry.line_ends(line))
+                .collect();
+
+            assert!(
+                ends.iter()
+                    .all(|(first, last)| starts.contains(first) && starts.contains(last)),
+                "{} {ends:?}",
+                where_wrapped(&object)
+            );
+            for ends in starts.windows(2) {
+                let boxes = geometry.cell_boxes((ends[0], ends[1]));
+                assert_eq!(boxes.len(), 1, "{} {ends:?}", where_wrapped(&object));
+            }
+        }
+    }
+}
+
+// 1つの字として数える並びの中には、クリックでカーソルが置かれない。どの大きさの枠でも、どの行の上を1pxずつクリックしても、カーソルは並びの前かあとに来る。
+#[test]
+fn click_never_puts_the_caret_inside_one_character() {
+    let resources = test_font_resources();
+    for sequence in sequences() {
+        let text = format!("ああ{sequence}あ{sequence}{sequence}あ");
+        let starts = grapheme_starts(&text);
+        for object in every_size_of(&text) {
+            let is_vertical = object.writing_mode() == WritingMode::VerticalRl;
+            let layout = resources.text_layout(&object, 1.);
+            let geometry = layout.geometry();
+            for line in 0..geometry.line_count() {
+                let (near, _, far) = geometry.line_edges(line);
+                let across = f32::midpoint(near, far);
+                for step in 0..200 {
+                    let along = step as f32 - 10.;
+                    let point = if is_vertical {
+                        (across, along)
+                    } else {
+                        (along, across)
+                    };
+
+                    let caret = geometry.index_at(point);
+
+                    assert!(
+                        starts.contains(&caret.index),
+                        "{} {point:?} {caret:?}",
+                        where_wrapped(&object)
+                    );
+                }
+            }
+        }
+    }
+}
+
+// 1つの字として数える並びだけを選ぶと、どの大きさの枠でも、選択の四角は1つで、並びの箱の始まりから終わりまでを覆う。
+#[test]
+fn one_character_is_selected_with_one_box_over_all_of_it_at_every_frame_size() {
+    let resources = test_font_resources();
+    for sequence in sequences() {
+        let text = format!("ああ{sequence}あ");
+        let starts = grapheme_starts(&text);
+        for object in every_size_of(&text) {
+            let layout = resources.text_layout(&object, 1.);
+            let geometry = layout.geometry();
+            let cell = geometry.cell_boxes((starts[2], starts[3]));
+
+            let chosen = geometry.selection_boxes((starts[2], starts[3]));
+
+            assert_eq!(chosen.len(), 1, "{} {chosen:?}", where_wrapped(&object));
+            assert_near(
+                &[along(chosen[0], &object).0, along(chosen[0], &object).1],
+                &[along(cell[0], &object).0, along(cell[0], &object).1],
+            );
+        }
+    }
 }

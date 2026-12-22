@@ -122,8 +122,9 @@ fn row_of_right_to_left_text_does_not_panic_and_selects_each_character() {
     }
 }
 
-const ALPHABET: [char; 14] = [
-    'あ', '一', 'a', 'B', '1', 'ש', 'ל', 'س', 'ل', '\u{0301}', '\u{05B8}', ' ', '\n', '。',
+const ALPHABET: [char; 17] = [
+    'あ', '一', 'a', 'B', '1', 'ש', 'ל', 'س', 'ل', '\u{0301}', '\u{05B8}', ' ', '\n', '。', '；',
+    '×', '\u{20DD}',
 ];
 
 fn any_text() -> impl Strategy<Value = String> {
@@ -156,7 +157,7 @@ fn lay_out_everything(object: &TextObject) {
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(64))]
 
-    // 和文、英字、数字、ヘブライ文字、アラビア文字、結合文字、空白、改行のどんな並びも、横書きでも縦書きでも、狭い枠でも広い枠でも、配置と、どの範囲の選択と下線と、どの位置のキャレットでも落ちない。
+    // 和文、英字、数字、ヘブライ文字、アラビア文字、結合文字、囲みの結合文字、「；」、「×」、空白、改行のどんな並びも、横書きでも縦書きでも、狭い枠でも広い枠でも、配置と、どの範囲の選択と下線と、どの位置のキャレットでも落ちない。
     #[test]
     fn any_mix_of_scripts_lays_out_without_a_panic(
         text in any_text(),
