@@ -161,10 +161,10 @@ fn assert_second_stands(text: &str) {
     assert!((length - EM).abs() < 0.01, "{text:?} {length}");
 }
 
-// 縦書きで、数字か英字にじかにはさまれた「×」「÷」「±」は、値がUでも寝て、横書きと同じ間隔で続けて並ぶ。続けて並ぶ式でも、ギリシャ文字とキリル文字でも、同じである。
+// 縦書きで、数字か英字にじかにはさまれた「±」「×」「÷」「∞」は、値がUでも寝て、横書きと同じ間隔で続けて並ぶ。続けて並ぶ式でも、ギリシャ文字とキリル文字でも、同じである。
 #[test]
 fn math_sign_between_letters_or_digits_lies_sideways_with_them() {
-    for text in ["3×4÷2±1", "a×b÷c", "α×Я"] {
+    for text in ["3×4÷2±1", "a×b÷c", "α×Я", "a∞b"] {
         let (_, column) = lines_and_spans(&column_in(200, text));
         let (_, row) = lines_and_spans(&text_in(200, text));
         assert_spans(&column, &row);
@@ -175,9 +175,9 @@ fn math_sign_between_letters_or_digits_lies_sideways_with_them() {
     assert_same_size(column, (flat.1, flat.0));
 }
 
-// 縦書きで、数学の記号は、前か後ろが、寝る数字か英字でなければ、立つ。日本語の字、全角の数字、空白、ほかの記号のとなりと、段落の頭と終わりが、これに当たる。
+// 縦書きで、「±」「×」「÷」「∞」は、前か後ろが、寝る数字か英字か半角の丸かっこでなければ、立つ。日本語の字、全角の数字、空白、半角の丸かっこのほかの記号のとなりと、段落の頭と終わりが、これに当たる。
 #[test]
-fn math_sign_stands_unless_a_letter_or_a_digit_is_on_both_sides() {
+fn math_sign_stands_unless_a_letter_a_digit_or_a_parenthesis_is_on_both_sides() {
     for text in [
         "差±1", "○×ク", "３×４", " × ", "3× 4", " ×4", "a×−b", ")×b", "3×", "3×\n4",
     ] {
@@ -187,10 +187,20 @@ fn math_sign_stands_unless_a_letter_or_a_digit_is_on_both_sides() {
     assert!((first - EM).abs() < 0.01, "{first}");
 }
 
-// 縦書きで、数学の記号ではない、値がUの字は、英字にはさまれても立つ。
+// 縦書きで、半角の丸かっこにじかにはさまれた「×」「÷」も寝て、横書きと同じ間隔で続けて並ぶ。
+#[test]
+fn math_sign_beside_a_half_width_parenthesis_lies_sideways() {
+    for text in ["(a+b)×c", "2×(3+4)", "(a)÷(b)"] {
+        let (_, column) = lines_and_spans(&column_in(200, text));
+        let (_, row) = lines_and_spans(&text_in(200, text));
+        assert_spans(&column, &row);
+    }
+}
+
+// 縦書きで、英数字にはさまれて寝る記号は、「±」「×」「÷」「∞」の4つだけである。値がUのほかの字は、数学の記号の「♯」と全角の「＋」も、英字にはさまれても立つ。
 #[test]
 fn other_upright_character_stands_between_letters() {
-    for text in ["I❤NY", "A漢B", "A§B"] {
+    for text in ["I❤NY", "A漢B", "A§B", "C♯m", "1＋1", "a◽b"] {
         assert_second_stands(text);
     }
 }
