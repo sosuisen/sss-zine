@@ -812,14 +812,14 @@ fn open_rows(runner: &TestingRunner) -> usize {
         .len()
 }
 
-fn navigate_with_the_keyboard(runner: &TestingRunner) {
+pub(super) fn navigate_with_the_keyboard(runner: &TestingRunner) {
     runner.run_in(|| {
         let mut mode = Platform::get().current_window().navigation_mode;
         mode.set(NavigationMode::Keyboard);
     });
 }
 
-fn tab_to_the_presets(runner: &mut TestingRunner) {
+pub(super) fn tab_to_the_presets(runner: &mut TestingRunner) {
     for _ in 0..20 {
         if focused_role(runner) == Some(AccessibilityRole::ComboBox) {
             return;

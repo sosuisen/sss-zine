@@ -14,6 +14,7 @@ use super::language::{in_each_language, tr};
 use super::leaving::has_label;
 use super::save_key::press_s;
 use super::saving::FakeDialog;
+use super::sheet_size_dialog::{navigate_with_the_keyboard, tab_to_the_presets};
 use super::sheet_view::{
     cancelled_dialogs, drop_files, has_sheet_size, label_area, painted_color, plain_png, png,
     sheet_area, start_empty, start_opening, toolbar_area, write_settings_without_the_start_screen,
@@ -21,7 +22,7 @@ use super::sheet_view::{
 use super::text::{click, items, labelled_areas};
 use super::waiting::settle;
 use super::zooming::press_with_shortcut_key;
-use super::{SHORTCUT_KEY, opening};
+use super::{SHORTCUT_KEY, keyboard, opening};
 
 const WINDOW: (f32, f32) = (1024., 768.);
 const MIDDLE: (f32, f32) = (512., 400.);
@@ -35,6 +36,8 @@ const CANCEL: &str = "キャンセル";
 const FILE: &str = "ファイル";
 const PANEL: &str = "オブジェクトパネル";
 const APP_SETTINGS: &str = "アプリの設定";
+const A4: &str = "A4(144dpi) - 1192x1684";
+const POSTCARD: &str = "はがき(288dpi) - 1134x1678";
 const RED: [u8; 3] = [255, 0, 0];
 const GREEN: [u8; 3] = [0, 255, 0];
 const WHITE: [u8; 3] = [255, 255, 255];
@@ -505,4 +508,42 @@ fn second_drop_before_a_redraw_is_added_to_the_sheet_of_the_first() {
 
     assert!(has_sheet_size(&runner, 100, 100));
     assert_eq!(items(&runner).len(), 1);
+}
+
+// 台紙のない画面に出た台紙サイズのダイアログでも、規定値の一覧はキーで使える。Enterで開くと先頭の行にフォーカスがあり、↓で次の行へ移る。行でTabを押すと、一覧が閉じ、フォーカスはボタンに残る。もう一度開き、↓とEnterで選ぶと、その規定値がボタンに出て、フォーカスはボタンに戻る。
+#[test]
+fn preset_list_works_by_keys_over_the_empty_main_screen() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = start(&dir);
+    click_label(&mut runner, NEW_SHEET);
+    navigate_with_the_keyboard(&runner);
+    tab_to_the_presets(&mut runner);
+
+    keyboard::press(&mut runner, Key::Named(NamedKey::Enter));
+    assert_eq!(keyboard::focused_name(&mut runner).as_deref(), Some(A4));
+    keyboard::press(&mut runner, Key::Named(NamedKey::ArrowDown));
+    assert_eq!(
+        keyboard::focused_name(&mut runner).as_deref(),
+        Some(POSTCARD)
+    );
+    keyboard::press(&mut runner, Key::Named(NamedKey::Tab));
+    assert_eq!(
+        keyboard::focused_role(&mut runner),
+        Some(AccessibilityRole::ComboBox)
+    );
+    assert!(role_areas(&runner, AccessibilityRole::ListBoxOption).is_empty());
+
+    keyboard::press(&mut runner, Key::Named(NamedKey::Enter));
+    keyboard::press(&mut runner, Key::Named(NamedKey::ArrowDown));
+    keyboard::press(&mut runner, Key::Named(NamedKey::Enter));
+
+    assert!(role_areas(&runner, AccessibilityRole::ListBoxOption).is_empty());
+    assert_eq!(
+        keyboard::focused_role(&mut runner),
+        Some(AccessibilityRole::ComboBox)
+    );
+    assert_eq!(
+        keyboard::focused_name(&mut runner).as_deref(),
+        Some(POSTCARD)
+    );
 }
