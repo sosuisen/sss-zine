@@ -2,9 +2,10 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
-use super::font_size::{field_text, font_size_fields, replace_field_text};
+use super::font_size::{field_text, font_size_fields, replace_field_text, shown_font_sizes};
 use super::sheet_view::{Area, area_of, label_area, show_sheet};
 use super::text::{add_sample_text, click};
+use super::waiting::settle;
 
 const FONT_SIZE: &str = "フォントサイズ";
 const SLIDER_BUTTON: &str = "フォントサイズのスライダー";
@@ -120,4 +121,52 @@ fn slider_handle_stays_at_the_right_end_for_a_size_over_100() {
 
     assert_eq!(slider_values(&runner), Some((100., 1., 100.)));
     assert_eq!(field_text(&runner), "200");
+}
+
+fn mouse(runner: &mut TestingRunner, name: MouseEventName, at: (f32, f32)) {
+    let button = (name != MouseEventName::MouseMove).then_some(MouseButton::Left);
+    runner.send_event(PlatformEvent::Mouse {
+        name,
+        cursor: (f64::from(at.0), f64::from(at.1)).into(),
+        button,
+    });
+    settle(runner);
+}
+
+// スライダーの上でボタンを押すと、その位置の値が、すぐにフォントサイズになり、入力欄にも出る。押したまま右の端より右へ動かすと100px、左の端より左へ動かすと1pxになる。ボタンを離しても、スライダーは開いたままである。
+#[test]
+fn dragging_the_slider_changes_the_font_size_at_once() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = sample_text(&dir);
+    press_slider_button(&mut runner);
+    let strip = slider(&runner).expect("missing the font size slider");
+    let middle = strip.center();
+
+    mouse(&mut runner, MouseEventName::MouseMove, middle);
+    mouse(&mut runner, MouseEventName::MouseDown, middle);
+    let pressed = field_text(&runner).parse::<i64>().unwrap();
+    assert!((45..=56).contains(&pressed), "{pressed}");
+    assert_eq!(shown_font_sizes(&runner), [pressed as f32]);
+
+    mouse(
+        &mut runner,
+        MouseEventName::MouseMove,
+        (strip.right() + 40., middle.1),
+    );
+    assert_eq!(field_text(&runner), "100");
+    assert_eq!(shown_font_sizes(&runner), [100.]);
+
+    mouse(
+        &mut runner,
+        MouseEventName::MouseMove,
+        (strip.left - 40., middle.1 + 30.),
+    );
+    assert_eq!(field_text(&runner), "1");
+
+    mouse(
+        &mut runner,
+        MouseEventName::MouseUp,
+        (strip.left - 40., middle.1 + 30.),
+    );
+    assert!(slider(&runner).is_some());
 }
