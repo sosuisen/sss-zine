@@ -395,7 +395,7 @@ fn line_ends_of(text: &str, side: i64, is_vertical: bool) -> Vec<(usize, usize)>
     lines_and_spans(&object).0
 }
 
-// 異体字セレクタや結合文字の付いた「。」も、1つの字として追い込まれる。幅85pxの枠では、「、」の空きだけでは足りず、「。」の空きも詰めて、「。」が行に残る。横書きでも縦書きでも同じである。
+// 異体字セレクタや結合文字の付いた「。」も、1つの字として追い込まれる。幅88pxの枠では、「、」の空きだけでは足りず、「。」の空きも詰めて、「。」が行に残る。テスト用のフォントでは、結合文字は7.28pxの幅の字形になるが、それでも詰めれば入る。横書きでも縦書きでも同じである。
 #[test]
 fn full_stop_with_a_variation_selector_or_a_combining_mark_is_squeezed() {
     for is_vertical in [false, true] {
@@ -404,7 +404,7 @@ fn full_stop_with_a_variation_selector_or_a_combining_mark_is_squeezed() {
             let end = text.encode_utf16().count();
 
             assert_eq!(
-                line_ends_of(&text, 85, is_vertical),
+                line_ends_of(&text, 88, is_vertical),
                 [(0, end - 1), (end - 1, end)],
                 "{text:?} vertical: {is_vertical}"
             );
