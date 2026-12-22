@@ -895,3 +895,60 @@ fn keys_choose_a_preset_and_bring_the_focus_back_to_the_button() {
         assert_eq!(focused_role(&mut runner), Some(AccessibilityRole::ComboBox));
     }
 }
+
+fn press_shift_tab(runner: &mut TestingRunner) {
+    for name in [KeyboardEventName::KeyDown, KeyboardEventName::KeyUp] {
+        runner.send_event(PlatformEvent::Keyboard {
+            name,
+            key: Key::Named(NamedKey::Tab),
+            code: Code::Tab,
+            modifiers: Modifiers::SHIFT,
+        });
+    }
+    settle(runner);
+}
+
+// 規定値の一覧をEnterで開いたあと、Tabでボタンから離れ、Shift+Tabでボタンに戻っても、一覧は開かない。
+#[test]
+fn list_stays_closed_after_tabbing_away_and_back() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+    tab_to_the_presets(&mut runner);
+    press(&mut runner, Key::Named(NamedKey::Enter));
+    assert_eq!(open_rows(&runner), 4);
+
+    press(&mut runner, Key::Named(NamedKey::Tab));
+    press_shift_tab(&mut runner);
+
+    assert_eq!(focused_role(&mut runner), Some(AccessibilityRole::ComboBox));
+    assert_eq!(open_rows(&runner), 0);
+}
+
+// 規定値の一覧の行にフォーカスがあるときにTabを押すと、一覧が閉じ、フォーカスは規定値のボタンに戻る。
+#[test]
+fn tab_on_a_row_closes_the_list_and_focuses_the_button() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+    tab_to_the_presets(&mut runner);
+    press(&mut runner, Key::Named(NamedKey::Enter));
+    press(&mut runner, Key::Named(NamedKey::ArrowDown));
+
+    press(&mut runner, Key::Named(NamedKey::Tab));
+
+    assert_eq!(open_rows(&runner), 0);
+    assert_eq!(focused_role(&mut runner), Some(AccessibilityRole::ComboBox));
+}
+
+// 規定値の一覧の行にキーボードでフォーカスを移したあと、規定値のボタンを押すと、一覧が閉じる。
+#[test]
+fn pressing_the_button_while_a_row_has_the_focus_closes_the_list() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+    tab_to_the_presets(&mut runner);
+    press(&mut runner, Key::Named(NamedKey::Enter));
+    press(&mut runner, Key::Named(NamedKey::ArrowDown));
+
+    click_label(&mut runner, A4);
+
+    assert_eq!(open_rows(&runner), 0);
+}
