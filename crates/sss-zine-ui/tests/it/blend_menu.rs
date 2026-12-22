@@ -59,16 +59,18 @@ struct Row {
 }
 
 fn rows(runner: &TestingRunner) -> Vec<Row> {
-    let options: Vec<Area> = runner.find_many(|node, element| {
-        (element.accessibility().builder.role() == AccessibilityRole::ListBoxOption)
-            .then(|| area_of(&node))
+    let options: Vec<(String, Area)> = runner.find_many(|node, element| {
+        let accessibility = element.accessibility();
+        (accessibility.builder.role() == AccessibilityRole::ListBoxOption)
+            .then(|| Some((accessibility.builder.label()?.to_owned(), area_of(&node))))
+            .flatten()
     });
     let mut rows: Vec<Row> = runner.find_many(|node, element| {
         let label = Label::try_downcast(element)?;
         let area = area_of(&node);
         options
             .iter()
-            .any(|option| option.contains(area.center()))
+            .any(|(name, option)| *name == *label.text && option.contains(area.center()))
             .then(|| Row {
                 name: label.text.to_string(),
                 area,

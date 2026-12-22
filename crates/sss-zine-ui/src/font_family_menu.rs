@@ -202,7 +202,6 @@ fn font_row(
         .main_align(Alignment::Center)
         .child(
             label()
-                .a11y_role(AccessibilityRole::ListBoxOption)
                 .max_lines(1)
                 .text_overflow(TextOverflow::Ellipsis)
                 .map(family.clone(), |el, family| el.font_family(family))

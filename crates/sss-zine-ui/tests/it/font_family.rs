@@ -71,11 +71,21 @@ struct Row {
 }
 
 fn rows(runner: &TestingRunner) -> Vec<Row> {
+    let options: Vec<(String, Area)> = runner.find_many(|node, element| {
+        let accessibility = element.accessibility();
+        (accessibility.builder.role() == AccessibilityRole::ListBoxOption)
+            .then(|| Some((accessibility.builder.label()?.to_owned(), area_of(&node))))
+            .flatten()
+    });
     runner.find_many(|node, element| {
-        if element.accessibility().builder.role() != AccessibilityRole::ListBoxOption {
+        let label = Label::try_downcast(element)?;
+        let area = area_of(&node);
+        if !options
+            .iter()
+            .any(|(name, option)| *name == *label.text && option.contains(area.center()))
+        {
             return None;
         }
-        let label = Label::try_downcast(element)?;
         Some(Row {
             name: label.text.to_string(),
             font_families: label
@@ -84,7 +94,7 @@ fn rows(runner: &TestingRunner) -> Vec<Row> {
                 .iter()
                 .map(ToString::to_string)
                 .collect(),
-            area: area_of(&node),
+            area,
         })
     })
 }
