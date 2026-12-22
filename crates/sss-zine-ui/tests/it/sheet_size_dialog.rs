@@ -712,7 +712,7 @@ fn list_around_the_presets(runner: &TestingRunner) -> Area {
         .expect("missing the list")
 }
 
-// 規定値のプルダウンを開くと、一覧の外枠は角が丸くない。どの規定値とも違う大きさで開き、選ばれた印のない一覧の四隅の内側が一覧の背景の色であることと、一覧の角の丸みが0であることを確かめる。
+// 規定値のプルダウンを開くと、一覧の外枠は角が丸くない。どの規定値とも違う大きさで開き、一覧の四隅の内側が、その隅の行の中ほどと同じ色であることと、一覧の角の丸みが0であることを確かめる。先頭の行は、フォーカスがあるので青く塗られている。
 #[test]
 fn opened_preset_list_has_square_corners() {
     let dir = TempDir::new().unwrap();
@@ -722,17 +722,18 @@ fn opened_preset_list_has_square_corners() {
     open_menu_away_from_the_items(&mut runner, NO_PRESET);
 
     let list = list_around_the_presets(&runner);
-    let background = painted_color(&mut runner, (list.right() - 4., list.center().1));
+    let top_row = painted_color(&mut runner, (list.center().0, list.top + 4.));
+    let bottom_row = painted_color(&mut runner, (list.center().0, list.bottom() - 4.));
     let inside = [
-        (list.left + 1.5, list.top + 1.5),
-        (list.right() - 2.5, list.top + 1.5),
-        (list.left + 1.5, list.bottom() - 2.5),
-        (list.right() - 2.5, list.bottom() - 2.5),
+        ((list.left + 1.5, list.top + 1.5), top_row),
+        ((list.right() - 2.5, list.top + 1.5), top_row),
+        ((list.left + 1.5, list.bottom() - 2.5), bottom_row),
+        ((list.right() - 2.5, list.bottom() - 2.5), bottom_row),
     ];
-    for corner in inside {
+    for (corner, color) in inside {
         assert_eq!(
             painted_color(&mut runner, corner),
-            background,
+            color,
             "{corner:?} of {list:?}"
         );
     }
@@ -855,7 +856,7 @@ fn enter_or_space_on_the_preset_button_opens_the_list() {
     }
 }
 
-// キーボードで操作しているときに、規定値の一覧を開き、↓で行にフォーカスを移すと、その行だけが青く塗られ、行に枠は出ない。
+// キーボードで操作しているときに、A4(144dpi)の規定値の一覧をキーで開き、↓で次の行にフォーカスを移すと、その行だけが青く塗られ、今の規定値の行は塗られず、行に枠は出ない。
 #[test]
 fn arrow_down_moves_the_focus_to_a_row_filled_with_blue() {
     let dir = TempDir::new().unwrap();
@@ -870,8 +871,8 @@ fn arrow_down_moves_the_focus_to_a_row_filled_with_blue() {
         focused_role(&mut runner),
         Some(AccessibilityRole::ListBoxOption)
     );
-    assert_eq!(focused_name(&mut runner).as_deref(), Some(A4));
-    assert_eq!(super::keyboard::filled_rows(&mut runner), [A4]);
+    assert_eq!(focused_name(&mut runner).as_deref(), Some(POSTCARD));
+    assert_eq!(super::keyboard::filled_rows(&mut runner), [POSTCARD]);
     assert!(!has_focus_ring(&mut runner));
 }
 
@@ -883,7 +884,7 @@ fn keys_choose_a_preset_and_bring_the_focus_back_to_the_button() {
         let mut runner = launch(dir.path());
         tab_to_the_presets(&mut runner);
         press(&mut runner, Key::Named(NamedKey::Enter));
-        for _ in 0..5 {
+        for _ in 0..4 {
             press(&mut runner, Key::Named(NamedKey::ArrowDown));
         }
         press(&mut runner, Key::Named(NamedKey::ArrowUp));
@@ -909,7 +910,7 @@ fn press_shift_tab(runner: &mut TestingRunner) {
     settle(runner);
 }
 
-// 規定値の一覧をEnterで開いたあと、Tabでボタンから離れ、Shift+Tabでボタンに戻っても、一覧は開かない。
+// 規定値の一覧をEnterで開いたあと、行でTabを押してボタンに戻り、もう一度Tabでボタンから離れ、Shift+Tabでボタンに戻っても、一覧は開かない。
 #[test]
 fn list_stays_closed_after_tabbing_away_and_back() {
     let dir = TempDir::new().unwrap();
@@ -918,6 +919,7 @@ fn list_stays_closed_after_tabbing_away_and_back() {
     press(&mut runner, Key::Named(NamedKey::Enter));
     assert_eq!(open_rows(&runner), 4);
 
+    press(&mut runner, Key::Named(NamedKey::Tab));
     press(&mut runner, Key::Named(NamedKey::Tab));
     press_shift_tab(&mut runner);
 

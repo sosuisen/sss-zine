@@ -430,14 +430,13 @@ fn enter_or_space_on_the_focused_blend_menu_opens_the_list() {
     }
 }
 
-// キーで開いた合成方法の一覧で、↓を押すと「通常」の行に、もう一度押すと「乗算」の行にフォーカスが移る。青く塗られるのはフォーカスのある行だけで、今の合成方法の「通常」の行は塗られず、行に枠は出ない。
+// 合成方法が「通常」の画像で、キーで開いた合成方法の一覧では「通常」の行にフォーカスがあり、↓を押すと「乗算」の行に移る。青く塗られるのはフォーカスのある行だけで、今の合成方法の「通常」の行は塗られず、行に枠は出ない。
 #[test]
 fn arrow_down_moves_the_focus_over_the_blend_rows() {
     let dir = TempDir::new().unwrap();
     let mut runner = image_with_the_menu_focused_by_keys(&dir);
     open_the_list_with_enter(&mut runner);
 
-    press_down(&mut runner, 1);
     assert!(keyboard::is_focused_on(
         &mut runner,
         AccessibilityRole::ListBoxOption,
@@ -461,7 +460,7 @@ fn keys_choose_a_blend_mode_and_bring_the_focus_back_to_the_menu() {
         let dir = TempDir::new().unwrap();
         let mut runner = image_with_the_menu_focused_by_keys(&dir);
         open_the_list_with_enter(&mut runner);
-        press_down(&mut runner, 3);
+        press_down(&mut runner, 2);
 
         keyboard::press(&mut runner, key.clone());
 

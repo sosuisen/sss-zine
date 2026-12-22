@@ -1,5 +1,6 @@
 use std::{
     cell::{Cell, RefCell},
+    collections::HashMap,
     rc::Rc,
 };
 
@@ -28,8 +29,10 @@ pub(crate) struct Scroll {
 
 #[derive(Clone)]
 pub(crate) struct Dropdown {
+    hand_off: FocusHandOff,
     button: AccessibilityId,
     open: State<bool>,
+    opened_by: State<By>,
     wanted: State<Option<AccessibilityId>>,
     held: State<bool>,
     rows: Rc<RefCell<Vec<AccessibilityId>>>,
@@ -37,6 +40,7 @@ pub(crate) struct Dropdown {
     release: Release,
     inside: PressedInside,
     scroll: Option<Scroll>,
+    chosen: Option<usize>,
     is_open: bool,
 }
 
@@ -45,16 +49,26 @@ impl PartialEq for Dropdown {
         self.button == other.button
             && self.length == other.length
             && self.is_open == other.is_open
+            && self.chosen == other.chosen
             && Rc::ptr_eq(&self.rows, &other.rows)
     }
 }
 
 const FOCUS_TRIES: u8 = 3;
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone)]
 pub(crate) struct FocusHandOff {
     wanted: State<Option<AccessibilityId>>,
     held: State<bool>,
+    groups: Rc<RefCell<HashMap<AccessibilityId, AccessibilityId>>>,
+}
+
+impl PartialEq for FocusHandOff {
+    fn eq(&self, other: &Self) -> bool {
+        self.wanted == other.wanted
+            && self.held == other.held
+            && Rc::ptr_eq(&self.groups, &other.groups)
+    }
 }
 
 impl FocusHandOff {
@@ -62,11 +76,12 @@ impl FocusHandOff {
         let mut wanted = use_state(|| None::<AccessibilityId>);
         let held = use_state(|| false);
         let seen = use_hook(|| Rc::new(Cell::new((None::<AccessibilityId>, 0_u8))));
+        let groups = use_hook(|| Rc::new(RefCell::new(HashMap::new())));
+        let watched = groups.clone();
         use_side_effect(move || {
-            let focused = *Platform::get()
-                .current_window()
-                .focused_accessibility_id
-                .read();
+            let window = Platform::get().current_window();
+            let focused = *window.focused_accessibility_id.read();
+            let member_of = window.focused_accessibility_node.read().member_of();
             let Some(id) = wanted() else {
                 seen.set((None, 0));
                 return;
@@ -75,7 +90,12 @@ impl FocusHandOff {
                 return;
             }
             let (last, tries) = seen.get();
-            if id == focused || tries >= FOCUS_TRIES {
+            let has_landed = id == focused
+                && watched
+                    .borrow()
+                    .get(&id)
+                    .is_none_or(|button| member_of == Some(*button));
+            if has_landed || tries >= FOCUS_TRIES {
                 seen.set((None, 0));
                 wanted.set(None);
             } else if last != Some(focused) {
@@ -83,22 +103,24 @@ impl FocusHandOff {
                 id.request_focus();
             }
         });
-        use_provide_context(move || Self { wanted, held });
+        use_provide_context(move || Self {
+            wanted,
+            held,
+            groups: groups.clone(),
+        });
     }
 
-    pub(crate) fn is_pending(self) -> bool {
+    pub(crate) fn is_pending(&self) -> bool {
         self.wanted.read().is_some()
     }
-}
 
-pub(crate) fn has_focus(button: AccessibilityId) -> bool {
-    button.is_focused()
-        || Platform::get()
-            .current_window()
-            .focused_accessibility_node
-            .peek()
-            .member_of()
-            == Some(button)
+    pub(crate) fn has_focus(&self, button: AccessibilityId) -> bool {
+        let window = Platform::get().current_window();
+        let focused = *window.focused_accessibility_id.peek();
+        button.is_focused()
+            || window.focused_accessibility_node.peek().member_of() == Some(button)
+            || self.groups.borrow().get(&focused) == Some(&button)
+    }
 }
 
 fn focus_of(id: AccessibilityId) -> Focus {
@@ -126,16 +148,36 @@ pub(crate) fn use_dropdown(
     is_blocked: bool,
 ) -> Dropdown {
     let mut open = use_state(|| false);
-    let FocusHandOff { wanted, held } = use_consume::<FocusHandOff>();
+    let opened_by = use_state(|| By::Key);
+    let hand_off = use_consume::<FocusHandOff>();
+    let (wanted, held) = (hand_off.wanted, hand_off.held);
     let rows = use_hook(|| Rc::new(RefCell::new(Vec::new())));
     {
         let mut rows = rows.borrow_mut();
         let missing = length.saturating_sub(rows.len());
-        rows.extend((0..missing).map(|_| AccessibilityId::new_unique()));
+        let added: Vec<AccessibilityId> = (0..missing)
+            .map(|_| AccessibilityId::new_unique())
+            .collect();
+        hand_off
+            .groups
+            .borrow_mut()
+            .extend(added.iter().map(|row| (*row, button)));
+        rows.extend(added);
     }
-    let in_group = has_focus(button);
+    {
+        let (groups, rows) = (hand_off.groups.clone(), rows.clone());
+        use_drop(move || {
+            let mut groups = groups.borrow_mut();
+            for row in rows.borrow().iter() {
+                groups.remove(row);
+            }
+        });
+    }
+    let in_group = hand_off.has_focus(button);
     let was_in_group = use_hook(|| Rc::new(Cell::new(false)));
-    let is_handed_back = *wanted.peek() == Some(button);
+    let is_handed_back = wanted
+        .peek()
+        .is_some_and(|id| id == button || rows.borrow().contains(&id));
     if was_in_group.replace(in_group || is_handed_back) && !in_group && !is_handed_back {
         open.set_if_modified(false);
     }
@@ -152,8 +194,10 @@ pub(crate) fn use_dropdown(
     use_open_menu(is_open);
     let inside = use_hook(PressedInside::default);
     Dropdown {
+        hand_off,
         button,
         open,
+        opened_by,
         wanted,
         held,
         rows,
@@ -161,6 +205,7 @@ pub(crate) fn use_dropdown(
         release,
         inside,
         scroll: None,
+        chosen: None,
         is_open,
     }
 }
@@ -175,21 +220,38 @@ impl Dropdown {
         self
     }
 
+    pub(crate) fn chosen(mut self, index: Option<usize>) -> Self {
+        self.chosen = index;
+        self
+    }
+
     fn close(&self, by: By) {
-        let mut open = self.open;
-        open.set_if_modified(false);
-        if by == By::Key || self.release == Release::KeepFocus {
-            self.focus(self.button);
+        let is_keyed = by == By::Key && *self.opened_by.peek() == By::Key;
+        if is_keyed || self.release == Release::KeepFocus {
+            self.close_onto_button();
         } else {
+            let mut open = self.open;
+            open.set_if_modified(false);
             self.unfocus();
         }
     }
 
+    fn close_onto_button(&self) {
+        let mut open = self.open;
+        open.set_if_modified(false);
+        self.focus(self.button);
+    }
+
+    fn open_on_the_chosen_row(&self, by: By) {
+        let (mut open, mut opened_by) = (self.open, self.opened_by);
+        opened_by.set(by);
+        open.set(true);
+        self.move_to(Some(self.chosen.unwrap_or(0)));
+    }
+
     fn toggle(&self, by: By) {
-        if !has_focus(self.button) {
-            self.button.request_focus();
-            let mut open = self.open;
-            open.set(true);
+        if !self.hand_off.has_focus(self.button) {
+            self.open_on_the_chosen_row(by);
         } else if *self.open.peek() {
             if self.release == Release::Unfocus {
                 let mut open = self.open;
@@ -199,8 +261,7 @@ impl Dropdown {
                 self.close(by);
             }
         } else {
-            let mut open = self.open;
-            open.set(true);
+            self.open_on_the_chosen_row(by);
         }
     }
 
@@ -295,7 +356,9 @@ impl Dropdown {
                 if !outside.inside.take() && *outside.open.peek() {
                     let mut open = outside.open;
                     open.set(false);
-                    if outside.release == Release::Unfocus && has_focus(outside.button) {
+                    if outside.release == Release::Unfocus
+                        && outside.hand_off.has_focus(outside.button)
+                    {
                         outside.unfocus();
                     }
                 }
@@ -313,7 +376,15 @@ impl Dropdown {
                     pressed.inside.mark();
                     let mut held = pressed.held;
                     held.set(true);
-                    pressed.focus(pressed.button);
+                    let focused = *Platform::get()
+                        .current_window()
+                        .focused_accessibility_id
+                        .peek();
+                    if pressed.rows.borrow().contains(&focused) {
+                        pressed.focus(focused);
+                    } else {
+                        pressed.focus(pressed.button);
+                    }
                 }
             })
             .on_global_pointer_up(move |_| {
@@ -338,15 +409,16 @@ impl Dropdown {
     ) -> Rect {
         let id = self.rows.borrow()[index];
         let choose = Rc::new(choose);
-        let (pressed, keyed) = (self.clone(), self.clone());
+        let (pressed, keyed, hovered) = (self.clone(), self.clone(), self.clone());
         el.a11y_id(id)
             .a11y_auto_focus(*self.wanted.peek() == Some(id))
             .a11y_member_of(self.button)
             .a11y_role(AccessibilityRole::ListBoxOption)
             .a11y_alt(name)
-            .maybe(focus_of(id) == Focus::Keyboard, |el| {
-                el.border(focus_ring())
+            .maybe(focus_of(id) != Focus::Not, |el| {
+                el.background(colors().surface_primary)
             })
+            .on_pointer_enter(move |_| hovered.focus(id))
             .on_press({
                 let choose = choose.clone();
                 move |_| {
@@ -371,7 +443,7 @@ impl Dropdown {
                         }
                         Key::Named(NamedKey::Tab) => {
                             event.prevent_default();
-                            keyed.close(By::Key);
+                            keyed.close_onto_button();
                             true
                         }
                         Key::Named(NamedKey::Escape) => keyed.escape(),

@@ -913,14 +913,13 @@ fn enter_or_space_on_the_focused_menu_opens_the_list() {
     }
 }
 
-// キーで開いたフォントの一覧で、↓を押すと、先頭の「既定のフォント」の行にフォーカスが移る。もう一度↓を押すと次の行に移り、青く塗られるのはその行だけで、今のフォントの「既定のフォント」の行は塗られず、行に枠は出ない。
+// 既定のフォントのテキストで、キーで開いたフォントの一覧では、先頭の「既定のフォント」の行にフォーカスがある。↓を押すと次の行に移り、青く塗られるのはその行だけで、今のフォントの「既定のフォント」の行は塗られず、行に枠は出ない。
 #[test]
 fn arrow_down_moves_the_focus_over_the_font_rows() {
     let dir = TempDir::new().unwrap();
     let mut runner = sample_text_with_the_menu_focused_by_keys(dir.path());
     open_the_list_with_enter(&mut runner);
 
-    press_down(&mut runner, 1);
     assert!(keyboard::is_focused_on(
         &mut runner,
         AccessibilityRole::ListBoxOption,
@@ -944,7 +943,7 @@ fn keys_choose_a_font_and_bring_the_focus_back_to_the_menu() {
         let dir = TempDir::new().unwrap();
         let mut runner = sample_text_with_the_menu_focused_by_keys(dir.path());
         open_the_list_with_enter(&mut runner);
-        press_down(&mut runner, 3);
+        press_down(&mut runner, 2);
 
         keyboard::press(&mut runner, key.clone());
 
@@ -1017,7 +1016,7 @@ fn escape_on_a_font_row_closes_the_list_and_returns_to_the_text() {
     wait_for_the_text_focus(&mut runner);
 }
 
-// 30個のフォントの一覧をキーで開き、↓で一覧の下の端より先の行へ進むと、一覧がスクロールし、フォーカスのある行は一覧の中に見える。メニューで↑を押すと、最後のフォントの行にフォーカスが移り、その行も一覧の中に見える。
+// 30個のフォントの一覧をキーで開き、↓で一覧の下の端より先の行へ進むと、一覧がスクロールし、フォーカスのある行は一覧の中に見える。一覧を開き直し、先頭の行で↑を押すとメニューに、もう一度↑を押すと最後のフォントの行にフォーカスが移り、その行も一覧の中に見える。
 #[test]
 fn focused_font_row_is_scrolled_into_the_list() {
     let dir = TempDir::new().unwrap();
@@ -1026,7 +1025,7 @@ fn focused_font_row_is_scrolled_into_the_list() {
     focus_the_menu_with_keys(&mut runner);
     keyboard::press(&mut runner, Key::Named(NamedKey::Enter));
 
-    press_down(&mut runner, 20);
+    press_down(&mut runner, 19);
     assert!(keyboard::is_focused_on(
         &mut runner,
         AccessibilityRole::ListBoxOption,
@@ -1038,6 +1037,7 @@ fn focused_font_row_is_scrolled_into_the_list() {
     keyboard::press(&mut runner, Key::Named(NamedKey::Escape));
     focus_the_menu_with_keys(&mut runner);
     keyboard::press(&mut runner, Key::Named(NamedKey::Enter));
+    keyboard::press(&mut runner, Key::Named(NamedKey::ArrowUp));
 
     keyboard::press(&mut runner, Key::Named(NamedKey::ArrowUp));
 

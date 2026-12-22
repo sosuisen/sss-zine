@@ -43,11 +43,21 @@ impl Component for FontFamilyMenu {
             window_height,
         }
         .place((length as f32 * ROW_HEIGHT).min(MAX_LIST_HEIGHT));
-        let dropdown =
-            use_dropdown(self.focus, length, Release::Unfocus, self.is_modal).scrolled(Scroll {
+        let dropdown = use_dropdown(self.focus, length, Release::Unfocus, self.is_modal)
+            .scrolled(Scroll {
                 controller: scroll,
                 row_height: ROW_HEIGHT,
                 viewport: room.0,
+            })
+            .chosen(match self.font_family.as_deref() {
+                None => Some(0),
+                Some(chosen) => self
+                    .families
+                    .read()
+                    .names()
+                    .iter()
+                    .position(|name| name == chosen)
+                    .map(|index| index + 1),
             });
         let target = TextTarget {
             id: self.id,
@@ -72,7 +82,7 @@ impl Component for FontFamilyMenu {
                     ))
                     .maybe(dropdown.is_open(), |el| {
                         el.child(font_list(
-                            (self.families, self.font_family.clone()),
+                            self.families,
                             (target, dropdown.clone(), scroll),
                             list_offset,
                             room,
@@ -133,7 +143,7 @@ impl ListRoom {
 }
 
 fn font_list(
-    (families, current): (State<FontFamilies>, Option<String>),
+    families: State<FontFamilies>,
     (target, dropdown, scroll): (TextTarget, Dropdown, ScrollController),
     mut offset: State<(f32, f32)>,
     (height, shift): (f32, f32),
@@ -159,15 +169,14 @@ fn font_list(
             .list(rect().width(Size::px(LIST_WIDTH)).height(Size::px(height)))
             .child(
                 VirtualScrollView::new_with_data_controlled(
-                    (families, current, dropdown.clone()),
+                    (families, dropdown.clone()),
                     move |item, data| {
-                        let (families, current, dropdown) = data;
+                        let (families, dropdown) = data;
                         let family = item
                             .index
                             .checked_sub(1)
                             .map(|index| families.read().names()[index].clone());
-                        let is_current = family == *current;
-                        font_row(item.index, (family, is_current), target, dropdown)
+                        font_row(item.index, family, target, dropdown)
                     },
                     scroll,
                 )
@@ -180,7 +189,7 @@ fn font_list(
 
 fn font_row(
     index: usize,
-    (family, is_current): (Option<String>, bool),
+    family: Option<String>,
     target: TextTarget,
     dropdown: &Dropdown,
 ) -> Element {
@@ -191,7 +200,6 @@ fn font_row(
         .height(Size::px(ROW_HEIGHT))
         .padding((0., 10.))
         .main_align(Alignment::Center)
-        .maybe(is_current, |el| el.background(colors().surface_primary))
         .child(
             label()
                 .a11y_role(AccessibilityRole::ListBoxOption)

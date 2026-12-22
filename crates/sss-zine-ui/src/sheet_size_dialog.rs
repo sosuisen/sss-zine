@@ -182,8 +182,13 @@ pub(crate) fn preset_menu(
     on_choose: impl Fn(SheetSize) + Clone + 'static,
 ) -> impl IntoElement {
     let button = use_a11y();
-    let dropdown = use_dropdown(button, SHEET_SIZE_PRESETS.len(), Release::KeepFocus, false);
     let selected = size.and_then(SheetSizePreset::matching);
+    let dropdown = use_dropdown(button, SHEET_SIZE_PRESETS.len(), Release::KeepFocus, false)
+        .chosen(selected.and_then(|selected| {
+            SHEET_SIZE_PRESETS
+                .iter()
+                .position(|preset| preset == selected)
+        }));
     let selected_text = selected.map_or_else(|| t!("no-preset"), preset_text);
     let rows = SHEET_SIZE_PRESETS
         .iter()
@@ -196,9 +201,6 @@ pub(crate) fn preset_menu(
                 .height(Size::px(PRESET_ROW_HEIGHT))
                 .padding((0., 10.))
                 .main_align(Alignment::Center)
-                .maybe(selected == Some(preset), |el| {
-                    el.background(colors().surface_primary)
-                })
                 .child(label().max_lines(1).text(text.clone()));
             dropdown
                 .row(index, (row, text), move || {

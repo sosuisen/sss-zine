@@ -7,7 +7,6 @@ use crate::{
     dropdown::{Dropdown, Release, use_dropdown},
     font_family_menu::{ListRoom, ROW_HEIGHT},
     sample_width::{hidden_label, line_sample_space, widest_sample_space},
-    theme::colors,
 };
 
 const SIDE_PADDING: f32 = 10.;
@@ -35,7 +34,12 @@ pub(crate) struct BlendMenu {
 impl Component for BlendMenu {
     fn render(&self) -> impl IntoElement {
         let selected = self.selected;
-        let dropdown = use_dropdown(self.focus, BlendMode::ALL.len(), Release::Unfocus, false);
+        let dropdown = use_dropdown(self.focus, BlendMode::ALL.len(), Release::Unfocus, false)
+            .chosen(
+                selected.and_then(|selected| {
+                    BlendMode::ALL.iter().position(|blend| *blend == selected)
+                }),
+            );
         let mut button_span = use_state(|| None::<(f32, f32)>);
         let width = use_state(|| 0.);
         let line = use_state(|| 0.);
@@ -57,9 +61,9 @@ impl Component for BlendMenu {
                 &dropdown,
             ))
             .maybe(dropdown.is_open(), |el| {
-                el.maybe_child(selected.map(|current| {
+                el.maybe_child(selected.map(|_| {
                     blend_list(
-                        (current, *width.read()),
+                        *width.read(),
                         chooser,
                         &dropdown,
                         ListRoom {
@@ -117,12 +121,7 @@ fn menu_button(
     )
 }
 
-fn blend_list(
-    (current, width): (BlendMode, f32),
-    chooser: Chooser,
-    dropdown: &Dropdown,
-    room: ListRoom,
-) -> Rect {
+fn blend_list(width: f32, chooser: Chooser, dropdown: &Dropdown, room: ListRoom) -> Rect {
     let (height, shift) = room.place(BlendMode::ALL.len() as f32 * ROW_HEIGHT);
     rect()
         .width(Size::px(0.))
@@ -131,24 +130,21 @@ fn blend_list(
         .child(
             dropdown
                 .list(rect().width(Size::px(width)).height(Size::px(height)))
-                .children(BlendMode::ALL.iter().enumerate().map(|(index, &blend)| {
-                    blend_row(index, (blend, blend == current), chooser, dropdown)
-                })),
+                .children(
+                    BlendMode::ALL
+                        .iter()
+                        .enumerate()
+                        .map(|(index, &blend)| blend_row(index, blend, chooser, dropdown)),
+                ),
         )
 }
 
-fn blend_row(
-    index: usize,
-    (blend, is_current): (BlendMode, bool),
-    chooser: Chooser,
-    dropdown: &Dropdown,
-) -> Element {
+fn blend_row(index: usize, blend: BlendMode, chooser: Chooser, dropdown: &Dropdown) -> Element {
     let row = rect()
         .width(Size::fill())
         .height(Size::px(ROW_HEIGHT))
         .padding((0., SIDE_PADDING))
         .main_align(Alignment::Center)
-        .maybe(is_current, |el| el.background(colors().surface_primary))
         .child(
             label()
                 .a11y_role(AccessibilityRole::ListBoxOption)
