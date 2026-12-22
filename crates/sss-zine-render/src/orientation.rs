@@ -26,7 +26,7 @@ pub(crate) struct Oriented {
 }
 
 impl Oriented {
-    fn is_rotated(self) -> bool {
+    pub(crate) fn is_rotated(self) -> bool {
         self.orientation == VerticalOrientation::Rotated
     }
 }

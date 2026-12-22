@@ -7,7 +7,7 @@ use skia_safe::{
 use crate::{
     geometry::{Geometry, split_by_characters},
     line_break::{Blank, Justify, Room, Unit, blank_side, break_lines},
-    orientation::Orientations,
+    orientation::{Orientations, Oriented},
     shaping::{LineCursor, Shaped, hard_lines, shape_line},
     text::TextSpec,
     vertical::{BASELINE_FROM_TOP, Placer, Step},
@@ -37,8 +37,23 @@ struct Cell {
     blank: Option<(Blank, f32)>,
 }
 
-fn lies_sideways(orientations: &Orientations, start: usize) -> bool {
-    orientations.grapheme_at(start).orientation == VerticalOrientation::Rotated
+fn has_vertical_form(run: &Shaped, line: &str, start: usize) -> bool {
+    let Some(character) = line[start..].chars().next() else {
+        return false;
+    };
+    let flat = run.font.unichar_to_glyph(character as i32);
+    run.glyphs
+        .iter()
+        .zip(&run.starts)
+        .any(|(glyph, glyph_start)| *glyph_start as usize == start && *glyph != flat)
+}
+
+fn lies_sideways(run: &Shaped, line: &str, grapheme: Oriented) -> bool {
+    match grapheme.orientation {
+        VerticalOrientation::Rotated => true,
+        VerticalOrientation::TransformedRotated => !has_vertical_form(run, line, grapheme.start),
+        _ => false,
+    }
 }
 
 fn blank_of(run: &Shaped, glyph: usize, character: Option<char>) -> Option<(Blank, f32)> {
@@ -68,7 +83,7 @@ fn cells_of(
                 return None;
             }
             *has_base = true;
-            let is_sideways = lies_sideways(orientations, start);
+            let is_sideways = lies_sideways(run, line, orientations.grapheme_at(start));
             Some(Cell {
                 start,
                 width: widths[glyph],
@@ -203,7 +218,7 @@ pub(crate) fn lay_out(
             .map(|(start, width)| Cell {
                 start: *start,
                 width: *width,
-                is_sideways: lies_sideways(&orientations, *start),
+                is_sideways: orientations.grapheme_at(*start).is_rotated(),
                 blank: None,
             })
             .collect();
