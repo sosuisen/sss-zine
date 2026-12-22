@@ -448,6 +448,12 @@ pub enum Event {
     /// The choice goes to the settings file. It can be sent with or without a sheet.
     /// It does not change the sheet.
     KeepsRatioChosen(bool),
+    /// The artist chose whether the app shows the start screen at the launch.
+    ///
+    /// See [`Model::shows_start_screen`](crate::Model::shows_start_screen).
+    /// The choice goes to the settings file. It can be sent with or without a sheet.
+    /// It does not change the screen that is shown now.
+    ShowsStartScreenChosen(bool),
     /// The artist chose the language of the text on the screen.
     ///
     /// The choice goes to the settings file. It can be sent with or without a sheet.

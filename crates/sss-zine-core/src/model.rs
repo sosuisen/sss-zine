@@ -83,6 +83,7 @@ pub struct Model {
     window_size: Option<WindowSize>,
     language: Language,
     language_is_kept: bool,
+    shows_start_screen: bool,
     sheet: Option<Sheet>,
     selection: Selection,
     view_size: Option<(f32, f32)>,
@@ -150,6 +151,7 @@ impl Model {
             window_size: settings.window_size,
             language: settings.language.unwrap_or_default(),
             language_is_kept: settings.language.is_some(),
+            shows_start_screen: settings.shows_start_screen,
             sheet: None,
             selection: Selection::NoSelection,
             view_size: None,
@@ -191,6 +193,14 @@ impl Model {
     /// Returns the language of the text on the screen.
     pub fn language(&self) -> Language {
         self.language
+    }
+
+    /// Returns whether the app shows the start screen at the launch.
+    ///
+    /// When it is `false`, the app starts with the main screen without a sheet. It is `true`
+    /// until the artist turns it off. See [`Event::ShowsStartScreenChosen`].
+    pub fn shows_start_screen(&self) -> bool {
+        self.shows_start_screen
     }
 
     /// Returns whether the size of an image or a drawing object keeps its ratio.
@@ -537,6 +547,10 @@ impl Model {
             }
             Event::KeepsRatioChosen(keeps) => {
                 self.keeps_ratio = keeps;
+                return vec![self.settings_effect()];
+            }
+            Event::ShowsStartScreenChosen(shows) => {
+                self.shows_start_screen = shows;
                 return vec![self.settings_effect()];
             }
             Event::WindowResized(size) => return self.resize_window(size),
@@ -967,6 +981,7 @@ impl Model {
             color_history: &self.color_history,
             window_size: self.window_size,
             language: self.language,
+            shows_start_screen: self.shows_start_screen,
         })))
     }
 
