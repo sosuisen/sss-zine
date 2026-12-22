@@ -2,10 +2,14 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
-use super::font_size::{field_text, font_size_fields, replace_field_text, shown_font_sizes};
+use super::font_size::{
+    field_text, font_size_fields, replace_field_text, shown_characters, shown_font_sizes,
+};
+use super::keyboard;
+use super::modal_focus::focus_like_a_window;
 use super::sheet_view::{Area, area_of, label_area, show_sheet};
 use super::text::{add_sample_text, click};
-use super::waiting::settle;
+use super::waiting::{settle, wait_for_the_text_focus};
 
 const FONT_SIZE: &str = "フォントサイズ";
 const SLIDER_BUTTON: &str = "フォントサイズのスライダー";
@@ -169,4 +173,117 @@ fn dragging_the_slider_changes_the_font_size_at_once() {
         (strip.left - 40., middle.1 + 30.),
     );
     assert!(slider(&runner).is_some());
+}
+
+fn open_with_the_keyboard(runner: &mut TestingRunner) {
+    keyboard::navigate_with_the_keyboard(runner);
+    let field = font_size_fields(runner)[0].area.center();
+    click(runner, field);
+    focus_like_a_window(runner);
+    keyboard::press(runner, Key::Named(NamedKey::Tab));
+    assert!(keyboard::is_focused_on(
+        runner,
+        AccessibilityRole::Button,
+        SLIDER_BUTTON
+    ));
+    keyboard::press(runner, Key::Named(NamedKey::Enter));
+}
+
+// ▼のボタンは、入力欄の次のTabの止まる所である。▼でEnterを押すと、スライダーが開き、キーボードのフォーカスがスライダーに移って、フォーカスの枠が出る。
+#[test]
+fn enter_on_the_slider_button_opens_the_slider_with_the_keyboard_focus() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = sample_text(&dir);
+
+    open_with_the_keyboard(&mut runner);
+
+    assert!(keyboard::is_focused_on(
+        &mut runner,
+        AccessibilityRole::Slider,
+        FONT_SIZE
+    ));
+    assert!(keyboard::has_focus_ring(&mut runner));
+}
+
+// スライダーにフォーカスがあるとき、右か上の矢印で1px大きく、左か下の矢印で1px小さくなる。Endで100px、Homeで1pxになる。
+#[test]
+fn keys_move_the_slider_by_one_step_or_to_its_ends() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = sample_text(&dir);
+    open_with_the_keyboard(&mut runner);
+
+    let mut sizes = Vec::new();
+    for key in [
+        NamedKey::ArrowRight,
+        NamedKey::ArrowUp,
+        NamedKey::ArrowLeft,
+        NamedKey::ArrowDown,
+        NamedKey::End,
+        NamedKey::Home,
+    ] {
+        keyboard::press(&mut runner, Key::Named(key));
+        sizes.push(field_text(&runner));
+    }
+
+    assert_eq!(sizes, ["33", "34", "33", "32", "100", "1"]);
+    assert_eq!(shown_font_sizes(&runner), [1.]);
+}
+
+// 入力欄の値が100pxより大きいとき、右の矢印とEndでは、値は変わらない。左の矢印を押すと、つまみが右の端から1つ動いて、99pxになる。
+#[test]
+fn keys_from_a_size_over_100_move_the_handle_from_the_right_end() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = sample_text(&dir);
+    replace_field_text(&mut runner, "200");
+    open_with_the_keyboard(&mut runner);
+
+    let mut sizes = Vec::new();
+    for key in [NamedKey::ArrowRight, NamedKey::End, NamedKey::ArrowLeft] {
+        keyboard::press(&mut runner, Key::Named(key));
+        sizes.push(field_text(&runner));
+    }
+
+    assert_eq!(sizes, ["200", "200", "99"]);
+}
+
+// スライダーにフォーカスがあるときにEnterを押すと、スライダーは閉じ、フォーカスは▼のボタンに戻る。Tabを押すと、スライダーは閉じ、フォーカスは次の部品へ進む。
+#[test]
+fn enter_or_tab_closes_the_slider() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = sample_text(&dir);
+    open_with_the_keyboard(&mut runner);
+
+    keyboard::press(&mut runner, Key::Named(NamedKey::Enter));
+    assert!(slider(&runner).is_none());
+    assert!(keyboard::is_focused_on(
+        &mut runner,
+        AccessibilityRole::Button,
+        SLIDER_BUTTON
+    ));
+
+    keyboard::press(&mut runner, Key::Named(NamedKey::Enter));
+    assert!(slider(&runner).is_some());
+    keyboard::press(&mut runner, Key::Named(NamedKey::Tab));
+    assert!(slider(&runner).is_none());
+    let focused = keyboard::focused_name(&mut runner);
+    assert!(
+        focused.as_deref() != Some(SLIDER_BUTTON) && focused.as_deref() != Some(FONT_SIZE),
+        "{focused:?}"
+    );
+}
+
+// スライダーにフォーカスがあるときにEscを押すと、フォントのメニューと同じく、スライダーは閉じ、フォーカスはテキストオブジェクトに戻る。その後に打った文字は、テキストオブジェクトの文字に足される。
+#[test]
+fn escape_closes_the_slider_and_returns_to_the_text_object() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = sample_text(&dir);
+    open_with_the_keyboard(&mut runner);
+
+    keyboard::press(&mut runner, Key::Named(NamedKey::Escape));
+    wait_for_the_text_focus(&mut runner);
+    runner.write_text("a");
+    runner.sync_and_update();
+
+    assert!(slider(&runner).is_none());
+    assert_eq!(shown_characters(&runner), ["テキストa"]);
 }

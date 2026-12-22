@@ -78,7 +78,7 @@ pub(super) fn shown_font_sizes(runner: &TestingRunner) -> Vec<f32> {
     shown_text_objects(runner, |shown| shown.layout().geometry().em())
 }
 
-fn shown_characters(runner: &TestingRunner) -> Vec<String> {
+pub(super) fn shown_characters(runner: &TestingRunner) -> Vec<String> {
     shown_text_objects(runner, |shown| shown.text.text().to_owned())
 }
 
