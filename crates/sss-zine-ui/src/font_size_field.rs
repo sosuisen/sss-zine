@@ -18,6 +18,7 @@ pub(crate) struct FontSizeField {
     pub(crate) id: ObjectId,
     pub(crate) font_size: u32,
     pub(crate) focus: AccessibilityId,
+    pub(crate) is_modal: bool,
     pub(crate) store: State<Store>,
     pub(crate) dispatcher: State<Dispatcher>,
 }
@@ -71,7 +72,7 @@ impl Component for FontSizeField {
                 value: i64::from(font_size),
                 on_slide: EventHandler::new(on_slide),
                 release: Release::Unfocus,
-                is_blocked: false,
+                is_blocked: self.is_modal,
             })
             .child(label().text("px"))
     }
