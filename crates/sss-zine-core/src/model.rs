@@ -272,7 +272,10 @@ impl Model {
     /// is selected, when the text is hidden, and after a click on the text in the object panel.
     /// [`TextSelectedEvent::Pressed`] shows it again.
     pub fn shows_text_caret(&self) -> bool {
-        !self.is_text_caret_hidden && matches!(self.selected_object(), Some(Object::Text(_)))
+        !self.is_text_caret_hidden
+            && self
+                .selected_object()
+                .is_some_and(|object| object.is_visible() && object.as_text().is_some())
     }
 
     /// Returns the size of the area where the screen shows the sheet, in logical pixels.

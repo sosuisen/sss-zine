@@ -838,6 +838,9 @@ impl SheetViewState {
                 .is_space_held
                 .set_if_modified(!self.is_shown_text_selected());
         }
+        if event.key == Key::Named(NamedKey::Delete) {
+            self.send(ModelEvent::DeletePressed);
+        }
         if self.moves.is_modal || !is_held {
             return;
         }
