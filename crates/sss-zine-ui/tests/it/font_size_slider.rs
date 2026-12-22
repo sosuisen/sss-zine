@@ -9,7 +9,8 @@ use super::font_size::{
 use super::keyboard;
 use super::modal_input::APP_SETTINGS;
 use super::sheet_view::{
-    Area, area_of, cancelled_dialogs, label_area, show_sheet, show_sheet_with_menu_bar,
+    Area, area_of, cancelled_dialogs, label_area, painted_color, show_sheet,
+    show_sheet_with_menu_bar,
 };
 use super::text::{add_sample_text, click};
 use super::waiting::{settle, wait_for_the_text_focus, wait_until};
@@ -340,4 +341,20 @@ fn open_slider_closes_when_a_modal_dialog_is_shown() {
     });
     wait_for_the_text_focus(&mut runner);
     assert!(slider(&runner).is_none());
+}
+
+// スライダーのつまみは、白い塗りの丸で、バーの上に描かれる。つまみの真ん中には、バーの色が透けない。
+#[test]
+fn slider_thumb_is_a_filled_circle_drawn_over_the_bar() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = sample_text(&dir);
+    replace_field_text(&mut runner, "50");
+    press_slider_button(&mut runner);
+    let strip = slider(&runner).expect("missing the font size slider");
+
+    let share = 49. / 99.;
+    let x = strip.left + 10. + share * (strip.width - 20.);
+    let color = painted_color(&mut runner, (x, strip.center().1));
+
+    assert_eq!(color, [240, 240, 240]);
 }
