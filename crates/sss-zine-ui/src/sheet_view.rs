@@ -106,6 +106,7 @@ impl Component for SheetView {
             eyedropper: self.eyedropper.provide(),
             menus: use_consume::<OpenMenus>(),
             color_panels: OpenColorPanels::provide(),
+            options: self.options,
         };
 
         rect()
@@ -120,10 +121,8 @@ impl Component for SheetView {
             .on_global_pointer_move(move |event: Event<PointerEventData>| {
                 view.on_pointer_move(&event);
             })
-            .on_global_pointer_up(move |event: Event<PointerEventData>| {
-                view.on_pointer_up(&event);
-            })
-            .map(Some(view), with_global_input)
+            .on_global_pointer_up(move |event: Event<PointerEventData>| view.on_pointer_up(&event))
+            .map(Some(view), with_global_keys_and_hover)
             .maybe_child(self.has_file_menu.then_some(FileMenu {
                 store,
                 dispatcher,
@@ -409,6 +408,7 @@ struct SheetViewState {
     eyedropper: Eyedropper,
     menus: OpenMenus,
     color_panels: OpenColorPanels,
+    options: ObjectOptions,
 }
 
 #[derive(Clone, Copy)]
@@ -418,7 +418,6 @@ struct ViewMoves {
     is_shift_held: State<bool>,
     is_space_held: State<bool>,
     pan_from: State<Option<(f32, f32)>>,
-    is_pointer_held: State<bool>,
     is_modal: bool,
     scrolling: Scrolling,
 }
@@ -433,7 +432,6 @@ fn use_view_moves(
         is_shift_held: use_state(|| false),
         is_space_held: use_state(|| false),
         pan_from: use_state(|| None),
-        is_pointer_held: use_state(|| false),
         is_modal,
         scrolling: Scrolling {
             store,
@@ -444,17 +442,9 @@ fn use_view_moves(
     }
 }
 
-fn with_global_input(element: Rect, view: SheetViewState) -> Rect {
+fn with_global_keys_and_hover(element: Rect, view: SheetViewState) -> Rect {
     let mut is_file_over = view.is_file_over;
-    let hold = move |event: &Event<PointerEventData>, is_held| {
-        let mut is_pointer_held = view.moves.is_pointer_held;
-        if event.is_primary() {
-            is_pointer_held.set_if_modified(is_held);
-        }
-    };
     element
-        .on_global_pointer_down(move |event: Event<PointerEventData>| hold(&event, true))
-        .on_capture_global_pointer_up(move |event: Event<PointerEventData>| hold(&event, false))
         .on_global_key_down(move |event: Event<KeyboardEventData>| view.on_key_down(&event))
         .on_global_key_up(move |event: Event<KeyboardEventData>| view.on_key_up(&event))
         .on_global_file_hover(move |_| is_file_over.set(true))
@@ -813,6 +803,7 @@ impl SheetViewState {
     fn on_pointer_up(mut self, event: &Event<PointerEventData>) {
         if event.is_primary() {
             self.moves.scrolling.on_pointer_up();
+            self.options.release();
             self.moves.pan_from.set_if_modified(None);
             match *self.drag.peek() {
                 Some(Drag::Select) => self.editing.release(),
@@ -883,10 +874,16 @@ impl SheetViewState {
         }
     }
 
+    fn is_dragging(self) -> bool {
+        self.drag.peek().is_some()
+            || self.panel_drag.peek().is_some()
+            || self.moves.pan_from.peek().is_some()
+            || self.moves.scrolling.thumb_drag.peek().is_some()
+            || self.options.grabbed().is_some()
+    }
+
     fn is_busy(self) -> bool {
-        *self.moves.is_pointer_held.peek()
-            || self.menus.is_any_open()
-            || self.color_panels.is_any_open()
+        self.is_dragging() || self.menus.is_any_open() || self.color_panels.is_any_open()
     }
 
     fn is_drawing_selected(self) -> bool {

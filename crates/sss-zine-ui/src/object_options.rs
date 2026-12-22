@@ -7,6 +7,7 @@ pub(crate) const FIRST_PLACE_GAP: f32 = 8.;
 pub(crate) struct ObjectOptions {
     closed: State<bool>,
     corner: State<Option<(f32, f32)>>,
+    grab: State<Option<(f32, f32)>>,
 }
 
 impl ObjectOptions {
@@ -14,6 +15,7 @@ impl ObjectOptions {
         Self {
             closed: use_state(|| false),
             corner: use_state(|| None),
+            grab: use_state(|| None),
         }
     }
 
@@ -31,6 +33,18 @@ impl ObjectOptions {
 
     pub(crate) fn use_open_at_each_selection(self, selected: Option<ObjectId>) {
         use_side_effect_with_deps(&selected, move |_| self.open());
+    }
+
+    pub(crate) fn grab(mut self, offset: (f32, f32)) {
+        self.grab.set(Some(offset));
+    }
+
+    pub(crate) fn grabbed(self) -> Option<(f32, f32)> {
+        *self.grab.peek()
+    }
+
+    pub(crate) fn release(mut self) {
+        self.grab.set_if_modified(None);
     }
 
     pub(crate) fn is_open(self) -> bool {
