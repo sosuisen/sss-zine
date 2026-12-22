@@ -857,15 +857,25 @@ impl SheetViewState {
                 .is_space_held
                 .set_if_modified(!self.is_shown_text_selected());
         }
-        if event.key == Key::Named(NamedKey::Delete) {
+        if self.moves.is_modal {
+            return;
+        }
+        if is_delete_key(event) && !self.is_busy() {
             self.send(ModelEvent::DeletePressed);
         }
-        if self.moves.is_modal || !is_held {
+        if !is_held {
             return;
         }
         if let Some(zoom) = zoom_of(&event.key) {
             self.send(ModelEvent::Zoomed { zoom, anchor: None });
         }
+    }
+
+    fn is_busy(self) -> bool {
+        self.drag.peek().is_some()
+            || self.panel_drag.peek().is_some()
+            || self.menus.is_any_open()
+            || self.eyedropper.is_picking()
     }
 
     fn is_drawing_selected(self) -> bool {
@@ -960,6 +970,12 @@ fn is_shortcut_key(key: &Key) -> bool {
         _ => return false,
     };
     modifier == Modifiers::ctrl_or_meta()
+}
+
+fn is_delete_key(event: &KeyboardEventData) -> bool {
+    let is_key = event.key == Key::Named(NamedKey::Delete)
+        || (cfg!(target_os = "macos") && event.key == Key::Named(NamedKey::Backspace));
+    is_key && event.modifiers.is_empty()
 }
 
 fn zoom_of(key: &Key) -> Option<Zoom> {

@@ -9,7 +9,7 @@ use super::format_dialog::close_dialog;
 use super::object_opacity::{rendered, zine};
 use super::opening::press_open;
 use super::saving::FakeDialog;
-use super::selection::click_item;
+use super::selection::{click_item, show_caret};
 use super::sheet_view::{Area, area_of, sheet_area, show_sheet_with_dialogs};
 use super::text::{click, text_areas};
 use super::typing::{compose_with_focus, press, shown_text_objects, shown_texts};
@@ -85,6 +85,7 @@ fn assert_only_a_caret_is_added(text: &str, extra: &str) {
 
     click_item(&mut runner, 0);
     close_dialog(&mut runner);
+    show_caret(&mut runner);
     let after = dark_pixels(&sheet_picture(&mut runner));
 
     assert!(before.len() > 500, "{extra}: {}", before.len());
@@ -138,6 +139,7 @@ fn editing_on_display(dir: &TempDir, text: &str, display: f32) -> TestingRunner 
     let mut runner = opened_on_display(dir, text, "", display);
     click_item(&mut runner, 0);
     close_dialog(&mut runner);
+    show_caret(&mut runner);
     runner
 }
 

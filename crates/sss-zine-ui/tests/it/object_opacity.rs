@@ -17,7 +17,7 @@ use super::exporting::export;
 use super::language::tr;
 use super::leaving::press_discard;
 use super::saving::{FakeDialog, show};
-use super::selection::{click_item, frame_areas};
+use super::selection::{click_item, frame_areas, show_caret};
 use super::sheet_view::{image_areas, label_area, painted_color, sheet_area};
 use super::text::{click, labelled_areas};
 use super::typing::{ShownText, compose, press, shown_texts, type_characters};
@@ -482,6 +482,7 @@ fn half_opaque_text_is_edited_as_usual() {
         &FakeDialog::default(),
     );
     click_item(&mut runner, 0);
+    show_caret(&mut runner);
     let before = edited_text(&runner);
     assert!(before.cursor.is_some(), "the text is not edited");
 
@@ -515,6 +516,7 @@ fn invisible_text_shows_its_frame_and_takes_typing() {
         &FakeDialog::default(),
     );
     click_item(&mut runner, 0);
+    show_caret(&mut runner);
     let before = edited_text(&runner).characters;
 
     type_characters(&mut runner, "a");

@@ -11,7 +11,7 @@ use super::mouse::assert_frame_moved;
 use super::object_opacity::{KINDS, Kind, file_with_look, opened};
 use super::object_panel::panel_area;
 use super::saving::FakeDialog;
-use super::selection::{click_item, frame_areas};
+use super::selection::{click_item, frame_areas, show_caret};
 use super::sheet_settings::click_label;
 use super::sheet_size_dialog::{send_in_one_batch, typed_character};
 use super::sheet_view::{assert_near, drop_files, plain_png, sheet_area, show_sheet};
@@ -146,17 +146,16 @@ fn keys_in_the_same_batch_as_the_click_in_the_panel_do_not_change_the_text() {
     let dir = TempDir::new().unwrap();
     let mut runner = shown_text(&dir);
     let at = items(&runner)[0].area.center();
-    let mouse = |name| PlatformEvent::Mouse {
-        name,
-        cursor: point(at).into(),
-        button: Some(MouseButton::Left),
-    };
+    runner.press_cursor(point(at));
 
     send_in_one_batch(
         &mut runner,
         vec![
-            mouse(MouseEventName::MouseDown),
-            mouse(MouseEventName::MouseUp),
+            PlatformEvent::Mouse {
+                name: MouseEventName::MouseUp,
+                cursor: point(at).into(),
+                button: Some(MouseButton::Left),
+            },
             typed_character("a"),
             PlatformEvent::ImePreedit {
                 name: ImeEventName::Preedit,
@@ -165,9 +164,9 @@ fn keys_in_the_same_batch_as_the_click_in_the_panel_do_not_change_the_text() {
             },
         ],
     );
-    let frame = frame_areas(&runner)[0].center();
-    click(&mut runner, frame);
     settle(&mut runner);
+    assert!(!has_caret(&runner));
+    show_caret(&mut runner);
 
     let text = &shown_texts(&runner)[0];
     assert_eq!(text.characters, "テキスト");

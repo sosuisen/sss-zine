@@ -12,7 +12,7 @@ use super::object_opacity::{
 use super::object_panel::panel_area;
 use super::opacity_field::line_texts;
 use super::saving::FakeDialog;
-use super::selection::click_item;
+use super::selection::{click_item, show_caret};
 use super::sheet_view::{Area, area_of, assert_near, label_area, painted_color};
 use super::text::click;
 use super::typing::{shown_texts, type_characters};
@@ -397,7 +397,7 @@ fn focus_returns_to_the_text_object_after_choosing() {
     let dir = TempDir::new().unwrap();
     let mut runner = opened_with(&dir, Kind::Text, "normal");
     click_item(&mut runner, 0);
-    runner.sync_and_update();
+    show_caret(&mut runner);
 
     choose(&mut runner, "乗算");
     runner.sync_and_update();

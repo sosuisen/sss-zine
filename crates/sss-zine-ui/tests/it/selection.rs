@@ -5,6 +5,7 @@ use tempfile::TempDir;
 use super::sheet_view::{
     Area, area_of, drop_files, image_areas, painted_color, plain_png, png, sheet_area, show_sheet,
 };
+use super::text::{click, labelled_areas};
 use super::waiting::settle;
 
 const FRAME: &str = "選択の枠";
@@ -51,6 +52,12 @@ pub(super) fn frame_areas(runner: &TestingRunner) -> Vec<Area> {
 pub(super) fn click_item(runner: &mut TestingRunner, index: usize) {
     let (x, y) = items(runner)[index].area.center();
     runner.click_cursor((f64::from(x), f64::from(y)));
+    settle(runner);
+}
+
+pub(super) fn show_caret(runner: &mut TestingRunner) {
+    let handle = labelled_areas(runner, "左上のハンドル")[0].center();
+    click(runner, handle);
     settle(runner);
 }
 
