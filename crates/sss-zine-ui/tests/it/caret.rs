@@ -304,9 +304,9 @@ fn uppercase_letters_with_the_shortcut_key_work_as_operations() {
     assert_eq!(items(&runner)[0].name, "テキストa");
 }
 
-const ONE_CHARACTER_EACH: [&str; 6] = [
-    "e\u{301}",
-    "か\u{3099}",
+pub(super) const ONE_CHARACTER_EACH: [&str; 6] = [
+    "q\u{301}",
+    "あ\u{3099}",
     "👨\u{200d}👩\u{200d}👧",
     "🇯🇵",
     "\u{1100}\u{1161}\u{11a8}",

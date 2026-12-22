@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
+use super::caret::ONE_CHARACTER_EACH;
 use super::format_dialog::{choice, close_dialog, press_choice, press_deselect};
 use super::language::{in_each_language, tr};
 use super::object_opacity::{BACK, Color, opened, rendered, zine};
@@ -590,6 +591,28 @@ fn up_and_down_keys_move_the_caret_in_reading_order() {
     type_characters(&mut runner, "＊");
 
     assert_eq!(text_of(&runner), "＊一二〇三");
+}
+
+// 縦書きでも、上と下のキーは、1つの字として数える並び（結合文字、つないだ絵文字、国旗、ハングルの字母、異体字セレクタ）を1回で越え、Deleteは並びを丸ごと消す。
+#[test]
+fn up_and_down_keys_and_delete_treat_one_character_as_a_whole_in_a_column() {
+    for sequence in ONE_CHARACTER_EACH {
+        let text = format!("一{sequence}{sequence}");
+        let (_dir, mut runner) = editing_at(&text, upper_part_of_cell(first_column(), 1.));
+
+        press(&mut runner, NamedKey::ArrowDown);
+        type_characters(&mut runner, "〇");
+        press(&mut runner, NamedKey::ArrowUp);
+        press(&mut runner, NamedKey::ArrowUp);
+        type_characters(&mut runner, "＊");
+        press(&mut runner, NamedKey::Delete);
+
+        assert_eq!(
+            text_of(&runner),
+            format!("一＊〇{sequence}"),
+            "{sequence:?}"
+        );
+    }
 }
 
 // 左のキーは次の列の同じ高さへ、右のキーは前の列の同じ高さへ、カーソルを動かす。
