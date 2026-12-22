@@ -1,5 +1,7 @@
 use std::ops::Range;
 
+use unicode_segmentation::UnicodeSegmentation;
+
 use skia_safe::{
     Font, Point, TextBlob, TextBlobBuilder,
     textlayout::{FontCollection, TextStyle},
@@ -84,10 +86,10 @@ fn pieces_of(line: &str, runs: &[Shaped], trailing: &[(usize, f32)]) -> Vec<Piec
 }
 
 fn blank_of(piece: &Piece, line: &str, runs: &[Shaped]) -> Option<(Blank, f32)> {
-    let mut characters = line[piece.text.clone()].chars();
-    let side = blank_side(characters.next()?)?;
+    let text = &line[piece.text.clone()];
+    let side = blank_side(text.chars().next()?)?;
     let run = &runs[piece.run?];
-    if characters.next().is_some() || piece.glyphs.len() != 1 {
+    if text.graphemes(true).nth(1).is_some() {
         return None;
     }
     let bounds = run.bounds_of(piece.glyphs.start);

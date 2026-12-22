@@ -107,6 +107,24 @@ fn letter_spacing_splits_a_ligature_in_a_column() {
     assert_spans(&spans, &[(1., 11.44), (13.44, 19.58)]);
 }
 
+// 縦書きでも、字間を狭めると、「fi」は合字にならず、2つの字として並ぶ。字の長さは、字間を広げたときと同じである。
+#[test]
+fn negative_letter_spacing_splits_a_ligature_in_a_column() {
+    let lengths = |spacing: i32| -> Vec<f32> {
+        let (_, spans) =
+            lines_and_spans(&formatted(column_in(100, "fi"), TextAlign::Left, spacing));
+        spans.iter().map(|span| span.1 - span.0).collect()
+    };
+
+    let (narrow, wide) = (lengths(-10), lengths(10));
+
+    assert_eq!(narrow.len(), wide.len());
+    assert!(
+        narrow.iter().zip(&wide).all(|(a, b)| (a - b).abs() < 0.01),
+        "{narrow:?} {wide:?}"
+    );
+}
+
 // 縦書きの列に入るかどうかは、字の上と下の間隔を含めた長さで決まる。高さ65pxの枠では、間隔が10%の20pxの字は、3つで66pxになるので、2つで折り返す。
 #[test]
 fn column_with_letter_spacing_wraps_by_the_length_with_the_spacing() {
