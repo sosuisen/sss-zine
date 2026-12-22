@@ -18,11 +18,9 @@ impl ModalStack {
 
 #[derive(Clone, Copy, PartialEq)]
 enum Pending {
-    Entering(bool),
+    Entering,
     Stay,
-    Forward,
     LeftStart,
-    Backward,
     LeftEnd,
 }
 
@@ -59,19 +57,18 @@ impl Component for FocusTrap {
             }
             follow(focused, (start, end), &watched, watched_direction.get());
         });
-        let (back, entering, direction) = (pending.clone(), pending, is_forward);
+        let (entering, direction, back) = (pending, is_forward.clone(), is_forward);
         rect()
             .on_global_key_down(move |event: Event<KeyboardEventData>| {
                 if event.key != Key::Named(NamedKey::Tab) {
                     return;
                 }
-                let forward = event.modifiers != Modifiers::SHIFT;
-                direction.set(forward);
+                direction.set(event.modifiers != Modifiers::SHIFT);
                 let window = Platform::get().current_window();
                 if *window.focused_accessibility_id.peek() == NO_FOCUS
                     && stack.peek().last() == Some(&start)
                 {
-                    entering.set(Some(Pending::Entering(forward)));
+                    entering.set(Some(Pending::Entering));
                 }
             })
             .child(
@@ -79,7 +76,7 @@ impl Component for FocusTrap {
                     if event.key == Key::Named(NamedKey::Tab) && event.modifiers == Modifiers::SHIFT
                     {
                         event.prevent_default();
-                        back.set(Some(Pending::Backward));
+                        back.set(false);
                         end.request_focus();
                     }
                 }),
@@ -99,60 +96,41 @@ fn follow(
     pending: &Cell<Option<Pending>>,
     is_forward: bool,
 ) {
+    let first = if is_forward { start } else { end };
     let was = match pending.get() {
-        Some(Pending::Entering(true)) if focused != start => {
-            return ask(
-                pending,
-                Pending::Forward,
-                AccessibilityFocusStrategy::Node(start),
-            );
+        Some(Pending::Entering) if focused != first => {
+            return ask(pending, None, AccessibilityFocusStrategy::Node(first));
         }
-        Some(Pending::Entering(false)) if focused != end => {
-            return ask(
-                pending,
-                Pending::Backward,
-                AccessibilityFocusStrategy::Node(end),
-            );
-        }
-        Some(Pending::Entering(true)) => Some(Pending::Forward),
-        Some(Pending::Entering(false)) => Some(Pending::Backward),
+        Some(Pending::Entering) => None,
         was => was,
     };
     if focused == start {
         match was {
-            Some(Pending::Forward) => ask(pending, Pending::LeftStart, moving(true)),
-            None if is_forward => ask(pending, Pending::LeftStart, moving(true)),
-            None => ask(
-                pending,
-                Pending::Backward,
-                AccessibilityFocusStrategy::Node(end),
-            ),
+            None if is_forward => ask(pending, Some(Pending::LeftStart), moving(true)),
+            None => ask(pending, None, AccessibilityFocusStrategy::Node(end)),
             _ => pending.set(None),
         }
     } else if focused == end {
         match was {
-            Some(Pending::Backward) => ask(pending, Pending::LeftEnd, moving(false)),
-            Some(Pending::LeftStart) => {
-                ask(
-                    pending,
-                    Pending::Stay,
-                    AccessibilityFocusStrategy::Node(start),
-                );
-            }
-            None if !is_forward => ask(pending, Pending::LeftEnd, moving(false)),
-            _ => ask(
+            Some(Pending::LeftStart) => ask(
                 pending,
-                Pending::Forward,
+                Some(Pending::Stay),
                 AccessibilityFocusStrategy::Node(start),
             ),
+            None if !is_forward => ask(pending, Some(Pending::LeftEnd), moving(false)),
+            _ => ask(pending, None, AccessibilityFocusStrategy::Node(start)),
         }
     } else if let Some(Pending::LeftStart | Pending::LeftEnd) = was {
         pending.set(None);
     }
 }
 
-fn ask(pending: &Cell<Option<Pending>>, next: Pending, request: AccessibilityFocusStrategy) {
-    pending.set(Some(next));
+fn ask(
+    pending: &Cell<Option<Pending>>,
+    next: Option<Pending>,
+    request: AccessibilityFocusStrategy,
+) {
+    pending.set(next);
     Platform::get()
         .current_window()
         .send(UserEvent::FocusAccessibilityNode(request));
