@@ -166,9 +166,7 @@ pub fn root(
         app_dialogs,
     });
     provide_color_history(store, dispatcher);
-    OpenMenus::provide();
-    dropdown::FocusHandOff::provide();
-    ModalStack::provide();
+    provide_focus_keepers();
     window_frame::use_kept_window_size(store, dispatcher);
     use_hook(|| close_guard.guard_close(move || close_requested(store, dispatcher)));
     let screen = Screen {
@@ -234,6 +232,12 @@ pub fn root(
         })
     };
     screen.maybe_child(file_dialog)
+}
+
+fn provide_focus_keepers() {
+    OpenMenus::provide();
+    dropdown::FocusHandOff::provide();
+    ModalStack::provide();
 }
 
 #[derive(Clone, Copy, PartialEq)]
