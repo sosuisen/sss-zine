@@ -131,7 +131,7 @@ fn opacity_slider_runs_from_0_to_100_for_the_selected_object() {
     assert_eq!(input(&runner, OPACITY).text, "100");
 }
 
-// 角度の欄の▼で開くスライダーは、-180°から180°までで、1°ずつ動き、つまみは今の角度にある。スライダーの左の端を押すと、角度は-180°になる。
+// 角度の欄の▼で開くスライダーは、-180°から180°までで、1°ずつ動き、つまみは今の角度にある。スライダーの右の端を押すと、角度は180°になる。
 #[test]
 fn angle_slider_runs_from_minus_180_to_180_in_whole_degrees() {
     let dir = TempDir::new().unwrap();
@@ -141,7 +141,7 @@ fn angle_slider_runs_from_minus_180_to_180_in_whole_degrees() {
 
     open_slider(&mut runner, ANGLE);
     assert_eq!(slider_values(&runner, ANGLE), Some((30., -180., 180.)));
-    press_slider_end(&mut runner, ANGLE, false);
+    press_slider_end(&mut runner, ANGLE, true);
 
-    assert_eq!(input(&runner, ANGLE).text, "-180");
+    assert_eq!(input(&runner, ANGLE).text, "180");
 }

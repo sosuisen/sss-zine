@@ -12,6 +12,8 @@ use crate::{
     theme::input_colors,
 };
 
+const TENTHS: i32 = 10;
+
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum LookValue {
     Opacity,
@@ -52,7 +54,10 @@ impl LookValue {
                 min: i64::from(Opacity::MIN),
                 max: i64::from(Opacity::MAX),
             }),
-            Self::Angle => None,
+            Self::Angle => Some(SliderRange {
+                min: i64::from(Rotation::MIN / TENTHS),
+                max: i64::from(Rotation::MAX / TENTHS),
+            }),
         }
     }
 
