@@ -102,6 +102,22 @@ fn cursor_stays_the_four_way_arrows_while_the_rotate_handle_is_dragged() {
     assert_ne!(runner.cursor_icon(), CursorIcon::AllScroll);
 }
 
+// 回転のハンドルを引いている間は、カーソルの形を持つほかの要素（リサイズのハンドル）の上を通っても、カーソルは四方の矢印のままである。
+#[test]
+fn cursor_stays_the_four_way_arrows_over_a_resize_handle_while_the_rotate_handle_is_dragged() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = turned_object(&dir, Kind::Image, 0);
+    let handle = handle_area(&runner, ROTATE_HANDLE).center();
+    let top_middle = Screen::of(&runner).at(TOP_MIDDLE);
+    runner.move_cursor(point(handle));
+    runner.press_cursor(point(handle));
+
+    runner.move_cursor(point(top_middle));
+
+    assert_eq!(runner.cursor_icon(), CursorIcon::AllScroll);
+    runner.release_cursor(point(top_middle));
+}
+
 fn turned_on_screen(runner: &TestingRunner, point: (f32, f32), degrees: f32) -> (f32, f32) {
     turned(point, Screen::of(runner).at(CENTER), degrees)
 }
