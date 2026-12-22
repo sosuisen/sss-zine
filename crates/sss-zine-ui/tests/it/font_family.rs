@@ -1246,3 +1246,57 @@ fn enter_or_space_on_the_menu_closes_a_list_opened_by_keys_and_keeps_the_focus_t
         );
     }
 }
+
+fn row_area(runner: &TestingRunner, name: &str) -> Area {
+    rows(runner)
+        .into_iter()
+        .find(|row| row.name == name)
+        .unwrap_or_else(|| panic!("missing the row of {name}"))
+        .area
+}
+
+// 30個のフォントの一覧をキーで開き、↓で一覧の下の端より先へ進んだあと、↑で一覧の中に見えている行へ戻っても、一覧はスクロールしない。↑で一覧の上の端より先の行へ進むと、一覧がスクロールし、その行は一覧の中に見える。
+#[test]
+fn font_list_scrolls_only_when_the_focused_row_leaves_it() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet_with_fonts(dir.path(), thirty_fonts());
+    add_sample_text(&mut runner);
+    focus_the_menu_with_keys(&mut runner);
+    keyboard::press(&mut runner, Key::Named(NamedKey::Enter));
+    press_down(&mut runner, 19);
+    let bottom = row_area(&runner, "Sample 19");
+
+    keyboard::press(&mut runner, Key::Named(NamedKey::ArrowUp));
+    assert_eq!(row_area(&runner, "Sample 19"), bottom);
+    for _ in 0..15 {
+        keyboard::press(&mut runner, Key::Named(NamedKey::ArrowUp));
+    }
+
+    assert!(keyboard::is_focused_on(
+        &mut runner,
+        AccessibilityRole::ListBoxOption,
+        "Sample 03"
+    ));
+    let list = box_area(&runner);
+    let row = keyboard::focused_area(&mut runner).unwrap();
+    assert!(contains(list, row), "{row:?} {list:?}");
+}
+
+// マウスで開いたフォントの一覧の外で、書式のダイアログの「フォント」の文字を押すと、一覧が閉じ、フォーカスは選択されているテキストオブジェクトに戻る。その後に打った文字は、テキストオブジェクトの文字に足される。
+#[test]
+fn press_on_the_dialog_outside_the_list_returns_the_focus_to_the_text() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    open_menu(&mut runner);
+
+    let caption = label_area(&runner, |text| text == "フォント").expect("missing the caption");
+    click(&mut runner, caption.center());
+    wait_for_the_text_focus(&mut runner);
+    type_characters(&mut runner, "a");
+    wait_until(&mut runner, "a in the text", |runner| {
+        items(runner)[0].name == "テキストa"
+    });
+
+    assert!(rows(&runner).is_empty());
+}
