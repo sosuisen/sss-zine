@@ -11,6 +11,7 @@ use super::image_formats::jpeg_turned_clockwise;
 use super::images::{ImageFile, file, model_with_sheet, png};
 use super::overwriting::saved_as;
 use super::save_as::asked_name;
+use super::saving::{saved, written};
 
 const NAVY_SETTINGS: &str =
     r##"{"sheet_width": 300, "sheet_height": 200, "background": "#000080"}"##;
@@ -379,4 +380,51 @@ fn image_dropped_on_a_sheet_does_not_name_the_save_file() {
     let effects = model.handle(Event::SavePressed);
 
     assert_eq!(asked_name(&effects), None);
+}
+
+// ドロップした画像からできた台紙の後で、保存したファイルを開くと、「別名で保存...」の既定の名前は、開いたファイルの名前である。続けて新しい台紙に置き換えると、画像の名前は戻らず、名前を決めずに保存先を尋ねる。
+#[test]
+fn opened_file_name_takes_the_place_of_the_name_of_the_dropped_image() {
+    let bytes = saved(&mut model_with_sheet());
+    let mut model = Model::new(None);
+    drop_files(&mut model, &[png("photo.png", 30, 20)]);
+    model.handle(Event::SaveFileRead {
+        path: PathBuf::from("other.zine"),
+        bytes: Some(bytes),
+    });
+
+    let effects = model.handle(Event::SaveAsPressed);
+    assert_eq!(asked_name(&effects).as_deref(), Some("other.zine"));
+
+    model.handle(Event::NewSheetSizeChosen(SheetSize::new(30, 20).unwrap()));
+    let effects = model.handle(Event::SavePressed);
+    assert_eq!(asked_name(&effects), None);
+}
+
+// ドロップした画像からできた台紙の初めての保存に失敗しても、保存のダイアログを取り消しても、次の「保存」の既定の名前は、画像の名前のままである。
+#[test]
+fn name_of_the_dropped_image_stays_after_a_failed_or_cancelled_save() {
+    let operations: [Operation; 2] = [
+        ("failed", |model| {
+            written(model, false);
+            assert!(model.has_save_failed());
+        }),
+        ("cancelled", |model| {
+            model.handle(Event::SaveCancelled);
+        }),
+    ];
+    for (name, operate) in operations {
+        let mut model = Model::new(None);
+        drop_files(&mut model, &[png("photo.png", 30, 20)]);
+        model.handle(Event::SavePressed);
+
+        operate(&mut model);
+
+        let effects = model.handle(Event::SavePressed);
+        assert_eq!(
+            asked_name(&effects).as_deref(),
+            Some("photo.zine"),
+            "{name}"
+        );
+    }
 }
