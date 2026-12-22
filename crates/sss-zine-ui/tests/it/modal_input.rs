@@ -27,10 +27,10 @@ use super::zooming::{
 
 const POINTS: &str = "POINTS";
 const LETTER_SPACING: &str = "文字の間隔";
-const APP_SETTINGS: &str = "アプリの設定";
-const SHEET_SETTINGS: &str = "台紙の設定";
+pub(super) const APP_SETTINGS: &str = "アプリの設定";
+pub(super) const SHEET_SETTINGS: &str = "台紙の設定";
 const SHEET_SIZE: &str = "台紙サイズ";
-const ABOUT: &str = "(c) Hidekazu Kubota";
+pub(super) const ABOUT: &str = "(c) Hidekazu Kubota";
 const PLACEMENTS: &str = "背景画像の置き方";
 const RED: [u8; 3] = [255, 0, 0];
 
@@ -56,13 +56,13 @@ fn with_drawing(dir: &TempDir, menu_bar: &MenuBar) -> TestingRunner {
     runner
 }
 
-fn show_placements(runner: &mut TestingRunner, dir: &TempDir) {
+pub(super) fn show_placements(runner: &mut TestingRunner, dir: &TempDir) {
     let file = plain_png(dir.path(), "background.png", 100, RED);
     drop_on_the_row(runner, &[file]);
     assert!(has_label(runner, PLACEMENTS));
 }
 
-fn show_failure(runner: &mut TestingRunner) {
+pub(super) fn show_failure(runner: &mut TestingRunner) {
     open_menu(runner);
     press(runner, "shapes");
     press(runner, PROBE_NAME);
@@ -313,7 +313,11 @@ fn drop_while_the_shape_failure_is_shown_adds_nothing() {
     assert_eq!(items(&runner).len(), 0);
 }
 
-fn wait_for_the_file_dialog(runner: &mut TestingRunner, dialog: &FakeDialog, menu_bar: &MenuBar) {
+pub(super) fn wait_for_the_file_dialog(
+    runner: &mut TestingRunner,
+    dialog: &FakeDialog,
+    menu_bar: &MenuBar,
+) {
     dialog.hold_open(true);
     press_menu(runner, menu_bar, MenuCommand::Open);
     press_discard(runner);
