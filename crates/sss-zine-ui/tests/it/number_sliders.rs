@@ -5,12 +5,15 @@ use tempfile::TempDir;
 use super::format_dialog::{press_choice, show_with_text};
 use super::format_shadow::input as shadow_input;
 use super::format_spacing::input;
+use super::object_opacity::{Kind, file_with, opened};
 use super::saving::FakeDialog;
+use super::selection::click_item;
 use super::sheet_view::{Area, area_of};
 use super::text::click;
 
 const LETTER_SPACING: &str = "文字の間隔";
 const LINE_HEIGHT: &str = "行の高さ";
+const OPACITY: &str = "不透明度";
 
 fn node_area(runner: &TestingRunner, role: AccessibilityRole, name: &str) -> Option<Area> {
     runner.find(|node, element| {
@@ -108,4 +111,21 @@ fn shadow_sliders_run_over_the_ranges_of_their_fields() {
         assert_eq!(shadow_input(&runner, name).text, "100", "{name}");
         open_slider(&mut runner, name);
     }
+}
+
+// 何も選んでいないとき、不透明度の▼は押せない。オブジェクトを選ぶと、▼で開くスライダーは0%から100%までで、つまみは今の不透明度にある。スライダーの右の端を押すと、不透明度は100%になる。
+#[test]
+fn opacity_slider_runs_from_0_to_100_for_the_selected_object() {
+    let dir = TempDir::new().unwrap();
+    let file = file_with(dir.path(), Kind::Image, 35);
+    let mut runner = opened(&dir, file, &FakeDialog::default());
+    open_slider(&mut runner, OPACITY);
+    assert_eq!(slider_values(&runner, OPACITY), None);
+
+    click_item(&mut runner, 0);
+    open_slider(&mut runner, OPACITY);
+    assert_eq!(slider_values(&runner, OPACITY), Some((35., 0., 100.)));
+    press_slider_end(&mut runner, OPACITY, true);
+
+    assert_eq!(input(&runner, OPACITY).text, "100");
 }
