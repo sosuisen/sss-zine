@@ -158,9 +158,18 @@ pub(crate) fn use_dropdown(
     }
     let in_group = hand_off.has_focus(button);
     let was_in_group = use_hook(|| Rc::new(Cell::new(false)));
-    let mut is_handed_back = wanted
+    let is_wanted = wanted
         .peek()
         .is_some_and(|id| id == button || rows.borrow().contains(&id));
+    if is_blocked && *open.peek() {
+        let (mut wanted, mut held) = (wanted, held);
+        open.set(false);
+        held.set_if_modified(false);
+        if is_wanted {
+            wanted.set(None);
+        }
+    }
+    let mut is_handed_back = is_wanted;
     if was_in_group.get() && !in_group && !is_handed_back && *open.peek() && !is_blocked {
         let focused = *Platform::get()
             .current_window()
