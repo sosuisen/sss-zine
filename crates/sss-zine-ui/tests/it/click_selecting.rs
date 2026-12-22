@@ -2,6 +2,7 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
+use super::SHORTCUT_KEY;
 use super::deselecting::button;
 use super::dragging::{drag, point, send_right_button};
 use super::drawing_menu::{open_menu, role_areas};
@@ -12,11 +13,12 @@ use super::selection::click_item;
 use super::selection::frame_areas;
 use super::sheet_view::{
     Area, area_of, drop_files, image_areas, label_area, plain_png, scale_label, sheet_area,
-    show_sheet,
+    show_sheet, show_sheet_with_dialogs,
 };
 use super::text::{add_sample_text, add_sample_text_without_its_dialog};
 use super::typing::{shown_texts, type_characters};
 use super::waiting::settle;
+use super::zooming::{press_with_shortcut_key, release_shortcut_key};
 
 const RED: [u8; 3] = [255, 0, 0];
 const BLUE: [u8; 3] = [0, 0, 255];
@@ -200,14 +202,7 @@ fn quick_click_on_a_text_never_selected_puts_the_caret_where_clicked() {
     assert!(frame_areas(&runner).is_empty());
     let area = shown_texts(&runner)[0].area;
 
-    let at = point((area.left + 1., area.center().1));
-    for name in [MouseEventName::MouseDown, MouseEventName::MouseUp] {
-        runner.send_event(PlatformEvent::Mouse {
-            name,
-            cursor: at.into(),
-            button: Some(MouseButton::Left),
-        });
-    }
+    send_quick_click(&mut runner, (area.left + 1., area.center().1));
     runner.sync_and_update();
     settle(&mut runner);
     type_characters(&mut runner, "a");
@@ -443,4 +438,154 @@ fn right_button_around_the_sheet_keeps_the_selection() {
     settle(&mut runner);
 
     assert_selected(&runner, selected);
+}
+
+// 縮めて表示された台紙で、画像の8か所を押して、それぞれ画面でちょうど4px横と縦に動かして離しても、クリックと同じで画像は動かない。台紙の上の距離に直すときの小数の誤差で、ドラッグにならない。
+#[test]
+fn moving_exactly_four_pixels_on_a_shrunk_sheet_does_not_drag() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (2400, 1600));
+    let sheet = sheet_area(&runner);
+    let file = plain_png(dir.path(), "red.png", 200, RED);
+    drop_files(&mut runner, &[file], sheet.center());
+    let before = image_areas(&runner)[0];
+
+    for step in 0..8u8 {
+        let shift = f32::from(step) * 0.37;
+        let from = (before.left + 20. + shift, before.top + 20. + shift);
+        press_move_release(&mut runner, from, (4., 0.));
+        press_move_release(&mut runner, from, (0., 4.));
+    }
+
+    assert_moved(image_areas(&runner)[0], before, (0., 0.));
+}
+
+fn send_quick_click(runner: &mut TestingRunner, at: (f32, f32)) {
+    for name in [MouseEventName::MouseDown, MouseEventName::MouseUp] {
+        runner.send_event(PlatformEvent::Mouse {
+            name,
+            cursor: point(at).into(),
+            button: Some(MouseButton::Left),
+        });
+    }
+}
+
+// まだ一度も選ばれていないテキストを押してすぐ離し、画面が描き直される前に台紙の何もない所をクリックして選択を外すと、あとでそのテキストをパネルで選んだとき、カーソルは前に押した所ではなく、文字の終わりにある。
+#[test]
+fn caret_waiting_for_a_text_is_dropped_when_the_selection_is_cleared() {
+    let dir = TempDir::new().unwrap();
+    let file = text_file(&dir, (40, 40, 400, 80), "");
+    let mut runner = opened(&dir, file, &FakeDialog::default());
+    let area = shown_texts(&runner)[0].area;
+    let sheet = sheet_area(&runner);
+
+    send_quick_click(&mut runner, (area.left + 1., area.center().1));
+    send_quick_click(&mut runner, (sheet.left + 5., sheet.bottom() - 5.));
+    runner.sync_and_update();
+    settle(&mut runner);
+    assert!(frame_areas(&runner).is_empty());
+    click_item(&mut runner, 0);
+
+    assert_eq!(shown_texts(&runner)[0].cursor, Some(4));
+}
+
+fn zoomed_out_after_selecting_a_text(dir: &TempDir) -> (TestingRunner, (f32, f32)) {
+    let file = text_file(dir, (40, 40, 400, 80), "");
+    let mut runner = opened(dir, file, &FakeDialog::default());
+    let area = shown_texts(&runner)[0].area;
+    click_slowly(&mut runner, (area.left + 1., area.center().1));
+    let sheet = sheet_area(&runner);
+    click(&mut runner, (sheet.left + 5., sheet.bottom() - 5.));
+    assert!(frame_areas(&runner).is_empty());
+    for _ in 0..2 {
+        press_with_shortcut_key(&mut runner, "-");
+        release_shortcut_key(&mut runner);
+    }
+    settle(&mut runner);
+    let area = shown_texts(&runner)[0].area;
+    (runner, (area.left + area.width * 0.25, area.center().1))
+}
+
+// 一度選んだテキストの選択を外し、表示を小さくしてから、そのテキストを押してすぐ離すと、カーソルは、今の表示で押した所に置かれ、続けて打った文字はそこに入る。同じ所をゆっくりクリックしたときと同じ位置である。
+#[test]
+fn quick_click_after_a_zoom_puts_the_caret_where_a_slow_click_does() {
+    let slow_dir = TempDir::new().unwrap();
+    let (mut slow, at) = zoomed_out_after_selecting_a_text(&slow_dir);
+    click_slowly(&mut slow, at);
+    settle(&mut slow);
+    let expected = shown_texts(&slow)[0].cursor;
+    drop(slow);
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = zoomed_out_after_selecting_a_text(&dir);
+
+    send_quick_click(&mut runner, at);
+    runner.sync_and_update();
+    settle(&mut runner);
+    let cursor = shown_texts(&runner)[0].cursor;
+    type_characters(&mut runner, "a");
+
+    let Some(index @ 1..=3) = expected else {
+        panic!("{expected:?}");
+    };
+    assert_eq!(cursor, expected);
+    let mut typed = "HHHH".to_owned();
+    typed.insert(index, 'a');
+    assert_eq!(shown_texts(&runner)[0].characters, typed);
+}
+
+// 画面の拡大率が125%と150%のとき、画像を押して、ちょうど4px（125%では5物理px、150%では6物理px）横に動かして離すと、クリックと同じで画像は動かない。押す所は、拡大率で割った値の小数の誤差で、差が4より少し大きくなる所である。
+#[test]
+fn moving_exactly_four_pixels_on_a_scaled_display_does_not_drag() {
+    for (display_scale, from_x, physical) in [(1.25, 638., 5.), (1.5, 763., 6.)] {
+        let dir = TempDir::new().unwrap();
+        let mut runner = show_sheet_with_dialogs(
+            dir.path(),
+            (1024. * display_scale, 768. * display_scale),
+            (600, 400),
+            f64::from(display_scale),
+            FakeDialog::default().dialogs(),
+        );
+        let file = plain_png(dir.path(), "red.png", 300, RED);
+        let middle = sheet_area(&runner).center().1;
+        drop_files(&mut runner, &[file], (from_x, middle));
+        let before = image_areas(&runner)[0];
+        assert!(
+            before.left < from_x && from_x + physical < before.right(),
+            "{before:?}"
+        );
+
+        press_move_release(
+            &mut runner,
+            (from_x, before.center().1.round()),
+            (physical, 0.),
+        );
+
+        assert_moved(image_areas(&runner)[0], before, (0., 0.));
+    }
+}
+
+// 選んでいるテキストの先頭にカーソルを置き、表示を小さくするキーと、テキストの中のクリックが、画面の描き直しの前に続けて届いても、クリックは捨てられず、新しい配置ができたあとにカーソルが動く。
+#[test]
+fn click_on_the_selected_text_right_after_a_zoom_moves_the_caret() {
+    let dir = TempDir::new().unwrap();
+    let file = text_file(&dir, (40, 40, 400, 80), "");
+    let mut runner = opened(&dir, file, &FakeDialog::default());
+    let area = shown_texts(&runner)[0].area;
+    click_slowly(&mut runner, (area.left + 1., area.center().1));
+    settle(&mut runner);
+    assert_eq!(shown_texts(&runner)[0].cursor, Some(0));
+
+    runner.send_event(PlatformEvent::Keyboard {
+        name: KeyboardEventName::KeyDown,
+        key: Key::Character("-".to_owned()),
+        code: Code::Unidentified,
+        modifiers: SHORTCUT_KEY,
+    });
+    send_quick_click(&mut runner, area.center());
+    runner.sync_and_update();
+    release_shortcut_key(&mut runner);
+    settle(&mut runner);
+
+    assert_eq!(frame_areas(&runner).len(), 1);
+    assert_ne!(shown_texts(&runner)[0].cursor, Some(0));
 }

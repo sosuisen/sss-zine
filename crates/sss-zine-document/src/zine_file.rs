@@ -587,7 +587,7 @@ fn object_of(
                     .map(ArgumentEntry::read)
                     .collect::<Result<_, _>>()?,
                 is_svg_over_limit: check_svg_limits(&svg).is_err(),
-                svg,
+                svg: svg.into(),
                 frame: frame_of(x, y, width, height)?,
                 opacity: look.opacity()?,
                 rotation: look.rotation()?,

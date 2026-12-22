@@ -215,3 +215,15 @@ fn point_in_the_left_column_is_in_the_second_column_and_a_column_has_its_edges()
     assert_eq!(geometry.line_edges(0), (200., 185., 170.));
     assert_eq!(geometry.line_edges(1), (170., 155., 140.));
 }
+
+// 縦書きでも、空白のあとの「。」は列の頭に置かない。前の字を連れて次の列へ送る。
+#[test]
+fn full_stop_after_a_space_does_not_start_a_column() {
+    assert_eq!(columns_of(90, "ああああ 。"), [(0, 3), (3, 6)]);
+}
+
+// 縦書きで、字の高さの和が枠の高さとちょうど同じ列は、折り返さない。高さ40pxの枠に、20pxの字が2つ入る。
+#[test]
+fn column_exactly_as_long_as_the_frame_does_not_wrap() {
+    assert_eq!(columns_of(40, "ああ"), [(0, 2)]);
+}

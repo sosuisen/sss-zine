@@ -8,6 +8,7 @@ pub(crate) struct Unit {
     is_space: bool,
     breaks_before: bool,
     sticks_before: bool,
+    is_held_after_a_space: bool,
     blank: Option<(Blank, f32)>,
     stretch: Stretch,
     is_joined: bool,
@@ -20,6 +21,7 @@ impl Unit {
         }
         Self {
             breaks_before: false,
+            is_held_after_a_space: false,
             stretch: Stretch::Closed,
             is_joined,
             ..self
@@ -37,19 +39,27 @@ impl Unit {
         (extent, is_space): (f32, bool),
         blank: Option<(Blank, f32)>,
     ) -> Self {
+        let last_shown = earlier
+            .chars()
+            .rev()
+            .find(|character| !character.is_whitespace());
         let mut earlier = earlier.chars().rev();
         let previous = earlier.next();
         let before = earlier.next();
         let neighbors = previous.zip(next);
-        let breaks_before =
-            neighbors.is_some_and(|(previous, next)| breaks_between(before, previous, next));
+        let breaks_before = neighbors
+            .is_some_and(|(previous, next)| breaks_between(before, last_shown, previous, next));
         Self {
             extent,
             is_space,
             breaks_before,
+            is_held_after_a_space: !breaks_before
+                && neighbors.is_some_and(|(previous, next)| {
+                    previous.is_whitespace() && !next.is_whitespace()
+                }),
             sticks_before: !breaks_before
                 && neighbors.is_some_and(|(previous, next)| {
-                    !next.is_whitespace() && is_kept_together(previous, next)
+                    !next.is_whitespace() && is_held(last_shown, previous, next)
                 }),
             blank,
             stretch: Stretch::between(previous, next),
@@ -281,14 +291,7 @@ fn squeezed_end(
     if !units[overflowing].sticks_before {
         return None;
     }
-    let shown = units[overflowing..]
-        .iter()
-        .position(|unit| !unit.sticks_before)
-        .map_or(units.len(), |length| overflowing + length);
-    let end = units[shown..]
-        .iter()
-        .position(|unit| !unit.is_space)
-        .map_or(units.len(), |length| shown + length);
+    let (shown, end) = held_run_end(units, overflowing);
     if units.get(end).is_some_and(|unit| !unit.breaks_before) {
         return None;
     }
@@ -297,6 +300,24 @@ fn squeezed_end(
     let shares = shares_of(line, width - room.edge, room.wrap - room.edge)?;
     squeezes[start..shown].copy_from_slice(&shares);
     Some(end)
+}
+
+fn held_run_end(units: &[Unit], from: usize) -> (usize, usize) {
+    let mut shown = from;
+    loop {
+        shown = units[shown..]
+            .iter()
+            .position(|unit| !unit.sticks_before)
+            .map_or(units.len(), |length| shown + length);
+        let end = units[shown..]
+            .iter()
+            .position(|unit| !unit.is_space)
+            .map_or(units.len(), |length| shown + length);
+        if end == shown || !units.get(end).is_some_and(|unit| unit.sticks_before) {
+            return (shown, end);
+        }
+        shown = end;
+    }
 }
 
 const SHARE_SLACK: f32 = 0.001;
@@ -350,16 +371,23 @@ fn line_end(units: &[Unit], start: usize, room: Room, squeezes: &mut [f32]) -> u
     let limit = room.wrap;
     let mut used = 0.;
     let mut last_break = None;
+    let mut last_held_break = None;
     for (index, unit) in units.iter().enumerate().skip(start) {
         if index > start && unit.breaks_before {
             last_break = Some(index);
+            last_held_break = None;
+        }
+        if index > start && unit.is_held_after_a_space {
+            last_held_break = Some(index);
         }
         if index > start && !unit.is_space && used + unit.extent > limit {
             if let Some(end) = squeezed_end(units, (start, index), room, squeezes) {
                 return end;
             }
+            let fits = |word: &usize| index - word < 2 || word_extent(units, *word) <= limit;
             return last_break
-                .filter(|word| index - word < 2 || word_extent(units, *word) <= limit)
+                .filter(fits)
+                .or(last_held_break.filter(fits))
                 .unwrap_or_else(|| whole_end(units, start, index));
         }
         used += unit.extent;
@@ -377,12 +405,22 @@ fn whole_end(units: &[Unit], start: usize, overflowing: usize) -> usize {
 }
 
 fn word_extent(units: &[Unit], word: usize) -> f32 {
-    units[word..]
-        .iter()
-        .enumerate()
-        .take_while(|(offset, unit)| *offset == 0 || !(unit.breaks_before || unit.is_space))
-        .map(|(_, unit)| unit.extent)
-        .sum()
+    let mut end = word + 1;
+    loop {
+        end = units[end..]
+            .iter()
+            .position(|unit| unit.breaks_before || unit.is_space)
+            .map_or(units.len(), |length| end + length);
+        let after = units[end..]
+            .iter()
+            .position(|unit| !unit.is_space)
+            .map_or(units.len(), |length| end + length);
+        if after == end || !units.get(after).is_some_and(|unit| unit.sticks_before) {
+            break;
+        }
+        end = after;
+    }
+    units[word..end].iter().map(|unit| unit.extent).sum()
 }
 
 const OPENING_MARKS: &str = "([{«‘“〈《「『【〔〖〘〚〝（［｛｟｢";
@@ -439,15 +477,20 @@ fn is_attached(previous: char, next: char) -> bool {
 
 const BREAK_AFTER_IN_A_WORD: &str = "-\u{2010}\u{2013}/";
 
-fn breaks_between(before: Option<char>, previous: char, next: char) -> bool {
+fn breaks_between(
+    before: Option<char>,
+    last_shown: Option<char>,
+    previous: char,
+    next: char,
+) -> bool {
     if next.is_whitespace() {
+        return false;
+    }
+    if is_held(last_shown, previous, next) {
         return false;
     }
     if previous.is_whitespace() {
         return true;
-    }
-    if is_kept_together(previous, next) {
-        return false;
     }
     if breaks_anywhere(previous) || breaks_anywhere(next) {
         return true;
@@ -455,6 +498,20 @@ fn breaks_between(before: Option<char>, previous: char, next: char) -> bool {
     BREAK_AFTER_IN_A_WORD.contains(previous)
         && before.is_some_and(|before| !before.is_whitespace())
         && !next.is_numeric()
+}
+
+fn is_held(last_shown: Option<char>, previous: char, next: char) -> bool {
+    if previous.is_whitespace() {
+        is_held_across_a_space(last_shown, next)
+    } else {
+        is_kept_together(previous, next)
+    }
+}
+
+fn is_held_across_a_space(last_shown: Option<char>, next: char) -> bool {
+    CLOSING_MARKS.contains(next)
+        || PUNCTUATION_MARKS.contains(next)
+        || last_shown.is_some_and(|character| OPENING_MARKS.contains(character))
 }
 
 fn breaks_anywhere(character: char) -> bool {
