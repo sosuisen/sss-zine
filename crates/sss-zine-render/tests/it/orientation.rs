@@ -136,3 +136,13 @@ fn grapheme_with_an_enclosing_mark_stands_upright() {
         assert!(is_a_whole_number_of_ems(length), "{grapheme:?} {length}");
     }
 }
+
+// 縦書きで、値がTrの字は、フォントに縦書き用の字形がなければ、寝かせて描かれる。テスト用のフォントでは、「；」「゠」「〰」が、これに当たる。結合文字が付いても、一緒に寝る。
+#[test]
+fn mark_without_a_vertical_form_in_the_font_lies_sideways() {
+    for character in ["；", "゠", "〰"] {
+        assert_drawn_sideways(character);
+    }
+    let marked = "゠\u{301}";
+    assert!((length_in_a_column(marked) - width_in_a_row(marked)).abs() < 0.01);
+}
