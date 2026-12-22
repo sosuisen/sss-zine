@@ -7,6 +7,7 @@
 //! menu bar of the OS, and takes the requests to quit from outside the window, such as the
 //! Dock, as the quit item of the menu bar. It shows the rotate cursor, a picture of its own,
 //! through the window.
+//! It puts the title of the model in the title bar of the window.
 //! It tells the IME the place of the focus in physical pixels.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -32,6 +33,7 @@ use sss_zine_dispatcher::Dispatcher;
 use sss_zine_infra::Infra;
 use sss_zine_ui::{
     AppExit, Clock, FileDialogs, FontFamilies, MIN_WINDOW_SIZE, RotateCursor, WindowFrame,
+    WindowTitle,
 };
 #[cfg(windows)]
 use windows_icon::with_icons;
@@ -74,6 +76,7 @@ fn main() {
             .with_min_size(f64::from(MIN_WINDOW_SIZE.0), f64::from(MIN_WINDOW_SIZE.1))
             .with_on_close(move |_, _| close_guard.on_close())
             .with_root_context(window_frame())
+            .with_root_context(window_title())
             .with_root_context(rotate_cursor())
             .with_window_attributes(move |attributes, event_loop| {
                 take_quit_requests(quit_bar.as_ref());
@@ -153,6 +156,10 @@ fn window_frame() -> WindowFrame {
         });
         async move { answer.await.ok().flatten() }
     })
+}
+
+fn window_title() -> WindowTitle {
+    WindowTitle::new(|title| Platform::get().set_window_title(Platform::window_id(), title))
 }
 
 struct ImeCursorArea;
