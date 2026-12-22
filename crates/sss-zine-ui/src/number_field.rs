@@ -141,7 +141,11 @@ impl Component for NumberField {
                                     .width(Size::px(BUTTON_WIDTH))
                                     .padding((0., 0., 0., BUTTON_LEFT_PADDING))
                                     .cross_align(Alignment::Center)
-                                    .color(colors.text_secondary)
+                                    .color(if self.enabled {
+                                        colors.text_secondary
+                                    } else {
+                                        colors.text_placeholder
+                                    })
                                     .child(label().font_size(SMALL_FONT_SIZE).text("▼")),
                                 self.enabled,
                                 None,
