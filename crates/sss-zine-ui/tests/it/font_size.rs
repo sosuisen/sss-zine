@@ -101,7 +101,7 @@ pub(super) fn focus_field(runner: &mut TestingRunner) {
     settle(runner);
 }
 
-fn replace_field_text(runner: &mut TestingRunner, text: &str) {
+pub(super) fn replace_field_text(runner: &mut TestingRunner, text: &str) {
     focus_field(runner);
     runner.send_event(PlatformEvent::Keyboard {
         name: KeyboardEventName::KeyDown,
