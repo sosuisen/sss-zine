@@ -52,15 +52,15 @@ fn rotate_handle_is_24_pixels_outside_the_middle_of_the_turned_top_side() {
     );
 }
 
-// 回転のハンドルの上のカーソルは、つかむ手の形である。
+// 回転のハンドルの上で、画面がOSに頼むカーソルは、ほかのどこでも使わない、四方の矢印の形である。回転のカーソルは、この形の代わりに出る。
 #[test]
-fn cursor_on_the_rotate_handle_is_a_grabbing_hand() {
+fn cursor_on_the_rotate_handle_is_the_four_way_arrows_that_nothing_else_uses() {
     let dir = TempDir::new().unwrap();
     let mut runner = turned_object(&dir, Kind::Image, 30);
 
     runner.move_cursor(point(handle_area(&runner, ROTATE_HANDLE).center()));
 
-    assert_eq!(runner.cursor_icon(), CursorIcon::Grab);
+    assert_eq!(runner.cursor_icon(), CursorIcon::AllScroll);
 }
 
 fn shown_with_rotate_cursor(dir: &TempDir, shown: Rc<Cell<u32>>) -> TestingRunner {
