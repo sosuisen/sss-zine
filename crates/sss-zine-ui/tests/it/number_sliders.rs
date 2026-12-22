@@ -9,13 +9,15 @@ use super::format_spacing::input;
 use super::object_opacity::{Kind, file_with, file_with_look, opened};
 use super::saving::FakeDialog;
 use super::selection::click_item;
-use super::sheet_view::{Area, area_of};
+use super::sheet_view::{Area, area_of, painted_color};
 use super::text::click;
 
 const LETTER_SPACING: &str = "文字の間隔";
 const LINE_HEIGHT: &str = "行の高さ";
 const OPACITY: &str = "不透明度";
 const ANGLE: &str = "角度";
+const BLUE: [u8; 3] = [0, 120, 255];
+const GREY: [u8; 3] = [110, 110, 110];
 
 fn node_area(runner: &TestingRunner, role: AccessibilityRole, name: &str) -> Option<Area> {
     runner.find(|node, element| {
@@ -173,4 +175,28 @@ fn drawing_option_sliders_run_over_the_ranges_of_the_plugin() {
 
     reveal(&mut runner, "Seed");
     assert!(slider_button(&runner, "Seed").is_none());
+}
+
+fn fill_color_at(runner: &mut TestingRunner, name: &str, share: f32) -> [u8; 3] {
+    let strip = node_area(runner, AccessibilityRole::Slider, name)
+        .unwrap_or_else(|| panic!("missing the slider of {name}"));
+    let x = strip.left + 10. + share * (strip.width - 20.);
+    painted_color(runner, (x, strip.center().1))
+}
+
+// スライダーのバーは、左の端からつまみまでが青く塗られる。範囲が0から始まらない欄でも同じで、-50%から200%の文字の間隔が0%なら左から2割、3から20のPOINTSが5なら左から約1割2分が青い。
+#[test]
+fn slider_bar_is_blue_from_its_left_end_to_the_thumb() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    open_slider(&mut runner, LETTER_SPACING);
+    let spacing = [0.1, 0.3].map(|share| fill_color_at(&mut runner, LETTER_SPACING, share));
+    assert_eq!(spacing, [BLUE, GREY], "{LETTER_SPACING}");
+
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_drawing(&dir);
+    reveal(&mut runner, "POINTS");
+    open_slider(&mut runner, "POINTS");
+    let points = [0.05, 0.3].map(|share| fill_color_at(&mut runner, "POINTS", share));
+    assert_eq!(points, [BLUE, GREY], "POINTS");
 }
