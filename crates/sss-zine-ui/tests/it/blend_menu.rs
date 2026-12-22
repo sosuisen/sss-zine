@@ -196,7 +196,7 @@ fn blend_menu_shows_the_blend_mode_of_the_selected_object() {
     );
 }
 
-// メニューを押すと一覧が開き、「通常」「乗算」「スクリーン」が、上からこの順に、一覧の中に並ぶ。マウスで開いた一覧では、今の合成方法の行にも、ほかの行にも、青の塗りは付かない。
+// メニューを押すと一覧が開き、「通常」「乗算」「スクリーン」が、上からこの順に、一覧の中に並ぶ。マウスで開いた一覧では、フォーカスが今の合成方法の行から始まるので、その行だけが青く塗られる。
 #[test]
 fn opened_menu_lists_normal_multiply_and_screen() {
     let dir = TempDir::new().unwrap();
@@ -223,7 +223,7 @@ fn opened_menu_lists_normal_multiply_and_screen() {
             painted_color(&mut runner, at) == CURRENT_ROW_COLOR
         })
         .collect();
-    assert_eq!(marks, [false, false, false]);
+    assert_eq!(marks, [false, true, false]);
 }
 
 // テキストオブジェクトを選択したまま一覧を開いても、一覧は開いたままで、打った文字はテキストオブジェクトに入らない。
@@ -552,5 +552,30 @@ fn shift_tab_on_a_blend_row_closes_the_list_and_focuses_the_menu() {
         &mut runner,
         AccessibilityRole::ComboBox,
         "通常"
+    ));
+}
+
+// キーで開いた合成方法の一覧では、今の合成方法の行にフォーカスがあり、青く塗られるのはその行だけである。↓を押すと、その次の行に移る。
+#[test]
+fn enter_opens_the_blend_list_with_the_focus_on_the_current_blend() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened_with(&dir, Kind::Image, "multiply");
+    click_item(&mut runner, 0);
+    keyboard::navigate_with_the_keyboard(&runner);
+    focus_the_menu_with_keys(&mut runner, "乗算");
+
+    keyboard::press(&mut runner, Key::Named(NamedKey::Enter));
+
+    assert!(keyboard::is_focused_on(
+        &mut runner,
+        AccessibilityRole::ListBoxOption,
+        "乗算"
+    ));
+    assert_eq!(keyboard::filled_rows(&mut runner), ["乗算"]);
+    press_down(&mut runner, 1);
+    assert!(keyboard::is_focused_on(
+        &mut runner,
+        AccessibilityRole::ListBoxOption,
+        "スクリーン"
     ));
 }

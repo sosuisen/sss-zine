@@ -682,16 +682,16 @@ fn mark_in_the_opened_menu_moves_to_the_chosen_preset() {
     assert_eq!(marked_presets(&runner), [SQUARE]);
 }
 
-// 入力欄の値がどの規定値とも違うとき、開いたメニューのどの項目にも、選ばれた印はない。
+// 入力欄の値がどの規定値とも違うとき、開いたメニューでは、フォーカスが先頭の項目から始まるので、先頭のA4(144dpi)だけが塗られる。
 #[test]
-fn no_item_is_marked_in_the_opened_menu_while_the_fields_differ_from_every_preset() {
+fn first_item_is_marked_in_the_opened_menu_while_the_fields_differ_from_every_preset() {
     let dir = TempDir::new().unwrap();
     save_last_size(dir.path(), 640, 480);
     let mut runner = launch(dir.path());
 
     open_menu_away_from_the_items(&mut runner, NO_PRESET);
 
-    assert_eq!(marked_presets(&runner), Vec::<String>::new());
+    assert_eq!(marked_presets(&runner), [A4]);
 }
 
 fn list_around_the_presets(runner: &TestingRunner) -> Area {
@@ -952,4 +952,39 @@ fn pressing_the_button_while_a_row_has_the_focus_closes_the_list() {
     click_label(&mut runner, A4);
 
     assert_eq!(open_rows(&runner), 0);
+}
+
+// キーで開いた規定値の一覧では、今の規定値の行にフォーカスがあり、青く塗られるのはその行だけである。
+#[test]
+fn enter_opens_the_preset_list_with_the_focus_on_the_current_preset() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+    click_label(&mut runner, A4);
+    click_label(&mut runner, SQUARE);
+    navigate_with_the_keyboard(&runner);
+    tab_to_the_presets(&mut runner);
+
+    press(&mut runner, Key::Named(NamedKey::Enter));
+
+    assert_eq!(
+        focused_role(&mut runner),
+        Some(AccessibilityRole::ListBoxOption)
+    );
+    assert_eq!(focused_name(&mut runner).as_deref(), Some(SQUARE));
+    assert_eq!(super::keyboard::filled_rows(&mut runner), [SQUARE]);
+}
+
+// 入力欄の値がどの規定値とも違うとき、キーで開いた規定値の一覧では、先頭の行にフォーカスがある。
+#[test]
+fn enter_opens_the_preset_list_on_the_first_row_while_the_fields_differ_from_every_preset() {
+    let dir = TempDir::new().unwrap();
+    save_last_size(dir.path(), 640, 480);
+    let mut runner = launch(dir.path());
+    navigate_with_the_keyboard(&runner);
+    tab_to_the_presets(&mut runner);
+
+    press(&mut runner, Key::Named(NamedKey::Enter));
+
+    assert_eq!(focused_name(&mut runner).as_deref(), Some(A4));
+    assert_eq!(super::keyboard::filled_rows(&mut runner), [A4]);
 }

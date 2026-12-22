@@ -1067,3 +1067,114 @@ fn shift_tab_on_a_font_row_closes_the_list_and_focuses_the_menu() {
         DEFAULT_FONT
     ));
 }
+
+fn open_the_list_by_keys_on(runner: &mut TestingRunner, shown: &str) {
+    let field = font_size_fields(runner)[0].area.center();
+    click(runner, field);
+    keyboard::navigate_with_the_keyboard(runner);
+    keyboard::shift_tab_to(runner, AccessibilityRole::ComboBox, shown);
+    keyboard::press(runner, Key::Named(NamedKey::Enter));
+}
+
+// キーで開いたフォントの一覧では、今のフォントの行にフォーカスがあり、青く塗られるのはその行だけである。↓を押すと、その次の行に移る。
+#[test]
+fn enter_opens_the_font_list_with_the_focus_on_the_current_font() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    choose(&mut runner, "Mono Sample");
+
+    open_the_list_by_keys_on(&mut runner, "Mono Sample");
+
+    assert!(keyboard::is_focused_on(
+        &mut runner,
+        AccessibilityRole::ListBoxOption,
+        "Mono Sample"
+    ));
+    assert_eq!(keyboard::filled_rows(&mut runner), ["Mono Sample"]);
+    press_down(&mut runner, 1);
+    assert!(keyboard::is_focused_on(
+        &mut runner,
+        AccessibilityRole::ListBoxOption,
+        "Sample Serif"
+    ));
+}
+
+// 30個のフォントの一覧で、今のフォントが最後のフォントのとき、キーで一覧を開くと、その行にフォーカスがあり、その行は一覧の中に見える。
+#[test]
+fn current_font_far_down_is_scrolled_into_the_list_when_opened_by_keys() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet_with_fonts(dir.path(), thirty_fonts());
+    add_sample_text(&mut runner);
+    open_menu(&mut runner);
+    let list = box_area(&runner);
+    choose_the_last_font_by_the_wheel(&mut runner, list);
+
+    open_the_list_by_keys_on(&mut runner, LAST_FONT);
+
+    assert!(keyboard::is_focused_on(
+        &mut runner,
+        AccessibilityRole::ListBoxOption,
+        LAST_FONT
+    ));
+    let list = box_area(&runner);
+    let row = keyboard::focused_area(&mut runner).unwrap();
+    assert!(contains(list, row), "{row:?} {list:?}");
+}
+
+// この機械にないフォントのテキストオブジェクトでは、キーで一覧を開くと、今のフォントの行がないので、先頭の「既定のフォント」の行にフォーカスがある。
+#[test]
+fn font_list_opened_by_keys_for_a_missing_font_starts_on_the_first_row() {
+    let dir = TempDir::new().unwrap();
+    let saved = file_with_a_font(dir.path(), MISSING_FONT);
+    let dialog = FakeDialog::default();
+    dialog.open(Some(saved));
+    let mut runner = show(&dir, &dialog);
+    let open = label_area(&runner, |text| text == OPEN).expect("missing the open button");
+    click(&mut runner, open.center());
+    press_discard(&mut runner);
+    runner.sync_and_update();
+    click_item(&mut runner, 0);
+
+    open_the_list_by_keys_on(&mut runner, MISSING_FONT);
+
+    assert!(keyboard::is_focused_on(
+        &mut runner,
+        AccessibilityRole::ListBoxOption,
+        DEFAULT_FONT
+    ));
+    assert_eq!(keyboard::filled_rows(&mut runner), [DEFAULT_FONT]);
+}
+
+// マウスで一覧を開いても、今のフォントの行が青く塗られる。
+#[test]
+fn clicking_the_menu_fills_the_current_font_row() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    choose(&mut runner, "Mono Sample");
+
+    open_menu(&mut runner);
+    settle(&mut runner);
+
+    assert_eq!(keyboard::filled_rows(&mut runner), ["Mono Sample"]);
+}
+
+// 開いた一覧の上でポインターを動かすと、青い塗りは、ポインターの下の行に移る。
+#[test]
+fn pointer_over_a_font_row_moves_the_fill() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    open_menu(&mut runner);
+    let row = rows(&runner)
+        .into_iter()
+        .find(|row| row.name == "another Sans")
+        .expect("missing the row");
+
+    let (x, y) = row.area.center();
+    runner.move_cursor((f64::from(x), f64::from(y)));
+    settle(&mut runner);
+
+    assert_eq!(keyboard::filled_rows(&mut runner), ["another Sans"]);
+}
