@@ -29,6 +29,7 @@ pub(crate) struct TextEditing {
     upstream: State<Option<usize>>,
     line_place: State<Option<(Rc<TextLayout>, f32)>>,
     is_extending: State<bool>,
+    focused_clause: State<Option<(usize, usize)>>,
     store: State<Store>,
     dispatcher: State<Dispatcher>,
 }
@@ -44,6 +45,7 @@ pub(crate) fn use_text_editing(store: State<Store>, dispatcher: State<Dispatcher
         upstream: use_state(|| None),
         line_place: use_state(|| None),
         is_extending: use_state(|| false),
+        focused_clause: use_state(|| None),
         store,
         dispatcher,
     };
@@ -301,6 +303,8 @@ impl TextEditing {
 
     fn on_ime_preedit(&self, event: &ImePreeditEventData) {
         self.forget_line_place();
+        let mut focused_clause = self.focused_clause;
+        focused_clause.set_if_modified(event.cursor.and_then(|ends| utf16_ends(&event.text, ends)));
         let mut editable = self.editable;
         let mut editor = editable.editor_mut().write();
         if event.text.is_empty() {
@@ -323,6 +327,11 @@ impl TextEditing {
     }
 }
 
+fn utf16_ends(text: &str, (from, to): (usize, usize)) -> Option<(usize, usize)> {
+    let place = |byte: usize| Some(text.get(..byte)?.encode_utf16().count());
+    Some((place(from)?, place(to)?))
+}
+
 fn cursor_point(location: (f32, f32)) -> CursorPoint {
     CursorPoint::new(f64::from(location.0), f64::from(location.1))
 }
@@ -340,6 +349,7 @@ pub(crate) fn selected_text_view(
     let (before, composing, _) = editor.preedit_text_segments();
     let composing_start = before.encode_utf16().count();
     let caret = editing.caret();
+    let focused_clause = *editing.focused_clause.read();
     let marks = Marks {
         caret: Some(caret),
         selection: editor.get_visible_selection(EditorLine::SingleParagraph),
@@ -349,6 +359,9 @@ pub(crate) fn selected_text_view(
                 composing_start + composing.encode_utf16().count(),
             )
         }),
+        focused_clause: focused_clause
+            .filter(|_| editor.has_preedit())
+            .map(|(from, to)| (composing_start + from, composing_start + to)),
     };
     let anchor_caret = if editor.has_preedit() {
         Caret::at(composing_start)

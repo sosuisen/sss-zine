@@ -12,7 +12,8 @@ use super::saving::FakeDialog;
 use super::selection::click_item;
 use super::sheet_view::{Area, area_of, sheet_area, show_sheet_with_dialogs};
 use super::text::{click, text_areas};
-use super::typing::{press, shown_texts};
+use super::typing::{compose_with_focus, press, shown_text_objects, shown_texts};
+use super::vertical_editing::{paper_red, weighted_center};
 use super::vertical_text::press_with_shift;
 
 const JAPANESE: &str =
@@ -314,4 +315,69 @@ fn input_part_for_the_ime_sits_on_the_caret_bar_on_a_scaled_display() {
         (input.height - (bottom - top)).abs() <= 2.,
         "{input:?} {top} {bottom}"
     );
+}
+
+fn line_thicknesses(runner: &mut TestingRunner, characters: &[(usize, usize)]) -> Vec<f32> {
+    let area = text_areas(runner)[0];
+    let picture = rendered(runner);
+    let paper = paper_red(runner, &picture);
+    characters
+        .iter()
+        .map(|&ends| {
+            let (left, top, right, _) = shown_text_objects(runner, |shown| {
+                shown.layout().geometry().underlines(ends)[0]
+            })[0];
+            let from = (area.left + (left + right) / 2., area.top + top - 3.);
+            weighted_center(&picture, paper, from, (0, 1), 7).0
+        })
+        .collect()
+}
+
+fn assert_thicknesses(actual: &[f32], expected: &[f32]) {
+    let is_near = actual.len() == expected.len()
+        && actual
+            .iter()
+            .zip(expected)
+            .all(|(actual, expected)| (actual - expected).abs() <= 0.2);
+    assert!(is_near, "{actual:?} {expected:?}");
+}
+
+// 横書きの変換中の字のうち、注目している文節の下線は2px、残りの下線は1pxの太さで引かれる。文節の前に、UTF-16で2つに数える絵文字があっても、文節の位置はずれない。
+#[test]
+fn underline_of_the_focused_clause_is_thick_and_the_rest_is_thin() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = editing(&dir, "あ");
+
+    compose_with_focus(&mut runner, "😀・・・", Some((7, 10)));
+
+    let lines = line_thicknesses(&mut runner, &[(3, 4), (4, 5), (5, 6)]);
+    assert_thicknesses(&lines, &[1., 2., 1.]);
+}
+
+// IMEが、注目している文節の代わりに、両端が同じカーソルの位置だけを送るときは、変換中の字の全体に、1pxの細い下線が引かれる。前の文節の太い下線は残らない。
+#[test]
+fn underline_is_thin_when_the_ime_sends_only_a_caret() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = editing(&dir, "あ");
+    compose_with_focus(&mut runner, "・・・", Some((3, 6)));
+
+    compose_with_focus(&mut runner, "・・・", Some((3, 3)));
+
+    let lines = line_thicknesses(&mut runner, &[(1, 2), (2, 3), (3, 4)]);
+    assert_thicknesses(&lines, &[1., 1., 1.]);
+}
+
+// IMEが送った文節の端が、変換中の字の外か、字の途中にあるときは、文節がないものとして、全体に1pxの細い下線が引かれる。
+#[test]
+fn underline_is_thin_when_an_end_of_the_focused_clause_is_not_a_place_between_characters() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = editing(&dir, "あ");
+
+    for focus in [(3, 100), (100, 200), (3, 7), (1, 6)] {
+        compose_with_focus(&mut runner, "・・・", Some((3, 6)));
+        compose_with_focus(&mut runner, "・・・", Some(focus));
+
+        let lines = line_thicknesses(&mut runner, &[(1, 2), (2, 3), (3, 4)]);
+        assert_thicknesses(&lines, &[1., 1., 1.]);
+    }
 }
