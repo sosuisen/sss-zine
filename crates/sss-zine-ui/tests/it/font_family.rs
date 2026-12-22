@@ -1227,3 +1227,22 @@ fn clicking_the_menu_fills_the_current_font_row_when_the_window_takes_the_focus_
     wait_for_the_text_focus(&mut runner);
     assert!(rows(&runner).is_empty());
 }
+
+// キーで開いたフォントの一覧で、先頭の行で↑を押してメニューに戻り、EnterかSpaceを押すと、一覧が閉じ、フォーカスはメニューに残る。キーで開いた一覧を行で閉じたときと同じである。
+#[test]
+fn enter_or_space_on_the_menu_closes_a_list_opened_by_keys_and_keeps_the_focus_there() {
+    for key in [Key::Named(NamedKey::Enter), keyboard::space()] {
+        let dir = TempDir::new().unwrap();
+        let mut runner = sample_text_with_the_menu_focused_by_keys(dir.path());
+        open_the_list_with_enter(&mut runner);
+        keyboard::press(&mut runner, Key::Named(NamedKey::ArrowUp));
+
+        keyboard::press(&mut runner, key.clone());
+
+        assert!(rows(&runner).is_empty(), "{key:?}");
+        assert!(
+            keyboard::is_focused_on(&mut runner, AccessibilityRole::ComboBox, DEFAULT_FONT),
+            "{key:?}"
+        );
+    }
+}
