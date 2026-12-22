@@ -26,20 +26,21 @@ fn orientation_of(grapheme: &str) -> VerticalOrientation {
         .map_or(VerticalOrientation::Upright, value_of)
 }
 
-fn is_in(grapheme: &str, group: GeneralCategoryGroup) -> bool {
+const SIGNS_THAT_JOIN_AN_EXPRESSION: &str = "±×÷∞";
+const HALF_WIDTH_PARENTHESES: &str = "()";
+
+fn is_sideways_letter_or_digit(grapheme: &str) -> bool {
     let category = CodePointMapData::<GeneralCategory>::new();
-    grapheme
-        .chars()
-        .next()
-        .is_some_and(|first| group.contains(category.get(first)))
+    let letters_and_digits = GeneralCategoryGroup::Letter.union(GeneralCategoryGroup::Number);
+    orientation_of(grapheme) == VerticalOrientation::Rotated
+        && grapheme
+            .chars()
+            .next()
+            .is_some_and(|first| letters_and_digits.contains(category.get(first)))
 }
 
-fn is_sideways_word_character(grapheme: &str) -> bool {
-    orientation_of(grapheme) == VerticalOrientation::Rotated
-        && is_in(
-            grapheme,
-            GeneralCategoryGroup::Letter.union(GeneralCategoryGroup::Number),
-        )
+fn is_part_of_an_expression(grapheme: &str) -> bool {
+    is_sideways_letter_or_digit(grapheme) || HALF_WIDTH_PARENTHESES.contains(grapheme)
 }
 
 fn orientation_between(
@@ -47,15 +48,13 @@ fn orientation_between(
     grapheme: &str,
     next: Option<&str>,
 ) -> VerticalOrientation {
-    let orientation = orientation_of(grapheme);
-    let is_in_an_expression = orientation == VerticalOrientation::Upright
-        && is_in(grapheme, GeneralCategoryGroup::MathSymbol)
-        && previous.is_some_and(is_sideways_word_character)
-        && next.is_some_and(is_sideways_word_character);
-    if is_in_an_expression {
+    let is_inside_an_expression = SIGNS_THAT_JOIN_AN_EXPRESSION.contains(grapheme)
+        && previous.is_some_and(is_part_of_an_expression)
+        && next.is_some_and(is_part_of_an_expression);
+    if is_inside_an_expression {
         VerticalOrientation::Rotated
     } else {
-        orientation
+        orientation_of(grapheme)
     }
 }
 
