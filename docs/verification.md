@@ -122,12 +122,14 @@ GUIの状態と状態を変えるイベントを、コアのステートマシ�
 台紙の上での操作を、選択の状態のステートマシンで表す（[ADR 003](adr/adr-003-selection-state-machine.md)）。
 状態とイベントの表は[状態とイベント](state.md)にある。
 
-- 状態は列挙型`Selection`である。列挙子は`NoSelection`、`ImageSelected`、`TextSelected`の3つである。
-- `ImageSelected`と`TextSelected`は、選択されているオブジェクトの`ObjectId`を持つ。選択中なのにIDがない、という値は作れない。
+- 状態は列挙型`Selection`である。列挙子は`NoSelection`、`ImageSelected`、`TextSelected`、`DrawingSelected`の4つである。
+- `ImageSelected`、`TextSelected`、`DrawingSelected`は、選択されているオブジェクトの`ObjectId`を持つ。選択中なのにIDがない、という値は作れない。
 - イベントの型は送ってよい状態の組ごとに分ける。
   - どの状態でも送ってよいイベントは`Event`である。
   - オブジェクトを選択しているときだけ送ってよいイベントは`SelectedEvent`である。
+  - 画像を選択しているときだけ送ってよいイベントは`ImageSelectedEvent`である。
   - テキストオブジェクトを選択しているときだけ送ってよいイベントは`TextSelectedEvent`である。
+  - 描画オブジェクトを選択しているときだけ送ってよいイベントは`DrawingSelectedEvent`である。
 - 今の状態は`Model::selection`で取得できる。
 
 ### 型で防ぐ入力
@@ -142,9 +144,12 @@ GUIの状態と状態を変えるイベントを、コアのステートマシ�
 テキストオブジェクトが選択されていないとき`Model::selected_text_mut`は`None`を返す。
 このため、例えば`NoSelection`と`ImageSelected`の状態で`TextSelectedEvent`を送るコードは書けない。
 
+`ImageSelectedEvent`と`DrawingSelectedEvent`も、同じ形で防ぐ。`Model::selected_image_mut`と`Model::selected_drawing_mut`が返す値にだけ渡せる。
+
 `None`が返ることはテスト`no_selected_object_is_handed_out_while_nothing_is_selected`と`selected_text_is_handed_out_only_while_a_text_is_selected`で確かめる。
 
-UIは、`Dispatcher::selected`と`Dispatcher::selected_text`を通して、この2つを使う。選択がないときは、どちらも`None`を返す。
+UIは、`Dispatcher::selected`、`Dispatcher::selected_image`、`Dispatcher::selected_text`を通して、選択中のオブジェクトにイベントを送る。対象のオブジェクトが選択されていないときは、どれも`None`を返す。
+`DrawingSelectedEvent`は、`Dispatcher::dispatch_to_drawing`で送る。描画オブジェクトが選択されていないときは、何もしない。
 
 UIがコアにイベントを直接渡すことも、型で防ぐ。
 コアの状態は`Store`の中にあり、`Store`は、読むための参照しか外に貸さない。

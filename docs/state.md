@@ -692,5 +692,6 @@ PNGで書き出す操作は、選択の状態も、台紙も変えない。
 - 描画オブジェクトのIDを持つ`ObjectClicked`。描画オブジェクトの選択には、乱数を持つ`DrawingClicked`を使う。
 - 起動のときの一覧にない描画関数を選ぶ`DrawingFunctionChosen`。一覧にないプラグインは、呼ばない。
 - `CallUsage`を返していないときの`UsageReturned`と、`CallDraw`を返していないときの`DrawReturned`。
+- `CallUsage`か`CallDraw`の結果が届く前に、次の`CallUsage`か`CallDraw`を返したときの、覚えている呼び出しと種類の違う結果と、覚えている呼び出しがなくなってから届いた結果。`sss-zine-core`は、最後の呼び出しだけを覚え、結果が1つ届くと忘れるためである。
 - 台紙の上の描画オブジェクトのための`CallUsage`か`CallDraw`を返した後、その描画オブジェクトが台紙からなくなってから届いた、成功の`UsageReturned`と`DrawReturned`。
 - 描画オプションのダイアログが入力欄を出していないときの`ValueChanged`、名前がどの入力欄にもない`ValueChanged`、値が入力欄の型や制約に合わない`ValueChanged`。入力欄は、合わない値を受け付けないためである。
