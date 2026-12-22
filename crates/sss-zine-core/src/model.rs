@@ -974,6 +974,7 @@ impl Model {
         );
         self.sheet = None;
         self.file_path = None;
+        self.default_save_name = None;
         self.saved_sheet = None;
         self.pending_save = None;
         self.pending_leave = None;
