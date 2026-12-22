@@ -5,7 +5,7 @@ use tempfile::TempDir;
 use super::format_dialog::{press_choice, show_with_text};
 use super::format_shadow::input as shadow_input;
 use super::format_spacing::input;
-use super::object_opacity::{Kind, file_with, opened};
+use super::object_opacity::{Kind, file_with, file_with_look, opened};
 use super::saving::FakeDialog;
 use super::selection::click_item;
 use super::sheet_view::{Area, area_of};
@@ -14,6 +14,7 @@ use super::text::click;
 const LETTER_SPACING: &str = "文字の間隔";
 const LINE_HEIGHT: &str = "行の高さ";
 const OPACITY: &str = "不透明度";
+const ANGLE: &str = "角度";
 
 fn node_area(runner: &TestingRunner, role: AccessibilityRole, name: &str) -> Option<Area> {
     runner.find(|node, element| {
@@ -128,4 +129,19 @@ fn opacity_slider_runs_from_0_to_100_for_the_selected_object() {
     press_slider_end(&mut runner, OPACITY, true);
 
     assert_eq!(input(&runner, OPACITY).text, "100");
+}
+
+// 角度の欄の▼で開くスライダーは、-180°から180°までで、1°ずつ動き、つまみは今の角度にある。スライダーの左の端を押すと、角度は-180°になる。
+#[test]
+fn angle_slider_runs_from_minus_180_to_180_in_whole_degrees() {
+    let dir = TempDir::new().unwrap();
+    let file = file_with_look(dir.path(), Kind::Image, r#""rotation": 30"#);
+    let mut runner = opened(&dir, file, &FakeDialog::default());
+    click_item(&mut runner, 0);
+
+    open_slider(&mut runner, ANGLE);
+    assert_eq!(slider_values(&runner, ANGLE), Some((30., -180., 180.)));
+    press_slider_end(&mut runner, ANGLE, false);
+
+    assert_eq!(input(&runner, ANGLE).text, "-180");
 }
