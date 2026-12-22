@@ -91,6 +91,7 @@ pub struct Model {
     next_object_id: u64,
     has_save_failed: bool,
     file_path: Option<PathBuf>,
+    default_save_name: Option<String>,
     saved_sheet: Option<Sheet>,
     pending_save: Option<(PathBuf, Sheet)>,
     pending_leave: Option<PendingLeave>,
@@ -160,6 +161,7 @@ impl Model {
             next_object_id: 0,
             has_save_failed: false,
             file_path: None,
+            default_save_name: None,
             saved_sheet: None,
             pending_save: None,
             pending_leave: None,
@@ -900,7 +902,8 @@ impl Model {
             .file_path
             .as_deref()
             .and_then(Path::file_name)
-            .map(|name| name.to_string_lossy().into_owned());
+            .map(|name| name.to_string_lossy().into_owned())
+            .or_else(|| self.default_save_name.clone());
         vec![Effect::Screen(ScreenEffect::AskSavePath { default_name })]
     }
 
@@ -1085,6 +1088,8 @@ impl Model {
         let size = image
             .sheet_size()
             .expect("contract: an image larger than a sheet does not come here");
+        let save_name = Path::new(&image.file_name()).with_extension(ZINE_EXTENSION);
+        self.default_save_name = Some(save_name.to_string_lossy().into_owned());
         self.sheet = Some(Sheet::new(size, Vec::new(), RgbColor::WHITE, Some(image)));
         self.artist_acted();
     }
