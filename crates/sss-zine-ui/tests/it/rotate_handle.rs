@@ -9,6 +9,7 @@ use super::format_spacing::input;
 use super::object_opacity::{KINDS, Kind};
 use super::rotated_objects::{assert_box_near, box_in, text_file, turned_box, two_color_file};
 use super::rotated_selection::{FRAME, Screen, handle_area, selected, turned};
+use super::scrolling::send_space;
 use super::selection::click_item;
 use super::sheet_view::{painted_color, send_shift, start_opening_with_rotate_cursor};
 use super::zooming::press_with_shortcut_key;
@@ -116,6 +117,22 @@ fn cursor_stays_the_four_way_arrows_over_a_resize_handle_while_the_rotate_handle
 
     assert_eq!(runner.cursor_icon(), CursorIcon::AllScroll);
     runner.release_cursor(point(top_middle));
+}
+
+// スペースキーを押している間（パンの間）は、ポインターが回転のハンドルに入っても、回転のカーソルを頼まない。
+#[test]
+fn pointer_entering_the_rotate_handle_while_the_space_key_is_held_does_not_ask_for_the_rotate_cursor()
+ {
+    let dir = TempDir::new().unwrap();
+    let shown = Rc::new(Cell::new(0));
+    let mut runner = shown_with_rotate_cursor(&dir, shown.clone());
+    let handle = handle_area(&runner, ROTATE_HANDLE).center();
+    runner.move_cursor(point((handle.0 + 60., handle.1 + 60.)));
+    send_space(&mut runner, KeyboardEventName::KeyDown);
+
+    runner.move_cursor(point(handle));
+
+    assert_eq!(shown.get(), 0);
 }
 
 fn turned_on_screen(runner: &TestingRunner, point: (f32, f32), degrees: f32) -> (f32, f32) {
