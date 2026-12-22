@@ -385,3 +385,53 @@ fn column_that_fits_exactly_after_squeezing_every_blank_is_kept() {
         &[(0., 20.), (20., 30.), (30., 50.), (50., 60.), (60., 70.)],
     );
 }
+
+fn line_ends_of(text: &str, side: i64, is_vertical: bool) -> Vec<(usize, usize)> {
+    let object = if is_vertical {
+        column_in(side, text)
+    } else {
+        text_in(side, text)
+    };
+    lines_and_spans(&object).0
+}
+
+// 異体字セレクタや結合文字の付いた「。」も、1つの字として追い込まれる。横書きでも縦書きでも、付いていない「。」と同じ所で行を分ける。
+#[test]
+fn full_stop_with_a_variation_selector_or_a_combining_mark_is_squeezed() {
+    for is_vertical in [false, true] {
+        for mark in ["\u{FE00}", "\u{0301}", "\u{FE00}\u{FE01}"] {
+            let text = format!("あ、ああ。{mark}あ");
+            let end = text.encode_utf16().count();
+
+            assert_eq!(
+                line_ends_of(&text, 90, is_vertical),
+                [(0, end - 1), (end - 1, end)],
+                "{text:?} vertical: {is_vertical}"
+            );
+        }
+    }
+}
+
+// 異体字セレクタの付いた閉じかっこも、1つの字として追い込まれる。
+#[test]
+fn closing_bracket_with_a_variation_selector_is_squeezed() {
+    for is_vertical in [false, true] {
+        assert_eq!(
+            line_ends_of("ああああ」\u{FE00}あ", 90, is_vertical),
+            [(0, 6), (6, 7)],
+            "vertical: {is_vertical}"
+        );
+    }
+}
+
+// 異体字セレクタの付いた開きかっこも、行の末尾に残らず、次の字と一緒に次の行へ送られる。
+#[test]
+fn opening_bracket_with_a_variation_selector_does_not_end_a_line() {
+    for is_vertical in [false, true] {
+        assert_eq!(
+            line_ends_of("あああ「\u{FE00}あ", 85, is_vertical),
+            [(0, 3), (3, 6)],
+            "vertical: {is_vertical}"
+        );
+    }
+}
