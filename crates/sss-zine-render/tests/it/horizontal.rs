@@ -84,6 +84,28 @@ fn letter_spacing_splits_a_ligature_and_puts_half_of_it_before_the_line() {
     assert_edges(&boxes, &[(1., 0., 11.44, 30.), (13.44, 0., 19.58, 30.)]);
 }
 
+// 字間を狭めても、「fi」は合字にならず、2つの字として並ぶ。字の箱の幅は、字間を広げたときと同じである。
+#[test]
+fn negative_letter_spacing_splits_a_ligature() {
+    let widths = |spacing: i32| -> Vec<f32> {
+        let text = with_format(text_in(100, "fi"), |format| {
+            format.letter_spacing = LetterSpacing::new(spacing).unwrap();
+        });
+        boxes_of(&text)
+            .iter()
+            .map(|edges| edges.2 - edges.0)
+            .collect()
+    };
+
+    let (narrow, wide) = (widths(-10), widths(10));
+
+    assert_eq!(narrow.len(), 2);
+    assert!(
+        narrow.iter().zip(&wide).all(|(a, b)| (a - b).abs() < 0.01),
+        "{narrow:?} {wide:?}"
+    );
+}
+
 // 1行より長い単語は、前の行に1字しか入らないときは、次の行に送られたあと、単語の中で、行に入るだけの字ごとに折り返す。
 #[test]
 fn word_longer_than_a_line_wraps_inside_the_word() {
