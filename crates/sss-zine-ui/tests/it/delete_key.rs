@@ -5,6 +5,7 @@ use tempfile::TempDir;
 use super::color_panel::{button_area, panel_area as color_panel_area, square_at};
 use super::dragging::{drag, point};
 use super::drawing_menu::role_areas;
+use super::drawing_options::{reveal, with_drawing};
 use super::format_dialog::TITLE;
 use super::format_spacing::input;
 use super::modal_focus::focus_like_a_window;
@@ -340,6 +341,49 @@ fn delete_key_in_a_field_removes_its_character_and_not_the_object() {
     send_key(&mut runner, NamedKey::Enter, Modifiers::empty());
     press_delete(&mut runner);
     assert_eq!(items(&runner).len(), 1);
+}
+
+fn assert_keys_edit_the_field(runner: &mut TestingRunner, name: &str, value: &str) {
+    assert_eq!(input(runner, name).text, value);
+    let field = input(runner, name).area.center();
+    click_into_field(runner, field);
+    send_key(runner, NamedKey::Home, Modifiers::empty());
+
+    press_delete(runner);
+
+    assert_eq!(input(runner, name).text, value[1..], "{name}");
+    send_key(runner, NamedKey::End, Modifiers::empty());
+    send_key(runner, NamedKey::Backspace, Modifiers::empty());
+    let rest = value[1..]
+        .char_indices()
+        .next_back()
+        .map_or(0, |(at, _)| at);
+    assert_eq!(input(runner, name).text, value[1..][..rest], "{name}");
+    assert_eq!(items(runner).len(), 1, "{name}");
+}
+
+// 文字の色のコードの欄と、色を選ぶパネルのRの欄とHEXの欄では、DeleteとBackspaceは欄の文字を消す。テキストオブジェクトは消えない。
+#[test]
+fn delete_and_backspace_in_the_color_fields_edit_the_field_and_keep_the_object() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = text_with_the_format_dialog(&dir);
+    assert_keys_edit_the_field(&mut runner, "文字の色のコード", "#000000");
+    for (name, value) in [("R", "0"), ("HEX", "#000000")] {
+        let mut runner = text_with_the_format_dialog(&dir);
+        open_text_color_panel(&mut runner);
+        assert_keys_edit_the_field(&mut runner, name, value);
+    }
+}
+
+// 描画オプションの欄では、DeleteとBackspaceは欄の文字を消す。描画オブジェクトは消えない。
+#[test]
+fn delete_and_backspace_in_a_drawing_option_edit_the_field_and_keep_the_object() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_drawing(&dir);
+    reveal(&mut runner, "Ratio");
+    let value = input(&runner, "Ratio").text;
+
+    assert_keys_edit_the_field(&mut runner, "Ratio", &value);
 }
 
 // 欄で日本語入力の変換中のDeleteも、オブジェクトを消さない。
