@@ -578,3 +578,40 @@ fn enter_opens_the_blend_list_with_the_focus_on_the_current_blend() {
         "スクリーン"
     ));
 }
+
+// キーで開いた合成方法の一覧で、先頭の行で↑を押すとメニューにフォーカスが移り、一覧は開いたままである。そこで↓を押すと、先頭の行に戻る。
+#[test]
+fn arrow_up_on_the_first_blend_row_goes_to_the_menu_and_arrow_down_comes_back() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = image_with_the_menu_focused_by_keys(&dir);
+    open_the_list_with_enter(&mut runner);
+
+    keyboard::press(&mut runner, Key::Named(NamedKey::ArrowUp));
+    assert!(keyboard::is_focused_on(
+        &mut runner,
+        AccessibilityRole::ComboBox,
+        "通常"
+    ));
+    assert_eq!(rows(&runner).len(), 3);
+    press_down(&mut runner, 1);
+
+    assert!(keyboard::is_focused_on(
+        &mut runner,
+        AccessibilityRole::ListBoxOption,
+        "通常"
+    ));
+}
+
+// キーで開いた合成方法の一覧で、先頭の行で↑を押してメニューに戻ったあと、Tabでメニューから離れ、Shift+Tabでメニューに戻ると、一覧は閉じている。
+#[test]
+fn blend_list_left_from_the_menu_by_tab_stays_closed_after_coming_back() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = image_with_the_menu_focused_by_keys(&dir);
+    open_the_list_with_enter(&mut runner);
+    keyboard::press(&mut runner, Key::Named(NamedKey::ArrowUp));
+
+    keyboard::press(&mut runner, Key::Named(NamedKey::Tab));
+    keyboard::shift_tab_to(&mut runner, AccessibilityRole::ComboBox, "通常");
+
+    assert!(rows(&runner).is_empty());
+}
