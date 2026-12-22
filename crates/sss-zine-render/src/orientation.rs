@@ -89,13 +89,7 @@ fn orientation_between(
 pub(crate) struct Oriented {
     pub(crate) start: usize,
     end: usize,
-    pub(crate) orientation: VerticalOrientation,
-}
-
-impl Oriented {
-    pub(crate) fn is_rotated(self) -> bool {
-        self.orientation == VerticalOrientation::Rotated
-    }
+    pub(crate) is_sideways: bool,
 }
 
 pub(crate) struct Orientations {
@@ -103,16 +97,21 @@ pub(crate) struct Orientations {
 }
 
 impl Orientations {
-    pub(crate) fn of(line: &str) -> Self {
+    pub(crate) fn of(line: &str, mut has_vertical_form: impl FnMut(&str) -> bool) -> Self {
         let mut previous = None;
         let mut rest = line.grapheme_indices(true).peekable();
         let mut graphemes = Vec::new();
         while let Some((start, grapheme)) = rest.next() {
             let next = rest.peek().map(|(_, next)| *next);
+            let is_sideways = match orientation_between(previous, grapheme, next) {
+                VerticalOrientation::Rotated => true,
+                VerticalOrientation::TransformedRotated => !has_vertical_form(grapheme),
+                _ => false,
+            };
             graphemes.push(Oriented {
                 start,
                 end: start + grapheme.len(),
-                orientation: orientation_between(previous, grapheme, next),
+                is_sideways,
             });
             previous = Some(grapheme);
         }
@@ -121,9 +120,9 @@ impl Orientations {
 
     pub(crate) fn spans(&self) -> Vec<(usize, bool)> {
         self.graphemes
-            .chunk_by(|previous, next| previous.is_rotated() == next.is_rotated())
+            .chunk_by(|previous, next| previous.is_sideways == next.is_sideways)
             .filter_map(<[Oriented]>::last)
-            .map(|last| (last.end, last.is_rotated()))
+            .map(|last| (last.end, last.is_sideways))
             .collect()
     }
 

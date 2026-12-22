@@ -1,13 +1,14 @@
-use icu_properties::props::VerticalOrientation;
+use std::collections::HashMap;
+
 use skia_safe::{
-    RSXform, TextBlob,
+    GlyphId, RSXform, TextBlob,
     textlayout::{FontCollection, TextStyle},
 };
 
 use crate::{
     geometry::{Geometry, split_by_characters},
     line_break::{Blank, Justify, Room, Unit, blank_side, break_lines},
-    orientation::{Orientations, Oriented, is_rotated_mark},
+    orientation::{Orientations, is_rotated_mark},
     shaping::{LineCursor, Shaped, hard_lines, shape_line},
     text::TextSpec,
     vertical::{BASELINE_FROM_TOP, Placer, Step},
@@ -37,22 +38,28 @@ struct Cell {
     blank: Option<(Blank, f32)>,
 }
 
-fn has_vertical_form(run: &Shaped, line: &str, start: usize) -> bool {
-    let Some(character) = line[start..].chars().next() else {
-        return false;
-    };
-    let flat = run.font.unichar_to_glyph(character as i32);
-    run.glyphs
-        .iter()
-        .zip(&run.starts)
-        .any(|(glyph, glyph_start)| *glyph_start as usize == start && *glyph != flat)
+struct VerticalForms<'a> {
+    upright: &'a TextStyle,
+    sideways: &'a TextStyle,
+    collection: &'a FontCollection,
+    known: HashMap<String, bool>,
 }
 
-fn lies_sideways(run: &Shaped, line: &str, grapheme: Oriented) -> bool {
-    match grapheme.orientation {
-        VerticalOrientation::Rotated => true,
-        VerticalOrientation::TransformedRotated => !has_vertical_form(run, line, grapheme.start),
-        _ => false,
+impl VerticalForms<'_> {
+    fn has(&mut self, grapheme: &str) -> bool {
+        if let Some(known) = self.known.get(grapheme) {
+            return *known;
+        }
+        let has_form =
+            self.first_glyph(grapheme, self.upright) != self.first_glyph(grapheme, self.sideways);
+        self.known.insert(grapheme.to_owned(), has_form);
+        has_form
+    }
+
+    fn first_glyph(&self, grapheme: &str, style: &TextStyle) -> Option<GlyphId> {
+        let spans = [(grapheme.len(), style)];
+        let shaped = shape_line(grapheme, &spans, style, self.collection);
+        shaped.runs.first()?.glyphs.first().copied()
     }
 }
 
@@ -86,7 +93,7 @@ fn cells_of(
             let grapheme = orientations.grapheme_at(start);
             let is_attached_mark =
                 start != grapheme.start && character.is_some_and(is_rotated_mark);
-            let is_sideways = is_attached_mark || lies_sideways(run, line, grapheme);
+            let is_sideways = is_attached_mark || grapheme.is_sideways;
             Some(Cell {
                 start,
                 width: widths[glyph],
@@ -193,15 +200,21 @@ pub(crate) fn lay_out(
     let sideways = spec.text_style(fallback_families);
     let mut upright = sideways.clone();
     upright.add_font_feature("vert", 1);
+    let mut vertical_forms = VerticalForms {
+        upright: &upright,
+        sideways: &sideways,
+        collection,
+        known: HashMap::new(),
+    };
     let mut placer = Placer::new(em, spec.frame.0, spec.frame.1 * spec.align_share());
     let mut blobs = Vec::new();
     for (line, line_start) in hard_lines(&spec.text) {
         let first_cell = placer.geometry.cells.len();
-        let orientations = Orientations::of(line);
+        let orientations = Orientations::of(line, |grapheme| vertical_forms.has(grapheme));
         let spans: Vec<(usize, &TextStyle)> = orientations
             .spans()
             .into_iter()
-            .map(|(end, is_rotated)| (end, if is_rotated { &sideways } else { &upright }))
+            .map(|(end, is_sideways)| (end, if is_sideways { &sideways } else { &upright }))
             .collect();
         let shaped = shape_line(line, &spans, &upright, collection);
         placer.start_line(
@@ -221,7 +234,7 @@ pub(crate) fn lay_out(
             .map(|(start, width)| Cell {
                 start: *start,
                 width: *width,
-                is_sideways: orientations.grapheme_at(*start).is_rotated(),
+                is_sideways: orientations.grapheme_at(*start).is_sideways,
                 blank: None,
             })
             .collect();
