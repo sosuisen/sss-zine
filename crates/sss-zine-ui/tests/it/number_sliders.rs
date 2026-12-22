@@ -9,6 +9,7 @@ use super::sheet_view::{Area, area_of};
 use super::text::click;
 
 const LETTER_SPACING: &str = "文字の間隔";
+const LINE_HEIGHT: &str = "行の高さ";
 
 fn node_area(runner: &TestingRunner, role: AccessibilityRole, name: &str) -> Option<Area> {
     runner.find(|node, element| {
@@ -68,4 +69,18 @@ fn letter_spacing_slider_runs_from_minus_50_to_200() {
     press_slider_end(&mut runner, LETTER_SPACING, true);
 
     assert_eq!(input(&runner, LETTER_SPACING).text, "200");
+}
+
+// 行の高さが「自動」のとき、行の高さの欄の▼で開くスライダーは、50%から300%までで、つまみは100%の所にある。スライダーの右の端を押すと、行の高さは300%になる。
+#[test]
+fn line_height_slider_runs_from_50_to_300_and_shows_auto_at_100() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    assert_eq!(input(&runner, LINE_HEIGHT).text, "自動");
+
+    open_slider(&mut runner, LINE_HEIGHT);
+    assert_eq!(slider_values(&runner, LINE_HEIGHT), Some((100., 50., 300.)));
+    press_slider_end(&mut runner, LINE_HEIGHT, true);
+
+    assert_eq!(input(&runner, LINE_HEIGHT).text, "300");
 }
