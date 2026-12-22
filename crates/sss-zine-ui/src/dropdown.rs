@@ -370,6 +370,7 @@ impl Dropdown {
                             true
                         }
                         Key::Named(NamedKey::Tab) => {
+                            event.prevent_default();
                             keyed.close(By::Key);
                             true
                         }
