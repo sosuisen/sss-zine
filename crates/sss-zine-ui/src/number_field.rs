@@ -34,7 +34,7 @@ impl Component for NumberField {
                         rect()
                             .a11y_alt(name)
                             .width(Size::px(BUTTON_WIDTH))
-                                .main_align(Alignment::Center)
+                            .main_align(Alignment::Center)
                             .cross_align(Alignment::Center)
                             .color(colors.text_secondary)
                             .child(label().font_size(SMALL_FONT_SIZE).text("▼")),
