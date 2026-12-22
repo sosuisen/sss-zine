@@ -7,7 +7,8 @@ use crate::{
     theme::colors,
 };
 
-const BUTTON_WIDTH: f32 = 16.;
+const BUTTON_WIDTH: f32 = 14.;
+const BUTTON_LEFT_PADDING: f32 = 1.;
 const MIN_SLIDER_WIDTH: f32 = 160.;
 const SLIDER_HEIGHT: f32 = 18.;
 const GAP_BELOW_FIELD: f32 = 3.;
@@ -79,7 +80,6 @@ impl Component for NumberField {
                 rect()
                     .horizontal()
                     .cross_align(Alignment::Center)
-                    .spacing(2.)
                     .on_sized(move |event: Event<SizedEventData>| {
                         width.set_if_modified(event.area.width());
                     })
@@ -93,7 +93,7 @@ impl Component for NumberField {
                                         el.a11y_builder(|node| node.set_disabled())
                                     })
                                     .width(Size::px(BUTTON_WIDTH))
-                                    .main_align(Alignment::Center)
+                                    .padding((0., 0., 0., BUTTON_LEFT_PADDING))
                                     .cross_align(Alignment::Center)
                                     .color(colors.text_secondary)
                                     .child(label().font_size(SMALL_FONT_SIZE).text("▼")),
