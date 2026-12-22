@@ -34,7 +34,11 @@ const ABOUT: &str = "(c) Hidekazu Kubota";
 const PLACEMENTS: &str = "背景画像の置き方";
 const RED: [u8; 3] = [255, 0, 0];
 
-fn with_menu_bar(dir: &TempDir, dialog: &FakeDialog, menu_bar: &MenuBar) -> TestingRunner {
+pub(super) fn with_menu_bar(
+    dir: &TempDir,
+    dialog: &FakeDialog,
+    menu_bar: &MenuBar,
+) -> TestingRunner {
     show_sheet_with_menu_bar(
         dir.path(),
         dialog.dialogs(),
@@ -65,7 +69,7 @@ fn show_failure(runner: &mut TestingRunner) {
     assert!(has_label(runner, UNUSABLE));
 }
 
-fn press_menu(runner: &mut TestingRunner, menu_bar: &MenuBar, command: MenuCommand) {
+pub(super) fn press_menu(runner: &mut TestingRunner, menu_bar: &MenuBar, command: MenuCommand) {
     menu_bar.press(command);
     settle(runner);
 }
