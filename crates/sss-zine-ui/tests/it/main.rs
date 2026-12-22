@@ -60,6 +60,7 @@ mod missing_font_dialog;
 mod modal_focus;
 mod modal_input;
 mod mouse;
+mod number_sliders;
 mod object_blend;
 mod object_opacity;
 mod object_panel;
