@@ -4,9 +4,14 @@ use sss_zine_core::TextSelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_document::{FontSize, ObjectId};
 
-use crate::{dropdown::Release, number_field::NumberField, text_target::TextTarget};
+use crate::{
+    dropdown::Release,
+    number_field::{NumberField, SliderRange},
+    text_target::TextTarget,
+};
 
 const FIELD_WIDTH: f32 = 36.;
+const SLIDER_RANGE: SliderRange = SliderRange { min: 1, max: 100 };
 
 #[derive(PartialEq)]
 pub(crate) struct FontSizeField {
@@ -58,6 +63,8 @@ impl Component for FontSizeField {
                     .on_submit(move |_| focus.request_unfocus())
                     .width(Size::px(FIELD_WIDTH)),
                 name: t!("font-size"),
+                range: SLIDER_RANGE,
+                value: i64::from(font_size),
                 release: Release::Unfocus,
                 is_blocked: false,
             })

@@ -12,11 +12,32 @@ const MIN_SLIDER_WIDTH: f32 = 160.;
 const SLIDER_HEIGHT: f32 = 24.;
 const SLIDER_PADDING: f32 = 6.;
 const GAP_BELOW_FIELD: f32 = 2.;
+const TRACK_HEIGHT: f32 = 6.;
+const THUMB: f32 = 14.;
+const INSET: f32 = 10.;
+
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct SliderRange {
+    pub(crate) min: i64,
+    pub(crate) max: i64,
+}
+
+impl SliderRange {
+    fn clamp(self, value: i64) -> i64 {
+        value.clamp(self.min, self.max)
+    }
+
+    fn share(self, value: i64) -> f32 {
+        (self.clamp(value) - self.min) as f32 / (self.max - self.min) as f32
+    }
+}
 
 #[derive(PartialEq)]
 pub(crate) struct NumberField {
     pub(crate) input: Input,
     pub(crate) name: String,
+    pub(crate) range: SliderRange,
+    pub(crate) value: i64,
     pub(crate) release: Release,
     pub(crate) is_blocked: bool,
 }
@@ -55,35 +76,87 @@ impl Component for NumberField {
                     ),
             )
             .maybe(dropdown.is_open(), |el| {
-                el.child(slider_layer(
-                    &dropdown,
-                    self.name.clone(),
-                    width.read().max(MIN_SLIDER_WIDTH),
-                ))
+                el.child(
+                    rect()
+                        .width(Size::px(0.))
+                        .height(Size::px(0.))
+                        .offset_y(GAP_BELOW_FIELD)
+                        .child(
+                            dropdown.list(
+                                rect()
+                                    .width(Size::px(width.read().max(MIN_SLIDER_WIDTH)))
+                                    .padding((SLIDER_PADDING, 0.))
+                                    .child(SliderStrip {
+                                        dropdown: dropdown.clone(),
+                                        name: self.name.clone(),
+                                        range: self.range,
+                                        value: self.value,
+                                    }),
+                            ),
+                        ),
+                )
             })
     }
 }
 
-fn slider_layer(dropdown: &Dropdown, name: String, width: f32) -> Rect {
-    rect()
-        .width(Size::px(0.))
-        .height(Size::px(0.))
-        .offset_y(GAP_BELOW_FIELD)
-        .child(
-            dropdown.list(
+#[derive(PartialEq)]
+struct SliderStrip {
+    dropdown: Dropdown,
+    name: String,
+    range: SliderRange,
+    value: i64,
+}
+
+impl Component for SliderStrip {
+    fn render(&self) -> impl IntoElement {
+        let mut area = use_state(Area::default);
+        let colors = colors();
+        let (range, value) = (self.range, self.value);
+        let length = (area.read().width() - 2. * INSET).max(0.);
+        let at = range.share(value) * length;
+        let track = rect()
+            .position(
+                Position::new_absolute()
+                    .left(INSET)
+                    .top((SLIDER_HEIGHT - TRACK_HEIGHT) / 2.),
+            )
+            .width(Size::px(length))
+            .height(Size::px(TRACK_HEIGHT))
+            .corner_radius(TRACK_HEIGHT / 2.)
+            .background(colors.border)
+            .child(
                 rect()
-                    .width(Size::px(width))
-                    .padding((SLIDER_PADDING, 0.))
-                    .child(
-                        dropdown.control(
-                            rect()
-                                .a11y_role(AccessibilityRole::Slider)
-                                .a11y_alt(name)
-                                .width(Size::fill())
-                                .height(Size::px(SLIDER_HEIGHT)),
-                            |_| false,
-                        ),
-                    ),
-            ),
+                    .width(Size::px(at))
+                    .height(Size::fill())
+                    .corner_radius(TRACK_HEIGHT / 2.)
+                    .background(colors.active),
+            );
+        let thumb = rect()
+            .position(
+                Position::new_absolute()
+                    .left(INSET + at - THUMB / 2.)
+                    .top((SLIDER_HEIGHT - THUMB) / 2.),
+            )
+            .width(Size::px(THUMB))
+            .height(Size::px(THUMB))
+            .corner_radius(THUMB / 2.)
+            .background(colors.text_primary);
+        self.dropdown.control(
+            rect()
+                .a11y_role(AccessibilityRole::Slider)
+                .a11y_alt(self.name.clone())
+                .a11y_builder(move |node| {
+                    node.set_numeric_value(range.clamp(value) as f64);
+                    node.set_min_numeric_value(range.min as f64);
+                    node.set_max_numeric_value(range.max as f64);
+                    node.set_numeric_value_step(1.);
+                })
+                .width(Size::fill())
+                .height(Size::px(SLIDER_HEIGHT))
+                .on_sized(move |event: Event<SizedEventData>| area.set_if_modified(event.area))
+                .child(track)
+                .child(thumb),
+            |_| false,
         )
+    }
 }
