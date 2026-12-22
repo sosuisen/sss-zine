@@ -7,7 +7,7 @@ use super::font_size::font_size_fields;
 use super::format_dialog::{drag, press_choice, show_with_text};
 use super::format_shadow::input as shadow_input;
 use super::format_spacing::input;
-use super::object_opacity::{Kind, file_with, file_with_look, opened};
+use super::object_opacity::{Kind, file_with, file_with_look, opened, rendered};
 use super::saving::FakeDialog;
 use super::selection::click_item;
 use super::sheet_view::{Area, area_of, label_area, painted_color};
@@ -19,6 +19,8 @@ const LINE_HEIGHT: &str = "行の高さ";
 const OPACITY: &str = "不透明度";
 const ANGLE: &str = "角度";
 const FONT_SIZE: &str = "フォントサイズ";
+const DISABLED_TEXT: u8 = 120;
+const ENABLED_BUTTON: u8 = 170;
 const FORMAT_TITLE: &str = "文字の書式";
 const BLUE: [u8; 3] = [0, 120, 255];
 const GREY: [u8; 3] = [110, 110, 110];
@@ -264,4 +266,31 @@ fn slider_box_near_the_bottom_opens_above_its_field() {
     assert_inside(window, area);
     assert!(area.bottom() <= field.top, "{area:?} {field:?}");
     assert!(field.top - area.bottom() < 6., "{area:?} {field:?}");
+}
+
+fn brightest_in(runner: &mut TestingRunner, area: Area) -> u8 {
+    let image = rendered(runner);
+    let (left, top) = (area.left.floor() as u32, area.top.floor() as u32);
+    let (right, bottom) = (area.right().ceil() as u32, area.bottom().ceil() as u32);
+    (left..right)
+        .flat_map(|x| (top..bottom).map(move |y| (x, y)))
+        .map(|(x, y)| image.get_pixel(x, y).0[0])
+        .max()
+        .unwrap_or(0)
+}
+
+// 影を付けていないとき、影の欄の▼は、押せない欄と同じ暗い色で描かれる。影を付けると、▼は明るくなる。
+#[test]
+fn disabled_slider_button_is_dimmed_like_its_field() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    let names = ["影の横のずれ", "影の縦のずれ", "影のぼかし"];
+    let buttons = names.map(|name| slider_button(&runner, name).expect(name));
+
+    let off = buttons.map(|button| brightest_in(&mut runner, button));
+    press_choice(&mut runner, "影");
+    let on = buttons.map(|button| brightest_in(&mut runner, button));
+
+    assert_eq!(off, [DISABLED_TEXT; 3]);
+    assert_eq!(on, [ENABLED_BUTTON; 3]);
 }
