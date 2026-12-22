@@ -45,17 +45,15 @@ impl Component for FocusTrap {
             start.request_focus();
         });
         use_drop(move || stack.write().retain(|id| *id != start));
-        let seen = use_hook(|| Rc::new(Cell::new(None)));
         let (watched, watched_direction) = (pending.clone(), is_forward.clone());
         use_side_effect(move || {
             let focused = *Platform::get()
                 .current_window()
                 .focused_accessibility_id
                 .read();
-            if stack.read().last() != Some(&start) || seen.replace(Some(focused)) == Some(focused) {
-                return;
+            if stack.read().last() == Some(&start) {
+                follow(focused, (start, end), &watched, watched_direction.get());
             }
-            follow(focused, (start, end), &watched, watched_direction.get());
         });
         let (entering, direction, back) = (pending, is_forward.clone(), is_forward);
         rect()
