@@ -143,6 +143,7 @@ pub(crate) fn resize_handle(object: &Object, handle: ResizeHandle, scale: f32, l
 }
 
 const ROTATE_HANDLE_SIZE: f32 = 10.;
+pub(crate) const ROTATE_HANDLE_CURSOR: CursorIcon = CursorIcon::AllScroll;
 const ROTATE_HANDLE_DISTANCE: f32 = 24.;
 
 pub(crate) fn rotate_handle(object: &Object, scale: f32, layer: i16) -> Rect {
@@ -163,7 +164,7 @@ pub(crate) fn rotate_handle(object: &Object, scale: f32, layer: i16) -> Rect {
         .width(Size::px(ROTATE_HANDLE_SIZE))
         .height(Size::px(ROTATE_HANDLE_SIZE))
         .corner_radius(ROTATE_HANDLE_SIZE / 2.)
-        .cursor(CursorIcon::AllScroll)
+        .cursor(ROTATE_HANDLE_CURSOR)
         .background(HANDLE_COLOR)
         .border(
             Border::new()

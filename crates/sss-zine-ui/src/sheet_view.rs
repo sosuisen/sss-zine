@@ -27,9 +27,9 @@ use crate::{
         PanelDrag, PanelState, end_panel_drag, move_panel_drag, object_panel, use_list_fit,
     },
     objects::{
-        ImageHandles, TextFocuses, background_image_view, object_frame, object_layer,
-        resize_cursor, resize_handle, rotate_handle, selection_frame, selection_line, sheet_paper,
-        shown_handles, text_view,
+        ImageHandles, ROTATE_HANDLE_CURSOR, TextFocuses, background_image_view, object_frame,
+        object_layer, resize_cursor, resize_handle, rotate_handle, selection_frame, selection_line,
+        sheet_paper, shown_handles, text_view,
     },
     random_number,
     scroll_bars::{BAR_LAYER, Scrolling, scroll_bars},
@@ -75,7 +75,6 @@ impl Component for SheetView {
         let sheet_origin = use_state(|| None::<(f32, f32)>);
         let handles = use_hook(ImageHandles::new);
         let drag = use_state(|| None::<Drag>);
-        let rotate_cursor = use_state(RotateCursor::provided);
         let panel_drag = use_state(|| None::<PanelDrag>);
         let is_settings = self.is_settings;
         let panel = use_panel_state(panel_drag, self.clock, is_settings, self.options);
@@ -109,7 +108,7 @@ impl Component for SheetView {
             moves,
             is_file_over: panel.is_file_over,
             drag,
-            rotate_cursor,
+            rotate_cursor: use_state(RotateCursor::provided),
             panel_drag,
             display_scale,
             editing,
@@ -388,7 +387,7 @@ fn resized_handle(drag: Option<Drag>) -> Option<ResizeHandle> {
 
 fn dragged_cursor(drag: Option<Drag>, store: &Store) -> Option<CursorIcon> {
     if matches!(drag, Some(Drag::Rotate { .. })) {
-        return Some(CursorIcon::AllScroll);
+        return Some(ROTATE_HANDLE_CURSOR);
     }
     let rotation = store.model().selected_object()?.rotation();
     Some(resize_cursor(resized_handle(drag)?, rotation))
