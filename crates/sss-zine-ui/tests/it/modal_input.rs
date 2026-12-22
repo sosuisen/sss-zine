@@ -582,3 +582,34 @@ fn preset_list_closes_when_the_save_question_appears_over_the_size_dialog() {
     assert!(!has_label(&runner, "1:1 - 1000x1000"));
     assert!(has_label(&runner, SHEET_SIZE));
 }
+
+// 台紙サイズのダイアログで規定値の一覧を開いたまま保存を確かめるダイアログが出て、それをEscで閉じたあと、Tabで規定値のボタンに戻っても、一覧は開かない。
+#[test]
+fn preset_list_stays_closed_after_the_save_question_is_closed_with_escape() {
+    let dir = TempDir::new().unwrap();
+    let menu_bar = MenuBar::new();
+    let mut runner = with_menu_bar(&dir, &FakeDialog::default(), &menu_bar);
+    press_menu(&mut runner, &menu_bar, MenuCommand::New);
+    press_discard(&mut runner);
+    settle(&mut runner);
+    click_label(&mut runner, "ユーザー指定値");
+    press_menu(&mut runner, &menu_bar, MenuCommand::Quit);
+    assert!(has_question(&runner));
+
+    runner.press_key(Key::Named(NamedKey::Escape));
+    settle(&mut runner);
+    assert!(!has_question(&runner));
+    for _ in 0..30 {
+        if super::waiting::focused_role(&mut runner) == Some(AccessibilityRole::ComboBox) {
+            break;
+        }
+        runner.press_key(Key::Named(NamedKey::Tab));
+        settle(&mut runner);
+    }
+
+    assert_eq!(
+        super::waiting::focused_role(&mut runner),
+        Some(AccessibilityRole::ComboBox)
+    );
+    assert!(!has_label(&runner, "1:1 - 1000x1000"));
+}
