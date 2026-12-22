@@ -1,7 +1,29 @@
 use skia_safe::{
-    AlphaType, Color, ColorType, ImageInfo, Paint, PaintCap, PaintStyle, Path, Point, Rect,
-    surfaces,
+    AlphaType, Canvas, Color, ColorType, ImageInfo, Paint, PaintCap, PaintJoin, PaintStyle, Path,
+    Point, Rect, surfaces,
 };
+
+const DRAWN_SIDE: f32 = 32.;
+const CENTER: (f32, f32) = (16., 21.);
+const RADIUS: f32 = 10.;
+const START_DEGREES: f32 = 205.;
+const SWEEP_DEGREES: f32 = 130.;
+const EDGE: Stroke = Stroke {
+    color: Color::WHITE,
+    line_width: 7.,
+    head_grow: 2.,
+};
+const BODY: Stroke = Stroke {
+    color: Color::BLACK,
+    line_width: 2.5,
+    head_grow: 0.25,
+};
+
+struct Stroke {
+    color: Color,
+    line_width: f32,
+    head_grow: f32,
+}
 
 /// Returns the pixels of the cursor shown over the rotate handle, `side` pixels square.
 ///
@@ -23,43 +45,43 @@ pub fn rotate_cursor_pixels(side: u16) -> Vec<u8> {
     let mut surface = surfaces::raster(&info, None, None).expect("a small raster surface is made");
     let canvas = surface.canvas();
     canvas.clear(Color::TRANSPARENT);
-    let unit = f32::from(side) / 32.;
+    let unit = f32::from(side) / DRAWN_SIDE;
     canvas.scale((unit, unit));
+    draw_arrow(canvas, &EDGE);
+    draw_arrow(canvas, &BODY);
+    let row_bytes = usize::from(side) * 4;
+    let mut pixels = vec![0; row_bytes * usize::from(side)];
+    assert!(surface.read_pixels(&info, &mut pixels, row_bytes, (0, 0)));
+    pixels
+}
+
+fn draw_arrow(canvas: &Canvas, stroke: &Stroke) {
+    let mut line = Paint::default();
+    line.set_anti_alias(true)
+        .set_color(stroke.color)
+        .set_style(PaintStyle::Stroke)
+        .set_stroke_width(stroke.line_width)
+        .set_stroke_cap(PaintCap::Butt);
     let arc = Rect::from_xywh(
         CENTER.0 - RADIUS,
         CENTER.1 - RADIUS,
         RADIUS * 2.,
         RADIUS * 2.,
     );
-    let (start, sweep) = (205., 130.);
-    let arrow_heads = [arrow_head(start, -1.), arrow_head(start + sweep, 1.)];
-    for (color, width, grow) in [(Color::WHITE, 6., 1.5), (Color::BLACK, 2.5, 0.)] {
-        let mut line = Paint::default();
-        line.set_anti_alias(true)
-            .set_color(color)
-            .set_style(PaintStyle::Stroke)
-            .set_stroke_width(width)
-            .set_stroke_cap(PaintCap::Butt);
-        canvas.draw_arc(arc, start, sweep, false, &line);
-        let mut head = Paint::default();
-        head.set_anti_alias(true).set_color(color);
-        if grow > 0. {
-            head.set_style(PaintStyle::StrokeAndFill)
-                .set_stroke_width(grow * 2.)
-                .set_stroke_join(skia_safe::PaintJoin::Round);
-        }
-        for points in &arrow_heads {
-            canvas.draw_path(&Path::polygon(points, true, None, None), &head);
-        }
+    canvas.draw_arc(arc, START_DEGREES, SWEEP_DEGREES, false, &line);
+    let mut head = Paint::default();
+    head.set_anti_alias(true)
+        .set_color(stroke.color)
+        .set_style(PaintStyle::StrokeAndFill)
+        .set_stroke_width(stroke.head_grow * 2.)
+        .set_stroke_join(PaintJoin::Round);
+    for points in [
+        arrow_head(START_DEGREES, -1.),
+        arrow_head(START_DEGREES + SWEEP_DEGREES, 1.),
+    ] {
+        canvas.draw_path(&Path::polygon(&points, true, None, None), &head);
     }
-    let mut pixels = vec![0; usize::from(side) * usize::from(side) * 4];
-    let row_bytes = usize::from(side) * 4;
-    assert!(surface.read_pixels(&info, &mut pixels, row_bytes, (0, 0)));
-    pixels
 }
-
-const CENTER: (f32, f32) = (16., 21.);
-const RADIUS: f32 = 10.;
 
 fn arrow_head(degrees: f32, turn: f32) -> [Point; 3] {
     let (sin, cos) = degrees.to_radians().sin_cos();
@@ -67,8 +89,8 @@ fn arrow_head(degrees: f32, turn: f32) -> [Point; 3] {
     let along = Point::new(-sin * turn, cos * turn);
     let out = Point::new(cos, sin);
     [
-        at + out * 5. - along * 1.,
-        at - out * 5. - along * 1.,
+        at + out * 5. - along,
+        at - out * 5. - along,
         at + along * 6.,
     ]
 }

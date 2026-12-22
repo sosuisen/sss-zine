@@ -9,13 +9,20 @@ fn pixel(pixels: &[u8], side: u16, (x, y): (u16, u16)) -> [u8; 4] {
 
 fn count(pixels: &[u8], wanted: fn([u8; 4]) -> bool) -> usize {
     pixels
-        .chunks_exact(4)
-        .filter(|rgba| wanted([rgba[0], rgba[1], rgba[2], rgba[3]]))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|rgba| wanted(**rgba))
         .count()
 }
 
 fn covered_area(pixels: &[u8]) -> f64 {
-    pixels.chunks_exact(4).map(|rgba| f64::from(rgba[3]) / 255.).sum()
+    pixels
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|rgba| f64::from(rgba[3]) / 255.)
+        .sum()
 }
 
 fn is_opaque_black(rgba: [u8; 4]) -> bool {
