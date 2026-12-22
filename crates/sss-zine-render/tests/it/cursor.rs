@@ -120,7 +120,25 @@ fn rotate_cursor_arc_meets_both_arrow_heads() {
     let pixels = rotate_cursor_pixels(32);
 
     for at in [(8, 15), (23, 15)] {
-        let [red, _, _, alpha] = pixel(&pixels, 32, at);
-        assert!(red < 60 && alpha > 200, "at {at:?}");
+        assert!(is_dark(pixel(&pixels, 32, at)), "at {at:?}");
+    }
+}
+
+fn is_dark(rgba: [u8; 4]) -> bool {
+    rgba[0] < 60 && rgba[3] > 200
+}
+
+fn is_light(rgba: [u8; 4]) -> bool {
+    rgba[0] > 200 && rgba[3] > 200
+}
+
+// 回転のカーソルの矢じりは、左右の下の外側を向き、先にも白い縁がある。
+#[test]
+fn rotate_cursor_heads_point_down_and_out_with_a_white_edge_at_their_tips() {
+    let pixels = rotate_cursor_pixels(32);
+
+    for (tip, beyond) in [((5, 21), (4, 23)), ((26, 21), (27, 23))] {
+        assert!(is_dark(pixel(&pixels, 32, tip)), "at {tip:?}");
+        assert!(is_light(pixel(&pixels, 32, beyond)), "at {beyond:?}");
     }
 }
