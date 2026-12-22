@@ -84,6 +84,24 @@ fn pointer_entering_the_rotate_handle_asks_for_the_rotate_cursor() {
     assert_eq!(shown.get(), 1);
 }
 
+// 回転のハンドルを押して動かしている間は、ポインターがハンドルを離れても、カーソルは四方の矢印のままである。放すと、元に戻る。
+#[test]
+fn cursor_stays_the_four_way_arrows_while_the_rotate_handle_is_dragged() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = turned_object(&dir, Kind::Image, 0);
+    let handle = handle_area(&runner, ROTATE_HANDLE).center();
+    let away = (handle.0 + 80., handle.1 + 40.);
+    runner.move_cursor(point(handle));
+    runner.press_cursor(point(handle));
+
+    runner.move_cursor(point(away));
+    assert_eq!(runner.cursor_icon(), CursorIcon::AllScroll);
+
+    runner.release_cursor(point(away));
+    runner.move_cursor(point((away.0 + 1., away.1)));
+    assert_ne!(runner.cursor_icon(), CursorIcon::AllScroll);
+}
+
 fn turned_on_screen(runner: &TestingRunner, point: (f32, f32), degrees: f32) -> (f32, f32) {
     turned(point, Screen::of(runner).at(CENTER), degrees)
 }
