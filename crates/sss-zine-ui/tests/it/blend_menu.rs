@@ -196,7 +196,7 @@ fn blend_menu_shows_the_blend_mode_of_the_selected_object() {
     );
 }
 
-// メニューを押すと一覧が開き、「通常」「乗算」「スクリーン」が、上からこの順に、一覧の中に並ぶ。今の合成方法の行だけに、薄い青の印が付く。
+// メニューを押すと一覧が開き、「通常」「乗算」「スクリーン」が、上からこの順に、一覧の中に並ぶ。マウスで開いた一覧では、今の合成方法の行にも、ほかの行にも、青の塗りは付かない。
 #[test]
 fn opened_menu_lists_normal_multiply_and_screen() {
     let dir = TempDir::new().unwrap();
@@ -223,7 +223,7 @@ fn opened_menu_lists_normal_multiply_and_screen() {
             painted_color(&mut runner, at) == CURRENT_ROW_COLOR
         })
         .collect();
-    assert_eq!(marks, [false, true, false]);
+    assert_eq!(marks, [false, false, false]);
 }
 
 // テキストオブジェクトを選択したまま一覧を開いても、一覧は開いたままで、打った文字はテキストオブジェクトに入らない。
@@ -430,7 +430,7 @@ fn enter_or_space_on_the_focused_blend_menu_opens_the_list() {
     }
 }
 
-// キーで開いた合成方法の一覧で、↓を押すと「通常」の行に、もう一度押すと「乗算」の行にフォーカスが移り、フォーカスのある行に枠が出る。
+// キーで開いた合成方法の一覧で、↓を押すと「通常」の行に、もう一度押すと「乗算」の行にフォーカスが移る。青く塗られるのはフォーカスのある行だけで、今の合成方法の「通常」の行は塗られず、行に枠は出ない。
 #[test]
 fn arrow_down_moves_the_focus_over_the_blend_rows() {
     let dir = TempDir::new().unwrap();
@@ -450,7 +450,8 @@ fn arrow_down_moves_the_focus_over_the_blend_rows() {
         AccessibilityRole::ListBoxOption,
         "乗算"
     ));
-    assert!(keyboard::has_focus_ring(&mut runner));
+    assert_eq!(keyboard::filled_rows(&mut runner), ["乗算"]);
+    assert!(!keyboard::has_focus_ring(&mut runner));
 }
 
 // 合成方法の一覧の行でEnterかSpaceを押すと、選択しているオブジェクトがその合成方法になり、一覧が閉じ、フォーカスはメニューに戻る。

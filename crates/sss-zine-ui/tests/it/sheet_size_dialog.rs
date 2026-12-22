@@ -855,9 +855,9 @@ fn enter_or_space_on_the_preset_button_opens_the_list() {
     }
 }
 
-// キーボードで操作しているときに、規定値の一覧を開き、↓で行にフォーカスを移すと、その行にフォーカスの枠が出る。
+// キーボードで操作しているときに、規定値の一覧を開き、↓で行にフォーカスを移すと、その行だけが青く塗られ、行に枠は出ない。
 #[test]
-fn arrow_down_moves_the_focus_to_a_row_with_the_focus_ring() {
+fn arrow_down_moves_the_focus_to_a_row_filled_with_blue() {
     let dir = TempDir::new().unwrap();
     let mut runner = launch(dir.path());
     navigate_with_the_keyboard(&runner);
@@ -871,7 +871,8 @@ fn arrow_down_moves_the_focus_to_a_row_with_the_focus_ring() {
         Some(AccessibilityRole::ListBoxOption)
     );
     assert_eq!(focused_name(&mut runner).as_deref(), Some(A4));
-    assert!(has_focus_ring(&mut runner));
+    assert_eq!(super::keyboard::filled_rows(&mut runner), [A4]);
+    assert!(!has_focus_ring(&mut runner));
 }
 
 // 規定値の一覧の行に↑と↓でフォーカスを移し、Enterかスペースを押すと、その規定値が横と縦の欄に入り、一覧が閉じ、フォーカスはボタンに戻る。

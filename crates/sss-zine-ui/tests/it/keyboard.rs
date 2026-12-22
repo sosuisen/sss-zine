@@ -1,9 +1,11 @@
 use freya::prelude::*;
 use freya_testing::prelude::*;
 
+use super::sheet_view::{Area, area_of, painted_color};
 use super::waiting::settle;
 
 const FOCUS_RING: [u8; 3] = [0, 120, 255];
+const FOCUS_FILL: [u8; 3] = [45, 95, 165];
 
 pub(super) fn press(runner: &mut TestingRunner, key: Key) {
     runner.press_key(key);
@@ -71,6 +73,29 @@ pub(super) fn has_focus_ring(runner: &mut TestingRunner) -> bool {
                 .flatten()
         })
         .unwrap_or(false)
+}
+
+pub(super) fn filled_rows(runner: &mut TestingRunner) -> Vec<String> {
+    runner.sync_and_update();
+    let mut rows: Vec<(String, Area)> = Vec::new();
+    let found = runner.find_many(|node, element| {
+        let accessibility = element.accessibility();
+        (accessibility.builder.role() == AccessibilityRole::ListBoxOption)
+            .then(|| accessibility.builder.label().map(str::to_owned))
+            .flatten()
+            .map(|name| (name, area_of(&node)))
+    });
+    for (name, area) in found {
+        match rows.iter_mut().find(|(known, _)| *known == name) {
+            Some(row) if area.left < row.1.left => row.1 = area,
+            Some(_) => {}
+            None => rows.push((name, area)),
+        }
+    }
+    rows.into_iter()
+        .filter(|(_, area)| painted_color(runner, (area.left + 3., area.center().1)) == FOCUS_FILL)
+        .map(|(name, _)| name)
+        .collect()
 }
 
 pub(super) fn is_focused_on(

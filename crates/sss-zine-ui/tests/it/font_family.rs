@@ -912,7 +912,7 @@ fn enter_or_space_on_the_focused_menu_opens_the_list() {
     }
 }
 
-// キーで開いたフォントの一覧で、↓を押すと、先頭の「既定のフォント」の行にフォーカスが移り、その行にフォーカスの枠が出る。もう一度↓を押すと、次の行に移る。
+// キーで開いたフォントの一覧で、↓を押すと、先頭の「既定のフォント」の行にフォーカスが移る。もう一度↓を押すと次の行に移り、青く塗られるのはその行だけで、今のフォントの「既定のフォント」の行は塗られず、行に枠は出ない。
 #[test]
 fn arrow_down_moves_the_focus_over_the_font_rows() {
     let dir = TempDir::new().unwrap();
@@ -925,7 +925,6 @@ fn arrow_down_moves_the_focus_over_the_font_rows() {
         AccessibilityRole::ListBoxOption,
         DEFAULT_FONT
     ));
-    assert!(keyboard::has_focus_ring(&mut runner));
     press_down(&mut runner, 1);
 
     assert!(keyboard::is_focused_on(
@@ -933,6 +932,8 @@ fn arrow_down_moves_the_focus_over_the_font_rows() {
         AccessibilityRole::ListBoxOption,
         "another Sans"
     ));
+    assert_eq!(keyboard::filled_rows(&mut runner), ["another Sans"]);
+    assert!(!keyboard::has_focus_ring(&mut runner));
 }
 
 // フォントの一覧の行でEnterかSpaceを押すと、選択しているテキストオブジェクトがそのフォントになり、一覧が閉じ、フォーカスはメニューに戻る。テキストオブジェクトは選択されたままである。
