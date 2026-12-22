@@ -34,6 +34,7 @@ mod horizontal;
 mod images;
 mod line_break;
 mod object;
+mod orientation;
 mod png;
 mod resources;
 mod shaping;

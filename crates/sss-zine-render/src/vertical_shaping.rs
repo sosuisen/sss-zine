@@ -1,3 +1,4 @@
+use icu_properties::props::VerticalOrientation;
 use skia_safe::{
     RSXform, TextBlob,
     textlayout::{FontCollection, TextStyle},
@@ -6,13 +7,14 @@ use skia_safe::{
 use crate::{
     geometry::{Geometry, split_by_characters},
     line_break::{Blank, Justify, Room, Unit, blank_side, break_lines},
+    orientation::orientation_of,
     shaping::{LineCursor, Shaped, hard_lines, shape_line},
     text::TextSpec,
     vertical::{BASELINE_FROM_TOP, Placer, Step},
 };
 
 fn is_sideways(character: char) -> bool {
-    matches!(character, '\0'..='\u{10FF}')
+    orientation_of(character) == VerticalOrientation::Rotated
 }
 
 fn spans_of<'a>(
