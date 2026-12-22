@@ -17,14 +17,6 @@ impl AppDialogs {
         }
     }
 
-    pub(crate) fn is_shown(self) -> bool {
-        *self.settings.read() || *self.about.read()
-    }
-
-    pub(crate) fn is_shown_now(self) -> bool {
-        *self.settings.peek() || *self.about.peek()
-    }
-
     pub(crate) fn shown(
         self,
         store: State<Store>,

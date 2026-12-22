@@ -50,6 +50,7 @@ pub(crate) fn use_text_editing(store: State<Store>, dispatcher: State<Dispatcher
         dispatcher,
     };
     let selected = selected_text(&store.read());
+    editing.drop_waiting_caret_unless(selected.as_ref().map(|(id, _)| *id));
     match selected {
         Some((id, text)) => editing.follow(id, &text),
         None => {
@@ -187,11 +188,14 @@ impl TextEditing {
 
     fn is_laid_out(&self, id: ObjectId) -> bool {
         let shown = self.editable.editor().peek().to_string();
+        let scale = self.store.peek().model().scale();
         self.layout
             .peek()
             .borrow()
             .as_ref()
-            .is_some_and(|laid_out| laid_out.id == id && laid_out.text == shown)
+            .is_some_and(|laid_out| {
+                laid_out.id == id && laid_out.text == shown && Some(laid_out.scale) == scale
+            })
     }
 
     fn on_sized(&self, id: ObjectId, upright: (Rotation, f32), event: &SizedEventData) {
@@ -199,6 +203,16 @@ impl TextEditing {
         let height = upright_height(upright.0, upright.1, event.area.size);
         shown_height.set_if_modified(Some((id, height)));
         self.place_waiting_caret(id);
+    }
+
+    fn drop_waiting_caret_unless(&self, selected: Option<ObjectId>) {
+        let mut waiting_caret = self.waiting_caret;
+        let is_other = waiting_caret
+            .peek()
+            .is_some_and(|(waiting, _)| Some(waiting) != selected);
+        if is_other {
+            waiting_caret.set(None);
+        }
     }
 
     fn place_waiting_caret(&self, id: ObjectId) {
@@ -242,7 +256,12 @@ impl TextEditing {
     }
 
     pub(crate) fn press(&self, id: ObjectId, location: (f32, f32)) {
-        if !self.follows(id) || !self.is_laid_out(id) {
+        if !self.follows(id) {
+            return;
+        }
+        if !self.is_laid_out(id) {
+            let mut waiting_caret = self.waiting_caret;
+            waiting_caret.set(Some((id, location)));
             return;
         }
         let mut editable = self.editable;

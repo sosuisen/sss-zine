@@ -51,7 +51,7 @@ fn dialog_fields(runner: &TestingRunner) -> Vec<Field> {
     fields.split_off(fields.len() - 2)
 }
 
-fn dialog_field_texts(runner: &TestingRunner) -> Vec<String> {
+pub(super) fn dialog_field_texts(runner: &TestingRunner) -> Vec<String> {
     dialog_fields(runner)
         .into_iter()
         .map(|field| field.text)
@@ -79,7 +79,7 @@ fn is_dark(color: [u8; 3]) -> bool {
     color.iter().all(|channel| *channel < 40)
 }
 
-fn click_the_dialog_width(runner: &mut TestingRunner) {
+pub(super) fn click_the_dialog_width(runner: &mut TestingRunner) {
     runner.click_cursor(dialog_fields(runner)[0].center);
     settle(runner);
 }

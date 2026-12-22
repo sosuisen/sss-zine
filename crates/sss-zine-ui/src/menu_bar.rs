@@ -6,7 +6,7 @@ use futures_util::StreamExt;
 use sss_zine_core::Language;
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::{FileDialogs, app_dialogs::AppDialogs, press_menu_item};
+use crate::{FileDialogs, modal_dialogs::ModalDialogs, press_menu_item};
 
 /// An item of the file menu, in the menu bar of the OS or in the window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -112,10 +112,7 @@ pub(crate) struct Screen {
     pub(crate) store: State<Store>,
     pub(crate) dispatcher: State<Dispatcher>,
     pub(crate) dialogs: State<FileDialogs>,
-    pub(crate) creating: State<bool>,
-    pub(crate) is_settings: State<bool>,
-    pub(crate) app_dialogs: AppDialogs,
-    pub(crate) asking_path: State<bool>,
+    pub(crate) modals: ModalDialogs,
 }
 
 impl Screen {
@@ -129,13 +126,8 @@ impl Screen {
         let store = self.store.peek();
         let model = store.model();
         let needs_sheet = matches!(command, MenuCommand::Save | MenuCommand::SaveAs);
-        let is_asking = model.confirming_leave().is_some()
-            || !model.missing_fonts().is_empty()
-            || *self.creating.peek()
-            || *self.is_settings.peek()
-            || self.app_dialogs.is_shown_now()
-            || *self.asking_path.peek();
-        (needs_sheet && model.sheet().is_none()) || (is_asking && command != MenuCommand::Quit)
+        (needs_sheet && model.sheet().is_none())
+            || (self.modals.is_shown() && command != MenuCommand::Quit)
     }
 }
 

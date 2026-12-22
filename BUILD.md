@@ -206,6 +206,22 @@ A build of the app, such as `cargo build -p sss-zine` or `cargo build --workspac
 A command that builds the tests, such as `cargo clippy --workspace --all-targets`, turns it on.
 So the CI runs Clippy a second time without `--all-targets`, to check the code as the app builds it.
 
+### Measuring the export and the zoom
+
+Some ignored tests measure the time and the memory of the PNG export and of one zoom step (#93, #268).
+They print tables in Markdown, and check nothing.
+Run them in a release build, one test at a time, on Linux:
+
+```
+cargo test -p sss-zine-render --release --test it measuring:: -- --ignored --nocapture --test-threads=1
+cargo test -p sss-zine-ui --release --test it measuring:: -- --ignored --nocapture --test-threads=1
+```
+
+The memory is the peak of the resident memory of the test process during a step, above the memory it had before the step.
+The tests read it from `/proc/self/status`, so on another OS the memory column shows `-`.
+A large sheet needs much memory: run a test under a memory cap, such as `systemd-run --user --scope -q -p MemoryMax=8G -p MemorySwapMax=0 -p OOMPolicy=continue cargo test ...`.
+The zoom tests draw the screen with the CPU, as freya-testing does, so their times differ from those of the app, which draws with the GPU.
+
 ## Formatting
 
 rustfmt formats the code.
