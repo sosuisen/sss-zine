@@ -332,10 +332,11 @@ impl Dropdown {
                 if !outside.inside.take() && *outside.open.peek() {
                     let mut open = outside.open;
                     open.set(false);
-                    if outside.release == Release::Unfocus
-                        && outside.hand_off.has_focus(outside.button)
-                    {
-                        outside.unfocus();
+                    if outside.hand_off.has_focus(outside.button) {
+                        match outside.release {
+                            Release::Unfocus => outside.unfocus(),
+                            Release::KeepFocus => outside.button.request_focus(),
+                        }
                     }
                 }
             })
