@@ -253,7 +253,7 @@ fn items_that_need_no_sheet_work_in_the_file_menu_without_a_sheet() {
 
     press_item(&mut runner, "このアプリについて");
     assert!(has_label(&runner, "(c) Hidekazu Kubota"));
-    click_label(&mut runner, "閉じる");
+    click_label(&mut runner, "OK");
 
     press_item(&mut runner, "終了");
     assert_eq!(exits.get(), 1);
