@@ -2,6 +2,10 @@
 //!
 //! The menu bar takes the place of the file menu of the window. The items of the file menu
 //! go to the screen through [`MenuBar`].
+//!
+//! The Dock, logging out, restarting and other apps ask the app to quit with the quit Apple
+//! event. The app takes it as the quit item of the menu bar, so the artist is asked about
+//! unsaved changes, as with the close button of the window.
 
 use std::{cell::RefCell, sync::Arc};
 
@@ -10,6 +14,12 @@ use freya::{
     winit::{event_loop::EventLoop, platform::macos::EventLoopBuilderExtMacOS},
 };
 use muda::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu, accelerator::Accelerator};
+use objc2::{
+    DefinedClass, MainThreadMarker, MainThreadOnly, class, define_class, msg_send,
+    rc::Retained,
+    runtime::{AnyObject, NSObject},
+    sel,
+};
 use sss_zine_core::Language;
 use sss_zine_ui::{MenuBar, MenuCommand, MenuTexts, menu_texts};
 
@@ -17,6 +27,8 @@ const APP_NAME: &str = "sss-zine";
 const QUIT_KEY: &str = "CmdOrCtrl+Q";
 const SAVE_KEY: &str = "CmdOrCtrl+S";
 const SETTINGS_KEY: &str = "CmdOrCtrl+Comma";
+const CORE_EVENT_CLASS: u32 = u32::from_be_bytes(*b"aevt");
+const QUIT_APPLICATION: u32 = u32::from_be_bytes(*b"quit");
 const FILE_ITEMS: [MenuCommand; 4] = [
     MenuCommand::New,
     MenuCommand::Open,
@@ -26,7 +38,22 @@ const FILE_ITEMS: [MenuCommand; 4] = [
 
 thread_local! {
     static ITEMS: RefCell<Option<Items>> = const { RefCell::new(None) };
+    static QUIT_HANDLER: RefCell<Option<Retained<QuitHandler>>> = const { RefCell::new(None) };
 }
+
+define_class!(
+    #[unsafe(super(NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[ivars = MenuBar]
+    struct QuitHandler;
+
+    impl QuitHandler {
+        #[unsafe(method(handleQuit:withReply:))]
+        fn handle_quit(&self, _event: Option<&AnyObject>, _reply: Option<&AnyObject>) {
+            self.ivars().press(MenuCommand::Quit);
+        }
+    }
+);
 
 struct Items {
     file: Submenu,
@@ -183,4 +210,42 @@ fn command_of(id: &str) -> Option<MenuCommand> {
     .concat()
     .into_iter()
     .find(|command| id_of(*command) == id)
+}
+
+/// Makes the quit Apple event press the quit item of `menu_bar`.
+///
+/// It must be called after the app has started, because `AppKit` puts its own handler of the
+/// event in place while the app starts. The handler of `AppKit` ends the app without asking.
+/// The second call and later ones do nothing.
+pub(crate) fn take_quit_requests(menu_bar: &MenuBar) {
+    QUIT_HANDLER.with_borrow_mut(|kept| {
+        if kept.is_none() {
+            *kept = Some(quit_handler(menu_bar.clone()));
+        }
+    });
+}
+
+fn quit_handler(menu_bar: MenuBar) -> Retained<QuitHandler> {
+    let main_thread =
+        MainThreadMarker::new().expect("the requests to quit are taken on the main thread");
+    let handler = main_thread.alloc::<QuitHandler>().set_ivars(menu_bar);
+    // SAFETY: `init` of `NSObject` takes no arguments and returns the initialized object.
+    let handler: Retained<QuitHandler> = unsafe { msg_send![super(handler), init] };
+    // SAFETY: `sharedAppleEventManager` takes no arguments and returns the shared manager.
+    // `setEventHandler:andSelector:forEventClass:andEventID:` takes an object, a selector and
+    // two four-character codes, and returns nothing. The handler answers the selector with an
+    // event and a reply, as the manager calls it. The manager is not said to keep the handler, so
+    // `QUIT_HANDLER` keeps it while the app runs.
+    unsafe {
+        let manager: Retained<AnyObject> =
+            msg_send![class!(NSAppleEventManager), sharedAppleEventManager];
+        let _: () = msg_send![
+            &manager,
+            setEventHandler: &*handler,
+            andSelector: sel!(handleQuit:withReply:),
+            forEventClass: CORE_EVENT_CLASS,
+            andEventID: QUIT_APPLICATION
+        ];
+    }
+    handler
 }

@@ -163,7 +163,7 @@ UIを直すときに、知っておく。
 - 押す操作（`on_press`）と、ボタンを押し下げた操作（`on_pointer_down`）は、カーソルの下の要素から親の要素へ順に届く。止めるには、ハンドラーの中で`stop_propagation`を呼ぶ。オブジェクトパネルの項目の削除ボタンは、両方を止める。止めないと、項目が選ばれ、項目のドラッグも始まる。
 - `stop_propagation`は、親の要素へ届くのを止めるだけである。全体のハンドラー（`on_global_pointer_down`、`on_global_pointer_up`）には、そのまま届く。全体のハンドラーへの配達まで止めるのは、`prevent_default`である。そのため、削除ボタンを押しても、フォントのメニューは閉じ、フォントサイズの入力欄からはフォーカスが外れる。
 - ウィンドウの×ボタンのフック（`with_on_close`）は、コンポーネントの木の外で、同じスレッドで呼ばれる。`State`は、木の外からも読み書きできる。`State`を書くと、その`State`を読んだコンポーネントが、描き直される。そのため、`root`が`State`を使う関数を、フックに預ける。
-- winitの既定のmacOSのメニューの「Quit」（Cmd+Q）は、`terminate:`でアプリを終え、×ボタンのフックを通らない。そのため、既定のメニューを消し（`with_default_menu(false)`）、自前のメニューバーの「終了」を使う。Dockの「終了」は、今も確かめずに終える（#190）。
+- winitの既定のmacOSのメニューの「Quit」（Cmd+Q）は、`terminate:`でアプリを終え、×ボタンのフックを通らない。そのため、既定のメニューを消し（`with_default_menu(false)`）、自前のメニューバーの「終了」を使う。Dockの「終了」、ログアウトなどは、終了のApple event（`aevt`/`quit`）で届く。AppKitの既定のハンドラーは、確かめずに終える。winit 0.30のアプリのデリゲートは`applicationShouldTerminate:`を持たず、替えられない。そのため、起動のあと（最初のウィンドウを作るとき）に、`NSAppleEventManager`で自前のハンドラーを置き、メニューバーの「終了」を押す（#190）。起動の前に置くと、AppKitに上書きされる。
 - `spawn_in_window`で始めた処理の中では、`root`が置いたコンテキストを読めない（`consume_context`が失敗する）。OSのダイアログの答えの後に、台紙サイズのダイアログを出す`State`と、`AppExit`は、`Shell`にまとめる。`root`が`use_provide_context`で置き、イベントハンドラーの中の`send`が先に読む。非同期の処理には、読んだ`Shell`を渡す（`dispatch_event`）。
 - 子の並びは、キーを付けない要素を、種類（`rect`か`label`か）を問わず、前から位置で照らし合わせる。
 - `Input`は、`a11y_id`を最初の1回しか読まない。そのため、`Input`を含む要素の前に子を足すと、位置がずれて、2つの`Input`が同じ`a11y_id`を持つ。実際のアプリでは、AccessKitが「duplicate child」でpanicする。
