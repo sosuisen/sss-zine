@@ -48,16 +48,16 @@ impl LookValue {
         }
     }
 
-    fn slider_range(self) -> Option<SliderRange> {
+    fn slider_range(self) -> SliderRange {
         match self {
-            Self::Opacity => Some(SliderRange {
+            Self::Opacity => SliderRange {
                 min: i64::from(Opacity::MIN),
                 max: i64::from(Opacity::MAX),
-            }),
-            Self::Angle => Some(SliderRange {
+            },
+            Self::Angle => SliderRange {
                 min: i64::from(Rotation::MIN / TENTHS),
                 max: i64::from(Rotation::MAX / TENTHS),
-            }),
+            },
         }
     }
 
@@ -167,25 +167,21 @@ impl Component for LookField {
             8.
         };
 
-        let field = match value.slider_range() {
-            Some(range) => NumberField {
-                input,
-                name: value.name(),
-                range,
-                value: slid,
-                on_slide: EventHandler::new(move |slid: i64| {
-                    if let Some(event) = value.event(&slid.to_string())
-                        && let Some(mut selected) = dispatcher.peek().selected(&mut store.write())
-                    {
-                        selected.dispatch(event);
-                    }
-                }),
-                release: Release::Unfocus,
-                enabled: is_selected,
-                is_blocked: false,
-            }
-            .into_element(),
-            None => input.into_element(),
+        let field = NumberField {
+            input,
+            name: value.name(),
+            range: value.slider_range(),
+            value: slid,
+            on_slide: EventHandler::new(move |slid: i64| {
+                if let Some(event) = value.event(&slid.to_string())
+                    && let Some(mut selected) = dispatcher.peek().selected(&mut store.write())
+                {
+                    selected.dispatch(event);
+                }
+            }),
+            release: Release::Unfocus,
+            enabled: is_selected,
+            is_blocked: false,
         };
 
         rect()
