@@ -1310,3 +1310,38 @@ fn press_on_the_dialog_outside_the_list_returns_the_focus_to_the_text() {
 
     assert!(rows(&runner).is_empty());
 }
+
+// キーで開いたフォントの一覧で、先頭の行で↑を押してメニューに戻り、Escを押すと、一覧が閉じ、フォーカスは選択されているテキストオブジェクトに戻る。
+#[test]
+fn escape_on_the_menu_with_the_list_open_returns_to_the_text() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = sample_text_with_the_menu_focused_by_keys(dir.path());
+    open_the_list_with_enter(&mut runner);
+    keyboard::press(&mut runner, Key::Named(NamedKey::ArrowUp));
+
+    keyboard::press(&mut runner, Key::Named(NamedKey::Escape));
+
+    assert!(rows(&runner).is_empty());
+    wait_for_the_text_focus(&mut runner);
+}
+
+// 30個のフォントの一覧をキーで開き、先頭の行で↑を押してメニューに戻ったあと、一覧の右の端のスクロールバーをドラッグしても、一覧は閉じない。
+#[test]
+fn dragging_the_scrollbar_after_going_back_to_the_menu_keeps_the_list_open() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet_with_fonts(dir.path(), thirty_fonts());
+    add_sample_text(&mut runner);
+    focus_the_menu_with_keys(&mut runner);
+    keyboard::press(&mut runner, Key::Named(NamedKey::Enter));
+    keyboard::press(&mut runner, Key::Named(NamedKey::ArrowUp));
+    let first = rows(&runner)[0].area;
+    let from = (f64::from(first.left + 265.), f64::from(first.top + 5.));
+
+    runner.move_cursor(from);
+    runner.press_cursor(from);
+    runner.move_cursor((from.0, from.1 + 150.));
+    runner.release_cursor((from.0, from.1 + 150.));
+    settle(&mut runner);
+
+    assert!(!rows(&runner).is_empty());
+}
