@@ -181,30 +181,80 @@ pub(crate) fn preset_menu(
     on_choose: impl Fn(SheetSize) + Clone + 'static,
 ) -> impl IntoElement {
     let focus = use_a11y();
-    let is_open = use_focus(focus)().is_focused();
+    let button_focus = use_focus(focus);
+    let row_ids: [AccessibilityId; SHEET_SIZE_PRESETS.len()] = std::array::from_fn(|_| use_a11y());
+    let row_focus = row_ids.map(use_focus);
+    let open = use_state(|| false);
+    let in_group = use_memo(move || {
+        focus.is_focused()
+            || Platform::get()
+                .current_window()
+                .focused_accessibility_node
+                .read()
+                .member_of()
+                == Some(focus)
+    });
+    let is_open = open() && in_group();
     use_open_menu(is_open);
     let inside = use_hook(PressedInside::default);
     let selected = size.and_then(SheetSizePreset::matching);
     let selected_text = selected.map_or_else(|| t!("no-preset"), preset_text);
-    let rows = SHEET_SIZE_PRESETS.iter().map(|preset| {
-        let on_choose = on_choose.clone();
-        preset_row(preset, selected == Some(preset), move || {
-            let (mut width, mut height) = (width, height);
-            width.set(preset.size().width().to_string());
-            height.set(preset.size().height().to_string());
-            on_choose(preset.size());
-            focus.request_unfocus();
-        })
-    });
+    let rows = SHEET_SIZE_PRESETS
+        .iter()
+        .zip(row_ids)
+        .zip(row_focus)
+        .map(|((preset, id), row)| {
+            let on_choose = on_choose.clone();
+            let row = PresetRow {
+                id,
+                group: focus,
+                is_selected: selected == Some(preset),
+                focus: row(),
+            };
+            row.element(preset, move || {
+                let (mut width, mut height, mut open) = (width, height, open);
+                width.set(preset.size().width().to_string());
+                height.set(preset.size().height().to_string());
+                on_choose(preset.size());
+                open.set(false);
+                focus.request_focus();
+            })
+        });
     rect()
-        .child(preset_button(selected_text, focus, inside.clone()))
+        .child(preset_button(
+            selected_text,
+            (focus, button_focus()),
+            open,
+            inside.clone(),
+        ))
         .maybe(is_open, |el| el.child(preset_list(rows, inside)))
 }
 
-fn preset_button(text: String, focus: AccessibilityId, inside: PressedInside) -> Rect {
+fn focus_border(focus: Focus) -> Border {
+    let colors = colors();
+    if focus == Focus::Keyboard {
+        Border::new()
+            .fill(colors.border_focus)
+            .width(2.)
+            .alignment(BorderAlignment::Inner)
+    } else {
+        Border::new()
+            .fill(colors.border)
+            .width(1.)
+            .alignment(BorderAlignment::Inner)
+    }
+}
+
+fn preset_button(
+    text: String,
+    (id, focus): (AccessibilityId, Focus),
+    mut open: State<bool>,
+    inside: PressedInside,
+) -> Rect {
     let colors = colors();
     rect()
-        .a11y_id(focus)
+        .a11y_id(id)
+        .a11y_member_of(id)
         .a11y_focusable(true)
         .a11y_role(AccessibilityRole::ComboBox)
         .a11y_alt(text.clone())
@@ -212,21 +262,16 @@ fn preset_button(text: String, focus: AccessibilityId, inside: PressedInside) ->
         .padding((8., 10.))
         .corner_radius(4.)
         .background(colors.surface_tertiary)
-        .border(
-            Border::new()
-                .fill(colors.border)
-                .width(1.)
-                .alignment(BorderAlignment::Inner),
-        )
+        .border(focus_border(focus))
         .on_press(move |event: Event<PressEventData>| {
-            toggle(focus);
+            if id.is_focused() {
+                open.toggle();
+            } else {
+                id.request_focus();
+                open.set(true);
+            }
             event.prevent_default();
             event.stop_propagation();
-        })
-        .on_key_down(move |event: Event<KeyboardEventData>| {
-            if event.is_press_event() {
-                toggle(focus);
-            }
         })
         .on_mouse_down({
             let inside = inside.clone();
@@ -234,18 +279,10 @@ fn preset_button(text: String, focus: AccessibilityId, inside: PressedInside) ->
         })
         .on_global_pointer_down(move |_| {
             if !inside.take() {
-                focus.request_unfocus();
+                open.set_if_modified(false);
             }
         })
         .child(label().max_lines(1).text(text))
-}
-
-fn toggle(focus: AccessibilityId) {
-    if focus.is_focused() {
-        focus.request_unfocus();
-    } else {
-        focus.request_focus();
-    }
 }
 
 fn preset_list(rows: impl Iterator<Item = Element>, inside: PressedInside) -> Rect {
@@ -268,17 +305,36 @@ fn preset_list(rows: impl Iterator<Item = Element>, inside: PressedInside) -> Re
     )
 }
 
-fn preset_row(preset: &SheetSizePreset, is_selected: bool, choose: impl Fn() + 'static) -> Element {
-    rect()
-        .a11y_role(AccessibilityRole::ListBoxOption)
-        .width(Size::fill())
-        .height(Size::px(PRESET_ROW_HEIGHT))
-        .padding((0., 10.))
-        .main_align(Alignment::Center)
-        .maybe(is_selected, |el| el.background(colors().surface_primary))
-        .on_press(move |_| choose())
-        .child(label().max_lines(1).text(preset_text(preset)))
-        .into_element()
+struct PresetRow {
+    id: AccessibilityId,
+    group: AccessibilityId,
+    is_selected: bool,
+    focus: Focus,
+}
+
+impl PresetRow {
+    fn element(self, preset: &SheetSizePreset, choose: impl Fn() + 'static) -> Element {
+        let text = preset_text(preset);
+        rect()
+            .a11y_id(self.id)
+            .a11y_member_of(self.group)
+            .a11y_focusable(true)
+            .a11y_role(AccessibilityRole::ListBoxOption)
+            .a11y_alt(text.clone())
+            .width(Size::fill())
+            .height(Size::px(PRESET_ROW_HEIGHT))
+            .padding((0., 10.))
+            .main_align(Alignment::Center)
+            .maybe(self.is_selected, |el| {
+                el.background(colors().surface_primary)
+            })
+            .maybe(self.focus == Focus::Keyboard, |el| {
+                el.border(focus_border(self.focus))
+            })
+            .on_press(move |_| choose())
+            .child(label().max_lines(1).text(text))
+            .into_element()
+    }
 }
 
 fn preset_text(preset: &SheetSizePreset) -> String {

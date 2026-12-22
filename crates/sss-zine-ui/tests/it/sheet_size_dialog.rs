@@ -811,6 +811,13 @@ fn open_rows(runner: &TestingRunner) -> usize {
         .len()
 }
 
+fn navigate_with_the_keyboard(runner: &TestingRunner) {
+    runner.run_in(|| {
+        let mut mode = Platform::get().current_window().navigation_mode;
+        mode.set(NavigationMode::Keyboard);
+    });
+}
+
 fn tab_to_the_presets(runner: &mut TestingRunner) {
     for _ in 0..20 {
         if focused_role(runner) == Some(AccessibilityRole::ComboBox) {
@@ -821,11 +828,12 @@ fn tab_to_the_presets(runner: &mut TestingRunner) {
     panic!("Tab does not reach the preset button");
 }
 
-// Tabで規定値のボタンにフォーカスが来ても、一覧は開かず、ボタンにフォーカスの枠が出る。
+// キーボードで操作しているときに、Tabで規定値のボタンにフォーカスが来ても、一覧は開かず、ボタンにフォーカスの枠が出る。
 #[test]
 fn tab_to_the_preset_button_shows_the_focus_ring_without_opening_the_list() {
     let dir = TempDir::new().unwrap();
     let mut runner = launch(dir.path());
+    navigate_with_the_keyboard(&runner);
 
     tab_to_the_presets(&mut runner);
 
@@ -847,11 +855,12 @@ fn enter_or_space_on_the_preset_button_opens_the_list() {
     }
 }
 
-// 規定値の一覧を開き、↓で行にフォーカスを移すと、その行にフォーカスの枠が出る。
+// キーボードで操作しているときに、規定値の一覧を開き、↓で行にフォーカスを移すと、その行にフォーカスの枠が出る。
 #[test]
 fn arrow_down_moves_the_focus_to_a_row_with_the_focus_ring() {
     let dir = TempDir::new().unwrap();
     let mut runner = launch(dir.path());
+    navigate_with_the_keyboard(&runner);
     tab_to_the_presets(&mut runner);
     press(&mut runner, Key::Named(NamedKey::Enter));
 
