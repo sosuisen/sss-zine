@@ -12,6 +12,7 @@ use super::modal_input::{
     wait_for_the_file_dialog, with_menu_bar,
 };
 use super::saving::FakeDialog;
+use super::sheet_settings::click_the_dialog_width;
 use super::sheet_size_dialog::fields;
 use super::sheet_view::{cancelled_dialogs, start_new_sheet};
 use super::waiting::settle;
@@ -403,4 +404,23 @@ fn tab_after_escape_in_a_field_goes_to_the_first_element_of_the_size_dialog() {
     tab(&mut runner);
 
     assert_eq!(focused(&mut runner), ids[1]);
+}
+
+// 台紙の設定のダイアログで、欄のフォーカスをEscで外してCtrl+Tabを押したあとに欄を押すと、フォーカスは押した欄に移る。
+#[test]
+fn field_pressed_after_control_tab_keeps_the_focus() {
+    let dir = TempDir::new().unwrap();
+    let menu_bar = MenuBar::new();
+    let (mut runner, _) = opened(&dir, &menu_bar, |runner| click_label(runner, "設定"));
+    click_the_dialog_width(&mut runner);
+    settle(&mut runner);
+    let field = focused(&mut runner);
+    runner.press_key(Key::Named(NamedKey::Escape));
+    settle(&mut runner);
+    press(&mut runner, Key::Named(NamedKey::Tab), Modifiers::CONTROL);
+
+    click_the_dialog_width(&mut runner);
+    settle(&mut runner);
+
+    assert_eq!(focused(&mut runner), field);
 }
