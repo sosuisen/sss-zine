@@ -59,15 +59,20 @@ struct Row {
 }
 
 fn rows(runner: &TestingRunner) -> Vec<Row> {
+    let options: Vec<Area> = runner.find_many(|node, element| {
+        (element.accessibility().builder.role() == AccessibilityRole::ListBoxOption)
+            .then(|| area_of(&node))
+    });
     let mut rows: Vec<Row> = runner.find_many(|node, element| {
-        if element.accessibility().builder.role() != AccessibilityRole::ListBoxOption {
-            return None;
-        }
         let label = Label::try_downcast(element)?;
-        Some(Row {
-            name: label.text.to_string(),
-            area: area_of(&node),
-        })
+        let area = area_of(&node);
+        options
+            .iter()
+            .any(|option| option.contains(area.center()))
+            .then(|| Row {
+                name: label.text.to_string(),
+                area,
+            })
     });
     rows.sort_by(|a, b| a.area.top.total_cmp(&b.area.top));
     rows

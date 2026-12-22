@@ -145,12 +145,7 @@ fn blend_row(index: usize, blend: BlendMode, chooser: Chooser, dropdown: &Dropdo
         .height(Size::px(ROW_HEIGHT))
         .padding((0., SIDE_PADDING))
         .main_align(Alignment::Center)
-        .child(
-            label()
-                .a11y_role(AccessibilityRole::ListBoxOption)
-                .max_lines(1)
-                .text(blend_name(blend)),
-        );
+        .child(label().max_lines(1).text(blend_name(blend)));
     dropdown
         .row(index, (row, blend_name(blend)), move || {
             chooser.choose(blend)
