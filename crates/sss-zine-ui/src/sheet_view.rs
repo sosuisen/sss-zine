@@ -1012,6 +1012,15 @@ fn sheet_area(
                     .on_pointer_down(move |event: Event<PointerEventData>| view.on_pan_down(&event))
             }),
         )
+        .maybe_child(
+            matches!(*view.drag.read(), Some(Drag::Rotate { .. })).then(|| {
+                rect()
+                    .layer(PAN_LAYER)
+                    .position(Position::new_absolute())
+                    .expanded()
+                    .cursor(ROTATE_HANDLE_CURSOR)
+            }),
+        )
         .maybe(!view.eyedropper.is_picking(), |el| {
             el.children(scroll_bars(model, view.moves.scrolling))
         })
