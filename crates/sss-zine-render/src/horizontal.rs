@@ -188,9 +188,15 @@ impl Builder<'_> {
                 .reduce(Extent::max)
                 .unwrap_or(self.empty);
             let first = pieces
-                .first()
-                .map_or(cursor.line.len(), |piece| piece.text.start);
-            let last = pieces.last().map_or(first, |piece| piece.text.end);
+                .iter()
+                .map(|piece| piece.text.start)
+                .min()
+                .unwrap_or(cursor.line.len());
+            let last = pieces
+                .iter()
+                .map(|piece| piece.text.end)
+                .max()
+                .unwrap_or(first);
             let line = self.geometry.lines.len();
             for (piece, place) in pieces.iter().zip(&places) {
                 self.geometry.cells.push(Cell {
