@@ -25,6 +25,7 @@ mod eyedropper;
 mod file_dialogs;
 mod file_menu;
 mod floating_dialog;
+mod focus_trap;
 mod font_families;
 mod font_family_menu;
 mod font_size_field;
@@ -82,6 +83,7 @@ use eyedropper::Eyedropper;
 pub use eyedropper::sheet_reads;
 use file_dialogs::Answer;
 pub use file_dialogs::FileDialogs;
+use focus_trap::{FocusTrap, ModalStack};
 pub use font_families::FontFamilies;
 use format_dialog::FormatPlace;
 use icon_button::{Icon, IconButton};
@@ -164,6 +166,7 @@ pub fn root(
     });
     provide_color_history(store, dispatcher);
     OpenMenus::provide();
+    ModalStack::provide();
     window_frame::use_kept_window_size(store, dispatcher);
     use_hook(|| close_guard.guard_close(move || close_requested(store, dispatcher)));
     let screen = Screen {
@@ -191,7 +194,10 @@ pub fn root(
             }
         })
         .child(ContextMenuViewer::new())
-        .children(app_dialogs.shown(store, dispatcher, dialogs));
+        .children(app_dialogs.shown(store, dispatcher, dialogs))
+        .maybe_child((*asking_path.read()).then(|| FocusTrap {
+            dialog: rect().into_element(),
+        }));
     if has_sheet {
         root.child(SheetView {
             store,
@@ -495,7 +501,9 @@ fn backdrop(dialog: Rect) -> Rect {
         .expanded()
         .center()
         .background((90, 90, 90))
-        .child(dialog)
+        .child(FocusTrap {
+            dialog: dialog.into_element(),
+        })
 }
 
 fn overlay(dialog: Rect) -> Rect {
@@ -506,7 +514,9 @@ fn overlay(dialog: Rect) -> Rect {
         .layer(Layer::Overlay)
         .center()
         .background(colors().overlay)
-        .child(dialog)
+        .child(FocusTrap {
+            dialog: dialog.into_element(),
+        })
 }
 
 fn top_overlay(dialog: Rect) -> Rect {
