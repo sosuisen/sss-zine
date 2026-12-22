@@ -5,7 +5,7 @@ use sss_zine_core::{Effect, Event, Model, ScreenEffect};
 use super::overwriting::{saved_as, saved_model};
 use super::saving::{model_with_image_and_selected_text, written};
 
-fn asked_name(effects: &[Effect]) -> Option<String> {
+pub(super) fn asked_name(effects: &[Effect]) -> Option<String> {
     let [Effect::Screen(ScreenEffect::AskSavePath { default_name })] = effects else {
         panic!("{effects:?}");
     };

@@ -1,11 +1,12 @@
 use std::{io::Cursor, path::PathBuf};
 
 use image::{ImageFormat, RgbaImage};
-use sss_zine_core::{Effect, Event, FileEffect, Model, OpenFailure, Selection};
+use sss_zine_core::{Effect, Event, FileEffect, Leave, Model, OpenFailure, Selection};
 use sss_zine_document::{BackgroundPlacement, RgbColor, SheetSize};
 
 use super::image_formats::jpeg_turned_clockwise;
 use super::images::{ImageFile, file, model_with_sheet, png};
+use super::save_as::asked_name;
 
 const NAVY_SETTINGS: &str =
     r##"{"sheet_width": 300, "sheet_height": 200, "background": "#000080"}"##;
@@ -279,4 +280,35 @@ fn image_with_too_many_pixels_to_decode_is_told_as_too_large() {
 
     assert!(model.sheet().is_none());
     assert!(model.is_dropped_image_too_large());
+}
+
+// ドロップした画像からできた台紙の保存の既定の名前は、画像のファイル名の最後の拡張子を`.zine`に替えた名前である。拡張子がなければ`.zine`を足す。フォルダーは入らず、日本語と空白はそのまま残る。「保存」でも「別名で保存...」でも、閉じる前の「保存」でも同じである。
+#[test]
+fn sheet_from_a_dropped_image_is_saved_under_the_name_of_the_image() {
+    let presses: [(&str, &[Event]); 3] = [
+        ("save", &[Event::SavePressed]),
+        ("save as", &[Event::SaveAsPressed]),
+        (
+            "save before leaving",
+            &[Event::LeaveRequested(Leave::Quit), Event::LeaveSavePressed],
+        ),
+    ];
+    for (image, name) in [
+        ("folder/photo.JPG", "photo.zine"),
+        ("archive.tar.png", "archive.tar.zine"),
+        ("sample", "sample.zine"),
+        ("サンプル 画像.png", "サンプル 画像.zine"),
+    ] {
+        for (press, events) in &presses {
+            let mut model = Model::new(None);
+            drop_files(&mut model, &[png(image, 30, 20)]);
+
+            let effects = events
+                .iter()
+                .flat_map(|event| model.handle(event.clone()))
+                .collect::<Vec<_>>();
+
+            assert_eq!(asked_name(&effects).as_deref(), Some(name), "{press}");
+        }
+    }
 }
