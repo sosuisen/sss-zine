@@ -5,6 +5,7 @@ use std::{
 };
 
 use freya::prelude::*;
+use freya_core::accessibility::tree::ACCESSIBILITY_ROOT_ID;
 
 use crate::{PressedInside, theme::colors, use_open_menu};
 
@@ -157,9 +158,20 @@ pub(crate) fn use_dropdown(
     }
     let in_group = hand_off.has_focus(button);
     let was_in_group = use_hook(|| Rc::new(Cell::new(false)));
-    let is_handed_back = wanted
+    let mut is_handed_back = wanted
         .peek()
         .is_some_and(|id| id == button || rows.borrow().contains(&id));
+    if was_in_group.get() && !in_group && !is_handed_back && *open.peek() && !is_blocked {
+        let focused = *Platform::get()
+            .current_window()
+            .focused_accessibility_id
+            .peek();
+        if focused == ACCESSIBILITY_ROOT_ID {
+            let mut wanted = wanted;
+            wanted.set(Some(button));
+            is_handed_back = true;
+        }
+    }
     if was_in_group.replace(in_group || is_handed_back) && !in_group && !is_handed_back {
         open.set_if_modified(false);
     }
@@ -232,6 +244,9 @@ impl Dropdown {
         let (mut open, mut opened_by) = (self.open, self.opened_by);
         opened_by.set(by);
         open.set(true);
+        if let Some(Scroll { mut controller, .. }) = self.scroll {
+            controller.stop();
+        }
         self.move_to(Some(self.chosen.unwrap_or(0)));
     }
 
