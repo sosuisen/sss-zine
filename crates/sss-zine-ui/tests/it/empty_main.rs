@@ -132,6 +132,20 @@ fn disabled_buttons_do_nothing_without_a_sheet() {
     assert!(!has_label(&runner, "描画関数がありません"));
 }
 
+// 台紙のない画面に出る台紙サイズのダイアログは、ウィンドウの真ん中にあり、ウィンドウの中に収まる。
+#[test]
+fn sheet_size_dialog_is_in_the_middle_of_the_empty_main_screen() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = start(&dir);
+
+    click_label(&mut runner, NEW_SHEET);
+
+    let title = label_area(&runner, |label| label == SHEET_SIZE).expect("missing the title");
+    let cancel = label_area(&runner, |label| label == CANCEL).expect("missing the cancel button");
+    assert!((title.center().0 - WINDOW.0 / 2.).abs() < 1., "{title:?}");
+    assert!(title.top > 0. && cancel.bottom() < WINDOW.1, "{cancel:?}");
+}
+
 // 台紙のない画面で「新規作成」を押すと、台紙サイズのダイアログが、メインの画面の上に出る。「キャンセル」を押すと、台紙のない画面に戻る。「作成」を押すと、台紙とオブジェクトパネルが出る。
 #[test]
 fn new_sheet_from_the_empty_main_screen_can_be_cancelled_or_made() {
