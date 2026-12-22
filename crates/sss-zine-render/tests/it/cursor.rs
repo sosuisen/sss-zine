@@ -68,3 +68,48 @@ fn rotate_cursor_of_twice_the_side_draws_the_same_shape_twice_as_large() {
         }
     }
 }
+
+fn covered_rows(pixels: &[u8], side: u16) -> (u16, u16) {
+    let rows: Vec<u16> = (0..side)
+        .filter(|&y| (0..side).any(|x| pixel(pixels, side, (x, y))[3] >= 128))
+        .collect();
+    (rows[0], rows[rows.len() - 1])
+}
+
+// 回転のカーソルの絵は、どの行でも、左半分と右半分が同じだけ塗られている。
+#[test]
+fn rotate_cursor_covers_each_row_as_much_on_the_left_as_on_the_right() {
+    let pixels = rotate_cursor_pixels(32);
+
+    for y in 0..32 {
+        let half = |xs: std::ops::Range<u16>| -> i32 {
+            xs.map(|x| i32::from(pixel(&pixels, 32, (x, y))[3])).sum()
+        };
+        let (left, right) = (half(0..16), half(16..32));
+        assert!((left - right).abs() <= 128, "row {y}: {left} and {right}");
+    }
+}
+
+// 回転のカーソルの絵は、上下の真ん中に描かれ、上下に絵の半分ほどの幅を持つ。カーソルの指す所は、絵の真ん中である。
+#[test]
+fn rotate_cursor_is_drawn_around_the_middle_row() {
+    let (top, bottom) = covered_rows(&rotate_cursor_pixels(32), 32);
+
+    assert!(
+        (f32::from(top + bottom) / 2. - 15.5).abs() <= 1.5,
+        "{top}..{bottom}"
+    );
+    assert!((13..=20).contains(&(bottom - top)), "{top}..{bottom}");
+}
+
+// 回転のカーソルの矢印は、真ん中の列で上に膨らんだ黒い弧で、弧の下の真ん中は透明である。
+#[test]
+fn rotate_cursor_arcs_up_over_a_clear_middle() {
+    let pixels = rotate_cursor_pixels(32);
+
+    assert!(is_opaque_black(pixel(&pixels, 32, (15, 11))));
+    assert!(is_opaque_black(pixel(&pixels, 32, (16, 11))));
+    for y in 15..=24 {
+        assert_eq!(pixel(&pixels, 32, (15, y))[3], 0, "at (15, {y})");
+    }
+}
