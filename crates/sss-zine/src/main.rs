@@ -7,6 +7,7 @@
 //! menu bar of the OS, and takes the requests to quit from outside the window, such as the
 //! Dock, as the quit item of the menu bar. It shows the rotate cursor, a picture of its own,
 //! through the window.
+//! It tells the IME the place of the focus in physical pixels.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -24,6 +25,7 @@ use freya::{
         window::{CustomCursor, WindowAttributes},
     },
 };
+use freya_winit::plugins::{FreyaPlugin, PluginEvent, PluginHandle};
 
 use sss_zine_core::{Language, WindowSize};
 use sss_zine_dispatcher::Dispatcher;
@@ -56,7 +58,7 @@ fn main() {
     let (config, menu_bar, _menu) = with_menu_bar(LaunchConfig::new(), store.model().language());
     let quit_bar = menu_bar.clone();
     launch(
-        config.with_window(
+        config.with_plugin(ImeCursorArea).with_window(
             WindowConfig::new(move || {
                 sss_zine_ui::root(
                     store.clone(),
@@ -151,6 +153,27 @@ fn window_frame() -> WindowFrame {
         });
         async move { answer.await.ok().flatten() }
     })
+}
+
+struct ImeCursorArea;
+
+impl FreyaPlugin for ImeCursorArea {
+    fn plugin_id(&self) -> &'static str {
+        "sss-zine-ime-cursor-area"
+    }
+
+    fn on_event(&mut self, event: &mut PluginEvent, _handle: PluginHandle) {
+        let PluginEvent::AfterAccessibility { window, tree, .. } = event else {
+            return;
+        };
+        let area = Platform::get()
+            .try_window(window.id())
+            .and_then(|platform| platform.focused_accessibility_id.try_peek().map(|id| *id))
+            .and_then(|focused| sss_zine::ime_cursor_area(tree, focused));
+        if let Some((position, size)) = area {
+            window.set_ime_cursor_area(position, size);
+        }
+    }
 }
 
 #[cfg(target_os = "macos")]
