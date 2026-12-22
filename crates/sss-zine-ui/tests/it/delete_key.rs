@@ -538,7 +538,7 @@ fn delete_key_does_nothing_while_the_square_of_an_open_color_panel_is_held() {
     assert_eq!(items(&runner).len(), 1);
 }
 
-// スクロールバーのつまみを押している間は、Deleteは何もしない。ボタンを離すと、また消せる。
+// 台紙のスクロールバーのつまみを押している間は、Deleteは何もしない。ボタンを離すと、また消せる。
 #[test]
 fn delete_key_does_nothing_while_a_scroll_thumb_is_held() {
     let dir = TempDir::new().unwrap();
@@ -554,13 +554,9 @@ fn delete_key_does_nothing_while_a_scroll_thumb_is_held() {
     assert!(items(&runner).is_empty());
 }
 
-// 一覧があふれているオブジェクトパネルで、一覧のスクロールバーのつまみをドラッグして離したあとも、Deleteでオブジェクトを消せる。
-#[test]
-fn delete_key_removes_the_object_after_the_thumb_of_the_list_is_dragged() {
-    let dir = TempDir::new().unwrap();
-    let mut runner = show_overflowing_list(&dir);
-    drop_red_image(&mut runner, &dir);
-    let count = items(&runner).len();
+fn image_with_the_thumb_of_the_list_dragged(dir: &TempDir) -> (TestingRunner, (f32, f32)) {
+    let mut runner = show_overflowing_list(dir);
+    drop_red_image(&mut runner, dir);
     let list = item_list(&runner);
     let first = items(&runner)[0].area.top;
     let from = (list.right() - 4., list.top + 6.);
@@ -570,8 +566,29 @@ fn delete_key_removes_the_object_after_the_thumb_of_the_list_is_dragged() {
     hold(&mut runner, from);
     runner.move_cursor(point(to));
     settle(&mut runner);
-    release(&mut runner, to);
     assert!(items(&runner)[0].area.top < first);
+    (runner, to)
+}
+
+// 一覧があふれているオブジェクトパネルで、一覧のスクロールバーのつまみをドラッグして離したあとも、Deleteでオブジェクトを消せる。
+#[test]
+fn delete_key_removes_the_object_after_the_thumb_of_the_list_is_dragged() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, at) = image_with_the_thumb_of_the_list_dragged(&dir);
+    let count = items(&runner).len();
+    release(&mut runner, at);
+
+    press_delete(&mut runner);
+
+    assert_eq!(items(&runner).len(), count - 1);
+}
+
+// オブジェクトパネルの一覧のスクロールバーのつまみを押している間も、Deleteでオブジェクトを消せる。
+#[test]
+fn delete_key_removes_the_object_while_the_thumb_of_the_list_is_held() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = image_with_the_thumb_of_the_list_dragged(&dir);
+    let count = items(&runner).len();
 
     press_delete(&mut runner);
 
