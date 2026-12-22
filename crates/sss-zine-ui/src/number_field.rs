@@ -9,11 +9,10 @@ use crate::{
 
 const BUTTON_WIDTH: f32 = 16.;
 const MIN_SLIDER_WIDTH: f32 = 160.;
-const SLIDER_HEIGHT: f32 = 24.;
-const SLIDER_PADDING: f32 = 6.;
-const GAP_BELOW_FIELD: f32 = 2.;
-const TRACK_HEIGHT: f32 = 6.;
-const THUMB: f32 = 14.;
+const SLIDER_HEIGHT: f32 = 18.;
+const GAP_BELOW_FIELD: f32 = 3.;
+const TRACK_HEIGHT: f32 = 4.;
+const THUMB: f32 = 10.;
 const INSET: f32 = 10.;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -106,7 +105,6 @@ impl Component for NumberField {
                             dropdown.list(
                                 rect()
                                     .width(Size::px(width.read().max(MIN_SLIDER_WIDTH)))
-                                    .padding((SLIDER_PADDING, 0.))
                                     .child(SliderStrip {
                                         dropdown: dropdown.clone(),
                                         name: self.name.clone(),
