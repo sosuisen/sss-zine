@@ -59,4 +59,5 @@ mod vertical_text;
 mod view;
 mod visibility;
 mod window_size;
+mod window_title;
 mod zooming;
