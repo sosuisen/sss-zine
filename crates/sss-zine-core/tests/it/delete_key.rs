@@ -1,9 +1,11 @@
-use sss_zine_core::{Event, Model, Selection};
+use sss_zine_core::{Event, Model, Selection, TextSelectedEvent};
 use sss_zine_document::{Object, ObjectId};
 
 use super::drawing::{add_drawing, drawing, model_with_functions};
+use super::images::model_with_sheet;
 use super::saving::written;
 use super::selection::model_with_images;
+use super::text::{add_text, texts_of};
 
 fn ids(model: &Model) -> Vec<ObjectId> {
     model
@@ -62,4 +64,105 @@ fn delete_key_before_the_sheet_is_made_does_nothing() {
 
     assert_eq!(model.handle(Event::DeletePressed), []);
     assert!(model.sheet().is_none());
+}
+
+fn press_text(model: &mut Model) {
+    let effects = model
+        .selected_text_mut()
+        .unwrap()
+        .handle(TextSelectedEvent::Pressed);
+    assert_eq!(effects, []);
+}
+
+fn press_sheet(model: &mut Model, (x, y): (f32, f32)) {
+    model.handle(Event::SheetPressed { x, y, random: 9 });
+}
+
+fn center_of(model: &Model) -> (f32, f32) {
+    let text = &texts_of(model)[0];
+    (
+        (text.x() + text.width() / 2.) as f32,
+        (text.y() + text.height() / 2.) as f32,
+    )
+}
+
+// 追加されたテキスト、台紙の上で押されて選択されたテキスト、複製されたテキストには、キャレットが出ている。その間の削除のキーは、テキストのオブジェクトを消さない。
+#[test]
+fn added_pressed_and_duplicated_texts_show_the_caret_and_stay_at_the_delete_key() {
+    let mut model = model_with_sheet();
+    let text = add_text(&mut model);
+    assert!(model.shows_text_caret());
+    model.handle(Event::DeletePressed);
+    assert_eq!(ids(&model), [text]);
+
+    press_sheet(&mut model, (-10., -10.));
+    assert!(!model.shows_text_caret());
+    let center = center_of(&model);
+    press_sheet(&mut model, center);
+    assert!(model.shows_text_caret());
+    model.handle(Event::DeletePressed);
+    assert_eq!(ids(&model), [text]);
+
+    model.handle(Event::ObjectClicked(text));
+    model.handle(Event::DuplicatePressed { random: 5 });
+    assert!(model.shows_text_caret());
+    model.handle(Event::DeletePressed);
+    assert_eq!(ids(&model).len(), 2);
+}
+
+// オブジェクトパネルでテキストをクリックすると、選択されたまま、キャレットが隠れる。すでに選択されていたテキストでも、クリックで選択されたテキストでも同じである。その間の削除のキーは、そのテキストのオブジェクトを消す。
+#[test]
+fn text_clicked_in_the_panel_hides_the_caret_and_is_removed_by_the_delete_key() {
+    for was_selected in [true, false] {
+        let mut model = model_with_sheet();
+        let text = add_text(&mut model);
+        if !was_selected {
+            press_sheet(&mut model, (-10., -10.));
+        }
+
+        model.handle(Event::ObjectClicked(text));
+
+        assert_eq!(model.selection(), Selection::TextSelected(text));
+        assert!(!model.shows_text_caret(), "{was_selected}");
+        model.handle(Event::DeletePressed);
+        assert_eq!(ids(&model), [], "{was_selected}");
+        assert_eq!(model.selection(), Selection::NoSelection);
+    }
+}
+
+// キャレットが隠れているテキストの中、枠、ハンドルが押されると、キャレットが出て、削除のキーは、テキストのオブジェクトを消さなくなる。押しただけなので、台紙も保存の失敗も変わらない。
+#[test]
+fn pressed_text_shows_the_caret_again_and_stays_at_the_delete_key() {
+    let mut model = model_with_sheet();
+    let text = add_text(&mut model);
+    model.handle(Event::ObjectClicked(text));
+    written(&mut model, false);
+    let before = model.sheet().unwrap().clone();
+
+    press_text(&mut model);
+
+    assert!(model.shows_text_caret());
+    assert!(model.has_save_failed());
+    model.handle(Event::DeletePressed);
+    assert_eq!(model.sheet().unwrap(), &before);
+}
+
+// 台紙の上にないオブジェクトがパネルでクリックされても、選択されているテキストのキャレットは隠れない。
+#[test]
+fn clicking_an_object_that_is_not_on_the_sheet_keeps_the_caret() {
+    let mut model = model_with_sheet();
+    let deleted = add_text(&mut model);
+    add_text(&mut model);
+    model.handle(Event::ObjectDeleted(deleted));
+
+    model.handle(Event::ObjectClicked(deleted));
+
+    assert!(model.shows_text_caret());
+}
+
+// 画像が選択されているときと、何も選択されていないときは、テキストのキャレットは出ていない。
+#[test]
+fn no_text_caret_is_shown_unless_a_text_is_selected() {
+    assert!(!model_with_images(1).0.shows_text_caret());
+    assert!(!model_with_sheet().shows_text_caret());
 }
