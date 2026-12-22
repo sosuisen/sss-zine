@@ -162,12 +162,14 @@ fn drawing_option_sliders_run_over_the_ranges_of_the_plugin() {
     assert_eq!(slider_values(&runner, "POINTS"), Some((5., 3., 20.)));
     press_slider_end(&mut runner, "POINTS", true);
     assert_eq!(input(&runner, "POINTS").text, "20");
+    open_slider(&mut runner, "POINTS");
 
     reveal(&mut runner, "Ratio");
     open_slider(&mut runner, "Ratio");
     assert_eq!(slider_values(&runner, "Ratio"), Some((0.4, 0.1, 1.)));
     press_slider_end(&mut runner, "Ratio", false);
     assert_eq!(input(&runner, "Ratio").text, "0.1");
+    open_slider(&mut runner, "Ratio");
 
     reveal(&mut runner, "Seed");
     assert!(slider_button(&runner, "Seed").is_none());

@@ -59,14 +59,12 @@ impl SpacingValue {
 impl SpacingKind {
     fn slider_range(self) -> SliderRange {
         match self {
-            Self::LetterSpacing => SliderRange {
-                min: i64::from(LetterSpacing::MIN),
-                max: i64::from(LetterSpacing::MAX),
-            },
-            Self::LineHeight => SliderRange {
-                min: i64::from(LineHeight::MIN),
-                max: LINE_HEIGHT_SLIDER_MAX,
-            },
+            Self::LetterSpacing => {
+                SliderRange::whole(i64::from(LetterSpacing::MIN), i64::from(LetterSpacing::MAX))
+            }
+            Self::LineHeight => {
+                SliderRange::whole(i64::from(LineHeight::MIN), LINE_HEIGHT_SLIDER_MAX)
+            }
         }
     }
 

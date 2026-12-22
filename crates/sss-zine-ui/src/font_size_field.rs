@@ -11,7 +11,7 @@ use crate::{
 };
 
 const FIELD_WIDTH: f32 = 36.;
-const SLIDER_RANGE: SliderRange = SliderRange { min: 1, max: 100 };
+const SLIDER_RANGE: SliderRange = SliderRange::whole(1, 100);
 
 #[derive(PartialEq)]
 pub(crate) struct FontSizeField {

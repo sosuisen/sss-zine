@@ -50,14 +50,11 @@ impl LookValue {
 
     fn slider_range(self) -> SliderRange {
         match self {
-            Self::Opacity => SliderRange {
-                min: i64::from(Opacity::MIN),
-                max: i64::from(Opacity::MAX),
-            },
-            Self::Angle => SliderRange {
-                min: i64::from(Rotation::MIN / TENTHS),
-                max: i64::from(Rotation::MAX / TENTHS),
-            },
+            Self::Opacity => SliderRange::whole(i64::from(Opacity::MIN), i64::from(Opacity::MAX)),
+            Self::Angle => SliderRange::whole(
+                i64::from(Rotation::MIN / TENTHS),
+                i64::from(Rotation::MAX / TENTHS),
+            ),
         }
     }
 

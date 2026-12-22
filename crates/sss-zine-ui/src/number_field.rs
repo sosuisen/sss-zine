@@ -19,9 +19,14 @@ const INSET: f32 = 10.;
 pub(crate) struct SliderRange {
     pub(crate) min: i64,
     pub(crate) max: i64,
+    pub(crate) step: f64,
 }
 
 impl SliderRange {
+    pub(crate) const fn whole(min: i64, max: i64) -> Self {
+        Self { min, max, step: 1. }
+    }
+
     fn clamp(self, value: i64) -> i64 {
         value.clamp(self.min, self.max)
     }
@@ -176,10 +181,10 @@ impl Component for SliderStrip {
                 .a11y_role(AccessibilityRole::Slider)
                 .a11y_alt(self.name.clone())
                 .a11y_builder(move |node| {
-                    node.set_numeric_value(range.clamp(value) as f64);
-                    node.set_min_numeric_value(range.min as f64);
-                    node.set_max_numeric_value(range.max as f64);
-                    node.set_numeric_value_step(1.);
+                    node.set_numeric_value(range.clamp(value) as f64 * range.step);
+                    node.set_min_numeric_value(range.min as f64 * range.step);
+                    node.set_max_numeric_value(range.max as f64 * range.step);
+                    node.set_numeric_value_step(range.step);
                 })
                 .width(Size::fill())
                 .height(Size::px(SLIDER_HEIGHT))

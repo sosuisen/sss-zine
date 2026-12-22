@@ -186,17 +186,11 @@ fn percent_field<T: 'static>(
 }
 
 fn offset_slider() -> SliderRange {
-    SliderRange {
-        min: i64::from(ShadowOffset::MIN),
-        max: i64::from(ShadowOffset::MAX),
-    }
+    SliderRange::whole(i64::from(ShadowOffset::MIN), i64::from(ShadowOffset::MAX))
 }
 
 fn blur_slider() -> SliderRange {
-    SliderRange {
-        min: i64::from(ShadowBlur::MIN),
-        max: i64::from(ShadowBlur::MAX),
-    }
+    SliderRange::whole(i64::from(ShadowBlur::MIN), i64::from(ShadowBlur::MAX))
 }
 
 fn offset_range() -> String {
