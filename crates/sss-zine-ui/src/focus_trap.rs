@@ -58,7 +58,9 @@ impl Component for FocusTrap {
         let (entering, direction, back) = (pending, is_forward.clone(), is_forward);
         rect()
             .on_global_key_down(move |event: Event<KeyboardEventData>| {
-                if event.key != Key::Named(NamedKey::Tab) {
+                if event.key != Key::Named(NamedKey::Tab)
+                    || !(event.modifiers.is_empty() || event.modifiers == Modifiers::SHIFT)
+                {
                     return;
                 }
                 direction.set(event.modifiers != Modifiers::SHIFT);
