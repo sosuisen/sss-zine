@@ -839,3 +839,19 @@ fn shift_tab_on_a_preset_row_over_a_sheet_focuses_the_preset_button_when_the_win
     );
     assert_eq!(keyboard::focused_name(&mut runner), button);
 }
+
+// 実際の窓のように、フォーカスの頼みですぐにフォーカスのidが変わっても、台紙の設定のダイアログで、規定値の一覧をマウスで開いたまま、背景色のコードの欄を押すと、一覧が閉じ、フォーカスは背景色のコードの欄に移る。打った文字は、その欄に入る。
+#[test]
+fn color_code_field_pressed_while_the_preset_list_is_open_takes_the_focus_when_the_window_takes_the_focus_at_once()
+ {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_settings(&dir);
+    focus_like_a_window(&runner);
+    click_label(&mut runner, "ユーザー指定値");
+    assert!(keyboard::focused_role(&mut runner) == Some(AccessibilityRole::ListBoxOption));
+
+    type_color_code(&mut runner, "#123456");
+    settle(&mut runner);
+
+    assert_eq!(color_code_field(&runner).text, "#123456");
+}
