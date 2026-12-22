@@ -142,3 +142,13 @@ fn rotate_cursor_heads_point_down_and_out_with_a_white_edge_at_their_tips() {
         assert!(is_light(pixel(&pixels, 32, beyond)), "at {beyond:?}");
     }
 }
+
+// 回転のカーソルの矢じりは、弧の線より、外側にも内側にも広い。
+#[test]
+fn rotate_cursor_heads_are_wider_than_the_arc_on_both_sides() {
+    let pixels = rotate_cursor_pixels(32);
+
+    for corner in [(3, 14), (10, 17), (21, 17), (28, 14)] {
+        assert!(is_dark(pixel(&pixels, 32, corner)), "at {corner:?}");
+    }
+}
