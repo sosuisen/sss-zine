@@ -3,8 +3,8 @@ use sss_zine_core::{Event as ModelEvent, Language};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
-    FileDialogs, dialog_frame, dismiss_button, format_dialog::choice, is_dialog_escape, message,
-    overlay, send,
+    FileDialogs, check_box::start_screen_check_box, dialog_frame, dismiss_button,
+    format_dialog::choice, is_dialog_escape, message, overlay, send,
 };
 
 #[derive(PartialEq)]
@@ -32,6 +32,7 @@ impl Component for AppSettingsDialog {
         };
         let english_focus = use_a11y();
         let japanese_focus = use_a11y();
+        let start_screen_focus = use_a11y();
         let title = t!("app-settings-title");
 
         overlay(
@@ -55,6 +56,11 @@ impl Component for AppSettingsDialog {
                 .child(language_setting(
                     language,
                     (english_focus, japanese_focus),
+                    (store, dispatcher, dialogs),
+                ))
+                .child(start_screen_check_box(
+                    t!("start-screen-at-startup"),
+                    start_screen_focus,
                     (store, dispatcher, dialogs),
                 ))
                 .maybe_child(folder_failed.then(|| message(t!("folder-failed"))))

@@ -34,7 +34,14 @@ impl Component for FileMenu {
         let mut is_open = self.is_open;
         use_open_menu(*is_open.read());
         let inside = use_hook(PressedInside::default);
-        let has_unsaved_changes = self.store.read().model().has_unsaved_changes();
+        let disabled = {
+            let store = self.store.read();
+            let model = store.model();
+            [
+                (!model.has_unsaved_changes()).then_some(MenuCommand::Save),
+                model.sheet().is_none().then_some(MenuCommand::SaveAs),
+            ]
+        };
         let actions = Actions {
             store: self.store,
             dispatcher: self.dispatcher,
@@ -74,9 +81,7 @@ impl Component for FileMenu {
                             .on_press(move |_| is_open.toggle())
                             .child(t!("file")),
                     )
-                    .maybe_child(
-                        (*is_open.read()).then(|| items(actions, has_unsaved_changes, inside)),
-                    ),
+                    .maybe_child((*is_open.read()).then(|| items(actions, disabled, inside))),
             )
     }
 }
@@ -104,7 +109,7 @@ impl Actions {
     }
 }
 
-fn items(actions: Actions, has_unsaved_changes: bool, inside: PressedInside) -> Rect {
+fn items(actions: Actions, disabled: [Option<MenuCommand>; 2], inside: PressedInside) -> Rect {
     let mut is_open = actions.is_open;
     rect().width(Size::px(0.)).height(Size::px(0.)).child(
         rect().width(Size::window_percent(100.)).child(
@@ -112,7 +117,7 @@ fn items(actions: Actions, has_unsaved_changes: bool, inside: PressedInside) -> 
                 Menu::new()
                     .on_escape(move |()| is_open.set(false))
                     .children(ITEMS.map(|item| {
-                        if item == MenuCommand::Save && !has_unsaved_changes {
+                        if disabled.contains(&Some(item)) {
                             disabled_item(item)
                         } else {
                             MenuItem::new()

@@ -1,5 +1,7 @@
 new-sheet = 新規作成
 open-saved = 保存したファイルを開く
+this-start-screen-at-startup = 起動時にこの開始画面を開く
+start-screen-at-startup = 起動時に開始画面を開く
 app-settings-title = アプリの設定
 drawing-functions-folder = 描画関数フォルダーを開く
 restart-note = 追加した描画関数を反映させるには、アプリの再起動が必要です。

@@ -1,5 +1,7 @@
 new-sheet = New
 open-saved = Open a saved file
+this-start-screen-at-startup = Show this start screen at startup
+start-screen-at-startup = Show the start screen at startup
 app-settings-title = App settings
 drawing-functions-folder = Open the drawing functions folder
 restart-note = Restart the app to use the drawing functions that you added.

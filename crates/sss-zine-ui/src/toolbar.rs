@@ -36,6 +36,7 @@ pub(crate) fn toolbar(
     new_sheet: NewSheet,
     panel: PanelState,
 ) -> Rect {
+    let has_sheet = model.sheet().is_some();
     let toolbar = rect()
         .a11y_role(AccessibilityRole::Toolbar)
         .a11y_alt(t!("toolbar"))
@@ -60,30 +61,36 @@ pub(crate) fn toolbar(
             })
             .enabled(model.has_unsaved_changes()),
         )
-        .child(IconButton::new(Icon::Export, t!("export"), move |_| {
-            send(store, dispatcher, dialogs, ModelEvent::ExportPressed);
-        }))
+        .child(
+            IconButton::new(Icon::Export, t!("export"), move |_| {
+                send(store, dispatcher, dialogs, ModelEvent::ExportPressed);
+            })
+            .enabled(has_sheet),
+        )
         .child(divider())
-        .child(IconButton::new(Icon::AddText, t!("add-text"), move |_| {
-            send(store, dispatcher, dialogs, ModelEvent::AddTextPressed);
-        }))
-        .child(IconButton::new(
-            Icon::AddVerticalText,
-            t!("add-vertical-text"),
-            move |_| {
+        .child(
+            IconButton::new(Icon::AddText, t!("add-text"), move |_| {
+                send(store, dispatcher, dialogs, ModelEvent::AddTextPressed);
+            })
+            .enabled(has_sheet),
+        )
+        .child(
+            IconButton::new(Icon::AddVerticalText, t!("add-vertical-text"), move |_| {
                 send(
                     store,
                     dispatcher,
                     dialogs,
                     ModelEvent::AddVerticalTextPressed,
                 );
-            },
-        ))
+            })
+            .enabled(has_sheet),
+        )
         .child(AddShapeMenu {
             store,
             dispatcher,
             dialogs,
             state: panel.shape_menu,
+            is_enabled: has_sheet,
         })
         .child(divider())
         .child(size_block(model, panel, (store, dispatcher, dialogs)));
