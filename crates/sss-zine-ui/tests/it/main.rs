@@ -99,5 +99,6 @@ mod vertical_text;
 mod visibility;
 mod waiting;
 mod window_size;
+mod window_title;
 mod zine_thumbnail;
 mod zooming;

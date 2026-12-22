@@ -1,18 +1,24 @@
 use std::{io::Cursor, path::PathBuf};
 
 use image::{ImageFormat, RgbaImage};
-use sss_zine_core::{Effect, Event, FileEffect, Model, OpenFailure, Selection};
+use sss_zine_core::{
+    BackgroundImageChoice, Effect, Event, FileEffect, Leave, Model, OpenFailure, Selection,
+};
 use sss_zine_document::{BackgroundPlacement, RgbColor, SheetSize};
 
+use super::background_image::place;
 use super::image_formats::jpeg_turned_clockwise;
 use super::images::{ImageFile, file, model_with_sheet, png};
+use super::overwriting::saved_as;
+use super::save_as::asked_name;
+use super::saving::{saved, written};
 
 const NAVY_SETTINGS: &str =
     r##"{"sheet_width": 300, "sheet_height": 200, "background": "#000080"}"##;
 
 type Operation = (&'static str, fn(&mut Model));
 
-fn drop_files(model: &mut Model, files: &[ImageFile]) -> Vec<Effect> {
+pub(super) fn drop_files(model: &mut Model, files: &[ImageFile]) -> Vec<Effect> {
     let bytes_of = |path: &PathBuf| {
         let file = files.iter().find(|file| &file.path == path).unwrap();
         file.bytes.clone()
@@ -279,4 +285,154 @@ fn image_with_too_many_pixels_to_decode_is_told_as_too_large() {
 
     assert!(model.sheet().is_none());
     assert!(model.is_dropped_image_too_large());
+}
+
+// ドロップした画像からできた台紙の保存の既定の名前は、画像のファイル名の最後の点から後ろを`.zine`に替えた名前である。点がないときと、点が先頭にしかないときは、`.zine`を足す。フォルダーは入らず、日本語と空白はそのまま残る。「保存」でも「別名で保存...」でも、閉じる前の「保存」でも同じである。
+#[test]
+fn sheet_from_a_dropped_image_is_saved_under_the_name_of_the_image() {
+    let presses: [(&str, &[Event]); 3] = [
+        ("save", &[Event::SavePressed]),
+        ("save as", &[Event::SaveAsPressed]),
+        (
+            "save before leaving",
+            &[Event::LeaveRequested(Leave::Quit), Event::LeaveSavePressed],
+        ),
+    ];
+    for (image, name) in [
+        ("folder/photo.JPG", "photo.zine"),
+        ("archive.tar.png", "archive.tar.zine"),
+        ("sample", "sample.zine"),
+        ("sample.", "sample.zine"),
+        ("a.zine.png", "a.zine.zine"),
+        (".png", ".png.zine"),
+        ("scan 1.5", "scan 1.zine"),
+        ("サンプル 画像.png", "サンプル 画像.zine"),
+    ] {
+        for (press, events) in &presses {
+            let mut model = Model::new(None);
+            drop_files(&mut model, &[png(image, 30, 20)]);
+
+            let effects = events
+                .iter()
+                .flat_map(|event| model.handle(event.clone()))
+                .collect::<Vec<_>>();
+
+            assert_eq!(
+                asked_name(&effects).as_deref(),
+                Some(name),
+                "{image}: {press}"
+            );
+        }
+    }
+}
+
+// ドロップした画像からできた台紙を、新しい台紙に置き換えると、画像の名前は忘れられ、名前を決めずに保存先を尋ねる。
+#[test]
+fn new_sheet_forgets_the_name_of_the_dropped_image() {
+    let mut model = Model::new(None);
+    drop_files(&mut model, &[png("sample.png", 30, 20)]);
+    model.handle(Event::NewSheetSizeChosen(SheetSize::new(30, 20).unwrap()));
+
+    let effects = model.handle(Event::SavePressed);
+
+    assert_eq!(asked_name(&effects), None);
+}
+
+// 複数のファイルを一度にドロップしてできた台紙の保存の既定の名前は、台紙になった1つ目の画像の名前である。
+#[test]
+fn first_of_several_dropped_files_names_the_save_file() {
+    let mut model = Model::new(None);
+    drop_files(
+        &mut model,
+        &[png("first.png", 30, 20), png("second.png", 50, 40)],
+    );
+
+    let effects = model.handle(Event::SavePressed);
+
+    assert_eq!(asked_name(&effects).as_deref(), Some("first.zine"));
+}
+
+// ドロップした画像からできた台紙を別の名前で保存した後は、「別名で保存...」の既定の名前は、保存したファイルの名前である。
+#[test]
+fn saved_file_name_takes_the_place_of_the_name_of_the_dropped_image() {
+    let mut model = Model::new(None);
+    drop_files(&mut model, &[png("sample.png", 30, 20)]);
+    saved_as(&mut model, "folder/other.zine");
+
+    let effects = model.handle(Event::SaveAsPressed);
+
+    assert_eq!(asked_name(&effects).as_deref(), Some("other.zine"));
+}
+
+// 台紙の設定で背景画像を選んでも、保存の既定の名前は変わらない。画像のドロップでできた台紙では、ドロップした画像の名前のままである。ほかの台紙では、名前を決めない。
+#[test]
+fn background_image_chosen_later_does_not_name_the_save_file() {
+    let mut dropped = Model::new(None);
+    drop_files(&mut dropped, &[png("sample.png", 30, 20)]);
+    for (mut model, name) in [(dropped, Some("sample.zine")), (model_with_sheet(), None)] {
+        let image = png("later.png", 30, 20);
+        place(&mut model, &image, BackgroundImageChoice::Actual);
+
+        let effects = model.handle(Event::SavePressed);
+
+        assert_eq!(asked_name(&effects).as_deref(), name);
+    }
+}
+
+// 台紙に画像オブジェクトとしてドロップした画像は、保存の既定の名前を変えない。
+#[test]
+fn image_dropped_on_a_sheet_does_not_name_the_save_file() {
+    let mut model = model_with_sheet();
+    drop_files(&mut model, &[png("sample.png", 30, 20)]);
+
+    let effects = model.handle(Event::SavePressed);
+
+    assert_eq!(asked_name(&effects), None);
+}
+
+// ドロップした画像からできた台紙の後で、保存したファイルを開くと、「別名で保存...」の既定の名前は、開いたファイルの名前である。続けて新しい台紙に置き換えると、画像の名前は戻らず、名前を決めずに保存先を尋ねる。
+#[test]
+fn opened_file_name_takes_the_place_of_the_name_of_the_dropped_image() {
+    let bytes = saved(&mut model_with_sheet());
+    let mut model = Model::new(None);
+    drop_files(&mut model, &[png("photo.png", 30, 20)]);
+    model.handle(Event::SaveFileRead {
+        path: PathBuf::from("other.zine"),
+        bytes: Some(bytes),
+    });
+
+    let effects = model.handle(Event::SaveAsPressed);
+    assert_eq!(asked_name(&effects).as_deref(), Some("other.zine"));
+
+    model.handle(Event::NewSheetSizeChosen(SheetSize::new(30, 20).unwrap()));
+    let effects = model.handle(Event::SavePressed);
+    assert_eq!(asked_name(&effects), None);
+}
+
+// ドロップした画像からできた台紙の初めての保存に失敗しても、保存のダイアログを取り消しても、次の「保存」の既定の名前は、画像の名前のままである。
+#[test]
+fn name_of_the_dropped_image_stays_after_a_failed_or_cancelled_save() {
+    let operations: [Operation; 2] = [
+        ("failed", |model| {
+            written(model, false);
+            assert!(model.has_save_failed());
+        }),
+        ("cancelled", |model| {
+            model.handle(Event::SaveCancelled);
+        }),
+    ];
+    for (name, operate) in operations {
+        let mut model = Model::new(None);
+        drop_files(&mut model, &[png("photo.png", 30, 20)]);
+        model.handle(Event::SavePressed);
+
+        operate(&mut model);
+
+        let effects = model.handle(Event::SavePressed);
+        assert_eq!(
+            asked_name(&effects).as_deref(),
+            Some("photo.zine"),
+            "{name}"
+        );
+    }
 }

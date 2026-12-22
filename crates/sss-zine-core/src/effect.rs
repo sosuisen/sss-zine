@@ -24,8 +24,12 @@ pub enum ScreenEffect {
     /// The screen answers with [`Event::SavePathChosen`](crate::Event::SavePathChosen) or
     /// [`Event::SaveCancelled`](crate::Event::SaveCancelled).
     AskSavePath {
-        /// The file name that the dialog shows at first, or [`None`] when no file is open.
-        /// Then the screen makes the name in the language of the screen.
+        /// The file name that the dialog shows at first.
+        ///
+        /// It is the name of the open file. When no file is open, it is the name of the
+        /// dropped image that made the sheet, with the extension of a save file.
+        /// It is [`None`] when neither gives a name. Then the screen makes the name in the
+        /// language of the screen.
         default_name: Option<String>,
     },
     /// Ask the artist which save file to open, with the "open" dialog of the OS.

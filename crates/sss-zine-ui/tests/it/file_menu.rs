@@ -70,7 +70,7 @@ fn open_menu(runner: &mut TestingRunner) {
     press_label(runner, FILE);
 }
 
-fn press_item(runner: &mut TestingRunner, text: &str) {
+pub(super) fn press_item(runner: &mut TestingRunner, text: &str) {
     open_menu(runner);
     let item = menu_item(runner, text);
     click(runner, item.center());

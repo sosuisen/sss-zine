@@ -28,7 +28,11 @@ fn pick(model: &mut Model, file: &ImageFile) {
     });
 }
 
-fn place(model: &mut Model, file: &ImageFile, choice: BackgroundImageChoice) -> Vec<Effect> {
+pub(super) fn place(
+    model: &mut Model,
+    file: &ImageFile,
+    choice: BackgroundImageChoice,
+) -> Vec<Effect> {
     pick(model, file);
     model.handle(Event::BackgroundImagePlaced(choice))
 }

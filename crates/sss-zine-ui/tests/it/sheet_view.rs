@@ -9,6 +9,7 @@ use sss_zine_dispatcher::Dispatcher;
 use sss_zine_infra::Infra;
 use sss_zine_ui::{
     AppExit, Browser, Clock, FileDialogs, FontFamilies, MenuBar, RotateCursor, WindowFrame,
+    WindowTitle,
 };
 use tempfile::TempDir;
 
@@ -99,7 +100,7 @@ fn start_with_fonts(
     menu_bar: Option<MenuBar>,
 ) -> TestingRunner {
     start_with_infra(
-        (Infra::new(settings_dir), None, None, None, None),
+        (Infra::new(settings_dir), None, WindowContexts::default()),
         (window, display_scale),
         dialogs,
         families,
@@ -109,14 +110,16 @@ fn start_with_fonts(
     )
 }
 
+#[derive(Default)]
+struct WindowContexts {
+    frame: Option<WindowFrame>,
+    browser: Option<Browser>,
+    rotate_cursor: Option<RotateCursor>,
+    title: Option<WindowTitle>,
+}
+
 fn start_with_infra(
-    (infra, file, frame, browser, rotate_cursor): (
-        Infra,
-        Option<PathBuf>,
-        Option<WindowFrame>,
-        Option<Browser>,
-        Option<RotateCursor>,
-    ),
+    (infra, file, contexts): (Infra, Option<PathBuf>, WindowContexts),
     (window, display_scale): ((f32, f32), f64),
     dialogs: FileDialogs,
     families: FontFamilies,
@@ -140,14 +143,17 @@ fn start_with_infra(
         },
         window.into(),
         move |runner| {
-            if let Some(frame) = frame {
+            if let Some(frame) = contexts.frame {
                 runner.provide_root_context(move || frame);
             }
-            if let Some(browser) = browser {
+            if let Some(browser) = contexts.browser {
                 runner.provide_root_context(move || browser);
             }
-            if let Some(rotate_cursor) = rotate_cursor {
+            if let Some(rotate_cursor) = contexts.rotate_cursor {
                 runner.provide_root_context(move || rotate_cursor);
+            }
+            if let Some(title) = contexts.title {
+                runner.provide_root_context(move || title);
             }
         },
         display_scale,
@@ -163,7 +169,14 @@ pub(super) fn start_with_frame(
 ) -> TestingRunner {
     let families = FontFamilies::new(FONT_FAMILIES.map(str::to_owned));
     let mut runner = start_with_infra(
-        (Infra::new(settings_dir), None, Some(frame), None, None),
+        (
+            Infra::new(settings_dir),
+            None,
+            WindowContexts {
+                frame: Some(frame),
+                ..Default::default()
+            },
+        ),
         (window, 1.),
         cancelled_dialogs(),
         families,
@@ -182,9 +195,40 @@ pub(super) fn start_opening(
 ) -> TestingRunner {
     let families = FontFamilies::new(FONT_FAMILIES.map(str::to_owned));
     let mut runner = start_with_infra(
-        (Infra::new(settings_dir), Some(file), None, None, None),
+        (
+            Infra::new(settings_dir),
+            Some(file),
+            WindowContexts::default(),
+        ),
         (window, 1.),
         cancelled_dialogs(),
+        families,
+        Clock::system(),
+        AppExit::platform(),
+        None,
+    );
+    runner.sync_and_update();
+    runner
+}
+
+pub(super) fn start_with_title(
+    settings_dir: &Path,
+    file: Option<PathBuf>,
+    dialogs: FileDialogs,
+    title: WindowTitle,
+) -> TestingRunner {
+    let families = FontFamilies::new(FONT_FAMILIES.map(str::to_owned));
+    let mut runner = start_with_infra(
+        (
+            Infra::new(settings_dir),
+            file,
+            WindowContexts {
+                title: Some(title),
+                ..Default::default()
+            },
+        ),
+        ((1024., 768.), 1.),
+        dialogs,
         families,
         Clock::system(),
         AppExit::platform(),
@@ -204,9 +248,10 @@ pub(super) fn start_opening_with_rotate_cursor(
         (
             Infra::new(settings_dir),
             Some(file),
-            None,
-            None,
-            Some(rotate_cursor),
+            WindowContexts {
+                rotate_cursor: Some(rotate_cursor),
+                ..Default::default()
+            },
         ),
         ((1024., 768.), 1.),
         cancelled_dialogs(),
@@ -259,7 +304,7 @@ pub(super) fn show_sheet_with_infra(settings_dir: &Path, infra: Infra) -> Testin
     write_settings(settings_dir, (600, 400));
     let families = FontFamilies::new(FONT_FAMILIES.map(str::to_owned));
     let mut runner = start_with_infra(
-        (infra, None, None, None, None),
+        (infra, None, WindowContexts::default()),
         ((1024., 768.), 1.),
         cancelled_dialogs(),
         families,
@@ -277,7 +322,14 @@ pub(super) fn show_sheet_with_browser(settings_dir: &Path, browser: Browser) -> 
     write_settings(settings_dir, (600, 400));
     let families = FontFamilies::new(FONT_FAMILIES.map(str::to_owned));
     let mut runner = start_with_infra(
-        (Infra::new(settings_dir), None, None, Some(browser), None),
+        (
+            Infra::new(settings_dir),
+            None,
+            WindowContexts {
+                browser: Some(browser),
+                ..Default::default()
+            },
+        ),
         ((1024., 768.), 1.),
         cancelled_dialogs(),
         families,
@@ -437,7 +489,7 @@ pub(super) fn start_new_sheet(
     runner
 }
 
-fn press_label(runner: &mut TestingRunner, text: &str) {
+pub(super) fn press_label(runner: &mut TestingRunner, text: &str) {
     let area = label_area(runner, |label| label == text)
         .unwrap_or_else(|| panic!("missing label: {text}"));
     runner.click_cursor((area.center().0 as f64, area.center().1 as f64));
