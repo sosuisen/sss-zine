@@ -12,6 +12,8 @@ use crate::{
 };
 
 const FIELD_WIDTH: f32 = 40.;
+const LINE_HEIGHT_SLIDER_MAX: i64 = 300;
+const AUTO_SLIDER_VALUE: u32 = 100;
 
 #[derive(PartialEq)]
 pub(crate) struct SpacingField {
@@ -39,7 +41,7 @@ impl SpacingValue {
     fn slider_value(self) -> i64 {
         match self {
             Self::LetterSpacing(spacing) => i64::from(spacing.get()),
-            Self::LineHeight(_) => 0,
+            Self::LineHeight(height) => i64::from(height.get().unwrap_or(AUTO_SLIDER_VALUE)),
         }
     }
 
@@ -56,9 +58,15 @@ impl SpacingValue {
 
 impl SpacingKind {
     fn slider_range(self) -> SliderRange {
-        SliderRange {
-            min: i64::from(LetterSpacing::MIN),
-            max: i64::from(LetterSpacing::MAX),
+        match self {
+            Self::LetterSpacing => SliderRange {
+                min: i64::from(LetterSpacing::MIN),
+                max: i64::from(LetterSpacing::MAX),
+            },
+            Self::LineHeight => SliderRange {
+                min: i64::from(LineHeight::MIN),
+                max: LINE_HEIGHT_SLIDER_MAX,
+            },
         }
     }
 
@@ -120,20 +128,15 @@ impl Component for SpacingField {
             })
             .on_submit(move |_| focus.request_unfocus())
             .width(Size::px(FIELD_WIDTH));
-        let field: Element = if kind == SpacingKind::LetterSpacing {
-            NumberField {
-                input,
-                name: self.name.clone(),
-                range: kind.slider_range(),
-                value: self.selected.map_or(0, |(_, value)| value.slider_value()),
-                on_slide: EventHandler::new(move |value: i64| send_text(&value.to_string())),
-                release: Release::Unfocus,
-                enabled,
-                is_blocked: false,
-            }
-            .into_element()
-        } else {
-            input.into_element()
+        let field = NumberField {
+            input,
+            name: self.name.clone(),
+            range: kind.slider_range(),
+            value: self.selected.map_or(0, |(_, value)| value.slider_value()),
+            on_slide: EventHandler::new(move |value: i64| send_text(&value.to_string())),
+            release: Release::Unfocus,
+            enabled,
+            is_blocked: false,
         };
 
         rect()
