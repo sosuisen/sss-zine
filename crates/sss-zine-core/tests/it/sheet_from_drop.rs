@@ -312,3 +312,15 @@ fn sheet_from_a_dropped_image_is_saved_under_the_name_of_the_image() {
         }
     }
 }
+
+// ドロップした画像からできた台紙を、新しい台紙に置き換えると、画像の名前は忘れられ、名前を決めずに保存先を尋ねる。
+#[test]
+fn new_sheet_forgets_the_name_of_the_dropped_image() {
+    let mut model = Model::new(None);
+    drop_files(&mut model, &[png("sample.png", 30, 20)]);
+    model.handle(Event::NewSheetSizeChosen(SheetSize::new(30, 20).unwrap()));
+
+    let effects = model.handle(Event::SavePressed);
+
+    assert_eq!(asked_name(&effects), None);
+}
