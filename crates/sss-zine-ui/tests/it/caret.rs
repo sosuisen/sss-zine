@@ -303,3 +303,73 @@ fn uppercase_letters_with_the_shortcut_key_work_as_operations() {
     assert_eq!(text.highlights, [(0, 5)]);
     assert_eq!(items(&runner)[0].name, "テキストa");
 }
+
+const ONE_CHARACTER_EACH: [&str; 6] = [
+    "e\u{301}",
+    "か\u{3099}",
+    "👨\u{200d}👩\u{200d}👧",
+    "🇯🇵",
+    "\u{1100}\u{1161}\u{11a8}",
+    "葛\u{e0100}",
+];
+
+fn utf16_length(text: &str) -> usize {
+    text.encode_utf16().count()
+}
+
+// 1つの字として数える並び（結合文字、ゼロ幅接合子でつないだ絵文字、国旗、ハングルの字母、異体字セレクタ）は、左矢印でも右矢印でも、1回で並び全体を越える。
+#[test]
+fn arrows_move_the_caret_over_one_whole_character() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = sheet_with_sample_text(&dir);
+    type_characters(&mut runner, &ONE_CHARACTER_EACH.concat());
+    let starts: Vec<usize> = ONE_CHARACTER_EACH
+        .iter()
+        .scan(utf16_length("テキスト"), |end, sequence| {
+            *end += utf16_length(sequence);
+            Some(*end)
+        })
+        .collect();
+
+    let mut back = Vec::new();
+    for _ in ONE_CHARACTER_EACH {
+        press(&mut runner, NamedKey::ArrowLeft);
+        back.push(shown_texts(&runner)[0].cursor.unwrap());
+    }
+    let mut forward = Vec::new();
+    for _ in ONE_CHARACTER_EACH {
+        press(&mut runner, NamedKey::ArrowRight);
+        forward.push(shown_texts(&runner)[0].cursor.unwrap());
+    }
+
+    let mut expected_back: Vec<usize> = starts[..starts.len() - 1].to_vec();
+    expected_back.insert(0, utf16_length("テキスト"));
+    expected_back.reverse();
+    assert_eq!(back, expected_back);
+    assert_eq!(forward, starts);
+}
+
+// Backspaceは、カーソルの前の並びを、Deleteは、カーソルの後ろの並びを、1回で丸ごと消す。並びの一部だけが残ることはない。
+#[test]
+fn backspace_and_delete_remove_one_whole_character() {
+    for sequence in ONE_CHARACTER_EACH {
+        let dir = TempDir::new().unwrap();
+        let mut runner = sheet_with_sample_text(&dir);
+        type_characters(&mut runner, &format!("{sequence}あ{sequence}"));
+
+        press(&mut runner, NamedKey::Backspace);
+        assert_eq!(
+            shown_texts(&runner)[0].characters,
+            format!("テキスト{sequence}あ"),
+            "{sequence:?}"
+        );
+        press(&mut runner, NamedKey::ArrowLeft);
+        press(&mut runner, NamedKey::ArrowLeft);
+        press(&mut runner, NamedKey::Delete);
+        assert_eq!(
+            shown_texts(&runner)[0].characters,
+            "テキストあ",
+            "{sequence:?}"
+        );
+    }
+}
