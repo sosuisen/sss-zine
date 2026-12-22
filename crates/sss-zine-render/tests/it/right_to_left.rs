@@ -183,3 +183,22 @@ fn mixed_text_that_wraps_inside_hebrew_keeps_every_caret_reachable() {
         ));
     }
 }
+
+// 折り返した縦書きで、列の末尾に立つカーソルは、その列にある。右から左の並びでも、左から右の並びでも同じである。
+#[test]
+fn caret_at_the_end_of_a_column_is_in_that_column() {
+    for text in ["שלוםשלום", "あああああ"] {
+        let object = column_in(50, text);
+        let resources = test_font_resources();
+        let layout = resources.text_layout(&object, 1.);
+        let geometry = layout.geometry();
+
+        for line in 0..geometry.line_count() {
+            let caret = Caret {
+                index: geometry.line_ends(line).1,
+                is_upstream: true,
+            };
+            assert_eq!(geometry.line_of(caret), line, "{text:?}");
+        }
+    }
+}
