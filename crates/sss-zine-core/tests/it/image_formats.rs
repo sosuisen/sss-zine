@@ -203,7 +203,7 @@ fn chosen_tiff_file_is_refused_as_a_background_image() {
     assert!(model.has_background_image_failed());
 }
 
-fn jpeg_turned_clockwise(width: u32, height: u32) -> Vec<u8> {
+pub(super) fn jpeg_turned_clockwise(width: u32, height: u32) -> Vec<u8> {
     let jpeg = encoded(RgbImage::new(width, height), ImageFormat::Jpeg);
     let mut payload = b"Exif\x00\x00MM\x00\x2a\x00\x00\x00\x08\x00\x01\x01\x12\x00\x03".to_vec();
     payload.extend_from_slice(&[0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0]);

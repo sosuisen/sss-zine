@@ -149,7 +149,9 @@ pub enum Event {
     ///
     /// The model asks for the head of one file with
     /// [`FileEffect::ReadFileHead`](crate::FileEffect::ReadFileHead).
-    /// Several files do nothing.
+    /// With a sheet, several files do nothing.
+    /// Without a sheet, the first file is used, and the others are ignored.
+    /// This event can arrive before the sheet is made.
     FilesDropped {
         /// The dropped files.
         paths: Vec<PathBuf>,
@@ -172,6 +174,10 @@ pub enum Event {
     /// The file that [`FileEffect::ReadFile`](crate::FileEffect::ReadFile) named was read.
     ///
     /// A PNG, JPEG, BMP, GIF or WebP file is added to the sheet as an image, and the image is selected.
+    /// Without a sheet, the image becomes the background image of a new white sheet of its pixel
+    /// size. The size and the color for the next new sheet stay as they were. An image larger
+    /// than a sheet makes no sheet, and
+    /// [`Model::is_dropped_image_too_large`](crate::Model::is_dropped_image_too_large) tells it.
     /// A file that is not PNG, JPEG, BMP, GIF or WebP, and a file that could not be read, do nothing.
     FileRead {
         /// The file.
@@ -448,6 +454,12 @@ pub enum Event {
     /// The choice goes to the settings file. It can be sent with or without a sheet.
     /// It does not change the sheet.
     KeepsRatioChosen(bool),
+    /// The artist chose whether the app shows the start screen at the launch.
+    ///
+    /// See [`Model::shows_start_screen`](crate::Model::shows_start_screen).
+    /// The choice goes to the settings file. It can be sent with or without a sheet.
+    /// It does not change the screen that is shown now.
+    ShowsStartScreenChosen(bool),
     /// The artist chose the language of the text on the screen.
     ///
     /// The choice goes to the settings file. It can be sent with or without a sheet.

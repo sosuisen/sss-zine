@@ -170,6 +170,17 @@ impl DecodedImage {
         (image.width() > 0 && image.height() > 0).then(|| Self::from_rgba(image))
     }
 
+    /// Returns the width and the height that a PNG, JPEG, BMP, GIF or WebP file tells.
+    ///
+    /// The pixels are not decoded. The size is the one before the turn by the EXIF orientation.
+    ///
+    /// Returns [`None`] when the bytes are not such a file, and when the size cannot be read.
+    pub fn stored_size(bytes: &[u8]) -> Option<(u32, u32)> {
+        ImageReader::with_format(Cursor::new(bytes), placeable_format(bytes)?)
+            .into_dimensions()
+            .ok()
+    }
+
     /// Returns whether the head of a file shows a PNG, JPEG, BMP, GIF or WebP file.
     pub fn is_head_of_image(head: &[u8]) -> bool {
         placeable_format(head).is_some()

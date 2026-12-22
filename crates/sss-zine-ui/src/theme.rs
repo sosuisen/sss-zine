@@ -1,5 +1,7 @@
 use freya::prelude::*;
 
+pub(crate) const BACKDROP: Color = Color::from_rgb(90, 90, 90);
+
 const DIALOG: Color = Color::from_rgb(50, 50, 50);
 const WELL: Color = Color::from_rgb(30, 30, 30);
 const RAISED: Color = Color::from_rgb(70, 70, 70);

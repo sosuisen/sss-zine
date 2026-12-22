@@ -1,7 +1,11 @@
 use freya::prelude::*;
+use sss_zine_core::Event as ModelEvent;
+use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
+    FileDialogs,
     icon_button::{Icon, icon},
+    send,
     theme::colors,
 };
 
@@ -75,4 +79,26 @@ pub(crate) fn check_box(check: CheckBox, on_press: impl Fn() + 'static) -> Rect 
                 .maybe(!is_enabled, |el| el.color(colors.text_placeholder))
                 .text(name),
         )
+}
+
+pub(crate) fn start_screen_check_box(
+    name: String,
+    focus: AccessibilityId,
+    (store, dispatcher, dialogs): (State<Store>, State<Dispatcher>, State<FileDialogs>),
+) -> Rect {
+    let is_on = store.read().model().shows_start_screen();
+    let check = CheckBox {
+        name,
+        focus,
+        is_on,
+        is_enabled: true,
+    };
+    check_box(check, move || {
+        send(
+            store,
+            dispatcher,
+            dialogs,
+            ModelEvent::ShowsStartScreenChosen(!is_on),
+        );
+    })
 }

@@ -390,27 +390,6 @@ fn format_is_decided_by_the_content_of_the_file() {
     assert_eq!(images_of(&model).len(), 1);
 }
 
-// 台紙が作られる前にファイルをドロップするイベントが届くと、panicする。
-#[test]
-#[should_panic]
-fn files_dropped_event_panics_before_the_sheet_is_made() {
-    let mut model = Model::new(None);
-
-    model.handle(Event::FilesDropped {
-        paths: vec![PathBuf::from("sample.png")],
-        at: Some((0., 0.)),
-    });
-}
-
-// 台紙が作られる前にファイルの中身が届くと、panicする。
-#[test]
-#[should_panic]
-fn file_read_event_panics_before_the_sheet_is_made() {
-    let mut model = Model::new(None);
-
-    file_read(&mut model, &png("sample.png", 20, 10), Some((0., 0.)));
-}
-
 // 台紙より幅の広い画像は、縦横比を保ったまま、台紙の幅に収まるまで縮小される。2000px×400pxの画像は、1000px×200pxになる。
 #[test]
 fn image_wider_than_the_sheet_is_scaled_down_to_the_sheet_width() {
@@ -567,19 +546,6 @@ fn file_whose_head_is_not_a_placeable_image_is_not_read_whole() {
         assert!(images_of(&model).is_empty(), "{head:?}");
         assert_eq!(model.selection(), Selection::NoSelection, "{head:?}");
     }
-}
-
-// 台紙が作られる前にファイルの先頭が届くと、panicする。
-#[test]
-#[should_panic]
-fn file_head_read_event_panics_before_the_sheet_is_made() {
-    let mut model = Model::new(None);
-
-    model.handle(Event::FileHeadRead {
-        path: PathBuf::from("sample.png"),
-        at: Some((0., 0.)),
-        bytes: Some(png("sample.png", 20, 10).bytes),
-    });
 }
 
 // BMP、GIF、WebPのファイルも、PNGと同じように、ピクセルの大きさで追加される。

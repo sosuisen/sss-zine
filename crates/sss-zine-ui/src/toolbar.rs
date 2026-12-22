@@ -1,13 +1,14 @@
 use freya::{i18n::t, prelude::*};
 use sss_zine_core::{Event as ModelEvent, ImageSelectedEvent, Model, SelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
-use sss_zine_document::Object;
+use sss_zine_document::{Object, SheetSize};
 
 use crate::{
     FileDialogs, NewSheet,
     check_box::{CheckBox, check_box},
     drawing_menu::AddShapeMenu,
     icon_button::{Icon, IconButton, icon as icon_of},
+    language::without_isolation,
     look_field::{LookField, LookValue},
     object_panel::PanelState,
     open_button, open_failure_text, press_save, send,
@@ -36,6 +37,7 @@ pub(crate) fn toolbar(
     new_sheet: NewSheet,
     panel: PanelState,
 ) -> Rect {
+    let has_sheet = model.sheet().is_some();
     let toolbar = rect()
         .a11y_role(AccessibilityRole::Toolbar)
         .a11y_alt(t!("toolbar"))
@@ -60,30 +62,36 @@ pub(crate) fn toolbar(
             })
             .enabled(model.has_unsaved_changes()),
         )
-        .child(IconButton::new(Icon::Export, t!("export"), move |_| {
-            send(store, dispatcher, dialogs, ModelEvent::ExportPressed);
-        }))
+        .child(
+            IconButton::new(Icon::Export, t!("export"), move |_| {
+                send(store, dispatcher, dialogs, ModelEvent::ExportPressed);
+            })
+            .enabled(has_sheet),
+        )
         .child(divider())
-        .child(IconButton::new(Icon::AddText, t!("add-text"), move |_| {
-            send(store, dispatcher, dialogs, ModelEvent::AddTextPressed);
-        }))
-        .child(IconButton::new(
-            Icon::AddVerticalText,
-            t!("add-vertical-text"),
-            move |_| {
+        .child(
+            IconButton::new(Icon::AddText, t!("add-text"), move |_| {
+                send(store, dispatcher, dialogs, ModelEvent::AddTextPressed);
+            })
+            .enabled(has_sheet),
+        )
+        .child(
+            IconButton::new(Icon::AddVerticalText, t!("add-vertical-text"), move |_| {
                 send(
                     store,
                     dispatcher,
                     dialogs,
                     ModelEvent::AddVerticalTextPressed,
                 );
-            },
-        ))
+            })
+            .enabled(has_sheet),
+        )
         .child(AddShapeMenu {
             store,
             dispatcher,
             dialogs,
             state: panel.shape_menu,
+            is_enabled: has_sheet,
         })
         .child(divider())
         .child(size_block(model, panel, (store, dispatcher, dialogs)));
@@ -281,7 +289,15 @@ fn failure_callouts(model: &Model) -> Rect {
     if let Some(failure) = model.open_failure() {
         callouts = callouts.child(failure_callout(open_failure_text(failure)));
     }
+    if model.is_dropped_image_too_large() {
+        callouts = callouts.child(failure_callout(too_large_text()));
+    }
     callouts
+}
+
+fn too_large_text() -> String {
+    let max = SheetSize::MAX_SIDE.to_string();
+    without_isolation(t!("dropped-image-too-large", max: max))
 }
 
 fn failure_callout(text: String) -> Rect {

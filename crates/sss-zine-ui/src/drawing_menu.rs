@@ -48,6 +48,7 @@ pub(crate) struct AddShapeMenu {
     pub(crate) dispatcher: State<Dispatcher>,
     pub(crate) dialogs: State<FileDialogs>,
     pub(crate) state: ShapeMenuState,
+    pub(crate) is_enabled: bool,
 }
 
 impl Component for AddShapeMenu {
@@ -90,13 +91,12 @@ impl Component for AddShapeMenu {
                 let inside = inside.clone();
                 move |_| inside.mark()
             })
-            .child(IconButton::new(
-                Icon::AddShape,
-                t!("add-shape"),
-                move |_| {
+            .child(
+                IconButton::new(Icon::AddShape, t!("add-shape"), move |_| {
                     is_open.toggle();
-                },
-            ))
+                })
+                .enabled(self.is_enabled),
+            )
             .maybe_child((*is_open.read()).then(|| items(entries, actions, &inside)))
             .maybe_child(failure_dialog)
     }
