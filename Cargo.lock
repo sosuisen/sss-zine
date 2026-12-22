@@ -4362,6 +4362,9 @@ name = "sss-zine"
 version = "0.0.0"
 dependencies = [
  "freya",
+ "freya-core",
+ "freya-winit",
+ "futures-channel",
  "muda",
  "objc2 0.6.5",
  "sss-zine-core",
@@ -4425,6 +4428,7 @@ version = "0.0.0"
 dependencies = [
  "freya-skia-safe",
  "image",
+ "proptest",
  "sss-zine-document",
  "sss-zine-render",
  "tempfile",

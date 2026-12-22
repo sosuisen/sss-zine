@@ -66,7 +66,10 @@ fn target(
         Key::Named(key) if *key == next && line < last => {
             Some(Moved::along(geometry, line + 1, offset))
         }
-        Key::Named(key) if *key == next => Some(Moved::to(Caret::at(geometry.line_ends(last).1))),
+        Key::Named(key) if *key == next => Some(Moved::to(Caret {
+            index: geometry.line_ends(last).1,
+            is_upstream: true,
+        })),
         Key::Named(key) if *key == previous && line > 0 => {
             Some(Moved::along(geometry, line - 1, offset))
         }

@@ -32,6 +32,8 @@ sss-zine-render = { path = ".", features = ["testing"] }
 image = { version = "0.25.10", default-features = false, features = ["png"] }
 # The tests write their save files into a folder that is removed at the end.
 tempfile = "3.27.0"
+# The tests lay out texts of random characters with it.
+proptest = "1.12.0"
 
 [lints]
 workspace = true
