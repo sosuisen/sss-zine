@@ -287,7 +287,7 @@ fn image_with_too_many_pixels_to_decode_is_told_as_too_large() {
     assert!(model.is_dropped_image_too_large());
 }
 
-// ドロップした画像からできた台紙の保存の既定の名前は、画像のファイル名の最後の拡張子を`.zine`に替えた名前である。拡張子がなければ`.zine`を足す。フォルダーは入らず、日本語と空白はそのまま残る。「保存」でも「別名で保存...」でも、閉じる前の「保存」でも同じである。
+// ドロップした画像からできた台紙の保存の既定の名前は、画像のファイル名の最後の点から後ろを`.zine`に替えた名前である。点がないときと、点が先頭にしかないときは、`.zine`を足す。フォルダーは入らず、日本語と空白はそのまま残る。「保存」でも「別名で保存...」でも、閉じる前の「保存」でも同じである。
 #[test]
 fn sheet_from_a_dropped_image_is_saved_under_the_name_of_the_image() {
     let presses: [(&str, &[Event]); 3] = [
@@ -302,6 +302,10 @@ fn sheet_from_a_dropped_image_is_saved_under_the_name_of_the_image() {
         ("folder/photo.JPG", "photo.zine"),
         ("archive.tar.png", "archive.tar.zine"),
         ("sample", "sample.zine"),
+        ("sample.", "sample.zine"),
+        ("a.zine.png", "a.zine.zine"),
+        (".png", ".png.zine"),
+        ("scan 1.5", "scan 1.zine"),
         ("サンプル 画像.png", "サンプル 画像.zine"),
     ] {
         for (press, events) in &presses {
@@ -313,7 +317,11 @@ fn sheet_from_a_dropped_image_is_saved_under_the_name_of_the_image() {
                 .flat_map(|event| model.handle(event.clone()))
                 .collect::<Vec<_>>();
 
-            assert_eq!(asked_name(&effects).as_deref(), Some(name), "{press}");
+            assert_eq!(
+                asked_name(&effects).as_deref(),
+                Some(name),
+                "{image}: {press}"
+            );
         }
     }
 }
