@@ -241,3 +241,22 @@ fn column_break_beside_a_math_sign_does_not_turn_it() {
     assert!((short - long).abs() < 0.01, "{short} {long}");
     assert!((short - width_in_a_row("×")).abs() < 0.01, "{short}");
 }
+
+// 縦書きで、立てる字のあとの「–」は、フォントに縦書き用の字形があっても、横書きの字形を寝かせて描かれる。
+#[test]
+fn dash_after_an_upright_character_is_drawn_with_its_form_of_a_row() {
+    let flat = ink_sizes(WritingMode::HorizontalTb, "–")[0];
+    let column = ink_sizes(WritingMode::VerticalRl, "あ–")[1];
+
+    assert_same_size(column, (flat.1, flat.0));
+}
+
+// 縦書きで、列の末尾の半角の空白は、横書きの空白の幅の分だけ高さを取る。
+#[test]
+fn trailing_space_of_a_column_is_as_long_as_it_is_wide_in_a_row() {
+    let length = lengths_in_a_column(200, "あ ")[1];
+    let width = width_in_a_row(" ");
+
+    assert!(width < EM - 1., "{width}");
+    assert!((length - width).abs() < 0.01, "{length} {width}");
+}
