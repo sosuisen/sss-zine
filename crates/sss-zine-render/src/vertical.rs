@@ -18,6 +18,7 @@ pub(crate) struct Placer {
     right: f32,
     pitch: f32,
     line_cells: usize,
+    line_columns: usize,
     empty_start: f32,
 }
 
@@ -32,6 +33,7 @@ impl Placer {
             right: width,
             pitch: 0.,
             line_cells: 0,
+            line_columns: 0,
             empty_start,
         }
     }
@@ -39,6 +41,7 @@ impl Placer {
     pub(crate) fn start_line(&mut self, first: usize, pitch: f32) {
         self.pitch = pitch;
         self.line_cells = self.geometry.cells.len();
+        self.line_columns = self.geometry.lines.len();
         self.push_column(first);
     }
 
@@ -88,18 +91,32 @@ impl Placer {
 
     pub(crate) fn end_line(&mut self, end: usize) {
         let cells = &mut self.geometry.cells[self.line_cells..];
-        let mut next = end;
-        for cell in cells.iter_mut().rev() {
-            cell.end = next.max(cell.start);
-            next = next.min(cell.start);
+        let mut starts: Vec<usize> = cells.iter().map(|cell| cell.start).collect();
+        starts.sort_unstable();
+        for cell in cells.iter_mut() {
+            cell.end = starts
+                .get(starts.partition_point(|start| *start <= cell.start))
+                .copied()
+                .unwrap_or(end);
         }
+        let columns = self.line_columns..self.geometry.lines.len();
+        let mut is_held = vec![false; columns.len()];
         for cell in cells.iter() {
             let line = &mut self.geometry.lines[cell.line];
-            line.last = line.last.max(cell.end);
+            let held = &mut is_held[cell.line - columns.start];
+            if *held {
+                line.first = line.first.min(cell.start);
+                line.last = line.last.max(cell.end);
+            } else {
+                line.first = cell.start;
+                line.last = cell.end;
+                *held = true;
+            }
         }
-        let last = self.geometry.lines.len() - 1;
-        let line = &mut self.geometry.lines[last];
-        line.last = line.last.max(end);
+        if cells.is_empty() {
+            let line = &mut self.geometry.lines[columns.start];
+            line.last = end;
+        }
         self.right -= self.pitch;
     }
 }

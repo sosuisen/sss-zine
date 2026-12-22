@@ -699,3 +699,42 @@ fn shift_click_extends_the_selection_of_a_vertical_text() {
 
     assert_eq!(text_of(&runner), "一〇四五");
 }
+
+// 縦書きのテキストの頭に、右から左へ書くヘブライ語を打ち込んでも、アプリは落ちない。打ち込んだあと、矢印のキーでカーソルを動かし、Shiftを押しながら1字を選んで消すことができる。
+#[test]
+fn hebrew_typed_into_a_vertical_text_can_be_edited() {
+    let (_dir, mut runner) = editing_at("一二三", upper_part_of_cell(first_column(), 0.));
+
+    type_characters(&mut runner, "שלום");
+    settle(&mut runner);
+    for _ in 0..4 {
+        press(&mut runner, NamedKey::ArrowUp);
+    }
+    press(&mut runner, NamedKey::ArrowDown);
+    press_with_shift(&mut runner, NamedKey::ArrowDown);
+    settle(&mut runner);
+    press(&mut runner, NamedKey::Backspace);
+    settle(&mut runner);
+
+    assert_eq!(text_of(&runner), "שום一二三");
+}
+
+// 縦書きで、右から左へ書く字が列を折り返しても、最後の列で次の列へ移るキーを押すと、カーソルは最後の列の末尾にとどまり、前の列へ戻らない。
+#[test]
+fn next_column_key_stays_on_the_last_column_of_wrapped_hebrew() {
+    let texts: Vec<String> = [3, 6]
+        .into_iter()
+        .map(|presses| {
+            let (_dir, mut runner) = editing_at("一", upper_part_of_cell(first_column(), 1.));
+            type_characters(&mut runner, &"שלום".repeat(10));
+            settle(&mut runner);
+            for _ in 0..presses {
+                press(&mut runner, NamedKey::ArrowLeft);
+            }
+            type_characters(&mut runner, "〇");
+            text_of(&runner)
+        })
+        .collect();
+
+    assert_eq!(texts[0], texts[1]);
+}

@@ -112,7 +112,20 @@ impl Geometry {
     }
 
     /// Returns the line that the caret is in.
+    ///
+    /// A caret before a character is in the line of that character. A caret at the end of a
+    /// line is in the line of the character before it.
     pub fn line_of(&self, caret: Caret) -> usize {
+        let next_to = |cell: &&Cell| {
+            if caret.is_upstream {
+                cell.end == caret.index
+            } else {
+                cell.start == caret.index
+            }
+        };
+        if let Some(cell) = self.cells.iter().find(next_to) {
+            return cell.line;
+        }
         let mut holding = self
             .lines
             .iter()
