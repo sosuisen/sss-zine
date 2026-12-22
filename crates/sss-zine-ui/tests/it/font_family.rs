@@ -1048,3 +1048,21 @@ fn focused_font_row_is_scrolled_into_the_list() {
     let row = keyboard::focused_area(&mut runner).unwrap();
     assert!(contains(list, row), "{row:?} {list:?}");
 }
+
+// フォントの一覧の行でShift+Tabを押すと、一覧が閉じ、フォーカスはメニューに戻る。
+#[test]
+fn shift_tab_on_a_font_row_closes_the_list_and_focuses_the_menu() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = sample_text_with_the_menu_focused_by_keys(dir.path());
+    open_the_list_with_enter(&mut runner);
+    press_down(&mut runner, 2);
+
+    keyboard::shift_tab(&mut runner);
+
+    assert!(rows(&runner).is_empty());
+    assert!(keyboard::is_focused_on(
+        &mut runner,
+        AccessibilityRole::ComboBox,
+        DEFAULT_FONT
+    ));
+}

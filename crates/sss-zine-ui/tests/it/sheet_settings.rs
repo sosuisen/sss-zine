@@ -5,6 +5,7 @@ use sss_zine_document::RgbColor;
 use tempfile::TempDir;
 
 use super::exporting::{export, show_exporting};
+use super::keyboard;
 use super::selection::frame_areas;
 use super::sheet_size_dialog::{
     Field, backspaces, color_code_area, color_code_field, fields, focus_width, mouse_at,
@@ -747,4 +748,57 @@ fn valid_key_after_close_in_the_same_batch_changes_nothing() {
 
     assert!(!has_label(&runner, TITLE));
     assert_eq!(sheet_color(&mut runner), RED);
+}
+
+fn preset_row_focused_by_keys(dir: &TempDir) -> (TestingRunner, Option<String>) {
+    let mut runner = show_settings(dir);
+    keyboard::navigate_with_the_keyboard(&runner);
+    for _ in 0..20 {
+        if keyboard::focused_role(&mut runner) == Some(AccessibilityRole::ComboBox) {
+            break;
+        }
+        keyboard::press(&mut runner, Key::Named(NamedKey::Tab));
+    }
+    let button = keyboard::focused_name(&mut runner);
+    assert_eq!(
+        keyboard::focused_role(&mut runner),
+        Some(AccessibilityRole::ComboBox)
+    );
+    keyboard::press(&mut runner, Key::Named(NamedKey::Enter));
+    keyboard::press(&mut runner, Key::Named(NamedKey::ArrowDown));
+    assert_eq!(
+        keyboard::focused_role(&mut runner),
+        Some(AccessibilityRole::ListBoxOption)
+    );
+    (runner, button)
+}
+
+// 台紙を開いたまま設定のダイアログで規定値の一覧の行にフォーカスを移し、Tabを押すと、フォーカスはダイアログの下ではなく、規定値のボタンに戻る。
+#[test]
+fn tab_on_a_preset_row_over_a_sheet_focuses_the_preset_button() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, button) = preset_row_focused_by_keys(&dir);
+
+    keyboard::press(&mut runner, Key::Named(NamedKey::Tab));
+
+    assert_eq!(
+        keyboard::focused_role(&mut runner),
+        Some(AccessibilityRole::ComboBox)
+    );
+    assert_eq!(keyboard::focused_name(&mut runner), button);
+}
+
+// 台紙を開いたまま設定のダイアログで規定値の一覧の行にフォーカスを移し、Shift+Tabを押すと、フォーカスはダイアログの下ではなく、規定値のボタンに戻る。
+#[test]
+fn shift_tab_on_a_preset_row_over_a_sheet_focuses_the_preset_button() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, button) = preset_row_focused_by_keys(&dir);
+
+    keyboard::shift_tab(&mut runner);
+
+    assert_eq!(
+        keyboard::focused_role(&mut runner),
+        Some(AccessibilityRole::ComboBox)
+    );
+    assert_eq!(keyboard::focused_name(&mut runner), button);
 }

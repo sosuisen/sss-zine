@@ -535,3 +535,21 @@ fn disabled_blend_menu_is_skipped_by_tab() {
         );
     }
 }
+
+// 合成方法の一覧の行でShift+Tabを押すと、一覧が閉じ、フォーカスはメニューに戻る。
+#[test]
+fn shift_tab_on_a_blend_row_closes_the_list_and_focuses_the_menu() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = image_with_the_menu_focused_by_keys(&dir);
+    open_the_list_with_enter(&mut runner);
+    press_down(&mut runner, 2);
+
+    keyboard::shift_tab(&mut runner);
+
+    assert!(rows(&runner).is_empty());
+    assert!(keyboard::is_focused_on(
+        &mut runner,
+        AccessibilityRole::ComboBox,
+        "通常"
+    ));
+}
