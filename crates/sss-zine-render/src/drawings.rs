@@ -3,11 +3,12 @@ use std::{
     collections::HashMap,
     mem,
     rc::Rc,
+    sync::Arc,
 };
 
 use skia_safe::{
     Canvas, ClipOp, Codec, Data, FilterMode, FontMgr, ISize, Image, ImageInfo, MipmapMode, Paint,
-    Picture, PictureRecorder, Rect, SamplingOptions, Size, Typeface,
+    Picture, PictureRecorder, Rect, SamplingOptions, Size, Surface, Typeface,
     resources::{
         ImageAsset, ResourceProvider,
         helpers::{ResourceKind, identify_resource_kind},
@@ -25,25 +26,37 @@ const LIGHT_AMOUNT: u32 = 500;
 const LIGHT_TOTAL: u64 = 2500;
 
 #[derive(Clone, Copy)]
-pub(crate) struct BitmapLimit(f32);
+pub(crate) struct BitmapLimit {
+    pixels: f32,
+    is_kept: bool,
+}
 
 impl BitmapLimit {
     pub(crate) fn of_one_object() -> Self {
-        Self(SCREEN_MAX_PIXELS)
+        Self {
+            pixels: SCREEN_MAX_PIXELS,
+            is_kept: true,
+        }
     }
 
     pub(crate) fn of_sheet(sheet: &Sheet) -> Self {
         let size = sheet.size();
-        Self(size.width() as f32 * size.height() as f32)
+        Self {
+            pixels: size.width() as f32 * size.height() as f32,
+            is_kept: true,
+        }
     }
 
     pub(crate) fn of_png(sheet: &Sheet, scale: f32) -> Self {
         let enlarged = scale.max(1.);
-        Self(Self::of_sheet(sheet).0 * enlarged * enlarged)
+        Self {
+            pixels: Self::of_sheet(sheet).pixels * enlarged * enlarged,
+            is_kept: false,
+        }
     }
 
     fn bitmap_size(self, (width, height): (f32, f32)) -> (i32, i32) {
-        let shrink = (self.0 / (width * height)).sqrt().min(1.);
+        let shrink = (self.pixels / (width * height)).sqrt().min(1.);
         let side = |length: f32| (length * shrink).ceil().max(1.) as i32;
         (side(width), side(height))
     }
@@ -62,7 +75,7 @@ enum Place {
 }
 
 struct Drawn {
-    svg: String,
+    svg: Arc<str>,
     painting: Option<Rc<Painting>>,
 }
 
@@ -89,10 +102,10 @@ impl Drawings {
             .iter()
             .filter_map(Object::as_drawing)
             .filter_map(|drawing| {
-                let svg = drawing.svg()?;
+                let svg = drawing.shared_svg()?;
                 let drawn = old
                     .remove(&drawing.id())
-                    .filter(|drawn| drawn.svg == svg)
+                    .filter(|drawn| is_same(&drawn.svg, svg))
                     .unwrap_or_else(|| Drawn::read(drawing, svg));
                 Some((drawing.id(), drawn))
             })
@@ -159,9 +172,11 @@ impl Drawings {
     }
 
     fn painting_of(&self, drawing: &DrawingObject) -> Option<Rc<Painting>> {
-        let svg = drawing.svg()?;
+        let svg = drawing.shared_svg()?;
         let mut drawn = self.drawn.borrow_mut();
-        let known = drawn.get(&drawing.id()).filter(|drawn| drawn.svg == svg);
+        let known = drawn
+            .get(&drawing.id())
+            .filter(|drawn| is_same(&drawn.svg, svg));
         if let Some(known) = known {
             return known.painting.clone();
         }
@@ -173,12 +188,16 @@ impl Drawings {
 }
 
 impl Drawn {
-    fn read(drawing: &DrawingObject, svg: &str) -> Self {
+    fn read(drawing: &DrawingObject, svg: &Arc<str>) -> Self {
         Self {
-            svg: svg.to_owned(),
+            svg: Arc::clone(svg),
             painting: read_svg(drawing, svg).map(Rc::new),
         }
     }
+}
+
+fn is_same(known: &Arc<str>, svg: &Arc<str>) -> bool {
+    Arc::ptr_eq(known, svg) || known == svg
 }
 
 fn mark_light<'a>(paintings: impl Iterator<Item = &'a Painting> + Clone) {
@@ -232,18 +251,65 @@ impl Painting {
         pixels: (f32, f32),
         size: BitmapSize,
     ) {
-        let Some(bitmap) = self.bitmap(canvas, place, pixels, size) else {
+        if !size.limit.is_kept {
+            self.paint_part_on_the_canvas(canvas, (width, height), pixels, size.limit);
+            return;
+        }
+        if let Some(bitmap) = self.bitmap(canvas, place, pixels, size) {
+            paste(canvas, &bitmap, Rect::from_wh(width, height));
+        }
+    }
+
+    fn paint_part_on_the_canvas(
+        &self,
+        canvas: &Canvas,
+        (width, height): (f32, f32),
+        pixels: (f32, f32),
+        limit: BitmapLimit,
+    ) {
+        let Some(shown) = shown_part(canvas) else {
             return;
         };
-        let mut paint = Paint::default();
-        paint.set_anti_alias(true);
-        canvas.draw_image_rect_with_sampling_options(
+        let (bitmap_width, bitmap_height) = limit.bitmap_size(pixels);
+        let ratio = (bitmap_width as f32 / width, bitmap_height as f32 / height);
+        let left = ((shown.left * ratio.0).floor() as i32 - 1).max(0);
+        let top = ((shown.top * ratio.1).floor() as i32 - 1).max(0);
+        let right = ((shown.right * ratio.0).ceil() as i32 + 1).min(bitmap_width);
+        let bottom = ((shown.bottom * ratio.1).ceil() as i32 + 1).min(bitmap_height);
+        let part = (right - left, bottom - top);
+        let Some(mut surface) = surfaces::raster_n32_premul(part) else {
+            return;
+        };
+        #[cfg(feature = "testing")]
+        counts::count_bitmap(part);
+        let bitmap = self.drawn_on(&mut surface, (bitmap_width, bitmap_height), (left, top));
+        drop(surface);
+        paste(
+            canvas,
             &bitmap,
-            None,
-            Rect::from_wh(width, height),
-            SamplingOptions::new(FilterMode::Linear, MipmapMode::Linear),
-            &paint,
+            Rect::from_ltrb(
+                left as f32 / ratio.0,
+                top as f32 / ratio.1,
+                right as f32 / ratio.0,
+                bottom as f32 / ratio.1,
+            ),
         );
+    }
+
+    fn drawn_on(
+        &self,
+        surface: &mut Surface,
+        (width, height): (i32, i32),
+        (left, top): (i32, i32),
+    ) -> Image {
+        let canvas = surface.canvas();
+        canvas.translate((-left as f32, -top as f32));
+        canvas.scale((
+            width as f32 / self.size.width,
+            height as f32 / self.size.height,
+        ));
+        canvas.draw_picture(&self.picture, None, None);
+        surface.image_snapshot()
     }
 
     fn bitmap(
@@ -263,21 +329,33 @@ impl Painting {
             return Some(bitmap.clone());
         }
         #[cfg(feature = "testing")]
-        counts::BITMAP_DRAWS.set(counts::BITMAP_DRAWS.get() + 1);
+        counts::count_bitmap((width, height));
         let info = ImageInfo::new_n32_premul((width, height), None);
         let mut surface = canvas
             .new_surface(&info, None)
             .or_else(|| surfaces::raster_n32_premul((width, height)))?;
-        let bitmap_canvas = surface.canvas();
-        bitmap_canvas.scale((
-            width as f32 / self.size.width,
-            height as f32 / self.size.height,
-        ));
-        bitmap_canvas.draw_picture(&self.picture, None, None);
-        let bitmap = surface.image_snapshot();
+        let bitmap = self.drawn_on(&mut surface, (width, height), (0, 0));
         bitmaps.insert(place, bitmap.clone());
         Some(bitmap)
     }
+}
+
+fn paste(canvas: &Canvas, bitmap: &Image, place: Rect) {
+    let mut paint = Paint::default();
+    paint.set_anti_alias(true);
+    canvas.draw_image_rect_with_sampling_options(
+        bitmap,
+        None,
+        place,
+        SamplingOptions::new(FilterMode::Linear, MipmapMode::Linear),
+        &paint,
+    );
+}
+
+fn shown_part(canvas: &Canvas) -> Option<Rect> {
+    let device = canvas.device_clip_bounds()?;
+    let to_local = canvas.local_to_device_as_3x3().invert()?;
+    Some(to_local.map_rect(Rect::from(device)).0)
 }
 
 #[cfg(feature = "gpu")]
@@ -306,6 +384,18 @@ mod counts {
         pub(super) static SVG_READS: Cell<usize> = const { Cell::new(0) };
         pub(super) static BITMAP_DRAWS: Cell<usize> = const { Cell::new(0) };
         pub(super) static DIRECT_PAINTS: Cell<usize> = const { Cell::new(0) };
+        pub(super) static BITMAP_PIXELS: Cell<u64> = const { Cell::new(0) };
+    }
+
+    pub(super) fn count_bitmap((width, height): (i32, i32)) {
+        BITMAP_DRAWS.set(BITMAP_DRAWS.get() + 1);
+        BITMAP_PIXELS.set(BITMAP_PIXELS.get() + (width as u64) * (height as u64));
+    }
+
+    /// Returns the number of pixels of all the bitmaps of drawing objects that this thread has
+    /// drawn.
+    pub fn bitmap_pixels() -> u64 {
+        BITMAP_PIXELS.get()
     }
 
     /// Returns how many times this thread has drawn the bitmap of a drawing object.
@@ -325,7 +415,7 @@ mod counts {
 }
 
 #[cfg(feature = "testing")]
-pub use counts::{bitmap_draws, direct_paints, svg_reads};
+pub use counts::{bitmap_draws, bitmap_pixels, direct_paints, svg_reads};
 
 fn read_svg(drawing: &DrawingObject, svg: &str) -> Option<Painting> {
     #[cfg(feature = "testing")]
@@ -381,5 +471,67 @@ impl ResourceProvider for EmbeddedImages {
 
     fn font_mgr(&self) -> FontMgr {
         FontMgr::empty()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use skia_safe::{Rect, surfaces};
+    use sss_zine_document::{DrawingObject, Frame, Object, ObjectId, RgbColor, Sheet, SheetSize};
+
+    use super::{BitmapLimit, Drawings};
+
+    fn heavy_drawing() -> DrawingObject {
+        let rects: String = (0..600)
+            .map(|index| {
+                format!(
+                    r#"<rect x="{}" width="1" height="10" fill="red"/>"#,
+                    index % 10
+                )
+            })
+            .collect();
+        DrawingObject::new(
+            ObjectId::new(1),
+            "sample/shape.wasm".to_owned(),
+            1,
+            Vec::new(),
+            format!(
+                r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 10 10">{rects}</svg>"#
+            ),
+            Frame::whole(0, 0, 100, 100),
+        )
+    }
+
+    fn held_bitmaps(limit: impl Fn(&Sheet) -> BitmapLimit) -> usize {
+        let drawing = heavy_drawing();
+        let sheet = Sheet::new(
+            SheetSize::new(100, 100).unwrap(),
+            vec![Object::Drawing(drawing.clone())],
+            RgbColor::WHITE,
+            None,
+        );
+        let drawings = Drawings::default();
+        drawings.keep_only(&sheet);
+        let mut surface = surfaces::raster_n32_premul((100, 100)).unwrap();
+        drawings.draw(
+            surface.canvas(),
+            &drawing,
+            Rect::from_wh(100., 100.),
+            limit(&sheet),
+        );
+        drawings
+            .drawn
+            .borrow()
+            .values()
+            .filter_map(|drawn| drawn.painting.as_ref())
+            .map(|painting| painting.bitmaps.borrow().len())
+            .sum()
+    }
+
+    // PNGの書き出しでは、重い描画オブジェクトのビットマップは、台紙に重ねたあと持ち続けない。画面のために台紙を描くときは、描き直さずに済むように持つ。
+    #[test]
+    fn png_export_does_not_keep_the_bitmap_of_a_drawing() {
+        assert_eq!(held_bitmaps(|sheet| BitmapLimit::of_png(sheet, 1.)), 0);
+        assert_eq!(held_bitmaps(BitmapLimit::of_sheet), 1);
     }
 }

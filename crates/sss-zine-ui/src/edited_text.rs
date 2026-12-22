@@ -27,6 +27,7 @@ pub(crate) struct LaidOut {
     pub(crate) id: ObjectId,
     pub(crate) text: String,
     pub(crate) layout: Rc<TextLayout>,
+    pub(crate) scale: f32,
     pub(crate) scale_factor: f32,
 }
 
@@ -164,6 +165,7 @@ impl ElementExt for EditedText {
             id: self.text.id(),
             text: self.text.text().to_owned(),
             layout: layout.clone(),
+            scale: self.scale,
             scale_factor,
         });
         let size = Size2D::new(context.area_size.width, layout.height());

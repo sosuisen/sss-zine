@@ -276,7 +276,11 @@ fn grab_area_is_8px_around_the_frame_on_a_shrunk_sheet() {
 
 const OPEN: &str = "開く";
 
-fn open_text_object(dir: &TempDir, frame: (u32, u32, u32, u32), text: &str) -> TestingRunner {
+pub(super) fn open_text_object(
+    dir: &TempDir,
+    frame: (u32, u32, u32, u32),
+    text: &str,
+) -> TestingRunner {
     let (x, y, width, height) = frame;
     let object = format!(
         r#"{{"type": "text", "x": {x}, "y": {y}, "width": {width}, "height": {height}, "font_size": 32, "text": "{text}"}}"#
@@ -312,12 +316,12 @@ fn queue_mouse(runner: &mut TestingRunner, name: MouseEventName, at: (f32, f32))
     });
 }
 
-fn cursor_at(runner: &mut TestingRunner, at: (f32, f32)) -> CursorIcon {
+pub(super) fn cursor_at(runner: &mut TestingRunner, at: (f32, f32)) -> CursorIcon {
     runner.move_cursor(point(at));
     runner.cursor_icon()
 }
 
-fn assert_frame_moved(runner: &mut TestingRunner, from: (f32, f32)) {
+pub(super) fn assert_frame_moved(runner: &mut TestingRunner, from: (f32, f32)) {
     let before = frame_areas(runner)[0];
     drag(runner, from, (from.0 + 20., from.1 + 30.));
     let after = frame_areas(runner)[0];
@@ -416,7 +420,7 @@ fn click_in_the_same_batch_as_selecting_another_text_object_uses_its_own_charact
     assert_eq!(cursors, [1]);
 }
 
-// 開いたファイルのテキストオブジェクトを、パネルで初めて選んだのと同じ回に、台紙でクリックしても、アプリは止まらない。カーソルは、文字の末尾にある。
+// 開いたファイルのテキストオブジェクトを、パネルで初めて選んだのと同じ回に、台紙でクリックしても、アプリは止まらない。カーソルは、配置ができるのを待って、クリックした所（文字の前）に置かれる。
 #[test]
 fn click_in_the_same_batch_as_the_first_selection_does_not_stop_the_app() {
     let dir = TempDir::new().unwrap();
@@ -432,7 +436,7 @@ fn click_in_the_same_batch_as_the_first_selection_does_not_stop_the_app() {
     queue_mouse(&mut runner, MouseEventName::MouseUp, at);
     runner.sync_and_update();
 
-    assert_eq!(shown_texts(&runner)[0].cursor, Some(1));
+    assert_eq!(shown_texts(&runner)[0].cursor, Some(0));
 }
 
 // 枠の下にはみ出した文字をクリックしても、カーソルが、クリックした所に動く。

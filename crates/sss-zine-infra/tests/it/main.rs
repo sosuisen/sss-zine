@@ -419,3 +419,86 @@ fn background_image_file_that_cannot_be_read_is_answered_without_content() {
         Some(Event::BackgroundImageRead { path, bytes: None })
     );
 }
+
+fn read_file_head(path: &Path, size: u64) -> Option<Event> {
+    Infra::new(path.parent().unwrap()).run(FileEffect::ReadFileHead {
+        path: path.to_path_buf(),
+        at: Some((10., 20.)),
+        size,
+    })
+}
+
+fn file_head_read(path: &Path, bytes: Option<Vec<u8>>) -> Option<Event> {
+    Some(Event::FileHeadRead {
+        path: path.to_path_buf(),
+        at: Some((10., 20.)),
+        bytes,
+    })
+}
+
+// ファイルの先頭を読むエフェクトを実行すると、先頭から指定の大きさまでの中身が、同じパスと同じ位置と一緒に、イベントで返る。
+#[test]
+fn head_of_a_file_is_read_up_to_the_size() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("sample.dat");
+    fs::write(&path, [1, 2, 3, 4, 5]).unwrap();
+
+    assert_eq!(
+        read_file_head(&path, 3),
+        file_head_read(&path, Some(vec![1, 2, 3]))
+    );
+}
+
+// 指定の大きさより短いファイルは、全体が返る。
+#[test]
+fn file_shorter_than_the_head_is_read_whole() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("sample.dat");
+    fs::write(&path, [1, 2]).unwrap();
+
+    assert_eq!(
+        read_file_head(&path, 3),
+        file_head_read(&path, Some(vec![1, 2]))
+    );
+}
+
+// 読めないファイルの先頭には、中身のないイベントが返る。
+#[test]
+fn head_of_a_file_that_cannot_be_read_is_answered_without_content() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("missing.dat");
+
+    assert_eq!(read_file_head(&path, 3), file_head_read(&path, None));
+}
+
+// 背景画像のファイルの先頭を読むエフェクトを実行すると、先頭から指定の大きさまでの中身が、同じパスと一緒に、イベントで返る。読めないファイルには、中身のないイベントが返る。
+#[test]
+fn head_of_a_background_image_is_read_up_to_the_size() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("sample.dat");
+    fs::write(&path, [1, 2, 3, 4, 5]).unwrap();
+    let missing = dir.path().join("missing.dat");
+    let infra = Infra::new(dir.path());
+
+    let read = |path: &Path| {
+        infra.run(FileEffect::ReadBackgroundImageHead {
+            path: path.to_path_buf(),
+            size: 3,
+        })
+    };
+
+    assert_eq!(
+        read(&path),
+        Some(Event::BackgroundImageHeadRead {
+            path: path.clone(),
+            bytes: Some(vec![1, 2, 3]),
+        })
+    );
+    assert_eq!(
+        read(&missing),
+        Some(Event::BackgroundImageHeadRead {
+            path: missing.clone(),
+            bytes: None,
+        })
+    );
+}

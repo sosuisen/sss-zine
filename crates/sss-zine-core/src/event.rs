@@ -77,9 +77,9 @@ pub enum Event {
     BackgroundImagePathChosen(PathBuf),
     /// The artist dropped files on the row of the sheet, in the object panel.
     ///
-    /// The model asks for the content of one file with
-    /// [`FileEffect::ReadBackgroundImage`](crate::FileEffect::ReadBackgroundImage), and waits
-    /// for it. See
+    /// The model asks for the head of one file with
+    /// [`FileEffect::ReadBackgroundImageHead`](crate::FileEffect::ReadBackgroundImageHead), and
+    /// waits for it. See
     /// [`Model::is_asking_background_image`](crate::Model::is_asking_background_image).
     /// Several files do nothing.
     /// The screen sends it only while the model is not asking for an image and no image waits
@@ -89,6 +89,19 @@ pub enum Event {
     ///
     /// Nothing changes.
     BackgroundImageCancelled,
+    /// The head of the file that
+    /// [`FileEffect::ReadBackgroundImageHead`](crate::FileEffect::ReadBackgroundImageHead)
+    /// named was read, or could not be read.
+    ///
+    /// When the head shows a PNG or JPEG file, the model asks for the whole file with
+    /// [`FileEffect::ReadBackgroundImage`](crate::FileEffect::ReadBackgroundImage).
+    /// Otherwise, the model stops asking for an image, and nothing else changes.
+    BackgroundImageHeadRead {
+        /// The file.
+        path: PathBuf,
+        /// The head of the file. [`None`] when the file could not be read.
+        bytes: Option<Vec<u8>>,
+    },
     /// The file that
     /// [`FileEffect::ReadBackgroundImage`](crate::FileEffect::ReadBackgroundImage) named was
     /// read, or could not be read.
@@ -134,14 +147,27 @@ pub enum Event {
     SheetSizeChanged(SheetSize),
     /// The artist dropped files on the window.
     ///
-    /// The model asks for the content of one file with
-    /// [`FileEffect::ReadFile`](crate::FileEffect::ReadFile).
+    /// The model asks for the head of one file with
+    /// [`FileEffect::ReadFileHead`](crate::FileEffect::ReadFileHead).
     /// Several files do nothing.
     FilesDropped {
         /// The dropped files.
         paths: Vec<PathBuf>,
         /// The drop point in pixels of the sheet. [`None`] when the sheet is not shown.
         at: Option<(f32, f32)>,
+    },
+    /// The head of the file that
+    /// [`FileEffect::ReadFileHead`](crate::FileEffect::ReadFileHead) named was read.
+    ///
+    /// When the head shows a PNG or JPEG file, the model asks for the whole file with
+    /// [`FileEffect::ReadFile`](crate::FileEffect::ReadFile). Otherwise, nothing happens.
+    FileHeadRead {
+        /// The file.
+        path: PathBuf,
+        /// The drop point in pixels of the sheet, as [`Event::FilesDropped`] had it.
+        at: Option<(f32, f32)>,
+        /// The head of the file. [`None`] when the file could not be read.
+        bytes: Option<Vec<u8>>,
     },
     /// The file that [`FileEffect::ReadFile`](crate::FileEffect::ReadFile) named was read.
     ///

@@ -248,3 +248,15 @@ fn selection_and_underline_cover_every_glyph_of_a_cluster_in_a_column() {
 fn column_does_not_break_between_the_glyphs_of_one_character() {
     assert_eq!(columns_of(10, "\u{0E33}"), [(0, 1)]);
 }
+
+// 縦書きでも、空白のあとの「。」は列の頭に置かない。前の字を連れて次の列へ送る。
+#[test]
+fn full_stop_after_a_space_does_not_start_a_column() {
+    assert_eq!(columns_of(90, "ああああ 。"), [(0, 3), (3, 6)]);
+}
+
+// 縦書きで、字の高さの和が枠の高さとちょうど同じ列は、折り返さない。高さ40pxの枠に、20pxの字が2つ入る。
+#[test]
+fn column_exactly_as_long_as_the_frame_does_not_wrap() {
+    assert_eq!(columns_of(40, "ああ"), [(0, 2)]);
+}

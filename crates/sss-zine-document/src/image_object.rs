@@ -1,5 +1,5 @@
 use crate::object::Flip;
-use image::RgbaImage;
+use image::{ImageFormat, RgbaImage};
 
 use crate::{BlendMode, Opacity, Rotation, frame::Frame};
 use std::{
@@ -158,6 +158,14 @@ impl DecodedImage {
     pub fn decode(bytes: &[u8]) -> Option<Self> {
         let image = image::load_from_memory(bytes).ok()?.into_rgba8();
         Some(Self::from_rgba(image))
+    }
+
+    /// Returns whether the head of a file shows a PNG or JPEG file.
+    pub fn is_head_of_image(head: &[u8]) -> bool {
+        matches!(
+            image::guess_format(head),
+            Ok(ImageFormat::Png | ImageFormat::Jpeg)
+        )
     }
 
     /// Returns the number of pixels in a row.

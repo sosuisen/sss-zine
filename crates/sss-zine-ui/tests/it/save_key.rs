@@ -12,7 +12,7 @@ use super::text::add_sample_text;
 use super::typing::shown_texts;
 use super::waiting::settle;
 
-fn press_s(runner: &mut TestingRunner, modifiers: Modifiers) {
+pub(super) fn press_s(runner: &mut TestingRunner, modifiers: Modifiers) {
     press_letter(runner, "s", modifiers);
 }
 
