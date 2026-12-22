@@ -11,7 +11,7 @@ use sss_zine_infra::Infra;
 use sss_zine_ui::{AppExit, MenuBar, MenuCommand};
 use tempfile::TempDir;
 
-use super::format_dialog::{choice, press_escape};
+use super::format_dialog::{choice, press_choice, press_escape};
 use super::language::{in_each_language, tr};
 use super::leaving::has_label;
 use super::resizing::{assert_changed, drag_handle, show_image};
@@ -31,6 +31,7 @@ const CLOSE: &str = "閉じる";
 const DRAWING_FUNCTIONS_FOLDER: &str = "描画関数フォルダーを開く";
 const RESTART_NOTE: &str = "追加した描画関数を反映させるには、アプリの再起動が必要です。";
 const FOLDER_FAILED: &str = "描画関数フォルダーを開けませんでした。";
+const START_SCREEN: &str = "起動時に開始画面を開く";
 const SHEET_SETTINGS: &str = "設定";
 const SHEET_SETTINGS_TITLE: &str = "台紙の設定";
 const SHEET_SIZE: &str = "台紙サイズ";
@@ -81,17 +82,6 @@ fn show_sheet_opening_folders(
     (show_sheet_with_infra(settings_dir, infra), opened)
 }
 
-fn has_check_box(runner: &TestingRunner) -> bool {
-    let dialog = dialog_area(runner);
-    runner
-        .find_many(|node, element| {
-            (element.accessibility().builder.role() == AccessibilityRole::CheckBox)
-                .then(|| area_of(&node))
-        })
-        .into_iter()
-        .any(|area| inside(dialog, area))
-}
-
 fn item_names(runner: &TestingRunner) -> Vec<String> {
     items(runner).into_iter().map(|item| item.name).collect()
 }
@@ -101,7 +91,7 @@ fn press_in_menu_bar(runner: &mut TestingRunner, menu_bar: &MenuBar, command: Me
     settle(runner);
 }
 
-// ファイルメニューの「アプリの設定...」を押すと、アプリの設定のダイアログが出る。ダイアログには、チェックボックスがない。「閉じる」を押すと、ダイアログが閉じる。Escでも閉じる。
+// ファイルメニューの「アプリの設定...」を押すと、アプリの設定のダイアログが出る。「閉じる」を押すと、ダイアログが閉じる。Escでも閉じる。
 #[test]
 fn app_settings_item_shows_the_dialog_and_close_or_escape_closes_it() {
     let dir = TempDir::new().unwrap();
@@ -110,7 +100,6 @@ fn app_settings_item_shows_the_dialog_and_close_or_escape_closes_it() {
     open_app_settings(&mut runner);
 
     assert!(has_label(&runner, TITLE));
-    assert!(!has_check_box(&runner));
 
     press_label(&mut runner, CLOSE);
     assert!(!has_label(&runner, TITLE));
@@ -193,7 +182,7 @@ fn app_settings_dialog_keeps_the_drag_from_the_handle_of_the_image() {
     assert_changed(frame_areas(&runner)[0], before, (0., 0., 0., 0.), CORNER);
 }
 
-// アプリの設定のダイアログは、項目ごとに、操作する部品の下にその説明を置く。項目は、上から「描画関数フォルダーを開く」のボタンと「追加した描画関数を反映させるには、アプリの再起動が必要です。」、「English」と「日本語」の言語の選択と「画面の言語を選んでください。」の順に並ぶ。どれもダイアログの中にある。日本語でも英語でも同じである。
+// アプリの設定のダイアログは、項目ごとに、操作する部品の下にその説明を置く。項目は、上から「描画関数フォルダーを開く」のボタンと「追加した描画関数を反映させるには、アプリの再起動が必要です。」、「English」と「日本語」の言語の選択と「画面の言語を選んでください。」、「起動時に開始画面を開く」のチェックボックスの順に並ぶ。どれもダイアログの中にある。日本語でも英語でも同じである。
 #[test]
 fn app_settings_dialog_puts_each_description_under_its_control_in_each_language() {
     in_each_language(check_the_order_of_the_app_settings);
@@ -230,7 +219,13 @@ fn check_the_order_of_the_app_settings() {
             "Choose the language of the app.",
         ),
     );
-    let order = [button, restart_note, english, language_note];
+    let start_screen = choice(
+        &runner,
+        tr(START_SCREEN, "Show the start screen at startup"),
+    )
+    .expect("missing the start screen check box")
+    .area;
+    let order = [button, restart_note, english, language_note, start_screen];
     for pair in order.windows(2) {
         assert!(pair[0].bottom() <= pair[1].top, "{pair:?}");
     }
@@ -305,4 +300,56 @@ fn notes_of_the_app_settings_span_the_dialog_between_its_margins_in_each_languag
             );
         }
     });
+}
+
+fn shows_start_screen(runner: &TestingRunner) -> bool {
+    choice(runner, START_SCREEN)
+        .expect("missing the start screen check box")
+        .is_selected
+}
+
+// アプリの設定の「起動時に開始画面を開く」には、初めはチェックが付いている。押すと外れ、設定のファイルにすぐに書かれる。ダイアログは残る。もう一度押すと、チェックが付き、書かれる。
+#[test]
+fn start_screen_check_box_of_the_app_settings_is_written_at_once() {
+    let dir = TempDir::new().unwrap();
+    let settings = dir.path().join("settings.json");
+    let written = || std::fs::read_to_string(&settings).unwrap();
+    let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
+    open_app_settings(&mut runner);
+    assert!(shows_start_screen(&runner));
+
+    press_choice(&mut runner, START_SCREEN);
+
+    assert!(!shows_start_screen(&runner));
+    assert!(has_label(&runner, TITLE));
+    assert!(written().contains(r#""shows_start_screen": false"#));
+
+    press_choice(&mut runner, START_SCREEN);
+
+    assert!(shows_start_screen(&runner));
+    assert!(written().contains(r#""shows_start_screen": true"#));
+}
+
+// 開始画面のチェックを外してから、メニューバーの「設定...」でアプリの設定を出すと、「起動時に開始画面を開く」のチェックも外れている。ここで付けると、開始画面のチェックも付く。
+#[test]
+fn start_screen_check_boxes_of_the_two_dialogs_agree() {
+    const THIS_START_SCREEN: &str = "起動時にこの開始画面を開く";
+    let dir = TempDir::new().unwrap();
+    let menu_bar = MenuBar::new();
+    let mut runner = start_with_menu_bar(
+        dir.path(),
+        cancelled_dialogs(),
+        AppExit::new(|| ()),
+        menu_bar.clone(),
+    );
+    press_choice(&mut runner, THIS_START_SCREEN);
+
+    press_in_menu_bar(&mut runner, &menu_bar, MenuCommand::AppSettings);
+    assert!(!shows_start_screen(&runner));
+
+    press_choice(&mut runner, START_SCREEN);
+    press_label(&mut runner, CLOSE);
+
+    let check_box = choice(&runner, THIS_START_SCREEN).expect("missing the check box");
+    assert!(check_box.is_selected);
 }

@@ -54,7 +54,7 @@ pub(super) fn press_open(runner: &mut TestingRunner) {
     press_discard(runner);
 }
 
-fn saved_file(dir: &Path) -> PathBuf {
+pub(super) fn saved_file(dir: &Path) -> PathBuf {
     let settings = TempDir::new().unwrap();
     let path = dir.join("sample.zine");
     let dialog = FakeDialog::answering(path.clone());

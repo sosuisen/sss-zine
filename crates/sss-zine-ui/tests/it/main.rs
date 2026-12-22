@@ -31,6 +31,7 @@ mod drawing_picture;
 mod drawing_place;
 mod drawing_resizing;
 mod duplicating;
+mod empty_main;
 mod escape;
 mod exporting;
 mod eyedropper;
