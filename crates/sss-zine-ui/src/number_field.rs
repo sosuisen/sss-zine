@@ -31,6 +31,21 @@ impl SliderRange {
         (self.clamp(value) - self.min) as f32 / (self.max - self.min) as f32
     }
 
+    fn moved(self, value: i64, key: &Key) -> Option<Option<i64>> {
+        let (target, direction) = match key {
+            Key::Named(NamedKey::ArrowRight | NamedKey::ArrowUp) => {
+                (self.clamp(self.clamp(value) + 1), 1)
+            }
+            Key::Named(NamedKey::ArrowLeft | NamedKey::ArrowDown) => {
+                (self.clamp(self.clamp(value) - 1), -1)
+            }
+            Key::Named(NamedKey::End) => (self.max, 1),
+            Key::Named(NamedKey::Home) => (self.min, -1),
+            _ => return None,
+        };
+        Some(((target - value).signum() == direction).then_some(target))
+    }
+
     fn at(self, share: f32) -> i64 {
         self.min + (share.clamp(0., 1.) * (self.max - self.min) as f32).round() as i64
     }
@@ -139,6 +154,7 @@ impl Component for SliderStrip {
                     .corner_radius(TRACK_HEIGHT / 2.)
                     .background(colors.active),
             );
+        let keyed = self.on_slide.clone();
         let on_slide = self.on_slide.clone();
         let slide_to = move |x: f64| {
             let area = *area.peek();
@@ -188,7 +204,15 @@ impl Component for SliderStrip {
                 .on_global_pointer_up(move |_| dragging.set_if_modified(false))
                 .child(track)
                 .child(thumb),
-            |_| false,
+            move |key: &Key| {
+                let Some(moved) = range.moved(value, key) else {
+                    return false;
+                };
+                if let Some(target) = moved {
+                    keyed.call(target);
+                }
+                true
+            },
         )
     }
 }

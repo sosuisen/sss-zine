@@ -6,7 +6,6 @@ use super::font_size::{
     field_text, font_size_fields, replace_field_text, shown_characters, shown_font_sizes,
 };
 use super::keyboard;
-use super::modal_focus::focus_like_a_window;
 use super::sheet_view::{Area, area_of, label_area, show_sheet};
 use super::text::{add_sample_text, click};
 use super::waiting::{settle, wait_for_the_text_focus};
@@ -179,7 +178,6 @@ fn open_with_the_keyboard(runner: &mut TestingRunner) {
     keyboard::navigate_with_the_keyboard(runner);
     let field = font_size_fields(runner)[0].area.center();
     click(runner, field);
-    focus_like_a_window(runner);
     keyboard::press(runner, Key::Named(NamedKey::Tab));
     assert!(keyboard::is_focused_on(
         runner,
@@ -255,11 +253,16 @@ fn enter_or_tab_closes_the_slider() {
 
     keyboard::press(&mut runner, Key::Named(NamedKey::Enter));
     assert!(slider(&runner).is_none());
-    assert!(keyboard::is_focused_on(
-        &mut runner,
-        AccessibilityRole::Button,
-        SLIDER_BUTTON
-    ));
+    assert_eq!(
+        (
+            keyboard::focused_role(&mut runner),
+            keyboard::focused_name(&mut runner)
+        ),
+        (
+            Some(AccessibilityRole::Button),
+            Some(SLIDER_BUTTON.to_owned())
+        )
+    );
 
     keyboard::press(&mut runner, Key::Named(NamedKey::Enter));
     assert!(slider(&runner).is_some());
