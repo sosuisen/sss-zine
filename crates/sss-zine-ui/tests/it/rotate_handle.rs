@@ -1,6 +1,7 @@
-use std::fs;
+use std::{cell::Cell, fs, rc::Rc};
 
 use freya_testing::prelude::*;
+use sss_zine_ui::RotateCursor;
 use tempfile::TempDir;
 
 use super::dragging::{drag, point};
@@ -8,7 +9,8 @@ use super::format_spacing::input;
 use super::object_opacity::{KINDS, Kind};
 use super::rotated_objects::{assert_box_near, box_in, text_file, turned_box, two_color_file};
 use super::rotated_selection::{FRAME, Screen, handle_area, selected, turned};
-use super::sheet_view::{painted_color, send_shift};
+use super::selection::click_item;
+use super::sheet_view::{painted_color, send_shift, start_opening_with_rotate_cursor};
 use super::zooming::press_with_shortcut_key;
 
 const CENTER: (f32, f32) = (300., 170.);
@@ -59,6 +61,27 @@ fn cursor_on_the_rotate_handle_is_a_grabbing_hand() {
     runner.move_cursor(point(handle_area(&runner, ROTATE_HANDLE).center()));
 
     assert_eq!(runner.cursor_icon(), CursorIcon::Grab);
+}
+
+fn shown_with_rotate_cursor(dir: &TempDir, shown: Rc<Cell<u32>>) -> TestingRunner {
+    let file = two_color_file(dir, Kind::Image, FRAME, "");
+    let rotate_cursor = RotateCursor::new(move || shown.set(shown.get() + 1));
+    let mut runner = start_opening_with_rotate_cursor(dir.path(), file, rotate_cursor);
+    click_item(&mut runner, 0);
+    runner
+}
+
+// 回転のハンドルにポインターが入ると、回転のカーソルを出すよう頼む。
+#[test]
+fn pointer_entering_the_rotate_handle_asks_for_the_rotate_cursor() {
+    let dir = TempDir::new().unwrap();
+    let shown = Rc::new(Cell::new(0));
+    let mut runner = shown_with_rotate_cursor(&dir, shown.clone());
+    assert_eq!(shown.get(), 0);
+
+    runner.move_cursor(point(handle_area(&runner, ROTATE_HANDLE).center()));
+
+    assert_eq!(shown.get(), 1);
 }
 
 fn turned_on_screen(runner: &TestingRunner, point: (f32, f32), degrees: f32) -> (f32, f32) {

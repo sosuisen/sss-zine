@@ -7,7 +7,9 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use sss_zine_dispatcher::Dispatcher;
 use sss_zine_infra::Infra;
-use sss_zine_ui::{AppExit, Browser, Clock, FileDialogs, FontFamilies, MenuBar, WindowFrame};
+use sss_zine_ui::{
+    AppExit, Browser, Clock, FileDialogs, FontFamilies, MenuBar, RotateCursor, WindowFrame,
+};
 use tempfile::TempDir;
 
 use super::language::tr;
@@ -97,7 +99,7 @@ fn start_with_fonts(
     menu_bar: Option<MenuBar>,
 ) -> TestingRunner {
     start_with_infra(
-        (Infra::new(settings_dir), None, None, None),
+        (Infra::new(settings_dir), None, None, None, None),
         (window, display_scale),
         dialogs,
         families,
@@ -108,7 +110,13 @@ fn start_with_fonts(
 }
 
 fn start_with_infra(
-    (infra, file, frame, browser): (Infra, Option<PathBuf>, Option<WindowFrame>, Option<Browser>),
+    (infra, file, frame, browser, rotate_cursor): (
+        Infra,
+        Option<PathBuf>,
+        Option<WindowFrame>,
+        Option<Browser>,
+        Option<RotateCursor>,
+    ),
     (window, display_scale): ((f32, f32), f64),
     dialogs: FileDialogs,
     families: FontFamilies,
@@ -138,6 +146,9 @@ fn start_with_infra(
             if let Some(browser) = browser {
                 runner.provide_root_context(move || browser);
             }
+            if let Some(rotate_cursor) = rotate_cursor {
+                runner.provide_root_context(move || rotate_cursor);
+            }
         },
         display_scale,
     );
@@ -152,7 +163,7 @@ pub(super) fn start_with_frame(
 ) -> TestingRunner {
     let families = FontFamilies::new(FONT_FAMILIES.map(str::to_owned));
     let mut runner = start_with_infra(
-        (Infra::new(settings_dir), None, Some(frame), None),
+        (Infra::new(settings_dir), None, Some(frame), None, None),
         (window, 1.),
         cancelled_dialogs(),
         families,
@@ -171,8 +182,33 @@ pub(super) fn start_opening(
 ) -> TestingRunner {
     let families = FontFamilies::new(FONT_FAMILIES.map(str::to_owned));
     let mut runner = start_with_infra(
-        (Infra::new(settings_dir), Some(file), None, None),
+        (Infra::new(settings_dir), Some(file), None, None, None),
         (window, 1.),
+        cancelled_dialogs(),
+        families,
+        Clock::system(),
+        AppExit::platform(),
+        None,
+    );
+    runner.sync_and_update();
+    runner
+}
+
+pub(super) fn start_opening_with_rotate_cursor(
+    settings_dir: &Path,
+    file: PathBuf,
+    rotate_cursor: RotateCursor,
+) -> TestingRunner {
+    let families = FontFamilies::new(FONT_FAMILIES.map(str::to_owned));
+    let mut runner = start_with_infra(
+        (
+            Infra::new(settings_dir),
+            Some(file),
+            None,
+            None,
+            Some(rotate_cursor),
+        ),
+        ((1024., 768.), 1.),
         cancelled_dialogs(),
         families,
         Clock::system(),
@@ -223,7 +259,7 @@ pub(super) fn show_sheet_with_infra(settings_dir: &Path, infra: Infra) -> Testin
     write_settings(settings_dir, (600, 400));
     let families = FontFamilies::new(FONT_FAMILIES.map(str::to_owned));
     let mut runner = start_with_infra(
-        (infra, None, None, None),
+        (infra, None, None, None, None),
         ((1024., 768.), 1.),
         cancelled_dialogs(),
         families,
@@ -241,7 +277,7 @@ pub(super) fn show_sheet_with_browser(settings_dir: &Path, browser: Browser) -> 
     write_settings(settings_dir, (600, 400));
     let families = FontFamilies::new(FONT_FAMILIES.map(str::to_owned));
     let mut runner = start_with_infra(
-        (Infra::new(settings_dir), None, None, Some(browser)),
+        (Infra::new(settings_dir), None, None, Some(browser), None),
         ((1024., 768.), 1.),
         cancelled_dialogs(),
         families,
