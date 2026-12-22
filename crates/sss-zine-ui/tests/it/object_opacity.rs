@@ -448,7 +448,7 @@ pub(super) fn deselect_by_clicking_the_lower(runner: &mut TestingRunner) {
     runner.sync_and_update();
 }
 
-// テキストオブジェクトを選択して編集している間も、テキストオブジェクトは、決めた不透明度で描かれる。選択を外しても、同じである。
+// テキストオブジェクトを選択し、ハンドルを押してカーソルを出して編集している間も、テキストオブジェクトは、決めた不透明度で描かれる。選択を外しても、同じである。
 #[test]
 fn text_being_edited_is_drawn_with_its_opacity() {
     let dir = TempDir::new().unwrap();
@@ -458,7 +458,7 @@ fn text_being_edited_is_drawn_with_its_opacity() {
         &FakeDialog::default(),
     );
     click_item(&mut runner, 0);
-    runner.sync_and_update();
+    show_caret(&mut runner);
 
     let (editing, _) = sheet_colors(&mut runner, 1.);
     deselect_by_clicking_the_lower(&mut runner);
