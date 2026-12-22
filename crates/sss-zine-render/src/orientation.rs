@@ -4,6 +4,14 @@ use icu_properties::{
 };
 use unicode_segmentation::UnicodeSegmentation;
 
+fn value_of(character: char) -> VerticalOrientation {
+    CodePointMapData::<VerticalOrientation>::new().get(character)
+}
+
+pub(crate) fn is_rotated(character: char) -> bool {
+    value_of(character) == VerticalOrientation::Rotated
+}
+
 fn orientation_of(grapheme: &str) -> VerticalOrientation {
     let category = CodePointMapData::<GeneralCategory>::new();
     let is_enclosed = grapheme
@@ -12,11 +20,10 @@ fn orientation_of(grapheme: &str) -> VerticalOrientation {
     if is_enclosed {
         return VerticalOrientation::Upright;
     }
-    let orientation = CodePointMapData::<VerticalOrientation>::new();
     grapheme
         .chars()
         .next()
-        .map_or(VerticalOrientation::Upright, |first| orientation.get(first))
+        .map_or(VerticalOrientation::Upright, value_of)
 }
 
 #[derive(Clone, Copy)]

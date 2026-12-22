@@ -114,26 +114,30 @@ fn letters_digits_and_marks_that_lie_run_on_as_in_a_row() {
     assert_spans(&column, &row);
 }
 
-fn is_a_whole_number_of_ems(length: f32) -> bool {
-    (length / EM - (length / EM).round()).abs() < 0.001
+fn assert_stands_with_its_mark(base: &str, mark: &str) {
+    let grapheme = format!("{base}{mark}");
+    let mark_width = width_in_a_row(&grapheme) - width_in_a_row(base);
+    let length = length_in_a_column(&grapheme);
+    assert!(
+        (length - EM - mark_width).abs() < 0.01,
+        "{grapheme:?} {length} {mark_width}"
+    );
 }
 
-// 縦書きで、1つの字として数える並び（書記素）は、全体が、最初の字の値に従う。結合文字の値がRでも、「あ」と「§」に付けば、一緒に立つ。「A」に付いた濁点の結合文字は、値がUでも、一緒に寝る。
+// 縦書きで、1つの字として数える並び（書記素）は、最初の字の値に従う。「あ」と「§」は、結合文字が付いてもフォントサイズ1つ分の高さを取り、幅のある結合文字は、その幅の分だけ足す。「A」に付いた濁点の結合文字は、値がUでも、一緒に寝る。
 #[test]
-fn grapheme_stands_or_lies_as_a_whole_by_its_first_character() {
-    for grapheme in ["あ\u{301}", "§\u{301}"] {
-        let length = length_in_a_column(grapheme);
-        assert!(is_a_whole_number_of_ems(length), "{grapheme:?} {length}");
-    }
+fn grapheme_stands_or_lies_by_its_first_character() {
+    assert_stands_with_its_mark("あ", "\u{301}");
+    assert_stands_with_its_mark("§", "\u{301}");
     assert_lies("A\u{3099}");
 }
 
-// 縦書きで、囲みの結合文字（U+20DD、U+20E3）を含む書記素は、最初の字の値がRでも、全体が立つ。キーの形の絵文字「1️⃣」が、これに当たる。
+// 縦書きで、囲みの結合文字（U+20DD、U+20E3）を含む書記素は、最初の字の値がRでも、立つ。キーの形の絵文字「1️⃣」が、これに当たる。テスト用のフォントには囲みの字形がないので、最初の字と囲みが、フォントサイズ1つ分ずつの高さを取る。
 #[test]
 fn grapheme_with_an_enclosing_mark_stands_upright() {
     for grapheme in ["A\u{20DD}", "1\u{FE0F}\u{20E3}"] {
         let length = length_in_a_column(grapheme);
-        assert!(is_a_whole_number_of_ems(length), "{grapheme:?} {length}");
+        assert!((length - EM * 2.).abs() < 0.01, "{grapheme:?} {length}");
     }
 }
 

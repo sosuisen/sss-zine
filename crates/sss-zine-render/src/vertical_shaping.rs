@@ -7,7 +7,7 @@ use skia_safe::{
 use crate::{
     geometry::{Geometry, split_by_characters},
     line_break::{Blank, Justify, Room, Unit, blank_side, break_lines},
-    orientation::{Orientations, Oriented},
+    orientation::{Orientations, Oriented, is_rotated},
     shaping::{LineCursor, Shaped, hard_lines, shape_line},
     text::TextSpec,
     vertical::{BASELINE_FROM_TOP, Placer, Step},
@@ -34,6 +34,7 @@ struct Cell {
     start: usize,
     width: f32,
     is_sideways: bool,
+    is_em_high: bool,
     blank: Option<(Blank, f32)>,
 }
 
@@ -83,11 +84,14 @@ fn cells_of(
                 return None;
             }
             *has_base = true;
-            let is_sideways = lies_sideways(run, line, orientations.grapheme_at(start));
+            let grapheme = orientations.grapheme_at(start);
+            let is_sideways = lies_sideways(run, line, grapheme);
+            let is_mark = start != grapheme.start && character.is_some_and(is_rotated);
             Some(Cell {
                 start,
                 width: widths[glyph],
                 is_sideways,
+                is_em_high: !is_sideways && !is_mark,
                 blank: (!is_sideways)
                     .then(|| blank_of(run, glyph, character))
                     .flatten(),
@@ -102,10 +106,10 @@ fn steps_of(cells: &[&Cell], cursor: &LineCursor, spec: &TextSpec) -> Vec<Step> 
         .iter()
         .enumerate()
         .map(|(index, cell)| {
-            let extent = if cell.is_sideways {
-                cell.width
-            } else {
+            let extent = if cell.is_em_high {
                 spec.font_size
+            } else {
+                cell.width
             };
             let next = line[cell.start..].chars().next();
             Unit::new(
@@ -215,11 +219,15 @@ pub(crate) fn lay_out(
         let trailing: Vec<Cell> = shaped
             .trailing
             .iter()
-            .map(|(start, width)| Cell {
-                start: *start,
-                width: *width,
-                is_sideways: orientations.grapheme_at(*start).is_rotated(),
-                blank: None,
+            .map(|(start, width)| {
+                let is_sideways = orientations.grapheme_at(*start).is_rotated();
+                Cell {
+                    start: *start,
+                    width: *width,
+                    is_sideways,
+                    is_em_high: !is_sideways,
+                    blank: None,
+                }
             })
             .collect();
         let cells: Vec<&Cell> = run_cells
