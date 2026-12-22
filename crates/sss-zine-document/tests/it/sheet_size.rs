@@ -114,3 +114,33 @@ fn side_input_rejects_text_with_a_character_that_is_not_a_digit() {
         assert_eq!(SheetSize::side_input(text), None, "{text:?}");
     }
 }
+
+// 台紙に合わせた画像の大きさは、縦横の比を保ち、台紙に収まる最大の大きさである。大きい画像は小さくなり、小さい画像は大きくなる。
+#[test]
+fn fitted_size_is_the_largest_size_of_the_same_ratio_inside_the_sheet() {
+    let sheet = SheetSize::new(1000, 800).unwrap();
+
+    assert_eq!(sheet.fitted(2000, 1000), (1000, 500));
+    assert_eq!(sheet.fitted(1500, 2000), (600, 800));
+    assert_eq!(sheet.fitted(10, 8), (1000, 800));
+}
+
+// 台紙に合わせた画像の大きさは、四捨五入で整数にし、ちょうど半分は切り上げる。333.67pxは334pxに、400.5pxは401pxに、500.4998pxは500pxになる。
+#[test]
+fn fitted_size_is_rounded_to_the_nearest_integer_and_a_half_goes_up() {
+    let sheet = SheetSize::new(1000, 800).unwrap();
+
+    assert_eq!(sheet.fitted(3000, 1001), (1000, 334));
+    assert_eq!(sheet.fitted(2000, 801), (1000, 401));
+    assert_eq!(sheet.fitted(801, 1600), (401, 800));
+    assert_eq!(sheet.fitted(3001, 1502), (1000, 500));
+}
+
+// 台紙に合わせた画像の辺は、1pxより小さくならない。
+#[test]
+fn fitted_size_has_at_least_one_pixel_on_each_side() {
+    let sheet = SheetSize::new(10, 10).unwrap();
+
+    assert_eq!(sheet.fitted(16384, 1), (10, 1));
+    assert_eq!(sheet.fitted(1, 16384), (1, 10));
+}
