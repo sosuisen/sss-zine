@@ -84,6 +84,9 @@ impl Component for NumberField {
                             .button(
                                 rect()
                                     .a11y_alt(button_name)
+                                    .maybe(!self.enabled, |el| {
+                                        el.a11y_builder(|node| node.set_disabled())
+                                    })
                                     .width(Size::px(BUTTON_WIDTH))
                                     .main_align(Alignment::Center)
                                     .cross_align(Alignment::Center)
