@@ -20,6 +20,7 @@ mod color_swatch;
 mod confirm_leave_dialog;
 mod drawing_menu;
 mod drawing_options;
+mod dropdown;
 mod edited_text;
 mod eyedropper;
 mod file_dialogs;
@@ -164,6 +165,7 @@ pub fn root(
     });
     provide_color_history(store, dispatcher);
     OpenMenus::provide();
+    dropdown::FocusHandOff::provide();
     window_frame::use_kept_window_size(store, dispatcher);
     use_hook(|| close_guard.guard_close(move || close_requested(store, dispatcher)));
     let screen = Screen {
