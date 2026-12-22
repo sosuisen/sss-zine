@@ -585,7 +585,7 @@ fn use_open_menu(is_open: bool) {
     shown.set(is_open);
 }
 
-#[derive(Clone, Default)]
+#[derive(Clone, Default, PartialEq)]
 struct PressedInside(Rc<Cell<bool>>);
 
 impl PressedInside {

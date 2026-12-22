@@ -20,14 +20,14 @@ enum By {
     Pointer,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub(crate) struct Scroll {
     pub(crate) controller: ScrollController,
     pub(crate) row_height: f32,
     pub(crate) viewport: f32,
 }
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 pub(crate) struct Dropdown {
     hand_off: FocusHandOff,
     button: AccessibilityId,
@@ -44,31 +44,13 @@ pub(crate) struct Dropdown {
     is_open: bool,
 }
 
-impl PartialEq for Dropdown {
-    fn eq(&self, other: &Self) -> bool {
-        self.button == other.button
-            && self.length == other.length
-            && self.is_open == other.is_open
-            && self.chosen == other.chosen
-            && Rc::ptr_eq(&self.rows, &other.rows)
-    }
-}
-
 const FOCUS_TRIES: u8 = 3;
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 pub(crate) struct FocusHandOff {
     wanted: State<Option<AccessibilityId>>,
     held: State<bool>,
     groups: Rc<RefCell<HashMap<AccessibilityId, AccessibilityId>>>,
-}
-
-impl PartialEq for FocusHandOff {
-    fn eq(&self, other: &Self) -> bool {
-        self.wanted == other.wanted
-            && self.held == other.held
-            && Rc::ptr_eq(&self.groups, &other.groups)
-    }
 }
 
 impl FocusHandOff {
