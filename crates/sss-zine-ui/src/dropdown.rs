@@ -40,6 +40,7 @@ pub(crate) struct Dropdown {
     length: usize,
     release: Release,
     inside: PressedInside,
+    scrolls: Rc<Cell<bool>>,
     scroll: Option<Scroll>,
     chosen: Option<usize>,
     is_open: bool,
@@ -158,6 +159,7 @@ pub(crate) fn use_dropdown(
     }
     let in_group = hand_off.has_focus(button);
     let was_in_group = use_hook(|| Rc::new(Cell::new(false)));
+    let scrolls = use_hook(|| Rc::new(Cell::new(false)));
     let is_wanted = wanted
         .peek()
         .is_some_and(|id| id == button || rows.borrow().contains(&id));
@@ -170,7 +172,13 @@ pub(crate) fn use_dropdown(
         }
     }
     let mut is_handed_back = is_wanted;
-    if was_in_group.get() && !in_group && !is_handed_back && *open.peek() && !is_blocked {
+    if scrolls.get()
+        && was_in_group.get()
+        && !in_group
+        && !is_handed_back
+        && *open.peek()
+        && !is_blocked
+    {
         let focused = *Platform::get()
             .current_window()
             .focused_accessibility_id
@@ -207,6 +215,7 @@ pub(crate) fn use_dropdown(
         length,
         release,
         inside,
+        scrolls,
         scroll: None,
         chosen: None,
         is_open,
@@ -219,6 +228,7 @@ impl Dropdown {
     }
 
     pub(crate) fn scrolled(mut self, scroll: Scroll) -> Self {
+        self.scrolls.set(true);
         self.scroll = Some(scroll);
         self
     }
