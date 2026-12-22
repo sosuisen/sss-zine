@@ -826,6 +826,55 @@ fn open_list_above_the_menu_is_shortened_to_start_inside_a_low_window() {
     assert!(list.height < 400., "{list:?}");
 }
 
+// フォントの一覧の行の上でマウスのボタンを押したまま、アプリの設定のダイアログが出て、ボタンを離しても、フォーカスは一覧に戻らない。ダイアログを閉じると、一覧は閉じたままで、メニューを押せば、また開く。
+#[test]
+fn row_held_while_a_modal_dialog_comes_up_leaves_the_list_closed_and_ready_to_open() {
+    let dir = TempDir::new().unwrap();
+    let menu_bar = MenuBar::new();
+    let mut runner = show_sheet_with_menu_bar(
+        dir.path(),
+        cancelled_dialogs(),
+        AppExit::new(|| ()),
+        menu_bar.clone(),
+    );
+    add_sample_text(&mut runner);
+    open_menu(&mut runner);
+    let row = rows(&runner).remove(1).area.center();
+    let cursor = (f64::from(row.0), f64::from(row.1));
+    runner.send_event(PlatformEvent::Mouse {
+        name: MouseEventName::MouseDown,
+        cursor: cursor.into(),
+        button: Some(MouseButton::Left),
+    });
+    runner.sync_and_update();
+
+    menu_bar.press(MenuCommand::AppSettings);
+    wait_until(&mut runner, "the app settings shown", |runner| {
+        label_area(runner, |text| text == APP_SETTINGS).is_some()
+    });
+    runner.send_event(PlatformEvent::Mouse {
+        name: MouseEventName::MouseUp,
+        cursor: cursor.into(),
+        button: Some(MouseButton::Left),
+    });
+    settle(&mut runner);
+
+    assert!(rows(&runner).is_empty());
+    assert_ne!(
+        super::waiting::focused_role(&mut runner),
+        Some(AccessibilityRole::ListBoxOption)
+    );
+    runner.press_key(Key::Named(NamedKey::Escape));
+    wait_until(&mut runner, "the app settings closed", |runner| {
+        label_area(runner, |text| text == APP_SETTINGS).is_none()
+    });
+    wait_for_the_text_focus(&mut runner);
+    assert!(rows(&runner).is_empty());
+    open_menu(&mut runner);
+    settle(&mut runner);
+    assert!(is_list_open(&runner));
+}
+
 // フォントの一覧を開いたまま、OSのメニューバーの「アプリの設定...」でアプリの設定のダイアログを出すと、一覧は閉じる。ダイアログを閉じると、フォーカスはテキストに戻り、一覧は閉じたままである。
 #[test]
 fn open_list_closes_when_a_modal_dialog_is_shown() {
