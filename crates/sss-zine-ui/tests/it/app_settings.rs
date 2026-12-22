@@ -183,7 +183,7 @@ fn app_settings_dialog_keeps_the_drag_from_the_handle_of_the_image() {
     assert_changed(frame_areas(&runner)[0], before, (0., 0., 0., 0.), CORNER);
 }
 
-// アプリの設定のダイアログは、3つのセクションに分かれ、それぞれ見出しの下に中身がある。上から、「表示言語」の下に「画面の言語を選んでください。」と「English」と「日本語」の言語の選択、「描画関数」の下に「フォルダーに置いた後、アプリを再起動してください。」と「描画関数フォルダーを開く」のボタン、「起動時」の下に「起動時に開始画面を開く」のチェックボックスの順に並ぶ。どれもダイアログの中にある。日本語でも英語でも同じである。
+// アプリの設定のダイアログは、3つのセクションに分かれ、それぞれ見出しの下に中身がある。上から、「表示言語」の下に「画面の言語を選んでください。」とその右の「English」と「日本語」の言語の選択、「描画関数」の下に「フォルダーに置いた後、アプリを再起動してください。」と「描画関数フォルダーを開く」のボタン、「起動時」の下に「起動時に開始画面を開く」のチェックボックスの順に並ぶ。どれもダイアログの中にある。日本語でも英語でも同じである。
 #[test]
 fn app_settings_dialog_lists_its_sections_from_the_top_in_each_language() {
     in_each_language(check_the_order_of_the_app_settings);
@@ -226,7 +226,6 @@ fn check_the_order_of_the_app_settings() {
     let heading = |japanese, english| area_of_label(&runner, tr(japanese, english));
     let order = [
         heading("表示言語", "Language"),
-        language_note,
         english,
         heading("描画関数", "Drawing functions"),
         restart_note,
@@ -237,7 +236,12 @@ fn check_the_order_of_the_app_settings() {
     for pair in order.windows(2) {
         assert!(pair[0].bottom() <= pair[1].top, "{pair:?}");
     }
-    for area in order {
+    assert!(
+        language_note.right() < english.left
+            && (english.top..english.bottom()).contains(&language_note.center().1),
+        "{language_note:?} {english:?}"
+    );
+    for area in order.into_iter().chain([language_note]) {
         assert!(inside(dialog, area), "{dialog:?} {area:?}");
     }
 }
