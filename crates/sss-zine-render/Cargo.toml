@@ -21,6 +21,8 @@ testing = []
 # `webp` is not used here. With it, the features are those of a prebuilt Skia of Freya
 # without a GPU, and this crate builds alone without compiling Skia.
 freya-skia-safe = { version = "0.104.0", features = ["textlayout", "svg", "webp"] }
+# Tells which characters stand upright in a vertical text (UAX #50).
+icu_properties = "2.4.0"
 sss-zine-document = { path = "../sss-zine-document" }
 # Finds where one character ends for the caret, as the text editor of Freya does.
 unicode-segmentation = "1.12.0"
