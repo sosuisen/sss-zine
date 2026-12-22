@@ -6,7 +6,9 @@ use sss_zine_document::ZINE_EXTENSION;
 
 use crate::FileDialogs;
 
-const IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg"];
+const IMAGE_EXTENSIONS: &[&str] = &[
+    "png", "jpg", "jpeg", "bmp", "gif", "webp", "PNG", "JPG", "JPEG", "BMP", "GIF", "WEBP",
+];
 
 impl FileDialogs {
     /// Makes the "save as" dialogs and the "open" dialogs of the OS.

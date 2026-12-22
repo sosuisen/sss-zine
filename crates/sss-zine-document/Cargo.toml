@@ -8,8 +8,9 @@ repository.workspace = true
 
 [dependencies]
 drawing-function-api = { path = "../../drawing-function/drawing-function-api" }
-# Only PNG and JPEG are read. Other formats are refused.
-image = { version = "0.25.10", default-features = false, features = ["png", "jpeg"] }
+# Only PNG, JPEG, BMP, GIF and WebP are read. Other formats are refused, even when the image
+# crate of the app can read them.
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "bmp", "gif", "webp"] }
 serde = { version = "1.0.230", features = ["derive"] }
 # The float arguments of drawings are read back exactly.
 serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
@@ -17,3 +18,7 @@ zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+# `tiff` makes a file that the image crate reads but the sheet refuses.
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "bmp", "gif", "webp", "tiff"] }
