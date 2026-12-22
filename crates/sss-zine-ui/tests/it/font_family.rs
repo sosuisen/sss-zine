@@ -1346,7 +1346,7 @@ fn dragging_the_scrollbar_after_going_back_to_the_menu_keeps_the_list_open() {
     assert!(!rows(&runner).is_empty());
 }
 
-// キーで開いたフォントの一覧の行でマウスのボタンを押したまま、Enterで行を選んで一覧を閉じ、そのあとボタンを離しても、フォーカスはメニューにあり、次にキーで開いた一覧でも↓で行を移れる。
+// キーで開いたフォントの一覧の「Mono Sample」の行でマウスのボタンを押したまま、Enterでその行を選んで一覧を閉じ、そのあとボタンを離しても、フォーカスはメニューにあり、次にキーで開いた一覧でも↓で行を移れる。
 #[test]
 fn closing_the_list_by_keys_while_the_mouse_is_held_keeps_the_keys_working() {
     let dir = TempDir::new().unwrap();
@@ -1366,13 +1366,13 @@ fn closing_the_list_by_keys_while_the_mouse_is_held_keeps_the_keys_working() {
     assert!(keyboard::is_focused_on(
         &mut runner,
         AccessibilityRole::ComboBox,
-        DEFAULT_FONT
+        "Mono Sample"
     ));
     open_the_list_with_enter(&mut runner);
     press_down(&mut runner, 1);
     assert!(keyboard::is_focused_on(
         &mut runner,
         AccessibilityRole::ListBoxOption,
-        "another Sans"
+        "Sample Serif"
     ));
 }
