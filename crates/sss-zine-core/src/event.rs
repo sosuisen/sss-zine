@@ -149,7 +149,9 @@ pub enum Event {
     ///
     /// The model asks for the head of one file with
     /// [`FileEffect::ReadFileHead`](crate::FileEffect::ReadFileHead).
-    /// Several files do nothing.
+    /// With a sheet, several files do nothing.
+    /// Without a sheet, the first file is used, and the others are ignored.
+    /// This event can arrive before the sheet is made.
     FilesDropped {
         /// The dropped files.
         paths: Vec<PathBuf>,
@@ -172,6 +174,9 @@ pub enum Event {
     /// The file that [`FileEffect::ReadFile`](crate::FileEffect::ReadFile) named was read.
     ///
     /// A PNG, JPEG, BMP, GIF or WebP file is added to the sheet as an image, and the image is selected.
+    /// Without a sheet, the image becomes the background image of a new white sheet of its pixel
+    /// size. The size and the color for the next new sheet stay as they were. An image larger
+    /// than a sheet does nothing.
     /// A file that is not PNG, JPEG, BMP, GIF or WebP, and a file that could not be read, do nothing.
     FileRead {
         /// The file.

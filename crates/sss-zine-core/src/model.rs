@@ -521,9 +521,9 @@ impl Model {
             Event::BackgroundImageRemoved => self.remove_background_image(),
             Event::FilesDropped { paths, at } => return self.drop_files(paths, at),
             Event::FileHeadRead { path, at, bytes } => {
-                return self.file_head_read(path, at, bytes.as_deref());
+                return file_head_read(path, at, bytes.as_deref());
             }
-            Event::FileRead { path, at, bytes } => self.add_image(path, at, bytes),
+            Event::FileRead { path, at, bytes } => self.use_dropped_file(path, at, bytes),
             Event::AddTextPressed => self.add_text(WritingMode::HorizontalTb),
             Event::AddVerticalTextPressed => self.add_text(WritingMode::VerticalRl),
             Event::DrawingFunctionChosen { plugin, random } => {
@@ -1037,35 +1037,65 @@ impl Model {
     }
 
     fn drop_files(&mut self, paths: Vec<PathBuf>, at: Option<(f32, f32)>) -> Vec<Effect> {
-        assert!(
-            self.sheet.is_some(),
-            "contract: FilesDropped must not arrive before the sheet is made"
-        );
-        match <[PathBuf; 1]>::try_from(paths) {
-            Ok([path]) => vec![Effect::File(FileEffect::ReadFileHead {
+        let used = if self.sheet.is_some() {
+            <[PathBuf; 1]>::try_from(paths).ok().map(|[path]| path)
+        } else {
+            paths.into_iter().next()
+        };
+        used.map(|path| {
+            Effect::File(FileEffect::ReadFileHead {
                 path,
                 at,
                 size: IMAGE_HEAD_SIZE,
-            })],
-            Err(_) => Vec::new(),
+            })
+        })
+        .into_iter()
+        .collect()
+    }
+
+    fn use_dropped_file(&mut self, path: PathBuf, at: Option<(f32, f32)>, bytes: Option<Vec<u8>>) {
+        let Some(image) = bytes.as_deref().and_then(DecodedImage::decode) else {
+            return;
+        };
+        if self.sheet.is_some() {
+            self.add_image(path, at, image);
+        } else {
+            self.create_sheet_from(BackgroundImage::new(path, image));
         }
     }
 
-    fn file_head_read(
-        &self,
-        path: PathBuf,
-        at: Option<(f32, f32)>,
-        head: Option<&[u8]>,
-    ) -> Vec<Effect> {
-        assert!(
-            self.sheet.is_some(),
-            "contract: FileHeadRead must not arrive before the sheet is made"
+    fn create_sheet_from(&mut self, image: BackgroundImage) {
+        let Some(size) = image.sheet_size() else {
+            return;
+        };
+        self.sheet = Some(Sheet::new(size, Vec::new(), RgbColor::WHITE, Some(image)));
+        self.artist_acted();
+    }
+
+    fn add_image(&mut self, path: PathBuf, at: Option<(f32, f32)>, image: DecodedImage) {
+        let sheet = self
+            .sheet
+            .as_mut()
+            .expect("contract: an image is added only after the sheet is made");
+        let (width, height) = (image.width(), image.height());
+
+        let center = at
+            .filter(|point| sheet.contains(*point))
+            .unwrap_or_else(|| sheet.center());
+        let (shown_width, shown_height) = shrunk_to_fit(width, height, sheet.size());
+        let id = ObjectId::new(self.next_object_id);
+        self.next_object_id += 1;
+        let frame = Frame::whole(
+            (center.0 - shown_width as f32 / 2.).round() as i64,
+            (center.1 - shown_height as f32 / 2.).round() as i64,
+            i64::from(shown_width),
+            i64::from(shown_height),
         );
-        if head.is_some_and(DecodedImage::is_head_of_image) {
-            vec![Effect::File(FileEffect::ReadFile { path, at })]
-        } else {
-            Vec::new()
-        }
+        sheet
+            .objects_mut()
+            .push(Object::Image(ImageObject::new(id, path, frame, image)));
+        self.select(Selection::ImageSelected(id));
+        self.artist_acted();
     }
 
     fn save_to(&mut self, path: PathBuf) -> Vec<Effect> {
@@ -1102,35 +1132,6 @@ impl Model {
             path: path.clone(),
             bytes,
         })]
-    }
-
-    fn add_image(&mut self, path: PathBuf, at: Option<(f32, f32)>, bytes: Option<Vec<u8>>) {
-        let sheet = self
-            .sheet
-            .as_mut()
-            .expect("contract: FileRead must not arrive before the sheet is made");
-        let Some(image) = bytes.as_deref().and_then(DecodedImage::decode) else {
-            return;
-        };
-        let (width, height) = (image.width(), image.height());
-
-        let center = at
-            .filter(|point| sheet.contains(*point))
-            .unwrap_or_else(|| sheet.center());
-        let (shown_width, shown_height) = shrunk_to_fit(width, height, sheet.size());
-        let id = ObjectId::new(self.next_object_id);
-        self.next_object_id += 1;
-        let frame = Frame::whole(
-            (center.0 - shown_width as f32 / 2.).round() as i64,
-            (center.1 - shown_height as f32 / 2.).round() as i64,
-            i64::from(shown_width),
-            i64::from(shown_height),
-        );
-        sheet
-            .objects_mut()
-            .push(Object::Image(ImageObject::new(id, path, frame, image)));
-        self.select(Selection::ImageSelected(id));
-        self.artist_acted();
     }
 
     fn add_text(&mut self, writing_mode: WritingMode) {
@@ -1372,6 +1373,14 @@ fn place(view: f32, shown: f32, requested: Option<f32>) -> f32 {
     requested
         .unwrap_or(centered)
         .clamp(VISIBLE_SHEET_EDGE - shown, view - VISIBLE_SHEET_EDGE)
+}
+
+fn file_head_read(path: PathBuf, at: Option<(f32, f32)>, head: Option<&[u8]>) -> Vec<Effect> {
+    if head.is_some_and(DecodedImage::is_head_of_image) {
+        vec![Effect::File(FileEffect::ReadFile { path, at })]
+    } else {
+        Vec::new()
+    }
 }
 
 fn read_save_file(path: PathBuf) -> Vec<Effect> {
