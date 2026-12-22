@@ -100,15 +100,17 @@ impl Placer {
                 .unwrap_or(end);
         }
         let columns = self.line_columns..self.geometry.lines.len();
-        for column in columns.clone() {
-            let held = || cells.iter().filter(move |cell| cell.line == column);
-            let line = &mut self.geometry.lines[column];
-            if let (Some(first), Some(last)) = (
-                held().map(|cell| cell.start).min(),
-                held().map(|cell| cell.end).max(),
-            ) {
-                line.first = first;
-                line.last = last;
+        let mut is_held = vec![false; columns.len()];
+        for cell in cells.iter() {
+            let line = &mut self.geometry.lines[cell.line];
+            let held = &mut is_held[cell.line - columns.start];
+            if *held {
+                line.first = line.first.min(cell.start);
+                line.last = line.last.max(cell.end);
+            } else {
+                line.first = cell.start;
+                line.last = cell.end;
+                *held = true;
             }
         }
         if cells.is_empty() {
