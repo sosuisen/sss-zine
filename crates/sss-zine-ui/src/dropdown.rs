@@ -303,9 +303,6 @@ impl Dropdown {
         el.a11y_id(id)
             .a11y_auto_focus(*self.wanted.peek() == Some(id))
             .a11y_member_of(self.button)
-            .maybe(focus_of(id) == Focus::Keyboard, |el| {
-                el.border(focus_ring())
-            })
             .on_key_down(move |event: Event<KeyboardEventData>| {
                 let is_handled = match &event.key {
                     Key::Named(NamedKey::Enter) => {
