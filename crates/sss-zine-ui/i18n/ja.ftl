@@ -80,6 +80,7 @@ align-bottom-tip = 下揃え
 font = フォント
 default-font = 既定のフォント
 font-size = フォントサイズ
+slider-of = { $name }のスライダー
 size = サイズ
 sheet-settings = 台紙の設定
 width = 横

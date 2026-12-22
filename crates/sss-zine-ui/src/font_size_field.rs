@@ -4,7 +4,7 @@ use sss_zine_core::TextSelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_document::{FontSize, ObjectId};
 
-use crate::text_target::TextTarget;
+use crate::{dropdown::Release, number_field::NumberField, text_target::TextTarget};
 
 const FIELD_WIDTH: f32 = 36.;
 
@@ -50,14 +50,17 @@ impl Component for FontSizeField {
             .a11y_role(AccessibilityRole::Group)
             .a11y_alt(t!("font-size"))
             .child(label().text(t!("size")))
-            .child(
-                Input::new(setter)
+            .child(NumberField {
+                input: Input::new(setter)
                     .a11y_id(focus)
                     .on_pre_key_down(is_field_key)
                     .theme_layout(crate::size_field::small_input_layout())
                     .on_submit(move |_| focus.request_unfocus())
                     .width(Size::px(FIELD_WIDTH)),
-            )
+                name: t!("font-size"),
+                release: Release::Unfocus,
+                is_blocked: false,
+            })
             .child(label().text("px"))
     }
 }

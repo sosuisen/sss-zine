@@ -23,7 +23,7 @@ fn node_area(runner: &TestingRunner, role: AccessibilityRole, name: &str) -> Opt
 }
 
 fn slider_button(runner: &TestingRunner) -> Area {
-    node_area(runner, AccessibilityRole::ComboBox, SLIDER_BUTTON)
+    node_area(runner, AccessibilityRole::Button, SLIDER_BUTTON)
         .expect("missing the button of the font size slider")
 }
 
