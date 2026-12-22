@@ -27,6 +27,7 @@
 //!
 //! This crate depends on Skia, but not on the GUI library.
 
+mod cursor;
 mod drawings;
 mod geometry;
 mod horizontal;
@@ -40,6 +41,7 @@ mod text;
 mod vertical;
 mod vertical_shaping;
 
+pub use cursor::rotate_cursor_pixels;
 #[cfg(feature = "testing")]
 pub use drawings::{bitmap_draws, bitmap_pixels, direct_paints, svg_reads};
 pub use geometry::{Caret, Geometry};
