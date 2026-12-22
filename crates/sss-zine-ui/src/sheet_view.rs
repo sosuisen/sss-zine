@@ -76,7 +76,6 @@ impl Component for SheetView {
         let is_telling_fonts = !store.read().model().missing_fonts().is_empty();
         let is_modal = self.modals.is_shown();
         let moves = use_view_moves(is_modal, (store, dispatcher, dialogs));
-        use_unfocus_under_dialog(self.modals);
         let is_dialog_shown = is_modal || *is_menu_open.read() || panel.shape_menu.is_open();
         use_selected_text_focus(store, &text_focuses, (text_tools, panel), is_dialog_shown);
         let editing = use_text_editing(store, dispatcher);
@@ -344,19 +343,6 @@ fn use_selected_text_focus(
             }
         },
     );
-}
-
-fn use_unfocus_under_dialog(modals: ModalDialogs) {
-    let mut were_shown = [false; 9];
-    use_side_effect_with_deps(&modals.shown(), move |&shown| {
-        let has_opened = were_shown.iter().zip(shown).any(|(was, is)| !was && is);
-        were_shown = shown;
-        if has_opened {
-            let window = Platform::get().current_window();
-            let focused = *window.focused_accessibility_id.peek();
-            focused.request_unfocus();
-        }
-    });
 }
 
 #[derive(Clone, Copy, PartialEq)]
