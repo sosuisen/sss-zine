@@ -1,6 +1,9 @@
 use icu_properties::{
-    CodePointMapData,
-    props::{GeneralCategory, GeneralCategoryGroup, VerticalOrientation},
+    CodePointMapData, CodePointSetData,
+    props::{
+        Emoji, EmojiModifier, EmojiPresentation, ExtendedPictographic, GeneralCategory,
+        GeneralCategoryGroup, VerticalOrientation,
+    },
 };
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -12,7 +15,29 @@ pub(crate) fn is_rotated(character: char) -> bool {
     value_of(character) == VerticalOrientation::Rotated
 }
 
+const TEXT_STYLE: char = '\u{FE0E}';
+const EMOJI_STYLE: char = '\u{FE0F}';
+
+fn is_shown_as_an_emoji(grapheme: &str) -> bool {
+    let mut characters = grapheme.chars();
+    let Some(first) = characters.next() else {
+        return false;
+    };
+    let rest = characters.as_str();
+    if !CodePointSetData::new::<Emoji>().contains(first) || rest.starts_with(TEXT_STYLE) {
+        return false;
+    }
+    let modifiers = CodePointSetData::new::<EmojiModifier>();
+    let pictographs = CodePointSetData::new::<ExtendedPictographic>();
+    CodePointSetData::new::<EmojiPresentation>().contains(first)
+        || rest.starts_with(EMOJI_STYLE)
+        || rest.contains(|joined| modifiers.contains(joined) || pictographs.contains(joined))
+}
+
 fn orientation_of(grapheme: &str) -> VerticalOrientation {
+    if is_shown_as_an_emoji(grapheme) {
+        return VerticalOrientation::Upright;
+    }
     let category = CodePointMapData::<GeneralCategory>::new();
     let is_enclosed = grapheme
         .chars()
