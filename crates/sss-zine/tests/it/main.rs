@@ -1,5 +1,6 @@
-//! The tests of the command line of sss-zine.
+//! The tests of what sss-zine decides around its window.
 
+mod ime_cursor_area;
 mod window_size;
 
 use std::{ffi::OsString, path::Path};

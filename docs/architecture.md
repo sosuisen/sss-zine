@@ -58,7 +58,7 @@ sss-zineのアプリのクレートは`crates/`に、描画関数のAPIに関わ
 | `crates/sss-zine-infra` | インフラ | ファイルを読み書きする。コアが返したファイルのエフェクトを実行する。描画関数のフォルダーを読み、プラグインを`drawing-function-host`で呼ぶ。コンパイルしたプラグインを、アプリが終わるまで持つ（ADR 012）。 | `sss-zine-core`、`drawing-function-host` |
 | `crates/sss-zine-dispatcher` | ディスパッチャー | イベントをコアに渡す。コアが返したファイルのエフェクトをインフラに渡し、画面のエフェクトをUIに返す。状態の値を所有する`Store`を持つ。 | `sss-zine-infra`、`sss-zine-core` |
 | `crates/sss-zine-ui` | UI | 描き手の操作をイベントにして、ディスパッチャーに渡す。コアの状態を描く。画面のエフェクトを実行し、結果をイベントで返す。 | `sss-zine-dispatcher`、`sss-zine-core`、`sss-zine-document`、`sss-zine-render`、`color-picker` |
-| `crates/sss-zine` | エントリーポイント | アプリを組み立てて、ウィンドウを開く。コマンドラインから、開くファイルを読む（`lib.rs`の`file_to_open`）。設定が覚えた大きさを、画面に収めて、窓を開く（`lib.rs`の`window_size`）。macOSでは、OSのメニューバーを作る（`mac_menu.rs`、muda）。 | `sss-zine-ui`、`sss-zine-dispatcher`、`sss-zine-infra`、`sss-zine-core` |
+| `crates/sss-zine` | エントリーポイント | アプリを組み立てて、ウィンドウを開く。コマンドラインから、開くファイルを読む（`lib.rs`の`file_to_open`）。設定が覚えた大きさを、画面に収めて、窓を開く（`lib.rs`の`window_size`）。IMEに伝える、フォーカスのある要素の四角を求める（`lib.rs`の`ime_cursor_area`）。macOSでは、OSのメニューバーを作る（`mac_menu.rs`、muda）。 | `sss-zine-ui`、`sss-zine-dispatcher`、`sss-zine-infra`、`sss-zine-core` |
 
 クレートは、次の図で自分より右にあるクレートにだけ依存する。
 
@@ -182,6 +182,7 @@ UIを直すときに、知っておく。
 - クリックの位置は、テキストオブジェクトの枠の左上からの、論理ピクセルである。`sss-zine-ui`は、台紙の上の点から、テキストオブジェクトの左上を引き、台紙の倍率を掛ける（`crates/sss-zine-ui/src/sheet_view.rs`）。
 - キーとクリックが同じ回に届くと、前回のレイアウトは、キーで変わる前の文字のままである。そこで`sss-zine-ui`は、レイアウトしたときのテキストオブジェクトと文字を覚えておき、今の文字と違うときは、クリックとドラッグを捨てる（`crates/sss-zine-ui/src/text_editor.rs`）。
 - フォーカスとIMEは、キャレットの位置に置いた幅1pxの要素が受ける。Freyaは、フォーカスのある要素の場所に、IMEの候補の窓を出すためである。
+- Freya 0.5.4は、その場所に画面の倍率を2回掛けてIMEに伝える。`crates/sss-zine/src/main.rs`のFreyaのプラグイン（`ImeCursorArea`、`freya-winit`）が、Freyaの直後に、正しい場所を物理ピクセルで伝え直す。フォーカスのある、すべての要素で行う。
 - 選択されている横書きのテキストオブジェクトの高さを、`on_sized`で受け取る。枠の高さと比べて高いほうを、つかめる所の位置と、クリックを受ける範囲に使う。非表示のときは、受け取った高さを使わず、つかめる所を枠に合わせる。枠の中で文字のない所の、文字の入力の形のカーソルとフォーカスは、選択の枠の要素が受け持つ。
 - つかめる所は、台紙の要素の外に置く。台紙は、はみ出した部分を切る（`Overflow::Clip`）ので、中に置くと、台紙の外では押せないためである。台紙と同じ大きさの要素で台紙を包み、その中に、台紙と同じ座標で置く。
 - `freya-edit`は、Ctrlを押しながらの文字のうち、A、C、X、V、Z、Y以外を、文字として入れる。そのため、`sss-zine-ui`は、ほかの文字を、エディターに渡す前に捨てる。
