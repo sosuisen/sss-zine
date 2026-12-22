@@ -990,3 +990,18 @@ fn enter_opens_the_preset_list_on_the_first_row_while_the_fields_differ_from_eve
     assert_eq!(focused_name(&mut runner).as_deref(), Some(A4));
     assert_eq!(super::keyboard::filled_rows(&mut runner), [A4]);
 }
+
+// マウスで開いた規定値の一覧の外で、ダイアログの「台紙サイズ」の文字を押すと、一覧が閉じ、フォーカスは規定値のボタンにある。一覧の行にフォーカスが残らない。
+#[test]
+fn press_beside_the_preset_list_closes_it_and_focuses_the_button() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+    click_label(&mut runner, A4);
+    assert_eq!(open_rows(&runner), 4);
+
+    click_label(&mut runner, DIALOG_TITLE);
+    settle(&mut runner);
+
+    assert_eq!(open_rows(&runner), 0);
+    assert_eq!(focused_role(&mut runner), Some(AccessibilityRole::ComboBox));
+}
