@@ -21,9 +21,10 @@ use super::sheet_view::show_sheet_with_menu_bar;
 use super::sheet_view::{Area, area_of, assert_near, label_area, painted_color};
 use super::text::click;
 use super::typing::{shown_texts, type_characters};
-use super::waiting::{focused_role, settle};
+use super::waiting::{focused_role, settle, wait_until};
 
 const OPACITY: &str = "不透明度";
+const APP_SETTINGS: &str = "アプリの設定";
 const NAMES: [&str; 3] = ["通常", "乗算", "スクリーン"];
 const ENGLISH_NAMES: [&str; 3] = ["Normal", "Multiply", "Screen"];
 const CURRENT_ROW_COLOR: [u8; 3] = [45, 95, 165];
@@ -705,4 +706,50 @@ fn blend_list_closes_for_good_when_the_selection_goes_away_without_a_press() {
 
     assert_ne!(focused_role(&mut runner), Some(AccessibilityRole::ComboBox));
     assert!(rows(&runner).is_empty());
+}
+
+// 合成方法の一覧の行の上でマウスのボタンを押したまま、アプリの設定のダイアログが出て、ボタンを離しても、フォーカスは一覧に戻らない。ダイアログを閉じると、一覧は閉じたままで、メニューを押せば、また開く。
+#[test]
+fn blend_row_held_while_a_modal_dialog_comes_up_leaves_the_list_closed_and_ready_to_open() {
+    let dir = TempDir::new().unwrap();
+    let WithMenuBar {
+        mut runner,
+        menu_bar,
+        ..
+    } = image_opened_by_the_menu_bar(&dir);
+    focus_like_a_window(&runner);
+    open_menu(&mut runner);
+    let row = rows(&runner).remove(1).area.center();
+    let cursor = (f64::from(row.0), f64::from(row.1));
+    runner.send_event(PlatformEvent::Mouse {
+        name: MouseEventName::MouseDown,
+        cursor: cursor.into(),
+        button: Some(MouseButton::Left),
+    });
+    runner.sync_and_update();
+
+    menu_bar.press(MenuCommand::AppSettings);
+    wait_until(&mut runner, "the app settings shown", |runner| {
+        label_area(runner, |text| text == APP_SETTINGS).is_some()
+    });
+    runner.send_event(PlatformEvent::Mouse {
+        name: MouseEventName::MouseUp,
+        cursor: cursor.into(),
+        button: Some(MouseButton::Left),
+    });
+    settle(&mut runner);
+
+    assert!(rows(&runner).is_empty());
+    assert_ne!(
+        focused_role(&mut runner),
+        Some(AccessibilityRole::ListBoxOption)
+    );
+    runner.press_key(Key::Named(NamedKey::Escape));
+    wait_until(&mut runner, "the app settings closed", |runner| {
+        label_area(runner, |text| text == APP_SETTINGS).is_none()
+    });
+    settle(&mut runner);
+    assert!(rows(&runner).is_empty());
+    open_menu(&mut runner);
+    assert_eq!(rows(&runner).len(), 3);
 }
