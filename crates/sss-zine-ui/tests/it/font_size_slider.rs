@@ -1,14 +1,18 @@
 use freya::prelude::*;
 use freya_testing::prelude::*;
+use sss_zine_ui::{AppExit, MenuBar, MenuCommand};
 use tempfile::TempDir;
 
 use super::font_size::{
     field_text, font_size_fields, replace_field_text, shown_characters, shown_font_sizes,
 };
 use super::keyboard;
-use super::sheet_view::{Area, area_of, label_area, show_sheet};
+use super::modal_input::APP_SETTINGS;
+use super::sheet_view::{
+    Area, area_of, cancelled_dialogs, label_area, show_sheet, show_sheet_with_menu_bar,
+};
 use super::text::{add_sample_text, click};
-use super::waiting::{settle, wait_for_the_text_focus};
+use super::waiting::{settle, wait_for_the_text_focus, wait_until};
 
 const FONT_SIZE: &str = "フォントサイズ";
 const SLIDER_BUTTON: &str = "フォントサイズのスライダー";
@@ -289,4 +293,51 @@ fn escape_closes_the_slider_and_returns_to_the_text_object() {
 
     assert!(slider(&runner).is_none());
     assert_eq!(shown_characters(&runner), ["テキストa"]);
+}
+
+// スライダーを開いたまま、その外の「px」の文字を押すと、スライダーは閉じる。テキストオブジェクトは選ばれたままで、その後に打った文字は、テキストオブジェクトの文字に足される。
+#[test]
+fn pressing_outside_closes_the_slider_and_keeps_the_text_object() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = sample_text(&dir);
+    press_slider_button(&mut runner);
+    assert!(slider(&runner).is_some());
+
+    let unit = label_area(&runner, |text| text == "px").expect("missing the px label");
+    click(&mut runner, unit.center());
+    wait_for_the_text_focus(&mut runner);
+    runner.write_text("a");
+    runner.sync_and_update();
+
+    assert!(slider(&runner).is_none());
+    assert_eq!(shown_characters(&runner), ["テキストa"]);
+}
+
+// スライダーを開いたまま、OSのメニューバーの「アプリの設定...」でアプリの設定のダイアログを出すと、スライダーは閉じる。ダイアログを閉じても、スライダーは閉じたままである。
+#[test]
+fn open_slider_closes_when_a_modal_dialog_is_shown() {
+    let dir = TempDir::new().unwrap();
+    let menu_bar = MenuBar::new();
+    let mut runner = show_sheet_with_menu_bar(
+        dir.path(),
+        cancelled_dialogs(),
+        AppExit::new(|| ()),
+        menu_bar.clone(),
+    );
+    add_sample_text(&mut runner);
+    press_slider_button(&mut runner);
+    assert!(slider(&runner).is_some());
+
+    menu_bar.press(MenuCommand::AppSettings);
+    wait_until(&mut runner, "the app settings shown", |runner| {
+        label_area(runner, |text| text == APP_SETTINGS).is_some()
+    });
+    assert!(slider(&runner).is_none());
+
+    runner.press_key(Key::Named(NamedKey::Escape));
+    wait_until(&mut runner, "the app settings closed", |runner| {
+        label_area(runner, |text| text == APP_SETTINGS).is_none()
+    });
+    wait_for_the_text_focus(&mut runner);
+    assert!(slider(&runner).is_none());
 }
