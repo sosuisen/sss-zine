@@ -1406,3 +1406,59 @@ fn closing_the_list_by_keys_while_the_mouse_is_held_keeps_the_keys_working() {
         "Sample Serif"
     ));
 }
+
+fn wheel_hard(runner: &mut TestingRunner, at: (f32, f32)) {
+    let cursor = (f64::from(at.0), f64::from(at.1));
+    for _ in 0..3 {
+        runner.send_event(PlatformEvent::Wheel {
+            name: WheelEventName::Wheel,
+            scroll: (0., -120.).into(),
+            cursor: cursor.into(),
+            source: WheelSource::Line,
+            phase: TouchPhase::Moved,
+        });
+        runner.poll_n(std::time::Duration::from_millis(16), 1);
+    }
+}
+
+fn is_list_open(runner: &TestingRunner) -> bool {
+    !rows(runner).is_empty()
+}
+
+// スクロールバーの出ているフォントの一覧で、行の上にカーソルを置いたまま、ホイールで勢いよく回しても、一覧は開いたままである。
+#[test]
+fn hard_wheel_scroll_keeps_the_font_list_open() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet_with_fonts_in(dir.path(), (1024., 768.), thirty_fonts());
+    add_sample_text(&mut runner);
+    focus_like_a_window(&runner);
+    open_menu(&mut runner);
+    let row = rows(&runner).remove(3).area.center();
+    runner.move_cursor((f64::from(row.0), f64::from(row.1)));
+    settle(&mut runner);
+
+    wheel_hard(&mut runner, row);
+    settle(&mut runner);
+
+    assert!(is_list_open(&runner));
+}
+
+// ホイールで回している途中に、Escでフォントの一覧を閉じても、メニューを押せば、一覧はまた開く。
+#[test]
+fn font_list_closed_while_it_scrolls_opens_again_by_the_menu() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet_with_fonts_in(dir.path(), (1024., 768.), thirty_fonts());
+    add_sample_text(&mut runner);
+    focus_like_a_window(&runner);
+    open_menu(&mut runner);
+    let list = box_area(&runner).center();
+
+    wheel_hard(&mut runner, list);
+    keyboard::press(&mut runner, Key::Named(NamedKey::Escape));
+    settle(&mut runner);
+    assert!(!is_list_open(&runner));
+    open_menu(&mut runner);
+    settle(&mut runner);
+
+    assert!(is_list_open(&runner));
+}
