@@ -16,6 +16,7 @@ use super::sheet_settings::click_the_dialog_width;
 use super::sheet_size_dialog::fields;
 use super::sheet_view::{cancelled_dialogs, start_new_sheet};
 use super::waiting::settle;
+use std::rc::Rc;
 
 const TABS: usize = 12;
 
@@ -423,4 +424,48 @@ fn field_pressed_after_control_tab_keeps_the_focus() {
     settle(&mut runner);
 
     assert_eq!(focused(&mut runner), field);
+}
+
+fn focus_like_a_window(runner: &TestingRunner) {
+    runner.run_in(|| {
+        let mut window = Platform::get().current_window();
+        let (inner, focused) = (window.sender.clone(), window.focused_accessibility_id);
+        window.sender = Rc::new(move |event| {
+            if let UserEvent::FocusAccessibilityNode(AccessibilityFocusStrategy::Node(id)) = &event
+            {
+                let mut focused = focused;
+                focused.set_if_modified(*id);
+            }
+            inner(event);
+        });
+        Platform::get().register_window(window);
+    });
+}
+
+// 実際の窓のように、要素へのフォーカスの頼みで、すぐにフォーカスのidが変わっても、Tabはダイアログの中だけを回る。
+#[test]
+fn tab_goes_around_the_save_question_when_the_window_takes_the_focus_at_once() {
+    let dir = TempDir::new().unwrap();
+    let menu_bar = MenuBar::new();
+    let (mut runner, under) = with_the_save_question(&dir, &menu_bar);
+    focus_like_a_window(&runner);
+
+    let visits = visited(&mut runner, tab);
+
+    assert_stays_inside(&visits, &under);
+    assert_goes_around(&visits, 3);
+}
+
+// 実際の窓のように、要素へのフォーカスの頼みで、すぐにフォーカスのidが変わっても、Shift+Tabはダイアログの中だけを回る。
+#[test]
+fn shift_tab_goes_around_the_save_question_when_the_window_takes_the_focus_at_once() {
+    let dir = TempDir::new().unwrap();
+    let menu_bar = MenuBar::new();
+    let (mut runner, under) = with_the_save_question(&dir, &menu_bar);
+    focus_like_a_window(&runner);
+
+    let visits = visited(&mut runner, tab_back);
+
+    assert_stays_inside(&visits, &under);
+    assert_goes_around(&visits, 3);
 }
