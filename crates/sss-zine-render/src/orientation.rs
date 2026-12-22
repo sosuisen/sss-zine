@@ -11,8 +11,10 @@ fn value_of(character: char) -> VerticalOrientation {
     CodePointMapData::<VerticalOrientation>::new().get(character)
 }
 
-pub(crate) fn is_rotated(character: char) -> bool {
-    value_of(character) == VerticalOrientation::Rotated
+pub(crate) fn is_rotated_mark(character: char) -> bool {
+    let category = CodePointMapData::<GeneralCategory>::new().get(character);
+    GeneralCategoryGroup::Mark.contains(category)
+        && value_of(character) == VerticalOrientation::Rotated
 }
 
 const TEXT_STYLE: char = '\u{FE0E}';
