@@ -1,7 +1,8 @@
-use sss_zine_document::TextObject;
+use proptest::prelude::*;
+use sss_zine_document::{Frame, TextObject, WritingMode};
 use sss_zine_render::{Caret, Geometry};
 
-use super::support::{column_in, test_font_resources, text_in};
+use super::support::{column_in, test_font_resources, text_in, text_object};
 
 fn character_starts(text: &str) -> Vec<usize> {
     let mut starts = Vec::new();
@@ -118,5 +119,56 @@ fn hebrew_that_wraps_to_the_next_column_does_not_panic() {
 fn row_of_right_to_left_text_does_not_panic_and_selects_each_character() {
     for text in ["שלום", "あשלום", "שלום 123 abc עולם", "سلام"] {
         assert_every_character_is_selectable_and_every_caret_is_reachable(&text_in(400, text));
+    }
+}
+
+const ALPHABET: [char; 14] = [
+    'あ', '一', 'a', 'B', '1', 'ש', 'ל', 'س', 'ل', '\u{0301}', '\u{05B8}', ' ', '\n', '。',
+];
+
+fn any_text() -> impl Strategy<Value = String> {
+    proptest::collection::vec(proptest::sample::select(ALPHABET.to_vec()), 0..12)
+        .prop_map(|characters| characters.into_iter().collect())
+}
+
+fn lay_out_everything(object: &TextObject) {
+    let length = object.text().encode_utf16().count();
+    let resources = test_font_resources();
+    let layout = resources.text_layout(object, 1.);
+    let geometry = layout.geometry();
+    for from in 0..=length {
+        for to in from..=length {
+            geometry.selection_boxes((from, to));
+            geometry.underlines((from, to));
+        }
+        for is_upstream in [false, true] {
+            let caret = Caret {
+                index: from,
+                is_upstream,
+            };
+            if let Some((left, top, right, bottom)) = geometry.caret_bar(caret) {
+                geometry.index_at((f32::midpoint(left, right), f32::midpoint(top, bottom)));
+            }
+        }
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(64))]
+
+    // 和文、英字、数字、ヘブライ文字、アラビア文字、結合文字、空白、改行のどんな並びも、横書きでも縦書きでも、狭い枠でも広い枠でも、配置と、どの範囲の選択と下線と、どの位置のキャレットでも落ちない。
+    #[test]
+    fn any_mix_of_scripts_lays_out_without_a_panic(
+        text in any_text(),
+        is_vertical in any::<bool>(),
+        is_narrow in any::<bool>(),
+    ) {
+        let side = if is_narrow { 30 } else { 400 };
+        let (mode, frame) = if is_vertical {
+            (WritingMode::VerticalRl, Frame::whole(0, 0, 400, side))
+        } else {
+            (WritingMode::HorizontalTb, Frame::whole(0, 0, side, 400))
+        };
+        lay_out_everything(&text_object(1, frame, 20, mode, &text));
     }
 }
