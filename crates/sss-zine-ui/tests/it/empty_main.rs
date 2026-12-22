@@ -356,20 +356,65 @@ fn first_of_several_images_dropped_on_the_empty_main_screen_becomes_the_sheet() 
     assert_eq!(painted_color(&mut runner, center), GREEN);
 }
 
-// 画像でないファイルと、一辺が16384pxを超える画像を、台紙のない画面にドロップしても、何も起きない。
+fn too_large() -> &'static str {
+    tr(
+        "画像が大きすぎるため、台紙にできません（一辺は16384pxまで）。",
+        "The image is too large to be a sheet. Each side can be 16384px at most.",
+    )
+}
+
+// 画像でないファイルを台紙のない画面にドロップしても、何も起きず、知らせも出ない。
 #[test]
-fn files_that_cannot_be_a_sheet_do_nothing_on_the_empty_main_screen() {
+fn file_that_is_not_an_image_does_nothing_on_the_empty_main_screen() {
     let dir = TempDir::new().unwrap();
     let text = dir.path().join("sample.txt");
     fs::write(&text, "sample").unwrap();
-    let wide = png(dir.path(), "wide.png", 16385, 1);
     let mut runner = start(&dir);
 
-    for file in [text, wide] {
-        drop_on_the_window(&mut runner, &[file]);
+    drop_on_the_window(&mut runner, &[text]);
+
+    assert!(is_empty_main(&runner));
+    assert!(!has_label(&runner, too_large()));
+}
+
+// 一辺が16384pxを超える画像を台紙のない画面にドロップすると、ツールバーのすぐ下に、大きすぎて台紙にできないという知らせが出る。台紙はできない。日本語でも英語でも同じである。
+#[test]
+fn image_too_large_for_a_sheet_is_told_below_the_toolbar_in_each_language() {
+    in_each_language(|| {
+        let dir = TempDir::new().unwrap();
+        let wide = png(dir.path(), "wide.png", 16385, 1);
+        let mut runner = start(&dir);
+
+        drop_on_the_window(&mut runner, &[wide]);
 
         assert!(is_empty_main(&runner));
-    }
+        let message =
+            label_area(&runner, |label| label == too_large()).expect("missing the message");
+        let toolbar = toolbar_area(&runner);
+        assert!(
+            (toolbar.bottom()..toolbar.bottom() + 40.).contains(&message.top),
+            "{toolbar:?} {message:?}"
+        );
+    });
+}
+
+// 大きすぎる画像の知らせは、「開く」を押すと消える。開くダイアログを取り消しても、戻らない。台紙になる画像をドロップしたときも消える。
+#[test]
+fn message_of_a_too_large_image_goes_away_at_the_next_operation() {
+    let dir = TempDir::new().unwrap();
+    let wide = png(dir.path(), "wide.png", 16385, 1);
+    let small = plain_png(dir.path(), "small.png", 100, RED);
+    let mut runner = start(&dir);
+    drop_on_the_window(&mut runner, std::slice::from_ref(&wide));
+
+    click_label(&mut runner, OPEN);
+    assert!(!has_label(&runner, too_large()));
+
+    drop_on_the_window(&mut runner, &[wide]);
+    assert!(has_label(&runner, too_large()));
+    drop_on_the_window(&mut runner, &[small]);
+    assert!(has_sheet_size(&runner, 100, 100));
+    assert!(!has_label(&runner, too_large()));
 }
 
 // アプリの設定、台紙サイズ、OSのファイルのダイアログが出ている間に、台紙のない画面に画像ファイルをドロップしても、何も起きない。

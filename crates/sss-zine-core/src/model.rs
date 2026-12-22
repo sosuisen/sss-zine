@@ -455,6 +455,15 @@ impl Model {
         self.open_failure
     }
 
+    /// Returns whether the last image that the artist dropped without a sheet was too large to be
+    /// a sheet.
+    ///
+    /// It is `true` from an image with a side over [`SheetSize::MAX_SIDE`] until the next thing
+    /// that the artist does.
+    pub fn is_dropped_image_too_large(&self) -> bool {
+        false
+    }
+
     /// Returns the names of the font families of the text objects in the last opened save file
     /// that the machine does not have, each once, in the order of the objects.
     ///

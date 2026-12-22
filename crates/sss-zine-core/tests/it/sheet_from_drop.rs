@@ -1,5 +1,6 @@
-use std::path::PathBuf;
+use std::{io::Cursor, path::PathBuf};
 
+use image::{ImageFormat, RgbaImage};
 use sss_zine_core::{Effect, Event, FileEffect, Model, OpenFailure, Selection};
 use sss_zine_document::{BackgroundPlacement, RgbColor, SheetSize};
 
@@ -184,4 +185,96 @@ fn drop_without_files_does_nothing() {
 
         assert_eq!(model.sheet().is_some(), had_sheet);
     }
+}
+
+// 台紙がないときに、一辺が16384pxを超える画像をドロップすると、大きすぎて台紙にできなかったことがモデルに残る。画像でないファイル、途中で切れた画像、台紙にできる画像のドロップでは残らない。1つ目のファイルが画像でなければ、2つ目が大きすぎても残らない。
+#[test]
+fn only_a_dropped_image_larger_than_a_sheet_is_told_as_too_large() {
+    let cut = png("whole.png", 200, 100).bytes[..60].to_vec();
+    for (files, is_too_large) in [
+        (vec![png("wide.png", 16385, 1)], true),
+        (vec![png("tall.png", 1, 16385)], true),
+        (vec![png("wide.png", 16384, 1)], false),
+        (vec![file("cut.png", &cut)], false),
+        (
+            vec![file("sample.txt", b"sample"), png("wide.png", 16385, 1)],
+            false,
+        ),
+    ] {
+        let mut model = Model::new(None);
+        assert!(!model.is_dropped_image_too_large());
+
+        drop_files(&mut model, &files);
+
+        let name = &files[0].path;
+        assert_eq!(model.is_dropped_image_too_large(), is_too_large, "{name:?}");
+    }
+}
+
+// 大きすぎて台紙にできなかったことは、「開く」を押すと忘れられる。台紙ができたときも忘れられる。台紙は、サイズを選んでも、画像をドロップしてもできる。
+#[test]
+fn too_large_dropped_image_is_forgotten_at_the_next_operation() {
+    let operations: [(&str, fn(&mut Model)); 3] = [
+        ("open", |model| {
+            model.handle(Event::OpenPressed);
+        }),
+        ("size", |model| {
+            model.handle(Event::SheetSizeChosen(SheetSize::new(30, 20).unwrap()));
+        }),
+        ("drop", |model| {
+            drop_files(model, &[png("sample.png", 30, 20)]);
+        }),
+    ];
+    for (name, operate) in operations {
+        let mut model = Model::new(None);
+        drop_files(&mut model, &[png("wide.png", 16385, 1)]);
+
+        operate(&mut model);
+
+        assert!(!model.is_dropped_image_too_large(), "{name}");
+    }
+}
+
+// ファイルを開けなかった知らせが出ているときに、大きすぎる画像をドロップすると、開けなかったことは忘れられ、大きすぎることだけが残る。
+#[test]
+fn too_large_dropped_image_takes_the_place_of_the_open_failure() {
+    let mut model = Model::new(None);
+    model.handle(Event::SaveFileRead {
+        path: PathBuf::from("broken.zine"),
+        bytes: None,
+    });
+
+    drop_files(&mut model, &[png("wide.png", 16385, 1)]);
+
+    assert_eq!(model.open_failure(), None);
+    assert!(model.is_dropped_image_too_large());
+}
+
+// 台紙があるときに、一辺が16384pxを超える画像をドロップすると、いつもどおり画像オブジェクトになる。大きすぎるとは言わない。
+#[test]
+fn large_image_dropped_on_a_sheet_is_not_told_as_too_large() {
+    let mut model = model_with_sheet();
+
+    drop_files(&mut model, &[png("wide.png", 16385, 1)]);
+
+    assert!(!model.is_dropped_image_too_large());
+    assert_eq!(model.sheet().unwrap().objects().len(), 1);
+}
+
+// 画素が多すぎて読み込めない画像も、一辺が16384pxを超えていれば、大きすぎて台紙にできなかったことがモデルに残る。
+#[test]
+fn image_with_too_many_pixels_to_decode_is_told_as_too_large() {
+    let mut bytes = Cursor::new(Vec::new());
+    RgbaImage::new(2, 2)
+        .write_to(&mut bytes, ImageFormat::Bmp)
+        .unwrap();
+    let mut bytes = bytes.into_inner();
+    bytes[18..22].copy_from_slice(&20000_i32.to_le_bytes());
+    bytes[22..26].copy_from_slice(&20000_i32.to_le_bytes());
+    let mut model = Model::new(None);
+
+    drop_files(&mut model, &[file("huge.bmp", &bytes)]);
+
+    assert!(model.sheet().is_none());
+    assert!(model.is_dropped_image_too_large());
 }
