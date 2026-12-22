@@ -260,9 +260,9 @@ fn drawing_functions_folder_button_opens_the_folder_once() {
     assert_eq!(*opened.borrow(), [folder]);
 }
 
-// 描画関数のフォルダーを開けなかったときは、アプリは落ちず、ダイアログの中に「描画関数フォルダーを開けませんでした。」が出る。押す前と、開けたときは出ない。
+// 描画関数のフォルダーを開けなかったときは、アプリは落ちず、「描画関数」のセクションの、ボタンの下に「描画関数フォルダーを開けませんでした。」が出る。押す前と、開けたときは出ない。
 #[test]
-fn failure_to_open_the_drawing_functions_folder_is_told_in_the_dialog() {
+fn failure_to_open_the_drawing_functions_folder_is_told_below_its_button() {
     let dir = TempDir::new().unwrap();
     let (mut runner, _) = show_sheet_opening_folders(dir.path(), || Ok(()));
     open_app_settings(&mut runner);
@@ -281,6 +281,25 @@ fn failure_to_open_the_drawing_functions_folder_is_told_in_the_dialog() {
     let message = area_of_label(&runner, FOLDER_FAILED);
     let dialog = dialog_area(&runner);
     assert!(inside(dialog, message), "{dialog:?} {message:?}");
+    let button = area_of_label(&runner, DRAWING_FUNCTIONS_FOLDER);
+    let next_heading = area_of_label(&runner, "起動時");
+    assert!(
+        button.bottom() <= message.top && message.bottom() <= next_heading.top,
+        "{button:?} {message:?} {next_heading:?}"
+    );
+}
+
+// アプリの設定のダイアログの幅は、480pxである。日本語でも英語でも同じである。
+#[test]
+fn app_settings_dialog_is_480px_wide_in_each_language() {
+    in_each_language(|| {
+        let dir = TempDir::new().unwrap();
+        let mut runner = show_sheet(dir.path(), WINDOW, (600, 400));
+
+        open_app_settings(&mut runner);
+
+        assert_eq!(dialog_area(&runner).width, 480.);
+    });
 }
 
 // アプリの設定のダイアログでは、3つのセクションの見出しの左端がそろう。説明の文の左端もそろい、見出しより右にある。日本語でも英語でも同じである。

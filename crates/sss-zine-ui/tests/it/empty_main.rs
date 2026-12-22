@@ -9,6 +9,7 @@ use super::background_image::{click_label, is_disabled};
 use super::deselecting::button;
 use super::drawing_menu::role_areas;
 use super::file_menu::menu_item;
+use super::format_dialog::press_escape;
 use super::language::{in_each_language, tr};
 use super::leaving::has_label;
 use super::save_key::press_s;
@@ -166,6 +167,20 @@ fn new_sheet_from_the_empty_main_screen_can_be_cancelled_or_made() {
     assert_eq!(labelled_areas(&runner, PANEL).len(), 1);
 }
 
+// 台紙のない画面に出た台紙サイズのダイアログでEscキーを押すと、ダイアログが閉じ、台紙のない画面に戻る。
+#[test]
+fn escape_in_the_sheet_size_dialog_goes_back_to_the_empty_main_screen() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = start(&dir);
+    click_label(&mut runner, NEW_SHEET);
+    assert!(has_label(&runner, SHEET_SIZE));
+
+    press_escape(&mut runner);
+
+    assert!(!has_label(&runner, SHEET_SIZE));
+    assert!(is_empty_main(&runner));
+}
+
 // 台紙のない画面で「開く」を押し、保存したファイルを選ぶと、その台紙が出る。
 #[test]
 fn saved_file_is_opened_from_the_empty_main_screen() {
@@ -207,6 +222,21 @@ fn file_given_at_the_launch_that_cannot_be_opened_is_told_on_the_empty_main_scre
 
     assert!(is_empty_main(&runner));
     assert!(has_label(&runner, OPEN_FAILED));
+}
+
+// 開始画面を開かない設定で、保存したファイルを渡して起動すると、そのファイルの台紙が出る。開始画面も、台紙のない画面も出ない。
+#[test]
+fn saved_file_given_at_the_launch_is_opened_without_the_start_screen() {
+    let dir = TempDir::new().unwrap();
+    let file = opening::saved_file(dir.path());
+    write_settings_without_the_start_screen(dir.path());
+
+    let runner = start_opening(dir.path(), WINDOW, file);
+
+    assert!(!is_empty_main(&runner));
+    assert!(!has_label(&runner, OPEN_SAVED));
+    assert!(has_sheet_size(&runner, 300, 200));
+    assert_eq!(labelled_areas(&runner, PANEL).len(), 1);
 }
 
 // 台紙のない画面の「ファイル」のメニューでは、「保存」と「別名で保存...」が押せない。クリックしても、保存先を尋ねない。
