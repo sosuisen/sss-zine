@@ -467,10 +467,10 @@ fn pressing_outside_the_menu_closes_it() {
     assert!(labelled_areas(&runner, DRAWING_OBJECT).is_empty());
 }
 
-const REFUSING: &[u8] = include_bytes!(
+pub(super) const REFUSING: &[u8] = include_bytes!(
     "../../../../drawing-function/drawing-function-host/tests/plugins/refusing.wasm"
 );
-const UNUSABLE: &str = "このプラグインは使えません。";
+pub(super) const UNUSABLE: &str = "このプラグインは使えません。";
 
 fn with_plugin(dir: &TempDir, bytes: &[u8]) -> TestingRunner {
     put(dir.path(), "shapes/sample.wasm", bytes);

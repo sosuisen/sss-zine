@@ -9,7 +9,6 @@ use sss_zine_document::{DrawingObject, Object, ObjectId, Sheet, SheetSize};
 
 use crate::{
     Clock, FileDialogs, FontFamilies, NewSheet, OpenMenus,
-    app_dialogs::AppDialogs,
     background_image_dialog::BackgroundImageDialog,
     confirm_leave_dialog::ConfirmLeaveDialog,
     drawing_menu::use_shape_menu_state,
@@ -21,6 +20,7 @@ use crate::{
     },
     location_of,
     missing_fonts_dialog::MissingFontsDialog,
+    modal_dialogs::ModalDialogs,
     object_look::{Look, with_look, with_picture},
     object_options::ObjectOptions,
     object_panel::{
@@ -50,19 +50,9 @@ pub(crate) struct SheetView {
     pub(crate) drawing_place: DrawingOptionsPlace,
     pub(crate) options: ObjectOptions,
     pub(crate) has_file_menu: bool,
-    pub(crate) is_settings: State<bool>,
-    pub(crate) app_dialogs: AppDialogs,
+    pub(crate) modals: ModalDialogs,
     pub(crate) eyedropper: Eyedropper,
     pub(crate) new_sheet: NewSheet,
-}
-
-impl SheetView {
-    fn is_modal(&self, is_asking: bool) -> bool {
-        is_asking
-            || *self.is_settings.read()
-            || self.app_dialogs.is_shown()
-            || *self.new_sheet.creating.read()
-    }
 }
 
 impl Component for SheetView {
@@ -76,18 +66,18 @@ impl Component for SheetView {
         let handles = use_hook(ImageHandles::new);
         let drag = use_state(|| None::<Drag>);
         let panel_drag = use_state(|| None::<PanelDrag>);
-        let is_settings = self.is_settings;
-        let panel = use_panel_state(panel_drag, self.clock, is_settings, self.options);
+        let is_settings = self.modals.is_settings;
+        let panel = use_panel_state(panel_drag, self.clock, self.modals, self.options);
         let text_focuses = use_hook(TextFocuses::default);
         let text_tools = use_text_tools(self.families, self.format, self.options);
         let has_pending_image = store.read().model().pending_background_image().is_some();
         let is_menu_open = use_state(|| false);
         let is_confirming_leave = store.read().model().confirming_leave().is_some();
         let is_telling_fonts = !store.read().model().missing_fonts().is_empty();
-        let is_modal = self.is_modal(has_pending_image || is_confirming_leave || is_telling_fonts);
+        let is_modal = self.modals.is_shown();
         let moves = use_view_moves(is_modal, (store, dispatcher, dialogs));
-        let is_dialog_shown =
-            is_modal || *is_menu_open.read() || panel.shape_menu.is_shown(store.read().model());
+        use_unfocus_under_dialog(self.modals);
+        let is_dialog_shown = is_modal || *is_menu_open.read() || panel.shape_menu.is_open();
         use_selected_text_focus(store, &text_focuses, (text_tools, panel), is_dialog_shown);
         let editing = use_text_editing(store, dispatcher);
         let selected = store.read().model().selected_object().map(Object::id);
@@ -178,16 +168,16 @@ impl Component for SheetView {
 fn use_panel_state(
     drag: State<Option<PanelDrag>>,
     clock: State<Clock>,
-    is_settings: State<bool>,
+    modals: ModalDialogs,
     options: ObjectOptions,
 ) -> PanelState {
     PanelState {
         drag,
         last_delete: use_state(|| None),
         clock,
-        is_settings,
+        modals,
         is_file_over: use_state(|| false),
-        shape_menu: use_shape_menu_state(),
+        shape_menu: use_shape_menu_state(modals.chosen_shape),
         options,
         list_fit: use_list_fit(),
         opacity_focus: use_a11y(),
@@ -353,6 +343,19 @@ fn use_selected_text_focus(
             }
         },
     );
+}
+
+fn use_unfocus_under_dialog(modals: ModalDialogs) {
+    let mut were_shown = [false; 9];
+    use_side_effect_with_deps(&modals.shown(), move |&shown| {
+        let has_opened = were_shown.iter().zip(shown).any(|(was, is)| !was && is);
+        were_shown = shown;
+        if has_opened {
+            let window = Platform::get().current_window();
+            let focused = *window.focused_accessibility_id.peek();
+            focused.request_unfocus();
+        }
+    });
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -813,6 +816,9 @@ impl SheetViewState {
 
     fn on_file_drop(mut self, event: &Event<FileEventData>) {
         self.is_file_over.set(false);
+        if self.moves.is_modal {
+            return;
+        }
         let at = (*self.sheet_origin.peek()).and_then(|origin| {
             let display_scale = *self.display_scale.peek();
             let cursor = (
@@ -875,6 +881,9 @@ impl SheetViewState {
     }
 
     fn on_wheel(self, event: &WheelEventData) {
+        if self.moves.is_modal {
+            return;
+        }
         if !*self.moves.is_shortcut_held.peek() {
             self.scroll_by_wheel(event);
             return;
@@ -1083,7 +1092,7 @@ fn sheet_rect(
                 Look::frame_of(object, sheet.size(), scale),
             )
         }));
-    if *view.is_file_over.read() {
+    if *view.is_file_over.read() && !view.moves.is_modal {
         sheet_rect.border(
             Border::new()
                 .fill((0, 120, 255))
