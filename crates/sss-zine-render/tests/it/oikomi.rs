@@ -395,20 +395,35 @@ fn line_ends_of(text: &str, side: i64, is_vertical: bool) -> Vec<(usize, usize)>
     lines_and_spans(&object).0
 }
 
-// 異体字セレクタや結合文字の付いた「。」も、1つの字として追い込まれる。横書きでも縦書きでも、付いていない「。」と同じ所で行を分ける。
+// 異体字セレクタや結合文字の付いた「。」も、1つの字として追い込まれる。幅85pxの枠では、「、」の空きだけでは足りず、「。」の空きも詰めて、「。」が行に残る。横書きでも縦書きでも同じである。
 #[test]
 fn full_stop_with_a_variation_selector_or_a_combining_mark_is_squeezed() {
     for is_vertical in [false, true] {
-        for mark in ["\u{FE00}", "\u{0301}", "\u{FE00}\u{FE01}"] {
+        for mark in ["", "\u{FE00}", "\u{0301}", "\u{FE00}\u{FE01}"] {
             let text = format!("あ、ああ。{mark}あ");
             let end = text.encode_utf16().count();
 
             assert_eq!(
-                line_ends_of(&text, 90, is_vertical),
+                line_ends_of(&text, 85, is_vertical),
                 [(0, end - 1), (end - 1, end)],
                 "{text:?} vertical: {is_vertical}"
             );
         }
+    }
+}
+
+// 句読点でもかっこでもない字に付いた結合文字が行からあふれても、行の中の約物の空きは詰めない。
+#[test]
+fn mark_on_a_plain_character_does_not_squeeze_the_line() {
+    for is_vertical in [false, true] {
+        let object = if is_vertical {
+            column_in(100, "あ、あああ\u{0301}あ")
+        } else {
+            text_in(100, "あ、あああ\u{0301}あ")
+        };
+        let (_, spans) = lines_and_spans(&object);
+
+        assert_spans(&spans[1..2], &[(20., 40.)]);
     }
 }
 
