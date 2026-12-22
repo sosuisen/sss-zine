@@ -8,9 +8,6 @@ use crate::{
     toolbar::toolbar,
 };
 
-/// The main screen while there is no sheet.
-///
-/// An image that is dropped on it goes to the model, which makes a sheet from the image.
 #[derive(PartialEq)]
 pub(crate) struct EmptyView {
     pub(crate) store: State<Store>,
