@@ -132,6 +132,64 @@ fn grapheme_stands_or_lies_by_its_first_character() {
     assert_lies("A\u{3099}");
 }
 
+// 縦書きで、立てる字に付いた半角の濁点と半濁点（U+FF9E、U+FF9F）は、立って、フォントサイズ1つ分の高さを取る。次の字は、そのすぐ下に来る。
+#[test]
+fn halfwidth_voicing_mark_on_a_kana_stands_one_em_high() {
+    for text in ["あ\u{FF9E}い", "あ\u{FF9F}い"] {
+        let (_, spans) = lines_and_spans(&column_in(200, text));
+        assert_spans(&spans, &[(0., 40.), (40., 60.)]);
+    }
+}
+
+// 縦書きで、フォントに字形のない結合文字が、立てる字に付いて幅を持つときは、寝て、その幅の分だけ高さを取る。次の字は、そのすぐ下に来る。
+#[test]
+fn combining_mark_without_a_glyph_takes_its_width_below_a_kana() {
+    let (_, spans) = lines_and_spans(&column_in(200, "あ\u{301}い"));
+
+    assert_spans(&spans, &[(0., 27.28), (27.28, 47.28)]);
+}
+
+fn assert_stands_in_whole_ems(grapheme: &str) {
+    let length = length_in_a_column(grapheme);
+    let ems = length / EM;
+    assert!((ems - ems.round()).abs() < 0.001, "{grapheme:?} {length}");
+}
+
+// 縦書きで、絵文字として見せる書記素は、表の値がRでも、立つ。絵文字で見せる字（「➕」「➖」「➗」「➰」「😀」）、U+FE0Fの付いた字（「➡️」）、肌の色の付いた字（「☝🏽」）、ゼロ幅接合子でつないだ絵文字、キーの形の絵文字、国旗が、これに当たる。
+#[test]
+fn grapheme_shown_as_an_emoji_stands_upright() {
+    for grapheme in [
+        "➕",
+        "➖",
+        "➗",
+        "➰",
+        "😀",
+        "➡\u{FE0F}",
+        "↔\u{FE0F}",
+        "☝🏽",
+        "↔\u{200D}↕",
+        "1\u{FE0F}\u{20E3}",
+        "🇯🇵",
+    ] {
+        assert_stands_in_whole_ems(grapheme);
+    }
+}
+
+// 縦書きで、文字として見せる記号は、表の値に従う。「→」、U+FE0Fの付かない「➡」、U+FE0Eの付いた「➡」と「➕」は、寝る。絵文字にならない字は、U+FE0Fが付いても寝る。
+#[test]
+fn symbol_shown_as_text_follows_the_table() {
+    for grapheme in [
+        "→",
+        "➡",
+        "➡\u{FE0E}",
+        "➕\u{FE0E}",
+        "A\u{FE0F}",
+        "A\u{200D}",
+    ] {
+        assert_lies(grapheme);
+    }
+}
+
 // 縦書きで、囲みの結合文字（U+20DD、U+20E3）を含む書記素は、最初の字の値がRでも、立つ。キーの形の絵文字「1️⃣」が、これに当たる。テスト用のフォントには囲みの字形がないので、最初の字と囲みが、フォントサイズ1つ分ずつの高さを取る。
 #[test]
 fn grapheme_with_an_enclosing_mark_stands_upright() {
@@ -222,7 +280,7 @@ fn math_sign_beside_a_half_width_parenthesis_lies_sideways() {
 // 縦書きで、英数字にはさまれて寝る記号は、「±」「×」「÷」「∞」の4つだけである。値がUのほかの字は、数学の記号の「♯」と全角の「＋」も、英字にはさまれても立つ。
 #[test]
 fn other_upright_character_stands_between_letters() {
-    for text in ["I❤NY", "A漢B", "A§B", "C♯m", "1＋1", "a◽b"] {
+    for text in ["I❤NY", "A漢B", "A§B", "C♯m", "1＋1", "a◽b", "1➕1"] {
         assert_second_stands(text);
     }
 }
