@@ -4,7 +4,12 @@ use sss_zine_core::TextSelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_document::{LetterSpacing, LineHeight, ObjectId};
 
-use crate::{text_target::TextTarget, theme::input_colors};
+use crate::{
+    dropdown::Release,
+    number_field::{NumberField, SliderRange},
+    text_target::TextTarget,
+    theme::input_colors,
+};
 
 const FIELD_WIDTH: f32 = 40.;
 
@@ -31,6 +36,13 @@ pub(crate) enum SpacingValue {
 }
 
 impl SpacingValue {
+    fn slider_value(self) -> i64 {
+        match self {
+            Self::LetterSpacing(spacing) => i64::from(spacing.get()),
+            Self::LineHeight(_) => 0,
+        }
+    }
+
     fn text(self) -> String {
         match self {
             Self::LetterSpacing(spacing) => spacing.get().to_string(),
@@ -43,6 +55,13 @@ impl SpacingValue {
 }
 
 impl SpacingKind {
+    fn slider_range(self) -> SliderRange {
+        SliderRange {
+            min: i64::from(LetterSpacing::MIN),
+            max: i64::from(LetterSpacing::MAX),
+        }
+    }
+
     fn range(self) -> String {
         match self {
             Self::LetterSpacing => format!("({}%-{}%)", LetterSpacing::MIN, LetterSpacing::MAX),
@@ -77,15 +96,45 @@ impl Component for SpacingField {
         });
         let kind = self.kind;
         let focus = self.focus;
+        let send_text = move |text: &str| {
+            if let Some((target, event)) = target.zip(kind.event(text)) {
+                target.send(event);
+            }
+        };
         let setter = WritableSetter::new(field, move |text: String| {
             if *field.peek() == text {
                 return;
             }
-            if let Some((target, event)) = target.zip(kind.event(&text)) {
-                target.send(event);
-            }
+            send_text(&text);
             field.set(text);
         });
+        let enabled = target.is_some();
+        let input = Input::new(setter)
+            .a11y_id(focus)
+            .on_pre_key_down(is_field_key)
+            .theme_layout(crate::size_field::small_input_layout())
+            .enabled(enabled)
+            .theme_colors(input_colors(enabled))
+            .maybe(kind == SpacingKind::LineHeight, |el| {
+                el.placeholder(t!("auto"))
+            })
+            .on_submit(move |_| focus.request_unfocus())
+            .width(Size::px(FIELD_WIDTH));
+        let field: Element = if kind == SpacingKind::LetterSpacing {
+            NumberField {
+                input,
+                name: self.name.clone(),
+                range: kind.slider_range(),
+                value: self.selected.map_or(0, |(_, value)| value.slider_value()),
+                on_slide: EventHandler::new(move |value: i64| send_text(&value.to_string())),
+                release: Release::Unfocus,
+                enabled,
+                is_blocked: false,
+            }
+            .into_element()
+        } else {
+            input.into_element()
+        };
 
         rect()
             .horizontal()
@@ -94,19 +143,7 @@ impl Component for SpacingField {
             .a11y_role(AccessibilityRole::Group)
             .a11y_alt(self.name.clone())
             .child(label().text(self.name.clone()))
-            .child(
-                Input::new(setter)
-                    .a11y_id(focus)
-                    .on_pre_key_down(is_field_key)
-                    .theme_layout(crate::size_field::small_input_layout())
-                    .enabled(target.is_some())
-                    .theme_colors(input_colors(target.is_some()))
-                    .maybe(kind == SpacingKind::LineHeight, |el| {
-                        el.placeholder(t!("auto"))
-                    })
-                    .on_submit(move |_| focus.request_unfocus())
-                    .width(Size::px(FIELD_WIDTH)),
-            )
+            .child(field)
             .child(label().text("%"))
             .child(label().text(kind.range()))
     }

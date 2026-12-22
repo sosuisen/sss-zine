@@ -72,6 +72,7 @@ impl Component for FontSizeField {
                 value: i64::from(font_size),
                 on_slide: EventHandler::new(on_slide),
                 release: Release::Unfocus,
+                enabled: true,
                 is_blocked: self.is_modal,
             })
             .child(label().text("px"))

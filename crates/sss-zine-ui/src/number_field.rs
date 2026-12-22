@@ -59,13 +59,14 @@ pub(crate) struct NumberField {
     pub(crate) value: i64,
     pub(crate) on_slide: EventHandler<i64>,
     pub(crate) release: Release,
+    pub(crate) enabled: bool,
     pub(crate) is_blocked: bool,
 }
 
 impl Component for NumberField {
     fn render(&self) -> impl IntoElement {
         let button = use_a11y();
-        let dropdown = use_dropdown(button, 1, self.release, self.is_blocked);
+        let dropdown = use_dropdown(button, 1, self.release, self.is_blocked || !self.enabled);
         let mut width = use_state(|| 0.);
         let colors = colors();
         let button_name = without_isolation(t!("slider-of", name: self.name.clone()));
@@ -89,7 +90,7 @@ impl Component for NumberField {
                                     .cross_align(Alignment::Center)
                                     .color(colors.text_secondary)
                                     .child(label().font_size(SMALL_FONT_SIZE).text("▼")),
-                                true,
+                                self.enabled,
                                 None,
                             )
                             .a11y_role(AccessibilityRole::Button),
