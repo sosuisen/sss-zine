@@ -708,7 +708,7 @@ fn turn_wheel_over_the_dialog(runner: &mut TestingRunner, delta: f64) {
     runner.sync_and_update();
 }
 
-fn reveal(runner: &mut TestingRunner, name: &str) {
+pub(super) fn reveal(runner: &mut TestingRunner, name: &str) {
     for _ in 0..20 {
         let options = options_dialog(runner).unwrap();
         let field = group_area(runner, name).unwrap();

@@ -25,20 +25,20 @@ pub(crate) struct ShapeMenuState {
 }
 
 impl ShapeMenuState {
-    pub(crate) fn is_shown(self, model: &Model) -> bool {
-        *self.is_open.read() || self.failed_plugin(model).is_some()
-    }
-
-    fn failed_plugin(self, model: &Model) -> Option<String> {
-        model.add_drawing_failure()?;
-        self.chosen.read().clone()
+    pub(crate) fn is_open(self) -> bool {
+        *self.is_open.read()
     }
 }
 
-pub(crate) fn use_shape_menu_state() -> ShapeMenuState {
+pub(crate) fn failed_plugin(chosen: State<Option<String>>, model: &Model) -> Option<String> {
+    model.add_drawing_failure()?;
+    chosen.read().clone()
+}
+
+pub(crate) fn use_shape_menu_state(chosen: State<Option<String>>) -> ShapeMenuState {
     ShapeMenuState {
         is_open: use_state(|| false),
-        chosen: use_state(|| None),
+        chosen,
     }
 }
 

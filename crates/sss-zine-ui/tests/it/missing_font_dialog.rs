@@ -18,11 +18,11 @@ use super::sheet_view::{FONT_FAMILIES, cancelled_dialogs, label_area};
 use super::text::click;
 use super::waiting::settle;
 
-const MISSING: &str = "No Such Font Sample";
+pub(super) const MISSING: &str = "No Such Font Sample";
 const OTHER_MISSING: &str = "Another Missing Sample";
 const SHEET_SIZE: &str = "台紙サイズ";
 
-fn file_with_fonts(dir: &Path, fonts: &[&str]) -> PathBuf {
+pub(super) fn file_with_fonts(dir: &Path, fonts: &[&str]) -> PathBuf {
     named_file_with_fonts(dir, "fonts.zine", fonts)
 }
 
@@ -48,7 +48,7 @@ fn named_file_with_fonts(dir: &Path, name: &str, fonts: &[&str]) -> PathBuf {
     path
 }
 
-fn started_with(settings_dir: &Path, file: PathBuf) -> TestingRunner {
+pub(super) fn started_with(settings_dir: &Path, file: PathBuf) -> TestingRunner {
     launched(settings_dir, file, cancelled_dialogs(), None)
 }
 
@@ -89,7 +89,7 @@ fn launched(
     runner
 }
 
-fn notice(runner: &TestingRunner) -> bool {
+pub(super) fn notice(runner: &TestingRunner) -> bool {
     label_area(runner, |text| {
         text == tr(
             "このファイルの次のフォントは、このパソコンにありません。文字は、既定のフォントで表示します。",
