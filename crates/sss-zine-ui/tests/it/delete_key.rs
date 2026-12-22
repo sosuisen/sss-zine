@@ -2,19 +2,25 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
+use super::color_panel::button_area;
 use super::dragging::{drag, point};
+use super::drawing_menu::role_areas;
 use super::format_spacing::input;
 use super::modal_focus::focus_like_a_window;
 use super::mouse::assert_frame_moved;
 use super::object_opacity::{KINDS, Kind, file_with_look, opened};
+use super::object_panel::panel_area;
 use super::saving::FakeDialog;
 use super::selection::{click_item, frame_areas};
+use super::sheet_settings::click_label;
 use super::sheet_size_dialog::{send_in_one_batch, typed_character};
-use super::sheet_view::{drop_files, plain_png, sheet_area, show_sheet};
+use super::sheet_view::{assert_near, drop_files, plain_png, sheet_area, show_sheet};
 use super::size_fields::width_name;
-use super::text::{add_sample_text_without_its_dialog, click, items, labelled_areas, text_areas};
+use super::text::{
+    add_sample_text, add_sample_text_without_its_dialog, click, items, labelled_areas, text_areas,
+};
 use super::typing::{compose, shown_texts, type_characters};
-use super::waiting::{focused_role, settle};
+use super::waiting::{click_into_field, focused_role, settle};
 
 const HANDLE: &str = "右下のハンドル";
 const ROTATE_HANDLE: &str = "回転のハンドル";
@@ -300,4 +306,175 @@ fn delete_key_removes_a_text_hidden_by_its_eye_button() {
     press_delete(&mut runner);
 
     assert!(items(&runner).is_empty());
+}
+
+fn blend_menu(runner: &TestingRunner) -> (f32, f32) {
+    let panel = panel_area(runner);
+    role_areas(runner, AccessibilityRole::ComboBox)
+        .into_iter()
+        .map(|area| area.center())
+        .find(|at| panel.contains(*at))
+        .expect("missing the blend menu")
+}
+
+fn image_selected_in_the_panel(dir: &TempDir) -> TestingRunner {
+    let mut runner = two_objects(dir, Kind::Image);
+    click_item(&mut runner, 0);
+    runner
+}
+
+// 幅の欄にフォーカスがあるときのDeleteは、欄の文字を消す。オブジェクトは消えない。Enterで欄を離れると、またDeleteでオブジェクトを消せる。
+#[test]
+fn delete_key_in_a_field_removes_its_character_and_not_the_object() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = image_selected_in_the_panel(&dir);
+    let field = input(&runner, width_name()).area.center();
+    click_into_field(&mut runner, field);
+    send_key(&mut runner, NamedKey::Home, Modifiers::empty());
+
+    press_delete(&mut runner);
+    assert_eq!(input(&runner, width_name()).text, "00");
+    assert_eq!(items(&runner).len(), 2);
+
+    send_key(&mut runner, NamedKey::Enter, Modifiers::empty());
+    press_delete(&mut runner);
+    assert_eq!(items(&runner).len(), 1);
+}
+
+// 欄で日本語入力の変換中のDeleteも、オブジェクトを消さない。
+#[test]
+fn delete_key_while_composing_in_a_field_keeps_the_object() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = image_selected_in_the_panel(&dir);
+    let field = input(&runner, width_name()).area.center();
+    click_into_field(&mut runner, field);
+    compose(&mut runner, "に");
+
+    press_delete(&mut runner);
+
+    assert_eq!(items(&runner).len(), 2);
+}
+
+// 台紙の設定のダイアログが出ている間は、Deleteは何もしない。閉じると、また消せる。
+#[test]
+fn delete_key_does_nothing_while_a_modal_dialog_is_shown() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = image_selected_in_the_panel(&dir);
+    click_label(&mut runner, "設定");
+    settle(&mut runner);
+
+    press_delete(&mut runner);
+    assert_eq!(items(&runner).len(), 2);
+
+    click_label(&mut runner, "閉じる");
+    settle(&mut runner);
+    press_delete(&mut runner);
+    assert_eq!(items(&runner).len(), 1);
+}
+
+// 合成方法のメニューの一覧が開いている間は、Deleteは何もしない。一覧も開いたままである。
+#[test]
+fn delete_key_does_nothing_while_a_menu_is_open() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = image_selected_in_the_panel(&dir);
+    let menu = blend_menu(&runner);
+    click(&mut runner, menu);
+    settle(&mut runner);
+
+    press_delete(&mut runner);
+
+    assert_eq!(items(&runner).len(), 2);
+    assert_eq!(
+        role_areas(&runner, AccessibilityRole::ListBoxOption).len(),
+        3
+    );
+}
+
+// 台紙の上でオブジェクトをドラッグしている間は、Deleteは何もしない。ドラッグは続き、ボタンを離すと、また消せる。
+#[test]
+fn delete_key_does_nothing_while_an_object_is_dragged() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = image_selected_in_the_panel(&dir);
+    let frame = frame_areas(&runner)[0];
+    let from = frame.center();
+    let to = (from.0 + 20., from.1 + 20.);
+    runner.press_cursor(point(from));
+
+    press_delete(&mut runner);
+    assert_eq!(items(&runner).len(), 2);
+    runner.move_cursor(point(to));
+    runner.release_cursor(point(to));
+    settle(&mut runner);
+    assert_near(frame_areas(&runner)[0].left, frame.left + 20.);
+
+    press_delete(&mut runner);
+    assert_eq!(items(&runner).len(), 1);
+}
+
+// パネルの項目を押している間は、Deleteは何もしない。ドラッグは続き、離すと重ね順が変わる。
+#[test]
+fn delete_key_does_nothing_while_an_item_is_dragged_in_the_panel() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = image_selected_in_the_panel(&dir);
+    let upper = items(&runner)[0].area.center();
+    let lower = items(&runner)[1].area.center();
+    runner.press_cursor(point(upper));
+
+    press_delete(&mut runner);
+    assert_eq!(items(&runner).len(), 2);
+    runner.move_cursor(point(lower));
+    runner.sync_and_update();
+    runner.release_cursor(point(lower));
+    settle(&mut runner);
+
+    assert!(items(&runner)[1].is_selected);
+}
+
+// スポイトで色を取る間は、Deleteは何もしない。テキストの項目をクリックしてから、文字の色のスポイトを押して確かめる。
+#[test]
+fn delete_key_does_nothing_while_the_eyedropper_is_picking() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    click_item(&mut runner, 0);
+    for name in ["文字の色", "スポイト"] {
+        let at = button_area(&runner, name).center();
+        click(&mut runner, at);
+        settle(&mut runner);
+    }
+    assert!(frame_areas(&runner).is_empty());
+
+    press_delete(&mut runner);
+
+    assert_eq!(items(&runner).len(), 1);
+}
+
+// Shift、Ctrl、Alt、Cmdのどれかを押しながらのDeleteは、オブジェクトを消さない。
+#[test]
+fn delete_key_with_a_modifier_keeps_the_object() {
+    for modifiers in [
+        Modifiers::SHIFT,
+        Modifiers::CONTROL,
+        Modifiers::ALT,
+        Modifiers::META,
+    ] {
+        let dir = TempDir::new().unwrap();
+        let mut runner = image_selected_in_the_panel(&dir);
+
+        send_key(&mut runner, NamedKey::Delete, modifiers);
+
+        assert_eq!(items(&runner).len(), 2, "{modifiers:?}");
+    }
+}
+
+// Backspaceは、macOSではオブジェクトを消し、ほかのOSでは消さない。macOSのキーボードの「delete」のキーは、Backspaceを送るためである。
+#[test]
+fn backspace_removes_the_object_only_on_macos() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = image_selected_in_the_panel(&dir);
+
+    send_key(&mut runner, NamedKey::Backspace, Modifiers::empty());
+
+    let left = if cfg!(target_os = "macos") { 1 } else { 2 };
+    assert_eq!(items(&runner).len(), left);
 }
