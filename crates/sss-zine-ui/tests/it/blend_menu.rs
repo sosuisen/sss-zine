@@ -4,6 +4,7 @@ use tempfile::TempDir;
 
 use super::format_dialog::drag;
 use super::format_spacing::input;
+use super::keyboard;
 use super::language::{in_each_language, tr};
 use super::object_opacity::{
     BACK, Kind, LOWER, UPPER, assert_near_color, file_with_look, opened, sheet_colors,
@@ -379,4 +380,158 @@ fn focus_returns_to_the_text_object_after_choosing() {
     type_characters(&mut runner, "a");
 
     assert_eq!(line_texts(&runner, 0)[1], "HHHHa");
+}
+
+fn focus_the_menu_with_keys(runner: &mut TestingRunner, shown: &str) {
+    let field = input(runner, OPACITY).area.center();
+    click(runner, field);
+    keyboard::shift_tab_to(runner, AccessibilityRole::ComboBox, shown);
+}
+
+fn image_with_the_menu_focused_by_keys(dir: &TempDir) -> TestingRunner {
+    let mut runner = opened_with(dir, Kind::Image, "normal");
+    click_item(&mut runner, 0);
+    keyboard::navigate_with_the_keyboard(&runner);
+    focus_the_menu_with_keys(&mut runner, "通常");
+    runner
+}
+
+fn open_the_list_with_enter(runner: &mut TestingRunner) {
+    keyboard::press(runner, Key::Named(NamedKey::Enter));
+    assert_eq!(rows(runner).len(), 3, "the list is not open");
+}
+
+fn press_down(runner: &mut TestingRunner, times: usize) {
+    for _ in 0..times {
+        keyboard::press(runner, Key::Named(NamedKey::ArrowDown));
+    }
+}
+
+// キーボードで操作しているときに、Tabで合成方法のメニューにフォーカスが来ても、一覧は開かず、メニューにフォーカスの枠が出る。
+#[test]
+fn keyboard_focus_on_the_blend_menu_shows_the_ring_without_opening_the_list() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = image_with_the_menu_focused_by_keys(&dir);
+
+    assert!(rows(&runner).is_empty());
+    assert!(keyboard::has_focus_ring(&mut runner));
+}
+
+// 合成方法のメニューにキーでフォーカスを移し、EnterかSpaceを押すと、一覧が開く。
+#[test]
+fn enter_or_space_on_the_focused_blend_menu_opens_the_list() {
+    for key in [Key::Named(NamedKey::Enter), keyboard::space()] {
+        let dir = TempDir::new().unwrap();
+        let mut runner = image_with_the_menu_focused_by_keys(&dir);
+
+        keyboard::press(&mut runner, key.clone());
+
+        assert_eq!(rows(&runner).len(), 3, "{key:?}");
+    }
+}
+
+// キーで開いた合成方法の一覧で、↓を押すと「通常」の行に、もう一度押すと「乗算」の行にフォーカスが移り、フォーカスのある行に枠が出る。
+#[test]
+fn arrow_down_moves_the_focus_over_the_blend_rows() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = image_with_the_menu_focused_by_keys(&dir);
+    open_the_list_with_enter(&mut runner);
+
+    press_down(&mut runner, 1);
+    assert!(keyboard::is_focused_on(
+        &mut runner,
+        AccessibilityRole::ListBoxOption,
+        "通常"
+    ));
+    press_down(&mut runner, 1);
+
+    assert!(keyboard::is_focused_on(
+        &mut runner,
+        AccessibilityRole::ListBoxOption,
+        "乗算"
+    ));
+    assert!(keyboard::has_focus_ring(&mut runner));
+}
+
+// 合成方法の一覧の行でEnterかSpaceを押すと、選択しているオブジェクトがその合成方法になり、一覧が閉じ、フォーカスはメニューに戻る。
+#[test]
+fn keys_choose_a_blend_mode_and_bring_the_focus_back_to_the_menu() {
+    for key in [Key::Named(NamedKey::Enter), keyboard::space()] {
+        let dir = TempDir::new().unwrap();
+        let mut runner = image_with_the_menu_focused_by_keys(&dir);
+        open_the_list_with_enter(&mut runner);
+        press_down(&mut runner, 3);
+
+        keyboard::press(&mut runner, key.clone());
+
+        assert!(rows(&runner).is_empty(), "{key:?}");
+        assert_eq!(blend_menu(&runner).shown, "スクリーン", "{key:?}");
+        assert_eq!(line_texts(&runner, 0)[0], "100% スクリーン", "{key:?}");
+        assert_eq!(
+            keyboard::focused_role(&mut runner),
+            Some(AccessibilityRole::ComboBox),
+            "{key:?}"
+        );
+    }
+}
+
+// 合成方法の一覧の行でTabを押すと、一覧が閉じ、フォーカスはメニューに戻る。
+#[test]
+fn tab_on_a_blend_row_closes_the_list_and_focuses_the_menu() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = image_with_the_menu_focused_by_keys(&dir);
+    open_the_list_with_enter(&mut runner);
+    press_down(&mut runner, 2);
+
+    keyboard::press(&mut runner, Key::Named(NamedKey::Tab));
+
+    assert!(rows(&runner).is_empty());
+    assert_eq!(
+        keyboard::focused_role(&mut runner),
+        Some(AccessibilityRole::ComboBox)
+    );
+}
+
+// 合成方法の一覧をEnterで開いたあと、Tabでメニューから離れ、Shift+Tabでメニューに戻っても、一覧は開かない。
+#[test]
+fn blend_list_stays_closed_after_tabbing_away_and_back() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = image_with_the_menu_focused_by_keys(&dir);
+    open_the_list_with_enter(&mut runner);
+
+    keyboard::press(&mut runner, Key::Named(NamedKey::Tab));
+    keyboard::shift_tab_to(&mut runner, AccessibilityRole::ComboBox, "通常");
+
+    assert!(rows(&runner).is_empty());
+}
+
+// 合成方法の一覧の行にキーでフォーカスを移したあと、メニューを押すと、一覧が閉じる。
+#[test]
+fn pressing_the_blend_menu_while_a_row_has_the_focus_closes_the_list() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = image_with_the_menu_focused_by_keys(&dir);
+    open_the_list_with_enter(&mut runner);
+    press_down(&mut runner, 1);
+
+    let center = blend_menu(&runner).area.center();
+    click(&mut runner, center);
+
+    assert!(rows(&runner).is_empty());
+}
+
+// 何も選択していないとき、合成方法のメニューには、Tabでもフォーカスが来ない。
+#[test]
+fn disabled_blend_menu_is_skipped_by_tab() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened_with(&dir, Kind::Image, "normal");
+    assert!(blend_menu(&runner).is_disabled);
+
+    for _ in 0..30 {
+        keyboard::press(&mut runner, Key::Named(NamedKey::Tab));
+        let area = keyboard::focused_area(&mut runner);
+        assert!(
+            area != Some(blend_menu(&runner).area),
+            "the disabled menu has the focus"
+        );
+    }
 }

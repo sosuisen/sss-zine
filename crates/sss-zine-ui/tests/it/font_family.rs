@@ -15,6 +15,7 @@ use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 use super::font_size::font_size_fields;
 use super::format_dialog::drag as drag_by;
 use super::format_spacing::dialog_area;
+use super::keyboard;
 use super::leaving::press_discard;
 use super::saving::{FakeDialog, press_save, says_that_the_save_failed, show};
 use super::selection::{click_item, frame_areas};
@@ -861,4 +862,189 @@ fn list_opened_above_the_dialog_is_drawn_and_pressed_outside_it() {
     click(&mut runner, row.area.center());
     runner.sync_and_update();
     assert_eq!(shown_font_families(&runner), [["Mono Sample"]]);
+}
+
+fn focus_the_menu_with_keys(runner: &mut TestingRunner) {
+    let field = font_size_fields(runner)[0].area.center();
+    click(runner, field);
+    keyboard::shift_tab_to(runner, AccessibilityRole::ComboBox, DEFAULT_FONT);
+}
+
+fn sample_text_with_the_menu_focused_by_keys(dir: &Path) -> TestingRunner {
+    let mut runner = show_sheet(dir, (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    keyboard::navigate_with_the_keyboard(&runner);
+    focus_the_menu_with_keys(&mut runner);
+    runner
+}
+
+fn open_the_list_with_enter(runner: &mut TestingRunner) {
+    keyboard::press(runner, Key::Named(NamedKey::Enter));
+    assert_eq!(rows(runner).len(), 4, "the list is not open");
+}
+
+fn press_down(runner: &mut TestingRunner, times: usize) {
+    for _ in 0..times {
+        keyboard::press(runner, Key::Named(NamedKey::ArrowDown));
+    }
+}
+
+// キーボードで操作しているときに、Tabでフォントのメニューにフォーカスが来ても、一覧は開かず、メニューにフォーカスの枠が出る。
+#[test]
+fn keyboard_focus_on_the_menu_shows_the_ring_without_opening_the_list() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = sample_text_with_the_menu_focused_by_keys(dir.path());
+
+    assert!(rows(&runner).is_empty());
+    assert!(keyboard::has_focus_ring(&mut runner));
+}
+
+// フォントのメニューにキーでフォーカスを移し、EnterかSpaceを押すと、一覧が開く。
+#[test]
+fn enter_or_space_on_the_focused_menu_opens_the_list() {
+    for key in [Key::Named(NamedKey::Enter), keyboard::space()] {
+        let dir = TempDir::new().unwrap();
+        let mut runner = sample_text_with_the_menu_focused_by_keys(dir.path());
+
+        keyboard::press(&mut runner, key.clone());
+
+        assert_eq!(rows(&runner).len(), 4, "{key:?}");
+    }
+}
+
+// キーで開いたフォントの一覧で、↓を押すと、先頭の「既定のフォント」の行にフォーカスが移り、その行にフォーカスの枠が出る。もう一度↓を押すと、次の行に移る。
+#[test]
+fn arrow_down_moves_the_focus_over_the_font_rows() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = sample_text_with_the_menu_focused_by_keys(dir.path());
+    open_the_list_with_enter(&mut runner);
+
+    press_down(&mut runner, 1);
+    assert!(keyboard::is_focused_on(
+        &mut runner,
+        AccessibilityRole::ListBoxOption,
+        DEFAULT_FONT
+    ));
+    assert!(keyboard::has_focus_ring(&mut runner));
+    press_down(&mut runner, 1);
+
+    assert!(keyboard::is_focused_on(
+        &mut runner,
+        AccessibilityRole::ListBoxOption,
+        "another Sans"
+    ));
+}
+
+// フォントの一覧の行でEnterかSpaceを押すと、選択しているテキストオブジェクトがそのフォントになり、一覧が閉じ、フォーカスはメニューに戻る。テキストオブジェクトは選択されたままである。
+#[test]
+fn keys_choose_a_font_and_bring_the_focus_back_to_the_menu() {
+    for key in [Key::Named(NamedKey::Enter), keyboard::space()] {
+        let dir = TempDir::new().unwrap();
+        let mut runner = sample_text_with_the_menu_focused_by_keys(dir.path());
+        open_the_list_with_enter(&mut runner);
+        press_down(&mut runner, 3);
+
+        keyboard::press(&mut runner, key.clone());
+
+        assert!(rows(&runner).is_empty(), "{key:?}");
+        assert_eq!(menu(&runner).shown, "Mono Sample", "{key:?}");
+        assert_eq!(
+            keyboard::focused_role(&mut runner),
+            Some(AccessibilityRole::ComboBox),
+            "{key:?}"
+        );
+        assert_eq!(shown_font_families(&runner)[0], ["Mono Sample"], "{key:?}");
+    }
+}
+
+// フォントの一覧の行でTabを押すと、一覧が閉じ、フォーカスはメニューに戻る。
+#[test]
+fn tab_on_a_font_row_closes_the_list_and_focuses_the_menu() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = sample_text_with_the_menu_focused_by_keys(dir.path());
+    open_the_list_with_enter(&mut runner);
+    press_down(&mut runner, 2);
+
+    keyboard::press(&mut runner, Key::Named(NamedKey::Tab));
+
+    assert!(rows(&runner).is_empty());
+    assert_eq!(
+        keyboard::focused_role(&mut runner),
+        Some(AccessibilityRole::ComboBox)
+    );
+}
+
+// フォントの一覧をEnterで開いたあと、Tabでメニューから離れ、Shift+Tabでメニューに戻っても、一覧は開かない。
+#[test]
+fn font_list_stays_closed_after_tabbing_away_and_back() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = sample_text_with_the_menu_focused_by_keys(dir.path());
+    open_the_list_with_enter(&mut runner);
+
+    keyboard::press(&mut runner, Key::Named(NamedKey::Tab));
+    keyboard::shift_tab_to(&mut runner, AccessibilityRole::ComboBox, DEFAULT_FONT);
+
+    assert!(rows(&runner).is_empty());
+}
+
+// フォントの一覧の行にキーでフォーカスを移したあと、メニューを押すと、一覧が閉じる。
+#[test]
+fn pressing_the_menu_while_a_font_row_has_the_focus_closes_the_list() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = sample_text_with_the_menu_focused_by_keys(dir.path());
+    open_the_list_with_enter(&mut runner);
+    press_down(&mut runner, 1);
+
+    let center = menu(&runner).area.center();
+    click(&mut runner, center);
+
+    assert!(rows(&runner).is_empty());
+}
+
+// フォントの一覧の行でEscを押すと、一覧が閉じ、フォーカスは選択されているテキストオブジェクトに戻る。
+#[test]
+fn escape_on_a_font_row_closes_the_list_and_returns_to_the_text() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = sample_text_with_the_menu_focused_by_keys(dir.path());
+    open_the_list_with_enter(&mut runner);
+    press_down(&mut runner, 2);
+
+    keyboard::press(&mut runner, Key::Named(NamedKey::Escape));
+
+    assert!(rows(&runner).is_empty());
+    wait_for_the_text_focus(&mut runner);
+}
+
+// 30個のフォントの一覧をキーで開き、↓で一覧の下の端より先の行へ進むと、一覧がスクロールし、フォーカスのある行は一覧の中に見える。メニューで↑を押すと、最後のフォントの行にフォーカスが移り、その行も一覧の中に見える。
+#[test]
+fn focused_font_row_is_scrolled_into_the_list() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet_with_fonts(dir.path(), thirty_fonts());
+    add_sample_text(&mut runner);
+    focus_the_menu_with_keys(&mut runner);
+    keyboard::press(&mut runner, Key::Named(NamedKey::Enter));
+
+    press_down(&mut runner, 20);
+    assert!(keyboard::is_focused_on(
+        &mut runner,
+        AccessibilityRole::ListBoxOption,
+        "Sample 19"
+    ));
+    let list = box_area(&runner);
+    let row = keyboard::focused_area(&mut runner).unwrap();
+    assert!(contains(list, row), "{row:?} {list:?}");
+    keyboard::press(&mut runner, Key::Named(NamedKey::Escape));
+    focus_the_menu_with_keys(&mut runner);
+    keyboard::press(&mut runner, Key::Named(NamedKey::Enter));
+
+    keyboard::press(&mut runner, Key::Named(NamedKey::ArrowUp));
+
+    assert!(keyboard::is_focused_on(
+        &mut runner,
+        AccessibilityRole::ListBoxOption,
+        "Sample 30"
+    ));
+    let list = box_area(&runner);
+    let row = keyboard::focused_area(&mut runner).unwrap();
+    assert!(contains(list, row), "{row:?} {list:?}");
 }

@@ -48,6 +48,7 @@ mod icon_buttons;
 mod input_fields;
 mod item_buttons;
 mod keep_ratio;
+mod keyboard;
 mod language;
 mod leaving;
 mod measuring;
