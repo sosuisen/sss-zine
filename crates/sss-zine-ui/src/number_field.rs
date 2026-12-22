@@ -144,11 +144,11 @@ impl Component for SliderStrip {
         let (range, value) = (self.range, self.value);
         let length = (area.read().width() - 2. * INSET).max(0.);
         let at = range.share(value) * length;
-        let bar = |width: f32, color: Color| {
+        let bar = |left: f32, width: f32, color: Color| {
             rect()
                 .position(
                     Position::new_absolute()
-                        .left(INSET)
+                        .left(INSET + left)
                         .top((SLIDER_HEIGHT - TRACK_HEIGHT) / 2.),
                 )
                 .width(Size::px(width))
@@ -205,8 +205,8 @@ impl Component for SliderStrip {
                     }
                 })
                 .on_global_pointer_up(move |_| dragging.set_if_modified(false))
-                .child(bar(length, colors.border))
-                .child(bar(at, colors.active))
+                .child(bar(0., at, colors.active))
+                .child(bar(at, length - at, colors.border))
                 .child(thumb),
             move |key: &Key| {
                 let Some(moved) = range.moved(value, key) else {
