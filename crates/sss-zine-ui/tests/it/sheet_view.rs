@@ -373,6 +373,35 @@ pub(super) fn start_with_menu_bar(
     runner
 }
 
+pub(super) fn start_empty(
+    settings_dir: &Path,
+    dialogs: FileDialogs,
+    exit: AppExit,
+    menu_bar: Option<MenuBar>,
+) -> TestingRunner {
+    write_settings_without_the_start_screen(settings_dir);
+    let families = FontFamilies::new(FONT_FAMILIES.map(str::to_owned));
+    let mut runner = start_with_fonts(
+        settings_dir,
+        ((1024., 768.), 1.),
+        dialogs,
+        families,
+        Clock::system(),
+        exit,
+        menu_bar,
+    );
+    runner.sync_and_update();
+    runner
+}
+
+pub(super) fn write_settings_without_the_start_screen(settings_dir: &Path) {
+    fs::write(
+        settings_dir.join("settings.json"),
+        r##"{"sheet_width": 600, "sheet_height": 400, "background": "#000080", "shows_start_screen": false}"##,
+    )
+    .unwrap();
+}
+
 pub(super) fn show_sheet_with_menu_bar(
     settings_dir: &Path,
     dialogs: FileDialogs,

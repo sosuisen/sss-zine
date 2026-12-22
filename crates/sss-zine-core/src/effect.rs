@@ -35,8 +35,11 @@ pub enum ScreenEffect {
     AskOpenPath,
     /// Ask the artist for the size of a new sheet, with the size dialog.
     ///
-    /// The screen answers with [`Event::NewSheetSizeChosen`](crate::Event::NewSheetSizeChosen)
-    /// or with nothing, when the artist cancels the dialog.
+    /// With a sheet, the screen answers with
+    /// [`Event::NewSheetSizeChosen`](crate::Event::NewSheetSizeChosen).
+    /// Without a sheet, it answers with
+    /// [`Event::SheetSizeChosen`](crate::Event::SheetSizeChosen).
+    /// When the artist cancels the dialog, it answers with nothing.
     AskNewSheetSize,
     /// End the app.
     Exit,

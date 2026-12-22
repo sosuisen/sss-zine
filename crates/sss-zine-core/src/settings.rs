@@ -31,6 +31,7 @@ struct SettingsFile<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     window_height: Option<f32>,
     language: &'static str,
+    shows_start_screen: bool,
 }
 
 /// The largest number of colors that the color history keeps.
@@ -49,6 +50,7 @@ pub(crate) struct Settings {
     pub(crate) color_history: Vec<RgbColor>,
     pub(crate) window_size: Option<WindowSize>,
     pub(crate) language: Option<Language>,
+    pub(crate) shows_start_screen: bool,
 }
 
 pub(crate) struct Kept<'a> {
@@ -62,6 +64,7 @@ pub(crate) struct Kept<'a> {
     pub(crate) color_history: &'a [RgbColor],
     pub(crate) window_size: Option<WindowSize>,
     pub(crate) language: Language,
+    pub(crate) shows_start_screen: bool,
 }
 
 impl Default for Settings {
@@ -77,6 +80,7 @@ impl Default for Settings {
             color_history: Vec::new(),
             window_size: None,
             language: None,
+            shows_start_screen: true,
         }
     }
 }
@@ -139,6 +143,10 @@ pub(crate) fn read_settings(settings: &str) -> Settings {
             .get("language")
             .and_then(Value::as_str)
             .and_then(Language::from_tag),
+        shows_start_screen: file
+            .get("shows_start_screen")
+            .and_then(Value::as_bool)
+            .unwrap_or(true),
     }
 }
 
@@ -220,6 +228,7 @@ pub(crate) fn settings_of(kept: &Kept) -> String {
         window_width: kept.window_size.map(WindowSize::width),
         window_height: kept.window_size.map(WindowSize::height),
         language: kept.language.tag(),
+        shows_start_screen: kept.shows_start_screen,
     };
     serde_json::to_string_pretty(&file)
         .expect("numbers, a font name and colors always turn into JSON")

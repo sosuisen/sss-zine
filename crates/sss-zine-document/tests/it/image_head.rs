@@ -45,6 +45,27 @@ fn placeable_image_files_are_decoded() {
     }
 }
 
+// PNG、JPEG、BMP、GIF、WebPのファイルに書かれた大きさは、デコードしなくても分かる。画像でないファイルからは分からない。
+#[test]
+fn stored_size_is_known_without_decoding() {
+    for format in [
+        ImageFormat::Png,
+        ImageFormat::Jpeg,
+        ImageFormat::Bmp,
+        ImageFormat::Gif,
+        ImageFormat::WebP,
+    ] {
+        let bytes = encoded(RgbImage::new(4, 3), format);
+
+        assert_eq!(
+            DecodedImage::stored_size(&bytes),
+            Some((4, 3)),
+            "{format:?}"
+        );
+    }
+    assert_eq!(DecodedImage::stored_size(b"sample"), None);
+}
+
 // imageのクレートが読めても、置ける形式でないTIFFのファイルは、デコードされない。
 #[test]
 fn tiff_file_is_not_decoded() {

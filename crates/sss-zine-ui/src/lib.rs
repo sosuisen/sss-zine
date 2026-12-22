@@ -22,6 +22,7 @@ mod drawing_menu;
 mod drawing_options;
 mod dropdown;
 mod edited_text;
+mod empty_view;
 mod eyedropper;
 mod file_dialogs;
 mod file_menu;
@@ -79,6 +80,7 @@ pub use app_exit::AppExit;
 pub use browser::Browser;
 pub use clock::Clock;
 use drawing_options::DrawingOptionsPlace;
+use empty_view::EmptyView;
 use eyedropper::Eyedropper;
 #[cfg(feature = "testing")]
 pub use eyedropper::sheet_reads;
@@ -103,7 +105,7 @@ use sheet_view::SheetView;
 #[cfg(feature = "testing")]
 pub use sss_zine_render::{bitmap_draws, direct_paints, svg_reads};
 use startup_dialog::StartupDialog;
-use theme::{app_theme, colors};
+use theme::{BACKDROP, app_theme, colors};
 pub use window_frame::WindowFrame;
 
 /// The smallest size of the window, in logical pixels: the width, then the height.
@@ -114,6 +116,8 @@ pub const MIN_WINDOW_SIZE: (f32, f32) = (860., 600.);
 /// Returns the root of the screen.
 ///
 /// Shows the start-up dialog until the sheet is made or opened, and the sheet after that.
+/// When the settings turn the start-up dialog off, the main screen without a sheet takes its
+/// place.
 /// The sheet has the file menu at the top of the window, unless the OS has the menu bar.
 /// The start-up dialog leads to the sheet size dialog when the artist makes a new sheet.
 /// `store` keeps the model that the screen starts from. The screen only reads the model.
@@ -159,7 +163,9 @@ pub fn root(
     let drawing_place = DrawingOptionsPlace::new();
     let options = ObjectOptions::new();
     let eyedropper = Eyedropper::new();
+    let has_start_screen = use_hook(|| store.peek().model().shows_start_screen());
     use_provide_context(|| Shell {
+        has_start_screen,
         creating,
         exit,
         asking_path,
@@ -185,19 +191,20 @@ pub fn root(
     });
 
     let has_sheet = store.read().model().sheet().is_some();
-    let has_menu_bar = menu_bar.is_some();
-    let root = rect()
-        .expanded()
-        .on_global_key_down(move |event: Event<KeyboardEventData>| {
-            if !has_menu_bar && is_save_key(&event) {
-                screen.press(MenuCommand::Save);
-            }
-        })
+    let root = window_area(screen, menu_bar.is_some())
         .child(ContextMenuViewer::new())
         .children(app_dialogs.shown(store, dispatcher, dialogs));
     let file_dialog = (*asking_path.read()).then(|| FocusTrap {
         dialog: rect().into_element(),
     });
+    let new_sheet = NewSheet {
+        creating,
+        sheets,
+        sheet: *sheets.read(),
+        store,
+        dispatcher,
+        dialogs,
+    };
     let screen = if has_sheet {
         root.child(SheetView {
             store,
@@ -211,25 +218,21 @@ pub fn root(
             has_file_menu: menu_bar.is_none(),
             modals,
             eyedropper,
-            new_sheet: NewSheet {
-                creating,
-                sheets,
-                sheet: *sheets.read(),
-                store,
-                dispatcher,
-                dialogs,
-            },
+            new_sheet,
         })
         .maybe_child(size_dialog)
-    } else if let Some(size_dialog) = size_dialog {
-        root.child(size_dialog)
     } else {
-        root.child(StartupDialog {
+        let empty = EmptyView {
             store,
             dispatcher,
             dialogs,
-            creating,
-        })
+            clock,
+            options,
+            has_file_menu: menu_bar.is_none(),
+            modals,
+            new_sheet,
+        };
+        root.children(without_sheet(has_start_screen, empty, size_dialog))
     };
     screen.maybe_child(file_dialog)
 }
@@ -238,6 +241,36 @@ fn provide_focus_keepers() {
     OpenMenus::provide();
     dropdown::FocusHandOff::provide();
     ModalStack::provide();
+}
+
+fn window_area(screen: Screen, has_menu_bar: bool) -> Rect {
+    rect()
+        .expanded()
+        .on_global_key_down(move |event: Event<KeyboardEventData>| {
+            if !has_menu_bar && is_save_key(&event) {
+                screen.press(MenuCommand::Save);
+            }
+        })
+}
+
+fn without_sheet(
+    has_start_screen: bool,
+    empty: EmptyView,
+    size_dialog: Option<SheetSizeDialog>,
+) -> Vec<Element> {
+    let size_dialog = size_dialog.map(IntoElement::into_element);
+    if !has_start_screen {
+        return std::iter::once(empty.into_element())
+            .chain(size_dialog)
+            .collect();
+    }
+    let start_screen = StartupDialog {
+        store: empty.store,
+        dispatcher: empty.dispatcher,
+        dialogs: empty.dialogs,
+        creating: empty.modals.creating,
+    };
+    vec![size_dialog.unwrap_or_else(|| start_screen.into_element())]
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -265,6 +298,7 @@ impl NewSheet {
 
 #[derive(Clone, Copy)]
 struct Shell {
+    has_start_screen: bool,
     creating: State<bool>,
     exit: State<AppExit>,
     asking_path: State<bool>,
@@ -504,10 +538,13 @@ fn dismiss_button() -> Button {
 }
 
 fn backdrop(dialog: Rect) -> Rect {
+    if !consume_context::<Shell>().has_start_screen {
+        return overlay(dialog);
+    }
     rect()
         .expanded()
         .center()
-        .background((90, 90, 90))
+        .background(BACKDROP)
         .child(FocusTrap {
             dialog: dialog.into_element(),
         })

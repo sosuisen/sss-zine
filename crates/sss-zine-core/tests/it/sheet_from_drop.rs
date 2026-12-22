@@ -1,0 +1,282 @@
+use std::{io::Cursor, path::PathBuf};
+
+use image::{ImageFormat, RgbaImage};
+use sss_zine_core::{Effect, Event, FileEffect, Model, OpenFailure, Selection};
+use sss_zine_document::{BackgroundPlacement, RgbColor, SheetSize};
+
+use super::image_formats::jpeg_turned_clockwise;
+use super::images::{ImageFile, file, model_with_sheet, png};
+
+const NAVY_SETTINGS: &str =
+    r##"{"sheet_width": 300, "sheet_height": 200, "background": "#000080"}"##;
+
+type Operation = (&'static str, fn(&mut Model));
+
+fn drop_files(model: &mut Model, files: &[ImageFile]) -> Vec<Effect> {
+    let bytes_of = |path: &PathBuf| {
+        let file = files.iter().find(|file| &file.path == path).unwrap();
+        file.bytes.clone()
+    };
+    let mut left = Vec::new();
+    let mut effects = model.handle(Event::FilesDropped {
+        paths: files.iter().map(|file| file.path.clone()).collect(),
+        at: None,
+    });
+    while let Some(effect) = effects.pop() {
+        match effect {
+            Effect::File(FileEffect::ReadFileHead { path, at, size }) => {
+                let mut bytes = bytes_of(&path);
+                bytes.truncate(size as usize);
+                effects.extend(model.handle(Event::FileHeadRead {
+                    path,
+                    at,
+                    bytes: Some(bytes),
+                }));
+            }
+            Effect::File(FileEffect::ReadFile { path, at }) => {
+                let bytes = Some(bytes_of(&path));
+                effects.extend(model.handle(Event::FileRead { path, at, bytes }));
+            }
+            effect => left.push(effect),
+        }
+    }
+    left
+}
+
+// 台紙がないときに画像ファイルを1枚ドロップすると、その画像のピクセルの大きさの台紙ができる。画像は、等倍の背景画像になる。画像オブジェクトはなく、何も選択されていない。
+#[test]
+fn image_dropped_without_a_sheet_becomes_a_sheet_of_its_size() {
+    let mut model = Model::new(None);
+
+    drop_files(&mut model, &[png("sample.png", 300, 200)]);
+
+    let sheet = model.sheet().expect("the sheet is made");
+    assert_eq!(sheet.size(), SheetSize::new(300, 200).unwrap());
+    let image = sheet.background_image().expect("the image is behind");
+    assert_eq!(image.file_name(), "sample.png");
+    assert_eq!(image.placement(), BackgroundPlacement::Actual);
+    assert!(sheet.objects().is_empty());
+    assert_eq!(model.selection(), Selection::NoSelection);
+}
+
+// ドロップした画像からできた台紙の背景色は、前回の背景色が白でなくても、白である。前回の台紙のサイズと前回の背景色は変わらず、設定のファイルも書かれない。
+#[test]
+fn sheet_from_a_dropped_image_is_white_and_keeps_the_last_size_and_color() {
+    let mut model = Model::new(Some(NAVY_SETTINGS));
+
+    let effects = drop_files(&mut model, &[png("sample.png", 30, 20)]);
+
+    assert_eq!(model.sheet().unwrap().background(), RgbColor::WHITE);
+    assert_eq!(model.last_sheet_size(), SheetSize::new(300, 200).unwrap());
+    assert_eq!(model.last_background(), RgbColor::new(0, 0, 128));
+    assert_eq!(effects, []);
+}
+
+// ドロップした画像からできた台紙は、まだファイルがなく、保存していない変更がある。
+#[test]
+fn sheet_from_a_dropped_image_is_unsaved_work() {
+    let mut model = Model::new(None);
+
+    drop_files(&mut model, &[png("sample.png", 30, 20)]);
+
+    assert!(model.has_unsaved_changes());
+    assert_eq!(model.file_path(), None);
+}
+
+// 台紙がないときに複数のファイルを一度にドロップすると、1枚目が台紙になる。ほかのファイルは捨てられ、画像オブジェクトにもならない。
+#[test]
+fn first_of_several_files_dropped_without_a_sheet_becomes_the_sheet() {
+    let mut model = Model::new(None);
+
+    drop_files(
+        &mut model,
+        &[png("first.png", 30, 20), png("second.png", 50, 40)],
+    );
+
+    let sheet = model.sheet().expect("the sheet is made");
+    assert_eq!(sheet.size(), SheetSize::new(30, 20).unwrap());
+    assert_eq!(sheet.background_image().unwrap().file_name(), "first.png");
+    assert!(sheet.objects().is_empty());
+}
+
+// 台紙がないときのドロップで、1つ目のファイルが画像でないか、途中で切れた画像か、一辺が16384pxを超える画像なら、台紙はできない。2つ目が画像でも、2つ目は使わない。
+#[test]
+fn first_file_that_cannot_be_a_sheet_makes_no_sheet() {
+    let whole = png("whole.png", 200, 100).bytes;
+    for first in [
+        file("sample.txt", b"sample"),
+        file("cut.png", &whole[..whole.len() / 2]),
+        png("wide.png", 16385, 1),
+        png("tall.png", 1, 16385),
+    ] {
+        let name = first.path.clone();
+        let mut model = Model::new(None);
+
+        let effects = drop_files(&mut model, &[first, png("second.png", 30, 20)]);
+
+        assert!(model.sheet().is_none(), "{name:?}");
+        assert_eq!(effects, [], "{name:?}");
+    }
+}
+
+// 一辺がちょうど16384pxの画像は、台紙になる。
+#[test]
+fn image_with_the_largest_side_of_a_sheet_becomes_a_sheet() {
+    let mut model = Model::new(None);
+
+    drop_files(&mut model, &[png("wide.png", 16384, 1)]);
+
+    assert_eq!(
+        model.sheet().map(|sheet| sheet.size()),
+        SheetSize::new(16384, 1).ok()
+    );
+}
+
+// EXIFの向きが「時計回りに90度回す」のJPEGからできる台紙は、回した後の幅と高さになる。
+#[test]
+fn sheet_from_a_dropped_jpeg_has_the_size_after_its_exif_orientation() {
+    let mut model = Model::new(None);
+
+    drop_files(
+        &mut model,
+        &[file("sample.jpg", &jpeg_turned_clockwise(30, 20))],
+    );
+
+    assert_eq!(
+        model.sheet().unwrap().size(),
+        SheetSize::new(20, 30).unwrap()
+    );
+}
+
+// 台紙がないときに出ていた、ファイルを開けなかった知らせは、画像のドロップで台紙ができると消える。画像でないファイルのドロップでは消えない。
+#[test]
+fn open_failure_is_forgotten_when_a_dropped_image_becomes_the_sheet() {
+    let mut model = Model::new(None);
+    model.handle(Event::SaveFileRead {
+        path: PathBuf::from("broken.zine"),
+        bytes: None,
+    });
+
+    drop_files(&mut model, &[file("sample.txt", b"sample")]);
+    assert_eq!(model.open_failure(), Some(OpenFailure::Unreadable));
+
+    drop_files(&mut model, &[png("sample.png", 30, 20)]);
+    assert_eq!(model.open_failure(), None);
+}
+
+// ドロップした画像から台紙ができた後は、次にドロップした画像は、いつもどおり画像オブジェクトになる。
+#[test]
+fn image_dropped_after_the_sheet_is_made_is_added_as_an_object() {
+    let mut model = Model::new(None);
+    drop_files(&mut model, &[png("first.png", 300, 200)]);
+
+    drop_files(&mut model, &[png("second.png", 30, 20)]);
+
+    let sheet = model.sheet().unwrap();
+    assert_eq!(sheet.objects().len(), 1);
+    assert_eq!(sheet.background_image().unwrap().file_name(), "first.png");
+}
+
+// ファイルを1つも持たないドロップは、台紙がなくても、あっても、何もしない。
+#[test]
+fn drop_without_files_does_nothing() {
+    for mut model in [Model::new(None), model_with_sheet()] {
+        let had_sheet = model.sheet().is_some();
+
+        assert_eq!(drop_files(&mut model, &[]), []);
+
+        assert_eq!(model.sheet().is_some(), had_sheet);
+    }
+}
+
+// 台紙がないときに、一辺が16384pxを超える画像をドロップすると、大きすぎて台紙にできなかったことがモデルに残る。画像でないファイル、途中で切れた画像、台紙にできる画像のドロップでは残らない。1つ目のファイルが画像でなければ、2つ目が大きすぎても残らない。
+#[test]
+fn only_a_dropped_image_larger_than_a_sheet_is_told_as_too_large() {
+    let cut = png("whole.png", 200, 100).bytes[..60].to_vec();
+    for (files, is_too_large) in [
+        (vec![png("wide.png", 16385, 1)], true),
+        (vec![png("tall.png", 1, 16385)], true),
+        (vec![png("wide.png", 16384, 1)], false),
+        (vec![file("cut.png", &cut)], false),
+        (
+            vec![file("sample.txt", b"sample"), png("wide.png", 16385, 1)],
+            false,
+        ),
+    ] {
+        let mut model = Model::new(None);
+        assert!(!model.is_dropped_image_too_large());
+
+        drop_files(&mut model, &files);
+
+        let name = &files[0].path;
+        assert_eq!(model.is_dropped_image_too_large(), is_too_large, "{name:?}");
+    }
+}
+
+// 大きすぎて台紙にできなかったことは、「開く」を押すと忘れられる。台紙ができたときも忘れられる。台紙は、サイズを選んでも、画像をドロップしてもできる。
+#[test]
+fn too_large_dropped_image_is_forgotten_at_the_next_operation() {
+    let operations: [Operation; 3] = [
+        ("open", |model| {
+            model.handle(Event::OpenPressed);
+        }),
+        ("size", |model| {
+            model.handle(Event::SheetSizeChosen(SheetSize::new(30, 20).unwrap()));
+        }),
+        ("drop", |model| {
+            drop_files(model, &[png("sample.png", 30, 20)]);
+        }),
+    ];
+    for (name, operate) in operations {
+        let mut model = Model::new(None);
+        drop_files(&mut model, &[png("wide.png", 16385, 1)]);
+
+        operate(&mut model);
+
+        assert!(!model.is_dropped_image_too_large(), "{name}");
+    }
+}
+
+// ファイルを開けなかった知らせが出ているときに、大きすぎる画像をドロップすると、開けなかったことは忘れられ、大きすぎることだけが残る。
+#[test]
+fn too_large_dropped_image_takes_the_place_of_the_open_failure() {
+    let mut model = Model::new(None);
+    model.handle(Event::SaveFileRead {
+        path: PathBuf::from("broken.zine"),
+        bytes: None,
+    });
+
+    drop_files(&mut model, &[png("wide.png", 16385, 1)]);
+
+    assert_eq!(model.open_failure(), None);
+    assert!(model.is_dropped_image_too_large());
+}
+
+// 台紙があるときに、一辺が16384pxを超える画像をドロップすると、いつもどおり画像オブジェクトになる。大きすぎるとは言わない。
+#[test]
+fn large_image_dropped_on_a_sheet_is_not_told_as_too_large() {
+    let mut model = model_with_sheet();
+
+    drop_files(&mut model, &[png("wide.png", 16385, 1)]);
+
+    assert!(!model.is_dropped_image_too_large());
+    assert_eq!(model.sheet().unwrap().objects().len(), 1);
+}
+
+// 画素が多すぎて読み込めない画像も、一辺が16384pxを超えていれば、大きすぎて台紙にできなかったことがモデルに残る。
+#[test]
+fn image_with_too_many_pixels_to_decode_is_told_as_too_large() {
+    let mut bytes = Cursor::new(Vec::new());
+    RgbaImage::new(2, 2)
+        .write_to(&mut bytes, ImageFormat::Bmp)
+        .unwrap();
+    let mut bytes = bytes.into_inner();
+    bytes[18..22].copy_from_slice(&20000_i32.to_le_bytes());
+    bytes[22..26].copy_from_slice(&20000_i32.to_le_bytes());
+    let mut model = Model::new(None);
+
+    drop_files(&mut model, &[file("huge.bmp", &bytes)]);
+
+    assert!(model.sheet().is_none());
+    assert!(model.is_dropped_image_too_large());
+}

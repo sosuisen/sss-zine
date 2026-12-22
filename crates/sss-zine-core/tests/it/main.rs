@@ -40,6 +40,7 @@ mod save_as;
 mod saving;
 mod scrolling;
 mod selection;
+mod sheet_from_drop;
 mod sheet_pressing;
 mod sheet_resizing;
 mod sizing;

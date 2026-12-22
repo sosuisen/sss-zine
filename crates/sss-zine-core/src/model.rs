@@ -83,6 +83,7 @@ pub struct Model {
     window_size: Option<WindowSize>,
     language: Language,
     language_is_kept: bool,
+    shows_start_screen: bool,
     sheet: Option<Sheet>,
     selection: Selection,
     view_size: Option<(f32, f32)>,
@@ -95,6 +96,7 @@ pub struct Model {
     pending_leave: Option<PendingLeave>,
     has_export_failed: bool,
     open_failure: Option<OpenFailure>,
+    is_dropped_image_too_large: bool,
     font_families: Option<Vec<String>>,
     missing_fonts: Vec<String>,
     awaited_background_image: Option<BackgroundImageSource>,
@@ -150,6 +152,7 @@ impl Model {
             window_size: settings.window_size,
             language: settings.language.unwrap_or_default(),
             language_is_kept: settings.language.is_some(),
+            shows_start_screen: settings.shows_start_screen,
             sheet: None,
             selection: Selection::NoSelection,
             view_size: None,
@@ -162,6 +165,7 @@ impl Model {
             pending_leave: None,
             has_export_failed: false,
             open_failure: None,
+            is_dropped_image_too_large: false,
             font_families: None,
             missing_fonts: Vec::new(),
             awaited_background_image: None,
@@ -191,6 +195,14 @@ impl Model {
     /// Returns the language of the text on the screen.
     pub fn language(&self) -> Language {
         self.language
+    }
+
+    /// Returns whether the app shows the start screen at the launch.
+    ///
+    /// When it is `false`, the app starts with the main screen without a sheet. It is `true`
+    /// until the artist turns it off. See [`Event::ShowsStartScreenChosen`].
+    pub fn shows_start_screen(&self) -> bool {
+        self.shows_start_screen
     }
 
     /// Returns whether the size of an image or a drawing object keeps its ratio.
@@ -445,6 +457,15 @@ impl Model {
         self.open_failure
     }
 
+    /// Returns whether the last image that the artist dropped without a sheet was too large to be
+    /// a sheet.
+    ///
+    /// It is `true` from an image with a side over [`SheetSize::MAX_SIDE`] until the next thing
+    /// that the artist does.
+    pub fn is_dropped_image_too_large(&self) -> bool {
+        self.is_dropped_image_too_large
+    }
+
     /// Returns the names of the font families of the text objects in the last opened save file
     /// that the machine does not have, each once, in the order of the objects.
     ///
@@ -511,9 +532,9 @@ impl Model {
             Event::BackgroundImageRemoved => self.remove_background_image(),
             Event::FilesDropped { paths, at } => return self.drop_files(paths, at),
             Event::FileHeadRead { path, at, bytes } => {
-                return self.file_head_read(path, at, bytes.as_deref());
+                return file_head_read(path, at, bytes.as_deref());
             }
-            Event::FileRead { path, at, bytes } => self.add_image(path, at, bytes),
+            Event::FileRead { path, at, bytes } => self.use_dropped_file(path, at, bytes),
             Event::AddTextPressed => self.add_text(WritingMode::HorizontalTb),
             Event::AddVerticalTextPressed => self.add_text(WritingMode::VerticalRl),
             Event::DrawingFunctionChosen { plugin, random } => {
@@ -537,6 +558,10 @@ impl Model {
             }
             Event::KeepsRatioChosen(keeps) => {
                 self.keeps_ratio = keeps;
+                return vec![self.settings_effect()];
+            }
+            Event::ShowsStartScreenChosen(shows) => {
+                self.shows_start_screen = shows;
                 return vec![self.settings_effect()];
             }
             Event::WindowResized(size) => return self.resize_window(size),
@@ -578,6 +603,7 @@ impl Model {
         self.has_save_failed = false;
         self.has_export_failed = false;
         self.open_failure = None;
+        self.is_dropped_image_too_large = false;
         self.has_background_image_failed = false;
         self.add_drawing_failure = None;
         self.has_drawing_functions_folder_failed = false;
@@ -967,6 +993,7 @@ impl Model {
             color_history: &self.color_history,
             window_size: self.window_size,
             language: self.language,
+            shows_start_screen: self.shows_start_screen,
         })))
     }
 
@@ -1022,35 +1049,70 @@ impl Model {
     }
 
     fn drop_files(&mut self, paths: Vec<PathBuf>, at: Option<(f32, f32)>) -> Vec<Effect> {
-        assert!(
-            self.sheet.is_some(),
-            "contract: FilesDropped must not arrive before the sheet is made"
-        );
-        match <[PathBuf; 1]>::try_from(paths) {
-            Ok([path]) => vec![Effect::File(FileEffect::ReadFileHead {
+        let used = if self.sheet.is_some() {
+            <[PathBuf; 1]>::try_from(paths).ok().map(|[path]| path)
+        } else {
+            paths.into_iter().next()
+        };
+        used.map(|path| {
+            Effect::File(FileEffect::ReadFileHead {
                 path,
                 at,
                 size: IMAGE_HEAD_SIZE,
-            })],
-            Err(_) => Vec::new(),
+            })
+        })
+        .into_iter()
+        .collect()
+    }
+
+    fn use_dropped_file(&mut self, path: PathBuf, at: Option<(f32, f32)>, bytes: Option<Vec<u8>>) {
+        if self.sheet.is_none() && bytes.as_deref().is_some_and(is_larger_than_a_sheet) {
+            self.artist_acted();
+            self.is_dropped_image_too_large = true;
+            return;
+        }
+        let Some(image) = bytes.as_deref().and_then(DecodedImage::decode) else {
+            return;
+        };
+        if self.sheet.is_some() {
+            self.add_image(path, at, image);
+        } else {
+            self.create_sheet_from(BackgroundImage::new(path, image));
         }
     }
 
-    fn file_head_read(
-        &self,
-        path: PathBuf,
-        at: Option<(f32, f32)>,
-        head: Option<&[u8]>,
-    ) -> Vec<Effect> {
-        assert!(
-            self.sheet.is_some(),
-            "contract: FileHeadRead must not arrive before the sheet is made"
+    fn create_sheet_from(&mut self, image: BackgroundImage) {
+        let size = image
+            .sheet_size()
+            .expect("contract: an image larger than a sheet does not come here");
+        self.sheet = Some(Sheet::new(size, Vec::new(), RgbColor::WHITE, Some(image)));
+        self.artist_acted();
+    }
+
+    fn add_image(&mut self, path: PathBuf, at: Option<(f32, f32)>, image: DecodedImage) {
+        let sheet = self
+            .sheet
+            .as_mut()
+            .expect("contract: an image is added only after the sheet is made");
+        let (width, height) = (image.width(), image.height());
+
+        let center = at
+            .filter(|point| sheet.contains(*point))
+            .unwrap_or_else(|| sheet.center());
+        let (shown_width, shown_height) = shrunk_to_fit(width, height, sheet.size());
+        let id = ObjectId::new(self.next_object_id);
+        self.next_object_id += 1;
+        let frame = Frame::whole(
+            (center.0 - shown_width as f32 / 2.).round() as i64,
+            (center.1 - shown_height as f32 / 2.).round() as i64,
+            i64::from(shown_width),
+            i64::from(shown_height),
         );
-        if head.is_some_and(DecodedImage::is_head_of_image) {
-            vec![Effect::File(FileEffect::ReadFile { path, at })]
-        } else {
-            Vec::new()
-        }
+        sheet
+            .objects_mut()
+            .push(Object::Image(ImageObject::new(id, path, frame, image)));
+        self.select(Selection::ImageSelected(id));
+        self.artist_acted();
     }
 
     fn save_to(&mut self, path: PathBuf) -> Vec<Effect> {
@@ -1087,35 +1149,6 @@ impl Model {
             path: path.clone(),
             bytes,
         })]
-    }
-
-    fn add_image(&mut self, path: PathBuf, at: Option<(f32, f32)>, bytes: Option<Vec<u8>>) {
-        let sheet = self
-            .sheet
-            .as_mut()
-            .expect("contract: FileRead must not arrive before the sheet is made");
-        let Some(image) = bytes.as_deref().and_then(DecodedImage::decode) else {
-            return;
-        };
-        let (width, height) = (image.width(), image.height());
-
-        let center = at
-            .filter(|point| sheet.contains(*point))
-            .unwrap_or_else(|| sheet.center());
-        let (shown_width, shown_height) = shrunk_to_fit(width, height, sheet.size());
-        let id = ObjectId::new(self.next_object_id);
-        self.next_object_id += 1;
-        let frame = Frame::whole(
-            (center.0 - shown_width as f32 / 2.).round() as i64,
-            (center.1 - shown_height as f32 / 2.).round() as i64,
-            i64::from(shown_width),
-            i64::from(shown_height),
-        );
-        sheet
-            .objects_mut()
-            .push(Object::Image(ImageObject::new(id, path, frame, image)));
-        self.select(Selection::ImageSelected(id));
-        self.artist_acted();
     }
 
     fn add_text(&mut self, writing_mode: WritingMode) {
@@ -1357,6 +1390,19 @@ fn place(view: f32, shown: f32, requested: Option<f32>) -> f32 {
     requested
         .unwrap_or(centered)
         .clamp(VISIBLE_SHEET_EDGE - shown, view - VISIBLE_SHEET_EDGE)
+}
+
+fn is_larger_than_a_sheet(bytes: &[u8]) -> bool {
+    DecodedImage::stored_size(bytes)
+        .is_some_and(|(width, height)| width.max(height) > SheetSize::MAX_SIDE)
+}
+
+fn file_head_read(path: PathBuf, at: Option<(f32, f32)>, head: Option<&[u8]>) -> Vec<Effect> {
+    if head.is_some_and(DecodedImage::is_head_of_image) {
+        vec![Effect::File(FileEffect::ReadFile { path, at })]
+    } else {
+        Vec::new()
+    }
 }
 
 fn read_save_file(path: PathBuf) -> Vec<Effect> {

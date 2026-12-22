@@ -37,6 +37,7 @@ use crate::{
     send, send_to_drawing,
     sheet_settings::SheetSettingsDialog,
     text_editor::{TextEditing, selected_text_view, use_text_editing},
+    theme::BACKDROP,
     toolbar::toolbar,
 };
 
@@ -109,7 +110,7 @@ impl Component for SheetView {
         rect()
             .expanded()
             .content(Content::flex())
-            .background((90, 90, 90))
+            .background(BACKDROP)
             .map(dragged_cursor(*drag.read(), &store.read()), Rect::cursor)
             .on_file_drop(move |event: Event<FileEventData>| view.on_file_drop(&event))
             .on_capture_global_pointer_move(move |event: Event<PointerEventData>| {
@@ -166,7 +167,7 @@ impl Component for SheetView {
     }
 }
 
-fn use_panel_state(
+pub(crate) fn use_panel_state(
     drag: State<Option<PanelDrag>>,
     clock: State<Clock>,
     modals: ModalDialogs,

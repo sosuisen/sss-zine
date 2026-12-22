@@ -128,3 +128,37 @@ fn failure_to_open_the_drawing_functions_folder_is_forgotten_at_the_next_operati
         assert!(!model.has_drawing_functions_folder_failed(), "{name}");
     }
 }
+
+// 起動時に開始画面を開く設定は、設定のファイルがないときと、項目がないときと、値が真偽値でないときは、オンである。
+#[test]
+fn start_screen_is_shown_unless_the_settings_turn_it_off() {
+    assert!(Model::new(None).shows_start_screen());
+    for settings in [
+        "{}",
+        r#"{"shows_start_screen": "false"}"#,
+        r#"{"shows_start_screen": 0}"#,
+        r#"{"shows_start_screen": null}"#,
+    ] {
+        assert!(
+            Model::new(Some(settings)).shows_start_screen(),
+            "{settings}"
+        );
+    }
+}
+
+// 起動時に開始画面を開く設定を切り替えると、値が変わり、設定のファイルに書かれる。書かれた設定で起動すると、値が残る。元に戻しても、同じである。
+#[test]
+fn chosen_start_screen_is_written_to_the_settings_and_read_at_the_next_launch() {
+    let mut model = Model::new(None);
+
+    let effects = model.handle(Event::ShowsStartScreenChosen(false));
+
+    assert!(!model.shows_start_screen());
+    let mut next = Model::new(Some(&written_settings(&effects)));
+    assert!(!next.shows_start_screen());
+
+    let effects = next.handle(Event::ShowsStartScreenChosen(true));
+
+    assert!(next.shows_start_screen());
+    assert!(Model::new(Some(&written_settings(&effects))).shows_start_screen());
+}
