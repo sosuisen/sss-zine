@@ -38,18 +38,17 @@ impl Component for FontSizeField {
             dispatcher: self.dispatcher,
         };
         let focus = self.focus;
-        let on_slide = move |size: i64| {
-            if let Ok(size) = FontSize::parse(&size.to_string()) {
+        let send_size = move |text: &str| {
+            if let Ok(size) = FontSize::parse(text) {
                 target.send(TextSelectedEvent::FontSizeChanged(size));
             }
         };
+        let on_slide = move |size: i64| send_size(&size.to_string());
         let setter = WritableSetter::new(field, move |text: String| {
             if *field.peek() == text {
                 return;
             }
-            if let Ok(size) = FontSize::parse(&text) {
-                target.send(TextSelectedEvent::FontSizeChanged(size));
-            }
+            send_size(&text);
             field.set(text);
         });
 
