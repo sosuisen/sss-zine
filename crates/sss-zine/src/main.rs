@@ -4,7 +4,9 @@
 //! The store opens the file that the command line names.
 //! It hands the store, the dispatcher, and the dialogs of the OS to the screen, and opens
 //! the window with the size that the settings keep. On macOS, it puts the file menu in the
-//! menu bar of the OS. It tells the IME the place of the focus in physical pixels.
+//! menu bar of the OS, and takes the requests to quit from outside the window, such as the
+//! Dock, as the quit item of the menu bar.
+//! It tells the IME the place of the focus in physical pixels.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -42,6 +44,7 @@ fn main() {
     let exit = AppExit::platform();
     let close_guard = exit.clone();
     let (config, menu_bar, _menu) = with_menu_bar(LaunchConfig::new(), store.model().language());
+    let quit_bar = menu_bar.clone();
     launch(
         config.with_plugin(ImeCursorArea).with_window(
             WindowConfig::new(move || {
@@ -60,6 +63,7 @@ fn main() {
             .with_on_close(move |_, _| close_guard.on_close())
             .with_root_context(window_frame())
             .with_window_attributes(move |attributes, event_loop| {
+                take_quit_requests(quit_bar.as_ref());
                 with_icons(with_size(attributes, event_loop, kept_size), event_loop)
             }),
         ),
@@ -130,6 +134,16 @@ fn with_menu_bar(
     let (config, menu) = mac_menu::with_menu_bar(config, menu_bar.clone(), language);
     (config, Some(menu_bar), menu)
 }
+
+#[cfg(target_os = "macos")]
+fn take_quit_requests(menu_bar: Option<&sss_zine_ui::MenuBar>) {
+    if let Some(menu_bar) = menu_bar {
+        mac_menu::take_quit_requests(menu_bar);
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn take_quit_requests(_menu_bar: Option<&sss_zine_ui::MenuBar>) {}
 
 #[cfg(not(target_os = "macos"))]
 fn with_menu_bar(

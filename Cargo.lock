@@ -4366,6 +4366,7 @@ dependencies = [
  "freya-winit",
  "futures-channel",
  "muda",
+ "objc2 0.6.5",
  "sss-zine-core",
  "sss-zine-dispatcher",
  "sss-zine-infra",

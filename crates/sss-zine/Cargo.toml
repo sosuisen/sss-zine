@@ -19,8 +19,10 @@ sss-zine-ui = { path = "../sss-zine-ui" }
 sys-locale = "0.3.2"
 
 # The menu bar of macOS. Without default features, it leaves out GTK, which only Linux uses.
+# objc2 takes the quit Apple event, which the Dock sends. muda uses the same version.
 [target.'cfg(target_os = "macos")'.dependencies]
 muda = { version = "0.22.2", default-features = false }
+objc2 = "0.6.5"
 
 [dev-dependencies]
 # The tests lay out a tree of elements without a window.

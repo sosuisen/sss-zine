@@ -15,12 +15,14 @@ type Edges = (f32, f32, f32, f32);
 
 const HIGHLIGHT: SkColor = SkColor::from_argb(128, 87, 108, 188);
 const MARK_THICKNESS: f32 = 2.;
+const THIN_LINE_THICKNESS: f32 = 1.;
 
 #[derive(Clone, Copy, PartialEq, Default, Debug)]
 pub(crate) struct Marks {
     pub(crate) caret: Option<Caret>,
     pub(crate) selection: Option<(usize, usize)>,
     pub(crate) composing: Option<(usize, usize)>,
+    pub(crate) focused_clause: Option<(usize, usize)>,
 }
 
 pub(crate) struct LaidOut {
@@ -192,10 +194,19 @@ impl ElementExt for EditedText {
         let thickness = MARK_THICKNESS * context.scale_factor as f32;
         let color = self.text.color();
         if let Some(composing) = self.marks.composing {
+            let thin = THIN_LINE_THICKNESS * context.scale_factor as f32;
+            let focused = self
+                .marks
+                .focused_clause
+                .map(|clause| geometry.underlines(clause))
+                .unwrap_or_default();
             let boxes: Vec<_> = geometry
                 .underlines(composing)
                 .into_iter()
-                .map(|line| thick(line, thickness))
+                .map(|line| {
+                    let is_focused = focused.contains(&line);
+                    thick(line, if is_focused { thickness } else { thin })
+                })
                 .collect();
             let color = SkColor::from_rgb(color.red(), color.green(), color.blue());
             paint_boxes(context.canvas, origin, &boxes, color);
