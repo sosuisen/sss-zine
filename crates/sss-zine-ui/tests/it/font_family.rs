@@ -1522,3 +1522,38 @@ fn font_list_opens_again_on_the_current_font_after_a_hard_wheel_scroll() {
             .any(|row| row.name == DEFAULT_FONT && contains(list, row.area))
     );
 }
+
+fn first_row_inside(runner: &TestingRunner, list: Area) -> Option<Row> {
+    rows(runner)
+        .into_iter()
+        .filter(|row| contains(list, row.area))
+        .min_by(|a, b| a.area.top.total_cmp(&b.area.top))
+}
+
+// ホイールを回したのと同じフレームで、一覧の外を押して閉じ、メニューで開き直すと、今のフォントの行が一覧の中に見え、ホイールで回すと、行が送られる。
+#[test]
+fn font_list_closed_right_after_a_wheel_turn_opens_on_the_current_font_and_scrolls_again() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet_with_fonts_in(dir.path(), (1024., 768.), thirty_fonts());
+    add_sample_text(&mut runner);
+    focus_like_a_window(&runner);
+    open_menu(&mut runner);
+    let list = box_area(&runner);
+    let title = label_area(&runner, |text| text == TITLE).expect("missing the title");
+    turn_the_wheel(&mut runner, list.center());
+
+    runner.click_cursor((f64::from(title.center().0), f64::from(title.center().1)));
+    settle(&mut runner);
+    open_menu(&mut runner);
+    settle(&mut runner);
+
+    let first = first_row_inside(&runner, list).expect("no row inside the list");
+    assert_eq!(first.name, DEFAULT_FONT);
+    turn_the_wheel(&mut runner, list.center());
+    for _ in 0..3 {
+        draw_a_frame(&mut runner);
+    }
+    settle(&mut runner);
+    let moved = first_row_inside(&runner, list).expect("no row inside the list");
+    assert_ne!(moved.name, DEFAULT_FONT);
+}
