@@ -2,6 +2,7 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
+use super::drawing_options::{reveal, with_drawing};
 use super::format_dialog::{press_choice, show_with_text};
 use super::format_shadow::input as shadow_input;
 use super::format_spacing::input;
@@ -24,13 +25,17 @@ fn node_area(runner: &TestingRunner, role: AccessibilityRole, name: &str) -> Opt
     })
 }
 
-pub(super) fn open_slider(runner: &mut TestingRunner, name: &str) {
-    let button = node_area(
+fn slider_button(runner: &TestingRunner, name: &str) -> Option<Area> {
+    node_area(
         runner,
         AccessibilityRole::Button,
         &format!("{name}のスライダー"),
     )
-    .unwrap_or_else(|| panic!("missing the slider button of {name}"));
+}
+
+pub(super) fn open_slider(runner: &mut TestingRunner, name: &str) {
+    let button = slider_button(runner, name)
+        .unwrap_or_else(|| panic!("missing the slider button of {name}"));
     click(runner, button.center());
 }
 
@@ -144,4 +149,26 @@ fn angle_slider_runs_from_minus_180_to_180_in_whole_degrees() {
     press_slider_end(&mut runner, ANGLE, true);
 
     assert_eq!(input(&runner, ANGLE).text, "180");
+}
+
+// 描画オプションのintegerとfloatの欄には、プラグインの範囲のスライダーがある。POINTSは3から20まで、Ratioは0.1から1までで、端を押すと、その端の値になる。範囲のないSeedの欄には、スライダーがない。
+#[test]
+fn drawing_option_sliders_run_over_the_ranges_of_the_plugin() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_drawing(&dir);
+
+    reveal(&mut runner, "POINTS");
+    open_slider(&mut runner, "POINTS");
+    assert_eq!(slider_values(&runner, "POINTS"), Some((5., 3., 20.)));
+    press_slider_end(&mut runner, "POINTS", true);
+    assert_eq!(input(&runner, "POINTS").text, "20");
+
+    reveal(&mut runner, "Ratio");
+    open_slider(&mut runner, "Ratio");
+    assert_eq!(slider_values(&runner, "Ratio"), Some((0.4, 0.1, 1.)));
+    press_slider_end(&mut runner, "Ratio", false);
+    assert_eq!(input(&runner, "Ratio").text, "0.1");
+
+    reveal(&mut runner, "Seed");
+    assert!(slider_button(&runner, "Seed").is_none());
 }
