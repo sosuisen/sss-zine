@@ -3,19 +3,23 @@ use freya_testing::prelude::*;
 use tempfile::TempDir;
 
 use super::drawing_options::{reveal, with_drawing};
-use super::format_dialog::{press_choice, show_with_text};
+use super::font_size::font_size_fields;
+use super::format_dialog::{drag, press_choice, show_with_text};
 use super::format_shadow::input as shadow_input;
 use super::format_spacing::input;
 use super::object_opacity::{Kind, file_with, file_with_look, opened};
 use super::saving::FakeDialog;
 use super::selection::click_item;
-use super::sheet_view::{Area, area_of, painted_color};
+use super::sheet_view::{Area, area_of, label_area, painted_color};
 use super::text::click;
+use super::window_size::resize_window;
 
 const LETTER_SPACING: &str = "文字の間隔";
 const LINE_HEIGHT: &str = "行の高さ";
 const OPACITY: &str = "不透明度";
 const ANGLE: &str = "角度";
+const FONT_SIZE: &str = "フォントサイズ";
+const FORMAT_TITLE: &str = "文字の書式";
 const BLUE: [u8; 3] = [0, 120, 255];
 const GREY: [u8; 3] = [110, 110, 110];
 
@@ -199,4 +203,65 @@ fn slider_bar_is_blue_from_its_left_end_to_the_thumb() {
     open_slider(&mut runner, "POINTS");
     let points = [0.05, 0.3].map(|share| fill_color_at(&mut runner, "POINTS", share));
     assert_eq!(points, [BLUE, GREY], "POINTS");
+}
+
+fn slider_box(runner: &TestingRunner, name: &str) -> Area {
+    let strip = node_area(runner, AccessibilityRole::Slider, name)
+        .unwrap_or_else(|| panic!("missing the slider of {name}"));
+    runner
+        .find_many(|node, element| {
+            (element.accessibility().builder.role() == AccessibilityRole::ListBox)
+                .then(|| area_of(&node))
+        })
+        .into_iter()
+        .find(|area| area.left <= strip.left && strip.right() <= area.right())
+        .unwrap_or_else(|| panic!("missing the box of the slider of {name}"))
+}
+
+fn assert_inside(window: (f32, f32), area: Area) {
+    assert!(area.left >= 0. && area.top >= 0., "{area:?}");
+    assert!(area.right() <= window.0 - 2., "{area:?} {window:?}");
+    assert!(area.bottom() <= window.1 - 2., "{area:?} {window:?}");
+}
+
+// ウィンドウの右の端の近くにある不透明度の欄でも、開いたスライダーの箱は、ウィンドウの中に収まる。1024pxの幅でも、狭いウィンドウでも同じである。
+#[test]
+fn slider_box_near_the_right_edge_stays_inside_the_window() {
+    for window in [(1024., 768.), (800., 600.)] {
+        let dir = TempDir::new().unwrap();
+        let file = file_with(dir.path(), Kind::Image, 35);
+        let mut runner = opened(&dir, file, &FakeDialog::default());
+        resize_window(&mut runner, window);
+        runner.sync_and_update();
+        click_item(&mut runner, 0);
+
+        open_slider(&mut runner, OPACITY);
+
+        assert_inside(window, slider_box(&runner, OPACITY));
+    }
+}
+
+// フォントサイズの欄がウィンドウの下の端の近くにあるときは、開いたスライダーの箱は、欄の上に出て、ウィンドウの中に収まる。
+#[test]
+fn slider_box_near_the_bottom_opens_above_its_field() {
+    let dir = TempDir::new().unwrap();
+    let window = (1024., 768.);
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    let title = label_area(&runner, |text| text == FORMAT_TITLE).expect("missing the title");
+    let field = font_size_fields(&runner)[0].area;
+    drag(
+        &mut runner,
+        title.center(),
+        (0., window.1 - 8. - field.bottom()),
+        true,
+    );
+    let field = font_size_fields(&runner)[0].area;
+    assert!(field.bottom() > window.1 - 20., "{field:?}");
+
+    open_slider(&mut runner, FONT_SIZE);
+
+    let area = slider_box(&runner, FONT_SIZE);
+    assert_inside(window, area);
+    assert!(area.bottom() <= field.top, "{area:?} {field:?}");
+    assert!(field.top - area.bottom() < 6., "{area:?} {field:?}");
 }
