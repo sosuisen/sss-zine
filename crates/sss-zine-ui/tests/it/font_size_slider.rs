@@ -2,7 +2,7 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
-use super::font_size::font_size_fields;
+use super::font_size::{field_text, font_size_fields, replace_field_text};
 use super::sheet_view::{Area, area_of, label_area, show_sheet};
 use super::text::{add_sample_text, click};
 
@@ -80,4 +80,44 @@ fn slider_button_opens_the_slider_under_the_field_and_closes_it() {
 
     press_slider_button(&mut runner);
     assert!(slider(&runner).is_none());
+}
+
+fn slider_values(runner: &TestingRunner) -> Option<(f64, f64, f64)> {
+    runner.find(|_, element| {
+        let builder = &element.accessibility().builder;
+        (builder.role() == AccessibilityRole::Slider && builder.label() == Some(FONT_SIZE))
+            .then(|| {
+                Some((
+                    builder.numeric_value()?,
+                    builder.min_numeric_value()?,
+                    builder.max_numeric_value()?,
+                ))
+            })
+            .flatten()
+    })
+}
+
+// スライダーの左の端は1px、右の端は100pxで、つまみは、入力欄のフォントサイズの所にある。
+#[test]
+fn open_slider_puts_its_handle_at_the_font_size() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = sample_text(&dir);
+    replace_field_text(&mut runner, "50");
+
+    press_slider_button(&mut runner);
+
+    assert_eq!(slider_values(&runner), Some((50., 1., 100.)));
+}
+
+// 入力欄に100pxより大きい値を打つと、フォントサイズはその値になり、スライダーのつまみは右の端に来る。入力欄の値は変わらない。
+#[test]
+fn slider_handle_stays_at_the_right_end_for_a_size_over_100() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = sample_text(&dir);
+    replace_field_text(&mut runner, "200");
+
+    press_slider_button(&mut runner);
+
+    assert_eq!(slider_values(&runner), Some((100., 1., 100.)));
+    assert_eq!(field_text(&runner), "200");
 }
