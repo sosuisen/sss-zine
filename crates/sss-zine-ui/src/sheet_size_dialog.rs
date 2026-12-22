@@ -1,3 +1,5 @@
+use std::{cell::Cell, rc::Rc};
+
 use color_picker::is_field_key;
 use freya::{i18n::t, prelude::*};
 use sss_zine_core::Event as ModelEvent;
@@ -194,6 +196,11 @@ pub(crate) fn preset_menu(
                 .member_of()
                 == Some(focus)
     });
+    let was_in_group = use_hook(|| Rc::new(Cell::new(false)));
+    if was_in_group.replace(in_group()) && !in_group() {
+        let mut open = open;
+        open.set_if_modified(false);
+    }
     let is_open = open() && in_group();
     use_open_menu(is_open);
     let inside = use_hook(PressedInside::default);
@@ -207,7 +214,7 @@ pub(crate) fn preset_menu(
             let on_choose = on_choose.clone();
             let row = PresetRow {
                 id,
-                group: focus,
+                group: (focus, open),
                 is_selected: selected == Some(preset),
                 focus: row(),
             };
@@ -223,7 +230,7 @@ pub(crate) fn preset_menu(
     rect()
         .child(preset_button(
             selected_text,
-            (focus, button_focus()),
+            (focus, button_focus(), in_group()),
             open,
             inside.clone(),
         ))
@@ -247,7 +254,7 @@ fn focus_border(focus: Focus) -> Border {
 
 fn preset_button(
     text: String,
-    (id, focus): (AccessibilityId, Focus),
+    (id, focus, in_group): (AccessibilityId, Focus, bool),
     mut open: State<bool>,
     inside: PressedInside,
 ) -> Rect {
@@ -264,7 +271,7 @@ fn preset_button(
         .background(colors.surface_tertiary)
         .border(focus_border(focus))
         .on_press(move |event: Event<PressEventData>| {
-            if id.is_focused() {
+            if in_group {
                 open.toggle();
             } else {
                 id.request_focus();
@@ -307,7 +314,7 @@ fn preset_list(rows: impl Iterator<Item = Element>, inside: PressedInside) -> Re
 
 struct PresetRow {
     id: AccessibilityId,
-    group: AccessibilityId,
+    group: (AccessibilityId, State<bool>),
     is_selected: bool,
     focus: Focus,
 }
@@ -315,9 +322,11 @@ struct PresetRow {
 impl PresetRow {
     fn element(self, preset: &SheetSizePreset, choose: impl Fn() + 'static) -> Element {
         let text = preset_text(preset);
+        let (group, mut open) = self.group;
+        let choose = Rc::new(choose);
         rect()
             .a11y_id(self.id)
-            .a11y_member_of(self.group)
+            .a11y_member_of(group)
             .a11y_focusable(true)
             .a11y_role(AccessibilityRole::ListBoxOption)
             .a11y_alt(text.clone())
@@ -331,7 +340,19 @@ impl PresetRow {
             .maybe(self.focus == Focus::Keyboard, |el| {
                 el.border(focus_border(self.focus))
             })
-            .on_press(move |_| choose())
+            .on_press({
+                let choose = choose.clone();
+                move |_| choose()
+            })
+            .on_key_down(move |event: Event<KeyboardEventData>| {
+                if event.is_press_event() {
+                    choose();
+                } else if event.key == Key::Named(NamedKey::Tab) {
+                    open.set(false);
+                    group.request_focus();
+                    event.stop_propagation();
+                }
+            })
             .child(label().max_lines(1).text(text))
             .into_element()
     }
