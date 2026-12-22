@@ -61,6 +61,7 @@ fn orientation_between(
 #[derive(Clone, Copy)]
 pub(crate) struct Oriented {
     pub(crate) start: usize,
+    end: usize,
     pub(crate) orientation: VerticalOrientation,
 }
 
@@ -72,7 +73,6 @@ impl Oriented {
 
 pub(crate) struct Orientations {
     graphemes: Vec<Oriented>,
-    length: usize,
 }
 
 impl Orientations {
@@ -84,30 +84,20 @@ impl Orientations {
             let next = rest.peek().map(|(_, next)| *next);
             graphemes.push(Oriented {
                 start,
+                end: start + grapheme.len(),
                 orientation: orientation_between(previous, grapheme, next),
             });
             previous = Some(grapheme);
         }
-        Self {
-            graphemes,
-            length: line.len(),
-        }
+        Self { graphemes }
     }
 
     pub(crate) fn spans(&self) -> Vec<(usize, bool)> {
-        let mut spans: Vec<(usize, bool)> = Vec::new();
-        for grapheme in &self.graphemes {
-            let is_rotated = grapheme.is_rotated();
-            match spans.last_mut() {
-                Some(last) if last.1 == is_rotated => {}
-                Some(last) => {
-                    last.0 = grapheme.start;
-                    spans.push((self.length, is_rotated));
-                }
-                None => spans.push((self.length, is_rotated)),
-            }
-        }
-        spans
+        self.graphemes
+            .chunk_by(|previous, next| previous.is_rotated() == next.is_rotated())
+            .filter_map(<[Oriented]>::last)
+            .map(|last| (last.end, last.is_rotated()))
+            .collect()
     }
 
     pub(crate) fn grapheme_at(&self, index: usize) -> Oriented {
