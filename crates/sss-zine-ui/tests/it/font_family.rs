@@ -17,6 +17,7 @@ use super::format_dialog::drag as drag_by;
 use super::format_spacing::dialog_area;
 use super::keyboard;
 use super::leaving::press_discard;
+use super::modal_focus::focus_like_a_window;
 use super::saving::{FakeDialog, press_save, says_that_the_save_failed, show};
 use super::selection::{click_item, frame_areas};
 use super::sheet_size_dialog::send_in_one_batch;
@@ -1177,4 +1178,52 @@ fn pointer_over_a_font_row_moves_the_fill() {
     settle(&mut runner);
 
     assert_eq!(keyboard::filled_rows(&mut runner), ["another Sans"]);
+}
+
+// 実際の窓のように、フォーカスの頼みですぐにフォーカスのidが変わっても、キーで開いたフォントの一覧では、今のフォントの行にフォーカスがあり、↓で次の行に移る。
+#[test]
+fn enter_opens_the_font_list_on_the_current_font_when_the_window_takes_the_focus_at_once() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    choose(&mut runner, "Mono Sample");
+    let field = font_size_fields(&runner)[0].area.center();
+    click(&mut runner, field);
+    keyboard::navigate_with_the_keyboard(&runner);
+    keyboard::shift_tab_to(&mut runner, AccessibilityRole::ComboBox, "Mono Sample");
+    focus_like_a_window(&runner);
+
+    keyboard::press(&mut runner, Key::Named(NamedKey::Enter));
+
+    assert!(keyboard::is_focused_on(
+        &mut runner,
+        AccessibilityRole::ListBoxOption,
+        "Mono Sample"
+    ));
+    press_down(&mut runner, 1);
+    assert!(keyboard::is_focused_on(
+        &mut runner,
+        AccessibilityRole::ListBoxOption,
+        "Sample Serif"
+    ));
+    assert_eq!(rows(&runner).len(), 4);
+}
+
+// 実際の窓のように、フォーカスの頼みですぐにフォーカスのidが変わっても、マウスで開いたフォントの一覧は開いたままで、今のフォントの行が青く塗られる。行を押すと、フォーカスはテキストオブジェクトに戻る。
+#[test]
+fn clicking_the_menu_fills_the_current_font_row_when_the_window_takes_the_focus_at_once() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    choose(&mut runner, "Mono Sample");
+    focus_like_a_window(&runner);
+
+    open_menu(&mut runner);
+    settle(&mut runner);
+
+    assert_eq!(keyboard::filled_rows(&mut runner), ["Mono Sample"]);
+    let row = rows(&runner).remove(1);
+    click(&mut runner, row.area.center());
+    wait_for_the_text_focus(&mut runner);
+    assert!(rows(&runner).is_empty());
 }
