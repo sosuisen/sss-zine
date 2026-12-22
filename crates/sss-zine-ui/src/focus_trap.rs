@@ -47,10 +47,9 @@ impl Component for FocusTrap {
         use_drop(move || stack.write().retain(|id| *id != start));
         let (watched, watched_direction) = (pending.clone(), is_forward.clone());
         use_side_effect(move || {
-            let focused = *Platform::get()
-                .current_window()
-                .focused_accessibility_id
-                .read();
+            let window = Platform::get().current_window();
+            window.focused_accessibility_node.read();
+            let focused = *window.focused_accessibility_id.peek();
             if stack.read().last() == Some(&start) {
                 follow(focused, (start, end), &watched, watched_direction.get());
             }
@@ -87,7 +86,10 @@ impl Component for FocusTrap {
 }
 
 fn stop(id: AccessibilityId) -> Rect {
-    rect().a11y_id(id).a11y_focusable(true)
+    rect()
+        .a11y_id(id)
+        .a11y_focusable(true)
+        .a11y_builder(|node| node.set_author_id(id.0.to_string()))
 }
 
 fn follow(
