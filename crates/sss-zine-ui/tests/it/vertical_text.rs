@@ -75,12 +75,15 @@ pub(super) fn vertical_file(dir: &TempDir, text: &str, extra: &str) -> PathBuf {
 }
 
 fn json_string(text: &str) -> String {
-    format!(
-        "\"{}\"",
-        text.replace('\\', "\\\\")
-            .replace('"', "\\\"")
-            .replace('\n', "\\n")
-    )
+    let escaped: String = text
+        .chars()
+        .map(|character| match character {
+            '\\' | '"' => format!("\\{character}"),
+            _ if character.is_control() => format!("\\u{:04x}", u32::from(character)),
+            _ => character.to_string(),
+        })
+        .collect();
+    format!("\"{escaped}\"")
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -912,6 +915,25 @@ fn triple_click_selects_a_line_and_four_clicks_select_everything() {
     click_times(&mut runner, at, 4);
     type_characters(&mut runner, "＊");
     assert_eq!(text_of(&runner), "＊");
+}
+
+// どの改行の字で分けた列も、トリプルクリックで選ばれる範囲は、描かれた列と同じである。
+#[test]
+fn triple_click_selects_the_drawn_column_for_every_line_break_character() {
+    for separator in [
+        "\n", "\r", "\r\n", "\u{b}", "\u{c}", "\u{85}", "\u{2028}", "\u{2029}",
+    ] {
+        let (_dir, mut runner) = editing_at(
+            &format!("一二三{separator}四五六"),
+            upper_part_of_cell(first_column(), 0.),
+        );
+        let at = on_screen(&runner, upper_part_of_cell(first_column(), 1.));
+
+        click_times(&mut runner, at, 3);
+        type_characters(&mut runner, "〇");
+
+        assert_eq!(text_of(&runner), "〇四五六", "{separator:?}");
+    }
 }
 
 fn drag_after_clicks(runner: &mut TestingRunner, from: (f32, f32), to: (f32, f32), clicks: usize) {
