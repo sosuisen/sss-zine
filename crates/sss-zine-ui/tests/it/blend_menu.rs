@@ -256,7 +256,7 @@ fn open_list_keeps_open_and_keeps_keys_out_of_the_selected_text() {
     let dir = TempDir::new().unwrap();
     let mut runner = opened_with(&dir, Kind::Text, "normal");
     click_item(&mut runner, 0);
-    runner.sync_and_update();
+    show_caret(&mut runner);
 
     open_menu(&mut runner);
     settle(&mut runner);

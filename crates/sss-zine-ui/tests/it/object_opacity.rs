@@ -472,7 +472,7 @@ fn edited_text(runner: &TestingRunner) -> ShownText {
     shown_texts(runner).remove(0)
 }
 
-// 不透明度が50%のテキストオブジェクトも、選択すると編集できる。打った文字が入り、矢印のキーでカーソルが動き、変換中の文字には下線が付き、文字を押すと、押した所にカーソルが動く。
+// 不透明度が50%のテキストオブジェクトも、パネルで選択してハンドルを押すと、いつもどおり編集できる。打った文字が入り、矢印のキーでカーソルが動き、変換中の文字には下線が付き、文字を押すと、押した所にカーソルが動く。
 #[test]
 fn half_opaque_text_is_edited_as_usual() {
     let dir = TempDir::new().unwrap();
@@ -506,7 +506,7 @@ fn half_opaque_text_is_edited_as_usual() {
     assert_eq!(clicked.cursor, Some(0));
 }
 
-// 不透明度が0%のテキストオブジェクトも、選択すると、選択の枠が見え、打った文字が入る。
+// 不透明度が0%のテキストオブジェクトも、パネルで選択してハンドルを押すと、選択の枠が見え、打った文字が入る。
 #[test]
 fn invisible_text_shows_its_frame_and_takes_typing() {
     let dir = TempDir::new().unwrap();
