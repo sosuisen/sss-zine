@@ -4,6 +4,7 @@ use tempfile::TempDir;
 
 use super::format_dialog::drag;
 use super::format_spacing::input;
+use super::keyboard;
 use super::language::{in_each_language, tr};
 use super::object_opacity::{
     BACK, Kind, LOWER, UPPER, assert_near_color, file_with_look, opened, sheet_colors,
@@ -58,15 +59,22 @@ struct Row {
 }
 
 fn rows(runner: &TestingRunner) -> Vec<Row> {
+    let options: Vec<(String, Area)> = runner.find_many(|node, element| {
+        let accessibility = element.accessibility();
+        (accessibility.builder.role() == AccessibilityRole::ListBoxOption)
+            .then(|| Some((accessibility.builder.label()?.to_owned(), area_of(&node))))
+            .flatten()
+    });
     let mut rows: Vec<Row> = runner.find_many(|node, element| {
-        if element.accessibility().builder.role() != AccessibilityRole::ListBoxOption {
-            return None;
-        }
         let label = Label::try_downcast(element)?;
-        Some(Row {
-            name: label.text.to_string(),
-            area: area_of(&node),
-        })
+        let area = area_of(&node);
+        options
+            .iter()
+            .any(|(name, option)| *name == *label.text && option.contains(area.center()))
+            .then(|| Row {
+                name: label.text.to_string(),
+                area,
+            })
     });
     rows.sort_by(|a, b| a.area.top.total_cmp(&b.area.top));
     rows
@@ -195,7 +203,7 @@ fn blend_menu_shows_the_blend_mode_of_the_selected_object() {
     );
 }
 
-// メニューを押すと一覧が開き、「通常」「乗算」「スクリーン」が、上からこの順に、一覧の中に並ぶ。今の合成方法の行だけに、薄い青の印が付く。
+// メニューを押すと一覧が開き、「通常」「乗算」「スクリーン」が、上からこの順に、一覧の中に並ぶ。マウスで開いた一覧では、フォーカスが今の合成方法の行から始まるので、その行だけが青く塗られる。
 #[test]
 fn opened_menu_lists_normal_multiply_and_screen() {
     let dir = TempDir::new().unwrap();
@@ -223,6 +231,23 @@ fn opened_menu_lists_normal_multiply_and_screen() {
         })
         .collect();
     assert_eq!(marks, [false, true, false]);
+}
+
+// 開いた一覧では、合成方法の1つの行が、画面の読み上げに1つの選択肢として見え、その名前は合成方法の名前である。
+#[test]
+fn each_blend_row_is_one_option_for_the_screen_reader() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened_with(&dir, Kind::Image, "multiply");
+    click_item(&mut runner, 0);
+
+    open_menu(&mut runner);
+
+    let options: Vec<String> = runner.find_many(|_, element| {
+        let accessibility = element.accessibility();
+        (accessibility.builder.role() == AccessibilityRole::ListBoxOption)
+            .then(|| accessibility.builder.label().unwrap_or_default().to_owned())
+    });
+    assert_eq!(options, NAMES);
 }
 
 // テキストオブジェクトを選択したまま一覧を開いても、一覧は開いたままで、打った文字はテキストオブジェクトに入らない。
@@ -379,4 +404,238 @@ fn focus_returns_to_the_text_object_after_choosing() {
     type_characters(&mut runner, "a");
 
     assert_eq!(line_texts(&runner, 0)[1], "HHHHa");
+}
+
+fn focus_the_menu_with_keys(runner: &mut TestingRunner, shown: &str) {
+    let field = input(runner, OPACITY).area.center();
+    click(runner, field);
+    keyboard::shift_tab_to(runner, AccessibilityRole::ComboBox, shown);
+}
+
+fn image_with_the_menu_focused_by_keys(dir: &TempDir) -> TestingRunner {
+    let mut runner = opened_with(dir, Kind::Image, "normal");
+    click_item(&mut runner, 0);
+    keyboard::navigate_with_the_keyboard(&runner);
+    focus_the_menu_with_keys(&mut runner, "通常");
+    runner
+}
+
+fn open_the_list_with_enter(runner: &mut TestingRunner) {
+    keyboard::press(runner, Key::Named(NamedKey::Enter));
+    assert_eq!(rows(runner).len(), 3, "the list is not open");
+}
+
+fn press_down(runner: &mut TestingRunner, times: usize) {
+    for _ in 0..times {
+        keyboard::press(runner, Key::Named(NamedKey::ArrowDown));
+    }
+}
+
+// キーボードで操作しているときに、Tabで合成方法のメニューにフォーカスが来ても、一覧は開かず、メニューにフォーカスの枠が出る。
+#[test]
+fn keyboard_focus_on_the_blend_menu_shows_the_ring_without_opening_the_list() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = image_with_the_menu_focused_by_keys(&dir);
+
+    assert!(rows(&runner).is_empty());
+    assert!(keyboard::has_focus_ring(&mut runner));
+}
+
+// 合成方法のメニューにキーでフォーカスを移し、EnterかSpaceを押すと、一覧が開く。
+#[test]
+fn enter_or_space_on_the_focused_blend_menu_opens_the_list() {
+    for key in [Key::Named(NamedKey::Enter), keyboard::space()] {
+        let dir = TempDir::new().unwrap();
+        let mut runner = image_with_the_menu_focused_by_keys(&dir);
+
+        keyboard::press(&mut runner, key.clone());
+
+        assert_eq!(rows(&runner).len(), 3, "{key:?}");
+    }
+}
+
+// 合成方法が「通常」の画像で、キーで開いた合成方法の一覧では「通常」の行にフォーカスがあり、↓を押すと「乗算」の行に移る。青く塗られるのはフォーカスのある行だけで、今の合成方法の「通常」の行は塗られず、行に枠は出ない。
+#[test]
+fn arrow_down_moves_the_focus_over_the_blend_rows() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = image_with_the_menu_focused_by_keys(&dir);
+    open_the_list_with_enter(&mut runner);
+
+    assert!(keyboard::is_focused_on(
+        &mut runner,
+        AccessibilityRole::ListBoxOption,
+        "通常"
+    ));
+    press_down(&mut runner, 1);
+
+    assert!(keyboard::is_focused_on(
+        &mut runner,
+        AccessibilityRole::ListBoxOption,
+        "乗算"
+    ));
+    assert_eq!(keyboard::filled_rows(&mut runner), ["乗算"]);
+    assert!(!keyboard::has_focus_ring(&mut runner));
+}
+
+// 合成方法の一覧の行でEnterかSpaceを押すと、選択しているオブジェクトがその合成方法になり、一覧が閉じ、フォーカスはメニューに戻る。
+#[test]
+fn keys_choose_a_blend_mode_and_bring_the_focus_back_to_the_menu() {
+    for key in [Key::Named(NamedKey::Enter), keyboard::space()] {
+        let dir = TempDir::new().unwrap();
+        let mut runner = image_with_the_menu_focused_by_keys(&dir);
+        open_the_list_with_enter(&mut runner);
+        press_down(&mut runner, 2);
+
+        keyboard::press(&mut runner, key.clone());
+
+        assert!(rows(&runner).is_empty(), "{key:?}");
+        assert_eq!(blend_menu(&runner).shown, "スクリーン", "{key:?}");
+        assert_eq!(line_texts(&runner, 0)[0], "100% スクリーン", "{key:?}");
+        assert_eq!(
+            keyboard::focused_role(&mut runner),
+            Some(AccessibilityRole::ComboBox),
+            "{key:?}"
+        );
+    }
+}
+
+// 合成方法の一覧の行でTabを押すと、一覧が閉じ、フォーカスはメニューに戻る。
+#[test]
+fn tab_on_a_blend_row_closes_the_list_and_focuses_the_menu() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = image_with_the_menu_focused_by_keys(&dir);
+    open_the_list_with_enter(&mut runner);
+    press_down(&mut runner, 2);
+
+    keyboard::press(&mut runner, Key::Named(NamedKey::Tab));
+
+    assert!(rows(&runner).is_empty());
+    assert_eq!(
+        keyboard::focused_role(&mut runner),
+        Some(AccessibilityRole::ComboBox)
+    );
+}
+
+// 合成方法の一覧をEnterで開いたあと、Tabでメニューから離れ、Shift+Tabでメニューに戻っても、一覧は開かない。
+#[test]
+fn blend_list_stays_closed_after_tabbing_away_and_back() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = image_with_the_menu_focused_by_keys(&dir);
+    open_the_list_with_enter(&mut runner);
+
+    keyboard::press(&mut runner, Key::Named(NamedKey::Tab));
+    keyboard::shift_tab_to(&mut runner, AccessibilityRole::ComboBox, "通常");
+
+    assert!(rows(&runner).is_empty());
+}
+
+// 合成方法の一覧の行にキーでフォーカスを移したあと、メニューを押すと、一覧が閉じる。
+#[test]
+fn pressing_the_blend_menu_while_a_row_has_the_focus_closes_the_list() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = image_with_the_menu_focused_by_keys(&dir);
+    open_the_list_with_enter(&mut runner);
+    press_down(&mut runner, 1);
+
+    let center = blend_menu(&runner).area.center();
+    click(&mut runner, center);
+
+    assert!(rows(&runner).is_empty());
+}
+
+// 何も選択していないとき、合成方法のメニューには、Tabでもフォーカスが来ない。
+#[test]
+fn disabled_blend_menu_is_skipped_by_tab() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened_with(&dir, Kind::Image, "normal");
+    assert!(blend_menu(&runner).is_disabled);
+
+    for _ in 0..30 {
+        keyboard::press(&mut runner, Key::Named(NamedKey::Tab));
+        let area = keyboard::focused_area(&mut runner);
+        assert!(
+            area != Some(blend_menu(&runner).area),
+            "the disabled menu has the focus"
+        );
+    }
+}
+
+// 合成方法の一覧の行でShift+Tabを押すと、一覧が閉じ、フォーカスはメニューに戻る。
+#[test]
+fn shift_tab_on_a_blend_row_closes_the_list_and_focuses_the_menu() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = image_with_the_menu_focused_by_keys(&dir);
+    open_the_list_with_enter(&mut runner);
+    press_down(&mut runner, 2);
+
+    keyboard::shift_tab(&mut runner);
+
+    assert!(rows(&runner).is_empty());
+    assert!(keyboard::is_focused_on(
+        &mut runner,
+        AccessibilityRole::ComboBox,
+        "通常"
+    ));
+}
+
+// キーで開いた合成方法の一覧では、今の合成方法の行にフォーカスがあり、青く塗られるのはその行だけである。↓を押すと、その次の行に移る。
+#[test]
+fn enter_opens_the_blend_list_with_the_focus_on_the_current_blend() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened_with(&dir, Kind::Image, "multiply");
+    click_item(&mut runner, 0);
+    keyboard::navigate_with_the_keyboard(&runner);
+    focus_the_menu_with_keys(&mut runner, "乗算");
+
+    keyboard::press(&mut runner, Key::Named(NamedKey::Enter));
+
+    assert!(keyboard::is_focused_on(
+        &mut runner,
+        AccessibilityRole::ListBoxOption,
+        "乗算"
+    ));
+    assert_eq!(keyboard::filled_rows(&mut runner), ["乗算"]);
+    press_down(&mut runner, 1);
+    assert!(keyboard::is_focused_on(
+        &mut runner,
+        AccessibilityRole::ListBoxOption,
+        "スクリーン"
+    ));
+}
+
+// キーで開いた合成方法の一覧で、先頭の行で↑を押すとメニューにフォーカスが移り、一覧は開いたままである。そこで↓を押すと、先頭の行に戻る。
+#[test]
+fn arrow_up_on_the_first_blend_row_goes_to_the_menu_and_arrow_down_comes_back() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = image_with_the_menu_focused_by_keys(&dir);
+    open_the_list_with_enter(&mut runner);
+
+    keyboard::press(&mut runner, Key::Named(NamedKey::ArrowUp));
+    assert!(keyboard::is_focused_on(
+        &mut runner,
+        AccessibilityRole::ComboBox,
+        "通常"
+    ));
+    assert_eq!(rows(&runner).len(), 3);
+    press_down(&mut runner, 1);
+
+    assert!(keyboard::is_focused_on(
+        &mut runner,
+        AccessibilityRole::ListBoxOption,
+        "通常"
+    ));
+}
+
+// キーで開いた合成方法の一覧で、先頭の行で↑を押してメニューに戻ったあと、Tabでメニューから離れ、Shift+Tabでメニューに戻ると、一覧は閉じている。
+#[test]
+fn blend_list_left_from_the_menu_by_tab_stays_closed_after_coming_back() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = image_with_the_menu_focused_by_keys(&dir);
+    open_the_list_with_enter(&mut runner);
+    keyboard::press(&mut runner, Key::Named(NamedKey::ArrowUp));
+
+    keyboard::press(&mut runner, Key::Named(NamedKey::Tab));
+    keyboard::shift_tab_to(&mut runner, AccessibilityRole::ComboBox, "通常");
+
+    assert!(rows(&runner).is_empty());
 }

@@ -20,6 +20,7 @@ mod color_swatch;
 mod confirm_leave_dialog;
 mod drawing_menu;
 mod drawing_options;
+mod dropdown;
 mod edited_text;
 mod empty_view;
 mod eyedropper;
@@ -171,8 +172,7 @@ pub fn root(
         app_dialogs,
     });
     provide_color_history(store, dispatcher);
-    OpenMenus::provide();
-    ModalStack::provide();
+    provide_focus_keepers();
     window_frame::use_kept_window_size(store, dispatcher);
     use_hook(|| close_guard.guard_close(move || close_requested(store, dispatcher)));
     let screen = Screen {
@@ -235,6 +235,12 @@ pub fn root(
         root.children(without_sheet(has_start_screen, empty, size_dialog))
     };
     screen.maybe_child(file_dialog)
+}
+
+fn provide_focus_keepers() {
+    OpenMenus::provide();
+    dropdown::FocusHandOff::provide();
+    ModalStack::provide();
 }
 
 fn window_area(screen: Screen, has_menu_bar: bool) -> Rect {
@@ -616,7 +622,7 @@ fn use_open_menu(is_open: bool) {
     shown.set(is_open);
 }
 
-#[derive(Clone, Default)]
+#[derive(Clone, Default, PartialEq)]
 struct PressedInside(Rc<Cell<bool>>);
 
 impl PressedInside {

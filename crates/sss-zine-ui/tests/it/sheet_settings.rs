@@ -5,6 +5,8 @@ use sss_zine_document::RgbColor;
 use tempfile::TempDir;
 
 use super::exporting::{export, show_exporting};
+use super::keyboard;
+use super::modal_focus::focus_like_a_window;
 use super::selection::frame_areas;
 use super::sheet_size_dialog::{
     Field, backspaces, color_code_area, color_code_field, fields, focus_width, mouse_at,
@@ -747,4 +749,110 @@ fn valid_key_after_close_in_the_same_batch_changes_nothing() {
 
     assert!(!has_label(&runner, TITLE));
     assert_eq!(sheet_color(&mut runner), RED);
+}
+
+fn preset_row_focused_by_keys(
+    dir: &TempDir,
+    prepare: fn(&TestingRunner),
+) -> (TestingRunner, Option<String>) {
+    let mut runner = show_settings(dir);
+    prepare(&runner);
+    keyboard::navigate_with_the_keyboard(&runner);
+    for _ in 0..20 {
+        if keyboard::focused_role(&mut runner) == Some(AccessibilityRole::ComboBox) {
+            break;
+        }
+        keyboard::press(&mut runner, Key::Named(NamedKey::Tab));
+    }
+    let button = keyboard::focused_name(&mut runner);
+    assert_eq!(
+        keyboard::focused_role(&mut runner),
+        Some(AccessibilityRole::ComboBox)
+    );
+    keyboard::press(&mut runner, Key::Named(NamedKey::Enter));
+    keyboard::press(&mut runner, Key::Named(NamedKey::ArrowDown));
+    assert_eq!(
+        keyboard::focused_role(&mut runner),
+        Some(AccessibilityRole::ListBoxOption)
+    );
+    (runner, button)
+}
+
+// 台紙を開いたまま設定のダイアログで規定値の一覧の行にフォーカスを移し、Tabを押すと、フォーカスはダイアログの下ではなく、規定値のボタンに戻る。
+#[test]
+fn tab_on_a_preset_row_over_a_sheet_focuses_the_preset_button() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, button) = preset_row_focused_by_keys(&dir, |_| {});
+
+    keyboard::press(&mut runner, Key::Named(NamedKey::Tab));
+
+    assert_eq!(
+        keyboard::focused_role(&mut runner),
+        Some(AccessibilityRole::ComboBox)
+    );
+    assert_eq!(keyboard::focused_name(&mut runner), button);
+}
+
+// 台紙を開いたまま設定のダイアログで規定値の一覧の行にフォーカスを移し、Shift+Tabを押すと、フォーカスはダイアログの下ではなく、規定値のボタンに戻る。
+#[test]
+fn shift_tab_on_a_preset_row_over_a_sheet_focuses_the_preset_button() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, button) = preset_row_focused_by_keys(&dir, |_| {});
+
+    keyboard::shift_tab(&mut runner);
+
+    assert_eq!(
+        keyboard::focused_role(&mut runner),
+        Some(AccessibilityRole::ComboBox)
+    );
+    assert_eq!(keyboard::focused_name(&mut runner), button);
+}
+
+// 実際の窓のように、フォーカスの頼みですぐにフォーカスのidが変わっても、台紙の上の設定のダイアログで規定値の一覧の行でTabを押すと、フォーカスは規定値のボタンに戻る。
+#[test]
+fn tab_on_a_preset_row_over_a_sheet_focuses_the_preset_button_when_the_window_takes_the_focus_at_once()
+ {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, button) = preset_row_focused_by_keys(&dir, focus_like_a_window);
+
+    keyboard::press(&mut runner, Key::Named(NamedKey::Tab));
+
+    assert_eq!(
+        keyboard::focused_role(&mut runner),
+        Some(AccessibilityRole::ComboBox)
+    );
+    assert_eq!(keyboard::focused_name(&mut runner), button);
+}
+
+// 実際の窓のように、フォーカスの頼みですぐにフォーカスのidが変わっても、台紙の上の設定のダイアログで規定値の一覧の行でShift+Tabを押すと、フォーカスは規定値のボタンに戻る。
+#[test]
+fn shift_tab_on_a_preset_row_over_a_sheet_focuses_the_preset_button_when_the_window_takes_the_focus_at_once()
+ {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, button) = preset_row_focused_by_keys(&dir, focus_like_a_window);
+
+    keyboard::shift_tab(&mut runner);
+
+    assert_eq!(
+        keyboard::focused_role(&mut runner),
+        Some(AccessibilityRole::ComboBox)
+    );
+    assert_eq!(keyboard::focused_name(&mut runner), button);
+}
+
+// 実際の窓のように、フォーカスの頼みですぐにフォーカスのidが変わっても、台紙の設定のダイアログで、規定値の一覧をマウスで開いたまま、背景色のコードの欄を押すと、一覧が閉じ、フォーカスは背景色のコードの欄に移る。打った文字は、その欄に入る。
+#[test]
+fn color_code_field_pressed_while_the_preset_list_is_open_takes_the_focus_when_the_window_takes_the_focus_at_once()
+ {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_settings(&dir);
+    focus_like_a_window(&runner);
+    click_label(&mut runner, "ユーザー指定値");
+    assert!(keyboard::focused_role(&mut runner) == Some(AccessibilityRole::ListBoxOption));
+
+    type_color_code(&mut runner, "#123456");
+    settle(&mut runner);
+
+    assert!(super::drawing_menu::role_areas(&runner, AccessibilityRole::ListBoxOption).is_empty());
+    assert_eq!(color_code_field(&runner).text, "#123456");
 }

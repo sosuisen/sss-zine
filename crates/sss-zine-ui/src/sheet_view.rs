@@ -13,6 +13,7 @@ use crate::{
     confirm_leave_dialog::ConfirmLeaveDialog,
     drawing_menu::use_shape_menu_state,
     drawing_options::{DrawingOptionsDialog, DrawingOptionsPlace, DrawingTarget},
+    dropdown::FocusHandOff,
     eyedropper::Eyedropper,
     file_menu::FileMenu,
     format_dialog::{
@@ -313,8 +314,9 @@ fn use_selected_text_focus(
         }
     };
     let is_text_focused = text_focus.is_some_and(|text_focus| text_focus.is_focused());
+    let hand_off = use_consume::<FocusHandOff>();
     let is_tool_focused = text_tools.font_size_focus.is_focused()
-        || text_tools.font_family_focus.is_focused()
+        || hand_off.has_focus(text_tools.font_family_focus)
         || text_tools.text_color_focus.is_focused()
         || text_tools.format_focuses.is_any_focused()
         || text_tools.color_focuses.is_any_focused()
@@ -323,7 +325,8 @@ fn use_selected_text_focus(
         || panel.width_focus.is_focused()
         || panel.height_focus.is_focused()
         || panel.keep_ratio_focus.is_focused()
-        || panel.blend_focus.is_focused();
+        || hand_off.has_focus(panel.blend_focus)
+        || hand_off.is_pending();
     use_side_effect_with_deps(
         &(
             text_focus,

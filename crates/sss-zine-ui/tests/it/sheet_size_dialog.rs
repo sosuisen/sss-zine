@@ -682,16 +682,16 @@ fn mark_in_the_opened_menu_moves_to_the_chosen_preset() {
     assert_eq!(marked_presets(&runner), [SQUARE]);
 }
 
-// 入力欄の値がどの規定値とも違うとき、開いたメニューのどの項目にも、選ばれた印はない。
+// 入力欄の値がどの規定値とも違うとき、開いたメニューでは、フォーカスが先頭の項目から始まるので、先頭のA4(144dpi)だけが塗られる。
 #[test]
-fn no_item_is_marked_in_the_opened_menu_while_the_fields_differ_from_every_preset() {
+fn first_item_is_marked_in_the_opened_menu_while_the_fields_differ_from_every_preset() {
     let dir = TempDir::new().unwrap();
     save_last_size(dir.path(), 640, 480);
     let mut runner = launch(dir.path());
 
     open_menu_away_from_the_items(&mut runner, NO_PRESET);
 
-    assert_eq!(marked_presets(&runner), Vec::<String>::new());
+    assert_eq!(marked_presets(&runner), [A4]);
 }
 
 fn list_around_the_presets(runner: &TestingRunner) -> Area {
@@ -712,7 +712,7 @@ fn list_around_the_presets(runner: &TestingRunner) -> Area {
         .expect("missing the list")
 }
 
-// 規定値のプルダウンを開くと、一覧の外枠は角が丸くない。どの規定値とも違う大きさで開き、選ばれた印のない一覧の四隅の内側が一覧の背景の色であることと、一覧の角の丸みが0であることを確かめる。
+// 規定値のプルダウンを開くと、一覧の外枠は角が丸くない。どの規定値とも違う大きさで開き、一覧の四隅の内側が、その隅の行の中ほどと同じ色であることと、一覧の角の丸みが0であることを確かめる。先頭の行は、フォーカスがあるので青く塗られている。
 #[test]
 fn opened_preset_list_has_square_corners() {
     let dir = TempDir::new().unwrap();
@@ -722,17 +722,18 @@ fn opened_preset_list_has_square_corners() {
     open_menu_away_from_the_items(&mut runner, NO_PRESET);
 
     let list = list_around_the_presets(&runner);
-    let background = painted_color(&mut runner, (list.right() - 4., list.center().1));
+    let top_row = painted_color(&mut runner, (list.center().0, list.top + 4.));
+    let bottom_row = painted_color(&mut runner, (list.center().0, list.bottom() - 4.));
     let inside = [
-        (list.left + 1.5, list.top + 1.5),
-        (list.right() - 2.5, list.top + 1.5),
-        (list.left + 1.5, list.bottom() - 2.5),
-        (list.right() - 2.5, list.bottom() - 2.5),
+        ((list.left + 1.5, list.top + 1.5), top_row),
+        ((list.right() - 2.5, list.top + 1.5), top_row),
+        ((list.left + 1.5, list.bottom() - 2.5), bottom_row),
+        ((list.right() - 2.5, list.bottom() - 2.5), bottom_row),
     ];
-    for corner in inside {
+    for (corner, color) in inside {
         assert_eq!(
             painted_color(&mut runner, corner),
-            background,
+            color,
             "{corner:?} of {list:?}"
         );
     }
@@ -811,14 +812,14 @@ fn open_rows(runner: &TestingRunner) -> usize {
         .len()
 }
 
-fn navigate_with_the_keyboard(runner: &TestingRunner) {
+pub(super) fn navigate_with_the_keyboard(runner: &TestingRunner) {
     runner.run_in(|| {
         let mut mode = Platform::get().current_window().navigation_mode;
         mode.set(NavigationMode::Keyboard);
     });
 }
 
-fn tab_to_the_presets(runner: &mut TestingRunner) {
+pub(super) fn tab_to_the_presets(runner: &mut TestingRunner) {
     for _ in 0..20 {
         if focused_role(runner) == Some(AccessibilityRole::ComboBox) {
             return;
@@ -855,9 +856,9 @@ fn enter_or_space_on_the_preset_button_opens_the_list() {
     }
 }
 
-// キーボードで操作しているときに、規定値の一覧を開き、↓で行にフォーカスを移すと、その行にフォーカスの枠が出る。
+// キーボードで操作しているときに、A4(144dpi)の規定値の一覧をキーで開き、↓で次の行にフォーカスを移すと、その行だけが青く塗られ、今の規定値の行は塗られず、行に枠は出ない。
 #[test]
-fn arrow_down_moves_the_focus_to_a_row_with_the_focus_ring() {
+fn arrow_down_moves_the_focus_to_a_row_filled_with_blue() {
     let dir = TempDir::new().unwrap();
     let mut runner = launch(dir.path());
     navigate_with_the_keyboard(&runner);
@@ -870,8 +871,9 @@ fn arrow_down_moves_the_focus_to_a_row_with_the_focus_ring() {
         focused_role(&mut runner),
         Some(AccessibilityRole::ListBoxOption)
     );
-    assert_eq!(focused_name(&mut runner).as_deref(), Some(A4));
-    assert!(has_focus_ring(&mut runner));
+    assert_eq!(focused_name(&mut runner).as_deref(), Some(POSTCARD));
+    assert_eq!(super::keyboard::filled_rows(&mut runner), [POSTCARD]);
+    assert!(!has_focus_ring(&mut runner));
 }
 
 // 規定値の一覧の行に↑と↓でフォーカスを移し、Enterかスペースを押すと、その規定値が横と縦の欄に入り、一覧が閉じ、フォーカスはボタンに戻る。
@@ -882,7 +884,7 @@ fn keys_choose_a_preset_and_bring_the_focus_back_to_the_button() {
         let mut runner = launch(dir.path());
         tab_to_the_presets(&mut runner);
         press(&mut runner, Key::Named(NamedKey::Enter));
-        for _ in 0..5 {
+        for _ in 0..4 {
             press(&mut runner, Key::Named(NamedKey::ArrowDown));
         }
         press(&mut runner, Key::Named(NamedKey::ArrowUp));
@@ -908,7 +910,7 @@ fn press_shift_tab(runner: &mut TestingRunner) {
     settle(runner);
 }
 
-// 規定値の一覧をEnterで開いたあと、Tabでボタンから離れ、Shift+Tabでボタンに戻っても、一覧は開かない。
+// 規定値の一覧をEnterで開いたあと、行でTabを押してボタンに戻り、もう一度Tabでボタンから離れ、Shift+Tabでボタンに戻っても、一覧は開かない。
 #[test]
 fn list_stays_closed_after_tabbing_away_and_back() {
     let dir = TempDir::new().unwrap();
@@ -917,6 +919,7 @@ fn list_stays_closed_after_tabbing_away_and_back() {
     press(&mut runner, Key::Named(NamedKey::Enter));
     assert_eq!(open_rows(&runner), 4);
 
+    press(&mut runner, Key::Named(NamedKey::Tab));
     press(&mut runner, Key::Named(NamedKey::Tab));
     press_shift_tab(&mut runner);
 
@@ -951,4 +954,54 @@ fn pressing_the_button_while_a_row_has_the_focus_closes_the_list() {
     click_label(&mut runner, A4);
 
     assert_eq!(open_rows(&runner), 0);
+}
+
+// キーで開いた規定値の一覧では、今の規定値の行にフォーカスがあり、青く塗られるのはその行だけである。
+#[test]
+fn enter_opens_the_preset_list_with_the_focus_on_the_current_preset() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+    click_label(&mut runner, A4);
+    click_label(&mut runner, SQUARE);
+    navigate_with_the_keyboard(&runner);
+    tab_to_the_presets(&mut runner);
+
+    press(&mut runner, Key::Named(NamedKey::Enter));
+
+    assert_eq!(
+        focused_role(&mut runner),
+        Some(AccessibilityRole::ListBoxOption)
+    );
+    assert_eq!(focused_name(&mut runner).as_deref(), Some(SQUARE));
+    assert_eq!(super::keyboard::filled_rows(&mut runner), [SQUARE]);
+}
+
+// 入力欄の値がどの規定値とも違うとき、キーで開いた規定値の一覧では、先頭の行にフォーカスがある。
+#[test]
+fn enter_opens_the_preset_list_on_the_first_row_while_the_fields_differ_from_every_preset() {
+    let dir = TempDir::new().unwrap();
+    save_last_size(dir.path(), 640, 480);
+    let mut runner = launch(dir.path());
+    navigate_with_the_keyboard(&runner);
+    tab_to_the_presets(&mut runner);
+
+    press(&mut runner, Key::Named(NamedKey::Enter));
+
+    assert_eq!(focused_name(&mut runner).as_deref(), Some(A4));
+    assert_eq!(super::keyboard::filled_rows(&mut runner), [A4]);
+}
+
+// マウスで開いた規定値の一覧の外で、ダイアログの「台紙サイズ」の文字を押すと、一覧が閉じ、フォーカスは規定値のボタンにある。一覧の行にフォーカスが残らない。
+#[test]
+fn press_beside_the_preset_list_closes_it_and_focuses_the_button() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+    click_label(&mut runner, A4);
+    assert_eq!(open_rows(&runner), 4);
+
+    click_label(&mut runner, DIALOG_TITLE);
+    settle(&mut runner);
+
+    assert_eq!(open_rows(&runner), 0);
+    assert_eq!(focused_role(&mut runner), Some(AccessibilityRole::ComboBox));
 }

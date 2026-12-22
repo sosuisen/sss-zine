@@ -1,5 +1,3 @@
-use std::{cell::Cell, rc::Rc};
-
 use color_picker::is_field_key;
 use freya::{i18n::t, prelude::*};
 use sss_zine_core::Event as ModelEvent;
@@ -9,18 +7,19 @@ use sss_zine_document::{
 };
 
 use crate::{
-    FileDialogs, PressedInside, backdrop,
+    FileDialogs, backdrop,
     background::{background_picker, choose_background},
     color_code::{
         color_code_field, color_code_name, invalid_color_code_text, parse_code, use_apply_on_blur,
     },
-    dialog_frame, dismiss_button, is_dialog_escape,
+    dialog_frame, dismiss_button,
+    dropdown::{Release, use_dropdown},
+    is_dialog_escape,
     language::without_isolation,
     message, overlay,
     rgb::{color_of, rgb_of},
     send,
     theme::colors,
-    use_open_menu,
 };
 
 const PRESET_MENU_WIDTH: f32 = 240.;
@@ -182,180 +181,62 @@ pub(crate) fn preset_menu(
     (width, height): (State<String>, State<String>),
     on_choose: impl Fn(SheetSize) + Clone + 'static,
 ) -> impl IntoElement {
-    let focus = use_a11y();
-    let button_focus = use_focus(focus);
-    let row_ids: [AccessibilityId; SHEET_SIZE_PRESETS.len()] = std::array::from_fn(|_| use_a11y());
-    let row_focus = row_ids.map(use_focus);
-    let open = use_state(|| false);
-    let in_group = use_memo(move || {
-        focus.is_focused()
-            || Platform::get()
-                .current_window()
-                .focused_accessibility_node
-                .read()
-                .member_of()
-                == Some(focus)
-    });
-    let was_in_group = use_hook(|| Rc::new(Cell::new(false)));
-    if was_in_group.replace(in_group()) && !in_group() {
-        let mut open = open;
-        open.set_if_modified(false);
-    }
-    let is_open = open() && in_group();
-    use_open_menu(is_open);
-    let inside = use_hook(PressedInside::default);
+    let button = use_a11y();
     let selected = size.and_then(SheetSizePreset::matching);
+    let dropdown = use_dropdown(button, SHEET_SIZE_PRESETS.len(), Release::KeepFocus, false)
+        .chosen(selected.and_then(|selected| {
+            SHEET_SIZE_PRESETS
+                .iter()
+                .position(|preset| preset == selected)
+        }));
     let selected_text = selected.map_or_else(|| t!("no-preset"), preset_text);
     let rows = SHEET_SIZE_PRESETS
         .iter()
-        .zip(row_ids)
-        .zip(row_focus)
-        .map(|((preset, id), row)| {
+        .enumerate()
+        .map(|(index, preset)| {
             let on_choose = on_choose.clone();
-            let row = PresetRow {
-                id,
-                group: (focus, open),
-                is_selected: selected == Some(preset),
-                focus: row(),
-            };
-            row.element(preset, move || {
-                let (mut width, mut height, mut open) = (width, height, open);
-                width.set(preset.size().width().to_string());
-                height.set(preset.size().height().to_string());
-                on_choose(preset.size());
-                open.set(false);
-                focus.request_focus();
-            })
+            let text = preset_text(preset);
+            let row = rect()
+                .width(Size::fill())
+                .height(Size::px(PRESET_ROW_HEIGHT))
+                .padding((0., 10.))
+                .main_align(Alignment::Center)
+                .child(label().max_lines(1).text(text.clone()));
+            dropdown
+                .row(index, (row, text), move || {
+                    let (mut width, mut height) = (width, height);
+                    width.set(preset.size().width().to_string());
+                    height.set(preset.size().height().to_string());
+                    on_choose(preset.size());
+                })
+                .into_element()
         });
-    rect()
-        .child(preset_button(
-            selected_text,
-            (focus, button_focus(), in_group()),
-            open,
-            inside.clone(),
-        ))
-        .maybe(is_open, |el| el.child(preset_list(rows, inside)))
-}
-
-fn focus_border(focus: Focus) -> Border {
     let colors = colors();
-    if focus == Focus::Keyboard {
-        Border::new()
-            .fill(colors.border_focus)
-            .width(2.)
-            .alignment(BorderAlignment::Inner)
-    } else {
-        Border::new()
-            .fill(colors.border)
-            .width(1.)
-            .alignment(BorderAlignment::Inner)
-    }
-}
-
-fn preset_button(
-    text: String,
-    (id, focus, in_group): (AccessibilityId, Focus, bool),
-    mut open: State<bool>,
-    inside: PressedInside,
-) -> Rect {
-    let colors = colors();
-    rect()
-        .a11y_id(id)
-        .a11y_member_of(id)
-        .a11y_focusable(true)
-        .a11y_role(AccessibilityRole::ComboBox)
-        .a11y_alt(text.clone())
-        .width(Size::px(PRESET_MENU_WIDTH))
-        .padding((8., 10.))
-        .corner_radius(4.)
-        .background(colors.surface_tertiary)
-        .border(focus_border(focus))
-        .on_press(move |event: Event<PressEventData>| {
-            if in_group {
-                open.toggle();
-            } else {
-                id.request_focus();
-                open.set(true);
-            }
-            event.prevent_default();
-            event.stop_propagation();
-        })
-        .on_mouse_down({
-            let inside = inside.clone();
-            move |_| inside.mark()
-        })
-        .on_global_pointer_down(move |_| {
-            if !inside.take() {
-                open.set_if_modified(false);
-            }
-        })
-        .child(label().max_lines(1).text(text))
-}
-
-fn preset_list(rows: impl Iterator<Item = Element>, inside: PressedInside) -> Rect {
-    let colors = colors();
-    rect().width(Size::px(0.)).height(Size::px(0.)).child(
+    let shown = dropdown.button(
         rect()
-            .a11y_role(AccessibilityRole::ListBox)
-            .layer(Layer::Overlay)
-            .on_mouse_down(move |_| inside.mark())
+            .a11y_alt(selected_text.clone())
             .width(Size::px(PRESET_MENU_WIDTH))
-            .border(
-                Border::new()
-                    .fill(colors.border)
-                    .width(1.)
-                    .alignment(BorderAlignment::Outer),
-            )
+            .padding((8., 10.))
+            .corner_radius(4.)
             .background(colors.surface_tertiary)
-            .color(colors.text_primary)
-            .children(rows),
-    )
-}
-
-struct PresetRow {
-    id: AccessibilityId,
-    group: (AccessibilityId, State<bool>),
-    is_selected: bool,
-    focus: Focus,
-}
-
-impl PresetRow {
-    fn element(self, preset: &SheetSizePreset, choose: impl Fn() + 'static) -> Element {
-        let text = preset_text(preset);
-        let (group, mut open) = self.group;
-        let choose = Rc::new(choose);
-        rect()
-            .a11y_id(self.id)
-            .a11y_member_of(group)
-            .a11y_focusable(true)
-            .a11y_role(AccessibilityRole::ListBoxOption)
-            .a11y_alt(text.clone())
-            .width(Size::fill())
-            .height(Size::px(PRESET_ROW_HEIGHT))
-            .padding((0., 10.))
-            .main_align(Alignment::Center)
-            .maybe(self.is_selected, |el| {
-                el.background(colors().surface_primary)
-            })
-            .maybe(self.focus == Focus::Keyboard, |el| {
-                el.border(focus_border(self.focus))
-            })
-            .on_press({
-                let choose = choose.clone();
-                move |_| choose()
-            })
-            .on_key_down(move |event: Event<KeyboardEventData>| {
-                if event.is_press_event() {
-                    choose();
-                } else if event.key == Key::Named(NamedKey::Tab) {
-                    open.set(false);
-                    group.request_focus();
-                    event.stop_propagation();
-                }
-            })
-            .child(label().max_lines(1).text(text))
-            .into_element()
-    }
+            .child(label().max_lines(1).text(selected_text)),
+        true,
+        Some(
+            Border::new()
+                .fill(colors.border)
+                .width(1.)
+                .alignment(BorderAlignment::Inner),
+        ),
+    );
+    rect().child(shown).maybe(dropdown.is_open(), |el| {
+        el.child(
+            rect().width(Size::px(0.)).height(Size::px(0.)).child(
+                dropdown
+                    .list(rect().width(Size::px(PRESET_MENU_WIDTH)))
+                    .children(rows),
+            ),
+        )
+    })
 }
 
 fn preset_text(preset: &SheetSizePreset) -> String {
