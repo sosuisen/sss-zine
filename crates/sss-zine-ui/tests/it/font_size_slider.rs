@@ -384,3 +384,25 @@ fn open_slider_is_a_compact_box_with_a_small_thumb() {
     let above = painted_color(&mut runner, (x, strip.center().1 - 6.));
     assert_ne!(above, [240, 240, 240]);
 }
+
+// ▼の文字は、フォントサイズの入力欄の右の枠から2pxほど右にある。
+#[test]
+fn slider_button_sits_close_to_the_field() {
+    let dir = TempDir::new().unwrap();
+    let runner = sample_text(&dir);
+    let field = font_size_fields(&runner)[0].area;
+
+    let triangle = runner
+        .find_many(|node, element| {
+            Label::try_downcast(element)
+                .filter(|label| label.text == "▼")
+                .map(|_| area_of(&node))
+        })
+        .into_iter()
+        .filter(|area| field.top < area.center().1 && area.center().1 < field.bottom())
+        .find(|area| area.left >= field.right() - 1.)
+        .expect("missing the triangle of the font size field");
+
+    let gap = triangle.left - field.right();
+    assert!((1. ..=3.).contains(&gap), "{gap} {field:?} {triangle:?}");
+}
