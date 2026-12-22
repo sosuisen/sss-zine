@@ -4,29 +4,40 @@
 //! The store opens the file that the command line names.
 //! It hands the store, the dispatcher, and the dialogs of the OS to the screen, and opens
 //! the window with the size that the settings keep. On macOS, it puts the file menu in the
-//! menu bar of the OS.
+//! menu bar of the OS. It shows the rotate cursor, a picture of its own, through the window.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 #[cfg(target_os = "macos")]
 mod mac_menu;
 
-use std::path::PathBuf;
+use std::{cell::RefCell, collections::HashMap, path::PathBuf};
 
 use freya::{
     engine::prelude::FontMgr,
     prelude::*,
-    winit::{dpi::LogicalSize, event_loop::ActiveEventLoop, window::WindowAttributes},
+    winit::{
+        dpi::LogicalSize,
+        event_loop::ActiveEventLoop,
+        window::{CustomCursor, WindowAttributes},
+    },
 };
 
 use sss_zine_core::{Language, WindowSize};
 use sss_zine_dispatcher::Dispatcher;
 use sss_zine_infra::Infra;
-use sss_zine_ui::{AppExit, Clock, FileDialogs, FontFamilies, MIN_WINDOW_SIZE, WindowFrame};
+use sss_zine_ui::{
+    AppExit, Clock, FileDialogs, FontFamilies, MIN_WINDOW_SIZE, RotateCursor, WindowFrame,
+};
 #[cfg(windows)]
 use windows_icon::with_icons;
 
 const SETTINGS_DIR_NAME: &str = ".sss-zine";
+const ROTATE_CURSOR_SIDE: f64 = 32.;
+
+thread_local! {
+    static ROTATE_CURSORS: RefCell<HashMap<u16, CustomCursor>> = RefCell::new(HashMap::new());
+}
 
 fn main() {
     let infra = Infra::new(settings_dir());
@@ -58,6 +69,7 @@ fn main() {
             .with_min_size(f64::from(MIN_WINDOW_SIZE.0), f64::from(MIN_WINDOW_SIZE.1))
             .with_on_close(move |_, _| close_guard.on_close())
             .with_root_context(window_frame())
+            .with_root_context(rotate_cursor())
             .with_window_attributes(move |attributes, event_loop| {
                 with_icons(with_size(attributes, event_loop, kept_size), event_loop)
             }),
@@ -76,6 +88,44 @@ fn with_size(
     });
     let (width, height) = sss_zine::window_size(kept, screen);
     attributes.with_inner_size(LogicalSize::new(width, height))
+}
+
+fn rotate_cursor() -> RotateCursor {
+    RotateCursor::new(|| {
+        let id = Platform::window_id();
+        drop(Platform::get().post_callback(move |context| {
+            let Some(app) = context.windows.get(&id) else {
+                return;
+            };
+            let side = rotate_cursor_side(app.window().scale_factor());
+            let cursor = ROTATE_CURSORS.with_borrow_mut(|made| {
+                made.entry(side)
+                    .or_insert_with(|| {
+                        let source = CustomCursor::from_rgba(
+                            sss_zine_render::rotate_cursor_pixels(side),
+                            side,
+                            side,
+                            side / 2,
+                            side / 2,
+                        )
+                        .expect("the picture of the rotate cursor is a square of RGBA pixels");
+                        context.active_event_loop.create_custom_cursor(source)
+                    })
+                    .clone()
+            });
+            app.window().set_cursor(cursor);
+        }));
+    })
+}
+
+#[cfg(target_os = "macos")]
+fn rotate_cursor_side(_scale_factor: f64) -> u16 {
+    ROTATE_CURSOR_SIDE as u16
+}
+
+#[cfg(not(target_os = "macos"))]
+fn rotate_cursor_side(scale_factor: f64) -> u16 {
+    (ROTATE_CURSOR_SIDE * scale_factor).round() as u16
 }
 
 fn window_frame() -> WindowFrame {
