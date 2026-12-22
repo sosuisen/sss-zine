@@ -11,6 +11,7 @@ mod justify;
 mod look;
 mod measuring;
 mod oikomi;
+mod orientation;
 mod png;
 mod right_to_left;
 mod sheet;

@@ -1,0 +1,115 @@
+use sss_zine_document::{Object, WritingMode};
+
+use super::support::{
+    Picture, assert_spans, column_in, lines_and_spans, test_font_resources, text_in,
+};
+use super::vertical::{assert_same_size, ink_sizes};
+
+const EM: f32 = 20.;
+
+fn length_in_a_column(character: &str) -> f32 {
+    let (_, spans) = lines_and_spans(&column_in(200, character));
+    assert_eq!(spans.len(), 1, "{character:?} {spans:?}");
+    spans[0].1 - spans[0].0
+}
+
+fn width_in_a_row(character: &str) -> f32 {
+    let (_, spans) = lines_and_spans(&text_in(200, character));
+    spans[0].1 - spans[0].0
+}
+
+fn assert_stands(character: &str) {
+    let length = length_in_a_column(character);
+    assert!((length - EM).abs() < 0.01, "{character:?} {length}");
+}
+
+fn assert_lies(character: &str) {
+    let (length, width) = (length_in_a_column(character), width_in_a_row(character));
+    assert!((width - EM).abs() > 1., "{character:?} {width}");
+    assert!((length - width).abs() < 0.01, "{character:?} {length}");
+}
+
+fn assert_drawn_upright(character: &str) {
+    let flat = ink_sizes(WritingMode::HorizontalTb, character)[0];
+    let column = ink_sizes(WritingMode::VerticalRl, character)[0];
+    assert!((flat.0 - flat.1).abs() >= 4, "{character:?} {flat:?}");
+    assert_same_size(column, flat);
+}
+
+fn assert_drawn_sideways(character: &str) {
+    let flat = ink_sizes(WritingMode::HorizontalTb, character)[0];
+    let column = ink_sizes(WritingMode::VerticalRl, character)[0];
+    assert!((flat.0 - flat.1).abs() >= 4, "{character:?} {flat:?}");
+    assert_same_size(column, (flat.1, flat.0));
+}
+
+// 縦書きで、「§」「±」「×」「÷」は立ち、1字がフォントサイズ1つ分の高さを取る。
+#[test]
+fn section_sign_and_math_signs_stand_upright_in_a_column() {
+    for character in ["§", "±", "×", "÷"] {
+        assert_stands(character);
+    }
+    assert_drawn_upright("§");
+}
+
+// 縦書きで、「–」（U+2013）と「→」「←」「↑」「↓」は寝て、字の送り幅の分だけ高さを取る。
+#[test]
+fn en_dash_and_arrows_lie_sideways_in_a_column() {
+    for character in ["–", "→", "←", "↑", "↓"] {
+        assert_lies(character);
+    }
+    assert_drawn_sideways("–");
+}
+
+const STANDING: &str = "©®¼†№™℃Ⅳ①∞■★♪々〒あ漢ａ１％한😀";
+const LYING: &str = "Aé°¥1αωБяאبกế•″€⇒≠√─ｱﾞ｢";
+
+// 縦書きで、UAX #50の表の値がUの字は立ち、Rの字は寝る。「°」、ギリシャ文字、キリル文字、ベトナム語の「ế」、半角のカタカナは、Rである。
+#[test]
+fn characters_stand_or_lie_by_the_table_of_uax_50() {
+    for character in STANDING.chars() {
+        assert_stands(&character.to_string());
+    }
+    for character in LYING.chars() {
+        assert_lies(&character.to_string());
+    }
+}
+
+// 縦書きで、値がTuの字は、立ったまま、フォントの縦書き用の字形で描かれる。「、」は、横書きでは字の箱の左下に、縦書きでは右上にある。縦書き用の字形のない「！」は、横書きと同じ形で立つ。
+#[test]
+fn ideographic_comma_stands_with_its_vertical_form() {
+    for character in ["、", "。", "っ", "ァ", "！", "？"] {
+        assert_stands(character);
+    }
+    let resources = test_font_resources();
+    let mut picture = Picture::new(200, 200);
+    picture.draw_object(&Object::Text(column_in(200, "、")), 1., &resources);
+    let ink = picture.dark_ink().unwrap();
+    let center = resources
+        .text_layout(&column_in(200, "、"), 1.)
+        .geometry()
+        .line_edges(0)
+        .1;
+    assert!(ink.left as f32 >= center, "{ink:?} {center}");
+    assert!(ink.bottom as f32 <= EM / 2., "{ink:?}");
+    assert_drawn_upright("！");
+}
+
+// 縦書きで、値がTrの字は、フォントに縦書き用の字形があれば、その字形で立つ。「ー」は縦の線になり、かっこ、「：」、「“」は、フォントサイズ1つ分の高さを取る。
+#[test]
+fn bracket_and_long_vowel_mark_stand_with_their_vertical_forms() {
+    for character in ["「", "）", "ー", "〜", "：", "“"] {
+        assert_stands(character);
+    }
+    assert_drawn_sideways("ー");
+}
+
+// 縦書きで、英字と数字と「–」と「°」は、寝たまま、横書きと同じ間隔で続けて並ぶ。
+#[test]
+fn letters_digits_and_marks_that_lie_run_on_as_in_a_row() {
+    let text = "A–B25°C";
+    let (_, column) = lines_and_spans(&column_in(200, text));
+    let (_, row) = lines_and_spans(&text_in(200, text));
+
+    assert_spans(&column, &row);
+}

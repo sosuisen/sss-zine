@@ -133,7 +133,7 @@ fn caret_and_selection_of_a_column_follow_the_letter_spacing() {
     assert!((boxes[0].3 - 65.).abs() < 0.01, "{boxes:?}");
 }
 
-fn ink_sizes(mode: WritingMode, text: &str) -> Vec<(i32, i32)> {
+pub(super) fn ink_sizes(mode: WritingMode, text: &str) -> Vec<(i32, i32)> {
     let object = text_object(1, Frame::whole(0, 0, 200, 200), 40, mode, text);
     let resources = test_font_resources();
     let end = text.encode_utf16().count();
@@ -170,7 +170,7 @@ fn ink_sizes(mode: WritingMode, text: &str) -> Vec<(i32, i32)> {
         .collect()
 }
 
-fn assert_same_size(actual: (i32, i32), expected: (i32, i32)) {
+pub(super) fn assert_same_size(actual: (i32, i32), expected: (i32, i32)) {
     assert!(
         (actual.0 - expected.0).abs() <= 1 && (actual.1 - expected.1).abs() <= 1,
         "{actual:?}, expected {expected:?}"
