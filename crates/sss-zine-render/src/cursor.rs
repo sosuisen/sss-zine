@@ -76,17 +76,21 @@ fn draw_arrow(canvas: &Canvas, stroke: &Stroke) {
         .set_stroke_width(stroke.head_grow * 2.)
         .set_stroke_join(PaintJoin::Round);
     for points in [
-        arrow_head(START_DEGREES, -1.),
-        arrow_head(START_DEGREES + SWEEP_DEGREES, 1.),
+        arrow_head(START_DEGREES, false),
+        arrow_head(START_DEGREES + SWEEP_DEGREES, true),
     ] {
         canvas.draw_path(&Path::polygon(&points, true, None, None), &head);
     }
 }
 
-fn arrow_head(degrees: f32, turn: f32) -> [Point; 3] {
+fn arrow_head(degrees: f32, is_clockwise: bool) -> [Point; 3] {
     let (sin, cos) = degrees.to_radians().sin_cos();
     let at = Point::new(CENTER.0 + RADIUS * cos, CENTER.1 + RADIUS * sin);
-    let along = Point::new(-sin * turn, cos * turn);
+    let along = if is_clockwise {
+        Point::new(-sin, cos)
+    } else {
+        Point::new(sin, -cos)
+    };
     let out = Point::new(cos, sin);
     [
         at + out * 5. - along,
