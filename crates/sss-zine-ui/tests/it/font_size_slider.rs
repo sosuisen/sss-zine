@@ -191,9 +191,9 @@ fn open_with_the_keyboard(runner: &mut TestingRunner) {
     keyboard::press(runner, Key::Named(NamedKey::Enter));
 }
 
-// ▼のボタンは、入力欄の次のTabの止まる所である。▼でEnterを押すと、スライダーが開き、キーボードのフォーカスがスライダーに移って、フォーカスの枠が出る。
+// ▼のボタンは、入力欄の次のTabの止まる所である。▼でEnterを押すと、スライダーが開き、キーボードのフォーカスがスライダーに移る。スライダーには、フォーカスの枠は出ない。
 #[test]
-fn enter_on_the_slider_button_opens_the_slider_with_the_keyboard_focus() {
+fn enter_on_the_slider_button_opens_the_slider_with_the_keyboard_focus_and_no_ring() {
     let dir = TempDir::new().unwrap();
     let mut runner = sample_text(&dir);
 
@@ -204,7 +204,7 @@ fn enter_on_the_slider_button_opens_the_slider_with_the_keyboard_focus() {
         AccessibilityRole::Slider,
         FONT_SIZE
     ));
-    assert!(keyboard::has_focus_ring(&mut runner));
+    assert!(!keyboard::has_focus_ring(&mut runner));
 }
 
 // スライダーにフォーカスがあるとき、右か上の矢印で1px大きく、左か下の矢印で1px小さくなる。Endで100px、Homeで1pxになる。
