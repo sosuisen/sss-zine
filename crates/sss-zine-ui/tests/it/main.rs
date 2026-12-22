@@ -39,6 +39,7 @@ mod file_menu;
 mod flipped_objects;
 mod font_family;
 mod font_size;
+mod font_size_slider;
 mod format_dialog;
 mod format_place;
 mod format_shadow;
