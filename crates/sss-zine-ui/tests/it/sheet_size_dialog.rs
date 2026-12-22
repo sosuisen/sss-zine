@@ -627,7 +627,7 @@ fn open_menu_away_from_the_items(runner: &mut TestingRunner, shown: &str) {
 
 fn marked_presets(runner: &TestingRunner) -> Vec<String> {
     let items: Vec<(Area, Fill)> = runner.find_many(|node, element| {
-        (element.accessibility().builder.role() == AccessibilityRole::MenuItem)
+        (element.accessibility().builder.role() == AccessibilityRole::ListBoxOption)
             .then(|| {
                 Rect::try_downcast(element).map(|rect| (area_of(&node), rect.style.background))
             })
@@ -692,4 +692,263 @@ fn no_item_is_marked_in_the_opened_menu_while_the_fields_differ_from_every_prese
     open_menu_away_from_the_items(&mut runner, NO_PRESET);
 
     assert_eq!(marked_presets(&runner), Vec::<String>::new());
+}
+
+fn list_around_the_presets(runner: &TestingRunner) -> Area {
+    let centers: Vec<(f32, f32)> = [A4, POSTCARD, THREE_TO_FOUR, SQUARE]
+        .into_iter()
+        .flat_map(|text| label_areas(runner, text))
+        .map(|area| area.center())
+        .collect();
+    assert_eq!(centers.len(), 4, "the list is not open");
+    let lists: Vec<Area> = runner.find_many(|node, element| {
+        Rect::try_downcast(element)
+            .map(|_| area_of(&node))
+            .filter(|area| centers.iter().all(|center| area.contains(*center)))
+    });
+    lists
+        .into_iter()
+        .min_by(|a, b| (a.width * a.height).total_cmp(&(b.width * b.height)))
+        .expect("missing the list")
+}
+
+// 規定値のプルダウンを開くと、一覧の外枠は角が丸くない。どの規定値とも違う大きさで開き、選ばれた印のない一覧の四隅の内側が一覧の背景の色であることと、一覧の角の丸みが0であることを確かめる。
+#[test]
+fn opened_preset_list_has_square_corners() {
+    let dir = TempDir::new().unwrap();
+    save_last_size(dir.path(), 640, 480);
+    let mut runner = launch(dir.path());
+
+    open_menu_away_from_the_items(&mut runner, NO_PRESET);
+
+    let list = list_around_the_presets(&runner);
+    let background = painted_color(&mut runner, (list.right() - 4., list.center().1));
+    let inside = [
+        (list.left + 1.5, list.top + 1.5),
+        (list.right() - 2.5, list.top + 1.5),
+        (list.left + 1.5, list.bottom() - 2.5),
+        (list.right() - 2.5, list.bottom() - 2.5),
+    ];
+    for corner in inside {
+        assert_eq!(
+            painted_color(&mut runner, corner),
+            background,
+            "{corner:?} of {list:?}"
+        );
+    }
+    let radii: Vec<CornerRadius> = runner.find_many(|_, element| {
+        (element.accessibility().builder.role() == AccessibilityRole::ListBox)
+            .then(|| Rect::try_downcast(element).map(|rect| rect.style.corner_radius))
+            .flatten()
+    });
+    assert_eq!(radii, [CornerRadius::new_all(0.)]);
+}
+
+// 規定値の一覧を開いて、一覧の外のダイアログの見出しを押すと、一覧が閉じ、入力欄の値は変わらない。
+#[test]
+fn pressing_outside_the_preset_list_closes_it_without_choosing() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+    click_label(&mut runner, A4);
+    assert!(has_label(&runner, SQUARE));
+
+    click_label(&mut runner, DIALOG_TITLE);
+
+    assert!(!has_label(&runner, SQUARE));
+    assert_eq!(field_texts(&runner), ("1192".into(), "1684".into()));
+}
+
+const FOCUS_RING: [u8; 3] = [0, 120, 255];
+
+fn press(runner: &mut TestingRunner, key: Key) {
+    runner.press_key(key);
+    settle(runner);
+}
+
+fn space() -> Key {
+    Key::Character(" ".into())
+}
+
+fn focused_role(runner: &mut TestingRunner) -> Option<AccessibilityRole> {
+    let focus = runner.sync_and_update().focus;
+    runner.find(|_, element| {
+        let accessibility = element.accessibility();
+        (accessibility.a11y_id == Some(focus)).then(|| accessibility.builder.role())
+    })
+}
+
+fn focused_name(runner: &mut TestingRunner) -> Option<String> {
+    let focus = runner.sync_and_update().focus;
+    runner.find(|_, element| {
+        let accessibility = element.accessibility();
+        (accessibility.a11y_id == Some(focus))
+            .then(|| accessibility.builder.label().map(str::to_owned))
+            .flatten()
+    })
+}
+
+fn has_focus_ring(runner: &mut TestingRunner) -> bool {
+    let ring = Border::new()
+        .fill(Color::from_rgb(FOCUS_RING[0], FOCUS_RING[1], FOCUS_RING[2]))
+        .width(2.)
+        .alignment(BorderAlignment::Inner);
+    let focus = runner.sync_and_update().focus;
+    runner
+        .find(|_, element| {
+            (element.accessibility().a11y_id == Some(focus))
+                .then(|| Rect::try_downcast(element).map(|rect| rect.style.borders.contains(&ring)))
+                .flatten()
+        })
+        .unwrap_or(false)
+}
+
+fn open_rows(runner: &TestingRunner) -> usize {
+    runner
+        .find_many(|_, element| {
+            (element.accessibility().builder.role() == AccessibilityRole::ListBoxOption)
+                .then_some(())
+        })
+        .len()
+}
+
+fn navigate_with_the_keyboard(runner: &TestingRunner) {
+    runner.run_in(|| {
+        let mut mode = Platform::get().current_window().navigation_mode;
+        mode.set(NavigationMode::Keyboard);
+    });
+}
+
+fn tab_to_the_presets(runner: &mut TestingRunner) {
+    for _ in 0..20 {
+        if focused_role(runner) == Some(AccessibilityRole::ComboBox) {
+            return;
+        }
+        press(runner, Key::Named(NamedKey::Tab));
+    }
+    panic!("Tab does not reach the preset button");
+}
+
+// キーボードで操作しているときに、Tabで規定値のボタンにフォーカスが来ても、一覧は開かず、ボタンにフォーカスの枠が出る。
+#[test]
+fn tab_to_the_preset_button_shows_the_focus_ring_without_opening_the_list() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+    navigate_with_the_keyboard(&runner);
+
+    tab_to_the_presets(&mut runner);
+
+    assert_eq!(open_rows(&runner), 0);
+    assert!(has_focus_ring(&mut runner));
+}
+
+// Tabでフォーカスを移した規定値のボタンでEnterかスペースを押すと、一覧が開く。
+#[test]
+fn enter_or_space_on_the_preset_button_opens_the_list() {
+    for key in [Key::Named(NamedKey::Enter), space()] {
+        let dir = TempDir::new().unwrap();
+        let mut runner = launch(dir.path());
+        tab_to_the_presets(&mut runner);
+
+        press(&mut runner, key);
+
+        assert_eq!(open_rows(&runner), 4);
+    }
+}
+
+// キーボードで操作しているときに、規定値の一覧を開き、↓で行にフォーカスを移すと、その行にフォーカスの枠が出る。
+#[test]
+fn arrow_down_moves_the_focus_to_a_row_with_the_focus_ring() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+    navigate_with_the_keyboard(&runner);
+    tab_to_the_presets(&mut runner);
+    press(&mut runner, Key::Named(NamedKey::Enter));
+
+    press(&mut runner, Key::Named(NamedKey::ArrowDown));
+
+    assert_eq!(
+        focused_role(&mut runner),
+        Some(AccessibilityRole::ListBoxOption)
+    );
+    assert_eq!(focused_name(&mut runner).as_deref(), Some(A4));
+    assert!(has_focus_ring(&mut runner));
+}
+
+// 規定値の一覧の行に↑と↓でフォーカスを移し、Enterかスペースを押すと、その規定値が横と縦の欄に入り、一覧が閉じ、フォーカスはボタンに戻る。
+#[test]
+fn keys_choose_a_preset_and_bring_the_focus_back_to_the_button() {
+    for key in [Key::Named(NamedKey::Enter), space()] {
+        let dir = TempDir::new().unwrap();
+        let mut runner = launch(dir.path());
+        tab_to_the_presets(&mut runner);
+        press(&mut runner, Key::Named(NamedKey::Enter));
+        for _ in 0..5 {
+            press(&mut runner, Key::Named(NamedKey::ArrowDown));
+        }
+        press(&mut runner, Key::Named(NamedKey::ArrowUp));
+        assert_eq!(focused_name(&mut runner).as_deref(), Some(SQUARE));
+
+        press(&mut runner, key);
+
+        assert_eq!(field_texts(&runner), ("1000".into(), "1000".into()));
+        assert_eq!(open_rows(&runner), 0);
+        assert_eq!(focused_role(&mut runner), Some(AccessibilityRole::ComboBox));
+    }
+}
+
+fn press_shift_tab(runner: &mut TestingRunner) {
+    for name in [KeyboardEventName::KeyDown, KeyboardEventName::KeyUp] {
+        runner.send_event(PlatformEvent::Keyboard {
+            name,
+            key: Key::Named(NamedKey::Tab),
+            code: Code::Tab,
+            modifiers: Modifiers::SHIFT,
+        });
+    }
+    settle(runner);
+}
+
+// 規定値の一覧をEnterで開いたあと、Tabでボタンから離れ、Shift+Tabでボタンに戻っても、一覧は開かない。
+#[test]
+fn list_stays_closed_after_tabbing_away_and_back() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+    tab_to_the_presets(&mut runner);
+    press(&mut runner, Key::Named(NamedKey::Enter));
+    assert_eq!(open_rows(&runner), 4);
+
+    press(&mut runner, Key::Named(NamedKey::Tab));
+    press_shift_tab(&mut runner);
+
+    assert_eq!(focused_role(&mut runner), Some(AccessibilityRole::ComboBox));
+    assert_eq!(open_rows(&runner), 0);
+}
+
+// 規定値の一覧の行にフォーカスがあるときにTabを押すと、一覧が閉じ、フォーカスは規定値のボタンに戻る。
+#[test]
+fn tab_on_a_row_closes_the_list_and_focuses_the_button() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+    tab_to_the_presets(&mut runner);
+    press(&mut runner, Key::Named(NamedKey::Enter));
+    press(&mut runner, Key::Named(NamedKey::ArrowDown));
+
+    press(&mut runner, Key::Named(NamedKey::Tab));
+
+    assert_eq!(open_rows(&runner), 0);
+    assert_eq!(focused_role(&mut runner), Some(AccessibilityRole::ComboBox));
+}
+
+// 規定値の一覧の行にキーボードでフォーカスを移したあと、規定値のボタンを押すと、一覧が閉じる。
+#[test]
+fn pressing_the_button_while_a_row_has_the_focus_closes_the_list() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = launch(dir.path());
+    tab_to_the_presets(&mut runner);
+    press(&mut runner, Key::Named(NamedKey::Enter));
+    press(&mut runner, Key::Named(NamedKey::ArrowDown));
+
+    click_label(&mut runner, A4);
+
+    assert_eq!(open_rows(&runner), 0);
 }

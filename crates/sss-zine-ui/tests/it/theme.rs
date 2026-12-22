@@ -300,12 +300,15 @@ fn preset_list_is_brighter_than_the_dialog() {
     runner.move_cursor((1., 1.));
     runner.sync_and_update();
 
-    let lowest = role_areas(&runner, AccessibilityRole::MenuItem)
+    let lowest = role_areas(&runner, AccessibilityRole::ListBoxOption)
         .into_iter()
         .max_by(|a, b| a.top.total_cmp(&b.top))
         .expect("the list is not open");
-    let under_the_rows = (lowest.center().0, lowest.bottom() + 2.);
-    assert_brighter(color_at(&screen(&mut runner), under_the_rows), dialog_color);
+    let beside_the_name = (lowest.right() - 4., lowest.center().1);
+    assert_brighter(
+        color_at(&screen(&mut runner), beside_the_name),
+        dialog_color,
+    );
 }
 
 // 「ファイル」のメニューの中は、ダイアログの背景より明るい色で塗られる。
