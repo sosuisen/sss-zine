@@ -259,7 +259,11 @@ impl Model {
             .sheet
             .as_ref()
             .expect("contract: DrawingClicked must not arrive before the sheet is made");
-        if sheet.index_of(id).is_none() {
+        if !sheet
+            .objects()
+            .iter()
+            .any(|object| object.as_drawing().is_some() && object.id() == id)
+        {
             return Vec::new();
         }
         self.select(Selection::DrawingSelected(id));
