@@ -32,14 +32,18 @@ pub(crate) fn use_popup(input: AccessibilityId, is_blocked: bool) -> Popup {
     let opened_by = use_state(|| By::Key);
     let wanted = use_state(|| None::<AccessibilityId>);
     let held = use_state(|| false);
-    use_hand_off((input, button), wanted, held);
+    use_hand_off(input, wanted, held);
     let slot = SliderHost::use_for_slider(Slot {
         button,
         strip,
         is_open: Cell::new(false),
         wanted,
     });
-    let in_group = has_focus(button, strip);
+    let in_group = *Platform::get()
+        .current_window()
+        .focused_accessibility_id
+        .read()
+        == strip;
     let was_in_group = use_hook(|| Rc::new(Cell::new(false)));
     let is_wanted = wanted.peek().is_some_and(|id| id == button || id == strip);
     if is_blocked && *open.peek() {
@@ -79,7 +83,7 @@ pub(crate) fn use_popup(input: AccessibilityId, is_blocked: bool) -> Popup {
 }
 
 fn use_hand_off(
-    (input, button): (AccessibilityId, AccessibilityId),
+    input: AccessibilityId,
     mut wanted: State<Option<AccessibilityId>>,
     held: State<bool>,
 ) {
@@ -87,7 +91,7 @@ fn use_hand_off(
     use_side_effect(move || {
         let window = Platform::get().current_window();
         let focused = *window.focused_accessibility_id.read();
-        let member_of = window.focused_accessibility_node.read().member_of();
+        let role = window.focused_accessibility_node.read().role();
         let Some(id) = wanted() else {
             seen.set((None, 0));
             return;
@@ -96,7 +100,7 @@ fn use_hand_off(
             return;
         }
         let (last, tries) = seen.get();
-        let has_landed = id == focused && (id == input || member_of == Some(button));
+        let has_landed = id == focused && (id == input || role == AccessibilityRole::Slider);
         if has_landed || tries >= FOCUS_TRIES {
             seen.set((None, 0));
             wanted.set(None);
@@ -107,12 +111,12 @@ fn use_hand_off(
     });
 }
 
-fn has_focus(button: AccessibilityId, strip: AccessibilityId) -> bool {
-    let window = Platform::get().current_window();
-    let focused = *window.focused_accessibility_id.peek();
-    button.is_focused()
-        || window.focused_accessibility_node.peek().member_of() == Some(button)
-        || focused == strip
+fn has_focus(strip: AccessibilityId) -> bool {
+    *Platform::get()
+        .current_window()
+        .focused_accessibility_id
+        .peek()
+        == strip
 }
 
 impl Popup {
@@ -142,7 +146,7 @@ impl Popup {
     }
 
     fn toggle(&self, by: By) {
-        if has_focus(self.button, self.strip) && *self.open.peek() {
+        if has_focus(self.strip) && *self.open.peek() {
             self.close(by);
         } else {
             let (mut open, mut opened_by) = (self.open, self.opened_by);
@@ -171,25 +175,22 @@ impl Popup {
 
     pub(crate) fn control(&self, el: Rect, on_key: impl Fn(&Key) -> bool + 'static) -> Rect {
         let keyed = self.clone();
-        el.a11y_id(self.strip)
-            .a11y_member_of(self.button)
-            .on_key_down(move |event: Event<KeyboardEventData>| {
+        el.a11y_id(self.strip).a11y_focusable(true).on_key_down(
+            move |event: Event<KeyboardEventData>| {
                 let is_handled = match &event.key {
                     Key::Named(NamedKey::Enter) => {
                         keyed.close(By::Key);
                         true
                     }
-                    Key::Named(NamedKey::Tab) => {
-                        keyed.shut();
-                        false
-                    }
+                    Key::Named(NamedKey::Tab) => false,
                     Key::Named(NamedKey::Escape) => keyed.escape(),
                     key => on_key(key),
                 };
                 if is_handled {
                     event.stop_propagation();
                 }
-            })
+            },
+        )
     }
 
     pub(crate) fn open_by_key(&self) {
@@ -215,7 +216,7 @@ impl Popup {
             .on_global_pointer_down(move |_| {
                 if !outside.inside.replace(false) && *outside.open.peek() {
                     outside.shut();
-                    if has_focus(outside.button, outside.strip) {
+                    if has_focus(outside.strip) {
                         outside.unfocus();
                     }
                 }
