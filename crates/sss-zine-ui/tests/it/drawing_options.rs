@@ -634,6 +634,35 @@ fn fields_stay_left_of_the_scrollbar_in_a_scrolling_dialog() {
     assert_eq!(input(&runner, "POINTS").text, format!("{}1", field.text));
 }
 
+// ダイアログがスクロールするときは、右の端のスクロールバーのつまみを下へドラッグすると、中身が送られ、ウィンドウの外にあった最後の欄がダイアログの中に出る。
+#[test]
+fn dragging_the_scrollbar_thumb_brings_the_last_field_into_the_dialog() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_drawing_in(&dir, SHORT);
+    let dialog = options_dialog(&runner).unwrap();
+    let last = LABELS[LABELS.len() - 1];
+    assert!(!inside(dialog, group_area(&runner, last).unwrap()));
+    let thumb = (
+        f64::from(dialog.right() - SCROLLBAR_WIDTH / 2.),
+        f64::from(dialog.top + 22. + 10.),
+    );
+
+    runner.move_cursor(thumb);
+    runner.sync_and_update();
+    runner.press_cursor(thumb);
+    runner.sync_and_update();
+    runner.move_cursor((thumb.0, thumb.1 + 400.));
+    runner.sync_and_update();
+    runner.release_cursor((thumb.0, thumb.1 + 400.));
+    settle(&mut runner);
+
+    let field = group_area(&runner, last).unwrap();
+    assert!(
+        inside(options_dialog(&runner).unwrap(), field),
+        "{dialog:?} {field:?}"
+    );
+}
+
 // 色を選んでも、色を選ぶ部品は開いたままで、続けて別の色を選べる。
 #[test]
 fn color_picker_stays_open_while_colors_are_picked() {
