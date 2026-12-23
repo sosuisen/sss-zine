@@ -12,6 +12,10 @@ use sss_zine_document::{
 };
 
 /// What the outside tells the model: what the artist did, and the answers to the effects.
+///
+/// After the model returned [`FileEffect::CallUsage`](crate::FileEffect::CallUsage) or
+/// [`FileEffect::CallDraw`](crate::FileEffect::CallDraw), no other event arrives before
+/// [`Event::UsageReturned`] or [`Event::DrawReturned`].
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
     /// The app started.
