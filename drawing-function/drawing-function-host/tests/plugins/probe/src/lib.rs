@@ -174,7 +174,7 @@ fn ranges() -> Vec<Field> {
         float("half", 0.25, 2.0, 0.5),
         float("tiny", 0.001, 0.005, 0.002),
         float("same", 1.0, 1.0, 1.0),
-        float("huge", -1e300, 1e300, 0.0),
+        float("huge", -1e19, 1e19, 0.0),
     ]
 }
 

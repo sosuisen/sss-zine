@@ -5,7 +5,7 @@ use tempfile::TempDir;
 use super::delete_key::{
     has_caret, image_selected_in_the_panel, press_delete, send_key, text_clicked_in_the_panel,
 };
-use super::drawing_options::{reveal, with_drawing};
+use super::drawing_options::{reveal, with_drawing, with_plugin_in_a_tall_window};
 use super::font_size::font_size_fields;
 use super::format_dialog::{drag, press_choice, show_with_text};
 use super::format_shadow::input as shadow_input;
@@ -268,6 +268,7 @@ fn font_size_box_with_the_field_at(space_below: f32) -> (Area, Area) {
     let field = font_size_fields(&runner)[0].area;
     let by = WINDOW.1 - space_below - field.bottom();
     drag(&mut runner, title.center(), (0., by), true);
+    settle(&mut runner);
     let field = font_size_fields(&runner)[0].area;
     assert!(
         (WINDOW.1 - field.bottom() - space_below).abs() < 1.,
@@ -392,4 +393,84 @@ fn mouse(runner: &mut TestingRunner, name: MouseEventName, at: (f32, f32)) {
         button,
     });
     settle(runner);
+}
+
+const RANGES: &[u8] =
+    include_bytes!("../../../../drawing-function/drawing-function-host/tests/plugins/ranges.wasm");
+
+fn ranges(dir: &TempDir) -> TestingRunner {
+    with_plugin_in_a_tall_window(dir, RANGES)
+}
+
+fn opened_option(runner: &mut TestingRunner, name: &str) -> Option<(f64, f64, f64, f64)> {
+    reveal(runner, name);
+    slider_button(runner, name)?;
+    open_slider(runner, name);
+    let (value, min, max) = slider_values(runner, name)?;
+    Some((value, min, max, slider_step(runner, name)?))
+}
+
+fn key_on_slider(runner: &mut TestingRunner, key: NamedKey) {
+    send_key(runner, key, Modifiers::empty());
+}
+
+// 整数の欄のスライダーは、最大値が500を超えても、右の端で500になる。整数の全範囲を持つ欄でも同じである。最小値が500を超える欄と、最小値と最大値が同じ欄には、スライダーがない。
+#[test]
+fn integer_option_sliders_end_at_500_and_need_room() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = ranges(&dir);
+    for (name, min) in [("WIDE", -10.), ("FULL", f64::from(i32::MIN))] {
+        assert_eq!(
+            opened_option(&mut runner, name),
+            Some((0., min, 500., 1.)),
+            "{name}"
+        );
+        press_slider_end(&mut runner, name, true);
+        assert_eq!(input(&runner, name).text, "500", "{name}");
+        open_slider(&mut runner, name);
+    }
+    for name in ["HIGH", "SAME"] {
+        assert_eq!(opened_option(&mut runner, name), None, "{name}");
+    }
+}
+
+// 小数の欄のスライダーの端は、プラグインの最小値と、最大値と500の小さいほうで、刻みの倍数でなくても、そのまま選べる。間の位置は、最小値から刻みずつである。0.25から2までの欄では、0.25の次が0.35で、2の前が1.95である。値に、小数の誤差は出ない。
+#[test]
+fn float_option_sliders_reach_both_ends_and_step_from_the_minimum() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = ranges(&dir);
+    assert_eq!(opened_option(&mut runner, "TEN"), Some((2., 0., 10., 1.)));
+    open_slider(&mut runner, "TEN");
+
+    assert_eq!(
+        opened_option(&mut runner, "HALF"),
+        Some((0.5, 0.25, 2., 0.1))
+    );
+    key_on_slider(&mut runner, NamedKey::Home);
+    key_on_slider(&mut runner, NamedKey::ArrowRight);
+    assert_eq!(input(&runner, "HALF").text, "0.35");
+    key_on_slider(&mut runner, NamedKey::End);
+    assert_eq!(input(&runner, "HALF").text, "2");
+    key_on_slider(&mut runner, NamedKey::ArrowLeft);
+    assert_eq!(input(&runner, "HALF").text, "1.95");
+    press_slider_end(&mut runner, "HALF", false);
+    assert_eq!(input(&runner, "HALF").text, "0.25");
+    open_slider(&mut runner, "HALF");
+
+    assert_eq!(
+        opened_option(&mut runner, "TINY"),
+        Some((0.002, 0.001, 0.005, 0.01))
+    );
+    press_slider_end(&mut runner, "TINY", true);
+    assert_eq!(input(&runner, "TINY").text, "0.005");
+    press_slider_end(&mut runner, "TINY", false);
+    assert_eq!(input(&runner, "TINY").text, "0.001");
+    open_slider(&mut runner, "TINY");
+
+    assert_eq!(
+        opened_option(&mut runner, "HUGE"),
+        Some((0., -1e19, 500., 1.))
+    );
+    press_slider_end(&mut runner, "HUGE", true);
+    assert_eq!(input(&runner, "HUGE").text, "500");
 }

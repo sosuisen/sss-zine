@@ -28,7 +28,7 @@ use super::sheet_view::{
 };
 use super::text::{click, items, labelled_areas, press_add_text};
 use super::text_options::{buttons_in, press_top_options, top_options};
-use super::waiting::wait_until;
+use super::waiting::{settle, wait_until};
 
 const DIALOG: &str = "描画オプション";
 const DESCRIPTION: &str = "テストが求めることをします。";
@@ -713,6 +713,7 @@ pub(super) fn reveal(runner: &mut TestingRunner, name: &str) {
         let options = options_dialog(runner).unwrap();
         let field = group_area(runner, name).unwrap();
         if inside(options, field) {
+            settle(runner);
             return;
         }
         let delta = if field.top < options.top { 40. } else { -40. };
@@ -924,7 +925,7 @@ const WIDE: &[u8] =
 const WIDE_LABEL: &str = "NUMBER OF THE CORNERS AROUND THE MIDDLE OF THE STAR";
 const WIDEST_RANGE: &str = "-2147483648 – 2147483647";
 
-fn with_plugin_in_a_tall_window(dir: &TempDir, plugin: &[u8]) -> TestingRunner {
+pub(super) fn with_plugin_in_a_tall_window(dir: &TempDir, plugin: &[u8]) -> TestingRunner {
     with_plugin_at_display_scale(dir, plugin, 1.)
 }
 
