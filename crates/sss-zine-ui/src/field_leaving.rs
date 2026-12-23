@@ -30,7 +30,6 @@ pub(crate) struct FieldLeaving {
 impl FieldLeaving {
     pub(crate) fn use_for(run: impl FnOnce(Self)) {
         let focused = *use_memo(Focused::now).read();
-        let mut rendered = use_state(|| None);
         let mut handled = use_state(|| None);
         let mut sender = use_hook(|| {
             let (sender, changes) = channel(0);
@@ -38,11 +37,7 @@ impl FieldLeaving {
             sender
         });
         use_side_effect_with_deps(&focused, move |focused| {
-            rendered.set_if_modified(Some(*focused));
-        });
-        let rendered = *rendered.read();
-        use_side_effect_with_deps(&rendered, move |rendered| {
-            handled.set_if_modified(*rendered);
+            handled.set_if_modified(Some(*focused));
             let _ = sender.try_send(());
         });
     }
