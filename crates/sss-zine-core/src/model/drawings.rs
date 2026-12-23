@@ -267,6 +267,13 @@ impl SelectedDrawing<'_> {
     /// the inputs, when no field has its name, and when its value does not fit the field.
     /// Panics when the ratio of [`DrawingSelectedEvent::Resized`] has a zero.
     pub fn handle(&mut self, event: DrawingSelectedEvent) -> Vec<Effect> {
+        let id = self.id;
+        self.model.record(event.writing(), |model| {
+            SelectedDrawing { model, id }.apply(event)
+        })
+    }
+
+    fn apply(&mut self, event: DrawingSelectedEvent) -> Vec<Effect> {
         match event {
             DrawingSelectedEvent::ValueChanged { name, value } => self.change_value(&name, value),
             DrawingSelectedEvent::Resized {

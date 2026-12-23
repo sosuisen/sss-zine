@@ -528,6 +528,32 @@ pub enum Event {
         /// How far the view moves down, in logical pixels.
         dy: f32,
     },
+    /// The artist asked to undo the last operation on the sheet.
+    ///
+    /// The sheet, the selection and the caret of the selected text go back to what they were
+    /// before that operation (ADR 023). Nothing outside the sheet goes back, such as the
+    /// settings and the scale.
+    /// When there is nothing to undo, nothing happens; see
+    /// [`Model::can_undo`](crate::Model::can_undo).
+    /// This event can arrive before the sheet is made.
+    UndoPressed {
+        /// A random number for the seeds without a default value, as in
+        /// [`Event::DrawingClicked`].
+        random: u32,
+    },
+    /// The artist asked to do the last undone operation again.
+    ///
+    /// The sheet, the selection and the caret of the selected text go back to what they were
+    /// at the matching [`Event::UndoPressed`]. An operation that changes the sheet after an
+    /// undo leaves nothing to redo.
+    /// When there is nothing to redo, nothing happens; see
+    /// [`Model::can_redo`](crate::Model::can_redo).
+    /// This event can arrive before the sheet is made.
+    RedoPressed {
+        /// A random number for the seeds without a default value, as in
+        /// [`Event::DrawingClicked`].
+        random: u32,
+    },
 }
 
 /// What the screen tells the selected object.
