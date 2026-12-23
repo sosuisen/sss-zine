@@ -20,10 +20,11 @@ fn span(min: f64, max: f64, step: f64) -> Option<SliderSpan> {
     Some(SliderSpan { min, max, step })
 }
 
-// 整数のフィールドのスライダーは、最小値から、最大値と500の小さいほうまでで、1ずつ動く。
+// 整数のフィールドのスライダーは、最小値から、最大値と500の小さいほうまでで、幅が10より狭くても、1ずつ動く。
 #[test]
-fn integer_slider_runs_from_the_minimum_up_to_500_in_steps_of_1() {
+fn integer_slider_runs_from_the_minimum_up_to_500_in_steps_of_1_even_when_narrow() {
     assert_eq!(integer(3, 20).slider_span(), span(3., 20., 1.));
+    assert_eq!(integer(1, 5).slider_span(), span(1., 5., 1.));
     assert_eq!(integer(-5, 1000).slider_span(), span(-5., 500., 1.));
     assert_eq!(
         integer(i32::MIN, i32::MAX).slider_span(),

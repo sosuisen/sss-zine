@@ -860,3 +860,36 @@ fn tab_on_an_open_slider_goes_to_the_next_field() {
     assert!(letter_spacing_slider(&runner).is_none());
     assert!(focused_input_of(&mut runner, LINE_HEIGHT));
 }
+
+// ▼をマウスで押して開いた文字の間隔のスライダーでEnterを押すと、スライダーは閉じ、フォーカスは入力欄に移らない。
+#[test]
+fn enter_on_a_slider_opened_by_the_pointer_does_not_focus_the_input() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    open_slider(&mut runner, LETTER_SPACING);
+    assert!(super::keyboard::is_focused_on(
+        &mut runner,
+        AccessibilityRole::Slider,
+        LETTER_SPACING
+    ));
+
+    super::keyboard::press(&mut runner, Key::Named(NamedKey::Enter));
+
+    assert!(letter_spacing_slider(&runner).is_none());
+    assert!(!focused_input_of(&mut runner, LETTER_SPACING));
+}
+
+// 文字の間隔のスライダーからTabで次の欄へ進んだあと、文字の間隔の▼を押すと、スライダーがまた開く。
+#[test]
+fn the_slider_button_opens_the_slider_again_after_tab_left_it() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    focus_the_letter_spacing_input(&mut runner);
+    send_key(&mut runner, NamedKey::ArrowDown, Modifiers::ALT);
+    super::keyboard::press(&mut runner, Key::Named(NamedKey::Tab));
+    assert!(letter_spacing_slider(&runner).is_none());
+
+    open_slider(&mut runner, LETTER_SPACING);
+
+    assert!(letter_spacing_slider(&runner).is_some());
+}
