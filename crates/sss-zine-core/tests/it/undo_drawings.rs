@@ -144,6 +144,7 @@ fn a_run_of_values_and_their_drawings_is_one_step() {
 
     undo(&mut model);
     assert_eq!(state(&model), before);
+    usage_returned(&mut model);
     redo(&mut model);
     assert_eq!(state(&model), after);
 }
@@ -163,6 +164,7 @@ fn seeds_with_step_ended_after_each_are_steps_of_their_own() {
 
     undo(&mut model);
     assert_eq!(state(&model), first);
+    usage_returned(&mut model);
     undo(&mut model);
     assert_eq!(state(&model), before);
 }

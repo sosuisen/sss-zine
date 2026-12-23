@@ -57,11 +57,13 @@ mod sheet_view;
 mod size_field;
 mod spacing_fields;
 mod startup_dialog;
+mod step_end;
 mod text_color_field;
 mod text_editor;
 mod text_target;
 mod theme;
 mod toolbar;
+mod undo_keys;
 mod window_frame;
 mod window_title;
 

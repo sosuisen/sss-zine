@@ -7,6 +7,7 @@ use sss_zine_document::RgbColor;
 use crate::{
     language::color_picker_texts,
     rgb::{color_of, rgb_of},
+    step_end::StepEnd,
     theme::colors,
 };
 
@@ -39,6 +40,7 @@ pub(crate) fn color_picker(
     key: impl Hash,
     mut code: State<String>,
     on_pick: impl Fn(RgbColor) + 'static,
+    step_end: StepEnd,
 ) -> ColorPanel {
     ColorPanel::new(
         color_of(color),
@@ -49,6 +51,7 @@ pub(crate) fn color_picker(
             on_pick(picked);
         },
     )
+    .on_settle(move |()| step_end.send())
     .swatch_size(SWATCH_SIZE)
     .key(key)
 }

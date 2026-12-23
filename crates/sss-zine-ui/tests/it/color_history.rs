@@ -46,7 +46,7 @@ fn write_history(dir: &Path, codes: &[&str]) {
     .unwrap();
 }
 
-fn show_with_history(dir: &TempDir, codes: &[&str]) -> TestingRunner {
+pub(super) fn show_with_history(dir: &TempDir, codes: &[&str]) -> TestingRunner {
     write_history(dir.path(), codes);
     let mut runner = create(dir.path(), cancelled_dialogs());
     add_sample_text(&mut runner);
@@ -109,7 +109,7 @@ pub(super) fn focused_name(runner: &mut TestingRunner) -> Option<String> {
     })?
 }
 
-fn tab_to(runner: &mut TestingRunner, name: &str) {
+pub(super) fn tab_to(runner: &mut TestingRunner, name: &str) {
     runner.press_key(Key::Named(NamedKey::Tab));
     wait_until(runner, &format!("the focus on {name}"), |runner| {
         focused_name(runner).as_deref() == Some(name)

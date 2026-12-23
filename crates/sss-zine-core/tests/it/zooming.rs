@@ -3,13 +3,12 @@ use std::path::PathBuf;
 use sss_zine_core::{Event, Model, ScrollAxis, Zoom};
 use sss_zine_document::SheetSize;
 
+use super::creating::{create_sheet, replace_sheet};
 use super::saving::saved;
 
 fn model_with_sheet_of(width: u32, height: u32) -> Model {
     let mut model = Model::new(None);
-    model.handle(Event::SheetSizeChosen(
-        SheetSize::new(width, height).unwrap(),
-    ));
+    create_sheet(&mut model, SheetSize::new(width, height).unwrap());
     model
 }
 
@@ -169,9 +168,7 @@ fn new_sheet_starts_from_the_fitted_scale() {
     view_resized(&mut model, 832., 1000.);
     zoom(&mut model, Zoom::Actual);
 
-    model.handle(Event::NewSheetSizeChosen(
-        SheetSize::new(2000, 1000).unwrap(),
-    ));
+    replace_sheet(&mut model, SheetSize::new(2000, 1000).unwrap());
 
     assert_eq!(model.scale(), Some(0.4));
 }

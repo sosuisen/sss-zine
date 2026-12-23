@@ -16,8 +16,8 @@ const PANEL: &str = "色を選ぶパネル";
 const SQUARE: &str = "彩度と明度";
 const HUE: &str = "色相";
 const HEX: &str = "HEX";
-const TEXT_COLOR: &str = "文字の色";
-const TEXT_COLOR_CODE: &str = "文字の色のコード";
+pub(super) const TEXT_COLOR: &str = "文字の色";
+pub(super) const TEXT_COLOR_CODE: &str = "文字の色のコード";
 const KNOB_REACH: i64 = 7;
 
 pub(super) fn button_area(runner: &TestingRunner, name: &str) -> Area {

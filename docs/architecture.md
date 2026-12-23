@@ -182,9 +182,9 @@ UIを直すときに、知っておく。
 - ホイールのイベント（`WheelEventData`）は、修飾キーを持たない（Freya 0.5.4）。`sss-zine-ui`は、Ctrl+ホイールとShift+ホイールのために、キーを押したことと離したことから、ショートカットのキーとShiftが押されているかを覚える。画像と描画オブジェクトの四隅のハンドルと辺の中央のハンドルのドラッグも、覚えたShiftを使う。マウスのイベントも、修飾キーを持たないためである。ウィンドウがフォーカスを失うと、Freyaは押されているキーを離したことにする。フォーカスを得たときは、すでに押されているキーの押下を届けない。そのため、ほかのアプリでShiftを押したままウィンドウに戻ると、Shiftを押し直すまで、押されていないものとして扱う。
 - `freya-edit`のカーソルの位置と、`sss-zine-render`の`Geometry`の字の番号は、UTF-16の単位で数える。
 - `freya-edit`の`use_editable`は、最初の文字を一度しか読まない。選択されているテキストオブジェクトが変わったときと、`sss-zine-core`の文字が、エディターの確定した文字と違うときは、`sss-zine-ui`が、エディターの文字を入れ直す（`crates/sss-zine-ui/src/text_editor.rs`）。
-- `freya-edit`の取り消しの履歴は、10ms以内に続いた変更を、1つにまとめる。
+- `freya-edit`の取り消しの履歴は、テキストオブジェクトでは使わない。入力欄だけで使う。10ms以内に続いた変更を、1つにまとめる。
 - `freya-edit`は、ダブルクリックを、自分で数える（`EventsCombos`）。500ms以内に、5px以内で押すと、2回目になる。数えるのはアプリごとなので、テストのウィンドウどうしでは混ざらない。
-- 選択されているテキストオブジェクトは、横書きも縦書きも、`sss-zine-ui`の要素（`crates/sss-zine-ui/src/edited_text.rs`）が、`sss-zine-render`のレイアウトで描く。キャレット、選択の四角、変換中の字の線も、この要素が`Geometry`から描く。文字の中身、キー、取り消し、IMEは、`freya-edit`の`use_editable`に任せる。Freyaの`paragraph`と`ParagraphHolder`は、テキストオブジェクトには使わない。
+- 選択されているテキストオブジェクトは、横書きも縦書きも、`sss-zine-ui`の要素（`crates/sss-zine-ui/src/edited_text.rs`）が、`sss-zine-render`のレイアウトで描く。キャレット、選択の四角、変換中の字の線も、この要素が`Geometry`から描く。文字の中身、キー、IMEは、`freya-edit`の`use_editable`に任せる。Freyaの`paragraph`と`ParagraphHolder`は、テキストオブジェクトには使わない。
 - クリックとドラッグの位置は、`sss-zine-ui`が`Geometry`で字の番号に直し、`freya-edit`の選択を直接書き換える（`crates/sss-zine-ui/src/caret_moves.rs`）。行（縦書きでは列）を移るキーと、HomeとEndも、ここで動かす。ダブルクリックとトリプルクリックは、`freya-edit`の`EventsCombos`で数える。
 - マウスのイベントには、修飾キーが含まれない（Freya 0.5.4）。そこで`sss-zine-ui`は、Shiftを押したことと離したことを覚え、押されている間のクリックを、範囲の選択にする。キーを離したことは、フォーカスがどこにあっても受け取る（`on_global_key_up`）。入力欄でShiftを離しても、範囲の選択が続かないためである。
 - クリックの位置は、テキストオブジェクトの枠の左上からの、論理ピクセルである。`sss-zine-ui`は、台紙の上の点から、テキストオブジェクトの左上を引き、台紙の倍率を掛ける（`crates/sss-zine-ui/src/sheet_view.rs`）。

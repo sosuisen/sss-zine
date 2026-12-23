@@ -1,4 +1,4 @@
-use color_picker::is_field_key;
+use color_picker::{TextField, is_field_key};
 use freya::{i18n::t, prelude::*};
 use sss_zine_document::{RgbColor, RgbColorError};
 
@@ -66,7 +66,7 @@ fn field(
             FIELD_SIDE_PADDING,
             sample_codes(),
         ))
-        .child(
+        .child(TextField::new(
             Input::new(setter)
                 .a11y_id(focus)
                 .on_pre_key_down(is_field_key)
@@ -79,7 +79,7 @@ fn field(
                     validator.set_valid(length <= MAX_LENGTH);
                 })
                 .on_submit(move |_| on_submit()),
-        )
+        ))
 }
 
 fn sample_codes() -> impl Iterator<Item = Element> {

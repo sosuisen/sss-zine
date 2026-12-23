@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use sss_zine_core::{Effect, Event, Model, SelectedEvent, Selection, TextSelectedEvent, Zoom};
 use sss_zine_document::{BlendMode, RgbColor, Sheet, SheetSize};
 
+use super::creating::replace_sheet;
 use super::images::model_with_sheet;
 use super::saving::{model_with_selected_empty_text, saved, written};
 use super::selection::model_with_images;
@@ -173,7 +174,7 @@ fn a_new_sheet_empties_both_histories() {
     undo(&mut model);
     assert!(model.can_undo() && model.can_redo());
 
-    model.handle(Event::NewSheetSizeChosen(SheetSize::new(300, 200).unwrap()));
+    replace_sheet(&mut model, SheetSize::new(300, 200).unwrap());
 
     assert!(!model.can_undo() && !model.can_redo());
 }

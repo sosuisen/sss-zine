@@ -5,6 +5,7 @@ use sss_zine_document::{
     MAX_SAVE_FILE_SIZE, Object, ObjectId, ReadZineError, SheetSize, read_zine,
 };
 
+use super::creating::create_sheet;
 use super::images::{drop_at, model_with_sheet, png};
 use super::saving::{
     Saved, model_with_image_and_selected_text, model_with_image_text_image,
@@ -21,7 +22,7 @@ fn models_before_and_after_the_sheet_is_made() -> Vec<Model> {
 
 fn source_model() -> Model {
     let mut model = Model::new(None);
-    model.handle(Event::SheetSizeChosen(SheetSize::new(640, 480).unwrap()));
+    create_sheet(&mut model, SheetSize::new(640, 480).unwrap());
     drop_at(&mut model, &png("first.png", 20, 10), 100., 200.);
     model.handle(Event::AddTextPressed);
     type_text(&mut model, "こんにちは\nsample");
@@ -325,7 +326,7 @@ fn failed_open_stays_at_an_operation_that_does_nothing() {
 fn failed_open_before_the_sheet_is_forgotten_when_the_sheet_is_made_or_open_is_pressed() {
     let mut model = Model::new(None);
     read(&mut model, None);
-    model.handle(Event::SheetSizeChosen(SheetSize::new(640, 480).unwrap()));
+    create_sheet(&mut model, SheetSize::new(640, 480).unwrap());
     assert_eq!(model.open_failure(), None);
 
     let mut model = Model::new(None);

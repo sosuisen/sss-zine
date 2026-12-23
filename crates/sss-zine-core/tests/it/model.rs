@@ -1,3 +1,4 @@
+use super::creating::create_sheet;
 use sss_zine_core::{Effect, Event, FileEffect, Model};
 use sss_zine_document::SheetSize;
 
@@ -18,7 +19,7 @@ fn model_starts_without_a_sheet() {
 fn sheet_size_chosen_event_makes_a_sheet_of_the_given_size() {
     let mut model = Model::new(None);
 
-    model.handle(Event::SheetSizeChosen(size(800, 600)));
+    create_sheet(&mut model, size(800, 600));
 
     assert_eq!(model.sheet().unwrap().size(), size(800, 600));
 }
@@ -28,9 +29,9 @@ fn sheet_size_chosen_event_makes_a_sheet_of_the_given_size() {
 #[should_panic]
 fn sheet_size_chosen_event_panics_when_a_sheet_exists() {
     let mut model = Model::new(None);
-    model.handle(Event::SheetSizeChosen(size(800, 600)));
+    create_sheet(&mut model, size(800, 600));
 
-    model.handle(Event::SheetSizeChosen(size(800, 600)));
+    create_sheet(&mut model, size(800, 600));
 }
 
 // 初めての起動では、前回のサイズは、最初の規定値であるA4(144dpi)の1192px×1684pxである。
@@ -46,7 +47,7 @@ fn last_sheet_size_is_the_default_on_the_first_launch() {
 fn created_sheet_size_is_returned_as_settings_and_read_on_the_next_launch() {
     let mut first = Model::new(None);
 
-    let effects = first.handle(Event::SheetSizeChosen(size(640, 480)));
+    let effects = create_sheet(&mut first, size(640, 480));
 
     let [Effect::File(FileEffect::WriteSettings(content))] = &effects[..] else {
         panic!("{effects:?}");
@@ -75,7 +76,7 @@ fn broken_settings_give_the_default_size() {
 #[test]
 fn events_that_only_change_the_model_return_no_effect() {
     let mut model = Model::new(None);
-    model.handle(Event::SheetSizeChosen(size(640, 480)));
+    create_sheet(&mut model, size(640, 480));
 
     let added = model.handle(Event::AddTextPressed);
     let first = model.sheet().unwrap().objects()[0].id();

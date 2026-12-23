@@ -70,8 +70,8 @@ impl Model {
             | Event::DeletePressed
             | Event::VisibilityChanged { .. }
             | Event::DuplicatePressed { .. } => Writing::Once,
-            Event::SheetSizeChosen(_)
-            | Event::NewSheetSizeChosen(_)
+            Event::SheetSizeChosen { .. }
+            | Event::NewSheetSizeChosen { .. }
             | Event::SaveFileRead { .. }
             | Event::UndoPressed { .. }
             | Event::RedoPressed { .. } => Writing::Replacing,

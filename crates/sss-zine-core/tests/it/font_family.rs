@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use sss_zine_core::{Effect, Event, FileEffect, Model, Selection, TextSelectedEvent};
 use sss_zine_document::{MAX_SAVE_FILE_SIZE, SheetSize, read_zine};
 
+use super::creating::create_sheet;
 use super::images::{drop_at, images_of, model_with_sheet, png};
 use super::saving::{manifest, saved};
 use super::text::{add_text, texts_of};
@@ -140,7 +141,8 @@ fn chosen_font_is_returned_as_settings_and_used_on_the_next_launch() {
 
 fn model_after_launch(settings: &str) -> Model {
     let mut model = Model::new(Some(settings));
-    model.handle(Event::SheetSizeChosen(model.last_sheet_size()));
+    let size = model.last_sheet_size();
+    create_sheet(&mut model, size);
     model
 }
 
@@ -219,7 +221,7 @@ fn settings_written_for_a_new_sheet_keep_the_font_chosen_last() {
     let effects = change_font_family(&mut first, Some("Sample Serif"));
     let mut second = Model::new(Some(&written_settings(&effects)));
 
-    let effects = second.handle(Event::SheetSizeChosen(SheetSize::new(640, 480).unwrap()));
+    let effects = create_sheet(&mut second, SheetSize::new(640, 480).unwrap());
 
     let mut third = model_after_launch(&written_settings(&effects));
     add_text(&mut third);

@@ -8,6 +8,7 @@ repository.workspace = true
 
 [dependencies]
 freya = "0.5.4"
+freya-core = "0.5.4"
 
 [dev-dependencies]
 freya-testing = "0.5.4"

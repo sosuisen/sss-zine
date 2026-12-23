@@ -19,6 +19,7 @@ mod mouse_focus;
 mod open_panels;
 mod panel;
 mod shown_text;
+mod text_field;
 mod texts;
 
 pub use eyedropper::Eyedropper;
@@ -29,4 +30,5 @@ pub use mouse_focus::let_go_after_a_mouse_press;
 pub use open_panels::OpenColorPanels;
 pub use panel::{ColorFocuses, ColorPanel};
 pub use shown_text::use_shown_text;
+pub use text_field::TextField;
 pub use texts::ColorPickerTexts;

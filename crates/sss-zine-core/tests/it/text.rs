@@ -1,6 +1,7 @@
 use sss_zine_core::{Event, Model, ObjectGeometry, SelectedEvent, Selection, TextSelectedEvent};
 use sss_zine_document::{Object, ObjectId, SheetSize, TextObject};
 
+use super::creating::create_sheet;
 use super::images::{drop_at, model_with_sheet, png};
 
 pub(super) fn texts_of(model: &Model) -> Vec<TextObject> {
@@ -52,7 +53,7 @@ fn added_text_has_a_frame_of_400_by_100_at_the_center_of_the_sheet() {
 #[test]
 fn added_text_is_centered_on_a_sheet_smaller_than_the_frame() {
     let mut model = Model::new(None);
-    model.handle(Event::SheetSizeChosen(SheetSize::new(200, 50).unwrap()));
+    create_sheet(&mut model, SheetSize::new(200, 50).unwrap());
 
     model.handle(Event::AddTextPressed);
 

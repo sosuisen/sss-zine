@@ -3,7 +3,7 @@ use std::fs;
 use drawing_function_api::{Argument, Value};
 use sss_zine_core::{DrawingSelectedEvent, Event};
 use sss_zine_dispatcher::Dispatcher;
-use sss_zine_document::{Object, SheetSize};
+use sss_zine_document::{Object, RgbColor, SheetSize};
 use sss_zine_infra::Infra;
 use tempfile::TempDir;
 
@@ -38,7 +38,10 @@ fn choosing_a_drawing_function_puts_its_drawing_on_the_sheet() {
     let mut store = dispatcher.start();
     dispatcher.dispatch(
         &mut store,
-        Event::SheetSizeChosen(SheetSize::new(800, 600).unwrap()),
+        Event::SheetSizeChosen {
+            size: SheetSize::new(800, 600).unwrap(),
+            background: RgbColor::WHITE,
+        },
     );
 
     dispatcher.dispatch(
@@ -69,7 +72,10 @@ fn changing_a_value_of_the_selected_drawing_draws_it_again() {
     let mut store = dispatcher.start();
     dispatcher.dispatch(
         &mut store,
-        Event::SheetSizeChosen(SheetSize::new(800, 600).unwrap()),
+        Event::SheetSizeChosen {
+            size: SheetSize::new(800, 600).unwrap(),
+            background: RgbColor::WHITE,
+        },
     );
     dispatcher.dispatch(
         &mut store,
@@ -108,7 +114,10 @@ fn undo_gives_the_drawing_and_its_panel_back() {
     let mut store = dispatcher.start();
     dispatcher.dispatch(
         &mut store,
-        Event::SheetSizeChosen(SheetSize::new(800, 600).unwrap()),
+        Event::SheetSizeChosen {
+            size: SheetSize::new(800, 600).unwrap(),
+            background: RgbColor::WHITE,
+        },
     );
     dispatcher.dispatch(
         &mut store,

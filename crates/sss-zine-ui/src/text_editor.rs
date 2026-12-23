@@ -16,7 +16,17 @@ use crate::{
     edited_text::{LaidOut, LayoutHolder, Marks, with_edited_text},
     object_look::upright_height,
     objects::{horizontal_frame, vertical_frame},
+    step_end::StepEnd,
+    undo_keys::history_letter,
 };
+
+#[derive(Clone, Copy, PartialEq)]
+enum Change {
+    Insert,
+    Delete,
+}
+
+type Place = (usize, Option<(usize, usize)>);
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct TextEditing {
@@ -30,6 +40,8 @@ pub(crate) struct TextEditing {
     line_place: State<Option<(Rc<TextLayout>, f32)>>,
     is_extending: State<bool>,
     focused_clause: State<Option<(usize, usize)>>,
+    has_composed: State<bool>,
+    last_change: State<Option<Change>>,
     store: State<Store>,
     dispatcher: State<Dispatcher>,
 }
@@ -46,6 +58,8 @@ pub(crate) fn use_text_editing(store: State<Store>, dispatcher: State<Dispatcher
         line_place: use_state(|| None),
         is_extending: use_state(|| false),
         focused_clause: use_state(|| None),
+        has_composed: use_state(|| false),
+        last_change: use_state(|| None),
         store,
         dispatcher,
     };
@@ -77,12 +91,24 @@ impl TextEditing {
             return;
         }
         let mut editor = editable.editor_mut().write();
+        let end = if is_same_object {
+            end_of_the_change(&editor.committed_text(), text)
+        } else {
+            text.encode_utf16().count()
+        };
         editor.clear_preedit();
         editor.set(text);
         editor.editor_history_mut().clear();
-        editor.move_cursor_to(text.encode_utf16().count());
+        let caret = match end.checked_sub(1) {
+            Some(last) => editor.grapheme_cluster_at(last).end,
+            None => 0,
+        };
+        editor.move_cursor_to(caret);
         editor.clear_selection();
         self.forget_line_place();
+        self.set_upstream(Caret::default());
+        let mut last_change = self.last_change;
+        last_change.set_if_modified(None);
         let mut edited = self.edited;
         edited.set_if_modified(Some(id));
     }
@@ -113,6 +139,10 @@ impl TextEditing {
             let mut is_extending = self.is_extending;
             is_extending.set_if_modified(true);
         }
+        let is_commit = self.is_commit(event);
+        if history_letter(event).is_some() {
+            return;
+        }
         let Some(key) = editor_key(event) else {
             return;
         };
@@ -120,11 +150,14 @@ impl TextEditing {
             return;
         }
         let mut editable = self.editable;
+        let from = self.place();
         if let Some(caret) = self.move_across(&key, event.modifiers) {
             self.set_upstream(caret);
+            self.end_typing_if_moved(from);
             return;
         }
         self.set_upstream(Caret::default());
+        let (change, is_whole) = change_by(&key, event.modifiers);
         let key = self
             .with_layout(|laid_out| {
                 caret_moves::reading_order_key(&key, laid_out.layout.geometry())
@@ -136,7 +169,53 @@ impl TextEditing {
             editor_line: Some(EditorLine::SingleParagraph),
             holder: None,
         });
-        self.send(editable.editor().peek().committed_text());
+        let text = editable.editor().peek().committed_text();
+        if self.is_text_of_the_model(&text) {
+            self.end_typing_if_moved(from);
+            return;
+        }
+        let mut last_change = self.last_change;
+        if *last_change.peek() != Some(change) {
+            self.end_typing();
+        }
+        self.send(text);
+        last_change.set(Some(change));
+        if is_whole || is_commit {
+            self.end_typing();
+        }
+    }
+
+    fn is_commit(&self, event: &KeyboardEventData) -> bool {
+        if !matches!(event.key, Key::Character(_)) {
+            return false;
+        }
+        let mut has_composed = self.has_composed;
+        let is_commit = *has_composed.peek() && event.code == Code::Unidentified;
+        has_composed.set_if_modified(false);
+        is_commit
+    }
+
+    fn place(&self) -> Place {
+        let editor = self.editable.editor().peek();
+        (editor.cursor_pos(), editor.get_selection())
+    }
+
+    fn end_typing_if_moved(&self, from: Place) {
+        if self.place() != from {
+            self.end_typing();
+        }
+    }
+
+    fn end_typing(&self) {
+        let mut last_change = self.last_change;
+        if last_change.peek().is_some() {
+            last_change.set(None);
+            StepEnd::new(self.store, self.dispatcher).send();
+        }
+    }
+
+    pub(crate) fn is_composing(&self) -> bool {
+        self.editable.editor().peek().has_preedit()
     }
 
     fn with_layout<R>(&self, read: impl FnOnce(&LaidOut) -> Option<R>) -> Option<R> {
@@ -280,13 +359,14 @@ impl TextEditing {
         }
         let mut editable = self.editable;
         if let Some(caret) = self.index_at(location) {
-            let mut editor = editable.editor_mut().write();
+            let from = self.place();
             let press = caret_moves::press(
-                &mut *editor,
+                &mut *editable.editor_mut().write(),
                 caret.index,
                 cursor_point(location),
                 *self.is_extending.peek(),
             );
+            self.end_typing_if_moved(from);
             let mut pressed = self.pressed;
             pressed.set(Some(press));
             self.set_upstream(caret);
@@ -301,8 +381,14 @@ impl TextEditing {
         let mut editable = self.editable;
         let press = *self.pressed.peek();
         if let (Some(press), Some(caret)) = (press, self.index_at(location)) {
-            let mut editor = editable.editor_mut().write();
-            caret_moves::drag(&mut *editor, press, caret.index, cursor_point(location));
+            let from = self.place();
+            caret_moves::drag(
+                &mut *editable.editor_mut().write(),
+                press,
+                caret.index,
+                cursor_point(location),
+            );
+            self.end_typing_if_moved(from);
             self.set_upstream(caret);
             self.forget_line_place();
         }
@@ -328,20 +414,45 @@ impl TextEditing {
             editor.clear_preedit();
         } else {
             editor.set_preedit(&event.text);
+            let mut has_composed = self.has_composed;
+            has_composed.set_if_modified(true);
         }
+    }
+
+    fn is_text_of_the_model(&self, text: &str) -> bool {
+        selected_text(&self.store.peek()).is_some_and(|(_, current)| current == text)
     }
 
     fn send(&self, text: String) {
         let mut store = self.store;
-        if selected_text(&store.peek()).is_some_and(|(_, current)| current == text) {
-            return;
-        }
         self.dispatcher
             .peek()
             .selected_text(&mut store.write())
             .expect("contract: a key reaches the editor only while its text object is selected")
             .dispatch(TextSelectedEvent::TextChanged(text));
     }
+}
+
+fn change_by(key: &Key, modifiers: Modifiers) -> (Change, bool) {
+    let has_shortcut_key = modifiers.contains(Modifiers::ctrl_or_meta());
+    match key {
+        Key::Named(NamedKey::Backspace | NamedKey::Delete) => (Change::Delete, false),
+        Key::Named(NamedKey::Enter) => (Change::Insert, true),
+        Key::Character(_) if has_shortcut_key => (Change::Insert, true),
+        Key::Character(typed) => (Change::Insert, typed.ends_with(char::is_whitespace)),
+        _ => (Change::Insert, false),
+    }
+}
+
+fn end_of_the_change(old: &str, new: &str) -> usize {
+    let units = |text: &str| text.encode_utf16().collect::<Vec<_>>();
+    let (old, new) = (units(old), units(new));
+    let same = |pairs: &mut dyn Iterator<Item = (&u16, &u16)>| {
+        pairs.take_while(|(old, new)| old == new).count()
+    };
+    let before = same(&mut old.iter().zip(&new));
+    let after = same(&mut old[before..].iter().rev().zip(new[before..].iter().rev()));
+    new.len() - after
 }
 
 fn utf16_ends(text: &str, (from, to): (usize, usize)) -> Option<(usize, usize)> {

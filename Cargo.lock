@@ -876,6 +876,7 @@ name = "color-picker"
 version = "0.0.0"
 dependencies = [
  "freya",
+ "freya-core",
  "freya-testing",
 ]
 
@@ -4524,6 +4525,7 @@ dependencies = [
  "flate2",
  "fluent",
  "freya",
+ "freya-clipboard",
  "freya-core",
  "freya-skia-safe",
  "freya-testing",

@@ -4,6 +4,7 @@ use image::{ImageFormat, RgbImage, RgbaImage};
 use sss_zine_core::{Effect, Event, FileEffect, Model, Selection};
 use sss_zine_document::{ImageObject, Object, SheetSize};
 
+use super::creating::create_sheet;
 use super::support::encoded;
 
 pub(super) struct ImageFile {
@@ -13,7 +14,7 @@ pub(super) struct ImageFile {
 
 pub(super) fn model_with_sheet() -> Model {
     let mut model = Model::new(None);
-    model.handle(Event::SheetSizeChosen(SheetSize::new(1000, 800).unwrap()));
+    create_sheet(&mut model, SheetSize::new(1000, 800).unwrap());
     model
 }
 

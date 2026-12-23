@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 use sss_zine_core::{Effect, Event, FileEffect, Model, Selection, TextSelectedEvent};
 use sss_zine_document::{MAX_SAVE_FILE_SIZE, RgbColor, SheetSize, TextAlign, read_zine};
 
+use super::creating::{create_sheet, replace_sheet};
 use super::font_family::change_font_family;
 use super::images::{drop_at, images_of, model_with_sheet, png};
 use super::saving::{manifest, saved, written};
@@ -45,7 +46,8 @@ pub(super) fn written_settings(effects: &[Effect]) -> String {
 
 pub(super) fn model_after_launch(settings: &str) -> Model {
     let mut model = Model::new(Some(settings));
-    model.handle(Event::SheetSizeChosen(model.last_sheet_size()));
+    let size = model.last_sheet_size();
+    create_sheet(&mut model, size);
     model
 }
 
@@ -329,7 +331,7 @@ fn new_sheet_keeps_the_format_chosen_last() {
     add_text(&mut model);
     set_align(&mut model, TextAlign::Justify);
 
-    model.handle(Event::NewSheetSizeChosen(SheetSize::new(640, 480).unwrap()));
+    replace_sheet(&mut model, SheetSize::new(640, 480).unwrap());
     add_text(&mut model);
 
     assert_eq!(formats(&model), [(false, false, TextAlign::Justify)]);
