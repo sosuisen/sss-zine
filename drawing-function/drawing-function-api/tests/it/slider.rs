@@ -25,7 +25,10 @@ fn span(min: f64, max: f64, step: f64) -> Option<SliderSpan> {
 fn integer_slider_runs_from_the_minimum_up_to_500_in_steps_of_1() {
     assert_eq!(integer(3, 20).slider_span(), span(3., 20., 1.));
     assert_eq!(integer(-5, 1000).slider_span(), span(-5., 500., 1.));
-    assert_eq!(integer(500, 600).slider_span(), span(500., 500., 1.));
+    assert_eq!(
+        integer(i32::MIN, i32::MAX).slider_span(),
+        span(f64::from(i32::MIN), 500., 1.)
+    );
 }
 
 // 小数のフィールドのスライダーは、最小値から、最大値と500の小さいほうまでである。刻みは、その幅が10以上なら1、1以上なら0.1、それより狭ければ0.01である。
@@ -38,9 +41,14 @@ fn float_slider_has_a_step_from_the_width_of_its_range() {
     assert_eq!(float(0.1, 1.).slider_span(), span(0.1, 1., 0.01));
 }
 
-// 最小値が500を超える数のフィールドと、数でないフィールドには、スライダーがない。
+// 最小値が500以上の数のフィールド、最小値と最大値が同じフィールド、範囲が有限でないフィールド、数でないフィールドには、スライダーがない。
 #[test]
-fn field_with_a_minimum_over_500_or_no_number_has_no_slider() {
+fn field_without_a_slidable_range_or_number_has_no_slider() {
+    assert_eq!(integer(500, 600).slider_span(), None);
+    assert_eq!(integer(7, 7).slider_span(), None);
+    assert_eq!(float(1., 1.).slider_span(), None);
+    assert_eq!(float(f64::NEG_INFINITY, 1.).slider_span(), None);
+    assert_eq!(float(f64::NAN, 1.).slider_span(), None);
     assert_eq!(integer(501, 600).slider_span(), None);
     assert_eq!(float(500.5, 600.).slider_span(), None);
     assert_eq!(FieldType::Seed { default: None }.slider_span(), None);
