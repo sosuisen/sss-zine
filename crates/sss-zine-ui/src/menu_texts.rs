@@ -13,6 +13,12 @@ use crate::{
 pub struct MenuTexts {
     /// The title of the file menu.
     pub file: String,
+    /// The title of the edit menu.
+    pub edit: String,
+    /// The item that takes back the last step.
+    pub undo: String,
+    /// The item that does the step that was taken back again.
+    pub redo: String,
     /// The item that shows what the app is.
     pub about: String,
     /// The item that shows the settings of the app.
@@ -68,6 +74,9 @@ pub fn menu_texts(language: Language) -> MenuTexts {
         .expect("the translations have each key once");
     MenuTexts {
         file: translate("file", &bundle),
+        edit: translate("edit-menu", &bundle),
+        undo: translate("menu-undo", &bundle),
+        redo: translate("menu-redo", &bundle),
         about: translate("mac-about", &bundle),
         settings: translate("mac-settings", &bundle),
         services: translate("mac-services", &bundle),

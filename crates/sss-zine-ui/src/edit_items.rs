@@ -1,7 +1,8 @@
 use freya::prelude::*;
+use freya_core::integration::{KeyboardEventName, PlatformEvent};
 use sss_zine_core::Event as ModelEvent;
 
-use crate::random_number;
+use crate::{MenuBar, random_number};
 
 /// An item of the edit menu, in the menu bar of the OS or in the window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -13,6 +14,33 @@ pub enum EditCommand {
 }
 
 impl EditCommand {
+    /// Returns the press and the release of the key of the item.
+    ///
+    /// The menu bar of the OS takes the key away from the window, and gives these events to
+    /// the window instead. The window then does what its own key does, in a field, in a text
+    /// object and on the sheet. `held` are the modifier keys that the artist holds down now.
+    /// The release has them, so the window does not take a key for held after a click on the
+    /// item.
+    pub fn key_events(self, held: Modifiers) -> [PlatformEvent; 2] {
+        let (letter, shift) = match self {
+            Self::Undo => ("z", Modifiers::empty()),
+            Self::Redo => ("Z", Modifiers::SHIFT),
+        };
+        [
+            (
+                KeyboardEventName::KeyDown,
+                Modifiers::ctrl_or_meta() | shift,
+            ),
+            (KeyboardEventName::KeyUp, held),
+        ]
+        .map(|(name, modifiers)| PlatformEvent::Keyboard {
+            name,
+            key: Key::Character(letter.to_owned()),
+            code: Code::KeyZ,
+            modifiers,
+        })
+    }
+
     pub(crate) fn event(self) -> ModelEvent {
         let random = random_number();
         match self {
@@ -31,12 +59,29 @@ pub struct EnabledEditItems {
     pub redo: bool,
 }
 
+impl EnabledEditItems {
+    const ALL: Self = Self {
+        undo: true,
+        redo: true,
+    };
+}
+
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct EditItems(State<EnabledEditItems>);
 
 impl EditItems {
-    pub(crate) fn use_new() -> Self {
-        Self(use_state(EnabledEditItems::default))
+    pub(crate) fn use_new(menu_bar: Option<MenuBar>) -> Self {
+        let items = Self(use_state(EnabledEditItems::default));
+        use_side_effect(move || {
+            if let Some(menu_bar) = &menu_bar {
+                menu_bar.tell_edit_items(if has_field_focus() {
+                    EnabledEditItems::ALL
+                } else {
+                    items.enabled()
+                });
+            }
+        });
+        items
     }
 
     pub(crate) fn enabled(self) -> EnabledEditItems {

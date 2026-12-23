@@ -6,7 +6,7 @@ use futures_util::StreamExt;
 use sss_zine_core::Language;
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::{FileDialogs, modal_dialogs::ModalDialogs, press_menu_item};
+use crate::{EnabledEditItems, FileDialogs, modal_dialogs::ModalDialogs, press_menu_item};
 
 /// An item of the file menu, in the menu bar of the OS or in the window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,7 +42,7 @@ impl MenuCommand {
     }
 }
 
-/// The menu bar of the OS, which takes the place of the file menu of the window.
+/// The menu bar of the OS, which takes the place of the menu row of the window.
 ///
 /// The menu bar of the OS calls [`MenuBar::press`] from any thread. The screen does what the
 /// item of the file menu of the window does. While a dialog is shown, or before the sheet is
@@ -52,9 +52,11 @@ pub struct MenuBar {
     sender: UnboundedSender<MenuCommand>,
     receiver: Arc<Mutex<Option<UnboundedReceiver<MenuCommand>>>>,
     language_listener: Arc<Mutex<Option<LanguageListener>>>,
+    edit_items_listener: Arc<Mutex<Option<EditItemsListener>>>,
 }
 
 type LanguageListener = Box<dyn Fn(Language) + Send>;
+type EditItemsListener = Box<dyn Fn(EnabledEditItems) + Send>;
 
 impl MenuBar {
     /// Returns the menu bar.
@@ -64,6 +66,7 @@ impl MenuBar {
             sender,
             receiver: Arc::new(Mutex::new(Some(receiver))),
             language_listener: Arc::new(Mutex::new(None)),
+            edit_items_listener: Arc::new(Mutex::new(None)),
         }
     }
 
@@ -90,6 +93,33 @@ impl MenuBar {
             .as_ref()
         {
             listener(language);
+        }
+    }
+
+    /// Calls `listener` with the items of the edit menu that the artist can choose, at the start
+    /// and each time they change.
+    ///
+    /// While a field has the focus, both items can be chosen, because they work on the
+    /// characters of the field. The menu bar gives [`EditCommand::key_events`] to the window
+    /// when the artist chooses an item.
+    /// The screen calls `listener` on its own thread.
+    ///
+    /// [`EditCommand::key_events`]: crate::EditCommand::key_events
+    pub fn on_edit_items(&self, listener: impl Fn(EnabledEditItems) + Send + 'static) {
+        *self
+            .edit_items_listener
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(Box::new(listener));
+    }
+
+    pub(crate) fn tell_edit_items(&self, items: EnabledEditItems) {
+        if let Some(listener) = self
+            .edit_items_listener
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+        {
+            listener(items);
         }
     }
 

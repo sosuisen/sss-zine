@@ -3,10 +3,10 @@
 //! It builds the file access, the store that keeps the model, and the dispatcher.
 //! The store opens the file that the command line names.
 //! It hands the store, the dispatcher, and the dialogs of the OS to the screen, and opens
-//! the window with the size that the settings keep. On macOS, it puts the file menu in the
-//! menu bar of the OS, and takes the requests to quit from outside the window, such as the
-//! Dock, as the quit item of the menu bar. It shows the rotate cursor, a picture of its own,
-//! through the window.
+//! the window with the size that the settings keep. On macOS, it puts the file menu and the
+//! edit menu in the menu bar of the OS, and takes the requests to quit from outside the
+//! window, such as the Dock, as the quit item of the menu bar. It shows the rotate cursor, a
+//! picture of its own, through the window.
 //! It puts the title of the model in the title bar of the window.
 //! It tells the IME the place of the focus in physical pixels.
 

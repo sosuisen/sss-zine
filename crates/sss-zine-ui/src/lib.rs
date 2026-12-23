@@ -189,7 +189,7 @@ pub fn root(
         modals,
     };
     use_menu_bar(menu_bar.as_ref(), screen);
-    let edit_items = EditItems::use_new();
+    let edit_items = EditItems::use_new(menu_bar.clone());
     let size_dialog = (*creating.read()).then_some(SheetSizeDialog {
         store,
         dispatcher,

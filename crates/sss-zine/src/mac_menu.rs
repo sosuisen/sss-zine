@@ -1,7 +1,11 @@
 //! The menu bar of macOS.
 //!
-//! The menu bar takes the place of the file menu of the window. The items of the file menu
+//! The menu bar takes the place of the menu row of the window. The items of the file menu
 //! go to the screen through [`MenuBar`].
+//!
+//! macOS gives the keys of the undo item and the redo item to the menu bar, not to the window.
+//! The two items give the key back to the window, whether the artist presses the key or clicks
+//! the item. The window alone decides what the key does.
 //!
 //! The Dock, logging out, restarting and other apps ask the app to quit with the quit Apple
 //! event. The app takes it as the quit item of the menu bar, so the artist is asked about
@@ -11,8 +15,9 @@ use std::{cell::RefCell, sync::Arc};
 
 use freya::{
     prelude::*,
-    winit::{event_loop::EventLoop, platform::macos::EventLoopBuilderExtMacOS},
+    winit::{event_loop::EventLoop, platform::macos::EventLoopBuilderExtMacOS, window::WindowId},
 };
+use freya_winit::plugins::{FreyaPlugin, PluginEvent, PluginHandle};
 use muda::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu, accelerator::Accelerator};
 use objc2::{
     DefinedClass, MainThreadMarker, MainThreadOnly, class, define_class, msg_send,
@@ -21,12 +26,16 @@ use objc2::{
     sel,
 };
 use sss_zine_core::Language;
-use sss_zine_ui::{MenuBar, MenuCommand, MenuTexts, menu_texts};
+use sss_zine_ui::{EditCommand, EnabledEditItems, MenuBar, MenuCommand, MenuTexts, menu_texts};
 
 const APP_NAME: &str = "sss-zine";
 const QUIT_KEY: &str = "CmdOrCtrl+Q";
 const SAVE_KEY: &str = "CmdOrCtrl+S";
 const SETTINGS_KEY: &str = "CmdOrCtrl+Comma";
+const UNDO_KEY: &str = "CmdOrCtrl+Z";
+const REDO_KEY: &str = "Shift+CmdOrCtrl+Z";
+const SHIFT_FLAG: usize = 1 << 17;
+const COMMAND_FLAG: usize = 1 << 20;
 const CORE_EVENT_CLASS: u32 = u32::from_be_bytes(*b"aevt");
 const QUIT_APPLICATION: u32 = u32::from_be_bytes(*b"quit");
 const FILE_ITEMS: [MenuCommand; 4] = [
@@ -38,6 +47,7 @@ const FILE_ITEMS: [MenuCommand; 4] = [
 
 thread_local! {
     static ITEMS: RefCell<Option<Items>> = const { RefCell::new(None) };
+    static WINDOW: RefCell<Option<(PluginHandle, WindowId)>> = const { RefCell::new(None) };
     static QUIT_HANDLER: RefCell<Option<Retained<QuitHandler>>> = const { RefCell::new(None) };
 }
 
@@ -55,8 +65,25 @@ define_class!(
     }
 );
 
+struct WindowKeys;
+
+impl FreyaPlugin for WindowKeys {
+    fn plugin_id(&self) -> &'static str {
+        "sss-zine-window-keys"
+    }
+
+    fn on_event(&mut self, event: &mut PluginEvent, handle: PluginHandle) {
+        if let PluginEvent::WindowCreated { window, .. } = event {
+            WINDOW.with_borrow_mut(|kept| *kept = Some((handle, window.id())));
+        }
+    }
+}
+
 struct Items {
     file: Submenu,
+    edit: Submenu,
+    undo: MenuItem,
+    redo: MenuItem,
     about: MenuItem,
     settings: MenuItem,
     services: PredefinedMenuItem,
@@ -70,6 +97,9 @@ struct Items {
 impl Items {
     fn show(&self, texts: &MenuTexts) {
         self.file.set_text(&texts.file);
+        self.edit.set_text(&texts.edit);
+        self.undo.set_text(&texts.undo);
+        self.redo.set_text(&texts.redo);
         self.about.set_text(&texts.about);
         self.settings.set_text(&texts.settings);
         self.services.set_text(&texts.services);
@@ -80,6 +110,11 @@ impl Items {
         for (command, item) in &self.file_items {
             item.set_text(texts.command(*command));
         }
+    }
+
+    fn enable(&self, enabled: EnabledEditItems) {
+        self.undo.set_enabled(enabled.undo);
+        self.redo.set_enabled(enabled.redo);
     }
 }
 
@@ -107,13 +142,45 @@ pub(crate) fn with_menu_bar(
             }
         });
     });
+    menu_bar.on_edit_items(|enabled| {
+        ITEMS.with_borrow(|items| {
+            if let Some(items) = items {
+                items.enable(enabled);
+            }
+        });
+    });
     menu.init_for_nsapp();
     MenuEvent::set_event_handler(Some(Arc::new(move |event: MenuEvent| {
         if let Some(command) = command_of(event.id.as_ref()) {
             menu_bar.press(command);
+        } else if let Some(command) = edit_command_of(event.id.as_ref()) {
+            press_key_in_the_window(command);
         }
     })));
-    (config.with_event_loop(event_loop), menu)
+    (
+        config.with_event_loop(event_loop).with_plugin(WindowKeys),
+        menu,
+    )
+}
+
+fn press_key_in_the_window(command: EditCommand) {
+    WINDOW.with_borrow(|window| {
+        if let Some((handle, id)) = window {
+            for event in command.key_events(held_modifiers()) {
+                handle.send_platform_event(event, *id);
+            }
+        }
+    });
+}
+
+fn held_modifiers() -> Modifiers {
+    // SAFETY: `modifierFlags` of the class `NSEvent` takes no arguments and returns an
+    // `NSUInteger`, which is a `usize`.
+    let flags: usize = unsafe { msg_send![class!(NSEvent), modifierFlags] };
+    let mut held = Modifiers::empty();
+    held.set(Modifiers::META, flags & COMMAND_FLAG != 0);
+    held.set(Modifiers::SHIFT, flags & SHIFT_FLAG != 0);
+    held
 }
 
 fn menu(texts: &MenuTexts) -> (Menu, Items) {
@@ -159,9 +226,17 @@ fn menu(texts: &MenuTexts) -> (Menu, Items) {
         .collect();
     let file = Submenu::with_items(&texts.file, true, &file_entries)
         .expect("the file menu is made from fixed items");
-    let menu = Menu::with_items(&[&app, &file]).expect("the menu bar is made from fixed menus");
+    let undo = edit_item(EditCommand::Undo, &texts.undo, UNDO_KEY);
+    let redo = edit_item(EditCommand::Redo, &texts.redo, REDO_KEY);
+    let edit = Submenu::with_items(&texts.edit, true, &[&undo, &redo])
+        .expect("the edit menu is made from fixed items");
+    let menu =
+        Menu::with_items(&[&app, &file, &edit]).expect("the menu bar is made from fixed menus");
     let items = Items {
         file,
+        edit,
+        undo,
+        redo,
         about,
         settings,
         services,
@@ -179,11 +254,29 @@ fn key_of(command: MenuCommand) -> Option<&'static str> {
 }
 
 fn item(command: MenuCommand, text: &str, key: Option<&str>) -> MenuItem {
-    let accelerator = key.map(|key| {
-        key.parse::<Accelerator>()
-            .expect("the keys of the menu are fixed and valid")
-    });
-    MenuItem::with_id(id_of(command), text, true, accelerator)
+    MenuItem::with_id(id_of(command), text, true, key.map(accelerator))
+}
+
+fn edit_item(command: EditCommand, text: &str, key: &str) -> MenuItem {
+    MenuItem::with_id(edit_id_of(command), text, false, Some(accelerator(key)))
+}
+
+fn accelerator(key: &str) -> Accelerator {
+    key.parse()
+        .expect("the keys of the menu are fixed and valid")
+}
+
+fn edit_id_of(command: EditCommand) -> &'static str {
+    match command {
+        EditCommand::Undo => "undo",
+        EditCommand::Redo => "redo",
+    }
+}
+
+fn edit_command_of(id: &str) -> Option<EditCommand> {
+    [EditCommand::Undo, EditCommand::Redo]
+        .into_iter()
+        .find(|command| edit_id_of(*command) == id)
 }
 
 fn id_of(command: MenuCommand) -> &'static str {
