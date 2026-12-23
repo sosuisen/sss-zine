@@ -44,7 +44,7 @@ impl Component for FontSizeField {
                 target.send(TextSelectedEvent::FontSizeChanged(size));
             }
         };
-        let on_slide = move |size: i64| send_size(&size.to_string());
+        let on_slide = move |size: f64| send_size(&size.to_string());
         let setter = WritableSetter::new(field, move |text: String| {
             if *field.peek() == text {
                 return;
@@ -69,7 +69,7 @@ impl Component for FontSizeField {
                     .width(Size::px(FIELD_WIDTH)),
                 name: t!("font-size"),
                 range: SLIDER_RANGE,
-                value: i64::from(font_size),
+                value: f64::from(font_size),
                 on_slide: EventHandler::new(on_slide),
                 release: Release::Unfocus,
                 enabled: true,

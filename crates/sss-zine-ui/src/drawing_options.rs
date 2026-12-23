@@ -31,7 +31,6 @@ const RANGE_GAP: &str = "   ";
 const SMALL_BUTTON_PADDING: (f32, f32) = (1., 6.);
 const RANGE_SIZE: f32 = 11.;
 const SLIDER_CAP: f64 = 500.;
-const TICK_SLACK: f64 = 1e-9;
 
 /// Returns the text of `texts` in `language`, or an empty text when there is none.
 pub(crate) fn text_in(texts: &[Localized], language: &str) -> String {
@@ -398,9 +397,9 @@ fn number_input(
     let Some(range) = slider_of(field_type) else {
         return input.into_element();
     };
-    let ticks = match value {
-        Value::Integer(value) => i64::from(*value),
-        Value::Float(value) => (value / range.step).round() as i64,
+    let value = match value {
+        Value::Integer(value) => f64::from(*value),
+        Value::Float(value) => *value,
         _ => range.min,
     };
     let field_type = field_type.clone();
@@ -408,9 +407,9 @@ fn number_input(
         input,
         name: name.to_owned(),
         range,
-        value: ticks,
-        on_slide: EventHandler::new(move |ticks: i64| {
-            if let Some(value) = slid_value(&field_type, range, ticks) {
+        value,
+        on_slide: EventHandler::new(move |slid: f64| {
+            if let Some(value) = slid_value(&field_type, slid) {
                 sender.send(value);
             }
         }),
@@ -422,31 +421,28 @@ fn number_input(
 }
 
 fn slider_of(field_type: &FieldType) -> Option<SliderRange> {
-    match *field_type {
-        FieldType::Integer { min, max, .. } if f64::from(min) <= SLIDER_CAP => Some(
-            SliderRange::whole(i64::from(min), i64::from(max).min(SLIDER_CAP as i64)),
-        ),
-        FieldType::Float { min, max, .. } if min <= SLIDER_CAP => {
-            let top = max.min(SLIDER_CAP);
-            let step = match top - min {
-                width if width >= 10. => 1.,
-                width if width >= 1. => 0.1,
-                _ => 0.01,
-            };
-            Some(SliderRange {
-                min: (min / step - TICK_SLACK).ceil() as i64,
-                max: (top / step + TICK_SLACK).floor() as i64,
-                step,
-            })
-        }
-        _ => None,
+    let (min, max, is_integer) = match *field_type {
+        FieldType::Integer { min, max, .. } => (f64::from(min), f64::from(max), true),
+        FieldType::Float { min, max, .. } => (min, max, false),
+        _ => return None,
+    };
+    let max = max.min(SLIDER_CAP);
+    if !(min.is_finite() && max.is_finite() && min < max) {
+        return None;
     }
+    let step = match max - min {
+        _ if is_integer => 1.,
+        width if width >= 10. => 1.,
+        width if width >= 1. => 0.1,
+        _ => 0.01,
+    };
+    Some(SliderRange { min, max, step })
 }
 
-fn slid_value(field_type: &FieldType, range: SliderRange, ticks: i64) -> Option<Value> {
+fn slid_value(field_type: &FieldType, slid: f64) -> Option<Value> {
     let value = match field_type {
-        FieldType::Integer { .. } => Value::Integer(i32::try_from(ticks).ok()?),
-        _ => Value::Float(ticks as f64 / (1. / range.step).round()),
+        FieldType::Integer { .. } => Value::Integer(slid as i32),
+        _ => Value::Float(slid),
     };
     field_type.accepts(&value).then_some(value)
 }

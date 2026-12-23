@@ -17,6 +17,9 @@ const THUMB: f32 = 10.;
 const INSET: f32 = 10.;
 const BOX_BORDERS: f32 = 2.;
 const WINDOW_EDGE_GAP: f32 = 4.;
+const STEP_SLACK: f64 = 1e-9;
+const PAGES: f64 = 10.;
+const MAX_PLACES: usize = 9;
 
 #[derive(Clone, Copy, PartialEq)]
 struct Row {
@@ -45,42 +48,101 @@ impl Row {
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct SliderRange {
-    pub(crate) min: i64,
-    pub(crate) max: i64,
+    pub(crate) min: f64,
+    pub(crate) max: f64,
     pub(crate) step: f64,
 }
 
 impl SliderRange {
     pub(crate) const fn whole(min: i64, max: i64) -> Self {
-        Self { min, max, step: 1. }
+        Self {
+            min: min as f64,
+            max: max as f64,
+            step: 1.,
+        }
     }
 
-    fn clamp(self, value: i64) -> i64 {
-        value.clamp(self.min, self.max)
+    fn clamp(self, value: f64) -> f64 {
+        value.max(self.min).min(self.max)
     }
 
-    fn share(self, value: i64) -> f32 {
-        (self.clamp(value) - self.min) as f32 / (self.max - self.min) as f32
+    fn share(self, value: f64) -> f64 {
+        let width = self.max - self.min;
+        if width > 0. {
+            (self.clamp(value) - self.min) / width
+        } else {
+            0.
+        }
     }
 
-    fn moved(self, value: i64, key: &Key) -> Option<Option<i64>> {
+    fn last(self) -> f64 {
+        ((self.max - self.min) / self.step - STEP_SLACK)
+            .ceil()
+            .max(0.)
+    }
+
+    fn position(self, index: f64) -> f64 {
+        if index >= self.last() {
+            return self.max;
+        }
+        let value = self.min + index.max(0.) * self.step;
+        let places = decimal_places(self.step).max(decimal_places(self.min));
+        format!("{value:.places$}").parse::<f64>().unwrap_or(value) + 0.
+    }
+
+    fn index_of(self, value: f64) -> f64 {
+        (value - self.min) / self.step
+    }
+
+    fn after(self, value: f64, positions: f64) -> f64 {
+        self.position((self.index_of(value) + STEP_SLACK).floor() + positions)
+    }
+
+    fn before(self, value: f64, positions: f64) -> f64 {
+        self.position((self.index_of(value) - STEP_SLACK).ceil() - positions)
+    }
+
+    fn page(self) -> f64 {
+        (self.last() / PAGES).round().max(1.)
+    }
+
+    fn moved(self, value: f64, key: &Key) -> Option<Option<f64>> {
+        let at = self.clamp(value);
         let (target, direction) = match key {
-            Key::Named(NamedKey::ArrowRight | NamedKey::ArrowUp) => {
-                (self.clamp(self.clamp(value) + 1), 1)
-            }
-            Key::Named(NamedKey::ArrowLeft | NamedKey::ArrowDown) => {
-                (self.clamp(self.clamp(value) - 1), -1)
-            }
-            Key::Named(NamedKey::End) => (self.max, 1),
-            Key::Named(NamedKey::Home) => (self.min, -1),
+            Key::Named(NamedKey::ArrowRight | NamedKey::ArrowUp) => (self.after(at, 1.), 1.),
+            Key::Named(NamedKey::ArrowLeft | NamedKey::ArrowDown) => (self.before(at, 1.), -1.),
+            Key::Named(NamedKey::PageUp) => (self.after(at, self.page()), 1.),
+            Key::Named(NamedKey::PageDown) => (self.before(at, self.page()), -1.),
+            Key::Named(NamedKey::End) => (self.max, 1.),
+            Key::Named(NamedKey::Home) => (self.min, -1.),
             _ => return None,
         };
-        Some(((target - value).signum() == direction).then_some(target))
+        Some(((target - value) * direction > 0.).then_some(target))
     }
 
-    fn at(self, share: f32) -> i64 {
-        self.min + (share.clamp(0., 1.) * (self.max - self.min) as f32).round() as i64
+    fn at(self, share: f64) -> f64 {
+        let share = if share.is_nan() {
+            0.
+        } else {
+            share.clamp(0., 1.)
+        };
+        let wanted = self.min + share * (self.max - self.min);
+        let near = self.position(self.index_of(wanted).round());
+        if (self.max - wanted).abs() < (wanted - near).abs() {
+            self.max
+        } else {
+            near
+        }
     }
+}
+
+fn decimal_places(value: f64) -> usize {
+    (0..MAX_PLACES)
+        .find(|&places| {
+            let scaled = value * 10_f64.powi(places as i32);
+            (scaled - scaled.round()).abs() < STEP_SLACK * scaled.abs().max(1.)
+        })
+        .unwrap_or(MAX_PLACES)
 }
 
 #[derive(PartialEq)]
@@ -88,8 +150,8 @@ pub(crate) struct NumberField {
     pub(crate) input: Input,
     pub(crate) name: String,
     pub(crate) range: SliderRange,
-    pub(crate) value: i64,
-    pub(crate) on_slide: EventHandler<i64>,
+    pub(crate) value: f64,
+    pub(crate) on_slide: EventHandler<f64>,
     pub(crate) release: Release,
     pub(crate) enabled: bool,
     pub(crate) is_blocked: bool,
@@ -171,8 +233,8 @@ struct SliderStrip {
     dropdown: Dropdown,
     name: String,
     range: SliderRange,
-    value: i64,
-    on_slide: EventHandler<i64>,
+    value: f64,
+    on_slide: EventHandler<f64>,
 }
 
 impl Component for SliderStrip {
@@ -182,7 +244,7 @@ impl Component for SliderStrip {
         let colors = colors();
         let (range, value) = (self.range, self.value);
         let length = (area.read().width() - 2. * INSET).max(0.);
-        let at = range.share(value) * length;
+        let at = range.share(value) as f32 * length;
         let bar = |left: f32, width: f32, color: Color| {
             rect()
                 .position(
@@ -200,7 +262,7 @@ impl Component for SliderStrip {
         let slide_to = move |x: f64| {
             let area = *area.peek();
             let length = area.width() - 2. * INSET;
-            on_slide.call(range.at((x as f32 - area.min_x() - INSET) / length));
+            on_slide.call(range.at((x - f64::from(area.min_x() + INSET)) / f64::from(length)));
         };
         let thumb = rect()
             .position(
@@ -218,9 +280,9 @@ impl Component for SliderStrip {
                 .a11y_role(AccessibilityRole::Slider)
                 .a11y_alt(self.name.clone())
                 .a11y_builder(move |node| {
-                    node.set_numeric_value(range.clamp(value) as f64 * range.step);
-                    node.set_min_numeric_value(range.min as f64 * range.step);
-                    node.set_max_numeric_value(range.max as f64 * range.step);
+                    node.set_numeric_value(range.clamp(value));
+                    node.set_min_numeric_value(range.min);
+                    node.set_max_numeric_value(range.max);
                     node.set_numeric_value_step(range.step);
                 })
                 .width(Size::fill())

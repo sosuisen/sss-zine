@@ -130,8 +130,10 @@ impl Component for SpacingField {
             input,
             name: self.name.clone(),
             range: kind.slider_range(),
-            value: self.selected.map_or(0, |(_, value)| value.slider_value()),
-            on_slide: EventHandler::new(move |value: i64| send_text(&value.to_string())),
+            value: self
+                .selected
+                .map_or(0., |(_, value)| value.slider_value() as f64),
+            on_slide: EventHandler::new(move |value: f64| send_text(&value.to_string())),
             release: Release::Unfocus,
             enabled,
             is_blocked: false,

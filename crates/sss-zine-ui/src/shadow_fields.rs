@@ -152,7 +152,7 @@ fn percent_field<T: 'static>(
             on_typed(value);
         }
     });
-    let on_slide = move |slid: i64| {
+    let on_slide = move |slid: f64| {
         if let Some(value) = parse(&slid.to_string()) {
             on_valid(value);
         }
@@ -175,7 +175,7 @@ fn percent_field<T: 'static>(
                 .width(Size::px(FIELD_WIDTH)),
             name: name_for_slider,
             range: slider,
-            value,
+            value: value as f64,
             on_slide: EventHandler::new(on_slide),
             release: Release::Unfocus,
             enabled,

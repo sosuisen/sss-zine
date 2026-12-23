@@ -168,8 +168,8 @@ impl Component for LookField {
             input,
             name: value.name(),
             range: value.slider_range(),
-            value: slid,
-            on_slide: EventHandler::new(move |slid: i64| {
+            value: slid as f64,
+            on_slide: EventHandler::new(move |slid: f64| {
                 if let Some(event) = value.event(&slid.to_string())
                     && let Some(mut selected) = dispatcher.peek().selected(&mut store.write())
                 {
