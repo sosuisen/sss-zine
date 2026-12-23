@@ -265,14 +265,15 @@ impl Dropdown {
     }
 
     fn is_shown(&self, id: AccessibilityId) -> bool {
-        let Some(index) = self.rows.borrow().iter().position(|row| *row == id) else {
-            return true;
-        };
-        let Some(Scroll {
-            controller,
-            row_height,
-            viewport,
-        }) = self.scroll
+        let index = self.rows.borrow().iter().position(|row| *row == id);
+        let (
+            Some(index),
+            Some(Scroll {
+                controller,
+                row_height,
+                viewport,
+            }),
+        ) = (index, self.scroll)
         else {
             return true;
         };
