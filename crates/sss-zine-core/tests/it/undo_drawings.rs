@@ -28,6 +28,10 @@ fn points(model: &mut Model, points: i32) {
     change_value(model, "points", Value::Integer(points));
 }
 
+fn seed(model: &mut Model, seed: u32) {
+    change_value(model, "seed", Value::Seed(seed));
+}
+
 fn drawn(model: &mut Model, width: f64) {
     model.handle(Event::DrawReturned(Ok(drawing(width, 100.))));
 }
@@ -144,22 +148,18 @@ fn a_run_of_values_and_their_drawings_is_one_step() {
     assert_eq!(state(&model), after);
 }
 
-// `StepEnded`が、オプションを変えたイベントと、その`draw`の結果の間に届いても、2つは1回の取り消しである。次に変えた値は、別の取り消しになる。
+// `seed`の乱数のボタンを押すたびに`StepEnded`が届くと、1回押すごとに、取り消しの1回になる。
 #[test]
-fn a_drawing_that_returns_after_step_ended_is_in_the_step_of_its_value() {
+fn seeds_with_step_ended_after_each_are_steps_of_their_own() {
     let (mut model, _) = model_with_a_drawing();
     let before = state(&model);
-    points(&mut model, 6);
-    model.handle(Event::StepEnded);
+    seed(&mut model, 8);
     drawn(&mut model, 210.);
+    model.handle(Event::StepEnded);
     let first = state(&model);
-    for (value, width) in [(7, 220.), (8, 230.)] {
-        points(&mut model, value);
-        if value == 8 {
-            model.handle(Event::StepEnded);
-        }
-        drawn(&mut model, width);
-    }
+    seed(&mut model, 9);
+    drawn(&mut model, 220.);
+    model.handle(Event::StepEnded);
 
     undo(&mut model);
     assert_eq!(state(&model), first);
@@ -167,14 +167,31 @@ fn a_drawing_that_returns_after_step_ended_is_in_the_step_of_its_value() {
     assert_eq!(state(&model), before);
 }
 
-// `draw`の結果を待つ間に、ほかの書き込むイベントが段を積んだときも、結果は新しい段を積まない。
+// 契約の外の順への備えである。値を変えて元に戻し、`StepEnded`のあとに元の絵が届いて、台紙が段と同じになると、その段は捨てられる。何も戻さない取り消しは残らない。
 #[test]
-fn a_drawing_that_returns_after_another_write_adds_no_step() {
+fn a_drawing_that_returns_after_step_ended_leaves_no_step_that_changes_nothing() {
+    let (mut model, _) = model_with_a_drawing();
+    let before = state(&model);
+    let steps = count_undos(&mut model.clone());
+    points(&mut model, 6);
+    drawn(&mut model, 210.);
+    points(&mut model, 5);
+    model.handle(Event::StepEnded);
+    drawn(&mut model, 200.);
+
+    assert_eq!(state(&model), before);
+    assert_eq!(count_undos(&mut model), steps);
+}
+
+// 欄の違うオプションも、同じ種類である。2つの欄を続けて変えると、全体が取り消しの1回になる。
+#[test]
+fn a_run_of_two_fields_is_one_step() {
     let (mut model, _) = model_with_a_drawing();
     let before = state(&model);
     points(&mut model, 6);
-    flip(&mut model);
     drawn(&mut model, 210.);
+    seed(&mut model, 8);
+    drawn(&mut model, 220.);
 
     undo(&mut model);
 
@@ -191,10 +208,10 @@ fn a_value_whose_drawing_fails_adds_no_step() {
     assert_eq!(count_undos(&mut model), 1);
 }
 
-// 描画オブジェクトのリサイズは、終えたあとの描き直しも含めて、取り消しの1回である。`StepEnded`が、リサイズを終えるイベントの前に届いても、その`draw`の結果の前に届いても、同じである。
+// 描画オブジェクトのリサイズは、終えたあとの描き直しも含めて、取り消しの1回である。`StepEnded`が、描き直しのあとに届いても、リサイズを終えるイベントの前に届いても、同じである。
 #[test]
 fn a_resize_and_its_new_drawing_are_one_step() {
-    let orders: [fn(&mut Model); 3] = [
+    let orders: [fn(&mut Model); 2] = [
         |model| {
             end_resize(model);
             drawn(model, 300.);
@@ -203,11 +220,6 @@ fn a_resize_and_its_new_drawing_are_one_step() {
         |model| {
             model.handle(Event::StepEnded);
             end_resize(model);
-            drawn(model, 300.);
-        },
-        |model| {
-            end_resize(model);
-            model.handle(Event::StepEnded);
             drawn(model, 300.);
         },
     ];
@@ -245,7 +257,7 @@ fn a_typed_size_and_its_new_drawing_are_one_step() {
     assert_eq!(state(&model), before);
 }
 
-// `draw`の結果を待つ間に取り消すと、待つのをやめる。あとから届いた結果は捨てられ、台紙もやり直しの履歴も変えない。そのあとの`usage`と`draw`の結果は、ふつうに扱われる。
+// 契約の外の順への備えである。`draw`の結果を待つ間に取り消すと、待つのをやめる。あとから届いた結果は捨てられ、台紙もやり直しの履歴も変えない。そのあとの`usage`と`draw`の結果は、ふつうに扱われる。
 #[test]
 fn undo_drops_the_awaited_drawing_and_ignores_it_when_it_returns() {
     let (mut model, _) = model_with_a_drawing();
@@ -267,7 +279,7 @@ fn undo_drops_the_awaited_drawing_and_ignores_it_when_it_returns() {
     );
 }
 
-// やり直しも、待っている`draw`の結果を捨てる。
+// 契約の外の順への備えである。やり直しも、待っている`draw`の結果を捨てる。
 #[test]
 fn redo_drops_the_awaited_drawing_and_ignores_it_when_it_returns() {
     let (mut model, _) = model_with_a_drawing();
@@ -284,7 +296,7 @@ fn redo_drops_the_awaited_drawing_and_ignores_it_when_it_returns() {
     assert_eq!(state(&model), flipped);
 }
 
-// `usage`の結果を待つ間に取り消すと、その結果は捨てられ、取り消しが頼んだ`usage`の結果で、パネルができる。
+// 契約の外の順への備えである。`usage`の結果を待つ間に取り消すと、その結果は捨てられ、取り消しが頼んだ`usage`の結果で、パネルができる。
 #[test]
 fn undo_drops_the_awaited_usage_and_ignores_it_when_it_returns() {
     let (mut model, added) = model_with_a_drawing();
@@ -302,7 +314,7 @@ fn undo_drops_the_awaited_usage_and_ignores_it_when_it_returns() {
     ));
 }
 
-// 描画オブジェクトの追加の途中で取り消すと、追加はやめになる。`usage`を待つ間も、1回目の`draw`を待つ間も、2回目の`draw`を待つ間も、同じである。
+// 契約の外の順への備えである。描画オブジェクトの追加の途中で取り消すと、追加はやめになる。`usage`を待つ間も、1回目の`draw`を待つ間も、2回目の`draw`を待つ間も、同じである。
 #[test]
 fn undo_drops_the_drawing_that_is_being_added() {
     for answers in 0..=2 {
@@ -329,7 +341,7 @@ fn undo_drops_the_drawing_that_is_being_added() {
     }
 }
 
-// 履歴が空のときの取り消しは、待っている結果を捨てない。追加は続き、描画オブジェクトが台紙に入る。
+// 契約の外の順への備えである。履歴が空のときの取り消しは、待っている結果を捨てない。追加は続き、描画オブジェクトが台紙に入る。
 #[test]
 fn undo_with_an_empty_history_keeps_waiting_for_the_drawing() {
     let mut model = model_with_functions();

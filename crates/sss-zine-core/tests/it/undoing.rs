@@ -25,12 +25,23 @@ pub(super) fn state(model: &Model) -> (Sheet, Selection, bool) {
 }
 
 pub(super) fn count_undos(model: &mut Model) -> usize {
-    let mut count = 0;
-    while model.can_undo() {
+    repeat_while(model, Model::can_undo, |model| {
         undo(model);
-        count += 1;
+    })
+}
+
+pub(super) fn repeat_while(
+    model: &mut Model,
+    can: fn(&Model) -> bool,
+    mut go: impl FnMut(&mut Model),
+) -> usize {
+    for count in 0..200 {
+        if !can(model) {
+            return count;
+        }
+        go(model);
     }
-    count
+    panic!("the history never ends");
 }
 
 fn flip(model: &mut Model) {
@@ -215,11 +226,9 @@ fn only_the_newest_100_steps_are_kept() {
 
     assert_eq!(count_undos(&mut model), 100);
     assert_eq!(state(&model), oldest);
-    let mut redos = 0;
-    while model.can_redo() {
-        redo(&mut model);
-        redos += 1;
-    }
+    let redos = repeat_while(&mut model, Model::can_redo, |model| {
+        redo(model);
+    });
     assert_eq!(redos, 100);
 }
 
@@ -244,9 +253,7 @@ fn undo_keeps_what_is_outside_the_sheet() {
     model.handle(Event::Scrolled { dx: 30., dy: 20. });
     let scale = model.scale();
 
-    while model.can_undo() {
-        undo(&mut model);
-    }
+    count_undos(&mut model);
 
     assert_eq!(model.sheet().unwrap().background(), RgbColor::WHITE);
     assert_eq!(model.last_background(), RgbColor::BLACK);

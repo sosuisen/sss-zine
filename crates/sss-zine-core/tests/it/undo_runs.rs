@@ -4,7 +4,8 @@ use sss_zine_core::{
     Event, ImageSelectedEvent, Model, ResizeHandle, SelectedEvent, TextSelectedEvent,
 };
 use sss_zine_document::{
-    FontSize, LetterSpacing, LineHeight, Opacity, RgbColor, ShadowBlur, ShadowOffset,
+    BlendMode, FontSize, LetterSpacing, LineHeight, Opacity, RgbColor, Rotation, ShadowBlur,
+    ShadowOffset,
 };
 
 use super::images::model_with_sheet;
@@ -85,6 +86,10 @@ pub(super) fn continuing_events_of_an_image() -> Vec<(&'static str, Repeat)> {
                     by_15: false,
                 },
             );
+        }),
+        ("angle", |model, n| {
+            let rotation = Rotation::parse(&n.to_string()).unwrap();
+            to_object(model, SelectedEvent::RotationChanged(rotation));
         }),
         ("opacity", |model, n| opacity(model, &n.to_string())),
         ("resize", resize_keeping_ratio),
@@ -250,6 +255,21 @@ fn a_one_shot_write_cuts_a_run() {
     type_all(&mut model, "abcd");
 
     assert_eq!(count_undos(&mut model), steps + 3);
+}
+
+// 別の種類の書き込むイベントは、台紙を変えなくても、続きを切る。移動、今と同じ合成方法、移動の順に届くと、2つの移動は2回の取り消しになる。
+#[test]
+fn a_write_of_another_kind_that_changes_nothing_cuts_a_run() {
+    let (mut model, _) = model_with_images(1);
+    let steps = count_undos(&mut model.clone());
+    drag(&mut model, 10.);
+    let moved = state(&model);
+    to_object(&mut model, SelectedEvent::BlendChanged(BlendMode::Normal));
+    drag(&mut model, 20.);
+
+    assert_eq!(count_undos(&mut model.clone()), steps + 2);
+    undo(&mut model);
+    assert_eq!(state(&model), moved);
 }
 
 // 別のオブジェクトへの書き込みは、別の取り消しになる。2枚の画像を順に動かして、また1枚目を動かすと、3回である。

@@ -3,7 +3,7 @@ use sss_zine_core::{
     BackgroundImageChoice, DrawingPanel, Effect, Event, FileEffect, ImageSelectedEvent, Model,
     SelectedEvent, TextSelectedEvent,
 };
-use sss_zine_document::{BlendMode, ObjectId, Rotation, SheetSize, TextAlign};
+use sss_zine_document::{BlendMode, ObjectId, SheetSize, TextAlign};
 
 use super::background_image::place;
 use super::drawing::{
@@ -11,7 +11,7 @@ use super::drawing::{
 };
 use super::images::{drop_at, png};
 use super::undo_runs::{Repeat, continuing_events_of_a_text, continuing_events_of_an_image};
-use super::undoing::{redo, state, undo};
+use super::undoing::{redo, repeat_while, state, undo};
 
 fn to_object(model: &mut Model, event: SelectedEvent) {
     model.selected_mut().unwrap().handle(event);
@@ -68,10 +68,6 @@ fn one_shot_events_of_objects() -> Vec<(&'static str, Repeat)> {
                 id,
                 visible: n % 2 == 0,
             });
-        }),
-        ("angle", |model, n| {
-            let rotation = Rotation::parse(&n.to_string()).unwrap();
-            to_object(model, SelectedEvent::RotationChanged(rotation));
         }),
         ("size", |model, n| {
             to_object(
@@ -303,18 +299,18 @@ fn undoing_every_step_returns_the_first_sheet_and_redoing_returns_the_last() {
         }
         let last = model.sheet().unwrap().clone();
 
-        while model.can_undo() {
+        repeat_while(&mut model, Model::can_undo, |model| {
             let before = model.sheet().unwrap().clone();
-            let effects = undo(&mut model);
-            answer(&mut model, &effects, 1);
+            let effects = undo(model);
+            answer(model, &effects, 1);
             assert_ne!(model.sheet().unwrap(), &before, "{start}");
-        }
+        });
         assert_eq!(model.sheet().unwrap(), &first, "{start}");
 
-        while model.can_redo() {
-            let effects = redo(&mut model);
-            answer(&mut model, &effects, 1);
-        }
+        repeat_while(&mut model, Model::can_redo, |model| {
+            let effects = redo(model);
+            answer(model, &effects, 1);
+        });
         assert_eq!(model.sheet().unwrap(), &last, "{start}");
     }
 }
