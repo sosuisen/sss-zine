@@ -248,8 +248,42 @@ impl Dropdown {
     }
 
     fn shut(&self) {
-        let (mut open, mut held) = (self.open, self.held);
+        let mut open = self.open;
         open.set_if_modified(false);
+        self.let_go();
+    }
+
+    fn release(&self) {
+        if !*self.held.peek() {
+            return;
+        }
+        self.let_go();
+        let wanted = *self.wanted.peek();
+        if wanted.is_some_and(|id| !self.is_shown(id)) {
+            self.focus(self.button);
+        }
+    }
+
+    fn is_shown(&self, id: AccessibilityId) -> bool {
+        let index = self.rows.borrow().iter().position(|row| *row == id);
+        let (
+            Some(index),
+            Some(Scroll {
+                controller,
+                row_height,
+                viewport,
+            }),
+        ) = (index, self.scroll)
+        else {
+            return true;
+        };
+        let top = index as f32 * row_height;
+        let shown = -controller.position().y;
+        top + row_height > shown && top < shown + viewport
+    }
+
+    fn let_go(&self) {
+        let mut held = self.held;
         held.set_if_modified(false);
     }
 
@@ -397,10 +431,11 @@ impl Dropdown {
                     }
                 }
             })
-            .on_global_pointer_up(move |_| {
-                let mut held = pressed.held;
-                held.set_if_modified(false);
+            .on_global_pointer_up({
+                let pressed = pressed.clone();
+                move |_| pressed.release()
             })
+            .on_global_pointer_move(move |_| pressed.release())
             .border(
                 Border::new()
                     .fill(colors.border)
