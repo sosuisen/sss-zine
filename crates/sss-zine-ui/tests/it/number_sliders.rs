@@ -11,7 +11,7 @@ use super::drawing_options::{reveal, with_drawing, with_plugin_in_a_tall_window}
 use super::font_size::font_size_fields;
 use super::format_dialog::{drag, press_choice, show_with_text};
 use super::format_shadow::input as shadow_input;
-use super::format_spacing::input;
+use super::format_spacing::{input, replace};
 use super::modal_focus::focus_like_a_window;
 use super::object_opacity::{Kind, file_with, file_with_look, opened, rendered};
 use super::saving::FakeDialog;
@@ -601,4 +601,39 @@ fn slider_button_tells_whether_its_slider_is_open() {
 
     assert_eq!(expanded(&runner, LETTER_SPACING), Some(true));
     assert!(!has_list_box(&runner));
+}
+
+// 行の高さをスライダーで300%にしたあと、欄を空にして離れると、行の高さは「自動」に戻り、スライダーのつまみは100%の所に戻る。
+#[test]
+fn line_height_goes_back_to_auto_when_emptied_after_sliding() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    open_slider(&mut runner, LINE_HEIGHT);
+    press_slider_end(&mut runner, LINE_HEIGHT, true);
+    open_slider(&mut runner, LINE_HEIGHT);
+    assert_eq!(input(&runner, LINE_HEIGHT).text, "300");
+
+    replace(&mut runner, LINE_HEIGHT, "");
+    runner.press_key(Key::Named(NamedKey::Tab));
+    settle(&mut runner);
+
+    assert_eq!(input(&runner, LINE_HEIGHT).text, "自動");
+    open_slider(&mut runner, LINE_HEIGHT);
+    assert_eq!(slider_values(&runner, LINE_HEIGHT), Some((100., 50., 300.)));
+}
+
+// 行の高さのスライダーを開いたまま、その上の文字の間隔の欄の▼を押すと、行の高さのスライダーは閉じ、文字の間隔のスライダーだけが開く。
+#[test]
+fn opening_a_second_slider_closes_the_first() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    open_slider(&mut runner, LINE_HEIGHT);
+
+    open_slider(&mut runner, LETTER_SPACING);
+
+    assert_eq!(slider_values(&runner, LINE_HEIGHT), None);
+    assert_eq!(
+        slider_values(&runner, LETTER_SPACING),
+        Some((0., -50., 200.))
+    );
 }

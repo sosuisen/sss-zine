@@ -405,3 +405,37 @@ fn slider_button_sits_close_to_the_field() {
     let gap = triangle.left - field.right();
     assert!((1. ..=3.).contains(&gap), "{gap} {field:?} {triangle:?}");
 }
+
+// スライダーにフォーカスがあるとき、PageUpはつまみを範囲の10分の1だけ右へ、PageDownは左へ動かす。1pxから100pxまでのフォントサイズでは、10pxずつ変わる。
+#[test]
+fn page_keys_move_the_slider_by_a_tenth_of_its_range() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = sample_text(&dir);
+    let start: i64 = field_text(&runner).parse().unwrap();
+    open_with_the_keyboard(&mut runner);
+
+    keyboard::press(&mut runner, Key::Named(NamedKey::PageUp));
+    assert_eq!(field_text(&runner), (start + 10).to_string());
+    keyboard::press(&mut runner, Key::Named(NamedKey::PageDown));
+    assert_eq!(field_text(&runner), start.to_string());
+}
+
+// 入力欄に200pxを打ったあと、スライダーの右の端を押すと100pxになる。押したまま真ん中へ引き戻すと、値はつまみの位置の値になる。
+#[test]
+fn dragging_back_from_a_typed_size_over_100_follows_the_thumb() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = sample_text(&dir);
+    replace_field_text(&mut runner, "200");
+    press_slider_button(&mut runner);
+    let strip = slider(&runner).expect("missing the font size slider");
+    let right = (strip.right() - 1., strip.center().1);
+
+    mouse(&mut runner, MouseEventName::MouseMove, right);
+    mouse(&mut runner, MouseEventName::MouseDown, right);
+    assert_eq!(field_text(&runner), "100");
+    mouse(&mut runner, MouseEventName::MouseMove, strip.center());
+    let back = field_text(&runner).parse::<i64>().unwrap();
+    mouse(&mut runner, MouseEventName::MouseUp, strip.center());
+
+    assert!((45..=56).contains(&back), "{back}");
+}
