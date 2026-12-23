@@ -382,7 +382,7 @@ fn open_slider_is_a_compact_box_with_a_small_thumb() {
     assert_ne!(above, [240, 240, 240]);
 }
 
-// ▼の文字は、フォントサイズの入力欄の右の枠から2pxほど右にある。
+// ▼の文字は、フォントサイズの入力欄の右の枠から1pxほど右にある。
 #[test]
 fn slider_button_sits_close_to_the_field() {
     let dir = TempDir::new().unwrap();
