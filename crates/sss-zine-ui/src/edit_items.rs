@@ -1,5 +1,4 @@
 use freya::prelude::*;
-use freya_core::integration::{KeyboardEventName, PlatformEvent};
 use sss_zine_core::Event as ModelEvent;
 
 use crate::{MenuBar, random_number};
@@ -14,33 +13,6 @@ pub enum EditCommand {
 }
 
 impl EditCommand {
-    /// Returns the press and the release of the key of the item.
-    ///
-    /// The menu bar of the OS takes the key away from the window, and gives these events to
-    /// the window instead. The window then does what its own key does, in a field, in a text
-    /// object and on the sheet. `held` are the modifier keys that the artist holds down now.
-    /// The release has them, so the window does not take a key for held after a click on the
-    /// item.
-    pub fn key_events(self, held: Modifiers) -> [PlatformEvent; 2] {
-        let (letter, shift) = match self {
-            Self::Undo => ("z", Modifiers::empty()),
-            Self::Redo => ("Z", Modifiers::SHIFT),
-        };
-        [
-            (
-                KeyboardEventName::KeyDown,
-                Modifiers::ctrl_or_meta() | shift,
-            ),
-            (KeyboardEventName::KeyUp, held),
-        ]
-        .map(|(name, modifiers)| PlatformEvent::Keyboard {
-            name,
-            key: Key::Character(letter.to_owned()),
-            code: Code::KeyZ,
-            modifiers,
-        })
-    }
-
     pub(crate) fn event(self) -> ModelEvent {
         let random = random_number();
         match self {
@@ -68,30 +40,40 @@ impl EnabledEditItems {
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct EditItems {
-    on_sheet: State<EnabledEditItems>,
+    on_sheet: State<Option<EnabledEditItems>>,
     composed_in: State<Option<AccessibilityId>>,
 }
 
 impl EditItems {
     pub(crate) fn use_new(menu_bar: Option<MenuBar>) -> Self {
         let items = Self {
-            on_sheet: use_state(EnabledEditItems::default),
+            on_sheet: use_state(|| None),
             composed_in: use_state(|| None),
         };
         use_side_effect(move || {
             if let Some(menu_bar) = &menu_bar {
-                menu_bar.tell_edit_items(if has_field_focus() && !items.is_composing() {
-                    EnabledEditItems::ALL
-                } else {
-                    items.enabled()
-                });
+                menu_bar.tell_edit_items(items.enabled_in_the_menu_bar());
             }
         });
         items
     }
 
-    pub(crate) fn enabled(self) -> EnabledEditItems {
-        *self.on_sheet.read()
+    pub(crate) fn enabled_in_the_window(self) -> EnabledEditItems {
+        match *self.on_sheet.read() {
+            Some(items) if !has_field_focus() => items,
+            _ => EnabledEditItems::default(),
+        }
+    }
+
+    fn enabled_in_the_menu_bar(self) -> EnabledEditItems {
+        match *self.on_sheet.read() {
+            Some(_) if has_field_focus() => EnabledEditItems::ALL,
+            items => items.unwrap_or_default(),
+        }
+    }
+
+    pub(crate) fn are_stopped(self) -> bool {
+        self.on_sheet.peek().is_none()
     }
 
     pub(crate) fn on_ime_preedit(mut self, event: &ImePreeditEventData) {
@@ -108,9 +90,16 @@ impl EditItems {
         *self.composed_in.read() == Some(*window.focused_accessibility_id.read())
     }
 
-    pub(crate) fn use_follow(mut self, enabled: impl Fn() -> EnabledEditItems + 'static) {
-        use_side_effect(move || self.on_sheet.set_if_modified(enabled()));
-        use_drop(move || self.on_sheet.set_if_modified(EnabledEditItems::default()));
+    pub(crate) fn use_follow(mut self, on_sheet: impl Fn() -> Option<EnabledEditItems> + 'static) {
+        use_side_effect(move || {
+            let items = if self.is_composing() {
+                None
+            } else {
+                on_sheet()
+            };
+            self.on_sheet.set_if_modified(items);
+        });
+        use_drop(move || self.on_sheet.set_if_modified(None));
     }
 }
 

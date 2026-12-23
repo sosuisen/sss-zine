@@ -4,8 +4,7 @@
 //! go to the screen through [`MenuBar`].
 //!
 //! macOS gives the keys of the undo item and the redo item to the menu bar, not to the window.
-//! The two items give the key back to the window, whether the artist presses the key or clicks
-//! the item. The window alone decides what the key does.
+//! So a key and a click on the item do the same.
 //!
 //! The Dock, logging out, restarting and other apps ask the app to quit with the quit Apple
 //! event. The app takes it as the quit item of the menu bar, so the artist is asked about
@@ -15,9 +14,8 @@ use std::{cell::RefCell, sync::Arc};
 
 use freya::{
     prelude::*,
-    winit::{event_loop::EventLoop, platform::macos::EventLoopBuilderExtMacOS, window::WindowId},
+    winit::{event_loop::EventLoop, platform::macos::EventLoopBuilderExtMacOS},
 };
-use freya_winit::plugins::{FreyaPlugin, PluginEvent, PluginHandle};
 use muda::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu, accelerator::Accelerator};
 use objc2::{
     DefinedClass, MainThreadMarker, MainThreadOnly, class, define_class, msg_send,
@@ -34,8 +32,6 @@ const SAVE_KEY: &str = "CmdOrCtrl+S";
 const SETTINGS_KEY: &str = "CmdOrCtrl+Comma";
 const UNDO_KEY: &str = "CmdOrCtrl+Z";
 const REDO_KEY: &str = "Shift+CmdOrCtrl+Z";
-const SHIFT_FLAG: usize = 1 << 17;
-const COMMAND_FLAG: usize = 1 << 20;
 const CORE_EVENT_CLASS: u32 = u32::from_be_bytes(*b"aevt");
 const QUIT_APPLICATION: u32 = u32::from_be_bytes(*b"quit");
 const FILE_ITEMS: [MenuCommand; 4] = [
@@ -47,7 +43,6 @@ const FILE_ITEMS: [MenuCommand; 4] = [
 
 thread_local! {
     static ITEMS: RefCell<Option<Items>> = const { RefCell::new(None) };
-    static WINDOW: RefCell<Option<(PluginHandle, WindowId)>> = const { RefCell::new(None) };
     static QUIT_HANDLER: RefCell<Option<Retained<QuitHandler>>> = const { RefCell::new(None) };
 }
 
@@ -64,20 +59,6 @@ define_class!(
         }
     }
 );
-
-struct WindowKeys;
-
-impl FreyaPlugin for WindowKeys {
-    fn plugin_id(&self) -> &'static str {
-        "sss-zine-window-keys"
-    }
-
-    fn on_event(&mut self, event: &mut PluginEvent, handle: PluginHandle) {
-        if let PluginEvent::WindowCreated { window, .. } = event {
-            WINDOW.with_borrow_mut(|kept| *kept = Some((handle, window.id())));
-        }
-    }
-}
 
 struct Items {
     file: Submenu,
@@ -154,33 +135,10 @@ pub(crate) fn with_menu_bar(
         if let Some(command) = command_of(event.id.as_ref()) {
             menu_bar.press(command);
         } else if let Some(command) = edit_command_of(event.id.as_ref()) {
-            press_key_in_the_window(command);
+            menu_bar.press_edit(command);
         }
     })));
-    (
-        config.with_event_loop(event_loop).with_plugin(WindowKeys),
-        menu,
-    )
-}
-
-fn press_key_in_the_window(command: EditCommand) {
-    WINDOW.with_borrow(|window| {
-        if let Some((handle, id)) = window {
-            for event in command.key_events(held_modifiers()) {
-                handle.send_platform_event(event, *id);
-            }
-        }
-    });
-}
-
-fn held_modifiers() -> Modifiers {
-    // SAFETY: `modifierFlags` of the class `NSEvent` takes no arguments and returns an
-    // `NSUInteger`, which is a `usize`.
-    let flags: usize = unsafe { msg_send![class!(NSEvent), modifierFlags] };
-    let mut held = Modifiers::empty();
-    held.set(Modifiers::META, flags & COMMAND_FLAG != 0);
-    held.set(Modifiers::SHIFT, flags & SHIFT_FLAG != 0);
-    held
+    (config.with_event_loop(event_loop), menu)
 }
 
 fn menu(texts: &MenuTexts) -> (Menu, Items) {

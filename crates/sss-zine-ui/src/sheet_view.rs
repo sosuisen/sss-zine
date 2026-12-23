@@ -15,7 +15,7 @@ use crate::{
     drawing_menu::use_shape_menu_state,
     drawing_options::{DrawingOptionsDialog, DrawingOptionsPlace, DrawingTarget},
     dropdown::FocusHandOff,
-    edit_items::{EditItems, EnabledEditItems, has_field_focus},
+    edit_items::{EditItems, EnabledEditItems},
     eyedropper::Eyedropper,
     format_dialog::{
         FormatDialog, FormatFocuses, FormatPlace, SelectedFormat, SelectedText, TextTools,
@@ -929,9 +929,8 @@ impl SheetViewState {
         }
     }
 
-    fn enabled_edit_items(self) -> EnabledEditItems {
+    fn enabled_edit_items(self) -> Option<EnabledEditItems> {
         if self.modals.is_shown()
-            || has_field_focus()
             || self.is_dragging()
             || self.menus.is_list_open()
             || self.sliders.holds_focus()
@@ -939,13 +938,13 @@ impl SheetViewState {
             || self.color_panels.is_any_open()
             || self.editing.is_composing()
         {
-            return EnabledEditItems::default();
+            return None;
         }
         let store = self.store.read();
-        EnabledEditItems {
+        Some(EnabledEditItems {
             undo: store.model().can_undo(),
             redo: store.model().can_redo(),
-        }
+        })
     }
 
     fn is_dragging(self) -> bool {

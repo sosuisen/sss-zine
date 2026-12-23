@@ -159,8 +159,8 @@ impl MenuRow {
             Item::File(MenuCommand::SaveAs) => model.sheet().is_some(),
             Item::File(_) => true,
             Item::Edit(command) => match command {
-                EditCommand::Undo => self.edit_items.enabled().undo,
-                EditCommand::Redo => self.edit_items.enabled().redo,
+                EditCommand::Undo => self.edit_items.enabled_in_the_window().undo,
+                EditCommand::Redo => self.edit_items.enabled_in_the_window().redo,
             },
         }
     }

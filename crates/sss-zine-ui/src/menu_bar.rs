@@ -6,7 +6,10 @@ use futures_util::StreamExt;
 use sss_zine_core::Language;
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::{EnabledEditItems, FileDialogs, modal_dialogs::ModalDialogs, press_menu_item};
+use crate::{
+    EditCommand, EnabledEditItems, FileDialogs, edit_items::EditItems, field_leaving::FieldLeaving,
+    modal_dialogs::ModalDialogs, press_menu_item, send,
+};
 
 /// An item of the file menu, in the menu bar of the OS or in the window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,6 +54,8 @@ impl MenuCommand {
 pub struct MenuBar {
     sender: UnboundedSender<MenuCommand>,
     receiver: Arc<Mutex<Option<UnboundedReceiver<MenuCommand>>>>,
+    edit_sender: UnboundedSender<EditCommand>,
+    edit_receiver: Arc<Mutex<Option<UnboundedReceiver<EditCommand>>>>,
     language_listener: Arc<Mutex<Option<LanguageListener>>>,
     edit_items_listener: Arc<Mutex<Option<EditItemsListener>>>,
 }
@@ -62,9 +67,12 @@ impl MenuBar {
     /// Returns the menu bar.
     pub fn new() -> Self {
         let (sender, receiver) = unbounded();
+        let (edit_sender, edit_receiver) = unbounded();
         Self {
             sender,
             receiver: Arc::new(Mutex::new(Some(receiver))),
+            edit_sender,
+            edit_receiver: Arc::new(Mutex::new(Some(edit_receiver))),
             language_listener: Arc::new(Mutex::new(None)),
             edit_items_listener: Arc::new(Mutex::new(None)),
         }
@@ -73,6 +81,16 @@ impl MenuBar {
     /// Tells the screen that the artist chose `command` in the menu bar.
     pub fn press(&self, command: MenuCommand) {
         let _ = self.sender.unbounded_send(command);
+    }
+
+    /// Tells the screen that the artist chose `command` of the edit menu in the menu bar.
+    ///
+    /// The screen first takes the focus away from a field, so the value of the field is
+    /// settled. After that it does what the item of the edit menu of the window does.
+    /// While [`MenuBar::on_edit_items`] tells that no item can be chosen, the screen ignores
+    /// `command`.
+    pub fn press_edit(&self, command: EditCommand) {
+        let _ = self.edit_sender.unbounded_send(command);
     }
 
     /// Calls `listener` with the language of the screen, at the start and each time it changes.
@@ -99,14 +117,9 @@ impl MenuBar {
     /// Calls `listener` with the items of the edit menu that the artist can choose, at the start
     /// and each time they change.
     ///
-    /// While a field has the focus, both items can be chosen, because they work on the
-    /// characters of the field. During a composition in the field, neither can.
-    ///
-    /// The menu bar gives [`EditCommand::key_events`] to the window when the artist chooses an
-    /// item.
+    /// While a field has the focus, both items can be chosen, because the value of the field
+    /// may become a step when the field loses the focus.
     /// The screen calls `listener` on its own thread.
-    ///
-    /// [`EditCommand::key_events`]: crate::EditCommand::key_events
     pub fn on_edit_items(&self, listener: impl Fn(EnabledEditItems) + Send + 'static) {
         *self
             .edit_items_listener
@@ -126,11 +139,19 @@ impl MenuBar {
     }
 
     pub(crate) fn take_commands(&self) -> Option<UnboundedReceiver<MenuCommand>> {
-        self.receiver
-            .lock()
-            .expect("the receiver is only moved out, never panicked over")
-            .take()
+        taken(&self.receiver)
     }
+
+    fn take_edit_commands(&self) -> Option<UnboundedReceiver<EditCommand>> {
+        taken(&self.edit_receiver)
+    }
+}
+
+fn taken<T>(receiver: &Mutex<Option<UnboundedReceiver<T>>>) -> Option<UnboundedReceiver<T>> {
+    receiver
+        .lock()
+        .expect("the receiver is only moved out, never panicked over")
+        .take()
 }
 
 impl Default for MenuBar {
@@ -154,6 +175,10 @@ impl Screen {
         }
     }
 
+    fn press_edit(self, command: EditCommand) {
+        send(self.store, self.dispatcher, self.dialogs, command.event());
+    }
+
     fn ignores(self, command: MenuCommand) -> bool {
         let store = self.store.peek();
         let model = store.model();
@@ -163,14 +188,30 @@ impl Screen {
     }
 }
 
-pub(crate) fn use_menu_bar(menu_bar: Option<&MenuBar>, screen: Screen) {
+pub(crate) fn use_menu_bar(menu_bar: Option<&MenuBar>, screen: Screen, edit_items: EditItems) {
+    let Some(menu_bar) = menu_bar else {
+        return;
+    };
     use_hook(|| {
-        let Some(mut commands) = menu_bar.and_then(MenuBar::take_commands) else {
+        let Some(mut commands) = menu_bar.take_commands() else {
             return;
         };
         spawn(async move {
             while let Some(command) = commands.next().await {
                 screen.press(command);
+            }
+        });
+    });
+    FieldLeaving::use_for(|mut leaving| {
+        let Some(mut commands) = menu_bar.take_edit_commands() else {
+            return;
+        };
+        spawn(async move {
+            while let Some(command) = commands.next().await {
+                if !edit_items.are_stopped() {
+                    leaving.leave_field().await;
+                    screen.press_edit(command);
+                }
             }
         });
     });

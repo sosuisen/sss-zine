@@ -25,6 +25,7 @@ mod edit_items;
 mod edited_text;
 mod empty_view;
 mod eyedropper;
+mod field_leaving;
 mod file_dialogs;
 mod floating_dialog;
 mod focus_trap;
@@ -188,8 +189,8 @@ pub fn root(
         dialogs,
         modals,
     };
-    use_menu_bar(menu_bar.as_ref(), screen);
     let edit_items = EditItems::use_new(menu_bar.clone());
+    use_menu_bar(menu_bar.as_ref(), screen, edit_items);
     let size_dialog = (*creating.read()).then_some(SheetSizeDialog {
         store,
         dispatcher,
