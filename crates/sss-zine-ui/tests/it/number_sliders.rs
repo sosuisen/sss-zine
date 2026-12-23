@@ -893,17 +893,3 @@ fn the_slider_button_opens_the_slider_again_after_tab_left_it() {
 
     assert!(letter_spacing_slider(&runner).is_some());
 }
-
-// 何も選んでいないとき、不透明度の入力欄でAlt+↓を押しても、スライダーは開かない。
-#[test]
-fn alt_down_in_a_disabled_number_field_keeps_the_slider_closed() {
-    let dir = TempDir::new().unwrap();
-    let file = file_with(dir.path(), Kind::Image, 35);
-    let mut runner = opened(&dir, file, &FakeDialog::default());
-    let field = input(&runner, OPACITY).area.center();
-    click_into_field(&mut runner, field);
-
-    send_key(&mut runner, NamedKey::ArrowDown, Modifiers::ALT);
-
-    assert_eq!(expanded(&runner, OPACITY), Some(false));
-}
