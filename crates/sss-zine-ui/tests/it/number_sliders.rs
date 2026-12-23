@@ -23,6 +23,7 @@ const LINE_HEIGHT: &str = "行の高さ";
 const OPACITY: &str = "不透明度";
 const ANGLE: &str = "角度";
 const FONT_SIZE: &str = "フォントサイズ";
+const WINDOW: (f32, f32) = (1024., 768.);
 const DISABLED_TEXT: u8 = 120;
 const ENABLED_BUTTON: u8 = 170;
 const FORMAT_TITLE: &str = "文字の書式";
@@ -49,6 +50,14 @@ pub(super) fn open_slider(runner: &mut TestingRunner, name: &str) {
     let button = slider_button(runner, name)
         .unwrap_or_else(|| panic!("missing the slider button of {name}"));
     click(runner, button.center());
+}
+
+fn slider_step(runner: &TestingRunner, name: &str) -> Option<f64> {
+    runner.find(|_, element| {
+        let builder = &element.accessibility().builder;
+        (builder.role() == AccessibilityRole::Slider && builder.label() == Some(name))
+            .then(|| builder.numeric_value_step())?
+    })
 }
 
 pub(super) fn slider_values(runner: &TestingRunner, name: &str) -> Option<(f64, f64, f64)> {
@@ -163,15 +172,16 @@ fn angle_slider_runs_from_minus_180_to_180_in_whole_degrees() {
     assert_eq!(input(&runner, ANGLE).text, "180");
 }
 
-// 描画オプションのintegerとfloatの欄には、プラグインの範囲のスライダーがある。POINTSは3から20まで、Ratioは0.1から1までで、端を押すと、その端の値になる。範囲のないSeedの欄には、スライダーがない。
+// 描画オプションのintegerとfloatの欄には、プラグインの範囲のスライダーがある。POINTSは3から20まで1ずつ、幅が1に満たないRatioは0.1から1まで0.01ずつ動き、端を押すと、その端の値になる。範囲のないSeedの欄には、スライダーがない。
 #[test]
-fn drawing_option_sliders_run_over_the_ranges_of_the_plugin() {
+fn drawing_option_sliders_run_over_the_ranges_of_the_plugin_in_their_steps() {
     let dir = TempDir::new().unwrap();
     let mut runner = with_drawing(&dir);
 
     reveal(&mut runner, "POINTS");
     open_slider(&mut runner, "POINTS");
     assert_eq!(slider_values(&runner, "POINTS"), Some((5., 3., 20.)));
+    assert_eq!(slider_step(&runner, "POINTS"), Some(1.));
     press_slider_end(&mut runner, "POINTS", true);
     assert_eq!(input(&runner, "POINTS").text, "20");
     open_slider(&mut runner, "POINTS");
@@ -179,6 +189,7 @@ fn drawing_option_sliders_run_over_the_ranges_of_the_plugin() {
     reveal(&mut runner, "Ratio");
     open_slider(&mut runner, "Ratio");
     assert_eq!(slider_values(&runner, "Ratio"), Some((0.4, 0.1, 1.)));
+    assert_eq!(slider_step(&runner, "Ratio"), Some(0.01));
     press_slider_end(&mut runner, "Ratio", false);
     assert_eq!(input(&runner, "Ratio").text, "0.1");
     open_slider(&mut runner, "Ratio");
@@ -194,14 +205,17 @@ fn fill_color_at(runner: &mut TestingRunner, name: &str, share: f32) -> [u8; 3] 
     painted_color(runner, (x, strip.center().1))
 }
 
-// スライダーのバーは、左の端からつまみまでが青く塗られる。範囲が0から始まらない欄でも同じで、-50%から200%の文字の間隔が0%なら左から2割、3から20のPOINTSが5なら左から約1割2分が青い。
+// スライダーのバーは、左の端からつまみまでが青く塗られる。範囲が0から始まらない欄でも同じで、-50%から200%の文字の間隔が0%なら左から2割、3から20のPOINTSが5なら左から約1割2分が青い。灰色は、バーの右の端までで、その先には塗られない。
 #[test]
-fn slider_bar_is_blue_from_its_left_end_to_the_thumb() {
+fn slider_bar_is_blue_up_to_the_thumb_and_grey_up_to_its_right_end() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir, &FakeDialog::default());
     open_slider(&mut runner, LETTER_SPACING);
     let spacing = [0.1, 0.3].map(|share| fill_color_at(&mut runner, LETTER_SPACING, share));
     assert_eq!(spacing, [BLUE, GREY], "{LETTER_SPACING}");
+    let strip = node_area(&runner, AccessibilityRole::Slider, LETTER_SPACING).expect("strip");
+    let past_the_end = painted_color(&mut runner, (strip.right() - 3., strip.center().1));
+    assert_ne!(past_the_end, GREY, "{LETTER_SPACING}");
 
     let dir = TempDir::new().unwrap();
     let mut runner = with_drawing(&dir);
@@ -247,29 +261,35 @@ fn slider_box_near_the_right_edge_stays_inside_the_window() {
     }
 }
 
-// フォントサイズの欄がウィンドウの下の端の近くにあるときは、開いたスライダーの箱は、欄の上に出て、ウィンドウの中に収まる。
-#[test]
-fn slider_box_near_the_bottom_opens_above_its_field() {
+fn font_size_box_with_the_field_at(space_below: f32) -> (Area, Area) {
     let dir = TempDir::new().unwrap();
-    let window = (1024., 768.);
     let mut runner = show_with_text(&dir, &FakeDialog::default());
     let title = label_area(&runner, |text| text == FORMAT_TITLE).expect("missing the title");
     let field = font_size_fields(&runner)[0].area;
-    drag(
-        &mut runner,
-        title.center(),
-        (0., window.1 - 8. - field.bottom()),
-        true,
-    );
+    let by = WINDOW.1 - space_below - field.bottom();
+    drag(&mut runner, title.center(), (0., by), true);
     let field = font_size_fields(&runner)[0].area;
-    assert!(field.bottom() > window.1 - 20., "{field:?}");
+    assert!(
+        (WINDOW.1 - field.bottom() - space_below).abs() < 1.,
+        "{field:?}"
+    );
 
     open_slider(&mut runner, FONT_SIZE);
 
     let area = slider_box(&runner, FONT_SIZE);
-    assert_inside(window, area);
-    assert!(area.bottom() <= field.top, "{area:?} {field:?}");
-    assert!(field.top - area.bottom() < 6., "{area:?} {field:?}");
+    assert_inside(WINDOW, area);
+    (area, field)
+}
+
+// フォントサイズの欄の下に、箱とウィンドウの端との4pxのすき間が入るときは、箱は欄の下に開く。入らないときは、箱は欄の上に、欄から2px以上離れて開く。
+#[test]
+fn slider_box_opens_above_its_field_only_when_it_does_not_fit_below() {
+    let (area, field) = font_size_box_with_the_field_at(30.);
+    assert!(area.top > field.bottom(), "{area:?} {field:?}");
+
+    let (area, field) = font_size_box_with_the_field_at(24.);
+    let gap = field.top - area.bottom();
+    assert!((2. ..6.).contains(&gap), "{area:?} {field:?}");
 }
 
 fn brightest_in(runner: &mut TestingRunner, area: Area) -> u8 {
