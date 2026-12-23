@@ -1641,3 +1641,34 @@ fn pressing_the_menu_after_the_scrollbar_thumb_is_dragged_closes_the_list() {
 
     assert!(!is_list_open(&runner));
 }
+
+// スクロールバーの出ているフォントの一覧で、つまみの見える部分の左の、透明な所（一覧の右の端から15px）を押して、一覧の下の外までドラッグして離し、マウスを動かしても、一覧は開いたままで、↓を押すと「既定のフォント」の行に移る。
+#[test]
+fn thumb_dragged_from_its_clear_left_edge_leaves_the_list_open_and_the_keys_working() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet_with_fonts_in(dir.path(), (1024., 768.), thirty_fonts());
+    add_sample_text(&mut runner);
+    open_menu(&mut runner);
+    settle(&mut runner);
+    let list = box_area(&runner);
+    let from = (f64::from(list.right() - 15.), f64::from(list.top + 6.));
+    let below = (from.0, f64::from(list.bottom() + 40.));
+    runner.move_cursor(from);
+    settle(&mut runner);
+    runner.press_cursor(from);
+    runner.move_cursor(below);
+    runner.release_cursor(below);
+    settle(&mut runner);
+
+    runner.move_cursor((below.0, below.1 + 10.));
+    settle(&mut runner);
+    assert!(is_list_open(&runner));
+    press_down(&mut runner, 1);
+    settle(&mut runner);
+
+    assert!(keyboard::is_focused_on(
+        &mut runner,
+        AccessibilityRole::ListBoxOption,
+        DEFAULT_FONT
+    ));
+}
