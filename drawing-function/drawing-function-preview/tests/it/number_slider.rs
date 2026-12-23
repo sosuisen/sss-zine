@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use freya::prelude::*;
 use freya_testing::prelude::*;
 
@@ -82,4 +84,23 @@ fn one_tab_goes_from_a_number_field_to_the_next_field() {
     runner.sync_and_update();
 
     assert_eq!(focused_area(&mut runner), Some(entry(&runner, "倍率").area));
+}
+
+// 倍率の入力欄でAlt+↓を押すと、スライダーが開き、フォーカスがスライダーに移る。
+#[test]
+fn alt_down_in_a_number_field_opens_its_slider_with_the_focus() {
+    let mut runner = show();
+    let at = entry(&runner, "倍率").area.center();
+    click(&mut runner, at);
+
+    runner.send_event(PlatformEvent::Keyboard {
+        name: KeyboardEventName::KeyDown,
+        key: Key::Named(NamedKey::ArrowDown),
+        code: Code::ArrowDown,
+        modifiers: Modifiers::ALT,
+    });
+    runner.poll(Duration::from_millis(10), Duration::from_millis(300));
+
+    let strip = slider(&runner, "倍率").expect("the slider did not open");
+    assert_eq!(focused_area(&mut runner), Some(strip));
 }
