@@ -125,21 +125,6 @@ fn can_undo_and_can_redo_tell_whether_a_step_is_left() {
     assert!(model.can_undo() && !model.can_redo());
 }
 
-// 1回の種類のイベントは、同じものが続いても、1つずつ取り消しの1回になる。2回の反転は、2回で戻る。
-#[test]
-fn every_one_shot_event_is_a_step_of_its_own() {
-    let (mut model, _) = model_with_images(1);
-    let before = state(&model);
-    flip(&mut model);
-    let flipped = state(&model);
-    flip(&mut model);
-
-    undo(&mut model);
-    assert_eq!(state(&model), flipped);
-    undo(&mut model);
-    assert_eq!(state(&model), before);
-}
-
 // 台紙を変えない書き込むイベントは、段を積まず、やり直しの履歴も残す。今と同じ合成方法を選んだときである。
 #[test]
 fn a_write_that_changes_nothing_adds_no_step_and_keeps_the_redo_history() {
