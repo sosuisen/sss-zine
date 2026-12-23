@@ -277,6 +277,13 @@ pub enum Event {
     ///
     /// The object leaves the sheet. The other objects keep their stacking order.
     ObjectDeleted(ObjectId),
+    /// The artist pressed the delete key while no field took it.
+    ///
+    /// The selected object leaves the sheet, as at [`Event::ObjectDeleted`].
+    /// Without a selection, nothing happens. Nothing happens either while the caret of the
+    /// selected text shows, because the key then deletes characters; see
+    /// [`Model::shows_text_caret`](crate::Model::shows_text_caret).
+    DeletePressed,
     /// The artist pressed the eye button of an object in the object panel.
     ///
     /// The object is shown or hidden. A hidden object is not drawn on the sheet, in the
@@ -663,6 +670,11 @@ pub enum ImageSelectedEvent {
 /// These events can be sent only while a text is selected.
 #[derive(Debug, Clone, PartialEq)]
 pub enum TextSelectedEvent {
+    /// The artist pressed the inside, the frame or a handle of the text on the sheet.
+    ///
+    /// The caret shows again when a click in the object panel hid it; see
+    /// [`Model::shows_text_caret`](crate::Model::shows_text_caret). Nothing else changes.
+    Pressed,
     /// The text of the selected text object changed.
     ///
     /// The event has the whole new text, with the characters that the input method has

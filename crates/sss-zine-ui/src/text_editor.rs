@@ -58,6 +58,9 @@ pub(crate) fn use_text_editing(store: State<Store>, dispatcher: State<Dispatcher
             edited.set_if_modified(None);
         }
     }
+    if !editing.shows_caret() {
+        editing.drop_composing();
+    }
     editing
 }
 
@@ -84,6 +87,17 @@ impl TextEditing {
         edited.set_if_modified(Some(id));
     }
 
+    fn drop_composing(&self) {
+        let mut editable = self.editable;
+        if editable.editor().peek().has_preedit() {
+            editable.editor_mut().write().clear_preedit();
+        }
+    }
+
+    fn shows_caret(&self) -> bool {
+        self.store.peek().model().shows_text_caret()
+    }
+
     fn follows(&self, id: ObjectId) -> bool {
         match selected_text(&self.store.peek()) {
             Some((selected, text)) if selected == id => {
@@ -102,7 +116,7 @@ impl TextEditing {
         let Some(key) = editor_key(event) else {
             return;
         };
-        if !self.follows(id) {
+        if !self.shows_caret() || !self.follows(id) {
             return;
         }
         let mut editable = self.editable;
@@ -302,6 +316,9 @@ impl TextEditing {
     }
 
     fn on_ime_preedit(&self, event: &ImePreeditEventData) {
+        if !self.shows_caret() {
+            return;
+        }
         self.forget_line_place();
         let mut focused_clause = self.focused_clause;
         focused_clause.set_if_modified(event.cursor.and_then(|ends| utf16_ends(&event.text, ends)));
@@ -350,9 +367,12 @@ pub(crate) fn selected_text_view(
     let composing_start = before.encode_utf16().count();
     let caret = editing.caret();
     let focused_clause = *editing.focused_clause.read();
+    let shows_caret = editing.shows_caret();
     let marks = Marks {
-        caret: Some(caret),
-        selection: editor.get_visible_selection(EditorLine::SingleParagraph),
+        caret: shows_caret.then_some(caret),
+        selection: editor
+            .get_visible_selection(EditorLine::SingleParagraph)
+            .filter(|_| shows_caret),
         composing: editor.has_preedit().then(|| {
             (
                 composing_start,
@@ -375,7 +395,7 @@ pub(crate) fn selected_text_view(
         .width(Size::px(1.))
         .height(Size::px(height))
         .a11y_id(focus)
-        .a11y_focusable(true)
+        .a11y_focusable(shows_caret)
         .a11y_role(AccessibilityRole::MultilineTextInput)
         .on_key_down(move |event: Event<KeyboardEventData>| editing.on_key_down(id, &event))
         .on_global_key_up(move |event: Event<KeyboardEventData>| editing.on_key_up(&event))

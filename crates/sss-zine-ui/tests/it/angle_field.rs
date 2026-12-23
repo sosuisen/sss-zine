@@ -8,7 +8,7 @@ use super::format_spacing::{input, replace};
 use super::object_opacity::{KINDS, Kind, LOWER, UPPER, assert_near_color, file_with_look, opened};
 use super::opacity_field::line_texts;
 use super::saving::FakeDialog;
-use super::selection::click_item;
+use super::selection::{click_item, show_caret};
 use super::sheet_view::{area_of, assert_near, painted_color, sheet_area};
 use super::waiting::settle;
 
@@ -249,6 +249,7 @@ fn typing_in_the_angle_field_does_not_change_the_selected_text() {
     let dir = TempDir::new().unwrap();
     let mut runner = opened_with(&dir, Kind::Text, "0");
     click_item(&mut runner, 0);
+    show_caret(&mut runner);
 
     replace(&mut runner, ANGLE, "40");
 

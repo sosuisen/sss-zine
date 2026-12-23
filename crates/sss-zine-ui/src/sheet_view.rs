@@ -1,4 +1,4 @@
-use color_picker::ColorFocuses;
+use color_picker::{ColorFocuses, OpenColorPanels};
 use freya::{i18n::t, prelude::*};
 use sss_zine_core::{
     DrawingSelectedEvent, Event as ModelEvent, ImageSelectedEvent, Model, ObjectGeometry,
@@ -105,6 +105,8 @@ impl Component for SheetView {
             editing,
             eyedropper: self.eyedropper.provide(),
             menus: use_consume::<OpenMenus>(),
+            color_panels: OpenColorPanels::provide(),
+            options: self.options,
         };
 
         rect()
@@ -119,9 +121,7 @@ impl Component for SheetView {
             .on_global_pointer_move(move |event: Event<PointerEventData>| {
                 view.on_pointer_move(&event);
             })
-            .on_global_pointer_up(move |event: Event<PointerEventData>| {
-                view.on_pointer_up(&event);
-            })
+            .on_global_pointer_up(move |event: Event<PointerEventData>| view.on_pointer_up(&event))
             .map(Some(view), with_global_keys_and_hover)
             .maybe_child(self.has_file_menu.then_some(FileMenu {
                 store,
@@ -307,12 +307,12 @@ fn use_selected_text_focus(
     (text_tools, panel): (TextTools, PanelState),
     is_dialog_shown: bool,
 ) {
-    let text_focus = match store.read().model().selection() {
-        Selection::TextSelected(id) => Some(text_focuses.of(id)),
-        Selection::NoSelection | Selection::ImageSelected(_) | Selection::DrawingSelected(_) => {
-            None
-        }
-    };
+    let store_ref = store.read();
+    let model = store_ref.model();
+    let text_focus = model
+        .selected_object()
+        .filter(|_| model.shows_text_caret())
+        .map(|text| text_focuses.of(text.id()));
     let is_text_focused = text_focus.is_some_and(|text_focus| text_focus.is_focused());
     let hand_off = use_consume::<FocusHandOff>();
     let is_tool_focused = text_tools.font_size_focus.is_focused()
@@ -407,6 +407,8 @@ struct SheetViewState {
     editing: TextEditing,
     eyedropper: Eyedropper,
     menus: OpenMenus,
+    color_panels: OpenColorPanels,
+    options: ObjectOptions,
 }
 
 #[derive(Clone, Copy)]
@@ -497,10 +499,7 @@ impl SheetViewState {
             y: point.1,
             random: random_number(),
         });
-        let store_ref = self.store.peek();
-        if let Some(object) = store_ref.model().selected_object() {
-            self.start_press(object, (point, location_of(event)), object.is_visible());
-        }
+        self.start_press(point, location_of(event), Object::is_visible);
     }
 
     fn place_caret(self, point: (f32, f32)) {
@@ -514,26 +513,28 @@ impl SheetViewState {
         }
     }
 
-    fn press_selected_text(mut self, point: (f32, f32)) -> bool {
-        let store_ref = self.store.peek();
-        let model_ref = store_ref.model();
-        let Some(object) = model_ref.selected_object() else {
+    fn press_selected_text(self, point: (f32, f32)) -> bool {
+        let Some((id, location)) = self.place_in_selected_text(point) else {
             return false;
         };
-        match (object, model_ref.scale()) {
-            (Object::Text(text), Some(scale)) if object.is_visible() => {
-                let location = text_location(object, point, scale);
-                let height = text_area_height(object, self.editing.shown_height(text.id()), scale);
-                let is_inside = (0. ..object.width() as f32 * scale).contains(&location.0)
-                    && (0. ..height).contains(&location.1);
-                if is_inside {
-                    self.editing.press(text.id(), location);
-                    self.drag.set(Some(Drag::Select));
-                }
-                is_inside
-            }
-            _ => false,
-        }
+        self.start_drag(Drag::Select);
+        self.editing.press(id, location);
+        true
+    }
+
+    fn place_in_selected_text(self, point: (f32, f32)) -> Option<(ObjectId, (f32, f32))> {
+        let store_ref = self.store.peek();
+        let model_ref = store_ref.model();
+        let object = model_ref
+            .selected_object()
+            .filter(|object| object.is_visible())?;
+        let id = object.as_text()?.id();
+        let scale = model_ref.scale()?;
+        let location = text_location(object, point, scale);
+        let height = text_area_height(object, self.editing.shown_height(id), scale);
+        let is_inside = (0. ..object.width() as f32 * scale).contains(&location.0)
+            && (0. ..height).contains(&location.1);
+        is_inside.then_some((id, location))
     }
 
     fn on_backdrop_down(mut self, event: &Event<PointerEventData>) {
@@ -552,29 +553,49 @@ impl SheetViewState {
         let Some(point) = self.pointer_on_sheet(event) else {
             return false;
         };
-        let store_ref = self.store.peek();
-        let pressed = store_ref
+        let is_inside = self
+            .store
+            .peek()
             .model()
             .selected_object()
-            .filter(|object| object.contains(point));
-        if let Some(object) = pressed {
-            self.start_press(object, (point, location_of(event)), false);
+            .is_some_and(|object| object.contains(point));
+        if is_inside {
+            self.start_press(point, location_of(event), |_| false);
         }
-        pressed.is_some()
+        is_inside
     }
 
     fn start_press(
-        mut self,
-        object: &Object,
-        (point, on_screen): ((f32, f32), (f32, f32)),
-        places_caret: bool,
+        self,
+        point: (f32, f32),
+        on_screen: (f32, f32),
+        places_caret: impl Fn(&Object) -> bool,
     ) {
-        self.drag.set(Some(Drag::Pressed {
-            offset: grab_offset(object, point),
-            at: point,
-            on_screen,
-            places_caret,
-        }));
+        let drag = self
+            .store
+            .peek()
+            .model()
+            .selected_object()
+            .map(|object| Drag::Pressed {
+                offset: grab_offset(object, point),
+                at: point,
+                on_screen,
+                places_caret: places_caret(object),
+            });
+        if let Some(drag) = drag {
+            self.start_drag(drag);
+        }
+    }
+
+    fn start_drag(mut self, drag: Drag) {
+        self.drag.set(Some(drag));
+        if let Some(mut text) = self
+            .dispatcher
+            .peek()
+            .selected_text(&mut self.store.write())
+        {
+            text.dispatch(TextSelectedEvent::Pressed);
+        }
     }
 
     fn on_grab_down(self, event: &Event<PointerEventData>) {
@@ -584,12 +605,8 @@ impl SheetViewState {
         let Some(point) = self.pointer_on_sheet(event) else {
             return;
         };
-        let store_ref = self.store.peek();
-        let Some(object) = store_ref.model().selected_object() else {
-            return;
-        };
         event.stop_propagation();
-        self.start_press(object, (point, location_of(event)), false);
+        self.start_press(point, location_of(event), |_| false);
     }
 
     fn on_pan_down(mut self, event: &Event<PointerEventData>) {
@@ -738,50 +755,55 @@ impl SheetViewState {
             });
     }
 
-    fn on_handle_down(mut self, handle: ResizeHandle, event: &Event<PointerEventData>) {
+    fn on_handle_down(self, handle: ResizeHandle, event: &Event<PointerEventData>) {
         if !event.is_primary() {
             return;
         }
         let Some(point) = self.pointer_on_sheet(event) else {
             return;
         };
-        let store_ref = self.store.peek();
-        let Some(object) = store_ref.model().selected_object() else {
-            return;
-        };
-        let at = object.turned(object.handle_point(handle));
-        event.stop_propagation();
-        self.drag.set(Some(Drag::Resize {
-            handle,
-            offset: (point.0 - at.0, point.1 - at.1),
-            ratio: (object.width(), object.height()),
-            fixed: object.fixed_point(handle),
-        }));
+        let drag = self.store.peek().model().selected_object().map(|object| {
+            let at = object.turned(object.handle_point(handle));
+            Drag::Resize {
+                handle,
+                offset: (point.0 - at.0, point.1 - at.1),
+                ratio: (object.width(), object.height()),
+                fixed: object.fixed_point(handle),
+            }
+        });
+        if let Some(drag) = drag {
+            event.stop_propagation();
+            self.start_drag(drag);
+        }
     }
 
-    fn on_rotate_down(mut self, event: &Event<PointerEventData>) {
+    fn on_rotate_down(self, event: &Event<PointerEventData>) {
         if !event.is_primary() {
             return;
         }
         let Some(point) = self.pointer_on_sheet(event) else {
             return;
         };
-        let store_ref = self.store.peek();
-        let Some(object) = store_ref.model().selected_object() else {
-            return;
-        };
-        let Some(direction) = object.direction_of(point) else {
-            return;
-        };
-        event.stop_propagation();
-        self.drag.set(Some(Drag::Rotate {
-            offset: direction - object.rotation().degrees(),
-        }));
+        let drag = self
+            .store
+            .peek()
+            .model()
+            .selected_object()
+            .and_then(|object| {
+                Some(Drag::Rotate {
+                    offset: object.direction_of(point)? - object.rotation().degrees(),
+                })
+            });
+        if let Some(drag) = drag {
+            event.stop_propagation();
+            self.start_drag(drag);
+        }
     }
 
     fn on_pointer_up(mut self, event: &Event<PointerEventData>) {
         if event.is_primary() {
             self.moves.scrolling.on_pointer_up();
+            self.options.release();
             self.moves.pan_from.set_if_modified(None);
             match *self.drag.peek() {
                 Some(Drag::Select) => self.editing.release(),
@@ -838,12 +860,30 @@ impl SheetViewState {
                 .is_space_held
                 .set_if_modified(!self.is_shown_text_selected());
         }
-        if self.moves.is_modal || !is_held {
+        if self.moves.is_modal {
+            return;
+        }
+        if is_delete_key(event) && !self.is_busy() {
+            self.send(ModelEvent::DeletePressed);
+        }
+        if !is_held {
             return;
         }
         if let Some(zoom) = zoom_of(&event.key) {
             self.send(ModelEvent::Zoomed { zoom, anchor: None });
         }
+    }
+
+    fn is_dragging(self) -> bool {
+        self.drag.peek().is_some()
+            || self.panel_drag.peek().is_some()
+            || self.moves.pan_from.peek().is_some()
+            || self.moves.scrolling.thumb_drag.peek().is_some()
+            || self.options.grabbed().is_some()
+    }
+
+    fn is_busy(self) -> bool {
+        self.is_dragging() || self.menus.is_any_open() || self.color_panels.is_any_open()
     }
 
     fn is_drawing_selected(self) -> bool {
@@ -938,6 +978,12 @@ fn is_shortcut_key(key: &Key) -> bool {
         _ => return false,
     };
     modifier == Modifiers::ctrl_or_meta()
+}
+
+fn is_delete_key(event: &KeyboardEventData) -> bool {
+    let is_key = event.key == Key::Named(NamedKey::Delete)
+        || (cfg!(target_os = "macos") && event.key == Key::Named(NamedKey::Backspace));
+    is_key && event.modifiers.is_empty()
 }
 
 fn zoom_of(key: &Key) -> Option<Zoom> {
