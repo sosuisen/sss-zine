@@ -204,6 +204,7 @@ UIを直すときに、知っておく。
 | 知りたいこと | 読む所 |
 | --- | --- |
 | アプリができること | [機能](features.md) |
+| 描画関数のプレビューができること | [プレビューの機能](features-preview.md) |
 | どの状態で、どのイベントを送ってよいか | [状態とイベント](state.md) |
 | 状態と、イベントの型 | 状態は`crates/sss-zine-core/src/model.rs`と`crates/sss-zine-document/src/sheet.rs`、イベントは`crates/sss-zine-core/src/event.rs` |
 | イベントごとの動き | `crates/sss-zine-core/tests/it/`のテスト |
