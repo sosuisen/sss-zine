@@ -7,7 +7,10 @@ use sss_zine_document::{LetterSpacing, LineHeight, ObjectId};
 use number_slider::SliderRange;
 
 use crate::{
-    fields::number_field, language::slider_button_name, step_end::StepEnd, text_target::TextTarget,
+    fields::{number_field, with_unit},
+    language::slider_button_name,
+    step_end::StepEnd,
+    text_target::TextTarget,
     theme::input_colors,
 };
 
@@ -151,8 +154,7 @@ impl Component for SpacingField {
             .a11y_role(AccessibilityRole::Group)
             .a11y_alt(self.name.clone())
             .child(label().text(self.name.clone()))
-            .child(field)
-            .child(label().text("%"))
+            .child(with_unit(field, "%"))
             .child(label().text(kind.range()))
     }
 }

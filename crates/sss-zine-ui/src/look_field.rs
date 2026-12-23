@@ -7,7 +7,7 @@ use sss_zine_document::{Object, ObjectId, Opacity, Rotation};
 use number_slider::SliderRange;
 
 use crate::{
-    fields::number_field,
+    fields::{number_field, with_unit},
     language::slider_button_name,
     sample_width::{FIELD_SIDE_PADDING, hidden_label, widest_sample_space},
     size_field::{Typed, field_key_cancelling_on_escape, small_input_layout, take_typed},
@@ -159,11 +159,7 @@ impl Component for LookField {
             }
             field.set(text);
         });
-        let (layout, spacing) = if value.is_in_toolbar() {
-            (Some(small_input_layout()), 4.)
-        } else {
-            (None, 8.)
-        };
+        let layout = value.is_in_toolbar().then(small_input_layout);
 
         let field = number_field(
             setter,
@@ -193,17 +189,13 @@ impl Component for LookField {
         .enabled(is_selected)
         .blocked(self.is_modal);
 
-        rect()
-            .horizontal()
-            .spacing(spacing)
-            .cross_align(Alignment::Center)
-            .a11y_role(AccessibilityRole::Group)
-            .a11y_alt(value.name())
-            .child(
-                rect()
-                    .child(widest_sample_space(width, FIELD_SIDE_PADDING, samples))
-                    .child(field),
-            )
-            .child(label().text(value.unit()))
+        with_unit(
+            rect()
+                .child(widest_sample_space(width, FIELD_SIDE_PADDING, samples))
+                .child(field),
+            value.unit(),
+        )
+        .a11y_role(AccessibilityRole::Group)
+        .a11y_alt(value.name())
     }
 }
