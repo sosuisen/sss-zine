@@ -41,7 +41,7 @@ pub(super) fn redo(runner: &mut TestingRunner) {
     key(runner, "Z", SHORTCUT_KEY | Modifiers::SHIFT);
 }
 
-fn image_selected(dir: &TempDir, dialog: &FakeDialog) -> TestingRunner {
+pub(super) fn image_selected(dir: &TempDir, dialog: &FakeDialog) -> TestingRunner {
     let file = file_with_look(dir.path(), Kind::Image, r#""opacity": 100"#);
     let mut runner = opened(dir, file, dialog);
     click_item(&mut runner, 0);
@@ -394,7 +394,7 @@ fn check_undo_and_redo_wait(runner: &mut TestingRunner, frame: Area) {
     assert_frame(runner, frame);
 }
 
-fn moved_twice_and_undone(runner: &mut TestingRunner) -> [Area; 3] {
+pub(super) fn moved_twice_and_undone(runner: &mut TestingRunner) -> [Area; 3] {
     let first = frame_areas(runner)[0];
     move_by(runner, (30., 20.));
     let second = frame_areas(runner)[0];
