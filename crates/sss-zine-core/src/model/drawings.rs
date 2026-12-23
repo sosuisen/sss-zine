@@ -91,9 +91,6 @@ impl Model {
     }
 
     pub(super) fn writing_of_returned_draw(&self) -> Writing {
-        if self.dropped_draws > 0 {
-            return Writing::Nothing;
-        }
         match self.pending_call {
             Some(PendingCall::PanelDraw { .. }) => Writing::Answer,
             Some(PendingCall::AddFramedDraw { .. }) => Writing::Once,
