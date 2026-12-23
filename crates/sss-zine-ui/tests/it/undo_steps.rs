@@ -119,6 +119,50 @@ fn visit_to_a_field_without_a_change_does_not_end_the_typing() {
     }
 }
 
+// 文字を打っている途中で、不透明度のスライダーの右の端を押しても、値が100のまま変わらなければ、打った文字のまとまりは切れない。
+#[test]
+fn press_on_a_slider_without_a_change_does_not_end_the_typing() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    press_choice(&mut runner, "影");
+    let inside = text_areas(&runner)[0].center();
+    click(&mut runner, inside);
+    type_characters(&mut runner, "a");
+    open_slider(&mut runner, "不透明度");
+    press_slider_end(&mut runner, "不透明度", true);
+    open_slider(&mut runner, "不透明度");
+    assert_eq!(input(&runner, "不透明度").text, "100");
+    click(&mut runner, inside);
+    type_characters(&mut runner, "b");
+    assert_eq!(shown_texts(&runner)[0].characters, "テキストab");
+
+    undo(&mut runner);
+
+    assert_eq!(shown_texts(&runner)[0].characters, "テキスト");
+}
+
+// 行の高さが「自動」のとき、スライダーの100%の所を押すと、つまみは動かないが、100%に決まるので、取り消しの1回になる。
+#[test]
+fn press_that_fixes_the_automatic_line_height_is_a_step() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    let name = "行の高さ";
+    open_slider(&mut runner, name);
+    let bar = |runner: &TestingRunner, share| place_on_slider(runner, name, share).0;
+    let (left, right) = (bar(&runner, 0.), bar(&runner, 1.));
+    let share = (10. + 0.2 * (right - left - 20.)) / (right - left);
+    press_slider_at(&mut runner, name, share);
+    assert_eq!(input(&runner, name).text, "100");
+    press_slider_end(&mut runner, name, true);
+    assert_eq!(input(&runner, name).text, "300");
+    open_slider(&mut runner, name);
+
+    undo(&mut runner);
+    assert_eq!(input(&runner, name).text, "100");
+    undo(&mut runner);
+    assert_eq!(input(&runner, name).text, "自動");
+}
+
 // 文字を打っている途中で、台紙の設定を開き、背景色のコードの欄に入って、何も変えずに閉じても、打った文字のまとまりは切れない。
 #[test]
 fn visit_to_the_settings_without_a_change_does_not_end_the_typing() {
@@ -472,6 +516,34 @@ fn each_choice_of_the_background_color_is_a_step() {
     for expected in [dragged[0], [0, 255, 0], [255, 0, 0], [255, 255, 255]] {
         undo(&mut runner);
         assert_eq!(corner(&mut runner), expected);
+    }
+}
+
+// 台紙の設定のダイアログで、パネルで色を変え、コードの欄で元の白に戻し、またパネルで色を変えて閉じる。取り消しは、1つずつ戻るので、1回目で白になる。
+#[test]
+fn color_code_back_to_the_first_color_is_a_step() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_settings(&dir);
+    let mut colors = vec![[255, 255, 255]];
+    let pick = |runner: &mut TestingRunner, to: f32| {
+        let picker = group_area(runner, "背景色の選択").unwrap().center();
+        click(runner, picker);
+        drag_the_slider(runner, "Bのスライダー", to);
+        click(runner, (5., 5.));
+        let color = RgbColor::parse(&color_code_field(runner).text).unwrap();
+        [color.red(), color.green(), color.blue()]
+    };
+    colors.push(pick(&mut runner, 0.2));
+    type_color_code(&mut runner, "#FFFFFF");
+    leave(&mut runner);
+    colors.push([255, 255, 255]);
+    colors.push(pick(&mut runner, 0.6));
+    press_label(&mut runner, "閉じる");
+    settle(&mut runner);
+
+    while let Some(expected) = colors.pop() {
+        assert_eq!(corner(&mut runner), expected, "{colors:?}");
+        undo(&mut runner);
     }
 }
 
