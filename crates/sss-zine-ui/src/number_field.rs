@@ -71,7 +71,7 @@ impl SliderRange {
     }
 
     fn last(self) -> f64 {
-        ((self.max - self.min) / self.step - STEP_SLACK).ceil()
+        ((self.max - self.min) / self.step).ceil()
     }
 
     fn position(self, index: f64) -> f64 {
@@ -82,7 +82,7 @@ impl SliderRange {
             return self.max;
         }
         let value = self.min + index * self.step;
-        let tidy = format!("{value:.PLACES$}").parse::<f64>().unwrap_or(value) + 0.;
+        let tidy = format!("{value:.PLACES$}").parse::<f64>().unwrap_or(value);
         self.clamp(tidy)
     }
 
