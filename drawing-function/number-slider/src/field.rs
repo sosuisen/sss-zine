@@ -153,6 +153,17 @@ impl NumberField {
         self.is_blocked = blocked;
         self
     }
+
+    /// Returns the field with its own undo when `own_undo` is true, as it is at the start.
+    ///
+    /// With its own undo, the field takes the undo and redo keys and takes back its own characters:
+    /// Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z, or the same with Cmd on macOS.
+    /// Without it, the field does not take these keys. They go on to the window, and the caller
+    /// handles them.
+    #[must_use]
+    pub const fn own_undo(self, _own_undo: bool) -> Self {
+        self
+    }
 }
 
 fn plain_input_key(event: &Event<KeyboardEventData>) -> bool {

@@ -27,7 +27,7 @@ const SQUARE: &str = "1:1 - 1000x1000";
 const NO_PRESET: &str = "ユーザー指定値";
 const INVALID: &str = "横と縦は、1pxから16384pxまでの整数で入力してください。";
 
-fn launch(settings_dir: &Path) -> TestingRunner {
+pub(super) fn launch(settings_dir: &Path) -> TestingRunner {
     start_new_sheet(settings_dir, (1024., 768.), 1., cancelled_dialogs())
 }
 

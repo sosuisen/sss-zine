@@ -25,8 +25,8 @@ use super::waiting::{focused_role, settle};
 
 const FILE: &str = "ファイル";
 const EDIT: &str = "編集";
-const UNDO: &str = "取り消し";
-const REDO: &str = "やり直し";
+pub(super) const UNDO: &str = "取り消し";
+pub(super) const REDO: &str = "やり直し";
 const SAVE_AS: &str = "別名で保存...";
 
 fn title(runner: &TestingRunner, text: &str) -> Area {
@@ -39,7 +39,7 @@ fn open(runner: &mut TestingRunner, text: &str) {
     settle(runner);
 }
 
-fn choose(runner: &mut TestingRunner, item: &str) {
+pub(super) fn choose(runner: &mut TestingRunner, item: &str) {
     open(runner, EDIT);
     let at = menu_item(runner, item).center();
     assert!(!is_disabled_at(runner, at), "{item}");
@@ -156,14 +156,13 @@ fn undo_item_takes_back_the_whole_value_typed_in_a_field() {
     }
 }
 
-// メニューを開いたまま、Shift+Tabで入力欄にフォーカスを移すと、項目は押せなくなる。
+// メニューを開いたまま、Shift+Tabで入力欄にフォーカスを移しても、項目は押せる。「取り消し」は、欄からフォーカスを外し、台紙の操作を1つだけ戻す。
 #[test]
-fn edit_items_are_disabled_while_a_field_has_the_focus() {
+fn edit_items_stay_enabled_after_shift_tab_moves_the_focus_to_a_field() {
     let dir = TempDir::new().unwrap();
     let mut runner = image_selected(&dir, &FakeDialog::default());
-    moved_twice_and_undone(&mut runner);
+    let [first, _, _] = moved_twice_and_undone(&mut runner);
     open(&mut runner, EDIT);
-    assert_eq!(can_choose(&runner), [true, true]);
 
     for _ in 0..40 {
         if focused_role(&mut runner) == Some(AccessibilityRole::TextInput) {
@@ -176,7 +175,16 @@ fn edit_items_are_disabled_while_a_field_has_the_focus() {
         focused_role(&mut runner),
         Some(AccessibilityRole::TextInput)
     );
-    assert_eq!(can_choose(&runner), [false, false]);
+    assert_eq!(can_choose(&runner), [true, true]);
+    let undo_item = menu_item(&runner, UNDO).center();
+    click(&mut runner, undo_item);
+    settle(&mut runner);
+
+    assert_ne!(
+        focused_role(&mut runner),
+        Some(AccessibilityRole::TextInput)
+    );
+    assert_frame(&runner, first);
 }
 
 // 「ファイル」のメニューが開いているときに「編集」を押すと、「編集」のメニューに替わる。もう一度押すと、閉じる。

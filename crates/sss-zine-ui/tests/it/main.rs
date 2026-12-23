@@ -99,6 +99,7 @@ mod theme;
 mod translations;
 mod turned_on_scaled_display;
 mod typing;
+mod undo_in_fields;
 mod undo_keys;
 mod undo_steps;
 mod undo_typing;

@@ -6,7 +6,6 @@ use sss_zine_ui::{MenuBar, MenuCommand};
 use tempfile::TempDir;
 
 use super::SHORTCUT_KEY;
-use super::angle_field::OPACITY;
 use super::background_image::is_disabled;
 use super::color_panel::{TEXT_COLOR, button_area, panel_area, type_in_panel};
 use super::dragging::{drag, point};
@@ -19,7 +18,6 @@ use super::resizing::drag_handle;
 use super::saving::{FakeDialog, press_save, show};
 use super::selection::{click_item, frame_areas};
 use super::sheet_view::{Area, assert_near, label_area, press_label, sheet_area};
-use super::size_fields::width_name;
 use super::text::{add_sample_text_without_its_dialog, click, items, text_areas};
 use super::typing::{compose, shown_texts, type_characters};
 use super::waiting::settle;
@@ -264,102 +262,6 @@ fn typing_goes_on_after_undo_changed_the_edited_text() {
     type_apart(&mut runner, "d");
 
     assert_eq!(characters(&runner), "テキストd");
-}
-
-// 入力欄にフォーカスがある間の取り消しは、欄の文字だけを戻す。オブジェクトの移動は、取り消さない。文字を打った後の欄でも、打つ前の欄でも、同じである。
-#[test]
-fn undo_in_a_field_does_not_undo_the_sheet() {
-    let dir = TempDir::new().unwrap();
-    let mut runner = image_selected(&dir, &FakeDialog::default());
-    move_by(&mut runner, (30., 20.));
-    let moved = frame_areas(&runner)[0];
-
-    for name in [width_name(), OPACITY] {
-        let before = input(&runner, name).text;
-        super::format_spacing::focus(&mut runner, name);
-        undo(&mut runner);
-        assert_frame(&runner, moved);
-        thread::sleep(Duration::from_millis(30));
-        type_characters(&mut runner, "0");
-        assert_ne!(input(&runner, name).text, before, "{name}");
-        undo(&mut runner);
-        assert_eq!(input(&runner, name).text, before, "{name}");
-        assert_frame(&runner, moved);
-    }
-}
-
-fn check_undo_and_redo_in_the_field(runner: &mut TestingRunner, name: &str) {
-    let before = input(runner, name).text;
-    super::format_spacing::focus(runner, name);
-    runner.press_key(Key::Named(NamedKey::End));
-    thread::sleep(Duration::from_millis(30));
-    runner.press_key(Key::Named(NamedKey::Backspace));
-    settle(runner);
-    let after = input(runner, name).text;
-    assert_ne!(after, before, "{name}");
-
-    undo(runner);
-    assert_eq!(input(runner, name).text, before, "{name}");
-    redo(runner);
-    assert_eq!(input(runner, name).text, after, "{name}");
-    key(runner, "Z", SHORTCUT_KEY);
-    assert_eq!(input(runner, name).text, before, "{name}");
-    key(runner, "y", SHORTCUT_KEY);
-    assert_eq!(input(runner, name).text, after, "{name}");
-    undo(runner);
-    assert_eq!(input(runner, name).text, before, "{name}");
-}
-
-// 入力欄の中では、CtrlとShiftとZも、CtrlとYも、欄の文字のやり直しである。macOSでは、ShiftとCmdとZである。Caps Lockを入れていても、CtrlとZは取り消しである。台紙は変わらない。
-#[test]
-fn redo_in_a_field_brings_its_characters_back() {
-    let dir = TempDir::new().unwrap();
-    let mut runner = image_selected(&dir, &FakeDialog::default());
-    move_by(&mut runner, (30., 20.));
-    let moved = frame_areas(&runner)[0];
-    for name in [width_name(), "角度"] {
-        check_undo_and_redo_in_the_field(&mut runner, name);
-        assert_frame(&runner, moved);
-    }
-
-    let mut runner = super::format_dialog::show_with_text(&dir, &FakeDialog::default());
-    super::format_dialog::press_choice(&mut runner, "影");
-    for name in [
-        "文字の間隔",
-        "影の横のずれ",
-        "影の色のコード",
-        "フォントサイズ",
-    ] {
-        check_undo_and_redo_in_the_field(&mut runner, name);
-    }
-    let swatch = button_area(&runner, TEXT_COLOR).center();
-    click(&mut runner, swatch);
-    for name in ["HEX", "R"] {
-        check_undo_and_redo_in_the_field(&mut runner, name);
-    }
-
-    let mut runner = super::drawing_options::with_drawing(&dir);
-    super::drawing_options::reveal(&mut runner, "POINTS");
-    check_undo_and_redo_in_the_field(&mut runner, "POINTS");
-}
-
-// 台紙の横の長さの欄でも、同じキーで、取り消しとやり直しができる。
-#[test]
-fn redo_in_the_field_of_the_sheet_width_brings_its_characters_back() {
-    let dir = TempDir::new().unwrap();
-    let mut runner = super::sheet_settings::show_settings(&dir);
-    let width = |runner: &TestingRunner| super::sheet_size_dialog::fields(runner)[0].text.clone();
-    super::sheet_size_dialog::focus_width(&mut runner);
-    assert_eq!(width(&runner), "600");
-    runner.press_key(Key::Named(NamedKey::Backspace));
-    settle(&mut runner);
-    let after = width(&runner);
-    assert_ne!(after, "600");
-
-    undo(&mut runner);
-    assert_eq!(width(&runner), "600");
-    redo(&mut runner);
-    assert_eq!(width(&runner), after);
 }
 
 // 色を選ぶパネルの欄にフォーカスがある間も、パネルが開いているだけの間も、台紙の操作は取り消されない。パネルを閉じると、取り消せる。

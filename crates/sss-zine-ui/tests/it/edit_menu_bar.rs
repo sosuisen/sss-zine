@@ -302,40 +302,6 @@ fn menu_bar_items_undo_and_redo_one_step() {
     assert_frame(&runner, second);
 }
 
-// 入力欄に値を打った直後に「取り消し」を選ぶと、欄はフォーカスを失い、打った値の全体が1回で戻る。その前の移動は戻らない。「やり直し」は、打ち終えた値に進める。打ちながら効く欄でも、離れたときに効く欄でも、同じである。
-#[test]
-fn undo_item_of_the_menu_bar_leaves_the_field_and_takes_back_the_whole_typed_value() {
-    for (name, text) in [
-        (OPACITY, "42"),
-        ("角度", "15"),
-        (width_name(), "57"),
-        ("フォントサイズ", "31"),
-        (LETTER_SPACING, "12"),
-        ("影のぼかし", "23"),
-        ("影の色のコード", "#123456"),
-    ] {
-        let dir = TempDir::new().unwrap();
-        let (menu_bar, _told) = listening();
-        let mut runner = with_menu_bar(&dir, &FakeDialog::default(), &menu_bar);
-        super::text::add_sample_text(&mut runner);
-        super::format_dialog::press_choice(&mut runner, "影");
-        settle(&mut runner);
-        move_by(&mut runner, (20., 30.));
-        let moved = super::selection::frame_areas(&runner)[0];
-        let before = input(&runner, name).text;
-        replace(&mut runner, name, text);
-        assert_eq!(input(&runner, name).text, text, "{name}");
-
-        choose(&mut runner, &menu_bar, EditCommand::Undo);
-        assert!(!is_in_a_field(&mut runner), "{name}");
-        assert_eq!(input(&runner, name).text, before, "{name}");
-        assert_frame(&runner, moved);
-
-        choose(&mut runner, &menu_bar, EditCommand::Redo);
-        assert_eq!(input(&runner, name).text, text, "{name}");
-    }
-}
-
 // 入力欄に値を打ってから、「取り消し」を続けて2回選ぶと、1回目が打った値を戻し、2回目がその前の移動を戻す。
 #[test]
 fn two_undo_items_in_a_row_take_back_the_typed_value_and_then_the_step_before() {
@@ -355,21 +321,6 @@ fn two_undo_items_in_a_row_take_back_the_typed_value_and_then_the_step_before() 
     assert_eq!(items(&runner).len(), 1);
 }
 
-// 入力欄に何も打たずに「取り消し」を選ぶと、欄はフォーカスを失い、台紙の前の操作が戻る。
-#[test]
-fn undo_item_of_the_menu_bar_in_an_untouched_field_takes_back_the_step_before() {
-    let dir = TempDir::new().unwrap();
-    let (mut runner, menu_bar, _told) = with_text(&dir);
-    let first = super::selection::frame_areas(&runner)[0];
-    move_by(&mut runner, (20., 30.));
-    focus(&mut runner, width_name());
-
-    choose(&mut runner, &menu_bar, EditCommand::Undo);
-
-    assert!(!is_in_a_field(&mut runner));
-    assert_frame(&runner, first);
-}
-
 // カーソルが出ているテキストでは、「取り消し」は、打った文字を1つのまとまりだけ戻す。カーソルは出たままで、続けて文字を打てる。
 #[test]
 fn undo_item_of_the_menu_bar_undoes_one_run_of_typing() {
@@ -384,23 +335,6 @@ fn undo_item_of_the_menu_bar_undoes_one_run_of_typing() {
     type_apart(&mut runner, "c");
 
     assert_eq!(characters(&runner), "テキスト c");
-}
-
-// 欄での日本語入力の変換中に項目が選ばれても、何も起きず、欄はフォーカスを失わない。
-#[test]
-fn menu_bar_items_do_nothing_during_a_composition_in_a_field() {
-    let dir = TempDir::new().unwrap();
-    let (mut runner, menu_bar, _told) = with_text(&dir);
-    let [_, second, _] = moved_twice_and_undone(&mut runner);
-    focus(&mut runner, width_name());
-    compose(&mut runner, "に");
-    settle(&mut runner);
-
-    for command in [EditCommand::Undo, EditCommand::Redo] {
-        choose(&mut runner, &menu_bar, command);
-        assert!(is_in_a_field(&mut runner));
-        assert_frame(&runner, second);
-    }
 }
 
 // スライダーが開いている間と、モーダルのダイアログが出ている間に項目が選ばれても、台紙は変わらない。

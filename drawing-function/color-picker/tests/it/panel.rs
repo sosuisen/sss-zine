@@ -3,8 +3,8 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 
 const PANEL: &str = "Color picker";
-const WINDOW: (f32, f32) = (640., 480.);
-const INSIDE_THE_SWATCH: (f64, f64) = (20., 12.);
+pub(crate) const WINDOW: (f32, f32) = (640., 480.);
+pub(crate) const INSIDE_THE_SWATCH: (f64, f64) = (20., 12.);
 
 #[derive(Clone, Copy)]
 struct HostColors {
@@ -13,7 +13,7 @@ struct HostColors {
     border: Color,
 }
 
-fn texts() -> ColorPickerTexts {
+pub(crate) fn texts() -> ColorPickerTexts {
     ColorPickerTexts {
         panel: PANEL.to_owned(),
         saturation_and_value: "Saturation and value".to_owned(),

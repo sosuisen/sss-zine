@@ -1325,3 +1325,38 @@ fn the_language_choice_switches_the_name_and_the_description_of_the_plugin() {
     assert_eq!(label_areas(&runner, "Sample").len(), 1);
     assert!(label_areas(&runner, "見本").is_empty());
 }
+
+// どの入力欄でも、取り消しのキーは、その欄に打った文字を戻し、やり直しのキーは、また進める。やり直しは、Shiftを加えたZでも、Yでも、同じである。
+#[test]
+fn every_entry_undoes_and_redoes_its_own_characters() {
+    let (mut runner, _fake) = show_export();
+    for (label, text) in [
+        ("数", "7"),
+        ("倍率", "2"),
+        ("色", "00ff00"),
+        ("ゆらぎ", "42"),
+        ("Export", "shapes"),
+    ] {
+        let read = |runner: &TestingRunner| entry_above(runner, label, EXPORT_WINDOW.1).text;
+        let before = read(&runner);
+        retype(&mut runner, label, text);
+        let after = read(&runner);
+        assert_ne!(after, before, "{label}");
+
+        for (letter, shift, expected) in [
+            ("z", Modifiers::empty(), &before),
+            ("Z", Modifiers::SHIFT, &after),
+            ("z", Modifiers::empty(), &before),
+            ("y", Modifiers::empty(), &after),
+        ] {
+            runner.send_event(PlatformEvent::Keyboard {
+                name: KeyboardEventName::KeyDown,
+                key: Key::Character(letter.to_owned()),
+                code: Code::Unidentified,
+                modifiers: SHORTCUT_KEY | shift,
+            });
+            runner.poll(Duration::from_millis(10), Duration::from_millis(100));
+            assert_eq!(&read(&runner), expected, "{label} {letter}");
+        }
+    }
+}
