@@ -170,6 +170,7 @@ fn ranges() -> Vec<Field> {
         integer("wide", -10, 1000, 0),
         integer("high", 501, 600, 550),
         integer("full", i32::MIN, i32::MAX, 0),
+        integer("few", 1, 5, 2),
         float("ten", 0.0, 10.0, 2.0),
         float("half", 0.25, 2.0, 0.5),
         float("tiny", 0.001, 0.005, 0.002),

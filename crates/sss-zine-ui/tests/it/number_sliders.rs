@@ -417,7 +417,7 @@ fn key_on_slider(runner: &mut TestingRunner, key: NamedKey) {
     send_key(runner, key, Modifiers::empty());
 }
 
-// 整数の欄のスライダーは、最大値が500を超えても、右の端で500になる。整数の全範囲を持つ欄でも同じである。最小値が500を超える欄と、最小値と最大値が同じ欄には、スライダーがない。
+// 整数の欄のスライダーは、最大値が500を超えても、右の端で500になる。整数の全範囲を持つ欄でも同じである。1から5までの狭い欄でも、1ずつ動く。最小値が500を超える欄と、最小値と最大値が同じ欄には、スライダーがない。
 #[test]
 fn integer_option_sliders_end_at_500_and_need_room() {
     let dir = TempDir::new().unwrap();
@@ -432,6 +432,8 @@ fn integer_option_sliders_end_at_500_and_need_room() {
         assert_eq!(input(&runner, name).text, "500", "{name}");
         open_slider(&mut runner, name);
     }
+    assert_eq!(opened_option(&mut runner, "FEW"), Some((2., 1., 5., 1.)));
+    open_slider(&mut runner, "FEW");
     for name in ["HIGH", "SAME"] {
         assert_eq!(opened_option(&mut runner, name), None, "{name}");
     }
@@ -636,4 +638,59 @@ fn opening_a_second_slider_closes_the_first() {
         slider_values(&runner, LETTER_SPACING),
         Some((0., -50., 200.))
     );
+}
+
+// 0.1から1までのRatioのスライダーで、Endで右の端にしたあと←を押すと、1目盛り左の0.99になる。
+#[test]
+fn left_key_from_the_right_end_of_a_float_slider_moves_one_step() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_drawing(&dir);
+    reveal(&mut runner, "Ratio");
+    open_slider(&mut runner, "Ratio");
+
+    key_on_slider(&mut runner, NamedKey::End);
+    assert_eq!(input(&runner, "Ratio").text, "1");
+    key_on_slider(&mut runner, NamedKey::ArrowLeft);
+
+    assert_eq!(input(&runner, "Ratio").text, "0.99");
+}
+
+// 影のぼかしのスライダーが右の端にあるとき、→とEndを押しても、値は送られず、設定のファイルは書き直されない。
+#[test]
+fn keys_past_the_right_end_send_nothing() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    press_choice(&mut runner, "影");
+    open_slider(&mut runner, SHADOW_BLUR);
+    key_on_slider(&mut runner, NamedKey::End);
+    settle(&mut runner);
+    assert_eq!(shadow_input(&runner, SHADOW_BLUR).text, "100");
+    let written = settings_written(&dir);
+
+    key_on_slider(&mut runner, NamedKey::ArrowRight);
+    key_on_slider(&mut runner, NamedKey::End);
+    settle(&mut runner);
+
+    assert_eq!(settings_written(&dir), written);
+}
+
+fn is_disabled(runner: &TestingRunner, name: &str) -> Option<bool> {
+    runner.find(|_, element| {
+        let builder = &element.accessibility().builder;
+        (builder.role() == AccessibilityRole::Button
+            && builder.label() == Some(format!("{name}のスライダー").as_str()))
+        .then(|| builder.is_disabled())
+    })
+}
+
+// 影を付けていないとき、影のぼかしの▼は、押せないボタンとして支援技術に伝わる。影を付けると、押せるボタンとして伝わる。
+#[test]
+fn slider_button_tells_whether_it_can_be_pressed() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    assert_eq!(is_disabled(&runner, SHADOW_BLUR), Some(true));
+
+    press_choice(&mut runner, "影");
+
+    assert_eq!(is_disabled(&runner, SHADOW_BLUR), Some(false));
 }
