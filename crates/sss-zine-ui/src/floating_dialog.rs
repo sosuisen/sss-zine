@@ -98,6 +98,7 @@ pub(crate) fn floating_dialog(
             ScrollView::new()
                 .width(Size::fill())
                 .height(Size::px(height.min(room)))
+                .show_scrollbar(height > room)
                 .child(
                     rect()
                         .width(Size::fill())

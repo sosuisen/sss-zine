@@ -39,6 +39,7 @@ mod menu_bar;
 mod menu_texts;
 mod missing_fonts_dialog;
 mod modal_dialogs;
+mod number_field;
 mod object_look;
 mod object_options;
 mod object_panel;

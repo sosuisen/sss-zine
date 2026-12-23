@@ -1,12 +1,20 @@
-use color_picker::{TextField, is_field_key, use_shown_text};
+use color_picker::{is_field_key, use_shown_text};
 use freya::{i18n::t, prelude::*};
 use sss_zine_core::TextSelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_document::{LetterSpacing, LineHeight, ObjectId};
 
-use crate::{step_end::StepEnd, text_target::TextTarget, theme::input_colors};
+use crate::{
+    dropdown::Release,
+    number_field::{NumberField, SliderRange},
+    step_end::StepEnd,
+    text_target::TextTarget,
+    theme::input_colors,
+};
 
 const FIELD_WIDTH: f32 = 40.;
+const LINE_HEIGHT_SLIDER_MAX: i64 = 300;
+const AUTO_SLIDER_VALUE: u32 = 100;
 
 #[derive(PartialEq)]
 pub(crate) struct SpacingField {
@@ -31,6 +39,13 @@ pub(crate) enum SpacingValue {
 }
 
 impl SpacingValue {
+    fn slider_value(self) -> i64 {
+        match self {
+            Self::LetterSpacing(spacing) => i64::from(spacing.get()),
+            Self::LineHeight(height) => i64::from(height.get().unwrap_or(AUTO_SLIDER_VALUE)),
+        }
+    }
+
     fn text(self) -> String {
         match self {
             Self::LetterSpacing(spacing) => spacing.get().to_string(),
@@ -43,6 +58,17 @@ impl SpacingValue {
 }
 
 impl SpacingKind {
+    fn slider_range(self) -> SliderRange {
+        match self {
+            Self::LetterSpacing => {
+                SliderRange::whole(i64::from(LetterSpacing::MIN), i64::from(LetterSpacing::MAX))
+            }
+            Self::LineHeight => {
+                SliderRange::whole(i64::from(LineHeight::MIN), LINE_HEIGHT_SLIDER_MAX)
+            }
+        }
+    }
+
     fn range(self) -> String {
         match self {
             Self::LetterSpacing => format!("({}%-{}%)", LetterSpacing::MIN, LetterSpacing::MAX),
@@ -78,15 +104,42 @@ impl Component for SpacingField {
         let kind = self.kind;
         let focus = self.focus;
         StepEnd::new(self.store, self.dispatcher).use_on_blur([focus]);
+        let send_text = move |text: &str| {
+            if let Some((target, event)) = target.zip(kind.event(text)) {
+                target.send(event);
+            }
+        };
         let setter = WritableSetter::new(field, move |text: String| {
             if *field.peek() == text {
                 return;
             }
-            if let Some((target, event)) = target.zip(kind.event(&text)) {
-                target.send(event);
-            }
+            send_text(&text);
             field.set(text);
         });
+        let enabled = target.is_some();
+        let input = Input::new(setter)
+            .a11y_id(focus)
+            .on_pre_key_down(is_field_key)
+            .theme_layout(crate::size_field::small_input_layout())
+            .enabled(enabled)
+            .theme_colors(input_colors(enabled))
+            .maybe(kind == SpacingKind::LineHeight, |el| {
+                el.placeholder(t!("auto"))
+            })
+            .on_submit(move |_| focus.request_unfocus())
+            .width(Size::px(FIELD_WIDTH));
+        let field = NumberField {
+            input,
+            name: self.name.clone(),
+            range: kind.slider_range(),
+            value: self
+                .selected
+                .map_or(0., |(_, value)| value.slider_value() as f64),
+            on_slide: EventHandler::new(move |value: f64| send_text(&value.to_string())),
+            release: Release::Unfocus,
+            enabled,
+            is_blocked: false,
+        };
 
         rect()
             .horizontal()
@@ -95,19 +148,7 @@ impl Component for SpacingField {
             .a11y_role(AccessibilityRole::Group)
             .a11y_alt(self.name.clone())
             .child(label().text(self.name.clone()))
-            .child(TextField::new(
-                Input::new(setter)
-                    .a11y_id(focus)
-                    .on_pre_key_down(is_field_key)
-                    .theme_layout(crate::size_field::small_input_layout())
-                    .enabled(target.is_some())
-                    .theme_colors(input_colors(target.is_some()))
-                    .maybe(kind == SpacingKind::LineHeight, |el| {
-                        el.placeholder(t!("auto"))
-                    })
-                    .on_submit(move |_| focus.request_unfocus())
-                    .width(Size::px(FIELD_WIDTH)),
-            ))
+            .child(field)
             .child(label().text("%"))
             .child(label().text(kind.range()))
     }

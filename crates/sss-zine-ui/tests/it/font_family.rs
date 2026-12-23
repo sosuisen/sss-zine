@@ -1558,6 +1558,12 @@ fn font_list_closed_right_after_a_wheel_turn_opens_on_the_current_font_and_scrol
     assert_ne!(moved.name, DEFAULT_FONT);
 }
 
+fn point_at_the_scrollbar(runner: &mut TestingRunner, list: Area, at: (f64, f64)) {
+    let first_row = (f64::from(list.right() - 5.), f64::from(list.top + 6.));
+    runner.move_cursor(first_row);
+    runner.move_cursor(at);
+}
+
 fn font_list_with_the_thumb_dragged(dir: &Path) -> (TestingRunner, Area) {
     let mut runner = show_sheet_with_fonts_in(dir, (1024., 768.), thirty_fonts());
     add_sample_text(&mut runner);
@@ -1567,7 +1573,7 @@ fn font_list_with_the_thumb_dragged(dir: &Path) -> (TestingRunner, Area) {
     let before = first_row_inside(&runner, list).expect("no row inside the list");
     let from = (f64::from(list.right() - 5.), f64::from(list.top + 6.));
     let to = (from.0, from.1 + 100.);
-    runner.move_cursor(from);
+    point_at_the_scrollbar(&mut runner, list, from);
     runner.press_cursor(from);
     runner.move_cursor(to);
     runner.release_cursor(to);
@@ -1653,7 +1659,7 @@ fn thumb_dragged_from_its_clear_left_edge_leaves_the_list_open_and_the_keys_work
     let list = box_area(&runner);
     let from = (f64::from(list.right() - 15.), f64::from(list.top + 6.));
     let below = (from.0, f64::from(list.bottom() + 40.));
-    runner.move_cursor(from);
+    point_at_the_scrollbar(&mut runner, list, from);
     settle(&mut runner);
     runner.press_cursor(from);
     runner.move_cursor(below);
@@ -1716,7 +1722,7 @@ fn pressing_the_scrollbar_track_keeps_the_focused_row() {
     settle(&mut runner);
     let list = box_area(&runner);
     let at = (f64::from(list.right() - 5.), f64::from(list.bottom() - 10.));
-    runner.move_cursor(at);
+    point_at_the_scrollbar(&mut runner, list, at);
     settle(&mut runner);
 
     runner.press_cursor(at);

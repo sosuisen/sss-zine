@@ -80,6 +80,7 @@ align-bottom-tip = Align bottom
 font = Font
 default-font = Default font
 font-size = Font size
+slider-of = { $name } slider
 size = Size
 sheet-settings = Sheet settings
 width = Width

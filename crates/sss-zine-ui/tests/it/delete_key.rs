@@ -29,7 +29,7 @@ use super::waiting::{click_into_field, focused_role, settle};
 const HANDLE: &str = "右下のハンドル";
 const ROTATE_HANDLE: &str = "回転のハンドル";
 
-fn send_key(runner: &mut TestingRunner, key: NamedKey, modifiers: Modifiers) {
+pub(super) fn send_key(runner: &mut TestingRunner, key: NamedKey, modifiers: Modifiers) {
     runner.send_event(PlatformEvent::Keyboard {
         name: KeyboardEventName::KeyDown,
         key: Key::Named(key),
@@ -39,7 +39,7 @@ fn send_key(runner: &mut TestingRunner, key: NamedKey, modifiers: Modifiers) {
     settle(runner);
 }
 
-fn press_delete(runner: &mut TestingRunner) {
+pub(super) fn press_delete(runner: &mut TestingRunner) {
     send_key(runner, NamedKey::Delete, Modifiers::empty());
 }
 
@@ -77,13 +77,13 @@ fn shown_text(dir: &TempDir) -> TestingRunner {
     runner
 }
 
-fn text_clicked_in_the_panel(dir: &TempDir) -> TestingRunner {
+pub(super) fn text_clicked_in_the_panel(dir: &TempDir) -> TestingRunner {
     let mut runner = shown_text(dir);
     click_item(&mut runner, 0);
     runner
 }
 
-fn has_caret(runner: &TestingRunner) -> bool {
+pub(super) fn has_caret(runner: &TestingRunner) -> bool {
     shown_texts(runner)[0].cursor.is_some()
 }
 
@@ -320,7 +320,7 @@ fn blend_menu(runner: &TestingRunner) -> (f32, f32) {
         .expect("missing the blend menu")
 }
 
-fn image_selected_in_the_panel(dir: &TempDir) -> TestingRunner {
+pub(super) fn image_selected_in_the_panel(dir: &TempDir) -> TestingRunner {
     let mut runner = two_objects(dir, Kind::Image);
     click_item(&mut runner, 0);
     runner

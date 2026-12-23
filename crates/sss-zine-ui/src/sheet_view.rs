@@ -328,6 +328,7 @@ fn use_selected_text_focus(
         || panel.height_focus.is_focused()
         || panel.keep_ratio_focus.is_focused()
         || hand_off.has_focus(panel.blend_focus)
+        || hand_off.holds_focus()
         || hand_off.is_pending();
     use_side_effect_with_deps(
         &(

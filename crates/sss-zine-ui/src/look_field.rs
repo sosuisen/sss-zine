@@ -1,15 +1,19 @@
-use color_picker::{TextField, use_shown_text};
+use color_picker::use_shown_text;
 use freya::{i18n::t, prelude::*};
 use sss_zine_core::SelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_document::{Object, ObjectId, Opacity, Rotation};
 
 use crate::{
+    dropdown::Release,
+    number_field::{NumberField, SliderRange},
     sample_width::{FIELD_SIDE_PADDING, hidden_label, widest_sample_space},
     size_field::{Typed, field_key_cancelling_on_escape, small_input_layout, take_typed},
     step_end::StepEnd,
     theme::input_colors,
 };
+
+const TENTHS: i32 = 10;
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum LookValue {
@@ -45,6 +49,23 @@ impl LookValue {
         }
     }
 
+    fn slider_range(self) -> SliderRange {
+        match self {
+            Self::Opacity => SliderRange::whole(i64::from(Opacity::MIN), i64::from(Opacity::MAX)),
+            Self::Angle => SliderRange::whole(
+                i64::from(Rotation::MIN / TENTHS),
+                i64::from(Rotation::MAX / TENTHS),
+            ),
+        }
+    }
+
+    fn slider_value(self, object: &Object) -> i64 {
+        match self {
+            Self::Opacity => i64::from(object.opacity().get()),
+            Self::Angle => object.rotation().degrees().round() as i64,
+        }
+    }
+
     fn shown(self, object: &Object) -> String {
         match self {
             Self::Opacity => object.opacity().get().to_string(),
@@ -65,8 +86,9 @@ impl LookValue {
 #[derive(PartialEq)]
 pub(crate) struct LookField {
     value: LookValue,
-    selected: Option<(ObjectId, String)>,
+    selected: Option<(ObjectId, String, i64)>,
     focus: AccessibilityId,
+    is_modal: bool,
     store: State<Store>,
     dispatcher: State<Dispatcher>,
 }
@@ -75,13 +97,15 @@ impl LookField {
     pub(crate) fn new(
         value: LookValue,
         selected: Option<&Object>,
-        focus: AccessibilityId,
+        (focus, is_modal): (AccessibilityId, bool),
         (store, dispatcher): (State<Store>, State<Dispatcher>),
     ) -> Self {
         Self {
             value,
-            selected: selected.map(|object| (object.id(), value.shown(object))),
+            selected: selected
+                .map(|object| (object.id(), value.shown(object), value.slider_value(object))),
             focus,
+            is_modal,
             store,
             dispatcher,
         }
@@ -93,14 +117,15 @@ impl Component for LookField {
         let shown = self
             .selected
             .as_ref()
-            .map(|(_, shown)| shown.clone())
+            .map(|(_, shown, _)| shown.clone())
             .unwrap_or_default();
         let mut field = use_shown_text(shown, self.focus);
         let is_selected = self.selected.is_some();
         let (mut store, dispatcher) = (self.store, self.dispatcher);
         let (value, focus) = (self.value, self.focus);
         let mut typed: Typed = use_state(|| None);
-        let id = self.selected.as_ref().map(|(id, _)| *id);
+        let id = self.selected.as_ref().map(|(id, _, _)| *id);
+        let slid = self.selected.as_ref().map_or(0, |(_, _, slid)| *slid);
         let is_focused = use_focus(focus)().is_focused();
         let step_end = StepEnd::new(store, dispatcher);
         let mut was_focused = use_state(|| false);
@@ -153,6 +178,23 @@ impl Component for LookField {
             8.
         };
 
+        let field = NumberField {
+            input,
+            name: value.name(),
+            range: value.slider_range(),
+            value: slid as f64,
+            on_slide: EventHandler::new(move |slid: f64| {
+                if let Some(event) = value.event(&slid.to_string())
+                    && let Some(mut selected) = dispatcher.peek().selected(&mut store.write())
+                {
+                    selected.dispatch(event);
+                }
+            }),
+            release: Release::Unfocus,
+            enabled: is_selected,
+            is_blocked: self.is_modal,
+        };
+
         rect()
             .horizontal()
             .spacing(spacing)
@@ -162,7 +204,7 @@ impl Component for LookField {
             .child(
                 rect()
                     .child(widest_sample_space(width, FIELD_SIDE_PADDING, samples))
-                    .child(TextField::new(input)),
+                    .child(field),
             )
             .child(label().text(value.unit()))
     }
