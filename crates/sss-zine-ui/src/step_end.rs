@@ -21,7 +21,14 @@ impl StepEnd {
             .dispatch(&mut self.store.write(), ModelEvent::StepEnded);
     }
 
+    pub(crate) fn send_after_a_field(self) {
+        let is_typing = self.store.peek().model().is_typing_step_open();
+        if !is_typing {
+            self.send();
+        }
+    }
+
     pub(crate) fn use_on_blur<const N: usize>(self, focuses: [AccessibilityId; N]) {
-        use_apply_on_blur(focuses, move || self.send());
+        use_apply_on_blur(focuses, move || self.send_after_a_field());
     }
 }

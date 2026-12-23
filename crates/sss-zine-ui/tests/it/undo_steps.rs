@@ -9,16 +9,17 @@ use super::dragging::{drag, point};
 use super::drawing_menu::press;
 use super::drawing_options::{RANDOM, choose, reveal, selected_rows, with_drawing};
 use super::font_size::{field_text, replace_field_text};
-use super::format_dialog::{TITLE, press_choice, show_with_text};
+use super::format_dialog::{TITLE, open_settings, press_choice, show_with_text};
 use super::format_shadow::input as shadow_input;
-use super::format_spacing::{input, replace};
+use super::format_spacing::{focus, input, replace};
 use super::object_opacity::{Kind, file_with_look, opened};
 use super::saving::FakeDialog;
 use super::selection::click_item;
 use super::sheet_settings::show_settings;
 use super::sheet_size_dialog::{color_code_field, group_area, type_color_code};
 use super::sheet_view::{label_area, painted_color, press_label, sheet_area};
-use super::text::click;
+use super::text::{click, text_areas};
+use super::typing::{shown_texts, type_characters};
 use super::undo_keys::undo;
 use super::waiting::settle;
 
@@ -80,6 +81,67 @@ fn each_visit_to_a_field_of_the_format_dialog_is_a_step() {
         let first = input(&runner, name).text;
         check_two_edits(&mut runner, name, &first, ["#ff0000", "#00ff00"]);
     }
+}
+
+// 文字を打っている途中で、入力欄に入って、何も変えずに離れても、打った文字のまとまりは切れない。選択を外してから取り消すと、1回で、すべて消える。
+#[test]
+fn visit_to_a_field_without_a_change_does_not_end_the_typing() {
+    let dir = TempDir::new().unwrap();
+    for name in [
+        "フォントサイズ",
+        "文字の間隔",
+        "影の横のずれ",
+        "影の色のコード",
+        TEXT_COLOR_CODE,
+        "不透明度",
+        "角度",
+    ] {
+        let mut runner = show_with_text(&dir, &FakeDialog::default());
+        press_choice(&mut runner, "影");
+        let inside = text_areas(&runner)[0].center();
+        click(&mut runner, inside);
+        type_characters(&mut runner, "a");
+        focus(&mut runner, name);
+        leave(&mut runner);
+        click(&mut runner, inside);
+        type_characters(&mut runner, "b");
+        let sheet = sheet_area(&runner);
+        click(&mut runner, (sheet.left + 5., sheet.bottom() - 5.));
+        assert_eq!(shown_texts(&runner)[0].characters.chars().count(), 6);
+
+        undo(&mut runner);
+
+        assert_eq!(shown_texts(&runner)[0].characters, "テキスト", "{name}");
+    }
+}
+
+// 文字を打っている途中で、台紙の設定を開き、背景色のコードの欄に入って、何も変えずに閉じても、打った文字のまとまりは切れない。
+#[test]
+fn visit_to_the_settings_without_a_change_does_not_end_the_typing() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    type_characters(&mut runner, "a");
+    open_settings(&mut runner);
+    click_code_field(&mut runner);
+    leave(&mut runner);
+    press_label(&mut runner, "閉じる");
+    settle(&mut runner);
+    let inside = text_areas(&runner)[0].center();
+    click(&mut runner, inside);
+    type_characters(&mut runner, "b");
+    let sheet = sheet_area(&runner);
+    click(&mut runner, (sheet.left + 5., sheet.bottom() - 5.));
+    assert_eq!(shown_texts(&runner)[0].characters.chars().count(), 6);
+
+    undo(&mut runner);
+
+    assert_eq!(shown_texts(&runner)[0].characters, "");
+}
+
+fn click_code_field(runner: &mut TestingRunner) {
+    let field = color_code_field(runner).center;
+    runner.click_cursor(field);
+    settle(runner);
 }
 
 // フォントサイズの欄も、欄を離れるたびに、取り消しの1回になる。

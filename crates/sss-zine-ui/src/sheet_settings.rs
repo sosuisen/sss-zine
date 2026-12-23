@@ -75,7 +75,7 @@ impl Component for SheetSettingsDialog {
         let step_end = StepEnd::new(store, dispatcher);
         let apply_code = move || {
             apply_color_code(store, dispatcher, dialogs, code, background);
-            step_end.send();
+            step_end.send_after_a_field();
         };
         let apply_typed = move |chosen| apply_color(store, dispatcher, dialogs, background, chosen);
         let code_focus = use_a11y();

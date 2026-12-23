@@ -118,7 +118,7 @@ impl Component for LookField {
                 selected.dispatch(event);
             }
             if has_ended {
-                step_end.send();
+                step_end.send_after_a_field();
             }
         });
         let width = use_state(|| 0.);
