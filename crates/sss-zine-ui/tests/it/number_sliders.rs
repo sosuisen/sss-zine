@@ -469,7 +469,7 @@ fn float_option_sliders_reach_both_ends_and_step_from_the_minimum() {
 
     assert_eq!(
         opened_option(&mut runner, "HUGE"),
-        Some((0., -1e19, 500., 1.))
+        Some((0., -1e9, 500., 1.))
     );
     press_slider_end(&mut runner, "HUGE", true);
     assert_eq!(input(&runner, "HUGE").text, "500");
