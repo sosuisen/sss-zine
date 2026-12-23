@@ -183,18 +183,22 @@ fn open_with_the_keyboard(runner: &mut TestingRunner) {
     keyboard::navigate_with_the_keyboard(runner);
     let field = font_size_fields(runner)[0].area.center();
     click(runner, field);
-    keyboard::press(runner, Key::Named(NamedKey::Tab));
-    assert!(keyboard::is_focused_on(
-        runner,
-        AccessibilityRole::Button,
-        SLIDER_BUTTON
-    ));
-    keyboard::press(runner, Key::Named(NamedKey::Enter));
+    alt_down(runner);
 }
 
-// ▼のボタンは、入力欄の次のTabの止まる所である。▼でEnterを押すと、スライダーが開き、キーボードのフォーカスがスライダーに移る。スライダーには、フォーカスの枠は出ない。
+fn alt_down(runner: &mut TestingRunner) {
+    runner.send_event(PlatformEvent::Keyboard {
+        name: KeyboardEventName::KeyDown,
+        key: Key::Named(NamedKey::ArrowDown),
+        code: Code::ArrowDown,
+        modifiers: Modifiers::ALT,
+    });
+    settle(runner);
+}
+
+// フォントサイズの入力欄でAlt+↓を押すと、スライダーが開き、キーボードのフォーカスがスライダーに移る。スライダーには、フォーカスの枠は出ない。
 #[test]
-fn enter_on_the_slider_button_opens_the_slider_with_the_keyboard_focus_and_no_ring() {
+fn alt_down_in_the_field_opens_the_slider_with_the_keyboard_focus_and_no_ring() {
     let dir = TempDir::new().unwrap();
     let mut runner = sample_text(&dir);
 
@@ -249,7 +253,7 @@ fn keys_from_a_size_over_100_move_the_handle_from_the_right_end() {
     assert_eq!(sizes, ["200", "200", "99"]);
 }
 
-// スライダーにフォーカスがあるときにEnterを押すと、スライダーは閉じ、フォーカスは▼のボタンに戻る。Tabを押すと、スライダーは閉じ、フォーカスは次の部品へ進む。
+// スライダーにフォーカスがあるときにEnterを押すと、スライダーは閉じ、フォーカスは入力欄に戻る。Tabを押すと、スライダーは閉じ、フォーカスは次の部品へ進む。
 #[test]
 fn enter_or_tab_closes_the_slider() {
     let dir = TempDir::new().unwrap();
@@ -259,17 +263,11 @@ fn enter_or_tab_closes_the_slider() {
     keyboard::press(&mut runner, Key::Named(NamedKey::Enter));
     assert!(slider(&runner).is_none());
     assert_eq!(
-        (
-            keyboard::focused_role(&mut runner),
-            keyboard::focused_name(&mut runner)
-        ),
-        (
-            Some(AccessibilityRole::Button),
-            Some(SLIDER_BUTTON.to_owned())
-        )
+        keyboard::focused_area(&mut runner),
+        Some(font_size_fields(&runner)[0].area)
     );
 
-    keyboard::press(&mut runner, Key::Named(NamedKey::Enter));
+    alt_down(&mut runner);
     assert!(slider(&runner).is_some());
     keyboard::press(&mut runner, Key::Named(NamedKey::Tab));
     assert!(slider(&runner).is_none());

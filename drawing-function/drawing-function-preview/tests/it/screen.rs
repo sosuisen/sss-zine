@@ -32,7 +32,7 @@ const SHORTCUT_KEY: Modifiers = if cfg!(target_os = "macos") {
     Modifiers::CONTROL
 };
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Area {
     pub(super) left: f32,
     pub(super) top: f32,
@@ -97,7 +97,7 @@ where
     runner
 }
 
-fn show() -> TestingRunner {
+pub(super) fn show() -> TestingRunner {
     show_in::<Sample>(WINDOW)
 }
 
@@ -115,7 +115,11 @@ pub(super) fn label_area(runner: &TestingRunner, text: &str) -> Area {
     areas[0]
 }
 
-fn named_area(runner: &TestingRunner, role: AccessibilityRole, name: &str) -> Option<Area> {
+pub(super) fn named_area(
+    runner: &TestingRunner,
+    role: AccessibilityRole,
+    name: &str,
+) -> Option<Area> {
     runner.find(|node, element| {
         let accessibility = element.accessibility();
         (accessibility.builder.role() == role && accessibility.builder.label() == Some(name))
@@ -127,12 +131,12 @@ fn field_area(runner: &TestingRunner, label: &str) -> Area {
     named_area(runner, AccessibilityRole::Group, label).expect("missing the field")
 }
 
-struct Entry {
-    text: String,
-    area: Area,
+pub(super) struct Entry {
+    pub(super) text: String,
+    pub(super) area: Area,
 }
 
-fn entry(runner: &TestingRunner, label: &str) -> Entry {
+pub(super) fn entry(runner: &TestingRunner, label: &str) -> Entry {
     entry_above(runner, label, WINDOW.1)
 }
 
@@ -193,7 +197,7 @@ pub(super) fn picture_area(runner: &TestingRunner) -> Option<Area> {
     named_area(runner, AccessibilityRole::Image, "Picture")
 }
 
-fn painted_color(runner: &mut TestingRunner, at: (f32, f32)) -> [u8; 3] {
+pub(super) fn painted_color(runner: &mut TestingRunner, at: (f32, f32)) -> [u8; 3] {
     let picture = image::load_from_memory(runner.render().as_bytes())
         .unwrap()
         .to_rgb8();

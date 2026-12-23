@@ -1325,6 +1325,7 @@ dependencies = [
  "freya-skia-safe",
  "freya-testing",
  "image",
+ "number-slider",
 ]
 
 [[package]]
@@ -2991,6 +2992,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "number-slider"
+version = "0.0.0"
+dependencies = [
+ "color-picker",
+ "freya",
+]
+
+[[package]]
 name = "objc"
 version = "0.2.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4532,6 +4541,7 @@ dependencies = [
  "futures-channel",
  "futures-util",
  "image",
+ "number-slider",
  "rfd",
  "sss-zine-core",
  "sss-zine-dispatcher",

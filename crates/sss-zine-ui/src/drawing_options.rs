@@ -1,18 +1,21 @@
 use color_picker::{ColorPanel, is_field_key, use_shown_text};
-use drawing_function_api::{ChoiceItem, Field, FieldType, Localized, Value, localized_text};
+use drawing_function_api::{
+    ChoiceItem, Field, FieldType, Localized, SliderSpan, Value, localized_text,
+};
 use freya::{i18n::t, prelude::*};
 use sss_zine_core::{DrawFailure, DrawingPanel, DrawingSelectedEvent, Model, Selection};
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_document::{DrawingObject, ObjectId, RgbColor};
 
+use number_slider::{NumberField, SliderRange};
+
 use crate::{
     FileDialogs,
     color_swatch::{SWATCH_CORNER_RADIUS, SWATCH_SIZE, swatch_edge},
     drawing_menu::{drawing_name, function_of},
-    dropdown::Release,
     floating_dialog::{DialogPlace, floating_dialog},
     language::color_picker_texts,
-    number_field::{NumberField, SliderRange},
+    language::slider_button_name,
     object_options::ObjectOptions,
     random_number,
     rgb::{color_of, rgb_of},
@@ -31,7 +34,6 @@ const RANGE_SPACING: f32 = 8.;
 const RANGE_GAP: &str = "   ";
 const SMALL_BUTTON_PADDING: (f32, f32) = (1., 6.);
 const RANGE_SIZE: f32 = 11.;
-const SLIDER_CAP: f64 = 500.;
 
 /// Returns the text of `texts` in `language`, or an empty text when there is none.
 pub(crate) fn text_in(texts: &[Localized], language: &str) -> String {
@@ -197,12 +199,15 @@ impl Component for FieldInput {
             ),
             _ => (
                 Some(number_input(
-                    Input::new(setter)
-                        .a11y_id(focus)
-                        .on_pre_key_down(is_field_key)
-                        .theme_layout(small_input_layout())
-                        .on_submit(move |_| focus.request_unfocus())
-                        .width(Size::px(FIELD_WIDTH)),
+                    (
+                        Input::new(setter)
+                            .a11y_id(focus)
+                            .on_pre_key_down(is_field_key)
+                            .theme_layout(small_input_layout())
+                            .on_submit(move |_| focus.request_unfocus())
+                            .width(Size::px(FIELD_WIDTH)),
+                        focus,
+                    ),
                     (&self.field.field_type, &self.value, &name),
                     sender.clone(),
                     self.is_modal,
@@ -404,7 +409,7 @@ fn color(key: (ObjectId, bool), name: &str, value: &Value, sender: ValueSender) 
 }
 
 fn number_input(
-    input: Input,
+    (input, focus): (Input, AccessibilityId),
     (field_type, value, name): (&FieldType, &Value, &str),
     sender: ValueSender,
     is_modal: bool,
@@ -419,41 +424,29 @@ fn number_input(
     };
     let field_type = field_type.clone();
     let step_end = sender.target.step_end();
-    NumberField {
+    NumberField::new(
         input,
-        name: name.to_owned(),
+        focus,
         range,
-        value,
-        on_slide: EventHandler::new(move |slid: f64| {
+        EventHandler::new(move |slid: f64| {
             if let Some(value) = slid_value(&field_type, slid) {
                 sender.send(value);
             }
         }),
-        release: Release::Unfocus,
-        enabled: true,
-        on_step_ended: step_end.handler(),
-        is_blocked: is_modal,
-    }
+    )
+    .name(name.to_owned())
+    .button_name(slider_button_name(name))
+    .value(value)
+    .on_pre_key_down(is_field_key)
+    .on_step_ended(step_end.handler())
+    .blocked(is_modal)
     .into_element()
 }
 
 fn slider_of(field_type: &FieldType) -> Option<SliderRange> {
-    let (min, max, is_integer) = match *field_type {
-        FieldType::Integer { min, max, .. } => (f64::from(min), f64::from(max), true),
-        FieldType::Float { min, max, .. } => (min, max, false),
-        _ => return None,
-    };
-    let max = max.min(SLIDER_CAP);
-    if !(min.is_finite() && max.is_finite() && min < max) {
-        return None;
-    }
-    let step = match max - min {
-        _ if is_integer => 1.,
-        width if width >= 10. => 1.,
-        width if width >= 1. => 0.1,
-        _ => 0.01,
-    };
-    Some(SliderRange { min, max, step })
+    field_type
+        .slider_span()
+        .map(|SliderSpan { min, max, step }| SliderRange { min, max, step })
 }
 
 fn slid_value(field_type: &FieldType, slid: f64) -> Option<Value> {

@@ -362,30 +362,6 @@ impl Dropdown {
         }
     }
 
-    pub(crate) fn control(&self, el: Rect, on_key: impl Fn(&Key) -> bool + 'static) -> Rect {
-        let id = self.rows.borrow()[0];
-        let keyed = self.clone();
-        el.a11y_id(id).a11y_member_of(self.button).on_key_down(
-            move |event: Event<KeyboardEventData>| {
-                let is_handled = match &event.key {
-                    Key::Named(NamedKey::Enter) => {
-                        keyed.close(By::Key);
-                        true
-                    }
-                    Key::Named(NamedKey::Tab) => {
-                        keyed.shut();
-                        false
-                    }
-                    Key::Named(NamedKey::Escape) => keyed.escape(),
-                    key => on_key(key),
-                };
-                if is_handled {
-                    event.stop_propagation();
-                }
-            },
-        )
-    }
-
     pub(crate) fn button(&self, el: Rect, is_enabled: bool, border: Option<Border>) -> Rect {
         let focus = focus_of(self.button);
         let border = if focus == Focus::Keyboard {
