@@ -32,7 +32,7 @@ const SHORTCUT_KEY: Modifiers = if cfg!(target_os = "macos") {
     Modifiers::CONTROL
 };
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Area {
     pub(super) left: f32,
     pub(super) top: f32,

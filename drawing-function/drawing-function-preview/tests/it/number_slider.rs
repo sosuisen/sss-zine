@@ -1,7 +1,7 @@
 use freya::prelude::*;
 use freya_testing::prelude::*;
 
-use crate::screen::{Area, click, entry, named_area, painted_color, show};
+use crate::screen::{Area, area_of, click, entry, named_area, painted_color, show};
 
 const APP_BLUE: [u8; 3] = [0, 120, 255];
 
@@ -61,4 +61,25 @@ fn the_bar_left_of_the_thumb_is_the_blue_of_the_app_and_the_rest_has_another_col
 
     assert_eq!(filled, APP_BLUE);
     assert_ne!(rest, filled);
+}
+
+fn focused_area(runner: &mut TestingRunner) -> Option<Area> {
+    let focus = runner.sync_and_update().focus;
+    runner.find(|node, element| {
+        (element.accessibility().a11y_id == Some(focus)).then(|| area_of(&node))
+    })
+}
+
+// 数の入力欄でTabを1回押すと、フォーカスは次の倍率の入力欄に移る。▼のボタンには止まらない。
+#[test]
+fn one_tab_goes_from_a_number_field_to_the_next_field() {
+    let mut runner = show();
+    let at = entry(&runner, "数").area.center();
+    click(&mut runner, at);
+    assert_eq!(focused_area(&mut runner), Some(entry(&runner, "数").area));
+
+    runner.press_key(Key::Named(NamedKey::Tab));
+    runner.sync_and_update();
+
+    assert_eq!(focused_area(&mut runner), Some(entry(&runner, "倍率").area));
 }

@@ -787,3 +787,27 @@ fn the_middle_tick_around_zero_shows_no_minus_sign() {
 
     assert_eq!(input(&runner, "ZERO").text, "0");
 }
+
+fn focus_the_letter_spacing_input(runner: &mut TestingRunner) {
+    super::keyboard::navigate_with_the_keyboard(runner);
+    let at = input(runner, LETTER_SPACING).area.center();
+    click_into_field(runner, at);
+}
+
+fn focused_input_of(runner: &mut TestingRunner, name: &str) -> bool {
+    focused_role(runner) == Some(AccessibilityRole::TextInput)
+        && super::keyboard::focused_area(runner) == Some(input(runner, name).area)
+}
+
+// 文字の間隔の入力欄でTabを1回押すと、フォーカスは次の行の高さの入力欄に移る。▼のボタンには止まらない。
+#[test]
+fn one_tab_goes_from_a_number_field_to_the_next_field() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    focus_the_letter_spacing_input(&mut runner);
+    assert!(focused_input_of(&mut runner, LETTER_SPACING));
+
+    super::keyboard::press(&mut runner, Key::Named(NamedKey::Tab));
+
+    assert!(focused_input_of(&mut runner, LINE_HEIGHT));
+}
