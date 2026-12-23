@@ -40,5 +40,6 @@ fn rebuilds_the_test_plugins() {
     build(&["--features", "colored"], "", "colored.wasm");
     build(&["--features", "short"], "", "short.wasm");
     build(&["--features", "ranges"], "", "ranges.wasm");
+    build(&["--features", "tight"], "", "tight.wasm");
     build(&[], "", "probe.wasm");
 }
