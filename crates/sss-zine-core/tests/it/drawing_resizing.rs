@@ -126,7 +126,7 @@ fn drawing_of_a_missing_plugin_is_resized() {
     assert_eq!(model.drawing_panel(), Some(&DrawingPanel::Missing));
 }
 
-// 入力欄の値の変更の`draw`を待つ間にリサイズしても、届いた答えは、SVGだけを替える。枠は、リサイズした大きさのままである。
+// 契約の外の順への備えである。入力欄の値の変更の`draw`を待つ間にリサイズしても、届いた答えは、SVGだけを替える。枠は、リサイズした大きさのままである。
 #[test]
 fn draw_that_returns_after_a_resize_keeps_the_resized_frame() {
     let (mut model, _) = model_with_a_drawing();
