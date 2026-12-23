@@ -126,7 +126,8 @@ pub const MIN_WINDOW_SIZE: (f32, f32) = (860., 600.);
 /// Shows the start-up dialog until the sheet is made or opened, and the sheet after that.
 /// When the settings turn the start-up dialog off, the main screen without a sheet takes its
 /// place.
-/// The sheet has a row with the file menu and the edit menu at the top of the window, unless the OS has the menu bar.
+/// The sheet has a row with the file menu and the edit menu at the top of the window, unless
+/// the OS has the menu bar.
 /// The start-up dialog leads to the sheet size dialog when the artist makes a new sheet.
 /// `store` keeps the model that the screen starts from. The screen only reads the model.
 /// Every event of the screen goes to the model through `dispatcher`.
@@ -199,7 +200,7 @@ pub fn root(
     });
 
     let has_sheet = store.read().model().sheet().is_some();
-    let root = window_area(screen, menu_bar.is_some())
+    let root = window_area(screen, edit_items, menu_bar.is_some())
         .child(ContextMenuViewer::new())
         .children(app_dialogs.shown(store, dispatcher, dialogs));
     let file_dialog = (*asking_path.read()).then(|| FocusTrap {
@@ -259,9 +260,10 @@ fn provide_shared_state(store: State<Store>, dispatcher: State<Dispatcher>) {
     ModalStack::provide();
 }
 
-fn window_area(screen: Screen, has_menu_bar: bool) -> Rect {
+fn window_area(screen: Screen, edit_items: EditItems, has_menu_bar: bool) -> Rect {
     rect()
         .expanded()
+        .on_ime_preedit(move |event: Event<ImePreeditEventData>| edit_items.on_ime_preedit(&event))
         .on_global_key_down(move |event: Event<KeyboardEventData>| {
             if !has_menu_bar && is_save_key(&event) {
                 screen.press(MenuCommand::Save);

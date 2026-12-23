@@ -100,8 +100,10 @@ impl MenuBar {
     /// and each time they change.
     ///
     /// While a field has the focus, both items can be chosen, because they work on the
-    /// characters of the field. The menu bar gives [`EditCommand::key_events`] to the window
-    /// when the artist chooses an item.
+    /// characters of the field. During a composition in the field, neither can.
+    ///
+    /// The menu bar gives [`EditCommand::key_events`] to the window when the artist chooses an
+    /// item.
     /// The screen calls `listener` on its own thread.
     ///
     /// [`EditCommand::key_events`]: crate::EditCommand::key_events

@@ -67,14 +67,20 @@ impl EnabledEditItems {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-pub(crate) struct EditItems(State<EnabledEditItems>);
+pub(crate) struct EditItems {
+    on_sheet: State<EnabledEditItems>,
+    composed_in: State<Option<AccessibilityId>>,
+}
 
 impl EditItems {
     pub(crate) fn use_new(menu_bar: Option<MenuBar>) -> Self {
-        let items = Self(use_state(EnabledEditItems::default));
+        let items = Self {
+            on_sheet: use_state(EnabledEditItems::default),
+            composed_in: use_state(|| None),
+        };
         use_side_effect(move || {
             if let Some(menu_bar) = &menu_bar {
-                menu_bar.tell_edit_items(if has_field_focus() {
+                menu_bar.tell_edit_items(if has_field_focus() && !items.is_composing() {
                     EnabledEditItems::ALL
                 } else {
                     items.enabled()
@@ -85,12 +91,26 @@ impl EditItems {
     }
 
     pub(crate) fn enabled(self) -> EnabledEditItems {
-        *self.0.read()
+        *self.on_sheet.read()
+    }
+
+    pub(crate) fn on_ime_preedit(mut self, event: &ImePreeditEventData) {
+        let focused = *Platform::get()
+            .current_window()
+            .focused_accessibility_id
+            .peek();
+        self.composed_in
+            .set_if_modified((!event.text.is_empty()).then_some(focused));
+    }
+
+    fn is_composing(self) -> bool {
+        let window = Platform::get().current_window();
+        *self.composed_in.read() == Some(*window.focused_accessibility_id.read())
     }
 
     pub(crate) fn use_follow(mut self, enabled: impl Fn() -> EnabledEditItems + 'static) {
-        use_side_effect(move || self.0.set_if_modified(enabled()));
-        use_drop(move || self.0.set_if_modified(EnabledEditItems::default()));
+        use_side_effect(move || self.on_sheet.set_if_modified(enabled()));
+        use_drop(move || self.on_sheet.set_if_modified(EnabledEditItems::default()));
     }
 }
 
