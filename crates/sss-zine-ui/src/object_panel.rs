@@ -350,6 +350,7 @@ fn look_row(
         .child(BlendMenu {
             selected: selected.map(Object::blend),
             focus: panel.blend_focus,
+            is_modal: panel.modals.is_shown(),
             store,
             dispatcher,
         })

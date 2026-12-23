@@ -1,11 +1,15 @@
 use freya::prelude::*;
 use freya_testing::prelude::*;
+use sss_zine_ui::{AppExit, MenuBar, MenuCommand};
+use std::path::{Path, PathBuf};
 use tempfile::TempDir;
 
 use super::format_dialog::drag;
 use super::format_spacing::input;
 use super::keyboard;
 use super::language::{in_each_language, tr};
+use super::leaving::press_discard;
+use super::modal_focus::focus_like_a_window;
 use super::object_opacity::{
     BACK, Kind, LOWER, UPPER, assert_near_color, file_with_look, opened, sheet_colors,
 };
@@ -13,12 +17,14 @@ use super::object_panel::panel_area;
 use super::opacity_field::line_texts;
 use super::saving::FakeDialog;
 use super::selection::click_item;
+use super::sheet_view::show_sheet_with_menu_bar;
 use super::sheet_view::{Area, area_of, assert_near, label_area, painted_color};
 use super::text::click;
 use super::typing::{shown_texts, type_characters};
-use super::waiting::settle;
+use super::waiting::{focused_role, settle, wait_until};
 
 const OPACITY: &str = "不透明度";
+const APP_SETTINGS: &str = "アプリの設定";
 const NAMES: [&str; 3] = ["通常", "乗算", "スクリーン"];
 const ENGLISH_NAMES: [&str; 3] = ["Normal", "Multiply", "Screen"];
 const CURRENT_ROW_COLOR: [u8; 3] = [45, 95, 165];
@@ -638,4 +644,112 @@ fn blend_list_left_from_the_menu_by_tab_stays_closed_after_coming_back() {
     keyboard::shift_tab_to(&mut runner, AccessibilityRole::ComboBox, "通常");
 
     assert!(rows(&runner).is_empty());
+}
+
+struct WithMenuBar {
+    runner: TestingRunner,
+    menu_bar: MenuBar,
+    dialog: FakeDialog,
+    file: PathBuf,
+}
+
+fn image_opened_by_the_menu_bar(dir: &TempDir) -> WithMenuBar {
+    let file = file_with_look(dir.path(), Kind::Image, r#""blend": "multiply""#);
+    let dialog = FakeDialog::default();
+    let menu_bar = MenuBar::new();
+    let mut runner = show_sheet_with_menu_bar(
+        dir.path(),
+        dialog.dialogs(),
+        AppExit::new(|| ()),
+        menu_bar.clone(),
+    );
+    open_by_the_menu_bar(&mut runner, (&menu_bar, &dialog), &file);
+    press_discard(&mut runner);
+    settle(&mut runner);
+    click_item(&mut runner, 0);
+    WithMenuBar {
+        runner,
+        menu_bar,
+        dialog,
+        file,
+    }
+}
+
+fn open_by_the_menu_bar(
+    runner: &mut TestingRunner,
+    (menu_bar, dialog): (&MenuBar, &FakeDialog),
+    file: &Path,
+) {
+    dialog.open(Some(file.to_path_buf()));
+    menu_bar.press(MenuCommand::Open);
+    settle(runner);
+}
+
+// 合成方法の一覧を開いている間に、メニューバーの「開く...」でファイルを開き直して、選択が外れると、一覧は閉じる。オブジェクトを選択し直しても、フォーカスは合成方法のメニューへ移らず、一覧は閉じたままである。
+#[test]
+fn blend_list_closes_for_good_when_the_selection_goes_away_without_a_press() {
+    let dir = TempDir::new().unwrap();
+    let WithMenuBar {
+        mut runner,
+        menu_bar,
+        dialog,
+        file,
+    } = image_opened_by_the_menu_bar(&dir);
+    focus_like_a_window(&runner);
+    open_menu(&mut runner);
+    assert_eq!(rows(&runner).len(), 3);
+
+    open_by_the_menu_bar(&mut runner, (&menu_bar, &dialog), &file);
+    assert!(rows(&runner).is_empty());
+    click_item(&mut runner, 0);
+    settle(&mut runner);
+
+    assert_ne!(focused_role(&mut runner), Some(AccessibilityRole::ComboBox));
+    assert!(rows(&runner).is_empty());
+}
+
+// 合成方法の一覧の行の上でマウスのボタンを押したまま、アプリの設定のダイアログが出て、ボタンを離しても、フォーカスは一覧に戻らない。ダイアログを閉じると、一覧は閉じたままで、メニューを押せば、また開く。
+#[test]
+fn blend_row_held_while_a_modal_dialog_comes_up_leaves_the_list_closed_and_ready_to_open() {
+    let dir = TempDir::new().unwrap();
+    let WithMenuBar {
+        mut runner,
+        menu_bar,
+        ..
+    } = image_opened_by_the_menu_bar(&dir);
+    focus_like_a_window(&runner);
+    open_menu(&mut runner);
+    let row = rows(&runner).remove(1).area.center();
+    let cursor = (f64::from(row.0), f64::from(row.1));
+    runner.send_event(PlatformEvent::Mouse {
+        name: MouseEventName::MouseDown,
+        cursor: cursor.into(),
+        button: Some(MouseButton::Left),
+    });
+    runner.sync_and_update();
+
+    menu_bar.press(MenuCommand::AppSettings);
+    wait_until(&mut runner, "the app settings shown", |runner| {
+        label_area(runner, |text| text == APP_SETTINGS).is_some()
+    });
+    runner.send_event(PlatformEvent::Mouse {
+        name: MouseEventName::MouseUp,
+        cursor: cursor.into(),
+        button: Some(MouseButton::Left),
+    });
+    settle(&mut runner);
+
+    assert!(rows(&runner).is_empty());
+    assert_ne!(
+        focused_role(&mut runner),
+        Some(AccessibilityRole::ListBoxOption)
+    );
+    runner.press_key(Key::Named(NamedKey::Escape));
+    wait_until(&mut runner, "the app settings closed", |runner| {
+        label_area(runner, |text| text == APP_SETTINGS).is_none()
+    });
+    settle(&mut runner);
+    assert!(rows(&runner).is_empty());
+    open_menu(&mut runner);
+    assert_eq!(rows(&runner).len(), 3);
 }

@@ -2,7 +2,7 @@ use std::{cell::Cell, rc::Rc};
 
 use freya::prelude::*;
 
-const NO_FOCUS: AccessibilityId = AccessibilityId(0);
+pub(crate) const NO_FOCUS: AccessibilityId = AccessibilityId(0);
 
 /// The modal dialogs on the screen, in the order they came up.
 /// Only the last one keeps the keyboard focus.
