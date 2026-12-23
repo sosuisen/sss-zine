@@ -826,6 +826,55 @@ fn open_list_above_the_menu_is_shortened_to_start_inside_a_low_window() {
     assert!(list.height < 400., "{list:?}");
 }
 
+// フォントの一覧の行の上でマウスのボタンを押したまま、アプリの設定のダイアログが出て、ボタンを離しても、フォーカスは一覧に戻らない。ダイアログを閉じると、一覧は閉じたままで、メニューを押せば、また開く。
+#[test]
+fn row_held_while_a_modal_dialog_comes_up_leaves_the_list_closed_and_ready_to_open() {
+    let dir = TempDir::new().unwrap();
+    let menu_bar = MenuBar::new();
+    let mut runner = show_sheet_with_menu_bar(
+        dir.path(),
+        cancelled_dialogs(),
+        AppExit::new(|| ()),
+        menu_bar.clone(),
+    );
+    add_sample_text(&mut runner);
+    open_menu(&mut runner);
+    let row = rows(&runner).remove(1).area.center();
+    let cursor = (f64::from(row.0), f64::from(row.1));
+    runner.send_event(PlatformEvent::Mouse {
+        name: MouseEventName::MouseDown,
+        cursor: cursor.into(),
+        button: Some(MouseButton::Left),
+    });
+    runner.sync_and_update();
+
+    menu_bar.press(MenuCommand::AppSettings);
+    wait_until(&mut runner, "the app settings shown", |runner| {
+        label_area(runner, |text| text == APP_SETTINGS).is_some()
+    });
+    runner.send_event(PlatformEvent::Mouse {
+        name: MouseEventName::MouseUp,
+        cursor: cursor.into(),
+        button: Some(MouseButton::Left),
+    });
+    settle(&mut runner);
+
+    assert!(rows(&runner).is_empty());
+    assert_ne!(
+        super::waiting::focused_role(&mut runner),
+        Some(AccessibilityRole::ListBoxOption)
+    );
+    runner.press_key(Key::Named(NamedKey::Escape));
+    wait_until(&mut runner, "the app settings closed", |runner| {
+        label_area(runner, |text| text == APP_SETTINGS).is_none()
+    });
+    wait_for_the_text_focus(&mut runner);
+    assert!(rows(&runner).is_empty());
+    open_menu(&mut runner);
+    settle(&mut runner);
+    assert!(is_list_open(&runner));
+}
+
 // フォントの一覧を開いたまま、OSのメニューバーの「アプリの設定...」でアプリの設定のダイアログを出すと、一覧は閉じる。ダイアログを閉じると、フォーカスはテキストに戻り、一覧は閉じたままである。
 #[test]
 fn open_list_closes_when_a_modal_dialog_is_shown() {
@@ -1405,4 +1454,106 @@ fn closing_the_list_by_keys_while_the_mouse_is_held_keeps_the_keys_working() {
         AccessibilityRole::ListBoxOption,
         "Sample Serif"
     ));
+}
+
+fn turn_the_wheel(runner: &mut TestingRunner, at: (f32, f32)) {
+    runner.send_event(PlatformEvent::Wheel {
+        name: WheelEventName::Wheel,
+        scroll: (0., -120.).into(),
+        cursor: (f64::from(at.0), f64::from(at.1)).into(),
+        source: WheelSource::Line,
+        phase: TouchPhase::Moved,
+    });
+}
+
+fn draw_a_frame(runner: &mut TestingRunner) {
+    runner.poll_n(std::time::Duration::from_millis(16), 1);
+}
+
+fn is_list_open(runner: &TestingRunner) -> bool {
+    !rows(runner).is_empty()
+}
+
+// スクロールバーの出ているフォントの一覧で、行の上にカーソルを置いたまま、ホイールで勢いよく回しても、一覧は開いたままである。
+#[test]
+fn hard_wheel_scroll_keeps_the_font_list_open() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet_with_fonts_in(dir.path(), (1024., 768.), thirty_fonts());
+    add_sample_text(&mut runner);
+    focus_like_a_window(&runner);
+    open_menu(&mut runner);
+    let row = rows(&runner).remove(3).area.center();
+    runner.move_cursor((f64::from(row.0), f64::from(row.1)));
+    settle(&mut runner);
+
+    for _ in 0..3 {
+        turn_the_wheel(&mut runner, row);
+        draw_a_frame(&mut runner);
+    }
+    settle(&mut runner);
+
+    assert!(is_list_open(&runner));
+}
+
+// スクロールバーの出ているフォントの一覧を、ホイールで勢いよく回したあと、一覧の外を押して閉じても、メニューを押せば、一覧はまた開き、今のフォントの行が一覧の中に見える。
+#[test]
+fn font_list_opens_again_on_the_current_font_after_a_hard_wheel_scroll() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet_with_fonts_in(dir.path(), (1024., 768.), thirty_fonts());
+    add_sample_text(&mut runner);
+    focus_like_a_window(&runner);
+    open_menu(&mut runner);
+    let list = box_area(&runner);
+    let title = label_area(&runner, |text| text == TITLE).expect("missing the title");
+    for _ in 0..3 {
+        turn_the_wheel(&mut runner, list.center());
+        draw_a_frame(&mut runner);
+    }
+    settle(&mut runner);
+
+    click(&mut runner, title.center());
+    assert!(!is_list_open(&runner));
+    open_menu(&mut runner);
+    settle(&mut runner);
+
+    assert!(
+        rows(&runner)
+            .iter()
+            .any(|row| row.name == DEFAULT_FONT && contains(list, row.area))
+    );
+}
+
+fn first_row_inside(runner: &TestingRunner, list: Area) -> Option<Row> {
+    rows(runner)
+        .into_iter()
+        .filter(|row| contains(list, row.area))
+        .min_by(|a, b| a.area.top.total_cmp(&b.area.top))
+}
+
+// ホイールを回したのと同じフレームで、一覧の外を押して閉じ、メニューで開き直すと、今のフォントの行が一覧の中に見え、ホイールで回すと、行が送られる。
+#[test]
+fn font_list_closed_right_after_a_wheel_turn_opens_on_the_current_font_and_scrolls_again() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet_with_fonts_in(dir.path(), (1024., 768.), thirty_fonts());
+    add_sample_text(&mut runner);
+    focus_like_a_window(&runner);
+    open_menu(&mut runner);
+    let list = box_area(&runner);
+    let title = label_area(&runner, |text| text == TITLE).expect("missing the title");
+    turn_the_wheel(&mut runner, list.center());
+
+    runner.click_cursor((f64::from(title.center().0), f64::from(title.center().1)));
+    settle(&mut runner);
+    open_menu(&mut runner);
+    settle(&mut runner);
+
+    let first = first_row_inside(&runner, list).expect("no row inside the list");
+    assert_eq!(first.name, DEFAULT_FONT);
+    turn_the_wheel(&mut runner, list.center());
+    for _ in 0..3 {
+        draw_a_frame(&mut runner);
+    }
+    settle(&mut runner);
+    let moved = first_row_inside(&runner, list).expect("no row inside the list");
+    assert_ne!(moved.name, DEFAULT_FONT);
 }

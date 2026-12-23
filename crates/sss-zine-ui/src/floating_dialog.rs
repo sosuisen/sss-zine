@@ -16,7 +16,6 @@ const SCROLLBAR_WIDTH: f32 = 20.;
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct DialogPlace {
     position: State<Option<(f32, f32)>>,
-    grab: State<Option<(f32, f32)>>,
     body_height: State<f32>,
     width: f32,
     first: (f32, f32),
@@ -30,7 +29,6 @@ impl DialogPlace {
     ) -> Self {
         Self {
             position,
-            grab: use_state(|| None),
             body_height: use_state(|| f32::MAX),
             width,
             first,
@@ -63,7 +61,6 @@ pub(crate) fn floating_dialog(
 ) -> Rect {
     let DialogPlace {
         mut position,
-        mut grab,
         mut body_height,
         ..
     } = place;
@@ -89,15 +86,14 @@ pub(crate) fn floating_dialog(
                 .alignment(BorderAlignment::Inner),
         )
         .on_global_pointer_move(move |event: Event<PointerEventData>| {
-            if let Some(offset) = *grab.peek() {
+            if let Some(offset) = options.grabbed() {
                 let at = location_of(&event);
                 position.set(Some(
                     place.inside_window((at.0 - offset.0, at.1 - offset.1), window_size()),
                 ));
             }
         })
-        .on_global_pointer_up(move |_| grab.set_if_modified(None))
-        .child(title_bar(title, (left, top), grab, options))
+        .child(title_bar(title, (left, top), options))
         .child(
             ScrollView::new()
                 .width(Size::fill())
@@ -114,12 +110,7 @@ pub(crate) fn floating_dialog(
         )
 }
 
-fn title_bar(
-    title: String,
-    (left, top): (f32, f32),
-    mut grab: State<Option<(f32, f32)>>,
-    options: ObjectOptions,
-) -> Rect {
+fn title_bar(title: String, (left, top): (f32, f32), options: ObjectOptions) -> Rect {
     rect()
         .width(Size::fill())
         .height(Size::px(TITLE_BAR_HEIGHT))
@@ -134,7 +125,7 @@ fn title_bar(
         .on_pointer_down(move |event: Event<PointerEventData>| {
             if event.is_primary() {
                 let at = location_of(&event);
-                grab.set(Some((at.0 - left, at.1 - top)));
+                options.grab((at.0 - left, at.1 - top));
             }
         })
         .child(label().width(Size::flex(1.)).max_lines(1).text(title))

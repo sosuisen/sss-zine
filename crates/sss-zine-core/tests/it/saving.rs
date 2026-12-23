@@ -518,6 +518,11 @@ pub(super) fn operations_of_the_artist() -> Vec<(&'static str, Operation)> {
             let image = object_id(model, 0);
             model.handle(Event::ObjectClicked(image));
         }),
+        ("delete with the key", |model| {
+            let text = object_id(model, 1);
+            model.handle(Event::ObjectClicked(text));
+            model.handle(Event::DeletePressed);
+        }),
         ("reorder", |model| {
             let (image, text) = (object_id(model, 0), object_id(model, 1));
             model.handle(Event::ObjectReordered {
@@ -620,6 +625,20 @@ pub(super) fn operations_that_do_nothing() -> Vec<(&'static str, Start, Operatio
             |model| {
                 let text = object_id(model, 1);
                 model.handle(Event::ObjectClicked(text));
+            },
+        ),
+        (
+            "press the delete key while the caret shows",
+            model_with_image_and_selected_text,
+            |model| {
+                model.handle(Event::DeletePressed);
+            },
+        ),
+        (
+            "press the selected text",
+            model_with_image_and_selected_text,
+            |model| {
+                to_text(model, TextSelectedEvent::Pressed);
             },
         ),
         (

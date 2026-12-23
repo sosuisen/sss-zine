@@ -27,6 +27,7 @@ pub(crate) fn blend_name(blend: BlendMode) -> String {
 pub(crate) struct BlendMenu {
     pub(crate) selected: Option<BlendMode>,
     pub(crate) focus: AccessibilityId,
+    pub(crate) is_modal: bool,
     pub(crate) store: State<Store>,
     pub(crate) dispatcher: State<Dispatcher>,
 }
@@ -34,12 +35,16 @@ pub(crate) struct BlendMenu {
 impl Component for BlendMenu {
     fn render(&self) -> impl IntoElement {
         let selected = self.selected;
-        let dropdown = use_dropdown(self.focus, BlendMode::ALL.len(), Release::Unfocus, false)
-            .chosen(
-                selected.and_then(|selected| {
-                    BlendMode::ALL.iter().position(|blend| *blend == selected)
-                }),
-            );
+        let dropdown = use_dropdown(
+            self.focus,
+            BlendMode::ALL.len(),
+            Release::Unfocus,
+            self.is_modal,
+        )
+        .chosen(
+            selected
+                .and_then(|selected| BlendMode::ALL.iter().position(|blend| *blend == selected)),
+        );
         let mut button_span = use_state(|| None::<(f32, f32)>);
         let width = use_state(|| 0.);
         let line = use_state(|| 0.);

@@ -5,8 +5,9 @@ use freya_testing::prelude::*;
 use tempfile::TempDir;
 
 use super::SHORTCUT_KEY;
+use super::selection::{click_item, show_caret};
 use super::sheet_view::show_sheet;
-use super::text::{add_sample_text, click, items};
+use super::text::{add_sample_text, items};
 use super::typing::{compose, press, shown_texts, type_characters};
 use super::waiting::settle;
 
@@ -166,7 +167,7 @@ fn composing_characters_are_shown_underlined_at_the_caret() {
     assert_eq!(items(&runner)[0].name, "テキスト");
 }
 
-// 別のテキストオブジェクトを選ぶと、変換中の文字は捨てられ、カーソルは選んだテキストオブジェクトの末尾に出る。前のテキストオブジェクトの変更は、ショートカットのキーとZで取り消されない。2つ目に追加したテキストオブジェクトでも、カーソルを動かせて、変換中の文字が出る。
+// パネルで別のテキストオブジェクトを選び、ハンドルをクリックすると、変換中の文字は捨てられ、カーソルは選んだテキストオブジェクトの末尾に出る。前のテキストオブジェクトの変更は、ショートカットのキーとZで取り消されない。2つ目に追加したテキストオブジェクトでも、カーソルを動かせて、変換中の文字が出る。
 #[test]
 fn selecting_another_text_starts_its_editing_afresh() {
     let dir = TempDir::new().unwrap();
@@ -177,8 +178,8 @@ fn selecting_another_text_starts_its_editing_afresh() {
     compose(&mut runner, "にほ");
     assert_eq!(shown_texts(&runner)[1].underlined, "にほ");
 
-    let lower = items(&runner)[1].area.center();
-    click(&mut runner, lower);
+    click_item(&mut runner, 1);
+    show_caret(&mut runner);
 
     let texts = shown_texts(&runner);
     assert_eq!(texts[0].cursor, Some(4));
@@ -214,7 +215,7 @@ fn other_letters_typed_with_the_control_key_are_not_added() {
     assert_eq!(items(&runner)[0].name, "テキスト");
 }
 
-// パネルで別のテキストオブジェクトを選ぶクリックと、文字のキーが、描き直す前にまとめて届いても、前のテキストオブジェクトの文字は、新しく選んだテキストオブジェクトに入らない。キーは捨てられる。
+// パネルで別のテキストオブジェクトを選ぶクリックと、文字のキーが、描き直す前にまとめて届いても、前のテキストオブジェクトの文字は、新しく選んだテキストオブジェクトに入らない。キーは捨てられ、カーソルは出ない。
 #[test]
 fn key_in_the_same_batch_as_selecting_another_text_is_dropped() {
     let dir = TempDir::new().unwrap();
@@ -241,7 +242,7 @@ fn key_in_the_same_batch_as_selecting_another_text_is_dropped() {
 
     let texts = shown_texts(&runner);
     assert_eq!(texts[0].characters, "テキスト");
-    assert_eq!(texts[0].cursor, Some(4));
+    assert_eq!(texts[0].cursor, None);
     assert_eq!(texts[1].characters, "テキスト上");
 }
 

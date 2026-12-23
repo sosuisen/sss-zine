@@ -6,7 +6,7 @@ use std::{
 
 use freya::prelude::*;
 
-use crate::{PressedInside, theme::colors, use_open_menu};
+use crate::{PressedInside, focus_trap::NO_FOCUS, theme::colors, use_open_menu};
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum Release {
@@ -39,6 +39,7 @@ pub(crate) struct Dropdown {
     length: usize,
     release: Release,
     inside: PressedInside,
+    scrolls: Rc<Cell<bool>>,
     scroll: Option<Scroll>,
     chosen: Option<usize>,
     is_open: bool,
@@ -166,9 +167,36 @@ pub(crate) fn use_dropdown(
     }
     let in_group = hand_off.has_focus(button);
     let was_in_group = use_hook(|| Rc::new(Cell::new(false)));
-    let is_handed_back = wanted
+    let scrolls = use_hook(|| Rc::new(Cell::new(false)));
+    let is_wanted = wanted
         .peek()
         .is_some_and(|id| id == button || rows.borrow().contains(&id));
+    if is_blocked && *open.peek() {
+        let (mut wanted, mut held) = (wanted, held);
+        open.set(false);
+        held.set_if_modified(false);
+        if is_wanted {
+            wanted.set(None);
+        }
+    }
+    let mut is_handed_back = is_wanted;
+    if scrolls.get()
+        && was_in_group.get()
+        && !in_group
+        && !is_handed_back
+        && *open.peek()
+        && !is_blocked
+    {
+        let focused = *Platform::get()
+            .current_window()
+            .focused_accessibility_id
+            .peek();
+        if focused == NO_FOCUS {
+            let mut wanted = wanted;
+            wanted.set(Some(button));
+            is_handed_back = true;
+        }
+    }
     if was_in_group.replace(in_group || is_handed_back) && !in_group && !is_handed_back {
         open.set_if_modified(false);
     }
@@ -195,6 +223,7 @@ pub(crate) fn use_dropdown(
         length,
         release,
         inside,
+        scrolls,
         scroll: None,
         chosen: None,
         is_open,
@@ -207,6 +236,7 @@ impl Dropdown {
     }
 
     pub(crate) fn scrolled(mut self, scroll: Scroll) -> Self {
+        self.scrolls.set(true);
         self.scroll = Some(scroll);
         self
     }
@@ -276,6 +306,7 @@ impl Dropdown {
             viewport,
         }) = self.scroll
         {
+            controller.stop();
             let top = index as f32 * row_height;
             let shown = -controller.position().y;
             if top < shown {

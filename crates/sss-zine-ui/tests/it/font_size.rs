@@ -16,7 +16,7 @@ use super::exporting::{dark_pixels, export, show_exporting};
 use super::format_spacing::dialog_area;
 use super::leaving::{label_areas, press_discard};
 use super::saving::{FakeDialog, press_save, says_that_the_save_failed, show};
-use super::selection::{click_item, frame_areas};
+use super::selection::{click_item, frame_areas, show_caret};
 use super::sheet_size_dialog::group_area;
 use super::sheet_view::{
     Area, area_of, drop_files, label_area, plain_png, show_sheet, show_sheet_with_dialogs,
@@ -351,7 +351,7 @@ fn arrow_key_in_the_field_keeps_the_save_failure_message() {
     assert_eq!(field_text(&runner), "32");
 }
 
-// 入力欄にフォーカスがある間に、パネルで別のテキストオブジェクトを選択すると、入力欄は、そのテキストオブジェクトのフォントサイズになる。その後に打った文字は、新しく選択したテキストオブジェクトに足される。
+// 入力欄にフォーカスがある間に、パネルで別のテキストオブジェクトを選択すると、入力欄は、そのテキストオブジェクトのフォントサイズになる。ハンドルをクリックしてから打った文字は、新しく選択したテキストオブジェクトに足される。
 #[test]
 fn field_follows_the_text_object_selected_while_the_field_has_the_focus() {
     let dir = TempDir::new().unwrap();
@@ -362,6 +362,7 @@ fn field_follows_the_text_object_selected_while_the_field_has_the_focus() {
 
     click_item(&mut runner, 1);
     assert_eq!(field_text(&runner), "32");
+    show_caret(&mut runner);
     runner.write_text("a");
     runner.sync_and_update();
 

@@ -21,6 +21,7 @@ mod click_selecting;
 mod color_code;
 mod color_history;
 mod color_panel;
+mod delete_key;
 mod deleting;
 mod deselecting;
 mod dragging;

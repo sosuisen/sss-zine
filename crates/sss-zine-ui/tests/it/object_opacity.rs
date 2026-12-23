@@ -17,7 +17,7 @@ use super::exporting::export;
 use super::language::tr;
 use super::leaving::press_discard;
 use super::saving::{FakeDialog, show};
-use super::selection::{click_item, frame_areas};
+use super::selection::{click_item, frame_areas, show_caret};
 use super::sheet_view::{image_areas, label_area, painted_color, sheet_area};
 use super::text::{click, labelled_areas};
 use super::typing::{ShownText, compose, press, shown_texts, type_characters};
@@ -448,7 +448,7 @@ pub(super) fn deselect_by_clicking_the_lower(runner: &mut TestingRunner) {
     runner.sync_and_update();
 }
 
-// テキストオブジェクトを選択して編集している間も、テキストオブジェクトは、決めた不透明度で描かれる。選択を外しても、同じである。
+// テキストオブジェクトを選択し、ハンドルを押してカーソルを出して編集している間も、テキストオブジェクトは、決めた不透明度で描かれる。選択を外しても、同じである。
 #[test]
 fn text_being_edited_is_drawn_with_its_opacity() {
     let dir = TempDir::new().unwrap();
@@ -458,7 +458,7 @@ fn text_being_edited_is_drawn_with_its_opacity() {
         &FakeDialog::default(),
     );
     click_item(&mut runner, 0);
-    runner.sync_and_update();
+    show_caret(&mut runner);
 
     let (editing, _) = sheet_colors(&mut runner, 1.);
     deselect_by_clicking_the_lower(&mut runner);
@@ -472,7 +472,7 @@ fn edited_text(runner: &TestingRunner) -> ShownText {
     shown_texts(runner).remove(0)
 }
 
-// 不透明度が50%のテキストオブジェクトも、選択すると編集できる。打った文字が入り、矢印のキーでカーソルが動き、変換中の文字には下線が付き、文字を押すと、押した所にカーソルが動く。
+// 不透明度が50%のテキストオブジェクトも、パネルで選択してハンドルを押すと、いつもどおり編集できる。打った文字が入り、矢印のキーでカーソルが動き、変換中の文字には下線が付き、文字を押すと、押した所にカーソルが動く。
 #[test]
 fn half_opaque_text_is_edited_as_usual() {
     let dir = TempDir::new().unwrap();
@@ -482,6 +482,7 @@ fn half_opaque_text_is_edited_as_usual() {
         &FakeDialog::default(),
     );
     click_item(&mut runner, 0);
+    show_caret(&mut runner);
     let before = edited_text(&runner);
     assert!(before.cursor.is_some(), "the text is not edited");
 
@@ -505,7 +506,7 @@ fn half_opaque_text_is_edited_as_usual() {
     assert_eq!(clicked.cursor, Some(0));
 }
 
-// 不透明度が0%のテキストオブジェクトも、選択すると、選択の枠が見え、打った文字が入る。
+// 不透明度が0%のテキストオブジェクトも、パネルで選択してハンドルを押すと、選択の枠が見え、打った文字が入る。
 #[test]
 fn invisible_text_shows_its_frame_and_takes_typing() {
     let dir = TempDir::new().unwrap();
@@ -515,6 +516,7 @@ fn invisible_text_shows_its_frame_and_takes_typing() {
         &FakeDialog::default(),
     );
     click_item(&mut runner, 0);
+    show_caret(&mut runner);
     let before = edited_text(&runner).characters;
 
     type_characters(&mut runner, "a");

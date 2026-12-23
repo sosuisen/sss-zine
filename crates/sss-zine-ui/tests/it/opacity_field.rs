@@ -11,7 +11,7 @@ use super::object_opacity::{
 };
 use super::object_panel::panel_area;
 use super::saving::FakeDialog;
-use super::selection::click_item;
+use super::selection::{click_item, show_caret};
 use super::sheet_view::{Area, area_of, assert_near, toolbar_area};
 use super::text::{items, labelled_areas};
 
@@ -141,6 +141,7 @@ fn typing_in_the_opacity_field_does_not_change_the_selected_text() {
     let dir = TempDir::new().unwrap();
     let mut runner = opened_with(&dir, Kind::Text, 100);
     click_item(&mut runner, 0);
+    show_caret(&mut runner);
 
     replace(&mut runner, OPACITY, "40");
 

@@ -9,8 +9,8 @@ use super::drawing_menu::{open_menu, role_areas};
 use super::object_opacity::opened;
 use super::rotated_objects::text_file;
 use super::saving::FakeDialog;
-use super::selection::click_item;
 use super::selection::frame_areas;
+use super::selection::{click_item, show_caret};
 use super::sheet_view::{
     Area, area_of, drop_files, image_areas, label_area, plain_png, scale_label, sheet_area,
     show_sheet, show_sheet_with_dialogs,
@@ -470,7 +470,7 @@ fn send_quick_click(runner: &mut TestingRunner, at: (f32, f32)) {
     }
 }
 
-// まだ一度も選ばれていないテキストを押してすぐ離し、画面が描き直される前に台紙の何もない所をクリックして選択を外すと、あとでそのテキストをパネルで選んだとき、カーソルは前に押した所ではなく、文字の終わりにある。
+// まだ一度も選ばれていないテキストを押してすぐ離し、画面が描き直される前に台紙の何もない所をクリックして選択を外すと、あとでそのテキストをパネルで選び、ハンドルをクリックしたとき、カーソルは前に押した所ではなく、文字の終わりにある。
 #[test]
 fn caret_waiting_for_a_text_is_dropped_when_the_selection_is_cleared() {
     let dir = TempDir::new().unwrap();
@@ -485,6 +485,7 @@ fn caret_waiting_for_a_text_is_dropped_when_the_selection_is_cleared() {
     settle(&mut runner);
     assert!(frame_areas(&runner).is_empty());
     click_item(&mut runner, 0);
+    show_caret(&mut runner);
 
     assert_eq!(shown_texts(&runner)[0].cursor, Some(4));
 }

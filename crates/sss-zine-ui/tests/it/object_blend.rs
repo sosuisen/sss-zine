@@ -8,7 +8,7 @@ use super::object_opacity::{
     rendered, sheet_colors, top_color, upper_with, zine,
 };
 use super::saving::FakeDialog;
-use super::selection::click_item;
+use super::selection::{click_item, show_caret};
 use super::sheet_view::{painted_color, sheet_area};
 use super::text::labelled_areas;
 use super::zooming::press_with_shortcut_key;
@@ -168,14 +168,14 @@ fn object_is_blended_in_the_exported_png() {
     }
 }
 
-// テキストオブジェクトを選択して編集している間も、テキストオブジェクトは、決めた合成方法で描かれる。選択を外しても、同じである。
+// テキストオブジェクトを選択し、ハンドルを押してカーソルを出して編集している間も、テキストオブジェクトは、決めた合成方法で描かれる。選択を外しても、同じである。
 #[test]
 fn text_being_edited_is_drawn_with_its_blend_mode() {
     let dir = TempDir::new().unwrap();
     let file = file_with_look(dir.path(), Kind::Text, &Blend::Multiply.look(100));
     let mut runner = opened(&dir, file, &FakeDialog::default());
     click_item(&mut runner, 0);
-    runner.sync_and_update();
+    show_caret(&mut runner);
 
     let (editing, _) = sheet_colors(&mut runner, 1.);
     deselect_by_clicking_the_lower(&mut runner);

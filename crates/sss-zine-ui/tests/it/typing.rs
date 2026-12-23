@@ -2,9 +2,9 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
-use super::selection::frame_areas;
+use super::selection::{click_item, frame_areas, show_caret};
 use super::sheet_view::{Area, area_of, assert_near, drop_files, plain_png, show_sheet};
-use super::text::{add_sample_text, click, items, press_add_text};
+use super::text::{add_sample_text, items, press_add_text};
 
 const TEXT_OBJECT: &str = "テキストのオブジェクト";
 const RED: [u8; 3] = [255, 0, 0];
@@ -229,7 +229,7 @@ fn committed_characters_replace_the_composing_characters() {
     assert_eq!(text.underlined, "");
 }
 
-// パネルでテキストの項目をクリックして選択を切り替えると、打った文字は、選択したテキストに入る。
+// パネルでテキストの項目をクリックして選択を切り替え、ハンドルをクリックすると、打った文字は、選択したテキストに入る。
 #[test]
 fn typed_characters_go_to_the_text_selected_in_the_panel() {
     let dir = TempDir::new().unwrap();
@@ -238,8 +238,8 @@ fn typed_characters_go_to_the_text_selected_in_the_panel() {
     add_sample_text(&mut runner);
     type_characters(&mut runner, "上");
 
-    let lower = items(&runner)[1].area.center();
-    click(&mut runner, lower);
+    click_item(&mut runner, 1);
+    show_caret(&mut runner);
     type_characters(&mut runner, "下");
 
     let texts = shown_texts(&runner);
@@ -247,7 +247,7 @@ fn typed_characters_go_to_the_text_selected_in_the_panel() {
     assert_eq!(texts[1].characters, "テキスト上");
 }
 
-// 画像を選択した後、パネルで同じテキストを選択し直すと、また文字を打てる。
+// 画像を選択した後、パネルで同じテキストを選択し直し、ハンドルをクリックすると、また文字を打てる。
 #[test]
 fn text_selected_again_after_an_image_takes_typed_characters() {
     let dir = TempDir::new().unwrap();
@@ -260,8 +260,8 @@ fn text_selected_again_after_an_image_takes_typed_characters() {
     );
     type_characters(&mut runner, "あ");
 
-    let text_item = items(&runner)[1].area.center();
-    click(&mut runner, text_item);
+    click_item(&mut runner, 1);
+    show_caret(&mut runner);
     type_characters(&mut runner, "い");
 
     assert_eq!(shown_texts(&runner)[0].characters, "テキストい");

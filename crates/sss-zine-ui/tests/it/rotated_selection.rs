@@ -8,7 +8,7 @@ use super::format_dialog::close_dialog;
 use super::object_opacity::{BACK, Color, Kind, near, opened, rendered};
 use super::rotated_objects::{lines_file, text_file, two_color_file};
 use super::saving::FakeDialog;
-use super::selection::{click_item, frame_areas};
+use super::selection::{click_item, frame_areas, show_caret};
 use super::sheet_view::{Area, assert_near, painted_color, sheet_area};
 use super::text::labelled_areas;
 use super::typing::{press, shown_texts};
@@ -224,6 +224,7 @@ pub(super) fn turned(point: (f32, f32), center: (f32, f32), degrees: f32) -> (f3
 fn selected_text(dir: &TempDir, degrees: i32) -> TestingRunner {
     let file = text_file(dir, TEXT_FRAME, &format!(r#", "rotation": {degrees}"#));
     let mut runner = selected(dir, file);
+    show_caret(&mut runner);
     wait_for_the_text_focus(&mut runner);
     runner
 }
@@ -294,6 +295,7 @@ fn turned_text_is_grabbed_below_its_overflowing_lines() {
     let dir = TempDir::new().unwrap();
     let file = lines_file(&dir, TEXT_FRAME, r#", "rotation": 90"#);
     let mut runner = selected(&dir, file);
+    show_caret(&mut runner);
     wait_for_the_text_focus(&mut runner);
     let screen = Screen::of(&runner);
     let text = shown_texts(&runner)[0].area;
@@ -328,6 +330,7 @@ fn selected_lines(dir: &TempDir, degrees: i32) -> TestingRunner {
         &format!(r#", "rotation": {degrees}"#),
     );
     let mut runner = selected(dir, file);
+    show_caret(&mut runner);
     wait_for_the_text_focus(&mut runner);
     runner
 }
@@ -542,6 +545,7 @@ fn drag_on_a_turned_text_selects_the_characters_it_passes() {
 
 fn selected_text_with(dir: &TempDir, file: PathBuf) -> TestingRunner {
     let mut runner = selected(dir, file);
+    show_caret(&mut runner);
     wait_for_the_text_focus(&mut runner);
     close_dialog(&mut runner);
     runner
