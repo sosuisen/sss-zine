@@ -247,6 +247,23 @@ fn keys_on_a_slider_are_one_step_until_it_closes() {
     }
 }
 
+// スライダーをキーで動かして閉じてから、欄に打つと、取り消しは、打った分だけを戻す。
+#[test]
+fn typing_in_the_field_after_its_slider_is_another_step() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = image_selected(&dir);
+    let name = "不透明度";
+    open_slider(&mut runner, name);
+    key_on_slider(&mut runner, NamedKey::ArrowLeft);
+    open_slider(&mut runner, name);
+    assert_eq!(input(&runner, name).text, "99");
+    commit(&mut runner, name, "50");
+    assert_eq!(input(&runner, name).text, "50");
+
+    undo(&mut runner);
+    assert_eq!(input(&runner, name).text, "99");
+}
+
 // 角度のスライダーが開いている間は、取り消しもやり直しもしない。左の端を押してから閉じ、取り消してやり直すと、もう一度開いたスライダーのつまみは、角度の欄と同じ180にある。
 #[test]
 fn undo_waits_while_the_angle_slider_is_open() {

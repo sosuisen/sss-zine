@@ -438,7 +438,6 @@ fn change_by(key: &Key, modifiers: Modifiers) -> (Change, bool) {
     match key {
         Key::Named(NamedKey::Backspace | NamedKey::Delete) => (Change::Delete, false),
         Key::Named(NamedKey::Enter) => (Change::Insert, true),
-        Key::Character(letter) if has_shortcut_key && letter == "x" => (Change::Delete, true),
         Key::Character(_) if has_shortcut_key => (Change::Insert, true),
         Key::Character(typed) => (Change::Insert, typed.ends_with(char::is_whitespace)),
         _ => (Change::Insert, false),
