@@ -56,6 +56,7 @@ mod thumbnail_file;
 mod turned_resizing;
 mod turning;
 mod typing;
+mod undoing;
 mod vertical_text;
 mod view;
 mod visibility;
