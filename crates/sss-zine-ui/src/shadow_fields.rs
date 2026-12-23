@@ -6,11 +6,12 @@ use sss_zine_core::TextSelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_document::{ObjectId, RgbColor, ShadowBlur, ShadowOffset, TextShadow};
 
+use number_slider::{NumberField, SliderRange};
+
 use crate::{
     color_code::small_color_code_field,
     color_swatch::{color_picker, color_swatch, inactive_swatch},
-    dropdown::Release,
-    number_field::{NumberField, SliderRange},
+    language::slider_button_name,
     text_target::TextTarget,
     theme::{colors, input_colors},
 };
@@ -173,11 +174,11 @@ fn percent_field<T: 'static>(
                 .theme_layout(crate::size_field::small_input_layout())
                 .on_submit(move |_| focus.request_unfocus())
                 .width(Size::px(FIELD_WIDTH)),
+            button_name: slider_button_name(&name_for_slider),
             name: name_for_slider,
             range: slider,
             value: value as f64,
             on_slide: EventHandler::new(on_slide),
-            release: Release::Unfocus,
             enabled,
             is_blocked: false,
         })

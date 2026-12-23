@@ -1,0 +1,16 @@
+[package]
+name = "number-slider"
+description = "The number field with a slider of sss-zine and of the preview of drawing functions"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+freya = "0.5.4"
+
+[dev-dependencies]
+freya-testing = "0.5.4"
+
+[lints]
+workspace = true

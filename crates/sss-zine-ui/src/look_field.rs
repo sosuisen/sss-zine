@@ -4,9 +4,10 @@ use sss_zine_core::SelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_document::{Object, ObjectId, Opacity, Rotation};
 
+use number_slider::{NumberField, SliderRange};
+
 use crate::{
-    dropdown::Release,
-    number_field::{NumberField, SliderRange},
+    language::slider_button_name,
     sample_width::{FIELD_SIDE_PADDING, hidden_label, widest_sample_space},
     size_field::{Typed, field_key_cancelling_on_escape, small_input_layout, take_typed},
     theme::input_colors,
@@ -169,6 +170,7 @@ impl Component for LookField {
         let field = NumberField {
             input,
             name: value.name(),
+            button_name: slider_button_name(&value.name()),
             range: value.slider_range(),
             value: slid as f64,
             on_slide: EventHandler::new(move |slid: f64| {
@@ -178,7 +180,6 @@ impl Component for LookField {
                     selected.dispatch(event);
                 }
             }),
-            release: Release::Unfocus,
             enabled: is_selected,
             is_blocked: self.is_modal,
         };

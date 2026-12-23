@@ -36,6 +36,11 @@ pub(crate) fn without_isolation(text: String) -> String {
     text.replace(['\u{2068}', '\u{2069}'], "")
 }
 
+/// Returns the name of the ▼ button that opens the slider of the field `name`.
+pub(crate) fn slider_button_name(name: &str) -> String {
+    without_isolation(t!("slider-of", name: name.to_owned()))
+}
+
 /// Returns the texts of the color panel in the language of the screen.
 pub(crate) fn color_picker_texts() -> ColorPickerTexts {
     ColorPickerTexts {

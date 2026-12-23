@@ -1,0 +1,16 @@
+//! The number field with a slider of sss-zine and of the preview of drawing functions.
+//!
+//! [`NumberField`] shows an input with a ▼ button beside it. Pressing the button opens a slider
+//! just below the field. The slider runs over a [`SliderRange`] and sends each value it is moved to.
+//!
+//! A window that must know about open sliders provides a [`SliderHost`] in the context.
+//! Without one, the sliders tell nobody.
+
+mod field;
+mod host;
+mod popup;
+mod range;
+
+pub use field::NumberField;
+pub use host::SliderHost;
+pub use range::SliderRange;

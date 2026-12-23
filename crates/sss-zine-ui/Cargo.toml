@@ -14,6 +14,7 @@ testing = ["sss-zine-render/testing"]
 [dependencies]
 # The color panel of the color fields. The preview of drawing functions uses it too.
 color-picker = { path = "../../drawing-function/color-picker" }
+number-slider = { path = "../../drawing-function/number-slider" }
 # The fields and values of the drawing options panel (ADR 012).
 drawing-function-api = { path = "../../drawing-function/drawing-function-api" }
 freya = { version = "0.5.4", features = ["engine", "i18n"] }

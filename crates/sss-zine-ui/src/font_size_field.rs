@@ -4,11 +4,9 @@ use sss_zine_core::TextSelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_document::{FontSize, ObjectId};
 
-use crate::{
-    dropdown::Release,
-    number_field::{NumberField, SliderRange},
-    text_target::TextTarget,
-};
+use number_slider::{NumberField, SliderRange};
+
+use crate::{language::slider_button_name, text_target::TextTarget};
 
 const FIELD_WIDTH: f32 = 36.;
 const SLIDER_RANGE: SliderRange = SliderRange::whole(1, 100);
@@ -68,10 +66,10 @@ impl Component for FontSizeField {
                     .on_submit(move |_| focus.request_unfocus())
                     .width(Size::px(FIELD_WIDTH)),
                 name: t!("font-size"),
+                button_name: slider_button_name(&t!("font-size")),
                 range: SLIDER_RANGE,
                 value: f64::from(font_size),
                 on_slide: EventHandler::new(on_slide),
-                release: Release::Unfocus,
                 enabled: true,
                 is_blocked: self.is_modal,
             })

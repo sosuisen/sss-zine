@@ -39,7 +39,6 @@ mod menu_bar;
 mod menu_texts;
 mod missing_fonts_dialog;
 mod modal_dialogs;
-mod number_field;
 mod object_look;
 mod object_options;
 mod object_panel;
@@ -243,6 +242,7 @@ pub fn root(
 
 fn provide_focus_keepers() {
     OpenMenus::provide();
+    number_slider::SliderHost::provide();
     dropdown::FocusHandOff::provide();
     ModalStack::provide();
 }

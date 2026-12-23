@@ -1,11 +1,11 @@
-use freya::{i18n::t, prelude::*};
+use freya::prelude::*;
 
 use crate::{
-    dropdown::{Dropdown, Release, use_dropdown},
-    language::without_isolation,
-    size_field::SMALL_FONT_SIZE,
-    theme::colors,
+    SliderRange,
+    popup::{Popup, use_popup},
 };
+
+const BUTTON_FONT_SIZE: f32 = 12.;
 
 const BUTTON_WIDTH: f32 = 14.;
 const BUTTON_LEFT_PADDING: f32 = 1.;
@@ -17,8 +17,6 @@ const THUMB: f32 = 10.;
 const INSET: f32 = 10.;
 const BOX_BORDERS: f32 = 2.;
 const WINDOW_EDGE_GAP: f32 = 4.;
-const PAGES: f64 = 10.;
-const PLACES: usize = 9;
 
 #[derive(Clone, Copy, PartialEq)]
 struct Row {
@@ -45,124 +43,34 @@ impl Row {
     }
 }
 
-#[derive(Clone, Copy, PartialEq)]
-pub(crate) struct SliderRange {
-    pub(crate) min: f64,
-    pub(crate) max: f64,
-    pub(crate) step: f64,
-}
-
-impl SliderRange {
-    pub(crate) const fn whole(min: i64, max: i64) -> Self {
-        Self {
-            min: min as f64,
-            max: max as f64,
-            step: 1.,
-        }
-    }
-
-    fn clamp(self, value: f64) -> f64 {
-        value.max(self.min).min(self.max)
-    }
-
-    fn share(self, value: f64) -> f64 {
-        (self.clamp(value) - self.min) / (self.max - self.min)
-    }
-
-    fn last(self) -> f64 {
-        ((self.max - self.min) / self.step).ceil()
-    }
-
-    fn position(self, index: f64) -> f64 {
-        if index <= 0. {
-            return self.min;
-        }
-        if index >= self.last() {
-            return self.max;
-        }
-        let value = self.min + index * self.step;
-        let tidy = format!("{value:.PLACES$}").parse::<f64>().unwrap_or(value) + 0.;
-        self.clamp(tidy)
-    }
-
-    fn index_of(self, value: f64) -> f64 {
-        (value - self.min) / self.step
-    }
-
-    fn tick_of(self, value: f64) -> Option<f64> {
-        let near = self.index_of(value).round();
-        (self.position(near) == value).then_some(near)
-    }
-
-    fn after(self, value: f64, positions: f64) -> f64 {
-        let index = self
-            .tick_of(value)
-            .unwrap_or_else(|| self.index_of(value).floor());
-        self.position(index + positions)
-    }
-
-    fn before(self, value: f64, positions: f64) -> f64 {
-        let index = self
-            .tick_of(value)
-            .unwrap_or_else(|| self.index_of(value).ceil());
-        self.position(index - positions)
-    }
-
-    fn page(self) -> f64 {
-        (self.last() / PAGES).round().max(1.)
-    }
-
-    fn moved(self, value: f64, key: &Key) -> Option<Option<f64>> {
-        let at = self.clamp(value);
-        let (target, is_up) = match key {
-            Key::Named(NamedKey::ArrowRight | NamedKey::ArrowUp) => (self.after(at, 1.), true),
-            Key::Named(NamedKey::ArrowLeft | NamedKey::ArrowDown) => (self.before(at, 1.), false),
-            Key::Named(NamedKey::PageUp) => (self.after(at, self.page()), true),
-            Key::Named(NamedKey::PageDown) => (self.before(at, self.page()), false),
-            Key::Named(NamedKey::End) => (self.max, true),
-            Key::Named(NamedKey::Home) => (self.min, false),
-            _ => return None,
-        };
-        let moves = if is_up {
-            target > value
-        } else {
-            target < value
-        };
-        Some(moves.then_some(target))
-    }
-
-    fn at(self, share: f64) -> f64 {
-        let share = if share.is_nan() {
-            0.
-        } else {
-            share.clamp(0., 1.)
-        };
-        let wanted = self.min + share * (self.max - self.min);
-        let near = self.position(self.index_of(wanted).round());
-        if (self.max - wanted).abs() < (wanted - near).abs() {
-            self.max
-        } else {
-            near
-        }
-    }
-}
-
+/// A number field: an input with a ▼ button that opens a slider just below the field.
+///
+/// The slider sends each value that it is moved to, by the pointer or by the keys.
+/// Enter, Tab and Esc close it, and so does a press outside it.
+/// Esc and a press outside also take the focus away from the button and the slider.
 #[derive(PartialEq)]
-pub(crate) struct NumberField {
-    pub(crate) input: Input,
-    pub(crate) name: String,
-    pub(crate) range: SliderRange,
-    pub(crate) value: f64,
-    pub(crate) on_slide: EventHandler<f64>,
-    pub(crate) release: Release,
-    pub(crate) enabled: bool,
-    pub(crate) is_blocked: bool,
+pub struct NumberField {
+    /// The input of the field, beside the button.
+    pub input: Input,
+    /// The name of the slider for assistive technology, such as the name of the field.
+    pub name: String,
+    /// The name of the ▼ button for assistive technology.
+    pub button_name: String,
+    /// The values that the slider runs over.
+    pub range: SliderRange,
+    /// The value that the thumb shows.
+    pub value: f64,
+    /// Receives each value that the slider is moved to.
+    pub on_slide: EventHandler<f64>,
+    /// Whether the button can be pressed.
+    pub enabled: bool,
+    /// Whether the slider is closed and cannot open, such as under a modal dialog.
+    pub is_blocked: bool,
 }
 
 impl Component for NumberField {
     fn render(&self) -> impl IntoElement {
-        let button = use_a11y();
-        let dropdown = use_dropdown(button, 1, self.release, self.is_blocked || !self.enabled);
+        let dropdown = use_popup(self.is_blocked || !self.enabled);
         let mut row = use_state(|| Row {
             left: 0.,
             top: 0.,
@@ -170,9 +78,9 @@ impl Component for NumberField {
         });
         let window = *Platform::get().current_window().root_size.read();
         let (offset_x, offset_y) = row.read().box_offset((window.width, window.height));
-        let colors = colors();
+        let colors = get_theme_or_default().read().colors.clone();
         let (enabled, is_open) = (self.enabled, dropdown.is_open());
-        let button_name = without_isolation(t!("slider-of", name: self.name.clone()));
+        let button_name = self.button_name.clone();
         rect()
             .child(
                 rect()
@@ -188,29 +96,26 @@ impl Component for NumberField {
                     })
                     .child(self.input.clone())
                     .child(
-                        dropdown
-                            .button(
-                                rect()
-                                    .a11y_alt(button_name)
-                                    .a11y_builder(move |node| {
-                                        if !enabled {
-                                            node.set_disabled();
-                                        }
-                                        node.set_expanded(is_open);
-                                    })
-                                    .width(Size::px(BUTTON_WIDTH))
-                                    .padding((0., 0., 0., BUTTON_LEFT_PADDING))
-                                    .cross_align(Alignment::Center)
-                                    .color(if self.enabled {
-                                        colors.text_secondary
-                                    } else {
-                                        colors.text_placeholder
-                                    })
-                                    .child(label().font_size(SMALL_FONT_SIZE).text("▼")),
-                                self.enabled,
-                                None,
-                            )
-                            .a11y_role(AccessibilityRole::Button),
+                        dropdown.button(
+                            rect()
+                                .a11y_alt(button_name)
+                                .a11y_builder(move |node| {
+                                    if !enabled {
+                                        node.set_disabled();
+                                    }
+                                    node.set_expanded(is_open);
+                                })
+                                .width(Size::px(BUTTON_WIDTH))
+                                .padding((0., 0., 0., BUTTON_LEFT_PADDING))
+                                .cross_align(Alignment::Center)
+                                .color(if self.enabled {
+                                    colors.text_secondary
+                                } else {
+                                    colors.text_placeholder
+                                })
+                                .child(label().font_size(BUTTON_FONT_SIZE).text("▼")),
+                            self.enabled,
+                        ),
                     ),
             )
             .maybe(dropdown.is_open(), |el| {
@@ -220,17 +125,15 @@ impl Component for NumberField {
                         .height(Size::px(0.))
                         .offset_x(offset_x)
                         .offset_y(offset_y)
-                        .child(
-                            dropdown
-                                .list(rect().width(Size::px(SLIDER_WIDTH)).child(SliderStrip {
-                                    dropdown: dropdown.clone(),
-                                    name: self.name.clone(),
-                                    range: self.range,
-                                    value: self.value,
-                                    on_slide: self.on_slide.clone(),
-                                }))
-                                .a11y_role(AccessibilityRole::Pane),
-                        ),
+                        .child(dropdown.list(rect().width(Size::px(SLIDER_WIDTH)).child(
+                            SliderStrip {
+                                dropdown: dropdown.clone(),
+                                name: self.name.clone(),
+                                range: self.range,
+                                value: self.value,
+                                on_slide: self.on_slide.clone(),
+                            },
+                        ))),
                 )
             })
     }
@@ -238,7 +141,7 @@ impl Component for NumberField {
 
 #[derive(PartialEq)]
 struct SliderStrip {
-    dropdown: Dropdown,
+    dropdown: Popup,
     name: String,
     range: SliderRange,
     value: f64,
@@ -250,7 +153,7 @@ impl Component for SliderStrip {
         let mut area = use_state(Area::default);
         let mut dragging = use_state(|| false);
         let mut sent = use_state(|| None::<f64>);
-        let colors = colors();
+        let colors = get_theme_or_default().read().colors.clone();
         let range = self.range;
         let value = if *sent.read() == Some(range.min) && self.value == range.max {
             range.min

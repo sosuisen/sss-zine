@@ -4,12 +4,9 @@ use sss_zine_core::TextSelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_document::{LetterSpacing, LineHeight, ObjectId};
 
-use crate::{
-    dropdown::Release,
-    number_field::{NumberField, SliderRange},
-    text_target::TextTarget,
-    theme::input_colors,
-};
+use number_slider::{NumberField, SliderRange};
+
+use crate::{language::slider_button_name, text_target::TextTarget, theme::input_colors};
 
 const FIELD_WIDTH: f32 = 40.;
 const LINE_HEIGHT_SLIDER_MAX: i64 = 300;
@@ -129,12 +126,12 @@ impl Component for SpacingField {
         let field = NumberField {
             input,
             name: self.name.clone(),
+            button_name: slider_button_name(&self.name),
             range: kind.slider_range(),
             value: self
                 .selected
                 .map_or(0., |(_, value)| value.slider_value() as f64),
             on_slide: EventHandler::new(move |value: f64| send_text(&value.to_string())),
-            release: Release::Unfocus,
             enabled,
             is_blocked: false,
         };
