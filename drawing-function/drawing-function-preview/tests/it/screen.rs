@@ -176,7 +176,11 @@ pub(super) fn click(runner: &mut TestingRunner, at: (f32, f32)) {
 }
 
 fn retype(runner: &mut TestingRunner, label: &str, text: &str) {
-    let at = entry(runner, label).area.center();
+    retype_above(runner, label, WINDOW.1, text);
+}
+
+fn retype_above(runner: &mut TestingRunner, label: &str, bottom: f32, text: &str) {
+    let at = entry_above(runner, label, bottom).area.center();
     click(runner, at);
     runner.send_event(PlatformEvent::Keyboard {
         name: KeyboardEventName::KeyDown,
@@ -1339,7 +1343,7 @@ fn every_entry_undoes_and_redoes_its_own_characters() {
     ] {
         let read = |runner: &TestingRunner| entry_above(runner, label, EXPORT_WINDOW.1).text;
         let before = read(&runner);
-        retype(&mut runner, label, text);
+        retype_above(&mut runner, label, EXPORT_WINDOW.1, text);
         let after = read(&runner);
         assert_ne!(after, before, "{label}");
 

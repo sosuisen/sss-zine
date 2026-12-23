@@ -10,11 +10,28 @@ pub fn is_save_key(event: &KeyboardEventData) -> bool {
         && matches!(&event.key, Key::Character(letter) if letter.eq_ignore_ascii_case("s"))
 }
 
+/// Returns the letter of an undo or redo key: Z or Y with Ctrl, or with Cmd on macOS.
+///
+/// The letter is in lowercase. The key may have Shift too.
+#[must_use]
+pub fn history_letter(event: &KeyboardEventData) -> Option<char> {
+    let Key::Character(letter) = &event.key else {
+        return None;
+    };
+    if !event.modifiers.contains(Modifiers::ctrl_or_meta()) {
+        return None;
+    }
+    ['z', 'y']
+        .into_iter()
+        .find(|known| letter.eq_ignore_ascii_case(known.encode_utf8(&mut [0; 1])))
+}
+
 /// Returns whether a text field takes the key, and keeps the other keys from the window.
 ///
 /// Pass it to `on_pre_key_down` of an `Input`. The field takes Enter, Escape, Shift and the
 /// editing keys. Tab and the save key go on to the window. Shortcuts other than select all,
-/// copy, cut, paste, undo and redo go nowhere.
+/// copy, cut, paste, undo and redo go nowhere. A [`TextField`](crate::TextField) without its
+/// own undo hands the undo and redo keys to the window before this function sees them.
 pub fn is_field_key(event: Event<KeyboardEventData>) -> bool {
     match &event.key {
         Key::Named(NamedKey::Enter | NamedKey::Escape | NamedKey::Shift) => true,

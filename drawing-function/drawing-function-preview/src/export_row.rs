@@ -1,3 +1,4 @@
+use color_picker::TextField;
 use freya::prelude::*;
 
 use crate::{
@@ -51,11 +52,11 @@ impl Component for ExportRow {
                     .content(Content::Flex)
                     .cross_align(Alignment::Center)
                     .spacing(SPACING)
-                    .child(
+                    .child(TextField::new(
                         Input::new(subfolder)
                             .placeholder("Subfolder")
                             .width(Size::flex(1.)),
-                    )
+                    ))
                     .child(
                         Button::new()
                             .enabled(accepted && !building)

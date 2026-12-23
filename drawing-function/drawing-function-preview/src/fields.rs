@@ -1,6 +1,6 @@
 use std::hash::{BuildHasher, RandomState};
 
-use color_picker::{ColorPanel, ColorPickerTexts};
+use color_picker::{ColorPanel, ColorPickerTexts, TextField};
 use drawing_function_api::{Field, FieldType, Localized, localized_text};
 use drawing_function_sdk::Color as PluginColor;
 use freya::prelude::*;
@@ -113,7 +113,7 @@ fn number(
     put: impl FnMut(String) + Copy + 'static,
 ) -> Element {
     let Some(span) = field_type.slider_span() else {
-        return entry.width(Size::fill()).into_element();
+        return TextField::new(entry.width(Size::fill())).into_element();
     };
     let is_integer = matches!(field_type, FieldType::Integer { .. });
     NumberField::new(
@@ -145,7 +145,7 @@ fn line(entry: Input, beside: impl IntoElement) -> Element {
         .width(Size::fill())
         .cross_align(Alignment::Center)
         .spacing(SPACING)
-        .child(entry)
+        .child(TextField::new(entry))
         .child(beside)
         .into_element()
 }

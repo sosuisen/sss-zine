@@ -65,6 +65,7 @@ pub struct NumberField {
     on_step_ended: Option<EventHandler<()>>,
     enabled: bool,
     is_blocked: bool,
+    own_undo: bool,
 }
 
 impl NumberField {
@@ -93,6 +94,7 @@ impl NumberField {
             on_step_ended: None,
             enabled: true,
             is_blocked: false,
+            own_undo: true,
         }
     }
 
@@ -161,7 +163,8 @@ impl NumberField {
     /// Without it, the field does not take these keys. They go on to the window, and the caller
     /// handles them.
     #[must_use]
-    pub const fn own_undo(self, _own_undo: bool) -> Self {
+    pub const fn own_undo(mut self, own_undo: bool) -> Self {
+        self.own_undo = own_undo;
         self
     }
 }
@@ -212,7 +215,7 @@ impl Component for NumberField {
         let colors = get_theme_or_default().read().colors.clone();
         let (enabled, is_open) = (self.enabled, popup.is_open());
         let button_name = self.button_name.clone();
-        let input = TextField::new(self.input_with_keys(&popup));
+        let input = TextField::new(self.input_with_keys(&popup)).own_undo(self.own_undo);
         let (on_slide, on_release) =
             use_slide_steps(&self.on_slide, self.on_step_ended.clone(), is_open);
         rect()

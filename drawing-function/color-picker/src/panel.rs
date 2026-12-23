@@ -164,6 +164,7 @@ pub struct ColorPanel {
     on_change: EventHandler<Color>,
     on_settle: EventHandler<()>,
     shows_eyedropper: bool,
+    own_undo: bool,
     swatch: (f32, f32),
     key: DiffKey,
 }
@@ -182,6 +183,7 @@ impl ColorPanel {
             on_change: on_change.into(),
             on_settle: EventHandler::new(|()| {}),
             shows_eyedropper: true,
+            own_undo: true,
             swatch: SWATCH,
             key: DiffKey::None,
         }
@@ -222,8 +224,8 @@ impl ColorPanel {
     /// Without it, a field does not take these keys. They go on to the window, and the caller
     /// handles them.
     #[must_use]
-    pub const fn own_undo(self, _own_undo: bool) -> Self {
-        self
+    pub fn own_undo(self, own_undo: bool) -> Self {
+        Self { own_undo, ..self }
     }
 }
 
@@ -288,7 +290,7 @@ impl Component for ColorPanel {
             .maybe_child(open().then(|| {
                 popup(
                     picking,
-                    &self.texts,
+                    (&self.texts, self.own_undo),
                     areas,
                     (focuses, dropper, self.shows_eyedropper),
                     (open, size),
@@ -320,7 +322,7 @@ struct Areas {
 
 fn popup(
     picking: Picking,
-    texts: &ColorPickerTexts,
+    (texts, own_undo): (&ColorPickerTexts, bool),
     Areas { drag, square, hue }: Areas,
     (focuses, dropper, shows_eyedropper): (ColorFocuses, PanelEyedropper, bool),
     (mut open, mut size): (State<bool>, State<Option<Size2D>>),
@@ -407,11 +409,12 @@ fn popup(
                     (drag, square),
                 ))
                 .child(hue_bar(picking.clone(), texts.hue.clone(), (drag, hue)))
-                .children(channel_rows(&picking, focuses, &texts.sliders))
+                .children(channel_rows(&picking, focuses, &texts.sliders, own_undo))
                 .child(hex_row(
                     HexField {
                         color: shown,
                         focus: focuses.fields[HEX_FIELD],
+                        own_undo,
                         on_leave: picking.on_leave(),
                         on_typed: EventHandler::new(move |color| picking.mix(color)),
                     },
@@ -639,7 +642,12 @@ impl Channel {
     }
 }
 
-fn channel_rows(picking: &Picking, focuses: ColorFocuses, sliders: &[String; 3]) -> Vec<Element> {
+fn channel_rows(
+    picking: &Picking,
+    focuses: ColorFocuses,
+    sliders: &[String; 3],
+    own_undo: bool,
+) -> Vec<Element> {
     let hsv = *picking.hsv.read();
     let rgb = *picking.known.read();
     let field = |channel: Channel, focus: AccessibilityId| {
@@ -649,6 +657,7 @@ fn channel_rows(picking: &Picking, focuses: ColorFocuses, sliders: &[String; 3])
             name: channel.name(),
             max: channel.max(),
             focus,
+            own_undo,
             value: channel.of(rgb, hsv),
             on_set: EventHandler::from(move |value| channel.apply(&picking, value)),
             on_leave,
@@ -701,6 +710,7 @@ struct ChannelField {
     name: &'static str,
     max: u32,
     focus: AccessibilityId,
+    own_undo: bool,
     value: u32,
     on_set: EventHandler<u32>,
     on_leave: EventHandler<()>,
@@ -726,13 +736,16 @@ impl Component for ChannelField {
             .a11y_role(AccessibilityRole::Group)
             .a11y_alt(self.name)
             .width(Size::fill())
-            .child(TextField::new(
-                Input::new(setter)
-                    .a11y_id(focus)
-                    .on_pre_key_down(is_field_key)
-                    .on_submit(move |_| focus.request_unfocus())
-                    .width(Size::fill()),
-            ))
+            .child(
+                TextField::new(
+                    Input::new(setter)
+                        .a11y_id(focus)
+                        .on_pre_key_down(is_field_key)
+                        .on_submit(move |_| focus.request_unfocus())
+                        .width(Size::fill()),
+                )
+                .own_undo(self.own_undo),
+            )
     }
 }
 
@@ -814,6 +827,7 @@ impl Component for ChannelRow {
 struct HexField {
     color: Color,
     focus: AccessibilityId,
+    own_undo: bool,
     on_typed: EventHandler<Color>,
     on_leave: EventHandler<()>,
 }
@@ -843,13 +857,16 @@ impl Component for HexField {
                     .a11y_role(AccessibilityRole::Group)
                     .a11y_alt(HEX)
                     .width(Size::fill())
-                    .child(TextField::new(
-                        Input::new(setter)
-                            .a11y_id(focus)
-                            .on_pre_key_down(is_field_key)
-                            .on_submit(move |_| focus.request_unfocus())
-                            .width(Size::fill()),
-                    )),
+                    .child(
+                        TextField::new(
+                            Input::new(setter)
+                                .a11y_id(focus)
+                                .on_pre_key_down(is_field_key)
+                                .on_submit(move |_| focus.request_unfocus())
+                                .width(Size::fill()),
+                        )
+                        .own_undo(self.own_undo),
+                    ),
             )
     }
 }

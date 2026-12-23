@@ -25,7 +25,7 @@ mod texts;
 pub use eyedropper::Eyedropper;
 pub use history::{ColorHistory, HISTORY_LIMIT};
 pub use hsv::Hsv;
-pub use keys::{editor_key, is_field_key, is_save_key};
+pub use keys::{editor_key, history_letter, is_field_key, is_save_key};
 pub use mouse_focus::let_go_after_a_mouse_press;
 pub use open_panels::OpenColorPanels;
 pub use panel::{ColorFocuses, ColorPanel};
