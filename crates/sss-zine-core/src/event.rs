@@ -217,6 +217,8 @@ pub enum Event {
     ///
     /// While a drawing is being added, the model asks to draw with the default values of the
     /// fields, with [`FileEffect::CallDraw`](crate::FileEffect::CallDraw).
+    /// The result of a call that [`Event::UndoPressed`] or [`Event::RedoPressed`] dropped is
+    /// ignored.
     /// This event must arrive only after [`FileEffect::CallUsage`](crate::FileEffect::CallUsage).
     UsageReturned(Result<UsageInfo, UsageFailure>),
     /// The call that [`FileEffect::CallDraw`](crate::FileEffect::CallDraw) asked for returned.
@@ -226,6 +228,8 @@ pub enum Event {
     /// with that frame size. When the second one comes back, the drawing is added at the center
     /// of the sheet, on top of the other objects, and it is selected. It has the SVG of the
     /// second `draw`, or the SVG of the first one when the second one failed.
+    /// The result of a call that [`Event::UndoPressed`] or [`Event::RedoPressed`] dropped is
+    /// ignored.
     /// This event must arrive only after [`FileEffect::CallDraw`](crate::FileEffect::CallDraw).
     DrawReturned(Result<Drawing, DrawFailure>),
     /// The artist clicked a drawing in the object panel.
@@ -527,6 +531,41 @@ pub enum Event {
         dx: f32,
         /// How far the view moves down, in logical pixels.
         dy: f32,
+    },
+    /// The artist ended an operation that sends its event many times, such as a drag.
+    ///
+    /// The same operation on the same object is a new step of the undo history afterwards
+    /// (ADR 023). The sheet and the selection stay as they are.
+    /// This event can arrive before the sheet is made.
+    StepEnded,
+    /// The artist asked to undo the last operation on the sheet.
+    ///
+    /// The sheet, the selection and the caret of the selected text go back to what they were
+    /// before that operation (ADR 023). Nothing outside the sheet goes back, such as the
+    /// settings and the scale.
+    /// The model stops waiting for a call of a drawing function. When the selection that comes
+    /// back is a drawing, the model asks for its fields as at [`Event::DrawingClicked`].
+    /// When there is nothing to undo, nothing happens; see
+    /// [`Model::can_undo`](crate::Model::can_undo).
+    /// This event can arrive before the sheet is made.
+    UndoPressed {
+        /// A random number for the seeds without a default value, as in
+        /// [`Event::DrawingClicked`].
+        random: u32,
+    },
+    /// The artist asked to do the last undone operation again.
+    ///
+    /// The sheet, the selection and the caret of the selected text go back to what they were
+    /// at the matching [`Event::UndoPressed`]. The calls of the drawing functions are handled
+    /// as at that event too. An operation that changes the sheet after an
+    /// undo leaves nothing to redo.
+    /// When there is nothing to redo, nothing happens; see
+    /// [`Model::can_redo`](crate::Model::can_redo).
+    /// This event can arrive before the sheet is made.
+    RedoPressed {
+        /// A random number for the seeds without a default value, as in
+        /// [`Event::DrawingClicked`].
+        random: u32,
     },
 }
 
