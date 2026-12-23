@@ -40,7 +40,6 @@ mod menu_row;
 mod menu_texts;
 mod missing_fonts_dialog;
 mod modal_dialogs;
-mod number_field;
 mod object_look;
 mod object_options;
 mod object_panel;
@@ -256,6 +255,7 @@ fn use_window(store: State<Store>, dispatcher: State<Dispatcher>) {
 fn provide_shared_state(store: State<Store>, dispatcher: State<Dispatcher>) {
     provide_color_history(store, dispatcher);
     OpenMenus::provide();
+    number_slider::SliderHost::provide();
     dropdown::FocusHandOff::provide();
     ModalStack::provide();
 }

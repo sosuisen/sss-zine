@@ -1,5 +1,6 @@
 use color_picker::{ColorFocuses, OpenColorPanels};
 use freya::{i18n::t, prelude::*};
+use number_slider::SliderHost;
 use sss_zine_core::{
     DrawingSelectedEvent, Event as ModelEvent, ImageSelectedEvent, Model, ObjectGeometry,
     ResizeHandle, SelectedEvent, Selection, TextSelectedEvent, Zoom,
@@ -105,6 +106,7 @@ impl Component for SheetView {
             editing,
             eyedropper: self.eyedropper.provide(),
             menus: use_consume::<OpenMenus>(),
+            sliders: use_consume::<SliderHost>(),
             color_panels: OpenColorPanels::provide(),
             options: self.options,
             modals: self.modals,
@@ -343,6 +345,7 @@ fn use_selected_text_focus(
         .map(|text| text_focuses.of(text.id()));
     let is_text_focused = text_focus.is_some_and(|text_focus| text_focus.is_focused());
     let hand_off = use_consume::<FocusHandOff>();
+    let sliders = use_consume::<SliderHost>();
     let is_tool_focused = text_tools.font_size_focus.is_focused()
         || hand_off.has_focus(text_tools.font_family_focus)
         || text_tools.text_color_focus.is_focused()
@@ -355,7 +358,9 @@ fn use_selected_text_focus(
         || panel.keep_ratio_focus.is_focused()
         || hand_off.has_focus(panel.blend_focus)
         || hand_off.holds_focus()
-        || hand_off.is_pending();
+        || hand_off.is_pending()
+        || sliders.holds_focus()
+        || sliders.is_pending();
     use_side_effect_with_deps(
         &(
             text_focus,
@@ -436,6 +441,7 @@ struct SheetViewState {
     editing: TextEditing,
     eyedropper: Eyedropper,
     menus: OpenMenus,
+    sliders: SliderHost,
     color_panels: OpenColorPanels,
     options: ObjectOptions,
     modals: ModalDialogs,
@@ -515,7 +521,7 @@ impl SheetViewState {
     }
 
     fn on_pointer_down(self, event: &Event<PointerEventData>) {
-        if !event.is_primary() || self.menus.is_any_open() {
+        if !event.is_primary() || (self.menus.is_any_open() || self.sliders.is_any_open()) {
             return;
         }
         let Some(point) = self.pointer_on_sheet(event) else {
@@ -575,7 +581,10 @@ impl SheetViewState {
     }
 
     fn on_backdrop_down(mut self, event: &Event<PointerEventData>) {
-        if !event.is_primary() || self.menus.is_any_open() || self.press_selected_frame(event) {
+        if !event.is_primary()
+            || (self.menus.is_any_open() || self.sliders.is_any_open())
+            || self.press_selected_frame(event)
+        {
             return;
         }
         if self.store.peek().model().selection() == Selection::NoSelection {
@@ -925,6 +934,8 @@ impl SheetViewState {
             || has_field_focus()
             || self.is_dragging()
             || self.menus.is_list_open()
+            || self.sliders.holds_focus()
+            || self.sliders.is_pending()
             || self.color_panels.is_any_open()
             || self.editing.is_composing()
         {
@@ -946,7 +957,9 @@ impl SheetViewState {
     }
 
     fn is_busy(self) -> bool {
-        self.is_dragging() || self.menus.is_any_open() || self.color_panels.is_any_open()
+        self.is_dragging()
+            || (self.menus.is_any_open() || self.sliders.is_any_open())
+            || self.color_panels.is_any_open()
     }
 
     fn is_drawing_selected(self) -> bool {

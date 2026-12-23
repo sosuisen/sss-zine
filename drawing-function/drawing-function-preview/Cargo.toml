@@ -11,6 +11,8 @@ repository.workspace = true
 color-picker = { path = "../color-picker" }
 drawing-function-api = { path = "../drawing-function-api" }
 drawing-function-sdk = { path = "../drawing-function-sdk" }
+# The number fields with a slider, the same as in the app.
+number-slider = { path = "../number-slider" }
 freya = { version = "0.5.4", features = ["engine"] }
 freya-skia-safe = { version = "0.104.0", default-features = false, features = ["svg"] }
 

@@ -102,7 +102,52 @@ pub struct UsageInfo {
     pub fields: Vec<Field>,
 }
 
+/// The part of a number field that a host shows as a slider, and the step of the slider.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SliderSpan {
+    /// The value at the left end.
+    pub min: f64,
+    /// The value at the right end.
+    pub max: f64,
+    /// The distance between two values next to each other.
+    pub step: f64,
+}
+
+const SLIDER_CAP: f64 = 500.;
+
 impl FieldType {
+    /// Returns the span of the slider that a host shows beside a number field.
+    ///
+    /// The slider runs from the smallest value of the field to its largest value or 500,
+    /// whichever is smaller.
+    /// An integer moves by 1. A float moves by 1 when the slider is at least 10 wide,
+    /// by 0.1 when it is at least 1 wide, and by 0.01 otherwise.
+    /// Returns `None` for a field that is not a number, and for a number field whose smallest
+    /// or largest value is not finite, whose smallest value is 500 or more, or whose smallest
+    /// value is not below its largest value.
+    #[must_use]
+    pub fn slider_span(&self) -> Option<SliderSpan> {
+        let (min, max, is_integer) = match *self {
+            Self::Integer { min, max, .. } => (f64::from(min), f64::from(max), true),
+            Self::Float { min, max, .. } => (min, max, false),
+            Self::Choice { .. } | Self::Color { .. } | Self::Seed { .. } => return None,
+        };
+        if !(min.is_finite() && max.is_finite()) {
+            return None;
+        }
+        let max = max.min(SLIDER_CAP);
+        if min >= max {
+            return None;
+        }
+        let step = match max - min {
+            _ if is_integer => 1.,
+            width if width >= 10. => 1.,
+            width if width >= 1. => 0.1,
+            _ => 0.01,
+        };
+        Some(SliderSpan { min, max, step })
+    }
+
     /// Returns the smallest and the largest value of a number field as one text, such as `3 – 20`.
     ///
     /// A host shows this text beside the input.

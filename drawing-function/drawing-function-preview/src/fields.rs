@@ -4,6 +4,7 @@ use color_picker::{ColorPanel, ColorPickerTexts};
 use drawing_function_api::{Field, FieldType, Localized, localized_text};
 use drawing_function_sdk::Color as PluginColor;
 use freya::prelude::*;
+use number_slider::{NumberField, SliderRange};
 
 pub(crate) const ERROR_COLOR: (u8, u8, u8) = (200, 30, 30);
 const SPACING: f32 = 4.;
@@ -12,6 +13,7 @@ const RANGE_SIZE: f32 = 13.;
 const RANGE_COLOR: (u8, u8, u8) = (110, 110, 110);
 const COLOR_ENTRY_WIDTH: f32 = 140.;
 const SEED_ENTRY_WIDTH: f32 = 110.;
+const NUMBER_ENTRY_WIDTH: f32 = 140.;
 const ROW_HEIGHT: f32 = 28.;
 const SHOWN_ROWS: usize = 6;
 const CURRENT_ROW_COLOR: (u8, u8, u8) = (210, 230, 255);
@@ -37,6 +39,7 @@ impl Component for FieldView {
     fn render(&self) -> impl IntoElement {
         let (index, mut texts) = (self.index, self.texts);
         let mut shown = use_state(|| texts.peek()[index].clone());
+        let input_id = use_hook(AccessibilityId::new_unique);
         let mut put = move |text: String| {
             if *shown.peek() != text {
                 shown.set(text.clone());
@@ -46,7 +49,14 @@ impl Component for FieldView {
         let entry = Input::new(WritableSetter::new(shown, put));
         let control = match &self.field.field_type {
             FieldType::Integer { .. } | FieldType::Float { .. } => {
-                entry.width(Size::fill()).into_element()
+                let label = text_in(&self.field.label, self.language);
+                number(
+                    &self.field.field_type,
+                    (entry, input_id),
+                    label,
+                    &shown.read(),
+                    put,
+                )
             }
             FieldType::Choice { items, .. } => {
                 let rows: Vec<(String, String)> = items
@@ -93,6 +103,40 @@ impl Component for FieldView {
                 el.child(label().color(ERROR_COLOR).text(message))
             })
     }
+}
+
+fn number(
+    field_type: &FieldType,
+    (entry, input_id): (Input, AccessibilityId),
+    label: String,
+    text: &str,
+    put: impl FnMut(String) + Copy + 'static,
+) -> Element {
+    let Some(span) = field_type.slider_span() else {
+        return entry.width(Size::fill()).into_element();
+    };
+    let is_integer = matches!(field_type, FieldType::Integer { .. });
+    NumberField::new(
+        entry.width(Size::px(NUMBER_ENTRY_WIDTH)),
+        input_id,
+        SliderRange {
+            min: span.min,
+            max: span.max,
+            step: span.step,
+        },
+        EventHandler::new(move |slid: f64| {
+            let mut put = put;
+            put(if is_integer {
+                format!("{}", slid.round() as i64)
+            } else {
+                slid.to_string()
+            });
+        }),
+    )
+    .button_name(format!("{label} slider"))
+    .name(label)
+    .value(text.trim().parse().unwrap_or(span.min))
+    .into_element()
 }
 
 fn line(entry: Input, beside: impl IntoElement) -> Element {

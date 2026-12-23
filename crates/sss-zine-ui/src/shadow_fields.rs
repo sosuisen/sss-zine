@@ -6,11 +6,12 @@ use sss_zine_core::TextSelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_document::{ObjectId, RgbColor, ShadowBlur, ShadowOffset, TextShadow};
 
+use number_slider::{NumberField, SliderRange};
+
 use crate::{
     color_code::small_color_code_field,
     color_swatch::{color_picker, color_swatch, inactive_swatch},
-    dropdown::Release,
-    number_field::{NumberField, SliderRange},
+    language::slider_button_name,
     step_end::StepEnd,
     text_target::TextTarget,
     theme::{colors, input_colors},
@@ -166,24 +167,25 @@ fn percent_field<T: 'static>(
         .a11y_role(AccessibilityRole::Group)
         .a11y_alt(name)
         .child(label().width(Size::px(NAME_WIDTH)).text(shown_name))
-        .child(NumberField {
-            input: Input::new(setter)
-                .a11y_id(focus)
-                .enabled(enabled)
-                .theme_colors(input_colors(enabled))
-                .on_pre_key_down(is_field_key)
-                .theme_layout(crate::size_field::small_input_layout())
-                .on_submit(move |_| focus.request_unfocus())
-                .width(Size::px(FIELD_WIDTH)),
-            name: name_for_slider,
-            range: slider,
-            value: value as f64,
-            on_slide: EventHandler::new(on_slide),
-            release: Release::Unfocus,
-            enabled,
-            on_step_ended: step_end.handler(),
-            is_blocked: false,
-        })
+        .child(
+            NumberField::new(
+                Input::new(setter)
+                    .enabled(enabled)
+                    .theme_colors(input_colors(enabled))
+                    .theme_layout(crate::size_field::small_input_layout())
+                    .on_submit(move |_| focus.request_unfocus())
+                    .width(Size::px(FIELD_WIDTH)),
+                focus,
+                slider,
+                EventHandler::new(on_slide),
+            )
+            .button_name(slider_button_name(&name_for_slider))
+            .name(name_for_slider)
+            .value(value as f64)
+            .on_pre_key_down(is_field_key)
+            .on_step_ended(step_end.handler())
+            .enabled(enabled),
+        )
         .child(label().margin((0., 0., 0., 6.)).text("%"))
         .child(label().margin((0., 0., 0., 8.)).text(range))
 }

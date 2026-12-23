@@ -1,0 +1,251 @@
+use std::{cell::Cell, rc::Rc};
+
+use freya::prelude::*;
+
+use crate::host::{SliderHost, Slot};
+
+const FOCUS_TRIES: u8 = 3;
+
+#[derive(Clone, Copy, PartialEq)]
+enum By {
+    Key,
+    Pointer,
+}
+
+#[derive(Clone, PartialEq)]
+pub(crate) struct Popup {
+    input: AccessibilityId,
+    button: AccessibilityId,
+    strip: AccessibilityId,
+    open: State<bool>,
+    opened_by: State<By>,
+    wanted: State<Option<AccessibilityId>>,
+    held: State<bool>,
+    inside: Rc<Cell<bool>>,
+    is_open: bool,
+}
+
+pub(crate) fn use_popup(input: AccessibilityId, is_blocked: bool) -> Popup {
+    let button = use_a11y();
+    let strip = use_hook(AccessibilityId::new_unique);
+    let mut open = use_state(|| false);
+    let opened_by = use_state(|| By::Key);
+    let wanted = use_state(|| None::<AccessibilityId>);
+    let held = use_state(|| false);
+    use_hand_off(input, wanted, held);
+    let slot = SliderHost::use_for_slider(Slot {
+        strip,
+        is_open: Cell::new(false),
+        wanted,
+    });
+    let in_group = *Platform::get()
+        .current_window()
+        .focused_accessibility_id
+        .read()
+        == strip;
+    let is_wanted = *wanted.peek() == Some(strip);
+    if is_blocked && *open.peek() {
+        let (mut wanted, mut held) = (wanted, held);
+        open.set(false);
+        held.set_if_modified(false);
+        if is_wanted {
+            wanted.set(None);
+        }
+    }
+    use_side_effect_with_deps(&(is_blocked, in_group), |&(is_blocked, in_group)| {
+        if is_blocked && in_group {
+            let focused = *Platform::get()
+                .current_window()
+                .focused_accessibility_id
+                .peek();
+            focused.request_unfocus();
+        }
+    });
+    let is_open = open() && (in_group || is_wanted) && !is_blocked;
+    slot.is_open.set(is_open);
+    let inside = use_hook(|| Rc::new(Cell::new(false)));
+    Popup {
+        input,
+        button,
+        strip,
+        open,
+        opened_by,
+        wanted,
+        held,
+        inside,
+        is_open,
+    }
+}
+
+fn use_hand_off(
+    input: AccessibilityId,
+    mut wanted: State<Option<AccessibilityId>>,
+    held: State<bool>,
+) {
+    let seen = use_hook(|| Rc::new(Cell::new((None::<AccessibilityId>, 0_u8))));
+    use_side_effect(move || {
+        let window = Platform::get().current_window();
+        let focused = *window.focused_accessibility_id.read();
+        let role = window.focused_accessibility_node.read().role();
+        let Some(id) = wanted() else {
+            seen.set((None, 0));
+            return;
+        };
+        if held() {
+            return;
+        }
+        let (last, tries) = seen.get();
+        let has_landed = id == focused && (id == input || role == AccessibilityRole::Slider);
+        if has_landed || tries >= FOCUS_TRIES {
+            seen.set((None, 0));
+            wanted.set(None);
+        } else if last != Some(focused) {
+            seen.set((Some(focused), tries + 1));
+            id.request_focus();
+        }
+    });
+}
+
+fn has_focus(strip: AccessibilityId) -> bool {
+    *Platform::get()
+        .current_window()
+        .focused_accessibility_id
+        .peek()
+        == strip
+}
+
+impl Popup {
+    pub(crate) fn is_open(&self) -> bool {
+        self.is_open
+    }
+
+    fn close(&self, by: By) {
+        if by == By::Key && *self.opened_by.peek() == By::Key {
+            self.shut();
+            self.focus(self.input);
+        } else {
+            self.shut();
+            self.unfocus();
+        }
+    }
+
+    fn shut(&self) {
+        let (mut open, mut held) = (self.open, self.held);
+        open.set_if_modified(false);
+        held.set_if_modified(false);
+    }
+
+    fn let_go(&self) {
+        let mut held = self.held;
+        held.set_if_modified(false);
+    }
+
+    fn toggle(&self, by: By) {
+        if has_focus(self.strip) && *self.open.peek() {
+            self.close(by);
+        } else {
+            let (mut open, mut opened_by) = (self.open, self.opened_by);
+            opened_by.set(by);
+            open.set(true);
+            self.focus(self.strip);
+        }
+    }
+
+    fn unfocus(&self) {
+        let mut wanted = self.wanted;
+        wanted.set_if_modified(None);
+        self.strip.request_unfocus();
+    }
+
+    fn focus(&self, id: AccessibilityId) {
+        let mut wanted = self.wanted;
+        wanted.set(Some(id));
+    }
+
+    fn leave(&self) -> bool {
+        let mut wanted = self.wanted;
+        self.let_go();
+        wanted.set_if_modified(None);
+        false
+    }
+
+    fn escape(&self) -> bool {
+        self.shut();
+        self.unfocus();
+        true
+    }
+
+    pub(crate) fn control(&self, el: Rect, on_key: impl Fn(&Key) -> bool + 'static) -> Rect {
+        let keyed = self.clone();
+        el.a11y_id(self.strip).a11y_focusable(true).on_key_down(
+            move |event: Event<KeyboardEventData>| {
+                let is_handled = match &event.key {
+                    Key::Named(NamedKey::Enter) => {
+                        keyed.close(By::Key);
+                        true
+                    }
+                    Key::Named(NamedKey::Tab) => keyed.leave(),
+                    Key::Named(NamedKey::Escape) => keyed.escape(),
+                    key => on_key(key),
+                };
+                if is_handled {
+                    event.stop_propagation();
+                }
+            },
+        )
+    }
+
+    pub(crate) fn open_by_key(&self) {
+        let (mut open, mut opened_by) = (self.open, self.opened_by);
+        opened_by.set(By::Key);
+        open.set(true);
+        self.focus(self.strip);
+    }
+
+    pub(crate) fn button(&self, el: Rect, is_enabled: bool) -> Rect {
+        let (pressed, inside, outside) = (self.clone(), self.inside.clone(), self.clone());
+        el.a11y_id(self.button)
+            .a11y_focusable(false)
+            .a11y_role(AccessibilityRole::Button)
+            .on_press(move |event: Event<PressEventData>| {
+                if is_enabled {
+                    pressed.toggle(By::Pointer);
+                }
+                event.prevent_default();
+                event.stop_propagation();
+            })
+            .on_mouse_down(move |_| inside.set(true))
+            .on_global_pointer_down(move |_| {
+                if !outside.inside.replace(false) && *outside.open.peek() {
+                    outside.shut();
+                    if has_focus(outside.strip) {
+                        outside.unfocus();
+                    }
+                }
+            })
+    }
+
+    pub(crate) fn list(&self, el: Rect) -> Rect {
+        let colors = get_theme_or_default().read().colors.clone();
+        let pressed = self.clone();
+        let (released, moved) = (self.clone(), self.clone());
+        el.a11y_role(AccessibilityRole::Pane)
+            .layer(Layer::Overlay)
+            .on_mouse_down(move |_| {
+                pressed.inside.set(true);
+                let mut held = pressed.held;
+                held.set(true);
+                pressed.focus(pressed.strip);
+            })
+            .on_global_pointer_up(move |_| released.let_go())
+            .on_global_pointer_move(move |_| moved.let_go())
+            .border(
+                Border::new()
+                    .fill(colors.border)
+                    .width(1.)
+                    .alignment(BorderAlignment::Outer),
+            )
+            .background(colors.surface_tertiary)
+            .color(colors.text_primary)
+    }
+}

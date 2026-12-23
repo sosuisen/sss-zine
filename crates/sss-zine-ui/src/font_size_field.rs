@@ -4,12 +4,9 @@ use sss_zine_core::TextSelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_document::{FontSize, ObjectId};
 
-use crate::{
-    dropdown::Release,
-    number_field::{NumberField, SliderRange},
-    step_end::StepEnd,
-    text_target::TextTarget,
-};
+use number_slider::{NumberField, SliderRange};
+
+use crate::{language::slider_button_name, step_end::StepEnd, text_target::TextTarget};
 
 const FIELD_WIDTH: f32 = 36.;
 const SLIDER_RANGE: SliderRange = SliderRange::whole(1, 100);
@@ -63,22 +60,23 @@ impl Component for FontSizeField {
             .a11y_role(AccessibilityRole::Group)
             .a11y_alt(t!("font-size"))
             .child(label().text(t!("size")))
-            .child(NumberField {
-                input: Input::new(setter)
-                    .a11y_id(focus)
-                    .on_pre_key_down(is_field_key)
-                    .theme_layout(crate::size_field::small_input_layout())
-                    .on_submit(move |_| focus.request_unfocus())
-                    .width(Size::px(FIELD_WIDTH)),
-                name: t!("font-size"),
-                range: SLIDER_RANGE,
-                value: f64::from(font_size),
-                on_slide: EventHandler::new(on_slide),
-                release: Release::Unfocus,
-                enabled: true,
-                on_step_ended: step_end.handler(),
-                is_blocked: self.is_modal,
-            })
+            .child(
+                NumberField::new(
+                    Input::new(setter)
+                        .theme_layout(crate::size_field::small_input_layout())
+                        .on_submit(move |_| focus.request_unfocus())
+                        .width(Size::px(FIELD_WIDTH)),
+                    focus,
+                    SLIDER_RANGE,
+                    EventHandler::new(on_slide),
+                )
+                .name(t!("font-size"))
+                .button_name(slider_button_name(&t!("font-size")))
+                .value(f64::from(font_size))
+                .on_pre_key_down(is_field_key)
+                .on_step_ended(step_end.handler())
+                .blocked(self.is_modal),
+            )
             .child(label().text("px"))
     }
 }
