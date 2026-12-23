@@ -1,6 +1,6 @@
 use drawing_function_api::{Argument, FrameSize, UsageInfo, Value, limits};
 
-use super::{Model, Selection};
+use super::{Model, Selection, writing::Writing};
 use crate::{
     AddDrawingFailure, DrawFailure, Drawing, DrawingFields, DrawingPanel, DrawingSelectedEvent,
     Effect, FileEffect, UsageFailure,
@@ -37,6 +37,10 @@ impl Model {
         &mut self,
         result: Result<UsageInfo, UsageFailure>,
     ) -> Vec<Effect> {
+        if self.dropped_usages > 0 {
+            self.dropped_usages -= 1;
+            return Vec::new();
+        }
         match self.pending_call.take() {
             Some(PendingCall::AddUsage { plugin, random }) => {
                 self.usage_returned_to_add(plugin, random, result)
@@ -86,7 +90,41 @@ impl Model {
         })]
     }
 
+    pub(super) fn writing_of_returned_draw(&self) -> Writing {
+        if self.dropped_draws > 0 {
+            return Writing::Nothing;
+        }
+        match self.pending_call {
+            Some(PendingCall::PanelDraw { .. }) => Writing::Answer,
+            Some(PendingCall::AddFramedDraw { .. }) => Writing::Once,
+            Some(
+                PendingCall::AddUsage { .. }
+                | PendingCall::PanelUsage { .. }
+                | PendingCall::AddDraw(_),
+            )
+            | None => Writing::Nothing,
+        }
+    }
+
+    pub(super) fn drop_pending_call(&mut self) {
+        match self.pending_call.take() {
+            Some(PendingCall::AddUsage { .. } | PendingCall::PanelUsage { .. }) => {
+                self.dropped_usages += 1;
+            }
+            Some(
+                PendingCall::PanelDraw { .. }
+                | PendingCall::AddDraw(_)
+                | PendingCall::AddFramedDraw { .. },
+            ) => self.dropped_draws += 1,
+            None => {}
+        }
+    }
+
     pub(super) fn draw_returned(&mut self, result: Result<Drawing, DrawFailure>) -> Vec<Effect> {
+        if self.dropped_draws > 0 {
+            self.dropped_draws -= 1;
+            return Vec::new();
+        }
         match self.pending_call.take() {
             Some(PendingCall::PanelDraw { id, arguments }) => {
                 self.panel_draw_returned(id, arguments, result);
@@ -220,16 +258,20 @@ impl Model {
         if self.selection == Selection::DrawingSelected(id) {
             return Vec::new();
         }
-        let Some(drawing) = self
+        let sheet = self
             .sheet
             .as_ref()
-            .expect("contract: DrawingClicked must not arrive before the sheet is made")
-            .objects()
-            .iter()
-            .find_map(|object| object.as_drawing().filter(|drawing| drawing.id() == id))
-        else {
+            .expect("contract: DrawingClicked must not arrive before the sheet is made");
+        if sheet.index_of(id).is_none() {
             return Vec::new();
-        };
+        }
+        self.select(Selection::DrawingSelected(id));
+        self.artist_acted();
+        self.make_drawing_panel(id, random)
+    }
+
+    pub(super) fn make_drawing_panel(&mut self, id: ObjectId, random: u32) -> Vec<Effect> {
+        let drawing = self.drawing(id);
         let is_listed = self
             .drawing_functions
             .iter()
@@ -238,8 +280,6 @@ impl Model {
             plugin: drawing.plugin().to_owned(),
             plugin_version: Some(drawing.plugin_version()),
         });
-        self.select(Selection::DrawingSelected(id));
-        self.artist_acted();
         if !is_listed {
             self.drawing_panel = Some(DrawingPanel::Missing);
             return Vec::new();

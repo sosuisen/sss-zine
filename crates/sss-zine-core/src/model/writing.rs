@@ -7,6 +7,7 @@ pub(super) enum Writing {
     Nothing,
     Once,
     Continuing(Run),
+    Answer,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -37,6 +38,7 @@ enum Kind {
     ShadowY,
     ShadowBlur,
     ShadowColor,
+    DrawingValue,
 }
 
 fn continuing(kind: Kind, id: ObjectId) -> Writing {
@@ -54,13 +56,13 @@ impl Model {
                 kind: Kind::BackgroundColor,
                 target: Target::Sheet,
             }),
+            Event::DrawReturned(_) => self.writing_of_returned_draw(),
             Event::SheetSizeChanged(_)
             | Event::BackgroundImagePlaced(_)
             | Event::BackgroundImageRemoved
             | Event::FileRead { .. }
             | Event::AddTextPressed
             | Event::AddVerticalTextPressed
-            | Event::DrawReturned(_)
             | Event::ObjectReordered { .. }
             | Event::ObjectDeleted(_)
             | Event::DeletePressed
@@ -174,7 +176,8 @@ impl DrawingSelectedEvent {
     pub(super) fn writing(&self, id: ObjectId) -> Writing {
         match self {
             Self::Resized { .. } | Self::ResizedFreely { .. } => continuing(Kind::Resize, id),
-            Self::ValueChanged { .. } | Self::ResizeEnded { .. } => Writing::Nothing,
+            Self::ValueChanged { .. } => continuing(Kind::DrawingValue, id),
+            Self::ResizeEnded { .. } => Writing::Nothing,
         }
     }
 }

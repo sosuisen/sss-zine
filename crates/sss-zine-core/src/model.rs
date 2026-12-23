@@ -110,6 +110,8 @@ pub struct Model {
     pending_background_image: Option<BackgroundImage>,
     has_background_image_failed: bool,
     pending_call: Option<PendingCall>,
+    dropped_usages: usize,
+    dropped_draws: usize,
     drawing_functions: Vec<DrawingFunction>,
     add_drawing_failure: Option<AddDrawingFailure>,
     drawing_panel: Option<DrawingPanel>,
@@ -183,6 +185,8 @@ impl Model {
             pending_background_image: None,
             has_background_image_failed: false,
             pending_call: None,
+            dropped_usages: 0,
+            dropped_draws: 0,
             drawing_functions: Vec::new(),
             add_drawing_failure: None,
             drawing_panel: None,
@@ -647,8 +651,8 @@ impl Model {
             Event::Zoomed { zoom, anchor } => self.zoom(zoom, anchor),
             Event::Scrolled { dx, dy } => self.scroll(dx, dy),
             Event::StepEnded => self.history.cut(self.sheet.as_ref()),
-            Event::UndoPressed { .. } => self.travel(History::undo),
-            Event::RedoPressed { .. } => self.travel(History::redo),
+            Event::UndoPressed { random } => return self.travel(History::undo, random),
+            Event::RedoPressed { random } => return self.travel(History::redo, random),
         }
         Vec::new()
     }
@@ -680,15 +684,22 @@ impl Model {
         })
     }
 
-    fn travel(&mut self, go: impl FnOnce(&mut History, Step) -> Option<Step>) {
+    fn travel(&mut self, go: fn(&mut History, Step) -> Option<Step>, random: u32) -> Vec<Effect> {
         self.history.cut(self.sheet.as_ref());
         let Some(step) = self.step().and_then(|now| go(&mut self.history, now)) else {
-            return;
+            return Vec::new();
         };
         self.sheet = Some(step.sheet);
         self.select(step.selection);
         self.is_text_caret_hidden = step.is_text_caret_hidden;
+        self.drop_pending_call();
         self.artist_acted();
+        match step.selection {
+            Selection::DrawingSelected(id) => self.make_drawing_panel(id, random),
+            Selection::NoSelection | Selection::ImageSelected(_) | Selection::TextSelected(_) => {
+                Vec::new()
+            }
+        }
     }
 
     fn artist_acted(&mut self) {

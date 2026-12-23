@@ -52,6 +52,7 @@ impl History {
                 self.cut(sheet);
                 true
             }
+            Writing::Answer => !self.has_step,
             Writing::Continuing(run) if self.run == Some(run) => !self.has_step,
             Writing::Continuing(run) => {
                 self.cut(sheet);
