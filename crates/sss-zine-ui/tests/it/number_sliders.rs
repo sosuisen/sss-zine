@@ -547,3 +547,28 @@ fn look_slider_held_while_a_modal_dialog_comes_up_stays_closed() {
         assert_eq!(slider_values(&runner, name), None, "{name}");
     }
 }
+
+// 角度のスライダーの左の端を押すと、角度の欄は180を示すが、つまみは左の端の-180に残る。左の矢印キーでは動かず、右の矢印キーで-179になる。Homeで左の端に戻る。閉じて開き直すと、180の角度のつまみは右の端にある。
+#[test]
+fn angle_slider_keeps_its_thumb_at_the_left_end_at_minus_180() {
+    let dir = TempDir::new().unwrap();
+    let file = file_with_look(dir.path(), Kind::Image, r#""rotation": 30"#);
+    let mut runner = opened(&dir, file, &FakeDialog::default());
+    click_item(&mut runner, 0);
+    open_slider(&mut runner, ANGLE);
+
+    press_slider_end(&mut runner, ANGLE, false);
+    assert_eq!(input(&runner, ANGLE).text, "180");
+    assert_eq!(slider_values(&runner, ANGLE), Some((-180., -180., 180.)));
+    send_key(&mut runner, NamedKey::ArrowLeft, Modifiers::empty());
+    assert_eq!(slider_values(&runner, ANGLE), Some((-180., -180., 180.)));
+    send_key(&mut runner, NamedKey::ArrowRight, Modifiers::empty());
+    assert_eq!(input(&runner, ANGLE).text, "-179");
+    send_key(&mut runner, NamedKey::Home, Modifiers::empty());
+    assert_eq!(input(&runner, ANGLE).text, "180");
+    assert_eq!(slider_values(&runner, ANGLE), Some((-180., -180., 180.)));
+
+    open_slider(&mut runner, ANGLE);
+    open_slider(&mut runner, ANGLE);
+    assert_eq!(slider_values(&runner, ANGLE), Some((180., -180., 180.)));
+}
