@@ -41,7 +41,7 @@ fn float_slider_has_a_step_from_the_width_of_its_range() {
     assert_eq!(float(0.1, 1.).slider_span(), span(0.1, 1., 0.01));
 }
 
-// 最小値が500以上の数のフィールド、最小値と最大値が同じフィールド、範囲が有限でないフィールド、数でないフィールドには、スライダーがない。
+// 最小値が500以上の数のフィールド、最小値と最大値が同じか逆のフィールド、最小値か最大値が有限でないフィールド、数でないフィールドには、スライダーがない。
 #[test]
 fn field_without_a_slidable_range_or_number_has_no_slider() {
     assert_eq!(integer(500, 600).slider_span(), None);
@@ -49,6 +49,9 @@ fn field_without_a_slidable_range_or_number_has_no_slider() {
     assert_eq!(float(1., 1.).slider_span(), None);
     assert_eq!(float(f64::NEG_INFINITY, 1.).slider_span(), None);
     assert_eq!(float(f64::NAN, 1.).slider_span(), None);
+    assert_eq!(float(0., f64::INFINITY).slider_span(), None);
+    assert_eq!(float(0., f64::NAN).slider_span(), None);
+    assert_eq!(integer(10, 5).slider_span(), None);
     assert_eq!(integer(501, 600).slider_span(), None);
     assert_eq!(float(500.5, 600.).slider_span(), None);
     assert_eq!(FieldType::Seed { default: None }.slider_span(), None);
