@@ -1672,3 +1672,36 @@ fn thumb_dragged_from_its_clear_left_edge_leaves_the_list_open_and_the_keys_work
         DEFAULT_FONT
     ));
 }
+
+// フォントの一覧の「another Sans」の行でマウスのボタンを押したまま、「Mono Sample」の行へ動かし、一覧の外へ出てから離すと、一覧は開いたままで、フォントは変わらず、「Mono Sample」の行が青く塗られている。
+#[test]
+fn row_held_and_moved_off_the_list_chooses_nothing_and_keeps_a_row_filled() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    open_menu(&mut runner);
+    settle(&mut runner);
+    let list = box_area(&runner);
+    let at = |runner: &TestingRunner, name: &str| {
+        let (x, y) = row_area(runner, name).center();
+        (f64::from(x), f64::from(y))
+    };
+    let pressed = at(&runner, "another Sans");
+    runner.move_cursor(pressed);
+    settle(&mut runner);
+    runner.press_cursor(pressed);
+    settle(&mut runner);
+    let next = at(&runner, "Mono Sample");
+    runner.move_cursor(next);
+    settle(&mut runner);
+    let outside = (f64::from(list.left - 40.), next.1);
+    runner.move_cursor(outside);
+    settle(&mut runner);
+
+    runner.release_cursor(outside);
+    settle(&mut runner);
+
+    assert!(is_list_open(&runner));
+    assert_eq!(menu(&runner).shown, DEFAULT_FONT);
+    assert_eq!(keyboard::filled_rows(&mut runner), ["Mono Sample"]);
+}
