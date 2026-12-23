@@ -331,10 +331,8 @@ impl Dropdown {
     pub(crate) fn control(&self, el: Rect, on_key: impl Fn(&Key) -> bool + 'static) -> Rect {
         let id = self.rows.borrow()[0];
         let keyed = self.clone();
-        el.a11y_id(id)
-            .a11y_auto_focus(*self.wanted.peek() == Some(id))
-            .a11y_member_of(self.button)
-            .on_key_down(move |event: Event<KeyboardEventData>| {
+        el.a11y_id(id).a11y_member_of(self.button).on_key_down(
+            move |event: Event<KeyboardEventData>| {
                 let is_handled = match &event.key {
                     Key::Named(NamedKey::Enter) => {
                         keyed.close(By::Key);
@@ -350,7 +348,8 @@ impl Dropdown {
                 if is_handled {
                     event.stop_propagation();
                 }
-            })
+            },
+        )
     }
 
     pub(crate) fn button(&self, el: Rect, is_enabled: bool, border: Option<Border>) -> Rect {
@@ -455,7 +454,6 @@ impl Dropdown {
         let choose = Rc::new(choose);
         let (pressed, keyed, hovered) = (self.clone(), self.clone(), self.clone());
         el.a11y_id(id)
-            .a11y_auto_focus(*self.wanted.peek() == Some(id))
             .a11y_member_of(self.button)
             .a11y_role(AccessibilityRole::ListBoxOption)
             .a11y_alt(name)
