@@ -2,6 +2,9 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
+use super::delete_key::{
+    has_caret, image_selected_in_the_panel, press_delete, send_key, text_clicked_in_the_panel,
+};
 use super::drawing_options::{reveal, with_drawing};
 use super::font_size::font_size_fields;
 use super::format_dialog::{drag, press_choice, show_with_text};
@@ -11,7 +14,8 @@ use super::object_opacity::{Kind, file_with, file_with_look, opened, rendered};
 use super::saving::FakeDialog;
 use super::selection::click_item;
 use super::sheet_view::{Area, area_of, label_area, painted_color};
-use super::text::click;
+use super::text::{click, items};
+use super::waiting::{click_into_field, focused_role, settle};
 use super::window_size::resize_window;
 
 const LETTER_SPACING: &str = "文字の間隔";
@@ -293,4 +297,79 @@ fn disabled_slider_button_is_dimmed_like_its_field() {
 
     assert_eq!(off, [DISABLED_TEXT; 3]);
     assert_eq!(on, [ENABLED_BUTTON; 3]);
+}
+
+fn delete_and_backspace(runner: &mut TestingRunner) {
+    press_delete(runner);
+    send_key(runner, NamedKey::Backspace, Modifiers::empty());
+}
+
+// 画像を選んで不透明度のスライダーを開き、フォーカスがスライダーにあるとき、DeleteとBackspaceは画像を消さない。スライダーも開いたままである。
+#[test]
+fn delete_on_an_open_slider_keeps_the_selected_image() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = image_selected_in_the_panel(&dir);
+    open_slider(&mut runner, OPACITY);
+    assert_eq!(focused_role(&mut runner), Some(AccessibilityRole::Slider));
+
+    delete_and_backspace(&mut runner);
+
+    assert_eq!(items(&runner).len(), 2);
+    assert!(slider_values(&runner, OPACITY).is_some());
+}
+
+// キャレットの隠れたテキストを選んで角度のスライダーを開くと、DeleteとBackspaceはテキストを消さない。
+#[test]
+fn delete_on_an_open_slider_keeps_a_text_with_a_hidden_caret() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = text_clicked_in_the_panel(&dir);
+    assert!(!has_caret(&runner));
+    open_slider(&mut runner, ANGLE);
+
+    delete_and_backspace(&mut runner);
+
+    assert_eq!(items(&runner).len(), 1);
+    assert!(slider_values(&runner, ANGLE).is_some());
+}
+
+// スライダーのつまみをマウスで押したまま動かしている間は、Deleteは何もしない。
+#[test]
+fn delete_while_the_thumb_is_dragged_does_nothing() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = image_selected_in_the_panel(&dir);
+    open_slider(&mut runner, OPACITY);
+    let strip = node_area(&runner, AccessibilityRole::Slider, OPACITY).expect(OPACITY);
+    let at = strip.center();
+    mouse(&mut runner, MouseEventName::MouseDown, at);
+    mouse(&mut runner, MouseEventName::MouseMove, (at.0 - 20., at.1));
+
+    press_delete(&mut runner);
+    mouse(&mut runner, MouseEventName::MouseUp, (at.0 - 20., at.1));
+
+    assert_eq!(items(&runner).len(), 2);
+}
+
+// フォーカスが不透明度の欄そのものにあるときのDeleteは、欄の文字を消す。オブジェクトは消えない。
+#[test]
+fn delete_in_a_number_field_edits_its_text() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = image_selected_in_the_panel(&dir);
+    let field = input(&runner, OPACITY).area.center();
+    click_into_field(&mut runner, field);
+    send_key(&mut runner, NamedKey::Home, Modifiers::empty());
+
+    press_delete(&mut runner);
+
+    assert_eq!(input(&runner, OPACITY).text, "00");
+    assert_eq!(items(&runner).len(), 2);
+}
+
+fn mouse(runner: &mut TestingRunner, name: MouseEventName, at: (f32, f32)) {
+    let button = (name != MouseEventName::MouseMove).then_some(MouseButton::Left);
+    runner.send_event(PlatformEvent::Mouse {
+        name,
+        cursor: (f64::from(at.0), f64::from(at.1)).into(),
+        button,
+    });
+    settle(runner);
 }
