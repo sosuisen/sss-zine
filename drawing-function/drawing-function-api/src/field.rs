@@ -122,9 +122,9 @@ impl FieldType {
     /// whichever is smaller.
     /// An integer moves by 1. A float moves by 1 when the slider is at least 10 wide,
     /// by 0.1 when it is at least 1 wide, and by 0.01 otherwise.
-    /// Returns `None` for a field that is not a number, and for one whose slider would not run
-    /// between two finite values: its smallest value is 500 or more, its smallest and largest
-    /// values are the same, or one of them is not finite.
+    /// Returns `None` for a field that is not a number, and for a number field whose smallest
+    /// or largest value is not finite, whose smallest value is 500 or more, or whose smallest
+    /// value is not below its largest value.
     #[must_use]
     pub fn slider_span(&self) -> Option<SliderSpan> {
         let (min, max, is_integer) = match *self {
@@ -132,8 +132,11 @@ impl FieldType {
             Self::Float { min, max, .. } => (min, max, false),
             Self::Choice { .. } | Self::Color { .. } | Self::Seed { .. } => return None,
         };
+        if !(min.is_finite() && max.is_finite()) {
+            return None;
+        }
         let max = max.min(SLIDER_CAP);
-        if !(min.is_finite() && max.is_finite() && min < max) {
+        if min >= max {
             return None;
         }
         let step = match max - min {
