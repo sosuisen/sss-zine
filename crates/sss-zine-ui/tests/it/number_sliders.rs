@@ -694,3 +694,22 @@ fn slider_button_tells_whether_it_can_be_pressed() {
 
     assert_eq!(is_disabled(&runner, SHADOW_BLUR), Some(false));
 }
+
+// 影のぼかしのスライダーが左の端にあるとき、←とHomeを押しても、値は送られず、設定のファイルは書き直されない。
+#[test]
+fn keys_past_the_left_end_send_nothing() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    press_choice(&mut runner, "影");
+    open_slider(&mut runner, SHADOW_BLUR);
+    key_on_slider(&mut runner, NamedKey::Home);
+    settle(&mut runner);
+    assert_eq!(shadow_input(&runner, SHADOW_BLUR).text, "0");
+    let written = settings_written(&dir);
+
+    key_on_slider(&mut runner, NamedKey::ArrowLeft);
+    key_on_slider(&mut runner, NamedKey::Home);
+    settle(&mut runner);
+
+    assert_eq!(settings_written(&dir), written);
+}
