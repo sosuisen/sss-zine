@@ -221,7 +221,7 @@ fn escape_and_a_press_outside_close_the_edit_menu() {
     }
 }
 
-// キーボードだけで、「編集」を開き、「取り消し」を選べる。Tabは、「ファイル」の次に「編集」、開いたメニューの項目の順に進む。
+// キーボードだけで、「編集」を開き、「取り消し」を選べる。Tabは、「ファイル」の次に「編集」、開いたメニューの順に進む。メニューの中では、下の矢印のキーで項目に移る。
 #[test]
 fn undo_item_is_chosen_with_the_keyboard() {
     let dir = TempDir::new().unwrap();
@@ -244,12 +244,9 @@ fn undo_item_is_chosen_with_the_keyboard() {
     assert!(is_at(&mut runner, edit));
     press(&mut runner, Key::Named(NamedKey::Enter));
     let undo_item = menu_item(&runner, UNDO);
-    for _ in 0..3 {
-        if focused_role(&mut runner) == Some(AccessibilityRole::MenuItem) {
-            break;
-        }
-        press(&mut runner, Key::Named(NamedKey::Tab));
-    }
+    press(&mut runner, Key::Named(NamedKey::Tab));
+    assert_eq!(focused_role(&mut runner), Some(AccessibilityRole::Menu));
+    press(&mut runner, Key::Named(NamedKey::ArrowDown));
     assert!(is_at(&mut runner, undo_item));
     press(&mut runner, Key::Named(NamedKey::Enter));
 
