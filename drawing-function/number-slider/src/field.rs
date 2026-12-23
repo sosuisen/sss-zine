@@ -118,7 +118,7 @@ impl NumberField {
     ///
     /// It takes the place of [`Input::on_pre_key_down`], which the field sets itself.
     /// Without it, the input keeps the keys of a plain input.
-    /// Alt+↓ does not reach `keys` while the slider can open.
+    /// Alt+↓ does not reach `keys`.
     #[must_use]
     pub fn on_pre_key_down(
         mut self,
