@@ -474,3 +474,34 @@ fn float_option_sliders_reach_both_ends_and_step_from_the_minimum() {
     press_slider_end(&mut runner, "HUGE", true);
     assert_eq!(input(&runner, "HUGE").text, "500");
 }
+
+const SHADOW_BLUR: &str = "影のぼかし";
+
+fn settings_written(dir: &TempDir) -> std::time::SystemTime {
+    std::fs::metadata(dir.path().join("settings.json"))
+        .and_then(|metadata| metadata.modified())
+        .unwrap()
+}
+
+// 影のぼかしのつまみを引く間、1つの目盛りの中でマウスを何度動かしても、値を送るのは押したときの1回だけで、設定のファイルは書き直されない。
+#[test]
+fn moves_within_one_tick_send_the_value_only_once() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    press_choice(&mut runner, "影");
+    open_slider(&mut runner, SHADOW_BLUR);
+    let strip = node_area(&runner, AccessibilityRole::Slider, SHADOW_BLUR).expect(SHADOW_BLUR);
+    let at = (strip.left + strip.width / 2., strip.center().1);
+    mouse(&mut runner, MouseEventName::MouseDown, at);
+    settle(&mut runner);
+    let written = settings_written(&dir);
+
+    for nudge in [0.1, -0.1, 0.2, -0.2, 0.3] {
+        mouse(&mut runner, MouseEventName::MouseMove, (at.0 + nudge, at.1));
+    }
+    settle(&mut runner);
+
+    assert_eq!(shadow_input(&runner, SHADOW_BLUR).text, "50");
+    assert_eq!(settings_written(&dir), written);
+    mouse(&mut runner, MouseEventName::MouseUp, at);
+}
