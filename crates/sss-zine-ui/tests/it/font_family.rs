@@ -1561,7 +1561,6 @@ fn font_list_closed_right_after_a_wheel_turn_opens_on_the_current_font_and_scrol
 fn font_list_with_the_thumb_dragged(dir: &Path) -> (TestingRunner, Area) {
     let mut runner = show_sheet_with_fonts_in(dir, (1024., 768.), thirty_fonts());
     add_sample_text(&mut runner);
-    focus_like_a_window(&runner);
     open_menu(&mut runner);
     settle(&mut runner);
     let list = box_area(&runner);
@@ -1606,7 +1605,10 @@ fn row_under_the_pointer_is_filled_after_the_scrollbar_thumb_is_dragged() {
 fn arrow_down_moves_to_the_first_row_after_the_scrollbar_thumb_is_dragged() {
     let dir = TempDir::new().unwrap();
     let (mut runner, list) = font_list_with_the_thumb_dragged(dir.path());
-    let at = (f64::from(list.right() - 5.), f64::from(list.center().1 + 20.));
+    let at = (
+        f64::from(list.right() - 5.),
+        f64::from(list.center().1 + 20.),
+    );
     runner.move_cursor(at);
     settle(&mut runner);
 
@@ -1625,11 +1627,14 @@ fn arrow_down_moves_to_the_first_row_after_the_scrollbar_thumb_is_dragged() {
     );
 }
 
-// スクロールバーの出ているフォントの一覧で、スクロールバーのつまみをドラッグして離したあと、メニューを押すと、一覧が閉じる。
+// スクロールバーの出ているフォントの一覧で、スクロールバーのつまみをドラッグして離したあと、ポインターをメニューへ動かして押すと、一覧が閉じる。
 #[test]
 fn pressing_the_menu_after_the_scrollbar_thumb_is_dragged_closes_the_list() {
     let dir = TempDir::new().unwrap();
     let (mut runner, _) = font_list_with_the_thumb_dragged(dir.path());
+    let (x, y) = menu(&runner).area.center();
+    runner.move_cursor((f64::from(x), f64::from(y)));
+    settle(&mut runner);
 
     open_menu(&mut runner);
     settle(&mut runner);
