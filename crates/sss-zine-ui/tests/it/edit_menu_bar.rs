@@ -19,7 +19,7 @@ use super::sheet_size_dialog::focus_width;
 use super::sheet_view::{
     cancelled_dialogs, press_label, scale_label, sheet_area, start_with_menu_bar,
 };
-use super::size_fields::width_name;
+use super::size_fields::{height_name, width_name};
 use super::text::{add_sample_text_without_its_dialog, click, items};
 use super::typing::{compose, shown_texts};
 use super::undo_keys::{
@@ -165,9 +165,9 @@ fn menu_bar_is_told_that_neither_item_works_while_a_list_or_a_panel_is_open() {
     assert_told(&told, BOTH);
 }
 
-// モーダルのダイアログが出ている間と、日本語入力の変換中は、どちらの項目も選べないと知らされる。
+// モーダルのダイアログが出ている間と、テキストオブジェクトでの日本語入力の変換中は、どちらの項目も選べないと知らされる。
 #[test]
-fn menu_bar_is_told_that_neither_item_works_under_a_dialog_and_during_a_composition() {
+fn menu_bar_is_told_that_neither_item_works_under_a_dialog_and_during_a_composition_in_a_text() {
     let dir = TempDir::new().unwrap();
     let (mut runner, menu_bar, told) = with_text(&dir);
     moved_twice_and_undone(&mut runner);
@@ -218,6 +218,27 @@ fn menu_bar_is_told_that_both_items_work_in_a_field() {
     );
 }
 
+// 入力欄での日本語入力の変換中は、どちらの項目も選べないと知らされる。変換が終わるか、別の欄に移ると、また選べる。
+#[test]
+fn menu_bar_is_told_that_neither_item_works_during_a_composition_in_a_field() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _menu_bar, told) = with_text(&dir);
+    focus(&mut runner, width_name());
+    assert_told(&told, BOTH);
+
+    compose(&mut runner, "に");
+    settle(&mut runner);
+    assert_told(&told, NEITHER);
+    compose(&mut runner, "");
+    settle(&mut runner);
+    assert_told(&told, BOTH);
+
+    compose(&mut runner, "に");
+    settle(&mut runner);
+    focus(&mut runner, height_name());
+    assert_told(&told, BOTH);
+}
+
 // メニューバーの項目がウィンドウに送るキーは、台紙の操作を1回だけ戻し、1回だけ進める。
 #[test]
 fn keys_of_the_menu_bar_items_undo_and_redo_one_step() {
@@ -235,9 +256,9 @@ fn keys_of_the_menu_bar_items_undo_and_redo_one_step() {
     assert_frame(&runner, second);
 }
 
-// 入力欄にフォーカスがあるとき、そのキーは、欄の文字だけを戻し、また進める。欄はフォーカスを失わず、台紙は変わらない。
+// 幅の欄にフォーカスがあるとき、そのキーは、欄の文字だけを戻し、また進める。欄はフォーカスを失わず、台紙は変わらない。
 #[test]
-fn keys_of_the_menu_bar_items_work_on_the_characters_of_a_focused_field() {
+fn keys_of_the_menu_bar_items_work_on_the_characters_of_the_focused_width_field() {
     let dir = TempDir::new().unwrap();
     let (mut runner, _menu_bar, told) = with_text(&dir);
     move_by(&mut runner, (20., 30.));
