@@ -81,7 +81,7 @@ impl SliderRange {
             return self.max;
         }
         let value = self.min + index * self.step;
-        let tidy = format!("{value:.PLACES$}").parse::<f64>().unwrap_or(value);
+        let tidy = format!("{value:.PLACES$}").parse::<f64>().unwrap_or(value) + 0.;
         self.clamp(tidy)
     }
 
