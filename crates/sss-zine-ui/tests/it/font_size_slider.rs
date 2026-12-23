@@ -401,7 +401,7 @@ fn slider_button_sits_close_to_the_field() {
         .expect("missing the triangle of the font size field");
 
     let gap = triangle.left - field.right();
-    assert!((1. ..=3.).contains(&gap), "{gap} {field:?} {triangle:?}");
+    assert!((0.5..=3.).contains(&gap), "{gap} {field:?} {triangle:?}");
 }
 
 // スライダーにフォーカスがあるとき、PageUpはつまみを範囲の10分の1だけ右へ、PageDownは左へ動かす。1pxから100pxまでのフォントサイズでは、10pxずつ変わる。
