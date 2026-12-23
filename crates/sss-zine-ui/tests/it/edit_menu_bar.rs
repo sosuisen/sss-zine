@@ -240,24 +240,28 @@ fn menu_bar_is_told_that_neither_item_works_while_a_slider_opened_by_the_keyboar
     assert_told(&told, BOTH);
 }
 
-// スライダーをEnterで閉じてから、フォーカスが欄に戻るまでの間も、どちらの項目も選べない。メニューバーには、欄に戻ったことだけが知らされる。
+// 入力欄でAlt+↓を押した直後、スライダーが開いていて、フォーカスがまだ欄にあるときに「取り消し」を選んでも、何も起きない。スライダーは開いたままで、文字は戻らない。
 #[test]
-fn menu_bar_is_told_nothing_before_a_closed_slider_gives_the_focus_back() {
+fn undo_item_of_the_menu_bar_waits_while_an_opening_slider_has_no_focus_yet() {
     let dir = TempDir::new().unwrap();
-    let (mut runner, menu_bar, _told) = with_an_open_letter_spacing_slider(&dir);
-    let history = Arc::new(Mutex::new(Vec::new()));
-    menu_bar.on_edit_items({
-        let history = history.clone();
-        move |items| history.lock().unwrap().push(items)
+    let (menu_bar, _told) = listening();
+    let mut runner = with_menu_bar(&dir, &FakeDialog::default(), &menu_bar);
+    super::text::add_sample_text(&mut runner);
+    focus(&mut runner, LETTER_SPACING);
+    let field = runner.sync_and_update().focus;
+
+    runner.send_event(PlatformEvent::Keyboard {
+        name: KeyboardEventName::KeyDown,
+        key: Key::Named(NamedKey::ArrowDown),
+        code: Code::ArrowDown,
+        modifiers: Modifiers::ALT,
     });
+    assert_eq!(runner.sync_and_update().focus, field);
+    assert!(slider_values(&runner, LETTER_SPACING).is_some());
+    choose(&mut runner, &menu_bar, EditCommand::Undo);
 
-    runner.press_key(Key::Named(NamedKey::Enter));
-    settle(&mut runner);
-
-    let mut history = history.lock().unwrap().clone();
-    history.retain(|items| *items != NEITHER);
-    history.dedup();
-    assert_eq!(history, [BOTH]);
+    assert!(slider_values(&runner, LETTER_SPACING).is_some());
+    assert_eq!(characters(&runner), "テキスト");
 }
 
 // 入力欄での日本語入力の変換中は、どちらの項目も選べないと知らされる。変換が終わるか、別の欄に移ると、また選べる。
