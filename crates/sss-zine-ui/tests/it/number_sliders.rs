@@ -861,6 +861,21 @@ fn tab_on_an_open_slider_goes_to_the_next_field() {
     assert!(focused_input_of(&mut runner, LINE_HEIGHT));
 }
 
+// 文字の間隔の入力欄でAlt+↓で開いたスライダーでShift+Tabを押すと、スライダーは閉じ、フォーカスは文字の間隔の入力欄に戻る。
+#[test]
+fn shift_tab_on_an_open_slider_goes_back_to_its_input() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    focus_the_letter_spacing_input(&mut runner);
+    send_key(&mut runner, NamedKey::ArrowDown, Modifiers::ALT);
+    assert!(letter_spacing_slider(&runner).is_some());
+
+    super::keyboard::shift_tab(&mut runner);
+
+    assert!(letter_spacing_slider(&runner).is_none());
+    assert!(focused_input_of(&mut runner, LETTER_SPACING));
+}
+
 // ▼をマウスで押して開いた文字の間隔のスライダーでEnterを押すと、スライダーは閉じ、フォーカスは入力欄に移らない。
 #[test]
 fn enter_on_a_slider_opened_by_the_pointer_does_not_focus_the_input() {
