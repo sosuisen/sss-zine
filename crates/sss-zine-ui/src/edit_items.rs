@@ -59,6 +59,14 @@ impl EditItems {
                 menu_bar.tell_edit_items(items.enabled());
             }
         });
+        let mut composed_in = items.composed_in;
+        use_side_effect(move || {
+            let window = Platform::get().current_window();
+            let focused = *window.focused_accessibility_id.read();
+            if composed_in.peek().is_some_and(|field| field != focused) {
+                composed_in.set(None);
+            }
+        });
         items
     }
 
