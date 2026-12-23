@@ -215,7 +215,7 @@ impl TextEditing {
     }
 
     pub(crate) fn is_composing(&self) -> bool {
-        self.editable.editor().peek().has_preedit()
+        self.editable.editor().read().has_preedit()
     }
 
     fn with_layout<R>(&self, read: impl FnOnce(&LaidOut) -> Option<R>) -> Option<R> {

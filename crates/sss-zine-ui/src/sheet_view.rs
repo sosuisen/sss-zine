@@ -14,12 +14,13 @@ use crate::{
     drawing_menu::use_shape_menu_state,
     drawing_options::{DrawingOptionsDialog, DrawingOptionsPlace, DrawingTarget},
     dropdown::FocusHandOff,
+    edit_items::{EditItems, EnabledEditItems, has_field_focus},
     eyedropper::Eyedropper,
-    file_menu::FileMenu,
     format_dialog::{
         FormatDialog, FormatFocuses, FormatPlace, SelectedFormat, SelectedText, TextTools,
     },
     location_of,
+    menu_row::MenuRow,
     missing_fonts_dialog::MissingFontsDialog,
     modal_dialogs::ModalDialogs,
     object_look::{Look, with_look, with_picture},
@@ -40,7 +41,7 @@ use crate::{
     text_editor::{TextEditing, selected_text_view, use_text_editing},
     theme::BACKDROP,
     toolbar::toolbar,
-    undo_keys::{UndoKey, undo_key},
+    undo_keys::undo_key,
 };
 
 #[derive(PartialEq)]
@@ -53,7 +54,8 @@ pub(crate) struct SheetView {
     pub(crate) format: FormatPlace,
     pub(crate) drawing_place: DrawingOptionsPlace,
     pub(crate) options: ObjectOptions,
-    pub(crate) has_file_menu: bool,
+    pub(crate) has_menu_row: bool,
+    pub(crate) edit_items: EditItems,
     pub(crate) modals: ModalDialogs,
     pub(crate) eyedropper: Eyedropper,
     pub(crate) new_sheet: NewSheet,
@@ -70,17 +72,13 @@ impl Component for SheetView {
         let handles = use_hook(ImageHandles::new);
         let drag = use_state(|| None::<Drag>);
         let panel_drag = use_state(|| None::<PanelDrag>);
-        let is_settings = self.modals.is_settings;
         let panel = use_panel_state(panel_drag, self.clock, self.modals, self.options);
         let text_focuses = use_hook(TextFocuses::default);
         let text_tools = use_text_tools(self.families, self.format, self.options);
-        let has_pending_image = store.read().model().pending_background_image().is_some();
-        let is_menu_open = use_state(|| false);
-        let is_confirming_leave = store.read().model().confirming_leave().is_some();
-        let is_telling_fonts = !store.read().model().missing_fonts().is_empty();
+        let open_menu = use_state(|| None);
         let is_modal = self.modals.is_shown();
         let moves = use_view_moves(is_modal, (store, dispatcher, dialogs));
-        let is_dialog_shown = is_modal || *is_menu_open.read() || panel.shape_menu.is_open();
+        let is_dialog_shown = is_modal || open_menu.read().is_some() || panel.shape_menu.is_open();
         use_selected_text_focus(store, &text_focuses, (text_tools, panel), is_dialog_shown);
         let editing = use_text_editing(store, dispatcher);
         let selected = store.read().model().selected_object().map(Object::id);
@@ -109,7 +107,10 @@ impl Component for SheetView {
             menus: use_consume::<OpenMenus>(),
             color_panels: OpenColorPanels::provide(),
             options: self.options,
+            modals: self.modals,
         };
+        self.edit_items
+            .use_follow(move || view.enabled_edit_items());
 
         rect()
             .expanded()
@@ -125,12 +126,13 @@ impl Component for SheetView {
             })
             .on_global_pointer_up(move |event: Event<PointerEventData>| view.on_pointer_up(&event))
             .map(Some(view), with_global_keys_and_hover)
-            .maybe_child(self.has_file_menu.then_some(FileMenu {
+            .maybe_child(self.has_menu_row.then_some(MenuRow {
                 store,
                 dispatcher,
                 dialogs,
                 new_sheet: self.new_sheet,
-                is_open: is_menu_open,
+                edit_items: self.edit_items,
+                open: open_menu,
             }))
             .child(work_area(
                 toolbar(model, (store, dispatcher, dialogs), self.new_sheet, panel),
@@ -138,27 +140,7 @@ impl Component for SheetView {
                 object_panel(model, &handles, panel, store, dispatcher, dialogs),
                 self.options,
             ))
-            .maybe_child(has_pending_image.then_some(BackgroundImageDialog {
-                store,
-                dispatcher,
-                dialogs,
-            }))
-            .maybe_child((*is_settings.read()).then_some(SheetSettingsDialog {
-                store,
-                dispatcher,
-                dialogs,
-                shown: is_settings,
-            }))
-            .maybe_child(is_confirming_leave.then_some(ConfirmLeaveDialog {
-                store,
-                dispatcher,
-                dialogs,
-            }))
-            .maybe_child(is_telling_fonts.then_some(MissingFontsDialog {
-                store,
-                dispatcher,
-                dialogs,
-            }))
+            .children(self.dialogs_over(model))
             .children(option_dialogs(
                 model,
                 (store, dispatcher, dialogs),
@@ -166,6 +148,50 @@ impl Component for SheetView {
                 is_modal,
             ))
             .maybe_child(self.eyedropper.pick_layer(view.shown_sheet(model)))
+    }
+}
+
+impl SheetView {
+    fn dialogs_over(&self, model: &Model) -> Vec<Element> {
+        let (store, dispatcher, dialogs) = (self.store, self.dispatcher, self.dialogs);
+        let is_settings = self.modals.is_settings;
+        let placement =
+            model
+                .pending_background_image()
+                .is_some()
+                .then_some(BackgroundImageDialog {
+                    store,
+                    dispatcher,
+                    dialogs,
+                });
+        let settings = (*is_settings.read()).then_some(SheetSettingsDialog {
+            store,
+            dispatcher,
+            dialogs,
+            shown: is_settings,
+        });
+        let question = model
+            .confirming_leave()
+            .is_some()
+            .then_some(ConfirmLeaveDialog {
+                store,
+                dispatcher,
+                dialogs,
+            });
+        let fonts = (!model.missing_fonts().is_empty()).then_some(MissingFontsDialog {
+            store,
+            dispatcher,
+            dialogs,
+        });
+        [
+            placement.map(IntoElement::into_element),
+            settings.map(IntoElement::into_element),
+            question.map(IntoElement::into_element),
+            fonts.map(IntoElement::into_element),
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
     }
 }
 
@@ -412,6 +438,7 @@ struct SheetViewState {
     menus: OpenMenus,
     color_panels: OpenColorPanels,
     options: ObjectOptions,
+    modals: ModalDialogs,
 }
 
 #[derive(Clone, Copy)]
@@ -883,7 +910,7 @@ impl SheetViewState {
             && !self.is_busy()
             && !self.editing.is_composing()
         {
-            self.undo_or_redo(key);
+            self.send(key.event());
         }
         if !is_held {
             return;
@@ -893,19 +920,28 @@ impl SheetViewState {
         }
     }
 
-    fn undo_or_redo(self, key: UndoKey) {
-        let random = random_number();
-        self.send(match key {
-            UndoKey::Undo => ModelEvent::UndoPressed { random },
-            UndoKey::Redo => ModelEvent::RedoPressed { random },
-        });
+    fn enabled_edit_items(self) -> EnabledEditItems {
+        if self.modals.is_shown()
+            || has_field_focus()
+            || self.is_dragging()
+            || self.menus.is_list_open()
+            || self.color_panels.is_any_open()
+            || self.editing.is_composing()
+        {
+            return EnabledEditItems::default();
+        }
+        let store = self.store.read();
+        EnabledEditItems {
+            undo: store.model().can_undo(),
+            redo: store.model().can_redo(),
+        }
     }
 
     fn is_dragging(self) -> bool {
-        self.drag.peek().is_some()
-            || self.panel_drag.peek().is_some()
-            || self.moves.pan_from.peek().is_some()
-            || self.moves.scrolling.thumb_drag.peek().is_some()
+        self.drag.read().is_some()
+            || self.panel_drag.read().is_some()
+            || self.moves.pan_from.read().is_some()
+            || self.moves.scrolling.thumb_drag.read().is_some()
             || self.options.grabbed().is_some()
     }
 

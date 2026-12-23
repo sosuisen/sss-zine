@@ -15,8 +15,10 @@ impl OpenColorPanels {
     }
 
     /// Returns whether a panel is open.
+    ///
+    /// A component or an effect that calls it runs again when the answer changes.
     pub fn is_any_open(self) -> bool {
-        self.0.peek().iter().any(|is_open| *is_open.peek())
+        self.0.read().iter().any(|is_open| *is_open.read())
     }
 
     pub(crate) fn use_for_panel(is_open: State<bool>) {
