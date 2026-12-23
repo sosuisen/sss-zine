@@ -34,7 +34,6 @@ pub(crate) fn use_popup(input: AccessibilityId, is_blocked: bool) -> Popup {
     let held = use_state(|| false);
     use_hand_off(input, wanted, held);
     let slot = SliderHost::use_for_slider(Slot {
-        button,
         strip,
         is_open: Cell::new(false),
         wanted,

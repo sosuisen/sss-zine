@@ -2995,7 +2995,6 @@ name = "number-slider"
 version = "0.0.0"
 dependencies = [
  "freya",
- "freya-testing",
 ]
 
 [[package]]

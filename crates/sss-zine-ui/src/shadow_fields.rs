@@ -165,24 +165,24 @@ fn percent_field<T: 'static>(
         .a11y_role(AccessibilityRole::Group)
         .a11y_alt(name)
         .child(label().width(Size::px(NAME_WIDTH)).text(shown_name))
-        .child(NumberField {
-            input: Input::new(setter)
-                .a11y_id(focus)
-                .enabled(enabled)
-                .theme_colors(input_colors(enabled))
-                .theme_layout(crate::size_field::small_input_layout())
-                .on_submit(move |_| focus.request_unfocus())
-                .width(Size::px(FIELD_WIDTH)),
-            input_id: focus,
-            on_pre_key_down: Some(Callback::new(is_field_key)),
-            button_name: slider_button_name(&name_for_slider),
-            name: name_for_slider,
-            range: slider,
-            value: value as f64,
-            on_slide: EventHandler::new(on_slide),
-            enabled,
-            is_blocked: false,
-        })
+        .child(
+            NumberField::new(
+                Input::new(setter)
+                    .enabled(enabled)
+                    .theme_colors(input_colors(enabled))
+                    .theme_layout(crate::size_field::small_input_layout())
+                    .on_submit(move |_| focus.request_unfocus())
+                    .width(Size::px(FIELD_WIDTH)),
+                focus,
+                slider,
+                EventHandler::new(on_slide),
+            )
+            .button_name(slider_button_name(&name_for_slider))
+            .name(name_for_slider)
+            .value(value as f64)
+            .on_pre_key_down(is_field_key)
+            .enabled(enabled),
+        )
         .child(label().margin((0., 0., 0., 6.)).text("%"))
         .child(label().margin((0., 0., 0., 8.)).text(range))
 }

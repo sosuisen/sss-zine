@@ -53,32 +53,95 @@ impl Row {
 /// Esc and a press outside take the focus away from the field.
 #[derive(PartialEq)]
 pub struct NumberField {
-    /// The input of the field, beside the button.
-    pub input: Input,
-    /// The accessibility id that the field gives to its input.
+    input: Input,
+    input_id: AccessibilityId,
+    on_pre_key_down: Option<Callback<Event<KeyboardEventData>, bool>>,
+    name: String,
+    button_name: String,
+    range: SliderRange,
+    value: f64,
+    on_slide: EventHandler<f64>,
+    enabled: bool,
+    is_blocked: bool,
+}
+
+impl NumberField {
+    /// Returns a field whose slider runs over `range` and sends each value to `on_slide`.
     ///
+    /// The field gives `input_id` to `input`, in place of the id that `input` may have.
     /// Alt+↓ opens the slider while this input has the focus, and Enter on the slider gives the
     /// focus back to it.
-    pub input_id: AccessibilityId,
-    /// Receives each key of the input before the input does, like
-    /// [`Input::on_pre_key_down`]. `None` keeps the keys of a plain input.
+    /// The thumb starts at the smallest value of `range`, and the field can be pressed.
+    #[must_use]
+    pub fn new(
+        input: Input,
+        input_id: AccessibilityId,
+        range: SliderRange,
+        on_slide: EventHandler<f64>,
+    ) -> Self {
+        Self {
+            input,
+            input_id,
+            on_pre_key_down: None,
+            name: String::new(),
+            button_name: String::new(),
+            value: range.min,
+            range,
+            on_slide,
+            enabled: true,
+            is_blocked: false,
+        }
+    }
+
+    /// Returns the field with `name` as the name of its slider for assistive technology.
+    #[must_use]
+    pub fn name(mut self, name: impl Into<String>) -> Self {
+        self.name = name.into();
+        self
+    }
+
+    /// Returns the field with `name` as the name of its ▼ button for assistive technology.
+    #[must_use]
+    pub fn button_name(mut self, name: impl Into<String>) -> Self {
+        self.button_name = name.into();
+        self
+    }
+
+    /// Returns the field with its thumb at `value`.
+    #[must_use]
+    pub const fn value(mut self, value: f64) -> Self {
+        self.value = value;
+        self
+    }
+
+    /// Returns the field that hands each key of its input to `keys` before the input.
     ///
-    /// Alt+↓ does not reach it while the slider can open.
-    pub on_pre_key_down: Option<Callback<Event<KeyboardEventData>, bool>>,
-    /// The name of the slider for assistive technology, such as the name of the field.
-    pub name: String,
-    /// The name of the ▼ button for assistive technology.
-    pub button_name: String,
-    /// The values that the slider runs over.
-    pub range: SliderRange,
-    /// The value that the thumb shows.
-    pub value: f64,
-    /// Receives each value that the slider is moved to.
-    pub on_slide: EventHandler<f64>,
-    /// Whether the button can be pressed.
-    pub enabled: bool,
-    /// Whether the slider is closed and cannot open, such as under a modal dialog.
-    pub is_blocked: bool,
+    /// It takes the place of [`Input::on_pre_key_down`], which the field sets itself.
+    /// Without it, the input keeps the keys of a plain input.
+    /// Alt+↓ does not reach `keys` while the slider can open.
+    #[must_use]
+    pub fn on_pre_key_down(
+        mut self,
+        keys: impl Fn(Event<KeyboardEventData>) -> bool + 'static,
+    ) -> Self {
+        self.on_pre_key_down = Some(Callback::new(keys));
+        self
+    }
+
+    /// Returns the field whose ▼ button can be pressed only when `enabled` is true.
+    #[must_use]
+    pub const fn enabled(mut self, enabled: bool) -> Self {
+        self.enabled = enabled;
+        self
+    }
+
+    /// Returns the field whose slider stays closed while `blocked` is true, such as under a
+    /// modal dialog.
+    #[must_use]
+    pub const fn blocked(mut self, blocked: bool) -> Self {
+        self.is_blocked = blocked;
+        self
+    }
 }
 
 fn plain_input_key(event: &Event<KeyboardEventData>) -> bool {
@@ -119,7 +182,7 @@ impl NumberField {
 
 impl Component for NumberField {
     fn render(&self) -> impl IntoElement {
-        let dropdown = use_popup(self.input_id, self.is_blocked || !self.enabled);
+        let popup = use_popup(self.input_id, self.is_blocked || !self.enabled);
         let mut row = use_state(|| Row {
             left: 0.,
             top: 0.,
@@ -128,9 +191,9 @@ impl Component for NumberField {
         let window = *Platform::get().current_window().root_size.read();
         let (offset_x, offset_y) = row.read().box_offset((window.width, window.height));
         let colors = get_theme_or_default().read().colors.clone();
-        let (enabled, is_open) = (self.enabled, dropdown.is_open());
+        let (enabled, is_open) = (self.enabled, popup.is_open());
         let button_name = self.button_name.clone();
-        let input = self.input_with_keys(&dropdown);
+        let input = self.input_with_keys(&popup);
         rect()
             .child(
                 rect()
@@ -146,7 +209,7 @@ impl Component for NumberField {
                     })
                     .child(input)
                     .child(
-                        dropdown.button(
+                        popup.button(
                             rect()
                                 .a11y_alt(button_name)
                                 .a11y_builder(move |node| {
@@ -168,16 +231,16 @@ impl Component for NumberField {
                         ),
                     ),
             )
-            .maybe(dropdown.is_open(), |el| {
+            .maybe(popup.is_open(), |el| {
                 el.child(
                     rect()
                         .width(Size::px(0.))
                         .height(Size::px(0.))
                         .offset_x(offset_x)
                         .offset_y(offset_y)
-                        .child(dropdown.list(rect().width(Size::px(SLIDER_WIDTH)).child(
+                        .child(popup.list(rect().width(Size::px(SLIDER_WIDTH)).child(
                             SliderStrip {
-                                dropdown: dropdown.clone(),
+                                popup: popup.clone(),
                                 name: self.name.clone(),
                                 range: self.range,
                                 value: self.value,
@@ -191,7 +254,7 @@ impl Component for NumberField {
 
 #[derive(PartialEq)]
 struct SliderStrip {
-    dropdown: Popup,
+    popup: Popup,
     name: String,
     range: SliderRange,
     value: f64,
@@ -246,7 +309,7 @@ impl Component for SliderStrip {
             .corner_radius(THUMB / 2.)
             .background(colors.text_primary)
             .layer(Layer::Relative(1));
-        self.dropdown.control(
+        self.popup.control(
             rect()
                 .a11y_role(AccessibilityRole::Slider)
                 .a11y_alt(self.name.clone())

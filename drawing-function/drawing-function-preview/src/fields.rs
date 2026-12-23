@@ -116,19 +116,15 @@ fn number(
         return entry.width(Size::fill()).into_element();
     };
     let is_integer = matches!(field_type, FieldType::Integer { .. });
-    NumberField {
-        input: entry.width(Size::px(NUMBER_ENTRY_WIDTH)),
+    NumberField::new(
+        entry.width(Size::px(NUMBER_ENTRY_WIDTH)),
         input_id,
-        on_pre_key_down: None,
-        button_name: format!("{label} slider"),
-        name: label,
-        range: SliderRange {
+        SliderRange {
             min: span.min,
             max: span.max,
             step: span.step,
         },
-        value: text.trim().parse().unwrap_or(span.min),
-        on_slide: EventHandler::new(move |slid: f64| {
+        EventHandler::new(move |slid: f64| {
             let mut put = put;
             put(if is_integer {
                 format!("{}", slid.round() as i64)
@@ -136,9 +132,10 @@ fn number(
                 slid.to_string()
             });
         }),
-        enabled: true,
-        is_blocked: false,
-    }
+    )
+    .button_name(format!("{label} slider"))
+    .name(label)
+    .value(text.trim().parse().unwrap_or(span.min))
     .into_element()
 }
 

@@ -113,7 +113,6 @@ impl Component for SpacingField {
         });
         let enabled = target.is_some();
         let input = Input::new(setter)
-            .a11y_id(focus)
             .theme_layout(crate::size_field::small_input_layout())
             .enabled(enabled)
             .theme_colors(input_colors(enabled))
@@ -122,20 +121,20 @@ impl Component for SpacingField {
             })
             .on_submit(move |_| focus.request_unfocus())
             .width(Size::px(FIELD_WIDTH));
-        let field = NumberField {
+        let field = NumberField::new(
             input,
-            name: self.name.clone(),
-            input_id: focus,
-            on_pre_key_down: Some(Callback::new(is_field_key)),
-            button_name: slider_button_name(&self.name),
-            range: kind.slider_range(),
-            value: self
-                .selected
+            focus,
+            kind.slider_range(),
+            EventHandler::new(move |value: f64| send_text(&value.to_string())),
+        )
+        .name(self.name.clone())
+        .button_name(slider_button_name(&self.name))
+        .value(
+            self.selected
                 .map_or(0., |(_, value)| value.slider_value() as f64),
-            on_slide: EventHandler::new(move |value: f64| send_text(&value.to_string())),
-            enabled,
-            is_blocked: false,
-        };
+        )
+        .on_pre_key_down(is_field_key)
+        .enabled(enabled);
 
         rect()
             .horizontal()

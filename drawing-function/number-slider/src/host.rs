@@ -6,7 +6,6 @@ use std::{
 use freya::prelude::*;
 
 pub(crate) struct Slot {
-    pub(crate) button: AccessibilityId,
     pub(crate) strip: AccessibilityId,
     pub(crate) is_open: Cell<bool>,
     pub(crate) wanted: State<Option<AccessibilityId>>,
@@ -21,27 +20,33 @@ type Slots = Rc<RefCell<Vec<Weak<Slot>>>>;
 pub struct SliderHost(State<Slots>);
 
 impl SliderHost {
-    /// Puts a new list of sliders into the context of the component and of its children.
+    /// Returns a new list of sliders, put into the context of the component and of its children.
+    ///
+    /// Call it while the component renders, like other hooks.
     pub fn provide() -> Self {
         let slots = use_state(Slots::default);
         use_provide_context(move || Self(slots))
     }
 
     /// Returns whether a slider is open.
+    ///
+    /// Reading it does not render the component again when a slider opens or closes.
     pub fn is_any_open(self) -> bool {
         self.any(|slot| slot.is_open.get())
     }
 
-    /// Returns whether the focus is on a ▼ button or on an open slider.
+    /// Returns whether the focus is on an open slider.
     pub fn holds_focus(self) -> bool {
         let focused = *Platform::get()
             .current_window()
             .focused_accessibility_id
             .peek();
-        self.any(|slot| slot.button == focused || slot.strip == focused)
+        self.any(|slot| slot.strip == focused)
     }
 
-    /// Returns whether a ▼ button or a slider still waits for the focus that it asked for.
+    /// Returns whether a slider still waits for the focus that it asked for.
+    ///
+    /// Reading it renders the component again when that changes.
     pub fn is_pending(self) -> bool {
         self.any(|slot| slot.wanted.read().is_some())
     }

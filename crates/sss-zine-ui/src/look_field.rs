@@ -154,7 +154,6 @@ impl Component for LookField {
             field.set(text);
         });
         let mut input = Input::new(setter)
-            .a11y_id(focus)
             .enabled(is_selected)
             .theme_colors(input_colors(is_selected))
             .on_submit(move |_| focus.request_unfocus())
@@ -166,24 +165,24 @@ impl Component for LookField {
             8.
         };
 
-        let field = NumberField {
+        let field = NumberField::new(
             input,
-            name: value.name(),
-            input_id: focus,
-            on_pre_key_down: Some(Callback::new(field_key_cancelling_on_escape(typed, focus))),
-            button_name: slider_button_name(&value.name()),
-            range: value.slider_range(),
-            value: slid as f64,
-            on_slide: EventHandler::new(move |slid: f64| {
+            focus,
+            value.slider_range(),
+            EventHandler::new(move |slid: f64| {
                 if let Some(event) = value.event(&slid.to_string())
                     && let Some(mut selected) = dispatcher.peek().selected(&mut store.write())
                 {
                     selected.dispatch(event);
                 }
             }),
-            enabled: is_selected,
-            is_blocked: self.is_modal,
-        };
+        )
+        .name(value.name())
+        .button_name(slider_button_name(&value.name()))
+        .value(slid as f64)
+        .on_pre_key_down(field_key_cancelling_on_escape(typed, focus))
+        .enabled(is_selected)
+        .blocked(self.is_modal);
 
         rect()
             .horizontal()

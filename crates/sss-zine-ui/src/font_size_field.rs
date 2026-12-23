@@ -58,22 +58,22 @@ impl Component for FontSizeField {
             .a11y_role(AccessibilityRole::Group)
             .a11y_alt(t!("font-size"))
             .child(label().text(t!("size")))
-            .child(NumberField {
-                input: Input::new(setter)
-                    .a11y_id(focus)
-                    .theme_layout(crate::size_field::small_input_layout())
-                    .on_submit(move |_| focus.request_unfocus())
-                    .width(Size::px(FIELD_WIDTH)),
-                name: t!("font-size"),
-                input_id: focus,
-                on_pre_key_down: Some(Callback::new(is_field_key)),
-                button_name: slider_button_name(&t!("font-size")),
-                range: SLIDER_RANGE,
-                value: f64::from(font_size),
-                on_slide: EventHandler::new(on_slide),
-                enabled: true,
-                is_blocked: self.is_modal,
-            })
+            .child(
+                NumberField::new(
+                    Input::new(setter)
+                        .theme_layout(crate::size_field::small_input_layout())
+                        .on_submit(move |_| focus.request_unfocus())
+                        .width(Size::px(FIELD_WIDTH)),
+                    focus,
+                    SLIDER_RANGE,
+                    EventHandler::new(on_slide),
+                )
+                .name(t!("font-size"))
+                .button_name(slider_button_name(&t!("font-size")))
+                .value(f64::from(font_size))
+                .on_pre_key_down(is_field_key)
+                .blocked(self.is_modal),
+            )
             .child(label().text("px"))
     }
 }

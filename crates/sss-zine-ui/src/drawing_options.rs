@@ -408,22 +408,21 @@ fn number_input(
         _ => range.min,
     };
     let field_type = field_type.clone();
-    NumberField {
+    NumberField::new(
         input,
-        name: name.to_owned(),
-        input_id: focus,
-        on_pre_key_down: Some(Callback::new(is_field_key)),
-        button_name: slider_button_name(name),
+        focus,
         range,
-        value,
-        on_slide: EventHandler::new(move |slid: f64| {
+        EventHandler::new(move |slid: f64| {
             if let Some(value) = slid_value(&field_type, slid) {
                 sender.send(value);
             }
         }),
-        enabled: true,
-        is_blocked: is_modal,
-    }
+    )
+    .name(name.to_owned())
+    .button_name(slider_button_name(name))
+    .value(value)
+    .on_pre_key_down(is_field_key)
+    .blocked(is_modal)
     .into_element()
 }
 
