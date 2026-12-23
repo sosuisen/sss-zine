@@ -599,12 +599,12 @@ PNGで書き出す操作は、選択の状態も、台紙も変えない。
 | 操作の終わりを知らせる | `StepEnded` | 続く種類のイベントの続きを切る。台紙も、選択も、失敗も変えない。 |
 
 `UndoPressed`と`RedoPressed`は、台紙の外（設定、最後に使った色と書式、色の履歴、表示の倍率と位置）を変えない。
-描画関数の結果を待っている間に行うと、待つのをやめ、あとから届いたその結果を捨てる。描画オブジェクトを足している途中なら、足すのをやめる。
 戻した選択が描画オブジェクトのときは、`DrawingClicked`と同じに、描画オプションのダイアログの中身を作り直す。`CallUsage`を返すことがある。
 
 台紙に書き込むイベントは、次の表のとおりに段を積む。
 どの種類のイベントでも、台紙が変わらなければ、段を積まない。
-表にないイベントは、台紙に書き込まない。
+表にないイベントのうち、`SheetSizeChosen`、`NewSheetSizeChosen`、`SaveFileRead`（ファイルを開けたとき）は、台紙を新しいものに置き換える。段を積まず、2つの履歴は空になる。
+ほかの、表にないイベントは、台紙に書き込まない。
 
 | イベント | 対象 | 種類 |
 | --- | --- | --- |
@@ -614,8 +614,8 @@ PNGで書き出す操作は、選択の状態も、台紙も変えない。
 | `DrawReturned`（描画オブジェクトを足す2回目の`draw`） | 足すオブジェクト | 1回 |
 | `ObjectReordered`、`ObjectDeleted`、`VisibilityChanged` | イベントが持つIDのオブジェクト | 1回 |
 | `DeletePressed`（キャレットが出ていないとき） | 選択中のオブジェクト | 1回 |
-| `SelectedEvent::Dragged`、`TurnedToward`、`OpacityChanged` | 選択中のオブジェクト | 続く |
-| `SelectedEvent::RotationChanged`、`SizeChanged`、`BlendChanged`、`FlipHorizontallyPressed`、`FlipVerticallyPressed` | 選択中のオブジェクト | 1回 |
+| `SelectedEvent::Dragged`、`TurnedToward`、`RotationChanged`、`OpacityChanged` | 選択中のオブジェクト | 続く |
+| `SelectedEvent::SizeChanged`、`BlendChanged`、`FlipHorizontallyPressed`、`FlipVerticallyPressed` | 選択中のオブジェクト | 1回 |
 | `ImageSelectedEvent::Resized`、`ResizedFreely` | 選択中の画像 | 続く |
 | `ImageSelectedEvent::OriginalSizePressed` | 選択中の画像 | 1回 |
 | `TextSelectedEvent::TextChanged`、`Resized`、`FontSizeChanged`、`ColorChanged`、`LetterSpacingChanged`、`LineHeightChanged`、`ShadowXChanged`、`ShadowYChanged`、`ShadowBlurChanged`、`ShadowColorChanged` | 選択中のテキストオブジェクト | 続く |
@@ -625,7 +625,10 @@ PNGで書き出す操作は、選択の状態も、台紙も変えない。
 
 「1回」のイベントは、届くたびに段を積む。
 「続く」イベントは、種類も対象も同じものが続く間、全体で1つの段になる。`Resized`と`ResizedFreely`は、同じ種類として数える。`ValueChanged`は、入力欄が違っても、同じ種類である。
-角度、幅、高さ、台紙のサイズの欄は、打ち終えたときに1回だけイベントを送るので、「1回」である。
+幅、高さ、台紙のサイズの欄は、入力を確定したときに1回だけイベントを送るので、「1回」である。
+角度の欄も、確定したときに1回だけ送る。ただし、角度のスライダー（#550）は、同じ`RotationChanged`を、つまみが動くたびに送るので、「続く」である。
+
+`sss-zine-ui`は、`seed`の乱数のボタンを押すたびと、描画関数の選択肢を選ぶたびに、`StepEnded`を送る。1回押すごとに、取り消しの1回にするためである。`sss-zine-ui`は、まだ`StepEnded`を送っていない（#558の次のPRで足す）。
 
 続きは、次のときに切れる。
 
@@ -639,6 +642,12 @@ PNGで書き出す操作は、選択の状態も、台紙も変えない。
 
 `ValueChanged`は、`draw`の結果が届くまで台紙を変えない。そのため、段は、結果が台紙を変えたときに積む。
 `ResizeEnded`は、自分では台紙を変えないので、段を積まず、続きも切らない。その`draw`の結果は、リサイズか、幅と高さの変更の段に入る。
+
+プラグインの呼び出しは、ディスパッチャーの中で同期に実行する。そのため、`CallUsage`か`CallDraw`を返してから、その結果が届くまで、ほかのイベントは届かない。これは契約である（「届いてはいけない場合」）。段が持つ台紙の、大きさ、引数、SVGがそろっているのは、この契約による。
+契約が破れたときの備えとして、`sss-zine-core`は、次の2つをする。この動きに頼って、`sss-zine-ui`を作ってはならない。
+
+- 結果を待っている間に取り消すか、やり直すと、待つのをやめ、あとから届いたその結果を捨てる。描画オブジェクトを足している途中なら、足すのをやめる。捨てる結果は、IDで見分けず、数だけを数える。結果が、呼び出した順に届くことを前提にしている。
+- 続きが切れた後に`draw`の結果が届き、台紙がいちばん新しい段と同じになったら、その段を捨てる。
 
 書き込むイベントで台紙が変わると、やり直しの履歴は空になる。
 新しい台紙を作ったときと、保存したファイルを開いたときは、2つの履歴を空にする。保存では、履歴を残す。
@@ -686,8 +695,8 @@ PNGで書き出す操作は、選択の状態も、台紙も変えない。
 | 表示を動かす | 描き手が倍率を変えていない。または、表示領域の大きさが、まだ届いていない。 |
 | 表示を動かす | 台紙が、動かす向きに余白ごと収まる。または、台紙が、すでに50pxだけ見えている所にある。 |
 | 取り消す、やり直す | 履歴が空である。 |
-| `usage`の結果が届く | 待っている間に、取り消したか、やり直した。 |
-| `draw`の結果が届く | 待っている間に、取り消したか、やり直した。 |
+| `usage`の結果が届く | 待っている間に、取り消したか、やり直した。契約の外の順への備えである。 |
+| `draw`の結果が届く | 待っている間に、取り消したか、やり直した。契約の外の順への備えである。 |
 
 ## `sss-zine-ui`が送らない場合
 
@@ -788,7 +797,8 @@ Deleteキーは、次の間は、`sss-zine-ui`は`DeletePressed`を送らない�
 - 台紙が作られる前に届いた、新しい台紙のサイズが選ばれたイベント（`NewSheetSizeChosen`）。最初の台紙は、`SheetSizeChosen`か、画像ファイルのドロップで作る。
 - 描画オブジェクトのIDを持つ`ObjectClicked`。描画オブジェクトの選択には、乱数を持つ`DrawingClicked`を使う。
 - 起動のときの一覧にない描画関数を選ぶ`DrawingFunctionChosen`。一覧にないプラグインは、呼ばない。
-- `CallUsage`を返していないときの`UsageReturned`と、`CallDraw`を返していないときの`DrawReturned`。取り消しかやり直しが待つのをやめた呼び出しの結果は、違反ではない（「届いてよいが、何もしない場合」）。
+- `CallUsage`を返していないときの`UsageReturned`と、`CallDraw`を返していないときの`DrawReturned`。取り消しかやり直しが待つのをやめた呼び出しの結果は、捨てる（「届いてよいが、何もしない場合」）。
+- `CallUsage`か`CallDraw`を返してから、その結果が届くまでに届いた、結果のほかのすべてのイベント。`StepEnded`、`UndoPressed`、`RedoPressed`も含む。`sss-zine-core`は、この違反を確かめず、panicしない。台紙の大きさ、引数、SVGがそろわない段ができることがある（「取り消しとやり直し」）。
 - `CallUsage`か`CallDraw`の結果が届く前に、次の`CallUsage`か`CallDraw`を返したときの、覚えている呼び出しと種類の違う結果と、覚えている呼び出しがなくなってから届いた結果。`sss-zine-core`は、最後の呼び出しだけを覚え、結果が1つ届くと忘れるためである。
 - 台紙の上の描画オブジェクトのための`CallUsage`か`CallDraw`を返した後、その描画オブジェクトが台紙からなくなってから届いた、成功の`UsageReturned`と`DrawReturned`。
 - 描画オプションのダイアログが入力欄を出していないときの`ValueChanged`、名前がどの入力欄にもない`ValueChanged`、値が入力欄の型や制約に合わない`ValueChanged`。入力欄は、合わない値を受け付けないためである。
