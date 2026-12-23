@@ -241,6 +241,7 @@ impl Component for SliderStrip {
     fn render(&self) -> impl IntoElement {
         let mut area = use_state(Area::default);
         let mut dragging = use_state(|| false);
+        let mut sent = use_state(|| None::<f64>);
         let colors = colors();
         let (range, value) = (self.range, self.value);
         let length = (area.read().width() - 2. * INSET).max(0.);
@@ -259,10 +260,14 @@ impl Component for SliderStrip {
         };
         let keyed = self.on_slide.clone();
         let on_slide = self.on_slide.clone();
-        let slide_to = move |x: f64| {
+        let mut slide_to = move |x: f64, always: bool| {
             let area = *area.peek();
             let length = area.width() - 2. * INSET;
-            on_slide.call(range.at((x - f64::from(area.min_x() + INSET)) / f64::from(length)));
+            let slid = range.at((x - f64::from(area.min_x() + INSET)) / f64::from(length));
+            if always || *sent.peek() != Some(slid) {
+                sent.set(Some(slid));
+                on_slide.call(slid);
+            }
         };
         let thumb = rect()
             .position(
@@ -289,18 +294,18 @@ impl Component for SliderStrip {
                 .height(Size::px(SLIDER_HEIGHT))
                 .on_sized(move |event: Event<SizedEventData>| area.set_if_modified(event.area))
                 .on_pointer_down({
-                    let slide_to = slide_to.clone();
+                    let mut slide_to = slide_to.clone();
                     move |event: Event<PointerEventData>| {
                         if !event.data().is_primary() {
                             return;
                         }
                         dragging.set(true);
-                        slide_to(event.global_location().x);
+                        slide_to(event.global_location().x, true);
                     }
                 })
                 .on_global_pointer_move(move |event: Event<PointerEventData>| {
                     if *dragging.peek() {
-                        slide_to(event.global_location().x);
+                        slide_to(event.global_location().x, false);
                     }
                 })
                 .on_global_pointer_up(move |_| dragging.set_if_modified(false))
