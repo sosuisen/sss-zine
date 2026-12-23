@@ -34,20 +34,34 @@ impl History {
     }
 
     fn is_run_back_at_its_start(&self, sheet: Option<&Sheet>) -> bool {
-        self.run.is_some() && self.has_step && self.undo.back().map(|step| &step.sheet) == sheet
+        self.run.is_some() && self.is_step_equal_to(sheet)
+    }
+
+    fn is_step_equal_to(&self, sheet: Option<&Sheet>) -> bool {
+        self.has_step && self.undo.back().map(|step| &step.sheet) == sheet
     }
 
     pub(super) fn cut(&mut self, sheet: Option<&Sheet>) {
         if self.is_run_back_at_its_start(sheet) {
-            self.undo.pop_back();
-            self.has_step = false;
+            self.drop_step();
         }
         self.run = None;
     }
 
+    pub(super) fn answered(&mut self, sheet: Option<&Sheet>) {
+        if self.run.is_none() && self.is_step_equal_to(sheet) {
+            self.drop_step();
+        }
+    }
+
+    fn drop_step(&mut self) {
+        self.undo.pop_back();
+        self.has_step = false;
+    }
+
     pub(super) fn needs_step(&mut self, writing: Writing, sheet: Option<&Sheet>) -> bool {
         match writing {
-            Writing::Nothing => false,
+            Writing::Nothing | Writing::Replacing => false,
             Writing::Once => {
                 self.cut(sheet);
                 true

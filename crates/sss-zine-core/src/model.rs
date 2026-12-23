@@ -664,11 +664,23 @@ impl Model {
         } else {
             None
         };
+        let unwritten = if cfg!(debug_assertions) && writing == Writing::Nothing {
+            self.sheet.clone()
+        } else {
+            None
+        };
         let returned = write(self);
+        debug_assert!(
+            unwritten.is_none() || unwritten == self.sheet,
+            "contract: an event classified as not writing must leave the sheet as it is"
+        );
         if let Some(before) = before
             && self.sheet.as_ref() != Some(&before.sheet)
         {
             self.history.push(before);
+        }
+        if writing == Writing::Answer {
+            self.history.answered(self.sheet.as_ref());
         }
         if self.selection != selection {
             self.history.cut(self.sheet.as_ref());

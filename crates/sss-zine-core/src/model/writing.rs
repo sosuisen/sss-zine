@@ -5,6 +5,7 @@ use sss_zine_document::ObjectId;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Writing {
     Nothing,
+    Replacing,
     Once,
     Continuing(Run),
     Answer,
@@ -28,6 +29,7 @@ enum Kind {
     Move,
     Resize,
     Turn,
+    Angle,
     Opacity,
     Characters,
     FontSize,
@@ -68,12 +70,15 @@ impl Model {
             | Event::DeletePressed
             | Event::VisibilityChanged { .. }
             | Event::DuplicatePressed { .. } => Writing::Once,
+            Event::SheetSizeChosen(_)
+            | Event::NewSheetSizeChosen(_)
+            | Event::SaveFileRead { .. }
+            | Event::UndoPressed { .. }
+            | Event::RedoPressed { .. } => Writing::Replacing,
             Event::Started { .. }
             | Event::DrawingFunctionsRead(_)
             | Event::FontFamiliesFound(_)
             | Event::MissingFontsClosed
-            | Event::SheetSizeChosen(_)
-            | Event::NewSheetSizeChosen(_)
             | Event::BackgroundImagePressed
             | Event::BackgroundImagePathChosen(_)
             | Event::BackgroundImageDropped(_)
@@ -97,7 +102,6 @@ impl Model {
             | Event::OpenPressed
             | Event::OpenPathChosen(_)
             | Event::OpenCancelled
-            | Event::SaveFileRead { .. }
             | Event::LeaveRequested(_)
             | Event::LeaveSavePressed
             | Event::LeaveDiscardPressed
@@ -117,9 +121,7 @@ impl Model {
             | Event::ViewResized { .. }
             | Event::Zoomed { .. }
             | Event::Scrolled { .. }
-            | Event::StepEnded
-            | Event::UndoPressed { .. }
-            | Event::RedoPressed { .. } => Writing::Nothing,
+            | Event::StepEnded => Writing::Nothing,
         }
     }
 }
@@ -131,8 +133,8 @@ impl SelectedEvent {
             Self::Dragged { .. } => continuing(Kind::Move, id),
             Self::TurnedToward { .. } => continuing(Kind::Turn, id),
             Self::OpacityChanged(_) => continuing(Kind::Opacity, id),
-            Self::RotationChanged(_)
-            | Self::BlendChanged(_)
+            Self::RotationChanged(_) => continuing(Kind::Angle, id),
+            Self::BlendChanged(_)
             | Self::FlipHorizontallyPressed
             | Self::FlipVerticallyPressed
             | Self::SizeChanged { .. } => Writing::Once,
