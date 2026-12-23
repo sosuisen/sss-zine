@@ -753,3 +753,40 @@ fn blend_row_held_while_a_modal_dialog_comes_up_leaves_the_list_closed_and_ready
     open_menu(&mut runner);
     assert_eq!(rows(&runner).len(), 3);
 }
+
+// 合成方法の一覧の「通常」の行でマウスのボタンを押したまま、「乗算」の行へ動かし、一覧の外へ出てから離すと、一覧は開いたままで、合成方法は変わらず、「乗算」の行が青く塗られている。
+#[test]
+fn blend_row_held_and_moved_off_the_list_chooses_nothing_and_keeps_a_row_filled() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = opened_with(&dir, Kind::Image, "normal");
+    click_item(&mut runner, 0);
+    open_menu(&mut runner);
+    settle(&mut runner);
+    let list = list_area(&runner);
+    let at = |runner: &TestingRunner, name: &str| {
+        let row = rows(runner)
+            .into_iter()
+            .find(|row| row.name == name)
+            .unwrap_or_else(|| panic!("missing the row: {name}"));
+        let (x, y) = row.area.center();
+        (f64::from(x), f64::from(y))
+    };
+    let pressed = at(&runner, "通常");
+    runner.move_cursor(pressed);
+    settle(&mut runner);
+    runner.press_cursor(pressed);
+    settle(&mut runner);
+    let next = at(&runner, "乗算");
+    runner.move_cursor(next);
+    settle(&mut runner);
+    let outside = (f64::from(list.left - 40.), next.1);
+    runner.move_cursor(outside);
+    settle(&mut runner);
+
+    runner.release_cursor(outside);
+    settle(&mut runner);
+
+    assert!(!rows(&runner).is_empty());
+    assert_eq!(blend_menu(&runner).shown, "通常");
+    assert_eq!(keyboard::filled_rows(&mut runner), ["乗算"]);
+}
