@@ -458,6 +458,7 @@ fn handles((width, height): (f32, f32), mut drag: State<Option<Drag>>) -> [Eleme
         let at_side = |resizes: bool, length: f32| if resizes { length } else { length / 2. };
         rect()
             .a11y_alt(name)
+            .layer(i16::from(resizes == (true, true)))
             .on_pointer_down(move |event: Event<PointerEventData>| {
                 if event.is_primary() {
                     let at = event.global_location();
