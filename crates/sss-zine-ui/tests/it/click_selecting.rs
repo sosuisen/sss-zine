@@ -323,6 +323,7 @@ fn clicking_around_the_sheet_while_a_slider_is_open_only_closes_the_slider() {
     let mut runner = show_two_images(&dir);
     let selected = image_areas(&runner)[1];
     open_slider(&mut runner, OPACITY);
+    assert!(slider_values(&runner, OPACITY).is_some());
     let sheet = sheet_area(&runner);
 
     click(&mut runner, (sheet.left / 2., sheet.center().1));
