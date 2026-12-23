@@ -24,7 +24,7 @@ fn call_usage() -> Effect {
     })
 }
 
-fn points(model: &mut Model, points: i64) {
+fn points(model: &mut Model, points: i32) {
     change_value(model, "points", Value::Integer(points));
 }
 
