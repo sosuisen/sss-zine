@@ -7,6 +7,7 @@ use crate::{
     eyedropper::{PanelEyedropper, eyedropper_button},
     hex::{parse_hex, to_hex},
     history::{ColorHistory, HISTORY_LIMIT, history_rows},
+    hover::{HoverLook, Hoverable},
     keys::is_field_key,
     open_panels::OpenColorPanels,
     shown_text::use_shown_text,
@@ -273,19 +274,22 @@ impl Component for ColorPanel {
         rect()
             .horizontal()
             .child(
-                rect()
-                    .width(Size::px(self.swatch.0))
-                    .height(Size::px(self.swatch.1))
-                    .corner_radius(4.)
-                    .background(dropper.shown(value))
-                    .on_sized(move |event: Event<SizedEventData>| {
-                        preview.set_if_modified(Some(event.area));
-                    })
-                    .on_press(move |_| {
-                        closer.close();
-                        dropper.stop();
-                        open.toggle();
-                    }),
+                Hoverable::new(
+                    rect()
+                        .width(Size::px(self.swatch.0))
+                        .height(Size::px(self.swatch.1))
+                        .corner_radius(4.)
+                        .background(dropper.shown(value))
+                        .on_sized(move |event: Event<SizedEventData>| {
+                            preview.set_if_modified(Some(event.area));
+                        })
+                        .on_press(move |_| {
+                            closer.close();
+                            dropper.stop();
+                            open.toggle();
+                        }),
+                )
+                .look(HoverLook::Edge),
             )
             .maybe_child(open().then(|| {
                 popup(
@@ -476,44 +480,51 @@ fn square_area(
     picking: Picking,
     name: String,
     (drag, mut area): (State<Drag>, State<Area>),
-) -> Rect {
+) -> Hoverable {
     let hsv = *picking.hsv.read();
     let size = area.read().size;
     let pure = Hsv::new(hsv.hue(), 1., 1.).to_rgb();
-    rect()
-        .a11y_role(AccessibilityRole::Group)
-        .a11y_alt(name)
-        .width(Size::fill())
-        .height(Size::px(SQUARE_HEIGHT))
-        .corner_radius(4.)
-        .background(
-            LinearGradient::new()
-                .angle(-90.)
-                .stop(((255, 255, 255), 0.))
-                .stop((pure, 100.)),
-        )
-        .on_sized(move |event: Event<SizedEventData>| area.set_if_modified(event.area))
-        .on_pointer_down(start_drag(drag, Drag::Square, move |at| {
-            pick_square(&picking, *area.peek(), at);
-        }))
-        .child(
-            rect()
-                .position(Position::new_absolute())
-                .expanded()
-                .corner_radius(4.)
-                .background(
-                    LinearGradient::new()
-                        .stop(((255, 255, 255, 0.), 0.))
-                        .stop(((0, 0, 0), 100.)),
-                )
-                .child(thumb(
-                    hsv.saturation() * size.width,
-                    (1. - hsv.value()) * size.height,
-                )),
-        )
+    Hoverable::new(
+        rect()
+            .a11y_role(AccessibilityRole::Group)
+            .a11y_alt(name)
+            .width(Size::fill())
+            .height(Size::px(SQUARE_HEIGHT))
+            .corner_radius(4.)
+            .background(
+                LinearGradient::new()
+                    .angle(-90.)
+                    .stop(((255, 255, 255), 0.))
+                    .stop((pure, 100.)),
+            )
+            .on_sized(move |event: Event<SizedEventData>| area.set_if_modified(event.area))
+            .on_pointer_down(start_drag(drag, Drag::Square, move |at| {
+                pick_square(&picking, *area.peek(), at);
+            }))
+            .child(
+                rect()
+                    .position(Position::new_absolute())
+                    .expanded()
+                    .corner_radius(4.)
+                    .background(
+                        LinearGradient::new()
+                            .stop(((255, 255, 255, 0.), 0.))
+                            .stop(((0, 0, 0), 100.)),
+                    )
+                    .child(thumb(
+                        hsv.saturation() * size.width,
+                        (1. - hsv.value()) * size.height,
+                    )),
+            ),
+    )
+    .look(HoverLook::Edge)
 }
 
-fn hue_bar(picking: Picking, name: String, (drag, mut area): (State<Drag>, State<Area>)) -> Rect {
+fn hue_bar(
+    picking: Picking,
+    name: String,
+    (drag, mut area): (State<Drag>, State<Area>),
+) -> Hoverable {
     let hue = picking.hsv.read().hue();
     let width = area.read().width();
     let gradient = (0_u8..=6).fold(LinearGradient::new().angle(-90.), |gradient, step| {
@@ -521,18 +532,21 @@ fn hue_bar(picking: Picking, name: String, (drag, mut area): (State<Drag>, State
         let color = Hsv::new(step * 60., 1., 1.).to_rgb();
         gradient.stop((color, step * 100. / 6.))
     });
-    rect()
-        .a11y_role(AccessibilityRole::Group)
-        .a11y_alt(name)
-        .width(Size::fill())
-        .height(Size::px(BAR_HEIGHT))
-        .corner_radius(4.)
-        .background(gradient)
-        .on_sized(move |event: Event<SizedEventData>| area.set_if_modified(event.area))
-        .on_pointer_down(start_drag(drag, Drag::Hue, move |at| {
-            pick_hue(&picking, *area.peek(), at);
-        }))
-        .child(thumb(hue / 360. * width, BAR_HEIGHT / 2.))
+    Hoverable::new(
+        rect()
+            .a11y_role(AccessibilityRole::Group)
+            .a11y_alt(name)
+            .width(Size::fill())
+            .height(Size::px(BAR_HEIGHT))
+            .corner_radius(4.)
+            .background(gradient)
+            .on_sized(move |event: Event<SizedEventData>| area.set_if_modified(event.area))
+            .on_pointer_down(start_drag(drag, Drag::Hue, move |at| {
+                pick_hue(&picking, *area.peek(), at);
+            }))
+            .child(thumb(hue / 360. * width, BAR_HEIGHT / 2.)),
+    )
+    .look(HoverLook::Edge)
 }
 
 fn thumb(x: f32, y: f32) -> Rect {
@@ -782,38 +796,44 @@ impl Component for ChannelRow {
             .spacing(8.)
             .child(label().width(Size::px(LABEL_WIDTH)).text(name))
             .child(
-                rect()
-                    .a11y_role(AccessibilityRole::Slider)
-                    .a11y_alt(self.slider.clone())
-                    .width(Size::flex(1.))
-                    .height(Size::px(BAR_HEIGHT))
-                    .on_sized(move |event: Event<SizedEventData>| area.set_if_modified(event.area))
-                    .on_pointer_down({
-                        let set_at = set_at.clone();
-                        move |event: Event<PointerEventData>| {
-                            if !event.data().is_primary() {
-                                return;
+                Hoverable::new(
+                    rect()
+                        .a11y_role(AccessibilityRole::Slider)
+                        .a11y_alt(self.slider.clone())
+                        .width(Size::flex(1.))
+                        .height(Size::px(BAR_HEIGHT))
+                        .corner_radius(4.)
+                        .on_sized(move |event: Event<SizedEventData>| {
+                            area.set_if_modified(event.area)
+                        })
+                        .on_pointer_down({
+                            let set_at = set_at.clone();
+                            move |event: Event<PointerEventData>| {
+                                if !event.data().is_primary() {
+                                    return;
+                                }
+                                dragging.set(true);
+                                set_at(event.global_location());
+                                event.stop_propagation();
+                                event.prevent_default();
                             }
-                            dragging.set(true);
-                            set_at(event.global_location());
-                            event.stop_propagation();
-                            event.prevent_default();
-                        }
-                    })
-                    .on_global_pointer_move(move |event: Event<PointerEventData>| {
-                        if *dragging.peek() {
-                            set_at(event.global_location());
-                        }
-                    })
-                    .on_global_pointer_up(move |_| dragging.set_if_modified(false))
-                    .child(
-                        rect()
-                            .position(Position::new_absolute())
-                            .expanded()
-                            .corner_radius(4.)
-                            .background(gradient)
-                            .child(thumb(thumb_at, BAR_HEIGHT / 2.)),
-                    ),
+                        })
+                        .on_global_pointer_move(move |event: Event<PointerEventData>| {
+                            if *dragging.peek() {
+                                set_at(event.global_location());
+                            }
+                        })
+                        .on_global_pointer_up(move |_| dragging.set_if_modified(false))
+                        .child(
+                            rect()
+                                .position(Position::new_absolute())
+                                .expanded()
+                                .corner_radius(4.)
+                                .background(gradient)
+                                .child(thumb(thumb_at, BAR_HEIGHT / 2.)),
+                        ),
+                )
+                .look(HoverLook::Edge),
             )
             .child(
                 rect()

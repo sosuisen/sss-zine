@@ -1,6 +1,6 @@
 use std::hash::{BuildHasher, RandomState};
 
-use color_picker::{ColorPanel, ColorPickerTexts, TextField};
+use color_picker::{ColorPanel, ColorPickerTexts, HoverLook, Hoverable, TextField};
 use drawing_function_api::{Field, FieldType, Localized, localized_text};
 use drawing_function_sdk::Color as PluginColor;
 use freya::prelude::*;
@@ -17,6 +17,7 @@ const NUMBER_ENTRY_WIDTH: f32 = 140.;
 const ROW_HEIGHT: f32 = 28.;
 const SHOWN_ROWS: usize = 6;
 const CURRENT_ROW_COLOR: (u8, u8, u8) = (210, 230, 255);
+const HOVERED_CURRENT_ROW_COLOR: Color = Color::from_rgb(180, 210, 250);
 const BORDER_COLOR: (u8, u8, u8) = (150, 150, 150);
 
 /// Returns the text of `texts` in `language`, or an empty text when there is none.
@@ -194,16 +195,24 @@ pub(crate) fn choice(
         let is_current = value == current;
         let value = value.clone();
         let mut put = put;
-        rect()
-            .key(key)
-            .width(Size::fill())
-            .height(Size::px(ROW_HEIGHT))
-            .padding((0., 8.))
-            .main_align(Alignment::Center)
-            .maybe(is_current, |el| el.background(CURRENT_ROW_COLOR))
-            .on_press(move |_| put(value.clone()))
-            .child(label().text(text.clone()))
-            .into_element()
+        let look = if is_current {
+            HoverLook::Background(HOVERED_CURRENT_ROW_COLOR)
+        } else {
+            HoverLook::Button
+        };
+        Hoverable::new(
+            rect()
+                .width(Size::fill())
+                .height(Size::px(ROW_HEIGHT))
+                .padding((0., 8.))
+                .main_align(Alignment::Center)
+                .maybe(is_current, |el| el.background(CURRENT_ROW_COLOR))
+                .on_press(move |_| put(value.clone()))
+                .child(label().text(text.clone())),
+        )
+        .look(look)
+        .key(key)
+        .into_element()
     });
     ScrollView::new()
         .width(Size::fill())

@@ -1,4 +1,4 @@
-use color_picker::ColorFocuses;
+use color_picker::{ColorFocuses, Hoverable};
 use freya::{i18n::t, prelude::*};
 use sss_zine_core::TextSelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
@@ -18,7 +18,7 @@ use crate::{
     spacing_fields::{SpacingField, SpacingKind, SpacingValue},
     text_color_field::TextColorField,
     text_target::TextTarget,
-    theme::colors,
+    theme::{colors, toggle_look},
 };
 
 const WIDTH: f32 = 264.;
@@ -443,26 +443,30 @@ fn icon_choice(
     let is_enabled = state.is_some();
     let is_chosen = state == Some(true);
     let (background, color) = choice_colors(state);
-    let control = rect()
-        .a11y_id(focus)
-        .a11y_role(role)
-        .a11y_alt(name)
-        .a11y_enabled(is_enabled)
-        .a11y_focusable(is_enabled)
-        .a11y_builder(move |node| node.set_toggled(is_chosen.into()))
-        .width(Size::px(ICON_CHOICE_SIZE))
-        .height(Size::px(ICON_CHOICE_SIZE))
-        .center()
-        .corner_radius(4.)
-        .background(background)
-        .border(choice_border(focus))
-        .maybe(is_enabled, |el| {
-            el.on_press(move |_| {
-                focus.request_focus();
-                on_press();
+    let control = Hoverable::new(
+        rect()
+            .a11y_id(focus)
+            .a11y_role(role)
+            .a11y_alt(name)
+            .a11y_enabled(is_enabled)
+            .a11y_focusable(is_enabled)
+            .a11y_builder(move |node| node.set_toggled(is_chosen.into()))
+            .width(Size::px(ICON_CHOICE_SIZE))
+            .height(Size::px(ICON_CHOICE_SIZE))
+            .center()
+            .corner_radius(4.)
+            .background(background)
+            .border(choice_border(focus))
+            .maybe(is_enabled, |el| {
+                el.on_press(move |_| {
+                    focus.request_focus();
+                    on_press();
+                })
             })
-        })
-        .child(icon(shown, ICON_SIZE).color(color));
+            .child(icon(shown, ICON_SIZE).color(color)),
+    )
+    .look(toggle_look(is_chosen))
+    .enabled(is_enabled);
     TooltipContainer::new(Tooltip::new_text(tip)).child(control)
 }
 
@@ -471,28 +475,32 @@ pub(crate) fn choice(
     (role, focus): (AccessibilityRole, AccessibilityId),
     state: Option<bool>,
     on_press: impl Fn() + 'static,
-) -> Rect {
+) -> Hoverable {
     let name: String = name.into();
     let is_enabled = state.is_some();
     let is_chosen = state == Some(true);
     let (background, color) = choice_colors(state);
-    rect()
-        .a11y_id(focus)
-        .a11y_role(role)
-        .a11y_alt(name.clone())
-        .a11y_enabled(is_enabled)
-        .a11y_focusable(is_enabled)
-        .a11y_builder(move |node| node.set_toggled(is_chosen.into()))
-        .padding((6., 10.))
-        .corner_radius(4.)
-        .background(background)
-        .color(color)
-        .border(choice_border(focus))
-        .maybe(is_enabled, |el| {
-            el.on_press(move |_| {
-                focus.request_focus();
-                on_press();
+    Hoverable::new(
+        rect()
+            .a11y_id(focus)
+            .a11y_role(role)
+            .a11y_alt(name.clone())
+            .a11y_enabled(is_enabled)
+            .a11y_focusable(is_enabled)
+            .a11y_builder(move |node| node.set_toggled(is_chosen.into()))
+            .padding((6., 10.))
+            .corner_radius(4.)
+            .background(background)
+            .color(color)
+            .border(choice_border(focus))
+            .maybe(is_enabled, |el| {
+                el.on_press(move |_| {
+                    focus.request_focus();
+                    on_press();
+                })
             })
-        })
-        .child(label().text(name))
+            .child(label().text(name)),
+    )
+    .look(toggle_look(is_chosen))
+    .enabled(is_enabled)
 }

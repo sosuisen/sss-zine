@@ -1,3 +1,4 @@
+use color_picker::Hoverable;
 use freya::{i18n::t, prelude::*};
 use sss_zine_core::{Event as ModelEvent, Model, ScrollAxis, ScrollBar};
 use sss_zine_dispatcher::{Dispatcher, Store};
@@ -175,7 +176,7 @@ fn bar_view(
         .on_pointer_down(move |event: Event<PointerEventData>| {
             scrolling.on_track_down(axis, bar, start, &event);
         })
-        .child(
+        .child(Hoverable::new(
             rect()
                 .position(Position::new_absolute().left(thumb_at.0).top(thumb_at.1))
                 .width(Size::px(thumb_size.0))
@@ -192,6 +193,6 @@ fn bar_view(
                 .on_pointer_down(move |event: Event<PointerEventData>| {
                     scrolling.on_thumb_down(axis, bar, track, &event);
                 }),
-        )
+        ))
         .into_element()
 }

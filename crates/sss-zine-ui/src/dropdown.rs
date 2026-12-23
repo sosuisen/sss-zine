@@ -4,6 +4,7 @@ use std::{
     rc::Rc,
 };
 
+use color_picker::Hoverable;
 use freya::prelude::*;
 
 use crate::{PressedInside, focus_trap::NO_FOCUS, theme::colors, use_open_menu};
@@ -362,7 +363,7 @@ impl Dropdown {
         }
     }
 
-    pub(crate) fn button(&self, el: Rect, is_enabled: bool, border: Option<Border>) -> Rect {
+    pub(crate) fn button(&self, el: Rect, is_enabled: bool, border: Option<Border>) -> Hoverable {
         let focus = focus_of(self.button);
         let border = if focus == Focus::Keyboard {
             Some(focus_ring())
@@ -375,47 +376,50 @@ impl Dropdown {
             self.inside.clone(),
             self.clone(),
         );
-        el.a11y_id(self.button)
-            .a11y_focusable(is_enabled)
-            .a11y_role(AccessibilityRole::ComboBox)
-            .map(border, |el, border| el.border(border))
-            .on_press(move |event: Event<PressEventData>| {
-                if is_enabled {
-                    pressed.toggle(By::Pointer);
-                }
-                event.prevent_default();
-                event.stop_propagation();
-            })
-            .on_key_down(move |event: Event<KeyboardEventData>| {
-                if !is_enabled {
-                    return;
-                }
-                if event.is_press_event() {
-                    keyed.toggle(By::Key);
-                } else if event.key == Key::Named(NamedKey::Escape) {
-                    keyed.escape();
-                } else if keyed.is_open {
-                    match event.key {
-                        Key::Named(NamedKey::ArrowDown) => keyed.move_to(Some(0)),
-                        Key::Named(NamedKey::ArrowUp) => {
-                            keyed.move_to(keyed.length.checked_sub(1));
-                        }
-                        _ => {}
+        Hoverable::new(
+            el.a11y_id(self.button)
+                .a11y_focusable(is_enabled)
+                .a11y_role(AccessibilityRole::ComboBox)
+                .map(border, |el, border| el.border(border))
+                .on_press(move |event: Event<PressEventData>| {
+                    if is_enabled {
+                        pressed.toggle(By::Pointer);
                     }
-                }
-            })
-            .on_mouse_down(move |_| inside.mark())
-            .on_global_pointer_down(move |_| {
-                if !outside.inside.take() && *outside.open.peek() {
-                    outside.shut();
-                    if outside.hand_off.has_focus(outside.button) {
-                        match outside.release {
-                            Release::Unfocus => outside.unfocus(),
-                            Release::KeepFocus => outside.button.request_focus(),
+                    event.prevent_default();
+                    event.stop_propagation();
+                })
+                .on_key_down(move |event: Event<KeyboardEventData>| {
+                    if !is_enabled {
+                        return;
+                    }
+                    if event.is_press_event() {
+                        keyed.toggle(By::Key);
+                    } else if event.key == Key::Named(NamedKey::Escape) {
+                        keyed.escape();
+                    } else if keyed.is_open {
+                        match event.key {
+                            Key::Named(NamedKey::ArrowDown) => keyed.move_to(Some(0)),
+                            Key::Named(NamedKey::ArrowUp) => {
+                                keyed.move_to(keyed.length.checked_sub(1));
+                            }
+                            _ => {}
                         }
                     }
-                }
-            })
+                })
+                .on_mouse_down(move |_| inside.mark())
+                .on_global_pointer_down(move |_| {
+                    if !outside.inside.take() && *outside.open.peek() {
+                        outside.shut();
+                        if outside.hand_off.has_focus(outside.button) {
+                            match outside.release {
+                                Release::Unfocus => outside.unfocus(),
+                                Release::KeepFocus => outside.button.request_focus(),
+                            }
+                        }
+                    }
+                }),
+        )
+        .enabled(is_enabled)
     }
 
     pub(crate) fn list(&self, el: Rect) -> Rect {

@@ -1,3 +1,4 @@
+use color_picker::{HoverLook, lighter};
 use freya::prelude::*;
 
 pub(crate) const BACKDROP: Color = Color::from_rgb(90, 90, 90);
@@ -41,6 +42,14 @@ pub(crate) fn app_theme() -> Theme {
 
 pub(crate) fn colors() -> ColorsSheet {
     get_theme_or_default().read().colors.clone()
+}
+
+pub(crate) fn toggle_look(is_on: bool) -> HoverLook {
+    if is_on {
+        HoverLook::Background(lighter(colors().active))
+    } else {
+        HoverLook::Button
+    }
 }
 
 pub(crate) fn input_colors(is_enabled: bool) -> InputColorsThemePartial {

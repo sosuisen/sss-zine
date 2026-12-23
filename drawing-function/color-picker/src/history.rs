@@ -2,7 +2,11 @@ use std::rc::Rc;
 
 use freya::prelude::*;
 
-use crate::{hex::to_hex, mouse_focus::let_go_after_a_mouse_press};
+use crate::{
+    hex::to_hex,
+    hover::{HoverLook, Hoverable},
+    mouse_focus::let_go_after_a_mouse_press,
+};
 
 /// The most colors that a color history keeps.
 pub const HISTORY_LIMIT: usize = 16;
@@ -117,24 +121,27 @@ impl Component for HistorySwatch {
         } else {
             (colors.border, 1.)
         };
-        rect()
-            .a11y_id(self.focus)
-            .a11y_focusable(true)
-            .a11y_role(AccessibilityRole::Button)
-            .a11y_alt(format!("{} {}", self.name, to_hex(color)))
-            .width(Size::px(SIZE))
-            .height(Size::px(SIZE))
-            .corner_radius(4.)
-            .background(color)
-            .border(
-                Border::new()
-                    .fill(edge)
-                    .width(edge_width)
-                    .alignment(BorderAlignment::Inner),
-            )
-            .on_press(move |event: Event<PressEventData>| {
-                let_go_after_a_mouse_press(&event);
-                on_press.call(color);
-            })
+        Hoverable::new(
+            rect()
+                .a11y_id(self.focus)
+                .a11y_focusable(true)
+                .a11y_role(AccessibilityRole::Button)
+                .a11y_alt(format!("{} {}", self.name, to_hex(color)))
+                .width(Size::px(SIZE))
+                .height(Size::px(SIZE))
+                .corner_radius(4.)
+                .background(color)
+                .border(
+                    Border::new()
+                        .fill(edge)
+                        .width(edge_width)
+                        .alignment(BorderAlignment::Inner),
+                )
+                .on_press(move |event: Event<PressEventData>| {
+                    let_go_after_a_mouse_press(&event);
+                    on_press.call(color);
+                }),
+        )
+        .look(HoverLook::Edge)
     }
 }

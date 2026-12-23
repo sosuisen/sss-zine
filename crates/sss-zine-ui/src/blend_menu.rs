@@ -1,3 +1,4 @@
+use color_picker::{HoverLook, Hoverable, lighter};
 use freya::{i18n::t, prelude::*};
 use sss_zine_core::SelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
@@ -99,31 +100,33 @@ fn menu_button(
     selected: Option<BlendMode>,
     (width, line): (f32, f32),
     dropdown: &Dropdown,
-) -> Rect {
+) -> Hoverable {
     let shown = selected.map(blend_name).unwrap_or_default();
     let is_enabled = selected.is_some();
-    dropdown.button(
-        rect()
-            .a11y_enabled(is_enabled)
-            .a11y_alt(shown.clone())
-            .width(Size::px(width))
-            .padding((MENU_PADDING, SIDE_PADDING))
-            .height(Size::px(line + 2. * MENU_PADDING))
-            .main_align(Alignment::Center)
-            .background(if is_enabled {
-                ENABLED_BACKGROUND
-            } else {
-                DISABLED_BACKGROUND
-            })
-            .color(if is_enabled {
-                (255, 255, 255)
-            } else {
-                DISABLED_COLOR
-            })
-            .child(label().max_lines(1).text(shown)),
-        is_enabled,
-        None,
-    )
+    dropdown
+        .button(
+            rect()
+                .a11y_enabled(is_enabled)
+                .a11y_alt(shown.clone())
+                .width(Size::px(width))
+                .padding((MENU_PADDING, SIDE_PADDING))
+                .height(Size::px(line + 2. * MENU_PADDING))
+                .main_align(Alignment::Center)
+                .background(if is_enabled {
+                    ENABLED_BACKGROUND
+                } else {
+                    DISABLED_BACKGROUND
+                })
+                .color(if is_enabled {
+                    (255, 255, 255)
+                } else {
+                    DISABLED_COLOR
+                })
+                .child(label().max_lines(1).text(shown)),
+            is_enabled,
+            None,
+        )
+        .look(HoverLook::Background(lighter(ENABLED_BACKGROUND)))
 }
 
 fn blend_list(width: f32, chooser: Chooser, dropdown: &Dropdown, room: ListRoom) -> Rect {

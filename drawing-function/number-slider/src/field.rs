@@ -1,4 +1,4 @@
-use color_picker::TextField;
+use color_picker::{HoverLook, Hoverable, TextField};
 use freya::prelude::*;
 
 use crate::{
@@ -234,27 +234,29 @@ impl Component for NumberField {
                     })
                     .child(input)
                     .child(
-                        popup.button(
-                            rect()
-                                .a11y_alt(button_name)
-                                .a11y_builder(move |node| {
-                                    if !enabled {
-                                        node.set_disabled();
-                                    }
-                                    node.set_expanded(is_open);
-                                })
-                                .width(Size::px(BUTTON_WIDTH))
-                                .height(Size::px(BUTTON_HEIGHT))
-                                .padding((0., 0., 0., BUTTON_LEFT_PADDING))
-                                .main_align(Alignment::End)
-                                .color(if self.enabled {
-                                    colors.text_secondary
-                                } else {
-                                    colors.text_placeholder
-                                })
-                                .child(label().font_size(BUTTON_FONT_SIZE).text("▼")),
-                            self.enabled,
-                        ),
+                        popup
+                            .button(
+                                rect()
+                                    .a11y_alt(button_name)
+                                    .a11y_builder(move |node| {
+                                        if !enabled {
+                                            node.set_disabled();
+                                        }
+                                        node.set_expanded(is_open);
+                                    })
+                                    .width(Size::px(BUTTON_WIDTH))
+                                    .height(Size::px(BUTTON_HEIGHT))
+                                    .padding((0., 0., 0., BUTTON_LEFT_PADDING))
+                                    .main_align(Alignment::End)
+                                    .color(if self.enabled {
+                                        colors.text_secondary
+                                    } else {
+                                        colors.text_placeholder
+                                    })
+                                    .child(label().font_size(BUTTON_FONT_SIZE).text("▼")),
+                                self.enabled,
+                            )
+                            .look(HoverLook::Text(colors.text_primary)),
                     ),
             )
             .maybe(popup.is_open(), |el| {
@@ -365,57 +367,60 @@ impl Component for SliderStrip {
             .corner_radius(THUMB / 2.)
             .background(colors.text_primary)
             .layer(Layer::Relative(1));
-        self.popup.control(
-            rect()
-                .a11y_role(AccessibilityRole::Slider)
-                .a11y_alt(self.name.clone())
-                .a11y_builder(move |node| {
-                    node.set_numeric_value(range.clamp(value));
-                    node.set_min_numeric_value(range.min);
-                    node.set_max_numeric_value(range.max);
-                    node.set_numeric_value_step(range.step);
-                })
-                .width(Size::fill())
-                .height(Size::px(SLIDER_HEIGHT))
-                .on_sized(move |event: Event<SizedEventData>| area.set_if_modified(event.area))
-                .on_pointer_down({
-                    let mut slide_to = slide_to.clone();
-                    move |event: Event<PointerEventData>| {
-                        if !event.data().is_primary() {
-                            return;
+        Hoverable::new(
+            self.popup.control(
+                rect()
+                    .a11y_role(AccessibilityRole::Slider)
+                    .a11y_alt(self.name.clone())
+                    .a11y_builder(move |node| {
+                        node.set_numeric_value(range.clamp(value));
+                        node.set_min_numeric_value(range.min);
+                        node.set_max_numeric_value(range.max);
+                        node.set_numeric_value_step(range.step);
+                    })
+                    .width(Size::fill())
+                    .height(Size::px(SLIDER_HEIGHT))
+                    .on_sized(move |event: Event<SizedEventData>| area.set_if_modified(event.area))
+                    .on_pointer_down({
+                        let mut slide_to = slide_to.clone();
+                        move |event: Event<PointerEventData>| {
+                            if !event.data().is_primary() {
+                                return;
+                            }
+                            dragging.set(true);
+                            slide_to(event.global_location().x, true);
                         }
-                        dragging.set(true);
-                        slide_to(event.global_location().x, true);
-                    }
-                })
-                .on_global_pointer_move(move |event: Event<PointerEventData>| {
-                    if *dragging.peek() {
-                        slide_to(event.global_location().x, false);
-                    }
-                })
-                .on_global_pointer_up({
-                    let on_release = self.on_release.clone();
-                    move |_| {
+                    })
+                    .on_global_pointer_move(move |event: Event<PointerEventData>| {
                         if *dragging.peek() {
-                            dragging.set(false);
-                            on_release.call(());
+                            slide_to(event.global_location().x, false);
                         }
+                    })
+                    .on_global_pointer_up({
+                        let on_release = self.on_release.clone();
+                        move |_| {
+                            if *dragging.peek() {
+                                dragging.set(false);
+                                on_release.call(());
+                            }
+                        }
+                    })
+                    .child(bar(0., at, crate::FILL_COLOR))
+                    .child(bar(at, length - at, colors.border))
+                    .child(thumb),
+                move |key: &Key| {
+                    let Some(moved) = range.moved(value, key) else {
+                        return false;
+                    };
+                    if let Some(target) = moved {
+                        let mut sent = sent;
+                        sent.set(Some(target));
+                        keyed.call(target);
                     }
-                })
-                .child(bar(0., at, crate::FILL_COLOR))
-                .child(bar(at, length - at, colors.border))
-                .child(thumb),
-            move |key: &Key| {
-                let Some(moved) = range.moved(value, key) else {
-                    return false;
-                };
-                if let Some(target) = moved {
-                    let mut sent = sent;
-                    sent.set(Some(target));
-                    keyed.call(target);
-                }
-                true
-            },
+                    true
+                },
+            ),
         )
+        .look(HoverLook::Edge)
     }
 }

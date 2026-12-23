@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use color_picker::let_go_after_a_mouse_press;
+use color_picker::{HoverLook, Hoverable, let_go_after_a_mouse_press, lighter};
 use freya::{
     elements::image::{Image, ImageHandle},
     i18n::t,
@@ -22,6 +22,7 @@ use crate::{
     object_options::ObjectOptions,
     objects::{ImageHandles, SELECTION_COLOR},
     random_number, send,
+    theme::colors,
 };
 
 const DRAG_START_DISTANCE: f32 = 4.;
@@ -242,27 +243,31 @@ pub(crate) fn object_panel(
                         }
                     };
                     let side = drop_side(sheet, drag, id);
-                    let item = panel_item(
-                        id,
-                        object.as_drawing().is_some(),
-                        selected == Some(id),
-                        panel.drag,
-                        store,
-                        dispatcher,
-                        dialogs,
+                    let item = Hoverable::new(
+                        panel_item(
+                            id,
+                            object.as_drawing().is_some(),
+                            selected == Some(id),
+                            panel.drag,
+                            store,
+                            dispatcher,
+                            dialogs,
+                        )
+                        .a11y_alt(name)
+                        .child(drop_line(side == Some(DropSide::Above)))
+                        .child(
+                            rect()
+                                .horizontal()
+                                .content(Content::Flex)
+                                .cross_align(Alignment::Center)
+                                .padding((0., 0., 0., ITEM_CONTENT_PADDING.1))
+                                .child(eye_button(object, (store, dispatcher, dialogs)))
+                                .child(rect().width(Size::flex(1.)).child(content)),
+                        )
+                        .child(drop_line(side == Some(DropSide::Below))),
                     )
-                    .a11y_alt(name)
-                    .child(drop_line(side == Some(DropSide::Above)))
-                    .child(
-                        rect()
-                            .horizontal()
-                            .content(Content::Flex)
-                            .cross_align(Alignment::Center)
-                            .padding((0., 0., 0., ITEM_CONTENT_PADDING.1))
-                            .child(eye_button(object, (store, dispatcher, dialogs)))
-                            .child(rect().width(Size::flex(1.)).child(content)),
-                    )
-                    .child(drop_line(side == Some(DropSide::Below)))
+                    .look(item_look(selected == Some(id)))
+                    .key(id)
                     .into_element();
                     (id, item)
                 }),
@@ -402,6 +407,14 @@ fn top_row(
         )
 }
 
+fn item_look(is_selected: bool) -> HoverLook {
+    HoverLook::Background(if is_selected {
+        lighter(SELECTION_COLOR)
+    } else {
+        HOVERED_ITEM_COLOR
+    })
+}
+
 fn panel_item(
     id: ObjectId,
     is_drawing: bool,
@@ -417,7 +430,6 @@ fn panel_item(
         (45, 45, 45)
     };
     rect()
-        .key(id)
         .a11y_role(AccessibilityRole::ListItem)
         .a11y_builder(move |node| node.set_selected(is_selected))
         .background(background)
@@ -496,42 +508,27 @@ fn drop_line(is_shown: bool) -> Rect {
 
 const ITEM_ICON_SIZE: f32 = 14.;
 
-#[derive(PartialEq)]
-struct ItemButton {
-    icon: Icon,
-    name: String,
-    on_press: EventHandler<()>,
-}
+const HOVERED_ITEM_COLOR: Color = Color::from_rgb(60, 60, 60);
 
-impl Component for ItemButton {
-    fn render(&self) -> impl IntoElement {
-        let mut is_hovered = use_state(|| false);
-        let on_press = self.on_press.clone();
-        let background = if *is_hovered.read() {
-            (95, 95, 95)
-        } else {
-            (70, 70, 70)
-        };
-        let button = rect()
-            .a11y_role(AccessibilityRole::Button)
-            .a11y_alt(self.name.clone())
-            .padding((2., 4.))
-            .corner_radius(4.)
-            .background(background)
-            .color((220, 220, 220))
-            .cursor(CursorIcon::Pointer)
-            .on_pointer_over(move |_| is_hovered.set_if_modified(true))
-            .on_pointer_out(move |_| is_hovered.set_if_modified(false))
-            .on_pointer_down(|event: Event<PointerEventData>| event.stop_propagation())
-            .on_press(move |event: Event<PressEventData>| {
-                event.stop_propagation();
-                on_press.call(());
-            })
-            .child(icon(self.icon, ITEM_ICON_SIZE));
-        TooltipContainer::new(Tooltip::new_text(self.name.clone()))
-            .position(AttachedPosition::Left)
-            .child(button)
-    }
+fn item_button(shown: Icon, name: String, on_press: impl Fn() + 'static) -> Element {
+    let button = rect()
+        .a11y_role(AccessibilityRole::Button)
+        .a11y_alt(name.clone())
+        .padding((2., 4.))
+        .corner_radius(4.)
+        .background(colors().surface_tertiary)
+        .color((220, 220, 220))
+        .cursor(CursorIcon::Pointer)
+        .on_pointer_down(|event: Event<PointerEventData>| event.stop_propagation())
+        .on_press(move |event: Event<PressEventData>| {
+            event.stop_propagation();
+            on_press();
+        })
+        .child(icon(shown, ITEM_ICON_SIZE));
+    TooltipContainer::new(Tooltip::new_text(name))
+        .position(AttachedPosition::Left)
+        .child(Hoverable::new(button))
+        .into_element()
 }
 
 fn delete_button(
@@ -539,16 +536,11 @@ fn delete_button(
     panel: PanelState,
     (store, dispatcher, dialogs): (State<Store>, State<Dispatcher>, State<FileDialogs>),
 ) -> Element {
-    ItemButton {
-        icon: Icon::Delete,
-        name: t!("delete"),
-        on_press: EventHandler::new(move |()| {
-            if panel.allows_delete() {
-                send(store, dispatcher, dialogs, ModelEvent::ObjectDeleted(id));
-            }
-        }),
-    }
-    .into_element()
+    item_button(Icon::Delete, t!("delete"), move || {
+        if panel.allows_delete() {
+            send(store, dispatcher, dialogs, ModelEvent::ObjectDeleted(id));
+        }
+    })
 }
 
 fn eye_button(
@@ -562,22 +554,17 @@ fn eye_button(
     } else {
         (Icon::Hidden, t!("show"))
     };
-    ItemButton {
-        icon,
-        name,
-        on_press: EventHandler::new(move |()| {
-            send(
-                store,
-                dispatcher,
-                dialogs,
-                ModelEvent::VisibilityChanged {
-                    id,
-                    visible: !visible,
-                },
-            );
-        }),
-    }
-    .into_element()
+    item_button(icon, name, move || {
+        send(
+            store,
+            dispatcher,
+            dialogs,
+            ModelEvent::VisibilityChanged {
+                id,
+                visible: !visible,
+            },
+        );
+    })
 }
 
 fn click_event(id: ObjectId, is_drawing: bool) -> ModelEvent {

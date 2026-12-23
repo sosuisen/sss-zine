@@ -1,3 +1,4 @@
+use color_picker::Hoverable;
 use freya::{i18n::t, prelude::*};
 use sss_zine_core::{Event as ModelEvent, ImageSelectedEvent, Model, SelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
@@ -13,7 +14,7 @@ use crate::{
     object_panel::PanelState,
     open_button, open_failure_text, press_save, send,
     size_field::{SMALL_FONT_SIZE, Side, SizeField, can_keep_ratio},
-    theme::colors,
+    theme::{colors, toggle_look},
 };
 
 const FAILED_COLOR: (u8, u8, u8) = (255, 140, 140);
@@ -175,7 +176,7 @@ fn size_row() -> Rect {
 fn original_size_button(
     selected: Option<&Object>,
     (store, dispatcher): (State<Store>, State<Dispatcher>),
-) -> Rect {
+) -> Hoverable {
     let is_enabled = selected.is_some_and(|object| object.as_image().is_some());
     let color = if is_enabled {
         Color::WHITE
@@ -183,32 +184,35 @@ fn original_size_button(
         Color::from(TOGGLE_DISABLED_COLOR)
     };
     let name = t!("original-size");
-    rect()
-        .a11y_role(AccessibilityRole::Button)
-        .a11y_alt(name.clone())
-        .a11y_enabled(is_enabled)
-        .a11y_focusable(is_enabled)
-        .padding((1., 6.))
-        .corner_radius(3.)
-        .border(
-            Border::new()
-                .fill(if is_enabled {
-                    Color::from(TEXT_BUTTON_BORDER_COLOR)
-                } else {
-                    Color::from(TOGGLE_DISABLED_COLOR)
+    Hoverable::new(
+        rect()
+            .a11y_role(AccessibilityRole::Button)
+            .a11y_alt(name.clone())
+            .a11y_enabled(is_enabled)
+            .a11y_focusable(is_enabled)
+            .padding((1., 6.))
+            .corner_radius(3.)
+            .border(
+                Border::new()
+                    .fill(if is_enabled {
+                        Color::from(TEXT_BUTTON_BORDER_COLOR)
+                    } else {
+                        Color::from(TOGGLE_DISABLED_COLOR)
+                    })
+                    .width(1.)
+                    .alignment(BorderAlignment::Inner),
+            )
+            .maybe(is_enabled, |el| {
+                el.on_press(move |_| {
+                    let mut store = store;
+                    if let Some(mut image) = dispatcher.peek().selected_image(&mut store.write()) {
+                        image.dispatch(ImageSelectedEvent::OriginalSizePressed);
+                    }
                 })
-                .width(1.)
-                .alignment(BorderAlignment::Inner),
-        )
-        .maybe(is_enabled, |el| {
-            el.on_press(move |_| {
-                let mut store = store;
-                if let Some(mut image) = dispatcher.peek().selected_image(&mut store.write()) {
-                    image.dispatch(ImageSelectedEvent::OriginalSizePressed);
-                }
             })
-        })
-        .child(label().max_lines(1).color(color).text(name))
+            .child(label().max_lines(1).color(color).text(name)),
+    )
+    .enabled(is_enabled)
 }
 
 fn flip_toggles(
@@ -250,19 +254,23 @@ fn toggle(
         (true, true) => (colors().active, Color::WHITE),
         (true, false) => (Color::TRANSPARENT, Color::WHITE),
     };
-    let button = rect()
-        .a11y_role(AccessibilityRole::Button)
-        .a11y_alt(name.clone())
-        .a11y_enabled(is_enabled)
-        .a11y_focusable(is_enabled)
-        .a11y_builder(move |node| node.set_toggled(is_on.into()))
-        .width(Size::px(TOGGLE_SIZE))
-        .height(Size::px(TOGGLE_SIZE))
-        .center()
-        .corner_radius(3.)
-        .background(background)
-        .maybe(is_enabled, |el| el.on_press(move |_| on_press()))
-        .child(icon_of(icon, TOGGLE_ICON_SIZE).color(color));
+    let button = Hoverable::new(
+        rect()
+            .a11y_role(AccessibilityRole::Button)
+            .a11y_alt(name.clone())
+            .a11y_enabled(is_enabled)
+            .a11y_focusable(is_enabled)
+            .a11y_builder(move |node| node.set_toggled(is_on.into()))
+            .width(Size::px(TOGGLE_SIZE))
+            .height(Size::px(TOGGLE_SIZE))
+            .center()
+            .corner_radius(3.)
+            .background(background)
+            .maybe(is_enabled, |el| el.on_press(move |_| on_press()))
+            .child(icon_of(icon, TOGGLE_ICON_SIZE).color(color)),
+    )
+    .look(toggle_look(is_on))
+    .enabled(is_enabled);
     TooltipContainer::new(Tooltip::new_text(name))
         .position(AttachedPosition::Bottom)
         .child(button)
