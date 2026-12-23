@@ -33,6 +33,7 @@ mod drawing_place;
 mod drawing_resizing;
 mod duplicating;
 mod edit_menu;
+mod edit_menu_bar;
 mod empty_main;
 mod escape;
 mod exporting;
