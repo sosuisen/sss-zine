@@ -1705,3 +1705,26 @@ fn row_held_and_moved_off_the_list_chooses_nothing_and_keeps_a_row_filled() {
     assert_eq!(menu(&runner).shown, DEFAULT_FONT);
     assert_eq!(keyboard::filled_rows(&mut runner), ["Mono Sample"]);
 }
+
+// スクロールバーの出ているフォントの一覧で、スクロールバーの溝（つまみでない所）を押して離しても、一覧は送られず、今のフォントの行が青く塗られたままで、↓を押すと次の行に移る。
+#[test]
+fn pressing_the_scrollbar_track_keeps_the_focused_row() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet_with_fonts_in(dir.path(), (1024., 768.), thirty_fonts());
+    add_sample_text(&mut runner);
+    open_menu(&mut runner);
+    settle(&mut runner);
+    let list = box_area(&runner);
+    let at = (f64::from(list.right() - 5.), f64::from(list.bottom() - 10.));
+    runner.move_cursor(at);
+    settle(&mut runner);
+
+    runner.press_cursor(at);
+    runner.release_cursor(at);
+    settle(&mut runner);
+
+    assert!(is_list_open(&runner));
+    assert_eq!(keyboard::filled_rows(&mut runner), [DEFAULT_FONT]);
+    press_down(&mut runner, 1);
+    assert_eq!(keyboard::filled_rows(&mut runner), ["Sample 01"]);
+}
