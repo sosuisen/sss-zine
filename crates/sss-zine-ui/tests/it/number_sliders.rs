@@ -845,3 +845,18 @@ fn down_without_alt_in_a_number_field_keeps_the_slider_closed() {
     assert!(letter_spacing_slider(&runner).is_none());
     assert!(focused_input_of(&mut runner, LETTER_SPACING));
 }
+
+// 文字の間隔の入力欄でAlt+↓で開いたスライダーでTabを押すと、スライダーは閉じ、フォーカスは次の行の高さの入力欄に移る。
+#[test]
+fn tab_on_an_open_slider_goes_to_the_next_field() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    focus_the_letter_spacing_input(&mut runner);
+    send_key(&mut runner, NamedKey::ArrowDown, Modifiers::ALT);
+    assert!(letter_spacing_slider(&runner).is_some());
+
+    super::keyboard::press(&mut runner, Key::Named(NamedKey::Tab));
+
+    assert!(letter_spacing_slider(&runner).is_none());
+    assert!(focused_input_of(&mut runner, LINE_HEIGHT));
+}
