@@ -357,7 +357,7 @@ fn look_row(
         .child(LookField::new(
             LookValue::Opacity,
             selected,
-            panel.opacity_focus,
+            (panel.opacity_focus, panel.modals.is_shown()),
             (store, dispatcher),
         ))
 }

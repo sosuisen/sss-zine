@@ -122,6 +122,9 @@ fn fields() -> Vec<Field> {
     if cfg!(any(feature = "framed", feature = "colored")) {
         return vec![points()];
     }
+    if cfg!(feature = "ranges") {
+        return ranges();
+    }
     if cfg!(feature = "short") {
         return [("three", 3), ("six", 6), ("seven", 7)]
             .map(|(name, count)| choice(name, en(&name.to_uppercase()), &MODES[..count], MODES[0]))
@@ -151,6 +154,28 @@ fn fields() -> Vec<Field> {
             label: en("Seed"),
             type_: FieldType::Seed(SeedSpec { default: None }),
         },
+    ]
+}
+
+fn float(name: &str, min: f64, max: f64, default: f64) -> Field {
+    Field {
+        name: name.to_string(),
+        label: en(&name.to_uppercase()),
+        type_: FieldType::Float(FloatSpec { min, max, default }),
+    }
+}
+
+fn ranges() -> Vec<Field> {
+    vec![
+        integer("wide", -10, 1000, 0),
+        integer("high", 501, 600, 550),
+        integer("full", i32::MIN, i32::MAX, 0),
+        integer("few", 1, 5, 2),
+        float("ten", 0.0, 10.0, 2.0),
+        float("half", 0.25, 2.0, 0.5),
+        float("tiny", 0.001, 0.005, 0.002),
+        float("same", 1.0, 1.0, 1.0),
+        float("huge", -1e9, 1e9, 0.0),
     ]
 }
 

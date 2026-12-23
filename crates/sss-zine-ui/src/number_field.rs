@@ -17,6 +17,9 @@ const THUMB: f32 = 10.;
 const INSET: f32 = 10.;
 const BOX_BORDERS: f32 = 2.;
 const WINDOW_EDGE_GAP: f32 = 4.;
+const STEP_SLACK: f64 = 1e-9;
+const PAGES: f64 = 10.;
+const PLACES: usize = 9;
 
 #[derive(Clone, Copy, PartialEq)]
 struct Row {
@@ -45,41 +48,92 @@ impl Row {
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct SliderRange {
-    pub(crate) min: i64,
-    pub(crate) max: i64,
+    pub(crate) min: f64,
+    pub(crate) max: f64,
     pub(crate) step: f64,
 }
 
 impl SliderRange {
     pub(crate) const fn whole(min: i64, max: i64) -> Self {
-        Self { min, max, step: 1. }
+        Self {
+            min: min as f64,
+            max: max as f64,
+            step: 1.,
+        }
     }
 
-    fn clamp(self, value: i64) -> i64 {
-        value.clamp(self.min, self.max)
+    fn clamp(self, value: f64) -> f64 {
+        value.max(self.min).min(self.max)
     }
 
-    fn share(self, value: i64) -> f32 {
-        (self.clamp(value) - self.min) as f32 / (self.max - self.min) as f32
+    fn share(self, value: f64) -> f64 {
+        (self.clamp(value) - self.min) / (self.max - self.min)
     }
 
-    fn moved(self, value: i64, key: &Key) -> Option<Option<i64>> {
-        let (target, direction) = match key {
-            Key::Named(NamedKey::ArrowRight | NamedKey::ArrowUp) => {
-                (self.clamp(self.clamp(value) + 1), 1)
-            }
-            Key::Named(NamedKey::ArrowLeft | NamedKey::ArrowDown) => {
-                (self.clamp(self.clamp(value) - 1), -1)
-            }
-            Key::Named(NamedKey::End) => (self.max, 1),
-            Key::Named(NamedKey::Home) => (self.min, -1),
+    fn last(self) -> f64 {
+        ((self.max - self.min) / self.step).ceil()
+    }
+
+    fn position(self, index: f64) -> f64 {
+        if index <= 0. {
+            return self.min;
+        }
+        if index >= self.last() {
+            return self.max;
+        }
+        let value = self.min + index * self.step;
+        let tidy = format!("{value:.PLACES$}").parse::<f64>().unwrap_or(value);
+        self.clamp(tidy)
+    }
+
+    fn index_of(self, value: f64) -> f64 {
+        (value - self.min) / self.step
+    }
+
+    fn after(self, value: f64, positions: f64) -> f64 {
+        self.position((self.index_of(value) + STEP_SLACK).floor() + positions)
+    }
+
+    fn before(self, value: f64, positions: f64) -> f64 {
+        self.position((self.index_of(value) - STEP_SLACK).ceil() - positions)
+    }
+
+    fn page(self) -> f64 {
+        (self.last() / PAGES).round().max(1.)
+    }
+
+    fn moved(self, value: f64, key: &Key) -> Option<Option<f64>> {
+        let at = self.clamp(value);
+        let (target, is_up) = match key {
+            Key::Named(NamedKey::ArrowRight | NamedKey::ArrowUp) => (self.after(at, 1.), true),
+            Key::Named(NamedKey::ArrowLeft | NamedKey::ArrowDown) => (self.before(at, 1.), false),
+            Key::Named(NamedKey::PageUp) => (self.after(at, self.page()), true),
+            Key::Named(NamedKey::PageDown) => (self.before(at, self.page()), false),
+            Key::Named(NamedKey::End) => (self.max, true),
+            Key::Named(NamedKey::Home) => (self.min, false),
             _ => return None,
         };
-        Some(((target - value).signum() == direction).then_some(target))
+        let moves = if is_up {
+            target > value
+        } else {
+            target < value
+        };
+        Some(moves.then_some(target))
     }
 
-    fn at(self, share: f32) -> i64 {
-        self.min + (share.clamp(0., 1.) * (self.max - self.min) as f32).round() as i64
+    fn at(self, share: f64) -> f64 {
+        let share = if share.is_nan() {
+            0.
+        } else {
+            share.clamp(0., 1.)
+        };
+        let wanted = self.min + share * (self.max - self.min);
+        let near = self.position(self.index_of(wanted).round());
+        if (self.max - wanted).abs() < (wanted - near).abs() {
+            self.max
+        } else {
+            near
+        }
     }
 }
 
@@ -88,8 +142,8 @@ pub(crate) struct NumberField {
     pub(crate) input: Input,
     pub(crate) name: String,
     pub(crate) range: SliderRange,
-    pub(crate) value: i64,
-    pub(crate) on_slide: EventHandler<i64>,
+    pub(crate) value: f64,
+    pub(crate) on_slide: EventHandler<f64>,
     pub(crate) release: Release,
     pub(crate) enabled: bool,
     pub(crate) is_blocked: bool,
@@ -107,6 +161,7 @@ impl Component for NumberField {
         let window = *Platform::get().current_window().root_size.read();
         let (offset_x, offset_y) = row.read().box_offset((window.width, window.height));
         let colors = colors();
+        let (enabled, is_open) = (self.enabled, dropdown.is_open());
         let button_name = without_isolation(t!("slider-of", name: self.name.clone()));
         rect()
             .child(
@@ -127,8 +182,11 @@ impl Component for NumberField {
                             .button(
                                 rect()
                                     .a11y_alt(button_name)
-                                    .maybe(!self.enabled, |el| {
-                                        el.a11y_builder(|node| node.set_disabled())
+                                    .a11y_builder(move |node| {
+                                        if !enabled {
+                                            node.set_disabled();
+                                        }
+                                        node.set_expanded(is_open);
                                     })
                                     .width(Size::px(BUTTON_WIDTH))
                                     .padding((0., 0., 0., BUTTON_LEFT_PADDING))
@@ -152,15 +210,17 @@ impl Component for NumberField {
                         .height(Size::px(0.))
                         .offset_x(offset_x)
                         .offset_y(offset_y)
-                        .child(dropdown.list(rect().width(Size::px(SLIDER_WIDTH)).child(
-                            SliderStrip {
-                                dropdown: dropdown.clone(),
-                                name: self.name.clone(),
-                                range: self.range,
-                                value: self.value,
-                                on_slide: self.on_slide.clone(),
-                            },
-                        ))),
+                        .child(
+                            dropdown
+                                .list(rect().width(Size::px(SLIDER_WIDTH)).child(SliderStrip {
+                                    dropdown: dropdown.clone(),
+                                    name: self.name.clone(),
+                                    range: self.range,
+                                    value: self.value,
+                                    on_slide: self.on_slide.clone(),
+                                }))
+                                .a11y_role(AccessibilityRole::Pane),
+                        ),
                 )
             })
     }
@@ -171,18 +231,24 @@ struct SliderStrip {
     dropdown: Dropdown,
     name: String,
     range: SliderRange,
-    value: i64,
-    on_slide: EventHandler<i64>,
+    value: f64,
+    on_slide: EventHandler<f64>,
 }
 
 impl Component for SliderStrip {
     fn render(&self) -> impl IntoElement {
         let mut area = use_state(Area::default);
         let mut dragging = use_state(|| false);
+        let mut sent = use_state(|| None::<f64>);
         let colors = colors();
-        let (range, value) = (self.range, self.value);
+        let range = self.range;
+        let value = if *sent.read() == Some(range.min) && self.value == range.max {
+            range.min
+        } else {
+            self.value
+        };
         let length = (area.read().width() - 2. * INSET).max(0.);
-        let at = range.share(value) * length;
+        let at = range.share(value) as f32 * length;
         let bar = |left: f32, width: f32, color: Color| {
             rect()
                 .position(
@@ -197,10 +263,14 @@ impl Component for SliderStrip {
         };
         let keyed = self.on_slide.clone();
         let on_slide = self.on_slide.clone();
-        let slide_to = move |x: f64| {
+        let mut slide_to = move |x: f64, always: bool| {
             let area = *area.peek();
             let length = area.width() - 2. * INSET;
-            on_slide.call(range.at((x as f32 - area.min_x() - INSET) / length));
+            let slid = range.at((x - f64::from(area.min_x() + INSET)) / f64::from(length));
+            if always || *sent.peek() != Some(slid) {
+                sent.set(Some(slid));
+                on_slide.call(slid);
+            }
         };
         let thumb = rect()
             .position(
@@ -218,27 +288,27 @@ impl Component for SliderStrip {
                 .a11y_role(AccessibilityRole::Slider)
                 .a11y_alt(self.name.clone())
                 .a11y_builder(move |node| {
-                    node.set_numeric_value(range.clamp(value) as f64 * range.step);
-                    node.set_min_numeric_value(range.min as f64 * range.step);
-                    node.set_max_numeric_value(range.max as f64 * range.step);
+                    node.set_numeric_value(range.clamp(value));
+                    node.set_min_numeric_value(range.min);
+                    node.set_max_numeric_value(range.max);
                     node.set_numeric_value_step(range.step);
                 })
                 .width(Size::fill())
                 .height(Size::px(SLIDER_HEIGHT))
                 .on_sized(move |event: Event<SizedEventData>| area.set_if_modified(event.area))
                 .on_pointer_down({
-                    let slide_to = slide_to.clone();
+                    let mut slide_to = slide_to.clone();
                     move |event: Event<PointerEventData>| {
                         if !event.data().is_primary() {
                             return;
                         }
                         dragging.set(true);
-                        slide_to(event.global_location().x);
+                        slide_to(event.global_location().x, true);
                     }
                 })
                 .on_global_pointer_move(move |event: Event<PointerEventData>| {
                     if *dragging.peek() {
-                        slide_to(event.global_location().x);
+                        slide_to(event.global_location().x, false);
                     }
                 })
                 .on_global_pointer_up(move |_| dragging.set_if_modified(false))
@@ -250,6 +320,8 @@ impl Component for SliderStrip {
                     return false;
                 };
                 if let Some(target) = moved {
+                    let mut sent = sent;
+                    sent.set(Some(target));
                     keyed.call(target);
                 }
                 true

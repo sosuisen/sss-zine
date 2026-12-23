@@ -454,6 +454,7 @@ impl Dropdown {
         let choose = Rc::new(choose);
         let (pressed, keyed, hovered) = (self.clone(), self.clone(), self.clone());
         el.a11y_id(id)
+            .a11y_auto_focus(*self.wanted.peek() == Some(id))
             .a11y_member_of(self.button)
             .a11y_role(AccessibilityRole::ListBoxOption)
             .a11y_alt(name)

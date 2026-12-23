@@ -30,6 +30,9 @@ framed = []
 colored = []
 # The fields are three choices, `three`, `six` and `seven`, of that many modes.
 short = []
+# The fields are numbers with the ranges that the sliders of a host must handle: wide, high,
+# narrow, empty and huge ones.
+ranges = []
 
 [profile.release]
 opt-level = "s"

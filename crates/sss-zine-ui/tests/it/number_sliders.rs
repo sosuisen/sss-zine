@@ -1,21 +1,24 @@
 use freya::prelude::*;
 use freya_testing::prelude::*;
+use sss_zine_ui::MenuCommand;
 use tempfile::TempDir;
 
+use super::blend_menu::{WithMenuBar, image_opened_by_the_menu_bar};
 use super::delete_key::{
     has_caret, image_selected_in_the_panel, press_delete, send_key, text_clicked_in_the_panel,
 };
-use super::drawing_options::{reveal, with_drawing};
+use super::drawing_options::{reveal, with_drawing, with_plugin_in_a_tall_window};
 use super::font_size::font_size_fields;
 use super::format_dialog::{drag, press_choice, show_with_text};
 use super::format_shadow::input as shadow_input;
-use super::format_spacing::input;
+use super::format_spacing::{input, replace};
+use super::modal_focus::focus_like_a_window;
 use super::object_opacity::{Kind, file_with, file_with_look, opened, rendered};
 use super::saving::FakeDialog;
 use super::selection::click_item;
 use super::sheet_view::{Area, area_of, label_area, painted_color};
 use super::text::{click, items};
-use super::waiting::{click_into_field, focused_role, settle};
+use super::waiting::{click_into_field, focused_role, settle, wait_until};
 use super::window_size::resize_window;
 
 const LETTER_SPACING: &str = "文字の間隔";
@@ -230,7 +233,7 @@ fn slider_box(runner: &TestingRunner, name: &str) -> Area {
         .unwrap_or_else(|| panic!("missing the slider of {name}"));
     runner
         .find_many(|node, element| {
-            (element.accessibility().builder.role() == AccessibilityRole::ListBox)
+            (element.accessibility().builder.role() == AccessibilityRole::Pane)
                 .then(|| area_of(&node))
         })
         .into_iter()
@@ -268,6 +271,7 @@ fn font_size_box_with_the_field_at(space_below: f32) -> (Area, Area) {
     let field = font_size_fields(&runner)[0].area;
     let by = WINDOW.1 - space_below - field.bottom();
     drag(&mut runner, title.center(), (0., by), true);
+    settle(&mut runner);
     let field = font_size_fields(&runner)[0].area;
     assert!(
         (WINDOW.1 - field.bottom() - space_below).abs() < 1.,
@@ -392,4 +396,320 @@ fn mouse(runner: &mut TestingRunner, name: MouseEventName, at: (f32, f32)) {
         button,
     });
     settle(runner);
+}
+
+const RANGES: &[u8] =
+    include_bytes!("../../../../drawing-function/drawing-function-host/tests/plugins/ranges.wasm");
+
+fn ranges(dir: &TempDir) -> TestingRunner {
+    with_plugin_in_a_tall_window(dir, RANGES)
+}
+
+fn opened_option(runner: &mut TestingRunner, name: &str) -> Option<(f64, f64, f64, f64)> {
+    reveal(runner, name);
+    slider_button(runner, name)?;
+    open_slider(runner, name);
+    let (value, min, max) = slider_values(runner, name)?;
+    Some((value, min, max, slider_step(runner, name)?))
+}
+
+fn key_on_slider(runner: &mut TestingRunner, key: NamedKey) {
+    send_key(runner, key, Modifiers::empty());
+}
+
+// 整数の欄のスライダーは、最大値が500を超えても、右の端で500になる。整数の全範囲を持つ欄でも同じである。1から5までの狭い欄でも、1ずつ動く。最小値が500を超える欄と、最小値と最大値が同じ欄には、スライダーがない。
+#[test]
+fn integer_option_sliders_end_at_500_and_need_room() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = ranges(&dir);
+    for (name, min) in [("WIDE", -10.), ("FULL", f64::from(i32::MIN))] {
+        assert_eq!(
+            opened_option(&mut runner, name),
+            Some((0., min, 500., 1.)),
+            "{name}"
+        );
+        press_slider_end(&mut runner, name, true);
+        assert_eq!(input(&runner, name).text, "500", "{name}");
+        open_slider(&mut runner, name);
+    }
+    assert_eq!(opened_option(&mut runner, "FEW"), Some((2., 1., 5., 1.)));
+    open_slider(&mut runner, "FEW");
+    for name in ["HIGH", "SAME"] {
+        assert_eq!(opened_option(&mut runner, name), None, "{name}");
+    }
+}
+
+// 小数の欄のスライダーの端は、プラグインの最小値と、最大値と500の小さいほうで、刻みの倍数でなくても、そのまま選べる。間の位置は、最小値から刻みずつである。0.25から2までの欄では、0.25の次が0.35で、2の前が1.95である。値に、小数の誤差は出ない。
+#[test]
+fn float_option_sliders_reach_both_ends_and_step_from_the_minimum() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = ranges(&dir);
+    assert_eq!(opened_option(&mut runner, "TEN"), Some((2., 0., 10., 1.)));
+    open_slider(&mut runner, "TEN");
+
+    assert_eq!(
+        opened_option(&mut runner, "HALF"),
+        Some((0.5, 0.25, 2., 0.1))
+    );
+    key_on_slider(&mut runner, NamedKey::Home);
+    key_on_slider(&mut runner, NamedKey::ArrowRight);
+    assert_eq!(input(&runner, "HALF").text, "0.35");
+    key_on_slider(&mut runner, NamedKey::End);
+    assert_eq!(input(&runner, "HALF").text, "2");
+    key_on_slider(&mut runner, NamedKey::ArrowLeft);
+    assert_eq!(input(&runner, "HALF").text, "1.95");
+    press_slider_end(&mut runner, "HALF", false);
+    assert_eq!(input(&runner, "HALF").text, "0.25");
+    open_slider(&mut runner, "HALF");
+
+    assert_eq!(
+        opened_option(&mut runner, "TINY"),
+        Some((0.002, 0.001, 0.005, 0.01))
+    );
+    press_slider_end(&mut runner, "TINY", true);
+    assert_eq!(input(&runner, "TINY").text, "0.005");
+    press_slider_end(&mut runner, "TINY", false);
+    assert_eq!(input(&runner, "TINY").text, "0.001");
+    open_slider(&mut runner, "TINY");
+
+    assert_eq!(
+        opened_option(&mut runner, "HUGE"),
+        Some((0., -1e9, 500., 1.))
+    );
+    press_slider_end(&mut runner, "HUGE", true);
+    assert_eq!(input(&runner, "HUGE").text, "500");
+}
+
+const SHADOW_BLUR: &str = "影のぼかし";
+
+fn settings_written(dir: &TempDir) -> std::time::SystemTime {
+    std::fs::metadata(dir.path().join("settings.json"))
+        .and_then(|metadata| metadata.modified())
+        .unwrap()
+}
+
+// 影のぼかしのつまみを引く間、1つの目盛りの中でマウスを何度動かしても、値を送るのは押したときの1回だけで、設定のファイルは書き直されない。
+#[test]
+fn moves_within_one_tick_send_the_value_only_once() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    press_choice(&mut runner, "影");
+    open_slider(&mut runner, SHADOW_BLUR);
+    let strip = node_area(&runner, AccessibilityRole::Slider, SHADOW_BLUR).expect(SHADOW_BLUR);
+    let at = (strip.left + strip.width / 2., strip.center().1);
+    mouse(&mut runner, MouseEventName::MouseDown, at);
+    settle(&mut runner);
+    let written = settings_written(&dir);
+
+    for nudge in [0.1, -0.1, 0.2, -0.2, 0.3] {
+        mouse(&mut runner, MouseEventName::MouseMove, (at.0 + nudge, at.1));
+    }
+    settle(&mut runner);
+
+    assert_eq!(shadow_input(&runner, SHADOW_BLUR).text, "50");
+    assert_eq!(settings_written(&dir), written);
+    mouse(&mut runner, MouseEventName::MouseUp, at);
+}
+
+const APP_SETTINGS: &str = "アプリの設定";
+
+// 不透明度と角度のスライダーのつまみを押したまま、アプリの設定のダイアログが出て、ボタンを離すと、スライダーは閉じていて、フォーカスはスライダーに戻らない。ダイアログを閉じても、スライダーは閉じたままである。
+#[test]
+fn look_slider_held_while_a_modal_dialog_comes_up_stays_closed() {
+    for name in [OPACITY, ANGLE] {
+        let dir = TempDir::new().unwrap();
+        let WithMenuBar {
+            mut runner,
+            menu_bar,
+            ..
+        } = image_opened_by_the_menu_bar(&dir);
+        focus_like_a_window(&runner);
+        open_slider(&mut runner, name);
+        let strip = node_area(&runner, AccessibilityRole::Slider, name).expect(name);
+        mouse(&mut runner, MouseEventName::MouseDown, strip.center());
+
+        menu_bar.press(MenuCommand::AppSettings);
+        wait_until(&mut runner, "the app settings shown", |runner| {
+            label_area(runner, |text| text == APP_SETTINGS).is_some()
+        });
+        mouse(&mut runner, MouseEventName::MouseUp, strip.center());
+        settle(&mut runner);
+
+        assert_eq!(slider_values(&runner, name), None, "{name}");
+        assert_ne!(
+            focused_role(&mut runner),
+            Some(AccessibilityRole::Slider),
+            "{name}"
+        );
+        runner.press_key(Key::Named(NamedKey::Escape));
+        wait_until(&mut runner, "the app settings closed", |runner| {
+            label_area(runner, |text| text == APP_SETTINGS).is_none()
+        });
+        settle(&mut runner);
+        assert_eq!(slider_values(&runner, name), None, "{name}");
+    }
+}
+
+// 角度のスライダーの左の端を押すと、角度の欄は180を示すが、つまみは左の端の-180に残る。左の矢印キーでは動かず、右の矢印キーで-179になる。Homeで左の端に戻る。閉じて開き直すと、180の角度のつまみは右の端にある。
+#[test]
+fn angle_slider_keeps_its_thumb_at_the_left_end_at_minus_180() {
+    let dir = TempDir::new().unwrap();
+    let file = file_with_look(dir.path(), Kind::Image, r#""rotation": 30"#);
+    let mut runner = opened(&dir, file, &FakeDialog::default());
+    click_item(&mut runner, 0);
+    open_slider(&mut runner, ANGLE);
+
+    press_slider_end(&mut runner, ANGLE, false);
+    assert_eq!(input(&runner, ANGLE).text, "180");
+    assert_eq!(slider_values(&runner, ANGLE), Some((-180., -180., 180.)));
+    send_key(&mut runner, NamedKey::ArrowLeft, Modifiers::empty());
+    assert_eq!(slider_values(&runner, ANGLE), Some((-180., -180., 180.)));
+    send_key(&mut runner, NamedKey::ArrowRight, Modifiers::empty());
+    assert_eq!(input(&runner, ANGLE).text, "-179");
+    send_key(&mut runner, NamedKey::Home, Modifiers::empty());
+    assert_eq!(input(&runner, ANGLE).text, "180");
+    assert_eq!(slider_values(&runner, ANGLE), Some((-180., -180., 180.)));
+
+    open_slider(&mut runner, ANGLE);
+    open_slider(&mut runner, ANGLE);
+    assert_eq!(slider_values(&runner, ANGLE), Some((180., -180., 180.)));
+}
+
+fn expanded(runner: &TestingRunner, name: &str) -> Option<bool> {
+    runner.find(|_, element| {
+        let builder = &element.accessibility().builder;
+        (builder.role() == AccessibilityRole::Button
+            && builder.label() == Some(format!("{name}のスライダー").as_str()))
+        .then(|| builder.is_expanded())?
+    })
+}
+
+fn has_list_box(runner: &TestingRunner) -> bool {
+    runner
+        .find(|_, element| {
+            (element.accessibility().builder.role() == AccessibilityRole::ListBox).then_some(())
+        })
+        .is_some()
+}
+
+// スライダーの▼は、閉じているときは閉じている、開いているときは開いていると、支援技術に伝える。開いたスライダーの箱は、項目の一覧（リストボックス）ではない。
+#[test]
+fn slider_button_tells_whether_its_slider_is_open() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    assert_eq!(expanded(&runner, LETTER_SPACING), Some(false));
+
+    open_slider(&mut runner, LETTER_SPACING);
+
+    assert_eq!(expanded(&runner, LETTER_SPACING), Some(true));
+    assert!(!has_list_box(&runner));
+}
+
+// 行の高さをスライダーで300%にしたあと、欄を空にして離れると、行の高さは「自動」に戻り、スライダーのつまみは100%の所に戻る。
+#[test]
+fn line_height_goes_back_to_auto_when_emptied_after_sliding() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    open_slider(&mut runner, LINE_HEIGHT);
+    press_slider_end(&mut runner, LINE_HEIGHT, true);
+    open_slider(&mut runner, LINE_HEIGHT);
+    assert_eq!(input(&runner, LINE_HEIGHT).text, "300");
+
+    replace(&mut runner, LINE_HEIGHT, "");
+    runner.press_key(Key::Named(NamedKey::Tab));
+    settle(&mut runner);
+
+    assert_eq!(input(&runner, LINE_HEIGHT).text, "自動");
+    open_slider(&mut runner, LINE_HEIGHT);
+    assert_eq!(slider_values(&runner, LINE_HEIGHT), Some((100., 50., 300.)));
+}
+
+// 行の高さのスライダーを開いたまま、その上の文字の間隔の欄の▼を押すと、行の高さのスライダーは閉じ、文字の間隔のスライダーだけが開く。
+#[test]
+fn opening_a_second_slider_closes_the_first() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    open_slider(&mut runner, LINE_HEIGHT);
+
+    open_slider(&mut runner, LETTER_SPACING);
+
+    assert_eq!(slider_values(&runner, LINE_HEIGHT), None);
+    assert_eq!(
+        slider_values(&runner, LETTER_SPACING),
+        Some((0., -50., 200.))
+    );
+}
+
+// 0.1から1までのRatioのスライダーで、Endで右の端にしたあと←を押すと、1目盛り左の0.99になる。
+#[test]
+fn left_key_from_the_right_end_of_a_float_slider_moves_one_step() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_drawing(&dir);
+    reveal(&mut runner, "Ratio");
+    open_slider(&mut runner, "Ratio");
+
+    key_on_slider(&mut runner, NamedKey::End);
+    assert_eq!(input(&runner, "Ratio").text, "1");
+    key_on_slider(&mut runner, NamedKey::ArrowLeft);
+
+    assert_eq!(input(&runner, "Ratio").text, "0.99");
+}
+
+// 影のぼかしのスライダーが右の端にあるとき、→とEndを押しても、値は送られず、設定のファイルは書き直されない。
+#[test]
+fn keys_past_the_right_end_send_nothing() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    press_choice(&mut runner, "影");
+    open_slider(&mut runner, SHADOW_BLUR);
+    key_on_slider(&mut runner, NamedKey::End);
+    settle(&mut runner);
+    assert_eq!(shadow_input(&runner, SHADOW_BLUR).text, "100");
+    let written = settings_written(&dir);
+
+    key_on_slider(&mut runner, NamedKey::ArrowRight);
+    key_on_slider(&mut runner, NamedKey::End);
+    settle(&mut runner);
+
+    assert_eq!(settings_written(&dir), written);
+}
+
+fn is_disabled(runner: &TestingRunner, name: &str) -> Option<bool> {
+    runner.find(|_, element| {
+        let builder = &element.accessibility().builder;
+        (builder.role() == AccessibilityRole::Button
+            && builder.label() == Some(format!("{name}のスライダー").as_str()))
+        .then(|| builder.is_disabled())
+    })
+}
+
+// 影を付けていないとき、影のぼかしの▼は、押せないボタンとして支援技術に伝わる。影を付けると、押せるボタンとして伝わる。
+#[test]
+fn slider_button_tells_whether_it_can_be_pressed() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    assert_eq!(is_disabled(&runner, SHADOW_BLUR), Some(true));
+
+    press_choice(&mut runner, "影");
+
+    assert_eq!(is_disabled(&runner, SHADOW_BLUR), Some(false));
+}
+
+// 影のぼかしのスライダーが左の端にあるとき、←とHomeを押しても、値は送られず、設定のファイルは書き直されない。
+#[test]
+fn keys_past_the_left_end_send_nothing() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    press_choice(&mut runner, "影");
+    open_slider(&mut runner, SHADOW_BLUR);
+    key_on_slider(&mut runner, NamedKey::Home);
+    settle(&mut runner);
+    assert_eq!(shadow_input(&runner, SHADOW_BLUR).text, "0");
+    let written = settings_written(&dir);
+
+    key_on_slider(&mut runner, NamedKey::ArrowLeft);
+    key_on_slider(&mut runner, NamedKey::Home);
+    settle(&mut runner);
+
+    assert_eq!(settings_written(&dir), written);
 }

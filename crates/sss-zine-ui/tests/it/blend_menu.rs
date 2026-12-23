@@ -646,14 +646,14 @@ fn blend_list_left_from_the_menu_by_tab_stays_closed_after_coming_back() {
     assert!(rows(&runner).is_empty());
 }
 
-struct WithMenuBar {
-    runner: TestingRunner,
-    menu_bar: MenuBar,
+pub(super) struct WithMenuBar {
+    pub(super) runner: TestingRunner,
+    pub(super) menu_bar: MenuBar,
     dialog: FakeDialog,
     file: PathBuf,
 }
 
-fn image_opened_by_the_menu_bar(dir: &TempDir) -> WithMenuBar {
+pub(super) fn image_opened_by_the_menu_bar(dir: &TempDir) -> WithMenuBar {
     let file = file_with_look(dir.path(), Kind::Image, r#""blend": "multiply""#);
     let dialog = FakeDialog::default();
     let menu_bar = MenuBar::new();
