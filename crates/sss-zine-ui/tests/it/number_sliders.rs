@@ -233,7 +233,7 @@ fn slider_box(runner: &TestingRunner, name: &str) -> Area {
         .unwrap_or_else(|| panic!("missing the slider of {name}"));
     runner
         .find_many(|node, element| {
-            (element.accessibility().builder.role() == AccessibilityRole::ListBox)
+            (element.accessibility().builder.role() == AccessibilityRole::Pane)
                 .then(|| area_of(&node))
         })
         .into_iter()

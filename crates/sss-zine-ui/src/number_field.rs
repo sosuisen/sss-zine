@@ -169,6 +169,7 @@ impl Component for NumberField {
         let window = *Platform::get().current_window().root_size.read();
         let (offset_x, offset_y) = row.read().box_offset((window.width, window.height));
         let colors = colors();
+        let (enabled, is_open) = (self.enabled, dropdown.is_open());
         let button_name = without_isolation(t!("slider-of", name: self.name.clone()));
         rect()
             .child(
@@ -189,8 +190,11 @@ impl Component for NumberField {
                             .button(
                                 rect()
                                     .a11y_alt(button_name)
-                                    .maybe(!self.enabled, |el| {
-                                        el.a11y_builder(|node| node.set_disabled())
+                                    .a11y_builder(move |node| {
+                                        if !enabled {
+                                            node.set_disabled();
+                                        }
+                                        node.set_expanded(is_open);
                                     })
                                     .width(Size::px(BUTTON_WIDTH))
                                     .padding((0., 0., 0., BUTTON_LEFT_PADDING))
@@ -214,15 +218,17 @@ impl Component for NumberField {
                         .height(Size::px(0.))
                         .offset_x(offset_x)
                         .offset_y(offset_y)
-                        .child(dropdown.list(rect().width(Size::px(SLIDER_WIDTH)).child(
-                            SliderStrip {
-                                dropdown: dropdown.clone(),
-                                name: self.name.clone(),
-                                range: self.range,
-                                value: self.value,
-                                on_slide: self.on_slide.clone(),
-                            },
-                        ))),
+                        .child(
+                            dropdown
+                                .list(rect().width(Size::px(SLIDER_WIDTH)).child(SliderStrip {
+                                    dropdown: dropdown.clone(),
+                                    name: self.name.clone(),
+                                    range: self.range,
+                                    value: self.value,
+                                    on_slide: self.on_slide.clone(),
+                                }))
+                                .a11y_role(AccessibilityRole::Pane),
+                        ),
                 )
             })
     }

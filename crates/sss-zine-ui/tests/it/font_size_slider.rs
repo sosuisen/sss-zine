@@ -361,8 +361,7 @@ fn slider_thumb_is_a_filled_circle_drawn_over_the_bar() {
 
 fn slider_box(runner: &TestingRunner) -> Option<Area> {
     runner.find(|node, element| {
-        (element.accessibility().builder.role() == AccessibilityRole::ListBox)
-            .then(|| area_of(&node))
+        (element.accessibility().builder.role() == AccessibilityRole::Pane).then(|| area_of(&node))
     })
 }
 
