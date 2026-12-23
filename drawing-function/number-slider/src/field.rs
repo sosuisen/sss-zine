@@ -6,9 +6,11 @@ use crate::{
     popup::{Popup, use_popup},
 };
 
-const BUTTON_FONT_SIZE: f32 = 12.;
+const BUTTON_FONT_SIZE: f32 = 8.;
 
 const BUTTON_WIDTH: f32 = 14.;
+const BUTTON_HEIGHT: f32 = 16.;
+const BUTTON_ROOM: f32 = 8.;
 const BUTTON_LEFT_PADDING: f32 = 1.;
 const SLIDER_WIDTH: f32 = 160.;
 const SLIDER_HEIGHT: f32 = 18.;
@@ -222,7 +224,7 @@ impl Component for NumberField {
             .child(
                 rect()
                     .horizontal()
-                    .cross_align(Alignment::Center)
+                    .cross_align(Alignment::End)
                     .on_sized(move |event: Event<SizedEventData>| {
                         let area = event.area;
                         row.set_if_modified(Row {
@@ -233,26 +235,32 @@ impl Component for NumberField {
                     })
                     .child(input)
                     .child(
-                        popup.button(
-                            rect()
-                                .a11y_alt(button_name)
-                                .a11y_builder(move |node| {
-                                    if !enabled {
-                                        node.set_disabled();
-                                    }
-                                    node.set_expanded(is_open);
-                                })
-                                .width(Size::px(BUTTON_WIDTH))
-                                .padding((0., 0., 0., BUTTON_LEFT_PADDING))
-                                .cross_align(Alignment::Center)
-                                .color(if self.enabled {
-                                    colors.text_secondary
-                                } else {
-                                    colors.text_placeholder
-                                })
-                                .child(label().font_size(BUTTON_FONT_SIZE).text("▼")),
-                            self.enabled,
-                        ),
+                        rect()
+                            .width(Size::px(BUTTON_ROOM))
+                            .height(Size::px(BUTTON_HEIGHT))
+                            .child(
+                                popup.button(
+                                    rect()
+                                        .a11y_alt(button_name)
+                                        .a11y_builder(move |node| {
+                                            if !enabled {
+                                                node.set_disabled();
+                                            }
+                                            node.set_expanded(is_open);
+                                        })
+                                        .width(Size::px(BUTTON_WIDTH))
+                                        .height(Size::fill())
+                                        .padding((0., 0., 0., BUTTON_LEFT_PADDING))
+                                        .main_align(Alignment::End)
+                                        .color(if self.enabled {
+                                            colors.text_secondary
+                                        } else {
+                                            colors.text_placeholder
+                                        })
+                                        .child(label().font_size(BUTTON_FONT_SIZE).text("▼")),
+                                    self.enabled,
+                                ),
+                            ),
                     ),
             )
             .maybe(popup.is_open(), |el| {
