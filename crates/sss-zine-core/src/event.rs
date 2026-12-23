@@ -48,18 +48,33 @@ pub enum Event {
     /// The model forgets the names; see [`Model::missing_fonts`](crate::Model::missing_fonts).
     /// The text objects keep the names of their fonts.
     MissingFontsClosed,
-    /// The artist chose the size in the dialog at launch.
-    SheetSizeChosen(SheetSize),
+    /// The artist chose the size and the background color in the dialog at launch.
+    ///
+    /// The model remembers both for the next new sheet, and returns the effect that writes the
+    /// settings. [`Event::UndoPressed`] cannot go back before the new sheet.
+    /// This event must not arrive when a sheet exists.
+    SheetSizeChosen {
+        /// The size of the new sheet.
+        size: SheetSize,
+        /// The background color of the new sheet.
+        background: RgbColor,
+    },
     /// The artist chose the size of a new sheet, in the dialog that the file menu shows over the
     /// sheet.
     ///
     /// The new sheet takes the place of the sheet. It has no objects, no background image and no
     /// open save file, and it has unsaved changes. The selection, the image that waits for its
     /// placement and the save file that is being written are dropped. A question for a background
-    /// image stays, and its answer goes to the new sheet. The model remembers the size for the next
-    /// new sheet and returns the effect that writes the settings.
+    /// image stays, and its answer goes to the new sheet. The model remembers the size
+    /// and the background color for the next new sheet and returns the effect that writes the
+    /// settings. [`Event::UndoPressed`] cannot go back to the sheet before.
     /// This event must not arrive before the sheet is made.
-    NewSheetSizeChosen(SheetSize),
+    NewSheetSizeChosen {
+        /// The size of the new sheet.
+        size: SheetSize,
+        /// The background color of the new sheet.
+        background: RgbColor,
+    },
     /// The artist chose the background color of the sheet.
     ///
     /// The sheet gets the color, and the model remembers it for the next new sheet. The model

@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use sss_zine_core::{Event, Model};
 use sss_zine_document::{MAX_SAVE_FILE_SIZE, SheetSize, read_zine};
 
+use super::creating::replace_sheet;
 use super::font_family::change_font_family;
 use super::images::model_with_sheet;
 use super::saving::saved;
@@ -81,7 +82,7 @@ fn new_sheet_forgets_the_missing_fonts() {
     let mut model = model_knowing(&["Sample Sans"]);
     open(&mut model, file_with_fonts(&[Some("No Such Font Sample")]));
 
-    model.handle(Event::NewSheetSizeChosen(SheetSize::new(640, 480).unwrap()));
+    replace_sheet(&mut model, SheetSize::new(640, 480).unwrap());
 
     assert!(model.missing_fonts().is_empty());
 }

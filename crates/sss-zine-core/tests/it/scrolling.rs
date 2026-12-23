@@ -1,9 +1,10 @@
+use super::creating::create_sheet;
 use sss_zine_core::{Event, Model, ScrollAxis, ScrollBar, Zoom};
 use sss_zine_document::SheetSize;
 
 fn zoomed_model(view: (f32, f32)) -> Model {
     let mut model = Model::new(None);
-    model.handle(Event::SheetSizeChosen(SheetSize::new(2000, 1000).unwrap()));
+    create_sheet(&mut model, SheetSize::new(2000, 1000).unwrap());
     model.handle(Event::ViewResized {
         width: view.0,
         height: view.1,
@@ -67,7 +68,7 @@ fn direction_where_the_sheet_fits_stays_centered() {
 #[test]
 fn scrolling_a_fitted_sheet_changes_nothing() {
     let mut model = Model::new(None);
-    model.handle(Event::SheetSizeChosen(SheetSize::new(2000, 1000).unwrap()));
+    create_sheet(&mut model, SheetSize::new(2000, 1000).unwrap());
     model.handle(Event::ViewResized {
         width: 832.,
         height: 1000.,
@@ -87,7 +88,7 @@ fn scrolling_a_fitted_sheet_changes_nothing() {
 #[test]
 fn scrolling_before_the_size_of_the_view_is_told_changes_nothing() {
     let mut model = Model::new(None);
-    model.handle(Event::SheetSizeChosen(SheetSize::new(2000, 1000).unwrap()));
+    create_sheet(&mut model, SheetSize::new(2000, 1000).unwrap());
 
     scroll(&mut model, 100., 100.);
 
@@ -124,7 +125,7 @@ fn scroll_bar_is_there_only_when_the_sheet_and_its_margins_are_longer_than_the_v
 #[test]
 fn sheet_is_centered_where_the_view_is_too_small_to_show_50px_of_it() {
     let mut model = Model::new(None);
-    model.handle(Event::SheetSizeChosen(SheetSize::new(2000, 1000).unwrap()));
+    create_sheet(&mut model, SheetSize::new(2000, 1000).unwrap());
     model.handle(Event::ViewResized {
         width: 800.,
         height: 20.,
@@ -138,7 +139,7 @@ fn sheet_is_centered_where_the_view_is_too_small_to_show_50px_of_it() {
 fn sheet_is_centered_where_it_and_the_view_are_100px_or_less() {
     let model_in = |height: f32| {
         let mut model = Model::new(None);
-        model.handle(Event::SheetSizeChosen(SheetSize::new(40, 40).unwrap()));
+        create_sheet(&mut model, SheetSize::new(40, 40).unwrap());
         model.handle(Event::ViewResized {
             width: 1000.,
             height,
@@ -186,7 +187,7 @@ fn scroll_bar_offset_is_how_far_the_view_has_moved() {
 #[test]
 fn fitted_sheet_has_no_scroll_bar() {
     let mut model = Model::new(None);
-    model.handle(Event::SheetSizeChosen(SheetSize::new(2000, 1000).unwrap()));
+    create_sheet(&mut model, SheetSize::new(2000, 1000).unwrap());
     model.handle(Event::ViewResized {
         width: 832.,
         height: 1000.,
@@ -200,7 +201,7 @@ fn fitted_sheet_has_no_scroll_bar() {
 #[test]
 fn fitted_sheet_in_a_view_narrower_than_the_margins_has_no_scroll_bar() {
     let mut model = Model::new(None);
-    model.handle(Event::SheetSizeChosen(SheetSize::new(2000, 1000).unwrap()));
+    create_sheet(&mut model, SheetSize::new(2000, 1000).unwrap());
     model.handle(Event::ViewResized {
         width: 20.,
         height: 20.,

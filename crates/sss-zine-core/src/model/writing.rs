@@ -43,6 +43,15 @@ enum Kind {
     DrawingValue,
 }
 
+impl Run {
+    pub(super) fn typing_in(id: ObjectId) -> Self {
+        Self {
+            kind: Kind::Characters,
+            target: Target::Object(id),
+        }
+    }
+}
+
 fn continuing(kind: Kind, id: ObjectId) -> Writing {
     Writing::Continuing(Run {
         kind,
@@ -70,8 +79,8 @@ impl Model {
             | Event::DeletePressed
             | Event::VisibilityChanged { .. }
             | Event::DuplicatePressed { .. } => Writing::Once,
-            Event::SheetSizeChosen(_)
-            | Event::NewSheetSizeChosen(_)
+            Event::SheetSizeChosen { .. }
+            | Event::NewSheetSizeChosen { .. }
             | Event::SaveFileRead { .. }
             | Event::UndoPressed { .. }
             | Event::RedoPressed { .. } => Writing::Replacing,
@@ -155,7 +164,7 @@ impl TextSelectedEvent {
     pub(super) fn writing(&self, id: ObjectId) -> Writing {
         match self {
             Self::Pressed => Writing::Nothing,
-            Self::TextChanged(_) => continuing(Kind::Characters, id),
+            Self::TextChanged(_) => Writing::Continuing(Run::typing_in(id)),
             Self::Resized { .. } => continuing(Kind::Resize, id),
             Self::FontSizeChanged(_) => continuing(Kind::FontSize, id),
             Self::ColorChanged(_) => continuing(Kind::TextColor, id),

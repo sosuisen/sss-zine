@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 pub use drawings::SelectedDrawing;
 
 use history::{History, Step};
-use writing::Writing;
+use writing::{Run, Writing};
 
 use crate::{
     AddDrawingFailure, BackgroundImageChoice, DrawingFunction, DrawingPanel, Effect, Event,
@@ -550,6 +550,14 @@ impl Model {
         self.history.can_undo(self.sheet.as_ref())
     }
 
+    /// Returns whether the newest step of the undo history is the typing in the selected text
+    /// object, and the next typed characters go into the same step.
+    ///
+    /// It is false before the first typed characters.
+    pub fn is_typing_step_open(&self) -> bool {
+        matches!(self.selection, Selection::TextSelected(id) if self.history.is_open(Run::typing_in(id)))
+    }
+
     /// Returns whether [`Event::RedoPressed`] changes anything now.
     pub fn can_redo(&self) -> bool {
         self.history.can_redo()
@@ -570,7 +578,9 @@ impl Model {
             Event::DrawingFunctionsRead(functions) => self.drawing_functions = functions,
             Event::FontFamiliesFound(families) => self.font_families = Some(families),
             Event::MissingFontsClosed => self.missing_fonts.clear(),
-            Event::SheetSizeChosen(size) => return self.create_sheet(size),
+            Event::SheetSizeChosen { size, background } => {
+                return self.create_sheet(size, background);
+            }
             Event::BackgroundColorChosen(color) => return self.choose_background(color),
             Event::SheetSizeChanged(size) => return self.change_sheet_size(size),
             Event::BackgroundImagePressed => return self.ask_background_image(),
@@ -605,7 +615,9 @@ impl Model {
             Event::VisibilityChanged { id, visible } => self.change_visibility(id, visible),
             Event::DuplicatePressed { random } => return self.duplicate(random),
             Event::SavePressed => return self.ask_save_path(),
-            Event::NewSheetSizeChosen(size) => return self.replace_sheet(size),
+            Event::NewSheetSizeChosen { size, background } => {
+                return self.replace_sheet(size, background);
+            }
             Event::SaveAsPressed => return self.ask_save_as_path(),
             Event::LanguageChosen(language) => {
                 self.language = language;
@@ -1073,18 +1085,19 @@ impl Model {
         );
     }
 
-    fn create_sheet(&mut self, size: SheetSize) -> Vec<Effect> {
+    fn create_sheet(&mut self, size: SheetSize, background: RgbColor) -> Vec<Effect> {
         assert!(
             self.sheet.is_none(),
             "contract: SheetSizeChosen must not arrive when a sheet exists"
         );
-        self.sheet = Some(Sheet::new(size, Vec::new(), self.last_background, None));
+        self.sheet = Some(Sheet::new(size, Vec::new(), background, None));
         self.last_sheet_size = size;
+        self.last_background = background;
         self.artist_acted();
         vec![self.settings_effect()]
     }
 
-    fn replace_sheet(&mut self, size: SheetSize) -> Vec<Effect> {
+    fn replace_sheet(&mut self, size: SheetSize, background: RgbColor) -> Vec<Effect> {
         assert!(
             self.sheet.is_some(),
             "contract: NewSheetSizeChosen must not arrive before the sheet is made"
@@ -1100,7 +1113,7 @@ impl Model {
         self.missing_fonts.clear();
         self.history = History::default();
         self.select(Selection::NoSelection);
-        self.create_sheet(size)
+        self.create_sheet(size, background)
     }
 
     fn settings_effect(&self) -> Effect {

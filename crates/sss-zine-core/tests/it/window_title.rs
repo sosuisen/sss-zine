@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use sss_zine_core::{Event, Model, OpenFailure};
 use sss_zine_document::SheetSize;
 
+use super::creating::replace_sheet;
 use super::images::{model_with_sheet, png};
 use super::overwriting::{saved_as, saved_model};
 use super::saving::{model_with_image_and_selected_text, saved, written};
@@ -59,7 +60,7 @@ fn window_title_follows_the_saved_file() {
 fn window_title_of_a_new_sheet_has_no_file_name() {
     let mut model = saved_model();
 
-    model.handle(Event::NewSheetSizeChosen(SheetSize::new(30, 20).unwrap()));
+    replace_sheet(&mut model, SheetSize::new(30, 20).unwrap());
 
     assert_eq!(model.window_title(), "sss-zine");
 }

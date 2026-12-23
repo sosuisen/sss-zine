@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use sss_zine_core::{Effect, Event, FileEffect, Model, OpenFailure};
 use sss_zine_document::{MAX_SAVE_FILE_SIZE, RgbColor, SheetSize, read_zine};
 
+use super::creating::create_sheet;
 use super::images::model_with_sheet;
 use super::saving::{manifest, saved, written};
 
@@ -26,7 +27,8 @@ fn written_settings(effects: &[Effect]) -> String {
 
 fn model_after_launch(settings: &str) -> Model {
     let mut model = Model::new(Some(settings));
-    model.handle(Event::SheetSizeChosen(model.last_sheet_size()));
+    let size = model.last_sheet_size();
+    create_sheet(&mut model, size);
     model
 }
 
@@ -98,7 +100,7 @@ fn settings_written_for_a_new_sheet_keep_the_last_background() {
     let effects = choose(&mut first, PINK);
     let mut second = Model::new(Some(&written_settings(&effects)));
 
-    let effects = second.handle(Event::SheetSizeChosen(SheetSize::new(640, 480).unwrap()));
+    let effects = create_sheet(&mut second, SheetSize::new(640, 480).unwrap());
 
     assert_eq!(
         Model::new(Some(&written_settings(&effects))).last_background(),

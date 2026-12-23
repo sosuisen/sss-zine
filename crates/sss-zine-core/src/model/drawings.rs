@@ -304,8 +304,8 @@ impl SelectedDrawing<'_> {
     ///
     /// # Panics
     ///
-    /// Panics when [`DrawingSelectedEvent::ValueChanged`] arrives while the panel does not show
-    /// the inputs, when no field has its name, and when its value does not fit the field.
+    /// Panics when no field has the name of [`DrawingSelectedEvent::ValueChanged`], and when
+    /// its value does not fit the field.
     /// Panics when the ratio of [`DrawingSelectedEvent::Resized`] has a zero.
     pub fn handle(&mut self, event: DrawingSelectedEvent) -> Vec<Effect> {
         let id = self.id;
@@ -376,7 +376,7 @@ impl SelectedDrawing<'_> {
 
     fn change_value(&mut self, name: &str, value: Value) -> Vec<Effect> {
         let Some(DrawingPanel::Fields(inputs)) = &mut self.model.drawing_panel else {
-            panic!("contract: ValueChanged must arrive while the panel shows the inputs");
+            return Vec::new();
         };
         let index = inputs
             .fields

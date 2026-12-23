@@ -2,6 +2,7 @@ use serde_json::{Value, json};
 use sss_zine_core::{Effect, Event, FileEffect, Model, Selection, TextSelectedEvent};
 use sss_zine_document::{LetterSpacing, LineHeight, MAX_SAVE_FILE_SIZE, SheetSize, read_zine};
 
+use super::creating::create_sheet;
 use super::images::{drop_at, images_of, model_with_sheet, png};
 use super::saving::{manifest, saved, written};
 use super::support::file_of;
@@ -44,7 +45,8 @@ fn written_settings(effects: &[Effect]) -> String {
 
 fn model_after_launch(settings: &str) -> Model {
     let mut model = Model::new(Some(settings));
-    model.handle(Event::SheetSizeChosen(model.last_sheet_size()));
+    let size = model.last_sheet_size();
+    create_sheet(&mut model, size);
     model
 }
 

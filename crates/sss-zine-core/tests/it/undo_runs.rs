@@ -14,6 +14,7 @@ use super::selection::model_with_images;
 use super::undoing::{count_undos, redo, state, undo};
 
 pub(super) type Repeat = fn(&mut Model, u8);
+type End = fn(&mut Model);
 
 fn to_object(model: &mut Model, event: SelectedEvent) {
     model.selected_mut().unwrap().handle(event);
@@ -439,4 +440,45 @@ fn a_resize_that_switches_keeping_the_ratio_is_one_step() {
     undo(&mut model);
 
     assert_eq!(state(&model), before);
+}
+
+// 選択されているテキストオブジェクトに文字を打つと、いちばん新しい段は、続きの切れていない文字の入力になる。続きが切れるか、ほかの段が積まれるか、取り消すと、そうではなくなる。文字を打つ前も、同じ文字が届いただけのときも、そうではない。
+#[test]
+fn typing_step_is_open_until_the_run_ends() {
+    let typed = || {
+        let mut model = model_with_selected_empty_text();
+        type_all(&mut model, "a");
+        assert!(model.is_typing_step_open());
+        model
+    };
+    let mut untyped = model_with_selected_empty_text();
+    assert!(!untyped.is_typing_step_open());
+    type_all(&mut untyped, "");
+    assert!(!untyped.is_typing_step_open());
+
+    let ends: [(&str, End); 5] = [
+        ("step ended", |model| {
+            model.handle(Event::StepEnded);
+        }),
+        ("move", |model| drag(model, 100.)),
+        ("undo", |model| {
+            undo(model);
+        }),
+        ("deselect", |model| {
+            to_object(model, SelectedEvent::DeselectPressed);
+        }),
+        ("another text", |model| {
+            model.handle(Event::AddTextPressed);
+        }),
+    ];
+    for (name, end) in ends {
+        let mut model = typed();
+        end(&mut model);
+        assert!(!model.is_typing_step_open(), "{name}");
+    }
+
+    let mut again = typed();
+    again.handle(Event::StepEnded);
+    type_all(&mut again, "ab");
+    assert!(again.is_typing_step_open());
 }

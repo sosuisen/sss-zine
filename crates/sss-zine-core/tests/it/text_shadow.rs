@@ -6,6 +6,7 @@ use sss_zine_document::{
     MAX_SAVE_FILE_SIZE, RgbColor, ShadowBlur, ShadowOffset, SheetSize, TextShadow, read_zine,
 };
 
+use super::creating::replace_sheet;
 use super::font_family::change_font_family;
 use super::images::{drop_at, images_of, model_with_sheet, png};
 use super::saving::{manifest, saved, written};
@@ -302,7 +303,7 @@ fn opening_selecting_and_a_new_sheet_do_not_change_the_shadow_chosen_last() {
     shadowed(&mut model);
 
     model.handle(Event::ObjectClicked(plain));
-    model.handle(Event::NewSheetSizeChosen(SheetSize::new(640, 480).unwrap()));
+    replace_sheet(&mut model, SheetSize::new(640, 480).unwrap());
     model.handle(Event::SaveFileRead {
         path: PathBuf::from("sample.zine"),
         bytes: Some(saved(&mut source)),

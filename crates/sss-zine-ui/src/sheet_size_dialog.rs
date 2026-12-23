@@ -8,7 +8,7 @@ use sss_zine_document::{
 
 use crate::{
     FileDialogs, backdrop,
-    background::{background_picker, choose_background},
+    background::background_picker,
     color_code::{
         color_code_field, color_code_name, invalid_color_code_text, parse_code, use_apply_on_blur,
     },
@@ -148,13 +148,13 @@ fn create_sheet(
     size: SheetSize,
     background: Color,
 ) {
+    let background = rgb_of(background);
     let event = if store.peek().model().sheet().is_some() {
-        ModelEvent::NewSheetSizeChosen(size)
+        ModelEvent::NewSheetSizeChosen { size, background }
     } else {
-        ModelEvent::SheetSizeChosen(size)
+        ModelEvent::SheetSizeChosen { size, background }
     };
     send(store, dispatcher, dialogs, event);
-    choose_background(store, dispatcher, dialogs, background);
 }
 
 pub(crate) fn background_row(
