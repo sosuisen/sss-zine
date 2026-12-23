@@ -293,6 +293,20 @@ fn redo_brings_back_the_move_before_the_character_typed_after_it() {
     assert_eq!(characters(&runner), "テキストb");
 }
 
+// 文字を打ってから、パネルの項目をクリックしてキャレットを隠すと、取り消しは、文字ずつではなく、打った文字の編集をまとめて消す。
+#[test]
+fn undo_with_a_hidden_caret_removes_the_whole_edit() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_text(&dir);
+    type_apart(&mut runner, "ab");
+    click_item(&mut runner, 0);
+    assert_eq!(shown_texts(&runner)[0].cursor, None);
+
+    undo(&mut runner);
+
+    assert_eq!(characters(&runner), "");
+}
+
 // 取り消しでテキストの文字が替わると、キャレットは末尾に出て、続けて文字を打てる。
 #[test]
 fn typing_goes_on_after_undo_changed_the_edited_text() {
