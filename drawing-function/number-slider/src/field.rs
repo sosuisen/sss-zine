@@ -45,13 +45,26 @@ impl Row {
 
 /// A number field: an input with a ▼ button that opens a slider just below the field.
 ///
+/// The pointer opens the slider with the button, and the keyboard with Alt+↓ in the input.
+/// Tab does not stop at the button.
 /// The slider sends each value that it is moved to, by the pointer or by the keys.
 /// Enter, Tab and Esc close it, and so does a press outside it.
-/// Esc and a press outside also take the focus away from the button and the slider.
+/// Enter gives the focus back to the input when the keyboard opened the slider.
+/// Esc and a press outside take the focus away from the field.
 #[derive(PartialEq)]
 pub struct NumberField {
     /// The input of the field, beside the button.
     pub input: Input,
+    /// The accessibility id that the field gives to its input.
+    ///
+    /// Alt+↓ opens the slider while this input has the focus, and Enter on the slider gives the
+    /// focus back to it.
+    pub input_id: AccessibilityId,
+    /// Receives each key of the input before the input does, like
+    /// [`Input::on_pre_key_down`]. `None` keeps the keys of a plain input.
+    ///
+    /// Alt+↓ does not reach it while the slider can open.
+    pub on_pre_key_down: Option<Callback<Event<KeyboardEventData>, bool>>,
     /// The name of the slider for assistive technology, such as the name of the field.
     pub name: String,
     /// The name of the ▼ button for assistive technology.
@@ -68,9 +81,45 @@ pub struct NumberField {
     pub is_blocked: bool,
 }
 
+fn plain_input_key(event: &Event<KeyboardEventData>) -> bool {
+    match &event.key {
+        Key::Named(NamedKey::Enter | NamedKey::Escape | NamedKey::Shift) => true,
+        Key::Named(NamedKey::Tab) => false,
+        _ => {
+            event.stop_propagation();
+            event.prevent_default();
+            true
+        }
+    }
+}
+
+impl NumberField {
+    fn input_with_keys(&self, popup: &Popup) -> Input {
+        let (keys, popup) = (self.on_pre_key_down.clone(), popup.clone());
+        let opens = self.enabled && !self.is_blocked;
+        self.input.clone().a11y_id(self.input_id).on_pre_key_down(
+            move |event: Event<KeyboardEventData>| {
+                if opens
+                    && event.key == Key::Named(NamedKey::ArrowDown)
+                    && event.modifiers == Modifiers::ALT
+                {
+                    event.stop_propagation();
+                    event.prevent_default();
+                    popup.open_by_key();
+                    return false;
+                }
+                match &keys {
+                    Some(keys) => keys.call(event),
+                    None => plain_input_key(&event),
+                }
+            },
+        )
+    }
+}
+
 impl Component for NumberField {
     fn render(&self) -> impl IntoElement {
-        let dropdown = use_popup(self.is_blocked || !self.enabled);
+        let dropdown = use_popup(self.input_id, self.is_blocked || !self.enabled);
         let mut row = use_state(|| Row {
             left: 0.,
             top: 0.,
@@ -81,6 +130,7 @@ impl Component for NumberField {
         let colors = get_theme_or_default().read().colors.clone();
         let (enabled, is_open) = (self.enabled, dropdown.is_open());
         let button_name = self.button_name.clone();
+        let input = self.input_with_keys(&dropdown);
         rect()
             .child(
                 rect()
@@ -94,7 +144,7 @@ impl Component for NumberField {
                             bottom: area.max_y(),
                         });
                     })
-                    .child(self.input.clone())
+                    .child(input)
                     .child(
                         dropdown.button(
                             rect()

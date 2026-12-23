@@ -170,10 +170,11 @@ fn percent_field<T: 'static>(
                 .a11y_id(focus)
                 .enabled(enabled)
                 .theme_colors(input_colors(enabled))
-                .on_pre_key_down(is_field_key)
                 .theme_layout(crate::size_field::small_input_layout())
                 .on_submit(move |_| focus.request_unfocus())
                 .width(Size::px(FIELD_WIDTH)),
+            input_id: focus,
+            on_pre_key_down: Some(Callback::new(is_field_key)),
             button_name: slider_button_name(&name_for_slider),
             name: name_for_slider,
             range: slider,

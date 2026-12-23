@@ -155,7 +155,6 @@ impl Component for LookField {
         });
         let mut input = Input::new(setter)
             .a11y_id(focus)
-            .on_pre_key_down(field_key_cancelling_on_escape(typed, focus))
             .enabled(is_selected)
             .theme_colors(input_colors(is_selected))
             .on_submit(move |_| focus.request_unfocus())
@@ -170,6 +169,8 @@ impl Component for LookField {
         let field = NumberField {
             input,
             name: value.name(),
+            input_id: focus,
+            on_pre_key_down: Some(Callback::new(field_key_cancelling_on_escape(typed, focus))),
             button_name: slider_button_name(&value.name()),
             range: value.slider_range(),
             value: slid as f64,

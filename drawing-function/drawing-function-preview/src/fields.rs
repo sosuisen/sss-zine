@@ -39,6 +39,7 @@ impl Component for FieldView {
     fn render(&self) -> impl IntoElement {
         let (index, mut texts) = (self.index, self.texts);
         let mut shown = use_state(|| texts.peek()[index].clone());
+        let input_id = use_hook(AccessibilityId::new_unique);
         let mut put = move |text: String| {
             if *shown.peek() != text {
                 shown.set(text.clone());
@@ -49,7 +50,13 @@ impl Component for FieldView {
         let control = match &self.field.field_type {
             FieldType::Integer { .. } | FieldType::Float { .. } => {
                 let label = text_in(&self.field.label, self.language);
-                number(&self.field.field_type, entry, label, &shown.read(), put)
+                number(
+                    &self.field.field_type,
+                    (entry, input_id),
+                    label,
+                    &shown.read(),
+                    put,
+                )
             }
             FieldType::Choice { items, .. } => {
                 let rows: Vec<(String, String)> = items
@@ -100,7 +107,7 @@ impl Component for FieldView {
 
 fn number(
     field_type: &FieldType,
-    entry: Input,
+    (entry, input_id): (Input, AccessibilityId),
     label: String,
     text: &str,
     put: impl FnMut(String) + Copy + 'static,
@@ -111,6 +118,8 @@ fn number(
     let is_integer = matches!(field_type, FieldType::Integer { .. });
     NumberField {
         input: entry.width(Size::px(NUMBER_ENTRY_WIDTH)),
+        input_id,
+        on_pre_key_down: None,
         button_name: format!("{label} slider"),
         name: label,
         range: SliderRange {

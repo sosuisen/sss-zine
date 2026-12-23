@@ -61,11 +61,12 @@ impl Component for FontSizeField {
             .child(NumberField {
                 input: Input::new(setter)
                     .a11y_id(focus)
-                    .on_pre_key_down(is_field_key)
                     .theme_layout(crate::size_field::small_input_layout())
                     .on_submit(move |_| focus.request_unfocus())
                     .width(Size::px(FIELD_WIDTH)),
                 name: t!("font-size"),
+                input_id: focus,
+                on_pre_key_down: Some(Callback::new(is_field_key)),
                 button_name: slider_button_name(&t!("font-size")),
                 range: SLIDER_RANGE,
                 value: f64::from(font_size),

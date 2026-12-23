@@ -114,7 +114,6 @@ impl Component for SpacingField {
         let enabled = target.is_some();
         let input = Input::new(setter)
             .a11y_id(focus)
-            .on_pre_key_down(is_field_key)
             .theme_layout(crate::size_field::small_input_layout())
             .enabled(enabled)
             .theme_colors(input_colors(enabled))
@@ -126,6 +125,8 @@ impl Component for SpacingField {
         let field = NumberField {
             input,
             name: self.name.clone(),
+            input_id: focus,
+            on_pre_key_down: Some(Callback::new(is_field_key)),
             button_name: slider_button_name(&self.name),
             range: kind.slider_range(),
             value: self
