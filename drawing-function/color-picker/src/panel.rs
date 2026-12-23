@@ -85,6 +85,8 @@ struct Picking {
     hsv: State<Hsv>,
     known: State<Color>,
     on_change: EventHandler<Color>,
+    on_settle: EventHandler<()>,
+    is_unsettled: Rc<Cell<bool>>,
     picked: Rc<Cell<Option<Color>>>,
     history: ColorHistory,
 }
@@ -99,10 +101,18 @@ impl Picking {
     fn choose(&self, color: Color) {
         self.show(color);
         self.picked.set(Some(color));
+        self.is_unsettled.set(true);
         self.on_change.call(color);
     }
 
+    fn settle(&self) {
+        if self.is_unsettled.take() {
+            self.on_settle.call(());
+        }
+    }
+
     fn close(&self) {
+        self.settle();
         if let Some(color) = self.picked.take() {
             self.history.add(color);
         }
@@ -112,6 +122,19 @@ impl Picking {
         let mut hsv = self.hsv;
         hsv.set(Hsv::of(color));
         self.choose(color);
+    }
+
+    fn on_take(&self) -> EventHandler<Color> {
+        let picking = self.clone();
+        EventHandler::new(move |color| {
+            picking.mix(color);
+            picking.settle();
+        })
+    }
+
+    fn on_leave(&self) -> EventHandler<()> {
+        let picking = self.clone();
+        EventHandler::new(move |()| picking.settle())
     }
 
     fn show(&self, color: Color) {
@@ -138,6 +161,7 @@ pub struct ColorPanel {
     value: Color,
     texts: ColorPickerTexts,
     on_change: EventHandler<Color>,
+    on_settle: EventHandler<()>,
     shows_eyedropper: bool,
     swatch: (f32, f32),
     key: DiffKey,
@@ -155,9 +179,23 @@ impl ColorPanel {
             value,
             texts,
             on_change: on_change.into(),
+            on_settle: EventHandler::new(|()| {}),
             shows_eyedropper: true,
             swatch: SWATCH,
             key: DiffKey::None,
+        }
+    }
+
+    /// Returns the swatch whose panel calls `on_settle` when the artist finished a change.
+    ///
+    /// A change is finished when the pointer that drags in the panel goes up, when a color of
+    /// the history or the screen is taken, when a field loses the focus, and when the panel
+    /// closes. `on_settle` is called once after the last `on_change` of the change.
+    #[must_use]
+    pub fn on_settle(self, on_settle: impl Into<EventHandler<()>>) -> Self {
+        Self {
+            on_settle: on_settle.into(),
+            ..self
         }
     }
 
@@ -192,6 +230,8 @@ impl Component for ColorPanel {
             hsv: use_state(|| Hsv::of(value)),
             known: use_state(|| value),
             on_change: self.on_change.clone(),
+            on_settle: self.on_settle.clone(),
+            is_unsettled: use_hook(|| Rc::new(Cell::new(false))),
             picked: use_hook(|| Rc::new(Cell::new(None))),
             history: use_consume::<ColorHistory>(),
         };
@@ -280,17 +320,12 @@ fn popup(
     let mut dragging = drag;
     let shown = *picking.known.read();
     let closer = picking.clone();
-    let presser = picking.clone();
-    let on_history_press = EventHandler::new(move |color| presser.mix(color));
-    let taker = picking.clone();
-    let on_dropper_press = move || {
-        let taker = taker.clone();
-        dropper.toggle(EventHandler::new(move |color| taker.mix(color)));
-    };
+    let releaser = picking.clone();
+    let taker = picking.on_take();
     let history = history_rows(
         &picking.history.colors(),
         &focuses.history,
-        &on_history_press,
+        &taker,
         (&texts.history, &texts.history_color),
     );
     let eyedropper_name = texts.eyedropper.clone();
@@ -334,7 +369,10 @@ fn popup(
                         }
                     }
                 })
-                .on_global_pointer_up(move |_| dragging.set_if_modified(Drag::None))
+                .on_global_pointer_up(move |_| {
+                    dragging.set_if_modified(Drag::None);
+                    releaser.settle();
+                })
                 .on_global_pointer_down(move |event: Event<PointerEventData>| {
                     let at = event.global_location().to_f32();
                     let is_outside =
@@ -362,13 +400,14 @@ fn popup(
                     HexField {
                         color: shown,
                         focus: focuses.fields[HEX_FIELD],
+                        on_leave: picking.on_leave(),
                         on_typed: EventHandler::new(move |color| picking.mix(color)),
                     },
                     shows_eyedropper.then(|| {
                         eyedropper_button(
                             dropper,
                             (focuses.eyedropper, eyedropper_name),
-                            on_dropper_press,
+                            move || dropper.toggle(taker.clone()),
                         )
                     }),
                 ))
@@ -592,6 +631,7 @@ fn channel_rows(picking: &Picking, focuses: ColorFocuses, sliders: &[String; 3])
     let hsv = *picking.hsv.read();
     let rgb = *picking.known.read();
     let field = |channel: Channel, focus: AccessibilityId| {
+        let on_leave = picking.on_leave();
         let picking = picking.clone();
         ChannelField {
             name: channel.name(),
@@ -599,6 +639,7 @@ fn channel_rows(picking: &Picking, focuses: ColorFocuses, sliders: &[String; 3])
             focus,
             value: channel.of(rgb, hsv),
             on_set: EventHandler::from(move |value| channel.apply(&picking, value)),
+            on_leave,
         }
     };
     let fields = Channel::ALL.into_iter().zip(focuses.fields);
@@ -634,6 +675,15 @@ fn channel_rows(picking: &Picking, focuses: ColorFocuses, sliders: &[String; 3])
     std::iter::once(tones).chain(mixed).collect()
 }
 
+fn use_leave(focus: AccessibilityId, on_leave: EventHandler<()>) {
+    let is_focused = use_focus(focus)().is_focused();
+    use_side_effect_with_deps(&is_focused, move |is_focused| {
+        if !*is_focused {
+            on_leave.call(());
+        }
+    });
+}
+
 #[derive(PartialEq, Clone)]
 struct ChannelField {
     name: &'static str,
@@ -641,12 +691,14 @@ struct ChannelField {
     focus: AccessibilityId,
     value: u32,
     on_set: EventHandler<u32>,
+    on_leave: EventHandler<()>,
 }
 
 impl Component for ChannelField {
     fn render(&self) -> impl IntoElement {
         let focus = self.focus;
         let mut text = use_shown_text(self.value.to_string(), focus);
+        use_leave(focus, self.on_leave.clone());
         let max = self.max;
         let typed = self.on_set.clone();
         let setter = WritableSetter::new(text, move |entered: String| {
@@ -751,12 +803,14 @@ struct HexField {
     color: Color,
     focus: AccessibilityId,
     on_typed: EventHandler<Color>,
+    on_leave: EventHandler<()>,
 }
 
 impl Component for HexField {
     fn render(&self) -> impl IntoElement {
         let focus = self.focus;
         let mut text = use_shown_text(to_hex(self.color), focus);
+        use_leave(focus, self.on_leave.clone());
         let on_typed = self.on_typed.clone();
         let setter = WritableSetter::new(text, move |entered: String| {
             if *text.peek() == entered {
