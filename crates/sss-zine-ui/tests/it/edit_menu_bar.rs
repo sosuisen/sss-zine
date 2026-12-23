@@ -6,27 +6,25 @@ use sss_zine_core::Language;
 use sss_zine_ui::{AppExit, EditCommand, EnabledEditItems, MenuBar, MenuCommand, menu_texts};
 use tempfile::TempDir;
 
-use super::SHORTCUT_KEY;
+use super::angle_field::OPACITY;
 use super::color_panel::{TEXT_COLOR, button_area, panel_area};
+use super::delete_key::send_key;
 use super::dragging::point;
 use super::drawing_menu::open_menu;
 use super::format_spacing::{focus, input, replace};
 use super::leaving::press_discard;
 use super::modal_input::{press_menu, with_menu_bar};
-use super::number_sliders::open_slider;
+use super::number_sliders::{open_slider, slider_values};
 use super::saving::FakeDialog;
 use super::sheet_size_dialog::focus_width;
-use super::sheet_view::{
-    cancelled_dialogs, press_label, scale_label, sheet_area, start_with_menu_bar,
-};
+use super::sheet_view::{cancelled_dialogs, press_label, start_with_menu_bar};
 use super::size_fields::{height_name, width_name};
 use super::text::{add_sample_text_without_its_dialog, click, items};
 use super::typing::{compose, shown_texts};
 use super::undo_keys::{
     assert_frame, characters, move_by, moved_twice_and_undone, redo, type_apart, undo,
 };
-use super::waiting::settle;
-use super::zooming::turn_wheel;
+use super::waiting::{focused_role, settle};
 
 const NEITHER: EnabledEditItems = EnabledEditItems {
     undo: false,
@@ -36,6 +34,12 @@ const BOTH: EnabledEditItems = EnabledEditItems {
     undo: true,
     redo: true,
 };
+
+const ONLY_UNDO: EnabledEditItems = EnabledEditItems {
+    undo: true,
+    redo: false,
+};
+const LETTER_SPACING: &str = "文字の間隔";
 
 type Told = Arc<Mutex<EnabledEditItems>>;
 
@@ -61,16 +65,13 @@ fn assert_told(told: &Told, expected: EnabledEditItems) {
     assert_eq!(*told.lock().unwrap(), expected);
 }
 
-fn choose_holding(runner: &mut TestingRunner, command: EditCommand, held: Modifiers) {
-    for event in command.key_events(held) {
-        runner.send_event(event);
-        runner.sync_and_update();
-    }
+fn choose(runner: &mut TestingRunner, menu_bar: &MenuBar, command: EditCommand) {
+    menu_bar.press_edit(command);
     settle(runner);
 }
 
-fn choose(runner: &mut TestingRunner, command: EditCommand) {
-    choose_holding(runner, command, Modifiers::empty());
+fn is_in_a_field(runner: &mut TestingRunner) -> bool {
+    focused_role(runner) == Some(AccessibilityRole::TextInput)
 }
 
 // 台紙に戻すものと進めるものがあるかどうかが、変わるたびに、メニューバーに知らされる。新しい台紙を作ると、どちらもなくなる。
@@ -84,13 +85,7 @@ fn menu_bar_is_told_whether_there_is_something_to_undo_and_redo() {
 
     add_sample_text_without_its_dialog(&mut runner);
     settle(&mut runner);
-    assert_told(
-        &told,
-        EnabledEditItems {
-            undo: true,
-            redo: false,
-        },
-    );
+    assert_told(&told, ONLY_UNDO);
     undo(&mut runner);
     assert_told(&told, BOTH);
     undo(&mut runner);
@@ -147,10 +142,10 @@ fn menu_bar_is_told_that_neither_item_works_while_a_list_or_a_panel_is_open() {
     settle(&mut runner);
     assert_told(&told, BOTH);
 
-    open_slider(&mut runner, "文字の間隔");
+    open_slider(&mut runner, LETTER_SPACING);
     settle(&mut runner);
     assert_told(&told, NEITHER);
-    open_slider(&mut runner, "文字の間隔");
+    open_slider(&mut runner, LETTER_SPACING);
     settle(&mut runner);
     assert_told(&told, BOTH);
 
@@ -184,9 +179,23 @@ fn menu_bar_is_told_that_neither_item_works_under_a_dialog_and_during_a_composit
     assert_told(&told, NEITHER);
 }
 
-// 入力欄にフォーカスがある間は、台紙を作る前のダイアログの欄でも、どちらの項目も選べると知らされる。欄を離れると、台紙の決まりに戻る。
+// 台紙の画面の入力欄にフォーカスがある間は、進めるものがなくても、どちらの項目も選べると知らされる。欄を離れると、台紙の決まりに戻る。
 #[test]
 fn menu_bar_is_told_that_both_items_work_in_a_field() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _menu_bar, told) = with_text(&dir);
+
+    focus(&mut runner, width_name());
+    assert_told(&told, BOTH);
+    runner.press_key(Key::Named(NamedKey::Escape));
+    settle(&mut runner);
+
+    assert_told(&told, ONLY_UNDO);
+}
+
+// モーダルのダイアログの入力欄にフォーカスがある間は、どちらの項目も選べないと知らされる。
+#[test]
+fn menu_bar_is_told_that_neither_item_works_in_a_field_of_a_dialog() {
     let dir = TempDir::new().unwrap();
     let (menu_bar, told) = listening();
     let mut runner = start_with_menu_bar(
@@ -196,26 +205,59 @@ fn menu_bar_is_told_that_both_items_work_in_a_field() {
         menu_bar.clone(),
     );
     press_menu(&mut runner, &menu_bar, MenuCommand::New);
-    assert_told(&told, NEITHER);
+
     focus_width(&mut runner);
     settle(&mut runner);
+
+    assert!(is_in_a_field(&mut runner));
+    assert_told(&told, NEITHER);
+}
+
+fn with_an_open_letter_spacing_slider(dir: &TempDir) -> (TestingRunner, MenuBar, Told) {
+    let (menu_bar, told) = listening();
+    let mut runner = with_menu_bar(dir, &FakeDialog::default(), &menu_bar);
+    super::text::add_sample_text(&mut runner);
+    focus(&mut runner, LETTER_SPACING);
     assert_told(&told, BOTH);
-    press_label(&mut runner, "作成");
+    send_key(&mut runner, NamedKey::ArrowDown, Modifiers::ALT);
     settle(&mut runner);
+    assert!(slider_values(&runner, LETTER_SPACING).is_some());
+    (runner, menu_bar, told)
+}
+
+// 入力欄でAlt+↓を押してスライダーを開くと、どちらの項目も選べないと知らされる。Enterで閉じると、フォーカスは欄に戻り、また選べる。
+#[test]
+fn menu_bar_is_told_that_neither_item_works_while_a_slider_opened_by_the_keyboard_is_open() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _menu_bar, told) = with_an_open_letter_spacing_slider(&dir);
     assert_told(&told, NEITHER);
 
-    add_sample_text_without_its_dialog(&mut runner);
-    focus(&mut runner, width_name());
-    assert_told(&told, BOTH);
-    runner.press_key(Key::Named(NamedKey::Escape));
+    runner.press_key(Key::Named(NamedKey::Enter));
     settle(&mut runner);
-    assert_told(
-        &told,
-        EnabledEditItems {
-            undo: true,
-            redo: false,
-        },
-    );
+
+    assert!(slider_values(&runner, LETTER_SPACING).is_none());
+    assert!(is_in_a_field(&mut runner));
+    assert_told(&told, BOTH);
+}
+
+// スライダーをEnterで閉じてから、フォーカスが欄に戻るまでの間も、どちらの項目も選べない。メニューバーには、欄に戻ったことだけが知らされる。
+#[test]
+fn menu_bar_is_told_nothing_before_a_closed_slider_gives_the_focus_back() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, menu_bar, _told) = with_an_open_letter_spacing_slider(&dir);
+    let history = Arc::new(Mutex::new(Vec::new()));
+    menu_bar.on_edit_items({
+        let history = history.clone();
+        move |items| history.lock().unwrap().push(items)
+    });
+
+    runner.press_key(Key::Named(NamedKey::Enter));
+    settle(&mut runner);
+
+    let mut history = history.lock().unwrap().clone();
+    history.retain(|items| *items != NEITHER);
+    history.dedup();
+    assert_eq!(history, [BOTH]);
 }
 
 // 入力欄での日本語入力の変換中は、どちらの項目も選べないと知らされる。変換が終わるか、別の欄に移ると、また選べる。
@@ -239,74 +281,139 @@ fn menu_bar_is_told_that_neither_item_works_during_a_composition_in_a_field() {
     assert_told(&told, BOTH);
 }
 
-// メニューバーの項目がウィンドウに送るキーは、台紙の操作を1回だけ戻し、1回だけ進める。
+// メニューバーの項目は、選ばれるたびに、台紙の操作を1回だけ戻し、1回だけ進める。
 #[test]
-fn keys_of_the_menu_bar_items_undo_and_redo_one_step() {
+fn menu_bar_items_undo_and_redo_one_step() {
     let dir = TempDir::new().unwrap();
-    let (mut runner, _menu_bar, _told) = with_text(&dir);
+    let (mut runner, menu_bar, _told) = with_text(&dir);
     let [first, second, third] = moved_twice_and_undone(&mut runner);
     redo(&mut runner);
     assert_frame(&runner, third);
 
-    choose(&mut runner, EditCommand::Undo);
+    choose(&mut runner, &menu_bar, EditCommand::Undo);
     assert_frame(&runner, second);
-    choose(&mut runner, EditCommand::Undo);
+    choose(&mut runner, &menu_bar, EditCommand::Undo);
     assert_frame(&runner, first);
-    choose(&mut runner, EditCommand::Redo);
+    choose(&mut runner, &menu_bar, EditCommand::Redo);
     assert_frame(&runner, second);
 }
 
-// 幅の欄にフォーカスがあるとき、そのキーは、欄の文字だけを戻し、また進める。欄はフォーカスを失わず、台紙は変わらない。
+// 入力欄に値を打った直後に「取り消し」を選ぶと、欄はフォーカスを失い、打った値の全体が1回で戻る。その前の移動は戻らない。「やり直し」は、打ち終えた値に進める。打ちながら効く欄でも、離れたときに効く欄でも、同じである。
 #[test]
-fn keys_of_the_menu_bar_items_work_on_the_characters_of_the_focused_width_field() {
+fn undo_item_of_the_menu_bar_leaves_the_field_and_takes_back_the_whole_typed_value() {
+    for (name, text) in [
+        (OPACITY, "42"),
+        ("角度", "15"),
+        (width_name(), "57"),
+        ("フォントサイズ", "31"),
+        (LETTER_SPACING, "12"),
+        ("影のぼかし", "23"),
+        ("影の色のコード", "#123456"),
+    ] {
+        let dir = TempDir::new().unwrap();
+        let (menu_bar, _told) = listening();
+        let mut runner = with_menu_bar(&dir, &FakeDialog::default(), &menu_bar);
+        super::text::add_sample_text(&mut runner);
+        super::format_dialog::press_choice(&mut runner, "影");
+        settle(&mut runner);
+        move_by(&mut runner, (20., 30.));
+        let moved = super::selection::frame_areas(&runner)[0];
+        let before = input(&runner, name).text;
+        replace(&mut runner, name, text);
+        assert_eq!(input(&runner, name).text, text, "{name}");
+
+        choose(&mut runner, &menu_bar, EditCommand::Undo);
+        assert!(!is_in_a_field(&mut runner), "{name}");
+        assert_eq!(input(&runner, name).text, before, "{name}");
+        assert_frame(&runner, moved);
+
+        choose(&mut runner, &menu_bar, EditCommand::Redo);
+        assert_eq!(input(&runner, name).text, text, "{name}");
+    }
+}
+
+// 入力欄に値を打ってから、「取り消し」を続けて2回選ぶと、1回目が打った値を戻し、2回目がその前の移動を戻す。
+#[test]
+fn two_undo_items_in_a_row_take_back_the_typed_value_and_then_the_step_before() {
     let dir = TempDir::new().unwrap();
-    let (mut runner, _menu_bar, told) = with_text(&dir);
+    let (mut runner, menu_bar, _told) = with_text(&dir);
+    let first = super::selection::frame_areas(&runner)[0];
+    let before = input(&runner, OPACITY).text;
     move_by(&mut runner, (20., 30.));
-    let moved = super::selection::frame_areas(&runner)[0];
-    let before = input(&runner, width_name()).text;
-    replace(&mut runner, width_name(), "7");
+    replace(&mut runner, OPACITY, "42");
+
+    menu_bar.press_edit(EditCommand::Undo);
+    menu_bar.press_edit(EditCommand::Undo);
     settle(&mut runner);
 
-    choose(&mut runner, EditCommand::Undo);
-    assert_eq!(input(&runner, width_name()).text, before);
-    choose(&mut runner, EditCommand::Redo);
-    assert_eq!(input(&runner, width_name()).text, "7");
-    choose(&mut runner, EditCommand::Undo);
-
-    assert_told(&told, BOTH);
-    assert_frame(&runner, moved);
+    assert_eq!(input(&runner, OPACITY).text, before);
+    assert_frame(&runner, first);
     assert_eq!(items(&runner).len(), 1);
 }
 
-// カーソルが出ているテキストでは、そのキーは、打った文字を1つのまとまりだけ戻す。カーソルは出たままである。
+// 入力欄に何も打たずに「取り消し」を選ぶと、欄はフォーカスを失い、台紙の前の操作が戻る。
 #[test]
-fn keys_of_the_menu_bar_items_undo_one_run_of_typing() {
+fn undo_item_of_the_menu_bar_in_an_untouched_field_takes_back_the_step_before() {
     let dir = TempDir::new().unwrap();
-    let (mut runner, _menu_bar, _told) = with_text(&dir);
+    let (mut runner, menu_bar, _told) = with_text(&dir);
+    let first = super::selection::frame_areas(&runner)[0];
+    move_by(&mut runner, (20., 30.));
+    focus(&mut runner, width_name());
+
+    choose(&mut runner, &menu_bar, EditCommand::Undo);
+
+    assert!(!is_in_a_field(&mut runner));
+    assert_frame(&runner, first);
+}
+
+// カーソルが出ているテキストでは、「取り消し」は、打った文字を1つのまとまりだけ戻す。カーソルは出たままで、続けて文字を打てる。
+#[test]
+fn undo_item_of_the_menu_bar_undoes_one_run_of_typing() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, menu_bar, _told) = with_text(&dir);
     type_apart(&mut runner, " b");
     assert_eq!(characters(&runner), "テキスト b");
 
-    choose(&mut runner, EditCommand::Undo);
-
+    choose(&mut runner, &menu_bar, EditCommand::Undo);
     assert_eq!(characters(&runner), "テキスト ");
     assert_eq!(shown_texts(&runner)[0].cursor, Some(5));
+    type_apart(&mut runner, "c");
+
+    assert_eq!(characters(&runner), "テキスト c");
 }
 
-// 項目をクリックした後にホイールを回しても、台紙の大きさは変わらない。ショートカットのキーを押したまま選んだときは、続けてホイールを回すと、拡大する。
+// 欄での日本語入力の変換中に項目が選ばれても、何も起きず、欄はフォーカスを失わない。
 #[test]
-fn wheel_after_a_menu_bar_item_zooms_only_while_the_shortcut_key_is_held() {
+fn menu_bar_items_do_nothing_during_a_composition_in_a_field() {
     let dir = TempDir::new().unwrap();
-    let (mut runner, _menu_bar, _told) = with_text(&dir);
-    let at = sheet_area(&runner).center();
-    let scale = scale_label(&runner).1;
+    let (mut runner, menu_bar, _told) = with_text(&dir);
+    let [_, second, _] = moved_twice_and_undone(&mut runner);
+    focus(&mut runner, width_name());
+    compose(&mut runner, "に");
+    settle(&mut runner);
 
-    choose(&mut runner, EditCommand::Undo);
-    turn_wheel(&mut runner, at, 50.);
-    assert_eq!(scale_label(&runner).1, scale);
+    for command in [EditCommand::Undo, EditCommand::Redo] {
+        choose(&mut runner, &menu_bar, command);
+        assert!(is_in_a_field(&mut runner));
+        assert_frame(&runner, second);
+    }
+}
 
-    choose_holding(&mut runner, EditCommand::Redo, SHORTCUT_KEY);
-    turn_wheel(&mut runner, at, 50.);
-    assert!(scale_label(&runner).1 > scale);
+// スライダーが開いている間と、モーダルのダイアログが出ている間に項目が選ばれても、台紙は変わらない。
+#[test]
+fn menu_bar_items_do_nothing_under_an_open_slider_and_a_dialog() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, menu_bar, _told) = with_an_open_letter_spacing_slider(&dir);
+    choose(&mut runner, &menu_bar, EditCommand::Undo);
+    assert!(slider_values(&runner, LETTER_SPACING).is_some());
+    assert_eq!(characters(&runner), "テキスト");
+
+    runner.press_key(Key::Named(NamedKey::Escape));
+    settle(&mut runner);
+    press_menu(&mut runner, &menu_bar, MenuCommand::About);
+    choose(&mut runner, &menu_bar, EditCommand::Undo);
+
+    assert_eq!(characters(&runner), "テキスト");
 }
 
 // メニューバーの「編集」のメニューの文字は、言語ごとに、同じ訳のファイルから作られる。
