@@ -19,7 +19,7 @@ const BOX_BORDERS: f32 = 2.;
 const WINDOW_EDGE_GAP: f32 = 4.;
 const STEP_SLACK: f64 = 1e-9;
 const PAGES: f64 = 10.;
-const MAX_PLACES: usize = 9;
+const PLACES: usize = 9;
 
 #[derive(Clone, Copy, PartialEq)]
 struct Row {
@@ -67,27 +67,23 @@ impl SliderRange {
     }
 
     fn share(self, value: f64) -> f64 {
-        let width = self.max - self.min;
-        if width > 0. {
-            (self.clamp(value) - self.min) / width
-        } else {
-            0.
-        }
+        (self.clamp(value) - self.min) / (self.max - self.min)
     }
 
     fn last(self) -> f64 {
-        ((self.max - self.min) / self.step - STEP_SLACK)
-            .ceil()
-            .max(0.)
+        ((self.max - self.min) / self.step - STEP_SLACK).ceil()
     }
 
     fn position(self, index: f64) -> f64 {
+        if index <= 0. {
+            return self.min;
+        }
         if index >= self.last() {
             return self.max;
         }
-        let value = self.min + index.max(0.) * self.step;
-        let places = decimal_places(self.step).max(decimal_places(self.min));
-        format!("{value:.places$}").parse::<f64>().unwrap_or(value) + 0.
+        let value = self.min + index * self.step;
+        let tidy = format!("{value:.PLACES$}").parse::<f64>().unwrap_or(value) + 0.;
+        self.clamp(tidy)
     }
 
     fn index_of(self, value: f64) -> f64 {
@@ -108,16 +104,21 @@ impl SliderRange {
 
     fn moved(self, value: f64, key: &Key) -> Option<Option<f64>> {
         let at = self.clamp(value);
-        let (target, direction) = match key {
-            Key::Named(NamedKey::ArrowRight | NamedKey::ArrowUp) => (self.after(at, 1.), 1.),
-            Key::Named(NamedKey::ArrowLeft | NamedKey::ArrowDown) => (self.before(at, 1.), -1.),
-            Key::Named(NamedKey::PageUp) => (self.after(at, self.page()), 1.),
-            Key::Named(NamedKey::PageDown) => (self.before(at, self.page()), -1.),
-            Key::Named(NamedKey::End) => (self.max, 1.),
-            Key::Named(NamedKey::Home) => (self.min, -1.),
+        let (target, is_up) = match key {
+            Key::Named(NamedKey::ArrowRight | NamedKey::ArrowUp) => (self.after(at, 1.), true),
+            Key::Named(NamedKey::ArrowLeft | NamedKey::ArrowDown) => (self.before(at, 1.), false),
+            Key::Named(NamedKey::PageUp) => (self.after(at, self.page()), true),
+            Key::Named(NamedKey::PageDown) => (self.before(at, self.page()), false),
+            Key::Named(NamedKey::End) => (self.max, true),
+            Key::Named(NamedKey::Home) => (self.min, false),
             _ => return None,
         };
-        Some(((target - value) * direction > 0.).then_some(target))
+        let moves = if is_up {
+            target > value
+        } else {
+            target < value
+        };
+        Some(moves.then_some(target))
     }
 
     fn at(self, share: f64) -> f64 {
@@ -134,15 +135,6 @@ impl SliderRange {
             near
         }
     }
-}
-
-fn decimal_places(value: f64) -> usize {
-    (0..MAX_PLACES)
-        .find(|&places| {
-            let scaled = value * 10_f64.powi(places as i32);
-            (scaled - scaled.round()).abs() < STEP_SLACK * scaled.abs().max(1.)
-        })
-        .unwrap_or(MAX_PLACES)
 }
 
 #[derive(PartialEq)]
