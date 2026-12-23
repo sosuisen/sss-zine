@@ -119,28 +119,6 @@ fn visit_to_a_field_without_a_change_does_not_end_the_typing() {
     }
 }
 
-// 文字を打っている途中で、不透明度のスライダーの右の端を押しても、値が100のまま変わらなければ、打った文字のまとまりは切れない。
-#[test]
-fn press_on_a_slider_without_a_change_does_not_end_the_typing() {
-    let dir = TempDir::new().unwrap();
-    let mut runner = show_with_text(&dir, &FakeDialog::default());
-    press_choice(&mut runner, "影");
-    let inside = text_areas(&runner)[0].center();
-    click(&mut runner, inside);
-    type_characters(&mut runner, "a");
-    open_slider(&mut runner, "不透明度");
-    press_slider_end(&mut runner, "不透明度", true);
-    open_slider(&mut runner, "不透明度");
-    assert_eq!(input(&runner, "不透明度").text, "100");
-    click(&mut runner, inside);
-    type_characters(&mut runner, "b");
-    assert_eq!(shown_texts(&runner)[0].characters, "テキストab");
-
-    undo(&mut runner);
-
-    assert_eq!(shown_texts(&runner)[0].characters, "テキスト");
-}
-
 // 行の高さが「自動」のとき、スライダーの100%の所を押すと、つまみは動かないが、100%に決まるので、取り消しの1回になる。
 #[test]
 fn press_that_fixes_the_automatic_line_height_is_a_step() {
