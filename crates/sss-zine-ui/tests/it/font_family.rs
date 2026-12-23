@@ -1600,3 +1600,39 @@ fn row_under_the_pointer_is_filled_after_the_scrollbar_thumb_is_dragged() {
 
     assert_eq!(keyboard::filled_rows(&mut runner), [row.name]);
 }
+
+// スクロールバーの出ているフォントの一覧で、スクロールバーのつまみをドラッグして離し、ポインターを少し動かしたあと、↓を押すと、先頭の「既定のフォント」の行にフォーカスが移り、その行が一覧の中に見える。
+#[test]
+fn arrow_down_moves_to_the_first_row_after_the_scrollbar_thumb_is_dragged() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, list) = font_list_with_the_thumb_dragged(dir.path());
+    let at = (f64::from(list.right() - 5.), f64::from(list.center().1 + 20.));
+    runner.move_cursor(at);
+    settle(&mut runner);
+
+    press_down(&mut runner, 1);
+    settle(&mut runner);
+
+    assert!(keyboard::is_focused_on(
+        &mut runner,
+        AccessibilityRole::ListBoxOption,
+        DEFAULT_FONT
+    ));
+    assert!(
+        rows(&runner)
+            .iter()
+            .any(|row| row.name == DEFAULT_FONT && contains(list, row.area))
+    );
+}
+
+// スクロールバーの出ているフォントの一覧で、スクロールバーのつまみをドラッグして離したあと、メニューを押すと、一覧が閉じる。
+#[test]
+fn pressing_the_menu_after_the_scrollbar_thumb_is_dragged_closes_the_list() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = font_list_with_the_thumb_dragged(dir.path());
+
+    open_menu(&mut runner);
+    settle(&mut runner);
+
+    assert!(!is_list_open(&runner));
+}
