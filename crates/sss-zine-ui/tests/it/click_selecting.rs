@@ -6,6 +6,7 @@ use super::SHORTCUT_KEY;
 use super::deselecting::button;
 use super::dragging::{drag, point, send_right_button};
 use super::drawing_menu::{open_menu, role_areas};
+use super::number_sliders::{open_slider, slider_values};
 use super::object_opacity::opened;
 use super::rotated_objects::text_file;
 use super::saving::FakeDialog;
@@ -23,6 +24,7 @@ use super::zooming::{press_with_shortcut_key, release_shortcut_key};
 const RED: [u8; 3] = [255, 0, 0];
 const BLUE: [u8; 3] = [0, 0, 255];
 const OBJECTS: &str = "オブジェクト";
+const OPACITY: &str = "不透明度";
 
 fn show_two_images(dir: &TempDir) -> TestingRunner {
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
@@ -295,6 +297,37 @@ fn clicking_the_sheet_while_a_menu_is_open_only_closes_the_menu() {
     click(&mut runner, (sheet.left + 200., sheet.bottom() - 20.));
 
     assert!(role_areas(&runner, AccessibilityRole::Menu).is_empty());
+    assert_selected(&runner, selected);
+}
+
+// 不透明度のスライダーが開いているときに、台紙のオブジェクトのない所をクリックすると、スライダーが閉じるだけで、選択は変わらない。
+#[test]
+fn clicking_the_sheet_while_a_slider_is_open_only_closes_the_slider() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_two_images(&dir);
+    let selected = image_areas(&runner)[1];
+    open_slider(&mut runner, OPACITY);
+    assert!(slider_values(&runner, OPACITY).is_some());
+    let sheet = sheet_area(&runner);
+
+    click(&mut runner, (sheet.left + 200., sheet.bottom() - 20.));
+
+    assert!(slider_values(&runner, OPACITY).is_none());
+    assert_selected(&runner, selected);
+}
+
+// 不透明度のスライダーが開いているときに、台紙のまわりの表示の範囲をクリックすると、スライダーが閉じるだけで、選択は変わらない。
+#[test]
+fn clicking_around_the_sheet_while_a_slider_is_open_only_closes_the_slider() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_two_images(&dir);
+    let selected = image_areas(&runner)[1];
+    open_slider(&mut runner, OPACITY);
+    let sheet = sheet_area(&runner);
+
+    click(&mut runner, (sheet.left / 2., sheet.center().1));
+
+    assert!(slider_values(&runner, OPACITY).is_none());
     assert_selected(&runner, selected);
 }
 
