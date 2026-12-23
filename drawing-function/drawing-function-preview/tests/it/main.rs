@@ -4,5 +4,6 @@ mod embedded_image;
 mod export;
 mod frame_handles;
 mod model;
+mod number_slider;
 mod sample;
 mod screen;

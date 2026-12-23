@@ -97,7 +97,7 @@ where
     runner
 }
 
-fn show() -> TestingRunner {
+pub(super) fn show() -> TestingRunner {
     show_in::<Sample>(WINDOW)
 }
 
@@ -115,7 +115,11 @@ pub(super) fn label_area(runner: &TestingRunner, text: &str) -> Area {
     areas[0]
 }
 
-fn named_area(runner: &TestingRunner, role: AccessibilityRole, name: &str) -> Option<Area> {
+pub(super) fn named_area(
+    runner: &TestingRunner,
+    role: AccessibilityRole,
+    name: &str,
+) -> Option<Area> {
     runner.find(|node, element| {
         let accessibility = element.accessibility();
         (accessibility.builder.role() == role && accessibility.builder.label() == Some(name))
@@ -127,12 +131,12 @@ fn field_area(runner: &TestingRunner, label: &str) -> Area {
     named_area(runner, AccessibilityRole::Group, label).expect("missing the field")
 }
 
-struct Entry {
-    text: String,
-    area: Area,
+pub(super) struct Entry {
+    pub(super) text: String,
+    pub(super) area: Area,
 }
 
-fn entry(runner: &TestingRunner, label: &str) -> Entry {
+pub(super) fn entry(runner: &TestingRunner, label: &str) -> Entry {
     entry_above(runner, label, WINDOW.1)
 }
 
