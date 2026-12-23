@@ -1,7 +1,9 @@
 use freya::prelude::*;
 use freya_testing::prelude::*;
 
-use crate::screen::{Area, click, entry, named_area, show};
+use crate::screen::{Area, click, entry, named_area, painted_color, show};
+
+const APP_BLUE: [u8; 3] = [0, 120, 255];
 
 fn button(runner: &TestingRunner, label: &str) -> Area {
     named_area(
@@ -45,4 +47,18 @@ fn the_slider_of_a_float_field_runs_from_its_minimum_to_its_maximum() {
     assert_eq!(entry(&runner, "倍率").text, "0");
     click(&mut runner, (strip.right() - 1., strip.center().1));
     assert_eq!(entry(&runner, "倍率").text, "4");
+}
+
+// スライダーの棒は、つまみの左が、アプリと同じ青で塗られ、つまみの右は、それと違う色である。
+#[test]
+fn the_bar_left_of_the_thumb_is_the_blue_of_the_app_and_the_rest_has_another_color() {
+    let mut runner = show();
+    let strip = open_the_slider(&mut runner, "倍率");
+    let y = strip.center().1;
+
+    let filled = painted_color(&mut runner, (strip.left + 14., y));
+    let rest = painted_color(&mut runner, (strip.right() - 14., y));
+
+    assert_eq!(filled, APP_BLUE);
+    assert_ne!(rest, filled);
 }

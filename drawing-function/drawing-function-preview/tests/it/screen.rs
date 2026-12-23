@@ -197,7 +197,7 @@ pub(super) fn picture_area(runner: &TestingRunner) -> Option<Area> {
     named_area(runner, AccessibilityRole::Image, "Picture")
 }
 
-fn painted_color(runner: &mut TestingRunner, at: (f32, f32)) -> [u8; 3] {
+pub(super) fn painted_color(runner: &mut TestingRunner, at: (f32, f32)) -> [u8; 3] {
     let picture = image::load_from_memory(runner.render().as_bytes())
         .unwrap()
         .to_rgb8();
