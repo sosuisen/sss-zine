@@ -268,7 +268,7 @@ impl SelectedDrawing<'_> {
     /// Panics when the ratio of [`DrawingSelectedEvent::Resized`] has a zero.
     pub fn handle(&mut self, event: DrawingSelectedEvent) -> Vec<Effect> {
         let id = self.id;
-        self.model.record(event.writing(), |model| {
+        self.model.record(event.writing(id), |model| {
             SelectedDrawing { model, id }.apply(event)
         })
     }

@@ -2,7 +2,10 @@ use std::collections::VecDeque;
 
 use sss_zine_document::Sheet;
 
-use super::Selection;
+use super::{
+    Selection,
+    writing::{Run, Writing},
+};
 
 const STEP_LIMIT: usize = 100;
 
@@ -17,15 +20,46 @@ pub(super) struct Step {
 pub(super) struct History {
     undo: VecDeque<Step>,
     redo: Vec<Step>,
+    run: Option<Run>,
+    has_step: bool,
 }
 
 impl History {
-    pub(super) fn can_undo(&self) -> bool {
-        !self.undo.is_empty()
+    pub(super) fn can_undo(&self, sheet: Option<&Sheet>) -> bool {
+        self.undo.len() > usize::from(self.is_run_back_at_its_start(sheet))
     }
 
     pub(super) fn can_redo(&self) -> bool {
         !self.redo.is_empty()
+    }
+
+    fn is_run_back_at_its_start(&self, sheet: Option<&Sheet>) -> bool {
+        self.run.is_some() && self.has_step && self.undo.back().map(|step| &step.sheet) == sheet
+    }
+
+    pub(super) fn cut(&mut self, sheet: Option<&Sheet>) {
+        if self.is_run_back_at_its_start(sheet) {
+            self.undo.pop_back();
+            self.has_step = false;
+        }
+        self.run = None;
+    }
+
+    pub(super) fn needs_step(&mut self, writing: Writing, sheet: Option<&Sheet>) -> bool {
+        match writing {
+            Writing::Nothing => false,
+            Writing::Once => {
+                self.cut(sheet);
+                true
+            }
+            Writing::Continuing(run) if self.run == Some(run) => !self.has_step,
+            Writing::Continuing(run) => {
+                self.cut(sheet);
+                self.run = Some(run);
+                self.has_step = false;
+                true
+            }
+        }
     }
 
     pub(super) fn push(&mut self, step: Step) {
@@ -34,16 +68,19 @@ impl History {
         }
         self.undo.push_back(step);
         self.redo.clear();
+        self.has_step = true;
     }
 
     pub(super) fn undo(&mut self, now: Step) -> Option<Step> {
         let step = self.undo.pop_back()?;
+        self.has_step = false;
         self.redo.push(now);
         Some(step)
     }
 
     pub(super) fn redo(&mut self, now: Step) -> Option<Step> {
         let step = self.redo.pop()?;
+        self.has_step = false;
         self.undo.push_back(now);
         Some(step)
     }

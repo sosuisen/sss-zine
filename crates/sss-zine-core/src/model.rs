@@ -543,7 +543,7 @@ impl Model {
 
     /// Returns whether [`Event::UndoPressed`] changes anything now.
     pub fn can_undo(&self) -> bool {
-        self.history.can_undo()
+        self.history.can_undo(self.sheet.as_ref())
     }
 
     /// Returns whether [`Event::RedoPressed`] changes anything now.
@@ -646,7 +646,7 @@ impl Model {
             Event::ViewResized { width, height } => self.view_resized(width, height),
             Event::Zoomed { zoom, anchor } => self.zoom(zoom, anchor),
             Event::Scrolled { dx, dy } => self.scroll(dx, dy),
-            Event::StepEnded => {}
+            Event::StepEnded => self.history.cut(self.sheet.as_ref()),
             Event::UndoPressed { .. } => self.travel(History::undo),
             Event::RedoPressed { .. } => self.travel(History::redo),
         }
@@ -654,15 +654,20 @@ impl Model {
     }
 
     fn record<T>(&mut self, writing: Writing, write: impl FnOnce(&mut Self) -> T) -> T {
-        let before = match writing {
-            Writing::Nothing => None,
-            Writing::Once => self.step(),
+        let selection = self.selection;
+        let before = if self.history.needs_step(writing, self.sheet.as_ref()) {
+            self.step()
+        } else {
+            None
         };
         let returned = write(self);
         if let Some(before) = before
             && self.sheet.as_ref() != Some(&before.sheet)
         {
             self.history.push(before);
+        }
+        if self.selection != selection {
+            self.history.cut(self.sheet.as_ref());
         }
         returned
     }
@@ -676,6 +681,7 @@ impl Model {
     }
 
     fn travel(&mut self, go: impl FnOnce(&mut History, Step) -> Option<Step>) {
+        self.history.cut(self.sheet.as_ref());
         let Some(step) = self.step().and_then(|now| go(&mut self.history, now)) else {
             return;
         };
@@ -1223,6 +1229,7 @@ impl Model {
             .sheet
             .clone()
             .expect("contract: a save file is written only after the sheet is made");
+        self.history.cut(Some(&sheet));
         self.pending_save = Some((path.clone(), sheet.clone()));
         vec![Effect::Screen(ScreenEffect::DrawThumbnail { sheet, path })]
     }
@@ -1542,7 +1549,7 @@ impl SelectedObject<'_> {
     /// The model does not let this happen.
     pub fn handle(&mut self, event: SelectedEvent) {
         let id = self.id;
-        self.model.record(event.writing(), |model| {
+        self.model.record(event.writing(id), |model| {
             SelectedObject { model, id }.apply(event);
         });
     }
@@ -1635,7 +1642,7 @@ impl SelectedImage<'_> {
     /// The model does not let this happen.
     pub fn handle(&mut self, event: ImageSelectedEvent) {
         let id = self.id;
-        self.model.record(event.writing(), |model| {
+        self.model.record(event.writing(id), |model| {
             SelectedImage { model, id }.apply(event);
         });
     }
@@ -1726,7 +1733,7 @@ impl SelectedText<'_> {
     /// The model does not let this happen.
     pub fn handle(&mut self, event: TextSelectedEvent) -> Vec<Effect> {
         let id = self.id;
-        self.model.record(event.writing(), |model| {
+        self.model.record(event.writing(id), |model| {
             SelectedText { model, id }.apply(event)
         })
     }

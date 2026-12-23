@@ -1,18 +1,60 @@
 use super::Model;
 use crate::{DrawingSelectedEvent, Event, ImageSelectedEvent, SelectedEvent, TextSelectedEvent};
+use sss_zine_document::ObjectId;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Writing {
     Nothing,
     Once,
+    Continuing(Run),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Run {
+    kind: Kind,
+    target: Target,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Target {
+    Sheet,
+    Object(ObjectId),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    BackgroundColor,
+    Move,
+    Resize,
+    Turn,
+    Opacity,
+    Characters,
+    FontSize,
+    TextColor,
+    LetterSpacing,
+    LineHeight,
+    ShadowX,
+    ShadowY,
+    ShadowBlur,
+    ShadowColor,
+}
+
+fn continuing(kind: Kind, id: ObjectId) -> Writing {
+    Writing::Continuing(Run {
+        kind,
+        target: Target::Object(id),
+    })
 }
 
 impl Model {
     pub(super) fn writing_of(&self, event: &Event) -> Writing {
         match event {
             Event::DeletePressed if self.shows_text_caret() => Writing::Nothing,
-            Event::BackgroundColorChosen(_)
-            | Event::SheetSizeChanged(_)
+            Event::BackgroundColorChosen(_) => Writing::Continuing(Run {
+                kind: Kind::BackgroundColor,
+                target: Target::Sheet,
+            }),
+            Event::SheetSizeChanged(_)
             | Event::BackgroundImagePlaced(_)
             | Event::BackgroundImageRemoved
             | Event::FileRead { .. }
@@ -81,13 +123,13 @@ impl Model {
 }
 
 impl SelectedEvent {
-    pub(super) fn writing(&self) -> Writing {
+    pub(super) fn writing(&self, id: ObjectId) -> Writing {
         match self {
             Self::DeselectPressed => Writing::Nothing,
-            Self::Dragged { .. }
-            | Self::RotationChanged(_)
-            | Self::TurnedToward { .. }
-            | Self::OpacityChanged(_)
+            Self::Dragged { .. } => continuing(Kind::Move, id),
+            Self::TurnedToward { .. } => continuing(Kind::Turn, id),
+            Self::OpacityChanged(_) => continuing(Kind::Opacity, id),
+            Self::RotationChanged(_)
             | Self::BlendChanged(_)
             | Self::FlipHorizontallyPressed
             | Self::FlipVerticallyPressed
@@ -97,42 +139,41 @@ impl SelectedEvent {
 }
 
 impl ImageSelectedEvent {
-    pub(super) fn writing(&self) -> Writing {
+    pub(super) fn writing(&self, id: ObjectId) -> Writing {
         match self {
-            Self::Resized { .. } | Self::ResizedFreely { .. } | Self::OriginalSizePressed => {
-                Writing::Once
-            }
+            Self::Resized { .. } | Self::ResizedFreely { .. } => continuing(Kind::Resize, id),
+            Self::OriginalSizePressed => Writing::Once,
         }
     }
 }
 
 impl TextSelectedEvent {
-    pub(super) fn writing(&self) -> Writing {
+    pub(super) fn writing(&self, id: ObjectId) -> Writing {
         match self {
             Self::Pressed => Writing::Nothing,
-            Self::TextChanged(_)
-            | Self::Resized { .. }
-            | Self::FontSizeChanged(_)
-            | Self::FontFamilyChanged(_)
-            | Self::ColorChanged(_)
+            Self::TextChanged(_) => continuing(Kind::Characters, id),
+            Self::Resized { .. } => continuing(Kind::Resize, id),
+            Self::FontSizeChanged(_) => continuing(Kind::FontSize, id),
+            Self::ColorChanged(_) => continuing(Kind::TextColor, id),
+            Self::ShadowXChanged(_) => continuing(Kind::ShadowX, id),
+            Self::ShadowYChanged(_) => continuing(Kind::ShadowY, id),
+            Self::ShadowBlurChanged(_) => continuing(Kind::ShadowBlur, id),
+            Self::ShadowColorChanged(_) => continuing(Kind::ShadowColor, id),
+            Self::LetterSpacingChanged(_) => continuing(Kind::LetterSpacing, id),
+            Self::LineHeightChanged(_) => continuing(Kind::LineHeight, id),
+            Self::FontFamilyChanged(_)
             | Self::BoldChanged(_)
             | Self::ItalicChanged(_)
             | Self::AlignChanged(_)
-            | Self::ShadowChanged(_)
-            | Self::ShadowXChanged(_)
-            | Self::ShadowYChanged(_)
-            | Self::ShadowBlurChanged(_)
-            | Self::ShadowColorChanged(_)
-            | Self::LetterSpacingChanged(_)
-            | Self::LineHeightChanged(_) => Writing::Once,
+            | Self::ShadowChanged(_) => Writing::Once,
         }
     }
 }
 
 impl DrawingSelectedEvent {
-    pub(super) fn writing(&self) -> Writing {
+    pub(super) fn writing(&self, id: ObjectId) -> Writing {
         match self {
-            Self::Resized { .. } | Self::ResizedFreely { .. } => Writing::Once,
+            Self::Resized { .. } | Self::ResizedFreely { .. } => continuing(Kind::Resize, id),
             Self::ValueChanged { .. } | Self::ResizeEnded { .. } => Writing::Nothing,
         }
     }
