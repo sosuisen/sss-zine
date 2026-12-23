@@ -876,6 +876,25 @@ fn shift_tab_on_an_open_slider_goes_back_to_its_input() {
     assert!(focused_input_of(&mut runner, LETTER_SPACING));
 }
 
+// 文字の間隔のスライダーのバーをマウスで押したままTabを押すと、スライダーは閉じ、フォーカスは次の行の高さの入力欄に移る。ボタンを離しても、スライダーは閉じたままで、フォーカスもスライダーに戻らない。
+#[test]
+fn tab_while_the_thumb_is_held_closes_the_slider() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    focus_the_letter_spacing_input(&mut runner);
+    send_key(&mut runner, NamedKey::ArrowDown, Modifiers::ALT);
+    let at = letter_spacing_slider(&runner)
+        .expect(LETTER_SPACING)
+        .center();
+    mouse(&mut runner, MouseEventName::MouseDown, at);
+
+    super::keyboard::press(&mut runner, Key::Named(NamedKey::Tab));
+    mouse(&mut runner, MouseEventName::MouseUp, at);
+
+    assert!(letter_spacing_slider(&runner).is_none());
+    assert!(focused_input_of(&mut runner, LINE_HEIGHT));
+}
+
 // ▼をマウスで押して開いた文字の間隔のスライダーでEnterを押すと、スライダーは閉じ、フォーカスは入力欄に移らない。
 #[test]
 fn enter_on_a_slider_opened_by_the_pointer_does_not_focus_the_input() {
