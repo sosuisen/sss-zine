@@ -49,7 +49,7 @@ impl History {
     }
 
     pub(super) fn answered(&mut self, sheet: Option<&Sheet>) {
-        if self.run.is_none() && self.is_step_equal_to(sheet) {
+        if self.is_step_equal_to(sheet) {
             self.drop_step();
         }
     }
