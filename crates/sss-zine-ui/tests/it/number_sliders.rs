@@ -1,7 +1,9 @@
 use freya::prelude::*;
 use freya_testing::prelude::*;
+use sss_zine_ui::MenuCommand;
 use tempfile::TempDir;
 
+use super::blend_menu::{WithMenuBar, image_opened_by_the_menu_bar};
 use super::delete_key::{
     has_caret, image_selected_in_the_panel, press_delete, send_key, text_clicked_in_the_panel,
 };
@@ -10,12 +12,13 @@ use super::font_size::font_size_fields;
 use super::format_dialog::{drag, press_choice, show_with_text};
 use super::format_shadow::input as shadow_input;
 use super::format_spacing::input;
+use super::modal_focus::focus_like_a_window;
 use super::object_opacity::{Kind, file_with, file_with_look, opened, rendered};
 use super::saving::FakeDialog;
 use super::selection::click_item;
 use super::sheet_view::{Area, area_of, label_area, painted_color};
 use super::text::{click, items};
-use super::waiting::{click_into_field, focused_role, settle};
+use super::waiting::{click_into_field, focused_role, settle, wait_until};
 use super::window_size::resize_window;
 
 const LETTER_SPACING: &str = "文字の間隔";
@@ -504,4 +507,43 @@ fn moves_within_one_tick_send_the_value_only_once() {
     assert_eq!(shadow_input(&runner, SHADOW_BLUR).text, "50");
     assert_eq!(settings_written(&dir), written);
     mouse(&mut runner, MouseEventName::MouseUp, at);
+}
+
+const APP_SETTINGS: &str = "アプリの設定";
+
+// 不透明度と角度のスライダーのつまみを押したまま、アプリの設定のダイアログが出て、ボタンを離すと、スライダーは閉じていて、フォーカスはスライダーに戻らない。ダイアログを閉じても、スライダーは閉じたままである。
+#[test]
+fn look_slider_held_while_a_modal_dialog_comes_up_stays_closed() {
+    for name in [OPACITY, ANGLE] {
+        let dir = TempDir::new().unwrap();
+        let WithMenuBar {
+            mut runner,
+            menu_bar,
+            ..
+        } = image_opened_by_the_menu_bar(&dir);
+        focus_like_a_window(&runner);
+        open_slider(&mut runner, name);
+        let strip = node_area(&runner, AccessibilityRole::Slider, name).expect(name);
+        mouse(&mut runner, MouseEventName::MouseDown, strip.center());
+
+        menu_bar.press(MenuCommand::AppSettings);
+        wait_until(&mut runner, "the app settings shown", |runner| {
+            label_area(runner, |text| text == APP_SETTINGS).is_some()
+        });
+        mouse(&mut runner, MouseEventName::MouseUp, strip.center());
+        settle(&mut runner);
+
+        assert_eq!(slider_values(&runner, name), None, "{name}");
+        assert_ne!(
+            focused_role(&mut runner),
+            Some(AccessibilityRole::Slider),
+            "{name}"
+        );
+        runner.press_key(Key::Named(NamedKey::Escape));
+        wait_until(&mut runner, "the app settings closed", |runner| {
+            label_area(runner, |text| text == APP_SETTINGS).is_none()
+        });
+        settle(&mut runner);
+        assert_eq!(slider_values(&runner, name), None, "{name}");
+    }
 }
