@@ -162,6 +162,13 @@ impl Popup {
         wanted.set(Some(id));
     }
 
+    fn leave(&self) -> bool {
+        let mut wanted = self.wanted;
+        self.let_go();
+        wanted.set_if_modified(None);
+        false
+    }
+
     fn escape(&self) -> bool {
         self.shut();
         self.unfocus();
@@ -177,7 +184,7 @@ impl Popup {
                         keyed.close(By::Key);
                         true
                     }
-                    Key::Named(NamedKey::Tab) => false,
+                    Key::Named(NamedKey::Tab) => keyed.leave(),
                     Key::Named(NamedKey::Escape) => keyed.escape(),
                     key => on_key(key),
                 };
