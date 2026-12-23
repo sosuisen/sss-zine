@@ -39,6 +39,7 @@ pub(crate) struct Dropdown {
     length: usize,
     release: Release,
     inside: PressedInside,
+    on_row: PressedInside,
     scrolls: Rc<Cell<bool>>,
     scroll: Option<Scroll>,
     chosen: Option<usize>,
@@ -203,6 +204,7 @@ pub(crate) fn use_dropdown(
     let is_open = open() && (in_group || is_handed_back) && !is_blocked;
     use_open_menu(is_open);
     let inside = use_hook(PressedInside::default);
+    let on_row = use_hook(PressedInside::default);
     Dropdown {
         hand_off,
         button,
@@ -214,6 +216,7 @@ pub(crate) fn use_dropdown(
         length,
         release,
         inside,
+        on_row,
         scrolls,
         scroll: None,
         chosen: None,
@@ -250,6 +253,11 @@ impl Dropdown {
     fn shut(&self) {
         let (mut open, mut held) = (self.open, self.held);
         open.set_if_modified(false);
+        held.set_if_modified(false);
+    }
+
+    fn let_go(&self) {
+        let mut held = self.held;
         held.set_if_modified(false);
     }
 
@@ -390,17 +398,18 @@ impl Dropdown {
                         .current_window()
                         .focused_accessibility_id
                         .peek();
-                    if pressed.rows.borrow().contains(&focused) {
+                    if pressed.on_row.take() && pressed.rows.borrow().contains(&focused) {
                         pressed.focus(focused);
                     } else {
                         pressed.focus(pressed.button);
                     }
                 }
             })
-            .on_global_pointer_up(move |_| {
-                let mut held = pressed.held;
-                held.set_if_modified(false);
+            .on_global_pointer_up({
+                let pressed = pressed.clone();
+                move |_| pressed.let_go()
             })
+            .on_global_pointer_move(move |_| pressed.let_go())
             .border(
                 Border::new()
                     .fill(colors.border)
@@ -420,6 +429,7 @@ impl Dropdown {
         let id = self.rows.borrow()[index];
         let choose = Rc::new(choose);
         let (pressed, keyed, hovered) = (self.clone(), self.clone(), self.clone());
+        let on_row = self.on_row.clone();
         el.a11y_id(id)
             .a11y_auto_focus(*self.wanted.peek() == Some(id))
             .a11y_member_of(self.button)
@@ -429,6 +439,7 @@ impl Dropdown {
                 el.background(colors().surface_primary)
             })
             .on_pointer_enter(move |_| hovered.focus(id))
+            .on_mouse_down(move |_| on_row.mark())
             .on_press({
                 let choose = choose.clone();
                 move |_| {
