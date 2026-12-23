@@ -251,9 +251,9 @@ impl Dropdown {
     }
 
     fn shut(&self) {
-        let (mut open, mut held) = (self.open, self.held);
+        let mut open = self.open;
         open.set_if_modified(false);
-        held.set_if_modified(false);
+        self.let_go();
     }
 
     fn let_go(&self) {
