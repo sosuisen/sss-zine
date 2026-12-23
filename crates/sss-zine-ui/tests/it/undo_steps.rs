@@ -3,6 +3,7 @@ use freya_testing::prelude::*;
 use sss_zine_document::RgbColor;
 use tempfile::TempDir;
 
+use super::color_history::{show_with_history, tab_to};
 use super::color_panel::{TEXT_COLOR, TEXT_COLOR_CODE, button_area, slider, square_at};
 use super::dragging::{drag, point};
 use super::drawing_menu::press;
@@ -205,6 +206,38 @@ fn each_color_of_the_history_is_a_step() {
     for expected in ["#ff0000", "#00ff00", "#ff0000", &first] {
         undo(&mut runner);
         assert_eq!(input(&runner, TEXT_COLOR_CODE).text, expected);
+    }
+}
+
+// パネルの欄に色を打ち、Tabで履歴の色まで移り、Enterで選ぶと、欄に打った色と、履歴の色は、別々の段になる。
+#[test]
+fn field_of_a_color_panel_left_with_tab_ends_its_step() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_history(&dir, &["#804020"]);
+    let code = |runner: &TestingRunner| input(runner, TEXT_COLOR_CODE).text;
+    let mut codes = vec![code(&runner)];
+    let swatch = button_area(&runner, TEXT_COLOR).center();
+    click(&mut runner, swatch);
+
+    for (name, text, fields_after) in [("HEX", "123456", 0), ("B", "7", 1)] {
+        super::color_panel::type_in_panel(&mut runner, name, text);
+        codes.push(code(&runner));
+        for _ in 0..fields_after {
+            runner.press_key(Key::Named(NamedKey::Tab));
+            settle(&mut runner);
+        }
+        tab_to(&mut runner, "スポイト");
+        tab_to(&mut runner, "履歴の色 #804020");
+        runner.press_key(Key::Named(NamedKey::Enter));
+        settle(&mut runner);
+        codes.push(code(&runner));
+    }
+    close_the_panel(&mut runner);
+
+    assert_eq!(codes[1..], ["#123456", "#804020", "#804007", "#804020"]);
+    while let Some(expected) = codes.pop() {
+        assert_eq!(code(&runner), expected, "{codes:?}");
+        undo(&mut runner);
     }
 }
 
