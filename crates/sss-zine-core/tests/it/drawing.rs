@@ -53,7 +53,7 @@ pub(super) fn argument(name: &str, value: Value) -> Argument {
     }
 }
 
-fn star_usage() -> UsageInfo {
+pub(super) fn star_usage() -> UsageInfo {
     UsageInfo {
         plugin_version: 2,
         fields: vec![
