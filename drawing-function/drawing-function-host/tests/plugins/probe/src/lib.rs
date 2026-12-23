@@ -125,6 +125,12 @@ fn fields() -> Vec<Field> {
     if cfg!(feature = "ranges") {
         return ranges();
     }
+    if cfg!(feature = "tight") {
+        return ranges()
+            .into_iter()
+            .filter(|field| !["same", "pi", "zero"].contains(&field.name.as_str()))
+            .collect();
+    }
     if cfg!(feature = "short") {
         return [("three", 3), ("six", 6), ("seven", 7)]
             .map(|(name, count)| choice(name, en(&name.to_uppercase()), &MODES[..count], MODES[0]))
@@ -175,7 +181,9 @@ fn ranges() -> Vec<Field> {
         float("half", 0.25, 2.0, 0.5),
         float("tiny", 0.001, 0.005, 0.002),
         float("same", 1.0, 1.0, 1.0),
-        float("huge", -1e9, 1e9, 0.0),
+        float("huge", -1e19, 1e19, 0.0),
+        float("pi", -std::f64::consts::PI, std::f64::consts::PI, 0.0),
+        float("zero", -0.1 * 3.0, 0.3, 0.0),
     ]
 }
 

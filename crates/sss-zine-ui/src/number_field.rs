@@ -17,7 +17,6 @@ const THUMB: f32 = 10.;
 const INSET: f32 = 10.;
 const BOX_BORDERS: f32 = 2.;
 const WINDOW_EDGE_GAP: f32 = 4.;
-const STEP_SLACK: f64 = 1e-9;
 const PAGES: f64 = 10.;
 const PLACES: usize = 9;
 
@@ -82,7 +81,7 @@ impl SliderRange {
             return self.max;
         }
         let value = self.min + index * self.step;
-        let tidy = format!("{value:.PLACES$}").parse::<f64>().unwrap_or(value);
+        let tidy = format!("{value:.PLACES$}").parse::<f64>().unwrap_or(value) + 0.;
         self.clamp(tidy)
     }
 
@@ -90,12 +89,23 @@ impl SliderRange {
         (value - self.min) / self.step
     }
 
+    fn tick_of(self, value: f64) -> Option<f64> {
+        let near = self.index_of(value).round();
+        (self.position(near) == value).then_some(near)
+    }
+
     fn after(self, value: f64, positions: f64) -> f64 {
-        self.position((self.index_of(value) + STEP_SLACK).floor() + positions)
+        let index = self
+            .tick_of(value)
+            .unwrap_or_else(|| self.index_of(value).floor());
+        self.position(index + positions)
     }
 
     fn before(self, value: f64, positions: f64) -> f64 {
-        self.position((self.index_of(value) - STEP_SLACK).ceil() - positions)
+        let index = self
+            .tick_of(value)
+            .unwrap_or_else(|| self.index_of(value).ceil());
+        self.position(index - positions)
     }
 
     fn page(self) -> f64 {

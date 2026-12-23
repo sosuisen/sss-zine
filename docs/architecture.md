@@ -100,6 +100,7 @@ sss-zine ──→ sss-zine-ui ──→ sss-zine-dispatcher ──→ sss-zine-
 | 保存のファイルは、zipである。中身は、コアが作り、読み解く。 | 008 |
 | オブジェクトの要素は、いつも自作の要素で包む。包む要素は、描くときだけ、不透明度と合成方法を指定したレイヤーを開く。100%で通常のときは、レイヤーを開かない。 | 017 |
 | 画面の言語（英語か日本語）は、コアが持つ。コアは画面の文字を持たない。UIは、`crates/sss-zine-ui/i18n/`の`en.ftl`と`ja.ftl`から文字を引く。macOSのメニューバーも、同じファイルから作る。 | 021 |
+| 台紙に書き込むイベントを足したら、取り消しの対象と、1回か続くかを決める。`state.md`の「取り消しとやり直し」の表にも足す。 | 023 |
 
 ## 1つの操作の流れ
 
@@ -241,5 +242,6 @@ UIを直すときに、知っておく。
 - [ADR 020: Color Without Opacity](adr/adr-020-color-without-opacity.md)
 - [ADR 021: English and Japanese User Interface](adr/adr-021-english-and-japanese.md)
 - [ADR 022: Own Text Layout and Direct Skia Drawing](adr/adr-022-own-text-layout-and-direct-skia-drawing.md)
+- [ADR 023: Undo by Sheet Snapshots](adr/adr-023-undo-by-sheet-snapshots.md)
 - [状態とイベント](state.md)
 - [ストーリーマップ](storymap.md)

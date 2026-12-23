@@ -474,7 +474,7 @@ fn float_option_sliders_reach_both_ends_and_step_from_the_minimum() {
 
     assert_eq!(
         opened_option(&mut runner, "HUGE"),
-        Some((0., -1e9, 500., 1.))
+        Some((0., -1e19, 500., 1.))
     );
     press_slider_end(&mut runner, "HUGE", true);
     assert_eq!(input(&runner, "HUGE").text, "500");
@@ -513,7 +513,7 @@ fn moves_within_one_tick_send_the_value_only_once() {
 
 const APP_SETTINGS: &str = "アプリの設定";
 
-// 不透明度と角度のスライダーのつまみを押したまま、アプリの設定のダイアログが出て、ボタンを離すと、スライダーは閉じていて、フォーカスはスライダーに戻らない。ダイアログを閉じても、スライダーは閉じたままである。
+// 不透明度と角度のスライダーのつまみを押したまま、アプリの設定のダイアログが出ると、ボタンを離す前にスライダーは閉じる。ボタンを離すと、スライダーは閉じていて、フォーカスはスライダーに戻らない。ダイアログを閉じても、スライダーは閉じたままである。
 #[test]
 fn look_slider_held_while_a_modal_dialog_comes_up_stays_closed() {
     for name in [OPACITY, ANGLE] {
@@ -532,6 +532,8 @@ fn look_slider_held_while_a_modal_dialog_comes_up_stays_closed() {
         wait_until(&mut runner, "the app settings shown", |runner| {
             label_area(runner, |text| text == APP_SETTINGS).is_some()
         });
+        settle(&mut runner);
+        assert_eq!(slider_values(&runner, name), None, "{name}");
         mouse(&mut runner, MouseEventName::MouseUp, strip.center());
         settle(&mut runner);
 
@@ -712,4 +714,76 @@ fn keys_past_the_left_end_send_nothing() {
     settle(&mut runner);
 
     assert_eq!(settings_written(&dir), written);
+}
+
+const TIGHT: &[u8] =
+    include_bytes!("../../../../drawing-function/drawing-function-host/tests/plugins/tight.wasm");
+
+// 描画オプションの本文が234pxの高さでちょうど収まるとき、入力欄の右の端を押すとその入力欄に書け、▼を押すとスライダーが開く。234pxは、ScrollViewが100%をf32で計算すると、わずかに小さくなる高さである。
+#[test]
+fn the_right_end_of_option_rows_takes_a_click_at_an_exact_fit() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_plugin_in_a_tall_window(&dir, TIGHT);
+    reveal(&mut runner, "TEN");
+    let area = input(&runner, "TEN").area;
+
+    click(&mut runner, (area.right() - 2., area.center().1));
+    runner.write_text("7");
+    runner.sync_and_update();
+
+    assert!(
+        input(&runner, "TEN").text.ends_with('7'),
+        "{}",
+        input(&runner, "TEN").text
+    );
+    open_slider(&mut runner, "TEN");
+    assert!(slider_values(&runner, "TEN").is_some());
+}
+
+// -πからπまでの欄のスライダーで、→を押すたびに値が変わり、←で左の端まで戻る。Endでπに、Homeで-πにちょうど届く。
+#[test]
+fn arrow_keys_keep_moving_over_a_minimum_with_many_decimals() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = ranges(&dir);
+    reveal(&mut runner, "PI");
+    open_slider(&mut runner, "PI");
+    key_on_slider(&mut runner, NamedKey::Home);
+    let left = input(&runner, "PI").text;
+    assert_eq!(left, "-3.141592653589793");
+
+    let mut texts = vec![left.clone()];
+    for key in [NamedKey::ArrowRight; 4]
+        .into_iter()
+        .chain([NamedKey::ArrowLeft; 4])
+    {
+        key_on_slider(&mut runner, key);
+        let text = input(&runner, "PI").text;
+        assert_ne!(Some(&text), texts.last(), "{texts:?}");
+        texts.push(text);
+    }
+    assert_eq!(texts.last(), Some(&left), "{texts:?}");
+
+    key_on_slider(&mut runner, NamedKey::End);
+    assert_eq!(input(&runner, "PI").text, "3.141592653589793");
+    for _ in 0..3 {
+        let before = input(&runner, "PI").text;
+        key_on_slider(&mut runner, NamedKey::ArrowLeft);
+        assert_ne!(input(&runner, "PI").text, before);
+    }
+}
+
+// 最小値が-0.30000000000000004で最大値が0.3の欄のスライダーで、真ん中の目盛りは0と示され、-0とは示されない。
+#[test]
+fn the_middle_tick_around_zero_shows_no_minus_sign() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = ranges(&dir);
+    reveal(&mut runner, "ZERO");
+    open_slider(&mut runner, "ZERO");
+    key_on_slider(&mut runner, NamedKey::Home);
+
+    for _ in 0..5 {
+        key_on_slider(&mut runner, NamedKey::PageUp);
+    }
+
+    assert_eq!(input(&runner, "ZERO").text, "0");
 }

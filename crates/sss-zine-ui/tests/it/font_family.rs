@@ -1557,3 +1557,174 @@ fn font_list_closed_right_after_a_wheel_turn_opens_on_the_current_font_and_scrol
     let moved = first_row_inside(&runner, list).expect("no row inside the list");
     assert_ne!(moved.name, DEFAULT_FONT);
 }
+
+fn font_list_with_the_thumb_dragged(dir: &Path) -> (TestingRunner, Area) {
+    let mut runner = show_sheet_with_fonts_in(dir, (1024., 768.), thirty_fonts());
+    add_sample_text(&mut runner);
+    open_menu(&mut runner);
+    settle(&mut runner);
+    let list = box_area(&runner);
+    let before = first_row_inside(&runner, list).expect("no row inside the list");
+    let from = (f64::from(list.right() - 5.), f64::from(list.top + 6.));
+    let to = (from.0, from.1 + 100.);
+    runner.move_cursor(from);
+    runner.press_cursor(from);
+    runner.move_cursor(to);
+    runner.release_cursor(to);
+    settle(&mut runner);
+    let after = first_row_inside(&runner, list).expect("no row inside the list");
+    assert_ne!(after.name, before.name);
+    (runner, list)
+}
+
+fn visible_rows(runner: &TestingRunner, list: Area) -> Vec<Row> {
+    let mut rows: Vec<Row> = rows(runner)
+        .into_iter()
+        .filter(|row| contains(list, row.area))
+        .collect();
+    rows.sort_by(|a, b| a.area.top.total_cmp(&b.area.top));
+    rows
+}
+
+// スクロールバーの出ているフォントの一覧で、スクロールバーのつまみをドラッグして離したあと、ポインターを行に乗せると、その行が青く塗られる。
+#[test]
+fn row_under_the_pointer_is_filled_after_the_scrollbar_thumb_is_dragged() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, list) = font_list_with_the_thumb_dragged(dir.path());
+    let row = visible_rows(&runner, list).remove(2);
+
+    let (x, y) = row.area.center();
+    runner.move_cursor((f64::from(x), f64::from(y)));
+    settle(&mut runner);
+
+    assert_eq!(keyboard::filled_rows(&mut runner), [row.name]);
+}
+
+// スクロールバーの出ているフォントの一覧で、スクロールバーのつまみをドラッグして離し、ポインターを少し動かしたあと、↓を押すと、先頭の「既定のフォント」の行にフォーカスが移り、その行が一覧の中に見える。
+#[test]
+fn arrow_down_moves_to_the_first_row_after_the_scrollbar_thumb_is_dragged() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, list) = font_list_with_the_thumb_dragged(dir.path());
+    let at = (
+        f64::from(list.right() - 5.),
+        f64::from(list.center().1 + 20.),
+    );
+    runner.move_cursor(at);
+    settle(&mut runner);
+
+    press_down(&mut runner, 1);
+    settle(&mut runner);
+
+    assert!(keyboard::is_focused_on(
+        &mut runner,
+        AccessibilityRole::ListBoxOption,
+        DEFAULT_FONT
+    ));
+    assert!(
+        rows(&runner)
+            .iter()
+            .any(|row| row.name == DEFAULT_FONT && contains(list, row.area))
+    );
+}
+
+// スクロールバーの出ているフォントの一覧で、スクロールバーのつまみをドラッグして離したあと、ポインターをメニューへ動かして押すと、一覧が閉じる。
+#[test]
+fn pressing_the_menu_after_the_scrollbar_thumb_is_dragged_closes_the_list() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, _) = font_list_with_the_thumb_dragged(dir.path());
+    let (x, y) = menu(&runner).area.center();
+    runner.move_cursor((f64::from(x), f64::from(y)));
+    settle(&mut runner);
+
+    open_menu(&mut runner);
+    settle(&mut runner);
+
+    assert!(!is_list_open(&runner));
+}
+
+// スクロールバーの出ているフォントの一覧で、つまみの見える部分の左の、透明な所（一覧の右の端から15px）を押して、一覧の下の外までドラッグして離し、マウスを動かしても、一覧は開いたままで、↓を押すと「既定のフォント」の行に移る。
+#[test]
+fn thumb_dragged_from_its_clear_left_edge_leaves_the_list_open_and_the_keys_working() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet_with_fonts_in(dir.path(), (1024., 768.), thirty_fonts());
+    add_sample_text(&mut runner);
+    open_menu(&mut runner);
+    settle(&mut runner);
+    let list = box_area(&runner);
+    let from = (f64::from(list.right() - 15.), f64::from(list.top + 6.));
+    let below = (from.0, f64::from(list.bottom() + 40.));
+    runner.move_cursor(from);
+    settle(&mut runner);
+    runner.press_cursor(from);
+    runner.move_cursor(below);
+    runner.release_cursor(below);
+    settle(&mut runner);
+
+    runner.move_cursor((below.0, below.1 + 10.));
+    settle(&mut runner);
+    assert!(is_list_open(&runner));
+    press_down(&mut runner, 1);
+    settle(&mut runner);
+
+    assert!(keyboard::is_focused_on(
+        &mut runner,
+        AccessibilityRole::ListBoxOption,
+        DEFAULT_FONT
+    ));
+}
+
+// フォントの一覧の「another Sans」の行でマウスのボタンを押したまま、「Mono Sample」の行へ動かし、一覧の外へ出てから離すと、一覧は開いたままで、フォントは変わらず、「Mono Sample」の行が青く塗られている。
+#[test]
+fn row_held_and_moved_off_the_list_chooses_nothing_and_keeps_a_row_filled() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    open_menu(&mut runner);
+    settle(&mut runner);
+    let list = box_area(&runner);
+    let at = |runner: &TestingRunner, name: &str| {
+        let (x, y) = row_area(runner, name).center();
+        (f64::from(x), f64::from(y))
+    };
+    let pressed = at(&runner, "another Sans");
+    runner.move_cursor(pressed);
+    settle(&mut runner);
+    runner.press_cursor(pressed);
+    settle(&mut runner);
+    let next = at(&runner, "Mono Sample");
+    runner.move_cursor(next);
+    settle(&mut runner);
+    let outside = (f64::from(list.left - 40.), next.1);
+    runner.move_cursor(outside);
+    settle(&mut runner);
+
+    runner.release_cursor(outside);
+    settle(&mut runner);
+
+    assert!(is_list_open(&runner));
+    assert_eq!(menu(&runner).shown, DEFAULT_FONT);
+    assert_eq!(keyboard::filled_rows(&mut runner), ["Mono Sample"]);
+}
+
+// スクロールバーの出ているフォントの一覧で、スクロールバーの溝（つまみでない所）を押して離しても、一覧は送られず、今のフォントの行が青く塗られたままで、↓を押すと次の行に移る。
+#[test]
+fn pressing_the_scrollbar_track_keeps_the_focused_row() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet_with_fonts_in(dir.path(), (1024., 768.), thirty_fonts());
+    add_sample_text(&mut runner);
+    open_menu(&mut runner);
+    settle(&mut runner);
+    let list = box_area(&runner);
+    let at = (f64::from(list.right() - 5.), f64::from(list.bottom() - 10.));
+    runner.move_cursor(at);
+    settle(&mut runner);
+
+    runner.press_cursor(at);
+    runner.release_cursor(at);
+    settle(&mut runner);
+
+    assert!(is_list_open(&runner));
+    assert_eq!(keyboard::filled_rows(&mut runner), [DEFAULT_FONT]);
+    press_down(&mut runner, 1);
+    assert_eq!(keyboard::filled_rows(&mut runner), ["Sample 01"]);
+}

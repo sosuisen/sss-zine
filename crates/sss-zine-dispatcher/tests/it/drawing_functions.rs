@@ -97,3 +97,39 @@ fn changing_a_value_of_the_selected_drawing_draws_it_again() {
     let svg = drawing.svg().unwrap();
     assert_eq!(svg.matches(['M', 'L']).count(), 14, "{svg}");
 }
+
+// 描画オブジェクトの値を変えて取り消すと、前の引数とSVGに戻り、インフラがプラグインの`usage`を呼んで、描画関数のパネルができる。
+#[test]
+fn undo_gives_the_drawing_and_its_panel_back() {
+    let dir = TempDir::new().unwrap();
+    fs::create_dir_all(dir.path().join("drawing-functions")).unwrap();
+    fs::write(dir.path().join("drawing-functions/star.wasm"), PROBE).unwrap();
+    let dispatcher = Dispatcher::new(Infra::new(dir.path()));
+    let mut store = dispatcher.start();
+    dispatcher.dispatch(
+        &mut store,
+        Event::SheetSizeChosen(SheetSize::new(800, 600).unwrap()),
+    );
+    dispatcher.dispatch(
+        &mut store,
+        Event::DrawingFunctionChosen {
+            plugin: "star.wasm".to_owned(),
+            random: 7,
+        },
+    );
+    let sheet = store.model().sheet().unwrap().clone();
+    let panel = store.model().drawing_panel().cloned();
+    dispatcher.dispatch_to_drawing(
+        &mut store,
+        DrawingSelectedEvent::ValueChanged {
+            name: "points".to_owned(),
+            value: Value::Integer(7),
+        },
+    );
+    assert_ne!(store.model().sheet(), Some(&sheet));
+
+    dispatcher.dispatch(&mut store, Event::UndoPressed { random: 9 });
+
+    assert_eq!(store.model().sheet(), Some(&sheet));
+    assert_eq!(store.model().drawing_panel().cloned(), panel);
+}

@@ -53,7 +53,7 @@ pub(super) fn argument(name: &str, value: Value) -> Argument {
     }
 }
 
-fn star_usage() -> UsageInfo {
+pub(super) fn star_usage() -> UsageInfo {
     UsageInfo {
         plugin_version: 2,
         fields: vec![
@@ -641,6 +641,20 @@ fn two_seeds_without_a_default_get_the_same_random_number() {
         arguments,
         &[argument("a", Value::Seed(7)), argument("b", Value::Seed(7))]
     );
+}
+
+// 画像やテキストオブジェクトのIDを持つ`DrawingClicked`は、何もしない。選択は変わらず、エフェクトも返らない。
+#[test]
+fn drawing_clicked_with_the_id_of_another_object_does_nothing() {
+    let mut model = model_with_functions();
+    model.handle(Event::AddTextPressed);
+    let text = model.sheet().unwrap().objects()[0].id();
+    model.handle(Event::AddTextPressed);
+    let selection = model.selection();
+
+    assert_eq!(click_drawing(&mut model, text, 9), []);
+
+    assert_eq!(model.selection(), selection);
 }
 
 // 描画オブジェクトのIDを持つ`ObjectClicked`は、契約の違反である。描画オブジェクトの選択には、乱数を持つ`DrawingClicked`を使う。

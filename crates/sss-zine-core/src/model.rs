@@ -1,9 +1,14 @@
 mod drawings;
+mod history;
+mod writing;
 
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
 pub use drawings::SelectedDrawing;
+
+use history::{History, Step};
+use writing::Writing;
 
 use crate::{
     AddDrawingFailure, BackgroundImageChoice, DrawingFunction, DrawingPanel, Effect, Event,
@@ -105,10 +110,13 @@ pub struct Model {
     pending_background_image: Option<BackgroundImage>,
     has_background_image_failed: bool,
     pending_call: Option<PendingCall>,
+    dropped_usages: usize,
+    dropped_draws: usize,
     drawing_functions: Vec<DrawingFunction>,
     add_drawing_failure: Option<AddDrawingFailure>,
     drawing_panel: Option<DrawingPanel>,
     has_drawing_functions_folder_failed: bool,
+    history: History,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -177,10 +185,13 @@ impl Model {
             pending_background_image: None,
             has_background_image_failed: false,
             pending_call: None,
+            dropped_usages: 0,
+            dropped_draws: 0,
             drawing_functions: Vec::new(),
             add_drawing_failure: None,
             drawing_panel: None,
             has_drawing_functions_folder_failed: false,
+            history: History::default(),
         }
     }
 
@@ -534,12 +545,26 @@ impl Model {
         self.has_background_image_failed
     }
 
+    /// Returns whether [`Event::UndoPressed`] changes anything now.
+    pub fn can_undo(&self) -> bool {
+        self.history.can_undo(self.sheet.as_ref())
+    }
+
+    /// Returns whether [`Event::RedoPressed`] changes anything now.
+    pub fn can_redo(&self) -> bool {
+        self.history.can_redo()
+    }
+
     /// Handles an event, and returns what the outside must do next.
     ///
     /// # Panics
     ///
     /// Panics when the event breaks its contract.
     pub fn handle(&mut self, event: Event) -> Vec<Effect> {
+        self.record(self.writing_of(&event), |model| model.apply(event))
+    }
+
+    fn apply(&mut self, event: Event) -> Vec<Effect> {
         match event {
             Event::Started { os_language } => return self.start(os_language.as_deref()),
             Event::DrawingFunctionsRead(functions) => self.drawing_functions = functions,
@@ -625,8 +650,68 @@ impl Model {
             Event::ViewResized { width, height } => self.view_resized(width, height),
             Event::Zoomed { zoom, anchor } => self.zoom(zoom, anchor),
             Event::Scrolled { dx, dy } => self.scroll(dx, dy),
+            Event::StepEnded => self.history.cut(self.sheet.as_ref()),
+            Event::UndoPressed { random } => return self.travel(History::undo, random),
+            Event::RedoPressed { random } => return self.travel(History::redo, random),
         }
         Vec::new()
+    }
+
+    fn record<T>(&mut self, writing: Writing, write: impl FnOnce(&mut Self) -> T) -> T {
+        let selection = self.selection;
+        let before = if self.history.needs_step(writing, self.sheet.as_ref()) {
+            self.step()
+        } else {
+            None
+        };
+        let unwritten = if cfg!(debug_assertions) && writing == Writing::Nothing {
+            self.sheet.clone()
+        } else {
+            None
+        };
+        let returned = write(self);
+        debug_assert!(
+            unwritten.is_none() || unwritten == self.sheet,
+            "contract: an event classified as not writing must leave the sheet as it is"
+        );
+        if let Some(before) = before
+            && self.sheet.as_ref() != Some(&before.sheet)
+        {
+            self.history.push(before);
+        }
+        if writing == Writing::Answer {
+            self.history.answered(self.sheet.as_ref());
+        }
+        if self.selection != selection {
+            self.history.cut(self.sheet.as_ref());
+        }
+        returned
+    }
+
+    fn step(&self) -> Option<Step> {
+        Some(Step {
+            sheet: self.sheet.clone()?,
+            selection: self.selection,
+            is_text_caret_hidden: self.is_text_caret_hidden,
+        })
+    }
+
+    fn travel(&mut self, go: fn(&mut History, Step) -> Option<Step>, random: u32) -> Vec<Effect> {
+        self.history.cut(self.sheet.as_ref());
+        let Some(step) = self.step().and_then(|now| go(&mut self.history, now)) else {
+            return Vec::new();
+        };
+        self.sheet = Some(step.sheet);
+        self.select(step.selection);
+        self.is_text_caret_hidden = step.is_text_caret_hidden;
+        self.drop_pending_call();
+        self.artist_acted();
+        match step.selection {
+            Selection::DrawingSelected(id) => self.make_drawing_panel(id, random),
+            Selection::NoSelection | Selection::ImageSelected(_) | Selection::TextSelected(_) => {
+                Vec::new()
+            }
+        }
     }
 
     fn artist_acted(&mut self) {
@@ -857,6 +942,7 @@ impl Model {
                 self.missing_fonts = self.missing_fonts_of(&sheet);
                 self.file_path = Some(path);
                 self.saved_sheet = Some(sheet.clone());
+                self.history = History::default();
                 self.pending_save = None;
                 self.pending_leave = None;
                 self.sheet = Some(sheet);
@@ -1012,6 +1098,7 @@ impl Model {
         self.pending_background_image = None;
         self.chosen_view = None;
         self.missing_fonts.clear();
+        self.history = History::default();
         self.select(Selection::NoSelection);
         self.create_sheet(size)
     }
@@ -1165,6 +1252,7 @@ impl Model {
             .sheet
             .clone()
             .expect("contract: a save file is written only after the sheet is made");
+        self.history.cut(Some(&sheet));
         self.pending_save = Some((path.clone(), sheet.clone()));
         vec![Effect::Screen(ScreenEffect::DrawThumbnail { sheet, path })]
     }
@@ -1483,6 +1571,13 @@ impl SelectedObject<'_> {
     /// Panics when the selected object is not on the sheet.
     /// The model does not let this happen.
     pub fn handle(&mut self, event: SelectedEvent) {
+        let id = self.id;
+        self.model.record(event.writing(id), |model| {
+            SelectedObject { model, id }.apply(event);
+        });
+    }
+
+    fn apply(&mut self, event: SelectedEvent) {
         match event {
             SelectedEvent::Dragged { x, y } => {
                 self.object_mut().drag_to(x, y);
@@ -1569,6 +1664,13 @@ impl SelectedImage<'_> {
     /// Panics when the selected image is not on the sheet.
     /// The model does not let this happen.
     pub fn handle(&mut self, event: ImageSelectedEvent) {
+        let id = self.id;
+        self.model.record(event.writing(id), |model| {
+            SelectedImage { model, id }.apply(event);
+        });
+    }
+
+    fn apply(&mut self, event: ImageSelectedEvent) {
         match event {
             ImageSelectedEvent::Resized {
                 handle,
@@ -1611,7 +1713,7 @@ impl SelectedImage<'_> {
                     model: self.model,
                     id,
                 }
-                .handle(size);
+                .apply(size);
                 return;
             }
         }
@@ -1653,6 +1755,13 @@ impl SelectedText<'_> {
     /// Panics when the selected text is not on the sheet.
     /// The model does not let this happen.
     pub fn handle(&mut self, event: TextSelectedEvent) -> Vec<Effect> {
+        let id = self.id;
+        self.model.record(event.writing(id), |model| {
+            SelectedText { model, id }.apply(event)
+        })
+    }
+
+    fn apply(&mut self, event: TextSelectedEvent) -> Vec<Effect> {
         match event {
             TextSelectedEvent::Pressed => self.model.is_text_caret_hidden = false,
             TextSelectedEvent::TextChanged(text) => {
