@@ -31,9 +31,7 @@ pub(crate) struct SheetSettingsDialog {
 impl Component for SheetSettingsDialog {
     fn render(&self) -> impl IntoElement {
         let shown = self.shown;
-        let store = self.store;
-        let dispatcher = self.dispatcher;
-        let dialogs = self.dialogs;
+        let (store, dispatcher, dialogs) = (self.store, self.dispatcher, self.dialogs);
         let model = self.store.peek();
         let sheet = model
             .model()
@@ -73,9 +71,10 @@ impl Component for SheetSettingsDialog {
 
         let parsed_code = RgbColor::parse(&code.read());
         let step_end = StepEnd::new(store, dispatcher);
+        let ended_with = use_state(move || current);
         let apply_code = move || {
             apply_color_code(store, dispatcher, dialogs, code, background);
-            step_end.send_after_a_field();
+            end_the_step_of_a_new_color(ended_with, background, step_end);
         };
         let apply_typed = move |chosen| apply_color(store, dispatcher, dialogs, background, chosen);
         let code_focus = use_a11y();
@@ -194,6 +193,17 @@ fn apply_color_code(
     if let Ok(chosen) = parse_code(code) {
         code.set(chosen.to_hex());
         apply_color(store, dispatcher, dialogs, background, chosen);
+    }
+}
+
+fn end_the_step_of_a_new_color(
+    mut ended_with: State<Color>,
+    background: State<Color>,
+    step_end: StepEnd,
+) {
+    if *ended_with.peek() != *background.peek() {
+        ended_with.set(*background.peek());
+        step_end.send();
     }
 }
 

@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 pub use drawings::SelectedDrawing;
 
 use history::{History, Step};
-use writing::{Run, Writing};
+use writing::Writing;
 
 use crate::{
     AddDrawingFailure, BackgroundImageChoice, DrawingFunction, DrawingPanel, Effect, Event,
@@ -548,14 +548,6 @@ impl Model {
     /// Returns whether [`Event::UndoPressed`] changes anything now.
     pub fn can_undo(&self) -> bool {
         self.history.can_undo(self.sheet.as_ref())
-    }
-
-    /// Returns whether the newest step of the undo history is the typing in the selected text
-    /// object, and the next typed characters go into the same step.
-    ///
-    /// It is false before the first typed characters.
-    pub fn is_typing_step_open(&self) -> bool {
-        matches!(self.selection, Selection::TextSelected(id) if self.history.is_open(Run::typing_in(id)))
     }
 
     /// Returns whether [`Event::RedoPressed`] changes anything now.

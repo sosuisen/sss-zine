@@ -155,6 +155,7 @@ pub(crate) struct NumberField {
     pub(crate) range: SliderRange,
     pub(crate) value: f64,
     pub(crate) on_slide: EventHandler<f64>,
+    pub(crate) on_step_ended: EventHandler<()>,
     pub(crate) release: Release,
     pub(crate) enabled: bool,
     pub(crate) is_blocked: bool,
@@ -164,6 +165,24 @@ impl Component for NumberField {
     fn render(&self) -> impl IntoElement {
         let button = use_a11y();
         let dropdown = use_dropdown(button, 1, self.release, self.is_blocked || !self.enabled);
+        let mut has_slid = use_state(|| false);
+        let (slid, step_ended) = (self.on_slide.clone(), self.on_step_ended.clone());
+        let on_slide = EventHandler::new(move |value| {
+            has_slid.set(true);
+            slid.call(value);
+        });
+        let on_release = EventHandler::new(move |()| {
+            if *has_slid.peek() {
+                has_slid.set(false);
+                step_ended.call(());
+            }
+        });
+        let on_close = on_release.clone();
+        use_side_effect_with_deps(&dropdown.is_open(), move |is_open| {
+            if !*is_open {
+                on_close.call(());
+            }
+        });
         let mut row = use_state(|| Row {
             left: 0.,
             top: 0.,
@@ -228,7 +247,8 @@ impl Component for NumberField {
                                     name: self.name.clone(),
                                     range: self.range,
                                     value: self.value,
-                                    on_slide: self.on_slide.clone(),
+                                    on_slide,
+                                    on_release,
                                 }))
                                 .a11y_role(AccessibilityRole::Pane),
                         ),
@@ -244,6 +264,7 @@ struct SliderStrip {
     range: SliderRange,
     value: f64,
     on_slide: EventHandler<f64>,
+    on_release: EventHandler<()>,
 }
 
 impl Component for SliderStrip {
@@ -274,6 +295,7 @@ impl Component for SliderStrip {
         };
         let keyed = self.on_slide.clone();
         let on_slide = self.on_slide.clone();
+        let on_release = self.on_release.clone();
         let mut slide_to = move |x: f64, always: bool| {
             let area = *area.peek();
             let length = area.width() - 2. * INSET;
@@ -322,7 +344,12 @@ impl Component for SliderStrip {
                         slide_to(event.global_location().x, false);
                     }
                 })
-                .on_global_pointer_up(move |_| dragging.set_if_modified(false))
+                .on_global_pointer_up(move |_| {
+                    if *dragging.peek() {
+                        dragging.set(false);
+                        on_release.call(());
+                    }
+                })
                 .child(bar(0., at, colors.active))
                 .child(bar(at, length - at, colors.border))
                 .child(thumb),

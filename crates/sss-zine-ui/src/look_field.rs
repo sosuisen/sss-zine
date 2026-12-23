@@ -119,7 +119,7 @@ impl Component for LookField {
             .as_ref()
             .map(|(_, shown, _)| shown.clone())
             .unwrap_or_default();
-        let mut field = use_shown_text(shown, self.focus);
+        let mut field = use_shown_text(shown.clone(), self.focus);
         let is_selected = self.selected.is_some();
         let (mut store, dispatcher) = (self.store, self.dispatcher);
         let (value, focus) = (self.value, self.focus);
@@ -128,24 +128,17 @@ impl Component for LookField {
         let slid = self.selected.as_ref().map_or(0, |(_, _, slid)| *slid);
         let is_focused = use_focus(focus)().is_focused();
         let step_end = StepEnd::new(store, dispatcher);
-        let mut was_focused = use_state(|| false);
         use_side_effect_with_deps(&is_focused, move |is_focused| {
-            if *is_focused {
-                was_focused.set(true);
-                return;
-            }
-            let typed = take_typed(typed, store);
-            let has_ended = typed.is_some() || *was_focused.peek();
-            was_focused.set_if_modified(false);
-            if let Some(event) = typed.and_then(|text| value.event(&text))
-                && let Some(mut selected) = dispatcher.peek().selected(&mut store.write())
+            if !*is_focused
+                && let Some(event) = take_typed(typed, store).and_then(|text| value.event(&text))
             {
-                selected.dispatch(event);
-            }
-            if has_ended {
-                step_end.send_after_a_field();
+                if let Some(mut selected) = dispatcher.peek().selected(&mut store.write()) {
+                    selected.dispatch(event);
+                }
+                step_end.send();
             }
         });
+        step_end.use_on_blur([focus], shown);
         let width = use_state(|| 0.);
         let samples = value
             .widest_samples()
@@ -192,6 +185,7 @@ impl Component for LookField {
             }),
             release: Release::Unfocus,
             enabled: is_selected,
+            on_step_ended: step_end.handler(),
             is_blocked: self.is_modal,
         };
 

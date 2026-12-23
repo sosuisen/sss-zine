@@ -43,15 +43,6 @@ enum Kind {
     DrawingValue,
 }
 
-impl Run {
-    pub(super) fn typing_in(id: ObjectId) -> Self {
-        Self {
-            kind: Kind::Characters,
-            target: Target::Object(id),
-        }
-    }
-}
-
 fn continuing(kind: Kind, id: ObjectId) -> Writing {
     Writing::Continuing(Run {
         kind,
@@ -164,7 +155,7 @@ impl TextSelectedEvent {
     pub(super) fn writing(&self, id: ObjectId) -> Writing {
         match self {
             Self::Pressed => Writing::Nothing,
-            Self::TextChanged(_) => Writing::Continuing(Run::typing_in(id)),
+            Self::TextChanged(_) => continuing(Kind::Characters, id),
             Self::Resized { .. } => continuing(Kind::Resize, id),
             Self::FontSizeChanged(_) => continuing(Kind::FontSize, id),
             Self::ColorChanged(_) => continuing(Kind::TextColor, id),

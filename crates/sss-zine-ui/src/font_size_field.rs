@@ -40,7 +40,8 @@ impl Component for FontSizeField {
             dispatcher: self.dispatcher,
         };
         let focus = self.focus;
-        StepEnd::new(self.store, self.dispatcher).use_on_blur([focus]);
+        let step_end = StepEnd::new(self.store, self.dispatcher);
+        step_end.use_on_blur([focus], font_size);
         let send_size = move |text: &str| {
             if let Ok(size) = FontSize::parse(text) {
                 target.send(TextSelectedEvent::FontSizeChanged(size));
@@ -75,6 +76,7 @@ impl Component for FontSizeField {
                 on_slide: EventHandler::new(on_slide),
                 release: Release::Unfocus,
                 enabled: true,
+                on_step_ended: step_end.handler(),
                 is_blocked: self.is_modal,
             })
             .child(label().text("px"))

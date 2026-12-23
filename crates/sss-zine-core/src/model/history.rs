@@ -29,10 +29,6 @@ impl History {
         self.undo.len() > usize::from(self.is_run_back_at_its_start(sheet))
     }
 
-    pub(super) fn is_open(&self, run: Run) -> bool {
-        self.run == Some(run) && self.has_step
-    }
-
     pub(super) fn can_redo(&self) -> bool {
         !self.redo.is_empty()
     }

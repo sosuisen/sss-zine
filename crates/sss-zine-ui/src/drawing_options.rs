@@ -166,7 +166,9 @@ impl Component for FieldInput {
     fn render(&self) -> impl IntoElement {
         let focus = use_a11y();
         let mut text = use_shown_text(shown(&self.value), focus);
-        self.target.step_end().use_on_blur([focus]);
+        self.target
+            .step_end()
+            .use_on_blur([focus], self.value.clone());
         let sender = self.sender();
         let field_type = self.field.field_type.clone();
         let typed_sender = sender.clone();
@@ -416,6 +418,7 @@ fn number_input(
         _ => range.min,
     };
     let field_type = field_type.clone();
+    let step_end = sender.target.step_end();
     NumberField {
         input,
         name: name.to_owned(),
@@ -428,6 +431,7 @@ fn number_input(
         }),
         release: Release::Unfocus,
         enabled: true,
+        on_step_ended: step_end.handler(),
         is_blocked: is_modal,
     }
     .into_element()

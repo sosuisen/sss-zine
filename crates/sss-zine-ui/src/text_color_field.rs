@@ -38,7 +38,7 @@ impl Component for TextColorField {
         };
         let focus = self.focus;
         let step_end = StepEnd::new(self.store, self.dispatcher);
-        step_end.use_on_blur([focus]);
+        step_end.use_on_blur([focus], color);
 
         rect()
             .horizontal()

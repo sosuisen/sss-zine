@@ -12,6 +12,10 @@ use super::font_size::{field_text, replace_field_text};
 use super::format_dialog::{TITLE, open_settings, press_choice, show_with_text};
 use super::format_shadow::input as shadow_input;
 use super::format_spacing::{focus, input, replace};
+use super::number_sliders::{
+    expanded, key_on_slider, open_slider, place_on_slider, press_slider_at, press_slider_end,
+    slider_values,
+};
 use super::object_opacity::{Kind, file_with_look, opened};
 use super::saving::FakeDialog;
 use super::selection::click_item;
@@ -20,7 +24,7 @@ use super::sheet_size_dialog::{color_code_field, group_area, type_color_code};
 use super::sheet_view::{label_area, painted_color, press_label, sheet_area};
 use super::text::{click, text_areas};
 use super::typing::{shown_texts, type_characters};
-use super::undo_keys::undo;
+use super::undo_keys::{redo, undo};
 use super::waiting::settle;
 
 fn commit(runner: &mut TestingRunner, name: &str, text: &str) {
@@ -142,6 +146,128 @@ fn click_code_field(runner: &mut TestingRunner) {
     let field = color_code_field(runner).center;
     runner.click_cursor(field);
     settle(runner);
+}
+
+fn check_steps_of_a_slider(runner: &mut TestingRunner, name: &str) {
+    let first = input(runner, name).text;
+    open_slider(runner, name);
+    press_slider_at(runner, name, 0.3);
+    let second = input(runner, name).text;
+    press_slider_at(runner, name, 0.7);
+    let third = input(runner, name).text;
+    assert!(first != second && second != third, "{name}");
+    open_slider(runner, name);
+
+    undo(runner);
+    assert_eq!(input(runner, name).text, second, "{name}");
+    undo(runner);
+    assert_eq!(input(runner, name).text, first, "{name}");
+}
+
+// 数の欄のスライダーを押すたびに、取り消しの1回になる。書式のダイアログ、ツールバー、描画オプションのどの欄でも、同じである。
+#[test]
+fn each_press_on_a_slider_is_a_step() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    press_choice(&mut runner, "影");
+    for name in [
+        "フォントサイズ",
+        "文字の間隔",
+        "行の高さ",
+        "影の横のずれ",
+        "影の縦のずれ",
+        "影のぼかし",
+        "不透明度",
+        "角度",
+    ] {
+        check_steps_of_a_slider(&mut runner, name);
+    }
+
+    let mut runner = with_drawing(&dir);
+    reveal(&mut runner, "POINTS");
+    check_steps_of_a_slider(&mut runner, "POINTS");
+}
+
+// 不透明度のスライダーのつまみを2回ドラッグすると、2回で戻る。1回のドラッグで何度値が変わっても、取り消しの1回である。
+#[test]
+fn each_drag_of_a_slider_is_a_step() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = image_selected(&dir);
+    let name = "不透明度";
+    open_slider(&mut runner, name);
+    let mut values = vec![input(&runner, name).text];
+    for shares in [[0.9, 0.7, 0.5], [0.5, 0.3, 0.2]] {
+        let place = |runner: &TestingRunner, share| point(place_on_slider(runner, name, share));
+        let start = place(&runner, shares[0]);
+        runner.press_cursor(start);
+        for share in shares {
+            let to = place(&runner, share);
+            runner.move_cursor(to);
+            settle(&mut runner);
+        }
+        let end = place(&runner, shares[2]);
+        runner.release_cursor(end);
+        settle(&mut runner);
+        values.push(input(&runner, name).text);
+    }
+    open_slider(&mut runner, name);
+
+    while let Some(expected) = values.pop() {
+        assert_eq!(input(&runner, name).text, expected);
+        undo(&mut runner);
+    }
+}
+
+// スライダーを開いてから閉じるまでにキーで動かした分が、取り消しの1回になる。Enter、Tab、Escのどれで閉じても、外を押して閉じても、同じである。
+#[test]
+fn keys_on_a_slider_are_one_step_until_it_closes() {
+    type Close = fn(&mut TestingRunner);
+    let closes: [(&str, Close); 4] = [
+        ("enter", |runner| key_on_slider(runner, NamedKey::Enter)),
+        ("tab", |runner| key_on_slider(runner, NamedKey::Tab)),
+        ("escape", |runner| key_on_slider(runner, NamedKey::Escape)),
+        ("outside", |runner| click(runner, (5., 700.))),
+    ];
+    for (way, close) in closes {
+        let dir = TempDir::new().unwrap();
+        let mut runner = image_selected(&dir);
+        for expected in ["98", "96"] {
+            open_slider(&mut runner, "不透明度");
+            key_on_slider(&mut runner, NamedKey::ArrowLeft);
+            key_on_slider(&mut runner, NamedKey::ArrowLeft);
+            close(&mut runner);
+            assert_eq!(expanded(&runner, "不透明度"), Some(false), "{way}");
+            assert_eq!(input(&runner, "不透明度").text, expected, "{way}");
+        }
+
+        undo(&mut runner);
+        assert_eq!(input(&runner, "不透明度").text, "98", "{way}");
+        undo(&mut runner);
+        assert_eq!(input(&runner, "不透明度").text, "100", "{way}");
+    }
+}
+
+// 角度のスライダーが開いている間は、取り消しもやり直しもしない。左の端を押してから閉じ、取り消してやり直すと、もう一度開いたスライダーのつまみは、角度の欄と同じ180にある。
+#[test]
+fn undo_waits_while_the_angle_slider_is_open() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = image_selected(&dir);
+    let name = "角度";
+    open_slider(&mut runner, name);
+    press_slider_end(&mut runner, name, false);
+    for press in [undo, redo] {
+        press(&mut runner);
+        assert_eq!(input(&runner, name).text, "180");
+        assert_eq!(slider_values(&runner, name).unwrap().0, -180.);
+    }
+
+    open_slider(&mut runner, name);
+    undo(&mut runner);
+    assert_eq!(input(&runner, name).text, "0");
+    redo(&mut runner);
+    assert_eq!(input(&runner, name).text, "180");
+    open_slider(&mut runner, name);
+    assert_eq!(slider_values(&runner, name).unwrap().0, 180.);
 }
 
 // フォントサイズの欄も、欄を離れるたびに、取り消しの1回になる。

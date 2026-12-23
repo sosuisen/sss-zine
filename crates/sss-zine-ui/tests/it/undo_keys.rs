@@ -29,12 +29,7 @@ const CREATE: &str = "作成";
 const HANDLE: &str = "右下のハンドル";
 
 pub(super) fn key(runner: &mut TestingRunner, letter: &str, modifiers: Modifiers) {
-    runner.send_event(PlatformEvent::Keyboard {
-        name: KeyboardEventName::KeyDown,
-        key: Key::Character(letter.to_owned()),
-        code: Code::Unidentified,
-        modifiers,
-    });
+    super::keyboard::press_with_modifiers(runner, Key::Character(letter.to_owned()), modifiers);
     settle(runner);
 }
 
@@ -53,14 +48,14 @@ fn image_selected(dir: &TempDir, dialog: &FakeDialog) -> TestingRunner {
     runner
 }
 
-fn with_text(dir: &TempDir) -> TestingRunner {
+pub(super) fn with_text(dir: &TempDir) -> TestingRunner {
     let mut runner = show(dir, &FakeDialog::default());
     add_sample_text_without_its_dialog(&mut runner);
     settle(&mut runner);
     runner
 }
 
-fn type_apart(runner: &mut TestingRunner, characters: &str) {
+pub(super) fn type_apart(runner: &mut TestingRunner, characters: &str) {
     for character in characters.chars() {
         thread::sleep(Duration::from_millis(30));
         type_characters(runner, &character.to_string());
@@ -68,11 +63,11 @@ fn type_apart(runner: &mut TestingRunner, characters: &str) {
     settle(runner);
 }
 
-fn characters(runner: &TestingRunner) -> String {
+pub(super) fn characters(runner: &TestingRunner) -> String {
     shown_texts(runner)[0].characters.clone()
 }
 
-fn move_by(runner: &mut TestingRunner, by: (f32, f32)) {
+pub(super) fn move_by(runner: &mut TestingRunner, by: (f32, f32)) {
     let frame = frame_areas(runner)[0];
     let from = if text_areas(runner).is_empty() {
         frame.center()
@@ -84,7 +79,7 @@ fn move_by(runner: &mut TestingRunner, by: (f32, f32)) {
     assert_near(frame_areas(runner)[0].left, frame.left + by.0);
 }
 
-fn assert_frame(runner: &TestingRunner, expected: Area) {
+pub(super) fn assert_frame(runner: &TestingRunner, expected: Area) {
     let frames = frame_areas(runner);
     assert_eq!(frames.len(), 1);
     assert_near(frames[0].left, expected.left);
@@ -192,41 +187,6 @@ fn undo_after_leaving_a_text_removes_the_whole_edit() {
     assert_eq!(characters(&runner), "テキスト");
 }
 
-// テキストの中での取り消しは、最後に打った文字だけを消す。やり直すと、その文字が戻る。CtrlとShiftとZは、テキストの中でも、やり直しである。1回のキーで、2回は取り消さない。
-#[test]
-fn undo_inside_a_text_removes_only_the_last_character() {
-    let dir = TempDir::new().unwrap();
-    let mut runner = with_text(&dir);
-    type_apart(&mut runner, "abc");
-
-    undo(&mut runner);
-    assert_eq!(characters(&runner), "テキストab");
-    undo(&mut runner);
-    assert_eq!(characters(&runner), "テキストa");
-    redo(&mut runner);
-    assert_eq!(characters(&runner), "テキストab");
-    redo(&mut runner);
-    assert_eq!(characters(&runner), "テキストabc");
-}
-
-// テキストの中の文字をすべて取り消してから、もう一度取り消すと、テキストの前の操作（テキストの追加）が取り消される。やり直すと、テキストの追加が戻る。
-#[test]
-fn undo_after_the_first_character_undoes_the_step_before() {
-    let dir = TempDir::new().unwrap();
-    let mut runner = show(&dir, &FakeDialog::default());
-    super::text::press_add_text(&mut runner);
-    type_apart(&mut runner, "a");
-    undo(&mut runner);
-    assert_eq!(characters(&runner), "");
-
-    undo(&mut runner);
-    assert!(items(&runner).is_empty());
-
-    redo(&mut runner);
-    assert_eq!(items(&runner).len(), 1);
-    assert_eq!(characters(&runner), "");
-}
-
 // キャレットが出ているテキストを動かしてから取り消すと、テキストは元の場所に戻る。文字は変わらない。次の取り消しは、動かす前に打った文字の編集を、まとめて消す。
 #[test]
 fn undo_with_a_caret_moves_a_moved_text_back() {
@@ -244,7 +204,7 @@ fn undo_with_a_caret_moves_a_moved_text_back() {
     assert_eq!(characters(&runner), "");
 }
 
-// 打つ、動かす、打つの順に操作すると、取り消しは、その逆の順に戻す。テキストの文字の取り消しは、動かす前の文字まで進まない。やり直しは、元の順に進む。
+// 打つ、動かす、打つの順に操作すると、取り消しは、その逆の順に戻す。1回の取り消しは、動かす前の文字まで進まない。やり直しは、元の順に進む。
 #[test]
 fn undo_and_redo_go_through_typing_and_moving_in_order() {
     let dir = TempDir::new().unwrap();
@@ -270,30 +230,11 @@ fn undo_and_redo_go_through_typing_and_moving_in_order() {
     redo(&mut runner);
     assert_frame(&runner, after);
     assert_eq!(characters(&runner), "テキスト");
-}
-
-// 動かしてから打った文字を、文字と移動の順に取り消すと、やり直しは、移動、文字の順に戻す。文字のやり直しが残っていても、後に取り消した移動が先である。
-#[test]
-fn redo_brings_back_the_move_before_the_character_typed_after_it() {
-    let dir = TempDir::new().unwrap();
-    let mut runner = with_text(&dir);
-    let before = frame_areas(&runner)[0];
-    move_by(&mut runner, (20., 30.));
-    let after = frame_areas(&runner)[0];
-    type_apart(&mut runner, "b");
-    undo(&mut runner);
-    undo(&mut runner);
-    assert_frame(&runner, before);
-    assert_eq!(characters(&runner), "テキスト");
-
-    redo(&mut runner);
-    assert_frame(&runner, after);
-    assert_eq!(characters(&runner), "テキスト");
     redo(&mut runner);
     assert_eq!(characters(&runner), "テキストb");
 }
 
-// 文字を打ってから、パネルの項目をクリックしてキャレットを隠すと、取り消しは、文字ずつではなく、打った文字の編集をまとめて消す。
+// 文字を打ってから、パネルの項目をクリックしてキャレットを隠しても、取り消しは、打った文字をまとめて消す。
 #[test]
 fn undo_with_a_hidden_caret_removes_the_whole_edit() {
     let dir = TempDir::new().unwrap();
@@ -307,7 +248,7 @@ fn undo_with_a_hidden_caret_removes_the_whole_edit() {
     assert_eq!(characters(&runner), "");
 }
 
-// 取り消しでテキストの文字が替わると、キャレットは末尾に出て、続けて文字を打てる。
+// 取り消しでテキストの文字が替わっても、続けて文字を打てる。
 #[test]
 fn typing_goes_on_after_undo_changed_the_edited_text() {
     let dir = TempDir::new().unwrap();

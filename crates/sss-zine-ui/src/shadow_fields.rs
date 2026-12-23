@@ -32,30 +32,7 @@ impl Component for ShadowFields {
     fn render(&self) -> impl IntoElement {
         let shadow = self.selected.map(|(_, shadow)| shadow);
         let [x_focus, y_focus, blur_focus, color_focus] = self.focuses;
-        let x = use_shown_text(
-            shadow
-                .map(|shadow| shadow.x().get().to_string())
-                .unwrap_or_default(),
-            x_focus,
-        );
-        let y = use_shown_text(
-            shadow
-                .map(|shadow| shadow.y().get().to_string())
-                .unwrap_or_default(),
-            y_focus,
-        );
-        let blur = use_shown_text(
-            shadow
-                .map(|shadow| shadow.blur().get().to_string())
-                .unwrap_or_default(),
-            blur_focus,
-        );
-        let color = use_shown_text(
-            shadow
-                .map(|shadow| shadow.color().to_hex())
-                .unwrap_or_default(),
-            color_focus,
-        );
+        let [x, y, blur, color] = use_texts(shadow, self.focuses);
         let values = shadow.map_or([0; 3], |shadow| {
             [
                 i64::from(shadow.x().get()),
@@ -65,7 +42,7 @@ impl Component for ShadowFields {
         });
         let shown = use_state(|| true);
         let step_end = StepEnd::new(self.store, self.dispatcher);
-        step_end.use_on_blur(self.focuses);
+        step_end.use_on_blur(self.focuses, self.selected);
         let (store, dispatcher) = (self.store, self.dispatcher);
         let target = self.selected.map(|(id, _)| TextTarget {
             id,
@@ -95,7 +72,7 @@ impl Component for ShadowFields {
             .child(percent_field(
                 (t!("shadow-x"), t!("x-offset")),
                 x,
-                (x_focus, enabled),
+                (x_focus, enabled, step_end),
                 (|text| ShadowOffset::parse(text).ok(), offset_range()),
                 (offset_slider(), values[0]),
                 move |x| send(TextSelectedEvent::ShadowXChanged(x)),
@@ -103,7 +80,7 @@ impl Component for ShadowFields {
             .child(percent_field(
                 (t!("shadow-y"), t!("y-offset")),
                 y,
-                (y_focus, enabled),
+                (y_focus, enabled, step_end),
                 (|text| ShadowOffset::parse(text).ok(), offset_range()),
                 (offset_slider(), values[1]),
                 move |y| send(TextSelectedEvent::ShadowYChanged(y)),
@@ -111,7 +88,7 @@ impl Component for ShadowFields {
             .child(percent_field(
                 (t!("shadow-blur"), t!("blur")),
                 blur,
-                (blur_focus, enabled),
+                (blur_focus, enabled, step_end),
                 (|text| ShadowBlur::parse(text).ok(), blur_range()),
                 (blur_slider(), values[2]),
                 move |blur| send(TextSelectedEvent::ShadowBlurChanged(blur)),
@@ -139,10 +116,28 @@ impl Component for ShadowFields {
     }
 }
 
+fn use_texts(shadow: Option<TextShadow>, focuses: [AccessibilityId; 4]) -> [State<String>; 4] {
+    let [x, y, blur, color] = shadow.map_or_else(Default::default, |shadow| {
+        [
+            shadow.x().get().to_string(),
+            shadow.y().get().to_string(),
+            shadow.blur().get().to_string(),
+            shadow.color().to_hex(),
+        ]
+    });
+    let [x_focus, y_focus, blur_focus, color_focus] = focuses;
+    [
+        use_shown_text(x, x_focus),
+        use_shown_text(y, y_focus),
+        use_shown_text(blur, blur_focus),
+        use_shown_text(color, color_focus),
+    ]
+}
+
 fn percent_field<T: 'static>(
     (name, shown_name): (String, String),
     mut text: State<String>,
-    (focus, enabled): (AccessibilityId, bool),
+    (focus, enabled, step_end): (AccessibilityId, bool, StepEnd),
     (parse, range): (fn(&str) -> Option<T>, String),
     (slider, value): (SliderRange, i64),
     on_valid: impl Fn(T) + 'static,
@@ -186,6 +181,7 @@ fn percent_field<T: 'static>(
             on_slide: EventHandler::new(on_slide),
             release: Release::Unfocus,
             enabled,
+            on_step_ended: step_end.handler(),
             is_blocked: false,
         })
         .child(label().margin((0., 0., 0., 6.)).text("%"))

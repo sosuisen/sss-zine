@@ -12,6 +12,49 @@ pub(super) fn press(runner: &mut TestingRunner, key: Key) {
     settle(runner);
 }
 
+pub(super) fn press_with_modifiers(runner: &mut TestingRunner, key: Key, modifiers: Modifiers) {
+    press_times_with_modifiers(runner, &key, modifiers, 1);
+}
+
+pub(super) fn press_times_with_modifiers(
+    runner: &mut TestingRunner,
+    key: &Key,
+    modifiers: Modifiers,
+    times: usize,
+) {
+    let mut send = |name, key: &Key, modifiers| {
+        runner.send_event(PlatformEvent::Keyboard {
+            name,
+            key: key.clone(),
+            code: Code::Unidentified,
+            modifiers,
+        });
+        runner.sync_and_update();
+    };
+    let held = [
+        (Modifiers::CONTROL, NamedKey::Control),
+        (Modifiers::META, NamedKey::Meta),
+        (Modifiers::SHIFT, NamedKey::Shift),
+    ]
+    .into_iter()
+    .filter(|(modifier, _)| modifiers.contains(*modifier))
+    .map(|(modifier, name)| (modifier, Key::Named(name)))
+    .collect::<Vec<_>>();
+    let mut down = Modifiers::empty();
+    for (modifier, name) in &held {
+        down |= *modifier;
+        send(KeyboardEventName::KeyDown, name, down);
+    }
+    for _ in 0..times {
+        send(KeyboardEventName::KeyDown, key, down);
+        send(KeyboardEventName::KeyUp, key, down);
+    }
+    for (modifier, name) in held.iter().rev() {
+        down -= *modifier;
+        send(KeyboardEventName::KeyUp, name, down);
+    }
+}
+
 pub(super) fn space() -> Key {
     Key::Character(" ".into())
 }

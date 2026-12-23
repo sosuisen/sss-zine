@@ -506,14 +506,21 @@ impl SheetViewState {
     }
 
     fn place_caret(self, point: (f32, f32)) {
+        if let Some((id, location)) = self.location_in_selected_text(point) {
+            self.editing.place_caret(id, location);
+        }
+    }
+
+    fn location_in_selected_text(self, point: (f32, f32)) -> Option<(ObjectId, (f32, f32))> {
         let store_ref = self.store.peek();
         let model_ref = store_ref.model();
-        if let (Some(object @ Object::Text(text)), Some(scale)) =
-            (model_ref.selected_object(), model_ref.scale())
-        {
-            self.editing
-                .place_caret(text.id(), text_location(object, point, scale));
-        }
+        let object = model_ref
+            .selected_object()
+            .filter(|object| matches!(object, Object::Text(_)))?;
+        Some((
+            object.id(),
+            text_location(object, point, model_ref.scale()?),
+        ))
     }
 
     fn press_selected_text(self, point: (f32, f32)) -> bool {
@@ -680,11 +687,8 @@ impl SheetViewState {
     }
 
     fn select_to(self, point: (f32, f32)) {
-        let store_ref = self.store.peek();
-        let model_ref = store_ref.model();
-        if let (Some(object), Some(scale)) = (model_ref.selected_object(), model_ref.scale()) {
-            self.editing
-                .drag_to(object.id(), text_location(object, point, scale));
+        if let Some((id, location)) = self.location_in_selected_text(point) {
+            self.editing.drag_to(id, location);
         }
     }
 
@@ -890,9 +894,6 @@ impl SheetViewState {
     }
 
     fn undo_or_redo(self, key: UndoKey) {
-        if self.editing.undo_or_redo(key) {
-            return;
-        }
         let random = random_number();
         self.send(match key {
             UndoKey::Undo => ModelEvent::UndoPressed { random },

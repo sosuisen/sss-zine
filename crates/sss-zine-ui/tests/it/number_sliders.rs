@@ -78,6 +78,17 @@ pub(super) fn slider_values(runner: &TestingRunner, name: &str) -> Option<(f64, 
     })
 }
 
+pub(super) fn press_slider_at(runner: &mut TestingRunner, name: &str, share: f32) {
+    let at = place_on_slider(runner, name, share);
+    click(runner, at);
+}
+
+pub(super) fn place_on_slider(runner: &TestingRunner, name: &str, share: f32) -> (f32, f32) {
+    let strip = node_area(runner, AccessibilityRole::Slider, name)
+        .unwrap_or_else(|| panic!("missing the slider of {name}"));
+    (strip.left + strip.width * share, strip.center().1)
+}
+
 pub(super) fn press_slider_end(runner: &mut TestingRunner, name: &str, at_right: bool) {
     let strip = node_area(runner, AccessibilityRole::Slider, name)
         .unwrap_or_else(|| panic!("missing the slider of {name}"));
@@ -413,7 +424,7 @@ fn opened_option(runner: &mut TestingRunner, name: &str) -> Option<(f64, f64, f6
     Some((value, min, max, slider_step(runner, name)?))
 }
 
-fn key_on_slider(runner: &mut TestingRunner, key: NamedKey) {
+pub(super) fn key_on_slider(runner: &mut TestingRunner, key: NamedKey) {
     send_key(runner, key, Modifiers::empty());
 }
 
@@ -577,7 +588,7 @@ fn angle_slider_keeps_its_thumb_at_the_left_end_at_minus_180() {
     assert_eq!(slider_values(&runner, ANGLE), Some((180., -180., 180.)));
 }
 
-fn expanded(runner: &TestingRunner, name: &str) -> Option<bool> {
+pub(super) fn expanded(runner: &TestingRunner, name: &str) -> Option<bool> {
     runner.find(|_, element| {
         let builder = &element.accessibility().builder;
         (builder.role() == AccessibilityRole::Button

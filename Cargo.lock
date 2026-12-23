@@ -4525,6 +4525,7 @@ dependencies = [
  "flate2",
  "fluent",
  "freya",
+ "freya-clipboard",
  "freya-core",
  "freya-skia-safe",
  "freya-testing",
