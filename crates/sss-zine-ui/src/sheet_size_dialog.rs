@@ -1,4 +1,4 @@
-use color_picker::is_field_key;
+use color_picker::{TextField, is_field_key};
 use freya::{i18n::t, prelude::*};
 use sss_zine_core::Event as ModelEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
@@ -8,7 +8,7 @@ use sss_zine_document::{
 
 use crate::{
     FileDialogs, backdrop,
-    background::{background_picker, choose_background},
+    background::background_picker,
     color_code::{
         color_code_field, color_code_name, invalid_color_code_text, parse_code, use_apply_on_blur,
     },
@@ -87,6 +87,10 @@ impl Component for SheetSizeDialog {
 
         let is_asking = store.read().model().confirming_leave().is_some();
         let code_name = color_code_name();
+        let pick = move |color| {
+            background.set(color);
+            code.set(rgb_of(color).to_hex());
+        };
         let mut dialog = dialog_frame()
             .child(label().font_size(20.).text(t!("sheet-size")))
             .child(preset_menu(size.ok(), (width, height), |_| {}))
@@ -102,10 +106,7 @@ impl Component for SheetSizeDialog {
             .child(background_row(
                 *background.read(),
                 is_asking,
-                move |color| {
-                    background.set(color);
-                    code.set(rgb_of(color).to_hex());
-                },
+                (pick, || {}),
                 color_code_field(code_name, code, code_focus, shown, apply_typed, apply_code),
             ));
         if parsed_code.is_err() {
@@ -148,19 +149,19 @@ fn create_sheet(
     size: SheetSize,
     background: Color,
 ) {
+    let background = rgb_of(background);
     let event = if store.peek().model().sheet().is_some() {
-        ModelEvent::NewSheetSizeChosen(size)
+        ModelEvent::NewSheetSizeChosen { size, background }
     } else {
-        ModelEvent::SheetSizeChosen(size)
+        ModelEvent::SheetSizeChosen { size, background }
     };
     send(store, dispatcher, dialogs, event);
-    choose_background(store, dispatcher, dialogs, background);
 }
 
 pub(crate) fn background_row(
     value: Color,
     is_asking: bool,
-    on_change: impl FnMut(Color) + 'static,
+    (on_change, on_settle): (impl FnMut(Color) + 'static, impl Fn() + 'static),
     code: Rect,
 ) -> Rect {
     rect()
@@ -168,7 +169,7 @@ pub(crate) fn background_row(
         .cross_align(Alignment::Center)
         .spacing(8.)
         .child(label().text(t!("background-color")))
-        .child(background_picker(value, is_asking, on_change))
+        .child(background_picker(value, is_asking, on_change, on_settle))
         .child(code)
 }
 
@@ -306,6 +307,6 @@ pub(crate) fn side_field(side: Side, input: Input) -> impl IntoElement {
         .cross_align(Alignment::Center)
         .spacing(8.)
         .child(label().text(name))
-        .child(input)
+        .child(TextField::new(input))
         .child(label().text("px"))
 }

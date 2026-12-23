@@ -6,7 +6,7 @@ use sss_zine_document::{FontSize, ObjectId};
 
 use number_slider::{NumberField, SliderRange};
 
-use crate::{language::slider_button_name, text_target::TextTarget};
+use crate::{language::slider_button_name, step_end::StepEnd, text_target::TextTarget};
 
 const FIELD_WIDTH: f32 = 36.;
 const SLIDER_RANGE: SliderRange = SliderRange::whole(1, 100);
@@ -37,6 +37,8 @@ impl Component for FontSizeField {
             dispatcher: self.dispatcher,
         };
         let focus = self.focus;
+        let step_end = StepEnd::new(self.store, self.dispatcher);
+        step_end.use_on_blur([focus], font_size);
         let send_size = move |text: &str| {
             if let Ok(size) = FontSize::parse(text) {
                 target.send(TextSelectedEvent::FontSizeChanged(size));
@@ -72,6 +74,7 @@ impl Component for FontSizeField {
                 .button_name(slider_button_name(&t!("font-size")))
                 .value(f64::from(font_size))
                 .on_pre_key_down(is_field_key)
+                .on_step_ended(step_end.handler())
                 .blocked(self.is_modal),
             )
             .child(label().text("px"))

@@ -10,6 +10,7 @@ use crate::{
     language::slider_button_name,
     sample_width::{FIELD_SIDE_PADDING, hidden_label, widest_sample_space},
     size_field::{Typed, field_key_cancelling_on_escape, small_input_layout, take_typed},
+    step_end::StepEnd,
     theme::input_colors,
 };
 
@@ -119,7 +120,7 @@ impl Component for LookField {
             .as_ref()
             .map(|(_, shown, _)| shown.clone())
             .unwrap_or_default();
-        let mut field = use_shown_text(shown, self.focus);
+        let mut field = use_shown_text(shown.clone(), self.focus);
         let is_selected = self.selected.is_some();
         let (mut store, dispatcher) = (self.store, self.dispatcher);
         let (value, focus) = (self.value, self.focus);
@@ -127,14 +128,18 @@ impl Component for LookField {
         let id = self.selected.as_ref().map(|(id, _, _)| *id);
         let slid = self.selected.as_ref().map_or(0, |(_, _, slid)| *slid);
         let is_focused = use_focus(focus)().is_focused();
+        let step_end = StepEnd::new(store, dispatcher);
         use_side_effect_with_deps(&is_focused, move |is_focused| {
             if !*is_focused
                 && let Some(event) = take_typed(typed, store).and_then(|text| value.event(&text))
-                && let Some(mut selected) = dispatcher.peek().selected(&mut store.write())
             {
-                selected.dispatch(event);
+                if let Some(mut selected) = dispatcher.peek().selected(&mut store.write()) {
+                    selected.dispatch(event);
+                }
+                step_end.send();
             }
         });
+        step_end.use_on_blur([focus], shown);
         let width = use_state(|| 0.);
         let samples = value
             .widest_samples()
@@ -181,6 +186,7 @@ impl Component for LookField {
         .button_name(slider_button_name(&value.name()))
         .value(slid as f64)
         .on_pre_key_down(field_key_cancelling_on_escape(typed, focus))
+        .on_step_ended(step_end.handler())
         .enabled(is_selected)
         .blocked(self.is_modal);
 

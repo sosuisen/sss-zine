@@ -6,7 +6,9 @@ use sss_zine_document::{LetterSpacing, LineHeight, ObjectId};
 
 use number_slider::{NumberField, SliderRange};
 
-use crate::{language::slider_button_name, text_target::TextTarget, theme::input_colors};
+use crate::{
+    language::slider_button_name, step_end::StepEnd, text_target::TextTarget, theme::input_colors,
+};
 
 const FIELD_WIDTH: f32 = 40.;
 const LINE_HEIGHT_SLIDER_MAX: i64 = 300;
@@ -99,6 +101,8 @@ impl Component for SpacingField {
         });
         let kind = self.kind;
         let focus = self.focus;
+        let step_end = StepEnd::new(self.store, self.dispatcher);
+        step_end.use_on_blur([focus], self.selected);
         let send_text = move |text: &str| {
             if let Some((target, event)) = target.zip(kind.event(text)) {
                 target.send(event);
@@ -134,6 +138,7 @@ impl Component for SpacingField {
                 .map_or(0., |(_, value)| value.slider_value() as f64),
         )
         .on_pre_key_down(is_field_key)
+        .on_step_ended(step_end.handler())
         .enabled(enabled);
 
         rect()

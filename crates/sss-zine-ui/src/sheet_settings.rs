@@ -15,6 +15,7 @@ use crate::{
     sheet_size_dialog::{
         Side, background_row, invalid_size_text, preset_menu, side_field, side_input,
     },
+    step_end::StepEnd,
 };
 use sss_zine_core::Event as ModelEvent;
 use sss_zine_document::{RgbColor, SheetSize};
@@ -30,9 +31,7 @@ pub(crate) struct SheetSettingsDialog {
 impl Component for SheetSettingsDialog {
     fn render(&self) -> impl IntoElement {
         let shown = self.shown;
-        let store = self.store;
-        let dispatcher = self.dispatcher;
-        let dialogs = self.dialogs;
+        let (store, dispatcher, dialogs) = (self.store, self.dispatcher, self.dialogs);
         let model = self.store.peek();
         let sheet = model
             .model()
@@ -50,8 +49,8 @@ impl Component for SheetSettingsDialog {
                 model.is_asking_background_image(),
             )
         };
-        let mut background = use_state(move || current);
-        let mut code = use_state(move || current_color.to_hex());
+        let background = use_state(move || current);
+        let code = use_state(move || current_color.to_hex());
         let mut width = use_state(move || size.width().to_string());
         let mut height = use_state(move || size.height().to_string());
         use_side_effect_with_deps(&size, move |size| {
@@ -71,10 +70,10 @@ impl Component for SheetSettingsDialog {
         let apply_size = move || apply_sheet_size(store, dispatcher, dialogs, width, height);
 
         let parsed_code = RgbColor::parse(&code.read());
-        let apply_code = move || apply_color_code(store, dispatcher, dialogs, code, background);
-        let apply_typed = move |chosen| apply_color(store, dispatcher, dialogs, background, chosen);
+        let step_end = StepEnd::new(store, dispatcher);
         let code_focus = use_a11y();
-        use_apply_on_blur([code_focus], apply_code);
+        let (apply_typed, apply_code) =
+            use_color_code((store, dispatcher, dialogs), code, code_focus, background);
 
         let was_confirming = store.read().model().confirming_leave().is_some();
         let was_picking = use_consume::<Eyedropper>().is_picking();
@@ -87,16 +86,13 @@ impl Component for SheetSettingsDialog {
             (Side::Width, width, width_focus),
             (Side::Height, height, height_focus),
         ];
+        let pick = pick_background((store, dispatcher, dialogs), background, code);
         let mut dialog = dialog_frame()
             .child(label().font_size(20.).text(t!("sheet-settings")))
             .child(background_row(
                 *background.read(),
                 was_confirming,
-                move |color| {
-                    background.set(color);
-                    code.set(rgb_of(color).to_hex());
-                    choose_background(store, dispatcher, dialogs, color);
-                },
+                (pick, move || step_end.send()),
                 color_code_field(code_name, code, code_focus, shown, apply_typed, apply_code),
             ));
         if parsed_code.is_err() {
@@ -135,6 +131,18 @@ impl Component for SheetSettingsDialog {
     }
 }
 
+fn pick_background(
+    (store, dispatcher, dialogs): (State<Store>, State<Dispatcher>, State<FileDialogs>),
+    mut background: State<Color>,
+    mut code: State<String>,
+) -> impl FnMut(Color) + 'static {
+    move |color| {
+        background.set(color);
+        code.set(rgb_of(color).to_hex());
+        choose_background(store, dispatcher, dialogs, color);
+    }
+}
+
 fn size_rows(
     size: Option<SheetSize>,
     [width, height]: [(Side, State<String>, AccessibilityId); 2],
@@ -170,24 +178,47 @@ fn close_settings(store: State<Store>, mut shown: State<bool>, apply: impl FnOnc
     shown.set(false);
 }
 
+fn use_color_code(
+    screen: (State<Store>, State<Dispatcher>, State<FileDialogs>),
+    code: State<String>,
+    focus: AccessibilityId,
+    background: State<Color>,
+) -> (impl Fn(RgbColor) + Copy, impl Fn() + Copy) {
+    let (store, dispatcher, _) = screen;
+    let step_end = StepEnd::new(store, dispatcher);
+    let is_step_open = use_state(|| false);
+    let apply_code = move || {
+        apply_color_code(screen, code, background, is_step_open);
+        end_an_open_step(is_step_open, step_end);
+    };
+    use_apply_on_blur([focus], apply_code);
+    let apply_typed = move |chosen| apply_color(screen, background, is_step_open, chosen);
+    (apply_typed, apply_code)
+}
+
 fn apply_color_code(
-    store: State<Store>,
-    dispatcher: State<Dispatcher>,
-    dialogs: State<FileDialogs>,
+    screen: (State<Store>, State<Dispatcher>, State<FileDialogs>),
     mut code: State<String>,
     background: State<Color>,
+    is_step_open: State<bool>,
 ) {
     if let Ok(chosen) = parse_code(code) {
         code.set(chosen.to_hex());
-        apply_color(store, dispatcher, dialogs, background, chosen);
+        apply_color(screen, background, is_step_open, chosen);
+    }
+}
+
+fn end_an_open_step(mut is_step_open: State<bool>, step_end: StepEnd) {
+    if *is_step_open.peek() {
+        is_step_open.set(false);
+        step_end.send();
     }
 }
 
 fn apply_color(
-    store: State<Store>,
-    dispatcher: State<Dispatcher>,
-    dialogs: State<FileDialogs>,
+    (store, dispatcher, dialogs): (State<Store>, State<Dispatcher>, State<FileDialogs>),
     mut background: State<Color>,
+    mut is_step_open: State<bool>,
     chosen: RgbColor,
 ) {
     let color = color_of(chosen);
@@ -199,6 +230,7 @@ fn apply_color(
         .is_some_and(|sheet| sheet.background() != chosen);
     if is_changed {
         choose_background(store, dispatcher, dialogs, color);
+        is_step_open.set(true);
     }
 }
 

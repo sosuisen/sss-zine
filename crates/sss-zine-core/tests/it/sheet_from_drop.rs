@@ -7,6 +7,7 @@ use sss_zine_core::{
 use sss_zine_document::{BackgroundPlacement, RgbColor, SheetSize};
 
 use super::background_image::place;
+use super::creating::{create_sheet, replace_sheet};
 use super::image_formats::jpeg_turned_clockwise;
 use super::images::{ImageFile, file, model_with_sheet, png};
 use super::overwriting::saved_as;
@@ -227,7 +228,7 @@ fn too_large_dropped_image_is_forgotten_at_the_next_operation() {
             model.handle(Event::OpenPressed);
         }),
         ("size", |model| {
-            model.handle(Event::SheetSizeChosen(SheetSize::new(30, 20).unwrap()));
+            create_sheet(model, SheetSize::new(30, 20).unwrap());
         }),
         ("drop", |model| {
             drop_files(model, &[png("sample.png", 30, 20)]);
@@ -331,7 +332,7 @@ fn sheet_from_a_dropped_image_is_saved_under_the_name_of_the_image() {
 fn new_sheet_forgets_the_name_of_the_dropped_image() {
     let mut model = Model::new(None);
     drop_files(&mut model, &[png("sample.png", 30, 20)]);
-    model.handle(Event::NewSheetSizeChosen(SheetSize::new(30, 20).unwrap()));
+    replace_sheet(&mut model, SheetSize::new(30, 20).unwrap());
 
     let effects = model.handle(Event::SavePressed);
 
@@ -404,7 +405,7 @@ fn opened_file_name_takes_the_place_of_the_name_of_the_dropped_image() {
     let effects = model.handle(Event::SaveAsPressed);
     assert_eq!(asked_name(&effects).as_deref(), Some("other.zine"));
 
-    model.handle(Event::NewSheetSizeChosen(SheetSize::new(30, 20).unwrap()));
+    replace_sheet(&mut model, SheetSize::new(30, 20).unwrap());
     let effects = model.handle(Event::SavePressed);
     assert_eq!(asked_name(&effects), None);
 }

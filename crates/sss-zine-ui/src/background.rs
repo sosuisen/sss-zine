@@ -22,13 +22,18 @@ pub(crate) fn background_picker(
     value: Color,
     is_asking: bool,
     on_change: impl FnMut(Color) + 'static,
+    on_settle: impl Fn() + 'static,
 ) -> Rect {
     rect()
         .a11y_role(AccessibilityRole::Group)
         .a11y_alt(t!("background-picker"))
         .corner_radius(SWATCH_CORNER_RADIUS)
         .border(swatch_edge())
-        .child(ColorPanel::new(value, color_picker_texts(), on_change).key(is_asking))
+        .child(
+            ColorPanel::new(value, color_picker_texts(), on_change)
+                .on_settle(move |()| on_settle())
+                .key(is_asking),
+        )
 }
 
 pub(crate) fn choose_background(

@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use sss_zine_core::{Effect, Event, Leave, Model, ScreenEffect};
 use sss_zine_document::SheetSize;
 
+use super::creating::replace_sheet;
 use super::images::model_with_sheet;
 use super::overwriting::saved_model;
 use super::saving::{model_with_image_and_selected_text, save_to, saved};
@@ -465,7 +466,7 @@ fn saving_without_unsaved_changes_goes_ahead_without_writing() {
 #[test]
 fn new_sheet_while_the_destination_is_asked_drops_the_action() {
     let mut model = asking_for_the_destination(Leave::Open);
-    model.handle(Event::NewSheetSizeChosen(SheetSize::new(300, 200).unwrap()));
+    replace_sheet(&mut model, SheetSize::new(300, 200).unwrap());
 
     let effects = model.handle(Event::LeaveRequested(Leave::Quit));
 

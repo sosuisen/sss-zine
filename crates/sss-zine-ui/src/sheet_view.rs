@@ -37,9 +37,11 @@ use crate::{
     scroll_bars::{BAR_LAYER, Scrolling, scroll_bars},
     send, send_to_drawing,
     sheet_settings::SheetSettingsDialog,
+    step_end::StepEnd,
     text_editor::{TextEditing, selected_text_view, use_text_editing},
     theme::BACKDROP,
     toolbar::toolbar,
+    undo_keys::{UndoKey, undo_key},
 };
 
 #[derive(PartialEq)]
@@ -510,14 +512,21 @@ impl SheetViewState {
     }
 
     fn place_caret(self, point: (f32, f32)) {
+        if let Some((id, location)) = self.location_in_selected_text(point) {
+            self.editing.place_caret(id, location);
+        }
+    }
+
+    fn location_in_selected_text(self, point: (f32, f32)) -> Option<(ObjectId, (f32, f32))> {
         let store_ref = self.store.peek();
         let model_ref = store_ref.model();
-        if let (Some(object @ Object::Text(text)), Some(scale)) =
-            (model_ref.selected_object(), model_ref.scale())
-        {
-            self.editing
-                .place_caret(text.id(), text_location(object, point, scale));
-        }
+        let object = model_ref
+            .selected_object()
+            .filter(|object| matches!(object, Object::Text(_)))?;
+        Some((
+            object.id(),
+            text_location(object, point, model_ref.scale()?),
+        ))
     }
 
     fn press_selected_text(self, point: (f32, f32)) -> bool {
@@ -687,11 +696,8 @@ impl SheetViewState {
     }
 
     fn select_to(self, point: (f32, f32)) {
-        let store_ref = self.store.peek();
-        let model_ref = store_ref.model();
-        if let (Some(object), Some(scale)) = (model_ref.selected_object(), model_ref.scale()) {
-            self.editing
-                .drag_to(object.id(), text_location(object, point, scale));
+        if let Some((id, location)) = self.location_in_selected_text(point) {
+            self.editing.drag_to(id, location);
         }
     }
 
@@ -834,6 +840,12 @@ impl SheetViewState {
                     DrawingSelectedEvent::ResizeEnded { from: ratio },
                 );
             }
+            if matches!(
+                *self.drag.peek(),
+                Some(Drag::Move { .. } | Drag::Resize { .. } | Drag::Rotate { .. })
+            ) {
+                StepEnd::new(self.store, self.dispatcher).send();
+            }
             self.drag.set_if_modified(None);
             end_panel_drag(self.panel_drag, self.store, self.dispatcher, self.dialogs);
         }
@@ -876,12 +888,26 @@ impl SheetViewState {
         if is_delete_key(event) && !self.is_busy() {
             self.send(ModelEvent::DeletePressed);
         }
+        if let Some(key) = undo_key(event)
+            && !self.is_busy()
+            && !self.editing.is_composing()
+        {
+            self.undo_or_redo(key);
+        }
         if !is_held {
             return;
         }
         if let Some(zoom) = zoom_of(&event.key) {
             self.send(ModelEvent::Zoomed { zoom, anchor: None });
         }
+    }
+
+    fn undo_or_redo(self, key: UndoKey) {
+        let random = random_number();
+        self.send(match key {
+            UndoKey::Undo => ModelEvent::UndoPressed { random },
+            UndoKey::Redo => ModelEvent::RedoPressed { random },
+        });
     }
 
     fn is_dragging(self) -> bool {

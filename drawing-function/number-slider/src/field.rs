@@ -1,3 +1,4 @@
+use color_picker::TextField;
 use freya::prelude::*;
 
 use crate::{
@@ -61,6 +62,7 @@ pub struct NumberField {
     range: SliderRange,
     value: f64,
     on_slide: EventHandler<f64>,
+    on_step_ended: Option<EventHandler<()>>,
     enabled: bool,
     is_blocked: bool,
 }
@@ -88,6 +90,7 @@ impl NumberField {
             value: range.min,
             range,
             on_slide,
+            on_step_ended: None,
             enabled: true,
             is_blocked: false,
         }
@@ -125,6 +128,14 @@ impl NumberField {
         keys: impl Fn(Event<KeyboardEventData>) -> bool + 'static,
     ) -> Self {
         self.on_pre_key_down = Some(Callback::new(keys));
+        self
+    }
+
+    /// Returns the field that calls `on_step_ended` when a slide ends: when the pointer lets go
+    /// of the slider, or when the slider closes, after at least one value was sent.
+    #[must_use]
+    pub fn on_step_ended(mut self, on_step_ended: EventHandler<()>) -> Self {
+        self.on_step_ended = Some(on_step_ended);
         self
     }
 
@@ -190,7 +201,9 @@ impl Component for NumberField {
         let colors = get_theme_or_default().read().colors.clone();
         let (enabled, is_open) = (self.enabled, popup.is_open());
         let button_name = self.button_name.clone();
-        let input = self.input_with_keys(&popup);
+        let input = TextField::new(self.input_with_keys(&popup));
+        let (on_slide, on_release) =
+            use_slide_steps(&self.on_slide, self.on_step_ended.clone(), is_open);
         rect()
             .child(
                 rect()
@@ -241,7 +254,8 @@ impl Component for NumberField {
                                 name: self.name.clone(),
                                 range: self.range,
                                 value: self.value,
-                                on_slide: self.on_slide.clone(),
+                                on_slide,
+                                on_release,
                             },
                         ))),
                 )
@@ -256,6 +270,35 @@ struct SliderStrip {
     range: SliderRange,
     value: f64,
     on_slide: EventHandler<f64>,
+    on_release: EventHandler<()>,
+}
+
+fn use_slide_steps(
+    on_slide: &EventHandler<f64>,
+    on_step_ended: Option<EventHandler<()>>,
+    is_open: bool,
+) -> (EventHandler<f64>, EventHandler<()>) {
+    let mut has_slid = use_state(|| false);
+    let slid = on_slide.clone();
+    let on_slide = EventHandler::new(move |value| {
+        has_slid.set(true);
+        slid.call(value);
+    });
+    let on_release = EventHandler::new(move |()| {
+        if *has_slid.peek() {
+            has_slid.set(false);
+            if let Some(on_step_ended) = &on_step_ended {
+                on_step_ended.call(());
+            }
+        }
+    });
+    let on_close = on_release.clone();
+    use_side_effect_with_deps(&is_open, move |is_open| {
+        if !*is_open {
+            on_close.call(());
+        }
+    });
+    (on_slide, on_release)
 }
 
 impl Component for SliderStrip {
@@ -334,7 +377,15 @@ impl Component for SliderStrip {
                         slide_to(event.global_location().x, false);
                     }
                 })
-                .on_global_pointer_up(move |_| dragging.set_if_modified(false))
+                .on_global_pointer_up({
+                    let on_release = self.on_release.clone();
+                    move |_| {
+                        if *dragging.peek() {
+                            dragging.set(false);
+                            on_release.call(());
+                        }
+                    }
+                })
                 .child(bar(0., at, crate::FILL_COLOR))
                 .child(bar(at, length - at, colors.border))
                 .child(thumb),

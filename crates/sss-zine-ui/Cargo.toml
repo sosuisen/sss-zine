@@ -42,6 +42,8 @@ sss-zine-ui = { path = ".", features = ["testing"] }
 flate2 = "1.1.11"
 # The tests show the screen without a window.
 freya-testing = "0.5.4"
+# The tests put a clipboard of their own in place of the one of the OS.
+freya-clipboard = "0.5.4"
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp"] }
 # The tests open the folder of the drawing functions with their own function.
 sss-zine-infra = { path = "../sss-zine-infra", features = ["testing"] }

@@ -5,6 +5,7 @@ use sss_zine_core::{
 };
 use sss_zine_document::{RgbColor, SheetSize};
 
+use super::creating::replace_sheet;
 use super::images::{model_with_sheet, png};
 use super::overwriting::saved_model;
 use super::saving::{model_with_image_and_selected_text, save_to, written};
@@ -14,7 +15,7 @@ fn size(width: u32, height: u32) -> SheetSize {
 }
 
 fn new_sheet(model: &mut Model) -> Vec<Effect> {
-    model.handle(Event::NewSheetSizeChosen(size(640, 480)))
+    replace_sheet(model, size(640, 480))
 }
 
 // 新しい台紙は、今の台紙を、選んだサイズの、オブジェクトのない台紙に置き換える。
@@ -174,5 +175,8 @@ fn new_sheet_clears_the_save_failure() {
 #[test]
 #[should_panic(expected = "contract: NewSheetSizeChosen must not arrive before the sheet is made")]
 fn new_sheet_event_panics_before_the_sheet_is_made() {
-    Model::new(None).handle(Event::NewSheetSizeChosen(size(640, 480)));
+    Model::new(None).handle(Event::NewSheetSizeChosen {
+        size: size(640, 480),
+        background: RgbColor::WHITE,
+    });
 }

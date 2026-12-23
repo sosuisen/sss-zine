@@ -1,11 +1,10 @@
+use super::creating::create_sheet;
 use sss_zine_core::{Event, Model};
 use sss_zine_document::SheetSize;
 
 fn model_with_sheet_of(width: u32, height: u32) -> Model {
     let mut model = Model::new(None);
-    model.handle(Event::SheetSizeChosen(
-        SheetSize::new(width, height).unwrap(),
-    ));
+    create_sheet(&mut model, SheetSize::new(width, height).unwrap());
     model
 }
 

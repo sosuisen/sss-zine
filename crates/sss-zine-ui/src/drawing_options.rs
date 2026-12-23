@@ -21,6 +21,7 @@ use crate::{
     rgb::{color_of, rgb_of},
     send_to_drawing,
     size_field::{SMALL_FONT_SIZE, small_input_layout},
+    step_end::StepEnd,
     theme::colors,
 };
 
@@ -54,6 +55,10 @@ impl DrawingTarget {
             return;
         }
         send_to_drawing(self.store, self.dispatcher, self.dialogs, event);
+    }
+
+    fn step_end(self) -> StepEnd {
+        StepEnd::new(self.store, self.dispatcher)
     }
 }
 
@@ -163,6 +168,9 @@ impl Component for FieldInput {
     fn render(&self) -> impl IntoElement {
         let focus = use_a11y();
         let mut text = use_shown_text(shown(&self.value), focus);
+        self.target
+            .step_end()
+            .use_on_blur([focus], self.value.clone());
         let sender = self.sender();
         let field_type = self.field.field_type.clone();
         let typed_sender = sender.clone();
@@ -271,6 +279,11 @@ impl ValueSender {
             },
         );
     }
+
+    fn send_as_one_step(&self, value: Value) {
+        self.send(value);
+        self.target.step_end().send();
+    }
 }
 
 fn choice(items: &[ChoiceItem], value: &Value, sender: &ValueSender, language: &str) -> Element {
@@ -294,7 +307,7 @@ fn choice(items: &[ChoiceItem], value: &Value, sender: &ValueSender, language: &
             .padding((0., 8.))
             .main_align(Alignment::Center)
             .maybe(is_current, |row| row.background(colors().surface_primary))
-            .on_press(move |_| sender.send(Value::Choice(value.clone())))
+            .on_press(move |_| sender.send_as_one_step(Value::Choice(value.clone())))
             .child(label().text(text))
             .into_element()
     });
@@ -364,7 +377,7 @@ fn random_button(sender: ValueSender) -> Button {
         .theme_layout(
             ButtonLayoutThemePartial::default().padding(Gaps::new(vertical, side, vertical, side)),
         )
-        .on_press(move |_| sender.send(Value::Seed(random_number())))
+        .on_press(move |_| sender.send_as_one_step(Value::Seed(random_number())))
         .child(t!("random"))
 }
 
@@ -374,6 +387,7 @@ fn color(key: (ObjectId, bool), name: &str, value: &Value, sender: ValueSender) 
         _ => None,
     }
     .unwrap_or(RgbColor::WHITE);
+    let step_end = sender.target.step_end();
     rect()
         .a11y_role(AccessibilityRole::Button)
         .a11y_alt(name.to_owned())
@@ -388,6 +402,7 @@ fn color(key: (ObjectId, bool), name: &str, value: &Value, sender: ValueSender) 
                     sender.send(Value::Color(picked.to_hex()[1..].to_uppercase()));
                 },
             )
+            .on_settle(move |()| step_end.send())
             .swatch_size(SWATCH_SIZE)
             .key(key),
         )
@@ -408,6 +423,7 @@ fn number_input(
         _ => range.min,
     };
     let field_type = field_type.clone();
+    let step_end = sender.target.step_end();
     NumberField::new(
         input,
         focus,
@@ -422,6 +438,7 @@ fn number_input(
     .button_name(slider_button_name(name))
     .value(value)
     .on_pre_key_down(is_field_key)
+    .on_step_ended(step_end.handler())
     .blocked(is_modal)
     .into_element()
 }

@@ -12,7 +12,7 @@ use sss_zine_core::{
     ResizeHandle, ScreenEffect, SelectedEvent, Selection, TextSelectedEvent,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
-use sss_zine_document::{MAX_SAVE_FILE_SIZE, SheetSize, read_zine};
+use sss_zine_document::{MAX_SAVE_FILE_SIZE, RgbColor, SheetSize, read_zine};
 use sss_zine_infra::Infra;
 use tempfile::TempDir;
 
@@ -25,7 +25,10 @@ fn start_with_sheet(settings_dir: &Path) -> (Store, Dispatcher) {
     let (mut store, dispatcher) = start(settings_dir);
     dispatcher.dispatch(
         &mut store,
-        Event::SheetSizeChosen(SheetSize::new(800, 600).unwrap()),
+        Event::SheetSizeChosen {
+            size: SheetSize::new(800, 600).unwrap(),
+            background: RgbColor::WHITE,
+        },
     );
     (store, dispatcher)
 }
@@ -54,7 +57,10 @@ fn event_reaches_the_model() {
 
     dispatcher.dispatch(
         &mut store,
-        Event::SheetSizeChosen(SheetSize::new(800, 600).unwrap()),
+        Event::SheetSizeChosen {
+            size: SheetSize::new(800, 600).unwrap(),
+            background: RgbColor::WHITE,
+        },
     );
 
     let size = store.model().sheet().unwrap().size();
@@ -69,7 +75,10 @@ fn effect_of_the_model_is_run_by_the_infra() {
 
     dispatcher.dispatch(
         &mut store,
-        Event::SheetSizeChosen(SheetSize::new(800, 600).unwrap()),
+        Event::SheetSizeChosen {
+            size: SheetSize::new(800, 600).unwrap(),
+            background: RgbColor::WHITE,
+        },
     );
 
     let (next, _) = start(dir.path());
@@ -269,7 +278,10 @@ fn file_effect_does_not_go_back_to_the_caller() {
 
     let effects = dispatcher.dispatch(
         &mut store,
-        Event::SheetSizeChosen(SheetSize::new(800, 600).unwrap()),
+        Event::SheetSizeChosen {
+            size: SheetSize::new(800, 600).unwrap(),
+            background: RgbColor::WHITE,
+        },
     );
 
     assert_eq!(effects, []);

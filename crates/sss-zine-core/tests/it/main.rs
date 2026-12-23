@@ -7,6 +7,7 @@ mod background_image_drop;
 mod background_image_file;
 mod blend;
 mod color_history;
+mod creating;
 mod delete_key;
 mod deleting;
 mod deselecting;

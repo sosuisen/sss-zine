@@ -802,17 +802,21 @@ fn value_of_an_unknown_field_breaks_the_contract() {
     change_value(&mut model, "corners", Value::Integer(8));
 }
 
-// パネルが入力欄を出していないときの`ValueChanged`は、契約の違反である。
+// パネルが入力欄を出していないときの`ValueChanged`は、何もしない。取り消しで入力欄が消えた後に、欄の値が届いたときである。
 #[test]
-#[should_panic(expected = "contract")]
-fn value_changed_without_the_inputs_breaks_the_contract() {
+fn value_changed_without_the_inputs_does_nothing() {
     let mut model = model_with_functions();
     let added = add_drawing(&mut model, drawing(200., 100.));
     model.handle(Event::AddTextPressed);
     click_drawing(&mut model, added.id(), 9);
     model.handle(Event::UsageReturned(Err(UsageFailure::Unusable)));
+    let before = model.sheet().unwrap().clone();
 
-    change_value(&mut model, "points", Value::Integer(8));
+    let effects = change_value(&mut model, "points", Value::Integer(8));
+
+    assert_eq!(effects, []);
+    assert_eq!(model.sheet(), Some(&before));
+    assert_eq!(model.drawing_panel(), Some(&DrawingPanel::Unusable));
 }
 
 // 台紙の上にない描画オブジェクトのクリックは、何もしない。削除した直後の項目へのクリックが、描き直しの前に届いたときである。

@@ -55,7 +55,7 @@ sss-zineのアプリのクレートは`crates/`に、描画関数のAPIに関わ
 | `drawing-function/drawing-function-build` | 描画関数のビルド | 描画関数のプラグインをビルドし、できたファイルを描画関数のホストで確かめてから書き出す（ADR 013）。 | `drawing-function-api`、`drawing-function-host` |
 | `drawing-function/drawing-function-preview` | 描画関数のプレビュー | 描画関数を、wasmにせずRustの関数として呼び、入力欄と絵を窓に出す（ADR 013）。画面はFreyaで作る。`sss-zine-ui`には依存しない。色の欄は、色を選ぶパネル（`color-picker`）を開く。色の履歴は、窓を閉じると消える。「Free size」では、枠の右と下と右下のハンドルで、枠の大きさを変えられる。 | `drawing-function-api`、`drawing-function-sdk`、`color-picker` |
 | `drawing-function/color-picker` | 色を選ぶパネル | 色の見本と、それを押すと開く色を選ぶパネルを持つ。アプリとプレビューの両方が使う。プレビューが頼れるように、`drawing-function/`に置く。色の履歴の置き場所は、使う側が文脈で渡す。 | なし |
-| `drawing-function/number-slider` | 数の欄のスライダー | 数の入力欄に▼を付け、押すと欄の下にスライダーを開く。アプリとプレビューの両方が使う。開いているか、フォーカスを持つかは、使う側が文脈に置く`SliderHost`に伝える。文言は使う側が渡す。 | なし |
+| `drawing-function/number-slider` | 数の欄のスライダー | 数の入力欄に▼を付け、押すと欄の下にスライダーを開く。アプリとプレビューの両方が使う。開いているか、フォーカスを持つかは、使う側が文脈に置く`SliderHost`に伝える。文言は使う側が渡す。入力欄は、`color-picker`の`TextField`で包む。 | `color-picker` |
 | `crates/sss-zine-document` | ドキュメント | 台紙とオブジェクトの値の型を定義する。`.zine`のファイルの中身を読み書きする（ADR 022）。値の型のメソッドは、PNGを描くのに要るものと、ファイルの読み書きに要るものを持つ。型の決まりを守って値を作る関数（入力欄の文字列からの`parse`、台紙の大きさのプリセットなど）と、値を入れるだけのセッターも、型と一緒にここに置く。 | `drawing-function-api` |
 | `crates/sss-zine-render` | 描画 | 台紙とオブジェクトを、Skiaのキャンバスに描く（ADR 022）。オブジェクトを1つ描く関数と、台紙を丸ごと描く関数を持つ。画面とPNGは、同じ関数で描く。横書きと縦書きの文字の配置（折り返し、行の高さ、揃え、字間）も、ここで行う。シェーピングだけを、Skiaの段落の部品に任せる。字の箱、キャレットの位置、選択の四角、点から字の番号への変換も、横書きと縦書きで1つの型（`Geometry`）が返す。UIは、編集中の文字も、このレイアウトで描く。`.zine`のファイルを読んでPNGを返す関数（`render_png`）も持つ。ほかのアプリは、この関数を呼ぶ（#458）。Skia（`freya-skia-safe`）に依存し、Freyaのほかのクレートには依存しない。 | `sss-zine-document` |
 | `crates/sss-zine-core` | コア | アプリの状態の型と、状態を変えるロジックを定義する。イベントを受け取り、エフェクトを返す。台紙とオブジェクトの値は、ドキュメントのものを持つ。リサイズや移動など、描き手の操作のためだけのロジックも、ここに置く。描画関数の値の型と確かめは、描画関数のAPIのものを使う（ADR 012）。 | `sss-zine-document`、`drawing-function-api` |
@@ -183,9 +183,9 @@ UIを直すときに、知っておく。
 - ホイールのイベント（`WheelEventData`）は、修飾キーを持たない（Freya 0.5.4）。`sss-zine-ui`は、Ctrl+ホイールとShift+ホイールのために、キーを押したことと離したことから、ショートカットのキーとShiftが押されているかを覚える。画像と描画オブジェクトの四隅のハンドルと辺の中央のハンドルのドラッグも、覚えたShiftを使う。マウスのイベントも、修飾キーを持たないためである。ウィンドウがフォーカスを失うと、Freyaは押されているキーを離したことにする。フォーカスを得たときは、すでに押されているキーの押下を届けない。そのため、ほかのアプリでShiftを押したままウィンドウに戻ると、Shiftを押し直すまで、押されていないものとして扱う。
 - `freya-edit`のカーソルの位置と、`sss-zine-render`の`Geometry`の字の番号は、UTF-16の単位で数える。
 - `freya-edit`の`use_editable`は、最初の文字を一度しか読まない。選択されているテキストオブジェクトが変わったときと、`sss-zine-core`の文字が、エディターの確定した文字と違うときは、`sss-zine-ui`が、エディターの文字を入れ直す（`crates/sss-zine-ui/src/text_editor.rs`）。
-- `freya-edit`の取り消しの履歴は、10ms以内に続いた変更を、1つにまとめる。
+- `freya-edit`の取り消しの履歴は、テキストオブジェクトでは使わない。入力欄だけで使う。10ms以内に続いた変更を、1つにまとめる。
 - `freya-edit`は、ダブルクリックを、自分で数える（`EventsCombos`）。500ms以内に、5px以内で押すと、2回目になる。数えるのはアプリごとなので、テストのウィンドウどうしでは混ざらない。
-- 選択されているテキストオブジェクトは、横書きも縦書きも、`sss-zine-ui`の要素（`crates/sss-zine-ui/src/edited_text.rs`）が、`sss-zine-render`のレイアウトで描く。キャレット、選択の四角、変換中の字の線も、この要素が`Geometry`から描く。文字の中身、キー、取り消し、IMEは、`freya-edit`の`use_editable`に任せる。Freyaの`paragraph`と`ParagraphHolder`は、テキストオブジェクトには使わない。
+- 選択されているテキストオブジェクトは、横書きも縦書きも、`sss-zine-ui`の要素（`crates/sss-zine-ui/src/edited_text.rs`）が、`sss-zine-render`のレイアウトで描く。キャレット、選択の四角、変換中の字の線も、この要素が`Geometry`から描く。文字の中身、キー、IMEは、`freya-edit`の`use_editable`に任せる。Freyaの`paragraph`と`ParagraphHolder`は、テキストオブジェクトには使わない。
 - クリックとドラッグの位置は、`sss-zine-ui`が`Geometry`で字の番号に直し、`freya-edit`の選択を直接書き換える（`crates/sss-zine-ui/src/caret_moves.rs`）。行（縦書きでは列）を移るキーと、HomeとEndも、ここで動かす。ダブルクリックとトリプルクリックは、`freya-edit`の`EventsCombos`で数える。
 - マウスのイベントには、修飾キーが含まれない（Freya 0.5.4）。そこで`sss-zine-ui`は、Shiftを押したことと離したことを覚え、押されている間のクリックを、範囲の選択にする。キーを離したことは、フォーカスがどこにあっても受け取る（`on_global_key_up`）。入力欄でShiftを離しても、範囲の選択が続かないためである。
 - クリックの位置は、テキストオブジェクトの枠の左上からの、論理ピクセルである。`sss-zine-ui`は、台紙の上の点から、テキストオブジェクトの左上を引き、台紙の倍率を掛ける（`crates/sss-zine-ui/src/sheet_view.rs`）。
