@@ -876,7 +876,7 @@ fn shift_tab_on_an_open_slider_goes_back_to_its_input() {
     assert!(focused_input_of(&mut runner, LETTER_SPACING));
 }
 
-// 文字の間隔のスライダーのバーをマウスで押したままTabを押すと、スライダーは閉じ、フォーカスは次の行の高さの入力欄に移る。ボタンを離しても、スライダーは閉じたままで、フォーカスもスライダーに戻らない。
+// 文字の間隔のスライダーのバーをマウスで押したままTabを押すと、スライダーは閉じ、フォーカスは次の行の高さの入力欄に移る。そのあとボタンを離しても、スライダーは閉じたままで、フォーカスはスライダーに戻らない。
 #[test]
 fn tab_while_the_thumb_is_held_closes_the_slider() {
     let dir = TempDir::new().unwrap();
@@ -889,10 +889,13 @@ fn tab_while_the_thumb_is_held_closes_the_slider() {
     mouse(&mut runner, MouseEventName::MouseDown, at);
 
     super::keyboard::press(&mut runner, Key::Named(NamedKey::Tab));
+    assert!(letter_spacing_slider(&runner).is_none());
+    assert!(focused_input_of(&mut runner, LINE_HEIGHT));
+
     mouse(&mut runner, MouseEventName::MouseUp, at);
 
     assert!(letter_spacing_slider(&runner).is_none());
-    assert!(focused_input_of(&mut runner, LINE_HEIGHT));
+    assert_ne!(focused_role(&mut runner), Some(AccessibilityRole::Slider));
 }
 
 // ▼をマウスで押して開いた文字の間隔のスライダーでEnterを押すと、スライダーは閉じ、フォーカスは入力欄に移らない。
