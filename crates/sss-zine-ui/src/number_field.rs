@@ -9,7 +9,7 @@ use crate::{
 
 const BUTTON_WIDTH: f32 = 14.;
 const BUTTON_LEFT_PADDING: f32 = 1.;
-const MIN_SLIDER_WIDTH: f32 = 160.;
+const SLIDER_WIDTH: f32 = 160.;
 const SLIDER_HEIGHT: f32 = 18.;
 const GAP_BELOW_FIELD: f32 = 3.;
 const TRACK_HEIGHT: f32 = 4.;
@@ -22,14 +22,12 @@ const WINDOW_EDGE_GAP: f32 = 4.;
 struct Row {
     left: f32,
     top: f32,
-    right: f32,
     bottom: f32,
 }
 
 impl Row {
     fn box_offset(self, window: (f32, f32)) -> (f32, f32) {
-        let width = self.box_width();
-        let past_right = window.0 - WINDOW_EDGE_GAP - (self.left + width);
+        let past_right = window.0 - WINDOW_EDGE_GAP - (self.left + SLIDER_WIDTH);
         let x = past_right
             .min(0.)
             .max(WINDOW_EDGE_GAP.min(self.left) - self.left);
@@ -42,10 +40,6 @@ impl Row {
             -(self.bottom - self.top + GAP_BELOW_FIELD + height)
         };
         (x, y)
-    }
-
-    fn box_width(self) -> f32 {
-        (self.right - self.left).max(MIN_SLIDER_WIDTH)
     }
 }
 
@@ -108,7 +102,6 @@ impl Component for NumberField {
         let mut row = use_state(|| Row {
             left: 0.,
             top: 0.,
-            right: 0.,
             bottom: 0.,
         });
         let window = *Platform::get().current_window().root_size.read();
@@ -125,7 +118,6 @@ impl Component for NumberField {
                         row.set_if_modified(Row {
                             left: area.min_x(),
                             top: area.min_y(),
-                            right: area.max_x(),
                             bottom: area.max_y(),
                         });
                     })
@@ -160,17 +152,15 @@ impl Component for NumberField {
                         .height(Size::px(0.))
                         .offset_x(offset_x)
                         .offset_y(offset_y)
-                        .child(
-                            dropdown.list(rect().width(Size::px(row.read().box_width())).child(
-                                SliderStrip {
-                                    dropdown: dropdown.clone(),
-                                    name: self.name.clone(),
-                                    range: self.range,
-                                    value: self.value,
-                                    on_slide: self.on_slide.clone(),
-                                },
-                            )),
-                        ),
+                        .child(dropdown.list(rect().width(Size::px(SLIDER_WIDTH)).child(
+                            SliderStrip {
+                                dropdown: dropdown.clone(),
+                                name: self.name.clone(),
+                                range: self.range,
+                                value: self.value,
+                                on_slide: self.on_slide.clone(),
+                            },
+                        ))),
                 )
             })
     }
@@ -210,9 +200,7 @@ impl Component for SliderStrip {
         let slide_to = move |x: f64| {
             let area = *area.peek();
             let length = area.width() - 2. * INSET;
-            if length > 0. {
-                on_slide.call(range.at((x as f32 - area.min_x() - INSET) / length));
-            }
+            on_slide.call(range.at((x as f32 - area.min_x() - INSET) / length));
         };
         let thumb = rect()
             .position(
