@@ -272,6 +272,27 @@ fn undo_and_redo_go_through_typing_and_moving_in_order() {
     assert_eq!(characters(&runner), "テキスト");
 }
 
+// 動かしてから打った文字を、文字と移動の順に取り消すと、やり直しは、移動、文字の順に戻す。文字のやり直しが残っていても、後に取り消した移動が先である。
+#[test]
+fn redo_brings_back_the_move_before_the_character_typed_after_it() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_text(&dir);
+    let before = frame_areas(&runner)[0];
+    move_by(&mut runner, (20., 30.));
+    let after = frame_areas(&runner)[0];
+    type_apart(&mut runner, "b");
+    undo(&mut runner);
+    undo(&mut runner);
+    assert_frame(&runner, before);
+    assert_eq!(characters(&runner), "テキスト");
+
+    redo(&mut runner);
+    assert_frame(&runner, after);
+    assert_eq!(characters(&runner), "テキスト");
+    redo(&mut runner);
+    assert_eq!(characters(&runner), "テキストb");
+}
+
 // 取り消しでテキストの文字が替わると、キャレットは末尾に出て、続けて文字を打てる。
 #[test]
 fn typing_goes_on_after_undo_changed_the_edited_text() {
