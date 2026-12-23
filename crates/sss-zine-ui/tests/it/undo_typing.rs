@@ -108,11 +108,11 @@ fn switching_between_typing_and_deleting_ends_a_chunk() {
     check_undos(&mut runner, vec!["", "abc", "a", "ad"]);
 }
 
-// 矢印のキー、Ctrlと右の矢印、Homeでカーソルを動かすと、まとまりが分かれる。動かないキーでは、分かれない。
+// 左の矢印、Shiftと左の矢印、Home、ショートカットのキーとHomeでカーソルを動かすと、まとまりが分かれる。動かないキーでは、分かれない。
 #[test]
 fn moving_the_caret_with_a_key_ends_a_chunk() {
-    for (key, modifiers, first) in [
-        (NamedKey::ArrowLeft, Modifiers::empty(), "xaby"),
+    for (key, modifiers, typed) in [
+        (NamedKey::ArrowLeft, Modifiers::empty(), "xayb"),
         (NamedKey::ArrowLeft, Modifiers::SHIFT, "xay"),
         (NamedKey::Home, Modifiers::empty(), "yxab"),
         (NamedKey::Home, SHORTCUT_KEY, "yxab"),
@@ -122,11 +122,7 @@ fn moving_the_caret_with_a_key_ends_a_chunk() {
         type_each(&mut runner, "xab");
         keyboard::press_with_modifiers(&mut runner, Key::Named(key), modifiers);
         type_each(&mut runner, "y");
-        let last = characters(&runner);
-        assert_ne!(last, "xab");
-        if first != "xaby" {
-            assert_eq!(last, first, "{key:?} {modifiers:?}");
-        }
+        assert_eq!(characters(&runner), typed, "{key:?} {modifiers:?}");
 
         undo(&mut runner);
         assert_eq!(characters(&runner), "xab", "{key:?} {modifiers:?}");
