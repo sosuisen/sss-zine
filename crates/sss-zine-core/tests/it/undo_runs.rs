@@ -12,7 +12,7 @@ use super::saving::{model_with_selected_empty_text, written};
 use super::selection::model_with_images;
 use super::undoing::{count_undos, redo, state, undo};
 
-type Repeat = fn(&mut Model, u8);
+pub(super) type Repeat = fn(&mut Model, u8);
 
 fn to_object(model: &mut Model, event: SelectedEvent) {
     model.selected_mut().unwrap().handle(event);
@@ -72,7 +72,7 @@ fn resize_freely(model: &mut Model, n: u8) {
     );
 }
 
-fn continuing_events_of_an_image() -> Vec<(&'static str, Repeat)> {
+pub(super) fn continuing_events_of_an_image() -> Vec<(&'static str, Repeat)> {
     vec![
         ("move", |model, n| drag(model, f32::from(n))),
         ("turn", |model, n| {
@@ -95,7 +95,7 @@ fn continuing_events_of_an_image() -> Vec<(&'static str, Repeat)> {
     ]
 }
 
-fn continuing_events_of_a_text() -> Vec<(&'static str, Repeat)> {
+pub(super) fn continuing_events_of_a_text() -> Vec<(&'static str, Repeat)> {
     vec![
         ("characters", |model, n| {
             type_all(model, &"a".repeat(n.into()));

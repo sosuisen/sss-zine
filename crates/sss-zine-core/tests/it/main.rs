@@ -57,6 +57,7 @@ mod turned_resizing;
 mod turning;
 mod typing;
 mod undo_drawings;
+mod undo_every_write;
 mod undo_runs;
 mod undoing;
 mod vertical_text;
