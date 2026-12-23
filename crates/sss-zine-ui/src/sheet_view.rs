@@ -36,9 +36,11 @@ use crate::{
     scroll_bars::{BAR_LAYER, Scrolling, scroll_bars},
     send, send_to_drawing,
     sheet_settings::SheetSettingsDialog,
+    step_end::StepEnd,
     text_editor::{TextEditing, selected_text_view, use_text_editing},
     theme::BACKDROP,
     toolbar::toolbar,
+    undo_keys::{UndoKey, undo_key},
 };
 
 #[derive(PartialEq)]
@@ -824,6 +826,12 @@ impl SheetViewState {
                     DrawingSelectedEvent::ResizeEnded { from: ratio },
                 );
             }
+            if matches!(
+                *self.drag.peek(),
+                Some(Drag::Move { .. } | Drag::Resize { .. } | Drag::Rotate { .. })
+            ) {
+                StepEnd::new(self.store, self.dispatcher).send();
+            }
             self.drag.set_if_modified(None);
             end_panel_drag(self.panel_drag, self.store, self.dispatcher, self.dialogs);
         }
@@ -866,12 +874,29 @@ impl SheetViewState {
         if is_delete_key(event) && !self.is_busy() {
             self.send(ModelEvent::DeletePressed);
         }
+        if let Some(key) = undo_key(event)
+            && !self.is_busy()
+            && !self.editing.is_composing()
+        {
+            self.undo_or_redo(key);
+        }
         if !is_held {
             return;
         }
         if let Some(zoom) = zoom_of(&event.key) {
             self.send(ModelEvent::Zoomed { zoom, anchor: None });
         }
+    }
+
+    fn undo_or_redo(self, key: UndoKey) {
+        if self.editing.undo_or_redo(key) {
+            return;
+        }
+        let random = random_number();
+        self.send(match key {
+            UndoKey::Undo => ModelEvent::UndoPressed { random },
+            UndoKey::Redo => ModelEvent::RedoPressed { random },
+        });
     }
 
     fn is_dragging(self) -> bool {

@@ -13,7 +13,7 @@ use super::sheet_view::{area_of, assert_near, painted_color, sheet_area};
 use super::waiting::settle;
 
 const ANGLE: &str = "角度";
-const OPACITY: &str = "不透明度";
+pub(super) const OPACITY: &str = "不透明度";
 const SAVE: &str = "保存";
 const SHEET_WIDTH: f32 = 600.;
 // The upper object covers x 150..450 and y 150..270, and its center is at (300, 210). Turned by

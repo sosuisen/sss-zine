@@ -7,6 +7,7 @@ use sss_zine_document::{ObjectId, RgbColor, ShadowBlur, ShadowOffset, TextShadow
 use crate::{
     color_code::small_color_code_field,
     color_swatch::{color_picker, color_swatch, inactive_swatch},
+    step_end::StepEnd,
     text_target::TextTarget,
     theme::{colors, input_colors},
 };
@@ -52,6 +53,8 @@ impl Component for ShadowFields {
             color_focus,
         );
         let shown = use_state(|| true);
+        let step_end = StepEnd::new(self.store, self.dispatcher);
+        step_end.use_on_blur(self.focuses);
         let (store, dispatcher) = (self.store, self.dispatcher);
         let target = self.selected.map(|(id, _)| TextTarget {
             id,
@@ -66,9 +69,13 @@ impl Component for ShadowFields {
         let is_on = self.selected.is_some_and(|(_, shadow)| shadow.is_on());
         let enabled = target.is_some() && is_on;
         let picker = self.selected.filter(|_| is_on).map(|(id, shadow)| {
-            color_picker(shadow.color(), id, color, move |picked| {
-                send(TextSelectedEvent::ShadowColorChanged(picked));
-            })
+            color_picker(
+                shadow.color(),
+                id,
+                color,
+                move |picked| send(TextSelectedEvent::ShadowColorChanged(picked)),
+                step_end,
+            )
         });
 
         rect()

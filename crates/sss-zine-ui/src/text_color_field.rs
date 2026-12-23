@@ -6,6 +6,7 @@ use sss_zine_document::{ObjectId, RgbColor};
 use crate::{
     color_code::small_color_code_field,
     color_swatch::{color_picker, color_swatch},
+    step_end::StepEnd,
     text_target::TextTarget,
 };
 
@@ -36,6 +37,8 @@ impl Component for TextColorField {
             dispatcher: self.dispatcher,
         };
         let focus = self.focus;
+        let step_end = StepEnd::new(self.store, self.dispatcher);
+        step_end.use_on_blur([focus]);
 
         rect()
             .horizontal()
@@ -51,6 +54,7 @@ impl Component for TextColorField {
                     move |picked| {
                         target.send(TextSelectedEvent::ColorChanged(picked));
                     },
+                    step_end,
                 )),
             ))
             .child(small_color_code_field(

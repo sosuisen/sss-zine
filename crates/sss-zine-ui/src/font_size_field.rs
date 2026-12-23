@@ -4,7 +4,7 @@ use sss_zine_core::TextSelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_document::{FontSize, ObjectId};
 
-use crate::text_target::TextTarget;
+use crate::{step_end::StepEnd, text_target::TextTarget};
 
 const FIELD_WIDTH: f32 = 36.;
 
@@ -33,6 +33,7 @@ impl Component for FontSizeField {
             dispatcher: self.dispatcher,
         };
         let focus = self.focus;
+        StepEnd::new(self.store, self.dispatcher).use_on_blur([focus]);
         let setter = WritableSetter::new(field, move |text: String| {
             if *field.peek() == text {
                 return;

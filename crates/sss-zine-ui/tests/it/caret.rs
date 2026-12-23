@@ -34,6 +34,23 @@ fn press_with_shortcut_key(runner: &mut TestingRunner, letter: &str, code: Code)
     );
 }
 
+fn redo_with_shift_and_z(runner: &mut TestingRunner) {
+    key_down(
+        runner,
+        Key::Character("Z".to_owned()),
+        Code::KeyZ,
+        SHORTCUT_KEY | Modifiers::SHIFT,
+    );
+}
+
+fn press_redo(runner: &mut TestingRunner, letter: &str) {
+    if cfg!(target_os = "macos") {
+        redo_with_shift_and_z(runner);
+    } else {
+        press_with_shortcut_key(runner, letter, Code::KeyY);
+    }
+}
+
 fn sheet_with_sample_text(dir: &TempDir) -> TestingRunner {
     let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
     add_sample_text(&mut runner);
@@ -133,7 +150,7 @@ fn shortcut_key_and_a_select_all_characters_and_typing_replaces_them() {
     assert_eq!(items(&runner)[0].name, "新");
 }
 
-// ショートカットのキーとZを押すと、最後の文字の変更が取り消され、ショートカットのキーとYを押すと、やり直される。10ms以内に続いた変更は、まとめて1つの変更になるので、間をあけて打つ。
+// ショートカットのキーとZを押すと、最後の文字の変更が取り消され、ショートカットのキーとY（macOSでは、ショートカットのキーとShiftとZ）を押すと、やり直される。10ms以内に続いた変更は、まとめて1つの変更になるので、間をあけて打つ。
 #[test]
 fn shortcut_key_and_z_undo_the_last_change_and_shortcut_key_and_y_redo_it() {
     let dir = TempDir::new().unwrap();
@@ -145,7 +162,7 @@ fn shortcut_key_and_z_undo_the_last_change_and_shortcut_key_and_y_redo_it() {
     assert_eq!(shown_texts(&runner)[0].characters, "テキスト");
     assert_eq!(items(&runner)[0].name, "テキスト");
 
-    press_with_shortcut_key(&mut runner, "y", Code::KeyY);
+    press_redo(&mut runner, "y");
     assert_eq!(shown_texts(&runner)[0].characters, "テキストa");
     assert_eq!(items(&runner)[0].name, "テキストa");
 }
@@ -167,7 +184,7 @@ fn composing_characters_are_shown_underlined_at_the_caret() {
     assert_eq!(items(&runner)[0].name, "テキスト");
 }
 
-// パネルで別のテキストオブジェクトを選び、ハンドルをクリックすると、変換中の文字は捨てられ、カーソルは選んだテキストオブジェクトの末尾に出る。前のテキストオブジェクトの変更は、ショートカットのキーとZで取り消されない。2つ目に追加したテキストオブジェクトでも、カーソルを動かせて、変換中の文字が出る。
+// パネルで別のテキストオブジェクトを選び、ハンドルをクリックすると、変換中の文字は捨てられ、カーソルは選んだテキストオブジェクトの末尾に出る。ショートカットのキーとZは、選んだテキストオブジェクトに打った文字だけを取り消す。2つ目に追加したテキストオブジェクトでも、カーソルを動かせて、変換中の文字が出る。
 #[test]
 fn selecting_another_text_starts_its_editing_afresh() {
     let dir = TempDir::new().unwrap();
@@ -187,9 +204,12 @@ fn selecting_another_text_starts_its_editing_afresh() {
     assert_eq!(texts[1].underlined, "");
     assert_eq!(texts[1].cursor, None);
 
-    press_with_shortcut_key(&mut runner, "z", Code::KeyZ);
     type_characters(&mut runner, "下");
     assert_eq!(shown_texts(&runner)[0].characters, "テキスト下");
+    press_with_shortcut_key(&mut runner, "z", Code::KeyZ);
+    let texts = shown_texts(&runner);
+    assert_eq!(texts[0].characters, "テキスト");
+    assert_eq!(texts[1].characters, "テキスト");
 }
 
 // Ctrlを押しながら打った、A、C、X、V、Z、Y以外の文字は、テキストオブジェクトに入らない。Shiftも押していても、同じである。
@@ -279,7 +299,7 @@ fn shortcut_letters_with_the_other_modifier_key_do_nothing() {
     assert_eq!(items(&runner)[0].name, "テキスト");
 }
 
-// Caps Lockを入れていても、Shiftを押していても、ショートカットのキーとZ、Y、Aは、操作として働く。大文字は、テキストオブジェクトに入らない。ショートカットのキーとShiftとZは、取り消しである。
+// Caps Lockを入れていても、Shiftを押していても、ショートカットのキーとZ、Y、Aは、操作として働く。大文字は、テキストオブジェクトに入らない。ショートカットのキーとShiftとZは、やり直しである。
 #[test]
 fn uppercase_letters_with_the_shortcut_key_work_as_operations() {
     let dir = TempDir::new().unwrap();
@@ -287,15 +307,13 @@ fn uppercase_letters_with_the_shortcut_key_work_as_operations() {
     thread::sleep(Duration::from_millis(30));
     type_characters(&mut runner, "a");
 
-    key_down(
-        &mut runner,
-        Key::Character("Z".to_owned()),
-        Code::KeyZ,
-        SHORTCUT_KEY | Modifiers::SHIFT,
-    );
+    press_with_shortcut_key(&mut runner, "Z", Code::KeyZ);
     assert_eq!(shown_texts(&runner)[0].characters, "テキスト");
+    redo_with_shift_and_z(&mut runner);
+    assert_eq!(shown_texts(&runner)[0].characters, "テキストa");
 
-    press_with_shortcut_key(&mut runner, "Y", Code::KeyY);
+    press_with_shortcut_key(&mut runner, "Z", Code::KeyZ);
+    press_redo(&mut runner, "Y");
     assert_eq!(shown_texts(&runner)[0].characters, "テキストa");
 
     press_with_shortcut_key(&mut runner, "A", Code::KeyA);

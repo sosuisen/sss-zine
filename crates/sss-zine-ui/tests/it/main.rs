@@ -95,6 +95,8 @@ mod theme;
 mod translations;
 mod turned_on_scaled_display;
 mod typing;
+mod undo_keys;
+mod undo_steps;
 mod vertical_editing;
 mod vertical_text;
 mod visibility;

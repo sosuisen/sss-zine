@@ -87,6 +87,10 @@ impl Component for SheetSizeDialog {
 
         let is_asking = store.read().model().confirming_leave().is_some();
         let code_name = color_code_name();
+        let pick = move |color| {
+            background.set(color);
+            code.set(rgb_of(color).to_hex());
+        };
         let mut dialog = dialog_frame()
             .child(label().font_size(20.).text(t!("sheet-size")))
             .child(preset_menu(size.ok(), (width, height), |_| {}))
@@ -102,10 +106,7 @@ impl Component for SheetSizeDialog {
             .child(background_row(
                 *background.read(),
                 is_asking,
-                move |color| {
-                    background.set(color);
-                    code.set(rgb_of(color).to_hex());
-                },
+                (pick, || {}),
                 color_code_field(code_name, code, code_focus, shown, apply_typed, apply_code),
             ));
         if parsed_code.is_err() {
@@ -160,7 +161,7 @@ fn create_sheet(
 pub(crate) fn background_row(
     value: Color,
     is_asking: bool,
-    on_change: impl FnMut(Color) + 'static,
+    (on_change, on_settle): (impl FnMut(Color) + 'static, impl Fn() + 'static),
     code: Rect,
 ) -> Rect {
     rect()
@@ -168,7 +169,7 @@ pub(crate) fn background_row(
         .cross_align(Alignment::Center)
         .spacing(8.)
         .child(label().text(t!("background-color")))
-        .child(background_picker(value, is_asking, on_change))
+        .child(background_picker(value, is_asking, on_change, on_settle))
         .child(code)
 }
 

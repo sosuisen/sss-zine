@@ -16,6 +16,7 @@ use crate::{
     edited_text::{LaidOut, LayoutHolder, Marks, with_edited_text},
     object_look::upright_height,
     objects::{horizontal_frame, vertical_frame},
+    undo_keys::{UndoKey, history_letter},
 };
 
 #[derive(Clone, Copy, PartialEq)]
@@ -113,6 +114,9 @@ impl TextEditing {
             let mut is_extending = self.is_extending;
             is_extending.set_if_modified(true);
         }
+        if history_letter(event).is_some() {
+            return;
+        }
         let Some(key) = editor_key(event) else {
             return;
         };
@@ -125,6 +129,7 @@ impl TextEditing {
             return;
         }
         self.set_upstream(Caret::default());
+        self.forget_changes_of_closed_steps();
         let key = self
             .with_layout(|laid_out| {
                 caret_moves::reading_order_key(&key, laid_out.layout.geometry())
@@ -137,6 +142,47 @@ impl TextEditing {
             holder: None,
         });
         self.send(editable.editor().peek().committed_text());
+    }
+
+    fn forget_changes_of_closed_steps(&self) {
+        if !self.store.peek().model().is_typing_step_open() {
+            let mut editable = self.editable;
+            editable.editor_mut().write().editor_history_mut().clear();
+        }
+    }
+
+    pub(crate) fn is_composing(&self) -> bool {
+        self.editable.editor().peek().has_preedit()
+    }
+
+    pub(crate) fn undo_or_redo(&self, way: UndoKey) -> bool {
+        let edited = selected_text(&self.store.peek()).map(|(id, _)| id);
+        if !self.shows_caret() || !edited.is_some_and(|id| self.follows(id)) {
+            return false;
+        }
+        let mut editable = self.editable;
+        let (is_editors, key) = {
+            let store = self.store.peek();
+            let model = store.model();
+            let mut editor = editable.editor_mut().write();
+            let history = editor.editor_history_mut();
+            match way {
+                UndoKey::Undo => (model.is_typing_step_open() && history.can_undo(), "z"),
+                UndoKey::Redo => (!model.can_redo() && history.can_redo(), "y"),
+            }
+        };
+        if is_editors {
+            self.forget_line_place();
+            self.set_upstream(Caret::default());
+            editable.process_event(EditableEvent::KeyDown {
+                key: &Key::Character(key.to_owned()),
+                modifiers: Modifiers::ctrl_or_meta(),
+                editor_line: Some(EditorLine::SingleParagraph),
+                holder: None,
+            });
+            self.send(editable.editor().peek().committed_text());
+        }
+        is_editors
     }
 
     fn with_layout<R>(&self, read: impl FnOnce(&LaidOut) -> Option<R>) -> Option<R> {

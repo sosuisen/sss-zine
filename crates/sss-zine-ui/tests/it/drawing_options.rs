@@ -246,7 +246,7 @@ fn top_options_button_shows_the_drawing_dialog_at_the_place_where_it_was_closed(
 const TALL: (f32, f32) = (1024., 1200.);
 const SHORT: (f32, f32) = (1024., 300.);
 const SCROLLBAR_WIDTH: f32 = 20.;
-const RANDOM: &str = "ランダム";
+pub(super) const RANDOM: &str = "ランダム";
 const COULD_NOT_DRAW: &str = "描けませんでした";
 const MISSING: &str = "プラグインが見つかりません";
 const UNUSABLE: &str = "使えないプラグインです";
@@ -721,7 +721,7 @@ pub(super) fn reveal(runner: &mut TestingRunner, name: &str) {
     panic!("the field never came into the dialog: {name}");
 }
 
-fn selected_rows(runner: &TestingRunner) -> Vec<String> {
+pub(super) fn selected_rows(runner: &TestingRunner) -> Vec<String> {
     rows(runner)
         .into_iter()
         .filter(|row| row.is_selected)
@@ -769,7 +769,7 @@ fn send_list_to(runner: &mut TestingRunner, field: &str, label: &str) -> Option<
     None
 }
 
-fn choose(runner: &mut TestingRunner, label: &str) {
+pub(super) fn choose(runner: &mut TestingRunner, label: &str) {
     let row = send_list_to(runner, LABELS[0], label)
         .unwrap_or_else(|| panic!("the row never came into the list: {label}"));
     click(runner, row.center());

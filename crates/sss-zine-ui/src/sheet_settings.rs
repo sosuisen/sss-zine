@@ -15,6 +15,7 @@ use crate::{
     sheet_size_dialog::{
         Side, background_row, invalid_size_text, preset_menu, side_field, side_input,
     },
+    step_end::StepEnd,
 };
 use sss_zine_core::Event as ModelEvent;
 use sss_zine_document::{RgbColor, SheetSize};
@@ -50,8 +51,8 @@ impl Component for SheetSettingsDialog {
                 model.is_asking_background_image(),
             )
         };
-        let mut background = use_state(move || current);
-        let mut code = use_state(move || current_color.to_hex());
+        let background = use_state(move || current);
+        let code = use_state(move || current_color.to_hex());
         let mut width = use_state(move || size.width().to_string());
         let mut height = use_state(move || size.height().to_string());
         use_side_effect_with_deps(&size, move |size| {
@@ -71,7 +72,11 @@ impl Component for SheetSettingsDialog {
         let apply_size = move || apply_sheet_size(store, dispatcher, dialogs, width, height);
 
         let parsed_code = RgbColor::parse(&code.read());
-        let apply_code = move || apply_color_code(store, dispatcher, dialogs, code, background);
+        let step_end = StepEnd::new(store, dispatcher);
+        let apply_code = move || {
+            apply_color_code(store, dispatcher, dialogs, code, background);
+            step_end.send();
+        };
         let apply_typed = move |chosen| apply_color(store, dispatcher, dialogs, background, chosen);
         let code_focus = use_a11y();
         use_apply_on_blur([code_focus], apply_code);
@@ -87,16 +92,13 @@ impl Component for SheetSettingsDialog {
             (Side::Width, width, width_focus),
             (Side::Height, height, height_focus),
         ];
+        let pick = pick_background((store, dispatcher, dialogs), background, code);
         let mut dialog = dialog_frame()
             .child(label().font_size(20.).text(t!("sheet-settings")))
             .child(background_row(
                 *background.read(),
                 was_confirming,
-                move |color| {
-                    background.set(color);
-                    code.set(rgb_of(color).to_hex());
-                    choose_background(store, dispatcher, dialogs, color);
-                },
+                (pick, move || step_end.send()),
                 color_code_field(code_name, code, code_focus, shown, apply_typed, apply_code),
             ));
         if parsed_code.is_err() {
@@ -132,6 +134,18 @@ impl Component for SheetSettingsDialog {
                 close();
             }
         })
+    }
+}
+
+fn pick_background(
+    (store, dispatcher, dialogs): (State<Store>, State<Dispatcher>, State<FileDialogs>),
+    mut background: State<Color>,
+    mut code: State<String>,
+) -> impl FnMut(Color) + 'static {
+    move |color| {
+        background.set(color);
+        code.set(rgb_of(color).to_hex());
+        choose_background(store, dispatcher, dialogs, color);
     }
 }
 

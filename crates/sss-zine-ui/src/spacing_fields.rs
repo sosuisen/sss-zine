@@ -4,7 +4,7 @@ use sss_zine_core::TextSelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_document::{LetterSpacing, LineHeight, ObjectId};
 
-use crate::{text_target::TextTarget, theme::input_colors};
+use crate::{step_end::StepEnd, text_target::TextTarget, theme::input_colors};
 
 const FIELD_WIDTH: f32 = 40.;
 
@@ -77,6 +77,7 @@ impl Component for SpacingField {
         });
         let kind = self.kind;
         let focus = self.focus;
+        StepEnd::new(self.store, self.dispatcher).use_on_blur([focus]);
         let setter = WritableSetter::new(field, move |text: String| {
             if *field.peek() == text {
                 return;

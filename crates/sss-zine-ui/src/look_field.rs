@@ -7,6 +7,7 @@ use sss_zine_document::{Object, ObjectId, Opacity, Rotation};
 use crate::{
     sample_width::{FIELD_SIDE_PADDING, hidden_label, widest_sample_space},
     size_field::{Typed, field_key_cancelling_on_escape, small_input_layout, take_typed},
+    step_end::StepEnd,
     theme::input_colors,
 };
 
@@ -101,12 +102,23 @@ impl Component for LookField {
         let mut typed: Typed = use_state(|| None);
         let id = self.selected.as_ref().map(|(id, _)| *id);
         let is_focused = use_focus(focus)().is_focused();
+        let step_end = StepEnd::new(store, dispatcher);
+        let mut was_focused = use_state(|| false);
         use_side_effect_with_deps(&is_focused, move |is_focused| {
-            if !*is_focused
-                && let Some(event) = take_typed(typed, store).and_then(|text| value.event(&text))
+            if *is_focused {
+                was_focused.set(true);
+                return;
+            }
+            let typed = take_typed(typed, store);
+            let has_ended = typed.is_some() || *was_focused.peek();
+            was_focused.set_if_modified(false);
+            if let Some(event) = typed.and_then(|text| value.event(&text))
                 && let Some(mut selected) = dispatcher.peek().selected(&mut store.write())
             {
                 selected.dispatch(event);
+            }
+            if has_ended {
+                step_end.send();
             }
         });
         let width = use_state(|| 0.);
