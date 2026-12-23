@@ -120,7 +120,7 @@ fn size_block(
         .child(LookField::new(
             LookValue::Angle,
             selected,
-            panel.angle_focus,
+            (panel.angle_focus, panel.modals.is_shown()),
             (store, dispatcher),
         ));
     let second_row = size_row()

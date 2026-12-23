@@ -87,6 +87,7 @@ pub(crate) struct LookField {
     value: LookValue,
     selected: Option<(ObjectId, String, i64)>,
     focus: AccessibilityId,
+    is_modal: bool,
     store: State<Store>,
     dispatcher: State<Dispatcher>,
 }
@@ -95,7 +96,7 @@ impl LookField {
     pub(crate) fn new(
         value: LookValue,
         selected: Option<&Object>,
-        focus: AccessibilityId,
+        (focus, is_modal): (AccessibilityId, bool),
         (store, dispatcher): (State<Store>, State<Dispatcher>),
     ) -> Self {
         Self {
@@ -103,6 +104,7 @@ impl LookField {
             selected: selected
                 .map(|object| (object.id(), value.shown(object), value.slider_value(object))),
             focus,
+            is_modal,
             store,
             dispatcher,
         }
@@ -178,7 +180,7 @@ impl Component for LookField {
             }),
             release: Release::Unfocus,
             enabled: is_selected,
-            is_blocked: false,
+            is_blocked: self.is_modal,
         };
 
         rect()
