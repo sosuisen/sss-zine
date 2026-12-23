@@ -528,6 +528,12 @@ pub enum Event {
         /// How far the view moves down, in logical pixels.
         dy: f32,
     },
+    /// The artist ended an operation that sends its event many times, such as a drag.
+    ///
+    /// The same operation on the same object is a new step of the undo history afterwards
+    /// (ADR 023). The sheet and the selection stay as they are.
+    /// This event can arrive before the sheet is made.
+    StepEnded,
     /// The artist asked to undo the last operation on the sheet.
     ///
     /// The sheet, the selection and the caret of the selected text go back to what they were

@@ -73,6 +73,7 @@ impl Model {
             | Event::ViewResized { .. }
             | Event::Zoomed { .. }
             | Event::Scrolled { .. }
+            | Event::StepEnded
             | Event::UndoPressed { .. }
             | Event::RedoPressed { .. } => Writing::Nothing,
         }

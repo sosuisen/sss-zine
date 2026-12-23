@@ -646,6 +646,7 @@ impl Model {
             Event::ViewResized { width, height } => self.view_resized(width, height),
             Event::Zoomed { zoom, anchor } => self.zoom(zoom, anchor),
             Event::Scrolled { dx, dy } => self.scroll(dx, dy),
+            Event::StepEnded => {}
             Event::UndoPressed { .. } => self.travel(History::undo),
             Event::RedoPressed { .. } => self.travel(History::redo),
         }
