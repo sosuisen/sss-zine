@@ -243,7 +243,12 @@ impl Component for SliderStrip {
         let mut dragging = use_state(|| false);
         let mut sent = use_state(|| None::<f64>);
         let colors = colors();
-        let (range, value) = (self.range, self.value);
+        let range = self.range;
+        let value = if *sent.read() == Some(range.min) && self.value == range.max {
+            range.min
+        } else {
+            self.value
+        };
         let length = (area.read().width() - 2. * INSET).max(0.);
         let at = range.share(value) as f32 * length;
         let bar = |left: f32, width: f32, color: Color| {
@@ -317,6 +322,8 @@ impl Component for SliderStrip {
                     return false;
                 };
                 if let Some(target) = moved {
+                    let mut sent = sent;
+                    sent.set(Some(target));
                     keyed.call(target);
                 }
                 true
