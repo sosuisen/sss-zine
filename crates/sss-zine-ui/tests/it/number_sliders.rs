@@ -572,3 +572,33 @@ fn angle_slider_keeps_its_thumb_at_the_left_end_at_minus_180() {
     open_slider(&mut runner, ANGLE);
     assert_eq!(slider_values(&runner, ANGLE), Some((180., -180., 180.)));
 }
+
+fn expanded(runner: &TestingRunner, name: &str) -> Option<bool> {
+    runner.find(|_, element| {
+        let builder = &element.accessibility().builder;
+        (builder.role() == AccessibilityRole::Button
+            && builder.label() == Some(format!("{name}のスライダー").as_str()))
+        .then(|| builder.is_expanded())?
+    })
+}
+
+fn has_list_box(runner: &TestingRunner) -> bool {
+    runner
+        .find(|_, element| {
+            (element.accessibility().builder.role() == AccessibilityRole::ListBox).then_some(())
+        })
+        .is_some()
+}
+
+// スライダーの▼は、閉じているときは閉じている、開いているときは開いていると、支援技術に伝える。開いたスライダーの箱は、項目の一覧（リストボックス）ではない。
+#[test]
+fn slider_button_tells_whether_its_slider_is_open() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    assert_eq!(expanded(&runner, LETTER_SPACING), Some(false));
+
+    open_slider(&mut runner, LETTER_SPACING);
+
+    assert_eq!(expanded(&runner, LETTER_SPACING), Some(true));
+    assert!(!has_list_box(&runner));
+}
