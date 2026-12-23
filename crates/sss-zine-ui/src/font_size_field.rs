@@ -4,15 +4,21 @@ use sss_zine_core::TextSelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_document::{FontSize, ObjectId};
 
-use crate::text_target::TextTarget;
+use crate::{
+    dropdown::Release,
+    number_field::{NumberField, SliderRange},
+    text_target::TextTarget,
+};
 
 const FIELD_WIDTH: f32 = 36.;
+const SLIDER_RANGE: SliderRange = SliderRange::whole(1, 100);
 
 #[derive(PartialEq)]
 pub(crate) struct FontSizeField {
     pub(crate) id: ObjectId,
     pub(crate) font_size: u32,
     pub(crate) focus: AccessibilityId,
+    pub(crate) is_modal: bool,
     pub(crate) store: State<Store>,
     pub(crate) dispatcher: State<Dispatcher>,
 }
@@ -33,13 +39,17 @@ impl Component for FontSizeField {
             dispatcher: self.dispatcher,
         };
         let focus = self.focus;
+        let send_size = move |text: &str| {
+            if let Ok(size) = FontSize::parse(text) {
+                target.send(TextSelectedEvent::FontSizeChanged(size));
+            }
+        };
+        let on_slide = move |size: f64| send_size(&size.to_string());
         let setter = WritableSetter::new(field, move |text: String| {
             if *field.peek() == text {
                 return;
             }
-            if let Ok(size) = FontSize::parse(&text) {
-                target.send(TextSelectedEvent::FontSizeChanged(size));
-            }
+            send_size(&text);
             field.set(text);
         });
 
@@ -50,14 +60,21 @@ impl Component for FontSizeField {
             .a11y_role(AccessibilityRole::Group)
             .a11y_alt(t!("font-size"))
             .child(label().text(t!("size")))
-            .child(
-                Input::new(setter)
+            .child(NumberField {
+                input: Input::new(setter)
                     .a11y_id(focus)
                     .on_pre_key_down(is_field_key)
                     .theme_layout(crate::size_field::small_input_layout())
                     .on_submit(move |_| focus.request_unfocus())
                     .width(Size::px(FIELD_WIDTH)),
-            )
+                name: t!("font-size"),
+                range: SLIDER_RANGE,
+                value: f64::from(font_size),
+                on_slide: EventHandler::new(on_slide),
+                release: Release::Unfocus,
+                enabled: true,
+                is_blocked: self.is_modal,
+            })
             .child(label().text("px"))
     }
 }

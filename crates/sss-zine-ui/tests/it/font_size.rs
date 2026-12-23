@@ -74,11 +74,11 @@ pub(super) fn field_text(runner: &TestingRunner) -> String {
     field.text
 }
 
-fn shown_font_sizes(runner: &TestingRunner) -> Vec<f32> {
+pub(super) fn shown_font_sizes(runner: &TestingRunner) -> Vec<f32> {
     shown_text_objects(runner, |shown| shown.layout().geometry().em())
 }
 
-fn shown_characters(runner: &TestingRunner) -> Vec<String> {
+pub(super) fn shown_characters(runner: &TestingRunner) -> Vec<String> {
     shown_text_objects(runner, |shown| shown.text.text().to_owned())
 }
 

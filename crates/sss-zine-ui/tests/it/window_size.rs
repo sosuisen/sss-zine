@@ -18,7 +18,7 @@ fn kept_window_size(settings_dir: &Path) -> Option<WindowSize> {
     Model::new(Infra::new(settings_dir).read_settings().as_deref()).window_size()
 }
 
-fn resize_window(runner: &mut TestingRunner, (width, height): (f32, f32)) {
+pub(super) fn resize_window(runner: &mut TestingRunner, (width, height): (f32, f32)) {
     runner.run_in(|| {
         let mut root_size = Platform::get().current_window().root_size;
         let mut size = *root_size.peek();

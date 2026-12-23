@@ -276,6 +276,7 @@ fn text_rows(
             id: text.id,
             font_size: text.font_size,
             focus: font_size_focus,
+            is_modal,
             store,
             dispatcher,
         });

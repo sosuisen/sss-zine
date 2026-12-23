@@ -9,8 +9,10 @@ use crate::{
     FileDialogs,
     color_swatch::{SWATCH_CORNER_RADIUS, SWATCH_SIZE, swatch_edge},
     drawing_menu::{drawing_name, function_of},
+    dropdown::Release,
     floating_dialog::{DialogPlace, floating_dialog},
     language::color_picker_texts,
+    number_field::{NumberField, SliderRange},
     object_options::ObjectOptions,
     random_number,
     rgb::{color_of, rgb_of},
@@ -28,6 +30,7 @@ const RANGE_SPACING: f32 = 8.;
 const RANGE_GAP: &str = "   ";
 const SMALL_BUTTON_PADDING: (f32, f32) = (1., 6.);
 const RANGE_SIZE: f32 = 11.;
+const SLIDER_CAP: f64 = 500.;
 
 /// Returns the text of `texts` in `language`, or an empty text when there is none.
 pub(crate) fn text_in(texts: &[Localized], language: &str) -> String {
@@ -185,15 +188,17 @@ impl Component for FieldInput {
                 None,
             ),
             _ => (
-                Some(
+                Some(number_input(
                     Input::new(setter)
                         .a11y_id(focus)
                         .on_pre_key_down(is_field_key)
                         .theme_layout(small_input_layout())
                         .on_submit(move |_| focus.request_unfocus())
-                        .width(Size::px(FIELD_WIDTH))
-                        .into_element(),
-                ),
+                        .width(Size::px(FIELD_WIDTH)),
+                    (&self.field.field_type, &self.value, &name),
+                    sender.clone(),
+                    self.is_modal,
+                )),
                 None,
             ),
         };
@@ -381,6 +386,65 @@ fn color(key: (ObjectId, bool), name: &str, value: &Value, sender: ValueSender) 
             .swatch_size(SWATCH_SIZE)
             .key(key),
         )
+}
+
+fn number_input(
+    input: Input,
+    (field_type, value, name): (&FieldType, &Value, &str),
+    sender: ValueSender,
+    is_modal: bool,
+) -> Element {
+    let Some(range) = slider_of(field_type) else {
+        return input.into_element();
+    };
+    let value = match value {
+        Value::Integer(value) => f64::from(*value),
+        Value::Float(value) => *value,
+        _ => range.min,
+    };
+    let field_type = field_type.clone();
+    NumberField {
+        input,
+        name: name.to_owned(),
+        range,
+        value,
+        on_slide: EventHandler::new(move |slid: f64| {
+            if let Some(value) = slid_value(&field_type, slid) {
+                sender.send(value);
+            }
+        }),
+        release: Release::Unfocus,
+        enabled: true,
+        is_blocked: is_modal,
+    }
+    .into_element()
+}
+
+fn slider_of(field_type: &FieldType) -> Option<SliderRange> {
+    let (min, max, is_integer) = match *field_type {
+        FieldType::Integer { min, max, .. } => (f64::from(min), f64::from(max), true),
+        FieldType::Float { min, max, .. } => (min, max, false),
+        _ => return None,
+    };
+    let max = max.min(SLIDER_CAP);
+    if !(min.is_finite() && max.is_finite() && min < max) {
+        return None;
+    }
+    let step = match max - min {
+        _ if is_integer => 1.,
+        width if width >= 10. => 1.,
+        width if width >= 1. => 0.1,
+        _ => 0.01,
+    };
+    Some(SliderRange { min, max, step })
+}
+
+fn slid_value(field_type: &FieldType, slid: f64) -> Option<Value> {
+    let value = match field_type {
+        FieldType::Integer { .. } => Value::Integer(slid as i32),
+        _ => Value::Float(slid),
+    };
+    field_type.accepts(&value).then_some(value)
 }
 
 fn shown(value: &Value) -> String {

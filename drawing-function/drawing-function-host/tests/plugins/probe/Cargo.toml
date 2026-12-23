@@ -30,6 +30,12 @@ framed = []
 colored = []
 # The fields are three choices, `three`, `six` and `seven`, of that many modes.
 short = []
+# The fields are numbers with the ranges that the sliders of a host must handle: wide, high,
+# narrow, empty and huge ones.
+ranges = []
+# The fields are those of `ranges` but `same`, `pi` and `zero`. They make the body of the options
+# dialog 234 pixels high, a height whose 100% comes out a hair smaller in f32.
+tight = []
 
 [profile.release]
 opt-level = "s"
