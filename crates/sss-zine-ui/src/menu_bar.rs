@@ -7,8 +7,8 @@ use sss_zine_core::Language;
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
-    EditCommand, EnabledEditItems, FileDialogs, edit_items::EditItems, field_leaving::FieldLeaving,
-    modal_dialogs::ModalDialogs, press_menu_item, send,
+    EditCommand, EnabledEditItems, FileDialogs, edit_steps::EditSteps, modal_dialogs::ModalDialogs,
+    press_menu_item, send,
 };
 
 /// An item of the file menu, in the menu bar of the OS or in the window.
@@ -86,7 +86,8 @@ impl MenuBar {
     /// Tells the screen that the artist chose `command` of the edit menu in the menu bar.
     ///
     /// The screen first takes the focus away from a field, so the value of the field is
-    /// settled. After that it does what the item of the edit menu of the window does.
+    /// settled. After that it undoes or redoes one step of the sheet.
+    /// The undo and redo keys and the edit menu of the window do the same.
     /// While [`MenuBar::on_edit_items`] tells that no item can be chosen, the screen ignores
     /// `command`.
     pub fn press_edit(&self, command: EditCommand) {
@@ -160,7 +161,7 @@ impl Default for MenuBar {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub(crate) struct Screen {
     pub(crate) store: State<Store>,
     pub(crate) dispatcher: State<Dispatcher>,
@@ -175,7 +176,7 @@ impl Screen {
         }
     }
 
-    fn press_edit(self, command: EditCommand) {
+    pub(crate) fn press_edit(self, command: EditCommand) {
         send(self.store, self.dispatcher, self.dialogs, command.event());
     }
 
@@ -188,7 +189,7 @@ impl Screen {
     }
 }
 
-pub(crate) fn use_menu_bar(menu_bar: Option<&MenuBar>, screen: Screen, edit_items: EditItems) {
+pub(crate) fn use_menu_bar(menu_bar: Option<&MenuBar>, screen: Screen, edit_steps: EditSteps) {
     let Some(menu_bar) = menu_bar else {
         return;
     };
@@ -202,16 +203,13 @@ pub(crate) fn use_menu_bar(menu_bar: Option<&MenuBar>, screen: Screen, edit_item
             }
         });
     });
-    FieldLeaving::use_for(|mut leaving| {
+    use_hook(|| {
         let Some(mut commands) = menu_bar.take_edit_commands() else {
             return;
         };
         spawn(async move {
             while let Some(command) = commands.next().await {
-                if !edit_items.are_stopped() {
-                    leaving.leave_field().await;
-                    screen.press_edit(command);
-                }
+                edit_steps.press(command);
             }
         });
     });

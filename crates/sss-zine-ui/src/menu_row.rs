@@ -2,8 +2,8 @@ use freya::{i18n::t, prelude::*};
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
-    EditCommand, FileDialogs, MenuCommand, NewSheet, PressedInside, edit_items::EditItems,
-    press_menu_item, send, theme::colors, use_open_bar_menu,
+    EditCommand, FileDialogs, MenuCommand, NewSheet, PressedInside, edit_steps::EditSteps,
+    press_menu_item, theme::colors, use_open_bar_menu,
 };
 
 const BAR_TEXT: (u8, u8, u8) = (255, 255, 255);
@@ -73,7 +73,7 @@ pub(crate) struct MenuRow {
     pub(crate) dispatcher: State<Dispatcher>,
     pub(crate) dialogs: State<FileDialogs>,
     pub(crate) new_sheet: NewSheet,
-    pub(crate) edit_items: EditItems,
+    pub(crate) edit_steps: EditSteps,
     pub(crate) open: State<Option<BarMenu>>,
 }
 
@@ -159,8 +159,8 @@ impl MenuRow {
             Item::File(MenuCommand::SaveAs) => model.sheet().is_some(),
             Item::File(_) => true,
             Item::Edit(command) => match command {
-                EditCommand::Undo => self.edit_items.enabled_in_the_window().undo,
-                EditCommand::Redo => self.edit_items.enabled_in_the_window().redo,
+                EditCommand::Undo => self.edit_steps.items.enabled().undo,
+                EditCommand::Redo => self.edit_steps.items.enabled().redo,
             },
         }
     }
@@ -177,7 +177,7 @@ impl MenuRow {
                 press_menu_item(self.store, self.dispatcher, self.dialogs, command);
             }
             Item::Edit(command) => {
-                send(self.store, self.dispatcher, self.dialogs, command.event());
+                self.edit_steps.press(command);
             }
         }
     }

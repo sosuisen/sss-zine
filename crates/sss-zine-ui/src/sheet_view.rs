@@ -15,7 +15,8 @@ use crate::{
     drawing_menu::use_shape_menu_state,
     drawing_options::{DrawingOptionsDialog, DrawingOptionsPlace, DrawingTarget},
     dropdown::FocusHandOff,
-    edit_items::{EditItems, EnabledEditItems},
+    edit_items::EnabledEditItems,
+    edit_steps::EditSteps,
     eyedropper::Eyedropper,
     format_dialog::{
         FormatDialog, FormatFocuses, FormatPlace, SelectedFormat, SelectedText, TextTools,
@@ -56,7 +57,7 @@ pub(crate) struct SheetView {
     pub(crate) drawing_place: DrawingOptionsPlace,
     pub(crate) options: ObjectOptions,
     pub(crate) has_menu_row: bool,
-    pub(crate) edit_items: EditItems,
+    pub(crate) edit_steps: EditSteps,
     pub(crate) modals: ModalDialogs,
     pub(crate) eyedropper: Eyedropper,
     pub(crate) new_sheet: NewSheet,
@@ -110,8 +111,10 @@ impl Component for SheetView {
             color_panels: OpenColorPanels::provide(),
             options: self.options,
             modals: self.modals,
+            edit_steps: self.edit_steps,
         };
-        self.edit_items
+        self.edit_steps
+            .items
             .use_follow(move || view.enabled_edit_items());
 
         rect()
@@ -133,7 +136,7 @@ impl Component for SheetView {
                 dispatcher,
                 dialogs,
                 new_sheet: self.new_sheet,
-                edit_items: self.edit_items,
+                edit_steps: self.edit_steps,
                 open: open_menu,
             }))
             .child(work_area(
@@ -443,6 +446,7 @@ struct SheetViewState {
     menus: OpenMenus,
     sliders: SliderHost,
     color_panels: OpenColorPanels,
+    edit_steps: EditSteps,
     options: ObjectOptions,
     modals: ModalDialogs,
 }
@@ -915,11 +919,10 @@ impl SheetViewState {
         if is_delete_key(event) && !self.is_busy() {
             self.send(ModelEvent::DeletePressed);
         }
-        if let Some(key) = undo_key(event)
-            && !self.is_busy()
-            && !self.editing.is_composing()
+        if let Some(command) = undo_key(event)
+            && !self.menus.is_any_open()
         {
-            self.send(key.event());
+            self.edit_steps.press(command);
         }
         if !is_held {
             return;

@@ -332,7 +332,8 @@ fn nothing_happens_during_a_composition_in_a_field() {
 fn nothing_happens_in_a_field_of_a_modal_dialog() {
     for way in [Way::KeyBesideMenuBar, Way::MenuBar] {
         let dir = TempDir::new().unwrap();
-        let mut screen = Screen::with_text(&dir, way);
+        let mut screen = Screen::with_image(&dir, way);
+        let [_, second, _] = moved_twice_and_undone(&mut screen.runner);
         press_menu(&mut screen.runner, &screen.menu_bar, MenuCommand::New);
         press_discard(&mut screen.runner);
         focus_width(&mut screen.runner);
@@ -345,7 +346,7 @@ fn nothing_happens_in_a_field_of_a_modal_dialog() {
             screen.give(command);
             assert!(screen.is_in_a_field(), "{way:?}");
             assert_eq!(fields(&screen.runner)[0].text, typed, "{way:?}");
-            assert_eq!(characters(&screen.runner), "テキスト", "{way:?}");
+            assert_frame(&screen.runner, second);
         }
     }
 }

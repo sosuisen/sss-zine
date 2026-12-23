@@ -22,10 +22,11 @@ mod drawing_menu;
 mod drawing_options;
 mod dropdown;
 mod edit_items;
+mod edit_steps;
 mod edited_text;
 mod empty_view;
 mod eyedropper;
-mod field_leaving;
+mod fields;
 mod file_dialogs;
 mod floating_dialog;
 mod focus_trap;
@@ -87,6 +88,7 @@ pub use clock::Clock;
 use drawing_options::DrawingOptionsPlace;
 use edit_items::EditItems;
 pub use edit_items::{EditCommand, EnabledEditItems};
+use edit_steps::EditSteps;
 use empty_view::EmptyView;
 use eyedropper::Eyedropper;
 #[cfg(feature = "testing")]
@@ -189,8 +191,8 @@ pub fn root(
         dialogs,
         modals,
     };
-    let edit_items = EditItems::use_new(menu_bar.clone());
-    use_menu_bar(menu_bar.as_ref(), screen, edit_items);
+    let edit_steps = EditSteps::use_new(screen, EditItems::use_new(menu_bar.clone()));
+    use_menu_bar(menu_bar.as_ref(), screen, edit_steps);
     let size_dialog = (*creating.read()).then_some(SheetSizeDialog {
         store,
         dispatcher,
@@ -200,7 +202,7 @@ pub fn root(
     });
 
     let has_sheet = store.read().model().sheet().is_some();
-    let root = window_area(screen, edit_items, menu_bar.is_some())
+    let root = window_area(screen, edit_steps.items, menu_bar.is_some())
         .child(ContextMenuViewer::new())
         .children(app_dialogs.shown(store, dispatcher, dialogs));
     let file_dialog = (*asking_path.read()).then(|| FocusTrap {
@@ -225,7 +227,7 @@ pub fn root(
             drawing_place,
             options,
             has_menu_row: menu_bar.is_none(),
-            edit_items,
+            edit_steps,
             modals,
             eyedropper,
             new_sheet,
@@ -239,7 +241,7 @@ pub fn root(
             clock,
             options,
             has_menu_row: menu_bar.is_none(),
-            edit_items,
+            edit_steps,
             modals,
             new_sheet,
         };

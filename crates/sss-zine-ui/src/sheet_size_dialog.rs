@@ -14,6 +14,7 @@ use crate::{
     },
     dialog_frame, dismiss_button,
     dropdown::{Release, use_dropdown},
+    fields::text_field,
     is_dialog_escape,
     language::without_isolation,
     message, overlay,
@@ -100,7 +101,7 @@ impl Component for SheetSizeDialog {
                     (Side::Height, height, height_focus),
                 ]
                 .map(|(side, value, focus)| {
-                    side_field(side, side_input(value).a11y_id(focus)).into_element()
+                    side_field(side, value, |input| input.a11y_id(focus)).into_element()
                 }),
             )
             .child(background_row(
@@ -259,7 +260,7 @@ fn preset_name(kind: SheetSizePresetKind) -> String {
     }
 }
 
-pub(crate) fn side_input(mut value: State<String>) -> Input {
+fn side_input(mut value: State<String>, dress: impl FnOnce(Input) -> Input) -> TextField {
     let on_validate = |validator: InputValidator| {
         let is_digits = SheetSize::side_input(&validator.text()).is_some();
         validator.set_valid(is_digits);
@@ -270,10 +271,12 @@ pub(crate) fn side_input(mut value: State<String>) -> Input {
         value.set(digits);
     });
 
-    Input::new(setter)
-        .on_pre_key_down(is_field_key)
-        .on_validate(on_validate)
-        .width(Size::px(120.))
+    text_field(setter, |input| {
+        dress(input)
+            .on_pre_key_down(is_field_key)
+            .on_validate(on_validate)
+            .width(Size::px(120.))
+    })
 }
 
 /// A side of the sheet, with the field of its length.
@@ -299,7 +302,11 @@ impl Side {
     }
 }
 
-pub(crate) fn side_field(side: Side, input: Input) -> impl IntoElement {
+pub(crate) fn side_field(
+    side: Side,
+    value: State<String>,
+    dress: impl FnOnce(Input) -> Input,
+) -> impl IntoElement {
     let name = side.name();
     rect()
         .key(side.key())
@@ -307,6 +314,6 @@ pub(crate) fn side_field(side: Side, input: Input) -> impl IntoElement {
         .cross_align(Alignment::Center)
         .spacing(8.)
         .child(label().text(name))
-        .child(TextField::new(input))
+        .child(side_input(value, dress))
         .child(label().text("px"))
 }

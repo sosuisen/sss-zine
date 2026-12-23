@@ -1,4 +1,4 @@
-use color_picker::{TextField, is_field_key, use_shown_text};
+use color_picker::{is_field_key, use_shown_text};
 use freya::{i18n::t, prelude::*};
 use sss_zine_core::{DrawingSelectedEvent, SelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
@@ -6,6 +6,7 @@ use sss_zine_document::{Object, ObjectId};
 
 use crate::{
     FileDialogs,
+    fields::text_field,
     sample_width::{FIELD_SIDE_PADDING, hidden_label, widest_sample_space},
     send_to_drawing,
     theme::input_colors,
@@ -207,16 +208,16 @@ impl Component for SizeField {
             .child(
                 rect()
                     .child(widest_sample_space(width, FIELD_SIDE_PADDING, samples))
-                    .child(TextField::new(
-                        Input::new(setter)
+                    .child(text_field(setter, |input| {
+                        input
                             .a11y_id(focus)
                             .on_pre_key_down(field_key_cancelling_on_escape(typed, focus))
                             .enabled(self.shown.is_some())
                             .theme_colors(input_colors(self.shown.is_some()))
                             .theme_layout(small_input_layout())
                             .on_submit(move |_| focus.request_unfocus())
-                            .width(Size::px(*width.read())),
-                    )),
+                            .width(Size::px(*width.read()))
+                    })),
             )
             .child(label().text("px"))
     }

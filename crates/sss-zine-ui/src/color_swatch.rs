@@ -5,7 +5,7 @@ use freya::prelude::*;
 use sss_zine_document::RgbColor;
 
 use crate::{
-    language::color_picker_texts,
+    fields::color_panel,
     rgb::{color_of, rgb_of},
     step_end::StepEnd,
     theme::colors,
@@ -42,15 +42,11 @@ pub(crate) fn color_picker(
     on_pick: impl Fn(RgbColor) + 'static,
     step_end: StepEnd,
 ) -> ColorPanel {
-    ColorPanel::new(
-        color_of(color),
-        color_picker_texts(),
-        move |picked: Color| {
-            let picked = rgb_of(picked);
-            code.set(picked.to_hex());
-            on_pick(picked);
-        },
-    )
+    color_panel(color_of(color), move |picked: Color| {
+        let picked = rgb_of(picked);
+        code.set(picked.to_hex());
+        on_pick(picked);
+    })
     .on_settle(move |()| step_end.send())
     .swatch_size(SWATCH_SIZE)
     .key(key)

@@ -4,9 +4,10 @@ use sss_zine_core::SelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_document::{Object, ObjectId, Opacity, Rotation};
 
-use number_slider::{NumberField, SliderRange};
+use number_slider::SliderRange;
 
 use crate::{
+    fields::number_field,
     language::slider_button_name,
     sample_width::{FIELD_SIDE_PADDING, hidden_label, widest_sample_space},
     size_field::{Typed, field_key_cancelling_on_escape, small_input_layout, take_typed},
@@ -158,20 +159,14 @@ impl Component for LookField {
             }
             field.set(text);
         });
-        let mut input = Input::new(setter)
-            .enabled(is_selected)
-            .theme_colors(input_colors(is_selected))
-            .on_submit(move |_| focus.request_unfocus())
-            .width(Size::px(*width.read()));
-        let spacing = if value.is_in_toolbar() {
-            input = input.theme_layout(small_input_layout());
-            4.
+        let (layout, spacing) = if value.is_in_toolbar() {
+            (Some(small_input_layout()), 4.)
         } else {
-            8.
+            (None, 8.)
         };
 
-        let field = NumberField::new(
-            input,
+        let field = number_field(
+            setter,
             focus,
             value.slider_range(),
             EventHandler::new(move |slid: f64| {
@@ -181,6 +176,14 @@ impl Component for LookField {
                     selected.dispatch(event);
                 }
             }),
+            |input| {
+                input
+                    .enabled(is_selected)
+                    .theme_colors(input_colors(is_selected))
+                    .map(layout, Input::theme_layout)
+                    .on_submit(move |_| focus.request_unfocus())
+                    .width(Size::px(*width.read()))
+            },
         )
         .name(value.name())
         .button_name(slider_button_name(&value.name()))

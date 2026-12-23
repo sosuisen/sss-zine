@@ -3,7 +3,7 @@ use sss_zine_core::Event as ModelEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
-    Clock, FileDialogs, NewSheet, edit_items::EditItems, menu_row::MenuRow,
+    Clock, FileDialogs, NewSheet, edit_steps::EditSteps, menu_row::MenuRow,
     modal_dialogs::ModalDialogs, object_options::ObjectOptions, send, sheet_view::use_panel_state,
     theme::BACKDROP, toolbar::toolbar,
 };
@@ -16,7 +16,7 @@ pub(crate) struct EmptyView {
     pub(crate) clock: State<Clock>,
     pub(crate) options: ObjectOptions,
     pub(crate) has_menu_row: bool,
-    pub(crate) edit_items: EditItems,
+    pub(crate) edit_steps: EditSteps,
     pub(crate) modals: ModalDialogs,
     pub(crate) new_sheet: NewSheet,
 }
@@ -45,7 +45,7 @@ impl Component for EmptyView {
                 dispatcher,
                 dialogs,
                 new_sheet: self.new_sheet,
-                edit_items: self.edit_items,
+                edit_steps: self.edit_steps,
                 open: open_menu,
             }))
             .child(toolbar(

@@ -39,6 +39,8 @@ const ONLY_UNDO: EnabledEditItems = EnabledEditItems {
     undo: true,
     redo: false,
 };
+type Step = fn(&mut TestingRunner);
+
 const LETTER_SPACING: &str = "文字の間隔";
 
 type Told = Arc<Mutex<EnabledEditItems>>;
@@ -102,6 +104,57 @@ fn menu_bar_is_told_whether_there_is_something_to_undo_and_redo() {
     press_label(&mut runner, "作成");
     settle(&mut runner);
     assert_told(&told, NEITHER);
+}
+
+// 戻すものと進めるものの有無、欄のフォーカス、欄での変換中の、どの組み合わせでも、ウィンドウのメニューの行とメニューバーは、2つの項目を選べるかどうかについて、同じ答えになる。欄にフォーカスがあれば、戻すものがなくても選べる。変換中は、欄にフォーカスがあっても選べない。
+#[test]
+fn window_row_and_menu_bar_enable_the_same_items() {
+    let nothing: Step = |_| {};
+    let moved: Step = |runner| move_by(runner, (20., 30.));
+    let undone: Step = |runner| {
+        move_by(runner, (20., 30.));
+        undo(runner);
+    };
+    let half_undone: Step = |runner| {
+        moved_twice_and_undone(runner);
+    };
+    let in_a_field: Step = super::edit_menu::go_back_to_a_field;
+    let composing: Step = |runner| {
+        super::edit_menu::go_back_to_a_field(runner);
+        compose(runner, "に");
+        settle(runner);
+    };
+    for (index, (before, focus, expected)) in [
+        (nothing, nothing, [false, false]),
+        (moved, nothing, [true, false]),
+        (undone, nothing, [false, true]),
+        (half_undone, nothing, [true, true]),
+        (nothing, in_a_field, [true, true]),
+        (moved, in_a_field, [true, true]),
+        (half_undone, composing, [false, false]),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let dir = TempDir::new().unwrap();
+        let mut row = super::undo_keys::image_selected(&dir, &FakeDialog::default());
+        before(&mut row);
+        super::edit_menu::open(&mut row, super::edit_menu::EDIT);
+        focus(&mut row);
+        assert_eq!(super::edit_menu::can_choose(&row), expected, "row {index}");
+
+        let dir = TempDir::new().unwrap();
+        let mut opened = super::blend_menu::image_opened_by_the_menu_bar(&dir);
+        let told = Told::default();
+        opened.menu_bar.on_edit_items({
+            let told = told.clone();
+            move |items| *told.lock().unwrap() = items
+        });
+        before(&mut opened.runner);
+        focus(&mut opened.runner);
+        let told = *told.lock().unwrap();
+        assert_eq!([told.undo, told.redo], expected, "menu bar {index}");
+    }
 }
 
 // ドラッグの間は、どちらの項目も選べないと知らされる。離すと、また選べる。

@@ -1,6 +1,5 @@
 use std::path::PathBuf;
 
-use color_picker::ColorPanel;
 use freya::{i18n::t, prelude::*};
 use sss_zine_core::{Event as ModelEvent, Model};
 use sss_zine_dispatcher::{Dispatcher, Store};
@@ -9,8 +8,8 @@ use sss_zine_document::Sheet;
 use crate::{
     FileDialogs,
     color_swatch::{SWATCH_CORNER_RADIUS, swatch_edge},
+    fields::color_panel,
     icon_button::{Icon, IconButton},
-    language::color_picker_texts,
     modal_dialogs::ModalDialogs,
     object_panel::PanelState,
     objects::{ImageHandles, background_image_view, sheet_paper},
@@ -30,7 +29,7 @@ pub(crate) fn background_picker(
         .corner_radius(SWATCH_CORNER_RADIUS)
         .border(swatch_edge())
         .child(
-            ColorPanel::new(value, color_picker_texts(), on_change)
+            color_panel(value, on_change)
                 .on_settle(move |()| on_settle())
                 .key(is_asking),
         )

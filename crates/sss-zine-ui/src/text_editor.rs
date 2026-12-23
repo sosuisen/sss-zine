@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use color_picker::editor_key;
+use color_picker::{editor_key, history_letter};
 use freya::{
     i18n::t,
     prelude::*,
@@ -17,7 +17,6 @@ use crate::{
     object_look::upright_height,
     objects::{horizontal_frame, vertical_frame},
     step_end::StepEnd,
-    undo_keys::history_letter,
 };
 
 #[derive(Clone, Copy, PartialEq)]

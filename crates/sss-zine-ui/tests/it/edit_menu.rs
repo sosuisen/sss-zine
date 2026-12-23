@@ -24,7 +24,7 @@ use super::undo_keys::{
 use super::waiting::{focused_role, settle};
 
 const FILE: &str = "ファイル";
-const EDIT: &str = "編集";
+pub(super) const EDIT: &str = "編集";
 pub(super) const UNDO: &str = "取り消し";
 pub(super) const REDO: &str = "やり直し";
 const SAVE_AS: &str = "別名で保存...";
@@ -33,7 +33,7 @@ fn title(runner: &TestingRunner, text: &str) -> Area {
     label_area(runner, |label| label == text).unwrap_or_else(|| panic!("missing the menu: {text}"))
 }
 
-fn open(runner: &mut TestingRunner, text: &str) {
+pub(super) fn open(runner: &mut TestingRunner, text: &str) {
     let at = title(runner, text).center();
     click(runner, at);
     settle(runner);
@@ -48,7 +48,7 @@ pub(super) fn choose(runner: &mut TestingRunner, item: &str) {
     assert!(!has_label(runner, item));
 }
 
-fn can_choose(runner: &TestingRunner) -> [bool; 2] {
+pub(super) fn can_choose(runner: &TestingRunner) -> [bool; 2] {
     [UNDO, REDO].map(|item| !is_disabled_at(runner, menu_item(runner, item).center()))
 }
 
@@ -156,6 +156,16 @@ fn undo_item_takes_back_the_whole_value_typed_in_a_field() {
     }
 }
 
+pub(super) fn go_back_to_a_field(runner: &mut TestingRunner) {
+    for _ in 0..40 {
+        if focused_role(runner) == Some(AccessibilityRole::TextInput) {
+            return;
+        }
+        shift_tab(runner);
+    }
+    panic!("no field took the focus");
+}
+
 // メニューを開いたまま、Shift+Tabで入力欄にフォーカスを移しても、項目は押せる。「取り消し」は、欄からフォーカスを外し、台紙の操作を1つだけ戻す。
 #[test]
 fn edit_items_stay_enabled_after_shift_tab_moves_the_focus_to_a_field() {
@@ -164,17 +174,8 @@ fn edit_items_stay_enabled_after_shift_tab_moves_the_focus_to_a_field() {
     let [first, _, _] = moved_twice_and_undone(&mut runner);
     open(&mut runner, EDIT);
 
-    for _ in 0..40 {
-        if focused_role(&mut runner) == Some(AccessibilityRole::TextInput) {
-            break;
-        }
-        shift_tab(&mut runner);
-    }
+    go_back_to_a_field(&mut runner);
 
-    assert_eq!(
-        focused_role(&mut runner),
-        Some(AccessibilityRole::TextInput)
-    );
     assert_eq!(can_choose(&runner), [true, true]);
     let undo_item = menu_item(&runner, UNDO).center();
     click(&mut runner, undo_item);

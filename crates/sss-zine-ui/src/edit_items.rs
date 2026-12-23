@@ -38,9 +38,12 @@ impl EnabledEditItems {
     };
 }
 
+type OnSheet = Callback<(), Option<EnabledEditItems>>;
+
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct EditItems {
     on_sheet: State<Option<EnabledEditItems>>,
+    sheet: State<Option<OnSheet>>,
     composed_in: State<Option<AccessibilityId>>,
 }
 
@@ -48,24 +51,18 @@ impl EditItems {
     pub(crate) fn use_new(menu_bar: Option<MenuBar>) -> Self {
         let items = Self {
             on_sheet: use_state(|| None),
+            sheet: use_state(|| None),
             composed_in: use_state(|| None),
         };
         use_side_effect(move || {
             if let Some(menu_bar) = &menu_bar {
-                menu_bar.tell_edit_items(items.enabled_in_the_menu_bar());
+                menu_bar.tell_edit_items(items.enabled());
             }
         });
         items
     }
 
-    pub(crate) fn enabled_in_the_window(self) -> EnabledEditItems {
-        match *self.on_sheet.read() {
-            Some(items) if !has_field_focus() => items,
-            _ => EnabledEditItems::default(),
-        }
-    }
-
-    fn enabled_in_the_menu_bar(self) -> EnabledEditItems {
+    pub(crate) fn enabled(self) -> EnabledEditItems {
         match *self.on_sheet.read() {
             Some(_) if has_field_focus() => EnabledEditItems::ALL,
             items => items.unwrap_or_default(),
@@ -73,7 +70,8 @@ impl EditItems {
     }
 
     pub(crate) fn are_stopped(self) -> bool {
-        self.on_sheet.peek().is_none()
+        let sheet = self.sheet.peek().clone();
+        sheet.is_none_or(|sheet| self.is_composing() || sheet.call(()).is_none())
     }
 
     pub(crate) fn on_ime_preedit(mut self, event: &ImePreeditEventData) {
@@ -91,15 +89,20 @@ impl EditItems {
     }
 
     pub(crate) fn use_follow(mut self, on_sheet: impl Fn() -> Option<EnabledEditItems> + 'static) {
+        let sheet = Callback::new(move |()| on_sheet());
         use_side_effect(move || {
+            self.sheet.set(Some(sheet.clone()));
             let items = if self.is_composing() {
                 None
             } else {
-                on_sheet()
+                sheet.call(())
             };
             self.on_sheet.set_if_modified(items);
         });
-        use_drop(move || self.on_sheet.set_if_modified(None));
+        use_drop(move || {
+            self.sheet.set(None);
+            self.on_sheet.set_if_modified(None);
+        });
     }
 }
 
