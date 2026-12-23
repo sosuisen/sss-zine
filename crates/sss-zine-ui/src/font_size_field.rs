@@ -7,7 +7,10 @@ use sss_zine_document::{FontSize, ObjectId};
 use number_slider::SliderRange;
 
 use crate::{
-    fields::number_field, language::slider_button_name, step_end::StepEnd, text_target::TextTarget,
+    fields::{number_field, with_unit},
+    language::slider_button_name,
+    step_end::StepEnd,
+    text_target::TextTarget,
 };
 
 const FIELD_WIDTH: f32 = 36.;
@@ -62,7 +65,7 @@ impl Component for FontSizeField {
             .a11y_role(AccessibilityRole::Group)
             .a11y_alt(t!("font-size"))
             .child(label().text(t!("size")))
-            .child(
+            .child(with_unit(
                 number_field(
                     setter,
                     focus,
@@ -81,7 +84,7 @@ impl Component for FontSizeField {
                 .on_pre_key_down(is_field_key)
                 .on_step_ended(step_end.handler())
                 .blocked(self.is_modal),
-            )
-            .child(label().text("px"))
+                "px",
+            ))
     }
 }

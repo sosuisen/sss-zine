@@ -6,9 +6,10 @@ use crate::{
     popup::{Popup, use_popup},
 };
 
-const BUTTON_FONT_SIZE: f32 = 12.;
+const BUTTON_FONT_SIZE: f32 = 8.;
 
-const BUTTON_WIDTH: f32 = 14.;
+const BUTTON_WIDTH: f32 = 8.;
+const BUTTON_HEIGHT: f32 = 16.;
 const BUTTON_LEFT_PADDING: f32 = 1.;
 const SLIDER_WIDTH: f32 = 160.;
 const SLIDER_HEIGHT: f32 = 18.;
@@ -222,7 +223,7 @@ impl Component for NumberField {
             .child(
                 rect()
                     .horizontal()
-                    .cross_align(Alignment::Center)
+                    .cross_align(Alignment::End)
                     .on_sized(move |event: Event<SizedEventData>| {
                         let area = event.area;
                         row.set_if_modified(Row {
@@ -243,8 +244,9 @@ impl Component for NumberField {
                                     node.set_expanded(is_open);
                                 })
                                 .width(Size::px(BUTTON_WIDTH))
+                                .height(Size::px(BUTTON_HEIGHT))
                                 .padding((0., 0., 0., BUTTON_LEFT_PADDING))
-                                .cross_align(Alignment::Center)
+                                .main_align(Alignment::End)
                                 .color(if self.enabled {
                                     colors.text_secondary
                                 } else {

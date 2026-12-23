@@ -11,7 +11,7 @@ use number_slider::SliderRange;
 use crate::{
     color_code::small_color_code_field,
     color_swatch::{color_picker, color_swatch, inactive_swatch},
-    fields::number_field,
+    fields::{number_field, with_unit},
     language::slider_button_name,
     step_end::StepEnd,
     text_target::TextTarget,
@@ -168,7 +168,7 @@ fn percent_field<T: 'static>(
         .a11y_role(AccessibilityRole::Group)
         .a11y_alt(name)
         .child(label().width(Size::px(NAME_WIDTH)).text(shown_name))
-        .child(
+        .child(with_unit(
             number_field(
                 setter,
                 focus,
@@ -189,8 +189,8 @@ fn percent_field<T: 'static>(
             .on_pre_key_down(is_field_key)
             .on_step_ended(step_end.handler())
             .enabled(enabled),
-        )
-        .child(label().margin((0., 0., 0., 6.)).text("%"))
+            "%",
+        ))
         .child(label().margin((0., 0., 0., 8.)).text(range))
 }
 
