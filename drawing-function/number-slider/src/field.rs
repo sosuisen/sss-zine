@@ -159,12 +159,9 @@ fn plain_input_key(event: &Event<KeyboardEventData>) -> bool {
 impl NumberField {
     fn input_with_keys(&self, popup: &Popup) -> Input {
         let (keys, popup) = (self.on_pre_key_down.clone(), popup.clone());
-        let opens = self.enabled && !self.is_blocked;
         self.input.clone().a11y_id(self.input_id).on_pre_key_down(
             move |event: Event<KeyboardEventData>| {
-                if opens
-                    && event.key == Key::Named(NamedKey::ArrowDown)
-                    && event.modifiers == Modifiers::ALT
+                if event.key == Key::Named(NamedKey::ArrowDown) && event.modifiers == Modifiers::ALT
                 {
                     event.stop_propagation();
                     event.prevent_default();
