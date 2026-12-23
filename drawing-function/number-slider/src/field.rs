@@ -225,7 +225,7 @@ impl Component for SliderStrip {
                     }
                 })
                 .on_global_pointer_up(move |_| dragging.set_if_modified(false))
-                .child(bar(0., at, colors.active))
+                .child(bar(0., at, crate::FILL_COLOR))
                 .child(bar(at, length - at, colors.border))
                 .child(thumb),
             move |key: &Key| {
