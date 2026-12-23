@@ -71,14 +71,9 @@ impl Component for SheetSettingsDialog {
 
         let parsed_code = RgbColor::parse(&code.read());
         let step_end = StepEnd::new(store, dispatcher);
-        let ended_with = use_state(move || current);
-        let apply_code = move || {
-            apply_color_code(store, dispatcher, dialogs, code, background);
-            end_the_step_of_a_new_color(ended_with, background, step_end);
-        };
-        let apply_typed = move |chosen| apply_color(store, dispatcher, dialogs, background, chosen);
         let code_focus = use_a11y();
-        use_apply_on_blur([code_focus], apply_code);
+        let (apply_typed, apply_code) =
+            use_color_code((store, dispatcher, dialogs), code, code_focus, background);
 
         let was_confirming = store.read().model().confirming_leave().is_some();
         let was_picking = use_consume::<Eyedropper>().is_picking();
@@ -183,35 +178,47 @@ fn close_settings(store: State<Store>, mut shown: State<bool>, apply: impl FnOnc
     shown.set(false);
 }
 
+fn use_color_code(
+    screen: (State<Store>, State<Dispatcher>, State<FileDialogs>),
+    code: State<String>,
+    focus: AccessibilityId,
+    background: State<Color>,
+) -> (impl Fn(RgbColor) + Copy, impl Fn() + Copy) {
+    let (store, dispatcher, _) = screen;
+    let step_end = StepEnd::new(store, dispatcher);
+    let is_step_open = use_state(|| false);
+    let apply_code = move || {
+        apply_color_code(screen, code, background, is_step_open);
+        end_an_open_step(is_step_open, step_end);
+    };
+    use_apply_on_blur([focus], apply_code);
+    let apply_typed = move |chosen| apply_color(screen, background, is_step_open, chosen);
+    (apply_typed, apply_code)
+}
+
 fn apply_color_code(
-    store: State<Store>,
-    dispatcher: State<Dispatcher>,
-    dialogs: State<FileDialogs>,
+    screen: (State<Store>, State<Dispatcher>, State<FileDialogs>),
     mut code: State<String>,
     background: State<Color>,
+    is_step_open: State<bool>,
 ) {
     if let Ok(chosen) = parse_code(code) {
         code.set(chosen.to_hex());
-        apply_color(store, dispatcher, dialogs, background, chosen);
+        apply_color(screen, background, is_step_open, chosen);
     }
 }
 
-fn end_the_step_of_a_new_color(
-    mut ended_with: State<Color>,
-    background: State<Color>,
-    step_end: StepEnd,
-) {
-    if *ended_with.peek() != *background.peek() {
-        ended_with.set(*background.peek());
+fn end_an_open_step(mut is_step_open: State<bool>, step_end: StepEnd) {
+    if *is_step_open.peek() {
+        is_step_open.set(false);
         step_end.send();
     }
 }
 
 fn apply_color(
-    store: State<Store>,
-    dispatcher: State<Dispatcher>,
-    dialogs: State<FileDialogs>,
+    (store, dispatcher, dialogs): (State<Store>, State<Dispatcher>, State<FileDialogs>),
     mut background: State<Color>,
+    mut is_step_open: State<bool>,
     chosen: RgbColor,
 ) {
     let color = color_of(chosen);
@@ -223,6 +230,7 @@ fn apply_color(
         .is_some_and(|sheet| sheet.background() != chosen);
     if is_changed {
         choose_background(store, dispatcher, dialogs, color);
+        is_step_open.set(true);
     }
 }
 
