@@ -4,10 +4,11 @@ use sss_zine_core::TextSelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_document::{LetterSpacing, LineHeight, ObjectId};
 
-use number_slider::{NumberField, SliderRange};
+use number_slider::SliderRange;
 
 use crate::{
-    language::slider_button_name, step_end::StepEnd, text_target::TextTarget, theme::input_colors,
+    fields::number_field, language::slider_button_name, step_end::StepEnd, text_target::TextTarget,
+    theme::input_colors,
 };
 
 const FIELD_WIDTH: f32 = 40.;
@@ -116,20 +117,22 @@ impl Component for SpacingField {
             field.set(text);
         });
         let enabled = target.is_some();
-        let input = Input::new(setter)
-            .theme_layout(crate::size_field::small_input_layout())
-            .enabled(enabled)
-            .theme_colors(input_colors(enabled))
-            .maybe(kind == SpacingKind::LineHeight, |el| {
-                el.placeholder(t!("auto"))
-            })
-            .on_submit(move |_| focus.request_unfocus())
-            .width(Size::px(FIELD_WIDTH));
-        let field = NumberField::new(
-            input,
+        let field = number_field(
+            setter,
             focus,
             kind.slider_range(),
             EventHandler::new(move |value: f64| send_text(&value.to_string())),
+            |input| {
+                input
+                    .theme_layout(crate::size_field::small_input_layout())
+                    .enabled(enabled)
+                    .theme_colors(input_colors(enabled))
+                    .maybe(kind == SpacingKind::LineHeight, |el| {
+                        el.placeholder(t!("auto"))
+                    })
+                    .on_submit(move |_| focus.request_unfocus())
+                    .width(Size::px(FIELD_WIDTH))
+            },
         )
         .name(self.name.clone())
         .button_name(slider_button_name(&self.name))

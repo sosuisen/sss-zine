@@ -1,0 +1,8 @@
+# Every field of the app comes from `src/fields.rs`.
+# The fields of that file hand the undo and redo keys to the window.
+disallowed-methods = [
+    { path = "freya::prelude::Input::new", reason = "use `fields::text_field`" },
+    { path = "color_picker::TextField::new", reason = "use `fields::text_field`" },
+    { path = "color_picker::ColorPanel::new", reason = "use `fields::color_panel`" },
+    { path = "number_slider::NumberField::new", reason = "use `fields::number_field`" },
+]

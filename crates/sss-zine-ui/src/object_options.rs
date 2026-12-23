@@ -40,7 +40,7 @@ impl ObjectOptions {
     }
 
     pub(crate) fn grabbed(self) -> Option<(f32, f32)> {
-        *self.grab.peek()
+        *self.grab.read()
     }
 
     pub(crate) fn release(mut self) {

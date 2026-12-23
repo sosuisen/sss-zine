@@ -4,9 +4,11 @@ use sss_zine_core::TextSelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_document::{FontSize, ObjectId};
 
-use number_slider::{NumberField, SliderRange};
+use number_slider::SliderRange;
 
-use crate::{language::slider_button_name, step_end::StepEnd, text_target::TextTarget};
+use crate::{
+    fields::number_field, language::slider_button_name, step_end::StepEnd, text_target::TextTarget,
+};
 
 const FIELD_WIDTH: f32 = 36.;
 const SLIDER_RANGE: SliderRange = SliderRange::whole(1, 100);
@@ -61,14 +63,17 @@ impl Component for FontSizeField {
             .a11y_alt(t!("font-size"))
             .child(label().text(t!("size")))
             .child(
-                NumberField::new(
-                    Input::new(setter)
-                        .theme_layout(crate::size_field::small_input_layout())
-                        .on_submit(move |_| focus.request_unfocus())
-                        .width(Size::px(FIELD_WIDTH)),
+                number_field(
+                    setter,
                     focus,
                     SLIDER_RANGE,
                     EventHandler::new(on_slide),
+                    |input| {
+                        input
+                            .theme_layout(crate::size_field::small_input_layout())
+                            .on_submit(move |_| focus.request_unfocus())
+                            .width(Size::px(FIELD_WIDTH))
+                    },
                 )
                 .name(t!("font-size"))
                 .button_name(slider_button_name(&t!("font-size")))

@@ -12,9 +12,7 @@ use crate::{
     is_dialog_escape, message, overlay,
     rgb::{color_of, rgb_of},
     send,
-    sheet_size_dialog::{
-        Side, background_row, invalid_size_text, preset_menu, side_field, side_input,
-    },
+    sheet_size_dialog::{Side, background_row, invalid_size_text, preset_menu, side_field},
     step_end::StepEnd,
 };
 use sss_zine_core::Event as ModelEvent;
@@ -160,10 +158,9 @@ fn size_field(
     (side, value, focus): (Side, State<String>, AccessibilityId),
     apply: impl Fn() + 'static,
 ) -> impl IntoElement {
-    side_field(
-        side,
-        side_input(value).a11y_id(focus).on_submit(move |_| apply()),
-    )
+    side_field(side, value, move |input| {
+        input.a11y_id(focus).on_submit(move |_| apply())
+    })
 }
 
 fn close_settings(store: State<Store>, mut shown: State<bool>, apply: impl FnOnce()) {

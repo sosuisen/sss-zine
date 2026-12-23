@@ -3,26 +3,45 @@ use std::rc::Rc;
 use freya::prelude::*;
 use freya_core::integration::{EventHandlerType, EventName};
 
-use crate::keys::editor_key;
+use crate::keys::{editor_key, history_letter};
 
 /// An `Input` that takes the shortcuts of sss-zine.
 ///
 /// The letters of the shortcuts work in uppercase too. Z with Shift and the shortcut key
-/// redoes.
+/// redoes. A caller that has an undo of its own turns the undo of the field off with
+/// [`TextField::own_undo`].
 #[derive(PartialEq)]
-pub struct TextField(Input);
+pub struct TextField {
+    input: Input,
+    own_undo: bool,
+}
 
 impl TextField {
     /// Returns the field that shows `input`.
     #[must_use]
     pub fn new(input: Input) -> Self {
-        Self(input)
+        Self {
+            input,
+            own_undo: true,
+        }
+    }
+
+    /// Returns the field with its own undo when `own_undo` is true, as it is at the start.
+    ///
+    /// With its own undo, the field takes the undo and redo keys and takes back its own characters:
+    /// Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z, or the same with Cmd on macOS.
+    /// Without it, the field does not take these keys. They go on to the window, and the caller
+    /// handles them.
+    #[must_use]
+    pub const fn own_undo(mut self, own_undo: bool) -> Self {
+        self.own_undo = own_undo;
+        self
     }
 }
 
 impl Component for TextField {
     fn render(&self) -> impl IntoElement {
-        let shown = self.0.render().into_element();
+        let shown = self.input.render().into_element();
         let Element::Element {
             key,
             element,
@@ -36,9 +55,11 @@ impl Component for TextField {
         if let Some(EventHandlerType::Keyboard(on_key_down)) =
             root.event_handlers.get_mut(&EventName::KeyDown)
         {
-            let input = on_key_down.clone();
+            let (input, own_undo) = (on_key_down.clone(), self.own_undo);
             *on_key_down = EventHandler::new(move |event: Event<KeyboardEventData>| {
-                input.call(event.map(input_key));
+                if own_undo || history_letter(&event).is_none() {
+                    input.call(event.map(input_key));
+                }
             });
         }
         Element::Element {

@@ -1,4 +1,4 @@
-use color_picker::{ColorPanel, is_field_key, use_shown_text};
+use color_picker::{is_field_key, use_shown_text};
 use drawing_function_api::{
     ChoiceItem, Field, FieldType, Localized, SliderSpan, Value, localized_text,
 };
@@ -7,14 +7,14 @@ use sss_zine_core::{DrawFailure, DrawingPanel, DrawingSelectedEvent, Model, Sele
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_document::{DrawingObject, ObjectId, RgbColor};
 
-use number_slider::{NumberField, SliderRange};
+use number_slider::SliderRange;
 
 use crate::{
     FileDialogs,
     color_swatch::{SWATCH_CORNER_RADIUS, SWATCH_SIZE, swatch_edge},
     drawing_menu::{drawing_name, function_of},
+    fields::{color_panel, number_field, text_field},
     floating_dialog::{DialogPlace, floating_dialog},
-    language::color_picker_texts,
     language::slider_button_name,
     object_options::ObjectOptions,
     random_number,
@@ -199,15 +199,7 @@ impl Component for FieldInput {
             ),
             _ => (
                 Some(number_input(
-                    (
-                        Input::new(setter)
-                            .a11y_id(focus)
-                            .on_pre_key_down(is_field_key)
-                            .theme_layout(small_input_layout())
-                            .on_submit(move |_| focus.request_unfocus())
-                            .width(Size::px(FIELD_WIDTH)),
-                        focus,
-                    ),
+                    (setter, focus),
                     (&self.field.field_type, &self.value, &name),
                     sender.clone(),
                     self.is_modal,
@@ -394,14 +386,10 @@ fn color(key: (ObjectId, bool), name: &str, value: &Value, sender: ValueSender) 
         .corner_radius(SWATCH_CORNER_RADIUS)
         .border(swatch_edge())
         .child(
-            ColorPanel::new(
-                color_of(shown),
-                color_picker_texts(),
-                move |picked: Color| {
-                    let picked = rgb_of(picked);
-                    sender.send(Value::Color(picked.to_hex()[1..].to_uppercase()));
-                },
-            )
+            color_panel(color_of(shown), move |picked: Color| {
+                let picked = rgb_of(picked);
+                sender.send(Value::Color(picked.to_hex()[1..].to_uppercase()));
+            })
             .on_settle(move |()| step_end.send())
             .swatch_size(SWATCH_SIZE)
             .key(key),
@@ -409,13 +397,22 @@ fn color(key: (ObjectId, bool), name: &str, value: &Value, sender: ValueSender) 
 }
 
 fn number_input(
-    (input, focus): (Input, AccessibilityId),
+    (setter, focus): (WritableSetter<String>, AccessibilityId),
     (field_type, value, name): (&FieldType, &Value, &str),
     sender: ValueSender,
     is_modal: bool,
 ) -> Element {
+    let dress = move |input: Input| {
+        input
+            .theme_layout(small_input_layout())
+            .on_submit(move |_| focus.request_unfocus())
+            .width(Size::px(FIELD_WIDTH))
+    };
     let Some(range) = slider_of(field_type) else {
-        return input.into_element();
+        return text_field(setter, |input| {
+            dress(input).a11y_id(focus).on_pre_key_down(is_field_key)
+        })
+        .into_element();
     };
     let value = match value {
         Value::Integer(value) => f64::from(*value),
@@ -424,8 +421,8 @@ fn number_input(
     };
     let field_type = field_type.clone();
     let step_end = sender.target.step_end();
-    NumberField::new(
-        input,
+    number_field(
+        setter,
         focus,
         range,
         EventHandler::new(move |slid: f64| {
@@ -433,6 +430,7 @@ fn number_input(
                 sender.send(value);
             }
         }),
+        dress,
     )
     .name(name.to_owned())
     .button_name(slider_button_name(name))

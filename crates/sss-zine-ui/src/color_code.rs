@@ -1,8 +1,9 @@
-use color_picker::{TextField, is_field_key};
+use color_picker::is_field_key;
 use freya::{i18n::t, prelude::*};
 use sss_zine_document::{RgbColor, RgbColorError};
 
 use crate::{
+    fields::text_field,
     sample_width::{FIELD_SIDE_PADDING, hidden_label, widest_sample_space},
     size_field::small_input_layout,
     theme::input_colors,
@@ -66,8 +67,8 @@ fn field(
             FIELD_SIDE_PADDING,
             sample_codes(),
         ))
-        .child(TextField::new(
-            Input::new(setter)
+        .child(text_field(setter, |input| {
+            input
                 .a11y_id(focus)
                 .on_pre_key_down(is_field_key)
                 .map(layout, |input, layout| input.theme_layout(layout))
@@ -78,8 +79,8 @@ fn field(
                     let length = validator.text().chars().count();
                     validator.set_valid(length <= MAX_LENGTH);
                 })
-                .on_submit(move |_| on_submit()),
-        ))
+                .on_submit(move |_| on_submit())
+        }))
 }
 
 fn sample_codes() -> impl Iterator<Item = Element> {

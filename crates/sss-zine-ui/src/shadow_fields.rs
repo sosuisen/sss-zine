@@ -6,11 +6,12 @@ use sss_zine_core::TextSelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_document::{ObjectId, RgbColor, ShadowBlur, ShadowOffset, TextShadow};
 
-use number_slider::{NumberField, SliderRange};
+use number_slider::SliderRange;
 
 use crate::{
     color_code::small_color_code_field,
     color_swatch::{color_picker, color_swatch, inactive_swatch},
+    fields::number_field,
     language::slider_button_name,
     step_end::StepEnd,
     text_target::TextTarget,
@@ -168,16 +169,19 @@ fn percent_field<T: 'static>(
         .a11y_alt(name)
         .child(label().width(Size::px(NAME_WIDTH)).text(shown_name))
         .child(
-            NumberField::new(
-                Input::new(setter)
-                    .enabled(enabled)
-                    .theme_colors(input_colors(enabled))
-                    .theme_layout(crate::size_field::small_input_layout())
-                    .on_submit(move |_| focus.request_unfocus())
-                    .width(Size::px(FIELD_WIDTH)),
+            number_field(
+                setter,
                 focus,
                 slider,
                 EventHandler::new(on_slide),
+                |input| {
+                    input
+                        .enabled(enabled)
+                        .theme_colors(input_colors(enabled))
+                        .theme_layout(crate::size_field::small_input_layout())
+                        .on_submit(move |_| focus.request_unfocus())
+                        .width(Size::px(FIELD_WIDTH))
+                },
             )
             .button_name(slider_button_name(&name_for_slider))
             .name(name_for_slider)

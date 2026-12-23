@@ -6,7 +6,10 @@ use futures_util::StreamExt;
 use sss_zine_core::Language;
 use sss_zine_dispatcher::{Dispatcher, Store};
 
-use crate::{FileDialogs, modal_dialogs::ModalDialogs, press_menu_item};
+use crate::{
+    EditCommand, EnabledEditItems, FileDialogs, edit_steps::EditSteps, modal_dialogs::ModalDialogs,
+    press_menu_item, send,
+};
 
 /// An item of the file menu, in the menu bar of the OS or in the window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,7 +45,7 @@ impl MenuCommand {
     }
 }
 
-/// The menu bar of the OS, which takes the place of the file menu of the window.
+/// The menu bar of the OS, which takes the place of the menu row of the window.
 ///
 /// The menu bar of the OS calls [`MenuBar::press`] from any thread. The screen does what the
 /// item of the file menu of the window does. While a dialog is shown, or before the sheet is
@@ -51,25 +54,44 @@ impl MenuCommand {
 pub struct MenuBar {
     sender: UnboundedSender<MenuCommand>,
     receiver: Arc<Mutex<Option<UnboundedReceiver<MenuCommand>>>>,
+    edit_sender: UnboundedSender<EditCommand>,
+    edit_receiver: Arc<Mutex<Option<UnboundedReceiver<EditCommand>>>>,
     language_listener: Arc<Mutex<Option<LanguageListener>>>,
+    edit_items_listener: Arc<Mutex<Option<EditItemsListener>>>,
 }
 
 type LanguageListener = Box<dyn Fn(Language) + Send>;
+type EditItemsListener = Box<dyn Fn(EnabledEditItems) + Send>;
 
 impl MenuBar {
     /// Returns the menu bar.
     pub fn new() -> Self {
         let (sender, receiver) = unbounded();
+        let (edit_sender, edit_receiver) = unbounded();
         Self {
             sender,
             receiver: Arc::new(Mutex::new(Some(receiver))),
+            edit_sender,
+            edit_receiver: Arc::new(Mutex::new(Some(edit_receiver))),
             language_listener: Arc::new(Mutex::new(None)),
+            edit_items_listener: Arc::new(Mutex::new(None)),
         }
     }
 
     /// Tells the screen that the artist chose `command` in the menu bar.
     pub fn press(&self, command: MenuCommand) {
         let _ = self.sender.unbounded_send(command);
+    }
+
+    /// Tells the screen that the artist chose `command` of the edit menu in the menu bar.
+    ///
+    /// The screen first takes the focus away from a field, so the value of the field is
+    /// settled. After that it undoes or redoes one step of the sheet.
+    /// The undo and redo keys and the edit menu of the window do the same.
+    /// While [`MenuBar::on_edit_items`] tells that no item can be chosen, the screen ignores
+    /// `command`.
+    pub fn press_edit(&self, command: EditCommand) {
+        let _ = self.edit_sender.unbounded_send(command);
     }
 
     /// Calls `listener` with the language of the screen, at the start and each time it changes.
@@ -93,12 +115,44 @@ impl MenuBar {
         }
     }
 
-    pub(crate) fn take_commands(&self) -> Option<UnboundedReceiver<MenuCommand>> {
-        self.receiver
+    /// Calls `listener` with the items of the edit menu that the artist can choose, at the start
+    /// and each time they change.
+    ///
+    /// While a field has the focus, both items can be chosen, because the value of the field
+    /// may become a step when the field loses the focus.
+    /// The screen calls `listener` on its own thread.
+    pub fn on_edit_items(&self, listener: impl Fn(EnabledEditItems) + Send + 'static) {
+        *self
+            .edit_items_listener
             .lock()
-            .expect("the receiver is only moved out, never panicked over")
-            .take()
+            .unwrap_or_else(PoisonError::into_inner) = Some(Box::new(listener));
     }
+
+    pub(crate) fn tell_edit_items(&self, items: EnabledEditItems) {
+        if let Some(listener) = self
+            .edit_items_listener
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+        {
+            listener(items);
+        }
+    }
+
+    pub(crate) fn take_commands(&self) -> Option<UnboundedReceiver<MenuCommand>> {
+        taken(&self.receiver)
+    }
+
+    fn take_edit_commands(&self) -> Option<UnboundedReceiver<EditCommand>> {
+        taken(&self.edit_receiver)
+    }
+}
+
+fn taken<T>(receiver: &Mutex<Option<UnboundedReceiver<T>>>) -> Option<UnboundedReceiver<T>> {
+    receiver
+        .lock()
+        .expect("the receiver is only moved out, never panicked over")
+        .take()
 }
 
 impl Default for MenuBar {
@@ -107,7 +161,7 @@ impl Default for MenuBar {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub(crate) struct Screen {
     pub(crate) store: State<Store>,
     pub(crate) dispatcher: State<Dispatcher>,
@@ -122,6 +176,10 @@ impl Screen {
         }
     }
 
+    pub(crate) fn press_edit(self, command: EditCommand) {
+        send(self.store, self.dispatcher, self.dialogs, command.event());
+    }
+
     fn ignores(self, command: MenuCommand) -> bool {
         let store = self.store.peek();
         let model = store.model();
@@ -131,14 +189,27 @@ impl Screen {
     }
 }
 
-pub(crate) fn use_menu_bar(menu_bar: Option<&MenuBar>, screen: Screen) {
+pub(crate) fn use_menu_bar(menu_bar: Option<&MenuBar>, screen: Screen, edit_steps: EditSteps) {
+    let Some(menu_bar) = menu_bar else {
+        return;
+    };
     use_hook(|| {
-        let Some(mut commands) = menu_bar.and_then(MenuBar::take_commands) else {
+        let Some(mut commands) = menu_bar.take_commands() else {
             return;
         };
         spawn(async move {
             while let Some(command) = commands.next().await {
                 screen.press(command);
+            }
+        });
+    });
+    use_hook(|| {
+        let Some(mut commands) = menu_bar.take_edit_commands() else {
+            return;
+        };
+        spawn(async move {
+            while let Some(command) = commands.next().await {
+                edit_steps.press(command);
             }
         });
     });

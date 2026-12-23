@@ -21,11 +21,13 @@ mod confirm_leave_dialog;
 mod drawing_menu;
 mod drawing_options;
 mod dropdown;
+mod edit_items;
+mod edit_steps;
 mod edited_text;
 mod empty_view;
 mod eyedropper;
+mod fields;
 mod file_dialogs;
-mod file_menu;
 mod floating_dialog;
 mod focus_trap;
 mod font_families;
@@ -36,6 +38,7 @@ mod icon_button;
 mod language;
 mod look_field;
 mod menu_bar;
+mod menu_row;
 mod menu_texts;
 mod missing_fonts_dialog;
 mod modal_dialogs;
@@ -83,6 +86,9 @@ pub use app_exit::AppExit;
 pub use browser::Browser;
 pub use clock::Clock;
 use drawing_options::DrawingOptionsPlace;
+use edit_items::EditItems;
+pub use edit_items::{EditCommand, EnabledEditItems};
+use edit_steps::EditSteps;
 use empty_view::EmptyView;
 use eyedropper::Eyedropper;
 #[cfg(feature = "testing")]
@@ -122,7 +128,8 @@ pub const MIN_WINDOW_SIZE: (f32, f32) = (860., 600.);
 /// Shows the start-up dialog until the sheet is made or opened, and the sheet after that.
 /// When the settings turn the start-up dialog off, the main screen without a sheet takes its
 /// place.
-/// The sheet has the file menu at the top of the window, unless the OS has the menu bar.
+/// The sheet has a row with the file menu and the edit menu at the top of the window, unless
+/// the OS has the menu bar.
 /// The start-up dialog leads to the sheet size dialog when the artist makes a new sheet.
 /// `store` keeps the model that the screen starts from. The screen only reads the model.
 /// Every event of the screen goes to the model through `dispatcher`.
@@ -130,7 +137,7 @@ pub const MIN_WINDOW_SIZE: (f32, f32) = (860., 600.);
 /// `families` are the font families that the artist can choose for a text object.
 /// `clock` tells the time to the parts of the screen that wait.
 /// `exit` ends the app.
-/// With `menu_bar`, the menu bar of the OS takes the place of the file menu of the window.
+/// With `menu_bar`, the menu bar of the OS takes the place of the menu row of the window.
 pub fn root(
     store: Store,
     dispatcher: Dispatcher,
@@ -175,10 +182,8 @@ pub fn root(
         asking_path,
         app_dialogs,
     });
-    provide_color_history(store, dispatcher);
-    provide_focus_keepers();
-    window_frame::use_kept_window_size(store, dispatcher);
-    window_title::use_window_title(store);
+    provide_shared_state(store, dispatcher);
+    use_window(store, dispatcher);
     use_hook(|| close_guard.guard_close(move || close_requested(store, dispatcher)));
     let screen = Screen {
         store,
@@ -186,7 +191,8 @@ pub fn root(
         dialogs,
         modals,
     };
-    use_menu_bar(menu_bar.as_ref(), screen);
+    let edit_steps = EditSteps::use_new(screen, EditItems::use_new(menu_bar.clone()));
+    use_menu_bar(menu_bar.as_ref(), screen, edit_steps);
     let size_dialog = (*creating.read()).then_some(SheetSizeDialog {
         store,
         dispatcher,
@@ -196,7 +202,7 @@ pub fn root(
     });
 
     let has_sheet = store.read().model().sheet().is_some();
-    let root = window_area(screen, menu_bar.is_some())
+    let root = window_area(screen, edit_steps.items, menu_bar.is_some())
         .child(ContextMenuViewer::new())
         .children(app_dialogs.shown(store, dispatcher, dialogs));
     let file_dialog = (*asking_path.read()).then(|| FocusTrap {
@@ -220,7 +226,8 @@ pub fn root(
             format,
             drawing_place,
             options,
-            has_file_menu: menu_bar.is_none(),
+            has_menu_row: menu_bar.is_none(),
+            edit_steps,
             modals,
             eyedropper,
             new_sheet,
@@ -233,7 +240,8 @@ pub fn root(
             dialogs,
             clock,
             options,
-            has_file_menu: menu_bar.is_none(),
+            has_menu_row: menu_bar.is_none(),
+            edit_steps,
             modals,
             new_sheet,
         };
@@ -242,16 +250,23 @@ pub fn root(
     screen.maybe_child(file_dialog)
 }
 
-fn provide_focus_keepers() {
+fn use_window(store: State<Store>, dispatcher: State<Dispatcher>) {
+    window_frame::use_kept_window_size(store, dispatcher);
+    window_title::use_window_title(store);
+}
+
+fn provide_shared_state(store: State<Store>, dispatcher: State<Dispatcher>) {
+    provide_color_history(store, dispatcher);
     OpenMenus::provide();
     number_slider::SliderHost::provide();
     dropdown::FocusHandOff::provide();
     ModalStack::provide();
 }
 
-fn window_area(screen: Screen, has_menu_bar: bool) -> Rect {
+fn window_area(screen: Screen, edit_items: EditItems, has_menu_bar: bool) -> Rect {
     rect()
         .expanded()
+        .on_ime_preedit(move |event: Event<ImePreeditEventData>| edit_items.on_ime_preedit(&event))
         .on_global_key_down(move |event: Event<KeyboardEventData>| {
             if !has_menu_bar && is_save_key(&event) {
                 screen.press(MenuCommand::Save);
@@ -597,26 +612,43 @@ fn message(text: impl Into<String>) -> Label {
 type MenuFlags = Rc<RefCell<Vec<Weak<Cell<bool>>>>>;
 
 #[derive(Clone, Copy, PartialEq)]
-struct OpenMenus(State<MenuFlags>);
+struct OpenMenus {
+    menus: State<MenuFlags>,
+    lists: State<Vec<State<bool>>>,
+}
 
 impl OpenMenus {
     fn provide() {
         let menus = use_state(Rc::default);
-        use_provide_context(move || Self(menus));
+        let lists = use_state(Vec::new);
+        use_provide_context(move || Self { menus, lists });
     }
 
     fn is_any_open(self) -> bool {
-        self.0
+        self.menus
             .peek()
             .borrow()
             .iter()
             .filter_map(Weak::upgrade)
             .any(|is_open| is_open.get())
     }
+
+    fn is_list_open(self) -> bool {
+        self.lists.read().iter().any(|is_open| *is_open.read())
+    }
 }
 
 fn use_open_menu(is_open: bool) {
-    let OpenMenus(menus) = use_consume::<OpenMenus>();
+    use_open_bar_menu(is_open);
+    let OpenMenus { mut lists, .. } = use_consume::<OpenMenus>();
+    let mut list = use_state(|| false);
+    use_hook(move || lists.write().push(list));
+    use_side_effect_with_deps(&is_open, move |is_open| list.set_if_modified(*is_open));
+    use_drop(move || lists.write().retain(|open| *open != list));
+}
+
+fn use_open_bar_menu(is_open: bool) {
+    let OpenMenus { menus, .. } = use_consume::<OpenMenus>();
     let shown = use_hook(|| {
         let shown = Rc::new(Cell::new(false));
         let menus = menus.peek();

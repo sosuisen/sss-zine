@@ -76,7 +76,7 @@ pub(super) fn press_item(runner: &mut TestingRunner, text: &str) {
     click(runner, item.center());
 }
 
-fn is_disabled_at(runner: &TestingRunner, (x, y): (f32, f32)) -> bool {
+pub(super) fn is_disabled_at(runner: &TestingRunner, (x, y): (f32, f32)) -> bool {
     !runner
         .find_many(|node, element| {
             let area = area_of(&node);
@@ -113,7 +113,7 @@ fn file_menu_shows_its_items_from_the_top_in_order() {
     assert!(tops[0] < tops[5], "{tops:?}");
 }
 
-fn row_of(runner: &TestingRunner, item: &str) -> TestingNode {
+pub(super) fn row_of(runner: &TestingRunner, item: &str) -> TestingNode {
     let center = menu_item(runner, item).center();
     runner
         .find(|node, element| {
@@ -132,13 +132,13 @@ fn labels_under(node: &TestingNode) -> Vec<(f32, String)> {
         .collect()
 }
 
-fn texts_in_the_row_of(runner: &TestingRunner, item: &str) -> Vec<String> {
+pub(super) fn texts_in_the_row_of(runner: &TestingRunner, item: &str) -> Vec<String> {
     let mut texts = labels_under(&row_of(runner, item));
     texts.sort_by(|first, second| first.0.total_cmp(&second.0));
     texts.into_iter().map(|(_, text)| text).collect()
 }
 
-fn accessible_name_of(runner: &TestingRunner, item: &str) -> Option<String> {
+pub(super) fn accessible_name_of(runner: &TestingRunner, item: &str) -> Option<String> {
     row_of(runner, item).children().iter().find_map(|child| {
         let element = child.element();
         let mut builder = element.accessibility().builder.clone();

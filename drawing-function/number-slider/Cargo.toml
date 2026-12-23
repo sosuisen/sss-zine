@@ -10,5 +10,8 @@ repository.workspace = true
 color-picker = { path = "../color-picker" }
 freya = "0.5.4"
 
+[dev-dependencies]
+freya-testing = "0.5.4"
+
 [lints]
 workspace = true
