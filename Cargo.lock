@@ -876,6 +876,7 @@ name = "color-picker"
 version = "0.0.0"
 dependencies = [
  "freya",
+ "freya-core",
  "freya-testing",
 ]
 

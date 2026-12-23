@@ -1,4 +1,4 @@
-use color_picker::is_field_key;
+use color_picker::{TextField, is_field_key};
 use freya::{i18n::t, prelude::*};
 use sss_zine_core::Event as ModelEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
@@ -307,6 +307,6 @@ pub(crate) fn side_field(side: Side, input: Input) -> impl IntoElement {
         .cross_align(Alignment::Center)
         .spacing(8.)
         .child(label().text(name))
-        .child(input)
+        .child(TextField::new(input))
         .child(label().text("px"))
 }

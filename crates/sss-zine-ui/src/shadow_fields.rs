@@ -1,4 +1,4 @@
-use color_picker::{is_field_key, use_shown_text};
+use color_picker::{TextField, is_field_key, use_shown_text};
 use freya::{i18n::t, prelude::*};
 use sss_zine_core::TextSelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
@@ -148,7 +148,7 @@ fn percent_field<T: 'static>(
         .a11y_role(AccessibilityRole::Group)
         .a11y_alt(name)
         .child(label().width(Size::px(NAME_WIDTH)).text(shown_name))
-        .child(
+        .child(TextField::new(
             Input::new(setter)
                 .a11y_id(focus)
                 .enabled(enabled)
@@ -157,7 +157,7 @@ fn percent_field<T: 'static>(
                 .theme_layout(crate::size_field::small_input_layout())
                 .on_submit(move |_| focus.request_unfocus())
                 .width(Size::px(FIELD_WIDTH)),
-        )
+        ))
         .child(label().margin((0., 0., 0., 6.)).text("%"))
         .child(label().margin((0., 0., 0., 8.)).text(range))
 }

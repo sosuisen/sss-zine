@@ -10,6 +10,7 @@ use crate::{
     keys::is_field_key,
     open_panels::OpenColorPanels,
     shown_text::use_shown_text,
+    text_field::TextField,
     texts::ColorPickerTexts,
 };
 
@@ -714,13 +715,13 @@ impl Component for ChannelField {
             .a11y_role(AccessibilityRole::Group)
             .a11y_alt(self.name)
             .width(Size::fill())
-            .child(
+            .child(TextField::new(
                 Input::new(setter)
                     .a11y_id(focus)
                     .on_pre_key_down(is_field_key)
                     .on_submit(move |_| focus.request_unfocus())
                     .width(Size::fill()),
-            )
+            ))
     }
 }
 
@@ -831,13 +832,13 @@ impl Component for HexField {
                     .a11y_role(AccessibilityRole::Group)
                     .a11y_alt(HEX)
                     .width(Size::fill())
-                    .child(
+                    .child(TextField::new(
                         Input::new(setter)
                             .a11y_id(focus)
                             .on_pre_key_down(is_field_key)
                             .on_submit(move |_| focus.request_unfocus())
                             .width(Size::fill()),
-                    ),
+                    )),
             )
     }
 }

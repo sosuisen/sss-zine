@@ -1,4 +1,4 @@
-use color_picker::{ColorPanel, is_field_key, use_shown_text};
+use color_picker::{ColorPanel, TextField, is_field_key, use_shown_text};
 use drawing_function_api::{ChoiceItem, Field, FieldType, Localized, Value, localized_text};
 use freya::{i18n::t, prelude::*};
 use sss_zine_core::{DrawFailure, DrawingPanel, DrawingSelectedEvent, Model, Selection};
@@ -192,13 +192,15 @@ impl Component for FieldInput {
             ),
             _ => (
                 Some(
-                    Input::new(setter)
-                        .a11y_id(focus)
-                        .on_pre_key_down(is_field_key)
-                        .theme_layout(small_input_layout())
-                        .on_submit(move |_| focus.request_unfocus())
-                        .width(Size::px(FIELD_WIDTH))
-                        .into_element(),
+                    TextField::new(
+                        Input::new(setter)
+                            .a11y_id(focus)
+                            .on_pre_key_down(is_field_key)
+                            .theme_layout(small_input_layout())
+                            .on_submit(move |_| focus.request_unfocus())
+                            .width(Size::px(FIELD_WIDTH)),
+                    )
+                    .into_element(),
                 ),
                 None,
             ),

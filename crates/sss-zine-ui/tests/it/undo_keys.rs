@@ -11,7 +11,7 @@ use super::background_image::is_disabled;
 use super::color_panel::{TEXT_COLOR, button_area, panel_area, type_in_panel};
 use super::dragging::{drag, point};
 use super::drawing_menu::open_menu;
-use super::format_spacing::{input, replace};
+use super::format_spacing::input;
 use super::leaving::{has_question, press_discard, press_new_sheet, press_open, press_quit};
 use super::modal_input::{ABOUT, press_menu, with_menu_bar};
 use super::object_opacity::{Kind, file_with_look, opened};
@@ -347,6 +347,80 @@ fn undo_in_a_field_does_not_undo_the_sheet() {
     }
 }
 
+fn check_undo_and_redo_in_the_field(runner: &mut TestingRunner, name: &str) {
+    let before = input(runner, name).text;
+    super::format_spacing::focus(runner, name);
+    runner.press_key(Key::Named(NamedKey::End));
+    thread::sleep(Duration::from_millis(30));
+    runner.press_key(Key::Named(NamedKey::Backspace));
+    settle(runner);
+    let after = input(runner, name).text;
+    assert_ne!(after, before, "{name}");
+
+    undo(runner);
+    assert_eq!(input(runner, name).text, before, "{name}");
+    redo(runner);
+    assert_eq!(input(runner, name).text, after, "{name}");
+    key(runner, "Z", SHORTCUT_KEY);
+    assert_eq!(input(runner, name).text, before, "{name}");
+    key(runner, "y", SHORTCUT_KEY);
+    assert_eq!(input(runner, name).text, after, "{name}");
+    undo(runner);
+    assert_eq!(input(runner, name).text, before, "{name}");
+}
+
+// 入力欄の中では、CtrlとShiftとZも、CtrlとYも、欄の文字のやり直しである。macOSでは、ShiftとCmdとZである。Caps Lockを入れていても、CtrlとZは取り消しである。台紙は変わらない。
+#[test]
+fn redo_in_a_field_brings_its_characters_back() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = image_selected(&dir, &FakeDialog::default());
+    move_by(&mut runner, (30., 20.));
+    let moved = frame_areas(&runner)[0];
+    for name in [width_name(), "角度"] {
+        check_undo_and_redo_in_the_field(&mut runner, name);
+        assert_frame(&runner, moved);
+    }
+
+    let mut runner = super::format_dialog::show_with_text(&dir, &FakeDialog::default());
+    super::format_dialog::press_choice(&mut runner, "影");
+    for name in [
+        "文字の間隔",
+        "影の横のずれ",
+        "影の色のコード",
+        "フォントサイズ",
+    ] {
+        check_undo_and_redo_in_the_field(&mut runner, name);
+    }
+    let swatch = button_area(&runner, TEXT_COLOR).center();
+    click(&mut runner, swatch);
+    for name in ["HEX", "R"] {
+        check_undo_and_redo_in_the_field(&mut runner, name);
+    }
+
+    let mut runner = super::drawing_options::with_drawing(&dir);
+    super::drawing_options::reveal(&mut runner, "POINTS");
+    check_undo_and_redo_in_the_field(&mut runner, "POINTS");
+}
+
+// 台紙の横の長さの欄でも、同じキーで、取り消しとやり直しができる。
+#[test]
+fn redo_in_the_field_of_the_sheet_width_brings_its_characters_back() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = super::sheet_settings::show_settings(&dir);
+    let width = |runner: &TestingRunner| super::sheet_size_dialog::fields(runner)[0].text.clone();
+    super::sheet_size_dialog::focus_width(&mut runner);
+    assert_eq!(width(&runner), "600");
+    runner.press_key(Key::Named(NamedKey::Backspace));
+    settle(&mut runner);
+    let after = width(&runner);
+    assert_ne!(after, "600");
+
+    undo(&mut runner);
+    assert_eq!(width(&runner), "600");
+    redo(&mut runner);
+    assert_eq!(width(&runner), after);
+}
+
 // 色を選ぶパネルの欄にフォーカスがある間も、パネルが開いているだけの間も、台紙の操作は取り消されない。パネルを閉じると、取り消せる。
 #[test]
 fn undo_waits_while_a_color_panel_is_open() {
@@ -372,65 +446,99 @@ fn undo_waits_while_a_color_panel_is_open() {
     assert_eq!(characters(&runner), "");
 }
 
-// オブジェクトのドラッグの途中と、メニューが開いている間は、取り消しもやり直しもしない。
+fn check_undo_and_redo_wait(runner: &mut TestingRunner, frame: Area) {
+    undo(runner);
+    assert_frame(runner, frame);
+    redo(runner);
+    assert_frame(runner, frame);
+}
+
+fn moved_twice_and_undone(runner: &mut TestingRunner) -> [Area; 3] {
+    let first = frame_areas(runner)[0];
+    move_by(runner, (30., 20.));
+    let second = frame_areas(runner)[0];
+    move_by(runner, (30., 20.));
+    let third = frame_areas(runner)[0];
+    undo(runner);
+    assert_frame(runner, second);
+    [first, second, third]
+}
+
+// メニューが開いている間は、取り消しもやり直しもしない。メニューを閉じると、どちらもできる。
 #[test]
-fn undo_waits_during_a_drag_and_while_a_menu_is_open() {
+fn undo_and_redo_wait_while_a_menu_is_open() {
     let dir = TempDir::new().unwrap();
     let mut runner = image_selected(&dir, &FakeDialog::default());
-    move_by(&mut runner, (30., 20.));
-    let frame = frame_areas(&runner)[0];
-    let from = frame.center();
+    let [first, second, third] = moved_twice_and_undone(&mut runner);
+
+    open_menu(&mut runner);
+    check_undo_and_redo_wait(&mut runner, second);
+    open_menu(&mut runner);
+
+    redo(&mut runner);
+    assert_frame(&runner, third);
+    undo(&mut runner);
+    undo(&mut runner);
+    assert_frame(&runner, first);
+}
+
+// オブジェクトを押してから、動かす前も、動かしている途中も、離すまでは、取り消しもやり直しもしない。離すと、そのドラッグを取り消せる。
+#[test]
+fn undo_and_redo_wait_from_the_press_to_the_release_of_a_drag() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = image_selected(&dir, &FakeDialog::default());
+    let [first, second, _] = moved_twice_and_undone(&mut runner);
+    let from = second.center();
+
     runner.press_cursor(point(from));
+    settle(&mut runner);
+    check_undo_and_redo_wait(&mut runner, second);
     runner.move_cursor(point((from.0 + 20., from.1)));
     settle(&mut runner);
     let dragged = frame_areas(&runner)[0];
-    undo(&mut runner);
-    assert_frame(&runner, dragged);
+    assert_near(dragged.left, second.left + 20.);
+    check_undo_and_redo_wait(&mut runner, dragged);
     runner.release_cursor(point((from.0 + 20., from.1)));
     settle(&mut runner);
 
-    open_menu(&mut runner);
-    undo(&mut runner);
     assert_frame(&runner, dragged);
-    open_menu(&mut runner);
     undo(&mut runner);
-    assert_frame(&runner, frame);
+    assert_frame(&runner, second);
+    undo(&mut runner);
+    assert_frame(&runner, first);
 }
 
-// モーダルのダイアログが出ている間は、取り消さない。
+// モーダルのダイアログが出ている間は、取り消しもやり直しもしない。
 #[test]
-fn undo_waits_while_a_modal_dialog_is_shown() {
+fn undo_and_redo_wait_while_a_modal_dialog_is_shown() {
     let dir = TempDir::new().unwrap();
     let menu_bar = MenuBar::new();
     let mut runner = with_menu_bar(&dir, &FakeDialog::default(), &menu_bar);
     add_sample_text_without_its_dialog(&mut runner);
-    move_by(&mut runner, (20., 30.));
-    let moved = frame_areas(&runner)[0];
+    let [_, second, _] = moved_twice_and_undone(&mut runner);
     press_menu(&mut runner, &menu_bar, MenuCommand::About);
     assert!(label_area(&runner, |text| text == ABOUT).is_some());
 
-    undo(&mut runner);
-
-    assert_frame(&runner, moved);
+    check_undo_and_redo_wait(&mut runner, second);
 }
 
-// 日本語入力の変換中は、取り消さない。変換中の文字も、台紙も、変わらない。変換をやめると、取り消せる。
+// 日本語入力の変換中は、取り消しもやり直しもしない。変換中の文字も、台紙も、変わらない。変換をやめると、どちらもできる。
 #[test]
-fn undo_waits_during_a_composition() {
+fn undo_and_redo_wait_during_a_composition() {
     let dir = TempDir::new().unwrap();
     let mut runner = with_text(&dir);
-    let before = frame_areas(&runner)[0];
-    move_by(&mut runner, (20., 30.));
-    let moved = frame_areas(&runner)[0];
+    let [first, second, third] = moved_twice_and_undone(&mut runner);
     compose(&mut runner, "にほ");
 
-    undo(&mut runner);
-    assert_frame(&runner, moved);
+    check_undo_and_redo_wait(&mut runner, second);
     assert_eq!(shown_texts(&runner)[0].underlined, "にほ");
 
     compose(&mut runner, "");
+    redo(&mut runner);
+    assert_frame(&runner, third);
     undo(&mut runner);
-    assert_frame(&runner, before);
+    undo(&mut runner);
+    assert_frame(&runner, first);
 }
 
 // 開いたファイルを変えてから取り消すと、保存したときと同じになるので、保存のボタンは押せなくなり、終了しても、保存を尋ねない。
@@ -529,5 +637,4 @@ fn each_drag_of_a_handle_is_a_step() {
     assert_eq!(input(&runner, "角度").text, turned);
     undo(&mut runner);
     assert_eq!(input(&runner, "角度").text, "0");
-    replace(&mut runner, OPACITY, "50");
 }

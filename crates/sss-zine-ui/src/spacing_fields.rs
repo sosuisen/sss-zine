@@ -1,4 +1,4 @@
-use color_picker::{is_field_key, use_shown_text};
+use color_picker::{TextField, is_field_key, use_shown_text};
 use freya::{i18n::t, prelude::*};
 use sss_zine_core::TextSelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
@@ -95,7 +95,7 @@ impl Component for SpacingField {
             .a11y_role(AccessibilityRole::Group)
             .a11y_alt(self.name.clone())
             .child(label().text(self.name.clone()))
-            .child(
+            .child(TextField::new(
                 Input::new(setter)
                     .a11y_id(focus)
                     .on_pre_key_down(is_field_key)
@@ -107,7 +107,7 @@ impl Component for SpacingField {
                     })
                     .on_submit(move |_| focus.request_unfocus())
                     .width(Size::px(FIELD_WIDTH)),
-            )
+            ))
             .child(label().text("%"))
             .child(label().text(kind.range()))
     }

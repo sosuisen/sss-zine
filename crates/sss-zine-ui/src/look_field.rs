@@ -1,4 +1,4 @@
-use color_picker::use_shown_text;
+use color_picker::{TextField, use_shown_text};
 use freya::{i18n::t, prelude::*};
 use sss_zine_core::SelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
@@ -162,7 +162,7 @@ impl Component for LookField {
             .child(
                 rect()
                     .child(widest_sample_space(width, FIELD_SIDE_PADDING, samples))
-                    .child(input),
+                    .child(TextField::new(input)),
             )
             .child(label().text(value.unit()))
     }

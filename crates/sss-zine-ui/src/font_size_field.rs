@@ -1,4 +1,4 @@
-use color_picker::is_field_key;
+use color_picker::{TextField, is_field_key};
 use freya::{i18n::t, prelude::*};
 use sss_zine_core::TextSelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
@@ -51,14 +51,14 @@ impl Component for FontSizeField {
             .a11y_role(AccessibilityRole::Group)
             .a11y_alt(t!("font-size"))
             .child(label().text(t!("size")))
-            .child(
+            .child(TextField::new(
                 Input::new(setter)
                     .a11y_id(focus)
                     .on_pre_key_down(is_field_key)
                     .theme_layout(crate::size_field::small_input_layout())
                     .on_submit(move |_| focus.request_unfocus())
                     .width(Size::px(FIELD_WIDTH)),
-            )
+            ))
             .child(label().text("px"))
     }
 }
