@@ -6,6 +6,7 @@ mod frame;
 mod image_amount;
 mod limits;
 mod localized;
+mod slider;
 mod svg;
 mod usage;
 mod value;
