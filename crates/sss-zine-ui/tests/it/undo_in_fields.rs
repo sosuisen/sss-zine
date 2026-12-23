@@ -266,6 +266,10 @@ fn undo_key_in_a_field_gives_way_to_a_press_that_comes_before_the_field_is_left(
         ],
     );
     assert_frame(&runner, moved);
+    assert_ne!(
+        focused_role(&mut runner),
+        Some(AccessibilityRole::TextInput)
+    );
     runner.release_cursor(point((x, y)));
     settle(&mut runner);
 
@@ -325,6 +329,57 @@ fn nothing_happens_during_a_composition_in_a_field() {
             assert_frame(&screen.runner, second);
         }
     }
+}
+
+// 欄での日本語入力の変換を終えずに、ほかの欄へ移ってから同じ欄に戻ると、変換は終わったものとして、取り消せる。
+#[test]
+fn undo_works_after_coming_back_to_a_field_left_during_a_composition() {
+    for way in [Way::Key, Way::KeyBesideMenuBar, Way::MenuBar] {
+        let dir = TempDir::new().unwrap();
+        let mut screen = Screen::with_image(&dir, way);
+        let [first, _, _] = moved_twice_and_undone(&mut screen.runner);
+        focus(&mut screen.runner, width_name());
+        compose(&mut screen.runner, "に");
+        settle(&mut screen.runner);
+        focus(&mut screen.runner, super::size_fields::height_name());
+        focus(&mut screen.runner, width_name());
+
+        screen.give(EditCommand::Undo);
+
+        assert!(!screen.is_in_a_field(), "{way:?}");
+        assert_frame(&screen.runner, first);
+    }
+}
+
+// 欄での取り消しのキーと、その欄のクリックが、描き直す前にまとめて届いても、取り消しは、すぐに1回だけ行われる。後で欄を離れたときに、遅れて行われることはない。
+#[test]
+fn undo_key_followed_by_a_click_on_the_field_undoes_once_and_at_once() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = image_selected(&dir, &FakeDialog::default());
+    move_by(&mut runner, (30., 20.));
+    let second = frame_areas(&runner)[0];
+    move_by(&mut runner, (30., 20.));
+    focus(&mut runner, width_name());
+    let (x, y) = input(&runner, width_name()).area.center();
+    let mouse = |name| PlatformEvent::Mouse {
+        name,
+        cursor: (f64::from(x), f64::from(y)).into(),
+        button: Some(MouseButton::Left),
+    };
+
+    send_in_one_batch(
+        &mut runner,
+        vec![
+            pressed("z", SHORTCUT_KEY),
+            mouse(MouseEventName::MouseDown),
+            mouse(MouseEventName::MouseUp),
+        ],
+    );
+    assert_frame(&runner, second);
+    runner.press_key(Key::Named(NamedKey::Escape));
+    settle(&mut runner);
+
+    assert_frame(&runner, second);
 }
 
 // モーダルのダイアログの欄では、キーでもメニューバーの項目でも、何も起きない。欄は、打った文字とフォーカスを保ち、台紙は変わらない。

@@ -295,7 +295,7 @@ fn menu_bar_is_told_that_neither_item_works_while_a_slider_opened_by_the_keyboar
 
 // 入力欄でAlt+↓を押した直後、スライダーが開いていて、フォーカスがまだ欄にあるときに「取り消し」を選んでも、何も起きない。スライダーは開いたままで、文字は戻らない。
 #[test]
-fn undo_item_of_the_menu_bar_waits_while_an_opening_slider_has_no_focus_yet() {
+fn undo_item_of_the_menu_bar_does_nothing_while_an_opening_slider_has_no_focus_yet() {
     let dir = TempDir::new().unwrap();
     let (menu_bar, _told) = listening();
     let mut runner = with_menu_bar(&dir, &FakeDialog::default(), &menu_bar);
