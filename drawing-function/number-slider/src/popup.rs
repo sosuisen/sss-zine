@@ -43,8 +43,7 @@ pub(crate) fn use_popup(input: AccessibilityId, is_blocked: bool) -> Popup {
         .focused_accessibility_id
         .read()
         == strip;
-    let was_in_group = use_hook(|| Rc::new(Cell::new(false)));
-    let is_wanted = wanted.peek().is_some_and(|id| id == button || id == strip);
+    let is_wanted = *wanted.peek() == Some(strip);
     if is_blocked && *open.peek() {
         let (mut wanted, mut held) = (wanted, held);
         open.set(false);
@@ -52,9 +51,6 @@ pub(crate) fn use_popup(input: AccessibilityId, is_blocked: bool) -> Popup {
         if is_wanted {
             wanted.set(None);
         }
-    }
-    if was_in_group.replace(in_group || is_wanted) && !in_group && !is_wanted {
-        open.set_if_modified(false);
     }
     use_side_effect_with_deps(&(is_blocked, in_group), |&(is_blocked, in_group)| {
         if is_blocked && in_group {
@@ -158,7 +154,7 @@ impl Popup {
     fn unfocus(&self) {
         let mut wanted = self.wanted;
         wanted.set_if_modified(None);
-        self.button.request_unfocus();
+        self.strip.request_unfocus();
     }
 
     fn focus(&self, id: AccessibilityId) {
