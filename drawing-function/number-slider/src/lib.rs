@@ -18,6 +18,4 @@ pub use host::SliderHost;
 pub use range::SliderRange;
 
 /// The color of the part of the slider bar left of the thumb.
-///
-/// The app also uses it as the color of the focus and of the selected things.
 pub const FILL_COLOR: Color = Color::from_rgb(0, 120, 255);

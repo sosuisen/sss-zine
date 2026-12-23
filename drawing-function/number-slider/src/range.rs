@@ -8,6 +8,9 @@ const PLACES: usize = 9;
 /// The slider runs from `min` at its left end to `max` at its right end.
 /// Its positions in between are `min` plus a multiple of `step`, so `max` is one even when it is
 /// not such a multiple.
+///
+/// `min` and `max` must be finite with `min` below `max`, and `step` must be above 0.
+/// Otherwise, the thumb and the keys of the slider have no sensible position.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SliderRange {
     /// The value at the left end.
