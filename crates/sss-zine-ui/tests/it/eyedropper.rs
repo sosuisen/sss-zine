@@ -111,12 +111,16 @@ fn open_background_panel(runner: &mut TestingRunner) {
 
 fn start_picking_the_background(dir: &TempDir) -> (TestingRunner, (f32, f32)) {
     let (mut runner, red) = show_with_a_red_image_at(dir, 1.);
-    let settings = label_area(&runner, |text| text == SETTINGS).expect("missing the button");
-    click(&mut runner, settings.center());
-    open_background_panel(&mut runner);
-    assert_ne!(painted_color(&mut runner, red), RED);
-    press_eyedropper_and_paint(&mut runner);
+    pick_the_background(&mut runner, red);
     (runner, red)
+}
+
+fn pick_the_background(runner: &mut TestingRunner, red: (f32, f32)) {
+    let settings = label_area(runner, |text| text == SETTINGS).expect("missing the button");
+    click(runner, settings.center());
+    open_background_panel(runner);
+    assert_ne!(painted_color(runner, red), RED);
+    press_eyedropper_and_paint(runner);
 }
 
 fn is_settings_shown(runner: &TestingRunner) -> bool {
@@ -403,6 +407,32 @@ fn cursor_over_the_settings_is_the_default_while_the_eyedropper_picks_the_backgr
     move_to(&mut runner, title.center());
 
     assert_eq!(runner.cursor_icon(), CursorIcon::Default);
+}
+
+// 台紙の背景色を取る間も、文字の書式のダイアログの上では、カーソルは元の形である。そこを押しても、色は取れず、状態は続く。
+#[test]
+fn cursor_over_the_format_dialog_is_the_default_while_the_eyedropper_picks_the_background() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, red) = show_with_a_red_image_and_a_text(&dir);
+    pick_the_background(&mut runner, red);
+    let title = label_area(&runner, |text| text == FORMAT_TITLE).expect("missing the title");
+    let dialog = dialog_areas(&runner)
+        .into_iter()
+        .find(|dialog| dialog.contains(title.center()))
+        .expect("missing the dialog");
+    let on_the_dialog = (dialog.left + 3., dialog.bottom() - 3.);
+    let settings = label_area(&runner, |text| text == SETTINGS_TITLE).expect("missing the title");
+
+    for beside in [red, settings.center()] {
+        move_to(&mut runner, beside);
+        move_to(&mut runner, on_the_dialog);
+        assert_eq!(runner.cursor_icon(), CursorIcon::Default, "from {beside:?}");
+    }
+    move_to(&mut runner, red);
+    assert_eq!(runner.cursor_icon(), CursorIcon::Crosshair);
+    click(&mut runner, on_the_dialog);
+    assert!(is_settings_shown(&runner));
+    assert!(shown_eyedropper(&runner).is_on);
 }
 
 // 色を取る間、ポインターを赤い画像の上に動かすと、文字の色の見本は赤く描かれる。文字の色は変わらない。ポインターを台紙の外に動かすと、見本は元の黒に戻る。
