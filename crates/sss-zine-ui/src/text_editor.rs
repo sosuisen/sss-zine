@@ -139,6 +139,16 @@ impl TextEditing {
             is_extending.set_if_modified(true);
         }
         let is_commit = self.is_commit(event);
+        let committed;
+        let event = if is_commit {
+            committed = KeyboardEventData {
+                modifiers: Modifiers::empty(),
+                ..event.clone()
+            };
+            &committed
+        } else {
+            event
+        };
         if history_letter(event).is_some() {
             return;
         }
@@ -189,7 +199,9 @@ impl TextEditing {
             return false;
         }
         let mut has_composed = self.has_composed;
-        let is_commit = *has_composed.peek() && event.code == Code::Unidentified;
+        let is_commit = *has_composed.peek()
+            && !self.editable.editor().peek().has_preedit()
+            && event.code == Code::Unidentified;
         has_composed.set_if_modified(false);
         is_commit
     }
