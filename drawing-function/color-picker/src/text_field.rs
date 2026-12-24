@@ -1,6 +1,7 @@
 use std::rc::Rc;
 
 use freya::prelude::*;
+use freya_core::elements::rect::RectElement;
 use freya_core::integration::{EventHandlerType, EventName};
 
 use crate::keys::{editor_key, history_letter};
@@ -10,6 +11,9 @@ use crate::keys::{editor_key, history_letter};
 /// The letters of the shortcuts work in uppercase too. Z with Shift and the shortcut key
 /// redoes. A caller that has an undo of its own turns the undo of the field off with
 /// [`TextField::own_undo`].
+///
+/// A pointer move to the point where the pointer already is does not reach the `Input`, so a click
+/// without a pointer move leaves a caret, not an empty selection.
 #[derive(PartialEq)]
 pub struct TextField {
     input: Input,
@@ -41,6 +45,7 @@ impl TextField {
 
 impl Component for TextField {
     fn render(&self) -> impl IntoElement {
+        let last_at = use_state(|| None::<CursorPoint>);
         let shown = self.input.render().into_element();
         let Element::Element {
             key,
@@ -62,11 +67,27 @@ impl Component for TextField {
                 }
             });
         }
+        ignore_still_moves(&mut root, last_at);
         Element::Element {
             key,
             element: Rc::new(root),
             elements,
         }
+    }
+}
+
+fn ignore_still_moves(root: &mut RectElement, mut last_at: State<Option<CursorPoint>>) {
+    if let Some(EventHandlerType::Pointer(on_move)) =
+        root.event_handlers.get_mut(&EventName::GlobalPointerMove)
+    {
+        let input = on_move.clone();
+        *on_move = EventHandler::new(move |event: Event<PointerEventData>| {
+            let at = Some(event.global_location());
+            if *last_at.peek() != at {
+                last_at.set(at);
+                input.call(event);
+            }
+        });
     }
 }
 
