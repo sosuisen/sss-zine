@@ -115,7 +115,7 @@ fn hot_spot_of_the_eyedropper_cursor_is_the_black_tip_at_the_lower_left() {
         let [red, green, blue, alpha] = pixel(&picture, side, (x, y));
         assert!(red < 128 && green < 128 && blue < 128, "side {side}");
         assert_eq!(alpha, 255, "side {side}");
-        let gap = side.div_ceil(10);
+        let gap = (side / 10).max(2);
         assert_eq!(pixel(&picture, side, (x - gap, y + gap))[3], 0);
         assert!(x < side / 4 && y > side * 3 / 4, "side {side}");
     }
