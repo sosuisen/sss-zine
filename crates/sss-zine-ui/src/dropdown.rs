@@ -427,6 +427,7 @@ impl Dropdown {
         let pressed = self.clone();
         el.a11y_role(AccessibilityRole::ListBox)
             .layer(Layer::Overlay)
+            .cursor(CursorIcon::Default)
             .on_mouse_down({
                 let pressed = pressed.clone();
                 move |_| {

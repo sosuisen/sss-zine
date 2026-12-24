@@ -5,6 +5,7 @@ use tempfile::TempDir;
 
 use super::color_history::show_with_history;
 use super::color_panel::button_area;
+use super::drawing_menu::role_areas;
 use super::drawing_options::with_drawing;
 use super::edit_menu::open;
 use super::format_dialog::{
@@ -333,4 +334,87 @@ fn title_of_the_menu_row_does_not_show_the_hand() {
     let title = area_of_text(&runner, "ファイル");
 
     assert_changes(&mut runner, title, NORMAL, "the title");
+}
+
+fn cursor_at(runner: &mut TestingRunner, (x, y): (f32, f32)) -> CursorIcon {
+    runner.move_cursor((f64::from(x), f64::from(y)));
+    settle(runner);
+    runner.cursor_icon()
+}
+
+fn assert_no_hand_after_moving_onto(runner: &mut TestingRunner, cover: Area) {
+    const STEP: f32 = 6.;
+    const BESIDE: f32 = 3.;
+    let (right, bottom) = (cover.left + cover.width, cover.top + cover.height);
+    let columns = (1..).map(|step| cover.left + STEP * step as f32);
+    let rows = (1..).map(|step| cover.top + STEP * step as f32);
+    let across_the_edge = columns
+        .take_while(|x| *x < right - STEP)
+        .flat_map(|x| {
+            [
+                ((x, cover.top - BESIDE), (x, cover.top + BESIDE)),
+                ((x, bottom + BESIDE), (x, bottom - BESIDE)),
+            ]
+        })
+        .chain(rows.take_while(|y| *y < bottom - STEP).flat_map(|y| {
+            [
+                ((cover.left - BESIDE, y), (cover.left + BESIDE, y)),
+                ((right + BESIDE, y), (right - BESIDE, y)),
+            ]
+        }));
+    let mut hands = 0;
+    for (outside, inside) in across_the_edge {
+        if cursor_at(runner, outside) == HAND {
+            hands += 1;
+            assert_eq!(cursor_at(runner, inside), NORMAL, "{outside:?} {inside:?}");
+        }
+    }
+    assert!(hands > 0, "no button beside {cover:?}");
+}
+
+// ボタンを押してダイアログが出ると、ポインターを動かさなくても、カーソルは元の形に戻る。暗くなった背景の下のボタンは、指先の形を頼まない。
+#[test]
+fn hand_goes_away_when_a_dialog_opens_over_the_pressed_button() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_choosing_an_image(&dir);
+    let button = area_named(&runner, (ICON, "新規作成")).center();
+    assert_eq!(cursor_at(&mut runner, button), HAND);
+
+    open_question(&mut runner);
+
+    assert_eq!(cursor_at(&mut runner, button), NORMAL);
+}
+
+// ボタンの一部に重なったメニューの上へポインターを移すと、カーソルは元の形に戻る。
+#[test]
+fn hand_goes_away_on_a_menu_that_covers_a_part_of_a_button() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = image_selected(&dir, &FakeDialog::default());
+    open(&mut runner, "編集");
+    let menu = role_areas(&runner, AccessibilityRole::Menu)[0];
+
+    assert_no_hand_after_moving_onto(&mut runner, menu);
+}
+
+// ボタンの一部に重なったフォントの一覧の上へポインターを移すと、カーソルは元の形に戻る。
+#[test]
+fn hand_goes_away_on_a_list_that_covers_a_part_of_a_button() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    press(&mut runner, (COMBO_BOX, "既定のフォント"));
+    settle(&mut runner);
+    let list = role_areas(&runner, AccessibilityRole::ListBox)[0];
+
+    assert_no_hand_after_moving_onto(&mut runner, list);
+}
+
+// ボタンの一部に重なったスライダーの箱の上へポインターを移すと、カーソルは元の形に戻る。
+#[test]
+fn hand_goes_away_on_the_box_of_a_slider_that_covers_a_part_of_a_button() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    open_slider(&mut runner, "フォントサイズ");
+    let slider = role_areas(&runner, AccessibilityRole::Pane)[0];
+
+    assert_no_hand_after_moving_onto(&mut runner, slider);
 }

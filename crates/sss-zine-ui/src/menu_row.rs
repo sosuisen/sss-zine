@@ -133,8 +133,11 @@ impl MenuRow {
         let mut open = self.open;
         rect().width(Size::px(0.)).height(Size::px(0.)).child(
             rect().width(Size::window_percent(100.)).child(
-                rect().on_mouse_down(move |_| inside.mark()).child(
-                    Menu::new().on_escape(move |()| open.set(None)).children(
+                rect()
+                    .layer(Layer::Overlay)
+                    .cursor(CursorIcon::Default)
+                    .on_mouse_down(move |_| inside.mark())
+                    .child(Menu::new().on_escape(move |()| open.set(None)).children(
                         menu.items().iter().map(|&item| {
                             if self.is_enabled(item) {
                                 MenuItem::new()
@@ -145,8 +148,7 @@ impl MenuRow {
                                 disabled_item(item)
                             }
                         }),
-                    ),
-                ),
+                    )),
             ),
         )
     }

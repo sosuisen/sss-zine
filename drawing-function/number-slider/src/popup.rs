@@ -235,6 +235,7 @@ impl Popup {
         let (released, moved) = (self.clone(), self.clone());
         el.a11y_role(AccessibilityRole::Pane)
             .layer(Layer::Overlay)
+            .cursor(CursorIcon::Default)
             .on_mouse_down(move |_| {
                 pressed.inside.set(true);
                 let mut held = pressed.held;

@@ -580,6 +580,7 @@ fn overlay(dialog: Rect) -> Rect {
         .layer(Layer::Overlay)
         .center()
         .background(colors().overlay)
+        .cursor(CursorIcon::Default)
         .child(FocusTrap {
             dialog: dialog.into_element(),
         })

@@ -244,6 +244,7 @@ fn entry_element(entry: Entry, actions: Actions, inside: &PressedInside) -> Elem
     rect()
         .width(Size::fill_minimum())
         .content(Content::fit())
+        .cursor(CursorIcon::Default)
         .on_mouse_down(move |_| inside.mark())
         .on_press(|event: Event<PressEventData>| event.stop_propagation())
         .child(item)
@@ -262,13 +263,18 @@ fn items(entries: Vec<Entry>, actions: Actions, inside: &PressedInside) -> Rect 
     let mut is_open = actions.is_open;
     rect().width(Size::px(0.)).height(Size::px(0.)).child(
         rect().width(Size::window_percent(100.)).child(
-            Menu::new()
-                .on_escape(move |()| is_open.set(false))
-                .maybe_child(entries.is_empty().then(no_functions))
-                .children(
-                    entries
-                        .into_iter()
-                        .map(|entry| entry_element(entry, actions, inside)),
+            rect()
+                .layer(Layer::Overlay)
+                .cursor(CursorIcon::Default)
+                .child(
+                    Menu::new()
+                        .on_escape(move |()| is_open.set(false))
+                        .maybe_child(entries.is_empty().then(no_functions))
+                        .children(
+                            entries
+                                .into_iter()
+                                .map(|entry| entry_element(entry, actions, inside)),
+                        ),
                 ),
         ),
     )
