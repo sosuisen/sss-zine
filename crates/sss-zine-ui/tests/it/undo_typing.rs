@@ -32,6 +32,22 @@ fn commit(runner: &mut TestingRunner, composing: &str, committed: &str) {
     type_characters(runner, committed);
 }
 
+fn press_with_control(runner: &mut TestingRunner, characters: &str) {
+    runner.send_event(PlatformEvent::Keyboard {
+        name: KeyboardEventName::KeyDown,
+        key: Key::Character(characters.to_owned()),
+        code: Code::Unidentified,
+        modifiers: Modifiers::CONTROL,
+    });
+    runner.sync_and_update();
+}
+
+fn commit_with_control(runner: &mut TestingRunner, composing: &str, committed: &str) {
+    compose(runner, composing);
+    compose(runner, "");
+    press_with_control(runner, committed);
+}
+
 fn check_undos(runner: &mut TestingRunner, mut texts: Vec<&str>) {
     let last = texts.pop().unwrap();
     assert_eq!(characters(runner), last);
@@ -73,6 +89,50 @@ fn each_commit_of_the_input_method_is_a_chunk() {
     type_each(&mut runner, "a");
 
     check_undos(&mut runner, vec!["", "日本", "日本語", "日本語a"]);
+}
+
+// Ctrlを押したまま確定した文字も、すべてテキストに入り、確定するたびに取り消しの1回になる。Microsoft IMEのCtrl+Mの確定である。
+#[test]
+fn each_commit_with_control_held_enters_whole_as_a_chunk() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_empty_text(&dir);
+    commit_with_control(&mut runner, "にほん", "日本");
+    commit_with_control(&mut runner, "ご", "語");
+    type_each(&mut runner, "a");
+
+    check_undos(&mut runner, vec!["", "日本", "日本語", "日本語a"]);
+}
+
+// 変換中にCtrlと文字のキーを押しても、その文字は入らない。そのあとCtrlを押したまま確定した文字は、すべて入る。
+#[test]
+fn a_key_with_control_held_during_a_composition_keeps_the_commit_after_it() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_empty_text(&dir);
+    compose(&mut runner, "にほん");
+    press_with_control(&mut runner, "z");
+    compose(&mut runner, "");
+    press_with_control(&mut runner, "日本");
+
+    assert_eq!(characters(&runner), "日本");
+}
+
+// 変換をやめたあとに、Ctrlを押してから打ったCtrlと文字のキーは、確定ではないので、テキストに入らない。
+#[test]
+fn a_character_with_control_held_after_a_cancelled_composition_does_not_enter_the_text() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_empty_text(&dir);
+    compose(&mut runner, "にほ");
+    compose(&mut runner, "");
+    runner.send_event(PlatformEvent::Keyboard {
+        name: KeyboardEventName::KeyDown,
+        key: Key::Named(NamedKey::Control),
+        code: Code::ControlLeft,
+        modifiers: Modifiers::CONTROL,
+    });
+    runner.sync_and_update();
+    press_with_control(&mut runner, "'");
+
+    assert_eq!(characters(&runner), "");
 }
 
 // 日本語入力の変換をやめた後に、キーで打った文字は、確定した文字ではないので、次の文字と同じまとまりになる。
