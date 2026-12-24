@@ -6,7 +6,7 @@ use skia_safe::{
     Path as SkPath, Point, RRect, Rect as SkRect, surfaces,
 };
 
-use crate::window_cursor::{CursorPicture, WindowCursor};
+use crate::cursor_picture::CursorPicture;
 
 const DRAWN_SIDE: f32 = 32.;
 const TIP: (f32, f32) = (4., 28.);
@@ -24,13 +24,6 @@ impl EyedropperCursor {
     /// Returns the eyedropper cursor that calls `show` to show its picture.
     pub fn new(show: impl Fn() + 'static) -> Self {
         Self(Rc::new(show))
-    }
-
-    /// Returns the eyedropper cursor that the window shows.
-    #[must_use]
-    pub fn of_window() -> Self {
-        let cursor = WindowCursor::new(eyedropper_cursor_picture);
-        Self::new(move || cursor.show())
     }
 }
 

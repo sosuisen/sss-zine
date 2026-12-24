@@ -2,16 +2,10 @@ use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
 use freya::{prelude::*, winit::window::CustomCursor};
 
-const SIDE: f64 = 32.;
-
-/// The picture of a cursor, a square.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct CursorPicture {
-    /// The pixels in RGBA, row by row from the top, with alpha that is not premultiplied.
-    pub pixels: Vec<u8>,
-    /// The pixel that points, from the left and from the top.
-    pub hot_spot: (u16, u16),
-}
+use crate::{
+    cursor_picture::CursorPicture,
+    eyedropper_cursor::{EyedropperCursor, eyedropper_cursor_picture},
+};
 
 /// A cursor with a picture of its own, which the window shows.
 #[derive(Clone)]
@@ -44,7 +38,7 @@ impl WindowCursor {
             let Some(app) = context.windows.get(&id) else {
                 return;
             };
-            let side = side_in_pixels(app.window().scale_factor());
+            let side = CursorPicture::side_at(app.window().scale_factor());
             let cursor = made
                 .borrow_mut()
                 .entry(side)
@@ -61,12 +55,11 @@ impl WindowCursor {
     }
 }
 
-#[cfg(target_os = "macos")]
-fn side_in_pixels(_scale_factor: f64) -> u16 {
-    SIDE as u16
-}
-
-#[cfg(not(target_os = "macos"))]
-fn side_in_pixels(scale_factor: f64) -> u16 {
-    (SIDE * scale_factor).round() as u16
+impl EyedropperCursor {
+    /// Returns the eyedropper cursor that the window shows.
+    #[must_use]
+    pub fn of_window() -> Self {
+        let cursor = WindowCursor::new(eyedropper_cursor_picture);
+        Self::new(move || cursor.show())
+    }
 }

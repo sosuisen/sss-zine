@@ -11,6 +11,7 @@
 //!
 //! The panel picks opaque colors.
 
+mod cursor_picture;
 mod eyedropper;
 mod eyedropper_cursor;
 mod hex;
@@ -26,6 +27,7 @@ mod text_field;
 mod texts;
 mod window_cursor;
 
+pub use cursor_picture::CursorPicture;
 pub use eyedropper::Eyedropper;
 pub use eyedropper_cursor::{EyedropperCursor, eyedropper_cursor_picture, with_eyedropper_cursor};
 pub use history::{ColorHistory, HISTORY_LIMIT};
@@ -38,4 +40,4 @@ pub use panel::{ColorFocuses, ColorPanel};
 pub use shown_text::use_shown_text;
 pub use text_field::TextField;
 pub use texts::ColorPickerTexts;
-pub use window_cursor::{CursorPicture, WindowCursor};
+pub use window_cursor::WindowCursor;
