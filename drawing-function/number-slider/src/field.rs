@@ -1,4 +1,4 @@
-use color_picker::{HoverLook, Hoverable, TextField};
+use color_picker::{HoverLook, TextField};
 use freya::prelude::*;
 
 use crate::{
@@ -367,60 +367,57 @@ impl Component for SliderStrip {
             .corner_radius(THUMB / 2.)
             .background(colors.text_primary)
             .layer(Layer::Relative(1));
-        Hoverable::new(
-            self.popup.control(
-                rect()
-                    .a11y_role(AccessibilityRole::Slider)
-                    .a11y_alt(self.name.clone())
-                    .a11y_builder(move |node| {
-                        node.set_numeric_value(range.clamp(value));
-                        node.set_min_numeric_value(range.min);
-                        node.set_max_numeric_value(range.max);
-                        node.set_numeric_value_step(range.step);
-                    })
-                    .width(Size::fill())
-                    .height(Size::px(SLIDER_HEIGHT))
-                    .on_sized(move |event: Event<SizedEventData>| area.set_if_modified(event.area))
-                    .on_pointer_down({
-                        let mut slide_to = slide_to.clone();
-                        move |event: Event<PointerEventData>| {
-                            if !event.data().is_primary() {
-                                return;
-                            }
-                            dragging.set(true);
-                            slide_to(event.global_location().x, true);
+        self.popup.control(
+            rect()
+                .a11y_role(AccessibilityRole::Slider)
+                .a11y_alt(self.name.clone())
+                .a11y_builder(move |node| {
+                    node.set_numeric_value(range.clamp(value));
+                    node.set_min_numeric_value(range.min);
+                    node.set_max_numeric_value(range.max);
+                    node.set_numeric_value_step(range.step);
+                })
+                .width(Size::fill())
+                .height(Size::px(SLIDER_HEIGHT))
+                .on_sized(move |event: Event<SizedEventData>| area.set_if_modified(event.area))
+                .on_pointer_down({
+                    let mut slide_to = slide_to.clone();
+                    move |event: Event<PointerEventData>| {
+                        if !event.data().is_primary() {
+                            return;
                         }
-                    })
-                    .on_global_pointer_move(move |event: Event<PointerEventData>| {
-                        if *dragging.peek() {
-                            slide_to(event.global_location().x, false);
-                        }
-                    })
-                    .on_global_pointer_up({
-                        let on_release = self.on_release.clone();
-                        move |_| {
-                            if *dragging.peek() {
-                                dragging.set(false);
-                                on_release.call(());
-                            }
-                        }
-                    })
-                    .child(bar(0., at, crate::FILL_COLOR))
-                    .child(bar(at, length - at, colors.border))
-                    .child(thumb),
-                move |key: &Key| {
-                    let Some(moved) = range.moved(value, key) else {
-                        return false;
-                    };
-                    if let Some(target) = moved {
-                        let mut sent = sent;
-                        sent.set(Some(target));
-                        keyed.call(target);
+                        dragging.set(true);
+                        slide_to(event.global_location().x, true);
                     }
-                    true
-                },
-            ),
+                })
+                .on_global_pointer_move(move |event: Event<PointerEventData>| {
+                    if *dragging.peek() {
+                        slide_to(event.global_location().x, false);
+                    }
+                })
+                .on_global_pointer_up({
+                    let on_release = self.on_release.clone();
+                    move |_| {
+                        if *dragging.peek() {
+                            dragging.set(false);
+                            on_release.call(());
+                        }
+                    }
+                })
+                .child(bar(0., at, crate::FILL_COLOR))
+                .child(bar(at, length - at, colors.border))
+                .child(thumb),
+            move |key: &Key| {
+                let Some(moved) = range.moved(value, key) else {
+                    return false;
+                };
+                if let Some(target) = moved {
+                    let mut sent = sent;
+                    sent.set(Some(target));
+                    keyed.call(target);
+                }
+                true
+            },
         )
-        .look(HoverLook::Edge)
     }
 }
