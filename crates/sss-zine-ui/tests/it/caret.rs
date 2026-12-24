@@ -177,6 +177,41 @@ fn composing_characters_are_shown_underlined_at_the_caret() {
     assert_eq!(items(&runner)[0].name, "テキスト");
 }
 
+// 文字の範囲を選んで日本語入力を始めると、選んだ範囲が消え、変換中の文字がその位置に出る。確定した文字が、選んだ範囲と置き換わる。右から左に選んでも、左から右に選んでも、同じである。
+#[test]
+fn composing_over_a_selected_range_replaces_it() {
+    for (caret, arrow, code) in [
+        (NamedKey::End, NamedKey::ArrowLeft, Code::ArrowLeft),
+        (NamedKey::Home, NamedKey::ArrowRight, Code::ArrowRight),
+    ] {
+        let dir = TempDir::new().unwrap();
+        let mut runner = sheet_with_sample_text(&dir);
+        press(&mut runner, caret);
+        press_with_shift(&mut runner, arrow, code);
+        press_with_shift(&mut runner, arrow, code);
+        let (kept_before, kept_after) = if arrow == NamedKey::ArrowLeft {
+            ("テキ", "")
+        } else {
+            ("", "スト")
+        };
+
+        compose(&mut runner, "に");
+        compose(&mut runner, "にほ");
+
+        let text = &shown_texts(&runner)[0];
+        assert_eq!(text.characters, format!("{kept_before}にほ{kept_after}"));
+        assert_eq!(text.underlined, "にほ");
+        assert!(text.highlights.is_empty());
+
+        compose(&mut runner, "");
+        type_characters(&mut runner, "日本");
+
+        let replaced = format!("{kept_before}日本{kept_after}");
+        assert_eq!(shown_texts(&runner)[0].characters, replaced);
+        assert_eq!(items(&runner)[0].name, replaced);
+    }
+}
+
 // パネルで別のテキストオブジェクトを選び、ハンドルをクリックすると、変換中の文字は捨てられ、カーソルは選んだテキストオブジェクトの末尾に出る。ショートカットのキーとZは、選んだテキストオブジェクトに打った文字だけを取り消す。2つ目に追加したテキストオブジェクトでも、カーソルを動かせて、変換中の文字が出る。
 #[test]
 fn selecting_another_text_starts_its_editing_afresh() {
