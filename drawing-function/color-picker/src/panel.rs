@@ -275,7 +275,7 @@ impl Component for ColorPanel {
         rect()
             .horizontal()
             .child(
-                Hoverable::new(
+                Hoverable::button(
                     rect()
                         .width(Size::px(self.swatch.0))
                         .height(Size::px(self.swatch.1))

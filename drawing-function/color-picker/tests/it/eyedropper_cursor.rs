@@ -13,12 +13,16 @@ const HUE: &str = "Hue";
 const PANEL_PADDING: f64 = 4.;
 
 fn opened(cursor: Option<EyedropperCursor>) -> TestingRunner {
+    opened_in(WINDOW, cursor)
+}
+
+fn opened_in(window: (f32, f32), cursor: Option<EyedropperCursor>) -> TestingRunner {
     let (mut runner, ()) = TestingRunner::new(
         || {
             ColorHistory::use_in_memory().provide();
             ColorPanel::new(Color::RED, texts(), |_: Color| {})
         },
-        WINDOW.into(),
+        window.into(),
         |runner| {
             if let Some(cursor) = cursor {
                 runner.provide_root_context(move || cursor);
@@ -182,4 +186,19 @@ fn eyedropper_cursor_is_the_same_on_both_sides_of_its_axis() {
             .all(|(a, b)| a.abs_diff(b) <= ROUNDING);
         assert!(is_same, "({x}, {y}) {one:?} {other:?}");
     }
+}
+
+// パネルを開く色の見本の上では、カーソルは指先の形になる。見本に重なったパネルの上へ移ると、元の形に戻る。
+#[test]
+fn swatch_shows_the_hand_except_where_the_panel_covers_it() {
+    const NARROW: (f32, f32) = (280., 480.);
+    const UNCOVERED: (f64, f64) = (10., 12.);
+    const COVERED: (f64, f64) = (22., 12.);
+    let mut runner = opened_in(NARROW, None);
+
+    move_to(&mut runner, UNCOVERED);
+    assert_eq!(runner.cursor_icon(), CursorIcon::Pointer);
+
+    move_to(&mut runner, COVERED);
+    assert_eq!(runner.cursor_icon(), CursorIcon::Default);
 }

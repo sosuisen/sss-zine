@@ -219,7 +219,7 @@ fn hovered_button_that_is_on_looks_different_from_the_one_that_is_off() {
     }
 }
 
-// 文字の書式のダイアログのフォントのボタン、▼、閉じるボタンの上では、見た目が変わり、カーソルは指先の形になる。色の見本の上では、見た目だけが変わる。
+// 文字の書式のダイアログのフォントのボタン、▼、閉じるボタン、色の見本の上では、見た目が変わり、カーソルは指先の形になる。
 #[test]
 fn elements_of_the_format_dialog_change_under_the_pointer() {
     let dir = TempDir::new().unwrap();
@@ -235,16 +235,18 @@ fn elements_of_the_format_dialog_change_under_the_pointer() {
         ],
     );
     let swatch = button_area(&runner, "文字の色");
-    assert_changes(&mut runner, swatch, NORMAL, "the swatch");
+    assert_changes(&mut runner, swatch, HAND, "the swatch");
 }
 
-// 押せない要素の上では、見た目が変わらず、カーソルは指先の形にならない。影を付けていないときの影のずれの▼と、何も選択していないときの合成方法のボタン、角度の▼、反転のボタンがそうである。
+// 押せない要素の上では、見た目が変わらず、カーソルは指先の形にならない。影を付けていないときの影のずれの▼と影の色の見本、何も選択していないときの合成方法のボタン、角度の▼、反転のボタンがそうである。
 #[test]
 fn disabled_elements_do_not_change_and_do_not_show_the_hand() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir, &FakeDialog::default());
     let shadow = (BUTTON, "影の横のずれのスライダー");
     assert_eq!(assert_look_stays(&mut runner, shadow), NORMAL);
+    let shadow_color = button_area(&runner, "影の色").center();
+    assert_eq!(cursor_at(&mut runner, shadow_color), NORMAL);
 
     press_deselect(&mut runner);
 
@@ -399,6 +401,7 @@ fn hand_goes_away_when_a_dialog_opens_over_the_pressed_button() {
     assert_eq!(cursor_at(&mut runner, button), HAND);
 
     open_question(&mut runner);
+    settle(&mut runner);
 
     assert_eq!(cursor_at(&mut runner, button), NORMAL);
 }
