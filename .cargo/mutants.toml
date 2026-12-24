@@ -12,10 +12,13 @@ timeout_multiplier = 2.0
 # - crates/sss-zine-infra/src/file_manager.rs: it starts the file manager of the OS, which opens
 #   a window. The tests open the folder with their own function instead. The developer agreed
 #   to leave it out on 2026-12-16 (#294).
+# - drawing-function/color-picker/src/window_cursor.rs: it hands a cursor with a picture of its
+#   own to the real window. The developer agreed to leave it out on 2026-12-24 (#571).
 # `cargo cov` skips the same files. See .cargo/config.toml.
 exclude_globs = [
     "crates/sss-zine/src/main.rs",
     "crates/sss-zine/src/mac_menu.rs",
     "crates/sss-zine-ui/src/os_dialog.rs",
     "crates/sss-zine-infra/src/file_manager.rs",
+    "drawing-function/color-picker/src/window_cursor.rs",
 ]

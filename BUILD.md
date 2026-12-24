@@ -375,3 +375,4 @@ An ordinary test cannot run them.
 - `crates/sss-zine-ui/src/os_dialog.rs`: the "save as" dialogs and the "open" dialog of the OS. They wait for the artist to answer.
 - `crates/sss-zine/src/mac_menu.rs`: the menu bar of macOS, which the OS shows and the artist chooses from. The developer agreed to leave it out on 2026-12-14 (#181).
 - `crates/sss-zine-infra/src/file_manager.rs`: it starts the file manager of the OS, which opens a window. The tests give the file access their own function that opens a folder. The developer agreed to leave it out on 2026-12-16 (#294).
+- `drawing-function/color-picker/src/window_cursor.rs`: it hands a cursor with a picture of its own to the real window. The developer agreed to leave it out on 2026-12-24 (#571).
