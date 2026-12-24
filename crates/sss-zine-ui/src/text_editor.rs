@@ -195,12 +195,12 @@ impl TextEditing {
     }
 
     fn is_commit(&self, event: &KeyboardEventData) -> bool {
-        if !matches!(event.key, Key::Character(_)) {
+        if self.editable.editor().peek().has_preedit() {
             return false;
         }
         let mut has_composed = self.has_composed;
         let is_commit = *has_composed.peek()
-            && !self.editable.editor().peek().has_preedit()
+            && matches!(event.key, Key::Character(_))
             && event.code == Code::Unidentified;
         has_composed.set_if_modified(false);
         is_commit
