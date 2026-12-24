@@ -27,7 +27,7 @@ mod text_field;
 mod texts;
 mod window_cursor;
 
-pub use cursor_picture::CursorPicture;
+pub use cursor_picture::{CursorPicture, CursorUnit};
 pub use eyedropper::Eyedropper;
 pub use eyedropper_cursor::{EyedropperCursor, eyedropper_cursor_picture, with_eyedropper_cursor};
 pub use history::{ColorHistory, HISTORY_LIMIT};

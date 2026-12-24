@@ -1,11 +1,12 @@
-//! What sss-zine decides around its window: the file to open, the size of the window, and
-//! the area that the IME keeps clear.
+//! What sss-zine decides around its window: the file to open, the size of the window, the
+//! area that the IME keeps clear, and the picture of the rotate cursor.
 
 use std::{
     ffi::OsString,
     path::{Path, PathBuf},
 };
 
+use color_picker::CursorPicture;
 use freya::winit::dpi::{PhysicalPosition, PhysicalSize};
 use freya_core::integration::{AccessibilityId, Tree};
 use sss_zine_core::WindowSize;
@@ -71,4 +72,17 @@ pub fn ime_cursor_area(
         PhysicalPosition::new(area.min_x(), area.min_y()),
         PhysicalSize::new(area.width(), area.height()),
     ))
+}
+
+/// Returns the picture of the rotate cursor, `side` pixels square, which points at its middle.
+///
+/// # Panics
+///
+/// Panics if `side` is 0.
+#[must_use]
+pub fn rotate_cursor_picture(side: u16) -> CursorPicture {
+    CursorPicture {
+        pixels: sss_zine_render::rotate_cursor_pixels(side),
+        hot_spot: (side / 2, side / 2),
+    }
 }
