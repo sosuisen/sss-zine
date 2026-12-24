@@ -94,3 +94,20 @@ fn a_key_with_control_held_during_a_composition_keeps_the_commit_after_it() {
     press_with_control(&mut runner, "日本");
     assert_eq!(shown_text(&runner), "日本");
 }
+
+// 変換をやめたあとに、Ctrlを押してから打ったCtrlと文字のキーは、確定ではないので、入力欄に入らない。
+#[test]
+fn a_character_with_control_held_after_a_cancelled_composition_does_not_enter_the_field() {
+    let mut runner = field();
+    compose(&mut runner, "にほ");
+    compose(&mut runner, "");
+    runner.send_event(PlatformEvent::Keyboard {
+        name: KeyboardEventName::KeyDown,
+        key: Key::Named(NamedKey::Control),
+        code: Code::ControlLeft,
+        modifiers: Modifiers::CONTROL,
+    });
+    settle(&mut runner);
+    press_with_control(&mut runner, "'");
+    assert_eq!(shown_text(&runner), "");
+}
