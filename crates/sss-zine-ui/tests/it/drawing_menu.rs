@@ -6,11 +6,13 @@ use tempfile::TempDir;
 
 use super::drawing_options::choose_language;
 use super::format_spacing::dialog_area;
+use super::leaving::{has_question, launch};
+use super::saving::FakeDialog;
 use super::sheet_view::{
     Area, area_of, label_area, named_areas, painted_color, sheet_area, show_sheet,
 };
 use super::text::{add_sample_text, click, items, labelled_areas, text_areas};
-use super::waiting::wait_until;
+use super::waiting::{settle, wait_until};
 
 const ADD_SHAPE: &str = "図形を追加";
 const ADD_TEXT: &str = "テキストを追加";
@@ -722,4 +724,39 @@ fn menu_opens_over_the_text_options_dialog() {
     click(&mut runner, ((left + right) / 2., (top + bottom) / 2.));
 
     assert!(shown(&runner, PROBE_NAME).is_some());
+}
+
+// サブメニューを開いたまま、×ボタンで保存するかを尋ねるダイアログが出ると、メニューは閉じる。サブメニューの項目があった所を押しても、描画オブジェクトは加わらない。フォルダーの中のフォルダーのサブメニューでも、同じである。
+#[test]
+fn question_from_the_close_button_closes_the_menu_and_its_submenus() {
+    for (plugin, folders) in [
+        ("shapes/star.wasm", &["shapes"][..]),
+        ("shapes/round/star.wasm", &["shapes", "round"][..]),
+    ] {
+        let dir = TempDir::new().unwrap();
+        put(dir.path(), plugin, PROBE);
+        let mut launched = launch(&dir, &FakeDialog::default());
+        let runner = &mut launched.runner;
+        add_sample_text(runner);
+        open_menu(runner);
+        for folder in folders {
+            press(runner, folder);
+        }
+        let item = shown(runner, PROBE_NAME).expect("missing the item");
+
+        launched.exit.on_close();
+        settle(runner);
+        assert!(has_question(runner));
+        click(runner, item.center());
+
+        assert!(
+            labelled_areas(runner, DRAWING_OBJECT).is_empty(),
+            "{plugin}"
+        );
+        assert!(has_question(runner));
+        assert!(
+            role_areas(runner, AccessibilityRole::Menu).is_empty(),
+            "{plugin}"
+        );
+    }
 }

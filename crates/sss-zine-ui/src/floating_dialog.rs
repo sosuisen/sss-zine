@@ -10,6 +10,7 @@ use crate::{
 
 const CLOSE_ICON_SIZE: f32 = 12.;
 pub(crate) const LAYER: i16 = 1000;
+pub(crate) const MENU_LAYER: i16 = LAYER + 500;
 const REACH: f32 = 40.;
 const TITLE_BAR_HEIGHT: f32 = 22.;
 const SCROLLBAR_WIDTH: f32 = 20.;

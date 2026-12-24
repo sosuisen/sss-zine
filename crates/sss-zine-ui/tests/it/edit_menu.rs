@@ -10,12 +10,12 @@ use super::file_menu::{
 use super::format_spacing::{input, replace};
 use super::keyboard::{focused_area, press, shift_tab};
 use super::language::{in_each_language, tr};
-use super::leaving::has_label;
+use super::leaving::{has_label, has_question, launch};
 use super::saving::{FakeDialog, show};
 use super::selection::frame_areas;
 use super::sheet_view::{Area, cancelled_dialogs, label_area, sheet_area, start_empty};
 use super::size_fields::width_name;
-use super::text::{click, items};
+use super::text::{add_sample_text, click, items};
 use super::typing::{shown_texts, type_characters};
 use super::undo_keys::{
     assert_frame, characters, image_selected, move_by, moved_twice_and_undone, type_apart, undo,
@@ -323,4 +323,20 @@ fn edit_menu_follows_the_language() {
         assert!((heights[0] - heights[1]).abs() < heights[0] / 2.);
         assert!(heights[0] < title(&runner, tr(EDIT, "Edit")).height * 1.5);
     });
+}
+
+// 「編集」のメニューを開いたまま、×ボタンで保存するかを尋ねるダイアログが出ると、メニューは閉じる。
+#[test]
+fn question_from_the_close_button_closes_the_edit_menu() {
+    let dir = TempDir::new().unwrap();
+    let mut launched = launch(&dir, &FakeDialog::default());
+    add_sample_text(&mut launched.runner);
+    open(&mut launched.runner, EDIT);
+    assert!(has_label(&launched.runner, UNDO));
+
+    launched.exit.on_close();
+    settle(&mut launched.runner);
+
+    assert!(has_question(&launched.runner));
+    assert!(!has_label(&launched.runner, UNDO));
 }

@@ -16,6 +16,18 @@ impl ModalStack {
     }
 }
 
+pub(crate) fn use_modal_coming_up(mut on_coming_up: impl FnMut() + 'static) {
+    let ModalStack(stack) = use_consume::<ModalStack>();
+    let mut known = stack.peek().len();
+    use_side_effect(move || {
+        let count = stack.read().len();
+        if count > known {
+            on_coming_up();
+        }
+        known = count;
+    });
+}
+
 #[derive(Clone, Copy, PartialEq)]
 enum Pending {
     Entering,

@@ -10,6 +10,8 @@ use sss_zine_document::DrawingObject;
 use crate::{
     FileDialogs, PressedInside, dialog_frame,
     drawing_options::text_in,
+    floating_dialog::MENU_LAYER,
+    focus_trap::use_modal_coming_up,
     icon_button::{Icon, IconButton, icon},
     random_number, send,
     theme::colors,
@@ -59,6 +61,7 @@ impl Component for AddShapeMenu {
             chosen,
         } = self.state;
         use_open_menu(*is_open.read());
+        use_modal_coming_up(move || is_open.set_if_modified(false));
         let inside = use_hook(PressedInside::default);
         let entries = {
             let store = self.store.read();
@@ -263,19 +266,16 @@ fn items(entries: Vec<Entry>, actions: Actions, inside: &PressedInside) -> Rect 
     let mut is_open = actions.is_open;
     rect().width(Size::px(0.)).height(Size::px(0.)).child(
         rect().width(Size::window_percent(100.)).child(
-            rect()
-                .layer(Layer::Overlay)
-                .cursor(CursorIcon::Default)
-                .child(
-                    Menu::new()
-                        .on_escape(move |()| is_open.set(false))
-                        .maybe_child(entries.is_empty().then(no_functions))
-                        .children(
-                            entries
-                                .into_iter()
-                                .map(|entry| entry_element(entry, actions, inside)),
-                        ),
-                ),
+            rect().layer(MENU_LAYER).cursor(CursorIcon::Default).child(
+                Menu::new()
+                    .on_escape(move |()| is_open.set(false))
+                    .maybe_child(entries.is_empty().then(no_functions))
+                    .children(
+                        entries
+                            .into_iter()
+                            .map(|entry| entry_element(entry, actions, inside)),
+                    ),
+            ),
         ),
     )
 }
