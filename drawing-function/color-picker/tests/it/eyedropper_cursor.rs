@@ -104,10 +104,10 @@ fn pixel(picture: &CursorPicture, side: u16, (x, y): (u16, u16)) -> [u8; 4] {
     picture.pixels[start..start + 4].try_into().unwrap()
 }
 
-// スポイトのカーソルの絵は、一辺の長さの正方形で、指す点は、左下の先端の黒い画素である。その左下は透明である。表示の倍率が変わっても同じである。
+// スポイトのカーソルの絵は、一辺の長さの正方形で、指す点は、左下の先端の黒い画素である。その左下は透明である。macOSの一辺16でも、表示の倍率が変わっても同じである。
 #[test]
 fn hot_spot_of_the_eyedropper_cursor_is_the_black_tip_at_the_lower_left() {
-    for side in [32, 40, 48, 64, 96] {
+    for side in [16, 32, 40, 48, 64, 96] {
         let picture = eyedropper_cursor_picture(side);
         let (x, y) = picture.hot_spot;
 
@@ -115,7 +115,7 @@ fn hot_spot_of_the_eyedropper_cursor_is_the_black_tip_at_the_lower_left() {
         let [red, green, blue, alpha] = pixel(&picture, side, (x, y));
         assert!(red < 128 && green < 128 && blue < 128, "side {side}");
         assert_eq!(alpha, 255, "side {side}");
-        let gap = side / 10;
+        let gap = side.div_ceil(10);
         assert_eq!(pixel(&picture, side, (x - gap, y + gap))[3], 0);
         assert!(x < side / 4 && y > side * 3 / 4, "side {side}");
     }
