@@ -432,8 +432,8 @@ impl TextEditing {
         editable.process_event(EditableEvent::Release);
     }
 
-    fn on_ime_preedit(&self, event: &ImePreeditEventData) {
-        if !self.shows_caret() {
+    fn on_ime_preedit(&self, id: ObjectId, event: &ImePreeditEventData) {
+        if !self.shows_caret() || !self.follows(id) {
             return;
         }
         self.forget_line_place();
@@ -545,7 +545,7 @@ pub(crate) fn selected_text_view(
         .on_key_down(move |event: Event<KeyboardEventData>| editing.on_key_down(id, &event))
         .on_global_key_up(move |event: Event<KeyboardEventData>| editing.on_key_up(&event))
         .on_ime_preedit(move |event: Event<ImePreeditEventData>| {
-            editing.on_ime_preedit(&event);
+            editing.on_ime_preedit(id, &event);
         });
     let frame = match object.writing_mode() {
         WritingMode::VerticalRl => vertical_frame(object, scale, layer)
