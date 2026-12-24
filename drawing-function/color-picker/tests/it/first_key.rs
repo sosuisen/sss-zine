@@ -79,7 +79,8 @@ fn typed(runner: &mut TestingRunner, text: &str) -> String {
 
 // 入力欄の終わりをクリックし、押したまま同じ位置への移動が届いても、最初の←でキャレットが1文字戻る。
 #[test]
-fn the_first_left_arrow_after_a_click_with_a_move_to_the_same_point_moves_the_caret() {
+fn the_first_left_arrow_after_a_click_with_a_move_to_the_same_point_moves_the_caret_back_one_character()
+ {
     let mut runner = field();
     let (_, end) = ends(&runner);
     click_with_moves(&mut runner, end, end);
@@ -107,7 +108,7 @@ fn the_first_delete_after_a_click_with_a_move_to_the_same_point_deletes_a_charac
 
 // 入力欄の始めから終わりまでドラッグすると、文字がすべて選ばれ、打った文字で置き換わる。
 #[test]
-fn a_drag_over_the_field_selects_its_text() {
+fn a_drag_over_the_whole_field_selects_all_its_text_and_typing_replaces_it() {
     let mut runner = field();
     let (start, end) = ends(&runner);
     click_with_moves(&mut runner, start, end);
