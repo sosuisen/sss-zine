@@ -22,7 +22,7 @@ fn button_beside_a_field() -> Element {
         .into_element()
 }
 
-// 1行の入力欄にフォーカスがある間は、IMEを切る。アプリの1行の入力欄は、数値と色のコードの欄だけである。
+// 1行の入力欄にフォーカスがある間は、IMEを切る。
 #[test]
 fn ime_is_refused_in_a_field_of_one_line() {
     assert!(is_ime_refused(

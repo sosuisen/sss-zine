@@ -62,7 +62,7 @@ sss-zineのアプリのクレートは`crates/`に、描画関数のAPIに関わ
 | `crates/sss-zine-infra` | インフラ | ファイルを読み書きする。コアが返したファイルのエフェクトを実行する。描画関数のフォルダーを読み、プラグインを`drawing-function-host`で呼ぶ。コンパイルしたプラグインを、アプリが終わるまで持つ（ADR 012）。 | `sss-zine-core`、`drawing-function-api`、`drawing-function-host` |
 | `crates/sss-zine-dispatcher` | ディスパッチャー | イベントをコアに渡す。コアが返したファイルのエフェクトをインフラに渡し、画面のエフェクトをUIに返す。状態の値を所有する`Store`を持つ。 | `sss-zine-infra`、`sss-zine-core` |
 | `crates/sss-zine-ui` | UI | 描き手の操作をイベントにして、ディスパッチャーに渡す。コアの状態を描く。画面のエフェクトを実行し、結果をイベントで返す。 | `sss-zine-dispatcher`、`sss-zine-core`、`sss-zine-document`、`sss-zine-render`、`drawing-function-api`、`color-picker`、`number-slider` |
-| `crates/sss-zine` | エントリーポイント | アプリを組み立てて、ウィンドウを開く。コマンドラインから、開くファイルを読む（`lib.rs`の`file_to_open`）。設定が覚えた大きさを、画面に収めて、窓を開く（`lib.rs`の`window_size`）。IMEに伝える、フォーカスのある要素の四角を求める（`lib.rs`の`ime_cursor_area`）。回転のカーソルの絵と指す点を決める（`lib.rs`の`rotate_cursor_picture`）。macOSでは、OSのメニューバーを作る（`mac_menu.rs`、muda）。 | `sss-zine-ui`、`sss-zine-dispatcher`、`sss-zine-infra`、`sss-zine-render`、`sss-zine-core`、`color-picker` |
+| `crates/sss-zine` | エントリーポイント | アプリを組み立てて、ウィンドウを開く。コマンドラインから、開くファイルを読む（`lib.rs`の`file_to_open`）。設定が覚えた大きさを、画面に収めて、窓を開く（`lib.rs`の`window_size`）。IMEに伝える、フォーカスのある要素の四角を求める（`lib.rs`の`ime_cursor_area`）。IMEを切る欄を決める（`lib.rs`の`is_ime_refused`）。回転のカーソルの絵と指す点を決める（`lib.rs`の`rotate_cursor_picture`）。macOSでは、OSのメニューバーを作る（`mac_menu.rs`、muda）。 | `sss-zine-ui`、`sss-zine-dispatcher`、`sss-zine-infra`、`sss-zine-render`、`sss-zine-core`、`color-picker` |
 
 クレートは、次の図で自分より右にあるクレートにだけ依存する。
 
