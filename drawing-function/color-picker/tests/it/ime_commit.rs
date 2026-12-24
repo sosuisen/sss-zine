@@ -83,3 +83,14 @@ fn a_character_with_control_held_and_no_composition_does_not_enter_the_field() {
     press_with_control(&mut runner, "'");
     assert_eq!(shown_text(&runner), "");
 }
+
+// 変換中にCtrlと文字のキーを押しても、そのあとCtrlを押したまま確定した文字は、すべて入力欄に入る。
+#[test]
+fn a_key_with_control_held_during_a_composition_keeps_the_commit_after_it() {
+    let mut runner = field();
+    compose(&mut runner, "にほん");
+    press_with_control(&mut runner, "z");
+    compose(&mut runner, "");
+    press_with_control(&mut runner, "日本");
+    assert_eq!(shown_text(&runner), "日本");
+}
