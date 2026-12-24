@@ -38,12 +38,7 @@ impl WindowCursor {
             let Some(app) = context.windows.get(&id) else {
                 return;
             };
-            let unit = if cfg!(target_os = "macos") {
-                CursorUnit::Point
-            } else {
-                CursorUnit::Pixel
-            };
-            let side = CursorPicture::side_at(app.window().scale_factor(), unit);
+            let side = CursorPicture::side_at(app.window().scale_factor(), CursorUnit::of_os());
             let cursor = made
                 .borrow_mut()
                 .entry(side)

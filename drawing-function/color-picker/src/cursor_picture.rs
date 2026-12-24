@@ -19,6 +19,18 @@ pub enum CursorUnit {
     Pixel,
 }
 
+impl CursorUnit {
+    /// Returns the unit of the windows of this OS.
+    #[must_use]
+    pub fn of_os() -> Self {
+        if cfg!(target_os = "macos") {
+            Self::Point
+        } else {
+            Self::Pixel
+        }
+    }
+}
+
 impl CursorPicture {
     /// Returns the side of the square in pixels on a display with `scale_factor`, for a
     /// window that takes the side in `unit`.
