@@ -81,8 +81,13 @@ impl Component for SheetView {
         let is_modal = self.modals.is_shown();
         let moves = use_view_moves(is_modal, (store, dispatcher, dialogs));
         let is_dialog_shown = is_modal || open_menu.read().is_some() || panel.shape_menu.is_open();
-        use_selected_text_focus(store, &text_focuses, (text_tools, panel), is_dialog_shown);
         let editing = use_text_editing(store, dispatcher);
+        use_selected_text_focus(
+            (store, editing),
+            &text_focuses,
+            (text_tools, panel),
+            is_dialog_shown,
+        );
         let selected = store.read().model().selected_object().map(Object::id);
         self.options.use_open_at_each_selection(selected);
 
@@ -335,7 +340,7 @@ fn work_area(
 }
 
 fn use_selected_text_focus(
-    store: State<Store>,
+    (store, editing): (State<Store>, TextEditing),
     text_focuses: &TextFocuses,
     (text_tools, panel): (TextTools, PanelState),
     is_dialog_shown: bool,
@@ -371,10 +376,13 @@ fn use_selected_text_focus(
             is_tool_focused,
             is_dialog_shown,
         ),
-        |&(text_focus, _, is_tool_focused, is_dialog_shown)| {
+        move |&(text_focus, _, is_tool_focused, is_dialog_shown)| {
             let Some(text_focus) = text_focus else {
                 return;
             };
+            if is_dialog_shown || is_tool_focused {
+                editing.drop_composing();
+            }
             if is_dialog_shown {
                 if text_focus.is_focused() {
                     text_focus.request_unfocus();
