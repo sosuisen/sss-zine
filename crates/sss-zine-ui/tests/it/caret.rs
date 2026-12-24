@@ -6,8 +6,9 @@ use super::SHORTCUT_KEY;
 use super::keyboard::press_with_modifiers;
 use super::selection::{click_item, show_caret};
 use super::sheet_view::show_sheet;
-use super::text::{add_sample_text, items};
+use super::text::{add_sample_text, click, items, text_areas};
 use super::typing::{compose, press, shown_texts, type_characters};
+use super::undo_keys::move_by;
 use super::waiting::settle;
 
 fn key_down(runner: &mut TestingRunner, key: Key, code: Code, modifiers: Modifiers) {
@@ -306,6 +307,44 @@ fn key_in_the_same_batch_as_selecting_another_text_is_dropped() {
     assert_eq!(texts[0].characters, "テキスト");
     assert_eq!(texts[0].cursor, None);
     assert_eq!(texts[1].characters, "テキスト上");
+}
+
+// 台紙の上の別のテキストオブジェクトを押すことと、日本語入力の変換の始まりが、描き直す前にまとめて届いても、どちらのテキストオブジェクトの文字も変わらない。前のテキストオブジェクトで範囲を選んでいたときである。
+#[test]
+fn composition_in_the_same_batch_as_pressing_another_text_changes_no_text() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = sheet_with_sample_text(&dir);
+    let below = text_areas(&runner)[0].center();
+    add_sample_text(&mut runner);
+    type_characters(&mut runner, "上");
+    move_by(&mut runner, (0., 150.));
+    let above = text_areas(&runner)
+        .into_iter()
+        .map(|area| area.center())
+        .find(|center| (center.1 - below.1).abs() > 100.)
+        .unwrap();
+    click(&mut runner, above);
+    press_with_shift(&mut runner, NamedKey::Home, Code::Home);
+    assert!(
+        shown_texts(&runner)
+            .iter()
+            .any(|text| !text.highlights.is_empty())
+    );
+
+    runner.send_event(PlatformEvent::Mouse {
+        name: MouseEventName::MouseDown,
+        cursor: (f64::from(below.0), f64::from(below.1)).into(),
+        button: Some(MouseButton::Left),
+    });
+    runner.send_event(PlatformEvent::ImePreedit {
+        name: ImeEventName::Preedit,
+        text: "に".to_owned(),
+        cursor: None,
+    });
+    settle(&mut runner);
+
+    let names: Vec<String> = items(&runner).into_iter().map(|item| item.name).collect();
+    assert_eq!(names, ["テキスト上", "テキスト"]);
 }
 
 // ショートカットのキーでない修飾キー（macOSではCtrl、ほかのOSではWindowsキー）を押しながら、A、C、X、V、Z、Yを打っても、文字は入らず、操作としても働かない。
