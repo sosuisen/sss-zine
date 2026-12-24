@@ -32,16 +32,20 @@ fn commit(runner: &mut TestingRunner, composing: &str, committed: &str) {
     type_characters(runner, committed);
 }
 
-fn commit_with_control(runner: &mut TestingRunner, composing: &str, committed: &str) {
-    compose(runner, composing);
-    compose(runner, "");
+fn press_with_control(runner: &mut TestingRunner, characters: &str) {
     runner.send_event(PlatformEvent::Keyboard {
         name: KeyboardEventName::KeyDown,
-        key: Key::Character(committed.to_owned()),
+        key: Key::Character(characters.to_owned()),
         code: Code::Unidentified,
         modifiers: Modifiers::CONTROL,
     });
     runner.sync_and_update();
+}
+
+fn commit_with_control(runner: &mut TestingRunner, composing: &str, committed: &str) {
+    compose(runner, composing);
+    compose(runner, "");
+    press_with_control(runner, committed);
 }
 
 fn check_undos(runner: &mut TestingRunner, mut texts: Vec<&str>) {
@@ -97,6 +101,19 @@ fn each_commit_with_control_held_enters_whole_as_a_chunk() {
     type_each(&mut runner, "a");
 
     check_undos(&mut runner, vec!["", "日本", "日本語", "日本語a"]);
+}
+
+// 変換中にCtrlと文字のキーを押しても、その文字は入らない。そのあとCtrlを押したまま確定した文字は、すべて入る。
+#[test]
+fn a_key_with_control_held_during_a_composition_keeps_the_commit_after_it() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_empty_text(&dir);
+    compose(&mut runner, "にほん");
+    press_with_control(&mut runner, "z");
+    compose(&mut runner, "");
+    press_with_control(&mut runner, "日本");
+
+    assert_eq!(characters(&runner), "日本");
 }
 
 // 日本語入力の変換をやめた後に、キーで打った文字は、確定した文字ではないので、次の文字と同じまとまりになる。
