@@ -2,5 +2,6 @@
 
 mod first_key;
 mod hsv;
+mod ime_commit;
 mod own_undo;
 mod panel;
