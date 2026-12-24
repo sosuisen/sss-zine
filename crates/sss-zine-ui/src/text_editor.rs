@@ -183,15 +183,35 @@ impl TextEditing {
             self.end_typing_if_moved(from);
             return;
         }
+        self.send_change(change, text);
+        if is_whole || is_commit {
+            self.end_typing();
+        }
+    }
+
+    fn send_change(&self, change: Change, text: String) {
         let mut last_change = self.last_change;
         if *last_change.peek() != Some(change) {
             self.end_typing();
         }
         self.send(text);
         last_change.set(Some(change));
-        if is_whole || is_commit {
-            self.end_typing();
-        }
+    }
+
+    fn remove_selected_range(&self) {
+        let mut editable = self.editable;
+        let Some((start, end)) = editable.editor().peek().get_selection_range() else {
+            return;
+        };
+        let text = {
+            let mut editor = editable.editor_mut().write();
+            editor.remove(start..end);
+            editor.clear_selection();
+            editor.move_cursor_to(start);
+            editor.committed_text()
+        };
+        self.set_upstream(Caret::default());
+        self.send_change(Change::Insert, text);
     }
 
     fn is_commit(&self, event: &KeyboardEventData) -> bool {
@@ -419,6 +439,9 @@ impl TextEditing {
         self.forget_line_place();
         let mut focused_clause = self.focused_clause;
         focused_clause.set_if_modified(event.cursor.and_then(|ends| utf16_ends(&event.text, ends)));
+        if !event.text.is_empty() && !self.editable.editor().peek().has_preedit() {
+            self.remove_selected_range();
+        }
         let mut editable = self.editable;
         let mut editor = editable.editor_mut().write();
         if event.text.is_empty() {
