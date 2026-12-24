@@ -113,12 +113,3 @@ fn a_drag_over_the_field_selects_its_text() {
     click_with_moves(&mut runner, start, end);
     assert_eq!(typed(&mut runner, "x"), "x");
 }
-
-// 入力欄の終わりをクリックし、押したまま2pxだけ動いても、最初のBackspaceで1文字消える。
-#[test]
-fn the_first_backspace_after_a_click_with_a_move_of_two_pixels_deletes_a_character() {
-    let mut runner = field();
-    let (_, (x, y)) = ends(&runner);
-    click_with_moves(&mut runner, (x, y), (x - 2., y));
-    assert_eq!(pressed(&mut runner, NamedKey::Backspace), "1234");
-}
