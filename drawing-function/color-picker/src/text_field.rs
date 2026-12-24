@@ -98,10 +98,10 @@ fn follow_composition(root: &mut RectElement, mut composition: State<Composition
         *on_preedit = EventHandler::new(move |event: Event<ImePreeditEventData>| {
             let next = if !event.text.is_empty() {
                 Composition::Active
-            } else if *composition.peek() == Composition::Active {
-                Composition::Ended
-            } else {
+            } else if *composition.peek() == Composition::None {
                 Composition::None
+            } else {
+                Composition::Ended
             };
             composition.set(next);
             input.call(event);
