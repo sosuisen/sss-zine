@@ -111,3 +111,14 @@ fn a_character_with_control_held_after_a_cancelled_composition_does_not_enter_th
     press_with_control(&mut runner, "'");
     assert_eq!(shown_text(&runner), "");
 }
+
+// 変換の終わりに空の変換中の文字が2回届いても、そのあとCtrlを押したまま確定した文字は、すべて入力欄に入る。LinuxのXIMで起きる。
+#[test]
+fn text_committed_with_control_held_after_two_empty_compositions_enters_the_field() {
+    let mut runner = field();
+    compose(&mut runner, "にほん");
+    compose(&mut runner, "");
+    compose(&mut runner, "");
+    press_with_control(&mut runner, "日本");
+    assert_eq!(shown_text(&runner), "日本");
+}
