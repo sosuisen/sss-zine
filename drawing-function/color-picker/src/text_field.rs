@@ -111,11 +111,13 @@ fn follow_composition(root: &mut RectElement, mut composition: State<Composition
 
 fn is_commit(event: &KeyboardEventData, mut composition: State<Composition>) -> bool {
     let current = *composition.peek();
-    if !matches!(event.key, Key::Character(_)) || current == Composition::Active {
+    if current == Composition::Active {
         return false;
     }
     composition.set(Composition::None);
-    current == Composition::Ended && event.code == Code::Unidentified
+    current == Composition::Ended
+        && matches!(event.key, Key::Character(_))
+        && event.code == Code::Unidentified
 }
 
 fn ignore_still_moves(root: &mut RectElement, mut last_at: State<Option<CursorPoint>>) {
