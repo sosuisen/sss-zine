@@ -160,3 +160,26 @@ fn disabled_eyedropper_button_does_not_show_the_hand() {
 
     assert_eq!(runner.cursor_icon(), CursorIcon::Default);
 }
+
+// スポイトのカーソルの絵は、左下の先端から右上へ伸びる線について、両側が同じ形である。
+#[test]
+fn eyedropper_cursor_is_the_same_on_both_sides_of_its_axis() {
+    const SIDE: u16 = 256;
+    const ROUNDING: u32 = 128;
+    let picture = eyedropper_cursor_picture(SIDE);
+    let side = usize::from(SIDE);
+    let pixel = |x: usize, y: usize| {
+        let start = (y * side + x) * 4;
+        let (red, alpha) = (picture.pixels[start], picture.pixels[start + 3]);
+        [u32::from(red) * u32::from(alpha) / 255, u32::from(alpha)]
+    };
+
+    for (x, y) in (0..side).flat_map(|y| (0..side).map(move |x| (x, y))) {
+        let (one, other) = (pixel(x, y), pixel(side - 1 - y, side - 1 - x));
+        let is_same = one
+            .iter()
+            .zip(other)
+            .all(|(a, b)| a.abs_diff(b) <= ROUNDING);
+        assert!(is_same, "({x}, {y}) {one:?} {other:?}");
+    }
+}
