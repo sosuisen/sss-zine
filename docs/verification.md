@@ -223,6 +223,7 @@ Rustの版は、`rust-toolchain.toml`で固定する。手元とCIで、同じ�
 - `crates/sss-zine-ui/src/os_dialog.rs`: OSのファイルのダイアログ。描き手の答えを待つ。
 - `crates/sss-zine/src/mac_menu.rs`: macOSのメニューバー。OSが出し、描き手が選ぶ。開発者が2026-12-14に了解した（#181）。
 - `crates/sss-zine-infra/src/file_manager.rs`: OSのファイル管理のアプリを起こす。ウィンドウが開く。テストは、フォルダーを開く関数を差し替える。開発者が2026-12-16に了解した（#294）。
+- `drawing-function/color-picker/src/window_cursor.rs`: 独自の絵のカーソルを、本物の窓に置く。絵、指す点、どこで出すかは、ほかのファイルにあり、テストする。開発者が2026-12-24に了解した（#571）。
 
 ### 道具が見ていないもの
 

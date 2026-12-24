@@ -1,3 +1,4 @@
+use color_picker::pointed_button;
 use freya::{i18n::t, prelude::*};
 use sss_zine_core::Event as ModelEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
@@ -19,13 +20,13 @@ impl Component for ConfirmLeaveDialog {
             .horizontal()
             .spacing(8.)
             .child(
-                Button::new()
+                pointed_button()
                     .filled()
                     .on_press(move |_| answer(ModelEvent::LeaveSavePressed))
                     .child(t!("save")),
             )
             .child(
-                Button::new()
+                pointed_button()
                     .on_press(move |_| answer(ModelEvent::LeaveDiscardPressed))
                     .child(t!("do-not-save")),
             )

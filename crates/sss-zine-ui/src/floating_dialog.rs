@@ -1,3 +1,4 @@
+use color_picker::Hoverable;
 use freya::{i18n::t, prelude::*};
 
 use crate::{
@@ -9,6 +10,7 @@ use crate::{
 
 const CLOSE_ICON_SIZE: f32 = 12.;
 pub(crate) const LAYER: i16 = 1000;
+pub(crate) const MENU_LAYER: i16 = LAYER + 500;
 const REACH: f32 = 40.;
 const TITLE_BAR_HEIGHT: f32 = 22.;
 const SCROLLBAR_WIDTH: f32 = 20.;
@@ -74,6 +76,7 @@ pub(crate) fn floating_dialog(
         .a11y_alt(title.clone())
         .position(Position::new_global().top(top).left(left))
         .layer(Layer::Relative(LAYER))
+        .cursor(CursorIcon::Default)
         .width(Size::px(place.width))
         .overflow(Overflow::Clip)
         .corner_radius(8.)
@@ -130,46 +133,28 @@ fn title_bar(title: String, (left, top): (f32, f32), options: ObjectOptions) -> 
             }
         })
         .child(label().width(Size::flex(1.)).max_lines(1).text(title))
-        .child(CloseButton { options })
+        .child(close_button(options))
 }
 
-#[derive(PartialEq)]
-struct CloseButton {
-    options: ObjectOptions,
-}
-
-impl Component for CloseButton {
-    fn render(&self) -> impl IntoElement {
-        let mut is_hovered = use_state(|| false);
-        let options = self.options;
-        let close = t!("close");
-        let colors = colors();
-        let background = if *is_hovered.read() {
-            colors.surface_secondary
-        } else {
-            colors.surface_tertiary
-        };
-        let button = rect()
-            .a11y_role(AccessibilityRole::Button)
-            .padding(3.)
-            .corner_radius(4.)
-            .background(background)
-            .cursor(CursorIcon::Pointer)
-            .on_pointer_over(move |_| is_hovered.set_if_modified(true))
-            .on_pointer_out(move |_| is_hovered.set_if_modified(false))
-            .on_pointer_down(|event: Event<PointerEventData>| event.stop_propagation())
-            .on_press(move |event: Event<PressEventData>| {
-                event.stop_propagation();
-                options.close();
-            })
-            .child(
-                icon(Icon::Close, CLOSE_ICON_SIZE)
-                    .a11y_alt(close.clone())
-                    .a11y_builder({
-                        let close = close.clone();
-                        move |node| node.set_value(close)
-                    }),
-            );
-        TooltipContainer::new(Tooltip::new_text(close)).child(button)
-    }
+fn close_button(options: ObjectOptions) -> TooltipContainer {
+    let close = t!("close");
+    let button = rect()
+        .a11y_role(AccessibilityRole::Button)
+        .padding(3.)
+        .corner_radius(4.)
+        .background(colors().surface_tertiary)
+        .on_pointer_down(|event: Event<PointerEventData>| event.stop_propagation())
+        .on_press(move |event: Event<PressEventData>| {
+            event.stop_propagation();
+            options.close();
+        })
+        .child(
+            icon(Icon::Close, CLOSE_ICON_SIZE)
+                .a11y_alt(close.clone())
+                .a11y_builder({
+                    let close = close.clone();
+                    move |node| node.set_value(close)
+                }),
+        );
+    TooltipContainer::new(Tooltip::new_text(close)).child(Hoverable::button(button))
 }

@@ -1,7 +1,8 @@
+use color_picker::{HoverLook, Hoverable, pointed_button};
 use freya::{i18n::t, prelude::*};
 use sss_zine_dispatcher::Store;
 
-use crate::{Browser, dialog_frame, is_dialog_escape, overlay};
+use crate::{Browser, dialog_frame, is_dialog_escape, overlay, theme::colors};
 
 const APP_URL: &str = "https://github.com/sosuisen/sss-zine/";
 const COPYRIGHT: &str = "(c) Hidekazu Kubota";
@@ -51,7 +52,7 @@ impl Component for AboutDialog {
                         ),
                 )
                 .child(
-                    Button::new()
+                    pointed_button()
                         .filled()
                         .on_press(move |_| shown.set(false))
                         .child(t!("ok")),
@@ -65,14 +66,12 @@ impl Component for AboutDialog {
     }
 }
 
-fn link(url: &'static str, browser: Browser) -> Rect {
-    rect()
-        .cursor(CursorIcon::Pointer)
-        .on_press(move |_| browser.open(url))
-        .child(
-            label()
-                .text(url)
-                .color(LINK_COLOR)
-                .text_decoration(TextDecoration::Underline),
-        )
+fn link(url: &'static str, browser: Browser) -> Hoverable {
+    Hoverable::button(
+        rect()
+            .color(LINK_COLOR)
+            .on_press(move |_| browser.open(url))
+            .child(label().text(url).text_decoration(TextDecoration::Underline)),
+    )
+    .look(HoverLook::Text(colors().text_highlight))
 }

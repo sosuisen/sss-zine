@@ -1,5 +1,6 @@
 use std::{cell::Cell, rc::Rc};
 
+use color_picker::Hoverable;
 use freya::prelude::*;
 
 use crate::host::{SliderHost, Slot};
@@ -202,27 +203,30 @@ impl Popup {
         self.focus(self.strip);
     }
 
-    pub(crate) fn button(&self, el: Rect, is_enabled: bool) -> Rect {
+    pub(crate) fn button(&self, el: Rect, is_enabled: bool) -> Hoverable {
         let (pressed, inside, outside) = (self.clone(), self.inside.clone(), self.clone());
-        el.a11y_id(self.button)
-            .a11y_focusable(false)
-            .a11y_role(AccessibilityRole::Button)
-            .on_press(move |event: Event<PressEventData>| {
-                if is_enabled {
-                    pressed.toggle(By::Pointer);
-                }
-                event.prevent_default();
-                event.stop_propagation();
-            })
-            .on_mouse_down(move |_| inside.set(true))
-            .on_global_pointer_down(move |_| {
-                if !outside.inside.replace(false) && *outside.open.peek() {
-                    outside.shut();
-                    if has_focus(outside.strip) {
-                        outside.unfocus();
+        Hoverable::button(
+            el.a11y_id(self.button)
+                .a11y_focusable(false)
+                .a11y_role(AccessibilityRole::Button)
+                .on_press(move |event: Event<PressEventData>| {
+                    if is_enabled {
+                        pressed.toggle(By::Pointer);
                     }
-                }
-            })
+                    event.prevent_default();
+                    event.stop_propagation();
+                })
+                .on_mouse_down(move |_| inside.set(true))
+                .on_global_pointer_down(move |_| {
+                    if !outside.inside.replace(false) && *outside.open.peek() {
+                        outside.shut();
+                        if has_focus(outside.strip) {
+                            outside.unfocus();
+                        }
+                    }
+                }),
+        )
+        .enabled(is_enabled)
     }
 
     pub(crate) fn list(&self, el: Rect) -> Rect {
@@ -231,6 +235,7 @@ impl Popup {
         let (released, moved) = (self.clone(), self.clone());
         el.a11y_role(AccessibilityRole::Pane)
             .layer(Layer::Overlay)
+            .cursor(CursorIcon::Default)
             .on_mouse_down(move |_| {
                 pressed.inside.set(true);
                 let mut held = pressed.held;

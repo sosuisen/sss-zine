@@ -1,3 +1,4 @@
+use color_picker::pointed_button;
 use freya::{i18n::t, prelude::*};
 use sss_zine_core::{
     AddDrawingFailure, DrawFailure, DrawingFunction, Event as ModelEvent, Model,
@@ -9,6 +10,8 @@ use sss_zine_document::DrawingObject;
 use crate::{
     FileDialogs, PressedInside, dialog_frame,
     drawing_options::text_in,
+    floating_dialog::MENU_LAYER,
+    focus_trap::use_modal_coming_up,
     icon_button::{Icon, IconButton, icon},
     random_number, send,
     theme::colors,
@@ -58,6 +61,7 @@ impl Component for AddShapeMenu {
             chosen,
         } = self.state;
         use_open_menu(*is_open.read());
+        use_modal_coming_up(move || is_open.set_if_modified(false));
         let inside = use_hook(PressedInside::default);
         let entries = {
             let store = self.store.read();
@@ -243,6 +247,7 @@ fn entry_element(entry: Entry, actions: Actions, inside: &PressedInside) -> Elem
     rect()
         .width(Size::fill_minimum())
         .content(Content::fit())
+        .cursor(CursorIcon::Default)
         .on_mouse_down(move |_| inside.mark())
         .on_press(|event: Event<PressEventData>| event.stop_propagation())
         .child(item)
@@ -261,14 +266,16 @@ fn items(entries: Vec<Entry>, actions: Actions, inside: &PressedInside) -> Rect 
     let mut is_open = actions.is_open;
     rect().width(Size::px(0.)).height(Size::px(0.)).child(
         rect().width(Size::window_percent(100.)).child(
-            Menu::new()
-                .on_escape(move |()| is_open.set(false))
-                .maybe_child(entries.is_empty().then(no_functions))
-                .children(
-                    entries
-                        .into_iter()
-                        .map(|entry| entry_element(entry, actions, inside)),
-                ),
+            rect().layer(MENU_LAYER).cursor(CursorIcon::Default).child(
+                Menu::new()
+                    .on_escape(move |()| is_open.set(false))
+                    .maybe_child(entries.is_empty().then(no_functions))
+                    .children(
+                        entries
+                            .into_iter()
+                            .map(|entry| entry_element(entry, actions, inside)),
+                    ),
+            ),
         ),
     )
 }
@@ -300,7 +307,7 @@ fn failure_dialog(
                     .map(|message| label().text(message).into_element()),
             )
             .child(
-                Button::new()
+                pointed_button()
                     .filled()
                     .on_press(move |_| chosen.set(None))
                     .child(t!("ok")),

@@ -1,4 +1,7 @@
+use std::{cell::Cell, rc::Rc};
+
 use accesskit::Toggled;
+use color_picker::EyedropperCursor;
 use freya::prelude::*;
 use freya_testing::prelude::*;
 use sss_zine_ui::sheet_reads;
@@ -16,7 +19,8 @@ use super::selection::frame_areas;
 use super::sheet_size_dialog::{color_code_field, group_area};
 use super::sheet_view::{
     Area, area_of, cancelled_dialogs, drop_files, image_areas, label_area, painted_color,
-    plain_png, sheet_area, show_sheet_with_dialogs, start_new_sheet, toolbar_area, wait_for_color,
+    plain_png, sheet_area, show_sheet_with_dialogs, show_sheet_with_eyedropper_cursor,
+    start_new_sheet, toolbar_area, wait_for_color,
 };
 use super::text::{add_sample_text, click, labelled_areas};
 use super::waiting::{click_into_field, settle, wait_until};
@@ -107,12 +111,16 @@ fn open_background_panel(runner: &mut TestingRunner) {
 
 fn start_picking_the_background(dir: &TempDir) -> (TestingRunner, (f32, f32)) {
     let (mut runner, red) = show_with_a_red_image_at(dir, 1.);
-    let settings = label_area(&runner, |text| text == SETTINGS).expect("missing the button");
-    click(&mut runner, settings.center());
-    open_background_panel(&mut runner);
-    assert_ne!(painted_color(&mut runner, red), RED);
-    press_eyedropper_and_paint(&mut runner);
+    pick_the_background(&mut runner, red);
     (runner, red)
+}
+
+fn pick_the_background(runner: &mut TestingRunner, red: (f32, f32)) {
+    let settings = label_area(runner, |text| text == SETTINGS).expect("missing the button");
+    click(runner, settings.center());
+    open_background_panel(runner);
+    assert_ne!(painted_color(runner, red), RED);
+    press_eyedropper_and_paint(runner);
 }
 
 fn is_settings_shown(runner: &TestingRunner) -> bool {
@@ -340,6 +348,91 @@ fn cursor_is_a_crosshair_while_the_eyedropper_picks() {
     click(&mut runner, red);
     move_to(&mut runner, red);
     assert_ne!(runner.cursor_icon(), CursorIcon::Crosshair);
+}
+
+// 色を取る間、ポインターが台紙に入るたびに、スポイトのカーソルを1回頼む。文字の書式のダイアログとパネルの上では、頼まず、カーソルは元の形に戻る。取り終えると、台紙の上でも元の形である。
+#[test]
+fn sheet_asks_for_the_eyedropper_cursor_while_the_eyedropper_picks() {
+    let dir = TempDir::new().unwrap();
+    let shown = Rc::new(Cell::new(0));
+    let counted = shown.clone();
+    let cursor = EyedropperCursor::new(move || counted.set(counted.get() + 1));
+    let mut runner = show_sheet_with_eyedropper_cursor(dir.path(), cursor);
+    add_sample_text(&mut runner);
+    let sheet = sheet_area(&runner);
+    let on_the_sheet = (sheet.left + 60., sheet.bottom() - 60.);
+    move_to(&mut runner, on_the_sheet);
+    assert_eq!(shown.get(), 0);
+    open_panel(&mut runner, TEXT_COLOR);
+    press_eyedropper_and_paint(&mut runner);
+    assert_uncovered(&runner, on_the_sheet);
+    let panel = panel_area(&runner).expect("missing the panel");
+    let title = label_area(&runner, |text| text == FORMAT_TITLE).expect("missing the title");
+    let dialog = dialog_areas(&runner)[0];
+    let outsides = [
+        [
+            input(&runner, HEX).area.center(),
+            (panel.left + 3., panel.center().1),
+        ],
+        [title.center(), (dialog.left + 3., dialog.bottom() - 3.)],
+    ];
+
+    for (index, [marked, plain]) in outsides.into_iter().enumerate() {
+        move_to(&mut runner, on_the_sheet);
+        assert_eq!(shown.get(), index + 1);
+        assert_eq!(runner.cursor_icon(), CursorIcon::Crosshair);
+
+        move_to(&mut runner, marked);
+        assert_ne!(runner.cursor_icon(), CursorIcon::Crosshair);
+        move_to(&mut runner, plain);
+        assert_eq!(runner.cursor_icon(), CursorIcon::Default, "at {plain:?}");
+        assert_eq!(shown.get(), index + 1);
+    }
+    move_to(&mut runner, on_the_sheet);
+    click(&mut runner, on_the_sheet);
+    move_to(&mut runner, (on_the_sheet.0 + 1., on_the_sheet.1));
+    assert_eq!(runner.cursor_icon(), CursorIcon::Default);
+    assert_eq!(shown.get(), 3);
+}
+
+// 台紙の背景色を取る間、台紙から設定のダイアログの上に戻ると、カーソルは元の形である。
+#[test]
+fn cursor_over_the_settings_is_the_default_while_the_eyedropper_picks_the_background() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, red) = start_picking_the_background(&dir);
+    let title = label_area(&runner, |text| text == SETTINGS_TITLE).expect("missing the title");
+    move_to(&mut runner, red);
+    assert_eq!(runner.cursor_icon(), CursorIcon::Crosshair);
+
+    move_to(&mut runner, title.center());
+
+    assert_eq!(runner.cursor_icon(), CursorIcon::Default);
+}
+
+// 台紙の背景色を取る間も、文字の書式のダイアログの上では、カーソルは元の形である。そこを押しても、色は取れず、状態は続く。
+#[test]
+fn cursor_over_the_format_dialog_is_the_default_while_the_eyedropper_picks_the_background() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, red) = show_with_a_red_image_and_a_text(&dir);
+    pick_the_background(&mut runner, red);
+    let title = label_area(&runner, |text| text == FORMAT_TITLE).expect("missing the title");
+    let dialog = dialog_areas(&runner)
+        .into_iter()
+        .find(|dialog| dialog.contains(title.center()))
+        .expect("missing the dialog");
+    let on_the_dialog = (dialog.left + 3., dialog.bottom() - 3.);
+    let settings = label_area(&runner, |text| text == SETTINGS_TITLE).expect("missing the title");
+
+    for beside in [red, settings.center()] {
+        move_to(&mut runner, beside);
+        move_to(&mut runner, on_the_dialog);
+        assert_eq!(runner.cursor_icon(), CursorIcon::Default, "from {beside:?}");
+    }
+    move_to(&mut runner, red);
+    assert_eq!(runner.cursor_icon(), CursorIcon::Crosshair);
+    click(&mut runner, on_the_dialog);
+    assert!(is_settings_shown(&runner));
+    assert!(shown_eyedropper(&runner).is_on);
 }
 
 // 色を取る間、ポインターを赤い画像の上に動かすと、文字の色の見本は赤く描かれる。文字の色は変わらない。ポインターを台紙の外に動かすと、見本は元の黒に戻る。

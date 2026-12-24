@@ -1,3 +1,4 @@
+use color_picker::Hoverable;
 use freya::prelude::*;
 use sss_zine_core::Event as ModelEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
@@ -19,7 +20,7 @@ pub(crate) struct CheckBox {
     pub(crate) is_enabled: bool,
 }
 
-pub(crate) fn check_box(check: CheckBox, on_press: impl Fn() + 'static) -> Rect {
+pub(crate) fn check_box(check: CheckBox, on_press: impl Fn() + 'static) -> Hoverable {
     let CheckBox {
         name,
         focus,
@@ -45,47 +46,50 @@ pub(crate) fn check_box(check: CheckBox, on_press: impl Fn() + 'static) -> Rect 
                 .alignment(BorderAlignment::Inner),
         )
         .maybe_child(is_on.then(|| icon(Icon::Check, MARK_SIZE).color(colors.text_inverse)));
-    rect()
-        .a11y_id(focus)
-        .a11y_role(AccessibilityRole::CheckBox)
-        .a11y_alt(name.clone())
-        .a11y_enabled(is_enabled)
-        .a11y_focusable(is_enabled)
-        .a11y_builder(move |node| node.set_toggled(is_on.into()))
-        .horizontal()
-        .cross_align(Alignment::Center)
-        .spacing(4.)
-        .padding((1., 3.))
-        .corner_radius(3.)
-        .border(
-            Border::new()
-                .fill(if focus.is_focused() {
-                    colors.border_focus
-                } else {
-                    Color::TRANSPARENT
+    Hoverable::new(
+        rect()
+            .a11y_id(focus)
+            .a11y_role(AccessibilityRole::CheckBox)
+            .a11y_alt(name.clone())
+            .a11y_enabled(is_enabled)
+            .a11y_focusable(is_enabled)
+            .a11y_builder(move |node| node.set_toggled(is_on.into()))
+            .horizontal()
+            .cross_align(Alignment::Center)
+            .spacing(4.)
+            .padding((1., 3.))
+            .corner_radius(3.)
+            .border(
+                Border::new()
+                    .fill(if focus.is_focused() {
+                        colors.border_focus
+                    } else {
+                        Color::TRANSPARENT
+                    })
+                    .width(1.)
+                    .alignment(BorderAlignment::Inner),
+            )
+            .maybe(is_enabled, |el| {
+                el.on_press(move |_| {
+                    focus.request_focus();
+                    on_press();
                 })
-                .width(1.)
-                .alignment(BorderAlignment::Inner),
-        )
-        .maybe(is_enabled, |el| {
-            el.on_press(move |_| {
-                focus.request_focus();
-                on_press();
             })
-        })
-        .child(mark_box)
-        .child(
-            label()
-                .maybe(!is_enabled, |el| el.color(colors.text_placeholder))
-                .text(name),
-        )
+            .child(mark_box)
+            .child(
+                label()
+                    .maybe(!is_enabled, |el| el.color(colors.text_placeholder))
+                    .text(name),
+            ),
+    )
+    .enabled(is_enabled)
 }
 
 pub(crate) fn start_screen_check_box(
     name: String,
     focus: AccessibilityId,
     (store, dispatcher, dialogs): (State<Store>, State<Dispatcher>, State<FileDialogs>),
-) -> Rect {
+) -> Hoverable {
     let is_on = store.read().model().shows_start_screen();
     let check = CheckBox {
         name,

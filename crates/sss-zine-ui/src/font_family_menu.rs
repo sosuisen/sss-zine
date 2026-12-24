@@ -1,3 +1,4 @@
+use color_picker::Hoverable;
 use freya::{i18n::t, prelude::*};
 use sss_zine_core::TextSelectedEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
@@ -92,7 +93,7 @@ impl Component for FontFamilyMenu {
     }
 }
 
-fn menu_button(family: Option<&str>, line: f32, dropdown: &Dropdown) -> Rect {
+fn menu_button(family: Option<&str>, line: f32, dropdown: &Dropdown) -> Hoverable {
     let shown = family.map_or_else(|| t!("default-font"), str::to_owned);
     let colors = colors();
     dropdown.button(

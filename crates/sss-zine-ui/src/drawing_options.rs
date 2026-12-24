@@ -1,4 +1,4 @@
-use color_picker::{is_field_key, use_shown_text};
+use color_picker::{HoverLook, Hoverable, is_field_key, lighter, pointed_button, use_shown_text};
 use drawing_function_api::{
     ChoiceItem, Field, FieldType, Localized, SliderSpan, Value, localized_text,
 };
@@ -288,20 +288,28 @@ fn choice(items: &[ChoiceItem], value: &Value, sender: &ValueSender, language: &
         let value = item.value.clone();
         let is_current = item.value == current;
         let text = text_in(&item.label, language);
-        rect()
-            .key(item.value.clone())
-            .a11y_role(AccessibilityRole::ListBoxOption)
-            .a11y_alt(text.clone())
-            .a11y_focusable(true)
-            .a11y_builder(move |node| node.set_selected(is_current))
-            .width(Size::fill())
-            .height(Size::px(ROW_HEIGHT))
-            .padding((0., 8.))
-            .main_align(Alignment::Center)
-            .maybe(is_current, |row| row.background(colors().surface_primary))
-            .on_press(move |_| sender.send_as_one_step(Value::Choice(value.clone())))
-            .child(label().text(text))
-            .into_element()
+        let look = if is_current {
+            HoverLook::Background(lighter(colors().surface_primary))
+        } else {
+            HoverLook::Button
+        };
+        Hoverable::new(
+            rect()
+                .a11y_role(AccessibilityRole::ListBoxOption)
+                .a11y_alt(text.clone())
+                .a11y_focusable(true)
+                .a11y_builder(move |node| node.set_selected(is_current))
+                .width(Size::fill())
+                .height(Size::px(ROW_HEIGHT))
+                .padding((0., 8.))
+                .main_align(Alignment::Center)
+                .maybe(is_current, |row| row.background(colors().surface_primary))
+                .on_press(move |_| sender.send_as_one_step(Value::Choice(value.clone())))
+                .child(label().text(text)),
+        )
+        .look(look)
+        .key(item.value.clone())
+        .into_element()
     });
     let list = if items.len() <= SHOWN_ROWS {
         rect().width(Size::fill()).children(rows).into_element()
@@ -365,7 +373,7 @@ fn error_label(message: &str) -> Element {
 
 fn random_button(sender: ValueSender) -> Button {
     let (vertical, side) = SMALL_BUTTON_PADDING;
-    Button::new()
+    pointed_button()
         .theme_layout(
             ButtonLayoutThemePartial::default().padding(Gaps::new(vertical, side, vertical, side)),
         )

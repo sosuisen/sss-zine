@@ -1,6 +1,6 @@
 use std::{cell::RefCell, rc::Rc};
 
-use color_picker::Eyedropper as SharedEyedropper;
+use color_picker::{Eyedropper as SharedEyedropper, with_eyedropper_cursor};
 use freya::prelude::*;
 use skia_safe::{AlphaType, Canvas, ColorType, ImageInfo};
 
@@ -37,29 +37,30 @@ impl Eyedropper {
         let (watcher, hoverer, taker) = (sight.clone(), sight.clone(), sight);
         let shared = self.shared;
         self.is_picking().then(|| {
-            rect()
-                .layer(PICK_LAYER)
-                .position(Position::new_global().top(0.).left(0.))
-                .width(Size::window_percent(100.))
-                .height(Size::window_percent(100.))
-                .cursor(CursorIcon::Crosshair)
-                .background(RenderCallback::new(move |context| {
-                    watcher.look(context, sheet);
-                }))
-                .on_pointer_move(move |event: Event<PointerEventData>| {
-                    shared.hover(hoverer.color_at(location_of(&event)));
-                })
-                .on_pointer_leave(move |_| shared.hover(None))
-                .on_pointer_down(move |event: Event<PointerEventData>| {
-                    event.stop_propagation();
-                    event.prevent_default();
-                    if !event.is_primary() {
-                        return;
-                    }
-                    if let Some(color) = taker.color_at(location_of(&event)) {
-                        shared.take(color);
-                    }
-                })
+            with_eyedropper_cursor(
+                rect()
+                    .layer(PICK_LAYER)
+                    .position(Position::new_global().top(0.).left(0.))
+                    .width(Size::window_percent(100.))
+                    .height(Size::window_percent(100.))
+                    .background(RenderCallback::new(move |context| {
+                        watcher.look(context, sheet);
+                    }))
+                    .on_pointer_move(move |event: Event<PointerEventData>| {
+                        shared.hover(hoverer.color_at(location_of(&event)));
+                    })
+                    .on_pointer_leave(move |_| shared.hover(None))
+                    .on_pointer_down(move |event: Event<PointerEventData>| {
+                        event.stop_propagation();
+                        event.prevent_default();
+                        if !event.is_primary() {
+                            return;
+                        }
+                        if let Some(color) = taker.color_at(location_of(&event)) {
+                            shared.take(color);
+                        }
+                    }),
+            )
         })
     }
 }

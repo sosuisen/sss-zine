@@ -1,6 +1,9 @@
 use freya::prelude::*;
 
-use crate::mouse_focus::let_go_after_a_mouse_press;
+use crate::{
+    hover::{HoverLook, Hoverable, lighter},
+    mouse_focus::let_go_after_a_mouse_press,
+};
 
 const ICON: &[u8] = include_bytes!("../assets/icons/pipette.svg");
 const ICON_SIZE: f32 = 16.;
@@ -128,38 +131,47 @@ pub(crate) fn eyedropper_button(
         Some(true) => (colors.active, colors.text_inverse),
         Some(false) => (colors.surface_tertiary, colors.text_primary),
     };
+    let look = if is_on {
+        HoverLook::Background(lighter(background))
+    } else {
+        HoverLook::Button
+    };
     TooltipContainer::new(Tooltip::new_text(name.clone())).child(
-        rect()
-            .a11y_id(focus)
-            .a11y_role(AccessibilityRole::Button)
-            .a11y_alt(name)
-            .a11y_enabled(is_enabled)
-            .a11y_focusable(is_enabled)
-            .a11y_builder(move |node| node.set_toggled(is_on.into()))
-            .padding(4.)
-            .corner_radius(4.)
-            .background(background)
-            .border(
-                Border::new()
-                    .fill(if focus.is_focused() {
-                        colors.border_focus
-                    } else {
-                        colors.border
+        Hoverable::button(
+            rect()
+                .a11y_id(focus)
+                .a11y_role(AccessibilityRole::Button)
+                .a11y_alt(name)
+                .a11y_enabled(is_enabled)
+                .a11y_focusable(is_enabled)
+                .a11y_builder(move |node| node.set_toggled(is_on.into()))
+                .padding(4.)
+                .corner_radius(4.)
+                .background(background)
+                .border(
+                    Border::new()
+                        .fill(if focus.is_focused() {
+                            colors.border_focus
+                        } else {
+                            colors.border
+                        })
+                        .width(1.)
+                        .alignment(BorderAlignment::Inner),
+                )
+                .maybe(is_enabled, |el| {
+                    el.on_press(move |event: Event<PressEventData>| {
+                        let_go_after_a_mouse_press(&event);
+                        on_press();
                     })
-                    .width(1.)
-                    .alignment(BorderAlignment::Inner),
-            )
-            .maybe(is_enabled, |el| {
-                el.on_press(move |event: Event<PressEventData>| {
-                    let_go_after_a_mouse_press(&event);
-                    on_press();
                 })
-            })
-            .child(
-                SvgViewer::new(ICON)
-                    .width(Size::px(ICON_SIZE))
-                    .height(Size::px(ICON_SIZE))
-                    .color(color),
-            ),
+                .child(
+                    SvgViewer::new(ICON)
+                        .width(Size::px(ICON_SIZE))
+                        .height(Size::px(ICON_SIZE))
+                        .color(color),
+                ),
+        )
+        .look(look)
+        .enabled(is_enabled),
     )
 }

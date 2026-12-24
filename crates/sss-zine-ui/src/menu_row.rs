@@ -3,7 +3,8 @@ use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
     EditCommand, FileDialogs, MenuCommand, NewSheet, PressedInside, edit_steps::EditSteps,
-    press_menu_item, theme::colors, use_open_bar_menu,
+    floating_dialog::MENU_LAYER, focus_trap::use_modal_coming_up, press_menu_item, theme::colors,
+    use_open_bar_menu,
 };
 
 const BAR_TEXT: (u8, u8, u8) = (255, 255, 255);
@@ -82,6 +83,7 @@ impl Component for MenuRow {
         let row = *self;
         let mut open = self.open;
         use_open_bar_menu(open.read().is_some());
+        use_modal_coming_up(move || open.set_if_modified(None));
         let inside = use_hook(PressedInside::default);
 
         rect()
@@ -133,8 +135,11 @@ impl MenuRow {
         let mut open = self.open;
         rect().width(Size::px(0.)).height(Size::px(0.)).child(
             rect().width(Size::window_percent(100.)).child(
-                rect().on_mouse_down(move |_| inside.mark()).child(
-                    Menu::new().on_escape(move |()| open.set(None)).children(
+                rect()
+                    .layer(MENU_LAYER)
+                    .cursor(CursorIcon::Default)
+                    .on_mouse_down(move |_| inside.mark())
+                    .child(Menu::new().on_escape(move |()| open.set(None)).children(
                         menu.items().iter().map(|&item| {
                             if self.is_enabled(item) {
                                 MenuItem::new()
@@ -145,8 +150,7 @@ impl MenuRow {
                                 disabled_item(item)
                             }
                         }),
-                    ),
-                ),
+                    )),
             ),
         )
     }

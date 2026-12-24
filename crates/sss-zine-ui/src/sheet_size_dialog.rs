@@ -1,4 +1,4 @@
-use color_picker::{TextField, is_field_key};
+use color_picker::{TextField, is_field_key, pointed_button};
 use freya::{i18n::t, prelude::*};
 use sss_zine_core::Event as ModelEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
@@ -118,7 +118,7 @@ impl Component for SheetSizeDialog {
         }
         let dialog = dialog
             .child(
-                Button::new()
+                pointed_button()
                     .filled()
                     .enabled(size.is_ok() && parsed_code.is_ok())
                     .on_press(on_confirm)

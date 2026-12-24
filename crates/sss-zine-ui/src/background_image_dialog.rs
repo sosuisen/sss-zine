@@ -1,3 +1,4 @@
+use color_picker::pointed_button;
 use freya::{i18n::t, prelude::*};
 use sss_zine_core::{BackgroundImageChoice, Event as ModelEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
@@ -31,17 +32,17 @@ impl Component for BackgroundImageDialog {
                 .child(label().font_size(20.).text(t!("background-image-title")))
                 .child(label().max_lines(1).text(file_name))
                 .child(
-                    Button::new()
+                    pointed_button()
                         .on_press(choose(BackgroundImageChoice::Actual))
                         .child(t!("place-actual-size")),
                 )
                 .child(
-                    Button::new()
+                    pointed_button()
                         .on_press(choose(BackgroundImageChoice::Fit))
                         .child(t!("fit")),
                 )
                 .child(
-                    Button::new()
+                    pointed_button()
                         .enabled(can_resize_sheet)
                         .on_press(choose(BackgroundImageChoice::SheetToImage))
                         .child(t!("sheet-to-image")),

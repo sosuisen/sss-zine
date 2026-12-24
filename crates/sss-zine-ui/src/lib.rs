@@ -69,7 +69,7 @@ mod undo_keys;
 mod window_frame;
 mod window_title;
 
-use color_picker::{ColorHistory, is_save_key};
+use color_picker::{ColorHistory, is_save_key, pointed_button};
 use freya::{i18n::t, prelude::*};
 use std::{
     cell::{Cell, RefCell},
@@ -537,6 +537,7 @@ const DIALOG_WIDTH: f32 = 360.;
 
 fn dialog_frame() -> Rect {
     rect()
+        .cursor(CursorIcon::Default)
         .width(Size::px(DIALOG_WIDTH))
         .padding(24.)
         .spacing(12.)
@@ -553,7 +554,7 @@ fn dialog_frame() -> Rect {
 }
 
 fn dismiss_button() -> Button {
-    Button::new()
+    pointed_button()
         .outline()
         .theme_colors(ButtonColorsThemePartial::default().background(Color::TRANSPARENT))
 }
@@ -579,6 +580,7 @@ fn overlay(dialog: Rect) -> Rect {
         .layer(Layer::Overlay)
         .center()
         .background(colors().overlay)
+        .cursor(CursorIcon::Default)
         .child(FocusTrap {
             dialog: dialog.into_element(),
         })
