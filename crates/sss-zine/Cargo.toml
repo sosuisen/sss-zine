@@ -7,6 +7,8 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+# The eyedropper cursor, and the way to show a cursor with a picture of its own.
+color-picker = { path = "../../drawing-function/color-picker" }
 freya = { version = "0.5.4", features = ["engine"] }
 # The tree of the elements, which tells where the element with the focus is.
 freya-core = "0.5.4"

@@ -5,6 +5,7 @@ use freya::{prelude::*, torin::prelude::Point2D};
 use crate::{
     Hsv,
     eyedropper::{PanelEyedropper, eyedropper_button},
+    eyedropper_cursor::with_eyedropper_cursor,
     hex::{parse_hex, to_hex},
     history::{ColorHistory, HISTORY_LIMIT, history_rows},
     hover::{HoverLook, Hoverable},
@@ -347,7 +348,6 @@ fn popup(
         (&texts.history, &texts.history_color),
     );
     let eyedropper_name = texts.eyedropper.clone();
-    let colors = get_theme_or_default().read().colors.clone();
     rect()
         .layer(Layer::Overlay)
         .width(Size::px(0.))
@@ -356,23 +356,7 @@ fn popup(
         .offset_y(offset.map_or(0., |offset| offset.y))
         .opacity(if offset.is_some() { 1. } else { 0. })
         .child(
-            rect()
-                .a11y_role(AccessibilityRole::Group)
-                .a11y_alt(texts.panel.clone())
-                .width(Size::px(WIDTH))
-                .font_size(FONT_SIZE)
-                .padding(8.)
-                .spacing(8.)
-                .corner_radius(6.)
-                .background(colors.surface_tertiary)
-                .color(colors.text_primary)
-                .border(
-                    Border::new()
-                        .fill(colors.border)
-                        .width(1.)
-                        .alignment(BorderAlignment::Inner),
-                )
-                .shadow(Shadow::new().x(0.).y(2.).blur(8.).color((0, 0, 0, 0.1)))
+            panel_frame(texts.panel.clone())
                 .on_sized(move |event: Event<SizedEventData>| {
                     size.set_if_modified(Some(event.area.size));
                 })
@@ -434,6 +418,28 @@ fn popup(
         )
 }
 
+fn panel_frame(name: String) -> Rect {
+    let colors = get_theme_or_default().read().colors.clone();
+    rect()
+        .a11y_role(AccessibilityRole::Group)
+        .a11y_alt(name)
+        .cursor(CursorIcon::Default)
+        .width(Size::px(WIDTH))
+        .font_size(FONT_SIZE)
+        .padding(8.)
+        .spacing(8.)
+        .corner_radius(6.)
+        .background(colors.surface_tertiary)
+        .color(colors.text_primary)
+        .border(
+            Border::new()
+                .fill(colors.border)
+                .width(1.)
+                .alignment(BorderAlignment::Inner),
+        )
+        .shadow(Shadow::new().x(0.).y(2.).blur(8.).color((0, 0, 0, 0.1)))
+}
+
 fn hex_row(field: HexField, eyedropper: Option<impl IntoElement>) -> Rect {
     rect()
         .horizontal()
@@ -484,37 +490,39 @@ fn square_area(
     let hsv = *picking.hsv.read();
     let size = area.read().size;
     let pure = Hsv::new(hsv.hue(), 1., 1.).to_rgb();
-    rect()
-        .a11y_role(AccessibilityRole::Group)
-        .a11y_alt(name)
-        .width(Size::fill())
-        .height(Size::px(SQUARE_HEIGHT))
-        .corner_radius(4.)
-        .background(
-            LinearGradient::new()
-                .angle(-90.)
-                .stop(((255, 255, 255), 0.))
-                .stop((pure, 100.)),
-        )
-        .on_sized(move |event: Event<SizedEventData>| area.set_if_modified(event.area))
-        .on_pointer_down(start_drag(drag, Drag::Square, move |at| {
-            pick_square(&picking, *area.peek(), at);
-        }))
-        .child(
-            rect()
-                .position(Position::new_absolute())
-                .expanded()
-                .corner_radius(4.)
-                .background(
-                    LinearGradient::new()
-                        .stop(((255, 255, 255, 0.), 0.))
-                        .stop(((0, 0, 0), 100.)),
-                )
-                .child(thumb(
-                    hsv.saturation() * size.width,
-                    (1. - hsv.value()) * size.height,
-                )),
-        )
+    with_eyedropper_cursor(
+        rect()
+            .a11y_role(AccessibilityRole::Group)
+            .a11y_alt(name)
+            .width(Size::fill())
+            .height(Size::px(SQUARE_HEIGHT))
+            .corner_radius(4.)
+            .background(
+                LinearGradient::new()
+                    .angle(-90.)
+                    .stop(((255, 255, 255), 0.))
+                    .stop((pure, 100.)),
+            )
+            .on_sized(move |event: Event<SizedEventData>| area.set_if_modified(event.area))
+            .on_pointer_down(start_drag(drag, Drag::Square, move |at| {
+                pick_square(&picking, *area.peek(), at);
+            }))
+            .child(
+                rect()
+                    .position(Position::new_absolute())
+                    .expanded()
+                    .corner_radius(4.)
+                    .background(
+                        LinearGradient::new()
+                            .stop(((255, 255, 255, 0.), 0.))
+                            .stop(((0, 0, 0), 100.)),
+                    )
+                    .child(thumb(
+                        hsv.saturation() * size.width,
+                        (1. - hsv.value()) * size.height,
+                    )),
+            ),
+    )
 }
 
 fn hue_bar(picking: Picking, name: String, (drag, mut area): (State<Drag>, State<Area>)) -> Rect {

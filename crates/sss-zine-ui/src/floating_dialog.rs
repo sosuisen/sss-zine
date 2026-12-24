@@ -75,6 +75,7 @@ pub(crate) fn floating_dialog(
         .a11y_alt(title.clone())
         .position(Position::new_global().top(top).left(left))
         .layer(Layer::Relative(LAYER))
+        .cursor(CursorIcon::Default)
         .width(Size::px(place.width))
         .overflow(Overflow::Clip)
         .corner_radius(8.)

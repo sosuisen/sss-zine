@@ -3,6 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use color_picker::EyedropperCursor;
 use freya::prelude::*;
 use freya_testing::prelude::*;
 use sss_zine_dispatcher::Dispatcher;
@@ -115,6 +116,7 @@ struct WindowContexts {
     frame: Option<WindowFrame>,
     browser: Option<Browser>,
     rotate_cursor: Option<RotateCursor>,
+    eyedropper_cursor: Option<EyedropperCursor>,
     title: Option<WindowTitle>,
 }
 
@@ -151,6 +153,9 @@ fn start_with_infra(
             }
             if let Some(rotate_cursor) = contexts.rotate_cursor {
                 runner.provide_root_context(move || rotate_cursor);
+            }
+            if let Some(eyedropper_cursor) = contexts.eyedropper_cursor {
+                runner.provide_root_context(move || eyedropper_cursor);
             }
             if let Some(title) = contexts.title {
                 runner.provide_root_context(move || title);
@@ -301,10 +306,32 @@ pub(super) fn show_sheet_with_dialogs(
 }
 
 pub(super) fn show_sheet_with_infra(settings_dir: &Path, infra: Infra) -> TestingRunner {
+    show_sheet_with_contexts(settings_dir, infra, WindowContexts::default())
+}
+
+pub(super) fn show_sheet_with_eyedropper_cursor(
+    settings_dir: &Path,
+    eyedropper_cursor: EyedropperCursor,
+) -> TestingRunner {
+    show_sheet_with_contexts(
+        settings_dir,
+        Infra::new(settings_dir),
+        WindowContexts {
+            eyedropper_cursor: Some(eyedropper_cursor),
+            ..Default::default()
+        },
+    )
+}
+
+fn show_sheet_with_contexts(
+    settings_dir: &Path,
+    infra: Infra,
+    contexts: WindowContexts,
+) -> TestingRunner {
     write_settings(settings_dir, (600, 400));
     let families = FontFamilies::new(FONT_FAMILIES.map(str::to_owned));
     let mut runner = start_with_infra(
-        (infra, None, WindowContexts::default()),
+        (infra, None, contexts),
         ((1024., 768.), 1.),
         cancelled_dialogs(),
         families,

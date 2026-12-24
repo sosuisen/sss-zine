@@ -7,10 +7,12 @@
 //! The panel reads the color history from the [`ColorHistory`] of the context.
 //! The eyedropper button works only when an [`Eyedropper`] is in the context.
 //! Without one, the button is disabled.
+//! The area of saturation and value shows the [`EyedropperCursor`] of the window.
 //!
 //! The panel picks opaque colors.
 
 mod eyedropper;
+mod eyedropper_cursor;
 mod hex;
 mod history;
 mod hover;
@@ -22,8 +24,10 @@ mod panel;
 mod shown_text;
 mod text_field;
 mod texts;
+mod window_cursor;
 
 pub use eyedropper::Eyedropper;
+pub use eyedropper_cursor::{EyedropperCursor, eyedropper_cursor_picture, with_eyedropper_cursor};
 pub use history::{ColorHistory, HISTORY_LIMIT};
 pub use hover::{HoverLook, Hoverable, lighter};
 pub use hsv::Hsv;
@@ -34,3 +38,4 @@ pub use panel::{ColorFocuses, ColorPanel};
 pub use shown_text::use_shown_text;
 pub use text_field::TextField;
 pub use texts::ColorPickerTexts;
+pub use window_cursor::{CursorPicture, WindowCursor};

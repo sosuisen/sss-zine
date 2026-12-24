@@ -4,6 +4,7 @@
 
 use std::path::Path;
 
+use color_picker::EyedropperCursor;
 use drawing_function_api::localized_text;
 use drawing_function_sdk::{Arguments, Draw};
 use export::Exporter;
@@ -60,6 +61,7 @@ fn open<T: Arguments + Draw>(exporter: Option<Exporter>) {
         LaunchConfig::new().with_window(
             WindowConfig::new(move || screen(&plugin, exporter.as_ref()))
                 .with_title(title)
+                .with_root_context(EyedropperCursor::of_window())
                 .with_size(WINDOW_SIZE.0, WINDOW_SIZE.1),
         ),
     );

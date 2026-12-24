@@ -537,6 +537,7 @@ const DIALOG_WIDTH: f32 = 360.;
 
 fn dialog_frame() -> Rect {
     rect()
+        .cursor(CursorIcon::Default)
         .width(Size::px(DIALOG_WIDTH))
         .padding(24.)
         .spacing(12.)

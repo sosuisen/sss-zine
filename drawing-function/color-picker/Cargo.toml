@@ -9,6 +9,8 @@ repository.workspace = true
 [dependencies]
 freya = "0.5.4"
 freya-core = "0.5.4"
+# Draws the picture of the eyedropper cursor. The same Skia as Freya uses.
+freya-skia-safe = { version = "0.104.0", default-features = false }
 
 [dev-dependencies]
 freya-testing = "0.5.4"

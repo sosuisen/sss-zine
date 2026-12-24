@@ -1,0 +1,139 @@
+use std::{cell::Cell, rc::Rc};
+
+use color_picker::{
+    ColorHistory, ColorPanel, CursorPicture, EyedropperCursor, eyedropper_cursor_picture,
+};
+use freya::prelude::*;
+use freya_testing::prelude::*;
+
+use crate::panel::{INSIDE_THE_SWATCH, WINDOW, texts};
+
+const SQUARE: &str = "Saturation and value";
+const HUE: &str = "Hue";
+const PANEL_PADDING: f64 = 4.;
+
+fn opened(cursor: Option<EyedropperCursor>) -> TestingRunner {
+    let (mut runner, ()) = TestingRunner::new(
+        || {
+            ColorHistory::use_in_memory().provide();
+            ColorPanel::new(Color::RED, texts(), |_: Color| {})
+        },
+        WINDOW.into(),
+        |runner| {
+            if let Some(cursor) = cursor {
+                runner.provide_root_context(move || cursor);
+            }
+        },
+        1.,
+    );
+    runner.sync_and_update();
+    runner.click_cursor(INSIDE_THE_SWATCH);
+    runner.sync_and_update();
+    runner.sync_and_update();
+    runner
+}
+
+fn center_of(runner: &TestingRunner, name: &str) -> (f64, f64) {
+    runner
+        .find(|node, element| {
+            (element.accessibility().builder.label() == Some(name))
+                .then(|| node.layout().area.center())
+        })
+        .map(|center| (f64::from(center.x), f64::from(center.y)))
+        .unwrap_or_else(|| panic!("missing {name}"))
+}
+
+fn left_edge_of_the_panel(runner: &TestingRunner) -> (f64, f64) {
+    let square = center_of(runner, SQUARE);
+    let left = runner
+        .find(|node, element| {
+            (element.accessibility().builder.label() == Some(SQUARE))
+                .then(|| node.layout().area.min_x())
+        })
+        .expect("missing the square");
+    (f64::from(left) - PANEL_PADDING, square.1)
+}
+
+fn move_to(runner: &mut TestingRunner, at: (f64, f64)) {
+    runner.move_cursor(at);
+    runner.sync_and_update();
+}
+
+// 彩度と明度の面にポインターが入るたびに、スポイトのカーソルを1回頼む。色相の帯とパネルの余白では、頼まず、カーソルは元の形である。
+#[test]
+fn pointer_entering_the_area_of_saturation_and_value_asks_for_the_eyedropper_cursor() {
+    let shown = Rc::new(Cell::new(0));
+    let counted = shown.clone();
+    let mut runner = opened(Some(EyedropperCursor::new(move || {
+        counted.set(counted.get() + 1);
+    })));
+    let square = center_of(&runner, SQUARE);
+    let outsides = [center_of(&runner, HUE), left_edge_of_the_panel(&runner)];
+    assert_eq!(shown.get(), 0);
+
+    for (index, outside) in outsides.into_iter().enumerate() {
+        move_to(&mut runner, square);
+        move_to(&mut runner, (square.0 + 10., square.1 + 10.));
+        assert_eq!(shown.get(), index + 1);
+        assert_eq!(runner.cursor_icon(), CursorIcon::Crosshair);
+
+        move_to(&mut runner, outside);
+        assert_eq!(shown.get(), index + 1);
+        assert_eq!(runner.cursor_icon(), CursorIcon::Default);
+    }
+}
+
+// ホストがスポイトのカーソルを渡さないとき、彩度と明度の面の上のカーソルは、OSの十字である。
+#[test]
+fn cursor_over_the_area_of_saturation_and_value_is_a_crosshair_without_the_eyedropper_cursor() {
+    let mut runner = opened(None);
+    let square = center_of(&runner, SQUARE);
+
+    move_to(&mut runner, square);
+
+    assert_eq!(runner.cursor_icon(), CursorIcon::Crosshair);
+}
+
+fn pixel(picture: &CursorPicture, side: u16, (x, y): (u16, u16)) -> [u8; 4] {
+    let start = (usize::from(y) * usize::from(side) + usize::from(x)) * 4;
+    picture.pixels[start..start + 4].try_into().unwrap()
+}
+
+// スポイトのカーソルの絵は、一辺の長さの正方形で、指す点は、左下の先端の黒い画素である。その左下は透明である。表示の倍率が変わっても同じである。
+#[test]
+fn hot_spot_of_the_eyedropper_cursor_is_the_black_tip_at_the_lower_left() {
+    for side in [32, 40, 48, 64, 96] {
+        let picture = eyedropper_cursor_picture(side);
+        let (x, y) = picture.hot_spot;
+
+        assert_eq!(picture.pixels.len(), usize::from(side).pow(2) * 4);
+        let [red, green, blue, alpha] = pixel(&picture, side, (x, y));
+        assert!(red < 128 && green < 128 && blue < 128, "side {side}");
+        assert_eq!(alpha, 255, "side {side}");
+        let gap = side / 10;
+        assert_eq!(pixel(&picture, side, (x - gap, y + gap))[3], 0);
+        assert!(x < side / 4 && y > side * 3 / 4, "side {side}");
+    }
+}
+
+// スポイトのカーソルの絵の黒い所は、どこも、透明な所と直に接しない。白い縁があるので、暗い背景でも形が見える。
+#[test]
+fn eyedropper_cursor_has_a_white_edge_around_its_black_shape() {
+    let side = 32;
+    let picture = eyedropper_cursor_picture(side);
+    let is_black = |at| {
+        let [red, _, _, alpha] = pixel(&picture, side, at);
+        alpha > 200 && red < 60
+    };
+    let blacks: Vec<(u16, u16)> = (0..side)
+        .flat_map(|y| (0..side).map(move |x| (x, y)))
+        .filter(|at| is_black(*at))
+        .collect();
+
+    assert!(blacks.len() > 60);
+    for (x, y) in blacks {
+        for beside in [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)] {
+            assert!(pixel(&picture, side, beside)[3] > 60, "beside {x}, {y}");
+        }
+    }
+}
