@@ -1,6 +1,7 @@
 use std::rc::Rc;
 
 use freya::prelude::*;
+use freya_core::elements::rect::RectElement;
 use freya_core::integration::{EventHandlerType, EventName};
 
 use crate::keys::{editor_key, history_letter};
@@ -41,6 +42,7 @@ impl TextField {
 
 impl Component for TextField {
     fn render(&self) -> impl IntoElement {
+        let pointer = use_state(|| None::<CursorPoint>);
         let shown = self.input.render().into_element();
         let Element::Element {
             key,
@@ -62,11 +64,36 @@ impl Component for TextField {
                 }
             });
         }
+        ignore_still_moves(&mut root, pointer);
         Element::Element {
             key,
             element: Rc::new(root),
             elements,
         }
+    }
+}
+
+fn ignore_still_moves(root: &mut RectElement, mut pointer: State<Option<CursorPoint>>) {
+    if let Some(EventHandlerType::Pointer(on_down)) =
+        root.event_handlers.get_mut(&EventName::PointerDown)
+    {
+        let input = on_down.clone();
+        *on_down = EventHandler::new(move |event: Event<PointerEventData>| {
+            pointer.set(Some(event.global_location()));
+            input.call(event);
+        });
+    }
+    if let Some(EventHandlerType::Pointer(on_move)) =
+        root.event_handlers.get_mut(&EventName::GlobalPointerMove)
+    {
+        let input = on_move.clone();
+        *on_move = EventHandler::new(move |event: Event<PointerEventData>| {
+            let at = Some(event.global_location());
+            if *pointer.peek() != at {
+                pointer.set(at);
+                input.call(event);
+            }
+        });
     }
 }
 
