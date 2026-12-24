@@ -119,7 +119,10 @@ impl Component for SheetSettingsDialog {
                     .child(t!("close")),
             ),
         )
-        .maybe(was_picking, |el| el.background(Color::TRANSPARENT))
+        .maybe(was_picking, |el| {
+            el.background(Color::TRANSPARENT)
+                .cursor(CursorIcon::Crosshair)
+        })
         .on_global_key_down(move |event: Event<KeyboardEventData>| {
             let fields = [code_focus, width_focus, height_focus];
             if !was_picking && is_dialog_escape(&event, store, was_confirming, &fields) {
