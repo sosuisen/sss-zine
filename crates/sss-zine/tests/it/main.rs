@@ -1,6 +1,7 @@
 //! The tests of what sss-zine decides around its window.
 
 mod ime_cursor_area;
+mod ime_in_fields;
 mod rotate_cursor;
 mod window_size;
 

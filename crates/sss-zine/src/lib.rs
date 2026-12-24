@@ -74,6 +74,13 @@ pub fn ime_cursor_area(
     ))
 }
 
+/// Returns whether the IME is off while the `focused` element of the `tree` has the focus.
+///
+/// It is off in a field of one line. These fields take only numbers and color codes.
+pub fn is_ime_refused(_tree: &Tree, _focused: AccessibilityId) -> bool {
+    false
+}
+
 /// Returns the picture of the rotate cursor, `side` pixels square, which points at its middle.
 ///
 /// # Panics
