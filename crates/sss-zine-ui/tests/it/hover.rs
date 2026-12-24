@@ -392,9 +392,9 @@ fn assert_no_hand_after_moving_onto(runner: &mut TestingRunner, cover: Area) {
     assert!(hands > 0, "no button beside {cover:?}");
 }
 
-// ボタンを押してダイアログが出ると、ポインターを動かさなくても、カーソルは元の形に戻る。暗くなった背景の下のボタンは、指先の形を頼まない。
+// ボタンを押してダイアログが出たあと、ポインターが動くと、ボタンのあった所でも、カーソルは元の形に戻る。暗くなった背景の下のボタンは、指先の形を頼まない。
 #[test]
-fn hand_goes_away_when_a_dialog_opens_over_the_pressed_button() {
+fn hand_goes_away_when_the_pointer_moves_on_a_dialog_that_covers_the_pressed_button() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_choosing_an_image(&dir);
     let button = area_named(&runner, (ICON, "新規作成")).center();
