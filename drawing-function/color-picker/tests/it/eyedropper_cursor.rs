@@ -137,3 +137,26 @@ fn eyedropper_cursor_has_a_white_edge_around_its_black_shape() {
         }
     }
 }
+
+// スポイトのカーソルの絵の一辺は、表示の倍率が1なら32pxである。倍率が上がると、WindowsとLinuxでは同じ割合で大きくなり、macOSでは変わらない。
+#[test]
+fn side_of_a_cursor_follows_the_scale_of_the_display_except_on_macos() {
+    let expected = if cfg!(target_os = "macos") {
+        [32, 32, 32]
+    } else {
+        [32, 40, 64]
+    };
+
+    assert_eq!([1., 1.25, 2.].map(CursorPicture::side_at), expected);
+}
+
+// スポイトを使えないホストでは、スポイトのボタンの上で、カーソルは元の形である。
+#[test]
+fn disabled_eyedropper_button_does_not_show_the_hand() {
+    let mut runner = opened(None);
+    let button = center_of(&runner, "Eyedropper");
+
+    move_to(&mut runner, button);
+
+    assert_eq!(runner.cursor_icon(), CursorIcon::Default);
+}

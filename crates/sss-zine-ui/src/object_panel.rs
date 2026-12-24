@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use color_picker::{HoverLook, Hoverable, let_go_after_a_mouse_press, lighter};
+use color_picker::{HoverLook, Hoverable, let_go_after_a_mouse_press, lighter, pointed_button};
 use freya::{
     elements::image::{Image, ImageHandle},
     i18n::t,
@@ -309,7 +309,7 @@ fn zoom_buttons(
         }
     };
     let button = |text: &'static str, zoom: Zoom| {
-        Button::new()
+        pointed_button()
             .compact()
             .height(Size::px(BUTTON_SIZE))
             .on_press(move |event: Event<PressEventData>| {
@@ -518,7 +518,6 @@ fn item_button(shown: Icon, name: String, on_press: impl Fn() + 'static) -> Elem
         .corner_radius(4.)
         .background(colors().surface_tertiary)
         .color((220, 220, 220))
-        .cursor(CursorIcon::Pointer)
         .on_pointer_down(|event: Event<PointerEventData>| event.stop_propagation())
         .on_press(move |event: Event<PressEventData>| {
             event.stop_propagation();
@@ -527,7 +526,7 @@ fn item_button(shown: Icon, name: String, on_press: impl Fn() + 'static) -> Elem
         .child(icon(shown, ITEM_ICON_SIZE));
     TooltipContainer::new(Tooltip::new_text(name))
         .position(AttachedPosition::Left)
-        .child(Hoverable::new(button))
+        .child(Hoverable::button(button))
         .into_element()
 }
 

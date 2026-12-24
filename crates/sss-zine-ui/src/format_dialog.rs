@@ -443,7 +443,7 @@ fn icon_choice(
     let is_enabled = state.is_some();
     let is_chosen = state == Some(true);
     let (background, color) = choice_colors(state);
-    let control = Hoverable::new(
+    let control = Hoverable::button(
         rect()
             .a11y_id(focus)
             .a11y_role(role)
@@ -480,7 +480,7 @@ pub(crate) fn choice(
     let is_enabled = state.is_some();
     let is_chosen = state == Some(true);
     let (background, color) = choice_colors(state);
-    Hoverable::new(
+    Hoverable::button(
         rect()
             .a11y_id(focus)
             .a11y_role(role)

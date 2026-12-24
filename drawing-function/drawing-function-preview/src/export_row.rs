@@ -1,4 +1,4 @@
-use color_picker::TextField;
+use color_picker::{TextField, pointed_button};
 use freya::prelude::*;
 
 use crate::{
@@ -58,7 +58,7 @@ impl Component for ExportRow {
                             .width(Size::flex(1.)),
                     ))
                     .child(
-                        Button::new()
+                        pointed_button()
                             .enabled(accepted && !building)
                             .on_press(start)
                             .child("Export"),

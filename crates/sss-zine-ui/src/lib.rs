@@ -69,7 +69,7 @@ mod undo_keys;
 mod window_frame;
 mod window_title;
 
-use color_picker::{ColorHistory, is_save_key};
+use color_picker::{ColorHistory, is_save_key, pointed_button};
 use freya::{i18n::t, prelude::*};
 use std::{
     cell::{Cell, RefCell},
@@ -554,7 +554,7 @@ fn dialog_frame() -> Rect {
 }
 
 fn dismiss_button() -> Button {
-    Button::new()
+    pointed_button()
         .outline()
         .theme_colors(ButtonColorsThemePartial::default().background(Color::TRANSPARENT))
 }

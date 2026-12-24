@@ -1,3 +1,4 @@
+use color_picker::pointed_button;
 use freya::{i18n::t, prelude::*};
 use sss_zine_core::Event as ModelEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
@@ -27,7 +28,7 @@ impl Component for MissingFontsDialog {
                 .child(label().text(t!("missing-fonts")))
                 .child(rect().spacing(4.).children(names))
                 .child(
-                    Button::new()
+                    pointed_button()
                         .filled()
                         .on_press(move |_| close())
                         .child(t!("ok")),

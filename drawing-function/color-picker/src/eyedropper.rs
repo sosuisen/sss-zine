@@ -137,7 +137,7 @@ pub(crate) fn eyedropper_button(
         HoverLook::Button
     };
     TooltipContainer::new(Tooltip::new_text(name.clone())).child(
-        Hoverable::new(
+        Hoverable::button(
             rect()
                 .a11y_id(focus)
                 .a11y_role(AccessibilityRole::Button)

@@ -31,7 +31,7 @@ pub use cursor_picture::CursorPicture;
 pub use eyedropper::Eyedropper;
 pub use eyedropper_cursor::{EyedropperCursor, eyedropper_cursor_picture, with_eyedropper_cursor};
 pub use history::{ColorHistory, HISTORY_LIMIT};
-pub use hover::{HoverLook, Hoverable, lighter};
+pub use hover::{HoverLook, Hoverable, lighter, pointed_button};
 pub use hsv::Hsv;
 pub use keys::{editor_key, history_letter, is_field_key, is_save_key};
 pub use mouse_focus::let_go_after_a_mouse_press;

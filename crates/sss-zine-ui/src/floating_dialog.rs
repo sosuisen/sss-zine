@@ -142,7 +142,6 @@ fn close_button(options: ObjectOptions) -> TooltipContainer {
         .padding(3.)
         .corner_radius(4.)
         .background(colors().surface_tertiary)
-        .cursor(CursorIcon::Pointer)
         .on_pointer_down(|event: Event<PointerEventData>| event.stop_propagation())
         .on_press(move |event: Event<PressEventData>| {
             event.stop_propagation();
@@ -156,5 +155,5 @@ fn close_button(options: ObjectOptions) -> TooltipContainer {
                     move |node| node.set_value(close)
                 }),
         );
-    TooltipContainer::new(Tooltip::new_text(close)).child(Hoverable::new(button))
+    TooltipContainer::new(Tooltip::new_text(close)).child(Hoverable::button(button))
 }

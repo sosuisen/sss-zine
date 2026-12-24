@@ -1,6 +1,6 @@
 use std::hash::{BuildHasher, RandomState};
 
-use color_picker::{ColorPanel, ColorPickerTexts, HoverLook, Hoverable, TextField};
+use color_picker::{ColorPanel, ColorPickerTexts, HoverLook, Hoverable, TextField, pointed_button};
 use drawing_function_api::{Field, FieldType, Localized, localized_text};
 use drawing_function_sdk::Color as PluginColor;
 use freya::prelude::*;
@@ -72,7 +72,7 @@ impl Component for FieldView {
             ),
             FieldType::Seed { .. } => line(
                 entry.width(Size::px(SEED_ENTRY_WIDTH)),
-                Button::new()
+                pointed_button()
                     .on_press(move |_| put(random_seed().to_string()))
                     .child("Random"),
             ),

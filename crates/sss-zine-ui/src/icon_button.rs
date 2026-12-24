@@ -1,4 +1,4 @@
-use color_picker::let_go_after_a_mouse_press;
+use color_picker::{let_go_after_a_mouse_press, pointed_button};
 use freya::prelude::*;
 
 use crate::theme::colors;
@@ -139,7 +139,7 @@ impl Component for IconButton {
         TooltipContainer::new(Tooltip::new_text(name.clone()))
             .position(self.name_side)
             .child(
-                Button::new()
+                pointed_button()
                     .padding(Gaps::new_all(BUTTON_PADDING))
                     .enabled(self.enabled)
                     .on_press({

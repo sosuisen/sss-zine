@@ -1,4 +1,4 @@
-use color_picker::{HoverLook, Hoverable, is_field_key, lighter, use_shown_text};
+use color_picker::{HoverLook, Hoverable, is_field_key, lighter, pointed_button, use_shown_text};
 use drawing_function_api::{
     ChoiceItem, Field, FieldType, Localized, SliderSpan, Value, localized_text,
 };
@@ -373,7 +373,7 @@ fn error_label(message: &str) -> Element {
 
 fn random_button(sender: ValueSender) -> Button {
     let (vertical, side) = SMALL_BUTTON_PADDING;
-    Button::new()
+    pointed_button()
         .theme_layout(
             ButtonLayoutThemePartial::default().padding(Gaps::new(vertical, side, vertical, side)),
         )

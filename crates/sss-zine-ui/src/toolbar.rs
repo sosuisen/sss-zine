@@ -184,7 +184,7 @@ fn original_size_button(
         Color::from(TOGGLE_DISABLED_COLOR)
     };
     let name = t!("original-size");
-    Hoverable::new(
+    Hoverable::button(
         rect()
             .a11y_role(AccessibilityRole::Button)
             .a11y_alt(name.clone())
@@ -254,7 +254,7 @@ fn toggle(
         (true, true) => (colors().active, Color::WHITE),
         (true, false) => (Color::TRANSPARENT, Color::WHITE),
     };
-    let button = Hoverable::new(
+    let button = Hoverable::button(
         rect()
             .a11y_role(AccessibilityRole::Button)
             .a11y_alt(name.clone())

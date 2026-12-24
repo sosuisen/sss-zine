@@ -1,3 +1,4 @@
+use color_picker::pointed_button;
 use freya::{i18n::t, prelude::*};
 use sss_zine_core::{
     AddDrawingFailure, DrawFailure, DrawingFunction, Event as ModelEvent, Model,
@@ -300,7 +301,7 @@ fn failure_dialog(
                     .map(|message| label().text(message).into_element()),
             )
             .child(
-                Button::new()
+                pointed_button()
                     .filled()
                     .on_press(move |_| chosen.set(None))
                     .child(t!("ok")),

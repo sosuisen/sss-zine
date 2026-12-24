@@ -1,6 +1,7 @@
 use freya::prelude::*;
 
 const LIGHTER: f32 = 0.2;
+const BUTTON_CURSOR: CursorIcon = CursorIcon::Pointer;
 
 /// How an element looks while the pointer is over it.
 #[derive(Clone, Copy, PartialEq)]
@@ -38,11 +39,18 @@ pub fn lighter(color: impl Into<Color>) -> Color {
     Color::lerp(color.into(), Color::WHITE, LIGHTER)
 }
 
+/// Returns a button of Freya that shows the pointing hand while the pointer is over it.
+#[must_use]
+pub fn pointed_button() -> Button {
+    Button::new().cursor(BUTTON_CURSOR)
+}
+
 /// An element that changes its look while the pointer is over it.
 #[derive(Clone)]
 pub struct Hoverable {
     element: Rect,
     look: HoverLook,
+    cursor: Option<CursorIcon>,
     enabled: bool,
     key: DiffKey,
 }
@@ -56,9 +64,21 @@ impl Hoverable {
         Self {
             element,
             look: HoverLook::Button,
+            cursor: None,
             enabled: true,
             key: DiffKey::None,
         }
+    }
+
+    /// Returns `element` as a button, which also shows the pointing hand while the pointer is
+    /// over it.
+    ///
+    /// It takes the place of the cursor of `element`.
+    #[must_use]
+    pub const fn button(element: Rect) -> Self {
+        let mut button = Self::new(element);
+        button.cursor = Some(BUTTON_CURSOR);
+        button
     }
 
     /// Returns the element with `look` while the pointer is over it.
@@ -68,7 +88,7 @@ impl Hoverable {
         self
     }
 
-    /// Returns the element that changes its look only when `enabled` is true.
+    /// Returns the element that changes its look and its cursor only when `enabled` is true.
     #[must_use]
     pub const fn enabled(mut self, enabled: bool) -> Self {
         self.enabled = enabled;
@@ -95,6 +115,9 @@ impl Component for Hoverable {
         self.element
             .clone()
             .maybe(self.enabled && is_hovered(), |el| look.on(el))
+            .map(self.cursor.filter(|_| self.enabled), |el, cursor| {
+                el.cursor(cursor)
+            })
             .on_pointer_over(move |_| is_hovered.set_if_modified(true))
             .on_pointer_out(move |_| is_hovered.set_if_modified(false))
     }

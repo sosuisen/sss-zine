@@ -205,7 +205,7 @@ impl Popup {
 
     pub(crate) fn button(&self, el: Rect, is_enabled: bool) -> Hoverable {
         let (pressed, inside, outside) = (self.clone(), self.inside.clone(), self.clone());
-        Hoverable::new(
+        Hoverable::button(
             el.a11y_id(self.button)
                 .a11y_focusable(false)
                 .a11y_role(AccessibilityRole::Button)

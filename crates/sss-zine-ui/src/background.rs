@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use color_picker::pointed_button;
 use freya::{i18n::t, prelude::*};
 use sss_zine_core::{Event as ModelEvent, Model};
 use sss_zine_dispatcher::{Dispatcher, Store};
@@ -71,13 +72,13 @@ pub(crate) fn background_image_row(
         .spacing(8.)
         .child(label().text(t!("background-image")))
         .child(
-            Button::new()
+            pointed_button()
                 .enabled(!is_busy)
                 .on_press(move |_| select_background_image(store, dispatcher, dialogs))
                 .child(t!("choose")),
         )
         .child(
-            Button::new()
+            pointed_button()
                 .enabled(has_image)
                 .on_press(move |_| remove_background_image(store, dispatcher, dialogs))
                 .child(t!("remove")),

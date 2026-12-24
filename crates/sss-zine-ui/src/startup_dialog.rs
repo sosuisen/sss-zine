@@ -1,3 +1,4 @@
+use color_picker::pointed_button;
 use freya::{i18n::t, prelude::*};
 use sss_zine_core::Event as ModelEvent;
 use sss_zine_dispatcher::{Dispatcher, Store};
@@ -30,12 +31,12 @@ impl Component for StartupDialog {
         let mut dialog = dialog_frame()
             .child(label().font_size(20.).text(TITLE))
             .child(
-                Button::new()
+                pointed_button()
                     .on_press(move |_| creating.set(true))
                     .child(t!("new-sheet")),
             )
             .child(
-                Button::new()
+                pointed_button()
                     .on_press(move |_| send(store, dispatcher, dialogs, ModelEvent::OpenPressed))
                     .child(t!("open-saved")),
             );

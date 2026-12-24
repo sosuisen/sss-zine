@@ -1,4 +1,4 @@
-use color_picker::{HoverLook, Hoverable};
+use color_picker::{HoverLook, Hoverable, pointed_button};
 use freya::{i18n::t, prelude::*};
 use sss_zine_dispatcher::Store;
 
@@ -52,7 +52,7 @@ impl Component for AboutDialog {
                         ),
                 )
                 .child(
-                    Button::new()
+                    pointed_button()
                         .filled()
                         .on_press(move |_| shown.set(false))
                         .child(t!("ok")),
@@ -67,10 +67,9 @@ impl Component for AboutDialog {
 }
 
 fn link(url: &'static str, browser: Browser) -> Hoverable {
-    Hoverable::new(
+    Hoverable::button(
         rect()
             .color(LINK_COLOR)
-            .cursor(CursorIcon::Pointer)
             .on_press(move |_| browser.open(url))
             .child(label().text(url).text_decoration(TextDecoration::Underline)),
     )

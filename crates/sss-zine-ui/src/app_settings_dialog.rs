@@ -1,3 +1,4 @@
+use color_picker::pointed_button;
 use freya::{i18n::t, prelude::*};
 use sss_zine_core::{Event as ModelEvent, Language};
 use sss_zine_dispatcher::{Dispatcher, Store};
@@ -128,7 +129,7 @@ fn language_section(
 }
 
 fn drawing_functions_section(folder_failed: bool, (store, dispatcher, dialogs): States) -> Rect {
-    let open_folder = Button::new()
+    let open_folder = pointed_button()
         .on_press(move |_| {
             send(
                 store,

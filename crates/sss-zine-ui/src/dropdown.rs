@@ -376,7 +376,7 @@ impl Dropdown {
             self.inside.clone(),
             self.clone(),
         );
-        Hoverable::new(
+        Hoverable::button(
             el.a11y_id(self.button)
                 .a11y_focusable(is_enabled)
                 .a11y_role(AccessibilityRole::ComboBox)
