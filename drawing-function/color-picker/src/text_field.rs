@@ -13,7 +13,7 @@ use crate::keys::{editor_key, history_letter};
 /// [`TextField::own_undo`].
 ///
 /// A pointer move to the point where the pointer already is does not reach the `Input`, so a click
-/// leaves a caret and never an empty selection.
+/// without a pointer move leaves a caret, not an empty selection.
 #[derive(PartialEq)]
 pub struct TextField {
     input: Input,
