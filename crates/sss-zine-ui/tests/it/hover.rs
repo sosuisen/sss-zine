@@ -184,6 +184,24 @@ fn check_box_and_the_items_of_the_object_panel_change_without_the_hand() {
     );
 }
 
+// オブジェクトパネルの選択中の項目は、ポインターを重ねても青いままである。ほかの項目は、重ねても灰色である。
+#[test]
+fn selected_item_of_the_object_panel_stays_blue_under_the_pointer() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = image_selected(&dir, &FakeDialog::default());
+
+    let are_blue = ["upper.png", "lower.png"].map(|name| {
+        let item = area_named(&runner, (LIST_ITEM, name));
+        let looks = assert_changes(&mut runner, item, NORMAL, name);
+        [looks.normal, looks.hovered].map(|look| {
+            let [red, _, blue, _] = look.get_pixel(look.width() - 5, look.height() / 2).0;
+            blue > red.saturating_add(20)
+        })
+    });
+
+    assert_eq!(are_blue, [[true, true], [false, false]]);
+}
+
 // オンのボタンも、ポインターを重ねると見た目が変わり、カーソルは指先の形になる。そのときも、オフのボタンと同じ見た目にはならない。
 #[test]
 fn hovered_button_that_is_on_looks_different_from_the_one_that_is_off() {
