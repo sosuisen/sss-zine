@@ -3,7 +3,7 @@ use std::{cell::RefCell, collections::HashMap, rc::Rc};
 use freya::{prelude::*, winit::window::CustomCursor};
 
 use crate::{
-    cursor_picture::CursorPicture,
+    cursor_picture::{CursorPicture, CursorUnit},
     eyedropper_cursor::{EyedropperCursor, eyedropper_cursor_picture},
 };
 
@@ -38,7 +38,12 @@ impl WindowCursor {
             let Some(app) = context.windows.get(&id) else {
                 return;
             };
-            let side = CursorPicture::side_at(app.window().scale_factor());
+            let unit = if cfg!(target_os = "macos") {
+                CursorUnit::Point
+            } else {
+                CursorUnit::Pixel
+            };
+            let side = CursorPicture::side_at(app.window().scale_factor(), unit);
             let cursor = made
                 .borrow_mut()
                 .entry(side)

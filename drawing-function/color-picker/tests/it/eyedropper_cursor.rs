@@ -143,16 +143,12 @@ fn eyedropper_cursor_has_a_white_edge_around_its_black_shape() {
     }
 }
 
-// スポイトのカーソルの絵の一辺は、表示の倍率が1なら32pxである。倍率が上がると、WindowsとLinuxでは同じ割合で大きくなり、macOSでは変わらない。
+// 窓がカーソルの絵の一辺を画素で数えるとき（WindowsとLinux）は、一辺は表示の倍率が1なら32で、倍率と同じ割合で大きくなる。
 #[test]
-fn side_of_a_cursor_follows_the_scale_of_the_display_except_on_macos() {
-    let expected = if cfg!(target_os = "macos") {
-        [32, 32, 32]
-    } else {
-        [32, 40, 64]
-    };
+fn side_of_a_cursor_counted_in_pixels_follows_the_scale_of_the_display() {
+    let side_in_pixels = |scale_factor| CursorPicture::side_at(scale_factor, CursorUnit::Pixel);
 
-    assert_eq!([1., 1.25, 2.].map(CursorPicture::side_at), expected);
+    assert_eq!([1., 1.25, 2.].map(side_in_pixels), [32, 40, 64]);
 }
 
 // 窓がカーソルの絵の一辺をポイントで数えるとき（macOS）は、一辺は表示の倍率によらず16である。
