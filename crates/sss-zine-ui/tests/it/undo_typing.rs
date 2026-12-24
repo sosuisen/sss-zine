@@ -32,6 +32,18 @@ fn commit(runner: &mut TestingRunner, composing: &str, committed: &str) {
     type_characters(runner, committed);
 }
 
+fn commit_with_control(runner: &mut TestingRunner, composing: &str, committed: &str) {
+    compose(runner, composing);
+    compose(runner, "");
+    runner.send_event(PlatformEvent::Keyboard {
+        name: KeyboardEventName::KeyDown,
+        key: Key::Character(committed.to_owned()),
+        code: Code::Unidentified,
+        modifiers: Modifiers::CONTROL,
+    });
+    runner.sync_and_update();
+}
+
 fn check_undos(runner: &mut TestingRunner, mut texts: Vec<&str>) {
     let last = texts.pop().unwrap();
     assert_eq!(characters(runner), last);
@@ -70,6 +82,18 @@ fn each_commit_of_the_input_method_is_a_chunk() {
     let mut runner = with_empty_text(&dir);
     commit(&mut runner, "にほん", "日本");
     commit(&mut runner, "ご", "語");
+    type_each(&mut runner, "a");
+
+    check_undos(&mut runner, vec!["", "日本", "日本語", "日本語a"]);
+}
+
+// Ctrlを押したまま確定した文字も、すべてテキストに入り、確定するたびに取り消しの1回になる。Microsoft IMEのCtrl+Mの確定である。
+#[test]
+fn each_commit_with_control_held_enters_whole_as_a_chunk() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_empty_text(&dir);
+    commit_with_control(&mut runner, "にほん", "日本");
+    commit_with_control(&mut runner, "ご", "語");
     type_each(&mut runner, "a");
 
     check_undos(&mut runner, vec!["", "日本", "日本語", "日本語a"]);
