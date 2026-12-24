@@ -212,6 +212,20 @@ fn composing_over_a_selected_range_replaces_it() {
     }
 }
 
+// 変換中にすべての文字を選んでから変換を続けても、変換中の文字だけが替わり、確定してある文字は残る。
+#[test]
+fn selecting_during_a_composition_keeps_the_committed_characters() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = sheet_with_sample_text(&dir);
+    compose(&mut runner, "に");
+    press_with_shortcut_key(&mut runner, "a");
+
+    compose(&mut runner, "にほ");
+
+    assert_eq!(shown_texts(&runner)[0].characters, "テキストにほ");
+    assert_eq!(items(&runner)[0].name, "テキスト");
+}
+
 // パネルで別のテキストオブジェクトを選び、ハンドルをクリックすると、変換中の文字は捨てられ、カーソルは選んだテキストオブジェクトの末尾に出る。ショートカットのキーとZは、選んだテキストオブジェクトに打った文字だけを取り消す。2つ目に追加したテキストオブジェクトでも、カーソルを動かせて、変換中の文字が出る。
 #[test]
 fn selecting_another_text_starts_its_editing_afresh() {

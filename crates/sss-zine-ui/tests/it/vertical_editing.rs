@@ -738,3 +738,17 @@ fn next_column_key_stays_on_the_last_column_of_wrapped_hebrew() {
 
     assert_eq!(texts[0], texts[1]);
 }
+
+// 縦書きのテキストでも、字の範囲を選んで日本語入力で確定すると、選んだ範囲が置き換わる。
+#[test]
+fn composing_over_a_selected_range_of_a_vertical_text_replaces_it() {
+    let (_dir, mut runner) = editing_at("一二三四", (first_column(), frame_top() + 2.));
+    press_with_shift(&mut runner, NamedKey::ArrowDown);
+    press_with_shift(&mut runner, NamedKey::ArrowDown);
+
+    compose(&mut runner, "に");
+    compose(&mut runner, "");
+    type_characters(&mut runner, "日");
+
+    assert_eq!(text_of(&runner), "日三四");
+}

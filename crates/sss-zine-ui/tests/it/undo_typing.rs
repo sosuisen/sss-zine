@@ -135,6 +135,36 @@ fn a_character_with_control_held_after_a_cancelled_composition_does_not_enter_th
     assert_eq!(characters(&runner), "");
 }
 
+// 選んだ範囲を、日本語入力で確定した文字に置き換えると、取り消しの1回で、選ぶ前の文字に戻る。やり直すと、置き換えた文字に進む。
+#[test]
+fn replacing_a_selected_range_with_a_commit_is_a_chunk() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_empty_text(&dir);
+    type_each(&mut runner, "abc");
+    keyboard::press_with_modifiers(&mut runner, Key::Character("a".to_owned()), SHORTCUT_KEY);
+    commit(&mut runner, "にほん", "日本");
+    type_each(&mut runner, "d");
+
+    check_undos(&mut runner, vec!["", "abc", "日本", "日本d"]);
+}
+
+// 選んだ範囲の上で始めた変換をやめると、選んだ範囲は消えたままである。取り消すと、元の文字に戻る。
+#[test]
+fn cancelled_composition_over_a_selected_range_leaves_it_removed_until_undo() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_empty_text(&dir);
+    type_each(&mut runner, "abc");
+    keyboard::press_with_modifiers(
+        &mut runner,
+        Key::Named(NamedKey::ArrowLeft),
+        Modifiers::SHIFT,
+    );
+    compose(&mut runner, "に");
+    compose(&mut runner, "");
+
+    check_undos(&mut runner, vec!["", "abc", "ab"]);
+}
+
 // 日本語入力の変換をやめた後に、キーで打った文字は、確定した文字ではないので、次の文字と同じまとまりになる。
 #[test]
 fn character_typed_after_a_cancelled_composition_does_not_end_a_chunk() {
