@@ -116,6 +116,25 @@ fn a_key_with_control_held_during_a_composition_keeps_the_commit_after_it() {
     assert_eq!(characters(&runner), "日本");
 }
 
+// 変換をやめたあとに、Ctrlを押してから打ったCtrlと文字のキーは、確定ではないので、テキストに入らない。
+#[test]
+fn a_character_with_control_held_after_a_cancelled_composition_does_not_enter_the_text() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_empty_text(&dir);
+    compose(&mut runner, "にほ");
+    compose(&mut runner, "");
+    runner.send_event(PlatformEvent::Keyboard {
+        name: KeyboardEventName::KeyDown,
+        key: Key::Named(NamedKey::Control),
+        code: Code::ControlLeft,
+        modifiers: Modifiers::CONTROL,
+    });
+    runner.sync_and_update();
+    press_with_control(&mut runner, "'");
+
+    assert_eq!(characters(&runner), "");
+}
+
 // 日本語入力の変換をやめた後に、キーで打った文字は、確定した文字ではないので、次の文字と同じまとまりになる。
 #[test]
 fn character_typed_after_a_cancelled_composition_does_not_end_a_chunk() {
