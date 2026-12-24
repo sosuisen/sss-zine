@@ -46,6 +46,7 @@ impl TextField {
 impl Component for TextField {
     fn render(&self) -> impl IntoElement {
         let last_at = use_state(|| None::<CursorPoint>);
+        let composition = use_state(|| Composition::None);
         let shown = self.input.render().into_element();
         let Element::Element {
             key,
@@ -62,18 +63,59 @@ impl Component for TextField {
         {
             let (input, own_undo) = (on_key_down.clone(), self.own_undo);
             *on_key_down = EventHandler::new(move |event: Event<KeyboardEventData>| {
-                if own_undo || history_letter(&event).is_none() {
+                if is_commit(&event, composition) {
+                    input.call(event.map(|data| KeyboardEventData {
+                        modifiers: Modifiers::empty(),
+                        ..data
+                    }));
+                } else if own_undo || history_letter(&event).is_none() {
                     input.call(event.map(input_key));
                 }
             });
         }
         ignore_still_moves(&mut root, last_at);
+        follow_composition(&mut root, composition);
         Element::Element {
             key,
             element: Rc::new(root),
             elements,
         }
     }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Composition {
+    None,
+    Active,
+    Ended,
+}
+
+fn follow_composition(root: &mut RectElement, mut composition: State<Composition>) {
+    if let Some(EventHandlerType::ImePreedit(on_preedit)) =
+        root.event_handlers.get_mut(&EventName::ImePreedit)
+    {
+        let input = on_preedit.clone();
+        *on_preedit = EventHandler::new(move |event: Event<ImePreeditEventData>| {
+            let next = if !event.text.is_empty() {
+                Composition::Active
+            } else if *composition.peek() == Composition::Active {
+                Composition::Ended
+            } else {
+                Composition::None
+            };
+            composition.set(next);
+            input.call(event);
+        });
+    }
+}
+
+fn is_commit(event: &KeyboardEventData, mut composition: State<Composition>) -> bool {
+    let current = *composition.peek();
+    if !matches!(event.key, Key::Character(_)) || current == Composition::Active {
+        return false;
+    }
+    composition.set(Composition::None);
+    current == Composition::Ended && event.code == Code::Unidentified
 }
 
 fn ignore_still_moves(root: &mut RectElement, mut last_at: State<Option<CursorPoint>>) {
