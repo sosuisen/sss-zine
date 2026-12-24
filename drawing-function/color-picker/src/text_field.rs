@@ -11,6 +11,9 @@ use crate::keys::{editor_key, history_letter};
 /// The letters of the shortcuts work in uppercase too. Z with Shift and the shortcut key
 /// redoes. A caller that has an undo of its own turns the undo of the field off with
 /// [`TextField::own_undo`].
+///
+/// A pointer move to the point where the pointer already is does not reach the `Input`, so a click
+/// leaves a caret and never an empty selection.
 #[derive(PartialEq)]
 pub struct TextField {
     input: Input,
@@ -42,7 +45,7 @@ impl TextField {
 
 impl Component for TextField {
     fn render(&self) -> impl IntoElement {
-        let pointer = use_state(|| None::<CursorPoint>);
+        let last_at = use_state(|| None::<CursorPoint>);
         let shown = self.input.render().into_element();
         let Element::Element {
             key,
@@ -64,7 +67,7 @@ impl Component for TextField {
                 }
             });
         }
-        ignore_still_moves(&mut root, pointer);
+        ignore_still_moves(&mut root, last_at);
         Element::Element {
             key,
             element: Rc::new(root),
@@ -73,24 +76,15 @@ impl Component for TextField {
     }
 }
 
-fn ignore_still_moves(root: &mut RectElement, mut pointer: State<Option<CursorPoint>>) {
-    if let Some(EventHandlerType::Pointer(on_down)) =
-        root.event_handlers.get_mut(&EventName::PointerDown)
-    {
-        let input = on_down.clone();
-        *on_down = EventHandler::new(move |event: Event<PointerEventData>| {
-            pointer.set(Some(event.global_location()));
-            input.call(event);
-        });
-    }
+fn ignore_still_moves(root: &mut RectElement, mut last_at: State<Option<CursorPoint>>) {
     if let Some(EventHandlerType::Pointer(on_move)) =
         root.event_handlers.get_mut(&EventName::GlobalPointerMove)
     {
         let input = on_move.clone();
         *on_move = EventHandler::new(move |event: Event<PointerEventData>| {
             let at = Some(event.global_location());
-            if *pointer.peek() != at {
-                pointer.set(at);
+            if *last_at.peek() != at {
+                last_at.set(at);
                 input.call(event);
             }
         });
