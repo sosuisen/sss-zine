@@ -1,7 +1,8 @@
 use std::{cell::Cell, rc::Rc};
 
 use color_picker::{
-    ColorHistory, ColorPanel, CursorPicture, EyedropperCursor, eyedropper_cursor_picture,
+    ColorHistory, ColorPanel, CursorPicture, CursorUnit, EyedropperCursor,
+    eyedropper_cursor_picture,
 };
 use freya::prelude::*;
 use freya_testing::prelude::*;
@@ -103,10 +104,10 @@ fn pixel(picture: &CursorPicture, side: u16, (x, y): (u16, u16)) -> [u8; 4] {
     picture.pixels[start..start + 4].try_into().unwrap()
 }
 
-// スポイトのカーソルの絵は、一辺の長さの正方形で、指す点は、左下の先端の黒い画素である。その左下は透明である。表示の倍率が変わっても同じである。
+// スポイトのカーソルの絵は、一辺の長さの正方形で、指す点は、左下の先端の黒い画素である。その左下は透明である。macOSの一辺16でも、表示の倍率が変わっても同じである。
 #[test]
 fn hot_spot_of_the_eyedropper_cursor_is_the_black_tip_at_the_lower_left() {
-    for side in [32, 40, 48, 64, 96] {
+    for side in [16, 32, 40, 48, 64, 96] {
         let picture = eyedropper_cursor_picture(side);
         let (x, y) = picture.hot_spot;
 
@@ -114,7 +115,7 @@ fn hot_spot_of_the_eyedropper_cursor_is_the_black_tip_at_the_lower_left() {
         let [red, green, blue, alpha] = pixel(&picture, side, (x, y));
         assert!(red < 128 && green < 128 && blue < 128, "side {side}");
         assert_eq!(alpha, 255, "side {side}");
-        let gap = side / 10;
+        let gap = (side / 10).max(2);
         assert_eq!(pixel(&picture, side, (x - gap, y + gap))[3], 0);
         assert!(x < side / 4 && y > side * 3 / 4, "side {side}");
     }
@@ -142,16 +143,32 @@ fn eyedropper_cursor_has_a_white_edge_around_its_black_shape() {
     }
 }
 
-// スポイトのカーソルの絵の一辺は、表示の倍率が1なら32pxである。倍率が上がると、WindowsとLinuxでは同じ割合で大きくなり、macOSでは変わらない。
+// 窓がカーソルの絵の一辺を画素で数えるとき（WindowsとLinux）は、一辺は表示の倍率が1なら32で、倍率と同じ割合で大きくなる。
 #[test]
-fn side_of_a_cursor_follows_the_scale_of_the_display_except_on_macos() {
+fn side_of_a_cursor_counted_in_pixels_follows_the_scale_of_the_display() {
+    let side_in_pixels = |scale_factor| CursorPicture::side_at(scale_factor, CursorUnit::Pixel);
+
+    assert_eq!([1., 1.25, 2.].map(side_in_pixels), [32, 40, 64]);
+}
+
+// 窓がカーソルの絵の一辺をポイントで数えるとき（macOS）は、一辺は表示の倍率によらず16である。
+#[test]
+fn side_of_a_cursor_counted_in_points_is_16_at_every_scale() {
+    let side_in_points = |scale_factor| CursorPicture::side_at(scale_factor, CursorUnit::Point);
+
+    assert_eq!([1., 1.25, 2.].map(side_in_points), [16, 16, 16]);
+}
+
+// 窓がカーソルの絵の一辺を数える単位は、macOSではポイント、WindowsとLinuxでは画素である。
+#[test]
+fn window_takes_the_side_of_a_cursor_in_points_only_on_macos() {
     let expected = if cfg!(target_os = "macos") {
-        [32, 32, 32]
+        CursorUnit::Point
     } else {
-        [32, 40, 64]
+        CursorUnit::Pixel
     };
 
-    assert_eq!([1., 1.25, 2.].map(CursorPicture::side_at), expected);
+    assert_eq!(CursorUnit::of_os(), expected);
 }
 
 // スポイトを使えないホストでは、スポイトのボタンの上で、カーソルは元の形である。

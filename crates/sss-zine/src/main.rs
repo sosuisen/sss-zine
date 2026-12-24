@@ -17,7 +17,7 @@ mod mac_menu;
 
 use std::path::PathBuf;
 
-use color_picker::{CursorPicture, EyedropperCursor, WindowCursor};
+use color_picker::{EyedropperCursor, WindowCursor};
 use freya::{
     engine::prelude::FontMgr,
     prelude::*,
@@ -93,10 +93,7 @@ fn with_size(
 }
 
 fn rotate_cursor() -> RotateCursor {
-    let cursor = WindowCursor::new(|side| CursorPicture {
-        pixels: sss_zine_render::rotate_cursor_pixels(side),
-        hot_spot: (side / 2, side / 2),
-    });
+    let cursor = WindowCursor::new(sss_zine::rotate_cursor_picture);
     RotateCursor::new(move || cursor.show())
 }
 
