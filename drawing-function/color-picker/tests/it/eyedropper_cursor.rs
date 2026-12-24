@@ -1,7 +1,8 @@
 use std::{cell::Cell, rc::Rc};
 
 use color_picker::{
-    ColorHistory, ColorPanel, CursorPicture, EyedropperCursor, eyedropper_cursor_picture,
+    ColorHistory, ColorPanel, CursorPicture, CursorUnit, EyedropperCursor,
+    eyedropper_cursor_picture,
 };
 use freya::prelude::*;
 use freya_testing::prelude::*;
@@ -152,6 +153,14 @@ fn side_of_a_cursor_follows_the_scale_of_the_display_except_on_macos() {
     };
 
     assert_eq!([1., 1.25, 2.].map(CursorPicture::side_at), expected);
+}
+
+// 窓がカーソルの絵の一辺をポイントで数えるとき（macOS）は、一辺は表示の倍率によらず16である。
+#[test]
+fn side_of_a_cursor_counted_in_points_is_16_at_every_scale() {
+    let side_in_points = |scale_factor| CursorPicture::side_at(scale_factor, CursorUnit::Point);
+
+    assert_eq!([1., 1.25, 2.].map(side_in_points), [16, 16, 16]);
 }
 
 // スポイトを使えないホストでは、スポイトのボタンの上で、カーソルは元の形である。
