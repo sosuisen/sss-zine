@@ -1,5 +1,5 @@
 //! What sss-zine decides around its window: the file to open, the size of the window, the
-//! area that the IME keeps clear, and the picture of the rotate cursor.
+//! area that the IME keeps clear, the fields without the IME, and the picture of the rotate cursor.
 
 use std::{
     ffi::OsString,
@@ -7,8 +7,14 @@ use std::{
 };
 
 use color_picker::CursorPicture;
-use freya::winit::dpi::{PhysicalPosition, PhysicalSize};
-use freya_core::integration::{AccessibilityId, Tree};
+use freya::{
+    prelude::AccessibilityRole,
+    winit::dpi::{PhysicalPosition, PhysicalSize},
+};
+use freya_core::{
+    integration::{AccessibilityId, Tree},
+    node_id::NodeId,
+};
 use sss_zine_core::WindowSize;
 
 const PROCESS_SERIAL_NUMBER: &[u8] = b"-psn_";
@@ -63,11 +69,7 @@ pub fn ime_cursor_area(
     tree: &Tree,
     focused: AccessibilityId,
 ) -> Option<(PhysicalPosition<f32>, PhysicalSize<f32>)> {
-    let (node_id, _) = tree
-        .accessibility_state
-        .iter()
-        .find(|(_, state)| state.a11y_id == focused)?;
-    let area = tree.layout.get(node_id)?.visible_area();
+    let area = tree.layout.get(&node_of(tree, focused)?)?.visible_area();
     Some((
         PhysicalPosition::new(area.min_x(), area.min_y()),
         PhysicalSize::new(area.width(), area.height()),
@@ -77,8 +79,19 @@ pub fn ime_cursor_area(
 /// Returns whether the IME is off while the `focused` element of the `tree` has the focus.
 ///
 /// It is off in a field of one line. These fields take only numbers and color codes.
-pub fn is_ime_refused(_tree: &Tree, _focused: AccessibilityId) -> bool {
-    false
+pub fn is_ime_refused(tree: &Tree, focused: AccessibilityId) -> bool {
+    node_of(tree, focused)
+        .and_then(|node| tree.elements.get(&node))
+        .is_some_and(|element| {
+            element.accessibility().builder.role() == AccessibilityRole::TextInput
+        })
+}
+
+fn node_of(tree: &Tree, focused: AccessibilityId) -> Option<NodeId> {
+    tree.accessibility_state
+        .iter()
+        .find(|(_, state)| state.a11y_id == focused)
+        .map(|(node, _)| *node)
 }
 
 /// Returns the picture of the rotate cursor, `side` pixels square, which points at its middle.

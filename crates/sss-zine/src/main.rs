@@ -9,6 +9,7 @@
 //! and the eyedropper cursor, pictures of its own, through the window.
 //! It puts the title of the model in the title bar of the window.
 //! It tells the IME the place of the focus in physical pixels.
+//! It turns the IME off in the fields of one line.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -52,7 +53,7 @@ fn main() {
     let (config, menu_bar, _menu) = with_menu_bar(LaunchConfig::new(), store.model().language());
     let quit_bar = menu_bar.clone();
     launch(
-        config.with_plugin(ImeCursorArea).with_window(
+        config.with_plugin(ImeOfFocus).with_window(
             WindowConfig::new(move || {
                 sss_zine_ui::root(
                     store.clone(),
@@ -122,22 +123,27 @@ fn window_title() -> WindowTitle {
     WindowTitle::new(|title| Platform::get().set_window_title(Platform::window_id(), title))
 }
 
-struct ImeCursorArea;
+struct ImeOfFocus;
 
-impl FreyaPlugin for ImeCursorArea {
+impl FreyaPlugin for ImeOfFocus {
     fn plugin_id(&self) -> &'static str {
-        "sss-zine-ime-cursor-area"
+        "sss-zine-ime-of-focus"
     }
 
     fn on_event(&mut self, event: &mut PluginEvent, _handle: PluginHandle) {
         let PluginEvent::AfterAccessibility { window, tree, .. } = event else {
             return;
         };
-        let area = Platform::get()
+        let Some(focused) = Platform::get()
             .try_window(window.id())
             .and_then(|platform| platform.focused_accessibility_id.try_peek().map(|id| *id))
-            .and_then(|focused| sss_zine::ime_cursor_area(tree, focused));
-        if let Some((position, size)) = area {
+        else {
+            return;
+        };
+        if sss_zine::is_ime_refused(tree, focused) {
+            window.set_ime_allowed(false);
+        }
+        if let Some((position, size)) = sss_zine::ime_cursor_area(tree, focused) {
             window.set_ime_cursor_area(position, size);
         }
     }
