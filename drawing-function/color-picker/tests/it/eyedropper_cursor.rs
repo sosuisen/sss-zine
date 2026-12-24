@@ -159,6 +159,18 @@ fn side_of_a_cursor_counted_in_points_is_16_at_every_scale() {
     assert_eq!([1., 1.25, 2.].map(side_in_points), [16, 16, 16]);
 }
 
+// 窓がカーソルの絵の一辺を数える単位は、macOSではポイント、WindowsとLinuxでは画素である。
+#[test]
+fn window_takes_the_side_of_a_cursor_in_points_only_on_macos() {
+    let expected = if cfg!(target_os = "macos") {
+        CursorUnit::Point
+    } else {
+        CursorUnit::Pixel
+    };
+
+    assert_eq!(CursorUnit::of_os(), expected);
+}
+
 // スポイトを使えないホストでは、スポイトのボタンの上で、カーソルは元の形である。
 #[test]
 fn disabled_eyedropper_button_does_not_show_the_hand() {
