@@ -7,7 +7,7 @@ use tempfile::TempDir;
 
 use super::accessibility::duplicate_children;
 use super::deselecting::button;
-use super::format_dialog::close_dialog;
+use super::format_dialog::press_deselect;
 use super::saving::{FakeDialog, press_save, show};
 use super::sheet_view::{
     Area, area_of, assert_near, cancelled_dialogs, label_area, start_new_sheet,
@@ -369,15 +369,15 @@ fn disabled_deselect_icon_is_dimmer_than_the_enabled_one() {
     assert!(disabled + 60 < enabled, "{disabled} {enabled}");
 }
 
-// ダイアログが出ている間の「オプション」のアイコンは、「×」で閉じたあとより暗く描かれる。
+// 何も選択していない間の「オプション」のアイコンは、テキストオブジェクトを選択している間より暗く描かれる。
 #[test]
 fn disabled_options_icon_is_dimmer_than_the_enabled_one() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir);
-    let disabled = lightest(&mut runner, "オプション", false);
-
-    close_dialog(&mut runner);
     let enabled = lightest(&mut runner, "オプション", true);
+
+    press_deselect(&mut runner);
+    let disabled = lightest(&mut runner, "オプション", false);
 
     assert!(enabled > 195, "{enabled}");
     assert!(disabled + 60 < enabled, "{disabled} {enabled}");

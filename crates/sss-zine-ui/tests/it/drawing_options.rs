@@ -248,21 +248,37 @@ fn top_options_button_does_nothing_while_the_drawing_is_not_selected() {
     assert!(options_dialog(&runner).is_none());
 }
 
-// 「描画オプション」のダイアログが出ている間は、いちばん上の「オプション」は、押せない形である。「×」で閉じると押せる形になり、押すと、ダイアログがまた出て、押せない形に戻る。選択は、そのままである。
+// 「描画オプション」のダイアログが出ている間に、いちばん上の「オプション」を押すと、ダイアログは閉じる。もう一度押すと、また出る。その間、「オプション」は押せる形のままで、選択は、そのままである。
 #[test]
-fn top_options_button_shows_the_closed_drawing_dialog_again() {
+fn top_options_button_closes_and_shows_the_drawing_dialog_at_each_press() {
     let dir = TempDir::new().unwrap();
     let mut runner = with_drawing(&dir);
-    assert!(!top_options(&runner).is_enabled);
-    close_dialog(&mut runner);
-    assert!(options_dialog(&runner).is_none());
     assert!(top_options(&runner).is_enabled);
 
+    press_top_options(&mut runner);
+    assert!(options_dialog(&runner).is_none());
+    assert!(top_options(&runner).is_enabled);
     press_top_options(&mut runner);
 
     assert!(items(&runner)[0].is_selected);
     assert!(options_dialog(&runner).is_some());
-    assert!(!top_options(&runner).is_enabled);
+    assert!(top_options(&runner).is_enabled);
+}
+
+// いちばん上の「オプション」で閉じたダイアログは、「×」で閉じたときと同じく、ほかのオブジェクトを選択しても、出ない。テキストオブジェクトを足して「文字の書式」のダイアログを閉じてから、描画オブジェクトを選択する。上の項目が、後から足したテキストオブジェクトである。
+#[test]
+fn dialog_closed_by_the_top_options_button_stays_closed_when_another_object_is_selected() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_drawing(&dir);
+    press_add_text(&mut runner);
+    assert!(is_dialog_shown(&runner));
+    press_top_options(&mut runner);
+    assert!(!is_dialog_shown(&runner));
+
+    click_item(&mut runner, 1);
+
+    assert!(items(&runner)[1].is_selected);
+    assert!(options_dialog(&runner).is_none());
 }
 
 // タイトルバーをドラッグして動かした「描画オプション」のダイアログを「×」で閉じ、いちばん上の「オプション」で出し直すと、動かした場所に出る。
