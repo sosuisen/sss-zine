@@ -88,8 +88,6 @@ impl Component for SheetView {
             (text_tools, panel),
             is_dialog_shown,
         );
-        let selected = store.read().model().selected_object().map(Object::id);
-        self.options.use_open_at_each_selection(selected);
 
         let store_ref = store.read();
         let model = store_ref.model();

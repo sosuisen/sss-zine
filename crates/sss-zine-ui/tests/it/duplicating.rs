@@ -5,6 +5,7 @@ use freya_testing::prelude::*;
 use super::deselecting::button;
 use super::drawing_options::{options_dialog, with_drawing};
 use super::drawing_resizing::show_drawing_of_a_missing_plugin;
+use super::format_dialog::close_dialog;
 use super::object_opacity::{BACK, Color, Kind, LOWER, UPPER, file_with_look, opened};
 use super::saving::FakeDialog;
 use super::selection::{click_item, frame_areas};
@@ -13,6 +14,7 @@ use super::text::{click, items};
 use super::typing::{shown_texts, type_characters};
 
 const DUPLICATE: &str = "複製";
+const OPTIONS: &str = "オプション";
 const MISSING: &str = "プラグインが見つかりません";
 const OFFSET: f32 = 16.;
 
@@ -150,6 +152,21 @@ fn duplicate_of_a_drawing_is_selected_with_its_options() {
     assert_eq!(selected, [true, false]);
     assert_moved_by(frame_areas(&runner)[0], original, OFFSET * scale(&runner));
     assert!(options_dialog(&runner).is_some());
+}
+
+// 「描画オプション」のダイアログを「×」で閉じてから描画オブジェクトを複製すると、複製が選択されるが、ダイアログは出ない。いちばん上の「オプション」は、押せる形である。
+#[test]
+fn duplicating_a_drawing_keeps_the_closed_options_dialog_closed() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_drawing(&dir);
+    close_dialog(&mut runner);
+
+    press_duplicate(&mut runner);
+
+    let selected: Vec<bool> = items(&runner).iter().map(|item| item.is_selected).collect();
+    assert_eq!(selected, [true, false]);
+    assert!(options_dialog(&runner).is_none());
+    assert!(button(&runner, OPTIONS).is_enabled);
 }
 
 // プラグインが見つからない描画オブジェクトも、複製できる。複製が選択され、パネルは、プラグインが見つからないことを示す。

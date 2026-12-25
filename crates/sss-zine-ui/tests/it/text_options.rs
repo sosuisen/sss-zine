@@ -44,9 +44,9 @@ fn dialog_is_not_shown_while_an_image_is_selected() {
     assert!(!is_dialog_shown(&runner));
 }
 
-// 閉じたダイアログは、別のテキストオブジェクトを選択すると、また出る。上の項目が、後から足したテキストオブジェクトである。
+// 「×」で閉じたダイアログは、別のテキストオブジェクトを選択しても、出ない。上の項目が、後から足したテキストオブジェクトである。
 #[test]
-fn closed_dialog_is_shown_again_when_another_text_object_is_selected() {
+fn closed_dialog_stays_closed_when_another_text_object_is_selected() {
     let dir = TempDir::new().unwrap();
     let mut runner = show(&dir, &FakeDialog::default());
     add_sample_text(&mut runner);
@@ -56,12 +56,14 @@ fn closed_dialog_is_shown_again_when_another_text_object_is_selected() {
 
     click_item(&mut runner, 1);
 
-    assert!(is_dialog_shown(&runner));
+    let selected: Vec<bool> = items(&runner).iter().map(|item| item.is_selected).collect();
+    assert_eq!(selected, [false, true]);
+    assert!(!is_dialog_shown(&runner));
 }
 
-// 閉じたダイアログは、同じテキストオブジェクトを選択したまま文字を打っても、出ない。選択を外して、同じテキストオブジェクトを選び直すと、また出る。
+// 「×」で閉じたダイアログは、同じテキストオブジェクトを選択したまま文字を打っても、出ない。選択を外して、同じテキストオブジェクトを選び直しても、出ない。いちばん上の「オプション」を押すと、出る。
 #[test]
-fn closed_dialog_stays_closed_until_the_text_object_is_selected_again() {
+fn closed_dialog_stays_closed_until_the_top_options_button_is_pressed() {
     let dir = TempDir::new().unwrap();
     let mut runner = show(&dir, &FakeDialog::default());
     add_sample_text(&mut runner);
@@ -72,8 +74,43 @@ fn closed_dialog_stays_closed_until_the_text_object_is_selected_again() {
     assert!(!is_dialog_shown(&runner));
     press_deselect(&mut runner);
     click_item(&mut runner, 0);
+    assert!(!is_dialog_shown(&runner));
+    press_top_options(&mut runner);
 
     assert!(is_dialog_shown(&runner));
+}
+
+// 「×」で閉じたあとにテキストオブジェクトを足しても、ダイアログは出ない。足したテキストオブジェクトが選択され、いちばん上の「オプション」は、押せる形である。
+#[test]
+fn closed_dialog_stays_closed_when_a_text_object_is_added() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+    add_sample_text(&mut runner);
+    close_dialog(&mut runner);
+
+    add_sample_text(&mut runner);
+
+    let selected: Vec<bool> = items(&runner).iter().map(|item| item.is_selected).collect();
+    assert_eq!(selected, [true, false]);
+    assert!(!is_dialog_shown(&runner));
+    assert!(top_options(&runner).is_enabled);
+}
+
+// いちばん上の「オプション」で出し直したダイアログは、別のテキストオブジェクトを選択しても、出たままである。上の項目が、後から足したテキストオブジェクトである。
+#[test]
+fn dialog_shown_again_by_the_top_options_button_stays_shown_when_another_text_object_is_selected() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+    add_sample_text(&mut runner);
+    add_sample_text(&mut runner);
+    close_dialog(&mut runner);
+    press_top_options(&mut runner);
+
+    click_item(&mut runner, 1);
+
+    assert!(items(&runner)[1].is_selected);
+    assert!(is_dialog_shown(&runner));
+    assert!(!top_options(&runner).is_enabled);
 }
 
 fn icon_area(runner: &TestingRunner, name: &str) -> Option<Area> {
@@ -196,9 +233,9 @@ fn top_options_button_is_disabled_while_the_format_dialog_is_shown() {
     assert!(!top_options(&runner).is_enabled);
 }
 
-// 「×」で閉じたあとに別のテキストオブジェクトを選択すると、ダイアログが自動で出て、いちばん上の「オプション」は、押せない形になる。上の項目が、後から足したテキストオブジェクトである。
+// 「×」で閉じたあとに別のテキストオブジェクトを選択すると、いちばん上の「オプション」は、押せる形のままである。押すと、選択したテキストオブジェクトのダイアログが出る。上の項目が、後から足したテキストオブジェクトである。
 #[test]
-fn selecting_another_text_object_shows_the_dialog_and_disables_the_top_options_button() {
+fn top_options_button_stays_enabled_when_another_text_object_is_selected() {
     let dir = TempDir::new().unwrap();
     let mut runner = show(&dir, &FakeDialog::default());
     add_sample_text(&mut runner);
@@ -207,6 +244,8 @@ fn selecting_another_text_object_shows_the_dialog_and_disables_the_top_options_b
     assert!(top_options(&runner).is_enabled);
 
     click_item(&mut runner, 1);
+    assert!(top_options(&runner).is_enabled);
+    press_top_options(&mut runner);
 
     let selected: Vec<bool> = items(&runner).iter().map(|item| item.is_selected).collect();
     assert_eq!(selected, [false, true]);
