@@ -148,6 +148,22 @@ fn replacing_a_selected_range_with_a_commit_is_a_chunk() {
     check_undos(&mut runner, vec!["", "abc", "日本", "日本d"]);
 }
 
+// 選んだ範囲を、Enterで改行に置き換えると、取り消しの1回で、選ぶ前の文字に戻る。やり直すと、置き換えた改行に進む。
+#[test]
+fn replacing_a_selected_range_with_a_new_line_is_a_chunk() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_empty_text(&dir);
+    type_each(&mut runner, "abc");
+    keyboard::press_with_modifiers(
+        &mut runner,
+        Key::Named(NamedKey::ArrowLeft),
+        Modifiers::SHIFT,
+    );
+    press(&mut runner, NamedKey::Enter);
+
+    check_undos(&mut runner, vec!["", "abc", "ab\n"]);
+}
+
 // 選んだ範囲の上で始めた変換をやめると、選んだ範囲は消えたままである。取り消すと、元の文字に戻る。
 #[test]
 fn cancelled_composition_over_a_selected_range_leaves_it_removed_until_undo() {
