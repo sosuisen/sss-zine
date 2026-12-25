@@ -674,9 +674,11 @@ fn drag_the_thumb_of_the_dialog_down(runner: &mut TestingRunner) {
 fn arrow_key_does_not_scroll_the_dialog() {
     let dir = TempDir::new().unwrap();
     let mut runner = with_drawing_in(&dir, SHORT);
-    drag_the_thumb_of_the_dialog_down(&mut runner);
     let last = LABELS[LABELS.len() - 1];
+    let start = group_area(&runner, last).unwrap();
+    drag_the_thumb_of_the_dialog_down(&mut runner);
     let field = group_area(&runner, last).unwrap();
+    assert!(field.top < start.top, "{field:?} {start:?}");
     let frame = frame_areas(&runner)[0];
 
     send_key(&mut runner, NamedKey::ArrowUp, Modifiers::empty());
