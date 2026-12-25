@@ -873,6 +873,36 @@ fn bottom_item_of_a_long_choice_is_chosen_after_scrolling_the_list() {
     assert_eq!(selected_rows(&runner), ["UNKNOWN-INVALID"]);
 }
 
+// 6行より長いchoiceの一覧のスクロールバーのつまみをドラッグして離したあとに上矢印キーを押しても、一覧はスクロールしない。選択されている描画オブジェクトは1px上に動く。
+#[test]
+fn arrow_key_does_not_scroll_a_long_choice() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_drawing(&dir);
+    let list = group_area(&runner, LABELS[0]).unwrap();
+    let first = rows(&runner)[0].area;
+    let thumb = (
+        f64::from(list.right() - SCROLLBAR_WIDTH / 2.),
+        f64::from(first.top + 6.),
+    );
+    runner.move_cursor(thumb);
+    runner.sync_and_update();
+    runner.press_cursor(thumb);
+    runner.sync_and_update();
+    runner.move_cursor((thumb.0, thumb.1 + 40.));
+    runner.sync_and_update();
+    runner.release_cursor((thumb.0, thumb.1 + 40.));
+    settle(&mut runner);
+    let tops = row_tops(&runner, LABELS[0]);
+    assert!(tops[0] < first.top, "{tops:?} {first:?}");
+    let frame = frame_areas(&runner)[0];
+
+    send_key(&mut runner, NamedKey::ArrowUp, Modifiers::empty());
+
+    assert_eq!(row_tops(&runner, LABELS[0]), tops);
+    let moved = frame_areas(&runner)[0];
+    assert_eq!((moved.left, moved.top), (frame.left, frame.top - 1.));
+}
+
 const SHORT_CHOICES: &[u8] =
     include_bytes!("../../../../drawing-function/drawing-function-host/tests/plugins/short.wasm");
 const COMMON_AND_ODD_DISPLAY_SCALES: [f32; 11] =
