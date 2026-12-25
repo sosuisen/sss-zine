@@ -23,6 +23,7 @@ mod fit_scale;
 mod flipping;
 mod font_family;
 mod font_size;
+mod format_reset;
 mod frame_values;
 mod image_formats;
 mod image_resizing;
