@@ -1,4 +1,4 @@
-use sss_zine_core::{Arrow, Event, Model};
+use sss_zine_core::{Arrow, Event, Model, SelectedEvent};
 use sss_zine_document::Object;
 
 use super::drawing::{add_drawing, drawing, model_with_functions};
@@ -130,7 +130,7 @@ fn arrow_key_moves_the_selected_text_without_the_caret() {
     assert_eq!(selected_place(&model), (x, y - 1.));
 }
 
-// キャレットの出ているテキストは、矢印キーで動かない。保存していない変更にも、取り消しの段にもならない。
+// キャレットの出ているテキストは、矢印キーで動かない。保存していない変更にも、取り消しの段にもならない。取り消すと、テキストを足す前に戻る。
 #[test]
 fn arrow_key_leaves_the_text_with_the_caret() {
     let mut model = model_with_sheet();
@@ -144,6 +144,8 @@ fn arrow_key_leaves_the_text_with_the_caret() {
 
     assert_eq!(selected_place(&model), place);
     assert!(!model.has_unsaved_changes());
+    undo(&mut model);
+    assert!(model.sheet().unwrap().objects().is_empty());
 }
 
 // 何も選択されていないときの矢印キーは、何もしない。保存の失敗の表示も消えない。台紙が作られる前でも、何も起きない。
@@ -204,7 +206,7 @@ fn arrow_key_and_drag_are_steps_of_their_own() {
     model
         .selected_mut()
         .unwrap()
-        .handle(sss_zine_core::SelectedEvent::Dragged { x: 50., y: 60. });
+        .handle(SelectedEvent::Dragged { x: 50., y: 60. });
 
     press(&mut model, Arrow::Right);
 
@@ -212,4 +214,56 @@ fn arrow_key_and_drag_are_steps_of_their_own() {
     assert_eq!(selected_place(&model), (50., 60.));
     undo(&mut model);
     assert_eq!(selected_place(&model), before);
+}
+
+// 目のボタンで非表示にしたオブジェクトも、選択されていれば、矢印キーで動く。
+#[test]
+fn arrow_key_moves_a_hidden_object() {
+    let (mut model, ids) = model_with_images(1);
+    model.handle(Event::VisibilityChanged {
+        id: ids[0],
+        visible: false,
+    });
+    let (x, y) = selected_place(&model);
+
+    press(&mut model, Arrow::Right);
+
+    assert_eq!(selected_place(&model), (x + 1., y));
+}
+
+// 矢印キーが離されると、矢印キーでの移動の続きは切れる。離してからもう一度押すと、2回の取り消しになる。
+#[test]
+fn released_arrow_key_cuts_a_run_of_arrow_keys() {
+    let (mut model, _) = model_with_images(1);
+    let before = selected_place(&model);
+
+    press(&mut model, Arrow::Right);
+    assert_eq!(model.handle(Event::ArrowReleased), []);
+    press(&mut model, Arrow::Right);
+
+    undo(&mut model);
+    assert_eq!(selected_place(&model), (before.0 + 1., before.1));
+    undo(&mut model);
+    assert_eq!(selected_place(&model), before);
+}
+
+// 矢印キーが離されても、ほかの種類の続きは切れない。ドラッグの途中で矢印キーが離されても、ドラッグの全体が取り消しの1回である。台紙が作られる前でも、何も起きない。
+#[test]
+fn released_arrow_key_does_not_cut_a_run_of_another_kind() {
+    let (mut model, _) = model_with_images(1);
+    let before = selected_place(&model);
+    let drag = |model: &mut Model, x: f32| {
+        model
+            .selected_mut()
+            .unwrap()
+            .handle(SelectedEvent::Dragged { x, y: 60. });
+    };
+
+    drag(&mut model, 50.);
+    model.handle(Event::ArrowReleased);
+    drag(&mut model, 70.);
+    undo(&mut model);
+
+    assert_eq!(selected_place(&model), before);
+    assert_eq!(Model::new(None).handle(Event::ArrowReleased), []);
 }
