@@ -53,3 +53,14 @@ fn file_with_a_broken_drawing_is_refused() {
         );
     }
 }
+
+// プラグインの場所にフォルダーのパスがあるファイルを読むと、描画オブジェクトは、ファイル名だけを持つ。今までのファイルには、フォルダーのパスも書かれている。
+#[test]
+fn folders_of_the_plugin_in_a_file_are_dropped() {
+    let file = drawing_manifest(drawing_entry_with("plugin", json!("shapes/new/star.wasm")));
+
+    let sheet = read_zine(&file, MAX_SAVE_FILE_SIZE).unwrap();
+
+    let drawing = sheet.objects()[0].as_drawing().unwrap();
+    assert_eq!(drawing.plugin(), "star.wasm");
+}
