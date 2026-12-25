@@ -211,3 +211,19 @@ fn held_arrow_key_is_one_undo_step_and_a_release_starts_another() {
     undo(&mut runner);
     assert_eq!(place(frame(&runner)), place(before));
 }
+
+// 矢印キーのほかのキーを離しても、矢印キーでの移動の続きは切れない。Shiftを押しながら矢印キーを2回押し、その間にShiftを離しても、取り消しの1回で元に戻る。
+#[test]
+fn release_of_another_key_does_not_cut_the_run_of_arrow_keys() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = image_selected(&dir);
+    let before = frame(&runner);
+
+    send_key(&mut runner, NamedKey::ArrowRight, Modifiers::SHIFT);
+    release(&mut runner, NamedKey::Shift);
+    press(&mut runner, NamedKey::ArrowRight);
+    assert_eq!(place(frame(&runner)), moved(before, (6., 0.)));
+    undo(&mut runner);
+
+    assert_eq!(place(frame(&runner)), place(before));
+}
