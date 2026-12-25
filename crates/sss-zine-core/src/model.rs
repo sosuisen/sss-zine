@@ -1237,7 +1237,8 @@ impl Model {
             i64::from(shown_height),
         );
         let object = ImageObject::new(id, path, frame, image);
-        self.default_save_name = Some(save_name_of(&object.file_name()));
+        self.default_save_name
+            .get_or_insert_with(|| save_name_of(&object.file_name()));
         sheet.objects_mut().push(Object::Image(object));
         self.select(Selection::ImageSelected(id));
         self.artist_acted();
