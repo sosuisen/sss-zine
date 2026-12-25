@@ -178,6 +178,41 @@ fn composing_characters_are_shown_underlined_at_the_caret() {
     assert_eq!(items(&runner)[0].name, "テキスト");
 }
 
+// 文字の範囲を選んでEnterを押すと、選んだ範囲が改行に置き換わる。右から左に選んでも、左から右に選んでも、同じである。続けて打った文字は、改行のすぐ後ろに入る。
+#[test]
+fn enter_over_a_selected_range_replaces_it_with_a_new_line() {
+    for (caret, arrow, code, replaced, typed) in [
+        (
+            NamedKey::End,
+            NamedKey::ArrowLeft,
+            Code::ArrowLeft,
+            "テキ\n",
+            "テキ\nあ",
+        ),
+        (
+            NamedKey::Home,
+            NamedKey::ArrowRight,
+            Code::ArrowRight,
+            "\nスト",
+            "\nあスト",
+        ),
+    ] {
+        let dir = TempDir::new().unwrap();
+        let mut runner = sheet_with_sample_text(&dir);
+        press(&mut runner, caret);
+        press_with_shift(&mut runner, arrow, code);
+        press_with_shift(&mut runner, arrow, code);
+
+        press(&mut runner, NamedKey::Enter);
+
+        let text = &shown_texts(&runner)[0];
+        assert_eq!(text.characters, replaced);
+        assert!(text.highlights.is_empty());
+        type_characters(&mut runner, "あ");
+        assert_eq!(shown_texts(&runner)[0].characters, typed);
+    }
+}
+
 // 文字の範囲を選んで日本語入力を始めると、選んだ範囲が消え、変換中の文字がその位置に出る。確定した文字が、選んだ範囲と置き換わる。右から左に選んでも、左から右に選んでも、同じである。
 #[test]
 fn composing_over_a_selected_range_replaces_it() {
