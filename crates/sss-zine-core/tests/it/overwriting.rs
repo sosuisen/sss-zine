@@ -274,9 +274,9 @@ fn successful_write_over_the_open_file_clears_the_unsaved_changes() {
     assert!(!model.has_unsaved_changes());
 }
 
-// 開いているファイルがないときに「保存」が押されると、モデルは、今までどおり、保存する場所を尋ねるエフェクトを返す。
+// 開いているファイルも、ドロップした画像もないときに「保存」が押されると、モデルは、今までどおり、名前を決めずに、保存する場所を尋ねるエフェクトを返す。
 #[test]
-fn pressing_save_without_a_file_asks_where_to_save() {
+fn pressing_save_without_a_file_or_a_dropped_image_asks_where_to_save() {
     let mut model = model_with_selected_empty_text();
 
     let effects = model.handle(Event::SavePressed);

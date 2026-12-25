@@ -107,7 +107,7 @@ fn export_button_is_not_shown_before_the_sheet_is_made() {
     }
 }
 
-// 「書き出す」を押すと、書き出す場所を尋ねるダイアログが、「無題.png」を既定のファイル名にして出る。押す前は、出ない。押すたびに出る。保存する場所を尋ねるダイアログと、開くファイルを尋ねるダイアログは、出ない。
+// 保存の名前がまだない台紙で「書き出す」を押すと、書き出す場所を尋ねるダイアログが、「無題.png」を既定のファイル名にして出る。押す前は、出ない。押すたびに出る。保存する場所を尋ねるダイアログと、開くファイルを尋ねるダイアログは、出ない。
 #[test]
 fn pressing_export_shows_the_export_dialog_every_time() {
     let dir = TempDir::new().unwrap();

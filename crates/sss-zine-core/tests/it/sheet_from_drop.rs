@@ -407,6 +407,20 @@ fn image_dropped_on_a_sheet_with_a_name_does_not_rename_the_save_file() {
     }
 }
 
+// 保存の既定の名前になった画像の追加を元に戻しても、名前は残る。続けて別の画像をドロップしても、最初の画像の名前のままである。
+#[test]
+fn undoing_the_drop_keeps_the_name_of_the_save_file() {
+    let mut model = model_with_sheet();
+    drop_files(&mut model, &[png("first.png", 30, 20)]);
+    model.handle(Event::UndoPressed { random: 0 });
+    assert_eq!(model.sheet().unwrap().objects().len(), 0);
+    drop_files(&mut model, &[png("second.png", 30, 20)]);
+
+    let effects = model.handle(Event::SavePressed);
+
+    assert_eq!(asked_name(&effects).as_deref(), Some("first.zine"));
+}
+
 // ドロップした画像からできた台紙の後で、保存したファイルを開くと、「別名で保存...」の既定の名前は、開いたファイルの名前である。続けて新しい台紙に置き換えると、画像の名前は戻らず、名前を決めずに保存先を尋ねる。
 #[test]
 fn opened_file_name_takes_the_place_of_the_name_of_the_dropped_image() {

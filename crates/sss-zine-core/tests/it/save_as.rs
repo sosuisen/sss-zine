@@ -14,7 +14,7 @@ pub(super) fn asked_name(effects: &[Effect]) -> Option<String> {
 
 // 開いているファイルも、ドロップした画像もないときに「別名で保存...」を押すと、名前を決めずに保存先を尋ねる。既定の名前は、画面が言語に合わせて作る。
 #[test]
-fn save_as_without_a_file_asks_without_a_name() {
+fn save_as_without_a_file_or_a_dropped_image_asks_without_a_name() {
     let mut model = model_with_selected_empty_text();
 
     let effects = model.handle(Event::SaveAsPressed);

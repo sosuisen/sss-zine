@@ -1230,6 +1230,7 @@ impl Model {
             .as_mut()
             .expect("contract: an image is added only after the sheet is made");
         let (width, height) = (image.width(), image.height());
+
         let center = at
             .filter(|point| sheet.contains(*point))
             .unwrap_or_else(|| sheet.center());

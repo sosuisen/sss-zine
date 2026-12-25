@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use sss_zine_core::{BackgroundImageChoice, Effect, Event, FileEffect, Model};
 
 use super::images::{ImageFile, model_with_sheet, png};
+use super::save_as::asked_name;
 use super::saving::written;
 
 fn drop_on_the_row(model: &mut Model, file: &ImageFile) {
@@ -115,6 +116,19 @@ fn dropping_panics_while_a_choice_is_pending() {
     model.handle(Event::BackgroundImageDropped(vec![PathBuf::from(
         "other.png",
     )]));
+}
+
+// 台紙の行にドロップした画像は、背景画像になっても、保存の既定の名前を変えない。名前を決めずに保存先を尋ねる。
+#[test]
+fn image_dropped_on_the_sheet_row_does_not_name_the_save_file() {
+    let mut model = model_with_sheet();
+    drop_on_the_row(&mut model, &png("sample.png", 30, 20));
+    model.handle(Event::BackgroundImagePlaced(BackgroundImageChoice::Actual));
+    assert_eq!(background_file_name(&model).as_deref(), Some("sample.png"));
+
+    let effects = model.handle(Event::SavePressed);
+
+    assert_eq!(asked_name(&effects), None);
 }
 
 fn model_with_a_failed_choice() -> Model {
