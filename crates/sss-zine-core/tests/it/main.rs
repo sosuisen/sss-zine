@@ -1,6 +1,7 @@
 //! The integration tests of the model.
 
 mod app_settings;
+mod arrow_keys;
 mod background;
 mod background_image;
 mod background_image_drop;
