@@ -327,6 +327,14 @@ stateDiagram-v2
 イベントは、書式のダイアログの2つの欄が、`TextTarget`を使って送る。他の欄と同じで、描いたときのテキストオブジェクトが今も選択されているときだけ送る。モーダルなダイアログが出ているときは、欄は押せない形で描く。選択がないときは、ダイアログを描かない。
 覚えた文字の間隔と行の高さで、新しいテキストオブジェクトが始まる。初めての起動では、0%と「自動」である。覚えた値は、この2つのイベントだけが変える。設定のファイルは、項目ごとに読み、ない項目と読めない項目は、その項目だけが既定の値になる。
 
+「書式をリセットする」のイベントは、次の1つである。
+
+| イベント | 名前 | すること |
+| --- | --- | --- |
+| 書式のダイアログの「書式リセット」を押す | `FormatReset` | テキストオブジェクト全体の文字の色、太字、斜体、揃え、文字の間隔、行の高さ、影を、初めて起動したときの値にする。フォントとフォントサイズは変えない。 |
+
+`BoldChanged`と同じに扱う。初めの値を、次のテキストオブジェクトのために覚え、設定のファイルを書くエフェクト（`WriteSettings`）を返す。テキストオブジェクトが、初めの値をすでに持っているときは、テキストオブジェクトを変えず、保存していない変更にも、描き手の操作にも数えない。
+
 「文字を入力する」のイベントは、次の1つである。
 
 | イベント | 名前 | すること |
@@ -622,7 +630,7 @@ PNGで書き出す操作は、選択の状態も、台紙も変えない。
 | `ImageSelectedEvent::Resized`、`ResizedFreely` | 選択中の画像 | 続く |
 | `ImageSelectedEvent::OriginalSizePressed` | 選択中の画像 | 1回 |
 | `TextSelectedEvent::TextChanged`、`Resized`、`FontSizeChanged`、`ColorChanged`、`LetterSpacingChanged`、`LineHeightChanged`、`ShadowXChanged`、`ShadowYChanged`、`ShadowBlurChanged`、`ShadowColorChanged` | 選択中のテキストオブジェクト | 続く |
-| `TextSelectedEvent::FontFamilyChanged`、`BoldChanged`、`ItalicChanged`、`AlignChanged`、`ShadowChanged` | 選択中のテキストオブジェクト | 1回 |
+| `TextSelectedEvent::FontFamilyChanged`、`BoldChanged`、`ItalicChanged`、`AlignChanged`、`ShadowChanged`、`FormatReset` | 選択中のテキストオブジェクト | 1回 |
 | `DrawingSelectedEvent::Resized`、`ResizedFreely`、`ValueChanged` | 選択中の描画オブジェクト | 続く |
 | `DrawReturned`（`ValueChanged`か`ResizeEnded`が頼んだ`draw`） | 頼んだイベントの対象 | 頼んだイベントの段に入る |
 
