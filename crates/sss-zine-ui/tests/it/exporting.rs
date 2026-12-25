@@ -124,6 +124,19 @@ fn pressing_export_shows_the_export_dialog_every_time() {
     assert_eq!(dialog.open_asked(), 0);
 }
 
+// 保存したあとに「書き出す」を押すと、書き出す場所を尋ねるダイアログの既定のファイル名は、保存したファイルの名前の拡張子を`.png`に替えたものである。
+#[test]
+fn export_dialog_starts_with_the_name_of_the_saved_file_as_png() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::answering(dir.path().join("sample.zine"));
+    let mut runner = show(&dir, &dialog);
+    press_save(&mut runner);
+
+    press_export(&mut runner);
+
+    assert_eq!(dialog.export_asked(), ["sample.png"]);
+}
+
 // 書き出しのダイアログを取り消すと、ファイルは書かれず、画面には、何も表示されない。ダイアログは1回出て、画面は、その取り消しの答えを受け取っている。
 #[test]
 fn cancelled_dialog_exports_nothing() {
