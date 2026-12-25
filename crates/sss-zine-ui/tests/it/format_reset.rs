@@ -1,16 +1,23 @@
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
+use super::delete_key::has_caret;
 use super::format_dialog::{
     BOLD, CENTER, ITALIC, PLAIN, SETTINGS, STYLED, press_choice, show_with_text, shown_format,
 };
-use super::format_spacing::dialog_area;
+use super::format_spacing::{dialog_area, input, replace};
+use super::keyboard;
 use super::language::{in_each_language, tr};
 use super::saving::FakeDialog;
+use super::selection::click_item;
 use super::sheet_size_dialog::group_area;
 use super::sheet_view::{Area, area_of, label_area};
 use super::text::click;
 use super::undo_keys::undo;
+use super::waiting::{click_into_field, focused_role};
+
+const SPACING: &str = "文字の間隔";
+const FONT_SIZE: &str = "フォントサイズ";
 
 struct Reset {
     area: Area,
@@ -90,4 +97,44 @@ fn reset_button_is_disabled_while_the_settings_dialog_is_shown() {
     click(&mut runner, settings.center());
 
     assert!(reset_button(&runner).is_disabled);
+}
+
+// 文字の間隔の欄に打ってから「書式リセット」を押すと、欄は初めの値に戻る。
+#[test]
+fn pressing_the_reset_button_returns_the_letter_spacing_field() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    let first = input(&runner, SPACING).text;
+    replace(&mut runner, SPACING, "12");
+    assert_eq!(input(&runner, SPACING).text, "12");
+
+    press_reset(&mut runner);
+
+    assert_eq!(input(&runner, SPACING).text, first);
+}
+
+// フォントサイズの欄でTabを押すと、フォーカスは「書式リセット」に止まらず、太字の欄へ進む。
+#[test]
+fn tab_from_the_size_field_goes_to_bold() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    let field = input(&runner, FONT_SIZE).area;
+    click_into_field(&mut runner, field.center());
+
+    keyboard::press(&mut runner, Key::Named(NamedKey::Tab));
+
+    assert_eq!(keyboard::focused_name(&mut runner).as_deref(), Some(BOLD));
+}
+
+// カーソルの出ていないテキストオブジェクトで「書式リセット」をマウスで押しても、フォーカスはボタンに残らない。
+#[test]
+fn reset_button_does_not_keep_the_focus_after_a_mouse_press() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    click_item(&mut runner, 0);
+    assert!(!has_caret(&runner));
+
+    press_reset(&mut runner);
+
+    assert_ne!(focused_role(&mut runner), Some(AccessibilityRole::Button));
 }

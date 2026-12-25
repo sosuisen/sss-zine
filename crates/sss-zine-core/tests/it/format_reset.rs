@@ -1,4 +1,4 @@
-use sss_zine_core::{Model, TextSelectedEvent};
+use sss_zine_core::{Event, Model, TextSelectedEvent};
 use sss_zine_document::{
     FontSize, LetterSpacing, LineHeight, RgbColor, ShadowBlur, ShadowOffset, TextAlign, TextObject,
     TextShadow,
@@ -6,6 +6,7 @@ use sss_zine_document::{
 
 use super::font_family::change_font_family;
 use super::images::model_with_sheet;
+use super::saving::written;
 use super::text::{add_text, texts_of};
 use super::text_format::{handle, model_after_launch, written_settings};
 use super::undoing::{count_undos, state, undo};
@@ -144,4 +145,36 @@ fn reset_of_a_text_with_the_first_format_adds_no_undo_step() {
     reset(&mut model);
 
     assert_eq!(count_undos(&mut model), count_undos(&mut untouched));
+}
+
+// 初めの書式のままのテキストオブジェクトで書式をリセットしても、設定のファイルに書く中身を返す。保存していない変更にも、描き手の操作にも数えないので、保存の失敗は消えない。
+#[test]
+fn reset_of_a_text_with_the_first_format_is_not_an_unsaved_change_and_keeps_the_save_failure() {
+    let mut model = model_with_sheet();
+    add_text(&mut model);
+    written(&mut model, true);
+    let saved_sheet = model.sheet().cloned();
+    written(&mut model, false);
+
+    let effects = reset(&mut model);
+
+    written_settings(&effects);
+    assert_eq!(model.sheet().cloned(), saved_sheet);
+    assert!(!model.has_unsaved_changes());
+    assert!(model.has_save_failed());
+}
+
+// 初めの書式のままのテキストオブジェクトで書式をリセットしても、次に足すテキストオブジェクトは、初めの書式になる。ほかのテキストオブジェクトで選んだ書式は、引き継がない。
+#[test]
+fn reset_of_a_text_with_the_first_format_still_resets_the_format_of_the_next_text() {
+    let mut model = model_with_sheet();
+    let plain = add_text(&mut model);
+    add_text(&mut model);
+    change_everything(&mut model);
+    model.handle(Event::ObjectClicked(plain));
+
+    reset(&mut model);
+    add_text(&mut model);
+
+    assert_eq!(look_of(texts_of(&model).last().unwrap()), first_look());
 }
