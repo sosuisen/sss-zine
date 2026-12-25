@@ -271,20 +271,24 @@ fn empty_composition_keeps_a_selected_range() {
     assert_eq!(shown_text(&runner), "テキスト");
 }
 
-// 入力欄の幅は、入力欄に決めた幅である。割合で決めた幅は、入力欄を置いた場所の幅に対する割合である。
+// 入力欄の幅は、入力欄に決めた幅である。割合で決めた幅は、入力欄を置いた場所の幅に対する割合である。残りの幅を分け合う欄は、隣の部品を除いた幅になる。
 #[test]
 fn field_is_as_wide_as_its_input_asks() {
     for (width, expected) in [
         (Size::px(200.), 200.),
         (Size::percent(50.), 150.),
         (Size::fill(), 300.),
+        (Size::flex(1.), 240.),
     ] {
         let (runner, ()) = TestingRunner::new(
             move || {
                 let text = use_state(String::new);
                 rect()
+                    .horizontal()
+                    .content(Content::Flex)
                     .width(Size::px(300.))
                     .child(TextField::new(Input::new(text).width(width.clone())))
+                    .child(rect().width(Size::px(60.)))
             },
             WINDOW.into(),
             |_| {},
