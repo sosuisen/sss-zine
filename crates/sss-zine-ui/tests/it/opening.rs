@@ -546,7 +546,7 @@ fn image_dropped_after_an_open_is_painted_with_the_opened_image() {
     wait_for_color(&mut runner, center, BLUE);
 }
 
-// 描画オブジェクトのあるファイルを開くと、パネルの項目に、描画オブジェクトのプラグインの場所が、拡張子`.wasm`を外して出る。その項目をクリックすると、描画オブジェクトが選択される。台紙は、ファイルのサイズで表示される。
+// 描画オブジェクトのあるファイルを開くと、パネルの項目に、描画オブジェクトのプラグインのファイルの名前が、拡張子`.wasm`を外して出る。ファイルに書かれたフォルダーの名前は付かない。その項目をクリックすると、描画オブジェクトが選択される。台紙は、ファイルのサイズで表示される。
 #[test]
 fn drawing_of_the_opened_file_is_listed_and_can_be_selected() {
     let dir = TempDir::new().unwrap();
@@ -559,7 +559,7 @@ fn drawing_of_the_opened_file_is_listed_and_can_be_selected() {
     let [item] = &items(&runner)[..] else {
         panic!("one item");
     };
-    assert_eq!(item.name, "shapes/star");
+    assert_eq!(item.name, "star");
     assert!(item.is_selected);
     assert!(has_sheet_size(&runner, 300, 200));
 }

@@ -166,7 +166,7 @@ fn opacity_typed_for_the_selected_text_is_drawn_at_once() {
 fn item_shows_the_opacity_and_the_blend_mode_above_its_name() {
     for (kind, name) in [
         (Kind::Image, "upper.png"),
-        (Kind::Drawing, "shapes/sample"),
+        (Kind::Drawing, "sample"),
         (Kind::Text, "HHHH"),
     ] {
         let dir = TempDir::new().unwrap();
