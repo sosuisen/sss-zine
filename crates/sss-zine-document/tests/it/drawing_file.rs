@@ -1,9 +1,11 @@
 use serde_json::{Value, json};
-use sss_zine_document::{MAX_SAVE_FILE_SIZE, ReadZineError, read_zine};
+use sss_zine_document::{
+    DrawingObject, Frame, MAX_SAVE_FILE_SIZE, ObjectId, ReadZineError, read_zine,
+};
 
-use super::support::{drawing_entry, drawing_entry_with, drawing_manifest};
+use super::support::{drawing_entry, drawing_entry_with, drawing_manifest, svg};
 
-// 描画オブジェクトの項目が合わないファイルは、開けない。プラグインの場所が空、プラグインバージョンが0、枠の幅か高さが0、引数の名前が空、引数の型が表にない、型と値が合わない、整数やseedが範囲の外、色が16進数の6桁でない、SVGのファイルがない、SVGがUTF-8でない、のどれかのときである。
+// 描画オブジェクトの項目が合わないファイルは、開けない。プラグインの場所が空、プラグインの場所が`/`で終わりファイル名がない、プラグインバージョンが0、枠の幅か高さが0、引数の名前が空、引数の型が表にない、型と値が合わない、整数やseedが範囲の外、色が16進数の6桁でない、SVGのファイルがない、SVGがUTF-8でない、のどれかのときである。
 #[test]
 fn file_with_a_broken_drawing_is_refused() {
     let argument = |name: &str, kind: &str, value: Value| {
@@ -14,6 +16,10 @@ fn file_with_a_broken_drawing_is_refused() {
     };
     let cases = [
         ("empty plugin", drawing_entry_with("plugin", json!(""))),
+        (
+            "plugin without a file name",
+            drawing_entry_with("plugin", json!("shapes/")),
+        ),
         (
             "plugin version 0",
             drawing_entry_with("plugin_version", json!(0)),
@@ -62,5 +68,20 @@ fn folders_of_the_plugin_in_a_file_are_dropped() {
     let sheet = read_zine(&file, MAX_SAVE_FILE_SIZE).unwrap();
 
     let drawing = sheet.objects()[0].as_drawing().unwrap();
+    assert_eq!(drawing.plugin(), "star.wasm");
+}
+
+// フォルダーのパスがあるプラグインの場所から作った描画オブジェクトは、ファイル名だけを持つ。
+#[test]
+fn new_drawing_keeps_only_the_file_name_of_the_plugin() {
+    let drawing = DrawingObject::new(
+        ObjectId::new(1),
+        "shapes/new/star.wasm".to_owned(),
+        1,
+        Vec::new(),
+        svg(20, 10),
+        Frame::whole(0, 0, 20, 10),
+    );
+
     assert_eq!(drawing.plugin(), "star.wasm");
 }
