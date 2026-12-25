@@ -28,7 +28,7 @@ pub use drawing::{
 };
 pub use effect::{Effect, FileEffect, ScreenEffect};
 pub use event::{
-    DrawingSelectedEvent, Event, ImageSelectedEvent, SelectedEvent, TextSelectedEvent,
+    Arrow, DrawingSelectedEvent, Event, ImageSelectedEvent, SelectedEvent, TextSelectedEvent,
 };
 pub use extension::PNG_EXTENSION;
 pub use language::Language;

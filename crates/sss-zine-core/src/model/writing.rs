@@ -27,6 +27,7 @@ enum Target {
 enum Kind {
     BackgroundColor,
     Move,
+    Arrow,
     Resize,
     Turn,
     Angle,
@@ -54,6 +55,9 @@ impl Model {
     pub(super) fn writing_of(&self, event: &Event) -> Writing {
         match event {
             Event::DeletePressed if self.shows_text_caret() => Writing::Nothing,
+            Event::ArrowPressed { .. } => self
+                .arrow_target()
+                .map_or(Writing::Nothing, |id| continuing(Kind::Arrow, id)),
             Event::BackgroundColorChosen(_) => Writing::Continuing(Run {
                 kind: Kind::BackgroundColor,
                 target: Target::Sheet,

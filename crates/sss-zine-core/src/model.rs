@@ -10,7 +10,7 @@ use history::{History, Step};
 use writing::Writing;
 
 use crate::{
-    AddDrawingFailure, BackgroundImageChoice, DrawingFunction, DrawingPanel, Effect, Event,
+    AddDrawingFailure, Arrow, BackgroundImageChoice, DrawingFunction, DrawingPanel, Effect, Event,
     FileEffect, ImageSelectedEvent, Language, ScreenEffect, SelectedEvent, TextSelectedEvent,
     WindowSize,
     dialog_position::{DialogPosition, DialogPositions, FloatingDialog},
@@ -136,6 +136,8 @@ struct ChosenView {
 const APP_NAME: &str = "sss-zine";
 const SHEET_MARGIN: f32 = 16.;
 const DUPLICATE_OFFSET: Hundredths = Hundredths::from_pixels(16);
+const ARROW_STEP: Hundredths = Hundredths::from_pixels(1);
+const SHIFT_ARROW_STEP: Hundredths = Hundredths::from_pixels(5);
 const VISIBLE_SHEET_EDGE: f32 = 50.;
 const NEW_TEXT_WIDTH: u32 = 400;
 const NEW_TEXT_HEIGHT: u32 = 100;
@@ -617,6 +619,7 @@ impl Model {
             Event::ObjectReordered { id, to } => self.reorder_object(id, to),
             Event::ObjectDeleted(id) => self.delete_object(id),
             Event::DeletePressed => self.delete_selected(),
+            Event::ArrowPressed { arrow, with_shift } => self.press_arrow(arrow, with_shift),
             Event::VisibilityChanged { id, visible } => self.change_visibility(id, visible),
             Event::DuplicatePressed { random } => return self.duplicate(random),
             Event::SavePressed => return self.ask_save_path(),
@@ -1524,6 +1527,35 @@ impl Model {
         if let Some(id) = self.selected_object().map(Object::id) {
             self.delete_object(id);
         }
+    }
+
+    fn arrow_target(&self) -> Option<ObjectId> {
+        if self.shows_text_caret() {
+            return None;
+        }
+        self.selected_object().map(Object::id)
+    }
+
+    fn press_arrow(&mut self, arrow: Arrow, with_shift: bool) {
+        if self.arrow_target().is_none() {
+            return;
+        }
+        let step = if with_shift {
+            SHIFT_ARROW_STEP
+        } else {
+            ARROW_STEP
+        };
+        let (right, down) = arrow.direction();
+        let mut selected = self
+            .selected_mut()
+            .expect("the target of the arrow key is the selected object");
+        let object = selected.object_mut();
+        let frame = object.frame();
+        object.move_to(
+            Hundredths(frame.x.0 + right * step.0),
+            Hundredths(frame.y.0 + down * step.0),
+        );
+        self.artist_acted();
     }
 
     fn delete_object(&mut self, id: ObjectId) {

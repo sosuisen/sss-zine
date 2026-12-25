@@ -500,6 +500,17 @@ pub enum Event {
     /// The size goes to the settings file, and the next launch opens the window with it.
     /// It can be sent with or without a sheet. It does not change the sheet.
     WindowResized(WindowSize),
+    /// The artist pressed an arrow key on the sheet screen.
+    ///
+    /// The selected object moves by 1 pixel of the sheet toward the arrow, or by 5 pixels
+    /// with Shift. Nothing moves when no object is selected, and while the caret of the
+    /// selected text shows. See [`Model::shows_text_caret`](crate::Model::shows_text_caret).
+    ArrowPressed {
+        /// The arrow key that was pressed.
+        arrow: Arrow,
+        /// Whether Shift was held.
+        with_shift: bool,
+    },
     /// The artist moved a floating dialog by its title bar and released it.
     ///
     /// The place goes to the settings file, and the next launch shows the dialog there.
@@ -596,6 +607,30 @@ pub enum Event {
         /// [`Event::DrawingClicked`].
         random: u32,
     },
+}
+
+/// An arrow key.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Arrow {
+    /// The left arrow key.
+    Left,
+    /// The right arrow key.
+    Right,
+    /// The up arrow key.
+    Up,
+    /// The down arrow key.
+    Down,
+}
+
+impl Arrow {
+    pub(crate) fn direction(self) -> (i64, i64) {
+        match self {
+            Self::Left => (-1, 0),
+            Self::Right => (1, 0),
+            Self::Up => (0, -1),
+            Self::Down => (0, 1),
+        }
+    }
 }
 
 /// What the screen tells the selected object.
