@@ -31,11 +31,16 @@ impl DrawingFunction {
     pub fn menu_name(&self, language: &str) -> &str {
         match &self.metadata {
             Some(metadata) => localized_text(&metadata.name, language).unwrap_or_default(),
-            None => {
-                let file_name = self.plugin.rsplit('/').next().unwrap_or(&self.plugin);
-                without_plugin_extension(file_name)
-            }
+            None => without_plugin_extension(self.file_name()),
         }
+    }
+
+    /// Returns the file name of the plugin, without its folders.
+    ///
+    /// A drawing names its plugin by this name.
+    #[must_use]
+    pub fn file_name(&self) -> &str {
+        self.plugin.rsplit('/').next().unwrap_or(&self.plugin)
     }
 
     /// Returns the description in the language `language`, picked by [`localized_text`].

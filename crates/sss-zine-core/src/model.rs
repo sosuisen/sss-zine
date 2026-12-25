@@ -24,9 +24,9 @@ use crate::{
     zoom::{Zoom, fit_scale, step_above, step_below},
 };
 use sss_zine_document::{
-    BackgroundImage, BackgroundPlacement, DecodedImage, FontSize, Frame, Hundredths, ImageObject,
-    MAX_SAVE_FILE_SIZE, Object, ObjectId, ReadZineError, RgbColor, Sheet, SheetSize, TextFormat,
-    TextObject, TextShadow, WritingMode, ZINE_EXTENSION, read_zine_from, write_zine,
+    BackgroundImage, BackgroundPlacement, DecodedImage, DrawingObject, FontSize, Frame, Hundredths,
+    ImageObject, MAX_SAVE_FILE_SIZE, Object, ObjectId, ReadZineError, RgbColor, Sheet, SheetSize,
+    TextFormat, TextObject, TextShadow, WritingMode, ZINE_EXTENSION, read_zine_from, write_zine,
 };
 
 /// What is selected on the sheet (ADR 003).
@@ -267,6 +267,17 @@ impl Model {
     /// It is empty until [`Event::DrawingFunctionsRead`] arrives.
     pub fn drawing_functions(&self) -> &[DrawingFunction] {
         &self.drawing_functions
+    }
+
+    /// Returns the plugin that draws `drawing`.
+    ///
+    /// It is the first of [`drawing_functions`](Self::drawing_functions) whose file name is
+    /// the plugin of the drawing. The folders of the plugin do not matter.
+    /// Returns [`None`] when no plugin has that file name.
+    pub fn drawing_function_of(&self, drawing: &DrawingObject) -> Option<&DrawingFunction> {
+        self.drawing_functions
+            .iter()
+            .find(|function| function.file_name() == drawing.plugin())
     }
 
     /// Returns why the last drawing that the artist chose was not added.
