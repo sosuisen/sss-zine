@@ -210,3 +210,23 @@ fn cancelled_composition_over_a_selected_range_leaves_it_removed() {
     compose(&mut runner, "");
     assert_eq!(shown_text(&runner), "テキス");
 }
+
+// 範囲を選ばずに日本語で打った文字は、取り消しのキーを1回押すと消える。もう1回押すと、その前に打った文字も消える。
+#[test]
+fn each_undo_takes_back_one_composed_text() {
+    let shortcut_key = Modifiers::ctrl_or_meta();
+    let mut runner = field_with("テキスト");
+    compose(&mut runner, "に");
+    compose(&mut runner, "");
+    press(
+        &mut runner,
+        Key::Character("日本".to_owned()),
+        Modifiers::empty(),
+    );
+    assert_eq!(shown_text(&runner), "テキスト日本");
+
+    press(&mut runner, Key::Character("z".to_owned()), shortcut_key);
+    assert_eq!(shown_text(&runner), "テキスト");
+    press(&mut runner, Key::Character("z".to_owned()), shortcut_key);
+    assert_eq!(shown_text(&runner), "");
+}
