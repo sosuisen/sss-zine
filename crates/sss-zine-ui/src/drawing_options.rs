@@ -14,7 +14,7 @@ use number_slider::SliderRange;
 use crate::{
     FileDialogs,
     color_swatch::{SWATCH_CORNER_RADIUS, SWATCH_SIZE, swatch_edge},
-    drawing_menu::{drawing_name, function_of},
+    drawing_menu::drawing_name,
     fields::{color_panel, number_field, text_field},
     floating_dialog::{DialogPlace, KeptPlace, floating_dialog},
     language::slider_button_name,
@@ -121,7 +121,8 @@ fn content(model: &Model, target: DrawingTarget, is_modal: bool) -> Option<Rect>
 }
 
 fn title(model: &Model, drawing: &DrawingObject) -> (String, String) {
-    let description = function_of(model, drawing)
+    let description = model
+        .drawing_function_of(drawing)
         .map(|function| function.description(model.language().tag()).to_owned())
         .unwrap_or_default();
     (drawing_name(model, drawing), description)
