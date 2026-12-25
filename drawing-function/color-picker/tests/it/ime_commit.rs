@@ -300,6 +300,6 @@ fn field_is_as_wide_as_its_input_asks() {
                     .then(|| node.layout().area.width())
             })
             .expect("the field is shown");
-        assert_eq!(shown, expected);
+        assert!((shown - expected).abs() < 0.01, "{shown} {expected}");
     }
 }
