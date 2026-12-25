@@ -996,8 +996,8 @@ impl SheetViewState {
         if event.code == Code::Space {
             self.moves.is_space_held.set_if_modified(false);
         }
-        if arrow_of(&event.key).is_some() && !self.moves.is_modal && !self.is_busy() {
-            self.send(ModelEvent::StepEnded);
+        if arrow_of(&event.key).is_some() {
+            self.send(ModelEvent::ArrowReleased);
         }
         let is_held =
             event.modifiers.contains(Modifiers::ctrl_or_meta()) && !is_shortcut_key(&event.key);
