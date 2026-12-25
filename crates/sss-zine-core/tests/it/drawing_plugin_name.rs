@@ -1,7 +1,9 @@
 use serde_json::json;
 use sss_zine_core::{DrawingFunction, DrawingPanel, Effect, Event, FileEffect, Model};
 
-use super::drawing::{click_drawing, drawings_of};
+use drawing_function_api::Value;
+
+use super::drawing::{change_value, click_drawing, drawing, drawings_of, star_usage};
 use super::drawing_file::open;
 use super::images::model_with_sheet;
 use super::support::{drawing_entry_with, drawing_manifest};
@@ -74,4 +76,24 @@ fn folder_with_the_file_name_of_the_plugin_does_not_match() {
 
     assert_eq!(effects, []);
     assert_eq!(model.drawing_panel(), Some(&DrawingPanel::Missing));
+}
+
+// 同じファイル名のプラグインが2つあるとき、メニューで後ろに並ぶほうを選んで追加しても、描画オブジェクトはファイル名だけを持つ。そのため、値を変えたときの`draw`は、一覧で先に並ぶプラグインの場所で呼ぶ。
+#[test]
+fn drawing_added_from_the_second_of_two_plugins_is_drawn_again_by_the_first() {
+    let mut model = model_with_functions_at(&["a/star.wasm", "b/star.wasm"]);
+    model.handle(Event::DrawingFunctionChosen {
+        plugin: "b/star.wasm".to_owned(),
+        random: 7,
+    });
+    model.handle(Event::UsageReturned(Ok(star_usage())));
+    model.handle(Event::DrawReturned(Ok(drawing(200., 100.))));
+    model.handle(Event::DrawReturned(Ok(drawing(200., 100.))));
+
+    let effects = change_value(&mut model, "points", Value::Integer(8));
+
+    let [Effect::File(FileEffect::CallDraw { plugin, .. })] = &effects[..] else {
+        panic!("one draw is called");
+    };
+    assert_eq!(plugin, "a/star.wasm");
 }

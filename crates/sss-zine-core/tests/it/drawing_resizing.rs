@@ -258,7 +258,7 @@ fn release(model: &mut Model, from: (f64, f64)) -> Vec<Effect> {
         .handle(DrawingSelectedEvent::ResizeEnded { from })
 }
 
-// ハンドルを離したとき、枠の大きさがドラッグの前と違えば、描画オブジェクトのプラグインバージョンと引数と今の枠の大きさで`draw`を呼ぶエフェクトが返る。
+// ハンドルを離したとき、枠の大きさがドラッグの前と違えば、描画オブジェクトのプラグインバージョンと引数と今の枠の大きさで`draw`を呼ぶエフェクトが返る。エフェクトのプラグインは、ファイル名で探した、サブフォルダーつきの場所である。
 #[test]
 fn release_of_a_handle_after_a_size_change_calls_draw_with_the_current_frame_size() {
     let (mut model, added) = model_with_a_drawing();

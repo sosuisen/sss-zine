@@ -5,7 +5,7 @@ use sss_zine_document::{
 
 use super::support::{drawing_entry, drawing_entry_with, drawing_manifest, svg};
 
-// 描画オブジェクトの項目が合わないファイルは、開けない。プラグインの場所が空、プラグインの場所が`/`で終わりファイル名がない、プラグインバージョンが0、枠の幅か高さが0、引数の名前が空、引数の型が表にない、型と値が合わない、整数やseedが範囲の外、色が16進数の6桁でない、SVGのファイルがない、SVGがUTF-8でない、のどれかのときである。
+// 描画オブジェクトの項目が合わないファイルは、開けない。プラグインのファイル名が空、`plugin`が`/`で終わりファイル名がない、プラグインバージョンが0、枠の幅か高さが0、引数の名前が空、引数の型が表にない、型と値が合わない、整数やseedが範囲の外、色が16進数の6桁でない、SVGのファイルがない、SVGがUTF-8でない、のどれかのときである。
 #[test]
 fn file_with_a_broken_drawing_is_refused() {
     let argument = |name: &str, kind: &str, value: Value| {
