@@ -209,7 +209,7 @@ pub(crate) fn object_panel(
         .font_size(PANEL_FONT_SIZE)
         .child(top_row(
             selected.is_some(),
-            panel.options,
+            (panel.options, has_options(model.selected_object())),
             (store, dispatcher, dialogs),
         ))
         .child(look_row(model.selected_object(), panel, store, dispatcher));
@@ -368,9 +368,13 @@ fn look_row(
         ))
 }
 
+fn has_options(selected: Option<&Object>) -> bool {
+    selected.is_some_and(|object| object.as_text().is_some() || object.as_drawing().is_some())
+}
+
 fn top_row(
     is_selected: bool,
-    options: ObjectOptions,
+    (options, has_options): (ObjectOptions, bool),
     (mut store, dispatcher, dialogs): (State<Store>, State<Dispatcher>, State<FileDialogs>),
 ) -> Rect {
     rect()
@@ -382,7 +386,7 @@ fn top_row(
         .child(panel_label().text(t!("objects")))
         .child(
             IconButton::new(Icon::Options, t!("options"), move |_| options.open())
-                .enabled(!options.is_open()),
+                .enabled(has_options && !options.is_open()),
         )
         .child(
             IconButton::new(Icon::Duplicate, t!("duplicate"), move |_| {

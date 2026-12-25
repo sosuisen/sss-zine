@@ -1,5 +1,4 @@
 use freya::prelude::*;
-use sss_zine_document::ObjectId;
 
 pub(crate) const FIRST_PLACE_GAP: f32 = 8.;
 
@@ -29,10 +28,6 @@ impl ObjectOptions {
             (window.width, 0.)
         });
         (right - FIRST_PLACE_GAP - width, top + FIRST_PLACE_GAP)
-    }
-
-    pub(crate) fn use_open_at_each_selection(self, selected: Option<ObjectId>) {
-        use_side_effect_with_deps(&selected, move |_| self.open());
     }
 
     pub(crate) fn grab(mut self, offset: (f32, f32)) {

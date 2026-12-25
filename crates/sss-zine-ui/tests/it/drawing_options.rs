@@ -16,7 +16,7 @@ use super::color_history::saved_history;
 use super::color_panel::{panel_area, slider, type_in_panel};
 use super::delete_key::send_key;
 use super::drawing_menu::{ENGLISH_PROBE_NAME, PANEL, PROBE, PROBE_NAME, open_menu, press, put};
-use super::format_dialog::{close_dialog, drag, press_deselect, press_escape};
+use super::format_dialog::{close_dialog, drag, is_dialog_shown, press_deselect, press_escape};
 use super::format_spacing::dialog_area as format_dialog_area;
 use super::format_spacing::{input, replace};
 use super::leaving::{label_areas, press_discard, press_open};
@@ -97,9 +97,9 @@ fn options_dialog_is_shown_only_while_a_drawing_is_selected() {
     assert!(options_dialog(&runner).is_none());
 }
 
-// 「×」を押すと、ダイアログは閉じ、描画オブジェクトを選択したままでは出ない。選択を外して選び直すと、また出る。
+// 「×」を押すと、ダイアログは閉じ、描画オブジェクトを選択したままでは出ない。選択を外して選び直しても、出ない。いちばん上の「オプション」を押すと、出る。
 #[test]
-fn closed_dialog_stays_closed_until_the_drawing_is_selected_again() {
+fn closed_dialog_stays_closed_until_the_top_options_button_is_pressed() {
     let dir = TempDir::new().unwrap();
     let mut runner = with_drawing(&dir);
 
@@ -108,8 +108,26 @@ fn closed_dialog_stays_closed_until_the_drawing_is_selected_again() {
     assert!(items(&runner)[0].is_selected);
     press_deselect(&mut runner);
     click_item(&mut runner, 0);
+    assert!(options_dialog(&runner).is_none());
+    press_top_options(&mut runner);
 
     assert!(options_dialog(&runner).is_some());
+}
+
+// 「描画オプション」のダイアログを「×」で閉じたあとにテキストオブジェクトを足しても、「文字の書式」のダイアログは出ない。描画オブジェクトを選び直しても、「描画オプション」のダイアログは出ない。
+#[test]
+fn closing_the_drawing_dialog_keeps_the_format_dialog_closed_too() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_drawing(&dir);
+    close_dialog(&mut runner);
+
+    press_add_text(&mut runner);
+    assert!(!is_dialog_shown(&runner));
+    click_item(&mut runner, 1);
+
+    assert!(items(&runner)[1].is_selected);
+    assert!(options_dialog(&runner).is_none());
+    assert!(top_options(&runner).is_enabled);
 }
 
 // Escを押しても、ダイアログは閉じない。閉じるのは「×」だけである。
