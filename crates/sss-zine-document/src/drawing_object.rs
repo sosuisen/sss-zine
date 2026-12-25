@@ -30,8 +30,9 @@ impl DrawingObject {
     /// Makes a drawing from what a `draw` that succeeded returned.
     ///
     /// It covers what is under it fully, is not turned and is not mirrored.
-    /// `plugin` is the place of the plugin, relative to the folder of the drawing functions,
-    /// with `/`.
+    /// `plugin` is the file name of the plugin. It can also be the place of the plugin,
+    /// relative to the folder of the drawing functions, with `/`. The drawing keeps only the
+    /// file name.
     pub fn new(
         id: ObjectId,
         plugin: String,
@@ -42,7 +43,7 @@ impl DrawingObject {
     ) -> Self {
         Self {
             id,
-            plugin,
+            plugin: plugin_file_name(&plugin).to_owned(),
             plugin_version,
             arguments,
             is_svg_over_limit: check_svg_limits(&svg).is_err(),
@@ -61,9 +62,7 @@ impl DrawingObject {
         self.id
     }
 
-    /// Returns the place of the plugin, relative to the folder of the drawing functions.
-    ///
-    /// The folders are separated by `/` on every OS.
+    /// Returns the file name of the plugin, without its folders.
     pub fn plugin(&self) -> &str {
         &self.plugin
     }
