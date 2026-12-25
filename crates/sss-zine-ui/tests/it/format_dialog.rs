@@ -893,7 +893,6 @@ fn the_format_and_settings_dialogs_list_no_child_twice_in_either_order() {
 
     open_settings(&mut runner, &mut updates);
     escape(&mut runner, &mut updates);
-    open_format(&mut runner, &mut updates);
     open_settings(&mut runner, &mut updates);
     escape(&mut runner, &mut updates);
     close_format(&mut runner, &mut updates);

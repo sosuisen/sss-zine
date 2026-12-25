@@ -46,8 +46,8 @@ impl ObjectOptions {
         !*self.closed.read()
     }
 
-    pub(crate) fn open(mut self) {
-        self.closed.set_if_modified(false);
+    pub(crate) fn toggle(mut self) {
+        self.closed.toggle();
     }
 
     pub(crate) fn close(mut self) {

@@ -385,8 +385,8 @@ fn top_row(
         .cross_align(Alignment::Center)
         .child(panel_label().text(t!("objects")))
         .child(
-            IconButton::new(Icon::Options, t!("options"), move |_| options.open())
-                .enabled(has_options && !options.is_open()),
+            IconButton::new(Icon::Options, t!("options"), move |_| options.toggle())
+                .enabled(has_options),
         )
         .child(
             IconButton::new(Icon::Duplicate, t!("duplicate"), move |_| {

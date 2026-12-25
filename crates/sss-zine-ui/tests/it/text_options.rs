@@ -110,7 +110,6 @@ fn dialog_shown_again_by_the_top_options_button_stays_shown_when_another_text_ob
 
     assert!(items(&runner)[1].is_selected);
     assert!(is_dialog_shown(&runner));
-    assert!(!top_options(&runner).is_enabled);
 }
 
 fn icon_area(runner: &TestingRunner, name: &str) -> Option<Area> {
@@ -237,24 +236,21 @@ fn top_options_button_closes_and_shows_the_format_dialog_at_each_press() {
     assert!(items(&runner)[0].is_selected);
 }
 
-// 「×」で閉じたあとに別のテキストオブジェクトを選択すると、いちばん上の「オプション」は、押せる形のままである。押すと、選択したテキストオブジェクトのダイアログが出る。上の項目が、後から足したテキストオブジェクトである。
+// 「×」で閉じたあとに別のテキストオブジェクトを選択して、いちばん上の「オプション」を押すと、選択したテキストオブジェクトのダイアログが出る。上の項目が、後から足したテキストオブジェクトである。
 #[test]
-fn top_options_button_stays_enabled_when_another_text_object_is_selected() {
+fn top_options_button_shows_the_dialog_of_another_text_object_selected_after_closing() {
     let dir = TempDir::new().unwrap();
     let mut runner = show(&dir, &FakeDialog::default());
     add_sample_text(&mut runner);
     add_sample_text(&mut runner);
     close_dialog(&mut runner);
-    assert!(top_options(&runner).is_enabled);
 
     click_item(&mut runner, 1);
-    assert!(top_options(&runner).is_enabled);
     press_top_options(&mut runner);
 
     let selected: Vec<bool> = items(&runner).iter().map(|item| item.is_selected).collect();
     assert_eq!(selected, [false, true]);
     assert!(is_dialog_shown(&runner));
-    assert!(!top_options(&runner).is_enabled);
 }
 
 // 何も選択していないときは、いちばん上の「オプション」は、押せない形である。押しても、何も選択されず、ダイアログも出ない。ダイアログを「×」で閉じてから選択を外したときも、同じである。
