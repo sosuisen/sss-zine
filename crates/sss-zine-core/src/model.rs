@@ -13,6 +13,7 @@ use crate::{
     AddDrawingFailure, BackgroundImageChoice, DrawingFunction, DrawingPanel, Effect, Event,
     FileEffect, ImageSelectedEvent, Language, ScreenEffect, SelectedEvent, TextSelectedEvent,
     WindowSize,
+    dialog_position::{DialogPosition, DialogPositions, FloatingDialog},
     drawing::PendingCall,
     extension::{PNG_EXTENSION, export_name_of, save_name_of, with_extension},
     object_geometry::{ObjectActions, ObjectGeometry, nearest_rotation},
@@ -86,6 +87,7 @@ pub struct Model {
     keeps_ratio: bool,
     color_history: Vec<RgbColor>,
     window_size: Option<WindowSize>,
+    dialog_positions: DialogPositions,
     language: Language,
     language_is_kept: bool,
     shows_start_screen: bool,
@@ -161,6 +163,7 @@ impl Model {
             keeps_ratio: settings.keeps_ratio,
             color_history: settings.color_history,
             window_size: settings.window_size,
+            dialog_positions: settings.dialog_positions,
             language: settings.language.unwrap_or_default(),
             language_is_kept: settings.language.is_some(),
             shows_start_screen: settings.shows_start_screen,
@@ -237,6 +240,14 @@ impl Model {
     /// It comes from the settings file at the start. See [`Event::WindowResized`].
     pub fn window_size(&self) -> Option<WindowSize> {
         self.window_size
+    }
+
+    /// Returns the place of the floating dialog that the settings file keeps, or [`None`] when
+    /// it keeps none.
+    ///
+    /// See [`Event::DialogMoved`].
+    pub fn dialog_position(&self, dialog: FloatingDialog) -> Option<DialogPosition> {
+        self.dialog_positions.of(dialog)
     }
 
     /// Returns the colors that the artist used in the color panel, the newest first.
@@ -626,6 +637,9 @@ impl Model {
                 return vec![self.settings_effect()];
             }
             Event::WindowResized(size) => return self.resize_window(size),
+            Event::DialogMoved { dialog, position } => {
+                return self.move_dialog(dialog, position);
+            }
             Event::ColorUsed(color) => return self.use_color(color),
             Event::DrawingFunctionsFolderPressed => {
                 self.artist_acted();
@@ -1132,6 +1146,7 @@ impl Model {
             keeps_ratio: self.keeps_ratio,
             color_history: &self.color_history,
             window_size: self.window_size,
+            dialog_positions: self.dialog_positions,
             language: self.language,
             shows_start_screen: self.shows_start_screen,
         })))
@@ -1152,6 +1167,14 @@ impl Model {
             return Vec::new();
         }
         self.window_size = Some(size);
+        vec![self.settings_effect()]
+    }
+
+    fn move_dialog(&mut self, dialog: FloatingDialog, position: DialogPosition) -> Vec<Effect> {
+        if self.dialog_positions.of(dialog) == Some(position) {
+            return Vec::new();
+        }
+        self.dialog_positions.set(dialog, position);
         vec![self.settings_effect()]
     }
 

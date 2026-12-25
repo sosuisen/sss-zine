@@ -3,8 +3,8 @@ use std::path::PathBuf;
 use drawing_function_api::{UsageInfo, Value};
 
 use crate::{
-    BackgroundImageChoice, DrawFailure, Drawing, DrawingFunction, Language, Leave, ResizeHandle,
-    UsageFailure, WindowSize, Zoom,
+    BackgroundImageChoice, DialogPosition, DrawFailure, Drawing, DrawingFunction, FloatingDialog,
+    Language, Leave, ResizeHandle, UsageFailure, WindowSize, Zoom,
 };
 use sss_zine_document::{
     BlendMode, FontSize, LetterSpacing, LineHeight, ObjectId, Opacity, RgbColor, Rotation,
@@ -500,6 +500,16 @@ pub enum Event {
     /// The size goes to the settings file, and the next launch opens the window with it.
     /// It can be sent with or without a sheet. It does not change the sheet.
     WindowResized(WindowSize),
+    /// The artist moved a floating dialog by its title bar and released it.
+    ///
+    /// The place goes to the settings file, and the next launch shows the dialog there.
+    /// It does not change the sheet.
+    DialogMoved {
+        /// The dialog that was moved.
+        dialog: FloatingDialog,
+        /// The place where the dialog was released.
+        position: DialogPosition,
+    },
     /// The artist picked a color in the color panel, and the panel was closed.
     ///
     /// The color goes to the newest place of the color history. A color that the history

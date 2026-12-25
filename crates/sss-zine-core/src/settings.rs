@@ -1,7 +1,11 @@
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::{Language, window_size::WindowSize};
+use crate::{
+    Language,
+    dialog_position::{DialogPosition, DialogPositions},
+    window_size::WindowSize,
+};
 use sss_zine_document::{
     FontSize, LetterSpacing, LineHeight, RgbColor, ShadowBlur, ShadowOffset, SheetSize, TextAlign,
     TextFormat, TextShadow,
@@ -31,6 +35,14 @@ struct SettingsFile<'a> {
     window_width: Option<f32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     window_height: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    format_dialog_left: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    format_dialog_top: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    drawing_options_dialog_left: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    drawing_options_dialog_top: Option<f32>,
     language: &'static str,
     shows_start_screen: bool,
 }
@@ -51,6 +63,7 @@ pub(crate) struct Settings {
     pub(crate) keeps_ratio: bool,
     pub(crate) color_history: Vec<RgbColor>,
     pub(crate) window_size: Option<WindowSize>,
+    pub(crate) dialog_positions: DialogPositions,
     pub(crate) language: Option<Language>,
     pub(crate) shows_start_screen: bool,
 }
@@ -66,6 +79,7 @@ pub(crate) struct Kept<'a> {
     pub(crate) keeps_ratio: bool,
     pub(crate) color_history: &'a [RgbColor],
     pub(crate) window_size: Option<WindowSize>,
+    pub(crate) dialog_positions: DialogPositions,
     pub(crate) language: Language,
     pub(crate) shows_start_screen: bool,
 }
@@ -83,6 +97,7 @@ impl Default for Settings {
             keeps_ratio: true,
             color_history: Vec::new(),
             window_size: None,
+            dialog_positions: DialogPositions::default(),
             language: None,
             shows_start_screen: true,
         }
@@ -146,6 +161,14 @@ pub(crate) fn read_settings(settings: &str) -> Settings {
             .unwrap_or(true),
         color_history: read_color_history(&file),
         window_size: read_window_size(&file),
+        dialog_positions: DialogPositions {
+            format: read_dialog_position(&file, "format_dialog_left", "format_dialog_top"),
+            drawing_options: read_dialog_position(
+                &file,
+                "drawing_options_dialog_left",
+                "drawing_options_dialog_top",
+            ),
+        },
         language: file
             .get("language")
             .and_then(Value::as_str)
@@ -161,6 +184,12 @@ fn read_window_size(file: &Value) -> Option<WindowSize> {
     let side = |name| file.get(name).and_then(Value::as_f64);
     let (width, height) = side("window_width").zip(side("window_height"))?;
     WindowSize::new(width as f32, height as f32).ok()
+}
+
+fn read_dialog_position(file: &Value, left: &str, top: &str) -> Option<DialogPosition> {
+    let distance = |name| file.get(name).and_then(Value::as_f64);
+    let (left, top) = distance(left).zip(distance(top))?;
+    DialogPosition::new(left as f32, top as f32).ok()
 }
 
 fn read_color_history(file: &Value) -> Vec<RgbColor> {
@@ -235,6 +264,16 @@ pub(crate) fn settings_of(kept: &Kept) -> String {
             .collect(),
         window_width: kept.window_size.map(WindowSize::width),
         window_height: kept.window_size.map(WindowSize::height),
+        format_dialog_left: kept.dialog_positions.format.map(DialogPosition::left),
+        format_dialog_top: kept.dialog_positions.format.map(DialogPosition::top),
+        drawing_options_dialog_left: kept
+            .dialog_positions
+            .drawing_options
+            .map(DialogPosition::left),
+        drawing_options_dialog_top: kept
+            .dialog_positions
+            .drawing_options
+            .map(DialogPosition::top),
         language: kept.language.tag(),
         shows_start_screen: kept.shows_start_screen,
     };

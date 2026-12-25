@@ -5,6 +5,7 @@
 //! The sheet and the objects that the model holds are the values of `sss-zine-document`.
 
 mod background_image_choice;
+mod dialog_position;
 mod drawing;
 mod effect;
 mod event;
@@ -20,6 +21,7 @@ mod window_size;
 mod zoom;
 
 pub use background_image_choice::BackgroundImageChoice;
+pub use dialog_position::{DialogPosition, DialogPositionError, FloatingDialog};
 pub use drawing::{
     AddDrawingFailure, DrawFailure, Drawing, DrawingFields, DrawingFunction,
     DrawingFunctionMetadata, DrawingPanel, UsageFailure, without_plugin_extension,
