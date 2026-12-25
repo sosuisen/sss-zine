@@ -230,3 +230,72 @@ fn each_undo_takes_back_one_composed_text() {
     press(&mut runner, Key::Character("z".to_owned()), shortcut_key);
     assert_eq!(shown_text(&runner), "");
 }
+
+// 選んだ範囲を日本語で置き換えた後、取り消しのキーを1回押すと、確定した文字が消える。もう1回押すと、選んでいた文字が戻る。
+#[test]
+fn two_undos_bring_back_a_range_replaced_by_a_composition() {
+    let shortcut_key = Modifiers::ctrl_or_meta();
+    let mut runner = field_with("テキスト");
+    press(
+        &mut runner,
+        Key::Named(NamedKey::ArrowLeft),
+        Modifiers::SHIFT,
+    );
+    compose(&mut runner, "に");
+    compose(&mut runner, "");
+    press(
+        &mut runner,
+        Key::Character("日本".to_owned()),
+        Modifiers::empty(),
+    );
+    assert_eq!(shown_text(&runner), "テキス日本");
+
+    press(&mut runner, Key::Character("z".to_owned()), shortcut_key);
+    assert_eq!(shown_text(&runner), "テキス");
+    press(&mut runner, Key::Character("z".to_owned()), shortcut_key);
+    assert_eq!(shown_text(&runner), "テキスト");
+}
+
+// 範囲を選んだまま、変換中の文字のない日本語入力のイベントが届いても、選んだ範囲は消えない。
+#[test]
+fn empty_composition_keeps_a_selected_range() {
+    let mut runner = field_with("テキスト");
+    press(
+        &mut runner,
+        Key::Named(NamedKey::ArrowLeft),
+        Modifiers::SHIFT,
+    );
+
+    compose(&mut runner, "");
+
+    assert_eq!(shown_text(&runner), "テキスト");
+}
+
+// 入力欄の幅は、入力欄に決めた幅である。割合で決めた幅は、入力欄を置いた場所の幅に対する割合である。
+#[test]
+fn field_is_as_wide_as_its_input_asks() {
+    for (width, expected) in [
+        (Size::px(200.), 200.),
+        (Size::percent(50.), 150.),
+        (Size::fill(), 300.),
+    ] {
+        let (runner, ()) = TestingRunner::new(
+            move || {
+                let text = use_state(String::new);
+                rect()
+                    .width(Size::px(300.))
+                    .child(TextField::new(Input::new(text).width(width.clone())))
+            },
+            WINDOW.into(),
+            |_| {},
+            1.,
+        );
+        let shown = runner
+            .find(|node, element| {
+                (element.accessibility().builder.role() == AccessibilityRole::TextInput)
+                    .then(|| node.layout().area.width())
+            })
+            .expect("the field is shown");
+        assert_eq!(shown, expected);
+    }
+}
