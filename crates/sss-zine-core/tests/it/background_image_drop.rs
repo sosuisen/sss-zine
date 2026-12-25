@@ -5,6 +5,7 @@ use sss_zine_core::{BackgroundImageChoice, Effect, Event, FileEffect, Model};
 use super::images::{ImageFile, model_with_sheet, png};
 use super::save_as::asked_name;
 use super::saving::written;
+use super::sheet_from_drop::drop_files;
 
 fn drop_on_the_row(model: &mut Model, file: &ImageFile) {
     model.handle(Event::BackgroundImageDropped(vec![file.path.clone()]));
@@ -128,6 +129,31 @@ fn image_dropped_on_the_sheet_row_names_the_save_file_when_placed() {
     let effects = model.handle(Event::SavePressed);
 
     assert_eq!(asked_name(&effects).as_deref(), Some("sample.zine"));
+}
+
+// 台紙の行にドロップした画像の置き方の選びを取り消すと、その画像は保存の既定の名前にならない。名前を決めずに保存先を尋ねる。
+#[test]
+fn image_dropped_on_the_sheet_row_does_not_name_the_save_file_when_cancelled() {
+    let mut model = model_with_sheet();
+    drop_on_the_row(&mut model, &png("sample.png", 30, 20));
+    model.handle(Event::BackgroundImageChoiceCancelled);
+
+    let effects = model.handle(Event::SavePressed);
+
+    assert_eq!(asked_name(&effects), None);
+}
+
+// 保存の名前がすでにある台紙では、台紙の行にドロップした画像を背景画像にしても、保存の既定の名前は変わらない。
+#[test]
+fn image_dropped_on_the_sheet_row_does_not_rename_the_save_file() {
+    let mut model = model_with_sheet();
+    drop_files(&mut model, &[png("first.png", 30, 20)]);
+    drop_on_the_row(&mut model, &png("second.png", 30, 20));
+    model.handle(Event::BackgroundImagePlaced(BackgroundImageChoice::Actual));
+
+    let effects = model.handle(Event::SavePressed);
+
+    assert_eq!(asked_name(&effects).as_deref(), Some("first.zine"));
 }
 
 fn model_with_a_failed_choice() -> Model {

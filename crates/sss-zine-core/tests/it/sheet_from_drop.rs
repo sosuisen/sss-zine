@@ -365,7 +365,7 @@ fn saved_file_name_takes_the_place_of_the_name_of_the_dropped_image() {
     assert_eq!(asked_name(&effects).as_deref(), Some("other.zine"));
 }
 
-// 台紙の設定で背景画像を選んでも、保存の既定の名前は変わらない。画像のドロップでできた台紙では、ドロップした画像の名前のままである。ほかの台紙では、名前を決めない。
+// 台紙の設定のダイアログで背景画像を選んでも、保存の既定の名前は変わらない。画像のドロップでできた台紙では、ドロップした画像の名前のままである。ほかの台紙では、名前を決めない。
 #[test]
 fn background_image_chosen_later_does_not_name_the_save_file() {
     let mut dropped = Model::new(None);
