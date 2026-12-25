@@ -112,7 +112,7 @@ impl TextEditing {
         edited.set_if_modified(Some(id));
     }
 
-    fn drop_composing(&self) {
+    pub(crate) fn drop_composing(&self) {
         let mut editable = self.editable;
         if editable.editor().peek().has_preedit() {
             editable.editor_mut().write().clear_preedit();

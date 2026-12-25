@@ -259,6 +259,22 @@ fn composing_characters_go_to_the_field_while_it_has_the_focus() {
     assert_eq!(shown_font_sizes(&runner), [32.]);
 }
 
+// テキストオブジェクトの変換中に入力欄をクリックすると、変換中の文字は、確定されずに消える。戻ってBackspaceを押すと、確定してある末尾の1文字が消える。
+#[test]
+fn clicking_the_field_drops_the_composition_in_the_text() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+    compose(&mut runner, "あい");
+
+    focus_field(&mut runner);
+    assert_eq!(shown_characters(&runner), ["テキスト"]);
+
+    leave_field_by(&mut runner, NamedKey::Enter);
+    press(&mut runner, NamedKey::Backspace);
+    assert_eq!(shown_characters(&runner), ["テキス"]);
+}
+
 // 入力欄をクリックしても、テキストオブジェクトの選択は外れない。パネルの項目は選択されたままで、選択の枠も出たままである。
 #[test]
 fn clicking_the_field_keeps_the_text_object_selected() {

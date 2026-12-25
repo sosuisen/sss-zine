@@ -6,10 +6,10 @@ use freya::{
 use freya_core::integration::{NodesState, Runner, Tree};
 use sss_zine::ime_cursor_area;
 
-const FOCUSED: AccessibilityId = AccessibilityId(7);
+pub(super) const FOCUSED: AccessibilityId = AccessibilityId(7);
 const NEIGHBOR: AccessibilityId = AccessibilityId(8);
 
-fn laid_out_tree(scale_factor: f64, app: fn() -> Element) -> Tree {
+pub(super) fn laid_out_tree(scale_factor: f64, app: fn() -> Element) -> Tree {
     let mut tree = Tree::default();
     let mutations = Runner::new(app).sync_and_update();
     tree.apply_mutations(mutations, scale_factor as f32);
