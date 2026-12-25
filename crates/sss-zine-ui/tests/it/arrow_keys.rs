@@ -58,19 +58,20 @@ fn image_selected(dir: &TempDir) -> TestingRunner {
     runner
 }
 
-fn selected_objects(dir: &TempDir) -> [(&'static str, TestingRunner); 3] {
-    [
-        ("image", image_selected(dir)),
-        ("drawing", with_drawing(dir)),
-        ("text", text_clicked_in_the_panel(dir)),
-    ]
-}
+type Shown = fn(&TempDir) -> TestingRunner;
+
+const SELECTED_OBJECTS: [(&str, Shown); 3] = [
+    ("image", image_selected),
+    ("drawing", with_drawing),
+    ("text", text_clicked_in_the_panel),
+];
 
 // 表示倍率100%で、選択されているオブジェクトは、矢印キーを押すと、その向きに1px動く。画像、描画オブジェクト、キャレットの出ていないテキストオブジェクトのどれも同じである。
 #[test]
 fn arrow_key_moves_the_selected_object_by_one_pixel() {
-    let dir = TempDir::new().unwrap();
-    for (kind, mut runner) in selected_objects(&dir) {
+    for (kind, shown) in SELECTED_OBJECTS {
+        let dir = TempDir::new().unwrap();
+        let mut runner = shown(&dir);
         for (key, by) in ARROWS {
             let before = frame(&runner);
 
@@ -84,8 +85,9 @@ fn arrow_key_moves_the_selected_object_by_one_pixel() {
 // Shiftを押しながらの矢印キーでは、選択されているオブジェクトは、その向きに5px動く。
 #[test]
 fn arrow_key_with_shift_moves_the_selected_object_by_five_pixels() {
-    let dir = TempDir::new().unwrap();
-    for (kind, mut runner) in selected_objects(&dir) {
+    for (kind, shown) in SELECTED_OBJECTS {
+        let dir = TempDir::new().unwrap();
+        let mut runner = shown(&dir);
         for (key, (right, down)) in ARROWS {
             let before = frame(&runner);
 
