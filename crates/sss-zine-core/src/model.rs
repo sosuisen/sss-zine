@@ -14,7 +14,7 @@ use crate::{
     FileEffect, ImageSelectedEvent, Language, ScreenEffect, SelectedEvent, TextSelectedEvent,
     WindowSize,
     drawing::PendingCall,
-    extension::{PNG_EXTENSION, save_name_of, with_extension},
+    extension::{PNG_EXTENSION, export_name_of, save_name_of, with_extension},
     object_geometry::{ObjectActions, ObjectGeometry, nearest_rotation},
     resize::ResizeFrame,
     scroll::{ScrollAxis, ScrollBar},
@@ -1021,11 +1021,15 @@ impl Model {
             .map(|name| name.to_string_lossy().into_owned())
     }
 
+    fn save_name(&self) -> Option<String> {
+        self.open_file_name()
+            .or_else(|| self.default_save_name.clone())
+    }
+
     fn save_path_question(&self) -> Vec<Effect> {
-        let default_name = self
-            .open_file_name()
-            .or_else(|| self.default_save_name.clone());
-        vec![Effect::Screen(ScreenEffect::AskSavePath { default_name })]
+        vec![Effect::Screen(ScreenEffect::AskSavePath {
+            default_name: self.save_name(),
+        })]
     }
 
     fn ask_export_path(&mut self) -> Vec<Effect> {
@@ -1034,7 +1038,9 @@ impl Model {
             "contract: ExportPressed must not arrive before the sheet is made"
         );
         self.artist_acted();
-        vec![Effect::Screen(ScreenEffect::AskExportPath)]
+        vec![Effect::Screen(ScreenEffect::AskExportPath {
+            default_name: self.save_name().as_deref().map(export_name_of),
+        })]
     }
 
     fn draw_to(&self, path: PathBuf) -> Vec<Effect> {

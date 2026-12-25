@@ -461,7 +461,7 @@ fn run_screen_effects(
             ),
             ScreenEffect::AskNewSheetSize => shell.creating.set(true),
             ScreenEffect::Exit => shell.exit.peek().exit(),
-            ScreenEffect::AskExportPath => send_answer(
+            ScreenEffect::AskExportPath { .. } => send_answer(
                 shell,
                 store,
                 dispatcher,

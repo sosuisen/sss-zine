@@ -19,8 +19,16 @@ pub(crate) fn with_extension(path: PathBuf, extension: &str) -> PathBuf {
 }
 
 pub(crate) fn save_name_of(file_name: &str) -> String {
+    renamed(file_name, ZINE_EXTENSION)
+}
+
+pub(crate) fn export_name_of(file_name: &str) -> String {
+    renamed(file_name, PNG_EXTENSION)
+}
+
+fn renamed(file_name: &str, extension: &str) -> String {
     Path::new(file_name)
-        .with_extension(ZINE_EXTENSION)
+        .with_extension(extension)
         .to_string_lossy()
         .into_owned()
 }
