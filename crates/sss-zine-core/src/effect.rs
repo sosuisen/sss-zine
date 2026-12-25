@@ -28,7 +28,8 @@ pub enum ScreenEffect {
         ///
         /// It is the name of the open file. When no file is open, it is the name of the
         /// dropped image that made the sheet, with the extension of a save file. On a sheet
-        /// that no image made, it is the name of the first image dropped on the sheet.
+        /// that no image made, it is the name of the first image dropped on the sheet or
+        /// dropped on the row of the sheet and placed as the background image.
         /// It is [`None`] when none of them gives a name. Then the screen makes the name in the
         /// language of the screen.
         default_name: Option<String>,
