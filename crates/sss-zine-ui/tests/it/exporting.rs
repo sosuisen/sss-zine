@@ -107,7 +107,7 @@ fn export_button_is_not_shown_before_the_sheet_is_made() {
     }
 }
 
-// 「書き出す」を押すと、書き出す場所を尋ねるダイアログが、「無題.png」を既定のファイル名にして出る。押す前は、出ない。押すたびに出る。保存する場所を尋ねるダイアログと、開くファイルを尋ねるダイアログは、出ない。
+// 保存の名前がまだない台紙で「書き出す」を押すと、書き出す場所を尋ねるダイアログが、「無題.png」を既定のファイル名にして出る。押す前は、出ない。押すたびに出る。保存する場所を尋ねるダイアログと、開くファイルを尋ねるダイアログは、出ない。
 #[test]
 fn pressing_export_shows_the_export_dialog_every_time() {
     let dir = TempDir::new().unwrap();
@@ -122,6 +122,19 @@ fn pressing_export_shows_the_export_dialog_every_time() {
     assert_eq!(dialog.export_asked(), ["無題.png", "無題.png"]);
     assert_eq!(dialog.asked(), [""; 0]);
     assert_eq!(dialog.open_asked(), 0);
+}
+
+// 保存したあとに「書き出す」を押すと、書き出す場所を尋ねるダイアログの既定のファイル名は、保存したファイルの名前の拡張子を`.png`に替えたものである。
+#[test]
+fn export_dialog_starts_with_the_name_of_the_saved_file_as_png() {
+    let dir = TempDir::new().unwrap();
+    let dialog = FakeDialog::answering(dir.path().join("sample.zine"));
+    let mut runner = show(&dir, &dialog);
+    press_save(&mut runner);
+
+    press_export(&mut runner);
+
+    assert_eq!(dialog.export_asked(), ["sample.png"]);
 }
 
 // 書き出しのダイアログを取り消すと、ファイルは書かれず、画面には、何も表示されない。ダイアログは1回出て、画面は、その取り消しの答えを受け取っている。

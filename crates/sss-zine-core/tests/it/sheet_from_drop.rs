@@ -365,7 +365,7 @@ fn saved_file_name_takes_the_place_of_the_name_of_the_dropped_image() {
     assert_eq!(asked_name(&effects).as_deref(), Some("other.zine"));
 }
 
-// 台紙の設定で背景画像を選んでも、保存の既定の名前は変わらない。画像のドロップでできた台紙では、ドロップした画像の名前のままである。ほかの台紙では、名前を決めない。
+// 台紙の設定のダイアログで背景画像を選んでも、保存の既定の名前は変わらない。画像のドロップでできた台紙では、ドロップした画像の名前のままである。ほかの台紙では、名前を決めない。
 #[test]
 fn background_image_chosen_later_does_not_name_the_save_file() {
     let mut dropped = Model::new(None);
@@ -380,15 +380,45 @@ fn background_image_chosen_later_does_not_name_the_save_file() {
     }
 }
 
-// 台紙に画像オブジェクトとしてドロップした画像は、保存の既定の名前を変えない。
+// 保存の名前がまだない台紙に、画像オブジェクトとしてドロップした画像は、保存の既定の名前になる。拡張子は`.zine`に替わる。
 #[test]
-fn image_dropped_on_a_sheet_does_not_name_the_save_file() {
+fn image_dropped_on_a_sheet_without_a_name_names_the_save_file() {
     let mut model = model_with_sheet();
     drop_files(&mut model, &[png("sample.png", 30, 20)]);
 
     let effects = model.handle(Event::SavePressed);
 
-    assert_eq!(asked_name(&effects), None);
+    assert_eq!(asked_name(&effects).as_deref(), Some("sample.zine"));
+}
+
+// 保存の名前がすでにある台紙に、画像オブジェクトとしてドロップした画像は、保存の既定の名前を変えない。画像のドロップでできた台紙でも、先に画像をドロップした台紙でも、同じである。
+#[test]
+fn image_dropped_on_a_sheet_with_a_name_does_not_rename_the_save_file() {
+    let mut made_from_drop = Model::new(None);
+    drop_files(&mut made_from_drop, &[png("first.png", 30, 20)]);
+    let mut dropped_on = model_with_sheet();
+    drop_files(&mut dropped_on, &[png("first.png", 30, 20)]);
+    for mut model in [made_from_drop, dropped_on] {
+        drop_files(&mut model, &[png("second.png", 30, 20)]);
+
+        let effects = model.handle(Event::SavePressed);
+
+        assert_eq!(asked_name(&effects).as_deref(), Some("first.zine"));
+    }
+}
+
+// 保存の既定の名前になった画像の追加を元に戻しても、名前は残る。続けて別の画像をドロップしても、最初の画像の名前のままである。
+#[test]
+fn undoing_the_drop_keeps_the_name_of_the_save_file() {
+    let mut model = model_with_sheet();
+    drop_files(&mut model, &[png("first.png", 30, 20)]);
+    model.handle(Event::UndoPressed { random: 0 });
+    assert_eq!(model.sheet().unwrap().objects().len(), 0);
+    drop_files(&mut model, &[png("second.png", 30, 20)]);
+
+    let effects = model.handle(Event::SavePressed);
+
+    assert_eq!(asked_name(&effects).as_deref(), Some("first.zine"));
 }
 
 // ドロップした画像からできた台紙の後で、保存したファイルを開くと、「別名で保存...」の既定の名前は、開いたファイルの名前である。続けて新しい台紙に置き換えると、画像の名前は戻らず、名前を決めずに保存先を尋ねる。

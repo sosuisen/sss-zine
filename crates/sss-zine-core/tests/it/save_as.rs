@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use sss_zine_core::{Effect, Event, Model, ScreenEffect};
 
 use super::overwriting::{saved_as, saved_model};
-use super::saving::{model_with_image_and_selected_text, written};
+use super::saving::{model_with_image_and_selected_text, model_with_selected_empty_text, written};
 
 pub(super) fn asked_name(effects: &[Effect]) -> Option<String> {
     let [Effect::Screen(ScreenEffect::AskSavePath { default_name })] = effects else {
@@ -12,10 +12,10 @@ pub(super) fn asked_name(effects: &[Effect]) -> Option<String> {
     default_name.clone()
 }
 
-// 開いているファイルがないときに「別名で保存...」を押すと、名前を決めずに保存先を尋ねる。既定の名前は、画面が言語に合わせて作る。
+// 開いているファイルも、ドロップした画像もないときに「別名で保存...」を押すと、名前を決めずに保存先を尋ねる。既定の名前は、画面が言語に合わせて作る。
 #[test]
-fn save_as_without_a_file_asks_without_a_name() {
-    let mut model = model_with_image_and_selected_text();
+fn save_as_without_a_file_or_a_dropped_image_asks_without_a_name() {
+    let mut model = model_with_selected_empty_text();
 
     let effects = model.handle(Event::SaveAsPressed);
 

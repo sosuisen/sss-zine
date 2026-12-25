@@ -14,7 +14,7 @@ use crate::{
     FileEffect, ImageSelectedEvent, Language, ScreenEffect, SelectedEvent, TextSelectedEvent,
     WindowSize,
     drawing::PendingCall,
-    extension::{PNG_EXTENSION, with_extension},
+    extension::{PNG_EXTENSION, export_name_of, save_name_of, with_extension},
     object_geometry::{ObjectActions, ObjectGeometry, nearest_rotation},
     resize::ResizeFrame,
     scroll::{ScrollAxis, ScrollBar},
@@ -107,7 +107,7 @@ pub struct Model {
     font_families: Option<Vec<String>>,
     missing_fonts: Vec<String>,
     awaited_background_image: Option<BackgroundImageSource>,
-    pending_background_image: Option<BackgroundImage>,
+    pending_background_image: Option<(BackgroundImage, BackgroundImageSource)>,
     has_background_image_failed: bool,
     pending_call: Option<PendingCall>,
     dropped_usages: usize,
@@ -533,7 +533,9 @@ impl Model {
     /// until a save file is opened.
     /// The image is not on the sheet yet.
     pub fn pending_background_image(&self) -> Option<&BackgroundImage> {
-        self.pending_background_image.as_ref()
+        self.pending_background_image
+            .as_ref()
+            .map(|(image, _)| image)
     }
 
     /// Returns whether the last file chosen for the background image could not be used.
@@ -800,7 +802,7 @@ impl Model {
         self.pending_background_image = bytes
             .as_deref()
             .and_then(DecodedImage::decode)
-            .map(|image| BackgroundImage::new(path, image));
+            .map(|image| (BackgroundImage::new(path, image), source));
         match (source, self.pending_background_image.is_some()) {
             (BackgroundImageSource::Dialog, is_read) => self.has_background_image_failed = !is_read,
             (BackgroundImageSource::Drop, true) => self.artist_acted(),
@@ -809,10 +811,14 @@ impl Model {
     }
 
     fn place_background_image(&mut self, choice: BackgroundImageChoice) -> Vec<Effect> {
-        let mut image = self
+        let (mut image, source) = self
             .pending_background_image
             .take()
             .expect("contract: BackgroundImagePlaced must arrive while an image waits");
+        if source == BackgroundImageSource::Drop {
+            self.default_save_name
+                .get_or_insert_with(|| save_name_of(&image.file_name()));
+        }
         let sheet = self
             .sheet
             .as_mut()
@@ -1021,11 +1027,15 @@ impl Model {
             .map(|name| name.to_string_lossy().into_owned())
     }
 
+    fn save_name(&self) -> Option<String> {
+        self.open_file_name()
+            .or_else(|| self.default_save_name.clone())
+    }
+
     fn save_path_question(&self) -> Vec<Effect> {
-        let default_name = self
-            .open_file_name()
-            .or_else(|| self.default_save_name.clone());
-        vec![Effect::Screen(ScreenEffect::AskSavePath { default_name })]
+        vec![Effect::Screen(ScreenEffect::AskSavePath {
+            default_name: self.save_name(),
+        })]
     }
 
     fn ask_export_path(&mut self) -> Vec<Effect> {
@@ -1034,7 +1044,9 @@ impl Model {
             "contract: ExportPressed must not arrive before the sheet is made"
         );
         self.artist_acted();
-        vec![Effect::Screen(ScreenEffect::AskExportPath)]
+        vec![Effect::Screen(ScreenEffect::AskExportPath {
+            default_name: self.save_name().as_deref().map(export_name_of),
+        })]
     }
 
     fn draw_to(&self, path: PathBuf) -> Vec<Effect> {
@@ -1213,8 +1225,7 @@ impl Model {
         let size = image
             .sheet_size()
             .expect("contract: an image larger than a sheet does not come here");
-        let save_name = Path::new(&image.file_name()).with_extension(ZINE_EXTENSION);
-        self.default_save_name = Some(save_name.to_string_lossy().into_owned());
+        self.default_save_name = Some(save_name_of(&image.file_name()));
         self.sheet = Some(Sheet::new(size, Vec::new(), RgbColor::WHITE, Some(image)));
         self.artist_acted();
     }
@@ -1238,9 +1249,10 @@ impl Model {
             i64::from(shown_width),
             i64::from(shown_height),
         );
-        sheet
-            .objects_mut()
-            .push(Object::Image(ImageObject::new(id, path, frame, image)));
+        let object = ImageObject::new(id, path, frame, image);
+        self.default_save_name
+            .get_or_insert_with(|| save_name_of(&object.file_name()));
+        sheet.objects_mut().push(Object::Image(object));
         self.select(Selection::ImageSelected(id));
         self.artist_acted();
     }

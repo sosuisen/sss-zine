@@ -27,8 +27,10 @@ pub enum ScreenEffect {
         /// The file name that the dialog shows at first.
         ///
         /// It is the name of the open file. When no file is open, it is the name of the
-        /// dropped image that made the sheet, with the extension of a save file.
-        /// It is [`None`] when neither gives a name. Then the screen makes the name in the
+        /// dropped image that made the sheet, with the extension of a save file. On a sheet
+        /// that no image made, it is the name of the first image dropped on the sheet or
+        /// dropped on the row of the sheet and placed as the background image.
+        /// It is [`None`] when none of them gives a name. Then the screen makes the name in the
         /// language of the screen.
         default_name: Option<String>,
     },
@@ -51,10 +53,14 @@ pub enum ScreenEffect {
     ///
     /// The screen answers with [`Event::ExportPathChosen`](crate::Event::ExportPathChosen)
     /// or [`Event::ExportCancelled`](crate::Event::ExportCancelled).
-    ///
-    /// The screen makes the file name that the dialog shows at first, in the language of the
-    /// screen.
-    AskExportPath,
+    AskExportPath {
+        /// The file name that the dialog shows at first.
+        ///
+        /// It is the first file name of [`AskSavePath`](Self::AskSavePath), with the
+        /// extension of a PNG file. It is [`None`] when that name is [`None`]. Then the
+        /// screen makes the name in the language of the screen.
+        default_name: Option<String>,
+    },
     /// Ask the artist which image to use as the background image of the sheet, with the
     /// "open" dialog of the OS.
     ///
