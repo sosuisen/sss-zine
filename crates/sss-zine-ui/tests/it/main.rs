@@ -12,6 +12,7 @@ mod about;
 mod accessibility;
 mod angle_field;
 mod app_settings;
+mod arrow_keys;
 mod background;
 mod background_image;
 mod background_image_drop;

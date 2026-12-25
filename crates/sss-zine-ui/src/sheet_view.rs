@@ -2,7 +2,7 @@ use color_picker::{ColorFocuses, OpenColorPanels};
 use freya::{i18n::t, prelude::*};
 use number_slider::SliderHost;
 use sss_zine_core::{
-    DrawingSelectedEvent, Event as ModelEvent, ImageSelectedEvent, Model, ObjectGeometry,
+    Arrow, DrawingSelectedEvent, Event as ModelEvent, ImageSelectedEvent, Model, ObjectGeometry,
     ResizeHandle, SelectedEvent, Selection, TextSelectedEvent, Zoom,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
@@ -927,6 +927,11 @@ impl SheetViewState {
         if is_delete_key(event) && !self.is_busy() {
             self.send(ModelEvent::DeletePressed);
         }
+        if let Some((arrow, with_shift)) = pressed_arrow(event)
+            && !self.is_busy()
+        {
+            self.send(ModelEvent::ArrowPressed { arrow, with_shift });
+        }
         if let Some(command) = undo_key(event)
             && !self.menus.is_any_open()
         {
@@ -990,6 +995,9 @@ impl SheetViewState {
     fn on_key_up(mut self, event: &KeyboardEventData) {
         if event.code == Code::Space {
             self.moves.is_space_held.set_if_modified(false);
+        }
+        if arrow_of(&event.key).is_some() {
+            self.send(ModelEvent::ArrowReleased);
         }
         let is_held =
             event.modifiers.contains(Modifiers::ctrl_or_meta()) && !is_shortcut_key(&event.key);
@@ -1070,6 +1078,27 @@ fn is_delete_key(event: &KeyboardEventData) -> bool {
     let is_key = event.key == Key::Named(NamedKey::Delete)
         || (cfg!(target_os = "macos") && event.key == Key::Named(NamedKey::Backspace));
     is_key && event.modifiers.is_empty()
+}
+
+fn arrow_of(key: &Key) -> Option<Arrow> {
+    match key {
+        Key::Named(NamedKey::ArrowLeft) => Some(Arrow::Left),
+        Key::Named(NamedKey::ArrowRight) => Some(Arrow::Right),
+        Key::Named(NamedKey::ArrowUp) => Some(Arrow::Up),
+        Key::Named(NamedKey::ArrowDown) => Some(Arrow::Down),
+        _ => None,
+    }
+}
+
+fn pressed_arrow(event: &KeyboardEventData) -> Option<(Arrow, bool)> {
+    let arrow = arrow_of(&event.key)?;
+    if event.modifiers.is_empty() {
+        Some((arrow, false))
+    } else if event.modifiers == Modifiers::SHIFT {
+        Some((arrow, true))
+    } else {
+        None
+    }
 }
 
 fn zoom_of(key: &Key) -> Option<Zoom> {

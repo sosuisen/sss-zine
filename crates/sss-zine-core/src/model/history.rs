@@ -48,6 +48,12 @@ impl History {
         self.run = None;
     }
 
+    pub(super) fn cut_arrow_keys(&mut self, sheet: Option<&Sheet>) {
+        if self.run.is_some_and(Run::is_of_arrow_keys) {
+            self.cut(sheet);
+        }
+    }
+
     pub(super) fn answered(&mut self, sheet: Option<&Sheet>) {
         if self.is_step_equal_to(sheet) {
             self.drop_step();
