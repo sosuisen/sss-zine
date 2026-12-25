@@ -169,6 +169,7 @@ fn item_list(fit: ListFit, items: impl IntoIterator<Item = Element>) -> ScrollVi
     ScrollView::new()
         .width(Size::fill())
         .height(Size::flex(1.))
+        .scroll_with_arrows(false)
         .on_sized(move |e: Event<SizedEventData>| {
             fit.measure(|heights| heights.viewport = e.area.height());
         })
