@@ -130,7 +130,7 @@ fn arrow_key_moves_the_selected_text_without_the_caret() {
     assert_eq!(selected_place(&model), (x, y - 1.));
 }
 
-// キャレットの出ているテキストは、矢印キーで動かない。保存していない変更にも、取り消しの段にもならない。取り消すと、テキストを足す前に戻る。
+// キャレットの出ているテキストは、矢印キーで動かない。保存していない変更にも、取り消しの段にもならない。取り消すと、矢印キーを押さなかったときと同じ台紙に戻る。
 #[test]
 fn arrow_key_leaves_the_text_with_the_caret() {
     let mut model = model_with_sheet();
@@ -144,8 +144,11 @@ fn arrow_key_leaves_the_text_with_the_caret() {
 
     assert_eq!(selected_place(&model), place);
     assert!(!model.has_unsaved_changes());
+    let mut untouched = model_with_sheet();
+    add_text(&mut untouched);
     undo(&mut model);
-    assert!(model.sheet().unwrap().objects().is_empty());
+    undo(&mut untouched);
+    assert_eq!(model.sheet(), untouched.sheet());
 }
 
 // 何も選択されていないときの矢印キーは、何もしない。保存の失敗の表示も消えない。台紙が作られる前でも、何も起きない。

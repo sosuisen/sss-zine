@@ -511,6 +511,11 @@ pub enum Event {
         /// Whether Shift was held.
         with_shift: bool,
     },
+    /// The artist released an arrow key on the sheet screen.
+    ///
+    /// The moves by [`Event::ArrowPressed`] up to here are one step of undo, and the next press
+    /// starts another step. The steps of the other changes stay as they are.
+    ArrowReleased,
     /// The artist moved a floating dialog by its title bar and released it.
     ///
     /// The place goes to the settings file, and the next launch shows the dialog there.

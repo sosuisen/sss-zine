@@ -44,6 +44,12 @@ enum Kind {
     DrawingValue,
 }
 
+impl Run {
+    pub(super) fn is_of_arrow_keys(self) -> bool {
+        self.kind == Kind::Arrow
+    }
+}
+
 fn continuing(kind: Kind, id: ObjectId) -> Writing {
     Writing::Continuing(Run {
         kind,
@@ -126,6 +132,7 @@ impl Model {
             | Event::ViewResized { .. }
             | Event::Zoomed { .. }
             | Event::Scrolled { .. }
+            | Event::ArrowReleased
             | Event::StepEnded => Writing::Nothing,
         }
     }

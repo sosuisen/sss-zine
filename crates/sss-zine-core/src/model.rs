@@ -674,6 +674,7 @@ impl Model {
             Event::Zoomed { zoom, anchor } => self.zoom(zoom, anchor),
             Event::Scrolled { dx, dy } => self.scroll(dx, dy),
             Event::StepEnded => self.history.cut(self.sheet.as_ref()),
+            Event::ArrowReleased => self.history.cut_arrow_keys(self.sheet.as_ref()),
             Event::UndoPressed { random } => return self.travel(History::undo, random),
             Event::RedoPressed { random } => return self.travel(History::redo, random),
         }
