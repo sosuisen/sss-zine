@@ -44,9 +44,9 @@ fn dialog_is_not_shown_while_an_image_is_selected() {
     assert!(!is_dialog_shown(&runner));
 }
 
-// 閉じたダイアログは、別のテキストオブジェクトを選択すると、また出る。上の項目が、後から足したテキストオブジェクトである。
+// 「×」で閉じたダイアログは、別のテキストオブジェクトを選択しても、出ない。上の項目が、後から足したテキストオブジェクトである。
 #[test]
-fn closed_dialog_is_shown_again_when_another_text_object_is_selected() {
+fn closed_dialog_stays_closed_when_another_text_object_is_selected() {
     let dir = TempDir::new().unwrap();
     let mut runner = show(&dir, &FakeDialog::default());
     add_sample_text(&mut runner);
@@ -56,7 +56,9 @@ fn closed_dialog_is_shown_again_when_another_text_object_is_selected() {
 
     click_item(&mut runner, 1);
 
-    assert!(is_dialog_shown(&runner));
+    let selected: Vec<bool> = items(&runner).iter().map(|item| item.is_selected).collect();
+    assert_eq!(selected, [false, true]);
+    assert!(!is_dialog_shown(&runner));
 }
 
 // 閉じたダイアログは、同じテキストオブジェクトを選択したまま文字を打っても、出ない。選択を外して、同じテキストオブジェクトを選び直すと、また出る。
