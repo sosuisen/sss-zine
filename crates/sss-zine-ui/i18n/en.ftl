@@ -64,6 +64,7 @@ italic = Italic
 shadow = Shadow
 letter-spacing = Spacing
 line-height = Line height
+reset-format = Reset format
 align-left = Left
 align-left-tip = Align left
 align-center = Center

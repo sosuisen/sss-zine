@@ -181,7 +181,8 @@ impl TextSelectedEvent {
             | Self::BoldChanged(_)
             | Self::ItalicChanged(_)
             | Self::AlignChanged(_)
-            | Self::ShadowChanged(_) => Writing::Once,
+            | Self::ShadowChanged(_)
+            | Self::FormatReset => Writing::Once,
         }
     }
 }

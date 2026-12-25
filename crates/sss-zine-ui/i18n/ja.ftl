@@ -64,6 +64,7 @@ italic = 斜体
 shadow = 影
 letter-spacing = 文字の間隔
 line-height = 行の高さ
+reset-format = 書式リセット
 align-left = 左
 align-left-tip = 左揃え
 align-center = 中央
