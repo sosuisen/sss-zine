@@ -27,7 +27,7 @@ impl FontSize {
     /// Returns [`FontSizeError`] when the number is outside the range.
     pub fn new(size: u32) -> Result<Self, FontSizeError> {
         NonZeroU32::new(size)
-            .filter(|size| size.get() <= Self::MAX)
+            .filter(|size| (Self::MIN..=Self::MAX).contains(&size.get()))
             .map(Self)
             .ok_or(FontSizeError)
     }
