@@ -1,6 +1,6 @@
 use color_picker::{ColorFocuses, Hoverable};
 use freya::{i18n::t, prelude::*};
-use sss_zine_core::TextSelectedEvent;
+use sss_zine_core::{FloatingDialog, TextSelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_document::{
     LetterSpacing, LineHeight, ObjectId, RgbColor, TextAlign as CoreAlign, TextObject, TextShadow,
@@ -9,7 +9,7 @@ use sss_zine_document::{
 
 use crate::{
     FontFamilies, PressedInside,
-    floating_dialog::{DialogPlace, floating_dialog},
+    floating_dialog::{DialogPlace, KeptPlace, floating_dialog},
     font_family_menu::FontFamilyMenu,
     font_size_field::FontSizeField,
     icon_button::{Icon, icon},
@@ -60,7 +60,7 @@ pub(crate) struct TextTools {
     pub(crate) format_focuses: FormatFocuses,
     pub(crate) color_focuses: ColorFocuses,
     pub(crate) options: ObjectOptions,
-    pub(crate) format_position: State<Option<(f32, f32)>>,
+    pub(crate) format_position: KeptPlace,
     pub(crate) families: State<FontFamilies>,
 }
 
@@ -134,13 +134,13 @@ impl FormatFocuses {
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct FormatPlace {
-    pub(crate) position: State<Option<(f32, f32)>>,
+    pub(crate) position: KeptPlace,
 }
 
 impl FormatPlace {
-    pub(crate) fn new() -> Self {
+    pub(crate) fn new(store: State<Store>, dispatcher: State<Dispatcher>) -> Self {
         Self {
-            position: use_state(|| None),
+            position: KeptPlace::use_new(FloatingDialog::Format, store, dispatcher),
         }
     }
 }
@@ -153,7 +153,7 @@ pub(crate) struct FormatDialog {
     pub(crate) store: State<Store>,
     pub(crate) dispatcher: State<Dispatcher>,
     pub(crate) options: ObjectOptions,
-    pub(crate) position: State<Option<(f32, f32)>>,
+    pub(crate) position: KeptPlace,
     pub(crate) focuses: FormatFocuses,
     pub(crate) fields: [AccessibilityId; 3],
 }

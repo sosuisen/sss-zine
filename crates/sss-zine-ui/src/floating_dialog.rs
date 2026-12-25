@@ -1,5 +1,7 @@
 use color_picker::Hoverable;
 use freya::{i18n::t, prelude::*};
+use sss_zine_core::{DialogPosition, Event as ModelEvent, FloatingDialog};
+use sss_zine_dispatcher::{Dispatcher, Store};
 
 use crate::{
     icon_button::{Icon, icon},
@@ -16,21 +18,65 @@ const TITLE_BAR_HEIGHT: f32 = 22.;
 const SCROLLBAR_WIDTH: f32 = 20.;
 
 #[derive(Clone, Copy, PartialEq)]
-pub(crate) struct DialogPlace {
+pub(crate) struct KeptPlace {
+    dialog: FloatingDialog,
     position: State<Option<(f32, f32)>>,
+    store: State<Store>,
+    dispatcher: State<Dispatcher>,
+}
+
+impl KeptPlace {
+    pub(crate) fn use_new(
+        dialog: FloatingDialog,
+        store: State<Store>,
+        dispatcher: State<Dispatcher>,
+    ) -> Self {
+        let position = use_state(|| {
+            let kept = store.peek().model().dialog_position(dialog)?;
+            Some((kept.left(), kept.top()))
+        });
+        Self {
+            dialog,
+            position,
+            store,
+            dispatcher,
+        }
+    }
+
+    fn keep(self) {
+        let Some(position) = self
+            .position
+            .peek()
+            .and_then(|(left, top)| DialogPosition::new(left, top).ok())
+        else {
+            return;
+        };
+        if self.store.peek().model().dialog_position(self.dialog) == Some(position) {
+            return;
+        }
+        let mut store = self.store;
+        self.dispatcher.peek().dispatch(
+            &mut store.write(),
+            ModelEvent::DialogMoved {
+                dialog: self.dialog,
+                position,
+            },
+        );
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct DialogPlace {
+    kept: KeptPlace,
     body_height: State<f32>,
     width: f32,
     first: (f32, f32),
 }
 
 impl DialogPlace {
-    pub(crate) fn use_place(
-        position: State<Option<(f32, f32)>>,
-        width: f32,
-        first: (f32, f32),
-    ) -> Self {
+    pub(crate) fn use_place(kept: KeptPlace, width: f32, first: (f32, f32)) -> Self {
         Self {
-            position,
+            kept,
             body_height: use_state(|| f32::MAX),
             width,
             first,
@@ -45,7 +91,7 @@ impl DialogPlace {
     }
 
     fn shown(self, (width, height): (f32, f32)) -> (f32, f32) {
-        let place = self.position.read().unwrap_or(self.first);
+        let place = self.kept.position.read().unwrap_or(self.first);
         self.inside_window(place, (width, height))
     }
 }
@@ -62,10 +108,11 @@ pub(crate) fn floating_dialog(
     body: impl IntoElement,
 ) -> Rect {
     let DialogPlace {
-        mut position,
+        kept,
         mut body_height,
         ..
     } = place;
+    let mut position = kept.position;
     let window = *Platform::get().current_window().root_size.read();
     let (left, top) = place.shown((window.width, window.height));
     let room = (window.height - top - TITLE_BAR_HEIGHT).max(0.);
@@ -96,6 +143,7 @@ pub(crate) fn floating_dialog(
                 ));
             }
         })
+        .on_global_pointer_up(move |_| kept.keep())
         .child(title_bar(title, (left, top), options))
         .child(
             ScrollView::new()

@@ -3,7 +3,9 @@ use drawing_function_api::{
     ChoiceItem, Field, FieldType, Localized, SliderSpan, Value, localized_text,
 };
 use freya::{i18n::t, prelude::*};
-use sss_zine_core::{DrawFailure, DrawingPanel, DrawingSelectedEvent, Model, Selection};
+use sss_zine_core::{
+    DrawFailure, DrawingPanel, DrawingSelectedEvent, FloatingDialog, Model, Selection,
+};
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_document::{DrawingObject, ObjectId, RgbColor};
 
@@ -14,7 +16,7 @@ use crate::{
     color_swatch::{SWATCH_CORNER_RADIUS, SWATCH_SIZE, swatch_edge},
     drawing_menu::{drawing_name, function_of},
     fields::{color_panel, number_field, text_field},
-    floating_dialog::{DialogPlace, floating_dialog},
+    floating_dialog::{DialogPlace, KeptPlace, floating_dialog},
     language::slider_button_name,
     object_options::ObjectOptions,
     random_number,
@@ -64,13 +66,13 @@ impl DrawingTarget {
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct DrawingOptionsPlace {
-    position: State<Option<(f32, f32)>>,
+    position: KeptPlace,
 }
 
 impl DrawingOptionsPlace {
-    pub(crate) fn new() -> Self {
+    pub(crate) fn new(store: State<Store>, dispatcher: State<Dispatcher>) -> Self {
         Self {
-            position: use_state(|| None),
+            position: KeptPlace::use_new(FloatingDialog::DrawingOptions, store, dispatcher),
         }
     }
 }

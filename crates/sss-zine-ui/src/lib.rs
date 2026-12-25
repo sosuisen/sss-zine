@@ -170,8 +170,8 @@ pub fn root(
         asking_path,
         chosen_shape: use_state(|| None),
     };
-    let format = FormatPlace::new();
-    let drawing_place = DrawingOptionsPlace::new();
+    let format = FormatPlace::new(store, dispatcher);
+    let drawing_place = DrawingOptionsPlace::new(store, dispatcher);
     let options = ObjectOptions::new();
     let eyedropper = Eyedropper::new();
     let has_start_screen = use_hook(|| store.peek().model().shows_start_screen());
