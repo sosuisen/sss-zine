@@ -30,12 +30,12 @@ const OPTIONS: &str = "オプション";
 pub(super) const TITLE: &str = "文字の書式";
 const CLOSE: &str = "閉じる";
 const DESELECT: &str = "選択解除";
-const SETTINGS: &str = "設定";
+pub(super) const SETTINGS: &str = "設定";
 const SETTINGS_TITLE: &str = "台紙の設定";
-const BOLD: &str = "太字";
-const ITALIC: &str = "斜体";
+pub(super) const BOLD: &str = "太字";
+pub(super) const ITALIC: &str = "斜体";
 const LEFT: &str = "左";
-const CENTER: &str = "中央";
+pub(super) const CENTER: &str = "中央";
 const RIGHT: &str = "右";
 const JUSTIFY: &str = "均等配置";
 const JUSTIFY_ALL: &str = "両端揃え";
@@ -44,9 +44,9 @@ const JUSTIFY_TIP: &str = "均等配置（最終行左／上揃え）";
 const JUSTIFY_ALL_TIP: &str = "両端揃え（全行を均等配置）";
 const NEW_TEXT: &str = "テキスト";
 
-type Format = (bool, bool, TextAlign);
-const PLAIN: Format = (false, false, TextAlign::Left);
-const STYLED: Format = (true, true, TextAlign::Center);
+pub(super) type Format = (bool, bool, TextAlign);
+pub(super) const PLAIN: Format = (false, false, TextAlign::Left);
+pub(super) const STYLED: Format = (true, true, TextAlign::Center);
 
 fn file_with_two_formats(dir: &Path) -> PathBuf {
     let manifest = r#"{"version": 1, "sheet": {"width": 600, "height": 400}, "objects": [
@@ -134,7 +134,7 @@ pub(super) fn press_escape(runner: &mut TestingRunner) {
     settle(runner);
 }
 
-fn shown_format(runner: &TestingRunner) -> Format {
+pub(super) fn shown_format(runner: &TestingRunner) -> Format {
     let is_selected = |name| choice(runner, name).expect(name).is_selected;
     let align = [
         (LEFT, TextAlign::Left),
