@@ -227,3 +227,24 @@ fn release_of_another_key_does_not_cut_the_run_of_arrow_keys() {
 
     assert_eq!(place(frame(&runner)), place(before));
 }
+
+// キャレットの出ているテキストオブジェクトで、キャレットが動かない矢印キーを押して離しても、文字の入力の続きは切れない。文字の末尾で右の矢印キーを押して離し、その前と後に打った文字は、取り消しの1回で、まとめて消える。
+#[test]
+fn released_arrow_key_does_not_cut_the_run_of_typed_characters() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text_without_its_dialog(&mut runner);
+    settle(&mut runner);
+    show_caret(&mut runner);
+    send_key(&mut runner, NamedKey::End, Modifiers::empty());
+    let text = shown_texts(&runner)[0].characters.clone();
+
+    type_characters(&mut runner, "a");
+    press(&mut runner, NamedKey::ArrowRight);
+    release(&mut runner, NamedKey::ArrowRight);
+    type_characters(&mut runner, "b");
+    assert_eq!(shown_texts(&runner)[0].characters, format!("{text}ab"));
+    undo(&mut runner);
+
+    assert_eq!(shown_texts(&runner)[0].characters, text);
+}
