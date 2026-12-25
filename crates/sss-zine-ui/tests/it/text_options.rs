@@ -218,19 +218,23 @@ fn top_options_button_shows_the_closed_format_dialog_again() {
     assert!(items(&runner)[0].is_selected);
 }
 
-// 「文字の書式」のダイアログが出ている間は、いちばん上の「オプション」は、押せない形である。「×」で閉じると押せる形になり、押して出し直すと、また押せない形になる。
+// 「文字の書式」のダイアログが出ている間に、いちばん上の「オプション」を押すと、ダイアログは閉じる。もう一度押すと、また出る。その間、「オプション」は押せる形のままで、選択は、そのままである。
 #[test]
-fn top_options_button_is_disabled_while_the_format_dialog_is_shown() {
+fn top_options_button_closes_and_shows_the_format_dialog_at_each_press() {
     let dir = TempDir::new().unwrap();
     let mut runner = show(&dir, &FakeDialog::default());
     add_sample_text(&mut runner);
-    assert!(!top_options(&runner).is_enabled);
+    assert!(is_dialog_shown(&runner));
+    assert!(top_options(&runner).is_enabled);
 
-    close_dialog(&mut runner);
+    press_top_options(&mut runner);
+    assert!(!is_dialog_shown(&runner));
     assert!(top_options(&runner).is_enabled);
     press_top_options(&mut runner);
 
-    assert!(!top_options(&runner).is_enabled);
+    assert!(is_dialog_shown(&runner));
+    assert!(top_options(&runner).is_enabled);
+    assert!(items(&runner)[0].is_selected);
 }
 
 // 「×」で閉じたあとに別のテキストオブジェクトを選択すると、いちばん上の「オプション」は、押せる形のままである。押すと、選択したテキストオブジェクトのダイアログが出る。上の項目が、後から足したテキストオブジェクトである。
