@@ -118,17 +118,16 @@ fn dropping_panics_while_a_choice_is_pending() {
     )]));
 }
 
-// 台紙の行にドロップした画像は、背景画像になっても、保存の既定の名前を変えない。名前を決めずに保存先を尋ねる。
+// 保存の名前がまだない台紙で、台紙の行にドロップした画像を背景画像にすると、その画像の名前が保存の既定の名前になる。拡張子は`.zine`に替わる。
 #[test]
-fn image_dropped_on_the_sheet_row_does_not_name_the_save_file() {
+fn image_dropped_on_the_sheet_row_names_the_save_file_when_placed() {
     let mut model = model_with_sheet();
     drop_on_the_row(&mut model, &png("sample.png", 30, 20));
     model.handle(Event::BackgroundImagePlaced(BackgroundImageChoice::Actual));
-    assert_eq!(background_file_name(&model).as_deref(), Some("sample.png"));
 
     let effects = model.handle(Event::SavePressed);
 
-    assert_eq!(asked_name(&effects), None);
+    assert_eq!(asked_name(&effects).as_deref(), Some("sample.zine"));
 }
 
 fn model_with_a_failed_choice() -> Model {
