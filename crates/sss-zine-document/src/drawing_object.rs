@@ -148,3 +148,7 @@ impl DrawingObject {
         self.frame = frame;
     }
 }
+
+pub(crate) fn plugin_file_name(plugin: &str) -> &str {
+    plugin.rsplit('/').next().unwrap_or(plugin)
+}

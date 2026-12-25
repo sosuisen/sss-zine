@@ -20,6 +20,7 @@ use crate::{
     BackgroundImage, BackgroundPlacement, BlendMode, DrawingObject, ImageObject, LetterSpacing,
     LineHeight, Object, ObjectId, Opacity, RgbColor, Rotation, RotationError, Sheet, SheetSize,
     TextAlign, TextObject, WritingMode,
+    drawing_object::plugin_file_name,
     frame::Frame,
     hundredths::Hundredths,
     image_object::DecodedImage,
@@ -580,7 +581,7 @@ fn object_of(
                 .map_err(|_| ReadZineError::Invalid)?;
             Ok(Object::Drawing(DrawingObject {
                 id,
-                plugin: non_empty(Some(plugin))?.unwrap_or_default(),
+                plugin: non_empty(Some(plugin_file_name(&plugin).to_owned()))?.unwrap_or_default(),
                 plugin_version: positive(plugin_version)?,
                 arguments: arguments
                     .into_iter()
