@@ -107,7 +107,7 @@ pub struct Model {
     font_families: Option<Vec<String>>,
     missing_fonts: Vec<String>,
     awaited_background_image: Option<BackgroundImageSource>,
-    pending_background_image: Option<BackgroundImage>,
+    pending_background_image: Option<(BackgroundImage, BackgroundImageSource)>,
     has_background_image_failed: bool,
     pending_call: Option<PendingCall>,
     dropped_usages: usize,
@@ -533,7 +533,9 @@ impl Model {
     /// until a save file is opened.
     /// The image is not on the sheet yet.
     pub fn pending_background_image(&self) -> Option<&BackgroundImage> {
-        self.pending_background_image.as_ref()
+        self.pending_background_image
+            .as_ref()
+            .map(|(image, _)| image)
     }
 
     /// Returns whether the last file chosen for the background image could not be used.
@@ -800,7 +802,7 @@ impl Model {
         self.pending_background_image = bytes
             .as_deref()
             .and_then(DecodedImage::decode)
-            .map(|image| BackgroundImage::new(path, image));
+            .map(|image| (BackgroundImage::new(path, image), source));
         match (source, self.pending_background_image.is_some()) {
             (BackgroundImageSource::Dialog, is_read) => self.has_background_image_failed = !is_read,
             (BackgroundImageSource::Drop, true) => self.artist_acted(),
@@ -809,10 +811,14 @@ impl Model {
     }
 
     fn place_background_image(&mut self, choice: BackgroundImageChoice) -> Vec<Effect> {
-        let mut image = self
+        let (mut image, source) = self
             .pending_background_image
             .take()
             .expect("contract: BackgroundImagePlaced must arrive while an image waits");
+        if source == BackgroundImageSource::Drop {
+            self.default_save_name
+                .get_or_insert_with(|| save_name_of(&image.file_name()));
+        }
         let sheet = self
             .sheet
             .as_mut()
