@@ -6,8 +6,9 @@ use super::SHORTCUT_KEY;
 use super::keyboard::press_with_modifiers;
 use super::selection::{click_item, show_caret};
 use super::sheet_view::show_sheet;
-use super::text::{add_sample_text, items};
+use super::text::{add_sample_text, click, items, text_areas};
 use super::typing::{compose, press, shown_texts, type_characters};
+use super::undo_keys::move_by;
 use super::waiting::settle;
 
 fn key_down(runner: &mut TestingRunner, key: Key, code: Code, modifiers: Modifiers) {
@@ -177,6 +178,55 @@ fn composing_characters_are_shown_underlined_at_the_caret() {
     assert_eq!(items(&runner)[0].name, "テキスト");
 }
 
+// 文字の範囲を選んで日本語入力を始めると、選んだ範囲が消え、変換中の文字がその位置に出る。確定した文字が、選んだ範囲と置き換わる。右から左に選んでも、左から右に選んでも、同じである。
+#[test]
+fn composing_over_a_selected_range_replaces_it() {
+    for (caret, arrow, code) in [
+        (NamedKey::End, NamedKey::ArrowLeft, Code::ArrowLeft),
+        (NamedKey::Home, NamedKey::ArrowRight, Code::ArrowRight),
+    ] {
+        let dir = TempDir::new().unwrap();
+        let mut runner = sheet_with_sample_text(&dir);
+        press(&mut runner, caret);
+        press_with_shift(&mut runner, arrow, code);
+        press_with_shift(&mut runner, arrow, code);
+        let (kept_before, kept_after) = if arrow == NamedKey::ArrowLeft {
+            ("テキ", "")
+        } else {
+            ("", "スト")
+        };
+
+        compose(&mut runner, "に");
+        compose(&mut runner, "にほ");
+
+        let text = &shown_texts(&runner)[0];
+        assert_eq!(text.characters, format!("{kept_before}にほ{kept_after}"));
+        assert_eq!(text.underlined, "にほ");
+        assert!(text.highlights.is_empty());
+
+        compose(&mut runner, "");
+        type_characters(&mut runner, "日本");
+
+        let replaced = format!("{kept_before}日本{kept_after}");
+        assert_eq!(shown_texts(&runner)[0].characters, replaced);
+        assert_eq!(items(&runner)[0].name, replaced);
+    }
+}
+
+// 変換中にすべての文字を選んでから変換を続けても、変換中の文字だけが替わり、確定してある文字は残る。
+#[test]
+fn selecting_during_a_composition_keeps_the_committed_characters() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = sheet_with_sample_text(&dir);
+    compose(&mut runner, "に");
+    press_with_shortcut_key(&mut runner, "a");
+
+    compose(&mut runner, "にほ");
+
+    assert_eq!(shown_texts(&runner)[0].characters, "テキストにほ");
+    assert_eq!(items(&runner)[0].name, "テキスト");
+}
+
 // パネルで別のテキストオブジェクトを選び、ハンドルをクリックすると、変換中の文字は捨てられ、カーソルは選んだテキストオブジェクトの末尾に出る。ショートカットのキーとZは、選んだテキストオブジェクトに打った文字だけを取り消す。2つ目に追加したテキストオブジェクトでも、カーソルを動かせて、変換中の文字が出る。
 #[test]
 fn selecting_another_text_starts_its_editing_afresh() {
@@ -257,6 +307,44 @@ fn key_in_the_same_batch_as_selecting_another_text_is_dropped() {
     assert_eq!(texts[0].characters, "テキスト");
     assert_eq!(texts[0].cursor, None);
     assert_eq!(texts[1].characters, "テキスト上");
+}
+
+// 台紙の上の別のテキストオブジェクトを押すことと、日本語入力の変換の始まりが、描き直す前にまとめて届いても、どちらのテキストオブジェクトの文字も変わらない。前のテキストオブジェクトで範囲を選んでいたときである。
+#[test]
+fn composition_in_the_same_batch_as_pressing_another_text_changes_no_text() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = sheet_with_sample_text(&dir);
+    let below = text_areas(&runner)[0].center();
+    add_sample_text(&mut runner);
+    type_characters(&mut runner, "上");
+    move_by(&mut runner, (0., 150.));
+    let above = text_areas(&runner)
+        .into_iter()
+        .map(|area| area.center())
+        .find(|center| (center.1 - below.1).abs() > 100.)
+        .unwrap();
+    click(&mut runner, above);
+    press_with_shift(&mut runner, NamedKey::Home, Code::Home);
+    assert!(
+        shown_texts(&runner)
+            .iter()
+            .any(|text| !text.highlights.is_empty())
+    );
+
+    runner.send_event(PlatformEvent::Mouse {
+        name: MouseEventName::MouseDown,
+        cursor: (f64::from(below.0), f64::from(below.1)).into(),
+        button: Some(MouseButton::Left),
+    });
+    runner.send_event(PlatformEvent::ImePreedit {
+        name: ImeEventName::Preedit,
+        text: "に".to_owned(),
+        cursor: None,
+    });
+    settle(&mut runner);
+
+    let names: Vec<String> = items(&runner).into_iter().map(|item| item.name).collect();
+    assert_eq!(names, ["テキスト上", "テキスト"]);
 }
 
 // ショートカットのキーでない修飾キー（macOSではCtrl、ほかのOSではWindowsキー）を押しながら、A、C、X、V、Z、Yを打っても、文字は入らず、操作としても働かない。
