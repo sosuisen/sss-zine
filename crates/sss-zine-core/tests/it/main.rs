@@ -64,6 +64,7 @@ mod undoing;
 mod vertical_text;
 mod view;
 mod visibility;
+mod dialog_position;
 mod window_size;
 mod window_title;
 mod zooming;
