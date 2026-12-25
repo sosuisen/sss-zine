@@ -15,6 +15,7 @@ mod deselecting;
 mod dialog_position;
 mod drawing;
 mod drawing_file;
+mod drawing_plugin_name;
 mod drawing_resizing;
 mod drawing_svg_limits;
 mod duplicating;
