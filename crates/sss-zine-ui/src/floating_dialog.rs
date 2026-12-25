@@ -143,7 +143,11 @@ pub(crate) fn floating_dialog(
                 ));
             }
         })
-        .on_global_pointer_up(move |_| kept.keep())
+        .on_global_pointer_up(move |event: Event<PointerEventData>| {
+            if event.is_primary() {
+                kept.keep();
+            }
+        })
         .child(title_bar(title, (left, top), options))
         .child(
             ScrollView::new()
