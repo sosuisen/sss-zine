@@ -151,6 +151,7 @@ pub(crate) fn floating_dialog(
         .child(title_bar(title, (left, top), options))
         .child(
             ScrollView::new()
+                .scroll_with_arrows(false)
                 .width(Size::fill())
                 .height(Size::px(height.min(room)))
                 .show_scrollbar(height > room)

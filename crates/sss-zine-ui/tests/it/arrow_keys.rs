@@ -2,7 +2,10 @@ use freya::prelude::*;
 use freya_testing::prelude::*;
 use tempfile::TempDir;
 
-use super::delete_key::{has_caret, send_key, text_clicked_in_the_panel};
+use super::delete_key::{
+    has_caret, image_with_the_thumb_of_the_list_dragged, release as release_cursor, send_key,
+    text_clicked_in_the_panel,
+};
 use super::dragging::point;
 use super::drawing_options::with_drawing;
 use super::format_spacing::input;
@@ -10,7 +13,7 @@ use super::selection::{frame_areas, show_caret};
 use super::sheet_settings::click_label;
 use super::sheet_view::{Area, drop_files, plain_png, sheet_area, show_sheet};
 use super::size_fields::width_name;
-use super::text::add_sample_text_without_its_dialog;
+use super::text::{add_sample_text_without_its_dialog, items};
 use super::typing::{shown_texts, type_characters};
 use super::undo_keys::undo;
 use super::waiting::{click_into_field, settle};
@@ -247,4 +250,20 @@ fn released_arrow_key_does_not_cut_the_run_of_typed_characters() {
     undo(&mut runner);
 
     assert_eq!(shown_texts(&runner)[0].characters, text);
+}
+
+// オブジェクトパネルの一覧のスクロールバーのつまみをドラッグして離したあとに上矢印キーを押しても、一覧はスクロールしない。選択されているオブジェクトは1px動く。
+#[test]
+fn arrow_key_does_not_scroll_the_list_of_the_object_panel() {
+    let dir = TempDir::new().unwrap();
+    let (mut runner, at) = image_with_the_thumb_of_the_list_dragged(&dir);
+    release_cursor(&mut runner, at);
+    let rows: Vec<f32> = items(&runner).iter().map(|item| item.area.top).collect();
+    let before = frame(&runner);
+
+    press(&mut runner, NamedKey::ArrowUp);
+
+    let after: Vec<f32> = items(&runner).iter().map(|item| item.area.top).collect();
+    assert_eq!(after, rows);
+    assert_eq!(place(frame(&runner)), moved(before, (0., -1.)));
 }

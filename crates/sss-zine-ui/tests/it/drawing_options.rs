@@ -14,13 +14,14 @@ use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use super::color_history::saved_history;
 use super::color_panel::{panel_area, slider, type_in_panel};
+use super::delete_key::send_key;
 use super::drawing_menu::{ENGLISH_PROBE_NAME, PANEL, PROBE, PROBE_NAME, open_menu, press, put};
 use super::format_dialog::{close_dialog, drag, press_deselect, press_escape};
 use super::format_spacing::dialog_area as format_dialog_area;
 use super::format_spacing::{input, replace};
 use super::leaving::{label_areas, press_discard, press_open};
 use super::saving::{FakeDialog, press_save, show};
-use super::selection::click_item;
+use super::selection::{click_item, frame_areas};
 use super::sheet_size_dialog::group_area;
 use super::sheet_view::{
     Area, area_of, cancelled_dialogs, label_area, painted_color, show_sheet,
@@ -642,11 +643,22 @@ fn dragging_the_scrollbar_thumb_brings_the_last_field_into_the_dialog() {
     let dialog = options_dialog(&runner).unwrap();
     let last = LABELS[LABELS.len() - 1];
     assert!(!inside(dialog, group_area(&runner, last).unwrap()));
+
+    drag_the_thumb_of_the_dialog_down(&mut runner);
+
+    let field = group_area(&runner, last).unwrap();
+    assert!(
+        inside(options_dialog(&runner).unwrap(), field),
+        "{dialog:?} {field:?}"
+    );
+}
+
+fn drag_the_thumb_of_the_dialog_down(runner: &mut TestingRunner) {
+    let dialog = options_dialog(runner).unwrap();
     let thumb = (
         f64::from(dialog.right() - SCROLLBAR_WIDTH / 2.),
         f64::from(dialog.top + 22. + 10.),
     );
-
     runner.move_cursor(thumb);
     runner.sync_and_update();
     runner.press_cursor(thumb);
@@ -654,13 +666,27 @@ fn dragging_the_scrollbar_thumb_brings_the_last_field_into_the_dialog() {
     runner.move_cursor((thumb.0, thumb.1 + 400.));
     runner.sync_and_update();
     runner.release_cursor((thumb.0, thumb.1 + 400.));
-    settle(&mut runner);
+    settle(runner);
+}
 
+// ダイアログのスクロールバーのつまみをドラッグして離したあとに上矢印キーを押しても、ダイアログの中身はスクロールしない。選択されている描画オブジェクトは上に動く。
+#[test]
+fn arrow_key_does_not_scroll_the_dialog() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_drawing_in(&dir, SHORT);
+    let last = LABELS[LABELS.len() - 1];
+    let start = group_area(&runner, last).unwrap();
+    drag_the_thumb_of_the_dialog_down(&mut runner);
     let field = group_area(&runner, last).unwrap();
-    assert!(
-        inside(options_dialog(&runner).unwrap(), field),
-        "{dialog:?} {field:?}"
-    );
+    assert!(field.top < start.top, "{field:?} {start:?}");
+    let frame = frame_areas(&runner)[0];
+
+    send_key(&mut runner, NamedKey::ArrowUp, Modifiers::empty());
+
+    assert_eq!(group_area(&runner, last).unwrap().top, field.top);
+    let moved = frame_areas(&runner)[0];
+    assert_eq!(moved.left, frame.left);
+    assert!(moved.top < frame.top, "{moved:?} {frame:?}");
 }
 
 // 色を選んでも、色を選ぶ部品は開いたままで、続けて別の色を選べる。
@@ -847,6 +873,36 @@ fn bottom_item_of_a_long_choice_is_chosen_after_scrolling_the_list() {
 
     assert!(label_area(&runner, |text| text == "no field has this name").is_some());
     assert_eq!(selected_rows(&runner), ["UNKNOWN-INVALID"]);
+}
+
+// 6行より長いchoiceの一覧のスクロールバーのつまみをドラッグして離したあとに上矢印キーを押しても、一覧はスクロールしない。選択されている描画オブジェクトは1px上に動く。
+#[test]
+fn arrow_key_does_not_scroll_a_long_choice() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_drawing(&dir);
+    let list = group_area(&runner, LABELS[0]).unwrap();
+    let first = rows(&runner)[0].area;
+    let thumb = (
+        f64::from(list.right() - SCROLLBAR_WIDTH / 2.),
+        f64::from(first.top + 6.),
+    );
+    runner.move_cursor(thumb);
+    runner.sync_and_update();
+    runner.press_cursor(thumb);
+    runner.sync_and_update();
+    runner.move_cursor((thumb.0, thumb.1 + 40.));
+    runner.sync_and_update();
+    runner.release_cursor((thumb.0, thumb.1 + 40.));
+    settle(&mut runner);
+    let tops = row_tops(&runner, LABELS[0]);
+    assert!(tops[0] < first.top, "{tops:?} {first:?}");
+    let frame = frame_areas(&runner)[0];
+
+    send_key(&mut runner, NamedKey::ArrowUp, Modifiers::empty());
+
+    assert_eq!(row_tops(&runner, LABELS[0]), tops);
+    let moved = frame_areas(&runner)[0];
+    assert_eq!((moved.left, moved.top), (frame.left, frame.top - 1.));
 }
 
 const SHORT_CHOICES: &[u8] =

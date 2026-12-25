@@ -317,6 +317,7 @@ fn choice(items: &[ChoiceItem], value: &Value, sender: &ValueSender, language: &
         rect().width(Size::fill()).children(rows).into_element()
     } else {
         ScrollView::new()
+            .scroll_with_arrows(false)
             .width(Size::fill())
             .height(Size::px(ROW_HEIGHT * SHOWN_ROWS as f32))
             .children(rows)

@@ -502,7 +502,7 @@ fn hold(runner: &mut TestingRunner, at: (f32, f32)) {
     settle(runner);
 }
 
-fn release(runner: &mut TestingRunner, at: (f32, f32)) {
+pub(super) fn release(runner: &mut TestingRunner, at: (f32, f32)) {
     runner.release_cursor(point(at));
     settle(runner);
 }
@@ -554,7 +554,9 @@ fn delete_key_does_nothing_while_a_scroll_thumb_is_held() {
     assert!(items(&runner).is_empty());
 }
 
-fn image_with_the_thumb_of_the_list_dragged(dir: &TempDir) -> (TestingRunner, (f32, f32)) {
+pub(super) fn image_with_the_thumb_of_the_list_dragged(
+    dir: &TempDir,
+) -> (TestingRunner, (f32, f32)) {
     let mut runner = show_overflowing_list(dir);
     drop_red_image(&mut runner, dir);
     let list = item_list(&runner);
