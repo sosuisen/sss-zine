@@ -273,20 +273,23 @@ impl Model {
 
     pub(super) fn make_drawing_panel(&mut self, id: ObjectId, random: u32) -> Vec<Effect> {
         let drawing = self.drawing(id);
-        let is_listed = self
-            .drawing_functions
-            .iter()
-            .any(|function| function.plugin == drawing.plugin());
-        let effect = Effect::File(FileEffect::CallUsage {
-            plugin: drawing.plugin().to_owned(),
-            plugin_version: Some(drawing.plugin_version()),
-        });
-        if !is_listed {
+        let Some(function) = self.drawing_function_of(drawing) else {
             self.drawing_panel = Some(DrawingPanel::Missing);
             return Vec::new();
-        }
+        };
+        let effect = Effect::File(FileEffect::CallUsage {
+            plugin: function.plugin.clone(),
+            plugin_version: Some(drawing.plugin_version()),
+        });
         self.pending_call = Some(PendingCall::PanelUsage { id, random });
         vec![effect]
+    }
+
+    fn place_of_listed_plugin(&self, drawing: &DrawingObject) -> String {
+        self.drawing_function_of(drawing)
+            .expect("contract: the plugin of a drawing with inputs is in the list")
+            .plugin
+            .clone()
     }
 }
 
@@ -307,6 +310,8 @@ impl SelectedDrawing<'_> {
     /// Panics when no field has the name of [`DrawingSelectedEvent::ValueChanged`], and when
     /// its value does not fit the field.
     /// Panics when the ratio of [`DrawingSelectedEvent::Resized`] has a zero.
+    /// Panics when the inputs are shown and no plugin of
+    /// [`Model::drawing_functions`] has the file name of the plugin of the drawing.
     pub fn handle(&mut self, event: DrawingSelectedEvent) -> Vec<Effect> {
         let id = self.id;
         self.model.record(event.writing(id), |model| {
@@ -362,7 +367,7 @@ impl SelectedDrawing<'_> {
             return Vec::new();
         }
         let effect = Effect::File(FileEffect::CallDraw {
-            plugin: drawing.plugin().to_owned(),
+            plugin: self.model.place_of_listed_plugin(drawing),
             plugin_version: drawing.plugin_version(),
             arguments: drawing.arguments().to_vec(),
             frame: frame_size(drawing.width(), drawing.height()),
@@ -391,7 +396,7 @@ impl SelectedDrawing<'_> {
         let arguments = arguments_of(&inputs.fields, &inputs.values);
         let drawing = self.model.drawing(self.id);
         let effect = Effect::File(FileEffect::CallDraw {
-            plugin: drawing.plugin().to_owned(),
+            plugin: self.model.place_of_listed_plugin(drawing),
             plugin_version: drawing.plugin_version(),
             arguments: arguments.clone(),
             frame: frame_size(drawing.width(), drawing.height()),

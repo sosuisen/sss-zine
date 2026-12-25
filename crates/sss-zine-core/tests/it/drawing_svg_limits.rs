@@ -55,7 +55,7 @@ fn drawing_with_a_too_long_svg_opens_without_a_picture() {
             2.,
             20.,
             10.,
-            "shapes/star.wasm",
+            "star.wasm",
             1,
             &[argument("fill", Value::Color("ffd700".to_owned()))][..],
         )

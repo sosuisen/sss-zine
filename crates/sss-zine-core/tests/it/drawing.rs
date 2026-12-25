@@ -12,6 +12,7 @@ use super::images::model_with_sheet;
 use super::support::svg;
 
 pub(super) const STAR: &str = "shapes/star.wasm";
+pub(super) const STAR_FILE: &str = "star.wasm";
 
 pub(super) fn model_with_functions() -> Model {
     let mut model = model_with_sheet();
@@ -113,7 +114,7 @@ pub(super) fn drawings_of(model: &Model) -> Vec<DrawingObject> {
         .collect()
 }
 
-// 追加のときの2度の`draw`が返ると、描画オブジェクトが、台紙の中央に、SVGの幅と高さの枠で追加され、選択される。描画オブジェクトは、プラグインの場所、プラグインバージョン、`draw`に渡した引数、返ったSVGを持つ。
+// 追加のときの2度の`draw`が返ると、描画オブジェクトが、台紙の中央に、SVGの幅と高さの枠で追加され、選択される。描画オブジェクトは、プラグインのファイル名、プラグインバージョン、`draw`に渡した引数、返ったSVGを持つ。フォルダーのパスは持たない。
 #[test]
 fn returned_drawing_is_added_at_the_center_and_selected() {
     let mut model = model_with_functions();
@@ -134,7 +135,7 @@ fn returned_drawing_is_added_at_the_center_and_selected() {
         (added.x(), added.y(), added.width(), added.height()),
         (400., 350., 200., 100.)
     );
-    assert_eq!(added.plugin(), STAR);
+    assert_eq!(added.plugin(), STAR_FILE);
     assert_eq!(added.plugin_version(), 2);
     assert_eq!(
         added.arguments(),
@@ -523,7 +524,7 @@ pub(super) fn change_value(model: &mut Model, name: &str, value: Value) -> Vec<E
         })
 }
 
-// 入力欄の値が変わると、入力欄のすべての値を引数にして、描画オブジェクトのプラグインバージョンと今の枠の大きさで`draw`を呼ぶエフェクトが返る。
+// 入力欄の値が変わると、入力欄のすべての値を引数にして、描画オブジェクトのプラグインバージョンと今の枠の大きさで`draw`を呼ぶエフェクトが返る。エフェクトのプラグインは、ファイル名で探した、サブフォルダーつきの場所である。
 #[test]
 fn changed_value_calls_draw_with_all_the_values_and_the_current_frame_size() {
     let mut model = model_with_functions();

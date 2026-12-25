@@ -4,7 +4,9 @@ use sss_zine_core::{
     ResizeHandle, SelectedEvent, UsageFailure,
 };
 
-use super::drawing::{change_value, click_drawing, drawing, drawings_of, model_with_functions};
+use super::drawing::{
+    STAR, change_value, click_drawing, drawing, drawings_of, model_with_functions,
+};
 use super::drawing_file::{model_with_a_drawing, open};
 use super::image_resizing::fixed_of;
 use super::saving::{saved, written};
@@ -256,7 +258,7 @@ fn release(model: &mut Model, from: (f64, f64)) -> Vec<Effect> {
         .handle(DrawingSelectedEvent::ResizeEnded { from })
 }
 
-// ハンドルを離したとき、枠の大きさがドラッグの前と違えば、描画オブジェクトのプラグインバージョンと引数と今の枠の大きさで`draw`を呼ぶエフェクトが返る。
+// ハンドルを離したとき、枠の大きさがドラッグの前と違えば、描画オブジェクトのプラグインバージョンと引数と今の枠の大きさで`draw`を呼ぶエフェクトが返る。エフェクトのプラグインは、ファイル名で探した、サブフォルダーつきの場所である。
 #[test]
 fn release_of_a_handle_after_a_size_change_calls_draw_with_the_current_frame_size() {
     let (mut model, added) = model_with_a_drawing();
@@ -267,7 +269,7 @@ fn release_of_a_handle_after_a_size_change_calls_draw_with_the_current_frame_siz
     assert_eq!(
         effects,
         [Effect::File(FileEffect::CallDraw {
-            plugin: added.plugin().to_owned(),
+            plugin: STAR.to_owned(),
             plugin_version: added.plugin_version(),
             arguments: added.arguments().to_vec(),
             frame: FrameSize::new(240., 100.),

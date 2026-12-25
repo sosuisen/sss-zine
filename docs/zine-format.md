@@ -103,7 +103,7 @@ images/
 | `line_height` | 50から500までの整数か`null`。省いてもよい | テキストオブジェクトの行の高さ。フォントサイズに対する割合（%）である。`null`は「自動」で、フォントが持つ、ふつうの行の高さを表す。省いたときも「自動」として読む。範囲の外の値と、整数でない値のファイルは、読み解けない。形式の番号は1のままである。 |
 | `writing_mode` | `"horizontal-tb"`、`"vertical-rl"`か`null`。省いてもよい | テキストオブジェクトの書く向き。値は、CSSの`writing-mode`と同じである。`"horizontal-tb"`は横書きで、字は左から右へ、行は上から下へ並ぶ。`"vertical-rl"`は縦書きで、字は上から下へ、列は右から左へ並ぶ。省いたときと`null`のときは、`"horizontal-tb"`として読む。ほかの値のファイルは、読み解けない。形式の番号は1のままである。 |
 | `text` | 文字列。空でもよい | テキストオブジェクトの文字。改行も、この文字列の中に入れる。 |
-| `plugin` | 空でない文字列 | 描画オブジェクトのプラグインの場所。`drawing-functions`のフォルダーからの相対パスである（例: `shapes/star.wasm`）。 |
+| `plugin` | 空でない文字列 | 描画オブジェクトのプラグインのファイル名（例: `star.wasm`）。フォルダーのパスは書かない。プラグインが`drawing-functions`のサブフォルダーにあっても、同じである。読むときは、最後の`/`より後だけを使う（#604）。前の版のアプリが書いたファイルには、`drawing-functions`のフォルダーからの相対パスが入っている（例: `shapes/star.wasm`）。最後の`/`より後が空のファイルは、読み解けない。 |
 | `plugin_version` | 1以上の整数 | 描画オブジェクトを描いたときの、プラグインバージョン。 |
 | `arguments` | 配列。空でもよい | 描画オブジェクトの引数。`draw`に渡した名前と値の組である。並びは、`usage`の入力欄の並びである。 |
 | `arguments`の`name` | 空でない文字列 | 引数の名前。 |
@@ -112,6 +112,7 @@ images/
 
 - 表の項目は、`sheet`の`background`と`background_image`、オブジェクトの`opacity`と`blend`と`rotation`と`visible`と`flip_horizontal`と`flip_vertical`、テキストオブジェクトの`font_family`、`color`、`bold`、`italic`、`align`、`letter_spacing`、`line_height`、`writing_mode`、`shadow`、`shadow_x`、`shadow_y`、`shadow_blur`、`shadow_color`を除いて、すべて必須である。`background_image`の`file`、`name`、`placement`は、`background_image`があるときは、すべて必須である。`file`と`name`は、画像だけが持つ。`font_size`、`font_family`、`color`、`bold`、`italic`、`align`、`letter_spacing`、`line_height`、`writing_mode`、`shadow`、`shadow_x`、`shadow_y`、`shadow_blur`、`shadow_color`、`text`は、テキストオブジェクトだけが持つ。
 - `plugin`、`plugin_version`、`arguments`は、描画オブジェクトだけが持つ。`file`は、画像と描画オブジェクトが持つ。描画オブジェクトは、`name`を持たない。
+- アプリは、`plugin`のファイル名と同じファイル名のプラグインを、`drawing-functions`のフォルダーとそのサブフォルダーから探す。同じファイル名のプラグインが2つ以上あるときは、相対パスの文字の順で先のものを使う。
 - 描画オブジェクトの`file`は、`draw`が返したSVGのファイルの、zipの中での名前である。
 - 描画オブジェクトの`width`と`height`は、枠の大きさである。SVGの大きさと違ってよい。
 - `font_family`がないときは、`null`と同じに扱う。

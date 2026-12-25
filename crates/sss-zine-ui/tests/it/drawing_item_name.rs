@@ -182,21 +182,33 @@ fn dialog_of_a_function_without_a_readable_name_shows_the_name_that_the_item_sho
     );
 }
 
-// 描画関数のフォルダーにプラグインがない描画オブジェクトの項目には、拡張子`.wasm`を外したプラグインの場所が出る。「描画オプション」のダイアログにも、同じ名前が出る。ファイルの名前だけが同じ別の描画関数の表示名は出ない。
+// ファイルに書かれたフォルダーと違うフォルダーにあるプラグインでも、ファイルの名前が同じなら、描画オブジェクトの項目には、その描画関数の表示名が出る。「描画オプション」のダイアログにも、同じ名前が出る。
 #[test]
-fn item_of_a_drawing_whose_plugin_is_not_in_the_folder_shows_its_place_without_the_extension() {
+fn item_of_a_drawing_shows_the_name_of_the_function_with_the_same_file_name_in_another_folder() {
     let dir = TempDir::new().unwrap();
-    put(dir.path(), "star.wasm", PROBE);
+    put(dir.path(), "new/star.wasm", PROBE);
     let mut runner = opened_with_drawings(&dir, &["shapes/star.wasm"]);
 
     click_item(&mut runner, 0);
 
-    assert_item_is_named(&runner, 0, "shapes/star");
+    assert_item_is_named(&runner, 0, PROBE_NAME);
     let texts = dialog_texts(&runner);
-    assert!(texts.iter().any(|text| text == "shapes/star"), "{texts:?}");
+    assert!(texts.iter().any(|text| text == PROBE_NAME), "{texts:?}");
+}
+
+// 描画関数のフォルダーに同じファイルの名前のプラグインがない描画オブジェクトの項目には、拡張子`.wasm`を外したファイルの名前が出る。ファイルに書かれたフォルダーの名前は付かない。「描画オプション」のダイアログにも、同じ名前が出る。
+#[test]
+fn item_of_a_drawing_whose_plugin_is_not_in_the_folder_shows_its_file_name_without_the_extension() {
+    let dir = TempDir::new().unwrap();
+    put(dir.path(), "star.wasm", PROBE);
+    let mut runner = opened_with_drawings(&dir, &["shapes/gone.wasm"]);
+
+    click_item(&mut runner, 0);
+
+    assert_item_is_named(&runner, 0, "gone");
+    let texts = dialog_texts(&runner);
+    assert!(texts.iter().any(|text| text == "gone"), "{texts:?}");
     assert!(texts.iter().all(|text| text != PROBE_NAME), "{texts:?}");
-    open_menu(&mut runner);
-    assert_eq!(menu_names(&runner), [PROBE_NAME]);
 }
 
 // 別々の描画関数の2つの描画オブジェクトの項目は、それぞれの描画関数の表示名を出す。どちらも、メニューの項目と同じ文字である。
