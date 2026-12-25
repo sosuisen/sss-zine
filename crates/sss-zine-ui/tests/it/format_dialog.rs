@@ -865,13 +865,13 @@ fn the_format_dialog_lists_no_child_twice() {
     }
 }
 
-// 書式のダイアログと台紙の設定のダイアログを、どちらを先に開いても、順に閉じても、1回の更新に同じ子が2回出ない。
+// 書式のダイアログと台紙の設定のダイアログを、どちらを先に開いても、順に閉じても、1回の更新に同じ子が2回出ない。書式のダイアログを「オプション」のボタンで閉じて開き直しても、同じである。
 #[test]
 fn the_format_and_settings_dialogs_list_no_child_twice_in_either_order() {
     let dir = TempDir::new().unwrap();
     let mut runner = show_with_text(&dir, &FakeDialog::default());
     let mut updates = Vec::new();
-    let open_format = |runner: &mut TestingRunner, updates: &mut Vec<TreeUpdate>| {
+    let toggle_format = |runner: &mut TestingRunner, updates: &mut Vec<TreeUpdate>| {
         let events = click_events(options_button(runner).center());
         updates.extend(updates_after(runner, events));
     };
@@ -893,11 +893,14 @@ fn the_format_and_settings_dialogs_list_no_child_twice_in_either_order() {
 
     open_settings(&mut runner, &mut updates);
     escape(&mut runner, &mut updates);
+    toggle_format(&mut runner, &mut updates);
+    assert!(!is_dialog_shown(&runner));
+    toggle_format(&mut runner, &mut updates);
     open_settings(&mut runner, &mut updates);
     escape(&mut runner, &mut updates);
     close_format(&mut runner, &mut updates);
     assert!(!is_dialog_shown(&runner));
-    open_format(&mut runner, &mut updates);
+    toggle_format(&mut runner, &mut updates);
     open_settings(&mut runner, &mut updates);
     escape(&mut runner, &mut updates);
 

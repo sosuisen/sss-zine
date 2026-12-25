@@ -306,6 +306,25 @@ fn top_options_button_shows_the_format_dialog_at_the_place_where_it_was_closed()
     assert_eq!(dialog_area(&runner), moved);
 }
 
+// タイトルバーをドラッグして動かしたダイアログを、いちばん上の「オプション」で閉じて、もう一度押して出し直すと、動かした場所に出る。
+#[test]
+fn top_options_button_shows_the_format_dialog_at_the_place_where_the_button_closed_it() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show(&dir, &FakeDialog::default());
+    add_sample_text(&mut runner);
+    let first = dialog_area(&runner);
+    let title = label_area(&runner, |text| text == TITLE).expect("missing the title");
+    drag(&mut runner, title.center(), (-60., 40.), true);
+    let moved = dialog_area(&runner);
+    assert_ne!(moved, first);
+    press_top_options(&mut runner);
+    assert!(!is_dialog_shown(&runner));
+
+    press_top_options(&mut runner);
+
+    assert_eq!(dialog_area(&runner), moved);
+}
+
 fn font_menu_area(runner: &TestingRunner) -> Area {
     let dialog = dialog_area(runner);
     runner
