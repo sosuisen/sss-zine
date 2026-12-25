@@ -172,6 +172,9 @@ impl TextEditing {
                 caret_moves::reading_order_key(&key, laid_out.layout.geometry())
             })
             .unwrap_or(key);
+        if key == Key::Named(NamedKey::Enter) {
+            self.remove_selected_range();
+        }
         editable.process_event(EditableEvent::KeyDown {
             key: &key,
             modifiers: event.modifiers,
