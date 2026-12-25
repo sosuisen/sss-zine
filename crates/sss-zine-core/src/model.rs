@@ -14,7 +14,7 @@ use crate::{
     FileEffect, ImageSelectedEvent, Language, ScreenEffect, SelectedEvent, TextSelectedEvent,
     WindowSize,
     drawing::PendingCall,
-    extension::{PNG_EXTENSION, with_extension},
+    extension::{PNG_EXTENSION, save_name_of, with_extension},
     object_geometry::{ObjectActions, ObjectGeometry, nearest_rotation},
     resize::ResizeFrame,
     scroll::{ScrollAxis, ScrollBar},
@@ -1213,8 +1213,7 @@ impl Model {
         let size = image
             .sheet_size()
             .expect("contract: an image larger than a sheet does not come here");
-        let save_name = Path::new(&image.file_name()).with_extension(ZINE_EXTENSION);
-        self.default_save_name = Some(save_name.to_string_lossy().into_owned());
+        self.default_save_name = Some(save_name_of(&image.file_name()));
         self.sheet = Some(Sheet::new(size, Vec::new(), RgbColor::WHITE, Some(image)));
         self.artist_acted();
     }
@@ -1225,7 +1224,6 @@ impl Model {
             .as_mut()
             .expect("contract: an image is added only after the sheet is made");
         let (width, height) = (image.width(), image.height());
-
         let center = at
             .filter(|point| sheet.contains(*point))
             .unwrap_or_else(|| sheet.center());
@@ -1238,9 +1236,9 @@ impl Model {
             i64::from(shown_width),
             i64::from(shown_height),
         );
-        sheet
-            .objects_mut()
-            .push(Object::Image(ImageObject::new(id, path, frame, image)));
+        let object = ImageObject::new(id, path, frame, image);
+        self.default_save_name = Some(save_name_of(&object.file_name()));
+        sheet.objects_mut().push(Object::Image(object));
         self.select(Selection::ImageSelected(id));
         self.artist_acted();
     }

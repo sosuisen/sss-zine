@@ -155,10 +155,11 @@ fn translucent_png(name: &str) -> super::images::ImageFile {
     file(name, &encoded(image, ImageFormat::Png))
 }
 
-// 「保存」が押されると、モデルは、保存する場所を尋ねるエフェクトを返す。既定のファイル名は決めない。選択なし、画像を選択中、テキストを選択中のどの状態でも同じで、台紙も選択も変わらない。
+// 「保存」が押されると、モデルは、保存する場所を尋ねるエフェクトを返す。選択なし、画像を選択中、テキストを選択中のどの状態でも同じで、台紙も選択も変わらない。既定のファイル名は、ドロップした画像のある台紙ではその画像の名前で、ほかの台紙では決めない。
 #[test]
 fn pressing_save_returns_the_effect_that_asks_where_to_save() {
-    for mut model in models_in_every_selection_state() {
+    let names = [None, Some("sample.zine".to_owned()), None];
+    for (mut model, default_name) in models_in_every_selection_state().into_iter().zip(names) {
         let sheet = model.sheet().cloned();
         let selection = model.selection();
 
@@ -166,9 +167,7 @@ fn pressing_save_returns_the_effect_that_asks_where_to_save() {
 
         assert_eq!(
             effects,
-            [Effect::Screen(ScreenEffect::AskSavePath {
-                default_name: None
-            })],
+            [Effect::Screen(ScreenEffect::AskSavePath { default_name })],
             "{selection:?}"
         );
         assert_eq!(model.sheet().cloned(), sheet);
