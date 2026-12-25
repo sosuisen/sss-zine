@@ -1,4 +1,4 @@
-use color_picker::{ColorFocuses, Hoverable};
+use color_picker::{ColorFocuses, Hoverable, pointed_button};
 use freya::{i18n::t, prelude::*};
 use sss_zine_core::{FloatingDialog, TextSelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
@@ -24,6 +24,8 @@ use crate::{
 const WIDTH: f32 = 264.;
 const ICON_CHOICE_SIZE: f32 = 22.;
 const ICON_SIZE: f32 = 14.;
+const RESET_GAP: f32 = 12.;
+const RESET_PADDING: (f32, f32) = (1., 6.);
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct SelectedFormat {
@@ -188,6 +190,7 @@ impl Component for FormatDialog {
             self.families,
             (fields, selected.is_none()),
             (self.store, self.dispatcher),
+            reset_button(selected.is_some(), send),
         );
 
         floating_dialog(
@@ -260,7 +263,21 @@ fn text_rows(
         bool,
     ),
     (store, dispatcher): (State<Store>, State<Dispatcher>),
+    reset: Button,
 ) -> (Rect, TextColorField) {
+    let size = rect()
+        .horizontal()
+        .cross_align(Alignment::Center)
+        .spacing(RESET_GAP)
+        .child(FontSizeField {
+            id: text.id,
+            font_size: text.font_size,
+            focus: font_size_focus,
+            is_modal,
+            store,
+            dispatcher,
+        })
+        .child(reset);
     let rows = rect()
         .spacing(6.)
         .child(FontFamilyMenu {
@@ -272,14 +289,7 @@ fn text_rows(
             store,
             dispatcher,
         })
-        .child(FontSizeField {
-            id: text.id,
-            font_size: text.font_size,
-            focus: font_size_focus,
-            is_modal,
-            store,
-            dispatcher,
-        });
+        .child(size);
     let color = TextColorField {
         id: text.id,
         color: text.color,
@@ -289,6 +299,17 @@ fn text_rows(
         dispatcher,
     };
     (rows, color)
+}
+
+fn reset_button(is_enabled: bool, send: impl Fn(TextSelectedEvent) + 'static) -> Button {
+    let (vertical, side) = RESET_PADDING;
+    pointed_button()
+        .theme_layout(
+            ButtonLayoutThemePartial::default().padding(Gaps::new(vertical, side, vertical, side)),
+        )
+        .enabled(is_enabled)
+        .on_press(move |_| send(TextSelectedEvent::FormatReset))
+        .child(t!("reset-format"))
 }
 
 fn shadow_choice(

@@ -19,17 +19,19 @@ struct Reset {
 
 fn reset_button(runner: &TestingRunner) -> Reset {
     let name = tr("書式リセット", "Reset format");
+    let label = label_area(runner, |text| text == name).expect("missing the reset button");
     runner
-        .find(|node, element| {
+        .find_many(|node, element| {
             let accessibility = element.accessibility();
-            (accessibility.builder.role() == AccessibilityRole::Button
-                && accessibility.builder.label() == Some(name))
-            .then(|| Reset {
+            (accessibility.builder.role() == AccessibilityRole::Button).then(|| Reset {
                 area: area_of(&node),
                 is_disabled: accessibility.builder.is_disabled(),
             })
         })
-        .expect("missing the reset button")
+        .into_iter()
+        .filter(|button| button.area.contains(label.center()))
+        .min_by(|a, b| a.area.width.total_cmp(&b.area.width))
+        .expect("the label of the reset button is not in a button")
 }
 
 fn press_reset(runner: &mut TestingRunner) {
