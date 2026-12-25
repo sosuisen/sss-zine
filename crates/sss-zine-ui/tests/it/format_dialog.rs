@@ -507,6 +507,21 @@ fn dialog_comes_back_where_it_was_moved_on_a_new_sheet() {
     assert_eq!((kept.left, kept.top), (moved.left, moved.top));
 }
 
+// ダイアログを「×」で閉じてから新しい台紙にすると、テキストオブジェクトを足しても、ダイアログは出ない。
+#[test]
+fn closed_dialog_stays_closed_on_a_new_sheet() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_with_text(&dir, &FakeDialog::default());
+    close_dialog(&mut runner);
+
+    press_new_sheet(&mut runner);
+    press_discard(&mut runner);
+    press_answer(&mut runner, "作成");
+    add_sample_text(&mut runner);
+
+    assert!(!is_dialog_shown(&runner));
+}
+
 // 保存を確かめるダイアログが出ている間、書式のダイアログの欄は、補助技術の押下も受けない。「保存しない」で開いた台紙のテキストオブジェクトの書式は、変わらない。
 #[test]
 fn controls_refuse_an_accessibility_click_while_the_question_is_shown() {

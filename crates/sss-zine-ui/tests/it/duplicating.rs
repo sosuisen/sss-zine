@@ -14,6 +14,7 @@ use super::text::{click, items};
 use super::typing::{shown_texts, type_characters};
 
 const DUPLICATE: &str = "複製";
+const OPTIONS: &str = "オプション";
 const MISSING: &str = "プラグインが見つかりません";
 const OFFSET: f32 = 16.;
 
@@ -153,7 +154,7 @@ fn duplicate_of_a_drawing_is_selected_with_its_options() {
     assert!(options_dialog(&runner).is_some());
 }
 
-// 「描画オプション」のダイアログを「×」で閉じてから描画オブジェクトを複製すると、複製が選択されるが、ダイアログは出ない。
+// 「描画オプション」のダイアログを「×」で閉じてから描画オブジェクトを複製すると、複製が選択されるが、ダイアログは出ない。いちばん上の「オプション」は、押せる形である。
 #[test]
 fn duplicating_a_drawing_keeps_the_closed_options_dialog_closed() {
     let dir = TempDir::new().unwrap();
@@ -165,6 +166,7 @@ fn duplicating_a_drawing_keeps_the_closed_options_dialog_closed() {
     let selected: Vec<bool> = items(&runner).iter().map(|item| item.is_selected).collect();
     assert_eq!(selected, [true, false]);
     assert!(options_dialog(&runner).is_none());
+    assert!(button(&runner, OPTIONS).is_enabled);
 }
 
 // プラグインが見つからない描画オブジェクトも、複製できる。複製が選択され、パネルは、プラグインが見つからないことを示す。

@@ -130,6 +130,26 @@ fn closing_the_drawing_dialog_keeps_the_format_dialog_closed_too() {
     assert!(top_options(&runner).is_enabled);
 }
 
+// 「文字の書式」のダイアログを「×」で閉じたあとに描画オブジェクトを選択しても、足しても、「描画オプション」のダイアログは出ない。上の項目が、後から足したテキストオブジェクトである。
+#[test]
+fn closing_the_format_dialog_keeps_the_drawing_dialog_closed_too() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = with_drawing(&dir);
+    press_add_text(&mut runner);
+    assert!(is_dialog_shown(&runner));
+    close_dialog(&mut runner);
+
+    click_item(&mut runner, 1);
+    assert!(items(&runner)[1].is_selected);
+    assert!(options_dialog(&runner).is_none());
+    open_menu(&mut runner);
+    press(&mut runner, PROBE_NAME);
+
+    assert_eq!(items(&runner).len(), 3);
+    assert!(items(&runner)[0].is_selected);
+    assert!(options_dialog(&runner).is_none());
+}
+
 // Escを押しても、ダイアログは閉じない。閉じるのは「×」だけである。
 #[test]
 fn escape_leaves_the_dialog_open() {

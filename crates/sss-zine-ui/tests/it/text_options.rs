@@ -98,7 +98,7 @@ fn closed_dialog_stays_closed_when_a_text_object_is_added() {
 
 // いちばん上の「オプション」で出し直したダイアログは、別のテキストオブジェクトを選択しても、出たままである。上の項目が、後から足したテキストオブジェクトである。
 #[test]
-fn dialog_shown_again_by_the_top_options_button_follows_the_selection() {
+fn dialog_shown_again_by_the_top_options_button_stays_shown_when_another_text_object_is_selected() {
     let dir = TempDir::new().unwrap();
     let mut runner = show(&dir, &FakeDialog::default());
     add_sample_text(&mut runner);
