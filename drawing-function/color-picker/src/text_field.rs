@@ -1,3 +1,5 @@
+use std::any::Any;
+use std::cell::Cell;
 use std::rc::Rc;
 
 use freya::prelude::*;
@@ -14,6 +16,8 @@ use crate::keys::{editor_key, history_letter};
 ///
 /// A pointer move to the point where the pointer already is does not reach the `Input`, so a click
 /// without a pointer move leaves a caret, not an empty selection.
+///
+/// A composition of the IME over a selected range replaces the range, as typing does.
 #[derive(PartialEq)]
 pub struct TextField {
     input: Input,
@@ -58,6 +62,12 @@ impl Component for TextField {
         };
         let mut root = Rect::try_downcast(element.as_ref())
             .expect("contract: the root element of an Input is a rect");
+        let frame = replace_selection_by_composition(
+            frame_with_size_of(&mut root),
+            &mut root,
+            has_selected_range(&elements),
+            composition,
+        );
         if let Some(EventHandlerType::Keyboard(on_key_down)) =
             root.event_handlers.get_mut(&EventName::KeyDown)
         {
@@ -73,14 +83,82 @@ impl Component for TextField {
                 }
             });
         }
-        ignore_still_moves(&mut root, last_at);
         follow_composition(&mut root, composition);
-        Element::Element {
-            key,
-            element: Rc::new(root),
-            elements,
+        ignore_still_moves(&mut root, last_at);
+        frame
+            .child(Element::Element {
+                key,
+                element: Rc::new(root),
+                elements,
+            })
+            .into_element()
+    }
+}
+
+fn frame_with_size_of(root: &mut RectElement) -> Rect {
+    let size = &mut root.layout.layout;
+    let frame = rect().width(size.width.clone()).height(size.height.clone());
+    for side in [&mut size.width, &mut size.height] {
+        if *side != Size::Inner {
+            *side = Size::Fill;
         }
     }
+    frame
+}
+
+fn has_selected_range(elements: &[Element]) -> bool {
+    elements.iter().any(|element| match element {
+        Element::Component { props, .. } => (&**props as &dyn Any)
+            .downcast_ref::<ScrollView>()
+            .is_some_and(|view| has_selected_range(view.clone().children_mut())),
+        Element::Element { element, .. } => Paragraph::try_downcast(element.as_ref())
+            .is_some_and(|text| text.highlights.iter().any(|(from, to)| from != to)),
+    })
+}
+
+fn replace_selection_by_composition(
+    frame: Rect,
+    root: &mut RectElement,
+    has_selected_range: bool,
+    composition: State<Composition>,
+) -> Rect {
+    let Some(EventHandlerType::Keyboard(keys)) =
+        root.event_handlers.get(&EventName::KeyDown).cloned()
+    else {
+        return frame;
+    };
+    let Some(EventHandlerType::ImePreedit(on_preedit)) =
+        root.event_handlers.get_mut(&EventName::ImePreedit)
+    else {
+        return frame;
+    };
+    let input = on_preedit.clone();
+    let first = Rc::new(Cell::new(None));
+    *on_preedit = {
+        let (input, first) = (input.clone(), first.clone());
+        EventHandler::new(move |event: Event<ImePreeditEventData>| {
+            let is_start = !event.text.is_empty() && *composition.peek() != Composition::Active;
+            if is_start && has_selected_range {
+                first.set(Some(event));
+            } else {
+                input.call(event);
+            }
+        })
+    };
+    frame.on_ime_preedit(move |event: Event<ImePreeditEventData>| {
+        if let Some(first) = first.take() {
+            keys.call(event.map(|_| typed_nothing()));
+            input.call(first);
+        }
+    })
+}
+
+fn typed_nothing() -> KeyboardEventData {
+    KeyboardEventData::new(
+        Key::Character(String::new()),
+        Code::Unidentified,
+        Modifiers::empty(),
+    )
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -103,8 +181,8 @@ fn follow_composition(root: &mut RectElement, mut composition: State<Composition
             } else {
                 Composition::Ended
             };
-            composition.set(next);
             input.call(event);
+            composition.set(next);
         });
     }
 }
