@@ -461,12 +461,14 @@ fn run_screen_effects(
             ),
             ScreenEffect::AskNewSheetSize => shell.creating.set(true),
             ScreenEffect::Exit => shell.exit.peek().exit(),
-            ScreenEffect::AskExportPath { .. } => send_answer(
+            ScreenEffect::AskExportPath { default_name } => send_answer(
                 shell,
                 store,
                 dispatcher,
                 dialogs,
-                dialogs.peek().ask_export_path(t!("untitled-export")),
+                dialogs
+                    .peek()
+                    .ask_export_path(default_name.unwrap_or_else(|| t!("untitled-export"))),
                 ModelEvent::ExportPathChosen,
                 ModelEvent::ExportCancelled,
             ),
