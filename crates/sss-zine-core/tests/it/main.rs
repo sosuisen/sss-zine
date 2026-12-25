@@ -11,6 +11,7 @@ mod creating;
 mod delete_key;
 mod deleting;
 mod deselecting;
+mod dialog_position;
 mod drawing;
 mod drawing_file;
 mod drawing_resizing;

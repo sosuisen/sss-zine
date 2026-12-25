@@ -24,6 +24,7 @@ mod color_panel;
 mod delete_key;
 mod deleting;
 mod deselecting;
+mod dialog_position;
 mod dragging;
 mod drawing_item_name;
 mod drawing_menu;

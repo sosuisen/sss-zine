@@ -115,6 +115,7 @@ impl Model {
             | Event::ShowsStartScreenChosen(_)
             | Event::LanguageChosen(_)
             | Event::WindowResized(_)
+            | Event::DialogMoved { .. }
             | Event::ColorUsed(_)
             | Event::DrawingFunctionsFolderPressed
             | Event::DrawingFunctionsFolderOpened { .. }
