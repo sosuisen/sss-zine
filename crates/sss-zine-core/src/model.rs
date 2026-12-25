@@ -142,6 +142,7 @@ const VISIBLE_SHEET_EDGE: f32 = 50.;
 const NEW_TEXT_WIDTH: u32 = 400;
 const NEW_TEXT_HEIGHT: u32 = 100;
 const IMAGE_HEAD_SIZE: u64 = 16;
+const DEFAULT_TEXT_COLOR: RgbColor = RgbColor::BLACK;
 
 impl Model {
     /// Starts the model without a sheet.
@@ -159,7 +160,7 @@ impl Model {
             last_font_family: settings.last_font_family,
             last_font_size: settings.last_font_size,
             last_background: settings.last_background.unwrap_or(RgbColor::WHITE),
-            last_text_color: settings.last_text_color.unwrap_or(RgbColor::BLACK),
+            last_text_color: settings.last_text_color.unwrap_or(DEFAULT_TEXT_COLOR),
             last_text_format: settings.last_text_format,
             last_text_shadow: settings.last_text_shadow,
             keeps_ratio: settings.keeps_ratio,
@@ -1900,6 +1901,7 @@ impl SelectedText<'_> {
             TextSelectedEvent::LineHeightChanged(height) => {
                 return self.change_format(|format| format.line_height = height);
             }
+            TextSelectedEvent::FormatReset => return self.reset_format(),
             TextSelectedEvent::FontFamilyChanged(family) => {
                 if self.text_mut().font_family() != family.as_deref() {
                     self.text_mut().set_font_family(family.clone());
@@ -1920,6 +1922,28 @@ impl SelectedText<'_> {
             self.model.artist_acted();
         }
         change(&mut self.model.last_text_format);
+        vec![self.model.settings_effect()]
+    }
+
+    fn reset_format(&mut self) -> Vec<Effect> {
+        let text = self.text_mut();
+        let before = (text.color(), text.format(), text.shadow());
+        let first = (
+            DEFAULT_TEXT_COLOR,
+            TextFormat::default(),
+            TextShadow::default(),
+        );
+        if before != first {
+            text.set_color(first.0);
+            text.set_format(first.1);
+            text.set_shadow(first.2);
+            self.model.artist_acted();
+        }
+        (
+            self.model.last_text_color,
+            self.model.last_text_format,
+            self.model.last_text_shadow,
+        ) = first;
         vec![self.model.settings_effect()]
     }
 

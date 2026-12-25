@@ -862,6 +862,14 @@ pub enum TextSelectedEvent {
     ///
     /// It is handled like [`TextSelectedEvent::BoldChanged`].
     LineHeightChanged(LineHeight),
+    /// The artist pressed the button that resets the format.
+    ///
+    /// The whole text object gets the color, bold, italic, the alignment, the letter spacing,
+    /// the line height and the shadow of a text object of the first launch. The font and the
+    /// font size stay. The model remembers these values for the next new text object. A text
+    /// object that has them already is not an operation of the artist, so it keeps the
+    /// failure messages.
+    FormatReset,
 }
 
 /// What the screen tells the selected drawing.
