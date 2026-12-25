@@ -37,12 +37,19 @@ fn drag_title(runner: &mut TestingRunner, title: &str, by: (f32, f32), up: bool)
     drag(runner, title.center(), by, up);
 }
 
-fn show_sheet_with_kept_positions(dir: &TempDir) -> TestingRunner {
+fn show_sheet_with_kept_positions(
+    dir: &TempDir,
+    format: (f32, f32),
+    drawing: (f32, f32),
+) -> TestingRunner {
     std::fs::write(
         dir.path().join("settings.json"),
-        r#"{"sheet_width": 600, "sheet_height": 400,
-            "format_dialog_left": 200, "format_dialog_top": 150,
-            "drawing_options_dialog_left": 40, "drawing_options_dialog_top": 300}"#,
+        format!(
+            r#"{{"sheet_width": 600, "sheet_height": 400,
+                "format_dialog_left": {}, "format_dialog_top": {},
+                "drawing_options_dialog_left": {}, "drawing_options_dialog_top": {}}}"#,
+            format.0, format.1, drawing.0, drawing.1
+        ),
     )
     .unwrap();
     put(dir.path(), "star.wasm", PROBE);
@@ -94,7 +101,7 @@ fn released_drawing_options_dialog_is_written_to_the_settings() {
 #[test]
 fn dialogs_are_first_shown_at_the_places_kept_in_the_settings() {
     let dir = TempDir::new().unwrap();
-    let mut runner = show_sheet_with_kept_positions(&dir);
+    let mut runner = show_sheet_with_kept_positions(&dir, (200., 150.), (40., 300.));
 
     add_sample_text(&mut runner);
     let format = dialog_area(&runner);
@@ -103,4 +110,25 @@ fn dialogs_are_first_shown_at_the_places_kept_in_the_settings() {
 
     assert_eq!((format.left, format.top), (200., 150.));
     assert_eq!((drawing.left, drawing.top), (40., 300.));
+}
+
+// 覚えた場所がウィンドウの外になるときは、ダイアログは、左右の端とタイトルバーがウィンドウの中に収まる場所に出る。
+#[test]
+fn dialog_kept_outside_the_window_is_shown_inside_it() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet_with_kept_positions(&dir, (3000., 2000.), (3000., 2000.));
+
+    add_sample_text(&mut runner);
+    assert_inside_the_window(&runner, dialog_area(&runner), TITLE);
+    add_drawing(&mut runner);
+    assert_inside_the_window(&runner, options_dialog(&runner).unwrap(), DRAWING_TITLE);
+}
+
+fn assert_inside_the_window(runner: &TestingRunner, dialog: Area, title: &str) {
+    let title = label_area(runner, |text| text == title).expect("missing the title bar");
+    assert!(
+        dialog.left >= 0. && dialog.right() <= WINDOW.0,
+        "{dialog:?}"
+    );
+    assert!(title.top >= 0. && title.bottom() <= WINDOW.1, "{title:?}");
 }
