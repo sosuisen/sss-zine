@@ -135,11 +135,11 @@ fn settings_written_for_a_color_keep_the_font_size_chosen_last() {
     assert_eq!(font_sizes(&second), [48]);
 }
 
-// 保存のファイルを開いても、別のフォントサイズのテキストオブジェクトを選択しても、覚えたフォントサイズは変わらない。
+// 保存のファイルを開いても、覚えたフォントサイズは変わらない。ファイルのテキストオブジェクトが別のフォントサイズを持っていても同じである。
 #[test]
-fn opening_a_file_or_selecting_a_text_object_does_not_change_the_font_size_chosen_last() {
+fn opening_a_file_does_not_change_the_font_size_chosen_last() {
     let mut source = model_with_sheet();
-    let in_the_file = add_text(&mut source);
+    add_text(&mut source);
     change_font_size(&mut source, "100");
     let mut model = model_with_sheet();
     add_text(&mut model);
@@ -149,10 +149,25 @@ fn opening_a_file_or_selecting_a_text_object_does_not_change_the_font_size_chose
         path: PathBuf::from("sample.zine"),
         bytes: Some(saved(&mut source)),
     });
-    model.handle(Event::ObjectClicked(in_the_file));
     add_text(&mut model);
 
     assert_eq!(font_sizes(&model), [100, 48]);
+}
+
+// 別のフォントサイズのテキストオブジェクトを選択しても、覚えたフォントサイズは変わらない。
+#[test]
+fn selecting_a_text_object_does_not_change_the_font_size_chosen_last() {
+    let mut model = model_with_sheet();
+    let large = add_text(&mut model);
+    change_font_size(&mut model, "100");
+    add_text(&mut model);
+    change_font_size(&mut model, "48");
+
+    model.handle(Event::ObjectClicked(large));
+    assert_eq!(model.selection(), Selection::TextSelected(large));
+    add_text(&mut model);
+
+    assert_eq!(font_sizes(&model), [100, 48, 48]);
 }
 
 // 新しい台紙にしても、覚えたフォントサイズは変わらない。
