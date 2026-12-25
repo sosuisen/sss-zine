@@ -13,6 +13,7 @@ use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use super::SHORTCUT_KEY;
 use super::exporting::{dark_pixels, export, show_exporting};
+use super::format_dialog::settings_text;
 use super::format_spacing::dialog_area;
 use super::leaving::{label_areas, press_discard};
 use super::saving::{FakeDialog, press_save, says_that_the_save_failed, show};
@@ -227,6 +228,22 @@ fn shortcut_keys_for_the_scale_type_nothing_into_the_field() {
         assert_eq!(field_text(&runner), "16", "{key}");
         assert_eq!(shown_font_sizes(&runner), [16.], "{key}");
     }
+}
+
+// 入力欄で変えたフォントサイズは、設定のファイルに書かれ、次に足すテキストオブジェクトのフォントサイズになる。
+#[test]
+fn typed_size_is_written_to_the_settings_file_and_used_for_the_next_text_object() {
+    let dir = TempDir::new().unwrap();
+    let mut runner = show_sheet(dir.path(), (1024., 768.), (600, 400));
+    add_sample_text(&mut runner);
+
+    replace_field_text(&mut runner, "48");
+    add_sample_text(&mut runner);
+
+    let settings = settings_text(&dir);
+    assert!(settings.contains(r#""font_size": 48"#), "{settings}");
+    assert_eq!(field_text(&runner), "48");
+    assert_eq!(shown_font_sizes(&runner), [48., 48.]);
 }
 
 // 入力欄が空のとき、0のとき、10000を超えるとき、整数でない文字があるときは、フォントサイズは変わらず、最後の正しい値のままである。入力欄には、打った文字列がそのまま出る。

@@ -2,7 +2,6 @@ mod drawings;
 mod history;
 mod writing;
 
-use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
 pub use drawings::SelectedDrawing;
@@ -24,7 +23,7 @@ use crate::{
     zoom::{Zoom, fit_scale, step_above, step_below},
 };
 use sss_zine_document::{
-    BackgroundImage, BackgroundPlacement, DecodedImage, Frame, Hundredths, ImageObject,
+    BackgroundImage, BackgroundPlacement, DecodedImage, FontSize, Frame, Hundredths, ImageObject,
     MAX_SAVE_FILE_SIZE, Object, ObjectId, ReadZineError, RgbColor, Sheet, SheetSize, TextFormat,
     TextObject, TextShadow, WritingMode, ZINE_EXTENSION, read_zine_from, write_zine,
 };
@@ -79,6 +78,7 @@ pub enum OpenFailure {
 pub struct Model {
     last_sheet_size: SheetSize,
     last_font_family: Option<String>,
+    last_font_size: FontSize,
     last_background: RgbColor,
     last_text_color: RgbColor,
     last_text_format: TextFormat,
@@ -135,7 +135,6 @@ const APP_NAME: &str = "sss-zine";
 const SHEET_MARGIN: f32 = 16.;
 const DUPLICATE_OFFSET: Hundredths = Hundredths::from_pixels(16);
 const VISIBLE_SHEET_EDGE: f32 = 50.;
-const NEW_TEXT_FONT_SIZE: NonZeroU32 = NonZeroU32::new(32).unwrap();
 const NEW_TEXT_WIDTH: u32 = 400;
 const NEW_TEXT_HEIGHT: u32 = 100;
 const IMAGE_HEAD_SIZE: u64 = 16;
@@ -154,6 +153,7 @@ impl Model {
         Self {
             last_sheet_size: settings.last_sheet_size.unwrap_or_default(),
             last_font_family: settings.last_font_family,
+            last_font_size: settings.last_font_size,
             last_background: settings.last_background.unwrap_or(RgbColor::WHITE),
             last_text_color: settings.last_text_color.unwrap_or(RgbColor::BLACK),
             last_text_format: settings.last_text_format,
@@ -1112,6 +1112,7 @@ impl Model {
         Effect::File(FileEffect::WriteSettings(settings::settings_of(&Kept {
             sheet_size: self.last_sheet_size,
             font_family: self.last_font_family.as_deref(),
+            font_size: self.last_font_size,
             background: self.last_background,
             text_color: self.last_text_color,
             text_format: self.last_text_format,
@@ -1299,7 +1300,7 @@ impl Model {
             i64::from(width),
             i64::from(height),
         );
-        let mut text = TextObject::new(id, frame, NEW_TEXT_FONT_SIZE, writing_mode);
+        let mut text = TextObject::new(id, frame, self.last_font_size.into(), writing_mode);
         text.set_font_family(self.last_font_family.clone());
         text.set_color(self.last_text_color);
         text.set_format(self.last_text_format);
@@ -1790,6 +1791,8 @@ impl SelectedText<'_> {
             TextSelectedEvent::FontSizeChanged(size) => {
                 self.text_mut().set_font_size(size);
                 self.model.artist_acted();
+                self.model.last_font_size = size;
+                return vec![self.model.settings_effect()];
             }
             TextSelectedEvent::ColorChanged(color) => {
                 if self.text_mut().color() != color {
