@@ -1,4 +1,4 @@
-use color_picker::{ColorFocuses, Hoverable, pointed_button};
+use color_picker::{ColorFocuses, Hoverable, let_go_after_a_mouse_press, pointed_button};
 use freya::{i18n::t, prelude::*};
 use sss_zine_core::{FloatingDialog, TextSelectedEvent};
 use sss_zine_dispatcher::{Dispatcher, Store};
@@ -308,7 +308,11 @@ fn reset_button(is_enabled: bool, send: impl Fn(TextSelectedEvent) + 'static) ->
             ButtonLayoutThemePartial::default().padding(Gaps::new(vertical, side, vertical, side)),
         )
         .enabled(is_enabled)
-        .on_press(move |_| send(TextSelectedEvent::FormatReset))
+        .focusable(false)
+        .on_press(move |event| {
+            let_go_after_a_mouse_press(&event);
+            send(TextSelectedEvent::FormatReset);
+        })
         .child(t!("reset-format"))
 }
 
