@@ -756,7 +756,8 @@ pub enum TextSelectedEvent {
     },
     /// The artist gave a font size in the font size field.
     ///
-    /// The text object gets the font size.
+    /// The text object gets the font size. The model remembers it for the next new text
+    /// object.
     FontSizeChanged(FontSize),
     /// The artist chose a font in the font menu.
     ///

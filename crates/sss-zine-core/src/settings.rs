@@ -3,7 +3,7 @@ use serde_json::Value;
 
 use crate::{Language, window_size::WindowSize};
 use sss_zine_document::{
-    LetterSpacing, LineHeight, RgbColor, ShadowBlur, ShadowOffset, SheetSize, TextAlign,
+    FontSize, LetterSpacing, LineHeight, RgbColor, ShadowBlur, ShadowOffset, SheetSize, TextAlign,
     TextFormat, TextShadow,
 };
 
@@ -12,6 +12,7 @@ struct SettingsFile<'a> {
     sheet_width: u32,
     sheet_height: u32,
     font_family: Option<&'a str>,
+    font_size: u32,
     background: String,
     text_color: String,
     text_bold: bool,
@@ -42,6 +43,7 @@ pub const COLOR_HISTORY_LIMIT: usize = 16;
 pub(crate) struct Settings {
     pub(crate) last_sheet_size: Option<SheetSize>,
     pub(crate) last_font_family: Option<String>,
+    pub(crate) last_font_size: FontSize,
     pub(crate) last_background: Option<RgbColor>,
     pub(crate) last_text_color: Option<RgbColor>,
     pub(crate) last_text_format: TextFormat,
@@ -56,6 +58,7 @@ pub(crate) struct Settings {
 pub(crate) struct Kept<'a> {
     pub(crate) sheet_size: SheetSize,
     pub(crate) font_family: Option<&'a str>,
+    pub(crate) font_size: FontSize,
     pub(crate) background: RgbColor,
     pub(crate) text_color: RgbColor,
     pub(crate) text_format: TextFormat,
@@ -72,6 +75,7 @@ impl Default for Settings {
         Self {
             last_sheet_size: None,
             last_font_family: None,
+            last_font_size: FontSize::default(),
             last_background: None,
             last_text_color: None,
             last_text_format: TextFormat::default(),
@@ -89,20 +93,23 @@ pub(crate) fn read_settings(settings: &str) -> Settings {
     let Ok(file) = serde_json::from_str::<Value>(settings) else {
         return Settings::default();
     };
-    let side = |name| {
+    let whole_number = |name| {
         file.get(name)
             .and_then(Value::as_u64)
-            .and_then(|side| u32::try_from(side).ok())
+            .and_then(|number| u32::try_from(number).ok())
     };
     Settings {
-        last_sheet_size: side("sheet_width")
-            .zip(side("sheet_height"))
+        last_sheet_size: whole_number("sheet_width")
+            .zip(whole_number("sheet_height"))
             .and_then(|(width, height)| SheetSize::new(width, height).ok()),
         last_font_family: file
             .get("font_family")
             .and_then(Value::as_str)
             .filter(|family| !family.is_empty())
             .map(str::to_owned),
+        last_font_size: whole_number("font_size")
+            .and_then(|size| FontSize::new(size).ok())
+            .unwrap_or_default(),
         last_background: file
             .get("background")
             .and_then(Value::as_str)
@@ -207,6 +214,7 @@ pub(crate) fn settings_of(kept: &Kept) -> String {
         sheet_width: kept.sheet_size.width(),
         sheet_height: kept.sheet_size.height(),
         font_family: kept.font_family,
+        font_size: kept.font_size.get(),
         background: kept.background.to_hex(),
         text_color: kept.text_color.to_hex(),
         text_bold: kept.text_format.bold,
