@@ -3,7 +3,8 @@ use std::path::PathBuf;
 use sss_zine_core::{Effect, Event, FileEffect, Model, ScreenEffect};
 use sss_zine_document::Sheet;
 
-use super::images::model_with_sheet;
+use super::images::{drop_at, model_with_sheet, png};
+use super::overwriting::saved_as;
 use super::saving::{
     model_with_image_and_selected_text, models_in_every_selection_state, operations_of_the_artist,
     operations_that_do_nothing,
@@ -48,6 +49,33 @@ fn pressing_export_returns_the_effect_that_asks_where_to_export() {
         );
         assert_eq!(model.sheet().cloned(), sheet);
         assert_eq!(model.selection(), selection);
+    }
+}
+
+// 「書き出す」のエフェクトは、保存の名前の最後の拡張子を`.png`に替えた名前を持つ。保存の名前は、開いているファイルがあるときはそのファイルの名前で、ないときはドロップした画像からできた名前である。
+#[test]
+fn export_is_asked_with_the_save_name_turned_into_png() {
+    let mut dropped = model_with_sheet();
+    drop_at(&mut dropped, &png("photo.JPG", 20, 10), 500., 400.);
+    let mut saved = model_with_sheet();
+    saved_as(&mut saved, "folder/archive.tar.zine");
+    let mut dropped_and_saved = model_with_sheet();
+    drop_at(&mut dropped_and_saved, &png("photo.JPG", 20, 10), 500., 400.);
+    saved_as(&mut dropped_and_saved, "folder/サンプル 1.zine");
+
+    for (mut model, name) in [
+        (dropped, "photo.png"),
+        (saved, "archive.tar.png"),
+        (dropped_and_saved, "サンプル 1.png"),
+    ] {
+        let effects = model.handle(Event::ExportPressed);
+
+        assert_eq!(
+            effects,
+            [Effect::Screen(ScreenEffect::AskExportPath {
+                default_name: Some(name.to_owned())
+            })]
+        );
     }
 }
 
