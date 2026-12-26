@@ -72,6 +72,15 @@ fn reads_the_namespace_of_a_plugin() {
     assert_eq!(metadata.namespace, "sosuisen");
 }
 
+// 名前空間のないプラグインは、メタデータを読めない。
+#[test]
+fn rejects_a_plugin_without_a_namespace() {
+    let metadata =
+        text(r#"{"api_version":1,"name":[{"language":"en","text":"Star"}],"description":[]}"#);
+
+    assert_eq!(metadata, Err(PluginProblem::Metadata));
+}
+
 // 表にない項目は、メタデータでも文字の組でも無視される。解説のリストは空でもよい。
 #[test]
 fn ignores_the_keys_that_the_api_does_not_name() {
