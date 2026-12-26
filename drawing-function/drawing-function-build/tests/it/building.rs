@@ -34,7 +34,7 @@ fn the_sample_of_the_sdk_is_built_checked_and_written_under_the_namespace_and_th
     let dist = scratch("built").join("dist");
     let _build = sample_build();
 
-    let built = build(&sample(), "sample", &dist).unwrap();
+    let built = build(&sample(), "sample", &dist).unwrap(, None);
 
     assert_eq!(built.path, dist.join("example.sample.wasm"));
     assert_eq!(built.checked.sets, 8);
@@ -85,7 +85,7 @@ fn a_folder_without_a_cargo_package_stops_at_the_build_and_gets_no_output_folder
     let dist = folder.join("dist");
 
     assert!(matches!(
-        build(&folder, "empty", &dist),
+        build(&folder, "empty", &dist, None),
         Err(Failure::Cargo)
     ));
     assert!(!dist.exists());
@@ -105,7 +105,7 @@ fn a_plugin_that_fails_the_check_is_not_written() {
     let dist = scratch("unwritten").join("dist");
 
     let written =
-        drawing_function_build::write_checked(&crate::host_plugin("probe.wasm"), "probe", &dist);
+        drawing_function_build::write_checked(&crate::host_plugin("probe.wasm"), "probe", &dist, None);
 
     assert!(matches!(written, Err(Failure::Draw { .. })));
     assert!(!dist.exists());
@@ -136,7 +136,7 @@ fn a_cdylib_package_without_a_drawing_function_is_not_written() {
     let folder = package("bare", "[lib]\ncrate-type = [\"cdylib\"]\n");
     let dist = folder.join("dist");
 
-    let built = build(&folder, "bare", &dist);
+    let built = build(&folder, "bare", &dist, None);
 
     assert!(matches!(built, Err(Failure::Load(_))), "{built:?}");
     assert!(!dist.exists());
@@ -149,7 +149,7 @@ fn a_dist_folder_that_cannot_be_made_stops_at_the_writing() {
     let dist = folder.join("dist");
     std::fs::write(&dist, "a file where the folder should be").unwrap();
 
-    let written = drawing_function_build::write_checked(sample_component(), "sample", &dist);
+    let written = drawing_function_build::write_checked(sample_component(), "sample", &dist, None);
 
     assert!(matches!(written, Err(Failure::Write(_))), "{written:?}");
 }
@@ -165,7 +165,7 @@ fn a_build_first_removes_every_wasm_file_of_the_dist_folder_and_nothing_else() {
     std::fs::write(dist.join("notes.txt"), "notes").unwrap();
     std::fs::write(dist.join("wasm"), "no extension").unwrap();
 
-    assert!(build(&folder, "stale", &dist).is_err());
+    assert!(build(&folder, "stale", &dist, None).is_err());
 
     assert!(!dist.join("example.stale.wasm").exists());
     assert!(!dist.join("other.wasm").exists());
@@ -182,7 +182,7 @@ fn after_a_build_the_dist_folder_holds_no_wasm_file_but_the_plugin_file() {
     std::fs::write(dist.join("someone.sample.wasm"), "old").unwrap();
     let _build = sample_build();
 
-    let built = build(&sample(), "sample", &dist).unwrap();
+    let built = build(&sample(), "sample", &dist).unwrap(, None);
 
     let files: Vec<PathBuf> = std::fs::read_dir(&dist)
         .unwrap()
@@ -198,7 +198,7 @@ fn a_wasm_entry_that_cannot_be_removed_stops_before_the_build() {
     std::fs::create_dir_all(dist.join("folder.wasm")).unwrap();
     let _build = sample_build();
 
-    let built = build(&sample(), "sample", &dist);
+    let built = build(&sample(), "sample", &dist, None);
 
     assert!(matches!(built, Err(Failure::Clean(_))), "{built:?}");
     assert!(!dist.join("example.sample.wasm").exists());
@@ -230,7 +230,7 @@ fn the_file_of_the_package_itself_is_chosen_when_a_dependency_is_a_cdylib_too() 
     )
     .unwrap();
 
-    let built = build(&folder, "outer-plugin", &folder.join("dist")).unwrap();
+    let built = build(&folder, "outer-plugin", &folder.join("dist")).unwrap(, None);
 
     assert_eq!(built.path, folder.join("dist/example.outer-plugin.wasm"));
     assert_eq!(built.checked.name, "Sample \"見本\"");
@@ -248,4 +248,48 @@ fn the_check_of_the_sample_draws_as_many_sets_as_argument_sets_gives() {
         check(plugin).unwrap().sets,
         argument_sets(&usage.fields).len()
     );
+}
+
+// 持ち主の名前が名前空間と同じなら、確かめを通る。持ち主の名前の大文字と小文字の違いは、見ない。
+#[test]
+fn an_owner_that_is_the_namespace_passes_whatever_the_case_of_its_letters() {
+    let dist = scratch("owned").join("dist");
+
+    for owner in ["example", "Example", "EXAMPLE"] {
+        let written =
+            drawing_function_build::write_checked(sample_component(), "sample", &dist, Some(owner));
+
+        assert!(written.is_ok(), "{owner}: {written:?}");
+    }
+}
+
+// 持ち主の名前が名前空間と違うと、書かれない。失敗は、名前空間と、小文字にした持ち主の名前を持つ。
+#[test]
+fn an_owner_that_is_not_the_namespace_stops_the_writing_with_both_names() {
+    let dist = scratch("not-owned").join("dist");
+
+    let written =
+        drawing_function_build::write_checked(sample_component(), "sample", &dist, Some("Someone"));
+
+    let failure = written.unwrap_err();
+    assert!(
+        matches!(&failure, Failure::Owner { namespace, owner } if namespace == "example" && owner == "someone"),
+        "{failure:?}"
+    );
+    let message = failure.to_string();
+    assert!(message.contains("`example`") && message.contains("`someone`"), "{message}");
+    assert!(!dist.exists());
+}
+
+// 大文字を含む名前空間は作れないので、小文字にするのは持ち主の名前だけである。名前空間の一部だけが同じ持ち主は、通らない。
+#[test]
+fn an_owner_that_only_starts_like_the_namespace_does_not_pass() {
+    let dist = scratch("nearly-owned").join("dist");
+
+    for owner in ["exampl", "example-1", ""] {
+        let written =
+            drawing_function_build::write_checked(sample_component(), "sample", &dist, Some(owner));
+
+        assert!(matches!(written, Err(Failure::Owner { .. })), "{owner}: {written:?}");
+    }
 }
