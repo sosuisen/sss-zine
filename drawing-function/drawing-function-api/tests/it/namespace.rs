@@ -15,3 +15,10 @@ fn lower_case_letters_digits_and_hyphens_of_1_to_39_bytes_are_a_namespace() {
 fn the_limit_of_a_namespace_is_the_value_of_the_api_document() {
     assert_eq!(limits::NAMESPACE_BYTES, 39);
 }
+
+// 空の文字と、40文字以上の文字は、名前空間でない。
+#[test]
+fn an_empty_text_and_a_text_of_40_bytes_are_not_a_namespace() {
+    assert!(!is_namespace(""));
+    assert!(!is_namespace(&"a".repeat(40)));
+}
