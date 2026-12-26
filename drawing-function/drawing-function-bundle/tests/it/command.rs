@@ -2,7 +2,8 @@ use std::path::{Path, PathBuf};
 
 use drawing_function_bundle::command;
 
-const LIST: &str = r#"[{ "repository": "example/probe", "plugin_version": 1, "folder": "shapes" }]"#;
+const LIST: &str =
+    r#"[{ "repository": "example/probe", "plugin_version": 1, "folder": "shapes" }]"#;
 
 fn scratch(name: &str) -> PathBuf {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
@@ -63,7 +64,10 @@ fn collect_lays_out_the_downloads_and_gives_a_line_for_each_plugin_file() {
 fn a_list_that_cannot_be_used_and_a_plugin_that_fails_a_check_give_the_reason() {
     let folder = scratch("command-failing");
     let missing = folder.join("missing.json");
-    let bad = list(&folder, r#"[{ "repository": "probe", "plugin_version": 1 }]"#);
+    let bad = list(
+        &folder,
+        r#"[{ "repository": "probe", "plugin_version": 1 }]"#,
+    );
     let empty = folder.join("empty");
 
     let unread = command(&arguments(&["plan", missing.to_str().unwrap()])).unwrap_err();
