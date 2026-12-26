@@ -4,6 +4,8 @@ use drawing_function_api::{Argument, FrameSize};
 
 use sss_zine_document::Sheet;
 
+use crate::ExportKind;
+
 /// What the model asks the outside to do.
 ///
 /// The model never touches the outside world. It returns these values from
@@ -49,16 +51,18 @@ pub enum ScreenEffect {
     AskNewSheetSize,
     /// End the app.
     Exit,
-    /// Ask the artist where to write the PNG file or the PDF file, with the "save as" dialog
-    /// of the OS.
+    /// Ask the artist where to write the exported file, with the "save as" dialog of the OS.
     ///
-    /// The screen answers with [`Event::ExportPathChosen`](crate::Event::ExportPathChosen)
-    /// or [`Event::ExportCancelled`](crate::Event::ExportCancelled).
+    /// The screen answers with [`Event::ExportPathChosen`](crate::Event::ExportPathChosen),
+    /// which carries the same kind, or with
+    /// [`Event::ExportCancelled`](crate::Event::ExportCancelled).
     AskExportPath {
+        /// The kind of file to write. The dialog offers only this kind.
+        kind: ExportKind,
         /// The file name that the dialog shows at first.
         ///
         /// It is the first file name of [`AskSavePath`](Self::AskSavePath), with the
-        /// extension of a PNG file. It is [`None`] when that name is [`None`]. Then the
+        /// extension of the kind. It is [`None`] when that name is [`None`]. Then the
         /// screen makes the name in the language of the screen.
         default_name: Option<String>,
     },

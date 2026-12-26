@@ -3,8 +3,8 @@ use std::path::PathBuf;
 use drawing_function_api::{UsageInfo, Value};
 
 use crate::{
-    BackgroundImageChoice, DialogPosition, DrawFailure, Drawing, DrawingFunction, FloatingDialog,
-    Language, Leave, ResizeHandle, UsageFailure, WindowSize, Zoom,
+    BackgroundImageChoice, DialogPosition, DrawFailure, Drawing, DrawingFunction, ExportKind,
+    FloatingDialog, Language, Leave, ResizeHandle, UsageFailure, WindowSize, Zoom,
 };
 use sss_zine_document::{
     BlendMode, FontSize, LetterSpacing, LineHeight, ObjectId, Opacity, RgbColor, Rotation,
@@ -439,19 +439,26 @@ pub enum Event {
     ///
     /// The model drops the remembered action. It does nothing when it does not ask.
     LeaveCancelPressed,
-    /// The artist pressed the export button.
+    /// The artist chose a kind of file in the export menu.
     ///
-    /// The model asks where to write the exported file with
+    /// The model asks where to write the file of that kind with
     /// [`ScreenEffect::AskExportPath`](crate::ScreenEffect::AskExportPath).
-    ExportPressed,
+    ExportPressed(ExportKind),
     /// The artist chose where to write the exported file, in the dialog of the OS.
     ///
-    /// For a path with the extension `.pdf`, in small or capital letters, the model asks to
-    /// draw the sheet with [`ScreenEffect::DrawSheetPdf`](crate::ScreenEffect::DrawSheetPdf).
-    /// For any other path, it asks with
-    /// [`ScreenEffect::DrawSheetPng`](crate::ScreenEffect::DrawSheetPng), and a path without
-    /// the extension `.png` gets it at the end.
-    ExportPathChosen(PathBuf),
+    /// For [`ExportKind::Png`], the model asks to draw the sheet with
+    /// [`ScreenEffect::DrawSheetPng`](crate::ScreenEffect::DrawSheetPng).
+    /// For [`ExportKind::Pdf`], it asks with
+    /// [`ScreenEffect::DrawSheetPdf`](crate::ScreenEffect::DrawSheetPdf).
+    /// A path without the extension of the kind, in small or capital letters, gets it at
+    /// the end.
+    ExportPathChosen {
+        /// The kind that [`ScreenEffect::AskExportPath`](crate::ScreenEffect::AskExportPath)
+        /// named.
+        kind: ExportKind,
+        /// The chosen place.
+        path: PathBuf,
+    },
     /// The artist closed the dialog of the OS without a place to write the exported file.
     ///
     /// Nothing changes.

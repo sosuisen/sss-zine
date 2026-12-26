@@ -8,8 +8,8 @@ use std::{
 };
 
 use sss_zine_core::{
-    BackgroundImageChoice, Event, ExportKind, ImageSelectedEvent, Leave, ObjectGeometry, OpenFailure,
-    ResizeHandle, ScreenEffect, SelectedEvent, Selection, TextSelectedEvent,
+    BackgroundImageChoice, Event, ExportKind, ImageSelectedEvent, Leave, ObjectGeometry,
+    OpenFailure, ResizeHandle, ScreenEffect, SelectedEvent, Selection, TextSelectedEvent,
 };
 use sss_zine_dispatcher::{Dispatcher, Store};
 use sss_zine_document::{MAX_SAVE_FILE_SIZE, RgbColor, SheetSize, read_zine};

@@ -6,8 +6,8 @@ use std::{
 use image::{ColorType, ImageFormat, Rgb, RgbImage, RgbaImage};
 use serde_json::{Value, json};
 use sss_zine_core::{
-    Effect, Event, ExportKind, FileEffect, Model, ObjectGeometry, ResizeHandle, ScreenEffect, SelectedEvent,
-    TextSelectedEvent, Zoom,
+    Effect, Event, ExportKind, FileEffect, Model, ObjectGeometry, ResizeHandle, ScreenEffect,
+    SelectedEvent, TextSelectedEvent, Zoom,
 };
 use sss_zine_document::{
     BlendMode, FontSize, MAX_SAVE_FILE_SIZE, Object, ObjectId, Opacity, RgbColor, Sheet, SheetSize,

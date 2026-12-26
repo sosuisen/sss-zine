@@ -116,8 +116,8 @@ impl Model {
             | Event::LeaveSavePressed
             | Event::LeaveDiscardPressed
             | Event::LeaveCancelPressed
-            | Event::ExportPressed
-            | Event::ExportPathChosen(_)
+            | Event::ExportPressed(_)
+            | Event::ExportPathChosen { .. }
             | Event::ExportCancelled
             | Event::ExportDrawn { .. }
             | Event::ExportFileWritten { .. }

@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use sss_zine_core::{
-    Effect, Event, ExportKind, FileEffect, Model, ObjectGeometry, ResizeHandle, ScreenEffect, SelectedEvent,
-    TextSelectedEvent,
+    Effect, Event, ExportKind, FileEffect, Model, ObjectGeometry, ResizeHandle, ScreenEffect,
+    SelectedEvent, TextSelectedEvent,
 };
 use sss_zine_document::{FontSize, RgbColor, SheetSize};
 
