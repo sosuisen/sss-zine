@@ -1,0 +1,5 @@
+error: a namespace has 1 to 39 lower-case letters, digits and `-`, and no `-` at its start or its end
+ --> tests/compile_fail/function_namespace_in_upper_case.rs:4:32
+  |
+4 | #[drawing_function(namespace = "Example", name = "星", plugin_version = 1)]
+  |                                ^^^^^^^^^

@@ -2,7 +2,7 @@ use drawing_function_sdk::{Arguments, Text};
 
 #[derive(Arguments)]
 #[drawing_function(
-    namespace = "example",
+    namespace = "sosuisen-1",
     name(ja = "星", en = "Star"),
     description(en = "Draws a star.", ja = "星を描きます。"),
     plugin_version = 1
@@ -27,6 +27,8 @@ struct Square {
 }
 
 fn main() {
+    assert_eq!(Star::NAMESPACE, "sosuisen-1");
+    assert_eq!(Circle::NAMESPACE, "example");
     assert_eq!(Star::NAME, [Text::new("ja", "星"), Text::new("en", "Star")]);
     assert_eq!(
         Star::DESCRIPTION,

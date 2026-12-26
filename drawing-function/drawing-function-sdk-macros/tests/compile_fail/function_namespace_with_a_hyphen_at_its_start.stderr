@@ -1,0 +1,5 @@
+error: a namespace has 1 to 39 lower-case letters, digits and `-`, and no `-` at its start or its end
+ --> tests/compile_fail/function_namespace_with_a_hyphen_at_its_start.rs:4:32
+  |
+4 | #[drawing_function(namespace = "-example", name = "星", plugin_version = 1)]
+  |                                ^^^^^^^^^^

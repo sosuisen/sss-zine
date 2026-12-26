@@ -1,5 +1,6 @@
 use drawing_function_api::{
-    ChoiceItem, Field, FieldType, Localized, UsageInfo, UsageProblem, check_usage, limits,
+    ChoiceItem, Field, FieldType, Localized, UsageInfo, UsageProblem, check_usage, is_namespace,
+    limits,
 };
 use proc_macro2::{Span, TokenStream};
 use quote::{format_ident, quote, quote_spanned};
@@ -192,6 +193,15 @@ fn check_texts(label: &Label, empty: &str) -> Result<()> {
 }
 
 fn check_function(function: &Function) -> Result<()> {
+    if !is_namespace(&function.namespace.value()) {
+        return Err(Error::new_spanned(
+            &function.namespace,
+            format!(
+                "a namespace has 1 to {} lower-case letters, digits and `-`, and no `-` at its start or its end",
+                limits::NAMESPACE_BYTES
+            ),
+        ));
+    }
     check_texts(
         &function.name,
         "the name of a drawing function is not empty",
