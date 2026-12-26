@@ -1,5 +1,5 @@
 error: `icon` is not an attribute of a drawing function
- --> tests/compile_fail/function_with_an_unknown_key.rs:4:52
+ --> tests/compile_fail/function_with_an_unknown_key.rs:4:75
   |
-4 | #[drawing_function(name = "星", plugin_version = 1, icon = "x")]
-  |                                                     ^^^^
+4 | #[drawing_function(namespace = "example", name = "星", plugin_version = 1, icon = "x")]
+  |                                                                            ^^^^

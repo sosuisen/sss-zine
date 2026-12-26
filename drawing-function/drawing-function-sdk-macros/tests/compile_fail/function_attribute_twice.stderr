@@ -1,5 +1,5 @@
 error: `#[drawing_function(...)]` is given twice
  --> tests/compile_fail/function_attribute_twice.rs:5:1
   |
-5 | #[drawing_function(name = "星", plugin_version = 1)]
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+5 | #[drawing_function(namespace = "example", name = "星", plugin_version = 1)]
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

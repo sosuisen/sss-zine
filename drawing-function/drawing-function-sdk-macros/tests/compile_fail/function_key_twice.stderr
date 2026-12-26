@@ -1,5 +1,5 @@
 error: `name` is given twice
- --> tests/compile_fail/function_key_twice.rs:4:32
+ --> tests/compile_fail/function_key_twice.rs:4:55
   |
-4 | #[drawing_function(name = "星", name = "月", plugin_version = 1)]
-  |                                 ^^^^
+4 | #[drawing_function(namespace = "example", name = "星", name = "月", plugin_version = 1)]
+  |                                                        ^^^^

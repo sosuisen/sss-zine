@@ -1,5 +1,5 @@
 error: a description needs a text: `en = "..."` or `ja = "..."`
- --> tests/compile_fail/function_description_without_a_text.rs:4:35
+ --> tests/compile_fail/function_description_without_a_text.rs:4:58
   |
-4 | #[drawing_function(name = "Star", description(), plugin_version = 1)]
-  |                                   ^^^^^^^^^^^
+4 | #[drawing_function(namespace = "example", name = "Star", description(), plugin_version = 1)]
+  |                                                          ^^^^^^^^^^^

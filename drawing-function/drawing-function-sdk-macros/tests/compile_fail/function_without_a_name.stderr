@@ -1,5 +1,5 @@
 error: a drawing function needs `name`
  --> tests/compile_fail/function_without_a_name.rs:4:1
   |
-4 | #[drawing_function(plugin_version = 1)]
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+4 | #[drawing_function(namespace = "example", plugin_version = 1)]
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
