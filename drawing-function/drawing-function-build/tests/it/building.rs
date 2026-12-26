@@ -28,15 +28,15 @@ fn package(name: &str, library: &str) -> PathBuf {
     folder
 }
 
-// SDKで書いた見本は、ビルドされ、確かめを通り、パッケージの名前のファイルになる。
+// SDKで書いた見本は、ビルドされ、確かめを通り、名前空間とパッケージの名前のファイルになる。
 #[test]
-fn the_sample_of_the_sdk_is_built_checked_and_written_under_the_package_name() {
+fn the_sample_of_the_sdk_is_built_checked_and_written_under_the_namespace_and_the_package_name() {
     let dist = scratch("built").join("dist");
     let _build = sample_build();
 
     let built = build(&sample(), "sample", &dist).unwrap();
 
-    assert_eq!(built.path, dist.join("sample.wasm"));
+    assert_eq!(built.path, dist.join("example.sample.wasm"));
     assert_eq!(built.checked.sets, 8);
     let metadata = Host::new()
         .load("sample.wasm", &std::fs::read(built.path).unwrap())
@@ -50,6 +50,15 @@ fn the_check_gives_the_english_name_even_when_the_japanese_name_comes_first() {
     let checked = check(sample_component()).unwrap();
 
     assert_eq!(checked.name, "Sample \"見本\"");
+}
+
+// 確かめの結果は、メタデータの名前空間と、usageのプラグインバージョンを持つ。
+#[test]
+fn the_check_gives_the_namespace_of_the_metadata_and_the_plugin_version_of_the_usage() {
+    let checked = check(sample_component()).unwrap();
+
+    assert_eq!(checked.namespace, "example");
+    assert_eq!(checked.plugin_version, 2);
 }
 
 // 見本の確かめは、既定値でない組のバリデーションエラーを、失敗にしない。
