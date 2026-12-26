@@ -1,9 +1,10 @@
 use std::thread;
 
 use sss_zine_document::{
-    Frame, Object, RgbColor, ShadowBlur, ShadowOffset, Sheet, TextShadow, WritingMode,
+    Frame, Object, ReadZineError, RgbColor, ShadowBlur, ShadowOffset, Sheet, TextShadow,
+    WritingMode, write_zine,
 };
-use sss_zine_render::{RenderedPdf, render_sheet_pdf};
+use sss_zine_render::{RenderError, RenderedPdf, render_pdf, render_sheet_pdf};
 
 use super::support::{
     RED, drawing_object, image_object, plain, plain_image, sheet_of, text_object,
@@ -292,4 +293,50 @@ fn blur_of_a_text_shadow_is_a_picture_as_fine_as_the_sheet() {
         .collect();
     assert!(!widths.is_empty(), "{pdf}");
     assert!(widths.iter().all(|width| *width >= 300), "{widths:?}");
+}
+
+// 保存のファイルからは、その台紙から作るPDFと同じバイト列ができる。
+#[test]
+fn save_file_gives_the_same_pdf_as_its_sheet() {
+    let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20"><rect width="20" height="20" fill="green"/></svg>"#;
+    let sheet = sheet_of(
+        400,
+        300,
+        vec![drawing_object(1, Frame::whole(20, 20, 200, 200), svg)],
+    );
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("sample.zine");
+    std::fs::write(&file, write_zine(&sheet, None)).unwrap();
+
+    let rendered = render_pdf(&file).unwrap();
+
+    assert_eq!(rendered, render_sheet_pdf(&sheet));
+    assert_ne!(rendered, render_sheet_pdf(&sheet_of(400, 300, Vec::new())));
+}
+
+// ないファイルやフォルダーを渡すと、PNGのときと同じに、読めなかったというエラーになる。
+#[test]
+fn missing_file_and_folder_are_read_errors_for_a_pdf() {
+    let folder = tempfile::tempdir().unwrap();
+
+    for path in [folder.path().join("sample.zine"), folder.path().to_owned()] {
+        let error = render_pdf(&path).unwrap_err();
+
+        assert!(matches!(error, RenderError::Read(_)), "{error:?}");
+    }
+}
+
+// .zineのファイルでないものを渡すと、PNGのときと同じに、ドキュメントのクレートのエラーを持つエラーになる。
+#[test]
+fn file_that_is_not_a_zine_is_an_invalid_zine_error_for_a_pdf() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("sample.zine");
+    std::fs::write(&file, "sample").unwrap();
+
+    let error = render_pdf(&file).unwrap_err();
+
+    assert!(
+        matches!(error, RenderError::InvalidZine(ReadZineError::Invalid)),
+        "{error:?}"
+    );
 }
