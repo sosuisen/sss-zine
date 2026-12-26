@@ -43,16 +43,22 @@ impl Exporter {
 
     /// Returns the exporter of the package `package` in the folder `manifest_dir`.
     ///
-    /// It runs `cargo wasm` in `manifest_dir`. Then it copies `dist/<package>.wasm` into the
-    /// destination under `plugin_folder`.
+    /// It runs `cargo wasm` in `manifest_dir`. Then it copies `dist/<namespace>.<package>.wasm`
+    /// into the destination under `plugin_folder`.
     #[must_use]
-    pub fn of_package(manifest_dir: &Path, package: &str, plugin_folder: PathBuf) -> Self {
-        let (manifest_dir, package) = (manifest_dir.to_path_buf(), package.to_owned());
+    pub fn of_package(
+        manifest_dir: &Path,
+        namespace: &str,
+        package: &str,
+        plugin_folder: PathBuf,
+    ) -> Self {
+        let manifest_dir = manifest_dir.to_path_buf();
+        let file = format!("{namespace}.{package}.wasm");
         let root = plugin_folder.clone();
         Self::new(plugin_folder, move |subfolder| {
             build(&manifest_dir)?;
             copy(
-                &manifest_dir.join("dist").join(format!("{package}.wasm")),
+                &manifest_dir.join("dist").join(&file),
                 &destination_folder(&root, subfolder),
             )
         })
