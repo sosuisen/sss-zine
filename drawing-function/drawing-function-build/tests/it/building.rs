@@ -1,8 +1,11 @@
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use drawing_function_api::Localized;
-use drawing_function_build::{Failure, argument_sets, build, check, component, run};
+use drawing_function_build::{
+    Failure, Github, argument_sets, build, check, component, run, run_in,
+};
 use drawing_function_host::Host;
 
 use crate::{sample, sample_build, sample_component};
@@ -121,8 +124,92 @@ fn the_command_exits_with_success_and_writes_into_the_dist_folder_of_the_package
     let _build = sample_build();
     let _ = std::fs::remove_dir_all(sample().join("dist"));
 
-    assert_eq!(run(sample().to_str().unwrap(), "sample"), ExitCode::SUCCESS);
+    let code = run_in(sample().to_str().unwrap(), "sample", &Github::default());
+
+    assert_eq!(code, ExitCode::SUCCESS);
     assert!(sample().join("dist/example.sample.wasm").is_file());
+}
+
+// GitHubの値は、2つの環境変数から読まれる。ない変数と、空の変数は、値がないものとして扱われる。
+#[test]
+fn the_values_of_github_are_read_from_two_variables_and_an_empty_one_counts_as_missing() {
+    let set = Github::read(|name| match name {
+        "GITHUB_REPOSITORY_OWNER" => Some("Someone".into()),
+        "GITHUB_OUTPUT" => Some("out.txt".into()),
+        _ => None,
+    });
+    let empty = Github::read(|_| Some(OsString::new()));
+    let missing = Github::read(|_| None);
+
+    assert_eq!(set.owner.as_deref(), Some("Someone"));
+    assert_eq!(set.output.as_deref(), Some(Path::new("out.txt")));
+    assert_eq!(empty, Github::default());
+    assert_eq!(missing, Github::default());
+}
+
+// コマンドは、持ち主の名前が名前空間と違うと、失敗の終了コードを返し、プラグインのファイルを残さない。
+#[test]
+fn the_command_exits_with_failure_and_leaves_no_plugin_file_when_the_owner_is_not_the_namespace() {
+    let _build = sample_build();
+    let github = Github {
+        owner: Some("someone".to_string()),
+        output: None,
+    };
+
+    let code = run_in(sample().to_str().unwrap(), "sample", &github);
+
+    assert_eq!(code, ExitCode::FAILURE);
+    assert!(!sample().join("dist/example.sample.wasm").exists());
+}
+
+// コマンドは、出力のファイルの末尾に、プラグインバージョンの行を足す。前からある行は残る。
+#[test]
+fn the_command_appends_the_plugin_version_to_the_output_file_and_keeps_its_lines() {
+    let output = scratch("output").join("github-output.txt");
+    std::fs::write(&output, "earlier=1\n").unwrap();
+    let _build = sample_build();
+    let github = Github {
+        owner: Some("Example".to_string()),
+        output: Some(output.clone()),
+    };
+
+    let code = run_in(sample().to_str().unwrap(), "sample", &github);
+
+    assert_eq!(code, ExitCode::SUCCESS);
+    assert_eq!(
+        std::fs::read_to_string(output).unwrap(),
+        "earlier=1\nplugin_version=2\n"
+    );
+}
+
+// コマンドは、出力のファイルに書けないと、失敗の終了コードを返す。
+#[test]
+fn the_command_exits_with_failure_when_the_output_file_cannot_be_written() {
+    let _build = sample_build();
+    let github = Github {
+        owner: None,
+        output: Some(scratch("output-folder")),
+    };
+
+    let code = run_in(sample().to_str().unwrap(), "sample", &github);
+
+    assert_eq!(code, ExitCode::FAILURE);
+}
+
+// コマンドは、ビルドが通らないと、出力のファイルに何も書かない。
+#[test]
+fn the_command_writes_nothing_to_the_output_file_when_the_build_does_not_pass() {
+    let folder = scratch("failing-with-output");
+    let output = folder.join("github-output.txt");
+    let github = Github {
+        owner: None,
+        output: Some(output.clone()),
+    };
+
+    let code = run_in(folder.to_str().unwrap(), "failing-with-output", &github);
+
+    assert_eq!(code, ExitCode::FAILURE);
+    assert!(!output.exists());
 }
 
 // コマンドは、通らなかったら失敗の終了コードを返す。
