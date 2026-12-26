@@ -22,13 +22,13 @@ struct Scene {
 
 impl Scene {
     fn exporter(&self, name: &str) -> Exporter {
-        Exporter::of_package(&self.package, name, self.plugins.clone())
+        Exporter::of_package(&self.package, "example", name, self.plugins.clone())
     }
 
     fn write_dist(&self, name: &str) {
         let dist = self.package.join("dist");
         std::fs::create_dir_all(&dist).unwrap();
-        std::fs::write(dist.join(format!("{name}.wasm")), WASM).unwrap();
+        std::fs::write(dist.join(format!("example.{name}.wasm")), WASM).unwrap();
     }
 }
 
@@ -72,7 +72,7 @@ fn the_exporter_of_a_package_keeps_the_plugin_folder() {
     );
 }
 
-// cargo wasmが成功すると、エクスポート先のフォルダーが作られ、distのファイルがそこへコピーされ、そのパスが返る。
+// cargo wasmが成功すると、エクスポート先のフォルダーが作られ、distの「名前空間.パッケージの名前.wasm」がそこへコピーされ、そのパスが返る。
 #[test]
 fn a_build_that_succeeds_makes_the_destination_folder_and_copies_the_file_into_it() {
     let scene = scene("export-copied", SUCCEEDS);
@@ -84,7 +84,7 @@ fn a_build_that_succeeds_makes_the_destination_folder_and_copies_the_file_into_i
         .plugins
         .join("shapes")
         .join("stars")
-        .join("export-copied.wasm");
+        .join("example.export-copied.wasm");
     assert_eq!(copied, Ok(file.clone()));
     assert_eq!(std::fs::read(file).unwrap(), WASM);
 }
@@ -94,7 +94,7 @@ fn a_build_that_succeeds_makes_the_destination_folder_and_copies_the_file_into_i
 fn an_empty_destination_copies_into_the_plugin_folder_over_a_file_of_the_same_name() {
     let scene = scene("export-over", SUCCEEDS);
     scene.write_dist("export-over");
-    let file = scene.plugins.join("export-over.wasm");
+    let file = scene.plugins.join("example.export-over.wasm");
     std::fs::create_dir_all(&scene.plugins).unwrap();
     std::fs::write(&file, b"old").unwrap();
 
@@ -124,12 +124,15 @@ fn a_build_that_leaves_no_file_gives_the_copy_error() {
 
     let reason = scene.exporter("export-no-file").export("").unwrap_err();
 
-    let file = scene.package.join("dist").join("export-no-file.wasm");
+    let file = scene
+        .package
+        .join("dist")
+        .join("example.export-no-file.wasm");
     assert!(
         reason.starts_with(&format!("Cannot copy {}: ", file.display())),
         "{reason}"
     );
-    assert!(!scene.plugins.join("export-no-file.wasm").exists());
+    assert!(!scene.plugins.join("example.export-no-file.wasm").exists());
 }
 
 // エクスポート先のフォルダーを作れないときは、その失敗が理由として返る。
