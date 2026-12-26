@@ -130,6 +130,16 @@ fn the_files_of_an_earlier_bundle_are_removed_first() {
     );
 }
 
+// 前に置いたものを消せないときは、集めない。ここでは、置き場所がフォルダーではなくファイルである。
+#[test]
+fn nothing_is_collected_when_the_earlier_bundle_cannot_be_removed() {
+    let scene = Scene::new("not-a-folder");
+    std::fs::write(&scene.bundle, "a file").unwrap();
+
+    assert!(matches!(scene.collect(&[]), Err(Problem::Io(_))));
+    assert_eq!(std::fs::read_to_string(&scene.bundle).unwrap(), "a file");
+}
+
 // 取ってきたフォルダーに.wasmのファイルがないとき、2つ以上あるときは、集めない。
 #[test]
 fn a_download_without_one_plugin_file_is_not_collected() {
