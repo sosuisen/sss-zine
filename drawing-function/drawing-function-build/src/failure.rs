@@ -38,6 +38,8 @@ pub enum Failure {
     },
     /// The plugin file could not be written.
     Write(std::io::Error),
+    /// The plugin version could not be written to the output file of GitHub Actions.
+    Output(std::io::Error),
 }
 
 impl From<(Vec<Argument>, Option<FrameSize>, DrawFailure)> for Failure {
@@ -183,6 +185,10 @@ impl fmt::Display for Failure {
                  `{owner}`; write the owner as the `namespace` of `#[drawing_function(...)]`"
             ),
             Self::Write(error) => write!(formatter, "the plugin file was not written: {error}"),
+            Self::Output(error) => write!(
+                formatter,
+                "the plugin version was not written to the output file of GitHub Actions: {error}"
+            ),
         }
     }
 }

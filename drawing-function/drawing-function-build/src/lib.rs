@@ -5,6 +5,7 @@
 mod cargo;
 mod check;
 mod failure;
+mod github;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -12,6 +13,7 @@ use std::process::ExitCode;
 pub use cargo::component;
 pub use check::{Checked, argument_sets, check, frame_sizes};
 pub use failure::Failure;
+pub use github::Github;
 
 /// A plugin file that passed the checks and was written.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -101,15 +103,33 @@ pub fn build(
 
 /// Returns the exit code of the build command for the package in `manifest_dir`.
 ///
-/// It builds and checks the plugin, and writes it to the `dist` folder of the package.
-/// It prints the place of the file and the number of draw checks, or the reason of the failure.
+/// It is [`run_in`] with the values of GitHub Actions from the environment variables.
 ///
 /// # Panics
 ///
 /// Panics when wasmtime cannot run on this machine.
 pub fn run(manifest_dir: &str, package: &str) -> ExitCode {
+    let github = Github::read(|name| std::env::var_os(name));
+    run_in(manifest_dir, package, &github)
+}
+
+/// Returns the exit code of the build command for the package in `manifest_dir`, with the
+/// values `github` of GitHub Actions.
+///
+/// It builds and checks the plugin, and writes it to the `dist` folder of the package.
+/// It fails when the owner of the repository is not the namespace of the plugin.
+/// It adds the line `plugin_version=<plugin version>` to the output file of the step.
+/// It prints the place of the file and the number of draw checks, or the reason of the failure.
+///
+/// # Panics
+///
+/// Panics when wasmtime cannot run on this machine.
+pub fn run_in(manifest_dir: &str, package: &str, github: &Github) -> ExitCode {
     let manifest_dir = Path::new(manifest_dir);
-    match build(manifest_dir, package, &manifest_dir.join("dist"), None) {
+    let dist = manifest_dir.join("dist");
+    let built = build(manifest_dir, package, &dist, github.owner.as_deref())
+        .and_then(|built| github.tell(&built).map(|()| built));
+    match built {
         Ok(Built { path, checked }) => {
             println!(
                 "Drew \"{}\" with {} sets of arguments. It refused {} of them with validation errors. Drew it with the defaults in {} frame sizes.",
