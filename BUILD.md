@@ -7,7 +7,7 @@ You can build the app on Windows, on macOS and on Linux.
 You need the Rust toolchain.
 On Windows, you also need the Windows SDK. The build uses its resource compiler `rc.exe` to put the icon into the exe file.
 On macOS, you also need the Xcode Command Line Tools (`xcode-select --install`).
-On Linux, you also need a C compiler and the development files of these libraries, because the prebuilt Skia of Freya links to them.
+On Linux, you also need a C compiler and the development files of these libraries, because the prebuilt Skia links to them.
 On Ubuntu, install them with this command:
 
 ```
@@ -45,6 +45,24 @@ The repository has two Cargo workspaces.
   - `drawing-function/drawing-function-sdk-macros` holds the derive macros of the SDK. The author uses them through the SDK. Its tests compile small crates with [trybuild](https://github.com/dtolnay/trybuild). Each crate in `tests/pass/` must compile and run. Each crate in `tests/compile_fail/` must not compile, and the error of the compiler, with the place it points at, must be the same as the `.stderr` file next to it. A new Rust version can change how the compiler writes the errors. After you change the version in `rust-toolchain.toml`, run `TRYBUILD=overwrite cargo test -p drawing-function-sdk-macros`, and read the changes of the `.stderr` files before you commit them.
   - The crates under `drawing-function/` do not depend on the crates under `crates/`.
 - The `tools` workspace holds the tools for development.
+
+## The prebuilt Skia
+
+The app writes PDF files with the `pdf` feature of Skia (ADR 025).
+The prebuilt Skia files of Freya do not have this feature.
+So the build takes the prebuilt Skia from the Releases of [sosuisen/skia-binaries](https://github.com/sosuisen/skia-binaries).
+`SKIA_BINARIES_URL` in `.cargo/config.toml` holds the address.
+
+That repository has files for three targets: Windows on x64, macOS on Apple silicon and Linux on x64.
+On another target, the build finds no file and compiles Skia from its source. That needs LLVM, Ninja and Python.
+
+Change the version of `freya-skia-safe` in these steps:
+
+1. In sosuisen/skia-binaries, run the `build` workflow with the new version. Wait until the Release of that version has six files.
+2. Change the version of `freya-skia-safe` in the `Cargo.toml` files.
+3. Change the version in `SKIA_BINARIES_URL` in `.cargo/config.toml`.
+
+If you skip step 1, the build compiles Skia from its source, and the CI fails because its runners do not have the tools.
 
 ## Windows on ARM64
 

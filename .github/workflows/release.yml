@@ -143,7 +143,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # The prebuilt Skia of Freya links to these libraries.
+      # The prebuilt Skia links to these libraries.
       # The tests measure Japanese text, so they need a Japanese font. BUILD.md lists them too.
       # desktop-file-utils checks the desktop entry of the package.
       - name: Install the libraries for Skia, a Japanese font and the checker of desktop entries

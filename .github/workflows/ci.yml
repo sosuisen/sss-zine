@@ -158,7 +158,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: needs.changes.outputs.needed == 'true'
 
-      # The prebuilt Skia of Freya links to these libraries.
+      # The prebuilt Skia links to these libraries.
       # The tests measure Japanese text, so they need a Japanese font. BUILD.md lists them too.
       - name: Install the libraries for Skia and a Japanese font
         if: needs.changes.outputs.needed == 'true'
